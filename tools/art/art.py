@@ -393,7 +393,7 @@ def cmd_pack(sid):
         clipped = x0 == 0 or y0 == 0 or x1 == im.width or y1 == im.height
         m = fg[y0:y1, x0:x1].astype(np.float32)
         rgb = a[y0:y1, x0:x1].astype(np.float32) * m[..., None]       # premultiplied: no magenta bleeds in on downscale
-        tw = (cell["footprint"][0] + cell["footprint"][1]) * half
+        tw = cell.get("px_w") or (cell["footprint"][0] + cell["footprint"][1]) * half   # px_w: things that are not a tile wide (people)
         th = max(1, round(tw * (y1 - y0) / (x1 - x0)))
         small_rgb = np.stack([np.asarray(Image.fromarray(rgb[..., k]).resize((tw, th), Image.BOX)) for k in range(3)], axis=2)
         small_a = np.asarray(Image.fromarray(m).resize((tw, th), Image.BOX))
@@ -542,10 +542,17 @@ def cmd_publish():
             xs = [x for y in range(h - 1, max(h - 4, -1), -1) for x in range(w) if alpha[x, y] > 0]
             auto = (round(sum(xs) / len(xs)) if xs else w // 2) / scale
             override = cell.get("anchor_x_hd") if scale > 1 else cell.get("anchor_x")   # spec may override
-            anchor = round(override or auto)
             w, h = round(w / scale), round(h / scale)        # sizes are in map pixels; 'scale' says how dense the image is
             half = load(STYLE_FILE)["targets"]["iso_tile_w"] // 2
-            fw, fd = max(1, round(anchor / half)), max(1, round((w - anchor) / half))
+            if override:
+                anchor = round(override)
+                fw, fd = max(1, round(anchor / half)), max(1, round((w - anchor) / half))
+            else:
+                # The spec says how many tiles the object covers; the sprite says which way round it lies.
+                # (The lowest pixel alone is fooled by a barrel or a cart standing in front of the wall.)
+                sw, sd = cell["footprint"]
+                fw, fd = min(((sw, sd), (sd, sw)), key=lambda f: abs(auto - f[0] * half))
+                anchor = round(w * fw / (fw + fd))
             manifest["sprites"][cell["id"]] = {"image": "buildings/" + cell["id"] + ".png", "w": w, "h": h,
                                                "scale": scale, "anchor_x": anchor, "footprint": [fw, fd], "sheet": sid,
                                                "kind": cell.get("kind", sheet["what"])}

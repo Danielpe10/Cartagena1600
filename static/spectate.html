@@ -214,7 +214,11 @@ function tileAt(c, r) {                                   // tile code of a pict
   return t;
 }
 function vis(p, salt) {                                   // simulation tile -> a picture tile inside it
-  return [p[0] * VS + (salt % VS), p[1] * VS + ((salt >> 3) % VS)];
+  const c = p[0] * VS + (salt % VS), r = p[1] * VS + ((salt >> 3) % VS);
+  if (walk[r * COLS + c]) return [c, r];
+  for (let j = 0; j < VS; j++) for (let i = 0; i < VS; i++)          // that corner is built on: use another
+    if (walk[(p[1] * VS + j) * COLS + p[0] * VS + i]) return [p[0] * VS + i, p[1] * VS + j];
+  return randomWalkable([c, r], 4);
 }
 function goHome() {                                       // rest on the Plaza Mayor
   const p = (MAP.landmarks && MAP.landmarks.plaza) || [SIM_COLS / 2, SIM_ROWS / 2];
@@ -307,10 +311,23 @@ function buildPlaced() {
     const ax = p.flip ? sp.w - sp.anchor_x : sp.anchor_x;
     const nx = isoX(p.c + p.w, p.r + p.d), ny = isoY(p.c + p.w, p.r + p.d);   // near corner of the footprint
     placed.push({ img, flip: p.flip, x: Math.round(nx - ax), y: Math.round(ny - sp.h), w: sp.w, h: sp.h,
+                  ship: !!p.ship, bob: rnd(p.c, p.r) * 6.28,
                   depth: (p.c + p.w - 1) + (p.r + p.d - 1) + (p.walk ? -0.6 : 0.4) });
+    // a building stands where it stands: nobody walks through it (matters for farm buildings set in the fields)
+    if (!p.walk) for (let j = 0; j < p.d; j++) for (let i = 0; i < p.w; i++) {
+      const c = p.c + i, r = p.r + j;
+      if (c >= 0 && r >= 0 && c < COLS && r < ROWS) walk[r * COLS + c] = 0;
+    }
   }
 }
-function drawPlaced(b) {
+function drawPlaced(b, t) {
+  if (b.ship) {                                               // ships ride the swell
+    const dy = Math.sin(t / 900 + b.bob) * 2.5;
+    ctx.fillStyle = 'rgba(10,40,55,.35)';
+    ctx.beginPath(); ctx.ellipse(b.x + b.w / 2, b.y + b.h - 6, b.w * 0.42, b.w * 0.13, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.drawImage(b.img, b.x, b.y + dy, b.w, b.h);
+    return;
+  }
   // w and h are map pixels; the image itself may be denser (a polished, double-resolution sprite)
   if (b.flip) { ctx.save(); ctx.translate(b.x + b.w, b.y); ctx.scale(-1, 1); ctx.drawImage(b.img, 0, 0, b.w, b.h); ctx.restore(); }
   else ctx.drawImage(b.img, b.x, b.y, b.w, b.h);
@@ -593,8 +610,7 @@ function frame(t) {
   ctx.imageSmoothingEnabled = smooth; ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(ground, 0, 0, WORLD_W, WORLD_H);
   drawWater(t);
-  drawShip(4 * VS, 40 * VS, t, 9);
-  if (state && state.fleets && state.fleets.docked > 0) drawShip(6 * VS, 44 * VS, t, 6);
+  if (!placed.some(b => b.ship)) drawShip(4 * VS, 40 * VS, t, 9);            // code-drawn stand-in until ship art exists
   // what is on screen, in world pixels (with slack for tall sprites)
   const vx0 = cam.x - vw / 2 - 260, vx1 = cam.x + vw / 2 + 260, vy0 = cam.y - vh / 2 - 60, vy1 = cam.y + vh / 2 + 260;
 
@@ -605,7 +621,7 @@ function frame(t) {
   for (const a of crowd) if (seen(a)) list.push([a.x + a.y, 1, a]);
   for (const a of actors.values()) if (seen(a)) list.push([a.x + a.y, 1, a]);
   list.sort((u, v) => u[0] - v[0]);
-  for (const it of list) { if (it[1]) drawActor(it[2], t); else { ctx.imageSmoothingEnabled = smooth; drawPlaced(it[2]); } }
+  for (const it of list) { if (it[1]) drawActor(it[2], t); else { ctx.imageSmoothingEnabled = smooth; drawPlaced(it[2], t); } }
   ctx.imageSmoothingEnabled = smooth;
   ctx.drawImage(frontWalls, 0, 0, WORLD_W, WORLD_H);
 

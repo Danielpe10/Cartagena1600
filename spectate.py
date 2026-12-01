@@ -306,7 +306,9 @@ def _build_state(tl: dict, since: int) -> dict:
 
 @bp.route("/spectate")
 def spectate_page():
-    return send_from_directory(os.path.join(_ROOT, "static"), "spectate.html")
+    resp = send_from_directory(os.path.join(_ROOT, "static"), "spectate.html")
+    resp.headers["Cache-Control"] = "no-store"          # always the current view, never a cached one
+    return resp
 
 
 # ---------------------------------------------------------------------------
@@ -323,22 +325,53 @@ _ZONE_SPRITES = {
 }
 _placements_cache: Optional[List[dict]] = None
 
+# The spectator view draws every simulation tile as VISUAL_SCALE x VISUAL_SCALE tiles.
+# The simulation's 80x48 map is untouched; only the picture gets room: streets become
+# two tiles wide and every block keeps a yard around its buildings.
+# These values and the zone pools above are the fallback; studio/world.json overrides them.
+VISUAL_SCALE = 2
+BLOCK_MARGIN = 1
+_MARKET_STALLS = ["puesto_fruta", "puesto_pan", "puesto_tela"]
+_WORLD: Dict[str, Any] = {}          # studio/world.json as read
 
-def _building_rects() -> List[Tuple[int, int, int, int, str]]:
-    """Every rectangular block of BUILDING tiles as (col, row, width, height, zone)."""
+
+def _load_world() -> None:
+    """Read studio/world.json (the city's look as data).  Missing or broken file: keep the defaults."""
+    global VISUAL_SCALE, BLOCK_MARGIN, _MARKET_STALLS
+    import json
+    try:
+        with open(os.path.join(_ROOT, "studio", "world.json"), encoding="utf-8") as f:
+            w = json.load(f)
+    except (OSError, ValueError):
+        return
+    _WORLD.update(w)
+    VISUAL_SCALE = max(1, int(w.get("visual_scale", VISUAL_SCALE)))
+    BLOCK_MARGIN = max(0, int(w.get("block_margin", BLOCK_MARGIN)))
+    for zone, names in (w.get("zone_sprites") or {}).items():
+        if isinstance(names, list):
+            _ZONE_SPRITES[zone] = [str(n) for n in names]
+    if isinstance(w.get("market_stalls"), list):
+        _MARKET_STALLS = [str(n) for n in w["market_stalls"]]
+
+
+_load_world()
+
+
+def _rects_of(code: int) -> List[Tuple[int, int, int, int, str]]:
+    """Every rectangular block of one tile code as (col, row, width, height, zone)."""
     seen = [[False] * city_map.MAP_COLS for _ in range(city_map.MAP_ROWS)]
-    is_b = lambda c, r: (c < city_map.MAP_COLS and r < city_map.MAP_ROWS
-                         and city_map.grid[r][c] == city_map.BUILDING and not seen[r][c])
+    hit = lambda c, r: (c < city_map.MAP_COLS and r < city_map.MAP_ROWS
+                        and city_map.grid[r][c] == code and not seen[r][c])
     rects = []
     for r in range(city_map.MAP_ROWS):
         for c in range(city_map.MAP_COLS):
-            if not is_b(c, r):
+            if not hit(c, r):
                 continue
             w = 1
-            while is_b(c + w, r):
+            while hit(c + w, r):
                 w += 1
             h = 1
-            while all(is_b(c + i, r + h) for i in range(w)):
+            while all(hit(c + i, r + h) for i in range(w)):
                 h += 1
             for rr in range(r, r + h):
                 for cc in range(c, c + w):
@@ -347,9 +380,31 @@ def _building_rects() -> List[Tuple[int, int, int, int, str]]:
     return rects
 
 
+def _building_rects() -> List[Tuple[int, int, int, int, str]]:
+    return _rects_of(city_map.BUILDING)
+
+
+def _options(names: List[str], sprites: dict) -> List[tuple]:
+    """(sprite id, mirrored, tiles wide, tiles deep, cap) for each name, both ways round."""
+    out = []
+    for entry in names:
+        sid, _, cap = str(entry).partition(":")
+        if sid not in sprites:
+            continue
+        fw, fd = sprites[sid]["footprint"]
+        out.append((sid, False, fw, fd, int(cap) if cap else 0))
+        if fw != fd:
+            out.append((sid, True, fd, fw, int(cap) if cap else 0))
+    return out
+
+
 def _placements() -> List[dict]:
-    """Deterministic layout: each block is packed with sprites that fit, largest first.
-    A mirrored sprite swaps its footprint, which doubles the shapes available."""
+    """The whole city as a list of sprites on the picture grid.  Deterministic: same map, same city.
+
+    Order matters: landmarks take the best plots of the Plaza Mayor first, then every block is packed with
+    the sprites its zone allows (largest that fits; a mirrored sprite swaps its footprint), then each field
+    gets one farm building, then props are scattered in the yards, then ships are moored.
+    Everything it needs to know about the look comes from studio/world.json."""
     global _placements_cache
     if _placements_cache is not None:
         return _placements_cache
@@ -361,46 +416,112 @@ def _placements() -> List[dict]:
         _placements_cache = []
         return _placements_cache
 
+    vs, m = VISUAL_SCALE, BLOCK_MARGIN
     used: Dict[str, int] = {}
     out: List[dict] = []
-    for (c0, r0, w, h, zone) in _building_rects():
-        names = _ZONE_SPRITES.get(zone, _ZONE_SPRITES[city_map.ZONE_INTERIOR])
-        options = []
-        for entry in names:
-            sid, _, cap = entry.partition(":")
-            if sid not in sprites:
-                continue
-            fw, fd = sprites[sid]["footprint"]
-            options.append((sid, False, fw, fd, int(cap) if cap else 0))
-            if fw != fd:
-                options.append((sid, True, fd, fw, int(cap) if cap else 0))
-        free = [[True] * w for _ in range(h)]
-        for r in range(h):
-            for c in range(w):
-                if not free[r][c]:
-                    continue
-                fits = [o for o in options
-                        if c + o[2] <= w and r + o[3] <= h
-                        and all(free[r + j][c + i] for j in range(o[3]) for i in range(o[2]))
-                        and (not o[4] or used.get(o[0], 0) < o[4])]
-                if not fits:
-                    continue
-                biggest = max(o[2] * o[3] for o in fits)
-                fits = [o for o in fits if o[2] * o[3] >= biggest - 2]
-                sid, flip, fw, fd, _ = fits[_crc(c0 + c, r0 + r, zone) % len(fits)]
-                for j in range(fd):
-                    for i in range(fw):
-                        free[r + j][c + i] = False
-                used[sid] = used.get(sid, 0) + 1
-                out.append({"sprite": sid, "flip": flip, "c": c0 + c, "r": r0 + r, "w": fw, "d": fd})
 
-    stalls = [s for s in ("puesto_fruta", "puesto_pan", "puesto_tela") if s in sprites]
+    def put(o, c, r, **extra):
+        sid, flip, fw, fd = o[0], o[1], o[2], o[3]
+        used[sid] = used.get(sid, 0) + 1
+        d = {"sprite": sid, "flip": flip, "c": c, "r": r, "w": fw, "d": fd}
+        d.update(extra)
+        out.append(d)
+
+    # every block, in picture tiles, with its own map of free cells
+    blocks = []
+    for (sc, sr, sw, sh, zone) in _building_rects():
+        c0, r0, w, h = sc * vs + m, sr * vs + m, sw * vs - 2 * m, sh * vs - 2 * m
+        if w >= 1 and h >= 1:
+            blocks.append({"c0": c0, "r0": r0, "w": w, "h": h, "zone": zone,
+                           "free": [[True] * w for _ in range(h)]})
+
+    def fits(b, o, c, r):
+        return (c + o[2] <= b["w"] and r + o[3] <= b["h"]
+                and all(b["free"][r + j][c + i] for j in range(o[3]) for i in range(o[2])))
+
+    def take(b, o, c, r):
+        for j in range(o[3]):
+            for i in range(o[2]):
+                b["free"][r + j][c + i] = False
+
+    # 1. landmarks: one each, on the largest plaza blocks
+    px, py = city_map.PLAZA_COORD[0] * vs, city_map.PLAZA_COORD[1] * vs
+    near = lambda b: abs(b["c0"] + b["w"] / 2 - px) + abs(b["r0"] + b["h"] / 2 - py)
+    plaza = (sorted((b for b in blocks if b["zone"] == city_map.ZONE_PLAZA_MAYOR), key=lambda b: -b["w"] * b["h"])
+             + sorted((b for b in blocks if b["zone"] != city_map.ZONE_PLAZA_MAYOR), key=near))   # no room on the plaza: nearest block
+    for o_pair in [_options([name], sprites) for name in _WORLD.get("landmarks", [])]:
+        placed = False
+        for b in plaza:
+            for o in o_pair:
+                if b["free"][0][0] and fits(b, o, 0, 0) and not used.get(o[0]):
+                    take(b, o, 0, 0)
+                    put(o, b["c0"], b["r0"])
+                    placed = True
+                    break
+            if placed:
+                break
+
+    # 2. pack every block from its zone's pool
+    for b in blocks:
+        options = _options(_ZONE_SPRITES.get(b["zone"], _ZONE_SPRITES[city_map.ZONE_INTERIOR]), sprites)
+        for r in range(b["h"]):
+            for c in range(b["w"]):
+                if not b["free"][r][c]:
+                    continue
+                ok = [o for o in options if fits(b, o, c, r) and (not o[4] or used.get(o[0], 0) < o[4])]
+                if not ok:
+                    continue
+                biggest = max(o[2] * o[3] for o in ok)
+                ok = [o for o in ok if o[2] * o[3] >= biggest - 2]
+                least = min(used.get(o[0], 0) for o in ok)                   # spread the kinds evenly
+                ok = [o for o in ok if used.get(o[0], 0) <= least + 1]
+                o = ok[_crc(b["c0"] + c, b["r0"] + r, b["zone"]) % len(ok)]
+                take(b, o, c, r)
+                put(o, b["c0"] + c, b["r0"] + r)
+
+    # 3. one farm building at the back corner of each field
+    farm = _options(_WORLD.get("field_buildings", []), sprites)
+    if farm:
+        for n, (sc, sr, sw, sh, _zone) in enumerate(sorted(_rects_of(city_map.FIELD))):
+            ok = [o for o in farm if o[2] + 2 <= sw * vs and o[3] + 2 <= sh * vs
+                  and (not o[4] or used.get(o[0], 0) < o[4])]
+            if not ok:
+                continue
+            least = min(used.get(o[0], 0) for o in ok)
+            ok = [o for o in ok if used.get(o[0], 0) == least]
+            o = ok[_crc(sc, sr, "farm") % len(ok)]
+            put(o, sc * vs + 1, sr * vs + 1)
+
+    # 4. props in the yards (the free margin of each block); people walk around them
+    props = [p for p in _WORLD.get("props", []) if p in sprites]
+    if props:
+        for b in blocks:
+            share = _WORLD.get("prop_share", {}).get(b["zone"], 0.0)
+            for r in range(-m, b["h"] + m):
+                for c in range(-m, b["w"] + m):
+                    inside = 0 <= r < b["h"] and 0 <= c < b["w"]
+                    if (inside and not b["free"][r][c]) or (_crc(b["c0"] + c, b["r0"] + r, "prop") % 1000) / 1000.0 >= share:
+                        continue
+                    sid = props[_crc(c, r, b["c0"]) % len(props)]
+                    out.append({"sprite": sid, "flip": _crc(r, c) % 2 == 1, "c": b["c0"] + c, "r": b["r0"] + r,
+                                "w": 1, "d": 1, "walk": True})
+
+    # 5. market stalls on the ring around the plaza
+    stalls = [s for s in _MARKET_STALLS if s in sprites]
     if stalls:
         for r in range(city_map.MAP_ROWS):
             for c in range(city_map.MAP_COLS):
                 if city_map.grid[r][c] == city_map.MARKET and (c * 2 + r) % 3 == 0:
                     out.append({"sprite": stalls[_crc(c, r) % len(stalls)], "flip": _crc(r, c) % 2 == 1,
-                                "c": c, "r": r, "w": 1, "d": 1, "walk": True})
+                                "c": c * vs, "r": r * vs, "w": 1, "d": 1, "walk": True})
+
+    # 6. ships at their moorings (simulation tile coordinates in world.json)
+    for ship in _WORLD.get("ships", []):
+        if ship.get("sprite") in sprites:
+            fw, fd = sprites[ship["sprite"]]["footprint"]
+            out.append({"sprite": ship["sprite"], "flip": bool(ship.get("flip")), "c": int(ship["c"] * vs),
+                        "r": int(ship["r"] * vs), "w": fw, "d": fd, "walk": True, "ship": True})
+
     _placements_cache = out
     return out
 
@@ -409,7 +530,10 @@ def _placements() -> List[dict]:
 def spectate_map():
     data = dict(city_map.snapshot())
     data["placements"] = _placements()
-    return jsonify(data)
+    data["vs"] = VISUAL_SCALE
+    resp = jsonify(data)
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
 
 
 @bp.route("/api/spectate/state")

@@ -6,27 +6,160 @@
   "block_margin": 1,
   "block_margin_note": "Picture tiles left empty around the buildings of each block (a yard), so roofs do not hide the street behind.",
   "zone_sprites": {
-    "INTERIOR":       ["casa_alta", "casa_baja", "casa_baja", "taller", "panaderia", "taberna", "molino:2"],
-    "PLAZA_MAYOR":    ["aduana:2", "casa_alta"],
-    "PUERTO":         ["taberna", "casa_baja", "taller"],
-    "BARRIO_ESCLAVO": ["casa_baja", "panaderia", "casa_alta"]
+    "INTERIOR": [
+      "casa_alta",
+      "casa_baja",
+      "casa_esquina",
+      "casa_tienda",
+      "casona:8",
+      "posada:3",
+      "taller",
+      "panaderia",
+      "sastreria",
+      "confiteria",
+      "botica",
+      "ahumadero",
+      "destileria",
+      "escritorio",
+      "taberna",
+      "molino:2",
+      "fundicion:2",
+      "cuartel:2",
+      "aserradero:2",
+      "saladero:3"
+    ],
+    "PLAZA_MAYOR": [
+      "casona",
+      "casa_alta",
+      "casa_esquina",
+      "escritorio"
+    ],
+    "PUERTO": [
+      "bodega_grande",
+      "bodega",
+      "taberna",
+      "escritorio",
+      "saladero",
+      "astillero:1",
+      "pesquera"
+    ],
+    "BARRIO_ESCLAVO": [
+      "choza",
+      "choza_larga",
+      "choza_monte",
+      "casa_baja",
+      "choza"
+    ]
   },
   "zone_sprites_note": "Sprites allowed in each zone until every kind has its own art. 'id:N' caps how many of that sprite the whole city gets. Listing an id twice makes it twice as likely.",
-  "market_stalls": ["puesto_fruta", "puesto_pan", "puesto_tela"],
+  "market_stalls": [
+    "puesto_fruta",
+    "puesto_pan",
+    "puesto_tela"
+  ],
   "house_buildings": {
     "about": "Which sprite a trading house should live in, by what it does in the simulation (building_type:chain). null = no art yet; the sheet that will supply it is named in 'pending'. NOT WIRED YET: today houses stand on a street tile near any building.",
-    "farm:*":        null,
-    "mill:grain":    "molino",
+    "farm:*": null,
+    "mill:grain": "molino",
     "workshop:grain": "panaderia",
     "workshop:iron": "taller",
-    "bodega":        "taberna",
-    "merchant":      "aduana",
+    "bodega": "taberna",
+    "merchant": "aduana",
     "pending": {
-      "buildings-country": ["farm:textiles", "farm:spirits", "farm:tobacco", "farm:cacao", "farm:indigo", "farm:grain", "farm:meat", "farm:fish", "farm:gold", "farm:iron", "farm:quina"],
-      "buildings-process": ["mill:spirits", "mill:tobacco", "mill:fish", "mill:meat", "mill:indigo", "mill:gold", "mill:iron", "mill:cacao", "mill:textiles", "mill:quina"],
-      "buildings-craft":   ["workshop:textiles", "workshop:spirits", "workshop:cacao", "workshop:tobacco", "workshop:fish", "workshop:meat", "workshop:quina", "workshop:indigo", "workshop:gold"],
-      "harbour":           ["bodega", "merchant"]
+      "buildings-country": [
+        "farm:textiles",
+        "farm:spirits",
+        "farm:tobacco",
+        "farm:cacao",
+        "farm:indigo",
+        "farm:grain",
+        "farm:meat",
+        "farm:fish",
+        "farm:gold",
+        "farm:iron",
+        "farm:quina"
+      ],
+      "buildings-process": [
+        "mill:spirits",
+        "mill:tobacco",
+        "mill:fish",
+        "mill:meat",
+        "mill:indigo",
+        "mill:gold",
+        "mill:iron",
+        "mill:cacao",
+        "mill:textiles",
+        "mill:quina"
+      ],
+      "buildings-craft": [
+        "workshop:textiles",
+        "workshop:spirits",
+        "workshop:cacao",
+        "workshop:tobacco",
+        "workshop:fish",
+        "workshop:meat",
+        "workshop:quina",
+        "workshop:indigo",
+        "workshop:gold"
+      ],
+      "harbour": [
+        "bodega",
+        "merchant"
+      ]
     }
   },
-  "landmarks_wanted": ["catedral", "palacio", "baluarte", "puerta", "muralla"]
+  "landmarks": [
+    "catedral",
+    "palacio",
+    "aduana",
+    "casa_moneda"
+  ],
+  "landmarks_note": "One of each, placed first on the largest blocks of the Plaza Mayor zone, in this order.",
+  "field_buildings": [
+    "hacienda",
+    "granero",
+    "rancho",
+    "trapiche",
+    "secadero",
+    "tinas",
+    "mina:1",
+    "choza_monte"
+  ],
+  "field_buildings_note": "Each field gets one of these at its back corner, kinds spread evenly.",
+  "props": [
+    "cajas",
+    "barriles",
+    "sacos",
+    "carreta"
+  ],
+  "prop_share": {
+    "PUERTO": 0.1,
+    "INTERIOR": 0.025,
+    "BARRIO_ESCLAVO": 0.02,
+    "PLAZA_MAYOR": 0.0
+  },
+  "prop_share_note": "Share of free yard tiles in each zone that get a prop.",
+  "ships": [
+    {
+      "sprite": "galeon_anclado",
+      "c": 3.5,
+      "r": 38.5
+    },
+    {
+      "sprite": "balandra",
+      "c": 5.5,
+      "r": 42
+    },
+    {
+      "sprite": "barca_pesca",
+      "c": 3,
+      "r": 44
+    },
+    {
+      "sprite": "bote",
+      "c": 6.5,
+      "r": 37
+    }
+  ],
+  "ships_note": "Moorings in simulation tile coordinates (the bay is columns 2-8, rows 36-45)."
 }
