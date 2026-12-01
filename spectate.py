@@ -548,7 +548,7 @@ def _placements() -> List[dict]:
                 for c in range(b["w"]):
                     if (_crc(b["c0"] + c, b["r0"] + r, "yard") % 1000) / 1000.0 >= share:
                         continue
-                    ok = [o for o in yard if clear(b, c, r, o[2], o[3], 0)
+                    ok = [o for o in yard if clear(b, c, r, o[2], o[3], 1)      # a tile clear of any wall
                           and (not o[4] or used.get(o[0], 0) < o[4])]
                     if ok:
                         build(b, ok[_crc(c, r, b["r0"], "y") % len(ok)], c, r, walk=True)
@@ -567,12 +567,22 @@ def _placements() -> List[dict]:
                     out.append({"sprite": sid, "flip": False, "c": b["c0"] + c, "r": b["r0"] + r,
                                 "w": 1, "d": 1, "walk": True})
 
-    # 5. market stalls on the ring around the plaza
+    # 5. market stalls on the ring around the plaza, but never against something set there by hand
+    fixed_boxes = []
+    for fx in list(_WORLD.get("plaza_mayor", [])) + list(_WORLD.get("fixtures", [])):
+        if fx.get("sprite") in sprites:
+            k = float(fx.get("scale", 1))
+            fw, fd = (int(-(-v * k // 1)) for v in sprites[fx["sprite"]]["footprint"])
+            fixed_boxes.append((int(round(fx["c"] * vs)), int(round(fx["r"] * vs)), fw, fd))
+
+    def near_fixed(c, r, g=1):
+        return any(bc - g <= c < bc + bw + g and br - g <= r < br + bd + g for bc, br, bw, bd in fixed_boxes)
+
     stalls = [s for s in _MARKET_STALLS if s in sprites]
     if stalls:
         for r in range(city_map.MAP_ROWS):
             for c in range(city_map.MAP_COLS):
-                if city_map.grid[r][c] == city_map.MARKET and (c * 2 + r) % 3 == 0:
+                if city_map.grid[r][c] == city_map.MARKET and (c * 2 + r) % 3 == 0 and not near_fixed(c * vs, r * vs):
                     out.append({"sprite": stalls[_crc(c, r) % len(stalls)], "flip": False,
                                 "c": c * vs, "r": r * vs, "w": 1, "d": 1, "walk": True})
 
@@ -656,6 +666,7 @@ def spectate_map():
     data["placements"] = _placements()
     data["vs"] = VISUAL_SCALE
     data["people"] = _WORLD.get("people", {})
+    data["sea"] = _WORLD.get("sea", [])
     data["wall_art"] = any(p.get("wall") for p in data["placements"])
     resp = jsonify(data)
     resp.headers["Cache-Control"] = "no-store"

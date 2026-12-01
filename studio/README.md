@@ -175,3 +175,17 @@ A new rule in this README gets a matching line in `qc.md` in the same session.
 ### 2026-12-01 — roads
 - Daniel: farm roads should be dirt, and the brown strips in town should be clean tiles. A street tile that touches
   a field is now drawn as a dirt road; the two trade streets to the port (DOCK tiles) are flagstones, not planks.
+
+### 2026-12-01 — first QA review (verdict: SHIP WITH FIXES)
+Failed: A1 neighbours cutting into each other, B4/C1 gap in the west wall, C3 cargo piled on a crane, D3 lanterns on
+stalls, E3 one person drawn over a roof, E4 bubble squeezed at the screen edge.
+- Fixed: `lots.gap` 1 -> 2; yard trees keep a tile clear of walls; mint and great house moved off the cathedral;
+  the wall gap is now the harbour mouth (`sea` in `world.json` shows those tiles as water, so the bay opens to the
+  sea); cargo spread out; lanterns moved inside the square; no stall next to a hand-placed building; bubble keeps
+  its width at the edge; open sea and bay nearer in colour.
+- Not fixed: E3 (cause not found; one case in nine views). A4 (yellow balcony house may be lit from the other side:
+  it is the sprite, not mirroring). The fixes were checked by the director on three views, not re-reviewed.
+- Open observations, all real: gate opens on the sea; city is a slab with no land outside; quay and barrio are
+  sparse and repetitive; hut cooking fires read as traffic cones; offline lines repeat; ticker mixes English and
+  Spanish and shows raw ids ("12.0×bread"); "cerebro: offline" visible; money numbers collide; a bubble whose
+  speaker is off screen pins to the corner with no tail.

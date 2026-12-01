@@ -6,7 +6,7 @@
   "block_margin": 1,
   "block_margin_note": "Picture tiles left empty around the buildings of each block (a yard), so roofs do not hide the street behind.",
   "lots": {
-    "gap": 1,
+    "gap": 2,
     "row_depth": 3,
     "mirror": false
   },
@@ -275,13 +275,13 @@
     },
     {
       "sprite": "cajas",
-      "c": 9.5,
-      "r": 38.5
+      "c": 10.5,
+      "r": 38
     },
     {
       "sprite": "barriles",
-      "c": 9.5,
-      "r": 39
+      "c": 10.5,
+      "r": 39.5
     },
     {
       "sprite": "sacos",
@@ -310,23 +310,23 @@
     },
     {
       "sprite": "farol",
-      "c": 34,
-      "r": 22
+      "c": 42.5,
+      "r": 28
     },
     {
       "sprite": "farol",
-      "c": 46.5,
-      "r": 22
+      "c": 38,
+      "r": 28
     },
     {
       "sprite": "farol",
-      "c": 34,
-      "r": 28.5
+      "c": 42.5,
+      "r": 22.5
     },
     {
       "sprite": "farol",
-      "c": 46.5,
-      "r": 28.5
+      "c": 38,
+      "r": 22.5
     },
     {
       "sprite": "canon",
@@ -381,13 +381,13 @@
     },
     {
       "sprite": "casa_moneda",
-      "c": 42.5,
+      "c": 43.5,
       "r": 19,
       "what": "the mint"
     },
     {
       "sprite": "casona",
-      "c": 45,
+      "c": 45.5,
       "r": 19,
       "what": "a great house"
     },
@@ -469,5 +469,14 @@
       "r": 25.5
     }
   ],
-  "plaza_mayor_note": "The Plaza Mayor set out like a Spanish colonial main square, in simulation tile coordinates (the square is columns 34-46, rows 22-28). Church and government stand on the far (north) side and great houses on the west side, so they face the camera across the square; the two near sides stay open. They stand on the wide streets around the square: the simulation's map is not changed. 'scale' draws a landmark larger than its sheet size (the cathedral, so it dominates the square)."
+  "plaza_mayor_note": "The Plaza Mayor set out like a Spanish colonial main square, in simulation tile coordinates (the square is columns 34-46, rows 22-28). Church and government stand on the far (north) side and great houses on the west side, so they face the camera across the square; the two near sides stay open. They stand on the wide streets around the square: the simulation's map is not changed. 'scale' draws a landmark larger than its sheet size (the cathedral, so it dominates the square).",
+  "sea": [
+    {
+      "c": 0,
+      "r": 36,
+      "w": 2,
+      "h": 5
+    }
+  ],
+  "sea_note": "Simulation tiles the picture shows as water whatever the map says. Here: the harbour mouth, so the bay opens to the sea through the gap in the west wall. Nobody walks there in the picture."
 }
