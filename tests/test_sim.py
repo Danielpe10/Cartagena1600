@@ -139,3 +139,35 @@ def test_ontology_is_current_and_consistent():
     onto = mod.build()
     assert mod.problems(onto) == []
     assert open(mod.OUT, encoding="utf-8").read() == mod.dumps(onto), "run: python tools/build_ontology.py"
+
+
+def _brain():
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    sys.path.insert(0, os.path.join(root, "cerebro"))
+    import cerebro_cartagena
+    return cerebro_cartagena
+
+
+def test_cast_limits_who_the_model_drives():
+    c = _brain()
+    e = SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")
+    brain = c.Cerebro(provider="offline", background=False, cast=["Casa Aguirre"], governor_every=0)
+    for _ in range(4):
+        brain.submit(e.run_turn())
+    assert {t["name"] for t in brain.thoughts_since(0)} == {"Casa Aguirre"}
+    assert len(brain.thoughts_since(0)) == 4          # the cast decides every turn
+
+
+def test_model_budget_stops_calls():
+    c = _brain()
+    c.PROVIDER_CALLS["fake"] = lambda prompt, model: "x" * 400
+    try:
+        e = SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")
+        brain = c.Cerebro(provider="fake", background=False, cast=["Casa Aguirre"],
+                          governor_every=0, budget_usd=0.000001)
+        for _ in range(3):
+            brain.submit(e.run_turn())
+        st = brain.status()
+        assert st["calls"] == 1 and st["budget_stopped"] and st["provider"] == "offline"
+    finally:
+        c.PROVIDER_CALLS.pop("fake", None)

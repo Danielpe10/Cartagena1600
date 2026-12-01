@@ -221,6 +221,20 @@ function vis(p, salt) {                                   // simulation tile -> 
     if (walk[(p[1] * VS + j) * COLS + p[0] * VS + i]) return [p[0] * VS + i, p[1] * VS + j];
   return randomWalkable([c, r], 4);
 }
+let farmRoadSim = null;
+function farmRoad(c, r) {                                  // a street tile that touches a field is a country road
+  if (!farmRoadSim) {
+    farmRoadSim = new Uint8Array(SIM_COLS * SIM_ROWS);
+    for (let sr = 0; sr < SIM_ROWS; sr++) for (let sc = 0; sc < SIM_COLS; sc++) {
+      if (MAP.tiles[sr * SIM_COLS + sc] !== T.STREET) continue;
+      for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
+        const cc = sc + i, rr = sr + j;
+        if (cc >= 0 && rr >= 0 && cc < SIM_COLS && rr < SIM_ROWS && MAP.tiles[rr * SIM_COLS + cc] === T.FIELD) farmRoadSim[sr * SIM_COLS + sc] = 1;
+      }
+    }
+  }
+  return farmRoadSim[((r / VS) | 0) * SIM_COLS + ((c / VS) | 0)] === 1;
+}
 function goHome() {                                       // rest on the Plaza Mayor
   const p = (MAP.landmarks && MAP.landmarks.plaza) || [SIM_COLS / 2, SIM_ROWS / 2];
   base.x = isoX(p[0] * VS, p[1] * VS); base.y = isoY(p[0] * VS, p[1] * VS); base.z = Math.max(fitZ * 2.4, 0.5);
@@ -235,14 +249,21 @@ function shade(hex, k) {
   const n = parseInt(hex.slice(1), 16), f = v => Math.max(0, Math.min(255, Math.round(v * k)));
   return 'rgb(' + f(n >> 16) + ',' + f((n >> 8) & 255) + ',' + f(n & 255) + ')';
 }
-const GROUND = { 0: '#2f93a6', 1: '#b9a988', 2: '#9a7f55', 3: '#8b8b85', 4: '#8a5c36', 5: '#6f8f3a', 6: '#cdb98e', 7: '#c9b184' };
+const GROUND = { 0: '#2f93a6', 1: '#b9a988', 2: '#9a7f55', 3: '#8b8b85', 4: '#c9bc9c', 5: '#6f8f3a', 6: '#cdb98e', 7: '#c9b184' };
 
 function drawTile(g, c, r, t) {
   const x = isoX(c, r), y = isoY(c, r);
   diamond(g, c, r);
   g.fillStyle = shade(GROUND[t] || '#777', 0.94 + rnd(c, r) * 0.12);
   g.fill();
-  if (t === T.STREET) {                                        // scattered cobbles
+  if (t === T.STREET && farmRoad(c, r)) {                      // a road between the fields: packed dirt with cart ruts
+    g.fillStyle = shade('#8a6238', 0.93 + rnd(c, r) * 0.14);
+    diamond(g, c, r); g.fill();
+    g.fillStyle = 'rgba(50,30,12,.28)';
+    for (let k = 0; k < 4; k++) g.fillRect(x - 18 + rnd(c, r, k) * 36, y + 8 + rnd(c, r, k + 9) * 16, 5, 2);
+    g.fillStyle = 'rgba(190,160,110,.30)';
+    for (let k = 0; k < 2; k++) g.fillRect(x - 14 + rnd(c, r, k + 20) * 28, y + 10 + rnd(c, r, k + 29) * 12, 3, 2);
+  } else if (t === T.STREET) {                                 // scattered cobbles
     g.fillStyle = 'rgba(70,52,30,.20)';
     for (let k = 0; k < 3; k++) g.fillRect(x - 18 + rnd(c, r, k) * 36, y + 8 + rnd(c, r, k + 9) * 16, 4, 2);
   } else if (t === T.BUILDING) {                               // a block: packed earth, tufts of grass, a stone kerb on the street
@@ -271,9 +292,10 @@ function drawTile(g, c, r, t) {
         g.fillRect(x + (v - u) * HW - 2, y + (u + v) * HH - 3, 5, 4);
       }
     }
-  } else if (t === T.DOCK) {                                   // planks
-    g.strokeStyle = 'rgba(40,24,10,.45)'; g.lineWidth = 1;
-    for (let k = 1; k < 4; k++) { g.beginPath(); g.moveTo(x - HW * k / 4, y + HH * k / 4); g.lineTo(x + HW - HW * k / 4, y + HH + HH * k / 4); g.stroke(); }
+  } else if (t === T.DOCK) {                                   // the trade streets to the port: clean flagstones
+    g.strokeStyle = 'rgba(90,74,48,.38)'; g.lineWidth = 1; diamond(g, c, r); g.stroke();
+    g.beginPath(); g.moveTo(x - HW / 2, y + HH / 2); g.lineTo(x + HW / 2, y + HH * 1.5); g.stroke();
+    g.beginPath(); g.moveTo(x + HW / 2, y + HH / 2); g.lineTo(x - HW / 2, y + HH * 1.5); g.stroke();
   }
 }
 function drawWall(g, c, r) {

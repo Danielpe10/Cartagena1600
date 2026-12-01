@@ -67,7 +67,7 @@ Starting point was El Cid's `cerebro_cid.py` v7 (`Games/el-cid-source/cerebro/`)
 - Every prompt and raw answer is appended to `logs/cerebro_journal.txt`.
 - **Not yet verified against a live API** — only the offline path and the parser have been exercised.
 
-**Next step:** more verbs (dispatch a ship, buy inputs, build), and the Governor's own actions (tax, budget).
+**Next step:** follow `docs/AGENT_SYSTEM_DESIGN.md` (orders from the ontology, gates in code, per-house context, deals, memory). Read it before adding any verb.
 
 ## Art pipeline
 - `static/characters.json` describes the sprite sheet (frame size, frames, directions, kinds). The client reads it, so art at any frame size drops in: replace `characters.png`, edit the JSON.

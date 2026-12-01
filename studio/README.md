@@ -162,3 +162,16 @@ Mouse: drag to move, wheel to zoom. Keys: space pause · → next turn · +/− 
   sides stay open so the camera sees in. They stand on the wide streets round the square; the map is untouched.
 - There is no statue sprite; the cross stands in. A fixture may carry `scale`.
 - `characters-front-3` approved: 85 sprites, 15 people. Spend 4,500 credits (~$2.70).
+
+## QA reviewer (added 2026-12-01)
+An independent reviewer checks the picture before Daniel is asked to look. It is a **fresh agent that has not seen
+the work being made**; it is given only `studio/crew/qc.md` (the checklist) and the standard screenshots from
+`python tools/qa/shots.py <server url> <out dir>` (nine fixed views, so runs can be compared). It answers every
+checklist item PASS / FAIL / CANNOT TELL with file and place, and ends with a verdict. **It reports and never fixes.**
+The director (Claude) fixes the FAILs, reruns the shots, and tells Daniel what failed and what was left.
+Run it after any change to placement, ground, wall, harbour, plaza or people, and before a stream.
+A new rule in this README gets a matching line in `qc.md` in the same session.
+
+### 2026-12-01 — roads
+- Daniel: farm roads should be dirt, and the brown strips in town should be clean tiles. A street tile that touches
+  a field is now drawn as a dirt road; the two trade streets to the port (DOCK tiles) are flagstones, not planks.

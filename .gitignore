@@ -5,3 +5,4 @@ logs/
 .env
 *.docx.tmp
 art_raw/
+qa_out/

@@ -728,6 +728,10 @@ def call_gemini(prompt: str, model: str) -> str:
 
 _xai_model_cache: List[str] = []
 
+# Tokens of the most recent model call: {"in": n, "out": n, "model": id}. Filled by
+# providers that report usage (xai today); read by Cerebro for the spend ledger.
+LAST_USAGE: Dict[str, Any] = {}
+
 
 def _xai_default_model(key: str) -> str:
     """Ask the account which models it has; prefer a fast/cheap text model."""
@@ -747,6 +751,10 @@ def call_xai(prompt: str, model: str) -> str:
     d = _http_json("https://api.x.ai/v1/chat/completions",
                    {"Content-Type": "application/json", "Authorization": "Bearer " + key},
                    {"model": model, "messages": [{"role": "user", "content": prompt}]})
+    u = d.get("usage") or {}
+    LAST_USAGE.clear()
+    LAST_USAGE.update({"in": int(u.get("prompt_tokens", 0) or 0),
+                       "out": int(u.get("completion_tokens", 0) or 0), "model": model})
     return d["choices"][0]["message"]["content"].strip()
 
 
@@ -775,8 +783,18 @@ class Cerebro:
     """
 
     def __init__(self, provider: Optional[str] = None, speakers_per_turn: Optional[int] = None,
-                 governor_every: int = 4, seed: int = 1600, background: bool = True):
+                 governor_every: int = 4, seed: int = 1600, background: bool = True,
+                 cast: Optional[List[str]] = None, budget_usd: Optional[float] = None):
         self.provider = provider or pick_provider()
+        # Cast: when set, ONLY these houses are model-driven; they decide every
+        # turn and every other house runs on its rules (design doc, decision 2).
+        _env_cast = [c.strip() for c in os.environ.get("CEREBRO_CAST", "").split(",") if c.strip()]
+        self.cast: List[str] = list(cast) if cast is not None else _env_cast
+        # Spend guard (design doc, gate 7). Prices are USD per 1M tokens; the
+        # defaults are a deliberately high estimate, so the stop comes early.
+        self.budget_usd = float(budget_usd if budget_usd is not None else os.environ.get("CEREBRO_BUDGET_USD", "2.0"))
+        self.price_in   = float(os.environ.get("CEREBRO_PRICE_IN",  "2.0"))
+        self.price_out  = float(os.environ.get("CEREBRO_PRICE_OUT", "6.0"))
         self.model = os.environ.get("CEREBRO_MODEL") or DEFAULT_MODELS.get(self.provider, "")
         self.lang = os.environ.get("CEREBRO_LANG", "Spanish")
         self.speakers_per_turn = speakers_per_turn or int(os.environ.get("CEREBRO_SPEAKERS", "4"))
@@ -791,7 +809,9 @@ class Cerebro:
         self._wake = threading.Event()
         self.stats = {"calls": 0, "errors": 0, "last_error": "", "last_latency_s": 0.0,
                       "turns_seen": 0, "turns_skipped": 0,
-                      "actions_applied": 0, "actions_rejected": 0}
+                      "actions_applied": 0, "actions_rejected": 0,
+                      "tokens_in": 0, "tokens_out": 0, "cost_usd": 0.0,
+                      "budget_usd": self.budget_usd, "budget_stopped": False}
         # Host hook: on_action(name, action_text, turn) -> (applied, message).
         # Left as None the brain only comments.
         self.on_action = None
@@ -844,6 +864,9 @@ class Cerebro:
     def _select_speakers(self, tl: dict, city: dict) -> List[dict]:
         turn = city["turn"]
         scored = []
+        if self.cast:
+            return [build_agent_context(a, tl) for a in tl.get("agents") or []
+                    if a.get("name") in self.cast and not a.get("bankrupt")]
         for a in tl.get("agents") or []:
             ctx = build_agent_context(a, tl)
             silence = turn - self.last_spoke.get(ctx["name"], -99)
@@ -886,8 +909,10 @@ class Cerebro:
         if self.provider in PROVIDER_CALLS:
             t0 = time.time()
             try:
+                LAST_USAGE.clear()
                 raw = PROVIDER_CALLS[self.provider](prompt, self.model)
                 self.stats["calls"] += 1
+                self._account(prompt, raw)
                 self.stats["last_latency_s"] = round(time.time() - t0, 2)
                 parsed = parse_output(raw, names)
                 source = self.provider
@@ -926,6 +951,22 @@ class Cerebro:
                 self._next_id += 1
                 self.thoughts.append(t)
         self._journal(city["turn"], new, prompt, raw)
+
+    def _account(self, prompt: str, raw: str) -> None:
+        """Add this call to the session's spend; stop calling the model at the cap."""
+        # Providers that do not report usage are estimated at 4 characters per token.
+        t_in  = LAST_USAGE.get("in")  or len(prompt) // 4
+        t_out = LAST_USAGE.get("out") or len(raw) // 4
+        if LAST_USAGE.get("model"):
+            self.stats["model_used"] = LAST_USAGE["model"]
+        self.stats["tokens_in"]  += t_in
+        self.stats["tokens_out"] += t_out
+        self.stats["cost_usd"] = round(self.stats["tokens_in"] * self.price_in / 1e6
+                                       + self.stats["tokens_out"] * self.price_out / 1e6, 5)
+        if self.stats["cost_usd"] >= self.budget_usd:
+            self.stats["budget_stopped"] = True
+            self.stats["last_error"] = "budget of {} USD reached; offline writer from here".format(self.budget_usd)
+            self.provider = "offline"
 
     def _journal(self, turn: int, new: List[dict], prompt: str, raw: str) -> None:
         try:
