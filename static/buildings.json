@@ -898,6 +898,58 @@
       "sheet": "characters-front-2",
       "kind": "people"
     },
+    "soldado": {
+      "image": "buildings/soldado.png",
+      "w": 23,
+      "h": 40,
+      "scale": 2,
+      "anchor_x": 12,
+      "footprint": [
+        1,
+        1
+      ],
+      "sheet": "characters-front-3",
+      "kind": "people"
+    },
+    "estibador": {
+      "image": "buildings/estibador.png",
+      "w": 22,
+      "h": 40,
+      "scale": 2,
+      "anchor_x": 11,
+      "footprint": [
+        1,
+        1
+      ],
+      "sheet": "characters-front-3",
+      "kind": "people"
+    },
+    "fraile": {
+      "image": "buildings/fraile.png",
+      "w": 18,
+      "h": 40,
+      "scale": 2,
+      "anchor_x": 9,
+      "footprint": [
+        1,
+        1
+      ],
+      "sheet": "characters-front-3",
+      "kind": "people"
+    },
+    "vendedora": {
+      "image": "buildings/vendedora.png",
+      "w": 17,
+      "h": 40,
+      "scale": 2,
+      "anchor_x": 8,
+      "footprint": [
+        1,
+        1
+      ],
+      "sheet": "characters-front-3",
+      "kind": "people"
+    },
     "mina": {
       "image": "buildings/mina.png",
       "w": 160,

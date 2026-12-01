@@ -632,11 +632,12 @@ def _placements() -> List[dict]:
 
     # 5c. fixtures: things with a fixed place (piers, cranes, the shipyard, cargo on the quay), in simulation
     #     tile coordinates like the ships
-    for fx in _WORLD.get("fixtures", []):
+    for fx in list(_WORLD.get("plaza_mayor", [])) + list(_WORLD.get("fixtures", [])):
         if fx.get("sprite") in sprites:
-            fw, fd = sprites[fx["sprite"]]["footprint"]
+            k = float(fx.get("scale", 1))                      # a landmark may be drawn larger than its sheet size
+            fw, fd = (int(-(-v * k // 1)) for v in sprites[fx["sprite"]]["footprint"])
             out.append({"sprite": fx["sprite"], "flip": False, "c": int(round(fx["c"] * vs)), "r": int(round(fx["r"] * vs)),
-                        "w": fw, "d": fd, "walk": bool(fx.get("walk"))})
+                        "w": fw, "d": fd, "walk": bool(fx.get("walk")), "scale": k})
 
     # 6. ships at their moorings (simulation tile coordinates in world.json)
     for ship in _WORLD.get("ships", []):

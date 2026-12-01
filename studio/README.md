@@ -154,3 +154,11 @@ Mouse: drag to move, wheel to zoom. Keys: space pause · → next turn · +/− 
 - `pack` now joins the nearest blobs when a sheet returns more pieces than cells (the cannon and its shot).
 - Objects that are not a tile wide carry `px_w` or `px_h` in the spec (palm, cross, lantern).
 - `characters-front-3` generated and recorded, not yet seen. Spend: 4,500 credits (~$2.70).
+
+### 2026-12-01 (night) — the Plaza Mayor set out by hand
+- Daniel: make the central plaza historic (church, government building, a monument). `plaza_mayor` in `world.json`
+  now places it by hand: governor's house, cathedral (drawn 1.4x so it dominates), mint and a great house on the
+  north side; great houses and notaries on the west; stone cross at the centre, fountain, trees. The two near
+  sides stay open so the camera sees in. They stand on the wide streets round the square; the map is untouched.
+- There is no statue sprite; the cross stands in. A fixture may carry `scale`.
+- `characters-front-3` approved: 85 sprites, 15 people. Spend 4,500 credits (~$2.70).

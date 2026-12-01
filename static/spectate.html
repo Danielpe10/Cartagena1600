@@ -322,9 +322,10 @@ function buildPlaced() {
   for (const p of MAP.placements || []) {
     const sp = sprites[p.sprite], img = spriteImg[p.sprite];
     if (!sp || !img) continue;
-    const ax = p.flip ? sp.w - sp.anchor_x : sp.anchor_x;
+    const k = p.scale || 1;                                                   // a landmark may be drawn larger
+    const ax = (p.flip ? sp.w - sp.anchor_x : sp.anchor_x) * k;
     const nx = isoX(p.c + p.w, p.r + p.d), ny = isoY(p.c + p.w, p.r + p.d);   // near corner of the footprint
-    placed.push({ img, flip: p.flip, x: Math.round(nx - ax), y: Math.round(ny - sp.h), w: sp.w, h: sp.h,
+    placed.push({ img, flip: p.flip, x: Math.round(nx - ax), y: Math.round(ny - sp.h * k), w: sp.w * k, h: sp.h * k,
                   ship: !!p.ship, bob: rnd(p.c, p.r) * 6.28,
                   depth: (p.c + p.w - 1) + (p.r + p.d - 1) + (p.walk ? -0.6 : 0.4) });
     // a building stands where it stands: nobody walks through it (matters for farm buildings set in the fields)

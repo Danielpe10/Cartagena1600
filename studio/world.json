@@ -114,15 +114,12 @@
     }
   },
   "landmarks": [
-    "catedral",
-    "palacio",
     {
       "sprite": "aduana",
       "zone": "PUERTO"
-    },
-    "casa_moneda"
+    }
   ],
-  "landmarks_note": "One of each, alone and centred on the street front of its own block: the Plaza Mayor's blocks first, then the nearest. An entry with a 'zone' goes to that zone's largest block instead (the customs house by the docks).",
+  "landmarks_note": "Landmarks that take a whole block of a zone (the customs house by the docks). The Plaza Mayor's own buildings are set by hand under 'plaza_mayor'.",
   "field_buildings": [
     "hacienda",
     "granero",
@@ -312,16 +309,6 @@
       "r": 39.5
     },
     {
-      "sprite": "fuente",
-      "c": 40,
-      "r": 25
-    },
-    {
-      "sprite": "cruz",
-      "c": 36,
-      "r": 23
-    },
-    {
       "sprite": "farol",
       "c": 34,
       "r": 22
@@ -377,5 +364,110 @@
       "r": 14.5
     }
   ],
-  "fixtures_note": "Things with a fixed place, in simulation tile coordinates (the bay is columns 2-8, rows 36-45; the quay is east and north of it). People walk around them unless 'walk' is true. Ids without approved art are skipped."
+  "fixtures_note": "Things with a fixed place, in simulation tile coordinates (the bay is columns 2-8, rows 36-45; the quay is east and north of it). People walk around them unless 'walk' is true. Ids without approved art are skipped.",
+  "plaza_mayor": [
+    {
+      "sprite": "palacio",
+      "c": 34,
+      "r": 19,
+      "what": "governor's house and cabildo, north side, by the cathedral"
+    },
+    {
+      "sprite": "catedral",
+      "c": 38,
+      "r": 17.5,
+      "what": "the cathedral, centre of the north side, facing the square",
+      "scale": 1.4
+    },
+    {
+      "sprite": "casa_moneda",
+      "c": 42.5,
+      "r": 19,
+      "what": "the mint"
+    },
+    {
+      "sprite": "casona",
+      "c": 45,
+      "r": 19,
+      "what": "a great house"
+    },
+    {
+      "sprite": "casona",
+      "c": 30,
+      "r": 23,
+      "what": "west side: great houses and the notaries"
+    },
+    {
+      "sprite": "escritorio",
+      "c": 31,
+      "r": 25
+    },
+    {
+      "sprite": "casona",
+      "c": 30,
+      "r": 26.5
+    },
+    {
+      "sprite": "botica",
+      "c": 31,
+      "r": 28.5
+    },
+    {
+      "sprite": "cruz",
+      "c": 40,
+      "r": 25,
+      "what": "the monument at the centre: a stone cross on steps (no statue art yet)"
+    },
+    {
+      "sprite": "fuente",
+      "c": 43.5,
+      "r": 27
+    },
+    {
+      "sprite": "ceiba",
+      "c": 34.5,
+      "r": 22.5
+    },
+    {
+      "sprite": "ceiba",
+      "c": 45,
+      "r": 22.5
+    },
+    {
+      "sprite": "palma",
+      "c": 35,
+      "r": 27.5
+    },
+    {
+      "sprite": "palma",
+      "c": 37,
+      "r": 27.5
+    },
+    {
+      "sprite": "palma",
+      "c": 45.5,
+      "r": 25
+    },
+    {
+      "sprite": "arbusto",
+      "c": 39,
+      "r": 24.5
+    },
+    {
+      "sprite": "arbusto",
+      "c": 41,
+      "r": 24.5
+    },
+    {
+      "sprite": "arbusto",
+      "c": 39,
+      "r": 25.5
+    },
+    {
+      "sprite": "arbusto",
+      "c": 41,
+      "r": 25.5
+    }
+  ],
+  "plaza_mayor_note": "The Plaza Mayor set out like a Spanish colonial main square, in simulation tile coordinates (the square is columns 34-46, rows 22-28). Church and government stand on the far (north) side and great houses on the west side, so they face the camera across the square; the two near sides stay open. They stand on the wide streets around the square: the simulation's map is not changed. 'scale' draws a landmark larger than its sheet size (the cathedral, so it dominates the square)."
 }
