@@ -1,0 +1,188 @@
+# Workstream A — Game mechanics, economy and full code review
+
+**Status:** open · **Created:** 2026-12-01 · **Branch:** `economy-review` · **Runs in parallel with:** [Workstream B — Art](WORKSTREAM_ART.md)
+
+This is a self-contained brief. A fresh session should be able to start from this file and `CLAUDE.md` alone.
+
+---
+
+## 1. Goal
+
+Make the simulation a sound base for agents and players: an economy that stays alive for 200+ turns, mechanics that do what their comments say, and code that can be changed without fear.
+
+Three outcomes, in this order:
+
+1. **A written review** of every module: what it does, what is wrong, what is risky.
+2. **A working economy**: money circulates, houses survive, prices move for reasons.
+3. **A safety net**: tests and a ledger tool that catch the next regression in seconds.
+
+## 2. Where things stand
+
+About 24,500 lines of Python, no tests, three commits. Biggest files: `play_server.py` (266 KB, mostly one f-string HTML page), `engine.py` (151 KB), `export_html.py` (136 KB), `config.py` (74 KB), `town.py` (52 KB), `market.py` (49 KB), `resources.py` (48 KB), `governor.py` (45 KB).
+
+The direction changed in April 2026 from a Governor game to a hacendado-merchant game with LLM-driven houses. Parts of the code still assume the old design.
+
+### What was measured on 2026-12-01 (seed 1700, default roster, 56 houses)
+
+| Measure | Value |
+|---|---|
+| Goods the city wants per turn, at base prices | ~4,760 PoE |
+| What households can pay per turn | ~750 PoE |
+| Total money (houses + treasury + households), turn 1 → 30 | 75,037 → 41,865 PoE |
+| Houses' gold, turn 1 → 100 | 72,400 → ~21,000 PoE |
+| Workers employed, turn 1 → 100 | 388 → ~120 (capacity ~1,180; labour pool 3,024) |
+| Bankrupt houses at turn 100 | 21 of 56 |
+| Goods at or near the price floor at turn 100 | 7 |
+
+**Reading:** the glut is a symptom. The economy destroys about 1,100 PoE per turn, so demand shrinks until houses fail.
+
+### Where the money goes (30 turns)
+
+| Flow | PoE | Returns to anyone in the city? |
+|---|---|---|
+| Worker upkeep paid by houses | 14,556 | Partly — see wage skim below |
+| Houses buy from `MERCADO` | 10,797 | No |
+| Governor spending (~290/turn) | ~8,700 | Only 25% of guards + patrols, to the middle stratum |
+| Bodega expansion | 3,720 | No |
+| Households buy from `ENDOWMENT` | 2,769 | No |
+| Mill + workshop + bodega overhead | 2,748 | No |
+| Households buy from `IMPORT` | 2,435 | No (leaves the city — may be intended) |
+| Houses buy from `STOCK` | 1,058 | No |
+| Sales tax | 1,427 | To treasury |
+
+Inflow: households paid houses 18,073; house-to-house trade was 17,636; exports and other income to houses came to roughly 23,000 (inferred as house revenue minus the two trade lines — **verify**).
+
+### Three structural causes
+
+1. **Sinks pay nobody.** The rows marked "No" above remove money permanently.
+2. **Wages are skimmed.** `STRATA_SAVINGS_CAP_POOR = 400` while the wage bill is ~470/turn (and ~1,770 at full employment). `Town.allocate_strata_income()` sends everything above the cap to the treasury, so hiring more workers cannot raise demand.
+3. **The middle stratum has no income.** It is 30% of the population and receives ~45 PoE/turn (`MILITARY_PAY_MIDDLE_FRAC` × guards/patrols + `CROWN_ENDOWMENT_MIDDLE`). All wages are credited to "poor", including artisans in mills and workshops.
+
+### Experiments already run (in memory only — nothing was changed)
+
+| Variant | Town spend, turn 30 | Houses' gold, turn 100 | Bankrupt, turn 100 |
+|---|---|---|---|
+| A. Today | 770 | 21,264 | 21 |
+| B. Savings caps 4000 / 2000 / 2500 | 1,034 | 27,527 | 18 |
+| C. B + 35% of wages to the middle stratum | 1,018 | 22,139 | 20 |
+
+Neither fixes the decline. Closing the sinks has not been tried yet and is the first thing to test.
+
+### Other things noticed in passing — verify each
+
+- `production_this_turn` was empty for every building in every turn-log snapshot, so "produced" figures downstream may be zero or reset too early. Check where it is cleared relative to `snapshot()`.
+- `/api/map` referenced `city_map.MAP_DATA`, which never existed (fixed 2026-12-01). `_build_agent_positions()` in `play_server.py` is defined but never called, so the game UI's agent dots have never rendered.
+- `logs/run_default_*.json` and `logs/run_frontier_*.json` are not a plain list of turn logs; the loader shape is unknown. Find the writer and document the format.
+- The treasury climbs to ~8,000 by turn 20 and then drains; the Governor's budget rule may be hoarding and then over-spending.
+- Many houses report "no sales for N turns" from turn 3 with 60 units of raw stock: opening inventories and opening demand are mismatched.
+- `agents/profile.py` still documents `preferred_good` as `"cloth" or "luxury_cloth"` — a leftover from the single-chain prototype.
+- `__pycache__` shows deleted modules (`cotton_farmer`, `weaver`, `vertical_casa`, `agents/bodega`, `agents/mill`). Look for dead references.
+- `server.py` and `play_server.py` both exist; confirm `server.py` is dead and remove it.
+- April notes list four unfixed balance items: housing capacity is a stub; bread chain ratios (grain→flour→bread) against demand; bodega over-accumulation; merchant arbitrage too easy (FOB ×2.2, 8% threshold).
+
+## 3. Scope
+
+**In:** `engine.py`, `market.py`, `town.py`, `governor.py`, `config.py`, `resources.py`, `events.py`, `trade_policy.py`, `world.py`, `fleet.py`, `player.py`, `agents/`, `buildings/`, `agent_actions.py`, `cerebro/` (prompt and context only — see §7), the non-HTML Python in `play_server.py`, `runs/main.py`.
+
+**Out:** anything visual. `static/`, `spectate.py`, `build_tileset.py`, `build_characters.py`, `city_map.py`, `maps.py` and the HTML/JS inside `play_server.py` belong to Workstream B.
+
+## 4. Method
+
+### Phase 1 — Build the instruments first (no behaviour change)
+
+1. `tools/econ_ledger.py`: run N turns for a seed and print the table in §2 — money stock by holder per turn, every sink and source by label, consumer want vs budget, employment, bankruptcies, goods at floor/cap. Every `gold +=` / `gold -=` in the codebase must be attributable to a named flow; anything unattributed is printed as `UNEXPLAINED`.
+2. `tests/` with `pytest`:
+   - **Determinism:** same seed → identical turn log.
+   - **Conservation:** total money changes only by named, intended injections and drains.
+   - **Smoke:** 100 turns on 3 seeds without an exception.
+   - **Contract:** the `turn_log` keys and agent fields that `spectate.py`, `cerebro` and `export_html.py` read are present.
+3. Record today's numbers as `docs/econ_baseline_2026-12.md` so later changes are compared against something.
+
+### Phase 2 — Read everything
+
+One pass per module, in dependency order: `config` → `resources` → `buildings/` → `agents/` → `market` → `town` → `governor` → `events`/`trade_policy`/`world`/`fleet` → `player` → `engine` → `play_server` (Python parts).
+
+For each module record in `docs/CODE_REVIEW.md`:
+
+- **Purpose** in two sentences, and whether the docstrings still match the code.
+- **Findings**, each with file:line, severity (`bug` / `design` / `debt` / `nit`), and evidence. A finding without a reproduction or a number is a hypothesis; label it so.
+- **Dead code** and leftovers from the Governor-game and single-chain eras.
+- **Hard-coded numbers** that should live in `config.py`.
+- **Order-of-operations risks** in `engine.run_turn()` (it is ~900 lines; map every phase and what state each reads and writes).
+
+Use sub-agents for breadth if available: one reader per module group, each returning findings in the format above; then verify every `bug` finding yourself before it goes in the document.
+
+### Phase 3 — Fix the economy
+
+Work in small commits, one mechanism each, and re-run the ledger after every one.
+
+Suggested order:
+
+1. **Make sinks pay someone.** Route `MERCADO`/`STOCK`/`ENDOWMENT` purchases, overheads, bodega expansion and Governor spending to household strata (suppliers, porters, masons, soldiers, clerks). Imports are the one drain that may be right to keep — but then exports must be the matching inflow.
+2. **Stop skimming wages.** Raise or remove the savings caps; if a cap stays, overflow should become demand (or lending), not treasury.
+3. **Give the middle stratum wages.** Mill and workshop workers are artisans; pay them into "middle".
+4. **Re-tune only after 1–3**: opening inventories, worker upkeep against prices, productivity multipliers (`NPC_PRODUCTIVITY_MULT = 2.0`), floor/ceiling multipliers, the Governor's budget rule.
+5. **April list**: housing stub, bread chain, bodega accumulation, merchant arbitrage.
+
+### Phase 4 — Mechanics review against the new design
+
+Answer in `docs/CODE_REVIEW.md`, with a recommendation each:
+
+- What can a player actually do in a turn, and which of those choices matter to the outcome? Which are traps or no-ops?
+- What can an LLM house do today (`agent_actions.py`: HOLD / PRICE / DUMP / HIRE / FIRE) versus a player? Which verbs come next: dispatch ship, buy inputs, build or buy a building, borrow, sign a contract?
+- Should the Governor get actions (tax, budget lines, escort) through the same mechanism?
+- Is the rule-based house AI good enough to be the fallback when the model is silent? Where does it make obviously bad decisions?
+- What breaks first with several human players on one server (shared state, turn timing, `_sim` as a module global)?
+
+## 5. Acceptance targets
+
+Measured with `tools/econ_ledger.py` on seeds 1700, 1701, 1702, 200 turns, no player:
+
+| Target | Threshold |
+|---|---|
+| Total money, excluding named injections/drains | within ±10% of turn 1 |
+| `UNEXPLAINED` money movement | 0 |
+| Bankrupt houses at turn 100 | ≤ 5 of 56 |
+| Employment at turn 100 | ≥ 60% of building capacity |
+| Goods pinned at floor or ceiling for 10+ consecutive turns | ≤ 3 |
+| City happiness, turns 50–200 average | ≥ 0.55 |
+| Household budget ÷ household want | ≥ 0.6 |
+| Tests | all green, run in under 60 s |
+
+These are starting numbers. If the review finds a target is wrong for the design, change the target in this file and say why.
+
+## 6. Deliverables
+
+- `docs/CODE_REVIEW.md` — findings by module, sorted by severity, each with evidence.
+- `docs/econ_baseline_2026-12.md` and `docs/econ_after.md` — before and after tables.
+- `tools/econ_ledger.py` and `tests/`.
+- Economy fixes as small commits on `economy-review`, each message stating the measured effect.
+- `CLAUDE.md` "Open problems" updated to match.
+
+## 7. Rules of engagement
+
+- **Config is the source of truth.** New constants go in `config.py` with a comment giving the reasoning and the measured effect.
+- **Engine orchestrates only.** New logic goes in the domain module.
+- **Do not break the `turn_log` contract** (§4 Phase 1 contract test). `spectate.py` and `cerebro` read it; Workstream B depends on `spectate.py`'s payload staying stable.
+- **Coordinate, don't collide.** This workstream owns the files in §3. If a change is needed in `spectate.py`, `static/` or `city_map.py`, write it under "Requests for B" below instead of editing.
+- **Design decisions are Daniel's.** Anything that changes how the game plays (who gets paid, what a turn represents, removing a mechanic) is proposed with numbers first, then implemented once agreed. Pure bugs can be fixed directly.
+- `play_server.py` and `player.py` have been truncated by large edits before: make small targeted replacements and confirm the file still parses.
+- Known pitfalls are listed in `CLAUDE.md` → Gotchas.
+
+## 8. How to start
+
+```bash
+git checkout -b economy-review
+pip install flask flask-cors pytest
+python cerebro/cerebro_cartagena.py --turns 5 --provider offline   # sanity: the sim runs
+```
+
+Then Phase 1, step 1.
+
+## 9. Requests for Workstream B
+
+_(empty — add here when A needs something changed in B's files)_
+
+## 10. Log
+
+- 2026-12-01 — Brief written. Baseline measurements and experiments A–C recorded above. No economy code changed.
