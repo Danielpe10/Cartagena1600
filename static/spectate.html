@@ -125,7 +125,7 @@ if (Q.get('panel') === '0') document.body.classList.add('nopanel');
 const HW = 32, HH = 16;           // half a tile: the isometric step per grid unit
 const TOP = 250;                  // head-room above the map for tall buildings
 const WALL_H = 34;                // height of the city wall, in pixels
-const ACTOR_PX = 44, CROWD_PX = 38, PERSON_SCALE = 1.35;
+const ACTOR_PX = 44, CROWD_PX = 38, PERSON_SCALE = 1.05;
 const WALKABLE = new Set([1, 4, 5, 6, 7]);
 const T = { WATER: 0, STREET: 1, BUILDING: 2, WALL: 3, DOCK: 4, FIELD: 5, PLAZA: 6, MARKET: 7 };
 
@@ -548,7 +548,7 @@ function renderHud(s) {
   const hap = s.city.happiness, hapEl = $('cHap');
   hapEl.textContent = Math.round(hap * 100) + '%';
   hapEl.style.color = hap >= 0.55 ? 'var(--good)' : hap >= 0.4 ? 'var(--warn)' : 'var(--bad)';
-  $('cTre').textContent = fmt(s.city.treasury) + ' PoE';
+  $('cTre').textContent = fmt(s.city.treasury) + ' pesos';
   $('cTax').textContent = (s.city.tax * 100).toFixed(1) + '%';
   $('cSea').textContent = s.fleets.sailing + (s.fleets.attacked ? ' (' + s.fleets.attacked + ' atacadas)' : '');
   $('cBk').textContent = s.city.bankrupt + ' / ' + s.city.houses;
@@ -753,7 +753,8 @@ function updateBubble(t, fa) {
       const far = x < 0 || x > wrap.clientWidth || y > wrap.clientHeight || y < bubbleEl.offsetHeight + 4;
       bubbleEl.classList.toggle('far', far);                 // speaker not in view: a caption at the foot of the picture, no pointer
       bubbleEl.style.left = (far ? wrap.clientWidth / 2 : Math.max(half + 4, Math.min(wrap.clientWidth - half - 4, x))) + 'px';
-      bubbleEl.style.top = (far ? wrap.clientHeight - 14 : y) + 'px';
+      const low = far && x > 0 && x < wrap.clientWidth && y > wrap.clientHeight * 0.55;   // speaker stands at the foot: caption goes to the top
+      bubbleEl.style.top = (far ? (low ? bubbleEl.offsetHeight + 56 : wrap.clientHeight - 14) : y) + 'px';
     }
   }
   if (!tagEl) { tagEl = document.createElement('div'); tagEl.className = 'tag'; overlay.appendChild(tagEl); }

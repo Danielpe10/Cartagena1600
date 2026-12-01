@@ -286,17 +286,17 @@ def _workers_desc(workers: int, cap: int) -> str:
     return "{} hands employed, all busy -- room to hire {} more".format(workers, cap - workers)
 
 
-def _sim_tables() -> Tuple[dict, float]:
+def _sim_tables() -> Tuple[dict, float, float]:
     try:
         if ROOT not in sys.path:
             sys.path.insert(0, ROOT)
         import resources, config
-        return dict(resources.RECIPES), float(config.WORKER_UPKEEP)
+        return dict(resources.RECIPES), float(config.WORKER_UPKEEP), float(config.NPC_PRODUCTIVITY_MULT)
     except Exception:
-        return {}, 1.5
+        return {}, 1.5, 2.0
 
 
-_RECIPES, _UPKEEP = _sim_tables()
+_RECIPES, _UPKEEP, _NPC_YIELD = _sim_tables()
 _STAGE_IDX = {"farm": 0, "mill": 1, "workshop": 2}
 
 
@@ -323,14 +323,20 @@ def _economics(agent: dict, tl: dict) -> Tuple[List[str], Dict[str, str]]:
                     or (b.get("ask_prices") or {}).get(out) or _price_of(market, out) or 0.0)
         recipe = _RECIPES.get(out) or {}
         per = max(1.0, float(recipe.get("output_qty", 1) or 1))
+        made = float((b.get("production_this_turn") or {}).get(out, 0.0) or 0.0)
+        hands = int(_num(b, "workers"))
+        # Units actually made per batch of inputs: skill and tools multiply the
+        # recipe's output, so the input cost of one unit is well below the recipe's.
+        # (Until Dec 2026 this used the bare recipe and reported losses on a
+        # house that was earning 400 PoE a turn.)
+        batches = hands // max(1, int(recipe.get("workers", 1) or 1))
+        yield_mult = made / (batches * per) if (made > 0 and batches > 0) else _NPC_YIELD
         in_cost, parts = 0.0, []
         for g, q in (recipe.get("inputs") or {}).items():
             roles.setdefault(g, "buy")
-            c = float(q) * float(_price_of(market, g) or _BASE.get(g, 0.0)) / per
+            c = float(q) * float(_price_of(market, g) or _BASE.get(g, 0.0)) / (per * max(0.5, yield_mult))
             in_cost += c
             parts.append("{} {:.1f}".format(g, c))
-        made = float((b.get("production_this_turn") or {}).get(out, 0.0) or 0.0)
-        hands = int(_num(b, "workers"))
         wage = hands * _UPKEEP / made if made > 0 else float(recipe.get("workers", 1) or 1) * _UPKEEP / per
         margin = ask - in_cost - wage
         verdict = ("EVERY UNIT SOLD IS PROFIT: making and selling more pays" if margin > 0.15 * max(ask, 0.01)
@@ -655,6 +661,8 @@ def build_unified_prompt(city: dict, speakers: List[dict], memory: Dict[str, deq
     lines.append("- Judge by 'Margin' and 'Output', not by a price being below usual. A positive margin that")
     lines.append("  SELLS OUT means hire and make more. Cut hands only if units lose money or pile up unsold.")
     lines.append("- A house with no hands makes nothing and earns nothing. Firing everyone is ruin, not thrift.")
+    lines.append("- A price cut is only worth it if total takings rise. If you cut and takings did not rise,")
+    lines.append("  the city cannot absorb more: stop cutting, and make less or raise the price instead.")
     if any(sp.get("_cast") for sp in speakers):
         lines.append("- GOAL: end with more worth than your rivals. 'Standing' shows how you are doing.")
         lines.append("- Your orders STAY IN FORCE until you change them. HOLD means: change nothing. Read 'You did'")
@@ -797,7 +805,11 @@ def offline_thought(sp: dict, city: dict, rng: random.Random, recent: List[str])
                   "Ni compro ni vendo hasta ver por dónde sopla el viento."]
     heads = {r[:16] for r in recent}                        # the same opening from another mouth is still a repeat
     fresh = ([v for v in voices if v not in recent and v[:16] not in heads]
-             or [v for v in voices if v not in recent] or voices)
+             or [v for v in voices if v not in recent])
+    if not fresh:                                           # everything was said lately: take what was said longest ago
+        last = lambda v: max(i for i, r in enumerate(recent) if r == v)
+        oldest = min(last(v) for v in voices)
+        fresh = [v for v in voices if last(v) == oldest]
     return {"plan": plan, "avoid": avoid, "action": offline_action(sp), "mood": mood, "voice": rng.choice(fresh)}
 
 
@@ -1052,7 +1064,7 @@ class Cerebro:
             said = getattr(self, "_said", None)
             if said is None:
                 said = self._said = deque(maxlen=14)            # what anyone in town said lately
-            recent = list(self.memory.get(name, [])) + list(said)
+            recent = list(said) + list(self.memory.get(name, []))   # the speaker's own lines count as the most recent
             got = parsed.get(name)
             src = source if got else "offline"
             if not got:
@@ -1113,8 +1125,8 @@ class Cerebro:
             log = self.order_log.get(name, [])
             if log and not log[-1]["outcome"]:
                 last = log[-1]
-                last["outcome"] = "next turn: cash {:+.0f}, hands {} -> {}, sold {}".format(
-                    sp["_gold"] - last["gold"], last["workers"], sp["_workers"], sp["sold"])
+                last["outcome"] = "next turn: sold {} for {:.0f} PoE in all, cash {:+.0f}, hands {} -> {}".format(
+                    sp["sold"], sp["_rev"], sp["_gold"] - last["gold"], last["workers"], sp["_workers"])
             sp["_history"] = ["T{} {} -> {} ({}). {}".format(
                 o["turn"], o["action"], "done" if o["applied"] else "REFUSED", o["result"], o["outcome"]) for o in log[-5:]]
             if name in self.plans:

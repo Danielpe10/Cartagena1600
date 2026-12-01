@@ -202,3 +202,17 @@ stalls, E3 one person drawn over a roof, E4 bubble squeezed at the screen edge.
   a caption at the foot of the picture; offline lines avoid what anyone in town said lately, with more of them.
 - Barrio built tighter (`lots.zone_gap`) with a fourth hut kind; warehouses, cargo and lanterns on the quay.
 - `qc.md` gained section G (text on screen).
+
+### 2026-12-01 — second QA review (verdict: SHIP WITH FIXES)
+E3 (people against buildings) PASSED on about 150 figures; four cases too small to settle. Failed: A1 on the plaza
+(governor's house into the cathedral; three houses chained on the west side), A2 (wells hidden behind buildings),
+D3 (trees, lanterns and stalls stacked on the plaza), E1 (people 1.3-2x door height), G1 ("PoE").
+- Fixed: plaza buildings spread out, apothecary removed; yard things are never placed where a building stands in
+  front of them; plaza lanterns removed, trees moved in from the corners, no stall within two tiles of a
+  hand-placed building; people drawn at 1.05 (door height); "pesos" everywhere a viewer reads; a speaker at the
+  foot of the screen gets the caption at the top; a speaker with nothing fresh says what was said longest ago.
+- Not re-reviewed after these fixes (director checked plaza and close-up).
+- Open, from the reviewer: governor's house looks like any merchant house; wall is person-height; mills stand on
+  dry blocks; a mine among flat fields; the yellow half-timbered house reads northern European; basin and open sea
+  meet in a hard seam; barrio looks stamped; badges over heads unexplained; many goods show the same % change;
+  import lines read like log entries.

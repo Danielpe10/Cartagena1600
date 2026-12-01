@@ -271,3 +271,13 @@ Found and fixed after reading the transcript:
 - **Worth valued stock at the usual price**, which put the gold mine's unsellable dust at the top of the table. Worth now uses today's market price.
 
 Still open: it never raised its price despite selling out every turn at 26.4 while its rival asked 20.6; its spoken lines repeat; 26 of 30 paid calls returned HOLD (call only when something changed, or every few turns).
+
+### Third live run (capacity fix in)
+
+Rules 3,954 worth / 18 workers; agent 6,081 worth / 40 workers, rank 3; rival Compañía de Algodón 5,221 → 4,353. 30 of 30 orders applied, 0.14 USD.
+
+It hired to the limit of 40 in nine turns, then cut its price fourteen turns running (31.7 → 12.0) to move the larger output, and spent the last third worried.
+
+- **The worry was our error.** The Margin line used the bare recipe (2 cloth per garment) and ignored the yield from skill and tools (about ×3), so it said "−3.0 PoE each, LOSES MONEY" on a turn that earned +436. Fixed: input cost per unit now uses the units actually made per batch.
+- **It chased the price down a step at a time** without seeing that takings were not rising. "You did" now shows total takings after each order, and a rule says a cut that does not raise takings means the city cannot absorb more.
+- Spoken lines still repeat almost word for word.

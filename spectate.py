@@ -208,7 +208,7 @@ def _errands(tl: dict) -> Dict[str, Tuple[str, Coord, str]]:
             out[name] = ("dock", _pick(_POOLS["dock"], name, turn), "su flota " + fleet_event[name])
         elif name in traded:
             out[name] = ("market", _pick(_POOLS["market"] + _POOLS["plaza"][::6], name, turn),
-                         "negocia en el mercado ({:.0f} PoE)".format(traded[name]))
+                         "negocia en el mercado ({:.0f} pesos)".format(traded[name]))
         elif a.get("agent_type") == "merchant":
             out[name] = ("dock", _pick(_POOLS["dock"], name, turn), "vigila el muelle")
         else:
@@ -238,6 +238,7 @@ def _event_line(e: dict) -> str:
                                  cerebro.GOOD_ES.get(m.group(2), m.group(2).replace("_", " ")))
     desc = re.sub(r"(\d+(?:\.\d+)?)\s*[×x]\s*([a-z_]+)", qty, desc)
     name = {"IMPORT": "Importación", "EXPORT": "Exportación"}.get(name, name)
+    desc = desc.replace(" PoE", " pesos")
     return "{}: {}".format(name, desc[:140]) if name else desc[:140]
 
 
@@ -565,6 +566,9 @@ def _placements() -> List[dict]:
                 for c in range(b["w"]):
                     if (_crc(b["c0"] + c, b["r0"] + r, "yard") % 1000) / 1000.0 >= share:
                         continue
+                    if any(b["built"][j][i] for j in range(r, min(b["h"], r + 4))        # something stands in front
+                           for i in range(c, min(b["w"], c + 4))):                       # of this spot: it would hide
+                        continue
                     ok = [o for o in yard if clear(b, c, r, o[2], o[3], 1)      # a tile clear of any wall
                           and (not o[4] or used.get(o[0], 0) < o[4])]
                     if ok:
@@ -592,7 +596,7 @@ def _placements() -> List[dict]:
             fw, fd = (int(-(-v * k // 1)) for v in sprites[fx["sprite"]]["footprint"])
             fixed_boxes.append((int(round(fx["c"] * vs)), int(round(fx["r"] * vs)), fw, fd))
 
-    def near_fixed(c, r, g=1):
+    def near_fixed(c, r, g=2):
         return any(bc - g <= c < bc + bw + g and br - g <= r < br + bd + g for bc, br, bw, bd in fixed_boxes)
 
     stalls = [s for s in _MARKET_STALLS if s in sprites]

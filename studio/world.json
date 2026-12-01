@@ -312,26 +312,6 @@
       "r": 39.5
     },
     {
-      "sprite": "farol",
-      "c": 42.5,
-      "r": 28
-    },
-    {
-      "sprite": "farol",
-      "c": 38,
-      "r": 28
-    },
-    {
-      "sprite": "farol",
-      "c": 42.5,
-      "r": 22.5
-    },
-    {
-      "sprite": "farol",
-      "c": 38,
-      "r": 22.5
-    },
-    {
       "sprite": "canon",
       "c": 9,
       "r": 36.5
@@ -446,7 +426,7 @@
   "plaza_mayor": [
     {
       "sprite": "palacio",
-      "c": 34,
+      "c": 33,
       "r": 19,
       "what": "governor's house and cabildo, north side, by the cathedral"
     },
@@ -472,23 +452,18 @@
     {
       "sprite": "casona",
       "c": 30,
-      "r": 23,
+      "r": 22,
       "what": "west side: great houses and the notaries"
     },
     {
       "sprite": "escritorio",
       "c": 31,
-      "r": 25
+      "r": 24.5
     },
     {
       "sprite": "casona",
       "c": 30,
-      "r": 26.5
-    },
-    {
-      "sprite": "botica",
-      "c": 31,
-      "r": 28.5
+      "r": 27
     },
     {
       "sprite": "cruz",
@@ -503,13 +478,13 @@
     },
     {
       "sprite": "ceiba",
-      "c": 34.5,
-      "r": 22.5
+      "c": 36.5,
+      "r": 23
     },
     {
       "sprite": "ceiba",
-      "c": 45,
-      "r": 22.5
+      "c": 43,
+      "r": 23
     },
     {
       "sprite": "palma",
