@@ -1,0 +1,1034 @@
+# -*- coding: utf-8 -*-
+"""
+market.py  --  Cartagena | Market
+=========================================
+Single-city clearing market for Cartagena de Indias.
+
+Phase 2 changes vs Phase 1:
+  - _fill_raw_buys:   tiered alcabala (ordinaria / viento / exempt)
+                      based on agent.agent_type
+  - _fill_consumer_demand: populates agent.sold_last_turn each turn
+  - clear():          passes self to town.consumer_demand() so
+                      elastic demand uses actual current prices
+  - RAW_MATERIALS updated to Phase 2 set (raw_cotton, indigo, dye)
+  - RETAIL_GOODS used for consumer fill loop (includes foreign_cloth)
+"""
+
+from __future__ import annotations
+
+import copy
+import math
+from dataclasses import dataclass
+from typing import Dict, List, TYPE_CHECKING
+
+import config
+from resources import RESOURCES, BASE_PRICES, RAW_MATERIALS, RETAIL_GOODS, TOWN_SUPPLIES
+
+if TYPE_CHECKING:
+    from town import Town
+
+
+# ---------------------------------------------------------------------------
+# DATACLASSES
+# ---------------------------------------------------------------------------
+
+@dataclass
+class OrderEntry:
+    """A sell offer posted to the market by an agent."""
+    agent_id:   int
+    resource:   str
+    quantity:   float
+    ask_price:  float
+    # Import orders are tagged so tariff revenue can be collected at fill time.
+    is_import:  bool  = False
+    tariff_rate: float = 0.0   # fraction of ask_price that belongs to the Crown
+
+
+@dataclass
+class BuyOrder:
+    """
+    A bid posted to the market by an agent or player.
+
+    Agent orders (is_persistent=False) are posted fresh each turn based on
+    desired_purchase() and cleared at the start of the next market.clear().
+    Player orders (is_persistent=True) survive across turns — they are
+    re-registered each turn by PlayerCasa.tick() with _filled reset to 0.
+
+    Matching:  Stage 1.5 sorts bids by max_price DESC (highest buyer wins);
+               trade executes at the seller's ask_price (not the bid ceiling).
+    Visibility: buy_orders is public — players can inspect the full order book
+                to see what agents and other players are bidding.
+    """
+    buyer_id:      int
+    buyer_name:    str
+    good:          str
+    quantity:      float
+    max_price:     float   # won't pay above this per unit
+    is_persistent: bool  = False   # True = player standing order
+    _filled:       float = 0.0     # units bought so far this turn (mutable)
+
+    @property
+    def remaining(self) -> float:
+        return max(0.0, self.quantity - self._filled)
+
+    def record_fill(self, qty: float) -> None:
+        self._filled = min(self.quantity, self._filled + qty)
+
+
+@dataclass
+class TradeRecord:
+    """Immutable record of one completed trade."""
+    turn:     int
+    resource: str
+    buyer:    str
+    seller:   str
+    quantity: float
+    price:    float
+    tax_paid: float
+
+
+# ---------------------------------------------------------------------------
+# DYNAMIC ALCABALA RATE
+# ---------------------------------------------------------------------------
+# The Governor (via PlayerDirectives) can override the effective ordinaria rate
+# at runtime.  Engine calls market.set_alcabala_rate(governor.tax_rate) each
+# turn BEFORE market.clear(), so slider changes take effect immediately.
+
+_effective_alcabala_ordinaria: float = config.ALCABALA_ORDINARIA
+
+# F1.1 — per-product player overrides.  Empty dict = fall back to
+# config.PRODUCT_ALCABALA static defaults.  Populated each turn by engine
+# via set_alcabala_rates(directives.alcabala_rates).
+_player_alcabala_rates: dict = {}
+
+
+def set_alcabala_rate(rate: float) -> None:
+    """Called by the engine each turn to sync governor tax_rate → market."""
+    global _effective_alcabala_ordinaria
+    _effective_alcabala_ordinaria = max(0.0, float(rate))
+
+
+def set_alcabala_rates(rates: dict) -> None:
+    """F1.1 — Called by the engine each turn with PlayerDirectives.alcabala_rates."""
+    global _player_alcabala_rates
+    _player_alcabala_rates = dict(rates) if rates else {}
+
+
+# ---------------------------------------------------------------------------
+# HELPERS
+# ---------------------------------------------------------------------------
+
+def _alcabala_rate(agent: object, resource: str = "") -> float:
+    """
+    Return the correct alcabala rate for a transaction.
+
+    Lookup order (Feature 12.1 — per-product arancel):
+      1. config.PRODUCT_ALCABALA[resource]  — product-level override if present.
+         Allows the Governor to zero-rate staples (grain, bread) or surcharge
+         luxury goods (rum, cigars) independently of agent type.
+         NOTE: the product override is applied even to farmers and foreign
+         agents — it is an arancel on the *good*, not the person.
+         Pass resource="" (default) to skip product lookup.
+      2. Agent-type tiered rate (historical three-tier system):
+           "farmer"   → exempt on first sale of own harvest (0.0)
+           "foreign"  → alcabala del viento (higher rate)
+           "merchant" / "resident" → ordinaria
+           anything else → ordinaria as safe fallback
+
+    Historical context: Cartagena colonial customs levied the almojarifazgo
+    on goods at the port; the alcabala was an internal sales tax collected at
+    point of transaction.  The product-level table unifies both concepts for
+    simplicity — different goods could effectively carry different combined
+    rates depending on their strategic importance to the Crown.
+    """
+    # ── 1a. Player runtime override (F1.1 — highest precedence) ─────────────
+    # PlayerDirectives.alcabala_rates → set_alcabala_rates() each turn.
+    # Rate is absolute (not scaled), so the player gets exactly what they set.
+    if resource and resource in _player_alcabala_rates:
+        return max(0.0, float(_player_alcabala_rates[resource]))
+
+    # ── 1b. Static config product-level defaults ─────────────────────────────
+    if resource and resource in config.PRODUCT_ALCABALA:
+        # Scale the product rate proportionally with any runtime tax_rate change
+        # so the Governor's dynamic adjustment still has effect, but the relative
+        # ranking between goods is preserved.
+        base_ratio = config.PRODUCT_ALCABALA[resource] / config.ALCABALA_ORDINARIA
+        return _effective_alcabala_ordinaria * base_ratio
+
+    # ── 2. Agent-type tiered rate ────────────────────────────────────────────
+    agent_type = getattr(agent, "agent_type", "resident")
+    if agent_type == "farmer" and config.ALCABALA_EXEMPT_FIRST_SALE:
+        return 0.0
+    if agent_type == "foreign":
+        # Viento scales proportionally with ordinaria (1.5× ratio preserved)
+        return _effective_alcabala_ordinaria * (config.ALCABALA_VIENTO / config.ALCABALA_ORDINARIA)
+    # "merchant" and "resident" both pay ordinaria on local transactions
+    return _effective_alcabala_ordinaria
+
+
+# ---------------------------------------------------------------------------
+# MARKET
+# ---------------------------------------------------------------------------
+
+class Market:
+    """Continuous double-auction market, cleared once per turn."""
+
+    def __init__(self) -> None:
+        self.sell_orders:    List[OrderEntry]      = []
+        self.last_price:     Dict[str, float]       = copy.copy(BASE_PRICES)
+        self.price_history:  Dict[str, List[float]] = {r: [] for r in RESOURCES}
+        self.trade_log:      List[TradeRecord]      = []
+        self.turn:           int                    = 0
+        # Unmet consumer demand from the last clear() — read by town.update_happiness()
+        self.unmet_demand:   Dict[str, float]       = {}
+        # Tariff (almojarifazgo) collected this turn from import orders.
+        # Populated during _fill_consumer_demand(); reset at start of clear().
+        # Engine routes the total to governor.treasury after clearing.
+        self.tariff_revenue: Dict[str, float]       = {}
+        # ── Two-market tracking ──────────────────────────────────────────────
+        self.wholesale_fill_ratio: dict = {}
+        self.retail_fill_ratio:    dict = {}
+        self.fill_ratio:           dict = {}
+        self._all_demand:          dict = {}
+        self._all_filled:          dict = {}
+        # ── Bilateral order book (buy side) ──────────────────────────────────
+        # Agent orders are single-turn (cleared at start of each market.clear()).
+        # Player orders are persistent (is_persistent=True) and re-registered
+        # each turn by PlayerCasa.tick() with _filled reset to 0.
+        self.buy_orders: List[BuyOrder] = []
+
+    # ------------------------------------------------------------------
+    # Order book
+    # ------------------------------------------------------------------
+
+    def post_sell_order(
+        self,
+        agent_id:  int,
+        resource:  str,
+        quantity:  float,
+        ask_price: float,
+    ) -> None:
+        if quantity <= 0:
+            return
+        self.sell_orders.append(
+            OrderEntry(agent_id, resource, quantity, ask_price)
+        )
+
+    def post_import_sell_order(
+        self,
+        agent_id:    int,
+        resource:    str,
+        quantity:    float,
+        ask_price:   float,
+        tariff_rate: float = 0.0,
+    ) -> None:
+        """
+        Post a foreign import sell order, tagged for tariff collection.
+
+        ask_price should already include the tariff inflation:
+          ask_price = fob × markup × (1 + tariff_rate)
+
+        When the order is filled in _fill_consumer_demand(), the tariff
+        portion — fill_qty × ask_price × tariff_rate / (1 + tariff_rate) —
+        is routed into self.tariff_revenue for the engine to collect.
+        """
+        if quantity <= 0:
+            return
+        self.sell_orders.append(
+            OrderEntry(
+                agent_id    = agent_id,
+                resource    = resource,
+                quantity    = quantity,
+                ask_price   = ask_price,
+                is_import   = True,
+                tariff_rate = max(0.0, tariff_rate),
+            )
+        )
+
+    def post_buy_order(
+        self,
+        buyer_id:      int,
+        buyer_name:    str,
+        good:          str,
+        quantity:      float,
+        max_price:     float,
+        is_persistent: bool = False,
+    ) -> BuyOrder:
+        """
+        Register a buy order in the market's visible order book.
+
+        Agent orders (is_persistent=False): posted fresh each turn by
+        post_buy_orders() on processors; cleared at start of next clear().
+
+        Player orders (is_persistent=True): survive across turns; PlayerCasa
+        calls this once and then resets _filled each turn via tick().
+
+        Returns the BuyOrder so callers can track their own order reference.
+        """
+        if quantity <= 0:
+            return BuyOrder(buyer_id, buyer_name, good, 0.0, max_price, is_persistent)
+        order = BuyOrder(
+            buyer_id      = buyer_id,
+            buyer_name    = buyer_name,
+            good          = good,
+            quantity      = quantity,
+            max_price     = max_price,
+            is_persistent = is_persistent,
+        )
+        self.buy_orders.append(order)
+        return order
+
+    # ------------------------------------------------------------------
+    # Price helpers
+    # ------------------------------------------------------------------
+
+    def get_price(self, resource: str) -> float:
+        return self.last_price.get(resource, BASE_PRICES.get(resource, 0.0))
+
+    # Per-resource price ceiling multipliers (base_price × multiplier = max price).
+    # Defined once here so _clamp_price() is a simple dict lookup rather than a
+    # long if/elif chain that must be extended every time a new chain is added.
+    _PRICE_CEIL_MULT: Dict[str, float] = {
+        # ── Textiles chain ───────────────────────────────────────────────
+        "raw_cotton":    config.PRICE_CEIL_RAW_COTTON,    # 2.00 × 2.00  =  4.00
+        "cloth":         config.PRICE_CEIL_CLOTH,         # 2.20 × 14.0  = 30.8 → 3.50 × 14 = 49.0
+        "clothing":      config.PRICE_CEIL_CLOTHING,      # 3.00 × 40.0  = 120
+        # ── Spirits chain ────────────────────────────────────────────────
+        "sugar_cane":    config.PRICE_CEIL_SUGAR_CANE,    # 2.00 × 1.50  =  3.00
+        "molasses":      config.PRICE_CEIL_MOLASSES,      # 2.80 × 7.00  = 19.6
+        "rum":           config.PRICE_CEIL_RUM,           # 3.20 × 22.0  = 70.4
+        # ── Grain food chain ─────────────────────────────────────────────
+        "grain":         config.PRICE_CEIL_GRAIN,         # 2.50 × 1.00  =  2.50
+        "flour":         config.PRICE_CEIL_FLOUR,         # 3.00 × 3.00  =  9.00
+        "bread":         config.PRICE_CEIL_BREAD,         # 3.50 × 8.00  = 28.0
+        # ── Meat food chain ──────────────────────────────────────────────
+        "livestock":     config.PRICE_CEIL_LIVESTOCK,     # 2.50 × 5.00  = 12.5
+        "cured_meat":    config.PRICE_CEIL_CURED_MEAT,    # 2.80 × 12.0  = 33.6
+        "sausages":      config.PRICE_CEIL_SAUSAGES,      # 3.20 × 25.0  = 80.0
+        # ── Fish food chain ──────────────────────────────────────────────
+        "fresh_fish":    config.PRICE_CEIL_FRESH_FISH,    # 3.00 × 2.50  =  7.50
+        "salted_fish":   config.PRICE_CEIL_SALTED_FISH,   # 2.80 × 6.00  = 16.8
+        "smoked_fish":   config.PRICE_CEIL_SMOKED_FISH,   # 3.00 × 15.0  = 45.0
+        # ── Indigo chain ────────────────────────────────────────────────
+        "raw_indigo":    config.PRICE_CEIL_RAW_INDIGO,    # 2.50 × 3.5   =  8.75
+        "indigo_cake":   config.PRICE_CEIL_INDIGO_CAKE,   # 2.20 × 16.0  = 35.2
+        "indigo_dye":    config.PRICE_CEIL_INDIGO_DYE,    # 2.00 × 42.0  = 84.0
+        # ── Quina chain ─────────────────────────────────────────────────
+        "quinine_bark":  config.PRICE_CEIL_QUININE_BARK,  # 2.50 × 5.0   = 12.5
+        "dried_quina":   config.PRICE_CEIL_DRIED_QUINA,   # 2.50 × 16.0  = 40.0
+        "quina_extract": config.PRICE_CEIL_QUINA_EXTRACT, # 2.20 × 40.0  = 88.0
+        # ── Gold chain ──────────────────────────────────────────────────
+        "gold_dust":     config.PRICE_CEIL_GOLD_DUST,     # 1.40 × 80.0  = 112
+        "gold_bar":      config.PRICE_CEIL_GOLD_BAR,      # 1.30 × 175.0 = 227
+        "gold_coin":     config.PRICE_CEIL_GOLD_COIN,     # 1.20 × 200.0 = 240
+        # ── Iron & Tools chain ──────────────────────────────────────────────
+        "iron_ore":      config.PRICE_CEIL_IRON_ORE,      # 2.50 × 8.0   =  20
+        "iron_ingots":   config.PRICE_CEIL_IRON_INGOTS,   # 2.20 × 26.0  = 57.2
+        "tools":         config.PRICE_CEIL_TOOLS,         # 1.80 × 40.0  =  72 (capital good)
+        # Tobacco and cacao use the default PRICE_CEIL_MULT (2.20) — no override needed.
+    }
+
+    def _clamp_price(self, resource: str, price: float) -> float:
+        base  = BASE_PRICES.get(resource, price)
+        lo    = base * config.PRICE_FLOOR_MULT
+        # Use per-resource ceiling if defined, otherwise fall back to global default.
+        mult  = self._PRICE_CEIL_MULT.get(resource, config.PRICE_CEIL_MULT)
+        hi    = base * mult
+        return max(lo, min(hi, price))
+
+    def _nudge_price(self, resource: str, supply: float, demand: float) -> None:
+        if demand <= 0:
+            return
+        ratio = supply / (demand + 1e-9)
+        nudge = (1.0 - ratio) * config.PRICE_NUDGE_SENSITIVITY
+        nudge = max(-config.PRICE_NUDGE_CAP, min(config.PRICE_NUDGE_CAP, nudge))
+        self.last_price[resource] = self._clamp_price(
+            resource, self.last_price[resource] * (1.0 + nudge)
+        )
+
+    def _universal_price_nudge(self) -> None:
+        """
+        Universal price nudge applied to ALL goods based on fill ratio.
+        fill_ratio = filled / demanded (clamped to [0, 1])
+
+        fill_ratio < 1 means shortage → nudge price UP
+        fill_ratio = 1 means perfect balance → no nudge
+        fill_ratio > 1 means surplus → nudge price DOWN (but this is rare post-fill)
+        """
+        for good, demanded in self._all_demand.items():
+            if demanded <= 0:
+                continue
+            filled = self._all_filled.get(good, 0.0)
+            fill_ratio = min(1.0, filled / demanded)
+            self.fill_ratio[good] = fill_ratio
+
+            sensitivity = (config.PRICE_NUDGE_SENSITIVITY_FOOD
+                           if good in config.PRICE_NUDGE_FOOD_GOODS
+                           else config.PRICE_NUDGE_SENSITIVITY)
+
+            # fill_ratio < 1 means shortage → nudge price UP
+            # fill_ratio = 1 means perfect balance → no nudge
+            nudge = (1.0 - fill_ratio) * sensitivity   # positive when shortage
+            nudge = max(-sensitivity, min(sensitivity, nudge))
+
+            base = self.last_price.get(good, BASE_PRICES.get(good, 1.0))
+            new_price = base * (1.0 + nudge)
+            new_price = self._clamp_price(good, new_price)
+            self.last_price[good] = round(new_price, 4)
+
+    # ------------------------------------------------------------------
+    # Main clearing entry point
+    # ------------------------------------------------------------------
+
+    def clear(
+        self,
+        town:        "Town",
+        agents:      list,
+        turn:        int,
+        demand_mult: float = 1.0,
+    ) -> List[TradeRecord]:
+        self.turn = turn
+        self.tariff_revenue = {}   # reset customs tally each turn
+        records: List[TradeRecord] = []
+
+        agent_by_id: Dict[int, object] = {
+            getattr(a, "id", None): a for a in agents
+        }
+
+        # Reset sold_last_turn for all agents at the start of clearing
+        for agent in agents:
+            if hasattr(agent, "sold_last_turn"):
+                agent.sold_last_turn = {}
+
+        # ── Buy order book reset ─────────────────────────────────────────
+        # Drop single-turn (agent) orders from the previous turn.
+        # Persistent player orders survive — only their _filled counter resets.
+        self.buy_orders = [o for o in self.buy_orders if o.is_persistent]
+        for o in self.buy_orders:
+            o._filled = 0.0     # re-open standing orders for this turn
+
+        # ── Stage 1.5: Bilateral order matching (processors ↔ producers) ─
+        # Processor agents post buy orders for their raw/intermediate inputs.
+        # The match loop runs highest-bid first against lowest-ask first.
+        # All buy orders (agent + player persistent) are visible in the book,
+        # giving players transparency into industrial demand before they produce.
+        # Falls back to Town endowment in Stage 1 for any unmet remainder.
+        for agent in agents:
+            if hasattr(agent, "post_buy_orders"):
+                agent.post_buy_orders(self)
+
+        records.extend(
+            self._fill_raw_agent_trades(agents, agent_by_id, town, turn)
+        )
+
+        # ── Stage 1: agents buy REMAINING raw materials from Town ──────
+        # Only buys what wasn't already filled by farmer sell orders above.
+        # desired_purchase() returns 0 for already-filled resources.
+        for agent in agents:
+            if getattr(agent, "bankrupt", False):
+                continue
+            records.extend(self._fill_raw_buys(agent, town, turn))
+
+        # ── Stage 2: Town buys finished goods ─────────────────────────
+        # Pass self (market) to consumer_demand so elasticity uses
+        # current prices rather than base prices.
+        consumer_demand = town.consumer_demand(
+            demand_mult=demand_mult,
+            market=self,
+        )
+        finished_records, unmet_demand = self._fill_consumer_demand(
+            consumer_demand, agent_by_id, town, turn
+        )
+        self.unmet_demand = dict(unmet_demand)   # expose for town.update_happiness()
+        records.extend(finished_records)
+
+        # ── Stage 3: price updates ─────────────────────────────────────
+        # ── Stage 2.5: Merchants buy from ALL markets ─────────────────────
+        # Merchants are inter-city arbitrageurs — they buy ANYTHING where
+        # local price + transport < destination price. They compete for the
+        # same goods as weavers (raw cotton, indigo, dye) AND for finished
+        # goods (cloth, luxury cloth) AND for Phase 3 commodities.
+        #
+        # Priority: Town demand (Stages 1-2) clears first; merchants get
+        # what's left. Alcabala ordinaria applies (resident casa de comercio).
+        from agents.merchant import Merchant as _Merchant
+        from resources import TRADEABLE_GOODS as _TGOODS
+        self._merchant_surplus: Dict[str, float] = {}
+        for resource in _TGOODS:
+            remaining = sum(
+                o.quantity for o in self.sell_orders if o.resource == resource
+            )
+            self._merchant_surplus[resource] = remaining
+
+        # Store agent list for legacy _launch_shipment compatibility
+        self._agents_with_surplus = [
+            a for a in agents
+            if not getattr(a, "bankrupt", False)
+            and any(getattr(a, "inventory", {}).get(g, 0) > 0 for g in _TGOODS)
+        ]
+
+        for agent in agents:
+            if not isinstance(agent, _Merchant) or getattr(agent, "bankrupt", False):
+                continue
+            # Sync current market prices into merchant.last_price
+            for r in self.last_price:
+                agent.last_price[r] = self.last_price[r]   # type: ignore
+
+            # Merchant scans ALL tradeable goods for spread opportunities.
+            # Sorted by agent's preferred_goods so priority order is respected.
+            goods_to_try = getattr(agent, "preferred_goods", _TGOODS)
+            for resource in goods_to_try:
+                if resource not in _TGOODS:
+                    continue
+                want = agent.desired_purchase(resource)
+                if want <= 0:
+                    continue
+                avail = self._merchant_surplus.get(resource, 0.0)
+                if avail <= 0:
+                    continue
+                # Cap per merchant per resource per turn — prevents a single
+                # merchant draining the entire surplus of a commodity.
+                fill  = min(want, avail, config.MERCHANT_BUY_CAP_PER_RESOURCE)
+                # Wholesale price: merchant pays MERCHANT_WHOLESALE_FACTOR × retail.
+                # This represents bulk pre-contract buying from producers,
+                # consistent with how desired_purchase() evaluated the spread.
+                retail_price = self.last_price.get(resource, BASE_PRICES.get(resource, 0.0))
+                price        = retail_price * config.MERCHANT_WHOLESALE_FACTOR
+                # Alcabala on the wholesale purchase; per-product rate if set (Feature 12.1)
+                tax_rate = _alcabala_rate(agent, resource)
+                cost     = fill * price * (1.0 + tax_rate)
+                if agent.gold < cost:         # type: ignore
+                    affordable = agent.gold / (price * (1.0 + tax_rate)) if price > 0 else 0
+                    fill = max(0.0, affordable)
+                    cost = fill * price * (1.0 + tax_rate)
+                if fill < 0.5:
+                    continue
+                tax = fill * price * tax_rate
+                agent.gold          -= cost                                        # type: ignore
+                agent.cost_this_turn += cost                                       # type: ignore
+                agent.inventory[resource] = agent.inventory.get(resource, 0.0) + fill  # type: ignore
+                self._merchant_surplus[resource] = max(0.0, avail - fill)
+                town.tax_collected += tax
+                records.append(TradeRecord(
+                    resource  = resource,
+                    quantity  = fill,
+                    price     = price,
+                    tax_paid  = tax,
+                    buyer     = agent.name,   # type: ignore
+                    seller    = "MERCADO",
+                    turn      = turn,
+                ))
+
+        self._update_prices(records, town, agents, consumer_demand, unmet_demand)
+
+        # ── Universal price nudge (Phase A enhancement) ──────────────────────
+        # Populate _all_demand and _all_filled from the consumer_demand and unmet data
+        self._all_demand = dict(consumer_demand)
+        for good, unmet in unmet_demand.items():
+            filled = consumer_demand.get(good, 0.0) - unmet
+            self._all_filled[good] = max(0.0, filled)
+        # Apply universal price nudge to all goods
+        self._universal_price_nudge()
+
+        # ── Stage 4: history + clean up ───────────────────────────────
+        for resource in RESOURCES:
+            self.price_history[resource].append(
+                self.last_price.get(resource, BASE_PRICES.get(resource, 0.0))
+            )
+
+        self.sell_orders.clear()
+        self.trade_log.extend(records)
+        return records
+
+    # ------------------------------------------------------------------
+    # Stage 1 — raw material purchases (tiered alcabala)
+    # ------------------------------------------------------------------
+
+    def _fill_raw_buys(
+        self,
+        agent: object,
+        town:  "Town",
+        turn:  int,
+    ) -> List[TradeRecord]:
+        """
+        Agent buys raw materials from Town's endowment.
+
+        Tax rate depends on agent_type:
+          farmer  → exempt (ALCABALA_EXEMPT_FIRST_SALE)
+          foreign → ALCABALA_VIENTO
+          resident → ALCABALA_ORDINARIA
+
+        Merchants are excluded here — they are inter-city arbitrageurs whose
+        job is to export surplus production, not drain the town's backstop
+        endowment that local mills and weavers depend on.  Merchants access
+        the open market exclusively through Stage 2.5 (post-consumer surplus).
+        """
+        from agents.merchant import Merchant as _MerchStage1
+        if isinstance(agent, _MerchStage1):
+            return []
+        records: List[TradeRecord] = []
+
+        for resource in TOWN_SUPPLIES:
+            want = agent.desired_purchase(resource)  # type: ignore
+            if want <= 0:
+                continue
+
+            available = town.endowment.get(resource, 0.0)
+            qty       = min(want, available)
+            if qty <= 0:
+                continue
+
+            # Per-product arancel (Feature 12.1): rate may differ per good
+            tax_rate = _alcabala_rate(agent, resource)
+            price = self._clamp_price(resource, self.last_price[resource])
+            cost  = qty * price
+            tax   = cost * tax_rate
+            total = cost + tax
+
+            if agent.gold < total:  # type: ignore
+                max_qty = agent.gold / (price * (1.0 + tax_rate)) if price > 0 else 0
+                qty     = min(qty, math.floor(max_qty))
+                if qty <= 0:
+                    continue
+                cost  = qty * price
+                tax   = cost * tax_rate
+
+            agent.gold                  -= (cost + tax)  # type: ignore
+            agent.inventory[resource]    = (             # type: ignore
+                agent.inventory.get(resource, 0.0) + qty # type: ignore
+            )
+            town.endowment[resource]    -= qty
+            town.tax_collected          += tax
+
+            # Record in sold_last_turn for the town-side seller signal
+            if hasattr(agent, "sold_last_turn"):
+                agent.sold_last_turn[resource] = (        # type: ignore
+                    agent.sold_last_turn.get(resource, 0.0) + qty  # type: ignore
+                )
+
+            records.append(TradeRecord(
+                turn     = turn,
+                resource = resource,
+                buyer    = agent.name,   # type: ignore
+                seller   = "TOWN",
+                quantity = qty,
+                price    = price,
+                tax_paid = tax,
+            ))
+
+        return records
+
+    # ------------------------------------------------------------------
+    # Stage 1.5 — raw material agent-to-agent trades
+    # ------------------------------------------------------------------
+
+    def _fill_raw_agent_trades(
+        self,
+        agents:      list,
+        agent_by_id: dict,
+        town:        "Town",
+        turn:        int,
+    ) -> List[TradeRecord]:
+        """
+        Bilateral order matching for Stage 1.5 — the "Mercado Mayor" (wholesale).
+
+        Processors posted BuyOrders before this call (via agent.post_buy_orders).
+        Player persistent BuyOrders are already in self.buy_orders.
+        Sellers posted sell orders in decide_selling().
+
+        Matching algorithm (price-priority, Virtonomics-style):
+          For each raw/intermediate good:
+            1. Sort sell orders by ask_price ASC  (cheapest seller first)
+            2. Sort buy  orders by max_price DESC (highest bidder first)
+            3. Match overlapping pairs: trade at the seller's ask_price
+               if ask_price <= buyer.max_price
+            4. Continue until one side is exhausted or no price overlap
+
+        Buyer is a BuyOrder → holds buyer_id.  We resolve the live agent (or
+        player) via buyer_id to settle gold/inventory.
+
+        Tax: seller's alcabala rate applies (farmers exempt on first sale).
+        Partial orders preserved for Stage 1 (town endowment backstop).
+        """
+        records:   List[TradeRecord] = []
+        raw_goods: tuple             = tuple(TOWN_SUPPLIES)
+
+        # Build a combined agent+player lookup: id → object with gold/inventory
+        # Used for BOTH buyer and seller settlement — players can be on either side.
+        participant_registry: dict = dict(agent_by_id)
+        # Player objects injected at market.clear() time (see self._player_registry)
+        participant_registry.update(getattr(self, "_player_registry", {}))
+        buyer_registry = participant_registry   # alias for readability
+
+        for resource in raw_goods:
+            # ── Collect asks (sell side) ──────────────────────────────────
+            offers = sorted(
+                (o for o in self.sell_orders if o.resource == resource and o.quantity > 0),
+                key=lambda o: o.ask_price,
+            )
+            if not offers:
+                continue
+
+            # ── Collect bids (buy side) from order book ───────────────────
+            # Filter to this resource, positive remaining, not from a Merchant
+            # (merchants source from Stage 2.5 surplus only).
+            from agents.merchant import Merchant as _MerchStage15
+            active_bids = sorted(
+                [
+                    bid for bid in self.buy_orders
+                    if bid.good == resource
+                    and bid.remaining > 0
+                    and bid.buyer_id not in {
+                        a.id for a in agents if isinstance(a, _MerchStage15)
+                    }
+                ],
+                key=lambda b: -b.max_price,   # highest bid first
+            )
+            if not active_bids:
+                continue
+
+            for offer in offers:
+                if not active_bids:
+                    break
+
+                # Look up seller in agents + player registry
+                seller = participant_registry.get(offer.agent_id)
+                if seller is None:
+                    continue
+
+                remaining_offer = offer.quantity
+                price    = self._clamp_price(resource, offer.ask_price)
+                tax_rate = _alcabala_rate(seller, resource)
+
+                for bid in list(active_bids):
+                    if remaining_offer <= 0:
+                        break
+                    if bid.remaining <= 0:
+                        active_bids.remove(bid)
+                        continue
+                    # Price overlap check: buyer won't pay above their max
+                    if price > bid.max_price:
+                        break   # bids are sorted desc; no cheaper ask possible
+
+                    buyer_obj = buyer_registry.get(bid.buyer_id)
+                    if buyer_obj is None:
+                        active_bids.remove(bid)
+                        continue
+
+                    fill_qty = min(bid.remaining, remaining_offer)
+                    cost     = fill_qty * price
+                    tax      = cost * tax_rate
+                    total    = cost + tax
+
+                    # Affordability check
+                    buyer_gold = getattr(buyer_obj, "gold", 0.0)
+                    if buyer_gold < total:
+                        max_qty  = buyer_gold / (price * (1.0 + tax_rate)) if price > 0 else 0
+                        fill_qty = min(fill_qty, math.floor(max_qty))
+                        if fill_qty <= 0:
+                            active_bids.remove(bid)
+                            continue
+                        cost  = fill_qty * price
+                        tax   = cost * tax_rate
+
+                    # ── Settle ───────────────────────────────────────────
+                    buyer_obj.gold                 -= (cost + tax)
+                    inv = getattr(buyer_obj, "inventory", None)
+                    if inv is not None:
+                        inv[resource] = inv.get(resource, 0.0) + fill_qty
+
+                    seller.gold                    += cost - tax
+                    s_inv = getattr(seller, "inventory", {})
+                    s_inv[resource]                 = max(
+                        0.0,
+                        s_inv.get(resource, 0.0) - fill_qty,
+                    )
+                    # revenue_this_turn only exists on Agent subclasses
+                    if hasattr(seller, "revenue_this_turn"):
+                        seller.revenue_this_turn   += cost
+                    town.tax_collected             += tax
+
+                    if hasattr(seller, "sold_last_turn"):
+                        seller.sold_last_turn[resource] = (
+                            seller.sold_last_turn.get(resource, 0.0) + fill_qty
+                        )
+
+                    bid.record_fill(fill_qty)
+                    remaining_offer -= fill_qty
+
+                    records.append(TradeRecord(
+                        turn     = turn,
+                        resource = resource,
+                        buyer    = bid.buyer_name,
+                        seller   = seller.name,
+                        quantity = fill_qty,
+                        price    = price,
+                        tax_paid = tax,
+                    ))
+                    self.last_price[resource] = price
+
+                offer.quantity = remaining_offer
+
+        # Preserve partial sell orders for Stage 2 consumer demand.
+        self.sell_orders = [
+            o for o in self.sell_orders
+            if not (o.resource in raw_goods and o.quantity <= 0)
+        ]
+
+        return records
+
+    # ------------------------------------------------------------------
+    # Stage 2 — consumer demand fill + sold_last_turn population
+    # ------------------------------------------------------------------
+
+    def _fill_consumer_demand(
+        self,
+        consumer_demand: Dict[str, float],
+        agent_by_id:     Dict[int, object],
+        town:            "Town",
+        turn:            int,
+    ) -> tuple:
+        records: List[TradeRecord] = []
+        unmet:   Dict[str, float]  = {}
+
+        # ── Option B: strata gold spending budget ──────────────────────────
+        # Consumers can only spend up to the gold available in the strata pools.
+        # Budget was accumulated from prior turns' wages/profits/Crown endowments.
+        # A budget of 0 (e.g. very first turn before any income) still allows
+        # minimal seed spending because STRATA_GOLD_SEED covers turn 1.
+        total_budget = town.consumer_budget   # sum of all strata pools pre-income
+        total_spent  = 0.0                    # accumulated spend across all goods
+
+        for resource, demand_qty in consumer_demand.items():
+            offers = sorted(
+                (o for o in self.sell_orders if o.resource == resource),
+                key=lambda o: o.ask_price,
+            )
+
+            remaining   = demand_qty
+            volume_sum  = 0.0
+            price_x_vol = 0.0
+
+            for offer in offers:
+                if remaining <= 0:
+                    break
+
+                # Hard-stop when budget exhausted
+                if total_budget > 0 and total_spent >= total_budget:
+                    break
+
+                fill_qty = min(offer.quantity, remaining)
+
+                # Trim fill_qty if it would exceed remaining budget
+                price = self._clamp_price(resource, offer.ask_price)
+                if total_budget > 0 and price > 0:
+                    affordable = (total_budget - total_spent) / price
+                    fill_qty   = min(fill_qty, affordable)
+
+                if fill_qty <= 0:
+                    break
+
+                revenue  = fill_qty * price
+                # Look up seller in agents + player registry (player can sell here too)
+                _seller_registry = dict(agent_by_id)
+                _seller_registry.update(getattr(self, "_player_registry", {}))
+                seller   = _seller_registry.get(offer.agent_id)
+
+                # Alcabala on the sale — per-product rate first, then agent type (Feature 12.1)
+                tax_rate = _alcabala_rate(seller, resource) if seller is not None else (
+                    config.PRODUCT_ALCABALA.get(resource, config.ALCABALA_ORDINARIA)
+                    * (_effective_alcabala_ordinaria / config.ALCABALA_ORDINARIA)
+                )
+                tax      = revenue * tax_rate
+
+                if seller is not None:
+                    seller.gold             += revenue - tax  # type: ignore
+                    s_inv = getattr(seller, "inventory", {})
+                    s_inv[resource]          = max(
+                        0.0,
+                        s_inv.get(resource, 0.0) - fill_qty,
+                    )
+                    if hasattr(seller, "revenue_this_turn"):
+                        seller.revenue_this_turn += revenue   # type: ignore
+
+                    # ── Populate sold_last_turn ────────────────────────
+                    if hasattr(seller, "sold_last_turn"):
+                        seller.sold_last_turn[resource] = (   # type: ignore
+                            seller.sold_last_turn.get(resource, 0.0) + fill_qty  # type: ignore
+                        )
+                else:
+                    # seller is None → import order (foreign merchant).
+                    # Collect almojarifazgo: tariff_rate was baked into
+                    # ask_price at posting time, so Crown's share is:
+                    #   tariff_per_unit = price × r / (1 + r)
+                    if offer.is_import and offer.tariff_rate > 0:
+                        customs = fill_qty * price * offer.tariff_rate / (
+                            1.0 + offer.tariff_rate
+                        )
+                        self.tariff_revenue[resource] = (
+                            self.tariff_revenue.get(resource, 0.0) + customs
+                        )
+
+                town.tax_collected += tax
+                volume_sum         += fill_qty
+                price_x_vol        += fill_qty * price
+                remaining          -= fill_qty
+                total_spent        += revenue   # track against budget
+
+                records.append(TradeRecord(
+                    turn     = turn,
+                    resource = resource,
+                    buyer    = "TOWN",
+                    # Tag import orders as "IMPORT" regardless of whether a real
+                    # consignee agent was found — this ensures the JS can distinguish
+                    # locally-produced goods from chartered/abstract imports.
+                    seller   = "IMPORT" if offer.is_import else (seller.name if seller else "UNKNOWN"),  # type: ignore
+                    quantity = fill_qty,
+                    price    = price,
+                    tax_paid = tax,
+                ))
+
+            if volume_sum > 0:
+                self.last_price[resource] = price_x_vol / volume_sum
+
+            # ── Endowment fallback for raw / intermediate food goods ───────────
+            # If agent sell orders didn't cover all demand and the resource is
+            # in TOWN_SUPPLIES (e.g. grain, flour, livestock, fresh_fish …),
+            # draw the shortfall from town.endowment.  This represents the
+            # subsistence/informal economy that the backstop is meant to model:
+            # the population buys directly from the town's reserve stock when
+            # no producer brought enough to market.
+            # Endowment draws also count against the strata budget — the town
+            # reserves are notionally purchased by the population too.
+            if remaining > 0 and resource in TOWN_SUPPLIES:
+                avail   = town.endowment.get(resource, 0.0)
+                draw    = min(remaining, avail)
+                # Apply remaining budget cap to endowment draw too
+                if total_budget > 0 and draw > 0:
+                    price_e = self._clamp_price(resource, self.last_price.get(resource, BASE_PRICES.get(resource, 0.0)))
+                    if price_e > 0:
+                        affordable_e = max(0.0, total_budget - total_spent) / price_e
+                        draw = min(draw, affordable_e)
+                if draw > 0:
+                    price_e = self._clamp_price(resource, self.last_price.get(resource, BASE_PRICES.get(resource, 0.0)))
+                    town.endowment[resource] = avail - draw
+                    # No tax on subsistence endowment draw (informal economy)
+                    volume_sum  += draw
+                    price_x_vol += draw * price_e
+                    if volume_sum > 0:
+                        self.last_price[resource] = price_x_vol / volume_sum
+                    remaining   -= draw
+                    total_spent += draw * price_e   # count against budget
+                    records.append(TradeRecord(
+                        turn     = turn,
+                        resource = resource,
+                        buyer    = "TOWN",
+                        seller   = "ENDOWMENT",
+                        quantity = draw,
+                        price    = price_e,
+                        tax_paid = 0.0,
+                    ))
+
+            unmet[resource] = max(0.0, remaining)
+
+        # ── Option B: deduct total consumer spend from strata gold pools ──
+        town.deduct_consumer_spend(total_spent)
+
+        return records, unmet
+
+    # ------------------------------------------------------------------
+    # Stage 3 — price nudge for untouched resources
+    # ------------------------------------------------------------------
+
+    def _update_prices(
+        self,
+        records:         List[TradeRecord],
+        town:            "Town",
+        agents:          list,
+        consumer_demand: Dict[str, float],
+        unmet_demand:    Dict[str, float],
+    ) -> None:
+        traded = {r.resource for r in records}
+
+        for resource in RESOURCES:
+            if resource in traded:
+                continue
+
+            if resource in RAW_MATERIALS:
+                town_supply  = town.endowment.get(resource, 0.0)
+                agent_held   = sum(
+                    getattr(a, "inventory", {}).get(resource, 0.0)
+                    for a in agents if not getattr(a, "bankrupt", False)
+                )
+                supply = town_supply + agent_held * 0.3
+                # Exclude Merchants from raw-material demand aggregation.
+                # Merchants express demand for goods not produced locally
+                # (sugar, silver, cacao, etc.) — including their demand here
+                # would drive phantom price inflation for goods with no supply.
+                # Merchant buying power is captured in Stage 2.5 instead.
+                from agents.merchant import Merchant as _M_price
+                demand = sum(
+                    agent.desired_purchase(resource)  # type: ignore
+                    for agent in agents
+                    if not getattr(agent, "bankrupt", False)
+                    and not isinstance(agent, _M_price)
+                )
+            else:
+                supply = sum(
+                    o.quantity for o in self.sell_orders
+                    if o.resource == resource
+                )
+                demand = consumer_demand.get(resource, 0.0)
+
+            self._nudge_price(resource, supply, demand)
+
+        # ── Thread cost-pass-through ───────────────────────────────────
+        # Thread is produced and consumed internally by weavers — it never
+        # enters the open market, so supply=0, demand=0, nudge=0 above, and
+        # thread stays at base 8.00 PoE forever regardless of raw_cotton costs.
+        # Fix: drift thread price toward the implied spinning cost so that
+        # weavers' pricing logic reflects actual input costs over time.
+        #   implied_thread = BASE_THREAD × (raw_cotton_price / BASE_COTTON)
+        if "thread" not in traded:
+            raw_cotton_p = self.last_price.get("raw_cotton",
+                                               BASE_PRICES.get("raw_cotton", 2.0))
+            base_rc  = BASE_PRICES.get("raw_cotton", 2.0)
+            base_thr = BASE_PRICES.get("thread", 8.0)
+            if base_rc > 0:
+                cost_ratio   = raw_cotton_p / base_rc          # e.g. 1.20 if cotton at 2.40
+                target_price = base_thr * cost_ratio            # e.g. 9.60
+                current      = self.last_price.get("thread", base_thr)
+                # Drift 15% toward target each turn (smooth, not instant)
+                new_price = current + (target_price - current) * 0.15
+                self.last_price["thread"] = self._clamp_price("thread", new_price)
+
+    # ------------------------------------------------------------------
+    # Reporting
+    # ------------------------------------------------------------------
+
+    def price_snapshot(self) -> Dict[str, float]:
+        return {
+            r: round(self.last_price.get(r, BASE_PRICES.get(r, 0.0)), 2)
+            for r in RESOURCES
+        }
+
+    def recent_avg_price(self, resource: str, window: int = 5) -> float:
+        hist = self.price_history.get(resource, [])
+        if not hist:
+            return BASE_PRICES.get(resource, 0.0)
+        recent = hist[-window:]
+        return sum(recent) / len(recent)
+
+    def volume_this_turn(self, resource: str) -> float:
+        return sum(
+            r.quantity
+            for r in self.trade_log
+            if r.turn == self.turn and r.resource == resource
+        )
+
+    def __repr__(self) -> str:
+        prices = "  ".join(
+            f"{r}={self.last_price.get(r, 0):.2f}"
+            for r in RESOURCES
+        )
+        return f"Market(turn={self.turn}, {prices})"

@@ -1,0 +1,369 @@
+# -*- coding: utf-8 -*-
+"""
+buildings/base.py  —  Cartagena | Building Base Class
+=============================================================
+Abstract base class for all physical infrastructure owned by Casa agents.
+
+Core design contract
+────────────────────
+  1. Buildings hold NO gold.  All economic accounting (gold, bankruptcy,
+     revenue history) lives on the owning Casa.
+
+  2. Buildings use the owner's inventory as a shared pool.
+       self.inventory  →  self.owner.inventory
+     This means a Farm producing raw_cotton and a Mill consuming it
+     within the same Casa do so from the same dict — no explicit
+     internal transfer needed.
+
+  3. Buildings charge overhead and worker upkeep by calling
+       self._deduct(amount, label)
+     which deducts from owner.gold and updates owner.cost_this_turn.
+
+  4. Workers are managed per-building. The Casa's workers property
+     returns the SUM across all its buildings — a read-only aggregate
+     for reporting, not an allocable pool.
+
+  5. The market interface (desired_purchase, post_sell_orders) lives on
+     the Casa, not on buildings.  A building exposes how much of a
+     resource it WANTS and PRODUCES; the Casa decides how to act on it.
+
+Lifecycle (called by Casa.decide_turn each turn)
+────────────────────────────────────────────────
+  decide_hiring(town)   → adjust worker count for this building
+  produce()             → run production recipe, update owner.inventory
+  decide_pricing(mkt)   → set ask prices for produced goods
+  post_sell_orders(mkt) → register sell offers in the market
+  pay_upkeep()          → deduct workers × WORKER_UPKEEP from owner.gold
+  pay_overhead()        → deduct building maintenance from owner.gold
+"""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Dict, List, Optional
+
+import config
+from resources import BASE_PRICES, RESOURCES, RESOURCE_DECAY_RATES, RESOURCE_STORAGE_VALUE_RATE
+
+if TYPE_CHECKING:
+    # Avoid circular import at runtime; used only for type hints.
+    from agents.casa import Casa
+
+
+class Building:
+    """
+    Abstract base for all physical infrastructure.
+
+    Subclasses must define:
+        building_type   : str   — "farm" | "mill" | "workshop" | "bodega"
+        construction_cost : float (class-level default or per-instance)
+
+    Subclasses should override:
+        decide_hiring(town) → str
+        produce()           → str
+        decide_pricing(market, peers) → str
+        post_sell_orders(market) → str
+    """
+
+    building_type:     str   = "base"
+    construction_cost: float = 0.0      # overridden at class or instance level
+
+    # ------------------------------------------------------------------
+    # Construction
+    # ------------------------------------------------------------------
+
+    def __init__(
+        self,
+        chain:             object  = None,    # CommodityChain | None
+        workers:           int     = 0,
+        capital:           float   = 0.0,
+        construction_cost: Optional[float] = None,
+    ) -> None:
+        self.chain    = chain
+        self.workers  = int(workers)
+        self.capital  = float(capital)
+
+        # Allow per-instance override of class-level construction cost
+        if construction_cost is not None:
+            self.construction_cost = float(construction_cost)
+
+        # Back-reference to owning Casa — set by Casa.add_building()
+        self.owner: Optional["Casa"] = None
+
+        # Dynamic worker ceiling (expanded when sold-out streaks occur)
+        self._capacity_top: int = max(self.workers, 1)
+
+        # Hire-lock: turns remaining before next workforce change allowed
+        self._hire_lock: int = 0
+
+        # Per-turn production tracking
+        self.production_this_turn: Dict[str, float] = {}
+
+        # Ask prices for goods this building produces (initialised from BASE_PRICES)
+        self.ask_prices: Dict[str, float] = dict(BASE_PRICES)
+
+        # ── Player override fields ────────────────────────────────────────
+        # When set by the player API, these lock hiring and pricing so the
+        # NPC automation does not overwrite the player's choices each turn.
+        self.player_worker_target: Optional[int]         = None  # locked headcount
+        self.player_price_targets: Dict[str, float]      = {}    # {good: price}
+
+        # ── Productivity multiplier flag ──────────────────────────────────
+        # Set to True by engine.add_player_building() for player-owned
+        # buildings.  Controls which productivity multiplier applies in
+        # produce(): PLAYER_PRODUCTIVITY_MULT (1.5) vs NPC_PRODUCTIVITY_MULT (2.0).
+        self.is_player_owned: bool = False
+
+    # ------------------------------------------------------------------
+    # Owner delegation  (Buildings never hold gold or a separate inventory)
+    # ------------------------------------------------------------------
+
+    @property
+    def inventory(self) -> Dict[str, float]:
+        """Shared pool — reads/writes go directly to the owning Casa."""
+        if self.owner is None:
+            raise RuntimeError(
+                f"{self.__class__.__name__} has no owner. "
+                "Call casa.add_building(building) before using it."
+            )
+        return self.owner.inventory
+
+    @property
+    def gold(self) -> float:
+        return self.owner.gold if self.owner else 0.0
+
+    @property
+    def bankrupt(self) -> bool:
+        return self.owner.bankrupt if self.owner else False
+
+    @property
+    def name(self) -> str:
+        """Human-readable label: 'CasaName · BuildingType'."""
+        owner_name = self.owner.name if self.owner else "unowned"
+        chain_tag  = f"[{self.chain.name}]" if self.chain else ""
+        return f"{owner_name}·{self.building_type}{chain_tag}"
+
+    @property
+    def sold_last_turn(self) -> Dict[str, float]:
+        """Delegate to owner so buildings can read recent sale signals."""
+        return self.owner.sold_last_turn if self.owner else {}
+
+    def _deduct(self, amount: float, label: str = "") -> None:
+        """
+        Charge `amount` PoE to the owning Casa's gold.
+        Also increments owner.cost_this_turn for profit/loss accounting.
+        Safe to call even when amount == 0.
+        """
+        if amount <= 0 or self.owner is None:
+            return
+        self.owner.gold           -= amount
+        self.owner.cost_this_turn += amount
+
+    def _credit(self, amount: float) -> None:
+        """
+        Credit `amount` PoE to the owning Casa's gold.
+        Also increments owner.revenue_this_turn.
+        """
+        if amount <= 0 or self.owner is None:
+            return
+        self.owner.gold              += amount
+        self.owner.revenue_this_turn += amount
+
+    # ------------------------------------------------------------------
+    # Upkeep  (called by Casa each turn after production)
+    # ------------------------------------------------------------------
+
+    def pay_upkeep(self) -> str:
+        """
+        Deduct worker wages from owner.gold.
+        Returns a short log string; returns "" if no workers or bankrupt.
+        """
+        if self.bankrupt or self.workers == 0:
+            return ""
+        cost = self.workers * config.WORKER_UPKEEP
+        self._deduct(cost, "worker upkeep")
+        return f"{self.building_type}: {cost:.1f} PoE upkeep ({self.workers}w)."
+
+    def pay_overhead(self) -> str:
+        """
+        Deduct building maintenance overhead from owner.gold.
+        Base returns ""; override in subclasses with non-zero overhead.
+        """
+        return ""
+
+    # ------------------------------------------------------------------
+    # Storage decay  (applied to owner inventory slice this building manages)
+    # ------------------------------------------------------------------
+
+    def apply_storage_decay(self) -> float:
+        """
+        Apply open-air decay to goods this building is responsible for.
+        By default touches ALL resources in the shared Casa inventory —
+        subclasses can narrow this to chain-specific goods if needed.
+
+        Returns value lost (PoE) for diagnostics.
+        Called by engine BEFORE agents act each turn.
+        """
+        if not config.STORAGE_DECAY_ENABLED or self.bankrupt:
+            return 0.0
+
+        value_lost = 0.0
+        inv = self.inventory
+        for resource, qty in list(inv.items()):
+            if qty <= 0:
+                continue
+            decay_rate = RESOURCE_DECAY_RATES.get(resource, 0.001)
+            lost       = qty * decay_rate
+            inv[resource] = max(0.0, qty - lost)
+            if inv[resource] < 0.05:
+                inv[resource] = 0.0
+            value_lost += lost * BASE_PRICES.get(resource, 1.0)
+        return value_lost
+
+    # ------------------------------------------------------------------
+    # Production lifecycle  (overridden by each subclass)
+    # ------------------------------------------------------------------
+
+    def desired_purchase(self, resource: str) -> float:
+        """
+        How much of `resource` this building wants to buy this turn.
+        Default: 0.0 — supply-side buildings (Farm) never buy anything.
+        Override in Mill and Workshop to express input demand.
+        """
+        return 0.0
+
+    def decide_hiring(self, town: object) -> str:
+        """Adjust workforce for this building. Override in subclasses."""
+        return ""
+
+    def produce(self) -> str:
+        """Run one turn of production. Override in subclasses."""
+        return ""
+
+    def decide_pricing(self, market: object, peers: list) -> str:
+        """Update ask prices for produced goods. Override in subclasses."""
+        return ""
+
+    def post_sell_orders(self, market: object) -> str:
+        """Register sell offers in the market. Override in subclasses."""
+        return ""
+
+    # ------------------------------------------------------------------
+    # Capital  (equipment efficiency — used by Mill and Workshop)
+    # ------------------------------------------------------------------
+
+    def capital_efficiency(self) -> float:
+        """
+        Output multiplier from invested capital.
+        efficiency = 1 + capital / CAPITAL_SCALE
+        A brand-new building with 0 capital runs at ×1.0 (baseline).
+        """
+        return 1.0 + self.capital / config.CAPITAL_SCALE
+
+    def tools_efficiency(self, batches_produced: int = 0) -> float:
+        """
+        Production bonus from physical hand tools held in the owner's inventory.
+
+        Mechanics
+        ---------
+        - Tools must be purchased from the market (sold by the Iron chain's
+          Finisher — Herrería de Herrera or equivalent).
+        - Each production batch consumes a fraction of a tool
+          (TOOLS_CONSUMPTION_RATE × batches_produced), representing wear/rust.
+        - Bonus is linear from 0 → TOOLS_SATURATION_QTY tools, capped at max.
+          0 tools  →  ×1.00  (no bonus)
+          3 tools  →  ×2.00  (full ×2 at saturation — TOOLS_BONUS_MAX = 1.0)
+
+        Side-effects: consumes tools from owner.inventory proportional to
+        batches_produced.  Called BEFORE output is calculated so the consumed
+        quantity reflects actual production, not a forecast.
+        """
+        if self.owner is None:
+            return 1.0
+
+        tools_held = self.inventory.get("tools", 0.0)
+        if tools_held <= 0.0:
+            return 1.0
+
+        # Wear and tear: consume tools proportional to production activity.
+        if batches_produced > 0:
+            consumed = min(
+                batches_produced * config.TOOLS_CONSUMPTION_RATE,
+                tools_held,
+            )
+            self.inventory["tools"] = max(0.0, tools_held - consumed)
+            tools_held = max(0.0, tools_held - consumed)
+
+        # Linear bonus: 0 tools → no bonus; SATURATION → full bonus.
+        ratio = min(tools_held / max(1, config.TOOLS_SATURATION_QTY), 1.0)
+        return 1.0 + config.TOOLS_BONUS_MAX * ratio
+
+    def _desired_tools(self) -> float:
+        """
+        How many tools this building wants to purchase this turn.
+        Returns 0 if bankrupt or owner not set.
+        Buildings aim to maintain TOOLS_TARGET_STOCK tools in inventory;
+        this buffers against supply gaps and covers ~TOOLS_TARGET_STOCK /
+        TOOLS_CONSUMPTION_RATE productive turns without restock.
+        """
+        if self.owner is None or self.bankrupt:
+            return 0.0
+        held   = self.inventory.get("tools", 0.0)
+        target = float(config.TOOLS_TARGET_STOCK)
+        return max(0.0, target - held)
+
+    def depreciate_capital(self) -> None:
+        """Apply one turn of equipment wear. Called after production."""
+        self.capital = max(0.0, self.capital * (1.0 - config.CAPITAL_DEPRECIATION))
+
+    def invest_capital(self, fraction_of_surplus: float = config.CAPITAL_INVEST_FRACTION) -> float:
+        """
+        Invest a fraction of owner surplus gold into capital equipment.
+        Returns amount invested (0 if conditions not met).
+        """
+        if self.owner is None or self.bankrupt:
+            return 0.0
+        reserve   = getattr(self.owner.profile, "reserve_gold", 200.0)
+        threshold = reserve * config.CAPITAL_INVEST_THRESHOLD
+        surplus   = max(0.0, self.owner.gold - threshold)
+        invest    = surplus * fraction_of_surplus
+        if invest < 1.0:
+            return 0.0
+        self._deduct(invest, "capital investment")
+        self.capital += invest
+        return invest
+
+    # ------------------------------------------------------------------
+    # Snapshot
+    # ------------------------------------------------------------------
+
+    def snapshot(self) -> dict:
+        chain_goods = {
+            getattr(self.chain, "raw",          None),
+            getattr(self.chain, "intermediate", None),
+            getattr(self.chain, "finished",     None),
+        } - {None} if self.chain else set()
+        return {
+            "building_type":        self.building_type,
+            "chain":                self.chain.name if self.chain else None,
+            "workers":              self.workers,
+            "capacity_top":         self._capacity_top,
+            "capital":              round(self.capital, 1),
+            "capital_eff":          round(self.capital_efficiency(), 2),
+            "construction_cost":    self.construction_cost,
+            "hire_lock":            self._hire_lock,
+            "ask_prices":           {k: round(v, 2) for k, v in self.ask_prices.items()
+                                     if k in chain_goods},
+            "production_this_turn": {k: round(v, 2)
+                                     for k, v in self.production_this_turn.items() if v > 0},
+
+            "player_worker_target": self.player_worker_target,
+            "player_price_targets":  dict(self.player_price_targets),
+        }
+
+    def __repr__(self) -> str:
+        chain_str = f" [{self.chain.name}]" if self.chain else ""
+        owner_str = self.owner.name if self.owner else "unowned"
+        return (
+            f"{self.__class__.__name__}({owner_str!r}{chain_str}, "
+            f"workers={self.workers}/{self._capacity_top}, K={self.capital:.0f})"
+        )

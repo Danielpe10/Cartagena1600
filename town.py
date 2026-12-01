@@ -1,0 +1,1068 @@
+# -*- coding: utf-8 -*-
+"""
+town.py  --  Cartagena | Town
+=====================================
+Cartagena de Indias, 
+
+v4 changes (3-stage chain):
+  - endowment simplified to raw_cotton + cloth (startup backstop only).
+  - regenerate() handles only raw_cotton + cloth backstop.
+  - consumer_demand() returns demand for clothing (sole retail good).
+
+v5 changes (Phase A — strata & happiness):
+  - Three wealth strata (poor / middle / high) each track demand fill-rate.
+  - update_happiness() called by engine after market.clear() each turn.
+  - Happiness feeds back into apply_labour_modifier() — happy workers
+    are more productive; hungry workers are less productive.
+  - city_tier property gates growth rate; _city_growth_check() in engine
+    adjusts population each turn based on four growth conditions.
+"""
+
+from __future__ import annotations
+
+from typing import Dict, List, TYPE_CHECKING
+
+import config
+from resources import RESOURCES, BASE_PRICES, RETAIL_GOODS
+
+if TYPE_CHECKING:
+    from agents.base import Agent
+    from market import Market
+
+
+class Town:
+    """Cartagena de Indias — the single city environment."""
+
+    def __init__(self, population: int = config.TOWN_POPULATION):
+        self.name:       str = "Cartagena de Indias"
+        self.population: int = population
+
+        # All endowments = regen × START_TURNS: consistent startup buffer that
+        # forces processors to buy from primary producers quickly rather than
+        # depending on a large Town stockpile for the first several turns.
+        self.endowment: Dict[str, float] = {
+            # ── Original 4-chain backstops ───────────────────────────────────
+            "raw_cotton":    config.TOWN_COTTON_REGEN        * config.TOWN_ENDOWMENT_START_TURNS,
+            "cloth":         config.TOWN_CLOTH_REGEN         * config.TOWN_ENDOWMENT_START_TURNS,
+            "sugar_cane":    config.TOWN_SUGAR_REGEN         * config.TOWN_ENDOWMENT_START_TURNS,
+            "molasses":      config.TOWN_MOLASSES_REGEN      * config.TOWN_ENDOWMENT_START_TURNS,
+            "tobacco_leaf":  config.TOWN_TOBACCO_REGEN       * config.TOWN_ENDOWMENT_START_TURNS,
+            "cured_tobacco": config.TOWN_CURED_TOBACCO_REGEN * config.TOWN_ENDOWMENT_START_TURNS,
+            "cacao_beans":   config.TOWN_CACAO_REGEN         * config.TOWN_ENDOWMENT_START_TURNS,
+            "cacao_paste":   config.TOWN_CACAO_PASTE_REGEN   * config.TOWN_ENDOWMENT_START_TURNS,
+            # ── Food chain backstops (grain, meat, fish) ─────────────────────
+            "grain":         config.TOWN_GRAIN_REGEN         * config.TOWN_ENDOWMENT_START_TURNS,
+            "flour":         config.TOWN_FLOUR_REGEN         * config.TOWN_ENDOWMENT_START_TURNS,
+            "livestock":     config.TOWN_LIVESTOCK_REGEN     * config.TOWN_ENDOWMENT_START_TURNS,
+            "cured_meat":    config.TOWN_CURED_MEAT_REGEN    * config.TOWN_ENDOWMENT_START_TURNS,
+            "fresh_fish":    config.TOWN_FRESH_FISH_REGEN    * config.TOWN_ENDOWMENT_START_TURNS,
+            "salted_fish":   config.TOWN_SALTED_FISH_REGEN   * config.TOWN_ENDOWMENT_START_TURNS,
+            # ── Indigo chain (Magdalena inflow backstops) ─────────────────────
+            "raw_indigo":    config.TOWN_RAW_INDIGO_REGEN    * config.TOWN_ENDOWMENT_START_TURNS,
+            "indigo_cake":   config.TOWN_INDIGO_CAKE_REGEN   * config.TOWN_ENDOWMENT_START_TURNS,
+            # ── Quina chain (Magdalena inflow backstops) ──────────────────────
+            "quinine_bark":  config.TOWN_QUININE_BARK_REGEN  * config.TOWN_ENDOWMENT_START_TURNS,
+            "dried_quina":   config.TOWN_DRIED_QUINA_REGEN   * config.TOWN_ENDOWMENT_START_TURNS,
+            # ── Gold chain (Magdalena inflow backstops) ───────────────────────
+            "gold_dust":     config.TOWN_GOLD_DUST_REGEN     * config.TOWN_ENDOWMENT_START_TURNS,
+            "gold_bar":      config.TOWN_GOLD_BAR_REGEN      * config.TOWN_ENDOWMENT_START_TURNS,
+            # ── Iron & Tools chain (Magdalena + import backstops) ─────────────
+            "iron_ore":      config.TOWN_IRON_ORE_REGEN      * config.TOWN_ENDOWMENT_START_TURNS,
+            "iron_ingots":   config.TOWN_IRON_INGOTS_REGEN   * config.TOWN_ENDOWMENT_START_TURNS,
+            "tools":         config.TOWN_TOOLS_REGEN         * config.TOWN_ENDOWMENT_START_TURNS,
+            # ── Construction Materials (Phase 1) ──────────────────────────────
+            "timber_log":    config.TOWN_TIMBER_LOG_REGEN    * config.TOWN_ENDOWMENT_START_TURNS,
+            "cut_timber":    config.TOWN_CUT_TIMBER_REGEN    * config.TOWN_ENDOWMENT_START_TURNS,
+            "clay":          config.TOWN_CLAY_REGEN          * config.TOWN_ENDOWMENT_START_TURNS,
+            "fired_brick":   config.TOWN_FIRED_BRICK_REGEN   * config.TOWN_ENDOWMENT_START_TURNS,
+        }
+
+        self.labour_pool: int = int(population * config.LABOUR_FRACTION)
+
+        self.tax_collected: float       = 0.0
+        self.tax_history:   List[float] = []
+
+        self.demand_history: Dict[str, List[float]] = {
+            g: [] for g in RETAIL_GOODS
+        }
+
+        self.agents: List["Agent"] = []
+
+        # ── Housing capacity (Phase B will manage this dynamically) ───────────
+        # Set to a large stub so growth is not blocked before Housing buildings
+        # are implemented.  Phase B lowers this to a real tracked capacity.
+        self.housing_capacity: int = config.TOWN_HOUSING_CAPACITY_DEFAULT
+
+        # ── Population strata & happiness ─────────────────────────────────────
+        # Three wealth tiers.  strata_fracs is mutable: the promotion system
+        # shifts shares as strata accumulate sustained savings surpluses.
+        # Shares always sum to 1.0; each has a config-defined floor and ceiling.
+        self.strata_fracs: Dict[str, float] = {
+            "poor":   config.STRATA_POOR_SHARE,
+            "middle": config.STRATA_MIDDLE_SHARE,
+            "high":   config.STRATA_HIGH_SHARE,
+        }
+        # Consecutive turns each stratum has been above the promotion threshold
+        self._strata_at_cap_turns: Dict[str, int] = {
+            "poor": 0, "middle": 0, "high": 0,
+        }
+        # happiness starts neutral so the first few turns aren't artificially good.
+        self.strata_happiness: Dict[str, float] = {
+            "poor":   0.70,
+            "middle": 0.70,
+            "high":   0.70,
+        }
+        self.happiness:         float       = 0.70
+        self.happiness_history: List[float] = []
+
+        # Per-stratum demand and fill tracking (populated by update_happiness()).
+        # Keyed as {'poor': {'grain': 20.0, ...}, 'middle': {...}, 'high': {...}}
+        self.strata_demand: Dict[str, Dict[str, float]] = {
+            "poor":   {},
+            "middle": {},
+            "high":   {},
+        }
+        self.strata_filled: Dict[str, Dict[str, float]] = {
+            "poor":   {},
+            "middle": {},
+            "high":   {},
+        }
+
+        # Last demand dict produced by consumer_demand() — used by update_happiness().
+        self._last_demand: Dict[str, float] = {}
+
+        # ── Strata consumer gold pools (Option B circular-flow model) ─────────
+        # Each stratum holds a gold balance that sources from wages/profits and
+        # is drawn down by consumer purchases during market.clear().
+        # Replenished at end of each turn; caps prevent unlimited accumulation.
+        self.strata_gold: Dict[str, float] = {
+            "poor":   config.STRATA_GOLD_SEED_POOR,
+            "middle": config.STRATA_GOLD_SEED_MIDDLE,
+            "high":   config.STRATA_GOLD_SEED_HIGH,
+        }
+        # Per-turn income breakdown for display (set by allocate_strata_income)
+        self.strata_income_this_turn: Dict[str, float] = {
+            "poor": 0.0, "middle": 0.0, "high": 0.0,
+        }
+        # How much each stratum actually spent on consumer goods this turn
+        self.strata_spent_this_turn: Dict[str, float] = {
+            "poor": 0.0, "middle": 0.0, "high": 0.0,
+        }
+
+        # Consecutive turns the city has been in emigration territory
+        self._emigration_turns: int = 0
+
+        # ── F2.2 — Housing pressure / slum tracking ───────────────────────────
+        # slum_index is computed as a property; no stored field needed.
+        # Tracks rent pressure-adjusted capacity modifier applied by sanitation.
+        # sanitation can reduce effective slum pressure over time (F2.3).
+        self._slum_pressure_adjust: float = 0.0   # cumulative sanitation bonus (+= each turn)
+
+        # ── F2.3 — Disease outbreak state ─────────────────────────────────────
+        self.disease_outbreak_turns: int   = 0    # turns remaining in active outbreak
+        self.disease_penalty:        float = 0.0  # current labour penalty (0.0–1.0)
+        self._disease_log: List[str] = []          # event messages for this turn
+
+    # ------------------------------------------------------------------
+    # Option B: Strata income allocation + consumer spending budget
+    # ------------------------------------------------------------------
+
+    # ── F2.2 — Slum / rent pressure properties ───────────────────────────────
+
+    @property
+    def slum_index(self) -> float:
+        """
+        Fraction of population living in overflow (slum) conditions.
+
+        slum_index = max(0, population − housing_capacity) / population
+
+        0.0 = everyone housed; 1.0 = entire population homeless.
+        Drives happiness penalties, disease risk, and worker penalties.
+        """
+        overflow = max(0, self.population - self.housing_capacity)
+        return overflow / max(1, self.population)
+
+    @property
+    def rent_pressure(self) -> float:
+        """
+        Housing demand pressure: population / housing_capacity.
+
+        < 1.0 = surplus housing (rents stable / falling).
+        > 1.0 = housing shortage (rents rising, slums forming).
+        """
+        return self.population / max(1, self.housing_capacity)
+
+    @property
+    def monthly_rent(self) -> float:
+        """
+        Average rent per resident per turn.
+
+        monthly_rent = RENT_BASE × rent_pressure^1.5
+        Rises super-linearly when housing is scarce.
+        """
+        return config.RENT_BASE * (self.rent_pressure ** config.RENT_PRESSURE_EXPONENT)
+
+    @property
+    def consumer_budget(self) -> float:
+        """Total gold available across all strata for consumer spending this turn."""
+        return max(0.0, sum(self.strata_gold.values()))
+
+    def allocate_strata_income(
+        self,
+        wages_paid:     float,
+        agent_profits:  float,
+        military_spend: float,
+    ) -> float:
+        """
+        Credit each stratum's gold pool with income earned this turn.
+        Returns total overflow PoE above stratum caps (routed to governor treasury).
+
+        Called by engine AFTER step 11 (pay_workers), so these funds are
+        available for NEXT turn's consumption (1-turn wage-lag).
+
+        Income sources:
+          Poor   ← wages_paid + CROWN_ENDOWMENT_POOR
+                   + unemployed × SUBSISTENCE_INCOME_RATE  (informal labour floor)
+          Middle ← military_spend × MILITARY_PAY_MIDDLE_FRAC
+                   + CROWN_ENDOWMENT_MIDDLE
+          High   ← agent_profits × AGENT_PROFIT_HIGH_FRAC
+                   + CROWN_ENDOWMENT_HIGH
+        """
+        employed    = wages_paid / max(config.WORKER_UPKEEP, 0.01)
+        employable  = int(self.population * config.LABOUR_FRACTION)
+        unemployed  = max(0.0, float(employable) - employed)
+
+        # Subsistence: minimal PoE floor (reduces inflation) + supply-side goods
+        # Unemployed produce basic food and raw goods via informal labour.
+        subsistence_poe  = unemployed * config.SUBSISTENCE_INCOME_FLOOR
+        grain_produced   = unemployed * config.SUBSISTENCE_GRAIN_RATE
+        fish_produced    = unemployed * config.SUBSISTENCE_FISH_RATE
+        livestock_prod   = unemployed * config.SUBSISTENCE_LIVESTOCK_RATE
+        sugarcane_prod   = unemployed * config.SUBSISTENCE_SUGARCANE_RATE
+        self.endowment["grain"]      = (
+            self.endowment.get("grain", 0.0) + grain_produced
+        )
+        self.endowment["fresh_fish"] = (
+            self.endowment.get("fresh_fish", 0.0) + fish_produced
+        )
+        self.endowment["livestock"]  = (
+            self.endowment.get("livestock", 0.0) + livestock_prod
+        )
+        self.endowment["sugar_cane"] = (
+            self.endowment.get("sugar_cane", 0.0) + sugarcane_prod
+        )
+        # Track subsistence totals for UI (Economía tab: produced column)
+        self._subsistence_this_turn: dict = {
+            "grain":      round(grain_produced, 2),
+            "fresh_fish": round(fish_produced,  2),
+            "livestock":  round(livestock_prod, 2),
+            "sugar_cane": round(sugarcane_prod, 2),
+        }
+
+        poor_income   = wages_paid + config.CROWN_ENDOWMENT_POOR + subsistence_poe
+        middle_income = (military_spend * config.MILITARY_PAY_MIDDLE_FRAC
+                         + config.CROWN_ENDOWMENT_MIDDLE)
+        high_income   = (max(0.0, agent_profits) * config.AGENT_PROFIT_HIGH_FRAC
+                         + config.CROWN_ENDOWMENT_HIGH)
+
+        self.strata_income_this_turn = {
+            "poor":   round(poor_income,   2),
+            "middle": round(middle_income, 2),
+            "high":   round(high_income,   2),
+        }
+
+        caps = {
+            "poor":   config.STRATA_SAVINGS_CAP_POOR,
+            "middle": config.STRATA_SAVINGS_CAP_MIDDLE,
+            "high":   config.STRATA_SAVINGS_CAP_HIGH,
+        }
+        overflow_total: float = 0.0
+        for stratum, income in (
+            ("poor",   poor_income),
+            ("middle", middle_income),
+            ("high",   high_income),
+        ):
+            uncapped = self.strata_gold[stratum] + income
+            self.strata_gold[stratum] = round(min(uncapped, caps[stratum]), 2)
+            # ── Stratum overflow → governor treasury ─────────────────────
+            # Excess savings above the cap represent surplus capital that
+            # cannot be absorbed by the stratum's consumption.  Rather than
+            # discarding it, we return it to the engine so the governor can
+            # recirculate it as production subsidies, loans, or investment.
+            overflow_total += max(0.0, uncapped - caps[stratum])
+
+        # ── Stratum promotion ────────────────────────────────────────────────
+        # Each turn, check if a stratum's savings pool is nearly full (≥ fullness
+        # threshold) for enough consecutive turns.  If so, a small fraction of
+        # that stratum "graduates" to the next tier up.  This shifts
+        # self.strata_fracs, which changes the composition of demand, the labour
+        # pool, and the happiness composite — all in historically accurate ways.
+        # Pool fullness is used (not gold per capita) because caps are set on
+        # total pool size, not individual holdings.
+        promotions: List[str] = []
+        for from_s, to_s in (("poor", "middle"), ("middle", "high")):
+            frac_from = self.strata_fracs[from_s]
+            pop_from  = self.population * frac_from
+            if pop_from < 1:
+                continue
+            pool_fullness = self.strata_gold[from_s] / max(1.0, caps[from_s])
+            if pool_fullness >= config.STRATA_PROMOTE_FULLNESS:
+                self._strata_at_cap_turns[from_s] += 1
+            else:
+                self._strata_at_cap_turns[from_s] = 0
+
+            if self._strata_at_cap_turns[from_s] >= config.STRATA_PROMOTE_STREAK:
+                # Compute how much of from_s fraction can be promoted
+                promote_frac = frac_from * config.STRATA_PROMOTE_RATE
+                new_from     = frac_from - promote_frac
+                new_to       = self.strata_fracs[to_s] + promote_frac
+
+                # Apply floors and ceilings
+                if new_from < config.STRATA_PROMOTE_MIN_FRAC:
+                    promote_frac = frac_from - config.STRATA_PROMOTE_MIN_FRAC
+                    new_from     = config.STRATA_PROMOTE_MIN_FRAC
+                    new_to       = self.strata_fracs[to_s] + promote_frac
+                if to_s == "high" and new_to > config.STRATA_PROMOTE_MAX_HIGH:
+                    new_to = config.STRATA_PROMOTE_MAX_HIGH
+                    promote_frac = new_to - self.strata_fracs[to_s]
+                    new_from = frac_from - promote_frac
+
+                if promote_frac > 0.0001:
+                    self.strata_fracs[from_s] = round(new_from, 4)
+                    self.strata_fracs[to_s]   = round(new_to,   4)
+                    # Normalise all three to ensure sum = 1.0
+                    total = sum(self.strata_fracs.values())
+                    for s in self.strata_fracs:
+                        self.strata_fracs[s] = round(self.strata_fracs[s] / total, 4)
+                    self._strata_at_cap_turns[from_s] = 0
+                    n_promoted = int(self.population * promote_frac)
+                    promotions.append(
+                        f"{n_promoted} personas ({from_s}→{to_s}, "
+                        f"nueva fracción {to_s}: {self.strata_fracs[to_s]:.3f})"
+                    )
+
+        # Store last promotion events for engine logging
+        self._last_promotions: List[str] = promotions
+        return round(overflow_total, 2)
+
+    def deduct_consumer_spend(self, total_spent: float) -> None:
+        """
+        Deduct total_spent from strata pools proportionally by current balance.
+        Called by market._fill_consumer_demand after completing the fill loop.
+        Records per-stratum spending in strata_spent_this_turn.
+        """
+        total_gold = sum(self.strata_gold.values())
+        self.strata_spent_this_turn = {"poor": 0.0, "middle": 0.0, "high": 0.0}
+
+        if total_gold <= 0 or total_spent <= 0:
+            return
+
+        actual_spent = min(total_spent, total_gold)
+        for stratum in ("poor", "middle", "high"):
+            frac = self.strata_gold[stratum] / total_gold
+            draw = round(actual_spent * frac, 2)
+            self.strata_gold[stratum] = max(0.0, round(self.strata_gold[stratum] - draw, 2))
+            self.strata_spent_this_turn[stratum] = draw
+
+    # ------------------------------------------------------------------
+    # Turn actions
+    # ------------------------------------------------------------------
+
+    def regenerate(
+        self,
+        cotton_mult:              float = 1.0,
+        sanitation_effectiveness: float = 0.0,
+    ) -> None:
+        """
+        Replenish Town endowment each turn.
+
+        raw_cotton: backstop only — CottonFarmers are the primary supply.
+        cloth: tiny startup buffer — Mills take over from Turn 2.
+        """
+        rc_base = config.TOWN_COTTON_REGEN * cotton_mult
+        rc_cap  = config.TOWN_COTTON_REGEN * config.TOWN_ENDOWMENT_CAP_TURNS
+
+        self.endowment["raw_cotton"] = min(
+            self.endowment.get("raw_cotton", 0) + rc_base,
+            rc_cap,
+        )
+
+        cloth_cap = config.TOWN_CLOTH_REGEN * config.TOWN_ENDOWMENT_CAP_TURNS
+        self.endowment["cloth"] = min(
+            self.endowment.get("cloth", 0) + config.TOWN_CLOTH_REGEN,
+            cloth_cap,
+        )
+
+        # ── Spirits chain backstops ──────────────────────────────────────
+        sc_cap = config.TOWN_SUGAR_REGEN * config.TOWN_ENDOWMENT_CAP_TURNS
+        self.endowment["sugar_cane"] = min(
+            self.endowment.get("sugar_cane", 0) + config.TOWN_SUGAR_REGEN,
+            sc_cap,
+        )
+        mol_cap = config.TOWN_MOLASSES_REGEN * config.TOWN_ENDOWMENT_CAP_TURNS
+        self.endowment["molasses"] = min(
+            self.endowment.get("molasses", 0) + config.TOWN_MOLASSES_REGEN,
+            mol_cap,
+        )
+
+        # ── Tobacco chain backstops ──────────────────────────────────────
+        tbl_cap = config.TOWN_TOBACCO_REGEN * config.TOWN_ENDOWMENT_CAP_TURNS
+        self.endowment["tobacco_leaf"] = min(
+            self.endowment.get("tobacco_leaf", 0) + config.TOWN_TOBACCO_REGEN,
+            tbl_cap,
+        )
+        ct_cap = config.TOWN_CURED_TOBACCO_REGEN * config.TOWN_ENDOWMENT_CAP_TURNS
+        self.endowment["cured_tobacco"] = min(
+            self.endowment.get("cured_tobacco", 0) + config.TOWN_CURED_TOBACCO_REGEN,
+            ct_cap,
+        )
+
+        # ── Cacao chain backstops ────────────────────────────────────────
+        cb_cap = config.TOWN_CACAO_REGEN * config.TOWN_ENDOWMENT_CAP_TURNS
+        self.endowment["cacao_beans"] = min(
+            self.endowment.get("cacao_beans", 0) + config.TOWN_CACAO_REGEN,
+            cb_cap,
+        )
+        cp_cap = config.TOWN_CACAO_PASTE_REGEN * config.TOWN_ENDOWMENT_CAP_TURNS
+        self.endowment["cacao_paste"] = min(
+            self.endowment.get("cacao_paste", 0) + config.TOWN_CACAO_PASTE_REGEN,
+            cp_cap,
+        )
+
+        # ── Grain food chain backstops (scaled by city_tier) ────────────
+        # Aldea=1.0×, Villa=1.5×, Ciudad=2.0×, Ciudad Mayor=2.5×, Metrópoli=3.0×
+        # Tier multiplier gives the Crown a larger endowment role as the city
+        # grows and a single farmer can no longer meet household grain demand.
+        _TIER_FOOD_MULT = (1.0, 1.5, 2.0, 2.5, 3.0)
+        food_tier_mult = _TIER_FOOD_MULT[min(self.city_tier, len(_TIER_FOOD_MULT) - 1)]
+
+        gr_regen = config.TOWN_GRAIN_REGEN * food_tier_mult
+        gr_cap   = gr_regen * config.TOWN_ENDOWMENT_CAP_TURNS
+        self.endowment["grain"] = min(
+            self.endowment.get("grain", 0) + gr_regen,
+            gr_cap,
+        )
+        fl_regen = config.TOWN_FLOUR_REGEN * food_tier_mult
+        fl_cap   = fl_regen * config.TOWN_ENDOWMENT_CAP_TURNS
+        self.endowment["flour"] = min(
+            self.endowment.get("flour", 0) + fl_regen,
+            fl_cap,
+        )
+
+        # ── Meat food chain backstops (scaled by city_tier) ──────────────
+        lv_regen = config.TOWN_LIVESTOCK_REGEN * food_tier_mult
+        lv_cap   = lv_regen * config.TOWN_ENDOWMENT_CAP_TURNS
+        self.endowment["livestock"] = min(
+            self.endowment.get("livestock", 0) + lv_regen,
+            lv_cap,
+        )
+        cm_regen = config.TOWN_CURED_MEAT_REGEN * food_tier_mult
+        cm_cap   = cm_regen * config.TOWN_ENDOWMENT_CAP_TURNS
+        self.endowment["cured_meat"] = min(
+            self.endowment.get("cured_meat", 0) + cm_regen,
+            cm_cap,
+        )
+
+        # ── Fish food chain backstops (scaled by city_tier) ──────────────
+        ff_regen = config.TOWN_FRESH_FISH_REGEN * food_tier_mult
+        ff_cap   = ff_regen * config.TOWN_ENDOWMENT_CAP_TURNS
+        self.endowment["fresh_fish"] = min(
+            self.endowment.get("fresh_fish", 0) + ff_regen,
+            ff_cap,
+        )
+        sf_regen = config.TOWN_SALTED_FISH_REGEN * food_tier_mult
+        sf_cap   = sf_regen * config.TOWN_ENDOWMENT_CAP_TURNS
+        self.endowment["salted_fish"] = min(
+            self.endowment.get("salted_fish", 0) + sf_regen,
+            sf_cap,
+        )
+
+        # ── Indigo chain backstops (Magdalena inflow) ───────────────────
+        ri_cap = config.TOWN_RAW_INDIGO_REGEN * config.TOWN_ENDOWMENT_CAP_TURNS
+        self.endowment["raw_indigo"] = min(
+            self.endowment.get("raw_indigo", 0) + config.TOWN_RAW_INDIGO_REGEN,
+            ri_cap,
+        )
+        ic_cap = config.TOWN_INDIGO_CAKE_REGEN * config.TOWN_ENDOWMENT_CAP_TURNS
+        self.endowment["indigo_cake"] = min(
+            self.endowment.get("indigo_cake", 0) + config.TOWN_INDIGO_CAKE_REGEN,
+            ic_cap,
+        )
+
+        # ── Quina chain backstops (Magdalena inflow) ────────────────────
+        qb_cap = config.TOWN_QUININE_BARK_REGEN * config.TOWN_ENDOWMENT_CAP_TURNS
+        self.endowment["quinine_bark"] = min(
+            self.endowment.get("quinine_bark", 0) + config.TOWN_QUININE_BARK_REGEN,
+            qb_cap,
+        )
+        dq_cap = config.TOWN_DRIED_QUINA_REGEN * config.TOWN_ENDOWMENT_CAP_TURNS
+        self.endowment["dried_quina"] = min(
+            self.endowment.get("dried_quina", 0) + config.TOWN_DRIED_QUINA_REGEN,
+            dq_cap,
+        )
+
+        # ── Gold chain backstops (Magdalena inflow) ─────────────────────
+        gd_cap = config.TOWN_GOLD_DUST_REGEN * config.TOWN_ENDOWMENT_CAP_TURNS
+        self.endowment["gold_dust"] = min(
+            self.endowment.get("gold_dust", 0) + config.TOWN_GOLD_DUST_REGEN,
+            gd_cap,
+        )
+        gb_cap = config.TOWN_GOLD_BAR_REGEN * config.TOWN_ENDOWMENT_CAP_TURNS
+        self.endowment["gold_bar"] = min(
+            self.endowment.get("gold_bar", 0) + config.TOWN_GOLD_BAR_REGEN,
+            gb_cap,
+        )
+
+        # ── Iron & Tools chain backstops ────────────────────────────────
+        io_cap = config.TOWN_IRON_ORE_REGEN * config.TOWN_ENDOWMENT_CAP_TURNS
+        self.endowment["iron_ore"] = min(
+            self.endowment.get("iron_ore", 0) + config.TOWN_IRON_ORE_REGEN,
+            io_cap,
+        )
+        ii_cap = config.TOWN_IRON_INGOTS_REGEN * config.TOWN_ENDOWMENT_CAP_TURNS
+        self.endowment["iron_ingots"] = min(
+            self.endowment.get("iron_ingots", 0) + config.TOWN_IRON_INGOTS_REGEN,
+            ii_cap,
+        )
+        # Tools trickle in as imports — minimal backstop so capital loop can start
+        to_cap = config.TOWN_TOOLS_REGEN * config.TOWN_ENDOWMENT_CAP_TURNS
+        self.endowment["tools"] = min(
+            self.endowment.get("tools", 0) + config.TOWN_TOOLS_REGEN,
+            to_cap,
+        )
+
+        # ── Construction Materials backstops (Phase 1) ───────────────────
+        tl_cap = config.TOWN_TIMBER_LOG_REGEN * config.TOWN_ENDOWMENT_CAP_TURNS
+        self.endowment["timber_log"] = min(
+            self.endowment.get("timber_log", 0) + config.TOWN_TIMBER_LOG_REGEN,
+            tl_cap,
+        )
+        ct_cap = config.TOWN_CUT_TIMBER_REGEN * config.TOWN_ENDOWMENT_CAP_TURNS
+        self.endowment["cut_timber"] = min(
+            self.endowment.get("cut_timber", 0) + config.TOWN_CUT_TIMBER_REGEN,
+            ct_cap,
+        )
+        cl_cap = config.TOWN_CLAY_REGEN * config.TOWN_ENDOWMENT_CAP_TURNS
+        self.endowment["clay"] = min(
+            self.endowment.get("clay", 0) + config.TOWN_CLAY_REGEN,
+            cl_cap,
+        )
+        fb_cap = config.TOWN_FIRED_BRICK_REGEN * config.TOWN_ENDOWMENT_CAP_TURNS
+        self.endowment["fired_brick"] = min(
+            self.endowment.get("fired_brick", 0) + config.TOWN_FIRED_BRICK_REGEN,
+            fb_cap,
+        )
+
+    def apply_labour_modifier(
+        self,
+        labour_mult:              float = 1.0,
+        sanitation_effectiveness: float = 0.0,
+    ) -> None:
+        base         = int(self.population * config.LABOUR_FRACTION)
+        san_bonus    = sanitation_effectiveness * config.GOV_SANITATION_LABOUR_BOOST
+        boosted_base = int(base * (1.0 + san_bonus))
+
+        # ── Happiness → labour productivity adjustment ─────────────────────
+        # Well-fed, housed workers are more productive; hungry ones absent more.
+        h = self.happiness
+        if h > config.HAPPINESS_HIGH_THRESHOLD:
+            happiness_mult = 1.0 + config.HAPPINESS_LABOUR_HIGH
+        elif h > config.HAPPINESS_LOW_THRESHOLD:
+            happiness_mult = 1.0
+        elif h > config.HAPPINESS_CRIT_THRESHOLD:
+            happiness_mult = 1.0 + config.HAPPINESS_LABOUR_LOW   # negative value
+        else:
+            happiness_mult = 1.0 + config.HAPPINESS_LABOUR_CRIT  # larger negative
+        # ──────────────────────────────────────────────────────────────────────
+
+        # F2.2 — slum labour penalty (applied after happiness multiplier)
+        slum_mult = 1.0
+        if self.slum_index >= config.SLUM_THRESHOLD_HIGH:
+            slum_mult = max(0.7, 1.0 - config.SLUM_WORKER_PENALTY)
+
+        # F2.3 — disease outbreak penalty
+        disease_mult = max(0.0, 1.0 - self.disease_penalty)
+
+        self.labour_pool = max(0, int(
+            boosted_base * labour_mult * happiness_mult * slum_mult * disease_mult
+        ))
+
+    # ------------------------------------------------------------------
+    # City tier (read-only derived property)
+    # ------------------------------------------------------------------
+
+    @property
+    def city_tier(self) -> int:
+        """
+        Returns 0–4 based on current population.
+        Tier gates available chains, agent slots, and growth rate.
+
+          0  Aldea      < 1,500
+          1  Villa      1,500–3,999
+          2  Ciudad     4,000–7,999
+          3  C. Mayor   8,000–14,999
+          4  Metrópoli  ≥ 15,000
+        """
+        p = self.population
+        thresholds = config.CITY_TIER_THRESHOLDS   # (0, 1500, 4000, 8000, 15000)
+        for tier in range(len(thresholds) - 1, -1, -1):
+            if p >= thresholds[tier]:
+                return tier
+        return 0
+
+    @property
+    def tier_name(self) -> str:
+        return ("Aldea", "Villa", "Ciudad", "Ciudad Mayor", "Metrópoli")[self.city_tier]
+
+    # ------------------------------------------------------------------
+    # Happiness update — called by engine after market.clear()
+    # ------------------------------------------------------------------
+
+    # Goods scored per stratum.  A good may appear in multiple strata;
+    # each stratum's happiness is computed independently from its own basket.
+    _STRATA_GOODS: Dict[str, list] = {
+        # Cumulative baskets: each stratum consumes its own goods PLUS
+        # all goods from lower strata (richer folk still eat bread and fish).
+        "poor": [
+            "grain", "fresh_fish", "salted_fish", "bread",
+            "cloth", "flour", "rum",   # expanded: poor buy fabric, flour and cheap rum
+            "clothing",
+        ],
+        "middle": [
+            # inherited from poor
+            "grain", "fresh_fish", "salted_fish", "bread",
+            "cloth", "flour", "rum", "clothing",
+            # middle exclusives
+            "cured_meat", "sausages", "smoked_fish",
+        ],
+        "high": [
+            # inherited from poor
+            "grain", "fresh_fish", "salted_fish", "bread",
+            "cloth", "flour", "rum", "clothing",
+            # inherited from middle
+            "cured_meat", "sausages", "smoked_fish",
+            # high exclusives
+            "chocolate", "cigars", "fine_linen", "wine_cask",
+        ],
+    }
+
+    def update_happiness(self, unmet_demand: Dict[str, float]) -> None:
+        """
+        Recalculate per-stratum happiness and the weighted overall score.
+
+        Called by SimEngine immediately after market.clear() each turn.
+        Uses self._last_demand (set by consumer_demand() this same turn)
+        as the total-demand denominator for proportional unmet attribution,
+        and STRATA_BASE_DEMAND (from config) to compute each stratum's own
+        expected quota.
+
+        Unmet demand attribution:
+          Each stratum's share of unmet_demand[g] is proportional to its
+          fraction of total demand for that good.  This keeps aggregate
+          fill accounting consistent with market.clear().
+
+        Rolling average window = config.HAPPINESS_ROLL_TURNS:
+            new_score = prev × (1 - w) + raw × w,  where w = 1 / window
+        """
+        w     = 1.0 / max(1, config.HAPPINESS_ROLL_TURNS)
+        scale = self.population / max(1, config.DEMAND_SCALE_POP)
+
+        for stratum, goods in self._STRATA_GOODS.items():
+            fill_rates:    List[float]        = []
+            s_demand:      Dict[str, float]   = {}
+            s_filled:      Dict[str, float]   = {}
+
+            # Per-stratum base quantities from config matrix
+            stratum_bases = config.STRATA_BASE_DEMAND.get(stratum, {})
+
+            for g in goods:
+                # This stratum's expected quota, scaled by current population
+                base_qty  = stratum_bases.get(g, self._last_demand.get(g, 0.0))
+                demanded  = round(base_qty * scale, 2)
+
+                # Attribute unmet demand proportionally by stratum share
+                total_demanded = self._last_demand.get(g, 0.0)
+                if total_demanded > 0 and demanded > 0:
+                    frac     = min(1.0, demanded / total_demanded)
+                    unfilled = unmet_demand.get(g, 0.0) * frac
+                elif demanded > 0:
+                    # Good only in this stratum — absorb all unmet
+                    unfilled = unmet_demand.get(g, 0.0)
+                else:
+                    unfilled = 0.0
+
+                filled = max(0.0, demanded - unfilled)
+                s_demand[g] = demanded
+                s_filled[g] = round(filled, 2)
+
+                if demanded > 0.0:
+                    fill_rates.append(min(1.0, filled / demanded))
+                else:
+                    fill_rates.append(1.0)   # no demand → trivially satisfied
+
+            self.strata_demand[stratum] = s_demand
+            self.strata_filled[stratum] = s_filled
+
+            raw_score = sum(fill_rates) / len(fill_rates) if fill_rates else 1.0
+            prev      = self.strata_happiness[stratum]
+            self.strata_happiness[stratum] = round(prev * (1.0 - w) + raw_score * w, 4)
+
+        # Weighted composite — uses self.strata_fracs (mutable via promotion)
+        self.happiness = round(
+            self.strata_fracs["poor"]   * self.strata_happiness["poor"]
+            + self.strata_fracs["middle"] * self.strata_happiness["middle"]
+            + self.strata_fracs["high"]   * self.strata_happiness["high"],
+            4,
+        )
+        self.happiness_history.append(self.happiness)
+
+    # ------------------------------------------------------------------
+    # Food substitution logic (Phase A)
+    # ------------------------------------------------------------------
+
+    def _apply_food_substitution(self, strata_demand: dict, market_prices: dict) -> dict:
+        """
+        Shift demand upstream when processed food prices spike.
+
+        Bread → Flour (poor stratum): if bread gets expensive, poor switch to flour
+        Flour → Grain (poor + middle strata): if flour gets expensive, switch to grain
+        """
+        # Bread → Flour (poor stratum)
+        bread_price = market_prices.get('bread', BASE_PRICES.get('bread', 8.0))
+        bread_ratio = bread_price / max(0.01, BASE_PRICES.get('bread', 8.0))
+        if bread_ratio > config.BREAD_SUBST_THRESHOLD:
+            excess     = bread_ratio - config.BREAD_SUBST_THRESHOLD
+            shift_frac = min(config.SUBST_SHIFT_MAX, excess * config.SUBST_SHIFT_RATE)
+            poor       = strata_demand.get('poor', {})
+            shift      = poor.get('bread', 0.0) * shift_frac
+            poor['bread']  = max(0.0, poor.get('bread', 0.0) - shift)
+            poor['flour']  = poor.get('flour', 0.0) + shift * 2.0
+
+        # Flour → Grain (poor + middle strata)
+        flour_price = market_prices.get('flour', BASE_PRICES.get('flour', 5.0))
+        flour_ratio = flour_price / max(0.01, BASE_PRICES.get('flour', 5.0))
+        if flour_ratio > config.FLOUR_SUBST_THRESHOLD:
+            excess     = flour_ratio - config.FLOUR_SUBST_THRESHOLD
+            shift_frac = min(config.SUBST_SHIFT_MAX, excess * config.SUBST_SHIFT_RATE)
+            for s in ('poor', 'middle'):
+                sd    = strata_demand.get(s, {})
+                shift = sd.get('flour', 0.0) * shift_frac
+                sd['flour'] = max(0.0, sd.get('flour', 0.0) - shift)
+                sd['grain'] = sd.get('grain', 0.0) + shift * 2.0
+
+        return strata_demand
+
+    # ------------------------------------------------------------------
+    # Consumer demand — price-elastic
+    # ------------------------------------------------------------------
+
+    def consumer_demand(
+        self,
+        demand_mult: float = 1.0,
+        market: "Market" = None,
+    ) -> Dict[str, float]:
+        """
+        Quantity of each retail good the population wants this turn.
+
+        Formula (constant-elasticity):
+            demand = BASE_QTY × (population / DEMAND_SCALE_POP)
+                     × (current_price / base_price) ^ elasticity
+
+        Staple foods (bread) have a higher minimum floor than luxuries to
+        reflect that basic nutrition demand never falls to zero.
+
+        Goods covered
+        ─────────────
+          Luxuries  : clothing, rum, cigars, chocolate   (floor = 1 unit)
+          Food      : bread, sausages, smoked_fish        (floor = 30% of base)
+        """
+        # Base scale — population-proportional, no wealth multiplier at this level.
+        # Stratum-specific boosts are applied per-good below.
+        scale = (self.population / config.DEMAND_SCALE_POP) * demand_mult
+
+        # ── Per-stratum savings fullness ────────────────────────────────
+        caps = {
+            "poor":   config.STRATA_SAVINGS_CAP_POOR,
+            "middle": config.STRATA_SAVINGS_CAP_MIDDLE,
+            "high":   config.STRATA_SAVINGS_CAP_HIGH,
+        }
+        strata_boosts = {
+            "poor":   config.STRATA_DEMAND_BOOST_POOR,
+            "middle": config.STRATA_DEMAND_BOOST_MIDDLE,
+            "high":   config.STRATA_DEMAND_BOOST_HIGH,
+        }
+        # fullness[s] ∈ [0, 1] — fraction of cap the pool currently holds
+        fullness = {
+            s: min(1.0, self.strata_gold[s] / max(1.0, caps[s]))
+            for s in ("poor", "middle", "high")
+        }
+        # good_boost[good] = multiplier to apply to that good's demand
+        # A good can be boosted by at most one stratum (primary owner).
+        good_boost: Dict[str, float] = {}
+        for stratum, goods in config.STRATA_GOODS.items():
+            multiplier = 1.0 + fullness[stratum] * strata_boosts[stratum]
+            for good in goods:
+                good_boost[good] = multiplier
+
+        def elastic_qty(
+            good:        str,
+            base_qty:    float,
+            elasticity:  float,
+            min_floor:   float = 1.0,
+        ) -> float:
+            """
+            Returns price-elastic demand quantity.
+            min_floor: absolute minimum units demanded regardless of price.
+            """
+            if market is None:
+                return max(min_floor, base_qty * scale)
+            price      = market.get_price(good)
+            base_price = BASE_PRICES.get(good, price)
+            if base_price <= 0:
+                return max(min_floor, base_qty * scale)
+            ratio  = price / base_price
+            factor = ratio ** elasticity
+            return max(min_floor, base_qty * scale * factor)
+
+        # CRITICAL: Dict insertion order = fill priority when consumer budget
+        # is exhausted.  Essential staple foods are listed FIRST so they
+        # are always satisfied before discretionary and luxury goods.
+        # This prevents the pathological case where expensive clothing
+        # exhausts the budget before cheap bread can be purchased.
+        demand: Dict[str, float] = {
+            # ── Tier 1: Raw food staples (cheapest, essential) ────────────
+            # Poor households buying unprocessed food directly at market.
+            "grain": elastic_qty(
+                "grain",
+                config.BASE_GRAIN_DEMAND,
+                config.DEMAND_ELASTICITY_GRAIN,
+                min_floor=round(config.BASE_GRAIN_DEMAND * 0.15 * scale, 1),
+            ),
+            "fresh_fish": elastic_qty(
+                "fresh_fish",
+                config.BASE_FRESH_FISH_DEMAND,
+                config.DEMAND_ELASTICITY_FRESH_FISH,
+                min_floor=round(config.BASE_FRESH_FISH_DEMAND * 0.15 * scale, 1),
+            ),
+            "livestock": elastic_qty(
+                "livestock",
+                config.BASE_LIVESTOCK_DEMAND,
+                config.DEMAND_ELASTICITY_LIVESTOCK,
+                min_floor=round(config.BASE_LIVESTOCK_DEMAND * 0.15 * scale, 1),
+            ),
+
+            # ── Tier 2: Processed food staples ────────────────────────────
+            "bread": elastic_qty(
+                "bread",
+                config.BASE_BREAD_DEMAND,
+                config.DEMAND_ELASTICITY_BREAD,
+                min_floor=round(config.BASE_BREAD_DEMAND * 0.30 * scale, 1),
+            ),
+            "salted_fish": elastic_qty(
+                "salted_fish",
+                config.BASE_SALTED_FISH_DEMAND,
+                config.DEMAND_ELASTICITY_SALTED_FISH,
+                min_floor=round(config.BASE_SALTED_FISH_DEMAND * 0.20 * scale, 1),
+            ),
+            "flour": elastic_qty(
+                "flour",
+                config.BASE_FLOUR_DEMAND,
+                config.DEMAND_ELASTICITY_FLOUR,
+                min_floor=round(config.BASE_FLOUR_DEMAND * 0.20 * scale, 1),
+            ),
+            "cured_meat": elastic_qty(
+                "cured_meat",
+                config.BASE_CURED_MEAT_DEMAND,
+                config.DEMAND_ELASTICITY_CURED_MEAT,
+                min_floor=round(config.BASE_CURED_MEAT_DEMAND * 0.20 * scale, 1),
+            ),
+
+            # ── Tier 3: Finished food (premium, but still essential) ──────
+            "sausages": elastic_qty(
+                "sausages",
+                config.BASE_SAUSAGES_DEMAND,
+                config.DEMAND_ELASTICITY_SAUSAGES,
+                min_floor=round(config.BASE_SAUSAGES_DEMAND * 0.25 * scale, 1),
+            ),
+            "smoked_fish": elastic_qty(
+                "smoked_fish",
+                config.BASE_SMOKED_FISH_DEMAND,
+                config.DEMAND_ELASTICITY_SMOKED_FISH,
+                min_floor=round(config.BASE_SMOKED_FISH_DEMAND * 0.25 * scale, 1),
+            ),
+
+            # ── Tier 3.5: Raw cloth — poor buy fabric to sew own clothes ─
+            # Competes with workshops for cloth supply but provides an
+            # affordable textile option when finished clothing is too expensive.
+            "cloth": elastic_qty(
+                "cloth",
+                config.BASE_CLOTH_DEMAND,
+                config.DEMAND_ELASTICITY_CLOTH,
+                min_floor=1.0,
+            ),
+
+            # ── Tier 4: Semi-luxury (clothing, rum) ───────────────────────
+            # Clothing is cheaper per unit than many luxuries but still
+            # discretionary vs. food. Rum is a social staple / analgesic.
+            "clothing": elastic_qty(
+                "clothing",
+                config.BASE_CLOTHING_DEMAND,
+                config.DEMAND_ELASTICITY_CLOTHING,
+                min_floor=1.0,
+            ),
+            "rum": elastic_qty(
+                "rum",
+                config.BASE_RUM_DEMAND,
+                config.DEMAND_ELASTICITY_RUM,
+                min_floor=1.0,
+            ),
+
+            # ── Tier 5: Pure luxuries (filled last; budget permitting) ────
+            "cigars": elastic_qty(
+                "cigars",
+                config.BASE_CIGARS_DEMAND,
+                config.DEMAND_ELASTICITY_CIGARS,
+                min_floor=1.0,
+            ),
+            "chocolate": elastic_qty(
+                "chocolate",
+                config.BASE_CHOCOLATE_DEMAND,
+                config.DEMAND_ELASTICITY_CHOCOLATE,
+                min_floor=1.0,
+            ),
+            "fine_linen": elastic_qty(
+                "fine_linen",
+                config.BASE_FINE_LINEN_DEMAND,
+                config.DEMAND_ELASTICITY_FINE_LINEN,
+                min_floor=1.0,
+            ),
+            "wine_cask": elastic_qty(
+                "wine_cask",
+                config.BASE_WINE_CASK_DEMAND,
+                config.DEMAND_ELASTICITY_WINE_CASK,
+                min_floor=1.0,
+            ),
+            "paper_bundle": elastic_qty(
+                "paper_bundle",
+                config.BASE_PAPER_BUNDLE_DEMAND,
+                config.DEMAND_ELASTICITY_PAPER_BUNDLE,
+                min_floor=1.0,
+            ),
+
+            # ── Export-chain local demand (niche, filled last) ────────────
+            "indigo_dye": elastic_qty(
+                "indigo_dye",
+                config.BASE_INDIGO_DYE_DEMAND,
+                config.DEMAND_ELASTICITY_INDIGO_DYE,
+                min_floor=1,
+            ),
+            "quina_extract": elastic_qty(
+                "quina_extract",
+                config.BASE_QUINA_EXTRACT_DEMAND,
+                config.DEMAND_ELASTICITY_QUINA_EXTRACT,
+                min_floor=1,
+            ),
+        }
+
+        # ── Stratum-specific wealth demand boost ─────────────────────────
+        # Apply per-good multiplier based on which stratum primarily consumes
+        # that good and how full that stratum's savings pool is.
+        # Only boosts goods in STRATA_GOODS; all other goods unchanged.
+        for good, multiplier in good_boost.items():
+            if good in demand:
+                demand[good] = round(demand[good] * multiplier, 2)
+
+        # ── STRATA_DIRECT_DEMAND: household purchases of intermediate goods ─
+        # Poor grind grain at home; middle class bake flour at home; etc.
+        # These add to the demand already computed above (additive, not replacing).
+        # Uses self.strata_fracs (mutable — updated by promotion system).
+        for stratum, goods_dict in config.STRATA_DIRECT_DEMAND.items():
+            stratum_pop = self.population * self.strata_fracs.get(stratum, 0.0)
+            for good, qty_per_1000 in goods_dict.items():
+                base_qty = qty_per_1000 * stratum_pop / 1000.0
+                if market is not None:
+                    price    = market.get_price(good)
+                    base_p   = BASE_PRICES.get(good, price)
+                    e = (config.DEMAND_ELASTICITY
+                         .get(stratum, {})
+                         .get(good, config.DEMAND_ELASTICITY_DEFAULT))
+                    ratio    = price / base_p if base_p > 0 else 1.0
+                    qty      = base_qty * (ratio ** e)
+                    qty      = max(base_qty * 0.30, qty)   # 30% floor
+                else:
+                    qty = base_qty
+                demand[good] = demand.get(good, 0.0) + qty
+
+        # ── Cross-price substitution cascade ─────────────────────────────
+        # When bread is too expensive, poor shift demand to flour (home baking).
+        # When flour is too expensive, households shift demand to grain (grinding).
+        if market is not None:
+            demand = self._apply_food_substitution(demand, market.last_price)
+
+        for good, qty in demand.items():
+            self.demand_history.setdefault(good, []).append(round(qty, 2))
+
+        # Cache for update_happiness() called later this same turn
+        self._last_demand = {g: v for g, v in demand.items()}
+
+        return demand
+
+    def available_workers(self) -> int:
+        employed = sum(
+            getattr(a, "workers", 0)
+            for a in self.agents
+            if not getattr(a, "bankrupt", False)
+        )
+        return max(0, self.labour_pool - employed)
+
+    def record_tax_turn(self) -> None:
+        """
+        Snapshot current cumulative tax_collected into tax_history.
+        Called by engine at end of each turn so that tax_this_turn can be
+        derived as tax_history[-1] - tax_history[-2] in the next turn's snapshot.
+        """
+        self.tax_history.append(self.tax_collected)
+        # Keep bounded (last 200 turns)
+        if len(self.tax_history) > 200:
+            self.tax_history = self.tax_history[-200:]
+
+    # ------------------------------------------------------------------
+    # Snapshot
+    # ------------------------------------------------------------------
+
+    def snapshot(self) -> dict:
+        return {
+            "population":        self.population,
+            "city_tier":         self.city_tier,
+            "tier_name":         self.tier_name,
+            "labour_pool":       self.labour_pool,
+            "available_workers": self.available_workers(),
+            "endowment": {
+                k: round(v, 1) for k, v in self.endowment.items()
+            },
+            "tax_collected":  round(self.tax_collected, 2),
+            "tax_this_turn": (
+                round(self.tax_history[-1] - self.tax_history[-2], 2)
+                if len(self.tax_history) >= 2
+                else round(self.tax_history[-1], 2) if self.tax_history else 0.0
+            ),
+            # ── Phase A: happiness ────────────────────────────────────────
+            "happiness":          round(self.happiness, 3),
+            "strata_happiness":   {k: round(v, 3) for k, v in self.strata_happiness.items()},
+            "strata_demand":      self.strata_demand,
+            "strata_filled":      self.strata_filled,
+            "housing_capacity":   self.housing_capacity,
+            # ── F2.2: slum / rent data ────────────────────────────────────
+            "slum_index":         round(self.slum_index, 3),
+            "rent_pressure":      round(self.rent_pressure, 3),
+            "monthly_rent":       round(self.monthly_rent, 3),
+            # ── F2.3: disease state ───────────────────────────────────────
+            "disease_outbreak_turns": self.disease_outbreak_turns,
+            "disease_penalty":        round(self.disease_penalty, 3),
+            # ── Option B: consumer gold pools ─────────────────────────────
+            "strata_gold":        {k: round(v, 2) for k, v in self.strata_gold.items()},
+            "strata_income":      {k: round(v, 2) for k, v in self.strata_income_this_turn.items()},
+            "strata_spent":           {k: round(v, 2) for k, v in self.strata_spent_this_turn.items()},
+            "consumer_budget":        round(self.consumer_budget, 2),
+            "subsistence_produced":   getattr(self, '_subsistence_this_turn', {}),
+        }
