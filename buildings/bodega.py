@@ -296,7 +296,7 @@ class Bodega(Building):
             else:
                 # Default: take what gold remains, seize stored goods
                 recovered = max(0.0, agent.gold)
-                agent.gold           = 0.0
+                agent.gold          -= recovered   # was `= 0.0`, which wiped a tenant's debt for free
                 agent.cost_this_turn += recovered
                 total_fees           += recovered
                 self.tenant_inventory[aid] = {}   # goods seized

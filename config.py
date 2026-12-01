@@ -469,6 +469,17 @@ STRATA_DIRECT_DEMAND: dict = {
     },
 }
 
+# ── Era stand-ins: what households buy when the finished good does not exist yet ──
+# {missing finished good: {good bought instead: {stratum: units per 1000 people per turn}}}
+# Before rum, people buy the molasses (miel, panela); before rolled cigars, cured
+# leaf for pipe and snuff. Without this the mills that make them have no buyer
+# in an early-era scenario. Applied only when the scenario's era excludes the
+# finished good, so the blended game is unchanged.
+ERA_STANDIN_DEMAND: dict = {
+    "rum":    {"molasses":      {"poor": 2.5, "middle": 3.0, "high": 2.0}},
+    "cigars": {"cured_tobacco": {"poor": 0.8, "middle": 3.0, "high": 6.0}},
+}
+
 # ── Cross-price substitution thresholds ──────────────────────────────────────
 BREAD_SUBST_THRESHOLD:  float = 2.5
 FLOUR_SUBST_THRESHOLD:  float = 2.0
@@ -1028,9 +1039,15 @@ STRATA_HIGH_SHARE:          float = 0.10   # merchants, officials, large landown
 
 # Crown endowment (situado) added every turn regardless of wages — models
 # Spain's annual silver remittance to colonial garrisons & Crown provisions.
-CROWN_ENDOWMENT_POOR:       float = 15.0  # PoE/turn  (food rations, Crown-supplied grain)
-CROWN_ENDOWMENT_MIDDLE:     float = 10.0  # PoE/turn  (garrison/church stipends)
-CROWN_ENDOWMENT_HIGH:       float =  5.0  # PoE/turn  (Crown titles, patronage)
+# Raised from 15/10/5 on 2026-12-01. Tested on cartagena_1600, 3 seeds × 100
+# turns: share of household wants met 0.47 → 0.57, workers 336 → 486,
+# bankruptcies 3.7 → 2.7. Wage rises were tested and rejected (findings,
+# session 6). Amounts are for a city of DEMAND_SCALE_POP and scale down
+# (never up) with population — see CROWN_ENDOWMENT_SCALES_DOWN.
+CROWN_ENDOWMENT_POOR:       float = 200.0  # PoE/turn  (fortification labourers, rations)
+CROWN_ENDOWMENT_MIDDLE:     float = 300.0  # PoE/turn  (garrison pay, church stipends)
+CROWN_ENDOWMENT_HIGH:       float = 100.0  # PoE/turn  (officials' salaries, patronage)
+CROWN_ENDOWMENT_SCALES_DOWN: bool = True   # a town smaller than DEMAND_SCALE_POP gets a proportional share
 
 # Subsistence income floor for unemployed poor (Victoria 3–style).
 # P1 FIX: Instead of giving pure PoE (which inflates demand without supply), idle

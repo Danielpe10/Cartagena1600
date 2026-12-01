@@ -170,7 +170,11 @@
           ],
           "desc": "a forest gatherer's hut of rough poles with a palm-thatch roof, bundles of tree bark stacked beside it"
         }
-      ]
+      ],
+      "task": "771fe33c-8e25-4165-9f48-0dca991672d8",
+      "url": "https://edit.comfyonline.app/result/63c65c35-c36e-4b92-b05b-53349db3c21b.jpg",
+      "approved": null,
+      "recorded": "2026-12-01"
     },
     "buildings-process": {
       "what": "buildings",
@@ -226,7 +230,11 @@
           ],
           "desc": "a sawmill and brick kiln yard: an open shed with stacked planks next to a domed brick kiln"
         }
-      ]
+      ],
+      "task": "663a6beb-aebf-4b02-8811-0179a2ed88dd",
+      "url": "https://edit.comfyonline.app/result/1e957a64-2cd1-4cbb-ab51-a973fa3eaaf3.jpg",
+      "approved": null,
+      "recorded": "2026-12-01"
     },
     "buildings-craft": {
       "what": "buildings",
@@ -282,7 +290,11 @@
           ],
           "desc": "a mint: a solid two-storey stone building with a terracotta roof, an iron-bound door and small barred windows"
         }
-      ]
+      ],
+      "task": "3d5933f4-69bc-49de-9b7c-bf92408b1c6e",
+      "url": "https://edit.comfyonline.app/result/66286044-cb43-469f-9d72-78d5ee74057d.jpg",
+      "approved": null,
+      "recorded": "2026-12-01"
     },
     "buildings-civic": {
       "what": "buildings",
@@ -338,7 +350,11 @@
           ],
           "desc": "a barracks: a long low stone building with a terracotta roof and a row of small windows"
         }
-      ]
+      ],
+      "task": "a700ef41-327a-4abb-ad0b-489418c28af6",
+      "url": "https://edit.comfyonline.app/result/4809d788-56b0-4059-b0e7-c931f151c519.jpg",
+      "approved": null,
+      "recorded": "2026-12-01"
     },
     "harbour": {
       "what": "buildings and harbour structures",
@@ -394,7 +410,11 @@
           ],
           "desc": "a small shipyard: the wooden ribs of an unfinished hull resting on a timber slipway"
         }
-      ]
+      ],
+      "task": "c3232ea1-9d4e-4013-aba5-0af61b7c3526",
+      "url": "https://edit.comfyonline.app/result/9cb87a15-7eda-4fc7-9e2d-3909d5311378.jpg",
+      "approved": null,
+      "recorded": "2026-12-01"
     },
     "ships": {
       "what": "ships",
@@ -450,7 +470,11 @@
           ],
           "desc": "a two-masted brigantine with dark patched sails and a plain black flag"
         }
-      ]
+      ],
+      "task": "7ef943fb-260c-4f2f-a858-19a9461a1ee0",
+      "url": "https://edit.comfyonline.app/result/19cfc3b3-bcc1-401b-991a-257e154aff3d.jpg",
+      "approved": null,
+      "recorded": "2026-12-01"
     },
     "housing": {
       "what": "buildings",
@@ -506,7 +530,11 @@
           ],
           "desc": "an inn: a two-storey ochre building with a terracotta roof, a wide gateway for carts and a lantern by the door"
         }
-      ]
+      ],
+      "task": "f760b65a-17ac-4658-b34d-9de3bc11158d",
+      "url": "https://edit.comfyonline.app/result/c1d04f5b-7830-4d06-bb78-563d704f8ffd.jpg",
+      "approved": null,
+      "recorded": "2026-12-01"
     },
     "props": {
       "what": "small objects",
@@ -642,7 +670,11 @@
           ],
           "desc": "two bales of cotton tied with rope"
         }
-      ]
+      ],
+      "task": "cad9c736-0575-4a17-8080-29498922e1d4",
+      "url": "https://edit.comfyonline.app/result/9f12d0e5-a725-4299-919a-e365f40e409a.jpg",
+      "approved": null,
+      "recorded": "2026-12-01"
     },
     "characters-front": {
       "what": "people",
@@ -759,7 +791,11 @@
           "px_w": 34,
           "desc": "a market woman: white blouse, long red skirt, a headwrap, a basket of fruit balanced on her head"
         }
-      ]
+      ],
+      "task": "610d66b2-6ca0-4bf9-aa79-cc6a6c2a162a",
+      "url": "https://edit.comfyonline.app/result/fc03a449-3cbe-41e0-96c8-7e1ff0f20acb.jpg",
+      "approved": null,
+      "recorded": "2026-12-01"
     }
   },
   "planned_not_specified_yet": {

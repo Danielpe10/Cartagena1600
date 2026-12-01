@@ -352,6 +352,8 @@ class Governor:
         bonus = tax_revenue * self.bureaucracy_effectiveness
         total_revenue = tax_revenue + bonus
         self.treasury += total_revenue
+        # The paperwork bonus is tax nobody paid in the market: name it (ledger.py).
+        ledger.outside(ledger.CORONA, bonus, "tax collection bonus")
 
         # ── Tax history tracking (Phase A) ───────────────────────────────
         self.tax_history.append(tax_revenue)

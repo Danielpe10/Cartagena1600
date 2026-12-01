@@ -77,7 +77,7 @@ def test_money_only_moves_through_named_flows():
     e = _run(1700, 60)
     worst = max(abs(log["flows"]["unexplained"]) for log in e.log)
     total = sum(abs(log["flows"]["unexplained"]) for log in e.log)
-    assert worst < 10 and total < 40, (worst, total)
+    assert worst < 1 and total < 5, (worst, total)
 
 
 def test_no_savings_skim():
@@ -110,3 +110,12 @@ def test_1600_scenario_has_no_later_content():
 
 def test_blended_scenario_keeps_every_house():
     assert len(SimEngine(seed=1700, verbose=False).agents) == 56
+
+
+def test_1600_households_buy_molasses_and_cured_tobacco():
+    e = SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")
+    e.run_turn()
+    assert e.town._last_demand.get("molasses", 0) > 0 and e.town._last_demand.get("cured_tobacco", 0) > 0
+    blended = SimEngine(seed=1700, verbose=False)
+    blended.run_turn()
+    assert "molasses" not in blended.town._last_demand

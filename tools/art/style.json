@@ -81,6 +81,51 @@
       "at": "2026-12-01",
       "stage": "buildings-town-b",
       "credits": 150
+    },
+    {
+      "at": "2026-12-01",
+      "stage": "buildings-country",
+      "credits": 150
+    },
+    {
+      "at": "2026-12-01",
+      "stage": "buildings-process",
+      "credits": 150
+    },
+    {
+      "at": "2026-12-01",
+      "stage": "buildings-craft",
+      "credits": 150
+    },
+    {
+      "at": "2026-12-01",
+      "stage": "buildings-civic",
+      "credits": 150
+    },
+    {
+      "at": "2026-12-01",
+      "stage": "harbour",
+      "credits": 150
+    },
+    {
+      "at": "2026-12-01",
+      "stage": "ships",
+      "credits": 150
+    },
+    {
+      "at": "2026-12-01",
+      "stage": "housing",
+      "credits": 150
+    },
+    {
+      "at": "2026-12-01",
+      "stage": "characters-front",
+      "credits": 150
+    },
+    {
+      "at": "2026-12-01",
+      "stage": "props",
+      "credits": 150
     }
   ]
 }

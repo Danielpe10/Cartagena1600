@@ -268,12 +268,17 @@ class Town:
         }
 
         paid = paid or {}
-        poor_income   = paid.get("poor", 0.0)   + config.CROWN_ENDOWMENT_POOR + subsistence_poe
-        middle_income = paid.get("middle", 0.0) + config.CROWN_ENDOWMENT_MIDDLE
-        high_income   = paid.get("high", 0.0)   + config.CROWN_ENDOWMENT_HIGH
+        _crown = 1.0
+        if config.CROWN_ENDOWMENT_SCALES_DOWN:
+            _crown = min(1.0, self.population / max(1, config.DEMAND_SCALE_POP))
+        _crown_pay = {"poor": config.CROWN_ENDOWMENT_POOR * _crown,
+                      "middle": config.CROWN_ENDOWMENT_MIDDLE * _crown,
+                      "high": config.CROWN_ENDOWMENT_HIGH * _crown}
+        ledger.outside(ledger.CORONA, sum(_crown_pay.values()), "crown endowment")
+        poor_income   = paid.get("poor", 0.0)   + _crown_pay["poor"] + subsistence_poe
+        middle_income = paid.get("middle", 0.0) + _crown_pay["middle"]
+        high_income   = paid.get("high", 0.0)   + _crown_pay["high"]
         ledger.outside(ledger.CAMPO, subsistence_poe, "subsistence income")
-        ledger.outside(ledger.CORONA, config.CROWN_ENDOWMENT_POOR + config.CROWN_ENDOWMENT_MIDDLE
-                       + config.CROWN_ENDOWMENT_HIGH, "crown endowment")
 
         self.strata_income_this_turn = {
             "poor":   round(poor_income,   2),
@@ -987,7 +992,11 @@ class Town:
         # Poor grind grain at home; middle class bake flour at home; etc.
         # These add to the demand already computed above (additive, not replacing).
         # Uses self.strata_fracs (mutable — updated by promotion system).
-        for stratum, goods_dict in config.STRATA_DIRECT_DEMAND.items():
+        _direct = {s: dict(g) for s, g in config.STRATA_DIRECT_DEMAND.items()}
+        for _s, _goods in getattr(self, "standin_demand", {}).items():   # era stand-ins
+            for _g, _q in _goods.items():
+                _direct.setdefault(_s, {})[_g] = _direct.get(_s, {}).get(_g, 0.0) + _q
+        for stratum, goods_dict in _direct.items():
             stratum_pop = self.population * self.strata_fracs.get(stratum, 0.0)
             for good, qty_per_1000 in goods_dict.items():
                 base_qty = qty_per_1000 * stratum_pop / 1000.0

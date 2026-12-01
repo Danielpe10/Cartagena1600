@@ -298,3 +298,34 @@ Crown pay was split poor / middle / high as 1 : 1.5 : 0.5. "—" = fill not meas
 - Session 5 said employment was ~42% of capacity. That counted each large hacienda's ceiling of 90 workers; they use about one per field. Mills are at 140 of 166 and workshops at 118 of 118. Real jobs are ~470 and ~75% are filled. The binding fact is that the city has jobs for under a tenth of its ~4,500 labour pool.
 - The houses that fail in the 1600 scenario are orphans of the era filter: tobacco curers and molasses mills whose only buyers (cigar and rum makers) were dropped, and the gold mine. In 1600 cured tobacco and molasses/panela were consumer goods; `Town.consumer_demand` hard-codes the goods households buy, so adding them is a code change, not a config change.
 - Labour share differs hugely by building: a 40-worker clothing workshop pays 60 PoE in wages for ~1,500 PoE of output (4%); a 27-worker cotton hacienda pays 40 PoE for ~90 PoE of output (44%). Any uniform wage rise hits farms first.
+
+---
+
+# Session 7 (2026-12-01) — Crown pay 600, era stand-in demand, two leaks closed
+
+Applied:
+- `CROWN_ENDOWMENT_POOR / MIDDLE / HIGH` = 200 / 300 / 100 (was 15 / 10 / 5). With `CROWN_ENDOWMENT_SCALES_DOWN`, a town below `DEMAND_SCALE_POP` gets a proportional share (frontier: ~49/turn, was 30); it never scales up.
+- `config.ERA_STANDIN_DEMAND`: when a scenario's era lacks rum, households buy molasses; when it lacks cigars, cured tobacco. Blended game unchanged.
+- `governor.fund_treasury`: the paperwork bonus on tax is now a named `CORONA` flow. This was the residual leak noted in session 4.
+- `buildings/bodega.py collect_fees`: a defaulting tenant with negative gold was reset to zero, wiping the debt and creating money. Fixed.
+- Test for unnamed money tightened to under 1 PoE in any turn and under 5 over 60 turns. 13 tests green.
+
+## Result, 100 turns
+
+| Scenario | Seed | Bankrupt | Workers | Happiness | Household spend/turn | Unnamed money, total |
+|---|---|---|---|---|---|---|
+| `cartagena_1600` (37 houses) | 1700 | 1 | 422 | 0.62 | 2,776 | 1 |
+| | 1701 | 3 | 395 | 0.68 | 2,783 | 0 |
+| | 1702 | 1 | 436 | 0.68 | 2,739 | 0 |
+| blended default (56 houses) | 1700 | 11 | 386 | 0.66 | 2,644 | 0 |
+| | 1701 | 11 | 400 | 0.63 | 2,524 | 0 |
+| | 1702 | 13 | 405 | 0.56 | 2,582 | 0 |
+
+1600 scenario before this session: 2-5 bankrupt, 322-355 workers, spend 1,570-2,033. Share of household wants met (last 20 turns, three-seed mean) is 0.51; the basket now includes molasses and cured tobacco, so it is not directly comparable with the 0.47 measured before.
+
+## Open
+
+1. `Minas del Chocó` fails on every 1600 seed: gold dust has no buyer once the smelter and mint are dropped, and the export price is below the local one. Needs a Crown or export outlet (and "Casa de Moneda", which smelts bars, is arguably a 1600 `casa de fundición`).
+2. On seed 1701 one molasses mill and one tobacco curer still fail: two producers each may be one too many for the stand-in demand.
+3. Prices at the ceiling rose (about 3 goods): imports are now short of demand.
+4. B8 pooled household budget; ontology file (brief §8b); player-facing port list; treasury surplus.
