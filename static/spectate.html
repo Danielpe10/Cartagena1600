@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Cartagena 1600 — En vivo</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root {
+    --ink: #f3e7c9; --dim: #b9a77f; --gold: #f2c14e; --bg: #120d14; --panel: #1b1420;
+    --line: #3a2c3f; --good: #7bd88f; --bad: #ff6b6b; --warn: #ffb454;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink);
+    font-family: "Cascadia Mono", "Consolas", "DejaVu Sans Mono", monospace; overflow: hidden; }
+  #app { display: grid; height: 100vh; width: 100vw;
+    grid-template-columns: minmax(0, 1fr) 360px; grid-template-rows: 46px minmax(0, 1fr) 38px; }
+  body.nopanel #app { grid-template-columns: minmax(0, 1fr) 0; }
+  body.nopanel #side { display: none; }
+
+  #top { grid-column: 1 / 3; display: flex; align-items: center; gap: 18px; padding: 0 16px;
+    background: linear-gradient(#241a29, #1b1420); border-bottom: 2px solid var(--line); white-space: nowrap; }
+  #title { font-weight: 700; letter-spacing: 2px; color: var(--gold); font-size: 17px; }
+  #week { color: var(--ink); font-size: 15px; }
+  .chip { font-size: 13px; color: var(--dim); }
+  .chip b { color: var(--ink); font-weight: 700; }
+  #status { margin-left: auto; font-size: 12px; color: var(--dim); }
+  #live { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--bad);
+    margin-right: 6px; animation: pulse 1.4s infinite; }
+  body.paused #live { background: var(--dim); animation: none; }
+  @keyframes pulse { 50% { opacity: .25; } }
+
+  #stageWrap { position: relative; overflow: hidden; background: #0a0710; }
+  #stage { position: absolute; image-rendering: pixelated; image-rendering: crisp-edges; }
+  #overlay { position: absolute; inset: 0; pointer-events: none; }
+  .bubble { position: absolute; transform: translate(-50%, -100%); max-width: 300px; padding: 8px 11px;
+    background: #fbf3dc; color: #2a1c14; border: 2px solid #2a1c14; border-radius: 9px; font-size: 14px;
+    line-height: 1.3; box-shadow: 3px 3px 0 rgba(0,0,0,.45); transition: opacity .4s; }
+  .bubble::after { content: ""; position: absolute; left: 50%; bottom: -9px; margin-left: -7px;
+    border: 7px solid transparent; border-top-color: #2a1c14; border-bottom: 0; }
+  .bubble .who { display: block; font-size: 11px; font-weight: 700; color: #8a3b24; margin-bottom: 2px; }
+  .tag { position: absolute; transform: translate(-50%, 0); padding: 1px 6px; font-size: 11px;
+    background: rgba(18,13,20,.85); color: var(--gold); border: 1px solid var(--gold); border-radius: 3px;
+    white-space: nowrap; }
+  #turnbar { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--gold); width: 0; }
+
+  #side { background: var(--panel); border-left: 2px solid var(--line); display: flex; flex-direction: column;
+    min-height: 0; }
+  #side h2 { margin: 0; padding: 10px 14px 8px; font-size: 13px; letter-spacing: 2px; color: var(--gold);
+    border-bottom: 1px solid var(--line); }
+  #feed { flex: 1; overflow: hidden; padding: 8px 10px; display: flex; flex-direction: column; gap: 8px; }
+  .card { border: 1px solid var(--line); border-left: 4px solid var(--dim); border-radius: 4px;
+    padding: 8px 10px; background: #221827; animation: slide .45s ease-out; }
+  @keyframes slide { from { opacity: 0; transform: translateY(-10px); } }
+  .card .head { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--dim); }
+  .card .name { color: var(--ink); font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .card .voice { margin: 5px 0 4px; font-size: 15px; line-height: 1.3; color: var(--ink); }
+  .card .plan { font-size: 11.5px; color: var(--dim); line-height: 1.3; }
+  .card .plan b { color: var(--warn); font-weight: 700; }
+  .card.triunfante { border-left-color: var(--gold); } .card.contento { border-left-color: var(--good); }
+  .card.calculador { border-left-color: #7fb4ff; }     .card.preocupado { border-left-color: var(--warn); }
+  .card.furioso { border-left-color: var(--bad); }     .card.desesperado { border-left-color: #b085ff; }
+  #deals { border-top: 1px solid var(--line); padding: 8px 12px 10px; font-size: 12px; color: var(--dim); }
+  #deals h3 { margin: 0 0 5px; font-size: 11px; letter-spacing: 2px; color: var(--gold); }
+  #deals div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.45; }
+  #deals b { color: var(--ink); }
+
+  #bottom { grid-column: 1 / 3; background: #1b1420; border-top: 2px solid var(--line); overflow: hidden;
+    display: flex; align-items: center; }
+  #ticker { display: inline-block; white-space: nowrap; padding-left: 100%; font-size: 14px;
+    animation: scroll 60s linear infinite; }
+  @keyframes scroll { to { transform: translateX(-100%); } }
+  #ticker span { margin-right: 34px; }
+  .up { color: var(--good); } .down { color: var(--bad); } .ev { color: var(--gold); }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="top">
+    <span id="title">CARTAGENA DE INDIAS</span>
+    <span id="week">Anno Domini 1600</span>
+    <span class="chip">Población <b id="cPop">—</b></span>
+    <span class="chip">Ánimo <b id="cHap">—</b></span>
+    <span class="chip">Tesoro real <b id="cTre">—</b></span>
+    <span class="chip">Alcabala <b id="cTax">—</b></span>
+    <span class="chip">Naves en la mar <b id="cSea">—</b></span>
+    <span class="chip">Casas en quiebra <b id="cBk">—</b></span>
+    <span id="status"><span id="live"></span><span id="statusText">conectando…</span></span>
+  </div>
+  <div id="stageWrap">
+    <canvas id="stage"></canvas>
+    <div id="overlay"></div>
+    <div id="turnbar"></div>
+  </div>
+  <div id="side">
+    <h2>VOCES DE LA CIUDAD</h2>
+    <div id="feed"></div>
+    <div id="deals"><h3>TRATOS DE LA SEMANA</h3><div id="dealList">—</div></div>
+  </div>
+  <div id="bottom"><div id="ticker"></div></div>
+</div>
+
+<script>
+"use strict";
+/* ───────────────────────── configuration ─────────────────────────
+   URL parameters:
+     speed=12   seconds per turn        auto=0   start paused
+     panel=0    hide the side panel     crowd=40 ambient townsfolk
+   Keys: space pause · right arrow step now · + / - speed            */
+const Q = new URLSearchParams(location.search);
+let SPEED = Math.max(3, parseFloat(Q.get('speed') || '12'));
+let paused = Q.get('auto') === '0';
+const CROWD = parseInt(Q.get('crowd') || '36', 10);
+if (Q.get('panel') === '0') document.body.classList.add('nopanel');
+
+const TS = 16;            // source tile size in tileset.png
+const PX = 32;            // internal pixels per map tile (2x)
+const AGENT_SCALE = 1.5;  // trading houses are drawn larger than the crowd
+const WALKABLE = new Set([1, 4, 5, 6, 7]);
+
+const TILE_SPRITES = {0:[0,0], 1:[1,0], 2:[1,1], 3:[0,1], 4:[4,0], 5:[2,0], 6:[3,0], 7:[0,2]};
+const ZONE_BUILDING_SPRITE = {HACIENDAS:[2,1], BARRIO_ESCLAVO:[4,1], PUERTO:[3,1], PLAZA_MAYOR:[1,2], MURALLAS:[4,2]};
+const MOOD_COLOR = {triunfante:'#f2c14e', contento:'#7bd88f', calculador:'#7fb4ff',
+                    preocupado:'#ffb454', furioso:'#ff6b6b', desesperado:'#b085ff'};
+const MOOD_MARK = {triunfante:'★', contento:'♪', calculador:'…', preocupado:'?', furioso:'!', desesperado:'✝'};
+const FALLBACK_COLOR = {hacendado:'#eee8d6', campesino:'#d6c6a0', artesano:'#7e5634', mercader:'#2c5496',
+  monopolista:'#6e246e', contrabandista:'#404642', gobernador:'#aa1c24', vecino:'#beb8aa'};
+
+/* ───────────────────────── state ───────────────────────── */
+let MAP = null, COLS = 80, ROWS = 48, walk = null;
+let tileset = null, chars = null, charMeta = null;
+let bg = null;                         // pre-rendered map
+const actors = new Map();              // name -> actor (trading houses + governor)
+const crowd = [];                      // ambient townsfolk
+const particles = [];
+let state = null, lastThoughtId = 0, turnStart = performance.now(), stepping = false;
+let focusName = null, focusUntil = 0;
+const bubbleQueue = [];
+let bubbleEl = null, bubbleActor = null, bubbleUntil = 0, tagEl = null;
+
+const stage = document.getElementById('stage');
+const ctx = stage.getContext('2d');
+const wrap = document.getElementById('stageWrap');
+const overlay = document.getElementById('overlay');
+
+/* ───────────────────────── loading ───────────────────────── */
+function loadImage(src) {
+  return new Promise(res => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = src; });
+}
+async function getJSON(url, opts) { const r = await fetch(url, opts); return r.json(); }
+
+async function boot() {
+  [MAP, tileset, charMeta] = await Promise.all([
+    getJSON('/api/spectate/map'),
+    loadImage('/static/tileset.png'),
+    getJSON('/static/characters.json').catch(() => null),
+  ]);
+  if (charMeta) chars = await loadImage('/static/' + charMeta.image + '?v=' + Date.now());
+  COLS = MAP.cols; ROWS = MAP.rows;
+  walk = new Uint8Array(COLS * ROWS);
+  for (let i = 0; i < walk.length; i++) walk[i] = WALKABLE.has(MAP.tiles[i]) ? 1 : 0;
+  stage.width = COLS * PX; stage.height = ROWS * PX;
+  ctx.imageSmoothingEnabled = false;
+  renderBackground();
+  fit(); window.addEventListener('resize', fit);
+  spawnCrowd();
+  state = await getJSON('/api/spectate/state?since=0');
+  applyState(state, true);
+  if (!state.turn) await step();
+  turnStart = performance.now();
+  setInterval(pollThoughts, 2000);
+  requestAnimationFrame(frame);
+}
+
+function fit() {
+  const w = wrap.clientWidth, h = wrap.clientHeight;
+  const s = Math.min(w / stage.width, h / stage.height);
+  stage.style.width = Math.floor(stage.width * s) + 'px';
+  stage.style.height = Math.floor(stage.height * s) + 'px';
+  stage.style.left = Math.floor((w - stage.width * s) / 2) + 'px';
+  stage.style.top = Math.floor((h - stage.height * s) / 2) + 'px';
+}
+
+function renderBackground() {
+  bg = document.createElement('canvas');
+  bg.width = COLS * PX; bg.height = ROWS * PX;
+  const b = bg.getContext('2d');
+  b.imageSmoothingEnabled = false;
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+    const i = r * COLS + c, t = MAP.tiles[i], z = MAP.zones[i];
+    if (tileset) {
+      const [sc, sr] = (t === 2 && ZONE_BUILDING_SPRITE[z]) || TILE_SPRITES[t] || [0, 0];
+      b.drawImage(tileset, sc * TS, sr * TS, TS, TS, c * PX, r * PX, PX, PX);
+    } else {
+      b.fillStyle = MAP.tile_colours[String(t)] || '#555';
+      b.fillRect(c * PX, r * PX, PX, PX);
+    }
+  }
+}
+
+/* ───────────────────────── path-finding ───────────────────────── */
+const DIRS4 = [[1,0],[-1,0],[0,1],[0,-1]];
+function findPath(from, to, salt) {
+  const s = from[1] * COLS + from[0], g = to[1] * COLS + to[0];
+  if (s === g || !walk[s] || !walk[g]) return [to];
+  const prev = new Int32Array(COLS * ROWS).fill(-1);
+  const q = new Int32Array(COLS * ROWS); let qh = 0, qt = 0;
+  q[qt++] = s; prev[s] = s;
+  const rot = (salt || 0) % 4;                 // vary the lane each actor prefers
+  while (qh < qt) {
+    const cur = q[qh++];
+    if (cur === g) break;
+    const cc = cur % COLS, cr = (cur / COLS) | 0;
+    for (let k = 0; k < 4; k++) {
+      const d = DIRS4[(k + rot) % 4], nc = cc + d[0], nr = cr + d[1];
+      if (nc < 0 || nr < 0 || nc >= COLS || nr >= ROWS) continue;
+      const n = nr * COLS + nc;
+      if (!walk[n] || prev[n] !== -1) continue;
+      prev[n] = cur; q[qt++] = n;
+    }
+  }
+  if (prev[g] === -1) return [to];
+  const path = [];
+  for (let cur = g; cur !== s; cur = prev[cur]) path.push([cur % COLS, (cur / COLS) | 0]);
+  return path.reverse();
+}
+function hash(str) { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+function randomWalkable(near, radius) {
+  for (let i = 0; i < 40; i++) {
+    const c = near ? near[0] + Math.round((Math.random() * 2 - 1) * radius) : (Math.random() * COLS) | 0;
+    const r = near ? near[1] + Math.round((Math.random() * 2 - 1) * radius) : (Math.random() * ROWS) | 0;
+    if (c >= 0 && r >= 0 && c < COLS && r < ROWS && walk[r * COLS + c]) return [c, r];
+  }
+  return near || [40, 25];
+}
+
+/* ───────────────────────── actors ───────────────────────── */
+function makeActor(name, kind, at, scale) {
+  return { name, kind, x: at[0], y: at[1], path: [], speed: 4, dir: 0, moving: false, scale,
+           plan: [], wait: 0, salt: hash(name), mood: null, moodUntil: 0, bankrupt: false, flow: 0,
+           home: at, idleAt: 0 };
+}
+function sendTo(a, target, speed) {
+  a.path = findPath([Math.round(a.x), Math.round(a.y)], target, a.salt);
+  if (speed) a.speed = speed;
+}
+function updateActor(a, dt, now) {
+  if (!a.path.length) {
+    a.moving = false;
+    if (a.plan.length && now >= a.wait) {
+      const next = a.plan.shift();
+      a.onArrive = next.onArrive || null;
+      a.dwellNext = next.dwell || 0;
+      sendTo(a, next.to, next.speed);
+    } else if (!a.plan.length && a.wander && now >= a.idleAt) {
+      sendTo(a, randomWalkable(a.home, a.wander), 1.6 + Math.random());
+      a.idleAt = now + 2500 + Math.random() * 6000;
+    }
+    return;
+  }
+  a.moving = true;
+  let budget = a.speed * dt;
+  while (budget > 0 && a.path.length) {
+    const [tx, ty] = a.path[0], dx = tx - a.x, dy = ty - a.y, dist = Math.hypot(dx, dy);
+    if (Math.abs(dx) > Math.abs(dy)) a.dir = dx < 0 ? 1 : 2; else if (dist > 0.001) a.dir = dy < 0 ? 3 : 0;
+    if (dist <= budget) { a.x = tx; a.y = ty; a.path.shift(); budget -= dist; }
+    else { a.x += dx / dist * budget; a.y += dy / dist * budget; budget = 0; }
+  }
+  if (!a.path.length) {
+    a.wait = now + (a.dwellNext || 0); a.dwellNext = 0;
+    if (a.onArrive) { const f = a.onArrive; a.onArrive = null; f(a); }
+  }
+}
+function spawnCrowd() {
+  for (let i = 0; i < CROWD; i++) {
+    const at = randomWalkable(null, 0);
+    const a = makeActor('vecino' + i, 'vecino', at, 1.0);
+    a.wander = 9; a.idleAt = performance.now() + Math.random() * 5000;
+    crowd.push(a);
+  }
+}
+
+/* ───────────────────────── applying a turn ───────────────────────── */
+function applyState(s, first) {
+  state = s;
+  const now = performance.now();
+  const tripTime = SPEED * 0.36;                 // seconds allowed for each leg of an errand
+  for (const ag of s.agents || []) {
+    let a = actors.get(ag.name);
+    if (!a) { a = makeActor(ag.name, ag.kind, ag.home, AGENT_SCALE); a.wander = 2; actors.set(ag.name, a); }
+    a.kind = ag.kind; a.home = ag.home; a.bankrupt = ag.bankrupt; a.flow = ag.flow; a.doing = ag.doing;
+    a.errand = ag.errand; a.plan = []; a.onArrive = null;
+    if (first) continue;
+    if (ag.errand !== 'work' && ag.errand !== 'home') {
+      const out = findPath([Math.round(a.x), Math.round(a.y)], ag.target, a.salt).length;
+      const speed = Math.min(16, Math.max(3.5, out / tripTime));
+      const flow = ag.flow, errand = ag.errand;
+      a.plan.push({ to: ag.target, speed, dwell: SPEED * 180 + Math.random() * 1500,
+                    onArrive: act => { if (errand === 'market') coin(act, flow); } });
+      a.plan.push({ to: ag.home, speed });
+      a.wait = now + Math.random() * SPEED * 120;   // stagger departures
+    } else if (Math.round(a.x) !== ag.home[0] || Math.round(a.y) !== ag.home[1]) {
+      a.plan.push({ to: ag.home, speed: 5 });
+    }
+  }
+  if (!actors.has('El Gobernador') && s.palace) {
+    const g = makeActor('El Gobernador', 'gobernador', s.palace, AGENT_SCALE);
+    g.wander = 5; actors.set('El Gobernador', g);
+  }
+  renderHud(s);
+  takeThoughts(s.thoughts);
+}
+function coin(a, flow) {
+  particles.push({ x: a.x, y: a.y - 1.2, vy: -0.9, life: 1.6, text: flow >= 0 ? '+' + flow : String(flow),
+                   color: flow >= 0 ? '#f2c14e' : '#ff6b6b' });
+}
+
+async function step() {
+  if (stepping) return;
+  stepping = true;
+  try {
+    const s = await getJSON('/api/spectate/step?since=' + lastThoughtId, { method: 'POST' });
+    if (!s.error) applyState(s, false);
+    setStatus(true);
+  } catch (e) { setStatus(false); }
+  stepping = false;
+  turnStart = performance.now();
+}
+async function pollThoughts() {
+  try {
+    const d = await getJSON('/api/spectate/thoughts?since=' + lastThoughtId);
+    takeThoughts(d.thoughts);
+    if (state) { state.brain = d.brain; setStatus(true); }
+  } catch (e) { setStatus(false); }
+}
+function takeThoughts(list) {
+  for (const t of list || []) {
+    if (t.id <= lastThoughtId) continue;
+    lastThoughtId = t.id;
+    addCard(t);
+    bubbleQueue.push(t);
+    const a = actors.get(t.name);
+    if (a) { a.mood = t.mood; a.moodUntil = performance.now() + 14000; }
+  }
+}
+
+/* ───────────────────────── HUD ───────────────────────── */
+const $ = id => document.getElementById(id);
+const fmt = n => Math.round(n).toLocaleString('es-CO');
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+
+function renderHud(s) {
+  if (!s.city || !s.turn) return;
+  const year = 1600 + Math.floor((s.turn - 1) / 52), week = ((s.turn - 1) % 52) + 1;
+  $('week').textContent = 'Anno Domini ' + year + ' · semana ' + week + ' · turno ' + s.turn;
+  $('cPop').textContent = fmt(s.city.population);
+  const hap = s.city.happiness, hapEl = $('cHap');
+  hapEl.textContent = Math.round(hap * 100) + '%';
+  hapEl.style.color = hap >= 0.55 ? 'var(--good)' : hap >= 0.4 ? 'var(--warn)' : 'var(--bad)';
+  $('cTre').textContent = fmt(s.city.treasury) + ' PoE';
+  $('cTax').textContent = (s.city.tax * 100).toFixed(1) + '%';
+  $('cSea').textContent = s.fleets.sailing + (s.fleets.attacked ? ' (' + s.fleets.attacked + ' atacadas)' : '');
+  $('cBk').textContent = s.city.bankrupt + ' / ' + s.city.houses;
+
+  const parts = [];
+  for (const p of s.prices || []) {
+    const cls = p.pct > 0 ? 'up' : p.pct < 0 ? 'down' : '';
+    parts.push('<span>' + esc(p.name) + ' <b>' + p.price.toFixed(2) + '</b> <i class="' + cls + '">' +
+               (p.pct > 0 ? '▲' : p.pct < 0 ? '▼' : '') + Math.abs(p.pct) + '%</i></span>');
+  }
+  for (const e of s.events || []) parts.push('<span class="ev">✦ ' + esc(e) + '</span>');
+  const tk = $('ticker');
+  tk.innerHTML = parts.join('');
+  tk.style.animationDuration = Math.max(40, parts.length * 6) + 's';
+
+  $('dealList').innerHTML = (s.trades || []).map(t =>
+    '<div><b>' + esc(t.seller) + '</b> → ' + esc(t.buyer) + ': ' + t.qty + ' ' + esc(t.good) + ' a ' + t.price.toFixed(2) + '</div>'
+  ).join('') || '—';
+}
+function setStatus(ok) {
+  const b = state && state.brain;
+  $('statusText').textContent = !ok ? 'sin conexión con el servidor'
+    : (paused ? 'en pausa' : 'en vivo') + ' · ' + SPEED + 's/turno · cerebro: ' + (b ? b.provider : '—');
+  document.body.classList.toggle('paused', paused || !ok);
+}
+function addCard(t) {
+  const feed = $('feed'), el = document.createElement('div');
+  el.className = 'card ' + t.mood;
+  el.innerHTML = '<div class="head"><span class="name">' + esc(t.name) + '</span><span>' +
+    esc(t.mood) + ' · T' + t.turn + '</span></div><div class="voice">«' + esc(t.voice) + '»</div>' +
+    '<div class="plan"><b>Plan:</b> ' + esc(t.plan) + '</div>';
+  feed.prepend(el);
+  while (feed.children.length > 6) feed.lastChild.remove();
+}
+
+/* ───────────────────────── drawing ───────────────────────── */
+function drawActor(a, t) {
+  const size = PX * a.scale, cx = (a.x + 0.5) * PX, by = (a.y + 1) * PX;
+  ctx.fillStyle = 'rgba(0,0,0,.32)';
+  ctx.beginPath(); ctx.ellipse(cx, by - 2, size * 0.32, size * 0.12, 0, 0, Math.PI * 2); ctx.fill();
+  const k = charMeta ? charMeta.kinds.indexOf(a.kind) : -1;
+  if (chars && k >= 0) {
+    const fw = charMeta.frame_w, fh = charMeta.frame_h;
+    const f = a.moving ? Math.floor(t / 130 + a.salt) % charMeta.frames : 0;
+    const h = size * (fh / fw);
+    if (a.bankrupt) ctx.globalAlpha = 0.55;
+    ctx.drawImage(chars, f * fw, (k * charMeta.directions.length + a.dir) * fh, fw, fh,
+                  Math.round(cx - size / 2), Math.round(by - h), Math.round(size), Math.round(h));
+    ctx.globalAlpha = 1;
+  } else {
+    ctx.fillStyle = FALLBACK_COLOR[a.kind] || '#ccc';
+    ctx.fillRect(cx - size * 0.25, by - size * 0.8, size * 0.5, size * 0.75);
+  }
+  if (a.mood && t < a.moodUntil) {
+    const my = by - size * 1.15 + Math.sin(t / 300) * 2;
+    ctx.fillStyle = '#120d14'; ctx.fillRect(cx - 9, my - 11, 18, 18);
+    ctx.fillStyle = MOOD_COLOR[a.mood] || '#fff'; ctx.fillRect(cx - 7, my - 9, 14, 14);
+    ctx.fillStyle = '#120d14'; ctx.font = 'bold 13px monospace'; ctx.textAlign = 'center';
+    ctx.fillText(MOOD_MARK[a.mood] || '·', cx, my + 2);
+  }
+}
+function drawWater(t) {
+  ctx.fillStyle = 'rgba(190,225,255,.5)';
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+    if (MAP.tiles[r * COLS + c] !== 0) continue;
+    const ph = ((c * 7 + r * 13) % 11) / 11;
+    const w = (t / 1700 + ph) % 1;
+    if (w < 0.35) ctx.fillRect(c * PX + ((w * 3 * PX) | 0) % (PX - 8), r * PX + 6 + ((c * 5 + r * 3) % 4) * 6, 8, 2);
+  }
+}
+function drawShip(col, row, t, big) {
+  const x = col * PX, y = row * PX + Math.sin(t / 700 + col) * 3, u = big ? 6 : 4;
+  ctx.fillStyle = '#5a3a22'; ctx.fillRect(x, y + u * 4, u * 9, u * 2);
+  ctx.fillStyle = '#3d2716'; ctx.fillRect(x + u, y + u * 6, u * 7, u);
+  ctx.fillStyle = '#2a1c14'; ctx.fillRect(x + u * 4, y - u * 3, u / 2, u * 7);
+  ctx.fillStyle = '#f3ead2'; ctx.fillRect(x + u * 1.5, y - u * 2, u * 2.5, u * 5);
+  ctx.fillRect(x + u * 4.7, y - u * 2.5, u * 3, u * 6);
+  ctx.fillStyle = '#b3202a'; ctx.fillRect(x + u * 4.5, y - u * 4, u * 2, u);
+}
+function drawShips(t) {
+  const docked = state && state.fleets ? Math.max(1, Math.min(3, state.fleets.docked)) : 1;   // one ship always rides at anchor
+  const slots = [[3, 37, true], [5, 41, false], [3, 44, false]];
+  for (let i = 0; i < docked; i++) drawShip(slots[i][0], slots[i][1], t, slots[i][2]);
+}
+function dayTint(p) {
+  // dawn -> clear day -> dusk -> night, across one turn
+  if (p < 0.10) return 'rgba(255,170,90,' + (0.16 * (1 - p / 0.10)).toFixed(3) + ')';
+  if (p < 0.68) return null;
+  if (p < 0.84) return 'rgba(255,120,50,' + (0.20 * (p - 0.68) / 0.16).toFixed(3) + ')';
+  return 'rgba(14,18,60,' + (0.12 + 0.30 * (p - 0.84) / 0.16).toFixed(3) + ')';
+}
+
+let lastT = performance.now();
+function frame(t) {
+  const dt = Math.min(0.1, (t - lastT) / 1000); lastT = t;
+  const p = paused ? 0.4 : Math.min(1, (t - turnStart) / (SPEED * 1000));
+  if (!paused && p >= 1 && !stepping) step();
+  $('turnbar').style.width = (paused ? 0 : p * 100) + '%';
+
+  for (const a of crowd) updateActor(a, dt, t);
+  for (const a of actors.values()) updateActor(a, dt, t);
+
+  ctx.drawImage(bg, 0, 0);
+  drawWater(t);
+  if (state && state.city && state.city.slum > 0.05) {
+    ctx.fillStyle = 'rgba(20,5,5,' + Math.min(0.5, state.city.slum * 1.3) + ')';
+    ctx.fillRect(55 * PX, 2 * PX, 23 * PX, 21 * PX);
+  }
+  drawShips(t);
+  const all = crowd.concat(Array.from(actors.values())).sort((a, b) => a.y - b.y);
+  for (const a of all) drawActor(a, t);
+
+  const fa = focusName && t < focusUntil ? actors.get(focusName) : null;
+  if (fa) {
+    const cx = (fa.x + 0.5) * PX, cy = (fa.y + 0.9) * PX, rr = PX * (1.0 + 0.12 * Math.sin(t / 180));
+    ctx.strokeStyle = '#f2c14e'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.ellipse(cx, cy, rr, rr * 0.45, 0, 0, Math.PI * 2); ctx.stroke();
+  }
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const q = particles[i]; q.life -= dt; q.y += q.vy * dt;
+    if (q.life <= 0) { particles.splice(i, 1); continue; }
+    ctx.globalAlpha = Math.min(1, q.life); ctx.font = 'bold 20px monospace'; ctx.textAlign = 'center';
+    ctx.fillStyle = '#120d14'; ctx.fillText(q.text, (q.x + 0.5) * PX + 2, q.y * PX + 2);
+    ctx.fillStyle = q.color; ctx.fillText(q.text, (q.x + 0.5) * PX, q.y * PX);
+    ctx.globalAlpha = 1;
+  }
+  const tint = dayTint(p);
+  if (tint) { ctx.fillStyle = tint; ctx.fillRect(0, 0, stage.width, stage.height); }
+
+  updateBubble(t, fa);
+  requestAnimationFrame(frame);
+}
+
+/* speech bubble + name tag live in the DOM so the text stays sharp */
+function toScreen(a, lift) {
+  const s = stage.clientWidth / stage.width;
+  return [stage.offsetLeft + (a.x + 0.5) * PX * s, stage.offsetTop + ((a.y + 1) * PX - lift * PX * a.scale) * s];
+}
+function updateBubble(t, fa) {
+  if ((!bubbleEl || t > bubbleUntil) && bubbleQueue.length) {
+    const th = bubbleQueue.shift();
+    if (bubbleQueue.length > 4) bubbleQueue.splice(0, bubbleQueue.length - 4);   // never fall behind
+    const a = actors.get(th.name);
+    if (a) {
+      if (!bubbleEl) { bubbleEl = document.createElement('div'); bubbleEl.className = 'bubble'; overlay.appendChild(bubbleEl); }
+      bubbleEl.innerHTML = '<span class="who">' + esc(th.name) + '</span>' + esc(th.voice);
+      bubbleEl.style.opacity = 1;
+      bubbleActor = a; bubbleUntil = t + Math.max(4500, Math.min(8000, SPEED * 1000 / 2.2));
+      focusName = th.name; focusUntil = bubbleUntil;
+    }
+  }
+  if (bubbleEl) {
+    if (t > bubbleUntil) bubbleEl.style.opacity = 0;
+    else if (bubbleActor) {
+      const [x, y] = toScreen(bubbleActor, 1.35);
+      const half = Math.min(150, bubbleEl.offsetWidth / 2);
+      bubbleEl.style.left = Math.max(half + 4, Math.min(wrap.clientWidth - half - 4, x)) + 'px';
+      bubbleEl.style.top = Math.max(bubbleEl.offsetHeight + 4, y) + 'px';
+    }
+  }
+  if (!tagEl) { tagEl = document.createElement('div'); tagEl.className = 'tag'; overlay.appendChild(tagEl); }
+  if (fa) {
+    const [x, y] = toScreen(fa, -0.1);
+    tagEl.style.display = 'block'; tagEl.style.left = x + 'px'; tagEl.style.top = y + 'px';
+    tagEl.textContent = fa.name + (fa.doing ? ' — ' + fa.doing : '');
+  } else tagEl.style.display = 'none';
+}
+
+/* ───────────────────────── controls ───────────────────────── */
+window.addEventListener('keydown', e => {
+  if (e.code === 'Space') { paused = !paused; turnStart = performance.now(); e.preventDefault(); }
+  else if (e.code === 'ArrowRight') step();
+  else if (e.key === '+' || e.key === '=') SPEED = Math.max(3, SPEED - 1);
+  else if (e.key === '-') SPEED = Math.min(60, SPEED + 1);
+  setStatus(true);
+});
+
+boot().then(() => setStatus(true)).catch(e => { $('statusText').textContent = 'error: ' + e.message; });
+</script>
+</body>
+</html>

@@ -1,0 +1,23 @@
+{
+  "image": "characters.png",
+  "frame_w": 16,
+  "frame_h": 16,
+  "frames": 4,
+  "directions": [
+    "down",
+    "left",
+    "right",
+    "up"
+  ],
+  "kinds": [
+    "hacendado",
+    "campesino",
+    "artesano",
+    "mercader",
+    "monopolista",
+    "contrabandista",
+    "gobernador",
+    "vecino"
+  ],
+  "layout": "kinds stacked vertically; per kind one row per direction; columns are frames"
+}

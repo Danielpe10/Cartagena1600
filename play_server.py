@@ -5186,6 +5186,11 @@ def _build_agent_positions(agents: list) -> dict:
 
 # ── Flask routes ──────────────────────────────────────────────────────────────
 
+# ── Spectator view + agent brain (spectate.py, cerebro/) ─────────────────────
+import spectate as _spectate
+_spectate.init(app, lambda: _sim)
+
+
 @app.route('/')
 def index():
     return GAME_HTML
@@ -5203,7 +5208,7 @@ def static_files(filename):
 @app.route('/api/map')
 def get_city_map():
     """Serve the city tile-map JSON."""
-    return jsonify(_city_map.MAP_DATA)
+    return jsonify(_city_map.snapshot())
 
 
 @app.route('/log')
@@ -5696,6 +5701,9 @@ if __name__ == '__main__':
     p.add_argument("--port",   type=int,   default=5000, help="HTTP port (default 5000)")
     p.add_argument("--turns",  type=int,   default=200,  help="Max turns before sim ends")
     p.add_argument("--seed",   type=int,   default=1700, help="Random seed")
+    p.add_argument("--spectate", action="store_true",
+                   help="Open the stream-ready spectator view (/spectate) instead of the game UI")
+    p.add_argument("--no-browser", action="store_true", help="Do not open a browser window")
     args = p.parse_args()
 
     # Boot simulation
@@ -5714,7 +5722,10 @@ if __name__ == '__main__':
         print("  Sin jugador — arranca sin Casa del jugador. Usa --player \"Nombre\" para entrar.")
 
     print(f"  Semilla: {args.seed}  |  Puerto: {args.port}")
-    print(f"  Abriendo http://localhost:{args.port} ...")
+    _open_url = f"http://localhost:{args.port}" + ("/spectate" if args.spectate else "")
+    print(f"  Abriendo {_open_url} ...")
+    print(f"  Vista espectador (OBS): http://localhost:{args.port}/spectate")
     import threading, webbrowser
-    threading.Timer(1.2, lambda: webbrowser.open(f"http://localhost:{args.port}")).start()
+    if not args.no_browser:
+        threading.Timer(1.2, lambda: webbrowser.open(_open_url)).start()
     app.run(debug=False, port=args.port)
