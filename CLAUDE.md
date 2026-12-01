@@ -22,6 +22,7 @@ Pixel-art colonial economy sim set in Cartagena de Indias, c. 1600. Turn-based, 
 | `spectate.py` | `/spectate`, `/api/spectate/{map,state,step,thoughts}`; assigns homes and per-turn errands |
 | `static/spectate.html` | Full-screen stream view: walking sprites, speech bubbles, thought feed, price ticker |
 | `cerebro/cerebro_cartagena.py` | Agent brain: context builders, unified prompt, parser, providers, offline writer |
+| `agent_actions.py` | Applies the brain's ACTION through the player override hooks; expiry |
 | `build_characters.py` | Generates placeholder `static/characters.png` + `characters.json` |
 | `build_tileset.py` | Generates `static/tileset.png` (5×4 tiles, 16 px) |
 | `city_map.py` | 80×48 tile city, zones, walkability, landmarks |
@@ -51,11 +52,12 @@ Starting point was El Cid's `cerebro_cid.py` v7 (`Games/el-cid-source/cerebro/`)
 - Provider is chosen by `CEREBRO_PROVIDER` or the first key found: `GOOGLE_API_KEY` (gemini), `XAI_API_KEY` (xai), `ANTHROPIC_API_KEY` (anthropic). No key → `offline` (rule-written Spanish lines, free).
 - Keys can live in a `.env` file in the project root (git-ignored).
 - One model call per turn covers `CEREBRO_SPEAKERS` houses (default 4); the Governor speaks every 4th turn.
-- Output per speaker: `PLAN / AVOID / MOOD / VOICE`. Today these are **commentary only** — they do not change what the house does.
+- Output per speaker: `PLAN / AVOID / ACTION / MOOD / VOICE`.
+- `ACTION` is real: `agent_actions.py` validates it (`HOLD | PRICE <good> ±N% | DUMP <good> | HIRE n | FIRE n`) and applies it through the player override hooks (`player_price_targets`, `player_worker_target`). Overrides lift after `config.AGENT_ACTION_TTL` turns. Player-owned buildings are never touched. `CEREBRO_ACTIONS=0` turns this off.
 - Every prompt and raw answer is appended to `logs/cerebro_journal.txt`.
 - **Not yet verified against a live API** — only the offline path and the parser have been exercised.
 
-**Next step (decisions):** add an `ACTION:` line from a whitelist (set price, hire/fire, hold/dump stock, dispatch ship) and apply it through the same hooks the player uses (`player_worker_target`, `player_price_targets` on `Building`).
+**Next step:** more verbs (dispatch a ship, buy inputs, build), and the Governor's own actions (tax, budget).
 
 ## Art pipeline
 - `static/characters.json` describes the sprite sheet (frame size, frames, directions, kinds). The client reads it, so art at any frame size drops in: replace `characters.png`, edit the JSON.
@@ -87,7 +89,13 @@ Starting point was El Cid's `cerebro_cid.py` v7 (`Games/el-cid-source/cerebro/`)
 - Python ≤3.11: no backslashes inside f-string `{}`.
 
 ## Open problems
-- **Balance:** long runs end with several finished goods pinned near −50% of base price (glut) and others at the cap; many houses report "no sales for N turns" from turn 3. Bread chain ratios, bodega over-accumulation and easy merchant arbitrage are still on the list from the April pivot notes.
+- **Balance — the glut is monetary, not a chain-ratio problem (measured Dec 2026, seed 1700):**
+  - The city wants ~4,760 PoE of goods per turn at usual prices and can pay ~750.
+  - Total money (firms + treasury + households) falls 75k → 42k in 30 turns; 21 of 56 houses are bankrupt by turn 100.
+  - Wages are skimmed: `STRATA_SAVINGS_CAP_POOR = 400` while the wage bill is ~470/turn (1,770 at full employment); the excess goes to the treasury, so hiring never raises demand.
+  - The middle stratum (30% of people) earns ~45 PoE/turn — all wages go to "poor".
+  - Money leaves the loop: firm purchases from `MERCADO` (~360/turn), governor spending (~290/turn, only 25% of guards/patrols returns), overheads, bodega expansion, household purchases from `IMPORT`/`ENDOWMENT`.
+  - Tried in memory, not applied: raising the three savings caps (4000/2000/2500) lifts town spending ~30% and saves 3 houses by turn 100; adding a 35% wage share to the middle stratum on top changes little. Neither fixes the leak — the sinks have to pay someone.
 - **Housing capacity** is still a stub (timber/brick chains are the fix).
 - Agents in the game UI's own city canvas are still static dots; only `/spectate` animates them.
 
