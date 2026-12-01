@@ -130,6 +130,58 @@
       ],
       "sheet": "buildings-town-b",
       "kind": "buildings"
+    },
+    "hacienda": {
+      "image": "buildings/hacienda.png",
+      "w": 224,
+      "h": 179,
+      "scale": 2,
+      "anchor_x": 116,
+      "footprint": [
+        4,
+        3
+      ],
+      "sheet": "buildings-country-1",
+      "kind": "buildings"
+    },
+    "granero": {
+      "image": "buildings/granero.png",
+      "w": 160,
+      "h": 140,
+      "scale": 2,
+      "anchor_x": 86,
+      "footprint": [
+        3,
+        2
+      ],
+      "sheet": "buildings-country-1",
+      "kind": "buildings"
+    },
+    "rancho": {
+      "image": "buildings/rancho.png",
+      "w": 160,
+      "h": 124,
+      "scale": 2,
+      "anchor_x": 108,
+      "footprint": [
+        3,
+        2
+      ],
+      "sheet": "buildings-country-1",
+      "kind": "buildings"
+    },
+    "pesquera": {
+      "image": "buildings/pesquera.png",
+      "w": 128,
+      "h": 108,
+      "scale": 2,
+      "anchor_x": 58,
+      "footprint": [
+        2,
+        2
+      ],
+      "sheet": "buildings-country-1",
+      "kind": "buildings"
     }
   }
 }

@@ -401,6 +401,20 @@ def cmd_pack(sid):
         sprite = Image.fromarray(colour).quantize(palette=pal_img, dither=Image.NONE).convert("RGBA")
         sprite.putalpha(Image.fromarray(((small_a >= 0.5) * 255).astype("uint8")))
         sprite.save(out_dir / (cell["id"] + ".png"))
+        if sheet.get("hd", True) and (x1 - x0) >= tw * HD:
+            # Sheets made with the clean reference come back as detailed as a polished redraw, so the
+            # double-resolution sprite is cut from the sheet itself, in its own colours.  A hand polish in
+            # art_raw/polish/ still overrides it.
+            hw, hh = tw * HD, max(1, round(tw * HD * (y1 - y0) / (x1 - x0)))
+            big = np.stack([np.asarray(Image.fromarray(rgb[..., k]).resize((hw, hh), Image.BOX)) for k in range(3)], axis=2)
+            big_a = np.asarray(Image.fromarray(m).resize((hw, hh), Image.BOX))
+            hd_sprite = Image.fromarray((big / np.maximum(big_a[..., None], 1e-3)).clip(0, 255).astype("uint8")).convert("RGBA")
+            hd_sprite.putalpha(Image.fromarray(((big_a >= 0.5) * 255).astype("uint8")))
+            hd_dir = RAW / "_packed_hd"
+            hd_dir.mkdir(parents=True, exist_ok=True)
+            if not (RAW / "polish" / (cell["id"] + ".jpg")).exists():
+                hd_sprite.save(hd_dir / (cell["id"] + ".png"))
+            sprite = hd_sprite.resize((tw * HD, hh), Image.NEAREST)        # the contact sheet shows what the game will show
         ok = not clipped
         report.append("{}  {:<12} {}x{} px, footprint {}x{}{}".format(
             "PASS" if ok else "REDO", cell["id"], tw, th, cell["footprint"][0], cell["footprint"][1],
@@ -408,7 +422,7 @@ def cmd_pack(sid):
         thumbs.append((cell["id"], ok, sprite))
 
     if thumbs:                                                         # contact sheet at 3x on a street-coloured ground
-        z, gap = 3, 16
+        z, gap = (1, 16) if any(t[2].width > 400 for t in thumbs) or sheet.get("hd", True) else (3, 16)
         W = sum(t[2].width * z + gap for t in thumbs) + gap
         H = max(t[2].height for t in thumbs) * z + 44
         sheet_img = Image.new("RGB", (W, H), (150, 138, 116))

@@ -52,7 +52,8 @@
           "anchor_note": "the bread basket hangs lower than the wall corner",
           "anchor_x_hd": 78
         }
-      ]
+      ],
+      "hd": false
     },
     "buildings-town-b": {
       "what": "buildings",
@@ -114,7 +115,8 @@
       "task": "165cf63f-3f7e-4767-9f3b-19329ca2d62f",
       "url": "https://edit.comfyonline.app/result/c5ed869b-0af7-4fb3-933d-36433607a204.jpg",
       "approved": "2026-12-01",
-      "recorded": "2026-12-01"
+      "recorded": "2026-12-01",
+      "hd": false
     },
     "buildings-country-1": {
       "what": "buildings",
@@ -167,7 +169,7 @@
       ],
       "task": "8c48ebd1-e4da-49b3-9597-4c956bbbac7c",
       "url": "https://edit.comfyonline.app/result/e7ea7b31-731c-4796-abc7-bbe4b595b141.png",
-      "approved": null,
+      "approved": "2026-12-01",
       "recorded": "2026-12-01",
       "made_with": [
         2,

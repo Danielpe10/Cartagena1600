@@ -1983,6 +1983,13 @@ class SimEngine:
             for tr in trades
         ]
 
+        # ── The Crown buys gold (market.crown_purchases) ────────────────
+        for tr in self.market.crown_purchases(self.agents, t, self.goods_allowed):
+            turn_log["trades"].append({
+                "resource": tr.resource, "qty": round(tr.quantity, 1), "price": round(tr.price, 2),
+                "buyer": tr.buyer, "seller": tr.seller, "tax": 0.0,
+            })
+
         # ── Phase B.1: Player post-market snapshot (gold before building income)
         # post_market_tick() will be called AFTER building income (Phase B.2)
         # so the pnl_log reflects the full turn net including production costs.

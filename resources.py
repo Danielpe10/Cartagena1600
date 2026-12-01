@@ -938,7 +938,7 @@ PORT_ERA_FROM: dict = {
 # Houses whose name places them later than the goods they make.
 HOUSE_ERA_OVERRIDES: dict = {
     "Compañía Real": 1780, "Cía. Real del Cacao": 1780,
-    "Real Casa de la Moneda": 1650, "Casa de Moneda": 1650,
+    "Real Casa de la Moneda": 1650,   # the mint. "Casa de Moneda" smelts bars (a casa de fundición): 1600.
 }
 
 

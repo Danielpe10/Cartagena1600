@@ -378,6 +378,43 @@ class Market:
             self.last_price[good] = round(new_price, 4)
 
     # ------------------------------------------------------------------
+    # The Crown buys gold (config.CROWN_BUYS) — called by the engine after clear()
+    # ------------------------------------------------------------------
+    def crown_purchases(self, agents: list, turn: int, allowed_goods=None) -> List[TradeRecord]:
+        """Spain buys smelted gold left unsold this turn, up to a budget.
+        Sellers are paid with money from outside the city (ledger CORONA)."""
+        records: List[TradeRecord] = []
+        budget = config.CROWN_GOLD_BUDGET_PER_TURN
+        for good, mult in config.CROWN_BUYS.items():
+            if allowed_goods is not None and good not in allowed_goods:
+                continue
+            price = BASE_PRICES.get(good, 0.0) * mult
+            if price <= 0:
+                continue
+            sellers = [a for a in agents
+                       if not getattr(a, "bankrupt", False)
+                       and "industry" in getattr(a, "licenses", ())
+                       and getattr(a, "inventory", {}).get(good, 0.0) >= 1.0]
+            sellers.sort(key=lambda a: (getattr(a, "gold", 0.0), getattr(a, "id", 0)))   # neediest first
+            for seller in sellers:
+                qty = math.floor(min(seller.inventory[good], budget / price))
+                if qty < 1:
+                    continue
+                paid = qty * price
+                seller.inventory[good] -= qty
+                seller.gold            += paid
+                if hasattr(seller, "revenue_this_turn"):
+                    seller.revenue_this_turn += paid
+                if hasattr(seller, "sold_last_turn"):
+                    seller.sold_last_turn[good] = seller.sold_last_turn.get(good, 0.0) + qty
+                ledger.outside(ledger.CORONA, paid, "gold bought by the Crown")
+                budget -= paid
+                records.append(TradeRecord(turn=turn, resource=good, buyer="CORONA",
+                                           seller=seller.name, quantity=qty, price=price, tax_paid=0.0))
+        self.trade_log.extend(records)
+        return records
+
+    # ------------------------------------------------------------------
     # Main clearing entry point
     # ------------------------------------------------------------------
 

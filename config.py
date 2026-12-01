@@ -469,6 +469,16 @@ STRATA_DIRECT_DEMAND: dict = {
     },
 }
 
+# ── The Crown buys gold ─────────────────────────────────────────────────────
+# Gold has one buyer: Spain. After the market clears, the Crown buys smelted
+# gold still held by solvent houses, cheapest sellers first, up to a budget
+# per turn. The money enters from CORONA (ledger.py). Households never buy
+# gold; the mint (later eras) bids for bars in the market before the Crown.
+# Price is a multiple of the base price. The royal fifth is not modelled.
+# Dust is not bought: unsmelted gold must pass through the smelter.
+CROWN_BUYS: dict = {"gold_bar": 1.0, "gold_coin": 1.0}
+CROWN_GOLD_BUDGET_PER_TURN: float = 500.0   # PoE; keeps gold from dwarfing other exports (~800/turn)
+
 # ── Era stand-ins: what households buy when the finished good does not exist yet ──
 # {missing finished good: {good bought instead: {stratum: units per 1000 people per turn}}}
 # Before rum, people buy the molasses (miel, panela); before rolled cigars, cured
