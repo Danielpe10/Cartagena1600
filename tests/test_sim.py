@@ -119,3 +119,23 @@ def test_1600_households_buy_molasses_and_cured_tobacco():
     blended = SimEngine(seed=1700, verbose=False)
     blended.run_turn()
     assert "molasses" not in blended.town._last_demand
+
+
+def test_crown_buys_gold_in_1600():
+    e = SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")
+    for _ in range(15):
+        e.run_turn()
+    bought = [t for L in e.log for t in L["trades"] if t["buyer"] == "CORONA"]
+    assert bought and {t["resource"] for t in bought} <= {"gold_bar"}
+    assert any("gold bought by the Crown" in k for L in e.log for k in L["flows"]["outside"])
+
+
+def test_ontology_is_current_and_consistent():
+    """studio/ontology.json is generated from the code (tools/build_ontology.py)."""
+    import importlib.util
+    path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tools", "build_ontology.py")
+    spec = importlib.util.spec_from_file_location("build_ontology", path)
+    mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)
+    onto = mod.build()
+    assert mod.problems(onto) == []
+    assert open(mod.OUT, encoding="utf-8").read() == mod.dumps(onto), "run: python tools/build_ontology.py"

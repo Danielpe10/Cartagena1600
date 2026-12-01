@@ -329,3 +329,34 @@ Applied:
 2. On seed 1701 one molasses mill and one tobacco curer still fail: two producers each may be one too many for the stand-in demand.
 3. Prices at the ceiling rose (about 3 goods): imports are now short of demand.
 4. B8 pooled household budget; ontology file (brief §8b); player-facing port list; treasury surplus.
+
+---
+
+# Session 8 (2026-12-01) — the Crown buys gold; one ontology file
+
+## Gold
+
+- `market.crown_purchases` (called by the engine after clearing): the Crown buys smelted gold that houses still hold, neediest seller first, at base price, up to `config.CROWN_GOLD_BUDGET_PER_TURN` (500 PoE; in practice 2 bars = 350 PoE/turn). Goods bought: `config.CROWN_BUYS` (`gold_bar`, `gold_coin`). Dust is not bought: it must pass through the smelter. The money is a named `CORONA` inflow; the trade is logged with buyer `CORONA`.
+- "Casa de Moneda" (smelts dust into bars) is no longer tagged 1650; only the coin mint is. The 1600 scenario has 38 houses.
+- The royal fifth is not modelled.
+
+## Result, `cartagena_1600`, 100 turns
+
+| Seed | Bankrupt of 38 | Workers | Happiness | Household spend/turn |
+|---|---|---|---|---|
+| 1700 | 0 | 470 | 0.65 | 3,046 |
+| 1701 | 0 | 562 | 0.58 | 3,426 |
+| 1702 | 0 | 529 | 0.63 | 3,212 |
+
+Blended default: 11 / 11 / 8 bankrupt of 56 (was 11 / 11 / 13).
+
+Seed 1700 outside flows over 100 turns: Crown pay +60,000; exports +62,131; gold +35,000; subsistence +17,456; imports −55,389; town-reserve purchases −23,144; event losses, ransoms, insurance −12,373; land −3,520.
+
+Notes: molasses and cured tobacco now sit at their price ceiling (stand-in demand exceeds what two small mills each can make). The mine still holds ~310 dust it cannot sell faster than the smelter takes it. The treasury reaches ~14,000 (the Governor raises the alcabala to 12% as the city prospers). In the blended game the coin mint still fails: the Crown's budget is spent on bars first.
+
+## Ontology (brief §8b)
+
+- `tools/build_ontology.py` writes `studio/ontology.json` from the code: eras, goods (UI name, spoken name, base price, chain, stage, era), chains, building kinds, archetypes, strata, outside accounts, who gets paid, trade parties, ports, order verbs, moods, zones, errands, scenarios. Each section names the file that defines it.
+- `--check` and a test fail when the file is stale or when the lists disagree (goods without a name, an archetype without persona or sprite, sprite kinds missing from `characters.json`, parser verbs vs prompt verbs, building kinds in `studio/world.json` unknown to the simulation).
+- Label policy: `label_es` = the game UI's name (`play_server.GOOD_NAMES`); `spoken_es` = the agent brain's short form. `export_html.py` still has four tables of its own with different wording; not touched.
+- The one real gap found was fixed: the "Indigo Specialist" preset had no persona or sprite kind.

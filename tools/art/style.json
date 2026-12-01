@@ -136,6 +136,66 @@
       "at": "2026-12-01",
       "stage": "buildings-country-1",
       "credits": 150
+    },
+    {
+      "at": "2026-12-01",
+      "stage": "buildings-process-1",
+      "credits": 150
+    },
+    {
+      "at": "2026-12-01",
+      "stage": "buildings-craft-1",
+      "credits": 150
+    },
+    {
+      "at": "2026-12-01",
+      "stage": "buildings-civic-1",
+      "credits": 150
+    },
+    {
+      "at": "2026-12-01",
+      "stage": "harbour-1",
+      "credits": 150
+    },
+    {
+      "at": "2026-12-01",
+      "stage": "ships-1",
+      "credits": 150
+    },
+    {
+      "at": "2026-12-01",
+      "stage": "ships-2",
+      "credits": 150
+    },
+    {
+      "at": "2026-12-01",
+      "stage": "housing-1",
+      "credits": 150
+    },
+    {
+      "at": "2026-12-01",
+      "stage": "buildings-mixed-1",
+      "credits": 150
+    },
+    {
+      "at": "2026-12-01",
+      "stage": "buildings-mixed-2",
+      "credits": 150
+    },
+    {
+      "at": "2026-12-01",
+      "stage": "buildings-mixed-3",
+      "credits": 150
+    },
+    {
+      "at": "2026-12-01",
+      "stage": "props-1",
+      "credits": 150
+    },
+    {
+      "at": "2026-12-01",
+      "stage": "characters-front-1",
+      "credits": 150
     }
   ],
   "reference": {

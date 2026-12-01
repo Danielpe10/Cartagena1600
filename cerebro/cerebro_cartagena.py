@@ -126,6 +126,9 @@ GOOD_ES = {
 # Engine archetype label -> who this person is.  Kept short: persona is
 # repeated for every speaker in the batch.
 PERSONAS = {
+    "Indigo Specialist":
+        "Dyer who knows one trade better than anyone. Exacting, secretive about his "
+        "vats, proud of his blue. Watches cloth prices and the weather on the river.",
     "Grande Hacienda":
         "Old-family landowner. Proud, patient, thinks in harvests and generations. "
         "Despises merchants but needs them. Fears a bad season and idle hands.",
@@ -159,6 +162,7 @@ SPRITE_KIND = {
     "Efficient Producer": "artesano", "Cautious Merchant": "mercader",
     "Aggressive Speculator": "mercader", "Royal Monopolist": "monopolista",
     "Smuggler": "contrabandista", "Gobernador": "gobernador",
+    "Indigo Specialist": "artesano",
 }
 
 MOODS = ("triunfante", "contento", "calculador", "preocupado", "furioso", "desesperado")
