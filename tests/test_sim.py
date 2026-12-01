@@ -171,3 +171,59 @@ def test_model_budget_stops_calls():
         assert st["calls"] == 1 and st["budget_stopped"] and st["provider"] == "offline"
     finally:
         c.PROVIDER_CALLS.pop("fake", None)
+
+
+def _memory_after(turns):
+    c = _brain()
+    import agent_actions
+    e = SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")
+    agent_actions.PERSISTENT_HOUSES = {"Casa Aguirre"}
+    brain = c.Cerebro(provider="offline", background=False, cast=["Casa Aguirre"], governor_every=0)
+    brain.on_action = lambda n, a, t: agent_actions.apply(e, n, a, e.turn, c.GOOD_ES)
+    prompts = []
+    for _ in range(turns):
+        tl = e.run_turn()
+        brain.submit(tl)
+        city = c.build_city_context(tl)
+        sp = brain._select_speakers(tl, city)
+        brain._brief_cast(tl, city, sp)
+        prompts.append(c.build_unified_prompt(city, sp, brain.memory, brain.lang))
+    agent_actions.PERSISTENT_HOUSES = set()
+    return brain, prompts
+
+
+def test_house_memory_tabs_reach_the_prompt():
+    brain, prompts = _memory_after(22)
+    m = brain.mem["Casa Aguirre"]
+    assert len(m.rows) == 22 and len(m.orders) == 22
+    p = prompts[-1]
+    for tab in ("YOUR MEMORY", "Record:", "Earlier:", "Trend (your good: clothing)", "What the numbers show:",
+                "Your last orders:", "Lessons you have drawn:", "Your plan"):
+        assert tab in p, tab
+    assert brain.status()["reflections"] == 2            # turns 10 and 20
+    assert all(o["outcome"] for o in m.orders[:-1])       # every order but the newest has its result
+
+
+def test_prompt_static_part_comes_first_and_does_not_change():
+    _, prompts = _memory_after(6)
+    cut = [p.index("CITY STATE --") for p in prompts]
+    assert len({p[:c] for p, c in zip(prompts[2:], cut[2:])}) == 1     # identical prefix turn after turn
+    assert "== YOUR TASK ==" in prompts[-1][:cut[-1]]
+
+
+def test_agent_cannot_rewrite_facts_and_opinion_tabs_are_capped():
+    c = _brain()
+    m = c.HouseMemory("X")
+    for t in range(1, 8):
+        m.observe(t, "clothing", 30.0 - t, 10, 10 - t, 200.0 - 10 * t, 5, 1000 + t, 1500 + t, 4, 20.0)
+    rows = [dict(r) for r in m.rows]
+    got = m.apply_reflection(7, "LESSON: WHEN x DO y BECAUSE z happened in the books\n" * 5
+                                + "CREED: " + "a" * 900 + "\nRecord: worth 999999\nTrend: turn 1 price 0")
+    assert m.rows == rows                                   # facts untouched by anything the model wrote
+    assert len(got["lessons_added"]) <= 2 and len(m.creed) <= 220
+    for i in range(20):
+        m.add_lesson(8 + i, "WHEN case %d DO something BECAUSE the books said so" % i)
+    assert len(m.lessons) == 6
+    assert m.set_plan(8, "Grow to 20 hands UNTIL takings fall") == "new"
+    assert m.set_plan(9, "KEEP") == "kept" and m.plan["set"] == 8 and m.plan["kept"] == 1
+    assert any("Price cuts so far" in f for f in m.findings())

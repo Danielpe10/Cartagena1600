@@ -1172,6 +1172,110 @@
         "4:3",
         "https://edit.comfyonline.app/ac683588-3078-4d19-9062-9b56650db2e8.png"
       ]
+    },
+    "civic-2": {
+      "what": "buildings",
+      "cols": 2,
+      "rows": 2,
+      "aspect_ratio": "4:3",
+      "each": "Each one is complete and free-standing, with its whole roof and both front walls visible down to the base.",
+      "cells": [
+        {
+          "id": "palacio_gobernador",
+          "footprint": [
+            6,
+            4
+          ],
+          "desc": "a grand governor's palace, clearly the most important house in town: two tall storeys, a long stone arcade of round arches along the whole ground floor, a continuous dark wooden balcony gallery along the whole upper floor, whitewashed walls, a big terracotta hip roof, a carved stone doorway in the middle with a stone coat of arms above it, and a flagpole on the roof flying a plain red and yellow banner"
+        },
+        {
+          "id": "muralla_alta",
+          "footprint": [
+            3,
+            1
+          ],
+          "desc": "one straight section of a tall, thick stone city wall, as tall as a two-storey house, with a sloped base, battlements along the top and a walkway behind them; the wall runs from the upper left to the lower right"
+        },
+        {
+          "id": "puerta_alta",
+          "footprint": [
+            4,
+            2
+          ],
+          "desc": "a tall fortified city gate in the same stone: one wide round-arched gateway with open wooden doors, between two square towers taller than a two-storey house, battlements on top and a small bell gable above the arch"
+        },
+        {
+          "id": "baluarte_alto",
+          "footprint": [
+            4,
+            4
+          ],
+          "desc": "a tall angular corner bastion in the same stone, as tall as a two-storey house, with sloped walls, battlements, two black cannon on its flat top and a small round domed sentry box on the outer corner"
+        }
+      ],
+      "note": "QA 2026-12-01: the governor's house looked like any merchant house; the wall was person-height.",
+      "task": "00b667e3-28cc-4896-88a3-4e89b2ad6693",
+      "url": "https://edit.comfyonline.app/result/2cf471da-98ae-4e63-b542-9a9527d6546e.png",
+      "approved": null,
+      "recorded": "2026-12-01",
+      "made_with": [
+        2,
+        2,
+        "4:3",
+        "https://edit.comfyonline.app/ac683588-3078-4d19-9062-9b56650db2e8.png"
+      ]
+    },
+    "housing-2": {
+      "what": "buildings",
+      "cols": 2,
+      "rows": 2,
+      "aspect_ratio": "4:3",
+      "each": "Each one is complete and free-standing, with its whole roof and both front walls visible down to the base.",
+      "cells": [
+        {
+          "id": "meson",
+          "footprint": [
+            3,
+            2
+          ],
+          "desc": "a Spanish colonial inn: two storeys, whitewashed walls, a wide arched carriage entrance, a long dark wooden balcony across the upper floor, terracotta roof, an iron lantern by the door"
+        },
+        {
+          "id": "casa_balcon",
+          "footprint": [
+            2,
+            2
+          ],
+          "desc": "a two-storey Spanish colonial corner house: pale ochre plastered walls, a dark wooden corner balcony with a small tiled roof, plain wooden shutters, terracotta roof, a heavy wooden door"
+        },
+        {
+          "id": "bohio",
+          "footprint": [
+            2,
+            2
+          ],
+          "desc": "a bohio hut: pale cane and mud walls, a tall golden palm-thatch roof, an open doorway, a clay water jar by the door"
+        },
+        {
+          "id": "bohio_largo",
+          "footprint": [
+            1,
+            2
+          ],
+          "desc": "a long low hut with pale plank walls and a golden palm-thatch roof, a bench by the door"
+        }
+      ],
+      "note": "QA 2026-12-01: posada and casa_esquina read northern European and casa_esquina looked lit from the other side; choza_monte was much darker than its neighbours; choza_larga's cooking fire read as a traffic cone.",
+      "task": "88d017ba-69dc-402e-bc3b-765b45f85101",
+      "url": "https://edit.comfyonline.app/result/60effd6f-2b0f-4f0d-bbcb-dc7b3dcd0f06.jpg",
+      "approved": null,
+      "recorded": "2026-12-01",
+      "made_with": [
+        2,
+        2,
+        "4:3",
+        "https://edit.comfyonline.app/ac683588-3078-4d19-9062-9b56650db2e8.png"
+      ]
     }
   },
   "planned_not_specified_yet": {

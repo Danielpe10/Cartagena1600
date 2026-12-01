@@ -498,41 +498,63 @@ def _placements() -> List[dict]:
     #    Nothing stands behind anything else, so every building shows its whole front.
     pending: Dict[str, int] = {}
 
+    irr = max(0.0, min(1.0, float(lots.get("irregular", 0))))   # 0 = drawn with a ruler, 1 = grown over a century
+
     def plan_row(b, options, along_c, ulen, v0, depth, g):
-        """One row of buildings: `ulen` tiles long from the block's back corner, `depth` deep, fronts on the street."""
+        """One row of buildings: `ulen` tiles long from the block's back corner, `depth` deep, fronts on the street.
+        With lots.irregular > 0 the row is uneven on purpose: some houses share a wall (more of them near the
+        plaza), the gaps vary, a few houses stand a tile back from the street, the row is not centred, and no
+        two neighbours are the same house."""
         ext = (lambda o: (o[2], o[3])) if along_c else (lambda o: (o[3], o[2]))
         count = lambda o: used.get(o[0], 0) + pending.get(o[0], 0)
-        picks, u = [], 0
+        dice = lambda u, what: _crc(b["c0"] + u, b["r0"] + v0, what, along_c) % 100
+        picks, u, run, prev = [], 0, 0, None
         while u < ulen:
             ok = [o for o in options if ext(o)[0] <= ulen - u and ext(o)[1] <= depth and (not o[4] or count(o) < o[4])]
             if not ok:
                 break
-            biggest = max(o[2] * o[3] for o in ok)
-            ok = [o for o in ok if o[2] * o[3] >= biggest - 2]
+            if irr:
+                ok = [o for o in ok if o[0] != prev] or ok
+            else:
+                biggest = max(o[2] * o[3] for o in ok)
+                ok = [o for o in ok if o[2] * o[3] >= biggest - 2]
             least = min(count(o) for o in ok)                      # spread the kinds evenly
             ok = [o for o in ok if count(o) <= least + 1]
             o = ok[_crc(b["c0"] + u, b["r0"] + v0, b["zone"], along_c) % len(ok)]
             pending[o[0]] = pending.get(o[0], 0) + 1
-            picks.append((o, u))
-            u += ext(o)[0] + g
+            step, touch = g, False
+            if irr:
+                if run < 2 and dice(u, "wall") < irr * (25 + 55 * b["near"]):
+                    step, touch, run = 0, True, run + 1            # the next house shares this one's wall
+                else:
+                    step, run = max(1, g - 1 + dice(u, "gap") % 3), 0
+            picks.append((o, u, touch))
+            prev = o[0]
+            u += ext(o)[0] + step
         if not picks:
             return
-        shift = (ulen - (picks[-1][1] + ext(picks[-1][0])[0])) // 2    # centre the row on its street
-        for o, u in picks:
-            v = v0 + depth - ext(o)[1]
+        spare = ulen - (picks[-1][1] + ext(picks[-1][0])[0])
+        shift = (dice(0, "shift") % (spare + 1)) if irr else spare // 2    # centred, or wherever it fell
+        joined = False
+        for o, u, touch in picks:
+            back = 1 if (irr and ext(o)[1] < depth and not joined and not touch and dice(u, "back") < irr * 30) else 0
+            v = v0 + depth - ext(o)[1] - back
             c, r = (u + shift, v) if along_c else (v, u + shift)
             pending[o[0]] -= 1
-            if clear(b, c, r, o[2], o[3], g):
+            if clear(b, c, r, o[2], o[3], 0 if joined else g):
                 build(b, o, c, r)
+            joined = touch
 
     for b in blocks:
         options = _options(_ZONE_SPRITES.get(b["zone"], _ZONE_SPRITES[city_map.ZONE_INTERIOR]), sprites, mirror)
         if not options:
             continue
         W, H = b["w"], b["h"]
+        b["near"] = max(0.0, 1.0 - near(b) / 70.0)                 # 1 beside the Plaza Mayor, 0 out by the walls
         g = int((lots.get("zone_gap") or {}).get(b["zone"], gap))  # a zone may be built tighter or looser
         da, db = min(row_depth, H), min(row_depth, W)              # depth of the +r row and of the +c row
-        if W >= db + g + 2 and H >= da + g + 2:                # room for both fronts: an L
+        thin = irr and _crc(b["c0"], b["r0"], "thin") % 100 < irr * 45 * (1 - b["near"])   # outskirts: one row, big yard
+        if W >= db + g + 2 and H >= da + g + 2 and not thin:       # room for both fronts: an L
             if _crc(b["c0"], b["r0"], "corner") % 2 == 0:          # which row gets the corner plot
                 plan_row(b, options, True, W, H - da, da, g)
                 plan_row(b, options, False, H - da - g, W - db, db, g)

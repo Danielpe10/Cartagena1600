@@ -62,7 +62,8 @@ def run(seed, scenario, turns, house=None, provider="offline", budget=1.0, quiet
     table = {a.name: {"rank": i + 1, "gold": round(a.gold, 1), "worth": round(worth(a, prices), 1),
                       "workers": getattr(a, "workers", 0), "bankrupt": bool(a.bankrupt)}
              for i, a in enumerate(ranked)}
-    return table, orders, (brain.status() if brain else None)
+    memory = brain.mem[house].to_dict() if (brain and house in brain.mem) else None
+    return table, orders, (brain.status() if brain else None), memory
 
 
 def main():
@@ -76,9 +77,9 @@ def main():
     args = ap.parse_args()
 
     print("A. rules only ...")
-    base, _, _ = run(args.seed, args.scenario, args.turns)
+    base, _, _, _ = run(args.seed, args.scenario, args.turns)
     print("B. {} driven by {} (budget {} USD) ...".format(args.house, args.provider, args.budget))
-    trial, orders, status = run(args.seed, args.scenario, args.turns, args.house, args.provider, args.budget)
+    trial, orders, status, memory = run(args.seed, args.scenario, args.turns, args.house, args.provider, args.budget)
 
     a, b = base[args.house], trial[args.house]
     applied = sum(1 for o in orders if o["action_applied"])
@@ -95,10 +96,17 @@ def main():
             "  (STOPPED AT BUDGET)" if status["budget_stopped"] else ""))
         if status["last_error"]:
             print("  last error: {}".format(status["last_error"]))
+    if memory:
+        print("  plans: {} made, kept {} turns in all; reflections: {}".format(
+            status["plans_new"], status["plans_kept"], status["reflections"]))
+        if memory.get("creed"):
+            print("  creed: {}".format(memory["creed"]))
+        for l in memory.get("lessons") or []:
+            print("  lesson (turn {}): {}".format(l["turn"], l["text"]))
     out = os.path.join(ROOT, "logs", "agent_trial_{}.json".format(time.strftime("%Y%m%d_%H%M%S")))
     os.makedirs(os.path.dirname(out), exist_ok=True)
     with open(out, "w", encoding="utf-8") as f:
-        json.dump({"args": vars(args), "house_rules": a, "house_agent": b, "orders": orders, "status": status,
+        json.dump({"args": vars(args), "house_rules": a, "house_agent": b, "orders": orders, "status": status, "memory": memory,
                    "table_rules": base, "table_agent": trial}, f, ensure_ascii=False, indent=1)
     print("  saved: {}".format(out))
 

@@ -50,7 +50,10 @@ import time
 import urllib.error
 import urllib.request
 from collections import deque
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from house_memory import HouseMemory
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 JOURNAL_FILE = os.path.join(ROOT, "logs", "cerebro_journal.txt")
@@ -627,15 +630,18 @@ def build_unified_prompt(city: dict, speakers: List[dict], memory: Dict[str, deq
         lines.extend(sp.get("economics") or [])
         if sp.get("_score"):
             lines.append("Standing:   {}".format(sp["_score"]))
-        if sp.get("_plan"):
-            lines.append("Your plan:  {}".format(sp["_plan"]))
-        for h in sp.get("_history") or []:
-            lines.append("You did:    {}".format(h))
         for a in sp["actions"]:
             lines.append("House log:  {}".format(a))
         lines.append("FLAGS:      {}".format(" | ".join(sp["flags"]) if sp["flags"] else "none"))
-        recent = list(memory.get(sp["name"], []))[-3:]
-        lines.append("Do NOT repeat: {}".format(" / ".join(recent) if recent else "none -- fresh thoughts welcome"))
+        if sp.get("_cast"):
+            # Echoing old lines back made the model copy them. Give openings to avoid instead.
+            used = sorted({" ".join(v.split()[:3]) for v in list(memory.get(sp["name"], []))[-5:]})
+            lines.append("Voice:      do not open with: {}".format("; ".join(used) if used else "(nothing yet)"))
+            lines.append("")
+            lines.extend(sp.get("_tabs") or [])
+        else:
+            recent = list(memory.get(sp["name"], []))[-3:]
+            lines.append("Do NOT repeat: {}".format(" / ".join(recent) if recent else "none -- fresh thoughts welcome"))
         lines.append("")
     lines.append("== YOUR TASK ==")
     lines.append("For EACH speaker you are both their steward and the person themself.")
@@ -644,7 +650,11 @@ def build_unified_prompt(city: dict, speakers: List[dict], memory: Dict[str, deq
     lines.append("Output EXACTLY this block for every speaker, in the order given, no other text:")
     lines.append("")
     lines.append("### <speaker name exactly as written above>")
-    lines.append("PLAN: [One specific move for the next 1-3 turns. Name goods, prices, head counts.]")
+    if any(sp.get("_cast") for sp in speakers):
+        lines.append("PLAN: [KEEP -- if 'Your plan' still stands. Otherwise a NEW plan in one line: the goal, the")
+        lines.append("       steps over the coming turns, then 'UNTIL' and the fact that would make you drop it.]")
+    else:
+        lines.append("PLAN: [One specific move for the next 1-3 turns. Name goods, prices, head counts.]")
     lines.append("AVOID: [The single biggest risk right now. One sentence.]")
     lines.append("ACTION: [exactly one order, in this grammar, nothing else on the line:")
     lines.append("         HOLD  |  PRICE <good> <+N or -N>%  |  DUMP <good>  |  HIRE <n>  |  FIRE <n>")
@@ -665,14 +675,23 @@ def build_unified_prompt(city: dict, speakers: List[dict], memory: Dict[str, deq
     lines.append("  the city cannot absorb more: stop cutting, and make less or raise the price instead.")
     if any(sp.get("_cast") for sp in speakers):
         lines.append("- GOAL: end with more worth than your rivals. 'Standing' shows how you are doing.")
-        lines.append("- Your orders STAY IN FORCE until you change them. HOLD means: change nothing. Read 'You did'")
-        lines.append("  to see what your last orders caused, and keep 'Your plan' unless the facts have changed.")
+        lines.append("- Your orders STAY IN FORCE until you change them. HOLD means: change nothing.")
+        lines.append("- Read YOUR MEMORY before deciding. The Trend table and 'What the numbers show' are facts.")
+        lines.append("  Follow your own Lessons unless the Trend now contradicts one.")
+        lines.append("- Keep your plan (PLAN: KEEP) until its UNTIL condition is met or the Trend proves it wrong.")
+        lines.append("  Changing plan every turn is how houses fail.")
+        lines.append("- VOICE: speak of something new each turn -- a rival by name, the workers, the Governor,")
+        lines.append("  the weather, God, a debt, a ship. Never the same complaint twice.")
         lines.append("- One ACTION per turn. The PLAN may span several turns; the ACTION is its next step only.")
     else:
         lines.append("- The ACTION is really carried out and lasts about three turns. HOLD is a fine answer.")
     lines.append("- Speakers know each other. They may name a rival or the Governor.")
     lines.append("- Period voice, c. 1600. No modern words. No numbers in the VOICE unless natural.")
-    return "\n".join(lines)
+    i_city = next(i for i, l in enumerate(lines) if l.startswith("CITY STATE --")) - 1
+    i_task = lines.index("== YOUR TASK ==")
+    ordered = lines[:i_city] + lines[i_task:] + [""] + lines[i_city:i_task]
+    ordered.append("Answer now, for: {}".format(", ".join(sp["name"] for sp in speakers)))
+    return "\n".join(ordered)
 
 
 # =============================================================================
@@ -940,14 +959,14 @@ class Cerebro:
         self._pending: Optional[dict] = None
         self._wake = threading.Event()
         # Cast houses: what they ordered, what came of it, their plan and standing.
-        self.order_log: Dict[str, List[dict]] = {}
-        self.plans: Dict[str, Tuple[int, str]] = {}
-        self.worth_log: Dict[str, List[Tuple[int, float]]] = {}
+        self.mem: Dict[str, HouseMemory] = {}
+        self.reflect_every = int(os.environ.get("CEREBRO_REFLECT_EVERY", "10"))
         self.stats = {"calls": 0, "errors": 0, "last_error": "", "last_latency_s": 0.0,
                       "turns_seen": 0, "turns_skipped": 0,
                       "actions_applied": 0, "actions_rejected": 0,
                       "tokens_in": 0, "tokens_out": 0, "cost_usd": 0.0,
-                      "budget_usd": self.budget_usd, "budget_stopped": False}
+                      "budget_usd": self.budget_usd, "budget_stopped": False,
+                      "reflections": 0, "plans_new": 0, "plans_kept": 0}
         # Host hook: on_action(name, action_text, turn) -> (applied, message).
         # Left as None the brain only comments.
         self.on_action = None
@@ -1084,11 +1103,11 @@ class Cerebro:
                 "mood": got["mood"], "voice": got["voice"], "source": src,
             })
             if self.cast and name in self.cast:
-                self.order_log.setdefault(name, []).append({
-                    "turn": city["turn"], "action": action, "applied": applied, "result": result,
-                    "gold": sp["_gold"], "workers": sp["_workers"], "outcome": ""})
-                if got.get("plan"):
-                    self.plans[name] = (city["turn"], got["plan"][:220])
+                m = self.mem.setdefault(name, HouseMemory(name))
+                m.record_order(city["turn"], action, applied, result)
+                self.stats["plans_" + m.set_plan(city["turn"], got.get("plan", ""))] += 1
+                if self.reflect_every and city["turn"] % self.reflect_every == 0 and len(m.rows) >= 5:
+                    self._reflect(m, sp, city["turn"])
             self.memory.setdefault(name, deque(maxlen=5)).append(got["voice"])
             said.append(got["voice"])
             self.last_spoke[name] = city["turn"]
@@ -1101,7 +1120,7 @@ class Cerebro:
         self._journal(city["turn"], new, prompt, raw)
 
     def _brief_cast(self, tl: dict, city: dict, speakers: List[dict]) -> None:
-        """Give each cast house its standing, its plan and what its last orders caused."""
+        """Write this turn's facts into each cast house's memory and attach its tabs."""
         agents = [a for a in (tl.get("agents") or []) if not a.get("bankrupt")]
         _mk = tl.get("market") or {}
         ranking = sorted(agents, key=lambda a: -_worth(a, _mk))
@@ -1114,23 +1133,60 @@ class Cerebro:
             if me is None:
                 continue
             w = _worth(me, _mk)
-            hist = self.worth_log.setdefault(name, [])
-            hist.append((city["turn"], w))
             rank = next((i + 1 for i, a in enumerate(ranking) if a.get("name") == name), len(ranking))
-            trend = ""
-            if len(hist) > 1:
-                back = hist[max(0, len(hist) - 6)]
-                trend = "; {:+.0f} since turn {}".format(w - back[1], back[0])
-            sp["_score"] = "worth {:,.0f} PoE (cash + stock), rank {} of {} houses{}".format(w, rank, len(ranking), trend)
-            log = self.order_log.get(name, [])
-            if log and not log[-1]["outcome"]:
-                last = log[-1]
-                last["outcome"] = "next turn: sold {} for {:.0f} PoE in all, cash {:+.0f}, hands {} -> {}".format(
-                    sp["sold"], sp["_rev"], sp["_gold"] - last["gold"], last["workers"], sp["_workers"])
-            sp["_history"] = ["T{} {} -> {} ({}). {}".format(
-                o["turn"], o["action"], "done" if o["applied"] else "REFUSED", o["result"], o["outcome"]) for o in log[-5:]]
-            if name in self.plans:
-                sp["_plan"] = "(set turn {}) {}".format(*self.plans[name])
+            good = (sp.get("_outputs") or [None])[0]
+            price = made = 0.0
+            rival = None
+            for b in me.get("buildings") or []:
+                if good and _output_of(b) == good:
+                    price = float((b.get("player_price_targets") or {}).get(good)
+                                  or (b.get("ask_prices") or {}).get(good) or 0.0)
+                    made += float((b.get("production_this_turn") or {}).get(good, 0.0) or 0.0)
+            for other in agents:
+                if other.get("name") == name:
+                    continue
+                for ob in other.get("buildings") or []:
+                    if good and _output_of(ob) == good:
+                        ask = float((ob.get("ask_prices") or {}).get(good) or 0.0)
+                        if ask > 0 and (rival is None or ask < rival):
+                            rival = ask
+            sold = float((me.get("sold_last_turn") or {}).get(good, 0.0) or 0.0) if good else 0.0
+            m = self.mem.setdefault(name, HouseMemory(name))
+            note = ""
+            for line in (tl.get("agent_actions") or {}).get(name, []):
+                hit = re.search(r"insufficient ([a-z_]+)", str(line))
+                if hit:
+                    note = "no " + hit.group(1)
+            m.observe(city["turn"], good, price, made, sold, sp["_rev"], sp["_workers"], sp["_gold"], w, rank, rival, note)
+            m.close_last_order()
+            sp["_score"] = "worth {:,.0f} PoE (cash + stock), rank {} of {} houses".format(w, rank, len(ranking))
+            sp["_tabs"] = m.tabs(city["turn"])
+
+    def _reflect(self, m: HouseMemory, sp: dict, turn: int) -> None:
+        """Every few turns the house steps back and writes lessons and a creed.
+        One extra model call; on any failure the offline version runs instead."""
+        prompt = m.reflection_prompt(turn, sp.get("persona", ""), self.lang)
+        raw, source = "", "offline"
+        if self.provider in PROVIDER_CALLS:
+            try:
+                LAST_USAGE.clear()
+                raw = PROVIDER_CALLS[self.provider](prompt, self.model)
+                self.stats["calls"] += 1
+                self._account(prompt, raw)
+                source = self.provider
+            except Exception as e:
+                self.stats["errors"] += 1
+                self.stats["last_error"] = "reflect: {}".format(str(e)[:200])
+        if "CREED:" not in raw.upper() and "LESSON:" not in raw.upper():
+            raw, source = m.offline_reflection(turn), "offline"
+        got = m.apply_reflection(turn, raw)
+        self.stats["reflections"] += 1
+        try:
+            with open(JOURNAL_FILE, "a", encoding="utf-8") as f:
+                f.write("\n[REFLECTION] TURN {} | {} | {}\n{}\n{}\nRAW\n{}\n{}\n".format(
+                    turn, m.name, source, got, "-" * 60, raw, "#" * 60))
+        except OSError:
+            pass
 
     def _account(self, prompt: str, raw: str) -> None:
         """Add this call to the session's spend; stop calling the model at the cap."""

@@ -216,3 +216,10 @@ D3 (trees, lanterns and stalls stacked on the plaza), E1 (people 1.3-2x door hei
   dry blocks; a mine among flat fields; the yellow half-timbered house reads northern European; basin and open sea
   meet in a hard seam; barrio looks stamped; badges over heads unexplained; many goods show the same % change;
   import lines read like log entries.
+
+### 2026-12-01 — "too well organised"
+- Daniel: the town now looks too regular; wants it more real without going back to clutter.
+- `lots.irregular` (0-1) added, **off by default**, previewed at 0.8: shared walls near the plaza, varied gaps,
+  setbacks, uncentred rows, thin blocks at the edge. Still one row per camera-facing street, so nothing is hidden.
+- Sheets `civic-2` (governor's palace, tall wall, gate, bastion) and `housing-2` (inn, balcony house, two bohíos)
+  generated and recorded, not yet seen. Spend 4,800 credits (~$2.88).

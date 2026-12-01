@@ -281,3 +281,27 @@ It hired to the limit of 40 in nine turns, then cut its price fourteen turns run
 - **The worry was our error.** The Margin line used the bare recipe (2 cloth per garment) and ignored the yield from skill and tools (about ×3), so it said "−3.0 PoE each, LOSES MONEY" on a turn that earned +436. Fixed: input cost per unit now uses the units actually made per batch.
 - **It chased the price down a step at a time** without seeing that takings were not rising. "You did" now shows total takings after each order, and a rule says a cut that does not raise takings means the city cannot absorb more.
 - Spoken lines still repeat almost word for word.
+
+## 15. Memory (built 2026-12-01, first version)
+
+`cerebro/house_memory.py`, one `HouseMemory` per cast house. Tabs, each with an owner and a cap:
+
+| Tab | Written by | Cap | Content |
+|---|---|---|---|
+| Creed | Agent, in reflection | 220 chars | How it means to run the house |
+| Record | Engine | 3 lines | Turns at the helm, worth and rank from start to now, peak, best and worst turn, how it has played (hirings, firings, cuts, rises, plans made) |
+| Earlier (chapters) | Engine | 6 lines | Each block of 10 older turns in one line |
+| Trend | Engine | 10 rows | price, made, sold, takings, hands, cash, worth, rank, cheapest rival, note (e.g. "no cloth") |
+| What the numbers show | Engine | 7 lines | Computed findings: did price cuts raise takings, best takings and at what price, most the city ever bought, made-more-than-sold, sold-out runs, idle for want of inputs, gap to the cheapest rival |
+| Your last orders | Engine | 5 | Order, applied or refused, and what followed (takings before and after, cash, hands) |
+| Lessons | Agent, in reflection | 6 x 170 chars | "WHEN ... DO ... BECAUSE ..."; oldest give way; the agent may DROP one |
+| Plan | Agent | 260 chars | Goal, steps, and an UNTIL condition; `PLAN: KEEP` keeps it and its original date |
+
+Rules:
+- Fact tabs are rebuilt from the turn log. Nothing the model writes can change them (tested).
+- **Reflection** every `CEREBRO_REFLECT_EVERY` turns (default 10): one extra call with the record, chapters, a 20-row trend and the findings; it returns up to two lessons, an optional DROP and a creed. If the call fails or returns nothing usable, lessons are derived from the findings in code.
+- The prompt is ordered fixed text first (world, task, rules), then the turn's data, so the provider can bill the unchanged prefix (~1,070 tokens) at its cached rate.
+- Spoken lines are no longer echoed back to a cast house (the model copied them); it gets the openings to avoid.
+- The memory of a trial is saved in the trial's JSON under `memory`.
+
+Not built yet: retrieval by relevance from the full journal (the journal is still the flat text file), engine checking of numeric claims in lessons, rivals and market-notes tabs, memory that survives between sessions.

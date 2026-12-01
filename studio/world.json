@@ -11,9 +11,10 @@
     "mirror": false,
     "zone_gap": {
       "BARRIO_ESCLAVO": 1
-    }
+    },
+    "irregular": 0
   },
-  "lots_note": "How a block is built. Buildings stand only along the block's two streets that face the camera, one row on each, 'gap' empty tiles between neighbours, rows at most 'row_depth' tiles deep; the far side of the block is a yard. So no building stands behind another. 'mirror' stays false: a mirrored building is lit from the wrong side.",
+  "lots_note": "How a block is built. Buildings stand only along the block's two streets that face the camera, one row on each, 'gap' empty tiles between neighbours, rows at most 'row_depth' tiles deep; the far side of the block is a yard. So no building stands behind another. 'mirror' stays false: a mirrored building is lit from the wrong side. 'irregular' (0 to 1) makes the rows uneven on purpose: houses sharing a wall (more near the plaza), varied gaps, a few set back a tile, rows not centred, thin blocks out by the walls. 0 = off. 'zone_gap' overrides 'gap' for a zone.",
   "zone_sprites": {
     "INTERIOR": [
       "casa_alta",
