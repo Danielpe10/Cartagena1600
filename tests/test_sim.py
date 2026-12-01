@@ -93,3 +93,20 @@ def test_every_good_has_an_era():
     assert "rum" not in r.goods_in_era(1600) and "rum" in r.goods_in_era(1650)
     houses = _run(1700, 1).log[-1]["agents"]
     assert all(a["era_from"] in r.ERAS for a in houses if a["agent_type"] == "casa")
+
+
+def test_1600_scenario_has_no_later_content():
+    import resources as r
+    e = SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")
+    for _ in range(30):
+        e.run_turn()
+    later = set(r.RESOURCES) - set(r.goods_in_era(1600))
+    log = e.log[-1]
+    assert all(a["era_from"] <= 1600 for a in log["agents"] if a["agent_type"] == "casa")
+    traded = {t["resource"] for L in e.log for t in L["trades"]}
+    assert not (traded & later), traded & later
+    assert max(abs(L["flows"]["unexplained"]) for L in e.log) < 10
+
+
+def test_blended_scenario_keeps_every_house():
+    assert len(SimEngine(seed=1700, verbose=False).agents) == 56

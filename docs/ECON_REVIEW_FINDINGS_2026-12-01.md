@@ -223,3 +223,40 @@ Unexplained money: at most ~4 PoE in any turn, 4-13 PoE summed over 100 turns (r
 4. Treasury surplus (parked) — the treasury is now small (~900-6,600), so this is no longer urgent.
 5. Trace the residual leak near turn 39.
 6. `server.py` is dead; remove.
+
+---
+
+# Session 5 (2026-12-01) — era key wired; first 1600 run
+
+`python -c "from engine import SimEngine; SimEngine(scenario='cartagena_1600')"` — the default city with `era=1600`.
+
+What the key does (`engine.__init__`, `resources.py`):
+- Houses whose buildings make a later good are not spawned (56 → 37). A building's era is the era its output is first made locally (`building_era`), so a molasses mill stays and a rum distillery goes.
+- Later goods are not demanded by households, not held in the town reserve, not stocked or imported.
+- Tools are import-only before 1650: the smithy and foundry are dropped and the bodegas stock tools from Portobelo.
+- Not wired yet: the player's export-port list in `play_server.py`, world events, and `Port Royal` (NPC merchants only sail the three 1600 routes already).
+
+## 1600 scenario, 100 turns
+
+| Seed | Houses | Bankrupt | Workers | Happiness | Household spend/turn | Exports | Imports |
+|---|---|---|---|---|---|---|---|
+| 1700 | 37 | 2 | 355 | 0.68 | 2,033 | 80,217 | 28,634 |
+| 1701 | 37 | 5 | 322 | 0.64 | 1,582 | 58,172 | 24,531 |
+| 1702 | 37 | 4 | 332 | 0.65 | 1,570 | 68,704 | 25,844 |
+
+Against the brief's targets: bankruptcies (≤5) and happiness (≥0.55) pass. Employment (~42% of building capacity, target 60%) and household budget ÷ want (~0.27, target 0.6) fail.
+
+## Are the flows sensible? (seed 1700, per turn, 1600 scenario)
+
+| Flow | PoE/turn | Verdict |
+|---|---|---|
+| Exports in | ~800 | Right direction and the largest flow, as a port should be. |
+| Imports out | ~285 | Plausible. Trade surplus ~+500/turn has no offsetting drain (remittance is parked), so money accumulates in houses. |
+| Wages to all workers | ~480 | Too small. 355 employed of a labour pool of ~4,500. |
+| House profits to owner households | ~585 | Larger than the whole wage bill: the city's demand is mostly the elite's. |
+| Storage paid to porters | ~145 | About equal to all farm wages; an artefact of storage rates, not a designed flow. |
+| Hinterland: subsistence in / reserve purchases out | +155 / −205 | Roughly a wash. Fine. |
+| Crown endowment | 30 | Token. A garrison town's main outside income is nearly absent. |
+| Governor pay to soldiers and works | ~130 | Small; treasury is small. |
+
+Root issue for the demand side: a worker costs 1.5 PoE per turn while bread is 14 and clothing 40. Households want ~6,400 PoE of goods per turn at base prices and earn ~2,000. Clothing shows 1,500 PoE of unmet demand while its price sits at the floor — people cannot pay, there is no shortage.

@@ -685,6 +685,8 @@ class Town:
             stratum_bases = config.STRATA_BASE_DEMAND.get(stratum, {})
 
             for g in goods:
+                if getattr(self, "allowed_goods", None) is not None and g not in self.allowed_goods:
+                    continue
                 # This stratum's expected quota, scaled by current population
                 base_qty  = stratum_bases.get(g, self._last_demand.get(g, 0.0))
                 demanded  = round(base_qty * scale, 2)
@@ -1010,6 +1012,11 @@ class Town:
 
         for good, qty in demand.items():
             self.demand_history.setdefault(good, []).append(round(qty, 2))
+
+        # Era scenarios: nobody asks for goods that do not exist yet.
+        _allowed = getattr(self, "allowed_goods", None)
+        if _allowed is not None:
+            demand = {g: q for g, q in demand.items() if g in _allowed}
 
         # Cache for update_happiness() called later this same turn
         self._last_demand = {g: v for g, v in demand.items()}

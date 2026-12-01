@@ -533,6 +533,23 @@ class SimEngine:
 
             self.agents = built
 
+        # ── Era filter (scenario key "era"; None = blended, nothing dropped) ──
+        from resources import goods_in_era, house_era, import_only_goods
+        self.era = sc.get("era")
+        self.goods_allowed = None if self.era is None else set(goods_in_era(self.era))
+        self.stock_goods = [g for g in config.BODEGA_STOCK_GOODS
+                            if self.goods_allowed is None or g in self.goods_allowed]
+        self.stock_goods += [g for g in import_only_goods(self.era)
+                             if g in config.IMPORT_GOOD_PORTS and g not in self.stock_goods]
+        if self.era is not None and agents is None:
+            self.agents = [a for a in self.agents
+                           if not isinstance(a, Casa) or house_era(a.name, a.buildings) <= self.era]
+        self.town.allowed_goods = self.goods_allowed
+        if self.goods_allowed is not None:
+            for _g in list(self.town.endowment):
+                if _g not in self.goods_allowed:
+                    self.town.endowment[_g] = 0.0
+
         # ── Bodega Casas (always spawned regardless of n_agents) ──────────
         # Two bodegas: one near the Puerto del Reloj (port-side), one in
         # the commercial barrio.  Each is owned by a Merchant-licensed Casa.
@@ -577,7 +594,7 @@ class SimEngine:
             if isinstance(a, Casa) and a.bodegas_owned
         ]
         for _bcasa in _bod_casas:
-            for _good in config.BODEGA_STOCK_GOODS:
+            for _good in self.stock_goods:
                 _bcasa.inventory[_good] = (
                     _bcasa.inventory.get(_good, 0.0) + config.BODEGA_INITIAL_STOCK_QTY
                 )
@@ -585,7 +602,7 @@ class SimEngine:
             _stock_cost = sum(
                 config.FOB_PRICES.get(g, 0.0) * config.MERCHANT_IMPORT_COST_FACTOR
                 * config.BODEGA_INITIAL_STOCK_QTY
-                for g in config.BODEGA_STOCK_GOODS
+                for g in self.stock_goods
                 if config.FOB_PRICES.get(g)
             )
             _bcasa.gold = max(config.MERCHANT_IMPORT_MIN_GOLD * 2,
@@ -1002,7 +1019,7 @@ class SimEngine:
         if not bod_casas:
             return msgs
 
-        for good in config.BODEGA_STOCK_GOODS:
+        for good in self.stock_goods:
             fob = config.FOB_PRICES.get(good)
             if fob is None:
                 continue
@@ -1754,6 +1771,7 @@ class SimEngine:
             t,
             self.rng,
             trade_policy=self.directives.trade_policy,
+            allowed_goods=self.goods_allowed,
         )
         if import_event:
             self.active_events.append(import_event)
@@ -1772,6 +1790,10 @@ class SimEngine:
             cotton_mult              = mods["cotton_regen_mult"],
             sanitation_effectiveness = self.governor.sanitation_effectiveness,
         )
+        if self.goods_allowed is not None:   # era scenario: no reserve of later goods
+            for _g in self.town.endowment:
+                if _g not in self.goods_allowed:
+                    self.town.endowment[_g] = 0.0
 
         # ── 5. Labour pool ─────────────────────────────────────────────
         # Governor sanitation spending boosts base labour pool before events.

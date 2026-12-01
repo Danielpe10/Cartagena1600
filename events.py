@@ -412,6 +412,7 @@ def handle_import_arrival(
     turn:         int,
     rng:          random.Random,
     trade_policy: object = None,
+    allowed_goods = None,
 ) -> Optional[ImportArrival]:
     """
     Check if an import shipment should arrive and, if so, create sell orders.
@@ -426,7 +427,7 @@ def handle_import_arrival(
     if turn == 0 or turn % cfg.IMPORT_FREQUENCY_TURNS != 0:
         return None
 
-    importable_goods   = list(cfg.FOB_PRICES.keys())
+    importable_goods   = [g for g in cfg.FOB_PRICES if allowed_goods is None or g in allowed_goods]
     goods_in_shipment  = rng.sample(importable_goods, k=cfg.IMPORT_SHIPMENT_SIZE)
     tariff_descriptions = []
 

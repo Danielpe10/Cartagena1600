@@ -990,6 +990,7 @@ IMPORT_GOOD_PORTS: dict = {
     "bread":         ["portobelo"],               # Panamanian provision
     "salted_fish":   ["portobelo"],               # Pacific-caught preserved fish
     "cured_meat":    ["portobelo"],               # Dried beef from Panamanian interior
+    "tools":         ["portobelo"],               # Biscayan iron goods (era scenarios before local smithing)
 }
 
 # Decay discount inside a Bodega: sealed storage, shade, professional handling.
@@ -1340,6 +1341,11 @@ SCENARIO_CONFIGS["ciudad"] = {
     "roster":           "default",
     "turns_hint":       150,
 }
+
+# Era scenario: the default city with only content tagged 1600 or earlier
+# (resources.GOOD_ERA_FROM). Later houses are not spawned, later goods are
+# neither demanded, stocked nor imported, and tools arrive only as imports.
+SCENARIO_CONFIGS["cartagena_1600"] = dict(SCENARIO_CONFIGS["default"], era=1600)
 
 # ---------------------------------------------------------------------------
 # LLM AGENT ACTIONS  (agent_actions.py)

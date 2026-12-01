@@ -956,14 +956,31 @@ def goods_in_era(era=None) -> list:
     return [g for g in RESOURCES if in_era(good_era(g), era)]
 
 
-def chain_era(chain) -> int:
-    """A chain belongs to the era of its latest good."""
-    goods = {getattr(chain, k, None) for k in ("raw", "intermediate", "finished")}
-    return max(good_era(g) for g in goods if g)
+_STAGE_GOOD: dict = {"farm": "raw", "mill": "intermediate", "workshop": "finished"}
 
 
-def house_era(name: str, chains=()) -> int:
-    """Era of a house: a name override, else the latest chain it works."""
+def producer_era(good: str) -> int:
+    """Earliest era in which the good is MADE locally (imports can come earlier)."""
+    return max(good_era(good), IMPORT_ONLY_BEFORE.get(good, ERAS[0]))
+
+
+def building_era(building) -> int:
+    """Era of a building = era in which its output is first made locally."""
+    chain = getattr(building, "chain", None)
+    key   = _STAGE_GOOD.get(getattr(building, "building_type", ""))
+    good  = getattr(chain, key, None) if (chain is not None and key) else None
+    return producer_era(good) if good else ERAS[0]
+
+
+def house_era(name: str, buildings=()) -> int:
+    """Era of a house: a name override, else its latest building."""
     if name in HOUSE_ERA_OVERRIDES:
         return HOUSE_ERA_OVERRIDES[name]
-    return max([chain_era(c) for c in chains if c is not None] or [ERAS[0]])
+    return max([building_era(b) for b in buildings] or [ERAS[0]])
+
+
+def import_only_goods(era=None) -> list:
+    """Goods that exist in `era` but are not yet made locally."""
+    if era is None:
+        return []
+    return [g for g, until in IMPORT_ONLY_BEFORE.items() if good_era(g) <= era < until]

@@ -179,6 +179,17 @@ python cerebro/cerebro_cartagena.py --turns 5 --provider offline   # sanity: the
 
 Then Phase 1, step 1.
 
+## 8b. Request from Workstream B (2026-12-01): one ontology for the simulation side
+
+The studio now keeps the visual vocabulary as data (`studio/world.json`, `tools/art/style.json`, `tools/art/assets.json`). The simulation's vocabulary still lives in code in three places and can drift:
+
+- goods and their Spanish names: `resources.BASE_PRICES` and chains vs `cerebro.GOOD_ES`
+- house archetypes: engine labels vs `cerebro.PERSONAS` and `cerebro.SPRITE_KIND`
+- agent orders: `agent_actions.py` grammar vs the wording in the cerebro prompt
+- building kinds: `(building_type, chain)` pairs vs `studio/world.json` → `house_buildings`
+
+Wanted from A: one file (suggested `studio/ontology.json`, generated from the code by a script, plus a test that fails when they disagree) listing goods, chains, building kinds, archetypes, strata, zones, errands, moods and order verbs, each with its id, Spanish label and where it is defined. B will read sprite and icon ids from it.
+
 ## 9. Requests for Workstream B
 
 _(empty — add here when A needs something changed in B's files)_
@@ -189,3 +200,4 @@ _(empty — add here when A needs something changed in B's files)_
 - 2026-12-01 (session 2) — `tools/econ_ledger.py` added (call-site money ledger, no sim changes). Findings, corrected flow table, bug list B1-B9, fix experiments and the period check are in `docs/ECON_REVIEW_FINDINGS_2026-12-01.md`. The §2 flow table above is incomplete: see that file §2. No economy code changed; nothing committed.
 - 2026-12-01 (session 3) — Decisions recorded: era-tagged content; open economy with named outside flows (money target in §5 changed accordingly); treasury surplus parked; turn length undecided, code stays time-agnostic; idle levy open. Bugs B1-B5 and B7 fixed in the working tree, `tests/test_sim.py` added (7 tests, ~9 s). New baseline and proposals A (outside flows) and B (era tags) are in the findings file, session 3. Not committed: an art session is committing on `main` in this same folder, so the `economy-review` branch needs its own worktree.
 - 2026-12-01 (session 4) — Idle levy off. Proposal A implemented: `ledger.py`, named outside flows, sinks pay households, savings caps no longer skim, imports consigned, profit share debited; `turn_log["flows"]` added. Proposal B implemented as tags only (`resources.ERAS`, `GOOD_ERA_FROM`, `era_from` on houses); no filtering yet. 10 tests green. Results and open items: findings file, session 4.
+- 2026-12-01 (session 5) — Era key wired; scenario `cartagena_1600` (37 houses) runs 100 turns with 2-5 bankrupt and happiness 0.64-0.68 on three seeds. 12 tests green. Employment and household budget targets still fail: wage level vs prices is the next item (findings, session 5).
