@@ -47,7 +47,10 @@
             3,
             2
           ],
-          "desc": "a small bakery with white walls, a terracotta roof, a brick oven chimney on one side and a basket of loaves by the door"
+          "desc": "a small bakery with white walls, a terracotta roof, a brick oven chimney on one side and a basket of loaves by the door",
+          "anchor_x": 68,
+          "anchor_note": "the bread basket hangs lower than the wall corner",
+          "anchor_x_hd": 78
         }
       ]
     },

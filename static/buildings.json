@@ -1,10 +1,12 @@
 {
-  "about": "Isometric object sprites. footprint = [width, depth] in map tiles. The sprite is anchored at the bottom corner of its footprint: bottom-centre of the image. Written by tools/art/art.py publish.",
+  "about": "Isometric object sprites. anchor_x = the x of the sprite's lowest point, which sits on the near corner of its footprint. footprint = [tiles along the left-front wall, tiles along the right-front wall], measured from the sprite. Mirroring a sprite swaps the two. Written by tools/art/art.py publish.",
   "sprites": {
     "casa_alta": {
       "image": "buildings/casa_alta.png",
       "w": 128,
-      "h": 148,
+      "h": 151,
+      "scale": 2,
+      "anchor_x": 76,
       "footprint": [
         2,
         2
@@ -15,10 +17,12 @@
     "casa_baja": {
       "image": "buildings/casa_baja.png",
       "w": 160,
-      "h": 141,
+      "h": 147,
+      "scale": 2,
+      "anchor_x": 64,
       "footprint": [
-        3,
-        2
+        2,
+        3
       ],
       "sheet": "buildings-town-a",
       "kind": "buildings"
@@ -26,7 +30,9 @@
     "taller": {
       "image": "buildings/taller.png",
       "w": 160,
-      "h": 161,
+      "h": 162,
+      "scale": 2,
+      "anchor_x": 92,
       "footprint": [
         3,
         2
@@ -37,10 +43,12 @@
     "panaderia": {
       "image": "buildings/panaderia.png",
       "w": 160,
-      "h": 149,
+      "h": 148,
+      "scale": 2,
+      "anchor_x": 78,
       "footprint": [
-        3,
-        2
+        2,
+        3
       ],
       "sheet": "buildings-town-a",
       "kind": "buildings"
@@ -48,10 +56,12 @@
     "molino": {
       "image": "buildings/molino.png",
       "w": 160,
-      "h": 163,
+      "h": 165,
+      "scale": 2,
+      "anchor_x": 65,
       "footprint": [
-        3,
-        2
+        2,
+        3
       ],
       "sheet": "buildings-town-b",
       "kind": "buildings"
@@ -59,10 +69,12 @@
     "taberna": {
       "image": "buildings/taberna.png",
       "w": 160,
-      "h": 132,
+      "h": 130,
+      "scale": 2,
+      "anchor_x": 59,
       "footprint": [
-        3,
-        2
+        2,
+        3
       ],
       "sheet": "buildings-town-b",
       "kind": "buildings"
@@ -70,10 +82,12 @@
     "aduana": {
       "image": "buildings/aduana.png",
       "w": 224,
-      "h": 168,
+      "h": 179,
+      "scale": 2,
+      "anchor_x": 76,
       "footprint": [
-        4,
-        3
+        2,
+        5
       ],
       "sheet": "buildings-town-b",
       "kind": "buildings"
@@ -81,7 +95,9 @@
     "puesto_fruta": {
       "image": "buildings/puesto_fruta.png",
       "w": 64,
-      "h": 81,
+      "h": 82,
+      "scale": 2,
+      "anchor_x": 42,
       "footprint": [
         1,
         1
@@ -92,7 +108,9 @@
     "puesto_pan": {
       "image": "buildings/puesto_pan.png",
       "w": 64,
-      "h": 81,
+      "h": 80,
+      "scale": 2,
+      "anchor_x": 42,
       "footprint": [
         1,
         1
@@ -103,7 +121,9 @@
     "puesto_tela": {
       "image": "buildings/puesto_tela.png",
       "w": 64,
-      "h": 81,
+      "h": 86,
+      "scale": 2,
+      "anchor_x": 42,
       "footprint": [
         1,
         1

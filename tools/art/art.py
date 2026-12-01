@@ -16,7 +16,10 @@ a parent Daniel has not approved.
     python tools/art/art.py palette                derive the locked palette from the approved style sheet
     python tools/art/art.py pack <sheet>           slice, key out the background, downsize, re-map to the palette,
                                                    write sprites + a contact sheet to art_raw/_review/
+    python tools/art/art.py polish                 cut every art_raw/polish/<id>.jpg (a hand-made high-resolution redraw
+                                                   of an approved object) into a double-resolution sprite
     python tools/art/art.py publish                copy every approved sheet's sprites to static/buildings/ + manifest
+                                                   (a polished sprite replaces the plain one)
 
 pull needs only the standard library. palette and pack need Pillow and numpy.
 Claude's shells cannot reach SJinn's file host, so `pull` is the one step Daniel runs.
@@ -338,6 +341,73 @@ def cmd_pack(sid):
     print("\n".join(report))
 
 
+# ---- polish ------------------------------------------------------------------------------------------------
+
+HD = 2          # a polished sprite holds HD x HD pixels for every pixel of the plain one
+
+
+def cmd_polish():
+    """Daniel may redraw an approved object at high resolution in another tool (so far: Grok), one object per
+    image, on a flat pink or magenta backdrop, no shadow, same angle.  Drop it in art_raw/polish/<id>.jpg."""
+    import numpy as np
+    from PIL import Image, ImageDraw, ImageFilter
+    assets = load(ASSETS_FILE)
+    known = {c["id"]: (sid, c) for sid, sh in assets["sheets"].items() if sh.get("approved") for c in sh["cells"]}
+    src_dir, out_dir = RAW / "polish", RAW / "_packed_hd"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    half = load(STYLE_FILE)["targets"]["iso_tile_w"] // 2
+    thumbs, report = [], []
+    for f in sorted(src_dir.glob("*.*")):
+        cid = f.stem
+        if cid not in known:
+            report.append("SKIP  {:<14} not an approved object id".format(cid))
+            continue
+        sid, cell = known[cid]
+        plain = RAW / "_packed" / sid / (cid + ".png")
+        if not plain.exists():
+            report.append("SKIP  {:<14} pack {} first".format(cid, sid))
+            continue
+        a = np.asarray(Image.open(f).convert("RGB"), np.int16)
+        edge = np.concatenate([a[:6].reshape(-1, 3), a[-6:].reshape(-1, 3), a[:, :6].reshape(-1, 3), a[:, -6:].reshape(-1, 3)])
+        bg = np.median(edge, axis=0)
+        # backdrop: close to the border colour AND in the pink family (strong red and blue, almost no green)
+        is_bg = (np.abs(a - bg).sum(axis=2) < 110) & (a[..., 1] < 70) & (a[..., 0] > 120) & (a[..., 2] > 70)
+        if not (bg[1] < 70 and bg[0] > 120 and bg[2] > 70):
+            report.append("REDO  {:<14} backdrop is not pink/magenta (border colour {})".format(cid, [int(v) for v in bg]))
+            continue
+        fg = np.asarray(Image.fromarray((~is_bg * 255).astype("uint8")).filter(ImageFilter.MinFilter(5))) > 0
+        ys, xs = np.nonzero(fg)
+        x0, y0, x1, y1 = xs.min(), ys.min(), xs.max() + 1, ys.max() + 1
+        clipped = x0 == 0 or y0 == 0 or x1 == a.shape[1] or y1 == a.shape[0]
+        tw = Image.open(plain).width * HD                                  # same footprint as the plain sprite
+        th = round(tw * (y1 - y0) / (x1 - x0))
+        m = fg[y0:y1, x0:x1].astype(np.float32)
+        rgb = a[y0:y1, x0:x1].astype(np.float32) * m[..., None]
+        small = np.stack([np.asarray(Image.fromarray(rgb[..., k]).resize((tw, th), Image.BOX)) for k in range(3)], axis=2)
+        sa = np.asarray(Image.fromarray(m).resize((tw, th), Image.BOX))
+        sprite = Image.fromarray((small / np.maximum(sa[..., None], 1e-3)).clip(0, 255).astype("uint8")).convert("RGBA")
+        sprite.putalpha(Image.fromarray(((sa >= 0.5) * 255).astype("uint8")))
+        sprite.save(out_dir / (cid + ".png"))
+        report.append("{}  {:<14} {}x{} px".format("REDO" if clipped else "PASS", cid, tw, th)
+                      + ("  cut off by the image edge" if clipped else ""))
+        thumbs.append((cid, sprite))
+    if thumbs:
+        gap = 18
+        W = sum(t[1].width + gap for t in thumbs) + gap
+        H = max(t[1].height for t in thumbs) + 40
+        img = Image.new("RGB", (W, H), (183, 161, 122))
+        d = ImageDraw.Draw(img)
+        x = gap
+        for cid, sp in thumbs:
+            img.paste(sp, (x, H - 26 - sp.height), sp)
+            d.text((x, H - 20), cid, fill=(40, 30, 20))
+            x += sp.width + gap
+        (RAW / "_review").mkdir(parents=True, exist_ok=True)
+        img.save(RAW / "_review" / "polish.png")
+        report.append("contact sheet: art_raw/_review/polish.png")
+    print("\n".join(report) or "nothing in art_raw/polish/")
+
+
 # ---- publish ----------------------------------------------------------------------------------------------
 
 def cmd_publish():
@@ -347,8 +417,10 @@ def cmd_publish():
     assets = load(ASSETS_FILE)
     out = ROOT / "static" / "buildings"
     out.mkdir(parents=True, exist_ok=True)
-    manifest = {"about": "Isometric object sprites. footprint = [width, depth] in map tiles. The sprite is anchored "
-                         "at the bottom corner of its footprint: bottom-centre of the image. Written by tools/art/art.py publish.",
+    manifest = {"about": "Isometric object sprites. anchor_x = the x of the sprite's lowest point, which sits on the near "
+                         "corner of its footprint. footprint = [tiles along the left-front wall, tiles along the "
+                         "right-front wall], measured from the sprite. Mirroring a sprite swaps the two. "
+                         "Written by tools/art/art.py publish.",
                 "sprites": {}}
     n = 0
     for sid, sheet in assets["sheets"].items():
@@ -356,13 +428,27 @@ def cmd_publish():
             continue
         for cell in sheet["cells"]:
             src = RAW / "_packed" / sid / (cell["id"] + ".png")
+            hd = RAW / "_packed_hd" / (cell["id"] + ".png")
+            scale = 1
+            if hd.exists():                                   # a polished redraw replaces the plain sprite
+                src, scale = hd, HD
             if not src.exists():
                 print("missing (run pack {}): {}".format(sid, cell["id"]))
                 continue
             shutil.copyfile(src, out / (cell["id"] + ".png"))
-            w, h = Image.open(src).size
+            im = Image.open(src).convert("RGBA")
+            w, h = im.size
+            # The lowest opaque pixels are the near corner of the object: that is where it touches the map.
+            alpha = im.split()[3].load()
+            xs = [x for y in range(h - 1, max(h - 4, -1), -1) for x in range(w) if alpha[x, y] > 0]
+            auto = (round(sum(xs) / len(xs)) if xs else w // 2) / scale
+            override = cell.get("anchor_x_hd") if scale > 1 else cell.get("anchor_x")   # spec may override
+            anchor = round(override or auto)
+            w, h = round(w / scale), round(h / scale)        # sizes are in map pixels; 'scale' says how dense the image is
+            half = load(STYLE_FILE)["targets"]["iso_tile_w"] // 2
+            fw, fd = max(1, round(anchor / half)), max(1, round((w - anchor) / half))
             manifest["sprites"][cell["id"]] = {"image": "buildings/" + cell["id"] + ".png", "w": w, "h": h,
-                                               "footprint": cell["footprint"], "sheet": sid,
+                                               "scale": scale, "anchor_x": anchor, "footprint": [fw, fd], "sheet": sid,
                                                "kind": cell.get("kind", sheet["what"])}
             n += 1
     save(ROOT / "static" / "buildings.json", manifest)
@@ -394,6 +480,8 @@ def main(argv):
         cmd_palette()
     elif cmd == "pack" and len(args) == 1:
         cmd_pack(args[0])
+    elif cmd == "polish":
+        cmd_polish()
     elif cmd == "publish":
         cmd_publish()
     else:

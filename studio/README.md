@@ -28,7 +28,8 @@ Simulation and economy work is a different desk: see `docs/WORKSTREAM_ECONOMY_RE
 
 ## Hard rules
 
-- **SJinn only** for generation (connector, signed in as Daniel). Credits are shared with the GVP show: log every spend in `style.json` → `ledger`.
+- **SJinn only** for generation by Claude (connector, signed in as Daniel). Credits are shared with the GVP show: log every spend in `style.json` → `ledger`.
+- **Polish pass (decided 2026-12-01).** SJinn sets each design; Daniel may then redraw an approved object at high resolution in Grok. One object per image, flat pink or magenta backdrop, no shadow, same angle, file named `<id>.jpg` in `art_raw/polish/`. `art.py polish` cuts it into a double-resolution sprite that replaces the plain one on `publish`. Polish a whole set or none: mixed detail levels look like two games.
 - **Nothing is generated from an unapproved parent.** `art.py emit` refuses; never work around it.
 - **Requests are compiled, never hand-written.** To change a result, change `style.json` or the sheet's spec in `assets.json` and re-emit. Submit exactly what `emit` prints.
 - **One reference image per request**: the approved style sheet.
@@ -56,6 +57,7 @@ python tools/art/art.py record <sheet> <task> <url>
 python tools/art/art.py pull                  # Daniel, on Windows; or paste the image into chat
 python tools/art/art.py pack <sheet>          # sprites -> art_raw/_packed/, contact sheet -> art_raw/_review/
 python tools/art/art.py approve <sheet>       # only after Daniel says yes
+python tools/art/art.py polish                # optional: Daniel's Grok redraws in art_raw/polish/ -> double-resolution sprites
 python tools/art/art.py publish               # -> static/buildings/ + static/buildings.json
 ```
 
@@ -85,6 +87,8 @@ Mouse: drag to move, wheel to zoom. Keys: space pause · → next turn · +/− 
 - The style sheet has no strong red, yellow or blue: `style.json` → `targets.accents` adds them to the palette.
 - From GVP: naming a labelled object draws extras; several reference images get blended.
 
+**Grok (polish):** given a sliced sprite and asked for a tight magenta backdrop it returns 1408×1408 with a hot-pink backdrop that differs per image (`polish` keys on each image's own border colour). Asked without that, it uses beige and may paint a shadow in: reject those. It keeps the design but can change proportions slightly; footprints are kept from the plain sprite.
+
 ## Known gaps (2026-12-01)
 
 - 10 sprites cover 160+ plots: heavy repetition. Eight sheets are specified and unspent.
@@ -96,3 +100,4 @@ Mouse: drag to move, wheel to zoom. Keys: space pause · → next turn · +/− 
 ## Log
 
 - 2026-12-01 — Studio set up. Style sheet approved (isometric). `buildings-town-a` and `-b` approved and published: 10 sprites. Isometric renderer v1, then widened 2× with yards and a movable camera. 450 credits spent.
+- 2026-12-01 — Grok polish pass adopted: all 10 sprites replaced by double-resolution redraws (no credits). Manifest sprites now carry `scale`.

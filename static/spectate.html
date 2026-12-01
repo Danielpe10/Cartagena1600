@@ -106,8 +106,10 @@
    URL parameters:
      speed=12   seconds per turn        auto=0   start paused
      panel=0    hide the side panel     crowd=40 ambient townsfolk
-     cam=0      keep the whole city in view (no zoom to the speaker)
-   Keys: space pause · right arrow step now · + / - speed · c camera on/off
+     cam=0      the camera never moves by itself
+   Mouse: drag to move, wheel to zoom.
+   Keys: space pause · right arrow step now · + / - speed
+         c camera follows speakers on/off · f whole city · 0 back to the plaza
 
    The map is the simulation's 80x48 square grid, drawn isometric:
    tile (c, r) -> screen ((c - r) * 32, (c + r) * 16).  Art comes from
@@ -116,7 +118,7 @@ const Q = new URLSearchParams(location.search);
 let SPEED = Math.max(3, parseFloat(Q.get('speed') || '12'));
 let paused = Q.get('auto') === '0';
 let director = Q.get('cam') !== '0';
-const CROWD = parseInt(Q.get('crowd') || '40', 10);
+const CROWD = parseInt(Q.get('crowd') || '90', 10);
 if (Q.get('panel') === '0') document.body.classList.add('nopanel');
 
 const HW = 32, HH = 16;           // half a tile: the isometric step per grid unit
@@ -133,7 +135,8 @@ const FALLBACK_COLOR = {hacendado:'#eee8d6', campesino:'#d6c6a0', artesano:'#7e5
   monopolista:'#6e246e', contrabandista:'#404642', gobernador:'#aa1c24', vecino:'#beb8aa'};
 
 /* ───────────────────────── state ───────────────────────── */
-let MAP = null, COLS = 80, ROWS = 48, walk = null, OX = 0, WORLD_W = 0, WORLD_H = 0;
+let MAP = null, COLS = 80, ROWS = 48, VS = 1, SIM_COLS = 80, SIM_ROWS = 48, walk = null, OX = 0, WORLD_W = 0, WORLD_H = 0;
+const GS = 0.5;                   // the ground is pre-drawn at half size, then shown as chunky pixels
 let chars = null, charMeta = null, sprites = {}, spriteImg = {};
 let ground = null, frontWalls = null;  // pre-rendered layers
 let placed = [];                        // buildings and stalls, ready to draw
@@ -145,8 +148,9 @@ let state = null, lastThoughtId = 0, turnStart = performance.now(), stepping = f
 let focusName = null, focusUntil = 0;
 const bubbleQueue = [];
 let bubbleEl = null, bubbleActor = null, bubbleUntil = 0, tagEl = null;
-const cam = { x: 0, y: 0, z: 0.4 };
-let fitZ = 0.4;
+const cam = { x: 0, y: 0, z: 0.5 };
+const base = { x: 0, y: 0, z: 0.5 };    // where the camera rests when nobody is speaking; the mouse moves it
+let fitZ = 0.2, handsOnUntil = 0;
 
 const stage = document.getElementById('stage');
 const ctx = stage.getContext('2d');
@@ -172,21 +176,24 @@ async function boot() {
     getJSON('/static/characters.json').catch(() => null),
     getJSON('/static/buildings.json').catch(() => null),
   ]);
-  if (charMeta) chars = await loadImage('/static/' + charMeta.image + '?v=' + Date.now());
+  const v = '?v=' + Date.now();
+  if (charMeta) chars = await loadImage('/static/' + charMeta.image + v);
   sprites = (bmeta && bmeta.sprites) || {};
-  await Promise.all(Object.keys(sprites).map(async id => { spriteImg[id] = await loadImage('/static/' + sprites[id].image); }));
+  await Promise.all(Object.keys(sprites).map(async id => { spriteImg[id] = await loadImage('/static/' + sprites[id].image + v); }));
 
-  COLS = MAP.cols; ROWS = MAP.rows;
+  // The simulation's map is SIM_COLS x SIM_ROWS; the picture uses VS x VS tiles for each of its tiles.
+  SIM_COLS = MAP.cols; SIM_ROWS = MAP.rows; VS = MAP.vs || 1;
+  COLS = SIM_COLS * VS; ROWS = SIM_ROWS * VS;
   OX = ROWS * HW;
   WORLD_W = (COLS + ROWS) * HW;
   WORLD_H = (COLS + ROWS) * HH + TOP + 40;
   walk = new Uint8Array(COLS * ROWS);
-  for (let i = 0; i < walk.length; i++) walk[i] = WALKABLE.has(MAP.tiles[i]) ? 1 : 0;
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) walk[r * COLS + c] = WALKABLE.has(tileAt(c, r)) ? 1 : 0;
 
   renderGround();
   buildPlaced();
   fit(); window.addEventListener('resize', fit);
-  cam.x = WORLD_W / 2; cam.y = WORLD_H / 2; cam.z = fitZ;
+  goHome(); cam.x = base.x; cam.y = base.y; cam.z = base.z;
   spawnCrowd();
   state = await getJSON('/api/spectate/state?since=0');
   applyState(state, true);
@@ -199,6 +206,19 @@ async function boot() {
 function fit() {
   stage.width = wrap.clientWidth; stage.height = wrap.clientHeight;
   fitZ = Math.min(stage.width / WORLD_W, stage.height / WORLD_H);
+}
+function tileAt(c, r) {                                   // tile code of a picture tile
+  const sc = (c / VS) | 0, sr = (r / VS) | 0, t = MAP.tiles[sr * SIM_COLS + sc];
+  // the simulation's wall is two tiles thick; only its outer ring is drawn as wall, the inner ring is a rampart walk
+  if (t === T.WALL && !(sc === 0 || sr === 0 || sc === SIM_COLS - 1 || sr === SIM_ROWS - 1)) return T.BUILDING;
+  return t;
+}
+function vis(p, salt) {                                   // simulation tile -> a picture tile inside it
+  return [p[0] * VS + (salt % VS), p[1] * VS + ((salt >> 3) % VS)];
+}
+function goHome() {                                       // rest on the Plaza Mayor
+  const p = (MAP.landmarks && MAP.landmarks.plaza) || [SIM_COLS / 2, SIM_ROWS / 2];
+  base.x = isoX(p[0] * VS, p[1] * VS); base.y = isoY(p[0] * VS, p[1] * VS); base.z = Math.max(fitZ * 2.4, 0.5);
 }
 
 /* ───────────────────────── ground (drawn once, in code) ───────────────────────── */
@@ -224,7 +244,7 @@ function drawTile(g, c, r, t) {
     g.strokeStyle = 'rgba(90,70,40,.25)'; g.lineWidth = 1; diamond(g, c, r); g.stroke();
     g.beginPath(); g.moveTo(x - HW / 2, y + HH / 2); g.lineTo(x + HW / 2, y + HH * 1.5); g.stroke();
   } else if (t === T.FIELD) {                                  // crop rows, running up and to the right
-    const crop = ['#4f7f2a', '#86a83c', '#c9b24a', '#3f6f3a'][(Math.floor(c / 12) + Math.floor(r / 4)) % 4];
+    const crop = ['#4f7f2a', '#86a83c', '#c9b24a', '#3f6f3a'][(Math.floor(c / (12 * VS)) + Math.floor(r / (4 * VS))) % 4];
     g.fillStyle = '#5a4026';
     diamond(g, c, r); g.fill();
     g.fillStyle = crop;
@@ -258,16 +278,17 @@ function drawWall(g, c, r) {
   }
 }
 function renderGround() {
-  const mk = () => { const cv = document.createElement('canvas'); cv.width = WORLD_W; cv.height = WORLD_H; return cv; };
+  const mk = () => { const cv = document.createElement('canvas'); cv.width = Math.ceil(WORLD_W * GS); cv.height = Math.ceil(WORLD_H * GS); return cv; };
   ground = mk(); frontWalls = mk();
   const g = ground.getContext('2d'), f = frontWalls.getContext('2d');
+  g.scale(GS, GS); f.scale(GS, GS);
   g.fillStyle = '#1d4f63'; g.fillRect(0, 0, WORLD_W, WORLD_H);            // open sea beyond the map
   for (let s = 0; s < COLS + ROWS - 1; s++) {                             // back to front
     for (let c = Math.max(0, s - ROWS + 1); c <= Math.min(COLS - 1, s); c++) {
-      const r = s - c, t = MAP.tiles[r * COLS + c];
+      const r = s - c, t = tileAt(c, r);
       if (t === T.WALL) {
         // walls at the back are behind everyone; walls at the front must be drawn over the people
-        if (c < 2 || r < 2) { drawTile(g, c, r, T.STREET); drawWall(g, c, r); }
+        if (c < VS || r < VS) { drawTile(g, c, r, T.STREET); drawWall(g, c, r); }
         else { drawTile(g, c, r, T.STREET); drawWall(f, c, r); }
       } else {
         drawTile(g, c, r, t);
@@ -290,8 +311,9 @@ function buildPlaced() {
   }
 }
 function drawPlaced(b) {
-  if (b.flip) { ctx.save(); ctx.translate(b.x + b.w, b.y); ctx.scale(-1, 1); ctx.drawImage(b.img, 0, 0); ctx.restore(); }
-  else ctx.drawImage(b.img, b.x, b.y);
+  // w and h are map pixels; the image itself may be denser (a polished, double-resolution sprite)
+  if (b.flip) { ctx.save(); ctx.translate(b.x + b.w, b.y); ctx.scale(-1, 1); ctx.drawImage(b.img, 0, 0, b.w, b.h); ctx.restore(); }
+  else ctx.drawImage(b.img, b.x, b.y, b.w, b.h);
 }
 
 /* ───────────────────────── path-finding ───────────────────────── */
@@ -326,7 +348,7 @@ function randomWalkable(near, radius) {
     const r = near ? near[1] + Math.round((Math.random() * 2 - 1) * radius) : (Math.random() * ROWS) | 0;
     if (c >= 0 && r >= 0 && c < COLS && r < ROWS && walk[r * COLS + c]) return [c, r];
   }
-  return near || [40, 25];
+  return near || [COLS >> 1, ROWS >> 1];
 }
 
 /* ───────────────────────── actors ───────────────────────── */
@@ -348,7 +370,7 @@ function updateActor(a, dt, now) {
       a.dwellNext = next.dwell || 0;
       sendTo(a, next.to, next.speed);
     } else if (!a.plan.length && a.wander && now >= a.idleAt) {
-      sendTo(a, randomWalkable(a.home, a.wander), 1.6 + Math.random());
+      sendTo(a, randomWalkable(a.home, a.wander), 2.6 + Math.random() * 1.6);
       a.idleAt = now + 2500 + Math.random() * 6000;
     }
     return;
@@ -372,7 +394,7 @@ function updateActor(a, dt, now) {
 function spawnCrowd() {
   for (let i = 0; i < CROWD; i++) {
     const a = makeActor('vecino' + i, 'vecino', randomWalkable(null, 0), CROWD_PX);
-    a.wander = 9; a.idleAt = performance.now() + Math.random() * 5000;
+    a.wander = 16; a.idleAt = performance.now() + Math.random() * 5000;
     crowd.push(a);
   }
 }
@@ -384,25 +406,26 @@ function applyState(s, first) {
   const tripTime = SPEED * 0.36;
   for (const ag of s.agents || []) {
     let a = actors.get(ag.name);
-    if (!a) { a = makeActor(ag.name, ag.kind, ag.home, ACTOR_PX); a.wander = 2; actors.set(ag.name, a); }
-    a.kind = ag.kind; a.home = ag.home; a.bankrupt = ag.bankrupt; a.flow = ag.flow; a.doing = ag.doing;
+    const home = vis(ag.home, hash(ag.name)), target = vis(ag.target, hash(ag.name + s.turn));
+    if (!a) { a = makeActor(ag.name, ag.kind, home, ACTOR_PX); a.wander = 3; actors.set(ag.name, a); }
+    a.kind = ag.kind; a.home = home; a.bankrupt = ag.bankrupt; a.flow = ag.flow; a.doing = ag.doing;
     a.errand = ag.errand; a.plan = []; a.onArrive = null;
     if (first) continue;
     if (ag.errand !== 'work' && ag.errand !== 'home') {
-      const out = findPath([Math.round(a.x), Math.round(a.y)], ag.target, a.salt).length;
-      const speed = Math.min(16, Math.max(3.5, out / tripTime));
+      const out = findPath([Math.round(a.x), Math.round(a.y)], target, a.salt).length;
+      const speed = Math.min(30, Math.max(6, out / tripTime));
       const flow = ag.flow, errand = ag.errand;
-      a.plan.push({ to: ag.target, speed, dwell: SPEED * 180 + Math.random() * 1500,
+      a.plan.push({ to: target, speed, dwell: SPEED * 180 + Math.random() * 1500,
                     onArrive: act => { if (errand === 'market') coin(act, flow); } });
-      a.plan.push({ to: ag.home, speed });
+      a.plan.push({ to: home, speed });
       a.wait = now + Math.random() * SPEED * 120;
-    } else if (Math.round(a.x) !== ag.home[0] || Math.round(a.y) !== ag.home[1]) {
-      a.plan.push({ to: ag.home, speed: 5 });
+    } else if (Math.round(a.x) !== home[0] || Math.round(a.y) !== home[1]) {
+      a.plan.push({ to: home, speed: 9 });
     }
   }
   if (!actors.has('El Gobernador') && s.palace) {
-    const g = makeActor('El Gobernador', 'gobernador', s.palace, ACTOR_PX);
-    g.wander = 5; actors.set('El Gobernador', g);
+    const g = makeActor('El Gobernador', 'gobernador', vis(s.palace, 1), ACTOR_PX);
+    g.wander = 8; actors.set('El Gobernador', g);
   }
   renderHud(s);
   takeThoughts(s.thoughts);
@@ -555,9 +578,9 @@ function frame(t) {
 
   // camera: whole city by default; ease in on whoever is speaking, then back out
   const fa = focusName && t < focusUntil ? actors.get(focusName) : null;
-  let tz = fitZ, tx = WORLD_W / 2, ty = WORLD_H / 2;
-  if (director && fa) { const [ax, ay] = actorXY(fa); tz = Math.max(fitZ * 2.1, 0.8); tx = ax; ty = ay - 40; }
-  const k = Math.min(1, dt * 1.6);
+  let tz = base.z, tx = base.x, ty = base.y;
+  if (director && fa && t > handsOnUntil) { const [ax, ay] = actorXY(fa); tz = Math.max(base.z, 0.85); tx = ax; ty = ay - 40; }
+  const k = dragging ? 1 : Math.min(1, dt * 1.6);
   cam.z += (tz - cam.z) * k; cam.x += (tx - cam.x) * k; cam.y += (ty - cam.y) * k;
   const vw = stage.width / cam.z, vh = stage.height / cam.z;              // keep the view inside the world
   cam.x = vw >= WORLD_W ? WORLD_W / 2 : Math.max(vw / 2, Math.min(WORLD_W - vw / 2, cam.x));
@@ -566,21 +589,25 @@ function frame(t) {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.fillStyle = '#1d4f63'; ctx.fillRect(0, 0, stage.width, stage.height);
   ctx.setTransform(cam.z, 0, 0, cam.z, stage.width / 2 - cam.x * cam.z, stage.height / 2 - cam.y * cam.z);
-  ctx.imageSmoothingEnabled = cam.z < 0.95; ctx.imageSmoothingQuality = 'high';
-  ctx.drawImage(ground, 0, 0);
+  const smooth = cam.z < 1.6;                              // blend while sprites are shown smaller than drawn; crisp pixels beyond
+  ctx.imageSmoothingEnabled = smooth; ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(ground, 0, 0, WORLD_W, WORLD_H);
   drawWater(t);
-  drawShip(4, 40, t, 7);
-  if (state && state.fleets && state.fleets.docked > 0) drawShip(6, 44, t, 5);
+  drawShip(4 * VS, 40 * VS, t, 9);
+  if (state && state.fleets && state.fleets.docked > 0) drawShip(6 * VS, 44 * VS, t, 6);
+  // what is on screen, in world pixels (with slack for tall sprites)
+  const vx0 = cam.x - vw / 2 - 260, vx1 = cam.x + vw / 2 + 260, vy0 = cam.y - vh / 2 - 60, vy1 = cam.y + vh / 2 + 260;
 
   // everything standing on the ground, back to front
   const list = [];
-  for (const b of placed) list.push([b.depth, 0, b]);
-  for (const a of crowd) list.push([a.x + a.y, 1, a]);
-  for (const a of actors.values()) list.push([a.x + a.y, 1, a]);
+  for (const b of placed) if (b.x < vx1 && b.x + b.w > vx0 && b.y < vy1 && b.y + b.h > vy0) list.push([b.depth, 0, b]);
+  const seen = a => { const x = isoX(a.x, a.y), y = isoY(a.x, a.y); return x > vx0 && x < vx1 && y > vy0 && y < vy1; };
+  for (const a of crowd) if (seen(a)) list.push([a.x + a.y, 1, a]);
+  for (const a of actors.values()) if (seen(a)) list.push([a.x + a.y, 1, a]);
   list.sort((u, v) => u[0] - v[0]);
-  for (const it of list) { if (it[1]) drawActor(it[2], t); else { ctx.imageSmoothingEnabled = cam.z < 0.95; drawPlaced(it[2]); } }
-  ctx.imageSmoothingEnabled = cam.z < 0.95;
-  ctx.drawImage(frontWalls, 0, 0);
+  for (const it of list) { if (it[1]) drawActor(it[2], t); else { ctx.imageSmoothingEnabled = smooth; drawPlaced(it[2]); } }
+  ctx.imageSmoothingEnabled = smooth;
+  ctx.drawImage(frontWalls, 0, 0, WORLD_W, WORLD_H);
 
   if (fa) {
     const [cx, cy] = actorXY(fa), rr = 30 * (1.0 + 0.12 * Math.sin(t / 180));
@@ -646,8 +673,30 @@ window.addEventListener('keydown', e => {
   else if (e.key === '+' || e.key === '=') SPEED = Math.max(3, SPEED - 1);
   else if (e.key === '-') SPEED = Math.min(60, SPEED + 1);
   else if (e.key === 'c') director = !director;
+  else if (e.key === 'f') { base.x = WORLD_W / 2; base.y = WORLD_H / 2; base.z = fitZ; handsOnUntil = performance.now() + 8000; }
+  else if (e.key === '0') { goHome(); handsOnUntil = 0; }
   setStatus(true);
 });
+
+/* mouse: drag to move, wheel to zoom.  Touching the camera keeps the director's hands off it for a while. */
+let dragging = false, dragX = 0, dragY = 0;
+function handsOn() { handsOnUntil = performance.now() + 15000; base.x = cam.x; base.y = cam.y; base.z = cam.z; }
+wrap.addEventListener('mousedown', e => { dragging = true; dragX = e.clientX; dragY = e.clientY; wrap.style.cursor = 'grabbing'; });
+window.addEventListener('mouseup', () => { dragging = false; wrap.style.cursor = 'grab'; });
+window.addEventListener('mousemove', e => {
+  if (!dragging) return;
+  cam.x -= (e.clientX - dragX) / cam.z; cam.y -= (e.clientY - dragY) / cam.z;
+  dragX = e.clientX; dragY = e.clientY; handsOn();
+});
+wrap.addEventListener('wheel', e => {
+  e.preventDefault();
+  const rect = stage.getBoundingClientRect(), mx = e.clientX - rect.left, my = e.clientY - rect.top;
+  const wx = cam.x + (mx - stage.width / 2) / cam.z, wy = cam.y + (my - stage.height / 2) / cam.z;   // world point under the cursor
+  cam.z = Math.max(fitZ, Math.min(2.5, cam.z * (e.deltaY < 0 ? 1.15 : 1 / 1.15)));
+  cam.x = wx - (mx - stage.width / 2) / cam.z; cam.y = wy - (my - stage.height / 2) / cam.z;
+  handsOn();
+}, { passive: false });
+wrap.style.cursor = 'grab';
 
 boot().then(() => setStatus(true)).catch(e => { $('statusText').textContent = 'error: ' + e.message; console.error(e); });
 </script>
