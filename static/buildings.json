@@ -599,6 +599,162 @@
       "sheet": "props-1",
       "kind": "small objects"
     },
+    "pozo": {
+      "image": "buildings/pozo.png",
+      "w": 64,
+      "h": 92,
+      "scale": 2,
+      "anchor_x": 32,
+      "footprint": [
+        1,
+        1
+      ],
+      "sheet": "props-2",
+      "kind": "small objects"
+    },
+    "palma": {
+      "image": "buildings/palma.png",
+      "w": 96,
+      "h": 130,
+      "scale": 2,
+      "anchor_x": 48,
+      "footprint": [
+        1,
+        1
+      ],
+      "sheet": "props-2",
+      "kind": "small objects"
+    },
+    "ceiba": {
+      "image": "buildings/ceiba.png",
+      "w": 128,
+      "h": 124,
+      "scale": 2,
+      "anchor_x": 64,
+      "footprint": [
+        2,
+        2
+      ],
+      "sheet": "props-2",
+      "kind": "small objects"
+    },
+    "arbusto": {
+      "image": "buildings/arbusto.png",
+      "w": 48,
+      "h": 41,
+      "scale": 2,
+      "anchor_x": 24,
+      "footprint": [
+        1,
+        1
+      ],
+      "sheet": "props-2",
+      "kind": "small objects"
+    },
+    "canon": {
+      "image": "buildings/canon.png",
+      "w": 56,
+      "h": 39,
+      "scale": 2,
+      "anchor_x": 28,
+      "footprint": [
+        1,
+        1
+      ],
+      "sheet": "props-3",
+      "kind": "small objects"
+    },
+    "cruz": {
+      "image": "buildings/cruz.png",
+      "w": 55,
+      "h": 96,
+      "scale": 2,
+      "anchor_x": 28,
+      "footprint": [
+        1,
+        1
+      ],
+      "sheet": "props-3",
+      "kind": "small objects"
+    },
+    "fuente": {
+      "image": "buildings/fuente.png",
+      "w": 64,
+      "h": 67,
+      "scale": 2,
+      "anchor_x": 32,
+      "footprint": [
+        1,
+        1
+      ],
+      "sheet": "props-3",
+      "kind": "small objects"
+    },
+    "farol": {
+      "image": "buildings/farol.png",
+      "w": 29,
+      "h": 72,
+      "scale": 2,
+      "anchor_x": 14,
+      "footprint": [
+        1,
+        1
+      ],
+      "sheet": "props-3",
+      "kind": "small objects"
+    },
+    "cerca": {
+      "image": "buildings/cerca.png",
+      "w": 64,
+      "h": 62,
+      "scale": 2,
+      "anchor_x": 32,
+      "footprint": [
+        1,
+        1
+      ],
+      "sheet": "props-4",
+      "kind": "small objects"
+    },
+    "horca_heno": {
+      "image": "buildings/horca_heno.png",
+      "w": 60,
+      "h": 62,
+      "scale": 2,
+      "anchor_x": 30,
+      "footprint": [
+        1,
+        1
+      ],
+      "sheet": "props-4",
+      "kind": "small objects"
+    },
+    "ancla": {
+      "image": "buildings/ancla.png",
+      "w": 52,
+      "h": 50,
+      "scale": 2,
+      "anchor_x": 26,
+      "footprint": [
+        1,
+        1
+      ],
+      "sheet": "props-4",
+      "kind": "small objects"
+    },
+    "fardos": {
+      "image": "buildings/fardos.png",
+      "w": 52,
+      "h": 51,
+      "scale": 2,
+      "anchor_x": 26,
+      "footprint": [
+        1,
+        1
+      ],
+      "sheet": "props-4",
+      "kind": "small objects"
+    },
     "hacendado": {
       "image": "buildings/hacendado.png",
       "w": 18,
@@ -688,6 +844,58 @@
         1
       ],
       "sheet": "characters-front-1",
+      "kind": "people"
+    },
+    "monopolista": {
+      "image": "buildings/monopolista.png",
+      "w": 21,
+      "h": 40,
+      "scale": 2,
+      "anchor_x": 10,
+      "footprint": [
+        1,
+        1
+      ],
+      "sheet": "characters-front-2",
+      "kind": "people"
+    },
+    "contrabandista": {
+      "image": "buildings/contrabandista.png",
+      "w": 21,
+      "h": 40,
+      "scale": 2,
+      "anchor_x": 10,
+      "footprint": [
+        1,
+        1
+      ],
+      "sheet": "characters-front-2",
+      "kind": "people"
+    },
+    "gobernador": {
+      "image": "buildings/gobernador.png",
+      "w": 24,
+      "h": 40,
+      "scale": 2,
+      "anchor_x": 12,
+      "footprint": [
+        1,
+        1
+      ],
+      "sheet": "characters-front-2",
+      "kind": "people"
+    },
+    "vecino": {
+      "image": "buildings/vecino.png",
+      "w": 21,
+      "h": 41,
+      "scale": 2,
+      "anchor_x": 10,
+      "footprint": [
+        1,
+        1
+      ],
+      "sheet": "characters-front-2",
       "kind": "people"
     },
     "mina": {

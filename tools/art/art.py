@@ -363,6 +363,17 @@ def cmd_pack(sid):
     work = 4                                                           # find objects at 1/4 size: fast and noise-proof
     small = np.asarray(Image.fromarray(fg).resize((im.width // work, im.height // work), Image.NEAREST))
     boxes = _blobs(small, min_area=(im.width // work) * (im.height // work) // 300)
+    # An object drawn in two pieces (a cannon and its pile of shot) comes back as two blobs: join the two
+    # nearest boxes until the count matches the spec.
+    def _gap(p, q):
+        dx = max(q[0] - p[2], p[0] - q[2], 0)
+        dy = max(q[1] - p[3], p[1] - q[3], 0)
+        return dx + dy
+    while len(boxes) > len(sheet["cells"]):
+        i, j = min(((i, j) for i in range(len(boxes)) for j in range(i + 1, len(boxes))),
+                   key=lambda ij: _gap(boxes[ij[0]], boxes[ij[1]]))
+        p, q = boxes[i], boxes[j]
+        boxes = [b for k, b in enumerate(boxes) if k not in (i, j)] + [(min(p[0], q[0]), min(p[1], q[1]), max(p[2], q[2]), max(p[3], q[3]))]
     rows = {}
     row_h = im.height / work / sheet["rows"]
     for b in boxes:

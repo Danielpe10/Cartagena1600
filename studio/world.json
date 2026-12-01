@@ -225,7 +225,12 @@
       "jornalero",
       "capataz",
       "artesano",
-      "campesino"
+      "campesino",
+      "vendedora",
+      "fraile",
+      "estibador",
+      "soldado",
+      "vecino"
     ]
   },
   "people_note": "Which person sprite each kind of actor wears. A list is tried in order for named actors (first id that has art wins); the anonymous crowd ('vecino') is spread over its whole list.",
@@ -305,6 +310,71 @@
       "sprite": "fardos",
       "c": 10,
       "r": 39.5
+    },
+    {
+      "sprite": "fuente",
+      "c": 40,
+      "r": 25
+    },
+    {
+      "sprite": "cruz",
+      "c": 36,
+      "r": 23
+    },
+    {
+      "sprite": "farol",
+      "c": 34,
+      "r": 22
+    },
+    {
+      "sprite": "farol",
+      "c": 46.5,
+      "r": 22
+    },
+    {
+      "sprite": "farol",
+      "c": 34,
+      "r": 28.5
+    },
+    {
+      "sprite": "farol",
+      "c": 46.5,
+      "r": 28.5
+    },
+    {
+      "sprite": "canon",
+      "c": 9,
+      "r": 36.5
+    },
+    {
+      "sprite": "canon",
+      "c": 9,
+      "r": 45
+    },
+    {
+      "sprite": "horca_heno",
+      "c": 6,
+      "r": 4.5
+    },
+    {
+      "sprite": "horca_heno",
+      "c": 20,
+      "r": 8.5
+    },
+    {
+      "sprite": "horca_heno",
+      "c": 30,
+      "r": 14.5
+    },
+    {
+      "sprite": "horca_heno",
+      "c": 44,
+      "r": 4.5
+    },
+    {
+      "sprite": "horca_heno",
+      "c": 16,
+      "r": 14.5
     }
   ],
   "fixtures_note": "Things with a fixed place, in simulation tile coordinates (the bay is columns 2-8, rows 36-45; the quay is east and north of it). People walk around them unless 'walk' is true. Ids without approved art are skipped."

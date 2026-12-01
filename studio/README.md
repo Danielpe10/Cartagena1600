@@ -146,3 +146,11 @@ Mouse: drag to move, wheel to zoom. Keys: space pause · → next turn · +/− 
 - **The harbour is furnished.** `fixtures` in `world.json` (simulation coordinates, like `ships`): piers, cranes,
   the shipyard, cargo. Six ships moored.
 - Known: the south gate opens onto the sea, because the simulation's map ends there.
+
+### 2026-12-01 (evening) — yards planted, sixteen more sprites
+- `props-2/3/4` and `characters-front-2` approved (all four came back with the right count and a clean backdrop).
+  81 sprites published. Trees and wells fill the yards; fountain, cross and lanterns on the plaza; cannon, anchor,
+  bales on the quay; haystacks in the fields. The governor, monopolist, smuggler and townsman wear their own art.
+- `pack` now joins the nearest blobs when a sheet returns more pieces than cells (the cannon and its shot).
+- Objects that are not a tile wide carry `px_w` or `px_h` in the spec (palm, cross, lantern).
+- `characters-front-3` generated and recorded, not yet seen. Spend: 4,500 credits (~$2.70).

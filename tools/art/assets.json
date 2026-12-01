@@ -671,7 +671,8 @@
             1,
             1
           ],
-          "desc": "a tall coconut palm tree"
+          "desc": "a tall coconut palm tree",
+          "px_w": 96
         },
         {
           "id": "ceiba",
@@ -687,13 +688,14 @@
             1,
             1
           ],
-          "desc": "a low flowering bush with red flowers"
+          "desc": "a low flowering bush with red flowers",
+          "px_w": 48
         }
       ],
       "history": "see props-1",
       "task": "1b37454b-0c3b-40e7-ace4-d70be34ac822",
       "url": "https://edit.comfyonline.app/result/db77683e-5e58-4a79-b81d-37522dbaba25.png",
-      "approved": null,
+      "approved": "2026-12-01",
       "recorded": "2026-12-01",
       "made_with": [
         2,
@@ -715,7 +717,8 @@
             1,
             1
           ],
-          "desc": "a black iron cannon on a wooden carriage with a small pile of cannonballs"
+          "desc": "a black iron cannon on a wooden carriage with a small pile of cannonballs",
+          "px_w": 56
         },
         {
           "id": "cruz",
@@ -723,7 +726,8 @@
             1,
             1
           ],
-          "desc": "a tall stone wayside cross on a stepped base"
+          "desc": "a tall stone wayside cross on a stepped base",
+          "px_h": 96
         },
         {
           "id": "fuente",
@@ -731,7 +735,8 @@
             1,
             1
           ],
-          "desc": "a small round stone fountain"
+          "desc": "a small round stone fountain",
+          "px_w": 64
         },
         {
           "id": "farol",
@@ -739,13 +744,14 @@
             1,
             1
           ],
-          "desc": "an iron street lantern on a wooden post"
+          "desc": "an iron street lantern on a wooden post",
+          "px_h": 72
         }
       ],
       "history": "see props-1",
       "task": "ed3ed1af-3c1d-480d-8544-7de220b2530f",
       "url": "https://edit.comfyonline.app/result/6ccbf749-45f2-4bbc-beef-c28b9931fbf0.jpg",
-      "approved": null,
+      "approved": "2026-12-01",
       "recorded": "2026-12-01",
       "made_with": [
         2,
@@ -767,7 +773,8 @@
             1,
             1
           ],
-          "desc": "a short section of wooden rail fence running up and to the right"
+          "desc": "a short section of wooden rail fence running up and to the right",
+          "px_w": 64
         },
         {
           "id": "horca_heno",
@@ -775,7 +782,8 @@
             1,
             1
           ],
-          "desc": "a haystack with a pitchfork stuck in it"
+          "desc": "a haystack with a pitchfork stuck in it",
+          "px_w": 60
         },
         {
           "id": "ancla",
@@ -783,7 +791,8 @@
             1,
             1
           ],
-          "desc": "a large iron ship's anchor leaning on a coil of rope"
+          "desc": "a large iron ship's anchor leaning on a coil of rope",
+          "px_w": 52
         },
         {
           "id": "fardos",
@@ -791,13 +800,14 @@
             1,
             1
           ],
-          "desc": "two bales of cotton tied with rope"
+          "desc": "two bales of cotton tied with rope",
+          "px_w": 52
         }
       ],
       "history": "see props-1",
       "task": "2d8d4bda-5f5e-4fc4-9c6d-eb4d218664e1",
       "url": "https://edit.comfyonline.app/result/d213df67-42bc-4a3a-afb1-e3e17957d01b.jpg",
-      "approved": null,
+      "approved": "2026-12-01",
       "recorded": "2026-12-01",
       "made_with": [
         2,
@@ -945,7 +955,7 @@
       "history": "see characters-front-1",
       "task": "48c09a24-7529-44c9-bf58-7fafefea6212",
       "url": "https://edit.comfyonline.app/result/d013ee7e-daa7-4bcd-a56c-80120f33ddf0.jpg",
-      "approved": null,
+      "approved": "2026-12-01",
       "recorded": "2026-12-01",
       "made_with": [
         2,
@@ -998,7 +1008,17 @@
           "px_h": 40
         }
       ],
-      "history": "see characters-front-1"
+      "history": "see characters-front-1",
+      "task": "8a8128bc-839e-4085-9f07-041a64f068b1",
+      "url": "https://edit.comfyonline.app/result/facc5dc3-781e-4577-af0d-e579502ff195.jpg",
+      "approved": null,
+      "recorded": "2026-12-01",
+      "made_with": [
+        2,
+        2,
+        "4:3",
+        "https://edit.comfyonline.app/ac683588-3078-4d19-9062-9b56650db2e8.png"
+      ]
     },
     "buildings-mixed-1": {
       "what": "buildings and structures",
