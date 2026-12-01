@@ -383,7 +383,7 @@
       "cols": 2,
       "rows": 2,
       "aspect_ratio": "4:3",
-      "each": "Each ship is complete, shown with its bow pointing down and to the left. Draw only the vessel: no water, no waves, no wake.",
+      "each": "Each ship is complete, shown with its bow pointing down and to the left, floating alone on the flat magenta like the objects in image 1.",
       "cells": [
         {
           "id": "galeon",
@@ -433,7 +433,7 @@
       "cols": 2,
       "rows": 2,
       "aspect_ratio": "4:3",
-      "each": "Each ship is complete, shown with its bow pointing down and to the left. Draw only the vessel: no water, no waves, no wake.",
+      "each": "Each ship is complete, shown with its bow pointing down and to the left, floating alone on the flat magenta like the objects in image 1.",
       "cells": [
         {
           "id": "bote",
