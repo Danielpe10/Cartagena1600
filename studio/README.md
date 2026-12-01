@@ -65,6 +65,17 @@ Claude's shells cannot reach SJinn's file host. The image reaches Claude either 
 
 After submitting a task the SJinn connector asks for no more tool calls in that turn, so the result is **recorded at the start of the next turn**. Do not tell Daniel to pull before it is recorded.
 
+## Two passes for every object (decided 2026-12-01)
+
+1. **Design (SJinn, Claude).** A sheet of four to sixteen objects sets what each thing is and keeps the set consistent. Daniel approves the sheet.
+2. **Polish (Grok, Daniel).** Claude slices the sheet and hands Daniel a zip of the plain sprites, one PNG per object, named by id. Daniel redraws each in Grok and returns a zip of `<id>.jpg`. Claude runs `polish` and `publish`.
+
+This applies to buildings, ships, props and people alike. Until an object is polished the plain sprite is used, so the game never waits on Grok.
+
+**Prompt for Grok** (paste with each sprite; keep it the same for every object so the set matches):
+
+> Redraw this exact object as high-resolution pixel art in the same isometric view. Keep its design, colours, proportions and angle exactly. Add finer detail to roof tiles, stone, wood, windows and doors. One object only, centred, filling most of the frame. Flat solid magenta background (#FF00FF) to every edge. No shadow on the background, no ground, no text, no border.
+
 ## Seeing the game
 
 ```

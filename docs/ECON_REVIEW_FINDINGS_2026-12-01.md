@@ -260,3 +260,41 @@ Against the brief's targets: bankruptcies (≤5) and happiness (≥0.55) pass. E
 | Governor pay to soldiers and works | ~130 | Small; treasury is small. |
 
 Root issue for the demand side: a worker costs 1.5 PoE per turn while bread is 14 and clothing 40. Households want ~6,400 PoE of goods per turn at base prices and earn ~2,000. Clothing shows 1,500 PoE of unmet demand while its price sits at the floor — people cannot pay, there is no shortage.
+
+---
+
+# Session 6 (2026-12-01) — wage-versus-prices tests (in memory, nothing changed)
+
+Scenario `cartagena_1600`, 100 turns, mean of seeds 1700/1701/1702. "Fill" = share of what households want (valued at base prices) that they actually get, averaged over the last 20 turns.
+
+| Variant | Fill | Bankrupt (per seed) | Workers | Happiness | Household spend/turn | Wage bill/turn | Houses' gold |
+|---|---|---|---|---|---|---|---|
+| Today | 0.47 | 3.7 (2/5/4) | 336 | 0.66 | 1,832 | 542 | 79k |
+| All wages ×2 | 0.47 | 6.0 (5/7/6) | 306 | 0.60 | 1,998 | 969 | 64k |
+| All wages ×3 | — | 11.7 (14/9/12) | 250 | 0.55 | 1,857 | 1,106 | 49k |
+| Mill and workshop wages ×3 | 0.52 | 7.3 (8/7/7) | 298 | 0.69 | 2,088 | 1,023 | 54k |
+| Mill and workshop wages ×5 | — | 10.7 (10/11/11) | 237 | 0.58 | 2,076 | 1,149 | 31k |
+| Profit share 50% (from 25%) | — | 9.3 (10/8/10) | 262 | 0.57 | 1,325 | 423 | 38k |
+| Mill and workshop capacity ×2 | 0.48 | 3.3 (2/4/4) | 409 | 0.67 | 1,950 | 654 | 78k |
+| Crown pay 300/turn (from 30) | 0.53 | 3.0 (2/4/3) | 386 | 0.65 | 2,291 | 631 | 90k |
+| Crown pay 600/turn | 0.57 | 2.7 (2/3/3) | 486 | 0.69 | 2,978 | 776 | 87k |
+| Crown pay 1,000/turn | 0.66 | 1.7 (1/2/2) | 498 | 0.70 | 3,572 | 775 | 90k |
+| Crown 600 + capacity ×2 | 0.59 | 3.3 (3/3/4) | 520 | 0.72 | 3,052 | 837 | 94k |
+| Artisan wages ×2 + Crown 300 | 0.59 | 5.7 (6/5/6) | 373 | 0.66 | 2,634 | 1,054 | 65k |
+| Artisan wages ×2 + Crown 600 | 0.66 | 5.7 (6/6/5) | 361 | 0.68 | 3,254 | 1,022 | 65k |
+| Artisan wages ×3 + Crown 300 | 0.63 | 6.7 (6/7/7) | 324 | 0.70 | 2,866 | 1,222 | 55k |
+
+Crown pay was split poor / middle / high as 1 : 1.5 : 0.5. "—" = fill not measured in that batch.
+
+## Readings
+
+- **Raising wages does not raise demand much.** The wage bill doubles and household spending moves ~10%, because the houses' profits, and so the owners' 25% share, fall by nearly as much. Bankruptcies double.
+- **Raising the profit share is the worst lever.** Elite money buys imports, which leave the city.
+- **Outside money is the clean lever.** Crown pay of 600/turn lifts fill from 0.47 to 0.57 and workers from 336 to 486 with fewer bankruptcies. It is also the period's real engine (garrison and fortification pay).
+- **The city is in a low-level balance, not leaking.** Households spend what they earn (~1,800); houses neither gain nor lose on flows and sit on a static ~79k.
+
+## Corrections and side findings
+
+- Session 5 said employment was ~42% of capacity. That counted each large hacienda's ceiling of 90 workers; they use about one per field. Mills are at 140 of 166 and workshops at 118 of 118. Real jobs are ~470 and ~75% are filled. The binding fact is that the city has jobs for under a tenth of its ~4,500 labour pool.
+- The houses that fail in the 1600 scenario are orphans of the era filter: tobacco curers and molasses mills whose only buyers (cigar and rum makers) were dropped, and the gold mine. In 1600 cured tobacco and molasses/panela were consumer goods; `Town.consumer_demand` hard-codes the goods households buy, so adding them is a code change, not a config change.
+- Labour share differs hugely by building: a 40-worker clothing workshop pays 60 PoE in wages for ~1,500 PoE of output (4%); a 27-worker cotton hacienda pays 40 PoE for ~90 PoE of output (44%). Any uniform wage rise hits farms first.

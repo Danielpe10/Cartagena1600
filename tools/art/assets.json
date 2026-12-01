@@ -643,6 +643,123 @@
           "desc": "two bales of cotton tied with rope"
         }
       ]
+    },
+    "characters-front": {
+      "what": "people",
+      "cols": 4,
+      "rows": 3,
+      "each": "Each is one full-body figure standing still on its own, seen in the same isometric view, turned to face down and to the left toward the viewer (three-quarter front), arms at the sides, both feet visible. Chunky proportions with a large head, about as tall as a ground-floor doorway in image 1. Dress of the Spanish Caribbean around the year 1600.",
+      "note": "Design pass for the people. Walk cycles are made in code; the right-facing view is a mirror. A back-view sheet (characters-back) follows once these are approved.",
+      "cells": [
+        {
+          "id": "hacendado",
+          "footprint": [
+            1,
+            1
+          ],
+          "px_w": 34,
+          "desc": "a wealthy landowner: wide-brimmed dark hat, cream doublet with a red sash, dark breeches, tall boots"
+        },
+        {
+          "id": "campesino",
+          "footprint": [
+            1,
+            1
+          ],
+          "px_w": 34,
+          "desc": "a peasant farmer: broad straw hat, loose undyed shirt and trousers, bare feet, a hoe held upright"
+        },
+        {
+          "id": "artesano",
+          "footprint": [
+            1,
+            1
+          ],
+          "px_w": 34,
+          "desc": "a craftsman: red cap, rolled sleeves, brown leather apron over a linen shirt"
+        },
+        {
+          "id": "mercader",
+          "footprint": [
+            1,
+            1
+          ],
+          "px_w": 34,
+          "desc": "a merchant: dark felt hat, blue doublet with gold buttons, a ledger tucked under one arm"
+        },
+        {
+          "id": "monopolista",
+          "footprint": [
+            1,
+            1
+          ],
+          "px_w": 34,
+          "desc": "a royal licence holder: black hat with a feather, purple velvet coat with gold trim, white ruff collar"
+        },
+        {
+          "id": "contrabandista",
+          "footprint": [
+            1,
+            1
+          ],
+          "px_w": 34,
+          "desc": "a smuggler: red headscarf, grey open shirt, wide belt, short sea boots"
+        },
+        {
+          "id": "gobernador",
+          "footprint": [
+            1,
+            1
+          ],
+          "px_w": 34,
+          "desc": "the governor: black hat with a white plume, crimson coat with gold braid, white stockings, a staff of office"
+        },
+        {
+          "id": "vecino",
+          "footprint": [
+            1,
+            1
+          ],
+          "px_w": 34,
+          "desc": "a townsman: bare head, plain grey-beige shirt and brown trousers, sandals"
+        },
+        {
+          "id": "soldado",
+          "footprint": [
+            1,
+            1
+          ],
+          "px_w": 34,
+          "desc": "a garrison soldier: steel morion helmet, steel breastplate over a yellow and red tunic, a pike held upright"
+        },
+        {
+          "id": "estibador",
+          "footprint": [
+            1,
+            1
+          ],
+          "px_w": 34,
+          "desc": "a dock worker: bare-chested, short canvas trousers, a sack carried on one shoulder"
+        },
+        {
+          "id": "fraile",
+          "footprint": [
+            1,
+            1
+          ],
+          "px_w": 34,
+          "desc": "a friar: brown hooded habit with a rope belt, sandals, hands folded"
+        },
+        {
+          "id": "vendedora",
+          "footprint": [
+            1,
+            1
+          ],
+          "px_w": 34,
+          "desc": "a market woman: white blouse, long red skirt, a headwrap, a basket of fruit balanced on her head"
+        }
+      ]
     }
   },
   "planned_not_specified_yet": {
