@@ -116,10 +116,11 @@
       "approved": "2026-12-01",
       "recorded": "2026-12-01"
     },
-    "buildings-country": {
+    "buildings-country-1": {
       "what": "buildings",
-      "cols": 3,
+      "cols": 2,
       "rows": 2,
+      "aspect_ratio": "4:3",
       "each": "Each one is complete and free-standing, with its whole roof and both front walls visible down to the base.",
       "cells": [
         {
@@ -153,33 +154,23 @@
             2
           ],
           "desc": "a fisherman's hut of weathered planks with a palm-thatch roof, a net and a rack of drying fish beside it"
-        },
-        {
-          "id": "mina",
-          "footprint": [
-            3,
-            2
-          ],
-          "desc": "a mine entrance: a dark timber-framed tunnel mouth set in a low grey rock outcrop, with a small ore cart in front"
-        },
-        {
-          "id": "choza_monte",
-          "footprint": [
-            2,
-            2
-          ],
-          "desc": "a forest gatherer's hut of rough poles with a palm-thatch roof, bundles of tree bark stacked beside it"
         }
       ],
-      "task": "771fe33c-8e25-4165-9f48-0dca991672d8",
-      "url": "https://edit.comfyonline.app/result/63c65c35-c36e-4b92-b05b-53349db3c21b.jpg",
-      "approved": null,
-      "recorded": "2026-12-01"
+      "history": [
+        {
+          "task": "771fe33c-8e25-4165-9f48-0dca991672d8",
+          "url": "https://edit.comfyonline.app/result/63c65c35-c36e-4b92-b05b-53349db3c21b.jpg",
+          "why": "Daniel: slop, mixed backgrounds. Run as a batch of nine on a layout and reference that had never passed.",
+          "at": "2026-12-01",
+          "made_with": null
+        }
+      ]
     },
-    "buildings-process": {
+    "buildings-process-1": {
       "what": "buildings",
-      "cols": 3,
+      "cols": 2,
       "rows": 2,
+      "aspect_ratio": "4:3",
       "each": "Each one is complete and free-standing, with its whole roof and both front walls visible down to the base.",
       "cells": [
         {
@@ -213,33 +204,23 @@
             2
           ],
           "desc": "an indigo works: three square stone vats stepped one below the other, filled with deep blue liquid, next to a small roofed shed"
-        },
-        {
-          "id": "fundicion",
-          "footprint": [
-            3,
-            2
-          ],
-          "desc": "a smelting house: a squat stone building with a terracotta roof and a tall brick furnace chimney, a pile of ore beside it"
-        },
-        {
-          "id": "aserradero",
-          "footprint": [
-            3,
-            2
-          ],
-          "desc": "a sawmill and brick kiln yard: an open shed with stacked planks next to a domed brick kiln"
         }
       ],
-      "task": "663a6beb-aebf-4b02-8811-0179a2ed88dd",
-      "url": "https://edit.comfyonline.app/result/1e957a64-2cd1-4cbb-ab51-a973fa3eaaf3.jpg",
-      "approved": null,
-      "recorded": "2026-12-01"
+      "history": [
+        {
+          "task": "663a6beb-aebf-4b02-8811-0179a2ed88dd",
+          "url": "https://edit.comfyonline.app/result/1e957a64-2cd1-4cbb-ab51-a973fa3eaaf3.jpg",
+          "why": "Daniel: slop, mixed backgrounds. Run as a batch of nine on a layout and reference that had never passed.",
+          "at": "2026-12-01",
+          "made_with": null
+        }
+      ]
     },
-    "buildings-craft": {
+    "buildings-craft-1": {
       "what": "buildings",
-      "cols": 3,
+      "cols": 2,
       "rows": 2,
+      "aspect_ratio": "4:3",
       "each": "Each one is complete and free-standing, with its whole roof and both front walls visible down to the base.",
       "cells": [
         {
@@ -273,33 +254,23 @@
             2
           ],
           "desc": "a smokehouse: a small windowless stone building with a terracotta roof and a short wide chimney, strings of sausages hanging by the door"
-        },
-        {
-          "id": "botica",
-          "footprint": [
-            2,
-            2
-          ],
-          "desc": "an apothecary and dye shop: a small white house with a terracotta roof, shelves of jars visible through an open front and a large blue-stained tub outside"
-        },
-        {
-          "id": "casa_moneda",
-          "footprint": [
-            3,
-            2
-          ],
-          "desc": "a mint: a solid two-storey stone building with a terracotta roof, an iron-bound door and small barred windows"
         }
       ],
-      "task": "3d5933f4-69bc-49de-9b7c-bf92408b1c6e",
-      "url": "https://edit.comfyonline.app/result/66286044-cb43-469f-9d72-78d5ee74057d.jpg",
-      "approved": null,
-      "recorded": "2026-12-01"
+      "history": [
+        {
+          "task": "3d5933f4-69bc-49de-9b7c-bf92408b1c6e",
+          "url": "https://edit.comfyonline.app/result/66286044-cb43-469f-9d72-78d5ee74057d.jpg",
+          "why": "Daniel: slop, mixed backgrounds. Run as a batch of nine on a layout and reference that had never passed.",
+          "at": "2026-12-01",
+          "made_with": null
+        }
+      ]
     },
-    "buildings-civic": {
+    "buildings-civic-1": {
       "what": "buildings",
-      "cols": 3,
+      "cols": 2,
       "rows": 2,
+      "aspect_ratio": "4:3",
       "each": "Each one is complete and free-standing, with its whole roof and both front walls visible down to the base.",
       "cells": [
         {
@@ -333,33 +304,23 @@
             2
           ],
           "desc": "a city gate: a thick grey stone wall section with one large arched gateway and crenellations on top"
-        },
-        {
-          "id": "muralla",
-          "footprint": [
-            3,
-            1
-          ],
-          "desc": "a straight section of thick grey stone city wall with crenellations, running up and to the right"
-        },
-        {
-          "id": "cuartel",
-          "footprint": [
-            4,
-            2
-          ],
-          "desc": "a barracks: a long low stone building with a terracotta roof and a row of small windows"
         }
       ],
-      "task": "a700ef41-327a-4abb-ad0b-489418c28af6",
-      "url": "https://edit.comfyonline.app/result/4809d788-56b0-4059-b0e7-c931f151c519.jpg",
-      "approved": null,
-      "recorded": "2026-12-01"
+      "history": [
+        {
+          "task": "a700ef41-327a-4abb-ad0b-489418c28af6",
+          "url": "https://edit.comfyonline.app/result/4809d788-56b0-4059-b0e7-c931f151c519.jpg",
+          "why": "Daniel: slop, mixed backgrounds. Run as a batch of nine on a layout and reference that had never passed.",
+          "at": "2026-12-01",
+          "made_with": null
+        }
+      ]
     },
-    "harbour": {
+    "harbour-1": {
       "what": "buildings and harbour structures",
-      "cols": 3,
+      "cols": 2,
       "rows": 2,
+      "aspect_ratio": "4:3",
       "each": "Each one is complete and free-standing, with its whole roof and both front walls visible down to the base.",
       "cells": [
         {
@@ -393,33 +354,23 @@
             1
           ],
           "desc": "a wooden harbour crane: a treadwheel hoist on a timber frame with a rope and hook"
-        },
-        {
-          "id": "muelle",
-          "footprint": [
-            3,
-            1
-          ],
-          "desc": "a section of wooden pier: thick plank decking on dark wooden piles, running up and to the right"
-        },
-        {
-          "id": "astillero",
-          "footprint": [
-            3,
-            2
-          ],
-          "desc": "a small shipyard: the wooden ribs of an unfinished hull resting on a timber slipway"
         }
       ],
-      "task": "c3232ea1-9d4e-4013-aba5-0af61b7c3526",
-      "url": "https://edit.comfyonline.app/result/9cb87a15-7eda-4fc7-9e2d-3909d5311378.jpg",
-      "approved": null,
-      "recorded": "2026-12-01"
+      "history": [
+        {
+          "task": "c3232ea1-9d4e-4013-aba5-0af61b7c3526",
+          "url": "https://edit.comfyonline.app/result/9cb87a15-7eda-4fc7-9e2d-3909d5311378.jpg",
+          "why": "Daniel: slop, mixed backgrounds. Run as a batch of nine on a layout and reference that had never passed.",
+          "at": "2026-12-01",
+          "made_with": null
+        }
+      ]
     },
-    "ships": {
+    "ships-1": {
       "what": "ships",
-      "cols": 3,
+      "cols": 2,
       "rows": 2,
+      "aspect_ratio": "4:3",
       "each": "Each ship is complete, shown with its bow pointing down and to the left. Draw only the vessel: no water, no waves, no wake.",
       "cells": [
         {
@@ -453,7 +404,25 @@
             1
           ],
           "desc": "a small open fishing boat with one short mast, a net piled in the bow"
-        },
+        }
+      ],
+      "history": [
+        {
+          "task": "7ef943fb-260c-4f2f-a858-19a9461a1ee0",
+          "url": "https://edit.comfyonline.app/result/19cfc3b3-bcc1-401b-991a-257e154aff3d.jpg",
+          "why": "Daniel: slop, mixed backgrounds. Run as a batch of nine on a layout and reference that had never passed.",
+          "at": "2026-12-01",
+          "made_with": null
+        }
+      ]
+    },
+    "ships-2": {
+      "what": "ships",
+      "cols": 2,
+      "rows": 2,
+      "aspect_ratio": "4:3",
+      "each": "Each ship is complete, shown with its bow pointing down and to the left. Draw only the vessel: no water, no waves, no wake.",
+      "cells": [
         {
           "id": "bote",
           "footprint": [
@@ -469,17 +438,31 @@
             2
           ],
           "desc": "a two-masted brigantine with dark patched sails and a plain black flag"
+        },
+        {
+          "id": "canoa",
+          "footprint": [
+            2,
+            1
+          ],
+          "desc": "a long dugout canoe with two paddles"
+        },
+        {
+          "id": "patache",
+          "footprint": [
+            3,
+            1
+          ],
+          "desc": "a small two-masted coastal trading boat with brown sails set"
         }
       ],
-      "task": "7ef943fb-260c-4f2f-a858-19a9461a1ee0",
-      "url": "https://edit.comfyonline.app/result/19cfc3b3-bcc1-401b-991a-257e154aff3d.jpg",
-      "approved": null,
-      "recorded": "2026-12-01"
+      "history": "see ships-1"
     },
-    "housing": {
+    "housing-1": {
       "what": "buildings",
-      "cols": 3,
+      "cols": 2,
       "rows": 2,
+      "aspect_ratio": "4:3",
       "each": "Each one is complete and free-standing, with its whole roof and both front walls visible down to the base.",
       "cells": [
         {
@@ -513,33 +496,23 @@
             1
           ],
           "desc": "a small round hut with mud walls and a conical palm-thatch roof"
-        },
-        {
-          "id": "choza_larga",
-          "footprint": [
-            2,
-            1
-          ],
-          "desc": "a low rectangular hut of cane and mud with a palm-thatch roof and a cooking fire pit outside"
-        },
-        {
-          "id": "posada",
-          "footprint": [
-            3,
-            2
-          ],
-          "desc": "an inn: a two-storey ochre building with a terracotta roof, a wide gateway for carts and a lantern by the door"
         }
       ],
-      "task": "f760b65a-17ac-4658-b34d-9de3bc11158d",
-      "url": "https://edit.comfyonline.app/result/c1d04f5b-7830-4d06-bb78-563d704f8ffd.jpg",
-      "approved": null,
-      "recorded": "2026-12-01"
+      "history": [
+        {
+          "task": "f760b65a-17ac-4658-b34d-9de3bc11158d",
+          "url": "https://edit.comfyonline.app/result/c1d04f5b-7830-4d06-bb78-563d704f8ffd.jpg",
+          "why": "Daniel: slop, mixed backgrounds. Run as a batch of nine on a layout and reference that had never passed.",
+          "at": "2026-12-01",
+          "made_with": null
+        }
+      ]
     },
-    "props": {
+    "props-1": {
       "what": "small objects",
-      "cols": 4,
-      "rows": 4,
+      "cols": 2,
+      "rows": 2,
+      "aspect_ratio": "4:3",
       "each": "Each object is complete and stands alone.",
       "cells": [
         {
@@ -573,7 +546,25 @@
             1
           ],
           "desc": "a two-wheeled wooden ox cart, empty"
-        },
+        }
+      ],
+      "history": [
+        {
+          "task": "cad9c736-0575-4a17-8080-29498922e1d4",
+          "url": "https://edit.comfyonline.app/result/9f12d0e5-a725-4299-919a-e365f40e409a.jpg",
+          "why": "Daniel: slop, mixed backgrounds. Run as a batch of nine on a layout and reference that had never passed.",
+          "at": "2026-12-01",
+          "made_with": null
+        }
+      ]
+    },
+    "props-2": {
+      "what": "small objects",
+      "cols": 2,
+      "rows": 2,
+      "aspect_ratio": "4:3",
+      "each": "Each object is complete and stands alone.",
+      "cells": [
         {
           "id": "pozo",
           "footprint": [
@@ -605,7 +596,17 @@
             1
           ],
           "desc": "a low flowering bush with red flowers"
-        },
+        }
+      ],
+      "history": "see props-1"
+    },
+    "props-3": {
+      "what": "small objects",
+      "cols": 2,
+      "rows": 2,
+      "aspect_ratio": "4:3",
+      "each": "Each object is complete and stands alone.",
+      "cells": [
         {
           "id": "canon",
           "footprint": [
@@ -637,7 +638,17 @@
             1
           ],
           "desc": "an iron street lantern on a wooden post"
-        },
+        }
+      ],
+      "history": "see props-1"
+    },
+    "props-4": {
+      "what": "small objects",
+      "cols": 2,
+      "rows": 2,
+      "aspect_ratio": "4:3",
+      "each": "Each object is complete and stands alone.",
+      "cells": [
         {
           "id": "cerca",
           "footprint": [
@@ -671,17 +682,14 @@
           "desc": "two bales of cotton tied with rope"
         }
       ],
-      "task": "cad9c736-0575-4a17-8080-29498922e1d4",
-      "url": "https://edit.comfyonline.app/result/9f12d0e5-a725-4299-919a-e365f40e409a.jpg",
-      "approved": null,
-      "recorded": "2026-12-01"
+      "history": "see props-1"
     },
-    "characters-front": {
+    "characters-front-1": {
       "what": "people",
-      "cols": 4,
-      "rows": 3,
+      "cols": 2,
+      "rows": 2,
+      "aspect_ratio": "4:3",
       "each": "Each is one full-body figure standing still on its own, seen in the same isometric view, turned to face down and to the left toward the viewer (three-quarter front), arms at the sides, both feet visible. Chunky proportions with a large head, about as tall as a ground-floor doorway in image 1. Dress of the Spanish Caribbean around the year 1600.",
-      "note": "Design pass for the people. Walk cycles are made in code; the right-facing view is a mirror. A back-view sheet (characters-back) follows once these are approved.",
       "cells": [
         {
           "id": "hacendado",
@@ -718,7 +726,25 @@
           ],
           "px_w": 34,
           "desc": "a merchant: dark felt hat, blue doublet with gold buttons, a ledger tucked under one arm"
-        },
+        }
+      ],
+      "history": [
+        {
+          "task": "610d66b2-6ca0-4bf9-aa79-cc6a6c2a162a",
+          "url": "https://edit.comfyonline.app/result/fc03a449-3cbe-41e0-96c8-7e1ff0f20acb.jpg",
+          "why": "Daniel: slop, mixed backgrounds. Run as a batch of nine on a layout and reference that had never passed.",
+          "at": "2026-12-01",
+          "made_with": null
+        }
+      ]
+    },
+    "characters-front-2": {
+      "what": "people",
+      "cols": 2,
+      "rows": 2,
+      "aspect_ratio": "4:3",
+      "each": "Each is one full-body figure standing still on its own, seen in the same isometric view, turned to face down and to the left toward the viewer (three-quarter front), arms at the sides, both feet visible. Chunky proportions with a large head, about as tall as a ground-floor doorway in image 1. Dress of the Spanish Caribbean around the year 1600.",
+      "cells": [
         {
           "id": "monopolista",
           "footprint": [
@@ -754,7 +780,17 @@
           ],
           "px_w": 34,
           "desc": "a townsman: bare head, plain grey-beige shirt and brown trousers, sandals"
-        },
+        }
+      ],
+      "history": "see characters-front-1"
+    },
+    "characters-front-3": {
+      "what": "people",
+      "cols": 2,
+      "rows": 2,
+      "aspect_ratio": "4:3",
+      "each": "Each is one full-body figure standing still on its own, seen in the same isometric view, turned to face down and to the left toward the viewer (three-quarter front), arms at the sides, both feet visible. Chunky proportions with a large head, about as tall as a ground-floor doorway in image 1. Dress of the Spanish Caribbean around the year 1600.",
+      "cells": [
         {
           "id": "soldado",
           "footprint": [
@@ -792,10 +828,130 @@
           "desc": "a market woman: white blouse, long red skirt, a headwrap, a basket of fruit balanced on her head"
         }
       ],
-      "task": "610d66b2-6ca0-4bf9-aa79-cc6a6c2a162a",
-      "url": "https://edit.comfyonline.app/result/fc03a449-3cbe-41e0-96c8-7e1ff0f20acb.jpg",
-      "approved": null,
-      "recorded": "2026-12-01"
+      "history": "see characters-front-1"
+    },
+    "buildings-mixed-1": {
+      "what": "buildings and structures",
+      "cols": 2,
+      "rows": 2,
+      "aspect_ratio": "4:3",
+      "each": "Each one is complete and free-standing, with its whole roof and both front walls visible down to the base.",
+      "cells": [
+        {
+          "id": "mina",
+          "footprint": [
+            3,
+            2
+          ],
+          "desc": "a mine entrance: a dark timber-framed tunnel mouth set in a low grey rock outcrop, with a small ore cart in front"
+        },
+        {
+          "id": "choza_monte",
+          "footprint": [
+            2,
+            2
+          ],
+          "desc": "a forest gatherer's hut of rough poles with a palm-thatch roof, bundles of tree bark stacked beside it"
+        },
+        {
+          "id": "fundicion",
+          "footprint": [
+            3,
+            2
+          ],
+          "desc": "a smelting house: a squat stone building with a terracotta roof and a tall brick furnace chimney, a pile of ore beside it"
+        },
+        {
+          "id": "aserradero",
+          "footprint": [
+            3,
+            2
+          ],
+          "desc": "a sawmill and brick kiln yard: an open shed with stacked planks next to a domed brick kiln"
+        }
+      ]
+    },
+    "buildings-mixed-2": {
+      "what": "buildings and structures",
+      "cols": 2,
+      "rows": 2,
+      "aspect_ratio": "4:3",
+      "each": "Each one is complete and free-standing, with its whole roof and both front walls visible down to the base.",
+      "cells": [
+        {
+          "id": "botica",
+          "footprint": [
+            2,
+            2
+          ],
+          "desc": "an apothecary and dye shop: a small white house with a terracotta roof, shelves of jars visible through an open front and a large blue-stained tub outside"
+        },
+        {
+          "id": "casa_moneda",
+          "footprint": [
+            3,
+            2
+          ],
+          "desc": "a mint: a solid two-storey stone building with a terracotta roof, an iron-bound door and small barred windows"
+        },
+        {
+          "id": "muralla",
+          "footprint": [
+            3,
+            1
+          ],
+          "desc": "a straight section of thick grey stone city wall with crenellations, running up and to the right"
+        },
+        {
+          "id": "cuartel",
+          "footprint": [
+            4,
+            2
+          ],
+          "desc": "a barracks: a long low stone building with a terracotta roof and a row of small windows"
+        }
+      ]
+    },
+    "buildings-mixed-3": {
+      "what": "buildings and structures",
+      "cols": 2,
+      "rows": 2,
+      "aspect_ratio": "4:3",
+      "each": "Each one is complete and free-standing, with its whole roof and both front walls visible down to the base.",
+      "cells": [
+        {
+          "id": "muelle",
+          "footprint": [
+            3,
+            1
+          ],
+          "desc": "a section of wooden pier: thick plank decking on dark wooden piles, running up and to the right"
+        },
+        {
+          "id": "astillero",
+          "footprint": [
+            3,
+            2
+          ],
+          "desc": "a small shipyard: the wooden ribs of an unfinished hull resting on a timber slipway"
+        },
+        {
+          "id": "choza_larga",
+          "footprint": [
+            2,
+            1
+          ],
+          "desc": "a low rectangular hut of cane and mud with a palm-thatch roof and a cooking fire pit outside"
+        },
+        {
+          "id": "posada",
+          "footprint": [
+            3,
+            2
+          ],
+          "desc": "an inn: a two-storey ochre building with a terracotta roof, a wide gateway for carts and a lantern by the door"
+        }
+      ]
     }
   },
   "planned_not_specified_yet": {

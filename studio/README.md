@@ -32,7 +32,10 @@ Simulation and economy work is a different desk: see `docs/WORKSTREAM_ECONOMY_RE
 - **Polish pass (decided 2026-12-01).** SJinn sets each design; Daniel may then redraw an approved object at high resolution in Grok. One object per image, flat pink or magenta backdrop, no shadow, same angle, file named `<id>.jpg` in `art_raw/polish/`. `art.py polish` cuts it into a double-resolution sprite that replaces the plain one on `publish`. Polish a whole set or none: mixed detail levels look like two games.
 - **Nothing is generated from an unapproved parent.** `art.py emit` refuses; never work around it.
 - **Requests are compiled, never hand-written.** To change a result, change `style.json` or the sheet's spec in `assets.json` and re-emit. Submit exactly what `emit` prints.
-- **One reference image per request**: the approved style sheet.
+- **One reference image per request**: the clean format reference (`style.json` → `reference`: our own approved sprites on pure magenta). The style sheet is a scene on a terrain slab and must not be sent with sheet requests: the model copies the slab and its backdrop.
+- **No batches on an unproven recipe.** A layout (grid, aspect ratio, reference image) is proven when one sheet made with it has been approved. Until then, one test sheet at a time. `art.py emit` enforces this.
+- **Never list what must not appear.** Naming a thing makes this model draw it. Say what the picture is, and stop.
+- **Four objects per sheet, 2×2 at 4:3.** It is the only layout that has passed. Try another layout as a single test sheet, never as a batch.
 - **Derive, don't regenerate.** Mirrors, recolours, crops and downscales are made in code.
 - **No generated animation, no text from a model.** Walk cycles, water, smoke, signs, labels and UI text are code.
 - **The simulation's map is never edited for looks.** `city_map.py` stays 80×48; the picture is widened through `studio/world.json`.
@@ -43,7 +46,7 @@ Simulation and economy work is a different desk: see `docs/WORKSTREAM_ECONOMY_RE
 ## Gates (enforced by `art.py`)
 
 1. **Style sheet** approved → recorded in `style.json` (`approved` date). Done 2026-12-01.
-2. **Sheet** generated → `record` → pulled or pasted → `pack` (script checks: object count, nothing cut off) → Claude looks at the contact sheet → **Daniel approves** → `approve`.
+2. **Sheet** generated → `record` → pulled or pasted → `pack` (script checks: object count, nothing cut off, **the frame of the picture is flat magenta**) → Claude looks at the raw image and the contact sheet → **Daniel approves** → `approve`. A bad sheet is thrown away with `reject <sheet> --why "..."`; the reason stays in `assets.json`.
 3. **Publish** copies only approved sheets into `static/`.
 
 Recording a new result for a sheet clears its approval and moves the old result to `rejected` with a reason.
@@ -54,7 +57,7 @@ Recording a new result for a sheet clears its approval and moves the old result 
 python tools/art/art.py status
 python tools/art/art.py emit <sheet>          # Claude submits this unchanged through SJinn
 python tools/art/art.py record <sheet> <task> <url>
-python tools/art/art.py pull                  # Daniel, on Windows; or paste the image into chat
+python tools/art/art.py sync                  # Daniel, on Windows: sends queued uploads, downloads results; or paste the image into chat
 python tools/art/art.py pack <sheet>          # sprites -> art_raw/_packed/, contact sheet -> art_raw/_review/
 python tools/art/art.py approve <sheet>       # only after Daniel says yes
 python tools/art/art.py polish                # optional: Daniel's Grok redraws in art_raw/polish/ -> double-resolution sprites
@@ -112,3 +115,4 @@ Mouse: drag to move, wheel to zoom. Keys: space pause · → next turn · +/− 
 
 - 2026-12-01 — Studio set up. Style sheet approved (isometric). `buildings-town-a` and `-b` approved and published: 10 sprites. Isometric renderer v1, then widened 2× with yards and a movable camera. 450 credits spent.
 - 2026-12-01 — Grok polish pass adopted: all 10 sprites replaced by double-resolution redraws (no credits). Manifest sprites now carry `scale`.
+- 2026-12-01 — **Loss: 1,350 credits (about $0.81).** Nine design sheets were submitted at once and Daniel rejected all of them: mixed backgrounds. Causes, all Claude's: (1) the terrain bleed seen on the first sheet was patched with a longer prompt instead of removing its source, the style sheet used as reference; (2) that patch listed everything not to draw, which this model treats as a shopping list, a lesson already written down from GVP; (3) the one clean result was 4 objects at 4:3, and the batch used 6 to 16 objects at 16:9, a layout that had only ever failed; (4) nine were sent before one had been looked at. Fixes are now rules above and gates in `art.py`: clean reference image, short sheet rule, 2×2 at 4:3, one test sheet until a layout is proven, automatic backdrop check, `reject`. All specs were re-cut into 20 sheets of four.

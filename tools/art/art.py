@@ -11,8 +11,10 @@ a parent Daniel has not approved.
     python tools/art/art.py status                 every sheet: spec / generated / pulled / approved
     python tools/art/art.py emit <sheet>           print the exact SJinn request (refuses if a gate is closed)
     python tools/art/art.py record <sheet> <task> <url> [--why "reason the old one was replaced"]
-    python tools/art/art.py approve <sheet>        Daniel has looked at it and said yes   (use "style" for the style sheet)
-    python tools/art/art.py pull                   download every recorded result into art_raw/   (run on Windows)
+    python tools/art/art.py approve <sheet>        Daniel has looked at it and said yes   (use "style" or "reference")
+    python tools/art/art.py reject <sheet> --why "reason"     throw a result away; the reason is kept
+    python tools/art/art.py sync                   send queued uploads, then download every recorded result   (run on Windows)
+    python tools/art/art.py pull                   download only
     python tools/art/art.py palette                derive the locked palette from the approved style sheet
     python tools/art/art.py pack <sheet>           slice, key out the background, downsize, re-map to the palette,
                                                    write sprites + a contact sheet to art_raw/_review/
@@ -75,8 +77,7 @@ def compile_request(style, sheet):
     n = len(cells)
     listing = " ".join("{}. {}.".format(i + 1, c["desc"]) for i, c in enumerate(cells))
     prompt = (
-        "Image 1 is the approved style reference. Match its pixel size, palette, outlines, light direction and "
-        "viewing angle exactly. Do not copy its layout or its scene.\n\n"
+        "{intro}\n\n"
         "Draw a sprite sheet of {n} separate {what}, arranged in {cols} columns and {rows} rows, one per cell, "
         "evenly spaced, all at the same scale. Each one is centred in its cell with clear empty space on every "
         "side; none touch, overlap or get cut off by the edge of the image. {each}\n\n"
@@ -86,14 +87,30 @@ def compile_request(style, sheet):
         "View: {view}.\nStyle: {style}\n{negative} Exactly {n} {what}, nothing else."
     ).format(n=n, what=sheet["what"], cols=sheet["cols"], rows=sheet["rows"], each=sheet.get("each", ""),
              listing=listing, view=style["view"], style=style["style"], negative=style["negative"],
-             sheet_rule=style.get("sheet_rule", ""))
+             sheet_rule=style.get("sheet_rule", ""), intro=reference_of(style)["intro"])
     return {
         "model": style["model"],
         "aspect_ratio": sheet.get("aspect_ratio", "16:9"),
         "resolution": style["resolution"],
-        "image_urls": [style["style_sheet"]["url"]],
+        "image_urls": [reference_of(style)["url"]],
         "prompt": prompt,
     }
+
+
+def reference_of(style):
+    """The one image sent with every request.  A clean format reference (our own approved sprites on flat
+    magenta) replaces the style sheet as soon as it is uploaded and approved: the style sheet is a scene on a
+    terrain slab, and the model copied that slab and its backdrop into the sheets."""
+    ref = style.get("reference") or {}
+    if ref.get("url") and ref.get("approved"):
+        return {"url": ref["url"], "intro": ref["intro"]}
+    return {"url": style["style_sheet"]["url"],
+            "intro": "Image 1 is the approved style reference. Match its pixel size, palette, outlines, light "
+                     "direction and viewing angle exactly. Do not copy its layout or its scene."}
+
+
+def layout_of(style, sheet):
+    return [sheet["cols"], sheet["rows"], sheet.get("aspect_ratio", "16:9"), reference_of(style)["url"]]
 
 
 def cmd_emit(sid):
@@ -106,6 +123,15 @@ def cmd_emit(sid):
         die("'{}' needs '{}' approved first.".format(sid, parent))
     if sheet["cols"] * sheet["rows"] != len(sheet["cells"]):
         die("'{}': {}x{} grid but {} cells listed.".format(sid, sheet["cols"], sheet["rows"], len(sheet["cells"])))
+    # No batches on an unproven recipe.  A layout (grid, aspect, reference image) is proven once one sheet made
+    # with it has been approved.  Until then only one sheet may be out at a time.  (2026-12-01: nine sheets were
+    # run at once on a layout that had never passed; all nine were rejected.)
+    layout = layout_of(style, sheet)
+    proven = any(s.get("approved") and s.get("made_with") == layout for s in assets["sheets"].values())
+    waiting = [k for k, s in assets["sheets"].items() if s.get("url") and not s.get("approved") and k != sid]
+    if not proven and waiting:
+        die("this layout {} has never produced an approved sheet, and {} is still waiting for a verdict. "
+            "One test sheet at a time until a layout is proven.".format(layout[:3], ", ".join(waiting)))
     print(json.dumps(compile_request(style, sheet), indent=2, ensure_ascii=False))
 
 
@@ -117,15 +143,39 @@ def cmd_record(sid, task, url, why=""):
     if sheet.get("task"):
         sheet.setdefault("rejected", []).append(
             {"task": sheet["task"], "url": sheet.get("url"), "why": why or "replaced", "at": today()})
-    sheet.update({"task": task, "url": url, "approved": None, "recorded": today()})
-    save(ASSETS_FILE, assets)
     style = load(STYLE_FILE)
+    sheet.update({"task": task, "url": url, "approved": None, "recorded": today(),
+                  "made_with": layout_of(style, sheet)})
+    save(ASSETS_FILE, assets)
     style["ledger"].append({"at": today(), "stage": sid, "credits": style["credits_per_image"]})
     save(STYLE_FILE, style)
     print("recorded {} -> {}".format(sid, task))
 
 
+def cmd_reject(sid, why):
+    if not why:
+        die('say why:  reject {} --why "..."'.format(sid))
+    assets = load(ASSETS_FILE)
+    sheet = sheet_of(assets, sid)
+    if not sheet.get("task"):
+        die("'{}' has no result to reject.".format(sid))
+    sheet.setdefault("rejected", []).append(
+        {"task": sheet["task"], "url": sheet.get("url"), "why": why, "at": today(), "made_with": sheet.get("made_with")})
+    for k in ("task", "url", "approved", "recorded", "made_with"):
+        sheet.pop(k, None)
+    save(ASSETS_FILE, assets)
+    print("rejected {}: {}".format(sid, why))
+
+
 def cmd_approve(sid):
+    if sid == "reference":
+        style = load(STYLE_FILE)
+        if not (style.get("reference") or {}).get("url"):
+            die("no reference recorded in style.json.")
+        style["reference"]["approved"] = today()
+        save(STYLE_FILE, style)
+        print("approved reference")
+        return
     if sid == "style":
         style = load(STYLE_FILE)
         if not style["style_sheet"].get("url"):
@@ -188,6 +238,31 @@ def cmd_pull():
                 if attempt == 2:
                     print("FAILED  {}: {}".format(sid, e))
     print("{} new file(s), {} already here".format(got, len(jobs) - got))
+
+
+def cmd_sync():
+    """Send what is queued in art_raw/_uploads.json (signed links from SJinn, valid about an hour), then pull."""
+    q = RAW / "_uploads.json"
+    jobs = load(q) if q.exists() else []
+    for j in jobs:
+        if j.get("done"):
+            continue
+        f = ROOT / j["file"]
+        if not f.exists():
+            print("UPLOAD FAILED  {}: file missing".format(j["file"]))
+            continue
+        try:
+            req = urllib.request.Request(j["put_url"], data=f.read_bytes(), method="PUT",
+                                         headers={"Content-Type": j["content_type"]})
+            with urllib.request.urlopen(req, timeout=120) as r:
+                r.read()
+            j["done"] = today()
+            print("uploaded  {} -> {}".format(j["file"], j["asset_url"]))
+        except Exception as e:
+            print("UPLOAD FAILED  {}: {}  (the link may have expired: ask Claude for a new one)".format(j["file"], e))
+    if jobs:
+        save(q, jobs)
+    cmd_pull()
 
 
 # ---- palette / pack ---------------------------------------------------------------------------------------
@@ -298,6 +373,16 @@ def cmd_pack(sid):
     report = []
     if len(ordered) != len(cells):
         report.append("REDO  found {} objects, the spec lists {}".format(len(ordered), len(cells)))
+    # The backdrop must be ONE flat magenta.  Measure the frame of the picture: anything there that is not the
+    # key colour (terrain, a brown backdrop, a gradient) fails the sheet before anyone has to look at it.
+    raw_bg = _is_background(a)
+    edge = np.concatenate([raw_bg[:12].ravel(), raw_bg[-12:].ravel(), raw_bg[:, :12].ravel(), raw_bg[:, -12:].ravel()])
+    key_px = a[raw_bg]
+    spread = float(key_px.std(axis=0).max()) if len(key_px) else 99.0
+    if edge.mean() < 0.97:
+        report.append("REDO  backdrop: only {:.0%} of the picture's frame is magenta (terrain or another colour got in)".format(edge.mean()))
+    elif spread > 22:
+        report.append("REDO  backdrop: the magenta is not one flat colour (shades vary by {:.0f})".format(spread))
     out_dir = RAW / "_packed" / sid
     out_dir.mkdir(parents=True, exist_ok=True)
     thumbs = []
@@ -474,6 +559,10 @@ def main(argv):
         cmd_record(args[0], args[1], args[2], why)
     elif cmd == "approve" and len(args) == 1:
         cmd_approve(args[0])
+    elif cmd == "reject" and len(args) == 1:
+        cmd_reject(args[0], why)
+    elif cmd == "sync":
+        cmd_sync()
     elif cmd == "pull":
         cmd_pull()
     elif cmd == "palette":
