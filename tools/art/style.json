@@ -131,6 +131,11 @@
       "at": "2026-12-01",
       "stage": "LOSS: nine design sheets rejected by Daniel (mixed backgrounds); 1,350 credits, about $0.81",
       "credits": 0
+    },
+    {
+      "at": "2026-12-01",
+      "stage": "buildings-country-1",
+      "credits": 150
     }
   ],
   "reference": {
