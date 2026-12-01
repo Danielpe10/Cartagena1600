@@ -42,6 +42,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Dict, List, Optional
 
 import config
+import ledger
 from resources import BASE_PRICES, RESOURCES, RESOURCE_DECAY_RATES, RESOURCE_STORAGE_VALUE_RATE
 
 if TYPE_CHECKING:
@@ -157,6 +158,15 @@ class Building:
             return
         self.owner.gold           -= amount
         self.owner.cost_this_turn += amount
+        # Name the recipient (ledger.py). Unlabelled charges stay unrouted.
+        if label == "worker upkeep":
+            ledger.household(config.WAGE_STRATUM_BY_BUILDING.get(self.building_type, "poor"), amount, "wages")
+        elif label.endswith("overhead"):
+            ledger.household(config.PAY_STRATUM["overhead"], amount, "overhead")
+        elif label in ("capital investment", "bodega expansion", "bodega upgrade"):
+            ledger.household(config.PAY_STRATUM["construction"], amount, "construction")
+        elif label == "land purchase":
+            ledger.outside(ledger.CORONA, -amount, "land purchase")
 
     def _credit(self, amount: float) -> None:
         """

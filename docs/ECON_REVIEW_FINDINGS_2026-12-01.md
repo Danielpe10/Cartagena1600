@@ -167,3 +167,59 @@ One field per good, building type and port: `era_from` (earliest scenario that i
 | `1780` | cigars, raw_indigo, indigo_cake, indigo_dye, quinine_bark, dried_quina, quina_extract | free dispatch to Sevilla, Veracruz, Lima; "Compañía Real" houses; Havana as sugar market |
 
 Dates are from general knowledge and should be checked before they ship.
+
+---
+
+# Session 4 (2026-12-01) — outside flows, levy off, era tags
+
+Decisions: idle-gold levy **off**; Proposal A **approved**; Proposal B **approved** (tags only, nothing removed).
+
+## What was built
+
+- `ledger.py` — three outside accounts (`EXTERIOR`, `CORONA`, `CAMPO`) and one path for household income. The engine owns a `Ledger`; `turn_log["flows"]` now carries `outside`, `households`, `net_outside`, `money_stock`, `unexplained`.
+- Who gets paid lives in `config.py`: `WAGE_STRATUM_BY_BUILDING`, `PAY_STRATUM`.
+- Savings caps no longer skim. `STRATA_SAVINGS_CAP_*` are now reference levels (20,000 / 10,000 / 15,000) used only for the demand boost and promotion trigger.
+- `IDLE_GOLD_LEVY_RATE = 0.0`.
+- Owner households' 25% profit share is debited from the house, and profit is the gold actually gained in the turn.
+- Imports are consigned: the importer is paid as households buy; unsold cargo goes to the importer's stockroom. The up-front credit (and, on the charter path, a second payment at sale) is gone.
+- Governor: soldiers and labourers are paid; if the treasury is short, everyone is paid pro rata (the shortfall used to be minted).
+- Era tags in `resources.py`: `ERAS`, `GOOD_ERA_FROM`, `PORT_ERA_FROM`, `HOUSE_ERA_OVERRIDES`, helpers `good_era`, `goods_in_era`, `chain_era`, `house_era`. Each casa snapshot has `era_from`. Scenarios have an `era` key (`None` = blended). **No roster, port or good is filtered yet.**
+
+Calls made beyond the approved table (easy to reverse, all in `config.py` or one line):
+
+| Payment | Recipient |
+|---|---|
+| Capital investment, bodega expansion, ship purchase | middle (masons, carpenters, shipwrights) |
+| Merchant crew and crew hire / merchant office | poor / middle |
+| Land purchase, event losses, pirate ransom, cargo insurance | `CORONA` / `EXTERIOR` |
+| Respawned house's starting capital | from `EXTERIOR` ("new investor capital") |
+| `BODEGA_OWNER_STORAGE_EXEMPT = True`, `BODEGA_UPGRADE_MIN_RESERVE = 400` | Both bodega houses went bankrupt once imports stopped being paid twice; these two keep them alive. |
+
+## Result (100 turns, no player)
+
+| Seed | Bankrupt | of which 1600-era houses | Workers | Happiness | Household spend/turn | Population | Houses' gold |
+|---|---|---|---|---|---|---|---|
+| 1700 | 14 | 1 of 23 | 339 | 0.54 | 1,618 | 13,450 | 99,106 |
+| 1701 | 14 | 1 of 23 | 357 | 0.75 | 1,689 | 12,488 | 100,328 |
+| 1702 | 12 | 1 of 23 | 394 | 0.63 | 2,271 | 13,252 | 101,443 |
+
+Against the session-3 baseline (bug fixes only): bankruptcies about the same (13-16), workers up from 199-259, household spending up from ~1,000, happiness up from 0.42-0.51, houses' gold up from ~25,000, the city grows.
+
+Seed 1700 outside flows over 100 turns (earlier build of this session, same order of magnitude): exports +56,510; subsistence +16,419; Crown +3,000; reserve stock −19,511; imports −6,204; event losses −6,257; land −2,320; insurance −1,176.
+
+Unexplained money: at most ~4 PoE in any turn, 4-13 PoE summed over 100 turns (rounding plus one small leak near turn 39, not yet traced).
+
+## Readings
+
+- **Bankruptcy is now an era story.** Of 23 houses tagged 1600, one fails. The other 11-13 failures are among the 28 houses tagged 1650 or 1780 (gold coin, indigo, quina, cigars, the "Real" companies).
+- **Money now pools in the houses.** Exports bring ~565 PoE/turn in; houses hold ~100,000 and households ~2,000. Household spending equals household income (~1,700-2,300/turn) and is still under half of what the city wants (~4,760). The lever is how much of house wealth reaches people: wage level, profit share, or hiring.
+- The session-2 experiment looked better (10 bankrupt, ~550 workers) because it still included the import double payment and the undebited profit share — about 2,900 PoE/turn of created money.
+
+## Open
+
+1. Wire the `era` key: filter roster, stock goods, ports and events for a 1600 scenario.
+2. B8: households still buy from one pooled budget in list order.
+3. Demand side: wage level / profit share / what the houses do with idle gold.
+4. Treasury surplus (parked) — the treasury is now small (~900-6,600), so this is no longer urgent.
+5. Trace the residual leak near turn 39.
+6. `server.py` is dead; remove.

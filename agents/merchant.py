@@ -42,6 +42,7 @@ from world import (
 )
 from resources import BASE_PRICES, RESOURCES, TRADEABLE_GOODS, RAW_MATERIALS
 import config
+import ledger
 
 # ── Stable shipment ID generator (F3.1) ─────────────────────────────────────
 _shipment_counter = itertools.count(1)
@@ -202,6 +203,7 @@ class Merchant(Agent):
         if self.gold < cost:
             return None
         self.gold      -= cost
+        ledger.household(config.PAY_STRATUM["construction"], cost, "ship purchase")
         self.ships_owned = next_n
         # Increase max_shipments and update crew_size to reflect new upkeep
         self.max_shipments = max(self.ships_owned, self.max_shipments)
@@ -280,6 +282,9 @@ class Merchant(Agent):
         total = crew_cost + office_cost + insure_cost
         self.gold           -= total
         self.cost_this_turn += total
+        ledger.household(config.PAY_STRATUM["crew"], crew_cost, "crew")
+        ledger.household(config.PAY_STRATUM["merchant_office"], office_cost, "merchant office")
+        ledger.outside(ledger.EXTERIOR, -insure_cost, "cargo insurance")
 
         parts = [f"flota×{self.ships_owned} {crew_cost:.1f}", f"casa {office_cost:.1f}(α={self.profile.alpha:.2f})"]
         if insure_cost >= 0.5:
@@ -496,7 +501,8 @@ class Merchant(Agent):
         profit  = revenue - cost
 
         self.gold               += revenue
-        self.revenue_this_turn  += revenue   # feeds → high-strata profit pool
+        self.revenue_this_turn  += revenue
+        ledger.outside(ledger.EXTERIOR, revenue, "exports")
         # Notify world of delivered volume so external prices can soften.
         if self.world is not None:
             self.world.record_delivery(shipment.resource, shipment.quantity, shipment.destination)

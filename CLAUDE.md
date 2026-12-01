@@ -38,6 +38,8 @@ Two briefs, meant to be worked in parallel on separate branches. Read the one yo
 | `agents/` , `buildings/` | NPC houses and merchants; farm, mill, workshop, bodega, housing |
 | `resources.py` | Goods, chains, `BASE_PRICES` |
 | `fleet.py` | Fleets on the Caribbean map, pirate risk |
+| `ledger.py` | Named money flows: outside accounts `EXTERIOR` / `CORONA` / `CAMPO`, household pay; fills `turn_log["flows"]` |
+| `tools/econ_ledger.py`, `tests/` | Call-site money tracer; pytest safety net (`python -m pytest tests -q`) |
 
 ## Running
 ```bash
@@ -94,7 +96,7 @@ Starting point was El Cid's `cerebro_cid.py` v7 (`Games/el-cid-source/cerebro/`)
 - Python ≤3.11: no backslashes inside f-string `{}`.
 
 ## Open problems
-- **Balance — read `docs/ECON_REVIEW_FINDINGS_2026-12-01.md` first; it supersedes the bullets below.** Bug fixes B1-B5/B7 are applied (exports now pay sellers, runs are deterministic per seed); `python tools/econ_ledger.py` and `python -m pytest tests -q` are the instruments. Decided: open economy with named outside flows, era-tagged content, turn length left time-agnostic.
+- **Balance — read `docs/ECON_REVIEW_FINDINGS_2026-12-01.md` first; it supersedes the bullets below.** Bug fixes B1-B5/B7 are applied (exports now pay sellers, runs are deterministic per seed); `python tools/econ_ledger.py` and `python -m pytest tests -q` are the instruments. Decided: open economy with named outside flows, era-tagged content, turn length left time-agnostic. Since session 4: every payment goes to a household stratum or a named outside account (use `ledger.household` / `ledger.outside`, never a bare `gold -=` to nobody); era tags live in `resources.py` (`GOOD_ERA_FROM`, `house_era`), not yet used to filter.
 - **Balance, original diagnosis (measured Dec 2026, seed 1700, before the fixes):**
   - The city wants ~4,760 PoE of goods per turn at usual prices and can pay ~750.
   - Total money (firms + treasury + households) falls 75k → 42k in 30 turns; 21 of 56 houses are bankrupt by turn 100.

@@ -69,3 +69,27 @@ def test_buildings_report_production():
     e = _run(1700, 5)
     made = [b["production_this_turn"] for a in e.log[-1]["agents"] for b in a.get("buildings", [])]
     assert any(made), "every building snapshot has empty production_this_turn"
+
+
+def test_money_only_moves_through_named_flows():
+    """Open economy: the money stock changes only by named outside flows.
+    A few PoE of rounding per turn is tolerated; a new unnamed sink is not."""
+    e = _run(1700, 60)
+    worst = max(abs(log["flows"]["unexplained"]) for log in e.log)
+    total = sum(abs(log["flows"]["unexplained"]) for log in e.log)
+    assert worst < 10 and total < 40, (worst, total)
+
+
+def test_no_savings_skim():
+    e = _run(1700, 10)
+    assert not any(ev["name"] == "STRATA_REINVEST" for log in e.log for ev in log["events"])
+
+
+def test_every_good_has_an_era():
+    import resources as r
+    assert set(r.RESOURCES) <= set(r.GOOD_ERA_FROM)
+    assert set(r.GOOD_ERA_FROM.values()) <= set(r.ERAS)
+    assert len(r.goods_in_era(None)) == len(r.RESOURCES)
+    assert "rum" not in r.goods_in_era(1600) and "rum" in r.goods_in_era(1650)
+    houses = _run(1700, 1).log[-1]["agents"]
+    assert all(a["era_from"] in r.ERAS for a in houses if a["agent_type"] == "casa")

@@ -29,7 +29,6 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from flask import Blueprint, jsonify, request, send_from_directory
 
-import agent_actions
 import city_map
 
 _ROOT = os.path.dirname(os.path.abspath(__file__))
@@ -59,18 +58,7 @@ def brain() -> cerebro.Cerebro:
     global _brain
     if _brain is None:
         _brain = cerebro.Cerebro()
-        _brain.on_action = _apply_action
     return _brain
-
-
-def _apply_action(name: str, action: str, turn: int):
-    """Called from the brain's thread.  Takes the step lock so an order is
-    never applied half-way through a turn."""
-    sim = _get_sim()
-    if sim is None:
-        return False, "sin simulación"
-    with _step_lock:
-        return agent_actions.apply(sim, name, action, sim.turn, cerebro.GOOD_ES)
 
 
 # ---------------------------------------------------------------------------
@@ -220,10 +208,6 @@ def _errands(tl: dict) -> Dict[str, Tuple[str, Coord, str]]:
 # State payload
 # ---------------------------------------------------------------------------
 
-# Engine pseudo-parties, as the audience should read them
-_PARTY = {"TOWN": "la ciudad", "MERCADO": "el mercado", "ENDOWMENT": "la subsistencia", "CROWN": "la Corona"}
-
-
 def _empty_state() -> dict:
     return {"turn": 0, "ready": _get_sim() is not None, "city": {}, "prices": [], "events": [],
             "agents": [], "trades": [], "fleets": {"sailing": 0, "docked": 0, "attacked": 0},
@@ -286,8 +270,7 @@ def _build_state(tl: dict, since: int) -> dict:
         "prices": prices[:14],
         "events": events,
         "agents": out_agents,
-        "trades": [{"buyer": _PARTY.get(t.get("buyer"), t.get("buyer")),
-                    "seller": _PARTY.get(t.get("seller"), t.get("seller")),
+        "trades": [{"buyer": t.get("buyer"), "seller": t.get("seller"),
                     "good": cerebro.GOOD_ES.get(t.get("resource"), t.get("resource")),
                     "qty": round(float(t.get("qty") or 0), 1), "price": round(float(t.get("price") or 0), 2)}
                    for t in trades],
@@ -337,7 +320,6 @@ def spectate_step():
         return jsonify({"error": "Simulation not started"}), 503
     since = request.args.get("since", 0, type=int)
     with _step_lock:
-        agent_actions.expire(sim, sim.turn)
         tl = sim.run_turn()
         brain().submit(tl)
         return jsonify(_build_state(tl, since))

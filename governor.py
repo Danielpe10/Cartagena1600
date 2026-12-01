@@ -72,6 +72,7 @@ from dataclasses import dataclass, field
 from typing import Dict, List, Optional, TYPE_CHECKING
 
 import config
+import ledger
 
 if TYPE_CHECKING:
     from trade_policy import PlayerDirectives
@@ -591,9 +592,17 @@ class Governor:
             + self.escolta_real_spend
         )
 
-        # Debit treasury
-        self.treasury -= total_spent
+        # Debit treasury; soldiers and labourers are paid (ledger.py).
+        # If the treasury cannot cover the plan, everyone is paid pro rata
+        # (the shortfall used to be created from nothing).
+        _paid_frac = min(1.0, self.treasury / total_spent) if total_spent > 0 else 0.0
+        self.treasury -= total_spent * _paid_frac
         self.treasury  = max(0.0, self.treasury)
+        ledger.household(config.PAY_STRATUM["guards"],
+                         (self.guards_spend + self.patrols_spend + self.escolta_real_spend) * _paid_frac,
+                         "guards and patrols")
+        ledger.household(config.PAY_STRATUM["public_works"], self.sanitation_spend * _paid_frac, "sanitation")
+        self.housing_spend *= _paid_frac   # the build fund only receives what was paid
 
         # ── Update effectiveness levels ─────────────────────────────────
         self._update_effectiveness()
@@ -734,7 +743,9 @@ class Governor:
             # Charge what the food cost. The quantities above are capped, so the
             # full budget used to buy at most ~200 PoE of food for up to 800 PoE.
             food_budget = min(food_budget, grain_add * grain_price + bread_add * bread_price)
-            self.treasury = max(0.0, self.treasury - food_budget)
+            food_budget = min(food_budget, self.treasury)
+            self.treasury -= food_budget
+            ledger.outside(ledger.CAMPO, -food_budget, "stimulus food")
             actions.append(
                 f"Subsidio alimentario (estímulo): "
                 f"+{grain_add:.1f} grano, +{bread_add:.1f} pan. "
@@ -744,7 +755,9 @@ class Governor:
         # ── Housing: pay maintenance for standing structures ──────────
         if self.built_structures:
             maintenance_due = sum(s["maintenance"] for s in self.built_structures)
-            self.treasury = max(0.0, self.treasury - maintenance_due)
+            maintenance_due = min(maintenance_due, self.treasury)
+            self.treasury -= maintenance_due
+            ledger.household(config.PAY_STRATUM["public_works"], maintenance_due, "housing upkeep")
             actions.append(
                 f"Mantenimiento viviendas: -{maintenance_due:.1f} PoE "
                 f"({len(self.built_structures)} estructura(s))."
@@ -825,6 +838,7 @@ class Governor:
                     continue   # try next tier (cheaper/simpler may have materials)
 
                 self.housing_build_fund -= tier.construction_cost
+                ledger.household(config.PAY_STRATUM["public_works"], tier.construction_cost, "housing works")
                 town.housing_capacity   += tier.capacity_units
                 self.built_structures.append({
                     "tier":        tier.name,

@@ -885,3 +885,85 @@ MAGDALENA_INFLOW_GOODS: list = [
     "raw_indigo",   # Indigofera tinctoria from Magdalena valley farms
     "iron_ore",     # bog/mountain iron from Andean foothills near Zipaquirá
 ]
+
+
+# ---------------------------------------------------------------------------
+# ERA TAGS  (decided 2026-12-01: content is tagged, scenarios pick an era)
+# ---------------------------------------------------------------------------
+# `era_from` = the earliest scenario era in which a thing belongs in Cartagena.
+# Nothing is removed by these tags: a scenario with era None is the blended
+# game as it has always been. A scenario with an era keeps what is tagged at or
+# before it. Dates are working assumptions and need a historical check.
+#
+#   1600  the fleet-system port: provisions, cloth, cane, cacao, tobacco leaf,
+#         gold passing through, European imports (wine, linen, paper, iron)
+#   1650  rum, a local mint, local iron working; English Port Royal
+#   1780  late-colonial exports: cigars, indigo, quina; free dispatch of ships
+ERAS: tuple = (1600, 1650, 1780)
+
+GOOD_ERA_FROM: dict = {
+    # provisions
+    "grain": 1600, "flour": 1600, "bread": 1600,
+    "livestock": 1600, "cured_meat": 1600, "sausages": 1600,
+    "fresh_fish": 1600, "salted_fish": 1600, "smoked_fish": 1600,
+    # textiles, cane, cacao, tobacco leaf
+    "raw_cotton": 1600, "cloth": 1600, "clothing": 1600,
+    "sugar_cane": 1600, "molasses": 1600,
+    "tobacco_leaf": 1600, "cured_tobacco": 1600,
+    "cacao_beans": 1600, "cacao_paste": 1600, "chocolate": 1600,
+    # gold in transit, building materials
+    "gold_dust": 1600, "gold_bar": 1600,
+    "timber_log": 1600, "cut_timber": 1600, "clay": 1600, "fired_brick": 1600,
+    # European imports (iron and tools arrive from Spain in 1600)
+    "fine_linen": 1600, "wine_cask": 1600, "paper_bundle": 1600,
+    "iron_ingots": 1600, "tools": 1600,
+    # mid-century
+    "rum": 1650, "gold_coin": 1650, "iron_ore": 1650,
+    # late colonial
+    "cigars": 1780,
+    "raw_indigo": 1780, "indigo_cake": 1780, "indigo_dye": 1780,
+    "quinine_bark": 1780, "dried_quina": 1780, "quina_extract": 1780,
+}
+
+# Goods that exist in an era only as imports (no local production yet).
+IMPORT_ONLY_BEFORE: dict = {"iron_ingots": 1650, "tools": 1650}
+
+PORT_ERA_FROM: dict = {
+    "portobelo": 1600, "havana": 1600, "maracaibo": 1600,
+    "port_royal": 1650,
+    # Private dispatch outside the fleet system
+    "veracruz": 1780, "sevilla": 1780, "lima": 1780,
+}
+
+# Houses whose name places them later than the goods they make.
+HOUSE_ERA_OVERRIDES: dict = {
+    "Compañía Real": 1780, "Cía. Real del Cacao": 1780,
+    "Real Casa de la Moneda": 1650, "Casa de Moneda": 1650,
+}
+
+
+def good_era(good: str) -> int:
+    return GOOD_ERA_FROM.get(good, ERAS[0])
+
+
+def in_era(era_from: int, era=None) -> bool:
+    """True when something tagged `era_from` belongs in a scenario of `era`.
+    era None = blended game: everything belongs."""
+    return era is None or era_from <= era
+
+
+def goods_in_era(era=None) -> list:
+    return [g for g in RESOURCES if in_era(good_era(g), era)]
+
+
+def chain_era(chain) -> int:
+    """A chain belongs to the era of its latest good."""
+    goods = {getattr(chain, k, None) for k in ("raw", "intermediate", "finished")}
+    return max(good_era(g) for g in goods if g)
+
+
+def house_era(name: str, chains=()) -> int:
+    """Era of a house: a name override, else the latest chain it works."""
+    if name in HOUSE_ERA_OVERRIDES:
+        return HOUSE_ERA_OVERRIDES[name]
+    return max([chain_era(c) for c in chains if c is not None] or [ERAS[0]])

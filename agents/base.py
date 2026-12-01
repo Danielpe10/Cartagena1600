@@ -16,6 +16,7 @@ from __future__ import annotations
 from typing import Dict, List
 
 import config
+import ledger
 from resources import RESOURCES, BASE_PRICES, RESOURCE_DECAY_RATES, RESOURCE_STORAGE_VALUE_RATE
 
 
@@ -188,6 +189,8 @@ class Agent:
         if not config.STORAGE_DECAY_ENABLED or self.bankrupt:
             return ""
 
+        if config.BODEGA_OWNER_STORAGE_EXEMPT and getattr(self, "bodegas_owned", None):
+            return ""
         free_tier  = config.STORAGE_FREE_TIER_TURNS
         total_cost = 0.0
 
@@ -205,6 +208,7 @@ class Agent:
             self.cost_this_turn += cost
             total_cost          += cost
 
+        ledger.household(config.PAY_STRATUM["storage"], total_cost, "storage")
         if total_cost < 0.05:
             return ""
         return f"Almacenaje: {total_cost:.2f} PoE (inventario envejecido)."
@@ -219,6 +223,7 @@ class Agent:
         cost = self.workers * config.WORKER_UPKEEP
         self.gold           -= cost
         self.cost_this_turn += cost
+        ledger.household("poor", cost, "wages")
         return f"Paid {cost:.1f} PoE upkeep ({self.workers} workers)."
 
     def check_bankruptcy(self) -> bool:

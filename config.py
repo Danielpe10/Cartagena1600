@@ -917,6 +917,9 @@ BODEGA_STORAGE_FEE_RATE:  float = 0.008   # fraction of stored goods' base value
 BODEGA_UPGRADE_COST:      float = 120.0   # PoE spent to expand capacity
 BODEGA_UPGRADE_STEP:      float = 50.0    # capacity added per upgrade
 BODEGA_UPGRADE_THRESHOLD: float = 0.80    # upgrade when utilisation > this fraction
+BODEGA_UPGRADE_MIN_RESERVE: float = 400.0 # gold the owner keeps after paying for an expansion
+# A house that owns a bodega keeps its own goods there: no open-air storage charge.
+BODEGA_OWNER_STORAGE_EXEMPT: bool = True
 # F1.3 — Well-capitalised bodegas from turn 1 (2 main bodegas).
 BODEGA_STARTING_GOLD_MIN: float = 800.0
 BODEGA_STARTING_GOLD_MAX: float = 1500.0
@@ -1062,11 +1065,27 @@ NPC_PRODUCTIVITY_MULT:    float = 2.0  # NPC agents: output × 2.0 per batch
 PLAYER_PRODUCTIVITY_MULT: float = 1.5  # Player buildings: output × 1.5 per batch
 
 # Fraction of governor guards+patrols spend that flows to middle as wages
-MILITARY_PAY_MIDDLE_FRAC:   float = 0.25  # 25% of guards+patrol → soldier pay → middle
+MILITARY_PAY_MIDDLE_FRAC:   float = 0.25  # UNUSED since 2026-12-01: see WHO GETS PAID below
 
 # Fraction of each profitable agent's net profit that flows to high strata
 # (models the merchant/owner household drawing living expenses from the casa)
 AGENT_PROFIT_HIGH_FRAC:     float = 0.25  # 25% of agent profits → owner household → high
+
+# ── WHO GETS PAID (ledger.py) ──────────────────────────────────────────────
+# Every payment that used to vanish now reaches a household stratum or a named
+# outside account. Stratum that receives each kind of payment:
+WAGE_STRATUM_BY_BUILDING: dict = {"farm": "poor", "mill": "middle", "workshop": "middle"}
+PAY_STRATUM: dict = {
+    "storage":        "poor",    # porters, watchmen
+    "overhead":       "poor",    # upkeep hands
+    "dock_wages":     "poor",    # estibadores
+    "clerk_wages":    "middle",  # escribanos
+    "crew":           "poor",    # sailors
+    "merchant_office":"middle",  # clerks of the trading house
+    "construction":   "middle",  # masons, carpenters, shipwrights (capital, bodega works, ships)
+    "guards":         "middle",  # soldiers: guards, patrols, escort
+    "public_works":   "poor",    # sanitation, housing works and upkeep
+}
 
 # Bootstrap: starting strata_gold (one turn of Crown endowment as seed)
 STRATA_GOLD_SEED_POOR:      float = 30.0
@@ -1074,9 +1093,13 @@ STRATA_GOLD_SEED_MIDDLE:    float = 20.0
 STRATA_GOLD_SEED_HIGH:      float = 10.0
 
 # Savings cap: maximum strata_gold each stratum may hold (prevents unlimited hoarding)
-STRATA_SAVINGS_CAP_POOR:    float = 400.0   # ~2 turns of typical poor income
-STRATA_SAVINGS_CAP_MIDDLE:  float = 300.0
-STRATA_SAVINGS_CAP_HIGH:    float = 600.0   # raised: elite buys many luxuries
+# Since 2026-12-01 these are REFERENCE savings levels, not caps: nothing is
+# skimmed. They only scale the demand boost and the promotion trigger
+# (pool / level). The old 400/300/600 caps sent every wage above ~1,300 PoE
+# to the treasury, which pinned household spending near 1,000 PoE/turn.
+STRATA_SAVINGS_CAP_POOR:    float = 20_000.0
+STRATA_SAVINGS_CAP_MIDDLE:  float = 10_000.0
+STRATA_SAVINGS_CAP_HIGH:    float = 15_000.0
 
 # ── Stratum-specific demand boosts ─────────────────────────────────────────
 # When a stratum's savings pool is full, demand for THAT stratum's primary
@@ -1128,7 +1151,7 @@ MERCHANT_MAX_CREW:          int   = 25       # cap on crew size
 # in 30 turns — the largest single transfer in the economy. Values unchanged
 # from the engine literals; whether the levy stays is an open design decision.
 IDLE_GOLD_LEVY_RESERVE_MULT: float = 5.0   # levy applies above reserve × this
-IDLE_GOLD_LEVY_RATE:         float = 0.04  # fraction of the excess taken per turn
+IDLE_GOLD_LEVY_RATE:         float = 0.0   # OFF (decided 2026-12-01). Was 0.04: it fed a treasury that only hoards.
 
 # ---------------------------------------------------------------------------
 # F1.3 — MERCHANT FLEET ECONOMY
@@ -1285,6 +1308,7 @@ DEFAULT_SEED:      int = 1700
 
 SCENARIO_CONFIGS: dict = {
     "default": {
+        "era":              None,   # None = blended content (see resources.ERAS); 1600 / 1650 / 1780 to filter
         "population":       TOWN_POPULATION,           # 8,000
         "housing_capacity": TOWN_HOUSING_CAPACITY_DEFAULT,  # 9,500
         "treasury_seed":    GOV_TREASURY_SEED,         # 200.0

@@ -340,7 +340,9 @@ class Bodega(Building):
             return ""
         if self.utilisation < config.BODEGA_UPGRADE_THRESHOLD:
             return ""
-        if self.gold < config.BODEGA_UPGRADE_COST:
+        # Keep a working reserve: expanding down to zero gold bankrupted both
+        # bodega houses once imports stopped being paid twice (Dec 2026).
+        if self.gold < config.BODEGA_UPGRADE_COST + config.BODEGA_UPGRADE_MIN_RESERVE:
             return ""
 
         self._deduct(config.BODEGA_UPGRADE_COST, "bodega expansion")

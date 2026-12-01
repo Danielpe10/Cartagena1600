@@ -22,6 +22,7 @@ from dataclasses import dataclass
 from typing import Dict, List, TYPE_CHECKING
 
 import config
+import ledger
 from resources import RESOURCES, BASE_PRICES, RAW_MATERIALS, RETAIL_GOODS, TOWN_SUPPLIES
 
 if TYPE_CHECKING:
@@ -569,6 +570,13 @@ class Market:
                 self.last_price.get(resource, BASE_PRICES.get(resource, 0.0))
             )
 
+        # Unsold consigned imports go to the consignee's stockroom, not to nowhere.
+        for _o in self.sell_orders:
+            if _o.is_import and _o.quantity > 0.01:
+                _c = agent_by_id.get(_o.agent_id)
+                if _c is not None and hasattr(_c, "inventory"):
+                    _c.inventory[_o.resource] = _c.inventory.get(_o.resource, 0.0) + _o.quantity
+
         self.sell_orders.clear()
         self.trade_log.extend(records)
         return records
@@ -627,6 +635,7 @@ class Market:
                 tax   = cost * tax_rate
 
             agent.gold                  -= (cost + tax)  # type: ignore
+            ledger.outside(ledger.CAMPO, -cost, "reserve stock bought by houses")
             agent.inventory[resource]    = (             # type: ignore
                 agent.inventory.get(resource, 0.0) + qty # type: ignore
             )
@@ -874,13 +883,25 @@ class Market:
                 )
                 tax      = revenue * tax_rate
 
-                if seller is not None:
-                    seller.gold             += revenue - tax  # type: ignore
-                    s_inv = getattr(seller, "inventory", {})
-                    s_inv[resource]          = max(
-                        0.0,
-                        s_inv.get(resource, 0.0) - fill_qty,
+                # Import cargo: the Crown's customs share is inside the price.
+                customs = 0.0
+                if offer.is_import and offer.tariff_rate > 0:
+                    customs = fill_qty * price * offer.tariff_rate / (
+                        1.0 + offer.tariff_rate
                     )
+                    self.tariff_revenue[resource] = (
+                        self.tariff_revenue.get(resource, 0.0) + customs
+                    )
+
+                if seller is not None:
+                    seller.gold             += revenue - tax - customs  # type: ignore
+                    # Consigned import cargo is in the order, not in the stockroom.
+                    if not offer.is_import:
+                        s_inv = getattr(seller, "inventory", {})
+                        s_inv[resource]          = max(
+                            0.0,
+                            s_inv.get(resource, 0.0) - fill_qty,
+                        )
                     if hasattr(seller, "revenue_this_turn"):
                         seller.revenue_this_turn += revenue   # type: ignore
 
@@ -894,13 +915,8 @@ class Market:
                     # Collect almojarifazgo: tariff_rate was baked into
                     # ask_price at posting time, so Crown's share is:
                     #   tariff_per_unit = price × r / (1 + r)
-                    if offer.is_import and offer.tariff_rate > 0:
-                        customs = fill_qty * price * offer.tariff_rate / (
-                            1.0 + offer.tariff_rate
-                        )
-                        self.tariff_revenue[resource] = (
-                            self.tariff_revenue.get(resource, 0.0) + customs
-                        )
+                    # A foreign merchant sold it: the rest of the price leaves the city.
+                    ledger.outside(ledger.EXTERIOR, -(revenue - tax - customs), "imports sold by foreign merchants")
 
                 offer.quantity     -= fill_qty
                 town.tax_collected += tax
@@ -953,6 +969,7 @@ class Market:
                         self.last_price[resource] = price_x_vol / volume_sum
                     remaining   -= draw
                     total_spent += draw * price_e   # count against budget
+                    ledger.outside(ledger.CAMPO, -draw * price_e, "reserve stock bought by households")
                     records.append(TradeRecord(
                         turn     = turn,
                         resource = resource,

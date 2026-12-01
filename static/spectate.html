@@ -56,7 +56,6 @@
   .card .voice { margin: 5px 0 4px; font-size: 15px; line-height: 1.3; color: var(--ink); }
   .card .plan { font-size: 11.5px; color: var(--dim); line-height: 1.3; }
   .card .plan b { color: var(--warn); font-weight: 700; }
-  .card .order { margin-top: 3px; } .card .order.ok { color: var(--good); } .card .order.no { color: var(--bad); }
   .card.triunfante { border-left-color: var(--gold); } .card.contento { border-left-color: var(--good); }
   .card.calculador { border-left-color: #7fb4ff; }     .card.preocupado { border-left-color: var(--warn); }
   .card.furioso { border-left-color: var(--bad); }     .card.desesperado { border-left-color: #b085ff; }
@@ -388,11 +387,9 @@ function addCard(t) {
   el.className = 'card ' + t.mood;
   el.innerHTML = '<div class="head"><span class="name">' + esc(t.name) + '</span><span>' +
     esc(t.mood) + ' · T' + t.turn + '</span></div><div class="voice">«' + esc(t.voice) + '»</div>' +
-    '<div class="plan"><b>Plan:</b> ' + esc(t.plan) + '</div>' +
-    (t.action_result ? '<div class="plan order ' + (t.action_applied ? 'ok' : 'no') + '">' +
-      (t.action_applied ? '⚑ Orden: ' : '✗ Orden rechazada: ') + esc(t.action_result) + '</div>' : '');
+    '<div class="plan"><b>Plan:</b> ' + esc(t.plan) + '</div>';
   feed.prepend(el);
-  while (feed.children.length > 6) feed.lastChild.remove();
+  while (feed.children.length > 7) feed.lastChild.remove();
 }
 
 /* ───────────────────────── drawing ───────────────────────── */
@@ -440,7 +437,7 @@ function drawShip(col, row, t, big) {
   ctx.fillStyle = '#b3202a'; ctx.fillRect(x + u * 4.5, y - u * 4, u * 2, u);
 }
 function drawShips(t) {
-  const docked = state && state.fleets ? Math.max(1, Math.min(3, state.fleets.docked)) : 1;   // one ship always rides at anchor
+  const docked = state && state.fleets ? Math.min(3, state.fleets.docked) : 0;
   const slots = [[3, 37, true], [5, 41, false], [3, 44, false]];
   for (let i = 0; i < docked; i++) drawShip(slots[i][0], slots[i][1], t, slots[i][2]);
 }

@@ -54,6 +54,7 @@ if _HERE not in sys.path:
     sys.path.insert(0, _HERE)
 
 import config
+import ledger
 from resources import (
     BASE_PRICES, RECIPES,
     TEXTILES_CHAIN, SPIRITS_CHAIN, TOBACCO_CHAIN, CACAO_CHAIN,
@@ -316,6 +317,8 @@ class SimEngine:
         self.n_merchants  = n_merchants
         # F3.1 — fleet registry; synced each turn after Phase C merchant decisions.
         self.fleet_manager = FleetManager()
+        self.ledger = ledger.Ledger()   # named money flows (ledger.py)
+        ledger.use(self.ledger)
 
         # Track city tier for transition events
         self._last_city_tier: int = self.town.city_tier
@@ -751,6 +754,15 @@ class SimEngine:
 
         return pb
 
+    def money_stock(self) -> float:
+        """All PoE inside the city: houses, player, treasury, housing fund,
+        household pools and pay not yet credited to households."""
+        return (sum(a.gold for a in self.agents)
+                + (self.player.gold if self.player is not None else 0.0)
+                + self.governor.treasury + self.governor.housing_build_fund
+                + sum(self.town.strata_gold.values())
+                + sum(self.ledger.pending.values()))
+
     def get_log(self) -> List[dict]:
         """Return the current simulation log."""
         return self.log
@@ -790,6 +802,7 @@ class SimEngine:
                 ),
             }
         self.governor.treasury -= total_cost
+        ledger.outside(ledger.EXTERIOR, -total_cost, "governor import")
         self.market.post_import_sell_order(-1, good, quantity, cost_per_unit, tariff)
         return {
             "ok":                True,
@@ -834,24 +847,18 @@ class SimEngine:
             tariff     = imp["tariff_rate"]
             importer   = agent_by_id.get(imp["importer_id"])
 
-            # Post import sell order — market/town/governor handle the rest
-            self.market.post_import_sell_order(-1, good, qty, sell_price, tariff)
-
-            # Credit the importing Casa: FOB × IMPORT_MARKUP × qty (net of tariff)
-            # = sell_price / (1+tariff) × qty
-            net_revenue = (sell_price / (1.0 + tariff)) * qty if (1.0 + tariff) > 0 else 0.0
+            # Consigned to the importer: paid when households buy (market.py);
+            # unsold units go to the importer's stockroom.
             if importer is not None and not getattr(importer, "bankrupt", False):
-                importer.gold += net_revenue
-                importer.revenue_this_turn = (
-                    getattr(importer, "revenue_this_turn", 0.0) + net_revenue
-                )
+                self.market.post_import_sell_order(importer.id, good, qty, sell_price, tariff)
                 importer_name = importer.name
             else:
+                self.market.post_import_sell_order(-1, good, qty, sell_price, tariff)
                 importer_name = "desconocido"
 
             msgs.append(
                 f"Importación llegada: {qty:.0f}×{good} al mercado "
-                f"({importer_name} recibió {net_revenue:.1f} PoE neto)."
+                f"(consignada a {importer_name})."
             )
 
         self._pending_imports = still_pending
@@ -946,6 +953,7 @@ class SimEngine:
             # Deduct upfront procurement cost from importer
             upfront = cost_per_unit * qty
             importer.gold -= upfront
+            ledger.outside(ledger.EXTERIOR, -upfront, "imports")
 
             # Queue pending import
             self._pending_imports.append({
@@ -1038,6 +1046,7 @@ class SimEngine:
                 sell_price = fob * config.IMPORT_MARKUP_FACTOR * (1.0 + tariff)
 
                 bcasa.gold -= upfront
+                ledger.outside(ledger.EXTERIOR, -upfront, "imports")
 
                 self.bodega_import_queue.append({
                     "good":             good,
@@ -1128,6 +1137,7 @@ class SimEngine:
             base_cost  = fob * config.MERCHANT_IMPORT_COST_FACTOR
             commission = base_cost * (config.MERCHANT_CHARTER_FEE_MULT - 1.0) * entry["qty"]
             matched_merchant.gold              += commission
+            ledger.outside(ledger.EXTERIOR, commission, "imports")   # the fee stays with the local carrier
             matched_merchant.revenue_this_turn += commission
 
             # Build return shipment
@@ -1208,6 +1218,7 @@ class SimEngine:
                             and agent.gold >= config.MERCHANT_INVEST_THRESHOLD
                                               + config.MERCHANT_CREW_UPGRADE_COST):
                         agent.gold           -= config.MERCHANT_CREW_UPGRADE_COST
+                        ledger.household(config.PAY_STRATUM["crew"], config.MERCHANT_CREW_UPGRADE_COST, "crew hire")
                         agent.cost_this_turn += config.MERCHANT_CREW_UPGRADE_COST
                         agent.crew_size       = crew + 1
                         msgs.append(
@@ -1442,6 +1453,7 @@ class SimEngine:
             subsidy_paid = min(SUBSIDY, self.governor.treasury)
             self.governor.treasury -= subsidy_paid
             agent.gold += subsidy_paid
+            ledger.outside(ledger.EXTERIOR, CAPITAL, "new investor capital")
 
             self._respawn_cooldowns[chain_name] = turn
             turn_log["events"].append({
@@ -1642,7 +1654,10 @@ class SimEngine:
         """
         self.turn += 1
         t = self.turn
-
+        ledger.use(self.ledger)
+        self.ledger.begin_turn()
+        _money_before = self.money_stock()
+        _gold_at_start = {a.id: a.gold for a in self.agents}
         turn_log: dict = {
             "turn":           t,
             "events":         [],
@@ -1725,10 +1740,12 @@ class SimEngine:
             })
             # Apply one-time penalties (price shocks, gold fines)
             # Governor guards spending moderates crime-related penalties.
+            _gold_pre = sum(a.gold for a in self.agents)
             penalty_log = apply_penalties(
                 new_event, self.market, self.agents, self.rng,
                 governor=self.governor,
             )
+            ledger.outside(ledger.EXTERIOR, sum(a.gold for a in self.agents) - _gold_pre, "event losses")
             for pl in penalty_log:
                 turn_log["events"].append({"name": "PENALTY", "description": pl})
 
@@ -1995,12 +2012,8 @@ class SimEngine:
                         tariff_,
                     )
 
-                    # Credit consignee (bodega owner) their revenue
+                    # The consignee is paid as the cargo sells (market.py).
                     net_rev = ret_ship.quantity * sell_p / max(1.0, 1.0 + tariff_)
-                    consignee = _agents_by_id_c.get(ret_ship.consignee_id)
-                    if consignee and not getattr(consignee, "bankrupt", False):
-                        consignee.gold             += net_rev
-                        consignee.revenue_this_turn += net_rev
 
                     turn_log["events"].append({
                         "name": "IMPORT",
@@ -2008,7 +2021,7 @@ class SimEngine:
                             f"Retorno flete: {agent.name} entregó "
                             f"{ret_ship.quantity:.1f}×{ret_ship.resource} "
                             f"para {ret_ship.consignee_name} "
-                            f"→ {net_rev:.1f} PoE crédito."
+                            f"(valor {net_rev:.1f} PoE, a la venta)."
                         ),
                     })
 
@@ -2047,7 +2060,9 @@ class SimEngine:
                 # Debit treasury_cost (ransom) from Governor treasury
                 t_cost = attack.get("treasury_cost", 0.0)
                 if t_cost > 0.0:
-                    self.governor.treasury = max(0.0, self.governor.treasury - t_cost)
+                    t_cost = min(t_cost, self.governor.treasury)
+                    self.governor.treasury -= t_cost
+                    ledger.outside(ledger.EXTERIOR, -t_cost, "pirate ransom")
 
         # ── Phase D: Import ordering ────────────────────────────────────
         # D1: Demand-driven imports — trade Casas order when local price
@@ -2280,11 +2295,13 @@ class SimEngine:
                 bod.owner.gold           -= dock_wage
                 bod.owner.cost_this_turn += dock_wage
                 _bodega_dock_wages       += dock_wage
+                ledger.household(config.PAY_STRATUM["dock_wages"], dock_wage, "wages")
             elif bod.owner.gold > 0:
                 partial = bod.owner.gold
                 bod.owner.cost_this_turn += partial
                 bod.owner.gold            = 0.0
                 _bodega_dock_wages       += partial
+                ledger.household(config.PAY_STRATUM["dock_wages"], partial, "wages")
                 dock_wage = partial
 
             # ── Escribanos wages (middle strata income) ──────────────────
@@ -2293,11 +2310,13 @@ class SimEngine:
                 bod.owner.gold           -= clerk_wage
                 bod.owner.cost_this_turn += clerk_wage
                 _bodega_clerk_wages      += clerk_wage
+                ledger.household(config.PAY_STRATUM["clerk_wages"], clerk_wage, "wages")
             elif bod.owner.gold > 0:
                 partial = bod.owner.gold
                 bod.owner.cost_this_turn += partial
                 bod.owner.gold            = 0.0
                 _bodega_clerk_wages      += partial
+                ledger.household(config.PAY_STRATUM["clerk_wages"], partial, "wages")
                 clerk_wage = partial
 
             bod.labour_cost = round(dock_wage + clerk_wage, 2)
@@ -2331,10 +2350,24 @@ class SimEngine:
             getattr(self.governor, "guards_spend",  0.0)
             + getattr(self.governor, "patrols_spend", 0.0)
         )
+        # Owner households draw their share of each profitable house's profit
+        # from that house (it used to be credited without being debited).
+        for _a in solvent_agents:
+            # Profit = gold actually gained this turn (input purchases are not
+            # in cost_this_turn, so revenue − cost would overstate it).
+            _profit = _a.gold - _gold_at_start.get(_a.id, _a.gold)
+            if _profit > 0:
+                _draw = min(_profit * config.AGENT_PROFIT_HIGH_FRAC, max(0.0, _a.gold))
+                _a.gold -= _draw
+                ledger.household("high", _draw, "house profits")
+        _employed = (
+            sum(getattr(a, "workers", 0) for a in solvent_agents)
+            + sum(getattr(b, "dock_workers", 0) + getattr(b, "clerk_count", 0)
+                  for b in self.bodegas if not b.bankrupt)
+        )
         _strata_overflow = self.town.allocate_strata_income(
-            wages_paid     = _wages_paid,
-            agent_profits  = _agent_profits,
-            military_spend = _military_spend,
+            employed = float(_employed),
+            paid     = self.ledger.take_pending(),
         )
         # ── Stratum overflow → governor treasury (Reform: saldo reinvestment) ─
         # Excess savings above each stratum's cap are recirculated as productive
@@ -2538,6 +2571,12 @@ class SimEngine:
             }
             for qe in self.bodega_import_queue
         ]
+
+        # Named flows this turn; `unexplained` is money that moved without a name.
+        turn_log["flows"] = self.ledger.snapshot()
+        turn_log["flows"]["money_stock"] = round(self.money_stock(), 2)
+        turn_log["flows"]["unexplained"] = round(
+            self.money_stock() - _money_before - self.ledger.net_outside, 2)
 
         self.log.append(turn_log)
 

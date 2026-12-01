@@ -20,9 +20,10 @@ v5 changes (Phase A — strata & happiness):
 
 from __future__ import annotations
 
-from typing import Dict, List, TYPE_CHECKING
+from typing import Dict, List, Optional, TYPE_CHECKING
 
 import config
+import ledger
 from resources import RESOURCES, BASE_PRICES, RETAIL_GOODS
 
 if TYPE_CHECKING:
@@ -209,9 +210,11 @@ class Town:
 
     def allocate_strata_income(
         self,
-        wages_paid:     float,
-        agent_profits:  float,
-        military_spend: float,
+        wages_paid:     float = 0.0,
+        agent_profits:  float = 0.0,
+        military_spend: float = 0.0,
+        employed:       Optional[float] = None,
+        paid:           Optional[Dict[str, float]] = None,
     ) -> float:
         """
         Credit each stratum's gold pool with income earned this turn.
@@ -228,7 +231,12 @@ class Town:
           High   ← agent_profits × AGENT_PROFIT_HIGH_FRAC
                    + CROWN_ENDOWMENT_HIGH
         """
-        employed    = wages_paid / max(config.WORKER_UPKEEP, 0.01)
+        # New path (ledger.py): `paid` holds what each stratum was actually paid
+        # this turn (wages, storage, soldiers' pay, house profits ...) and
+        # `employed` is a head-count. Subsistence comes from CAMPO and the
+        # endowment from CORONA: both are money entering the city.
+        if employed is None:
+            employed = wages_paid / max(config.WORKER_UPKEEP, 0.01)
         employable  = int(self.population * config.LABOUR_FRACTION)
         unemployed  = max(0.0, float(employable) - employed)
 
@@ -259,11 +267,13 @@ class Town:
             "sugar_cane": round(sugarcane_prod, 2),
         }
 
-        poor_income   = wages_paid + config.CROWN_ENDOWMENT_POOR + subsistence_poe
-        middle_income = (military_spend * config.MILITARY_PAY_MIDDLE_FRAC
-                         + config.CROWN_ENDOWMENT_MIDDLE)
-        high_income   = (max(0.0, agent_profits) * config.AGENT_PROFIT_HIGH_FRAC
-                         + config.CROWN_ENDOWMENT_HIGH)
+        paid = paid or {}
+        poor_income   = paid.get("poor", 0.0)   + config.CROWN_ENDOWMENT_POOR + subsistence_poe
+        middle_income = paid.get("middle", 0.0) + config.CROWN_ENDOWMENT_MIDDLE
+        high_income   = paid.get("high", 0.0)   + config.CROWN_ENDOWMENT_HIGH
+        ledger.outside(ledger.CAMPO, subsistence_poe, "subsistence income")
+        ledger.outside(ledger.CORONA, config.CROWN_ENDOWMENT_POOR + config.CROWN_ENDOWMENT_MIDDLE
+                       + config.CROWN_ENDOWMENT_HIGH, "crown endowment")
 
         self.strata_income_this_turn = {
             "poor":   round(poor_income,   2),
@@ -282,14 +292,13 @@ class Town:
             ("middle", middle_income),
             ("high",   high_income),
         ):
-            uncapped = self.strata_gold[stratum] + income
-            self.strata_gold[stratum] = round(min(uncapped, caps[stratum]), 2)
+            # No cap: what a stratum earns stays with it (see config note).
+            self.strata_gold[stratum] = self.strata_gold[stratum] + income
             # ── Stratum overflow → governor treasury ─────────────────────
             # Excess savings above the cap represent surplus capital that
             # cannot be absorbed by the stratum's consumption.  Rather than
             # discarding it, we return it to the engine so the governor can
             # recirculate it as production subsidies, loans, or investment.
-            overflow_total += max(0.0, uncapped - caps[stratum])
 
         # ── Stratum promotion ────────────────────────────────────────────────
         # Each turn, check if a stratum's savings pool is nearly full (≥ fullness

@@ -402,6 +402,8 @@ class Casa(Agent):
         base["agent_type"]   = "casa"
         base["licenses"]     = sorted(self.licenses)
         base["n_buildings"]  = len(self.buildings)
+        from resources import house_era as _house_era
+        base["era_from"]     = _house_era(self.name, [getattr(b, "chain", None) for b in self.buildings])
         base["workers"]      = self.workers       # aggregate
         base["buildings"]    = [b.snapshot() for b in self.buildings]
         # Override worker_cap: max across buildings
