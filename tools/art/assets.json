@@ -1,0 +1,21 @@
+{
+  "about": "One entry per generated sheet. A sheet is one SJinn image holding several objects on a flat magenta background; art.py pack slices it. 'cells' are listed left to right, top to bottom. w_tiles is how many 32 px map tiles wide the object is drawn in the game. To change a result, change the spec here and re-emit; never hand-edit a request.",
+  "sheets": {
+    "buildings-town": {
+      "what": "buildings",
+      "cols": 4,
+      "rows": 2,
+      "each": "Each building is complete and free-standing, seen from the front: the whole roof and the whole front wall down to its base are visible.",
+      "cells": [
+        { "id": "casa_alta",     "w_tiles": 4, "desc": "a two-storey whitewashed town house with a terracotta tile roof, a wooden balcony across the upper floor and a dark wooden door" },
+        { "id": "casa_baja",     "w_tiles": 3, "desc": "a one-storey ochre town house with a terracotta tile roof, a blue door and two shuttered windows" },
+        { "id": "taller",        "w_tiles": 4, "desc": "an artisan workshop with cream walls, a terracotta roof and a wide open front showing a workbench and tools inside" },
+        { "id": "panaderia",     "w_tiles": 3, "desc": "a small bakery with white walls, a terracotta roof, a brick oven chimney on one side and a basket of loaves by the door" },
+        { "id": "molino",        "w_tiles": 4, "desc": "a stone mill house with a terracotta roof and a large wooden mill wheel fixed to its side wall" },
+        { "id": "taberna",       "w_tiles": 4, "desc": "a tavern with ochre walls, a terracotta roof, a wide doorway and three wooden barrels stacked beside the door" },
+        { "id": "aduana",        "w_tiles": 5, "desc": "a customs house: a wide two-storey stone building with a row of four round arches on the ground floor and a terracotta roof" },
+        { "id": "puestos",       "w_tiles": 4, "desc": "three small wooden market stalls side by side, with striped red-and-yellow, blue-and-white and green-and-white awnings, heaped with fruit and cloth" }
+      ]
+    }
+  }
+}

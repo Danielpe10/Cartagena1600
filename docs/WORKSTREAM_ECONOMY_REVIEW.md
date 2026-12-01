@@ -186,3 +186,4 @@ _(empty — add here when A needs something changed in B's files)_
 ## 10. Log
 
 - 2026-12-01 — Brief written. Baseline measurements and experiments A–C recorded above. No economy code changed.
+- 2026-12-01 (session 2) — `tools/econ_ledger.py` added (call-site money ledger, no sim changes). Findings, corrected flow table, bug list B1-B9, fix experiments and the period check are in `docs/ECON_REVIEW_FINDINGS_2026-12-01.md`. The §2 flow table above is incomplete: see that file §2. No economy code changed; nothing committed.
