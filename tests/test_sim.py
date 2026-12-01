@@ -1,0 +1,71 @@
+"""Safety net for the simulation (Workstream A, Phase 1). Run:  python -m pytest tests -q"""
+import os, sys
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import pytest
+from engine import SimEngine
+
+TURN_LOG_KEYS = {"turn", "events", "agent_actions", "trades", "market", "town",
+                 "governor", "agents", "world", "fleets"}
+AGENT_KEYS = {"archetype", "agent_type", "gold", "true_cash_flow", "inventory",
+              "sold_last_turn", "stm", "buildings"}
+
+
+def _run(seed, turns):
+    e = SimEngine(seed=seed, verbose=False)
+    for _ in range(turns):
+        e.run_turn()
+    return e
+
+
+def _fingerprint(e):
+    return (round(sum(a.gold for a in e.agents), 4), round(e.governor.treasury, 4),
+            sum(a.bankrupt for a in e.agents),
+            tuple(round(p, 4) for p in e.log[-1]["market"].values()))
+
+
+def test_same_seed_same_run():
+    assert _fingerprint(_run(1700, 30)) == _fingerprint(_run(1700, 30))
+
+
+@pytest.mark.parametrize("seed", [1700, 1701, 1702])
+def test_smoke_60_turns(seed):
+    e = _run(seed, 60)
+    assert len(e.log) == 60
+
+
+def test_turn_log_contract():
+    log = _run(1700, 3).log[-1]
+    assert TURN_LOG_KEYS <= set(log)
+    assert all(isinstance(v, float) for v in log["market"].values())
+    casa = next(a for a in log["agents"] if a.get("buildings"))
+    assert AGENT_KEYS <= set(casa)
+
+
+def test_market_clearing_does_not_conjure_goods():
+    """Units held by houses plus the town reserve may only fall during clearing
+    (households consume). Before Dec 2026 merchants received export cargo that
+    no seller gave up."""
+    e = SimEngine(seed=1700, verbose=False)
+    real_clear = e.market.clear
+    worst = [0.0]
+
+    def units():
+        return (sum(q for a in e.agents for q in a.inventory.values())
+                + sum(e.town.endowment.values()))
+
+    def clear(*args, **kw):
+        before = units()
+        out = real_clear(*args, **kw)
+        worst[0] = max(worst[0], units() - before)
+        return out
+
+    e.market.clear = clear
+    for _ in range(20):
+        e.run_turn()
+    assert worst[0] < 0.5
+
+
+def test_buildings_report_production():
+    e = _run(1700, 5)
+    made = [b["production_this_turn"] for a in e.log[-1]["agents"] for b in a.get("buildings", [])]
+    assert any(made), "every building snapshot has empty production_this_turn"

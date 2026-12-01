@@ -503,6 +503,39 @@ class Market:
                     cost = fill * price * (1.0 + tax_rate)
                 if fill < 0.5:
                     continue
+                # Settle against real sell orders, cheapest first: the seller is
+                # paid and gives up the goods. Import consignments are skipped.
+                _sellers = dict(agent_by_id)
+                _sellers.update(getattr(self, "_player_registry", {}))
+                wanted, fill = fill, 0.0
+                for _offer in sorted(
+                    (o for o in self.sell_orders
+                     if o.resource == resource and o.quantity > 0
+                     and not getattr(o, "is_import", False)),
+                    key=lambda o: o.ask_price,
+                ):
+                    _seller = _sellers.get(_offer.agent_id)
+                    if _seller is None or _seller is agent:
+                        continue
+                    _inv = getattr(_seller, "inventory", {})
+                    _qty = min(wanted - fill, _offer.quantity, _inv.get(resource, 0.0))
+                    if _qty <= 0:
+                        continue
+                    _seller.gold    += _qty * price
+                    _inv[resource]   = _inv.get(resource, 0.0) - _qty
+                    _offer.quantity -= _qty
+                    if hasattr(_seller, "revenue_this_turn"):
+                        _seller.revenue_this_turn += _qty * price
+                    if hasattr(_seller, "sold_last_turn"):
+                        _seller.sold_last_turn[resource] = (
+                            _seller.sold_last_turn.get(resource, 0.0) + _qty
+                        )
+                    fill += _qty
+                    if fill >= wanted - 1e-9:
+                        break
+                if fill <= 0:
+                    continue
+                cost = fill * price * (1.0 + tax_rate)
                 tax = fill * price * tax_rate
                 agent.gold          -= cost                                        # type: ignore
                 agent.cost_this_turn += cost                                       # type: ignore
@@ -737,7 +770,7 @@ class Market:
                     if inv is not None:
                         inv[resource] = inv.get(resource, 0.0) + fill_qty
 
-                    seller.gold                    += cost - tax
+                    seller.gold                    += cost   # buyer pays the alcabala, once
                     s_inv = getattr(seller, "inventory", {})
                     s_inv[resource]                 = max(
                         0.0,
@@ -869,6 +902,7 @@ class Market:
                             self.tariff_revenue.get(resource, 0.0) + customs
                         )
 
+                offer.quantity     -= fill_qty
                 town.tax_collected += tax
                 volume_sum         += fill_qty
                 price_x_vol        += fill_qty * price

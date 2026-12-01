@@ -7,15 +7,51 @@
       "rows": 2,
       "each": "Each building is complete and free-standing, seen from the front: the whole roof and the whole front wall down to its base are visible.",
       "cells": [
-        { "id": "casa_alta",     "w_tiles": 4, "desc": "a two-storey whitewashed town house with a terracotta tile roof, a wooden balcony across the upper floor and a dark wooden door" },
-        { "id": "casa_baja",     "w_tiles": 3, "desc": "a one-storey ochre town house with a terracotta tile roof, a blue door and two shuttered windows" },
-        { "id": "taller",        "w_tiles": 4, "desc": "an artisan workshop with cream walls, a terracotta roof and a wide open front showing a workbench and tools inside" },
-        { "id": "panaderia",     "w_tiles": 3, "desc": "a small bakery with white walls, a terracotta roof, a brick oven chimney on one side and a basket of loaves by the door" },
-        { "id": "molino",        "w_tiles": 4, "desc": "a stone mill house with a terracotta roof and a large wooden mill wheel fixed to its side wall" },
-        { "id": "taberna",       "w_tiles": 4, "desc": "a tavern with ochre walls, a terracotta roof, a wide doorway and three wooden barrels stacked beside the door" },
-        { "id": "aduana",        "w_tiles": 5, "desc": "a customs house: a wide two-storey stone building with a row of four round arches on the ground floor and a terracotta roof" },
-        { "id": "puestos",       "w_tiles": 4, "desc": "three small wooden market stalls side by side, with striped red-and-yellow, blue-and-white and green-and-white awnings, heaped with fruit and cloth" }
-      ]
+        {
+          "id": "casa_alta",
+          "w_tiles": 4,
+          "desc": "a two-storey whitewashed town house with a terracotta tile roof, a wooden balcony across the upper floor and a dark wooden door"
+        },
+        {
+          "id": "casa_baja",
+          "w_tiles": 3,
+          "desc": "a one-storey ochre town house with a terracotta tile roof, a blue door and two shuttered windows"
+        },
+        {
+          "id": "taller",
+          "w_tiles": 4,
+          "desc": "an artisan workshop with cream walls, a terracotta roof and a wide open front showing a workbench and tools inside"
+        },
+        {
+          "id": "panaderia",
+          "w_tiles": 3,
+          "desc": "a small bakery with white walls, a terracotta roof, a brick oven chimney on one side and a basket of loaves by the door"
+        },
+        {
+          "id": "molino",
+          "w_tiles": 4,
+          "desc": "a stone mill house with a terracotta roof and a large wooden mill wheel fixed to its side wall"
+        },
+        {
+          "id": "taberna",
+          "w_tiles": 4,
+          "desc": "a tavern with ochre walls, a terracotta roof, a wide doorway and three wooden barrels stacked beside the door"
+        },
+        {
+          "id": "aduana",
+          "w_tiles": 5,
+          "desc": "a customs house: a wide two-storey stone building with a row of four round arches on the ground floor and a terracotta roof"
+        },
+        {
+          "id": "puestos",
+          "w_tiles": 4,
+          "desc": "three small wooden market stalls side by side, with striped red-and-yellow, blue-and-white and green-and-white awnings, heaped with fruit and cloth"
+        }
+      ],
+      "task": "b00e3e0b-e9a3-49a0-8a90-de567bb8513d",
+      "url": "https://edit.comfyonline.app/result/32dcf83c-2f20-4fcc-ad02-e68d0b8d25b2.jpg",
+      "approved": null,
+      "recorded": "2026-12-01"
     }
   }
 }

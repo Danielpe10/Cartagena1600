@@ -731,6 +731,9 @@ class Governor:
             bread_add = min(food_budget * 0.4 / max(0.01, bread_price), 12.0)
             town.endowment['grain'] = town.endowment.get('grain', 0.0) + grain_add
             town.endowment['bread'] = town.endowment.get('bread', 0.0) + bread_add
+            # Charge what the food cost. The quantities above are capped, so the
+            # full budget used to buy at most ~200 PoE of food for up to 800 PoE.
+            food_budget = min(food_budget, grain_add * grain_price + bread_add * bread_price)
             self.treasury = max(0.0, self.treasury - food_budget)
             actions.append(
                 f"Subsidio alimentario (estímulo): "

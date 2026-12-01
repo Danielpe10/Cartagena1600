@@ -94,3 +94,76 @@ The demand model (wage-earning households in three strata driving sales) describ
 3. What the treasury does with a surplus: spend into the city, or remit to Spain with the fleet.
 4. What a turn is. Loan comments imply a week; population growth of 2%/turn then means the city doubles in under a year.
 5. Whether the idle-gold levy stays.
+
+---
+
+# Session 3 (2026-12-01) — decisions and first fixes
+
+## Decisions (Daniel)
+
+| # | Question | Decision |
+|---|---|---|
+| 1 | Era | Era-tagged content; scenarios pick an era. |
+| 2 | Economy | Open, with named outside flows. The "total money ±10%" target is replaced by: every outside flow is named, and unexplained movement is 0. |
+| 3 | Treasury surplus | Left as is for now. |
+| 4 | What a turn is | Undecided. Keep the code time-agnostic: no new constant or comment may assume a week, month or year. |
+| 5 | Idle-gold levy | Open. Constants moved to `config.py` (`IDLE_GOLD_LEVY_*`), values unchanged. |
+
+## Applied (pure bugs, working tree, not committed)
+
+| Bug | File | Change |
+|---|---|---|
+| B1 | `market.py` Stage 2.5 | Merchants buy export cargo from real sell orders; the seller is paid and gives up the goods. |
+| B2 | `market.py` consumer fill | A filled sell order is reduced by the quantity sold. |
+| B3 | `governor.py` | Stimulus food charges the cost of the food added, not 10% of the treasury. |
+| B4 | `market.py` B2B settle | Alcabala charged once (seller receives the full price). |
+| B5 | `engine.py` | Agent shuffle and disease rolls use `self.rng`. Same seed, same run. |
+| B7 | `agents/casa.py` | Building `production_this_turn` survives to the snapshot; cleared at the start of the next `decide_turn`. |
+
+Not applied: B6 (wages by head-count), B8 (pooled household budget), B9 (`server.py` removal) — B6 and B8 belong with the outside-flow work; B9 needs file deletion.
+
+`tests/test_sim.py`: 7 tests, ~9 s. Determinism, 60-turn smoke on three seeds, turn-log contract, no goods conjured in clearing, buildings report production. Three of them fail on the pre-fix code.
+
+## New baseline (100 turns, bug fixes only)
+
+| Seed | Bankrupt (was) | Workers (was) | Happiness | Town spend/turn @100 | Treasury @100 |
+|---|---|---|---|---|---|
+| 1700 | 13 (21) | 259 (159) | 0.42 | 1,046 | 53,162 |
+| 1701 | 16 (24) | 199 (148) | 0.51 | 1,045 | 57,412 |
+| 1702 | 14 (22) | 229 (144) | 0.48 | 929 | 51,999 |
+
+Household spending is still pinned near 1,000-1,300 PoE/turn by the savings caps, and the treasury now accumulates instead of burning.
+
+## Proposal A — outside flows (needs sign-off before code)
+
+A `ledger.pay(src, dst, amount, label)` used for every transfer, with three accounts that are not houses:
+
+| Account | Money in to the city | Money out of the city |
+|---|---|---|
+| `EXTERIOR` (foreign ports) | Export sales | Import purchases by houses and households |
+| `CORONA` (Spain) | Garrison/endowment payments to strata | (remittance of treasury surplus — decision 3, parked) |
+| `CAMPO` (hinterland and informal economy) | — | Purchases from the town reserve (`ENDOWMENT`/`STOCK`), subsistence income |
+
+Inside the city, to be confirmed line by line:
+
+| Today | Proposed recipient |
+|---|---|
+| Governor guards, patrols, escort | middle stratum (soldiers) |
+| Governor sanitation, housing works | poor stratum (labourers) |
+| Storage costs, building overheads | poor stratum (porters, watchmen) |
+| Wages | actual gold paid; mill and workshop wages to middle |
+| Elite 25% profit share | debited from the house that earned it |
+| Import resale | credited to the consignee when households buy, not when cargo is posted |
+| Savings caps | removed as a skim; overflow stays with the stratum |
+
+## Proposal B — era tags (needs sign-off before code)
+
+One field per good, building type and port: `era_from` (earliest scenario that includes it).
+
+| Tag | Goods | Ports and houses |
+|---|---|---|
+| `1600` | grain, flour, bread, livestock, cured_meat, sausages, fresh/salted/smoked fish, raw_cotton, cloth, clothing, sugar_cane, molasses, tobacco_leaf, cured_tobacco, cacao_beans, cacao_paste, chocolate, gold_dust, gold_bar, timber, brick, clay, fine_linen, wine_cask, paper_bundle, tools and iron_ingots as imports | Portobelo, Havana (fleet port), Maracaibo; Flemish, Genoese, Sevillian merchant houses |
+| `1650` | rum, gold_coin (mint), local iron working | Port Royal |
+| `1780` | cigars, raw_indigo, indigo_cake, indigo_dye, quinine_bark, dried_quina, quina_extract | free dispatch to Sevilla, Veracruz, Lima; "Compañía Real" houses; Havana as sugar market |
+
+Dates are from general knowledge and should be checked before they ship.

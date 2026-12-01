@@ -1122,6 +1122,14 @@ MERCHANT_INVEST_RATE:       float = 0.06     # donate 6% of surplus to housing f
 MERCHANT_CREW_UPGRADE_COST: float = 400.0    # PoE to hire +1 permanent crew member
 MERCHANT_MAX_CREW:          int   = 25       # cap on crew size
 
+# ── Idle-gold levy (was hard-coded in engine.run_turn) ─────────────────────
+# Each turn a house pays RATE × (gold − reserve_gold × MULT) to the treasury.
+# Measured Dec 2026, seed 1700: 23,522 PoE moved from houses to the treasury
+# in 30 turns — the largest single transfer in the economy. Values unchanged
+# from the engine literals; whether the levy stays is an open design decision.
+IDLE_GOLD_LEVY_RESERVE_MULT: float = 5.0   # levy applies above reserve × this
+IDLE_GOLD_LEVY_RATE:         float = 0.04  # fraction of the excess taken per turn
+
 # ---------------------------------------------------------------------------
 # F1.3 — MERCHANT FLEET ECONOMY
 # ---------------------------------------------------------------------------

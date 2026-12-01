@@ -140,7 +140,7 @@ Measured with `tools/econ_ledger.py` on seeds 1700, 1701, 1702, 200 turns, no pl
 
 | Target | Threshold |
 |---|---|
-| Total money, excluding named injections/drains | within ±10% of turn 1 |
+| Every flow in or out of the city is a named outside account (`EXTERIOR`, `CORONA`, `CAMPO`) | yes — open economy, decided 2026-12-01 |
 | `UNEXPLAINED` money movement | 0 |
 | Bankrupt houses at turn 100 | ≤ 5 of 56 |
 | Employment at turn 100 | ≥ 60% of building capacity |
@@ -187,3 +187,4 @@ _(empty — add here when A needs something changed in B's files)_
 
 - 2026-12-01 — Brief written. Baseline measurements and experiments A–C recorded above. No economy code changed.
 - 2026-12-01 (session 2) — `tools/econ_ledger.py` added (call-site money ledger, no sim changes). Findings, corrected flow table, bug list B1-B9, fix experiments and the period check are in `docs/ECON_REVIEW_FINDINGS_2026-12-01.md`. The §2 flow table above is incomplete: see that file §2. No economy code changed; nothing committed.
+- 2026-12-01 (session 3) — Decisions recorded: era-tagged content; open economy with named outside flows (money target in §5 changed accordingly); treasury surplus parked; turn length undecided, code stays time-agnostic; idle levy open. Bugs B1-B5 and B7 fixed in the working tree, `tests/test_sim.py` added (7 tests, ~9 s). New baseline and proposals A (outside flows) and B (era tags) are in the findings file, session 3. Not committed: an art session is committing on `main` in this same folder, so the `economy-review` branch needs its own worktree.

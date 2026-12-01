@@ -94,7 +94,8 @@ Starting point was El Cid's `cerebro_cid.py` v7 (`Games/el-cid-source/cerebro/`)
 - Python ≤3.11: no backslashes inside f-string `{}`.
 
 ## Open problems
-- **Balance — the glut is monetary, not a chain-ratio problem (measured Dec 2026, seed 1700):**
+- **Balance — read `docs/ECON_REVIEW_FINDINGS_2026-12-01.md` first; it supersedes the bullets below.** Bug fixes B1-B5/B7 are applied (exports now pay sellers, runs are deterministic per seed); `python tools/econ_ledger.py` and `python -m pytest tests -q` are the instruments. Decided: open economy with named outside flows, era-tagged content, turn length left time-agnostic.
+- **Balance, original diagnosis (measured Dec 2026, seed 1700, before the fixes):**
   - The city wants ~4,760 PoE of goods per turn at usual prices and can pay ~750.
   - Total money (firms + treasury + households) falls 75k → 42k in 30 turns; 21 of 56 houses are bankrupt by turn 100.
   - Wages are skimmed: `STRATA_SAVINGS_CAP_POOR = 400` while the wage bill is ~470/turn (1,770 at full employment); the excess goes to the treasury, so hiring never raises demand.

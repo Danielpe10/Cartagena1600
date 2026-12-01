@@ -254,6 +254,11 @@ class Casa(Agent):
         if self.bankrupt:
             return [f"{self.name}: BANKRUPT — no actions."]
 
+        # Start each turn with clean per-building production trackers (they are
+        # kept through end_turn_accounting so the turn snapshot can show them).
+        for b in self.buildings:
+            b.production_this_turn = {}
+
         peers = peers_by_type or {}
         logs:  List[str] = []
 
@@ -379,7 +384,9 @@ class Casa(Agent):
         for b in self.buildings:
             for good, qty in b.production_this_turn.items():
                 prod_aggregate[good] = prod_aggregate.get(good, 0.0) + qty
-            b.production_this_turn = {}   # reset per-building tracker
+        if self.bankrupt:
+            for b in self.buildings:
+                b.production_this_turn = {}
 
         # Call base class (which resets self.production_this_turn = {}),
         # then restore the aggregate so it survives until next turn's snapshot.

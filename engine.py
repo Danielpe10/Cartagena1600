@@ -1890,9 +1890,8 @@ class SimEngine:
         # because Stage 2.5 inside market.clear() purchases goods for merchants.
         # Shuffle agent order each turn so no agent always gets first pick
         # of raw materials — prevents systematic disadvantage for last agents
-        import random as _rnd
         shuffled_agents = list(self.agents)
-        _rnd.shuffle(shuffled_agents)
+        self.rng.shuffle(shuffled_agents)   # engine RNG: same seed, same run
         # Sync governor's current alcabala rate to market before clearing.
         # This ensures player slider changes (directives.tax_rate_override) take
         # effect immediately in the same turn they are applied.
@@ -2161,8 +2160,8 @@ class SimEngine:
                 })
         else:
             # No active outbreak: roll for new one when slums are dense
-            if _slum > config.SLUM_THRESHOLD_MED and random.random() < _disease_risk:
-                _dur = random.randint(
+            if _slum > config.SLUM_THRESHOLD_MED and self.rng.random() < _disease_risk:
+                _dur = self.rng.randint(
                     config.DISEASE_DURATION_MIN,
                     config.DISEASE_DURATION_MAX,
                 )
@@ -2432,8 +2431,8 @@ class SimEngine:
         # permanent gold pooling by wealthy Industriales while mimicking
         # real colonial reinvestment pressure (taxes on idle wealth, social
         # obligations, Church tithe, etc.).
-        _IDLE_MULT   = 5.0   # threshold: reserve × 5
-        _IDLE_RATE   = 0.04  # 4% of idle excess per turn
+        _IDLE_MULT   = config.IDLE_GOLD_LEVY_RESERVE_MULT
+        _IDLE_RATE   = config.IDLE_GOLD_LEVY_RATE
         for agent in self.agents:
             if agent.bankrupt:
                 continue
