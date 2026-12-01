@@ -393,7 +393,9 @@ def cmd_pack(sid):
         clipped = x0 == 0 or y0 == 0 or x1 == im.width or y1 == im.height
         m = fg[y0:y1, x0:x1].astype(np.float32)
         rgb = a[y0:y1, x0:x1].astype(np.float32) * m[..., None]       # premultiplied: no magenta bleeds in on downscale
-        tw = cell.get("px_w") or (cell["footprint"][0] + cell["footprint"][1]) * half   # px_w: things that are not a tile wide (people)
+        tw = cell.get("px_w") or (cell["footprint"][0] + cell["footprint"][1]) * half   # px_w: things that are not a tile wide
+        if cell.get("px_h"):                                           # px_h: people are sized by height, whatever they hold
+            tw = max(1, round(cell["px_h"] * (x1 - x0) / (y1 - y0)))
         th = max(1, round(tw * (y1 - y0) / (x1 - x0)))
         small_rgb = np.stack([np.asarray(Image.fromarray(rgb[..., k]).resize((tw, th), Image.BOX)) for k in range(3)], axis=2)
         small_a = np.asarray(Image.fromarray(m).resize((tw, th), Image.BOX))

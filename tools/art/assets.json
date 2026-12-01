@@ -690,7 +690,17 @@
           "desc": "a low flowering bush with red flowers"
         }
       ],
-      "history": "see props-1"
+      "history": "see props-1",
+      "task": "1b37454b-0c3b-40e7-ace4-d70be34ac822",
+      "url": "https://edit.comfyonline.app/result/db77683e-5e58-4a79-b81d-37522dbaba25.png",
+      "approved": null,
+      "recorded": "2026-12-01",
+      "made_with": [
+        2,
+        2,
+        "4:3",
+        "https://edit.comfyonline.app/ac683588-3078-4d19-9062-9b56650db2e8.png"
+      ]
     },
     "props-3": {
       "what": "small objects",
@@ -732,7 +742,17 @@
           "desc": "an iron street lantern on a wooden post"
         }
       ],
-      "history": "see props-1"
+      "history": "see props-1",
+      "task": "ed3ed1af-3c1d-480d-8544-7de220b2530f",
+      "url": "https://edit.comfyonline.app/result/6ccbf749-45f2-4bbc-beef-c28b9931fbf0.jpg",
+      "approved": null,
+      "recorded": "2026-12-01",
+      "made_with": [
+        2,
+        2,
+        "4:3",
+        "https://edit.comfyonline.app/ac683588-3078-4d19-9062-9b56650db2e8.png"
+      ]
     },
     "props-4": {
       "what": "small objects",
@@ -774,7 +794,17 @@
           "desc": "two bales of cotton tied with rope"
         }
       ],
-      "history": "see props-1"
+      "history": "see props-1",
+      "task": "2d8d4bda-5f5e-4fc4-9c6d-eb4d218664e1",
+      "url": "https://edit.comfyonline.app/result/d213df67-42bc-4a3a-afb1-e3e17957d01b.jpg",
+      "approved": null,
+      "recorded": "2026-12-01",
+      "made_with": [
+        2,
+        2,
+        "4:3",
+        "https://edit.comfyonline.app/ac683588-3078-4d19-9062-9b56650db2e8.png"
+      ]
     },
     "characters-front-1": {
       "what": "people",
@@ -789,8 +819,17 @@
             1,
             1
           ],
-          "px_w": 34,
+          "px_h": 40,
           "desc": "a wealthy landowner: wide-brimmed dark hat, cream doublet with a red sash, dark breeches, tall boots"
+        },
+        {
+          "id": "capataz",
+          "footprint": [
+            1,
+            1
+          ],
+          "px_h": 40,
+          "desc": "an overseer: tan feathered hat, beard, rust-red jacket, grey breeches, boots (returned unasked, kept)"
         },
         {
           "id": "campesino",
@@ -798,8 +837,17 @@
             1,
             1
           ],
-          "px_w": 34,
+          "px_h": 40,
           "desc": "a peasant farmer: broad straw hat, loose undyed shirt and trousers, bare feet, a hoe held upright"
+        },
+        {
+          "id": "tendero",
+          "footprint": [
+            1,
+            1
+          ],
+          "px_h": 40,
+          "desc": "a shopkeeper: dark soft hat, teal buttoned coat, green breeches (returned unasked, kept)"
         },
         {
           "id": "artesano",
@@ -807,8 +855,17 @@
             1,
             1
           ],
-          "px_w": 34,
+          "px_h": 40,
           "desc": "a craftsman: red cap, rolled sleeves, brown leather apron over a linen shirt"
+        },
+        {
+          "id": "jornalero",
+          "footprint": [
+            1,
+            1
+          ],
+          "px_h": 40,
+          "desc": "a day labourer: bare head, sleeveless brown jerkin, green trousers, bare feet (returned unasked, kept)"
         },
         {
           "id": "mercader",
@@ -816,7 +873,7 @@
             1,
             1
           ],
-          "px_w": 34,
+          "px_h": 40,
           "desc": "a merchant: dark felt hat, blue doublet with gold buttons, a ledger tucked under one arm"
         }
       ],
@@ -831,14 +888,15 @@
       ],
       "task": "19d3d318-ef16-4e01-9c7a-25069acba3d7",
       "url": "https://edit.comfyonline.app/result/d18ddc9f-997b-4807-970f-6b6eb067e75e.jpg",
-      "approved": null,
+      "approved": "2026-12-01",
       "recorded": "2026-12-01",
       "made_with": [
         2,
         2,
         "4:3",
         "https://edit.comfyonline.app/ac683588-3078-4d19-9062-9b56650db2e8.png"
-      ]
+      ],
+      "note": "Asked for four, the model returned seven clean figures in rows of 4 and 3. Daniel kept all seven (2026-12-01). People are sized by height (px_h), not width, so a hat brim or a hoe does not shrink the figure."
     },
     "characters-front-2": {
       "what": "people",
@@ -853,8 +911,8 @@
             1,
             1
           ],
-          "px_w": 34,
-          "desc": "a royal licence holder: black hat with a feather, purple velvet coat with gold trim, white ruff collar"
+          "desc": "a royal licence holder: black hat with a feather, purple velvet coat with gold trim, white ruff collar",
+          "px_h": 40
         },
         {
           "id": "contrabandista",
@@ -862,8 +920,8 @@
             1,
             1
           ],
-          "px_w": 34,
-          "desc": "a smuggler: red headscarf, grey open shirt, wide belt, short sea boots"
+          "desc": "a smuggler: red headscarf, grey open shirt, wide belt, short sea boots",
+          "px_h": 40
         },
         {
           "id": "gobernador",
@@ -871,8 +929,8 @@
             1,
             1
           ],
-          "px_w": 34,
-          "desc": "the governor: black hat with a white plume, crimson coat with gold braid, white stockings, a staff of office"
+          "desc": "the governor: black hat with a white plume, crimson coat with gold braid, white stockings, a staff of office",
+          "px_h": 40
         },
         {
           "id": "vecino",
@@ -880,11 +938,21 @@
             1,
             1
           ],
-          "px_w": 34,
-          "desc": "a townsman: bare head, plain grey-beige shirt and brown trousers, sandals"
+          "desc": "a townsman: bare head, plain grey-beige shirt and brown trousers, sandals",
+          "px_h": 40
         }
       ],
-      "history": "see characters-front-1"
+      "history": "see characters-front-1",
+      "task": "48c09a24-7529-44c9-bf58-7fafefea6212",
+      "url": "https://edit.comfyonline.app/result/d013ee7e-daa7-4bcd-a56c-80120f33ddf0.jpg",
+      "approved": null,
+      "recorded": "2026-12-01",
+      "made_with": [
+        2,
+        2,
+        "4:3",
+        "https://edit.comfyonline.app/ac683588-3078-4d19-9062-9b56650db2e8.png"
+      ]
     },
     "characters-front-3": {
       "what": "people",
@@ -899,8 +967,8 @@
             1,
             1
           ],
-          "px_w": 34,
-          "desc": "a garrison soldier: steel morion helmet, steel breastplate over a yellow and red tunic, a pike held upright"
+          "desc": "a garrison soldier: steel morion helmet, steel breastplate over a yellow and red tunic, a pike held upright",
+          "px_h": 40
         },
         {
           "id": "estibador",
@@ -908,8 +976,8 @@
             1,
             1
           ],
-          "px_w": 34,
-          "desc": "a dock worker: bare-chested, short canvas trousers, a sack carried on one shoulder"
+          "desc": "a dock worker: bare-chested, short canvas trousers, a sack carried on one shoulder",
+          "px_h": 40
         },
         {
           "id": "fraile",
@@ -917,8 +985,8 @@
             1,
             1
           ],
-          "px_w": 34,
-          "desc": "a friar: brown hooded habit with a rope belt, sandals, hands folded"
+          "desc": "a friar: brown hooded habit with a rope belt, sandals, hands folded",
+          "px_h": 40
         },
         {
           "id": "vendedora",
@@ -926,8 +994,8 @@
             1,
             1
           ],
-          "px_w": 34,
-          "desc": "a market woman: white blouse, long red skirt, a headwrap, a basket of fruit balanced on her head"
+          "desc": "a market woman: white blouse, long red skirt, a headwrap, a basket of fruit balanced on her head",
+          "px_h": 40
         }
       ],
       "history": "see characters-front-1"

@@ -196,6 +196,26 @@
       "at": "2026-12-01",
       "stage": "characters-front-1",
       "credits": 150
+    },
+    {
+      "at": "2026-12-01",
+      "stage": "props-2",
+      "credits": 150
+    },
+    {
+      "at": "2026-12-01",
+      "stage": "props-3",
+      "credits": 150
+    },
+    {
+      "at": "2026-12-01",
+      "stage": "props-4",
+      "credits": 150
+    },
+    {
+      "at": "2026-12-01",
+      "stage": "characters-front-2",
+      "credits": 150
     }
   ],
   "reference": {

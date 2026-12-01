@@ -5,6 +5,14 @@
   "visual_scale_note": "Every simulation tile is drawn as 2x2 picture tiles, so streets are two tiles wide. People walk on the picture grid.",
   "block_margin": 1,
   "block_margin_note": "Picture tiles left empty around the buildings of each block (a yard), so roofs do not hide the street behind.",
+  "lots": {
+    "gap": 1,
+    "alley": 1,
+    "row_depth": 3,
+    "front_row_max_height": 150,
+    "mirror": false
+  },
+  "lots_note": "How a block is built. Buildings stand in straight rows along the block's streets: 'gap' empty tiles between neighbours, 'alley' empty tiles between rows, rows at most 'row_depth' tiles deep. The row nearest the camera prefers sprites no taller than 'front_row_max_height' px so it hides less of the row behind. 'mirror' stays false: a mirrored building is lit from the wrong side.",
   "zone_sprites": {
     "INTERIOR": [
       "casa_alta",
@@ -111,10 +119,13 @@
   "landmarks": [
     "catedral",
     "palacio",
-    "aduana",
+    {
+      "sprite": "aduana",
+      "zone": "PUERTO"
+    },
     "casa_moneda"
   ],
-  "landmarks_note": "One of each, placed first on the largest blocks of the Plaza Mayor zone, in this order.",
+  "landmarks_note": "One of each, alone and centred on the street front of its own block: the Plaza Mayor's blocks first, then the nearest. An entry with a 'zone' goes to that zone's largest block instead (the customs house by the docks).",
   "field_buildings": [
     "hacienda",
     "granero",
@@ -161,5 +172,54 @@
       "r": 37
     }
   ],
-  "ships_note": "Moorings in simulation tile coordinates (the bay is columns 2-8, rows 36-45)."
+  "ships_note": "Moorings in simulation tile coordinates (the bay is columns 2-8, rows 36-45).",
+  "yard": [
+    "palma",
+    "arbusto",
+    "arbusto",
+    "pozo:12",
+    "ceiba:10"
+  ],
+  "yard_share": {
+    "INTERIOR": 0.07,
+    "PLAZA_MAYOR": 0.05,
+    "PUERTO": 0.03,
+    "BARRIO_ESCLAVO": 0.08
+  },
+  "yard_note": "Trees and wells on the unbuilt ground inside a block; share of free tiles that get one. Ids without approved art are skipped.",
+  "people": {
+    "hacendado": [
+      "hacendado"
+    ],
+    "campesino": [
+      "campesino"
+    ],
+    "artesano": [
+      "artesano"
+    ],
+    "mercader": [
+      "mercader"
+    ],
+    "monopolista": [
+      "monopolista",
+      "mercader"
+    ],
+    "contrabandista": [
+      "contrabandista",
+      "jornalero"
+    ],
+    "gobernador": [
+      "gobernador",
+      "hacendado"
+    ],
+    "vecino": [
+      "vecino",
+      "tendero",
+      "jornalero",
+      "capataz",
+      "artesano",
+      "campesino"
+    ]
+  },
+  "people_note": "Which person sprite each kind of actor wears. A list is tried in order for named actors (first id that has art wins); the anonymous crowd ('vecino') is spread over its whole list."
 }

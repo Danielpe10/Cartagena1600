@@ -599,6 +599,97 @@
       "sheet": "props-1",
       "kind": "small objects"
     },
+    "hacendado": {
+      "image": "buildings/hacendado.png",
+      "w": 18,
+      "h": 40,
+      "scale": 2,
+      "anchor_x": 9,
+      "footprint": [
+        1,
+        1
+      ],
+      "sheet": "characters-front-1",
+      "kind": "people"
+    },
+    "capataz": {
+      "image": "buildings/capataz.png",
+      "w": 19,
+      "h": 40,
+      "scale": 2,
+      "anchor_x": 10,
+      "footprint": [
+        1,
+        1
+      ],
+      "sheet": "characters-front-1",
+      "kind": "people"
+    },
+    "campesino": {
+      "image": "buildings/campesino.png",
+      "w": 28,
+      "h": 40,
+      "scale": 2,
+      "anchor_x": 14,
+      "footprint": [
+        1,
+        1
+      ],
+      "sheet": "characters-front-1",
+      "kind": "people"
+    },
+    "tendero": {
+      "image": "buildings/tendero.png",
+      "w": 18,
+      "h": 41,
+      "scale": 2,
+      "anchor_x": 9,
+      "footprint": [
+        1,
+        1
+      ],
+      "sheet": "characters-front-1",
+      "kind": "people"
+    },
+    "artesano": {
+      "image": "buildings/artesano.png",
+      "w": 19,
+      "h": 40,
+      "scale": 2,
+      "anchor_x": 10,
+      "footprint": [
+        1,
+        1
+      ],
+      "sheet": "characters-front-1",
+      "kind": "people"
+    },
+    "jornalero": {
+      "image": "buildings/jornalero.png",
+      "w": 19,
+      "h": 40,
+      "scale": 2,
+      "anchor_x": 10,
+      "footprint": [
+        1,
+        1
+      ],
+      "sheet": "characters-front-1",
+      "kind": "people"
+    },
+    "mercader": {
+      "image": "buildings/mercader.png",
+      "w": 20,
+      "h": 40,
+      "scale": 2,
+      "anchor_x": 10,
+      "footprint": [
+        1,
+        1
+      ],
+      "sheet": "characters-front-1",
+      "kind": "people"
+    },
     "mina": {
       "image": "buildings/mina.png",
       "w": 160,

@@ -119,3 +119,19 @@ Mouse: drag to move, wheel to zoom. Keys: space pause · → next turn · +/− 
 - 2026-12-01 — **Loss: 1,350 credits (about $0.81).** Nine design sheets were submitted at once and Daniel rejected all of them: mixed backgrounds. Causes, all Claude's: (1) the terrain bleed seen on the first sheet was patched with a longer prompt instead of removing its source, the style sheet used as reference; (2) that patch listed everything not to draw, which this model treats as a shopping list, a lesson already written down from GVP; (3) the one clean result was 4 objects at 4:3, and the batch used 6 to 16 objects at 16:9, a layout that had only ever failed; (4) nine were sent before one had been looked at. Fixes are now rules above and gates in `art.py`: clean reference image, short sheet rule, 2×2 at 4:3, one test sheet until a layout is proven, automatic backdrop check, `reject`. All specs were re-cut into 18 sheets of four.
 - 2026-12-01 — **Recipe proven.** Test sheet `buildings-country-1` (clean reference, short prompt, 2×2 at 4:3) came back on flat magenta with four separate buildings, as detailed as the Grok redraws; Daniel approved. `pack` now cuts the double-resolution sprite straight from such sheets, so the Grok pass is optional for them. 14 sprites published. Twelve more sheets submitted and recorded (ten object sheets, plus `props-1` and `characters-front-1` as first tests of those subjects).
 - 2026-12-01 — Eleven more sheets approved and published: **58 sprites**. City laid out from `studio/world.json`: landmarks first (cathedral, palace, customs house, mint), zone pools, one farm building per field, props in the yards, ships at moorings. `characters-front-1` came back with **seven figures instead of four** (clean otherwise): held for Daniel's verdict. Grok pass dropped for sheets made with the clean reference. **Bug found:** `spectate.py` on the laptop had silently stayed at its pre-widening version, because a file copied to the hand-off folder and committed within the same few seconds can be read stale. Rule: wait, then verify on the laptop with `grep` after every commit of a changed file.
+
+### 2026-12-01 (later) — lots, people, four more sheets
+- **Daniel: "buildings look all crumbled together".** Cause: blocks were packed wall to wall with no space between
+  sprites, and half the buildings were mirrored (light from the wrong side). Now `spectate.py` builds each block in
+  straight rows along its streets: a gap between neighbours, an alley between rows, fronts lined up on the street,
+  low sprites preferred in the front row, **no mirroring**. Landmarks stand alone and centred on their own block; the
+  customs house goes to the port. All of it is data under `lots`, `landmarks`, `yard` in `studio/world.json`.
+  Rule: a building is never mirrored; a block is never packed solid.
+- Blocks are drawn as packed earth with a kerb so streets read as streets. The inner wall ring is a walkable street.
+- `characters-front-1` approved with the seven figures it returned (asked for four). People are sized by height
+  (`px_h` in the spec), published with the other sprites (kind `people`) and worn by actors through `people` in
+  `world.json`. One drawing per person: mirrored when heading right, the walk is a hop in code. No back view yet.
+- Sent: `props-2`, `props-3`, `props-4`, `characters-front-2` (600 credits). `characters-front-3` waits until
+  front-2 has been seen: character sheets have returned the wrong count once, so they go one at a time.
+- Device note: `/tmp` on the device VM holds other sessions' files; write scratch scripts under `$HOME` with a
+  project-specific name.
