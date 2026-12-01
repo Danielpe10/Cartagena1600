@@ -403,8 +403,8 @@ def _placements() -> List[dict]:
     """The whole city as a list of sprites on the picture grid.  Deterministic: same map, same city.
 
     Order matters: landmarks first, each alone on the street front of its own block; then every block is built
-    in straight rows along its streets with the sprites its zone allows, neighbours a gap apart and rows an
-    alley apart, never mirrored; then each field gets one farm building, yards get trees and goods, ships moor.
+    along the two streets that face the camera with the sprites its zone allows, neighbours a gap apart, never
+    mirrored, the far side left as a yard; then farm buildings, yards, the wall, harbour fixtures and ships.
     Everything it needs to know about the look comes from studio/world.json."""
     global _placements_cache
     if _placements_cache is not None:
@@ -429,10 +429,8 @@ def _placements() -> List[dict]:
         out.append(d)
 
     lots = _WORLD.get("lots") or {}
-    gap = max(0, int(lots.get("gap", 1)))                  # empty tiles between two neighbours in a row
-    alley = max(0, int(lots.get("alley", 1)))              # empty tiles between two rows
-    front_h = int(lots.get("front_row_max_height", 0))     # the row nearest the camera prefers sprites this low
-    row_depth = max(1, int(lots.get("row_depth", 3)))
+    gap = max(0, int(lots.get("gap", 1)))                  # empty tiles between two neighbours
+    row_depth = max(1, int(lots.get("row_depth", 3)))      # how deep a row of buildings may be
     mirror = bool(lots.get("mirror", False))
 
     # every block, in picture tiles, with its own map of built cells
@@ -478,55 +476,55 @@ def _placements() -> List[dict]:
                 build(b, o, c, r)
                 break
 
-    # 2. lots: every block is built in straight rows along its streets.  Buildings of a row line up on the
-    #    street front, stand `gap` tiles apart, and rows are `alley` tiles apart, so each one reads on its own.
+    # 2. street fronts: a block is built only along the two streets that face the camera (its +r and +c
+    #    edges), one row on each, `gap` tiles between neighbours.  The far side of the block stays a yard.
+    #    Nothing stands behind anything else, so every building shows its whole front.
     pending: Dict[str, int] = {}
+
+    def plan_row(b, options, along_c, ulen, v0, depth):
+        """One row of buildings: `ulen` tiles long from the block's back corner, `depth` deep, fronts on the street."""
+        ext = (lambda o: (o[2], o[3])) if along_c else (lambda o: (o[3], o[2]))
+        count = lambda o: used.get(o[0], 0) + pending.get(o[0], 0)
+        picks, u = [], 0
+        while u < ulen:
+            ok = [o for o in options if ext(o)[0] <= ulen - u and ext(o)[1] <= depth and (not o[4] or count(o) < o[4])]
+            if not ok:
+                break
+            biggest = max(o[2] * o[3] for o in ok)
+            ok = [o for o in ok if o[2] * o[3] >= biggest - 2]
+            least = min(count(o) for o in ok)                      # spread the kinds evenly
+            ok = [o for o in ok if count(o) <= least + 1]
+            o = ok[_crc(b["c0"] + u, b["r0"] + v0, b["zone"], along_c) % len(ok)]
+            pending[o[0]] = pending.get(o[0], 0) + 1
+            picks.append((o, u))
+            u += ext(o)[0] + gap
+        if not picks:
+            return
+        shift = (ulen - (picks[-1][1] + ext(picks[-1][0])[0])) // 2    # centre the row on its street
+        for o, u in picks:
+            v = v0 + depth - ext(o)[1]
+            c, r = (u + shift, v) if along_c else (v, u + shift)
+            pending[o[0]] -= 1
+            if clear(b, c, r, o[2], o[3], gap):
+                build(b, o, c, r)
+
     for b in blocks:
         options = _options(_ZONE_SPRITES.get(b["zone"], _ZONE_SPRITES[city_map.ZONE_INTERIOR]), sprites, mirror)
         if not options:
             continue
-        if b["w"] >= 6 and b["h"] >= 6:
-            along_c = _crc(b["c0"], b["r0"], "rows") % 2 == 0      # big blocks: rows run either way
+        W, H = b["w"], b["h"]
+        da, db = min(row_depth, H), min(row_depth, W)              # depth of the +r row and of the +c row
+        if W >= db + gap + 2 and H >= da + gap + 2:                # room for both fronts: an L
+            if _crc(b["c0"], b["r0"], "corner") % 2 == 0:          # which row gets the corner plot
+                plan_row(b, options, True, W, H - da, da)
+                plan_row(b, options, False, H - da - gap, W - db, db)
+            else:
+                plan_row(b, options, False, H, W - db, db)
+                plan_row(b, options, True, W - db - gap, H - da, da)
+        elif W >= H:
+            plan_row(b, options, True, W, H - da, da)
         else:
-            along_c = b["w"] >= b["h"]
-        U, V = (b["w"], b["h"]) if along_c else (b["h"], b["w"])
-        ext = (lambda o: (o[2], o[3])) if along_c else (lambda o: (o[3], o[2]))
-        rows, v_end = [], V
-        while v_end >= 1:                                          # from the front row backwards
-            d = min(row_depth, v_end)
-            rows.append((v_end - d, d, not rows))
-            v_end -= d + alley
-        for (v0, depth, is_front) in rows:
-            picks, u = [], 0
-            while u < U:
-                ok = [o for o in options if ext(o)[0] <= U - u and ext(o)[1] <= depth
-                      and (not o[4] or used.get(o[0], 0) + pending.get(o[0], 0) < o[4])]
-                if not ok:
-                    break
-                # a tall front row hides the row behind it: keep it low, except now and then (and when it is the only row)
-                if is_front and front_h and len(rows) > 1 and _crc(b["c0"], b["r0"], u, "tall") % 4:
-                    low = [o for o in ok if sprites[o[0]]["h"] <= front_h]
-                    ok = low or ok
-                biggest = max(o[2] * o[3] for o in ok)
-                ok = [o for o in ok if o[2] * o[3] >= biggest - 2]
-                count = lambda o: used.get(o[0], 0) + pending.get(o[0], 0)
-                least = min(count(o) for o in ok)                  # spread the kinds evenly
-                ok = [o for o in ok if count(o) <= least + 1]
-                o = ok[_crc(b["c0"] + u, b["r0"] + v0, b["zone"], along_c) % len(ok)]
-                pending[o[0]] = pending.get(o[0], 0) + 1
-                picks.append((o, u))
-                u += ext(o)[0] + gap
-            if not picks:
-                continue
-            last_o, last_u = picks[-1]
-            shift = (U - (last_u + ext(last_o)[0])) // 2           # centre the row on its street
-            for o, u in picks:
-                eu, ev = ext(o)
-                v = v0 + depth - ev if is_front else v0            # front row: on the street; others: on the back street
-                c, r = (u + shift, v) if along_c else (v, u + shift)
-                pending[o[0]] -= 1
-                if clear(b, c, r, o[2], o[3], gap):
-                    build(b, o, c, r)
+            plan_row(b, options, False, H, W - db, db)
 
     # 3. one farm building at the back corner of each field
     farm = _options(_WORLD.get("field_buildings", []), sprites)
@@ -578,6 +576,68 @@ def _placements() -> List[dict]:
                     out.append({"sprite": stalls[_crc(c, r) % len(stalls)], "flip": False,
                                 "c": c * vs, "r": r * vs, "w": 1, "d": 1, "walk": True})
 
+    # 5b. the city wall, in art: a bastion on each corner, sections along every run of WALL on the map's
+    #     outer edge, a gate in each opening of the south wall.  Sections along the side walls are the same
+    #     sprite mirrored (the one case where mirroring is allowed: there is no other way to turn a wall).
+    wall = _WORLD.get("wall") or {}
+    sec, cor, gate = (sprites.get(wall.get(k)) and wall.get(k) for k in ("section", "corner", "gate"))
+    if sec:
+        C, R = city_map.MAP_COLS * vs, city_map.MAP_ROWS * vs
+        n = sprites[sec]["footprint"][0]
+        k = sprites[cor]["footprint"][0] if cor else 0
+
+        def is_wall(c, r):
+            return city_map.grid[min(r, R - 1) // vs][min(c, C - 1) // vs] == city_map.WALL
+
+        def run(a0, a1, fixed, along_c):                       # sections over picture tiles a0..a1-1 of one edge
+            spots = list(range(a0, a1 - n + 1, n))
+            if spots and spots[-1] + n < a1:
+                spots.append(a1 - n)                           # the last one overlaps its neighbour to close the run
+            for a in spots:
+                c, r = (a, fixed) if along_c else (fixed, a)
+                out.append({"sprite": sec, "flip": not along_c, "c": c, "r": r,
+                            "w": n if along_c else 1, "d": 1 if along_c else n, "wall": True})
+
+        def edge(length, fixed, along_c):
+            at = (lambda a: is_wall(a, fixed)) if along_c else (lambda a: is_wall(fixed, a))
+            a = 0
+            while a < length:
+                if not at(a):
+                    a += 1
+                    continue
+                e = a
+                while e < length and at(e):
+                    e += 1
+                run(max(a, k), min(e, length - k), fixed, along_c)
+                a = e
+        edge(C, 0, True); edge(C, R - 1, True); edge(R, 0, False); edge(R, C - 1, False)
+        if cor:
+            for c, r in ((0, 0), (C - k, 0), (0, R - k), (C - k, R - k)):
+                out.append({"sprite": cor, "flip": False, "c": c, "r": r, "w": k, "d": k, "wall": True})
+        if gate:                                               # a gate in the middle of each opening of the south wall
+            gw, gd = sprites[gate]["footprint"]
+            a = k
+            while a < C - k:
+                if is_wall(a, R - 1):
+                    a += 1
+                    continue
+                e = a
+                while e < C - k and not is_wall(e, R - 1):
+                    e += 1
+                g0 = a + (e - a - gw) // 2
+                if e - a >= gw:
+                    out.append({"sprite": gate, "flip": False, "c": g0, "r": R - gd, "w": gw, "d": gd, "walk": True, "wall": True})
+                    run(a, g0, R - 1, True); run(g0 + gw, e, R - 1, True)
+                a = e
+
+    # 5c. fixtures: things with a fixed place (piers, cranes, the shipyard, cargo on the quay), in simulation
+    #     tile coordinates like the ships
+    for fx in _WORLD.get("fixtures", []):
+        if fx.get("sprite") in sprites:
+            fw, fd = sprites[fx["sprite"]]["footprint"]
+            out.append({"sprite": fx["sprite"], "flip": False, "c": int(round(fx["c"] * vs)), "r": int(round(fx["r"] * vs)),
+                        "w": fw, "d": fd, "walk": bool(fx.get("walk"))})
+
     # 6. ships at their moorings (simulation tile coordinates in world.json)
     for ship in _WORLD.get("ships", []):
         if ship.get("sprite") in sprites:
@@ -595,6 +655,7 @@ def spectate_map():
     data["placements"] = _placements()
     data["vs"] = VISUAL_SCALE
     data["people"] = _WORLD.get("people", {})
+    data["wall_art"] = any(p.get("wall") for p in data["placements"])
     resp = jsonify(data)
     resp.headers["Cache-Control"] = "no-store"
     return resp

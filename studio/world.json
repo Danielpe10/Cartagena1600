@@ -7,12 +7,10 @@
   "block_margin_note": "Picture tiles left empty around the buildings of each block (a yard), so roofs do not hide the street behind.",
   "lots": {
     "gap": 1,
-    "alley": 1,
     "row_depth": 3,
-    "front_row_max_height": 150,
     "mirror": false
   },
-  "lots_note": "How a block is built. Buildings stand in straight rows along the block's streets: 'gap' empty tiles between neighbours, 'alley' empty tiles between rows, rows at most 'row_depth' tiles deep. The row nearest the camera prefers sprites no taller than 'front_row_max_height' px so it hides less of the row behind. 'mirror' stays false: a mirrored building is lit from the wrong side.",
+  "lots_note": "How a block is built. Buildings stand only along the block's two streets that face the camera, one row on each, 'gap' empty tiles between neighbours, rows at most 'row_depth' tiles deep; the far side of the block is a yard. So no building stands behind another. 'mirror' stays false: a mirrored building is lit from the wrong side.",
   "zone_sprites": {
     "INTERIOR": [
       "casa_alta",
@@ -48,7 +46,6 @@
       "taberna",
       "escritorio",
       "saladero",
-      "astillero:1",
       "pesquera"
     ],
     "BARRIO_ESCLAVO": [
@@ -153,13 +150,13 @@
   "ships": [
     {
       "sprite": "galeon_anclado",
-      "c": 3.5,
-      "r": 38.5
+      "c": 5,
+      "r": 40
     },
     {
       "sprite": "balandra",
       "c": 5.5,
-      "r": 42
+      "r": 42.5
     },
     {
       "sprite": "barca_pesca",
@@ -170,6 +167,16 @@
       "sprite": "bote",
       "c": 6.5,
       "r": 37
+    },
+    {
+      "sprite": "patache",
+      "c": 2,
+      "r": 37.5
+    },
+    {
+      "sprite": "canoa",
+      "c": 7.5,
+      "r": 44.5
     }
   ],
   "ships_note": "Moorings in simulation tile coordinates (the bay is columns 2-8, rows 36-45).",
@@ -221,5 +228,84 @@
       "campesino"
     ]
   },
-  "people_note": "Which person sprite each kind of actor wears. A list is tried in order for named actors (first id that has art wins); the anonymous crowd ('vecino') is spread over its whole list."
+  "people_note": "Which person sprite each kind of actor wears. A list is tried in order for named actors (first id that has art wins); the anonymous crowd ('vecino') is spread over its whole list.",
+  "wall": {
+    "section": "muralla",
+    "corner": "baluarte",
+    "gate": "puerta"
+  },
+  "wall_note": "The city wall in art, placed wherever the simulation's map has WALL on its outer edge. Remove this entry to go back to the code-drawn wall.",
+  "fixtures": [
+    {
+      "sprite": "muelle",
+      "c": 4,
+      "r": 36
+    },
+    {
+      "sprite": "muelle",
+      "c": 4,
+      "r": 37.5
+    },
+    {
+      "sprite": "muelle",
+      "c": 7.5,
+      "r": 36
+    },
+    {
+      "sprite": "grua",
+      "c": 5.5,
+      "r": 35.5
+    },
+    {
+      "sprite": "grua",
+      "c": 9,
+      "r": 38
+    },
+    {
+      "sprite": "grua",
+      "c": 9,
+      "r": 42
+    },
+    {
+      "sprite": "astillero",
+      "c": 11.5,
+      "r": 43.5
+    },
+    {
+      "sprite": "cajas",
+      "c": 9.5,
+      "r": 38.5
+    },
+    {
+      "sprite": "barriles",
+      "c": 9.5,
+      "r": 39
+    },
+    {
+      "sprite": "sacos",
+      "c": 9.5,
+      "r": 41
+    },
+    {
+      "sprite": "barriles",
+      "c": 6.5,
+      "r": 35.5
+    },
+    {
+      "sprite": "cajas",
+      "c": 3.5,
+      "r": 35.5
+    },
+    {
+      "sprite": "ancla",
+      "c": 10,
+      "r": 41
+    },
+    {
+      "sprite": "fardos",
+      "c": 10,
+      "r": 39.5
+    }
+  ],
+  "fixtures_note": "Things with a fixed place, in simulation tile coordinates (the bay is columns 2-8, rows 36-45; the quay is east and north of it). People walk around them unless 'walk' is true. Ids without approved art are skipped."
 }

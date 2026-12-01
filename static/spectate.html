@@ -302,7 +302,9 @@ function renderGround() {
   for (let s = 0; s < COLS + ROWS - 1; s++) {                             // back to front
     for (let c = Math.max(0, s - ROWS + 1); c <= Math.min(COLS - 1, s); c++) {
       const r = s - c, t = tileAt(c, r);
-      if (t === T.WALL) {
+      if (t === T.WALL && MAP.wall_art) {                                  // the wall is art (placements): only its ground here
+        drawTile(g, c, r, T.STREET);
+      } else if (t === T.WALL) {
         // walls at the back are behind everyone; walls at the front must be drawn over the people
         if (c < VS || r < VS) { drawTile(g, c, r, T.STREET); drawWall(g, c, r); }
         else { drawTile(g, c, r, T.STREET); drawWall(f, c, r); }

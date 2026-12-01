@@ -135,3 +135,14 @@ Mouse: drag to move, wheel to zoom. Keys: space pause · → next turn · +/− 
   front-2 has been seen: character sheets have returned the wrong count once, so they go one at a time.
 - Device note: `/tmp` on the device VM holds other sessions' files; write scratch scripts under `$HOME` with a
   project-specific name.
+
+### 2026-12-01 (later still) — street fronts, the wall, the harbour
+- **Rows behind rows are gone.** A two-row block always hid its back row (a building hides about three tiles behind
+  it at this camera angle; an alley cannot fix that). Blocks are now built only along the two streets that face the
+  camera, one row each; the far side is a yard. Rule: nothing is placed where another building will stand in front of it.
+- **The wall is art.** `wall` in `world.json`: `muralla` sections on every run of WALL on the map's outer edge,
+  `baluarte` on the four corners, `puerta` in the south opening. Side walls use the section mirrored, the one
+  allowed exception to the no-mirror rule. Remove the `wall` entry to get the code-drawn wall back.
+- **The harbour is furnished.** `fixtures` in `world.json` (simulation coordinates, like `ships`): piers, cranes,
+  the shipyard, cargo. Six ships moored.
+- Known: the south gate opens onto the sea, because the simulation's map ends there.
