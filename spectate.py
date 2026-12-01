@@ -29,6 +29,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from flask import Blueprint, jsonify, request, send_from_directory
 
+import agent_actions
 import city_map
 
 _ROOT = os.path.dirname(os.path.abspath(__file__))
@@ -58,7 +59,18 @@ def brain() -> cerebro.Cerebro:
     global _brain
     if _brain is None:
         _brain = cerebro.Cerebro()
+        _brain.on_action = _apply_action
     return _brain
+
+
+def _apply_action(name: str, action: str, turn: int):
+    """Called from the brain's thread.  Takes the step lock so an order is
+    never applied half-way through a turn."""
+    sim = _get_sim()
+    if sim is None:
+        return False, "sin simulación"
+    with _step_lock:
+        return agent_actions.apply(sim, name, action, sim.turn, cerebro.GOOD_ES)
 
 
 # ---------------------------------------------------------------------------
@@ -325,6 +337,7 @@ def spectate_step():
         return jsonify({"error": "Simulation not started"}), 503
     since = request.args.get("since", 0, type=int)
     with _step_lock:
+        agent_actions.expire(sim, sim.turn)
         tl = sim.run_turn()
         brain().submit(tl)
         return jsonify(_build_state(tl, since))

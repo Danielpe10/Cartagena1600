@@ -1308,3 +1308,13 @@ SCENARIO_CONFIGS["ciudad"] = {
     "roster":           "default",
     "turns_hint":       150,
 }
+
+# ---------------------------------------------------------------------------
+# LLM AGENT ACTIONS  (agent_actions.py)
+# ---------------------------------------------------------------------------
+# The brain may issue one ACTION per speaking house.  It is applied through the
+# player override hooks and lifted again after AGENT_ACTION_TTL turns.
+AGENT_ACTION_TTL:                int   = 3     # turns an agent override stays in force
+AGENT_ACTION_MAX_PRICE_STEP:     float = 0.30  # largest single price move (fraction)
+AGENT_ACTION_MAX_HEADCOUNT_STEP: int   = 10    # most workers hired/fired by one action
+AGENT_ACTION_DUMP_DISCOUNT:      float = 0.85  # DUMP asks market price × this

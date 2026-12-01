@@ -23,6 +23,9 @@ What is new for Cartagena:
   - PROVIDER-AGNOSTIC, STDLIB ONLY: Gemini (as in El Cid), xAI Grok,
     Anthropic, or "offline" (rule-written lines, no key, no cost).
   - MOOD: a one-word feeling per speaker that the spectate view can draw.
+  - ACTION: one order per speaker (HOLD / PRICE / DUMP / HIRE / FIRE).  The
+    host applies it through agent_actions.py, i.e. the same hooks the human
+    player uses.  Set CEREBRO_ACTIONS=0 for commentary only.
 
 Environment (or a .env file in the project root):
   CEREBRO_PROVIDER   gemini | xai | anthropic | offline   (default: first key found)
@@ -358,6 +361,16 @@ def build_agent_context(agent: dict, tl: dict) -> Dict[str, Any]:
             goods.append(g)
     goods = goods[:4]
 
+    # What it can set a price on: the output good of each building.
+    outputs: List[str] = []
+    sells = []
+    for b in buildings:
+        keys = list((b.get("ask_prices") or {}).keys())
+        idx = {"farm": 0, "mill": 1, "workshop": 2}.get(str(b.get("building_type", "")))
+        if idx is not None and idx < len(keys) and keys[idx] not in outputs:
+            outputs.append(keys[idx])
+            sells.append("{} (asking {:.2f})".format(keys[idx], float(b["ask_prices"][keys[idx]])))
+
     inv_str = ", ".join("{:.0f} {}".format(q, g) for g, q in
                         sorted(inv.items(), key=lambda kv: -float(kv[1] or 0))[:5]) or "empty"
     sold_str = ", ".join("{:.0f} {}".format(q, g) for g, q in sold.items()) or "nothing"
@@ -396,6 +409,8 @@ def build_agent_context(agent: dict, tl: dict) -> Dict[str, Any]:
         "prices": [_price_desc(g, _price_of(market, g)) for g in goods],
         "actions": actions,
         "flags": flags,
+        "sells": sells,
+        "_outputs": outputs, "_workers": workers, "_cap": cap,
         # raw values for the offline writer and for speaker selection
         "_gold": gold, "_flow": flow, "_rev": rev, "_runway": runway,
         "_bankrupt": bankrupt, "_nosale": nosale, "_idle": cap > 0 and workers == 0,
@@ -430,6 +445,7 @@ def build_governor_context(tl: dict, city: dict) -> Dict[str, Any]:
         "prices": city["movers"][:3],
         "actions": [],
         "flags": flags,
+        "sells": [], "_outputs": [], "_workers": 0, "_cap": 0,
         "_gold": city["treasury_raw"], "_flow": 0.0, "_rev": 0.0, "_runway": 999,
         "_bankrupt": False, "_nosale": 0, "_idle": False, "_goods": [], "_ships": 0,
         "_governor": True, "_angry": city["happiness_raw"] < 0.40,
@@ -505,6 +521,7 @@ def build_unified_prompt(city: dict, speakers: List[dict], memory: Dict[str, deq
         lines.append("Labour:     {}".format(sp["workers"]))
         lines.append("In store:   {}".format(sp["inventory"]))
         lines.append("Sold:       {}".format(sp["sold"]))
+        lines.append("Can price:  {}".format(", ".join(sp["sells"]) if sp["sells"] else "nothing (no ACTION but HOLD)"))
         for p in sp["prices"]:
             lines.append("Price:      {}".format(p))
         for a in sp["actions"]:
@@ -522,6 +539,10 @@ def build_unified_prompt(city: dict, speakers: List[dict], memory: Dict[str, deq
     lines.append("### <speaker name exactly as written above>")
     lines.append("PLAN: [One specific move for the next 1-3 turns. Name goods, prices, head counts.]")
     lines.append("AVOID: [The single biggest risk right now. One sentence.]")
+    lines.append("ACTION: [exactly one order, in this grammar, nothing else on the line:")
+    lines.append("         HOLD  |  PRICE <good> <+N or -N>%  |  DUMP <good>  |  HIRE <n>  |  FIRE <n>")
+    lines.append("         <good> must be one listed under 'Can price' for that speaker, written as shown.")
+    lines.append("         Price moves are capped at 30%, head-count moves at 10. It must match the PLAN.]")
     lines.append("MOOD: [exactly one of: {}]".format(", ".join(MOODS)))
     lines.append("VOICE: [In {}. First person, one sentence, max 18 words, no quotation marks.".format(lang))
     lines.append("        Spoken to a clerk, a rival, the workers, or God. NOT a summary of the plan --")
@@ -531,6 +552,7 @@ def build_unified_prompt(city: dict, speakers: List[dict], memory: Dict[str, deq
     lines.append("- A FLAG outranks everything else for that speaker.")
     lines.append("- If money is CRITICAL the plan is about cash: cut hands, dump stock, or borrow.")
     lines.append("- If a price has COLLAPSED do not plan to make more of that good.")
+    lines.append("- The ACTION is really carried out and lasts about three turns. HOLD is a fine answer.")
     lines.append("- Speakers know each other. They may name a rival or the Governor.")
     lines.append("- Period voice, c. 1600. No modern words. No numbers in the VOICE unless natural.")
     return "\n".join(lines)
@@ -540,7 +562,7 @@ def build_unified_prompt(city: dict, speakers: List[dict], memory: Dict[str, deq
 # SECTION 8 -- OUTPUT PARSER
 # =============================================================================
 
-_FIELDS = ("PLAN", "AVOID", "MOOD", "VOICE")
+_FIELDS = ("PLAN", "AVOID", "ACTION", "MOOD", "VOICE")
 
 
 def _norm(name: str) -> str:
@@ -569,12 +591,12 @@ def parse_output(raw: str, names: List[str]) -> Dict[str, dict]:
                         current = n
                         break
             if current is not None:
-                out[current] = {"plan": "", "avoid": "", "mood": "", "voice": ""}
+                out[current] = {"plan": "", "avoid": "", "action": "", "mood": "", "voice": ""}
             last_field = None
             continue
         if current is None:
             continue
-        m = re.match(r"^\**(PLAN|AVOID|MOOD|VOICE)\**\s*:\s*(.*)$", s, flags=re.I)
+        m = re.match(r"^\**(PLAN|AVOID|ACTION|MOOD|VOICE)\**\s*:\s*(.*)$", s, flags=re.I)
         if m:
             last_field = m.group(1).lower()
             out[current][last_field] = m.group(2).strip().strip("[]").strip()
@@ -596,7 +618,7 @@ def _g(good: str) -> str:
 
 
 def offline_thought(sp: dict, city: dict, rng: random.Random, recent: List[str]) -> dict:
-    good = _g(sp["_goods"][0]) if sp["_goods"] else "género"
+    good = _g(sp["_outputs"][0]) if sp.get("_outputs") else (_g(sp["_goods"][0]) if sp["_goods"] else "género")
     if sp.get("_governor"):
         if sp.get("_angry"):
             mood, plan, avoid = "preocupado", "Subir el gasto en sanidad y vivienda antes de tocar la alcabala.", "Un motín por el pan."
@@ -652,7 +674,28 @@ def offline_thought(sp: dict, city: dict, rng: random.Random, recent: List[str])
                   "Paciencia: el que corre en este puerto tropieza.",
                   "Veamos qué trae la flota antes de mover un real."]
     fresh = [v for v in voices if v not in recent] or voices
-    return {"plan": plan, "avoid": avoid, "mood": mood, "voice": rng.choice(fresh)}
+    return {"plan": plan, "avoid": avoid, "action": offline_action(sp), "mood": mood, "voice": rng.choice(fresh)}
+
+
+def offline_action(sp: dict) -> str:
+    """The order that goes with the offline writer's plan."""
+    out = sp["_outputs"][0] if sp.get("_outputs") else None
+    workers, cap = sp.get("_workers", 0), sp.get("_cap", 0)
+    if sp.get("_governor") or sp["_bankrupt"]:
+        return "HOLD"
+    if sp["_runway"] < 6:
+        return "FIRE {}".format(max(1, workers // 3)) if workers > 0 else ("DUMP {}".format(out) if out else "HOLD")
+    if sp["_nosale"] >= 3 and out:
+        return "PRICE {} -15%".format(out)
+    if sp["_idle"]:
+        return "HIRE 2"
+    if sp["_flow"] > 150:
+        return "HIRE 3" if workers < cap else ("PRICE {} +5%".format(out) if out else "HOLD")
+    if sp["_flow"] > 20 and out:
+        return "PRICE {} +5%".format(out)
+    if sp["_flow"] < -20 and workers > 2:
+        return "FIRE 2"
+    return "HOLD"
 
 
 # =============================================================================
@@ -743,7 +786,12 @@ class Cerebro:
         self._pending: Optional[dict] = None
         self._wake = threading.Event()
         self.stats = {"calls": 0, "errors": 0, "last_error": "", "last_latency_s": 0.0,
-                      "turns_seen": 0, "turns_skipped": 0}
+                      "turns_seen": 0, "turns_skipped": 0,
+                      "actions_applied": 0, "actions_rejected": 0}
+        # Host hook: on_action(name, action_text, turn) -> (applied, message).
+        # Left as None the brain only comments.
+        self.on_action = None
+        self.actions_enabled = os.environ.get("CEREBRO_ACTIONS", "1") != "0"
         self._background = background
         if background:
             threading.Thread(target=self._loop, name="cerebro", daemon=True).start()
@@ -769,7 +817,8 @@ class Cerebro:
     def status(self) -> dict:
         d = dict(self.stats)
         d.update({"provider": self.provider, "model": self.model or "(auto)",
-                  "speakers_per_turn": self.speakers_per_turn, "lang": self.lang})
+                  "speakers_per_turn": self.speakers_per_turn, "lang": self.lang,
+                  "actions": bool(self.actions_enabled and self.on_action)})
         return d
 
     # -- internals ------------------------------------------------------------
@@ -850,9 +899,18 @@ class Cerebro:
             src = source if got else "offline"
             if not got:
                 got = offline_thought(sp, city, self._rng, recent)
+            action = (got.get("action") or "HOLD").strip()
+            applied, result = False, ""
+            if self.actions_enabled and self.on_action and not sp.get("_governor"):
+                try:
+                    applied, result = self.on_action(name, action, city["turn"])
+                except Exception as e:
+                    applied, result = False, "error: {}".format(e)
+                self.stats["actions_applied" if applied else "actions_rejected"] += 1
             new.append({
                 "turn": city["turn"], "name": name, "kind": sp["kind"],
                 "archetype": sp["archetype"], "plan": got["plan"], "avoid": got["avoid"],
+                "action": action, "action_applied": applied, "action_result": result,
                 "mood": got["mood"], "voice": got["voice"], "source": src,
             })
             self.memory.setdefault(name, deque(maxlen=5)).append(got["voice"])
@@ -872,7 +930,8 @@ class Cerebro:
             with open(JOURNAL_FILE, "a", encoding="utf-8") as f:
                 f.write("\n[{}] TURN {} | provider={} model={}\n".format(ts, turn, self.provider, self.model or "(auto)"))
                 for t in new:
-                    f.write("{name} [{mood}/{source}]: {voice}\n    PLAN: {plan}\n    AVOID: {avoid}\n".format(**t))
+                    f.write("{name} [{mood}/{source}]: {voice}\n    PLAN: {plan}\n    AVOID: {avoid}\n"
+                            "    ACTION: {action} -> {action_applied} {action_result}\n".format(**t))
                 f.write("-" * 60 + "\nPROMPT SENT\n" + prompt + "\n")
                 if raw:
                     f.write("-" * 60 + "\nRAW ANSWER\n" + raw + "\n")
@@ -902,6 +961,7 @@ def _main() -> None:
     from engine import SimEngine
 
     brain = Cerebro(provider=args.provider, background=False)
+    import agent_actions
     print("El cerebro de Cartagena está pensando... ({} / {})".format(brain.provider, brain.model or "auto"))
     print("  Journal -> {}".format(JOURNAL_FILE))
     with contextlib.redirect_stdout(io.StringIO()):
@@ -910,6 +970,8 @@ def _main() -> None:
     for _ in range(args.turns):
         with contextlib.redirect_stdout(io.StringIO()):
             tl = sim.run_turn()
+        agent_actions.expire(sim, sim.turn)
+        brain.on_action = lambda n, a, t: agent_actions.apply(sim, n, a, sim.turn, GOOD_ES)
         if args.show_prompt:
             city = build_city_context(tl)
             print(build_unified_prompt(city, brain._select_speakers(tl, city), brain.memory, brain.lang))
@@ -918,6 +980,7 @@ def _main() -> None:
             seen = t["id"]
             print("[T{:03d}] {:<28} {:<11} | {}".format(t["turn"], t["name"][:28], t["mood"], t["voice"]))
             print("       PLAN  | {}".format(t["plan"][:100]))
+            print("       ORDEN | {} -> {} {}".format(t["action"], "OK" if t["action_applied"] else "NO", t["action_result"]))
     print(json.dumps(brain.status(), ensure_ascii=False))
 
 
