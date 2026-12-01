@@ -6,8 +6,8 @@
   "credits_per_image": 150,
   "usd_per_credit": 0.0006,
   "view": "isometric pixel-art view, exactly the same viewing angle as image 1: each object is seen from above and from one corner, showing its roof and its two front-facing walls (the left-front wall and the right-front wall), with the ridge of the roof running up and to the right",
-  "style": "Crisp chunky pixel art with visible square pixels, hard edges, no anti-aliasing, no blur, no gradients, flat shading with at most three tones per material. Limited warm palette of about 32 colours: ochre, cream and white walls, terracotta roofs, turquoise and deep blue water, sandy stone streets, deep green foliage, dark brown wood. One-pixel dark brown outline around every object. Light from the top left.",
-  "negative": "No people, animals or figures unless the asset entry lists them. No text, letters, numbers, signs with writing, labels, user interface, borders, frames or watermarks. No photo-realism, no 3D render, no painterly brushwork.",
+  "style": "Crisp chunky pixel art with visible square pixels, hard edges, flat shading with at most three tones per material. Limited warm palette of about 32 colours: ochre, cream and white walls, terracotta roofs, grey stone, dark brown wood, deep green. One-pixel dark brown outline around every object. Light from the top left.",
+  "negative": "No text or lettering anywhere.",
   "sheet_rule": "The whole picture is only the listed objects on the flat magenta, exactly as in image 1.",
   "decisions": {
     "2026-12-01": "Daniel approved style sheet v1 and chose ISOMETRIC (the sheet came out isometric although top-down was asked for). The map stays an 80x48 square grid; it is drawn as diamonds."
@@ -138,8 +138,9 @@
     "file": "art_raw/reference/reference_format.png",
     "url": "https://edit.comfyonline.app/ac683588-3078-4d19-9062-9b56650db2e8.png",
     "intro": "Image 1 shows exactly the format and the look wanted: separate objects floating on one flat magenta background, nothing else in the picture. Match its pixel size, level of detail, palette, outlines, light direction and viewing angle exactly. Draw the different objects listed below, not the ones in image 1.",
-    "uploaded": null,
-    "approved": null
+    "uploaded": "2026-12-01",
+    "approved": "2026-12-01"
   },
-  "sheet_rule_note": "Kept short on purpose. The earlier rule listed everything that must not appear (terrain, water, fields, walls, trees...). Naming things makes this model draw them: the GVP studio had already learned that."
+  "sheet_rule_note": "Kept short on purpose. The earlier rule listed everything that must not appear (terrain, water, fields, walls, trees...). Naming things makes this model draw them: the GVP studio had already learned that.",
+  "style_note": "2026-12-01: the style line used to name water and streets as palette examples, and the negative line named people, borders, renders and more. Both were cut down: this model draws what it reads."
 }
