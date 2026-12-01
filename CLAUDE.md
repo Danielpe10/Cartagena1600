@@ -7,6 +7,9 @@ Pixel-art colonial economy sim set in Cartagena de Indias, c. 1600. Turn-based, 
 
 **Current focus (Dec 2026):** agents that play and can be watched — a stream-ready spectator view plus an LLM "brain" that gives each house a plan and a voice.
 
+## Studio (art, map picture, spectator view)
+**Read `studio/README.md` first for any visual work.** It is the source of truth: the parts, the hard rules, the gates `tools/art/art.py` enforces, how to see the game, and what the image model is known to do. The city's look is data in `studio/world.json`; the art's look is data in `tools/art/style.json`.
+
 ## Active workstreams (Dec 2026)
 Two briefs, meant to be worked in parallel on separate branches. Read the one you are working on before anything else.
 - `docs/WORKSTREAM_ECONOMY_REVIEW.md` — mechanics, economy and full code review (branch `economy-review`; owns simulation modules)

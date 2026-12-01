@@ -29,6 +29,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from flask import Blueprint, jsonify, request, send_from_directory
 
+import agent_actions
 import city_map
 
 _ROOT = os.path.dirname(os.path.abspath(__file__))
@@ -58,7 +59,18 @@ def brain() -> cerebro.Cerebro:
     global _brain
     if _brain is None:
         _brain = cerebro.Cerebro()
+        _brain.on_action = _apply_action
     return _brain
+
+
+def _apply_action(name: str, action: str, turn: int):
+    """Called from the brain's thread.  Takes the step lock so an order is
+    never applied half-way through a turn."""
+    sim = _get_sim()
+    if sim is None:
+        return False, "sin simulación"
+    with _step_lock:
+        return agent_actions.apply(sim, name, action, sim.turn, cerebro.GOOD_ES)
 
 
 # ---------------------------------------------------------------------------
@@ -208,6 +220,10 @@ def _errands(tl: dict) -> Dict[str, Tuple[str, Coord, str]]:
 # State payload
 # ---------------------------------------------------------------------------
 
+# Engine pseudo-parties, as the audience should read them
+_PARTY = {"TOWN": "la ciudad", "MERCADO": "el mercado", "ENDOWMENT": "la subsistencia", "CROWN": "la Corona"}
+
+
 def _empty_state() -> dict:
     return {"turn": 0, "ready": _get_sim() is not None, "city": {}, "prices": [], "events": [],
             "agents": [], "trades": [], "fleets": {"sailing": 0, "docked": 0, "attacked": 0},
@@ -270,7 +286,8 @@ def _build_state(tl: dict, since: int) -> dict:
         "prices": prices[:14],
         "events": events,
         "agents": out_agents,
-        "trades": [{"buyer": t.get("buyer"), "seller": t.get("seller"),
+        "trades": [{"buyer": _PARTY.get(t.get("buyer"), t.get("buyer")),
+                    "seller": _PARTY.get(t.get("seller"), t.get("seller")),
                     "good": cerebro.GOOD_ES.get(t.get("resource"), t.get("resource")),
                     "qty": round(float(t.get("qty") or 0), 1), "price": round(float(t.get("price") or 0), 2)}
                    for t in trades],
@@ -292,9 +309,107 @@ def spectate_page():
     return send_from_directory(os.path.join(_ROOT, "static"), "spectate.html")
 
 
+# ---------------------------------------------------------------------------
+# Buildings as objects: fill every BUILDING block of the map with sprites
+# ---------------------------------------------------------------------------
+
+# Which sprites may stand in which zone, until every kind has its own art.
+# A trailing number caps how many of that sprite the whole city gets.
+_ZONE_SPRITES = {
+    city_map.ZONE_INTERIOR:       ["casa_alta", "casa_baja", "casa_baja", "taller", "panaderia", "taberna", "molino:2"],
+    city_map.ZONE_PLAZA_MAYOR:    ["aduana:2", "casa_alta"],
+    city_map.ZONE_PUERTO:         ["taberna", "casa_baja", "taller"],
+    city_map.ZONE_BARRIO_ESCLAVO: ["casa_baja", "panaderia", "casa_alta"],
+}
+_placements_cache: Optional[List[dict]] = None
+
+
+def _building_rects() -> List[Tuple[int, int, int, int, str]]:
+    """Every rectangular block of BUILDING tiles as (col, row, width, height, zone)."""
+    seen = [[False] * city_map.MAP_COLS for _ in range(city_map.MAP_ROWS)]
+    is_b = lambda c, r: (c < city_map.MAP_COLS and r < city_map.MAP_ROWS
+                         and city_map.grid[r][c] == city_map.BUILDING and not seen[r][c])
+    rects = []
+    for r in range(city_map.MAP_ROWS):
+        for c in range(city_map.MAP_COLS):
+            if not is_b(c, r):
+                continue
+            w = 1
+            while is_b(c + w, r):
+                w += 1
+            h = 1
+            while all(is_b(c + i, r + h) for i in range(w)):
+                h += 1
+            for rr in range(r, r + h):
+                for cc in range(c, c + w):
+                    seen[rr][cc] = True
+            rects.append((c, r, w, h, city_map.zone_map[r][c]))
+    return rects
+
+
+def _placements() -> List[dict]:
+    """Deterministic layout: each block is packed with sprites that fit, largest first.
+    A mirrored sprite swaps its footprint, which doubles the shapes available."""
+    global _placements_cache
+    if _placements_cache is not None:
+        return _placements_cache
+    import json
+    try:
+        with open(os.path.join(_ROOT, "static", "buildings.json"), encoding="utf-8") as f:
+            sprites = json.load(f)["sprites"]
+    except (OSError, ValueError, KeyError):
+        _placements_cache = []
+        return _placements_cache
+
+    used: Dict[str, int] = {}
+    out: List[dict] = []
+    for (c0, r0, w, h, zone) in _building_rects():
+        names = _ZONE_SPRITES.get(zone, _ZONE_SPRITES[city_map.ZONE_INTERIOR])
+        options = []
+        for entry in names:
+            sid, _, cap = entry.partition(":")
+            if sid not in sprites:
+                continue
+            fw, fd = sprites[sid]["footprint"]
+            options.append((sid, False, fw, fd, int(cap) if cap else 0))
+            if fw != fd:
+                options.append((sid, True, fd, fw, int(cap) if cap else 0))
+        free = [[True] * w for _ in range(h)]
+        for r in range(h):
+            for c in range(w):
+                if not free[r][c]:
+                    continue
+                fits = [o for o in options
+                        if c + o[2] <= w and r + o[3] <= h
+                        and all(free[r + j][c + i] for j in range(o[3]) for i in range(o[2]))
+                        and (not o[4] or used.get(o[0], 0) < o[4])]
+                if not fits:
+                    continue
+                biggest = max(o[2] * o[3] for o in fits)
+                fits = [o for o in fits if o[2] * o[3] >= biggest - 2]
+                sid, flip, fw, fd, _ = fits[_crc(c0 + c, r0 + r, zone) % len(fits)]
+                for j in range(fd):
+                    for i in range(fw):
+                        free[r + j][c + i] = False
+                used[sid] = used.get(sid, 0) + 1
+                out.append({"sprite": sid, "flip": flip, "c": c0 + c, "r": r0 + r, "w": fw, "d": fd})
+
+    stalls = [s for s in ("puesto_fruta", "puesto_pan", "puesto_tela") if s in sprites]
+    if stalls:
+        for r in range(city_map.MAP_ROWS):
+            for c in range(city_map.MAP_COLS):
+                if city_map.grid[r][c] == city_map.MARKET and (c * 2 + r) % 3 == 0:
+                    out.append({"sprite": stalls[_crc(c, r) % len(stalls)], "flip": _crc(r, c) % 2 == 1,
+                                "c": c, "r": r, "w": 1, "d": 1, "walk": True})
+    _placements_cache = out
+    return out
+
+
 @bp.route("/api/spectate/map")
 def spectate_map():
-    return jsonify(city_map.snapshot())
+    data = dict(city_map.snapshot())
+    data["placements"] = _placements()
+    return jsonify(data)
 
 
 @bp.route("/api/spectate/state")
@@ -320,6 +435,7 @@ def spectate_step():
         return jsonify({"error": "Simulation not started"}), 503
     since = request.args.get("since", 0, type=int)
     with _step_lock:
+        agent_actions.expire(sim, sim.turn)
         tl = sim.run_turn()
         brain().submit(tl)
         return jsonify(_build_state(tl, since))

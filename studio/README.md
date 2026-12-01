@@ -1,0 +1,98 @@
+# Cartagena studio
+
+How the watchable city gets made: the art, the map picture and the spectator view. Same pattern as the GVP studio (`C:\Users\danie\DGVP\studio`): **a record in git, files on this computer, one tool, gates in code.**
+
+This file is the source of truth for the studio. Read it at the start of every session. When something is learned that changes how the studio works, write it here in the same session.
+
+Simulation and economy work is a different desk: see `docs/WORKSTREAM_ECONOMY_REVIEW.md`.
+
+## The parts
+
+| Part | Where | In git |
+|---|---|---|
+| The look (view, style line, "never draw" line, palette targets, spend ledger) | `tools/art/style.json` | yes |
+| Sheet specs (what each generated image must contain) and their results | `tools/art/assets.json` | yes |
+| Palette derived from the approved style sheet | `tools/art/palette.json` | yes |
+| The tool | `tools/art/art.py` | yes |
+| The city as a picture (scale, yards, which sprite goes in which zone, which house lives where) | `studio/world.json` | yes |
+| Raw generated images, sliced sprites, contact sheets | `art_raw/` | no (git-ignored) |
+| Game-ready sprites and their manifest | `static/buildings/`, `static/buildings.json` | yes |
+| Characters (drawn in code for now) | `build_characters.py` → `static/characters.png` + `.json` | yes |
+| The view | `static/spectate.html` + `spectate.py` | yes |
+
+## Who does what
+
+- **Daniel** approves the style sheet and every generated sheet, decides anything that changes how the game looks or plays, runs the server on his laptop, and pays for nothing new without saying so.
+- **Claude** writes specs, submits SJinn tasks, records results, slices and publishes, writes the renderer, tests in a headless browser, commits.
+- **Code** enforces the order below.
+
+## Hard rules
+
+- **SJinn only** for generation (connector, signed in as Daniel). Credits are shared with the GVP show: log every spend in `style.json` → `ledger`.
+- **Nothing is generated from an unapproved parent.** `art.py emit` refuses; never work around it.
+- **Requests are compiled, never hand-written.** To change a result, change `style.json` or the sheet's spec in `assets.json` and re-emit. Submit exactly what `emit` prints.
+- **One reference image per request**: the approved style sheet.
+- **Derive, don't regenerate.** Mirrors, recolours, crops and downscales are made in code.
+- **No generated animation, no text from a model.** Walk cycles, water, smoke, signs, labels and UI text are code.
+- **The simulation's map is never edited for looks.** `city_map.py` stays 80×48; the picture is widened through `studio/world.json`.
+- **The spectator view only reads the simulation.** It must not change game state except by asking for the next turn.
+- **No real people's likenesses, no copies of other games' art.** Check SJinn's terms for streaming use before going public.
+- Characters are **code-drawn until Daniel says otherwise**.
+
+## Gates (enforced by `art.py`)
+
+1. **Style sheet** approved → recorded in `style.json` (`approved` date). Done 2026-12-01.
+2. **Sheet** generated → `record` → pulled or pasted → `pack` (script checks: object count, nothing cut off) → Claude looks at the contact sheet → **Daniel approves** → `approve`.
+3. **Publish** copies only approved sheets into `static/`.
+
+Recording a new result for a sheet clears its approval and moves the old result to `rejected` with a reason.
+
+## The flow for one sheet
+
+```
+python tools/art/art.py status
+python tools/art/art.py emit <sheet>          # Claude submits this unchanged through SJinn
+python tools/art/art.py record <sheet> <task> <url>
+python tools/art/art.py pull                  # Daniel, on Windows; or paste the image into chat
+python tools/art/art.py pack <sheet>          # sprites -> art_raw/_packed/, contact sheet -> art_raw/_review/
+python tools/art/art.py approve <sheet>       # only after Daniel says yes
+python tools/art/art.py publish               # -> static/buildings/ + static/buildings.json
+```
+
+Claude's shells cannot reach SJinn's file host. The image reaches Claude either through `pull` on Daniel's laptop or, quicker, by Daniel pasting it into the chat.
+
+After submitting a task the SJinn connector asks for no more tool calls in that turn, so the result is **recorded at the start of the next turn**. Do not tell Daniel to pull before it is recorded.
+
+## Seeing the game
+
+```
+cd C:\Users\danie\Games\Cartagena_1600
+python play_server.py --spectate
+```
+
+Python changes (`spectate.py`, `studio/world.json`) need the server **stopped (Ctrl+C) and started again**. The page itself is never cached. If the view looks old, the server is old.
+
+Mouse: drag to move, wheel to zoom. Keys: space pause · → next turn · +/− speed · `c` camera follows speakers · `f` whole city · `0` back to the plaza. URL: `?speed=12&cam=0&panel=0&crowd=90`.
+
+## Known behaviour of the model (nano-banana-pro)
+
+- It ignored "top-down" and drew the style sheet **isometric**. Daniel kept it; the game is isometric now.
+- It **copies the terrain slab** of the style sheet under objects unless told not to (`style.json` → `sheet_rule`).
+- Eight objects on one 16:9 sheet crowded the bottom row; **four to six per sheet** came out clean.
+- A "row of three stalls" comes back as three objects: list them as three cells.
+- Results are JPEG: soft edges and a pink fringe on the magenta. `pack` shaves two pixels and re-maps to the palette.
+- Shadows on the magenta come back purple; the key removes them.
+- The style sheet has no strong red, yellow or blue: `style.json` → `targets.accents` adds them to the palette.
+- From GVP: naming a labelled object draws extras; several reference images get blended.
+
+## Known gaps (2026-12-01)
+
+- 10 sprites cover 160+ plots: heavy repetition. Eight sheets are specified and unspent.
+- Houses are not tied to the building their trading house owns (`world.json` → `house_buildings` is written but not wired).
+- Farms are fields only; ships are boxes; the city wall, ground and water are code-drawn.
+- Characters are flat code sprites and do not match the art.
+- Buildings inside one block still overlap each other.
+
+## Log
+
+- 2026-12-01 — Studio set up. Style sheet approved (isometric). `buildings-town-a` and `-b` approved and published: 10 sprites. Isometric renderer v1, then widened 2× with yards and a movable camera. 450 credits spent.
