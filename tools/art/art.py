@@ -76,12 +76,13 @@ def compile_request(style, sheet):
         "Draw a sprite sheet of {n} separate {what}, arranged in {cols} columns and {rows} rows, one per cell, "
         "evenly spaced, all at the same scale. Each one is centred in its cell with clear empty space on every "
         "side; none touch, overlap or get cut off by the edge of the image. {each}\n\n"
-        "Background: one flat solid magenta (#FF00FF) everywhere between and around them. No ground, no floor "
-        "tiles, no grass, no shadows cast onto the background, no grid lines, no cell borders.\n\n"
+        "Background: one flat solid magenta (#FF00FF) everywhere between and around them, right to all four "
+        "edges of the image. No grid lines, no cell borders. {sheet_rule}\n\n"
         "The {n} cells, left to right, top to bottom: {listing}\n\n"
         "View: {view}.\nStyle: {style}\n{negative} Exactly {n} {what}, nothing else."
     ).format(n=n, what=sheet["what"], cols=sheet["cols"], rows=sheet["rows"], each=sheet.get("each", ""),
-             listing=listing, view=style["view"], style=style["style"], negative=style["negative"])
+             listing=listing, view=style["view"], style=style["style"], negative=style["negative"],
+             sheet_rule=style.get("sheet_rule", ""))
     return {
         "model": style["model"],
         "aspect_ratio": sheet.get("aspect_ratio", "16:9"),
@@ -235,9 +236,26 @@ def _blobs(mask, min_area):
     return boxes
 
 
+def _is_background(rgb):
+    """True where a pixel is the magenta key or a shadow cast on it (same hue, darker)."""
+    import numpy as np
+    a = rgb.astype(np.float32) / 255.0
+    r, g, b = a[..., 0], a[..., 1], a[..., 2]
+    mx, mn = a.max(axis=2), a.min(axis=2)
+    d = mx - mn
+    sat = np.where(mx > 0, d / np.maximum(mx, 1e-6), 0)
+    hue = np.zeros_like(mx)
+    m = d > 1e-6
+    rm, gm, bm = m & (mx == r), m & (mx == g) & (mx != r), m & (mx == b) & (mx != r) & (mx != g)
+    hue[rm] = (60 * ((g - b)[rm] / d[rm])) % 360
+    hue[gm] = 60 * ((b - r)[gm] / d[gm]) + 120
+    hue[bm] = 60 * ((r - g)[bm] / d[bm]) + 240
+    return (hue > 286) & (hue < 322) & (sat > 0.55) & (mx > 0.30)
+
+
 def cmd_pack(sid):
     import numpy as np
-    from PIL import Image, ImageDraw
+    from PIL import Image, ImageDraw, ImageFilter
     style, assets = load(STYLE_FILE), load(ASSETS_FILE)
     sheet = sheet_of(assets, sid)
     if not sheet.get("url"):
@@ -247,19 +265,24 @@ def cmd_pack(sid):
         die("not pulled yet: run  python tools/art/art.py pull")
     if not PALETTE_FILE.exists():
         die("no palette yet: run  python tools/art/art.py palette")
-    tile = style["targets"]["tile_px"]
+    half = style["targets"]["iso_tile_w"] // 2
     pal = [tuple(c) for c in load(PALETTE_FILE)["colours"]]
     pal_img = Image.new("P", (1, 1))
     flat = [v for c in pal for v in c]
-    pal_img.putpalette(flat + [0] * (768 - len(flat)))
+    pal_img.putpalette(flat + flat[:3] * (256 - len(pal)))
 
     im = Image.open(src).convert("RGB")
-    a = np.asarray(im, np.int16)
-    # magenta key: far from green, close to red+blue.  Tolerant, because results come back as JPEG.
-    is_bg = (a[..., 0] > 150) & (a[..., 2] > 150) & (a[..., 1] < 110) & (np.abs(a[..., 0] - a[..., 2]) < 90)
-    work = 4                                                           # find blobs at 1/4 size: fast and noise-proof
-    small = ~np.asarray(Image.fromarray(is_bg).resize((im.width // work, im.height // work), Image.NEAREST))
-    boxes = _blobs(small, min_area=(im.width // work) * (im.height // work) // 400)
+    if sheet.get("region"):
+        x, y, w, h = sheet["region"]
+        im = im.crop((round(x * im.width), round(y * im.height),
+                      round((x + w) * im.width), round((y + h) * im.height)))
+    a = np.asarray(im, np.uint8)
+    fg = ~_is_background(a)
+    # shave 2 px off every edge of the foreground: removes the pink JPEG fringe, harmless at this pixel size
+    fg = np.asarray(Image.fromarray((fg * 255).astype("uint8")).filter(ImageFilter.MinFilter(5))) > 0
+    work = 4                                                           # find objects at 1/4 size: fast and noise-proof
+    small = np.asarray(Image.fromarray(fg).resize((im.width // work, im.height // work), Image.NEAREST))
+    boxes = _blobs(small, min_area=(im.width // work) * (im.height // work) // 300)
     rows = {}
     row_h = im.height / work / sheet["rows"]
     for b in boxes:
@@ -275,34 +298,36 @@ def cmd_pack(sid):
     thumbs = []
     for cell, b in zip(cells, ordered):
         x0, y0, x1, y1 = [v * work for v in b]
-        pad = work * 2
+        pad = work
         x0, y0, x1, y1 = max(0, x0 - pad), max(0, y0 - pad), min(im.width, x1 + pad), min(im.height, y1 + pad)
         clipped = x0 == 0 or y0 == 0 or x1 == im.width or y1 == im.height
-        crop = im.crop((x0, y0, x1, y1))
-        alpha = Image.fromarray((~is_bg[y0:y1, x0:x1] * 255).astype("uint8"))
-        tw = cell["w_tiles"] * tile
-        th = max(1, round(tw * crop.height / crop.width))
-        rgb = crop.resize((tw, th), Image.BOX).quantize(palette=pal_img, dither=Image.NONE).convert("RGB")
-        al = alpha.resize((tw, th), Image.BOX).point(lambda v: 255 if v >= 128 else 0)
-        sprite = rgb.convert("RGBA")
-        sprite.putalpha(al)
+        m = fg[y0:y1, x0:x1].astype(np.float32)
+        rgb = a[y0:y1, x0:x1].astype(np.float32) * m[..., None]       # premultiplied: no magenta bleeds in on downscale
+        tw = (cell["footprint"][0] + cell["footprint"][1]) * half
+        th = max(1, round(tw * (y1 - y0) / (x1 - x0)))
+        small_rgb = np.stack([np.asarray(Image.fromarray(rgb[..., k]).resize((tw, th), Image.BOX)) for k in range(3)], axis=2)
+        small_a = np.asarray(Image.fromarray(m).resize((tw, th), Image.BOX))
+        colour = (small_rgb / np.maximum(small_a[..., None], 1e-3)).clip(0, 255).astype("uint8")
+        sprite = Image.fromarray(colour).quantize(palette=pal_img, dither=Image.NONE).convert("RGBA")
+        sprite.putalpha(Image.fromarray(((small_a >= 0.5) * 255).astype("uint8")))
         sprite.save(out_dir / (cell["id"] + ".png"))
         ok = not clipped
-        report.append("{}  {:<22} {}x{} px ({} tiles wide){}".format(
-            "PASS" if ok else "REDO", cell["id"], tw, th, cell["w_tiles"], "" if ok else "  cut off by the sheet edge"))
+        report.append("{}  {:<12} {}x{} px, footprint {}x{}{}".format(
+            "PASS" if ok else "REDO", cell["id"], tw, th, cell["footprint"][0], cell["footprint"][1],
+            "" if ok else "  cut off by the sheet edge"))
         thumbs.append((cell["id"], ok, sprite))
 
-    if thumbs:                                                         # contact sheet at 3x on the game's street colour
-        z, gap = 3, 14
+    if thumbs:                                                         # contact sheet at 3x on a street-coloured ground
+        z, gap = 3, 16
         W = sum(t[2].width * z + gap for t in thumbs) + gap
-        H = max(t[2].height for t in thumbs) * z + 40
-        sheet_img = Image.new("RGB", (W, H), (108, 100, 88))
+        H = max(t[2].height for t in thumbs) * z + 44
+        sheet_img = Image.new("RGB", (W, H), (150, 138, 116))
         d = ImageDraw.Draw(sheet_img)
         x = gap
         for cid, ok, sp in thumbs:
             big = sp.resize((sp.width * z, sp.height * z), Image.NEAREST)
-            sheet_img.paste(big, (x, H - 26 - big.height), big)
-            d.text((x, H - 20), cid, fill=(255, 255, 255) if ok else (255, 90, 90))
+            sheet_img.paste(big, (x, H - 28 - big.height), big)
+            d.text((x, H - 20), cid, fill=(255, 255, 255) if ok else (255, 60, 60))
             x += big.width + gap
         rev = RAW / "_review"
         rev.mkdir(parents=True, exist_ok=True)

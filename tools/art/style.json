@@ -1,17 +1,22 @@
 {
-  "about": "The locked look of Cartagena 1600. Every generation request is compiled from this file plus one entry in assets.json; requests are never written by hand. The approved style sheet is passed as image 1 with every request. Nothing here is final until 'style_sheet.approved' is a date.",
+  "about": "The locked look of Cartagena 1600. Every generation request is compiled from this file plus one entry in assets.json; requests are never written by hand. The approved style sheet is passed as image 1 with every request.",
   "provider": "sjinn",
   "model": "nano-banana-pro",
   "resolution": "2K",
   "credits_per_image": 150,
   "usd_per_credit": 0.0006,
-  "view": "fixed top-down three-quarter view (RPG town view): ground seen from above, every building shows its front wall and roof; square tile grid, no perspective, no camera tilt",
-  "style": "Crisp chunky pixel art with visible square pixels, hard edges, no anti-aliasing, no blur, no gradients, flat shading with at most three tones per material. Limited warm palette of about 32 colours: ochre, cream and white walls, terracotta roofs, turquoise and deep blue water, sandy stone streets, deep green foliage, dark brown wood. One-pixel dark brown outline around buildings and objects, none on the ground. Light from the top left, short shadows to the bottom right.",
-  "negative": "No people, animals or figures unless the asset entry lists them. No text, letters, numbers, signs with writing, labels, user interface, borders, frames or watermarks. No photo-realism, no 3D render, no painterly brushwork, no isometric diamond grid.",
+  "view": "isometric pixel-art view, exactly the same viewing angle as image 1: each object is seen from above and from one corner, showing its roof and its two front-facing walls (the left-front wall and the right-front wall), with the ridge of the roof running up and to the right",
+  "style": "Crisp chunky pixel art with visible square pixels, hard edges, no anti-aliasing, no blur, no gradients, flat shading with at most three tones per material. Limited warm palette of about 32 colours: ochre, cream and white walls, terracotta roofs, turquoise and deep blue water, sandy stone streets, deep green foliage, dark brown wood. One-pixel dark brown outline around every object. Light from the top left.",
+  "negative": "No people, animals or figures unless the asset entry lists them. No text, letters, numbers, signs with writing, labels, user interface, borders, frames or watermarks. No photo-realism, no 3D render, no painterly brushwork.",
+  "sheet_rule": "Image 1 shows its objects standing on a slab of terrain. Do NOT draw that: no terrain slab, no platform, no ground, no grass, no soil, no water, no fields, no roads, no walls, no trees and no other scenery under, behind, beside or between the objects, and none along the bottom of the image. Every object floats alone on the flat magenta. No shadows on the magenta.",
+  "decisions": {
+    "2026-12-01": "Daniel approved style sheet v1 and chose ISOMETRIC (the sheet came out isometric although top-down was asked for). The map stays an 80x48 square grid; it is drawn as diamonds."
+  },
   "targets": {
-    "tile_px": 32,
+    "iso_tile_w": 64,
+    "iso_tile_h": 32,
     "character_px": 48,
-    "palette_colours": 32
+    "palette_colours": 48
   },
   "style_sheet": {
     "task": "676e4dad-7be6-447f-8637-d369cf236922",
@@ -31,7 +36,7 @@
     },
     {
       "at": "2026-12-01",
-      "stage": "buildings-town",
+      "stage": "buildings-town (8 cells; top row kept as buildings-town-a, bottom row rejected)",
       "credits": 150
     }
   ]
