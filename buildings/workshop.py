@@ -146,6 +146,18 @@ class Workshop(Building):
 
         # ── Player override: lock workers to player-set target ────────────
         if self.player_worker_target is not None:
+            # A fixed head-count must not freeze the building's size: selling out
+            # still earns room to grow, exactly as it does under the rules.
+            # (Before Dec 2026 an ordered house was stuck at its starting capacity.)
+            _out = self.chain.finished
+            if any(v > 0 for v in self.sold_last_turn.values()) and self.inventory.get(_out, 0) <= 2:
+                self._sold_out_streak += 1
+                if self._sold_out_streak >= config.CAPACITY_EXPAND_STREAK:
+                    self._capacity_top = min(self._capacity_top + config.CAPACITY_EXPAND_STEP,
+                                             config.MAX_ABSOLUTE_WORKERS)
+                    self._sold_out_streak = 0
+            else:
+                self._sold_out_streak = 0
             target = min(self.player_worker_target, int(self._capacity_top))
             self.workers = target
             return f"Workshop: trabajadores fijados por jugador → {self.workers}."

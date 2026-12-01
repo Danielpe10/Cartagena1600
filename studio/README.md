@@ -189,3 +189,16 @@ stalls, E3 one person drawn over a roof, E4 bubble squeezed at the screen edge.
   sparse and repetitive; hut cooking fires read as traffic cones; offline lines repeat; ticker mixes English and
   Spanish and shows raw ids ("12.0×bread"); "cerebro: offline" visible; money numbers collide; a bubble whose
   speaker is off screen pins to the corner with no tail.
+
+### 2026-12-01 — after the first review
+- **People behind or on top of buildings: fixed at the cause.** Everything was sorted back-to-front by one number
+  per object, which cannot be right for a building several tiles wide: someone standing in front of its far end
+  was drawn before it. Each person is now placed against every object they touch on screen (in front if their
+  feet are past its footprint on either near side, behind otherwise). Rule: never fix a draw-order bug by nudging
+  a depth number.
+- Trade streets drawn like every other street (Daniel: the squared tiles did not match the town).
+- Viewer text: ticker events in Spanish from `events` in `world.json`, raw ids and "12.0×" cleaned; the brain's
+  status only with `?debug=1`; money numbers stack instead of colliding; a bubble whose speaker is out of view is
+  a caption at the foot of the picture; offline lines avoid what anyone in town said lately, with more of them.
+- Barrio built tighter (`lots.zone_gap`) with a fourth hut kind; warehouses, cargo and lanterns on the quay.
+- `qc.md` gained section G (text on screen).

@@ -52,6 +52,14 @@ Do not edit any file. Do not soften a finding because it looks hard to fix.
 - F2. No error text, missing-image boxes, magenta, or flat-colour placeholder rectangles anywhere.
 - F3. Nothing obviously modern or out of period (the game is set in Spanish colonial Cartagena, about 1600).
 
+### G. Text on screen
+- G1. Everything a viewer reads is in Spanish: bubbles, name tags, top bar, ticker. Quote any English.
+- G2. No raw data: no ids like "bread", no "12.0×", no debug or developer status ("offline", provider names).
+- G3. A bubble either points at a speaker who is on screen, or sits as a caption at the foot of the picture
+      with no pointer. It never covers its own speaker and never points at nobody.
+- G4. Floating money numbers can each be read; none overlap each other.
+- G5. Across the nine screenshots no two different speakers say the same sentence.
+
 ## Report format
 ```
 A1 PASS

@@ -38,6 +38,7 @@ def run(seed, scenario, turns, house=None, provider="offline", budget=1.0, quiet
     if house and house not in names:
         raise SystemExit("No house called {!r} in scenario {}. Houses: {}".format(house, scenario, ", ".join(names)))
     brain = None
+    agent_actions.PERSISTENT_HOUSES = {house} if house else set()
     if house:
         brain = brain_mod.Cerebro(provider=provider, background=False, cast=[house],
                                   governor_every=0, budget_usd=budget, seed=seed)
@@ -56,8 +57,9 @@ def run(seed, scenario, turns, house=None, provider="offline", budget=1.0, quiet
                 print("[T{:03d}] {:<10} {} -> {} {}".format(t["turn"], t["source"], t["action"],
                       "OK" if t["action_applied"] else "NO", t["action_result"]))
                 print("        «{}»".format(t["voice"][:140]))
-    ranked = sorted(sim.agents, key=lambda a: -worth(a, resources.BASE_PRICES))
-    table = {a.name: {"rank": i + 1, "gold": round(a.gold, 1), "worth": round(worth(a, resources.BASE_PRICES), 1),
+    prices = dict(resources.BASE_PRICES); prices.update(sim.market.last_price)   # stock at today's prices
+    ranked = sorted(sim.agents, key=lambda a: -worth(a, prices))
+    table = {a.name: {"rank": i + 1, "gold": round(a.gold, 1), "worth": round(worth(a, prices), 1),
                       "workers": getattr(a, "workers", 0), "bankrupt": bool(a.bankrupt)}
              for i, a in enumerate(ranked)}
     return table, orders, (brain.status() if brain else None)

@@ -224,6 +224,23 @@ def _errands(tl: dict) -> Dict[str, Tuple[str, Coord, str]]:
 _PARTY = {"TOWN": "la ciudad", "MERCADO": "el mercado", "ENDOWMENT": "la subsistencia", "CROWN": "la Corona"}
 
 
+def _event_line(e: dict) -> str:
+    """One ticker line for a world event, in Spanish.  The simulation writes its events in English and with raw
+    ids; the wording for viewers lives in studio/world.json ('events'), and what is not there is cleaned up."""
+    import re
+    name, desc = str(e.get("name", "")), str(e.get("description", ""))
+    known = (_WORLD.get("events") or {}).get(name)
+    if known:
+        return known
+    def qty(m):
+        n = float(m.group(1))
+        return "{} de {}".format(int(n) if n == int(n) else round(n, 1),
+                                 cerebro.GOOD_ES.get(m.group(2), m.group(2).replace("_", " ")))
+    desc = re.sub(r"(\d+(?:\.\d+)?)\s*[×x]\s*([a-z_]+)", qty, desc)
+    name = {"IMPORT": "Importación", "EXPORT": "Exportación"}.get(name, name)
+    return "{}: {}".format(name, desc[:140]) if name else desc[:140]
+
+
 def _empty_state() -> dict:
     return {"turn": 0, "ready": _get_sim() is not None, "city": {}, "prices": [], "events": [],
             "agents": [], "trades": [], "fleets": {"sailing": 0, "docked": 0, "attacked": 0},
@@ -266,8 +283,7 @@ def _build_state(tl: dict, since: int) -> dict:
     trades = sorted(tl.get("trades") or [],
                     key=lambda t: -float(t.get("qty", 0) or 0) * float(t.get("price", 0) or 0))[:6]
     fleets = tl.get("fleets") or []
-    events = ["{}: {}".format(e.get("name", ""), str(e.get("description", ""))[:140])
-              for e in (tl.get("events") or []) if e.get("name") not in ("CROWN",)][:8]
+    events = [_event_line(e) for e in (tl.get("events") or []) if e.get("name") not in ("CROWN",)][:8]
 
     return {
         "turn": tl.get("turn", 0),
@@ -481,7 +497,7 @@ def _placements() -> List[dict]:
     #    Nothing stands behind anything else, so every building shows its whole front.
     pending: Dict[str, int] = {}
 
-    def plan_row(b, options, along_c, ulen, v0, depth):
+    def plan_row(b, options, along_c, ulen, v0, depth, g):
         """One row of buildings: `ulen` tiles long from the block's back corner, `depth` deep, fronts on the street."""
         ext = (lambda o: (o[2], o[3])) if along_c else (lambda o: (o[3], o[2]))
         count = lambda o: used.get(o[0], 0) + pending.get(o[0], 0)
@@ -497,7 +513,7 @@ def _placements() -> List[dict]:
             o = ok[_crc(b["c0"] + u, b["r0"] + v0, b["zone"], along_c) % len(ok)]
             pending[o[0]] = pending.get(o[0], 0) + 1
             picks.append((o, u))
-            u += ext(o)[0] + gap
+            u += ext(o)[0] + g
         if not picks:
             return
         shift = (ulen - (picks[-1][1] + ext(picks[-1][0])[0])) // 2    # centre the row on its street
@@ -505,7 +521,7 @@ def _placements() -> List[dict]:
             v = v0 + depth - ext(o)[1]
             c, r = (u + shift, v) if along_c else (v, u + shift)
             pending[o[0]] -= 1
-            if clear(b, c, r, o[2], o[3], gap):
+            if clear(b, c, r, o[2], o[3], g):
                 build(b, o, c, r)
 
     for b in blocks:
@@ -513,18 +529,19 @@ def _placements() -> List[dict]:
         if not options:
             continue
         W, H = b["w"], b["h"]
+        g = int((lots.get("zone_gap") or {}).get(b["zone"], gap))  # a zone may be built tighter or looser
         da, db = min(row_depth, H), min(row_depth, W)              # depth of the +r row and of the +c row
-        if W >= db + gap + 2 and H >= da + gap + 2:                # room for both fronts: an L
+        if W >= db + g + 2 and H >= da + g + 2:                # room for both fronts: an L
             if _crc(b["c0"], b["r0"], "corner") % 2 == 0:          # which row gets the corner plot
-                plan_row(b, options, True, W, H - da, da)
-                plan_row(b, options, False, H - da - gap, W - db, db)
+                plan_row(b, options, True, W, H - da, da, g)
+                plan_row(b, options, False, H - da - g, W - db, db, g)
             else:
-                plan_row(b, options, False, H, W - db, db)
-                plan_row(b, options, True, W - db - gap, H - da, da)
+                plan_row(b, options, False, H, W - db, db, g)
+                plan_row(b, options, True, W - db - g, H - da, da, g)
         elif W >= H:
-            plan_row(b, options, True, W, H - da, da)
+            plan_row(b, options, True, W, H - da, da, g)
         else:
-            plan_row(b, options, False, H, W - db, db)
+            plan_row(b, options, False, H, W - db, db, g)
 
     # 3. one farm building at the back corner of each field
     farm = _options(_WORLD.get("field_buildings", []), sprites)

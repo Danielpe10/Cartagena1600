@@ -37,6 +37,7 @@
     line-height: 1.3; box-shadow: 3px 3px 0 rgba(0,0,0,.45); transition: opacity .4s; }
   .bubble::after { content: ""; position: absolute; left: 50%; bottom: -9px; margin-left: -7px;
     border: 7px solid transparent; border-top-color: #2a1c14; border-bottom: 0; }
+  .bubble.far::after { display: none; }
   .bubble .who { display: block; font-size: 11px; font-weight: 700; color: #8a3b24; margin-bottom: 2px; }
   .tag { position: absolute; transform: translate(-50%, 0); padding: 1px 6px; font-size: 11px;
     background: rgba(18,13,20,.85); color: var(--gold); border: 1px solid var(--gold); border-radius: 3px;
@@ -255,6 +256,7 @@ function shade(hex, k) {
 const GROUND = { 0: '#2f93a6', 1: '#b9a988', 2: '#9a7f55', 3: '#8b8b85', 4: '#c9bc9c', 5: '#6f8f3a', 6: '#cdb98e', 7: '#c9b184' };
 
 function drawTile(g, c, r, t) {
+  if (t === T.DOCK) t = T.STREET;                              // the trade streets are paved like the rest of town
   const x = isoX(c, r), y = isoY(c, r);
   diamond(g, c, r);
   g.fillStyle = shade(GROUND[t] || '#777', 0.94 + rnd(c, r) * 0.12);
@@ -351,7 +353,7 @@ function buildPlaced() {
     const ax = (p.flip ? sp.w - sp.anchor_x : sp.anchor_x) * k;
     const nx = isoX(p.c + p.w, p.r + p.d), ny = isoY(p.c + p.w, p.r + p.d);   // near corner of the footprint
     placed.push({ img, flip: p.flip, x: Math.round(nx - ax), y: Math.round(ny - sp.h * k), w: sp.w * k, h: sp.h * k,
-                  ship: !!p.ship, bob: rnd(p.c, p.r) * 6.28,
+                  ship: !!p.ship, bob: rnd(p.c, p.r) * 6.28, c1: p.c + p.w, r1: p.r + p.d,
                   depth: (p.c + p.w - 1) + (p.r + p.d - 1) + (p.walk ? -0.6 : 0.4) });
     // a building stands where it stands: nobody walks through it (matters for farm buildings set in the fields)
     if (!p.walk) for (let j = 0; j < p.d; j++) for (let i = 0; i < p.w; i++) {
@@ -497,7 +499,10 @@ function applyState(s, first) {
   takeThoughts(s.thoughts);
 }
 function coin(a, flow) {
-  particles.push({ a, lift: 60, life: 1.8, text: flow >= 0 ? '+' + flow : String(flow),
+  let near = 0;                                             // numbers already rising close by: start above them
+  for (const q of particles) if (Math.abs(q.a.x - a.x) + Math.abs(q.a.y - a.y) < 4) near++;
+  if (near >= 3) return;
+  particles.push({ a, lift: 60 + near * 20, life: 1.8, text: flow >= 0 ? '+' + flow : String(flow),
                    color: flow >= 0 ? '#f2c14e' : '#ff6b6b' });
 }
 
@@ -566,7 +571,7 @@ function renderHud(s) {
 function setStatus(ok) {
   const b = state && state.brain;
   $('statusText').textContent = !ok ? 'sin conexión con el servidor'
-    : (paused ? 'en pausa' : 'en vivo') + ' · ' + SPEED + 's/turno · cerebro: ' + (b ? b.provider : '—');
+    : (paused ? 'en pausa' : 'en vivo') + (Q.get('debug') === '1' ? ' · ' + SPEED + 's/turno · cerebro: ' + (b ? b.provider : '—') : '');
   document.body.classList.toggle('paused', paused || !ok);
 }
 function addCard(t) {
@@ -584,6 +589,21 @@ function addCard(t) {
 /* ───────────────────────── drawing ───────────────────────── */
 function actorXY(a) { return [isoX(a.x + 0.5, a.y + 0.5), isoY(a.x + 0.5, a.y + 0.5)]; }
 
+// Where a person goes in the back-to-front order.  One number per object cannot be right for a wide building,
+// so each person is placed against every object they touch on screen: in front of it if their feet are past
+// its footprint on either near side, behind it otherwise.
+function actorDepth(a, shown) {
+  const fx = a.x + 0.5, fy = a.y + 0.5, [sx, sy] = actorXY(a);
+  let k = a.x + a.y, lo = -1e9, hi = 1e9;
+  for (const b of shown) {
+    if (sx + 26 < b.x || sx - 26 > b.x + b.w || sy < b.y || sy - 80 > b.y + b.h) continue;
+    if (fx >= b.c1 || fy >= b.r1) { if (b.depth > lo) lo = b.depth; }
+    else if (b.depth < hi) hi = b.depth;
+  }
+  if (k <= lo) k = lo + 0.01;
+  if (k >= hi && hi > lo) k = hi - 0.01;
+  return k;
+}
 function drawActor(a, t) {
   const [cx, by] = actorXY(a), size = a.px;
   ctx.fillStyle = 'rgba(0,0,0,.30)';
@@ -675,11 +695,11 @@ function frame(t) {
   const vx0 = cam.x - vw / 2 - 260, vx1 = cam.x + vw / 2 + 260, vy0 = cam.y - vh / 2 - 60, vy1 = cam.y + vh / 2 + 260;
 
   // everything standing on the ground, back to front
-  const list = [];
-  for (const b of placed) if (b.x < vx1 && b.x + b.w > vx0 && b.y < vy1 && b.y + b.h > vy0) list.push([b.depth, 0, b]);
+  const list = [], shown = [];
+  for (const b of placed) if (b.x < vx1 && b.x + b.w > vx0 && b.y < vy1 && b.y + b.h > vy0) { list.push([b.depth, 0, b]); if (!b.ship) shown.push(b); }
   const seen = a => { const x = isoX(a.x, a.y), y = isoY(a.x, a.y); return x > vx0 && x < vx1 && y > vy0 && y < vy1; };
-  for (const a of crowd) if (seen(a)) list.push([a.x + a.y, 1, a]);
-  for (const a of actors.values()) if (seen(a)) list.push([a.x + a.y, 1, a]);
+  for (const a of crowd) if (seen(a)) list.push([actorDepth(a, shown), 1, a]);
+  for (const a of actors.values()) if (seen(a)) list.push([actorDepth(a, shown), 1, a]);
   list.sort((u, v) => u[0] - v[0]);
   for (const it of list) { if (it[1]) drawActor(it[2], t); else { ctx.imageSmoothingEnabled = smooth; drawPlaced(it[2], t); } }
   ctx.imageSmoothingEnabled = smooth;
@@ -730,8 +750,10 @@ function updateBubble(t, fa) {
     else if (bubbleActor) {
       const [x, y] = toScreen(bubbleActor, bubbleActor.px * 1.35);
       const half = Math.min(150, bubbleEl.offsetWidth / 2);
-      bubbleEl.style.left = Math.max(half + 4, Math.min(wrap.clientWidth - half - 4, x)) + 'px';
-      bubbleEl.style.top = Math.max(bubbleEl.offsetHeight + 4, y) + 'px';
+      const far = x < 0 || x > wrap.clientWidth || y > wrap.clientHeight || y < bubbleEl.offsetHeight + 4;
+      bubbleEl.classList.toggle('far', far);                 // speaker not in view: a caption at the foot of the picture, no pointer
+      bubbleEl.style.left = (far ? wrap.clientWidth / 2 : Math.max(half + 4, Math.min(wrap.clientWidth - half - 4, x))) + 'px';
+      bubbleEl.style.top = (far ? wrap.clientHeight - 14 : y) + 'px';
     }
   }
   if (!tagEl) { tagEl = document.createElement('div'); tagEl.className = 'tag'; overlay.appendChild(tagEl); }

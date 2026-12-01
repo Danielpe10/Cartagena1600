@@ -220,3 +220,54 @@ Known wart: the offline writer's stock phrases say "semana", which breaks the ti
 - **Cost growth with verbs and memory.** Mitigation: fixed context size, a cast, the budget gate.
 - **Pooled household budget (finding B8)** makes which goods sell partly arbitrary; it will distort competition for consumers until fixed.
 - **`play_server.py` is fragile.** New agent code stays out of it.
+
+## 14. First live run and what it taught (2026-12-01)
+
+xAI `grok-4.20-0309-non-reasoning`, Casa Aguirre, seed 1700, `cartagena_1600`, 30 turns, 0.11 USD.
+
+| | Rules | Agent |
+|---|---|---|
+| Gold | 3,558 | 1,453 |
+| Worth | 4,302 | 1,857 |
+| Workers | 18 | 3 |
+| Rank | 5 | 18 |
+
+Plumbing worked: 30 calls, 0 errors, 25 of 30 orders applied. The play was poor, and the transcript shows the context caused most of it:
+
+| What the agent did | What it had been told |
+|---|---|
+| Fired everyone on turns 7 and 12 while profitable | "7 of 40 hands -- mostly idle" (meant unused capacity) |
+| Stopped making clothing | "COLLAPSED -- glut, selling below cost is likely" (price vs the usual price, not vs its costs) and a rule "do not make more of a COLLAPSED good" |
+| Treated cheap cloth as bad news | The same glut label on its own input |
+| Ordered FIRE five times with nobody employed | Nothing about what its last orders did |
+| Planned to buy cloth, dump tools, pivot to paper | A verb list that included things it cannot do |
+| Hire 8, fire 2, fire 9, hire 4, fire 7 | No goal, no standing, no plan carried between turns; HOLD handed the house back to the rules, which rehired, and the agent fired them again |
+
+Changed the same day (cast houses; `cerebro_cartagena.py`, `agent_actions.py`):
+
+- **Margin** per unit in the house's own terms (asking price, input cost, wages) with a plain verdict; **Output** (made, sold, left, sold out or not); **Rivals** and their asking prices.
+- Price words are neutral and role-aware: a cheap input is marked as good for the house.
+- Labour wording: "N hands employed, all busy -- room to hire M more".
+- **Standing** (worth, rank, change), **Your plan** (carried forward), **You did** (last five orders, whether applied, and what happened next turn).
+- Orders of a cast house stay in force until it changes them; HOLD means change nothing (`agent_actions.PERSISTENT_HOUSES`).
+- The verb list in the world text matches the five real verbs; the "roughly one week" line is gone; the COLLAPSED rule is replaced by "judge by Margin and Output".
+
+These are the first pieces of design steps 2 (metrics, context) and 5 (memory written from facts). Not yet verified against the live model.
+
+### Second live run (same seed, new briefing)
+
+| | Rules | Agent, run 1 | Agent, run 2 |
+|---|---|---|---|
+| Gold | 3,558 | 1,453 | 4,726 |
+| Worth (stock at usual prices) | 4,302 | 1,857 | 5,288 |
+| Workers | 18 | 3 | 11 |
+| Orders applied | — | 25 of 30 | 29 of 30 |
+| Cost | — | 0.11 USD | 0.14 USD |
+
+The agent hired to 11, undercut its rival twice (−20%, −10%), then held for 26 turns. Its rival Compañía de Algodón ended at 4,769 instead of 5,839. It tried to hire 10 more on turn 4 and was refused.
+
+Found and fixed after reading the transcript:
+- **A house with an ordered head-count could never grow.** `decide_hiring` returned before the sold-out logic that raises capacity, so the agent sat at 11 while its rule twin grew to 18. Mills and workshops now earn capacity from selling out under an order too (also applies to a human player's buildings).
+- **Worth valued stock at the usual price**, which put the gold mine's unsellable dust at the top of the table. Worth now uses today's market price.
+
+Still open: it never raised its price despite selling out every turn at 26.4 while its rival asked 20.6; its spoken lines repeat; 26 of 30 paid calls returned HOLD (call only when something changed, or every few turns).

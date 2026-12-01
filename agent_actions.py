@@ -24,6 +24,8 @@ Buildings owned by the human player are never touched.
 
 from __future__ import annotations
 
+import os
+
 import re
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -118,6 +120,12 @@ def _market_price(sim: Any, good: str) -> float:
     return BASE_PRICES[good]
 
 
+# Houses whose orders stay in force until they change them (the model-driven cast).
+# For them HOLD means "change nothing"; for everyone else it hands the house back
+# to its rules and orders lapse after AGENT_ACTION_TTL turns.
+PERSISTENT_HOUSES = {c.strip() for c in os.environ.get("CEREBRO_CAST", "").split(",") if c.strip()}
+
+
 def apply(sim: Any, name: str, action_text: str, turn: int,
           good_aliases: Optional[Dict[str, str]] = None) -> Tuple[bool, str]:
     """Validate and apply one action.  Returns (applied, message in Spanish)."""
@@ -130,8 +138,12 @@ def apply(sim: Any, name: str, action_text: str, turn: int,
     if getattr(agent, "bankrupt", False):
         return False, "la casa está en quiebra"
     buildings = _npc_buildings(agent)
-    expires = turn + config.AGENT_ACTION_TTL
+    persistent = name in PERSISTENT_HOUSES
+    expires = 10 ** 9 if persistent else turn + config.AGENT_ACTION_TTL
     label = lambda g: (good_aliases or {}).get(g, g.replace("_", " "))
+
+    if act["verb"] == "HOLD" and persistent:
+        return True, "mantiene sus órdenes"
 
     if act["verb"] == "HOLD":
         lifted = 0

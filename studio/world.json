@@ -8,7 +8,10 @@
   "lots": {
     "gap": 2,
     "row_depth": 3,
-    "mirror": false
+    "mirror": false,
+    "zone_gap": {
+      "BARRIO_ESCLAVO": 1
+    }
   },
   "lots_note": "How a block is built. Buildings stand only along the block's two streets that face the camera, one row on each, 'gap' empty tiles between neighbours, rows at most 'row_depth' tiles deep; the far side of the block is a yard. So no building stands behind another. 'mirror' stays false: a mirrored building is lit from the wrong side.",
   "zone_sprites": {
@@ -52,7 +55,7 @@
       "choza",
       "choza_larga",
       "choza_monte",
-      "casa_baja",
+      "pesquera",
       "choza"
     ]
   },
@@ -188,7 +191,7 @@
     "INTERIOR": 0.07,
     "PLAZA_MAYOR": 0.05,
     "PUERTO": 0.03,
-    "BARRIO_ESCLAVO": 0.08
+    "BARRIO_ESCLAVO": 0.2
   },
   "yard_note": "Trees and wells on the unbuilt ground inside a block; share of free tiles that get one. Ids without approved art are skipped.",
   "people": {
@@ -362,6 +365,81 @@
       "sprite": "horca_heno",
       "c": 16,
       "r": 14.5
+    },
+    {
+      "sprite": "bodega",
+      "c": 13,
+      "r": 39
+    },
+    {
+      "sprite": "bodega_grande",
+      "c": 16.5,
+      "r": 42
+    },
+    {
+      "sprite": "pesquera",
+      "c": 14.5,
+      "r": 44
+    },
+    {
+      "sprite": "cajas",
+      "c": 15,
+      "r": 39.5
+    },
+    {
+      "sprite": "barriles",
+      "c": 15,
+      "r": 40
+    },
+    {
+      "sprite": "fardos",
+      "c": 12,
+      "r": 41
+    },
+    {
+      "sprite": "sacos",
+      "c": 19.5,
+      "r": 40
+    },
+    {
+      "sprite": "carreta",
+      "c": 18,
+      "r": 39
+    },
+    {
+      "sprite": "carreta",
+      "c": 20,
+      "r": 44
+    },
+    {
+      "sprite": "cajas",
+      "c": 20.5,
+      "r": 41
+    },
+    {
+      "sprite": "ancla",
+      "c": 12.5,
+      "r": 42.5
+    },
+    {
+      "sprite": "farol",
+      "c": 12,
+      "r": 38
+    },
+    {
+      "sprite": "farol",
+      "c": 20,
+      "r": 38
+    },
+    {
+      "sprite": "palma",
+      "c": 21.5,
+      "r": 45
+    },
+    {
+      "sprite": "barriles",
+      "c": 19,
+      "r": 43.5
     }
   ],
   "fixtures_note": "Things with a fixed place, in simulation tile coordinates (the bay is columns 2-8, rows 36-45; the quay is east and north of it). People walk around them unless 'walk' is true. Ids without approved art are skipped.",
@@ -478,5 +556,22 @@
       "h": 5
     }
   ],
-  "sea_note": "Simulation tiles the picture shows as water whatever the map says. Here: the harbour mouth, so the bay opens to the sea through the gap in the west wall. Nobody walks there in the picture."
+  "sea_note": "Simulation tiles the picture shows as water whatever the map says. Here: the harbour mouth, so the bay opens to the sea through the gap in the west wall. Nobody walks there in the picture.",
+  "events": {
+    "Pirate Raid": "Piratas en la costa: ninguna nave sale sin escolta.",
+    "Cotton Blight": "Plaga del algodón: la cosecha se pierde en los campos.",
+    "Fire at the Aduana": "Fuego en la Aduana: arde género en los almacenes.",
+    "Dutch Contraband": "Contrabando holandés: entra género de noche por la bahía.",
+    "Yellow Fever Outbreak": "Fiebre amarilla en la ciudad: faltan brazos en talleres y haciendas.",
+    "Holy Week": "Semana Santa: la ciudad guarda fiesta.",
+    "Earthquake": "Temblor de tierra: hay casas y bodegas dañadas.",
+    "Spanish Treasure Fleet": "Llega la flota de Sevilla: sube la demanda de telas finas.",
+    "New Settlers Arrive": "Llegan nuevos pobladores a la ciudad.",
+    "War Rumour with England": "Rumor de guerra con Inglaterra.",
+    "Portuguese Carrack": "Una carraca portuguesa fondea en la bahía.",
+    "Alcabala Doubled": "La Corona dobla la alcabala.",
+    "Inquisition Investigation": "El Santo Oficio investiga a una casa de comercio.",
+    "Import Shipment": "Llega un cargamento de importación."
+  },
+  "events_note": "The ticker line shown for each world event, by the event's name in the simulation (events.py writes them in English). An event not listed here is shown with its own text, ids and quantities cleaned up."
 }

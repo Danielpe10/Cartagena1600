@@ -238,7 +238,10 @@ def _flow_desc(flow: float, revenue: float) -> str:
     return "losing money, {:.0f} PoE net".format(flow)
 
 
-def _price_desc(good: str, price: Optional[float]) -> str:
+def _price_desc(good: str, price: Optional[float], role: Optional[str] = None) -> str:
+    """role: "sell" (the house makes this), "buy" (it is the house's input) or None.
+    The words say whether the price is low or high and, when the role is known,
+    whether that is good or bad FOR THIS HOUSE.  A cheap input is good news."""
     if price is None:
         return "{}: no market price".format(good)
     base = _BASE.get(good)
@@ -246,16 +249,21 @@ def _price_desc(good: str, price: Optional[float]) -> str:
         return "{}: {:.2f} PoE".format(good, price)
     pct = 100.0 * (price - base) / base
     if pct <= -40:
-        label = "COLLAPSED -- glut, selling below cost is likely"
+        label, low, high = "FAR BELOW usual -- plentiful", True, False
     elif pct <= -15:
-        label = "soft"
+        label, low, high = "below usual", True, False
     elif pct < 15:
-        label = "normal"
+        label, low, high = "normal", False, False
     elif pct < 60:
-        label = "strong"
+        label, low, high = "above usual", False, True
     else:
-        label = "SPIKING -- scarcity, the city is short"
-    return "{}: {:.2f} PoE ({:+.0f}% vs usual) -- {}".format(good, price, pct, label)
+        label, low, high = "FAR ABOVE usual -- the city is short", False, True
+    note = ""
+    if role == "buy":
+        note = " [your INPUT: cheap is GOOD for you]" if low else (" [your INPUT: dear is BAD for you]" if high else " [your input]")
+    elif role == "sell":
+        note = " [you SELL this: judge by Margin below, not by this]"
+    return "{}: {:.2f} PoE ({:+.0f}% vs usual) -- {}{}".format(good, price, pct, label, note)
 
 
 def _happiness_desc(h: float) -> str:
@@ -272,13 +280,91 @@ def _workers_desc(workers: int, cap: int) -> str:
     if cap <= 0:
         return "employs no one (pure trader)"
     if workers <= 0:
-        return "IDLE -- 0 of {} hands working".format(cap)
-    use = workers / cap
-    if use < 0.25:
-        return "{} of {} hands -- mostly idle".format(workers, cap)
-    if use < 0.8:
-        return "{} of {} hands".format(workers, cap)
-    return "{} of {} hands -- near full".format(workers, cap)
+        return "NO ONE EMPLOYED -- nothing is being made (room for {})".format(cap)
+    if workers >= cap * 0.8:
+        return "{} hands employed, all busy -- nearly at the limit of {}".format(workers, cap)
+    return "{} hands employed, all busy -- room to hire {} more".format(workers, cap - workers)
+
+
+def _sim_tables() -> Tuple[dict, float]:
+    try:
+        if ROOT not in sys.path:
+            sys.path.insert(0, ROOT)
+        import resources, config
+        return dict(resources.RECIPES), float(config.WORKER_UPKEEP)
+    except Exception:
+        return {}, 1.5
+
+
+_RECIPES, _UPKEEP = _sim_tables()
+_STAGE_IDX = {"farm": 0, "mill": 1, "workshop": 2}
+
+
+def _output_of(b: dict) -> Optional[str]:
+    keys = list((b.get("ask_prices") or {}).keys())
+    idx = _STAGE_IDX.get(str(b.get("building_type", "")))
+    return keys[idx] if idx is not None and idx < len(keys) else None
+
+
+def _economics(agent: dict, tl: dict) -> Tuple[List[str], Dict[str, str]]:
+    """What one more unit earns this house, whether buyers took everything, and
+    who else sells the same thing.  Returns (lines, role of each good)."""
+    market = tl.get("market") or {}
+    inv = agent.get("inventory") or {}
+    sold = agent.get("sold_last_turn") or {}
+    lines: List[str] = []
+    roles: Dict[str, str] = {}
+    for b in agent.get("buildings") or []:
+        out = _output_of(b)
+        if not out:
+            continue
+        roles[out] = "sell"
+        ask = float((b.get("player_price_targets") or {}).get(out)          # an order in force
+                    or (b.get("ask_prices") or {}).get(out) or _price_of(market, out) or 0.0)
+        recipe = _RECIPES.get(out) or {}
+        per = max(1.0, float(recipe.get("output_qty", 1) or 1))
+        in_cost, parts = 0.0, []
+        for g, q in (recipe.get("inputs") or {}).items():
+            roles.setdefault(g, "buy")
+            c = float(q) * float(_price_of(market, g) or _BASE.get(g, 0.0)) / per
+            in_cost += c
+            parts.append("{} {:.1f}".format(g, c))
+        made = float((b.get("production_this_turn") or {}).get(out, 0.0) or 0.0)
+        hands = int(_num(b, "workers"))
+        wage = hands * _UPKEEP / made if made > 0 else float(recipe.get("workers", 1) or 1) * _UPKEEP / per
+        margin = ask - in_cost - wage
+        verdict = ("EVERY UNIT SOLD IS PROFIT: making and selling more pays" if margin > 0.15 * max(ask, 0.01)
+                   else "thin: barely worth making" if margin > 0 else "LOSES MONEY on every unit at this price")
+        lines.append("Margin:     one {} sells for {:.1f}; costs {}wages {:.1f} -> {:+.1f} PoE each. {}".format(
+            out, ask, (", ".join(parts) + ", ") if parts else "", wage, margin, verdict))
+        left, got = float(inv.get(out, 0.0) or 0.0), float(sold.get(out, 0.0) or 0.0)
+        if made <= 0 and hands <= 0:
+            lines.append("Output:     made 0 {} this turn (no hands). Sold {:.0f}, {:.0f} left in store.".format(out, got, left))
+        elif got > 0 and (left < 1.0 or left < 0.15 * max(made, got)):
+            lines.append("Output:     made {:.0f} {}, sold {:.0f}, {:.0f} left -> SOLD OUT: buyers would have taken more.".format(made, out, got, left))
+        elif got > 0:
+            lines.append("Output:     made {:.0f} {}, sold {:.0f}, {:.0f} left unsold -> buyers did not take all of it at this price.".format(made, out, got, left))
+        else:
+            lines.append("Output:     made {:.0f} {}, sold NONE, {:.0f} in store -> price too high, or no buyers.".format(made, out, left))
+        rivals = []
+        for other in tl.get("agents") or []:
+            if other.get("name") == agent.get("name") or other.get("bankrupt"):
+                continue
+            for ob in other.get("buildings") or []:
+                if _output_of(ob) == out:
+                    rivals.append((float((ob.get("ask_prices") or {}).get(out) or 0.0), other.get("name", "?")))
+        rivals.sort()
+        lines.append("Rivals:     " + ("; ".join("{} asks {:.1f}".format(n, a) for a, n in rivals[:3])
+                                       if rivals else "nobody else sells {} -- you set the price".format(out)))
+    return lines, roles
+
+
+def _worth(agent: dict, market: Optional[dict] = None) -> float:
+    """Cash plus stock at today's market price (not the usual price: unsold gluts are not riches)."""
+    def px(g):
+        p = _price_of(market or {}, g)
+        return float(p) if p is not None else _BASE.get(g, 0.0)
+    return _num(agent, "gold") + sum(float(q or 0) * px(g) for g, q in (agent.get("inventory") or {}).items())
 
 
 # =============================================================================
@@ -373,7 +459,9 @@ def build_agent_context(agent: dict, tl: dict) -> Dict[str, Any]:
         idx = {"farm": 0, "mill": 1, "workshop": 2}.get(str(b.get("building_type", "")))
         if idx is not None and idx < len(keys) and keys[idx] not in outputs:
             outputs.append(keys[idx])
-            sells.append("{} (asking {:.2f})".format(keys[idx], float(b["ask_prices"][keys[idx]])))
+            _order = (b.get("player_price_targets") or {}).get(keys[idx])
+            sells.append("{} (asking {:.2f}{})".format(
+                keys[idx], float(_order or b["ask_prices"][keys[idx]]), ", by your order" if _order else ""))
 
     inv_str = ", ".join("{:.0f} {}".format(q, g) for g, q in
                         sorted(inv.items(), key=lambda kv: -float(kv[1] or 0))[:5]) or "empty"
@@ -398,6 +486,7 @@ def build_agent_context(agent: dict, tl: dict) -> Dict[str, Any]:
         flags.append("WINDFALL: an unusually good turn (+{:.0f} PoE).".format(flow))
 
     archetype = str(agent.get("archetype") or "")
+    _econ_lines, _roles = _economics(agent, tl)
     return {
         "name": agent.get("name", "?"),
         "archetype": archetype,
@@ -410,7 +499,8 @@ def build_agent_context(agent: dict, tl: dict) -> Dict[str, Any]:
         "workers": _workers_desc(workers, cap),
         "inventory": inv_str,
         "sold": sold_str,
-        "prices": [_price_desc(g, _price_of(market, g)) for g in goods],
+        "prices": [_price_desc(g, _price_of(market, g), _roles.get(g)) for g in goods],
+        "economics": _econ_lines,
         "actions": actions,
         "flags": flags,
         "sells": sells,
@@ -465,7 +555,6 @@ WORLD_KNOWLEDGE = """
 CARTAGENA DE INDIAS, c. 1600 -- HOW THIS WORLD WORKS
 ================================================================================
 Walled Spanish port on the Caribbean. Money is the peso de ocho (PoE).
-A turn is roughly one week.
 
 --- THE ECONOMY ---
 Chains run raw -> processed -> finished: cotton -> cloth -> clothing;
@@ -484,8 +573,9 @@ housing. Hungry or crowded people grow unhappy; an unhappy city stops growing.
 Bread, fish and meat are what the poor buy first.
 
 --- WHAT A HOUSE CAN ACTUALLY DO ---
-Hire or dismiss hands. Raise or cut its asking price. Hold stock or dump it.
-Buy inputs. Send a ship. Borrow. Build or buy another building. Wait.
+Hire or dismiss hands. Raise or cut its asking price. Dump stock. Or change nothing.
+Nothing else: a house cannot yet buy inputs by order, build, borrow or send ships.
+More hands make more goods, but only up to what the inputs and the buyers allow.
 ================================================================================
 """
 
@@ -528,8 +618,15 @@ def build_unified_prompt(city: dict, speakers: List[dict], memory: Dict[str, deq
         lines.append("Can price:  {}".format(", ".join(sp["sells"]) if sp["sells"] else "nothing (no ACTION but HOLD)"))
         for p in sp["prices"]:
             lines.append("Price:      {}".format(p))
+        lines.extend(sp.get("economics") or [])
+        if sp.get("_score"):
+            lines.append("Standing:   {}".format(sp["_score"]))
+        if sp.get("_plan"):
+            lines.append("Your plan:  {}".format(sp["_plan"]))
+        for h in sp.get("_history") or []:
+            lines.append("You did:    {}".format(h))
         for a in sp["actions"]:
-            lines.append("Did:        {}".format(a))
+            lines.append("House log:  {}".format(a))
         lines.append("FLAGS:      {}".format(" | ".join(sp["flags"]) if sp["flags"] else "none"))
         recent = list(memory.get(sp["name"], []))[-3:]
         lines.append("Do NOT repeat: {}".format(" / ".join(recent) if recent else "none -- fresh thoughts welcome"))
@@ -555,8 +652,16 @@ def build_unified_prompt(city: dict, speakers: List[dict], memory: Dict[str, deq
     lines.append("Rules:")
     lines.append("- A FLAG outranks everything else for that speaker.")
     lines.append("- If money is CRITICAL the plan is about cash: cut hands, dump stock, or borrow.")
-    lines.append("- If a price has COLLAPSED do not plan to make more of that good.")
-    lines.append("- The ACTION is really carried out and lasts about three turns. HOLD is a fine answer.")
+    lines.append("- Judge by 'Margin' and 'Output', not by a price being below usual. A positive margin that")
+    lines.append("  SELLS OUT means hire and make more. Cut hands only if units lose money or pile up unsold.")
+    lines.append("- A house with no hands makes nothing and earns nothing. Firing everyone is ruin, not thrift.")
+    if any(sp.get("_cast") for sp in speakers):
+        lines.append("- GOAL: end with more worth than your rivals. 'Standing' shows how you are doing.")
+        lines.append("- Your orders STAY IN FORCE until you change them. HOLD means: change nothing. Read 'You did'")
+        lines.append("  to see what your last orders caused, and keep 'Your plan' unless the facts have changed.")
+        lines.append("- One ACTION per turn. The PLAN may span several turns; the ACTION is its next step only.")
+    else:
+        lines.append("- The ACTION is really carried out and lasts about three turns. HOLD is a fine answer.")
     lines.append("- Speakers know each other. They may name a rival or the Governor.")
     lines.append("- Period voice, c. 1600. No modern words. No numbers in the VOICE unless natural.")
     return "\n".join(lines)
@@ -647,12 +752,17 @@ def offline_thought(sp: dict, city: dict, rng: random.Random, recent: List[str])
         mood, plan, avoid = "desesperado", "Despedir brazos y vender {} al precio que den.".format(good), "Quedarse sin caja en pocas semanas."
         voices = ["Vended {} a como paguen; prefiero poco hoy que nada mañana.".format(good),
                   "Me quedan semanas de plata, no meses; cada jornal me pesa.",
-                  "Que nadie fíe a nadie: en esta casa se cobra al contado."]
+                  "Que nadie fíe a nadie: en esta casa se cobra al contado.",
+                  "Cuento las monedas dos veces y siempre salen menos.",
+                  "Si la flota no trae comprador para {}, cierro antes de Pascua.".format(good),
+                  "El prestamista ya me saluda por mi nombre; mala señal."]
     elif sp["_nosale"] >= 3:
         mood, plan, avoid = "furioso", "Bajar el precio de {} y recortar la producción.".format(good), "Seguir llenando el almacén sin comprador."
         voices = ["Tres semanas con existencias de {} y ni un comprador; esto no es mercado, es castigo.".format(good),
                   "Bajad el precio de {}, que se pudre antes de venderse.".format(good),
-                  "Mis almacenes revientan y la plaza me da la espalda."]
+                  "Mis almacenes revientan y la plaza me da la espalda.",
+                  "Hasta los ratones se cansan de tanto {} sin vender.".format(good),
+                  "Quien quiera {}, que venga: hoy se regatea.".format(good)]
     elif sp["_idle"]:
         mood, plan, avoid = "preocupado", "Volver a contratar en cuanto suba el precio de {}.".format(good), "Perder a los mejores oficiales."
         voices = ["El taller en silencio me cuesta más sueño que el jornal.",
@@ -661,23 +771,33 @@ def offline_thought(sp: dict, city: dict, rng: random.Random, recent: List[str])
         mood, plan, avoid = "triunfante", "Reinvertir la ganancia en más {} y otra nave.".format(good), "Creer que la racha dura siempre."
         voices = ["¡Buena semana! Que corra el vino y se doblen los pedidos de {}.".format(good),
                   "La plaza paga lo que pido; así da gusto madrugar.",
-                  "Anotad esta semana en el libro con tinta buena."]
+                  "Anotad esta semana en el libro con tinta buena.",
+                  "Hoy invito yo en la taberna: {} se vendió hasta el último fardo.".format(good),
+                  "Pedid otro almacén, que este se nos queda chico."]
     elif sp["_flow"] > 20:
         mood, plan, avoid = "contento", "Sostener el precio de {} y contratar dos brazos más.".format(good), "Sobreproducir y hundir el precio."
         voices = ["Se vende {} y entra la plata; no pido más.".format(good),
                   "Negocio tranquilo, cuentas limpias. Sigamos así.",
-                  "Ni mucho ni poco: lo justo para dormir en paz."]
+                  "Ni mucho ni poco: lo justo para dormir en paz.",
+                  "La semana cierra con saldo a favor; demos gracias y sigamos.",
+                  "Buen género, buen precio, buen cliente: hoy tocaron los tres."]
     elif sp["_flow"] < -20:
         mood, plan, avoid = "preocupado", "Recortar jornales y revisar el precio de {}.".format(good), "Sangrar plata turno tras turno."
         voices = ["Otra semana pagando jornales sin ver un peso de vuelta.",
                   "Con {} no saco ni para el sebo de las velas.".format(good),
-                  "Habrá que apretar el cinto, y el de los mozos también."]
+                  "Habrá que apretar el cinto, y el de los mozos también.",
+                  "El libro de cuentas sangra; algo hay que cortar.",
+                  "Mucho trajín en la casa y poca plata en el arca."]
     else:
         mood, plan, avoid = "calculador", "Esperar y vigilar el precio de {}.".format(good), "Moverse antes de tiempo."
         voices = ["Ni gano ni pierdo; observo la plaza y espero mi hora.",
                   "Paciencia: el que corre en este puerto tropieza.",
-                  "Veamos qué trae la flota antes de mover un real."]
-    fresh = [v for v in voices if v not in recent] or voices
+                  "Veamos qué trae la flota antes de mover un real.",
+                  "Hoy escucho más de lo que hablo; en la plaza se aprende.",
+                  "Ni compro ni vendo hasta ver por dónde sopla el viento."]
+    heads = {r[:16] for r in recent}                        # the same opening from another mouth is still a repeat
+    fresh = ([v for v in voices if v not in recent and v[:16] not in heads]
+             or [v for v in voices if v not in recent] or voices)
     return {"plan": plan, "avoid": avoid, "action": offline_action(sp), "mood": mood, "voice": rng.choice(fresh)}
 
 
@@ -807,6 +927,10 @@ class Cerebro:
         self._lock = threading.Lock()
         self._pending: Optional[dict] = None
         self._wake = threading.Event()
+        # Cast houses: what they ordered, what came of it, their plan and standing.
+        self.order_log: Dict[str, List[dict]] = {}
+        self.plans: Dict[str, Tuple[int, str]] = {}
+        self.worth_log: Dict[str, List[Tuple[int, float]]] = {}
         self.stats = {"calls": 0, "errors": 0, "last_error": "", "last_latency_s": 0.0,
                       "turns_seen": 0, "turns_skipped": 0,
                       "actions_applied": 0, "actions_rejected": 0,
@@ -903,6 +1027,8 @@ class Cerebro:
         if not speakers:
             return
         names = [s["name"] for s in speakers]
+        if self.cast:
+            self._brief_cast(tl, city, speakers)
         prompt = build_unified_prompt(city, speakers, self.memory, self.lang)
 
         raw, parsed, source = "", {}, "offline"
@@ -923,7 +1049,10 @@ class Cerebro:
         new = []
         for sp in speakers:
             name = sp["name"]
-            recent = list(self.memory.get(name, []))
+            said = getattr(self, "_said", None)
+            if said is None:
+                said = self._said = deque(maxlen=14)            # what anyone in town said lately
+            recent = list(self.memory.get(name, [])) + list(said)
             got = parsed.get(name)
             src = source if got else "offline"
             if not got:
@@ -942,7 +1071,14 @@ class Cerebro:
                 "action": action, "action_applied": applied, "action_result": result,
                 "mood": got["mood"], "voice": got["voice"], "source": src,
             })
+            if self.cast and name in self.cast:
+                self.order_log.setdefault(name, []).append({
+                    "turn": city["turn"], "action": action, "applied": applied, "result": result,
+                    "gold": sp["_gold"], "workers": sp["_workers"], "outcome": ""})
+                if got.get("plan"):
+                    self.plans[name] = (city["turn"], got["plan"][:220])
             self.memory.setdefault(name, deque(maxlen=5)).append(got["voice"])
+            said.append(got["voice"])
             self.last_spoke[name] = city["turn"]
 
         with self._lock:
@@ -951,6 +1087,38 @@ class Cerebro:
                 self._next_id += 1
                 self.thoughts.append(t)
         self._journal(city["turn"], new, prompt, raw)
+
+    def _brief_cast(self, tl: dict, city: dict, speakers: List[dict]) -> None:
+        """Give each cast house its standing, its plan and what its last orders caused."""
+        agents = [a for a in (tl.get("agents") or []) if not a.get("bankrupt")]
+        _mk = tl.get("market") or {}
+        ranking = sorted(agents, key=lambda a: -_worth(a, _mk))
+        for sp in speakers:
+            name = sp["name"]
+            if name not in self.cast:
+                continue
+            sp["_cast"] = True
+            me = next((a for a in tl.get("agents") or [] if a.get("name") == name), None)
+            if me is None:
+                continue
+            w = _worth(me, _mk)
+            hist = self.worth_log.setdefault(name, [])
+            hist.append((city["turn"], w))
+            rank = next((i + 1 for i, a in enumerate(ranking) if a.get("name") == name), len(ranking))
+            trend = ""
+            if len(hist) > 1:
+                back = hist[max(0, len(hist) - 6)]
+                trend = "; {:+.0f} since turn {}".format(w - back[1], back[0])
+            sp["_score"] = "worth {:,.0f} PoE (cash + stock), rank {} of {} houses{}".format(w, rank, len(ranking), trend)
+            log = self.order_log.get(name, [])
+            if log and not log[-1]["outcome"]:
+                last = log[-1]
+                last["outcome"] = "next turn: cash {:+.0f}, hands {} -> {}, sold {}".format(
+                    sp["_gold"] - last["gold"], last["workers"], sp["_workers"], sp["sold"])
+            sp["_history"] = ["T{} {} -> {} ({}). {}".format(
+                o["turn"], o["action"], "done" if o["applied"] else "REFUSED", o["result"], o["outcome"]) for o in log[-5:]]
+            if name in self.plans:
+                sp["_plan"] = "(set turn {}) {}".format(*self.plans[name])
 
     def _account(self, prompt: str, raw: str) -> None:
         """Add this call to the session's spend; stop calling the model at the cap."""
