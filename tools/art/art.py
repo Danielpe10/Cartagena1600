@@ -16,6 +16,7 @@ a parent Daniel has not approved.
     python tools/art/art.py palette                derive the locked palette from the approved style sheet
     python tools/art/art.py pack <sheet>           slice, key out the background, downsize, re-map to the palette,
                                                    write sprites + a contact sheet to art_raw/_review/
+    python tools/art/art.py publish                copy every approved sheet's sprites to static/buildings/ + manifest
 
 pull needs only the standard library. palette and pack need Pillow and numpy.
 Claude's shells cannot reach SJinn's file host, so `pull` is the one step Daniel runs.
@@ -201,6 +202,7 @@ def cmd_palette():
     q = im.quantize(colors=n, method=Image.MEDIANCUT, dither=Image.NONE)
     pal = q.getpalette()[: n * 3]
     colours = [pal[i:i + 3] for i in range(0, len(pal), 3)]
+    colours += [c for c in style["targets"].get("accents", []) if c not in colours]
     save(PALETTE_FILE, {"from": str(src.relative_to(ROOT)), "colours": colours})
     print("palette: {} colours -> {}".format(len(colours), PALETTE_FILE.relative_to(ROOT)))
 
@@ -336,6 +338,37 @@ def cmd_pack(sid):
     print("\n".join(report))
 
 
+# ---- publish ----------------------------------------------------------------------------------------------
+
+def cmd_publish():
+    """Copy the sprites of every APPROVED sheet into static/buildings/ and rewrite static/buildings.json."""
+    import shutil
+    from PIL import Image
+    assets = load(ASSETS_FILE)
+    out = ROOT / "static" / "buildings"
+    out.mkdir(parents=True, exist_ok=True)
+    manifest = {"about": "Isometric object sprites. footprint = [width, depth] in map tiles. The sprite is anchored "
+                         "at the bottom corner of its footprint: bottom-centre of the image. Written by tools/art/art.py publish.",
+                "sprites": {}}
+    n = 0
+    for sid, sheet in assets["sheets"].items():
+        if not sheet.get("approved"):
+            continue
+        for cell in sheet["cells"]:
+            src = RAW / "_packed" / sid / (cell["id"] + ".png")
+            if not src.exists():
+                print("missing (run pack {}): {}".format(sid, cell["id"]))
+                continue
+            shutil.copyfile(src, out / (cell["id"] + ".png"))
+            w, h = Image.open(src).size
+            manifest["sprites"][cell["id"]] = {"image": "buildings/" + cell["id"] + ".png", "w": w, "h": h,
+                                               "footprint": cell["footprint"], "sheet": sid,
+                                               "kind": cell.get("kind", sheet["what"])}
+            n += 1
+    save(ROOT / "static" / "buildings.json", manifest)
+    print("published {} sprite(s) -> static/buildings/".format(n))
+
+
 # ---- main -------------------------------------------------------------------------------------------------
 
 def main(argv):
@@ -361,6 +394,8 @@ def main(argv):
         cmd_palette()
     elif cmd == "pack" and len(args) == 1:
         cmd_pack(args[0])
+    elif cmd == "publish":
+        cmd_publish()
     else:
         sys.exit(__doc__)
 

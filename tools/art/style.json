@@ -16,7 +16,45 @@
     "iso_tile_w": 64,
     "iso_tile_h": 32,
     "character_px": 48,
-    "palette_colours": 48
+    "palette_colours": 48,
+    "accents": [
+      [
+        196,
+        44,
+        40
+      ],
+      [
+        238,
+        190,
+        48
+      ],
+      [
+        52,
+        104,
+        196
+      ],
+      [
+        244,
+        240,
+        226
+      ],
+      [
+        120,
+        64,
+        150
+      ],
+      [
+        70,
+        150,
+        70
+      ],
+      [
+        24,
+        18,
+        22
+      ]
+    ],
+    "accents_note": "Colours the style sheet barely contains but objects need (awnings, doors, cloth). Appended to the derived palette."
   },
   "style_sheet": {
     "task": "676e4dad-7be6-447f-8637-d369cf236922",
@@ -37,6 +75,11 @@
     {
       "at": "2026-12-01",
       "stage": "buildings-town (8 cells; top row kept as buildings-town-a, bottom row rejected)",
+      "credits": 150
+    },
+    {
+      "at": "2026-12-01",
+      "stage": "buildings-town-b",
       "credits": 150
     }
   ]

@@ -14,7 +14,7 @@
       ],
       "task": "b00e3e0b-e9a3-49a0-8a90-de567bb8513d",
       "url": "https://edit.comfyonline.app/result/32dcf83c-2f20-4fcc-ad02-e68d0b8d25b2.jpg",
-      "approved": null,
+      "approved": "2026-12-01",
       "recorded": "2026-12-01",
       "cells": [
         {
@@ -83,14 +83,568 @@
           "desc": "a customs house: a wide two-storey grey stone building with a row of four round arches along the ground floor, small arched windows above and a terracotta roof"
         },
         {
-          "id": "puestos",
+          "id": "puesto_fruta",
+          "footprint": [
+            1,
+            1
+          ],
+          "desc": "three small wooden market stalls in a row, with striped red-and-yellow, blue-and-white and green-and-white awnings, heaped with fruit, bread and cloth"
+        },
+        {
+          "id": "puesto_pan",
+          "footprint": [
+            1,
+            1
+          ],
+          "desc": "(second stall of the row above)"
+        },
+        {
+          "id": "puesto_tela",
+          "footprint": [
+            1,
+            1
+          ],
+          "desc": "(third stall of the row above)"
+        }
+      ],
+      "note": "Requested as 4 cells; the row of three stalls is sliced as three separate sprites, so 6 objects are expected.",
+      "task": "165cf63f-3f7e-4767-9f3b-19329ca2d62f",
+      "url": "https://edit.comfyonline.app/result/c5ed869b-0af7-4fb3-933d-36433607a204.jpg",
+      "approved": "2026-12-01",
+      "recorded": "2026-12-01"
+    },
+    "buildings-country": {
+      "what": "buildings",
+      "cols": 3,
+      "rows": 2,
+      "each": "Each one is complete and free-standing, with its whole roof and both front walls visible down to the base.",
+      "cells": [
+        {
+          "id": "hacienda",
+          "footprint": [
+            4,
+            3
+          ],
+          "desc": "a large hacienda house: long whitewashed single-storey building with a terracotta roof and a shaded wooden veranda along its left-front wall"
+        },
+        {
+          "id": "granero",
           "footprint": [
             3,
             2
           ],
-          "desc": "three small wooden market stalls in a row, with striped red-and-yellow, blue-and-white and green-and-white awnings, heaped with fruit, bread and cloth"
+          "desc": "a wooden barn with a thatched roof and wide double doors, sacks of grain by the door"
+        },
+        {
+          "id": "rancho",
+          "footprint": [
+            3,
+            2
+          ],
+          "desc": "a small ranch house with adobe walls and a terracotta roof, attached to a wooden cattle pen made of rail fence"
+        },
+        {
+          "id": "pesquera",
+          "footprint": [
+            2,
+            2
+          ],
+          "desc": "a fisherman's hut of weathered planks with a palm-thatch roof, a net and a rack of drying fish beside it"
+        },
+        {
+          "id": "mina",
+          "footprint": [
+            3,
+            2
+          ],
+          "desc": "a mine entrance: a dark timber-framed tunnel mouth set in a low grey rock outcrop, with a small ore cart in front"
+        },
+        {
+          "id": "choza_monte",
+          "footprint": [
+            2,
+            2
+          ],
+          "desc": "a forest gatherer's hut of rough poles with a palm-thatch roof, bundles of tree bark stacked beside it"
+        }
+      ]
+    },
+    "buildings-process": {
+      "what": "buildings",
+      "cols": 3,
+      "rows": 2,
+      "each": "Each one is complete and free-standing, with its whole roof and both front walls visible down to the base.",
+      "cells": [
+        {
+          "id": "trapiche",
+          "footprint": [
+            3,
+            2
+          ],
+          "desc": "a sugar mill: an open-sided shed with a terracotta roof on wooden posts, a large wooden roller press and a copper boiling pan inside"
+        },
+        {
+          "id": "secadero",
+          "footprint": [
+            3,
+            2
+          ],
+          "desc": "a tobacco drying shed: a tall open-sided wooden barn with a thatched roof and rows of brown leaves hanging inside"
+        },
+        {
+          "id": "saladero",
+          "footprint": [
+            3,
+            2
+          ],
+          "desc": "a salting house: a low whitewashed building with a terracotta roof, barrels of salt and racks of split fish along its left-front wall"
+        },
+        {
+          "id": "tinas",
+          "footprint": [
+            3,
+            2
+          ],
+          "desc": "an indigo works: three square stone vats stepped one below the other, filled with deep blue liquid, next to a small roofed shed"
+        },
+        {
+          "id": "fundicion",
+          "footprint": [
+            3,
+            2
+          ],
+          "desc": "a smelting house: a squat stone building with a terracotta roof and a tall brick furnace chimney, a pile of ore beside it"
+        },
+        {
+          "id": "aserradero",
+          "footprint": [
+            3,
+            2
+          ],
+          "desc": "a sawmill and brick kiln yard: an open shed with stacked planks next to a domed brick kiln"
+        }
+      ]
+    },
+    "buildings-craft": {
+      "what": "buildings",
+      "cols": 3,
+      "rows": 2,
+      "each": "Each one is complete and free-standing, with its whole roof and both front walls visible down to the base.",
+      "cells": [
+        {
+          "id": "sastreria",
+          "footprint": [
+            2,
+            2
+          ],
+          "desc": "a tailor's shop: a narrow two-storey whitewashed house with a terracotta roof and bolts of coloured cloth displayed in its open ground-floor front"
+        },
+        {
+          "id": "destileria",
+          "footprint": [
+            3,
+            2
+          ],
+          "desc": "a rum distillery: an ochre building with a terracotta roof, a large copper still visible through a wide doorway and casks stacked outside"
+        },
+        {
+          "id": "confiteria",
+          "footprint": [
+            2,
+            2
+          ],
+          "desc": "a chocolate and cigar shop: a small cream house with a terracotta roof, green shutters and a wooden counter in its open front"
+        },
+        {
+          "id": "ahumadero",
+          "footprint": [
+            2,
+            2
+          ],
+          "desc": "a smokehouse: a small windowless stone building with a terracotta roof and a short wide chimney, strings of sausages hanging by the door"
+        },
+        {
+          "id": "botica",
+          "footprint": [
+            2,
+            2
+          ],
+          "desc": "an apothecary and dye shop: a small white house with a terracotta roof, shelves of jars visible through an open front and a large blue-stained tub outside"
+        },
+        {
+          "id": "casa_moneda",
+          "footprint": [
+            3,
+            2
+          ],
+          "desc": "a mint: a solid two-storey stone building with a terracotta roof, an iron-bound door and small barred windows"
+        }
+      ]
+    },
+    "buildings-civic": {
+      "what": "buildings",
+      "cols": 3,
+      "rows": 2,
+      "each": "Each one is complete and free-standing, with its whole roof and both front walls visible down to the base.",
+      "cells": [
+        {
+          "id": "catedral",
+          "footprint": [
+            4,
+            5
+          ],
+          "desc": "a colonial cathedral: a long stone nave with a terracotta roof, a tall square bell tower at the front and a plain wooden cross on top"
+        },
+        {
+          "id": "palacio",
+          "footprint": [
+            5,
+            3
+          ],
+          "desc": "the governor's palace: a wide two-storey whitewashed building with a terracotta roof, an arcade of arches below and a long wooden balcony above"
+        },
+        {
+          "id": "baluarte",
+          "footprint": [
+            3,
+            3
+          ],
+          "desc": "a fort bastion: a squat angular grey stone bulwark with crenellations and two black cannons on top"
+        },
+        {
+          "id": "puerta",
+          "footprint": [
+            3,
+            2
+          ],
+          "desc": "a city gate: a thick grey stone wall section with one large arched gateway and crenellations on top"
+        },
+        {
+          "id": "muralla",
+          "footprint": [
+            3,
+            1
+          ],
+          "desc": "a straight section of thick grey stone city wall with crenellations, running up and to the right"
+        },
+        {
+          "id": "cuartel",
+          "footprint": [
+            4,
+            2
+          ],
+          "desc": "a barracks: a long low stone building with a terracotta roof and a row of small windows"
+        }
+      ]
+    },
+    "harbour": {
+      "what": "buildings and harbour structures",
+      "cols": 3,
+      "rows": 2,
+      "each": "Each one is complete and free-standing, with its whole roof and both front walls visible down to the base.",
+      "cells": [
+        {
+          "id": "bodega_grande",
+          "footprint": [
+            4,
+            3
+          ],
+          "desc": "a large harbour warehouse: a long ochre building with a terracotta roof and two big arched cargo doors, crates and sacks stacked outside"
+        },
+        {
+          "id": "bodega",
+          "footprint": [
+            3,
+            2
+          ],
+          "desc": "a small warehouse of dark timber planks with a terracotta roof and one wide sliding door"
+        },
+        {
+          "id": "escritorio",
+          "footprint": [
+            2,
+            2
+          ],
+          "desc": "a merchant's counting house: a neat two-storey whitewashed house with a terracotta roof and blue shutters"
+        },
+        {
+          "id": "grua",
+          "footprint": [
+            1,
+            1
+          ],
+          "desc": "a wooden harbour crane: a treadwheel hoist on a timber frame with a rope and hook"
+        },
+        {
+          "id": "muelle",
+          "footprint": [
+            3,
+            1
+          ],
+          "desc": "a section of wooden pier: thick plank decking on dark wooden piles, running up and to the right"
+        },
+        {
+          "id": "astillero",
+          "footprint": [
+            3,
+            2
+          ],
+          "desc": "a small shipyard: the wooden ribs of an unfinished hull resting on a timber slipway"
+        }
+      ]
+    },
+    "ships": {
+      "what": "ships",
+      "cols": 3,
+      "rows": 2,
+      "each": "Each ship is complete, shown with its bow pointing down and to the left. Draw only the vessel: no water, no waves, no wake.",
+      "cells": [
+        {
+          "id": "galeon",
+          "footprint": [
+            4,
+            2
+          ],
+          "desc": "a Spanish galleon with three masts, cream sails set, a high stern castle and a red-and-gold flag"
+        },
+        {
+          "id": "galeon_anclado",
+          "footprint": [
+            4,
+            2
+          ],
+          "desc": "the same kind of galleon at anchor with all sails furled"
+        },
+        {
+          "id": "balandra",
+          "footprint": [
+            3,
+            1
+          ],
+          "desc": "a small single-masted sloop with one triangular sail set"
+        },
+        {
+          "id": "barca_pesca",
+          "footprint": [
+            2,
+            1
+          ],
+          "desc": "a small open fishing boat with one short mast, a net piled in the bow"
+        },
+        {
+          "id": "bote",
+          "footprint": [
+            1,
+            1
+          ],
+          "desc": "a small empty rowing boat with two oars"
+        },
+        {
+          "id": "barco_pirata",
+          "footprint": [
+            3,
+            2
+          ],
+          "desc": "a two-masted brigantine with dark patched sails and a plain black flag"
+        }
+      ]
+    },
+    "housing": {
+      "what": "buildings",
+      "cols": 3,
+      "rows": 2,
+      "each": "Each one is complete and free-standing, with its whole roof and both front walls visible down to the base.",
+      "cells": [
+        {
+          "id": "casa_esquina",
+          "footprint": [
+            2,
+            2
+          ],
+          "desc": "a two-storey ochre town house with a terracotta roof, a corner balcony and green shutters"
+        },
+        {
+          "id": "casona",
+          "footprint": [
+            4,
+            3
+          ],
+          "desc": "a rich merchant's mansion: a large two-storey whitewashed house with a terracotta roof, a carved stone doorway and long balconies"
+        },
+        {
+          "id": "casa_tienda",
+          "footprint": [
+            2,
+            2
+          ],
+          "desc": "a one-storey cream house with a terracotta roof and a small shop window with a wooden shutter propped open"
+        },
+        {
+          "id": "choza",
+          "footprint": [
+            1,
+            1
+          ],
+          "desc": "a small round hut with mud walls and a conical palm-thatch roof"
+        },
+        {
+          "id": "choza_larga",
+          "footprint": [
+            2,
+            1
+          ],
+          "desc": "a low rectangular hut of cane and mud with a palm-thatch roof and a cooking fire pit outside"
+        },
+        {
+          "id": "posada",
+          "footprint": [
+            3,
+            2
+          ],
+          "desc": "an inn: a two-storey ochre building with a terracotta roof, a wide gateway for carts and a lantern by the door"
+        }
+      ]
+    },
+    "props": {
+      "what": "small objects",
+      "cols": 4,
+      "rows": 4,
+      "each": "Each object is complete and stands alone.",
+      "cells": [
+        {
+          "id": "cajas",
+          "footprint": [
+            1,
+            1
+          ],
+          "desc": "a stack of three wooden crates"
+        },
+        {
+          "id": "barriles",
+          "footprint": [
+            1,
+            1
+          ],
+          "desc": "three wooden barrels, two standing and one on its side"
+        },
+        {
+          "id": "sacos",
+          "footprint": [
+            1,
+            1
+          ],
+          "desc": "a pile of five burlap sacks"
+        },
+        {
+          "id": "carreta",
+          "footprint": [
+            1,
+            1
+          ],
+          "desc": "a two-wheeled wooden ox cart, empty"
+        },
+        {
+          "id": "pozo",
+          "footprint": [
+            1,
+            1
+          ],
+          "desc": "a round stone well with a wooden frame and bucket"
+        },
+        {
+          "id": "palma",
+          "footprint": [
+            1,
+            1
+          ],
+          "desc": "a tall coconut palm tree"
+        },
+        {
+          "id": "ceiba",
+          "footprint": [
+            2,
+            2
+          ],
+          "desc": "a large broad shade tree with a thick trunk"
+        },
+        {
+          "id": "arbusto",
+          "footprint": [
+            1,
+            1
+          ],
+          "desc": "a low flowering bush with red flowers"
+        },
+        {
+          "id": "canon",
+          "footprint": [
+            1,
+            1
+          ],
+          "desc": "a black iron cannon on a wooden carriage with a small pile of cannonballs"
+        },
+        {
+          "id": "cruz",
+          "footprint": [
+            1,
+            1
+          ],
+          "desc": "a tall stone wayside cross on a stepped base"
+        },
+        {
+          "id": "fuente",
+          "footprint": [
+            1,
+            1
+          ],
+          "desc": "a small round stone fountain"
+        },
+        {
+          "id": "farol",
+          "footprint": [
+            1,
+            1
+          ],
+          "desc": "an iron street lantern on a wooden post"
+        },
+        {
+          "id": "cerca",
+          "footprint": [
+            1,
+            1
+          ],
+          "desc": "a short section of wooden rail fence running up and to the right"
+        },
+        {
+          "id": "horca_heno",
+          "footprint": [
+            1,
+            1
+          ],
+          "desc": "a haystack with a pitchfork stuck in it"
+        },
+        {
+          "id": "ancla",
+          "footprint": [
+            1,
+            1
+          ],
+          "desc": "a large iron ship's anchor leaning on a coil of rope"
+        },
+        {
+          "id": "fardos",
+          "footprint": [
+            1,
+            1
+          ],
+          "desc": "two bales of cotton tied with rope"
         }
       ]
     }
+  },
+  "planned_not_specified_yet": {
+    "icons-1/icons-2": "40 goods icons from resources.BASE_PRICES, flat front view, 5x4 per sheet",
+    "portraits": "12 character busts, 4x3",
+    "terrain": "isometric ground tiles; first attempt in code from the palette, generated only if that looks poor"
   }
 }

@@ -1,0 +1,115 @@
+{
+  "about": "Isometric object sprites. footprint = [width, depth] in map tiles. The sprite is anchored at the bottom corner of its footprint: bottom-centre of the image. Written by tools/art/art.py publish.",
+  "sprites": {
+    "casa_alta": {
+      "image": "buildings/casa_alta.png",
+      "w": 128,
+      "h": 148,
+      "footprint": [
+        2,
+        2
+      ],
+      "sheet": "buildings-town-a",
+      "kind": "buildings"
+    },
+    "casa_baja": {
+      "image": "buildings/casa_baja.png",
+      "w": 160,
+      "h": 141,
+      "footprint": [
+        3,
+        2
+      ],
+      "sheet": "buildings-town-a",
+      "kind": "buildings"
+    },
+    "taller": {
+      "image": "buildings/taller.png",
+      "w": 160,
+      "h": 161,
+      "footprint": [
+        3,
+        2
+      ],
+      "sheet": "buildings-town-a",
+      "kind": "buildings"
+    },
+    "panaderia": {
+      "image": "buildings/panaderia.png",
+      "w": 160,
+      "h": 149,
+      "footprint": [
+        3,
+        2
+      ],
+      "sheet": "buildings-town-a",
+      "kind": "buildings"
+    },
+    "molino": {
+      "image": "buildings/molino.png",
+      "w": 160,
+      "h": 163,
+      "footprint": [
+        3,
+        2
+      ],
+      "sheet": "buildings-town-b",
+      "kind": "buildings"
+    },
+    "taberna": {
+      "image": "buildings/taberna.png",
+      "w": 160,
+      "h": 132,
+      "footprint": [
+        3,
+        2
+      ],
+      "sheet": "buildings-town-b",
+      "kind": "buildings"
+    },
+    "aduana": {
+      "image": "buildings/aduana.png",
+      "w": 224,
+      "h": 168,
+      "footprint": [
+        4,
+        3
+      ],
+      "sheet": "buildings-town-b",
+      "kind": "buildings"
+    },
+    "puesto_fruta": {
+      "image": "buildings/puesto_fruta.png",
+      "w": 64,
+      "h": 81,
+      "footprint": [
+        1,
+        1
+      ],
+      "sheet": "buildings-town-b",
+      "kind": "buildings"
+    },
+    "puesto_pan": {
+      "image": "buildings/puesto_pan.png",
+      "w": 64,
+      "h": 81,
+      "footprint": [
+        1,
+        1
+      ],
+      "sheet": "buildings-town-b",
+      "kind": "buildings"
+    },
+    "puesto_tela": {
+      "image": "buildings/puesto_tela.png",
+      "w": 64,
+      "h": 81,
+      "footprint": [
+        1,
+        1
+      ],
+      "sheet": "buildings-town-b",
+      "kind": "buildings"
+    }
+  }
+}
