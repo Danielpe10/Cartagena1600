@@ -1,0 +1,21 @@
+{
+  "about": "The locked look of Cartagena 1600. Every generation request is compiled from this file plus one entry in assets.json; requests are never written by hand. The approved style sheet is passed as image 1 with every request. Nothing here is final until 'style_sheet.approved' is a date.",
+  "provider": "sjinn",
+  "model": "nano-banana-pro",
+  "resolution": "2K",
+  "credits_per_image": 150,
+  "usd_per_credit": 0.0006,
+  "view": "fixed top-down three-quarter view (RPG town view): ground seen from above, every building shows its front wall and roof; square tile grid, no perspective, no camera tilt",
+  "style": "Crisp chunky pixel art with visible square pixels, hard edges, no anti-aliasing, no blur, no gradients, flat shading with at most three tones per material. Limited warm palette of about 32 colours: ochre, cream and white walls, terracotta roofs, turquoise and deep blue water, sandy stone streets, deep green foliage, dark brown wood. One-pixel dark brown outline around buildings and objects, none on the ground. Light from the top left, short shadows to the bottom right.",
+  "negative": "No people, animals or figures unless the asset entry lists them. No text, letters, numbers, signs with writing, labels, user interface, borders, frames or watermarks. No photo-realism, no 3D render, no painterly brushwork, no isometric diamond grid.",
+  "targets": { "tile_px": 32, "character_px": 48, "palette_colours": 32 },
+  "style_sheet": {
+    "task": "676e4dad-7be6-447f-8637-d369cf236922",
+    "url": null,
+    "approved": null
+  },
+  "ledger": [
+    { "at": "2026-12-01", "stage": "start", "balance": 24945 },
+    { "at": "2026-12-01", "stage": "style sheet v1 submitted", "credits": 150 }
+  ]
+}

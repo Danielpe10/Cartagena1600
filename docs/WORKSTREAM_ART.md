@@ -51,7 +51,7 @@ These lock the style. Changing them later means regenerating everything.
 | Palette | One fixed palette of ~32 colours, warm: ochre walls, terracotta roofs, turquoise sea, deep green | Every generated piece is re-mapped to it, which is what makes mixed sources look like one game. |
 | Outline | 1 px dark outline on characters and objects, none on terrain | Separates actors from ground at stream bitrate. |
 | Language of on-screen text | Spanish (current) | Matches the voice lines. Confirm if the stream audience is English-speaking. |
-| Source of art | PixelLab API for characters and objects; hand clean-up in Aseprite or LibreSprite where needed | See §7 for cost and alternatives. |
+| Source of art | **Decided:** SJinn (`nano-banana-pro`) sheets for buildings, terrain, props, icons and portraits; characters drawn in code for now | Already paid for; see §7. |
 
 ## 5. Phase 1 — Renderer and map (no purchased art)
 
@@ -86,51 +86,54 @@ Order matters; each step is visible on its own.
 | Portraits | 12, one per character kind, 3 moods each if budget allows | 96–128 px, for the thought cards |
 | UI | panel frame, card frame, speech bubble, mood marks, title plate | 9-slice where it stretches |
 
-## 7. Phase 2 — Pipeline
+## 7. Phase 2 — Pipeline (decided 2026-12-01: SJinn sheets, gated)
 
-### PixelLab (recommended)
+Daniel chose to generate through the **SJinn connector** he already pays for, using what the GVP studio learned (`C:\\Users\\danie\\DGVP\\studio\\README.md`). No new account. PixelLab stays a fallback for characters only.
 
-Needs an account and an API key, which Daniel creates. Put the key in `.env` as `PIXELLAB_API_KEY` (the file is git-ignored). Their API reference written for coding assistants is at `https://api.pixellab.ai/v2/llms.txt` — read it before writing any call; do not rely on the endpoint names below without checking.
+**Characters are drawn in code for now** (`build_characters.py`). Do not spend credits on characters or animation until Daniel asks.
 
-Prices seen on `pixellab.ai/pixellab-api` on 2026-12-01 (the page calls them estimates that vary with GPU time):
+### Cost
+`nano-banana-pro` at 2K is 150 credits, about $0.09 (GVP `rates.json`). The balance was 24,945 credits on 2026-12-01 and is **shared with the GVP show**. One image holds a whole sheet that code slices up, so the full set is about 10–15 images: roughly 2,000 credits. Log every spend in `tools/art/style.json` → `ledger`.
 
-| Asset | Endpoint seen | Count | Est. cost |
-|---|---|---|---|
-| Characters, 4 directions, 64 px | `create-character-with-4-directions` ~$0.012 | 12 | $0.15 |
-| Animations, 4 frames, per direction | `animate-character` v3 ~$0.013 | 12 × 3 × 4 | $1.86 |
-| Terrain tilesets, 32 px | `create-tileset` ~$0.010 | 8 | $0.08 |
-| Buildings | 1-direction object ~$0.08 | 30 | $2.40 |
-| Ships, 8 directions | 8-direction object ~$0.08 | 3 | $0.24 |
-| Props | `map-objects` ~$0.010 | 25 | $0.25 |
-| Goods icons, 64 px | image ~$0.007 | 40 | $0.29 |
-| Portraits | pro image ~$0.08 | 36 | $2.88 |
-| **One pass** | | | **≈ $8** |
+### The rules (each one cost GVP real credits to learn)
+1. **Lock the look first.** `tools/art/style.json` holds the view, the style line and the "never draw" line. One approved style sheet is passed as image 1 with every request.
+2. **Specs, not prompts.** Each sheet is an entry in `tools/art/assets.json` (id, grid, cell contents). `tools/art/compile.py` prints the exact request; submit it unchanged. To change a result, change the spec and re-compile.
+3. **Gates.** Nothing is generated from an unapproved parent. Order: style sheet → Daniel approves → one sheet per category → Daniel approves each → variants.
+4. **Derive, don't regenerate.** Variants are made locally: mirrors, recolours (roof and wall swaps), crops, downscales. A model is never asked for "the same but…".
+5. **No generated animation.** Walk cycles, water, smoke and flags are made in code.
+6. **No text from a model.** Signs, labels and UI text are drawn in code.
+7. **Script checks before eyes.** `tools/art/pack.py` slices a sheet, removes the background, downsizes to the target grid, re-maps to the locked palette, and rejects cells that are empty, clipped at the edge or off-size. It writes one contact sheet per batch to `art_raw/_review/`; that is what Claude and Daniel look at.
+8. **Reuse first.** Check `static/` and `art_raw/approved/` before generating.
+9. **Keep everything.** Raw results go to `art_raw/<sheet>/<task>.png` (git-ignored) with task id and URL recorded in `assets.json`; rejected ones keep a one-line reason.
 
-Expect four or five attempts per asset before one is right: **budget $30–40**. Check whether API use needs a subscription tier on top; the API page did not list plan prices.
+### Known behaviour of the model (from GVP)
+- Naming a labelled object makes it draw extras: say what must not appear.
+- Several reference images in one request get blended: one reference (the style sheet) per request.
+- It is a general image model, not a pixel-grid generator: expect soft edges and off-grid pixels. `pack.py`'s downscale and palette step is what makes the result game-ready. If a category will not survive that step, say so rather than spending more.
 
-Build `tools/art/generate.py`:
+### Sheets planned
+| Sheet | Contents | Grid |
+|---|---|---|
+| style | one small scene; reference only, not sliced | — |
+| buildings-town | town house ×2, workshop, mill, bakery, tavern, customs house, market stalls | 4×2 |
+| buildings-civic | church, palace, fort bastion, city gate, wall straight, wall corner | 3×2 |
+| buildings-country | hacienda house, barn, hut ×2, sugar mill, well | 3×2 |
+| harbour | warehouse ×2, quay pieces, crane, galleon, sloop, fishing boat | 4×2 |
+| terrain | street, plaza, sand, grass, 3 crop fields, water, dock planks | 3×3 |
+| props | crates, barrels, sacks, cart, palm, ceiba, cannon, fence, lantern, stall | 4×4 |
+| icons-1, icons-2 | goods from `resources.BASE_PRICES`, 20 per sheet | 5×4 |
+| portraits | 12 character kinds, bust | 4×3 |
 
-- Reads `tools/art/assets.yaml` — one entry per asset: id, kind, size, prompt, reference image, endpoint.
-- One **style reference** image per category (one character, one building, one tile), approved by Daniel first, passed with every call.
-- Writes raw results to `art_raw/<id>/<n>.png` (git-ignored) and never overwrites; picking is a separate step.
-- `tools/art/pack.py` takes the picked files, re-maps them to the locked palette, checks size and transparency, builds the sheets and writes the manifests into `static/`.
-- Prints the spend per run and stops at a `--budget` limit.
-
-### Alternatives
-
+### Alternatives kept in reserve
 | Option | Use it for | Catch |
 |---|---|---|
-| Retro Diffusion (API, or $65 Aseprite extension that runs locally) | Tiles and items; a second opinion on style | Another account; animation is API-only |
-| Grok / other general image models | Concept art, key art, stream overlays, portraits to be redrawn | Not true pixel grid; needs downscaling and clean-up |
-| Free packs (Kenney CC0, LPC with attribution) | Crowd filler, props, UI frames | Generic European medieval; LPC licences need credits on stream |
-| Commissioned pixel artist | Landmarks and the title card, where identity matters most | Slow and the costliest per piece |
-| Code-drawn (`build_*.py`) | Placeholders, water animation, simple props | Low ceiling |
+| PixelLab | Characters with real 4-direction walk cycles, if code-drawn ones are not good enough | New account; about $0.01–0.08 per asset |
+| Free packs (Kenney CC0, LPC with attribution) | Crowd filler, props, UI frames | Generic European medieval; LPC needs credits on stream |
+| Commissioned pixel artist | Landmarks and the title card | Slowest and costliest |
 
 ### Rules for generated art
-
 - No real people's likenesses, no copies of existing games' sprites or characters.
-- Keep prompts and seeds in `assets.yaml` so any piece can be regenerated.
-- Check the licence terms of whichever service is used before the stream goes public, and keep a `static/CREDITS.md`.
+- Check SJinn's licence terms for commercial and streaming use before the stream goes public; keep `static/CREDITS.md`.
 
 ## 8. Phase 3 — Stream polish
 
@@ -175,3 +178,4 @@ _(empty — add here when B needs data the simulation does not expose)_
 ## 13. Log
 
 - 2026-12-01 — Brief written. Spectator view v1 exists with code-drawn placeholders. No style decisions made yet.
+- 2026-12-01 — Pipeline decided: SJinn sheets with GVP-style gates; characters in code. Style sheet v1 submitted (task `676e4dad-7be6-447f-8637-d369cf236922`, 150 credits), awaiting Daniel's approval. `compile.py`, `pack.py` and `assets.json` are not written yet.
