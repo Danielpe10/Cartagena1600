@@ -485,6 +485,11 @@ def _placements() -> List[dict]:
         _placements_cache = []
         return _placements_cache
 
+    if _WORLD.get("lots_plan"):                  # a plan map is built by its own rules (plan_lots.py)
+        import plan_lots
+        _placements_cache = plan_lots.place(city_map, _WORLD["lots_plan"], sprites)
+        return _placements_cache
+
     vs, m = VISUAL_SCALE, BLOCK_MARGIN
     used: Dict[str, int] = {}
     out: List[dict] = []

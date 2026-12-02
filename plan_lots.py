@@ -1,0 +1,161 @@
+# -*- coding: utf-8 -*-
+"""
+plan_lots.py -- houses, institutions and plaza furniture for a plan map (real_map.py)
+======================================================================================
+The standard map's blocks are small rectangles and spectate._placements() builds them front by front.  A plan
+map's blocks are big and cut by slanting walls, so they are built the way a colonial block was: a row of houses
+wall to wall along the street the camera looks at, then patios, then further rows behind, to the back of the block.
+Every sprite faces the camera's street (+r); nothing is mirrored.
+
+All choices (which sprites in which district, how dense, which landmark gets which sprite) come from the map's
+world file, studio/maps/<name>.world.json, key 'lots_plan'.  Coordinates are picture tiles.
+"""
+from __future__ import annotations
+
+import zlib
+from collections import deque
+from typing import Dict, List
+
+
+def _h(*parts) -> int:
+    return zlib.crc32("|".join(str(p) for p in parts).encode("utf-8"))
+
+
+def _pick(options, *key):
+    total = sum(w for _, w in options)
+    n = _h(*key) % total
+    for name, w in options:
+        if n < w:
+            return name
+        n -= w
+    return options[0][0]
+
+
+def place(m, cfg: dict, sprites: dict) -> List[dict]:
+    C, R, grid = m.MAP_COLS, m.MAP_ROWS, m.grid
+    used = [[False] * C for _ in range(R)]
+    out: List[dict] = []
+    ox, oy = m.plan["offset"]
+
+    def size(name, scale=1.0):
+        w, d = sprites[name]["footprint"]
+        return max(1, int(round(w * scale))), max(1, int(round(d * scale)))
+
+    def fits(c, r, w, d, code):
+        if c < 0 or r < 0 or c + w > C or r + d > R:
+            return False
+        return all(grid[y][x] == code and not used[y][x] for y in range(r, r + d) for x in range(c, c + w))
+
+    def put(name, c, r, w, d, **extra):
+        for y in range(r, r + d):
+            for x in range(c, c + w):
+                used[y][x] = True
+        o = {"sprite": name, "c": c, "r": r, "w": w, "d": d}
+        o.update(extra)
+        out.append(o)
+
+    def have(options):
+        return [(n, w) for n, w in options if n in sprites]
+
+    # 1. institutions, each on the block tiles nearest its place on the plan
+    places = {}
+    for town in ("city", "getsemani"):
+        for name, (c, r) in m.plan.get(town, {}).get("landmarks", {}).items():
+            places[name] = (c + ox, r + oy)
+    places["palace"] = m.PALACE_COORD
+    for name, spec in (cfg.get("landmarks") or {}).items():
+        sprite, scale = spec[0], float(spec[1]) if len(spec) > 1 else 1.0
+        if name not in places or sprite not in sprites:
+            continue
+        w, d = size(sprite, scale)
+        tc, tr = places[name]
+        best = None
+        for r in range(tr - 12, tr + 13):
+            for c in range(tc - 12, tc + 13):
+                if fits(c, r, w, d, m.BUILDING):
+                    k = (c + w / 2 - tc) ** 2 + (r + d / 2 - tr) ** 2
+                    if best is None or k < best[0]:
+                        best = (k, c, r)
+        if best:
+            extra = {"scale": scale} if scale != 1.0 else {}
+            put(sprite, best[1], best[2], w, d, landmark=name, **extra)
+            for y in range(max(0, best[2] - 1), min(R, best[2] + d + 2)):      # room round it
+                for x in range(max(0, best[1] - 1), min(C, best[1] + w + 1)):
+                    used[y][x] = True
+
+    # 2. every block: rows of houses from the camera's street to the back
+    gap, join = int(cfg.get("row_gap", 2)), float(cfg.get("join", 0.7))
+    back_skip = float(cfg.get("back_skip", 0.2))
+    zone_opts = {z: have(o) for z, o in (cfg.get("zone_sprites") or {}).items()}
+    patio = have(cfg.get("patio") or [])
+    patio_share = float(cfg.get("patio_share", 0.0))
+    seen = [[False] * C for _ in range(R)]
+    for r0 in range(R):
+        for c0 in range(C):
+            if grid[r0][c0] != m.BUILDING or seen[r0][c0]:
+                continue
+            tiles, q = [], deque([(c0, r0)])
+            seen[r0][c0] = True
+            while q:
+                c, r = q.popleft()
+                tiles.append((c, r))
+                for dc, dr in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                    x, y = c + dc, r + dr
+                    if 0 <= x < C and 0 <= y < R and grid[y][x] == m.BUILDING and not seen[y][x]:
+                        seen[y][x] = True
+                        q.append((x, y))
+            cmin, cmax = min(t[0] for t in tiles), max(t[0] for t in tiles)
+            rmin, rmax = min(t[1] for t in tiles), max(t[1] for t in tiles)
+            opts = zone_opts.get(m.zone_map[tiles[len(tiles) // 2][1]][tiles[len(tiles) // 2][0]]) or zone_opts.get(m.ZONE_INTERIOR) or []
+            if not opts:
+                continue
+            r, row = rmax, 0
+            while r >= rmin:
+                c, deepest = cmin, 0
+                while c <= cmax:
+                    done = False
+                    if row == 0 or (_h("skip", c, r) % 100) >= back_skip * 100:
+                        for attempt in range(4):
+                            name = _pick(opts, c, r, attempt)
+                            w, d = size(name)
+                            if fits(c, r - d + 1, w, d, m.BUILDING):
+                                put(name, c, r - d + 1, w, d)
+                                deepest = max(deepest, d)
+                                c += w + (0 if (_h("join", c, r) % 100) < join * 100 else 1)
+                                done = True
+                                break
+                    if not done:
+                        c += 1
+                if deepest:
+                    r -= deepest + gap
+                    row += 1
+                else:
+                    r -= 1
+            if patio:                                        # something growing in the patios
+                for c, r in tiles:
+                    if not used[r][c] and (_h("patio", c, r) % 1000) < patio_share * 1000:
+                        name = _pick(patio, "p", c, r)
+                        w, d = size(name)
+                        if fits(c, r, w, d, m.BUILDING):
+                            put(name, c, r, w, d)
+
+    # 3. the plazas: a centrepiece, trees at the corners, stalls on the market
+    pz = cfg.get("plazas") or {}
+    for town in ("city", "getsemani"):
+        for name, (c, r, w, h) in m.plan.get(town, {}).get("plazas", {}).items():
+            c, r = c + ox, r + oy
+            spec = pz.get(name) or pz.get("*") or {}
+            centre, tree = spec.get("centre"), spec.get("tree")
+            if centre in sprites:
+                put(centre, c + w // 2, r + h // 2, 1, 1)
+            if tree in sprites:
+                tw, td = size(tree)
+                for tc, tr in ((c + 1, r + 1), (c + w - 1 - tw, r + 1), (c + 1, r + h - 1 - td), (c + w - 1 - tw, r + h - 1 - td)):
+                    put(tree, tc, tr, tw, td)
+            stalls = [s for s in spec.get("stalls", []) if s in sprites]
+            if stalls:
+                for y in range(r + 1, r + h - 1, 3):
+                    for x in range(c + 1, c + w - 1, 3):
+                        if not used[y][x] and (x, y) != (c + w // 2, r + h // 2):
+                            put(stalls[_h("stall", x, y) % len(stalls)], x, y, 1, 1)
+    return out

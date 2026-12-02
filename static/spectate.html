@@ -215,6 +215,7 @@ async function boot() {
     if (t === T.WALL || t === T.FORT) walk[(r - 1) * COLS + c - 1] = 0;
     if (t === T.FORT && r > 1 && c > 1) walk[(r - 2) * COLS + c - 2] = 0;
   }
+  buildPlaced();
   let nWalk = 0;
   for (let i = 0; i < walk.length; i++) nWalk += walk[i];
   walkList = new Int32Array(nWalk);
@@ -222,7 +223,6 @@ async function boot() {
   if (PLAN) buildShore();
 
   setupGround();
-  buildPlaced();
   buildOutside();
   fit(); window.addEventListener('resize', fit);
   goHome(); cam.x = base.x; cam.y = base.y; cam.z = base.z;
@@ -328,6 +328,41 @@ function drawNature(g, c, r, kind, x, y, k) {                  // beach, grass o
     for (let i = 0; i < (kind === 'mangrove' ? 4 : 2); i++) g.fillRect(x - 16 + rnd(c, r, i) * 32, y + 8 + rnd(c, r, i + 9) * 16, kind === 'mangrove' ? 7 : 4, kind === 'mangrove' ? 4 : 2);
   }
 }
+/* A bridge is drawn whole, as one straight deck from bank to bank, over the tiles people cross it on: tile by tile a
+   slanting bridge comes out as a sawtooth.  Piles in the water, a shadow, planks across, a low rail each side. */
+function drawBridges(g) {
+  for (const b of MAP.bridges || []) {
+    const [ac, ar] = b.from, [bc, br] = b.to, len = Math.hypot(bc - ac, br - ar), dc = (bc - ac) / len, dr = (br - ar) / len;
+    const wet = s => { const c = Math.round(ac + dc * s), r = Math.round(ar + dr * s); return c >= 0 && r >= 0 && c < COLS && r < ROWS && MAP.tiles[r * COLS + c] === T.BRIDGE && shore[r * COLS + c] > 1; };
+    let s0 = 0, s1 = len;                                      // the deck spans the water, and a step onto each bank
+    while (s0 < len && !wet(s0)) s0 += 0.5;
+    while (s1 > s0 && !wet(s1)) s1 -= 0.5;
+    s0 -= 1.6; s1 += 1.6;
+    const h = b.width / 2 + 0.35, nc = -dr * h, nr = dc * h, LIFT = 5;
+    const P = (s, k, lift) => { const c = ac + dc * s + nc * k, r = ar + dr * s + nr * k; return [isoX(c, r), isoY(c, r) + HH - lift]; };
+    const quad = lift => [P(s0, 1, lift), P(s1, 1, lift), P(s1, -1, lift), P(s0, -1, lift)];
+    const fill = (pts, col) => { g.fillStyle = col; g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.closePath(); g.fill(); };
+    const line = (a, z, col, w) => { g.strokeStyle = col; g.lineWidth = w; g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(z[0], z[1]); g.stroke(); };
+    if (LITE) { fill(quad(LIFT), '#9a7648'); continue; }
+    fill(quad(-9), 'rgba(8,40,52,.26)');                       // shadow on the water
+    for (let s = s0 + 1.5; s < s1 - 1; s += 3) for (const k of [1, -1]) {      // piles
+      const [x, y] = P(s, k * 0.92, 0);
+      g.fillStyle = '#3a2a19'; g.fillRect(x - 3, y - 4, 6, 15);
+      g.fillStyle = 'rgba(225,245,248,.5)'; g.fillRect(x - 6, y + 10, 12, 2);
+    }
+    fill(quad(0), '#4a3621');                                  // the deck's edge, then the deck
+    fill(quad(LIFT), '#9a7648');
+    for (let s = s0 + 0.5, n = 0; s < s1; s += 0.5, n++) {     // planks, some weathered
+      if (n % 3 === 0) fill([P(s, 1, LIFT), P(s + 0.5, 1, LIFT), P(s + 0.5, -1, LIFT), P(s, -1, LIFT)], 'rgba(60,40,20,.10)');
+      line(P(s, 1, LIFT), P(s, -1, LIFT), 'rgba(50,34,18,.42)', 1);
+    }
+    for (const k of [1, -1]) {                                 // a rail each side: posts and a beam
+      for (let s = s0 + 0.5; s <= s1; s += 2) line(P(s, k, LIFT), P(s, k, LIFT + 9), '#4a3621', 3);
+      line(P(s0, k, LIFT + 9), P(s1, k, LIFT + 9), '#6b4e2c', 3);
+      line(P(s0, k, LIFT), P(s1, k, LIFT), '#5a4126', 2);
+    }
+  }
+}
 function drawPlanTile(g, c, r, t, x, y) {                      // the tiles only a plan map has
   const k = 0.95 + rnd(c, r) * 0.1;
   if (t === T.BEACH) return drawNature(g, c, r, 'beach', x, y, k);
@@ -345,13 +380,9 @@ function drawPlanTile(g, c, r, t, x, y) {                      // the tiles only
       g.fillStyle = '#3f6b2c'; g.fillRect(x + dx, y + dy, 10, 7);
       g.fillStyle = '#5c9140'; g.fillRect(x + dx + 1, y + dy, 5, 3);
     }
-  } else if (t === T.BRIDGE) {                                 // a timber deck over the water
+  } else if (t === T.BRIDGE) {                                 // under a bridge: the water, or the strand at its ends (drawBridges lays the deck)
+    if (shore[r * COLS + c] <= 1) return drawNature(g, c, r, 'beach', x, y, k);
     g.fillStyle = seaColour(c, r); g.fill();
-    g.fillStyle = '#4e3a24';
-    g.beginPath(); g.moveTo(x - HW, y + HH - 5); g.lineTo(x, y + 2 * HH - 5); g.lineTo(x + HW, y + HH - 5); g.lineTo(x + HW, y + HH); g.lineTo(x, y + 2 * HH); g.lineTo(x - HW, y + HH); g.closePath(); g.fill();
-    g.fillStyle = shade(GROUND[t], k); diamond(g, c, r, 5); g.fill();
-    g.strokeStyle = 'rgba(50,34,18,.45)'; g.lineWidth = 1;
-    for (let i = 1; i < 4; i++) { const u = i / 4; g.beginPath(); g.moveTo(x - u * HW, y - 5 + u * HH); g.lineTo(x + HW - u * HW, y - 5 + HH + u * HH); g.stroke(); }
   } else {                                                     // a main street or a gateway: dressed flagstones
     g.fillStyle = shade(GROUND[t], 0.96 + rnd(c, r) * 0.08); g.fill();
     g.strokeStyle = 'rgba(90,74,48,.30)'; g.lineWidth = 1; diamond(g, c, r); g.stroke();
@@ -397,6 +428,14 @@ function drawLand(g, c, r, t, x, y) {
   } else if (t === T.STREET) {                                 // scattered cobbles
     g.fillStyle = 'rgba(70,52,30,.20)';
     for (let k = 0; k < 3; k++) g.fillRect(x - 18 + rnd(c, r, k) * 36, y + 8 + rnd(c, r, k + 9) * 16, 4, 2);
+    if (PLAN) {                                                // a plan map's streets: lighter stones too, and a drain down the middle
+      g.fillStyle = 'rgba(235,222,190,.30)';
+      for (let k = 0; k < 2; k++) g.fillRect(x - 16 + rnd(c, r, k + 30) * 32, y + 9 + rnd(c, r, k + 39) * 14, 4, 2);
+      const st = (cc, rr) => cc >= 0 && rr >= 0 && cc < COLS && rr < ROWS && MAP.tiles[rr * COLS + cc] === T.STREET;
+      g.strokeStyle = 'rgba(74,58,36,.40)'; g.lineWidth = 2;
+      if (st(c, r + 1) && !st(c, r - 1) && !st(c, r + 2)) { g.beginPath(); g.moveTo(x - HW, y + HH); g.lineTo(x, y + 2 * HH); g.stroke(); }
+      if (st(c + 1, r) && !st(c - 1, r) && !st(c + 2, r)) { g.beginPath(); g.moveTo(x + HW, y + HH); g.lineTo(x, y + 2 * HH); g.stroke(); }
+    }
   } else if (t === T.BUILDING) {                               // a block: packed earth, tufts of grass, a stone kerb on the street
     g.fillStyle = 'rgba(60,40,20,.18)';
     for (let k = 0; k < 2; k++) g.fillRect(x - 16 + rnd(c, r, k) * 32, y + 9 + rnd(c, r, k + 9) * 14, 3, 2);
@@ -511,7 +550,7 @@ function drawOuter(g, c, r) {
    it is what shows for a moment where a finer piece is not ready yet. */
 const CH = 2048, CH_LAP = 4, CH_KEEP = 40, CH_PER_FRAME = 2, L_MAX = 3;
 const chunks = new Map();
-let rippleInto = null, rippleBox = null, chunkBudget = 0;
+let rippleInto = null, rippleBox = null, chunkBudget = 0, groundL = 0;
 function setupGround() {
   if (OUT) {                                                   // the road leaves by the south gate
     const gate = (MAP.placements || []).find(p => p.wall && p.walk);
@@ -550,6 +589,11 @@ function makeChunk(i, j, L) {
     const c0 = Math.max(-PAD, s - (ROWS + PAD - 1), Math.ceil((s + u0) / 2)), c1 = Math.min(COLS + PAD - 1, s + PAD, Math.floor((s + u1) / 2));
     for (let c = c0; c <= c1; c++) groundTile(g, c, s - c);
   }
+  if (PLAN) drawBridges(g);
+  if (LITE) for (const b of placedBack) {                      // from far off the buildings are part of the ground piece
+    if (b.ship || b.x > x0 + size || b.x + b.w < x0 || b.y > y0 + size || b.y + b.h < y0) continue;
+    g.drawImage(b.img, b.x, b.y, b.w, b.h);
+  }
   rippleInto = null; LITE = false;
   return ch;
 }
@@ -561,7 +605,7 @@ function chunkAt(L, i, j, t, now) {                             // the piece, ma
   return ch;
 }
 function visibleChunks(vw, vh, t) {                             // the pieces under the camera
-  const L = Math.max(0, Math.min(L_MAX, Math.floor(Math.log2(GS / cam.z))));
+  const L = groundL = Math.max(0, Math.min(L_MAX, Math.floor(Math.log2(GS / cam.z))));
   const cover = (lv, into, now) => {
     const span = CH << lv; let whole = true;
     const i0 = Math.floor((cam.x - vw / 2) / span), i1 = Math.floor((cam.x + vw / 2) / span);
@@ -583,6 +627,7 @@ function visibleChunks(vw, vh, t) {                             // the pieces un
 }
 
 /* ───────────────────────── buildings ───────────────────────── */
+let placedBack = [];                                          // the same, back to front
 function buildPlaced() {
   placed = [];
   for (const p of MAP.placements || []) {
@@ -600,6 +645,7 @@ function buildPlaced() {
       if (c >= 0 && r >= 0 && c < COLS && r < ROWS) walk[r * COLS + c] = 0;
     }
   }
+  placedBack = placed.slice().sort((a, b) => a.depth - b.depth);
 }
 function buildOutside() {                                     // ships at sea, farms and trees on the land round the city
   if (!OUT) return;
@@ -971,7 +1017,8 @@ function frame(t) {
 
   // everything standing on the ground, back to front
   const list = [], shown = [];
-  for (const b of placed) if (b.x < vx1 && b.x + b.w > vx0 && b.y < vy1 && b.y + b.h > vy0) { list.push([b.depth, 0, b]); if (!b.ship) shown.push(b); }
+  const baked = groundL >= 2;                              // far off, the buildings are in the ground pieces already
+  for (const b of placed) if ((!baked || b.ship) && b.x < vx1 && b.x + b.w > vx0 && b.y < vy1 && b.y + b.h > vy0) { list.push([b.depth, 0, b]); if (!b.ship && groundL < 1) shown.push(b); }
   const seen = a => { const x = isoX(a.x, a.y), y = isoY(a.x, a.y); return x > vx0 && x < vx1 && y > vy0 && y < vy1; };
   for (const a of crowd) if (seen(a)) list.push([actorDepth(a, shown), 1, a]);
   for (const a of actors.values()) if (seen(a)) list.push([actorDepth(a, shown), 1, a]);

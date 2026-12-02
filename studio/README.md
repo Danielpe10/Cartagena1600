@@ -412,3 +412,20 @@ top of the screen), G4 (two faded numbers close together), G5 (one sentence from
   no fields are within reach (fields outside the wall belong to stage 4). **Open, both maps:** floating numbers can
   land on a marker or a person; a rowing boat on the sand by the harbour mouth (standard); "(1 atacadas)" in the
   top bar and one sentence from two speakers come from the other session's side. No soak run yet.
+
+### 2026-12-02 (afternoon) — real-plan map: stage 3 passed, bridges, stage 4 (houses)
+- **Stage 3 gate passed:** Daniel saw the ground ("looking really good... go ahead on following stages"), with two
+  notes: roads will need work, bridges need love.
+- **Bridges** are drawn whole (`drawBridges`): one straight deck from bank to bank over the tiles people cross on,
+  with piles, a shadow, planks and a rail each side. Tile by tile a slanting bridge came out as a sawtooth.
+  The plan's bridges reach the client in the map snapshot. **Streets** on a plan map get lighter stones and a drain
+  down the middle of a two-tile street. Still to do on roads: narrow side streets and hand-placed bends are plan work.
+- **Stage 4, houses (`plan_lots.py`, settings in `studio/maps/cartagena_real.world.json` under `lots_plan`):**
+  each block is built as a colonial block: a row of houses wall to wall on the camera's street, patios, further rows
+  behind. About 2,000 houses, 550 patio trees and wells; cathedral, governor's palace, Inquisition palace and customs
+  house at their places on the plan; four churches wear the cathedral until stage 5; plazas get a centrepiece,
+  corner trees, and stalls on the Plaza de los Coches.
+- **Far views:** from ground level 2 the buildings are drawn into the ground pieces, and people are ordered by
+  position only from level 1; 2,700 sprites and 330 people would otherwise be sorted against each other every frame.
+- **Rule learned:** something that crosses the grid at a slant (a bridge, later the wall) is drawn as one piece along
+  its own line, never tile by tile.
