@@ -1209,6 +1209,58 @@
       ],
       "sheet": "housing-2",
       "kind": "buildings"
+    },
+    "monopolista_back": {
+      "image": "buildings/monopolista_back.png",
+      "w": 21,
+      "h": 40,
+      "scale": 2,
+      "anchor_x": 10,
+      "footprint": [
+        1,
+        1
+      ],
+      "sheet": "characters-back-2",
+      "kind": "people"
+    },
+    "contrabandista_back": {
+      "image": "buildings/contrabandista_back.png",
+      "w": 20,
+      "h": 39,
+      "scale": 2,
+      "anchor_x": 10,
+      "footprint": [
+        1,
+        1
+      ],
+      "sheet": "characters-back-2",
+      "kind": "people"
+    },
+    "gobernador_back": {
+      "image": "buildings/gobernador_back.png",
+      "w": 25,
+      "h": 40,
+      "scale": 2,
+      "anchor_x": 12,
+      "footprint": [
+        1,
+        1
+      ],
+      "sheet": "characters-back-2",
+      "kind": "people"
+    },
+    "vecino_back": {
+      "image": "buildings/vecino_back.png",
+      "w": 21,
+      "h": 40,
+      "scale": 2,
+      "anchor_x": 10,
+      "footprint": [
+        1,
+        1
+      ],
+      "sheet": "characters-back-2",
+      "kind": "people"
     }
   }
 }

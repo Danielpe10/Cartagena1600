@@ -33,7 +33,11 @@ Do not edit any file. Do not soften a finding because it looks hard to fix.
 - B1. Streets, blocks, fields, plaza and water are each clearly a different surface.
 - B2. Roads between the fields are dirt. Streets in town are paved. No brown plank strips in town.
 - B3. No stray strips or patches of the wrong surface (e.g. a paved band cutting through a field).
-- B4. The edge of the map is clean: no ground visible outside the wall, no gaps in the wall.
+- B4. The wall has no gaps (the harbour mouth on the west side is intended).
+- B5. Outside the wall: sea to the north and west, land to the south and east. The coast is uneven, never a
+      straight line or a rectangle of a different colour; the bay and the open sea are one water with no seam;
+      the road from the south gate is continuous; nothing outside floats on the wrong surface (a hut on water,
+      a ship on land).
 
 ### C. Wall and harbour
 - C1. The wall is continuous on all four sides, with a bastion on each corner; sections line up.

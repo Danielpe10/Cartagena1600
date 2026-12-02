@@ -125,7 +125,7 @@ def cmd_emit(sid):
     parent = sheet.get("needs")
     if parent and not assets["sheets"][parent].get("approved"):
         die("'{}' needs '{}' approved first.".format(sid, parent))
-    if sheet["cols"] * sheet["rows"] != len(sheet["cells"]):
+    if sheet["cols"] * sheet["rows"] != len(sheet["cells"]) and not (sheet.get("reference") or {}).get("url"):   # a sheet drawn from another copies its places
         die("'{}': {}x{} grid but {} cells listed.".format(sid, sheet["cols"], sheet["rows"], len(sheet["cells"])))
     # No batches on an unproven recipe.  A layout (grid, aspect, reference image) is proven once one sheet made
     # with it has been approved.  Until then only one sheet may be out at a time.  (2026-12-01: nine sheets were

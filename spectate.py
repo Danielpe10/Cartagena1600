@@ -735,6 +735,7 @@ def spectate_map():
     data["vs"] = VISUAL_SCALE
     data["people"] = _WORLD.get("people", {})
     data["sea"] = _WORLD.get("sea", [])
+    data["outside"] = _WORLD.get("outside")
     data["wall_art"] = any(p.get("wall") for p in data["placements"])
     resp = jsonify(data)
     resp.headers["Cache-Control"] = "no-store"

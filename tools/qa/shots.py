@@ -11,7 +11,7 @@ import os
 import sys
 
 VIEWS = [          # name, simulation column, row, zoom
-    ("all", 40, 24, 0.17),
+    ("all", 40, 24, 0.16),
     ("plaza", 39, 25, 0.62),
     ("town", 60, 34, 0.75),
     ("harbour", 9, 38, 0.75),
@@ -22,6 +22,9 @@ VIEWS = [          # name, simulation column, row, zoom
     ("close", 44, 33, 1.4),
     ("palace", 36, 20, 1.3),
     ("inn", 30, 19, 1.3),
+    ("south", 41, 53, 0.6),
+    ("sea", -3, 38, 0.6),
+    ("east", 82, 28, 0.6),
 ]
 
 

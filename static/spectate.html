@@ -145,6 +145,7 @@ let chars = null, charMeta = null, sprites = {}, spriteImg = {};
 let ground = null, frontWalls = null;  // pre-rendered layers
 let placed = [];                        // buildings and stalls, ready to draw
 let waterTiles = [];
+let OUT = null, PAD = 0, PADY = 0;   // the country round the city (studio/world.json 'outside'): PAD picture tiles on every side
 const actors = new Map();               // name -> actor (trading houses + governor)
 const crowd = [];
 const particles = [];
@@ -163,7 +164,7 @@ const overlay = document.getElementById('overlay');
 
 /* ───────────────────────── projection ───────────────────────── */
 const isoX = (c, r) => (c - r) * HW + OX;
-const isoY = (c, r) => (c + r) * HH + TOP;
+const isoY = (c, r) => (c + r) * HH + TOP + PADY;
 
 /* ───────────────────────── loading ───────────────────────── */
 function loadImage(src) {
@@ -189,14 +190,17 @@ async function boot() {
   PEOPLE = MAP.people || {};
   SIM_COLS = MAP.cols; SIM_ROWS = MAP.rows; VS = MAP.vs || 1;
   COLS = SIM_COLS * VS; ROWS = SIM_ROWS * VS;
-  OX = ROWS * HW;
-  WORLD_W = (COLS + ROWS) * HW;
-  WORLD_H = (COLS + ROWS) * HH + TOP + 40;
+  OUT = MAP.outside && MAP.outside.pad > 0 ? MAP.outside : null;
+  PAD = OUT ? Math.round(OUT.pad) : 0; PADY = 2 * PAD * HH;
+  OX = (ROWS + 2 * PAD) * HW;
+  WORLD_W = (COLS + ROWS + 4 * PAD) * HW;
+  WORLD_H = (COLS + ROWS + 4 * PAD) * HH + TOP + 40;
   walk = new Uint8Array(COLS * ROWS);
   for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) walk[r * COLS + c] = WALKABLE.has(tileAt(c, r)) ? 1 : 0;
 
   renderGround();
   buildPlaced();
+  buildOutside();
   fit(); window.addEventListener('resize', fit);
   goHome(); cam.x = base.x; cam.y = base.y; cam.z = base.z;
   spawnCrowd();
@@ -324,15 +328,64 @@ function drawWall(g, c, r) {
     g.fillStyle = '#74746f'; g.fillRect(x - 7, y + HH - h - 1, 14, 2);
   }
 }
+/* ── the country round the city: sea to the north and west, land to the south and east ── */
+function smooth(c, r, k) {                                    // soft noise, so coasts and fields have no straight edges
+  const s = 7, x = c / s, y = r / s, x0 = Math.floor(x), y0 = Math.floor(y), fx = x - x0, fy = y - y0;
+  const a = rnd(x0, y0, k), b = rnd(x0 + 1, y0, k), d = rnd(x0, y0 + 1, k), e = rnd(x0 + 1, y0 + 1, k);
+  return (a * (1 - fx) + b * fx) * (1 - fy) + (d * (1 - fx) + e * fx) * fy;
+}
+let roadCols = null;
+function outer(c, r) {                                        // -> [kind, how far out to sea 0..1]
+  const L = OUT.land, w = Math.max(0, -c), e = Math.max(0, c - COLS + 1), n = Math.max(0, -r), s = Math.max(0, r - ROWS + 1);
+  for (const m of MAP.sea || []) if (m.c === 0 && c < 0 && c >= -L.west - 2 && r >= m.r * VS && r < (m.r + m.h) * VS) return ['sea', 0];   // the harbour mouth, cut through the beach
+  const d = Math.hypot(w / L.west, e / L.east, n / L.north, s / L.south) + (smooth(c, r, 3) - 0.5) * 0.36;
+  if (d >= 1) return ['sea', Math.min(1, (d - 1) / 1.6)];
+  if (roadCols && s > 0 && c >= roadCols[0] && c <= roadCols[1]) return ['road', 0];
+  if (d > 0.8 || w > 0 || n > 0) return ['beach', 0];
+  if (s > 2 && d < 0.7 && smooth(c, r, 7) > 0.6) return ['field', 0];
+  if (e > 1 && smooth(c, r, 9) > 0.55) return ['mangrove', 0];
+  return ['grass', 0];
+}
+function ripple(c, r) { waterTiles.push([isoX(c, r), isoY(c, r), rnd(c, r), rnd(c, r, 2) * 10]); }
+const SEA_NEAR = [47, 147, 166], SEA_FAR = [39, 121, 140];
+function drawOuter(g, c, r) {
+  const [kind, far] = outer(c, r), x = isoX(c, r), y = isoY(c, r), k = 0.95 + rnd(c, r) * 0.1;
+  diamond(g, c, r);
+  if (kind === 'sea') {
+    g.fillStyle = 'rgb(' + SEA_NEAR.map((v, i) => Math.round((v + (SEA_FAR[i] - v) * far) * (far < 1 ? k : 1))).join(',') + ')';
+    g.fill();
+    if (far < 0.9 && rnd(c, r, 4) < 0.6) ripple(c, r);
+  } else if (kind === 'beach') {
+    g.fillStyle = shade('#dcc890', k); g.fill();
+    g.fillStyle = 'rgba(150,120,70,.25)';
+    for (let i = 0; i < 2; i++) g.fillRect(x - 16 + rnd(c, r, i) * 32, y + 9 + rnd(c, r, i + 9) * 14, 3, 2);
+  } else if (kind === 'road') {
+    g.fillStyle = shade('#8a6238', k); g.fill();
+    g.fillStyle = 'rgba(50,30,12,.28)';
+    for (let i = 0; i < 4; i++) g.fillRect(x - 18 + rnd(c, r, i) * 36, y + 8 + rnd(c, r, i + 9) * 16, 5, 2);
+  } else if (kind === 'field') {
+    drawTile(g, c, r, T.FIELD);
+  } else {
+    g.fillStyle = shade(kind === 'mangrove' ? '#4f7a3c' : '#7f9c4a', k); g.fill();
+    g.fillStyle = kind === 'mangrove' ? 'rgba(30,60,30,.55)' : 'rgba(60,95,40,.45)';
+    for (let i = 0; i < (kind === 'mangrove' ? 4 : 2); i++) g.fillRect(x - 16 + rnd(c, r, i) * 32, y + 8 + rnd(c, r, i + 9) * 16, kind === 'mangrove' ? 7 : 4, kind === 'mangrove' ? 4 : 2);
+  }
+}
 function renderGround() {
+  if (OUT) {                                                   // the road leaves by the south gate
+    const gate = (MAP.placements || []).find(p => p.wall && p.walk);
+    roadCols = gate ? [gate.c, gate.c + gate.w - 1] : null;
+  }
   const mk = () => { const cv = document.createElement('canvas'); cv.width = Math.ceil(WORLD_W * GS); cv.height = Math.ceil(WORLD_H * GS); return cv; };
   ground = mk(); frontWalls = mk();
   const g = ground.getContext('2d'), f = frontWalls.getContext('2d');
   g.scale(GS, GS); f.scale(GS, GS);
   g.fillStyle = '#27798c'; g.fillRect(0, 0, WORLD_W, WORLD_H);            // open sea beyond the map
-  for (let s = 0; s < COLS + ROWS - 1; s++) {                             // back to front
-    for (let c = Math.max(0, s - ROWS + 1); c <= Math.min(COLS - 1, s); c++) {
-      const r = s - c, t = tileAt(c, r);
+  for (let s = -2 * PAD; s < COLS + ROWS + 2 * PAD - 1; s++) {            // back to front, the country round the city included
+    for (let c = Math.max(-PAD, s - ROWS - PAD + 1); c <= Math.min(COLS + PAD - 1, s + PAD); c++) {
+      const r = s - c;
+      if (c < 0 || r < 0 || c >= COLS || r >= ROWS) { drawOuter(g, c, r); continue; }
+      const t = tileAt(c, r);
       if (t === T.WALL && MAP.wall_art) {                                  // the wall is art (placements): only its ground here
         drawTile(g, c, r, T.STREET);
       } else if (t === T.WALL) {
@@ -341,7 +394,7 @@ function renderGround() {
         else { drawTile(g, c, r, T.STREET); drawWall(f, c, r); }
       } else {
         drawTile(g, c, r, t);
-        if (t === T.WATER) waterTiles.push([c, r]);
+        if (t === T.WATER) ripple(c, r);
       }
     }
   }
@@ -364,6 +417,25 @@ function buildPlaced() {
       const c = p.c + i, r = p.r + j;
       if (c >= 0 && r >= 0 && c < COLS && r < ROWS) walk[r * COLS + c] = 0;
     }
+  }
+}
+function buildOutside() {                                     // ships at sea, farms and trees on the land round the city
+  if (!OUT) return;
+  const add = (id, c, r, extra) => {
+    const sp = sprites[id], img = spriteImg[id];
+    if (!sp || !img) return;
+    const [fw, fd] = sp.footprint, nx = isoX(c + fw, r + fd), ny = isoY(c + fw, r + fd);
+    placed.push(Object.assign({ img, flip: false, x: Math.round(nx - sp.anchor_x), y: Math.round(ny - sp.h), w: sp.w, h: sp.h,
+                                ship: false, bob: rnd(c, r) * 6.28, c1: c + fw, r1: r + fd, depth: (c + fw - 1) + (r + fd - 1) - 0.6 }, extra || {}));
+  };
+  for (const s of OUT.ships || []) add(s.sprite, Math.round(s.c * VS), Math.round(s.r * VS), { ship: true });
+  for (const s of OUT.things || []) add(s.sprite, Math.round(s.c * VS), Math.round(s.r * VS));
+  for (let r = -PAD; r < ROWS + PAD; r++) for (let c = -PAD; c < COLS + PAD; c++) {
+    if (c >= -1 && r >= -1 && c <= COLS && r <= ROWS) continue;
+    const kind = outer(c, r)[0], dice = rnd(c, r, 11);
+    if ((kind === 'grass' || kind === 'beach') && dice < (OUT.palms || 0)) add('palma', c, r);
+    else if (kind === 'grass' && dice > 0.992) add('ceiba', c, r);
+    else if (kind === 'mangrove' && dice < 0.10) add('arbusto', c, r);
   }
 }
 function drawPlaced(b, t) {
@@ -454,7 +526,7 @@ function updateActor(a, dt, now) {
     if (Math.abs(dx) > Math.abs(dy)) a.dir = dx < 0 ? 3 : 2; else if (dist > 0.001) a.dir = dy < 0 ? 3 : 1;
     if (Math.abs(dx) > Math.abs(dy) && dx > 0) a.dir = 0;
     if (Math.abs(dx) <= Math.abs(dy) && dy < 0) a.dir = 2;
-    if (dist > 0.001) a.faceR = dx - dy > 0;               // heading to the right of the screen
+    if (dist > 0.001) { a.faceR = dx - dy > 0; a.away = dx + dy < 0; }   // heading right on screen; heading up the screen (away)
     if (dist <= budget) { a.x = tx; a.y = ty; a.path.shift(); budget -= dist; }
     else { a.x += dx / dist * budget; a.y += dy / dist * budget; budget = 0; }
   }
@@ -619,13 +691,16 @@ function drawActor(a, t) {
   const k = charMeta ? charMeta.kinds.indexOf(a.kind) : -1;
   const ps = personSprite(a);
   if (ps) {
-    // One drawing per person, facing down-left; mirrored when heading right.  The walk is a small hop, in code.
-    const sp = sprites[ps], img = spriteImg[ps], z = size / ACTOR_PX * PERSON_SCALE;
+    // Two drawings per person: the front faces down-left, the back (id + '_back') faces up-right; each is
+    // mirrored for the other side.  The walk is a small hop, in code.
+    const back = a.away && sprites[ps + '_back'] && spriteImg[ps + '_back'] ? ps + '_back' : null;
+    const flip = back ? !a.faceR : a.faceR;
+    const sp = sprites[back || ps], img = spriteImg[back || ps], z = size / ACTOR_PX * PERSON_SCALE;
     const w = sp.w * z, h = sp.h * z, hop = a.moving ? Math.abs(Math.sin(t / 105 + a.salt)) * 2.5 * z : 0;
-    const ax = (a.faceR ? sp.w - sp.anchor_x : sp.anchor_x) * z;
+    const ax = (flip ? sp.w - sp.anchor_x : sp.anchor_x) * z;
     if (a.bankrupt) ctx.globalAlpha = 0.55;
     ctx.save(); ctx.translate(Math.round(cx - ax), Math.round(by - h + 3 - hop));
-    if (a.faceR) { ctx.translate(w, 0); ctx.scale(-1, 1); }
+    if (flip) { ctx.translate(w, 0); ctx.scale(-1, 1); }
     ctx.drawImage(img, 0, 0, w, h); ctx.restore();
     ctx.globalAlpha = 1;
   } else if (chars && k >= 0) {
@@ -651,9 +726,11 @@ function drawActor(a, t) {
 }
 function drawWater(t) {
   ctx.fillStyle = 'rgba(210,240,250,.55)';
-  for (const [c, r] of waterTiles) {
-    const w = (t / 2200 + rnd(c, r)) % 1;
-    if (w < 0.4) ctx.fillRect(isoX(c, r) - 14 + w * 40, isoY(c, r) + 10 + rnd(c, r, 2) * 10, 12, 2);
+  const hw = stage.width / cam.z / 2 + 40, hh = stage.height / cam.z / 2 + 40;
+  for (const [x, y, ph, dy] of waterTiles) {
+    if (x < cam.x - hw || x > cam.x + hw || y < cam.y - hh || y > cam.y + hh) continue;
+    const w = (t / 2200 + ph) % 1;
+    if (w < 0.4) ctx.fillRect(x - 14 + w * 40, y + 10 + dy, 12, 2);
   }
 }
 function drawShip(c, r, t, u) {

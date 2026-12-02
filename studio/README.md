@@ -310,3 +310,15 @@ uneven layout, the re-spaced plaza and the repainted flag all read as intended.
   another person; "Quien quiera X, que venga" from two speakers with one word changed; the Governor says the city
   is calm while morale falls; decimals use a point, not a comma.
 - 2026-12-02: the A1 case was not the lots at all: the cabildo (a hand-placed plaza building) stood two tiles in front of the block north-west of the square. Moved the west side of the plaza two tiles south. Lesson: read which sprite is which before changing the rule that places them.
+
+### 2026-12-02 — the country round the city; back views
+- Daniel chose: dress the standard map first, then build a second map from the real plan, harbour facing the camera.
+- **Standard map dressed** (`outside` in `world.json`, drawn by the spectator only, `pad` 30 picture tiles): sea to
+  the north and west with the harbour mouth opening into it (one water, no seam), beach, land to the south and
+  east with a noisy coast, a dirt road from the south gate, fields, farms, palms, ships at sea. The world's
+  coordinates now run from -pad; nothing in the simulation changed.
+- **Back views**: `characters-back-2` approved (all four match their fronts) and in the game: a person heading up
+  the screen shows the `_back` sprite, mirrored for up-left. `characters-back-1` (7) and `-back-3` (4) sent:
+  tasks a25e524c, 183d6f5f, 300 credits. Spend 5,650 credits (~$3.39).
+- `qc.md`: B4 reworded, B5 added (outside the wall). QA shots: three views added (south, sea, east); fourteen.
+- Next: the real-plan map as a second map file (not started).

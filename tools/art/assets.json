@@ -1328,10 +1328,10 @@
           "desc": "the townsman from image 1, seen from behind"
         }
       ],
-      "note": "Test of a new recipe (2026-12-02): back views drawn from the approved front sheet, so the people match. One sheet only until it has been seen.",
+      "note": "Test of a new recipe (2026-12-02): back views drawn from the approved front sheet, so the people match. One sheet only until it has been seen. Approved 2026-12-02: all four match their fronts. (pack flagged the backdrop at 24 against a limit of 22; it is flat to the eye and the cut-outs are clean.)",
       "task": "404102cc-3fdb-4269-8715-f5b11f927898",
       "url": "https://edit.comfyonline.app/result/c6bbf360-99d0-411d-a3dc-31e8c74957b2.jpg",
-      "approved": null,
+      "approved": "2026-12-02",
       "recorded": "2026-12-02",
       "made_with": [
         2,
@@ -1339,6 +1339,137 @@
         "4:3",
         "own reference: front sheet of the same people"
       ]
+    },
+    "characters-back-1": {
+      "what": "people",
+      "cols": 4,
+      "rows": 2,
+      "aspect_ratio": "4:3",
+      "needs": "characters-front-1",
+      "reference": {
+        "kind": "front sheet of the same people",
+        "url": "https://edit.comfyonline.app/result/d18ddc9f-997b-4807-970f-6b6eb067e75e.jpg",
+        "intro": "Image 1 shows seven people seen from the front, each on the same flat magenta background. Draw the SAME seven people, in the same seven places and the same order, at exactly the same size, with the same clothes, colours, hats, pixel size, outlines and light as in image 1. The only change: each person has turned round and is now seen from behind."
+      },
+      "each": "Each is one full-body figure standing still, seen from behind in the same isometric view: facing up and to the right, away from the viewer (three-quarter back view), so the back of the head or hat, the back of the coat or shirt and the heels are visible, and the face is not. Same height as in image 1.",
+      "cells": [
+        {
+          "id": "hacendado_back",
+          "footprint": [
+            1,
+            1
+          ],
+          "px_h": 40,
+          "desc": "the wealthy landowner from image 1, seen from behind"
+        },
+        {
+          "id": "capataz_back",
+          "footprint": [
+            1,
+            1
+          ],
+          "px_h": 40,
+          "desc": "the overseer from image 1, seen from behind"
+        },
+        {
+          "id": "campesino_back",
+          "footprint": [
+            1,
+            1
+          ],
+          "px_h": 40,
+          "desc": "the peasant farmer from image 1, seen from behind"
+        },
+        {
+          "id": "tendero_back",
+          "footprint": [
+            1,
+            1
+          ],
+          "px_h": 40,
+          "desc": "the shopkeeper from image 1, seen from behind"
+        },
+        {
+          "id": "artesano_back",
+          "footprint": [
+            1,
+            1
+          ],
+          "px_h": 40,
+          "desc": "the craftsman from image 1, seen from behind"
+        },
+        {
+          "id": "jornalero_back",
+          "footprint": [
+            1,
+            1
+          ],
+          "px_h": 40,
+          "desc": "the day labourer from image 1, seen from behind"
+        },
+        {
+          "id": "mercader_back",
+          "footprint": [
+            1,
+            1
+          ],
+          "px_h": 40,
+          "desc": "the merchant from image 1, seen from behind"
+        }
+      ],
+      "note": "Back views from the approved front sheet (recipe proven by characters-back-2)."
+    },
+    "characters-back-3": {
+      "what": "people",
+      "cols": 2,
+      "rows": 2,
+      "aspect_ratio": "4:3",
+      "needs": "characters-front-3",
+      "reference": {
+        "kind": "front sheet of the same people",
+        "url": "https://edit.comfyonline.app/result/facc5dc3-781e-4577-af0d-e579502ff195.jpg",
+        "intro": "Image 1 shows four people seen from the front, each on the same flat magenta background. Draw the SAME four people, in the same four places and the same order, at exactly the same size, with the same clothes, colours, hats, pixel size, outlines and light as in image 1. The only change: each person has turned round and is now seen from behind."
+      },
+      "each": "Each is one full-body figure standing still, seen from behind in the same isometric view: facing up and to the right, away from the viewer (three-quarter back view), so the back of the head or hat, the back of the coat or shirt and the heels are visible, and the face is not. Same height as in image 1.",
+      "cells": [
+        {
+          "id": "soldado_back",
+          "footprint": [
+            1,
+            1
+          ],
+          "px_h": 40,
+          "desc": "the garrison soldier from image 1, seen from behind"
+        },
+        {
+          "id": "estibador_back",
+          "footprint": [
+            1,
+            1
+          ],
+          "px_h": 40,
+          "desc": "the dock worker from image 1, seen from behind"
+        },
+        {
+          "id": "fraile_back",
+          "footprint": [
+            1,
+            1
+          ],
+          "px_h": 40,
+          "desc": "the friar from image 1, seen from behind"
+        },
+        {
+          "id": "vendedora_back",
+          "footprint": [
+            1,
+            1
+          ],
+          "px_h": 40,
+          "desc": "the market woman from image 1, seen from behind"
+        }
+      ],
+      "note": "Back views from the approved front sheet (recipe proven by characters-back-2)."
     }
   },
   "planned_not_specified_yet": {

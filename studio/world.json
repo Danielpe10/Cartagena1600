@@ -548,5 +548,105 @@
     "Inquisition Investigation": "El Santo Oficio investiga a una casa de comercio.",
     "Import Shipment": "Llega un cargamento de importación."
   },
-  "events_note": "The ticker line shown for each world event, by the event's name in the simulation (events.py writes them in English). An event not listed here is shown with its own text, ids and quantities cleaned up."
+  "events_note": "The ticker line shown for each world event, by the event's name in the simulation (events.py writes them in English). An event not listed here is shown with its own text, ids and quantities cleaned up.",
+  "outside": {
+    "pad": 30,
+    "land": {
+      "north": 3,
+      "west": 3,
+      "south": 22,
+      "east": 16
+    },
+    "palms": 0.03,
+    "ships": [
+      {
+        "sprite": "galeon",
+        "c": -8,
+        "r": 29
+      },
+      {
+        "sprite": "patache",
+        "c": -5,
+        "r": 42
+      },
+      {
+        "sprite": "barco_pirata",
+        "c": -11,
+        "r": 14
+      },
+      {
+        "sprite": "canoa",
+        "c": -2.5,
+        "r": 44.5
+      },
+      {
+        "sprite": "balandra",
+        "c": 28,
+        "r": -6
+      },
+      {
+        "sprite": "barca_pesca",
+        "c": 52,
+        "r": -4
+      }
+    ],
+    "things": [
+      {
+        "sprite": "rancho",
+        "c": 44,
+        "r": 50.5
+      },
+      {
+        "sprite": "bohio",
+        "c": 36.5,
+        "r": 50.5
+      },
+      {
+        "sprite": "bohio",
+        "c": 46,
+        "r": 54
+      },
+      {
+        "sprite": "horca_heno",
+        "c": 37.5,
+        "r": 52.5
+      },
+      {
+        "sprite": "hacienda",
+        "c": 30,
+        "r": 51
+      },
+      {
+        "sprite": "bohio_largo",
+        "c": 48.5,
+        "r": 50.5
+      },
+      {
+        "sprite": "granero",
+        "c": 55,
+        "r": 51.5
+      },
+      {
+        "sprite": "bohio",
+        "c": 82,
+        "r": 20
+      },
+      {
+        "sprite": "rancho",
+        "c": 83,
+        "r": 31
+      },
+      {
+        "sprite": "bohio",
+        "c": 82.5,
+        "r": 41
+      },
+      {
+        "sprite": "choza",
+        "c": 84,
+        "r": 26
+      }
+    ]
+  },
+  "outside_note": "The country round the city, drawn by the spectator view only: 'pad' picture tiles on every side. Sea lies to the north and west (the harbour mouth opens into it), land to the south and east, as far out as 'land' says (picture tiles) with a noisy coast. A dirt road leaves by the south gate. 'ships' and 'things' are in simulation tile coordinates and may lie outside 0..80 x 0..48. Remove 'outside' to go back to the bare city."
 }
