@@ -506,3 +506,14 @@ saw-tooth joints, holes at the bridge heads, wall teeth standing in water (B4); 
   bridges land on bare strand outside; the slaughterhouse and town hospital were in no review view.
 - **Rule learned:** a gate is a point the wall must pass through, not a thing set near it; anything built from
   pieces is checked at its joints, its ends and where it meets water.
+
+### 2026-12-02 — far-view walls, folders, a Grok polish sample
+- **Daniel: "when zoomed out far enough walls move, also walls are weird at some angles."** My bug: the buildings
+  baked into the far ground pieces ignored `flip`, so every wall section running the other way was drawn unmirrored
+  as a row of loose panels, and jumped when the zoom crossed into the baked level. Fixed; checked both sides of the
+  threshold. **Rule: anything drawn in two code paths (live and baked) is compared across the switch.**
+- **Sprites in folders:** `publish` writes `static/buildings`, `characters`, `items`, `ships` (70 / 30 / 16 / 8); the
+  manifest carries each path. Files left in the old place are deleted, or set aside in `static/_to_delete/` when
+  the shell may not delete.
+- **Grok polish sample (Inquisition palace):** through `art.py polish` it sits well beside its neighbours; Grok had
+  cast a shadow on the backdrop, which left a pink fringe: `polish` now keys out darker pink too.
