@@ -170,10 +170,6 @@
    [
     "ceiba",
     1
-   ],
-   [
-    "choza",
-    1
    ]
   ],
   "patio_share": 0.025,
@@ -411,8 +407,7 @@
     "cajas",
     "barriles",
     "fardos",
-    "sacos",
-    "ancla"
+    "sacos"
    ],
    "shed": "tinglado",
    "cargo_spots": 5
@@ -429,7 +424,7 @@
      1
     ]
    ],
-   "tree_share": 0.1,
+   "tree_share": 0.16,
    "yard": [
     [
      "carreta",

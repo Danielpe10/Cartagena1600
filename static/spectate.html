@@ -212,7 +212,9 @@ async function boot() {
   // a plan map's wall is drawn standing up from the ground: the tile it hides behind it is not for walking
   for (let r = 1; r < ROWS && PLAN; r++) for (let c = 1; c < COLS; c++) {
     const t = MAP.tiles[r * COLS + c];
-    if (t === T.WALL || t === T.FORT) { walk[(r - 1) * COLS + c - 1] = 0; if (r > 1 && c > 1) walk[(r - 2) * COLS + c - 2] = 0; }
+    if (t === T.WALL || t === T.FORT) for (let k = 1; k <= 4; k++) for (const [i, j] of [[k, k], [k - 1, k], [k, k - 1]]) {   // as far up the screen as the wall is tall
+      if (c - i >= 0 && r - j >= 0) walk[(r - j) * COLS + c - i] = 0;
+    }
   }
   buildPlaced();
   let nWalk = 0;
@@ -253,7 +255,7 @@ function vis(p, salt) {                                   // simulation tile -> 
   if (walk[r * COLS + c]) return [c, r];
   for (let j = 0; j < VS; j++) for (let i = 0; i < VS; i++)          // that corner is built on: use another
     if (walk[(p[1] * VS + j) * COLS + p[0] * VS + i]) return [p[0] * VS + i, p[1] * VS + j];
-  return randomWalkable([c, r], 4);
+  return snapWalk([c, r]);
 }
 let farmRoadSim = null;
 function farmRoad(c, r) {                                  // a street tile that touches a field is a country road
@@ -382,70 +384,94 @@ function drawWalls(g, box) {
   const P = (p, lift) => [isoX(p[0], p[1]), isoY(p[0], p[1]) + HH - lift];
   const fill = (pts, col) => { g.fillStyle = col; g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.closePath(); g.fill(); };
   const off = pts => box && (Math.max(...pts.map(p => p[0])) < box[0] || Math.min(...pts.map(p => p[0])) > box[2] || Math.max(...pts.map(p => p[1])) < box[1] || Math.min(...pts.map(p => p[1])) > box[3]);
-  const COURSE = 9;
+  const mix = (a, b, u) => [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u];
+  const COURSE = 9, GATE_HALF = 2.6;
   for (const poly of MAP.walls || []) {
-    const { outer, inner, norm } = wallRing(poly), n = poly.length, faces = [];
-    for (let i = 0; i < n; i++) {
-      const j = (i + 1) % n, seen = norm[i][0] + norm[i][1];           // > 0: the outer face looks at the camera
-      const ring = seen > 0 ? outer : inner, a = ring[i], b = ring[j];
-      if (Math.abs(seen) < 0.02) continue;
-      const lit = (seen > 0 ? 1 : -1) * (norm[i][0] - norm[i][1]) < 0;  // faces the light from the upper left
-      faces.push({ a, b, lit, z: a[0] + a[1] + b[0] + b[1], i });
+    const { outer, inner, norm } = wallRing(poly), n = poly.length, runs = [];
+    for (let i = 0; i < n; i++) {                              // each side of the town, in the stretches between its gates
+      const j = (i + 1) % n, a = poly[i], b = poly[j], len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      let cuts = [];
+      for (const gt of MAP.gates || []) {
+        const t = ((gt[0] - a[0]) * (b[0] - a[0]) + (gt[1] - a[1]) * (b[1] - a[1])) / (len * len);
+        const d = Math.abs((b[0] - a[0]) * (gt[1] - a[1]) - (b[1] - a[1]) * (gt[0] - a[0])) / len;
+        if (t > -0.05 && t < 1.05 && d < 4) cuts.push([t - GATE_HALF / len, t + GATE_HALF / len]);
+      }
+      cuts.sort((u, v) => u[0] - v[0]);
+      let u = 0;
+      for (const [c0, c1] of cuts.concat([[1, 1]])) {
+        if (c0 > u + 0.001) runs.push({ i, j, u0: u, u1: Math.min(1, c0), len });
+        u = Math.max(u, c1);
+        if (u >= 1) break;
+      }
     }
-    faces.sort((u, v) => u.z - v.z);
-    const face = (f, lo, hi, plain) => {                                   // one upright stone face between two heights
-      const quad = [P(f.a, lo), P(f.b, lo), P(f.b, hi), P(f.a, hi)];
+    for (const r of runs) {
+      r.oa = mix(outer[r.i], outer[r.j], r.u0); r.ob = mix(outer[r.i], outer[r.j], r.u1);
+      r.ia = mix(inner[r.i], inner[r.j], r.u0); r.ib = mix(inner[r.i], inner[r.j], r.u1);
+      r.seen = norm[r.i][0] + norm[r.i][1];                    // > 0: the outer face looks at the camera
+      r.lit = (r.seen > 0 ? 1 : -1) * (norm[r.i][0] - norm[r.i][1]) < 0;
+      r.z = r.oa[0] + r.oa[1] + r.ob[0] + r.ob[1];
+    }
+    runs.sort((u, v) => u.z - v.z);
+    const face = (a, b, lit, lo, hi, salt, plain) => {         // one upright stone face between two heights
+      const quad = [P(a, lo), P(b, lo), P(b, hi), P(a, hi)];
       if (off(quad)) return;
-      fill(quad, f.lit ? STONE.lit : STONE.shade);
+      fill(quad, lit ? STONE.lit : STONE.shade);
       if (LITE || plain) return;
-      const len = Math.hypot(f.b[0] - f.a[0], f.b[1] - f.a[1]), at = (u, lift) => P([f.a[0] + (f.b[0] - f.a[0]) * u, f.a[1] + (f.b[1] - f.a[1]) * u], lift);
-      const rows = Math.round((hi - lo) / COURSE), step = 0.55;
-      for (let k = 0; k < rows; k++) {                                     // dressed blocks: some a shade lighter or darker
+      const len = Math.hypot(b[0] - a[0], b[1] - a[1]), at = (u, lift) => P(mix(a, b, u), lift);
+      const rows = Math.max(1, Math.round((hi - lo) / COURSE)), step = 0.55;
+      g.strokeStyle = STONE.line; g.lineWidth = 1;
+      for (let k = 0; k < rows; k++) {                         // dressed blocks: some a shade lighter or darker
         const y0 = lo + (hi - lo) * k / rows, y1 = lo + (hi - lo) * (k + 1) / rows;
         for (let s = (k % 2) * step / 2, m = 0; s < len; s += step, m++) {
-          const u0 = s / len, u1 = Math.min(1, (s + step) / len), tone = rnd(f.i * 131 + m, k, 17);
+          const u0 = s / len, u1 = Math.min(1, (s + step) / len), tone = rnd(salt * 131 + m, k, 17);
           if (tone < 0.22) fill([at(u0, y0), at(u1, y0), at(u1, y1), at(u0, y1)], 'rgba(255,240,210,.10)');
           else if (tone > 0.80) fill([at(u0, y0), at(u1, y0), at(u1, y1), at(u0, y1)], 'rgba(40,28,18,.12)');
           const q0 = at(u0, y0), q1 = at(u0, y1);
-          g.strokeStyle = STONE.line; g.lineWidth = 1; g.beginPath(); g.moveTo(q0[0], q0[1]); g.lineTo(q1[0], q1[1]); g.stroke();
+          g.beginPath(); g.moveTo(q0[0], q0[1]); g.lineTo(q1[0], q1[1]); g.stroke();
         }
         const c0 = at(0, y0), c1 = at(1, y0);
-        g.strokeStyle = STONE.line; g.lineWidth = 1; g.beginPath(); g.moveTo(c0[0], c0[1]); g.lineTo(c1[0], c1[1]); g.stroke();
+        g.beginPath(); g.moveTo(c0[0], c0[1]); g.lineTo(c1[0], c1[1]); g.stroke();
       }
     };
-    for (const f of faces) {
-      face(f, 0, WALL_UP);
+    for (const r of runs) {                                    // 1. the faces, far to near; a cut end shows its own face
+      if (Math.abs(r.seen) > 0.02) {
+        const [a, b] = r.seen > 0 ? [r.oa, r.ob] : [r.ia, r.ib];
+        face(a, b, r.lit, 0, WALL_UP, r.i);
+        if (!LITE) { const a0 = P(a, 0), b0 = P(b, 0); if (!off([a0, b0])) fill([a0, b0, [b0[0], b0[1] - 7], [a0[0], a0[1] - 7]], 'rgba(40,30,20,.20)'); }
+      }
+      for (const [o, i2, cut] of [[r.oa, r.ia, r.u0 > 0.001], [r.ob, r.ib, r.u1 < 0.999]]) if (cut) face(o, i2, false, 0, WALL_UP, r.i + 7);
+    }
+    for (const r of runs) {                                    // 2. the walk on top, paved
+      const q = [P(r.oa, WALL_UP), P(r.ob, WALL_UP), P(r.ib, WALL_UP), P(r.ia, WALL_UP)];
+      if (off(q)) continue;
+      fill(q, STONE.walk);
       if (LITE) continue;
-      const a0 = P(f.a, 0), b0 = P(f.b, 0);
-      if (!off([a0, b0])) fill([a0, b0, [b0[0], b0[1] - 7], [a0[0], a0[1] - 7]], 'rgba(40,30,20,.20)');   // damp at the foot
+      g.strokeStyle = 'rgba(80,64,46,.28)'; g.lineWidth = 1;
+      for (let s = 0.5; s < r.len * (r.u1 - r.u0); s += 1) {
+        const u = s / (r.len * (r.u1 - r.u0)), a = P(mix(r.oa, r.ob, u), WALL_UP), b = P(mix(r.ia, r.ib, u), WALL_UP);
+        g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke();
+      }
     }
-    g.fillStyle = STONE.walk;                                             // the walk on top: the ring between the two outlines
-    g.beginPath();
-    outer.forEach((p, i) => { const q = P(p, WALL_UP); i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1]); }); g.closePath();
-    inner.forEach((p, i) => { const q = P(p, WALL_UP); i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1]); }); g.closePath();
-    g.fill('evenodd');
     if (LITE) continue;
-    // the parapet: a low wall along both edges of the walk, with merlons on the outer one; far edges first
-    const edges = [];
-    for (const [ring, isOuter] of [[outer, true], [inner, false]]) for (let i = 0; i < n; i++) {
-      const a = ring[i], b = ring[(i + 1) % n];
-      edges.push({ a, b, isOuter, lit: (norm[i][0] - norm[i][1]) < 0 === (norm[i][0] + norm[i][1] > 0), z: a[0] + a[1] + b[0] + b[1], i });
-    }
+    const edges = [];                                          // 3. the parapet on both edges of the walk, far edge first
+    for (const r of runs) for (const [a, b, isOuter] of [[r.oa, r.ob, true], [r.ia, r.ib, false]])
+      edges.push({ a, b, isOuter, lit: r.lit === (r.seen > 0), z: a[0] + a[1] + b[0] + b[1], i: r.i });
     edges.sort((u, v) => u.z - v.z);
     for (const e of edges) {
-      const q = [P(e.a, WALL_UP), P(e.b, WALL_UP), P(e.b, WALL_UP + WALL_PARAPET), P(e.a, WALL_UP + WALL_PARAPET)];
+      const up = e.isOuter ? WALL_PARAPET : 4;
+      const q = [P(e.a, WALL_UP), P(e.b, WALL_UP), P(e.b, WALL_UP + up), P(e.a, WALL_UP + up)];
       if (off(q)) continue;
       fill(q, e.lit ? STONE.lit : STONE.shade);
       g.strokeStyle = STONE.cap; g.lineWidth = 2; g.beginPath(); g.moveTo(q[3][0], q[3][1]); g.lineTo(q[2][0], q[2][1]); g.stroke();
       g.strokeStyle = STONE.dark; g.lineWidth = 1; g.beginPath(); g.moveTo(q[0][0], q[0][1]); g.lineTo(q[1][0], q[1][1]); g.stroke();
       if (!e.isOuter) continue;
       const len = Math.hypot(e.b[0] - e.a[0], e.b[1] - e.a[1]);
-      for (let s = 0.35; s < len; s += 0.9) {                             // merlons: little stone boxes
-        const [x, y] = P([e.a[0] + (e.b[0] - e.a[0]) * s / len, e.a[1] + (e.b[1] - e.a[1]) * s / len], WALL_UP + WALL_PARAPET);
-        g.fillStyle = STONE.dark; g.fillRect(x - 7, y - 11, 14, 12);
-        g.fillStyle = STONE.lit; g.fillRect(x - 6, y - 10, 8, 10);
-        g.fillStyle = STONE.shade; g.fillRect(x + 2, y - 10, 4, 10);
-        g.fillStyle = STONE.cap; g.fillRect(x - 6, y - 10, 12, 2);
+      for (let s = 0.3; s < len; s += 0.62) {                  // merlons: stone blocks standing close together
+        const [x, y] = P(mix(e.a, e.b, s / len), WALL_UP + up);
+        g.fillStyle = STONE.dark; g.fillRect(x - 8, y - 14, 16, 15);
+        g.fillStyle = STONE.lit; g.fillRect(x - 7, y - 13, 9, 13);
+        g.fillStyle = STONE.shade; g.fillRect(x + 2, y - 13, 5, 13);
+        g.fillStyle = STONE.cap; g.fillRect(x - 7, y - 13, 14, 2);
       }
     }
   }
@@ -495,7 +521,7 @@ function drawTile(g, c, r, t) {
     if (edge < HAZE) { drawLand(g, c, r, t, x, y); g.fillStyle = 'rgba(39,121,140,' + (1 - edge / HAZE).toFixed(2) + ')'; diamond(g, c, r); g.fill(); return; }
   }
   drawLand(g, c, r, t, x, y);
-  if (quay) {
+  if (false && quay) {
     const wet = (cc, rr) => cc >= 0 && rr >= 0 && cc < COLS && rr < ROWS && (MAP.tiles[rr * COLS + cc] === T.WATER || MAP.tiles[rr * COLS + cc] === T.BEACH);
     const lip = (x0, y0, x1, y1) => {
       g.fillStyle = '#5f5346'; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.lineTo(x1, y1 + 9); g.lineTo(x0, y0 + 9); g.closePath(); g.fill();
@@ -511,6 +537,15 @@ function drawLand(g, c, r, t, x, y) {
   diamond(g, c, r);
   if (t === T.WATER && shore) {                                // a plan map's sea, with a line of foam on the strand
     g.fillStyle = seaColour(c, r); g.fill();
+    if (PLAN && !LITE) {                                       // a quay beside this water: its stone lip stands in the water tile
+      const dock = (cc, rr) => cc >= 0 && rr >= 0 && MAP.tiles[rr * COLS + cc] === T.DOCK;
+      const lip = (x0, y0, x1, y1) => {
+        g.fillStyle = '#5f5346'; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.lineTo(x1, y1 + 10); g.lineTo(x0, y0 + 10); g.closePath(); g.fill();
+        g.strokeStyle = '#d8caa8'; g.lineWidth = 3; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke();
+      };
+      if (dock(c, r - 1)) lip(x, y, x + HW, y + HH);
+      if (dock(c - 1, r)) lip(x - HW, y + HH, x, y);
+    }
     if (shore[r * COLS + c] === 1 && rnd(c, r, 3) < 0.5) { g.fillStyle = 'rgba(235,250,250,.38)'; g.fillRect(x - 14 + rnd(c, r, 4) * 20, y + 11 + rnd(c, r, 5) * 9, 10, 2); }
     return;
   }
@@ -783,10 +818,21 @@ function drawPlaced(b, t) {
 
 /* ───────────────────────── path-finding ───────────────────────── */
 const DIRS4 = [[1,0],[-1,0],[0,1],[0,-1]];
+function snapWalk(p) {                                      // the nearest tile that can be walked on (the tile itself if it can)
+  if (p[0] >= 0 && p[1] >= 0 && p[0] < COLS && p[1] < ROWS && walk[p[1] * COLS + p[0]]) return p;
+  for (let rad = 1; rad <= 16; rad++) for (let j = -rad; j <= rad; j++) for (let i = -rad; i <= rad; i++) {
+    if (Math.max(Math.abs(i), Math.abs(j)) !== rad) continue;
+    const c = p[0] + i, r = p[1] + j;
+    if (c >= 0 && r >= 0 && c < COLS && r < ROWS && walk[r * COLS + c]) return [c, r];
+  }
+  return p;
+}
 let fpPrev = null, fpQ = null, fpMark = null, fpGen = 0;
 function findPath(from, to, salt) {
+  from = snapWalk(from); to = snapWalk(to);                  // nobody sets out from, or for, a tile that cannot be walked: that ended in a straight line over water
   const s = from[1] * COLS + from[0], g = to[1] * COLS + to[0];
-  if (s === g || !walk[s] || !walk[g]) return [to];
+  if (s === g) return [to];
+  if (!walk[s] || !walk[g]) return [];
   const N = COLS * ROWS;                                     // the search's working arrays are kept between calls
   if (!fpPrev || fpPrev.length !== N) { fpPrev = new Int32Array(N); fpQ = new Int32Array(N); fpMark = new Uint32Array(N); fpGen = 0; }
   const prev = fpPrev, q = fpQ, mark = fpMark, gen = ++fpGen; let qh = 0, qt = 0;
@@ -804,7 +850,7 @@ function findPath(from, to, salt) {
       mark[n] = gen; prev[n] = cur; q[qt++] = n;
     }
   }
-  if (mark[g] !== gen) return [to];
+  if (mark[g] !== gen) return [];                             // no way there on foot: stay, never cut across
   const path = [];
   for (let cur = g; cur !== s; cur = prev[cur]) path.push([cur % COLS, (cur / COLS) | 0]);
   return path.reverse();

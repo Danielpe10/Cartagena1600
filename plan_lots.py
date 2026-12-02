@@ -167,6 +167,7 @@ def place(m, cfg: dict, sprites: dict) -> List[dict]:
                 for y in range(r + 1, r + h - 1, 3):
                     for x in range(c + 1, c + w - 1, 3):
                         if not used[y][x] and (x, y) != (c + w // 2, r + h // 2) and not any(
+                                grid[y + j][x + i] == m.WALL for j in range(0, 8) for i in range(0, 8) if y + j < R and x + i < C) and not any(
                                 abs(x - gx - ox) <= 5 and abs(y - gy - oy) <= 5 for gx, gy in m.plan[town].get("gates", {}).values()):
                             put(stalls[_h("stall", x, y) % len(stalls)], x, y, 1, 1)
     _walls(m, cfg.get("wall") or {}, sprites, out)
@@ -186,10 +187,14 @@ def place(m, cfg: dict, sprites: dict) -> List[dict]:
                     dist[y][x] = dist[r][c] + 1
                     q.append((x, y))
         trees, yard = have(ring.get("trees") or []), have(ring.get("yard") or [])
+        # nothing goes where the wall stands between it and the camera: it would be drawn on top of the wall
+        behind = lambda c, r: any(grid[r + j][c + i] == m.WALL for j in range(0, 8) for i in range(0, 8) if r + j < R and c + i < C)
         gate_pts = [(gc + ox, gr + oy) for t in ("city", "getsemani") for gc, gr in m.plan.get(t, {}).get("gates", {}).values()]
         for r in range(R):
             for c in range(C):
                 if grid[r][c] != m.STREET or used[r][c] or m.zone_map[r][c] in (m.ZONE_HACIENDAS, m.ZONE_MURALLAS):
+                    continue
+                if not (2 <= dist[r][c] <= 4) or behind(c, r):
                     continue
                 near_gate = min((abs(c - gc) + abs(r - gr) for gc, gr in gate_pts), default=99)
                 if dist[r][c] == 3 and trees and near_gate > 8 and (_h("ringtree", c, r) % 100) < ring.get("tree_share", 0.1) * 100:

@@ -557,3 +557,17 @@ saw-tooth joints, holes at the bridge heads, wall teeth standing in water (B4); 
 - `harbour-2` is recorded but not pulled; `torreon` is no longer needed.
 - **Rules learned:** a wall made of straight art pieces can only follow the grid; on a slant it is drawn. A
   redraw must leave margin all round or it is refused.
+
+### 2026-12-02 — eleventh QA review (the redone wall, the walk, the redraws): SHIP WITH FIXES
+Buildings passed: old and new sprites read as one family, no pink fringe. Wall: the long sides now read as stone;
+failed on trees and goods drawn on top of the parapet, the wall running unbroken past the gatehouse doors, steep
+sides still reading as a road, no visible quay edge, one prop five times.
+- Fixed: nothing is placed where the wall stands between it and the camera; the wall stops either side of every
+  gatehouse and shows its cut end; the walk is paved, merlons larger and closer; the quay's stone lip is drawn from
+  the water tile (drawn from the quay tile it was painted over by the next tile); anchors off the cargo list.
+- **Found while checking:** people walking in straight lines across the water. Blocking more tiles behind the taller
+  wall left more people starting on tiles they cannot walk, and `findPath` answered "no path" with a straight line.
+  Now a start or goal that cannot be walked is snapped to the nearest tile that can, and no path means stay.
+- **Rules learned:** the ground layer is painted back to front, so anything that hangs below a tile's edge belongs
+  to the tile in front. "No path" must never fall back to a straight line.
+- Twelfth review running on both maps (22 + 14 views) before this goes to Daniel.
