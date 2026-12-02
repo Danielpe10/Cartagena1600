@@ -796,6 +796,7 @@ def spectate_map():
     if _WORLD.get("crowd"):
         data["crowd"] = int(_WORLD["crowd"])
     data["wall_art"] = any(p.get("wall") for p in data["placements"])
+    data["wall_drawn"] = bool((_WORLD.get("lots_plan") or {}).get("wall", {}).get("drawn"))
     data["fort_art"] = any(p.get("sprite") == "castillo" for p in data["placements"])
     resp = jsonify(data)
     resp.headers["Cache-Control"] = "no-store"

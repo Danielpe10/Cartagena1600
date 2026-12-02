@@ -4,7 +4,7 @@
     "casa_alta": {
       "image": "buildings/casa_alta.png",
       "w": 128,
-      "h": 151,
+      "h": 153,
       "scale": 2,
       "anchor_x": 64,
       "footprint": [
@@ -17,7 +17,7 @@
     "casa_baja": {
       "image": "buildings/casa_baja.png",
       "w": 160,
-      "h": 147,
+      "h": 150,
       "scale": 2,
       "anchor_x": 64,
       "footprint": [
@@ -30,8 +30,8 @@
     "taller": {
       "image": "buildings/taller.png",
       "w": 160,
-      "h": 162,
-      "scale": 2,
+      "h": 161,
+      "scale": 1,
       "anchor_x": 96,
       "footprint": [
         3,
@@ -43,7 +43,7 @@
     "panaderia": {
       "image": "buildings/panaderia.png",
       "w": 160,
-      "h": 148,
+      "h": 150,
       "scale": 2,
       "anchor_x": 78,
       "footprint": [
@@ -56,7 +56,7 @@
     "molino": {
       "image": "buildings/molino.png",
       "w": 160,
-      "h": 165,
+      "h": 167,
       "scale": 2,
       "anchor_x": 64,
       "footprint": [
@@ -69,7 +69,7 @@
     "taberna": {
       "image": "buildings/taberna.png",
       "w": 160,
-      "h": 130,
+      "h": 135,
       "scale": 2,
       "anchor_x": 64,
       "footprint": [
@@ -82,7 +82,7 @@
     "aduana": {
       "image": "buildings/aduana.png",
       "w": 224,
-      "h": 179,
+      "h": 190,
       "scale": 2,
       "anchor_x": 96,
       "footprint": [
@@ -121,7 +121,7 @@
     "puesto_tela": {
       "image": "buildings/puesto_tela.png",
       "w": 64,
-      "h": 86,
+      "h": 84,
       "scale": 2,
       "anchor_x": 32,
       "footprint": [
@@ -134,7 +134,7 @@
     "hacienda": {
       "image": "buildings/hacienda.png",
       "w": 224,
-      "h": 179,
+      "h": 186,
       "scale": 2,
       "anchor_x": 128,
       "footprint": [
@@ -148,7 +148,7 @@
       "image": "buildings/granero.png",
       "w": 160,
       "h": 140,
-      "scale": 2,
+      "scale": 1,
       "anchor_x": 96,
       "footprint": [
         3,
@@ -160,7 +160,7 @@
     "rancho": {
       "image": "buildings/rancho.png",
       "w": 160,
-      "h": 124,
+      "h": 127,
       "scale": 2,
       "anchor_x": 96,
       "footprint": [
@@ -173,7 +173,7 @@
     "pesquera": {
       "image": "buildings/pesquera.png",
       "w": 128,
-      "h": 108,
+      "h": 114,
       "scale": 2,
       "anchor_x": 64,
       "footprint": [
@@ -187,7 +187,7 @@
       "image": "buildings/trapiche.png",
       "w": 160,
       "h": 153,
-      "scale": 2,
+      "scale": 1,
       "anchor_x": 96,
       "footprint": [
         3,
@@ -212,7 +212,7 @@
     "saladero": {
       "image": "buildings/saladero.png",
       "w": 160,
-      "h": 139,
+      "h": 142,
       "scale": 2,
       "anchor_x": 96,
       "footprint": [
@@ -225,7 +225,7 @@
     "tinas": {
       "image": "buildings/tinas.png",
       "w": 160,
-      "h": 122,
+      "h": 127,
       "scale": 2,
       "anchor_x": 96,
       "footprint": [
@@ -238,7 +238,7 @@
     "sastreria": {
       "image": "buildings/sastreria.png",
       "w": 128,
-      "h": 154,
+      "h": 158,
       "scale": 2,
       "anchor_x": 64,
       "footprint": [
@@ -251,7 +251,7 @@
     "destileria": {
       "image": "buildings/destileria.png",
       "w": 160,
-      "h": 150,
+      "h": 153,
       "scale": 2,
       "anchor_x": 96,
       "footprint": [
@@ -290,7 +290,7 @@
     "catedral": {
       "image": "buildings/catedral.png",
       "w": 288,
-      "h": 285,
+      "h": 286,
       "scale": 2,
       "anchor_x": 128,
       "footprint": [
@@ -303,7 +303,7 @@
     "palacio": {
       "image": "buildings/palacio.png",
       "w": 256,
-      "h": 228,
+      "h": 235,
       "scale": 2,
       "anchor_x": 160,
       "footprint": [
@@ -316,7 +316,7 @@
     "baluarte": {
       "image": "buildings/baluarte.png",
       "w": 192,
-      "h": 152,
+      "h": 160,
       "scale": 2,
       "anchor_x": 96,
       "footprint": [
@@ -329,7 +329,7 @@
     "puerta": {
       "image": "buildings/puerta.png",
       "w": 160,
-      "h": 146,
+      "h": 144,
       "scale": 2,
       "anchor_x": 96,
       "footprint": [
@@ -368,7 +368,7 @@
     "escritorio": {
       "image": "buildings/escritorio.png",
       "w": 128,
-      "h": 131,
+      "h": 130,
       "scale": 2,
       "anchor_x": 64,
       "footprint": [
@@ -381,7 +381,7 @@
     "grua": {
       "image": "buildings/grua.png",
       "w": 64,
-      "h": 74,
+      "h": 76,
       "scale": 2,
       "anchor_x": 32,
       "footprint": [
@@ -499,7 +499,7 @@
       "image": "buildings/casa_esquina.png",
       "w": 128,
       "h": 132,
-      "scale": 2,
+      "scale": 1,
       "anchor_x": 64,
       "footprint": [
         2,
@@ -511,7 +511,7 @@
     "casona": {
       "image": "buildings/casona.png",
       "w": 224,
-      "h": 204,
+      "h": 207,
       "scale": 2,
       "anchor_x": 128,
       "footprint": [
@@ -524,8 +524,8 @@
     "casa_tienda": {
       "image": "buildings/casa_tienda.png",
       "w": 128,
-      "h": 130,
-      "scale": 2,
+      "h": 129,
+      "scale": 1,
       "anchor_x": 64,
       "footprint": [
         2,
@@ -954,7 +954,7 @@
       "image": "buildings/mina.png",
       "w": 160,
       "h": 132,
-      "scale": 2,
+      "scale": 1,
       "anchor_x": 64,
       "footprint": [
         2,
@@ -967,7 +967,7 @@
       "image": "buildings/choza_monte.png",
       "w": 128,
       "h": 125,
-      "scale": 2,
+      "scale": 1,
       "anchor_x": 64,
       "footprint": [
         2,
@@ -980,7 +980,7 @@
       "image": "buildings/fundicion.png",
       "w": 160,
       "h": 164,
-      "scale": 2,
+      "scale": 1,
       "anchor_x": 64,
       "footprint": [
         2,
@@ -992,7 +992,7 @@
     "aserradero": {
       "image": "buildings/aserradero.png",
       "w": 160,
-      "h": 104,
+      "h": 109,
       "scale": 2,
       "anchor_x": 96,
       "footprint": [
@@ -1005,7 +1005,7 @@
     "botica": {
       "image": "buildings/botica.png",
       "w": 128,
-      "h": 140,
+      "h": 141,
       "scale": 2,
       "anchor_x": 64,
       "footprint": [
@@ -1031,7 +1031,7 @@
     "muralla": {
       "image": "buildings/muralla.png",
       "w": 128,
-      "h": 116,
+      "h": 118,
       "scale": 2,
       "anchor_x": 96,
       "footprint": [
@@ -1044,7 +1044,7 @@
     "cuartel": {
       "image": "buildings/cuartel.png",
       "w": 192,
-      "h": 163,
+      "h": 165,
       "scale": 2,
       "anchor_x": 128,
       "footprint": [
@@ -1057,7 +1057,7 @@
     "muelle": {
       "image": "buildings/muelle.png",
       "w": 128,
-      "h": 94,
+      "h": 98,
       "scale": 2,
       "anchor_x": 32,
       "footprint": [
@@ -1070,7 +1070,7 @@
     "astillero": {
       "image": "buildings/astillero.png",
       "w": 160,
-      "h": 124,
+      "h": 125,
       "scale": 2,
       "anchor_x": 64,
       "footprint": [
@@ -1084,7 +1084,7 @@
       "image": "buildings/choza_larga.png",
       "w": 96,
       "h": 85,
-      "scale": 2,
+      "scale": 1,
       "anchor_x": 32,
       "footprint": [
         1,
@@ -1096,7 +1096,7 @@
     "posada": {
       "image": "buildings/posada.png",
       "w": 160,
-      "h": 182,
+      "h": 185,
       "scale": 2,
       "anchor_x": 96,
       "footprint": [
@@ -1109,7 +1109,7 @@
     "palacio_gobernador": {
       "image": "buildings/palacio_gobernador.png",
       "w": 320,
-      "h": 266,
+      "h": 275,
       "scale": 2,
       "anchor_x": 192,
       "footprint": [
@@ -1122,7 +1122,7 @@
     "muralla_alta": {
       "image": "buildings/muralla_alta.png",
       "w": 192,
-      "h": 172,
+      "h": 180,
       "scale": 2,
       "anchor_x": 160,
       "footprint": [
@@ -1136,7 +1136,7 @@
       "image": "buildings/puerta_alta.png",
       "w": 192,
       "h": 206,
-      "scale": 2,
+      "scale": 1,
       "anchor_x": 128,
       "footprint": [
         4,
@@ -1162,7 +1162,7 @@
       "image": "buildings/meson.png",
       "w": 160,
       "h": 156,
-      "scale": 2,
+      "scale": 1,
       "anchor_x": 96,
       "footprint": [
         3,
@@ -1174,7 +1174,7 @@
     "casa_balcon": {
       "image": "buildings/casa_balcon.png",
       "w": 128,
-      "h": 144,
+      "h": 148,
       "scale": 2,
       "anchor_x": 64,
       "footprint": [
@@ -1200,7 +1200,7 @@
     "bohio_largo": {
       "image": "buildings/bohio_largo.png",
       "w": 96,
-      "h": 86,
+      "h": 88,
       "scale": 2,
       "anchor_x": 32,
       "footprint": [
@@ -1408,7 +1408,7 @@
     "iglesia_santo_domingo": {
       "image": "buildings/iglesia_santo_domingo.png",
       "w": 352,
-      "h": 287,
+      "h": 299,
       "scale": 2,
       "anchor_x": 160,
       "footprint": [
@@ -1421,7 +1421,7 @@
     "iglesia_compania": {
       "image": "buildings/iglesia_compania.png",
       "w": 320,
-      "h": 271,
+      "h": 280,
       "scale": 2,
       "anchor_x": 160,
       "footprint": [
@@ -1435,7 +1435,7 @@
       "image": "buildings/iglesia_san_francisco.png",
       "w": 352,
       "h": 246,
-      "scale": 2,
+      "scale": 1,
       "anchor_x": 192,
       "footprint": [
         6,
@@ -1447,7 +1447,7 @@
     "iglesia_trinidad": {
       "image": "buildings/iglesia_trinidad.png",
       "w": 256,
-      "h": 226,
+      "h": 236,
       "scale": 2,
       "anchor_x": 128,
       "footprint": [
@@ -1460,8 +1460,8 @@
     "castillo": {
       "image": "buildings/castillo.png",
       "w": 576,
-      "h": 394,
-      "scale": 2,
+      "h": 393,
+      "scale": 1,
       "anchor_x": 288,
       "footprint": [
         9,
@@ -1486,7 +1486,7 @@
     "garita": {
       "image": "buildings/garita.png",
       "w": 82,
-      "h": 90,
+      "h": 91,
       "scale": 2,
       "anchor_x": 41,
       "footprint": [
@@ -1499,7 +1499,7 @@
     "hospital_lazaro": {
       "image": "buildings/hospital_lazaro.png",
       "w": 256,
-      "h": 181,
+      "h": 190,
       "scale": 2,
       "anchor_x": 160,
       "footprint": [
@@ -1512,7 +1512,7 @@
     "convento": {
       "image": "buildings/convento.png",
       "w": 384,
-      "h": 292,
+      "h": 308,
       "scale": 2,
       "anchor_x": 192,
       "footprint": [
@@ -1526,7 +1526,7 @@
       "image": "buildings/convento_huerta.png",
       "w": 352,
       "h": 262,
-      "scale": 2,
+      "scale": 1,
       "anchor_x": 160,
       "footprint": [
         5,
@@ -1539,7 +1539,7 @@
       "image": "buildings/matadero.png",
       "w": 224,
       "h": 176,
-      "scale": 2,
+      "scale": 1,
       "anchor_x": 128,
       "footprint": [
         4,
@@ -1551,7 +1551,7 @@
     "hospital": {
       "image": "buildings/hospital.png",
       "w": 288,
-      "h": 246,
+      "h": 253,
       "scale": 2,
       "anchor_x": 160,
       "footprint": [
@@ -1564,7 +1564,7 @@
     "iglesia_jesuitas": {
       "image": "buildings/iglesia_jesuitas.png",
       "w": 320,
-      "h": 273,
+      "h": 294,
       "scale": 2,
       "anchor_x": 160,
       "footprint": [
@@ -1577,7 +1577,7 @@
     "palacio_inquisicion": {
       "image": "buildings/palacio_inquisicion.png",
       "w": 288,
-      "h": 248,
+      "h": 260,
       "scale": 2,
       "anchor_x": 160,
       "footprint": [
@@ -1590,7 +1590,7 @@
     "cabildo": {
       "image": "buildings/cabildo.png",
       "w": 256,
-      "h": 208,
+      "h": 218,
       "scale": 2,
       "anchor_x": 96,
       "footprint": [
@@ -1603,7 +1603,7 @@
     "mercado": {
       "image": "buildings/mercado.png",
       "w": 256,
-      "h": 186,
+      "h": 204,
       "scale": 2,
       "anchor_x": 96,
       "footprint": [

@@ -490,6 +490,8 @@ def cmd_polish():
         is_bg = (np.abs(a - bg).sum(axis=2) < 110) & (a[..., 1] < 70) & (a[..., 0] > 120) & (a[..., 2] > 70)
         # ... and a shadow the other tool cast on the backdrop: the same pink, darker (red and blue alike, hardly any green)
         is_bg |= (a[..., 1] * 2.5 < np.minimum(a[..., 0], a[..., 2])) & (np.abs(a[..., 0] - a[..., 2]) < 60) & (a[..., 0] > 80)
+        # ... and a hot-pink backdrop that is graded or shadowed (Grok's): strong red, almost no green, blue about half the red
+        is_bg |= (a[..., 1] < 0.3 * a[..., 0]) & (a[..., 2] > 0.3 * a[..., 0]) & (a[..., 2] < 0.78 * a[..., 0]) & (a[..., 0] > 70)
         if not (bg[1] < 70 and bg[0] > 120 and bg[2] > 70):
             report.append("REDO  {:<14} backdrop is not pink/magenta (border colour {})".format(cid, [int(v) for v in bg]))
             continue
@@ -505,7 +507,8 @@ def cmd_polish():
         sa = np.asarray(Image.fromarray(m).resize((tw, th), Image.BOX))
         sprite = Image.fromarray((small / np.maximum(sa[..., None], 1e-3)).clip(0, 255).astype("uint8")).convert("RGBA")
         sprite.putalpha(Image.fromarray(((sa >= 0.5) * 255).astype("uint8")))
-        sprite.save(out_dir / (cid + ".png"))
+        if not clipped:                                       # a redraw cut off by its frame is not used: the plain sprite stays
+            sprite.save(out_dir / (cid + ".png"))
         report.append("{}  {:<14} {}x{} px".format("REDO" if clipped else "PASS", cid, tw, th)
                       + ("  cut off by the image edge" if clipped else ""))
         thumbs.append((cid, sprite))

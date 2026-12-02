@@ -170,6 +170,33 @@ def place(m, cfg: dict, sprites: dict) -> List[dict]:
                                 abs(x - gx - ox) <= 5 and abs(y - gy - oy) <= 5 for gx, gy in m.plan[town].get("gates", {}).values()):
                             put(stalls[_h("stall", x, y) % len(stalls)], x, y, 1, 1)
     _walls(m, cfg.get("wall") or {}, sprites, out)
+    ring = cfg.get("ring") or {}                             # the broad walk inside the wall: trees, carts, and a yard by each gate
+    if ring:
+        dist = [[99] * C for _ in range(R)]
+        q = deque((c, r) for r in range(R) for c in range(C) if grid[r][c] == m.WALL)
+        for c, r in q:
+            dist[r][c] = 0
+        while q:
+            c, r = q.popleft()
+            if dist[r][c] >= 5:
+                continue
+            for dc, dr in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                x, y = c + dc, r + dr
+                if 0 <= x < C and 0 <= y < R and dist[y][x] == 99:
+                    dist[y][x] = dist[r][c] + 1
+                    q.append((x, y))
+        trees, yard = have(ring.get("trees") or []), have(ring.get("yard") or [])
+        gate_pts = [(gc + ox, gr + oy) for t in ("city", "getsemani") for gc, gr in m.plan.get(t, {}).get("gates", {}).values()]
+        for r in range(R):
+            for c in range(C):
+                if grid[r][c] != m.STREET or used[r][c] or m.zone_map[r][c] in (m.ZONE_HACIENDAS, m.ZONE_MURALLAS):
+                    continue
+                near_gate = min((abs(c - gc) + abs(r - gr) for gc, gr in gate_pts), default=99)
+                if dist[r][c] == 3 and trees and near_gate > 8 and (_h("ringtree", c, r) % 100) < ring.get("tree_share", 0.1) * 100:
+                    put(_pick(trees, "rt", c, r), c, r, 1, 1)
+                elif 2 <= dist[r][c] <= 4 and yard and 6 <= near_gate <= 16 and (_h("yard", c, r) % 100) < ring.get("yard_share", 0.08) * 100:
+                    if not any(used[y][x] for y in range(r - 1, r + 2) for x in range(c - 1, c + 2)):
+                        put(_pick(yard, "ry", c, r), c, r, 1, 1)
     hb = cfg.get("harbour") or {}                            # piers out from the quay, a ship at each, cargo on the stones
     pier = next((x for x in str(hb.get("pier") or "").split("|") if x in sprites), None)
     crane = hb.get("crane")
@@ -201,7 +228,7 @@ def place(m, cfg: dict, sprites: dict) -> List[dict]:
             sc, sr = edge - 5 - sw, r - 5
             if all(grid[y][x] == m.DOCK for y in range(sr, sr + sd) for x in range(sc, sc + sw)):
                 out.append({"sprite": shed, "c": sc, "r": sr, "w": sw, "d": sd})
-        for k, (dc, dr) in enumerate(((-1, 1), (-2, 1), (-1, 2), (-3, -2), (-2, -3), (-4, 3), (-6, 2), (-7, -2), (-5, -3), (-8, 3), (-6, 4))):
+        for k, (dc, dr) in enumerate(((-1, 2), (-3, 2), (-2, -2), (-4, -3), (-5, 3), (-4, 0))[:int(hb.get("cargo_spots", 6))]):   # apart, so no pile runs into the next
             if cargo and grid[r + dr][edge + dc] == m.DOCK:
                 out.append({"sprite": cargo[_h("cargo", i, k) % len(cargo)], "c": edge + dc, "r": r + dr, "w": 1, "d": 1})
     for o in cfg.get("outside") or []:                       # what stands outside the blocks: the fort, a hamlet
@@ -241,6 +268,8 @@ def _walls(m, wall: dict, sprites: dict, out: List[dict]) -> None:
         return
     run = max(1, int(wall.get("run", 3)))                    # sections in one straight step of a slanting stretch
     joints = []
+    drawn = bool(wall.get("drawn"))                          # the curtain wall is drawn by the view along its true line:
+    #                                                          only the bastions and gatehouses are art, and nothing is moved
     n = sprites[sec]["footprint"][0]
     k = sprites[cor]["footprint"][0] if cor else 0
     gw, gd = sprites[gate]["footprint"] if gate else (0, 0)
@@ -273,7 +302,12 @@ def _walls(m, wall: dict, sprites: dict, out: List[dict]) -> None:
             pts = [a] + [g for _, g in sorted(on) if g not in (a, b)] + [b]
             along = abs(ec) >= abs(er)                       # a gatehouse here stands along this axis
             for g in [g for _, g in on]:
-                placed_gates.setdefault(g, along)
+                way = along
+                for br in m.plan.get("bridges", []):         # a gate at a bridge head is turned so the bridge runs through its arch
+                    for end, other in ((br["from"], br["to"]), (br["to"], br["from"])):
+                        if abs(end[0] + ox - g[0]) + abs(end[1] + oy - g[1]) <= 10:
+                            way = abs(other[0] - end[0]) < abs(other[1] - end[1])
+                placed_gates.setdefault(g, way)
             for p0, p1 in zip(pts, pts[1:]):
                 def trim(p, toward):                         # start or end a leg at the gatehouse's side, not its middle
                     if p not in placed_gates:
@@ -302,14 +336,14 @@ def _walls(m, wall: dict, sprites: dict, out: List[dict]) -> None:
                     nc, nr = min(moves, key=lambda p: (side(p[0], p[1]) * outer < 0, abs(side(p[0], p[1]))))
                     along_c = nr == r
                     lo, hi = (min(c, nc), max(c, nc)) if along_c else (min(r, nr), max(r, nr))
-                    if hi - lo + 1 >= n:                     # one straight step: sections end to end, the last lapping back
+                    if hi - lo + 1 >= n and not drawn:       # one straight step: sections end to end, the last lapping back
                         starts = list(range(lo, hi - n + 2, n - 1))
                         if starts[-1] + n - 1 < hi:
                             starts.append(hi - n + 1)
                         for a0 in starts:
                             made.append({"sprite": sec, "flip": not along_c, "c": a0 if along_c else c, "r": r if along_c else a0,
                                          "w": n if along_c else 1, "d": 1 if along_c else n, "wall": True})
-                    if (c, r) != s0:
+                    if (c, r) != s0 and not drawn:
                         joints.append((c, r))                # the wall turns here: a tower covers the two ends
                     c, r = nc, nr
         for bc, br in boxes:                                 # no section runs into a bastion: slide it back to the edge
@@ -330,7 +364,7 @@ def _walls(m, wall: dict, sprites: dict, out: List[dict]) -> None:
             w, d = (gw, gd) if al else (gd, gw)
             made.append({"sprite": gate, "flip": not al, "c": gc - gw // 2 if al else gc - gd // 2,
                          "r": gr - gd // 2 if al else gr - gw // 2, "w": w, "d": d, "walk": True, "wall": True})
-    for o in made:                                           # stone stands on strand, not on water
+    for o in ([] if drawn else made):                        # stone stands on strand, not on water
         for y in range(o["r"] - 1, o["r"] + o["d"] + 1):
             for x in range(o["c"] - 1, o["c"] + o["w"] + 1):
                 if 0 <= x < C and 0 <= y < R and m.grid[y][x] == m.WATER:

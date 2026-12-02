@@ -280,8 +280,8 @@
     ],
     "bastions": {
       "El Reducto": [
-        145,
-        198
+        152,
+        206
       ],
       "Chambacu": [
         168,
@@ -774,14 +774,14 @@
     {
       "name": "Muelle de la Aduana",
       "rows": [
-        207,
-        252
+        209,
+        240
       ],
       "near_c": [
         104,
         140
       ],
-      "width": 15
+      "width": 7
     }
   ],
   "quays_note": "A quay is a paved strip outside the wall on the bay side (+c): for each row in 'rows' it runs 'width' tiles out from the outermost wall tile found between the columns 'near_c'. The Aduana's wharf on the Bahia de las Animas is where the fleets were unloaded. It starts south of the bridge, where the channel to Getsemani opens into the bay: further north a pier would reach the other wall."

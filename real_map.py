@@ -242,6 +242,8 @@ class PlanMap:
             "cols": self.MAP_COLS, "rows": self.MAP_ROWS,
             "tiles": [t for row in self.grid for t in row],
             "labels": self.labels,
+            "walls": [[[c + self.plan["offset"][0], r + self.plan["offset"][1]] for c, r in self.plan[k]["wall"]]
+                      for k in ("city", "getsemani") if k in self.plan],
             "bridges": [{"name": b.get("name", ""), "from": [b["from"][0] + self.plan["offset"][0], b["from"][1] + self.plan["offset"][1]],
                          "to": [b["to"][0] + self.plan["offset"][0], b["to"][1] + self.plan["offset"][1]],
                          "width": b.get("width", 3)} for b in self.plan.get("bridges", [])],

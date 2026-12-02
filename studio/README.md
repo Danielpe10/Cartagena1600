@@ -534,3 +534,26 @@ saw-tooth joints, holes at the bridge heads, wall teeth standing in water (B4); 
 - Not reviewed: the new wall and wharf (director only).
 - **Rule learned:** look at a joint at full zoom before calling pieces "joined"; a straight piece needs its own
   corner piece wherever it turns.
+
+### 2026-12-02 — the wall drawn whole; a smaller wharf; Grok redraws
+- **Daniel: "walls now go over water and look even worse... wharf blocks the river sea and looks way too crowded,
+  we need to use dead space... make sure we're using our studio for this."** Twice that hour work went to him
+  before the reviewer saw it. Back to the rule: reviewer first.
+- **Wall:** the long-step saw-tooth bulged up to nine tiles out over the water and left paved wedges inside. Sprite
+  sections are gone from the plan map. The curtain wall is drawn by the view as one piece along the plan's own
+  line (`drawWalls`, `wall.drawn` in the map's world file), like the bridges: faces the camera sees, a walk on top,
+  a parapet with merlons, in the stone colours sampled from `muralla_alta`. Art is kept for the bastions and
+  gatehouses; a gate at a bridge head is turned so the bridge runs through its arch.
+- **Tenth QA review** (first drawn wall): layout passed (continuous, nothing over water or houses); look failed
+  ("a low road with bollards", flat grey, a third of the bastions' height); dead paved band inside; quay with no
+  edge; cargo piled into itself. Redone: 78 px high, sampled stone, coursed blocks, parapet; trees along the walk
+  and a yard of carts and goods by each gate (`ring`); a stone lip on the quay; cargo spaced.
+- **Wharf:** quay 7 deep, three short piers, three ships; the channel to Getsemani stays open.
+- **Grok redraws:** Daniel dropped 65 (two zips). Through `art.py polish`: 50 in; 15 are cut off by their own
+  frame and were not used (casa_esquina, casa_tienda, castillo, choza_larga, choza_monte, convento_huerta,
+  fundicion, granero, iglesia_san_francisco, matadero, meson, mina, puerta_alta, taller, trapiche): they need a
+  redraw with clear margin on every side. `polish` now keys Grok's graded hot-pink backdrop and no longer saves a
+  clipped redraw. `taller` lost its earlier polish to a clipped one and is back on its plain sprite.
+- `harbour-2` is recorded but not pulled; `torreon` is no longer needed.
+- **Rules learned:** a wall made of straight art pieces can only follow the grid; on a slant it is drawn. A
+  redraw must leave margin all round or it is refused.

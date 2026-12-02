@@ -301,11 +301,11 @@
    }
   },
   "wall": {
+   "about": "The curtain wall is drawn by the view as one piece along the plan's own line (drawWalls in static/spectate.html), like the bridges; the art is the bastion on each corner and the gatehouse on each gate.",
+   "drawn": true,
    "section": "muralla_alta",
    "corner": "baluarte_alto",
-   "gate": "puerta_alta",
-   "joint": "torreon|baluarte",
-   "run": 3
+   "gate": "puerta_alta"
   },
   "outside": [
    {
@@ -390,27 +390,22 @@
   "harbour": {
    "about": "The Aduana's wharf (plan 'quays'): a pier out into the bay at each row, a ship moored at it, a boat beside, a crane and cargo on the quay.",
    "pier": "muelle_grande|muelle",
-   "pier_len": 3,
+   "pier_len": 2,
    "pier_rows": [
-    219,
-    228,
-    237,
-    246
+    221,
+    229,
+    237
    ],
    "crane": "grua",
    "ships": [
     "galeon_anclado",
     "patache",
-    "galeon",
-    "balandra",
-    "barco_pirata"
+    "balandra"
    ],
    "small": [
     "bote",
     "barca_pesca",
-    "canoa",
-    "bote",
-    "barca_pesca"
+    "canoa"
    ],
    "cargo": [
     "cajas",
@@ -419,7 +414,49 @@
     "sacos",
     "ancla"
    ],
-   "shed": "tinglado"
+   "shed": "tinglado",
+   "cargo_spots": 5
+  },
+  "ring": {
+   "about": "The broad walk inside the wall is not left bare: a tree every so often three tiles in from the wall, and by each gate a yard of carts and goods waiting.",
+   "trees": [
+    [
+     "palma",
+     3
+    ],
+    [
+     "ceiba",
+     1
+    ]
+   ],
+   "tree_share": 0.1,
+   "yard": [
+    [
+     "carreta",
+     3
+    ],
+    [
+     "cajas",
+     2
+    ],
+    [
+     "barriles",
+     2
+    ],
+    [
+     "fardos",
+     2
+    ],
+    [
+     "sacos",
+     2
+    ],
+    [
+     "pozo",
+     1
+    ]
+   ],
+   "yard_share": 0.07
   }
  }
 }
