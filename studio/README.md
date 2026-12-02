@@ -608,3 +608,17 @@ sides still reading as a road, no visible quay edge, one prop five times.
 - Other: a stray orange fragment by the castle; a farmer drawn on the church tower (standard map); money numbers
   on walls; one sentence from two speakers.
 - Shown to Daniel after this review.
+
+### 2026-12-02 — wall: fourteenth and fifteenth QA reviews (verdict both times: DO NOT SHOW YET)
+- Done between them: a walk in its own darker stone; parapet and merlons on both edges; cut ends square; the wall
+  runs in under the gatehouse art; flags along the walk (lines across it read as steps); the Media Luna gate moved
+  off the corner into the north wall, the causeway leaves from it, a bastion on the corner.
+- Passing now: every side seen at a slant (sea wall, San Diego north, the wharf side); no steps; continuous;
+  bastions on corners.
+- Still failing: (1) runs that go straight toward the camera read as a flat road with kerbs: seen end-on a wall is
+  mostly its top, and no texture changes that; (2) on runs straight across the screen the parapet reads as
+  separate cubes; (3) a dark wedge at the foot of each quay gatehouse; (4) the Media Luna gatehouse and its new
+  bastion collide, and the wall stubs out past the gatehouse at the Getsemani bridge.
+- **Rule learned:** four passes on looks did not fix a fault of geometry. When a review fails the same item twice,
+  stop tuning and change the approach.
+- Told Daniel plainly; build on the laptop is this one, not passed.

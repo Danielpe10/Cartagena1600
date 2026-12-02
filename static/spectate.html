@@ -369,7 +369,7 @@ function drawBridges(g) {
 /* The city wall is drawn whole too, along the plan's own line: the ring between the plan's polygon pushed out and
    pulled in by half the wall's thickness, raised WALL_UP pixels.  First the faces the camera sees, far to near,
    then the walk on top, then the battlements.  Bastions and gatehouses are art, placed on its corners and gates. */
-const WALL_T = 2, WALL_UP = 78, WALL_PARAPET = 8, WALL_BATTER = 0.9;   // the foot stands out from the top: a sloped face shows on every side
+const WALL_T = 2, WALL_UP = 78, WALL_PARAPET = 11, WALL_BATTER = 0.9;   // the foot stands out from the top: a sloped face shows on every side
 function wallRing(poly) {
   let area = 0;
   for (let i = 0; i < poly.length; i++) { const a = poly[i], b = poly[(i + 1) % poly.length]; area += a[0] * b[1] - b[0] * a[1]; }
@@ -385,7 +385,7 @@ function drawWalls(g, box) {
   const fill = (pts, col) => { g.fillStyle = col; g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.closePath(); g.fill(); };
   const off = pts => box && (Math.max(...pts.map(p => p[0])) < box[0] || Math.min(...pts.map(p => p[0])) > box[2] || Math.max(...pts.map(p => p[1])) < box[1] || Math.min(...pts.map(p => p[1])) > box[3]);
   const mix = (a, b, u) => [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u];
-  const COURSE = 9, GATE_HALF = 2.1;
+  const COURSE = 9, GATE_HALF = 1.2;      // the wall runs in under the gatehouse art, which hides its ends
   for (const poly of MAP.walls || []) {
     const { outer, inner, norm } = wallRing(poly), n = poly.length, runs = [];
     for (let i = 0; i < n; i++) {                              // each side of the town, in the stretches between its gates
@@ -452,9 +452,9 @@ function drawWalls(g, box) {
       if (off(q)) continue;
       fill(q, STONE.walk);
       if (LITE) continue;
-      g.strokeStyle = 'rgba(52,42,30,.38)'; g.lineWidth = 1;
-      for (let s = 0.5; s < r.len * (r.u1 - r.u0); s += 0.7) {
-        const u = s / (r.len * (r.u1 - r.u0)), a = P(mix(r.oa, r.ob, u), WALL_UP), b = P(mix(r.ia, r.ib, u), WALL_UP);
+      g.strokeStyle = 'rgba(52,42,30,.30)'; g.lineWidth = 1;     // flags laid along the walk (lines across it read as steps)
+      for (const k of [0.34, 0.67]) {
+        const a = P(mix(r.oa, r.ia, k), WALL_UP), b = P(mix(r.ob, r.ib, k), WALL_UP);
         g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke();
       }
     }
@@ -471,7 +471,7 @@ function drawWalls(g, box) {
       g.strokeStyle = STONE.cap; g.lineWidth = 2; g.beginPath(); g.moveTo(q[3][0], q[3][1]); g.lineTo(q[2][0], q[2][1]); g.stroke();
       g.strokeStyle = STONE.dark; g.lineWidth = 1; g.beginPath(); g.moveTo(q[0][0], q[0][1]); g.lineTo(q[1][0], q[1][1]); g.stroke();
       const len = Math.hypot(e.b[0] - e.a[0], e.b[1] - e.a[1]);
-      for (let s = e.isOuter ? 0.3 : 0.6; s < len - 0.2; s += e.isOuter ? 0.62 : 1.24) {   // closer on the outside, where the guns are                  // merlons: stone blocks standing close together
+      for (let s = 0.3; s < len - 0.2; s += 0.62) {   // closer on the outside, where the guns are                  // merlons: stone blocks standing close together
         const [x, y] = P(mix(e.a, e.b, s / len), WALL_UP + up);
         g.fillStyle = STONE.dark; g.fillRect(x - 8, y - 14, 16, 15);
         g.fillStyle = STONE.lit; g.fillRect(x - 7, y - 13, 9, 13);
