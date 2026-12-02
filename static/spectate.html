@@ -369,7 +369,7 @@ function drawBridges(g) {
 /* The city wall is drawn whole too, along the plan's own line: the ring between the plan's polygon pushed out and
    pulled in by half the wall's thickness, raised WALL_UP pixels.  First the faces the camera sees, far to near,
    then the walk on top, then the battlements.  Bastions and gatehouses are art, placed on its corners and gates. */
-const WALL_T = 2, WALL_UP = 78, WALL_PARAPET = 8;
+const WALL_T = 2, WALL_UP = 78, WALL_PARAPET = 8, WALL_BATTER = 0.9;   // the foot stands out from the top: a sloped face shows on every side
 function wallRing(poly) {
   let area = 0;
   for (let i = 0; i < poly.length; i++) { const a = poly[i], b = poly[(i + 1) % poly.length]; area += a[0] * b[1] - b[0] * a[1]; }
@@ -412,12 +412,14 @@ function drawWalls(g, box) {
       r.z = r.oa[0] + r.oa[1] + r.ob[0] + r.ob[1];
     }
     runs.sort((u, v) => u.z - v.z);
-    const face = (a, b, lit, lo, hi, salt, plain) => {         // one upright stone face between two heights
-      const quad = [P(a, lo), P(b, lo), P(b, hi), P(a, hi)];
+    const face = (a, b, lit, lo, hi, salt, plain, a0, b0) => { // one stone face between two heights; a0, b0: its foot, when it slopes
+      const fa = a0 || a, fb = b0 || b;
+      const quad = [P(fa, lo), P(fb, lo), P(b, hi), P(a, hi)];
       if (off(quad)) return;
       fill(quad, lit ? STONE.lit : STONE.shade);
       if (LITE || plain) return;
-      const len = Math.hypot(b[0] - a[0], b[1] - a[1]), at = (u, lift) => P(mix(a, b, u), lift);
+      const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      const at = (u, lift) => { const k = (lift - lo) / (hi - lo); return P(mix(mix(fa, a, k), mix(fb, b, k), u), lift); };
       const rows = Math.max(1, Math.round((hi - lo) / COURSE)), step = 0.55;
       g.strokeStyle = STONE.line; g.lineWidth = 1;
       for (let k = 0; k < rows; k++) {                         // dressed blocks: some a shade lighter or darker
@@ -434,10 +436,13 @@ function drawWalls(g, box) {
       }
     };
     for (const r of runs) {                                    // 1. the faces, far to near; a cut end shows its own face
-      if (Math.abs(r.seen) > 0.02) {
-        const [a, b] = r.seen > 0 ? [r.oa, r.ob] : [r.ia, r.ib];
-        face(a, b, r.lit, 0, WALL_UP, r.i);
-        if (!LITE) { const a0 = P(a, 0), b0 = P(b, 0); if (!off([a0, b0])) fill([a0, b0, [b0[0], b0[1] - 7], [a0[0], a0[1] - 7]], 'rgba(40,30,20,.20)'); }
+      // with a sloped foot a side shows unless it is turned well away: a wall running at the camera shows both
+      const nv = norm[r.i], push = (p, k) => [p[0] + nv[0] * k, p[1] + nv[1] * k];
+      for (const [a, b, k, shows, lit] of [[r.oa, r.ob, WALL_BATTER, r.seen > -0.45, nv[0] - nv[1] < 0], [r.ia, r.ib, -WALL_BATTER * 0.6, r.seen < 0.45, nv[0] - nv[1] > 0]]) {
+        if (!shows) continue;
+        const a0 = push(a, k), b0 = push(b, k);
+        face(a, b, lit, 0, WALL_UP, r.i, false, a0, b0);
+        if (!LITE) { const q0 = P(a0, 0), q1 = P(b0, 0); if (!off([q0, q1])) fill([q0, q1, [q1[0], q1[1] - 7], [q0[0], q0[1] - 7]], 'rgba(40,30,20,.20)'); }
       }
       for (const [o, i2, cut] of [[r.oa, r.ia, r.u0 > 0.001], [r.ob, r.ib, r.u1 < 0.999]]) if (cut) face(o, i2, false, 0, WALL_UP, r.i + 7);
     }

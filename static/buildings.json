@@ -420,7 +420,7 @@
     "balandra": {
       "image": "ships/balandra.png",
       "w": 128,
-      "h": 178,
+      "h": 172,
       "scale": 2,
       "anchor_x": 96,
       "footprint": [
@@ -433,7 +433,7 @@
     "barca_pesca": {
       "image": "ships/barca_pesca.png",
       "w": 96,
-      "h": 117,
+      "h": 112,
       "scale": 2,
       "anchor_x": 64,
       "footprint": [
@@ -446,7 +446,7 @@
     "bote": {
       "image": "ships/bote.png",
       "w": 64,
-      "h": 42,
+      "h": 44,
       "scale": 2,
       "anchor_x": 32,
       "footprint": [
@@ -472,7 +472,7 @@
     "canoa": {
       "image": "ships/canoa.png",
       "w": 96,
-      "h": 63,
+      "h": 66,
       "scale": 2,
       "anchor_x": 64,
       "footprint": [
@@ -485,7 +485,7 @@
     "patache": {
       "image": "ships/patache.png",
       "w": 128,
-      "h": 128,
+      "h": 129,
       "scale": 2,
       "anchor_x": 96,
       "footprint": [
@@ -550,7 +550,7 @@
     "cajas": {
       "image": "items/cajas.png",
       "w": 64,
-      "h": 62,
+      "h": 64,
       "scale": 2,
       "anchor_x": 32,
       "footprint": [
@@ -563,7 +563,7 @@
     "barriles": {
       "image": "items/barriles.png",
       "w": 64,
-      "h": 57,
+      "h": 60,
       "scale": 2,
       "anchor_x": 32,
       "footprint": [
@@ -576,7 +576,7 @@
     "sacos": {
       "image": "items/sacos.png",
       "w": 64,
-      "h": 51,
+      "h": 52,
       "scale": 2,
       "anchor_x": 32,
       "footprint": [
@@ -589,7 +589,7 @@
     "carreta": {
       "image": "items/carreta.png",
       "w": 64,
-      "h": 49,
+      "h": 50,
       "scale": 2,
       "anchor_x": 32,
       "footprint": [
@@ -602,7 +602,7 @@
     "pozo": {
       "image": "items/pozo.png",
       "w": 64,
-      "h": 92,
+      "h": 93,
       "scale": 2,
       "anchor_x": 32,
       "footprint": [
@@ -654,7 +654,7 @@
     "canon": {
       "image": "items/canon.png",
       "w": 56,
-      "h": 39,
+      "h": 40,
       "scale": 2,
       "anchor_x": 28,
       "footprint": [
@@ -667,7 +667,7 @@
     "cruz": {
       "image": "items/cruz.png",
       "w": 55,
-      "h": 96,
+      "h": 98,
       "scale": 2,
       "anchor_x": 28,
       "footprint": [
@@ -680,7 +680,7 @@
     "fuente": {
       "image": "items/fuente.png",
       "w": 64,
-      "h": 67,
+      "h": 68,
       "scale": 2,
       "anchor_x": 32,
       "footprint": [
@@ -693,7 +693,7 @@
     "farol": {
       "image": "items/farol.png",
       "w": 29,
-      "h": 72,
+      "h": 70,
       "scale": 2,
       "anchor_x": 14,
       "footprint": [
@@ -706,7 +706,7 @@
     "cerca": {
       "image": "items/cerca.png",
       "w": 64,
-      "h": 62,
+      "h": 64,
       "scale": 2,
       "anchor_x": 32,
       "footprint": [
@@ -745,7 +745,7 @@
     "fardos": {
       "image": "items/fardos.png",
       "w": 52,
-      "h": 51,
+      "h": 52,
       "scale": 2,
       "anchor_x": 26,
       "footprint": [
@@ -771,7 +771,7 @@
     "capataz": {
       "image": "characters/capataz.png",
       "w": 19,
-      "h": 40,
+      "h": 42,
       "scale": 2,
       "anchor_x": 10,
       "footprint": [
@@ -784,7 +784,7 @@
     "campesino": {
       "image": "characters/campesino.png",
       "w": 28,
-      "h": 40,
+      "h": 44,
       "scale": 2,
       "anchor_x": 14,
       "footprint": [
@@ -823,7 +823,7 @@
     "jornalero": {
       "image": "characters/jornalero.png",
       "w": 19,
-      "h": 40,
+      "h": 41,
       "scale": 2,
       "anchor_x": 10,
       "footprint": [
@@ -836,7 +836,7 @@
     "mercader": {
       "image": "characters/mercader.png",
       "w": 20,
-      "h": 40,
+      "h": 42,
       "scale": 2,
       "anchor_x": 10,
       "footprint": [
@@ -849,7 +849,7 @@
     "monopolista": {
       "image": "characters/monopolista.png",
       "w": 21,
-      "h": 40,
+      "h": 42,
       "scale": 2,
       "anchor_x": 10,
       "footprint": [
@@ -862,7 +862,7 @@
     "contrabandista": {
       "image": "characters/contrabandista.png",
       "w": 21,
-      "h": 40,
+      "h": 44,
       "scale": 2,
       "anchor_x": 10,
       "footprint": [
@@ -888,7 +888,7 @@
     "vecino": {
       "image": "characters/vecino.png",
       "w": 21,
-      "h": 41,
+      "h": 52,
       "scale": 2,
       "anchor_x": 10,
       "footprint": [
@@ -901,7 +901,7 @@
     "soldado": {
       "image": "characters/soldado.png",
       "w": 23,
-      "h": 40,
+      "h": 44,
       "scale": 2,
       "anchor_x": 12,
       "footprint": [
@@ -914,7 +914,7 @@
     "estibador": {
       "image": "characters/estibador.png",
       "w": 22,
-      "h": 40,
+      "h": 43,
       "scale": 2,
       "anchor_x": 11,
       "footprint": [
@@ -940,7 +940,7 @@
     "vendedora": {
       "image": "characters/vendedora.png",
       "w": 17,
-      "h": 40,
+      "h": 41,
       "scale": 2,
       "anchor_x": 8,
       "footprint": [
@@ -1213,7 +1213,7 @@
     "monopolista_back": {
       "image": "characters/monopolista_back.png",
       "w": 21,
-      "h": 40,
+      "h": 41,
       "scale": 2,
       "anchor_x": 10,
       "footprint": [
@@ -1226,7 +1226,7 @@
     "contrabandista_back": {
       "image": "characters/contrabandista_back.png",
       "w": 20,
-      "h": 39,
+      "h": 42,
       "scale": 2,
       "anchor_x": 10,
       "footprint": [
@@ -1265,7 +1265,7 @@
     "hacendado_back": {
       "image": "characters/hacendado_back.png",
       "w": 19,
-      "h": 40,
+      "h": 43,
       "scale": 2,
       "anchor_x": 10,
       "footprint": [
@@ -1291,7 +1291,7 @@
     "campesino_back": {
       "image": "characters/campesino_back.png",
       "w": 24,
-      "h": 40,
+      "h": 42,
       "scale": 2,
       "anchor_x": 12,
       "footprint": [
@@ -1304,7 +1304,7 @@
     "tendero_back": {
       "image": "characters/tendero_back.png",
       "w": 18,
-      "h": 40,
+      "h": 44,
       "scale": 2,
       "anchor_x": 9,
       "footprint": [
@@ -1317,7 +1317,7 @@
     "artesano_back": {
       "image": "characters/artesano_back.png",
       "w": 19,
-      "h": 40,
+      "h": 41,
       "scale": 2,
       "anchor_x": 10,
       "footprint": [
@@ -1330,7 +1330,7 @@
     "jornalero_back": {
       "image": "characters/jornalero_back.png",
       "w": 20,
-      "h": 40,
+      "h": 42,
       "scale": 2,
       "anchor_x": 10,
       "footprint": [
@@ -1343,7 +1343,7 @@
     "mercader_back": {
       "image": "characters/mercader_back.png",
       "w": 20,
-      "h": 40,
+      "h": 42,
       "scale": 2,
       "anchor_x": 10,
       "footprint": [
@@ -1356,7 +1356,7 @@
     "soldado_back": {
       "image": "characters/soldado_back.png",
       "w": 21,
-      "h": 39,
+      "h": 41,
       "scale": 2,
       "anchor_x": 10,
       "footprint": [
@@ -1382,7 +1382,7 @@
     "fraile_back": {
       "image": "characters/fraile_back.png",
       "w": 18,
-      "h": 41,
+      "h": 43,
       "scale": 2,
       "anchor_x": 9,
       "footprint": [
@@ -1395,7 +1395,7 @@
     "vendedora_back": {
       "image": "characters/vendedora_back.png",
       "w": 17,
-      "h": 40,
+      "h": 42,
       "scale": 2,
       "anchor_x": 8,
       "footprint": [

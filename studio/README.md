@@ -583,3 +583,15 @@ sides still reading as a road, no visible quay edge, one prop five times.
 - Standard map: no regression from the redraws. Two scale outliers to fix when convenient: the orange one-storey
   house with the blue door is too big, the plank shed outside the wall too small.
 - Shown to Daniel after this review.
+
+### 2026-12-02 — the wall's foot; Grok redraws of people, ships and props
+- **Wall, review item 1** (sides running toward the camera read as a ramp): the wall now has a sloped foot
+  (`WALL_BATTER`): its base stands 0.9 tile out from the top on the outside, half that inside, so a stone face
+  shows on every side, and a wall running at the camera shows both. As Cartagena's walls are built.
+- **Daniel dropped 54 more redraws** (people front and back, ships, props). 51 in; `ancla`, `arbusto`, `ceiba` are
+  cut off by their frame and keep the old sprite. With the 50 buildings: 101 of 124 sprites are redraws.
+  Still to redraw: the 18 cut off by their frame, and five never sent: `baluarte_alto`, `bateria`, `bodega`,
+  `bodega_grande`, `bohio`.
+- `polish` works on what is in `art_raw/polish/`; it takes about two seconds a file, so a big drop is cut in
+  batches (the device shell stops a command at three minutes).
+- Thirteenth review running on both maps before this goes to Daniel.
