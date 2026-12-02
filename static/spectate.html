@@ -718,13 +718,19 @@ function frame(t) {
     ctx.strokeStyle = '#f2c14e'; ctx.lineWidth = 3 / Math.max(cam.z, 0.4);
     ctx.beginPath(); ctx.ellipse(cx, cy, rr, rr * 0.5, 0, 0, Math.PI * 2); ctx.stroke();
   }
+  const fpx = Math.round(15 / Math.max(cam.z, 0.4)), drawn = [];   // money numbers: none may touch another, none under the top bar
+  const topEdge = cam.y - vh / 2 + 62 / cam.z;
   for (let i = particles.length - 1; i >= 0; i--) {
     const q = particles[i]; q.life -= dt; q.lift += 26 * dt;
     if (q.life <= 0) { particles.splice(i, 1); continue; }
-    const [px, py] = actorXY(q.a);
-    ctx.globalAlpha = Math.min(1, q.life); ctx.font = 'bold ' + Math.round(15 / Math.max(cam.z, 0.4)) + 'px monospace'; ctx.textAlign = 'center';
-    ctx.fillStyle = '#120d14'; ctx.fillText(q.text, px + 2, py - q.lift + 2);
-    ctx.fillStyle = q.color; ctx.fillText(q.text, px, py - q.lift);
+    const [px, py0] = actorXY(q.a), w = q.text.length * fpx * 0.62 + fpx * 0.6;
+    let py = py0 - q.lift;
+    for (let tries = 0; tries < 6 && drawn.some(d => Math.abs(d[0] - px) < (d[2] + w) / 2 && Math.abs(d[1] - py) < fpx * 1.15); tries++) py -= fpx * 1.2;
+    if (py - fpx < topEdge) continue;
+    drawn.push([px, py, w]);
+    ctx.globalAlpha = Math.min(1, q.life); ctx.font = 'bold ' + fpx + 'px monospace'; ctx.textAlign = 'center';
+    ctx.fillStyle = '#120d14'; ctx.fillText(q.text, px + 2, py + 2);
+    ctx.fillStyle = q.color; ctx.fillText(q.text, px, py);
     ctx.globalAlpha = 1;
   }
   ctx.setTransform(1, 0, 0, 1, 0, 0);

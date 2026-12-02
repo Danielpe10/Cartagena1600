@@ -297,3 +297,15 @@ palace's 1785 flag), G2 (import lines read like log entries), G5 (one line from 
 - Back views: test sheet `characters-back-2`, drawn from the approved front sheet as its reference (spec field
   `reference` on a sheet; `emit` treats it as its own unproven layout). Task 404102cc, 150 credits, not yet seen.
 - QA shots: two close views added (palace, inn); eleven in all.
+
+### 2026-12-02 — fourth QA review (verdict: SHIP WITH FIXES), eleven views
+Passed everything except A1 (one case: a house in a block's +c row stood directly behind the inn on the corner,
+its whole front covered) and G4 (money numbers from different people running together). E3 passed again. The
+uneven layout, the re-spaced plaza and the repainted flag all read as intended.
+- Fixed: the corner plot always goes to the +c row; money numbers are laid out each frame so none touch, and none
+  are drawn under the top bar. Not re-reviewed.
+- Open observations: the barrio looks stamped and sparse (one hut drawn thirteen times); a house whose end wall is
+  covered by its terrace neighbour can lose its only door; the same house pairings repeat; a person behind a
+  building shows as head and shoulders over the ridge and reads as standing on the roof; a name tag can cover
+  another person; "Quien quiera X, que venga" from two speakers with one word changed; the Governor says the city
+  is calm while morale falls; decimals use a point, not a comma.

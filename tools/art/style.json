@@ -231,6 +231,11 @@
       "at": "2026-12-01",
       "stage": "housing-2",
       "credits": 150
+    },
+    {
+      "at": "2026-12-02",
+      "stage": "characters-back-2",
+      "credits": 150
     }
   ],
   "reference": {

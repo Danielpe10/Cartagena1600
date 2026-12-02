@@ -1328,7 +1328,17 @@
           "desc": "the townsman from image 1, seen from behind"
         }
       ],
-      "note": "Test of a new recipe (2026-12-02): back views drawn from the approved front sheet, so the people match. One sheet only until it has been seen."
+      "note": "Test of a new recipe (2026-12-02): back views drawn from the approved front sheet, so the people match. One sheet only until it has been seen.",
+      "task": "404102cc-3fdb-4269-8715-f5b11f927898",
+      "url": "https://edit.comfyonline.app/result/c6bbf360-99d0-411d-a3dc-31e8c74957b2.jpg",
+      "approved": null,
+      "recorded": "2026-12-02",
+      "made_with": [
+        2,
+        2,
+        "4:3",
+        "own reference: front sheet of the same people"
+      ]
     }
   },
   "planned_not_specified_yet": {

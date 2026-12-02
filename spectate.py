@@ -559,7 +559,9 @@ def _placements() -> List[dict]:
         da, db = min(row_depth, H), min(row_depth, W)              # depth of the +r row and of the +c row
         thin = irr and _crc(b["c0"], b["r0"], "thin") % 100 < irr * 45 * (1 - b["near"])   # outskirts: one row, big yard
         if W >= db + g + 2 and H >= da + g + 2 and not thin:       # room for both fronts: an L
-            if _crc(b["c0"], b["r0"], "corner") % 2 == 0:          # which row gets the corner plot
+            # The corner plot always goes to the +c row.  Given to the +r row, the house behind it in the +c row
+            # had its whole front covered (every sprite's door side faces +r).  QA 2026-12-02.
+            if False:
                 plan_row(b, options, True, W, H - da, da, g)
                 plan_row(b, options, False, H - da - g - 1, W - db, db, g)   # one tile more at the corner: the two rows meet there
             else:
