@@ -64,7 +64,8 @@ def place(m, cfg: dict, sprites: dict) -> List[dict]:
             places[name] = (c + ox, r + oy)
     places["palace"] = m.PALACE_COORD
     for name, spec in (cfg.get("landmarks") or {}).items():
-        sprite, scale = spec[0], float(spec[1]) if len(spec) > 1 else 1.0
+        sprite = next((x for x in str(spec[0]).split("|") if x in sprites), "")    # "own art|stand-in until it exists"
+        scale = float(spec[1]) if len(spec) > 1 and sprite == str(spec[0]).split("|")[0] else 1.0
         if len(spec) > 2:                                    # its own spot on the plan, when the plan's point is not where it should stand
             places[name] = (spec[2][0] + ox, spec[2][1] + oy)
         if name not in places or sprite not in sprites:
@@ -165,4 +166,66 @@ def place(m, cfg: dict, sprites: dict) -> List[dict]:
                     for x in range(c + 1, c + w - 1, 3):
                         if not used[y][x] and (x, y) != (c + w // 2, r + h // 2):
                             put(stalls[_h("stall", x, y) % len(stalls)], x, y, 1, 1)
+    _walls(m, cfg.get("wall") or {}, sprites, out)
+    for o in cfg.get("outside") or []:                       # what stands outside the blocks: the fort, a hamlet
+        if o.get("sprite") in sprites:
+            w, d = size(o["sprite"], float(o.get("scale", 1.0)))
+            c, r = o["at"][0] + ox - w // 2, o["at"][1] + oy - d // 2
+            if 0 <= c and 0 <= r and c + w <= C and r + d <= R:
+                extra = {"scale": o["scale"]} if o.get("scale") else {}
+                out.append(dict({"sprite": o["sprite"], "c": c, "r": r, "w": w, "d": d}, **extra))
     return out
+
+
+def _walls(m, wall: dict, sprites: dict, out: List[dict]) -> None:
+    """The wall in art.  The sections we have run along the grid, so a slanting stretch of wall is built as a
+    saw-tooth of whole sections (as bastioned walls really were), always stepping to the outside of the town;
+    a bastion stands on every corner of the plan and a gatehouse on every gate."""
+    sec, cor, gate = (wall.get(k) if wall.get(k) in sprites else None for k in ("section", "corner", "gate"))
+    if not sec:
+        return
+    n = sprites[sec]["footprint"][0]
+    ox, oy = m.plan["offset"]
+    for town in ("city", "getsemani"):
+        t = m.plan.get(town)
+        if not t:
+            continue
+        poly = [(c + ox, r + oy) for c, r in t["wall"]]
+        gates = [(c + ox, r + oy) for c, r in t.get("gates", {}).values()]
+        mc, mr = sum(p[0] for p in poly) / len(poly), sum(p[1] for p in poly) / len(poly)
+        for i, a in enumerate(poly):
+            b = poly[(i + 1) % len(poly)]
+            ac, ar = a
+            ec, er = b[0] - a[0], b[1] - a[1]
+            side = lambda c, r: ec * (r - ar) - er * (c - ac)          # which side of this stretch a point is on
+            outer = -1 if side(mc, mr) > 0 else 1
+            c, r = a
+            while (c, r) != b:
+                moves = []
+                if c != b[0]:
+                    step = min(n, abs(b[0] - c)) * (1 if b[0] > c else -1)
+                    moves.append((c + step, r))
+                if r != b[1]:
+                    step = min(n, abs(b[1] - r)) * (1 if b[1] > r else -1)
+                    moves.append((c, r + step))
+                # stay on the outer side of the line, as near it as may be
+                nc, nr = min(moves, key=lambda p: (side(p[0], p[1]) * outer < 0, abs(side(p[0], p[1]))))
+                along_c = nr == r
+                lo = min(c, nc) if along_c else min(r, nr)
+                hi = max(c, nc) if along_c else max(r, nr)
+                if hi - lo < n:                                        # a short last step: a whole section, lapping back
+                    lo = hi - n if (nc > c or nr > r) else lo
+                pc, pr = (lo, r) if along_c else (c, lo)
+                w, d = (n, 1) if along_c else (1, n)
+                near_gate = any(pc - 3 <= gc <= pc + w + 2 and pr - 3 <= gr <= pr + d + 2 for gc, gr in gates)
+                if not near_gate:
+                    out.append({"sprite": sec, "flip": not along_c, "c": pc, "r": pr, "w": w, "d": d, "wall": True})
+                c, r = nc, nr
+        if cor:
+            k = sprites[cor]["footprint"][0]
+            for name, (c, r) in t.get("bastions", {}).items():
+                out.append({"sprite": cor, "flip": False, "c": c + ox - k // 2, "r": r + oy - k // 2, "w": k, "d": k, "wall": True})
+        if gate:
+            gw, gd = sprites[gate]["footprint"]
+            for gc, gr in gates:
+                out.append({"sprite": gate, "flip": False, "c": gc - gw // 2, "r": gr - gd // 2, "w": gw, "d": gd, "walk": True, "wall": True})

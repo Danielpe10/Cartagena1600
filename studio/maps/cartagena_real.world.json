@@ -4,7 +4,7 @@
  "home_radius": 55,
  "crowd": 320,
  "lots_plan": {
-  "about": "Stage 4 of the build (studio/README.md): the blocks built with the sprites we already have (plan_lots.py). Each block: a row of houses wall to wall on the camera's street, patios, further rows behind. 'join' is the chance two neighbours share a wall; 'back_skip' the chance a back-row plot is left as yard; a pair is [sprite, weight]. Landmarks: plan name -> [sprite, scale]; the churches all wear the cathedral until stage 5 gives them their own art.",
+  "about": "Stage 4 of the build (studio/README.md): the blocks built with the sprites we already have (plan_lots.py). Each block: a row of houses wall to wall on the camera's street, patios, further rows behind. 'join' is the chance two neighbours share a wall; 'back_skip' the chance a back-row plot is left as yard; a pair is [sprite, weight]. Landmarks: plan name -> [sprite, scale]; 'own|stand-in' uses the first sprite that exists.",
   "row_gap": 3,
   "join": 0.75,
   "back_skip": 0.22,
@@ -203,20 +203,48 @@
     1.3
    ],
    "Santo Domingo": [
-    "catedral",
+    "iglesia_santo_domingo|catedral",
     1.0
    ],
    "Compania de Jesus (San Pedro Claver)": [
-    "catedral",
-    1.1
+    "iglesia_compania|catedral",
+    1.0
    ],
    "San Francisco": [
-    "catedral",
+    "iglesia_san_francisco|catedral",
     1.0
    ],
    "La Trinidad": [
-    "catedral",
-    0.9
+    "iglesia_trinidad|catedral",
+    1.0
+   ],
+   "La Merced": [
+    "convento",
+    1.0
+   ],
+   "San Agustin": [
+    "convento",
+    1.0
+   ],
+   "Santa Clara": [
+    "convento_huerta",
+    1.0
+   ],
+   "San Diego": [
+    "convento_huerta",
+    1.0
+   ],
+   "El Matadero": [
+    "matadero",
+    1.0
+   ],
+   "Hospital": [
+    "hospital",
+    1.0,
+    [
+     62,
+     150
+    ]
    ]
   },
   "plazas": {
@@ -239,6 +267,28 @@
      "puesto_tela"
     ]
    }
-  }
+  },
+  "wall": {
+   "section": "muralla_alta",
+   "corner": "baluarte_alto",
+   "gate": "puerta_alta"
+  },
+  "outside": [
+   {
+    "sprite": "castillo",
+    "at": [
+     289,
+     -6
+    ],
+    "scale": 1.6
+   },
+   {
+    "sprite": "hospital_lazaro",
+    "at": [
+     283,
+     40
+    ]
+   }
+  ]
  }
 }

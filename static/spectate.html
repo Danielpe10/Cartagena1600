@@ -566,9 +566,10 @@ function groundTile(g, c, r) {
   if (c < 0 || r < 0 || c >= COLS || r >= ROWS) { if (OUT) drawOuter(g, c, r); return; }
   const t = tileAt(c, r);
   if (t === T.WALL || t === T.FORT) {
-    if (LITE) { drawTile(g, c, r, MAP.wall_art ? T.STREET : t); return; }
+    const art = t === T.FORT ? MAP.fort_art : MAP.wall_art;      // in art, the wall or the fort is a sprite placed like a building
+    if (LITE) { drawTile(g, c, r, art ? (t === T.FORT ? T.HILL : T.STREET) : t); return; }
     drawTile(g, c, r, t === T.FORT ? T.HILL : T.STREET);
-    if (!MAP.wall_art) drawWall(g, c, r, t === T.FORT ? WALL_H * 1.5 : 0);   // with wall art the wall is a sprite, placed like a building
+    if (!art) drawWall(g, c, r, t === T.FORT ? WALL_H * 1.5 : 0);   // with wall art the wall is a sprite, placed like a building
   } else {
     drawTile(g, c, r, t);
     if (t === T.WATER && (!PLAN || (rnd(c, r, 6) < 0.3 && shore[r * COLS + c] + (smooth(c / 2, r / 2, 11) - 0.5) * 30 < DEEP * 0.6))) ripple(c, r);   // waves glint near land, not on the open sea

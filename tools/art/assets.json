@@ -1490,6 +1490,163 @@
         "4:3",
         "own reference: front sheet of the same people"
       ]
+    },
+    "iglesias-1": {
+      "what": "buildings",
+      "cols": 2,
+      "rows": 2,
+      "aspect_ratio": "4:3",
+      "each": "Each one is complete and free-standing, with its whole roof and both front walls visible down to the base.",
+      "cells": [
+        {
+          "id": "iglesia_santo_domingo",
+          "footprint": [
+            5,
+            6
+          ],
+          "desc": "a large Dominican convent church of the Spanish Caribbean around 1600, clearly different from a cathedral: plain walls plastered in warm yellow ochre, heavy stone buttresses along the side wall, a wide gabled front with one carved stone doorway and a round window above it, a low square bell tower that is only a little taller than the roof, a long terracotta gable roof"
+        },
+        {
+          "id": "iglesia_compania",
+          "footprint": [
+            5,
+            5
+          ],
+          "desc": "a Jesuit college church around 1600 built of pale coral stone blocks: a tall flat stone front with a round-arched doorway between two pairs of columns, two short matching bell towers one at each end of the front, a terracotta roof behind them, and a two-storey whitewashed college wing with a wooden balcony attached along one side"
+        },
+        {
+          "id": "iglesia_san_francisco",
+          "footprint": [
+            6,
+            5
+          ],
+          "desc": "a Franciscan friary: a simple whitewashed church with a bell gable (a flat wall with three small arched openings holding bells) instead of a tower, a plain arched doorway, a terracotta roof, and beside it a square one-storey cloister with an arcade of round arches around a small garden courtyard with a tree in the middle"
+        },
+        {
+          "id": "iglesia_trinidad",
+          "footprint": [
+            4,
+            4
+          ],
+          "desc": "a small humble parish church of a poor quarter: low whitewashed walls with a band of ochre at the base, one modest square bell tower with a little red tiled cap, a plain wooden double door, a terracotta gable roof, a wooden cross on the gable"
+        }
+      ],
+      "note": "Stage 5 of the real-plan map: the four churches that wore the cathedral sprite. Each must read as a different building from the cathedral and from each other.",
+      "task": "dfc4da44-41f3-493b-943a-98c2f5c30edc",
+      "url": "https://edit.comfyonline.app/result/dd349358-7a51-4663-91e0-2391a28f472f.jpg",
+      "approved": null,
+      "recorded": "2026-12-02",
+      "made_with": [
+        2,
+        2,
+        "4:3",
+        "https://edit.comfyonline.app/ac683588-3078-4d19-9062-9b56650db2e8.png"
+      ]
+    },
+    "fuerte-1": {
+      "what": "buildings",
+      "cols": 2,
+      "rows": 2,
+      "aspect_ratio": "4:3",
+      "each": "Each one is complete and free-standing, visible down to its base.",
+      "cells": [
+        {
+          "id": "castillo",
+          "footprint": [
+            9,
+            9
+          ],
+          "desc": "a large Spanish stone fortress on top of a low hill, the strongest building in the picture: thick sloped walls of grey-brown stone in two stepped levels, angular bastions at the corners, battlements, several black cannon on the upper platform, a ramp leading up to an arched gate, small round domed sentry boxes on the outer corners, a tall flagpole flying a white flag with a ragged red diagonal cross, dry grass on the hill slopes around the base"
+        },
+        {
+          "id": "bateria",
+          "footprint": [
+            4,
+            3
+          ],
+          "desc": "a low stone gun battery by the shore: a thick low curved parapet of grey stone with four openings, four black cannon on wooden carriages behind it on a flagstone platform, a pile of cannonballs, a small powder hut with a tiled roof at the back"
+        },
+        {
+          "id": "garita",
+          "footprint": [
+            1,
+            1
+          ],
+          "px_h": 90,
+          "desc": "one small round stone sentry box with a domed top and a narrow slit window, standing on a short piece of stone wall"
+        },
+        {
+          "id": "hospital_lazaro",
+          "footprint": [
+            5,
+            3
+          ],
+          "desc": "a poor country hospital outside the town: a long low whitewashed building with a deep shady porch on wooden posts along the front, a terracotta roof, a tiny chapel with a wooden cross at one end, a low fence and a well in front"
+        }
+      ],
+      "note": "Stage 5 of the real-plan map: the fort on San Lazaro hill and what stands outside the walls.",
+      "task": "3ae32f3b-c836-42f8-99ab-5e5cb21628c5",
+      "url": "https://edit.comfyonline.app/result/a93edf38-d0bd-4bf8-9295-0183181a3d8a.jpg",
+      "approved": null,
+      "recorded": "2026-12-02",
+      "made_with": [
+        2,
+        2,
+        "4:3",
+        "https://edit.comfyonline.app/ac683588-3078-4d19-9062-9b56650db2e8.png"
+      ]
+    },
+    "conventos-1": {
+      "what": "buildings",
+      "cols": 2,
+      "rows": 2,
+      "aspect_ratio": "4:3",
+      "each": "Each one is complete and free-standing, with its whole roof and both front walls visible down to the base.",
+      "cells": [
+        {
+          "id": "convento",
+          "footprint": [
+            6,
+            6
+          ],
+          "desc": "a large convent of the Spanish Caribbean around 1600: four two-storey whitewashed wings with terracotta roofs built in a square around an open cloister courtyard that can be seen from above, with an arcade of round arches on both floors of the courtyard, a garden with a well in the middle, a small chapel front with a bell gable on the street corner, few and small barred windows on the outside walls"
+        },
+        {
+          "id": "convento_huerta",
+          "footprint": [
+            6,
+            5
+          ],
+          "desc": "a nuns' convent behind a high plain whitewashed wall: a long two-storey house with a wooden lattice balcony and a terracotta roof, a small church front with a bell gable at one end, and inside the wall a kitchen garden with rows of vegetables, two orange trees and a well"
+        },
+        {
+          "id": "matadero",
+          "footprint": [
+            4,
+            3
+          ],
+          "desc": "the town slaughterhouse and meat market: a big open shed with a terracotta roof on thick masonry pillars, sides of meat hanging from the beams, a stone water trough, a wooden cattle pen with two brown cows at one end"
+        },
+        {
+          "id": "hospital",
+          "footprint": [
+            5,
+            4
+          ],
+          "desc": "a town hospital run by friars: a two-storey whitewashed building with a long arcade of round arches on the ground floor and a row of shuttered windows above, a terracotta hip roof, a stone doorway with a small cross above it, a little bell on the roof ridge"
+        }
+      ],
+      "note": "Stage 5 of the real-plan map: the convents on the plan (La Merced, San Agustin, Santa Clara, San Diego), El Matadero in Getsemani and a hospital.",
+      "task": "6c95e60a-826d-4d97-8091-431e089b5748",
+      "url": "https://edit.comfyonline.app/result/9cae2b7b-c31e-4b1b-a579-9aee68629253.jpg",
+      "approved": null,
+      "recorded": "2026-12-02",
+      "made_with": [
+        2,
+        2,
+        "4:3",
+        "https://edit.comfyonline.app/ac683588-3078-4d19-9062-9b56650db2e8.png"
+      ]
     }
   },
   "planned_not_specified_yet": {

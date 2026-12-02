@@ -449,3 +449,17 @@ running, huts stuck to houses in Getsemani. Far views had no holes and no missin
 - **Rules learned:** an institution's ground is kept clear well beyond its footprint, because its art is wider
   and taller than the tiles it stands on, and its door always gives on a street or plaza. Distance bands grown
   four ways come out as diamonds: alternate with eight ways and bend them with noise.
+
+### 2026-12-02 — stage 5: the wall in art, three sheets ordered
+- Daniel: yes to the test sheet, "any visual assets needed wanted do in this run".
+- **The wall needed no new art.** A slanting stretch is built as a saw-tooth of whole `muralla_alta` sections,
+  always stepping to the outside of the town (`_walls` in `plan_lots.py`); `baluarte_alto` on every corner of the
+  plan, `puerta_alta` on every gate. 310 pieces. Slanted wall art was dropped: sections drawn along the two
+  diagonals would not sort against people and would not tile.
+- **Ordered (450 credits, running total 6,100, about $3.66):** `iglesias-1` (Santo Domingo, the Jesuit church,
+  San Francisco with its cloister, La Trinidad), `fuerte-1` (the castle, a shore battery, a sentry box, the San
+  Lazaro hospital), `conventos-1` (two convents, the slaughterhouse, a town hospital). All three use the proven
+  buildings recipe, so they went together; nothing on a new recipe was batched.
+- The map's world file already names them: a landmark written `own|stand-in` wears the stand-in until its own
+  sprite is published; the castle and the San Lazaro hospital are under `outside`.
+- Not reviewed yet: the wall in art (director only).
