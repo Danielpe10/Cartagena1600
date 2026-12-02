@@ -9,6 +9,26 @@
     385,
     450
   ],
+  "roles": {
+    "about": "What the spectator view needs to know about places: where the houses gather to trade, where the governor sits, where ships are met, and which parts of town count as the plaza district and the port. A name is a plaza or landmark on this plan; a pair is a spot on it.",
+    "plaza": "Plaza Mayor",
+    "market": "Plaza de los Coches",
+    "palace": [
+      79,
+      221
+    ],
+    "dock": "Plaza de la Aduana",
+    "zones": {
+      "plaza_mayor": [
+        "Plaza Mayor",
+        26
+      ],
+      "puerto": [
+        "Plaza de la Aduana",
+        22
+      ]
+    }
+  },
   "city": {
     "name": "La Ciudad (Centro y San Diego)",
     "wall": [
@@ -247,8 +267,8 @@
     ],
     "bastions": {
       "El Reducto": [
-        139,
-        190
+        145,
+        198
       ],
       "Chambacu": [
         168,
@@ -730,5 +750,10 @@
       235
     ]
   },
-  "coast_wobble": 5
+  "coast_wobble": 5,
+  "edge_sea": [
+    8,
+    22
+  ],
+  "edge_sea_note": "Land that would run off the plan ends in a coast: within 8 to 22 tiles of the edge it is sea (real_map.py). The mainland really goes on; a cut edge reads worse than an invented shore."
 }

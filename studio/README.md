@@ -381,3 +381,34 @@ top of the screen), G4 (two faded numbers close together), G5 (one sentence from
   older brain; the fix is in the laptop's `cerebro_cartagena.py`, which the other session is also changing.
 - Open: the south road still ends square on the beach; the plaza's north buildings back straight onto the fields.
 - Stage 2 of the map build: the ground-in-pieces half has passed its gate. The choice of map at start is not built.
+
+### 2026-12-02 — the real-plan map: outline approved, map chosen at start, ground walkable (stages 1-3)
+- **Stage 1 gate passed:** Daniel approved outline v2 ("approved").
+- **Stage 2 done.** `python play_server.py --spectate --map cartagena_real` shows the plan map; without `--map` the
+  standard map runs as before. `real_map.py` offers a plan map under `city_map`'s names (the simulation still reads
+  no map); `spectate.use_map()` swaps it in. The plan's `roles` say which plaza is the market, where the governor
+  sits, where ships are met and which parts are plaza district and port. The map's look is its own file,
+  `studio/maps/cartagena_real.world.json` (people and event lines stay those of `world.json`).
+- **Ground at several levels of detail.** Zoomed out, pieces cover twice the side at half the detail per level; from
+  level 2 a tile is one flat colour. The top level is drawn once at the start and shows under any finer piece that
+  is not ready. Path-finding keeps its working arrays between calls (0.8 ms across the real map).
+- **Stage 3 done, ground only:** sea paler in the shallows and darkening to the open-sea colour away from land;
+  beach, grass, mangrove, gardens, main streets, gateways, timber bridges, the fort on its hill; the wall and fort
+  are code-drawn blocks until stage 5. 320 townspeople; houses live within 55 tiles of the market.
+- **Sixth and seventh QA reviews** (29 views: 14 standard, 15 of the real map, `tools/qa/shots.py` picks the list by
+  map). Standard map: the ground passed both times (no seam, blank, blur or colour step). Real map, sixth: failed
+  B5/B6 (land cut straight at the plan's edge, hidden under a haze), E2 (people showing on top of the wall),
+  G1/G2 (raw ids and English in the ticker). Fixed: land that would run off the plan now ends in a coast
+  (`edge_sea` in the plan, wider in the corners); the tile a standing wall hides is not walked on; the ticker drops
+  raw event ids, bracketed figures and `(stock=...)`, and names the fleet routes; a name tag stays on screen and is
+  hidden when its person is out of the picture; El Reducto moved off the bridge head. Seventh: real map ground and
+  people passed; the one ground failure left (a point of land aimed at the east corner) was fixed after it and
+  checked by the director only.
+- **Rules learned:** a map never shows a cut edge: land ends in a coast before the plan does, and the sea reaches
+  the open-sea colour before the edge. Anything drawn standing up in the ground layer hides the tile behind it:
+  that tile is not walkable. A server left running keeps its old code: stop every server before a review run.
+- **Open, real map:** bare slivers of block inside the Plaza de los Coches paving; the Media Luna causeway is a
+  sawtooth of planks (stage 5 art); the shallow band has boxy corners seen from far; farmers live in town because
+  no fields are within reach (fields outside the wall belong to stage 4). **Open, both maps:** floating numbers can
+  land on a marker or a person; a rowing boat on the sand by the harbour mouth (standard); "(1 atacadas)" in the
+  top bar and one sentence from two speakers come from the other session's side. No soak run yet.

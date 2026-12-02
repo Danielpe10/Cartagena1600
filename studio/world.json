@@ -528,6 +528,7 @@
   ],
   "sea_note": "Simulation tiles the picture shows as water whatever the map says. Here: the harbour mouth, so the bay opens to the sea through the gap in the west wall. Nobody walks there in the picture.",
   "events": {
+    "PENALTY": "El Gobernador impone una multa a todas las casas.",
     "Pirate Raid": "Piratas en la costa: ninguna nave sale sin escolta.",
     "Cotton Blight": "Plaga del algodón: la cosecha se pierde en los campos.",
     "Fire at the Aduana": "Fuego en la Aduana: arde género en los almacenes.",

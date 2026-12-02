@@ -1,0 +1,8 @@
+{
+  "about": "The look of the real-plan map (studio/maps/cartagena_real.json), read in place of studio/world.json when the server starts with --map cartagena_real. Coordinates are picture tiles (visual_scale 1). People and event lines are shared with the standard map and come from studio/world.json.",
+  "visual_scale": 1,
+  "placements": false,
+  "placements_note": "Stage 3 of the build (studio/README.md): ground only. Buildings, wall art and ships come in stages 4-6.",
+  "home_radius": 55,
+  "crowd": 320
+}

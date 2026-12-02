@@ -129,8 +129,11 @@ const HW = 32, HH = 16;           // half a tile: the isometric step per grid un
 const TOP = 250;                  // head-room above the map for tall buildings
 const WALL_H = 34;                // height of the city wall, in pixels
 const ACTOR_PX = 44, CROWD_PX = 38, PERSON_SCALE = 1.05;
-const WALKABLE = new Set([1, 4, 5, 6, 7]);
-const T = { WATER: 0, STREET: 1, BUILDING: 2, WALL: 3, DOCK: 4, FIELD: 5, PLAZA: 6, MARKET: 7 };
+const WALKABLE = new Set([1, 4, 5, 6, 7, 11, 14, 15, 16]);
+const T = { WATER: 0, STREET: 1, BUILDING: 2, WALL: 3, DOCK: 4, FIELD: 5, PLAZA: 6, MARKET: 7,
+            // plan maps only (real_map.py): the map carries its own coast and country
+            BEACH: 8, GRASS: 9, MANGROVE: 10, BRIDGE: 11, FORT: 12, HILL: 13, GATE: 14, AVENUE: 15, GARDEN: 16 };
+let PLAN = false;                 // a map built from a plan (--map cartagena_real), not the standard 80x48 one
 
 const MOOD_COLOR = {triunfante:'#f2c14e', contento:'#7bd88f', calculador:'#7fb4ff',
                     preocupado:'#ffb454', furioso:'#ff6b6b', desesperado:'#b085ff'};
@@ -187,6 +190,7 @@ async function boot() {
 
   // The simulation's map is SIM_COLS x SIM_ROWS; the picture uses VS x VS tiles for each of its tiles.
   PEOPLE = MAP.people || {};
+  PLAN = MAP.kind === 'plan';
   SIM_COLS = MAP.cols; SIM_ROWS = MAP.rows; VS = MAP.vs || 1;
   COLS = SIM_COLS * VS; ROWS = SIM_ROWS * VS;
   OUT = MAP.outside && MAP.outside.pad > 0 ? MAP.outside : null;
@@ -197,7 +201,7 @@ async function boot() {
   walk = new Uint8Array(COLS * ROWS);
   for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) walk[r * COLS + c] = WALKABLE.has(tileAt(c, r)) ? 1 : 0;
   // the walk just inside the wall is hidden under the wall's art where the bay comes up to it: nobody walks there
-  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+  for (let r = 0; r < ROWS && !PLAN; r++) for (let c = 0; c < COLS; c++) {
     const sc = (c / VS) | 0, sr = (r / VS) | 0;
     if (!walk[r * COLS + c] || MAP.tiles[sr * SIM_COLS + sc] !== T.WALL) continue;
     for (let j = -2; j <= 2 && walk[r * COLS + c]; j++) for (let i = -2; i <= 2; i++) {
@@ -205,6 +209,17 @@ async function boot() {
       if (cc >= 0 && rr >= 0 && cc < COLS && rr < ROWS && tileAt(cc, rr) === T.WATER) { walk[r * COLS + c] = 0; break; }
     }
   }
+  // a plan map's wall is drawn standing up from the ground: the tile it hides behind it is not for walking
+  for (let r = 1; r < ROWS && PLAN; r++) for (let c = 1; c < COLS; c++) {
+    const t = MAP.tiles[r * COLS + c];
+    if (t === T.WALL || t === T.FORT) walk[(r - 1) * COLS + c - 1] = 0;
+    if (t === T.FORT && r > 1 && c > 1) walk[(r - 2) * COLS + c - 2] = 0;
+  }
+  let nWalk = 0;
+  for (let i = 0; i < walk.length; i++) nWalk += walk[i];
+  walkList = new Int32Array(nWalk);
+  for (let i = 0, k = 0; i < walk.length; i++) if (walk[i]) walkList[k++] = i;
+  if (PLAN) buildShore();
 
   setupGround();
   buildPlaced();
@@ -231,7 +246,7 @@ function tileAt(c, r) {                                   // tile code of a pict
   for (const w of MAP.sea || []) if (sc >= w.c && sc < w.c + w.w && sr >= w.r && sr < w.r + w.h) t = T.WATER;   // world.json 'sea'
 
   // the simulation's wall is two tiles thick; only its outer ring is drawn as wall, the inner ring is a rampart walk
-  if (t === T.WALL && !(sc === 0 || sr === 0 || sc === SIM_COLS - 1 || sr === SIM_ROWS - 1)) return T.STREET;
+  if (!PLAN && t === T.WALL && !(sc === 0 || sr === 0 || sc === SIM_COLS - 1 || sr === SIM_ROWS - 1)) return T.STREET;
   return t;
 }
 function vis(p, salt) {                                   // simulation tile -> a picture tile inside it
@@ -269,12 +284,107 @@ function shade(hex, k) {
   const n = parseInt(hex.slice(1), 16), f = v => Math.max(0, Math.min(255, Math.round(v * k)));
   return 'rgb(' + f(n >> 16) + ',' + f((n >> 8) & 255) + ',' + f(n & 255) + ')';
 }
-const GROUND = { 0: '#2f93a6', 1: '#b9a988', 2: '#9a7f55', 3: '#8b8b85', 4: '#c9bc9c', 5: '#6f8f3a', 6: '#cdb98e', 7: '#c9b184' };
+const GROUND = { 0: '#2f93a6', 1: '#b9a988', 2: '#9a7f55', 3: '#8b8b85', 4: '#c9bc9c', 5: '#6f8f3a', 6: '#cdb98e', 7: '#c9b184',
+                 8: '#dcc890', 9: '#7f9c4a', 10: '#4f7a3c', 11: '#8a6a44', 12: '#8b8b85', 13: '#9a9458', 14: '#a89a80', 15: '#c7b891', 16: '#6d9440' };
+let LITE = false;                 // set while a far-away piece of ground is drawn: flat colours, no detail
+
+/* A plan map carries its own sea: paler in the shallows, darker out to the edge of the map. */
+let shore = null;                 // per tile: steps from the nearest land, up to DEEP (255 = open sea)
+const SHALLOW = 6, DEEP = 46, HAZE = 8, SEA_SHOAL = [92, 180, 182];
+function buildShore() {
+  shore = new Uint8Array(COLS * ROWS).fill(255);
+  let q = [];
+  for (let i = 0; i < shore.length; i++) if (MAP.tiles[i] !== T.WATER && MAP.tiles[i] !== T.BRIDGE) { shore[i] = 0; q.push(i); }
+  for (let d = 1; d <= DEEP && q.length; d++) {
+    const next = [];
+    for (const i of q) {
+      const c = i % COLS, r = (i / COLS) | 0;
+      for (const [dc, dr] of DIRS4) {
+        const cc = c + dc, rr = r + dr, n = rr * COLS + cc;
+        if (cc < 0 || rr < 0 || cc >= COLS || rr >= ROWS || shore[n] !== 255) continue;
+        shore[n] = d; next.push(n);
+      }
+    }
+    q = next;
+  }
+}
+function seaColour(c, r) {
+  // pale on the strand, then the bay's blue, then darkening to the open sea's colour well away from any land
+  const d = shore[r * COLS + c], near = d > SHALLOW ? 0 : 1 - (d - 1) / SHALLOW;
+  const edge = Math.min(c, r, COLS - 1 - c, ROWS - 1 - r);     // and into the same haze as the land at the edge of the plan
+  const far = Math.max(d === 255 ? 1 : d <= SHALLOW ? 0 : (d - SHALLOW) / (DEEP - SHALLOW), edge < HAZE ? 1 - edge / HAZE : 0);
+  const k = 1 + (rnd(c, r) - 0.5) * 0.08 * (1 - far);
+  return 'rgb(' + SEA_NEAR.map((v, i) => Math.round(((v + (SEA_SHOAL[i] - v) * near * 0.8) * (1 - far) + SEA_FAR[i] * far) * k)).join(',') + ')';
+}
+function drawNature(g, c, r, kind, x, y, k) {                  // beach, grass or mangrove: on plan maps and round the standard one
+  diamond(g, c, r);
+  if (kind === 'beach') {
+    g.fillStyle = shade('#dcc890', k); g.fill();
+    g.fillStyle = 'rgba(150,120,70,.25)';
+    for (let i = 0; i < 2; i++) g.fillRect(x - 16 + rnd(c, r, i) * 32, y + 9 + rnd(c, r, i + 9) * 14, 3, 2);
+  } else {
+    g.fillStyle = shade(kind === 'mangrove' ? '#4f7a3c' : '#7f9c4a', k); g.fill();
+    g.fillStyle = kind === 'mangrove' ? 'rgba(30,60,30,.55)' : 'rgba(60,95,40,.45)';
+    for (let i = 0; i < (kind === 'mangrove' ? 4 : 2); i++) g.fillRect(x - 16 + rnd(c, r, i) * 32, y + 8 + rnd(c, r, i + 9) * 16, kind === 'mangrove' ? 7 : 4, kind === 'mangrove' ? 4 : 2);
+  }
+}
+function drawPlanTile(g, c, r, t, x, y) {                      // the tiles only a plan map has
+  const k = 0.95 + rnd(c, r) * 0.1;
+  if (t === T.BEACH) return drawNature(g, c, r, 'beach', x, y, k);
+  if (t === T.GRASS) return drawNature(g, c, r, 'grass', x, y, k);
+  if (t === T.MANGROVE) return drawNature(g, c, r, 'mangrove', x, y, k);
+  diamond(g, c, r);
+  if (t === T.HILL) {                                          // the dry hill under the fort
+    g.fillStyle = shade(GROUND[t], k); g.fill();
+    g.fillStyle = 'rgba(90,84,60,.5)';
+    for (let i = 0; i < 2; i++) g.fillRect(x - 16 + rnd(c, r, i) * 32, y + 9 + rnd(c, r, i + 9) * 14, 4, 3);
+  } else if (t === T.GARDEN) {                                 // a convent garden: fruit trees in rows
+    g.fillStyle = shade(GROUND[t], k); g.fill();
+    for (const [dx, dy] of [[-13, 7], [3, 15]]) {
+      g.fillStyle = 'rgba(30,50,20,.35)'; g.fillRect(x + dx + 1, y + dy + 6, 9, 2);
+      g.fillStyle = '#3f6b2c'; g.fillRect(x + dx, y + dy, 10, 7);
+      g.fillStyle = '#5c9140'; g.fillRect(x + dx + 1, y + dy, 5, 3);
+    }
+  } else if (t === T.BRIDGE) {                                 // a timber deck over the water
+    g.fillStyle = seaColour(c, r); g.fill();
+    g.fillStyle = '#4e3a24';
+    g.beginPath(); g.moveTo(x - HW, y + HH - 5); g.lineTo(x, y + 2 * HH - 5); g.lineTo(x + HW, y + HH - 5); g.lineTo(x + HW, y + HH); g.lineTo(x, y + 2 * HH); g.lineTo(x - HW, y + HH); g.closePath(); g.fill();
+    g.fillStyle = shade(GROUND[t], k); diamond(g, c, r, 5); g.fill();
+    g.strokeStyle = 'rgba(50,34,18,.45)'; g.lineWidth = 1;
+    for (let i = 1; i < 4; i++) { const u = i / 4; g.beginPath(); g.moveTo(x - u * HW, y - 5 + u * HH); g.lineTo(x + HW - u * HW, y - 5 + HH + u * HH); g.stroke(); }
+  } else {                                                     // a main street or a gateway: dressed flagstones
+    g.fillStyle = shade(GROUND[t], 0.96 + rnd(c, r) * 0.08); g.fill();
+    g.strokeStyle = 'rgba(90,74,48,.30)'; g.lineWidth = 1; diamond(g, c, r); g.stroke();
+    g.beginPath(); g.moveTo(x - HW / 2, y + HH / 2); g.lineTo(x + HW / 2, y + HH * 1.5); g.stroke();
+    g.beginPath(); g.moveTo(x + HW / 2, y + HH / 2); g.lineTo(x - HW / 2, y + HH * 1.5); g.stroke();
+  }
+}
 
 function drawTile(g, c, r, t) {
   if (t === T.DOCK) t = T.STREET;                              // the trade streets are paved like the rest of town
   const x = isoX(c, r), y = isoY(c, r);
+  if (LITE) {                                                  // seen from far off: one flat colour a tile
+    diamond(g, c, r);
+    g.fillStyle = t === T.WATER && shore ? seaColour(c, r) : shade(GROUND[t] || '#777', 0.96 + rnd(c, r) * 0.08);
+    g.fill();
+    const edge = PLAN && t !== T.WATER ? Math.min(c, r, COLS - 1 - c, ROWS - 1 - r) : HAZE;
+    if (edge < HAZE) { g.fillStyle = 'rgba(39,121,140,' + (1 - edge / HAZE).toFixed(2) + ')'; g.fill(); }
+    return;
+  }
+  if (PLAN && t !== T.WATER) {                                 // land that runs off the plan fades into sea haze, so the map has no cut edge
+    const edge = Math.min(c, r, COLS - 1 - c, ROWS - 1 - r);
+    if (edge < HAZE) { drawLand(g, c, r, t, x, y); g.fillStyle = 'rgba(39,121,140,' + (1 - edge / HAZE).toFixed(2) + ')'; diamond(g, c, r); g.fill(); return; }
+  }
+  drawLand(g, c, r, t, x, y);
+}
+function drawLand(g, c, r, t, x, y) {
+  if (t >= T.BEACH) return drawPlanTile(g, c, r, t, x, y);
   diamond(g, c, r);
+  if (t === T.WATER && shore) {                                // a plan map's sea, with a line of foam on the strand
+    g.fillStyle = seaColour(c, r); g.fill();
+    if (shore[r * COLS + c] === 1 && rnd(c, r, 3) < 0.5) { g.fillStyle = 'rgba(235,250,250,.38)'; g.fillRect(x - 14 + rnd(c, r, 4) * 20, y + 11 + rnd(c, r, 5) * 9, 10, 2); }
+    return;
+  }
   g.fillStyle = shade(GROUND[t] || '#777', 0.94 + rnd(c, r) * 0.12);
   g.fill();
   if (t === T.STREET && farmRoad(c, r)) {                      // a road between the fields: packed dirt with cart ruts
@@ -319,8 +429,8 @@ function drawTile(g, c, r, t) {
     g.beginPath(); g.moveTo(x + HW / 2, y + HH / 2); g.lineTo(x - HW / 2, y + HH * 1.5); g.stroke();
   }
 }
-function drawWall(g, c, r) {
-  const x = isoX(c, r), y = isoY(c, r), h = WALL_H;
+function drawWall(g, c, r, tall) {
+  const x = isoX(c, r), y = isoY(c, r), h = tall || WALL_H;
   g.fillStyle = '#6a6a66';                                      // left face
   g.beginPath(); g.moveTo(x - HW, y + HH - h); g.lineTo(x, y + 2 * HH - h); g.lineTo(x, y + 2 * HH); g.lineTo(x - HW, y + HH); g.closePath(); g.fill();
   g.fillStyle = '#7d7d78';                                      // right face
@@ -331,7 +441,9 @@ function drawWall(g, c, r) {
   for (let k = 1; k < 3; k++) {
     g.beginPath(); g.moveTo(x - HW, y + HH - h * k / 3); g.lineTo(x, y + 2 * HH - h * k / 3); g.lineTo(x + HW, y + HH - h * k / 3); g.stroke();
   }
-  if ((c + r) % 2 === 0) {                                      // merlon
+  const stone = (cc, rr) => cc >= 0 && rr >= 0 && cc < COLS && rr < ROWS && (tileAt(cc, rr) === T.WALL || tileAt(cc, rr) === T.FORT);
+  const rim = !PLAN || !(stone(c - 1, r) && stone(c + 1, r) && stone(c, r - 1) && stone(c, r + 1));   // a thick wall has merlons on its edges only
+  if ((c + r) % 2 === 0 && rim) {                               // merlon
     g.fillStyle = '#a9a9a2'; g.fillRect(x - 7, y + HH - h - 9, 14, 9);
     g.fillStyle = '#74746f'; g.fillRect(x - 7, y + HH - h - 1, 14, 2);
   }
@@ -377,10 +489,10 @@ function drawOuter(g, c, r) {
     g.fillStyle = 'rgb(' + SEA_NEAR.map((v, i) => Math.round((v + (SEA_FAR[i] - v) * far) * (far < 1 ? k : 1))).join(',') + ')';
     g.fill();
     if (far < 0.9 && rnd(c, r, 4) < 0.6) ripple(c, r);
+  } else if (LITE) {
+    g.fillStyle = shade({ beach: '#dcc890', road: '#8a6238', field: '#6f8f3a', mangrove: '#4f7a3c' }[kind] || '#7f9c4a', k); g.fill();
   } else if (kind === 'beach') {
-    g.fillStyle = shade('#dcc890', k); g.fill();
-    g.fillStyle = 'rgba(150,120,70,.25)';
-    for (let i = 0; i < 2; i++) g.fillRect(x - 16 + rnd(c, r, i) * 32, y + 9 + rnd(c, r, i + 9) * 14, 3, 2);
+    drawNature(g, c, r, kind, x, y, k);
   } else if (kind === 'road') {
     g.fillStyle = shade('#8a6238', k); g.fill();
     g.fillStyle = 'rgba(50,30,12,.28)';
@@ -388,15 +500,16 @@ function drawOuter(g, c, r) {
   } else if (kind === 'field') {
     drawTile(g, c, r, T.FIELD);
   } else {
-    g.fillStyle = shade(kind === 'mangrove' ? '#4f7a3c' : '#7f9c4a', k); g.fill();
-    g.fillStyle = kind === 'mangrove' ? 'rgba(30,60,30,.55)' : 'rgba(60,95,40,.45)';
-    for (let i = 0; i < (kind === 'mangrove' ? 4 : 2); i++) g.fillRect(x - 16 + rnd(c, r, i) * 32, y + 8 + rnd(c, r, i + 9) * 16, kind === 'mangrove' ? 7 : 4, kind === 'mangrove' ? 4 : 2);
+    drawNature(g, c, r, kind, x, y, k);
   }
 }
 /* The ground is drawn in pieces, each when the camera first needs it, and the least recently seen are dropped.
    (One canvas for the whole world works for a small map only: the real-plan map would need a canvas of some
-   13,000 x 6,700 px.)  A piece is CH world pixels square, drawn at GS, with a few pixels of overlap so no seam shows. */
-const CH = 2048, CH_LAP = 4, CH_KEEP = 40, CH_PER_FRAME = 2;
+   27,000 x 13,000 px.)  A piece is CH world pixels square at level 0, drawn at GS, with a few pixels of overlap so
+   no seam shows.  Zoomed out, pieces of a higher level are used: each level covers twice the side at half the
+   detail, so the whole map never takes more than a handful.  The top level is drawn once at the start and kept:
+   it is what shows for a moment where a finer piece is not ready yet. */
+const CH = 2048, CH_LAP = 4, CH_KEEP = 40, CH_PER_FRAME = 2, L_MAX = 3;
 const chunks = new Map();
 let rippleInto = null, rippleBox = null, chunkBudget = 0;
 function setupGround() {
@@ -405,53 +518,66 @@ function setupGround() {
     roadCols = gate ? [gate.c, gate.c + gate.w - 1] : null;
   }
   chunks.clear();
+  const span = CH << L_MAX;
+  for (let j = 0; j * span < WORLD_H; j++) for (let i = 0; i * span < WORLD_W; i++) chunkAt(L_MAX, i, j, 0, true);
 }
 function groundTile(g, c, r) {
   if (c < 0 || r < 0 || c >= COLS || r >= ROWS) { if (OUT) drawOuter(g, c, r); return; }
   const t = tileAt(c, r);
-  if (t === T.WALL) {
-    drawTile(g, c, r, T.STREET);
-    if (!MAP.wall_art) drawWall(g, c, r);                       // with wall art the wall is a sprite, placed like a building
+  if (t === T.WALL || t === T.FORT) {
+    if (LITE) { drawTile(g, c, r, MAP.wall_art ? T.STREET : t); return; }
+    drawTile(g, c, r, t === T.FORT ? T.HILL : T.STREET);
+    if (!MAP.wall_art) drawWall(g, c, r, t === T.FORT ? WALL_H * 1.5 : 0);   // with wall art the wall is a sprite, placed like a building
   } else {
     drawTile(g, c, r, t);
-    if (t === T.WATER) ripple(c, r);
+    if (t === T.WATER && (!PLAN || (rnd(c, r, 6) < 0.3 && shore[r * COLS + c] < DEEP * 0.6))) ripple(c, r);   // waves glint near land, not on the open sea
   }
 }
-function makeChunk(i, j) {
-  const x0 = i * CH - CH_LAP, y0 = j * CH - CH_LAP, size = CH + 2 * CH_LAP;
-  const cv = document.createElement('canvas'); cv.width = cv.height = Math.ceil(size * GS);
+function makeChunk(i, j, L) {
+  const span = CH << L, lap = CH_LAP << L, gs = GS / (1 << L);
+  const x0 = i * span - lap, y0 = j * span - lap, size = span + 2 * lap;
+  const cv = document.createElement('canvas'); cv.width = cv.height = Math.ceil(size * gs);
   const g = cv.getContext('2d');
-  g.setTransform(GS, 0, 0, GS, -x0 * GS, -y0 * GS);
+  g.setTransform(gs, 0, 0, gs, -x0 * gs, -y0 * gs);
   g.fillStyle = '#27798c'; g.fillRect(x0, y0, size, size);     // open sea beyond the map
-  const ch = { cv, x0, y0, size, ripples: [], seen: 0 };
-  rippleInto = ch.ripples; rippleBox = [i * CH, j * CH, (i + 1) * CH, (j + 1) * CH];
+  const ch = { cv, x0, y0, size, ripples: [], seen: 0, L };
+  LITE = L >= 2;
+  rippleInto = L === 0 ? ch.ripples : null; rippleBox = [i * span, j * span, (i + 1) * span, (j + 1) * span];
   // every tile whose diamond can reach into this piece: c - r from the x range, c + r from the y range
   const u0 = Math.floor((x0 - OX) / HW) - 2, u1 = Math.ceil((x0 + size - OX) / HW) + 2;
-  const v0 = Math.floor((y0 - TOP - PADY) / HH) - 3, v1 = Math.ceil((y0 + size - TOP - PADY) / HH) + 5;
+  const v0 = Math.max(-2 * PAD, Math.floor((y0 - TOP - PADY) / HH) - 3), v1 = Math.min(COLS + ROWS + 2 * PAD, Math.ceil((y0 + size - TOP - PADY) / HH) + 5);
   for (let s = v0; s <= v1; s++) {                             // back to front
-    for (let c = Math.ceil((s + u0) / 2); c <= Math.floor((s + u1) / 2); c++) {
-      const r = s - c;
-      if (c < -PAD || r < -PAD || c >= COLS + PAD || r >= ROWS + PAD) continue;
-      groundTile(g, c, r);
-    }
+    const c0 = Math.max(-PAD, s - (ROWS + PAD - 1), Math.ceil((s + u0) / 2)), c1 = Math.min(COLS + PAD - 1, s + PAD, Math.floor((s + u1) / 2));
+    for (let c = c0; c <= c1; c++) groundTile(g, c, s - c);
   }
-  rippleInto = null;
+  rippleInto = null; LITE = false;
   return ch;
 }
-function visibleChunks(vw, vh, t) {                             // the pieces under the camera, made as the frame budget allows
+function chunkAt(L, i, j, t, now) {                             // the piece, made if the frame budget allows (or at once)
+  const key = L + ':' + i + ',' + j;
+  let ch = chunks.get(key);
+  if (!ch && (now || chunkBudget > 0)) { ch = makeChunk(i, j, L); chunks.set(key, ch); if (!now) chunkBudget--; }
+  if (ch) ch.seen = t;
+  return ch;
+}
+function visibleChunks(vw, vh, t) {                             // the pieces under the camera
+  const L = Math.max(0, Math.min(L_MAX, Math.floor(Math.log2(GS / cam.z))));
+  const cover = (lv, into, now) => {
+    const span = CH << lv; let whole = true;
+    const i0 = Math.floor((cam.x - vw / 2) / span), i1 = Math.floor((cam.x + vw / 2) / span);
+    const j0 = Math.floor((cam.y - vh / 2) / span), j1 = Math.floor((cam.y + vh / 2) / span);
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      if (i < 0 || j < 0 || i * span >= WORLD_W || j * span >= WORLD_H) continue;
+      const ch = chunkAt(lv, i, j, t, now);
+      if (ch) into.push(ch); else whole = false;
+    }
+    return whole;
+  };
   const out = [];
-  const i0 = Math.floor((cam.x - vw / 2) / CH), i1 = Math.floor((cam.x + vw / 2) / CH);
-  const j0 = Math.floor((cam.y - vh / 2) / CH), j1 = Math.floor((cam.y + vh / 2) / CH);
-  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
-    if (i < 0 || j < 0 || i * CH >= WORLD_W || j * CH >= WORLD_H) continue;
-    const key = i + ',' + j;
-    let ch = chunks.get(key);
-    if (!ch && chunkBudget > 0) { ch = makeChunk(i, j); chunks.set(key, ch); chunkBudget--; }
-    if (ch) { ch.seen = t; out.push(ch); }
-  }
-  if (chunks.size > CH_KEEP) {                                  // forget what has not been looked at for longest
-    const old = [...chunks.entries()].sort((a, b) => a[1].seen - b[1].seen).slice(0, chunks.size - CH_KEEP);
-    for (const [key] of old) chunks.delete(key);
+  if (!cover(L, out, L === L_MAX)) { const under = []; cover(L_MAX, under, true); return under.concat(out); }
+  const fine = [...chunks.entries()].filter(e => e[1].L < L_MAX);
+  if (fine.length > CH_KEEP) {                                  // forget what has not been looked at for longest
+    for (const [key] of fine.sort((a, b) => a[1].seen - b[1].seen).slice(0, fine.length - CH_KEEP)) chunks.delete(key);
   }
   return out;
 }
@@ -510,12 +636,14 @@ function drawPlaced(b, t) {
 
 /* ───────────────────────── path-finding ───────────────────────── */
 const DIRS4 = [[1,0],[-1,0],[0,1],[0,-1]];
+let fpPrev = null, fpQ = null, fpMark = null, fpGen = 0;
 function findPath(from, to, salt) {
   const s = from[1] * COLS + from[0], g = to[1] * COLS + to[0];
   if (s === g || !walk[s] || !walk[g]) return [to];
-  const prev = new Int32Array(COLS * ROWS).fill(-1);
-  const q = new Int32Array(COLS * ROWS); let qh = 0, qt = 0;
-  q[qt++] = s; prev[s] = s;
+  const N = COLS * ROWS;                                     // the search's working arrays are kept between calls
+  if (!fpPrev || fpPrev.length !== N) { fpPrev = new Int32Array(N); fpQ = new Int32Array(N); fpMark = new Uint32Array(N); fpGen = 0; }
+  const prev = fpPrev, q = fpQ, mark = fpMark, gen = ++fpGen; let qh = 0, qt = 0;
+  q[qt++] = s; prev[s] = s; mark[s] = gen;
   const rot = (salt || 0) % 4;
   while (qh < qt) {
     const cur = q[qh++];
@@ -525,16 +653,18 @@ function findPath(from, to, salt) {
       const d = DIRS4[(k + rot) % 4], nc = cc + d[0], nr = cr + d[1];
       if (nc < 0 || nr < 0 || nc >= COLS || nr >= ROWS) continue;
       const n = nr * COLS + nc;
-      if (!walk[n] || prev[n] !== -1) continue;
-      prev[n] = cur; q[qt++] = n;
+      if (!walk[n] || mark[n] === gen) continue;
+      mark[n] = gen; prev[n] = cur; q[qt++] = n;
     }
   }
-  if (prev[g] === -1) return [to];
+  if (mark[g] !== gen) return [to];
   const path = [];
   for (let cur = g; cur !== s; cur = prev[cur]) path.push([cur % COLS, (cur / COLS) | 0]);
   return path.reverse();
 }
+let walkList = null;                                        // every walkable tile, to drop people anywhere in town
 function randomWalkable(near, radius) {
+  if (!near && walkList && walkList.length) { const i = walkList[(Math.random() * walkList.length) | 0]; return [i % COLS, (i / COLS) | 0]; }
   for (let i = 0; i < 40; i++) {
     const c = near ? near[0] + Math.round((Math.random() * 2 - 1) * radius) : (Math.random() * COLS) | 0;
     const r = near ? near[1] + Math.round((Math.random() * 2 - 1) * radius) : (Math.random() * ROWS) | 0;
@@ -593,7 +723,8 @@ function updateActor(a, dt, now) {
   }
 }
 function spawnCrowd() {
-  for (let i = 0; i < CROWD; i++) {
+  const n = Q.get('crowd') ? CROWD : (MAP.crowd || CROWD);    // a bigger map asks for more people
+  for (let i = 0; i < n; i++) {
     const a = makeActor('vecino' + i, 'vecino', randomWalkable(null, 0), CROWD_PX);
     a.wander = 16; a.idleAt = performance.now() + Math.random() * 5000;
     crowd.push(a);
@@ -834,7 +965,7 @@ function frame(t) {
   const groundNow = visibleChunks(vw, vh, t);
   for (const ch of groundNow) ctx.drawImage(ch.cv, ch.x0, ch.y0, ch.size, ch.size);
   drawWater(t, groundNow);
-  if (!placed.some(b => b.ship)) drawShip(4 * VS, 40 * VS, t, 9);            // code-drawn stand-in until ship art exists
+  if (!PLAN && !placed.some(b => b.ship)) drawShip(4 * VS, 40 * VS, t, 9);            // code-drawn stand-in until ship art exists
   // what is on screen, in world pixels (with slack for tall sprites)
   const vx0 = cam.x - vw / 2 - 260, vx1 = cam.x + vw / 2 + 260, vy0 = cam.y - vh / 2 - 60, vy1 = cam.y + vh / 2 + 260;
 
@@ -910,8 +1041,10 @@ function updateBubble(t, fa) {
   if (!tagEl) { tagEl = document.createElement('div'); tagEl.className = 'tag'; overlay.appendChild(tagEl); }
   if (fa) {
     const [x, y] = toScreen(fa, -14);
-    tagEl.style.display = 'block'; tagEl.style.left = x + 'px'; tagEl.style.top = y + 'px';
     tagEl.textContent = fa.name + (fa.doing ? ' — ' + fa.doing : '');
+    tagEl.style.display = x < 0 || x > stage.width || y < 40 || y > stage.height ? 'none' : 'block';   // no tag for someone out of the picture
+    const half = tagEl.offsetWidth / 2 + 6;                   // the whole tag stays on screen
+    tagEl.style.left = Math.max(half, Math.min(stage.width - half, x)) + 'px'; tagEl.style.top = y + 'px';
   } else tagEl.style.display = 'none';
 }
 

@@ -72,6 +72,11 @@ Do not edit any file. Do not soften a finding because it looks hard to fix.
 - G4. Floating money numbers can each be read; none overlap each other.
 - G5. Across the nine screenshots no two different speakers say the same sentence.
 
+## A map at the ground-only stage (a plan map before its buildings are placed)
+A1-A6, C2-C3, D and E3 are N/A. Judge the ground (B), the shapes of wall, fort and bridges (C1), people (E1, E2, E4)
+and the interface (F, G). Two more things fail B5 there: land cut off straight where the plan ends (it must end in
+a coast), and a sea that does not reach the open-sea colour before the edge of the drawn world.
+
 ## Report format
 ```
 A1 PASS

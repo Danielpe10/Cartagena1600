@@ -4,7 +4,7 @@
 
 Needs a running server (python play_server.py --spectate --no-browser) and Playwright with Chrome/Chromium.
 Writes qa_*.png: the views the QA reviewer (studio/crew/qc.md) is given.  The views are fixed so that two
-runs can be compared.
+runs can be compared.  Each map has its own list; the script asks the server which map it is showing.
 """
 import asyncio
 import os
@@ -27,6 +27,26 @@ VIEWS = [          # name, simulation column, row, zoom
     ("east", 82, 28, 0.6),
 ]
 
+PLAN_VIEWS = {     # for a plan map (play_server.py --map <name>): name, column, row, zoom
+    "cartagena_real": [
+        ("all", 192, 225, 0.072),
+        ("city", 115, 215, 0.15),
+        ("getsemani", 258, 222, 0.22),
+        ("plaza", 115, 291, 0.62),
+        ("market", 152, 262, 0.62),
+        ("bridge", 170, 261, 0.9),
+        ("trinidad", 258, 226, 0.8),
+        ("sandiego", 72, 92, 0.5),
+        ("seawall", 50, 235, 0.6),
+        ("bastion", 52, 336, 0.7),
+        ("fort", 334, 64, 0.5),
+        ("causeway", 272, 124, 0.5),
+        ("bocagrande", 150, 395, 0.35),
+        ("close", 120, 268, 1.4),
+        ("edge", 8, 225, 0.5),
+    ],
+}
+
 
 async def main(base, out):
     from playwright.async_api import async_playwright
@@ -41,7 +61,10 @@ async def main(base, out):
         pg.on("pageerror", lambda e: errors.append(str(e)))
         await pg.goto(base + "/spectate?speed=6&cam=0&panel=0&music=0")
         await pg.wait_for_timeout(8000)
-        for name, c, r, z in VIEWS:
+        shown = await pg.evaluate("MAP.map || 'standard'")
+        views = VIEWS if shown == "standard" else PLAN_VIEWS[shown]
+        print("map:", shown)
+        for name, c, r, z in views:
             await pg.evaluate("base.x=isoX(%s*VS,%s*VS); base.y=isoY(%s*VS,%s*VS); base.z=%s; "
                               "handsOnUntil=performance.now()+600000" % (c, r, c, r, z))
             await pg.wait_for_timeout(3500)

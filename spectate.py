@@ -101,6 +101,7 @@ def _next_to(c: int, r: int, code: int) -> bool:
 
 def _build_pools() -> Dict[str, List[Coord]]:
     reach = _reachable_from(city_map.MARKET_COORD)
+    streets = getattr(city_map, "STREETS", (city_map.STREET,))
     pools: Dict[str, List[Coord]] = {k: [] for k in
                                      ("field", "town", "port", "dock", "market", "palace", "plaza")}
     for (c, r) in sorted(reach):
@@ -114,20 +115,33 @@ def _build_pools() -> Dict[str, List[Coord]]:
             pools["market"].append((c, r))
         elif code == city_map.PLAZA:
             pools["plaza"].append((c, r))
-        elif code == city_map.STREET and _next_to(c, r, city_map.BUILDING):
+        elif code == getattr(city_map, "GARDEN", -1):
+            pools["field"].append((c, r))
+        elif code in streets and _next_to(c, r, city_map.BUILDING):
             if zone == city_map.ZONE_PUERTO:
                 pools["port"].append((c, r))
             elif zone in (city_map.ZONE_INTERIOR, city_map.ZONE_BARRIO_ESCLAVO):
                 pools["town"].append((c, r))
     pc, pr = city_map.PALACE_COORD
     pools["palace"] = [(c, r) for (c, r) in reach if abs(c - pc) <= 2 and abs(r - pr) <= 2] or [city_map.PALACE_COORD]
+    rad = _WORLD.get("home_radius")              # on a big map the houses live within a walk of the market
+    if rad:
+        mc, mr = city_map.MARKET_COORD
+        for k in ("field", "town", "port"):
+            pools[k] = [(c, r) for (c, r) in pools[k] if abs(c - mc) + abs(r - mr) <= rad]
+    dc, dr = city_map.DOCK_START_COORD
+    if not pools["dock"]:                        # a map with no quay tiles: ships are met round the dock landmark
+        pools["dock"] = [(c, r) for (c, r) in reach if abs(c - dc) <= 3 and abs(r - dr) <= 3]
     for k in ("port", "dock"):
         if not pools[k]:
             pools[k] = [city_map.DOCK_START_COORD]
+    for k in ("field", "town", "market", "plaza"):
+        if not pools[k]:
+            pools[k] = pools["town"] or [city_map.PLAZA_COORD]
     return pools
 
 
-_POOLS = _build_pools()
+_POOLS: Dict[str, List[Coord]] = {}           # filled once studio/world.json is read, further down
 
 
 def _crc(*parts: Any) -> int:
@@ -238,7 +252,14 @@ def _event_line(e: dict) -> str:
                                  cerebro.GOOD_ES.get(m.group(2), m.group(2).replace("_", " ")))
     desc = re.sub(r"(\d+(?:\.\d+)?)\s*[×x]\s*([a-z_]+)", qty, desc)
     name = {"IMPORT": "Importación", "EXPORT": "Exportación"}.get(name, name)
+    if re.fullmatch(r"[A-Z][A-Z0-9_]+", name):                # a raw event id: the description speaks for itself
+        name = ""
+    desc = re.sub(r"\s*\[[^\]]*\]", "", desc)                 # developer figures in square brackets
+    desc = re.sub(r"\s*\(stock=[^)]*\)", "", desc)
     desc = desc.replace(" PoE", " pesos")
+    for raw, said in (("portobelo/havana", "Portobelo y La Habana"), ("portobelo", "Portobelo"), ("havana", "La Habana"),
+                      ("veracruz", "Veracruz"), ("sevilla", "Sevilla")):          # the fleets' route ids
+        desc = re.sub(r"\b%s\b" % raw, said, desc)
     desc = re.sub(r"^(Retorno flete|Reabastecimiento \(flete\)|Reabastecimiento)\s*:\s*", "", desc)   # the log's own labels
     desc = re.sub(r"\s*\(valor[^)]*\)?.*$", "", desc).rstrip(" ,;")                                     # and its bookkeeping
     if name in ("Importación", "Exportación"):
@@ -356,12 +377,12 @@ _MARKET_STALLS = ["puesto_fruta", "puesto_pan", "puesto_tela"]
 _WORLD: Dict[str, Any] = {}          # studio/world.json as read
 
 
-def _load_world() -> None:
+def _load_world(path: Optional[str] = None) -> None:
     """Read studio/world.json (the city's look as data).  Missing or broken file: keep the defaults."""
     global VISUAL_SCALE, BLOCK_MARGIN, _MARKET_STALLS
     import json
     try:
-        with open(os.path.join(_ROOT, "studio", "world.json"), encoding="utf-8") as f:
+        with open(path or os.path.join(_ROOT, "studio", "world.json"), encoding="utf-8") as f:
             w = json.load(f)
     except (OSError, ValueError):
         return
@@ -376,6 +397,29 @@ def _load_world() -> None:
 
 
 _load_world()
+_POOLS = _build_pools()
+MAP_NAME = "standard"
+
+
+def use_map(name: str) -> None:
+    """Show another map in the spectator view (play_server.py --map <name>).  The simulation never reads the
+    map, so this changes the picture only.  "standard" is city_map.py with studio/world.json, as before; any
+    other name is a plan map: studio/maps/<name>.json, with its look in studio/maps/<name>.world.json.
+    People and event lines stay those of studio/world.json."""
+    global city_map, _POOLS, _placements_cache, MAP_NAME, VISUAL_SCALE, BLOCK_MARGIN
+    if not name or name == "standard":
+        return
+    import real_map
+    city_map = real_map.load(name)
+    shared = {k: _WORLD[k] for k in ("people", "events") if k in _WORLD}
+    _WORLD.clear()
+    _WORLD.update(shared)
+    VISUAL_SCALE, BLOCK_MARGIN = 1, 1
+    _load_world(os.path.join(_ROOT, "studio", "maps", name + ".world.json"))
+    _homes.clear()
+    _placements_cache = None
+    _POOLS = _build_pools()
+    MAP_NAME = name
 
 
 def _rects_of(code: int) -> List[Tuple[int, int, int, int, str]]:
@@ -429,6 +473,9 @@ def _placements() -> List[dict]:
     Everything it needs to know about the look comes from studio/world.json."""
     global _placements_cache
     if _placements_cache is not None:
+        return _placements_cache
+    if _WORLD.get("placements") is False:        # a map still at the ground-only stage
+        _placements_cache = []
         return _placements_cache
     import json
     try:
@@ -736,6 +783,9 @@ def spectate_map():
     data["people"] = _WORLD.get("people", {})
     data["sea"] = _WORLD.get("sea", [])
     data["outside"] = _WORLD.get("outside")
+    data["map"] = MAP_NAME
+    if _WORLD.get("crowd"):
+        data["crowd"] = int(_WORLD["crowd"])
     data["wall_art"] = any(p.get("wall") for p in data["placements"])
     resp = jsonify(data)
     resp.headers["Cache-Control"] = "no-store"

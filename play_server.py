@@ -5704,7 +5704,10 @@ if __name__ == '__main__':
     p.add_argument("--spectate", action="store_true",
                    help="Open the stream-ready spectator view (/spectate) instead of the game UI")
     p.add_argument("--no-browser", action="store_true", help="Do not open a browser window")
+    p.add_argument("--map", default="standard",
+                   help="Map shown in the spectator view: standard, or a plan map in studio/maps (cartagena_real)")
     args = p.parse_args()
+    _spectate.use_map(args.map)
 
     # Boot simulation
     from engine import SimEngine
