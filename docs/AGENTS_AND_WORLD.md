@@ -239,3 +239,36 @@ Nothing in this plan is committed to git yet; the work since session 9 sits in t
   - Houses only; the Governor has no options table yet.
 - **Behaviour counts on the score sheet**, mean per run: turns with hands half idle, turns with unsold stock over two turns of sales, final price; turns with a guild in force; breaches.
 - Briefing budget raised to 6,000 tokens for the table. Tests: 48.
+
+### 2026-12-02 (session 25) — A3 lesson verification, built
+- A lesson now carries a test tag from two small vocabularies: `[WHEN=<situation> DO=<move>]`. Situations: unsold glut, sold out three turns, rival cheaper, rival just cut, idle hands, sales fell, cash falling. Moves: cut price, raise price, hire, dismiss, input level, guild, change nothing.
+- The books count, for every past turn in that situation: how often worth rose three turns later when the house made that move, and how often when it did otherwise (`HouseMemory.test_lesson`).
+- Each lesson is shown with that count, recomputed every time. A lesson with no tag is shown as not checked.
+- A proposed lesson is **refused** when it was tried at least three times, worth rose a third of the time or less, and doing otherwise did better. Refused lessons are shown at the next reflection with the figures.
+- Houses only; the Governor's lessons are not checked (different situations and moves).
+- Limits: "worth rose three turns later" is a blunt measure, and with few cases it proves little; the count is shown so the agent can weigh it. Tests: 49.
+
+## 10. Proposal — B1 People and B2 Families (not built; decisions needed)
+
+**Aim:** a house is a family with a head who ages and dies, heirs who differ from him, and marriages that tie houses together. The engine keeps the facts; succession and marriage become moves in the game.
+
+| Piece | Proposal |
+|---|---|
+| Household | Each family house has a head (name, age, temperament), a spouse, and 0-3 children with ages, generated from the seed. Trading companies (Compañía de Algodón, Cía. Real del Cacao, the mint) have an appointed administrator and no family |
+| Time | One constant, `TURNS_PER_YEAR`, read only by the people module. The economy stays time-agnostic |
+| Ageing and death | Each year every person ages; a yearly chance of death rising with age; yellow fever and other events raise it for that year |
+| Succession | The eldest son of age inherits; else the eldest daughter; a minor heir means the widow runs the house until he is of age; no heir means the house passes to kin by marriage, else it is sold off by the Crown |
+| A new head | Keeps the house's books and its record with other houses. Gets his own temperament, an empty creed, and his father's lessons marked as inherited (he may drop them). For a model-driven house, the persona changes: same seat, new character |
+| Marriage | A new kind of offer between two family houses: which child of each, and the dowry in pesos (paid by the bride's house). Accepted: the dowry moves, the two houses are kin |
+| What kinship does | Shown in each house's record of the other. A child married into another house can inherit if the line fails, so a marriage can end in a merger. Nothing else is forced: whether kin get better prices or guild loyalty is the agents' choice |
+| Briefing | One short "Your household" tab: the head's age, heirs, unmarried children, kin houses |
+| Chronicle | Births, deaths, successions, betrothals, a widow taking the house, a line dying out |
+
+**Decisions for Daniel**
+1. **How many turns make a year?** With 12, a 30-turn run is two and a half years and almost nobody dies. With 4 (a turn is a season), 30 turns are seven and a half years and most runs see a death or a marriage. Recommendation: 4.
+2. **May heads die during a run?** Recommendation: yes; it is the engine of the story. A model-driven house continues under its heir.
+3. **Marriage as proposed** (dowry from the bride's house; inheritance through marriage, so mergers are possible)?
+4. **Companies without families** — acceptable, or should every house be a family?
+5. **Widows and daughters heading houses** when there is no son of age — as proposed?
+
+Period customs here (dowry, widows running houses, inheritance) are from general knowledge and should be checked before they are presented as history in the game.

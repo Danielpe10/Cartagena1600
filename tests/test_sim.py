@@ -897,3 +897,34 @@ def test_cast_house_is_shown_its_options_in_the_typed_briefing():
         assert "What the house's books project" not in seen[-1]
     finally:
         c.PROVIDER_CALLS.pop("spy", None); agent_actions.PERSISTENT_HOUSES = set()
+
+
+def test_lessons_are_checked_against_the_books():
+    c = _brain()
+    m = c.HouseMemory("X")
+    # Twelve turns in which hands stand half idle. On the even turns the house hires and worth falls;
+    # on the odd turns it sets its input level and worth rises.
+    worth = 1000.0
+    for t in range(1, 16):
+        m.observe(t, "clothing", 25.0, 4, 4, 100.0, 20, 500, worth, 5, 24.0, "no cloth", 0)
+        if t <= 12:
+            if t % 4 == 1:
+                m.record_order(t, "HIRE 4 workshop", True, "ok")
+            elif t % 4 == 3:
+                m.record_order(t, "STOCK cloth 60", True, "ok")
+        worth += -40 if t % 4 in (1, 2) else 60
+    res = m.test_lesson("IDLE_HANDS", "HIRE")
+    assert res["did"] >= 3 and res["did_up"] == 0 and res["other_up"] > 0
+    out = m.apply_reflection(15, "LESSON: CUANDO los oficiales quedan ociosos por falta de paño HACER contratar más PORQUE así se trabaja [WHEN=IDLE_HANDS DO=HIRE]\n"
+                                 "LESSON: CUANDO los oficiales quedan ociosos por falta de paño HACER subir la reserva de paño PORQUE tras hacerlo subió el caudal [WHEN=IDLE_HANDS DO=STOCK]\n"
+                                 "CREED: Hombre de libros y de pocas palabras.")
+    assert out["lessons_refused"] == 1 and len(m.lessons) == 1 and m.lessons[0]["do"] == "STOCK"
+    assert "[WHEN=" not in m.lessons[0]["text"]
+    tab = "\n".join(m.tabs(15))
+    assert "the books: in that situation, worth rose 3 turns later after" in tab
+    assert "Refused earlier, the books said otherwise" in m.reflection_prompt(15, "x", "Spanish")
+    assert "[WHEN=<situation> DO=<move>]" in m.reflection_prompt(15, "x", "Spanish")
+    m.add_lesson(15, "CUANDO llueve HACER nada PORQUE sí, sin prueba ninguna")
+    assert "not checked against the books" in "\n".join(m.tabs(15))
+    g = c.OfficeMemory("El Gobernador")
+    assert "[WHEN=" not in g.reflection_prompt(1, "x", "Spanish")

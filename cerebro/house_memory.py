@@ -20,6 +20,7 @@ Stdlib only.  Nothing here assumes how long a turn is.
 """
 from __future__ import annotations
 
+import re
 from typing import Any, Dict, List, Optional
 
 TREND_ROWS     = 10    # turns shown in the Trend table
@@ -40,6 +41,7 @@ class HouseMemory:
     BOOKS = "the house's books"
     TREND_TITLE = "Trend (your good: {}):"
     HEAD = "You are the head of the trading house {} in Cartagena de Indias, c. 1600."
+    CHECKS_LESSONS = True
     REGISTER = ["Write as a man of business in a Spanish port of the Indies, c. 1600: sober and exact, in",
                 "costs, prices and quantities. No prayers, oaths, curses or talk of glory. Say pesos, never PoE.",
                 "Do not borrow English words from the figures above: lo cobrado (takings), oficiales (hands),",
@@ -55,6 +57,7 @@ class HouseMemory:
         self.creed:   str = ""
         self.creed_turn = 0
         self.reflections = 0
+        self.lessons_refused: List[dict] = []   # lessons the books contradicted when proposed
         self.expectations: List[dict] = []   # forecasts of the cheapest rival, scored by the books
 
     # ------------------------------------------------------------------ facts
@@ -217,19 +220,116 @@ class HouseMemory:
         self.plans_made += 1
         return "new"
 
+    # ---- lessons checked against the books (docs/AGENTS_AND_WORLD.md, A3) --------------------
+    # A lesson carries a test tag, [WHEN=<situation> DO=<move>], from these two small vocabularies.
+    # The books then count: in that situation, how often did worth rise over the next turns when
+    # the house made that move, and how often when it did something else.
+    LESSON_WHEN = {"GLUT": "unsold stock is over two turns of sales",
+                   "SOLD_OUT": "everything made was sold, three turns running",
+                   "RIVAL_CHEAPER": "the cheapest rival asks less than you",
+                   "RIVAL_CUT": "the cheapest rival has just cut its price",
+                   "IDLE_HANDS": "your hands make under half of what they can",
+                   "SALES_FELL": "sales fell well below the turns before",
+                   "CASH_FALLING": "cash has fallen two turns running"}
+    LESSON_DO = {"CUT_PRICE": "cut the price", "RAISE_PRICE": "raise the price", "HIRE": "hire", "FIRE": "dismiss hands",
+                 "STOCK": "set or raise the input level", "GUILD": "propose, join or accept a guild", "HOLD": "change nothing"}
+    LESSON_HORIZON = 3
+
+    def _situation(self, i: int, when: str) -> bool:
+        r, x = self.rows, self.rows[i]
+        prev = r[max(0, i - 5):i + 1]
+        avg_sold = sum(y.get("sold", 0) for y in prev) / len(prev)
+        if when == "GLUT":
+            return x.get("stock", 0) >= 5 and avg_sold > 0 and x.get("stock", 0) >= 2 * avg_sold
+        if when == "SOLD_OUT":
+            last3 = r[max(0, i - 2):i + 1]
+            return len(last3) == 3 and all(y.get("made", 0) > 0 and y.get("sold", 0) >= 0.98 * y["made"] for y in last3)
+        if when == "RIVAL_CHEAPER":
+            return bool(x.get("rival")) and x.get("price", 0) > 0 and x["rival"] < 0.97 * x["price"]
+        if when == "RIVAL_CUT":
+            return i > 0 and bool(x.get("rival")) and bool(r[i - 1].get("rival")) and x["rival"] <= 0.95 * r[i - 1]["rival"]
+        if when == "IDLE_HANDS":
+            best = max([y["made"] / y["hands"] for y in r[:i + 1] if y.get("hands", 0) > 0 and y.get("made", 0) > 0], default=0.0)
+            return bool(x.get("note")) or (x.get("hands", 0) >= 4 and best > 0 and x.get("made", 0) < 0.5 * best * x["hands"])
+        if when == "SALES_FELL":
+            base = r[max(0, i - 3):i]
+            a = sum(y.get("sold", 0) for y in base) / len(base) if base else 0
+            return a >= 5 and x.get("sold", 0) < 0.6 * a
+        if when == "CASH_FALLING":
+            return i >= 2 and x.get("cash", 0) < r[i - 1].get("cash", 0) < r[i - 2].get("cash", 0)
+        return False
+
+    def _moves_at(self, turn: int) -> set:
+        out = set()
+        for o in self.orders:
+            if o["turn"] != turn or not o.get("applied"):
+                continue
+            a = o["action"].upper()
+            v = a.split()[0] if a.split() else ""
+            if v == "PRICE":
+                out.add("CUT_PRICE" if "-" in a else "RAISE_PRICE")
+            elif v == "DUMP":
+                out.add("CUT_PRICE")
+            elif v in ("HIRE", "FIRE", "STOCK"):
+                out.add(v)
+            elif v in ("GREMIO", "JOIN") or (v in ("OFFER", "ACCEPT") and "GREMIO" in a) or v == "ACCEPT":
+                out.add("GUILD")
+        return out or {"HOLD"}
+
+    def test_lesson(self, when: str, do: str) -> Optional[dict]:
+        """What the books say of 'in situation WHEN, do DO': cases and how many were followed by a rise in worth."""
+        if when not in self.LESSON_WHEN or do not in self.LESSON_DO or "worth" not in (self.rows[0] if self.rows else {}):
+            return None
+        by_turn = {x["turn"]: i for i, x in enumerate(self.rows)}
+        did = did_up = other = other_up = 0
+        for i, x in enumerate(self.rows):
+            j = by_turn.get(x["turn"] + self.LESSON_HORIZON)
+            if j is None or not self._situation(i, when):
+                continue
+            up = self.rows[j]["worth"] > x["worth"]
+            if do in self._moves_at(x["turn"]) | self._moves_at(x["turn"] + 1):
+                did += 1; did_up += up
+            else:
+                other += 1; other_up += up
+        return {"did": did, "did_up": did_up, "other": other, "other_up": other_up}
+
+    def lesson_support(self, l: dict) -> str:
+        t = self.test_lesson(l.get("when", ""), l.get("do", "")) if l.get("when") else None
+        if t is None:
+            return "not checked against the books: it carries no test"
+        if t["did"] + t["other"] == 0:
+            return "the books: that situation has not yet been seen with {} turns after it".format(self.LESSON_HORIZON)
+        return "the books: in that situation, worth rose {} turns later after {} of {} times you did this, and after {} of {} times you did otherwise".format(
+            self.LESSON_HORIZON, t["did_up"], t["did"], t["other_up"], t["other"])
+
     def add_lesson(self, turn: int, text: str) -> bool:
-        t = " ".join((text or "").split()).strip("*` ")[:MAX_LESSON_LEN]
+        raw = " ".join((text or "").split()).strip("*` ")
+        tag = re.search(r"\[\s*WHEN\s*=\s*([A-Z_]+)\s*[, ]\s*DO\s*=\s*([A-Z_]+)\s*\]", raw, flags=re.I)
+        when, do = (tag.group(1).upper(), tag.group(2).upper()) if tag else ("", "")
+        t = (raw[:tag.start()] + raw[tag.end():]).strip() if tag else raw
+        t = t[:MAX_LESSON_LEN]
         if len(t) < 12:
             return False
+        if when and when in self.LESSON_WHEN and do in self.LESSON_DO:
+            res = self.test_lesson(when, do)
+            # The books contradict it outright: tried at least three times, worth rose a third of the
+            # time or less, and doing otherwise did better. It is not filed.
+            if res and res["did"] >= 3 and res["did_up"] * 3 <= res["did"] and \
+                    res["other"] >= 1 and res["other_up"] / res["other"] > res["did_up"] / res["did"]:
+                self.lessons_refused.append({"turn": turn, "text": t, "when": when, "do": do, "books": res})
+                del self.lessons_refused[:-6]
+                return False
+        else:
+            when = do = ""
         # A lesson that says nearly the same as one already held replaces it.
         words = set(_words(t))
         for i, l in enumerate(self.lessons):
             other = set(_words(l["text"]))
             if words and other and len(words & other) / float(min(len(words), len(other))) >= 0.6:
                 self.lessons[i] = {"turn": turn, "first": l.get("first", l["turn"]), "text": t,
-                                   "restated": l.get("restated", 0) + 1}
+                                   "restated": l.get("restated", 0) + 1, "when": when or l.get("when", ""), "do": do or l.get("do", "")}
                 return False
-        self.lessons.append({"turn": turn, "text": t})
+        self.lessons.append({"turn": turn, "text": t, "when": when, "do": do})
         del self.lessons[:-MAX_LESSONS]          # the oldest give way
         return True
 
@@ -385,7 +485,10 @@ class HouseMemory:
                                                           o["result"], o["outcome"]))
         if self.lessons:
             L.append("Lessons you have drawn:")
-            L.extend("  {}. (turn {}) {}".format(i + 1, l["turn"], l["text"]) for i, l in enumerate(self.lessons))
+            for i, l in enumerate(self.lessons):
+                L.append("  {}. (turn {}) {}".format(i + 1, l["turn"], l["text"]))
+                if self.CHECKS_LESSONS:
+                    L.append("       ({})".format(self.lesson_support(l)))
         if self.plan:
             L.append("Your plan (set turn {}, kept {} turns): {}".format(self.plan["set"], self.plan["kept"], self.plan["text"]))
         else:
@@ -409,7 +512,14 @@ class HouseMemory:
             L.extend(ex); L.append("")
         if self.lessons:
             L.append("Lessons you hold now:")
-            L.extend("{}. {}".format(i + 1, l["text"]) for i, l in enumerate(self.lessons))
+            for i, l in enumerate(self.lessons):
+                L.append("{}. {}".format(i + 1, l["text"]))
+                if self.CHECKS_LESSONS:
+                    L.append("   ({})".format(self.lesson_support(l)))
+            for x in self.lessons_refused[-2:]:
+                b = x["books"]
+                L.append("Refused earlier, the books said otherwise: {} (worth rose after {} of {} times you did it; {} of {} otherwise)".format(
+                    x["text"][:110], b["did_up"], b["did"], b["other_up"], b["other"]))
             L.append("")
         es = lang.lower().startswith("span")
         when, do, because = ("CUANDO", "HACER", "PORQUE") if es else ("WHEN", "DO", "BECAUSE")
@@ -420,11 +530,21 @@ class HouseMemory:
               "        If the figures show nothing new, write no lesson. Do not restate one you hold. It may be a warning.)",
               "DROP: <number of a lesson above that has proved wrong>   (optional)",
               "        Each lesson at most 40 words.",
+              ] + self._lesson_test_help() + [
               "CREED: <one or two sentences, first person, at most 35 words: the kind of man of affairs you are --",
               "        what you value, what you will not do. A temper, not a rule: NO prices, quantities, thresholds",
               "        or 'from now on I will keep X at Y'. Figures belong in lessons and in the plan, which change.>",
               ] + self.REGISTER
         return "\n".join(L)
+
+    def _lesson_test_help(self) -> List[str]:
+        if not self.CHECKS_LESSONS:
+            return []
+        return ["        END each LESSON line with its test, so your books can check it:  [WHEN=<situation> DO=<move>]",
+                "        situations: " + "; ".join("{} = {}".format(k, v) for k, v in self.LESSON_WHEN.items()),
+                "        moves: " + "; ".join("{} = {}".format(k, v) for k, v in self.LESSON_DO.items()),
+                "        The books count how often worth rose {} turns later when you did that, and when you did".format(self.LESSON_HORIZON),
+                "        otherwise. A lesson the books contradict is not filed."]
 
     def apply_reflection(self, turn: int, raw: str) -> Dict[str, Any]:
         added, dropped, creed = [], [], False
@@ -443,9 +563,11 @@ class HouseMemory:
         for n in sorted(set(drops), reverse=True):      # before adding, so numbers match what was shown
             if self.drop_lesson(n):
                 dropped.append(n)
+        before = len(self.lessons_refused)
         kept = [t for t in added[:2] if self.add_lesson(turn, t)]
         self.reflections += 1
-        return {"lessons_added": kept, "lessons_dropped": dropped, "creed": creed}
+        return {"lessons_added": kept, "lessons_dropped": dropped, "creed": creed,
+                "lessons_refused": len(self.lessons_refused) - before}
 
     def offline_reflection(self, turn: int) -> str:
         """No model: turn the computed findings into lessons, so the tab is never empty."""
@@ -453,16 +575,16 @@ class HouseMemory:
         r = self.rows
         cuts = [f for f in self.findings() if f.startswith("Price cuts")]
         if cuts and "rose after 0" in cuts[0]:
-            out.append("LESSON: CUANDO se acumulen existencias HACER menos piezas antes que bajar el precio PORQUE ninguna rebaja ha subido hasta ahora lo cobrado")
+            out.append("LESSON: CUANDO se acumulen existencias HACER menos piezas antes que bajar el precio PORQUE ninguna rebaja ha subido hasta ahora lo cobrado [WHEN=GLUT DO=FIRE]")
         if r and len(r) >= 5 and all(x["made"] > 0 and x["sold"] >= x["made"] * 0.98 for x in r[-5:]):
-            out.append("LESSON: CUANDO todo lo hecho se venda cinco vueltas seguidas HACER más oficiales o subir el precio PORQUE los compradores pedían más de lo fabricado")
+            out.append("LESSON: CUANDO todo lo hecho se venda cinco vueltas seguidas HACER más oficiales o subir el precio PORQUE los compradores pedían más de lo fabricado [WHEN=SOLD_OUT DO=HIRE]")
         out.append("CREED: Llevo esta casa por lo que dicen los libros de cuentas, no por lo que se murmura en la plaza.")
         return "\n".join(out)
 
     def to_dict(self) -> dict:
         return {"name": self.name, "rows": self.rows, "orders": self.orders, "plan": self.plan,
                 "plans_made": self.plans_made, "lessons": self.lessons, "creed": self.creed,
-                "expectations": self.expectations,
+                "expectations": self.expectations, "lessons_refused": self.lessons_refused,
                 "reflections": self.reflections}
 
 
@@ -472,6 +594,7 @@ class OfficeMemory(HouseMemory):
     BOOKS = "the books of the Real Hacienda"
     TREND_TITLE = "Trend (the city and the treasury):"
     HEAD = "You are {}, Governor of Cartagena de Indias for the Crown, c. 1600."
+    CHECKS_LESSONS = False        # the house vocabulary of situations and moves does not fit an office
     REGISTER = ["Write as a Crown officer in a Spanish port of the Indies, c. 1600: sober and exact, in rates,",
                 "pesos and head counts. Your lessons are about governing -- the alcabala, the situado, what you",
                 "spend and on what, the treasury, the city's contentment -- never about running a workshop.",

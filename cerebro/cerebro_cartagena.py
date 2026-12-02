@@ -1769,6 +1769,7 @@ class Cerebro:
             raw, source = m.offline_reflection(turn), "offline"
         got = m.apply_reflection(turn, raw)
         self.stats["reflections"] += 1
+        self.stats["lessons_refused"] = self.stats.get("lessons_refused", 0) + int(got.get("lessons_refused", 0))
         try:
             with open(JOURNAL_FILE, "a", encoding="utf-8") as f:
                 f.write("\n[REFLECTION] TURN {} | {} | {}\n{}\n{}\nRAW\n{}\n{}\n".format(
