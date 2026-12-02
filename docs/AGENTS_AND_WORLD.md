@@ -215,3 +215,18 @@ Nothing in this plan is committed to git yet; the work since session 9 sits in t
 - **Chronicle** (`chronicle.py`, `turn_log["chronicle"]`): a few Spanish lines per turn, by rule, from the record only: guild proposals, formations, floors moved, breaches, departures, expulsions; offers accepted and refused; petitions and answers; tax changes; a garrison left unpaid; a city turned angry; a house failed. The trial prints them as it runs and the score data keeps them. World events (storms, blights) are still English text in `events.py` and are not told yet.
 - **Cost guard**: `BRIEFING_TOKEN_BUDGET` (5,600) and `SCHEMA_TOKEN_BUDGET` (1,100) with a test that also fails if briefings keep growing during a run. Largest briefing today: about 5,200 tokens (Compañía de Algodón, three goods). Cost tracking now uses xAI's listed prices for grok-4.20 (1.25 / 0.20 cached / 2.50 per million) and counts cached tokens.
 - Tests: 45.
+
+### 2026-12-02 — first score sheet of the new series (39 houses; seeds 1700 and 42, two runs each; temperature 0.3)
+
+| Agent | Worth vs rules, mean | Spread (sd) | Worst / best run |
+|---|---|---|---|
+| Casa Aguirre | +15% | 66 | -58% / +102% |
+| Compañía de Algodón | +56% | 25 | +21% / +78% |
+
+- **The spread is the game, not the sampling.** At temperature 0.3, Aguirre on seed 42 ended +102% in one run and -58% in the other. In the first no guild formed; in the second it joined one on turn 4, broke the floor three times, was expelled, and slashed its price to the legal floor with 40 hands. Small early choices send a run down different roads. A lower temperature does not remove that.
+- **What this means for measuring:** worth is too volatile to judge a change on two or three runs. Use the free scripted runs to check that nothing is broken, and for live runs count behaviours (how long a guild lasts, breaches, turns with idle hands) over at least four runs per condition.
+- **Real cost:** 2.13 USD for four runs = **0.53 USD per run** (three agents, 30 turns) at xAI's listed prices; 24% of input tokens were billed as cached. 80 calls a run; a quarter were repairs.
+- **Every guild ended in mutual cheating** within about ten turns of forming (3 of 4 runs formed one; all dissolved by expulsion; one re-formed at turn 29). 26 guild offers, 9 accepted, 16 refused. The ledger now records it; whether agents use that record to refuse a known cheat is the thing to watch next.
+- **The same failure as every run before:** hire four hands every decision, raise the input level, cut the price — with no view of what that will do. The options table (A2) is the remedy designed for it.
+- Fixed: a warning already shown once to an agent no longer earns another repair (Aguirre set its cloth price cap just under the market four times and was asked again each time).
+- Live briefings average 5,700 tokens, above the 5,600 the guard allows on the scripted run (live runs carry more letters).

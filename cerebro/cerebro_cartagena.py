@@ -1537,6 +1537,17 @@ class Cerebro:
                        if not r["applied"] or any(w in r["message"] for w in _WARN_MARKS)]
             except Exception:
                 bad = []
+            # A warning the agent has already been shown once and chose to keep is its decision:
+            # asking again only buys the same answer twice.
+            told = self.__dict__.setdefault("_warned", {}).setdefault(name, set())
+            fresh = []
+            for r in bad:
+                key = (r["text"].split()[0], r["message"].split("[")[-1][:40]) if r["applied"] else None
+                if key is None or key not in told:
+                    fresh.append(r)
+                if key is not None:
+                    told.add(key)
+            bad = fresh
             if bad:
                 self.stats["repairs_asked"] = self.stats.get("repairs_asked", 0) + 1
                 note = ("\n\nYour answer was checked before being carried out. These orders would be REFUSED or carry a"
