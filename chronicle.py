@@ -46,6 +46,15 @@ def entries(tl: dict, prev: dict = None) -> List[str]:
         if e.get("kind") == "OFFER" and (e.get("terms") or {}).get("verb") == "GREMIO":
             out.append("{} propone a {} un gremio de {} con postura de {:g} pesos.".format(
                 e["from"], e["to"], _g(e["terms"]["good"]), e["terms"]["floor"]))
+        elif e.get("kind") == "OFFER" and (e.get("terms") or {}).get("verb") == "MARRY":
+            groom = e["terms"].get("son_of")
+            bride = e["to"] if groom == e["from"] else e["from"]
+            out.append("{} pide para su hijo la mano de una hija de {}, con dote de {:g} pesos.".format(groom, bride, e["terms"]["dowry"])
+                       if groom == e["from"] else
+                       "{} ofrece a {} una hija en matrimonio, con dote de {:g} pesos.".format(e["from"], e["to"], e["terms"]["dowry"]))
+        elif e.get("kind") == "OUTCOME" and str(e.get("terms_text", "")).startswith("MARRY"):
+            if e.get("outcome") == "rejected":
+                out.append("{} niega el matrimonio que proponía {}.".format(e["from"], e["to"]))
         elif e.get("kind") == "OUTCOME":
             verb = {"accepted": "acepta", "rejected": "rechaza", "lapsed": "deja sin respuesta", "failed": "no puede cumplir"}.get(e.get("outcome"))
             if verb and e.get("outcome") != "lapsed":

@@ -1523,12 +1523,20 @@ def rule_house_marriages(sim: Any, turn: int) -> int:
         if any(m["terms"]["verb"] == "MARRY" for m in book.open_from(a.name)):
             continue
         mine = ppl.households[a.name]["surname"]
+        # A match among equals: a house neither much poorer nor far richer (which would refuse), and not
+        # one that has already turned this house down.
+        refused = getattr(sim, "_marriage_refusals", None)
+        if refused is None:
+            refused = sim._marriage_refusals = set()
+        for m in book.log:
+            if m["kind"] == "OFFER" and (m.get("terms") or {}).get("verb") == "MARRY" and m.get("outcome") in ("rejected", "lapsed"):
+                refused.add((m["from"], m["to"]))
         brides = [o for o in sim.agents if o.name != a.name and not o.bankrupt and o.name in ppl.households
                   and ppl.households[o.name]["surname"] != mine and ppl.eligible(o.name, "f") is not None
-                  and float(o.gold) >= 0.6 * float(a.gold)]
+                  and 0.6 * float(a.gold) <= float(o.gold) <= 1.25 * float(a.gold) and (a.name, o.name) not in refused]
         if not brides:
             continue
-        o = max(brides, key=lambda x: float(x.gold))
+        o = ppl.rng.choice(sorted(brides, key=lambda x: x.name))
         dowry = int(max(0.0, float(o.gold)) * config.MARRIAGE_RULE_DOWRY_ASK)
         ok, _msg = apply(sim, a.name, "OFFER {} | MARRY {} {}".format(o.name, a.name, dowry), turn)
         n += 1 if ok else 0

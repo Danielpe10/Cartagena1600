@@ -330,3 +330,17 @@ Decisions (Daniel): a year is **4 turns**; heads **may die**; **marriage as prop
   - A model-driven Governor who is removed is replaced in the seat: creed and plan cleared, lessons marked as his predecessor's.
   - Rule-driven Governors on three seeds were confirmed each time, with a reproach for an idle treasury at the later audits.
 - Tests: 54 (they now take close to three minutes; the projections are the cost).
+
+### 2026-12-02 — live run with the audit, families and the two-sided options table (seed 1700, 30 turns, 0.57 USD)
+
+| | Rules | Agent |
+|---|---|---|
+| Casa Aguirre, worth (cash) | 3,807 (3,632) | 5,231 (4,771) |
+| Compañía de Algodón, worth (cash) | 4,443 (4,380) | 4,593 (2,599) |
+
+- Aguirre +37% in worth. Algodón level in worth but with 240 pieces unsold (13 turns of sales), 83 hands, and far less cash than its rule-driven self: it raised its price six times running to 52.7 while its rivals stood near 21, then cut too slowly.
+- The guild formed at 26 (Algodón and the Obraje, then Aguirre through the Obraje). Aguirre broke the floor three times and was expelled again: the two-sided options table did not stop it.
+- Aguirre offered to buy cloth by letter from Bodega Castillo (refused): the first private deal attempted by a model.
+- The Governor cut the alcabala to 2%, spent on sanitation and housing, and was confirmed at both audits (a reproach for discontent at the first). Treasury 162 → 738.
+- **Fault:** every rule-driven house with a son of age asked the richest house in the city (Minas del Chocó) for a bride, every year, and was refused: dozens of lines in the chronicle. Fixed: a rule house now seeks a match among houses of like wealth, chosen by the people's dice, and does not ask again where it was refused. The chronicle now tells marriage offers and refusals as such. In a rule-driven check this gave several marriages per run.
+- Repairs fell to 14 of 80 calls. Cost 0.57 USD.
