@@ -65,22 +65,27 @@ def place(m, cfg: dict, sprites: dict) -> List[dict]:
     places["palace"] = m.PALACE_COORD
     for name, spec in (cfg.get("landmarks") or {}).items():
         sprite, scale = spec[0], float(spec[1]) if len(spec) > 1 else 1.0
+        if len(spec) > 2:                                    # its own spot on the plan, when the plan's point is not where it should stand
+            places[name] = (spec[2][0] + ox, spec[2][1] + oy)
         if name not in places or sprite not in sprites:
             continue
         w, d = size(sprite, scale)
         tc, tr = places[name]
         best = None
-        for r in range(tr - 12, tr + 13):
-            for c in range(tc - 12, tc + 13):
+        for r in range(tr - 14, tr + 15):
+            for c in range(tc - 14, tc + 15):
                 if fits(c, r, w, d, m.BUILDING):
                     k = (c + w / 2 - tc) ** 2 + (r + d / 2 - tr) ** 2
+                    # an institution fronts a street or a plaza: nothing is built before its door
+                    if r + d >= R or any(grid[r + d][x] == m.BUILDING for x in range(c, c + w)):
+                        k += 10000
                     if best is None or k < best[0]:
                         best = (k, c, r)
         if best:
             extra = {"scale": scale} if scale != 1.0 else {}
             put(sprite, best[1], best[2], w, d, landmark=name, **extra)
-            for y in range(max(0, best[2] - 1), min(R, best[2] + d + 2)):      # room round it
-                for x in range(max(0, best[1] - 1), min(C, best[1] + w + 1)):
+            for y in range(max(0, best[2] - 2), min(R, best[2] + d + 3)):      # room round it: its art is wider than its ground
+                for x in range(max(0, best[1] - 2), min(C, best[1] + w + 3)):
                     used[y][x] = True
 
     # 2. every block: rows of houses from the camera's street to the back
@@ -111,16 +116,18 @@ def place(m, cfg: dict, sprites: dict) -> List[dict]:
                 continue
             r, row = rmax, 0
             while r >= rmin:
-                c, deepest = cmin, 0
+                c, deepest, last = cmin, 0, None
                 while c <= cmax:
                     done = False
                     if row == 0 or (_h("skip", c, r) % 100) >= back_skip * 100:
                         for attempt in range(4):
                             name = _pick(opts, c, r, attempt)
+                            if name == last:                 # never the same house twice running
+                                continue
                             w, d = size(name)
                             if fits(c, r - d + 1, w, d, m.BUILDING):
                                 put(name, c, r - d + 1, w, d)
-                                deepest = max(deepest, d)
+                                deepest, last = max(deepest, d), name
                                 c += w + (0 if (_h("join", c, r) % 100) < join * 100 else 1)
                                 done = True
                                 break
@@ -133,7 +140,7 @@ def place(m, cfg: dict, sprites: dict) -> List[dict]:
                     r -= 1
             if patio:                                        # something growing in the patios
                 for c, r in tiles:
-                    if not used[r][c] and (_h("patio", c, r) % 1000) < patio_share * 1000:
+                    if not used[r][c] and not (r > 0 and used[r - 1][c]) and (_h("patio", c, r) % 1000) < patio_share * 1000:   # never right before a door
                         name = _pick(patio, "p", c, r)
                         w, d = size(name)
                         if fits(c, r, w, d, m.BUILDING):

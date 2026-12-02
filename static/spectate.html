@@ -289,6 +289,7 @@ const GROUND = { 0: '#2f93a6', 1: '#b9a988', 2: '#9a7f55', 3: '#8b8b85', 4: '#c9
 let LITE = false;                 // set while a far-away piece of ground is drawn: flat colours, no detail
 
 /* A plan map carries its own sea: paler in the shallows, darker out to the edge of the map. */
+const DIRS8 = [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
 let shore = null;                 // per tile: steps from the nearest land, up to DEEP (255 = open sea)
 const SHALLOW = 6, DEEP = 46, HAZE = 8, SEA_SHOAL = [92, 180, 182];
 function buildShore() {
@@ -299,7 +300,7 @@ function buildShore() {
     const next = [];
     for (const i of q) {
       const c = i % COLS, r = (i / COLS) | 0;
-      for (const [dc, dr] of DIRS4) {
+      for (const [dc, dr] of (d % 2 ? DIRS4 : DIRS8)) {         // by turns 4 and 8 ways: the bands come out round, not diamond-shaped
         const cc = c + dc, rr = r + dr, n = rr * COLS + cc;
         if (cc < 0 || rr < 0 || cc >= COLS || rr >= ROWS || shore[n] !== 255) continue;
         shore[n] = d; next.push(n);
@@ -310,9 +311,10 @@ function buildShore() {
 }
 function seaColour(c, r) {
   // pale on the strand, then the bay's blue, then darkening to the open sea's colour well away from any land
-  const d = shore[r * COLS + c], near = d > SHALLOW ? 0 : 1 - (d - 1) / SHALLOW;
+  const d0 = shore[r * COLS + c], near = d0 > SHALLOW ? 0 : 1 - (d0 - 1) / SHALLOW;
+  const d = d0 <= SHALLOW ? d0 : Math.min(255, Math.max(SHALLOW + 1, (d0 === 255 ? DEEP + 8 : d0) + (smooth(c / 2, r / 2, 11) - 0.5) * 30));   // the deep water begins on a wandering line
   const edge = Math.min(c, r, COLS - 1 - c, ROWS - 1 - r);     // and into the same haze as the land at the edge of the plan
-  const far = Math.max(d === 255 ? 1 : d <= SHALLOW ? 0 : (d - SHALLOW) / (DEEP - SHALLOW), edge < HAZE ? 1 - edge / HAZE : 0);
+  const far = Math.max(d <= SHALLOW ? 0 : Math.min(1, (d - SHALLOW) / (DEEP - SHALLOW)), edge < HAZE ? 1 - edge / HAZE : 0);
   const k = 1 + (rnd(c, r) - 0.5) * 0.08 * (1 - far);
   return 'rgb(' + SEA_NEAR.map((v, i) => Math.round(((v + (SEA_SHOAL[i] - v) * near * 0.8) * (1 - far) + SEA_FAR[i] * far) * k)).join(',') + ')';
 }
@@ -569,7 +571,7 @@ function groundTile(g, c, r) {
     if (!MAP.wall_art) drawWall(g, c, r, t === T.FORT ? WALL_H * 1.5 : 0);   // with wall art the wall is a sprite, placed like a building
   } else {
     drawTile(g, c, r, t);
-    if (t === T.WATER && (!PLAN || (rnd(c, r, 6) < 0.3 && shore[r * COLS + c] < DEEP * 0.6))) ripple(c, r);   // waves glint near land, not on the open sea
+    if (t === T.WATER && (!PLAN || (rnd(c, r, 6) < 0.3 && shore[r * COLS + c] + (smooth(c / 2, r / 2, 11) - 0.5) * 30 < DEEP * 0.6))) ripple(c, r);   // waves glint near land, not on the open sea
   }
 }
 function makeChunk(i, j, L) {

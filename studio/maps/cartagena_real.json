@@ -755,5 +755,6 @@
     8,
     22
   ],
-  "edge_sea_note": "Land that would run off the plan ends in a coast: within 8 to 22 tiles of the edge it is sea (real_map.py). The mainland really goes on; a cut edge reads worse than an invented shore."
+  "edge_sea_note": "Land that would run off the plan ends in a coast: within 8 to 22 tiles of the edge it is sea (real_map.py). The mainland really goes on; a cut edge reads worse than an invented shore.",
+  "min_block": 80
 }

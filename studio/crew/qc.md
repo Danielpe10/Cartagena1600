@@ -77,6 +77,11 @@ A1-A6, C2-C3, D and E3 are N/A. Judge the ground (B), the shapes of wall, fort a
 and the interface (F, G). Two more things fail B5 there: land cut off straight where the plan ends (it must end in
 a coast), and a sea that does not reach the open-sea colour before the edge of the drawn world.
 
+## A plan map with its houses
+Dense blocks are meant: houses share walls, and back rows show mostly as roofs. A1 fails there only where a
+building is cut through by another or a pile cannot be read. Check every institution by name: its door gives on
+a street or plaza, nothing is built against it, and the main church is plainly the largest on its square.
+
 ## Report format
 ```
 A1 PASS

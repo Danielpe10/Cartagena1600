@@ -5,7 +5,7 @@
  "crowd": 320,
  "lots_plan": {
   "about": "Stage 4 of the build (studio/README.md): the blocks built with the sprites we already have (plan_lots.py). Each block: a row of houses wall to wall on the camera's street, patios, further rows behind. 'join' is the chance two neighbours share a wall; 'back_skip' the chance a back-row plot is left as yard; a pair is [sprite, weight]. Landmarks: plan name -> [sprite, scale]; the churches all wear the cathedral until stage 5 gives them their own art.",
-  "row_gap": 2,
+  "row_gap": 3,
   "join": 0.75,
   "back_skip": 0.22,
   "zone_sprites": {
@@ -122,11 +122,11 @@
     ],
     [
      "casa_tienda",
-     3
+     4
     ],
     [
      "bohio",
-     3
+     2
     ],
     [
      "taller",
@@ -141,16 +141,16 @@
      1
     ],
     [
-     "choza",
-     2
-    ],
-    [
      "casa_alta",
-     1
+     2
     ],
     [
      "ahumadero",
      1
+    ],
+    [
+     "casa_esquina",
+     2
     ]
    ]
   },
@@ -170,17 +170,29 @@
    [
     "ceiba",
     1
+   ],
+   [
+    "choza",
+    1
    ]
   ],
-  "patio_share": 0.035,
+  "patio_share": 0.025,
   "landmarks": {
    "Catedral": [
     "catedral",
-    1.4
+    1.6,
+    [
+     72,
+     209
+    ]
    ],
    "palace": [
     "palacio_gobernador",
-    1.0
+    1.0,
+    [
+     58,
+     209
+    ]
    ],
    "Palacio de la Inquisicion": [
     "palacio",

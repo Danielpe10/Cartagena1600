@@ -429,3 +429,23 @@ top of the screen), G4 (two faded numbers close together), G5 (one sentence from
   position only from level 1; 2,700 sprites and 330 people would otherwise be sorted against each other every frame.
 - **Rule learned:** something that crosses the grid at a slant (a bridge, later the wall) is drawn as one piece along
   its own line, never tile by tile.
+
+### 2026-12-02 — eighth QA review: the real map with houses (verdict: SHIP WITH FIXES)
+Failed: A1/A2 (houses cut into every church; the governor's palace jammed behind the cathedral; piles of three in
+the warehouse blocks), A3 (single houses on scraps of block in the paving), D1/D2 (the cathedral did not face the
+square and was no bigger than a parish church; vacant lots inside the Plaza Mayor), B6 (the pale water round the
+land had straight, diamond-shaped edges), plus small ones: a palm before a door, the same house several times
+running, huts stuck to houses in Getsemani. Far views had no holes and no missing buildings.
+- Fixed: an institution stands where its front is on a street or plaza and keeps two tiles clear all round; the
+  cathedral (now 1.6) and the governor's palace have their own spots on the north side of the Plaza Mayor, both
+  facing it; blocks under 80 tiles or under 5 wide become paving (`min_block` in the plan); rows are three tiles
+  apart; never the same house twice running; no patio tree right before a door; huts are patio items, not row
+  houses; the sea's depth bands are grown by turns 4 and 8 ways and bent by noise.
+- **Not re-reviewed:** these fixes were checked by the director only.
+- Open: building sprites look soft at middle zooms next to the crisp ground (A5, also on the standard map); a
+  bubble in the widest views points at its own name tag (G3); a person behind a tower reads as on it (E2);
+  money numbers over buildings (G4); the city is an even orange speckle from far off until the wall, the fort
+  and distinct churches exist (stage 5).
+- **Rules learned:** an institution's ground is kept clear well beyond its footprint, because its art is wider
+  and taller than the tiles it stands on, and its door always gives on a street or plaza. Distance bands grown
+  four ways come out as diamonds: alternate with eight ways and bend them with noise.

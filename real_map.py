@@ -82,6 +82,7 @@ class PlanMap:
         flat = [GARDEN if t == _PLAN_GARDEN else t for t in built["tiles"]]
         self.grid = [flat[r * C:(r + 1) * C] for r in range(R)]
         self._edge_sea(plan.get("edge_sea"))
+        self._pave_scraps(int(plan.get("min_block", 0)))
         ox, oy = plan["offset"]
         roles = plan.get("roles") or {}
         towns = [plan[k] for k in ("city", "getsemani") if k in plan]
@@ -180,6 +181,33 @@ class PlanMap:
                     cc, rr = c + i, r + j
                     if 0 <= cc < C and 0 <= rr < R and g[rr][cc] in (GRASS, HILL):
                         g[rr][cc] = BEACH
+
+    def _pave_scraps(self, least: int) -> None:
+        """Where plazas and main streets cut the grid they leave scraps of block: too small or too thin to
+        build on, they read as vacant lots in the paving.  They become street."""
+        if not least:
+            return
+        C, R, g = self.MAP_COLS, self.MAP_ROWS, self.grid
+        seen = [[False] * C for _ in range(R)]
+        for r0 in range(R):
+            for c0 in range(C):
+                if g[r0][c0] != self.BUILDING or seen[r0][c0]:
+                    continue
+                tiles, q = [], deque([(c0, r0)])
+                seen[r0][c0] = True
+                while q:
+                    c, r = q.popleft()
+                    tiles.append((c, r))
+                    for dc, dr in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                        x, y = c + dc, r + dr
+                        if 0 <= x < C and 0 <= y < R and g[y][x] == self.BUILDING and not seen[y][x]:
+                            seen[y][x] = True
+                            q.append((x, y))
+                wide = max(t[0] for t in tiles) - min(t[0] for t in tiles) + 1
+                deep = max(t[1] for t in tiles) - min(t[1] for t in tiles) + 1
+                if len(tiles) < least or min(wide, deep) < 5:
+                    for c, r in tiles:
+                        g[r][c] = self.STREET
 
     def _walkable_near(self, p: Coord) -> Coord:
         c0, r0 = p
