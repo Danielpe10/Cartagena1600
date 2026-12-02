@@ -456,11 +456,6 @@
       "what": "the old arcaded house: the cabildo and notaries, west side"
     },
     {
-      "sprite": "escritorio",
-      "c": 31,
-      "r": 26
-    },
-    {
       "sprite": "casona",
       "c": 30,
       "r": 27.5
@@ -552,8 +547,8 @@
   "outside": {
     "pad": 30,
     "land": {
-      "north": 3,
-      "west": 3,
+      "north": 6,
+      "west": 5,
       "south": 22,
       "east": 16
     },

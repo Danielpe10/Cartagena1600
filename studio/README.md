@@ -366,3 +366,18 @@ Rules for this build (the studio's, applied):
 
 Stage 2 so far: the ground is drawn in pieces (`makeChunk` in `static/spectate.html`): 2048-px pieces, two made per
 frame, forty kept. Checked on the standard map by the director (no errors, same picture); reviewer running.
+
+### 2026-12-02 — fifth QA review (fourteen views; verdict: SHIP WITH FIXES)
+**B6 passed**: the ground in pieces shows no missing piece and no seam, by eye and by a pixel scan. E3 passed.
+Back views seen and read correctly for two of the four characters; the other two were facing the camera in every view.
+Failed: A1 (the notaries' house across the cabildo's front, west of the plaza), A3 (huts outside the wall ringed by
+crop rows), B5 (sea texture stopping on a straight line at the end of the drawn world; north and west shores a
+strip of one width), E2 (people on the hidden walk under the wall where the bay reaches it), G3 (a caption at the
+top of the screen), G4 (two faded numbers close together), G5 (one sentence from two speakers).
+- Fixed: notaries' house removed; no crops within four tiles of a farmstead outside, no tree within three; the
+  sea's texture fades before the world's edge; a second, longer noise bends every shore, and the north and west
+  land is wider; nobody walks the wall's inner walk where water touches it; a caption is always at the foot.
+- Not fixed: G4 (the two numbers did not touch). G5 could not be re-checked: the review ran on the cloud copy's
+  older brain; the fix is in the laptop's `cerebro_cartagena.py`, which the other session is also changing.
+- Open: the south road still ends square on the beach; the plaza's north buildings back straight onto the fields.
+- Stage 2 of the map build: the ground-in-pieces half has passed its gate. The choice of map at start is not built.

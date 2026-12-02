@@ -196,6 +196,15 @@ async function boot() {
   WORLD_H = (COLS + ROWS + 4 * PAD) * HH + TOP + 40;
   walk = new Uint8Array(COLS * ROWS);
   for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) walk[r * COLS + c] = WALKABLE.has(tileAt(c, r)) ? 1 : 0;
+  // the walk just inside the wall is hidden under the wall's art where the bay comes up to it: nobody walks there
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+    const sc = (c / VS) | 0, sr = (r / VS) | 0;
+    if (!walk[r * COLS + c] || MAP.tiles[sr * SIM_COLS + sc] !== T.WALL) continue;
+    for (let j = -2; j <= 2 && walk[r * COLS + c]; j++) for (let i = -2; i <= 2; i++) {
+      const cc = c + i, rr = r + j;
+      if (cc >= 0 && rr >= 0 && cc < COLS && rr < ROWS && tileAt(cc, rr) === T.WATER) { walk[r * COLS + c] = 0; break; }
+    }
+  }
 
   setupGround();
   buildPlaced();
@@ -334,11 +343,22 @@ function smooth(c, r, k) {                                    // soft noise, so 
   return (a * (1 - fx) + b * fx) * (1 - fy) + (d * (1 - fx) + e * fx) * fy;
 }
 let roadCols = null;
+function nearThing(c, r, k) {                                  // within k tiles of a farm or hut placed outside (world.json 'outside.things')
+  for (const s of OUT.things || []) {
+    const sp = sprites[s.sprite]; if (!sp) continue;
+    const tc = Math.round(s.c * VS), tr = Math.round(s.r * VS);
+    if (c >= tc - k && c < tc + sp.footprint[0] + k && r >= tr - k && r < tr + sp.footprint[1] + k) return true;
+  }
+  return false;
+}
 function outer(c, r) {                                        // -> [kind, how far out to sea 0..1]
   const L = OUT.land, w = Math.max(0, -c), e = Math.max(0, c - COLS + 1), n = Math.max(0, -r), s = Math.max(0, r - ROWS + 1);
   for (const m of MAP.sea || []) if (m.c === 0 && c < 0 && c >= -L.west - 2 && r >= m.r * VS && r < (m.r + m.h) * VS) return ['sea', 0];   // the harbour mouth, cut through the beach
-  const d = Math.hypot(w / L.west, e / L.east, n / L.north, s / L.south) + (smooth(c, r, 3) - 0.5) * 0.36;
-  if (d >= 1) return ['sea', Math.min(1, (d - 1) / 1.6)];
+  // two sizes of noise: small bends, and long ones so no shore keeps one width along the wall
+  const d = Math.hypot(w / L.west, e / L.east, n / L.north, s / L.south) + (smooth(c, r, 3) - 0.5) * 0.36 + (smooth(c / 3, r / 3, 5) - 0.5) * 0.9;
+  const edge = Math.min(c + PAD, r + PAD, COLS + PAD - 1 - c, ROWS + PAD - 1 - r);     // tiles to the end of the drawn world
+  if (d >= 1) return ['sea', Math.max(Math.min(1, (d - 1) / 1.6), 1 - edge / 8)];      // the texture fades out before that end
+  if (nearThing(c, r, 4)) return [d > 0.8 ? 'beach' : 'grass', 0];                     // a farmstead stands on open ground
   if (roadCols && s > 0 && c >= roadCols[0] && c <= roadCols[1]) return ['road', 0];
   if (d > 0.8 || w > 0 || n > 0) return ['beach', 0];
   if (s > 2 && d < 0.7 && smooth(c, r, 7) > 0.6) return ['field', 0];
@@ -469,6 +489,7 @@ function buildOutside() {                                     // ships at sea, f
   for (let r = -PAD; r < ROWS + PAD; r++) for (let c = -PAD; c < COLS + PAD; c++) {
     if (c >= -1 && r >= -1 && c <= COLS && r <= ROWS) continue;
     const kind = outer(c, r)[0], dice = rnd(c, r, 11);
+    if (nearThing(c, r, 3)) continue;                           // no tree in front of a farmhouse
     if ((kind === 'grass' || kind === 'beach') && dice < (OUT.palms || 0)) add('palma', c, r);
     else if (kind === 'grass' && dice > 0.992) add('ceiba', c, r);
     else if (kind === 'mangrove' && dice < 0.10) add('arbusto', c, r);
@@ -883,8 +904,7 @@ function updateBubble(t, fa) {
       const far = x < 0 || x > wrap.clientWidth || y > wrap.clientHeight || y < bubbleEl.offsetHeight + 4;
       bubbleEl.classList.toggle('far', far);                 // speaker not in view: a caption at the foot of the picture, no pointer
       bubbleEl.style.left = (far ? wrap.clientWidth / 2 : Math.max(half + 4, Math.min(wrap.clientWidth - half - 4, x))) + 'px';
-      const low = far && x > 0 && x < wrap.clientWidth && y > wrap.clientHeight * 0.55;   // speaker stands at the foot: caption goes to the top
-      bubbleEl.style.top = (far ? (low ? bubbleEl.offsetHeight + 56 : wrap.clientHeight - 14) : y) + 'px';
+      bubbleEl.style.top = (far ? wrap.clientHeight - 14 : y) + 'px';
     }
   }
   if (!tagEl) { tagEl = document.createElement('div'); tagEl.className = 'tag'; overlay.appendChild(tagEl); }
