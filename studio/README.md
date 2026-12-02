@@ -571,3 +571,15 @@ sides still reading as a road, no visible quay edge, one prop five times.
 - **Rules learned:** the ground layer is painted back to front, so anything that hangs below a tile's edge belongs
   to the tile in front. "No path" must never fall back to a straight line.
 - Twelfth review running on both maps (22 + 14 views) before this goes to Daniel.
+
+### 2026-12-02 — twelfth QA review, both maps (real map: SHIP WITH FIXES; standard map: SHIP)
+- Real map, fixed: nothing on the parapet; the wall stops at the gatehouses (three of four gates); quay edge;
+  anchors gone; nobody on water, wall or mangrove in any view where people can be made out.
+- Real map, open: (1) the sides of the wall that run toward the camera show almost no face and read as a paved
+  ramp (San Diego east side, Media Luna, Getsemani west side); (2) at the Media Luna gate the wall's walk starts at
+  the doorway and the causeway meets the tower, not the door; (3) a stray orange fragment on the ground by the
+  fort; (4) three identical cranes, each boom in a pile of goods; (5) gate doors drawn shut while people pass;
+  two pale mounds behind the causeway rail; people standing in the garden rows.
+- Standard map: no regression from the redraws. Two scale outliers to fix when convenient: the orange one-storey
+  house with the blue door is too big, the plank shed outside the wall too small.
+- Shown to Daniel after this review.
