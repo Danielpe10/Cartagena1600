@@ -488,6 +488,8 @@ def cmd_polish():
         bg = np.median(edge, axis=0)
         # backdrop: close to the border colour AND in the pink family (strong red and blue, almost no green)
         is_bg = (np.abs(a - bg).sum(axis=2) < 110) & (a[..., 1] < 70) & (a[..., 0] > 120) & (a[..., 2] > 70)
+        # ... and a shadow the other tool cast on the backdrop: the same pink, darker (red and blue alike, hardly any green)
+        is_bg |= (a[..., 1] * 2.5 < np.minimum(a[..., 0], a[..., 2])) & (np.abs(a[..., 0] - a[..., 2]) < 60) & (a[..., 0] > 80)
         if not (bg[1] < 70 and bg[0] > 120 and bg[2] > 70):
             report.append("REDO  {:<14} backdrop is not pink/magenta (border colour {})".format(cid, [int(v) for v in bg]))
             continue
