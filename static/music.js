@@ -155,35 +155,51 @@
   }
 
   let ctx = null, master = null, player = null, timer = null, muted = false, volume = 0.7;
-  // A recorded track, if there is one: put an MP3 at static/music/town.mp3 and it plays instead of the code band,
+  // A recorded track, if there is one: put MP3s at static/music/town.mp3, town2.mp3 ... town6.mp3 and they play instead of the code band,
   // looped with a crossfade.  The code band then only adds the drum fill for news.  Night closes a filter over it.
-  const TRACK_URL = '/static/music/town.mp3', XFADE = 2.0;
-  let track = null, trackLP = null, trackBus = null;
+  const TRACK_URLS = ['town', 'town2', 'town3', 'town4', 'town5', 'town6'].map(n => '/static/music/' + n + '.mp3'), XFADE = 2.0;
+  let track = null, trackLP = null, trackBus = null, trackCount = 0;
 
-  function seamless(buf) {                                        // fold the tail into the head so the loop has no seam
-    const x = Math.floor(XFADE * buf.sampleRate), m = buf.length - x;
-    const out = ctx.createBuffer(buf.numberOfChannels, m, buf.sampleRate);
-    for (let ch = 0; ch < buf.numberOfChannels; ch++) {
-      const src = buf.getChannelData(ch), dst = out.getChannelData(ch);
-      dst.set(src.subarray(0, m));
-      for (let i = 0; i < x; i++) { const k = i / x; dst[i] = src[i] * k + src[m + i] * (1 - k); }
+  // Several clips become ONE long loop: each clip twice, cross-faded into the next, the last into the first.
+  // Built once, then played by a single looping source, so nothing depends on timers.
+  function weave(bufs) {
+    const sr = ctx.sampleRate, x = Math.floor(XFADE * sr), order = [];
+    for (const b of bufs) { order.push(b); if (bufs.length > 1) order.push(b); }
+    const total = order.reduce((n, b) => n + b.length - x, 0);
+    const out = ctx.createBuffer(2, total, sr);
+    for (let ch = 0; ch < 2; ch++) {
+      const dst = out.getChannelData(ch);
+      let at = 0;
+      for (const b of order) {
+        const src = b.getChannelData(Math.min(ch, b.numberOfChannels - 1)), n = b.length;
+        for (let i = 0; i < n; i++) {
+          const k = i < x ? i / x : i >= n - x ? (n - i) / x : 1;      // fade in over the first x, out over the last x
+          dst[(at + i) % total] += src[i] * k;
+        }
+        at += n - x;
+      }
     }
     return out;
   }
   async function loadTrack() {
     try {
-      const r = await fetch(TRACK_URL, { cache: 'no-store' });
-      if (!r.ok) return;
-      const buf = await ctx.decodeAudioData(await r.arrayBuffer());
-      if (buf.duration < XFADE * 3) return;                       // too short to loop
+      const bufs = [];
+      for (const url of TRACK_URLS) {                             // town.mp3, town2.mp3 ... whichever exist
+        const r = await fetch(url, { cache: 'no-store' });
+        if (!r.ok) continue;
+        const b = await ctx.decodeAudioData(await r.arrayBuffer());
+        if (b.duration >= XFADE * 3) bufs.push(b);
+      }
+      if (!bufs.length) return;
       trackLP = ctx.createBiquadFilter(); trackLP.type = 'lowpass'; trackLP.frequency.value = 18000;
       trackBus = ctx.createGain(); trackBus.gain.value = 0.9;
       trackLP.connect(trackBus); trackBus.connect(master);
       // ONE looping source, timed by the audio clock itself.  (The first version started each pass from a
       // timer; a browser tab left in the background has its timers held back, and on catching up it started
       // many passes at once, on top of each other.)
-      track = ctx.createBufferSource(); track.buffer = seamless(buf); track.loop = true;
+      track = ctx.createBufferSource(); track.buffer = weave(bufs); track.loop = true;
       track.connect(trackLP); track.start();
+      trackCount = bufs.length;
       player.mood.fillsOnly = true;
     } catch (e) { /* no track: the code band plays */ }
   }
@@ -216,6 +232,7 @@
       }
     },
     source() { return track ? 'track' : 'code'; },
+    tracks() { return trackCount; },
     fill() { if (player) player.fill(); },
     state() { return !ctx ? 'off' : muted ? 'muted' : ctx.state === 'running' ? 'on' : 'waiting'; },
     async render(seconds, night) {                                // the same band, rendered without speakers

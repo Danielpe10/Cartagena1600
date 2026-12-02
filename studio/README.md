@@ -270,3 +270,8 @@ palace's 1785 flag), G2 (import lines read like log entries), G5 (one line from 
   Rule: nothing that must keep time is driven by a timer; and anything meant to run for hours is tested for hours,
   or said not to be.
 - Not tested for hours. `town.mp3` is 16.6 s, about 113 bpm: a 14.6 s loop.
+- 2026-12-02: rotation. `music.js` loads whichever of `static/music/town.mp3`, `town2.mp3` ... `town6.mp3` exist and
+  weaves them into one long loop (each clip twice, cross-faded, last into first), still one looping source.
+  Three more clips generated with the first as reference audio (300 credits): tasks c19bdb99 (livelier),
+  a660c659 (calmer), 100c70a9 (festive, flute). Not heard by Claude. SJinn spend 5,200 credits (~$3.12).
+  The MP3s are not in git (`static/music/` is untracked): they are Daniel's downloads.
