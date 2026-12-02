@@ -622,3 +622,17 @@ sides still reading as a road, no visible quay edge, one prop five times.
 - **Rule learned:** four passes on looks did not fix a fault of geometry. When a review fails the same item twice,
   stop tuning and change the approach.
 - Told Daniel plainly; build on the laptop is this one, not passed.
+
+### 2026-12-02 — the wall passes (sixteenth to eighteenth QA reviews; last verdict: SHOW)
+- **Daniel chose to bend the plan.** Three stretches pointed straight at the camera and could only show their tops.
+  Their corners moved so every stretch stands about twenty degrees or more off the camera's line: San Pedro Martir
+  to [92,30], San Jose to [272,109], a new corner at [150,222] where El Reducto stands; the Media Luna gate to
+  [202,78] with its causeway. Noted in the plan (`wall_note`): the outline is off the real plan by that much there.
+- Merlons are spaced evenly on the screen whichever way a wall runs.
+- At a gate the wall is no longer cut: it runs on under the gatehouse art, upright there, and its sloped foot grows
+  back over a tile and a half either side. Cut ends had shown as wedges, stubs and gaps.
+- Review 16: do not show (road-like runs, cube parapet, wedges, Media Luna). 17: runs and parapet fixed; do not
+  show, narrowly, for the gate joins. 18: **SHOW**; no regression; every stretch shows a stone face.
+- Open, closest view only: quay-side gate doors sit on a band of wall with the left tower's foot above ground; a
+  sheer cut in the foot left of each quay gate; faint merlons through the bridge end at the Getsemani gate.
+- **Rule learned:** a piece that meets art is not cut to fit the art; it runs under it and the art covers the join.

@@ -385,24 +385,22 @@ function drawWalls(g, box) {
   const fill = (pts, col) => { g.fillStyle = col; g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.closePath(); g.fill(); };
   const off = pts => box && (Math.max(...pts.map(p => p[0])) < box[0] || Math.min(...pts.map(p => p[0])) > box[2] || Math.max(...pts.map(p => p[1])) < box[1] || Math.min(...pts.map(p => p[1])) > box[3]);
   const mix = (a, b, u) => [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u];
-  const COURSE = 9, GATE_HALF = 1.2;      // the wall runs in under the gatehouse art, which hides its ends
+  const COURSE = 9, GATE_HALF = 2.3, GATE_FLARE = 1.6;      // the wall runs in under the gatehouse art, which hides its ends
   for (const poly of MAP.walls || []) {
     const { outer, inner, norm } = wallRing(poly), n = poly.length, runs = [];
     for (let i = 0; i < n; i++) {                              // each side of the town, in the stretches between its gates
       const j = (i + 1) % n, a = poly[i], b = poly[j], len = Math.hypot(b[0] - a[0], b[1] - a[1]);
-      let cuts = [];
+      // At a gate the wall is not cut: it runs on under the gatehouse art, upright there (no sloped foot), and the
+      // slope grows back over a tile and a half either side.  A cut end showed as a wedge or a stub beside the tower.
+      const marks = [0, 1], gates = [];
       for (const gt of MAP.gates || []) {
         const t = ((gt[0] - a[0]) * (b[0] - a[0]) + (gt[1] - a[1]) * (b[1] - a[1])) / (len * len);
         const d = Math.abs((b[0] - a[0]) * (gt[1] - a[1]) - (b[1] - a[1]) * (gt[0] - a[0])) / len;
-        if (t > -0.05 && t < 1.05 && d < 4) cuts.push([t - GATE_HALF / len, t + GATE_HALF / len]);
+        if (t > -0.1 && t < 1.1 && d < 4) { gates.push(t); for (const k of [-GATE_HALF - GATE_FLARE, -GATE_HALF, GATE_HALF, GATE_HALF + GATE_FLARE]) { const u = t + k / len; if (u > 0 && u < 1) marks.push(u); } }
       }
-      cuts.sort((u, v) => u[0] - v[0]);
-      let u = 0;
-      for (const [c0, c1] of cuts.concat([[1, 1]])) {
-        if (c0 > u + 0.001) runs.push({ i, j, u0: u, u1: Math.min(1, c0), len });
-        u = Math.max(u, c1);
-        if (u >= 1) break;
-      }
+      const slope = u => Math.min(1, ...gates.map(t => Math.max(0, (Math.abs(u - t) * len - GATE_HALF) / GATE_FLARE)));
+      marks.sort((x, y) => x - y);
+      for (let k = 0; k + 1 < marks.length; k++) if (marks[k + 1] - marks[k] > 1e-4) runs.push({ i, j, u0: marks[k], u1: marks[k + 1], len, k0: slope(marks[k]), k1: slope(marks[k + 1]) });
     }
     for (const r of runs) {
       r.oa = mix(outer[r.i], outer[r.j], r.u0); r.ob = mix(outer[r.i], outer[r.j], r.u1);
@@ -440,12 +438,12 @@ function drawWalls(g, box) {
       const nv = norm[r.i], push = (p, k) => [p[0] + nv[0] * k, p[1] + nv[1] * k];
       for (const [a, b, k, shows, lit] of [[r.oa, r.ob, WALL_BATTER, r.seen > -0.45, nv[0] - nv[1] < 0], [r.ia, r.ib, -WALL_BATTER * 0.6, r.seen < 0.45, nv[0] - nv[1] > 0]]) {
         if (!shows) continue;
-        const a0 = push(a, k), b0 = push(b, k);
+        const a0 = push(a, k * r.k0), b0 = push(b, k * r.k1);
         face(a, b, lit, 0, WALL_UP, r.i, false, a0, b0);
         if (!LITE) { const q0 = P(a0, 0), q1 = P(b0, 0); if (!off([q0, q1])) fill([q0, q1, [q1[0], q1[1] - 7], [q0[0], q0[1] - 7]], 'rgba(40,30,20,.20)'); }
       }
       // a cut end (at a gate) is the wall's own section: sloped both sides, square across
-      for (const [o, i2, cut] of [[r.oa, r.ia, r.u0 > 0.001], [r.ob, r.ib, r.u1 < 0.999]]) if (cut) face(o, i2, false, 0, WALL_UP, r.i + 7, false, push(o, WALL_BATTER), push(i2, -WALL_BATTER * 0.6));
+      // (a cut end at a gate is not drawn: the gatehouse art stands over it, and its face showed as a dark wedge at the tower's foot)
     }
     for (const r of runs) {                                    // 2. the walk on top, paved
       const q = [P(r.oa, WALL_UP), P(r.ob, WALL_UP), P(r.ib, WALL_UP), P(r.ia, WALL_UP)];
@@ -471,7 +469,8 @@ function drawWalls(g, box) {
       g.strokeStyle = STONE.cap; g.lineWidth = 2; g.beginPath(); g.moveTo(q[3][0], q[3][1]); g.lineTo(q[2][0], q[2][1]); g.stroke();
       g.strokeStyle = STONE.dark; g.lineWidth = 1; g.beginPath(); g.moveTo(q[0][0], q[0][1]); g.lineTo(q[1][0], q[1][1]); g.stroke();
       const len = Math.hypot(e.b[0] - e.a[0], e.b[1] - e.a[1]);
-      for (let s = 0.3; s < len - 0.2; s += 0.62) {   // closer on the outside, where the guns are                  // merlons: stone blocks standing close together
+      const qa = P(e.a, 0), qb = P(e.b, 0), gap = 0.62 * Math.min(1, 34 / (Math.hypot(qb[0] - qa[0], qb[1] - qa[1]) / len));   // evenly close on the screen, whichever way the wall runs
+      for (let s = 0.3; s < len - 0.2; s += gap) {   // closer on the outside, where the guns are                  // merlons: stone blocks standing close together
         const [x, y] = P(mix(e.a, e.b, s / len), WALL_UP + up);
         g.fillStyle = STONE.dark; g.fillRect(x - 8, y - 14, 16, 15);
         g.fillStyle = STONE.lit; g.fillRect(x - 7, y - 13, 9, 13);

@@ -44,8 +44,8 @@
         6
       ],
       [
-        88,
-        43
+        92,
+        30
       ],
       [
         109,
@@ -82,8 +82,8 @@
         6
       ],
       "San Pedro Martir": [
-        88,
-        43
+        92,
+        30
       ],
       "San Ignacio": [
         130,
@@ -266,8 +266,8 @@
         79
       ],
       [
-        260,
-        134
+        272,
+        109
       ],
       [
         293,
@@ -276,20 +276,24 @@
       [
         171,
         229
+      ],
+      [
+        150,
+        222
       ]
     ],
     "bastions": {
       "El Reducto": [
-        152,
-        206
+        150,
+        222
       ],
       "Chambacu": [
         168,
         73
       ],
       "San Jose": [
-        260,
-        134
+        272,
+        109
       ],
       "Santa Isabel": [
         293,
@@ -357,7 +361,7 @@
         190
       ],
       "Media Luna": [
-        208,
+        202,
         78
       ]
     },
@@ -398,7 +402,7 @@
     {
       "name": "Calzada de la Media Luna",
       "from": [
-        208,
+        202,
         75
       ],
       "to": [
@@ -788,5 +792,6 @@
       "width": 7
     }
   ],
-  "quays_note": "A quay is a paved strip outside the wall on the bay side (+c): for each row in 'rows' it runs 'width' tiles out from the outermost wall tile found between the columns 'near_c'. The Aduana's wharf on the Bahia de las Animas is where the fleets were unloaded. It starts south of the bridge, where the channel to Getsemani opens into the bay: further north a pier would reach the other wall."
+  "quays_note": "A quay is a paved strip outside the wall on the bay side (+c): for each row in 'rows' it runs 'width' tiles out from the outermost wall tile found between the columns 'near_c'. The Aduana's wharf on the Bahia de las Animas is where the fleets were unloaded. It starts south of the bridge, where the channel to Getsemani opens into the bay: further north a pier would reach the other wall.",
+  "wall_note": "2026-12-02: three stretches of wall pointed straight at the camera (San Diego's east side, Getsemani's east side, Getsemani's west side by the bridge) and could only show their tops. Their corners were moved so that every stretch stands at least about twenty degrees off the camera's line: San Pedro Martir to [92,30], San Jose to [272,109], and a new corner at [150,222] where El Reducto now stands. The outline is off the real plan by that much in those places."
 }
