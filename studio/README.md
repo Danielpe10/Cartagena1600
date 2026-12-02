@@ -284,3 +284,4 @@ palace's 1785 flag), G2 (import lines read like log entries), G5 (one line from 
   made the sound dip and wobble every turn.
 - 2026-12-02: hand-off bug, second kind: a BINARY file sent to the laptop arrived changed (each MP3 5,802 bytes larger, different checksum). Rule: after sending any binary file, compare its md5 on both sides; if it differs, send it as base64 text and decode it there.
 - 2026-12-02: Daniel's correction: `town4.mp3` is the night tune 12% faster, not the SJinn clip faster. Rotation: SJinn clip, SJinn clip slower, night tune, night tune faster.
+- 2026-12-02: Daniel approved the four-file rotation. The MP3s are now in git.

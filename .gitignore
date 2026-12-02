@@ -6,3 +6,5 @@ logs/
 *.docx.tmp
 art_raw/
 qa_out/
+scriptoutputs/
+static/music/_to_delete/
