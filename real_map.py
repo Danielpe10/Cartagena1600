@@ -26,7 +26,7 @@ import city_map as _std
 _ROOT = os.path.dirname(os.path.abspath(__file__))
 _MAPS = os.path.join(_ROOT, "studio", "maps")
 
-BEACH, GRASS, MANGROVE, BRIDGE, FORT, HILL, GATE, AVENUE, GARDEN = 8, 9, 10, 11, 12, 13, 14, 15, 16
+BEACH, GRASS, MANGROVE, BRIDGE, FORT, HILL, GATE, AVENUE, GARDEN, ROAD = 8, 9, 10, 11, 12, 13, 14, 15, 16, 17
 _PLAN_GARDEN = 5                      # the plan builder's code for a garden; 5 is FIELD in city_map
 Coord = Tuple[int, int]
 
@@ -66,11 +66,11 @@ class PlanMap:
     """One plan map, with city_map's names."""
     WATER, STREET, BUILDING, WALL, DOCK, FIELD, PLAZA, MARKET = (
         _std.WATER, _std.STREET, _std.BUILDING, _std.WALL, _std.DOCK, _std.FIELD, _std.PLAZA, _std.MARKET)
-    BEACH, GRASS, MANGROVE, BRIDGE, FORT, HILL, GATE, AVENUE, GARDEN = (
-        BEACH, GRASS, MANGROVE, BRIDGE, FORT, HILL, GATE, AVENUE, GARDEN)
+    BEACH, GRASS, MANGROVE, BRIDGE, FORT, HILL, GATE, AVENUE, GARDEN, ROAD = (
+        BEACH, GRASS, MANGROVE, BRIDGE, FORT, HILL, GATE, AVENUE, GARDEN, ROAD)
     ZONE_PUERTO, ZONE_PLAZA_MAYOR, ZONE_BARRIO_ESCLAVO = _std.ZONE_PUERTO, _std.ZONE_PLAZA_MAYOR, _std.ZONE_BARRIO_ESCLAVO
     ZONE_HACIENDAS, ZONE_MURALLAS, ZONE_INTERIOR = _std.ZONE_HACIENDAS, _std.ZONE_MURALLAS, _std.ZONE_INTERIOR
-    WALKABLE = frozenset((_std.STREET, _std.DOCK, _std.PLAZA, _std.MARKET, BRIDGE, GATE, AVENUE, GARDEN))
+    WALKABLE = frozenset((_std.STREET, _std.DOCK, _std.PLAZA, _std.MARKET, _std.FIELD, BRIDGE, GATE, AVENUE, GARDEN, ROAD))
     STREETS = frozenset((_std.STREET, AVENUE, GATE))
 
     def __init__(self, name: str):
@@ -90,6 +90,8 @@ class PlanMap:
                         self.grid[r][c] = self.DOCK
         self._edge_sea(plan.get("edge_sea"))
         self._pave_scraps(int(plan.get("min_block", 0)))
+        self.farmsteads: List[Tuple[int, int, int, int]] = []
+        self._country(plan.get("country") or {}, plan["offset"])
         ox, oy = plan["offset"]
         roles = plan.get("roles") or {}
         towns = [plan[k] for k in ("city", "getsemani") if k in plan]
@@ -189,6 +191,98 @@ class PlanMap:
                     if 0 <= cc < C and 0 <= rr < R and g[rr][cc] in (GRASS, HILL):
                         g[rr][cc] = BEACH
 
+    def _country(self, spec: dict, offset) -> None:
+        """Fields, farmyards and dirt roads on the open land outside the walls (plan 'country')."""
+        ox, oy = offset
+        C, R, g = self.MAP_COLS, self.MAP_ROWS, self.grid
+        h = lambda *k: (zlib.crc32(("|".join(map(str, k))).encode()) % 1000) / 1000.0
+        clear = [(c + ox, r + oy, d) for c, r, d in spec.get("clear", [])]
+        open_ = lambda c, r: 0 <= c < C and 0 <= r < R and g[r][c] == GRASS and all((c - a) ** 2 + (r - b) ** 2 > d * d for a, b, d in clear)
+        lanes = set()
+        for f in spec.get("fields", []):
+            bx, by, bw, bh = f["box"]
+            pw, ph = f["plot"]
+            lane = f.get("lane", 2)
+            r0 = by + oy
+            while r0 < by + oy + bh - ph:                    # rows of plots of uneven width and depth, each row set along at random
+                c0 = bx + ox + int(h("row", f["name"], r0) * pw)
+                while c0 < bx + ox + bw - pw:
+                    w = pw - 3 + int(h("w", c0, r0) * 8)
+                    d = ph - 2 + int(h("d", c0, r0) * 4)
+                    land = lambda c, r: 0 <= c < C and 0 <= r < R and g[r][c] in (GRASS, self.FIELD)
+                    roll = h(f["name"], c0, r0)
+                    if (roll < f.get("share", 0.5) and all(open_(c, r) for r in range(r0, r0 + d) for c in range(c0, c0 + w))
+                            and all(land(c, r) for r in range(r0 - 1, r0 + d + 1) for c in range(c0 - 1, c0 + w + 1))):
+                        if roll < f.get("share", 0.5) * f.get("farmsteads", 0):
+                            self.farmsteads.append((c0, r0, w, d))
+                        else:
+                            for r in range(r0, r0 + d):
+                                for c in range(c0, c0 + w):
+                                    g[r][c] = self.FIELD
+                        for r in range(r0 - 1, r0 + d + 1):         # a track one tile wide round it
+                            for c in range(c0 - 1, c0 + w + 1):
+                                if not (c0 <= c < c0 + w and r0 <= r < r0 + d):
+                                    lanes.add((c, r))
+                    c0 += w + lane
+                r0 += ph + lane
+        for c, r in lanes:
+            if 0 <= c < C and 0 <= r < R and g[r][c] == GRASS:
+                g[r][c] = ROAD
+        for road in spec.get("roads", []):
+            pts = [(c + ox, r + oy) for c, r in road["path"]]
+            for (a, b), (e, f2) in zip(pts, pts[1:]):
+                n = int(max(abs(e - a), abs(f2 - b))) * 2 + 1
+                for k in range(n + 1):
+                    c, r = round(a + (e - a) * k / n), round(b + (f2 - b) * k / n)
+                    for dc in (0, 1):
+                        for dr in (0, 1):
+                            x, y = c + dc, r + dr
+                            if 0 <= x < C and 0 <= y < R and g[y][x] in (GRASS, MANGROVE, HILL, self.FIELD):   # never across the strand
+                                g[y][x] = ROAD
+        self._join_tracks()
+
+    def _join_tracks(self) -> None:
+        """Every patch of tracks joins the roads: biggest first; each other patch is linked by the shortest way over
+        open land to one already joined (a patch on land of its own starts its own network)."""
+        C, R, g = self.MAP_COLS, self.MAP_ROWS, self.grid
+        seen, comps = set(), []
+        for r in range(R):
+            for c in range(C):
+                if g[r][c] == ROAD and (c, r) not in seen:
+                    comp, q = [], deque([(c, r)])
+                    seen.add((c, r))
+                    while q:
+                        a, b = q.popleft()
+                        comp.append((a, b))
+                        for dc, dr in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                            n = (a + dc, b + dr)
+                            if 0 <= n[0] < C and 0 <= n[1] < R and n not in seen and g[n[1]][n[0]] == ROAD:
+                                seen.add(n)
+                                q.append(n)
+                    comps.append(comp)
+        comps.sort(key=len, reverse=True)
+        net = set()
+        for comp in comps:
+            prev = {p: None for p in comp}
+            q, hit = deque(comp), None
+            while q and hit is None:
+                a, b = q.popleft()
+                for dc, dr in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                    n = (a + dc, b + dr)
+                    if n in prev or not (0 <= n[0] < C and 0 <= n[1] < R) or abs(n[0] - comp[0][0]) + abs(n[1] - comp[0][1]) > 90:
+                        continue
+                    if n in net:
+                        hit = (a, b)
+                        break
+                    if g[n[1]][n[0]] in (GRASS, MANGROVE, self.FIELD, HILL):
+                        prev[n] = (a, b)
+                        q.append(n)
+            p = hit
+            while p is not None and p not in comp:           # lay the link
+                g[p[1]][p[0]] = ROAD
+                p = prev[p]
+            net.update(comp)
+
     def _pave_scraps(self, least: int) -> None:
         """Where plazas and main streets cut the grid they leave scraps of block: too small or too thin to
         build on, they read as vacant lots in the paving.  They become street."""
@@ -249,6 +343,7 @@ class PlanMap:
             "bridges": [{"name": b.get("name", ""), "from": [b["from"][0] + self.plan["offset"][0], b["from"][1] + self.plan["offset"][1]],
                          "to": [b["to"][0] + self.plan["offset"][0], b["to"][1] + self.plan["offset"][1]],
                          "width": b.get("width", 3)} for b in self.plan.get("bridges", [])],
+            "farmsteads": [list(f) for f in self.farmsteads],
             "landmarks": {"palace": list(self.PALACE_COORD), "dock": list(self.DOCK_START_COORD),
                           "plaza": list(self.PLAZA_COORD), "market": list(self.MARKET_COORD)},
         }

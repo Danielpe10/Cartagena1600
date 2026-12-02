@@ -129,10 +129,10 @@ const HW = 32, HH = 16;           // half a tile: the isometric step per grid un
 const TOP = 250;                  // head-room above the map for tall buildings
 const WALL_H = 34;                // height of the city wall, in pixels
 const ACTOR_PX = 44, CROWD_PX = 38, PERSON_SCALE = 1.05;
-const WALKABLE = new Set([1, 4, 5, 6, 7, 11, 14, 15, 16]);
+const WALKABLE = new Set([1, 4, 5, 6, 7, 11, 14, 15, 16, 17]);
 const T = { WATER: 0, STREET: 1, BUILDING: 2, WALL: 3, DOCK: 4, FIELD: 5, PLAZA: 6, MARKET: 7,
             // plan maps only (real_map.py): the map carries its own coast and country
-            BEACH: 8, GRASS: 9, MANGROVE: 10, BRIDGE: 11, FORT: 12, HILL: 13, GATE: 14, AVENUE: 15, GARDEN: 16 };
+            BEACH: 8, GRASS: 9, MANGROVE: 10, BRIDGE: 11, FORT: 12, HILL: 13, GATE: 14, AVENUE: 15, GARDEN: 16, ROAD: 17 };
 let PLAN = false;                 // a map built from a plan (--map cartagena_real), not the standard 80x48 one
 
 const MOOD_COLOR = {triunfante:'#f2c14e', contento:'#7bd88f', calculador:'#7fb4ff',
@@ -286,7 +286,7 @@ function shade(hex, k) {
   return 'rgb(' + f(n >> 16) + ',' + f((n >> 8) & 255) + ',' + f(n & 255) + ')';
 }
 const GROUND = { 0: '#2f93a6', 1: '#b9a988', 2: '#9a7f55', 3: '#8b8b85', 4: '#c9bc9c', 5: '#6f8f3a', 6: '#cdb98e', 7: '#c9b184',
-                 8: '#dcc890', 9: '#7f9c4a', 10: '#4f7a3c', 11: '#8a6a44', 12: '#8b8b85', 13: '#9a9458', 14: '#a89a80', 15: '#c7b891', 16: '#6d9440' };
+                 8: '#dcc890', 9: '#7f9c4a', 10: '#4f7a3c', 11: '#8a6a44', 12: '#8b8b85', 13: '#9a9458', 14: '#a89a80', 15: '#c7b891', 16: '#6d9440', 17: '#8a6238' };
 let LITE = false;                 // set while a far-away piece of ground is drawn: flat colours, no detail
 
 /* A plan map carries its own sea: paler in the shallows, darker out to the edge of the map. */
@@ -489,6 +489,14 @@ function drawPlanTile(g, c, r, t, x, y) {                      // the tiles only
   if (t === T.GRASS) return drawNature(g, c, r, 'grass', x, y, k);
   if (t === T.MANGROVE) return drawNature(g, c, r, 'mangrove', x, y, k);
   diamond(g, c, r);
+  if (t === T.ROAD) {                                          // a country road: packed dirt with cart ruts
+    g.fillStyle = shade('#8a6238', 0.93 + rnd(c, r) * 0.14); g.fill();
+    g.fillStyle = 'rgba(50,30,12,.28)';
+    for (let i = 0; i < 4; i++) g.fillRect(x - 18 + rnd(c, r, i) * 36, y + 8 + rnd(c, r, i + 9) * 16, 5, 2);
+    g.fillStyle = 'rgba(190,160,110,.30)';
+    for (let i = 0; i < 2; i++) g.fillRect(x - 14 + rnd(c, r, i + 20) * 28, y + 10 + rnd(c, r, i + 29) * 12, 3, 2);
+    return;
+  }
   if (t === T.HILL) {                                          // the dry hill under the fort
     g.fillStyle = shade(GROUND[t], k); g.fill();
     g.fillStyle = 'rgba(90,84,60,.5)';

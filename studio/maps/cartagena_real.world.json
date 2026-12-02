@@ -1,8 +1,8 @@
 {
  "about": "The look of the real-plan map (studio/maps/cartagena_real.json), read in place of studio/world.json when the server starts with --map cartagena_real. Coordinates are picture tiles (visual_scale 1). People and event lines are shared with the standard map and come from studio/world.json.",
  "visual_scale": 1,
- "home_radius": 55,
- "crowd": 320,
+ "home_radius": 170,
+ "crowd": 420,
  "lots_plan": {
   "about": "Stage 4 of the build (studio/README.md): the blocks built with the sprites we already have (plan_lots.py). Each block: a row of houses wall to wall on the camera's street, patios, further rows behind. 'join' is the chance two neighbours share a wall; 'back_skip' the chance a back-row plot is left as yard; a pair is [sprite, weight]. Landmarks: plan name -> [sprite, scale]; 'own|stand-in' uses the first sprite that exists.",
   "row_gap": 3,
@@ -456,6 +456,59 @@
     ]
    ],
    "yard_share": 0.07
+  },
+  "farmstead": {
+   "about": "What stands on a farmyard plot outside the walls (real_map farmsteads).",
+   "main": [
+    [
+     "hacienda",
+     3
+    ],
+    [
+     "rancho",
+     2
+    ],
+    [
+     "bohio",
+     2
+    ],
+    [
+     "trapiche",
+     1
+    ]
+   ],
+   "side": [
+    [
+     "granero",
+     3
+    ],
+    [
+     "secadero",
+     1
+    ],
+    [
+     "choza_larga",
+     1
+    ],
+    [
+     "tinas",
+     1
+    ]
+   ],
+   "trees": [
+    [
+     "palma",
+     3
+    ],
+    [
+     "ceiba",
+     1
+    ],
+    [
+     "arbusto",
+     2
+    ]
+   ]
   }
  }
 }

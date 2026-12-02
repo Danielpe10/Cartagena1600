@@ -767,6 +767,161 @@
     ],
     "radius": 13
   },
+  "country": {
+    "about": "The land outside the walls (real_map._country). Fields: inside each box, plots of 'plot' tiles at a lane's spacing; a plot is sown where it is all open grass with a margin, 'share' of them; 'farmsteads' of the sown ones are a farmyard instead (plan_lots puts a house and barn there). The lanes beside sown plots are dirt roads. Roads: dirt roads along the given paths, two tiles wide. Nothing is sown within 'clear' tiles of a point (the castle hill, the hospital). Plots vary in size and every other row is set half a plot along, so the land does not read as a grid.",
+    "fields": [
+      {
+        "name": "Tierra firme",
+        "box": [
+          240,
+          -45,
+          100,
+          190
+        ],
+        "plot": [
+          10,
+          7
+        ],
+        "lane": 2,
+        "share": 0.77,
+        "farmsteads": 0.22
+      },
+      {
+        "name": "Bocagrande",
+        "box": [
+          28,
+          282,
+          78,
+          96
+        ],
+        "plot": [
+          9,
+          6
+        ],
+        "lane": 2,
+        "share": 0.7000000000000001,
+        "farmsteads": 0.22
+      },
+      {
+        "name": "Manga",
+        "box": [
+          298,
+          170,
+          42,
+          160
+        ],
+        "plot": [
+          7,
+          5
+        ],
+        "lane": 2,
+        "share": 0.65,
+        "farmsteads": 0.22
+      }
+    ],
+    "clear": [
+      [
+        289,
+        -6,
+        24
+      ],
+      [
+        283,
+        40,
+        9
+      ]
+    ],
+    "roads": [
+      {
+        "name": "Camino del castillo",
+        "path": [
+          [
+            240,
+            34
+          ],
+          [
+            256,
+            30
+          ],
+          [
+            270,
+            20
+          ],
+          [
+            282,
+            10
+          ],
+          [
+            288,
+            3
+          ]
+        ]
+      },
+      {
+        "name": "Camino de San Lazaro",
+        "path": [
+          [
+            256,
+            30
+          ],
+          [
+            270,
+            36
+          ],
+          [
+            281,
+            40
+          ]
+        ]
+      },
+      {
+        "name": "Camino real de tierra adentro",
+        "path": [
+          [
+            244,
+            36
+          ],
+          [
+            262,
+            44
+          ],
+          [
+            280,
+            64
+          ],
+          [
+            300,
+            90
+          ],
+          [
+            306,
+            118
+          ]
+        ]
+      },
+      {
+        "name": "Camino de Bocagrande",
+        "path": [
+          [
+            62,
+            300
+          ],
+          [
+            66,
+            330
+          ],
+          [
+            74,
+            355
+          ],
+          [
+            80,
+            366
+          ]
+        ]
+      }
+    ]
+  },
   "hamlets": {
     "Hospital de San Lazaro": [
       283,

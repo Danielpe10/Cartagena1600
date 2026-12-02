@@ -234,6 +234,7 @@
     source() { return track ? 'track' : 'code'; },
     tracks() { return trackCount; },
     fill() { if (player) player.fill(); },
+    debug() { return ctx ? { t: ctx.currentTime, state: ctx.state, source: track ? 'track' : 'code', rate: track ? track.playbackRate.value : null, loop: track ? track.loop : null } : null; },   // for tools/qa/soak.py
     state() { return !ctx ? 'off' : muted ? 'muted' : ctx.state === 'running' ? 'on' : 'waiting'; },
     async render(seconds, night) {                                // the same band, rendered without speakers
       const off = new OfflineAudioContext(2, Math.ceil(seconds * 44100), 44100);

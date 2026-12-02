@@ -51,6 +51,8 @@ PLAN_VIEWS = {     # for a plan map (play_server.py --map <name>): name, column,
         ("castle", 332, 62, 0.8),
         ("wharf", 172, 288, 0.7),
         ("wharfclose", 170, 284, 1.2),
+        ("country", 300, 90, 0.3),
+        ("farmstead", 338, 156, 0.8),
     ],
 }
 

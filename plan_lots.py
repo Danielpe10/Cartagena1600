@@ -251,6 +251,26 @@ def place(m, cfg: dict, sprites: dict) -> List[dict]:
             if cargo and on_quay(edge + dc, r + dr, 1, 1):
                 out.append({"sprite": cargo[_h("cargo", i, k) % len(cargo)], "c": edge + dc, "r": r + dr, "w": 1, "d": 1})
                 taken.add((edge + dc, r + dr))
+    fs = cfg.get("farmstead") or {}                          # a farmyard on its plot: a house, a barn, trees
+    main, side, trees = have(fs.get("main") or []), have(fs.get("side") or []), have(fs.get("trees") or [])
+    for i, (c0, r0, pw, ph) in enumerate(getattr(m, "farmsteads", [])):
+        if main:
+            name = _pick(main, "fm", c0, r0)
+            w, d = size(name)
+            if fits(c0, r0 + ph - d, w, d, m.GRASS):
+                put(name, c0, r0 + ph - d, w, d)
+        if side:
+            name = _pick(side, "fs", c0, r0)
+            w, d = size(name)
+            for sc in range(c0 + pw - w, c0 - 1, -1):
+                if fits(sc, r0, w, d, m.GRASS):
+                    put(name, sc, r0, w, d)
+                    break
+        for k in range(3):
+            if trees:
+                tc, tr = c0 + int(_h("ft", i, k) % pw), r0 + int(_h("fr", i, k) % ph)
+                if fits(tc, tr, 1, 1, m.GRASS):
+                    put(_pick(trees, "fq", tc, tr), tc, tr, 1, 1)
     for o in cfg.get("outside") or []:                       # what stands outside the blocks: the fort, a hamlet
         if o.get("sprite") in sprites:
             w, d = size(o["sprite"], float(o.get("scale", 1.0)))

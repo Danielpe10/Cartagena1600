@@ -662,3 +662,19 @@ sides still reading as a road, no visible quay edge, one prop five times.
 - Second review: SHOW. Open: a rowboat drawn into a galleon's side; a speaker ring on a church roof; money numbers
   over each other on the plaza.
 - **Rule learned:** check a new sprite's footprint direction in the game before placing it in numbers.
+
+### 2026-12-02 (evening) — stage 6 begun: the country outside the walls (QA reviews 22-24; last: SHOW)
+- Daniel: "go ahead" on stage 6.
+- **Country** (`country` in the plan, built by `real_map._country`): fields in rows of uneven plots on the mainland,
+  Bocagrande and Manga, a one-tile track round each, farmyards (`farmstead` in the map's world file: a house, a
+  barn, trees), dirt roads (new tile `ROAD`, 17): from the causeway to the castle's ramp, to the San Lazaro
+  hospital, inland, along Bocagrande. Every patch of tracks is joined to the roads over land, biggest first.
+  Roads never cross the strand. Fields and roads are walkable; farmers now walk out over the causeway.
+- **People across both towns:** houses within 170 tiles of the market (was 55); 420 townspeople (was 320).
+- Reviews: 22 failed (castle road short, a stamped grid, road into the sea, no inland road); 23 better; 24 SHOW.
+  Open: Bocagrande still reads as a laid-out lattice from the widest view; Manga and Bocagrande have no road into
+  town (no gate there on the plan); one track onto the beach on Bocagrande.
+- **Soak test** (`tools/qa/soak.py`): headless Chrome with music on, camera director on, sampling every minute:
+  fps, page memory, ground pieces, people off walkable ground, people stuck on an errand, music clock against the
+  wall clock, page errors, server memory; a screenshot every ten minutes. First run: 70 minutes, in progress.
+- `Music.debug()` reports the music clock for the soak test.
