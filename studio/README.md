@@ -309,3 +309,4 @@ uneven layout, the re-spaced plaza and the repainted flag all read as intended.
   building shows as head and shoulders over the ridge and reads as standing on the roof; a name tag can cover
   another person; "Quien quiera X, que venga" from two speakers with one word changed; the Governor says the city
   is calm while morale falls; decimals use a point, not a comma.
+- 2026-12-02: the A1 case was not the lots at all: the cabildo (a hand-placed plaza building) stood two tiles in front of the block north-west of the square. Moved the west side of the plaza two tiles south. Lesson: read which sprite is which before changing the rule that places them.

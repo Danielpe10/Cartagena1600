@@ -452,18 +452,18 @@
     {
       "sprite": "palacio",
       "c": 30,
-      "r": 22,
+      "r": 24,
       "what": "the old arcaded house: the cabildo and notaries, west side"
     },
     {
       "sprite": "escritorio",
       "c": 31,
-      "r": 24.5
+      "r": 26
     },
     {
       "sprite": "casona",
       "c": 30,
-      "r": 27
+      "r": 27.5
     },
     {
       "sprite": "cruz",
