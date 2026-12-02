@@ -678,3 +678,17 @@ sides still reading as a road, no visible quay edge, one prop five times.
   fps, page memory, ground pieces, people off walkable ground, people stuck on an errand, music clock against the
   wall clock, page errors, server memory; a screenshot every ten minutes. First run: 70 minutes, in progress.
 - `Music.debug()` reports the music clock for the soak test.
+
+### 2026-12-02 (night) — first long run of the real map (58 minutes)
+- `tools/qa/soak.py` on the real map, music on, camera director on, 12 s a turn. The cloud machine restarted at
+  minute 58, so the run is two minutes short of the hour; nothing in the game stopped it.
+- **Passed:** frame rate 34-57 (median 43) all through, no decline; page memory flat (62 MB at the start, 59 at the
+  end, never above 80); ground pieces held at 25; nobody off walkable ground in any sample; nobody stuck on an
+  errand; no page errors; **music: the recorded tracks played as one looping source at rate 1 for the whole run,
+  the music clock 0.3 s behind the wall clock after 58 minutes**, so the "too fast after a couple of hours" fault
+  did not come back.
+- **Found:** the server's memory grows about 2 MB a minute (56 to 170 MB in 58 minutes). Traced: `engine.py` keeps
+  every turn's full log in `sim.log`, agent and building snapshots included, about 400 KB a turn. Not the view's
+  code; the economy session's file. At 12 s a turn that is about 120 MB an hour, a gigabyte over an eight-hour
+  stream. Suggested to them: keep the last few hundred turns in memory and write older ones to disk.
+- Ticker: "Growth stalled ..." said in Spanish; "tasa=..." figures dropped.
