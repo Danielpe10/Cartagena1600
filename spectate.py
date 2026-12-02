@@ -504,7 +504,7 @@ def _placements() -> List[dict]:
 
     irr = max(0.0, min(1.0, float(lots.get("irregular", 0))))   # 0 = drawn with a ruler, 1 = grown over a century
 
-    def plan_row(b, options, along_c, ulen, v0, depth, g):
+    def plan_row(b, options, along_c, ulen, v0, depth, g, one=False):
         """One row of buildings: `ulen` tiles long from the block's back corner, `depth` deep, fronts on the street.
         With lots.irregular > 0 the row is uneven on purpose: some houses share a wall (more of them near the
         plaza), the gaps vary, a few houses stand a tile back from the street, the row is not centred, and no
@@ -537,8 +537,23 @@ def _placements() -> List[dict]:
             u += ext(o)[0] + step
         if not picks:
             return
-        spare = ulen - (picks[-1][1] + ext(picks[-1][0])[0])
-        shift = (dice(0, "shift") % (spare + 1)) if irr else spare // 2    # centred, or wherever it fell
+        # A terrace only works with the lower house in front: a taller neighbour on the camera side covers the
+        # other's front.  Where the pair is the wrong way round, give them a gap instead.  (QA 2026-12-02)
+        push, fixed = 0, []
+        for i, (o, u, touch) in enumerate(picks):
+            fixed.append((o, u + push, touch))
+            if touch and i + 1 < len(picks) and sprites[picks[i + 1][0][0]]["h"] > sprites[o[0]]["h"] - 8:
+                fixed[-1] = (o, u + push, False)
+                push += g
+        picks = fixed
+        if one:                                                    # the corner plot only: one house, at the street end
+            o = picks[-1][0] if ext(picks[-1][0])[0] <= ulen else picks[0][0]
+            for q, _u, _t in picks:
+                pending[q[0]] -= 1
+            pending[o[0]] = pending.get(o[0], 0) + 1
+            picks = [(o, ulen - ext(o)[0], False)]
+        spare = max(0, ulen - (picks[-1][1] + ext(picks[-1][0])[0]))   # a row pushed past its end loses its last house below
+        shift = 0 if one else (dice(0, "shift") % (spare + 1)) if irr else spare // 2    # centred, or wherever it fell
         joined = False
         for o, u, touch in picks:
             back = 1 if (irr and ext(o)[1] < depth and not joined and not touch and dice(u, "back") < irr * 30) else 0
@@ -565,12 +580,14 @@ def _placements() -> List[dict]:
                 plan_row(b, options, True, W, H - da, da, g)
                 plan_row(b, options, False, H - da - g - 1, W - db, db, g)   # one tile more at the corner: the two rows meet there
             else:
-                plan_row(b, options, False, H, W - db, db, g)
+                # The +c row holds ONE house, on the corner.  A second one behind it would have its front (every
+                # sprite's door side faces +r) covered by the first.  QA 2026-12-02, twice.
+                plan_row(b, options, False, H, W - db, db, g, one=True)
                 plan_row(b, options, True, W - db - g - 1, H - da, da, g)
         elif W >= H:
             plan_row(b, options, True, W, H - da, da, g)
         else:
-            plan_row(b, options, False, H, W - db, db, g)
+            plan_row(b, options, False, H, W - db, db, g, one=True)
 
     # 3. one farm building at the back corner of each field
     farm = _options(_WORLD.get("field_buildings", []), sprites)
