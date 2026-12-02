@@ -285,7 +285,7 @@ Decisions (Daniel): a year is **4 turns**; heads **may die**; **marriage as prop
 - **Briefing**: a "Your household" tab (head, wife, children, daughters married out, kin); marriage matches and the offer form appear only when the house has a child of age and another house has a match. The ledger marks a pair as kin.
 - **Chronicle**: deaths, successions, births, marriages with their dowry.
 - `turn_log["people"]`: `year`, `households`, `events`.
-- Over three rule-driven runs of 30 turns: about 9 successions, 8 other deaths and 11 births per run across 39 houses. No marriages yet: rule-driven houses answer offers but do not make them.
+- Over three rule-driven runs of 30 turns: about 8 successions, 6 other deaths and 10 births per run across 39 houses. No marriages yet: rule-driven houses answer offers but do not make them.
 
 **Not built / limits**
 - A house inherited by a son-in-law keeps its own books and assets: the two houses are one family, not one firm. A true merger of assets is a separate piece of work (it changes who competes with whom).
