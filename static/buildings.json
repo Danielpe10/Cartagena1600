@@ -1261,6 +1261,149 @@
       ],
       "sheet": "characters-back-2",
       "kind": "people"
+    },
+    "hacendado_back": {
+      "image": "buildings/hacendado_back.png",
+      "w": 19,
+      "h": 40,
+      "scale": 2,
+      "anchor_x": 10,
+      "footprint": [
+        1,
+        1
+      ],
+      "sheet": "characters-back-1",
+      "kind": "people"
+    },
+    "capataz_back": {
+      "image": "buildings/capataz_back.png",
+      "w": 19,
+      "h": 40,
+      "scale": 2,
+      "anchor_x": 10,
+      "footprint": [
+        1,
+        1
+      ],
+      "sheet": "characters-back-1",
+      "kind": "people"
+    },
+    "campesino_back": {
+      "image": "buildings/campesino_back.png",
+      "w": 24,
+      "h": 40,
+      "scale": 2,
+      "anchor_x": 12,
+      "footprint": [
+        1,
+        1
+      ],
+      "sheet": "characters-back-1",
+      "kind": "people"
+    },
+    "tendero_back": {
+      "image": "buildings/tendero_back.png",
+      "w": 18,
+      "h": 40,
+      "scale": 2,
+      "anchor_x": 9,
+      "footprint": [
+        1,
+        1
+      ],
+      "sheet": "characters-back-1",
+      "kind": "people"
+    },
+    "artesano_back": {
+      "image": "buildings/artesano_back.png",
+      "w": 19,
+      "h": 40,
+      "scale": 2,
+      "anchor_x": 10,
+      "footprint": [
+        1,
+        1
+      ],
+      "sheet": "characters-back-1",
+      "kind": "people"
+    },
+    "jornalero_back": {
+      "image": "buildings/jornalero_back.png",
+      "w": 20,
+      "h": 40,
+      "scale": 2,
+      "anchor_x": 10,
+      "footprint": [
+        1,
+        1
+      ],
+      "sheet": "characters-back-1",
+      "kind": "people"
+    },
+    "mercader_back": {
+      "image": "buildings/mercader_back.png",
+      "w": 20,
+      "h": 40,
+      "scale": 2,
+      "anchor_x": 10,
+      "footprint": [
+        1,
+        1
+      ],
+      "sheet": "characters-back-1",
+      "kind": "people"
+    },
+    "soldado_back": {
+      "image": "buildings/soldado_back.png",
+      "w": 21,
+      "h": 39,
+      "scale": 2,
+      "anchor_x": 10,
+      "footprint": [
+        1,
+        1
+      ],
+      "sheet": "characters-back-3",
+      "kind": "people"
+    },
+    "estibador_back": {
+      "image": "buildings/estibador_back.png",
+      "w": 22,
+      "h": 41,
+      "scale": 2,
+      "anchor_x": 11,
+      "footprint": [
+        1,
+        1
+      ],
+      "sheet": "characters-back-3",
+      "kind": "people"
+    },
+    "fraile_back": {
+      "image": "buildings/fraile_back.png",
+      "w": 18,
+      "h": 41,
+      "scale": 2,
+      "anchor_x": 9,
+      "footprint": [
+        1,
+        1
+      ],
+      "sheet": "characters-back-3",
+      "kind": "people"
+    },
+    "vendedora_back": {
+      "image": "buildings/vendedora_back.png",
+      "w": 17,
+      "h": 40,
+      "scale": 2,
+      "anchor_x": 8,
+      "footprint": [
+        1,
+        1
+      ],
+      "sheet": "characters-back-3",
+      "kind": "people"
     }
   }
 }
