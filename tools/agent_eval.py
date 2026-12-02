@@ -88,7 +88,18 @@ def score_run(seed, base, trial, orders, status, memory, cast) -> dict:
         m = memory.get(h) or {}
         given = [o for o in m.get("orders") or []]
         fc = [e for e in m.get("expectations") or [] if e.get("right") is not None]
-        row = {"decisions": len(mine), "orders": len(given), "orders_passed": sum(1 for o in given if o.get("applied")),
+        rows_ = [x for x in (m.get("rows") or []) if "hands" in x and "made" in x]
+        best = max([x["made"] / x["hands"] for x in rows_ if x["hands"] > 0 and x["made"] > 0], default=0.0)
+        idle = sum(1 for x in rows_ if x["hands"] >= 8 and best > 0 and x["made"] < 0.5 * best * x["hands"])
+        glut = 0
+        for i, x in enumerate(rows_):
+            recent = rows_[max(0, i - 4):i + 1]
+            avg = sum(y["sold"] for y in recent) / len(recent)
+            glut += 1 if (x.get("stock", 0) >= 5 and avg > 0 and x.get("stock", 0) >= 2 * avg) else 0
+        prices = [x["price"] for x in rows_ if x.get("price")]
+        row = {"idle_turns": idle if rows_ else None, "glut_turns": glut if rows_ else None,
+               "price_end": prices[-1] if prices else None, "price_min": min(prices) if prices else None,
+               "decisions": len(mine), "orders": len(given), "orders_passed": sum(1 for o in given if o.get("applied")),
                "verbs": verbs, "plans_made": m.get("plans_made"),
                "forecasts": [sum(1 for e in fc if e["right"]), len(fc)]}
         if h in base and h in trial:
@@ -129,6 +140,9 @@ def summary(runs: List[dict], cast: List[str]) -> dict:
                             "cash_mean": _mean([r.get("cash") for r in rows]), "cash_rules_mean": _mean([r.get("cash_rules") for r in rows]),
                             "orders_passed_pct": round(100.0 * sum(r.get("orders_passed", 0) for r in rows) / orders, 1) if orders else None,
                             "forecasts_right_pct": round(100.0 * sum(a for a, b in fc) / sum(b for a, b in fc), 1) if sum(b for a, b in fc) else None,
+                            "idle_turns_mean": _mean([r.get("idle_turns") for r in rows]),
+                            "glut_turns_mean": _mean([r.get("glut_turns") for r in rows]),
+                            "price_end_mean": _mean([r.get("price_end") for r in rows]),
                             "verbs": verbs}
     W = [r["world"] for r in runs]
     msgs: Dict[str, int] = {}
@@ -139,6 +153,8 @@ def summary(runs: List[dict], cast: List[str]) -> dict:
                     "contentment_mean": _mean([100 * (w.get("contentment") or 0) for w in W]),
                     "treasury_mean": _mean([w.get("treasury") for w in W]),
                     "unexplained_max": max([w.get("unexplained_max", 0) for w in W], default=0),
+                    "guild_turns_mean": _mean([w.get("guild_turns", 0) for w in W]),
+                    "breaches_mean": _mean([w.get("breaches", 0) for w in W]),
                     "runs_with_a_gremio": sum(1 for w in W if any(e["kind"] == "formed" for e in w.get("gremio_events", []))),
                     "messages": msgs}
     M = [r["model"] for r in runs]
@@ -179,8 +195,12 @@ def markdown(sheet: dict, before: dict = None) -> str:
     L += ["", "## City and politics", "",
           "Failed houses {} · workers {} · contentment {} · treasury {} · largest unexplained money in a turn {}".format(
               w["bankrupt_mean"], w["workers_mean"], w["contentment_mean"], w["treasury_mean"], w["unexplained_max"]),
-          "", "Runs in which a gremio formed: {} of {}. Messages: {}.".format(
-              w["runs_with_a_gremio"], len(sheet["runs"]),
+          "", "Behaviour (mean per run): " + "; ".join(
+              "{} — hands half idle {} turns, unsold stock over two turns of sales {} turns, final price {}".format(
+                  h, r.get("idle_turns_mean"), r.get("glut_turns_mean"), r.get("price_end_mean"))
+              for h, r in S["agents"].items() if r.get("idle_turns_mean") is not None) + ".",
+          "", "Guild in force {} turns per run, {} breaches per run. Runs in which a gremio formed: {} of {}. Messages: {}.".format(
+              w.get("guild_turns_mean"), w.get("breaches_mean"), w["runs_with_a_gremio"], len(sheet["runs"]),
               ", ".join("{} {}".format(k, v) for k, v in sorted(w["messages"].items())) or "none"),
           "", "## Model", "",
           "Calls {} · cost {} USD · typed answers {} · text fallbacks {} · repairs {} · errors {}".format(
@@ -211,10 +231,13 @@ def main() -> None:
     ap.add_argument("--label", default="")
     ap.add_argument("--repeats", type=int, default=1, help="runs per seed: the spread between repeats is the noise")
     ap.add_argument("--temperature", type=float, default=None, help="sampling temperature for the model (provider default if unset)")
+    ap.add_argument("--no-options", action="store_true", help="hide the projected options table (to measure its effect)")
     ap.add_argument("--compare", default=None, help="an earlier eval_*.json to compare with")
     args = ap.parse_args()
     if args.model:
         os.environ["CEREBRO_MODEL"] = args.model
+    if args.no_options:
+        os.environ["CEREBRO_OPTIONS"] = "0"
     if args.temperature is not None:
         os.environ["CEREBRO_TEMPERATURE"] = str(args.temperature)
     if args.provider in ("script", "offline"):

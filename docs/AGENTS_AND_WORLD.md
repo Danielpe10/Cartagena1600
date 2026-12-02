@@ -230,3 +230,12 @@ Nothing in this plan is committed to git yet; the work since session 9 sits in t
 - **The same failure as every run before:** hire four hands every decision, raise the input level, cut the price — with no view of what that will do. The options table (A2) is the remedy designed for it.
 - Fixed: a warning already shown once to an agent no longer earns another repair (Aguirre set its cloth price cap just under the market four times and was asked again each time).
 - Live briefings average 5,700 tokens, above the 5,600 the guard allows on the scripted run (live runs carry more letters).
+
+### 2026-12-02 (session 24) — A2 options table and behaviour counts, built
+- **Options table** (`agent_actions.options`): before a house decides, the engine copies the city and plays five moves three turns ahead — change nothing, price -10%, price +10%, hire 4, fire 4 — with every other house keeping its present orders. The briefing shows, per move: made, sold, takings, cash change, unsold at the end, hands. A move the gates would refuse is shown as not possible; one that breaks a guild floor is marked. About 0.8 s per decision, no model cost, about 150 tokens.
+  - The copy uses its own dice, so the projection does not reveal the real next turn's events.
+  - A test proves the real simulation is identical with and without projections.
+  - `CEREBRO_OPTIONS=0` or `agent_eval.py --no-options` hides the table, to measure its effect.
+  - Houses only; the Governor has no options table yet.
+- **Behaviour counts on the score sheet**, mean per run: turns with hands half idle, turns with unsold stock over two turns of sales, final price; turns with a guild in force; breaches.
+- Briefing budget raised to 6,000 tokens for the table. Tests: 48.

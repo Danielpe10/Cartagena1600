@@ -1112,6 +1112,7 @@ def wire(brain: Any, sim: Any, good_aliases: Optional[Dict[str, str]] = None) ->
     brain.on_messages = lambda n, msgs, t: apply_orders(sim, n, [as_order(m) for m in (msgs or [])], sim.turn,
                                                         good_aliases, cap=MAX_MESSAGES)
     brain.order_help = lambda n: {"open": orders_open(sim, n, good_aliases), "messages": messages_open(sim, n),
+                                  "options": options(sim, n, good_aliases) if getattr(brain, "show_options", True) else [],
                                   "schema": decision_schema(sim, n, getattr(brain, "moods", []) or [], good_aliases)}
 
 
@@ -1330,3 +1331,94 @@ def partners(sim: Any, name: str) -> Dict[str, List[str]]:
         for g in sorted(uses & omakes):
             out["sell_to_you"].append("{} (makes {})".format(o.name, g))
     return out
+
+
+# ---------------------------------------------------------------------------
+# Options table (docs/AGENTS_AND_WORLD.md, A2)
+# Before a house decides, the engine plays a few candidate moves forward on a copy of
+# the city and reports what each would bring. Facts to compare, not advice.
+# ---------------------------------------------------------------------------
+
+OPTIONS_HORIZON = 3
+
+
+def _main_good(agent: Any) -> Tuple[Optional[str], Optional[Any]]:
+    for stage in ("workshop", "mill", "farm"):
+        for b in _npc_buildings(agent):
+            if str(getattr(b, "building_type", "")) == stage and _output_good(b):
+                return _output_good(b), b
+    return None, None
+
+
+def options(sim: Any, name: str, good_aliases: Optional[Dict[str, str]] = None,
+            horizon: int = OPTIONS_HORIZON) -> List[str]:
+    """Lines for the briefing: each candidate move played `horizon` turns ahead on a copy of the
+    simulation, everyone else keeping the orders they have now. The real simulation is untouched."""
+    global _DRY
+    import random
+    import ledger as _ledger
+    import market as _market
+    agent = _find_agent(sim, name)
+    if agent is None or getattr(agent, "bankrupt", False):
+        return []
+    good, b = _main_good(agent)
+    if not good:
+        return []
+    where = str(getattr(b, "building_type", "workshop"))
+    moves = [("change nothing", None),
+             ("PRICE {} -10%".format(good), {"verb": "PRICE", "good": good, "pct": -10}),
+             ("PRICE {} +10%".format(good), {"verb": "PRICE", "good": good, "pct": 10}),
+             ("HIRE 4 {}".format(where), {"verb": "HIRE", "n": 4, "where": where}),
+             ("FIRE 4 {}".format(where), {"verb": "FIRE", "n": 4, "where": where})]
+    saved = (dict(_overrides), _ledger.CURRENT, _market._effective_alcabala_ordinaria, dict(_market._player_alcabala_rates),
+             dict(last_decision), _DRY)
+    full_log, rows = sim.log, []
+    sim.log = full_log[-2:]                      # the copy does not need the whole history
+    try:
+        for label, order in moves:
+            clone = copy.deepcopy(sim)
+            clone.verbose = False
+            clone.rng = random.Random(7919 * int(getattr(sim, "seed", 0) or 0) + int(sim.turn))   # not the real next draw
+            _DRY = True
+            me = _find_agent(clone, name)
+            note = ""
+            if order is not None:
+                act, _why = order_from_json(order, good_aliases)
+                ok, msg = _apply_act(clone, name, label, act, clone.turn, good_aliases)
+                if not ok:
+                    rows.append((label, None, msg))
+                    continue
+                if "infracción" in msg:
+                    note = "breaks the guild floor: fined"
+            cash0 = float(me.gold)
+            made = sold = takings = 0.0
+            for _ in range(horizon):
+                tl = clone.run_turn()
+                mine = next((a for a in tl["agents"] if a.get("name") == name), {})
+                sold += float((mine.get("sold_last_turn") or {}).get(good, 0.0) or 0.0)
+                for bd in mine.get("buildings") or []:
+                    made += float((bd.get("production_this_turn") or {}).get(good, 0.0) or 0.0)
+                takings += sum(tr["qty"] * tr["price"] for tr in tl["trades"] if tr["seller"] == name and tr["resource"] == good)
+            rows.append((label, {"made": made, "sold": sold, "takings": takings, "cash": float(me.gold) - cash0,
+                                 "unsold": float(me.inventory.get(good, 0.0) or 0.0),
+                                 "hands": sum(int(x.workers) for x in _npc_buildings(me))}, note))
+    except Exception as e:                        # a projection must never stop a decision
+        rows.append(("(projection failed)", None, str(e)[:80]))
+    finally:
+        sim.log = full_log
+        _overrides.clear(); _overrides.update(saved[0])
+        _ledger.use(saved[1])
+        _market._effective_alcabala_ordinaria = saved[2]
+        _market._player_alcabala_rates = saved[3]
+        last_decision.clear(); last_decision.update(saved[4])
+        _DRY = saved[5]
+    L = ["What the house's books project for the next {} turns, if every other house keeps the orders it has now".format(horizon),
+         "(a reckoning, not a promise: rivals may move, and fortune is not foreseen):",
+         "  move                        made   sold  takings  cash change  unsold at end  hands"]
+    for label, r, note in rows:
+        if r is None:
+            L.append("  {:<26} not possible: {}".format(label, note))
+        else:
+            L.append("  {:<26} {:>5.0f}  {:>5.0f}  {:>7.0f}  {:>+11.0f}  {:>13.0f}  {:>5}{}".format(
+                label, r["made"], r["sold"], r["takings"], r["cash"], r["unsold"], r["hands"], "" if not note else "   (" + note + ")"))
+    return L

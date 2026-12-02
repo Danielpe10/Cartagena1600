@@ -790,6 +790,8 @@ def build_unified_prompt(city: dict, speakers: List[dict], memory: Dict[str, deq
                 lines.append("            and do not begin with the word(s): {}. Vary how the order is given.".format(", ".join(verbs_used)))
             lines.append("")
             lines.extend(sp.get("_tabs") or [])
+            if fmt == "json" and sp.get("_options"):
+                lines.extend(sp["_options"])
             if fmt == "json" and sp.get("_orders_help"):
                 lines.append("Orders open to you NOW (each a JSON object; only these, with your own values):")
                 lines.extend(sp["_orders_help"])
@@ -973,7 +975,7 @@ MAX_ORDERS_PER_DECISION = 3     # must equal agent_actions.MAX_ORDERS
 MAX_MESSAGES_PER_DECISION = 2   # must equal agent_actions.MAX_MESSAGES
 # Cost guard (tests/test_sim.py): the most one briefing and one answer schema may weigh, in tokens
 # (estimated at 4 characters each). A new tab must fit inside, or something else must give way.
-BRIEFING_TOKEN_BUDGET = 5600
+BRIEFING_TOKEN_BUDGET = 6000
 SCHEMA_TOKEN_BUDGET = 1100
 
 
@@ -1349,6 +1351,7 @@ class Cerebro:
         self.on_orders = None
         self.on_preview = None
         self.on_messages = None
+        self.show_options = os.environ.get("CEREBRO_OPTIONS", "1") != "0"     # the projected options table
         self.moods = list(MOODS)
         self.format = os.environ.get("CEREBRO_FORMAT", "json")      # "text" forces the old block format
         self.actions_enabled = os.environ.get("CEREBRO_ACTIONS", "1") != "0"
@@ -1472,6 +1475,7 @@ class Cerebro:
                         h = self.order_help(sp["name"])
                         sp["_orders_help"], schema = h["open"]["help"], h["schema"]
                         sp["_messages_help"] = (h.get("messages") or {}).get("help") or []
+                        sp["_options"] = h.get("options") or []
                     except Exception as e:
                         self.stats["last_error"] = "order_help: {}".format(e)[:300]
             fmt = "json" if typed and all(sp.get("_orders_help") for sp in batch) else "text"

@@ -60,7 +60,11 @@ def run(seed, scenario, turns, houses=None, provider="offline", budget=1.0, quie
     world = {"gremio_events": [], "messages": {}, "petitions": {}, "unexplained_max": 0.0}
     def note(tl):
         world["unexplained_max"] = max(world["unexplained_max"], abs(float((tl.get("flows") or {}).get("unexplained", 0.0))))
+        if (tl.get("gremios") or {}).get("gremios"):
+            world["guild_turns"] = world.get("guild_turns", 0) + 1
         for e in (tl.get("gremios") or {}).get("events") or []:
+            if e.get("kind") == "breach":
+                world["breaches"] = world.get("breaches", 0) + 1
             if e.get("kind") in ("formed", "joined", "breach", "expelled", "dissolved", "floor", "left"):
                 world["gremio_events"].append({"turn": e["turn"], "kind": e["kind"], "good": e["good"], "by": e.get("by")})
         for e in (tl.get("messages") or {}).get("events") or []:

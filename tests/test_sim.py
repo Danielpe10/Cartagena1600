@@ -850,3 +850,50 @@ def test_the_chronicle_tells_every_world_event_in_spanish():
     names = set(re.findall(r'name="([^"]+)"', open(ev.__file__, encoding="utf-8").read())) - {"Import Shipment"}
     assert names and names <= set(chronicle.WORLD_ES), sorted(names - set(chronicle.WORLD_ES))
     assert chronicle.entries({"events": [{"name": "Earthquake", "description": "Tremors..."}]}) == [chronicle.WORLD_ES["Earthquake"]]
+
+
+def test_options_table_projects_without_touching_the_real_city():
+    import agent_actions as aa, json as _json
+    def run(project):
+        e = SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")
+        sig, table = [], []
+        for t in range(9):
+            log = e.run_turn()
+            if project and t in (4, 7):
+                table = aa.options(e, "Casa Aguirre")
+                aa.options(e, "Compañía de Algodón")
+            sig.append(_json.dumps({"m": log["market"], "f": log["flows"]}, sort_keys=True, default=str) + str(round(e.money_stock(), 4)))
+        return sig, table, e
+    plain, _, _ = run(False)
+    projected, table, e = run(True)
+    assert plain == projected                                         # the real simulation never notices
+    text = "\n".join(table)
+    assert "change nothing" in text and "PRICE clothing -10%" in text and "HIRE 4 workshop" in text and "unsold at end" in text
+    assert len(e.log) == 9 and aa._DRY is False
+    import ledger
+    assert ledger.CURRENT is e.ledger
+
+
+def test_cast_house_is_shown_its_options_in_the_typed_briefing():
+    c = _brain()
+    import agent_actions
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tools"))
+    import agent_eval
+    seen = []
+    def spy(prompt, model, schema=None):
+        seen.append(prompt)
+        return agent_eval.scripted(prompt, model, schema)
+    c.PROVIDER_CALLS["spy"] = spy
+    try:
+        e = SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")
+        agent_actions.PERSISTENT_HOUSES = {"Casa Aguirre"}
+        brain = c.Cerebro(provider="spy", background=False, cast=["Casa Aguirre"], governor_every=0)
+        agent_actions.wire(brain, e, c.GOOD_ES)
+        brain.submit(e.run_turn())
+        assert "What the house's books project for the next 3 turns" in seen[0] and "change nothing" in seen[0]
+        brain.show_options = False
+        for _ in range(3):
+            brain.submit(e.run_turn())
+        assert "What the house's books project" not in seen[-1]
+    finally:
+        c.PROVIDER_CALLS.pop("spy", None); agent_actions.PERSISTENT_HOUSES = set()
