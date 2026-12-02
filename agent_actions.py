@@ -116,6 +116,14 @@ GATES = ("shape", "standing", "legality", "means", "rate")
 DECISIONS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "logs", "decisions.jsonl")
 _DRY = False            # True while preview() runs: gates decide, nothing is recorded
 MAX_ORDERS = 3          # orders one decision may carry
+
+
+def max_orders() -> int:
+    """The cap in force: MAX_ORDERS, or fewer when CEREBRO_MAX_ORDERS says so (for measuring; tools/agent_eval.py --max-orders)."""
+    try:
+        return max(1, min(MAX_ORDERS, int(os.environ.get("CEREBRO_MAX_ORDERS", MAX_ORDERS))))
+    except ValueError:
+        return MAX_ORDERS
 last_decision: Dict[str, Any] = {}     # the most recent gate result, for hosts and tests
 
 
@@ -889,7 +897,7 @@ def apply_order(sim: Any, name: str, order: Any, turn: int,
 
 def apply_orders(sim: Any, name: str, orders: List[Any], turn: int,
                  good_aliases: Optional[Dict[str, str]] = None, cap: Optional[int] = None) -> List[dict]:
-    cap = MAX_ORDERS if cap is None else cap
+    cap = max_orders() if cap is None else cap
     out = [apply_order(sim, name, o, turn, good_aliases) for o in (orders or [])[:cap]]
     for extra in (orders or [])[cap:]:
         out.append({"applied": False, "message": "más de {} en una decisión".format(cap),

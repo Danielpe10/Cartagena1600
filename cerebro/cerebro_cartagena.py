@@ -949,7 +949,7 @@ def build_unified_prompt(city: dict, speakers: List[dict], memory: Dict[str, deq
             '  "plan":   "KEEP" if \'Your plan\' still stands; otherwise a NEW plan in {}, one line: the aim, the steps over the'.format(lang),
             "            coming turns, then 'HASTA QUE' and the fact that would make you drop it,",
             '  "avoid":  in {}, the single biggest risk right now, one sentence,'.format(lang),
-            '  "orders": a list of 0 to {} orders, each copied in form from \'Orders open to you NOW\' with your own values.'.format(MAX_ORDERS_PER_DECISION),
+            '  "orders": a list of 0 to {} order{}, each copied in form from \'Orders open to you NOW\' with your own values.'.format(_max_orders(), "" if _max_orders() == 1 else "s"),
             "            They are carried out in the order written. [] changes nothing: your earlier orders stay in force,",
             '  "messages": a list of 0 to {} messages to other houses or the Governor, copied in form from \'Messages you'.format(MAX_MESSAGES_PER_DECISION),
             "            may send NOW'. An OFFER binds you if it is accepted; words are only words. [] sends nothing,",
@@ -967,8 +967,8 @@ def build_unified_prompt(city: dict, speakers: List[dict], memory: Dict[str, deq
             "",
         ]
         lines[:] = [l.replace("- One ACTION per turn. The PLAN may span several turns; the ACTION is its next step only.",
-                              "- Up to {} orders per answer. The plan may span several turns; the orders are its next step only.".format(MAX_ORDERS_PER_DECISION))
-                     .replace("- One ACTION per turn.", "- Up to {} orders per answer.".format(MAX_ORDERS_PER_DECISION))
+                              "- {}. The plan may span several turns; the orders are its next step only.".format(_orders_phrase()))
+                     .replace("- One ACTION per turn.", "- {}.".format(_orders_phrase()))
                     for l in lines]
     i_city = next(i for i, l in enumerate(lines) if l.startswith("CITY STATE --")) - 1
     i_task = lines.index("== YOUR TASK ==")
@@ -983,6 +983,19 @@ def build_unified_prompt(city: dict, speakers: List[dict], memory: Dict[str, deq
 
 _FIELDS = ("PLAN", "AVOID", "ACTION", "EXPECT", "MOOD", "VOICE")
 MAX_ORDERS_PER_DECISION = 3     # must equal agent_actions.MAX_ORDERS
+
+
+def _max_orders() -> int:
+    """The cap in force (agent_actions.max_orders reads the same setting)."""
+    try:
+        return max(1, min(MAX_ORDERS_PER_DECISION, int(os.environ.get("CEREBRO_MAX_ORDERS", MAX_ORDERS_PER_DECISION))))
+    except ValueError:
+        return MAX_ORDERS_PER_DECISION
+
+
+def _orders_phrase() -> str:
+    n = _max_orders()
+    return "One order per answer" if n == 1 else "Up to {} orders per answer".format(n)
 MAX_MESSAGES_PER_DECISION = 2   # must equal agent_actions.MAX_MESSAGES
 # Cost guard (tests/test_sim.py): the most one briefing and one answer schema may weigh, in tokens
 # (estimated at 4 characters each). A new tab must fit inside, or something else must give way.

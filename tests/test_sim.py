@@ -1033,3 +1033,20 @@ def test_rule_houses_seek_marriages_through_the_same_gates():
         married += sum(1 for L in e.log for x in L["people"]["events"] if x["kind"] == "marriage")
         assert all(abs(L["flows"]["unexplained"]) < 1.0 for L in e.log)
     assert married >= 1
+
+
+def test_the_order_cap_can_be_lowered_for_measuring(monkeypatch):
+    """CEREBRO_MAX_ORDERS lowers the cap in the gate and in the brain alike; it can never raise it."""
+    import agent_actions
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "cerebro"))
+    import cerebro_cartagena as c
+    assert agent_actions.max_orders() == c._max_orders() == agent_actions.MAX_ORDERS
+    monkeypatch.setenv("CEREBRO_MAX_ORDERS", "1")
+    assert agent_actions.max_orders() == c._max_orders() == 1
+    assert c._orders_phrase() == "One order per answer"
+    sim = SimEngine(seed=1700, verbose=False)
+    sim.run_turn()
+    got = agent_actions.apply_orders(sim, "Casa Aguirre", [{"verb": "HOLD"}, {"verb": "HOLD"}], sim.turn)
+    assert got[0]["applied"] and not got[1]["applied"] and got[1]["gate"] == "rate"
+    monkeypatch.setenv("CEREBRO_MAX_ORDERS", "9")
+    assert agent_actions.max_orders() == c._max_orders() == agent_actions.MAX_ORDERS

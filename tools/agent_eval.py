@@ -97,7 +97,26 @@ def score_run(seed, base, trial, orders, status, memory, cast) -> dict:
             avg = sum(y["sold"] for y in recent) / len(recent)
             glut += 1 if (x.get("stock", 0) >= 5 and avg > 0 and x.get("stock", 0) >= 2 * avg) else 0
         prices = [x["price"] for x in rows_ if x.get("price")]
-        row = {"idle_turns": idle if rows_ else None, "glut_turns": glut if rows_ else None,
+        moves, streak, run, last = [], 0, 0, None
+        for o in mine:                                    # the longest run of decisions that repeat one move (PRICE+, PRICE-, HIRE, FIRE)
+            ms = set()
+            for x in (o.get("action") or "").split(";"):
+                w = x.split()
+                if w and w[0] == "PRICE" and len(w) >= 3:
+                    ms.add("PRICE" + ("-" if w[2].startswith("-") else "+"))
+                elif w and w[0] in ("HIRE", "FIRE"):
+                    ms.add(w[0])
+            moves.append(ms)
+        for mv in ("PRICE+", "PRICE-", "HIRE", "FIRE"):
+            run = 0
+            for ms in moves:
+                run = run + 1 if mv in ms else 0
+                if run > streak:
+                    streak, last = run, mv
+        row = {"same_move_streak": streak, "same_move": last,
+               "orders_per_decision": round(len(parts) / len(mine), 2) if mine else None,
+               "stock_end": rows_[-1].get("stock") if rows_ else None,
+               "idle_turns": idle if rows_ else None, "glut_turns": glut if rows_ else None,
                "price_end": prices[-1] if prices else None, "price_min": min(prices) if prices else None,
                "decisions": len(mine), "orders": len(given), "orders_passed": sum(1 for o in given if o.get("applied")),
                "verbs": verbs, "plans_made": m.get("plans_made"),
@@ -140,6 +159,10 @@ def summary(runs: List[dict], cast: List[str]) -> dict:
                             "cash_mean": _mean([r.get("cash") for r in rows]), "cash_rules_mean": _mean([r.get("cash_rules") for r in rows]),
                             "orders_passed_pct": round(100.0 * sum(r.get("orders_passed", 0) for r in rows) / orders, 1) if orders else None,
                             "forecasts_right_pct": round(100.0 * sum(a for a, b in fc) / sum(b for a, b in fc), 1) if sum(b for a, b in fc) else None,
+                            "same_move_streak_mean": _mean([r.get("same_move_streak") for r in rows]),
+                            "same_move_streak_max": max([r.get("same_move_streak") or 0 for r in rows], default=0),
+                            "orders_per_decision_mean": round(sum(r.get("orders_per_decision") or 0 for r in rows) / max(1, len(rows)), 2),
+                            "stock_end_mean": _mean([r.get("stock_end") for r in rows]),
                             "idle_turns_mean": _mean([r.get("idle_turns") for r in rows]),
                             "glut_turns_mean": _mean([r.get("glut_turns") for r in rows]),
                             "price_end_mean": _mean([r.get("price_end") for r in rows]),
@@ -196,8 +219,9 @@ def markdown(sheet: dict, before: dict = None) -> str:
           "Failed houses {} · workers {} · contentment {} · treasury {} · largest unexplained money in a turn {}".format(
               w["bankrupt_mean"], w["workers_mean"], w["contentment_mean"], w["treasury_mean"], w["unexplained_max"]),
           "", "Behaviour (mean per run): " + "; ".join(
-              "{} — hands half idle {} turns, unsold stock over two turns of sales {} turns, final price {}".format(
-                  h, r.get("idle_turns_mean"), r.get("glut_turns_mean"), r.get("price_end_mean"))
+              "{} — {} orders a decision, same move repeated {} decisions running (most {}), hands half idle {} turns, unsold stock over two turns of sales {} turns, unsold at the end {}, final price {}".format(
+                  h, r.get("orders_per_decision_mean"), r.get("same_move_streak_mean"), r.get("same_move_streak_max"),
+                  r.get("idle_turns_mean"), r.get("glut_turns_mean"), r.get("stock_end_mean"), r.get("price_end_mean"))
               for h, r in S["agents"].items() if r.get("idle_turns_mean") is not None) + ".",
           "", "Guild in force {} turns per run, {} breaches per run. Runs in which a gremio formed: {} of {}. Messages: {}.".format(
               w.get("guild_turns_mean"), w.get("breaches_mean"), w["runs_with_a_gremio"], len(sheet["runs"]),
@@ -232,10 +256,13 @@ def main() -> None:
     ap.add_argument("--repeats", type=int, default=1, help="runs per seed: the spread between repeats is the noise")
     ap.add_argument("--temperature", type=float, default=None, help="sampling temperature for the model (provider default if unset)")
     ap.add_argument("--no-options", action="store_true", help="hide the projected options table (to measure its effect)")
+    ap.add_argument("--max-orders", type=int, default=None, help="orders one decision may carry (1-3; default 3), to measure its effect")
     ap.add_argument("--compare", default=None, help="an earlier eval_*.json to compare with")
     args = ap.parse_args()
     if args.model:
         os.environ["CEREBRO_MODEL"] = args.model
+    if args.max_orders:
+        os.environ["CEREBRO_MAX_ORDERS"] = str(args.max_orders)
     if args.no_options:
         os.environ["CEREBRO_OPTIONS"] = "0"
     if args.temperature is not None:
