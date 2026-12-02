@@ -595,3 +595,16 @@ sides still reading as a road, no visible quay edge, one prop five times.
 - `polish` works on what is in `art_raw/polish/`; it takes about two seconds a file, so a big drop is cut in
   batches (the device shell stops a command at three minutes).
 - Thirteenth review running on both maps before this goes to Daniel.
+
+### 2026-12-02 — thirteenth QA review, both maps (SHIP WITH FIXES on both)
+- Redrawn people, ships and props: PASS on both maps (size, no fringe, no holes, one family with the buildings).
+- Wall: the sides seen across (sea wall, San Diego north, Compania) now pass. Still failing: (1) the sides that
+  run toward the camera still read as a ramp: the walk is the street's colour and the face a thin sliver;
+  (2) no parapet on the town side, so from inside the walk merges with the paving; (3) at gatehouses the sloped
+  face runs under the tower and ends in a pointed wedge, with a notch and a stray merlon beside some gates;
+  (4) the Media Luna gate: the walk starts at the doorway.
+- Next on the wall: a walk in its own darker stone with a parapet and merlons on both edges; no slope at a cut
+  end so the wall meets a gatehouse square; shorter cut so the gatehouse covers the ends.
+- Other: a stray orange fragment by the castle; a farmer drawn on the church tower (standard map); money numbers
+  on walls; one sentence from two speakers.
+- Shown to Daniel after this review.
