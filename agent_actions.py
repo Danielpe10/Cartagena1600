@@ -1494,11 +1494,11 @@ def options(sim: Any, name: str, good_aliases: Optional[Dict[str, str]] = None,
     L = ["What the house's books project for the next {} turns. Each move is reckoned with every other house keeping".format(horizon),
          "the orders it has now; a price move is reckoned a second time with the rival makers answering in kind.",
          "Which of the two is likelier, 'Your rivals' and 'Who you deal with' tell. A reckoning, not a promise:",
-         "  move                        made   sold  takings  cash change  unsold at end  hands"]
+         "  move                             made   sold  takings  cash change  unsold at end  hands"]
     for label, r, note in rows:
         if r is None:
-            L.append("  {:<26} not possible: {}".format(label, note))
+            L.append("  {:<31} not possible: {}".format(label, note))
         else:
-            L.append("  {:<26} {:>5.0f}  {:>5.0f}  {:>7.0f}  {:>+11.0f}  {:>13.0f}  {:>5}{}".format(
+            L.append("  {:<31} {:>5.0f}  {:>5.0f}  {:>7.0f}  {:>+11.0f}  {:>13.0f}  {:>5}{}".format(
                 label, r["made"], r["sold"], r["takings"], r["cash"], r["unsold"], r["hands"], "" if not note else "   (" + note + ")"))
     return L
