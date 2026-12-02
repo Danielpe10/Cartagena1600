@@ -636,3 +636,16 @@ sides still reading as a road, no visible quay edge, one prop five times.
 - Open, closest view only: quay-side gate doors sit on a band of wall with the left tower's foot above ground; a
   sheer cut in the foot left of each quay gate; faint merlons through the bridge end at the Getsemani gate.
 - **Rule learned:** a piece that meets art is not cut to fit the art; it runs under it and the art covers the join.
+
+### 2026-12-02 — gates line up (nineteenth QA review: SHOW)
+- **Daniel: "walls and gates do not line up."** The gatehouse art stands square to the grid; after the plan was
+  bent the wall ran at a slant through almost every gate. Each gate now has its own straight stretch of wall, four
+  tiles either side, along the grid axis nearest the wall there (written into the plan's wall lists, so the tiles,
+  the drawn wall and the placement agree). The gatehouse stands a tile toward its door, so the doorway is on the
+  ground. The bridge between the towns runs straight from gate centre to gate centre; the Media Luna causeway
+  starts at its gate; a bridge that ends at a gate runs in under the gatehouse.
+- Reviewer: every gatehouse square to its wall, doors on the ground, bridge straight, no regression. Open: a
+  wedge-shaped fin where the slanting wall meets the Aduana gate's straight stretch; the Getsemani end of the
+  bridge meets the gatehouse's side, since its door faces into town.
+- **Rule learned:** art that can only stand square to the grid needs the ground it stands on made square, not
+  the art turned.

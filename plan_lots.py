@@ -291,7 +291,7 @@ def _walls(m, wall: dict, sprites: dict, out: List[dict]) -> None:
         mc, mr = sum(p[0] for p in poly) / len(poly), sum(p[1] for p in poly) / len(poly)
         for g in gates:                                      # a gate by a corner of the plan: the corner is the gate
             j = min(range(len(poly)), key=lambda i: abs(poly[i][0] - g[0]) + abs(poly[i][1] - g[1]))
-            if abs(poly[j][0] - g[0]) + abs(poly[j][1] - g[1]) <= 5:
+            if abs(poly[j][0] - g[0]) + abs(poly[j][1] - g[1]) < 1:     # (the plan gives each gate its own straight stretch)
                 poly[j] = g
         placed_gates = {}
         for i, a in enumerate(poly):
@@ -307,12 +307,7 @@ def _walls(m, wall: dict, sprites: dict, out: List[dict]) -> None:
             pts = [a] + [g for _, g in sorted(on) if g not in (a, b)] + [b]
             along = abs(ec) >= abs(er)                       # a gatehouse here stands along this axis
             for g in [g for _, g in on]:
-                way = along
-                for br in m.plan.get("bridges", []):         # a gate at a bridge head is turned so the bridge runs through its arch
-                    for end, other in ((br["from"], br["to"]), (br["to"], br["from"])):
-                        if abs(end[0] + ox - g[0]) + abs(end[1] + oy - g[1]) <= 10:
-                            way = abs(other[0] - end[0]) < abs(other[1] - end[1])
-                placed_gates.setdefault(g, way)
+                placed_gates.setdefault(g, along)            # square to the wall's own straight stretch
             for p0, p1 in zip(pts, pts[1:]):
                 def trim(p, toward):                         # start or end a leg at the gatehouse's side, not its middle
                     if p not in placed_gates:
@@ -367,8 +362,9 @@ def _walls(m, wall: dict, sprites: dict, out: List[dict]) -> None:
         joints = []
         for (gc, gr), al in placed_gates.items():
             w, d = (gw, gd) if al else (gd, gw)
-            made.append({"sprite": gate, "flip": not al, "c": gc - gw // 2 if al else gc - gd // 2,
-                         "r": gr - gd // 2 if al else gr - gw // 2, "w": w, "d": d, "walk": True, "wall": True})
+            # a tile toward its door, so the doorway stands on the ground in front of the wall, not on its foot
+            made.append({"sprite": gate, "flip": not al, "c": gc - gw // 2 if al else gc - gd // 2 + 1,
+                         "r": gr - gd // 2 + 1 if al else gr - gw // 2, "w": w, "d": d, "walk": True, "wall": True})
     for o in ([] if drawn else made):                        # stone stands on strand, not on water
         for y in range(o["r"] - 1, o["r"] + o["d"] + 1):
             for x in range(o["c"] - 1, o["c"] + o["w"] + 1):
