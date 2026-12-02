@@ -248,3 +248,15 @@ palace's 1785 flag), G2 (import lines read like log entries), G5 (one line from 
   hard seam; the inn is nearly as long as the palace.
 - The one-line change in `cerebro/cerebro_cartagena.py` is NOT committed: that file also holds the other
   session's uncommitted work.
+
+### 2026-12-01 — music
+- `static/music.js`: the town's music, made in the browser with the Web Audio API (no files, no licence): a cumbia
+  groove (güiro, llamador, tambora, bass) under a Spanish guitar line in A minor, form: groove, A A B A, repeat.
+  It slows and softens at night, the drums get busier with trade, and there is a drum fill when news arrives.
+  Key `m` mutes; `?music=0` turns it off; `?vol=0..1` sets the level. A normal browser only plays after a click
+  or key press (the status shows "♪ clic para oír"); an OBS browser source plays at once.
+- Checked without ears: rendered offline, no clipping (peak 0.57), energy spread across bass, guitar and melody.
+  **Nobody has listened to it in the game yet**; Daniel judges the tune from the two MP3 previews.
+- SJinn `seed-audio-1-0` music test: one clip, 100 credits (~$0.06). Result
+  https://edit.comfyonline.app/result/d2ab704f-c3be-454d-8fb9-dde46e883f02.mp3 (task 6a9fad5c). Not heard by Claude
+  (that host is unreachable from here). Total SJinn spend 4,900 credits (~$2.94).
