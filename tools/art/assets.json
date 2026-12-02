@@ -1699,6 +1699,64 @@
         "4:3",
         "https://edit.comfyonline.app/ac683588-3078-4d19-9062-9b56650db2e8.png"
       ]
+    },
+    "harbour-2": {
+      "what": "buildings and harbour structures",
+      "cols": 2,
+      "rows": 2,
+      "aspect_ratio": "4:3",
+      "needs": "civic-2",
+      "reference": {
+        "kind": "the approved wall sheet",
+        "url": "https://edit.comfyonline.app/result/2cf471da-98ae-4e63-b542-9a9527d6546e.png",
+        "intro": "Image 1 shows four objects on a flat magenta background; one of them is a straight section of a tall grey-brown stone city wall with battlements. Match the pixel size, level of detail, palette, outlines, light direction and viewing angle of image 1 exactly, and use exactly the same stone, the same battlements and the same wall height as that wall for the stone objects below. Draw the different objects listed below, not the ones in image 1."
+      },
+      "each": "Each one is complete and free-standing, visible down to its base.",
+      "cells": [
+        {
+          "id": "torreon",
+          "footprint": [
+            2,
+            2
+          ],
+          "desc": "one square stone wall tower standing alone, in the same stone as the city wall and a little taller than it, with a slightly sloped base, battlements around its flat top and one narrow slit window on each visible face; no wall attached to it on any side"
+        },
+        {
+          "id": "muelle_grande",
+          "footprint": [
+            2,
+            4
+          ],
+          "desc": "one section of a broad timber wharf, twice as wide as a simple pier: heavy plank decking on thick dark wooden piles, with iron mooring posts along both edges and a few coils of rope, running up and to the right"
+        },
+        {
+          "id": "tinglado",
+          "footprint": [
+            5,
+            2
+          ],
+          "desc": "a long open customs shed for a quay: a terracotta roof on a row of thick timber posts, open on all sides, with stacked crates, barrels and bales of cloth underneath and a weighing scale at one end"
+        },
+        {
+          "id": "aduana_real",
+          "footprint": [
+            7,
+            4
+          ],
+          "desc": "the royal customs house, a very long and important two-storey building of the Spanish Caribbean around 1600: an arcade of many round stone arches along the whole ground floor, a long wooden balcony gallery along the whole upper floor, whitewashed walls, a terracotta hip roof, a carved stone doorway in the middle with a royal coat of arms above it"
+        }
+      ],
+      "note": "2026-12-02 Daniel: 'you still haven't fixed weird wall intersections' (two straight sections crossing at a turn show their cut ends) and 'pier is way too small and insignificant... aduana building should be bigger'. A tower for every turn of the wall, a broad wharf, a quay shed, a customs house of the right size.",
+      "task": "c165b9ac-7ba7-45ba-95e9-a353715f900c",
+      "url": "https://edit.comfyonline.app/result/80ac7fe5-80b4-4d79-b133-ddcc9c4c89ab.jpg",
+      "approved": null,
+      "recorded": "2026-12-02",
+      "made_with": [
+        2,
+        2,
+        "4:3",
+        "own reference: the approved wall sheet"
+      ]
     }
   },
   "planned_not_specified_yet": {

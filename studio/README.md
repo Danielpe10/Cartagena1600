@@ -517,3 +517,20 @@ saw-tooth joints, holes at the bridge heads, wall teeth standing in water (B4); 
   the shell may not delete.
 - **Grok polish sample (Inquisition palace):** through `art.py polish` it sits well beside its neighbours; Grok had
   cast a shadow on the backdrop, which left a pink fringe: `polish` now keys out darker pink too.
+
+### 2026-12-02 — "weird wall intersections"; a wharf worth the name
+- **Daniel: "you still haven't fixed weird wall intersections."** Right: the far-view fix was a different fault.
+  Seen close, a wall section's art ends in a flat cut, so wherever the saw-tooth turned, two sections crossed with
+  their cut ends showing; ten turns to a stretch made it the look of the whole wall. Now a slanting stretch takes
+  long straight steps (`run`: three sections) and every turn gets a tower (`joint`). The old 3x3 bastion stands in
+  until `torreon` is published.
+- **Daniel: "pier is way too small and insignificant... integrate better with map and flow... aduana building
+  should be bigger."** The quay is now 15 tiles deep and 45 long, south of the bridge where the channel opens into
+  the bay (further north a pier reaches Getsemani's wall); four piers three sections long; a street from the Plaza
+  de la Aduana through the Puerta de la Aduana onto the stones; royal warehouses beside the plaza; cargo across
+  the apron; what is built outside (the battery) stands on strand.
+- **Ordered `harbour-2` (150 credits; total 6,400, about $3.84):** `torreon`, `muelle_grande` (a wharf twice a
+  pier's width), `tinglado` (quay shed), `aduana_real` (7x4). Reference: the approved wall sheet, for the stone.
+- Not reviewed: the new wall and wharf (director only).
+- **Rule learned:** look at a joint at full zoom before calling pieces "joined"; a straight piece needs its own
+  corner piece wherever it turns.

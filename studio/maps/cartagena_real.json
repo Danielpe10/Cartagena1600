@@ -18,7 +18,7 @@
       221
     ],
     "dock": [
-      122,
+      126,
       214
     ],
     "zones": {
@@ -197,8 +197,8 @@
         192
       ],
       "Puerta de la Aduana": [
-        116,
-        212
+        117,
+        214
       ]
     },
     "avenues": {
@@ -237,6 +237,12 @@
         191,
         110,
         191
+      ],
+      "Calle del Muelle": [
+        104,
+        214,
+        117,
+        214
       ]
     }
   },
@@ -768,15 +774,15 @@
     {
       "name": "Muelle de la Aduana",
       "rows": [
-        199,
-        238
+        207,
+        252
       ],
       "near_c": [
         104,
-        136
+        140
       ],
-      "width": 7
+      "width": 15
     }
   ],
-  "quays_note": "A quay is a paved strip outside the wall on the bay side (+c): for each row in 'rows' it runs 'width' tiles out from the outermost wall tile found between the columns 'near_c'. The Aduana's wharf on the Bahia de las Animas is where the fleets were unloaded."
+  "quays_note": "A quay is a paved strip outside the wall on the bay side (+c): for each row in 'rows' it runs 'width' tiles out from the outermost wall tile found between the columns 'near_c'. The Aduana's wharf on the Bahia de las Animas is where the fleets were unloaded. It starts south of the bridge, where the channel to Getsemani opens into the bay: further north a pier would reach the other wall."
 }
