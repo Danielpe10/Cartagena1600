@@ -20,7 +20,7 @@ a parent Daniel has not approved.
                                                    write sprites + a contact sheet to art_raw/_review/
     python tools/art/art.py polish                 cut every art_raw/polish/<id>.jpg (a hand-made high-resolution redraw
                                                    of an approved object) into a double-resolution sprite
-    python tools/art/art.py publish                copy every approved sheet's sprites to static/buildings/ + manifest
+    python tools/art/art.py publish                copy every approved sheet's sprites to static/buildings, characters, items, ships + manifest
                                                    (a polished sprite replaces the plain one)
 
 pull needs only the standard library. palette and pack need Pillow and numpy.
@@ -531,8 +531,12 @@ def cmd_publish():
     import shutil
     from PIL import Image
     assets = load(ASSETS_FILE)
-    out = ROOT / "static" / "buildings"
-    out.mkdir(parents=True, exist_ok=True)
+    # one folder per kind of thing, so the art can be found by eye: static/buildings, characters, items, ships
+    folder_of = lambda kind: {"people": "characters", "small objects": "items", "ships": "ships"}.get(kind, "buildings")
+    folders = ("buildings", "characters", "items", "ships")
+    for f in folders:
+        (ROOT / "static" / f).mkdir(parents=True, exist_ok=True)
+    written = set()
     manifest = {"about": "Isometric object sprites. anchor_x = the x of the sprite's lowest point, which sits on the near "
                          "corner of its footprint. footprint = [tiles along the left-front wall, tiles along the "
                          "right-front wall], measured from the sprite. Mirroring a sprite swaps the two. "
@@ -551,7 +555,10 @@ def cmd_publish():
             if not src.exists():
                 print("missing (run pack {}): {}".format(sid, cell["id"]))
                 continue
-            shutil.copyfile(src, out / (cell["id"] + ".png"))
+            kind = cell.get("kind", sheet["what"])
+            rel = folder_of(kind) + "/" + cell["id"] + ".png"
+            shutil.copyfile(src, ROOT / "static" / rel)
+            written.add(rel)
             im = Image.open(src).convert("RGBA")
             w, h = im.size
             # The lowest opaque pixels are the near corner of the object: that is where it touches the map.
@@ -570,12 +577,21 @@ def cmd_publish():
                 sw, sd = cell["footprint"]
                 fw, fd = min(((sw, sd), (sd, sw)), key=lambda f: abs(auto - f[0] * half))
                 anchor = round(w * fw / (fw + fd))
-            manifest["sprites"][cell["id"]] = {"image": "buildings/" + cell["id"] + ".png", "w": w, "h": h,
+            manifest["sprites"][cell["id"]] = {"image": rel, "w": w, "h": h,
                                                "scale": scale, "anchor_x": anchor, "footprint": [fw, fd], "sheet": sid,
-                                               "kind": cell.get("kind", sheet["what"])}
+                                               "kind": kind}
             n += 1
     save(ROOT / "static" / "buildings.json", manifest)
-    print("published {} sprite(s) -> static/buildings/".format(n))
+    stale = [p for f in folders for p in (ROOT / "static" / f).glob("*.png") if f + "/" + p.name not in written]
+    for p in stale:                                           # a sprite that moved folder or is no longer published
+        try:
+            p.unlink()
+        except OSError:                                       # deleting is not allowed from Claude's shell: set it aside
+            aside = ROOT / "static" / "_to_delete"
+            aside.mkdir(exist_ok=True)
+            p.rename(aside / (p.parent.name + "__" + p.name))
+    counts = {f: sum(1 for r in written if r.startswith(f + "/")) for f in folders}
+    print("published {} sprite(s) -> static/: {}".format(n, ", ".join("{} {}".format(v, k) for k, v in counts.items())))
 
 
 # ---- main -------------------------------------------------------------------------------------------------

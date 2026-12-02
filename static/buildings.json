@@ -392,7 +392,7 @@
       "kind": "buildings and harbour structures"
     },
     "galeon": {
-      "image": "buildings/galeon.png",
+      "image": "ships/galeon.png",
       "w": 192,
       "h": 200,
       "scale": 2,
@@ -405,7 +405,7 @@
       "kind": "ships"
     },
     "galeon_anclado": {
-      "image": "buildings/galeon_anclado.png",
+      "image": "ships/galeon_anclado.png",
       "w": 192,
       "h": 194,
       "scale": 2,
@@ -418,7 +418,7 @@
       "kind": "ships"
     },
     "balandra": {
-      "image": "buildings/balandra.png",
+      "image": "ships/balandra.png",
       "w": 128,
       "h": 178,
       "scale": 2,
@@ -431,7 +431,7 @@
       "kind": "ships"
     },
     "barca_pesca": {
-      "image": "buildings/barca_pesca.png",
+      "image": "ships/barca_pesca.png",
       "w": 96,
       "h": 117,
       "scale": 2,
@@ -444,7 +444,7 @@
       "kind": "ships"
     },
     "bote": {
-      "image": "buildings/bote.png",
+      "image": "ships/bote.png",
       "w": 64,
       "h": 42,
       "scale": 2,
@@ -457,7 +457,7 @@
       "kind": "ships"
     },
     "barco_pirata": {
-      "image": "buildings/barco_pirata.png",
+      "image": "ships/barco_pirata.png",
       "w": 160,
       "h": 176,
       "scale": 2,
@@ -470,7 +470,7 @@
       "kind": "ships"
     },
     "canoa": {
-      "image": "buildings/canoa.png",
+      "image": "ships/canoa.png",
       "w": 96,
       "h": 63,
       "scale": 2,
@@ -483,7 +483,7 @@
       "kind": "ships"
     },
     "patache": {
-      "image": "buildings/patache.png",
+      "image": "ships/patache.png",
       "w": 128,
       "h": 128,
       "scale": 2,
@@ -548,7 +548,7 @@
       "kind": "buildings"
     },
     "cajas": {
-      "image": "buildings/cajas.png",
+      "image": "items/cajas.png",
       "w": 64,
       "h": 62,
       "scale": 2,
@@ -561,7 +561,7 @@
       "kind": "small objects"
     },
     "barriles": {
-      "image": "buildings/barriles.png",
+      "image": "items/barriles.png",
       "w": 64,
       "h": 57,
       "scale": 2,
@@ -574,7 +574,7 @@
       "kind": "small objects"
     },
     "sacos": {
-      "image": "buildings/sacos.png",
+      "image": "items/sacos.png",
       "w": 64,
       "h": 51,
       "scale": 2,
@@ -587,7 +587,7 @@
       "kind": "small objects"
     },
     "carreta": {
-      "image": "buildings/carreta.png",
+      "image": "items/carreta.png",
       "w": 64,
       "h": 49,
       "scale": 2,
@@ -600,7 +600,7 @@
       "kind": "small objects"
     },
     "pozo": {
-      "image": "buildings/pozo.png",
+      "image": "items/pozo.png",
       "w": 64,
       "h": 92,
       "scale": 2,
@@ -613,7 +613,7 @@
       "kind": "small objects"
     },
     "palma": {
-      "image": "buildings/palma.png",
+      "image": "items/palma.png",
       "w": 96,
       "h": 130,
       "scale": 2,
@@ -626,7 +626,7 @@
       "kind": "small objects"
     },
     "ceiba": {
-      "image": "buildings/ceiba.png",
+      "image": "items/ceiba.png",
       "w": 128,
       "h": 124,
       "scale": 2,
@@ -639,7 +639,7 @@
       "kind": "small objects"
     },
     "arbusto": {
-      "image": "buildings/arbusto.png",
+      "image": "items/arbusto.png",
       "w": 48,
       "h": 41,
       "scale": 2,
@@ -652,7 +652,7 @@
       "kind": "small objects"
     },
     "canon": {
-      "image": "buildings/canon.png",
+      "image": "items/canon.png",
       "w": 56,
       "h": 39,
       "scale": 2,
@@ -665,7 +665,7 @@
       "kind": "small objects"
     },
     "cruz": {
-      "image": "buildings/cruz.png",
+      "image": "items/cruz.png",
       "w": 55,
       "h": 96,
       "scale": 2,
@@ -678,7 +678,7 @@
       "kind": "small objects"
     },
     "fuente": {
-      "image": "buildings/fuente.png",
+      "image": "items/fuente.png",
       "w": 64,
       "h": 67,
       "scale": 2,
@@ -691,7 +691,7 @@
       "kind": "small objects"
     },
     "farol": {
-      "image": "buildings/farol.png",
+      "image": "items/farol.png",
       "w": 29,
       "h": 72,
       "scale": 2,
@@ -704,7 +704,7 @@
       "kind": "small objects"
     },
     "cerca": {
-      "image": "buildings/cerca.png",
+      "image": "items/cerca.png",
       "w": 64,
       "h": 62,
       "scale": 2,
@@ -717,7 +717,7 @@
       "kind": "small objects"
     },
     "horca_heno": {
-      "image": "buildings/horca_heno.png",
+      "image": "items/horca_heno.png",
       "w": 60,
       "h": 62,
       "scale": 2,
@@ -730,7 +730,7 @@
       "kind": "small objects"
     },
     "ancla": {
-      "image": "buildings/ancla.png",
+      "image": "items/ancla.png",
       "w": 52,
       "h": 50,
       "scale": 2,
@@ -743,7 +743,7 @@
       "kind": "small objects"
     },
     "fardos": {
-      "image": "buildings/fardos.png",
+      "image": "items/fardos.png",
       "w": 52,
       "h": 51,
       "scale": 2,
@@ -756,7 +756,7 @@
       "kind": "small objects"
     },
     "hacendado": {
-      "image": "buildings/hacendado.png",
+      "image": "characters/hacendado.png",
       "w": 18,
       "h": 40,
       "scale": 2,
@@ -769,7 +769,7 @@
       "kind": "people"
     },
     "capataz": {
-      "image": "buildings/capataz.png",
+      "image": "characters/capataz.png",
       "w": 19,
       "h": 40,
       "scale": 2,
@@ -782,7 +782,7 @@
       "kind": "people"
     },
     "campesino": {
-      "image": "buildings/campesino.png",
+      "image": "characters/campesino.png",
       "w": 28,
       "h": 40,
       "scale": 2,
@@ -795,7 +795,7 @@
       "kind": "people"
     },
     "tendero": {
-      "image": "buildings/tendero.png",
+      "image": "characters/tendero.png",
       "w": 18,
       "h": 41,
       "scale": 2,
@@ -808,7 +808,7 @@
       "kind": "people"
     },
     "artesano": {
-      "image": "buildings/artesano.png",
+      "image": "characters/artesano.png",
       "w": 19,
       "h": 40,
       "scale": 2,
@@ -821,7 +821,7 @@
       "kind": "people"
     },
     "jornalero": {
-      "image": "buildings/jornalero.png",
+      "image": "characters/jornalero.png",
       "w": 19,
       "h": 40,
       "scale": 2,
@@ -834,7 +834,7 @@
       "kind": "people"
     },
     "mercader": {
-      "image": "buildings/mercader.png",
+      "image": "characters/mercader.png",
       "w": 20,
       "h": 40,
       "scale": 2,
@@ -847,7 +847,7 @@
       "kind": "people"
     },
     "monopolista": {
-      "image": "buildings/monopolista.png",
+      "image": "characters/monopolista.png",
       "w": 21,
       "h": 40,
       "scale": 2,
@@ -860,7 +860,7 @@
       "kind": "people"
     },
     "contrabandista": {
-      "image": "buildings/contrabandista.png",
+      "image": "characters/contrabandista.png",
       "w": 21,
       "h": 40,
       "scale": 2,
@@ -873,7 +873,7 @@
       "kind": "people"
     },
     "gobernador": {
-      "image": "buildings/gobernador.png",
+      "image": "characters/gobernador.png",
       "w": 24,
       "h": 40,
       "scale": 2,
@@ -886,7 +886,7 @@
       "kind": "people"
     },
     "vecino": {
-      "image": "buildings/vecino.png",
+      "image": "characters/vecino.png",
       "w": 21,
       "h": 41,
       "scale": 2,
@@ -899,7 +899,7 @@
       "kind": "people"
     },
     "soldado": {
-      "image": "buildings/soldado.png",
+      "image": "characters/soldado.png",
       "w": 23,
       "h": 40,
       "scale": 2,
@@ -912,7 +912,7 @@
       "kind": "people"
     },
     "estibador": {
-      "image": "buildings/estibador.png",
+      "image": "characters/estibador.png",
       "w": 22,
       "h": 40,
       "scale": 2,
@@ -925,7 +925,7 @@
       "kind": "people"
     },
     "fraile": {
-      "image": "buildings/fraile.png",
+      "image": "characters/fraile.png",
       "w": 18,
       "h": 40,
       "scale": 2,
@@ -938,7 +938,7 @@
       "kind": "people"
     },
     "vendedora": {
-      "image": "buildings/vendedora.png",
+      "image": "characters/vendedora.png",
       "w": 17,
       "h": 40,
       "scale": 2,
@@ -1211,7 +1211,7 @@
       "kind": "buildings"
     },
     "monopolista_back": {
-      "image": "buildings/monopolista_back.png",
+      "image": "characters/monopolista_back.png",
       "w": 21,
       "h": 40,
       "scale": 2,
@@ -1224,7 +1224,7 @@
       "kind": "people"
     },
     "contrabandista_back": {
-      "image": "buildings/contrabandista_back.png",
+      "image": "characters/contrabandista_back.png",
       "w": 20,
       "h": 39,
       "scale": 2,
@@ -1237,7 +1237,7 @@
       "kind": "people"
     },
     "gobernador_back": {
-      "image": "buildings/gobernador_back.png",
+      "image": "characters/gobernador_back.png",
       "w": 25,
       "h": 40,
       "scale": 2,
@@ -1250,7 +1250,7 @@
       "kind": "people"
     },
     "vecino_back": {
-      "image": "buildings/vecino_back.png",
+      "image": "characters/vecino_back.png",
       "w": 21,
       "h": 40,
       "scale": 2,
@@ -1263,7 +1263,7 @@
       "kind": "people"
     },
     "hacendado_back": {
-      "image": "buildings/hacendado_back.png",
+      "image": "characters/hacendado_back.png",
       "w": 19,
       "h": 40,
       "scale": 2,
@@ -1276,7 +1276,7 @@
       "kind": "people"
     },
     "capataz_back": {
-      "image": "buildings/capataz_back.png",
+      "image": "characters/capataz_back.png",
       "w": 19,
       "h": 40,
       "scale": 2,
@@ -1289,7 +1289,7 @@
       "kind": "people"
     },
     "campesino_back": {
-      "image": "buildings/campesino_back.png",
+      "image": "characters/campesino_back.png",
       "w": 24,
       "h": 40,
       "scale": 2,
@@ -1302,7 +1302,7 @@
       "kind": "people"
     },
     "tendero_back": {
-      "image": "buildings/tendero_back.png",
+      "image": "characters/tendero_back.png",
       "w": 18,
       "h": 40,
       "scale": 2,
@@ -1315,7 +1315,7 @@
       "kind": "people"
     },
     "artesano_back": {
-      "image": "buildings/artesano_back.png",
+      "image": "characters/artesano_back.png",
       "w": 19,
       "h": 40,
       "scale": 2,
@@ -1328,7 +1328,7 @@
       "kind": "people"
     },
     "jornalero_back": {
-      "image": "buildings/jornalero_back.png",
+      "image": "characters/jornalero_back.png",
       "w": 20,
       "h": 40,
       "scale": 2,
@@ -1341,7 +1341,7 @@
       "kind": "people"
     },
     "mercader_back": {
-      "image": "buildings/mercader_back.png",
+      "image": "characters/mercader_back.png",
       "w": 20,
       "h": 40,
       "scale": 2,
@@ -1354,7 +1354,7 @@
       "kind": "people"
     },
     "soldado_back": {
-      "image": "buildings/soldado_back.png",
+      "image": "characters/soldado_back.png",
       "w": 21,
       "h": 39,
       "scale": 2,
@@ -1367,7 +1367,7 @@
       "kind": "people"
     },
     "estibador_back": {
-      "image": "buildings/estibador_back.png",
+      "image": "characters/estibador_back.png",
       "w": 22,
       "h": 41,
       "scale": 2,
@@ -1380,7 +1380,7 @@
       "kind": "people"
     },
     "fraile_back": {
-      "image": "buildings/fraile_back.png",
+      "image": "characters/fraile_back.png",
       "w": 18,
       "h": 41,
       "scale": 2,
@@ -1393,7 +1393,7 @@
       "kind": "people"
     },
     "vendedora_back": {
-      "image": "buildings/vendedora_back.png",
+      "image": "characters/vendedora_back.png",
       "w": 17,
       "h": 40,
       "scale": 2,
@@ -1577,7 +1577,7 @@
     "palacio_inquisicion": {
       "image": "buildings/palacio_inquisicion.png",
       "w": 288,
-      "h": 238,
+      "h": 248,
       "scale": 2,
       "anchor_x": 160,
       "footprint": [
