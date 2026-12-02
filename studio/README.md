@@ -487,3 +487,22 @@ running, huts stuck to houses in Getsemani. Far views had no holes and no missin
   and a shore battery are under `outside`. Merchants' dock errands go to the quay's tiles.
 - Ticker: the simulation's "Population grew ..." line is said in Spanish.
 - Reviewer running on 22 views (wall in art, new buildings, wharf).
+
+### 2026-12-02 — ninth QA review: wall in art, new buildings, wharf (verdict: SHIP WITH FIXES)
+New buildings passed (clear ground, a street or plaza before each, each unlike the cathedral), bar the council
+house standing across a warehouse front. Piers, ships, cranes and cargo passed. Failed: the gatehouses stood free
+inside the wall and missed their bridges, and the wharf gate was walled off from its quay (C1); slits at the
+saw-tooth joints, holes at the bridge heads, wall teeth standing in water (B4); sections drawn through bastions
+(C1); five boats on land (B5); a straight edge on the pale water at the map's border (B5); English in the ticker
+(G1/G2); a market stall cut by a gatehouse.
+- Fixed in `_walls`: the wall's line passes exactly through every gate and the gatehouse stands in it, turned to
+  the wall (a gate by a corner of the plan becomes that corner); neighbouring sections share a tile; a section that
+  would run into a bastion is slid back to its edge; whatever the wall stands on becomes strand. A ship under
+  `outside` is moved to the nearest spot that is all water. No stall within five tiles of a gate. The sea fades to
+  the open-sea colour over thirty tiles at the border. Ticker: "(llega ...)" notes dropped.
+- **Not re-reviewed:** checked by the director on four views only.
+- Open: the council house over the warehouse front; no stalls on the Plaza Mayor; a man behind a house reads as on
+  its roof; bubble and tag can cover a landmark; one sentence from two speakers; the castle has no road; the
+  bridges land on bare strand outside; the slaughterhouse and town hospital were in no review view.
+- **Rule learned:** a gate is a point the wall must pass through, not a thing set near it; anything built from
+  pieces is checked at its joints, its ends and where it meets water.

@@ -164,7 +164,8 @@ def place(m, cfg: dict, sprites: dict) -> List[dict]:
             if stalls:
                 for y in range(r + 1, r + h - 1, 3):
                     for x in range(c + 1, c + w - 1, 3):
-                        if not used[y][x] and (x, y) != (c + w // 2, r + h // 2):
+                        if not used[y][x] and (x, y) != (c + w // 2, r + h // 2) and not any(
+                                abs(x - gx - ox) <= 5 and abs(y - gy - oy) <= 5 for gx, gy in m.plan[town].get("gates", {}).values()):
                             put(stalls[_h("stall", x, y) % len(stalls)], x, y, 1, 1)
     _walls(m, cfg.get("wall") or {}, sprites, out)
     hb = cfg.get("harbour") or {}                            # piers out from the quay, a ship at each, cargo on the stones
@@ -200,7 +201,15 @@ def place(m, cfg: dict, sprites: dict) -> List[dict]:
             c, r = o["at"][0] + ox - w // 2, o["at"][1] + oy - d // 2
             if 0 <= c and 0 <= r and c + w <= C and r + d <= R:
                 extra = {"scale": o["scale"]} if o.get("scale") else {}
-                if o.get("ship"):
+                if o.get("ship"):                           # a ship lies on water: the nearest spot that is all water
+                    wet = lambda cc, rr: 0 <= cc and 0 <= rr and cc + w <= C and rr + d <= R and all(
+                        grid[y][x] == m.WATER for y in range(rr - 1, rr + d + 1) for x in range(cc - 1, cc + w + 1)
+                        if 0 <= x < C and 0 <= y < R)
+                    spot = next(((c + i, r + j) for rad in range(0, 40, 2) for j in range(-rad, rad + 1, 2)
+                                 for i in range(-rad, rad + 1, 2) if max(abs(i), abs(j)) == rad and wet(c + i, r + j)), None)
+                    if not spot:
+                        continue
+                    c, r = spot
                     extra.update(ship=True, walk=True)
                 out.append(dict({"sprite": o["sprite"], "c": c, "r": r, "w": w, "d": d}, **extra))
     return out
@@ -208,53 +217,92 @@ def place(m, cfg: dict, sprites: dict) -> List[dict]:
 
 def _walls(m, wall: dict, sprites: dict, out: List[dict]) -> None:
     """The wall in art.  The sections we have run along the grid, so a slanting stretch of wall is built as a
-    saw-tooth of whole sections (as bastioned walls really were), always stepping to the outside of the town;
-    a bastion stands on every corner of the plan and a gatehouse on every gate."""
+    saw-tooth of whole sections (as bastioned walls really were), always stepping to the outside of the town.
+    Neighbours share a tile, so no slit shows at a joint.  The line passes exactly through every gate, where a
+    gatehouse stands in it, turned to the wall; a bastion stands on every corner of the plan, and a section that
+    would run into one is slid back to its edge.  Whatever the wall stands on becomes strand, never water."""
     sec, cor, gate = (wall.get(k) if wall.get(k) in sprites else None for k in ("section", "corner", "gate"))
     if not sec:
         return
     n = sprites[sec]["footprint"][0]
+    k = sprites[cor]["footprint"][0] if cor else 0
+    gw, gd = sprites[gate]["footprint"] if gate else (0, 0)
     ox, oy = m.plan["offset"]
+    C, R = m.MAP_COLS, m.MAP_ROWS
+    made: List[dict] = []
     for town in ("city", "getsemani"):
         t = m.plan.get(town)
         if not t:
             continue
         poly = [(c + ox, r + oy) for c, r in t["wall"]]
-        gates = [(c + ox, r + oy) for c, r in t.get("gates", {}).values()]
+        gates = [(c + ox, r + oy) for c, r in t.get("gates", {}).values()] if gate else []
+        boxes = [(c + ox - k // 2, r + oy - k // 2) for c, r in t.get("bastions", {}).values()] if cor else []
         mc, mr = sum(p[0] for p in poly) / len(poly), sum(p[1] for p in poly) / len(poly)
+        for g in gates:                                      # a gate by a corner of the plan: the corner is the gate
+            j = min(range(len(poly)), key=lambda i: abs(poly[i][0] - g[0]) + abs(poly[i][1] - g[1]))
+            if abs(poly[j][0] - g[0]) + abs(poly[j][1] - g[1]) <= 5:
+                poly[j] = g
+        placed_gates = {}
         for i, a in enumerate(poly):
             b = poly[(i + 1) % len(poly)]
-            ac, ar = a
             ec, er = b[0] - a[0], b[1] - a[1]
-            side = lambda c, r: ec * (r - ar) - er * (c - ac)          # which side of this stretch a point is on
-            outer = -1 if side(mc, mr) > 0 else 1
-            c, r = a
-            while (c, r) != b:
-                moves = []
-                if c != b[0]:
-                    step = min(n, abs(b[0] - c)) * (1 if b[0] > c else -1)
-                    moves.append((c + step, r))
-                if r != b[1]:
-                    step = min(n, abs(b[1] - r)) * (1 if b[1] > r else -1)
-                    moves.append((c, r + step))
-                # stay on the outer side of the line, as near it as may be
-                nc, nr = min(moves, key=lambda p: (side(p[0], p[1]) * outer < 0, abs(side(p[0], p[1]))))
-                along_c = nr == r
-                lo = min(c, nc) if along_c else min(r, nr)
-                hi = max(c, nc) if along_c else max(r, nr)
-                if hi - lo < n:                                        # a short last step: a whole section, lapping back
-                    lo = hi - n if (nc > c or nr > r) else lo
-                pc, pr = (lo, r) if along_c else (c, lo)
-                w, d = (n, 1) if along_c else (1, n)
-                near_gate = any(pc - 3 <= gc <= pc + w + 2 and pr - 3 <= gr <= pr + d + 2 for gc, gr in gates)
-                if not near_gate:
-                    out.append({"sprite": sec, "flip": not along_c, "c": pc, "r": pr, "w": w, "d": d, "wall": True})
-                c, r = nc, nr
-        if cor:
-            k = sprites[cor]["footprint"][0]
-            for name, (c, r) in t.get("bastions", {}).items():
-                out.append({"sprite": cor, "flip": False, "c": c + ox - k // 2, "r": r + oy - k // 2, "w": k, "d": k, "wall": True})
-        if gate:
-            gw, gd = sprites[gate]["footprint"]
-            for gc, gr in gates:
-                out.append({"sprite": gate, "flip": False, "c": gc - gw // 2, "r": gr - gd // 2, "w": gw, "d": gd, "walk": True, "wall": True})
+            L2 = float(ec * ec + er * er)
+            on = []                                          # gates along this stretch, in order
+            for g in gates:
+                tt = ((g[0] - a[0]) * ec + (g[1] - a[1]) * er) / L2
+                dist = abs(ec * (g[1] - a[1]) - er * (g[0] - a[0])) / L2 ** 0.5
+                if -0.01 <= tt <= 1.01 and dist < 4:
+                    on.append((tt, g))
+            pts = [a] + [g for _, g in sorted(on) if g not in (a, b)] + [b]
+            along = abs(ec) >= abs(er)                       # a gatehouse here stands along this axis
+            for g in [g for _, g in on]:
+                placed_gates.setdefault(g, along)
+            for p0, p1 in zip(pts, pts[1:]):
+                def trim(p, toward):                         # start or end a leg at the gatehouse's side, not its middle
+                    if p not in placed_gates:
+                        return p
+                    al = placed_gates[p]
+                    half0, half1 = gw // 2, gw - gw // 2
+                    if al:
+                        return (p[0] + (half1 if toward[0] > p[0] else -half0), p[1])
+                    return (p[0], p[1] + (half1 if toward[1] > p[1] else -half0))
+                s0, s1 = trim(p0, p1), trim(p1, p0)
+                ac, ar = s0
+                fc, fr = s1[0] - s0[0], s1[1] - s0[1]
+                side = lambda c, r: fc * (r - ar) - fr * (c - ac)
+                outer = -1 if side(mc, mr) > 0 else 1
+                c, r = s0
+                guard = 0
+                while (c, r) != s1 and guard < 400:
+                    guard += 1
+                    moves = []
+                    if c != s1[0]:
+                        moves.append((c + min(n - 1, abs(s1[0] - c)) * (1 if s1[0] > c else -1), r))
+                    if r != s1[1]:
+                        moves.append((c, r + min(n - 1, abs(s1[1] - r)) * (1 if s1[1] > r else -1)))
+                    nc, nr = min(moves, key=lambda p: (side(p[0], p[1]) * outer < 0, abs(side(p[0], p[1]))))
+                    along_c = nr == r
+                    lo, hi = (min(c, nc), max(c, nc)) if along_c else (min(r, nr), max(r, nr))
+                    if hi - lo + 1 < n:                      # a short step: a whole section all the same, lapping back
+                        lo = hi - n + 1 if (nc > c or nr > r) else lo
+                    made.append({"sprite": sec, "flip": not along_c, "c": lo if along_c else c, "r": r if along_c else lo,
+                                 "w": n if along_c else 1, "d": 1 if along_c else n, "wall": True})
+                    c, r = nc, nr
+        for bc, br in boxes:                                 # no section runs into a bastion: slide it back to the edge
+            for o in made:
+                if o["c"] < bc + k and o["c"] + o["w"] > bc and o["r"] < br + k and o["r"] + o["d"] > br:
+                    if o["w"] > 1:
+                        o["c"] = bc - n + 1 if o["c"] + n / 2 < bc + k / 2 else bc + k - 1
+                    else:
+                        o["r"] = br - n + 1 if o["r"] + n / 2 < br + k / 2 else br + k - 1
+            made.append({"sprite": cor, "flip": False, "c": bc, "r": br, "w": k, "d": k, "wall": True})
+        for (gc, gr), al in placed_gates.items():
+            w, d = (gw, gd) if al else (gd, gw)
+            made.append({"sprite": gate, "flip": not al, "c": gc - gw // 2 if al else gc - gd // 2,
+                         "r": gr - gd // 2 if al else gr - gw // 2, "w": w, "d": d, "walk": True, "wall": True})
+    for o in made:                                           # stone stands on strand, not on water
+        for y in range(o["r"] - 1, o["r"] + o["d"] + 1):
+            for x in range(o["c"] - 1, o["c"] + o["w"] + 1):
+                if 0 <= x < C and 0 <= y < R and m.grid[y][x] == m.WATER:
+                    m.grid[y][x] = m.BEACH
+    out.extend(made)

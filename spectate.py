@@ -255,7 +255,7 @@ def _event_line(e: dict) -> str:
     if re.fullmatch(r"[A-Z][A-Z0-9_]+", name):                # a raw event id: the description speaks for itself
         name = ""
     desc = re.sub(r"\s*\[[^\]]*\]", "", desc)                 # developer figures in square brackets
-    desc = re.sub(r"\s*\(stock=[^)]*\)", "", desc)
+    desc = re.sub(r"\s*\((?:stock=|llega )[^)]*\)", "", desc)
     grew = re.match(r"Population grew \+?(-?\d+) to ([\d,.]+)", desc)
     if grew:                                                   # the simulation's own English line
         return "La ciudad crece: ya son {} vecinos.".format(grew.group(2).replace(",", "."))
@@ -785,8 +785,9 @@ def _placements() -> List[dict]:
 
 @bp.route("/api/spectate/map")
 def spectate_map():
+    placements = _placements()                   # first: on a plan map the wall lays strand under itself
     data = dict(city_map.snapshot())
-    data["placements"] = _placements()
+    data["placements"] = placements
     data["vs"] = VISUAL_SCALE
     data["people"] = _WORLD.get("people", {})
     data["sea"] = _WORLD.get("sea", [])
