@@ -322,3 +322,16 @@ uneven layout, the re-spaced plaza and the repainted flag all read as intended.
   tasks a25e524c, 183d6f5f, 300 credits. Spend 5,650 credits (~$3.39).
 - `qc.md`: B4 reworded, B5 added (outside the wall). QA shots: three views added (south, sea, east); fourteen.
 - Next: the real-plan map as a second map file (not started).
+
+### 2026-12-02 — the real-plan map: first outline
+- `studio/maps/cartagena_real.json`: the plan as data (walls, bastions, plazas, landmarks, bridges, land, mangrove,
+  fort), traced by eye from the Jefferys plan, in a frame turned so the streets run along the grid: the Caribbean
+  is at the back of the game's view, the harbour, Bocagrande, Getsemani and Manga at the front. 385 x 450 picture
+  tiles (the standard city is 160 x 96).
+- `python tools/maps/build_map.py cartagena_real` builds the tile grid and two pictures for checking: `.sketch.png`
+  (flat, labelled) and `.view.png` (as the camera sees it). Nothing in the game reads it yet.
+- **Size.** The ground is pre-drawn into one canvas; at this size that canvas would be about 13,000 x 6,700 px
+  (some 350 MB), past what a browser will take. The ground must be drawn in chunks as the camera moves before this
+  map can run. With that, 6 to 8 times today's city is realistic; untested.
+- Order of work: Daniel corrects the outline -> chunked ground + map choice at start -> lots with narrow streets
+  and terraces -> art (wall on the diagonal, bridge, fort, churches).

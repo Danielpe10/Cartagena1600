@@ -1,0 +1,37 @@
+{
+  "about": "Cartagena de Indias as a second map, traced by eye from Thomas Jefferys' 'Plan of the City and Suburbs of Carthagena' (18th century) and a French plan of the same period. Coordinates are picture tiles in a frame turned so the streets run along the grid: c grows inland from the sea wall (north-west to south-east), r grows along the sea wall (north-east to south-west). In the game's view that puts the Caribbean at the back (upper left), the harbour and Getsemani at the front. Positions are estimates read off the plan, good to a few tiles. This file is data for tools/maps/build_map.py; nothing here is used by the simulation.",
+  "period_note": "The plan shows the city about 150 years after 1600: the complete wall, Getsemani walled, San Felipe on its hill.",
+  "offset": [45, 70],
+  "size": [385, 450],
+  "city": {
+    "name": "La Ciudad (Centro y San Diego)",
+    "wall": [[0,0],[44,6],[88,43],[109,120],[110,192],[130,256],[84,282],[38,275],[5,267]],
+    "bastions": {"Santa Catalina": [0,0], "San Lucas": [44,6], "San Pedro Martir": [88,43], "San Ignacio": [130,256], "San Francisco Javier": [84,282], "Santiago": [38,275], "Santo Domingo": [5,267]},
+    "block": [17, 23], "street": 2,
+    "plazas": {"Plaza Mayor": [62,214,16,14], "Plaza de la Aduana": [92,196,14,18], "Plaza de los Coches": [100,182,9,10], "Plaza de Santo Domingo": [28,228,9,9], "Plaza de San Diego": [26,58,10,10]},
+    "gardens": [[6,10,30,26],[40,14,26,20]],
+    "landmarks": {"Catedral": [70,223], "Palacio de la Inquisicion": [57,229], "Santo Domingo": [33,233], "Compania de Jesus (San Pedro Claver)": [99,249], "San Agustin": [44,167], "La Merced": [5,169], "Santa Clara": [16,86], "San Diego": [30,64], "Aduana": [98,205]},
+    "gates": {"Boca del Puente": [110,192]}
+  },
+  "getsemani": {
+    "name": "Getsemani (el arrabal)",
+    "wall": [[139,190],[147,123],[168,73],[212,79],[260,134],[293,209],[171,229]],
+    "bastions": {"El Reducto": [139,190], "Chambacu": [168,73], "San Jose": [260,134], "Santa Isabel": [293,209], "Barahona": [171,229]},
+    "block": [19, 24], "street": 2,
+    "plazas": {"Plaza de la Trinidad": [208,150,11,11], "Plaza de San Francisco": [150,186,12,10]},
+    "gardens": [[230,110,22,22],[236,170,26,24]],
+    "landmarks": {"San Francisco": [187,193], "La Trinidad": [215,155], "El Matadero": [205,120]},
+    "gates": {"Puerta del Puente": [141,190], "Media Luna": [212,79]}
+  },
+  "bridges": [{"name": "Puente de San Francisco", "from": [111,191], "to": [139,190], "width": 3},
+              {"name": "Calzada de la Media Luna", "from": [214,74], "to": [240,34], "width": 3}],
+  "land": [
+    {"name": "Tierra firme", "poly": [[232,-70],[340,-70],[340,150],[318,140],[300,100],[262,70],[240,30],[228,-20]]},
+    {"name": "Isla de Manga", "poly": [[304,176],[340,166],[340,330],[312,318],[298,240]]},
+    {"name": "Bocagrande", "poly": [[26,280],[94,288],[108,330],[98,380],[58,380],[42,330]]}
+  ],
+  "mangrove": [[[116,140],[128,138],[131,160],[120,166]], [[118,84],[132,80],[136,104],[122,108]], [[118,6],[160,-14],[204,18],[172,52],[134,46]], [[232,-10],[262,10],[258,44],[238,30]]],
+  "fort": {"name": "Castillo de San Felipe de Barajas", "at": [289,-6], "radius": 13},
+  "hamlets": {"Hospital de San Lazaro": [283,40]},
+  "water": {"Mar Caribe": [-28,140], "Bahia de las Animas": [150,285], "Cano de San Anastasio": [124,120], "Laguna de Chambacu": [150,24], "Fondeadero de los galeones": [322,235]}
+}
