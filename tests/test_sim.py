@@ -843,3 +843,10 @@ def test_a_briefing_stays_inside_its_token_budget():
         assert max(late) <= max(early) * 1.25                       # it does not keep growing with the run
     finally:
         c.PROVIDER_CALLS.pop("spy", None); agent_actions.PERSISTENT_HOUSES = set()
+
+
+def test_the_chronicle_tells_every_world_event_in_spanish():
+    import chronicle, events as ev
+    names = set(re.findall(r'name="([^"]+)"', open(ev.__file__, encoding="utf-8").read())) - {"Import Shipment"}
+    assert names and names <= set(chronicle.WORLD_ES), sorted(names - set(chronicle.WORLD_ES))
+    assert chronicle.entries({"events": [{"name": "Earthquake", "description": "Tremors..."}]}) == [chronicle.WORLD_ES["Earthquake"]]

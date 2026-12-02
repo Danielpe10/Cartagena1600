@@ -12,6 +12,27 @@ GOOD_ES = {"clothing": "ropa", "cloth": "paño", "raw_cotton": "algodón", "rum"
            "chocolate": "chocolate", "flour": "harina", "grain": "trigo", "sugar_cane": "caña", "molasses": "melaza"}
 
 
+# One line per world event, keyed by the event's name in events.py and engine.py.
+WORLD_ES = {
+    "Pirate Raid":               "Piratas asaltan las naves frente a la costa; se pierde carga y sube el miedo en el puerto.",
+    "Cotton Blight":             "Una plaga arruina la cosecha de algodón al norte de la ciudad.",
+    "Fire at the Aduana":        "Arde la Aduana; se queman fardos y registros.",
+    "Dutch Contraband":          "Entra contrabando holandés por la bahía y abarata los géneros en la plaza.",
+    "Yellow Fever Outbreak":     "Brote de fiebre amarilla: faltan brazos en los obrajes y en los muelles.",
+    "Holy Week":                 "Semana Santa: la ciudad deja el trabajo y llena las iglesias.",
+    "Earthquake":                "Un temblor agrieta las murallas y asusta a mercaderes y compradores.",
+    "Spanish Treasure Fleet":    "Fondea la Flota de Tierra Firme; la plaza se llena de compradores y de plata.",
+    "New Settlers Arrive":       "Llegan nuevos pobladores de Castilla; crece el vecindario.",
+    "War Rumour with England":   "Corre el rumor de guerra con Inglaterra; los navíos no se atreven a salir.",
+    "Portuguese Carrack":        "Una carraca portuguesa entra en la bahía con géneros de fuera.",
+    "Alcabala Doubled":          "Por orden del Virrey se dobla la alcabala mientras dure la urgencia.",
+    "Inquisition Investigation": "El Santo Oficio abre pesquisa sobre una casa de la ciudad.",
+    "DISEASE":                   "La enfermedad corre por los barrios pobres.",
+    "TIER_UP":                   "La ciudad crece y sube de rango.",
+    "SLUM":                      "Crecen los arrabales: no hay casas para tanta gente.",
+}
+
+
 def _g(good: str) -> str:
     return GOOD_ES.get(good, str(good).replace("_", " "))
 
@@ -67,5 +88,9 @@ def entries(tl: dict, prev: dict = None) -> List[str]:
     for a in tl.get("agents") or []:
         if a.get("bankrupt") and prev is not None and a.get("name") not in was:
             out.append("Quiebra {}.".format(a.get("name")))
-    # World events (storms, blights, fleets) are still written in English by events.py: not told here yet.
+    # ---- what befalls the city (events.py names the event; the telling is ours, in Spanish)
+    for ev in tl.get("events") or []:
+        line = WORLD_ES.get(ev.get("name"))
+        if line and line not in out:
+            out.append(line)
     return out[:8]
