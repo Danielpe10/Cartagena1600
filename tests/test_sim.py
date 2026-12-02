@@ -523,7 +523,9 @@ def test_brain_shows_the_gremio_tab_and_wakes_on_a_proposal():
         brain.decide_every = 50
         brain.submit(e.run_turn())                                # Algodón is woken by the proposal alone
         last = seen["Compañía de Algodón"][-1]
-        assert "Casa Aguirre proposes a gremio with floor 24.00" in last and "because:" in last and "gremio of clothing" in last
+        # The rule-driven third maker (Obraje de Getsemaní) answers first and the guild forms without Algodón.
+        assert "Postura (floor price): 24.00" in last and "You are NOT a member" in last
+        assert "because:" in last and "gremio of clothing" in last
         assert "GREMIO <good> <floor price>" in last and "Any maker may propose one" in seen["Casa Aguirre"][0]
     finally:
         c.PROVIDER_CALLS.pop("spy", None); agent_actions.PERSISTENT_HOUSES = set()
@@ -781,3 +783,63 @@ def test_cast_agents_see_their_letters_and_send_messages_in_json():
         assert any(o["action"].startswith("OFFER Compañía") for o in brain.mem["Casa Aguirre"].orders)
     finally:
         c.PROVIDER_CALLS.pop("typed", None); agent_actions.PERSISTENT_HOUSES = set()
+
+
+def test_relations_record_what_passed_between_two_houses_and_the_chronicle_tells_it():
+    e, aa, a, b = _clothing_sim()
+    aa.PERSISTENT_HOUSES = {a, b, "Obraje de Getsemaní"}          # nobody answers by rule in this test
+    try:
+        aa.apply_order(e, b, {"verb": "OFFER", "to": a, "terms": {"verb": "GREMIO", "good": "clothing", "floor": 30}}, e.turn)
+        aa.apply_order(e, a, {"verb": "REJECT", "ref": 1}, e.turn)
+        aa.apply_order(e, b, {"verb": "OFFER", "to": a, "terms": {"verb": "GREMIO", "good": "clothing", "floor": 26}}, e.turn)
+        aa.apply_order(e, a, {"verb": "ACCEPT", "ref": 2}, e.turn)
+        aa.apply_order(e, a, {"verb": "PETITION", "petition": {"verb": "TAX", "rate": 3}}, e.turn)
+        aa.apply_order(e, aa.GOVERNOR, {"verb": "DENY", "house": a}, e.turn)
+        aa.apply_order(e, a, {"verb": "PRICE", "good": "clothing", "pct": -30}, e.turn)       # under the floor
+        told = []
+        for _ in range(4):
+            log = e.run_turn()
+            told += log["chronicle"]
+        pair = log["relations"]["|".join(sorted((a, b)))]
+        assert pair["by"][b]["offered_gremio"] == 2 and pair["by"][a]["rejected"] == 1 and pair["by"][a]["accepted"] == 1
+        assert pair["guild_turns"] >= 1 and pair["by"][a].get("broke_floor", 0) >= 1
+        import relations
+        mine = " ".join(relations.lines_for(log["relations"], b))
+        assert a in mine and "you made 2 (it accepted 1, refused 1)" in mine and "floor broken by you 0 times, by it" in mine
+        gov = " ".join(relations.lines_for(log["relations"], a))
+        assert "petitions: 1 filed; granted 0, in part 0, denied 1" in gov
+        text = " ".join(told)
+        assert "propone a Casa Aguirre un gremio de ropa" in text and "Queda formado el gremio de ropa" in text
+        assert "por debajo de la postura" in text and "El Gobernador deniega la petición de Casa Aguirre" in text
+    finally:
+        aa.PERSISTENT_HOUSES = set()
+
+
+def test_a_briefing_stays_inside_its_token_budget():
+    """Cost guard: what one call sends may not grow unnoticed. Raise the ceiling on purpose, or trim."""
+    c = _brain()
+    import agent_actions, json as _json
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tools"))
+    import agent_eval
+    seen = []
+    def spy(prompt, model, schema=None):
+        if "Answer now, for:" in prompt:
+            seen.append((re.search(r"Answer now, for: (.*)", prompt).group(1).strip(), len(prompt) // 4,
+                         len(_json.dumps(schema or {})) // 4))
+        return agent_eval.scripted(prompt, model, schema)
+    c.PROVIDER_CALLS["spy"] = spy
+    try:
+        e = SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")
+        cast = ["Casa Aguirre", "Compañía de Algodón", "El Gobernador"]
+        agent_actions.PERSISTENT_HOUSES = set(cast)
+        brain = c.Cerebro(provider="spy", background=False, cast=cast, governor_every=0)
+        agent_actions.wire(brain, e, c.GOOD_ES)
+        for _ in range(24):
+            brain.submit(e.run_turn())
+        worst = max(seen, key=lambda x: x[1])
+        assert worst[1] <= c.BRIEFING_TOKEN_BUDGET, "briefing of {} is ~{} tokens (budget {})".format(worst[0], worst[1], c.BRIEFING_TOKEN_BUDGET)
+        assert max(x[2] for x in seen) <= c.SCHEMA_TOKEN_BUDGET
+        late = [x[1] for x in seen[-6:]]; early = [x[1] for x in seen[6:12]]
+        assert max(late) <= max(early) * 1.25                       # it does not keep growing with the run
+    finally:
+        c.PROVIDER_CALLS.pop("spy", None); agent_actions.PERSISTENT_HOUSES = set()

@@ -58,6 +58,8 @@ import ledger
 import gremios as _gremios
 import petitions as _petitions
 import messages as _messages
+import relations as _relations
+import chronicle as _chronicle
 from resources import (
     BASE_PRICES, RECIPES,
     TEXTILES_CHAIN, SPIRITS_CHAIN, TOBACCO_CHAIN, CACAO_CHAIN,
@@ -176,6 +178,8 @@ _DEFAULT_ROSTER = [
 
     # ── Round 3: Finishers (1 per chain) ──────────────────────────────────
     ("Casa Aguirre",           "Aggressive Speculator", "finisher",  _TC),
+    # A third maker of clothing (Dec 2026): with two there is a duel, with three there are sides to take.
+    ("Obraje de Getsemaní",    "Cautious Merchant",     "finisher",  _TC),
     ("Casa Rondón",            "Aggressive Speculator", "finisher",  _SC),
     ("Fábrica Cienfuegos",     "Aggressive Speculator", "finisher",  _TBC),
     ("Confitería Porras",      "Smuggler",              "finisher",  _CC),
@@ -315,6 +319,7 @@ class SimEngine:
         self.market.gremios = self.gremios
         self.petitions  = _petitions.PetitionBook()   # what houses ask of the Governor
         self.messages   = _messages.MessageBook()     # what agents say to one another
+        self.relations  = _relations.RelationBook()   # what has passed between each pair of agents
         self.town       = Town(population=sc["population"])
         self.town.housing_capacity = sc["housing_capacity"]
         self.governor   = Governor()
@@ -2635,6 +2640,9 @@ class SimEngine:
         turn_log["gremios"] = self.gremios.snapshot()
         turn_log["petitions"] = self.petitions.snapshot()
         turn_log["messages"] = self.messages.snapshot()
+        self.relations.absorb(turn_log)
+        turn_log["relations"] = self.relations.snapshot()
+        turn_log["chronicle"] = _chronicle.entries(turn_log, self.log[-1] if self.log else None)
         turn_log["flows"] = self.ledger.snapshot()
         turn_log["flows"]["money_stock"] = round(self.money_stock(), 2)
         turn_log["flows"]["unexplained"] = round(

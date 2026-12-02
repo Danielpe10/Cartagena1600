@@ -70,9 +70,14 @@ def run(seed, scenario, turns, houses=None, provider="offline", budget=1.0, quie
             world["messages"][k] = world["messages"].get(k, 0) + 1
         for e in (tl.get("petitions") or {}).get("events") or []:
             world["petitions"][e["kind"]] = world["petitions"].get(e["kind"], 0) + 1
+    world["chronicle"] = []
     for _ in range(turns):
         tl = sim.run_turn()
         note(tl)
+        for line in tl.get("chronicle") or []:
+            world["chronicle"].append("T{:02d}  {}".format(tl["turn"], line))
+            if brain is not None and not quiet:
+                print("   ~ crónica: {}".format(line))
         if brain is None:
             continue
         agent_actions.expire(sim, sim.turn)

@@ -204,3 +204,14 @@ The two lines meet in one place: an agent's memory of others. That is what makes
 8. **A4 Role profiles**, **A6 Persistence**, **A7 Verb registry** as the cast grows.
 
 Nothing in this plan is committed to git yet; the work since session 9 sits in the working tree.
+
+---
+
+## 9. Progress on the two lines
+
+### 2026-12-02 (session 23) — A1, B3, B8 and the cost guard, built
+- **Relationship ledger** (`relations.py`, `turn_log["relations"]`): one record per pair of agents that have dealt, engine-written from the turn log: offers made and how each was answered, sales done, turns in a guild together, floors broken, guilds left, expulsions, petitions and the Governor's answers, and the last six events. No trust score: the agent reads the record. Shown as the tab **"Who you deal with"** — only the agent's own pairs, the four most recent.
+- **Third clothing maker**: *Obraje de Getsemaní* (rule-driven, cautious, buys its cloth). The city now has 39 houses; on seeds 1700 / 7 / 42 over 60 turns: no failed houses, money balanced, the Obraje survives as the small maker (about 2,600-3,000 pesos, 6 hands). In the scripted check it answered a guild proposal before the other cast house did: sides are now taken.
+- **Chronicle** (`chronicle.py`, `turn_log["chronicle"]`): a few Spanish lines per turn, by rule, from the record only: guild proposals, formations, floors moved, breaches, departures, expulsions; offers accepted and refused; petitions and answers; tax changes; a garrison left unpaid; a city turned angry; a house failed. The trial prints them as it runs and the score data keeps them. World events (storms, blights) are still English text in `events.py` and are not told yet.
+- **Cost guard**: `BRIEFING_TOKEN_BUDGET` (5,600) and `SCHEMA_TOKEN_BUDGET` (1,100) with a test that also fails if briefings keep growing during a run. Largest briefing today: about 5,200 tokens (Compañía de Algodón, three goods). Cost tracking now uses xAI's listed prices for grok-4.20 (1.25 / 0.20 cached / 2.50 per million) and counts cached tokens.
+- Tests: 45.
