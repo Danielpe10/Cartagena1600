@@ -144,7 +144,7 @@
       mood,
       fill() { fillAt = bar; },
       pump(until) {                                               // schedule every step that starts before `until`
-        if (next < ctx.currentTime) next = ctx.currentTime + 0.05;
+        if (next < ctx.currentTime) { next = ctx.currentTime + 0.05; step = 0; }   // fell behind (tab asleep): start a clean bar, never catch up
         while (next < until) {
           playStep(next);
           next += spb();
@@ -157,9 +157,19 @@
   let ctx = null, master = null, player = null, timer = null, muted = false, volume = 0.7;
   // A recorded track, if there is one: put an MP3 at static/music/town.mp3 and it plays instead of the code band,
   // looped with a crossfade.  The code band then only adds the drum fill for news.  Night closes a filter over it.
-  const TRACK_URL = '/static/music/town.mp3', XFADE = 2.5;
-  let track = null, trackLP = null, trackBus = null, trackNext = 0;
+  const TRACK_URL = '/static/music/town.mp3', XFADE = 2.0;
+  let track = null, trackLP = null, trackBus = null;
 
+  function seamless(buf) {                                        // fold the tail into the head so the loop has no seam
+    const x = Math.floor(XFADE * buf.sampleRate), m = buf.length - x;
+    const out = ctx.createBuffer(buf.numberOfChannels, m, buf.sampleRate);
+    for (let ch = 0; ch < buf.numberOfChannels; ch++) {
+      const src = buf.getChannelData(ch), dst = out.getChannelData(ch);
+      dst.set(src.subarray(0, m));
+      for (let i = 0; i < x; i++) { const k = i / x; dst[i] = src[i] * k + src[m + i] * (1 - k); }
+    }
+    return out;
+  }
   async function loadTrack() {
     try {
       const r = await fetch(TRACK_URL, { cache: 'no-store' });
@@ -169,23 +179,13 @@
       trackLP = ctx.createBiquadFilter(); trackLP.type = 'lowpass'; trackLP.frequency.value = 18000;
       trackBus = ctx.createGain(); trackBus.gain.value = 0.9;
       trackLP.connect(trackBus); trackBus.connect(master);
-      track = buf; player.mood.fillsOnly = true;
+      // ONE looping source, timed by the audio clock itself.  (The first version started each pass from a
+      // timer; a browser tab left in the background has its timers held back, and on catching up it started
+      // many passes at once, on top of each other.)
+      track = ctx.createBufferSource(); track.buffer = seamless(buf); track.loop = true;
+      track.connect(trackLP); track.start();
+      player.mood.fillsOnly = true;
     } catch (e) { /* no track: the code band plays */ }
-  }
-  function pumpTrack() {                                          // start the next pass while the last one fades
-    if (!track || ctx.state !== 'running') return;
-    const now = ctx.currentTime;
-    if (trackNext === 0) trackNext = now + 0.1;
-    while (trackNext < now + 1.0) {
-      const s = ctx.createBufferSource(), g = ctx.createGain(), t0 = trackNext, first = t0 < 1;
-      s.buffer = track;
-      g.gain.setValueAtTime(first ? 1 : 0.0001, t0);
-      if (!first) g.gain.linearRampToValueAtTime(1, t0 + XFADE);
-      g.gain.setValueAtTime(1, t0 + track.duration - XFADE);
-      g.gain.linearRampToValueAtTime(0.0001, t0 + track.duration);
-      s.connect(g); g.connect(trackLP); s.start(t0);
-      trackNext = t0 + track.duration - XFADE;
-    }
   }
 
   function begin() {
@@ -195,7 +195,7 @@
     ctx = new AC();
     master = ctx.createGain(); master.gain.value = volume; master.connect(ctx.destination);
     player = Player(ctx, master);
-    timer = setInterval(() => { if (ctx.state === 'running') { player.pump(ctx.currentTime + 0.35); pumpTrack(); } }, 100);
+    timer = setInterval(() => { if (ctx.state === 'running') { player.pump(ctx.currentTime + 1.5); } }, 100);   // 1.5 s ahead: survives a tab whose timers are slowed
     loadTrack();
     const wake = () => { if (ctx.state !== 'running') ctx.resume(); };
     window.addEventListener('pointerdown', wake); window.addEventListener('keydown', wake);

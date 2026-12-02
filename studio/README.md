@@ -261,3 +261,12 @@ palace's 1785 flag), G2 (import lines read like log entries), G5 (one line from 
   https://edit.comfyonline.app/result/d2ab704f-c3be-454d-8fb9-dde46e883f02.mp3 (task 6a9fad5c). Not heard by Claude
   (that host is unreachable from here). Total SJinn spend 4,900 credits (~$2.94).
 - 2026-12-01: `static/music.js` plays `static/music/town.mp3` when that file exists (looped with a crossfade, muffled at night, the code band adds only the drum fill for news); otherwise the code band plays. Tested with a stand-in file, not with the SJinn clip.
+
+### 2026-12-02 — music ran "too fast" after a couple of hours
+- Cause (mine): each pass of the recorded track was started from a JavaScript timer. A tab left in the background
+  has its timers held back; on catching up, the code started many passes at once, stacked. Not the server.
+- Fix: the tail is folded into the head once and ONE looping source plays, timed by the audio clock. The code band
+  schedules 1.5 s ahead and, if it falls behind, starts a clean bar instead of catching up.
+  Rule: nothing that must keep time is driven by a timer; and anything meant to run for hours is tested for hours,
+  or said not to be.
+- Not tested for hours. `town.mp3` is 16.6 s, about 113 bpm: a 14.6 s loop.
