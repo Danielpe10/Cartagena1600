@@ -1191,10 +1191,11 @@
         {
           "id": "muralla_alta",
           "footprint": [
-            3,
+            5,
             1
           ],
-          "desc": "one straight section of a tall, thick stone city wall, as tall as a two-storey house, with a sloped base, battlements along the top and a walkway behind them; the wall runs from the upper left to the lower right"
+          "desc": "one straight section of a tall, thick stone city wall, as tall as a two-storey house, with a sloped base, battlements along the top and a walkway behind them; the wall runs from the upper left to the lower right",
+          "note": "Drawn as a five-tile section so it stands about four people tall; at three tiles it came out no taller than the old wall."
         },
         {
           "id": "puerta_alta",
@@ -1216,7 +1217,7 @@
       "note": "QA 2026-12-01: the governor's house looked like any merchant house; the wall was person-height.",
       "task": "00b667e3-28cc-4896-88a3-4e89b2ad6693",
       "url": "https://edit.comfyonline.app/result/2cf471da-98ae-4e63-b542-9a9527d6546e.png",
-      "approved": null,
+      "approved": "2026-12-01",
       "recorded": "2026-12-01",
       "made_with": [
         2,
@@ -1268,7 +1269,7 @@
       "note": "QA 2026-12-01: posada and casa_esquina read northern European and casa_esquina looked lit from the other side; choza_monte was much darker than its neighbours; choza_larga's cooking fire read as a traffic cone.",
       "task": "88d017ba-69dc-402e-bc3b-765b45f85101",
       "url": "https://edit.comfyonline.app/result/60effd6f-2b0f-4f0d-bbcb-dc7b3dcd0f06.jpg",
-      "approved": null,
+      "approved": "2026-12-01",
       "recorded": "2026-12-01",
       "made_with": [
         2,

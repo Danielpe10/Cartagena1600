@@ -642,8 +642,10 @@ def _placements() -> List[dict]:
         def is_wall(c, r):
             return city_map.grid[min(r, R - 1) // vs][min(c, C - 1) // vs] == city_map.WALL
 
-        def run(a0, a1, fixed, along_c):                       # sections over picture tiles a0..a1-1 of one edge
+        def run(a0, a1, fixed, along_c, from_start=False):     # sections over picture tiles a0..a1-1 of one edge
             spots = list(range(a0, a1 - n + 1, n))
+            if not spots and a1 > a0:                          # shorter than one section: one anyway, lapping its neighbour
+                spots = [a0 if from_start else a1 - n]
             if spots and spots[-1] + n < a1:
                 spots.append(a1 - n)                           # the last one overlaps its neighbour to close the run
             for a in spots:
@@ -680,7 +682,7 @@ def _placements() -> List[dict]:
                 g0 = a + (e - a - gw) // 2
                 if e - a >= gw:
                     out.append({"sprite": gate, "flip": False, "c": g0, "r": R - gd, "w": gw, "d": gd, "walk": True, "wall": True})
-                    run(a, g0, R - 1, True); run(g0 + gw, e, R - 1, True)
+                    run(a, g0, R - 1, True); run(g0 + gw, e, R - 1, True, True)
                 a = e
 
     # 5c. fixtures: things with a fixed place (piers, cranes, the shipyard, cargo on the quay), in simulation

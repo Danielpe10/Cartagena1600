@@ -1105,6 +1105,110 @@
       ],
       "sheet": "buildings-mixed-3",
       "kind": "buildings and structures"
+    },
+    "palacio_gobernador": {
+      "image": "buildings/palacio_gobernador.png",
+      "w": 320,
+      "h": 266,
+      "scale": 2,
+      "anchor_x": 192,
+      "footprint": [
+        6,
+        4
+      ],
+      "sheet": "civic-2",
+      "kind": "buildings"
+    },
+    "muralla_alta": {
+      "image": "buildings/muralla_alta.png",
+      "w": 192,
+      "h": 172,
+      "scale": 2,
+      "anchor_x": 160,
+      "footprint": [
+        5,
+        1
+      ],
+      "sheet": "civic-2",
+      "kind": "buildings"
+    },
+    "puerta_alta": {
+      "image": "buildings/puerta_alta.png",
+      "w": 192,
+      "h": 206,
+      "scale": 2,
+      "anchor_x": 128,
+      "footprint": [
+        4,
+        2
+      ],
+      "sheet": "civic-2",
+      "kind": "buildings"
+    },
+    "baluarte_alto": {
+      "image": "buildings/baluarte_alto.png",
+      "w": 256,
+      "h": 196,
+      "scale": 2,
+      "anchor_x": 128,
+      "footprint": [
+        4,
+        4
+      ],
+      "sheet": "civic-2",
+      "kind": "buildings"
+    },
+    "meson": {
+      "image": "buildings/meson.png",
+      "w": 160,
+      "h": 156,
+      "scale": 2,
+      "anchor_x": 96,
+      "footprint": [
+        3,
+        2
+      ],
+      "sheet": "housing-2",
+      "kind": "buildings"
+    },
+    "casa_balcon": {
+      "image": "buildings/casa_balcon.png",
+      "w": 128,
+      "h": 144,
+      "scale": 2,
+      "anchor_x": 64,
+      "footprint": [
+        2,
+        2
+      ],
+      "sheet": "housing-2",
+      "kind": "buildings"
+    },
+    "bohio": {
+      "image": "buildings/bohio.png",
+      "w": 128,
+      "h": 128,
+      "scale": 2,
+      "anchor_x": 64,
+      "footprint": [
+        2,
+        2
+      ],
+      "sheet": "housing-2",
+      "kind": "buildings"
+    },
+    "bohio_largo": {
+      "image": "buildings/bohio_largo.png",
+      "w": 96,
+      "h": 86,
+      "scale": 2,
+      "anchor_x": 32,
+      "footprint": [
+        1,
+        2
+      ],
+      "sheet": "housing-2",
+      "kind": "buildings"
     }
   }
 }

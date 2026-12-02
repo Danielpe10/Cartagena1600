@@ -223,3 +223,12 @@ D3 (trees, lanterns and stalls stacked on the plaza), E1 (people 1.3-2x door hei
   setbacks, uncentred rows, thin blocks at the edge. Still one row per camera-facing street, so nothing is hidden.
 - Sheets `civic-2` (governor's palace, tall wall, gate, bastion) and `housing-2` (inn, balcony house, two bohíos)
   generated and recorded, not yet seen. Spend 4,800 credits (~$2.88).
+
+### 2026-12-01 (night) — civic-2 and housing-2 in
+- Both sheets approved (clean, four each). 93 sprites. Wall, gate and bastions use the tall versions (`wall` in
+  `world.json`); `muralla_alta` is specified five tiles long so it stands about four people tall. The new
+  governor's palace is on the plaza; the old arcaded house is the cabildo on the west side. `meson`,
+  `casa_balcon`, `bohio`, `bohio_largo` replace `posada`, `casa_esquina`, `choza_monte`, `choza_larga` in the pools.
+- A stretch of wall shorter than one section still gets a section (the gate had gaps beside it).
+- Known: the palace flies the later red-and-yellow flag (spec error); a period flag needs a redraw.
+- Other work in this folder (economy, agents) belongs to another session: commit art files by name, never `git add -A`.

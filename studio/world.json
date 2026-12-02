@@ -19,10 +19,10 @@
     "INTERIOR": [
       "casa_alta",
       "casa_baja",
-      "casa_esquina",
+      "casa_balcon",
       "casa_tienda",
       "casona:8",
-      "posada:3",
+      "meson:3",
       "taller",
       "panaderia",
       "sastreria",
@@ -41,7 +41,7 @@
     "PLAZA_MAYOR": [
       "casona",
       "casa_alta",
-      "casa_esquina",
+      "casa_balcon",
       "escritorio"
     ],
     "PUERTO": [
@@ -54,8 +54,8 @@
     ],
     "BARRIO_ESCLAVO": [
       "choza",
-      "choza_larga",
-      "choza_monte",
+      "bohio_largo",
+      "bohio",
       "pesquera",
       "choza"
     ]
@@ -132,7 +132,7 @@
     "secadero",
     "tinas",
     "mina:1",
-    "choza_monte"
+    "bohio"
   ],
   "field_buildings_note": "Each field gets one of these at its back corner, kinds spread evenly.",
   "props": [
@@ -236,9 +236,9 @@
   },
   "people_note": "Which person sprite each kind of actor wears. A list is tried in order for named actors (first id that has art wins); the anonymous crowd ('vecino') is spread over its whole list.",
   "wall": {
-    "section": "muralla",
-    "corner": "baluarte",
-    "gate": "puerta"
+    "section": "muralla_alta",
+    "corner": "baluarte_alto",
+    "gate": "puerta_alta"
   },
   "wall_note": "The city wall in art, placed wherever the simulation's map has WALL on its outer edge. Remove this entry to go back to the code-drawn wall.",
   "fixtures": [
@@ -426,9 +426,9 @@
   "fixtures_note": "Things with a fixed place, in simulation tile coordinates (the bay is columns 2-8, rows 36-45; the quay is east and north of it). People walk around them unless 'walk' is true. Ids without approved art are skipped.",
   "plaza_mayor": [
     {
-      "sprite": "palacio",
+      "sprite": "palacio_gobernador",
       "c": 33,
-      "r": 19,
+      "r": 18.5,
       "what": "governor's house and cabildo, north side, by the cathedral"
     },
     {
@@ -451,10 +451,10 @@
       "what": "a great house"
     },
     {
-      "sprite": "casona",
+      "sprite": "palacio",
       "c": 30,
       "r": 22,
-      "what": "west side: great houses and the notaries"
+      "what": "the old arcaded house: the cabildo and notaries, west side"
     },
     {
       "sprite": "escritorio",
