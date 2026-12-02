@@ -87,20 +87,23 @@ def compile_request(style, sheet):
         "View: {view}.\nStyle: {style}\n{negative} Exactly {n} {what}, nothing else."
     ).format(n=n, what=sheet["what"], cols=sheet["cols"], rows=sheet["rows"], each=sheet.get("each", ""),
              listing=listing, view=style["view"], style=style["style"], negative=style["negative"],
-             sheet_rule=style.get("sheet_rule", ""), intro=reference_of(style)["intro"])
+             sheet_rule=style.get("sheet_rule", ""), intro=reference_of(style, sheet)["intro"])
     return {
         "model": style["model"],
         "aspect_ratio": sheet.get("aspect_ratio", "16:9"),
         "resolution": style["resolution"],
-        "image_urls": [reference_of(style)["url"]],
+        "image_urls": [reference_of(style, sheet)["url"]],
         "prompt": prompt,
     }
 
 
-def reference_of(style):
-    """The one image sent with every request.  A clean format reference (our own approved sprites on flat
+def reference_of(style, sheet=None):
+    """The one image sent with every request.  A sheet may name its own (spec field 'reference': url + intro),
+    e.g. a back-view sheet is drawn from the approved front-view sheet of the same people.  A clean format reference (our own approved sprites on flat
     magenta) replaces the style sheet as soon as it is uploaded and approved: the style sheet is a scene on a
     terrain slab, and the model copied that slab and its backdrop into the sheets."""
+    if sheet and (sheet.get("reference") or {}).get("url"):
+        return {"url": sheet["reference"]["url"], "intro": sheet["reference"]["intro"]}
     ref = style.get("reference") or {}
     if ref.get("url") and ref.get("approved"):
         return {"url": ref["url"], "intro": ref["intro"]}
@@ -110,7 +113,8 @@ def reference_of(style):
 
 
 def layout_of(style, sheet):
-    return [sheet["cols"], sheet["rows"], sheet.get("aspect_ratio", "16:9"), reference_of(style)["url"]]
+    ref = "own reference: " + sheet["reference"].get("kind", "sheet") if (sheet.get("reference") or {}).get("url") else reference_of(style)["url"]
+    return [sheet["cols"], sheet["rows"], sheet.get("aspect_ratio", "16:9"), ref]
 
 
 def cmd_emit(sid):

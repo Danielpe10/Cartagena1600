@@ -1277,6 +1277,58 @@
         "4:3",
         "https://edit.comfyonline.app/ac683588-3078-4d19-9062-9b56650db2e8.png"
       ]
+    },
+    "characters-back-2": {
+      "what": "people",
+      "cols": 2,
+      "rows": 2,
+      "aspect_ratio": "4:3",
+      "needs": "characters-front-2",
+      "reference": {
+        "kind": "front sheet of the same people",
+        "url": "https://edit.comfyonline.app/result/d013ee7e-daa7-4bcd-a56c-80120f33ddf0.jpg",
+        "intro": "Image 1 shows four people seen from the front, each on the same flat magenta background. Draw the SAME four people, in the same four places and the same order, at exactly the same size, with the same clothes, colours, hats, pixel size, outlines and light as in image 1. The only change: each person has turned round and is now seen from behind."
+      },
+      "each": "Each is one full-body figure standing still, seen from behind in the same isometric view: facing up and to the right, away from the viewer (three-quarter back view), so the back of the head or hat, the back of the coat or shirt and the heels are visible, and the face is not. Same height as in image 1.",
+      "cells": [
+        {
+          "id": "monopolista_back",
+          "footprint": [
+            1,
+            1
+          ],
+          "px_h": 40,
+          "desc": "the royal licence holder from image 1, seen from behind"
+        },
+        {
+          "id": "contrabandista_back",
+          "footprint": [
+            1,
+            1
+          ],
+          "px_h": 40,
+          "desc": "the smuggler from image 1, seen from behind"
+        },
+        {
+          "id": "gobernador_back",
+          "footprint": [
+            1,
+            1
+          ],
+          "px_h": 40,
+          "desc": "the governor from image 1, seen from behind"
+        },
+        {
+          "id": "vecino_back",
+          "footprint": [
+            1,
+            1
+          ],
+          "px_h": 40,
+          "desc": "the townsman from image 1, seen from behind"
+        }
+      ],
+      "note": "Test of a new recipe (2026-12-02): back views drawn from the approved front sheet, so the people match. One sheet only until it has been seen."
     }
   },
   "planned_not_specified_yet": {

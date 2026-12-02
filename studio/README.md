@@ -285,3 +285,15 @@ palace's 1785 flag), G2 (import lines read like log entries), G5 (one line from 
 - 2026-12-02: hand-off bug, second kind: a BINARY file sent to the laptop arrived changed (each MP3 5,802 bytes larger, different checksum). Rule: after sending any binary file, compare its md5 on both sides; if it differs, send it as base64 text and decode it there.
 - 2026-12-02: Daniel's correction: `town4.mp3` is the night tune 12% faster, not the SJinn clip faster. Rotation: SJinn clip, SJinn clip slower, night tune, night tune faster.
 - 2026-12-02: Daniel approved the four-file rotation. The MP3s are now in git.
+
+### 2026-12-02 — map facts, back views
+- **The simulation does not use the map.** `city_map.py` is read only by `spectate.py`, `play_server.py` (`/api/map`)
+  and `tools/build_ontology.py`. A second, larger or real-shaped map is therefore a picture-side job; the sim's
+  houses, prices and turns do not change. (The earlier rule "never edit city_map for looks" stays for the standard
+  map; a new map is a new file.)
+- Daniel's references for a real Cartagena map (18th-century plans by Jefferys and a French engraver; a street
+  painting) are in the chat of this date. They show the city about 150 years after 1600: the full wall, Getsemaní
+  as a second walled island, San Felipe on its hill.
+- Back views: test sheet `characters-back-2`, drawn from the approved front sheet as its reference (spec field
+  `reference` on a sheet; `emit` treats it as its own unproven layout). Task 404102cc, 150 credits, not yet seen.
+- QA shots: two close views added (palace, inn); eleven in all.

@@ -20,6 +20,8 @@ VIEWS = [          # name, simulation column, row, zoom
     ("gate", 40, 44, 0.7),
     ("corner", 74, 42, 0.7),
     ("close", 44, 33, 1.4),
+    ("palace", 36, 20, 1.3),
+    ("inn", 30, 19, 1.3),
 ]
 
 
@@ -34,7 +36,7 @@ async def main(base, out):
         pg = await b.new_page(viewport={"width": 1920, "height": 1080})
         errors = []
         pg.on("pageerror", lambda e: errors.append(str(e)))
-        await pg.goto(base + "/spectate?speed=6&cam=0&panel=0")
+        await pg.goto(base + "/spectate?speed=6&cam=0&panel=0&music=0")
         await pg.wait_for_timeout(8000)
         for name, c, r, z in VIEWS:
             await pg.evaluate("base.x=isoX(%s*VS,%s*VS); base.y=isoY(%s*VS,%s*VS); base.z=%s; "
