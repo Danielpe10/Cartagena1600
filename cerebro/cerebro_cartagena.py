@@ -1254,7 +1254,8 @@ def call_xai(prompt: str, model: str, schema: Optional[dict] = None) -> str:
     reasoning = int(((u.get("completion_tokens_details") or {}).get("reasoning_tokens", 0)) or 0)
     LAST_USAGE.update({"in": int(u.get("prompt_tokens", 0) or 0),
                        "out": int(u.get("completion_tokens", 0) or 0) + reasoning,
-                       "reasoning": reasoning, "model": model})
+                       "reasoning": reasoning, "model": model,
+                       "cached": int(((u.get("prompt_tokens_details") or {}).get("cached_tokens", 0)) or 0)})
     return d["choices"][0]["message"]["content"].strip()
 
 
@@ -1293,8 +1294,11 @@ class Cerebro:
         # Spend guard (design doc, gate 7). Prices are USD per 1M tokens; the
         # defaults are a deliberately high estimate, so the stop comes early.
         self.budget_usd = float(budget_usd if budget_usd is not None else os.environ.get("CEREBRO_BUDGET_USD", "2.0"))
-        self.price_in   = float(os.environ.get("CEREBRO_PRICE_IN",  "2.0"))
-        self.price_out  = float(os.environ.get("CEREBRO_PRICE_OUT", "6.0"))
+        # USD per million tokens. Defaults are xAI's listed prices for grok-4.20 (docs.x.ai, Dec 2026):
+        # input 1.25, cached input 0.20, output 2.50. Set the three variables for any other model.
+        self.price_in     = float(os.environ.get("CEREBRO_PRICE_IN",  "1.25"))
+        self.price_cached = float(os.environ.get("CEREBRO_PRICE_CACHED", "0.20"))
+        self.price_out    = float(os.environ.get("CEREBRO_PRICE_OUT", "2.50"))
         self.model = os.environ.get("CEREBRO_MODEL") or DEFAULT_MODELS.get(self.provider, "")
         self.lang = os.environ.get("CEREBRO_LANG", "Spanish")
         self.speakers_per_turn = speakers_per_turn or int(os.environ.get("CEREBRO_SPEAKERS", "4"))
@@ -1752,7 +1756,9 @@ class Cerebro:
         self.stats["tokens_in"]  += t_in
         self.stats["tokens_out"] += t_out
         self.stats["tokens_reasoning"] = self.stats.get("tokens_reasoning", 0) + int(LAST_USAGE.get("reasoning", 0) or 0)
-        self.stats["cost_usd"] = round(self.stats["tokens_in"] * self.price_in / 1e6
+        self.stats["tokens_cached"] = self.stats.get("tokens_cached", 0) + min(t_in, int(LAST_USAGE.get("cached", 0) or 0))
+        fresh = self.stats["tokens_in"] - self.stats["tokens_cached"]
+        self.stats["cost_usd"] = round(fresh * self.price_in / 1e6 + self.stats["tokens_cached"] * self.price_cached / 1e6
                                        + self.stats["tokens_out"] * self.price_out / 1e6, 5)
         if self.stats["cost_usd"] >= self.budget_usd:
             self.stats["budget_stopped"] = True

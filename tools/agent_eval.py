@@ -100,7 +100,7 @@ def score_run(seed, base, trial, orders, status, memory, cast) -> dict:
     st = status or {}
     return {"seed": seed, "agents": agents, "world": st.get("world", {}),
             "model": {k: st.get(k) for k in ("model_used", "calls", "errors", "cost_usd", "tokens_in", "tokens_out",
-                                             "tokens_reasoning", "answers_json", "answers_text_fallback", "repairs_asked",
+                                             "tokens_reasoning", "tokens_cached", "answers_json", "answers_text_fallback", "repairs_asked",
                                              "repairs_taken", "speech_repairs", "messages_sent", "messages_refused",
                                              "cast_turns_missed", "schema_refused", "budget_stopped_turn")}}
 
@@ -146,7 +146,9 @@ def summary(runs: List[dict], cast: List[str]) -> dict:
                     "answers_json": sum(m.get("answers_json") or 0 for m in M),
                     "answers_text_fallback": sum(m.get("answers_text_fallback") or 0 for m in M),
                     "repairs": sum(m.get("repairs_asked") or 0 for m in M), "errors": sum(m.get("errors") or 0 for m in M),
-                    "budget_stops": [m.get("budget_stopped_turn") for m in M]}
+                    "budget_stops": [m.get("budget_stopped_turn") for m in M],
+                    "tokens_in": sum(m.get("tokens_in") or 0 for m in M), "tokens_cached": sum(m.get("tokens_cached") or 0 for m in M),
+                    "tokens_out": sum(m.get("tokens_out") or 0 for m in M)}
     return out
 
 
@@ -183,6 +185,9 @@ def markdown(sheet: dict, before: dict = None) -> str:
           "", "## Model", "",
           "Calls {} · cost {} USD · typed answers {} · text fallbacks {} · repairs {} · errors {}".format(
               m["calls"], m["cost_usd"], m["answers_json"], m["answers_text_fallback"], m["repairs"], m["errors"]),
+          "", "Tokens in {:,} (of which cached {:,}) · out {:,} · per call {:,} in".format(
+              m.get("tokens_in", 0), m.get("tokens_cached", 0), m.get("tokens_out", 0),
+              round(m.get("tokens_in", 0) / max(1, m["calls"]))),
           "", "Budget reached (turn, per seed): {}".format(", ".join("-" if t is None else "T{}".format(t) for t in m.get("budget_stops", [])) or "-"),
           "", "## Per seed", "", "| Seed | Agent | Worth (rules) | Orders passed | Gremio events |", "|---|---|---|---|---|"]
     for r in sheet["runs"]:
