@@ -335,3 +335,8 @@ uneven layout, the re-spaced plaza and the repainted flag all read as intended.
   map can run. With that, 6 to 8 times today's city is realistic; untested.
 - Order of work: Daniel corrects the outline -> chunked ground + map choice at start -> lots with narrow streets
   and terraces -> art (wall on the diagonal, bridge, fort, churches).
+- 2026-12-02: outline v2 after review: main streets placed by hand (`avenues`: gate - Coches - Aduana - Plaza Mayor -
+  Santo Domingo; Calle Real; the Media Luna and Trinidad streets in Getsemani), gates marked, coasts bent by noise
+  (`coast_wobble`), more mangrove islets, labels that never overlap, period note (licence: around 1600-1650).
+  Daniel: the outline "looks strong and authentic"; asked for diagonal wall pieces, clear bridge and gates,
+  continuous house fronts, institutional blocks with their own art.
