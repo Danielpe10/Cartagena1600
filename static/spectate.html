@@ -728,7 +728,8 @@ function frame(t) {
     ctx.globalAlpha = 1;
   }
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  if (MUSIC) Music.setMood({ night: p > 0.84, busy: Math.min(1, ((state && state.trades) || []).length / 6) });
+  // night changes the music only when a turn is long enough to hear it; at a few seconds a turn it would wobble
+  if (MUSIC) Music.setMood({ night: SPEED >= 45 && p > 0.84, busy: Math.min(1, ((state && state.trades) || []).length / 6) });
   const tint = dayTint(p);
   if (tint) { ctx.fillStyle = tint; ctx.fillRect(0, 0, stage.width, stage.height); }
 

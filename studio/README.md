@@ -275,3 +275,10 @@ palace's 1785 flag), G2 (import lines read like log entries), G5 (one line from 
   Three more clips generated with the first as reference audio (300 credits): tasks c19bdb99 (livelier),
   a660c659 (calmer), 100c70a9 (festive, flute). Not heard by Claude. SJinn spend 5,200 credits (~$3.12).
   The MP3s are not in git (`static/music/` is untracked): they are Daniel's downloads.
+- 2026-12-02: Daniel rejected the three extra SJinn clips ("sounds everywhere", "soundslop"); they were never
+  installed. The rotation is now made only from what he approved: `town.mp3` (the SJinn clip), `town2.mp3` (the
+  same clip 12% slower), `town3.mp3` (the code band's night tune, rendered), `town4.mp3` (the clip 12% faster).
+  Slower/faster were made with ffmpeg `atempo` (pitch unchanged), no SJinn spend. Rule: vary an approved piece by
+  deriving from it, never by asking the model for "more like this".
+- The music no longer changes at "night" unless a turn lasts 45 s or more: at 12 s a turn the two-second night
+  made the sound dip and wobble every turn.
