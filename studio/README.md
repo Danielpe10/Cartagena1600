@@ -232,3 +232,4 @@ D3 (trees, lanterns and stalls stacked on the plaza), E1 (people 1.3-2x door hei
 - A stretch of wall shorter than one section still gets a section (the gate had gaps beside it).
 - Known: the palace flies the later red-and-yellow flag (spec error); a period flag needs a redraw.
 - Other work in this folder (economy, agents) belongs to another session: commit art files by name, never `git add -A`.
+- 2026-12-01: Daniel chose the irregular layout, tighter than the 0.8 preview: `lots.irregular` = 0.5.
