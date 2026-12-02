@@ -17,6 +17,10 @@ Do not edit any file. Do not soften a finding because it looks hard to fix.
 
 ### A. Buildings
 - A1. No two buildings overlap or interpenetrate (roofs or walls cutting through each other).
+      Intended: houses in one row along a street may share a side wall, like a terrace, and the nearer one
+      then covers the end wall of the one behind it. That passes. What fails: a building cutting across
+      another's FRONT (its door side), two roofs running into each other at different angles, or a pile
+      of three or more where you cannot tell the houses apart.
 - A2. No building is mostly hidden by another building standing in front of it.
 - A3. Every building sits on block ground (earth), not on a street, a field's crop rows, or water.
       Exceptions that are intended: farm buildings at the corner of a field; the Plaza Mayor's buildings,

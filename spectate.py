@@ -239,6 +239,10 @@ def _event_line(e: dict) -> str:
     desc = re.sub(r"(\d+(?:\.\d+)?)\s*[×x]\s*([a-z_]+)", qty, desc)
     name = {"IMPORT": "Importación", "EXPORT": "Exportación"}.get(name, name)
     desc = desc.replace(" PoE", " pesos")
+    desc = re.sub(r"^(Retorno flete|Reabastecimiento \(flete\)|Reabastecimiento)\s*:\s*", "", desc)   # the log's own labels
+    desc = re.sub(r"\s*\(valor[^)]*\)?.*$", "", desc).rstrip(" ,;")                                     # and its bookkeeping
+    if name in ("Importación", "Exportación"):
+        return desc[:140]
     return "{}: {}".format(name, desc[:140]) if name else desc[:140]
 
 
@@ -557,10 +561,10 @@ def _placements() -> List[dict]:
         if W >= db + g + 2 and H >= da + g + 2 and not thin:       # room for both fronts: an L
             if _crc(b["c0"], b["r0"], "corner") % 2 == 0:          # which row gets the corner plot
                 plan_row(b, options, True, W, H - da, da, g)
-                plan_row(b, options, False, H - da - g, W - db, db, g)
+                plan_row(b, options, False, H - da - g - 1, W - db, db, g)   # one tile more at the corner: the two rows meet there
             else:
                 plan_row(b, options, False, H, W - db, db, g)
-                plan_row(b, options, True, W - db - g, H - da, da, g)
+                plan_row(b, options, True, W - db - g - 1, H - da, da, g)
         elif W >= H:
             plan_row(b, options, True, W, H - da, da, g)
         else:

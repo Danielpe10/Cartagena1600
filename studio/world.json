@@ -10,7 +10,7 @@
     "row_depth": 3,
     "mirror": false,
     "zone_gap": {
-      "BARRIO_ESCLAVO": 1
+      "BARRIO_ESCLAVO": 2
     },
     "irregular": 0.5
   },
@@ -53,10 +53,9 @@
       "pesquera"
     ],
     "BARRIO_ESCLAVO": [
-      "choza",
-      "bohio_largo",
       "bohio",
-      "pesquera",
+      "choza",
+      "bohio",
       "choza"
     ]
   },
@@ -427,26 +426,26 @@
   "plaza_mayor": [
     {
       "sprite": "palacio_gobernador",
-      "c": 33,
+      "c": 33.5,
       "r": 18.5,
       "what": "governor's house and cabildo, north side, by the cathedral"
     },
     {
       "sprite": "catedral",
-      "c": 38,
+      "c": 39,
       "r": 17.5,
       "what": "the cathedral, centre of the north side, facing the square",
       "scale": 1.4
     },
     {
       "sprite": "casa_moneda",
-      "c": 43.5,
+      "c": 44,
       "r": 19,
       "what": "the mint"
     },
     {
       "sprite": "casona",
-      "c": 45.5,
+      "c": 46,
       "r": 19,
       "what": "a great house"
     },
@@ -489,18 +488,18 @@
     },
     {
       "sprite": "palma",
-      "c": 35,
-      "r": 27.5
+      "c": 35.5,
+      "r": 26.5
     },
     {
       "sprite": "palma",
-      "c": 37,
-      "r": 27.5
+      "c": 37.5,
+      "r": 26.5
     },
     {
       "sprite": "palma",
-      "c": 45.5,
-      "r": 25
+      "c": 46,
+      "r": 27
     },
     {
       "sprite": "arbusto",

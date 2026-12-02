@@ -233,3 +233,18 @@ D3 (trees, lanterns and stalls stacked on the plaza), E1 (people 1.3-2x door hei
 - Known: the palace flies the later red-and-yellow flag (spec error); a period flag needs a redraw.
 - Other work in this folder (economy, agents) belongs to another session: commit art files by name, never `git add -A`.
 - 2026-12-01: Daniel chose the irregular layout, tighter than the 0.8 preview: `lots.irregular` = 0.5.
+
+### 2026-12-01 — third QA review (verdict: SHIP WITH FIXES), on the build before `irregular` was turned on
+E3 passed again (three cases too small to settle). C1 passed: the new wall, gate and bastions join. Failed: A1/A2
+(packed corner north-west of the plaza; palace against the bell tower; the house at an L-corner over its
+neighbour; huts overlapping), A5 (three hut styles in one yard), D3 (palm in front of the big tree), F3 (the
+palace's 1785 flag), G2 (import lines read like log entries), G5 (one line from two speakers).
+- Fixed: plaza's north side re-spaced; one more tile where a block's two rows meet; barrio back to two hut kinds
+  and a two-tile gap; palms moved; **flag repainted as the Cross of Burgundy by `tools/art/touchups.py`** (run it
+  after `pack`, before `publish`; a touch-up is code with its reason, never a hand edit); import lines stripped
+  of the log's labels and bookkeeping; the town remembers the last 40 lines said, not 14.
+- `qc.md` A1 now says a terrace (shared side wall in one row) is intended, since `irregular` is on.
+- Not re-reviewed. Open: no close screenshot of the palace or inn in the standard set; basin and sea meet in a
+  hard seam; the inn is nearly as long as the palace.
+- The one-line change in `cerebro/cerebro_cartagena.py` is NOT committed: that file also holds the other
+  session's uncommitted work.
