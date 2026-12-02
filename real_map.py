@@ -81,6 +81,13 @@ class PlanMap:
         self.MAP_COLS, self.MAP_ROWS = C, R = built["cols"], built["rows"]
         flat = [GARDEN if t == _PLAN_GARDEN else t for t in built["tiles"]]
         self.grid = [flat[r * C:(r + 1) * C] for r in range(R)]
+        for q in plan.get("quays", []):                      # a paved wharf outside the wall, on the bay side
+            for r in range(q["rows"][0] + plan["offset"][1], q["rows"][1] + plan["offset"][1] + 1):
+                cs = [c for c in range(q["near_c"][0] + plan["offset"][0], q["near_c"][1] + plan["offset"][0] + 1)
+                      if self.grid[r][c] in (self.WALL, GATE)]
+                for c in range(max(cs) + 1, max(cs) + 1 + q["width"]) if cs else ():
+                    if self.grid[r][c] in (self.WATER, BEACH):
+                        self.grid[r][c] = self.DOCK
         self._edge_sea(plan.get("edge_sea"))
         self._pave_scraps(int(plan.get("min_block", 0)))
         ox, oy = plan["offset"]

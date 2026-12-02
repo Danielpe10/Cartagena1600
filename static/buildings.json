@@ -1560,6 +1560,58 @@
       ],
       "sheet": "conventos-1",
       "kind": "buildings"
+    },
+    "iglesia_jesuitas": {
+      "image": "buildings/iglesia_jesuitas.png",
+      "w": 320,
+      "h": 273,
+      "scale": 2,
+      "anchor_x": 160,
+      "footprint": [
+        5,
+        5
+      ],
+      "sheet": "civic-3",
+      "kind": "buildings"
+    },
+    "palacio_inquisicion": {
+      "image": "buildings/palacio_inquisicion.png",
+      "w": 288,
+      "h": 238,
+      "scale": 2,
+      "anchor_x": 160,
+      "footprint": [
+        5,
+        4
+      ],
+      "sheet": "civic-3",
+      "kind": "buildings"
+    },
+    "cabildo": {
+      "image": "buildings/cabildo.png",
+      "w": 256,
+      "h": 208,
+      "scale": 2,
+      "anchor_x": 96,
+      "footprint": [
+        3,
+        5
+      ],
+      "sheet": "civic-3",
+      "kind": "buildings"
+    },
+    "mercado": {
+      "image": "buildings/mercado.png",
+      "w": 256,
+      "h": 186,
+      "scale": 2,
+      "anchor_x": 96,
+      "footprint": [
+        3,
+        5
+      ],
+      "sheet": "civic-3",
+      "kind": "buildings"
     }
   }
 }

@@ -167,12 +167,41 @@ def place(m, cfg: dict, sprites: dict) -> List[dict]:
                         if not used[y][x] and (x, y) != (c + w // 2, r + h // 2):
                             put(stalls[_h("stall", x, y) % len(stalls)], x, y, 1, 1)
     _walls(m, cfg.get("wall") or {}, sprites, out)
+    hb = cfg.get("harbour") or {}                            # piers out from the quay, a ship at each, cargo on the stones
+    pier, crane = hb.get("pier"), hb.get("crane")
+    cargo = [x for x in hb.get("cargo", []) if x in sprites]
+    for i, row in enumerate(hb.get("pier_rows", [])):
+        r = row + oy
+        edge = max((c for c in range(C) if grid[r][c] == m.DOCK), default=None)
+        if edge is None or pier not in sprites:
+            continue
+        pl = sprites[pier]["footprint"][1]
+        n = int(hb.get("pier_len", 2))
+        for k in range(n):
+            out.append({"sprite": pier, "flip": True, "c": edge + 1 + k * pl, "r": r, "w": pl, "d": 1, "walk": True})
+        ships = [x for x in hb.get("ships", []) if x in sprites]
+        if ships:
+            name = ships[i % len(ships)]
+            w, d = sprites[name]["footprint"]
+            out.append({"sprite": name, "c": edge + 2, "r": r + 2, "w": w, "d": d, "ship": True, "walk": True})
+        small = [x for x in hb.get("small", []) if x in sprites]
+        if small:
+            name = small[i % len(small)]
+            w, d = sprites[name]["footprint"]
+            out.append({"sprite": name, "c": edge + 2, "r": r - 3, "w": w, "d": d, "ship": True, "walk": True})
+        if crane in sprites:
+            out.append({"sprite": crane, "c": edge, "r": r - 1, "w": 1, "d": 1})
+        for k, (dc, dr) in enumerate(((-1, 1), (-2, 1), (-1, 2), (-3, -2), (-2, -3), (-4, 3))):
+            if cargo and grid[r + dr][edge + dc] == m.DOCK:
+                out.append({"sprite": cargo[_h("cargo", i, k) % len(cargo)], "c": edge + dc, "r": r + dr, "w": 1, "d": 1})
     for o in cfg.get("outside") or []:                       # what stands outside the blocks: the fort, a hamlet
         if o.get("sprite") in sprites:
             w, d = size(o["sprite"], float(o.get("scale", 1.0)))
             c, r = o["at"][0] + ox - w // 2, o["at"][1] + oy - d // 2
             if 0 <= c and 0 <= r and c + w <= C and r + d <= R:
                 extra = {"scale": o["scale"]} if o.get("scale") else {}
+                if o.get("ship"):
+                    extra.update(ship=True, walk=True)
                 out.append(dict({"sprite": o["sprite"], "c": c, "r": r, "w": w, "d": d}, **extra))
     return out
 

@@ -304,7 +304,101 @@
      283,
      40
     ]
+   },
+   {
+    "sprite": "galeon",
+    "at": [
+     322,
+     235
+    ],
+    "ship": true
+   },
+   {
+    "sprite": "galeon_anclado",
+    "at": [
+     310,
+     250
+    ],
+    "ship": true
+   },
+   {
+    "sprite": "patache",
+    "at": [
+     180,
+     290
+    ],
+    "ship": true
+   },
+   {
+    "sprite": "barca_pesca",
+    "at": [
+     150,
+     120
+    ],
+    "ship": true
+   },
+   {
+    "sprite": "canoa",
+    "at": [
+     128,
+     140
+    ],
+    "ship": true
+   },
+   {
+    "sprite": "balandra",
+    "at": [
+     -20,
+     150
+    ],
+    "ship": true
+   },
+   {
+    "sprite": "barca_pesca",
+    "at": [
+     60,
+     310
+    ],
+    "ship": true
+   },
+   {
+    "sprite": "bateria",
+    "at": [
+     136,
+     262
+    ]
    }
-  ]
+  ],
+  "harbour": {
+   "about": "The Aduana's wharf (plan 'quays'): a pier out into the bay at each row, a ship moored at it, a boat beside, a crane and cargo on the quay.",
+   "pier": "muelle",
+   "pier_len": 2,
+   "pier_rows": [
+    204,
+    214,
+    224,
+    234
+   ],
+   "crane": "grua",
+   "ships": [
+    "galeon_anclado",
+    "patache",
+    "balandra",
+    "galeon"
+   ],
+   "small": [
+    "bote",
+    "barca_pesca",
+    "canoa",
+    "bote"
+   ],
+   "cargo": [
+    "cajas",
+    "barriles",
+    "fardos",
+    "sacos",
+    "ancla"
+   ]
+  }
  }
 }

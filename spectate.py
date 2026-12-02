@@ -256,6 +256,9 @@ def _event_line(e: dict) -> str:
         name = ""
     desc = re.sub(r"\s*\[[^\]]*\]", "", desc)                 # developer figures in square brackets
     desc = re.sub(r"\s*\(stock=[^)]*\)", "", desc)
+    grew = re.match(r"Population grew \+?(-?\d+) to ([\d,.]+)", desc)
+    if grew:                                                   # the simulation's own English line
+        return "La ciudad crece: ya son {} vecinos.".format(grew.group(2).replace(",", "."))
     desc = desc.replace(" PoE", " pesos")
     for raw, said in (("portobelo/havana", "Portobelo y La Habana"), ("portobelo", "Portobelo"), ("havana", "La Habana"),
                       ("veracruz", "Veracruz"), ("sevilla", "Sevilla")):          # the fleets' route ids

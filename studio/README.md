@@ -475,3 +475,15 @@ running, huts stuck to houses in Getsemani. Far views had no holes and no missin
 - **Rule learned:** one building is one material all round unless the mix is the point; a wing in another finish
   reads as two buildings glued together.
 - Not reviewed yet: the wall in art and the new buildings (director only). The reviewer runs once `civic-3` is in.
+
+### 2026-12-02 — civic-3 in; the wharf
+- `civic-3` pulled, packed (4 of 4 PASS), approved on Daniel's "looking good", published (124 sprites): the Jesuit
+  church as one stone building, the Inquisition palace, the council house on the Plaza Mayor, a market hall by the
+  Plaza de los Coches.
+- **Daniel: "I don't see the pier muelle, or where the ships dock?"** The real map had no harbour. Now: the plan has
+  a quay outside the wall on the Bahia de las Animas (`quays`, built by `real_map.py`: a paved strip out from the
+  outermost wall tile, row by row) and a gate to it (Puerta de la Aduana); `plan_lots.py` `harbour` lays four
+  piers out from the quay, a ship moored at each, a boat beside, a crane and cargo on the stones; ships at anchor
+  and a shore battery are under `outside`. Merchants' dock errands go to the quay's tiles.
+- Ticker: the simulation's "Population grew ..." line is said in Spanish.
+- Reviewer running on 22 views (wall in art, new buildings, wharf).

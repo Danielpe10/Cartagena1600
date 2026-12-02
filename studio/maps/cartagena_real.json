@@ -17,7 +17,10 @@
       79,
       221
     ],
-    "dock": "Plaza de la Aduana",
+    "dock": [
+      122,
+      214
+    ],
     "zones": {
       "plaza_mayor": [
         "Plaza Mayor",
@@ -192,6 +195,10 @@
       "Boca del Puente": [
         110,
         192
+      ],
+      "Puerta de la Aduana": [
+        116,
+        212
       ]
     },
     "avenues": {
@@ -756,5 +763,20 @@
     22
   ],
   "edge_sea_note": "Land that would run off the plan ends in a coast: within 8 to 22 tiles of the edge it is sea (real_map.py). The mainland really goes on; a cut edge reads worse than an invented shore.",
-  "min_block": 80
+  "min_block": 80,
+  "quays": [
+    {
+      "name": "Muelle de la Aduana",
+      "rows": [
+        199,
+        238
+      ],
+      "near_c": [
+        104,
+        136
+      ],
+      "width": 7
+    }
+  ],
+  "quays_note": "A quay is a paved strip outside the wall on the bay side (+c): for each row in 'rows' it runs 'width' tiles out from the outermost wall tile found between the columns 'near_c'. The Aduana's wharf on the Bahia de las Animas is where the fleets were unloaded."
 }
