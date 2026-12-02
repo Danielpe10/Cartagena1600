@@ -196,7 +196,11 @@
    ],
    "Aduana": [
     "aduana_real|aduana",
-    1.0
+    1.0,
+    [
+     96,
+     190
+    ]
    ],
    "Santo Domingo": [
     "iglesia_santo_domingo|catedral",

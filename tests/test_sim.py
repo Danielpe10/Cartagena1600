@@ -453,6 +453,7 @@ def _clothing_sim():
     e = SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")
     for _ in range(4):
         e.run_turn()
+    e.messages = type(e.messages)()          # a clean letter book: rule houses may already have written (marriages)
     return e, agent_actions, "Casa Aguirre", "Compañía de Algodón"
 
 
@@ -1000,3 +1001,35 @@ def test_a_new_head_brings_his_own_temper_and_inherits_the_lessons():
         assert "the old head has died" in seen[-1] and c.PERSONAS["Cautious Merchant"][:40] in seen[-1]
     finally:
         c.PROVIDER_CALLS.pop("spy", None); agent_actions.PERSISTENT_HOUSES = set()
+
+
+def test_residencia_confirms_or_removes_the_governor_on_the_record():
+    import residencia
+    a = _run(1700, 13)
+    res = a.log[-1]["residencia"]
+    assert res["last"] and res["last"]["turn"] == config.RESIDENCIA_EVERY_YEARS * config.TURNS_PER_YEAR and res["term"] == 2
+    assert any("Residencia: el gobernador" in line for L in a.log for line in L["chronicle"])
+    # A Governor who pays no garrison and lets the chest fill is removed, and another man arrives.
+    e = SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")
+    import agent_actions as aa
+    e.run_turn()
+    assert aa.apply(e, aa.GOVERNOR, "SPEND garrison 0", e.turn)[0]
+    first = e.residencia.governor["name"]
+    told = []
+    for _ in range(12):
+        log = e.run_turn()
+        told += log["chronicle"]
+    last = log["residencia"]["last"]
+    assert last["removed"] and "garrison" in last["failed"] and e.residencia.governor["name"] != first
+    assert any("es depuesto por" in line for line in told)
+    text = "\n".join(residencia.lines(log["residencia"]))
+    assert "Your residencia: the Crown audits this term in" in text and "was REMOVED" in text
+
+
+def test_rule_houses_seek_marriages_through_the_same_gates():
+    married = 0
+    for seed in (1700, 42):
+        e = _run(seed, 40)
+        married += sum(1 for L in e.log for x in L["people"]["events"] if x["kind"] == "marriage")
+        assert all(abs(L["flows"]["unexplained"]) < 1.0 for L in e.log)
+    assert married >= 1

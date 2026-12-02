@@ -1612,6 +1612,58 @@
       ],
       "sheet": "civic-3",
       "kind": "buildings"
+    },
+    "torreon": {
+      "image": "buildings/torreon.png",
+      "w": 128,
+      "h": 183,
+      "scale": 2,
+      "anchor_x": 64,
+      "footprint": [
+        2,
+        2
+      ],
+      "sheet": "harbour-2",
+      "kind": "buildings and harbour structures"
+    },
+    "muelle_grande": {
+      "image": "buildings/muelle_grande.png",
+      "w": 192,
+      "h": 140,
+      "scale": 2,
+      "anchor_x": 128,
+      "footprint": [
+        4,
+        2
+      ],
+      "sheet": "harbour-2",
+      "kind": "buildings and harbour structures"
+    },
+    "tinglado": {
+      "image": "buildings/tinglado.png",
+      "w": 224,
+      "h": 161,
+      "scale": 2,
+      "anchor_x": 160,
+      "footprint": [
+        5,
+        2
+      ],
+      "sheet": "harbour-2",
+      "kind": "buildings and harbour structures"
+    },
+    "aduana_real": {
+      "image": "buildings/aduana_real.png",
+      "w": 352,
+      "h": 280,
+      "scale": 2,
+      "anchor_x": 224,
+      "footprint": [
+        7,
+        4
+      ],
+      "sheet": "harbour-2",
+      "kind": "buildings and harbour structures"
     }
   }
 }

@@ -87,8 +87,8 @@ def place(m, cfg: dict, sprites: dict) -> List[dict]:
         if best:
             extra = {"scale": scale} if scale != 1.0 else {}
             put(sprite, best[1], best[2], w, d, landmark=name, **extra)
-            for y in range(max(0, best[2] - 2), min(R, best[2] + d + 3)):      # room round it: its art is wider than its ground
-                for x in range(max(0, best[1] - 2), min(C, best[1] + w + 3)):
+            for y in range(max(0, best[2] - 3), min(R, best[2] + d + 4)):      # room round it: its art is wider than its ground
+                for x in range(max(0, best[1] - 3), min(C, best[1] + w + 4)):
                     used[y][x] = True
 
     # 2. every block: rows of houses from the camera's street to the back
@@ -206,15 +206,25 @@ def place(m, cfg: dict, sprites: dict) -> List[dict]:
     pier = next((x for x in str(hb.get("pier") or "").split("|") if x in sprites), None)
     crane = hb.get("crane")
     cargo = [x for x in hb.get("cargo", []) if x in sprites]
+    taken = set()                                            # quay tiles already holding something: nothing stands in another
+
+    def on_quay(c, r, w, d):
+        return all(0 <= x < C and 0 <= y < R and grid[y][x] == m.DOCK and (x, y) not in taken and not used[y][x]
+                   for y in range(r, r + d) for x in range(c, c + w))
+
+    def take(c, r, w, d):
+        taken.update((x, y) for y in range(r - 1, r + d + 1) for x in range(c - 1, c + w + 1))
     for i, row in enumerate(hb.get("pier_rows", [])):
         r = row + oy
         edge = max((c for c in range(C) if grid[r][c] == m.DOCK), default=None)
         if edge is None or pier not in sprites:
             continue
-        pw, pl = sprites[pier]["footprint"]
+        fw, fd = sprites[pier]["footprint"]
+        flip = fw < fd                                       # the long side runs out into the bay (+c)
+        pl, pw = max(fw, fd), min(fw, fd)
         n = int(hb.get("pier_len", 2))
         for k in range(n):
-            out.append({"sprite": pier, "flip": True, "c": edge + 1 + k * pl, "r": r, "w": pl, "d": pw, "walk": True})
+            out.append({"sprite": pier, "flip": flip, "c": edge + 1 + k * pl, "r": r, "w": pl, "d": pw, "walk": True})
         ships = [x for x in hb.get("ships", []) if x in sprites]
         if ships:
             name = ships[i % len(ships)]
@@ -225,17 +235,22 @@ def place(m, cfg: dict, sprites: dict) -> List[dict]:
             name = small[i % len(small)]
             w, d = sprites[name]["footprint"]
             out.append({"sprite": name, "c": edge + 2, "r": r - 3, "w": w, "d": d, "ship": True, "walk": True})
-        if crane in sprites:
+        if crane in sprites and on_quay(edge, r - 1, 1, 1):
             out.append({"sprite": crane, "c": edge, "r": r - 1, "w": 1, "d": 1})
+            take(edge, r - 1, 1, 1)
         shed = hb.get("shed")
-        if shed in sprites and i % 2 == 0:                   # a quay shed by every other pier, where the stones are wide enough
+        if shed in sprites:                                  # a quay shed along the wall, where the stones are wide enough
             sw, sd = sprites[shed]["footprint"]
-            sc, sr = edge - 5 - sw, r - 5
-            if all(grid[y][x] == m.DOCK for y in range(sr, sr + sd) for x in range(sc, sc + sw)):
-                out.append({"sprite": shed, "c": sc, "r": sr, "w": sw, "d": sd})
+            for sr in range(r - 3, r - 7, -1):
+                spot = next((sc for sc in range(edge - sw - 1, edge - sw - 5, -1) if on_quay(sc, sr, sw, sd)), None)
+                if spot is not None:
+                    out.append({"sprite": shed, "c": spot, "r": sr, "w": sw, "d": sd})
+                    take(spot, sr, sw, sd)
+                    break
         for k, (dc, dr) in enumerate(((-1, 2), (-3, 2), (-2, -2), (-4, -3), (-5, 3), (-4, 0))[:int(hb.get("cargo_spots", 6))]):   # apart, so no pile runs into the next
-            if cargo and grid[r + dr][edge + dc] == m.DOCK:
+            if cargo and on_quay(edge + dc, r + dr, 1, 1):
                 out.append({"sprite": cargo[_h("cargo", i, k) % len(cargo)], "c": edge + dc, "r": r + dr, "w": 1, "d": 1})
+                taken.add((edge + dc, r + dr))
     for o in cfg.get("outside") or []:                       # what stands outside the blocks: the fort, a hamlet
         if o.get("sprite") in sprites:
             w, d = size(o["sprite"], float(o.get("scale", 1.0)))

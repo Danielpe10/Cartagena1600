@@ -487,7 +487,7 @@ class HouseMemory:
             L.append("Your last orders:")
             for o in self.orders[-ORDERS_SHOWN:]:
                 L.append("  T{} {} -> {} ({}). {}".format(o["turn"], o["action"], "done" if o["applied"] else "REFUSED",
-                                                          o["result"], o["outcome"]))
+                                                          o["result"][:80], o["outcome"]))
         if self.lessons:
             L.append("Lessons you have drawn:")
             for i, l in enumerate(self.lessons):

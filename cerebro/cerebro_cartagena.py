@@ -632,8 +632,6 @@ def gremio_lines(tl: dict, name: str, good: Optional[str], rivals: List[str]) ->
             mo = g["motion"]
             L.append("  Motion open: {} moves a new floor of {:.2f}. Agreed so far: {}. JOIN {} supports it.".format(
                 mo["by"], mo["floor"], ", ".join(mo["agreed"]), good))
-        L.append("  Your orders here: {}.".format(
-            "GREMIO {0} <new floor> (move the floor), LEAVE {0}".format(good) if mine else "JOIN {}".format(good)))
     elif p:
         if p["by"] == name:
             L.append("  Your proposal stands: floor {:.2f}, made turn {}. It forms when another maker answers JOIN.".format(
@@ -652,14 +650,15 @@ def gremio_lines(tl: dict, name: str, good: Optional[str], rivals: List[str]) ->
 def petition_lines(tl: dict, name: str) -> List[str]:
     """A house's own dealings with the Governor."""
     pet = tl.get("petitions") or {}
-    L = ["The Governor: you may ask him for an order with PETITION <TAX rate% | TARIFF good rate% | SPEND line amount> "
-         "(one petition at a time; he may grant it, in full or in part, or deny it)."]
+    L = ["The Governor (you may petition him for an order: tax, a tariff, a line of spending; one petition at a time):"]
     mine = (pet.get("open") or {}).get(name)
     if mine:
         L.append("  Your petition is before him: {} (filed turn {}).".format(mine["text"], mine["turn"]))
     past = [p for p in pet.get("closed") or [] if p.get("house") == name][-2:]
     for p in past:
         L.append("  Turn {}: your petition {} was {} ({}).".format(p["answered"], p["text"], p["outcome"].upper(), p.get("note") or "-"))
+    if len(L) == 1:
+        return []          # nothing pending or answered: the order list already shows PETITION
     return L
 
 
@@ -767,7 +766,9 @@ def build_unified_prompt(city: dict, speakers: List[dict], memory: Dict[str, deq
     lines.extend(city["movers"] or ["(market is quiet)"])
     lines.append("")
     lines.append("-- NEWS THIS TURN --")
-    lines.extend(city["events"] or ["(nothing of note)"])
+    _cast_only = bool(speakers) and all(sp.get("_cast") for sp in speakers)
+    _news = [x for x in (city["events"] or []) if not (_cast_only and x.startswith(("CROWN:", "PENALTY:", "INVEST:", "GROWTH:")))]
+    lines.extend(_news or ["(nothing of note)"])
     lines.append("")
     lines.append("=" * 80)
     lines.append("SPEAKERS")
@@ -783,12 +784,12 @@ def build_unified_prompt(city: dict, speakers: List[dict], memory: Dict[str, deq
         lines.append("Sold:       {}".format(sp["sold"]))
         if not sp.get("_governor"):
             lines.append("Can price:  {}".format(", ".join(sp["sells"]) if sp["sells"] else "nothing (no ACTION but HOLD)"))
-        for p in sp["prices"]:
+        for p in ([] if (sp.get("_cast") and not sp.get("_governor")) else sp["prices"]):   # 'Margin' already carries the price
             lines.append("Price:      {}".format(p))
         lines.extend(sp.get("economics") or [])
         if sp.get("_score"):
             lines.append("Standing:   {}".format(sp["_score"]))
-        for a in sp["actions"]:
+        for a in ([] if sp.get("_cast") else sp["actions"]):          # a cast house has its books; the raw log is noise
             lines.append("House log:  {}".format(a))
         lines.append("FLAGS:      {}".format(" | ".join(sp["flags"]) if sp["flags"] else "none"))
         if sp.get("_cast"):
@@ -985,7 +986,7 @@ MAX_ORDERS_PER_DECISION = 3     # must equal agent_actions.MAX_ORDERS
 MAX_MESSAGES_PER_DECISION = 2   # must equal agent_actions.MAX_MESSAGES
 # Cost guard (tests/test_sim.py): the most one briefing and one answer schema may weigh, in tokens
 # (estimated at 4 characters each). A new tab must fit inside, or something else must give way.
-BRIEFING_TOKEN_BUDGET = 6000
+BRIEFING_TOKEN_BUDGET = 5800
 SCHEMA_TOKEN_BUDGET = 1100
 
 
@@ -1776,9 +1777,31 @@ class Cerebro:
         if gr:
             L.append("Gremios in the city: " + "; ".join("{} (floor {:.2f}: {})".format(g, v["floor"], ", ".join(v["members"]))
                                                            for g, v in sorted(gr.items())) + ".")
+        res = tl.get("residencia") or {}
+        try:
+            import residencia as _res
+            L += _res.lines(res)
+        except Exception:
+            pass
         sp["_tabs"] = L + inbox_lines(tl, GOVERNOR) + relation_lines(tl, GOVERNOR)
         sp["_has_rival"] = False
         sp["_gremio_news"] = inbox_news(tl, GOVERNOR)
+        g = res.get("governor") or {}
+        if g:
+            sp["persona"] = "{} You are {}: {}.".format(PERSONAS["Gobernador"], g.get("name", ""), g.get("temper", ""))
+        for e in res.get("events") or []:
+            if e.get("kind") == "removed":          # a new man in the seat: his predecessor's creed and plan go with him
+                m.creed, m.creed_turn, m.plan = "", 0, None
+                for l in m.lessons:
+                    if not l["text"].startswith("(de su antecesor) "):
+                        l["text"] = "(de su antecesor) " + l["text"]
+                sp["_gremio_news"].insert(0, "you have just arrived: your predecessor was removed at his residencia for " + ", ".join(e.get("failed") or []))
+            elif e.get("kind") == "confirmed":
+                sp["_gremio_news"].insert(0, "the Crown has confirmed you at your residencia")
+            if res.get("turns_left") == 3:
+                pass
+        if res.get("turns_left") == 3:
+            sp["_gremio_news"].append("your residencia is three turns away")
 
     def _reflect(self, m: HouseMemory, sp: dict, turn: int) -> None:
         """Every few turns the house steps back and writes lessons and a creed.

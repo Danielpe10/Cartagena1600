@@ -61,6 +61,7 @@ import messages as _messages
 import relations as _relations
 import chronicle as _chronicle
 import people as _people
+import residencia as _residencia
 from resources import (
     BASE_PRICES, RECIPES,
     TEXTILES_CHAIN, SPIRITS_CHAIN, TOBACCO_CHAIN, CACAO_CHAIN,
@@ -322,6 +323,7 @@ class SimEngine:
         self.messages   = _messages.MessageBook()     # what agents say to one another
         self.relations  = _relations.RelationBook()   # what has passed between each pair of agents
         self.people     = _people.PeopleBook(seed)        # the families behind the houses
+        self.residencia = _residencia.Residencia(seed)    # the Crown's audit of the Governor
         self.town       = Town(population=sc["population"])
         self.town.housing_capacity = sc["housing_capacity"]
         self.governor   = Governor()
@@ -1705,6 +1707,9 @@ class SimEngine:
         self.gremios.sweep(self.agents, t)
         self.petitions.sweep({a.name for a in self.agents if not a.bankrupt}, t)
         self.messages.sweep({a.name for a in self.agents if not a.bankrupt} | {"El Gobernador"}, t)
+        if t % max(1, config.TURNS_PER_YEAR) == 0:
+            import agent_actions            # once a year rule-driven houses may seek a match for a son
+            agent_actions.rule_house_marriages(self, t)
         if self.messages.open:
             import agent_actions            # rule-driven houses answer what was offered to them, through the same gates
             agent_actions.rule_house_answers(self, t)
@@ -2646,6 +2651,8 @@ class SimEngine:
         turn_log["petitions"] = self.petitions.snapshot()
         turn_log["messages"] = self.messages.snapshot()
         turn_log["people"] = self.people.snapshot()
+        self.residencia.absorb(turn_log)
+        turn_log["residencia"] = self.residencia.snapshot(t)
         self.relations.absorb(turn_log)
         turn_log["relations"] = self.relations.snapshot()
         turn_log["chronicle"] = _chronicle.entries(turn_log, self.log[-1] if self.log else None)

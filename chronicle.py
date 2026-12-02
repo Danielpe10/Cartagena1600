@@ -39,6 +39,8 @@ def _g(good: str) -> str:
 
 def entries(tl: dict, prev: dict = None) -> List[str]:
     out: List[str] = []
+    for e in (tl.get("residencia") or {}).get("events") or []:        # the Crown's verdict leads the day
+        out.append(e["text"].rstrip(".") + ".")
     # ---- letters
     for e in (tl.get("messages") or {}).get("events") or []:
         if e.get("kind") == "OFFER" and (e.get("terms") or {}).get("verb") == "GREMIO":
@@ -97,4 +99,4 @@ def entries(tl: dict, prev: dict = None) -> List[str]:
         line = WORLD_ES.get(ev.get("name"))
         if line and line not in out:
             out.append(line)
-    return out[:8]
+    return out[:10]

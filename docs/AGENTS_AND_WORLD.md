@@ -321,3 +321,12 @@ Decisions (Daniel): a year is **4 turns**; heads **may die**; **marriage as prop
 - **No marriage was proposed** by either model, and rule-driven houses do not propose.
 - **Governor:** treasury 162 → 1,174; his lessons counsel restraint in spending. The audit at the end of his term (B5) is the designed remedy.
 - **Cost:** 84 calls, 6,100 tokens in per call, 21 repairs. The "already warned" rule was not matching because warning texts carry figures; it now matches on the kind of warning.
+
+### 2026-12-02 (session 27) — rule-house marriages, prompt trim, B5 residencia: built
+- **Rule-driven houses seek marriages.** Once a year a rule house with a son of age may (35%) write to the richest house, not much poorer than itself, that has a daughter to marry, asking a dowry of 10% of that house's cash; the offer goes through the same gates and the recipient answers by rule or by model. Over 40 rule-driven turns: 1, 0 and 3 marriages on seeds 1700, 7 and 42.
+- **Prompt trim** (largest scripted briefing, Compañía de Algodón: 5,630 → about 5,050 tokens before the new tabs): cast houses no longer get the raw house log, the per-good price lines that 'Margin' repeats, or the Hacienda's budget line in the news; the guild and petition tabs dropped the old text grammar; `DUMP` and guild proposals are listed for the main good only; partner lists are capped at four. Budget guard: 5,800.
+- **Residencia** (`residencia.py`, `turn_log["residencia"]`): every three years (12 turns) the Crown audits the Governor on six counts taken from the turn log — garrison paid (≥ 90% of the situado), guard kept (≥ 40% of full effect), contentment (≥ 0.50), the city not smaller, at most two failed houses, and a treasury between a quarter of a turn and three turns of his spending. Two failed counts remove him: a new Governor arrives with a name and a temperament. One failed count: confirmed with a reproach.
+  - The Governor's briefing shows the six counts as they stand, turns left, and the last verdict. He is woken three turns before the audit and when it falls.
+  - A model-driven Governor who is removed is replaced in the seat: creed and plan cleared, lessons marked as his predecessor's.
+  - Rule-driven Governors on three seeds were confirmed each time, with a reproach for an idle treasury at the later audits.
+- Tests: 54 (they now take close to three minutes; the projections are the cost).

@@ -1423,6 +1423,19 @@ MARRIAGE_MAX_DOWRY_CASH: float = 0.50   # a dowry may take at most this share of
 MARRIAGE_RULE_DOWRY_MIN: float = 0.05   # a rule-driven groom's house wants a dowry of at least this share of its own cash
 MARRIAGE_RULE_DOWRY_MAX: float = 0.20   # a rule-driven bride's house pays at most this share of its cash
 
+MARRIAGE_RULE_PROPOSE_CHANCE: float = 0.35   # yearly chance that a rule-driven house with a son of age seeks a bride
+MARRIAGE_RULE_DOWRY_ASK:  float = 0.10       # the dowry it asks, as a share of the bride's house's cash
+
+# ── The Governor's residencia (residencia.py; docs/AGENTS_AND_WORLD.md B5). First guesses. ──
+RESIDENCIA_EVERY_YEARS:        int   = 3      # with 4 turns a year: an audit every 12 turns
+RESIDENCIA_FAILS_TO_REMOVE:    int   = 2
+RESIDENCIA_MIN_GARRISON_PAID:  float = 0.90
+RESIDENCIA_MIN_GUARD:          float = 0.40
+RESIDENCIA_MIN_CONTENTMENT:    float = 0.50
+RESIDENCIA_MAX_FAILED_HOUSES:  int   = 2
+RESIDENCIA_MIN_TURNS_IN_HAND:  float = 0.25   # a treasury that cannot pay a quarter of a turn is empty
+RESIDENCIA_MAX_TURNS_IN_HAND:  float = 3.0    # more than three turns of spending lying in the chest is idle money
+
 # ── Messages between agents (messages.py; docs/AGENT_ARCHITECTURE_REVIEW.md step 4) ──
 MSG_OFFER_TTL:          int   = 4      # turns an unanswered offer stays open
 MSG_MAX_OPEN_OFFERS:    int   = 3      # open offers one agent may have out at once

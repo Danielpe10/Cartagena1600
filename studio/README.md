@@ -649,3 +649,16 @@ sides still reading as a road, no visible quay edge, one prop five times.
   bridge meets the gatehouse's side, since its door faces into town.
 - **Rule learned:** art that can only stand square to the grid needs the ground it stands on made square, not
   the art turned.
+
+### 2026-12-02 — harbour-2 in (twentieth and twenty-first QA reviews; last verdict: SHOW)
+- `harbour-2` pulled, packed (4 of 4 PASS), approved and published: `aduana_real` (the long customs house),
+  `muelle_grande` (a wharf section twice a pier's width), `tinglado` (quay shed), `torreon` (not used now).
+- First review: DO NOT SHOW. `publish` had read the wharf the wrong way round (2x4 for art that is 4x2), so each
+  wharf came out as two narrow decks running along the quay, one floating; ships on the decks; a house over the
+  customs house's end, its arcade facing a block. Fixed: `anchor_x` set in the spec; a pier is laid with its long
+  side out into the bay whatever the footprint says; the customs house stands on the north side of the Plaza de
+  la Aduana facing it, and every landmark keeps three tiles clear round it; quay sheds, cranes and cargo are laid
+  so none stands in another.
+- Second review: SHOW. Open: a rowboat drawn into a galleon's side; a speaker ring on a church roof; money numbers
+  over each other on the plaza.
+- **Rule learned:** check a new sprite's footprint direction in the game before placing it in numbers.

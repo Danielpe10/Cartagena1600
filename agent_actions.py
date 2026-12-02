@@ -980,14 +980,16 @@ def orders_open(sim: Any, name: str, good_aliases: Optional[Dict[str, str]] = No
     inputs = sorted({g for g in (_input_good(b) for b in blds) if g})
     out["where"] = sorted({str(getattr(b, "building_type", "")) for b in blds} & set(_OUTPUT_ATTR))
     out["goods"] = sorted(set(sells) | set(inputs))
+    main, _mb = _main_good(agent)
     for g in sells:
         b = next(x for x in blds if _output_good(x) == g)
         now = b.player_price_targets.get(g) or b.ask_prices.get(g, BASE_PRICES[g])
         lo, hi = _price_bounds(g)
         add("PRICE", '{{"verb":"PRICE","good":"{}","pct":-10}}'.format(g),
-            "your price now {:.2f}; pct from -{:.0f} to +{:.0f}; allowed {:.1f} to {:.1f}".format(
+            "now {:.2f}; pct -{:.0f} to +{:.0f}; allowed {:.1f} to {:.1f}".format(
                 now, config.AGENT_ACTION_MAX_PRICE_STEP * 100, config.AGENT_ACTION_MAX_PRICE_STEP * 100, lo, hi))
-        add("DUMP", '{{"verb":"DUMP","good":"{}"}}'.format(g), "asks {:.0%} of the market price to clear stock".format(config.AGENT_ACTION_DUMP_DISCOUNT))
+    if main:
+        add("DUMP", '{{"verb":"DUMP","good":"{}"}}'.format(main), "asks {:.0%} of the market price to clear stock (any good you sell)".format(config.AGENT_ACTION_DUMP_DISCOUNT))
     if blds:
         room = ", ".join("{} {} of {}".format(str(getattr(b, "building_type", "")), int(b.workers), int(getattr(b, "_capacity_top", 0) or 0)) for b in blds)
         w = out["where"][-1] if out["where"] else "workshop"
@@ -995,7 +997,7 @@ def orders_open(sim: Any, name: str, good_aliases: Optional[Dict[str, str]] = No
         add("FIRE", '{{"verb":"FIRE","n":2,"where":"{}"}}'.format(w))
     for g in inputs:
         add("STOCK", '{{"verb":"STOCK","good":"{}","level":40,"max_price":9}}'.format(g),
-            "level = units ALWAYS kept in store, not a purchase; in store now {:.0f}; \"auto\":true returns to the house rule".format(
+            "level ALWAYS kept in store (not a purchase); now {:.0f}; \"auto\":true = house rule".format(
                 float(agent.inventory.get(g, 0.0) or 0.0)))
     book = getattr(sim, "gremios", None)
     for g in sells if book is not None else []:
@@ -1004,7 +1006,7 @@ def orders_open(sim: Any, name: str, good_aliases: Optional[Dict[str, str]] = No
         if book.is_banned(name, g, getattr(sim, "turn", 0)):
             continue
         free = [m for m in _makers(sim, g) if m.name != name and not book.is_banned(m.name, g, getattr(sim, "turn", 0))]
-        if (gr is None and free) or member:
+        if ((gr is None and free) or member) and (g == main or member):
             add("GREMIO", '{{"verb":"GREMIO","good":"{}","floor":{:.0f}}}'.format(g, gr.floor if gr else BASE_PRICES[g] * 0.75),
                 "moves a new floor" if member else "proposes a guild with that floor price")
         if (gr is not None and not member) or (member and gr.motion and name not in gr.motion["agreed"]) or (gr is None and prop and prop["by"] != name):
@@ -1033,6 +1035,9 @@ def messages_open(sim: Any, name: str) -> dict:
         return out
     p = partners(sim, name)
     who = lambda lst: [x.split(" (")[0] for x in lst]
+    main_, _b = _main_good(_find_agent(sim, name))
+    p["rivals"] = sorted(p["rivals"], key=lambda x: 0 if main_ and x.endswith("also makes {})".format(main_)) else 1)[:4]
+    p["buy_from_you"], p["sell_to_you"] = p["buy_from_you"][:4], p["sell_to_you"][:4]
     out["to"] = sorted(set(who(p["rivals"]) + who(p["buy_from_you"]) + who(p["sell_to_you"])) | {GOVERNOR})
     a = _find_agent(sim, name)
     makes = sorted({g for g in (_output_good(b) for b in a.buildings) if g})
@@ -1502,3 +1507,29 @@ def options(sim: Any, name: str, good_aliases: Optional[Dict[str, str]] = None,
             L.append("  {:<31} {:>5.0f}  {:>5.0f}  {:>7.0f}  {:>+11.0f}  {:>13.0f}  {:>5}{}".format(
                 label, r["made"], r["sold"], r["takings"], r["cash"], r["unsold"], r["hands"], "" if not note else "   (" + note + ")"))
     return L
+
+
+def rule_house_marriages(sim: Any, turn: int) -> int:
+    """Once a year a rule-driven house with a son of age may seek a bride: an OFFER through the same gates.
+    It writes to the richest house, not much poorer than itself, that has a daughter to marry."""
+    ppl, book, n = getattr(sim, "people", None), getattr(sim, "messages", None), 0
+    if ppl is None or book is None:
+        return 0
+    for a in sorted(getattr(sim, "agents", []) or [], key=lambda x: x.name):
+        if a.bankrupt or a.name in PERSISTENT_HOUSES or getattr(a, "is_player", False) or a.name not in ppl.households:
+            continue
+        if ppl.eligible(a.name, "m") is None or ppl.rng.random() >= config.MARRIAGE_RULE_PROPOSE_CHANCE:
+            continue
+        if any(m["terms"]["verb"] == "MARRY" for m in book.open_from(a.name)):
+            continue
+        mine = ppl.households[a.name]["surname"]
+        brides = [o for o in sim.agents if o.name != a.name and not o.bankrupt and o.name in ppl.households
+                  and ppl.households[o.name]["surname"] != mine and ppl.eligible(o.name, "f") is not None
+                  and float(o.gold) >= 0.6 * float(a.gold)]
+        if not brides:
+            continue
+        o = max(brides, key=lambda x: float(x.gold))
+        dowry = int(max(0.0, float(o.gold)) * config.MARRIAGE_RULE_DOWRY_ASK)
+        ok, _msg = apply(sim, a.name, "OFFER {} | MARRY {} {}".format(o.name, a.name, dowry), turn)
+        n += 1 if ok else 0
+    return n

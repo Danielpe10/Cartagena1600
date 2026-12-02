@@ -1727,7 +1727,10 @@
             2,
             4
           ],
-          "desc": "one section of a broad timber wharf, twice as wide as a simple pier: heavy plank decking on thick dark wooden piles, with iron mooring posts along both edges and a few coils of rope, running up and to the right"
+          "desc": "one section of a broad timber wharf, twice as wide as a simple pier: heavy plank decking on thick dark wooden piles, with iron mooring posts along both edges and a few coils of rope, running up and to the right",
+          "anchor_x": 128,
+          "anchor_x_hd": 128,
+          "note": "The art runs down and to the right, so it lies 4 tiles along its left-front wall; publish guessed it the other way round (2x4) and the wharves came out running along the quay."
         },
         {
           "id": "tinglado",
@@ -1749,7 +1752,7 @@
       "note": "2026-12-02 Daniel: 'you still haven't fixed weird wall intersections' (two straight sections crossing at a turn show their cut ends) and 'pier is way too small and insignificant... aduana building should be bigger'. A tower for every turn of the wall, a broad wharf, a quay shed, a customs house of the right size.",
       "task": "c165b9ac-7ba7-45ba-95e9-a353715f900c",
       "url": "https://edit.comfyonline.app/result/80ac7fe5-80b4-4d79-b133-ddcc9c4c89ab.jpg",
-      "approved": null,
+      "approved": "2026-12-02",
       "recorded": "2026-12-02",
       "made_with": [
         2,
