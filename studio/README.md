@@ -260,3 +260,4 @@ palace's 1785 flag), G2 (import lines read like log entries), G5 (one line from 
 - SJinn `seed-audio-1-0` music test: one clip, 100 credits (~$0.06). Result
   https://edit.comfyonline.app/result/d2ab704f-c3be-454d-8fb9-dde46e883f02.mp3 (task 6a9fad5c). Not heard by Claude
   (that host is unreachable from here). Total SJinn spend 4,900 credits (~$2.94).
+- 2026-12-01: `static/music.js` plays `static/music/town.mp3` when that file exists (looped with a crossfade, muffled at night, the code band adds only the drum fill for news); otherwise the code band plays. Tested with a stand-in file, not with the SJinn clip.

@@ -9,6 +9,7 @@
      Music.setMood({night, busy})      night: true/false; busy: 0..1 (how lively the market is)
      Music.fill()                      a drum fill, for news
      Music.state()                     'off' | 'waiting' | 'on' | 'muted'
+     Music.source()                    'track' (static/music/town.mp3 is playing) | 'code' (the band below)
      Music.render(seconds)             offline render -> Float32Array pair, for checking the mix (QA)
 */
 (function () {
@@ -105,7 +106,7 @@
 
   function Player(ctx, out) {
     const band = Band(ctx, out);
-    const mood = { night: false, busy: 0.5 };
+    const mood = { night: false, busy: 0.5, fillsOnly: false };   // fillsOnly: a recorded track is playing; keep only the drum fills
     let bar = 0, step = 0, next = 0, fillAt = -1;
     const spb = () => 60 / (BPM * (mood.night ? 0.86 : 1)) / 4;   // seconds per step; the town slows at night
 
@@ -114,6 +115,10 @@
       const quiet = mood.night ? 0.55 : 1, lively = 0.6 + 0.6 * mood.busy;
       const sw = (step % 2 ? d * 0.12 : 0);                       // a little swing on the off sixteenths
       t += sw;
+      if (mood.fillsOnly) {
+        if (fillAt === bar && step >= 8) band.drum(t, 300 - (step - 8) * 22, 150 - (step - 8) * 8, 0.11, 0.3);
+        return;
+      }
       // güiro: long, short-short on every beat
       const q = step % 4;
       if (q === 0) band.shake(t, d * 1.6, 0.20 * quiet, 5200);
@@ -150,6 +155,38 @@
   }
 
   let ctx = null, master = null, player = null, timer = null, muted = false, volume = 0.7;
+  // A recorded track, if there is one: put an MP3 at static/music/town.mp3 and it plays instead of the code band,
+  // looped with a crossfade.  The code band then only adds the drum fill for news.  Night closes a filter over it.
+  const TRACK_URL = '/static/music/town.mp3', XFADE = 2.5;
+  let track = null, trackLP = null, trackBus = null, trackNext = 0;
+
+  async function loadTrack() {
+    try {
+      const r = await fetch(TRACK_URL, { cache: 'no-store' });
+      if (!r.ok) return;
+      const buf = await ctx.decodeAudioData(await r.arrayBuffer());
+      if (buf.duration < XFADE * 3) return;                       // too short to loop
+      trackLP = ctx.createBiquadFilter(); trackLP.type = 'lowpass'; trackLP.frequency.value = 18000;
+      trackBus = ctx.createGain(); trackBus.gain.value = 0.9;
+      trackLP.connect(trackBus); trackBus.connect(master);
+      track = buf; player.mood.fillsOnly = true;
+    } catch (e) { /* no track: the code band plays */ }
+  }
+  function pumpTrack() {                                          // start the next pass while the last one fades
+    if (!track || ctx.state !== 'running') return;
+    const now = ctx.currentTime;
+    if (trackNext === 0) trackNext = now + 0.1;
+    while (trackNext < now + 1.0) {
+      const s = ctx.createBufferSource(), g = ctx.createGain(), t0 = trackNext, first = t0 < 1;
+      s.buffer = track;
+      g.gain.setValueAtTime(first ? 1 : 0.0001, t0);
+      if (!first) g.gain.linearRampToValueAtTime(1, t0 + XFADE);
+      g.gain.setValueAtTime(1, t0 + track.duration - XFADE);
+      g.gain.linearRampToValueAtTime(0.0001, t0 + track.duration);
+      s.connect(g); g.connect(trackLP); s.start(t0);
+      trackNext = t0 + track.duration - XFADE;
+    }
+  }
 
   function begin() {
     if (ctx) return;
@@ -158,7 +195,8 @@
     ctx = new AC();
     master = ctx.createGain(); master.gain.value = volume; master.connect(ctx.destination);
     player = Player(ctx, master);
-    timer = setInterval(() => { if (ctx.state === 'running') player.pump(ctx.currentTime + 0.35); }, 100);
+    timer = setInterval(() => { if (ctx.state === 'running') { player.pump(ctx.currentTime + 0.35); pumpTrack(); } }, 100);
+    loadTrack();
     const wake = () => { if (ctx.state !== 'running') ctx.resume(); };
     window.addEventListener('pointerdown', wake); window.addEventListener('keydown', wake);
   }
@@ -166,7 +204,18 @@
   window.Music = {
     start(vol) { if (typeof vol === 'number' && vol >= 0) volume = Math.min(1, vol); begin(); if (master) master.gain.value = muted ? 0 : volume; },
     toggle() { begin(); muted = !muted; if (master) master.gain.setTargetAtTime(muted ? 0 : volume, ctx.currentTime, 0.05); return !muted; },
-    setMood(m) { if (player) { if ('night' in m) player.mood.night = !!m.night; if ('busy' in m) player.mood.busy = Math.max(0, Math.min(1, +m.busy || 0)); } },
+    setMood(m) {
+      if (!player) return;
+      if ('busy' in m) player.mood.busy = Math.max(0, Math.min(1, +m.busy || 0));
+      if ('night' in m && !!m.night !== player.mood.night) {
+        player.mood.night = !!m.night;
+        if (trackLP) {                                            // night: the band plays on behind closed shutters
+          trackLP.frequency.setTargetAtTime(m.night ? 1400 : 18000, ctx.currentTime, 1.2);
+          trackBus.gain.setTargetAtTime(m.night ? 0.55 : 0.9, ctx.currentTime, 1.2);
+        }
+      }
+    },
+    source() { return track ? 'track' : 'code'; },
     fill() { if (player) player.fill(); },
     state() { return !ctx ? 'off' : muted ? 'muted' : ctx.state === 'running' ? 'on' : 'waiting'; },
     async render(seconds, night) {                                // the same band, rendered without speakers
