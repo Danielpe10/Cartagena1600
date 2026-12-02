@@ -1431,11 +1431,15 @@ def options(sim: Any, name: str, good_aliases: Optional[Dict[str, str]] = None,
     if not good:
         return []
     where = str(getattr(b, "building_type", "workshop"))
+    rivals = [o.name for o in _makers(sim, good) if o.name != name]
     moves = [("change nothing", None),
              ("PRICE {} -10%".format(good), {"verb": "PRICE", "good": good, "pct": -10}),
              ("PRICE {} +10%".format(good), {"verb": "PRICE", "good": good, "pct": 10}),
              ("HIRE 4 {}".format(where), {"verb": "HIRE", "n": 4, "where": where}),
              ("FIRE 4 {}".format(where), {"verb": "FIRE", "n": 4, "where": where})]
+    if rivals:      # a price move judged twice: the rivals hold, or they answer in kind
+        moves[2:2] = [("  ...and rivals cut 10% too", {"verb": "PRICE", "good": good, "pct": -10, "_follow": True})]
+        moves[4:4] = [("  ...and rivals raise 10% too", {"verb": "PRICE", "good": good, "pct": 10, "_follow": True})]
     saved = (dict(_overrides), _ledger.CURRENT, _market._effective_alcabala_ordinaria, dict(_market._player_alcabala_rates),
              dict(last_decision), _DRY)
     full_log, rows = sim.log, []
@@ -1448,7 +1452,16 @@ def options(sim: Any, name: str, good_aliases: Optional[Dict[str, str]] = None,
             _DRY = True
             me = _find_agent(clone, name)
             note = ""
+            follow = bool(order and order.get("_follow"))
             if order is not None:
+                order = {k: v for k, v in order.items() if k != "_follow"}
+                if follow:
+                    for rn in rivals:                 # every other maker moves its price the same way
+                        for rb in _npc_buildings(_find_agent(clone, rn)):
+                            if _output_good(rb) == good:
+                                cur = rb.player_price_targets.get(good) or rb.ask_prices.get(good, BASE_PRICES[good])
+                                lo_, hi_ = _price_bounds(good)
+                                rb.player_price_targets[good] = round(max(lo_, min(hi_, cur * (1 + order["pct"] / 100.0))), 2)
                 act, _why = order_from_json(order, good_aliases)
                 ok, msg = _apply_act(clone, name, label, act, clone.turn, good_aliases)
                 if not ok:
@@ -1478,8 +1491,9 @@ def options(sim: Any, name: str, good_aliases: Optional[Dict[str, str]] = None,
         _market._player_alcabala_rates = saved[3]
         last_decision.clear(); last_decision.update(saved[4])
         _DRY = saved[5]
-    L = ["What the house's books project for the next {} turns, if every other house keeps the orders it has now".format(horizon),
-         "(a reckoning, not a promise: rivals may move, and fortune is not foreseen):",
+    L = ["What the house's books project for the next {} turns. Each move is reckoned with every other house keeping".format(horizon),
+         "the orders it has now; a price move is reckoned a second time with the rival makers answering in kind.",
+         "Which of the two is likelier, 'Your rivals' and 'Who you deal with' tell. A reckoning, not a promise:",
          "  move                        made   sold  takings  cash change  unsold at end  hands"]
     for label, r, note in rows:
         if r is None:

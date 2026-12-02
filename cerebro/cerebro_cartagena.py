@@ -1556,7 +1556,7 @@ class Cerebro:
             told = self.__dict__.setdefault("_warned", {}).setdefault(name, set())
             fresh = []
             for r in bad:
-                key = (r["text"].split()[0], r["message"].split("[")[-1][:40]) if r["applied"] else None
+                key = (r["text"].split()[0], next((w for w in _WARN_MARKS if w in r["message"]), "")) if r["applied"] else None
                 if key is None or key not in told:
                     fresh.append(r)
                 if key is not None:

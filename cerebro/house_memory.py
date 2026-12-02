@@ -281,12 +281,17 @@ class HouseMemory:
         if when not in self.LESSON_WHEN or do not in self.LESSON_DO or "worth" not in (self.rows[0] if self.rows else {}):
             return None
         by_turn = {x["turn"]: i for i, x in enumerate(self.rows)}
+        # "Did well" = worth grew MORE than this house usually grows in as many turns. A house that is
+        # growing anyway would otherwise prove every lesson right.
+        gains = sorted(self.rows[by_turn[x["turn"] + self.LESSON_HORIZON]]["worth"] - x["worth"]
+                       for x in self.rows if x["turn"] + self.LESSON_HORIZON in by_turn)
+        usual = gains[len(gains) // 2] if gains else 0.0
         did = did_up = other = other_up = 0
         for i, x in enumerate(self.rows):
             j = by_turn.get(x["turn"] + self.LESSON_HORIZON)
             if j is None or not self._situation(i, when):
                 continue
-            up = self.rows[j]["worth"] > x["worth"]
+            up = (self.rows[j]["worth"] - x["worth"]) > usual
             if do in self._moves_at(x["turn"]) | self._moves_at(x["turn"] + 1):
                 did += 1; did_up += up
             else:
@@ -299,7 +304,7 @@ class HouseMemory:
             return "not checked against the books: it carries no test"
         if t["did"] + t["other"] == 0:
             return "the books: that situation has not yet been seen with {} turns after it".format(self.LESSON_HORIZON)
-        return "the books: in that situation, worth rose {} turns later after {} of {} times you did this, and after {} of {} times you did otherwise".format(
+        return "the books: in that situation, worth grew more than your usual over the next {} turns after {} of {} times you did this, and after {} of {} times you did otherwise".format(
             self.LESSON_HORIZON, t["did_up"], t["did"], t["other_up"], t["other"])
 
     def add_lesson(self, turn: int, text: str) -> bool:
@@ -543,8 +548,10 @@ class HouseMemory:
         return ["        END each LESSON line with its test, so your books can check it:  [WHEN=<situation> DO=<move>]",
                 "        situations: " + "; ".join("{} = {}".format(k, v) for k, v in self.LESSON_WHEN.items()),
                 "        moves: " + "; ".join("{} = {}".format(k, v) for k, v in self.LESSON_DO.items()),
-                "        The books count how often worth rose {} turns later when you did that, and when you did".format(self.LESSON_HORIZON),
-                "        otherwise. A lesson the books contradict is not filed."]
+                "        The tag is only for the books: in the lesson itself write the situation and the move in",
+                "        plain Spanish, never these code words. The books count how often worth then grew more than",
+                "        your usual over {} turns when you did that, and when you did otherwise. A lesson the".format(self.LESSON_HORIZON),
+                "        books contradict is not filed."]
 
     def apply_reflection(self, turn: int, raw: str) -> Dict[str, Any]:
         added, dropped, creed = [], [], False

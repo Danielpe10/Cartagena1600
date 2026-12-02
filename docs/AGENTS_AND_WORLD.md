@@ -1,11 +1,12 @@
 # Cartagena 1600 — Agents and World: where we stand, and the two lines ahead
 
-*Written 2026-12-02, at the end of the first stretch of agent work (sessions 9-21 of Workstream A).
-This is the entry point. The detailed records stay where they are:*
+*Written 2026-12-02, at the end of the first stretch of agent work (sessions 9-21 of Workstream A); status brought up to date the same evening (A1-A3, B1-B3 and B8 built; B10 module built, not yet wired).
+This is the entry point; `docs/README.md` is the map of every document. The detailed records stay where they are:*
 - `docs/AGENT_SYSTEM_DESIGN.md` — design decisions and every live run, section by section (1-29)
 - `docs/AGENT_ARCHITECTURE_REVIEW.md` — the architecture review, the target shape, steps 1, 2 and 4 as built, the score sheets
 - `docs/ECON_REVIEW_FINDINGS_2026-12-01.md` — the economy review: bugs, money flows, era, wages
 - `docs/WORKSTREAM_ECONOMY_REVIEW.md` — the session log
+- `docs/INTEL_AND_LIES.md` — B10: spying, sold reports, claims that may be false (module built, not wired)
 
 ---
 
@@ -51,7 +52,11 @@ Only two stages need a model: deciding, and reflecting. Everything around them i
 | Memory | Engine-written fact tabs and agent-written opinion tabs, per agent | `cerebro/house_memory.py` (`HouseMemory`, `OfficeMemory`) |
 | Guilds | Floor price, shared market, breaches, fines, expulsion | `gremios.py` |
 | Petitions | Houses ask the Governor for an exact order; scored by what he does | `petitions.py` |
-| Letters | Offers (guild, sale, purchase), answers, words between agents | `messages.py` |
+| Letters | Offers (guild, sale, purchase, marriage), answers, words between agents | `messages.py` |
+| Relationship ledger | Per pair of agents: offers and answers, deals, guild turns, floors broken, kinship. Engine-written, no score; shown as "Who you deal with" (A1) | `relations.py` |
+| Chronicle | A few Spanish lines per turn, by rule, from the record only (B8) | `chronicle.py` |
+| People | Heads and families: ageing, death, succession, marriage by letter with dowry (B1, B2) | `people.py` |
+| Intel | Spying, claims, sold reports and their audits; lying is legal, the record is kept (B10). **Built and tested; not yet wired into the engine, verbs or briefing** | `intel.py` |
 | One hook | `agent_actions.wire(brain, sim)` — the brain's only way into a simulation | |
 | Trial and evaluation | One run with a console transcript; a score sheet over seeds and repeats | `tools/agent_trial.py`, `tools/agent_eval.py` → `scriptoutputs/` |
 
@@ -60,7 +65,7 @@ Only two stages need a model: deciding, and reflecting. Everything around them i
 - **`turn_log`** (engine → everything downstream): `turn, events, trades, market, town, governor, agents, flows, gremios, petitions, messages, …`. Money is accounted by named flow (`flows.outside`, `flows.households`, `unexplained` ≈ 0).
 - **Decision** (model → brain): `{plan, avoid, orders[≤3], messages[≤2], expect, mood, say}`, schema-enforced by the provider, narrowed per agent.
 - **Order** (brain → engine): `{"verb": …, …}`; result `{applied, message, text, gate, effect}`.
-- **Letter**: `{"kind": OFFER|ACCEPT|REJECT|SAY, "to", "ref", "terms": {GREMIO|SELL|BUY …}, "words"}`.
+- **Letter**: `{"kind": OFFER|ACCEPT|REJECT|SAY, "to", "ref", "terms": {GREMIO|SELL|BUY|MARRY …; INTEL designed, not wired}, "words"}`.
 
 ### 2.4 Guardrails, layer by layer
 
@@ -150,11 +155,11 @@ Only two stages need a model: deciding, and reflecting. Everything around them i
 | Run-to-run noise larger than the effects we test | We cannot yet tell good changes from bad |
 | About 1 USD per agent-trio per 30 turns; ~5,000 tokens per call | Cost limits how many runs and how many agents |
 | Late, low guilds: cartels form after the price war, not instead of it | Agents do not see what the war is costing them until too late |
-| Overbuilding and input starvation recur | The options a house is choosing between are not shown with their consequences |
-| Lessons are not verified against the books | A wrong lesson can steer an agent for the rest of the run |
+| Overbuilding and input starvation recur | The options table (A2) now shows each move's consequences; its effect on behaviour is not recorded in this document |
+| Lessons are checked only by a blunt test (worth three turns on); the Governor's are not checked | A wrong lesson can still steer an agent |
 | Memory is lost when the server restarts; module-level state | Blocks a long-running, multiplayer world |
-| Agents hold no memory of *each other* beyond prices | No grudges, no trust, no debts — and no drama |
-| Only clothing has a real contest (two makers) | The rest of the city is quiet |
+| Agents keep a record of each other (A1) but it holds only offers, deals, guilds, petitions and kin. They cannot yet spy, sell information or lie (B10); no run shows whether they use the record to refuse a known cheat | Trust, grudges and scandal need more than deals |
+| Only clothing has a real contest (three makers); rule-driven houses never propose a marriage | The rest of the city is quiet |
 | Households are one purse | Rich and poor cannot pull the market in different directions |
 | The stream view still uses the old text orders | The spectacle lags the system |
 
@@ -189,21 +194,23 @@ The aim: a city in which the drama comes from the mechanics. Every scene a viewe
 | B7 | **Households as three buyers** | Poor, middle and rich, each with its own purse and its own price limits | Medium |
 | B8 | **The chronicle** | Every few turns, one short Spanish chronicle of the city's events — who broke a floor, who married whom, who was ruined — written from the record for the stream and the game | Small |
 | B9 | **Open: the slave trade** | Cartagena was a main port of the trade in this period. Whether and how the game represents it is a decision for Daniel, not a default | Decision |
+| B10 | **Intel and lies** | A house pays to look into another's books, states facts about houses, sells reports; any may be false; the audit comes later, as figures. Cartels learn to check; scandals have a record. See `docs/INTEL_AND_LIES.md` | Small-medium |
 
 ## 8. Proposed order
 
 The two lines meet in one place: an agent's memory of others. That is what makes decisions better (whom to trust) and what makes the story (who betrayed whom).
 
-1. **A1 Relationship ledger** — first, because both lines need it.
-2. **B3 More contests** — small, and it gives every later piece more to work with.
-3. **B8 Chronicle** — small, and it makes the run watchable now.
-4. **A5 Noise and cost** — so that what follows can be measured.
-5. **A2 Options table** and **A3 Lesson verification**.
-6. **B1 People** and **B2 Family relationships**.
-7. **B5 Residencia**, then **B4 Cabildo**, then **B6 Favour and contraband**.
-8. **A4 Role profiles**, **A6 Persistence**, **A7 Verb registry** as the cast grows.
+1. **A1 Relationship ledger** — first, because both lines need it. *Built (session 23).*
+2. **B3 More contests** — small, and it gives every later piece more to work with. *Built (session 23).*
+3. **B8 Chronicle** — small, and it makes the run watchable now. *Built (session 23); world events told in Spanish.*
+4. **A5 Noise and cost** — so that what follows can be measured. *Partly built (session 23: token budget, cost tracking); the rest is open.*
+5. **A2 Options table** and **A3 Lesson verification**. *Built (sessions 24, 25).*
+6. **B1 People** and **B2 Family relationships**. *Built (session 26).*
+7. **B5 Residencia**, then **B4 Cabildo**, then **B6 Favour and contraband**. *Not built.*
+8. **A4 Role profiles**, **A6 Persistence**, **A7 Verb registry** as the cast grows. *Not built.*
+9. **B10 Intel and lies** — added 2026-12-02 (evening): the cheapest high-impact step after the letters, since it needs only what exists (letters, ledger, chronicle) and costs no tokens. *Module and 16 tests built; wiring waits for a quiet tree (`docs/INTEL_AND_LIES.md` §5); six decisions for Daniel in §6 there.*
 
-Nothing in this plan is committed to git yet; the work since session 9 sits in the working tree.
+Git: the work through session 26 is committed (last at the time of writing: `e24a656`). `intel.py`, `tests/test_intel.py` and `docs/INTEL_AND_LIES.md` are new and not yet committed.
 
 ---
 
@@ -248,7 +255,14 @@ Nothing in this plan is committed to git yet; the work since session 9 sits in t
 - Houses only; the Governor's lessons are not checked (different situations and moves).
 - Limits: "worth rose three turns later" is a blunt measure, and with few cases it proves little; the count is shown so the agent can weigh it. Tests: 49.
 
-## 10. Proposal — B1 People and B2 Families (not built; decisions needed)
+### 2026-12-02 (evening) — B10 intel and lies: module built, not wired
+- **`intel.py`** (no simulation import; draws nothing from the simulation's dice): `IntelBook` with **spy** (true figures as of this turn; the target may learn who asked, rolled from seed, turn and names), **claim** (a statement about a house's price, stock or cash, on a letter or sold as an INTEL offer; checked quietly against the real books when made) and **reveal** (three turns later the recipient is told the figure it was given and the figure the books held that turn). Lying is never refused: the gates check shape, standing and rate, not truth. No verdicts and no trust score; the pair ledger would count matches and misses.
+- **Adapters** for the files that own them: `relation_counts` and `intel_summary` (relations), `chronicle_lines` (chronicle), `lines_for` (the briefing tab).
+- **Tests**: `tests/test_intel.py`, 16, all passing: a lie is accepted and audited; no verdict before the news arrives; the audit shows the figure of the turn it was told; tolerance (a fifth or one unit); unknown figures are never audited; gates and caps; a claim about oneself is allowed in a letter but not for sale; payment first, record only if paid; spy limits and about a quarter found out over many turns; the global random state is not touched.
+- **Not touched, on purpose**: `engine.py`, `agent_actions.py`, `messages.py`, `relations.py`, `chronicle.py`, `config.py` and the brain, which were being edited by the people-and-families work. Wiring is a list of small changes in `docs/INTEL_AND_LIES.md` §5; until then the module has no effect on any run.
+- **Documentation**: this file brought up to date (status on every piece, parts table, open problems); `docs/README.md` added as the index. No document was moved or renumbered, because code comments cite paths and section numbers (for example "section 10", "A1", "B1").
+
+## 10. Proposal — B1 People and B2 Families (built in session 26; the decisions are answered at the end of this section)
 
 **Aim:** a house is a family with a head who ages and dies, heirs who differ from him, and marriages that tie houses together. The engine keeps the facts; succession and marriage become moves in the game.
 
@@ -293,3 +307,17 @@ Decisions (Daniel): a year is **4 turns**; heads **may die**; **marriage as prop
 - Rule-driven houses never propose a marriage.
 - Mortality, birth and dowry figures are first guesses. Period customs are from general knowledge, to be checked.
 - Tests: 52.
+
+### 2026-12-02 — first live run with ledger, options, verified lessons and families (seed 1700, 30 turns, 0.65 USD)
+
+| | Rules | Agent |
+|---|---|---|
+| Casa Aguirre, worth | 3,807 | 3,025 |
+| Compañía de Algodón, worth | 4,443 | 5,076 |
+
+- **The chronicle reads as a story.** Algodón offers Aguirre a guild at 30 and is refused; it turns to the Obraje and forms one at 26; Aguirre joins the turn after, breaks the floor three times and is expelled; Algodón talks the floor down to 20, then 18, breaks it itself and is expelled; the guild dissolves; both end at the legal minimum of 12. Around them: births, three successions, the Flota, Holy Week, a doubled alcabala.
+- **The options table was obeyed — and it was short-sighted.** At turn 13 it showed hiring as the best move and Aguirre hired; at turn 14 it showed a 10% cut as the best move *even after the guild's fine* and Aguirre cut, breaking the floor. The table reckoned every move with rivals standing still, which is exactly the reasoning that produces a price war. Fixed: each price move is now reckoned twice, once with rivals holding and once with rivals answering in kind.
+- **Lesson check confirmed a bad lesson.** Algodón's "idle hands → hire" was shown as supported 8 times of 9, because the house's worth was rising anyway. Fixed: "did well" now means worth grew more than the house's usual over three turns. The model also wrote the code words into its lessons ("CUANDO IDLE_HANDS HACER HIRE"); the prompt now says the tag is for the books only.
+- **No marriage was proposed** by either model, and rule-driven houses do not propose.
+- **Governor:** treasury 162 → 1,174; his lessons counsel restraint in spending. The audit at the end of his term (B5) is the designed remedy.
+- **Cost:** 84 calls, 6,100 tokens in per call, 21 repairs. The "already warned" rule was not matching because warning texts carry figures; it now matches on the kind of warning.

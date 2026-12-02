@@ -869,6 +869,7 @@ def test_options_table_projects_without_touching_the_real_city():
     assert plain == projected                                         # the real simulation never notices
     text = "\n".join(table)
     assert "change nothing" in text and "PRICE clothing -10%" in text and "HIRE 4 workshop" in text and "unsold at end" in text
+    assert "...and rivals cut 10% too" in text and "...and rivals raise 10% too" in text
     assert len(e.log) == 9 and aa._DRY is False
     import ledger
     assert ledger.CURRENT is e.ledger
@@ -902,26 +903,26 @@ def test_cast_house_is_shown_its_options_in_the_typed_briefing():
 def test_lessons_are_checked_against_the_books():
     c = _brain()
     m = c.HouseMemory("X")
-    # Twelve turns in which hands stand half idle. On the even turns the house hires and worth falls;
-    # on the odd turns it sets its input level and worth rises.
+    # Hands stand half idle throughout. Every sixth turn the house hires and worth then falls for three
+    # turns; three turns later it sets its input level and worth then rises for three.
     worth = 1000.0
-    for t in range(1, 16):
+    for t in range(1, 22):
         m.observe(t, "clothing", 25.0, 4, 4, 100.0, 20, 500, worth, 5, 24.0, "no cloth", 0)
-        if t <= 12:
-            if t % 4 == 1:
+        if t <= 18:
+            if t % 6 == 1:
                 m.record_order(t, "HIRE 4 workshop", True, "ok")
-            elif t % 4 == 3:
+            elif t % 6 == 4:
                 m.record_order(t, "STOCK cloth 60", True, "ok")
-        worth += -40 if t % 4 in (1, 2) else 60
+        worth += -50 if t % 6 in (1, 2, 3) else 70
     res = m.test_lesson("IDLE_HANDS", "HIRE")
     assert res["did"] >= 3 and res["did_up"] == 0 and res["other_up"] > 0
-    out = m.apply_reflection(15, "LESSON: CUANDO los oficiales quedan ociosos por falta de paño HACER contratar más PORQUE así se trabaja [WHEN=IDLE_HANDS DO=HIRE]\n"
+    out = m.apply_reflection(21, "LESSON: CUANDO los oficiales quedan ociosos por falta de paño HACER contratar más PORQUE así se trabaja [WHEN=IDLE_HANDS DO=HIRE]\n"
                                  "LESSON: CUANDO los oficiales quedan ociosos por falta de paño HACER subir la reserva de paño PORQUE tras hacerlo subió el caudal [WHEN=IDLE_HANDS DO=STOCK]\n"
                                  "CREED: Hombre de libros y de pocas palabras.")
     assert out["lessons_refused"] == 1 and len(m.lessons) == 1 and m.lessons[0]["do"] == "STOCK"
     assert "[WHEN=" not in m.lessons[0]["text"]
     tab = "\n".join(m.tabs(15))
-    assert "the books: in that situation, worth rose 3 turns later after" in tab
+    assert "the books: in that situation, worth grew more than your usual over the next 3 turns after" in tab
     assert "Refused earlier, the books said otherwise" in m.reflection_prompt(15, "x", "Spanish")
     assert "[WHEN=<situation> DO=<move>]" in m.reflection_prompt(15, "x", "Spanish")
     m.add_lesson(15, "CUANDO llueve HACER nada PORQUE sí, sin prueba ninguna")
