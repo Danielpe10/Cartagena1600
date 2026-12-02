@@ -109,6 +109,9 @@ class PlayerDirectives:
     trade_policy:      TradePolicy      = field(default_factory=TradePolicy)
     tax_rate_override: Optional[float]  = None
     spending_caps:     Dict[str, float] = field(default_factory=dict)
+    # The Governor's own orders: PoE per turn he commands for a line (guards, patrols,
+    # sanitation, housing, escolta). An ordered line ignores the rule and any cap.
+    spending_orders:   Dict[str, float] = field(default_factory=dict)
     # F1.1 — per-product alcabala overrides (good → rate 0.0-0.25).
     # Empty dict = static config.PRODUCT_ALCABALA defaults apply.
     # When a good key is present here it takes precedence over both the
@@ -150,6 +153,7 @@ class PlayerDirectives:
             "export_tariffs":    dict(self.trade_policy.export_tariffs),
             "tax_rate_override": self.tax_rate_override,
             "spending_caps":     dict(self.spending_caps),
+            "spending_orders":   dict(self.spending_orders),
             "alcabala_rates":    dict(self.alcabala_rates),
         }
 
@@ -203,5 +207,6 @@ class PlayerDirectives:
             ),
             tax_rate_override = tx,
             spending_caps     = caps,
+            spending_orders   = {str(k): max(0.0, float(v)) for k, v in (d.get("spending_orders") or {}).items()},
             alcabala_rates    = alcabala_rates,
         )

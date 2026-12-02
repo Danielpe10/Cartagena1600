@@ -311,6 +311,11 @@ class Governor:
         # attack severity (not probability — that's patrols). Max spend
         # config.ESCOLTA_REAL_MAX PoE/turn; strength = floor(spend / COST_PER_FLEET).
         self.escolta_real_spend:  float = 0.0
+        # The situado: the Crown's money for the plaza, received and paid on each turn.
+        self.situado_due:         Dict[str, float] = {}     # this turn's remittance, by stratum finally paid
+        self.situado_received:    float = 0.0
+        self.garrison_spend:      float = 0.0               # what was actually paid out of it
+        self.garrison_paid_frac:  float = 1.0               # unpaid soldiers do not guard
 
         # ── Effectiveness levels (0.0–1.0) — read by external systems ──
         self.guards_effectiveness:      float = 0.0
@@ -341,6 +346,13 @@ class Governor:
     # ------------------------------------------------------------------
     # Treasury funding (called by engine.py after tax collection)
     # ------------------------------------------------------------------
+
+    def receive_situado(self, due: Dict[str, float]) -> None:
+        """The Crown's remittance for the plaza enters the treasury (called by the engine before act())."""
+        self.situado_due = dict(due)
+        self.situado_received = sum(due.values())
+        self.treasury += self.situado_received
+        ledger.outside(ledger.CORONA, self.situado_received, "situado")
 
     def fund_treasury(self, tax_revenue: float) -> str:
         """
@@ -451,6 +463,7 @@ class Governor:
         self,
         report:        HealthReport,
         spending_caps: Optional[Dict[str, float]] = None,
+        spending_orders: Optional[Dict[str, float]] = None,
     ) -> List[str]:
         """
         Rule-based AI spending allocation.
@@ -480,6 +493,21 @@ class Governor:
         Returns list of log strings for the turn record.
         """
         logs: List[str] = []
+
+        # ── The situado is paid first: garrison, fortification labourers, officials ──
+        _due = sum(self.situado_due.values())
+        if _due > 0:
+            _want = _due if not spending_orders or "garrison" not in spending_orders else float(spending_orders["garrison"])
+            _pay = max(0.0, min(_want, self.treasury))
+            self.treasury -= _pay
+            for _stratum, _share in self.situado_due.items():
+                ledger.household(_stratum, _pay * _share / _due, "situado: garrison, works and officials")
+            self.garrison_spend = _pay
+            self.garrison_paid_frac = min(1.0, _pay / _due)
+            if _pay < _due - 0.5:
+                logs.append(f"Situado: recibidos {_due:.0f} PoE, pagados {_pay:.0f} a la guarnición y oficiales.")
+        else:
+            self.garrison_spend, self.garrison_paid_frac = 0.0, 1.0
 
         # Reset this turn's spending
         self.guards_spend      = 0.0
@@ -588,6 +616,14 @@ class Governor:
             self.housing_spend     = min(self.housing_spend,     spending_caps.get("housing",     self.housing_spend))
             self.escolta_real_spend = min(self.escolta_real_spend, spending_caps.get("escolta",   self.escolta_real_spend))
 
+        # ── The Governor's own orders replace the rule for that line ──
+        if spending_orders:
+            self.guards_spend       = spending_orders.get("guards",     self.guards_spend)
+            self.patrols_spend      = spending_orders.get("patrols",    self.patrols_spend)
+            self.sanitation_spend   = spending_orders.get("sanitation", self.sanitation_spend)
+            self.housing_spend      = spending_orders.get("housing",    self.housing_spend)
+            self.escolta_real_spend = spending_orders.get("escolta",    self.escolta_real_spend)
+
         total_spent = (
             self.guards_spend + self.patrols_spend
             + self.sanitation_spend + self.housing_spend
@@ -665,6 +701,10 @@ class Governor:
             self.escolta_real_spend / config.ESCOLTA_REAL_MAX
             if config.ESCOLTA_REAL_MAX > 0 else 0.0
         )
+        # Soldiers who were not paid their situado do not stand guard.
+        self.guards_effectiveness  *= self.garrison_paid_frac
+        self.patrols_effectiveness *= self.garrison_paid_frac
+        self.escolta_effectiveness *= self.garrison_paid_frac
         # Clamp to [0, 1]
         self.guards_effectiveness     = min(1.0, max(0.0, self.guards_effectiveness))
         self.patrols_effectiveness    = min(1.0, max(0.0, self.patrols_effectiveness))
@@ -730,7 +770,8 @@ class Governor:
 
         # ── Budget allocation (pass player caps if any) ───────────────
         spending_caps = directives.spending_caps if directives else {}
-        budget_logs   = self.allocate_budget(report, spending_caps=spending_caps or None)
+        budget_logs   = self.allocate_budget(report, spending_caps=spending_caps or None,
+                                             spending_orders=(directives.spending_orders if directives else None) or None)
         actions.extend(budget_logs)
 
         # ── Stimulus food redistribution (Phase A) ───────────────────────
@@ -969,6 +1010,8 @@ class Governor:
             "sanitation_spend":          round(self.sanitation_spend, 1),
             "housing_spend":             round(self.housing_spend, 1),
             "escolta_real_spend":        round(self.escolta_real_spend, 1),
+            "situado_received":          round(self.situado_received, 1),
+            "garrison_spend":            round(self.garrison_spend, 1),
             "escolta_strength":          int(self.escolta_real_spend / max(0.01, config.ESCOLTA_REAL_COST_PER_FLEET)),
             "housing_build_fund":        round(self.housing_build_fund, 1),
             "housing_effectiveness":     round(self.housing_effectiveness, 3),

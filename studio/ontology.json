@@ -945,14 +945,132 @@
     }
   },
   "order_verbs": {
-    "defined_in": "agent_actions.py parse; cerebro prompt",
-    "items": [
-      "DUMP",
-      "FIRE",
-      "HIRE",
-      "HOLD",
-      "PRICE"
-    ]
+    "defined_in": "agent_actions.py VERBS (parser, gates and the prompt grammar are built from it)",
+    "gates": [
+      "shape",
+      "standing",
+      "legality",
+      "means",
+      "rate"
+    ],
+    "items": {
+      "HOLD": {
+        "args": "",
+        "standing": "any house",
+        "limit": "",
+        "es": "no cambia nada"
+      },
+      "PRICE": {
+        "args": "<good> <+N or -N>%",
+        "standing": "sells that good",
+        "limit": "step capped at AGENT_ACTION_MAX_PRICE_STEP; inside the price floor and ceiling",
+        "es": "mueve su precio"
+      },
+      "DUMP": {
+        "args": "<good>",
+        "standing": "sells that good",
+        "limit": "asks market price x AGENT_ACTION_DUMP_DISCOUNT",
+        "es": "liquida existencias"
+      },
+      "HIRE": {
+        "args": "<n> [farm|mill|workshop]",
+        "standing": "has a building (of that kind, if one is named)",
+        "limit": "AGENT_ACTION_MAX_HEADCOUNT_STEP per order; building capacity",
+        "es": "contrata brazos"
+      },
+      "FIRE": {
+        "args": "<n> [farm|mill|workshop]",
+        "standing": "has a building (of that kind, if one is named)",
+        "limit": "AGENT_ACTION_MAX_HEADCOUNT_STEP per order",
+        "es": "despide brazos"
+      },
+      "STOCK": {
+        "args": "<input good> <units to keep in store> [max <price>]",
+        "standing": "has a mill or workshop that uses that input",
+        "limit": "stock cut to AGENT_BUY_MAX_TURNS_OF_USE turns of full use and to AGENT_BUY_MAX_CASH_FRACTION of cash",
+        "es": "fija la reserva de insumo"
+      },
+      "GREMIO": {
+        "args": "<good> <floor price>",
+        "standing": "makes that good",
+        "limit": "floor inside the price floor and ceiling; forms when a second maker answers with JOIN; a member uses it to move a new floor",
+        "es": "propone gremio o nueva postura"
+      },
+      "JOIN": {
+        "args": "<good>",
+        "standing": "makes that good; a proposal, motion or gremio exists; not barred",
+        "limit": "",
+        "es": "entra al gremio o apoya la propuesta"
+      },
+      "LEAVE": {
+        "args": "<good>",
+        "standing": "member of that gremio",
+        "limit": "",
+        "es": "sale del gremio"
+      },
+      "PETITION": {
+        "args": "<TAX rate% | TARIFF good rate% | SPEND line amount>",
+        "standing": "any house",
+        "limit": "one open petition per house; lapses after GOV_PETITION_TTL turns",
+        "es": "pide al Gobernador una orden"
+      },
+      "TAX": {
+        "who": "governor",
+        "args": "<rate>% | auto",
+        "standing": "the Governor",
+        "limit": "GOV_ORDER_TAX_STEP per order; between GOV_ORDER_TAX_MIN and GOV_ORDER_TAX_MAX",
+        "es": "fija la alcabala"
+      },
+      "TARIFF": {
+        "who": "governor",
+        "args": "<good> <rate>%",
+        "standing": "the Governor",
+        "limit": "GOV_ORDER_TARIFF_STEP per order; up to GOV_ORDER_TARIFF_MAX",
+        "es": "fija el arancel de entrada"
+      },
+      "SPEND": {
+        "who": "governor",
+        "args": "<garrison|guards|patrols|sanitation|housing|escolta> <PoE per turn | auto>",
+        "standing": "the Governor",
+        "limit": "up to GOV_ORDER_SPEND_MAX_MULT × the line's full-effect level; paid pro rata if the treasury is short",
+        "es": "manda el gasto de una partida"
+      },
+      "DENY": {
+        "who": "governor",
+        "args": "<house>",
+        "standing": "the Governor; that house has an open petition",
+        "limit": "",
+        "es": "deniega una petición"
+      },
+      "OFFER": {
+        "who": "any",
+        "args": "<to> | <terms: gremio good floor, sell good qty price, or buy good qty price> | <words>",
+        "standing": "terms you could keep; the recipient can keep them too",
+        "limit": "MSG_MAX_OPEN_OFFERS open; lapses after MSG_OFFER_TTL turns",
+        "es": "ofrece un trato"
+      },
+      "ACCEPT": {
+        "who": "any",
+        "args": "<offer id>",
+        "standing": "the offer is open and addressed to you",
+        "limit": "the deal must still be possible when accepted",
+        "es": "acepta un trato"
+      },
+      "REJECT": {
+        "who": "any",
+        "args": "<offer id>",
+        "standing": "the offer is open and addressed to you",
+        "limit": "",
+        "es": "rechaza un trato"
+      },
+      "SAY": {
+        "who": "any",
+        "args": "<to> | <words>",
+        "standing": "the recipient is alive",
+        "limit": "MSG_MAX_PER_TURN messages a turn",
+        "es": "dice algo a otro"
+      }
+    }
   },
   "moods": {
     "defined_in": "cerebro/cerebro_cartagena.py MOODS",

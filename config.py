@@ -294,27 +294,27 @@ BASE_FRESH_FISH_DEMAND:     int   = 25    # fresh fish at port-side stalls — r
 #
 # Clothing:   moderate elasticity — townspeople need it but resist high prices
 # Raw cotton: very low elasticity — Mills must buy regardless of price
-DEMAND_ELASTICITY_CLOTH:    float = -0.40  # poor buy raw cloth when clothing is unaffordable
-DEMAND_ELASTICITY_CLOTHING: float = -0.55
+DEMAND_ELASTICITY_CLOTH:    float = -0.80  # poor buy raw cloth when clothing is unaffordable   # was -0.40 until 2026-12-02 (design doc §24)
+DEMAND_ELASTICITY_CLOTHING: float = -1.10   # was -0.55 until 2026-12-02 (design doc §24)
 DEMAND_ELASTICITY_COTTON:   float = -0.15
-DEMAND_ELASTICITY_RUM:      float = -0.45   # rum is somewhat elastic — luxury spirit
+DEMAND_ELASTICITY_RUM:      float = -1.00   # rum is somewhat elastic — luxury spirit   # was -0.45 until 2026-12-02 (design doc §24)
 DEMAND_ELASTICITY_SUGAR:    float = -0.15   # mills must buy regardless of price
-DEMAND_ELASTICITY_CIGARS:   float = -0.60   # cigars highly elastic — pure luxury
+DEMAND_ELASTICITY_CIGARS:   float = -1.30   # cigars highly elastic — pure luxury   # was -0.60 until 2026-12-02 (design doc §24)
 DEMAND_ELASTICITY_TOBACCO:  float = -0.10   # processors must buy regardless
-DEMAND_ELASTICITY_CHOCOLATE: float = -0.65  # chocolate most elastic — supreme luxury
+DEMAND_ELASTICITY_CHOCOLATE: float = -1.40  # chocolate most elastic — supreme luxury   # was -0.65 until 2026-12-02 (design doc §24)
 DEMAND_ELASTICITY_CACAO:    float = -0.10   # processors must buy regardless
-DEMAND_ELASTICITY_FINE_LINEN: float = -0.7
-DEMAND_ELASTICITY_WINE_CASK: float = -0.6
+DEMAND_ELASTICITY_FINE_LINEN: float = -1.50   # was -0.7 until 2026-12-02 (design doc §24)
+DEMAND_ELASTICITY_WINE_CASK: float = -1.30   # was -0.6 until 2026-12-02 (design doc §24)
 DEMAND_ELASTICITY_PAPER_BUNDLE: float = -0.4
 DEMAND_ELASTICITY_BREAD:    float = -0.25  # staple food, inelastic demand
 DEMAND_ELASTICITY_GRAIN:    float = -0.10  # very inelastic — people must eat
 DEMAND_ELASTICITY_FLOUR:    float = -0.15  # basic ingredient, inelastic
 DEMAND_ELASTICITY_LIVESTOCK: float = -0.15  # home slaughter — inelastic necessity
 DEMAND_ELASTICITY_CURED_MEAT: float = -0.30 # protein staple, moderately inelastic
-DEMAND_ELASTICITY_SAUSAGES:  float = -0.40  # meat is a desirable, semi-elastic good
+DEMAND_ELASTICITY_SAUSAGES:  float = -0.80  # meat is a desirable, semi-elastic good   # was -0.40 until 2026-12-02 (design doc §24)
 DEMAND_ELASTICITY_FRESH_FISH: float = -0.20 # port city — affordable necessity
 DEMAND_ELASTICITY_SALTED_FISH: float = -0.20 # cheapest preserved protein — inelastic
-DEMAND_ELASTICITY_SMOKED_FISH: float = -0.35
+DEMAND_ELASTICITY_SMOKED_FISH: float = -0.70   # was -0.35 until 2026-12-02 (design doc §24)
 # ── New chain local demand ────────────────────────────────────────────────
 # indigo_dye: small artisan/dyer demand; most production is for export
 BASE_INDIGO_DYE_DEMAND:        int   = 3     # bolts dyed per turn (local artisans)
@@ -449,6 +449,10 @@ DEMAND_ELASTICITY: dict = {
     },
 }
 DEMAND_ELASTICITY_DEFAULT: float = -0.35
+# Buyers judge each offer by its own price (design doc section 24). False = the old rule: the quantity
+# wanted is set from last turn's average price, then filled cheapest-first at whatever each seller asks.
+DEMAND_AT_OFFER_PRICE:     bool  = True
+DEMAND_OFFER_ELASTICITY_MULT: float = 1.0   # scales every good's elasticity when judging an offer
 
 # ── Direct household consumption of intermediate goods (DUAL_GOODS) ──────────
 # Quantities are PER 1000 POPULATION of that stratum, per turn
@@ -1057,6 +1061,10 @@ STRATA_HIGH_SHARE:          float = 0.10   # merchants, officials, large landown
 CROWN_ENDOWMENT_POOR:       float = 200.0  # PoE/turn  (fortification labourers, rations)
 CROWN_ENDOWMENT_MIDDLE:     float = 300.0  # PoE/turn  (garrison pay, church stipends)
 CROWN_ENDOWMENT_HIGH:       float = 100.0  # PoE/turn  (officials' salaries, patronage)
+# The Crown's money for the plaza (the situado) is paid into the Governor's treasury, and he pays the
+# garrison, the fortification labourers and the officials from it (design doc section 26). False = the
+# old rule: the Crown pays households directly and the treasury never sees it.
+SITUADO_VIA_TREASURY:       bool = True
 CROWN_ENDOWMENT_SCALES_DOWN: bool = True   # a town smaller than DEMAND_SCALE_POP gets a proportional share
 
 # Subsistence income floor for unemployed poor (Victoria 3–style).
@@ -1383,3 +1391,36 @@ AGENT_ACTION_TTL:                int   = 3     # turns an agent override stays i
 AGENT_ACTION_MAX_PRICE_STEP:     float = 0.30  # largest single price move (fraction)
 AGENT_ACTION_MAX_HEADCOUNT_STEP: int   = 10    # most workers hired/fired by one action
 AGENT_ACTION_DUMP_DISCOUNT:      float = 0.85  # DUMP asks market price × this
+
+# ── Gremios (gremios.py; design doc section 20) ──────────────────────────────
+GREMIO_MIN_MEMBERS:       int   = 2     # below this a gremio dissolves
+GREMIO_PROPOSAL_TTL:      int   = 6     # turns an unanswered proposal stays open
+GREMIO_BREACH_FINE_RATE:  float = 0.50  # share of takings made under the floor, to the treasury
+GREMIO_MAX_BREACHES:      int   = 3     # breaches before expulsion
+GREMIO_BAN_TURNS:         int   = 12    # turns an expelled house may not rejoin
+GREMIO_RULE_JOIN_MIN:     float = 0.95  # a rule-driven house joins if floor >= its own ask × this
+
+# ── The Governor's orders and the petitions put to him (petitions.py; design doc section 22) ──
+GOV_ORDER_TAX_STEP:     float = 0.01   # largest move of the alcabala in one order (one point)
+GOV_ORDER_TAX_MIN:      float = 0.01
+GOV_ORDER_TAX_MAX:      float = 0.15
+GOV_ORDER_TARIFF_STEP:  float = 0.15   # largest move of one import tariff in one order
+GOV_ORDER_TARIFF_MAX:   float = 1.50
+GOV_PETITION_TTL:       int   = 8      # turns an unanswered petition stays open
+GOV_ORDER_SPEND_MAX_MULT: float = 3.0
+
+# ── Messages between agents (messages.py; docs/AGENT_ARCHITECTURE_REVIEW.md step 4) ──
+MSG_OFFER_TTL:          int   = 4      # turns an unanswered offer stays open
+MSG_MAX_OPEN_OFFERS:    int   = 3      # open offers one agent may have out at once
+MSG_MAX_PER_TURN:       int   = 3      # messages one agent may send in one turn
+MSG_DEAL_MAX_CASH_FRACTION: float = 0.5   # a buyer may commit at most this share of its cash to one deal
+MSG_RULE_SELL_MIN:      float = 0.95   # a rule-driven seller accepts a price >= its ask × this
+MSG_RULE_BUY_MAX:       float = 1.05   # a rule-driven buyer accepts a price <= market × this  # an ordered spending line may reach this × the line's full-effect level
+# BUY <input> <stock>: the order may not ask for more than this many turns of
+# full-capacity use, nor commit more than this share of the house's cash at
+# today's price. Larger asks are cut down to the limit, not refused.
+AGENT_BUY_MAX_TURNS_OF_USE:      float = 6.0
+AGENT_BUY_MAX_CASH_FRACTION:     float = 0.50
+# Standing of a house = cash + stock at today's price × this. Stock is not money
+# until it sells: at 1.0 an agent could climb the table by filling its warehouse.
+AGENT_WORTH_STOCK_FACTOR:        float = 0.50

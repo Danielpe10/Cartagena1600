@@ -124,6 +124,10 @@ class Mill(Building):
         if resource != raw:
             return 0.0
 
+        _order = self.player_input_orders.get(resource)
+        if _order is not None:          # an order in force replaces the house rule
+            return max(0.0, float(_order.get("stock", 0.0)) - self.inventory.get(resource, 0.0))
+
         inter  = self.chain.intermediate
         recipe = RECIPES[inter]
         max_w  = self._capacity_top

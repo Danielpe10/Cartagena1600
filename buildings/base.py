@@ -107,6 +107,10 @@ class Building:
         # NPC automation does not overwrite the player's choices each turn.
         self.player_worker_target: Optional[int]         = None  # locked headcount
         self.player_price_targets: Dict[str, float]      = {}    # {good: price}
+        # Input orders: {input good: {"stock": units to hold, "max_price": cap or None}}.
+        # While set, the building buys up to that stock and its own rule
+        # (including the shelves-full pause) is bypassed for that input.
+        self.player_input_orders: Dict[str, dict]        = {}
 
         # ── Productivity multiplier flag ──────────────────────────────────
         # Set to True by engine.add_player_building() for player-owned
@@ -368,6 +372,7 @@ class Building:
 
             "player_worker_target": self.player_worker_target,
             "player_price_targets":  dict(self.player_price_targets),
+            "player_input_orders":   {g: dict(o) for g, o in self.player_input_orders.items()},
         }
 
     def __repr__(self) -> str:

@@ -18,14 +18,28 @@ Grammar (one per speaker):
     PRICE <good> <+/-N>%      move the asking price of something it sells
     DUMP <good>               undercut the market to clear stock
     HIRE <n>  |  FIRE <n>     change head-count in its main building
+    STOCK <input> <units> [max <price>]
+                              keep that many units of an input in store at all times
+                              (the house rebuys up to that level every turn), paying at
+                              most <price>; STOCK <input> 0 stops buying; STOCK <input>
+                              auto = house rule.  "BUY" is accepted as another spelling:
+                              the first live model read BUY 12 as "buy 12 more" and
+                              starved its own workshop, so the verb was renamed.
+
+Every order passes the gates in docs/AGENT_SYSTEM_DESIGN.md section 5 (shape,
+standing, legality, means, rate).  The verb table VERBS below is the single
+definition: the parser, the ontology and the prompt are built from it.  Each
+decision is appended to logs/decisions.jsonl.
 
 Buildings owned by the human player are never touched.
 """
 
 from __future__ import annotations
 
+import copy
 import os
 
+import json
 import re
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -36,6 +50,91 @@ from resources import BASE_PRICES
 _overrides: Dict[Tuple[int, str, str], Tuple[float, int]] = {}
 
 _OUTPUT_ATTR = {"farm": "raw", "mill": "intermediate", "workshop": "finished"}
+_INPUT_ATTR  = {"mill": "raw", "workshop": "intermediate"}
+
+# The single definition of what a house may order.
+VERBS: Dict[str, dict] = {
+    "HOLD":  {"args": "", "standing": "any house", "limit": "", "es": "no cambia nada"},
+    "PRICE": {"args": "<good> <+N or -N>%", "standing": "sells that good",
+              "limit": "step capped at AGENT_ACTION_MAX_PRICE_STEP; inside the price floor and ceiling",
+              "es": "mueve su precio"},
+    "DUMP":  {"args": "<good>", "standing": "sells that good",
+              "limit": "asks market price x AGENT_ACTION_DUMP_DISCOUNT", "es": "liquida existencias"},
+    "HIRE":  {"args": "<n> [farm|mill|workshop]", "standing": "has a building (of that kind, if one is named)",
+              "limit": "AGENT_ACTION_MAX_HEADCOUNT_STEP per order; building capacity", "es": "contrata brazos"},
+    "FIRE":  {"args": "<n> [farm|mill|workshop]", "standing": "has a building (of that kind, if one is named)",
+              "limit": "AGENT_ACTION_MAX_HEADCOUNT_STEP per order", "es": "despide brazos"},
+    "STOCK": {"args": "<input good> <units to keep in store> [max <price>]",
+              "standing": "has a mill or workshop that uses that input",
+              "limit": "stock cut to AGENT_BUY_MAX_TURNS_OF_USE turns of full use and to AGENT_BUY_MAX_CASH_FRACTION of cash",
+              "es": "fija la reserva de insumo"},
+    "GREMIO": {"args": "<good> <floor price>", "standing": "makes that good",
+               "limit": "floor inside the price floor and ceiling; forms when a second maker answers with JOIN; "
+                        "a member uses it to move a new floor",
+               "es": "propone gremio o nueva postura"},
+    "JOIN":  {"args": "<good>", "standing": "makes that good; a proposal, motion or gremio exists; not barred",
+              "limit": "", "es": "entra al gremio o apoya la propuesta"},
+    "LEAVE": {"args": "<good>", "standing": "member of that gremio", "limit": "", "es": "sale del gremio"},
+    "PETITION": {"args": "<TAX rate% | TARIFF good rate% | SPEND line amount>", "standing": "any house",
+                 "limit": "one open petition per house; lapses after GOV_PETITION_TTL turns",
+                 "es": "pide al Gobernador una orden"},
+    # The Governor's orders. Same table, same gates; only the standing differs.
+    "TAX":    {"who": "governor", "args": "<rate>% | auto", "standing": "the Governor",
+               "limit": "GOV_ORDER_TAX_STEP per order; between GOV_ORDER_TAX_MIN and GOV_ORDER_TAX_MAX",
+               "es": "fija la alcabala"},
+    "TARIFF": {"who": "governor", "args": "<good> <rate>%", "standing": "the Governor",
+               "limit": "GOV_ORDER_TARIFF_STEP per order; up to GOV_ORDER_TARIFF_MAX", "es": "fija el arancel de entrada"},
+    "SPEND":  {"who": "governor", "args": "<garrison|guards|patrols|sanitation|housing|escolta> <PoE per turn | auto>",
+               "standing": "the Governor",
+               "limit": "up to GOV_ORDER_SPEND_MAX_MULT × the line's full-effect level; paid pro rata if the treasury is short",
+               "es": "manda el gasto de una partida"},
+    "DENY":   {"who": "governor", "args": "<house>", "standing": "the Governor; that house has an open petition",
+               "limit": "", "es": "deniega una petición"},
+    # Messages between agents (messages.py). Same table, same gates; houses and the Governor alike.
+    "OFFER":  {"who": "any", "args": "<to> | <terms: gremio good floor, sell good qty price, or buy good qty price> | <words>",
+               "standing": "terms you could keep; the recipient can keep them too",
+               "limit": "MSG_MAX_OPEN_OFFERS open; lapses after MSG_OFFER_TTL turns", "es": "ofrece un trato"},
+    "ACCEPT": {"who": "any", "args": "<offer id>", "standing": "the offer is open and addressed to you",
+               "limit": "the deal must still be possible when accepted", "es": "acepta un trato"},
+    "REJECT": {"who": "any", "args": "<offer id>", "standing": "the offer is open and addressed to you",
+               "limit": "", "es": "rechaza un trato"},
+    "SAY":    {"who": "any", "args": "<to> | <words>", "standing": "the recipient is alive",
+               "limit": "MSG_MAX_PER_TURN messages a turn", "es": "dice algo a otro"},
+}
+MESSAGE_VERBS = ("OFFER", "ACCEPT", "REJECT", "SAY")
+MAX_MESSAGES = 2        # messages one decision may carry (besides its orders)
+_BUILDING_WORDS = {"farm": "farm", "hacienda": "farm", "finca": "farm", "campo": "farm",
+                   "mill": "mill", "molino": "mill", "telar": "mill", "hilandería": "mill",
+                   "workshop": "workshop", "taller": "workshop", "obraje": "workshop"}
+GOVERNOR = "El Gobernador"
+BUDGET_LINES = {"guards": "guards", "guardias": "guards", "patrols": "patrols", "patrullas": "patrols",
+                "sanitation": "sanitation", "sanidad": "sanitation", "housing": "housing", "vivienda": "housing",
+                "escolta": "escolta", "escort": "escolta",
+                "garrison": "garrison", "guarnición": "garrison", "guarnicion": "garrison", "situado": "garrison"}
+ALIASES = {"BUY": "STOCK"}
+GATES = ("shape", "standing", "legality", "means", "rate")
+DECISIONS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "logs", "decisions.jsonl")
+_DRY = False            # True while preview() runs: gates decide, nothing is recorded
+MAX_ORDERS = 3          # orders one decision may carry
+last_decision: Dict[str, Any] = {}     # the most recent gate result, for hosts and tests
+
+
+def _decide(sim: Any, name: str, turn: int, text: str, order: Optional[dict],
+            passed: bool, gate: str, message: str) -> Tuple[bool, str]:
+    """Record one decision (design doc, section 9) and return apply()'s answer."""
+    if _DRY:
+        return passed, message
+    last_decision.clear()
+    last_decision.update({"turn": turn, "house": name, "text": text, "order": order,
+                          "passed": passed, "gate": gate, "message": message,
+                          "seed": getattr(sim, "seed", None), "scenario": getattr(sim, "scenario", None)})
+    try:
+        os.makedirs(os.path.dirname(DECISIONS_FILE), exist_ok=True)
+        with open(DECISIONS_FILE, "a", encoding="utf-8") as f:
+            f.write(json.dumps(last_decision, ensure_ascii=False) + "\n")
+    except OSError:
+        pass
+    return passed, message
 
 
 # ---------------------------------------------------------------------------
@@ -47,16 +146,74 @@ def parse_action(text: str, good_aliases: Optional[Dict[str, str]] = None) -> Op
     Returns None when the text is not a valid action."""
     if not text:
         return None
-    s = text.strip().strip("[].").strip()
-    m = re.match(r"^(HOLD|PRICE|DUMP|HIRE|FIRE)\b\s*(.*)$", s, flags=re.I)
+    s = text.strip().strip("*`[]. ").strip()      # models wrap orders in ** ** or backticks
+    m = re.match(r"^(%s)\b\s*(.*)$" % "|".join(list(VERBS) + list(ALIASES)), s, flags=re.I)
     if not m:
         return None
     verb, rest = m.group(1).upper(), m.group(2).strip()
+    verb = ALIASES.get(verb, verb)
     if verb == "HOLD":
         return {"verb": "HOLD"}
+    if verb == "STOCK":
+        # STOCK cloth 40 max 9   |   STOCK cloth 0   |   STOCK cloth auto
+        cap = None
+        cm = re.search(r"\bmax\w*\s*([0-9]+(?:\.[0-9]+)?)", rest, flags=re.I)
+        if cm:
+            cap = float(cm.group(1))
+            rest = rest[:cm.start()].strip()
+        auto = bool(re.search(r"\bauto\b", rest, flags=re.I))
+        qm = None if auto else re.search(r"([0-9]+(?:\.[0-9]+)?)\s*$", rest)
+        if not auto and not qm:
+            return None
+        name = re.sub(r"\bauto\b", "", rest, flags=re.I).strip() if auto else rest[:qm.start()].strip()
+        good = _resolve_good(name, good_aliases or {})
+        if not good:
+            return None
+        return {"verb": "STOCK", "good": good, "stock": None if auto else float(qm.group(1)), "max_price": cap}
+    if verb in ("ACCEPT", "REJECT"):
+        n = re.search(r"\d+", rest)
+        return {"verb": verb, "ref": int(n.group())} if n else None
+    if verb in ("SAY", "OFFER"):
+        parts = [x.strip() for x in rest.split("|")]
+        if verb == "SAY":
+            return {"verb": "SAY", "to": parts[0], "words": "|".join(parts[1:]).strip()} if len(parts) >= 2 else None
+        terms = _parse_terms(parts[1], good_aliases) if len(parts) >= 2 else None
+        return {"verb": "OFFER", "to": parts[0], "terms": terms, "words": "|".join(parts[2:]).strip()} if terms else None
+    if verb == "PETITION":
+        ask = parse_action(rest, good_aliases)
+        return {"verb": "PETITION", "ask": ask} if ask and ask["verb"] in ("TAX", "TARIFF", "SPEND") else None
+    if verb == "DENY":
+        return {"verb": "DENY", "house": rest.strip(" .\"'")} if rest.strip() else None
+    if verb == "TAX":
+        if re.search(r"\bauto\b", rest, flags=re.I):
+            return {"verb": "TAX", "rate": None}
+        tm = re.search(r"(\d+(?:\.\d+)?)\s*%?", rest)
+        return {"verb": "TAX", "rate": float(tm.group(1)) / 100.0} if tm else None
+    if verb == "SPEND":
+        cm2 = re.match(r"^([A-Za-zñáéíóú]+)\s+(auto|\d+(?:\.\d+)?)", rest, flags=re.I)
+        line = BUDGET_LINES.get(cm2.group(1).lower()) if cm2 else None
+        if not line:
+            return None
+        return {"verb": "SPEND", "line": line, "amount": None if cm2.group(2).lower() == "auto" else float(cm2.group(2))}
+    if verb == "TARIFF":
+        tm = re.search(r"(\d+(?:\.\d+)?)\s*%", rest)
+        good = _resolve_good(rest[:tm.start()].strip(), good_aliases or {}) if tm else None
+        return {"verb": "TARIFF", "good": good, "rate": float(tm.group(1)) / 100.0} if good else None
+    if verb in ("GREMIO", "JOIN", "LEAVE"):
+        fm = re.search(r"([0-9]+(?:\.[0-9]+)?)\s*(?:PoE|pesos)?\s*$", rest, flags=re.I) if verb == "GREMIO" else None
+        if verb == "GREMIO" and not fm:
+            return None
+        good = _resolve_good(re.sub(r"\b(of|de|floor|postura|at|a)\b", " ", rest[:fm.start()] if fm else rest,
+                                    flags=re.I).strip(), good_aliases or {})
+        if not good:
+            return None
+        return {"verb": verb, "good": good, "floor": float(fm.group(1))} if fm else {"verb": verb, "good": good}
     if verb in ("HIRE", "FIRE"):
         n = re.search(r"\d+", rest)
-        return {"verb": verb, "n": int(n.group())} if n else None
+        if not n:
+            return None
+        where = next((kind for word, kind in _BUILDING_WORDS.items() if re.search(r"\b%s\b" % word, rest, flags=re.I)), None)
+        return {"verb": verb, "n": int(n.group()), "where": where} if where else {"verb": verb, "n": int(n.group())}
     pct = None
     pm = re.search(r"([+\-−]?\s*\d+(?:\.\d+)?)\s*%", rest)
     if pm:
@@ -68,6 +225,20 @@ def parse_action(text: str, good_aliases: Optional[Dict[str, str]] = None) -> Op
     if verb == "PRICE":
         return {"verb": "PRICE", "good": good, "pct": pct} if pct is not None else None
     return {"verb": "DUMP", "good": good}
+
+
+def _parse_terms(text: str, good_aliases: Optional[Dict[str, str]] = None) -> Optional[dict]:
+    m = re.match(r"^\s*(GREMIO|SELL|BUY)\s+(.+?)\s+(\d+(?:\.\d+)?)(?:\s+(?:at|a)?\s*(\d+(?:\.\d+)?))?\s*$", text or "", flags=re.I)
+    if not m:
+        return None
+    verb, good = m.group(1).upper(), _resolve_good(m.group(2), good_aliases or {})
+    if not good:
+        return None
+    if verb == "GREMIO":
+        return {"verb": "GREMIO", "good": good, "floor": float(m.group(3))}
+    if m.group(4) is None:
+        return None
+    return {"verb": verb, "good": good, "qty": float(m.group(3)), "price": float(m.group(4))}
 
 
 def _resolve_good(token: str, aliases: Dict[str, str]) -> Optional[str]:
@@ -131,12 +302,101 @@ def apply(sim: Any, name: str, action_text: str, turn: int,
     """Validate and apply one action.  Returns (applied, message in Spanish)."""
     act = parse_action(action_text, good_aliases)
     if act is None:
-        return False, "orden no reconocida"
+        return _decide(sim, name, turn, action_text, None, False, "shape", "orden no reconocida")
+    return _apply_act(sim, name, action_text, act, turn, good_aliases)
+
+
+def _apply_act(sim: Any, name: str, action_text: str, act: dict, turn: int,
+               good_aliases: Optional[Dict[str, str]] = None) -> Tuple[bool, str]:
+    """One parsed order through the gates. Text orders and JSON orders both end here."""
+    if act["verb"] in MESSAGE_VERBS:
+        label = lambda g: (good_aliases or {}).get(g, g.replace("_", " "))
+        passed, message = _message(sim, name, act, turn, label)
+        gate = "passed" if passed else act.pop("_gate", "standing")
+        act.pop("_gate", None)
+        return _decide(sim, name, turn, action_text, act, passed, gate, message)
+    governs = VERBS[act["verb"]].get("who") == "governor"
+    if name == GOVERNOR or governs:
+        if name != GOVERNOR:
+            return _decide(sim, name, turn, action_text, act, False, "standing", "sólo el Gobernador puede ordenar eso")
+        if not governs and act["verb"] != "HOLD":
+            return _decide(sim, name, turn, action_text, act, False, "standing", "el Gobernador no dirige una casa")
+        passed, message = _govern(sim, act, turn, lambda g: (good_aliases or {}).get(g, g.replace("_", " ")))
+        gate = "passed" if passed else act.pop("_gate", "standing")
+        act.pop("_gate", None)
+        return _decide(sim, name, turn, action_text, act, passed, gate, message)
     agent = _find_agent(sim, name)
     if agent is None:
-        return False, "no dirige una casa"
+        return _decide(sim, name, turn, action_text, act, False, "standing", "no dirige una casa")
     if getattr(agent, "bankrupt", False):
-        return False, "la casa está en quiebra"
+        return _decide(sim, name, turn, action_text, act, False, "standing", "la casa está en quiebra")
+    passed, message = _execute(sim, agent, name, act, turn, good_aliases)
+    gate = "passed" if passed else act.pop("_gate", "standing")
+    act.pop("_gate", None)
+    return _decide(sim, name, turn, action_text, act, passed, gate, message)
+
+
+def _input_good(b: Any) -> Optional[str]:
+    attr = _INPUT_ATTR.get(str(getattr(b, "building_type", "")))
+    chain = getattr(b, "chain", None)
+    return getattr(chain, attr, None) if attr and chain is not None else None
+
+
+def _buy(sim: Any, agent: Any, buildings: List[Any], act: dict, expires: int, label) -> Tuple[bool, str]:
+    """STOCK (input order) through the gates. On refusal act["_gate"] names the gate that decided."""
+    good = act["good"]
+    users = [b for b in buildings if _input_good(b) == good]
+    if not users:
+        act["_gate"] = "standing"
+        return False, "ningún taller suyo usa {}".format(label(good))
+    allowed = getattr(sim, "goods_allowed", None)
+    if allowed is not None and good not in allowed:
+        act["_gate"] = "legality"
+        return False, "{} no existe en esta época".format(label(good))
+    b = max(users, key=lambda x: int(getattr(x, "_capacity_top", 0) or 0))
+    key = (id(b), "input", good)
+    if act["stock"] is None:                                         # back to the house rule
+        b.player_input_orders.pop(good, None)
+        _overrides.pop(key, None)
+        return True, "deja la compra de {} a la regla de la casa".format(label(good))
+    from resources import RECIPES
+    recipe = RECIPES.get(_output_good(b)) or {}
+    per_batch = float((recipe.get("inputs") or {}).get(good, 1.0) or 1.0)
+    batches = max(1, int(getattr(b, "_capacity_top", 0) or 0) // max(1, int(recipe.get("workers", 1) or 1)))
+    price = _market_price(sim, good)
+    cap = act.get("max_price")
+    held = float(agent.inventory.get(good, 0.0) or 0.0)
+    stock, notes = float(act["stock"]), []
+    limit = per_batch * batches * config.AGENT_BUY_MAX_TURNS_OF_USE                 # rate
+    if stock > limit:
+        stock = limit
+        notes.append("recortado a {:.0f}: {:.0f} vueltas de uso".format(limit, config.AGENT_BUY_MAX_TURNS_OF_USE))
+    budget = max(0.0, float(agent.gold)) * config.AGENT_BUY_MAX_CASH_FRACTION       # means
+    need = max(0.0, stock - held)
+    if need > 0 and price > 0 and need * price > budget:
+        affordable = held + budget / price
+        if affordable < held + 1.0:
+            act["_gate"] = "means"
+            return False, "no hay caja para comprar {}".format(label(good))
+        stock = float(int(affordable))
+        notes.append("recortado a {:.0f}: la caja no da para más".format(stock))
+    b.player_input_orders[good] = {"stock": round(stock, 1), "max_price": cap}
+    _overrides[key] = (stock, expires)
+    act["stock"] = round(stock, 1)
+    msg = "manda tener siempre {:.0f} de {} en almacén (hay {:.0f}){}".format(
+        stock, label(good), held, "" if cap is None else ", pagando hasta {:.2f}".format(cap))
+    use_now = per_batch * (int(getattr(b, "workers", 0) or 0) // max(1, int(recipe.get("workers", 1) or 1)))
+    if 0 < stock < use_now:
+        notes.append("AVISO: sus brazos gastan {:.0f} por vuelta; con {:.0f} en almacén quedarán parados".format(use_now, stock))
+    elif stock == 0:
+        notes.append("AVISO: sin insumo el taller no produce")
+    if cap is not None and cap < price:
+        notes.append("el mercado está a {:.2f}: con ese tope puede no llegar nada".format(price))
+    return True, msg + ("" if not notes else " [" + "; ".join(notes) + "]")
+
+
+def _execute(sim: Any, agent: Any, name: str, act: dict, turn: int,
+             good_aliases: Optional[Dict[str, str]]) -> Tuple[bool, str]:
     buildings = _npc_buildings(agent)
     persistent = name in PERSISTENT_HOUSES
     expires = 10 ** 9 if persistent else turn + config.AGENT_ACTION_TTL
@@ -153,8 +413,17 @@ def apply(sim: Any, name: str, action_text: str, turn: int,
                 lifted += 1
         return True, "deja correr el negocio" if lifted == 0 else "retira sus órdenes y deja correr el negocio"
 
+    if act["verb"] == "PETITION":
+        return _petition(sim, name, act, turn, label)
+
     if not buildings:
         return False, "no tiene talleres ni tierras que mandar"
+
+    if act["verb"] == "STOCK":
+        return _buy(sim, agent, buildings, act, expires, label)
+
+    if act["verb"] in ("GREMIO", "JOIN", "LEAVE"):
+        return _gremio(sim, agent, name, buildings, act, turn, label)
 
     if act["verb"] in ("PRICE", "DUMP"):
         good = act["good"]
@@ -173,11 +442,20 @@ def apply(sim: Any, name: str, action_text: str, turn: int,
         b.player_price_targets[good] = new
         _overrides[(id(b), "price", good)] = (new, expires)
         verb = "liquida" if act["verb"] == "DUMP" else ("sube" if new > current else "baja")
-        return True, "{} {}: {:.2f} → {:.2f} PoE".format(verb, label(good), current, new)
+        g = getattr(getattr(sim, "gremios", None), "gremios", {}).get(good)
+        warn = ""
+        if g is not None and name in g.members and new < g.floor * 0.995:
+            warn = " [AVISO: bajo la postura del gremio ({:.2f}): es infracción, con multa]".format(g.floor)
+        return True, "{} {}: {:.2f} → {:.2f} PoE{}".format(verb, label(good), current, new, warn)
 
     # HIRE / FIRE -- the building with the most room (hire) or most hands (fire)
     n = max(1, min(config.AGENT_ACTION_MAX_HEADCOUNT_STEP, act["n"]))
     cap = lambda x: int(getattr(x, "_capacity_top", 0) or 0)
+    house_now = sum(int(getattr(x, "workers", 0) or 0) for x in buildings)
+    if act.get("where"):
+        buildings = [x for x in buildings if str(getattr(x, "building_type", "")) == act["where"]]
+        if not buildings:
+            return False, "la casa no tiene {}".format(act["where"])
     if act["verb"] == "HIRE":
         b = max(buildings, key=lambda x: cap(x) - int(x.workers))
         target = min(cap(b), int(b.workers) + n)
@@ -189,7 +467,223 @@ def apply(sim: Any, name: str, action_text: str, turn: int,
         return False, "no hay margen para {} brazos".format("contratar" if act["verb"] == "HIRE" else "despedir")
     b.player_worker_target = target
     _overrides[(id(b), "workers", "")] = (float(target), expires)
-    return True, "{} brazos: {} → {}".format("contrata" if target > before else "despide", before, target)
+    return True, "{} brazos en {}: {} → {} (la casa entera: {} → {})".format(
+        "contrata" if target > before else "despide", str(getattr(b, "building_type", "taller")),
+        before, target, house_now, house_now + target - before)
+
+
+_SPEND_ATTR = {"garrison": "garrison_spend", "guards": "guards_spend", "patrols": "patrols_spend", "sanitation": "sanitation_spend",
+               "housing": "housing_spend", "escolta": "escolta_real_spend"}
+_LINE_ES = {"garrison": "la guarnición y oficiales (situado)", "guards": "guardias", "patrols": "patrullas", "sanitation": "sanidad", "housing": "vivienda", "escolta": "escolta real"}
+
+
+def spend_full_effect(line: str) -> float:
+    """PoE per turn at which a spending line reaches its full effect."""
+    if line == "garrison":
+        return float(config.CROWN_ENDOWMENT_POOR + config.CROWN_ENDOWMENT_MIDDLE + config.CROWN_ENDOWMENT_HIGH)
+    return float({"guards": config.GOV_GUARDS_MAX, "patrols": config.GOV_PATROLS_MAX, "sanitation": config.GOV_SANITATION_MAX,
+                  "housing": config.GOV_HOUSING_MAX, "escolta": config.ESCOLTA_REAL_MAX}[line])
+
+
+def _matter(sim: Any, act: dict) -> Tuple[str, Optional[float], Optional[float], str]:
+    """(subject, value asked, value in force now, canonical text) of a TAX / TARIFF / SPEND order."""
+    d = sim.directives
+    if act["verb"] == "TAX":
+        want = act["rate"]
+        return "", want, float(sim.governor.tax_rate), "TAX auto" if want is None else "TAX {:g}%".format(want * 100)
+    if act["verb"] == "TARIFF":
+        return act["good"], act["rate"], float(d.trade_policy.import_tariff(act["good"])), \
+            "TARIFF {} {:g}%".format(act["good"], act["rate"] * 100)
+    cur = float(getattr(sim.governor, _SPEND_ATTR[act["line"]], 0.0))
+    return act["line"], act["amount"], cur, "SPEND {} {}".format(act["line"], "auto" if act["amount"] is None else "{:g}".format(act["amount"]))
+
+
+def _petition(sim: Any, name: str, act: dict, turn: int, label) -> Tuple[bool, str]:
+    book, ask = getattr(sim, "petitions", None), act["ask"]
+    if book is None:
+        act["_gate"] = "legality"
+        return False, "no hay a quién pedir en esta partida"
+    allowed = getattr(sim, "goods_allowed", None)
+    if ask["verb"] == "TARIFF" and allowed is not None and ask["good"] not in allowed:
+        act["_gate"] = "legality"
+        return False, "{} no existe en esta época".format(label(ask["good"]))
+    if name in book.open:
+        act["_gate"] = "rate"
+        return False, "ya tiene una petición abierta ({}): espere respuesta".format(book.open[name]["text"])
+    subject, want, base, text = _matter(sim, ask)
+    book.file(name, ask["verb"], subject, want, base, text, turn)
+    act["text"] = text
+    return True, "eleva petición al Gobernador: {}".format(text)
+
+
+def _govern(sim: Any, act: dict, turn: int, label) -> Tuple[bool, str]:
+    """The Governor's orders, through the gates, onto PlayerDirectives (the levers governor.py already obeys)."""
+    d, book, verb = sim.directives, getattr(sim, "petitions", None), act["verb"]
+    if verb == "HOLD":
+        return True, "mantiene sus órdenes"
+    if verb == "DENY":
+        house = next((h for h in (book.open if book else {}) if h.lower() == act["house"].lower()), None)
+        if house is None:
+            act["_gate"] = "standing"
+            return False, "{} no tiene petición abierta".format(act["house"])
+        p = book.deny(house, turn)
+        return True, "deniega a {} su petición ({})".format(house, p["text"])
+    subject, want, cur, text = _matter(sim, act)
+    note = ""
+    if verb == "TAX":
+        if want is None:
+            d.tax_rate_override, new = None, None
+            msg = "devuelve la alcabala a la regla de la Real Hacienda"
+        else:
+            new = max(cur - config.GOV_ORDER_TAX_STEP, min(cur + config.GOV_ORDER_TAX_STEP, want))      # rate
+            new = round(max(config.GOV_ORDER_TAX_MIN, min(config.GOV_ORDER_TAX_MAX, new)), 4)
+            if abs(new - want) > 1e-6:
+                note = " [recortado: un punto por orden, entre {:.0%} y {:.0%}]".format(config.GOV_ORDER_TAX_MIN, config.GOV_ORDER_TAX_MAX)
+            d.tax_rate_override = new
+            act["rate"] = new
+            msg = "alcabala: {:.1%} → {:.1%}".format(cur, new)
+    elif verb == "TARIFF":
+        allowed = getattr(sim, "goods_allowed", None)
+        if allowed is not None and act["good"] not in allowed:
+            act["_gate"] = "legality"
+            return False, "{} no existe en esta época".format(label(act["good"]))
+        new = max(cur - config.GOV_ORDER_TARIFF_STEP, min(cur + config.GOV_ORDER_TARIFF_STEP, want))    # rate
+        new = round(max(0.0, min(config.GOV_ORDER_TARIFF_MAX, new)), 4)
+        if abs(new - want) > 1e-6:
+            note = " [recortado: {:.0%} por orden]".format(config.GOV_ORDER_TARIFF_STEP)
+        d.trade_policy.import_tariffs[act["good"]] = new
+        act["rate"] = new
+        msg = "arancel de {}: {:.0%} → {:.0%}".format(label(act["good"]), cur, new)
+    else:  # SPEND
+        new = want
+        if want is None:
+            d.spending_orders.pop(act["line"], None)
+            msg = "devuelve el gasto de {} a la regla de la Real Hacienda".format(_LINE_ES[act["line"]])
+        else:
+            top = spend_full_effect(act["line"]) * config.GOV_ORDER_SPEND_MAX_MULT                      # rate
+            if act["line"] == "garrison":
+                top = float(getattr(sim.governor, "situado_received", 0.0) or spend_full_effect("garrison")) * 1.25
+            new = round(max(0.0, min(top, float(want))), 1)
+            if new < want:
+                note = " [recortado al máximo de la partida: {:.0f}]".format(top)
+            situado = float(getattr(sim.governor, "situado_received", 0.0))
+            ordered = sum(v for k, v in d.spending_orders.items() if k != act["line"]) + new
+            if act["line"] != "garrison" and "garrison" not in d.spending_orders:
+                ordered += situado                      # the garrison is paid in full unless he has ordered otherwise
+            income = situado + float(getattr(sim.governor, "_prev_tax_per_turn", 0.0) or 0.0) \
+                + float(getattr(sim.governor, "customs_revenue_this_turn", 0.0) or 0.0)
+            if new > cur and ordered > float(sim.governor.treasury) + income:                                    # means
+                act["_gate"] = "means"
+                return False, "el tesoro ({:.0f} pesos) y lo que entra por vuelta ({:.0f}) no cubren lo mandado gastar ({:.0f})".format(
+                    sim.governor.treasury, income, ordered)
+            d.spending_orders[act["line"]] = new
+            act["amount"] = new
+            msg = "gasto en {}: {:.0f} → {:.0f} pesos por vuelta".format(_LINE_ES[act["line"]], cur, new)
+    answered = book.resolve(verb, subject, new, turn) if book else []
+    return True, msg + note + ("" if not answered else " — responde a " + "; ".join(answered))
+
+
+def _makers(sim: Any, good: str) -> List[Any]:
+    return [a for a in (getattr(sim, "agents", []) or []) if not getattr(a, "bankrupt", False)
+            and any(_output_good(b) == good for b in (getattr(a, "buildings", None) or []))]
+
+
+def _hold_floor(sim: Any, good: str) -> None:
+    """Price orders given before the floor existed are lifted to it; later ones are the house's own choice."""
+    g = getattr(sim.gremios, "gremios", {}).get(good)
+    if g is None:
+        return
+    for a in _makers(sim, good):
+        if a.name not in g.members:
+            continue
+        for b in a.buildings:
+            cur = (getattr(b, "player_price_targets", None) or {}).get(good)
+            if cur is not None and cur < g.floor:
+                b.player_price_targets[good] = round(g.floor, 2)
+                key = (id(b), "price", good)
+                if key in _overrides:
+                    _overrides[key] = (round(g.floor, 2), _overrides[key][1])
+
+
+def _gremio(sim: Any, agent: Any, name: str, buildings: List[Any], act: dict, turn: int, label) -> Tuple[bool, str]:
+    """GREMIO / JOIN / LEAVE through the gates."""
+    book, good, verb = getattr(sim, "gremios", None), act["good"], act["verb"]
+    if book is None:
+        act["_gate"] = "legality"
+        return False, "no hay gremios en esta partida"
+    if not any(_output_good(b) == good for b in (getattr(agent, "buildings", None) or [])):
+        act["_gate"] = "standing"
+        return False, "no fabrica {}".format(label(good))
+    allowed = getattr(sim, "goods_allowed", None)
+    if allowed is not None and good not in allowed:
+        act["_gate"] = "legality"
+        return False, "{} no existe en esta época".format(label(good))
+    g = book.gremios.get(good)
+    member = g is not None and name in g.members
+    if verb == "LEAVE":
+        if not member:
+            act["_gate"] = "standing"
+            return False, "no es miembro de un gremio de {}".format(label(good))
+        return True, "{} de {}".format(book.leave(name, good, turn), label(good))
+    if book.is_banned(name, good, turn):
+        act["_gate"] = "standing"
+        return False, "expulsado del gremio de {}: no puede volver todavía".format(label(good))
+    if verb == "GREMIO":
+        if g is not None and not member:
+            act["_gate"] = "standing"
+            return False, "ya hay gremio de {}: use JOIN {}".format(label(good), good)
+        if g is None and len(_makers(sim, good)) < config.GREMIO_MIN_MEMBERS:
+            act["_gate"] = "standing"
+            return False, "es el único que fabrica {}: no hay con quién agremiarse".format(label(good))
+        if member and abs(g.floor - act["floor"]) < 0.005:
+            act["_gate"] = "rate"
+            return False, "{:.2f} ya es la postura del gremio".format(g.floor)
+        if member and g.motion and g.motion["by"] == name and abs(g.motion["floor"] - act["floor"]) < 0.005:
+            act["_gate"] = "rate"
+            return False, "su propuesta de {:.2f} sigue abierta: falta que otro miembro la apoye".format(act["floor"])
+        lo, hi = _price_bounds(good)
+        floor = round(max(lo, min(hi, act["floor"])), 2)
+        note = "" if floor == round(act["floor"], 2) else " [ajustada a {:.2f}: límites de precio]".format(floor)
+        act["floor"] = floor
+        return True, "{} para {}{}".format(book.propose(name, good, floor, turn), label(good), note)
+    # JOIN
+    if member and not g.motion:
+        act["_gate"] = "standing"
+        return False, "ya es miembro y no hay propuesta que apoyar"
+    if g is None and good not in book.proposals:
+        act["_gate"] = "standing"
+        return False, "nadie ha propuesto gremio de {}: use GREMIO {} <postura>".format(label(good), good)
+    if g is None and book.proposals[good]["by"] == name:
+        act["_gate"] = "standing"
+        return False, "la propuesta es suya: falta que otro fabricante la acepte"
+    msg = book.join(name, good, turn)
+    _hold_floor(sim, good)
+    return True, "{} — {}".format(label(good), msg)
+
+
+def rule_house_orders(sim: Any, turn: int) -> int:
+    """Rule-driven houses answer open proposals and motions with the same verbs and gates.
+    Rule: accept a floor that is not under the house's own asking price by more than a margin."""
+    book, n = getattr(sim, "gremios", None), 0
+    if book is None:
+        return 0
+    open_ = [(good, p["floor"], p["by"], p["declined"]) for good, p in book.proposals.items()]
+    open_ += [(good, g.motion["floor"], g.motion["by"], g.motion.setdefault("declined", []))
+              for good, g in book.gremios.items() if g.motion]
+    for good, floor, by, declined in open_:
+        g = book.gremios.get(good)
+        for a in _makers(sim, good):
+            if a.name == by or a.name in PERSISTENT_HOUSES or a.name in declined or getattr(a, "is_player", False):
+                continue
+            if g is not None and (a.name not in g.members or a.name in g.motion["agreed"]):
+                continue
+            ask = min([b.ask_prices.get(good, 0.0) for b in a.buildings if _output_good(b) == good] or [0.0])
+            if ask > 0 and floor >= ask * config.GREMIO_RULE_JOIN_MIN:
+                apply(sim, a.name, "JOIN " + good, turn)
+                n += 1
+            else:
+                declined.append(a.name)
+    return n
 
 
 def _lift(b: Any, key: Tuple[int, str, str]) -> None:
@@ -197,7 +691,10 @@ def _lift(b: Any, key: Tuple[int, str, str]) -> None:
     a human player's own setting is never undone."""
     value, _ = _overrides.pop(key, (None, 0))
     _, kind, good = key
-    if kind == "price":
+    if kind == "input":
+        if (b.player_input_orders.get(good) or {}).get("stock") == round(float(value), 1):
+            b.player_input_orders.pop(good, None)
+    elif kind == "price":
         if b.player_price_targets.get(good) == value:
             b.player_price_targets.pop(good, None)
     elif b.player_worker_target is not None and float(b.player_worker_target) == value:
@@ -222,3 +719,614 @@ def expire(sim: Any, turn: int) -> int:
 
 def active_count() -> int:
     return len(_overrides)
+
+
+# ---------------------------------------------------------------------------
+# Typed orders (docs/AGENT_ARCHITECTURE_REVIEW.md, step 1)
+# A decision carries up to MAX_ORDERS orders as JSON objects. What an agent may
+# write is narrowed to what it can do now (orders_open / decision_schema); every
+# order still passes the same gates through _apply_act.
+# ---------------------------------------------------------------------------
+
+_ORDER_FIELDS = ("good", "pct", "n", "where", "level", "max_price", "floor", "rate", "line", "amount", "house", "auto")
+
+
+def order_text(act: dict) -> str:
+    """Canonical text of a parsed order: what memory, logs and the screen show."""
+    v = act["verb"]
+    if v in ("HOLD",):
+        return "HOLD"
+    if v == "PRICE":
+        return "PRICE {} {:+g}%".format(act["good"], act["pct"])
+    if v in ("DUMP", "JOIN", "LEAVE"):
+        return "{} {}".format(v, act["good"])
+    if v in ("HIRE", "FIRE"):
+        return "{} {}{}".format(v, act["n"], " " + act["where"] if act.get("where") else "")
+    if v == "STOCK":
+        return "STOCK {} {}{}".format(act["good"], "auto" if act["stock"] is None else "{:g}".format(act["stock"]),
+                                      "" if act.get("max_price") is None else " max {:g}".format(act["max_price"]))
+    if v == "GREMIO":
+        return "GREMIO {} {:g}".format(act["good"], act["floor"])
+    if v == "TAX":
+        return "TAX auto" if act["rate"] is None else "TAX {:g}%".format(act["rate"] * 100)
+    if v == "TARIFF":
+        return "TARIFF {} {:g}%".format(act["good"], act["rate"] * 100)
+    if v == "SPEND":
+        return "SPEND {} {}".format(act["line"], "auto" if act["amount"] is None else "{:g}".format(act["amount"]))
+    if v == "DENY":
+        return "DENY {}".format(act["house"])
+    if v == "PETITION":
+        return "PETITION " + order_text(act["ask"])
+    if v in ("ACCEPT", "REJECT"):
+        return "{} #{}".format(v, act["ref"])
+    if v == "SAY":
+        return "SAY {}".format(act["to"])
+    if v == "OFFER":
+        import messages as _m
+        return "OFFER {}: {}".format(act["to"], _m.terms_text(act["terms"]))
+    return v
+
+
+def order_from_json(o: Any, good_aliases: Optional[Dict[str, str]] = None) -> Tuple[Optional[dict], str]:
+    """A JSON order -> the parsed form the executors take. Returns (act, '') or (None, why not)."""
+    if not isinstance(o, dict):
+        return None, "una orden debe ser un objeto"
+    verb = ALIASES.get(str(o.get("verb", "")).upper().strip(), str(o.get("verb", "")).upper().strip())
+    if verb not in VERBS:
+        return None, "verbo desconocido: {}".format(o.get("verb"))
+    num = lambda k: (float(o[k]) if isinstance(o.get(k), (int, float)) and not isinstance(o.get(k), bool) else None)
+    good = _resolve_good(str(o["good"]), good_aliases or {}) if o.get("good") else None
+    need = lambda cond, what: None if cond else "falta {} en {}".format(what, verb)
+    auto = o.get("auto") is True
+    if verb == "HOLD":
+        return {"verb": "HOLD"}, ""
+    if verb == "PRICE":
+        err = need(good, "good") or need(num("pct") is not None, "pct")
+        return (None, err) if err else ({"verb": "PRICE", "good": good, "pct": num("pct")}, "")
+    if verb in ("DUMP", "JOIN", "LEAVE"):
+        err = need(good, "good")
+        return (None, err) if err else ({"verb": verb, "good": good}, "")
+    if verb in ("HIRE", "FIRE"):
+        err = need(num("n") is not None and num("n") >= 1, "n")
+        if err:
+            return None, err
+        where = _BUILDING_WORDS.get(str(o.get("where") or "").lower())
+        act = {"verb": verb, "n": int(num("n"))}
+        if where:
+            act["where"] = where
+        return act, ""
+    if verb == "STOCK":
+        err = need(good, "good") or need(auto or num("level") is not None, "level")
+        return (None, err) if err else ({"verb": "STOCK", "good": good, "stock": None if auto else num("level"),
+                                         "max_price": num("max_price")}, "")
+    if verb == "GREMIO":
+        err = need(good, "good") or need(num("floor") is not None, "floor")
+        return (None, err) if err else ({"verb": "GREMIO", "good": good, "floor": num("floor")}, "")
+    if verb == "TAX":
+        err = need(auto or num("rate") is not None, "rate")
+        return (None, err) if err else ({"verb": "TAX", "rate": None if auto else num("rate") / 100.0}, "")
+    if verb == "TARIFF":
+        err = need(good, "good") or need(num("rate") is not None, "rate")
+        return (None, err) if err else ({"verb": "TARIFF", "good": good, "rate": num("rate") / 100.0}, "")
+    if verb == "SPEND":
+        line = BUDGET_LINES.get(str(o.get("line") or "").lower())
+        err = need(line, "line") or need(auto or num("amount") is not None, "amount")
+        return (None, err) if err else ({"verb": "SPEND", "line": line, "amount": None if auto else num("amount")}, "")
+    if verb == "DENY":
+        err = need(o.get("house"), "house")
+        return (None, err) if err else ({"verb": "DENY", "house": str(o["house"]).strip()}, "")
+    if verb in ("ACCEPT", "REJECT"):
+        err = need(num("ref") is not None, "ref")
+        return (None, err) if err else ({"verb": verb, "ref": int(num("ref"))}, "")
+    if verb in ("SAY", "OFFER"):
+        to = str(o.get("to") or "").strip()
+        if not to:
+            return None, "falta to en {}".format(verb)
+        if verb == "SAY":
+            return ({"verb": "SAY", "to": to, "words": str(o.get("words") or "")}, "") if o.get("words") else (None, "falta words en SAY")
+        t = o.get("terms") if isinstance(o.get("terms"), dict) else {}
+        tv = str(t.get("verb") or "").upper()
+        tg = _resolve_good(str(t.get("good") or ""), good_aliases or {})
+        tn = lambda k: float(t[k]) if isinstance(t.get(k), (int, float)) and not isinstance(t.get(k), bool) else None
+        if tv == "GREMIO" and tg and tn("floor") is not None:
+            terms = {"verb": "GREMIO", "good": tg, "floor": tn("floor")}
+        elif tv in ("SELL", "BUY") and tg and tn("qty") and tn("price"):
+            terms = {"verb": tv, "good": tg, "qty": tn("qty"), "price": tn("price")}
+        else:
+            return None, "OFFER necesita terms: GREMIO good floor, o SELL/BUY good qty price"
+        return {"verb": "OFFER", "to": to, "terms": terms, "words": str(o.get("words") or "")}, ""
+    if verb == "PETITION":
+        ask, why = order_from_json(o.get("petition"), good_aliases)
+        if ask is None or ask["verb"] not in ("TAX", "TARIFF", "SPEND"):
+            return None, why or "una petición pide TAX, TARIFF o SPEND"
+        return {"verb": "PETITION", "ask": ask}, ""
+    return None, "verbo sin forma JSON: {}".format(verb)
+
+
+def _effect(sim: Any, name: str, act: dict, label) -> str:
+    """The figure an executed order set, as a short Spanish phrase: speech slots are filled from this,
+    so a house never has to do the arithmetic itself."""
+    v = act["verb"]
+    agent = _find_agent(sim, name)
+    blds = _npc_buildings(agent) if agent is not None else []
+    if v in ("PRICE", "DUMP"):
+        b = next((x for x in blds if _output_good(x) == act["good"]), None)
+        p = (b.player_price_targets.get(act["good"]) or b.ask_prices.get(act["good"])) if b is not None else None
+        return "" if p is None else "{:.1f} pesos".format(p).replace(".0 ", " ").replace(".", ",")
+    if v in ("HIRE", "FIRE"):
+        total = sum(int(x.player_worker_target if getattr(x, "player_worker_target", None) is not None else x.workers) for x in blds)
+        return "{} oficiales".format(total)
+    if v == "STOCK":
+        return "la regla de la casa" if act["stock"] is None else "{:.0f} de {}".format(act["stock"], label(act["good"]))
+    if v == "GREMIO":
+        return "{:g} pesos".format(act["floor"])
+    if v in ("TAX", "TARIFF"):
+        return "la regla de la Hacienda" if act["rate"] is None else "{:g} por ciento".format(round(act["rate"] * 100, 1))
+    if v == "SPEND":
+        return "la regla de la Hacienda" if act["amount"] is None else "{:.0f} pesos por vuelta".format(act["amount"])
+    return ""
+
+
+def apply_order(sim: Any, name: str, order: Any, turn: int,
+                good_aliases: Optional[Dict[str, str]] = None) -> dict:
+    """One JSON order through the gates. Returns {applied, message, text, gate, effect}."""
+    label = lambda g: (good_aliases or {}).get(g, g.replace("_", " "))
+    act, why = order_from_json(order, good_aliases)
+    if act is None:
+        text = json.dumps(order, ensure_ascii=False)[:120]
+        _decide(sim, name, turn, text, None, False, "shape", why)
+        return {"applied": False, "message": why, "text": text, "gate": "shape", "effect": ""}
+    ok, msg = _apply_act(sim, name, order_text(act), act, turn, good_aliases)
+    text = order_text(act)                       # after the gates: names are now in their canonical form
+    gate = "passed" if ok else (last_decision.get("gate", "standing") if not _DRY else "refused")
+    return {"applied": ok, "message": msg, "text": text, "gate": gate, "effect": _effect(sim, name, act, label) if ok else ""}
+
+
+def apply_orders(sim: Any, name: str, orders: List[Any], turn: int,
+                 good_aliases: Optional[Dict[str, str]] = None, cap: Optional[int] = None) -> List[dict]:
+    cap = MAX_ORDERS if cap is None else cap
+    out = [apply_order(sim, name, o, turn, good_aliases) for o in (orders or [])[:cap]]
+    for extra in (orders or [])[cap:]:
+        out.append({"applied": False, "message": "más de {} en una decisión".format(cap),
+                    "text": json.dumps(extra, ensure_ascii=False)[:120], "gate": "rate", "effect": ""})
+    return out
+
+
+def preview(sim: Any, name: str, orders: List[Any], turn: int,
+            good_aliases: Optional[Dict[str, str]] = None, messages_: Optional[List[Any]] = None) -> List[dict]:
+    """Run the orders through the gates and undo everything: what WOULD happen. Nothing is recorded."""
+    global _DRY
+    blds = [b for a in (getattr(sim, "agents", []) or []) for b in (getattr(a, "buildings", None) or [])]
+    agents = [a for a in (getattr(sim, "agents", []) or [])]
+    money = [(a, a.gold, dict(getattr(a, "inventory", {}) or {})) for a in agents]
+    treasury = getattr(getattr(sim, "governor", None), "treasury", None)
+    msgs = copy.deepcopy(getattr(sim, "messages", None))
+    snap = (copy.deepcopy(getattr(sim, "gremios", None)), copy.deepcopy(getattr(sim, "petitions", None)),
+            copy.deepcopy(getattr(sim, "directives", None)), dict(_overrides),
+            [(b, dict(getattr(b, "player_price_targets", {}) or {}), getattr(b, "player_worker_target", None),
+              copy.deepcopy(getattr(b, "player_input_orders", {}) or {})) for b in blds])
+    _DRY = True
+    try:
+        res = apply_orders(sim, name, orders, turn, good_aliases)
+        if messages_:
+            res += apply_orders(sim, name, [as_order(m) for m in messages_], turn, good_aliases, cap=MAX_MESSAGES)
+        return res
+    finally:
+        _DRY = False
+        for a, gold, inv in money:
+            a.gold = gold
+            if hasattr(a, "inventory"):
+                a.inventory.clear(); a.inventory.update(inv)
+        if treasury is not None:
+            sim.governor.treasury = treasury
+        if msgs is not None:
+            sim.messages = msgs
+        g, pt, d, ov, bs = snap
+        if g is not None:
+            sim.gremios = g
+            if getattr(sim, "market", None) is not None:
+                sim.market.gremios = g
+        if pt is not None:
+            sim.petitions = pt
+        if d is not None:
+            sim.directives = d
+        _overrides.clear(); _overrides.update(ov)
+        for b, prices, workers, inputs in bs:
+            if hasattr(b, "player_price_targets"):
+                b.player_price_targets.clear(); b.player_price_targets.update(prices)
+            if hasattr(b, "player_worker_target"):
+                b.player_worker_target = workers
+            if hasattr(b, "player_input_orders"):
+                b.player_input_orders.clear(); b.player_input_orders.update(inputs)
+
+
+def orders_open(sim: Any, name: str, good_aliases: Optional[Dict[str, str]] = None) -> dict:
+    """What this agent may order NOW, narrowed from the verb table by its own situation:
+    {"verbs", "goods", "where", "lines", "houses", "help": [text lines]}. The prompt and the
+    JSON schema are both built from this, so an order outside it cannot be written."""
+    H: List[str] = []
+    out = {"verbs": ["HOLD"], "goods": [], "where": [], "lines": [], "houses": [], "help": H}
+    def add(verb, example, note=""):
+        if verb not in out["verbs"]:
+            out["verbs"].append(verb)
+        H.append("  {:<62} {}".format(example, note).rstrip())
+    if name == GOVERNOR:
+        gov, d = sim.governor, sim.directives
+        out["lines"] = list(_SPEND_ATTR)
+        out["goods"] = sorted(getattr(sim, "goods_allowed", None) or BASE_PRICES)
+        add("TAX", '{"verb":"TAX","rate":5}', "alcabala now {:.1%}; one point per order, {:.0%} to {:.0%}; {{\"verb\":\"TAX\",\"auto\":true}} returns it to the rule".format(
+            gov.tax_rate, config.GOV_ORDER_TAX_MIN, config.GOV_ORDER_TAX_MAX))
+        add("TARIFF", '{"verb":"TARIFF","good":"clothing","rate":40}', "duty on one imported good; {:.0f} points per order".format(config.GOV_ORDER_TARIFF_STEP * 100))
+        for line in out["lines"]:
+            top = spend_full_effect(line) * (1.25 if line == "garrison" else config.GOV_ORDER_SPEND_MAX_MULT)
+            add("SPEND", '{{"verb":"SPEND","line":"{}","amount":{:.0f}}}'.format(line, getattr(gov, _SPEND_ATTR[line], 0.0)),
+                "paid EVERY turn; now {:.0f}, full effect at {:.0f}, at most {:.0f}; \"auto\":true returns it to the rule".format(
+                    getattr(gov, _SPEND_ATTR[line], 0.0), spend_full_effect(line), top))
+        out["houses"] = sorted(getattr(sim, "petitions", None).open) if getattr(sim, "petitions", None) else []
+        for h in out["houses"]:
+            add("DENY", '{{"verb":"DENY","house":"{}"}}'.format(h), "refuses its petition ({})".format(sim.petitions.open[h]["text"]))
+        H.append('  {"verb":"HOLD"}                                                  changes nothing')
+        return out
+    agent = _find_agent(sim, name)
+    if agent is None or getattr(agent, "bankrupt", False):
+        return out
+    blds = _npc_buildings(agent)
+    sells = sorted({g for g in (_output_good(b) for b in blds) if g})
+    inputs = sorted({g for g in (_input_good(b) for b in blds) if g})
+    out["where"] = sorted({str(getattr(b, "building_type", "")) for b in blds} & set(_OUTPUT_ATTR))
+    out["goods"] = sorted(set(sells) | set(inputs))
+    for g in sells:
+        b = next(x for x in blds if _output_good(x) == g)
+        now = b.player_price_targets.get(g) or b.ask_prices.get(g, BASE_PRICES[g])
+        lo, hi = _price_bounds(g)
+        add("PRICE", '{{"verb":"PRICE","good":"{}","pct":-10}}'.format(g),
+            "your price now {:.2f}; pct from -{:.0f} to +{:.0f}; allowed {:.1f} to {:.1f}".format(
+                now, config.AGENT_ACTION_MAX_PRICE_STEP * 100, config.AGENT_ACTION_MAX_PRICE_STEP * 100, lo, hi))
+        add("DUMP", '{{"verb":"DUMP","good":"{}"}}'.format(g), "asks {:.0%} of the market price to clear stock".format(config.AGENT_ACTION_DUMP_DISCOUNT))
+    if blds:
+        room = ", ".join("{} {} of {}".format(str(getattr(b, "building_type", "")), int(b.workers), int(getattr(b, "_capacity_top", 0) or 0)) for b in blds)
+        w = out["where"][-1] if out["where"] else "workshop"
+        add("HIRE", '{{"verb":"HIRE","n":4,"where":"{}"}}'.format(w), "hands now: {}; at most {} per order".format(room, config.AGENT_ACTION_MAX_HEADCOUNT_STEP))
+        add("FIRE", '{{"verb":"FIRE","n":2,"where":"{}"}}'.format(w))
+    for g in inputs:
+        add("STOCK", '{{"verb":"STOCK","good":"{}","level":40,"max_price":9}}'.format(g),
+            "level = units ALWAYS kept in store, not a purchase; in store now {:.0f}; \"auto\":true returns to the house rule".format(
+                float(agent.inventory.get(g, 0.0) or 0.0)))
+    book = getattr(sim, "gremios", None)
+    for g in sells if book is not None else []:
+        gr, prop = book.gremios.get(g), book.proposals.get(g)
+        member = gr is not None and name in gr.members
+        if book.is_banned(name, g, getattr(sim, "turn", 0)):
+            continue
+        free = [m for m in _makers(sim, g) if m.name != name and not book.is_banned(m.name, g, getattr(sim, "turn", 0))]
+        if (gr is None and free) or member:
+            add("GREMIO", '{{"verb":"GREMIO","good":"{}","floor":{:.0f}}}'.format(g, gr.floor if gr else BASE_PRICES[g] * 0.75),
+                "moves a new floor" if member else "proposes a guild with that floor price")
+        if (gr is not None and not member) or (member and gr.motion and name not in gr.motion["agreed"]) or (gr is None and prop and prop["by"] != name):
+            add("JOIN", '{{"verb":"JOIN","good":"{}"}}'.format(g), "accepts what is on the table")
+        if member:
+            add("LEAVE", '{{"verb":"LEAVE","good":"{}"}}'.format(g))
+    pet = getattr(sim, "petitions", None)
+    if pet is not None and name not in pet.open:
+        out["lines"] = list(_SPEND_ATTR)
+        add("PETITION", '{"verb":"PETITION","petition":{"verb":"TAX","rate":3}}',
+            "asks the Governor for that order; also {\"verb\":\"TARIFF\",\"good\":…,\"rate\":…} or {\"verb\":\"SPEND\",\"line\":…,\"amount\":…}")
+    H.append('  {"verb":"HOLD"}                                                  changes nothing; your orders stay in force')
+    return out
+
+
+def messages_open(sim: Any, name: str) -> dict:
+    """Who this agent may write to, what it may offer, and the offers awaiting its answer."""
+    book = getattr(sim, "messages", None)
+    out = {"to": [], "refs": [], "goods": [], "help": []}
+    if book is None or not _alive(sim, name):
+        return out
+    H = out["help"]
+    if name == GOVERNOR:
+        out["to"] = sorted({a.name for a in sim.agents if not a.bankrupt and _npc_buildings(a)})[:40]
+        H.append('  {"kind":"SAY","to":"<house>","words":"..."}   words to a house; recorded')
+        return out
+    p = partners(sim, name)
+    who = lambda lst: [x.split(" (")[0] for x in lst]
+    out["to"] = sorted(set(who(p["rivals"]) + who(p["buy_from_you"]) + who(p["sell_to_you"])) | {GOVERNOR})
+    a = _find_agent(sim, name)
+    makes = sorted({g for g in (_output_good(b) for b in a.buildings) if g})
+    uses = sorted({g for g in (_input_good(b) for b in _npc_buildings(a)) if g})
+    out["goods"] = sorted(set(makes) | set(uses))
+    book_g = getattr(sim, "gremios", None)
+    if book_g is not None:
+        p["rivals"] = [x for x in p["rivals"]
+                       if not book_g.is_banned(x.split(" (")[0], x.split("also makes ")[1].rstrip(")"), sim.turn)
+                       and not book_g.is_banned(name, x.split("also makes ")[1].rstrip(")"), sim.turn)]
+    if p["rivals"]:
+        H.append("  Makers of the same goods as you: " + "; ".join(p["rivals"]) + ".")
+        g = next((x.split("also makes ")[1].rstrip(")") for x in p["rivals"]), makes[0] if makes else "")
+        H.append('  {{"kind":"OFFER","to":"<maker>","terms":{{"verb":"GREMIO","good":"{}","floor":<price>}},"words":"..."}}'.format(g))
+        H.append("      if accepted, you and that house form (or join) a guild at that floor: members share the city's")
+        H.append("      buying while they keep the floor; selling under it is a fined breach.")
+    if p["buy_from_you"]:
+        H.append("  Houses that use what you make: " + "; ".join(p["buy_from_you"]) + ".")
+        H.append('  {"kind":"OFFER","to":"<house>","terms":{"verb":"SELL","good":"<good>","qty":<n>,"price":<each>}}'
+                 "   sells from your store, once, if accepted")
+    if p["sell_to_you"]:
+        H.append("  Houses that make what you use: " + "; ".join(p["sell_to_you"]) + ".")
+        H.append('  {"kind":"OFFER","to":"<house>","terms":{"verb":"BUY","good":"<good>","qty":<n>,"price":<each>}}'
+                 "   buys from their store, once, if accepted")
+    H.append('  {"kind":"SAY","to":"<name>","words":"..."}   words only; to any of the above or the Governor')
+    for m in book.offers_to(name):
+        out["refs"].append(m["id"])
+        H.append('  {{"kind":"ACCEPT","ref":{0}}} or {{"kind":"REJECT","ref":{0}}}   answers #{0} from {1}: {2}'.format(
+            m["id"], m["from"], m["terms_text"]))
+    H.append("  Offers lapse after {} turns; at most {} open at once and {} messages a turn.".format(
+        config.MSG_OFFER_TTL, config.MSG_MAX_OPEN_OFFERS, config.MSG_MAX_PER_TURN))
+    return out
+
+
+def decision_schema(sim: Any, name: str, moods: List[str], good_aliases: Optional[Dict[str, str]] = None) -> dict:
+    """JSON Schema of one decision for this agent now. Flat on purpose (no oneOf): providers that
+    enforce schemas support this subset. The combination of fields is checked by order_from_json."""
+    o = orders_open(sim, name, good_aliases)
+    opt = lambda t: {"type": [t, "null"]}
+    enum = lambda vals: {"type": ["string", "null"], "enum": list(vals) + [None]} if vals else {"type": "null"}
+    pet_goods = sorted(getattr(sim, "goods_allowed", None) or BASE_PRICES) if "PETITION" in o["verbs"] else []
+    petition = {"type": ["object", "null"], "additionalProperties": False,
+                "properties": {"verb": {"type": "string", "enum": ["TAX", "TARIFF", "SPEND"]}, "good": enum(pet_goods),
+                               "rate": opt("number"), "line": enum(list(_SPEND_ATTR)), "amount": opt("number"), "auto": opt("boolean")},
+                "required": ["verb", "good", "rate", "line", "amount", "auto"]}
+    order = {"type": "object", "additionalProperties": False,
+             "properties": {"verb": {"type": "string", "enum": o["verbs"]}, "good": enum(o["goods"]), "pct": opt("number"),
+                            "n": opt("integer"), "where": enum(o["where"]), "level": opt("number"), "max_price": opt("number"),
+                            "floor": opt("number"), "rate": opt("number"), "line": enum(o["lines"]), "amount": opt("number"),
+                            "house": enum(o["houses"]), "auto": opt("boolean"), "petition": petition},
+             "required": ["verb", "good", "pct", "n", "where", "level", "max_price", "floor", "rate", "line", "amount",
+                          "house", "auto", "petition"]}
+    mo = messages_open(sim, name)
+    kinds = ["SAY"] + (["ACCEPT", "REJECT"] if mo["refs"] else []) + (["OFFER"] if name != GOVERNOR else [])
+    message = {"type": "object", "additionalProperties": False,
+               "properties": {"kind": {"type": "string", "enum": kinds}, "to": enum(mo["to"]),
+                              "ref": {"type": ["integer", "null"], "enum": mo["refs"] + [None]} if mo["refs"] else {"type": "null"},
+                              "terms": {"type": ["object", "null"], "additionalProperties": False,
+                                        "properties": {"verb": {"type": "string", "enum": ["GREMIO", "SELL", "BUY"]},
+                                                       "good": enum(mo["goods"]), "floor": opt("number"),
+                                                       "qty": opt("number"), "price": opt("number")},
+                                        "required": ["verb", "good", "floor", "qty", "price"]},
+                              "words": opt("string")},
+               "required": ["kind", "to", "ref", "terms", "words"]}
+    return {"type": "object", "additionalProperties": False,
+            "properties": {"plan": {"type": "string"}, "avoid": {"type": "string"},
+                           "orders": {"type": "array", "items": order},
+                           "messages": {"type": "array", "items": message},
+                           "expect": {"type": ["object", "null"], "additionalProperties": False,
+                                      "properties": {"move": {"type": "string", "enum": ["CUT", "HOLD", "RAISE"]}, "why": {"type": "string"}},
+                                      "required": ["move", "why"]},
+                           "mood": {"type": "string", "enum": list(moods)}, "say": {"type": "string"}},
+            "required": ["plan", "avoid", "orders", "messages", "expect", "mood", "say"]}
+
+
+def wire(brain: Any, sim: Any, good_aliases: Optional[Dict[str, str]] = None) -> None:
+    """Give a Cerebro its only ways into this simulation: text orders, typed orders, preview, and
+    the per-agent description of what may be ordered. Hosts call this once."""
+    brain.on_action  = lambda n, a, t: apply(sim, n, a, sim.turn, good_aliases)
+    brain.on_orders  = lambda n, orders, t: apply_orders(sim, n, orders, sim.turn, good_aliases)
+    brain.on_preview = lambda n, orders, t, msgs=None: preview(sim, n, orders, sim.turn, good_aliases, msgs)
+    brain.on_messages = lambda n, msgs, t: apply_orders(sim, n, [as_order(m) for m in (msgs or [])], sim.turn,
+                                                        good_aliases, cap=MAX_MESSAGES)
+    brain.order_help = lambda n: {"open": orders_open(sim, n, good_aliases), "messages": messages_open(sim, n),
+                                  "schema": decision_schema(sim, n, getattr(brain, "moods", []) or [], good_aliases)}
+
+
+# ---------------------------------------------------------------------------
+# Messages between agents (messages.py)
+# ---------------------------------------------------------------------------
+
+def as_order(m: Any) -> Any:
+    """A message object from a decision ({"kind": ...}) in order form ({"verb": ...})."""
+    if isinstance(m, dict) and "verb" not in m and m.get("kind"):
+        m = dict(m, verb=m["kind"])
+    return m
+
+
+def _alive(sim: Any, name: str) -> bool:
+    if name == GOVERNOR:
+        return True
+    a = _find_agent(sim, name)
+    return a is not None and not getattr(a, "bankrupt", False)
+
+
+def _canon(sim: Any, name: str) -> Optional[str]:
+    """Agent names may arrive without accents or capitals."""
+    import unicodedata
+    plain = lambda x: "".join(c for c in unicodedata.normalize("NFD", x) if unicodedata.category(c) != "Mn").lower().strip()
+    want = plain(name or "")
+    names = [a.name for a in (getattr(sim, "agents", []) or [])] + [GOVERNOR]
+    return next((n for n in names if plain(n) == want), None)
+
+
+def _uses(agent: Any, good: str) -> bool:
+    return any(_input_good(b) == good for b in _npc_buildings(agent))
+
+
+def _makes(agent: Any, good: str) -> bool:
+    return any(_output_good(b) == good for b in (getattr(agent, "buildings", None) or []))
+
+
+def _terms_gate(sim: Any, frm: str, to: str, t: dict, label) -> Tuple[Optional[str], str]:
+    """(failing gate or None, reason). Checked when an offer is made and again when it is accepted."""
+    good = t["good"]
+    allowed = getattr(sim, "goods_allowed", None)
+    if allowed is not None and good not in allowed:
+        return "legality", "{} no existe en esta época".format(label(good))
+    if frm == GOVERNOR or to == GOVERNOR:
+        return "standing", "el Gobernador no hace tratos de mercader"
+    a, b = _find_agent(sim, frm), _find_agent(sim, to)
+    if t["verb"] == "GREMIO":
+        if not (_makes(a, good) and _makes(b, good)):
+            return "standing", "un gremio de {} es entre quienes lo fabrican".format(label(good))
+        book = getattr(sim, "gremios", None)
+        if book is None:
+            return "legality", "no hay gremios en esta partida"
+        if book.is_banned(frm, good, sim.turn) or book.is_banned(to, good, sim.turn):
+            return "standing", "uno de los dos está expulsado del gremio de {}".format(label(good))
+        lo, hi = _price_bounds(good)
+        if not lo <= t["floor"] <= hi:
+            return "rate", "la postura debe estar entre {:.1f} y {:.1f}".format(lo, hi)
+        g = book.gremios.get(good)
+        if g is not None and frm in g.members and to in g.members and abs(g.floor - t["floor"]) < 0.005:
+            return "rate", "{:.2f} ya es la postura del gremio".format(g.floor)
+        return None, ""
+    seller, buyer = (a, b) if t["verb"] == "SELL" else (b, a)
+    lo, hi = _price_bounds(good)
+    if not lo <= t["price"] <= hi:
+        return "rate", "el precio debe estar entre {:.1f} y {:.1f}".format(lo, hi)
+    if t["qty"] <= 0:
+        return "shape", "cantidad nula"
+    if float(seller.inventory.get(good, 0.0) or 0.0) < t["qty"] and not _makes(seller, good):
+        return "means", "{} no tiene {:g} de {} ni lo fabrica".format(seller.name, t["qty"], label(good))
+    return None, ""
+
+
+def _execute_terms(sim: Any, offer: dict, turn: int, label) -> Tuple[bool, str]:
+    t, frm, to = offer["terms"], offer["from"], offer["to"]
+    gate, why = _terms_gate(sim, frm, to, t, label)
+    if gate:
+        return False, why
+    good = t["good"]
+    if t["verb"] == "GREMIO":
+        book = sim.gremios
+        g = book.gremios.get(good)
+        if g is None:
+            book.propose(frm, good, t["floor"], turn)
+            msg = book.join(to, good, turn)
+        elif frm in g.members and to not in g.members:
+            msg = book.join(to, good, turn)
+        elif to in g.members and frm not in g.members:
+            msg = book.join(frm, good, turn)
+        else:                                     # both members: the offer is a new floor both agree on
+            book.propose(frm, good, t["floor"], turn)
+            msg = book.join(to, good, turn)
+        _hold_floor(sim, good)
+        return True, msg
+    seller = _find_agent(sim, frm if t["verb"] == "SELL" else to)
+    buyer = _find_agent(sim, to if t["verb"] == "SELL" else frm)
+    qty, price = float(t["qty"]), float(t["price"])
+    have = float(seller.inventory.get(good, 0.0) or 0.0)
+    if have < qty:
+        return False, "{} sólo tiene {:.0f} de {}".format(seller.name, have, label(good))
+    cost = qty * price
+    if cost > max(0.0, buyer.gold) * config.MSG_DEAL_MAX_CASH_FRACTION:
+        return False, "{} no tiene caja para {:.0f} pesos".format(buyer.name, cost)
+    tax = round(cost * float(getattr(sim.governor, "tax_rate", 0.0)), 2)      # the alcabala on a private sale
+    seller.inventory[good] = have - qty
+    buyer.inventory[good] = float(buyer.inventory.get(good, 0.0) or 0.0) + qty
+    buyer.gold -= cost
+    seller.gold += cost - tax
+    sim.governor.treasury += tax                  # money stays in the city: no outside flow
+    return True, "{} vende {:g} de {} a {} a {:g} ({:.0f} pesos, alcabala {:.0f})".format(
+        seller.name, qty, label(good), buyer.name, price, cost, tax)
+
+
+def _message(sim: Any, name: str, act: dict, turn: int, label) -> Tuple[bool, str]:
+    book = getattr(sim, "messages", None)
+    if book is None:
+        act["_gate"] = "legality"
+        return False, "no hay correo en esta partida"
+    if not _alive(sim, name):
+        act["_gate"] = "standing"
+        return False, "no dirige una casa"
+    v = act["verb"]
+    if v in ("ACCEPT", "REJECT"):
+        offer = book.open.get(act["ref"])
+        if offer is None or offer["to"] != name:
+            act["_gate"] = "standing"
+            return False, "no hay oferta #{} abierta dirigida a usted".format(act["ref"])
+        if _DRY:
+            if v == "REJECT":
+                return True, "rechazaría #{}".format(act["ref"])
+            gate, why = _terms_gate(sim, offer["from"], offer["to"], offer["terms"], label)
+            return (gate is None), (why or "aceptaría #{}: {}".format(act["ref"], offer["terms_text"]))
+        if v == "REJECT":
+            book.close(act["ref"], "rejected", turn)
+            return True, "rechaza la oferta de {} ({})".format(offer["from"], offer["terms_text"])
+        ok, msg = _execute_terms(sim, offer, turn, label)
+        book.close(act["ref"], "accepted" if ok else "failed", turn, msg)
+        if not ok:
+            act["_gate"] = "means"
+        return ok, ("acepta la oferta de {}: {}".format(offer["from"], msg) if ok else "no se pudo cumplir: " + msg)
+    to = _canon(sim, act.get("to", ""))
+    if to is None or not _alive(sim, to) or to == name:
+        act["_gate"] = "standing"
+        return False, "destinatario desconocido: {}".format(act.get("to"))
+    act["to"] = to
+    if book.sent_this_turn(name, turn) >= config.MSG_MAX_PER_TURN:
+        act["_gate"] = "rate"
+        return False, "ya envió {} mensajes esta vuelta".format(config.MSG_MAX_PER_TURN)
+    if v == "SAY":
+        words = (act.get("words") or "").strip()
+        if not words:
+            act["_gate"] = "shape"
+            return False, "mensaje vacío"
+        if not _DRY:
+            book.post(turn, "SAY", name, to, None, words)
+        return True, "escribe a {}".format(to)
+    t = act["terms"]
+    mine = book.open_from(name)
+    if len(mine) >= config.MSG_MAX_OPEN_OFFERS:
+        act["_gate"] = "rate"
+        return False, "ya tiene {} ofertas abiertas".format(len(mine))
+    if any(m["to"] == to and m["terms"]["verb"] == t["verb"] for m in mine):
+        act["_gate"] = "rate"
+        return False, "ya tiene una oferta de {} abierta a {}".format(t["verb"], to)
+    gate, why = _terms_gate(sim, name, to, t, label)
+    if gate:
+        act["_gate"] = gate
+        return False, why
+    if _DRY:
+        return True, "ofrecería a {}: {}".format(to, __import__("messages").terms_text(t))
+    m = book.post(turn, "OFFER", name, to, t, act.get("words", ""))
+    return True, "ofrece a {} (#{}): {}".format(to, m["id"], m["terms_text"])
+
+
+def rule_house_answers(sim: Any, turn: int) -> int:
+    """Rule-driven houses answer offers addressed to them, with the same verbs and gates."""
+    book, n = getattr(sim, "messages", None), 0
+    if book is None:
+        return 0
+    for offer in list(book.open.values()):
+        to = offer["to"]
+        a = _find_agent(sim, to)
+        if a is None or to in PERSISTENT_HOUSES or getattr(a, "is_player", False):
+            continue
+        t, good, yes = offer["terms"], offer["terms"]["good"], False
+        ask = min([b.ask_prices.get(good, 0.0) for b in a.buildings if _output_good(b) == good] or [0.0])
+        if t["verb"] == "GREMIO":
+            yes = ask > 0 and t["floor"] >= ask * config.GREMIO_RULE_JOIN_MIN
+        elif t["verb"] == "SELL":                   # they would buy
+            yes = _uses(a, good) and t["price"] <= _market_price(sim, good) * config.MSG_RULE_BUY_MAX
+        elif t["verb"] == "BUY":                    # they would sell, from what is in store
+            yes = (ask > 0 and t["price"] >= ask * config.MSG_RULE_SELL_MIN
+                   and float(a.inventory.get(good, 0.0) or 0.0) >= t["qty"])
+        apply(sim, to, "{} {}".format("ACCEPT" if yes else "REJECT", offer["id"]), turn)
+        n += 1
+    return n
+
+
+def partners(sim: Any, name: str) -> Dict[str, List[str]]:
+    """Who this agent has business with, from what each house makes and uses (the ontology's relations)."""
+    a = _find_agent(sim, name)
+    out = {"rivals": [], "buy_from_you": [], "sell_to_you": []}
+    if a is None:
+        return out
+    makes = {g for g in (_output_good(b) for b in a.buildings) if g}
+    uses = {g for g in (_input_good(b) for b in _npc_buildings(a)) if g}
+    for o in getattr(sim, "agents", []) or []:
+        if o.name == name or getattr(o, "bankrupt", False):
+            continue
+        omakes = {g for g in (_output_good(b) for b in (getattr(o, "buildings", None) or [])) if g}
+        ouses = {g for g in (_input_good(b) for b in _npc_buildings(o)) if g}
+        for g in sorted(makes & omakes):
+            out["rivals"].append("{} (also makes {})".format(o.name, g))
+        for g in sorted(makes & ouses):
+            out["buy_from_you"].append("{} (uses {})".format(o.name, g))
+        for g in sorted(uses & omakes):
+            out["sell_to_you"].append("{} (makes {})".format(o.name, g))
+    return out

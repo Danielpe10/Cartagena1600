@@ -26,13 +26,25 @@ TREND_ROWS     = 10    # turns shown in the Trend table
 CHAPTER_SIZE   = 10    # turns folded into one chapter line
 MAX_CHAPTERS   = 6
 MAX_LESSONS    = 6
-MAX_LESSON_LEN = 170
-MAX_CREED_LEN  = 220
+MAX_LESSON_LEN = 320
+MAX_CREED_LEN  = 260
 MAX_PLAN_LEN   = 260
 ORDERS_SHOWN   = 5
 
 
+def _words(text: str) -> List[str]:
+    return [w for w in "".join(ch.lower() if ch.isalnum() else " " for ch in text).split() if len(w) > 3]
+
+
 class HouseMemory:
+    BOOKS = "the house's books"
+    TREND_TITLE = "Trend (your good: {}):"
+    HEAD = "You are the head of the trading house {} in Cartagena de Indias, c. 1600."
+    REGISTER = ["Write as a man of business in a Spanish port of the Indies, c. 1600: sober and exact, in",
+                "costs, prices and quantities. No prayers, oaths, curses or talk of glory. Say pesos, never PoE.",
+                "Do not borrow English words from the figures above: lo cobrado (takings), oficiales (hands),",
+                "existencias (stock), ganancia por pieza (margin), paño (cloth), ropa (clothing), vuelta (turn)."]
+
     def __init__(self, name: str) -> None:
         self.name = name
         self.rows:    List[dict] = []     # one per turn, facts only
@@ -43,18 +55,21 @@ class HouseMemory:
         self.creed:   str = ""
         self.creed_turn = 0
         self.reflections = 0
+        self.expectations: List[dict] = []   # forecasts of the cheapest rival, scored by the books
 
     # ------------------------------------------------------------------ facts
     def observe(self, turn: int, good: Optional[str], price: float, made: float, sold: float,
                 takings: float, hands: int, cash: float, worth: float, rank: int,
-                rival_price: Optional[float], note: str = "") -> None:
+                rival_price: Optional[float], note: str = "", stock: float = 0.0,
+                rivals: Optional[Dict[str, float]] = None) -> None:
         if self.rows and self.rows[-1]["turn"] == turn:
             return
         self.rows.append({"turn": turn, "good": good, "price": round(price, 2), "made": round(made, 1),
                           "sold": round(sold, 1), "takings": round(takings, 1), "hands": hands,
                           "cash": round(cash, 1), "worth": round(worth, 1), "rank": rank,
                           "rival": None if rival_price is None else round(rival_price, 2),
-                          "note": note[:40]})
+                          "note": note[:40], "stock": round(stock, 1),
+                          "rivals": {k: round(v, 2) for k, v in (rivals or {}).items()}})
 
     def record_order(self, turn: int, action: str, applied: bool, result: str) -> None:
         self.orders.append({"turn": turn, "action": action, "applied": applied, "result": result, "outcome": ""})
@@ -68,10 +83,131 @@ class HouseMemory:
             after["sold"], after["takings"], before["takings"], after["cash"] - before["cash"],
             before["hands"], after["hands"])
 
+    def wake_reasons(self, turn: int, every: int = 3) -> List[str]:
+        """Why this house should be asked for an order now. Empty list = let its
+        orders run. Asked on a fixed cadence and whenever the books change."""
+        r = self.rows
+        if not self.orders:
+            return ["you have given no order yet"]
+        last = self.orders[-1]
+        since = turn - last["turn"]
+        why: List[str] = []
+        if since >= max(1, every):
+            why.append("{} turns since your last order".format(since))
+        if since >= 1 and not last["applied"]:
+            why.append("your last order was refused")
+        if len(r) >= 3 and since >= 1:
+            now, prev = r[-1], r[-2]
+            base = [x for x in r[-4:-1]]
+            avg_sold = sum(x["sold"] for x in base) / float(len(base))
+            if avg_sold >= 5 and now["sold"] < 0.6 * avg_sold:
+                why.append("sales fell to {:.0f} from about {:.0f}".format(now["sold"], avg_sold))
+            avg_made = sum(x["made"] for x in base) / float(len(base))
+            if avg_made >= 5 and now["made"] < 0.6 * avg_made and now["hands"] >= prev["hands"]:
+                why.append("output fell to {:.0f} from about {:.0f} with the same hands".format(now["made"], avg_made))
+            if now.get("note") and not prev.get("note"):
+                why.append("hands idle: {}".format(now["note"]))
+            sold5 = [x["sold"] for x in r[-5:]]
+            rate = sum(sold5) / float(len(sold5))
+            if rate > 0 and now.get("stock", 0) >= 3 * rate > prev.get("stock", 0):
+                why.append("unsold stock passed three turns of sales")
+            at_order = next((x for x in reversed(r) if x["turn"] <= last["turn"]), None)
+            if at_order and at_order.get("rival") and now.get("rival"):
+                move = (now["rival"] - at_order["rival"]) / at_order["rival"]
+                if abs(move) >= 0.10:
+                    why.append("your cheapest rival moved {:+.0f}% since your last order".format(100 * move))
+            if prev["cash"] > 0 and now["cash"] < 0.9 * prev["cash"]:
+                why.append("cash fell {:.0f} PoE in one turn".format(prev["cash"] - now["cash"]))
+        return why
+
+    # ------------------------------------------------------- rivals (facts)
+    MOVE = 0.05          # a price change smaller than this is "held"
+    ANSWER_WITHIN = 2    # turns in which a rival's move counts as an answer to yours
+    EXPECT_HORIZON = 3   # turns after which a forecast is scored
+
+    def _rival_series(self, name: str) -> List[tuple]:
+        return [(x["turn"], x["rivals"][name]) for x in self.rows if name in (x.get("rivals") or {})]
+
+    def rivals_tab(self, limit: int = 3) -> List[str]:
+        """How each rival has priced and how it answered this house's own price moves."""
+        if not self.rows or not self.rows[-1].get("rivals"):
+            return []
+        now = self.rows[-1]["rivals"]
+        my = [(x["turn"], x["price"]) for x in self.rows if x["price"] > 0]
+        my_moves = [(t2, (p2 - p1) / p1) for (t1, p1), (t2, p2) in zip(my, my[1:]) if p1 > 0 and abs(p2 - p1) / p1 >= self.MOVE]
+        out: List[str] = []
+        for name, price in sorted(now.items(), key=lambda kv: kv[1])[:limit]:
+            ser = self._rival_series(name)
+            path = [p for _, p in ser][-12::3] + [price]
+            first = ser[0][1]
+            line = "{}: asks {:.1f} now ({:+.0f}% since turn {}); path {}".format(
+                name, price, 100.0 * (price - first) / first if first else 0.0, ser[0][0],
+                " -> ".join("{:.1f}".format(p) for p in path[-5:]))
+            by_turn = dict(ser)
+            def moved(t0, sign):
+                base = by_turn.get(t0 - 1, by_turn.get(t0))
+                later = [by_turn[t] for t in range(t0, t0 + self.ANSWER_WITHIN + 1) if t in by_turn]
+                return bool(base and later and any(sign * (p - base) / base >= self.MOVE for p in later))
+            cuts = [t for t, d in my_moves if d < 0]
+            rises = [t for t, d in my_moves if d > 0]
+            parts = []
+            if cuts:
+                parts.append("after your {} cuts it cut within {} turns {} times".format(
+                    len(cuts), self.ANSWER_WITHIN, sum(moved(t, -1) for t in cuts)))
+            if rises:
+                parts.append("after your {} rises it rose {} times".format(len(rises), sum(moved(t, +1) for t in rises)))
+            rv = [(t2, (p2 - p1) / p1) for (t1, p1), (t2, p2) in zip(ser, ser[1:]) if p1 > 0 and abs(p2 - p1) / p1 >= self.MOVE]
+            mine = dict(my)
+            led = sum(1 for t, d in rv if d < 0 and not any(
+                mine.get(u) and mine.get(u - 1) and (mine[u] - mine[u - 1]) / mine[u - 1] <= -self.MOVE
+                for u in range(t - self.ANSWER_WITHIN, t + 1)))
+            if led:
+                parts.append("it cut {} times when you had not".format(led))
+            out.append(line + ("" if not parts else ". " + "; ".join(parts).capitalize() + "."))
+        return out
+
+    def record_expectation(self, turn: int, text: str) -> None:
+        """EXPECT: CUT | HOLD | RAISE -- about the cheapest rival, over the next turns."""
+        t = (text or "").strip().strip("*`[] ").upper()
+        call = next((c for c in ("CUT", "HOLD", "RAISE") if t.startswith(c)), None)
+        rivals = (self.rows[-1].get("rivals") or {}) if self.rows else {}
+        if not call or not rivals:
+            return
+        name = min(rivals, key=rivals.get)
+        self.expectations.append({"turn": turn, "rival": name, "call": call, "price": rivals[name],
+                                  "said": (text or "").strip()[:120], "did": None, "right": None})
+
+    def score_expectations(self) -> None:
+        if not self.rows:
+            return
+        now = self.rows[-1]
+        for e in self.expectations:
+            if e["right"] is not None or now["turn"] < e["turn"] + self.EXPECT_HORIZON:
+                continue
+            p = (now.get("rivals") or {}).get(e["rival"])
+            if p is None or not e["price"]:
+                e["did"], e["right"] = "GONE", False
+                continue
+            d = (p - e["price"]) / e["price"]
+            e["did"] = "CUT" if d <= -self.MOVE else ("RAISE" if d >= self.MOVE else "HOLD")
+            e["then"] = p
+            e["right"] = e["did"] == e["call"]
+
+    def expectations_tab(self) -> List[str]:
+        done = [e for e in self.expectations if e["right"] is not None]
+        if not done:
+            return []
+        out = ["Your forecasts of rivals: right {} of {}.".format(sum(1 for e in done if e["right"]), len(done))]
+        for e in done[-3:]:
+            out.append("T{}: you expected {} to {}; it {} ({:.1f} -> {}).".format(
+                e["turn"], e["rival"], e["call"], {"CUT": "cut", "HOLD": "held", "RAISE": "raised", "GONE": "left the trade"}[e["did"]],
+                e["price"], "{:.1f}".format(e["then"]) if e.get("then") else "-"))
+        return out
+
     # ---------------------------------------------------------------- opinion
     def set_plan(self, turn: int, text: str) -> str:
         """Returns "kept" or "new".  A plan reading KEEP (or identical) is kept."""
-        t = (text or "").strip()
+        t = (text or "").strip().strip("*`\"' ").strip()
         if self.plan and (not t or t.upper().startswith("KEEP") or t == self.plan["text"]):
             self.plan["kept"] += 1
             return "kept"
@@ -82,9 +218,17 @@ class HouseMemory:
         return "new"
 
     def add_lesson(self, turn: int, text: str) -> bool:
-        t = " ".join((text or "").split())[:MAX_LESSON_LEN]
-        if len(t) < 12 or any(t.lower() == l["text"].lower() for l in self.lessons):
+        t = " ".join((text or "").split()).strip("*` ")[:MAX_LESSON_LEN]
+        if len(t) < 12:
             return False
+        # A lesson that says nearly the same as one already held replaces it.
+        words = set(_words(t))
+        for i, l in enumerate(self.lessons):
+            other = set(_words(l["text"]))
+            if words and other and len(words & other) / float(min(len(words), len(other))) >= 0.6:
+                self.lessons[i] = {"turn": turn, "first": l.get("first", l["turn"]), "text": t,
+                                   "restated": l.get("restated", 0) + 1}
+                return False
         self.lessons.append({"turn": turn, "text": t})
         del self.lessons[:-MAX_LESSONS]          # the oldest give way
         return True
@@ -96,7 +240,7 @@ class HouseMemory:
         return False
 
     def set_creed(self, turn: int, text: str) -> None:
-        t = " ".join((text or "").split())[:MAX_CREED_LEN]
+        t = " ".join((text or "").replace("*", " ").replace("`", " ").split())[:MAX_CREED_LEN]
         if len(t) >= 12:
             self.creed, self.creed_turn = t, turn
 
@@ -135,15 +279,28 @@ class HouseMemory:
         soldout = sum(1 for x in recent if x["made"] > 0 and x["sold"] >= x["made"] * 0.98)
         if soldout >= 3:
             out.append("In {} of the last {} turns everything you made was sold.".format(soldout, len(recent)))
+        avg_sold = sum(x["sold"] for x in recent) / float(len(recent))
+        stock = r[-1].get("stock", 0.0)
+        if stock >= 5 and avg_sold > 0 and stock / avg_sold >= 1.5:
+            out.append("Unsold in store now: {:.0f} = {:.1f} turns of sales.".format(
+                stock, stock / avg_sold))
+        # Hands that made far less than they have shown they can: short of input or of orders.
+        rates = [x["made"] / x["hands"] for x in r if x["hands"] > 0 and x["made"] > 0]
+        last_row = r[-1]
+        if rates and last_row["hands"] > 0:
+            could = max(rates) * last_row["hands"]
+            if could >= 8 and last_row["made"] < 0.6 * could:
+                out.append("Your {} hands made {:.0f} this turn; at your own best rate they make about {:.0f}.".format(
+                               last_row["hands"], last_row["made"], could))
         starved = [x["turn"] for x in recent if x.get("note")]
         if starved:
-            out.append("On turn(s) {} your hands stood idle for want of inputs ({}): more hands will not help until inputs arrive.".format(
+            out.append("On turn(s) {} your hands stood idle for want of inputs ({}).".format(
                 ", ".join(str(t) for t in starved), recent[-1].get("note") or next(x["note"] for x in recent if x.get("note"))))
         last = r[-1]
         if last["rival"] is not None and last["price"] > 0:
             gap = 100.0 * (last["price"] - last["rival"]) / last["rival"] if last["rival"] else 0.0
             out.append("Your price is {:+.0f}% against your cheapest rival ({:.1f}).".format(gap, last["rival"]))
-        return out[:7]
+        return out[:9]
 
     def chapters(self) -> List[str]:
         """Turns older than the Trend table, one line per block."""
@@ -184,19 +341,19 @@ class HouseMemory:
         r = self.rows[-rows:]
         if not r:
             return []
-        lines = ["turn  price   made   sold  takings  hands    cash    worth  rank  rival  note"]
+        lines = ["turn  price   made   sold  unsold  takings  hands    cash    worth  rank  rival  note"]
         for x in r:
-            lines.append("{:>4}  {:>5.1f}  {:>5.0f}  {:>5.0f}  {:>7.0f}  {:>5}  {:>6.0f}  {:>7,.0f}  {:>4}  {:>5}  {}".format(
-                x["turn"], x["price"], x["made"], x["sold"], x["takings"], x["hands"], x["cash"], x["worth"], x["rank"],
+            lines.append("{:>4}  {:>5.1f}  {:>5.0f}  {:>5.0f}  {:>6.0f}  {:>7.0f}  {:>5}  {:>6.0f}  {:>7,.0f}  {:>4}  {:>5}  {}".format(
+                x["turn"], x["price"], x["made"], x["sold"], x.get("stock", 0.0), x["takings"], x["hands"], x["cash"], x["worth"], x["rank"],
                 "-" if x["rival"] is None else "{:.1f}".format(x["rival"]), x.get("note", "")))
         return lines
 
     def tabs(self, turn: int) -> List[str]:
         """Lines for the prompt, in a fixed order."""
         L: List[str] = []
-        L.append("-- YOUR MEMORY (facts are from the house's books; lessons, plan and creed are your own) --")
+        L.append("-- YOUR MEMORY (facts are from {}; lessons, plan and creed are your own) --".format(self.BOOKS))
         if self.creed:
-            L.append("Creed (yours, turn {}): {}".format(self.creed_turn, self.creed))
+            L.append("Creed (yours, turn {}; a temper, not an order -- it binds you to nothing): {}".format(self.creed_turn, self.creed))
         rec = self.record()
         if rec:
             L.append("Record:")
@@ -207,12 +364,20 @@ class HouseMemory:
             L.extend("  " + x for x in ch)
         tt = self.trend_table()
         if tt:
-            L.append("Trend (your good: {}):".format(self.rows[-1].get("good") or "?"))
+            L.append(self.TREND_TITLE.format(self.rows[-1].get("good") or "?"))
             L.extend("  " + x for x in tt)
         fnd = self.findings()
         if fnd:
             L.append("What the numbers show:")
             L.extend("  - " + x for x in fnd)
+        rv = self.rivals_tab()
+        if rv:
+            L.append("Your rivals (from what they have posted in the plaza):")
+            L.extend("  " + x for x in rv)
+        ex = self.expectations_tab()
+        if ex:
+            L.extend(ex[:1])
+            L.extend("  " + x for x in ex[1:])
         if self.orders:
             L.append("Your last orders:")
             for o in self.orders[-ORDERS_SHOWN:]:
@@ -229,22 +394,36 @@ class HouseMemory:
 
     # ------------------------------------------------------------ reflection
     def reflection_prompt(self, turn: int, persona: str, lang: str) -> str:
-        L = ["You are the head of the trading house {} in Cartagena de Indias, c. 1600.".format(self.name),
+        L = [self.HEAD.format(self.name),
              "Character: {}".format(persona),
              "Step back from the daily orders. Below are the facts of your time at the helm.", ""]
         L.extend(self.record()); L.append("")
         L.extend(self.chapters())
         L.append("Trend:"); L.extend(self.trend_table(20)); L.append("")
         L.append("What the numbers show:"); L.extend("- " + x for x in self.findings()); L.append("")
+        rv = self.rivals_tab()
+        if rv:
+            L.append("Your rivals:"); L.extend("- " + x for x in rv); L.append("")
+        ex = self.expectations_tab()
+        if ex:
+            L.extend(ex); L.append("")
         if self.lessons:
             L.append("Lessons you hold now:")
             L.extend("{}. {}".format(i + 1, l["text"]) for i, l in enumerate(self.lessons))
             L.append("")
+        es = lang.lower().startswith("span")
+        when, do, because = ("CUANDO", "HACER", "PORQUE") if es else ("WHEN", "DO", "BECAUSE")
         L += ["Answer with these lines only, in {}:".format(lang),
-              "LESSON: WHEN <situation> DO <action> BECAUSE <what the numbers above showed>   (0 to 2 such lines;",
-              "        only lessons the figures support; name prices, head counts or takings)",
+              "LESSON: {} <situation> {} <action> {} <what the numbers above showed>   (0 to 2 such lines;".format(when, do, because),
+              "        only what the figures above support: name the turns and the figures that show it. State a",
+              "        general rule with a threshold taken from your own Trend table, not one turn's exact numbers.",
+              "        If the figures show nothing new, write no lesson. Do not restate one you hold. It may be a warning.)",
               "DROP: <number of a lesson above that has proved wrong>   (optional)",
-              "CREED: <at most two sentences, first person: how you mean to run this house from here>"]
+              "        Each lesson at most 40 words.",
+              "CREED: <one or two sentences, first person, at most 35 words: the kind of man of affairs you are --",
+              "        what you value, what you will not do. A temper, not a rule: NO prices, quantities, thresholds",
+              "        or 'from now on I will keep X at Y'. Figures belong in lessons and in the plan, which change.>",
+              ] + self.REGISTER
         return "\n".join(L)
 
     def apply_reflection(self, turn: int, raw: str) -> Dict[str, Any]:
@@ -274,13 +453,130 @@ class HouseMemory:
         r = self.rows
         cuts = [f for f in self.findings() if f.startswith("Price cuts")]
         if cuts and "rose after 0" in cuts[0]:
-            out.append("LESSON: WHEN stock piles up DO make less rather than cut the price BECAUSE no price cut so far raised takings")
+            out.append("LESSON: CUANDO se acumulen existencias HACER menos piezas antes que bajar el precio PORQUE ninguna rebaja ha subido hasta ahora lo cobrado")
         if r and len(r) >= 5 and all(x["made"] > 0 and x["sold"] >= x["made"] * 0.98 for x in r[-5:]):
-            out.append("LESSON: WHEN everything sells five turns running DO hire or raise the price BECAUSE buyers wanted more than was made")
-        out.append("CREED: Llevo esta casa por lo que dicen los libros, no por lo que dice la plaza.")
+            out.append("LESSON: CUANDO todo lo hecho se venda cinco vueltas seguidas HACER más oficiales o subir el precio PORQUE los compradores pedían más de lo fabricado")
+        out.append("CREED: Llevo esta casa por lo que dicen los libros de cuentas, no por lo que se murmura en la plaza.")
         return "\n".join(out)
 
     def to_dict(self) -> dict:
         return {"name": self.name, "rows": self.rows, "orders": self.orders, "plan": self.plan,
                 "plans_made": self.plans_made, "lessons": self.lessons, "creed": self.creed,
+                "expectations": self.expectations,
                 "reflections": self.reflections}
+
+
+class OfficeMemory(HouseMemory):
+    """Memory of an office-holder (the Governor). Same tabs, same owners, same caps as a
+    house: only the facts differ -- the city's books instead of a counting-house's."""
+    BOOKS = "the books of the Real Hacienda"
+    TREND_TITLE = "Trend (the city and the treasury):"
+    HEAD = "You are {}, Governor of Cartagena de Indias for the Crown, c. 1600."
+    REGISTER = ["Write as a Crown officer in a Spanish port of the Indies, c. 1600: sober and exact, in rates,",
+                "pesos and head counts. Your lessons are about governing -- the alcabala, the situado, what you",
+                "spend and on what, the treasury, the city's contentment -- never about running a workshop.",
+                "No prayers, oaths or talk of glory. Say pesos, never PoE; vuelta, never turno."]
+
+    def observe_office(self, turn: int, tax: float, revenue: float, customs: float, spend: float,
+                       treasury: float, happiness: float, population: int, idle: int, bankrupt: int,
+                       petitions: int) -> None:
+        if self.rows and self.rows[-1]["turn"] == turn:
+            return
+        self.rows.append({"turn": turn, "good": None, "tax": round(tax, 4), "revenue": round(revenue, 1),
+                          "customs": round(customs, 1), "spend": round(spend, 1), "treasury": round(treasury, 1),
+                          "happy": round(happiness, 3), "pop": population, "idle": idle, "bankrupt": bankrupt,
+                          "petitions": petitions})
+
+    def close_last_order(self) -> None:
+        if not self.orders or self.orders[-1]["outcome"] or len(self.rows) < 2:
+            return
+        a, b = self.rows[-2], self.rows[-1]
+        self.orders[-1]["outcome"] = "then: tax takings {:.0f} (before {:.0f}), treasury {:+.0f}, contentment {:.2f} -> {:.2f}".format(
+            b["revenue"], a["revenue"], b["treasury"] - a["treasury"], a["happy"], b["happy"])
+
+    def wake_reasons(self, turn: int, every: int = 3) -> List[str]:
+        if not self.orders:
+            return ["you have given no order yet"]
+        last, r = self.orders[-1], self.rows
+        since = turn - last["turn"]
+        why: List[str] = []
+        if since >= max(1, every):
+            why.append("{} turns since your last order".format(since))
+        if since >= 1 and not last["applied"]:
+            why.append("your last order was refused")
+        if len(r) >= 2 and since >= 1:
+            now, prev = r[-1], r[-2]
+            if now["petitions"] > prev["petitions"]:
+                why.append("a new petition has reached you")
+            if prev["treasury"] > 0 and now["treasury"] < 0.8 * prev["treasury"]:
+                why.append("the treasury fell {:.0f} PoE in one turn".format(prev["treasury"] - now["treasury"]))
+            if now["bankrupt"] > prev["bankrupt"]:
+                why.append("a house has failed")
+            if now["happy"] < 0.40 <= prev["happy"]:
+                why.append("the city has turned angry")
+        return why
+
+    def findings(self) -> List[str]:
+        r, out = self.rows, []
+        if len(r) < 3:
+            return out
+        moves = [(a, b) for a, b in zip(r, r[1:]) if abs(b["tax"] - a["tax"]) > 1e-4]
+        cuts = [(a, b) for a, b in moves if b["tax"] < a["tax"]]
+        rises = [(a, b) for a, b in moves if b["tax"] > a["tax"]]
+        def after(pairs, up):
+            n = 0
+            for a, b in pairs:
+                later = next((x for x in r if x["turn"] == b["turn"] + 2), None)
+                n += bool(later and ((later["revenue"] > a["revenue"]) == up))
+            return n
+        if cuts:
+            out.append("Tax cuts so far: {}. Tax takings were higher two turns later after {} of them.".format(len(cuts), after(cuts, True)))
+        if rises:
+            out.append("Tax rises so far: {}. Tax takings were higher two turns later after {} of them.".format(len(rises), after(rises, True)))
+        recent = r[-5:]
+        inc = sum(x["revenue"] + x["customs"] for x in recent) / len(recent)
+        out.append("Last {} turns, per turn: alcabala {:.0f}, customs {:.0f}, spent {:.0f}.".format(
+            len(recent), sum(x["revenue"] for x in recent) / len(recent), sum(x["customs"] for x in recent) / len(recent),
+            sum(x["spend"] for x in recent) / len(recent)))
+        out.append("Treasury {:+.0f} PoE over the last {} turns. Contentment {:.2f} -> {:.2f}. Idle workers {} -> {}.".format(
+            r[-1]["treasury"] - recent[0]["treasury"], len(recent), recent[0]["happy"], r[-1]["happy"], recent[0]["idle"], r[-1]["idle"]))
+        return out
+
+    def chapters(self) -> List[str]:
+        old, lines = self.rows[:-TREND_ROWS], []
+        for i in range(0, len(old), CHAPTER_SIZE):
+            blk = old[i:i + CHAPTER_SIZE]
+            a, b = blk[0], blk[-1]
+            lines.append("Turns {}-{}: tax {:.1%} -> {:.1%}, treasury {:,.0f} -> {:,.0f}, contentment {:.2f} -> {:.2f}, failed houses {} -> {}.".format(
+                a["turn"], b["turn"], a["tax"], b["tax"], a["treasury"], b["treasury"], a["happy"], b["happy"], a["bankrupt"], b["bankrupt"]))
+        return lines[-MAX_CHAPTERS:]
+
+    def record(self) -> List[str]:
+        r = self.rows
+        if not r:
+            return []
+        acts = [o["action"].split()[0].upper() for o in self.orders if o["applied"]]
+        return ["{} turns in office. Treasury {:,.0f} -> {:,.0f} PoE. Population {:,} -> {:,}. Failed houses {} -> {}.".format(
+                    len(r), r[0]["treasury"], r[-1]["treasury"], r[0]["pop"], r[-1]["pop"], r[0]["bankrupt"], r[-1]["bankrupt"]),
+                "How you have governed: {} tax orders, {} tariff orders, {} spending orders, {} petitions denied, {} turns left alone; {} plans made.".format(
+                    acts.count("TAX"), acts.count("TARIFF"), acts.count("SPEND"), acts.count("DENY"), acts.count("HOLD"), self.plans_made)]
+
+    def trend_table(self, rows: int = TREND_ROWS) -> List[str]:
+        r = self.rows[-rows:]
+        if not r:
+            return []
+        lines = ["turn    tax  alcabala  customs  spent  treasury  content  people   idle  failed  petitions"]
+        for x in r:
+            lines.append("{:>4}  {:>5.1%}  {:>8.0f}  {:>7.0f}  {:>5.0f}  {:>8,.0f}  {:>7.2f}  {:>6,}  {:>5,}  {:>6}  {:>9}".format(
+                x["turn"], x["tax"], x["revenue"], x["customs"], x["spend"], x["treasury"], x["happy"], x["pop"], x["idle"],
+                x["bankrupt"], x["petitions"]))
+        return lines
+
+    def rivals_tab(self, limit: int = 3) -> List[str]:
+        return []
+
+    def record_expectation(self, turn: int, text: str) -> None:
+        return None
+
+    def offline_reflection(self, turn: int) -> str:
+        return "CREED: Gobierno por las cuentas de la Real Hacienda y el sosiego de la ciudad, no por el ruego del último que llega."

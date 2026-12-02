@@ -208,6 +208,15 @@ class Town:
         """Total gold available across all strata for consumer spending this turn."""
         return max(0.0, sum(self.strata_gold.values()))
 
+    def crown_pay(self) -> Dict[str, float]:
+        """What the Crown sends this turn for the plaza, by who is finally paid from it."""
+        scale = 1.0
+        if config.CROWN_ENDOWMENT_SCALES_DOWN:
+            scale = min(1.0, self.population / max(1, config.DEMAND_SCALE_POP))
+        return {"poor": config.CROWN_ENDOWMENT_POOR * scale,
+                "middle": config.CROWN_ENDOWMENT_MIDDLE * scale,
+                "high": config.CROWN_ENDOWMENT_HIGH * scale}
+
     def allocate_strata_income(
         self,
         wages_paid:     float = 0.0,
@@ -268,13 +277,12 @@ class Town:
         }
 
         paid = paid or {}
-        _crown = 1.0
-        if config.CROWN_ENDOWMENT_SCALES_DOWN:
-            _crown = min(1.0, self.population / max(1, config.DEMAND_SCALE_POP))
-        _crown_pay = {"poor": config.CROWN_ENDOWMENT_POOR * _crown,
-                      "middle": config.CROWN_ENDOWMENT_MIDDLE * _crown,
-                      "high": config.CROWN_ENDOWMENT_HIGH * _crown}
-        ledger.outside(ledger.CORONA, sum(_crown_pay.values()), "crown endowment")
+        if config.SITUADO_VIA_TREASURY:
+            # The Governor has already paid it out of the treasury; it arrives inside `paid`.
+            _crown_pay = {"poor": 0.0, "middle": 0.0, "high": 0.0}
+        else:
+            _crown_pay = self.crown_pay()
+            ledger.outside(ledger.CORONA, sum(_crown_pay.values()), "crown endowment")
         poor_income   = paid.get("poor", 0.0)   + _crown_pay["poor"] + subsistence_poe
         middle_income = paid.get("middle", 0.0) + _crown_pay["middle"]
         high_income   = paid.get("high", 0.0)   + _crown_pay["high"]

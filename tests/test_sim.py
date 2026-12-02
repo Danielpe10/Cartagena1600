@@ -1,6 +1,7 @@
 """Safety net for the simulation (Workstream A, Phase 1). Run:  python -m pytest tests -q"""
-import os, sys
+import os, sys, re
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import config
 import pytest
 from engine import SimEngine
 
@@ -173,12 +174,26 @@ def test_model_budget_stops_calls():
         c.PROVIDER_CALLS.pop("fake", None)
 
 
-def _memory_after(turns):
+def _scripted(prompt, model):
+    """A stand-in model: hires on its first turns, then holds; writes a lesson in reflection."""
+    if "Answer with these lines only" in prompt:
+        return "LESSON: WHEN stock piles past two turns of sales DO make less BECAUSE the books showed it\nCREED: Libros antes que plaza."
+    import re as _re
+    names = _re.search(r"Answer now, for: (.*)", prompt).group(1).split(", ")
+    turn = int(_re.search(r"CITY STATE -- TURN (\d+)", prompt).group(1))
+    act = "HIRE 3" if turn <= 4 else "HOLD"
+    return "\n".join("### %s\nPLAN: %s\nAVOID: x\nACTION: %s\nEXPECT: HOLD nothing forces its hand\nMOOD: calculador\nVOICE: voz %d"
+                     % (n, "Crecer UNTIL caiga la venta" if turn == 1 else "KEEP", act, turn) for n in names)
+
+
+def _memory_after(turns, every=1):
     c = _brain()
     import agent_actions
     e = SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")
     agent_actions.PERSISTENT_HOUSES = {"Casa Aguirre"}
-    brain = c.Cerebro(provider="offline", background=False, cast=["Casa Aguirre"], governor_every=0)
+    c.PROVIDER_CALLS["script"] = _scripted
+    brain = c.Cerebro(provider="script", background=False, cast=["Casa Aguirre"], governor_every=0)
+    brain.decide_every = every
     brain.on_action = lambda n, a, t: agent_actions.apply(e, n, a, e.turn, c.GOOD_ES)
     prompts = []
     for _ in range(turns):
@@ -201,6 +216,7 @@ def test_house_memory_tabs_reach_the_prompt():
                 "Your last orders:", "Lessons you have drawn:", "Your plan"):
         assert tab in p, tab
     assert brain.status()["reflections"] == 2            # turns 10 and 20
+    assert m.plan["set"] == 1 and m.plan["kept"] == 21     # one plan, kept
     assert all(o["outcome"] for o in m.orders[:-1])       # every order but the newest has its result
 
 
@@ -220,10 +236,548 @@ def test_agent_cannot_rewrite_facts_and_opinion_tabs_are_capped():
     got = m.apply_reflection(7, "LESSON: WHEN x DO y BECAUSE z happened in the books\n" * 5
                                 + "CREED: " + "a" * 900 + "\nRecord: worth 999999\nTrend: turn 1 price 0")
     assert m.rows == rows                                   # facts untouched by anything the model wrote
-    assert len(got["lessons_added"]) <= 2 and len(m.creed) <= 220
-    for i in range(20):
-        m.add_lesson(8 + i, "WHEN case %d DO something BECAUSE the books said so" % i)
-    assert len(m.lessons) == 6
+    assert len(got["lessons_added"]) <= 2 and len(m.creed) <= 260
+    topics = ['cloth runs short', 'rivals undercut heavily', 'takings fall twice', 'stock piles unsold', 'workers stand idle', 'taxes double suddenly', 'pirates raid harbour', 'prices spike upward', 'bread grows scarce', 'fever strikes town']
+    for i, topic in enumerate(topics):
+        assert m.add_lesson(8 + i, "WHEN %s DO answer number%d BECAUSE ledger%d proved it" % (topic, i, i))
+    assert len(m.lessons) == 6                                # capped; the oldest give way
+    before = len(m.lessons)
+    assert not m.add_lesson(40, m.lessons[-1]["text"] + " and more") and len(m.lessons) == before   # a restatement replaces
     assert m.set_plan(8, "Grow to 20 hands UNTIL takings fall") == "new"
     assert m.set_plan(9, "KEEP") == "kept" and m.plan["set"] == 8 and m.plan["kept"] == 1
     assert any("Price cuts so far" in f for f in m.findings())
+
+
+def test_bold_markers_from_the_model_do_not_break_orders_or_plans():
+    c = _brain()
+    import agent_actions
+    got = c.parse_output("**### Casa Aguirre**\n**PLAN:** KEEP\n**AVOID:** x\n**ACTION:** HOLD\n"
+                         "**MOOD:** triunfante\n**VOICE:** Hola", ["Casa Aguirre"])["Casa Aguirre"]
+    assert got["plan"] == "KEEP" and got["action"] == "HOLD"
+    assert agent_actions.parse_action("** HOLD") == {"verb": "HOLD"}
+    assert agent_actions.parse_action("**HIRE 3**") == {"verb": "HIRE", "n": 3}
+    m = c.HouseMemory("X")
+    m.set_plan(1, "Grow UNTIL takings fall")
+    assert m.set_plan(2, "** KEEP") == "kept" and m.plan["text"].startswith("Grow")
+
+
+def _sim_1600():
+    import importlib, agent_actions
+    importlib.reload(agent_actions)
+    agent_actions.DECISIONS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "logs", "_test_decisions.jsonl")
+    e = SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")
+    for _ in range(3):
+        e.run_turn()
+    return e, agent_actions
+
+
+def test_buy_order_passes_the_gates_and_brings_in_inputs():
+    c = _brain()
+    e, aa = _sim_1600()
+    house = next(a for a in e.agents if a.name == "Casa Aguirre")
+    ok, msg = aa.apply(e, "Casa Aguirre", "BUY tela 30 max 40", e.turn, c.GOOD_ES)       # Spanish alias
+    assert ok and aa.last_decision["gate"] == "passed" and aa.last_decision["order"]["good"] == "cloth"
+    ws = house.buildings[0]
+    assert ws.player_input_orders["cloth"]["stock"] == 30 and ws.desired_purchase("cloth") == max(0, 30 - house.inventory.get("cloth", 0))
+    for _ in range(3):
+        e.run_turn()
+    assert house.inventory.get("cloth", 0) > 10                    # the stock arrived
+    assert e.log[-1]["flows"]["unexplained"] == 0 or abs(e.log[-1]["flows"]["unexplained"]) < 1
+
+
+def test_buy_order_is_refused_or_cut_by_the_right_gate():
+    c = _brain()
+    e, aa = _sim_1600()
+    assert aa.apply(e, "Casa Aguirre", "BUY", e.turn, c.GOOD_ES)[0] is False and aa.last_decision["gate"] == "shape"
+    assert aa.apply(e, "Casa Aguirre", "BUY grain 10", e.turn, c.GOOD_ES)[0] is False and aa.last_decision["gate"] == "standing"
+    farm = next(a.name for a in e.agents if a.buildings and a.buildings[0].building_type == "farm")
+    assert aa.apply(e, farm, "BUY cloth 10", e.turn, c.GOOD_ES)[0] is False and aa.last_decision["gate"] == "standing"
+    ok, msg = aa.apply(e, "Casa Aguirre", "BUY cloth 100000", e.turn, c.GOOD_ES)       # rate: cut, not refused
+    assert ok and "recortado" in msg and aa.last_decision["order"]["stock"] < 100000
+    house = next(a for a in e.agents if a.name == "Casa Aguirre")
+    house.gold = 0.5
+    assert aa.apply(e, "Casa Aguirre", "BUY cloth 500", e.turn, c.GOOD_ES)[0] is False and aa.last_decision["gate"] == "means"
+    house.gold = 1500.0
+    ok, _ = aa.apply(e, "Casa Aguirre", "BUY cloth auto", e.turn, c.GOOD_ES)
+    assert ok and "cloth" not in house.buildings[0].player_input_orders
+
+
+def test_a_lapsed_buy_order_hands_buying_back_to_the_house_rule():
+    c = _brain()
+    e, aa = _sim_1600()
+    house = next(a for a in e.agents if a.name == "Casa Aguirre")
+    aa.apply(e, "Casa Aguirre", "BUY cloth 20", e.turn, c.GOOD_ES)                     # not a cast house: lapses
+    for _ in range(4):
+        e.run_turn(); aa.expire(e, e.turn)
+    assert "cloth" not in house.buildings[0].player_input_orders
+
+
+def test_prompt_offers_exactly_the_verbs_in_the_table():
+    c = _brain()
+    import agent_actions
+    assert set(__import__("re").findall(r"\b([A-Z]{3,8})\b", c.action_grammar())) == set(agent_actions.VERBS)
+    _, prompts = _memory_after(4)
+    assert "STOCK <input good>" in prompts[-1] and "Input:      cloth" in prompts[-1]
+    assert agent_actions.parse_action("BUY cloth 12 max 14") == {"verb": "STOCK", "good": "cloth", "stock": 12.0, "max_price": 14.0}
+
+
+def test_a_stock_level_below_one_turn_of_use_is_flagged():
+    c = _brain()
+    e, aa = _sim_1600()
+    house = next(a for a in e.agents if a.name == "Casa Aguirre")
+    house.buildings[0].workers = 30
+    ok, msg = aa.apply(e, "Casa Aguirre", "STOCK cloth 4", e.turn, c.GOOD_ES)
+    assert ok and "AVISO" in msg
+    m = c.HouseMemory("X")
+    for t in range(1, 6):
+        m.observe(t, "clothing", 25.0, 40 if t < 5 else 10, 10, 250.0, 40, 1000, 1500, 4, 20.0)
+    f = [x for x in m.findings() if "at your own best rate" in x]
+    assert f and "check" not in f[0] and "STOCK" not in f[0]          # the fact, without advice
+
+
+def test_when_the_model_is_silent_a_cast_house_holds_its_orders():
+    c = _brain()
+    import agent_actions
+    def boom(prompt, model):
+        raise RuntimeError("timed out")
+    c.PROVIDER_CALLS["fake"] = boom
+    try:
+        e = SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")
+        agent_actions.PERSISTENT_HOUSES = {"Casa Aguirre"}
+        brain = c.Cerebro(provider="fake", background=False, cast=["Casa Aguirre"], governor_every=0)
+        brain.on_action = lambda n, a, t: agent_actions.apply(e, n, a, e.turn, c.GOOD_ES)
+        for _ in range(5):
+            brain.submit(e.run_turn())
+        assert {t["action"] for t in brain.thoughts_since(0)} == {"HOLD"}
+        assert not brain.mem["Casa Aguirre"].orders        # a missed call is not an order: asked again next turn
+        assert brain.status()["cast_turns_missed"] == 5 and brain.status()["plans_new"] == 0
+    finally:
+        c.PROVIDER_CALLS.pop("fake", None); agent_actions.PERSISTENT_HOUSES = set()
+
+
+def test_cast_house_is_asked_on_a_cadence_and_when_something_changes():
+    brain, _ = _memory_after(15, every=3)
+    st = brain.status()
+    asked = [o["turn"] for o in brain.mem["Casa Aguirre"].orders]
+    assert asked[0] == 1 and st["cast_turns_rested"] >= 5 and len(asked) + st["cast_turns_rested"] == 15
+    assert all(b - a <= 3 for a, b in zip(asked, asked[1:]))           # never left longer than the cadence
+    c = _brain()
+    m = c.HouseMemory("X")
+    for t in range(1, 6):
+        m.observe(t, "clothing", 25.0, 20, 20 if t < 5 else 6, 500.0, 20, 1000 + 50 * t, 1500, 4, 20.0, "", 5)
+    m.record_order(4, "HOLD", True, "")
+    assert any("sales fell" in w for w in m.wake_reasons(5, every=3))    # woken early by a drop in sales
+    m2 = c.HouseMemory("Y")
+    for t in range(1, 6):
+        m2.observe(t, "clothing", 25.0, 20, 20, 500.0, 20, 1000 + 50 * t, 1500, 4, 20.0, "", 5)
+    m2.record_order(4, "HOLD", True, "")
+    assert m2.wake_reasons(5, every=3) == []
+
+
+def test_two_cast_houses_get_separate_calls_and_never_see_each_others_books():
+    c = _brain()
+    import agent_actions
+    seen = []
+    def spy(prompt, model):
+        seen.append(prompt)
+        return _scripted(prompt, model)
+    c.PROVIDER_CALLS["spy"] = spy
+    try:
+        e = SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")
+        cast = ["Casa Aguirre", "Compañía de Algodón"]
+        agent_actions.PERSISTENT_HOUSES = set(cast)
+        brain = c.Cerebro(provider="spy", background=False, cast=cast, governor_every=0)
+        brain.decide_every = 1
+        brain.on_action = lambda n, a, t: agent_actions.apply(e, n, a, e.turn, c.GOOD_ES)
+        for _ in range(4):
+            brain.submit(e.run_turn())
+        assert len(seen) == 8                                             # one call per house per turn
+        for p in seen:
+            me = "Casa Aguirre" if "Answer now, for: Casa Aguirre" in p else "Compañía de Algodón"
+            other = [n for n in cast if n != me][0]
+            assert "### " + other not in p                               # no rival block
+            assert p.count("-- YOUR MEMORY") == 1
+        assert brain.mem["Compañía de Algodón"].rows[-1]["good"] == "clothing"   # main good of an integrated house
+    finally:
+        c.PROVIDER_CALLS.pop("spy", None); agent_actions.PERSISTENT_HOUSES = set()
+
+
+def test_rivals_tab_and_forecasts_are_built_from_posted_prices():
+    c = _brain()
+    m = c.HouseMemory("Aguirre")
+    mine  = [30, 30, 25, 25, 25, 20, 20, 20, 20, 20]          # this house cuts on turns 3 and 6
+    theirs = [30, 30, 30, 26, 26, 26, 21, 21, 21, 21]         # the rival answers one turn later, both times
+    for t, (p, r) in enumerate(zip(mine, theirs), start=1):
+        m.observe(t, "clothing", p, 10, 10, p * 10.0, 5, 1000 + 10 * t, 1500, 4, r, "", 0, {"Compañía": r})
+        m.score_expectations()
+        if t == 2:
+            m.record_expectation(t, "CUT they follow every move")       # right: 30 -> 26 by turn 5
+        if t == 7:
+            m.record_expectation(t, "**RAISE** to recover margin")      # wrong: it held at 21
+    tab = " ".join(m.rivals_tab())
+    assert "Compañía: asks 21.0 now" in tab and "after your 2 cuts it cut within 2 turns 2 times" in tab.lower()
+    done = [e for e in m.expectations if e["right"] is not None]
+    assert [e["right"] for e in done] == [True, False] and done[1]["did"] == "HOLD"
+    assert m.expectations_tab()[0] == "Your forecasts of rivals: right 1 of 2."
+    assert "Your rivals" in "\n".join(m.tabs(10))
+
+
+def test_rivals_see_each_others_ordered_price_and_are_asked_to_forecast():
+    c = _brain()
+    import agent_actions
+    seen = []
+    def spy(prompt, model):
+        seen.append(prompt)
+        return _scripted(prompt, model)
+    c.PROVIDER_CALLS["spy"] = spy
+    try:
+        e = SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")
+        cast = ["Casa Aguirre", "Compañía de Algodón"]
+        agent_actions.PERSISTENT_HOUSES = set(cast)
+        brain = c.Cerebro(provider="spy", background=False, cast=cast, governor_every=0)
+        brain.decide_every = 1
+        brain.on_action = lambda n, a, t: agent_actions.apply(e, n, a, e.turn, c.GOOD_ES)
+        for _ in range(6):
+            brain.submit(e.run_turn())
+        assert "EXPECT: [exactly one of CUT, HOLD or RAISE" in seen[-1] and "Your rivals (from what they have posted" in seen[-1]
+        m = brain.mem["Casa Aguirre"]
+        assert "Compañía de Algodón" in m.rows[-1]["rivals"]
+        assert any(x["right"] is not None for x in m.expectations)          # forecasts get scored
+        assert all("expect" in t for t in brain.thoughts_since(0))
+    finally:
+        c.PROVIDER_CALLS.pop("spy", None); agent_actions.PERSISTENT_HOUSES = set()
+
+
+def _clothing_sim():
+    import agent_actions
+    e = SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")
+    for _ in range(4):
+        e.run_turn()
+    return e, agent_actions, "Casa Aguirre", "Compañía de Algodón"
+
+
+def test_gremio_forms_holds_the_floor_and_shares_the_market():
+    e, aa, a, b = _clothing_sim()
+    assert aa.apply(e, "Molino del Río", "GREMIO clothing 24", e.turn)[0] is False      # standing: not a maker
+    assert aa.apply(e, a, "JOIN clothing", e.turn)[0] is False                           # nothing proposed yet
+    assert aa.apply(e, a, "GREMIO clothing 24", e.turn)[0]
+    assert aa.apply(e, a, "JOIN clothing", e.turn)[0] is False                           # cannot accept one's own
+    assert aa.apply(e, b, "JOIN ropa", e.turn, {"clothing": "ropa"})[0]
+    assert e.gremios.gremios["clothing"].members == [a, b]
+    for _ in range(6):
+        log = e.run_turn()
+        sold = {}
+        for tr in log["trades"]:
+            if tr["resource"] == "clothing" and tr["buyer"] == "TOWN" and tr["seller"] in (a, b):
+                assert tr["price"] >= 24 * 0.995                                         # the floor holds
+                sold[tr["seller"]] = sold.get(tr["seller"], 0.0) + tr["qty"]
+        assert abs(log["flows"]["unexplained"]) < 1.0
+    assert len(sold) == 2 and min(sold.values()) > 0.3 * max(sold.values())              # both sell: shared, not cheapest-first
+    assert log["gremios"]["gremios"]["clothing"]["floor"] == 24.0
+    assert aa.apply(e, b, "LEAVE clothing", e.turn)[0] and "clothing" not in e.gremios.gremios
+
+
+def test_gremio_breach_is_fined_then_expelled_and_money_is_conserved():
+    e, aa, a, b = _clothing_sim()
+    aa.PERSISTENT_HOUSES = {a, b}
+    try:
+        aa.apply(e, a, "GREMIO clothing 24", e.turn)
+        aa.apply(e, b, "JOIN clothing", e.turn)
+        ok, msg = aa.apply(e, b, "PRICE clothing -20%", e.turn)
+        assert ok and "infracción" in msg
+        treasury_events = []
+        for _ in range(8):
+            log = e.run_turn()
+            treasury_events += [x for x in log["gremios"]["events"] if x["kind"] in ("breach", "expelled", "dissolved")]
+            assert abs(log["flows"]["unexplained"]) < 1.0
+        kinds = [x["kind"] for x in treasury_events]
+        assert kinds.count("breach") == config.GREMIO_MAX_BREACHES and "expelled" in kinds and "dissolved" in kinds
+        assert aa.apply(e, a, "GREMIO clothing 24", e.turn)[0]
+        assert aa.apply(e, b, "JOIN clothing", e.turn)[0] is False                       # barred
+    finally:
+        aa.PERSISTENT_HOUSES = set()
+
+
+def test_brain_shows_the_gremio_tab_and_wakes_on_a_proposal():
+    c = _brain()
+    import agent_actions
+    seen = {}
+    def spy(prompt, model):
+        name = re.search(r"Answer now, for: (.*)", prompt).group(1).strip()
+        seen.setdefault(name, []).append(prompt)
+        act = "GREMIO clothing 24" if name == "Casa Aguirre" and len(seen[name]) == 2 else "HOLD"
+        return "### %s\nPLAN: KEEP\nAVOID: x\nACTION: %s\nEXPECT: HOLD\nMOOD: calculador\nVOICE: v" % (name, act)
+    c.PROVIDER_CALLS["spy"] = spy
+    try:
+        e = SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")
+        cast = ["Casa Aguirre", "Compañía de Algodón"]
+        agent_actions.PERSISTENT_HOUSES = set(cast)
+        brain = c.Cerebro(provider="spy", background=False, cast=cast, governor_every=0)
+        brain.decide_every = 50                                   # only events wake a house after its first order
+        brain.on_action = lambda n, a, t: agent_actions.apply(e, n, a, e.turn, c.GOOD_ES)
+        brain.mem_every = None
+        for _ in range(2):
+            brain.submit(e.run_turn())
+        brain.decide_every = 1
+        brain.submit(e.run_turn())                                # Aguirre's second call: proposes
+        brain.decide_every = 50
+        brain.submit(e.run_turn())                                # Algodón is woken by the proposal alone
+        last = seen["Compañía de Algodón"][-1]
+        assert "Casa Aguirre proposes a gremio with floor 24.00" in last and "because:" in last and "gremio of clothing" in last
+        assert "GREMIO <good> <floor price>" in last and "Any maker may propose one" in seen["Casa Aguirre"][0]
+    finally:
+        c.PROVIDER_CALLS.pop("spy", None); agent_actions.PERSISTENT_HOUSES = set()
+
+
+def test_governor_orders_and_petitions_pass_the_same_gates():
+    e, aa, a, b = _clothing_sim()
+    gov = aa.GOVERNOR
+    assert aa.apply(e, a, "TAX 3%", e.turn) == (False, "sólo el Gobernador puede ordenar eso")
+    assert aa.apply(e, gov, "PRICE clothing -10%", e.turn)[0] is False and aa.last_decision["gate"] == "standing"
+    assert aa.apply(e, a, "PETITION TARIFF clothing 60%", e.turn)[0]
+    assert aa.apply(e, a, "PETITION TAX 3%", e.turn)[0] is False and aa.last_decision["gate"] == "rate"
+    assert aa.apply(e, b, "PETITION TAX 2%", e.turn)[0]
+    ok, msg = aa.apply(e, gov, "TARIFF clothing 60%", e.turn)                 # 25% -> 40%: one step
+    assert ok and e.directives.trade_policy.import_tariff("clothing") == 0.40 and "granted in part" in msg
+    assert aa.last_decision["house"] == gov and aa.last_decision["passed"]    # same decision record
+    assert aa.apply(e, gov, "DENY " + b, e.turn)[0] and not e.petitions.open
+    before = e.governor.tax_rate
+    assert aa.apply(e, gov, "TAX 9%", e.turn)[0] and abs(e.directives.tax_rate_override - (before + 0.01)) < 1e-9
+    e.governor.treasury = 500.0
+    assert aa.apply(e, gov, "SPEND guardias 45", e.turn)[0]
+    assert aa.apply(e, gov, "SPEND patrullas 900", e.turn)[0] and e.directives.spending_orders["patrols"] == 120.0   # rate
+    e.governor.treasury = 100.0
+    assert aa.apply(e, gov, "SPEND escolta 100", e.turn)[0] is False and aa.last_decision["gate"] == "means"
+    assert aa.apply(e, gov, "SPEND patrullas auto", e.turn)[0] and "patrols" not in e.directives.spending_orders
+    e.governor.treasury = 5000.0
+    assert aa.apply(e, gov, "SPEND guarnición 300", e.turn)[0]
+    log = e.run_turn(); log = e.run_turn()
+    assert log["governor"]["situado_received"] == 600.0 and log["governor"]["garrison_spend"] == 300.0
+    assert log["flows"]["outside"]["CORONA:situado"] == 600.0
+    assert abs(log["governor"]["tax_rate"] - (before + 0.01)) < 1e-9 and log["governor"]["guards_spend"] == 45.0
+    assert [p["outcome"] for p in log["petitions"]["closed"]] == ["granted in part", "denied"]
+    assert abs(log["flows"]["unexplained"]) < 1.0
+    assert aa.apply(e, gov, "TAX auto", e.turn)[0] and e.directives.tax_rate_override is None
+
+
+def test_governor_in_the_cast_is_briefed_asked_and_remembered_like_a_house():
+    c = _brain()
+    import agent_actions
+    seen = {}
+    def spy(prompt, model):
+        name = re.search(r"Answer now, for: (.*)", prompt).group(1).strip()
+        seen.setdefault(name, []).append(prompt)
+        act = "HOLD"
+        if name == "Casa Aguirre" and len(seen[name]) == 1:
+            act = "PETITION TAX 3%"
+        if name == c.GOVERNOR and "Casa Aguirre (house" in prompt:
+            act = "TAX 3%"
+        return "### %s\nPLAN: Sostener la caja HASTA QUE baje de 200 pesos\nAVOID: x\nACTION: %s\nEXPECT: HOLD\nMOOD: calculador\nVOICE: v" % (name, act)
+    c.PROVIDER_CALLS["spy"] = spy
+    try:
+        assert c.GOVERNOR == agent_actions.GOVERNOR
+        e = SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")
+        cast = ["Casa Aguirre", c.GOVERNOR]
+        agent_actions.PERSISTENT_HOUSES = set(cast)
+        brain = c.Cerebro(provider="spy", background=False, cast=cast, governor_every=0)
+        brain.decide_every = 50
+        brain.on_action = lambda n, a, t: agent_actions.apply(e, n, a, e.turn, c.GOOD_ES)
+        for _ in range(4):
+            brain.submit(e.run_turn())
+        g = seen[c.GOVERNOR]
+        assert len(g) == 2 and "a new petition has reached you" in g[1]            # woken by the inbox, not the calendar
+        assert "TAX <rate>% | auto" in g[1] and "SPEND <garrison|guards" in g[1] and "situado" in g[1] and "level of full effect" in g[1] and "PRICE <good>" not in g[1] and "HIRE" not in g[1]
+        assert "PETITION <TAX" in seen["Casa Aguirre"][0] and "TARIFF <good> <rate>%" not in seen["Casa Aguirre"][0].split("ACTION:")[1].split("]")[0]
+        m = brain.mem[c.GOVERNOR]
+        assert m.orders[-1]["action"] == "TAX 3%" and m.orders[-1]["applied"] and m.plan and "books of the Real Hacienda" in g[1]
+        assert e.directives.tax_rate_override == 0.03
+        last = [t for t in brain.thoughts_since(0) if t["name"] == c.GOVERNOR][-1]
+        assert last["action_applied"] and last["expect"] == ""
+    finally:
+        c.PROVIDER_CALLS.pop("spy", None); agent_actions.PERSISTENT_HOUSES = set()
+
+
+def test_the_brain_has_no_path_to_the_simulation_but_on_action():
+    """No drift: a model-driven agent, house or Governor, acts only through agent_actions.apply."""
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    for f in ("cerebro/cerebro_cartagena.py", "cerebro/house_memory.py"):
+        src = open(os.path.join(root, f), encoding="utf-8").read()
+        for needle in ("import engine", "from engine", "SimEngine(", "set_directives", ".tax_rate_override =",
+                       "player_price_targets[", "player_worker_target =", "player_input_orders["):
+            body = src.split("def _main(")[0]                 # the console demo at the bottom builds its own sim
+            assert needle not in body, (f, needle)
+    import agent_actions
+    assert all({"args", "standing", "limit", "es"} <= set(v) for v in agent_actions.VERBS.values())
+
+
+def test_buyers_judge_each_offer_by_its_own_price():
+    """A seller far above the rest is not simply handed what the cheap ones could not supply."""
+    def sold_by_dear(flag):
+        old = config.DEMAND_AT_OFFER_PRICE
+        config.DEMAND_AT_OFFER_PRICE = flag
+        try:
+            e, aa, a, b = _clothing_sim()
+            for ag in e.agents:
+                if ag.name == a:
+                    for bld in ag.buildings:
+                        if "clothing" in getattr(bld, "ask_prices", {}):
+                            bld.player_price_targets["clothing"] = 110.0
+            total = 0.0
+            for _ in range(6):
+                log = e.run_turn()
+                total += sum(tr["qty"] for tr in log["trades"]
+                             if tr["resource"] == "clothing" and tr["buyer"] == "TOWN" and tr["seller"] == a)
+                assert abs(log["flows"]["unexplained"]) < 1.0
+            return total
+        finally:
+            config.DEMAND_AT_OFFER_PRICE = old
+    assert config.DEMAND_AT_OFFER_PRICE is True
+    assert sold_by_dear(True) < 0.6 * sold_by_dear(False)
+
+
+def test_typed_orders_narrowed_schema_preview_and_gates():
+    e, aa, a, b = _clothing_sim()
+    op = aa.orders_open(e, a)
+    assert "PRICE" in op["verbs"] and "TAX" not in op["verbs"] and "clothing" in op["goods"] and "rum" not in op["goods"]
+    assert "JOIN" not in op["verbs"]                                         # nothing on the table to join
+    gov = aa.orders_open(e, aa.GOVERNOR)
+    assert {"TAX", "TARIFF", "SPEND"} <= set(gov["verbs"]) and "PRICE" not in gov["verbs"] and "DENY" not in gov["verbs"]
+    sch = aa.decision_schema(e, a, ["calculador"])
+    assert sch["properties"]["orders"]["items"]["properties"]["verb"]["enum"] == op["verbs"]
+    orders = [{"verb": "HIRE", "n": 4, "where": "workshop"}, {"verb": "PRICE", "good": "clothing", "pct": -10},
+              {"verb": "PRICE", "good": "rum", "pct": 5}]
+    before = dict(aa.last_decision)
+    seen = aa.preview(e, a, orders, e.turn)
+    assert [r["applied"] for r in seen] == [True, True, False] and seen[1]["effect"].endswith("pesos")
+    house = next(x for x in e.agents if x.name == a)
+    assert all(not bld.player_price_targets and bld.player_worker_target is None for bld in house.buildings)   # undone
+    assert aa.last_decision == before                                        # and nothing recorded
+    done = aa.apply_orders(e, a, orders + [{"verb": "HOLD"}], e.turn)
+    assert [r["applied"] for r in done] == [True, True, False, False] and done[3]["gate"] == "rate"
+    assert done[0]["text"] == "HIRE 4 workshop" and "oficiales" in done[0]["effect"]
+    aa.apply_orders(e, a, [{"verb": "GREMIO", "good": "clothing", "floor": 30}], e.turn)
+    assert "JOIN" in aa.orders_open(e, b)["verbs"] and "JOIN" not in aa.orders_open(e, a)["verbs"]
+    aa.apply_orders(e, a, [{"verb": "PETITION", "petition": {"verb": "TARIFF", "good": "clothing", "rate": 40}}], e.turn)
+    assert "DENY" in aa.orders_open(e, aa.GOVERNOR)["verbs"] and "PETITION" not in aa.orders_open(e, a)["verbs"]
+
+
+def test_cast_agent_answers_in_json_is_repaired_once_and_its_figures_are_filled_in():
+    c = _brain()
+    import agent_actions, json as _json
+    calls = []
+    def typed(prompt, model, schema=None):
+        calls.append((prompt, schema))
+        if "would be REFUSED" in prompt:                                    # the repair
+            orders = [{"verb": "PRICE", "good": "clothing", "pct": -10}, {"verb": "HIRE", "n": 3, "where": "workshop"}]
+        elif len(calls) == 1:
+            orders = [{"verb": "PRICE", "good": "clothing", "pct": -10}, {"verb": "PRICE", "good": "rum", "pct": 5}]
+        else:
+            orders = []
+        return _json.dumps({"plan": "Vender más HASTA QUE sobren existencias", "avoid": "x", "orders": orders,
+                            "expect": None, "mood": "calculador",
+                            "say": "Pongo la ropa a {1} y quedamos en {2}; en dos turnos veremos el stock."}, ensure_ascii=False)
+    c.PROVIDER_CALLS["typed"] = typed
+    try:
+        e = SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")
+        agent_actions.PERSISTENT_HOUSES = {"Casa Aguirre"}
+        brain = c.Cerebro(provider="typed", background=False, cast=["Casa Aguirre"], governor_every=0)
+        agent_actions.wire(brain, e, c.GOOD_ES)
+        brain.submit(e.run_turn())
+        first, schema = calls[0]
+        assert schema and "Answer with ONE JSON object" in first and "Orders open to you NOW" in first
+        assert "ACTION: [exactly one order" not in first and '{"verb":"PRICE","good":"clothing","pct":-10}' in first
+        assert len(calls) == 2 and "PRICE rum" in calls[1][0]                # one repair, naming the refused order
+        t = brain.thoughts_since(0)[-1]
+        assert t["action"] == "PRICE clothing -10%; HIRE 3 workshop" and t["action_applied"]
+        assert "{1}" not in t["voice"] and "pesos" in t["voice"] and "oficiales" in t["voice"]
+        assert "turnos" not in t["voice"] and "vueltas" in t["voice"] and "existencias" in t["voice"]
+        m = brain.mem["Casa Aguirre"]
+        assert [o["action"] for o in m.orders] == ["PRICE clothing -10%", "HIRE 3 workshop"]
+        st = brain.status()
+        assert st["answers_json"] == 2 and st["repairs_taken"] == 1 and st["speech_repairs"] >= 2 and st["typed_orders"]
+        assert c.MAX_ORDERS_PER_DECISION == agent_actions.MAX_ORDERS
+    finally:
+        c.PROVIDER_CALLS.pop("typed", None); agent_actions.PERSISTENT_HOUSES = set()
+
+
+def test_messages_offer_accept_deal_and_gremio_conserve_money():
+    e, aa, a, b = _clothing_sim()
+    A, B = aa._find_agent(e, a), aa._find_agent(e, b)
+    B.inventory["cloth"] = 30.0
+    before = e.money_stock()
+    r = aa.apply_order(e, b, {"verb": "OFFER", "to": "casa aguirre", "terms": {"verb": "SELL", "good": "cloth", "qty": 20, "price": 7},
+                              "words": "Paño de mi molino."}, e.turn)
+    assert r["applied"] and r["text"] == "OFFER Casa Aguirre: SELL cloth 20 a 7 la pieza"
+    assert aa.apply_order(e, b, {"verb": "OFFER", "to": a, "terms": {"verb": "GREMIO", "good": "clothing", "floor": 28}}, e.turn)["applied"]
+    assert aa.apply_order(e, a, {"verb": "ACCEPT", "ref": 99}, e.turn)["gate"] == "standing"
+    assert aa.apply_order(e, b, {"verb": "ACCEPT", "ref": 1}, e.turn)["applied"] is False        # not addressed to it
+    cloth_a = float(A.inventory.get("cloth", 0.0))
+    assert aa.apply_order(e, a, {"verb": "ACCEPT", "ref": 1}, e.turn)["applied"]
+    assert A.inventory["cloth"] == cloth_a + 20 and B.inventory["cloth"] == 10
+    assert abs(e.money_stock() - before) < 1e-6                                                   # a transfer, not a mint
+    assert aa.apply_order(e, a, {"verb": "ACCEPT", "ref": 2}, e.turn)["applied"]
+    assert e.gremios.gremios["clothing"].members == [b, a] and e.gremios.gremios["clothing"].floor == 28
+    assert aa.apply_order(e, a, {"verb": "OFFER", "to": aa.GOVERNOR, "terms": {"verb": "BUY", "good": "cloth", "qty": 5, "price": 9}},
+                          e.turn)["applied"] is False
+    sent = [aa.apply_order(e, a, {"verb": "SAY", "to": b, "words": "Palabra {}.".format(i)}, e.turn)["applied"] for i in range(4)]
+    assert sent.count(True) == config.MSG_MAX_PER_TURN and sent[-1] is False            # a cap on messages a turn
+    log = e.run_turn()
+    assert abs(log["flows"]["unexplained"]) < 1.0 and any(m["kind"] == "SAY" for m in log["messages"]["recent"])
+
+
+def test_rule_houses_answer_offers_and_offers_lapse():
+    e, aa, a, b = _clothing_sim()
+    r = aa.apply_order(e, a, {"verb": "OFFER", "to": "Taller Moreau", "terms": {"verb": "BUY", "good": "cloth", "qty": 1, "price": 30}}, e.turn)
+    assert r["applied"]
+    seller = aa._find_agent(e, "Taller Moreau")
+    seller.inventory["cloth"] = 5.0
+    log = e.run_turn()
+    out = [x for x in log["messages"]["events"] if x.get("kind") == "OUTCOME"]
+    assert out and out[0]["outcome"] == "accepted"                    # a generous price, stock in store: the rule says yes
+    aa.PERSISTENT_HOUSES = {b}
+    try:
+        assert aa.apply_order(e, a, {"verb": "OFFER", "to": b, "terms": {"verb": "GREMIO", "good": "clothing", "floor": 30}}, e.turn)["applied"]
+        for _ in range(config.MSG_OFFER_TTL + 1):
+            log = e.run_turn()
+        assert not e.messages.open                                      # a cast house that never answers: it lapses
+    finally:
+        aa.PERSISTENT_HOUSES = set()
+
+
+def test_cast_agents_see_their_letters_and_send_messages_in_json():
+    c = _brain()
+    import agent_actions, json as _json
+    calls = {}
+    def typed(prompt, model, schema=None):
+        name = re.search(r"Answer now, for: (.*)", prompt).group(1).strip()
+        calls.setdefault(name, []).append((prompt, schema))
+        msgs = []
+        if name == "Casa Aguirre" and len(calls[name]) == 1:
+            msgs = [{"kind": "OFFER", "to": "Compañía de Algodón", "terms": {"verb": "GREMIO", "good": "clothing", "floor": 28},
+                     "words": "Dejemos de bajar."}]
+        if name == "Compañía de Algodón" and "OFFER GREMIO clothing postura 28" in prompt:
+            ref = int(re.search(r"#(\d+) from Casa Aguirre", prompt).group(1))
+            msgs = [{"kind": "ACCEPT", "ref": ref}]
+        return _json.dumps({"plan": "KEEP", "avoid": "x", "orders": [], "messages": msgs, "expect": None,
+                            "mood": "calculador", "say": "Sea."})
+    c.PROVIDER_CALLS["typed"] = typed
+    try:
+        e = SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")
+        cast = ["Casa Aguirre", "Compañía de Algodón"]
+        agent_actions.PERSISTENT_HOUSES = set(cast)
+        brain = c.Cerebro(provider="typed", background=False, cast=cast, governor_every=0)
+        brain.decide_every = 50
+        agent_actions.wire(brain, e, c.GOOD_ES)
+        for _ in range(3):
+            brain.submit(e.run_turn())
+        first = calls["Casa Aguirre"][0]
+        assert "Messages you may send NOW" in first[0] and '"kind":"OFFER"' in first[0]
+        assert "messages" in first[1]["properties"]
+        reply = next(p for p, _s in calls["Compañía de Algodón"] if "OFFER GREMIO clothing postura 28" in p)
+        assert "Letters (what other parties offer" in reply and 'they write: "Dejemos de bajar."' in reply
+        assert "Casa Aguirre sends you an offer" in reply                      # woken by the letter
+        assert e.gremios.gremios["clothing"].members == ["Casa Aguirre", "Compañía de Algodón"]
+        assert brain.status()["messages_sent"] == 2
+        assert any(o["action"].startswith("OFFER Compañía") for o in brain.mem["Casa Aguirre"].orders)
+    finally:
+        c.PROVIDER_CALLS.pop("typed", None); agent_actions.PERSISTENT_HOUSES = set()

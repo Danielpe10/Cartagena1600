@@ -40,6 +40,10 @@ Two briefs, meant to be worked in parallel on separate branches. Read the one yo
 | `player.py` | `PlayerCasa`, archetypes, building catalogue, ships |
 | `agents/` , `buildings/` | NPC houses and merchants; farm, mill, workshop, bodega, housing |
 | `resources.py` | Goods, chains, `BASE_PRICES` |
+| `gremios.py` | Guilds of one trade: floor price, shared market, fined breaches (design doc §21) |
+| `petitions.py` | What houses ask of the Governor; scored against the order he gives (design doc §22) |
+| `messages.py` | Letters between agents: offers (guild, sale, purchase), answers, words (architecture review §8) |
+| `tools/agent_eval.py` | Score sheet over several seeds against the rule-driven city → `scriptoutputs/latest_eval.md` |
 | `fleet.py` | Fleets on the Caribbean map, pirate risk |
 | `ledger.py` | Named money flows: outside accounts `EXTERIOR` / `CORONA` / `CAMPO`, household pay; fills `turn_log["flows"]` |
 | `tools/econ_ledger.py`, `tests/` | Call-site money tracer; pytest safety net (`python -m pytest tests -q`) |
@@ -57,13 +61,16 @@ URL params: `speed` (seconds per turn), `auto=0` (start paused), `panel=0`, `cro
 The spectate view advances the simulation itself — do not also click "next turn" in the game UI while streaming.
 
 ## Agent brain (cerebro)
+**Start here:** `docs/AGENTS_AND_WORLD.md` — what the agent system and the economy are today, the evidence from live runs, open problems, and the two lines of work ahead (agent system; world and telenovela).
+
 Starting point was El Cid's `cerebro_cid.py` v7 (`Games/el-cid-source/cerebro/`). Kept: one unified call for strategy + voice, numbers decoded into meaning before they reach the model, active flags, anti-repeat memory, prompt journal, graceful fallback. Changed: many speakers per call, fed in-process on a background thread, stdlib HTTP, several providers.
 
 - Provider is chosen by `CEREBRO_PROVIDER` or the first key found: `GOOGLE_API_KEY` (gemini), `XAI_API_KEY` (xai), `ANTHROPIC_API_KEY` (anthropic). No key → `offline` (rule-written Spanish lines, free).
 - Keys can live in a `.env` file in the project root (git-ignored).
 - One model call per turn covers `CEREBRO_SPEAKERS` houses (default 4); the Governor speaks every 4th turn.
-- Output per speaker: `PLAN / AVOID / ACTION / MOOD / VOICE`.
-- `ACTION` is real: `agent_actions.py` validates it (`HOLD | PRICE <good> ±N% | DUMP <good> | HIRE n | FIRE n`) and applies it through the player override hooks (`player_price_targets`, `player_worker_target`). Overrides lift after `config.AGENT_ACTION_TTL` turns. Player-owned buildings are never touched. `CEREBRO_ACTIONS=0` turns this off.
+- Output per speaker: `PLAN / AVOID / ACTION / EXPECT / MOOD / VOICE` (`EXPECT` = cast houses' CUT/HOLD/RAISE forecast of their cheapest rival, scored after 3 turns).
+- `ACTION` is real: `agent_actions.py` validates it (`HOLD | PRICE <good> ±N% | DUMP <good> | HIRE n | FIRE n | STOCK <input> <units to keep> [max <price>] | GREMIO <good> <floor> | JOIN <good> | LEAVE <good> | PETITION <order>`; the Governor, when in the cast: `TAX | TARIFF | SPEND | DENY`; the one definition is `agent_actions.VERBS`) and applies it through the player override hooks (`player_price_targets`, `player_worker_target`). Overrides lift after `config.AGENT_ACTION_TTL` turns. Player-owned buildings are never touched. `CEREBRO_ACTIONS=0` turns this off.
+- **Typed orders (Dec 2026):** a cast agent answers with one JSON object carrying up to 3 orders; `agent_actions.wire(brain, sim, GOOD_ES)` connects a brain to a sim (text orders, typed orders, preview, per-agent schema). See `docs/AGENT_ARCHITECTURE_REVIEW.md` for the architecture review and the order of work.
 - Every prompt and raw answer is appended to `logs/cerebro_journal.txt`.
 - **Not yet verified against a live API** — only the offline path and the parser have been exercised.
 

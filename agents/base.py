@@ -100,6 +100,14 @@ class Agent:
         """
         return 0.0
 
+    def input_bid_cap(self, resource: str):
+        """Most this house will pay per unit of an input, or None for no cap
+        beyond the market ceiling. Set through a building's input order."""
+        caps = [o.get("max_price") for b in getattr(self, "buildings", [])
+                for g, o in getattr(b, "player_input_orders", {}).items()
+                if g == resource and o.get("max_price")]
+        return min(caps) if caps else None
+
     def post_buy_orders(self, market: object) -> None:
         """
         Advertise this agent's input needs as BuyOrders in the market
@@ -131,6 +139,9 @@ class Agent:
             ceil_mult  = getattr(market, "_PRICE_CEIL_MULT", {}).get(resource, 3.0)
             base_p     = BASE_PRICES.get(resource, 1.0)
             max_price  = base_p * ceil_mult
+            _cap = self.input_bid_cap(resource)
+            if _cap is not None:
+                max_price = min(max_price, _cap)
             market.post_buy_order(     # type: ignore[attr-defined]
                 buyer_id      = self.id,
                 buyer_name    = self.name,

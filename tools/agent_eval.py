@@ -1,0 +1,265 @@
+"""Evaluation harness for the agents (docs/AGENT_ARCHITECTURE_REVIEW.md, step 2).
+
+Runs the same cast on several seeds, against the rule-driven city on the same seeds,
+and writes one score sheet (Markdown + JSON) to scriptoutputs/.
+
+  python tools/agent_eval.py                                   # scripted opponent, free: checks the harness and the plumbing
+  python tools/agent_eval.py --provider xai --seeds 1700,7,42 --turns 30 --budget 0.75 --label "messages on"
+  python tools/agent_eval.py --provider xai --compare scriptoutputs/eval_20261202_130000.json
+
+Score per agent: cash and worth against the rules on the same seed, orders given and the share
+that passed the gates, verbs used, forecasts right, plans made. Per run: model calls, cost, typed
+answers, repairs, messages by kind, offers accepted, gremio events, petitions. City: failed houses,
+workers, contentment, treasury, the largest unexplained money movement in any turn (should be ~0).
+Every sheet carries a code version (a hash of the agent code and config), so two sheets can be compared.
+"""
+from __future__ import annotations
+
+import argparse, contextlib, hashlib, io, json, os, re, sys, time
+from typing import Any, Dict, List
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+for p in (ROOT, os.path.join(ROOT, "cerebro"), os.path.join(ROOT, "tools")):
+    if p not in sys.path:
+        sys.path.insert(0, p)
+
+import agent_trial                                    # noqa: E402
+import cerebro_cartagena as brain_mod                 # noqa: E402
+
+VERSIONED = ["cerebro/cerebro_cartagena.py", "cerebro/house_memory.py", "agent_actions.py", "gremios.py",
+             "petitions.py", "messages.py", "config.py", "market.py", "governor.py"]
+
+
+def code_version() -> str:
+    h = hashlib.sha1()
+    for f in VERSIONED:
+        try:
+            with open(os.path.join(ROOT, f), "rb") as fh:
+                h.update(fh.read())
+        except OSError:
+            pass
+    return h.hexdigest()[:10]
+
+
+# --------------------------------------------------------------------------- scripted opponent
+def scripted(prompt: str, model: str, schema: Any = None) -> str:
+    """A fixed, free policy that answers in the typed format, reading only its own briefing.
+    It exercises every part of the flow (orders, guild offer, answers to offers) at no cost."""
+    found = re.search(r"Answer now, for: (.*)", prompt)
+    if not found:                                     # a reflection
+        return "CREED: Llevo la casa por los libros, sin prisa y sin miedo."
+    name = found.group(1).strip()
+    orders: List[dict] = []
+    msgs: List[dict] = []
+    if name != "El Gobernador":
+        for ref in re.findall(r'\{"kind":"ACCEPT","ref":(\d+)\}', prompt):
+            msgs.append({"kind": "ACCEPT", "ref": int(ref)})
+        if not msgs and "Makers of the same goods as you" in prompt and "Your #" not in prompt:
+            rival = re.search(r"Makers of the same goods as you: ([^(;]+) \(also makes (\w+)\)", prompt)
+            price = re.search(r'"good":"%s","pct":-10\}\s+your price now ([0-9.]+)' % (rival.group(2) if rival else "x"), prompt)
+            if rival and price:
+                msgs.append({"kind": "OFFER", "to": rival.group(1).strip(),
+                             "terms": {"verb": "GREMIO", "good": rival.group(2), "floor": round(float(price.group(1)))},
+                             "words": "Ni vos ni yo ganamos bajando."})
+        unsold = re.search(r"Unsold in store now: [0-9]+ = ([0-9.]+) turns of sales", prompt)
+        good = re.search(r'\{"verb":"PRICE","good":"(\w+)"', prompt)
+        if unsold and float(unsold.group(1)) >= 2 and good:
+            orders.append({"verb": "PRICE", "good": good.group(1), "pct": -10})
+        elif re.search(r"In [345] of the last 5 turns everything you made was sold", prompt):
+            where = "workshop" if '"where":"workshop"' in prompt else None
+            orders.append({"verb": "HIRE", "n": 4, "where": where})
+    return json.dumps({"plan": "KEEP", "avoid": "-", "orders": orders, "messages": msgs[:2], "expect": None,
+                       "mood": "calculador", "say": "Escribano, que se cumpla lo mandado."}, ensure_ascii=False)
+
+
+brain_mod.PROVIDER_CALLS["script"] = scripted
+
+
+# --------------------------------------------------------------------------- scoring
+def score_run(seed, base, trial, orders, status, memory, cast) -> dict:
+    agents = {}
+    for h in cast:
+        mine = [o for o in orders if o["name"] == h]
+        parts = [x.strip() for o in mine for x in (o.get("action") or "").split(";") if x.strip()]
+        verbs: Dict[str, int] = {}
+        for x in parts:
+            v = x.split()[0] if x.split()[0].isupper() and x.split()[0].isalpha() else "(malformed)"
+            verbs[v] = verbs.get(v, 0) + 1
+        m = memory.get(h) or {}
+        given = [o for o in m.get("orders") or []]
+        fc = [e for e in m.get("expectations") or [] if e.get("right") is not None]
+        row = {"decisions": len(mine), "orders": len(given), "orders_passed": sum(1 for o in given if o.get("applied")),
+               "verbs": verbs, "plans_made": m.get("plans_made"),
+               "forecasts": [sum(1 for e in fc if e["right"]), len(fc)]}
+        if h in base and h in trial:
+            b, t = base[h], trial[h]
+            row.update({"cash": t["gold"], "cash_rules": b["gold"], "worth": t["worth"], "worth_rules": b["worth"],
+                        "worth_vs_rules_pct": round(100.0 * (t["worth"] - b["worth"]) / max(1.0, abs(b["worth"])), 1),
+                        "workers": t["workers"], "bankrupt": t["bankrupt"]})
+        agents[h] = row
+    st = status or {}
+    return {"seed": seed, "agents": agents, "world": st.get("world", {}),
+            "model": {k: st.get(k) for k in ("model_used", "calls", "errors", "cost_usd", "tokens_in", "tokens_out",
+                                             "tokens_reasoning", "answers_json", "answers_text_fallback", "repairs_asked",
+                                             "repairs_taken", "speech_repairs", "messages_sent", "messages_refused",
+                                             "cast_turns_missed", "schema_refused", "budget_stopped_turn")}}
+
+
+def _mean(xs):
+    xs = [x for x in xs if isinstance(x, (int, float))]
+    return round(sum(xs) / len(xs), 1) if xs else None
+
+
+def summary(runs: List[dict], cast: List[str]) -> dict:
+    out = {"agents": {}, "world": {}, "model": {}}
+    for h in cast:
+        rows = [r["agents"].get(h, {}) for r in runs]
+        orders = sum(r.get("orders", 0) for r in rows)
+        fc = [r.get("forecasts", [0, 0]) for r in rows]
+        verbs: Dict[str, int] = {}
+        for r in rows:
+            for k, v in (r.get("verbs") or {}).items():
+                verbs[k] = verbs.get(k, 0) + v
+        vals = [r["worth_vs_rules_pct"] for r in rows if "worth_vs_rules_pct" in r]
+        m_ = sum(vals) / len(vals) if vals else 0.0
+        out["agents"][h] = {"worth_vs_rules_pct_sd": round((sum((v - m_) ** 2 for v in vals) / (len(vals) - 1)) ** 0.5, 1) if len(vals) > 1 else None,
+                            "worth_vs_rules_pct_max": max(vals, default=None),
+                            "worth_vs_rules_pct_mean": _mean([r.get("worth_vs_rules_pct") for r in rows]),
+                            "worth_vs_rules_pct_min": min([r["worth_vs_rules_pct"] for r in rows if "worth_vs_rules_pct" in r], default=None),
+                            "cash_mean": _mean([r.get("cash") for r in rows]), "cash_rules_mean": _mean([r.get("cash_rules") for r in rows]),
+                            "orders_passed_pct": round(100.0 * sum(r.get("orders_passed", 0) for r in rows) / orders, 1) if orders else None,
+                            "forecasts_right_pct": round(100.0 * sum(a for a, b in fc) / sum(b for a, b in fc), 1) if sum(b for a, b in fc) else None,
+                            "verbs": verbs}
+    W = [r["world"] for r in runs]
+    msgs: Dict[str, int] = {}
+    for w in W:
+        for k, v in (w.get("messages") or {}).items():
+            msgs[k] = msgs.get(k, 0) + v
+    out["world"] = {"bankrupt_mean": _mean([w.get("bankrupt") for w in W]), "workers_mean": _mean([w.get("workers") for w in W]),
+                    "contentment_mean": _mean([100 * (w.get("contentment") or 0) for w in W]),
+                    "treasury_mean": _mean([w.get("treasury") for w in W]),
+                    "unexplained_max": max([w.get("unexplained_max", 0) for w in W], default=0),
+                    "runs_with_a_gremio": sum(1 for w in W if any(e["kind"] == "formed" for e in w.get("gremio_events", []))),
+                    "messages": msgs}
+    M = [r["model"] for r in runs]
+    out["model"] = {"calls": sum(m.get("calls") or 0 for m in M), "cost_usd": round(sum(m.get("cost_usd") or 0 for m in M), 3),
+                    "answers_json": sum(m.get("answers_json") or 0 for m in M),
+                    "answers_text_fallback": sum(m.get("answers_text_fallback") or 0 for m in M),
+                    "repairs": sum(m.get("repairs_asked") or 0 for m in M), "errors": sum(m.get("errors") or 0 for m in M),
+                    "budget_stops": [m.get("budget_stopped_turn") for m in M]}
+    return out
+
+
+def markdown(sheet: dict, before: dict = None) -> str:
+    a = sheet["args"]
+    L = ["# Agent evaluation — {}".format(a.get("label") or "(no label)"), "",
+         "Code version `{}` · provider `{}` {} · seeds {} × {} · {} turns · temperature {} · cast: {} · {}".format(
+             sheet["code_version"], a["provider"], a.get("model") or "", a["seeds"], a.get("repeats", 1), a["turns"],
+             "default" if a.get("temperature") is None else a["temperature"], ", ".join(sheet["cast"]), sheet["when"]), ""]
+    if before:
+        L.append("Compared with `{}` (code `{}`, {}).".format(before["args"].get("label") or "-", before["code_version"], before["when"]))
+        L.append("")
+    S = sheet["summary"]
+    L += ["## Agents (mean over seeds)", "",
+          "| Agent | Worth vs rules | Spread (sd) | Worst / best run | Cash (rules) | Orders passed | Forecasts right | Verbs used |",
+          "|---|---|---|---|---|---|---|---|"]
+    for h, r in S["agents"].items():
+        prev = (before or {}).get("summary", {}).get("agents", {}).get(h, {})
+        d = lambda k: "" if not prev or prev.get(k) is None or r.get(k) is None else " ({:+.1f})".format(r[k] - prev[k])
+        pc = lambda v: "-" if v is None else "{}%".format(v)
+        nn = lambda v: "-" if v is None else v
+        L.append("| {} | {}{} | {} | {} / {} | {} ({}) | {} | {} | {} |".format(
+            h, pc(r["worth_vs_rules_pct_mean"]), d("worth_vs_rules_pct_mean"), nn(r.get("worth_vs_rules_pct_sd")),
+            pc(r["worth_vs_rules_pct_min"]), pc(r.get("worth_vs_rules_pct_max")), nn(r["cash_mean"]),
+            nn(r["cash_rules_mean"]), pc(r["orders_passed_pct"]), pc(r["forecasts_right_pct"]),
+            ", ".join("{} {}".format(k, v) for k, v in sorted(r["verbs"].items(), key=lambda kv: -kv[1]))))
+    w, m = S["world"], S["model"]
+    L += ["", "## City and politics", "",
+          "Failed houses {} · workers {} · contentment {} · treasury {} · largest unexplained money in a turn {}".format(
+              w["bankrupt_mean"], w["workers_mean"], w["contentment_mean"], w["treasury_mean"], w["unexplained_max"]),
+          "", "Runs in which a gremio formed: {} of {}. Messages: {}.".format(
+              w["runs_with_a_gremio"], len(sheet["runs"]),
+              ", ".join("{} {}".format(k, v) for k, v in sorted(w["messages"].items())) or "none"),
+          "", "## Model", "",
+          "Calls {} · cost {} USD · typed answers {} · text fallbacks {} · repairs {} · errors {}".format(
+              m["calls"], m["cost_usd"], m["answers_json"], m["answers_text_fallback"], m["repairs"], m["errors"]),
+          "", "Budget reached (turn, per seed): {}".format(", ".join("-" if t is None else "T{}".format(t) for t in m.get("budget_stops", [])) or "-"),
+          "", "## Per seed", "", "| Seed | Agent | Worth (rules) | Orders passed | Gremio events |", "|---|---|---|---|---|"]
+    for r in sheet["runs"]:
+        ge = ", ".join("T{} {} {}".format(e["turn"], e["kind"], e["good"]) for e in r["world"].get("gremio_events", [])[:4]) or "-"
+        for h, x in r["agents"].items():
+            L.append("| {} | {} | {} ({}) | {}/{} | {} |".format(r["seed"], h, x.get("worth", "-"), x.get("worth_rules", "-"),
+                                                                x.get("orders_passed"), x.get("orders"), ge))
+    return "\n".join(L) + "\n"
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--provider", default="script", help="script (free, fixed policy) | xai | anthropic | gemini | offline")
+    ap.add_argument("--model", default=None)
+    ap.add_argument("--house", default="Casa Aguirre,Compania de Algodon,El Gobernador")
+    ap.add_argument("--seeds", default="1700,7,42")
+    ap.add_argument("--turns", type=int, default=30)
+    ap.add_argument("--scenario", default="cartagena_1600")
+    ap.add_argument("--budget", type=float, default=0.75, help="USD per run (per seed)")
+    ap.add_argument("--every", type=int, default=3)
+    ap.add_argument("--label", default="")
+    ap.add_argument("--repeats", type=int, default=1, help="runs per seed: the spread between repeats is the noise")
+    ap.add_argument("--temperature", type=float, default=None, help="sampling temperature for the model (provider default if unset)")
+    ap.add_argument("--compare", default=None, help="an earlier eval_*.json to compare with")
+    args = ap.parse_args()
+    if args.model:
+        os.environ["CEREBRO_MODEL"] = args.model
+    if args.temperature is not None:
+        os.environ["CEREBRO_TEMPERATURE"] = str(args.temperature)
+    if args.provider in ("script", "offline"):
+        os.environ["CEREBRO_PRICE_IN"] = os.environ["CEREBRO_PRICE_OUT"] = "0"
+    seeds = [int(x) for x in args.seeds.split(",") if x.strip()]
+    cast_in = [h.strip() for h in args.house.split(",") if h.strip()]
+    runs, cast = [], None
+    t0 = time.time()
+    for seed in [s for s in seeds for _ in range(max(1, args.repeats))]:
+        print("seed {}: rules ...".format(seed), flush=True)
+        with contextlib.redirect_stdout(io.StringIO()):
+            base, _, _, _ = agent_trial.run(seed, args.scenario, args.turns)
+        print("seed {}: cast on {} ...".format(seed, args.provider), flush=True)
+        with contextlib.redirect_stdout(io.StringIO()):
+            trial, orders, status, memory = agent_trial.run(seed, args.scenario, args.turns, cast_in, args.provider,
+                                                            args.budget, quiet=True, every=args.every)
+        cast = list(memory.keys()) or cast_in
+        cast = [h for h in agent_trial_names(cast_in, trial) if h]
+        runs.append(score_run(seed, base, trial, orders, status, memory, cast))
+        r = runs[-1]
+        print("   " + "; ".join("{} {}%".format(h, x.get("worth_vs_rules_pct", "-")) for h, x in r["agents"].items())
+              + "; cost {} USD".format(r["model"].get("cost_usd")), flush=True)
+    sheet = {"code_version": code_version(), "when": time.strftime("%Y-%m-%d %H:%M"), "args": vars(args),
+             "cast": cast, "seconds": round(time.time() - t0), "runs": runs, "summary": summary(runs, cast)}
+    before = json.load(open(args.compare, encoding="utf-8")) if args.compare else None
+    out_dir = os.path.join(ROOT, "scriptoutputs")
+    os.makedirs(out_dir, exist_ok=True)
+    stem = os.path.join(out_dir, "eval_{}".format(time.strftime("%Y%m%d_%H%M%S")))
+    with open(stem + ".json", "w", encoding="utf-8") as f:
+        json.dump(sheet, f, ensure_ascii=False, indent=1)
+    md = markdown(sheet, before)
+    for path in (stem + ".md", os.path.join(out_dir, "latest_eval.md")):
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(md)
+    print("\n" + md)
+    print("score sheet saved: {}.md (and .json; scriptoutputs/latest_eval.md is the newest)".format(stem))
+
+
+def agent_trial_names(cast_in: List[str], table: dict) -> List[str]:
+    import unicodedata
+    plain = lambda x: "".join(c for c in unicodedata.normalize("NFD", x) if unicodedata.category(c) != "Mn").lower().strip()
+    names = {plain(n): n for n in table}
+    out = []
+    for h in cast_in:
+        if plain(h) in ("el gobernador", "gobernador", "governor"):
+            out.append("El Gobernador")
+        else:
+            out.append(names.get(plain(h), h))
+    return out
+
+
+if __name__ == "__main__":
+    main()

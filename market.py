@@ -432,6 +432,8 @@ class Market:
         agent_by_id: Dict[int, object] = {
             getattr(a, "id", None): a for a in agents
         }
+        if getattr(self, "gremios", None) is not None:
+            self.gremios.prepare(self.sell_orders, agent_by_id, turn)
 
         # Reset sold_last_turn for all agents at the start of clearing
         for agent in agents:
@@ -470,6 +472,7 @@ class Market:
         # ── Stage 2: Town buys finished goods ─────────────────────────
         # Pass self (market) to consumer_demand so elasticity uses
         # current prices rather than base prices.
+        self._demand_ref = {g: self.get_price(g) for g in BASE_PRICES}   # the prices that demand was reckoned at
         consumer_demand = town.consumer_demand(
             demand_mult=demand_mult,
             market=self,
@@ -659,6 +662,9 @@ class Market:
             # Per-product arancel (Feature 12.1): rate may differ per good
             tax_rate = _alcabala_rate(agent, resource)
             price = self._clamp_price(resource, self.last_price[resource])
+            _cap = agent.input_bid_cap(resource) if hasattr(agent, "input_bid_cap") else None
+            if _cap is not None and price > _cap:
+                continue          # dearer than this house's order allows
             cost  = qty * price
             tax   = cost * tax_rate
             total = cost + tax
@@ -887,6 +893,9 @@ class Market:
             remaining   = demand_qty
             volume_sum  = 0.0
             price_x_vol = 0.0
+            # A gremio's members share the city's buying while they keep the floor.
+            _gremios = getattr(self, "gremios", None)
+            _caps = _gremios.shares(resource, offers, demand_qty, agent_by_id) if _gremios is not None else {}
 
             for offer in offers:
                 if remaining <= 0:
@@ -896,7 +905,21 @@ class Market:
                 if total_budget > 0 and total_spent >= total_budget:
                     break
 
-                fill_qty = min(offer.quantity, remaining)
+                fill_qty = min(offer.quantity, remaining, _caps.get(id(offer), offer.quantity))
+                if config.DEMAND_AT_OFFER_PRICE:
+                    # The city walks down its demand curve: at this offer's price it wants
+                    # D(price) in all, and has already bought volume_sum from cheaper sellers.
+                    _ref = getattr(self, "_demand_ref", {}).get(resource) or BASE_PRICES.get(resource, 0.0)
+                    _ask = self._clamp_price(resource, offer.ask_price)
+                    if _ref > 0 and _ask > 0:
+                        _e = getattr(config, "DEMAND_ELASTICITY_" + resource.upper(), config.DEMAND_ELASTICITY_DEFAULT) \
+                            * config.DEMAND_OFFER_ELASTICITY_MULT
+                        _wanted = demand_qty * (_ask / _ref) ** _e
+                        if _wanted - volume_sum <= 0:
+                            break                       # every later offer is dearer still
+                        fill_qty = min(fill_qty, _wanted - volume_sum)
+                if fill_qty <= 0 and id(offer) in _caps:
+                    continue
 
                 # Trim fill_qty if it would exceed remaining budget
                 price = self._clamp_price(resource, offer.ask_price)

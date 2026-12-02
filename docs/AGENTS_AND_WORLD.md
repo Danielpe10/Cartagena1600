@@ -1,0 +1,206 @@
+# Cartagena 1600 — Agents and World: where we stand, and the two lines ahead
+
+*Written 2026-12-02, at the end of the first stretch of agent work (sessions 9-21 of Workstream A).
+This is the entry point. The detailed records stay where they are:*
+- `docs/AGENT_SYSTEM_DESIGN.md` — design decisions and every live run, section by section (1-29)
+- `docs/AGENT_ARCHITECTURE_REVIEW.md` — the architecture review, the target shape, steps 1, 2 and 4 as built, the score sheets
+- `docs/ECON_REVIEW_FINDINGS_2026-12-01.md` — the economy review: bugs, money flows, era, wages
+- `docs/WORKSTREAM_ECONOMY_REVIEW.md` — the session log
+
+---
+
+## 1. What exists now, in one page
+
+Cartagena de Indias, c. 1600. A city of about 8,000 people and 38 trading houses, each with farms, mills or workshops, buying inputs, paying hands, selling in one plaza. A Governor holds the city for the Crown. The simulation is pure Python, turn by turn, and deterministic for a given seed.
+
+Any house, and the Governor, can be handed to a language model. That agent:
+1. is **woken** when it has a reason (every few turns, or when sales fall, a rival moves, a letter or a petition arrives);
+2. **reads its own books**: a memory written by the engine (its trend table, record, rivals, forecasts, guild, letters) next to what it wrote itself (plan, lessons, creed);
+3. **decides** in one JSON object: up to three **orders** (price, hands, input stock, guild, petition — or, for the Governor, tax, tariffs, spending), up to two **letters** to other agents, a forecast of its rival, a mood, and one line of **speech** in Spanish;
+4. has every order **checked before it counts** — a dry run through the same gates every house uses — and is asked once to correct an order that would be refused or is a likely mistake;
+5. sees its orders **carried out** by the engine, with every figure in its speech filled in by the engine from what really happened;
+6. every few turns **reflects**: draws lessons that must cite turns and figures from its own books, and restates its temperament.
+
+Rule-driven houses play the same game through the same verbs and gates: they answer guild proposals, offers and letters by rule. A human player is meant to pass the same gates.
+
+What the agents have done with it, in live runs: undercut each other into price wars; formed guilds by letter, raised their floors, cheated on them, been fined, left in retaliation, been expelled; bought cloth from suppliers; petitioned the Governor; and a Governor who raised taxes in an emergency, paid the garrison, and spent on housing and guards when the city turned angry. None of that is scripted.
+
+---
+
+## 2. The agent system as built
+
+### 2.1 The flow of one decision
+
+```
+ wake ──► observe ──► options ──► DECIDE ──► check ──► repair? ──► execute ──► record ──► speak ──► reflect
+ code      code       code        model      code      model (1×)   code        code       code      model + code
+```
+Only two stages need a model: deciding, and reflecting. Everything around them is code, and that is where the guardrails live.
+
+### 2.2 Parts and where they are
+
+| Part | What it is | File |
+|---|---|---|
+| Verb table | The one definition of what an agent may order: name, arguments, who may use it, its limits, its Spanish label. Prompt grammar, JSON schema and the ontology are generated from it | `agent_actions.VERBS` |
+| Gates | Every order, from any actor, passes shape → standing → legality → means → rate | `agent_actions._apply_act` and executors |
+| Typed orders | JSON order objects → the same executors; text orders still accepted | `order_from_json`, `apply_orders` |
+| What may be ordered now | Verbs, goods, buildings, lines, petitioners narrowed to this agent at this moment; the schema is built from it | `orders_open`, `messages_open`, `decision_schema` |
+| Preview | A dry run through the gates that leaves nothing behind | `agent_actions.preview` |
+| Decision record | Every order with its gate result, seed and scenario | `logs/decisions.jsonl` |
+| Brain | Context building, prompt, provider calls, repair, speech filling, memory, cadence, budget | `cerebro/cerebro_cartagena.py` |
+| Memory | Engine-written fact tabs and agent-written opinion tabs, per agent | `cerebro/house_memory.py` (`HouseMemory`, `OfficeMemory`) |
+| Guilds | Floor price, shared market, breaches, fines, expulsion | `gremios.py` |
+| Petitions | Houses ask the Governor for an exact order; scored by what he does | `petitions.py` |
+| Letters | Offers (guild, sale, purchase), answers, words between agents | `messages.py` |
+| One hook | `agent_actions.wire(brain, sim)` — the brain's only way into a simulation | |
+| Trial and evaluation | One run with a console transcript; a score sheet over seeds and repeats | `tools/agent_trial.py`, `tools/agent_eval.py` → `scriptoutputs/` |
+
+### 2.3 Contracts
+
+- **`turn_log`** (engine → everything downstream): `turn, events, trades, market, town, governor, agents, flows, gremios, petitions, messages, …`. Money is accounted by named flow (`flows.outside`, `flows.households`, `unexplained` ≈ 0).
+- **Decision** (model → brain): `{plan, avoid, orders[≤3], messages[≤2], expect, mood, say}`, schema-enforced by the provider, narrowed per agent.
+- **Order** (brain → engine): `{"verb": …, …}`; result `{applied, message, text, gate, effect}`.
+- **Letter**: `{"kind": OFFER|ACCEPT|REJECT|SAY, "to", "ref", "terms": {GREMIO|SELL|BUY …}, "words"}`.
+
+### 2.4 Guardrails, layer by layer
+
+| Layer | Mechanism | State |
+|---|---|---|
+| By construction | Schema narrowed to what this agent can do now | Built |
+| Before commit | Preview; one repair for refusals and likely mistakes | Built |
+| At commit | Gates: shape, standing, legality, means, rate | Built |
+| Money | Named flows; unexplained money checked every turn in tests and in every score sheet | Built (tests and harness; not yet a live halt) |
+| Speech | Engine fills every figure an order set; register lint (no PoE, no *turno*, no English) | Built |
+| Memory | Facts engine-written and immutable; lessons must cite turns and figures; creed is a temperament without figures | Built; lessons not yet *verified* against the books |
+| Letters | Terms are orders, checked when offered and when accepted; words shown as another party's, never as instructions | Built |
+| Over time | Score sheet with code version, seeds, repeats, spread | Built |
+
+### 2.5 Memory: what an agent knows
+
+| Tab | Written by | Content |
+|---|---|---|
+| Record | engine | Career: worth then and now, best and worst turn, how it has played |
+| Trend | engine | Last ten turns: price, made, sold, unsold, takings, hands, cash, worth, rank, cheapest rival |
+| Earlier | engine | Older turns folded into chapters |
+| What the numbers show | engine | Plain figures only — no advice |
+| Rivals | engine | Each rival's price path and how it answered this house's moves |
+| Forecasts | engine | Its own rival forecasts, scored after three turns |
+| Orders | engine | Its last orders and what followed each |
+| Guild, petitions, letters | engine | State, rules, what is open to it, what others offered and wrote |
+| Plan | agent | Aim, steps, and the fact that would make it drop the plan; kept until revised |
+| Lessons | agent (reflection) | Up to six rules, each citing its evidence |
+| Creed | agent (reflection) | Two sentences of temperament |
+
+---
+
+## 3. The economy as built
+
+- **Scenario `cartagena_1600`**: 38 houses, goods and buildings tagged by era (1600 / 1650 / 1780).
+- **An open economy with named outside accounts**: `EXTERIOR` (imports, exports), `CORONA` (the situado, gold bought by the Crown), `CAMPO` (subsistence, reserve stock). Every peso that enters or leaves the city has a name.
+- **The situado** (600 a turn) enters the Governor's treasury; he pays the garrison, fortification labourers and officials from it. Unpaid soldiers do not guard.
+- **Demand answers to price**: each offer is judged by its own price; goods people can do without are elastic (clothing -1.1, fine linen -1.5), staples are not (grain -0.1, bread -0.25).
+- **Gremio**: floor price, equal shares among members at the floor, fined breaches (half the takings under the floor), expulsion at the third, twelve-turn ban.
+- **Petitions**: a house asks for an exact order (tax, tariff, spending); the Governor grants, grants in part, denies, or lets it lapse.
+- **Private deals by letter**: one-off sales between houses; the alcabala goes to the treasury; no money is created.
+- **Health on three seeds, 60-100 turns, rule-driven**: no failed houses, money balanced, 360-490 people employed, contentment 0.62-0.73.
+
+---
+
+## 4. What the evidence says
+
+### 4.1 The path, run by run (seed 1700, 30 turns unless noted)
+
+| Stage | Result | What it taught |
+|---|---|---|
+| First agent, El Cid's prose briefing | Aguirre 1,453 against the rules' 3,558 | The agent fired everyone: the briefing misled it |
+| Honest briefing, margin per batch | 4,726 → 5,196 | Numbers decoded into meaning matter |
+| Memory tabs (trend, record, lessons) | 6,568 | Its own history made it play better than the rules |
+| Two agents, one market | A price war; both below the rules | A repeated game with no way to coordinate |
+| Merchant register in speech | Voice fixed | Register is a rule, not a hope |
+| Demand judged at the offer price | Overpricing stopped paying | The market must answer before politics has stakes |
+| Reasoning model | Both houses beat the rules; still no guild | The model was not the bottleneck |
+| Typed JSON orders | 53/53 answers typed; a price war to the legal floor | More orders per turn → more aggressive play |
+| Letters | Guild formed by letter; cartel, cheating, retaliation, expulsion | The houses needed a channel, not a better model |
+
+### 4.2 Score sheets (three seeds, fast model, worth against the rule-driven city on the same seed)
+
+| Sheet | Aguirre | Algodón | Guilds formed | Note |
+|---|---|---|---|---|
+| Letters introduced | +53% | +64% | 1 of 3 | Two seeds hit the budget |
+| Loop and repair fixes | +30% | +58% | 2 of 3 | Cheater fined and expelled; the cheater did worst |
+| Fewer repairs | +16% | +36% | 2 of 3 | All seeds within budget |
+
+**The honest reading:** the agents beat the rule-driven city in every sheet, on average, by a wide margin. But the same seed varies more between two runs than between two versions of the code (Aguirre on seed 1700: +79%, then -19%). The simulation is deterministic; all of that spread is the model. Until the spread is measured and reduced, no change of less than about 25 points can be credited or blamed.
+
+### 4.3 Behaviours seen, unscripted
+
+- Price wars, slow (one cut answered by another) and fast (three orders a turn to the legal floor).
+- Tacit parity: two houses holding 26-27 for twenty turns without a word.
+- Guild proposals, refusals, counter-offers at a lower floor, acceptance.
+- Cheating on the floor, retaliation by leaving the guild, re-forming at a lower floor, expulsion.
+- A Governor who taxes in an emergency, pays the garrison in full, and spends on guards when the city turns angry.
+- Overbuilding: hiring into hands that sit idle for want of input — the most persistent mistake.
+
+---
+
+## 5. Open problems
+
+| Problem | Why it matters |
+|---|---|
+| Run-to-run noise larger than the effects we test | We cannot yet tell good changes from bad |
+| About 1 USD per agent-trio per 30 turns; ~5,000 tokens per call | Cost limits how many runs and how many agents |
+| Late, low guilds: cartels form after the price war, not instead of it | Agents do not see what the war is costing them until too late |
+| Overbuilding and input starvation recur | The options a house is choosing between are not shown with their consequences |
+| Lessons are not verified against the books | A wrong lesson can steer an agent for the rest of the run |
+| Memory is lost when the server restarts; module-level state | Blocks a long-running, multiplayer world |
+| Agents hold no memory of *each other* beyond prices | No grudges, no trust, no debts — and no drama |
+| Only clothing has a real contest (two makers) | The rest of the city is quiet |
+| Households are one purse | Rich and poor cannot pull the market in different directions |
+| The stream view still uses the old text orders | The spectacle lags the system |
+
+---
+
+## 6. Line A — the agent system
+
+The aim: agents that decide well, cheaply, and in a way that can be measured, replayed and trusted, so that the cast can grow from three to the whole city.
+
+| # | Piece | What it gives | Size |
+|---|---|---|---|
+| A1 | **Relationship ledger** | For each pair of agents, engine-written: deals kept and refused, guild floors kept and broken, offers made and answered, letters, petitions supported. Shown as a "Who you deal with" tab. This is memory of others — the basis of trust, grudges and alliances | Medium |
+| A2 | **Options table** | Before deciding, the engine projects next turn for a few candidate moves (hold, cut 10%, raise 10%, hire, stock input): output, sales at that price on the real demand curve, cash. Facts, not advice | Medium |
+| A3 | **Lesson verification** | Each proposed lesson tested against the agent's own rows; filed with its support ("held in 4 of 6 cases") or refused | Small |
+| A4 | **Role profiles and typed observation** | House, Governor, later Cabildo member: each a declaration of verbs, observation, rules, register, memory, wake rules. The observation is a data object first, saved with the decision; one renderer turns it into the prompt | Large |
+| A5 | **Noise and cost** | Measure spread at lower temperature; trim the prompt (orders only for the main good, shorter rules); parallel calls; a cheap model for routine turns and a stronger one for letters and reflection | Medium |
+| A6 | **Persistence and replay** | Save and load memory and session state with a run; replay a recorded run without the model | Medium |
+| A7 | **Verb registry** | A verb as one object that a feature module registers (its parameters, gates, executor, help text) — finishing step 1 | Medium |
+
+## 7. Line B — the world, the economy, and the telenovela
+
+The aim: a city in which the drama comes from the mechanics. Every scene a viewer sees — a betrayal, a marriage of houses, a ruined family, a corrupt Governor — must be traceable to decisions in the record. The engine keeps the facts; the agents supply the motives; the chronicle tells it.
+
+| # | Piece | What it gives | Size |
+|---|---|---|---|
+| B1 | **People, not only houses** | Each house has a head (name, age, temperament), heirs and a spouse; heads age, fall ill, die; heirs inherit with their own temperament. Succession is where telenovelas live | Medium |
+| B2 | **Relationships between families** | Built on A1: debts, favours, grudges, kinship by marriage. Marriage as an offer between houses (dowry as terms); a son placed as factor in another house | Medium |
+| B3 | **More contests** | A third clothing maker or imported clothing from Seville; a second contest in another chain (rum, bread). Rivalry needs more than two | Small-medium |
+| B4 | **The Cabildo** | Elected seats; votes on bread price (*tasa*), on confirming or breaking a guild, on the local share of the alcabala. Elections won through relationships — favours, gifts, kin | Large |
+| B5 | **The Governor's residencia** | Every N turns the Crown audits him on defence, peace, growth, solvency; a bad audit removes him and sends a new one with a different temperament | Small |
+| B6 | **Favour, gifts, contraband** | Gifts to officials (recorded, visible to the audit); selling unregistered with a risk of seizure; licences and the estanco | Medium |
+| B7 | **Households as three buyers** | Poor, middle and rich, each with its own purse and its own price limits | Medium |
+| B8 | **The chronicle** | Every few turns, one short Spanish chronicle of the city's events — who broke a floor, who married whom, who was ruined — written from the record for the stream and the game | Small |
+| B9 | **Open: the slave trade** | Cartagena was a main port of the trade in this period. Whether and how the game represents it is a decision for Daniel, not a default | Decision |
+
+## 8. Proposed order
+
+The two lines meet in one place: an agent's memory of others. That is what makes decisions better (whom to trust) and what makes the story (who betrayed whom).
+
+1. **A1 Relationship ledger** — first, because both lines need it.
+2. **B3 More contests** — small, and it gives every later piece more to work with.
+3. **B8 Chronicle** — small, and it makes the run watchable now.
+4. **A5 Noise and cost** — so that what follows can be measured.
+5. **A2 Options table** and **A3 Lesson verification**.
+6. **B1 People** and **B2 Family relationships**.
+7. **B5 Residencia**, then **B4 Cabildo**, then **B6 Favour and contraband**.
+8. **A4 Role profiles**, **A6 Persistence**, **A7 Verb registry** as the cast grows.
+
+Nothing in this plan is committed to git yet; the work since session 9 sits in the working tree.

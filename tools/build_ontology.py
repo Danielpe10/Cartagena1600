@@ -84,7 +84,8 @@ def build() -> dict:
             "is_house_preset": a in ARCHETYPE_PRESETS,
         }
 
-    verbs = sorted(set(_regex_from_source("agent_actions.py", r'\^\(([A-Z|]+)\)')[0].split("|")))
+    import agent_actions
+    verbs = {v: dict(d) for v, d in agent_actions.VERBS.items()}
     zones = sorted(v for k, v in vars(city_map).items() if k.startswith("ZONE_") and isinstance(v, str))
     errands = sorted(set(_regex_from_source("spectate.py", r'out\[name\] = \("(\w+)"')))
 
@@ -111,7 +112,8 @@ def build() -> dict:
         "ports": {"defined_in": "resources.py PORT_ERA_FROM; config.EXPORT_PORTS; world.py",
                   "items": {p: {"era_from": e, "label_es": config.EXPORT_PORTS.get(p, {}).get("label")}
                             for p, e in R.PORT_ERA_FROM.items()}},
-        "order_verbs": {"defined_in": "agent_actions.py parse; cerebro prompt", "items": verbs},
+        "order_verbs": {"defined_in": "agent_actions.py VERBS (parser, gates and the prompt grammar are built from it)",
+                        "gates": list(agent_actions.GATES), "items": verbs},
         "moods": {"defined_in": "cerebro/cerebro_cartagena.py MOODS", "items": list(brain.MOODS)},
         "zones": {"defined_in": "city_map.py ZONE_*", "items": zones},
         "errands": {"defined_in": "spectate.py _errands", "items": errands},
@@ -135,10 +137,9 @@ def problems(onto: dict) -> list:
     for a, d in onto["archetypes"]["items"].items():
         if d["sprite_kind"] and chars and d["sprite_kind"] not in chars:
             out.append(f"archetype '{a}': sprite kind '{d['sprite_kind']}' not in static/characters.json")
-    prompt_verbs = set(re.findall(r"\b(HOLD|PRICE|DUMP|HIRE|FIRE|[A-Z]{4,8})\b(?=\s*(?:<|\|))",
-                                  "\n".join(_regex_from_source("cerebro/cerebro_cartagena.py", r'lines\.append\("\s+(HOLD.*?)"\)'))))
-    if prompt_verbs and prompt_verbs != set(onto["order_verbs"]["items"]):
-        out.append(f"order verbs differ: parser {onto['order_verbs']['items']} vs prompt {sorted(prompt_verbs)}")
+    prompt_verbs = set(re.findall(r"\b([A-Z]{3,8})\b", brain.action_grammar()))
+    if prompt_verbs != set(onto["order_verbs"]["items"]):
+        out.append(f"order verbs differ: table {sorted(onto['order_verbs']['items'])} vs prompt {sorted(prompt_verbs)}")
     world = json.load(open(os.path.join(ROOT, "studio", "world.json"), encoding="utf-8")).get("house_buildings", {})
     listed = {k for k in world if k not in ("about", "pending")} | {x for v in world.get("pending", {}).values() for x in v}
     for k in listed - {"farm:*"}:

@@ -55,6 +55,9 @@ if _HERE not in sys.path:
 
 import config
 import ledger
+import gremios as _gremios
+import petitions as _petitions
+import messages as _messages
 from resources import (
     BASE_PRICES, RECIPES,
     TEXTILES_CHAIN, SPIRITS_CHAIN, TOBACCO_CHAIN, CACAO_CHAIN,
@@ -308,6 +311,10 @@ class SimEngine:
 
         # Core objects — apply scenario population + housing capacity
         self.market     = Market()
+        self.gremios    = _gremios.GremioBook()   # guilds of one trade (gremios.py)
+        self.market.gremios = self.gremios
+        self.petitions  = _petitions.PetitionBook()   # what houses ask of the Governor
+        self.messages   = _messages.MessageBook()     # what agents say to one another
         self.town       = Town(population=sc["population"])
         self.town.housing_capacity = sc["housing_capacity"]
         self.governor   = Governor()
@@ -1685,6 +1692,15 @@ class SimEngine:
         self.ledger.begin_turn()
         _money_before = self.money_stock()
         _gold_at_start = {a.id: a.gold for a in self.agents}
+        self.gremios.sweep(self.agents, t)
+        self.petitions.sweep({a.name for a in self.agents if not a.bankrupt}, t)
+        self.messages.sweep({a.name for a in self.agents if not a.bankrupt} | {"El Gobernador"}, t)
+        if self.messages.open:
+            import agent_actions            # rule-driven houses answer what was offered to them, through the same gates
+            agent_actions.rule_house_answers(self, t)
+        if self.gremios.proposals or any(g.motion for g in self.gremios.gremios.values()):
+            import agent_actions            # rule-driven houses answer through the same gates
+            agent_actions.rule_house_orders(self, t)
         turn_log: dict = {
             "turn":           t,
             "events":         [],
@@ -1750,6 +1766,8 @@ class SimEngine:
             market = self.market,
             town   = self.town,
         )
+        if config.SITUADO_VIA_TREASURY:
+            self.governor.receive_situado(self.town.crown_pay())
         gov_actions = self.governor.act(
             report, self.town, directives=self.directives, market=self.market
         )
@@ -1982,6 +2000,8 @@ class SimEngine:
             }
             for tr in trades
         ]
+
+        self.gremios.settle(trades, self.agents, self.governor, t)
 
         # ── The Crown buys gold (market.crown_purchases) ────────────────
         for tr in self.market.crown_purchases(self.agents, t, self.goods_allowed):
@@ -2612,6 +2632,9 @@ class SimEngine:
         ]
 
         # Named flows this turn; `unexplained` is money that moved without a name.
+        turn_log["gremios"] = self.gremios.snapshot()
+        turn_log["petitions"] = self.petitions.snapshot()
+        turn_log["messages"] = self.messages.snapshot()
         turn_log["flows"] = self.ledger.snapshot()
         turn_log["flows"]["money_stock"] = round(self.money_stock(), 2)
         turn_log["flows"]["unexplained"] = round(
