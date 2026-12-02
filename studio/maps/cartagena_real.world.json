@@ -195,7 +195,7 @@
     ]
    ],
    "Palacio de la Inquisicion": [
-    "palacio",
+    "palacio_inquisicion|palacio",
     1.0
    ],
    "Aduana": [
@@ -207,7 +207,7 @@
     1.0
    ],
    "Compania de Jesus (San Pedro Claver)": [
-    "iglesia_compania|catedral",
+    "iglesia_jesuitas|catedral",
     1.0
    ],
    "San Francisco": [
@@ -244,6 +244,22 @@
     [
      62,
      150
+    ]
+   ],
+   "Cabildo": [
+    "cabildo",
+    1.0,
+    [
+     86,
+     209
+    ]
+   ],
+   "Mercado": [
+    "mercado",
+    1.0,
+    [
+     104,
+     177
     ]
    ]
   },

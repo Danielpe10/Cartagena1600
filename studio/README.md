@@ -463,3 +463,15 @@ running, huts stuck to houses in Getsemani. Far views had no holes and no missin
 - The map's world file already names them: a landmark written `own|stand-in` wears the stand-in until its own
   sprite is published; the castle and the San Lazaro hospital are under `outside`.
 - Not reviewed yet: the wall in art (director only).
+
+### 2026-12-02 — stage 5 art in: churches, fort, convents
+- `iglesias-1`, `fuerte-1`, `conventos-1` pulled, packed (12 of 12 PASS), approved on Daniel's "all looks great"
+  and published (120 sprites). On the map: four churches in their own art, two convents at four places, the
+  slaughterhouse, a hospital, the castle on its hill (scale 1.6), the San Lazaro hospital.
+- **Daniel on the Jesuit church:** "looks weird, different front and back" (a pink stone front on a white house:
+  the spec asked for a college wing). `iglesia_compania` is published but unused. Ordered `civic-3` (150 credits,
+  total 6,250, about $3.75): `iglesia_jesuitas` as one stone building, plus `palacio_inquisicion`, `cabildo`,
+  `mercado`. The map's world file names all four already.
+- **Rule learned:** one building is one material all round unless the mix is the point; a wing in another finish
+  reads as two buildings glued together.
+- Not reviewed yet: the wall in art and the new buildings (director only). The reviewer runs once `civic-3` is in.

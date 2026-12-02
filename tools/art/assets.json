@@ -1531,10 +1531,10 @@
           "desc": "a small humble parish church of a poor quarter: low whitewashed walls with a band of ochre at the base, one modest square bell tower with a little red tiled cap, a plain wooden double door, a terracotta gable roof, a wooden cross on the gable"
         }
       ],
-      "note": "Stage 5 of the real-plan map: the four churches that wore the cathedral sprite. Each must read as a different building from the cathedral and from each other.",
+      "note": "Stage 5 of the real-plan map: the four churches that wore the cathedral sprite. Each must read as a different building from the cathedral and from each other. 2026-12-02 Daniel: the Jesuit church 'looks weird, different front and back' (a pink stone front on a white house). iglesia_compania is published but not used; iglesia_jesuitas in civic-3 replaces it.",
       "task": "dfc4da44-41f3-493b-943a-98c2f5c30edc",
       "url": "https://edit.comfyonline.app/result/dd349358-7a51-4663-91e0-2391a28f472f.jpg",
-      "approved": null,
+      "approved": "2026-12-02",
       "recorded": "2026-12-02",
       "made_with": [
         2,
@@ -1587,7 +1587,7 @@
       "note": "Stage 5 of the real-plan map: the fort on San Lazaro hill and what stands outside the walls.",
       "task": "3ae32f3b-c836-42f8-99ab-5e5cb21628c5",
       "url": "https://edit.comfyonline.app/result/a93edf38-d0bd-4bf8-9295-0183181a3d8a.jpg",
-      "approved": null,
+      "approved": "2026-12-02",
       "recorded": "2026-12-02",
       "made_with": [
         2,
@@ -1639,6 +1639,58 @@
       "note": "Stage 5 of the real-plan map: the convents on the plan (La Merced, San Agustin, Santa Clara, San Diego), El Matadero in Getsemani and a hospital.",
       "task": "6c95e60a-826d-4d97-8091-431e089b5748",
       "url": "https://edit.comfyonline.app/result/9cae2b7b-c31e-4b1b-a579-9aee68629253.jpg",
+      "approved": "2026-12-02",
+      "recorded": "2026-12-02",
+      "made_with": [
+        2,
+        2,
+        "4:3",
+        "https://edit.comfyonline.app/ac683588-3078-4d19-9062-9b56650db2e8.png"
+      ]
+    },
+    "civic-3": {
+      "what": "buildings",
+      "cols": 2,
+      "rows": 2,
+      "aspect_ratio": "4:3",
+      "each": "Each one is complete and free-standing, with its whole roof and both front walls visible down to the base.",
+      "cells": [
+        {
+          "id": "iglesia_jesuitas",
+          "footprint": [
+            5,
+            5
+          ],
+          "desc": "a Jesuit church around 1600 that is one single building, built entirely of the same pale coral stone blocks on every wall, front, side and back alike: a tall stone front with a round-arched doorway between two pairs of columns and two short matching bell towers, one long nave behind it with small arched windows and stone buttresses along the side wall, and one terracotta gable roof over the whole nave; no other wing or house attached"
+        },
+        {
+          "id": "palacio_inquisicion",
+          "footprint": [
+            5,
+            4
+          ],
+          "desc": "the palace of the Inquisition: a severe two-storey whitewashed town palace with a terracotta hip roof, a very large carved stone doorway in the middle with a stone coat of arms above it, a row of dark wooden box balconies on the upper floor, small barred windows on the ground floor, and a little barred window with a cross beside the door"
+        },
+        {
+          "id": "cabildo",
+          "footprint": [
+            5,
+            3
+          ],
+          "desc": "the town council house: a long two-storey whitewashed building with an open arcade of round arches along the whole ground floor and a second open arcade gallery along the whole upper floor, a terracotta roof, a small bell turret in the middle of the roof, and a wooden notice board by the middle arch"
+        },
+        {
+          "id": "mercado",
+          "footprint": [
+            5,
+            3
+          ],
+          "desc": "a covered market hall open on all sides: a long terracotta roof carried on two rows of thick whitewashed masonry pillars, with stalls underneath piled with fruit, sacks, fish and bolts of cloth, baskets and barrels around the pillars"
+        }
+      ],
+      "note": "Stage 5 of the real-plan map: the Jesuit church again as one stone building, and three civic buildings for the Plaza Mayor and the Plaza de los Coches.",
+      "task": "81acabe4-0405-454d-8956-d09159ccadbe",
+      "url": "https://edit.comfyonline.app/result/fb217837-dec5-45e8-9b92-645013a7148c.jpg",
       "approved": null,
       "recorded": "2026-12-02",
       "made_with": [

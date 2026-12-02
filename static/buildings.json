@@ -1404,6 +1404,162 @@
       ],
       "sheet": "characters-back-3",
       "kind": "people"
+    },
+    "iglesia_santo_domingo": {
+      "image": "buildings/iglesia_santo_domingo.png",
+      "w": 352,
+      "h": 287,
+      "scale": 2,
+      "anchor_x": 160,
+      "footprint": [
+        5,
+        6
+      ],
+      "sheet": "iglesias-1",
+      "kind": "buildings"
+    },
+    "iglesia_compania": {
+      "image": "buildings/iglesia_compania.png",
+      "w": 320,
+      "h": 271,
+      "scale": 2,
+      "anchor_x": 160,
+      "footprint": [
+        5,
+        5
+      ],
+      "sheet": "iglesias-1",
+      "kind": "buildings"
+    },
+    "iglesia_san_francisco": {
+      "image": "buildings/iglesia_san_francisco.png",
+      "w": 352,
+      "h": 246,
+      "scale": 2,
+      "anchor_x": 192,
+      "footprint": [
+        6,
+        5
+      ],
+      "sheet": "iglesias-1",
+      "kind": "buildings"
+    },
+    "iglesia_trinidad": {
+      "image": "buildings/iglesia_trinidad.png",
+      "w": 256,
+      "h": 226,
+      "scale": 2,
+      "anchor_x": 128,
+      "footprint": [
+        4,
+        4
+      ],
+      "sheet": "iglesias-1",
+      "kind": "buildings"
+    },
+    "castillo": {
+      "image": "buildings/castillo.png",
+      "w": 576,
+      "h": 394,
+      "scale": 2,
+      "anchor_x": 288,
+      "footprint": [
+        9,
+        9
+      ],
+      "sheet": "fuerte-1",
+      "kind": "buildings"
+    },
+    "bateria": {
+      "image": "buildings/bateria.png",
+      "w": 224,
+      "h": 160,
+      "scale": 2,
+      "anchor_x": 128,
+      "footprint": [
+        4,
+        3
+      ],
+      "sheet": "fuerte-1",
+      "kind": "buildings"
+    },
+    "garita": {
+      "image": "buildings/garita.png",
+      "w": 82,
+      "h": 90,
+      "scale": 2,
+      "anchor_x": 41,
+      "footprint": [
+        1,
+        1
+      ],
+      "sheet": "fuerte-1",
+      "kind": "buildings"
+    },
+    "hospital_lazaro": {
+      "image": "buildings/hospital_lazaro.png",
+      "w": 256,
+      "h": 181,
+      "scale": 2,
+      "anchor_x": 160,
+      "footprint": [
+        5,
+        3
+      ],
+      "sheet": "fuerte-1",
+      "kind": "buildings"
+    },
+    "convento": {
+      "image": "buildings/convento.png",
+      "w": 384,
+      "h": 292,
+      "scale": 2,
+      "anchor_x": 192,
+      "footprint": [
+        6,
+        6
+      ],
+      "sheet": "conventos-1",
+      "kind": "buildings"
+    },
+    "convento_huerta": {
+      "image": "buildings/convento_huerta.png",
+      "w": 352,
+      "h": 262,
+      "scale": 2,
+      "anchor_x": 160,
+      "footprint": [
+        5,
+        6
+      ],
+      "sheet": "conventos-1",
+      "kind": "buildings"
+    },
+    "matadero": {
+      "image": "buildings/matadero.png",
+      "w": 224,
+      "h": 176,
+      "scale": 2,
+      "anchor_x": 128,
+      "footprint": [
+        4,
+        3
+      ],
+      "sheet": "conventos-1",
+      "kind": "buildings"
+    },
+    "hospital": {
+      "image": "buildings/hospital.png",
+      "w": 288,
+      "h": 246,
+      "scale": 2,
+      "anchor_x": 160,
+      "footprint": [
+        5,
+        4
+      ],
+      "sheet": "conventos-1",
+      "kind": "buildings"
     }
   }
 }
