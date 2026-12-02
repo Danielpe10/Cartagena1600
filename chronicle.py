@@ -67,6 +67,10 @@ def entries(tl: dict, prev: dict = None) -> List[str]:
             out.append("El gremio de {} expulsa a {} por reincidente.".format(good, by))
         elif kind == "dissolved":
             out.append("El gremio de {} queda disuelto.".format(good))
+    # ---- families
+    for e in (tl.get("people") or {}).get("events") or []:
+        t = e.get("text", "")
+        out.append((t[:1].upper() + t[1:]).rstrip(".") + ".")
     # ---- petitions
     for e in (tl.get("petitions") or {}).get("events") or []:
         k = e.get("kind")

@@ -91,7 +91,7 @@ VERBS: Dict[str, dict] = {
     "DENY":   {"who": "governor", "args": "<house>", "standing": "the Governor; that house has an open petition",
                "limit": "", "es": "deniega una petición"},
     # Messages between agents (messages.py). Same table, same gates; houses and the Governor alike.
-    "OFFER":  {"who": "any", "args": "<to> | <terms: gremio good floor, sell good qty price, or buy good qty price> | <words>",
+    "OFFER":  {"who": "any", "args": "<to> | <terms: gremio good floor, sell good qty price, buy good qty price, or marry groom's-house dowry> | <words>",
                "standing": "terms you could keep; the recipient can keep them too",
                "limit": "MSG_MAX_OPEN_OFFERS open; lapses after MSG_OFFER_TTL turns", "es": "ofrece un trato"},
     "ACCEPT": {"who": "any", "args": "<offer id>", "standing": "the offer is open and addressed to you",
@@ -228,6 +228,9 @@ def parse_action(text: str, good_aliases: Optional[Dict[str, str]] = None) -> Op
 
 
 def _parse_terms(text: str, good_aliases: Optional[Dict[str, str]] = None) -> Optional[dict]:
+    mm = re.match(r"^\s*MARRY\s+(.+?)\s+(\d+(?:\.\d+)?)\s*$", text or "", flags=re.I)
+    if mm:
+        return {"verb": "MARRY", "son_of": mm.group(1).strip(), "dowry": float(mm.group(2))}
     m = re.match(r"^\s*(GREMIO|SELL|BUY)\s+(.+?)\s+(\d+(?:\.\d+)?)(?:\s+(?:at|a)?\s*(\d+(?:\.\d+)?))?\s*$", text or "", flags=re.I)
     if not m:
         return None
@@ -832,8 +835,10 @@ def order_from_json(o: Any, good_aliases: Optional[Dict[str, str]] = None) -> Tu
             terms = {"verb": "GREMIO", "good": tg, "floor": tn("floor")}
         elif tv in ("SELL", "BUY") and tg and tn("qty") and tn("price"):
             terms = {"verb": tv, "good": tg, "qty": tn("qty"), "price": tn("price")}
+        elif tv == "MARRY" and t.get("son_of") and tn("dowry") is not None:
+            terms = {"verb": "MARRY", "son_of": str(t["son_of"]).strip(), "dowry": max(0.0, tn("dowry"))}
         else:
-            return None, "OFFER necesita terms: GREMIO good floor, o SELL/BUY good qty price"
+            return None, "OFFER necesita terms: GREMIO good floor, SELL/BUY good qty price, o MARRY son_of dowry"
         return {"verb": "OFFER", "to": to, "terms": terms, "words": str(o.get("words") or "")}, ""
     if verb == "PETITION":
         ask, why = order_from_json(o.get("petition"), good_aliases)
@@ -1052,6 +1057,29 @@ def messages_open(sim: Any, name: str) -> dict:
         H.append("  Houses that make what you use: " + "; ".join(p["sell_to_you"]) + ".")
         H.append('  {"kind":"OFFER","to":"<house>","terms":{"verb":"BUY","good":"<good>","qty":<n>,"price":<each>}}'
                  "   buys from their store, once, if accepted")
+    ppl = getattr(sim, "people", None)
+    if ppl is not None and name in ppl.households:
+        son, daughter = ppl.eligible(name, "m"), ppl.eligible(name, "f")
+        mine = ppl.households[name]["surname"]
+        cands = []
+        for o in sorted([x for x in sim.agents if x.name != name and not x.bankrupt and x.name in ppl.households
+                         and ppl.households[x.name]["surname"] != mine], key=lambda x: -float(x.gold)):
+            brides, grooms = ppl.eligible(o.name, "f"), ppl.eligible(o.name, "m")
+            if (son and brides) or (daughter and grooms):
+                cands.append("{} ({}{})".format(o.name, "has a daughter to marry" if (son and brides) else "",
+                                                ("; " if (son and brides) and (daughter and grooms) else "") +
+                                                ("has a son to marry" if (daughter and grooms) else "")))
+            if len(cands) >= 4:
+                break
+        if cands:
+            out["to"] = sorted(set(out["to"]) | {c.split(" (")[0] for c in cands})
+            out["marry"] = True
+            H.append("  Marriage: you have {} of age. Houses with a match: {}.".format(
+                " and ".join(x for x in (("a son, " + son["name"]) if son else "", ("a daughter, " + daughter["name"]) if daughter else "") if x),
+                "; ".join(cands)))
+            H.append('  {"kind":"OFFER","to":"<house>","terms":{"verb":"MARRY","son_of":"<the house that gives the groom>","dowry":<pesos>}}')
+            H.append("      the bride's house pays the dowry to the groom's house; the two houses become kin, and if a house is")
+            H.append("      left without a son of age it passes to the husband of its married daughter.")
     H.append('  {"kind":"SAY","to":"<name>","words":"..."}   words only; to any of the above or the Governor')
     for m in book.offers_to(name):
         out["refs"].append(m["id"])
@@ -1086,10 +1114,12 @@ def decision_schema(sim: Any, name: str, moods: List[str], good_aliases: Optiona
                "properties": {"kind": {"type": "string", "enum": kinds}, "to": enum(mo["to"]),
                               "ref": {"type": ["integer", "null"], "enum": mo["refs"] + [None]} if mo["refs"] else {"type": "null"},
                               "terms": {"type": ["object", "null"], "additionalProperties": False,
-                                        "properties": {"verb": {"type": "string", "enum": ["GREMIO", "SELL", "BUY"]},
+                                        "properties": {"verb": {"type": "string", "enum": ["GREMIO", "SELL", "BUY"] + (["MARRY"] if mo.get("marry") else [])},
                                                        "good": enum(mo["goods"]), "floor": opt("number"),
-                                                       "qty": opt("number"), "price": opt("number")},
-                                        "required": ["verb", "good", "floor", "qty", "price"]},
+                                                       "qty": opt("number"), "price": opt("number"),
+                                                       "son_of": enum(mo["to"] + [name]) if mo.get("marry") else {"type": "null"},
+                                                       "dowry": opt("number")},
+                                        "required": ["verb", "good", "floor", "qty", "price", "son_of", "dowry"]},
                               "words": opt("string")},
                "required": ["kind", "to", "ref", "terms", "words"]}
     return {"type": "object", "additionalProperties": False,
@@ -1153,6 +1183,25 @@ def _makes(agent: Any, good: str) -> bool:
 
 def _terms_gate(sim: Any, frm: str, to: str, t: dict, label) -> Tuple[Optional[str], str]:
     """(failing gate or None, reason). Checked when an offer is made and again when it is accepted."""
+    if t["verb"] == "MARRY":
+        book = getattr(sim, "people", None)
+        if book is None or GOVERNOR in (frm, to):
+            return "standing", "no cabe matrimonio entre esas partes"
+        groom_house = _canon(sim, t.get("son_of", ""))
+        if groom_house not in (frm, to):
+            return "shape", "son_of debe ser una de las dos casas"
+        t["son_of"] = groom_house
+        bride_house = to if groom_house == frm else frm
+        if book.eligible(groom_house, "m") is None:
+            return "standing", "{} no tiene hijo soltero en edad de casar".format(groom_house)
+        if book.eligible(bride_house, "f") is None:
+            return "standing", "{} no tiene hija soltera en edad de casar".format(bride_house)
+        if book.households[groom_house]["surname"] == book.households[bride_house]["surname"]:
+            return "legality", "son de la misma sangre: la Iglesia no lo consiente"
+        payer = _find_agent(sim, bride_house)
+        if t["dowry"] > max(0.0, float(payer.gold)) * config.MARRIAGE_MAX_DOWRY_CASH:
+            return "means", "{} no puede dotar con {:.0f} pesos".format(bride_house, t["dowry"])
+        return None, ""
     good = t["good"]
     allowed = getattr(sim, "goods_allowed", None)
     if allowed is not None and good not in allowed:
@@ -1191,6 +1240,13 @@ def _execute_terms(sim: Any, offer: dict, turn: int, label) -> Tuple[bool, str]:
     gate, why = _terms_gate(sim, frm, to, t, label)
     if gate:
         return False, why
+    if t["verb"] == "MARRY":
+        groom_house = t["son_of"]
+        bride_house = to if groom_house == frm else frm
+        payer, taker = _find_agent(sim, bride_house), _find_agent(sim, groom_house)
+        payer.gold -= t["dowry"]
+        taker.gold += t["dowry"]                        # a transfer between two houses: no money made
+        return True, sim.people.marry(groom_house, bride_house, t["dowry"], turn)
     good = t["good"]
     if t["verb"] == "GREMIO":
         book = sim.gremios
@@ -1297,7 +1353,17 @@ def rule_house_answers(sim: Any, turn: int) -> int:
         a = _find_agent(sim, to)
         if a is None or to in PERSISTENT_HOUSES or getattr(a, "is_player", False):
             continue
-        t, good, yes = offer["terms"], offer["terms"]["good"], False
+        t = offer["terms"]
+        if t["verb"] == "MARRY":
+            mine_pays = t["son_of"] != to                 # this house gives the bride and the dowry
+            cash = max(1.0, float(a.gold))
+            other = _find_agent(sim, offer["from"])
+            yes = (t["dowry"] <= cash * config.MARRIAGE_RULE_DOWRY_MAX and float(getattr(other, "gold", 0.0)) >= 0.8 * cash) \
+                if mine_pays else (t["dowry"] >= cash * config.MARRIAGE_RULE_DOWRY_MIN)
+            apply(sim, to, "{} {}".format("ACCEPT" if yes else "REJECT", offer["id"]), turn)
+            n += 1
+            continue
+        good, yes = t["good"], False
         ask = min([b.ask_prices.get(good, 0.0) for b in a.buildings if _output_good(b) == good] or [0.0])
         if t["verb"] == "GREMIO":
             yes = ask > 0 and t["floor"] >= ask * config.GREMIO_RULE_JOIN_MIN

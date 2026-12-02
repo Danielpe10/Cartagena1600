@@ -928,3 +928,74 @@ def test_lessons_are_checked_against_the_books():
     assert "not checked against the books" in "\n".join(m.tabs(15))
     g = c.OfficeMemory("El Gobernador")
     assert "[WHEN=" not in g.reflection_prompt(1, "x", "Spanish")
+
+
+def test_every_house_is_a_family_that_ages_dies_and_is_succeeded():
+    a = _run(1700, 24)
+    b = _run(1700, 24)
+    pa, pb = a.log[-1]["people"], b.log[-1]["people"]
+    assert pa["households"] == pb["households"]                              # the people have their own, seeded dice
+    assert set(pa["households"]) >= {x.name for x in a.agents} and pa["year"] == 24 // config.TURNS_PER_YEAR
+    kinds = [x["kind"] for L in a.log for x in L["people"]["events"]]
+    assert "succession" in kinds and "birth" in kinds
+    told = " ".join(line for L in a.log for line in L["chronicle"])
+    assert "Muere don" in told and ("hereda su hijo" in told or "sobrino" in told or "mayordomo" in told)
+    assert all(abs(L["flows"]["unexplained"]) < 1.0 for L in a.log)
+    assert all(h["head"] and h["head"]["alive"] for h in pa["households"].values() if not h["steward"])
+
+
+def test_marriage_by_letter_moves_the_dowry_and_makes_kin_and_can_pass_a_house_to_the_son_in_law():
+    e, aa, a, b = _clothing_sim()
+    P = e.people
+    A, B = P.households[a], P.households[b]
+    for h, sex, nm in ((A, "m", "Diego"), (B, "f", "Leonor")):            # a son of age in one house, a daughter in the other
+        h["members"] = [p for p in h["members"] if p["role"] != "child"]
+        h["members"].append(dict(P._person(sex, 22, h["surname"], "child"), name=nm))
+    assert aa.apply_order(e, a, {"verb": "OFFER", "to": b, "terms": {"verb": "MARRY", "son_of": b, "dowry": 100}}, e.turn)["applied"] is False
+    before = e.money_stock()
+    ga, gb = aa._find_agent(e, a).gold, aa._find_agent(e, b).gold
+    r = aa.apply_order(e, a, {"verb": "OFFER", "to": b, "terms": {"verb": "MARRY", "son_of": a, "dowry": 300}}, e.turn)
+    assert r["applied"] and "MARRY" in r["text"]
+    assert "MARRY" in aa.decision_schema(e, a, ["calculador"])["properties"]["messages"]["items"]["properties"]["terms"]["properties"]["verb"]["enum"]
+    assert aa.apply_order(e, b, {"verb": "ACCEPT", "ref": 1}, e.turn)["applied"]
+    assert aa._find_agent(e, a).gold == ga + 300 and aa._find_agent(e, b).gold == gb - 300 and abs(e.money_stock() - before) < 1e-6
+    assert P.kin[a] == [b] and P.kin[b] == [a] and P.eligible(a, "m") is None
+    log = e.run_turn()
+    assert any("casa con doña Leonor" in line for line in log["chronicle"])
+    assert log["relations"]["|".join(sorted((a, b)))]["kin"] is True
+    import people
+    assert "Kin by marriage: " + b in "\n".join(people.household_lines(log["people"], a))
+    # Algodón's head dies with no son: the house passes to the son-in-law, of Aguirre's family
+    B["members"] = [p for p in B["members"] if not (p["role"] == "child" and p["sex"] == "m")]
+    P._succeed(b, e.turn)
+    assert B["held_by"] == a and P.head(b)["name"] == "Diego"
+
+
+def test_a_new_head_brings_his_own_temper_and_inherits_the_lessons():
+    c = _brain()
+    import agent_actions
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tools"))
+    import agent_eval
+    seen = []
+    def spy(prompt, model, schema=None):
+        seen.append(prompt)
+        return agent_eval.scripted(prompt, model, schema)
+    c.PROVIDER_CALLS["spy"] = spy
+    try:
+        e = SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")
+        agent_actions.PERSISTENT_HOUSES = {"Casa Aguirre"}
+        brain = c.Cerebro(provider="spy", background=False, cast=["Casa Aguirre"], governor_every=0)
+        agent_actions.wire(brain, e, c.GOOD_ES)
+        brain.submit(e.run_turn())
+        assert "Your household (year" in seen[0] and "head of this house" in seen[0]
+        m = brain.mem["Casa Aguirre"]
+        m.add_lesson(1, "CUANDO sobre género HACER rebaja PORQUE así lo dicen los libros")
+        m.set_creed(1, "Hombre de volumen y de riesgo, sin paciencia.")
+        H = e.people.households["Casa Aguirre"]
+        H["members"] = [p for p in H["members"] if p["role"] != "child"] + [dict(e.people._person("m", 25, H["surname"], "child"), temper="Cautious Merchant")]
+        e.people._succeed("Casa Aguirre", e.turn)
+        brain.submit(e.run_turn())
+        assert m.creed == "" and m.lessons[0]["text"].startswith("(heredada) ")
+        assert "the old head has died" in seen[-1] and c.PERSONAS["Cautious Merchant"][:40] in seen[-1]
+    finally:
+        c.PROVIDER_CALLS.pop("spy", None); agent_actions.PERSISTENT_HOUSES = set()

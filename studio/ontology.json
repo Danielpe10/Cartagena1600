@@ -1044,7 +1044,7 @@
       },
       "OFFER": {
         "who": "any",
-        "args": "<to> | <terms: gremio good floor, sell good qty price, or buy good qty price> | <words>",
+        "args": "<to> | <terms: gremio good floor, sell good qty price, buy good qty price, or marry groom's-house dowry> | <words>",
         "standing": "terms you could keep; the recipient can keep them too",
         "limit": "MSG_MAX_OPEN_OFFERS open; lapses after MSG_OFFER_TTL turns",
         "es": "ofrece un trato"

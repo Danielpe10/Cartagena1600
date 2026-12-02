@@ -1409,6 +1409,20 @@ GOV_ORDER_TARIFF_MAX:   float = 1.50
 GOV_PETITION_TTL:       int   = 8      # turns an unanswered petition stays open
 GOV_ORDER_SPEND_MAX_MULT: float = 3.0
 
+# ── People and families (people.py; docs/AGENTS_AND_WORLD.md section 10) ─────────────────────
+# The only place where a turn has a length: read by the people module alone.
+TURNS_PER_YEAR:          int   = 4      # a turn is a season
+MAJORITY_AGE:            int   = 20     # a son may head the house
+MARRIAGE_AGE_MEN:        int   = 18
+MARRIAGE_AGE_WOMEN:      int   = 15
+# Yearly chance of death by age (upper bound of the band, chance). First guesses, to be tuned.
+MORTALITY_BY_AGE:        list  = [(14, 0.015), (39, 0.01), (54, 0.02), (64, 0.05), (200, 0.12)]
+MORTALITY_FEVER_MULT:    float = 3.0    # in a year of yellow fever
+BIRTH_CHANCE_PER_YEAR:   float = 0.22   # per wife of forty or under
+MARRIAGE_MAX_DOWRY_CASH: float = 0.50   # a dowry may take at most this share of the bride's house's cash
+MARRIAGE_RULE_DOWRY_MIN: float = 0.05   # a rule-driven groom's house wants a dowry of at least this share of its own cash
+MARRIAGE_RULE_DOWRY_MAX: float = 0.20   # a rule-driven bride's house pays at most this share of its cash
+
 # ── Messages between agents (messages.py; docs/AGENT_ARCHITECTURE_REVIEW.md step 4) ──
 MSG_OFFER_TTL:          int   = 4      # turns an unanswered offer stays open
 MSG_MAX_OPEN_OFFERS:    int   = 3      # open offers one agent may have out at once

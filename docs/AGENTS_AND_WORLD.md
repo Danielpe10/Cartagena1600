@@ -272,3 +272,24 @@ Nothing in this plan is committed to git yet; the work since session 9 sits in t
 5. **Widows and daughters heading houses** when there is no son of age — as proposed?
 
 Period customs here (dowry, widows running houses, inheritance) are from general knowledge and should be checked before they are presented as history in the game.
+
+### 2026-12-02 (session 26) — B1 People and B2 Families, built
+
+Decisions (Daniel): a year is **4 turns**; heads **may die**; **marriage as proposed**; **every house is a family**; widows and daughters as heads — **left for later**.
+
+- **`people.py`**: every house has a head (name, surname, age, temperament), usually a wife, and up to three children. Names and ages are drawn with the people's own dice, seeded from the run's seed, so the economy's random draws are untouched.
+- **Each year** (4 turns): everyone ages; a chance of death by age (tripled in a year of yellow fever); births to wives of forty or under; a son under a steward comes of age.
+- **Succession**: the eldest son of twenty or more; else the husband of a married daughter (the house then stands under his family, `held_by`); else the steward keeps the house until a son is of age; else a nephew arrives from Castile.
+- **Marriage** is a new kind of offer by letter: `{"verb":"MARRY","son_of":<house giving the groom>,"dowry":<pesos>}`. Gates: both houses have an eligible son and daughter (18 and 15), different surnames, the dowry within half the bride's house's cash. Accepted: the dowry moves from the bride's house to the groom's, the bride moves to her husband's household, the houses are kin. Rule-driven houses answer by rule (a groom's house wants at least 5% of its cash; a bride's house pays at most 20% and wants a house not much poorer than itself).
+- **For a model-driven house** a succession changes the character: the new head's temperament becomes the persona, the creed is cleared, the plan dropped, and the lessons are marked *(heredada)*. The succession wakes the house.
+- **Briefing**: a "Your household" tab (head, wife, children, daughters married out, kin); marriage matches and the offer form appear only when the house has a child of age and another house has a match. The ledger marks a pair as kin.
+- **Chronicle**: deaths, successions, births, marriages with their dowry.
+- `turn_log["people"]`: `year`, `households`, `events`.
+- Over three rule-driven runs of 30 turns: about 9 successions, 8 other deaths and 11 births per run across 39 houses. No marriages yet: rule-driven houses answer offers but do not make them.
+
+**Not built / limits**
+- A house inherited by a son-in-law keeps its own books and assets: the two houses are one family, not one firm. A true merger of assets is a separate piece of work (it changes who competes with whom).
+- A new head does not change how a *rule-driven* house behaves; only model-driven houses take the new temperament.
+- Rule-driven houses never propose a marriage.
+- Mortality, birth and dowry figures are first guesses. Period customs are from general knowledge, to be checked.
+- Tests: 52.

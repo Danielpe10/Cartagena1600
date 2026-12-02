@@ -60,6 +60,7 @@ import petitions as _petitions
 import messages as _messages
 import relations as _relations
 import chronicle as _chronicle
+import people as _people
 from resources import (
     BASE_PRICES, RECIPES,
     TEXTILES_CHAIN, SPIRITS_CHAIN, TOBACCO_CHAIN, CACAO_CHAIN,
@@ -320,6 +321,7 @@ class SimEngine:
         self.petitions  = _petitions.PetitionBook()   # what houses ask of the Governor
         self.messages   = _messages.MessageBook()     # what agents say to one another
         self.relations  = _relations.RelationBook()   # what has passed between each pair of agents
+        self.people     = _people.PeopleBook(seed)        # the families behind the houses
         self.town       = Town(population=sc["population"])
         self.town.housing_capacity = sc["housing_capacity"]
         self.governor   = Governor()
@@ -1697,6 +1699,9 @@ class SimEngine:
         self.ledger.begin_turn()
         _money_before = self.money_stock()
         _gold_at_start = {a.id: a.gold for a in self.agents}
+        self.people.ensure(self.agents, t)
+        self.people.tick(t, {a.name for a in self.agents if not a.bankrupt},
+                         fever=any("Fever" in str(getattr(ev, "name", "")) for ev in self.active_events))
         self.gremios.sweep(self.agents, t)
         self.petitions.sweep({a.name for a in self.agents if not a.bankrupt}, t)
         self.messages.sweep({a.name for a in self.agents if not a.bankrupt} | {"El Gobernador"}, t)
@@ -2640,6 +2645,7 @@ class SimEngine:
         turn_log["gremios"] = self.gremios.snapshot()
         turn_log["petitions"] = self.petitions.snapshot()
         turn_log["messages"] = self.messages.snapshot()
+        turn_log["people"] = self.people.snapshot()
         self.relations.absorb(turn_log)
         turn_log["relations"] = self.relations.snapshot()
         turn_log["chronicle"] = _chronicle.entries(turn_log, self.log[-1] if self.log else None)

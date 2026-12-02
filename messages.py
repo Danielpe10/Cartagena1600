@@ -33,6 +33,8 @@ def terms_text(t: Optional[dict]) -> str:
     v = t.get("verb")
     if v == "GREMIO":
         return "GREMIO {} postura {:g}".format(t["good"], t["floor"])
+    if v == "MARRY":
+        return "MARRY hijo de {} con hija de la otra casa, dote {:g}".format(t["son_of"], t["dowry"])
     if v in ("SELL", "BUY"):
         return "{} {} {:g} a {:g} la pieza".format(v, t["good"], t["qty"], t["price"])
     return str(v)

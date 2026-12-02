@@ -41,6 +41,7 @@ class RelationBook:
 
     def absorb(self, tl: dict) -> None:
         turn = int(tl.get("turn", 0))
+        self.absorb_people(tl)
         # ---- letters
         for e in (tl.get("messages") or {}).get("events") or []:
             k = e.get("kind")
@@ -92,8 +93,14 @@ class RelationBook:
                             turn, "{} la petición ({})".format({"granted": "concedió", "granted in part": "concedió en parte",
                                                                 "denied": "denegó"}[kind], e.get("text", "")))
 
+    def absorb_people(self, tl: dict) -> None:
+        for e in (tl.get("people") or {}).get("events") or []:
+            if e.get("kind") == "marriage":
+                self._count(e["house"], e["other"], "married_into", int(tl.get("turn", 0)), "emparentó por matrimonio (dote {:.0f})".format(e.get("dowry", 0)))
+                self._pair(e["house"], e["other"], int(tl.get("turn", 0)))["kin"] = True
+
     def snapshot(self) -> dict:
-        return {k: {"a": p["a"], "b": p["b"], "since": p["since"], "guild_turns": p["guild_turns"], "deals": p["deals"],
+        return {k: {"a": p["a"], "b": p["b"], "since": p["since"], "guild_turns": p["guild_turns"], "deals": p["deals"], "kin": bool(p.get("kin")),
                     "by": {n: dict(v) for n, v in p["by"].items()}, "events": list(p["events"])}
                 for k, p in self.pairs.items()}
 
@@ -113,6 +120,8 @@ def lines_for(relations: dict, name: str, limit: int = 4) -> List[str]:
             parts.append("offers: you made {} (it accepted {}, refused {}); it made {} (you accepted {}, refused {})".format(
                 offers(me), int(them.get("accepted", 0)), int(them.get("rejected", 0)),
                 offers(them), int(me.get("accepted", 0)), int(me.get("rejected", 0))))
+        if p.get("kin"):
+            parts.append("KIN by marriage")
         if p["deals"]:
             parts.append("{} sale(s) done between you".format(p["deals"]))
         if p["guild_turns"] or me.get("broke_floor") or them.get("broke_floor"):
