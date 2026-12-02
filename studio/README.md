@@ -340,3 +340,29 @@ uneven layout, the re-spaced plaza and the repainted flag all read as intended.
   (`coast_wobble`), more mangrove islets, labels that never overlap, period note (licence: around 1600-1650).
   Daniel: the outline "looks strong and authentic"; asked for diagonal wall pieces, clear bridge and gates,
   continuous house fronts, institutional blocks with their own art.
+
+## The real-plan map build: stages and gates (2026-12-02)
+Daniel: "this is a pretty big build, make sure you use our studio standards". So it runs like an episode: each
+stage has one deliverable, one gate, and nothing starts on a parent that has not passed its gate.
+
+| # | Stage | Deliverable | Gate (who) |
+|---|-------|-------------|-----------|
+| 1 | Outline | `studio/maps/cartagena_real.json` + `.sketch.png` + `.view.png` | **Daniel approves the outline** (v1 praised; v2 with his refinements not yet seen) |
+| 2 | Engine | ground drawn in pieces; map chosen at start (`--map`); standard map unchanged | QA reviewer passes B6 and the rest on the STANDARD map |
+| 3 | Ground | the real map walkable with code-drawn ground only: streets, plazas, water, coast, bridges | QA reviewer on the real map; then Daniel |
+| 4 | Lots | buildings from existing sprites: narrow streets, continuous fronts, institutions on their plots | QA reviewer (A1-A6); then Daniel |
+| 5 | Art | new sheets: wall on the diagonal, bridge, fort, churches | one TEST sheet first; each sheet approved before it is placed |
+| 6 | Life | people, houses' homes and errands, ships, music on the big map; a soak run of an hour or more | QA reviewer + the soak log; then Daniel |
+
+Rules for this build (the studio's, applied):
+- **Data, not code.** The city's shape lives in the plan file; a correction is numbers and a rebuild. The standard
+  map and its `world.json` are not touched by this build.
+- **One file, one owner.** Art-side commits name their files; the economy session's files are never swept in.
+- **Verify every hand-off** by checksum (text and binary) before running what was sent.
+- **Reviewer before Daniel.** Nothing is shown as done that the QA reviewer has not seen, or it is said plainly.
+- **Spend is announced before it is made**, one test sheet before any batch on a new recipe.
+- **Anything meant to run for hours is run for hours** before it is called done (stage 6).
+- **Every rule learned goes into this file and `qc.md` in the same session.**
+
+Stage 2 so far: the ground is drawn in pieces (`makeChunk` in `static/spectate.html`): 2048-px pieces, two made per
+frame, forty kept. Checked on the standard map by the director (no errors, same picture); reviewer running.

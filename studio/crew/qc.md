@@ -39,6 +39,10 @@ Do not edit any file. Do not soften a finding because it looks hard to fix.
       the road from the south gate is continuous; nothing outside floats on the wrong surface (a hut on water,
       a ship on land).
 
+- B6. The ground is drawn in square pieces as the camera moves. No piece may be missing (a flat square of
+      plain sea colour where land or textured water should be), and no straight seam, line or colour step may
+      show where two pieces meet.
+
 ### C. Wall and harbour
 - C1. The wall is continuous on all four sides, with a bastion on each corner; sections line up.
 - C2. Ships are on water, not on land; piers start at the quay and run into the water.

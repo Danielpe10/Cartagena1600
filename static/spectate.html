@@ -142,7 +142,6 @@ const FALLBACK_COLOR = {hacendado:'#eee8d6', campesino:'#d6c6a0', artesano:'#7e5
 let MAP = null, COLS = 80, ROWS = 48, VS = 1, SIM_COLS = 80, SIM_ROWS = 48, walk = null, OX = 0, WORLD_W = 0, WORLD_H = 0;
 const GS = 0.5;                   // the ground is pre-drawn at half size, then shown as chunky pixels
 let chars = null, charMeta = null, sprites = {}, spriteImg = {};
-let ground = null, frontWalls = null;  // pre-rendered layers
 let placed = [];                        // buildings and stalls, ready to draw
 let waterTiles = [];
 let OUT = null, PAD = 0, PADY = 0;   // the country round the city (studio/world.json 'outside'): PAD picture tiles on every side
@@ -198,7 +197,7 @@ async function boot() {
   walk = new Uint8Array(COLS * ROWS);
   for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) walk[r * COLS + c] = WALKABLE.has(tileAt(c, r)) ? 1 : 0;
 
-  renderGround();
+  setupGround();
   buildPlaced();
   buildOutside();
   fit(); window.addEventListener('resize', fit);
@@ -252,7 +251,7 @@ function goHome() {                                       // rest on the Plaza M
   base.x = isoX(p[0] * VS, p[1] * VS); base.y = isoY(p[0] * VS, p[1] * VS); base.z = Math.max(fitZ * 2.4, 0.5);
 }
 
-/* ───────────────────────── ground (drawn once, in code) ───────────────────────── */
+/* ───────────────────────── ground (drawn in code, in pieces) ───────────────────────── */
 function diamond(g, c, r, lift) {
   const x = isoX(c, r), y = isoY(c, r) - (lift || 0);
   g.beginPath(); g.moveTo(x, y); g.lineTo(x + HW, y + HH); g.lineTo(x, y + 2 * HH); g.lineTo(x - HW, y + HH); g.closePath();
@@ -346,7 +345,10 @@ function outer(c, r) {                                        // -> [kind, how f
   if (e > 1 && smooth(c, r, 9) > 0.55) return ['mangrove', 0];
   return ['grass', 0];
 }
-function ripple(c, r) { waterTiles.push([isoX(c, r), isoY(c, r), rnd(c, r), rnd(c, r, 2) * 10]); }
+function ripple(c, r) {                                       // a place where a wave glints; kept with the ground piece it lies in
+  const x = isoX(c, r), y = isoY(c, r);
+  if (rippleInto && x >= rippleBox[0] && x < rippleBox[2] && y >= rippleBox[1] && y < rippleBox[3]) rippleInto.push([x, y, rnd(c, r), rnd(c, r, 2) * 10]);
+}
 const SEA_NEAR = [47, 147, 166], SEA_FAR = [39, 121, 140];
 function drawOuter(g, c, r) {
   const [kind, far] = outer(c, r), x = isoX(c, r), y = isoY(c, r), k = 0.95 + rnd(c, r) * 0.1;
@@ -371,33 +373,67 @@ function drawOuter(g, c, r) {
     for (let i = 0; i < (kind === 'mangrove' ? 4 : 2); i++) g.fillRect(x - 16 + rnd(c, r, i) * 32, y + 8 + rnd(c, r, i + 9) * 16, kind === 'mangrove' ? 7 : 4, kind === 'mangrove' ? 4 : 2);
   }
 }
-function renderGround() {
+/* The ground is drawn in pieces, each when the camera first needs it, and the least recently seen are dropped.
+   (One canvas for the whole world works for a small map only: the real-plan map would need a canvas of some
+   13,000 x 6,700 px.)  A piece is CH world pixels square, drawn at GS, with a few pixels of overlap so no seam shows. */
+const CH = 2048, CH_LAP = 4, CH_KEEP = 40, CH_PER_FRAME = 2;
+const chunks = new Map();
+let rippleInto = null, rippleBox = null, chunkBudget = 0;
+function setupGround() {
   if (OUT) {                                                   // the road leaves by the south gate
     const gate = (MAP.placements || []).find(p => p.wall && p.walk);
     roadCols = gate ? [gate.c, gate.c + gate.w - 1] : null;
   }
-  const mk = () => { const cv = document.createElement('canvas'); cv.width = Math.ceil(WORLD_W * GS); cv.height = Math.ceil(WORLD_H * GS); return cv; };
-  ground = mk(); frontWalls = mk();
-  const g = ground.getContext('2d'), f = frontWalls.getContext('2d');
-  g.scale(GS, GS); f.scale(GS, GS);
-  g.fillStyle = '#27798c'; g.fillRect(0, 0, WORLD_W, WORLD_H);            // open sea beyond the map
-  for (let s = -2 * PAD; s < COLS + ROWS + 2 * PAD - 1; s++) {            // back to front, the country round the city included
-    for (let c = Math.max(-PAD, s - ROWS - PAD + 1); c <= Math.min(COLS + PAD - 1, s + PAD); c++) {
+  chunks.clear();
+}
+function groundTile(g, c, r) {
+  if (c < 0 || r < 0 || c >= COLS || r >= ROWS) { if (OUT) drawOuter(g, c, r); return; }
+  const t = tileAt(c, r);
+  if (t === T.WALL) {
+    drawTile(g, c, r, T.STREET);
+    if (!MAP.wall_art) drawWall(g, c, r);                       // with wall art the wall is a sprite, placed like a building
+  } else {
+    drawTile(g, c, r, t);
+    if (t === T.WATER) ripple(c, r);
+  }
+}
+function makeChunk(i, j) {
+  const x0 = i * CH - CH_LAP, y0 = j * CH - CH_LAP, size = CH + 2 * CH_LAP;
+  const cv = document.createElement('canvas'); cv.width = cv.height = Math.ceil(size * GS);
+  const g = cv.getContext('2d');
+  g.setTransform(GS, 0, 0, GS, -x0 * GS, -y0 * GS);
+  g.fillStyle = '#27798c'; g.fillRect(x0, y0, size, size);     // open sea beyond the map
+  const ch = { cv, x0, y0, size, ripples: [], seen: 0 };
+  rippleInto = ch.ripples; rippleBox = [i * CH, j * CH, (i + 1) * CH, (j + 1) * CH];
+  // every tile whose diamond can reach into this piece: c - r from the x range, c + r from the y range
+  const u0 = Math.floor((x0 - OX) / HW) - 2, u1 = Math.ceil((x0 + size - OX) / HW) + 2;
+  const v0 = Math.floor((y0 - TOP - PADY) / HH) - 3, v1 = Math.ceil((y0 + size - TOP - PADY) / HH) + 5;
+  for (let s = v0; s <= v1; s++) {                             // back to front
+    for (let c = Math.ceil((s + u0) / 2); c <= Math.floor((s + u1) / 2); c++) {
       const r = s - c;
-      if (c < 0 || r < 0 || c >= COLS || r >= ROWS) { drawOuter(g, c, r); continue; }
-      const t = tileAt(c, r);
-      if (t === T.WALL && MAP.wall_art) {                                  // the wall is art (placements): only its ground here
-        drawTile(g, c, r, T.STREET);
-      } else if (t === T.WALL) {
-        // walls at the back are behind everyone; walls at the front must be drawn over the people
-        if (c < VS || r < VS) { drawTile(g, c, r, T.STREET); drawWall(g, c, r); }
-        else { drawTile(g, c, r, T.STREET); drawWall(f, c, r); }
-      } else {
-        drawTile(g, c, r, t);
-        if (t === T.WATER) ripple(c, r);
-      }
+      if (c < -PAD || r < -PAD || c >= COLS + PAD || r >= ROWS + PAD) continue;
+      groundTile(g, c, r);
     }
   }
+  rippleInto = null;
+  return ch;
+}
+function visibleChunks(vw, vh, t) {                             // the pieces under the camera, made as the frame budget allows
+  const out = [];
+  const i0 = Math.floor((cam.x - vw / 2) / CH), i1 = Math.floor((cam.x + vw / 2) / CH);
+  const j0 = Math.floor((cam.y - vh / 2) / CH), j1 = Math.floor((cam.y + vh / 2) / CH);
+  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+    if (i < 0 || j < 0 || i * CH >= WORLD_W || j * CH >= WORLD_H) continue;
+    const key = i + ',' + j;
+    let ch = chunks.get(key);
+    if (!ch && chunkBudget > 0) { ch = makeChunk(i, j); chunks.set(key, ch); chunkBudget--; }
+    if (ch) { ch.seen = t; out.push(ch); }
+  }
+  if (chunks.size > CH_KEEP) {                                  // forget what has not been looked at for longest
+    const old = [...chunks.entries()].sort((a, b) => a[1].seen - b[1].seen).slice(0, chunks.size - CH_KEEP);
+    for (const [key] of old) chunks.delete(key);
+  }
+  return out;
 }
 
 /* ───────────────────────── buildings ───────────────────────── */
@@ -724,10 +760,10 @@ function drawActor(a, t) {
     ctx.fillText(MOOD_MARK[a.mood] || '·', cx, my + 4);
   }
 }
-function drawWater(t) {
+function drawWater(t, shown) {
   ctx.fillStyle = 'rgba(210,240,250,.55)';
   const hw = stage.width / cam.z / 2 + 40, hh = stage.height / cam.z / 2 + 40;
-  for (const [x, y, ph, dy] of waterTiles) {
+  for (const ch of shown) for (const [x, y, ph, dy] of ch.ripples) {
     if (x < cam.x - hw || x > cam.x + hw || y < cam.y - hh || y > cam.y + hh) continue;
     const w = (t / 2200 + ph) % 1;
     if (w < 0.4) ctx.fillRect(x - 14 + w * 40, y + 10 + dy, 12, 2);
@@ -773,8 +809,10 @@ function frame(t) {
   ctx.setTransform(cam.z, 0, 0, cam.z, stage.width / 2 - cam.x * cam.z, stage.height / 2 - cam.y * cam.z);
   const smooth = cam.z < 1.6;                              // blend while sprites are shown smaller than drawn; crisp pixels beyond
   ctx.imageSmoothingEnabled = smooth; ctx.imageSmoothingQuality = 'high';
-  ctx.drawImage(ground, 0, 0, WORLD_W, WORLD_H);
-  drawWater(t);
+  chunkBudget = CH_PER_FRAME;
+  const groundNow = visibleChunks(vw, vh, t);
+  for (const ch of groundNow) ctx.drawImage(ch.cv, ch.x0, ch.y0, ch.size, ch.size);
+  drawWater(t, groundNow);
   if (!placed.some(b => b.ship)) drawShip(4 * VS, 40 * VS, t, 9);            // code-drawn stand-in until ship art exists
   // what is on screen, in world pixels (with slack for tall sprites)
   const vx0 = cam.x - vw / 2 - 260, vx1 = cam.x + vw / 2 + 260, vy0 = cam.y - vh / 2 - 60, vy1 = cam.y + vh / 2 + 260;
@@ -788,7 +826,6 @@ function frame(t) {
   list.sort((u, v) => u[0] - v[0]);
   for (const it of list) { if (it[1]) drawActor(it[2], t); else { ctx.imageSmoothingEnabled = smooth; drawPlaced(it[2], t); } }
   ctx.imageSmoothingEnabled = smooth;
-  ctx.drawImage(frontWalls, 0, 0, WORLD_W, WORLD_H);
 
   if (fa) {
     const [cx, cy] = actorXY(fa), rr = 30 * (1.0 + 0.12 * Math.sin(t / 180));
