@@ -379,13 +379,13 @@ function wallRing(poly) {
   return { outer: off(WALL_T / 2), inner: off(-WALL_T / 2), norm };
 }
 // the stone of the approved wall art (muralla_alta): lit face, shaded face, joints, the walk, the parapet's cap
-const STONE = { lit: '#988870', mid: '#908068', shade: '#766652', line: 'rgba(72,58,46,.55)', walk: '#a39070', cap: '#b8a888', dark: '#605048' };
+const STONE = { lit: '#988870', mid: '#908068', shade: '#766652', line: 'rgba(72,58,46,.55)', walk: '#857560', cap: '#b8a888', dark: '#605048' };
 function drawWalls(g, box) {
   const P = (p, lift) => [isoX(p[0], p[1]), isoY(p[0], p[1]) + HH - lift];
   const fill = (pts, col) => { g.fillStyle = col; g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.closePath(); g.fill(); };
   const off = pts => box && (Math.max(...pts.map(p => p[0])) < box[0] || Math.min(...pts.map(p => p[0])) > box[2] || Math.max(...pts.map(p => p[1])) < box[1] || Math.min(...pts.map(p => p[1])) > box[3]);
   const mix = (a, b, u) => [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u];
-  const COURSE = 9, GATE_HALF = 2.6;
+  const COURSE = 9, GATE_HALF = 2.1;
   for (const poly of MAP.walls || []) {
     const { outer, inner, norm } = wallRing(poly), n = poly.length, runs = [];
     for (let i = 0; i < n; i++) {                              // each side of the town, in the stretches between its gates
@@ -444,15 +444,16 @@ function drawWalls(g, box) {
         face(a, b, lit, 0, WALL_UP, r.i, false, a0, b0);
         if (!LITE) { const q0 = P(a0, 0), q1 = P(b0, 0); if (!off([q0, q1])) fill([q0, q1, [q1[0], q1[1] - 7], [q0[0], q0[1] - 7]], 'rgba(40,30,20,.20)'); }
       }
-      for (const [o, i2, cut] of [[r.oa, r.ia, r.u0 > 0.001], [r.ob, r.ib, r.u1 < 0.999]]) if (cut) face(o, i2, false, 0, WALL_UP, r.i + 7);
+      // a cut end (at a gate) is the wall's own section: sloped both sides, square across
+      for (const [o, i2, cut] of [[r.oa, r.ia, r.u0 > 0.001], [r.ob, r.ib, r.u1 < 0.999]]) if (cut) face(o, i2, false, 0, WALL_UP, r.i + 7, false, push(o, WALL_BATTER), push(i2, -WALL_BATTER * 0.6));
     }
     for (const r of runs) {                                    // 2. the walk on top, paved
       const q = [P(r.oa, WALL_UP), P(r.ob, WALL_UP), P(r.ib, WALL_UP), P(r.ia, WALL_UP)];
       if (off(q)) continue;
       fill(q, STONE.walk);
       if (LITE) continue;
-      g.strokeStyle = 'rgba(80,64,46,.28)'; g.lineWidth = 1;
-      for (let s = 0.5; s < r.len * (r.u1 - r.u0); s += 1) {
+      g.strokeStyle = 'rgba(52,42,30,.38)'; g.lineWidth = 1;
+      for (let s = 0.5; s < r.len * (r.u1 - r.u0); s += 0.7) {
         const u = s / (r.len * (r.u1 - r.u0)), a = P(mix(r.oa, r.ob, u), WALL_UP), b = P(mix(r.ia, r.ib, u), WALL_UP);
         g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke();
       }
@@ -463,15 +464,14 @@ function drawWalls(g, box) {
       edges.push({ a, b, isOuter, lit: r.lit === (r.seen > 0), z: a[0] + a[1] + b[0] + b[1], i: r.i });
     edges.sort((u, v) => u.z - v.z);
     for (const e of edges) {
-      const up = e.isOuter ? WALL_PARAPET : 4;
+      const up = WALL_PARAPET;
       const q = [P(e.a, WALL_UP), P(e.b, WALL_UP), P(e.b, WALL_UP + up), P(e.a, WALL_UP + up)];
       if (off(q)) continue;
       fill(q, e.lit ? STONE.lit : STONE.shade);
       g.strokeStyle = STONE.cap; g.lineWidth = 2; g.beginPath(); g.moveTo(q[3][0], q[3][1]); g.lineTo(q[2][0], q[2][1]); g.stroke();
       g.strokeStyle = STONE.dark; g.lineWidth = 1; g.beginPath(); g.moveTo(q[0][0], q[0][1]); g.lineTo(q[1][0], q[1][1]); g.stroke();
-      if (!e.isOuter) continue;
       const len = Math.hypot(e.b[0] - e.a[0], e.b[1] - e.a[1]);
-      for (let s = 0.3; s < len; s += 0.62) {                  // merlons: stone blocks standing close together
+      for (let s = e.isOuter ? 0.3 : 0.6; s < len - 0.2; s += e.isOuter ? 0.62 : 1.24) {   // closer on the outside, where the guns are                  // merlons: stone blocks standing close together
         const [x, y] = P(mix(e.a, e.b, s / len), WALL_UP + up);
         g.fillStyle = STONE.dark; g.fillRect(x - 8, y - 14, 16, 15);
         g.fillStyle = STONE.lit; g.fillRect(x - 7, y - 13, 9, 13);
