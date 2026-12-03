@@ -360,3 +360,9 @@ Notes: molasses and cured tobacco now sit at their price ceiling (stand-in deman
 - `--check` and a test fail when the file is stale or when the lists disagree (goods without a name, an archetype without persona or sprite, sprite kinds missing from `characters.json`, parser verbs vs prompt verbs, building kinds in `studio/world.json` unknown to the simulation).
 - Label policy: `label_es` = the game UI's name (`play_server.GOOD_NAMES`); `spoken_es` = the agent brain's short form. `export_html.py` still has four tables of its own with different wording; not touched.
 - The one real gap found was fixed: the "Indigo Specialist" preset had no persona or sprite kind.
+
+# 2026-12-03 — construction goods: piedra, cal, teja (branch `construction-goods`)
+
+- Step 2 of `CONSTRUCTION_ECONOMY_REVIEW.md` (art-ashes branch): `STONE_CHAIN` (piedra 2.0 → cal 8.0, 2:1) and `TILE_CHAIN` (clay → teja 5.0, 2:1), era 1600; Cantera de Tierrabomba, Calera de la Bahía, Tejar de Turbaco; Governor housing tiers also draw teja / cal / piedra (`config.GOV_HOUSING_MATERIAL_COSTS`).
+- Found: `DEFAULT_COMPANIES` was 49 while the roster held 54, so the timber and brick houses (and the Herrería) had never spawned. Now 57 = the whole roster.
+- Found: the royal depot (engine step 0b) buys up to regen × 18 units of each construction good, but `Town.regenerate` caps the reserve at regen × 6 every turn, so most of what the treasury buys is discarded. `cartagena_1600`, 100 turns: the depot spends ~22,000 PoE, housing uses ~5% of the goods. That spending is what keeps the seven construction houses solvent. Tried in memory, not applied: with the reserve not cut back, the depot spends ~2,800, the treasury ends ~13,000 instead of ~2,000-3,900, and the construction houses end near zero (the Calera fails at turn 82 on seed 1700). Housing alone is too small a buyer; rebuilding and the wall are the real one.
