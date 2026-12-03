@@ -15,6 +15,7 @@
 | Understand a number in the economy or a money flow | `ECON_REVIEW_FINDINGS_2026-12-01.md` (bugs, flows, era, wages; supersedes older balance notes in `CLAUDE.md`) |
 | Work on art, the map, the spectator view | `studio/README.md` (source of truth), `WORKSTREAM_ART.md` |
 | Pick up the economy workstream's session log | `WORKSTREAM_ECONOMY_REVIEW.md` |
+| Know what groundwork comes before the next systems (gate, saved state, system registry) | `FOUNDATION_PLAN.md` |
 
 ## What each document is
 
@@ -26,6 +27,7 @@
 | `INTEL_AND_LIES.md` | Design (B10) | Built and wired (2026-12-02) |
 | `INTEL_WIRING.patch` | Patch for `git apply` (not a document) | Applied 2026-12-02; obsolete, not in git, can be deleted |
 | `ECON_REVIEW_FINDINGS_2026-12-01.md` | Findings, dated | Frozen record of the economy review |
+| `FOUNDATION_PLAN.md` | Review and plan: the project as a software factory, steps 0-6 | Written 2026-12-03; step 0 built |
 | `WORKSTREAM_ECONOMY_REVIEW.md` | Brief and session log (Workstream A) | Open |
 | `WORKSTREAM_ART.md` | Brief (Workstream B) | Open |
 | `studio/README.md`, `studio/crew/qc.md` | Art studio rules and QA | Source of truth for visual work |
