@@ -8,6 +8,10 @@ from __future__ import annotations
 
 from typing import Any, Dict, List
 
+import intel as _intel
+import politics as _politics
+import cabildo as _cabildo
+
 GOOD_ES = {"clothing": "ropa", "cloth": "paño", "raw_cotton": "algodón", "rum": "ron", "bread": "pan", "cigars": "cigarros",
            "chocolate": "chocolate", "flour": "harina", "grain": "trigo", "sugar_cane": "caña", "molasses": "melaza"}
 
@@ -59,6 +63,10 @@ def entries(tl: dict, prev: dict = None) -> List[str]:
             verb = {"accepted": "acepta", "rejected": "rechaza", "lapsed": "deja sin respuesta", "failed": "no puede cumplir"}.get(e.get("outcome"))
             if verb and e.get("outcome") != "lapsed":
                 out.append("{} {} la oferta de {}.".format(e["from"], verb, e["to"]))
+    # ---- what was told, and what the books showed
+    out += _intel.chronicle_lines((tl.get("intel") or {}).get("events"))
+    out += _politics.chronicle_lines((tl.get("politics") or {}).get("events"))
+    out += _cabildo.chronicle_lines((tl.get("cabildo") or {}).get("events"))
     # ---- guilds
     members = {g: v.get("members") or [] for g, v in ((tl.get("gremios") or {}).get("gremios") or {}).items()}
     for e in (tl.get("gremios") or {}).get("events") or []:

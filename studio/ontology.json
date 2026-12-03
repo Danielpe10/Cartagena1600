@@ -975,7 +975,7 @@
       "HIRE": {
         "args": "<n> [farm|mill|workshop]",
         "standing": "has a building (of that kind, if one is named)",
-        "limit": "AGENT_ACTION_MAX_HEADCOUNT_STEP per order; building capacity",
+        "limit": "AGENT_ACTION_MAX_HEADCOUNT_STEP per order; building capacity; the input on hand must feed the hands already there",
         "es": "contrata brazos"
       },
       "FIRE": {
@@ -1065,10 +1065,132 @@
       },
       "SAY": {
         "who": "any",
-        "args": "<to> | <words>",
+        "args": "<to> | <words> | <claims: about, fact, good, value>",
         "standing": "the recipient is alive",
-        "limit": "MSG_MAX_PER_TURN messages a turn",
+        "limit": "MSG_MAX_PER_TURN messages a turn; INTEL_MAX_CLAIMS_PER_TURN claims",
         "es": "dice algo a otro"
+      },
+      "SPY": {
+        "who": "any",
+        "args": "<house>",
+        "standing": "the house is alive and is not the Governor",
+        "limit": "SPY_COST pesos to the households; one a turn; SPY_COOLDOWN turns per target",
+        "es": "manda averiguar los libros de otra casa"
+      },
+      "GIFT": {
+        "args": "<house or the Governor> <pesos>",
+        "standing": "the receiver is alive and is not you",
+        "limit": "GIFT_MAX_SHARE of cash; GIFTS_PER_TURN a turn; seen only by giver and receiver",
+        "es": "hace un regalo"
+      },
+      "REPAY": {
+        "args": "<creditor> <pesos>",
+        "standing": "you owe that creditor",
+        "limit": "your cash",
+        "es": "paga a cuenta de una deuda"
+      },
+      "DEMAND": {
+        "args": "<debtor>",
+        "standing": "that house owes you and the debt is overdue",
+        "limit": "one open case per debtor",
+        "es": "reclama ante el Gobernador una deuda vencida"
+      },
+      "FORGIVE": {
+        "args": "<debtor>",
+        "standing": "that house owes you",
+        "limit": "",
+        "es": "perdona una deuda"
+      },
+      "GRANT": {
+        "who": "governor",
+        "args": "<house> <trade|industry|farm>",
+        "standing": "the Governor; the house lacks that licence",
+        "limit": "GOV_ACTS_PER_TURN acts a turn",
+        "es": "concede una licencia"
+      },
+      "REVOKE": {
+        "who": "governor",
+        "args": "<house> <trade|industry|farm>",
+        "standing": "the Governor; the house holds that licence",
+        "limit": "GOV_ACTS_PER_TURN acts a turn",
+        "es": "retira una licencia"
+      },
+      "SEIZE": {
+        "who": "governor",
+        "args": "<house> <pesos>",
+        "standing": "the Governor; for a creditor, the case is before him this turn",
+        "limit": "GOV_FINE_MAX for the Crown; cash first, then goods at the market price",
+        "es": "embarga caja y géneros"
+      },
+      "FINE": {
+        "who": "governor",
+        "args": "<house> <pesos>",
+        "standing": "the Governor",
+        "limit": "GOV_FINE_MAX; what the cash cannot pay is owed to the Crown",
+        "es": "multa a una casa"
+      },
+      "PARDON": {
+        "who": "governor",
+        "args": "<house>",
+        "standing": "the Governor; the house owes the Crown or has goods held",
+        "limit": "",
+        "es": "perdona multas y devuelve lo embargado"
+      },
+      "DISMISS": {
+        "who": "governor",
+        "args": "<house that demanded>",
+        "standing": "the Governor; its case is before him this turn",
+        "limit": "",
+        "es": "deja estar una demanda"
+      },
+      "STAND": {
+        "args": "",
+        "standing": "any live house",
+        "limit": "once per election",
+        "es": "se presenta a la elección del Cabildo"
+      },
+      "VOTE": {
+        "args": "<candidate>",
+        "standing": "the candidate stands for the next election",
+        "limit": "one vote per house",
+        "es": "vota en la elección del Cabildo"
+      },
+      "TASA": {
+        "args": "<good> <price cap>",
+        "standing": "holds a seat in the Cabildo",
+        "limit": "one open motion per councillor; within the price bounds",
+        "es": "propone una tasa (precio máximo)"
+      },
+      "BREAK": {
+        "args": "<good>",
+        "standing": "holds a seat; a gremio of that good exists",
+        "limit": "one open motion per councillor",
+        "es": "propone romper un gremio"
+      },
+      "NOMINATE": {
+        "args": "<house>",
+        "standing": "holds a seat; the house lacks a trade licence",
+        "limit": "one open motion per councillor",
+        "es": "propone a una casa para licencia de comercio"
+      },
+      "AYE": {
+        "args": "<motion id>",
+        "standing": "holds a seat; the motion is open",
+        "limit": "",
+        "es": "vota sí a una moción"
+      },
+      "NAY": {
+        "args": "<motion id>",
+        "standing": "holds a seat; the motion is open",
+        "limit": "",
+        "es": "vota no a una moción"
+      },
+      "VETO": {
+        "who": "governor",
+        "args": "<motion id>",
+        "standing": "the Governor; the Cabildo carried that motion",
+        "limit": "",
+        "es": "veta un acuerdo del Cabildo"
       }
     }
   },

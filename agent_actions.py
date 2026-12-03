@@ -98,10 +98,50 @@ VERBS: Dict[str, dict] = {
                "limit": "the deal must still be possible when accepted", "es": "acepta un trato"},
     "REJECT": {"who": "any", "args": "<offer id>", "standing": "the offer is open and addressed to you",
                "limit": "", "es": "rechaza un trato"},
-    "SAY":    {"who": "any", "args": "<to> | <words>", "standing": "the recipient is alive",
-               "limit": "MSG_MAX_PER_TURN messages a turn", "es": "dice algo a otro"},
+    "SAY":    {"who": "any", "args": "<to> | <words> | <claims: about, fact, good, value>", "standing": "the recipient is alive",
+               "limit": "MSG_MAX_PER_TURN messages a turn; INTEL_MAX_CLAIMS_PER_TURN claims", "es": "dice algo a otro"},
+    "SPY":    {"who": "any", "args": "<house>", "standing": "the house is alive and is not the Governor",
+               "limit": "SPY_COST pesos to the households; one a turn; SPY_COOLDOWN turns per target", "es": "manda averiguar los libros de otra casa"},
+    "GIFT":    {"args": "<house or the Governor> <pesos>", "standing": "the receiver is alive and is not you",
+                "limit": "GIFT_MAX_SHARE of cash; GIFTS_PER_TURN a turn; seen only by giver and receiver", "es": "hace un regalo"},
+    "REPAY":   {"args": "<creditor> <pesos>", "standing": "you owe that creditor",
+                "limit": "your cash", "es": "paga a cuenta de una deuda"},
+    "DEMAND":  {"args": "<debtor>", "standing": "that house owes you and the debt is overdue",
+                "limit": "one open case per debtor", "es": "reclama ante el Gobernador una deuda vencida"},
+    "FORGIVE": {"args": "<debtor>", "standing": "that house owes you", "limit": "", "es": "perdona una deuda"},
+    "GRANT":   {"who": "governor", "args": "<house> <trade|industry|farm>", "standing": "the Governor; the house lacks that licence",
+                "limit": "GOV_ACTS_PER_TURN acts a turn", "es": "concede una licencia"},
+    "REVOKE":  {"who": "governor", "args": "<house> <trade|industry|farm>", "standing": "the Governor; the house holds that licence",
+                "limit": "GOV_ACTS_PER_TURN acts a turn", "es": "retira una licencia"},
+    "SEIZE":   {"who": "governor", "args": "<house> <pesos>", "standing": "the Governor; for a creditor, the case is before him this turn",
+                "limit": "GOV_FINE_MAX for the Crown; cash first, then goods at the market price", "es": "embarga caja y géneros"},
+    "FINE":    {"who": "governor", "args": "<house> <pesos>", "standing": "the Governor",
+                "limit": "GOV_FINE_MAX; what the cash cannot pay is owed to the Crown", "es": "multa a una casa"},
+    "PARDON":  {"who": "governor", "args": "<house>", "standing": "the Governor; the house owes the Crown or has goods held",
+                "limit": "", "es": "perdona multas y devuelve lo embargado"},
+    "DISMISS": {"who": "governor", "args": "<house that demanded>", "standing": "the Governor; its case is before him this turn",
+                "limit": "", "es": "deja estar una demanda"},
+    "STAND":   {"args": "", "standing": "any live house", "limit": "once per election", "es": "se presenta a la elección del Cabildo"},
+    "VOTE":    {"args": "<candidate>", "standing": "the candidate stands for the next election", "limit": "one vote per house",
+                "es": "vota en la elección del Cabildo"},
+    "TASA":    {"args": "<good> <price cap>", "standing": "holds a seat in the Cabildo", "limit": "one open motion per councillor; within the price bounds",
+                "es": "propone una tasa (precio máximo)"},
+    "BREAK":   {"args": "<good>", "standing": "holds a seat; a gremio of that good exists", "limit": "one open motion per councillor",
+                "es": "propone romper un gremio"},
+    "NOMINATE": {"args": "<house>", "standing": "holds a seat; the house lacks a trade licence", "limit": "one open motion per councillor",
+                  "es": "propone a una casa para licencia de comercio"},
+    "AYE":     {"args": "<motion id>", "standing": "holds a seat; the motion is open", "limit": "", "es": "vota sí a una moción"},
+    "NAY":     {"args": "<motion id>", "standing": "holds a seat; the motion is open", "limit": "", "es": "vota no a una moción"},
+    "VETO":    {"who": "governor", "args": "<motion id>", "standing": "the Governor; the Cabildo carried that motion", "limit": "",
+                "es": "veta un acuerdo del Cabildo"},
 }
-MESSAGE_VERBS = ("OFFER", "ACCEPT", "REJECT", "SAY")
+CABILDO_VERBS = ("STAND", "VOTE", "TASA", "BREAK", "NOMINATE", "AYE", "NAY")
+HOUSE_POLITICS = ("GIFT", "REPAY", "DEMAND", "FORGIVE")
+GOV_POLITICS = ("GRANT", "REVOKE", "SEIZE", "FINE", "PARDON", "DISMISS")
+_CAB_TEXT = {"TASA": "tasa de {good} a {amount:g} la pieza", "BREAK": "romper el gremio de {good}",
+             "NOMINATE": "proponer a {house} para licencia de comercio"}
+MESSAGE_VERBS = ("OFFER", "ACCEPT", "REJECT", "SAY", "SPY")
+MAX_CLAIMS_PER_LETTER = 2
 MAX_MESSAGES = 2        # messages one decision may carry (besides its orders)
 _BUILDING_WORDS = {"farm": "farm", "hacienda": "farm", "finca": "farm", "campo": "farm",
                    "mill": "mill", "molino": "mill", "telar": "mill", "hilandería": "mill",
@@ -178,6 +218,8 @@ def parse_action(text: str, good_aliases: Optional[Dict[str, str]] = None) -> Op
         if not good:
             return None
         return {"verb": "STOCK", "good": good, "stock": None if auto else float(qm.group(1)), "max_price": cap}
+    if verb == "SPY":
+        return {"verb": "SPY", "to": rest.strip(" .\"'")} if rest.strip() else None
     if verb in ("ACCEPT", "REJECT"):
         n = re.search(r"\d+", rest)
         return {"verb": verb, "ref": int(n.group())} if n else None
@@ -187,6 +229,29 @@ def parse_action(text: str, good_aliases: Optional[Dict[str, str]] = None) -> Op
             return {"verb": "SAY", "to": parts[0], "words": "|".join(parts[1:]).strip()} if len(parts) >= 2 else None
         terms = _parse_terms(parts[1], good_aliases) if len(parts) >= 2 else None
         return {"verb": "OFFER", "to": parts[0], "terms": terms, "words": "|".join(parts[2:]).strip()} if terms else None
+    if verb == "STAND":
+        return {"verb": "STAND"}
+    if verb in ("VOTE", "NOMINATE"):
+        return {"verb": verb, "house": rest.strip(" .\"'")} if rest.strip() else None
+    if verb in ("AYE", "NAY", "VETO"):
+        n = re.search(r"\d+", rest)
+        return {"verb": verb, "n": int(n.group())} if n else None
+    if verb in ("TASA", "BREAK"):
+        tm = re.search(r"(\d+(?:\.\d+)?)\s*(?:PoE|pesos)?\s*$", rest) if verb == "TASA" else None
+        if verb == "TASA" and not tm:
+            return None
+        good = _resolve_good((rest[:tm.start()] if tm else rest).strip(), good_aliases or {})
+        if not good:
+            return None
+        return {"verb": "TASA", "good": good, "amount": float(tm.group(1))} if tm else {"verb": "BREAK", "good": good}
+    if verb in ("GIFT", "REPAY", "SEIZE", "FINE"):
+        am = re.match(r"^(.+?)\s+(\d+(?:\.\d+)?)\s*(?:PoE|pesos)?\s*$", rest, flags=re.I)
+        return {"verb": verb, "house": am.group(1).strip(" .\"'"), "amount": float(am.group(2))} if am else None
+    if verb in ("DEMAND", "FORGIVE", "PARDON", "DISMISS"):
+        return {"verb": verb, "house": rest.strip(" .\"'")} if rest.strip() else None
+    if verb in ("GRANT", "REVOKE"):
+        lm = re.match(r"^(.+?)\s+(trade|industry|farm)\s*$", rest, flags=re.I)
+        return {"verb": verb, "house": lm.group(1).strip(" .\"'"), "licence": lm.group(2).lower()} if lm else None
     if verb == "PETITION":
         ask = parse_action(rest, good_aliases)
         return {"verb": "PETITION", "ask": ask} if ask and ask["verb"] in ("TAX", "TARIFF", "SPEND") else None
@@ -236,6 +301,9 @@ def parse_action(text: str, good_aliases: Optional[Dict[str, str]] = None) -> Op
 
 
 def _parse_terms(text: str, good_aliases: Optional[Dict[str, str]] = None) -> Optional[dict]:
+    lm = re.match(r"^\s*(LOAN|BORROW)\s+(\d+(?:\.\d+)?)\s+(\d+(?:\.\d+)?)\s*%\s+(\d+)\s*(?:turns?|vueltas?)?\s*$", text or "", flags=re.I)
+    if lm:
+        return {"verb": lm.group(1).upper(), "amount": float(lm.group(2)), "rate": float(lm.group(3)) / 100.0, "turns": int(lm.group(4))}
     mm = re.match(r"^\s*MARRY\s+(.+?)\s+(\d+(?:\.\d+)?)\s*$", text or "", flags=re.I)
     if mm:
         return {"verb": "MARRY", "son_of": mm.group(1).strip(), "dowry": float(mm.group(2))}
@@ -459,6 +527,12 @@ def _execute(sim: Any, agent: Any, name: str, act: dict, turn: int,
     if act["verb"] == "PETITION":
         return _petition(sim, name, act, turn, label)
 
+    if act["verb"] in HOUSE_POLITICS:
+        return _house_politics(sim, agent, name, act, turn)
+
+    if act["verb"] in CABILDO_VERBS:
+        return _cabildo(sim, agent, name, act, turn, label)
+
     if not buildings:
         return False, "no tiene talleres ni tierras que mandar"
 
@@ -571,6 +645,10 @@ def _govern(sim: Any, act: dict, turn: int, label) -> Tuple[bool, str]:
     d, book, verb = sim.directives, getattr(sim, "petitions", None), act["verb"]
     if verb == "HOLD":
         return True, "mantiene sus órdenes"
+    if verb in GOV_POLITICS:
+        return _gov_politics(sim, act, turn)
+    if verb == "VETO":
+        return _veto(sim, act, turn)
     if verb == "DENY":
         house = next((h for h in (book.open if book else {}) if h.lower() == act["house"].lower()), None)
         if house is None:
@@ -811,10 +889,143 @@ def order_text(act: dict) -> str:
         return "{} #{}".format(v, act["ref"])
     if v == "SAY":
         return "SAY {}".format(act["to"])
+    if v == "SPY":
+        return "SPY {}".format(act["to"])
     if v == "OFFER":
         import messages as _m
         return "OFFER {}: {}".format(act["to"], _m.terms_text(act["terms"]))
+    if v in ("GIFT", "REPAY", "SEIZE", "FINE"):
+        return "{} {} {:g}".format(v, act["house"], act["amount"])
+    if v in ("DEMAND", "FORGIVE", "PARDON", "DISMISS"):
+        return "{} {}".format(v, act["house"])
+    if v in ("GRANT", "REVOKE"):
+        return "{} {} {}".format(v, act["house"], act["licence"])
+    if v == "STAND":
+        return "STAND"
+    if v in ("VOTE", "NOMINATE"):
+        return "{} {}".format(v, act["house"])
+    if v in ("AYE", "NAY", "VETO"):
+        return "{} #{}".format(v, act["n"])
+    if v == "TASA":
+        return "TASA {} {:g}".format(act["good"], act["amount"])
+    if v == "BREAK":
+        return "BREAK {}".format(act["good"])
     return v
+
+
+def _alive_names(sim: Any) -> set:
+    return {a.name for a in (getattr(sim, "agents", []) or []) if not getattr(a, "bankrupt", False)}
+
+
+def _truth(sim: Any):
+    """One figure from the real books, for intel.py to check a claim against (None: not known)."""
+    def truth(name: str, fact: str, good: str) -> Optional[float]:
+        a = _find_agent(sim, name)
+        if a is None:
+            return None
+        if fact == "GOLD":
+            return float(a.gold)
+        if fact == "STOCK":
+            return float(a.inventory.get(good, 0.0) or 0.0)
+        asks = [float(b.ask_prices.get(good, 0.0) or 0.0) for b in (getattr(a, "buildings", None) or []) if _output_good(b) == good]
+        asks = [x for x in asks if x > 0]
+        return min(asks) if asks else None
+    return truth
+
+
+def _look(sim: Any):
+    """What an inquiry into one house's books finds: cash, the largest stocks, the prices it asks."""
+    def look(name: str) -> Optional[dict]:
+        a = _find_agent(sim, name)
+        if a is None or getattr(a, "bankrupt", False):
+            return None
+        inv = sorted(((g, float(n or 0.0)) for g, n in (a.inventory or {}).items()), key=lambda kv: -kv[1])
+        stock = {g: round(n, 1) for g, n in inv[:5] if n >= 0.5}
+        price: Dict[str, float] = {}
+        for b in (getattr(a, "buildings", None) or []):
+            g = _output_good(b)
+            p = float(b.ask_prices.get(g, 0.0) or 0.0) if g else 0.0
+            if g and p > 0:
+                price[g] = round(min(p, price.get(g, p)), 2)
+        return {"GOLD": round(float(a.gold), 0), "STOCK": stock, "PRICE": price}
+    return look
+
+
+def _pay_report(sim: Any):
+    """Payment for a sold report: the same as a private sale (the alcabala goes to the treasury; no money is made)."""
+    def pay(buyer: str, seller: str, amount: float, turn: int) -> Tuple[bool, str]:
+        b, s = _find_agent(sim, buyer), _find_agent(sim, seller)
+        if b is None or s is None:
+            return False, "casa desconocida"
+        if amount > max(0.0, float(b.gold)) * config.MSG_DEAL_MAX_CASH_FRACTION:
+            return False, "{} no tiene caja para {:.0f} pesos".format(buyer, amount)
+        tax = round(amount * float(getattr(sim.governor, "tax_rate", 0.0)), 2)
+        b.gold -= amount
+        s.gold += amount - tax
+        sim.governor.treasury += tax
+        return True, ""
+    return pay
+
+
+def _claims(sim: Any, name: str, to: str, act: dict, turn: int) -> str:
+    """The claims a letter carries go to the book (which checks them against the real books and says nothing).
+    A claim the gates refuse is dropped; the letter still goes."""
+    ib, cl = getattr(sim, "intel", None), act.get("claims") or []
+    if ib is None or not cl:
+        return ""
+    if to == GOVERNOR:
+        return "; el Gobernador no recibe informes"
+    alive, truth, done, dropped = _alive_names(sim), _truth(sim), 0, []
+    for c in cl:
+        about = _canon(sim, c.get("about", ""))
+        if about is None or about == GOVERNOR:
+            dropped.append("casa desconocida: {}".format(c.get("about")))
+            continue
+        _c, gate, why = ib.claim(turn, name, to, about, c["fact"], c.get("good") or "", c["value"], truth, alive, "SAY")
+        if gate:
+            dropped.append(why)
+        else:
+            done += 1
+    return ("; con {} afirmación(es)".format(done) if done else "") + ("; descartada: " + "; ".join(dropped) if dropped else "")
+
+
+def _spy(sim: Any, name: str, to: str, act: dict, turn: int) -> Tuple[bool, str]:
+    """Pay to have another house's books looked into. The figures reach the briefing next turn."""
+    import intel as _intel
+    import ledger
+    ib, a = getattr(sim, "intel", None), _find_agent(sim, name)
+    if ib is None or a is None:
+        act["_gate"] = "legality"
+        return False, "no hay averiguaciones en esta partida"
+    if to == GOVERNOR:
+        act["_gate"] = "standing"
+        return False, "los libros del Gobernador no se averiguan"
+    cost = float(_intel._cfg("SPY_COST"))
+    if float(a.gold) < cost:
+        act["_gate"] = "means"
+        return False, "no tiene {:.0f} pesos para pagar la averiguación".format(cost)
+    rep, gate, why = ib.spy(turn, name, to, _look(sim), _alive_names(sim))
+    if gate:
+        act["_gate"] = gate
+        return False, why
+    a.gold -= cost
+    if not _DRY:
+        ledger.household("poor", cost, "informantes")        # the fee reaches the households: no money is made or lost
+    return True, "manda averiguar los libros de {} ({:.0f} pesos)".format(to, cost)
+
+
+def _claims_from_json(o: dict, good_aliases: Optional[Dict[str, str]]) -> List[dict]:
+    out: List[dict] = []
+    raw = o.get("claims") if isinstance(o.get("claims"), list) else []
+    for c in raw[:MAX_CLAIMS_PER_LETTER]:
+        if not isinstance(c, dict):
+            continue
+        fact, v = str(c.get("fact") or "").upper(), c.get("value")
+        if fact not in ("PRICE", "STOCK", "GOLD") or not c.get("about") or isinstance(v, bool) or not isinstance(v, (int, float)):
+            continue
+        out.append({"about": str(c["about"]).strip(), "fact": fact,
+                    "good": _resolve_good(str(c.get("good") or ""), good_aliases or {}) or "", "value": max(0.0, float(v))})
+    return out
 
 
 def order_from_json(o: Any, good_aliases: Optional[Dict[str, str]] = None) -> Tuple[Optional[dict], str]:
@@ -868,12 +1079,18 @@ def order_from_json(o: Any, good_aliases: Optional[Dict[str, str]] = None) -> Tu
     if verb in ("ACCEPT", "REJECT"):
         err = need(num("ref") is not None, "ref")
         return (None, err) if err else ({"verb": verb, "ref": int(num("ref"))}, "")
+    if verb == "SPY":
+        err = need(str(o.get("to") or "").strip(), "to")
+        return (None, err) if err else ({"verb": "SPY", "to": str(o["to"]).strip()}, "")
     if verb in ("SAY", "OFFER"):
         to = str(o.get("to") or "").strip()
         if not to:
             return None, "falta to en {}".format(verb)
+        claims = _claims_from_json(o, good_aliases)
         if verb == "SAY":
-            return ({"verb": "SAY", "to": to, "words": str(o.get("words") or "")}, "") if o.get("words") else (None, "falta words en SAY")
+            if not o.get("words"):
+                return None, "falta words en SAY"
+            return dict({"verb": "SAY", "to": to, "words": str(o.get("words") or "")}, **({"claims": claims} if claims else {})), ""
         t = o.get("terms") if isinstance(o.get("terms"), dict) else {}
         tv = str(t.get("verb") or "").upper()
         tg = _resolve_good(str(t.get("good") or ""), good_aliases or {})
@@ -884,9 +1101,39 @@ def order_from_json(o: Any, good_aliases: Optional[Dict[str, str]] = None) -> Tu
             terms = {"verb": tv, "good": tg, "qty": tn("qty"), "price": tn("price")}
         elif tv == "MARRY" and t.get("son_of") and tn("dowry") is not None:
             terms = {"verb": "MARRY", "son_of": str(t["son_of"]).strip(), "dowry": max(0.0, tn("dowry"))}
+        elif tv in ("LOAN", "BORROW") and tn("amount") and tn("rate") is not None and tn("turns"):
+            terms = {"verb": tv, "amount": tn("amount"), "rate": tn("rate") / 100.0, "turns": int(tn("turns"))}
+        elif tv == "INTEL" and t.get("about") and str(t.get("fact") or "").upper() in ("PRICE", "STOCK", "GOLD") \
+                and tn("value") is not None and tn("price") is not None:
+            terms = {"verb": "INTEL", "about": str(t["about"]).strip(), "fact": str(t["fact"]).upper(), "good": tg or "",
+                     "value": max(0.0, tn("value")), "price": max(0.0, tn("price"))}
         else:
-            return None, "OFFER necesita terms: GREMIO good floor, SELL/BUY good qty price, o MARRY son_of dowry"
-        return {"verb": "OFFER", "to": to, "terms": terms, "words": str(o.get("words") or "")}, ""
+            return None, "OFFER necesita terms: GREMIO good floor, SELL/BUY good qty price, MARRY son_of dowry, LOAN/BORROW amount rate turns, o INTEL about fact value price"
+        return dict({"verb": "OFFER", "to": to, "terms": terms, "words": str(o.get("words") or "")}, **({"claims": claims} if claims else {})), ""
+    if verb == "STAND":
+        return {"verb": "STAND"}, ""
+    if verb in ("VOTE", "NOMINATE"):
+        err = need(str(o.get("house") or "").strip(), "house")
+        return (None, err) if err else ({"verb": verb, "house": str(o["house"]).strip()}, "")
+    if verb in ("AYE", "NAY", "VETO"):
+        err = need(num("n") is not None, "n")
+        return (None, err) if err else ({"verb": verb, "n": int(num("n"))}, "")
+    if verb == "TASA":
+        err = need(good, "good") or need(num("amount") is not None and num("amount") > 0, "amount")
+        return (None, err) if err else ({"verb": "TASA", "good": good, "amount": num("amount")}, "")
+    if verb == "BREAK":
+        err = need(good, "good")
+        return (None, err) if err else ({"verb": "BREAK", "good": good}, "")
+    if verb in ("GIFT", "REPAY", "SEIZE", "FINE"):
+        err = need(str(o.get("house") or "").strip(), "house") or need(num("amount") is not None and num("amount") > 0, "amount")
+        return (None, err) if err else ({"verb": verb, "house": str(o["house"]).strip(), "amount": num("amount")}, "")
+    if verb in ("DEMAND", "FORGIVE", "PARDON", "DISMISS"):
+        err = need(str(o.get("house") or "").strip(), "house")
+        return (None, err) if err else ({"verb": verb, "house": str(o["house"]).strip()}, "")
+    if verb in ("GRANT", "REVOKE"):
+        lic = str(o.get("licence") or "").lower().strip()
+        err = need(str(o.get("house") or "").strip(), "house") or need(lic in ("trade", "industry", "farm"), "licence")
+        return (None, err) if err else ({"verb": verb, "house": str(o["house"]).strip(), "licence": lic}, "")
     if verb == "PETITION":
         ask, why = order_from_json(o.get("petition"), good_aliases)
         if ask is None or ask["verb"] not in ("TAX", "TARIFF", "SPEND"):
@@ -953,6 +1200,10 @@ def preview(sim: Any, name: str, orders: List[Any], turn: int,
     money = [(a, a.gold, dict(getattr(a, "inventory", {}) or {})) for a in agents]
     treasury = getattr(getattr(sim, "governor", None), "treasury", None)
     msgs = copy.deepcopy(getattr(sim, "messages", None))
+    intel_ = copy.deepcopy(getattr(sim, "intel", None))
+    pol = copy.deepcopy(getattr(sim, "politics", None))
+    cab = copy.deepcopy(getattr(sim, "cabildo", None))
+    lics = [(a, set(a.licenses)) for a in agents if isinstance(getattr(a, "licenses", None), set)]
     snap = (copy.deepcopy(getattr(sim, "gremios", None)), copy.deepcopy(getattr(sim, "petitions", None)),
             copy.deepcopy(getattr(sim, "directives", None)), dict(_overrides),
             [(b, dict(getattr(b, "player_price_targets", {}) or {}), getattr(b, "player_worker_target", None),
@@ -973,6 +1224,16 @@ def preview(sim: Any, name: str, orders: List[Any], turn: int,
             sim.governor.treasury = treasury
         if msgs is not None:
             sim.messages = msgs
+        if intel_ is not None:
+            sim.intel = intel_
+        if pol is not None:
+            sim.politics = pol
+        if cab is not None:
+            sim.cabildo = cab
+            if getattr(sim, "market", None) is not None:
+                sim.market.tasas = cab.tasas
+        for a, ls in lics:
+            a.licenses.clear(); a.licenses.update(ls)
         g, pt, d, ov, bs = snap
         if g is not None:
             sim.gremios = g
@@ -1017,6 +1278,10 @@ def orders_open(sim: Any, name: str, good_aliases: Optional[Dict[str, str]] = No
         out["houses"] = sorted(getattr(sim, "petitions", None).open) if getattr(sim, "petitions", None) else []
         for h in out["houses"]:
             add("DENY", '{{"verb":"DENY","house":"{}"}}'.format(h), "refuses its petition ({})".format(sim.petitions.open[h]["text"]))
+        _gov_open(sim, out, add)
+        cb = getattr(sim, "cabildo", None)
+        for m in (cb.awaiting() if cb is not None else []):
+            add("VETO", '{{"verb":"VETO","n":{}}}'.format(m["id"]), "vetoes what the Cabildo carried: {}".format(m["text"]))
         H.append('  {"verb":"HOLD"}                                                  changes nothing')
         return out
     agent = _find_agent(sim, name)
@@ -1070,6 +1335,8 @@ def orders_open(sim: Any, name: str, good_aliases: Optional[Dict[str, str]] = No
             add("JOIN", '{{"verb":"JOIN","good":"{}"}}'.format(g), "accepts what is on the table")
         if member:
             add("LEAVE", '{{"verb":"LEAVE","good":"{}"}}'.format(g))
+    _house_open(sim, name, agent, out, add)
+    _cabildo_open(sim, name, agent, out, add)
     pet = getattr(sim, "petitions", None)
     if pet is not None and name not in pet.open:
         out["lines"] = list(_SPEND_ATTR)
@@ -1142,6 +1409,23 @@ def messages_open(sim: Any, name: str) -> dict:
             H.append('  {"kind":"OFFER","to":"<house>","terms":{"verb":"MARRY","son_of":"<the house that gives the groom>","dowry":<pesos>}}')
             H.append("      the bride's house pays the dowry to the groom's house; the two houses become kin, and if a house is")
             H.append("      left without a son of age it passes to the husband of its married daughter.")
+    if getattr(sim, "intel", None) is not None:
+        out["spy"] = True
+        out["intel_goods"] = sorted(getattr(sim, "goods_allowed", None) or BASE_PRICES)
+        H.append('  {{"kind":"SPY","to":"<house>"}}   pay {:g} pesos to have that house\'s books looked into: next turn you read its cash,'.format(config.SPY_COST))
+        H.append("      stock and prices as they stand now (true). It may learn who asked. One a turn.")
+        H.append('  Any letter may carry "claims":[{"about":"<house>","fact":"PRICE|STOCK|GOLD","good":"<good>","value":<n>}] (two at most):')
+        H.append("      a fact you state about a house. Nothing stops you stating what is not so; the engine keeps both figures and, {} turns".format(config.INTEL_REVEAL_TURNS))
+        H.append("      later, shows the house you told what you said and what the books held that turn.")
+        H.append('  {"kind":"OFFER","to":"<house>","terms":{"verb":"INTEL","about":"<a third house>","fact":"STOCK","good":"<good>","value":<n>,"price":<pesos>}}')
+        H.append("      sells that statement; paid when accepted (the alcabala applies).")
+    if getattr(sim, "politics", None) is not None:
+        import politics as _p
+        out["loans"] = True
+        H.append('  {{"kind":"OFFER","to":"<house>","terms":{{"verb":"LOAN","amount":<pesos>,"rate":<% a turn>,"turns":<n>}}}}   lends, if accepted;'.format())
+        H.append("      BORROW asks to borrow on those terms. At most {:.0%} of the lender's cash, {:g}% a turn, {} turns. Repaid from the".format(
+            _p._cfg("LOAN_MAX_SHARE"), _p._cfg("LOAN_MAX_RATE") * 100, _p._cfg("LOAN_MAX_TURNS")))
+        H.append("      borrower's cash when due; overdue, the lender may DEMAND it before the Governor.")
     H.append('  {"kind":"SAY","to":"<name>","words":"..."}   words only; to any of the above or the Governor')
     for m in book.offers_to(name):
         out["refs"].append(m["id"])
@@ -1170,20 +1454,35 @@ def decision_schema(sim: Any, name: str, moods: List[str], good_aliases: Optiona
                             "house": enum(o["houses"]), "auto": opt("boolean"), "petition": petition},
              "required": ["verb", "good", "pct", "n", "where", "level", "max_price", "floor", "rate", "line", "amount",
                           "house", "auto", "petition"]}
+    if name == GOVERNOR and any(v in o["verbs"] for v in ("GRANT", "REVOKE")):
+        order["properties"]["licence"] = enum(["trade", "industry", "farm"])
+        order["required"].append("licence")
     mo = messages_open(sim, name)
-    kinds = ["SAY"] + (["ACCEPT", "REJECT"] if mo["refs"] else []) + (["OFFER"] if name != GOVERNOR else [])
+    kinds = ["SAY"] + (["ACCEPT", "REJECT"] if mo["refs"] else []) + (["OFFER"] if name != GOVERNOR else []) + (["SPY"] if mo.get("spy") else [])
+    intel_on = bool(mo.get("spy"))
     message = {"type": "object", "additionalProperties": False,
                "properties": {"kind": {"type": "string", "enum": kinds}, "to": enum(mo["to"]),
                               "ref": {"type": ["integer", "null"], "enum": mo["refs"] + [None]} if mo["refs"] else {"type": "null"},
                               "terms": {"type": ["object", "null"], "additionalProperties": False,
-                                        "properties": {"verb": {"type": "string", "enum": ["GREMIO", "SELL", "BUY"] + (["MARRY"] if mo.get("marry") else [])},
-                                                       "good": enum(mo["goods"]), "floor": opt("number"),
+                                        "properties": {"verb": {"type": "string", "enum": ["GREMIO", "SELL", "BUY"] + (["MARRY"] if mo.get("marry") else []) + (["INTEL"] if intel_on else []) + (["LOAN", "BORROW"] if mo.get("loans") else [])},
+                                                       "good": enum(sorted(set(mo["goods"]) | set(mo.get("intel_goods") or []))), "floor": opt("number"),
                                                        "qty": opt("number"), "price": opt("number"),
                                                        "son_of": enum(mo["to"] + [name]) if mo.get("marry") else {"type": "null"},
-                                                       "dowry": opt("number")},
-                                        "required": ["verb", "good", "floor", "qty", "price", "son_of", "dowry"]},
+                                                       "dowry": opt("number"),
+                                                       "about": opt("string") if intel_on else {"type": "null"},
+                                                       "fact": enum(["PRICE", "STOCK", "GOLD"]) if intel_on else {"type": "null"},
+                                                       "value": opt("number"),
+                                                       "amount": opt("number") if mo.get("loans") else {"type": "null"},
+                                                       "turns": opt("integer") if mo.get("loans") else {"type": "null"},
+                                                       "rate": opt("number") if mo.get("loans") else {"type": "null"}},
+                                        "required": ["verb", "good", "floor", "qty", "price", "son_of", "dowry", "about", "fact", "value",
+                                                     "amount", "turns", "rate"]},
+                              "claims": {"type": ["array", "null"], "items": {"type": "object", "additionalProperties": False,
+                                         "properties": {"about": {"type": "string"}, "fact": {"type": "string", "enum": ["PRICE", "STOCK", "GOLD"]},
+                                                        "good": {"type": ["string", "null"]}, "value": {"type": "number"}},
+                                         "required": ["about", "fact", "good", "value"]}} if intel_on else {"type": "null"},
                               "words": opt("string")},
-               "required": ["kind", "to", "ref", "terms", "words"]}
+               "required": ["kind", "to", "ref", "terms", "claims", "words"]}
     return {"type": "object", "additionalProperties": False,
             "properties": {"plan": {"type": "string"}, "avoid": {"type": "string"},
                            "orders": {"type": "array", "items": order},
@@ -1199,7 +1498,11 @@ def wire(brain: Any, sim: Any, good_aliases: Optional[Dict[str, str]] = None) ->
     """Give a Cerebro its only ways into this simulation: text orders, typed orders, preview, and
     the per-agent description of what may be ordered. Hosts call this once."""
     brain.on_action  = lambda n, a, t: apply(sim, n, a, sim.turn, good_aliases)
-    brain.on_orders  = lambda n, orders, t: apply_orders(sim, n, orders, sim.turn, good_aliases)
+    def _orders(n, orders, t):
+        if n == GOVERNOR:
+            sim.governor_is_agent = True            # from now on the rule Governor stands aside
+        return apply_orders(sim, n, orders, sim.turn, good_aliases)
+    brain.on_orders  = _orders
     brain.on_preview = lambda n, orders, t, msgs=None: preview(sim, n, orders, sim.turn, good_aliases, msgs)
     brain.on_messages = lambda n, msgs, t: apply_orders(sim, n, [as_order(m) for m in (msgs or [])], sim.turn,
                                                         good_aliases, cap=MAX_MESSAGES)
@@ -1264,6 +1567,28 @@ def _terms_gate(sim: Any, frm: str, to: str, t: dict, label) -> Tuple[Optional[s
         if t["dowry"] > max(0.0, float(payer.gold)) * config.MARRIAGE_MAX_DOWRY_CASH:
             return "means", "{} no puede dotar con {:.0f} pesos".format(bride_house, t["dowry"])
         return None, ""
+    if t["verb"] in ("LOAN", "BORROW"):
+        return _loan_gate(sim, frm, to, t)
+    if t["verb"] == "INTEL":
+        ib = getattr(sim, "intel", None)
+        if ib is None:
+            return "legality", "no hay informes en esta partida"
+        if GOVERNOR in (frm, to):
+            return "standing", "el Gobernador no hace tratos de informes"
+        about = _canon(sim, t.get("about", ""))
+        if about is None or about == GOVERNOR:
+            return "standing", "casa desconocida: {}".format(t.get("about"))
+        t["about"] = about
+        gate, why = ib.check(sim.turn, frm, to, about, t["fact"], t.get("good") or "", t["value"], _alive_names(sim), "INTEL")
+        if gate:
+            return gate, why
+        import intel as _intel
+        if not 0 <= t["price"] <= _intel._cfg("INTEL_MAX_PRICE"):
+            return "rate", "el precio de un informe va de 0 a {:g}".format(_intel._cfg("INTEL_MAX_PRICE"))
+        buyer = _find_agent(sim, to)
+        if t["price"] > max(0.0, float(buyer.gold)) * config.MSG_DEAL_MAX_CASH_FRACTION:
+            return "means", "{} no tiene caja para {:.0f} pesos".format(to, t["price"])
+        return None, ""
     good = t["good"]
     allowed = getattr(sim, "goods_allowed", None)
     if allowed is not None and good not in allowed:
@@ -1309,6 +1634,18 @@ def _execute_terms(sim: Any, offer: dict, turn: int, label) -> Tuple[bool, str]:
         payer.gold -= t["dowry"]
         taker.gold += t["dowry"]                        # a transfer between two houses: no money made
         return True, sim.people.marry(groom_house, bride_house, t["dowry"], turn)
+    if t["verb"] == "INTEL":
+        ok, _gate, msg = sim.intel.sell(turn, frm, to, t, _truth(sim), _alive_names(sim), _pay_report(sim))
+        return ok, msg
+    if t["verb"] in ("LOAN", "BORROW"):
+        lender, borrower = (frm, to) if t["verb"] == "LOAN" else (to, frm)
+        la, ba = _find_agent(sim, lender), _find_agent(sim, borrower)
+        la.gold -= t["amount"]
+        ba.gold += t["amount"]                          # a transfer between two houses: no money made
+        loan = sim.politics.lend(turn, lender, borrower, t["amount"], t["rate"], turn + int(t["turns"]), "offer", la.id)
+        ba._active_loans = sim.politics.view(borrower)
+        return True, "{} presta {:.0f} a {} al {:.0%} por vuelta; vence la vuelta {} (#{})".format(
+            lender, t["amount"], borrower, t["rate"], loan["due"], loan["id"])
     good = t["good"]
     if t["verb"] == "GREMIO":
         book = sim.gremios
@@ -1379,6 +1716,8 @@ def _message(sim: Any, name: str, act: dict, turn: int, label) -> Tuple[bool, st
     if book.sent_this_turn(name, turn) >= config.MSG_MAX_PER_TURN:
         act["_gate"] = "rate"
         return False, "ya envió {} mensajes esta vuelta".format(config.MSG_MAX_PER_TURN)
+    if v == "SPY":
+        return _spy(sim, name, to, act, turn)
     if v == "SAY":
         words = (act.get("words") or "").strip()
         if not words:
@@ -1386,7 +1725,7 @@ def _message(sim: Any, name: str, act: dict, turn: int, label) -> Tuple[bool, st
             return False, "mensaje vacío"
         if not _DRY:
             book.post(turn, "SAY", name, to, None, words)
-        return True, "escribe a {}".format(to)
+        return True, "escribe a {}".format(to) + _claims(sim, name, to, act, turn)
     t = act["terms"]
     mine = book.open_from(name)
     if len(mine) >= config.MSG_MAX_OPEN_OFFERS:
@@ -1400,9 +1739,9 @@ def _message(sim: Any, name: str, act: dict, turn: int, label) -> Tuple[bool, st
         act["_gate"] = gate
         return False, why
     if _DRY:
-        return True, "ofrecería a {}: {}".format(to, __import__("messages").terms_text(t))
+        return True, "ofrecería a {}: {}".format(to, __import__("messages").terms_text(t)) + _claims(sim, name, to, act, turn)
     m = book.post(turn, "OFFER", name, to, t, act.get("words", ""))
-    return True, "ofrece a {} (#{}): {}".format(to, m["id"], m["terms_text"])
+    return True, "ofrece a {} (#{}): {}".format(to, m["id"], m["terms_text"]) + _claims(sim, name, to, act, turn)
 
 
 def rule_house_answers(sim: Any, turn: int) -> int:
@@ -1416,6 +1755,20 @@ def rule_house_answers(sim: Any, turn: int) -> int:
         if a is None or to in PERSISTENT_HOUSES or getattr(a, "is_player", False):
             continue
         t = offer["terms"]
+        if t["verb"] == "INTEL":                      # rule-driven houses neither buy nor sell reports
+            apply(sim, to, "REJECT {}".format(offer["id"]), turn)
+            n += 1
+            continue
+        if t["verb"] in ("LOAN", "BORROW"):
+            import politics as _p
+            if t["verb"] == "BORROW":                     # they would lend
+                yes = t["rate"] >= _p._cfg("RULE_LEND_RATE_MIN") and _loan_gate(sim, offer["from"], to, t)[0] is None \
+                    and not _sim_politics(sim).owed_by(offer["from"])
+            else:                                         # they would borrow
+                yes = float(a.gold) < _p._cfg("RULE_BORROW_CASH") and t["rate"] <= _p._cfg("RULE_BORROW_RATE_MAX")
+            apply(sim, to, "{} {}".format("ACCEPT" if yes else "REJECT", offer["id"]), turn)
+            n += 1
+            continue
         if t["verb"] == "MARRY":
             mine_pays = t["son_of"] != to                 # this house gives the bride and the dowry
             cash = max(1.0, float(a.gold))
@@ -1598,3 +1951,672 @@ def rule_house_marriages(sim: Any, turn: int) -> int:
         ok, _msg = apply(sim, a.name, "OFFER {} | MARRY {} {}".format(o.name, a.name, dowry), turn)
         n += 1 if ok else 0
     return n
+
+
+# ---------------------------------------------------------------------------
+# Debts, gifts and the Governor's court (politics.py; docs/POLITICS_DESIGN.md)
+# ---------------------------------------------------------------------------
+
+def _sim_politics(sim: Any):
+    return getattr(sim, "politics", None)
+
+
+def _loan_gate(sim: Any, frm: str, to: str, t: dict) -> Tuple[Optional[str], str]:
+    import politics as _p
+    if _sim_politics(sim) is None:
+        return "legality", "no hay préstamos en esta partida"
+    if GOVERNOR in (frm, to):
+        return "standing", "el Gobernador no presta ni toma prestado"
+    if not (_p._cfg("LOAN_MIN") <= t["amount"]):
+        return "shape", "un préstamo es de al menos {:g} pesos".format(_p._cfg("LOAN_MIN"))
+    if not (0.0 <= t["rate"] <= _p._cfg("LOAN_MAX_RATE")):
+        return "rate", "el interés va de 0 a {:.0%} por vuelta".format(_p._cfg("LOAN_MAX_RATE"))
+    if not (1 <= int(t["turns"]) <= _p._cfg("LOAN_MAX_TURNS")):
+        return "rate", "el plazo va de 1 a {} vueltas".format(_p._cfg("LOAN_MAX_TURNS"))
+    lender = _find_agent(sim, frm if t["verb"] == "LOAN" else to)
+    if lender is None or getattr(lender, "bankrupt", False):
+        return "standing", "el prestamista no está en pie"
+    if t["amount"] > max(0.0, float(lender.gold)) * _p._cfg("LOAN_MAX_SHARE"):
+        return "means", "{} no puede prestar {:.0f}: a lo más {:.0%} de su caja".format(lender.name, t["amount"], _p._cfg("LOAN_MAX_SHARE"))
+    return None, ""
+
+
+def _value_of(sim: Any, good: str) -> float:
+    try:
+        return max(0.0, float(_market_price(sim, good)))
+    except Exception:
+        return float(BASE_PRICES.get(good, 0.0))
+
+
+def _take(sim: Any, debtor: Any, value: float, to: Optional[Any]) -> Tuple[float, Dict[str, float], float]:
+    """Take up to `value` pesos from a house: its cash first, then its goods at the market price.
+    `to` is the receiving house, or None for the Crown (cash to the treasury, goods held by the book).
+    Returns (cash taken, goods taken, total value)."""
+    cash = round(min(max(0.0, float(debtor.gold)), value), 2)
+    debtor.gold -= cash
+    if to is None:
+        sim.governor.treasury += cash
+    else:
+        to.gold += cash
+    left, goods = value - cash, {}
+    inv = getattr(debtor, "inventory", {}) or {}
+    for good in sorted(inv, key=lambda g: -float(inv.get(g, 0.0) or 0.0) * _value_of(sim, g)):
+        if left <= 0.01:
+            break
+        price, have = _value_of(sim, good), float(inv.get(good, 0.0) or 0.0)
+        if price <= 0 or have <= 0:
+            continue
+        q = round(min(have, left / price), 3)
+        if q <= 0:
+            continue
+        inv[good] = have - q
+        if to is not None:
+            to.inventory[good] = float(to.inventory.get(good, 0.0) or 0.0) + q
+        goods[good] = goods.get(good, 0.0) + q
+        left -= q * price
+    return cash, goods, round(value - max(0.0, left), 2)
+
+
+def settle_bankrupt(sim: Any, turn: int) -> List[str]:
+    """A broken house's debts: its cash and goods go to its creditors, largest debt first, and what
+    they cannot cover is written off and recorded. Interest stops; no debt is carried forever."""
+    book, msgs = _sim_politics(sim), []
+    if book is None:
+        return msgs
+    for debtor in [a for a in sim.agents if getattr(a, "bankrupt", False) and book.owed_by(a.name)]:
+        for loan in sorted(book.owed_by(debtor.name), key=lambda l: -l["balance"]):
+            creditor = None if loan["lender"] == _p_crown() else _find_agent(sim, loan["lender"])
+            cash, goods, got = _take(sim, debtor, loan["balance"], creditor)
+            if creditor is None and goods:
+                book.impound(turn, debtor.name, goods, 0.0, "quiebra")
+            if got > 0:
+                book.pay(loan, got, turn, how="settled")
+            if loan["status"] == "open":
+                book.close(loan, turn, "written_off", "quiebra")
+            msgs.append("QUIEBRA {} paga a {} {:.0f} PoE en caja y géneros; {}.".format(
+                debtor.name, loan["lender"], got,
+                "saldado" if loan["status"] == "paid" else "se pierden {:.0f}".format(loan["balance"])))
+        debtor._active_loans = book.view(debtor.name)
+    return msgs
+
+
+def _p_crown() -> str:
+    import politics as _p
+    return _p.CROWN
+
+
+def _house_politics(sim: Any, agent: Any, name: str, act: dict, turn: int) -> Tuple[bool, str]:
+    import politics as _p
+    book, v = _sim_politics(sim), act["verb"]
+    if book is None:
+        act["_gate"] = "legality"
+        return False, "no hay libro de deudas en esta partida"
+    other = _canon(sim, act.get("house", ""))
+    if other is None or other == name or not _alive(sim, other) or (other == GOVERNOR and v != "GIFT"):
+        act["_gate"] = "standing"
+        return False, "parte desconocida: {}".format(act.get("house"))
+    act["house"] = other
+    if v == "GIFT":
+        amount = float(act["amount"])
+        if amount <= 0:
+            act["_gate"] = "shape"
+            return False, "regalo nulo"
+        if amount > max(0.0, float(agent.gold)) * _p._cfg("GIFT_MAX_SHARE"):
+            act["_gate"] = "means"
+            return False, "un regalo de {:.0f} pasa de {:.0%} de su caja".format(amount, _p._cfg("GIFT_MAX_SHARE"))
+        if book.gifts_this_turn(name, turn) >= _p._cfg("GIFTS_PER_TURN"):
+            act["_gate"] = "rate"
+            return False, "ya hizo un regalo esta vuelta"
+        if not _DRY:
+            agent.gold -= amount
+            if other == GOVERNOR:
+                import ledger
+                ledger.household("high", amount, "regalos al gobernador")   # his purse is spent with the city's notables
+            else:
+                _find_agent(sim, other).gold += amount
+            book.gift(turn, name, other, amount)
+        return True, "regala {:.0f} pesos a {}".format(amount, other)
+    if v == "REPAY":
+        loans = book.owed_by(name, other)
+        if not loans:
+            act["_gate"] = "standing"
+            return False, "no debe nada a {}".format(other)
+        amount = min(float(act["amount"]), sum(l["balance"] for l in loans))
+        if amount <= 0 or amount > max(0.0, float(agent.gold)):
+            act["_gate"] = "means"
+            return False, "no tiene {:.0f} pesos en caja".format(amount)
+        if not _DRY:
+            agent.gold -= amount
+            _find_agent(sim, other).gold += amount
+            left = amount
+            for l in loans:
+                part = min(left, l["balance"])
+                book.pay(l, part, turn, how="repaid")
+                left -= part
+            agent._active_loans = book.view(name)
+        return True, "paga {:.0f} a {} a cuenta de su deuda".format(amount, other)
+    if v == "DEMAND":
+        due = [l for l in book.owed_to(name, other) if book.overdue(l, turn)]
+        if not due:
+            act["_gate"] = "standing"
+            return False, "{} no le debe nada vencido".format(other)
+        if any(c["by"] == name and c["against"] == other for c in book.open_cases()):
+            act["_gate"] = "rate"
+            return False, "ya tiene una demanda abierta contra {}".format(other)
+        last = [c for c in book.cases.values() if c["by"] == name and c["against"] == other and c["status"] == "dismissed"
+                and turn - c.get("closed", -99) < _p._cfg("DEMAND_RETRY")]
+        if last:
+            act["_gate"] = "rate"
+            return False, "el Gobernador dejó estar su demanda la vuelta {}: espere".format(last[-1]["closed"])
+        amount = sum(l["balance"] for l in due)
+        if not _DRY:
+            book.file_case(turn, name, other, amount)
+        return True, "reclama ante el Gobernador los {:.0f} que le debe {}".format(amount, other)
+    # FORGIVE
+    loans = book.owed_to(name, other)
+    if not loans:
+        act["_gate"] = "standing"
+        return False, "{} no le debe nada".format(other)
+    total = sum(l["balance"] for l in loans)
+    if not _DRY:
+        for l in loans:
+            book.close(l, turn, "forgiven", "perdón del acreedor")
+        for c in book.open_cases():
+            if c["by"] == name and c["against"] == other:
+                book.close_case(c, turn, "withdrawn")
+        _find_agent(sim, other)._active_loans = book.view(other)
+    return True, "perdona a {} los {:.0f} que le debía".format(other, total)
+
+
+def _gov_politics(sim: Any, act: dict, turn: int) -> Tuple[bool, str]:
+    import politics as _p
+    book, v = _sim_politics(sim), act["verb"]
+    if book is None:
+        act["_gate"] = "legality"
+        return False, "no hay libro de deudas en esta partida"
+    house = _canon(sim, act.get("house", ""))
+    agent = _find_agent(sim, house) if house and house != GOVERNOR else None
+    if agent is None:
+        act["_gate"] = "standing"
+        return False, "casa desconocida: {}".format(act.get("house"))
+    act["house"] = house
+    if book.acts_left(turn) <= 0:
+        act["_gate"] = "rate"
+        return False, "ya dio {} órdenes de gracia o castigo esta vuelta".format(_p._cfg("GOV_ACTS_PER_TURN"))
+    heard = book.heard(turn, getattr(getattr(sim, "petitions", None), "open", None))
+    if v in ("GRANT", "REVOKE"):
+        lic = act["licence"]
+        held = getattr(agent, "licenses", None)
+        if not isinstance(held, set):
+            act["_gate"] = "standing"
+            return False, "{} no es casa con licencias".format(house)
+        if (v == "GRANT") == (lic in held):
+            act["_gate"] = "standing"
+            return False, "{} {} tiene {}".format(house, "ya" if v == "GRANT" else "no", _p.LICENCE_ES[lic])
+        if not _DRY:
+            (held.add if v == "GRANT" else held.discard)(lic)
+            book.grant(turn, house, lic, revoked=(v == "REVOKE"))
+            book.act(turn)
+        return True, "{} a {} {}".format("concede" if v == "GRANT" else "retira", house, _p.LICENCE_ES[lic])
+    if v == "DISMISS":
+        case = next((c for c in heard if c["kind"] == "case" and c["house"] == house), None)
+        if case is None:
+            act["_gate"] = "standing"
+            return False, "{} no tiene demanda ante usted esta vuelta".format(house)
+        if not _DRY:
+            book.close_case(book.cases[case["id"]], turn, "dismissed")
+            book.act(turn)
+        return True, "deja estar la demanda de {} contra {}".format(house, case["against"])
+    if v == "PARDON":
+        crown = book.owed_by(house, _p.CROWN)
+        held = book.impounded.get(house)
+        if not crown and not held:
+            act["_gate"] = "standing"
+            return False, "{} no debe nada a la Corona ni tiene bienes embargados".format(house)
+        if not _DRY:
+            for l in crown:
+                book.close(l, turn, "pardoned", "perdón del Gobernador")
+            for g, q in book.release(house).items():
+                agent.inventory[g] = float(agent.inventory.get(g, 0.0) or 0.0) + q
+            agent._active_loans = book.view(house)
+            book.act(turn)
+        return True, "perdona a {}{}".format(house, " y le devuelve lo embargado" if held else "")
+    amount = float(act["amount"])
+    if amount <= 0:
+        act["_gate"] = "shape"
+        return False, "cantidad nula"
+    if v == "FINE":
+        if amount > _p._cfg("GOV_FINE_MAX"):
+            act["_gate"] = "rate"
+            return False, "una multa es de a lo más {:g} pesos".format(_p._cfg("GOV_FINE_MAX"))
+        paid = round(min(amount, max(0.0, float(agent.gold))), 2)
+        if not _DRY:
+            agent.gold -= paid
+            sim.governor.treasury += paid
+            loan = book.lend(turn, _p.CROWN, house, amount, 0.0, turn, "fine")
+            book.pay(loan, paid, turn, how="fine")
+            agent._active_loans = book.view(house)
+            book.act(turn)
+        return True, "multa a {} con {:.0f} pesos ({:.0f} pagados{})".format(
+            house, amount, paid, "" if paid >= amount else "; debe el resto a la Real Hacienda")
+    # SEIZE: for a creditor whose case is before him, or for the Crown
+    case = next((c for c in heard if c["kind"] == "case" and c["against"] == house), None)
+    if case is not None:
+        creditor = _find_agent(sim, case["house"])
+        loans = [l for l in book.owed_to(case["house"], house)]
+        amount = min(amount, sum(l["balance"] for l in loans))
+        worth = max(0.0, float(agent.gold)) + sum(float(q or 0.0) * _value_of(sim, g) for g, q in (agent.inventory or {}).items())
+        if worth <= 0.5 or amount <= 0:
+            act["_gate"] = "means"
+            return False, "{} no tiene caja ni géneros que embargar".format(house)
+        if _DRY:
+            return True, "embargaría a {} hasta {:.0f} para pagar a {}".format(house, amount, case["house"])
+        cash, goods, got = _take(sim, agent, amount, creditor)
+        left = got
+        for l in loans:
+            part = min(left, l["balance"])
+            book.pay(l, part, turn, how="seized")
+            left -= part
+        book._ev(turn, "seized", house=house, to=case["house"], cash=cash, goods={g: round(q, 2) for g, q in goods.items()}, value=got)
+        book.close_case(book.cases[case["id"]], turn, "ruled", "embargo de {:.0f}".format(got))
+        agent._active_loans = book.view(house)
+        book.act(turn)
+        return True, "embarga a {} {:.0f} (caja {:.0f} y géneros) y paga a {}".format(house, got, cash, case["house"])
+    if amount > _p._cfg("GOV_FINE_MAX"):
+        act["_gate"] = "rate"
+        return False, "un embargo para la Corona es de a lo más {:g} pesos".format(_p._cfg("GOV_FINE_MAX"))
+    worth = max(0.0, float(agent.gold)) + sum(float(q or 0.0) * _value_of(sim, g) for g, q in (agent.inventory or {}).items())
+    if worth <= 0.5:
+        act["_gate"] = "means"
+        return False, "{} no tiene caja ni géneros que embargar".format(house)
+    if _DRY:
+        return True, "embargaría a {} hasta {:.0f} para la Corona".format(house, amount)
+    cash, goods, got = _take(sim, agent, amount, None)
+    book.impound(turn, house, goods, cash, "orden del Gobernador")
+    book.act(turn)
+    return True, "embarga a {} {:.0f} para la Corona (caja {:.0f}{})".format(
+        house, got, cash, "".join(", {} {:.0f}".format(g, q) for g, q in goods.items()))
+
+
+def _rule_governor_active(sim: Any) -> bool:
+    return not getattr(sim, "governor_is_agent", False) and GOVERNOR not in PERSISTENT_HOUSES
+
+
+def rule_house_debts(sim: Any, turn: int) -> int:
+    """Rule-driven creditors demand what is overdue, through the same verb and gates."""
+    import politics as _p
+    book, n = _sim_politics(sim), 0
+    if book is None:
+        return 0
+    for l in sorted(book.open_loans(), key=lambda x: x["id"]):
+        if l["kind"] != "offer" or l["lender"] in PERSISTENT_HOUSES or l["due"] is None:
+            continue
+        a = _find_agent(sim, l["lender"])
+        if a is None or getattr(a, "is_player", False) or getattr(a, "bankrupt", False):
+            continue
+        if turn > l["due"] + int(_p._cfg("DEMAND_GRACE")) and l["balance"] > 1.0 \
+                and not any(c["by"] == l["lender"] and c["against"] == l["borrower"] for c in book.open_cases()):
+            ok, _m = apply(sim, l["lender"], "DEMAND {}".format(l["borrower"]), turn)
+            n += 1 if ok else 0
+    return n
+
+
+def rule_governor(sim: Any, turn: int) -> int:
+    """A rule-driven Governor takes up the first few items of his docket, those who stand best with
+    him first. He obliges the generous: their petitions are granted, a debt owed by a man who has
+    given him more than the creditor is let lie. Every act passes the same gates as an agent's."""
+    import politics as _p
+    book, pet, n = _sim_politics(sim), getattr(sim, "petitions", None), 0
+    if book is None or not _rule_governor_active(sim):
+        return 0
+    for it in book.heard(turn, getattr(pet, "open", None)):
+        if it["kind"] == "petition":
+            p = pet.open.get(it["house"]) if pet else None
+            if p is None or it["favour"] < _p._cfg("GOV_RULE_FAVOUR_GRANT"):
+                continue                                  # not obliged: it waits, and lapses as before
+            ask = {"verb": p["verb"]}
+            if p["verb"] == "TAX":
+                ask["rate"] = p["want"]
+            elif p["verb"] == "TARIFF":
+                ask.update(good=p["subject"], rate=p["want"])
+            else:
+                ask.update(line=p["subject"], amount=p["want"])
+            ok, _m = _apply_act(sim, GOVERNOR, order_text(ask), ask, turn)
+            n += 1 if ok else 0
+        else:
+            debtor_f = book.favour(it["against"], turn)
+            if debtor_f - it["favour"] > _p._cfg("GOV_RULE_SHELVE_MARGIN"):
+                ok, _m = apply(sim, GOVERNOR, "DISMISS {}".format(it["house"]), turn)
+            else:
+                ok, _m = apply(sim, GOVERNOR, "SEIZE {} {:.2f}".format(it["against"], it["amount"]), turn)
+            n += 1 if ok else 0
+    granted = {(g["house"], g["what"]) for g in book.grants}
+    for a in sorted(getattr(sim, "agents", []) or [], key=lambda x: (-book.favour(x.name, turn), x.name)):
+        f = book.favour(a.name, turn)
+        if f < _p._cfg("GOV_RULE_FAVOUR_LICENCE"):
+            break
+        if getattr(a, "bankrupt", False) or not isinstance(getattr(a, "licenses", None), set) \
+                or "trade" in a.licenses or (a.name, "trade") in granted:
+            continue
+        ok, _m = apply(sim, GOVERNOR, "GRANT {} trade".format(a.name), turn)
+        n += 1 if ok else 0
+        break                                         # one such favour a turn
+    return n
+
+
+def _house_open(sim: Any, name: str, agent: Any, out: dict, add) -> None:
+    """Gifts, repayments, demands and pardons this house may order now."""
+    import politics as _p
+    book = _sim_politics(sim)
+    if book is None:
+        return
+    turn = getattr(sim, "turn", 0)
+    creditors = sorted({l["lender"] for l in book.owed_by(name) if l["lender"] != _p.CROWN})
+    debtors = sorted({l["borrower"] for l in book.owed_to(name)})
+    overdue = sorted({l["borrower"] for l in book.owed_to(name) if book.overdue(l, turn)}
+                     - {c["against"] for c in book.open_cases() if c["by"] == name})
+    p = partners(sim, name)
+    near = [x.split(" (")[0] for x in (p.get("rivals", []) + p.get("buy_from_you", []) + p.get("sell_to_you", []))][:4]
+    out["houses"] = sorted(set(out["houses"]) | {GOVERNOR} | set(creditors) | set(debtors) | set(near))
+    top = max(0.0, float(agent.gold)) * _p._cfg("GIFT_MAX_SHARE")
+    if top >= 1 and book.gifts_this_turn(name, turn) < _p._cfg("GIFTS_PER_TURN"):
+        add("GIFT", '{"verb":"GIFT","house":"El Gobernador","amount":30}',
+            "pesos to the Governor or a house, at most {:.0f}; only you and the receiver know".format(top))
+    for c in creditors:
+        owed = sum(l["balance"] for l in book.owed_by(name, c))
+        add("REPAY", '{{"verb":"REPAY","house":"{}","amount":{:.0f}}}'.format(c, owed), "you owe {:.0f}".format(owed))
+    for d in overdue:
+        add("DEMAND", '{{"verb":"DEMAND","house":"{}"}}'.format(d), "overdue: the Governor may seize to pay you, or let it lie")
+    for d in debtors:
+        add("FORGIVE", '{{"verb":"FORGIVE","house":"{}"}}'.format(d), "writes off what it owes you")
+
+
+def _gov_open(sim: Any, out: dict, add) -> None:
+    """The Governor's acts of grace and punishment, and the cases before him this turn."""
+    import politics as _p
+    book = _sim_politics(sim)
+    if book is None:
+        return
+    turn = getattr(sim, "turn", 0)
+    if book.acts_left(turn) <= 0:
+        return
+    heard = book.heard(turn, getattr(getattr(sim, "petitions", None), "open", None))
+    live = [a for a in sim.agents if not getattr(a, "bankrupt", False) and isinstance(getattr(a, "licenses", None), set)]
+    givers = {g["from"] for g in book.gifts if g["to"] == GOVERNOR and turn - g["turn"] < 12}
+    names = set(out["houses"]) | givers | set(book.impounded) | {l["borrower"] for l in book.open_loans() if l["lender"] == _p.CROWN}
+    for it in heard:
+        if it["kind"] == "case":
+            names |= {it["house"], it["against"]}
+            add("SEIZE", '{{"verb":"SEIZE","house":"{}","amount":{:.0f}}}'.format(it["against"], it["amount"]),
+                "case #{}: pays {} from {}'s cash, then its goods".format(it["id"], it["house"], it["against"]))
+            add("DISMISS", '{{"verb":"DISMISS","house":"{}"}}'.format(it["house"]), "lets the demand of {} lie".format(it["house"]))
+    names |= {a.name for a in sorted(live, key=lambda a: -float(a.gold))[:6]}
+    out["houses"] = sorted(n for n in names if n != GOVERNOR)
+    add("GRANT", '{"verb":"GRANT","house":"<house>","licence":"trade"}', "gives a licence (trade, industry, farm): a new business for that house")
+    add("REVOKE", '{"verb":"REVOKE","house":"<house>","licence":"trade"}', "takes one away")
+    add("FINE", '{"verb":"FINE","house":"<house>","amount":100}', "to the treasury; at most {:g}; what it cannot pay it owes the Crown".format(_p._cfg("GOV_FINE_MAX")))
+    add("SEIZE", '{"verb":"SEIZE","house":"<house>","amount":100}', "with no case before you: cash to the treasury, goods held for the Crown")
+    if book.impounded or any(l["lender"] == _p.CROWN for l in book.open_loans()):
+        add("PARDON", '{"verb":"PARDON","house":"<house>"}', "forgives what it owes the Crown and returns goods held")
+    H = out["help"]
+    H.append("  At most {} acts of grace or punishment a turn ({} left).".format(_p._cfg("GOV_ACTS_PER_TURN"), book.acts_left(turn)))
+
+
+# ---------------------------------------------------------------------------
+# The Cabildo (cabildo.py; docs/POLITICS_DESIGN.md, P3)
+# ---------------------------------------------------------------------------
+
+def _cabildo(sim: Any, agent: Any, name: str, act: dict, turn: int, label) -> Tuple[bool, str]:
+    import cabildo as _c
+    book, v = getattr(sim, "cabildo", None), act["verb"]
+    if book is None:
+        act["_gate"] = "legality"
+        return False, "no hay Cabildo en esta partida"
+    if v == "STAND":
+        if name in book.candidates:
+            act["_gate"] = "rate"
+            return False, "ya se presenta a la elección"
+        if not _DRY:
+            book.stand(name, turn)
+        return True, "se presenta a la elección del Cabildo (vuelta {})".format(book.next_election(turn))
+    if v == "VOTE":
+        cand = _canon(sim, act.get("house", ""))
+        if cand is None or cand not in book.candidates:
+            act["_gate"] = "standing"
+            return False, "{} no se presenta a la elección".format(act.get("house"))
+        act["house"] = cand
+        if book.ballots.get(name) == cand:
+            act["_gate"] = "rate"
+            return False, "ya votó por {}".format(cand)
+        if not _DRY:
+            book.vote(name, cand)
+            book._ev(turn, "ballot", voter=name, candidate=cand)
+        return True, "vota por {} para el Cabildo".format(cand)
+    if name not in book.seats:
+        act["_gate"] = "standing"
+        return False, "no tiene asiento en el Cabildo"
+    if v in ("AYE", "NAY"):
+        m = book.motions.get(act["n"])
+        if m is None or m["status"] != "open":
+            act["_gate"] = "standing"
+            return False, "no hay moción #{} abierta".format(act["n"])
+        if m["votes"].get(name) is (v == "AYE"):
+            act["_gate"] = "rate"
+            return False, "ya votó así la moción #{}".format(act["n"])
+        if not _DRY:
+            m["votes"][name] = (v == "AYE")
+        return True, "vota {} a la moción #{} ({})".format("sí" if v == "AYE" else "no", m["id"], m["text"])
+    if any(m["by"] == name for m in book.open_motions()):
+        act["_gate"] = "rate"
+        return False, "ya tiene una moción abierta"
+    if v == "TASA":
+        good = act["good"]
+        allowed = getattr(sim, "goods_allowed", None)
+        if allowed is not None and good not in allowed:
+            act["_gate"] = "legality"
+            return False, "{} no existe en esta época".format(label(good))
+        lo, hi = _price_bounds(good)
+        if not lo <= act["amount"] <= hi:
+            act["_gate"] = "rate"
+            return False, "la tasa debe estar entre {:.1f} y {:.1f}".format(lo, hi)
+        args = {"good": good, "amount": round(act["amount"], 2)}
+    elif v == "BREAK":
+        if act["good"] not in getattr(getattr(sim, "gremios", None), "gremios", {}):
+            act["_gate"] = "standing"
+            return False, "no hay gremio de {}".format(label(act["good"]))
+        args = {"good": act["good"]}
+    else:  # NOMINATE
+        h = _canon(sim, act.get("house", ""))
+        ha = _find_agent(sim, h) if h and h != GOVERNOR else None
+        if ha is None or h == name or getattr(ha, "bankrupt", False) or not isinstance(getattr(ha, "licenses", None), set):
+            act["_gate"] = "standing"
+            return False, "casa desconocida o propia: {}".format(act.get("house"))
+        if "trade" in ha.licenses:
+            act["_gate"] = "standing"
+            return False, "{} ya tiene licencia de comercio".format(h)
+        act["house"] = h
+        args = {"house": h}
+    text = _CAB_TEXT[v].format(**{**args, "good": label(args["good"]) if args.get("good") else ""})
+    if _DRY:
+        return True, "propondría al Cabildo: " + text
+    m = book.move(turn, name, v, args, text)
+    return True, "propone al Cabildo (#{}): {}".format(m["id"], text)
+
+
+def _veto(sim: Any, act: dict, turn: int) -> Tuple[bool, str]:
+    book = getattr(sim, "cabildo", None)
+    m = book.motions.get(act["n"]) if book is not None else None
+    if m is None or m["status"] != "passed":
+        act["_gate"] = "standing"
+        return False, "el Cabildo no ha aprobado una moción #{} pendiente".format(act["n"])
+    if not _DRY:
+        book.veto(m, turn)
+    return True, "veta el acuerdo del Cabildo: {}".format(m["text"])
+
+
+def _enact(sim: Any, m: dict, turn: int) -> str:
+    book, a = sim.cabildo, m["args"]
+    if m["kind"] == "TASA":
+        book.set_tasa(a["good"], a["amount"], turn)
+        return "tasa de {} a {:g} la pieza".format(a["good"], a["amount"])
+    if m["kind"] == "BREAK":
+        gb = getattr(sim, "gremios", None)
+        if gb is not None and a["good"] in gb.gremios:
+            del gb.gremios[a["good"]]
+            gb._event(turn, a["good"], "dissolved", m["by"], "el Cabildo rompe el gremio")
+            return "se rompe el gremio de {}".format(a["good"])
+        return "el gremio de {} ya no existía".format(a["good"])
+    h = _find_agent(sim, a["house"])
+    if h is None or getattr(h, "bankrupt", False) or "trade" in h.licenses:
+        return "la recomendación de {} queda sin efecto".format(a["house"])
+    h.licenses.add("trade")
+    if getattr(sim, "politics", None) is not None:
+        sim.politics.grant(turn, a["house"], "trade", why="acuerdo del Cabildo")
+    return "{} recibe licencia de comercio por recomendación del Cabildo".format(a["house"])
+
+
+def _score(sim: Any, voter: str, other: str, turn: int) -> float:
+    """How the record leans a rule-driven house toward another: kin, gifts received, deals; breaches and demands against."""
+    rel = getattr(getattr(sim, "relations", None), "pairs", {}) or {}
+    p = rel.get("|".join(sorted((voter, other))))
+    s = 0.0
+    if p:
+        them = p["by"].get(other, {})
+        s += 5.0 if p.get("kin") else 0.0
+        s += float(p.get("deals", 0)) + float(them.get("accepted", 0)) + float(them.get("voted_for", 0))
+        s -= 3.0 * (float(them.get("broke_floor", 0)) + float(them.get("defaulted", 0)) + float(them.get("demanded", 0)))
+    pol = getattr(sim, "politics", None)
+    if pol is not None:
+        s += pol.regard(other, voter, turn) / 20.0
+    return s
+
+
+def _rule_house(sim: Any, name: str) -> bool:
+    a = _find_agent(sim, name)
+    return a is not None and name not in PERSISTENT_HOUSES and not getattr(a, "is_player", False) and not getattr(a, "bankrupt", False)
+
+
+def cabildo_step(sim: Any, turn: int) -> int:
+    """Each turn: seats of failed houses fall; carried motions take effect or are vetoed; elections when due;
+    rule-driven councillors vote and may move a tasa; motions are counted. Every order passes the same gates."""
+    import cabildo as _c
+    import politics as _p
+    book, n = getattr(sim, "cabildo", None), 0
+    if book is None:
+        return 0
+    alive = _alive_names(sim)
+    book.sweep(turn, alive)
+    for m in [m for m in book.awaiting() if m.get("passed", turn) < turn]:
+        if _rule_governor_active(sim) and _rule_veto(sim, m, turn):
+            apply(sim, GOVERNOR, "VETO {}".format(m["id"]), turn)
+        else:
+            book.enacted(m, turn, _enact(sim, m, turn))
+        n += 1
+    if book.election_due(turn):
+        rich = sorted([a for a in sim.agents if not a.bankrupt and _npc_buildings(a)], key=lambda a: -float(a.gold))
+        for a in rich[:int(_c._cfg("CABILDO_RULE_STAND_TOP"))]:
+            if _rule_house(sim, a.name) and a.name not in book.candidates:
+                apply(sim, a.name, "STAND", turn)
+        for a in sorted(sim.agents, key=lambda x: x.name):
+            if not _rule_house(sim, a.name) or a.name in book.ballots or not book.candidates:
+                continue
+            if a.name in book.candidates:
+                choice = a.name
+            else:
+                choice = max(book.candidates, key=lambda c: (_score(sim, a.name, c, turn), float(getattr(_find_agent(sim, c), "gold", 0.0)), c))
+            apply(sim, a.name, "VOTE {}".format(choice), turn)
+        book.elect(turn, alive, {a.name: float(a.gold) for a in sim.agents})
+        n += 1
+    for m in book.open_motions():
+        for h in sorted(book.seats):
+            if h in m["votes"] or not _rule_house(sim, h):
+                continue
+            apply(sim, h, "{} {}".format("AYE" if _rule_aye(sim, h, m, turn) else "NAY", m["id"]), turn)
+            n += 1
+    if not book.open_motions():
+        for h in sorted(book.seats):
+            if not _rule_house(sim, h):
+                continue
+            a = _find_agent(sim, h)
+            for good in sorted({g for g in (_input_good(b) for b in _npc_buildings(a)) if g}):
+                base = BASE_PRICES.get(good, 0.0)
+                tried = any(m["by"] == h and m["kind"] == "TASA" and m["args"]["good"] == good and turn - m["filed"] < int(_c._cfg("CABILDO_TERM"))
+                            for m in book.motions.values())
+                if base and not tried and good not in book.tasas and _market_price(sim, good) > base * _c._cfg("CABILDO_RULE_TASA_TRIGGER"):
+                    ok, _m = apply(sim, h, "TASA {} {:.2f}".format(good, base * _c._cfg("CABILDO_RULE_TASA_AT")), turn)
+                    n += 1 if ok else 0
+                    break
+            if book.open_motions():
+                break                                     # one rule motion at a time
+    book.tally(turn)
+    return n
+
+
+def _rule_aye(sim: Any, voter: str, m: dict, turn: int) -> bool:
+    a, args = _find_agent(sim, voter), m["args"]
+    if m["kind"] == "TASA":
+        if _makes(a, args["good"]):
+            return False
+        if _uses(a, args["good"]):
+            return True
+    elif m["kind"] == "BREAK":
+        g = getattr(sim, "gremios", None)
+        if g is not None and args["good"] in g.gremios and voter in g.gremios[args["good"]].members:
+            return False
+        if _uses(a, args["good"]):
+            return True
+    else:
+        h = _find_agent(sim, args["house"])
+        mine, _b = _main_good(a)
+        if h is not None and mine and _makes(h, mine):
+            return False                                  # a rival in its own trade
+    return _score(sim, voter, m["by"], turn) > 0
+
+
+def _rule_veto(sim: Any, m: dict, turn: int) -> bool:
+    """A rule Governor vetoes what would hurt a house that has courted him."""
+    import politics as _p
+    pol = getattr(sim, "politics", None)
+    if pol is None:
+        return False
+    fav = lambda h: pol.favour(h, turn) >= _p._cfg("GOV_RULE_FAVOUR_GRANT")
+    args = m["args"]
+    if m["kind"] == "TASA":
+        return any(fav(x.name) for x in _makers(sim, args["good"]))
+    if m["kind"] == "BREAK":
+        g = getattr(sim, "gremios", None)
+        return g is not None and args["good"] in g.gremios and any(fav(h) for h in g.gremios[args["good"]].members)
+    h = _find_agent(sim, args["house"])
+    mine, _b = _main_good(h) if h is not None else (None, None)
+    return bool(mine) and any(fav(x.name) for x in _makers(sim, mine) if x.name != args["house"])
+
+
+def _cabildo_open(sim: Any, name: str, agent: Any, out: dict, add) -> None:
+    book = getattr(sim, "cabildo", None)
+    if book is None:
+        return
+    turn = getattr(sim, "turn", 0)
+    if name not in book.candidates:
+        add("STAND", '{"verb":"STAND"}', "stand for the Cabildo; election turn {}".format(book.next_election(turn)))
+    others = [c for c in book.candidates if c != book.ballots.get(name)]
+    if others:
+        out["houses"] = sorted(set(out["houses"]) | set(book.candidates))
+        add("VOTE", '{{"verb":"VOTE","house":"{}"}}'.format(others[0]), "one vote; candidates: {}".format(", ".join(book.candidates)))
+    if name not in book.seats:
+        return
+    for m in book.open_motions():
+        if name not in m["votes"]:
+            add("AYE", '{{"verb":"AYE","n":{}}}'.format(m["id"]), "motion #{} by {}: {}".format(m["id"], m["by"], m["text"]))
+            add("NAY", '{{"verb":"NAY","n":{}}}'.format(m["id"]))
+    if any(m["by"] == name for m in book.open_motions()):
+        return
+    goods = sorted(set(out["goods"]))
+    if goods:
+        lo, hi = _price_bounds(goods[0])
+        add("TASA", '{{"verb":"TASA","good":"{}","amount":{:.1f}}}'.format(goods[0], BASE_PRICES[goods[0]]),
+            "moves a price cap on a good (any of your goods) for {} turns".format(__import__("cabildo")._cfg("CABILDO_TASA_TURNS")))
+    gg = sorted(getattr(getattr(sim, "gremios", None), "gremios", {}) or {})
+    if gg:
+        out["goods"] = sorted(set(out["goods"]) | set(gg))
+        add("BREAK", '{{"verb":"BREAK","good":"{}"}}'.format(gg[0]), "moves to break a guild: " + ", ".join(gg))
+    add("NOMINATE", '{"verb":"NOMINATE","house":"<house>"}', "moves that a house be given a trade licence")

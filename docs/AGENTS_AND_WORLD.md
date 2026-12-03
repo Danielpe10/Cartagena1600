@@ -56,7 +56,7 @@ Only two stages need a model: deciding, and reflecting. Everything around them i
 | Relationship ledger | Per pair of agents: offers and answers, deals, guild turns, floors broken, kinship. Engine-written, no score; shown as "Who you deal with" (A1) | `relations.py` |
 | Chronicle | A few Spanish lines per turn, by rule, from the record only (B8) | `chronicle.py` |
 | People | Heads and families: ageing, death, succession, marriage by letter with dowry (B1, B2) | `people.py` |
-| Intel | Spying, claims, sold reports and their audits; lying is legal, the record is kept (B10). **Built and tested; not yet wired into the engine, verbs or briefing** | `intel.py` |
+| Intel | Spying, claims, sold reports and their audits; lying is legal, the record is kept (B10). **Built, wired and tested** (`tests/test_intel.py`, `tests/test_intel_wired.py`) | `intel.py` |
 | One hook | `agent_actions.wire(brain, sim)` — the brain's only way into a simulation | |
 | Trial and evaluation | One run with a console transcript; a score sheet over seeds and repeats | `tools/agent_trial.py`, `tools/agent_eval.py` → `scriptoutputs/` |
 
@@ -208,7 +208,7 @@ The two lines meet in one place: an agent's memory of others. That is what makes
 6. **B1 People** and **B2 Family relationships**. *Built (session 26).*
 7. **B5 Residencia**, then **B4 Cabildo**, then **B6 Favour and contraband**. *Not built.*
 8. **A4 Role profiles**, **A6 Persistence**, **A7 Verb registry** as the cast grows. *Not built.*
-9. **B10 Intel and lies** — added 2026-12-02 (evening): the cheapest high-impact step after the letters, since it needs only what exists (letters, ledger, chronicle) and costs no tokens. *Module and 16 tests built; wiring waits for a quiet tree (`docs/INTEL_AND_LIES.md` §5); six decisions for Daniel in §6 there.*
+9. **B10 Intel and lies** — added 2026-12-02 (evening): the cheapest high-impact step after the letters, since it needs only what exists (letters, ledger, chronicle) and costs no tokens. *Built and wired (2026-12-02); decisions for Daniel in §6 of the intel doc.*
 
 Git: the work through session 26 is committed (last at the time of writing: `e24a656`). `intel.py`, `tests/test_intel.py` and `docs/INTEL_AND_LIES.md` are new and not yet committed.
 
@@ -344,3 +344,15 @@ Decisions (Daniel): a year is **4 turns**; heads **may die**; **marriage as prop
 - The Governor cut the alcabala to 2%, spent on sanitation and housing, and was confirmed at both audits (a reproach for discontent at the first). Treasury 162 → 738.
 - **Fault:** every rule-driven house with a son of age asked the richest house in the city (Minas del Chocó) for a bride, every year, and was refused: dozens of lines in the chronicle. Fixed: a rule house now seeks a match among houses of like wealth, chosen by the people's dice, and does not ask again where it was refused. The chronicle now tells marriage offers and refusals as such. In a rule-driven check this gave several marriages per run.
 - Repairs fell to 14 of 80 calls. Cost 0.57 USD.
+
+### 2026-12-02 (night) — politics P1 (debt book) and P2 (favour, the Governor's powers): built
+
+- Design and decisions: `docs/POLITICS_DESIGN.md` (decisions §1, what was built §9). New `politics.py`, `tests/test_politics.py`; wiring in engine, verbs, briefing, relations, chronicle. 96 tests pass. Not committed.
+- Debt: the rule loans moved onto one book. Houses can now lend and borrow by offer, repay, demand, forgive. A bankrupt borrower's debt is settled from its cash and goods, and the rest is written off.
+- Favour: gifts (seen only by the two parties) put a house ahead on the Governor's docket (2 items a turn). A rule Governor grants a favourite's petitions, dismisses demands against it and grants it a trade licence. The Governor can grant and revoke licences, fine, seize, pardon and dismiss.
+- Next: P3 Cabildo (one vote per house), P4 contraband and denunciation, P5 residencia integrity count; jail later.
+
+### 2026-12-02 (night) — politics P3: the Cabildo, built
+
+- `cabildo.py`, `tests/test_cabildo.py`; tasa hook in `market.py`. Eight seats elected every 4 turns (one vote per house); motions TASA / BREAK / NOMINATE, carried by majority, subject to the Governor's VETO; seats lost on bankruptcy, debt seizure, fine or guild expulsion. 104 tests pass. Not committed. Details: `docs/POLITICS_DESIGN.md` §10.
+- Next: P4 contraband and denunciation, P5 residencia integrity count.

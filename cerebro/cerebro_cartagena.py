@@ -701,6 +701,33 @@ def relation_lines(tl: dict, name: str) -> List[str]:
         return []
 
 
+def politics_lines(tl: dict, name: str) -> List[str]:
+    """This house's debts, its cases before the Governor, the gifts it gave and received (politics.py). Only its own."""
+    try:
+        if ROOT not in sys.path:
+            sys.path.insert(0, ROOT)
+        import politics
+        import cabildo
+        if name == GOVERNOR:
+            return (politics.governor_lines(tl.get("politics") or {}, int(tl.get("turn", 0)))
+                    + cabildo.governor_lines(tl.get("cabildo") or {}))
+        return (politics.lines_for(tl.get("politics") or {}, name, int(tl.get("turn", 0)))
+                + cabildo.lines_for(tl.get("cabildo") or {}, name, int(tl.get("turn", 0))))
+    except Exception:
+        return []
+
+
+def intel_lines(tl: dict, name: str) -> List[str]:
+    """What this agent was told and what the books later showed, what its own inquiries found, who asked after it (intel.py)."""
+    try:
+        if ROOT not in sys.path:
+            sys.path.insert(0, ROOT)
+        import intel
+        return intel.lines_for(tl.get("intel") or {}, name)
+    except Exception:
+        return []
+
+
 def inbox_news(tl: dict, name: str) -> List[str]:
     out = []
     for e in (tl.get("messages") or {}).get("events") or []:
@@ -710,7 +737,13 @@ def inbox_news(tl: dict, name: str) -> List[str]:
             out.append("{} sends you an offer (#{}): {}".format(e["from"], e["id"], e["terms_text"]))
         elif e.get("kind") == "OUTCOME":
             out.append("{} answered your offer #{}: {}".format(e["from"], e["id"], e["outcome"]))
-    return out[:3]          # words (SAY) are read at the next decision; they do not wake anyone
+    for e in (tl.get("intel") or {}).get("events") or []:
+        if e.get("kind") == "AUDIT" and e.get("to") == name:
+            out.append("News of what {} told you on turn {}: it said {:g}; the books of that turn said {:g}.".format(
+                e["by"], e["claim_turn"], e["said"], e["was"]))
+        elif e.get("kind") == "SPY" and e.get("detected") and e.get("target") == name:
+            out.append("You learn that {} had your books looked into.".format(e["by"]))
+    return out[:4]          # words (SAY) are read at the next decision; they do not wake anyone
 
 
 def petition_news(tl: dict, name: str) -> List[str]:
@@ -1015,7 +1048,7 @@ MAX_MESSAGES_PER_DECISION = 2   # must equal agent_actions.MAX_MESSAGES
 # Cost guard (tests/test_sim.py): the most one briefing and one answer schema may weigh, in tokens
 # (estimated at 4 characters each). A new tab must fit inside, or something else must give way.
 BRIEFING_TOKEN_BUDGET = 5800
-SCHEMA_TOKEN_BUDGET = 1100
+SCHEMA_TOKEN_BUDGET = 1350       # 1100, +150 for the intel forms (SPY, INTEL, claims), +100 for loans, gifts and debts (politics.py); cached
 
 
 def parse_json_decision(raw: str) -> Optional[dict]:
@@ -1736,7 +1769,8 @@ class Cerebro:
             m.score_expectations()
             sp["_score"] = "worth {:,.0f} PoE (cash + stock), rank {} of {} houses".format(w, rank, len(ranking))
             sp["_tabs"] = (m.tabs(city["turn"]) + gremio_lines(tl, name, good, sorted(rivals)) + petition_lines(tl, name)
-                           + inbox_lines(tl, name) + relation_lines(tl, name) + household_lines(tl, name))
+                           + inbox_lines(tl, name) + relation_lines(tl, name) + household_lines(tl, name) + intel_lines(tl, name)
+                           + politics_lines(tl, name))
             sp["_has_rival"] = bool(rivals)
             sp["_gremio_news"] = gremio_news(tl, name, good) + petition_news(tl, name) + inbox_news(tl, name)
             self._succession(tl, name, sp, m)
@@ -1817,7 +1851,7 @@ class Cerebro:
             L += _res.lines(res)
         except Exception:
             pass
-        sp["_tabs"] = L + inbox_lines(tl, GOVERNOR) + relation_lines(tl, GOVERNOR)
+        sp["_tabs"] = L + politics_lines(tl, GOVERNOR) + inbox_lines(tl, GOVERNOR) + relation_lines(tl, GOVERNOR)
         sp["_has_rival"] = False
         sp["_gremio_news"] = inbox_news(tl, GOVERNOR)
         g = res.get("governor") or {}

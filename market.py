@@ -434,6 +434,12 @@ class Market:
         }
         if getattr(self, "gremios", None) is not None:
             self.gremios.prepare(self.sell_orders, agent_by_id, turn)
+        _tasas = getattr(self, "tasas", None)
+        if _tasas:                                   # the Cabildo's tasa: no one asks more than the cap in the plaza
+            for o in self.sell_orders:
+                cap = _tasas.get(o.resource)
+                if cap is not None and o.ask_price > cap:
+                    o.ask_price = cap
 
         # Reset sold_last_turn for all agents at the start of clearing
         for agent in agents:

@@ -10,6 +10,10 @@ from __future__ import annotations
 
 from typing import Any, Dict, List, Optional
 
+import intel as _intel
+import politics as _politics
+import cabildo as _cabildo
+
 GOVERNOR = "El Gobernador"
 KEEP_EVENTS = 6
 
@@ -42,6 +46,17 @@ class RelationBook:
     def absorb(self, tl: dict) -> None:
         turn = int(tl.get("turn", 0))
         self.absorb_people(tl)
+        for e in (tl.get("intel") or {}).get("events") or []:
+            r = _intel.relation_counts(e)
+            if r:
+                self._count(r[0], r[1], r[2], turn, r[3])
+        for e in (tl.get("politics") or {}).get("events") or []:
+            r = _politics.relation_counts(e)
+            if r:
+                self._count(r[0], r[1], r[2], turn, r[3])
+        for e in (tl.get("cabildo") or {}).get("events") or []:
+            for r in _cabildo.relation_counts(e):
+                self._count(r[0], r[1], r[2], turn, r[3])
         # ---- letters
         for e in (tl.get("messages") or {}).get("events") or []:
             k = e.get("kind")
@@ -122,6 +137,7 @@ def lines_for(relations: dict, name: str, limit: int = 4) -> List[str]:
                 offers(them), int(me.get("accepted", 0)), int(me.get("rejected", 0))))
         if p.get("kin"):
             parts.append("KIN by marriage")
+        parts.extend(_intel.intel_summary(them, me))
         if p["deals"]:
             parts.append("{} sale(s) done between you".format(p["deals"]))
         if p["guild_turns"] or me.get("broke_floor") or them.get("broke_floor"):

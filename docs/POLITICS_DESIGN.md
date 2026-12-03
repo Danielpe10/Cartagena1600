@@ -1,0 +1,174 @@
+# Politics, favour and debt — design
+
+**Status:** P1 (debt book), P2 (favour and the Governor's powers) and P3 (Cabildo) **built** 2026-12-02 (night), uncommitted; P4–P5 proposed. See §9 and §10. **Part of:** Line B, pieces B4 (Cabildo), B6 (favour, gifts, contraband), and the debt layer of B2 in `docs/AGENTS_AND_WORLD.md`. **Builds on:** the Governor as an agent, petitions, the residencia, the pair ledger, letters, intel (`docs/INTEL_AND_LIES.md`).
+
+## 1. Aim
+
+Make the city a place where *who you know and what you owe* matters as much as what you make. Houses should be able to court the Governor, owe and be owed, stand for the Cabildo, denounce a rival, smuggle, and suffer for it: fines, seizure, loss of a licence, loss of a seat. Every scene must trace to decisions in the record. The engine keeps the facts; the agents supply the motives; the chronicle tells it.
+
+**Decisions already made (Daniel, 2026-12-02)**
+1. A house can lose its seat, have goods seized, or be fined: all of it can happen.
+2. The Governor's favourites **really do** get different treatment. Courting the Governor for what might come your way is the point, not only something the audit notices.
+3. Debt: "we have a whole debt work done". Reviewed in §3: it is a rule-run loan system, partly built, untested, with defects. Enforcement as in §5; **jail later**.
+4. The Governor hears **a few cases a turn, the most likeable to him first**.
+5. Gifts are seen **only by the interested parties** (giver and receiver), not by rivals.
+6. Cabildo: **one vote per house**.
+7. Order: build P1 and P2 together.
+
+## 2. What exists (reviewed)
+
+| Piece | State | Where | Use here |
+|---|---|---|---|
+| Governor as an agent | Orders `TAX`, `TARIFF`, `SPEND`, `DENY`; answers petitions | `agent_actions`, `governor.py` | The seat of favour; needs more powers (§4.3) |
+| Petitions | A house asks for an exact order; granted, part-granted, denied or lapsed | `petitions.py` | The ordinary road to the Governor; favour decides which are heard |
+| Residencia | Every 12 turns the Crown audits him on garrison, guard, contentment, growth, failures, treasury; two failed counts remove him; a new Governor with a new temperament | `residencia.py` | Add a corruption count (§4.5) |
+| Licences | Houses carry `licenses` (`farm`, `industry`, `trade`) fixed at creation | `engine.py` | A real lever to grant and revoke |
+| Tariffs | Per-good almojarifazgo | `trade_policy.py` | A real lever to exempt (franchise) |
+| Gremios | Floor, shared market, fines, expulsion | `gremios.py` | Cabildo will confirm or break them |
+| Pair ledger, kin, marriage | Engine-written record between pairs | `relations.py`, `people.py` | Blocs and favours read from it |
+| Intel | Spying, claims, audits | `intel.py` | Evidence for denunciation; forged evidence |
+| Seizure | Only the bodega: a defaulting tenant's goods are cleared | `buildings/bodega.py` | The one seizure precedent |
+| Cabildo, gifts, contraband, denunciation | **Not built** | | §4 |
+
+## 3. The debt work, verified
+
+**What is there.** `engine._credit_step` is a rule-run loan system: a house whose cash is at or below zero (`CREDIT_GOLD_TRIGGER`) is lent 275 by the richest solvent merchant or bodega house (`CREDIT_LOAN_AMOUNT`), at 2% a turn (`CREDIT_INTEREST_RATE`), repaid at 8% of the balance a turn while solvent, at most two tranches. Loans live on the borrower as `_active_loans`; the brain is shown "DEBT: n loan(s) outstanding". The design (`AGENT_SYSTEM_DESIGN.md` §deals) specifies an `OFFER_LOAN` verb, default costs and `lent` / `loan_repaid` / `defaulted` events, **none of which is built**: no house can lend, borrow or choose.
+
+**What I measured** (scratch copy, scenario `cartagena_1600`, 80 turns, three seeds):
+
+| Seed | Loans | Peak owed | Bankrupt owing | Money unexplained (max) |
+|---|---|---|---|---|
+| 1700 | 1 (turn 63) | 275 | none | 0.10 |
+| 7 | 1 (turn 80) | 275 | none | 0.01 |
+| 42 | 5 (first turn 45) | 1,221 | La Casa Flamenca: three loans, 168 + 257 + 308 | 0.10 |
+
+**Findings**
+1. **Money is conserved** by loans (transfers only).
+2. **Credit is nearly inert**: one loan in 80 turns on two of three seeds. Only houses at zero cash qualify, and the city rarely gets there.
+3. **A bankrupt borrower's debt grows without end.** On seed 42 the three loans were 275 each; they now stand at 168, 257 and 308, still accruing 2% a turn with no repayment, no write-off, no seizure. The lender carries a phantom asset forever (732 owed to one house, 488 to another).
+4. **No enforcement of any kind**: no seizure, licence loss, embargo or jail. Default has no consequence except the borrower's own failure.
+5. **Nobody chooses**: lender and borrower are picked by rule; the pair ledger does not see loans; an agent cannot lend, borrow, refuse or forgive.
+6. **No test covers it** (`grep` of `tests/` finds nothing on loans, credit or debt).
+7. **The bodega's default seizure clears the tenant's goods**; as written they are not handed to the owner (`buildings/bodega.py`). Worth a second look; I did not test it.
+
+These must be fixed before debt carries the weight of the politics (§6, P1).
+
+## 4. The design
+
+### 4.1 Principles (the same ones the agents already live by)
+- Same verbs and gates for houses, the Governor and a human player. Rule-driven houses play the same game by rule.
+- **Facts, not verdicts.** The engine writes who gave what, who owes whom, who was granted what. There is no "favour score" shown to an agent; it reads the record and judges. For a *rule-driven* Governor the record is turned into treatment by a plain rule (a decayed sum of recorded gifts and services weighs in his tie-breaks); it is a rule, not a number the houses can read.
+- Nothing true to the period is vetoed for being dark.
+- Power runs through the Governor and the Cabildo. A house cannot seize another's goods; it can **demand**, **petition**, **denounce**, and the authority decides.
+- Every sanction needs an order from an authority and leaves a record; a sanction can be appealed by petition, and the Crown's residencia sees them.
+- No cost in tokens when nothing is happening: houses wake on a debt due, an accusation, an election, a gift received.
+
+### 4.2 Relationship tools (houses)
+
+| Verb | What it does | Gates |
+|---|---|---|
+| `GIFT` to a house or the Governor | Pesos or goods, recorded with date and giver; the Governor's gifts are visible to the residencia | Means; a cap per turn; gifts to the Governor above a threshold are flagged |
+| `OFFER` terms `LOAN` | Lend `amount` at `rate` for `due` turns, optional `pledge` (a stock, a building, a licence). Replaces the rule-run lender; the rule lender stays as lender of last resort | Lender cash with reserve; exposure at most 30% of its cash (as in the earlier design) |
+| `DEMAND` payment | Calls a debt that is due; opens a case with the Governor | The debt is due and unpaid |
+| `OFFER` terms `PLEDGE` | A promise with a penalty in pesos (for example, hold a floor or deliver cloth by turn N); breaking it is recorded and the penalty is paid by the engine | Both sides' means |
+| `OFFER` terms `COMPADRE` | A godparent bond: kin-like standing in the record, cheaper than marriage, open to houses that cannot marry | Both consent; a limit per house |
+| `FORGIVE` | Writes off a debt, recorded | The creditor |
+
+### 4.3 The Governor's powers (his favourites are real)
+New orders, available to the Governor only, each gated and recorded:
+
+| Verb | Effect | Notes |
+|---|---|---|
+| `GRANT` licence / franchise | Gives a house a `licenses` entry (`trade`, `industry`, `farm`) or a tariff exemption on one good for N turns | The prize of courting him |
+| `REVOKE` | Takes one away | Needs a reason in the record (a denunciation, a default, a breach) or it counts against him at the residencia |
+| `SEIZE` | Takes goods or a building from a house to pay a proven debt or fine, or as punishment | Evidence in the record; the proceeds go to the creditor or the treasury |
+| `FINE` / `PARDON` | Sets or lifts a fine | |
+| `HEAR` | Chooses which petitions and cases to take up this turn | He has limited attention: a few cases a turn, so access is scarce |
+
+His temperament (from the residencia) shapes how he uses these. A rule-driven Governor uses the same verbs by rule.
+
+### 4.4 The Cabildo
+- Eight seats (two alcaldes ordinarios, six regidores) filled by election at a fixed turn each year. Per the decision, **seats are elected, not bought**; wealth buys reputation (gifts, loans, compadres), and reputation wins votes.
+- `STAND` for a seat; `VOTE`; `MOTION`. Motions: the bread price cap (*tasa*), confirming or breaking a guild, the local share of the alcabala, recommending a licence. The Governor presides, can veto, and can be overruled only by the Crown (which means the residencia counts it).
+- A house that loses its debts case, is expelled from a guild or is convicted of a breach can **lose its seat**; a seat can also be lost by a failed house.
+- Blocs are not scripted: they fall out of the ledger (who owes whom, who is kin, whose gifts were taken).
+
+### 4.5 Contraband, denunciation, and the audit
+- `SMUGGLE`: sell or land goods unregistered. Higher margin; a chance of seizure rising with the Governor's attention and with denunciations.
+- `DENOUNCE` a house to the Governor with an optional `evidence` (an intel record, a spy report). A **false** denunciation is not refused; if the Governor's inquiry finds nothing, the accuser is fined, and the ledger records it.
+- **Residencia, new count: integrity.** Gifts received above a threshold, seizures without a recorded reason and favourites' franchises are weighed; two failed counts still remove him. Courting him is therefore a gamble for both sides.
+
+### 4.6 Data and contracts
+- New module `politics.py` (state only, like `messages.py`): `DebtBook` (replaces `_active_loans`: lender, borrower, principal, rate, due, pledge, status), a favour ledger (gifts and services), the Cabildo (seats, terms, motions, votes), cases (demands, denunciations). `turn_log["politics"]`, absorbed by `relations.py`, told by `chronicle.py`, shown as briefing tabs: **Your debts**, **Your standing at court** (facts: gifts you gave, petitions answered, who was granted what this term; public), **The Cabildo**.
+- Orders arrive through `agent_actions` (the verb table), as for intel; the ontology is regenerated.
+- Everything deterministic from the seed, with its own dice (as `people.py` and `intel.py`).
+
+## 5. Proposed rule for debt enforcement (to confirm)
+A creditor `DEMAND`s a debt that is due. The Governor hears it (limited attention; favour decides how soon) and may: order payment from cash; `SEIZE` goods or the pledge up to the debt; `REVOKE` a licence until paid; or let it lie. An unpaid debt at bankruptcy is settled from what the house owns in a fixed order (goods, buildings, pledge) and the remainder is **written off and recorded**, so no phantom asset stays on a lender's books. A favoured debtor is protected by the Governor's choice, and that is recorded for the residencia. Jail (a head of house out of play for N turns) is a later option.
+
+## 6. Order of work
+
+| Phase | Content | Tests that must pass |
+|---|---|---|
+| **P1 Debt book** | `DebtBook`; migrate `_credit_step` onto it; interest stops on bankruptcy and the debt is settled and written off; the pair ledger sees loans; `LOAN` offers and `FORGIVE`; fix or confirm the bodega seizure | Money conserved over 3 seeds × 80 turns with loans; a bankrupt borrower's debt is settled and written off; a dry run leaves nothing; credit fires under a forced-distress scenario |
+| **P2 Favour and the Governor's powers** | `GIFT`, `GRANT`, `REVOKE`, `SEIZE`, `FINE`, `PARDON`, `HEAR`; the favour ledger; rule Governor's use of the record; the briefing tab | A gift is recorded and visible; a favoured and an unfavoured house with the same petition are treated differently under a rule Governor; every sanction leaves a record; money conserved |
+| **P3 Cabildo** | Election, `STAND`, `VOTE`, `MOTION`, veto, loss of seat | Elections are deterministic from the seed; a motion changes the tasa; a seat is lost on conviction |
+| **P4 Contraband and denunciation** | `SMUGGLE`, `DENOUNCE`, inquiry, false-denunciation fine; intel as evidence | Seizure proceeds go where the rule says; no goods vanish |
+| **P5 Residencia integrity count** | The new count and its removal rule | A corrupt scripted Governor is removed; an honest one is confirmed |
+
+**Measurement** (behaviours over at least four runs per condition, not worth): gifts given, petitions granted to givers against others, debts called, seizures, licences revoked, seats lost, denunciations and how many were false, Governors removed.
+
+## 7. Risks
+- **Snowballing power**: a favoured house can be made nearly untouchable. The residencia, the Crown's removal, and the Governor's limited attention are the checks; watch for a run where one house wins everything and tune the integrity count.
+- **Token cost** of more verbs: kept down by wake triggers, a short list of verbs per role (the schema is narrowed per agent), and houses that do nothing costing nothing.
+- **The era**: ranks, offices and the practice of buying posts are from general knowledge and should be checked before any of it is presented as history.
+- **Governor-as-agent dependence**: with a weak model the Governor may ignore his powers; the rule-driven Governor is the fallback and the baseline for measuring.
+
+## 8. Decisions for Daniel (answered 2026-12-02; see §1)
+1. **Enforcement** as in §5? In particular, do you want jail (a head of house out for N turns) now or later?
+2. **Governor's attention**: a few cases a turn (scarce access, so courting matters), or all of them?
+3. **How visible is favour?** Proposed: the record of what the Governor granted this term is public; the gifts a house gave are visible to the Governor and the residencia, not to rivals. Or should rivals see them too (more scandal)?
+4. **A Cabildo vote**: one vote per house, or weighted by standing (vecino status, kin, wealth)?
+5. **Order**: P1 (debt) first as proposed, or start with the Governor's powers (P2) because it is the more visible to a viewer?
+
+## 9. Built: P1 and P2 (2026-12-02, night)
+
+**Files.** New `politics.py` (the book: loans, gifts, cases, grants, goods held by the Crown; briefing lines, pair-ledger counts, chronicle lines) and `tests/test_politics.py` (13 tests). Changed: `engine.py` (credit step on the book; rule creditors and the rule Governor each turn; `turn_log["politics"]`), `agent_actions.py` (verbs, gates, order menus, schema, dry run), `messages.py` (loan terms text), `relations.py`, `chronicle.py`, `cerebro/cerebro_cartagena.py` (briefing tab for houses, docket for the Governor; `SCHEMA_TOKEN_BUDGET` 1250 → 1350). Ontology regenerated. Full suite: 96 passed.
+
+**Verbs.** Houses: `GIFT <house|Governor> <pesos>`, `REPAY <creditor> <pesos>`, `DEMAND <debtor>`, `FORGIVE <debtor>`; offers `LOAN` / `BORROW` (amount, rate a turn, turns). Governor: `GRANT` / `REVOKE <house> <trade|industry|farm>`, `SEIZE <house> <pesos>`, `FINE <house> <pesos>`, `PARDON <house>`, `DISMISS <house that demanded>`; at most 3 such acts a turn.
+
+**How it behaves**
+- Loans live in one book. The old rule lender still lends to houses that run dry, on the same terms as before. Offered loans are paid in full from the due turn while the borrower has more than 20 in cash.
+- A bankrupt borrower pays its creditors from cash, then goods at the market price, largest debt first; interest stops; the rest is **written off** and recorded. Seed 42: the three loans to La Casa Flamenca are settled (one paid in full, two written off, 265 lost) instead of growing forever.
+- An overdue loan may be demanded; a rule creditor demands one turn after due and waits 4 turns after a dismissal before demanding again.
+- The docket: open cases and petitions, ordered by the filer's gifts to the Governor (fading with an 8-turn half-life), then the oldest. He takes up 2 a turn; the rest wait. The Governor's briefing shows only those 2 and how many wait.
+- A rule Governor grants a heard petition when the filer has given him 25 or more (decayed); dismisses a demand when the debtor stands 10 or more better with him than the creditor, else seizes for the creditor; grants a trade licence to a house that has given him 60 or more. With no gifts, runs are as before (petitions lapse).
+- An agent Governor replaces the rule Governor from his first decision.
+- Gifts to the Governor are paid to the notables' households (named flow `high:regalos al gobernador`); gifts between houses are transfers. Gifts appear only in the giver's and receiver's briefings and pair ledger; the chronicle does not tell them. Fines go to the treasury; what a house cannot pay becomes a debt to the Crown. A Crown seizure takes cash to the treasury and holds goods; `PARDON` forgives Crown debts and returns the goods.
+- Money conserved: unexplained at most 0.10 over 80 turns on seeds 1700, 7 and 42.
+
+**Scripted scene** (seed 1700): Casa Aguirre lends 300 to Compañía de Algodón, which gives the Governor 200. Next turn the Governor grants it a trade licence. When the loan is overdue, Casa Aguirre demands three times; each time the Governor lets it lie.
+
+**Differences from §4**
+- No `HEAR` verb: attention is the docket order.
+- `DISMISS` added.
+- Gifts are pesos only.
+- Pledges, `PLEDGE`, `COMPADRE`, tariff franchises and buildings in a settlement are not built.
+- Credit is still sparse in rule runs (one loan in 80 turns on seeds 1700 and 7). Agent houses are expected to make loans happen; measure that in the next live run.
+
+## 10. Built: P3 the Cabildo (2026-12-02, night)
+
+**Files.** New `cabildo.py` and `tests/test_cabildo.py` (8 tests). Changed: `engine.py` (the Cabildo sits each turn; `turn_log["cabildo"]`), `market.py` (the tasa caps asking prices before clearing, after the guild floor), `agent_actions.py`, `relations.py`, `chronicle.py`, briefing. Full suite: 104 passed.
+
+**Verbs.** Any house: `STAND`, `VOTE <candidate>`. Seated houses: `TASA <good> <cap>`, `BREAK <good>`, `NOMINATE <house>` (for a trade licence), `AYE <n>`, `NAY <n>`. Governor: `VETO <n>`.
+
+**Rules**
+- Eight seats (two alcaldes, six regidores), elected every 4 turns from turn 5. One vote per house; the two with most votes are alcaldes; ties go to the richer.
+- A motion is carried by a majority of the seated, waits one turn for the Governor, then takes effect: a tasa lasts 8 turns, a broken guild is dissolved, a nominated house receives a trade licence. A motion fails on half the seats against or after 2 turns.
+- A seat is lost on bankruptcy, a seizure for debt, a fine from the Governor, or expulsion from a guild.
+- Rule houses: the 10 richest stand; a candidate votes for itself; others vote for the candidate the record favours (kin, gifts received, deals, votes given; breaches, defaults and demands count against), else the richest. Councillors vote against a tasa on what they make and for one on what they use; otherwise by their record with the mover. A rule councillor moves a tasa on an input selling at 1.3 times base, once a year per good. A rule Governor vetoes what would hurt a house that has given him 25 or more.
+- Seats, candidates and how each councillor voted on motions are public; a house sees only its own ballot (the candidate it voted for learns it through the pair ledger).
+
+**Seen in rule runs** (seeds 1700 and 42, 40 turns): elections every year, seats lost and won, tasas moved by rule councillors and voted down; money conserved (unexplained at most 0.10).
+
+**Known weakness.** With little record between houses, voters fall back on the richest candidate, so the richest house is always alcalde. Agent houses (gifts, deals, kin) are what should change that; measure it in a live run.

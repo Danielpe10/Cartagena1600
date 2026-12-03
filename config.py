@@ -1451,6 +1451,15 @@ RESIDENCIA_MAX_TURNS_IN_HAND:  float = 3.0    # more than three turns of spendin
 MSG_OFFER_TTL:          int   = 4      # turns an unanswered offer stays open
 MSG_MAX_OPEN_OFFERS:    int   = 3      # open offers one agent may have out at once
 MSG_MAX_PER_TURN:       int   = 3      # messages one agent may send in one turn
+
+# ── Intel and lies (intel.py; docs/INTEL_AND_LIES.md) ──
+INTEL_REVEAL_TURNS:     int   = 3      # turns before a recipient is shown what the books held when it was told
+INTEL_TOLERANCE:        float = 0.20   # a claim within this share of the figure (or one unit) matches
+INTEL_MAX_CLAIMS_PER_TURN: int = 3     # claims one agent may make in a turn
+INTEL_MAX_PRICE:        float = 300.0  # the most a report may be sold for
+SPY_COST:               float = 40.0   # pesos, paid to the households (informants), to look into one house's books
+SPY_DETECT:             float = 0.25   # chance the target learns who asked
+SPY_COOLDOWN:           int   = 3      # turns before the same house may look at the same target again
 MSG_DEAL_MAX_CASH_FRACTION: float = 0.5   # a buyer may commit at most this share of its cash to one deal
 MSG_RULE_SELL_MIN:      float = 0.95   # a rule-driven seller accepts a price >= its ask × this
 MSG_RULE_BUY_MAX:       float = 1.05   # a rule-driven buyer accepts a price <= market × this  # an ordered spending line may reach this × the line's full-effect level

@@ -61,6 +61,9 @@ import messages as _messages
 import relations as _relations
 import chronicle as _chronicle
 import people as _people
+import intel as _intel
+import politics as _politics
+import cabildo as _cabildo
 import residencia as _residencia
 from resources import (
     BASE_PRICES, RECIPES,
@@ -323,6 +326,10 @@ class SimEngine:
         self.messages   = _messages.MessageBook()     # what agents say to one another
         self.relations  = _relations.RelationBook()   # what has passed between each pair of agents
         self.people     = _people.PeopleBook(seed)        # the families behind the houses
+        self.intel      = _intel.IntelBook(seed)          # what agents know of one another, and whether it was true
+        self.politics   = _politics.PoliticsBook()        # debts, gifts, cases before the Governor, licences granted
+        self.cabildo    = _cabildo.CabildoBook()          # the city council: seats, elections, motions, tasas
+        self.market.tasas = self.cabildo.tasas
         self.residencia = _residencia.Residencia(seed)    # the Crown's audit of the Governor
         self.town       = Town(population=sc["population"])
         self.town.housing_capacity = sc["housing_capacity"]
@@ -1287,6 +1294,13 @@ class SimEngine:
         return msgs
 
     def _credit_step(self, turn: int) -> List[str]:
+        try:
+            return self._credit_step_inner(turn)
+        finally:
+            for a in self.agents:
+                a._active_loans = self.politics.view(a.name)
+
+    def _credit_step_inner(self, turn: int) -> List[str]:
         """
         Simple inter-agent credit system.
 
@@ -1304,40 +1318,43 @@ class SimEngine:
 
         msgs: List[str] = []
 
-        # ── Repayment pass ──────────────────────────────────────────────────
-        for agent in self.agents:
-            loans = getattr(agent, "_active_loans", [])
-            if not loans:
+        # ── Repayment pass (on the debt book: politics.py) ──────────────────
+        import agent_actions as _aa
+        book = self.politics
+        by_name = {a.name: a for a in self.agents}
+        msgs += _aa.settle_bankrupt(self, turn)            # a broken house pays what it can; the rest is written off
+        for loan in book.open_loans():
+            agent = by_name.get(loan["borrower"])
+            if agent is None or getattr(agent, "bankrupt", False):
+                continue                                   # interest stops on a broken house
+            interest = book.accrue(loan) if loan["kind"] != "fine" else 0.0
+            balance = loan["balance"]
+            if loan["kind"] == "rule":
+                due_now = agent.gold > 20.0
+                share = round(balance * config.CREDIT_REPAY_RATE, 2)
+            else:                                          # offered loans and fines: paid in full from the due turn
+                due_now = (loan["due"] is None or turn >= loan["due"]) and agent.gold > _politics._cfg("LOAN_RESERVE")
+                share = balance
+            if not due_now:
                 continue
-            # Charge interest and collect repayments
-            still_owed: List[dict] = []
-            for loan in loans:
-                lender_id  = loan["lender_id"]
-                balance    = loan["balance"]
-                # Interest accrual
-                interest   = round(balance * config.CREDIT_INTEREST_RATE, 2)
-                balance   += interest
-                # Repayment if solvent
-                if agent.gold > 20.0 and not agent.bankrupt:
-                    repay = min(
-                        round(balance * config.CREDIT_REPAY_RATE, 2),
-                        max(0.0, agent.gold - 20.0),
-                    )
-                    balance   -= repay
-                    agent.gold -= repay
-                    # Credit lender
-                    lender = next((a for a in self.agents if a.id == lender_id), None)
-                    if lender:
-                        lender.gold += repay
-                    if repay > 0.5:
-                        msgs.append(
-                            f"{agent.name} pagó {repay:.1f} PoE de préstamo "
-                            f"(saldo={balance:.1f} PoE, interés={interest:.1f})."
-                        )
-                loan["balance"] = round(balance, 2)
-                if balance > 1.0:
-                    still_owed.append(loan)
-            agent._active_loans = still_owed
+            repay = min(share, max(0.0, agent.gold - (20.0 if loan["kind"] == "rule" else _politics._cfg("LOAN_RESERVE"))))
+            if repay <= 0:
+                continue
+            agent.gold -= repay
+            if loan["lender"] == _politics.CROWN:
+                self.governor.treasury += repay
+            else:
+                lender = by_name.get(loan["lender"])
+                if lender is not None:
+                    lender.gold += repay
+                else:
+                    self.governor.treasury += repay        # a lender gone from the city: the Crown takes it
+            book.pay(loan, repay, turn)
+            if repay > 0.5:
+                msgs.append(
+                    f"{agent.name} pagó {repay:.1f} PoE de préstamo "
+                    f"(saldo={loan['balance']:.1f} PoE, interés={interest:.1f})."
+                )
 
         # ── New loan issuance ───────────────────────────────────────────────
         # Find the richest available lender
@@ -1390,7 +1407,7 @@ class SimEngine:
                 if a is not lender
                 and not getattr(a, "bankrupt", False)
                 and a.gold <= config.CREDIT_GOLD_TRIGGER
-                and sum(ln["balance"] for ln in getattr(a, "_active_loans", []))
+                and sum(ln["balance"] for ln in book.owed_by(a.name, None) if ln["kind"] == "rule")
                     <= config.CREDIT_LOAN_AMOUNT * config.CREDIT_MAX_TRANCHES
             ),
             key=_agent_priority,
@@ -1403,13 +1420,7 @@ class SimEngine:
             amount = config.CREDIT_LOAN_AMOUNT
             lender.gold -= amount
             agent.gold  += amount
-            if not hasattr(agent, "_active_loans"):
-                agent._active_loans = []
-            agent._active_loans.append({
-                "lender_id": lender.id,
-                "balance":   amount,
-                "issued_turn": turn,
-            })
+            book.lend(turn, lender.name, agent.name, amount, config.CREDIT_INTEREST_RATE, None, "rule", lender.id)
             priority_tag = "[CADENA MUERTA] " if _agent_priority(agent) == 0 else ""
             msgs.append(
                 f"CRÉDITO {priority_tag}{lender.name} prestó {amount:.0f} PoE a {agent.name} "
@@ -1707,6 +1718,7 @@ class SimEngine:
         self.gremios.sweep(self.agents, t)
         self.petitions.sweep({a.name for a in self.agents if not a.bankrupt}, t)
         self.messages.sweep({a.name for a in self.agents if not a.bankrupt} | {"El Gobernador"}, t)
+        self.intel.reveal(t)                          # news of what the books held arrives, as it did by ship
         if t % max(1, config.TURNS_PER_YEAR) == 0:
             import agent_actions            # once a year rule-driven houses may seek a match for a son
             agent_actions.rule_house_marriages(self, t)
@@ -1716,6 +1728,13 @@ class SimEngine:
         if self.gremios.proposals or any(g.motion for g in self.gremios.gremios.values()):
             import agent_actions            # rule-driven houses answer through the same gates
             agent_actions.rule_house_orders(self, t)
+        import agent_actions                # the Cabildo sits: elections, motions, the Governor's veto
+        agent_actions.cabildo_step(self, t)
+        self.market.tasas = self.cabildo.tasas
+        if self.politics.loans or self.politics.gifts or self.petitions.open:
+            import agent_actions            # rule creditors demand what is overdue; a rule Governor hears his docket
+            agent_actions.rule_house_debts(self, t)
+            agent_actions.rule_governor(self, t)
         turn_log: dict = {
             "turn":           t,
             "events":         [],
@@ -2653,6 +2672,10 @@ class SimEngine:
         turn_log["people"] = self.people.snapshot()
         self.residencia.absorb(turn_log)
         turn_log["residencia"] = self.residencia.snapshot(t)
+        turn_log["intel"] = self.intel.snapshot()
+        turn_log["politics"] = self.politics.snapshot(t, self.petitions.open)
+        self.cabildo.absorb(turn_log)
+        turn_log["cabildo"] = self.cabildo.snapshot(t)
         self.relations.absorb(turn_log)
         turn_log["relations"] = self.relations.snapshot()
         turn_log["chronicle"] = _chronicle.entries(turn_log, self.log[-1] if self.log else None)
