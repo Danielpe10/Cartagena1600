@@ -1403,13 +1403,18 @@
     ]
   },
   "turn_log_keys": {
-    "defined_in": "engine.py: the turn_log dict and every turn_log[key] = ...; 'from' lists what the engine holds that the value is read from",
+    "defined_in": "engine.py: the turn_log dict and every turn_log[key] = ...; 'from' lists what the engine holds that is read where the key is written (directly; a value passed through a local name is not followed)",
     "items": {
-      "turn": {
-        "set_in": "engine.run_turn",
-        "from": []
-      },
       "events": {
+        "set_in": "engine._respawn_dead_chains",
+        "from": [
+          "town",
+          "governor",
+          "_last_city_tier",
+          "player"
+        ]
+      },
+      "turn": {
         "set_in": "engine.run_turn",
         "from": []
       },
@@ -1423,19 +1428,27 @@
       },
       "market": {
         "set_in": "engine.run_turn",
-        "from": []
+        "from": [
+          "market"
+        ]
       },
       "town": {
         "set_in": "engine.run_turn",
-        "from": []
+        "from": [
+          "town"
+        ]
       },
       "governor": {
         "set_in": "engine.run_turn",
-        "from": []
+        "from": [
+          "governor"
+        ]
       },
       "agents": {
         "set_in": "engine.run_turn",
-        "from": []
+        "from": [
+          "agents"
+        ]
       },
       "world": {
         "set_in": "engine.run_turn",
@@ -1462,12 +1475,16 @@
       "pending_imports": {
         "set_in": "engine.run_turn",
         "from": [
+          "_pending_imports",
+          "agents",
           "market"
         ]
       },
       "bodega_import_queue": {
         "set_in": "engine.run_turn",
-        "from": []
+        "from": [
+          "bodega_import_queue"
+        ]
       },
       "gremios": {
         "set_in": "engine.run_turn",
@@ -1526,7 +1543,9 @@
       },
       "chronicle": {
         "set_in": "engine.run_turn",
-        "from": []
+        "from": [
+          "log"
+        ]
       },
       "flows": {
         "set_in": "engine.run_turn",
@@ -1537,76 +1556,93 @@
     }
   },
   "state_outside_the_engine": {
-    "defined_in": "module-level and class-level state in the simulation and the brain. A world saved by worldstate.py resumes exactly only if what matters here is saved or set again; 'named_in_worldstate' is a text search, a hint for review and not a proof",
+    "defined_in": "module-level and class-level state in the simulation and the brain. A world saved by worldstate.py resumes exactly only if what matters here is saved or set again; 'put_back_by' says who sets it again for a world (empty: nobody). It is a text search, a hint for review and not a proof",
     "items": {
       "agent_actions.py": {
         "PERSISTENT_HOUSES": {
           "kind": "read from the environment when the module loads",
-          "named_in_worldstate": true
+          "put_back_by": [
+            "worldstate.py on load"
+          ]
         },
         "_DRY": {
           "kind": "rebound by a function (global)",
-          "named_in_worldstate": false
+          "put_back_by": []
         },
         "_overrides": {
           "kind": "a table that code adds to",
-          "named_in_worldstate": true
+          "put_back_by": [
+            "worldstate.py on load"
+          ]
         },
         "last_decision": {
           "kind": "a table that code adds to",
-          "named_in_worldstate": false
+          "put_back_by": []
         }
       },
       "market.py": {
         "_effective_alcabala_ordinaria": {
           "kind": "rebound by a function (global)",
-          "named_in_worldstate": true
+          "put_back_by": [
+            "worldstate.py on load"
+          ]
         },
         "_player_alcabala_rates": {
           "kind": "rebound by a function (global)",
-          "named_in_worldstate": true
+          "put_back_by": [
+            "worldstate.py on load"
+          ]
         }
       },
       "ledger.py": {
         "CURRENT": {
           "kind": "rebound by a function (global)",
-          "named_in_worldstate": false
+          "put_back_by": [
+            "worldstate.py on load",
+            "the engine, each turn"
+          ]
         }
       },
       "player.py": {
         "PlayerCasa._id_counter": {
           "kind": "a counter on the class",
-          "named_in_worldstate": true
+          "put_back_by": [
+            "worldstate.py on load"
+          ]
         }
       },
       "agents/base.py": {
         "Agent._id_counter": {
           "kind": "a counter on the class",
-          "named_in_worldstate": true
+          "put_back_by": [
+            "the engine, each turn"
+          ]
         }
       },
       "agents/merchant.py": {
         "_ids": {
           "kind": "rebound by a function (global)",
-          "named_in_worldstate": false
+          "put_back_by": [
+            "the engine, each turn"
+          ]
         }
       },
       "cerebro/cerebro_cartagena.py": {
         "HTTP_TIMEOUT": {
           "kind": "read from the environment when the module loads",
-          "named_in_worldstate": false
+          "put_back_by": []
         },
         "_STOCK_FACTOR": {
           "kind": "rebound by a function (global)",
-          "named_in_worldstate": false
+          "put_back_by": []
         },
         "_schema_refused": {
           "kind": "a table that code adds to",
-          "named_in_worldstate": false
+          "put_back_by": []
         },
         "_xai_model_cache": {
           "kind": "a table that code adds to",
-          "named_in_worldstate": false
+          "put_back_by": []
         }
       }
     }

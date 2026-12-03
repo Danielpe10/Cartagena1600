@@ -113,25 +113,64 @@ def systems_map() -> dict:
         if step not in order:
             order.append(step)
 
-    # who writes each key of the turn log
+    # who writes each key of the turn log. A key is often made empty and filled later in the
+    # turn, so every statement that writes it counts: turn_log[key] = ..., turn_log[key][x] = ...,
+    # and turn_log[key].append(...) and the like.
+    held = set(books)
+    for n in ast.walk(methods["__init__"]):
+        if isinstance(n, (ast.Assign, ast.AnnAssign)):
+            for t in (n.targets if isinstance(n, ast.Assign) else [n.target]):
+                if isinstance(t, ast.Attribute) and isinstance(t.value, ast.Name) and t.value.id == "self":
+                    held.add(t.attr)
+
+    def log_key(node):
+        """The key when node is turn_log["key"] or something reached through it, else None."""
+        while isinstance(node, (ast.Subscript, ast.Attribute, ast.Call)):
+            if (isinstance(node, ast.Subscript) and isinstance(node.value, ast.Name) and node.value.id == "turn_log"
+                    and isinstance(node.slice, ast.Constant)):
+                return node.slice.value
+            node = node.func if isinstance(node, ast.Call) else node.value
+        return None
+
     keys = {}
     def note(key, value, where):
-        if key not in keys:
-            keys[key] = {"set_in": "engine." + where, "from": [a for a in _self_attrs(value) if a in books]}
+        entry = keys.setdefault(key, {"set_in": "engine." + where, "from": []})
+        for a in _self_attrs(value):
+            if a in held and a not in entry["from"]:
+                entry["from"].append(a)
     for name, m in methods.items():
-        for n in sorted([x for x in ast.walk(m) if isinstance(x, (ast.Assign, ast.AnnAssign))], key=lambda x: x.lineno):
+        writes = [x for x in ast.walk(m) if isinstance(x, (ast.Assign, ast.AnnAssign, ast.AugAssign, ast.Expr))]
+        for n in sorted(writes, key=lambda x: (x.lineno, x.col_offset)):
+            if isinstance(n, ast.Expr):
+                if isinstance(n.value, ast.Call) and log_key(n.value.func) is not None:
+                    note(log_key(n.value.func), n.value, name)
+                continue
+            if n.value is None:
+                continue
             targets = n.targets if isinstance(n, ast.Assign) else [n.target]
             for t in targets:
                 if isinstance(t, ast.Name) and t.id == "turn_log" and isinstance(n.value, ast.Dict):
                     for k, v in zip(n.value.keys, n.value.values):
                         if isinstance(k, ast.Constant):
                             note(k.value, v, name)
-                elif (isinstance(t, ast.Subscript) and isinstance(t.value, ast.Name) and t.value.id == "turn_log"
-                      and isinstance(t.slice, ast.Constant)):
-                    note(t.slice.value, n.value, name)
+                elif log_key(t) is not None:
+                    note(log_key(t), n.value, name)
 
     # state outside the engine
     saved = open(os.path.join(ROOT, "worldstate.py"), encoding="utf-8").read() if os.path.exists(os.path.join(ROOT, "worldstate.py")) else ""
+    engine_src = open(os.path.join(ROOT, "engine.py"), encoding="utf-8").read()
+    each_turn = "\n".join(ast.get_source_segment(engine_src, methods[m]) or "" for m in ("run_turn", "_use_counters") if m in methods)
+
+    def put_back_by(name, setters):
+        """Who sets this state again for a world: a text search for its name, or for a call of a
+        function of its module that rebinds it (ledger.use, merchant.use_ids)."""
+        marks = [name] + [".{}(".format(f) for f in setters]
+        who = []
+        if any(x in saved for x in marks):
+            who.append("worldstate.py on load")
+        if any(x in each_turn for x in marks):
+            who.append("the engine, each turn")
+        return who
     mutable = (ast.Dict, ast.List, ast.Set, ast.DictComp, ast.ListComp, ast.SetComp)
     state = {}
     for path in STATE_MODULES:
@@ -139,6 +178,11 @@ def systems_map() -> dict:
             continue
         tree, found = _tree(path), {}
         rebound = sorted({name for n in ast.walk(tree) if isinstance(n, ast.Global) for name in n.names})
+        setters = {}
+        for fn in [n for n in tree.body if isinstance(n, ast.FunctionDef)]:
+            for g in [n for n in ast.walk(fn) if isinstance(n, ast.Global)]:
+                for name in g.names:
+                    setters.setdefault(name, []).append(fn.name)
         for n in tree.body:
             if isinstance(n, (ast.Assign, ast.AnnAssign)) and n.value is not None:
                 targets = n.targets if isinstance(n, ast.Assign) else [n.target]
@@ -160,19 +204,21 @@ def systems_map() -> dict:
                             if isinstance(t, ast.Name) and t.id.endswith("_counter"):
                                 found["{}.{}".format(n.name, t.id)] = "a counter on the class"
         if found:
-            state[path] = {k: {"kind": v, "named_in_worldstate": k.split(".")[-1] in saved} for k, v in sorted(found.items())}
+            state[path] = {k: {"kind": v, "put_back_by": put_back_by(k, setters.get(k, []))} for k, v in sorted(found.items())}
 
     return {
         "engine_holds": {"defined_in": "engine.py SimEngine.__init__ (self.X = Class(...))", "items": books},
         "turn_order": {"defined_in": "engine.py SimEngine.run_turn, first call of each step, in source order",
                        "items": order},
         "turn_log_keys": {"defined_in": "engine.py: the turn_log dict and every turn_log[key] = ...; "
-                                        "'from' lists what the engine holds that the value is read from",
+                                        "'from' lists what the engine holds that is read where the key is written "
+                                        "(directly; a value passed through a local name is not followed)",
                           "items": keys},
         "state_outside_the_engine": {
             "defined_in": "module-level and class-level state in the simulation and the brain. A world saved by "
                           "worldstate.py resumes exactly only if what matters here is saved or set again; "
-                          "'named_in_worldstate' is a text search, a hint for review and not a proof",
+                          "'put_back_by' says who sets it again for a world (empty: nobody). It is a text search, "
+                          "a hint for review and not a proof",
             "items": state},
     }
 

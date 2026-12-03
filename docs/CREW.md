@@ -1,15 +1,17 @@
 # Cartagena 1600 — the crew
 
-**Status:** written 2026-12-03 · **Owner:** Daniel · **Part of:** step 4 of `docs/FOUNDATION_PLAN.md` (the factory's roles for code).
+**Status:** written 2026-12-03; corrected the same day after the first trial of all seven · **Owner:** Daniel · **Part of:** step 4 of `docs/FOUNDATION_PLAN.md` (the factory's roles for code).
 
 Seven on-call agents for the code side of the project, defined in `.claude/agents/`. They are Cartagena editions of roles Daniel's other agent teams already use; the originals stay where they are and are not changed. The art side keeps its own reviewer, `studio/crew/qc.md`.
 
-**Every one of them reports and never fixes.** None commits, pushes or edits code, art or documents; each writes one note in `docs/reviews/`. None runs on a schedule: they run when Daniel, or a session working for him, calls them. None makes a paid model call.
+**These seven are the roles step 4 needs** (Daniel, 2026-12-03; `docs/DECISIONS.md` C1). The plan's step 4 first named a simulation reviewer, an evaluator and a historian. Tomas is the simulation reviewer. No separate evaluator or historian will be made.
+
+**Every one of them reports and never fixes.** None commits, pushes or edits code, art or documents; each writes one note in `docs/reviews/`. The notes are committed to a public repository, so they carry no secrets, home paths, e-mail addresses or personal names beyond the agents' and Daniel's. None runs on a schedule: they run when Daniel, or a session working for him, calls them. None makes a paid model call.
 
 | Agent | Who | Call them for | Model |
 |---|---|---|---|
 | `c16-qa` | **Tomas**, QA reviewer | "Is this fit to merge?" Runs the gate and his own experiments against a change's claims; RED / AMBER / GREEN | opus |
-| `c16-versions` | **Vera**, versions tracker | "Is it on main? What is unpushed? Did the check pass? Are the laptops in step?" | sonnet |
+| `c16-versions` | **Vera**, versions tracker | "Is it on main? What is unpushed? Did the check pass? Would it merge, and would the gate pass after? Are the laptops in step?" | sonnet |
 | `c16-bridge` | **Bruno**, bridge builder | Two figures that should agree and do not: money against the ledger, a score sheet against the golden run | opus |
 | `c16-tracer` | **Walter**, tracer | "Why does the stream show X? Why did this house do that? Why was this order refused?" | sonnet |
 | `c16-librarian` | **Laura**, librarian | Whether the documents and `CLAUDE.md` are true and current | sonnet |
@@ -20,8 +22,8 @@ Seven on-call agents for the code side of the project, defined in `.claude/agent
 
 | File | What it gives them |
 |---|---|
-| `crew/GUIDE.md` | The house rules, what to read first, how to know things, status words, the note format. Every brief points here |
-| `crew/ACKNOWLEDGED.md` | Known things that do not raise a note's status again, each with a limit and a date. Only Daniel changes it |
+| `crew/GUIDE.md` | The house rules, what to read first, how to know things, the one status rule (what RED, AMBER and GREEN mean for everyone), the note format. Every brief points here and gives examples of the status rule for its own work |
+| `crew/ACKNOWLEDGED.md` | Known things that do not raise a note's status again, each with a limit and a date. Only Daniel changes it; its lines are proposed until he has read them |
 | `studio/ontology.json` | The vocabulary, and since 2026-12-03 the systems map: what the engine holds, the order of a turn, who writes each turn-log key, and the state outside the engine. Generated from the code |
 | `docs/DECISIONS.md` | Daniel's rulings and the open questions, one line each with its source |
 | `docs/reviews/` | Their own earlier notes: the baseline each new note is compared with |
@@ -42,6 +44,22 @@ They hand off to each other by name at the end of a note (`Next: Bruno - ...`). 
 ## First use
 
 The QA review of 2026-12-03 (`docs/reviews/QA_2026-12-03_steps_0_1.md`) was run from Tomas's brief before these files existed. It returned RED on step 1 of the foundation plan: a regression in shipment IDs and a save that left out the cast. Both were then fixed. That review is the pattern for the rest.
+
+## First trial of all seven (2026-12-03)
+
+Each agent ran once from its brief, on the branch `crew`. The seven notes are in `docs/reviews/`, named `2026-12-03_c16-<agent>_<topic>.md`. Each ends with "About my brief": what in the brief or the guide was wrong or missing. Those sections were used to correct the guide, the briefs, this page, `docs/DECISIONS.md`, `docs/README.md` and `CLAUDE.md` the same day.
+
+| Agent | Asked | Status |
+|---|---|---|
+| Tomas | Re-check of the step 1 fix against the ten findings of the first review | AMBER |
+| Vera | Baseline: what is where (branches, pull requests, working trees) | AMBER |
+| Bruno | Money stock against its named flows; the money line in `CLAUDE.md` against today's game | AMBER |
+| Walter | Why one SMUGGLE order was refused; where the contentment figure comes from | AMBER |
+| Laura | Baseline: are the documents true and current? | RED |
+| Danilo | Line-by-line check of `docs/DECISIONS.md` | RED |
+| Sofia | Baseline for a public repository | AMBER |
+
+At the time each brief had its own meaning for RED and AMBER, and they differed from the guide's. The guide now has one status rule for everyone, so a status in these seven notes may not match what the same finding would get today.
 
 ## Changing the crew
 
