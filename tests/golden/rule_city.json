@@ -4,31 +4,32 @@
   "turns": 40,
   "figures": {
     "1700": {
-      "money_stock": 81976.49,
-      "houses_gold": 76517.66,
-      "treasury": 815.06,
-      "household_gold": 3293.86,
+      "money_stock": 80776.92,
+      "houses_gold": 75044.5,
+      "treasury": 1729.31,
+      "household_gold": 3036.75,
       "failed_houses": 0,
-      "workers": 408,
-      "happiness": 0.73,
-      "mean_price": 26.3702,
+      "workers": 382,
+      "happiness": 0.748,
+      "mean_price": 26.3593,
       "largest_unexplained_money_move": 0.19
     },
     "42": {
-      "money_stock": 79845.94,
-      "houses_gold": 76265.88,
-      "treasury": 668.06,
-      "household_gold": 2479.53,
+      "money_stock": 79561.87,
+      "houses_gold": 75548.34,
+      "treasury": 987.65,
+      "household_gold": 2578.68,
       "failed_houses": 0,
-      "workers": 356,
-      "happiness": 0.815,
-      "mean_price": 26.3226,
+      "workers": 337,
+      "happiness": 0.814,
+      "mean_price": 26.3116,
       "largest_unexplained_money_move": 0.02
     }
   },
   "history": [
     "First golden run: main at b5785ef plus step 1 (shipment counter reset per engine, active_routes sorted); neither changes a figure.",
     "construction goods step 1: piedra, cal, teja exist (prices, chains, era 1600, town backstops); no producer or buyer yet. Figures move because the market and the town carry three more goods (mean price falls: the new goods are cheap)",
-    "construction goods: piedra, cal, teja (stone, lime, tile) chains and Governor housing consumers. The whole roster now spawns (DEFAULT_COMPANIES 49 -> 57): the Cantera, Calera and Tejar, and the timber and brick houses that were cut off by the old 49. Their starting capital raises the money stock; the royal depot buys their output from the treasury (treasury falls), most of which the town's backstop cap then discards"
+    "construction goods: piedra, cal, teja (stone, lime, tile) chains and Governor housing consumers. The whole roster now spawns (DEFAULT_COMPANIES 49 -> 57): the Cantera, Calera and Tejar, and the timber and brick houses that were cut off by the old 49. Their starting capital raises the money stock; the royal depot buys their output from the treasury (treasury falls), most of which the town's backstop cap then discards",
+    "Royal depot (engine step 0b) and town reserve share one cap (Town.depot_cap): Town.regenerate no longer cuts depot-bought stock back to regen x 6, so nothing the treasury buys is thrown away. The depot now buys only what the reserve gives out, ~2,800 instead of ~22,000 PoE per 100 turns; the treasury keeps the rest. The book of works (obras.py) with the 1586 start off moves none of the figures."
   ]
 }

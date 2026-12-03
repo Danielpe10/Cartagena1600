@@ -1788,8 +1788,9 @@ class SimEngine:
                 qty = agent.inventory.get(good, 0.0)
                 if qty < 1.0:
                     continue
-                # Endowment cap for this good (regen × cap_turns × headroom)
-                depot_cap = regen * config.TOWN_ENDOWMENT_CAP_TURNS * config.TOWN_DEPOT_CAP_MULT
+                # The depot's cap is the reserve's cap for this good (Town.depot_cap):
+                # Town.regenerate keeps what the depot bought, so nothing paid for is thrown away.
+                depot_cap = self.town.depot_cap(good)
                 space   = max(0.0, depot_cap - self.town.endowment.get(good, 0.0))
                 if space < 1.0:
                     continue
