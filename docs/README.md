@@ -28,7 +28,7 @@
 | `INTEL_AND_LIES.md` | Design (B10) | Built and wired (2026-12-02) |
 | `INTEL_WIRING.patch` | Patch for `git apply` (not a document) | Applied 2026-12-02; obsolete, not in git, can be deleted |
 | `ECON_REVIEW_FINDINGS_2026-12-01.md` | Findings, dated | Frozen record of the economy review |
-| `FOUNDATION_PLAN.md` | Review and plan: the project as a software factory, steps 0-6 | Written 2026-12-03; step 0 built |
+| `FOUNDATION_PLAN.md` | Review and plan: the project as a software factory, steps 0-6 | Written 2026-12-03; steps 0 and 1 built; QA review in `docs/reviews/` |
 | `WORKSTREAM_ECONOMY_REVIEW.md` | Brief and session log (Workstream A) | Open |
 | `WORKSTREAM_ART.md` | Brief (Workstream B) | Open |
 | `studio/README.md`, `studio/crew/qc.md` | Art studio rules and QA | Source of truth for visual work |

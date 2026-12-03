@@ -1,6 +1,6 @@
 # Cartagena 1600 — foundation plan: the project as a software factory
 
-**Status:** written 2026-12-03; step 0 merged (pull request 1); step 1 built on branch `foundation-step1`; steps 2-6 not started · **Owner:** Daniel · **Extends:** the "Proposed tidy-up" in `docs/README.md`, from the documents to the whole project.
+**Status:** written 2026-12-03; step 0 merged (pull request 1); step 1 merged (pull request 2), reviewed by QA and corrected on `foundation-step1-fixes`; steps 2-6 not started · **Owner:** Daniel · **Extends:** the "Proposed tidy-up" in `docs/README.md`, from the documents to the whole project.
 
 **Aim.** The game logic is about to grow: the Holy Office, Portuguese networks, the Church, bondage and resistance (S2-S5), then quality of goods, maestros and a larger cast. Each of those is a new system. This plan is the groundwork that lets several coding sessions add systems in parallel without breaking each other or the economy, and lets a change be checked before it reaches `main`.
 
@@ -41,9 +41,9 @@ These are the right instruments. Steps 0-6 put them to work.
 
 | # | Gap | Evidence | What it costs |
 |---|---|---|---|
-| 1 | **The engine has no seams** | `engine.run_turn` is 989 lines; `engine.py` imports 27 modules. `agent_actions.py` is 2,805 lines with 157 `getattr`/`hasattr` checks. The S1 commit on `society-s1` edits `engine.py`, `agent_actions.py`, `config.py` and `people.py` | Every new system edits the same four files. Two sessions working in parallel will collide, and a system cannot be switched off or tested alone |
-| 2 | **The world cannot be saved** | Only `HouseMemory` has `to_dict`. State is spread over `SimEngine` attributes and the modules' own books; six modules use `global` | No replay, no "load turn 40 and try the other choice", no long-running or multiplayer world. Already listed as an open problem (A6) |
-| 3 | **`turn_log` is not typed** | A plain dict with about 22 keys written in `engine.py`; read by `play_server.py`, `spectate.py`, the brain, the tools and `export_html.py` | A renamed key breaks the stream view or a tool without any test failing |
+| 1 | **The engine has no seams** | `engine.run_turn` is 989 lines; `engine.py` imports about 30 modules. `agent_actions.py` is 2,805 lines with 177 `getattr`/`hasattr` calls. The S1 commit on `society-s1` edits `engine.py`, `agent_actions.py`, `config.py` and `people.py` | Every new system edits the same four files. Two sessions working in parallel will collide, and a system cannot be switched off or tested alone |
+| 2 | **The world cannot be saved** | Nothing wrote the whole world out: `to_dict` exists for `HouseMemory`, the guild book, the player's house and the trade directives only. State is spread over `SimEngine` attributes and the modules' own books; six modules use `global` | No replay, no "load turn 40 and try the other choice", no long-running or multiplayer world. Already listed as an open problem (A6) |
+| 3 | **`turn_log` is not typed** | A plain dict with 25 keys written in `engine.py`; read by `play_server.py`, `spectate.py`, the brain, the tools and `export_html.py` | A renamed key breaks the stream view or a tool without any test failing |
 | 4 | **No gate before `main`** | No CI, no `requirements.txt`, no committed `.claude/`. All 110 commits are on `main`. The economy log records two sessions committing from the same folder | A broken commit is found by the next session, not by the one that made it |
 | 5 | **Evidence is not kept** | `scriptoutputs/` is ignored by git: 71 agent runs, about 51 USD of model calls, exist on one laptop | A finding in a document cannot be checked against its sheet from a clone; a lost disk loses the record |
 | 6 | **No backlog** | The repository has no issues. `studio/README.md` is 783 lines and changed in 60 commits; `AGENT_SYSTEM_DESIGN.md` has a header that still says "nothing built" | A session must read hundreds of lines to learn what to do next, and two sessions can pick the same thing |
@@ -72,24 +72,44 @@ Art sheets are large and reviewed by eye, not by the tests. They can keep going 
 
 ### Step 1 — one world state, saved and replayed (built on `foundation-step1`)
 
-**Built 2026-12-03:**
+**Built 2026-12-03, and corrected the same day after an independent QA review** (`docs/reviews/QA_2026-12-03_steps_0_1.md`, verdict RED on the first version):
 
 | Item | Where |
 |---|---|
-| `sim.save(path)` and `SimEngine.load(path)` | `worldstate.py`; the file is a JSON header line (turn, seed, code version) and the body |
+| `sim.save(path)` and `SimEngine.load(path)` | `worldstate.py`; the file is a JSON header line (turn, seed, code version, checksum of the body) and the body |
 | Save at 20, load, run 10 = 30 turns straight, turn log for turn log | `tests/test_worldstate.py` |
-| Agents' standing orders survive a save and lift on time | same file |
+| Agents' standing orders and the cast survive a save | same file |
+| A second world built, run, saved or loaded in the same process does not change the first | same file |
 | The same seed gives the same full log in another process | same file |
-| The golden run: `cartagena_1600`, seeds 1700 and 42, 40 turns, nine figures | `tools/golden.py`, `tests/golden/rule_city.json` |
+| Load refuses a save from other code, from other config values, or damaged | same file |
+| The golden run: two rule runs and one scripted run with 15 agent orders; nine headline figures and the size of every turn-log key | `tools/golden.py`, `tests/golden/rule_city.json` |
 
 **Found on the way, and fixed:**
 
-- Shipment IDs came from a counter shared by every engine in the process, so the same seed gave different IDs from the second run on. The counter is now reset when an engine is built and saved with the world.
-- A merchant's `active_routes` was listed in the order of a set, which Python changes from one process to the next. Sorted now. The old same-seed test compared four figures inside one process and could not see either.
+- Shipment IDs came from a counter shared by every engine in the process, so the same seed gave different IDs from the second run on. Each engine now owns its counter (`SimEngine.shipment_ids`) and puts it in use at the start of each turn, as it does with its ledger. House IDs get the same treatment (`SimEngine._use_counters`).
+- A merchant's `active_routes` was listed in the order of a set, which Python changes from one process to the next. Sorted now.
+
+**What the QA review found in the first version, and what was done:**
+
+| Finding | Done |
+|---|---|
+| The first fix reset the shipment counter whenever an engine was built, which gave a world already running duplicate shipment IDs and, in 2 of 12 cases, different money. A regression | The counter belongs to the engine; a test builds, runs, saves and loads a second world beside the first and compares the first's whole log |
+| The cast (`agent_actions.PERSISTENT_HOUSES`) was not saved; a world resumed without it ran differently from the first turn | Saved and restored; a test shows the difference without it and equality with it |
+| A config value changed in memory (`SKILLS_ENABLED`) was in neither the save nor the code version | Every config constant is stored; load refuses when one differs, naming it |
+| The golden run saw money only: 8 of 22 changed constants caught; its result depended on `CEREBRO_CAST` and on test order; a NaN passed | Scripted run and per-key sizes added; the run sets its own cast and order table; whole numbers exact, non-finite refused. Of the constants it missed that a run can reach, it now catches the six re-tried (happiness, residencia, guild fine, petition and offer lapse, spy cost) and the lapse of agent orders |
+| The module said a missing piece of module state fails the tests; it does not | The claim is removed. A test checks each listed piece is restored; a missing one can only be found by review until step 2 |
+| `load()` left other worlds' orders in the table; header not checked against the body; raw errors on bad files; the tests wrote to `logs/` | Fixed, with tests |
+| False or stale statements in this document | Corrected above |
+
+**Still not caught by the golden run** (the run never reaches the code): houses failing (`RESIDENCIA_MAX_FAILED_HOUSES`), slums, piracy risk, the other scenarios, the player's paths, later eras.
 
 **Not as first planned:** the body of a save is a Python pickle, not JSON. The engine holds some sixty kinds of object; writing each to JSON by hand is the cross-cutting edit step 2 exists to avoid. So a save is tied to the code version that wrote it (load refuses another unless forced), and it must only be loaded if this project wrote it. Each system gets `to_dict` / `from_dict` as it moves into the registry, and the body becomes JSON when the last one has.
 
-**Still open in step 1:** the agent brain's memory is not in the save (`HouseMemory` has `to_dict`; the brain's own state does not), so a live agent run cannot yet be resumed. State that lives in modules is listed in one place, `worldstate._collect_module_state`; step 2 moves it into the engine.
+**Still open in step 1:**
+
+- The agent brain's memory is not in the save (`HouseMemory` has `to_dict`; the brain's own state does not), so a live agent run cannot yet be resumed.
+- The whole turn log is in every save: about 95 KB a turn, 41 MB at turn 400.
+- The cast, the order table, the alcabala rates and the ledger in use live in modules and are shared by every world in the process; `worldstate._collect_module_state` lists them. Two worlds with different casts cannot run side by side. Step 2 moves this state into the engine.
 
 The first plan, for reference:
 
@@ -162,4 +182,4 @@ T2 (the wake gate) and T7 (cost in the score sheet, with a ceiling kept by a tes
 
 - It does not change the game's rules or any number.
 - It does not rewrite `play_server.py` or `export_html.py`.
-- It does not add a database: saved state is JSON files until the multiplayer world needs more.
+- It does not add a database: saved state is files (a pickle today, JSON after step 2) until the multiplayer world needs more.
