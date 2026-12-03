@@ -2087,6 +2087,49 @@
         "4:3",
         "https://edit.comfyonline.app/ac683588-3078-4d19-9062-9b56650db2e8.png"
       ]
+    },
+    "ruinas-1": {
+      "what": "buildings",
+      "cols": 2,
+      "rows": 2,
+      "aspect_ratio": "4:3",
+      "each": "Each one is complete and free-standing, with both front walls visible down to the base, seen from above so that the inside of the open shell shows.",
+      "cells": [
+        {
+          "id": "ruina_casa_alta",
+          "footprint": [
+            2,
+            2
+          ],
+          "desc": "the burnt-out shell of a two-storey Spanish colonial town house: whitewashed stone walls standing to the upper floor with ragged broken tops, black soot above the empty window openings and the doorway, open to the sky with a few charred beams across the top and the dark inside seen from above, a heap of broken terracotta tiles and stones against the front wall"
+        },
+        {
+          "id": "ruina_casa_baja",
+          "footprint": [
+            2,
+            3
+          ],
+          "desc": "the burnt-out shell of a one-storey Spanish colonial house: ochre plastered walls broken to half their height, one corner fallen into a heap of rubble, black soot round the doorway and the window openings, open to the sky with charred beams lying across the dark inside"
+        },
+        {
+          "id": "ruina_bohio",
+          "footprint": [
+            2,
+            2
+          ],
+          "desc": "the remains of a burnt palm-thatch hut: four blackened wooden corner posts and two roof poles still standing, a low ring of cracked mud wall, a mound of grey ash and charred thatch on the ground, a cracked clay jar"
+        },
+        {
+          "id": "ruina_bodega",
+          "footprint": [
+            2,
+            3
+          ],
+          "desc": "the burnt-out shell of a large harbour warehouse: thick ochre plastered walls with two tall round-arched doorways, black soot above the arches, open to the sky with the charred ends of great roof beams sticking out of the wall tops, broken barrels and a heap of rubble by the door"
+        }
+      ],
+      "note": "2026-12-03 Act I 'Ashes' (docs/ART_ACT1_ASHES.md): burnt shells that code cannot derive from the standing sprites. Footprints match casa_alta, casa_baja, bohio, bodega. Spend approved by Daniel 2026-12-03.",
+      "view": "isometric pixel-art view, exactly the same viewing angle as image 1: each object is seen from above and from one corner, showing its two front-facing walls (the left-front wall and the right-front wall) and, from above, the open inside, with the long side of each building running up and to the right"
     }
   },
   "planned_not_specified_yet": {

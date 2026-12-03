@@ -793,3 +793,11 @@ sides still reading as a road, no visible quay edge, one prop five times.
 - **Rule learned:** colour cannot find a roof: ochre and cream walls fall inside the terracotta and thatch ranges.
   Any effect aimed at the roof needs a roof mask per sprite.
 - Not seen by the QA reviewer: nothing is in the view yet, and the checklist judges the view.
+
+### 2026-12-03 — Daniel's decisions on Act I; `ruinas-1` ordered
+- Turn 1 by thirds: one razed, one damaged, one standing. The 1586 ruins are the field works (cask trench at La
+  Caleta, El Boquerón, a burnt galley), not a town wall; the stone wall rises over the century.
+- Rebuilding is gameplay ("C"): `docs/REBUILDING_SYSTEM.md` (simulation line). The view infers stages from money until
+  the system writes `condition` to the log.
+- `ruinas-1` (four burnt shells matching casa_alta, casa_baja, bohio, bodega footprints): spend approved, 150 credits.
+  The sheet carries its own `view` line: the shared one says "showing its roof", which would put roofs on shells.

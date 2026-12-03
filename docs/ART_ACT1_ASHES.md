@@ -88,9 +88,9 @@ All of it is data in the map's world file (`ashes` block: burn seeds, stage thre
 | 4 | Haze, smoke, crowd and stall scaling, title card, top bar | QA reviewer (F and G items); then Daniel |
 | 5 | A soak run with the city rebuilding over the hour | Soak log |
 
-## 8. Decisions for Daniel
+## 8. Decisions (Daniel, 2026-12-03)
 
-1. **The wall:** show it as *not yet built* and rising over the century (historical, and it makes the walls a visible project), or as a *ruined* wall from the start?
-2. **How burned is turn 1?** **Decided (Daniel, 2026-12-03):** about a third of the town core as shells and lots, the rest scorched or neglected, the edges standing.
-3. **Shell art:** one `ruinas-1` test sheet from a written spec on the clean reference (150 credits, recommended), or an img2img test from one standing sprite?
-4. **Does the picture follow the houses' fortunes** (a ruined house stays a ruin on screen), or is it scenery that rebuilds on its own? Recommended: it follows the houses.
+1. **The wall:** the ruins of 1586 are the field works (the cask trench at La Caleta, El Boquerón, a burnt galley), and the stone wall rises over the century. Approved ("good").
+2. **Turn 1 by thirds:** one third razed (shells and lots), one third damaged (scorched or neglected), one third standing. Applies to the houses' own buildings (`REBUILDING_SYSTEM.md` §3) and to the background houses (the burn map).
+3. **Shell art:** `ruinas-1` test sheet approved for spend, 150 credits ("clear yes"). `ruinas-2` (cask trench, battered fort, burnt galley hull, rubble, cathedral works) only after `ruinas-1` is approved.
+4. **Rebuilding is gameplay (C):** designed in `REBUILDING_SYSTEM.md`. The view starts by inferring stages from money (B) and switches to the system's `condition` key when it exists.
