@@ -45,6 +45,23 @@ Decision 1 below: the ruins of 1586 are the field works and El Boquerón, not a 
 
 Bastions and gates follow the same cut. The existing `boca_puente_obra` (the gate half built in scaffolding) is already the right look for a bastion under construction.
 
+## 3a. Which buildings have a ruin (2026-12-03, after `ruinas-1` was approved)
+
+86 building sprites. `ruinas-1` covers **37**: every common house, workshop, hut and arched warehouse, which is most of the town (`ashes.RUIN_OF`).
+
+| Group | Sprites | What they get |
+|---|---|---|
+| **Covered by `ruinas-1`** (37) | two-storey houses, inns, offices (→ `ruina_casa_alta`); one-storey houses and workshops (→ `ruina_casa_baja`); huts (→ `ruina_bohio`); tavern, customs, market, great warehouse (→ `ruina_bodega`) | All five stages |
+| **Need new ruin art** (about 20) | timber buildings: `bodega`, `granero`, `aserradero`, `astillero`, `tinglado`; mills: `molino`, `trapiche`; churches and convents: `iglesia_santo_domingo`, `iglesia_san_francisco`, `iglesia_trinidad`, `convento`, `convento_huerta`; great civic: `palacio_gobernador`, `casa_gobierno`, `cabildo`, `cabildo_mayor`, `portales_a/b`; `torreon`, `hospital_lazaro` | Neglected and scorched from code until then; `ruinas-3` below |
+| **The cathedral** (`catedral`, `catedral_mayor`) | Under construction in 1586 | "En obra": the works state, not a ruin |
+| **Wall pieces** (`muralla*`, `baluarte*`, `puerta*`, `garita`) | | The wall's own stages (trazada → acabada) |
+| **Not in 1586 at all** | `boca_puente_obra` (1601), `iglesia_jesuitas` / `iglesia_compania` (Jesuits, about 1604), `palacio_inquisicion` (tribunal 1610), `castillo` (about 1657) | Hidden, their plot an empty lot, until their year (`ashes.NOT_BEFORE`; dates from memory) |
+| **No ruin needed** | stalls, fountain, column, hoist, stone pile, cranes, piers, country houses and mine outside the town | As they are (stalls thinned by the recovery figure) |
+
+**Two more sheets proposed** (the 2×2 layout is proven, so both may go at once; 300 credits, about $0.18):
+- `ruinas-2`, **the 1586 field works**: a stretch of the cask trench at La Caleta, El Boquerón battered, a burnt galley beached, a heap of rubble and charred beams.
+- `ruinas-3`, **the missing families**: a burnt timber warehouse frame, a burnt mill, a church shell with its front and bell gable standing, a burnt arcaded civic building.
+
 ## 4. What drives the stage (the view only reads the simulation)
 
 The studio rule stands: the spectator view never changes game state. So:

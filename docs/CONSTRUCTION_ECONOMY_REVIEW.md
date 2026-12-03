@@ -62,7 +62,34 @@
 
 The wall is the reason B is worth it: **private rebuilding and the public wall bid for the same stone and lime.** When the Cabildo votes the wall tax, stone prices rise and private rebuilding slows; quarry owners grow rich. That is the Act I story, made by the market.
 
-## 5. Builders as actors, and their guild
+## 5a. Historical check: a contractor, or a market in days of work? (2026-12-03)
+
+Daniel asked whether selling days of work makes historical sense, or whether builders should be a contracting business.
+
+**What the sources show** (searched 2026-12-03; nothing found for Cartagena itself in the 16th-17th centuries, so this leans on Lima, Seville and New Granada):
+- In Lima, the cabildo did not have its own alarifes build public works: works went to **remate**, a public auction announced by the town crier (pregón). The **alarife** was a yearly city appointment, and holding it was compatible with running a masonry business ([Laboratorio de Arte, Univ. de Sevilla](https://revistascientificas.us.es/index.php/LAB-ARTE/article/download/18376/16003/69540)).
+- Masons' and carpenters' guilds with ordinances existed in 17th-century Seville ([BSAA, Univ. de Valladolid](https://uvadoc.uva.es/bitstream/handle/10324/10069/BSAA-2001-67-SobreGremiosAlba%c3%b1ileriaCarpinteria.pdf?sequence=1)).
+- In the Nuevo Reino de Granada, works were contracted out to a small number of masons, alarifes and carpenters ([Dialnet](https://dialnet.unirioja.es/descarga/articulo/7501325.pdf)).
+- Cartagena's fortification workers and their pay are studied for the 18th century; the first defensive works date from Antonelli's arrival about 1586 ([Dialnet](https://dialnet.unirioja.es/descarga/articulo/8917182.pdf)).
+
+**From memory, not checked:** private works were let by a notarised contract (*concierto*) with a maestro: price, materials, deadline, penalty; the maestro paid his oficiales and peones a daily wage (*jornal*); owners hired out enslaved workers by the day.
+
+**Verdict: the business is the contractor, not a market in days.** Day wages existed, but inside the contractor's crew, not as a good anyone bought on the plaza. A market in jornadas would reuse code but reads wrong and loses the drama: late works, cost overruns, a builder who takes the advance and fails, an auction rigged by the guild.
+
+**The contractor model (replaces the `jornada` proposal):**
+
+| Piece | In play | Reuses |
+|---|---|---|
+| **Maestro de obras** (a builder house) | A house with an *obrador* (yard, tools, crew). Its crew is paid wages through the ledger (the construction stratum) | Buildings, workers, `PAY_STRATUM["construction"]` |
+| **Concierto** (private works) | An owner and a builder agree: building, material, price, turns, advance. The builder buys the materials and pays the crew each turn; finishes on time or pays a penalty | `OFFER`/`ACCEPT` letters with an `obra` term; the debt book (`politics.DebtBook`) for the advance and any default; the Governor's cases for disputes |
+| **Remate** (public works) | The Governor or the Cabildo cries a work (a stretch of wall, a housing block); builders bid; the lowest sound bid wins | New verb `BID <obra> <price>`; award by the Governor or a Cabildo vote |
+| **Por administración** (no contractor) | An owner builds with hired hands: slower and dearer. The fallback for rule-driven houses and for poor owners | Today's instant build, given time and materials |
+| **Gremio de albañiles y carpinteros** | Controls **who may take a contract** (the examined maestro, a gate like a licence) and lobbies for a minimum rate (*arancel*) that the Cabildo sets or breaks | Licence gates (`GRANT`/`REVOKE`), Cabildo `TASA` and `BREAK` |
+| **The alarife** | A Cabildo office a house can hold: inspects works and fines bad ones. Worth Mando | Cabildo seats and offices |
+
+**Cost against the `jornada` idea:** this needs one new object, a book of works (contract, progress, payments), saved with the world. The guild here gates entry instead of setting a market floor, so `gremios.py` is extended, not reused as it is. In return it fits the history, the Constructor Real archetype, and the wall contracts of `GAME_CONCEPT.md` §6.
+
+## 5. First proposal: builders sell days of work (superseded by 5a)
 
 Today the work of building is a payment to a stratum. To make builders a trade that houses can enter, profit from and organise, **sell building work as a good**:
 
@@ -87,13 +114,13 @@ S5 note: a jornada is the builder house's work sold at a price. Who does the wor
 |---|---|---|
 | 1 | Rebuilding R1 (`REBUILDING_SYSTEM.md`) with option A materials (brick, timber) | Registry decision |
 | 2 | Goods B: piedra, cal, teja; cantera, calera, tejar; era tags; backstops; golden run updated with the reason | Economy line, step 1 |
-| 3 | `jornada` and the obrador; gremio de albañiles works through `gremios.py` unchanged | Step 2 |
+| 3 | Works for every building (materials and turns); the maestro de obras, the concierto and por administración (§5a); the gremio gating who may contract | Step 2; Daniel's choice on §5a |
 | 4 | Wall contract (asiento) as a system: Cabildo vote on the wall tax, bids, progress written to `turn_log` (the art's request in `WORKSTREAM_ART.md` §12) | Step 3; the registry |
 | 5 | Maestros and quality | `society-s1` calidad merged |
 
-## 8. Decisions for Daniel
+## 8. Decisions (Daniel, 2026-12-03)
 
-1. **Goods:** B (piedra, cal, teja), A (brick and timber only), or something else?
-2. **Builders as actors:** sell building work as a good (`jornada`) so the existing gremio, Cabildo and contract machinery applies as it is? Recommended.
-3. **Private buildings take materials and time** (no more instant workshops), for all buildings or only for rebuilding?
-4. **Is there an earlier written plan for construction guilds** this should be checked against? None was found in the repository.
+1. **Goods: B, all three** (piedra, cal, teja). Go ahead: being built on branch `construction-goods`.
+2. **Builders as actors: yes, with a historical review.** Done in §5a: recommended the contractor model (concierto, remate, the gremio gating who may contract) instead of a market in days of work. **Awaits Daniel's choice.**
+3. **Every building takes materials and time**, not only rebuilding: new buildings, rebuilding and repair all go through works with materials and turns (by contract or por administración).
+4. **No earlier written plan** for construction guilds survives; this document is the plan.

@@ -301,3 +301,19 @@ if __name__ == "__main__":
         print(preview(out))
     else:
         print(__doc__)
+
+
+# Which approved ruin stands in for each standing sprite (ruinas-1, approved 2026-12-03).
+# A sprite missing here has no ruin yet: see docs/ART_ACT1_ASHES.md §3a.
+RUIN_OF = {
+    "ruina_casa_alta": ["casa_alta", "casa_balcon", "casa_esquina", "casona", "casa_tienda", "meson", "posada",
+                        "escritorio", "botica", "casa_moneda", "cuartel", "hospital", "palacio"],
+    "ruina_casa_baja": ["casa_baja", "taller", "panaderia", "sastreria", "confiteria", "destileria", "ahumadero",
+                        "saladero", "tinas", "secadero", "matadero", "fundicion"],
+    "ruina_bohio": ["bohio", "bohio_largo", "choza", "choza_larga", "choza_monte", "rancho", "pesquera"],
+    "ruina_bodega": ["taberna", "bodega_grande", "aduana", "aduana_real", "mercado"],
+}
+
+# Built after 1586: not shown in Act I until their year (from memory; the historian checks).
+NOT_BEFORE = {"boca_puente_obra": 1601, "iglesia_jesuitas": 1604, "iglesia_compania": 1604,
+              "palacio_inquisicion": 1610, "castillo": 1657}
