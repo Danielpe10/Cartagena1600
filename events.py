@@ -213,9 +213,11 @@ EVENT_TABLE: List[Tuple[float, WorldEvent]] = [
         duration=1,
     )),
     (0.02, WorldEvent(
-        name="Inquisition Investigation",
+        # Was "Inquisition Investigation": price-fixing was never the Holy Office's matter
+        # (docs/SOCIETY_FAITH_INQUISITION.md, F1). The tribunal comes as its own module (S2).
+        name="Governor's Visita",
         description=(
-            "The Holy Office investigates price-fixing — "
+            "The Governor's inspector visits the plaza for price-fixing — "
             "the wealthiest house is fined heavily."
         ),
         gold_penalty=("richest", 80.0),

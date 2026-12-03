@@ -193,7 +193,7 @@ The aim: a city in which the drama comes from the mechanics. Every scene a viewe
 | B6 | **Favour, gifts, contraband** | Gifts to officials (recorded, visible to the audit); selling unregistered with a risk of seizure; licences and the estanco | Medium |
 | B7 | **Households as three buyers** | Poor, middle and rich, each with its own purse and its own price limits | Medium |
 | B8 | **The chronicle** | Every few turns, one short Spanish chronicle of the city's events — who broke a floor, who married whom, who was ruined — written from the record for the stream and the game | Small |
-| B9 | **Open: the slave trade** | Cartagena was a main port of the trade in this period. Whether and how the game represents it is a decision for Daniel, not a default | Decision |
+| B9 | **The slave trade** | Cartagena was a main port of the trade in this period. **Decided 2026-12-02: option A**, enslaved people in the economy with agency (flight, palenque, manumission), never as goods traded between houses. Workplan S5 in `docs/SOCIETY_FAITH_INQUISITION.md` | Large |
 | B10 | **Intel and lies** | A house pays to look into another's books, states facts about houses, sells reports; any may be false; the audit comes later, as figures. Cartels learn to check; scandals have a record. See `docs/INTEL_AND_LIES.md` | Small-medium |
 
 ## 8. Proposed order

@@ -14,8 +14,10 @@ from typing import Any, Dict, List, Optional
 
 import config
 
-NAMES = ["Pedro de Acuña", "Jerónimo de Zuazo", "Diego Fernández de Velasco", "García Girón", "Francisco de Murga",
-         "Luis de Córdoba", "Melchor de Aguilera", "Antonio de Oquendo", "Gonzalo de Herrera", "Rodrigo de Bastidas"]
+# Invented names: the game uses fictional stand-ins, not the real governors of Cartagena
+# (docs/SOCIETY_FAITH_INQUISITION.md, decision 7, F6). Ten names, so the draws are unchanged.
+NAMES = ["Íñigo de Valdecañas", "Fadrique de Lezcano", "Bernardino de Ocáriz", "Álvaro de Belmonte", "Lope de Arandia",
+         "Pedro de Azcárate", "Gaspar de Ibarburu", "Martín de Olaso", "Juan de Mendaro", "Diego de Urquizu"]
 TEMPERS = ["a soldier: the walls and the garrison before all else", "a man of the Hacienda: every peso accounted for",
            "a courtier: he wants the city quiet and Seville pleased", "a builder: works, houses, a growing vecindario",
            "a friend of the merchants: trade first, and his own interest close behind"]

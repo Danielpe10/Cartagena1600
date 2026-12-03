@@ -934,6 +934,7 @@ def build_unified_prompt(city: dict, speakers: List[dict], memory: Dict[str, deq
         lines.append("- REGISTER of everything written in {}: a Crown officer in a Spanish port of the Indies, c. 1600:".format(lang))
         lines.append("  sober, exact, in pesos and rates. No prayers, oaths or talk of glory. Say pesos, never PoE;")
         lines.append("  'vuelta', never 'turno'. Do not begin two answers the same way.")
+        lines.append(_glossary().SPEECH_RULE)
         lines.append("- Money the treasury holds is money the city is not spending. A higher alcabala takes more from")
         lines.append("  every sale; it relieves no one.")
     _end_of_governor_rules = len(lines)
@@ -993,6 +994,7 @@ def build_unified_prompt(city: dict, speakers: List[dict], memory: Dict[str, deq
     lines.append("  vengeance, glory, honour or fate; laments; exclamation marks. He is a merchant, not a")
     lines.append("  knight and not a preacher. The MOOD colours the tone lightly; the content is business.")
     lines.append("- No modern words (stock, marketing, competencia de mercado, optimizar).")
+    lines.append(_glossary().SPEECH_RULE)
     if governing:
         del lines[_end_of_governor_rules:]      # the rules that follow are a house's
     if fmt == "json":
@@ -1072,7 +1074,7 @@ def _orders_phrase() -> str:
 MAX_MESSAGES_PER_DECISION = 2   # must equal agent_actions.MAX_MESSAGES
 # Cost guard (tests/test_sim.py): the most one briefing and one answer schema may weigh, in tokens
 # (estimated at 4 characters each). A new tab must fit inside, or something else must give way.
-BRIEFING_TOKEN_BUDGET = 5800
+BRIEFING_TOKEN_BUDGET = 5820     # 5800, +20 for the S0 speech rule (glossary.SPEECH_RULE)
 SCHEMA_TOKEN_BUDGET = 1350       # 1100, +150 for the intel forms (SPY, INTEL, claims), +100 for loans, gifts and debts (politics.py); cached
 
 
@@ -1143,7 +1145,16 @@ def fill_and_lint(say: str, effects: List[str]) -> Tuple[str, int]:
     for rx, to in _LINT:
         out, n = rx.subn(to, out)
         fixes += n
+    out, n = _glossary().scrub(out)          # no accusations, lineage, casta or insults in speech (S0)
+    fixes += n
     return " ".join(out.split()), fixes
+
+
+def _glossary():
+    if ROOT not in sys.path:
+        sys.path.insert(0, ROOT)
+    import glossary
+    return glossary
 
 
 def _norm(name: str) -> str:

@@ -270,7 +270,7 @@ BASE_SMOKED_FISH_DEMAND:    int   = 18    # smoked fish per turn
 
 # ── Food chain demand — Stage 2 (intermediates bought directly by town) ───
 # Different socioeconomic classes consume different stages:
-#   Poor/slave households  → buy raw grain, grind at home; buy salted fish
+#   Poor households        → buy raw grain, grind at home; buy salted fish
 #   Artisan/laborer class  → buy flour (skip grinding); buy cured meat
 #   Wealthy households     → buy finished bread, sausages, smoked fish
 # Town buys at ALL stages simultaneously, creating multi-tier demand that
@@ -329,7 +329,7 @@ DEMAND_ELASTICITY_QUINA_EXTRACT: float = -0.20 # near-inelastic — medical nece
 # Per-stratum base demand at DEMAND_SCALE_POP (8_000).
 # These partition the total BASE_* demand across the strata that consume
 # each good.  The strata proportions are:
-#   Poor   60 % of population  — labourers, slaves, subsistence farmers
+#   Poor   60 % of population  — labourers, subsistence farmers (enslaved people are not modelled yet: S5)
 #   Middle 30 % of population  — artisans, soldiers, minor clergy
 #   High   10 % of population  — merchants, officials, large landowners
 #
@@ -608,7 +608,7 @@ GRANDE_HACIENDA_LAND_MIN:     int   = 14    # far more land than pequeños agric
 GRANDE_HACIENDA_LAND_MAX:     int   = 22    # capped at LAND_MAX_FIELDS ceiling
 GRANDE_HACIENDA_GOLD_MIN:     float = 1800.0  # substantial capital reserves
 GRANDE_HACIENDA_GOLD_MAX:     float = 4000.0  # wealthy landowning class
-GRANDE_HACIENDA_MAX_WORKERS:  int   = 90    # enslaved + indentured labour force
+GRANDE_HACIENDA_MAX_WORKERS:  int   = 90    # waged hands today; enslaved gangs come with S5 (docs/SOCIETY_FAITH_INQUISITION.md)
 
 # ── Land investment (dynamic expansion) ────────────────────────────────────
 LAND_COST_PER_FIELD:    float = 80.0
@@ -1031,7 +1031,7 @@ BODEGA_DEPOSIT_EXCESS_TURNS: int = 3   # deposit if inventory > 3 × weekly yiel
 # ---------------------------------------------------------------------------
 # Three wealth tiers.  Shares must sum to 1.0.
 # Used by Town.update_happiness() to weight each stratum's contribution.
-STRATA_POOR_SHARE:          float = 0.60   # labourers, slaves, subsistence farmers
+STRATA_POOR_SHARE:          float = 0.60   # waged labourers, subsistence farmers
 STRATA_MIDDLE_SHARE:        float = 0.30   # artisans, soldiers, minor clergy
 STRATA_HIGH_SHARE:          float = 0.10   # merchants, officials, large landowners
 

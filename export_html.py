@@ -740,10 +740,8 @@ def build_html(log: list, agents: list, market, town, governor) -> str:
     _emp  = _pool - _avail
     _ur   = _avail / max(1, _pool)
     _trab_t = min(95, max(20, round(_ur * 80 + 10)))   # raw tension 0–100
-    _esc_t  = min(90, _trab_t + 17)                    # enslaved tension (higher)
     # Calma scale: 100 − tensión → same direction as Apoyo político (higher = better)
     _trab_calma = 100 - _trab_t
-    _esc_calma  = 100 - _esc_t
 
     def _czone(c):
         """Zone label for calma/stability scale (higher = better)."""
@@ -773,7 +771,6 @@ def build_html(log: list, agents: list, market, town, governor) -> str:
     _com_c  = _acolor(_com_apoyo)
     # Colour now based on calma scale (same as faction apoyo — higher = greener)
     _trab_c = _acolor(_trab_calma)
-    _esc_c  = _acolor(_esc_calma)
 
     def _astatus(s):
         if s < 25: return "⚠ Crisis — umbral crítico < 25"
@@ -785,7 +782,6 @@ def build_html(log: list, agents: list, market, town, governor) -> str:
     _ind_st  = _astatus(_ind_apoyo)
     _com_st  = _astatus(_com_apoyo)
     _trab_z  = _tzone(_trab_t)
-    _esc_z   = _tzone(_esc_t)
 
     _hack_gf = f"{_fgold['hacendados']:,.0f}"
     _ind_gf  = f"{_fgold['industriales']:,.0f}"
@@ -819,11 +815,6 @@ def build_html(log: list, agents: list, market, town, governor) -> str:
         f"Desempleo estructural del {_urate_f}. "
         f"{_pool_f} personas sin acceso al mercado formal. "
         "Sin obras públicas ni nuevos cultivos, la tensión continuará escalando."
-    )
-    _esc_diag = (
-        f"{_emp_f} personas en haciendas y talleres bajo condición de servidumbre. "
-        f"Tensión en zona de {_esc_z} ({_esc_t}/100). "
-        "Si supera 65 por 3 turnos consecutivos — formación de Palenque inminente."
     )
 
     # ── Strata happiness & demand voices ──────────────────────────────
@@ -1549,7 +1540,7 @@ body {{
   <div class="section-title">Estado Político de las Facciones — Turno {log[-1]['turn']}</div>
   <p style="font-size:0.78rem;color:var(--ink-light);margin-bottom:1.5rem;font-style:italic">
     Apoyo inferido del desempeño económico de cada facción en relación al total de la economía.
-    Calma/Estabilidad de Trabajadores y Esclavos: misma escala 0–100 (100 = plena estabilidad, 0 = revuelta).
+    Calma/Estabilidad de los Trabajadores: escala 0–100 (100 = plena estabilidad, 0 = revuelta).
   </p>
 
   <div class="three-col" style="margin-bottom:2rem">
@@ -1689,32 +1680,14 @@ body {{
       </div>
     </div>
 
-    <!-- ESCLAVOS -->
+    <!-- ESCLAVOS: the old gauge was computed from unemployment, not from any mechanism; retired (F3).
+         Enslaved people enter the simulation with S5, docs/SOCIETY_FAITH_INQUISITION.md. -->
     <div style="border:1px solid var(--border);background:var(--parchment2);padding:1.4rem 1.4rem 1.2rem">
-      <div style="font-family:Cinzel,serif;font-size:0.75rem;letter-spacing:0.18em;text-transform:uppercase;color:var(--wood-light);margin-bottom:0.9rem;border-bottom:1px solid var(--border);padding-bottom:0.4rem">⛓ Esclavos — Fuerza de Trabajo Cautiva</div>
-      <div style="margin-bottom:1rem">
-        <div style="display:flex;justify-content:space-between;margin-bottom:0.3rem">
-          <span style="font-size:0.72rem;color:var(--ink-light);font-style:italic">Calma / Estabilidad</span>
-          <span style="font-family:Cinzel,serif;font-size:0.80rem;font-weight:700;color:{_esc_c}">{_esc_calma} / 100 — {_czone(_esc_calma)}</span>
-        </div>
-        <div style="background:rgba(158,122,74,0.2);height:10px;border-radius:1px;overflow:hidden;border:1px solid rgba(158,122,74,0.3)">
-          <div style="width:{_esc_calma}%;height:100%;background:linear-gradient(90deg,#c0392b 0%,#c9922a 30%,#27ae60 60%,#1a6b3a 100%)"></div>
-        </div>
-        <div style="display:flex;justify-content:space-between;font-size:0.62rem;color:var(--ink-light);margin-top:0.2rem">
-          <span>Revuelta</span><span>Resistencia</span><span>Inquietud</span><span>Moderado</span><span>Estable</span>
-        </div>
-      </div>
-      <div style="display:flex;flex-direction:column;gap:0.4rem;margin-bottom:1rem">
-        <div style="display:flex;justify-content:space-between;border-bottom:1px solid rgba(158,122,74,0.2);padding-bottom:0.3rem">
-          <span style="font-size:0.73rem;color:var(--ink-light);font-style:italic">Calma relativa</span>
-          <span style="font-family:Cinzel,serif;font-size:0.78rem;color:{_esc_c}">{_esc_calma} / 100</span>
-        </div>
-        <div style="display:flex;justify-content:space-between">
-          <span style="font-size:0.73rem;color:var(--ink-light);font-style:italic">Empleados directos</span>
-          <span style="font-family:Cinzel,serif;font-size:0.78rem;color:var(--red-seal)">{_emp_f} personas</span>
-        </div>
-      </div>
-      <div style="background:rgba(139,26,26,0.07);border-left:3px solid {_esc_c};padding:0.5rem 0.7rem;font-size:0.72rem;color:var(--ink);font-style:italic;line-height:1.45">{_esc_diag}</div>
+      <div style="font-family:Cinzel,serif;font-size:0.75rem;letter-spacing:0.18em;text-transform:uppercase;color:var(--wood-light);margin-bottom:0.9rem;border-bottom:1px solid var(--border);padding-bottom:0.4rem">Esclavizados</div>
+      <p style="font-size:0.75rem;color:var(--ink-light);font-style:italic;line-height:1.5">
+        Cartagena fue el principal puerto de la trata en Tierra Firme. Esta simulación aún no modela
+        a las personas esclavizadas, su huida ni los palenques; no se muestra aquí ninguna cifra inventada.
+      </p>
     </div>
 
   </div>

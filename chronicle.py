@@ -30,7 +30,7 @@ WORLD_ES = {
     "War Rumour with England":   "Corre el rumor de guerra con Inglaterra; los navíos no se atreven a salir.",
     "Portuguese Carrack":        "Una carraca portuguesa entra en la bahía con géneros de fuera.",
     "Alcabala Doubled":          "Por orden del Virrey se dobla la alcabala mientras dure la urgencia.",
-    "Inquisition Investigation": "El Santo Oficio abre pesquisa sobre una casa de la ciudad.",
+    "Governor's Visita":         "Visita del Gobernador a la plaza: la casa más rica, multada por concertar precios.",
     "DISEASE":                   "La enfermedad corre por los barrios pobres.",
     "TIER_UP":                   "La ciudad crece y sube de rango.",
     "SLUM":                      "Crecen los arrabales: no hay casas para tanta gente.",

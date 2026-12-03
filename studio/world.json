@@ -541,7 +541,7 @@
     "War Rumour with England": "Rumor de guerra con Inglaterra.",
     "Portuguese Carrack": "Una carraca portuguesa fondea en la bahía.",
     "Alcabala Doubled": "La Corona dobla la alcabala.",
-    "Inquisition Investigation": "El Santo Oficio investiga a una casa de comercio.",
+    "Governor's Visita": "Visita del Gobernador: multa a la casa más rica por concertar precios.",
     "Import Shipment": "Llega un cargamento de importación."
   },
   "events_note": "The ticker line shown for each world event, by the event's name in the simulation (events.py writes them in English). An event not listed here is shown with its own text, ids and quantities cleaned up.",
