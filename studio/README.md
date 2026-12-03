@@ -814,3 +814,9 @@ sides still reading as a road, no visible quay edge, one prop five times.
 - Ordered together (layout proven): `ruinas-2` (cask trench, El Boquerón battered, burnt galley, rubble heap) and
   `ruinas-3` (timber warehouse, mill, church, arcaded civic shells). 300 credits.
 - Builders: Daniel chose the contractor model after the historical check (`CONSTRUCTION_ECONOMY_REVIEW.md` §5a).
+
+### 2026-12-03 — `ruinas-2` and `ruinas-3` back (both clean; await Daniel)
+- `pack`: 8 of 8 PASS. ruinas-2: cask trench, El Boquerón battered, burnt galley (on its own sand patch), rubble.
+  ruinas-3: timber frame, mill, church shell, arcaded civic shell.
+- Out of place: the mill came with a **water wheel**; Cartagena had no streams for one (its mills were worked by
+  animals or by hand). Daniel to judge; the shell can serve without the wheel only by a redraw.

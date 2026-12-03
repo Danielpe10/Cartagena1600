@@ -306,6 +306,16 @@
       "at": "2026-12-03",
       "stage": "ruinas-1",
       "credits": 150
+    },
+    {
+      "at": "2026-12-03",
+      "stage": "ruinas-2",
+      "credits": 150
+    },
+    {
+      "at": "2026-12-03",
+      "stage": "ruinas-3",
+      "credits": 150
     }
   ],
   "reference": {
