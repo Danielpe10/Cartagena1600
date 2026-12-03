@@ -380,10 +380,14 @@ class Town:
             return
 
         actual_spent = min(total_spent, total_gold)
+        left = actual_spent
         for stratum in ("poor", "middle", "high"):
-            frac = self.strata_gold[stratum] / total_gold
-            draw = round(actual_spent * frac, 2)
-            self.strata_gold[stratum] = max(0.0, round(self.strata_gold[stratum] - draw, 2))
+            # Exact, not rounded to the cent: the sellers receive the exact amount, so a
+            # rounded draw made or destroyed up to 0.015 PoE a turn. The last takes the rest.
+            draw = left if stratum == "high" else actual_spent * self.strata_gold[stratum] / total_gold
+            draw = min(draw, self.strata_gold[stratum])
+            left -= draw
+            self.strata_gold[stratum] -= draw
             self.strata_spent_this_turn[stratum] = draw
 
     # ------------------------------------------------------------------

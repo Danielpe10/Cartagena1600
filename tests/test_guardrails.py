@@ -55,8 +55,10 @@ def test_holy_office_no_longer_fines_price_fixing():                       # F1
 
 
 def test_retired_enslaved_gauge():                                           # F3
-    src = open(os.path.join(ROOT, "export_html.py"), encoding="utf-8").read()
-    assert "Palenque inminente" not in src and "_esc_" not in src
+    for page in ("export_html.py", "play_server.py"):
+        src = open(os.path.join(ROOT, page), encoding="utf-8").read()
+        assert "Palenque" not in src and "_esc_" not in src and "escCalma" not in src, page
+        assert "Fuerza Cautiva" not in src and "BENKOS" not in src, page
 
 
 def test_governors_are_fictional():                                          # F6

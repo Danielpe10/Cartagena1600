@@ -27,6 +27,12 @@ from maps import _build_caribbean_map_b64
 
 
 
+def _js(obj, **kw) -> str:
+    """JSON for a <script> block. A model's words are in the log; a "<" left as it is
+    could close the block and be read as markup by whoever opens the report."""
+    return json.dumps(obj, **kw).replace("<", "\\u003c")
+
+
 def _build_city_svg(town, governor, agents: list) -> str:
     """Return a procedurally generated SVG map of the city."""
     # Dimensions
@@ -337,8 +343,8 @@ def build_html(log: list, agents: list, market, town, governor) -> str:
         })
 
     # ── Serialize for JS ───────────────────────────────────────────────
-    log_json          = json.dumps(log, separators=(",", ":"), default=str)
-    agents_meta_json  = json.dumps({
+    log_json          = _js(log, separators=(",", ":"), default=str)
+    agents_meta_json  = _js({
         a["name"]: {
             "archetype":  a["archetype"],
             "agent_type": a.get("agent_type", "resident"),
@@ -346,8 +352,8 @@ def build_html(log: list, agents: list, market, town, governor) -> str:
         }
         for a in log[0]["agents"]
     })
-    agent_stats_json  = json.dumps(agent_stats)
-    market_table_json = json.dumps(market_table)
+    agent_stats_json  = _js(agent_stats)
+    market_table_json = _js(market_table)
 
     # Worker chart — weavers only: resident type WITH a worker_cap > 0
     # Excludes merchants (resident but worker_cap=0) and farmers (agent_type="farmer")
@@ -356,7 +362,7 @@ def build_html(log: list, agents: list, market, town, governor) -> str:
         if (ag.get("agent_type") == "resident"
             and max(worker_cap_series[ag["name"]]) > 0)
     ]
-    worker_datasets = json.dumps([
+    worker_datasets = _js([
         {
             "label":           name,
             "data":            worker_series[name],
@@ -367,7 +373,7 @@ def build_html(log: list, agents: list, market, town, governor) -> str:
         }
         for name in worker_agent_names
     ])
-    worker_cap_datasets = json.dumps([
+    worker_cap_datasets = _js([
         {
             "label":           name + " (cap)",
             "data":            worker_cap_series[name],
@@ -378,10 +384,10 @@ def build_html(log: list, agents: list, market, town, governor) -> str:
         }
         for name in worker_agent_names
     ])
-    labour_util_json = json.dumps(labour_util_series)
+    labour_util_json = _js(labour_util_series)
 
     # Capital datasets — weavers only
-    capital_datasets = json.dumps([
+    capital_datasets = _js([
         {
             "label":           name,
             "data":            capital_series[name],
@@ -398,7 +404,7 @@ def build_html(log: list, agents: list, market, town, governor) -> str:
         ag["name"] for ag in log[0]["agents"]
         if ag.get("agent_type") == "farmer"
     ]
-    land_datasets = json.dumps([
+    land_datasets = _js([
         {
             "label":           name,
             "data":            land_series[name],
@@ -411,7 +417,7 @@ def build_html(log: list, agents: list, market, town, governor) -> str:
     ])
 
 
-    price_datasets = json.dumps([
+    price_datasets = _js([
         {
             "label":           price_labels_map.get(r, r),
             "data":            price_series[r],
@@ -422,7 +428,7 @@ def build_html(log: list, agents: list, market, town, governor) -> str:
         for r in price_resources
     ])
 
-    gold_datasets = json.dumps([
+    gold_datasets = _js([
         {
             "label":           name,
             "data":            gold_series[name],
@@ -433,7 +439,7 @@ def build_html(log: list, agents: list, market, town, governor) -> str:
         for name in agent_names
     ])
 
-    all_vol_datasets = json.dumps([
+    all_vol_datasets = _js([
         {
             "label":           vol_labels[i],
             "data":            volume_series[r],
@@ -445,7 +451,7 @@ def build_html(log: list, agents: list, market, town, governor) -> str:
         for i, r in enumerate(vol_resources)
     ])
 
-    upstream_datasets = json.dumps([
+    upstream_datasets = _js([
         {
             "label":           upstream_labels[i],
             "data":            volume_series[r],
@@ -459,18 +465,18 @@ def build_html(log: list, agents: list, market, town, governor) -> str:
 
     gini_series   = [round(tl["governor"]["gini"], 4)     for tl in log]
     equal_series  = [round(tl["governor"]["equality"], 4) for tl in log]
-    gini_datasets = json.dumps([
+    gini_datasets = _js([
         {"label": "Gini",     "data": gini_series,  "borderColor": "#c0392b",
          "backgroundColor": "transparent", "tension": 0.3, "borderWidth": 2, "pointRadius": 1},
         {"label": "Igualdad", "data": equal_series, "borderColor": "#27ae60",
          "backgroundColor": "transparent", "tension": 0.3, "borderWidth": 2, "pointRadius": 1},
     ])
 
-    bar_labels = json.dumps([a["name"] for a in final_agents])
-    bar_data   = json.dumps([round(a["gold"], 1) for a in final_agents])
-    bar_colors = json.dumps([_color(a["archetype"]) for a in final_agents])
+    bar_labels = _js([a["name"] for a in final_agents])
+    bar_data   = _js([round(a["gold"], 1) for a in final_agents])
+    bar_colors = _js([_color(a["archetype"]) for a in final_agents])
 
-    turns_json = json.dumps(turns)
+    turns_json = _js(turns)
 
     # Total volumes summary string for header
     total_cloth_vol = int(sum(volume_series.get("clothing", [0])))
@@ -613,18 +619,18 @@ def build_html(log: list, agents: list, market, town, governor) -> str:
             )
     _tariff_all_html = '\n'.join(_tariff_inputs_html_parts)
 
-    pop_json       = json.dumps(pop_series)
-    capacity_json  = json.dumps(capacity_series)
-    happiness_json = json.dumps({
+    pop_json       = _js(pop_series)
+    capacity_json  = _js(capacity_series)
+    happiness_json = _js({
         "overall": happiness_series,
         "poor":    poor_hap_series,
         "middle":  middle_hap_series,
         "high":    high_hap_series,
     })
-    build_fund_json = json.dumps(build_fund_series)
+    build_fund_json = _js(build_fund_series)
 
-    gov_treasury_json = json.dumps(gov_treasury_series)
-    gov_spending_json = json.dumps([
+    gov_treasury_json = _js(gov_treasury_series)
+    gov_spending_json = _js([
         {"label": "Guardias",  "data": gov_guards_series,   "backgroundColor": "#c0392b88",
          "borderColor": "#c0392b", "borderWidth": 1},
         {"label": "Patrullas", "data": gov_patrols_series,  "backgroundColor": "#2980b988",
@@ -634,7 +640,7 @@ def build_html(log: list, agents: list, market, town, governor) -> str:
         {"label": "Vivienda",  "data": gov_housing_series,  "backgroundColor": "#c9922a88",
          "borderColor": "#c9922a", "borderWidth": 1},
     ])
-    gov_tax_json = json.dumps(gov_tax_series)
+    gov_tax_json = _js(gov_tax_series)
 
     # ── Money flows: gold delta per agent per turn ─────────────────────
     money_flow_datasets = []
@@ -652,7 +658,7 @@ def build_html(log: list, agents: list, market, town, governor) -> str:
             "tension":         0.3,
             "pointRadius":     0,
         })
-    money_flow_json = json.dumps(money_flow_datasets)
+    money_flow_json = _js(money_flow_datasets)
 
     # ── Price heatmap: normalize each resource price vs base ───────────
     from resources import BASE_PRICES as _bp_heat
@@ -683,7 +689,7 @@ def build_html(log: list, agents: list, market, town, governor) -> str:
         base_p  = _bp_heat.get(r, 1.0)
         series  = [tl["market"].get(r, base_p) for tl in log]
         heatmap_ratios[r] = [round(p / base_p, 3) for p in series]
-    heatmap_json = json.dumps({
+    heatmap_json = _js({
         "resources": heatmap_resources,
         "labels":    [heatmap_labels_es.get(r, r) for r in heatmap_resources],
         "turns":     turns,
