@@ -489,7 +489,8 @@ def buildings_table(agent: Any, blds: List[Any]) -> List[dict]:
         out.append({"where": kind, "hands": hands, "room": int(getattr(b, "_capacity_top", 0) or 0), "makes": good,
                     "made": float((getattr(b, "production_this_turn", None) or {}).get(good, 0.0) or 0.0) if good else None,
                     "can_make": can, "takes": "{:.3g} {}".format(per / each, inp) if per and each > 0 else "",
-                    "on_hand": on_hand, "enough_for": int(int(on_hand / per) * each) if per else None})
+                    "on_hand": on_hand, "enough_for": int(int(on_hand / per) * each) if per else None,
+                    "skill": round(float(getattr(b, "skill", config.SKILL_START)), 1), "quality": b.skill_level()})
     return out
 
 
@@ -1518,13 +1519,19 @@ def orders_open(sim: Any, name: str, good_aliases: Optional[Dict[str, str]] = No
     if blds:
         rows = buildings_table(agent, blds)
         out["buildings"] = rows
+        sk = bool(config.SKILLS_ENABLED)
         H.append("  Your buildings this turn (the books). 'input on hand' = in store + what your own building made of it this turn.")
         H.append("  Where 'enough for' is under 'hands can make', the hands will stand idle for want of input:")
-        H.append("    building   hands  room  makes         made  hands can make  each takes        input on hand  enough for")
+        if sk:
+            H.append("  'skill' (1-5) is the hands' average: a turn of work raises it, each new hand comes in at {:g} and lowers it; +{:.0%} output and +{:.0%} wage per level.".format(
+                config.SKILL_NEW_HAND, config.SKILL_OUTPUT_PER_LEVEL, config.SKILL_WAGE_PER_LEVEL))
+            H.append("  'quality' is the skill rounded: buyers rank offers by price for the quality, {:.0%} a level.".format(config.QUALITY_PREMIUM))
+        H.append("    building   hands  room  makes         made  hands can make  each takes        input on hand  enough for" + ("  skill  quality" if sk else ""))
         for r in rows:
             n = lambda v: "-" if v is None else "{:.0f}".format(v)
             H.append("    {:<9} {:>6} {:>5}  {:<12} {:>5}  {:>14}  {:<16} {:>14}  {:>10}".format(
-                r["where"], r["hands"], r["room"], r["makes"] or "-", n(r["made"]), n(r["can_make"]), r["takes"] or "-", n(r["on_hand"]), n(r["enough_for"])))
+                r["where"], r["hands"], r["room"], r["makes"] or "-", n(r["made"]), n(r["can_make"]), r["takes"] or "-", n(r["on_hand"]), n(r["enough_for"]))
+                + ("  {:>5.1f}  {:>7}".format(r["skill"], r["quality"]) if sk else ""))
         for r in rows:
             add("HIRE", '{{"verb":"HIRE","n":4,"where":"{}"}}'.format(r["where"]),
                 "{} of {} hands; at most {} per order".format(r["hands"], r["room"], config.AGENT_ACTION_MAX_HEADCOUNT_STEP))
