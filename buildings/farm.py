@@ -227,11 +227,11 @@ class Farm(Building):
             pool      = town.labour_pool
             available = town.available_workers()
             if pool > 0:
-                unemployed_frac = available / pool
-                if unemployed_frac > config.FARM_LABOUR_SURPLUS_THRESHOLD:
+                unhired_frac = available / pool
+                if unhired_frac > config.FARM_LABOUR_SURPLUS_THRESHOLD:
                     surge_cap = int(self.land * config.FARM_LABOUR_SURGE_CAP)
                     ideal_workers = min(surge_cap, base_ideal + max(1, int(
-                        (unemployed_frac - config.FARM_LABOUR_SURPLUS_THRESHOLD) * pool * 0.05
+                        (unhired_frac - config.FARM_LABOUR_SURPLUS_THRESHOLD) * pool * 0.05
                     )))
 
         upkeep_needed = ideal_workers * config.WORKER_UPKEEP * config.HIRE_SUSTAINABILITY_TURNS

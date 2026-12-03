@@ -589,10 +589,10 @@ SUGAR_CANE_YIELD_PER_FIELD: float = 1.2   # sugar_cane slightly higher bulk yiel
 
 # Labour: each field needs this many workers to harvest at full capacity.
 WORKERS_PER_FIELD: int = 1
-# When town unemployment > this fraction, farms may hire beyond 1-per-field
+# When more than this fraction of the labour pool is on no payroll, farms may hire beyond 1-per-field
 # up to FARM_LABOUR_SURGE_CAP × land. Mimics hacienda taking on extra peones
 # during surplus seasons.
-FARM_LABOUR_SURPLUS_THRESHOLD: float = 0.35   # >35% unemployed triggers surge
+FARM_LABOUR_SURPLUS_THRESHOLD: float = 0.35   # >35% on no payroll triggers surge
 FARM_LABOUR_SURGE_CAP: float         = 1.25   # surge ceiling: 1.25 workers per field (was 2.5 — too aggressive, caused bankrupt farms)
 
 # Farmer starting land range.
@@ -1067,26 +1067,27 @@ CROWN_ENDOWMENT_HIGH:       float = 100.0  # PoE/turn  (officials' salaries, pat
 SITUADO_VIA_TREASURY:       bool = True
 CROWN_ENDOWMENT_SCALES_DOWN: bool = True   # a town smaller than DEMAND_SCALE_POP gets a proportional share
 
-# Subsistence income floor for unemployed poor (Victoria 3–style).
+# Subsistence income floor for the poor who live on their own account, not on a house's
+# payroll (Victoria 3–style). Most of the town does: this is not unemployment (ruling E10).
 # P1 FIX: Instead of giving pure PoE (which inflates demand without supply), idle
 # workers now produce a small quantity of grain and fresh_fish each turn, which is
 # added directly to Town.endowment.  A small residual PoE floor is retained so
 # the poor stratum maintains some monetary purchasing power for market goods.
 #
 # Old behaviour (removed): SUBSISTENCE_INCOME_RATE = 0.30 → 481 PoE/turn at T61
-# New behaviour: each unemployed person produces SUBSISTENCE_GRAIN_RATE grain and
+# New behaviour: each own-account person produces SUBSISTENCE_GRAIN_RATE grain and
 # SUBSISTENCE_FISH_RATE fish (informal gathering / subsistence farming), plus
 # SUBSISTENCE_INCOME_FLOOR PoE (keeps circular flow alive at a low level).
 #
-# With 1,604 unemployed:
+# With 1,604 on their own account:
 #   grain  ≈ 1,604 × 0.004 = 6.4 units/turn  (≈ 19% of bread demand gap)
 #   fish   ≈ 1,604 × 0.003 = 4.8 units/turn  (direct supply)
 #   PoE    ≈ 1,604 × 0.05  = 80 PoE/turn     (vs. 481 before — −83% inflation pressure)
-SUBSISTENCE_INCOME_FLOOR:   float = 0.05  # PoE per unemployed person per turn (residual)
-SUBSISTENCE_GRAIN_RATE:     float = 0.004 # grain units per unemployed person per turn
-SUBSISTENCE_FISH_RATE:      float = 0.003 # fresh_fish units per unemployed person per turn
-SUBSISTENCE_LIVESTOCK_RATE: float = 0.002 # livestock units per unemployed person per turn (husbandry)
-SUBSISTENCE_SUGARCANE_RATE: float = 0.002 # sugar_cane units per unemployed person per turn (small plots)
+SUBSISTENCE_INCOME_FLOOR:   float = 0.05  # PoE per own-account person per turn (residual)
+SUBSISTENCE_GRAIN_RATE:     float = 0.004 # grain units per own-account person per turn
+SUBSISTENCE_FISH_RATE:      float = 0.003 # fresh_fish units per own-account person per turn
+SUBSISTENCE_LIVESTOCK_RATE: float = 0.002 # livestock units per own-account person per turn (husbandry)
+SUBSISTENCE_SUGARCANE_RATE: float = 0.002 # sugar_cane units per own-account person per turn (small plots)
 # Legacy alias kept for any code paths that still reference the old name
 SUBSISTENCE_INCOME_RATE:    float = SUBSISTENCE_INCOME_FLOOR
 

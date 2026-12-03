@@ -896,7 +896,7 @@ def build_html(log: list, agents: list, market, town, governor) -> str:
     _middle_voz = _voz_petition(_middle_worst, "clase media",          _middle_happy_pct)
     _high_voz   = _voz_petition(_high_worst,   "élite mercantil",      _high_happy_pct)
 
-    # Unemployment rate for worker section
+    # Share of the labour pool on no payroll, for the worker section
     _ur_pct_label = f"{_ur:.0%}"
 
     # ── Map tab — contextily PNG → base64 img ─────────────────────────
@@ -1663,7 +1663,7 @@ body {{
           <span style="font-family:Cinzel,serif;font-size:0.78rem;color:{_acolor(_poor_happy_pct)}">{_poor_happy_pct}%</span>
         </div>
         <div style="display:flex;justify-content:space-between;border-bottom:1px solid rgba(158,122,74,0.2);padding-bottom:0.3rem">
-          <span style="font-size:0.73rem;color:var(--ink-light);font-style:italic">Desempleados</span>
+          <span style="font-size:0.73rem;color:var(--ink-light);font-style:italic">Por cuenta propia</span>
           <span style="font-family:Cinzel,serif;font-size:0.78rem;color:var(--red-seal)">{_pool_f} personas ({_ur_pct_label})</span>
         </div>
         <div style="display:flex;justify-content:space-between">

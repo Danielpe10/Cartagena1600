@@ -18,6 +18,7 @@
 | Know what groundwork comes before the next systems (gate, saved state, system registry) | `FOUNDATION_PLAN.md` |
 | Know which review agent to call (QA, versions, bridge, tracer, librarian, definitions, security) | `CREW.md`; their notes are in `docs/reviews/`; their rules in `crew/GUIDE.md` |
 | Know what Daniel has ruled and what is still open | `DECISIONS.md` (an index; each line names its source document) |
+| Know what a worker, a unit of a good and a turn stand for | `UNITS_AND_TIME.md` (proposed 2026-12-03, waiting for Daniel's ruling; the evidence is in three notes in `reviews/`) |
 
 ## What each document is
 

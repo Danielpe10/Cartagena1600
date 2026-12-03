@@ -588,7 +588,7 @@ def build_governor_context(tl: dict, city: dict) -> Dict[str, Any]:
         "treasury": "royal treasury " + city["treasury"],
         "flow": "sales tax at {}; guards {:.0f}, patrols {:.0f}, sanitation {:.0f} PoE this turn".format(
             city["tax"], _num(gov, "guards_spend"), _num(gov, "patrols_spend"), _num(gov, "sanitation_spend")),
-        "workers": "{:,} idle workers in a city of {:,}".format(city["idle_workers"], city["population"]),
+        "workers": "{:,} people on their own account, free to hire, in a city of {:,}".format(city["idle_workers"], city["population"]),
         "inventory": "n/a",
         "sold": "n/a",
         "prices": city["movers"][:3],
@@ -814,7 +814,7 @@ def build_unified_prompt(city: dict, speakers: List[dict], memory: Dict[str, deq
     lines.append("=" * 80)
     lines.append("City:             {} of {:,} souls".format(city["tier"], city["population"]))
     lines.append("Mood of the city: {}".format(city["happiness"]))
-    lines.append("Idle workers:     {:,}".format(city["idle_workers"]))
+    lines.append("Free to hire:     {:,} (living on their own account, on no house's payroll)".format(city["idle_workers"]))
     lines.append("Crown:            sales tax {}, treasury {}".format(city["tax"], city["treasury"]))
     lines.append("Trading houses:   {} active, {} bankrupt".format(
         city["houses"] - city["bankrupt_houses"], city["bankrupt_houses"]))

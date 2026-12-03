@@ -1811,7 +1811,7 @@ function updateMarket(tl) {{
     }}
   }});
 
-  // ── Subsistence production (unemployed informal economy) ─────────────
+  // ── Subsistence production (people on their own account) ─────────────
   // Added to town.endowment each turn, consumed via endowment backstop.
   // Not visible in trade records → add to "Producido" column explicitly.
   const subsistence = town.subsistence_produced || {{}};
@@ -3093,7 +3093,7 @@ function drawPixelCity(tl) {{
 
   // ── Walking people sprites (pixel-art characters) ─────────────────
   const employed   = (town.labour_pool||0) - (town.available_workers||0);
-  const unemployed = town.available_workers || 0;
+  const ownAccount = town.available_workers || 0;
   const baseStreetY = groundY + S*9;  // top of street zone
 
   // Draws a tiny pixel-art person at (px, py=feet level)
@@ -3147,8 +3147,8 @@ function drawPixelCity(tl) {{
     drawPerson(spx, spy, COATS[pi%COATS.length], '#5d4037', 'walk');
   }}
 
-  // Desempleados — idle / loitering
-  const nIdle = Math.min(8, Math.round(unemployed / Math.max(1,(town.labour_pool||1)) * 12));
+  // Por cuenta propia: people in the street, on no payroll
+  const nIdle = Math.min(8, Math.round(ownAccount / Math.max(1,(town.labour_pool||1)) * 12));
   for (let pi = 0; pi < nIdle; pi++) {{
     const spx = ((pi * 113 + turn * 2) % (W - S*12)) + S*6;
     const spy = baseStreetY + S*3 + (pi%2)*S*2;
@@ -3347,7 +3347,7 @@ function updateFacciones(tl) {{
 
   const poorHap  = Math.round((sh.poor||0.5)*100);
   const trabRows = `<div class="fac-row"><span>Felicidad (pobres)</span><span style="color:${{aC(poorHap)}};font-family:Cinzel,serif">${{poorHap}}%</span></div>
-    <div class="fac-row"><span>Desempleados</span><span style="color:#c0392b;font-family:Cinzel,serif">${{avail.toLocaleString()}} (${{(ur*100).toFixed(0)}}%)</span></div>
+    <div class="fac-row"><span>Por cuenta propia</span><span style="color:#c0392b;font-family:Cinzel,serif">${{avail.toLocaleString()}} (${{(ur*100).toFixed(0)}}%)</span></div>
     <div class="fac-row"><span>Empleados</span><span style="font-family:Cinzel,serif">${{emp.toLocaleString()}}</span></div>`;
   const trabDiag = `Desempleo estructural ${{(ur*100).toFixed(0)}}%. ${{avail.toLocaleString()}} personas sin acceso al mercado formal. Sin obras públicas ni nuevos cultivos la tensión escalará.`;
 

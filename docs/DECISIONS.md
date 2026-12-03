@@ -22,6 +22,7 @@ One line per ruling, with its date and the place it was recorded. **The source d
 | E7 | 2026-12-02 | Demand option B: buyers judge each offer (`DEMAND_AT_OFFER_PRICE = True`); luxuries elastic | `AGENT_SYSTEM_DESIGN.md` §24 | Built |
 | E8 | 2026-12-02 | The Crown's situado goes through the Governor's treasury (`SITUADO_VIA_TREASURY = True`) | `AGENT_SYSTEM_DESIGN.md` §26 | Built |
 | E9 | 2026-12-03 | Unexplained money: the rule is under 1.0 piece of eight per turn, not exactly 0. The tests' `< 1.0` is right | Daniel, 2026-12-03, in session | Built: the tests of `flows.unexplained` assert `< 1.0` a turn, except one in `tests/test_sim.py` (the era test) that still allows up to 10. Two rounding sites still move a few hundredths (Bruno's note of 2026-12-03); they are inside the rule, and their causes are named there |
+| E10 | 2026-12-03 | Wage work is one layer of the town. People on no house's payroll live on their own account (own work, household labour, day work); they are not "unemployed", and full employment is not an aim of the game. A legacy of the Governor game | Daniel, 2026-12-03, in session | Words built: comments, the agents' briefing and both pages say "on their own account" / "por cuenta propia". Not built: the workers' calm gauge and its warning text are still computed from that share; the farm surge rule (`FARM_LABOUR_SURPLUS_THRESHOLD`) still reacts to it |
 
 ### Agents
 | # | Date | Ruling | Source | Carried out (per the source) |
@@ -114,6 +115,8 @@ Note on A10. This register first listed "A10: one order per decision, tried and 
 | O24 | `crew/ACKNOWLEDGED.md` is proposed, line by line: it counts once Daniel has read it | `crew/ACKNOWLEDGED.md` |
 
 ## Still open: two questions that rulings pull on
+
+**Units and time.** A proposal with the evidence is in `docs/UNITS_AND_TIME.md` (2026-12-03): a worker is one waged person, a unit of grain is a fanega, and a turn is a week of market and a season of calendar. It waits for Daniel's ruling; the turn-length question below is the same question.
 
 1. **How long is a turn? (E4 against P9.)** On 2026-12-01 a turn was left undefined and no new code was to assume a length. On 2026-12-02 "a year is 4 turns" was decided for families. The approved proposal said one constant, `TURNS_PER_YEAR`, "read only by the people module. The economy stays time-agnostic" (`AGENTS_AND_WORLD.md` §10). Danilo's check of 2026-12-03 found four lengths in the code at once:
    - a season: `config.TURNS_PER_YEAR` = 4 ("a turn is a season"), read by the people module, the engine, the residencia and the Cabildo's term;

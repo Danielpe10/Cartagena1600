@@ -1,0 +1,64 @@
+# Units and time: what a worker, a unit and a turn stand for
+
+**Status:** proposed 2026-12-03, for Daniel's ruling. Nothing in the code has been changed to follow it · **Owner:** Daniel · **Evidence:** `docs/reviews/2026-12-03_c16-definitions_time-inventory.md` (every clock in the code), `docs/reviews/2026-12-03_c16-bridge_a-year-measured.md` (a year of the city, measured), `docs/reviews/2026-12-03_sources_benchmarks-read.md` (figures read in the documents, with page and quote).
+
+## The finding in one paragraph
+
+The physical economy already agrees with itself and with the sources, **if a turn is about a week**: a unit of grain is a fanega, a worker is one waged person, a piece of eight is a piece of eight, and the market is the paid layer of the town, about one person in seven. What does not fit a week is the slow layer: the people module, the offices and credit, which count 4 turns to a year. So the code holds two clocks, and each is right for its own layer. The cheapest honest rule is to say so.
+
+## The anchors, and how the game sits against them
+
+| Anchor | Read in the sources | In the game today | Verdict |
+|---|---|---|---|
+| Price of grain | Maize at Cartagena, 1587-90: 10 to 20 reales a fanega, so 1.25 to 2.5 pieces of eight | 1.28 a unit | **A unit of grain is a fanega** (81 to 90 pounds) |
+| A day's hire | 4 reales at Cartagena in 1610 (enslaved hands, paid to the owner); 1 real inland (Bogotá 1635, Mexico City 1600) | 1.69 a turn = 13.5 reales | **A week's pay** at about 2.25 reales a day over six days, between the inland and the port rate. As a season's pay it would be 0.15 reales a day |
+| A person's food | A 1607 ration: a fanega of maize among 62 daily rations, so 5.9 fanegas a year, 0.11 a week | The market sells 0.017 units a head a turn | As a week, the market feeds about 15% of the town. As a season, about 1% |
+| Who is paid | 4 persons to a householder | 282 waged hands | 282 hands keep about 1,100 people: the same 13 to 15% of the town the food market feeds |
+| Voyages | Cartagena to Havana about two weeks | Portobelo 2 turns, Havana 4 | Weeks, roughly. As seasons: six months and a year |
+| Crown money | The galleys' situado alone: 55,147 pieces of eight a year, 1580-1608 | 600 a turn | As weeks, 31,200 a year: the right size. As seasons, 2,400 |
+| Interest | Censo 7.14% a year by law until 1608, 5% after | 2% a turn | **A season**: 8.2% a year. As a week, 180% |
+| Offices | Alcaldes elected each 1 January for a year | Cabildo term 4 turns | **A season** |
+| Families | A year of age each year | A year of age every 4 turns | **A season** |
+| Town growth | 300 householders in 1579, about 1,500 in the early 1600s | 0.47% a turn | **A season**: 1.9% a year. As a week, 28% |
+
+Not found in any document read, so not anchored: a free labourer's wage at Cartagena in 1600, maize yield per hand, a weaver's output, the sailing time to Portobelo, the garrison's cost in 1600.
+
+## The proposal
+
+**1. Men.** One worker is one waged person. The houses' payroll is one layer of the town, about a seventh of it. Everyone else lives on their own account: own work, household labour, day work, bondage, the Crown's pay. Full employment is not an aim of the game (ruling E10). Enslaved labour and the garrison are not modelled yet (S5); until they are, they sit inside "own account".
+
+**2. Goods.** A unit of grain is a fanega. Each other staple gets its unit stated from its price and recipe against grain, in one table in `config.py`: flour, bread, fish, meat, cloth, clothing. Bread at 15 pieces of eight a unit cannot be a loaf (a 1.5 pound cassava loaf cost half a real): it is closer to a load of 360 pounds. To be worked out good by good, with no price moved.
+
+**3. Money.** A piece of eight is a piece of eight: 8 reales.
+
+**4. Time: two clocks, declared.** *A turn shows one week of the market and moves the calendar one season.*
+- **Flows are a week's worth:** wages, yields, sales, spoilage, voyages, the situado, taxes collected.
+- **The calendar is a season's worth:** ages, births and deaths, terms of office, the residencia, interest, the town's growth.
+- A game year is therefore four market weeks. Per-year totals of flows are compressed 13 times on purpose, and are never compared with a source. Per-turn flows are compared with a week; calendar rates with a season.
+
+This is what the code already does. The alternatives move far more:
+- **A week everywhere** (52 turns a year): the economy stays, but a 400-turn game is under eight years, so marriages, heirs and successions all but leave the game.
+- **A season everywhere:** the calendar stays, but every wage, yield, voyage and spoilage rate is wrong by about 13 times and must be re-tuned against sources we mostly do not have.
+
+## What still has to be fixed under the two-clock rule
+
+These are the places where the two clocks touch, or where the code contradicts itself at any turn length. Each is its own small change with its own golden update.
+
+| # | Where the clocks meet | Today | To decide |
+|---|---|---|---|
+| 1 | Debt against income | Interest is a season's on the principal, paid from a week's income | Is a loan 13 times heavier than meant? No loan was made in 44 turns of `cartagena_1600` |
+| 2 | The Governor's chest | He saves until he holds 8 turns of tax; the residencia calls 3 turns of spending idle. 36 of 48 turns in austerity | One rule for both |
+| 3 | Agents' cash words | "Emergency" under 6 turns of costs, "comfortable" at 40, beside "a year is 4 turns" | Say turns only, or restate |
+| 4 | Voyage tables | Havana is 4 turns one way for merchants, 4 turns there and back for the player | One table |
+| 5 | Calendar events | Holy Week about once in six years; the "annual" fleet once in four. Sourced: a fleet two years in three | Schedule by the year |
+| 6 | Words | `weekly_yield`, `monthly_rent`, `monthly_revenue`, "annual" situado paid each turn, "2%/turn ≈ 100%/yr" | Rename to "per turn"; fix the comment |
+| 7 | Sales tax | The Governor averages 6 to 7%; the town was charged 2% | A balance choice, noted |
+| 8 | Rent | Computed, shown, never charged | Charge it or drop it |
+| 9 | Town and families | The town grows by a rule; the 39 families have births and deaths | One demography or two, stated |
+
+## Rulings asked of Daniel
+
+1. One worker is one waged person, and the market is the paid layer of the town. Yes?
+2. A unit of grain is a fanega, and the other staples are stated against it. Yes?
+3. Two clocks, declared: a turn is a week of market and a season of calendar. Or a week everywhere, or a season everywhere?
+4. Which of the nine rows above to take first.

@@ -234,7 +234,7 @@ class Town:
 
         Income sources:
           Poor   ← wages_paid + CROWN_ENDOWMENT_POOR
-                   + unemployed × SUBSISTENCE_INCOME_RATE  (informal labour floor)
+                   + own_account × SUBSISTENCE_INCOME_RATE  (people living by their own work)
           Middle ← military_spend × MILITARY_PAY_MIDDLE_FRAC
                    + CROWN_ENDOWMENT_MIDDLE
           High   ← agent_profits × AGENT_PROFIT_HIGH_FRAC
@@ -247,15 +247,17 @@ class Town:
         if employed is None:
             employed = wages_paid / max(config.WORKER_UPKEEP, 0.01)
         employable  = int(self.population * config.LABOUR_FRACTION)
-        unemployed  = max(0.0, float(employable) - employed)
+        # Not on any house's payroll. In 1600 that is most of the town, not a failure:
+        # own-account work, household labour, day work at the docks (ruling E10).
+        own_account = max(0.0, float(employable) - employed)
 
         # Subsistence: minimal PoE floor (reduces inflation) + supply-side goods
-        # Unemployed produce basic food and raw goods via informal labour.
-        subsistence_poe  = unemployed * config.SUBSISTENCE_INCOME_FLOOR
-        grain_produced   = unemployed * config.SUBSISTENCE_GRAIN_RATE
-        fish_produced    = unemployed * config.SUBSISTENCE_FISH_RATE
-        livestock_prod   = unemployed * config.SUBSISTENCE_LIVESTOCK_RATE
-        sugarcane_prod   = unemployed * config.SUBSISTENCE_SUGARCANE_RATE
+        # They produce basic food and raw goods for themselves and for sale.
+        subsistence_poe  = own_account * config.SUBSISTENCE_INCOME_FLOOR
+        grain_produced   = own_account * config.SUBSISTENCE_GRAIN_RATE
+        fish_produced    = own_account * config.SUBSISTENCE_FISH_RATE
+        livestock_prod   = own_account * config.SUBSISTENCE_LIVESTOCK_RATE
+        sugarcane_prod   = own_account * config.SUBSISTENCE_SUGARCANE_RATE
         self.endowment["grain"]      = (
             self.endowment.get("grain", 0.0) + grain_produced
         )
