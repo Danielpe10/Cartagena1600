@@ -13,13 +13,13 @@ The picture becomes a gauge of the game: a house that prospers rebuilds in stone
 
 | Point | What I recall | What it means for the picture |
 |---|---|---|
-| The raid | Drake took the city in February 1586, held it about two months, burned part of it to force a ransom (about 107,000 ducats is the figure usually given) | Burned districts, not a flattened city. Most houses scorched or standing |
+| The raid | Drake took the city on 9-11 February 1586 and held it until March or April (sources differ); ransom about 107,000-110,000 ducats; much of the city plundered and destroyed. How many houses burned is not confirmed | Burned districts, not a flattened city. Most houses scorched or standing |
 | What burned | Most houses were timber and thatch (bohíos); a few were stone and tile. Fire took the thatch first | Thatched houses mostly gone; stone houses scorched shells |
-| The cathedral | Under construction (begun about 1577) and damaged in the raid | Cathedral as a damaged building site, not the finished one |
-| **The wall** | **There was no stone wall in 1586.** The fortification was planned after the raid (Antonelli) and built over the following decades; our own plan's `period_note` says the wall was "still going up" in 1600 | **Not "walls in disrepair" but "walls not yet built":** trench and stakes, then foundations, then the wall rising over Acts I to IV. That is the hundred-year public work in `GAME_CONCEPT.md` §6, made visible |
+| The cathedral | Under construction (begun about 1577). Damage in the raid is often told but **not confirmed**; Drake is said to have lodged in one of its chapels | Cathedral as a damaged building site, not the finished one |
+| **The wall** | **No town wall in 1586** (checked 2026-12-03). The defence was field works: a trench line across the La Caleta neck (the Bocagrande strip) made with sand-filled wine casks, two galleys in the bay firing in support, and **El Boquerón**, a small stone fort of eight guns on the channel. The English stormed the seaward end of the trench; one galley was set alight and beached under El Boquerón; the fort's men slipped away. The stone wall came decades later (Antonelli's design after the raid) | Turn 1 shows the broken field works and the battered fort, and the new wall's trace. The stone wall rises over Acts I-IV: the hundred-year public work of `GAME_CONCEPT.md` §6 |
 | After the raid | The Crown pushed rebuilding in stone and tile | Rebuilt houses come back as the current (stone, tile) art: the approved sprites are the "after" picture |
 
-Decision 1 below is whether to follow this for the wall, or show a ruined wall anyway.
+Decision 1 below: the ruins of 1586 are the field works and El Boquerón, not a town wall.
 
 ## 3. The stages
 
@@ -91,6 +91,6 @@ All of it is data in the map's world file (`ashes` block: burn seeds, stage thre
 ## 8. Decisions for Daniel
 
 1. **The wall:** show it as *not yet built* and rising over the century (historical, and it makes the walls a visible project), or as a *ruined* wall from the start?
-2. **How burned is turn 1?** Recommended: about a third of the town core burned (shells and lots), most of the rest scorched or neglected, the edges standing.
+2. **How burned is turn 1?** **Decided (Daniel, 2026-12-03):** about a third of the town core as shells and lots, the rest scorched or neglected, the edges standing.
 3. **Shell art:** one `ruinas-1` test sheet from a written spec on the clean reference (150 credits, recommended), or an img2img test from one standing sprite?
 4. **Does the picture follow the houses' fortunes** (a ruined house stays a ruin on screen), or is it scenery that rebuilds on its own? Recommended: it follows the houses.
