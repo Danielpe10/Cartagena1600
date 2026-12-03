@@ -1820,6 +1820,110 @@
       ],
       "sheet": "characters-luna-1",
       "kind": "people"
+    },
+    "maria_mulata": {
+      "image": "characters/maria_mulata.png",
+      "w": 16,
+      "h": 40,
+      "scale": 2,
+      "anchor_x": 8,
+      "footprint": [
+        1,
+        1
+      ],
+      "sheet": "characters-maria-1",
+      "kind": "people"
+    },
+    "maria_mulata_back": {
+      "image": "characters/maria_mulata_back.png",
+      "w": 17,
+      "h": 41,
+      "scale": 2,
+      "anchor_x": 8,
+      "footprint": [
+        1,
+        1
+      ],
+      "sheet": "characters-maria-1",
+      "kind": "people"
+    },
+    "cantero": {
+      "image": "characters/cantero.png",
+      "w": 18,
+      "h": 40,
+      "scale": 2,
+      "anchor_x": 9,
+      "footprint": [
+        1,
+        1
+      ],
+      "sheet": "characters-maria-1",
+      "kind": "people"
+    },
+    "cantero_back": {
+      "image": "characters/cantero_back.png",
+      "w": 19,
+      "h": 40,
+      "scale": 2,
+      "anchor_x": 10,
+      "footprint": [
+        1,
+        1
+      ],
+      "sheet": "characters-maria-1",
+      "kind": "people"
+    },
+    "boca_puente_obra": {
+      "image": "buildings/boca_puente_obra.png",
+      "w": 192,
+      "h": 174,
+      "scale": 2,
+      "anchor_x": 128,
+      "footprint": [
+        4,
+        2
+      ],
+      "sheet": "mercaderes-1",
+      "kind": "buildings"
+    },
+    "piedras_obra": {
+      "image": "buildings/piedras_obra.png",
+      "w": 96,
+      "h": 66,
+      "scale": 2,
+      "anchor_x": 64,
+      "footprint": [
+        2,
+        1
+      ],
+      "sheet": "mercaderes-1",
+      "kind": "buildings"
+    },
+    "cabria": {
+      "image": "buildings/cabria.png",
+      "w": 64,
+      "h": 110,
+      "scale": 2,
+      "anchor_x": 32,
+      "footprint": [
+        1,
+        1
+      ],
+      "sheet": "mercaderes-1",
+      "kind": "buildings"
+    },
+    "puesto_maria": {
+      "image": "buildings/puesto_maria.png",
+      "w": 96,
+      "h": 106,
+      "scale": 2,
+      "anchor_x": 64,
+      "footprint": [
+        2,
+        1
+      ],
+      "sheet": "mercaderes-1",
+      "kind": "buildings"
     }
   }
 }
