@@ -1,0 +1,151 @@
+# Cartagena 1586-1697 — the game: concept, and the human seat
+
+**Status:** concept agreed in outline with Daniel, 2026-12-03; nothing here is built · **Owner:** Daniel · **Last updated:** 2026-12-03
+**Reads with:** `AGENTS_AND_WORLD.md` (what exists), `FOUNDATION_PLAN.md` (the groundwork), `SOCIETY_FAITH_INQUISITION.md` (S0-S5), `TOKEN_ECONOMY.md` (cost).
+
+**Why this document.** By December 2026 the project had a deep economy, a wide set of verbs for agents, and a stream to watch. It had no game for a person: no goal, no loss, no end, and a human player who could reach about 14 logistics actions while the agents had about 40 verbs. This document says what the game is, and sizes the first piece of it: a seat a human can sit in.
+
+---
+
+## 1. The product
+
+- **The product is a multiplayer world**: one city, many houses, some held by people and the rest by agents.
+- **The agent town and its telenovela are the showcase** built on top: the stream, the chronicle, the gazette.
+- **The human seat is its own workstream**, beside the simulation and the art. It does not wait for the Holy Office work and that work does not wait for it.
+
+## 2. The frame: between two sacks
+
+| | |
+|---|---|
+| Start | 1586, after the English raid and the ransom. The city is burned in part, and its houses are poor and owed money |
+| End | 1697, the French sack. Everyone knows it is coming |
+| Length | 111 years. At 4 turns a year (`config.TURNS_PER_YEAR`), 444 turns |
+| A season | One real month for the whole century: one turn about every 97 minutes |
+| A generation | A head of house rules about a real week; a season sees four or five heads |
+
+**The known ending shapes the whole century.** Silver in a warehouse is looted in the sack. Land, a title, a chapel, a seat, a son placed in Seville survive it. The question each turn is what to turn money into before the sails appear.
+
+**The ending is not fixed.** What the city built and paid for decides whether 1697 is a repulse, a ransom or a sack.
+
+## 3. The seat
+
+- A player **heads a family house**: one of the city's houses, with its head, heirs, books and record with other houses.
+- The player has the **same orders, letters and gates as an agent**: up to three orders and two letters a turn. The limit is the game's action budget.
+- A player visits about twice a day. Between visits a **steward** runs the house: the agent brain, following the plan and creed the player wrote.
+- A player whose house falls **returns as the nephew from Castile** (the succession code already has him), with the old name's grievances and nothing else. Late joiners arrive the same way, with the fleet.
+
+## 4. Four acts, each opening one system
+
+| Act | Years | Turns | What arrives |
+|---|---|---|---|
+| I. Ashes | 1586-1610 | 1-96 | Ransom debts, rebuilding, contracts for the walls, the Cabildo, guilds, marriage |
+| II. The Holy Office | 1610-1640 | 97-216 | The tribunal opens; denunciation as a weapon; lineage; the Portuguese trade at its height |
+| III. The rupture | 1640-1670 | 217-336 | Portugal breaks away and its houses are hunted; plague; Jamaica falls; contraband |
+| IV. The reckoning | 1670-1697 | 337-444 | Buccaneers on the coast; the palenque wins recognition; the sack |
+
+Systems arrive on the calendar, so a player learns one at a time and the simulation work has an order.
+
+## 5. How a house is remembered
+
+No single ranking. At the end each ledger has its laurel, and one more goes to the house that holds all four in balance.
+
+| Ledger | What it counts |
+|---|---|
+| **Caudal** (wealth) | What survives the sack, not what was held before it |
+| **Mando** (power) | Seats, offices, the Governor's favour, a title bought from the Crown |
+| **Honra** (honour) | Marriages, chapels, a clean name, grievances avenged |
+| **Sombra** (cunning) | Debts owned, secrets held, houses ruined without it being traced |
+
+**The palenque has a laurel of its own**, outside the four: whether it stands, recognised, at the end of the century.
+
+**Grievances are inherited.** A broken guild floor, a false denunciation, a refused marriage is a record in the pair ledger that the heirs keep. Avenging it pays Honra, so feuds outlive the people who began them.
+
+**The chronicle is the prize.** Each real morning the city publishes its gazette. At the end every house has its page in the century's history.
+
+## 6. The pressure: walls, fleets and sails
+
+From memory, to be checked by the historian role before any of it is shown as history: between 1586 and 1697 the city itself was not taken, but the sea round it, its neighbours and the fleets were hit throughout the century.
+
+- **The walls are a hundred-year public work.** Houses sell stone, lime, food and labour to it: defence contracts are a road to wealth.
+- **Everyone wants walls and nobody wants to pay.** The tax for them is a Cabildo vote; the Governor is audited on the result (the residencia's defence counts).
+- **Sails sighted is a scare more often than a raid.** Rumour, hoarding, flight to the haciendas: the first real use for intel.
+- **The sea is where money is lost**: ships and the fleet season, not the plaza.
+
+## 7. Decisions taken (Daniel, 2026-12-03)
+
+| # | Decision |
+|---|---|
+| 1 | The product is the multiplayer world; the agent town and telenovela are the showcase |
+| 2 | The human seat is an independent workstream |
+| 3 | A human player may set the upkeep of the people the house holds, as agents will (S5, decision 6b). The line "people, never inventory" stands for humans as for agents |
+| 4 | The tribunal arrives on its real date, 1610 (the opening of Act II). **This replaces decision 1 in `SOCIETY_FAITH_INQUISITION.md` §8** ("from turn 1"), which was taken for a 1600 start |
+| 5 | The palenque has a laurel of its own |
+| 6 | One real month is the whole 111 years |
+
+---
+
+## 8. The human seat: what the code says
+
+Read on `main` at `e3de382`. The seat is smaller than it looks, because the seam already exists.
+
+| Finding | Where | What it means |
+|---|---|---|
+| The brain reaches a simulation through five functions that take a house **name** and need no model: what may be ordered now, the options table, the decision schema, preview, commit orders, send letters | `agent_actions.wire` | A person's desk is a second client of the same seam. The gates need no change |
+| A house in `PERSISTENT_HOUSES` keeps its orders past 3 turns, and the rules stop answering guild proposals, offers, marriages and loans for it | `agent_actions.py` (lines 549, 851, 1810, 1984, 2332, 2593) | That set already means "this seat is held by a mind". A person takes a seat by being put in it |
+| `is_player` is tested in six places and set nowhere | `agent_actions.py` | Dead checks. The old `PlayerCasa` path never reached the verbs, and the seat does not need it |
+| The facts a house reads (trend, record, rivals, guild, letters, household, politics) are written by code, with no model | `Cerebro._brief_cast`, `HouseMemory.tabs` | The briefing can be shown to a person as it is |
+| A decision is one pass: brief, ask the model, preview, repair once, commit | `Cerebro._process`, `_ask`, `_typed_orders`, `_take` | **The one real change in the brain**: split the pass into "brief" and "take", so an answer can come later and from a person |
+| One provider for the whole brain | `Cerebro.provider` | Needs one per seat: person, model or rules |
+| Plan, lessons and creed are tabs the agent writes | `HouseMemory` | The player writes them, and they are the steward's instructions |
+| A world can be saved and loaded, but not the brain or its memory | `worldstate.py` | A season that survives a restart needs the brain's memory saved with the world |
+| `_overrides` and `PERSISTENT_HOUSES` are module state | `agent_actions.py` | One world per process. Enough for one city with many seats |
+| `play_server.py` builds no brain; `spectate.py` builds one without `wire` | | The seat gets a new small host, modelled on the loop in `tools/agent_trial.py`. `play_server.py` is left alone |
+
+**Not checked:** how long one turn takes with a full cast; whether the economy stays healthy past 100 turns (the health runs are 60-100 turns; a century is 444); how the briefing reads to a person (it is about 5,000 tokens of English tables written for a model).
+
+## 9. The human seat: steps
+
+| Step | What | Size | Done when |
+|---|---|---|---|
+| **H1** | **The desk, in the console.** A host like `agent_trial.py`: one named house is the person's. Each turn it prints the briefing and the options, takes orders and letters as the same JSON object or a short form, shows the preview's warnings, commits | Small | A person can play 20 turns of Casa Aguirre and form a guild by letter |
+| **H2** | **Brief and take, apart.** The brain's pass split in two; a seat is person, model or rules; a decision can be held until answered | Small-medium | The same test passes for a model seat as before the split; a person's answer goes through `_take` |
+| **H3** | **The steward.** When the person has not answered by the turn's close, the model answers with the person's plan and creed in its briefing; with no model, the rules do | Small | A seat left alone for 10 turns is not ruined, and its record says which orders were the steward's |
+| **H4** | **Goal, loss, end.** The four ledgers computed from the record; a house can fall; the run ends on a turn and writes each house's page | Medium | A run ends with a result a person can read |
+| **H5** | **The desk as a page.** A new file in `static/`, served by the seat's host: letters to answer, the three orders, the options as the steward's advice, the chronicle | Medium | A person who has not read the code can play a turn |
+| **H6** | **The clock and many seats.** A turn every N minutes; a lock round the turn; a name and a key per seat; the brain's memory saved with the world | Medium-large | Two people and the agents share a city for a day and a restart loses nothing |
+
+H1-H4 are the single-player test. H5-H6 make it the multiplayer world.
+
+**H1, first cut, 2026-12-03:** `tools/seat_desk.py`. Run for five scripted turns as Casa Aguirre (seed 1700): an empty answer holds, a price cut goes through, a hire into a workshop without input is refused by the same gate an agent meets, a bad line is taken as no change. It writes the decisions to `logs/`. Not yet tried: a letter, a guild, a full 20 turns by a person. The briefing is about 170 lines a turn, written for a model: readable, but too long for a person, which is what H5 is for. It calls the brain's `_select_speakers`, `_brief_cast` and `_take` directly; H2 replaces that with a proper split.
+
+## 10. The first test: Act I alone
+
+- **Scenario:** 1586 to 1610, 96 turns, one person against model-driven and rule-driven houses, played at the person's own speed.
+- **Start:** every house poor and in debt for the ransom (the debt book exists: `politics.DebtBook`).
+- **End:** the tribunal arrives and the ledgers are read.
+- **Needs:** H1-H4, and a scenario start for 1586. It needs none of S2-S5.
+- **The question it answers:** is one generation worth an evening? If it is, the century is worth building.
+
+## 11. What this asks of the foundation plan
+
+`FOUNDATION_PLAN.md` is being worked on and is not edited here. Three requests to it:
+
+1. **A system declares its player's surface**, beside its phases, verbs, state, briefing tab and log keys (step 2, the registry). Without it every later system is reachable by agents only.
+2. **A sentence in the definition of done** (step 4): "the player must choose between X and Y, and both cost something." A system for which it cannot be written is chronicle colour, not a system.
+3. **A playtest in the loop** (step 4): someone plays the seat before a system counts as done.
+
+Step 1's save is tied to the code that wrote it. A month-long season will see code changes, so the format that outlives them (promised with step 2) is on the season's critical path.
+
+## 12. Cost
+
+From the score sheets: three agents over 30 turns cost 0.53 USD, about 0.006 USD per agent-turn. Forty model seats over 444 turns is then about 105 USD a season at today's rate, before a wake gate. 94% of paid decisions were HOLD (`TOKEN_ECONOMY.md`), so T2 should remove most of it.
+
+The rule to build for: **calls follow events, not turns or houses.** A steward that has nothing to answer costs nothing.
+
+## 13. Open
+
+- The history in §4 and §6 is from memory and unchecked.
+- S5 was ruled for agents and a stream. With a person in the seat, read its guardrails again: what the desk shows and how the chronicle tells it.
+- Decision 9 in `SOCIETY_FAITH_INQUISITION.md` (the 1636 wave and the 1640 break as events or as a second scenario) is settled by the frame: they fall in Acts II and III of every season.
+- Era tags in `resources.py` are 1600 / 1650 / 1780. A 1586 start needs a tag or a rule for what exists before 1600.
+- Whether a turn every 97 minutes is the right beat, or the clock should rest at night.
