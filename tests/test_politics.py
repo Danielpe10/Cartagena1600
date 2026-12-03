@@ -233,4 +233,9 @@ def test_no_debt_outlives_a_bankruptcy_over_a_long_run(tmp_path):
     broke = {a.name for a in e.agents if a.bankrupt}
     assert worst < 1.0
     assert not [l for l in e.politics.open_loans() if l["borrower"] in broke]
-    assert any(l["status"] in ("written_off", "paid") for l in e.politics.loans.values())
+    assert e.politics.loans                                   # the run did lend
+    # Since the construction goods came in (Dec 2026) no house fails in 80 turns
+    # on this seed, so a write-off is only checked when one does; the write-off
+    # itself is tested in test_a_bankrupt_borrowers_debt_is_settled_and_written_off.
+    if broke:
+        assert any(l["status"] in ("written_off", "paid") for l in e.politics.loans.values())

@@ -185,11 +185,11 @@ PRICE_NUDGE_FOOD_GOODS: frozenset = frozenset({
 # WHOLESALE_GOODS: raw + intermediate goods traded between businesses (Mercado Mayor)
 WHOLESALE_GOODS: frozenset = frozenset({
     # Raw materials
-    'raw_cotton', 'grain', 'timber_log', 'clay', 'livestock',
+    'raw_cotton', 'grain', 'timber_log', 'clay', 'piedra', 'livestock',
     'tobacco_leaf', 'cacao_beans', 'sugar_cane', 'fresh_fish',
     'raw_indigo', 'quinine_bark', 'iron_ore', 'gold_dust',
     # Intermediates
-    'cloth', 'flour', 'cut_timber', 'fired_brick', 'molasses',
+    'cloth', 'flour', 'cut_timber', 'fired_brick', 'cal', 'teja', 'molasses',
     'cured_meat', 'salted_fish', 'cured_tobacco', 'cacao_paste',
     'dried_quina', 'gold_bar', 'iron_ingots', 'indigo_cake',
     'tools', 'paper_bundle',
@@ -205,6 +205,7 @@ RETAIL_GOODS: frozenset = frozenset({
 # DUAL_GOODS: appear in BOTH markets — households buy these directly
 DUAL_GOODS: frozenset = frozenset({
     'grain', 'flour', 'fresh_fish', 'salted_fish', 'cut_timber', 'fired_brick',
+    'cal', 'teja',
 })
 
 # Wholesale alcabala discount (B2B trades taxed at half the normal consumer rate)
@@ -252,6 +253,9 @@ TOWN_TIMBER_LOG_REGEN:      int   = 8     # riverside forests replenish quickly
 TOWN_CUT_TIMBER_REGEN:      int   = 2     # small sawn-lumber buffer (aserradero backstop)
 TOWN_CLAY_REGEN:            int   = 10    # abundant Magdalena floodplain clay
 TOWN_FIRED_BRICK_REGEN:     int   = 2     # small kiln-brick buffer (horno backstop)
+TOWN_PIEDRA_REGEN:          int   = 4     # coral stone landed from the islands (cantera backstop)
+TOWN_CAL_REGEN:             int   = 2     # small lime buffer (calera backstop)
+TOWN_TEJA_REGEN:            int   = 2     # small roof-tile buffer (tejar backstop)
 TOWN_ENDOWMENT_CAP_TURNS:   int   = 6
 TOWN_ENDOWMENT_START_TURNS: int   = 2
 DEMAND_SCALE_POP:           int   = 8_000

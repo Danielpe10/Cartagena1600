@@ -76,6 +76,10 @@ class Town:
             "cut_timber":    config.TOWN_CUT_TIMBER_REGEN    * config.TOWN_ENDOWMENT_START_TURNS,
             "clay":          config.TOWN_CLAY_REGEN          * config.TOWN_ENDOWMENT_START_TURNS,
             "fired_brick":   config.TOWN_FIRED_BRICK_REGEN   * config.TOWN_ENDOWMENT_START_TURNS,
+            # ── Stone, lime and tile ──────────────────────────────────────────
+            "piedra":        config.TOWN_PIEDRA_REGEN        * config.TOWN_ENDOWMENT_START_TURNS,
+            "cal":           config.TOWN_CAL_REGEN           * config.TOWN_ENDOWMENT_START_TURNS,
+            "teja":          config.TOWN_TEJA_REGEN          * config.TOWN_ENDOWMENT_START_TURNS,
         }
 
         self.labour_pool: int = int(population * config.LABOUR_FRACTION)
@@ -574,6 +578,14 @@ class Town:
             self.endowment.get("fired_brick", 0) + config.TOWN_FIRED_BRICK_REGEN,
             fb_cap,
         )
+        # ── Stone, lime and tile backstops ─────────────────────────────
+        for _good, _regen in (("piedra", config.TOWN_PIEDRA_REGEN),
+                              ("cal",    config.TOWN_CAL_REGEN),
+                              ("teja",   config.TOWN_TEJA_REGEN)):
+            self.endowment[_good] = min(
+                self.endowment.get(_good, 0) + _regen,
+                _regen * config.TOWN_ENDOWMENT_CAP_TURNS,
+            )
 
     def apply_labour_modifier(
         self,

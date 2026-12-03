@@ -17,6 +17,8 @@ Active chains
   SPIRITS_CHAIN  : sugar_cane → molasses → rum     (new)
   TIMBER_CHAIN   : timber_log → cut_timber         (2-stage; Governor consumes)
   BRICK_CHAIN    : clay → fired_brick              (2-stage; Governor consumes)
+  STONE_CHAIN    : piedra → cal                    (2-stage; piedra also used as stone)
+  TILE_CHAIN     : clay → teja                     (2-stage; shares clay with BRICK_CHAIN)
 
 Adding a third chain (e.g. LEATHER_CHAIN) requires only:
   1. New Commodity entries in RESOURCES + BASE_PRICES + RECIPES
@@ -121,6 +123,11 @@ RESOURCES: list = [
     # ── Construction Materials chain (Masonry) ──────────────────────────────
     "clay",           # Stage-1: river clay from Magdalena floodplain deposits
     "fired_brick",    # Stage-2: kiln-fired brick — Horno de Ladrillo output; housing
+    # ── Construction Materials chain (Stone and lime) ────────────────────────
+    "piedra",         # Stage-1: coral stone quarried on Tierrabomba; also building stone
+    "cal",            # Stage-2: lime burned from coral stone — Calera output; mortar
+    # ── Construction Materials chain (Tile) ─────────────────────────────────
+    "teja",           # Stage-2: fired roof tile from clay — Tejar output; roofs
     # ── Imports ────────────────────────────────────────────────────────────
     "fine_linen",     # European luxury good
     "wine_cask",      # Spanish wine, elite consumption
@@ -209,6 +216,17 @@ BASE_PRICES: dict = {
     #   fired_brick: 3× clay → 1 brick; cost ≈ (3×0.8 + 2×1.5)/1 = 5.4 → 6.0 PoE (was 4:1 / 3w → 0.43/w)
     "clay":        0.8,  # river clay, dug by hand — cheapest bulk resource
     "fired_brick": 6.0,  # kiln-fired brick; 3 clay + 2 workers (was 4:1 / 3w @ 4.5 PoE; 1.8/w now)
+    # ── Construction Materials — Stone and lime chain ───────────────────────
+    # Cost-up (wage = 1.5 PoE/w, same rule as fired_brick):
+    #   piedra: coral stone cut on Tierrabomba and carried across the bay by
+    #           lighter; dearer than a log (1.5) for the cutting and the boat
+    #   cal:    2× piedra → 1 lime; cost ≈ (2×2.0 + 2×1.5)/1 = 7.0 → 8.0 PoE
+    #           (fuel wood for the kiln not yet an input; the margin covers it)
+    "piedra":      2.0,  # coral stone block, landed at the city
+    "cal":         8.0,  # quicklime; 2 piedra + 2 workers (margin 1.0 → 0.5/w)
+    # ── Construction Materials — Tile chain ─────────────────────────────────
+    #   teja:   2× clay → 1 tile lot; cost ≈ (2×0.8 + 2×1.5)/1 = 4.6 → 5.0 PoE
+    "teja":        5.0,  # roof tiles; 2 clay + 2 workers (margin 0.4 → 0.2/w, like brick)
     # ── Imports ────────────────────────────────────────────────────────────
     "fine_linen":   60.0,
     "wine_cask":    50.0,
@@ -389,6 +407,20 @@ RECIPES: dict = {
         "output_qty": 1,
         "producer":   "Processor[masonry]",
     },
+    # ── Construction Materials — Stone and lime chain ────────────────────────
+    "cal": {
+        "inputs":     {"piedra": 2},  # 2 coral stone → 1 lime (burned in the calera)
+        "workers":    2,
+        "output_qty": 1,
+        "producer":   "Processor[stone]",
+    },
+    # ── Construction Materials — Tile chain ──────────────────────────────────
+    "teja": {
+        "inputs":     {"clay": 2},    # 2 clay → 1 lot of roof tiles (same clay as brick)
+        "workers":    2,
+        "output_qty": 1,
+        "producer":   "Processor[tile]",
+    },
 }
 
 # ---------------------------------------------------------------------------
@@ -401,6 +433,7 @@ RAW_MATERIALS: list = [
     "raw_indigo", "quinine_bark", "gold_dust",
     "iron_ore",
     "timber_log", "clay",                   # construction material raws
+    "piedra",                               # coral stone (quarry)
 ]
 
 
@@ -424,6 +457,7 @@ TOWN_SUPPLIES: list = [
     # ── Construction materials: Governor + Aserradero/Horno buy/sell these ─
     "timber_log", "cut_timber",
     "clay", "fired_brick",
+    "piedra", "cal", "teja",
 ]
 
 # Goods produced by recipes
@@ -436,6 +470,7 @@ PROCESSOR_PRODUCTS: list = [
     "indigo_cake", "dried_quina", "gold_bar",
     "iron_ingots",
     "cut_timber", "fired_brick",   # construction material processors
+    "cal", "teja",
 ]
 
 # ── STAGE-3 PRODUCTS (Finisher output) ───────────────────────────────────────
@@ -444,7 +479,7 @@ FINISHER_PRODUCTS: list = [
     "bread", "sausages", "smoked_fish",
     "indigo_dye", "quina_extract", "gold_coin",
     "tools",
-    # Note: cut_timber and fired_brick have no finisher — Governor is the terminal consumer
+    # Note: cut_timber, fired_brick, cal and teja have no finisher — Governor is the terminal consumer
 ]
 
 # Backward-compat aliases (used by old code references)
@@ -491,6 +526,7 @@ FARM_OUTPUTS: list = [
     "raw_indigo", "quinine_bark", "gold_dust",
     "iron_ore",
     "timber_log", "clay",    # construction raw materials
+    "piedra",                # coral stone (quarry)
 ]
 
 # ── TRADEABLE_GOODS ──────────────────────────────────────────────────────────
@@ -723,7 +759,7 @@ IRON_CHAIN = CommodityChain(
 
 
 # ── Construction Material Chains (2-stage: no finisher agent) ─────────────────
-# Governor is the terminal consumer of cut_timber and fired_brick.
+# Governor is the terminal consumer of cut_timber, fired_brick, piedra, cal and teja.
 # finished = intermediate since there is no Stage-3 transformation;
 # this lets the roster system create primary + processor agents without needing
 # a finisher.  The Governor's act() function buys these goods from the market.
@@ -760,6 +796,38 @@ BRICK_CHAIN = CommodityChain(
     price_ceil_mult  = 2.50,
 )
 
+STONE_CHAIN = CommodityChain(
+    name             = "stone",
+    label            = "Cantería",
+    raw              = "piedra",        # coral stone: sold to the calera AND used as stone
+    intermediate     = "cal",
+    finished         = "cal",           # 2-stage: no finisher — Governor consumes
+    conversion_s2    = 2,               # 2 piedra → 1 cal (RECIPES["cal"])
+    workers_s2       = 2,               # kiln burners (poor stratum)
+    conversion_s3    = 1,               # unused
+    workers_s3       = 0,
+    slave_intensity  = 0.40,            # quarry gangs on the islands
+    faction_primary  = "hacendados",
+    yield_per_field  = 1.5,             # heavy cutting: less per field than clay or logs
+    price_ceil_mult  = 2.50,
+)
+
+TILE_CHAIN = CommodityChain(
+    name             = "tile",
+    label            = "Tejar",
+    raw              = "clay",          # same raw as BRICK_CHAIN: tile and brick bid for it
+    intermediate     = "teja",
+    finished         = "teja",          # 2-stage: no finisher — Governor consumes
+    conversion_s2    = 2,               # 2 clay → 1 teja (RECIPES["teja"])
+    workers_s2       = 2,
+    conversion_s3    = 1,               # unused
+    workers_s3       = 0,
+    slave_intensity  = 0.25,
+    faction_primary  = "hacendados",
+    yield_per_field  = 3.0,             # same clay pits as BRICK_CHAIN
+    price_ceil_mult  = 2.50,
+)
+
 # Ordered list used by engine spawn loop and HTML report iteration
 CHAINS: list = [
     TEXTILES_CHAIN, SPIRITS_CHAIN, TOBACCO_CHAIN, CACAO_CHAIN,
@@ -767,6 +835,7 @@ CHAINS: list = [
     INDIGO_CHAIN, QUINA_CHAIN, GOLD_CHAIN,
     IRON_CHAIN,
     TIMBER_CHAIN, BRICK_CHAIN,
+    STONE_CHAIN, TILE_CHAIN,
 ]
 
 # Dict lookup by chain.name — used by engine.add_player_building()
@@ -914,6 +983,7 @@ GOOD_ERA_FROM: dict = {
     # gold in transit, building materials
     "gold_dust": 1600, "gold_bar": 1600,
     "timber_log": 1600, "cut_timber": 1600, "clay": 1600, "fired_brick": 1600,
+    "piedra": 1600, "cal": 1600, "teja": 1600,
     # European imports (iron and tools arrive from Spain in 1600)
     "fine_linen": 1600, "wine_cask": 1600, "paper_bundle": 1600,
     "iron_ingots": 1600, "tools": 1600,

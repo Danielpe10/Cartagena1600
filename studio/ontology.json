@@ -382,6 +382,36 @@
         "made_locally_from": 1600,
         "crown_buys": false
       },
+      "piedra": {
+        "label_es": "Piedra coralina",
+        "spoken_es": "piedra",
+        "base_price": 2.0,
+        "chain": "stone",
+        "stage": "raw",
+        "era_from": 1600,
+        "made_locally_from": 1600,
+        "crown_buys": false
+      },
+      "cal": {
+        "label_es": "Cal",
+        "spoken_es": "cal",
+        "base_price": 8.0,
+        "chain": "stone",
+        "stage": "intermediate",
+        "era_from": 1600,
+        "made_locally_from": 1600,
+        "crown_buys": false
+      },
+      "teja": {
+        "label_es": "Teja",
+        "spoken_es": "teja",
+        "base_price": 5.0,
+        "chain": "tile",
+        "stage": "intermediate",
+        "era_from": 1600,
+        "made_locally_from": 1600,
+        "crown_buys": false
+      },
       "fine_linen": {
         "label_es": "Lino fino",
         "spoken_es": "lino fino",
@@ -507,6 +537,20 @@
         "intermediate": "fired_brick",
         "finished": "fired_brick",
         "era_from": 1600
+      },
+      "stone": {
+        "label_es": "Cantería",
+        "raw": "piedra",
+        "intermediate": "cal",
+        "finished": "cal",
+        "era_from": 1600
+      },
+      "tile": {
+        "label_es": "Tejar",
+        "raw": "clay",
+        "intermediate": "teja",
+        "finished": "teja",
+        "era_from": 1600
       }
     }
   },
@@ -604,6 +648,20 @@
         "era_from": 1600,
         "wages_go_to": "poor"
       },
+      "farm:stone": {
+        "building_type": "farm",
+        "chain": "stone",
+        "makes": "piedra",
+        "era_from": 1600,
+        "wages_go_to": "poor"
+      },
+      "farm:tile": {
+        "building_type": "farm",
+        "chain": "tile",
+        "makes": "clay",
+        "era_from": 1600,
+        "wages_go_to": "poor"
+      },
       "mill:textiles": {
         "building_type": "mill",
         "chain": "textiles",
@@ -695,6 +753,20 @@
         "era_from": 1600,
         "wages_go_to": "middle"
       },
+      "mill:stone": {
+        "building_type": "mill",
+        "chain": "stone",
+        "makes": "cal",
+        "era_from": 1600,
+        "wages_go_to": "middle"
+      },
+      "mill:tile": {
+        "building_type": "mill",
+        "chain": "tile",
+        "makes": "teja",
+        "era_from": 1600,
+        "wages_go_to": "middle"
+      },
       "workshop:textiles": {
         "building_type": "workshop",
         "chain": "textiles",
@@ -783,6 +855,20 @@
         "building_type": "workshop",
         "chain": "masonry",
         "makes": "fired_brick",
+        "era_from": 1600,
+        "wages_go_to": "middle"
+      },
+      "workshop:stone": {
+        "building_type": "workshop",
+        "chain": "stone",
+        "makes": "cal",
+        "era_from": 1600,
+        "wages_go_to": "middle"
+      },
+      "workshop:tile": {
+        "building_type": "workshop",
+        "chain": "tile",
+        "makes": "teja",
         "era_from": 1600,
         "wages_go_to": "middle"
       },

@@ -40,7 +40,8 @@ CHAIN_GROUPS = [
     ("Medicina",  ["quinine_bark",  "dried_quina",  "quina_extract"]),
     ("Metales",   ["gold_dust",     "gold_bar",     "gold_coin",
                    "iron_ore",      "iron_ingots",  "tools"        ]),
-    ("Construcción", ["timber_log", "cut_timber",   "clay",         "fired_brick"]),
+    ("Construcción", ["timber_log", "cut_timber",   "clay",         "fired_brick",
+                      "teja",       "piedra",       "cal"          ]),
     ("Lujo",      ["fine_linen",    "wine_cask",    "paper_bundle" ]),
 ]
 
@@ -60,6 +61,7 @@ GOOD_NAMES = {
     "fine_linen":"Lino fino","wine_cask":"Tonel de vino","paper_bundle":"Resma de papel",
     "timber_log":"Troncos","cut_timber":"Madera serrada",
     "clay":"Arcilla","fired_brick":"Ladrillo cocido",
+    "piedra":"Piedra coralina","cal":"Cal","teja":"Teja",
 }
 
 # ── Build tariff & import panel HTML fragments ────────────────────────────────

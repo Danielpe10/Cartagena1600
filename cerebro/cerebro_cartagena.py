@@ -149,7 +149,8 @@ GOOD_ES = {
     "gold_dust": "oro en polvo", "gold_bar": "lingotes de oro", "gold_coin": "moneda de oro",
     "iron_ore": "mineral de hierro", "iron_ingots": "hierro", "tools": "herramientas",
     "timber_log": "troncos", "cut_timber": "madera", "clay": "arcilla",
-    "fired_brick": "ladrillo", "fine_linen": "lino fino", "wine_cask": "vino",
+    "fired_brick": "ladrillo", "piedra": "piedra", "cal": "cal", "teja": "teja",
+    "fine_linen": "lino fino", "wine_cask": "vino",
     "paper_bundle": "papel",
 }
 

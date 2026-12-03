@@ -4,29 +4,30 @@
   "turns": 40,
   "figures": {
     "1700": {
-      "money_stock": 77513.98,
-      "houses_gold": 71228.83,
-      "treasury": 3126.85,
-      "household_gold": 2621.51,
+      "money_stock": 78752.97,
+      "houses_gold": 71721.0,
+      "treasury": 3433.42,
+      "household_gold": 3110.82,
       "failed_houses": 0,
-      "workers": 360,
-      "happiness": 0.761,
-      "mean_price": 28.2163,
+      "workers": 378,
+      "happiness": 0.751,
+      "mean_price": 26.8988,
       "largest_unexplained_money_move": 0.1
     },
     "42": {
-      "money_stock": 77670.56,
-      "houses_gold": 70882.71,
-      "treasury": 3367.01,
-      "household_gold": 2580.3,
+      "money_stock": 77515.12,
+      "houses_gold": 71778.75,
+      "treasury": 2503.11,
+      "household_gold": 2456.39,
       "failed_houses": 0,
-      "workers": 310,
-      "happiness": 0.579,
-      "mean_price": 28.969,
+      "workers": 318,
+      "happiness": 0.629,
+      "mean_price": 26.8688,
       "largest_unexplained_money_move": 0.01
     }
   },
   "history": [
-    "First golden run: main at b5785ef plus step 1 (shipment counter reset per engine, active_routes sorted); neither changes a figure."
+    "First golden run: main at b5785ef plus step 1 (shipment counter reset per engine, active_routes sorted); neither changes a figure.",
+    "construction goods step 1: piedra, cal, teja exist (prices, chains, era 1600, town backstops); no producer or buyer yet. Figures move because the market and the town carry three more goods (mean price falls: the new goods are cheap)"
   ]
 }

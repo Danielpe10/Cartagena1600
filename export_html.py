@@ -574,7 +574,8 @@ def build_html(log: list, agents: list, market, town, governor) -> str:
         ("Metales",   ["gold_dust",     "gold_bar",      "gold_coin",
                        "iron_ore",      "iron_ingots",   "tools"         ]),
         ("Lujo",      ["fine_linen",    "wine_cask",     "paper_bundle"  ]),
-        ("Construcción", ["timber_log", "cut_timber", "clay", "fired_brick"]),
+        ("Construcción", ["timber_log", "cut_timber", "clay", "fired_brick",
+                          "teja", "piedra", "cal"]),
     ]
     _GOOD_NAMES_EXPORT = {
         "raw_cotton":"Algodón crudo","cloth":"Tela","clothing":"Ropa",
@@ -590,6 +591,7 @@ def build_html(log: list, agents: list, market, town, governor) -> str:
         "iron_ore":"Mineral hierro","iron_ingots":"Lingotes hierro","tools":"Herramientas",
         "fine_linen":"Lino fino","wine_cask":"Tonel de vino","paper_bundle":"Resma papel",
         "timber_log":"Troncos","cut_timber":"Madera serrada","clay":"Arcilla","fired_brick":"Ladrillo cocido",
+        "piedra":"Piedra coralina","cal":"Cal","teja":"Teja",
     }
     _tariff_inputs_html_parts = []
     for _chain_lbl, _chain_goods in _CHAIN_GROUPS_EXPORT:
