@@ -725,3 +725,23 @@ sides still reading as a road, no visible quay edge, one prop five times.
 - Rule learned: when a reviewer's finding contradicts my own context, check the pixels, not the context (I misnamed
   the harbour wall as Getsemani's and the reviewer was right that the garita was on the quay side; that is outer).
 - Open nits: postern opening tapers at the bottom; garita finial ragged at close zoom; a grass strip under a bridge.
+
+### 2026-12-02 (late) — the Plaza Mayor made the town's heart (QA reviews 32-34: SHOW; sheets await Daniel)
+- Daniel: the cathedral and government house looked "miniscule, unimportant"; the square was a big empty field.
+- **Art:** `plaza-1` (cathedral, governor's palace with portales and Burgundy flags, two arcaded house rows) and
+  `plaza-2` (cabildo with double arcade and bell turret, great fountain, justice column, arcade stall): 300 credits,
+  total 6,850 (about $4.11). Footprints set to the art as drawn: cathedral, house rows and cabildo face +c, palace +r.
+  plaza-2 came back on a muted magenta (hue 325): the key now accepts up to 332.
+- **Composed square** (`lots_plan.plaza_set` in the world file, step 0 of `plan_lots.place`): exact placements in
+  plan coordinates, ground claimed as building ground, optional turn, `pad` keeps a walk-clear ring (fountain,
+  column). Only the west and north sides can show a front to the square in this view, so the cathedral and an
+  arcaded row stand on the west, palace and cabildo on the north either side of the Calle Real. A stand-in sprite
+  is drawn up to the ground it is given until the art is published.
+- The square has its own paving (border, kerb, cross paths, alternating flags; `MAP.plaza_mayor`), and one stroll
+  in six now ends there.
+- Bug found: an empty per-plaza spec fell back to the town-wide default and put a cross inside the fountain and
+  palms at the corners; an empty spec now means "nothing added".
+- Rule learned: **never run `art.py publish` in the cloud copy**: it rewrites the manifest from what is packed there
+  and cleared the cloud's sprite folders (restored from the laptop). Publish only on the laptop.
+- Open nits: palm over the lantern by the cathedral steps; crowd bunches between fountain and cabildo at wide zoom;
+  a money number clipped at the screen edge; the left stall's awning covers the palace's first arch corner.

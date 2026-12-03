@@ -59,6 +59,41 @@ def place(m, cfg: dict, sprites: dict) -> List[dict]:
     def have(options):
         return [(n, w) for n, w in options if n in sprites]
 
+    # 0. a composed square (the Plaza Mayor): its buildings stand exactly where the set puts them, turned to face
+    #    it, and the ground under them becomes building ground.  Only the sides the camera looks into (the low-c and
+    #    low-r sides) can show a front to the square, so the grand buildings stand there.
+    ps = cfg.get("plaza_set") or {}
+    for it in ps.get("items", []):
+        names = str(it["sprite"]).split("|")
+        sprite = next((x for x in names if x in sprites), None)
+        if not sprite:
+            continue
+        c, r = it["at"][0] + ox, it["at"][1] + oy
+        w, d = it["ground"]                                  # tiles along c and along r, as it stands
+        flip = bool(it.get("flip"))
+        fw, fd = sprites[sprite]["footprint"]                # as drawn: along c, along r (turned, the two swap)
+        scale = round(w / (fd if flip else fw), 3)           # a stand-in is drawn up to the ground it is given
+        for y in range(r, r + d):
+            for x in range(c, c + w):
+                if 0 <= x < C and 0 <= y < R:
+                    if not it.get("walk"):
+                        grid[y][x] = m.BUILDING
+                    used[y][x] = True
+        o = {"sprite": sprite, "c": c, "r": r, "w": w, "d": d}
+        if flip:
+            o["flip"] = True
+        if abs(scale - 1) > 1e-3:
+            o["scale"] = scale
+        for k in ("landmark", "walk", "pad"):
+            if it.get(k):
+                o[k] = it[k]
+        out.append(o)
+        m0 = int(it.get("margin", 1))                        # keep the houses a step back from it
+        for y in range(r - m0, r + d + m0):
+            for x in range(c - m0, c + w + m0):
+                if 0 <= x < C and 0 <= y < R:
+                    used[y][x] = True
+
     # 1. institutions, each on the block tiles nearest its place on the plan
     places = {}
     for town in ("city", "getsemani"):
@@ -154,14 +189,15 @@ def place(m, cfg: dict, sprites: dict) -> List[dict]:
     for town in ("city", "getsemani"):
         for name, (c, r, w, h) in m.plan.get(town, {}).get("plazas", {}).items():
             c, r = c + ox, r + oy
-            spec = pz.get(name) or pz.get("*") or {}
+            spec = pz[name] if name in pz else (pz.get("*") or {})        # an empty spec means: nothing added (a composed square)
             centre, tree = spec.get("centre"), spec.get("tree")
             if centre in sprites:
                 put(centre, c + w // 2, r + h // 2, 1, 1)
             if tree in sprites:
                 tw, td = size(tree)
                 for tc, tr in ((c + 1, r + 1), (c + w - 1 - tw, r + 1), (c + 1, r + h - 1 - td), (c + w - 1 - tw, r + h - 1 - td)):
-                    put(tree, tc, tr, tw, td)
+                    if not any(used[y][x] for y in range(tr, tr + td) for x in range(tc, tc + tw)):   # a composed square may hold a stall there
+                        put(tree, tc, tr, tw, td)
             stalls = [s for s in spec.get("stalls", []) if s in sprites]
             if stalls:
                 for y in range(r + 1, r + h - 1, 3):

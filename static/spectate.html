@@ -690,6 +690,7 @@ function drawTile(g, c, r, t) {
     if (wet(c - 1, r) || wet(c, r - 1)) { g.strokeStyle = '#d2c4a2'; g.lineWidth = 2; g.beginPath(); if (wet(c, r - 1)) { g.moveTo(x, y); g.lineTo(x + HW, y + HH); } if (wet(c - 1, r)) { g.moveTo(x - HW, y + HH); g.lineTo(x, y); } g.stroke(); }
   }
 }
+function inPlazaMayor(c, r) { const p = MAP.plaza_mayor; return c >= p[0] && r >= p[1] && c < p[0] + p[2] && r < p[1] + p[3]; }
 function drawLand(g, c, r, t, x, y) {
   if (t >= T.BEACH) return drawPlanTile(g, c, r, t, x, y);
   diamond(g, c, r);
@@ -738,6 +739,30 @@ function drawLand(g, c, r, t, x, y) {
     if (open(c + 1, r)) edge(x + HW, y + HH, x, y + 2 * HH);
     if (open(c, r + 1)) edge(x, y + 2 * HH, x - HW, y + HH);
     if (open(c - 1, r)) edge(x - HW, y + HH, x, y);
+  } else if (t === T.PLAZA && MAP.plaza_mayor && inPlazaMayor(c, r)) {   // the town's heart: a paved square of its own
+    const [c0, r0, w, h] = MAP.plaza_mayor, i = c - c0, j = r - r0;
+    const ring = Math.min(i, j, w - 1 - i, h - 1 - j) < 2;
+    const cross = Math.abs(i - (w - 1) / 2) < 1.1 || Math.abs(j - (h - 1) / 2) < 1.1;
+    diamond(g, c, r);
+    g.fillStyle = ring ? shade('#a49a85', 0.96 + rnd(c, r) * 0.08) : cross ? shade('#ddd0b0', 0.97 + rnd(c, r) * 0.06)
+                : shade((i + j) % 2 ? '#c4b797' : '#b8aa8a', 0.97 + rnd(c, r) * 0.06);
+    g.fill();
+    g.strokeStyle = ring ? 'rgba(52,44,34,.45)' : 'rgba(96,78,52,.32)'; g.lineWidth = 1; g.stroke();
+    if (!ring && !cross) {                                     // each flag cut in two, the cut turning tile by tile
+      g.beginPath();
+      if ((i + j) % 2) { g.moveTo(x - HW / 2, y + HH / 2); g.lineTo(x + HW / 2, y + HH * 1.5); }
+      else { g.moveTo(x + HW / 2, y + HH / 2); g.lineTo(x - HW / 2, y + HH * 1.5); }
+      g.stroke();
+    }
+    if (ring) {                                                // the border's inner edge: a kerb of lighter stone
+      const inner = (a, b) => Math.min(a, b, w - 1 - a, h - 1 - b) >= 2;
+      g.strokeStyle = 'rgba(230,220,196,.7)'; g.lineWidth = 2; g.beginPath();
+      if (inner(i + 1, j)) { g.moveTo(x + HW, y + HH); g.lineTo(x, y + 2 * HH); }
+      if (inner(i, j + 1)) { g.moveTo(x, y + 2 * HH); g.lineTo(x - HW, y + HH); }
+      if (inner(i - 1, j)) { g.moveTo(x - HW, y + HH); g.lineTo(x, y); }
+      if (inner(i, j - 1)) { g.moveTo(x, y); g.lineTo(x + HW, y + HH); }
+      g.stroke();
+    }
   } else if (t === T.PLAZA || t === T.MARKET) {                // paving joints
     g.strokeStyle = 'rgba(90,70,40,.25)'; g.lineWidth = 1; diamond(g, c, r); g.stroke();
     g.beginPath(); g.moveTo(x - HW / 2, y + HH / 2); g.lineTo(x + HW / 2, y + HH * 1.5); g.stroke();
@@ -976,7 +1001,8 @@ function buildPlaced() {
                   ship: !!p.ship, bob: rnd(p.c, p.r) * 6.28, c1: p.c + p.w, r1: p.r + p.d,
                   depth: (p.c + p.w - 1) + (p.r + p.d - 1) + (p.walk ? -0.6 : 0.4) });
     // a building stands where it stands: nobody walks through it (matters for farm buildings set in the fields)
-    if (!p.walk) for (let j = 0; j < p.d; j++) for (let i = 0; i < p.w; i++) {
+    const pad = p.pad || 0;                                    // a fountain's steps, a column's plinth: kept clear round the ground too
+    if (!p.walk) for (let j = -pad; j < p.d + pad; j++) for (let i = -pad; i < p.w + pad; i++) {
       const c = p.c + i, r = p.r + j;
       if (c >= 0 && r >= 0 && c < COLS && r < ROWS) walk[r * COLS + c] = 0;
     }
@@ -1057,6 +1083,10 @@ function findPath(from, to, salt) {
 }
 let walkList = null;                                        // every walkable tile, to drop people anywhere in town
 function randomWalkable(near, radius) {
+  if (!near && MAP.plaza_mayor && Math.random() < 0.17) {     // the town's heart draws people: one stroll in six ends in the square
+    const [c0, r0, w, h] = MAP.plaza_mayor;
+    for (let i = 0; i < 12; i++) { const c = c0 + ((Math.random() * w) | 0), r = r0 + ((Math.random() * h) | 0); if (walk[r * COLS + c]) return [c, r]; }
+  }
   if (!near && walkList && walkList.length) { const i = walkList[(Math.random() * walkList.length) | 0]; return [i % COLS, (i / COLS) | 0]; }
   for (let i = 0; i < 40; i++) {
     const c = near ? near[0] + Math.round((Math.random() * 2 - 1) * radius) : (Math.random() * COLS) | 0;

@@ -801,6 +801,11 @@ def spectate_map():
     data["wall_art"] = any(p.get("wall") for p in data["placements"])
     data["wall_drawn"] = bool((_WORLD.get("lots_plan") or {}).get("wall", {}).get("drawn"))
     data["wall_texture"] = (_WORLD.get("lots_plan") or {}).get("wall", {}).get("texture")
+    # the square paved as the town's heart: its rectangle on the map (plan rectangle plus the plan's offset)
+    _plan = getattr(city_map, "plan", None) or {}
+    _pm = ((_plan.get("city") or {}).get("plazas") or {}).get((_plan.get("roles") or {}).get("plaza", ""))
+    if _pm:
+        data["plaza_mayor"] = [_pm[0] + _plan["offset"][0], _pm[1] + _plan["offset"][1], _pm[2], _pm[3]]
     data["fort_art"] = any(p.get("sprite") == "castillo" for p in data["placements"])
     resp = jsonify(data)
     resp.headers["Cache-Control"] = "no-store"

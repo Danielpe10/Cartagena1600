@@ -335,7 +335,8 @@ def _is_background(rgb):
     hue[rm] = (60 * ((g - b)[rm] / d[rm])) % 360
     hue[gm] = 60 * ((b - r)[gm] / d[gm]) + 120
     hue[bm] = 60 * ((r - g)[bm] / d[bm]) + 240
-    return (hue > 286) & (hue < 322) & (sat > 0.55) & (mx > 0.30)
+    # up to 332: plaza-2 came back on a muted magenta (194,66,140), hue 325; terracotta sits near 15, red near 0
+    return (hue > 286) & (hue < 332) & (sat > 0.55) & (mx > 0.30)
 
 
 def cmd_pack(sid):

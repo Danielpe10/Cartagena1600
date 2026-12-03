@@ -174,22 +174,6 @@
   ],
   "patio_share": 0.025,
   "landmarks": {
-   "Catedral": [
-    "catedral",
-    1.6,
-    [
-     72,
-     209
-    ]
-   ],
-   "palace": [
-    "palacio_gobernador",
-    1.0,
-    [
-     58,
-     209
-    ]
-   ],
    "Palacio de la Inquisicion": [
     "palacio_inquisicion|palacio",
     1.0
@@ -246,14 +230,6 @@
      150
     ]
    ],
-   "Cabildo": [
-    "cabildo",
-    1.0,
-    [
-     86,
-     209
-    ]
-   ],
    "Mercado": [
     "mercado",
     1.0,
@@ -284,10 +260,7 @@
     "centre": "cruz",
     "tree": "palma"
    },
-   "Plaza Mayor": {
-    "centre": "fuente",
-    "tree": "ceiba"
-   },
+   "Plaza Mayor": {},
    "Plaza de la Aduana": {
     "centre": "farol",
     "tree": "palma"
@@ -547,6 +520,161 @@
      "arbusto",
      2
     ]
+   ]
+  },
+  "plaza_set": {
+   "about": "2026-12-02 the Plaza Mayor composed by hand (Daniel: 'this was the beating heart'). Plan coordinates. Only the west (low c) and north (low r) sides can show a front to the square in this view, so the grand buildings stand there: the cathedral (front +c, as drawn) and an arcaded row on the west; the governor's palace (front +r) and the cabildo (turned to face +r) on the north, either side of the Calle Real. 'ground' is [along c, along r] as it stands.",
+   "items": [
+    {
+     "sprite": "catedral_mayor|catedral",
+     "at": [
+      51,
+      220
+     ],
+     "ground": [
+      11,
+      8
+     ],
+     "landmark": "Catedral",
+     "margin": 1
+    },
+    {
+     "sprite": "portales_a|casa_balcon",
+     "at": [
+      60,
+      214
+     ],
+     "ground": [
+      2,
+      6
+     ],
+     "margin": 1
+    },
+    {
+     "sprite": "casa_gobierno|palacio_gobernador",
+     "at": [
+      60,
+      210
+     ],
+     "ground": [
+      9,
+      4
+     ],
+     "landmark": "palace",
+     "margin": 1
+    },
+    {
+     "sprite": "cabildo_mayor|cabildo",
+     "at": [
+      72,
+      210
+     ],
+     "ground": [
+      8,
+      4
+     ],
+     "flip": true,
+     "landmark": "Cabildo",
+     "margin": 1
+    },
+    {
+     "sprite": "fuente_mayor|fuente",
+     "at": [
+      68,
+      221
+     ],
+     "ground": [
+      3,
+      3
+     ],
+     "margin": 0,
+     "pad": 1
+    },
+    {
+     "sprite": "rollo|cruz",
+     "at": [
+      76,
+      220
+     ],
+     "ground": [
+      1,
+      1
+     ],
+     "margin": 0,
+     "pad": 1
+    },
+    {
+     "sprite": "farol",
+     "at": [
+      62,
+      227
+     ],
+     "ground": [
+      1,
+      1
+     ],
+     "margin": 0
+    },
+    {
+     "sprite": "farol",
+     "at": [
+      77,
+      227
+     ],
+     "ground": [
+      1,
+      1
+     ],
+     "margin": 0
+    },
+    {
+     "sprite": "puesto_portal",
+     "at": [
+      63,
+      216
+     ],
+     "ground": [
+      2,
+      2
+     ],
+     "margin": 0
+    },
+    {
+     "sprite": "puesto_portal",
+     "at": [
+      66,
+      216
+     ],
+     "ground": [
+      2,
+      2
+     ],
+     "margin": 0
+    },
+    {
+     "sprite": "puesto_portal",
+     "at": [
+      62,
+      214
+     ],
+     "ground": [
+      2,
+      2
+     ],
+     "margin": 0
+    },
+    {
+     "sprite": "ceiba",
+     "at": [
+      64,
+      223
+     ],
+     "ground": [
+      2,
+      2
+     ],
+     "margin": 0
+    }
    ]
   }
  }

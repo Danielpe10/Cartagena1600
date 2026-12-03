@@ -1,1829 +1,1933 @@
 {
-  "about": "One entry per generated sheet. A sheet is one SJinn image holding several objects on a flat magenta background; art.py pack slices it. 'cells' are listed left to right, top to bottom. 'footprint' is [width, depth] in map tiles; the sprite is drawn (width+depth) x 32 px wide. 'region' [x, y, w, h] (fractions) limits slicing to part of the image. To change a result, change the spec here and re-emit; never hand-edit a request.",
-  "sheets": {
-    "buildings-town-a": {
-      "what": "buildings",
-      "cols": 4,
-      "rows": 1,
-      "note": "Top row of the first 8-building sheet. Its bottom row had terrain from the style sheet bleeding in and was regenerated as buildings-town-b.",
-      "region": [
-        0,
-        0,
-        1,
-        0.47
-      ],
-      "task": "b00e3e0b-e9a3-49a0-8a90-de567bb8513d",
-      "url": "https://edit.comfyonline.app/result/32dcf83c-2f20-4fcc-ad02-e68d0b8d25b2.jpg",
-      "approved": "2026-12-01",
-      "recorded": "2026-12-01",
-      "cells": [
-        {
-          "id": "casa_alta",
-          "footprint": [
-            2,
-            2
-          ],
-          "desc": "a two-storey whitewashed town house with a terracotta tile roof, a wooden balcony across the upper floor and a dark wooden door"
-        },
-        {
-          "id": "casa_baja",
-          "footprint": [
-            3,
-            2
-          ],
-          "desc": "a one-storey ochre town house with a terracotta tile roof, a blue door and two shuttered windows"
-        },
-        {
-          "id": "taller",
-          "footprint": [
-            3,
-            2
-          ],
-          "desc": "an artisan workshop with cream walls, a terracotta roof and a wide open front showing a workbench, tools and an anvil inside"
-        },
-        {
-          "id": "panaderia",
-          "footprint": [
-            3,
-            2
-          ],
-          "desc": "a small bakery with white walls, a terracotta roof, a brick oven chimney on one side and a basket of loaves by the door",
-          "anchor_x": 68,
-          "anchor_note": "the bread basket hangs lower than the wall corner",
-          "anchor_x_hd": 78
-        }
-      ],
-      "hd": false
+ "about": "One entry per generated sheet. A sheet is one SJinn image holding several objects on a flat magenta background; art.py pack slices it. 'cells' are listed left to right, top to bottom. 'footprint' is [width, depth] in map tiles; the sprite is drawn (width+depth) x 32 px wide. 'region' [x, y, w, h] (fractions) limits slicing to part of the image. To change a result, change the spec here and re-emit; never hand-edit a request.",
+ "sheets": {
+  "buildings-town-a": {
+   "what": "buildings",
+   "cols": 4,
+   "rows": 1,
+   "note": "Top row of the first 8-building sheet. Its bottom row had terrain from the style sheet bleeding in and was regenerated as buildings-town-b.",
+   "region": [
+    0,
+    0,
+    1,
+    0.47
+   ],
+   "task": "b00e3e0b-e9a3-49a0-8a90-de567bb8513d",
+   "url": "https://edit.comfyonline.app/result/32dcf83c-2f20-4fcc-ad02-e68d0b8d25b2.jpg",
+   "approved": "2026-12-01",
+   "recorded": "2026-12-01",
+   "cells": [
+    {
+     "id": "casa_alta",
+     "footprint": [
+      2,
+      2
+     ],
+     "desc": "a two-storey whitewashed town house with a terracotta tile roof, a wooden balcony across the upper floor and a dark wooden door"
     },
-    "buildings-town-b": {
-      "what": "buildings",
-      "cols": 2,
-      "rows": 2,
-      "aspect_ratio": "4:3",
-      "each": "Each building is complete and free-standing, with its whole roof and both front walls visible down to the base.",
-      "cells": [
-        {
-          "id": "molino",
-          "footprint": [
-            3,
-            2
-          ],
-          "desc": "a stone mill house with a terracotta roof and a large wooden mill wheel fixed to its right-front wall"
-        },
-        {
-          "id": "taberna",
-          "footprint": [
-            3,
-            2
-          ],
-          "desc": "a tavern with ochre walls, a terracotta roof, two wide dark doorways and four wooden barrels stacked against its left-front wall"
-        },
-        {
-          "id": "aduana",
-          "footprint": [
-            4,
-            3
-          ],
-          "desc": "a customs house: a wide two-storey grey stone building with a row of four round arches along the ground floor, small arched windows above and a terracotta roof"
-        },
-        {
-          "id": "puesto_fruta",
-          "footprint": [
-            1,
-            1
-          ],
-          "desc": "three small wooden market stalls in a row, with striped red-and-yellow, blue-and-white and green-and-white awnings, heaped with fruit, bread and cloth"
-        },
-        {
-          "id": "puesto_pan",
-          "footprint": [
-            1,
-            1
-          ],
-          "desc": "(second stall of the row above)"
-        },
-        {
-          "id": "puesto_tela",
-          "footprint": [
-            1,
-            1
-          ],
-          "desc": "(third stall of the row above)"
-        }
-      ],
-      "note": "Requested as 4 cells; the row of three stalls is sliced as three separate sprites, so 6 objects are expected.",
-      "task": "165cf63f-3f7e-4767-9f3b-19329ca2d62f",
-      "url": "https://edit.comfyonline.app/result/c5ed869b-0af7-4fb3-933d-36433607a204.jpg",
-      "approved": "2026-12-01",
-      "recorded": "2026-12-01",
-      "hd": false
+    {
+     "id": "casa_baja",
+     "footprint": [
+      3,
+      2
+     ],
+     "desc": "a one-storey ochre town house with a terracotta tile roof, a blue door and two shuttered windows"
     },
-    "buildings-country-1": {
-      "what": "buildings",
-      "cols": 2,
-      "rows": 2,
-      "aspect_ratio": "4:3",
-      "each": "Each one is complete and free-standing, with its whole roof and both front walls visible down to the base.",
-      "cells": [
-        {
-          "id": "hacienda",
-          "footprint": [
-            4,
-            3
-          ],
-          "desc": "a large hacienda house: long whitewashed single-storey building with a terracotta roof and a shaded wooden veranda along its left-front wall"
-        },
-        {
-          "id": "granero",
-          "footprint": [
-            3,
-            2
-          ],
-          "desc": "a wooden barn with a thatched roof and wide double doors, sacks of grain by the door"
-        },
-        {
-          "id": "rancho",
-          "footprint": [
-            3,
-            2
-          ],
-          "desc": "a small ranch house with adobe walls and a terracotta roof, attached to a wooden cattle pen made of rail fence"
-        },
-        {
-          "id": "pesquera",
-          "footprint": [
-            2,
-            2
-          ],
-          "desc": "a fisherman's hut of weathered planks with a palm-thatch roof, a net and a rack of drying fish beside it"
-        }
-      ],
-      "history": [
-        {
-          "task": "771fe33c-8e25-4165-9f48-0dca991672d8",
-          "url": "https://edit.comfyonline.app/result/63c65c35-c36e-4b92-b05b-53349db3c21b.jpg",
-          "why": "Daniel: slop, mixed backgrounds. Run as a batch of nine on a layout and reference that had never passed.",
-          "at": "2026-12-01",
-          "made_with": null
-        }
-      ],
-      "task": "8c48ebd1-e4da-49b3-9597-4c956bbbac7c",
-      "url": "https://edit.comfyonline.app/result/e7ea7b31-731c-4796-abc7-bbe4b595b141.png",
-      "approved": "2026-12-01",
-      "recorded": "2026-12-01",
-      "made_with": [
-        2,
-        2,
-        "4:3",
-        "https://edit.comfyonline.app/ac683588-3078-4d19-9062-9b56650db2e8.png"
-      ]
+    {
+     "id": "taller",
+     "footprint": [
+      3,
+      2
+     ],
+     "desc": "an artisan workshop with cream walls, a terracotta roof and a wide open front showing a workbench, tools and an anvil inside"
     },
-    "buildings-process-1": {
-      "what": "buildings",
-      "cols": 2,
-      "rows": 2,
-      "aspect_ratio": "4:3",
-      "each": "Each one is complete and free-standing, with its whole roof and both front walls visible down to the base.",
-      "cells": [
-        {
-          "id": "trapiche",
-          "footprint": [
-            3,
-            2
-          ],
-          "desc": "a sugar mill: an open-sided shed with a terracotta roof on wooden posts, a large wooden roller press and a copper boiling pan inside"
-        },
-        {
-          "id": "secadero",
-          "footprint": [
-            3,
-            2
-          ],
-          "desc": "a tobacco drying shed: a tall open-sided wooden barn with a thatched roof and rows of brown leaves hanging inside"
-        },
-        {
-          "id": "saladero",
-          "footprint": [
-            3,
-            2
-          ],
-          "desc": "a salting house: a low whitewashed building with a terracotta roof, barrels of salt and racks of split fish along its left-front wall"
-        },
-        {
-          "id": "tinas",
-          "footprint": [
-            3,
-            2
-          ],
-          "desc": "an indigo works: three square stone vats stepped one below the other, filled with deep blue liquid, next to a small roofed shed"
-        }
-      ],
-      "history": [
-        {
-          "task": "663a6beb-aebf-4b02-8811-0179a2ed88dd",
-          "url": "https://edit.comfyonline.app/result/1e957a64-2cd1-4cbb-ab51-a973fa3eaaf3.jpg",
-          "why": "Daniel: slop, mixed backgrounds. Run as a batch of nine on a layout and reference that had never passed.",
-          "at": "2026-12-01",
-          "made_with": null
-        }
-      ],
-      "task": "0b5f3f4c-8cf7-40ef-bf28-6b2d9b9bf1fa",
-      "url": "https://edit.comfyonline.app/result/f48749ea-ebf2-4bf1-bfcb-1a2ab9272b8e.jpg",
-      "approved": "2026-12-01",
-      "recorded": "2026-12-01",
-      "made_with": [
-        2,
-        2,
-        "4:3",
-        "https://edit.comfyonline.app/ac683588-3078-4d19-9062-9b56650db2e8.png"
-      ]
-    },
-    "buildings-craft-1": {
-      "what": "buildings",
-      "cols": 2,
-      "rows": 2,
-      "aspect_ratio": "4:3",
-      "each": "Each one is complete and free-standing, with its whole roof and both front walls visible down to the base.",
-      "cells": [
-        {
-          "id": "sastreria",
-          "footprint": [
-            2,
-            2
-          ],
-          "desc": "a tailor's shop: a narrow two-storey whitewashed house with a terracotta roof and bolts of coloured cloth displayed in its open ground-floor front"
-        },
-        {
-          "id": "destileria",
-          "footprint": [
-            3,
-            2
-          ],
-          "desc": "a rum distillery: an ochre building with a terracotta roof, a large copper still visible through a wide doorway and casks stacked outside"
-        },
-        {
-          "id": "confiteria",
-          "footprint": [
-            2,
-            2
-          ],
-          "desc": "a chocolate and cigar shop: a small cream house with a terracotta roof, green shutters and a wooden counter in its open front"
-        },
-        {
-          "id": "ahumadero",
-          "footprint": [
-            2,
-            2
-          ],
-          "desc": "a smokehouse: a small windowless stone building with a terracotta roof and a short wide chimney, strings of sausages hanging by the door"
-        }
-      ],
-      "history": [
-        {
-          "task": "3d5933f4-69bc-49de-9b7c-bf92408b1c6e",
-          "url": "https://edit.comfyonline.app/result/66286044-cb43-469f-9d72-78d5ee74057d.jpg",
-          "why": "Daniel: slop, mixed backgrounds. Run as a batch of nine on a layout and reference that had never passed.",
-          "at": "2026-12-01",
-          "made_with": null
-        }
-      ],
-      "task": "264f0870-966d-4744-a04d-f69683d5c0b0",
-      "url": "https://edit.comfyonline.app/result/483b0b70-6132-4e99-b0b2-0b773f35b5f6.jpg",
-      "approved": "2026-12-01",
-      "recorded": "2026-12-01",
-      "made_with": [
-        2,
-        2,
-        "4:3",
-        "https://edit.comfyonline.app/ac683588-3078-4d19-9062-9b56650db2e8.png"
-      ]
-    },
-    "buildings-civic-1": {
-      "what": "buildings",
-      "cols": 2,
-      "rows": 2,
-      "aspect_ratio": "4:3",
-      "each": "Each one is complete and free-standing, with its whole roof and both front walls visible down to the base.",
-      "cells": [
-        {
-          "id": "catedral",
-          "footprint": [
-            4,
-            5
-          ],
-          "desc": "a colonial cathedral: a long stone nave with a terracotta roof, a tall square bell tower at the front and a plain wooden cross on top"
-        },
-        {
-          "id": "palacio",
-          "footprint": [
-            5,
-            3
-          ],
-          "desc": "the governor's palace: a wide two-storey whitewashed building with a terracotta roof, an arcade of arches below and a long wooden balcony above"
-        },
-        {
-          "id": "baluarte",
-          "footprint": [
-            3,
-            3
-          ],
-          "desc": "a fort bastion: a squat angular grey stone bulwark with crenellations and two black cannons on top"
-        },
-        {
-          "id": "puerta",
-          "footprint": [
-            3,
-            2
-          ],
-          "desc": "a city gate: a thick grey stone wall section with one large arched gateway and crenellations on top"
-        }
-      ],
-      "history": [
-        {
-          "task": "a700ef41-327a-4abb-ad0b-489418c28af6",
-          "url": "https://edit.comfyonline.app/result/4809d788-56b0-4059-b0e7-c931f151c519.jpg",
-          "why": "Daniel: slop, mixed backgrounds. Run as a batch of nine on a layout and reference that had never passed.",
-          "at": "2026-12-01",
-          "made_with": null
-        }
-      ],
-      "task": "21b5daa3-3ce7-4964-84c7-2b45f88b850c",
-      "url": "https://edit.comfyonline.app/result/06f0d278-9a15-4fb5-9902-eb917104ed2a.jpg",
-      "approved": "2026-12-01",
-      "recorded": "2026-12-01",
-      "made_with": [
-        2,
-        2,
-        "4:3",
-        "https://edit.comfyonline.app/ac683588-3078-4d19-9062-9b56650db2e8.png"
-      ]
-    },
-    "harbour-1": {
-      "what": "buildings and harbour structures",
-      "cols": 2,
-      "rows": 2,
-      "aspect_ratio": "4:3",
-      "each": "Each one is complete and free-standing, with its whole roof and both front walls visible down to the base.",
-      "cells": [
-        {
-          "id": "bodega_grande",
-          "footprint": [
-            4,
-            3
-          ],
-          "desc": "a large harbour warehouse: a long ochre building with a terracotta roof and two big arched cargo doors, crates and sacks stacked outside"
-        },
-        {
-          "id": "bodega",
-          "footprint": [
-            3,
-            2
-          ],
-          "desc": "a small warehouse of dark timber planks with a terracotta roof and one wide sliding door"
-        },
-        {
-          "id": "escritorio",
-          "footprint": [
-            2,
-            2
-          ],
-          "desc": "a merchant's counting house: a neat two-storey whitewashed house with a terracotta roof and blue shutters"
-        },
-        {
-          "id": "grua",
-          "footprint": [
-            1,
-            1
-          ],
-          "desc": "a wooden harbour crane: a treadwheel hoist on a timber frame with a rope and hook"
-        }
-      ],
-      "history": [
-        {
-          "task": "c3232ea1-9d4e-4013-aba5-0af61b7c3526",
-          "url": "https://edit.comfyonline.app/result/9cb87a15-7eda-4fc7-9e2d-3909d5311378.jpg",
-          "why": "Daniel: slop, mixed backgrounds. Run as a batch of nine on a layout and reference that had never passed.",
-          "at": "2026-12-01",
-          "made_with": null
-        }
-      ],
-      "task": "285eaff4-17ae-4ea6-8a13-e50e4ed150d2",
-      "url": "https://edit.comfyonline.app/result/f9373f99-993d-4008-9f93-b3b66838431e.jpg",
-      "approved": "2026-12-01",
-      "recorded": "2026-12-01",
-      "made_with": [
-        2,
-        2,
-        "4:3",
-        "https://edit.comfyonline.app/ac683588-3078-4d19-9062-9b56650db2e8.png"
-      ]
-    },
-    "ships-1": {
-      "what": "ships",
-      "cols": 2,
-      "rows": 2,
-      "aspect_ratio": "4:3",
-      "each": "Each ship is complete, shown with its bow pointing down and to the left, floating alone on the flat magenta like the objects in image 1.",
-      "cells": [
-        {
-          "id": "galeon",
-          "footprint": [
-            4,
-            2
-          ],
-          "desc": "a Spanish galleon with three masts, cream sails set, a high stern castle and a red-and-gold flag"
-        },
-        {
-          "id": "galeon_anclado",
-          "footprint": [
-            4,
-            2
-          ],
-          "desc": "the same kind of galleon at anchor with all sails furled"
-        },
-        {
-          "id": "balandra",
-          "footprint": [
-            3,
-            1
-          ],
-          "desc": "a small single-masted sloop with one triangular sail set"
-        },
-        {
-          "id": "barca_pesca",
-          "footprint": [
-            2,
-            1
-          ],
-          "desc": "a small open fishing boat with one short mast, a net piled in the bow"
-        }
-      ],
-      "history": [
-        {
-          "task": "7ef943fb-260c-4f2f-a858-19a9461a1ee0",
-          "url": "https://edit.comfyonline.app/result/19cfc3b3-bcc1-401b-991a-257e154aff3d.jpg",
-          "why": "Daniel: slop, mixed backgrounds. Run as a batch of nine on a layout and reference that had never passed.",
-          "at": "2026-12-01",
-          "made_with": null
-        }
-      ],
-      "task": "7b85f9cf-9fbb-4344-92a0-4333a72ba85b",
-      "url": "https://edit.comfyonline.app/result/1177fa0d-33f7-4dda-8f8c-3cee0557d1c1.jpg",
-      "approved": "2026-12-01",
-      "recorded": "2026-12-01",
-      "made_with": [
-        2,
-        2,
-        "4:3",
-        "https://edit.comfyonline.app/ac683588-3078-4d19-9062-9b56650db2e8.png"
-      ]
-    },
-    "ships-2": {
-      "what": "ships",
-      "cols": 2,
-      "rows": 2,
-      "aspect_ratio": "4:3",
-      "each": "Each ship is complete, shown with its bow pointing down and to the left, floating alone on the flat magenta like the objects in image 1.",
-      "cells": [
-        {
-          "id": "bote",
-          "footprint": [
-            1,
-            1
-          ],
-          "desc": "a small empty rowing boat with two oars"
-        },
-        {
-          "id": "barco_pirata",
-          "footprint": [
-            3,
-            2
-          ],
-          "desc": "a two-masted brigantine with dark patched sails and a plain black flag"
-        },
-        {
-          "id": "canoa",
-          "footprint": [
-            2,
-            1
-          ],
-          "desc": "a long dugout canoe with two paddles"
-        },
-        {
-          "id": "patache",
-          "footprint": [
-            3,
-            1
-          ],
-          "desc": "a small two-masted coastal trading boat with brown sails set"
-        }
-      ],
-      "history": "see ships-1",
-      "task": "e9286a4c-5f2f-45cd-b6db-622b95a9eaba",
-      "url": "https://edit.comfyonline.app/result/e896035a-d9f4-4d08-b080-8fe7ba2291c0.jpg",
-      "approved": "2026-12-01",
-      "recorded": "2026-12-01",
-      "made_with": [
-        2,
-        2,
-        "4:3",
-        "https://edit.comfyonline.app/ac683588-3078-4d19-9062-9b56650db2e8.png"
-      ]
-    },
-    "housing-1": {
-      "what": "buildings",
-      "cols": 2,
-      "rows": 2,
-      "aspect_ratio": "4:3",
-      "each": "Each one is complete and free-standing, with its whole roof and both front walls visible down to the base.",
-      "cells": [
-        {
-          "id": "casa_esquina",
-          "footprint": [
-            2,
-            2
-          ],
-          "desc": "a two-storey ochre town house with a terracotta roof, a corner balcony and green shutters"
-        },
-        {
-          "id": "casona",
-          "footprint": [
-            4,
-            3
-          ],
-          "desc": "a rich merchant's mansion: a large two-storey whitewashed house with a terracotta roof, a carved stone doorway and long balconies"
-        },
-        {
-          "id": "casa_tienda",
-          "footprint": [
-            2,
-            2
-          ],
-          "desc": "a one-storey cream house with a terracotta roof and a small shop window with a wooden shutter propped open"
-        },
-        {
-          "id": "choza",
-          "footprint": [
-            1,
-            1
-          ],
-          "desc": "a small round hut with mud walls and a conical palm-thatch roof"
-        }
-      ],
-      "history": [
-        {
-          "task": "f760b65a-17ac-4658-b34d-9de3bc11158d",
-          "url": "https://edit.comfyonline.app/result/c1d04f5b-7830-4d06-bb78-563d704f8ffd.jpg",
-          "why": "Daniel: slop, mixed backgrounds. Run as a batch of nine on a layout and reference that had never passed.",
-          "at": "2026-12-01",
-          "made_with": null
-        }
-      ],
-      "task": "f16cefb3-25f3-4e7c-92a3-6d899cafa47b",
-      "url": "https://edit.comfyonline.app/result/9202498e-c992-450f-a0b6-75cf4e1798f4.jpg",
-      "approved": "2026-12-01",
-      "recorded": "2026-12-01",
-      "made_with": [
-        2,
-        2,
-        "4:3",
-        "https://edit.comfyonline.app/ac683588-3078-4d19-9062-9b56650db2e8.png"
-      ]
-    },
-    "props-1": {
-      "what": "small objects",
-      "cols": 2,
-      "rows": 2,
-      "aspect_ratio": "4:3",
-      "each": "Each object is complete and stands alone.",
-      "cells": [
-        {
-          "id": "cajas",
-          "footprint": [
-            1,
-            1
-          ],
-          "desc": "a stack of three wooden crates"
-        },
-        {
-          "id": "barriles",
-          "footprint": [
-            1,
-            1
-          ],
-          "desc": "three wooden barrels, two standing and one on its side"
-        },
-        {
-          "id": "sacos",
-          "footprint": [
-            1,
-            1
-          ],
-          "desc": "a pile of five burlap sacks"
-        },
-        {
-          "id": "carreta",
-          "footprint": [
-            1,
-            1
-          ],
-          "desc": "a two-wheeled wooden ox cart, empty"
-        }
-      ],
-      "history": [
-        {
-          "task": "cad9c736-0575-4a17-8080-29498922e1d4",
-          "url": "https://edit.comfyonline.app/result/9f12d0e5-a725-4299-919a-e365f40e409a.jpg",
-          "why": "Daniel: slop, mixed backgrounds. Run as a batch of nine on a layout and reference that had never passed.",
-          "at": "2026-12-01",
-          "made_with": null
-        }
-      ],
-      "task": "8a048500-dd3e-4252-a08f-c483c82c4dcb",
-      "url": "https://edit.comfyonline.app/result/fa6b6d5d-29c7-430d-af8e-43ec329eda1e.jpg",
-      "approved": "2026-12-01",
-      "recorded": "2026-12-01",
-      "made_with": [
-        2,
-        2,
-        "4:3",
-        "https://edit.comfyonline.app/ac683588-3078-4d19-9062-9b56650db2e8.png"
-      ]
-    },
-    "props-2": {
-      "what": "small objects",
-      "cols": 2,
-      "rows": 2,
-      "aspect_ratio": "4:3",
-      "each": "Each object is complete and stands alone.",
-      "cells": [
-        {
-          "id": "pozo",
-          "footprint": [
-            1,
-            1
-          ],
-          "desc": "a round stone well with a wooden frame and bucket"
-        },
-        {
-          "id": "palma",
-          "footprint": [
-            1,
-            1
-          ],
-          "desc": "a tall coconut palm tree",
-          "px_w": 96
-        },
-        {
-          "id": "ceiba",
-          "footprint": [
-            2,
-            2
-          ],
-          "desc": "a large broad shade tree with a thick trunk"
-        },
-        {
-          "id": "arbusto",
-          "footprint": [
-            1,
-            1
-          ],
-          "desc": "a low flowering bush with red flowers",
-          "px_w": 48
-        }
-      ],
-      "history": "see props-1",
-      "task": "1b37454b-0c3b-40e7-ace4-d70be34ac822",
-      "url": "https://edit.comfyonline.app/result/db77683e-5e58-4a79-b81d-37522dbaba25.png",
-      "approved": "2026-12-01",
-      "recorded": "2026-12-01",
-      "made_with": [
-        2,
-        2,
-        "4:3",
-        "https://edit.comfyonline.app/ac683588-3078-4d19-9062-9b56650db2e8.png"
-      ]
-    },
-    "props-3": {
-      "what": "small objects",
-      "cols": 2,
-      "rows": 2,
-      "aspect_ratio": "4:3",
-      "each": "Each object is complete and stands alone.",
-      "cells": [
-        {
-          "id": "canon",
-          "footprint": [
-            1,
-            1
-          ],
-          "desc": "a black iron cannon on a wooden carriage with a small pile of cannonballs",
-          "px_w": 56
-        },
-        {
-          "id": "cruz",
-          "footprint": [
-            1,
-            1
-          ],
-          "desc": "a tall stone wayside cross on a stepped base",
-          "px_h": 96
-        },
-        {
-          "id": "fuente",
-          "footprint": [
-            1,
-            1
-          ],
-          "desc": "a small round stone fountain",
-          "px_w": 64
-        },
-        {
-          "id": "farol",
-          "footprint": [
-            1,
-            1
-          ],
-          "desc": "an iron street lantern on a wooden post",
-          "px_h": 72
-        }
-      ],
-      "history": "see props-1",
-      "task": "ed3ed1af-3c1d-480d-8544-7de220b2530f",
-      "url": "https://edit.comfyonline.app/result/6ccbf749-45f2-4bbc-beef-c28b9931fbf0.jpg",
-      "approved": "2026-12-01",
-      "recorded": "2026-12-01",
-      "made_with": [
-        2,
-        2,
-        "4:3",
-        "https://edit.comfyonline.app/ac683588-3078-4d19-9062-9b56650db2e8.png"
-      ]
-    },
-    "props-4": {
-      "what": "small objects",
-      "cols": 2,
-      "rows": 2,
-      "aspect_ratio": "4:3",
-      "each": "Each object is complete and stands alone.",
-      "cells": [
-        {
-          "id": "cerca",
-          "footprint": [
-            1,
-            1
-          ],
-          "desc": "a short section of wooden rail fence running up and to the right",
-          "px_w": 64
-        },
-        {
-          "id": "horca_heno",
-          "footprint": [
-            1,
-            1
-          ],
-          "desc": "a haystack with a pitchfork stuck in it",
-          "px_w": 60
-        },
-        {
-          "id": "ancla",
-          "footprint": [
-            1,
-            1
-          ],
-          "desc": "a large iron ship's anchor leaning on a coil of rope",
-          "px_w": 52
-        },
-        {
-          "id": "fardos",
-          "footprint": [
-            1,
-            1
-          ],
-          "desc": "two bales of cotton tied with rope",
-          "px_w": 52
-        }
-      ],
-      "history": "see props-1",
-      "task": "2d8d4bda-5f5e-4fc4-9c6d-eb4d218664e1",
-      "url": "https://edit.comfyonline.app/result/d213df67-42bc-4a3a-afb1-e3e17957d01b.jpg",
-      "approved": "2026-12-01",
-      "recorded": "2026-12-01",
-      "made_with": [
-        2,
-        2,
-        "4:3",
-        "https://edit.comfyonline.app/ac683588-3078-4d19-9062-9b56650db2e8.png"
-      ]
-    },
-    "characters-front-1": {
-      "what": "people",
-      "cols": 2,
-      "rows": 2,
-      "aspect_ratio": "4:3",
-      "each": "Each is one full-body figure standing still on its own, seen in the same isometric view, turned to face down and to the left toward the viewer (three-quarter front), arms at the sides, both feet visible. Chunky proportions with a large head, about as tall as a ground-floor doorway in image 1. Dress of the Spanish Caribbean around the year 1600.",
-      "cells": [
-        {
-          "id": "hacendado",
-          "footprint": [
-            1,
-            1
-          ],
-          "px_h": 40,
-          "desc": "a wealthy landowner: wide-brimmed dark hat, cream doublet with a red sash, dark breeches, tall boots"
-        },
-        {
-          "id": "capataz",
-          "footprint": [
-            1,
-            1
-          ],
-          "px_h": 40,
-          "desc": "an overseer: tan feathered hat, beard, rust-red jacket, grey breeches, boots (returned unasked, kept)"
-        },
-        {
-          "id": "campesino",
-          "footprint": [
-            1,
-            1
-          ],
-          "px_h": 40,
-          "desc": "a peasant farmer: broad straw hat, loose undyed shirt and trousers, bare feet, a hoe held upright"
-        },
-        {
-          "id": "tendero",
-          "footprint": [
-            1,
-            1
-          ],
-          "px_h": 40,
-          "desc": "a shopkeeper: dark soft hat, teal buttoned coat, green breeches (returned unasked, kept)"
-        },
-        {
-          "id": "artesano",
-          "footprint": [
-            1,
-            1
-          ],
-          "px_h": 40,
-          "desc": "a craftsman: red cap, rolled sleeves, brown leather apron over a linen shirt"
-        },
-        {
-          "id": "jornalero",
-          "footprint": [
-            1,
-            1
-          ],
-          "px_h": 40,
-          "desc": "a day labourer: bare head, sleeveless brown jerkin, green trousers, bare feet (returned unasked, kept)"
-        },
-        {
-          "id": "mercader",
-          "footprint": [
-            1,
-            1
-          ],
-          "px_h": 40,
-          "desc": "a merchant: dark felt hat, blue doublet with gold buttons, a ledger tucked under one arm"
-        }
-      ],
-      "history": [
-        {
-          "task": "610d66b2-6ca0-4bf9-aa79-cc6a6c2a162a",
-          "url": "https://edit.comfyonline.app/result/fc03a449-3cbe-41e0-96c8-7e1ff0f20acb.jpg",
-          "why": "Daniel: slop, mixed backgrounds. Run as a batch of nine on a layout and reference that had never passed.",
-          "at": "2026-12-01",
-          "made_with": null
-        }
-      ],
-      "task": "19d3d318-ef16-4e01-9c7a-25069acba3d7",
-      "url": "https://edit.comfyonline.app/result/d18ddc9f-997b-4807-970f-6b6eb067e75e.jpg",
-      "approved": "2026-12-01",
-      "recorded": "2026-12-01",
-      "made_with": [
-        2,
-        2,
-        "4:3",
-        "https://edit.comfyonline.app/ac683588-3078-4d19-9062-9b56650db2e8.png"
-      ],
-      "note": "Asked for four, the model returned seven clean figures in rows of 4 and 3. Daniel kept all seven (2026-12-01). People are sized by height (px_h), not width, so a hat brim or a hoe does not shrink the figure."
-    },
-    "characters-front-2": {
-      "what": "people",
-      "cols": 2,
-      "rows": 2,
-      "aspect_ratio": "4:3",
-      "each": "Each is one full-body figure standing still on its own, seen in the same isometric view, turned to face down and to the left toward the viewer (three-quarter front), arms at the sides, both feet visible. Chunky proportions with a large head, about as tall as a ground-floor doorway in image 1. Dress of the Spanish Caribbean around the year 1600.",
-      "cells": [
-        {
-          "id": "monopolista",
-          "footprint": [
-            1,
-            1
-          ],
-          "desc": "a royal licence holder: black hat with a feather, purple velvet coat with gold trim, white ruff collar",
-          "px_h": 40
-        },
-        {
-          "id": "contrabandista",
-          "footprint": [
-            1,
-            1
-          ],
-          "desc": "a smuggler: red headscarf, grey open shirt, wide belt, short sea boots",
-          "px_h": 40
-        },
-        {
-          "id": "gobernador",
-          "footprint": [
-            1,
-            1
-          ],
-          "desc": "the governor: black hat with a white plume, crimson coat with gold braid, white stockings, a staff of office",
-          "px_h": 40
-        },
-        {
-          "id": "vecino",
-          "footprint": [
-            1,
-            1
-          ],
-          "desc": "a townsman: bare head, plain grey-beige shirt and brown trousers, sandals",
-          "px_h": 40
-        }
-      ],
-      "history": "see characters-front-1",
-      "task": "48c09a24-7529-44c9-bf58-7fafefea6212",
-      "url": "https://edit.comfyonline.app/result/d013ee7e-daa7-4bcd-a56c-80120f33ddf0.jpg",
-      "approved": "2026-12-01",
-      "recorded": "2026-12-01",
-      "made_with": [
-        2,
-        2,
-        "4:3",
-        "https://edit.comfyonline.app/ac683588-3078-4d19-9062-9b56650db2e8.png"
-      ]
-    },
-    "characters-front-3": {
-      "what": "people",
-      "cols": 2,
-      "rows": 2,
-      "aspect_ratio": "4:3",
-      "each": "Each is one full-body figure standing still on its own, seen in the same isometric view, turned to face down and to the left toward the viewer (three-quarter front), arms at the sides, both feet visible. Chunky proportions with a large head, about as tall as a ground-floor doorway in image 1. Dress of the Spanish Caribbean around the year 1600.",
-      "cells": [
-        {
-          "id": "soldado",
-          "footprint": [
-            1,
-            1
-          ],
-          "desc": "a garrison soldier: steel morion helmet, steel breastplate over a yellow and red tunic, a pike held upright",
-          "px_h": 40
-        },
-        {
-          "id": "estibador",
-          "footprint": [
-            1,
-            1
-          ],
-          "desc": "a dock worker: bare-chested, short canvas trousers, a sack carried on one shoulder",
-          "px_h": 40
-        },
-        {
-          "id": "fraile",
-          "footprint": [
-            1,
-            1
-          ],
-          "desc": "a friar: brown hooded habit with a rope belt, sandals, hands folded",
-          "px_h": 40
-        },
-        {
-          "id": "vendedora",
-          "footprint": [
-            1,
-            1
-          ],
-          "desc": "a market woman: white blouse, long red skirt, a headwrap, a basket of fruit balanced on her head",
-          "px_h": 40
-        }
-      ],
-      "history": "see characters-front-1",
-      "task": "8a8128bc-839e-4085-9f07-041a64f068b1",
-      "url": "https://edit.comfyonline.app/result/facc5dc3-781e-4577-af0d-e579502ff195.jpg",
-      "approved": "2026-12-01",
-      "recorded": "2026-12-01",
-      "made_with": [
-        2,
-        2,
-        "4:3",
-        "https://edit.comfyonline.app/ac683588-3078-4d19-9062-9b56650db2e8.png"
-      ]
-    },
-    "buildings-mixed-1": {
-      "what": "buildings and structures",
-      "cols": 2,
-      "rows": 2,
-      "aspect_ratio": "4:3",
-      "each": "Each one is complete and free-standing, with its whole roof and both front walls visible down to the base.",
-      "cells": [
-        {
-          "id": "mina",
-          "footprint": [
-            3,
-            2
-          ],
-          "desc": "a mine entrance: a dark timber-framed tunnel mouth set in a low grey rock outcrop, with a small ore cart in front"
-        },
-        {
-          "id": "choza_monte",
-          "footprint": [
-            2,
-            2
-          ],
-          "desc": "a forest gatherer's hut of rough poles with a palm-thatch roof, bundles of tree bark stacked beside it"
-        },
-        {
-          "id": "fundicion",
-          "footprint": [
-            3,
-            2
-          ],
-          "desc": "a smelting house: a squat stone building with a terracotta roof and a tall brick furnace chimney, a pile of ore beside it"
-        },
-        {
-          "id": "aserradero",
-          "footprint": [
-            3,
-            2
-          ],
-          "desc": "a sawmill and brick kiln yard: an open shed with stacked planks next to a domed brick kiln"
-        }
-      ],
-      "task": "a031a452-620c-454c-95be-82f91f3bc9ec",
-      "url": "https://edit.comfyonline.app/result/26bcc3fb-5bff-4fbf-afb8-6c71af88bfe1.jpg",
-      "approved": "2026-12-01",
-      "recorded": "2026-12-01",
-      "made_with": [
-        2,
-        2,
-        "4:3",
-        "https://edit.comfyonline.app/ac683588-3078-4d19-9062-9b56650db2e8.png"
-      ]
-    },
-    "buildings-mixed-2": {
-      "what": "buildings and structures",
-      "cols": 2,
-      "rows": 2,
-      "aspect_ratio": "4:3",
-      "each": "Each one is complete and free-standing, with its whole roof and both front walls visible down to the base.",
-      "cells": [
-        {
-          "id": "botica",
-          "footprint": [
-            2,
-            2
-          ],
-          "desc": "an apothecary and dye shop: a small white house with a terracotta roof, shelves of jars visible through an open front and a large blue-stained tub outside"
-        },
-        {
-          "id": "casa_moneda",
-          "footprint": [
-            3,
-            2
-          ],
-          "desc": "a mint: a solid two-storey stone building with a terracotta roof, an iron-bound door and small barred windows"
-        },
-        {
-          "id": "muralla",
-          "footprint": [
-            3,
-            1
-          ],
-          "desc": "a straight section of thick grey stone city wall with crenellations, running up and to the right"
-        },
-        {
-          "id": "cuartel",
-          "footprint": [
-            4,
-            2
-          ],
-          "desc": "a barracks: a long low stone building with a terracotta roof and a row of small windows"
-        }
-      ],
-      "task": "dd5752e2-2671-411e-af1d-bd2b71313c04",
-      "url": "https://edit.comfyonline.app/result/8314201a-bda0-490f-9a2b-cd9fbfcbad65.jpg",
-      "approved": "2026-12-01",
-      "recorded": "2026-12-01",
-      "made_with": [
-        2,
-        2,
-        "4:3",
-        "https://edit.comfyonline.app/ac683588-3078-4d19-9062-9b56650db2e8.png"
-      ]
-    },
-    "buildings-mixed-3": {
-      "what": "buildings and structures",
-      "cols": 2,
-      "rows": 2,
-      "aspect_ratio": "4:3",
-      "each": "Each one is complete and free-standing, with its whole roof and both front walls visible down to the base.",
-      "cells": [
-        {
-          "id": "muelle",
-          "footprint": [
-            3,
-            1
-          ],
-          "desc": "a section of wooden pier: thick plank decking on dark wooden piles, running up and to the right"
-        },
-        {
-          "id": "astillero",
-          "footprint": [
-            3,
-            2
-          ],
-          "desc": "a small shipyard: the wooden ribs of an unfinished hull resting on a timber slipway"
-        },
-        {
-          "id": "choza_larga",
-          "footprint": [
-            2,
-            1
-          ],
-          "desc": "a low rectangular hut of cane and mud with a palm-thatch roof and a cooking fire pit outside"
-        },
-        {
-          "id": "posada",
-          "footprint": [
-            3,
-            2
-          ],
-          "desc": "an inn: a two-storey ochre building with a terracotta roof, a wide gateway for carts and a lantern by the door"
-        }
-      ],
-      "task": "2528417e-c3a8-4b36-b805-d71a216ab610",
-      "url": "https://edit.comfyonline.app/result/1388fa19-29f3-4dda-aae1-d374a18ccd25.jpg",
-      "approved": "2026-12-01",
-      "recorded": "2026-12-01",
-      "made_with": [
-        2,
-        2,
-        "4:3",
-        "https://edit.comfyonline.app/ac683588-3078-4d19-9062-9b56650db2e8.png"
-      ]
-    },
-    "civic-2": {
-      "what": "buildings",
-      "cols": 2,
-      "rows": 2,
-      "aspect_ratio": "4:3",
-      "each": "Each one is complete and free-standing, with its whole roof and both front walls visible down to the base.",
-      "cells": [
-        {
-          "id": "palacio_gobernador",
-          "footprint": [
-            6,
-            4
-          ],
-          "desc": "a grand governor's palace, clearly the most important house in town: two tall storeys, a long stone arcade of round arches along the whole ground floor, a continuous dark wooden balcony gallery along the whole upper floor, whitewashed walls, a big terracotta hip roof, a carved stone doorway in the middle with a stone coat of arms above it, and a flagpole on the roof flying a plain red and yellow banner"
-        },
-        {
-          "id": "muralla_alta",
-          "footprint": [
-            5,
-            1
-          ],
-          "desc": "one straight section of a tall, thick stone city wall, as tall as a two-storey house, with a sloped base, battlements along the top and a walkway behind them; the wall runs from the upper left to the lower right",
-          "note": "Drawn as a five-tile section so it stands about four people tall; at three tiles it came out no taller than the old wall."
-        },
-        {
-          "id": "puerta_alta",
-          "footprint": [
-            4,
-            2
-          ],
-          "desc": "a tall fortified city gate in the same stone: one wide round-arched gateway with open wooden doors, between two square towers taller than a two-storey house, battlements on top and a small bell gable above the arch"
-        },
-        {
-          "id": "baluarte_alto",
-          "footprint": [
-            4,
-            4
-          ],
-          "desc": "a tall angular corner bastion in the same stone, as tall as a two-storey house, with sloped walls, battlements, two black cannon on its flat top and a small round domed sentry box on the outer corner"
-        }
-      ],
-      "note": "QA 2026-12-01: the governor's house looked like any merchant house; the wall was person-height.",
-      "task": "00b667e3-28cc-4896-88a3-4e89b2ad6693",
-      "url": "https://edit.comfyonline.app/result/2cf471da-98ae-4e63-b542-9a9527d6546e.png",
-      "approved": "2026-12-01",
-      "recorded": "2026-12-01",
-      "made_with": [
-        2,
-        2,
-        "4:3",
-        "https://edit.comfyonline.app/ac683588-3078-4d19-9062-9b56650db2e8.png"
-      ]
-    },
-    "housing-2": {
-      "what": "buildings",
-      "cols": 2,
-      "rows": 2,
-      "aspect_ratio": "4:3",
-      "each": "Each one is complete and free-standing, with its whole roof and both front walls visible down to the base.",
-      "cells": [
-        {
-          "id": "meson",
-          "footprint": [
-            3,
-            2
-          ],
-          "desc": "a Spanish colonial inn: two storeys, whitewashed walls, a wide arched carriage entrance, a long dark wooden balcony across the upper floor, terracotta roof, an iron lantern by the door"
-        },
-        {
-          "id": "casa_balcon",
-          "footprint": [
-            2,
-            2
-          ],
-          "desc": "a two-storey Spanish colonial corner house: pale ochre plastered walls, a dark wooden corner balcony with a small tiled roof, plain wooden shutters, terracotta roof, a heavy wooden door"
-        },
-        {
-          "id": "bohio",
-          "footprint": [
-            2,
-            2
-          ],
-          "desc": "a bohio hut: pale cane and mud walls, a tall golden palm-thatch roof, an open doorway, a clay water jar by the door"
-        },
-        {
-          "id": "bohio_largo",
-          "footprint": [
-            1,
-            2
-          ],
-          "desc": "a long low hut with pale plank walls and a golden palm-thatch roof, a bench by the door"
-        }
-      ],
-      "note": "QA 2026-12-01: posada and casa_esquina read northern European and casa_esquina looked lit from the other side; choza_monte was much darker than its neighbours; choza_larga's cooking fire read as a traffic cone.",
-      "task": "88d017ba-69dc-402e-bc3b-765b45f85101",
-      "url": "https://edit.comfyonline.app/result/60effd6f-2b0f-4f0d-bbcb-dc7b3dcd0f06.jpg",
-      "approved": "2026-12-01",
-      "recorded": "2026-12-01",
-      "made_with": [
-        2,
-        2,
-        "4:3",
-        "https://edit.comfyonline.app/ac683588-3078-4d19-9062-9b56650db2e8.png"
-      ]
-    },
-    "characters-back-2": {
-      "what": "people",
-      "cols": 2,
-      "rows": 2,
-      "aspect_ratio": "4:3",
-      "needs": "characters-front-2",
-      "reference": {
-        "kind": "front sheet of the same people",
-        "url": "https://edit.comfyonline.app/result/d013ee7e-daa7-4bcd-a56c-80120f33ddf0.jpg",
-        "intro": "Image 1 shows four people seen from the front, each on the same flat magenta background. Draw the SAME four people, in the same four places and the same order, at exactly the same size, with the same clothes, colours, hats, pixel size, outlines and light as in image 1. The only change: each person has turned round and is now seen from behind."
-      },
-      "each": "Each is one full-body figure standing still, seen from behind in the same isometric view: facing up and to the right, away from the viewer (three-quarter back view), so the back of the head or hat, the back of the coat or shirt and the heels are visible, and the face is not. Same height as in image 1.",
-      "cells": [
-        {
-          "id": "monopolista_back",
-          "footprint": [
-            1,
-            1
-          ],
-          "px_h": 40,
-          "desc": "the royal licence holder from image 1, seen from behind"
-        },
-        {
-          "id": "contrabandista_back",
-          "footprint": [
-            1,
-            1
-          ],
-          "px_h": 40,
-          "desc": "the smuggler from image 1, seen from behind"
-        },
-        {
-          "id": "gobernador_back",
-          "footprint": [
-            1,
-            1
-          ],
-          "px_h": 40,
-          "desc": "the governor from image 1, seen from behind"
-        },
-        {
-          "id": "vecino_back",
-          "footprint": [
-            1,
-            1
-          ],
-          "px_h": 40,
-          "desc": "the townsman from image 1, seen from behind"
-        }
-      ],
-      "note": "Test of a new recipe (2026-12-02): back views drawn from the approved front sheet, so the people match. One sheet only until it has been seen. Approved 2026-12-02: all four match their fronts. (pack flagged the backdrop at 24 against a limit of 22; it is flat to the eye and the cut-outs are clean.)",
-      "task": "404102cc-3fdb-4269-8715-f5b11f927898",
-      "url": "https://edit.comfyonline.app/result/c6bbf360-99d0-411d-a3dc-31e8c74957b2.jpg",
-      "approved": "2026-12-02",
-      "recorded": "2026-12-02",
-      "made_with": [
-        2,
-        2,
-        "4:3",
-        "own reference: front sheet of the same people"
-      ]
-    },
-    "characters-back-1": {
-      "what": "people",
-      "cols": 4,
-      "rows": 2,
-      "aspect_ratio": "4:3",
-      "needs": "characters-front-1",
-      "reference": {
-        "kind": "front sheet of the same people",
-        "url": "https://edit.comfyonline.app/result/d18ddc9f-997b-4807-970f-6b6eb067e75e.jpg",
-        "intro": "Image 1 shows seven people seen from the front, each on the same flat magenta background. Draw the SAME seven people, in the same seven places and the same order, at exactly the same size, with the same clothes, colours, hats, pixel size, outlines and light as in image 1. The only change: each person has turned round and is now seen from behind."
-      },
-      "each": "Each is one full-body figure standing still, seen from behind in the same isometric view: facing up and to the right, away from the viewer (three-quarter back view), so the back of the head or hat, the back of the coat or shirt and the heels are visible, and the face is not. Same height as in image 1.",
-      "cells": [
-        {
-          "id": "hacendado_back",
-          "footprint": [
-            1,
-            1
-          ],
-          "px_h": 40,
-          "desc": "the wealthy landowner from image 1, seen from behind"
-        },
-        {
-          "id": "capataz_back",
-          "footprint": [
-            1,
-            1
-          ],
-          "px_h": 40,
-          "desc": "the overseer from image 1, seen from behind"
-        },
-        {
-          "id": "campesino_back",
-          "footprint": [
-            1,
-            1
-          ],
-          "px_h": 40,
-          "desc": "the peasant farmer from image 1, seen from behind"
-        },
-        {
-          "id": "tendero_back",
-          "footprint": [
-            1,
-            1
-          ],
-          "px_h": 40,
-          "desc": "the shopkeeper from image 1, seen from behind"
-        },
-        {
-          "id": "artesano_back",
-          "footprint": [
-            1,
-            1
-          ],
-          "px_h": 40,
-          "desc": "the craftsman from image 1, seen from behind"
-        },
-        {
-          "id": "jornalero_back",
-          "footprint": [
-            1,
-            1
-          ],
-          "px_h": 40,
-          "desc": "the day labourer from image 1, seen from behind"
-        },
-        {
-          "id": "mercader_back",
-          "footprint": [
-            1,
-            1
-          ],
-          "px_h": 40,
-          "desc": "the merchant from image 1, seen from behind"
-        }
-      ],
-      "note": "Back views from the approved front sheet (recipe proven by characters-back-2).",
-      "task": "a25e524c-a732-4fc2-b889-d9e6c83807de",
-      "url": "https://edit.comfyonline.app/result/faf60bb6-4420-4ea7-ad4e-b1a5c3904c7e.jpg",
-      "approved": "2026-12-02",
-      "recorded": "2026-12-02",
-      "made_with": [
-        4,
-        2,
-        "4:3",
-        "own reference: front sheet of the same people"
-      ]
-    },
-    "characters-back-3": {
-      "what": "people",
-      "cols": 2,
-      "rows": 2,
-      "aspect_ratio": "4:3",
-      "needs": "characters-front-3",
-      "reference": {
-        "kind": "front sheet of the same people",
-        "url": "https://edit.comfyonline.app/result/facc5dc3-781e-4577-af0d-e579502ff195.jpg",
-        "intro": "Image 1 shows four people seen from the front, each on the same flat magenta background. Draw the SAME four people, in the same four places and the same order, at exactly the same size, with the same clothes, colours, hats, pixel size, outlines and light as in image 1. The only change: each person has turned round and is now seen from behind."
-      },
-      "each": "Each is one full-body figure standing still, seen from behind in the same isometric view: facing up and to the right, away from the viewer (three-quarter back view), so the back of the head or hat, the back of the coat or shirt and the heels are visible, and the face is not. Same height as in image 1.",
-      "cells": [
-        {
-          "id": "soldado_back",
-          "footprint": [
-            1,
-            1
-          ],
-          "px_h": 40,
-          "desc": "the garrison soldier from image 1, seen from behind"
-        },
-        {
-          "id": "estibador_back",
-          "footprint": [
-            1,
-            1
-          ],
-          "px_h": 40,
-          "desc": "the dock worker from image 1, seen from behind"
-        },
-        {
-          "id": "fraile_back",
-          "footprint": [
-            1,
-            1
-          ],
-          "px_h": 40,
-          "desc": "the friar from image 1, seen from behind"
-        },
-        {
-          "id": "vendedora_back",
-          "footprint": [
-            1,
-            1
-          ],
-          "px_h": 40,
-          "desc": "the market woman from image 1, seen from behind"
-        }
-      ],
-      "note": "Back views from the approved front sheet (recipe proven by characters-back-2).",
-      "task": "183d6f5f-e389-49d5-985d-dc4a57cd1a14",
-      "url": "https://edit.comfyonline.app/result/08caa9fd-1037-45a6-8f2c-f5d6dcae4f82.jpg",
-      "approved": "2026-12-02",
-      "recorded": "2026-12-02",
-      "made_with": [
-        2,
-        2,
-        "4:3",
-        "own reference: front sheet of the same people"
-      ]
-    },
-    "iglesias-1": {
-      "what": "buildings",
-      "cols": 2,
-      "rows": 2,
-      "aspect_ratio": "4:3",
-      "each": "Each one is complete and free-standing, with its whole roof and both front walls visible down to the base.",
-      "cells": [
-        {
-          "id": "iglesia_santo_domingo",
-          "footprint": [
-            5,
-            6
-          ],
-          "desc": "a large Dominican convent church of the Spanish Caribbean around 1600, clearly different from a cathedral: plain walls plastered in warm yellow ochre, heavy stone buttresses along the side wall, a wide gabled front with one carved stone doorway and a round window above it, a low square bell tower that is only a little taller than the roof, a long terracotta gable roof"
-        },
-        {
-          "id": "iglesia_compania",
-          "footprint": [
-            5,
-            5
-          ],
-          "desc": "a Jesuit college church around 1600 built of pale coral stone blocks: a tall flat stone front with a round-arched doorway between two pairs of columns, two short matching bell towers one at each end of the front, a terracotta roof behind them, and a two-storey whitewashed college wing with a wooden balcony attached along one side"
-        },
-        {
-          "id": "iglesia_san_francisco",
-          "footprint": [
-            6,
-            5
-          ],
-          "desc": "a Franciscan friary: a simple whitewashed church with a bell gable (a flat wall with three small arched openings holding bells) instead of a tower, a plain arched doorway, a terracotta roof, and beside it a square one-storey cloister with an arcade of round arches around a small garden courtyard with a tree in the middle"
-        },
-        {
-          "id": "iglesia_trinidad",
-          "footprint": [
-            4,
-            4
-          ],
-          "desc": "a small humble parish church of a poor quarter: low whitewashed walls with a band of ochre at the base, one modest square bell tower with a little red tiled cap, a plain wooden double door, a terracotta gable roof, a wooden cross on the gable"
-        }
-      ],
-      "note": "Stage 5 of the real-plan map: the four churches that wore the cathedral sprite. Each must read as a different building from the cathedral and from each other. 2026-12-02 Daniel: the Jesuit church 'looks weird, different front and back' (a pink stone front on a white house). iglesia_compania is published but not used; iglesia_jesuitas in civic-3 replaces it.",
-      "task": "dfc4da44-41f3-493b-943a-98c2f5c30edc",
-      "url": "https://edit.comfyonline.app/result/dd349358-7a51-4663-91e0-2391a28f472f.jpg",
-      "approved": "2026-12-02",
-      "recorded": "2026-12-02",
-      "made_with": [
-        2,
-        2,
-        "4:3",
-        "https://edit.comfyonline.app/ac683588-3078-4d19-9062-9b56650db2e8.png"
-      ]
-    },
-    "fuerte-1": {
-      "what": "buildings",
-      "cols": 2,
-      "rows": 2,
-      "aspect_ratio": "4:3",
-      "each": "Each one is complete and free-standing, visible down to its base.",
-      "cells": [
-        {
-          "id": "castillo",
-          "footprint": [
-            9,
-            9
-          ],
-          "desc": "a large Spanish stone fortress on top of a low hill, the strongest building in the picture: thick sloped walls of grey-brown stone in two stepped levels, angular bastions at the corners, battlements, several black cannon on the upper platform, a ramp leading up to an arched gate, small round domed sentry boxes on the outer corners, a tall flagpole flying a white flag with a ragged red diagonal cross, dry grass on the hill slopes around the base"
-        },
-        {
-          "id": "bateria",
-          "footprint": [
-            4,
-            3
-          ],
-          "desc": "a low stone gun battery by the shore: a thick low curved parapet of grey stone with four openings, four black cannon on wooden carriages behind it on a flagstone platform, a pile of cannonballs, a small powder hut with a tiled roof at the back"
-        },
-        {
-          "id": "garita",
-          "footprint": [
-            1,
-            1
-          ],
-          "px_h": 90,
-          "desc": "one small round stone sentry box with a domed top and a narrow slit window, standing on a short piece of stone wall"
-        },
-        {
-          "id": "hospital_lazaro",
-          "footprint": [
-            5,
-            3
-          ],
-          "desc": "a poor country hospital outside the town: a long low whitewashed building with a deep shady porch on wooden posts along the front, a terracotta roof, a tiny chapel with a wooden cross at one end, a low fence and a well in front"
-        }
-      ],
-      "note": "Stage 5 of the real-plan map: the fort on San Lazaro hill and what stands outside the walls.",
-      "task": "3ae32f3b-c836-42f8-99ab-5e5cb21628c5",
-      "url": "https://edit.comfyonline.app/result/a93edf38-d0bd-4bf8-9295-0183181a3d8a.jpg",
-      "approved": "2026-12-02",
-      "recorded": "2026-12-02",
-      "made_with": [
-        2,
-        2,
-        "4:3",
-        "https://edit.comfyonline.app/ac683588-3078-4d19-9062-9b56650db2e8.png"
-      ]
-    },
-    "conventos-1": {
-      "what": "buildings",
-      "cols": 2,
-      "rows": 2,
-      "aspect_ratio": "4:3",
-      "each": "Each one is complete and free-standing, with its whole roof and both front walls visible down to the base.",
-      "cells": [
-        {
-          "id": "convento",
-          "footprint": [
-            6,
-            6
-          ],
-          "desc": "a large convent of the Spanish Caribbean around 1600: four two-storey whitewashed wings with terracotta roofs built in a square around an open cloister courtyard that can be seen from above, with an arcade of round arches on both floors of the courtyard, a garden with a well in the middle, a small chapel front with a bell gable on the street corner, few and small barred windows on the outside walls"
-        },
-        {
-          "id": "convento_huerta",
-          "footprint": [
-            6,
-            5
-          ],
-          "desc": "a nuns' convent behind a high plain whitewashed wall: a long two-storey house with a wooden lattice balcony and a terracotta roof, a small church front with a bell gable at one end, and inside the wall a kitchen garden with rows of vegetables, two orange trees and a well"
-        },
-        {
-          "id": "matadero",
-          "footprint": [
-            4,
-            3
-          ],
-          "desc": "the town slaughterhouse and meat market: a big open shed with a terracotta roof on thick masonry pillars, sides of meat hanging from the beams, a stone water trough, a wooden cattle pen with two brown cows at one end"
-        },
-        {
-          "id": "hospital",
-          "footprint": [
-            5,
-            4
-          ],
-          "desc": "a town hospital run by friars: a two-storey whitewashed building with a long arcade of round arches on the ground floor and a row of shuttered windows above, a terracotta hip roof, a stone doorway with a small cross above it, a little bell on the roof ridge"
-        }
-      ],
-      "note": "Stage 5 of the real-plan map: the convents on the plan (La Merced, San Agustin, Santa Clara, San Diego), El Matadero in Getsemani and a hospital.",
-      "task": "6c95e60a-826d-4d97-8091-431e089b5748",
-      "url": "https://edit.comfyonline.app/result/9cae2b7b-c31e-4b1b-a579-9aee68629253.jpg",
-      "approved": "2026-12-02",
-      "recorded": "2026-12-02",
-      "made_with": [
-        2,
-        2,
-        "4:3",
-        "https://edit.comfyonline.app/ac683588-3078-4d19-9062-9b56650db2e8.png"
-      ]
-    },
-    "civic-3": {
-      "what": "buildings",
-      "cols": 2,
-      "rows": 2,
-      "aspect_ratio": "4:3",
-      "each": "Each one is complete and free-standing, with its whole roof and both front walls visible down to the base.",
-      "cells": [
-        {
-          "id": "iglesia_jesuitas",
-          "footprint": [
-            5,
-            5
-          ],
-          "desc": "a Jesuit church around 1600 that is one single building, built entirely of the same pale coral stone blocks on every wall, front, side and back alike: a tall stone front with a round-arched doorway between two pairs of columns and two short matching bell towers, one long nave behind it with small arched windows and stone buttresses along the side wall, and one terracotta gable roof over the whole nave; no other wing or house attached"
-        },
-        {
-          "id": "palacio_inquisicion",
-          "footprint": [
-            5,
-            4
-          ],
-          "desc": "the palace of the Inquisition: a severe two-storey whitewashed town palace with a terracotta hip roof, a very large carved stone doorway in the middle with a stone coat of arms above it, a row of dark wooden box balconies on the upper floor, small barred windows on the ground floor, and a little barred window with a cross beside the door"
-        },
-        {
-          "id": "cabildo",
-          "footprint": [
-            5,
-            3
-          ],
-          "desc": "the town council house: a long two-storey whitewashed building with an open arcade of round arches along the whole ground floor and a second open arcade gallery along the whole upper floor, a terracotta roof, a small bell turret in the middle of the roof, and a wooden notice board by the middle arch"
-        },
-        {
-          "id": "mercado",
-          "footprint": [
-            5,
-            3
-          ],
-          "desc": "a covered market hall open on all sides: a long terracotta roof carried on two rows of thick whitewashed masonry pillars, with stalls underneath piled with fruit, sacks, fish and bolts of cloth, baskets and barrels around the pillars"
-        }
-      ],
-      "note": "Stage 5 of the real-plan map: the Jesuit church again as one stone building, and three civic buildings for the Plaza Mayor and the Plaza de los Coches.",
-      "task": "81acabe4-0405-454d-8956-d09159ccadbe",
-      "url": "https://edit.comfyonline.app/result/fb217837-dec5-45e8-9b92-645013a7148c.jpg",
-      "approved": "2026-12-02",
-      "recorded": "2026-12-02",
-      "made_with": [
-        2,
-        2,
-        "4:3",
-        "https://edit.comfyonline.app/ac683588-3078-4d19-9062-9b56650db2e8.png"
-      ]
-    },
-    "harbour-2": {
-      "what": "buildings and harbour structures",
-      "cols": 2,
-      "rows": 2,
-      "aspect_ratio": "4:3",
-      "needs": "civic-2",
-      "reference": {
-        "kind": "the approved wall sheet",
-        "url": "https://edit.comfyonline.app/result/2cf471da-98ae-4e63-b542-9a9527d6546e.png",
-        "intro": "Image 1 shows four objects on a flat magenta background; one of them is a straight section of a tall grey-brown stone city wall with battlements. Match the pixel size, level of detail, palette, outlines, light direction and viewing angle of image 1 exactly, and use exactly the same stone, the same battlements and the same wall height as that wall for the stone objects below. Draw the different objects listed below, not the ones in image 1."
-      },
-      "each": "Each one is complete and free-standing, visible down to its base.",
-      "cells": [
-        {
-          "id": "torreon",
-          "footprint": [
-            2,
-            2
-          ],
-          "desc": "one square stone wall tower standing alone, in the same stone as the city wall and a little taller than it, with a slightly sloped base, battlements around its flat top and one narrow slit window on each visible face; no wall attached to it on any side"
-        },
-        {
-          "id": "muelle_grande",
-          "footprint": [
-            2,
-            4
-          ],
-          "desc": "one section of a broad timber wharf, twice as wide as a simple pier: heavy plank decking on thick dark wooden piles, with iron mooring posts along both edges and a few coils of rope, running up and to the right",
-          "anchor_x": 128,
-          "anchor_x_hd": 128,
-          "note": "The art runs down and to the right, so it lies 4 tiles along its left-front wall; publish guessed it the other way round (2x4) and the wharves came out running along the quay."
-        },
-        {
-          "id": "tinglado",
-          "footprint": [
-            5,
-            2
-          ],
-          "desc": "a long open customs shed for a quay: a terracotta roof on a row of thick timber posts, open on all sides, with stacked crates, barrels and bales of cloth underneath and a weighing scale at one end"
-        },
-        {
-          "id": "aduana_real",
-          "footprint": [
-            7,
-            4
-          ],
-          "desc": "the royal customs house, a very long and important two-storey building of the Spanish Caribbean around 1600: an arcade of many round stone arches along the whole ground floor, a long wooden balcony gallery along the whole upper floor, whitewashed walls, a terracotta hip roof, a carved stone doorway in the middle with a royal coat of arms above it"
-        }
-      ],
-      "note": "2026-12-02 Daniel: 'you still haven't fixed weird wall intersections' (two straight sections crossing at a turn show their cut ends) and 'pier is way too small and insignificant... aduana building should be bigger'. A tower for every turn of the wall, a broad wharf, a quay shed, a customs house of the right size.",
-      "task": "c165b9ac-7ba7-45ba-95e9-a353715f900c",
-      "url": "https://edit.comfyonline.app/result/80ac7fe5-80b4-4d79-b133-ddcc9c4c89ab.jpg",
-      "approved": "2026-12-02",
-      "recorded": "2026-12-02",
-      "made_with": [
-        2,
-        2,
-        "4:3",
-        "own reference: the approved wall sheet"
-      ]
-    },
-    "walls-across-1": {
-      "what": "buildings and structures",
-      "cols": 2,
-      "rows": 2,
-      "aspect_ratio": "4:3",
-      "needs": "civic-2",
-      "reference": {
-        "kind": "the approved wall sheet",
-        "url": "https://edit.comfyonline.app/result/2cf471da-98ae-4e63-b542-9a9527d6546e.png",
-        "intro": "Image 1 shows four objects on a flat magenta background; one of them is a straight section of a tall grey-brown stone city wall with battlements, running diagonally. Use exactly the same stone, the same block size, the same colours, the same battlements, the same wall height and the same pixel size, outlines and light for the wall pieces below. Draw the different pieces listed below, not the ones in image 1."
-      },
-      "each": "Each one is a free-standing piece of wall, complete from its foot to its battlements, with both ends cut off cleanly and vertically so it can be joined to another piece.",
-      "cells": [
-        {
-          "id": "muralla_frente",
-          "footprint": [
-            3,
-            3
-          ],
-          "desc": "a long straight section of the city wall, six blocks long; the long front face of the wall looks straight at the viewer, square to the picture, so the wall runs exactly horizontally across the picture from left to right; its top edge and its foot are horizontal lines; the walkway and battlements on top are seen from above at the same angle as in image 1; a slightly sloped foot, a band of stone at the top, a row of square merlons along the front of the walkway"
-        },
-        {
-          "id": "muralla_frente_corta",
-          "footprint": [
-            2,
-            2
-          ],
-          "desc": "a short straight section of the same city wall, half as long; the long front face of the wall looks straight at the viewer, square to the picture, so the wall runs exactly horizontally across the picture from left to right; its top edge and its foot are horizontal lines; the walkway and battlements on top are seen from above at the same angle as in image 1"
-        },
-        {
-          "id": "muralla_frente_garita",
-          "footprint": [
-            3,
-            3
-          ],
-          "desc": "the same long straight section of city wall, with a small round stone sentry box with a domed top standing on the walkway at the middle; the long front face of the wall looks straight at the viewer, square to the picture, so the wall runs exactly horizontally across the picture from left to right; its top edge and its foot are horizontal lines; the walkway and battlements on top are seen from above at the same angle as in image 1"
-        },
-        {
-          "id": "muralla_frente_desague",
-          "footprint": [
-            3,
-            3
-          ],
-          "desc": "the same long straight section of city wall, with a small arched stone drain opening at its foot and a few patches of moss; the long front face of the wall looks straight at the viewer, square to the picture, so the wall runs exactly horizontally across the picture from left to right; its top edge and its foot are horizontal lines; the walkway and battlements on top are seen from above at the same angle as in image 1"
-        }
-      ],
-      "note": "2026-12-02 Daniel chose option C as the alternative to dressing the drawn wall in the approved art (option A): wall art for the third direction, running straight across the screen. A wall running straight up the screen is seen edge-on in this view and cannot show a face in any art; the plan already keeps its sides off that line. Test sheet.",
-      "view": "isometric pixel-art view from exactly the same height and angle as image 1 (seen from above at the same slope, the same 2:1 pixel steps on slanted lines), but each wall piece is turned so that it runs straight across the picture: its long front face looks directly at the viewer, and the top of the wall is seen from above as a horizontal band",
-      "task": "83611da6-2236-4ed6-9744-75963b5913d8",
-      "url": "https://edit.comfyonline.app/result/5883a912-ba34-4457-9571-7a6924ac38bb.jpg",
-      "approved": null,
-      "recorded": "2026-12-03",
-      "made_with": [
-        2,
-        2,
-        "4:3",
-        "own reference: the approved wall sheet"
-      ]
+    {
+     "id": "panaderia",
+     "footprint": [
+      3,
+      2
+     ],
+     "desc": "a small bakery with white walls, a terracotta roof, a brick oven chimney on one side and a basket of loaves by the door",
+     "anchor_x": 68,
+     "anchor_note": "the bread basket hangs lower than the wall corner",
+     "anchor_x_hd": 78
     }
+   ],
+   "hd": false
   },
-  "planned_not_specified_yet": {
-    "icons-1/icons-2": "40 goods icons from resources.BASE_PRICES, flat front view, 5x4 per sheet",
-    "portraits": "12 character busts, 4x3",
-    "terrain": "isometric ground tiles; first attempt in code from the palette, generated only if that looks poor"
+  "buildings-town-b": {
+   "what": "buildings",
+   "cols": 2,
+   "rows": 2,
+   "aspect_ratio": "4:3",
+   "each": "Each building is complete and free-standing, with its whole roof and both front walls visible down to the base.",
+   "cells": [
+    {
+     "id": "molino",
+     "footprint": [
+      3,
+      2
+     ],
+     "desc": "a stone mill house with a terracotta roof and a large wooden mill wheel fixed to its right-front wall"
+    },
+    {
+     "id": "taberna",
+     "footprint": [
+      3,
+      2
+     ],
+     "desc": "a tavern with ochre walls, a terracotta roof, two wide dark doorways and four wooden barrels stacked against its left-front wall"
+    },
+    {
+     "id": "aduana",
+     "footprint": [
+      4,
+      3
+     ],
+     "desc": "a customs house: a wide two-storey grey stone building with a row of four round arches along the ground floor, small arched windows above and a terracotta roof"
+    },
+    {
+     "id": "puesto_fruta",
+     "footprint": [
+      1,
+      1
+     ],
+     "desc": "three small wooden market stalls in a row, with striped red-and-yellow, blue-and-white and green-and-white awnings, heaped with fruit, bread and cloth"
+    },
+    {
+     "id": "puesto_pan",
+     "footprint": [
+      1,
+      1
+     ],
+     "desc": "(second stall of the row above)"
+    },
+    {
+     "id": "puesto_tela",
+     "footprint": [
+      1,
+      1
+     ],
+     "desc": "(third stall of the row above)"
+    }
+   ],
+   "note": "Requested as 4 cells; the row of three stalls is sliced as three separate sprites, so 6 objects are expected.",
+   "task": "165cf63f-3f7e-4767-9f3b-19329ca2d62f",
+   "url": "https://edit.comfyonline.app/result/c5ed869b-0af7-4fb3-933d-36433607a204.jpg",
+   "approved": "2026-12-01",
+   "recorded": "2026-12-01",
+   "hd": false
+  },
+  "buildings-country-1": {
+   "what": "buildings",
+   "cols": 2,
+   "rows": 2,
+   "aspect_ratio": "4:3",
+   "each": "Each one is complete and free-standing, with its whole roof and both front walls visible down to the base.",
+   "cells": [
+    {
+     "id": "hacienda",
+     "footprint": [
+      4,
+      3
+     ],
+     "desc": "a large hacienda house: long whitewashed single-storey building with a terracotta roof and a shaded wooden veranda along its left-front wall"
+    },
+    {
+     "id": "granero",
+     "footprint": [
+      3,
+      2
+     ],
+     "desc": "a wooden barn with a thatched roof and wide double doors, sacks of grain by the door"
+    },
+    {
+     "id": "rancho",
+     "footprint": [
+      3,
+      2
+     ],
+     "desc": "a small ranch house with adobe walls and a terracotta roof, attached to a wooden cattle pen made of rail fence"
+    },
+    {
+     "id": "pesquera",
+     "footprint": [
+      2,
+      2
+     ],
+     "desc": "a fisherman's hut of weathered planks with a palm-thatch roof, a net and a rack of drying fish beside it"
+    }
+   ],
+   "history": [
+    {
+     "task": "771fe33c-8e25-4165-9f48-0dca991672d8",
+     "url": "https://edit.comfyonline.app/result/63c65c35-c36e-4b92-b05b-53349db3c21b.jpg",
+     "why": "Daniel: slop, mixed backgrounds. Run as a batch of nine on a layout and reference that had never passed.",
+     "at": "2026-12-01",
+     "made_with": null
+    }
+   ],
+   "task": "8c48ebd1-e4da-49b3-9597-4c956bbbac7c",
+   "url": "https://edit.comfyonline.app/result/e7ea7b31-731c-4796-abc7-bbe4b595b141.png",
+   "approved": "2026-12-01",
+   "recorded": "2026-12-01",
+   "made_with": [
+    2,
+    2,
+    "4:3",
+    "https://edit.comfyonline.app/ac683588-3078-4d19-9062-9b56650db2e8.png"
+   ]
+  },
+  "buildings-process-1": {
+   "what": "buildings",
+   "cols": 2,
+   "rows": 2,
+   "aspect_ratio": "4:3",
+   "each": "Each one is complete and free-standing, with its whole roof and both front walls visible down to the base.",
+   "cells": [
+    {
+     "id": "trapiche",
+     "footprint": [
+      3,
+      2
+     ],
+     "desc": "a sugar mill: an open-sided shed with a terracotta roof on wooden posts, a large wooden roller press and a copper boiling pan inside"
+    },
+    {
+     "id": "secadero",
+     "footprint": [
+      3,
+      2
+     ],
+     "desc": "a tobacco drying shed: a tall open-sided wooden barn with a thatched roof and rows of brown leaves hanging inside"
+    },
+    {
+     "id": "saladero",
+     "footprint": [
+      3,
+      2
+     ],
+     "desc": "a salting house: a low whitewashed building with a terracotta roof, barrels of salt and racks of split fish along its left-front wall"
+    },
+    {
+     "id": "tinas",
+     "footprint": [
+      3,
+      2
+     ],
+     "desc": "an indigo works: three square stone vats stepped one below the other, filled with deep blue liquid, next to a small roofed shed"
+    }
+   ],
+   "history": [
+    {
+     "task": "663a6beb-aebf-4b02-8811-0179a2ed88dd",
+     "url": "https://edit.comfyonline.app/result/1e957a64-2cd1-4cbb-ab51-a973fa3eaaf3.jpg",
+     "why": "Daniel: slop, mixed backgrounds. Run as a batch of nine on a layout and reference that had never passed.",
+     "at": "2026-12-01",
+     "made_with": null
+    }
+   ],
+   "task": "0b5f3f4c-8cf7-40ef-bf28-6b2d9b9bf1fa",
+   "url": "https://edit.comfyonline.app/result/f48749ea-ebf2-4bf1-bfcb-1a2ab9272b8e.jpg",
+   "approved": "2026-12-01",
+   "recorded": "2026-12-01",
+   "made_with": [
+    2,
+    2,
+    "4:3",
+    "https://edit.comfyonline.app/ac683588-3078-4d19-9062-9b56650db2e8.png"
+   ]
+  },
+  "buildings-craft-1": {
+   "what": "buildings",
+   "cols": 2,
+   "rows": 2,
+   "aspect_ratio": "4:3",
+   "each": "Each one is complete and free-standing, with its whole roof and both front walls visible down to the base.",
+   "cells": [
+    {
+     "id": "sastreria",
+     "footprint": [
+      2,
+      2
+     ],
+     "desc": "a tailor's shop: a narrow two-storey whitewashed house with a terracotta roof and bolts of coloured cloth displayed in its open ground-floor front"
+    },
+    {
+     "id": "destileria",
+     "footprint": [
+      3,
+      2
+     ],
+     "desc": "a rum distillery: an ochre building with a terracotta roof, a large copper still visible through a wide doorway and casks stacked outside"
+    },
+    {
+     "id": "confiteria",
+     "footprint": [
+      2,
+      2
+     ],
+     "desc": "a chocolate and cigar shop: a small cream house with a terracotta roof, green shutters and a wooden counter in its open front"
+    },
+    {
+     "id": "ahumadero",
+     "footprint": [
+      2,
+      2
+     ],
+     "desc": "a smokehouse: a small windowless stone building with a terracotta roof and a short wide chimney, strings of sausages hanging by the door"
+    }
+   ],
+   "history": [
+    {
+     "task": "3d5933f4-69bc-49de-9b7c-bf92408b1c6e",
+     "url": "https://edit.comfyonline.app/result/66286044-cb43-469f-9d72-78d5ee74057d.jpg",
+     "why": "Daniel: slop, mixed backgrounds. Run as a batch of nine on a layout and reference that had never passed.",
+     "at": "2026-12-01",
+     "made_with": null
+    }
+   ],
+   "task": "264f0870-966d-4744-a04d-f69683d5c0b0",
+   "url": "https://edit.comfyonline.app/result/483b0b70-6132-4e99-b0b2-0b773f35b5f6.jpg",
+   "approved": "2026-12-01",
+   "recorded": "2026-12-01",
+   "made_with": [
+    2,
+    2,
+    "4:3",
+    "https://edit.comfyonline.app/ac683588-3078-4d19-9062-9b56650db2e8.png"
+   ]
+  },
+  "buildings-civic-1": {
+   "what": "buildings",
+   "cols": 2,
+   "rows": 2,
+   "aspect_ratio": "4:3",
+   "each": "Each one is complete and free-standing, with its whole roof and both front walls visible down to the base.",
+   "cells": [
+    {
+     "id": "catedral",
+     "footprint": [
+      4,
+      5
+     ],
+     "desc": "a colonial cathedral: a long stone nave with a terracotta roof, a tall square bell tower at the front and a plain wooden cross on top"
+    },
+    {
+     "id": "palacio",
+     "footprint": [
+      5,
+      3
+     ],
+     "desc": "the governor's palace: a wide two-storey whitewashed building with a terracotta roof, an arcade of arches below and a long wooden balcony above"
+    },
+    {
+     "id": "baluarte",
+     "footprint": [
+      3,
+      3
+     ],
+     "desc": "a fort bastion: a squat angular grey stone bulwark with crenellations and two black cannons on top"
+    },
+    {
+     "id": "puerta",
+     "footprint": [
+      3,
+      2
+     ],
+     "desc": "a city gate: a thick grey stone wall section with one large arched gateway and crenellations on top"
+    }
+   ],
+   "history": [
+    {
+     "task": "a700ef41-327a-4abb-ad0b-489418c28af6",
+     "url": "https://edit.comfyonline.app/result/4809d788-56b0-4059-b0e7-c931f151c519.jpg",
+     "why": "Daniel: slop, mixed backgrounds. Run as a batch of nine on a layout and reference that had never passed.",
+     "at": "2026-12-01",
+     "made_with": null
+    }
+   ],
+   "task": "21b5daa3-3ce7-4964-84c7-2b45f88b850c",
+   "url": "https://edit.comfyonline.app/result/06f0d278-9a15-4fb5-9902-eb917104ed2a.jpg",
+   "approved": "2026-12-01",
+   "recorded": "2026-12-01",
+   "made_with": [
+    2,
+    2,
+    "4:3",
+    "https://edit.comfyonline.app/ac683588-3078-4d19-9062-9b56650db2e8.png"
+   ]
+  },
+  "harbour-1": {
+   "what": "buildings and harbour structures",
+   "cols": 2,
+   "rows": 2,
+   "aspect_ratio": "4:3",
+   "each": "Each one is complete and free-standing, with its whole roof and both front walls visible down to the base.",
+   "cells": [
+    {
+     "id": "bodega_grande",
+     "footprint": [
+      4,
+      3
+     ],
+     "desc": "a large harbour warehouse: a long ochre building with a terracotta roof and two big arched cargo doors, crates and sacks stacked outside"
+    },
+    {
+     "id": "bodega",
+     "footprint": [
+      3,
+      2
+     ],
+     "desc": "a small warehouse of dark timber planks with a terracotta roof and one wide sliding door"
+    },
+    {
+     "id": "escritorio",
+     "footprint": [
+      2,
+      2
+     ],
+     "desc": "a merchant's counting house: a neat two-storey whitewashed house with a terracotta roof and blue shutters"
+    },
+    {
+     "id": "grua",
+     "footprint": [
+      1,
+      1
+     ],
+     "desc": "a wooden harbour crane: a treadwheel hoist on a timber frame with a rope and hook"
+    }
+   ],
+   "history": [
+    {
+     "task": "c3232ea1-9d4e-4013-aba5-0af61b7c3526",
+     "url": "https://edit.comfyonline.app/result/9cb87a15-7eda-4fc7-9e2d-3909d5311378.jpg",
+     "why": "Daniel: slop, mixed backgrounds. Run as a batch of nine on a layout and reference that had never passed.",
+     "at": "2026-12-01",
+     "made_with": null
+    }
+   ],
+   "task": "285eaff4-17ae-4ea6-8a13-e50e4ed150d2",
+   "url": "https://edit.comfyonline.app/result/f9373f99-993d-4008-9f93-b3b66838431e.jpg",
+   "approved": "2026-12-01",
+   "recorded": "2026-12-01",
+   "made_with": [
+    2,
+    2,
+    "4:3",
+    "https://edit.comfyonline.app/ac683588-3078-4d19-9062-9b56650db2e8.png"
+   ]
+  },
+  "ships-1": {
+   "what": "ships",
+   "cols": 2,
+   "rows": 2,
+   "aspect_ratio": "4:3",
+   "each": "Each ship is complete, shown with its bow pointing down and to the left, floating alone on the flat magenta like the objects in image 1.",
+   "cells": [
+    {
+     "id": "galeon",
+     "footprint": [
+      4,
+      2
+     ],
+     "desc": "a Spanish galleon with three masts, cream sails set, a high stern castle and a red-and-gold flag"
+    },
+    {
+     "id": "galeon_anclado",
+     "footprint": [
+      4,
+      2
+     ],
+     "desc": "the same kind of galleon at anchor with all sails furled"
+    },
+    {
+     "id": "balandra",
+     "footprint": [
+      3,
+      1
+     ],
+     "desc": "a small single-masted sloop with one triangular sail set"
+    },
+    {
+     "id": "barca_pesca",
+     "footprint": [
+      2,
+      1
+     ],
+     "desc": "a small open fishing boat with one short mast, a net piled in the bow"
+    }
+   ],
+   "history": [
+    {
+     "task": "7ef943fb-260c-4f2f-a858-19a9461a1ee0",
+     "url": "https://edit.comfyonline.app/result/19cfc3b3-bcc1-401b-991a-257e154aff3d.jpg",
+     "why": "Daniel: slop, mixed backgrounds. Run as a batch of nine on a layout and reference that had never passed.",
+     "at": "2026-12-01",
+     "made_with": null
+    }
+   ],
+   "task": "7b85f9cf-9fbb-4344-92a0-4333a72ba85b",
+   "url": "https://edit.comfyonline.app/result/1177fa0d-33f7-4dda-8f8c-3cee0557d1c1.jpg",
+   "approved": "2026-12-01",
+   "recorded": "2026-12-01",
+   "made_with": [
+    2,
+    2,
+    "4:3",
+    "https://edit.comfyonline.app/ac683588-3078-4d19-9062-9b56650db2e8.png"
+   ]
+  },
+  "ships-2": {
+   "what": "ships",
+   "cols": 2,
+   "rows": 2,
+   "aspect_ratio": "4:3",
+   "each": "Each ship is complete, shown with its bow pointing down and to the left, floating alone on the flat magenta like the objects in image 1.",
+   "cells": [
+    {
+     "id": "bote",
+     "footprint": [
+      1,
+      1
+     ],
+     "desc": "a small empty rowing boat with two oars"
+    },
+    {
+     "id": "barco_pirata",
+     "footprint": [
+      3,
+      2
+     ],
+     "desc": "a two-masted brigantine with dark patched sails and a plain black flag"
+    },
+    {
+     "id": "canoa",
+     "footprint": [
+      2,
+      1
+     ],
+     "desc": "a long dugout canoe with two paddles"
+    },
+    {
+     "id": "patache",
+     "footprint": [
+      3,
+      1
+     ],
+     "desc": "a small two-masted coastal trading boat with brown sails set"
+    }
+   ],
+   "history": "see ships-1",
+   "task": "e9286a4c-5f2f-45cd-b6db-622b95a9eaba",
+   "url": "https://edit.comfyonline.app/result/e896035a-d9f4-4d08-b080-8fe7ba2291c0.jpg",
+   "approved": "2026-12-01",
+   "recorded": "2026-12-01",
+   "made_with": [
+    2,
+    2,
+    "4:3",
+    "https://edit.comfyonline.app/ac683588-3078-4d19-9062-9b56650db2e8.png"
+   ]
+  },
+  "housing-1": {
+   "what": "buildings",
+   "cols": 2,
+   "rows": 2,
+   "aspect_ratio": "4:3",
+   "each": "Each one is complete and free-standing, with its whole roof and both front walls visible down to the base.",
+   "cells": [
+    {
+     "id": "casa_esquina",
+     "footprint": [
+      2,
+      2
+     ],
+     "desc": "a two-storey ochre town house with a terracotta roof, a corner balcony and green shutters"
+    },
+    {
+     "id": "casona",
+     "footprint": [
+      4,
+      3
+     ],
+     "desc": "a rich merchant's mansion: a large two-storey whitewashed house with a terracotta roof, a carved stone doorway and long balconies"
+    },
+    {
+     "id": "casa_tienda",
+     "footprint": [
+      2,
+      2
+     ],
+     "desc": "a one-storey cream house with a terracotta roof and a small shop window with a wooden shutter propped open"
+    },
+    {
+     "id": "choza",
+     "footprint": [
+      1,
+      1
+     ],
+     "desc": "a small round hut with mud walls and a conical palm-thatch roof"
+    }
+   ],
+   "history": [
+    {
+     "task": "f760b65a-17ac-4658-b34d-9de3bc11158d",
+     "url": "https://edit.comfyonline.app/result/c1d04f5b-7830-4d06-bb78-563d704f8ffd.jpg",
+     "why": "Daniel: slop, mixed backgrounds. Run as a batch of nine on a layout and reference that had never passed.",
+     "at": "2026-12-01",
+     "made_with": null
+    }
+   ],
+   "task": "f16cefb3-25f3-4e7c-92a3-6d899cafa47b",
+   "url": "https://edit.comfyonline.app/result/9202498e-c992-450f-a0b6-75cf4e1798f4.jpg",
+   "approved": "2026-12-01",
+   "recorded": "2026-12-01",
+   "made_with": [
+    2,
+    2,
+    "4:3",
+    "https://edit.comfyonline.app/ac683588-3078-4d19-9062-9b56650db2e8.png"
+   ]
+  },
+  "props-1": {
+   "what": "small objects",
+   "cols": 2,
+   "rows": 2,
+   "aspect_ratio": "4:3",
+   "each": "Each object is complete and stands alone.",
+   "cells": [
+    {
+     "id": "cajas",
+     "footprint": [
+      1,
+      1
+     ],
+     "desc": "a stack of three wooden crates"
+    },
+    {
+     "id": "barriles",
+     "footprint": [
+      1,
+      1
+     ],
+     "desc": "three wooden barrels, two standing and one on its side"
+    },
+    {
+     "id": "sacos",
+     "footprint": [
+      1,
+      1
+     ],
+     "desc": "a pile of five burlap sacks"
+    },
+    {
+     "id": "carreta",
+     "footprint": [
+      1,
+      1
+     ],
+     "desc": "a two-wheeled wooden ox cart, empty"
+    }
+   ],
+   "history": [
+    {
+     "task": "cad9c736-0575-4a17-8080-29498922e1d4",
+     "url": "https://edit.comfyonline.app/result/9f12d0e5-a725-4299-919a-e365f40e409a.jpg",
+     "why": "Daniel: slop, mixed backgrounds. Run as a batch of nine on a layout and reference that had never passed.",
+     "at": "2026-12-01",
+     "made_with": null
+    }
+   ],
+   "task": "8a048500-dd3e-4252-a08f-c483c82c4dcb",
+   "url": "https://edit.comfyonline.app/result/fa6b6d5d-29c7-430d-af8e-43ec329eda1e.jpg",
+   "approved": "2026-12-01",
+   "recorded": "2026-12-01",
+   "made_with": [
+    2,
+    2,
+    "4:3",
+    "https://edit.comfyonline.app/ac683588-3078-4d19-9062-9b56650db2e8.png"
+   ]
+  },
+  "props-2": {
+   "what": "small objects",
+   "cols": 2,
+   "rows": 2,
+   "aspect_ratio": "4:3",
+   "each": "Each object is complete and stands alone.",
+   "cells": [
+    {
+     "id": "pozo",
+     "footprint": [
+      1,
+      1
+     ],
+     "desc": "a round stone well with a wooden frame and bucket"
+    },
+    {
+     "id": "palma",
+     "footprint": [
+      1,
+      1
+     ],
+     "desc": "a tall coconut palm tree",
+     "px_w": 96
+    },
+    {
+     "id": "ceiba",
+     "footprint": [
+      2,
+      2
+     ],
+     "desc": "a large broad shade tree with a thick trunk"
+    },
+    {
+     "id": "arbusto",
+     "footprint": [
+      1,
+      1
+     ],
+     "desc": "a low flowering bush with red flowers",
+     "px_w": 48
+    }
+   ],
+   "history": "see props-1",
+   "task": "1b37454b-0c3b-40e7-ace4-d70be34ac822",
+   "url": "https://edit.comfyonline.app/result/db77683e-5e58-4a79-b81d-37522dbaba25.png",
+   "approved": "2026-12-01",
+   "recorded": "2026-12-01",
+   "made_with": [
+    2,
+    2,
+    "4:3",
+    "https://edit.comfyonline.app/ac683588-3078-4d19-9062-9b56650db2e8.png"
+   ]
+  },
+  "props-3": {
+   "what": "small objects",
+   "cols": 2,
+   "rows": 2,
+   "aspect_ratio": "4:3",
+   "each": "Each object is complete and stands alone.",
+   "cells": [
+    {
+     "id": "canon",
+     "footprint": [
+      1,
+      1
+     ],
+     "desc": "a black iron cannon on a wooden carriage with a small pile of cannonballs",
+     "px_w": 56
+    },
+    {
+     "id": "cruz",
+     "footprint": [
+      1,
+      1
+     ],
+     "desc": "a tall stone wayside cross on a stepped base",
+     "px_h": 96
+    },
+    {
+     "id": "fuente",
+     "footprint": [
+      1,
+      1
+     ],
+     "desc": "a small round stone fountain",
+     "px_w": 64
+    },
+    {
+     "id": "farol",
+     "footprint": [
+      1,
+      1
+     ],
+     "desc": "an iron street lantern on a wooden post",
+     "px_h": 72
+    }
+   ],
+   "history": "see props-1",
+   "task": "ed3ed1af-3c1d-480d-8544-7de220b2530f",
+   "url": "https://edit.comfyonline.app/result/6ccbf749-45f2-4bbc-beef-c28b9931fbf0.jpg",
+   "approved": "2026-12-01",
+   "recorded": "2026-12-01",
+   "made_with": [
+    2,
+    2,
+    "4:3",
+    "https://edit.comfyonline.app/ac683588-3078-4d19-9062-9b56650db2e8.png"
+   ]
+  },
+  "props-4": {
+   "what": "small objects",
+   "cols": 2,
+   "rows": 2,
+   "aspect_ratio": "4:3",
+   "each": "Each object is complete and stands alone.",
+   "cells": [
+    {
+     "id": "cerca",
+     "footprint": [
+      1,
+      1
+     ],
+     "desc": "a short section of wooden rail fence running up and to the right",
+     "px_w": 64
+    },
+    {
+     "id": "horca_heno",
+     "footprint": [
+      1,
+      1
+     ],
+     "desc": "a haystack with a pitchfork stuck in it",
+     "px_w": 60
+    },
+    {
+     "id": "ancla",
+     "footprint": [
+      1,
+      1
+     ],
+     "desc": "a large iron ship's anchor leaning on a coil of rope",
+     "px_w": 52
+    },
+    {
+     "id": "fardos",
+     "footprint": [
+      1,
+      1
+     ],
+     "desc": "two bales of cotton tied with rope",
+     "px_w": 52
+    }
+   ],
+   "history": "see props-1",
+   "task": "2d8d4bda-5f5e-4fc4-9c6d-eb4d218664e1",
+   "url": "https://edit.comfyonline.app/result/d213df67-42bc-4a3a-afb1-e3e17957d01b.jpg",
+   "approved": "2026-12-01",
+   "recorded": "2026-12-01",
+   "made_with": [
+    2,
+    2,
+    "4:3",
+    "https://edit.comfyonline.app/ac683588-3078-4d19-9062-9b56650db2e8.png"
+   ]
+  },
+  "characters-front-1": {
+   "what": "people",
+   "cols": 2,
+   "rows": 2,
+   "aspect_ratio": "4:3",
+   "each": "Each is one full-body figure standing still on its own, seen in the same isometric view, turned to face down and to the left toward the viewer (three-quarter front), arms at the sides, both feet visible. Chunky proportions with a large head, about as tall as a ground-floor doorway in image 1. Dress of the Spanish Caribbean around the year 1600.",
+   "cells": [
+    {
+     "id": "hacendado",
+     "footprint": [
+      1,
+      1
+     ],
+     "px_h": 40,
+     "desc": "a wealthy landowner: wide-brimmed dark hat, cream doublet with a red sash, dark breeches, tall boots"
+    },
+    {
+     "id": "capataz",
+     "footprint": [
+      1,
+      1
+     ],
+     "px_h": 40,
+     "desc": "an overseer: tan feathered hat, beard, rust-red jacket, grey breeches, boots (returned unasked, kept)"
+    },
+    {
+     "id": "campesino",
+     "footprint": [
+      1,
+      1
+     ],
+     "px_h": 40,
+     "desc": "a peasant farmer: broad straw hat, loose undyed shirt and trousers, bare feet, a hoe held upright"
+    },
+    {
+     "id": "tendero",
+     "footprint": [
+      1,
+      1
+     ],
+     "px_h": 40,
+     "desc": "a shopkeeper: dark soft hat, teal buttoned coat, green breeches (returned unasked, kept)"
+    },
+    {
+     "id": "artesano",
+     "footprint": [
+      1,
+      1
+     ],
+     "px_h": 40,
+     "desc": "a craftsman: red cap, rolled sleeves, brown leather apron over a linen shirt"
+    },
+    {
+     "id": "jornalero",
+     "footprint": [
+      1,
+      1
+     ],
+     "px_h": 40,
+     "desc": "a day labourer: bare head, sleeveless brown jerkin, green trousers, bare feet (returned unasked, kept)"
+    },
+    {
+     "id": "mercader",
+     "footprint": [
+      1,
+      1
+     ],
+     "px_h": 40,
+     "desc": "a merchant: dark felt hat, blue doublet with gold buttons, a ledger tucked under one arm"
+    }
+   ],
+   "history": [
+    {
+     "task": "610d66b2-6ca0-4bf9-aa79-cc6a6c2a162a",
+     "url": "https://edit.comfyonline.app/result/fc03a449-3cbe-41e0-96c8-7e1ff0f20acb.jpg",
+     "why": "Daniel: slop, mixed backgrounds. Run as a batch of nine on a layout and reference that had never passed.",
+     "at": "2026-12-01",
+     "made_with": null
+    }
+   ],
+   "task": "19d3d318-ef16-4e01-9c7a-25069acba3d7",
+   "url": "https://edit.comfyonline.app/result/d18ddc9f-997b-4807-970f-6b6eb067e75e.jpg",
+   "approved": "2026-12-01",
+   "recorded": "2026-12-01",
+   "made_with": [
+    2,
+    2,
+    "4:3",
+    "https://edit.comfyonline.app/ac683588-3078-4d19-9062-9b56650db2e8.png"
+   ],
+   "note": "Asked for four, the model returned seven clean figures in rows of 4 and 3. Daniel kept all seven (2026-12-01). People are sized by height (px_h), not width, so a hat brim or a hoe does not shrink the figure."
+  },
+  "characters-front-2": {
+   "what": "people",
+   "cols": 2,
+   "rows": 2,
+   "aspect_ratio": "4:3",
+   "each": "Each is one full-body figure standing still on its own, seen in the same isometric view, turned to face down and to the left toward the viewer (three-quarter front), arms at the sides, both feet visible. Chunky proportions with a large head, about as tall as a ground-floor doorway in image 1. Dress of the Spanish Caribbean around the year 1600.",
+   "cells": [
+    {
+     "id": "monopolista",
+     "footprint": [
+      1,
+      1
+     ],
+     "desc": "a royal licence holder: black hat with a feather, purple velvet coat with gold trim, white ruff collar",
+     "px_h": 40
+    },
+    {
+     "id": "contrabandista",
+     "footprint": [
+      1,
+      1
+     ],
+     "desc": "a smuggler: red headscarf, grey open shirt, wide belt, short sea boots",
+     "px_h": 40
+    },
+    {
+     "id": "gobernador",
+     "footprint": [
+      1,
+      1
+     ],
+     "desc": "the governor: black hat with a white plume, crimson coat with gold braid, white stockings, a staff of office",
+     "px_h": 40
+    },
+    {
+     "id": "vecino",
+     "footprint": [
+      1,
+      1
+     ],
+     "desc": "a townsman: bare head, plain grey-beige shirt and brown trousers, sandals",
+     "px_h": 40
+    }
+   ],
+   "history": "see characters-front-1",
+   "task": "48c09a24-7529-44c9-bf58-7fafefea6212",
+   "url": "https://edit.comfyonline.app/result/d013ee7e-daa7-4bcd-a56c-80120f33ddf0.jpg",
+   "approved": "2026-12-01",
+   "recorded": "2026-12-01",
+   "made_with": [
+    2,
+    2,
+    "4:3",
+    "https://edit.comfyonline.app/ac683588-3078-4d19-9062-9b56650db2e8.png"
+   ]
+  },
+  "characters-front-3": {
+   "what": "people",
+   "cols": 2,
+   "rows": 2,
+   "aspect_ratio": "4:3",
+   "each": "Each is one full-body figure standing still on its own, seen in the same isometric view, turned to face down and to the left toward the viewer (three-quarter front), arms at the sides, both feet visible. Chunky proportions with a large head, about as tall as a ground-floor doorway in image 1. Dress of the Spanish Caribbean around the year 1600.",
+   "cells": [
+    {
+     "id": "soldado",
+     "footprint": [
+      1,
+      1
+     ],
+     "desc": "a garrison soldier: steel morion helmet, steel breastplate over a yellow and red tunic, a pike held upright",
+     "px_h": 40
+    },
+    {
+     "id": "estibador",
+     "footprint": [
+      1,
+      1
+     ],
+     "desc": "a dock worker: bare-chested, short canvas trousers, a sack carried on one shoulder",
+     "px_h": 40
+    },
+    {
+     "id": "fraile",
+     "footprint": [
+      1,
+      1
+     ],
+     "desc": "a friar: brown hooded habit with a rope belt, sandals, hands folded",
+     "px_h": 40
+    },
+    {
+     "id": "vendedora",
+     "footprint": [
+      1,
+      1
+     ],
+     "desc": "a market woman: white blouse, long red skirt, a headwrap, a basket of fruit balanced on her head",
+     "px_h": 40
+    }
+   ],
+   "history": "see characters-front-1",
+   "task": "8a8128bc-839e-4085-9f07-041a64f068b1",
+   "url": "https://edit.comfyonline.app/result/facc5dc3-781e-4577-af0d-e579502ff195.jpg",
+   "approved": "2026-12-01",
+   "recorded": "2026-12-01",
+   "made_with": [
+    2,
+    2,
+    "4:3",
+    "https://edit.comfyonline.app/ac683588-3078-4d19-9062-9b56650db2e8.png"
+   ]
+  },
+  "buildings-mixed-1": {
+   "what": "buildings and structures",
+   "cols": 2,
+   "rows": 2,
+   "aspect_ratio": "4:3",
+   "each": "Each one is complete and free-standing, with its whole roof and both front walls visible down to the base.",
+   "cells": [
+    {
+     "id": "mina",
+     "footprint": [
+      3,
+      2
+     ],
+     "desc": "a mine entrance: a dark timber-framed tunnel mouth set in a low grey rock outcrop, with a small ore cart in front"
+    },
+    {
+     "id": "choza_monte",
+     "footprint": [
+      2,
+      2
+     ],
+     "desc": "a forest gatherer's hut of rough poles with a palm-thatch roof, bundles of tree bark stacked beside it"
+    },
+    {
+     "id": "fundicion",
+     "footprint": [
+      3,
+      2
+     ],
+     "desc": "a smelting house: a squat stone building with a terracotta roof and a tall brick furnace chimney, a pile of ore beside it"
+    },
+    {
+     "id": "aserradero",
+     "footprint": [
+      3,
+      2
+     ],
+     "desc": "a sawmill and brick kiln yard: an open shed with stacked planks next to a domed brick kiln"
+    }
+   ],
+   "task": "a031a452-620c-454c-95be-82f91f3bc9ec",
+   "url": "https://edit.comfyonline.app/result/26bcc3fb-5bff-4fbf-afb8-6c71af88bfe1.jpg",
+   "approved": "2026-12-01",
+   "recorded": "2026-12-01",
+   "made_with": [
+    2,
+    2,
+    "4:3",
+    "https://edit.comfyonline.app/ac683588-3078-4d19-9062-9b56650db2e8.png"
+   ]
+  },
+  "buildings-mixed-2": {
+   "what": "buildings and structures",
+   "cols": 2,
+   "rows": 2,
+   "aspect_ratio": "4:3",
+   "each": "Each one is complete and free-standing, with its whole roof and both front walls visible down to the base.",
+   "cells": [
+    {
+     "id": "botica",
+     "footprint": [
+      2,
+      2
+     ],
+     "desc": "an apothecary and dye shop: a small white house with a terracotta roof, shelves of jars visible through an open front and a large blue-stained tub outside"
+    },
+    {
+     "id": "casa_moneda",
+     "footprint": [
+      3,
+      2
+     ],
+     "desc": "a mint: a solid two-storey stone building with a terracotta roof, an iron-bound door and small barred windows"
+    },
+    {
+     "id": "muralla",
+     "footprint": [
+      3,
+      1
+     ],
+     "desc": "a straight section of thick grey stone city wall with crenellations, running up and to the right"
+    },
+    {
+     "id": "cuartel",
+     "footprint": [
+      4,
+      2
+     ],
+     "desc": "a barracks: a long low stone building with a terracotta roof and a row of small windows"
+    }
+   ],
+   "task": "dd5752e2-2671-411e-af1d-bd2b71313c04",
+   "url": "https://edit.comfyonline.app/result/8314201a-bda0-490f-9a2b-cd9fbfcbad65.jpg",
+   "approved": "2026-12-01",
+   "recorded": "2026-12-01",
+   "made_with": [
+    2,
+    2,
+    "4:3",
+    "https://edit.comfyonline.app/ac683588-3078-4d19-9062-9b56650db2e8.png"
+   ]
+  },
+  "buildings-mixed-3": {
+   "what": "buildings and structures",
+   "cols": 2,
+   "rows": 2,
+   "aspect_ratio": "4:3",
+   "each": "Each one is complete and free-standing, with its whole roof and both front walls visible down to the base.",
+   "cells": [
+    {
+     "id": "muelle",
+     "footprint": [
+      3,
+      1
+     ],
+     "desc": "a section of wooden pier: thick plank decking on dark wooden piles, running up and to the right"
+    },
+    {
+     "id": "astillero",
+     "footprint": [
+      3,
+      2
+     ],
+     "desc": "a small shipyard: the wooden ribs of an unfinished hull resting on a timber slipway"
+    },
+    {
+     "id": "choza_larga",
+     "footprint": [
+      2,
+      1
+     ],
+     "desc": "a low rectangular hut of cane and mud with a palm-thatch roof and a cooking fire pit outside"
+    },
+    {
+     "id": "posada",
+     "footprint": [
+      3,
+      2
+     ],
+     "desc": "an inn: a two-storey ochre building with a terracotta roof, a wide gateway for carts and a lantern by the door"
+    }
+   ],
+   "task": "2528417e-c3a8-4b36-b805-d71a216ab610",
+   "url": "https://edit.comfyonline.app/result/1388fa19-29f3-4dda-aae1-d374a18ccd25.jpg",
+   "approved": "2026-12-01",
+   "recorded": "2026-12-01",
+   "made_with": [
+    2,
+    2,
+    "4:3",
+    "https://edit.comfyonline.app/ac683588-3078-4d19-9062-9b56650db2e8.png"
+   ]
+  },
+  "civic-2": {
+   "what": "buildings",
+   "cols": 2,
+   "rows": 2,
+   "aspect_ratio": "4:3",
+   "each": "Each one is complete and free-standing, with its whole roof and both front walls visible down to the base.",
+   "cells": [
+    {
+     "id": "palacio_gobernador",
+     "footprint": [
+      6,
+      4
+     ],
+     "desc": "a grand governor's palace, clearly the most important house in town: two tall storeys, a long stone arcade of round arches along the whole ground floor, a continuous dark wooden balcony gallery along the whole upper floor, whitewashed walls, a big terracotta hip roof, a carved stone doorway in the middle with a stone coat of arms above it, and a flagpole on the roof flying a plain red and yellow banner"
+    },
+    {
+     "id": "muralla_alta",
+     "footprint": [
+      5,
+      1
+     ],
+     "desc": "one straight section of a tall, thick stone city wall, as tall as a two-storey house, with a sloped base, battlements along the top and a walkway behind them; the wall runs from the upper left to the lower right",
+     "note": "Drawn as a five-tile section so it stands about four people tall; at three tiles it came out no taller than the old wall."
+    },
+    {
+     "id": "puerta_alta",
+     "footprint": [
+      4,
+      2
+     ],
+     "desc": "a tall fortified city gate in the same stone: one wide round-arched gateway with open wooden doors, between two square towers taller than a two-storey house, battlements on top and a small bell gable above the arch"
+    },
+    {
+     "id": "baluarte_alto",
+     "footprint": [
+      4,
+      4
+     ],
+     "desc": "a tall angular corner bastion in the same stone, as tall as a two-storey house, with sloped walls, battlements, two black cannon on its flat top and a small round domed sentry box on the outer corner"
+    }
+   ],
+   "note": "QA 2026-12-01: the governor's house looked like any merchant house; the wall was person-height.",
+   "task": "00b667e3-28cc-4896-88a3-4e89b2ad6693",
+   "url": "https://edit.comfyonline.app/result/2cf471da-98ae-4e63-b542-9a9527d6546e.png",
+   "approved": "2026-12-01",
+   "recorded": "2026-12-01",
+   "made_with": [
+    2,
+    2,
+    "4:3",
+    "https://edit.comfyonline.app/ac683588-3078-4d19-9062-9b56650db2e8.png"
+   ]
+  },
+  "housing-2": {
+   "what": "buildings",
+   "cols": 2,
+   "rows": 2,
+   "aspect_ratio": "4:3",
+   "each": "Each one is complete and free-standing, with its whole roof and both front walls visible down to the base.",
+   "cells": [
+    {
+     "id": "meson",
+     "footprint": [
+      3,
+      2
+     ],
+     "desc": "a Spanish colonial inn: two storeys, whitewashed walls, a wide arched carriage entrance, a long dark wooden balcony across the upper floor, terracotta roof, an iron lantern by the door"
+    },
+    {
+     "id": "casa_balcon",
+     "footprint": [
+      2,
+      2
+     ],
+     "desc": "a two-storey Spanish colonial corner house: pale ochre plastered walls, a dark wooden corner balcony with a small tiled roof, plain wooden shutters, terracotta roof, a heavy wooden door"
+    },
+    {
+     "id": "bohio",
+     "footprint": [
+      2,
+      2
+     ],
+     "desc": "a bohio hut: pale cane and mud walls, a tall golden palm-thatch roof, an open doorway, a clay water jar by the door"
+    },
+    {
+     "id": "bohio_largo",
+     "footprint": [
+      1,
+      2
+     ],
+     "desc": "a long low hut with pale plank walls and a golden palm-thatch roof, a bench by the door"
+    }
+   ],
+   "note": "QA 2026-12-01: posada and casa_esquina read northern European and casa_esquina looked lit from the other side; choza_monte was much darker than its neighbours; choza_larga's cooking fire read as a traffic cone.",
+   "task": "88d017ba-69dc-402e-bc3b-765b45f85101",
+   "url": "https://edit.comfyonline.app/result/60effd6f-2b0f-4f0d-bbcb-dc7b3dcd0f06.jpg",
+   "approved": "2026-12-01",
+   "recorded": "2026-12-01",
+   "made_with": [
+    2,
+    2,
+    "4:3",
+    "https://edit.comfyonline.app/ac683588-3078-4d19-9062-9b56650db2e8.png"
+   ]
+  },
+  "characters-back-2": {
+   "what": "people",
+   "cols": 2,
+   "rows": 2,
+   "aspect_ratio": "4:3",
+   "needs": "characters-front-2",
+   "reference": {
+    "kind": "front sheet of the same people",
+    "url": "https://edit.comfyonline.app/result/d013ee7e-daa7-4bcd-a56c-80120f33ddf0.jpg",
+    "intro": "Image 1 shows four people seen from the front, each on the same flat magenta background. Draw the SAME four people, in the same four places and the same order, at exactly the same size, with the same clothes, colours, hats, pixel size, outlines and light as in image 1. The only change: each person has turned round and is now seen from behind."
+   },
+   "each": "Each is one full-body figure standing still, seen from behind in the same isometric view: facing up and to the right, away from the viewer (three-quarter back view), so the back of the head or hat, the back of the coat or shirt and the heels are visible, and the face is not. Same height as in image 1.",
+   "cells": [
+    {
+     "id": "monopolista_back",
+     "footprint": [
+      1,
+      1
+     ],
+     "px_h": 40,
+     "desc": "the royal licence holder from image 1, seen from behind"
+    },
+    {
+     "id": "contrabandista_back",
+     "footprint": [
+      1,
+      1
+     ],
+     "px_h": 40,
+     "desc": "the smuggler from image 1, seen from behind"
+    },
+    {
+     "id": "gobernador_back",
+     "footprint": [
+      1,
+      1
+     ],
+     "px_h": 40,
+     "desc": "the governor from image 1, seen from behind"
+    },
+    {
+     "id": "vecino_back",
+     "footprint": [
+      1,
+      1
+     ],
+     "px_h": 40,
+     "desc": "the townsman from image 1, seen from behind"
+    }
+   ],
+   "note": "Test of a new recipe (2026-12-02): back views drawn from the approved front sheet, so the people match. One sheet only until it has been seen. Approved 2026-12-02: all four match their fronts. (pack flagged the backdrop at 24 against a limit of 22; it is flat to the eye and the cut-outs are clean.)",
+   "task": "404102cc-3fdb-4269-8715-f5b11f927898",
+   "url": "https://edit.comfyonline.app/result/c6bbf360-99d0-411d-a3dc-31e8c74957b2.jpg",
+   "approved": "2026-12-02",
+   "recorded": "2026-12-02",
+   "made_with": [
+    2,
+    2,
+    "4:3",
+    "own reference: front sheet of the same people"
+   ]
+  },
+  "characters-back-1": {
+   "what": "people",
+   "cols": 4,
+   "rows": 2,
+   "aspect_ratio": "4:3",
+   "needs": "characters-front-1",
+   "reference": {
+    "kind": "front sheet of the same people",
+    "url": "https://edit.comfyonline.app/result/d18ddc9f-997b-4807-970f-6b6eb067e75e.jpg",
+    "intro": "Image 1 shows seven people seen from the front, each on the same flat magenta background. Draw the SAME seven people, in the same seven places and the same order, at exactly the same size, with the same clothes, colours, hats, pixel size, outlines and light as in image 1. The only change: each person has turned round and is now seen from behind."
+   },
+   "each": "Each is one full-body figure standing still, seen from behind in the same isometric view: facing up and to the right, away from the viewer (three-quarter back view), so the back of the head or hat, the back of the coat or shirt and the heels are visible, and the face is not. Same height as in image 1.",
+   "cells": [
+    {
+     "id": "hacendado_back",
+     "footprint": [
+      1,
+      1
+     ],
+     "px_h": 40,
+     "desc": "the wealthy landowner from image 1, seen from behind"
+    },
+    {
+     "id": "capataz_back",
+     "footprint": [
+      1,
+      1
+     ],
+     "px_h": 40,
+     "desc": "the overseer from image 1, seen from behind"
+    },
+    {
+     "id": "campesino_back",
+     "footprint": [
+      1,
+      1
+     ],
+     "px_h": 40,
+     "desc": "the peasant farmer from image 1, seen from behind"
+    },
+    {
+     "id": "tendero_back",
+     "footprint": [
+      1,
+      1
+     ],
+     "px_h": 40,
+     "desc": "the shopkeeper from image 1, seen from behind"
+    },
+    {
+     "id": "artesano_back",
+     "footprint": [
+      1,
+      1
+     ],
+     "px_h": 40,
+     "desc": "the craftsman from image 1, seen from behind"
+    },
+    {
+     "id": "jornalero_back",
+     "footprint": [
+      1,
+      1
+     ],
+     "px_h": 40,
+     "desc": "the day labourer from image 1, seen from behind"
+    },
+    {
+     "id": "mercader_back",
+     "footprint": [
+      1,
+      1
+     ],
+     "px_h": 40,
+     "desc": "the merchant from image 1, seen from behind"
+    }
+   ],
+   "note": "Back views from the approved front sheet (recipe proven by characters-back-2).",
+   "task": "a25e524c-a732-4fc2-b889-d9e6c83807de",
+   "url": "https://edit.comfyonline.app/result/faf60bb6-4420-4ea7-ad4e-b1a5c3904c7e.jpg",
+   "approved": "2026-12-02",
+   "recorded": "2026-12-02",
+   "made_with": [
+    4,
+    2,
+    "4:3",
+    "own reference: front sheet of the same people"
+   ]
+  },
+  "characters-back-3": {
+   "what": "people",
+   "cols": 2,
+   "rows": 2,
+   "aspect_ratio": "4:3",
+   "needs": "characters-front-3",
+   "reference": {
+    "kind": "front sheet of the same people",
+    "url": "https://edit.comfyonline.app/result/facc5dc3-781e-4577-af0d-e579502ff195.jpg",
+    "intro": "Image 1 shows four people seen from the front, each on the same flat magenta background. Draw the SAME four people, in the same four places and the same order, at exactly the same size, with the same clothes, colours, hats, pixel size, outlines and light as in image 1. The only change: each person has turned round and is now seen from behind."
+   },
+   "each": "Each is one full-body figure standing still, seen from behind in the same isometric view: facing up and to the right, away from the viewer (three-quarter back view), so the back of the head or hat, the back of the coat or shirt and the heels are visible, and the face is not. Same height as in image 1.",
+   "cells": [
+    {
+     "id": "soldado_back",
+     "footprint": [
+      1,
+      1
+     ],
+     "px_h": 40,
+     "desc": "the garrison soldier from image 1, seen from behind"
+    },
+    {
+     "id": "estibador_back",
+     "footprint": [
+      1,
+      1
+     ],
+     "px_h": 40,
+     "desc": "the dock worker from image 1, seen from behind"
+    },
+    {
+     "id": "fraile_back",
+     "footprint": [
+      1,
+      1
+     ],
+     "px_h": 40,
+     "desc": "the friar from image 1, seen from behind"
+    },
+    {
+     "id": "vendedora_back",
+     "footprint": [
+      1,
+      1
+     ],
+     "px_h": 40,
+     "desc": "the market woman from image 1, seen from behind"
+    }
+   ],
+   "note": "Back views from the approved front sheet (recipe proven by characters-back-2).",
+   "task": "183d6f5f-e389-49d5-985d-dc4a57cd1a14",
+   "url": "https://edit.comfyonline.app/result/08caa9fd-1037-45a6-8f2c-f5d6dcae4f82.jpg",
+   "approved": "2026-12-02",
+   "recorded": "2026-12-02",
+   "made_with": [
+    2,
+    2,
+    "4:3",
+    "own reference: front sheet of the same people"
+   ]
+  },
+  "iglesias-1": {
+   "what": "buildings",
+   "cols": 2,
+   "rows": 2,
+   "aspect_ratio": "4:3",
+   "each": "Each one is complete and free-standing, with its whole roof and both front walls visible down to the base.",
+   "cells": [
+    {
+     "id": "iglesia_santo_domingo",
+     "footprint": [
+      5,
+      6
+     ],
+     "desc": "a large Dominican convent church of the Spanish Caribbean around 1600, clearly different from a cathedral: plain walls plastered in warm yellow ochre, heavy stone buttresses along the side wall, a wide gabled front with one carved stone doorway and a round window above it, a low square bell tower that is only a little taller than the roof, a long terracotta gable roof"
+    },
+    {
+     "id": "iglesia_compania",
+     "footprint": [
+      5,
+      5
+     ],
+     "desc": "a Jesuit college church around 1600 built of pale coral stone blocks: a tall flat stone front with a round-arched doorway between two pairs of columns, two short matching bell towers one at each end of the front, a terracotta roof behind them, and a two-storey whitewashed college wing with a wooden balcony attached along one side"
+    },
+    {
+     "id": "iglesia_san_francisco",
+     "footprint": [
+      6,
+      5
+     ],
+     "desc": "a Franciscan friary: a simple whitewashed church with a bell gable (a flat wall with three small arched openings holding bells) instead of a tower, a plain arched doorway, a terracotta roof, and beside it a square one-storey cloister with an arcade of round arches around a small garden courtyard with a tree in the middle"
+    },
+    {
+     "id": "iglesia_trinidad",
+     "footprint": [
+      4,
+      4
+     ],
+     "desc": "a small humble parish church of a poor quarter: low whitewashed walls with a band of ochre at the base, one modest square bell tower with a little red tiled cap, a plain wooden double door, a terracotta gable roof, a wooden cross on the gable"
+    }
+   ],
+   "note": "Stage 5 of the real-plan map: the four churches that wore the cathedral sprite. Each must read as a different building from the cathedral and from each other. 2026-12-02 Daniel: the Jesuit church 'looks weird, different front and back' (a pink stone front on a white house). iglesia_compania is published but not used; iglesia_jesuitas in civic-3 replaces it.",
+   "task": "dfc4da44-41f3-493b-943a-98c2f5c30edc",
+   "url": "https://edit.comfyonline.app/result/dd349358-7a51-4663-91e0-2391a28f472f.jpg",
+   "approved": "2026-12-02",
+   "recorded": "2026-12-02",
+   "made_with": [
+    2,
+    2,
+    "4:3",
+    "https://edit.comfyonline.app/ac683588-3078-4d19-9062-9b56650db2e8.png"
+   ]
+  },
+  "fuerte-1": {
+   "what": "buildings",
+   "cols": 2,
+   "rows": 2,
+   "aspect_ratio": "4:3",
+   "each": "Each one is complete and free-standing, visible down to its base.",
+   "cells": [
+    {
+     "id": "castillo",
+     "footprint": [
+      9,
+      9
+     ],
+     "desc": "a large Spanish stone fortress on top of a low hill, the strongest building in the picture: thick sloped walls of grey-brown stone in two stepped levels, angular bastions at the corners, battlements, several black cannon on the upper platform, a ramp leading up to an arched gate, small round domed sentry boxes on the outer corners, a tall flagpole flying a white flag with a ragged red diagonal cross, dry grass on the hill slopes around the base"
+    },
+    {
+     "id": "bateria",
+     "footprint": [
+      4,
+      3
+     ],
+     "desc": "a low stone gun battery by the shore: a thick low curved parapet of grey stone with four openings, four black cannon on wooden carriages behind it on a flagstone platform, a pile of cannonballs, a small powder hut with a tiled roof at the back"
+    },
+    {
+     "id": "garita",
+     "footprint": [
+      1,
+      1
+     ],
+     "px_h": 90,
+     "desc": "one small round stone sentry box with a domed top and a narrow slit window, standing on a short piece of stone wall"
+    },
+    {
+     "id": "hospital_lazaro",
+     "footprint": [
+      5,
+      3
+     ],
+     "desc": "a poor country hospital outside the town: a long low whitewashed building with a deep shady porch on wooden posts along the front, a terracotta roof, a tiny chapel with a wooden cross at one end, a low fence and a well in front"
+    }
+   ],
+   "note": "Stage 5 of the real-plan map: the fort on San Lazaro hill and what stands outside the walls.",
+   "task": "3ae32f3b-c836-42f8-99ab-5e5cb21628c5",
+   "url": "https://edit.comfyonline.app/result/a93edf38-d0bd-4bf8-9295-0183181a3d8a.jpg",
+   "approved": "2026-12-02",
+   "recorded": "2026-12-02",
+   "made_with": [
+    2,
+    2,
+    "4:3",
+    "https://edit.comfyonline.app/ac683588-3078-4d19-9062-9b56650db2e8.png"
+   ]
+  },
+  "conventos-1": {
+   "what": "buildings",
+   "cols": 2,
+   "rows": 2,
+   "aspect_ratio": "4:3",
+   "each": "Each one is complete and free-standing, with its whole roof and both front walls visible down to the base.",
+   "cells": [
+    {
+     "id": "convento",
+     "footprint": [
+      6,
+      6
+     ],
+     "desc": "a large convent of the Spanish Caribbean around 1600: four two-storey whitewashed wings with terracotta roofs built in a square around an open cloister courtyard that can be seen from above, with an arcade of round arches on both floors of the courtyard, a garden with a well in the middle, a small chapel front with a bell gable on the street corner, few and small barred windows on the outside walls"
+    },
+    {
+     "id": "convento_huerta",
+     "footprint": [
+      6,
+      5
+     ],
+     "desc": "a nuns' convent behind a high plain whitewashed wall: a long two-storey house with a wooden lattice balcony and a terracotta roof, a small church front with a bell gable at one end, and inside the wall a kitchen garden with rows of vegetables, two orange trees and a well"
+    },
+    {
+     "id": "matadero",
+     "footprint": [
+      4,
+      3
+     ],
+     "desc": "the town slaughterhouse and meat market: a big open shed with a terracotta roof on thick masonry pillars, sides of meat hanging from the beams, a stone water trough, a wooden cattle pen with two brown cows at one end"
+    },
+    {
+     "id": "hospital",
+     "footprint": [
+      5,
+      4
+     ],
+     "desc": "a town hospital run by friars: a two-storey whitewashed building with a long arcade of round arches on the ground floor and a row of shuttered windows above, a terracotta hip roof, a stone doorway with a small cross above it, a little bell on the roof ridge"
+    }
+   ],
+   "note": "Stage 5 of the real-plan map: the convents on the plan (La Merced, San Agustin, Santa Clara, San Diego), El Matadero in Getsemani and a hospital.",
+   "task": "6c95e60a-826d-4d97-8091-431e089b5748",
+   "url": "https://edit.comfyonline.app/result/9cae2b7b-c31e-4b1b-a579-9aee68629253.jpg",
+   "approved": "2026-12-02",
+   "recorded": "2026-12-02",
+   "made_with": [
+    2,
+    2,
+    "4:3",
+    "https://edit.comfyonline.app/ac683588-3078-4d19-9062-9b56650db2e8.png"
+   ]
+  },
+  "civic-3": {
+   "what": "buildings",
+   "cols": 2,
+   "rows": 2,
+   "aspect_ratio": "4:3",
+   "each": "Each one is complete and free-standing, with its whole roof and both front walls visible down to the base.",
+   "cells": [
+    {
+     "id": "iglesia_jesuitas",
+     "footprint": [
+      5,
+      5
+     ],
+     "desc": "a Jesuit church around 1600 that is one single building, built entirely of the same pale coral stone blocks on every wall, front, side and back alike: a tall stone front with a round-arched doorway between two pairs of columns and two short matching bell towers, one long nave behind it with small arched windows and stone buttresses along the side wall, and one terracotta gable roof over the whole nave; no other wing or house attached"
+    },
+    {
+     "id": "palacio_inquisicion",
+     "footprint": [
+      5,
+      4
+     ],
+     "desc": "the palace of the Inquisition: a severe two-storey whitewashed town palace with a terracotta hip roof, a very large carved stone doorway in the middle with a stone coat of arms above it, a row of dark wooden box balconies on the upper floor, small barred windows on the ground floor, and a little barred window with a cross beside the door"
+    },
+    {
+     "id": "cabildo",
+     "footprint": [
+      5,
+      3
+     ],
+     "desc": "the town council house: a long two-storey whitewashed building with an open arcade of round arches along the whole ground floor and a second open arcade gallery along the whole upper floor, a terracotta roof, a small bell turret in the middle of the roof, and a wooden notice board by the middle arch"
+    },
+    {
+     "id": "mercado",
+     "footprint": [
+      5,
+      3
+     ],
+     "desc": "a covered market hall open on all sides: a long terracotta roof carried on two rows of thick whitewashed masonry pillars, with stalls underneath piled with fruit, sacks, fish and bolts of cloth, baskets and barrels around the pillars"
+    }
+   ],
+   "note": "Stage 5 of the real-plan map: the Jesuit church again as one stone building, and three civic buildings for the Plaza Mayor and the Plaza de los Coches.",
+   "task": "81acabe4-0405-454d-8956-d09159ccadbe",
+   "url": "https://edit.comfyonline.app/result/fb217837-dec5-45e8-9b92-645013a7148c.jpg",
+   "approved": "2026-12-02",
+   "recorded": "2026-12-02",
+   "made_with": [
+    2,
+    2,
+    "4:3",
+    "https://edit.comfyonline.app/ac683588-3078-4d19-9062-9b56650db2e8.png"
+   ]
+  },
+  "harbour-2": {
+   "what": "buildings and harbour structures",
+   "cols": 2,
+   "rows": 2,
+   "aspect_ratio": "4:3",
+   "needs": "civic-2",
+   "reference": {
+    "kind": "the approved wall sheet",
+    "url": "https://edit.comfyonline.app/result/2cf471da-98ae-4e63-b542-9a9527d6546e.png",
+    "intro": "Image 1 shows four objects on a flat magenta background; one of them is a straight section of a tall grey-brown stone city wall with battlements. Match the pixel size, level of detail, palette, outlines, light direction and viewing angle of image 1 exactly, and use exactly the same stone, the same battlements and the same wall height as that wall for the stone objects below. Draw the different objects listed below, not the ones in image 1."
+   },
+   "each": "Each one is complete and free-standing, visible down to its base.",
+   "cells": [
+    {
+     "id": "torreon",
+     "footprint": [
+      2,
+      2
+     ],
+     "desc": "one square stone wall tower standing alone, in the same stone as the city wall and a little taller than it, with a slightly sloped base, battlements around its flat top and one narrow slit window on each visible face; no wall attached to it on any side"
+    },
+    {
+     "id": "muelle_grande",
+     "footprint": [
+      2,
+      4
+     ],
+     "desc": "one section of a broad timber wharf, twice as wide as a simple pier: heavy plank decking on thick dark wooden piles, with iron mooring posts along both edges and a few coils of rope, running up and to the right",
+     "anchor_x": 128,
+     "anchor_x_hd": 128,
+     "note": "The art runs down and to the right, so it lies 4 tiles along its left-front wall; publish guessed it the other way round (2x4) and the wharves came out running along the quay."
+    },
+    {
+     "id": "tinglado",
+     "footprint": [
+      5,
+      2
+     ],
+     "desc": "a long open customs shed for a quay: a terracotta roof on a row of thick timber posts, open on all sides, with stacked crates, barrels and bales of cloth underneath and a weighing scale at one end"
+    },
+    {
+     "id": "aduana_real",
+     "footprint": [
+      7,
+      4
+     ],
+     "desc": "the royal customs house, a very long and important two-storey building of the Spanish Caribbean around 1600: an arcade of many round stone arches along the whole ground floor, a long wooden balcony gallery along the whole upper floor, whitewashed walls, a terracotta hip roof, a carved stone doorway in the middle with a royal coat of arms above it"
+    }
+   ],
+   "note": "2026-12-02 Daniel: 'you still haven't fixed weird wall intersections' (two straight sections crossing at a turn show their cut ends) and 'pier is way too small and insignificant... aduana building should be bigger'. A tower for every turn of the wall, a broad wharf, a quay shed, a customs house of the right size.",
+   "task": "c165b9ac-7ba7-45ba-95e9-a353715f900c",
+   "url": "https://edit.comfyonline.app/result/80ac7fe5-80b4-4d79-b133-ddcc9c4c89ab.jpg",
+   "approved": "2026-12-02",
+   "recorded": "2026-12-02",
+   "made_with": [
+    2,
+    2,
+    "4:3",
+    "own reference: the approved wall sheet"
+   ]
+  },
+  "walls-across-1": {
+   "what": "buildings and structures",
+   "cols": 2,
+   "rows": 2,
+   "aspect_ratio": "4:3",
+   "needs": "civic-2",
+   "reference": {
+    "kind": "the approved wall sheet",
+    "url": "https://edit.comfyonline.app/result/2cf471da-98ae-4e63-b542-9a9527d6546e.png",
+    "intro": "Image 1 shows four objects on a flat magenta background; one of them is a straight section of a tall grey-brown stone city wall with battlements, running diagonally. Use exactly the same stone, the same block size, the same colours, the same battlements, the same wall height and the same pixel size, outlines and light for the wall pieces below. Draw the different pieces listed below, not the ones in image 1."
+   },
+   "each": "Each one is a free-standing piece of wall, complete from its foot to its battlements, with both ends cut off cleanly and vertically so it can be joined to another piece.",
+   "cells": [
+    {
+     "id": "muralla_frente",
+     "footprint": [
+      3,
+      3
+     ],
+     "desc": "a long straight section of the city wall, six blocks long; the long front face of the wall looks straight at the viewer, square to the picture, so the wall runs exactly horizontally across the picture from left to right; its top edge and its foot are horizontal lines; the walkway and battlements on top are seen from above at the same angle as in image 1; a slightly sloped foot, a band of stone at the top, a row of square merlons along the front of the walkway"
+    },
+    {
+     "id": "muralla_frente_corta",
+     "footprint": [
+      2,
+      2
+     ],
+     "desc": "a short straight section of the same city wall, half as long; the long front face of the wall looks straight at the viewer, square to the picture, so the wall runs exactly horizontally across the picture from left to right; its top edge and its foot are horizontal lines; the walkway and battlements on top are seen from above at the same angle as in image 1"
+    },
+    {
+     "id": "muralla_frente_garita",
+     "footprint": [
+      3,
+      3
+     ],
+     "desc": "the same long straight section of city wall, with a small round stone sentry box with a domed top standing on the walkway at the middle; the long front face of the wall looks straight at the viewer, square to the picture, so the wall runs exactly horizontally across the picture from left to right; its top edge and its foot are horizontal lines; the walkway and battlements on top are seen from above at the same angle as in image 1"
+    },
+    {
+     "id": "muralla_frente_desague",
+     "footprint": [
+      3,
+      3
+     ],
+     "desc": "the same long straight section of city wall, with a small arched stone drain opening at its foot and a few patches of moss; the long front face of the wall looks straight at the viewer, square to the picture, so the wall runs exactly horizontally across the picture from left to right; its top edge and its foot are horizontal lines; the walkway and battlements on top are seen from above at the same angle as in image 1"
+    }
+   ],
+   "note": "2026-12-02 Daniel chose option C as the alternative to dressing the drawn wall in the approved art (option A): wall art for the third direction, running straight across the screen. A wall running straight up the screen is seen edge-on in this view and cannot show a face in any art; the plan already keeps its sides off that line. Test sheet.",
+   "view": "isometric pixel-art view from exactly the same height and angle as image 1 (seen from above at the same slope, the same 2:1 pixel steps on slanted lines), but each wall piece is turned so that it runs straight across the picture: its long front face looks directly at the viewer, and the top of the wall is seen from above as a horizontal band",
+   "task": "83611da6-2236-4ed6-9744-75963b5913d8",
+   "url": "https://edit.comfyonline.app/result/5883a912-ba34-4457-9571-7a6924ac38bb.jpg",
+   "approved": null,
+   "recorded": "2026-12-03",
+   "made_with": [
+    2,
+    2,
+    "4:3",
+    "own reference: the approved wall sheet"
+   ]
+  },
+  "plaza-1": {
+   "what": "buildings",
+   "cols": 2,
+   "rows": 2,
+   "aspect_ratio": "4:3",
+   "each": "Each one is complete and free-standing, with its whole roof and both front walls visible down to the base.",
+   "cells": [
+    {
+     "id": "catedral_mayor",
+     "footprint": [
+      11,
+      8
+     ],
+     "desc": "the cathedral of Cartagena de Indias around 1600, the largest and grandest building in the town: a massive, fortress-like stone basilica built entirely of the same warm grey-gold coral stone blocks on every wall; a tall nave with a long terracotta gable roof and lower side aisles under lean-to terracotta roofs; very heavy stepped stone buttresses all along the side wall; one tall square stone bell tower at the front corner, rising far above the roof, with round-arched bell openings, a stone balustrade and a small dome on top; a wide sober stone front with one very large round-arched carved stone doorway, a smaller door each side and a round rose window above; a raised stone platform with three broad steps along the whole front"
+    },
+    {
+     "id": "casa_gobierno",
+     "footprint": [
+      9,
+      4
+     ],
+     "desc": "the governor's palace on the main square: a long, stately two-storey whitewashed palace with an open arcade of round stone arches on stone columns along the whole ground floor, one continuous dark wooden balcony with a tiled hood along the whole upper floor, a terracotta hip roof, a large carved stone coat of arms over the middle arch, and two flagpoles on the roof flying white flags with a red ragged diagonal cross (the cross of Burgundy)"
+    },
+    {
+     "id": "portales_a",
+     "footprint": [
+      2,
+      6
+     ],
+     "desc": "a row of three joined two-storey town houses facing a square, sharing one continuous open arcade of round whitewashed arches along the whole ground floor with small shop doors and goods under the arches, dark wooden box balconies on the upper floor, terracotta roofs; walls in white, pale yellow and white"
+    },
+    {
+     "id": "portales_b",
+     "footprint": [
+      2,
+      6
+     ],
+     "desc": "a row of three joined two-storey town houses facing a square, sharing one continuous open arcade of square stone pillars along the whole ground floor with scribes' tables and a few sacks under it, long wooden balconies with turned rails on the upper floor, terracotta roofs; walls in pale ochre, white and soft blue"
+    }
+   ],
+   "note": "2026-12-02 Daniel: the Plaza Mayor looked small and unimportant ('this was the beating heart'). A cathedral about three times the old one's footprint, a governor's palace with portales, and arcaded house rows to enclose the square. Footprints set to the art as drawn ([along c, along r]): the cathedral's front and both house rows' arcades face +c, the palace's +r.",
+   "task": "34c7c0ee-6528-4277-91dd-a137caa579b1",
+   "url": "https://edit.comfyonline.app/result/3bc70d98-3dd2-47b8-9d20-142b36dd2aa1.jpg",
+   "approved": null,
+   "recorded": "2026-12-02",
+   "made_with": [
+    2,
+    2,
+    "4:3",
+    "https://edit.comfyonline.app/ac683588-3078-4d19-9062-9b56650db2e8.png"
+   ]
+  },
+  "plaza-2": {
+   "what": "buildings",
+   "cols": 2,
+   "rows": 2,
+   "aspect_ratio": "4:3",
+   "each": "Each one is complete and free-standing, with its whole roof and both front walls visible down to the base.",
+   "cells": [
+    {
+     "id": "cabildo_mayor",
+     "footprint": [
+      4,
+      8
+     ],
+     "desc": "the town council house on the main square, as long as the governor's palace: a two-storey whitewashed building with an open arcade of round stone arches along the whole ground floor and an open arched gallery along the whole upper floor, a terracotta roof, a small stone bell turret with one bell over the middle, a carved stone shield over the middle arch"
+    },
+    {
+     "id": "fuente_mayor",
+     "footprint": [
+      3,
+      3
+     ],
+     "desc": "the great public fountain of the main square: a wide octagonal stone basin on two low steps, full of water, with a carved stone column in the middle carrying two smaller round basins one above the other, water spilling from the top"
+    },
+    {
+     "id": "rollo",
+     "footprint": [
+      1,
+      1
+     ],
+     "desc": "a justice column of the Spanish town square: a tall slender carved stone column on a stepped octagonal stone base, with a small stone cross on top"
+    },
+    {
+     "id": "puesto_portal",
+     "footprint": [
+      2,
+      2
+     ],
+     "desc": "a small market stall for under an arcade: a low wooden table with a striped cloth awning on poles, piled with fruit, sweets in baskets and small jars"
+    }
+   ],
+   "note": "2026-12-02 Plaza Mayor, second sheet: a council house to match the palace, the great fountain, the justice column, a stall for the arcades. The cabildo's arcade faces +c as drawn. Background came out a muted magenta.",
+   "task": "14cf4eb4-e9a1-4032-bb40-6e0ceb0ec790",
+   "url": "https://edit.comfyonline.app/result/21193ff1-a547-4d99-9b76-5bafa282b5d4.jpg",
+   "approved": null,
+   "recorded": "2026-12-02",
+   "made_with": [
+    2,
+    2,
+    "4:3",
+    "https://edit.comfyonline.app/ac683588-3078-4d19-9062-9b56650db2e8.png"
+   ]
   }
+ },
+ "planned_not_specified_yet": {
+  "icons-1/icons-2": "40 goods icons from resources.BASE_PRICES, flat front view, 5x4 per sheet",
+  "portraits": "12 character busts, 4x3",
+  "terrain": "isometric ground tiles; first attempt in code from the palette, generated only if that looks poor"
+ }
 }
