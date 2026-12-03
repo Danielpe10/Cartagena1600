@@ -366,3 +366,31 @@ Notes: molasses and cured tobacco now sit at their price ceiling (stand-in deman
 - Step 2 of `CONSTRUCTION_ECONOMY_REVIEW.md` (art-ashes branch): `STONE_CHAIN` (piedra 2.0 → cal 8.0, 2:1) and `TILE_CHAIN` (clay → teja 5.0, 2:1), era 1600; Cantera de Tierrabomba, Calera de la Bahía, Tejar de Turbaco; Governor housing tiers also draw teja / cal / piedra (`config.GOV_HOUSING_MATERIAL_COSTS`).
 - Found: `DEFAULT_COMPANIES` was 49 while the roster held 54, so the timber and brick houses (and the Herrería) had never spawned. Now 57 = the whole roster.
 - Found: the royal depot (engine step 0b) buys up to regen × 18 units of each construction good, but `Town.regenerate` caps the reserve at regen × 6 every turn, so most of what the treasury buys is discarded. `cartagena_1600`, 100 turns: the depot spends ~22,000 PoE, housing uses ~5% of the goods. That spending is what keeps the seven construction houses solvent. Tried in memory, not applied: with the reserve not cut back, the depot spends ~2,800, the treasury ends ~13,000 instead of ~2,000-3,900, and the construction houses end near zero (the Calera fails at turn 82 on seed 1700). Housing alone is too small a buyer; rebuilding and the wall are the real one.
+
+# 2026-12-03 — the book of works; the depot keeps what it buys (branch `construction-works`)
+
+Built (W1 + R1/R2 of `REBUILDING_SYSTEM.md`, "por administración" only): `obras.py`, a book of works on the engine (saved with the world). Every building has `condition` (razed / damaged / sound) and `material` (thatch / timber / stone); razed makes nothing, damaged makes `REBUILD_DAMAGED_OUTPUT` (0.6). New buildings (the player's, the Crown's chain respawn), rebuilds and repairs are works: the owner buys the materials on the market, pays the hands to the construction stratum each turn through the ledger, and the building comes into service when the materials are in and the turns are done. Verbs `REBUILD <building> <material>` and `REPAIR <building>`, same gates for agents and rule-driven houses. The 1586 start by thirds is `config.START_1586_THIRDS`, off.
+
+**Calibration.** Materials at base prices + labour = 0.5 / 1 / 2 × the old `*_CONSTRUCTION_COST` for thatch / timber / stone (workshop: 250 / 500 / 1,000). Per 100 PoE: thatch 3 cut_timber + 32 labour; timber 6 cut_timber, 4 teja + 44; stone 15 piedra, 5 cal, 3 fired_brick, 4 teja, 3 cut_timber + 74; scaled by kind and rounded, labour takes the rounding. A repair is 25% in one turn. Turns 1 / 2 / 4.
+
+**The depot.** `Town.depot_cap` is now the one cap for the depot and the reserve: nothing bought is discarded. The golden run moved for this alone (the works with the start off move nothing). What it costs the construction houses, `cartagena_1600`, 100 turns (`python tools/works_solvency.py`, and `--old-depot` for the old behaviour); cash at turn 100, F = failed at that turn:
+
+| | Cantera | Calera | Tejar | Aserradero | Horno | Madereros | Arcillares | Depot spent | Treasury |
+|---|---|---|---|---|---|---|---|---|---|
+| 1700, start off, old depot | 2,080 | 1,555 | 808 | 1,438 | 1,975 | 906 | 969 | 21,931 | 2,106 |
+| 1700, start off | 105 | F82 | 119 | 20 | 125 | 85 | 316 | 2,788 | 13,248 |
+| 1700, start on | 947 | F52 | 9 | 29 | 502 | 14 | 202 | 1,929 | 13,508 |
+| 42, start off, old depot | 1,766 | 2,035 | 1,481 | 1,119 | 1,081 | 501 | 667 | 21,950 | 3,886 |
+| 42, start off | 53 | −148 | 31 | 20 | 20 | 17 | 161 | 2,830 | 13,680 |
+| 42, start on | 838 | F68 | 173 | F61 | F57 | 31 | 72 | 2,812 | 9,043 |
+
+Readings:
+- **The depot's discard was the construction houses' living.** Without it they sit near zero and the Calera fails on seed 1700 (and is at −148 on 42); the treasury keeps ~10,000 more. The previous entry's guess holds: Governor housing is too small a buyer.
+- **The 1586 start is a shock, not a market.** 28 works are finished by turn 90 (1700) and 70 (42); after that no one builds. Labour paid ~3,250 over the whole rebuilding. It helps the Cantera (stone sells) but not the others, and it razes the construction houses themselves: on seed 1700 the Aserradero, Horno and Tejar start razed, so the goods that rebuild the city come from the town backstop (2 a turn) until they are rebuilt. With the old depot on top, the producers end solvent.
+- A steady buyer is still missing: recurring fire and hurricanes (R3), the wall (step 4 of the construction review), or houses that build new buildings by rule.
+
+Found on the way, not fixed:
+- A house that buys from the town reserve pays `CAMPO` (money leaves the city), even when the reserve's stock was bought by the depot from a house in the city with treasury money. Works buy from producers first (higher bids clear first), so it is small here, but it is a leak.
+- The player's building: the deed price used to be paid to nobody; now only the operating budget is paid and the work is paid by the building's house. `PlayerBuilding` mirrors each turn's loss of its house onto the player while the house also keeps the loss: the works' costs are counted twice for a player. Pre-existing accounting, more visible now.
+- `Casa.remove_building` still refunds `DEMOLISH_RETURN_RATE` from nowhere (no caller today).
+- The briefing budget was raised 5,820 → 5,850 for the works lines (worst case: every building of a cast house razed or damaged).
