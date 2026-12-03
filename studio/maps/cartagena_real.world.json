@@ -307,12 +307,12 @@
    "corner": "baluarte_alto",
    "gate": "puerta_alta",
    "texture": {
-    "about": "Option A (2026-12-02): the drawn wall wears the stone of the approved wall art. The face of muralla_alta between its foot and the front edge of its walkway is unsheared into a strip and laid along every face of the drawn wall. Measured on the art (pixels of the image, 2 to a map pixel): the foot runs down 1 pixel in 2 to the right and is at y 358 at x 310; the face is 181 pixels high; x 40 to 296 is used (four tiles, 64 pixels each). 'merlon': one merlon cut from the back row of the art (x, y, width, height), stamped along the parapet. 'skip_top': rows of corbels under the walkway left out (seen small they read as a dotted line).",
+    "about": "Option A (2026-12-02): the drawn wall wears the stone of the approved wall art. The face of muralla_alta between its foot and the front edge of its walkway is unsheared into a strip and laid along every face of the drawn wall. Measured on the art (pixels of the image, 2 to a map pixel): the foot runs down 0.536 pixels per pixel to the right ('slope', fitted on the art; 0.5 left the stone drifting 8 px across the strip, which showed as a step at every repeat) and is at y 361 at x 310; the face is 181 pixels high; x 40 to 296 is used (four tiles, 64 pixels each). 'merlon': one merlon cut from the back row of the art (x, y, width, height), stamped along the parapet. 'skip_top': rows of parapet and corbels under the walkway left out (seen small they read as a dotted line).",
     "sprite": "muralla_alta",
     "x0": 40,
     "x1": 296,
     "foot_x": 310,
-    "foot_y": 358,
+    "foot_y": 361,
     "height": 181,
     "px_per_tile": 64,
     "merlon": [
@@ -321,7 +321,29 @@
      27,
      23
     ],
-    "skip_top": 26
+    "skip_top": 58,
+    "dressing": {
+     "garita": "walls/garita.png",
+     "garita_every": 26,
+     "garita_h": 62,
+     "postern": "walls/postern.png",
+     "postern_every": 45,
+     "moss": [
+      "walls/moss_0.png",
+      "walls/moss_1.png",
+      "walls/moss_2.png",
+      "walls/moss_3.png",
+      "walls/moss_4.png",
+      "walls/moss_5.png",
+      "walls/moss_6.png",
+      "walls/moss_7.png"
+     ],
+     "moss_every": 11,
+     "scale": 0.53,
+     "moss_scale": 0.3
+    },
+    "slope": 0.5364,
+    "merlon_tone": 0.68
    }
   },
   "outside": [

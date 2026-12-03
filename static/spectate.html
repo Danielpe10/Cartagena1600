@@ -222,7 +222,7 @@ async function boot() {
   walkList = new Int32Array(nWalk);
   for (let i = 0, k = 0; i < walk.length; i++) if (walk[i]) walkList[k++] = i;
   if (PLAN) buildShore();
-  if (PLAN && MAP.wall_drawn) buildWallTexture();
+  if (PLAN && MAP.wall_drawn) { buildWallTexture(); await loadWallDressing(); }
 
   setupGround();
   buildOutside();
@@ -385,7 +385,7 @@ function wallRing(poly) {
 // the stone of the approved wall art (muralla_alta): lit face, shaded face, joints, the walk, the parapet's cap
 let STONE = { lit: '#a49478', mid: '#908068', shade: '#7a6a56', line: 'rgba(72,58,46,.55)', walk: '#9a8a70', cap: '#c4b496', dark: '#5a4a3c' };
 // option A: the face of the approved wall art, unsheared into a strip (MAP.wall_texture says where it lies in the art)
-let merlonImg = null, wallTex = null, wallTexH = 0, wallTexW = 0, wallTexPx = 64;
+let merlonImg = null, wallMips = [], wallDress = null, wallTex = null, wallTexH = 0, wallTexW = 0, wallTexPx = 64;
 function buildWallTexture() {
   const t = MAP.wall_texture, img = t && spriteImg[t.sprite];
   if (!img) return;
@@ -394,14 +394,32 @@ function buildWallTexture() {
   const cv = document.createElement('canvas'); cv.width = wallTexW; cv.height = wallTexH;
   const g = cv.getContext('2d'); g.imageSmoothingEnabled = false;
   for (let x = t.x0; x < t.x1; x++) {
-    const foot = t.foot_y - (t.foot_x - x) / 2;          // the foot falls one pixel in two toward the near corner
+    const foot = t.foot_y - (t.foot_x - x) * (t.slope || 0.5);   // the foot's fall, measured on the art (not quite one in two)
     g.drawImage(img, x, Math.round(foot - t.height + skip), 1, wallTexH, x - t.x0, 0, 1, wallTexH);
   }
   wallTex = cv;
+  // smaller copies, each half the last: from mid zoom the face is drawn into ground pieces at a quarter scale or
+  // less, and the full-size stone shrunk in one step turned to grain.  A face takes the copy nearest its size.
+  wallMips = [cv];
+  for (let k = 1; k < 4; k++) {
+    const pr = wallMips[k - 1], m = document.createElement('canvas');
+    m.width = Math.max(1, Math.ceil(pr.width / 2)); m.height = Math.max(1, Math.ceil(pr.height / 2));
+    const mg = m.getContext('2d'); mg.imageSmoothingEnabled = true; mg.imageSmoothingQuality = 'high';
+    mg.drawImage(pr, 0, 0, m.width, m.height); wallMips.push(m);
+  }
   const d = g.getImageData(0, 0, wallTexW, wallTexH).data;   // the stone's average colour, for the few places drawn plain
   let rr = 0, gg = 0, bb = 0, n = 0;
   for (let i = 0; i < d.length; i += 16) if (d[i + 3] > 128) { rr += d[i]; gg += d[i + 1]; bb += d[i + 2]; n++; }
   if (n) { STONE.lit = 'rgb(' + [rr, gg, bb].map(v => Math.round(v / n)).join(',') + ')'; STONE.shade = 'rgb(' + [rr, gg, bb].map(v => Math.round(v / n * 0.78)).join(',') + ')'; }
+}
+// dressing cut from the walls-across-1 sheet: garitas (sentry boxes) on the outer edge, a postern now and then,
+// moss on the faces.  Faces get it in the art's own unsheared stone units, so it keeps the blocks' size.
+async function loadWallDressing() {
+  const d = MAP.wall_texture && MAP.wall_texture.dressing;
+  if (!d) return;
+  const v = '?v=' + Date.now(), L = s => loadImage('/static/' + s + v);
+  const [garita, postern, ...moss] = await Promise.all([L(d.garita), L(d.postern), ...(d.moss || []).map(L)]);
+  wallDress = Object.assign({}, d, { garitaImg: garita, posternImg: postern, mossImg: moss.filter(Boolean) });
 }
 function drawWalls(g, box) {
   const P = (p, lift) => [isoX(p[0], p[1]), isoY(p[0], p[1]) + HH - lift];
@@ -433,7 +451,35 @@ function drawWalls(g, box) {
       r.z = r.oa[0] + r.oa[1] + r.ob[0] + r.ob[1];
     }
     runs.sort((u, v) => u.z - v.z);
-    const face = (a, b, lit, lo, hi, salt, plain, a0, b0) => { // one stone face between two heights; a0, b0: its foot, when it slopes
+    // moss and posterns laid on a face, in the unsheared stone's own units (blocks keep their size on screen)
+    const dressFace = (a, b, fa, fb, lo, hi, len, salt, dress) => {
+      const D = wallDress, T0 = P(a, hi), T1 = P(b, hi), ex = [(T1[0] - T0[0]) / len, (T1[1] - T0[1]) / len];
+      if (Math.abs(ex[0]) < 12) return;                       // too nearly edge-on to lay anything flat on it
+      const k = 32 / (Math.abs(ex[0]) * wallTexPx), hx = [ex[0] * k, ex[1] * k];   // one art pixel along the face
+      const sc = D.scale || 0.53, smooth0 = g.imageSmoothingEnabled; g.imageSmoothingEnabled = true;
+      g.save(); g.beginPath();                                // nothing laid on a face spills past its edges
+      [P(fa, lo), P(fb, lo), P(b, hi), P(a, hi)].forEach((q, i) => i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1])); g.clip();
+      const lay = (img, u, v, k = sc) => {                            // u: along the face 0..1; v: down from the top 0..1
+        const top = P(mix(a, b, u), hi), foot = P(mix(fa, fb, u), lo);
+        const ey = [(foot[0] - top[0]) / wallTexH, (foot[1] - top[1]) / wallTexH];
+        g.save(); g.transform(hx[0], hx[1], ey[0], ey[1], top[0] + ey[0] * v * wallTexH, top[1] + ey[1] * v * wallTexH);
+        g.drawImage(img, -img.width * k / 2, 0, img.width * k, img.height * k); g.restore();
+      };
+      const every = D.moss_every || 9;
+      for (let s0 = 2 + rnd(salt, 7, 3) * every; s0 < len - 2; s0 += every * (0.6 + rnd(salt, s0 | 0, 5) * 0.8)) {
+        const m = D.mossImg[Math.floor(rnd(salt, s0 | 0, 11) * D.mossImg.length)];
+        const mk = D.moss_scale || sc * 0.6;
+        if (m) lay(m, s0 / len, rnd(salt, s0 | 0, 13) * Math.max(0, 1 - m.height * mk / wallTexH), mk);
+      }
+      if (dress === 'outer' && D.posternImg && len > 14) {    // now and then a small barred door, low in the face
+        const pe = D.postern_every || 60;
+        for (let s0 = 6 + rnd(salt, 1, 17) * Math.min(pe, len - 12); s0 < len - 6; s0 += pe) {
+          const im = D.posternImg; lay(im, s0 / len, 1 - im.height * sc / wallTexH - 0.12);   // its sill clear of the sloped foot
+        }
+      }
+      g.restore(); g.imageSmoothingEnabled = smooth0;
+    };
+    const face = (a, b, lit, lo, hi, salt, plain, a0, b0, dress) => { // one stone face between two heights; a0, b0: its foot, when it slopes
       const fa = a0 || a, fb = b0 || b;
       const quad = [P(fa, lo), P(fb, lo), P(b, hi), P(a, hi)];
       if (off(quad)) return;
@@ -445,6 +491,11 @@ function drawWalls(g, box) {
         // so a face seen at a slant shows fewer blocks, not squeezed ones
         const len = Math.hypot(b[0] - a[0], b[1] - a[1]), step = 0.5;
         let tx = (salt * 97) % wallTexW;
+        // the copy of the stone nearest the size it is drawn at
+        const T = g.getTransform(), px = Math.hypot(T.a, T.b) * (hi - lo) / wallTexH;
+        const lvl = Math.max(0, Math.min(wallMips.length - 1, Math.floor(Math.log2(1 / Math.max(px, 1e-3)))));
+        const tex = wallMips[lvl] || wallTex, f = 1 / (1 << lvl), smooth0 = g.imageSmoothingEnabled;
+        if (lvl > 0) g.imageSmoothingEnabled = true;
         for (let s0 = 0; s0 < len - 1e-6; s0 += step) {
           const u0 = s0 / len, u1 = Math.min(1, (s0 + step) / len);
           const T0 = P(mix(a, b, u0), hi), T1 = P(mix(a, b, u1), hi), B0 = P(mix(fa, fb, u0), lo);
@@ -452,10 +503,12 @@ function drawWalls(g, box) {
           if (tx + tw > wallTexW) tx = 0;
           g.save();
           g.transform((T1[0] - T0[0]) / tw, (T1[1] - T0[1]) / tw, (B0[0] - T0[0]) / wallTexH, (B0[1] - T0[1]) / wallTexH, T0[0], T0[1]);
-          g.drawImage(wallTex, tx, 0, tw, wallTexH, 0, 0, tw + 0.6, wallTexH);
+          g.drawImage(tex, tx * f, 0, Math.max(1, tw * f), tex.height, 0, 0, tw + 0.6, wallTexH);
           g.restore();
           tx += tw;
         }
+        g.imageSmoothingEnabled = smooth0;
+        if (dress && wallDress) dressFace(a, b, fa, fb, lo, hi, len, salt, dress);
         if (!lit) fill(quad, 'rgba(28,20,12,.26)');           // the face turned from the light
         return;
       }
@@ -479,10 +532,11 @@ function drawWalls(g, box) {
     for (const r of runs) {                                    // 1. the faces, far to near; a cut end shows its own face
       // with a sloped foot a side shows unless it is turned well away: a wall running at the camera shows both
       const nv = norm[r.i], push = (p, k) => [p[0] + nv[0] * k, p[1] + nv[1] * k];
-      for (const [a, b, k, shows, lit] of [[r.oa, r.ob, WALL_BATTER, r.seen > -0.45, nv[0] - nv[1] < 0], [r.ia, r.ib, -WALL_BATTER * 0.6, r.seen < 0.45, nv[0] - nv[1] > 0]]) {
+      const clear = r.k0 >= 1 && r.k1 >= 1;                  // no dressing where the wall runs in under a gatehouse
+      for (const [a, b, k, shows, lit, side] of [[r.oa, r.ob, WALL_BATTER, r.seen > -0.45, nv[0] - nv[1] < 0, 'outer'], [r.ia, r.ib, -WALL_BATTER * 0.6, r.seen < 0.45, nv[0] - nv[1] > 0, 'inner']]) {
         if (!shows) continue;
         const a0 = push(a, k * r.k0), b0 = push(b, k * r.k1);
-        face(a, b, lit, 0, WALL_UP, r.i, false, a0, b0);
+        face(a, b, lit, 0, WALL_UP, r.i * 7 + (side === 'outer' ? 0 : 3) + Math.round(r.u0 * 100), false, a0, b0, clear ? side : null);
         if (!LITE) { const q0 = P(a0, 0), q1 = P(b0, 0); if (!off([q0, q1])) fill([q0, q1, [q1[0], q1[1] - 7], [q0[0], q0[1] - 7]], 'rgba(40,30,20,.20)'); }
       }
       // a cut end (at a gate) is the wall's own section: sloped both sides, square across
@@ -521,7 +575,7 @@ function drawWalls(g, box) {
     if (LITE) continue;
     const edges = [];                                          // 3. the parapet on both edges of the walk, far edge first
     for (const r of runs) for (const [a, b, isOuter] of [[r.oa, r.ob, true], [r.ia, r.ib, false]])
-      edges.push({ a, b, isOuter, lit: r.lit === (r.seen > 0), z: a[0] + a[1] + b[0] + b[1], i: r.i });
+      edges.push({ a, b, isOuter, lit: r.lit === (r.seen > 0), z: a[0] + a[1] + b[0] + b[1], i: r.i, r });
     edges.sort((u, v) => u.z - v.z);
     for (const e of edges) {
       const up = WALL_PARAPET;
@@ -540,7 +594,10 @@ function drawWalls(g, box) {
           const k = 0.7;                                       // the drawn wall is two tiles thick, the art one: its merlons a little larger
           if (!merlonImg) {                                    // cut once, a shade darker to sit with the face
             merlonImg = document.createElement('canvas'); merlonImg.width = sw; merlonImg.height = sh;
-            const mg = merlonImg.getContext('2d'); mg.filter = 'brightness(0.82)'; mg.drawImage(mimg, sx, sy, sw, sh, 0, 0, sw, sh);
+            const mg = merlonImg.getContext('2d'); mg.drawImage(mimg, sx, sy, sw, sh, 0, 0, sw, sh);
+            const md = mg.getImageData(0, 0, sw, sh), k2 = MAP.wall_texture.merlon_tone || 0.8;
+            for (let q = 0; q < md.data.length; q += 4) { md.data[q] *= k2; md.data[q + 1] *= k2; md.data[q + 2] *= k2; }
+            mg.putImageData(md, 0, 0);
           }
           g.drawImage(merlonImg, x - sw * k / 2, y - sh * k + 2, sw * k, sh * k);
           continue;
@@ -549,6 +606,22 @@ function drawWalls(g, box) {
         g.fillStyle = STONE.lit; g.fillRect(x - 7, y - 13, 9, 13);
         g.fillStyle = STONE.shade; g.fillRect(x + 2, y - 13, 5, 13);
         g.fillStyle = STONE.cap; g.fillRect(x - 7, y - 13, 14, 2);
+      }
+      // garitas: sentry boxes perched on the outer edge, clear of the bastions at the corners and of the gates
+      const D = wallDress;
+      if (e.isOuter && D && D.garitaImg) {
+        const r = e.r, full = r.len, at0 = r.u0 * full, at1 = r.u1 * full, every = D.garita_every || 24;
+        const m0 = r.u0 < 1e-3 ? 7 : 4, m1 = r.u1 > 0.999 ? 7 : 4;          // a corner holds a bastion; a gate its house
+        const from = at0 + m0, to = at1 - m1;
+        if (to > from && r.k0 >= 1 && r.k1 >= 1) {
+          const n = Math.max(1, Math.round((to - from) / every)), nv = norm[r.i];
+          if (to - from >= 4) for (let q = 0; q < n; q++) {
+            const sAt = from + (to - from) * (q + 0.5) / n, u = (sAt - at0) / (at1 - at0);
+            const pt = mix(e.a, e.b, u), [x, y] = P([pt[0] - nv[0] * 0.3, pt[1] - nv[1] * 0.3], WALL_UP + up * 0.5);   // set back onto the walk
+            const im = D.garitaImg, h = D.garita_h || 62, w = im.width * h / im.height;
+            g.drawImage(im, x - w / 2, y - h, w, h);
+          }
+        }
       }
     }
   }

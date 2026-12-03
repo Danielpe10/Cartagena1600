@@ -708,3 +708,20 @@ sides still reading as a road, no visible quay edge, one prop five times.
 - **C commissioned:** `walls-across-1` (150 credits; total 6,550, about $3.93): wall sections running straight
   across the screen, with the approved wall sheet as reference; a sheet may now set its own `view` line in
   `art.py`. Recorded, waiting for Daniel's sync.
+
+### 2026-12-02 (night, later) — the wall: C's sheet used as dressing; grain fixed (QA reviews 29-31: SHOW)
+- `walls-across-1` came back as sections running along the grid, not across the screen, so it does not replace A.
+  Cut from it instead (`static/walls/`): the garita (sentry box), a barred postern, eight moss patches. Settings in
+  `cartagena_real.world.json` under `wall.texture.dressing`. Garitas stand on the walk at the outer parapet every
+  ~26 tiles, clear of bastions and gates; posterns low in long outer faces; moss clipped to its own face.
+- **Grain at mid zoom was the cause, not the geometry:** from mid zoom the wall is drawn into ground pieces at a
+  quarter scale, and the full-size stone shrunk in one step turned to noise. The texture now has halved copies
+  (mipmaps) and each face draws from the nearest one.
+- **Corbel steps:** the approved art's foot falls 0.536 px per px, not 0.5; the stone drifted 8 px across the strip
+  and jumped at every repeat. `slope` fitted on the art (residual < 1 px); `skip_top` 58 really drops the corbels.
+- Merlons darkened by pixel (`merlon_tone` 0.68; a canvas `filter` did not take). Bending the 2:1 sea walls was
+  dropped: any single elbow makes one leg worse, and steps mean the saw-tooth Daniel rejected.
+- Rule learned: **measure an art sheet's slope before unshearing it**; the nominal 2:1 is not what the model draws.
+- Rule learned: when a reviewer's finding contradicts my own context, check the pixels, not the context (I misnamed
+  the harbour wall as Getsemani's and the reviewer was right that the garita was on the quay side; that is outer).
+- Open nits: postern opening tapers at the bottom; garita finial ragged at close zoom; a grass strip under a bridge.
