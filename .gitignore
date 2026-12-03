@@ -17,3 +17,4 @@ static/music/_to_delete/
 studio/maps/*.grid.json
 static/_to_delete/
 *.world
+_crew_scratch/

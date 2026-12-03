@@ -24,6 +24,7 @@ Two briefs, meant to be worked in parallel on separate branches. Read the one yo
 - **Agent brain:** `cerebro/cerebro_cartagena.py` — stdlib only, provider-agnostic
 - **State:** in memory; JSON/TXT/HTML logs in `logs/` (git-ignored)
 - **Version control:** git, branch `main`. `logs/`, `__pycache__/`, `.env` are ignored.
+- **The crew:** seven on-call review agents in `.claude/agents/` (QA, versions, bridge, tracer, librarian, definitions, security). They report and never fix; who to call for what is in `docs/CREW.md`. Before opening a pull request for simulation or agent code, have `c16-qa` review the branch.
 - **Setup and gate:** `requirements.txt` (Python 3.12, a `.venv` in the project root). `.github/workflows/tests.yml` runs the ontology check and the tests on every pull request to `main`. The order of the groundwork is in `docs/FOUNDATION_PLAN.md`.
 
 ## Key Files
