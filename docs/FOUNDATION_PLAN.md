@@ -1,6 +1,6 @@
 # Cartagena 1600 — foundation plan: the project as a software factory
 
-**Status:** written 2026-12-03; step 0 built on branch `foundation-step0`; steps 1-6 not started · **Owner:** Daniel · **Extends:** the "Proposed tidy-up" in `docs/README.md`, from the documents to the whole project.
+**Status:** written 2026-12-03; step 0 merged (pull request 1); step 1 built on branch `foundation-step1`; steps 2-6 not started · **Owner:** Daniel · **Extends:** the "Proposed tidy-up" in `docs/README.md`, from the documents to the whole project.
 
 **Aim.** The game logic is about to grow: the Holy Office, Portuguese networks, the Church, bondage and resistance (S2-S5), then quality of goods, maestros and a larger cast. Each of those is a new system. This plan is the groundwork that lets several coding sessions add systems in parallel without breaking each other or the economy, and lets a change be checked before it reaches `main`.
 
@@ -70,7 +70,28 @@ Order matters: each step gives the next one its safety net. Steps 0-2 come befor
 
 Art sheets are large and reviewed by eye, not by the tests. They can keep going to `main` through a pull request that the art session merges itself once the check is green; the point of the gate is that the simulation's tests ran.
 
-### Step 1 — one world state, saved and replayed
+### Step 1 — one world state, saved and replayed (built on `foundation-step1`)
+
+**Built 2026-12-03:**
+
+| Item | Where |
+|---|---|
+| `sim.save(path)` and `SimEngine.load(path)` | `worldstate.py`; the file is a JSON header line (turn, seed, code version) and the body |
+| Save at 20, load, run 10 = 30 turns straight, turn log for turn log | `tests/test_worldstate.py` |
+| Agents' standing orders survive a save and lift on time | same file |
+| The same seed gives the same full log in another process | same file |
+| The golden run: `cartagena_1600`, seeds 1700 and 42, 40 turns, nine figures | `tools/golden.py`, `tests/golden/rule_city.json` |
+
+**Found on the way, and fixed:**
+
+- Shipment IDs came from a counter shared by every engine in the process, so the same seed gave different IDs from the second run on. The counter is now reset when an engine is built and saved with the world.
+- A merchant's `active_routes` was listed in the order of a set, which Python changes from one process to the next. Sorted now. The old same-seed test compared four figures inside one process and could not see either.
+
+**Not as first planned:** the body of a save is a Python pickle, not JSON. The engine holds some sixty kinds of object; writing each to JSON by hand is the cross-cutting edit step 2 exists to avoid. So a save is tied to the code version that wrote it (load refuses another unless forced), and it must only be loaded if this project wrote it. Each system gets `to_dict` / `from_dict` as it moves into the registry, and the body becomes JSON when the last one has.
+
+**Still open in step 1:** the agent brain's memory is not in the save (`HouseMemory` has `to_dict`; the brain's own state does not), so a live agent run cannot yet be resumed. State that lives in modules is listed in one place, `worldstate._collect_module_state`; step 2 moves it into the engine.
+
+The first plan, for reference:
 
 - Gather what a turn reads and writes into one object that can be written to JSON and read back: houses and their buildings, the market, the town, the Governor, the fleets, and each system's book (guilds, debts and favour, intel, Cabildo, people, residencia).
 - `SimEngine.save(path)` and `SimEngine.load(path)`. Test: run 20 turns, save, load, run 10 more; the result equals 30 turns straight.

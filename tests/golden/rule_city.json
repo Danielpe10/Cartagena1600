@@ -1,0 +1,32 @@
+{
+  "about": "Written by tools/golden.py --update. Do not edit by hand.",
+  "scenario": "cartagena_1600",
+  "turns": 40,
+  "figures": {
+    "1700": {
+      "money_stock": 77513.98,
+      "houses_gold": 71228.83,
+      "treasury": 3126.85,
+      "household_gold": 2621.51,
+      "failed_houses": 0,
+      "workers": 360,
+      "happiness": 0.761,
+      "mean_price": 28.2163,
+      "largest_unexplained_money_move": 0.1
+    },
+    "42": {
+      "money_stock": 77670.56,
+      "houses_gold": 70882.71,
+      "treasury": 3367.01,
+      "household_gold": 2580.3,
+      "failed_houses": 0,
+      "workers": 310,
+      "happiness": 0.579,
+      "mean_price": 28.969,
+      "largest_unexplained_money_move": 0.01
+    }
+  },
+  "history": [
+    "First golden run: main at b5785ef plus step 1 (shipment counter reset per engine, active_routes sorted); neither changes a figure."
+  ]
+}
