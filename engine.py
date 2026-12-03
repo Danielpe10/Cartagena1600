@@ -1715,12 +1715,14 @@ class SimEngine:
         self.people.ensure(self.agents, t)
         self.people.tick(t, {a.name for a in self.agents if not a.bankrupt},
                          fever=any("Fever" in str(getattr(ev, "name", "")) for ev in self.active_events))
+        self.people.resolve_probanzas(t)          # proofs of limpieza that are due are read (S1)
         self.gremios.sweep(self.agents, t)
         self.petitions.sweep({a.name for a in self.agents if not a.bankrupt}, t)
         self.messages.sweep({a.name for a in self.agents if not a.bankrupt} | {"El Gobernador"}, t)
         self.intel.reveal(t)                          # news of what the books held arrives, as it did by ship
         if t % max(1, config.TURNS_PER_YEAR) == 0:
             import agent_actions            # once a year rule-driven houses may seek a match for a son
+            agent_actions.rule_house_probanzas(self, t)     # a doubted house of clean blood has it proved
             agent_actions.rule_house_marriages(self, t)
         if self.messages.open:
             import agent_actions            # rule-driven houses answer what was offered to them, through the same gates

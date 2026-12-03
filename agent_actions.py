@@ -127,6 +127,9 @@ VERBS: Dict[str, dict] = {
                  "es": "denuncia a una casa por contrabando"},
     "INQUIRE": {"who": "governor", "args": "<denounced house>", "standing": "the Governor; the denunciation is before him this turn",
                 "limit": "GOV_ACTS_PER_TURN acts a turn", "es": "manda hacer pesquisa de contrabando"},
+    "PROBANZA": {"args": "[pesos to the witnesses]", "standing": "your house has no proof under way",
+                 "limit": "PROBANZA_COST pesos; read in PROBANZA_TURNS turns; PROBANZA_BRIBE_MIN or more to the witnesses buys a clean proof, which can be found out",
+                 "es": "manda hacer probanza de limpieza de sangre"},
     "STAND":   {"args": "", "standing": "any live house", "limit": "once per election", "es": "se presenta a la elección del Cabildo"},
     "VOTE":    {"args": "<candidate>", "standing": "the candidate stands for the next election", "limit": "one vote per house",
                 "es": "vota en la elección del Cabildo"},
@@ -148,6 +151,7 @@ _CAB_TEXT = {"TASA": "tasa de {good} a {amount:g} la pieza", "BREAK": "romper el
              "NOMINATE": "proponer a {house} para licencia de comercio"}
 MESSAGE_VERBS = ("OFFER", "ACCEPT", "REJECT", "SAY", "SPY")
 MAX_CLAIMS_PER_LETTER = 2
+FOREIGN_NACION = ("portuguesa", "genovesa", "flamenca")
 MAX_MESSAGES = 2        # messages one decision may carry (besides its orders)
 _BUILDING_WORDS = {"farm": "farm", "hacienda": "farm", "finca": "farm", "campo": "farm",
                    "mill": "mill", "molino": "mill", "telar": "mill", "hilandería": "mill",
@@ -237,6 +241,9 @@ def parse_action(text: str, good_aliases: Optional[Dict[str, str]] = None) -> Op
         return {"verb": "OFFER", "to": parts[0], "terms": terms, "words": "|".join(parts[2:]).strip()} if terms else None
     if verb == "STAND":
         return {"verb": "STAND"}
+    if verb == "PROBANZA":
+        bm = re.search(r"(\d+(?:\.\d+)?)", rest)
+        return {"verb": "PROBANZA", "amount": float(bm.group(1)) if bm else 0.0}
     if verb == "SMUGGLE":
         qm = re.search(r"(\d+(?:\.\d+)?)\s*$", rest)
         good = _resolve_good(rest[:qm.start()].strip(), good_aliases or {}) if qm else None
@@ -566,6 +573,9 @@ def _execute(sim: Any, agent: Any, name: str, act: dict, turn: int,
 
     if act["verb"] == "SMUGGLE":
         return _smuggle(sim, agent, name, act, turn, label)
+
+    if act["verb"] == "PROBANZA":
+        return _probanza(sim, agent, name, act, turn)
 
     if act["verb"] in HOUSE_POLITICS:
         return _house_politics(sim, agent, name, act, turn)
@@ -949,6 +959,8 @@ def order_text(act: dict) -> str:
         return "{} {} {}".format(v, act["house"], act["licence"])
     if v == "STAND":
         return "STAND"
+    if v == "PROBANZA":
+        return "PROBANZA" + (" {:g}".format(act["amount"]) if act.get("amount") else "")
     if v == "SMUGGLE":
         return "SMUGGLE {} {}".format(act["good"], act["n"])
     if v in ("DENOUNCE", "INQUIRE"):
@@ -1062,6 +1074,10 @@ def _spy(sim: Any, name: str, to: str, act: dict, turn: int) -> Tuple[bool, str]
     a.gold -= cost
     if not _DRY:
         ledger.household("poor", cost, "informantes")        # the fee reaches the households: no money is made or lost
+        ppl = getattr(sim, "people", None)
+        if ppl is not None and to in ppl.households and (ppl.households[to].get("probanza") or {}).get("forged") \
+                and _roll(sim, "probanza", turn, name, to) < config.PROBANZA_EXPOSE_ON_SPY:
+            ppl.expose(to, turn, "lo averigua {}".format(name))
     return True, "manda averiguar los libros de {} ({:.0f} pesos)".format(to, cost)
 
 
@@ -1163,6 +1179,8 @@ def order_from_json(o: Any, good_aliases: Optional[Dict[str, str]] = None) -> Tu
         return dict({"verb": "OFFER", "to": to, "terms": terms, "words": str(o.get("words") or "")}, **({"claims": claims} if claims else {})), ""
     if verb == "STAND":
         return {"verb": "STAND"}, ""
+    if verb == "PROBANZA":
+        return {"verb": "PROBANZA", "amount": max(0.0, num("amount") or 0.0)}, ""
     if verb == "SMUGGLE":
         err = need(good, "good") or need(num("n") is not None and num("n") >= 1, "n")
         return (None, err) if err else ({"verb": "SMUGGLE", "good": good, "n": int(num("n"))}, "")
@@ -1452,9 +1470,14 @@ def messages_open(sim: Any, name: str) -> dict:
                          and ppl.households[x.name]["surname"] != mine], key=lambda x: -float(x.gold)):
             brides, grooms = ppl.eligible(o.name, "f"), ppl.eligible(o.name, "m")
             if (son and brides) or (daughter and grooms):
-                cands.append("{} ({}{})".format(o.name, "has a daughter to marry" if (son and brides) else "",
+                hh = ppl.households[o.name]
+                # nación and fama only where they bear on the match: a doubted blood, a foreign nación
+                note = ", ".join(x for x in ((hh.get("nacion") if hh.get("nacion") in FOREIGN_NACION else ""),
+                                             ("fama " + hh["fama"] if hh.get("fama", "limpio") != "limpio" else "")) if x)
+                cands.append("{} ({}{}{})".format(o.name, "has a daughter to marry" if (son and brides) else "",
                                                 ("; " if (son and brides) and (daughter and grooms) else "") +
-                                                ("has a son to marry" if (daughter and grooms) else "")))
+                                                ("has a son to marry" if (daughter and grooms) else ""),
+                                                "; " + note if note else ""))
             if len(cands) >= 4:
                 break
         if cands:
@@ -1616,8 +1639,9 @@ def _terms_gate(sim: Any, frm: str, to: str, t: dict, label) -> Tuple[Optional[s
             return "standing", "{} no tiene hijo soltero en edad de casar".format(groom_house)
         if book.eligible(bride_house, "f") is None:
             return "standing", "{} no tiene hija soltera en edad de casar".format(bride_house)
-        if book.households[groom_house]["surname"] == book.households[bride_house]["surname"]:
-            return "legality", "son de la misma sangre: la Iglesia no lo consiente"
+        kin_why = book.blood_kin(groom_house, bride_house)
+        if kin_why:
+            return "legality", "{}: la Iglesia no lo consiente".format(kin_why)
         payer = _find_agent(sim, bride_house)
         if t["dowry"] > max(0.0, float(payer.gold)) * config.MARRIAGE_MAX_DOWRY_CASH:
             return "means", "{} no puede dotar con {:.0f} pesos".format(bride_house, t["dowry"])
@@ -1828,8 +1852,11 @@ def rule_house_answers(sim: Any, turn: int) -> int:
             mine_pays = t["son_of"] != to                 # this house gives the bride and the dowry
             cash = max(1.0, float(a.gold))
             other = _find_agent(sim, offer["from"])
-            yes = (t["dowry"] <= cash * config.MARRIAGE_RULE_DOWRY_MAX and float(getattr(other, "gold", 0.0)) >= 0.8 * cash) \
-                if mine_pays else (t["dowry"] >= cash * config.MARRIAGE_RULE_DOWRY_MIN)
+            ppl = getattr(sim, "people", None)
+            their = config.MARRIAGE_FAMA_DOWRY_MULT.get(ppl.fama(offer["from"]) if ppl else "limpio", 1.0)
+            # A doubted groom's house is worth less to a bride's house; a doubted bride's house must pay more.
+            yes = (t["dowry"] <= cash * config.MARRIAGE_RULE_DOWRY_MAX / their and float(getattr(other, "gold", 0.0)) >= 0.8 * cash) \
+                if mine_pays else (t["dowry"] >= cash * config.MARRIAGE_RULE_DOWRY_MIN * their)
             apply(sim, to, "{} {}".format("ACCEPT" if yes else "REJECT", offer["id"]), turn)
             n += 1
             continue
@@ -1974,6 +2001,50 @@ def options(sim: Any, name: str, good_aliases: Optional[Dict[str, str]] = None,
     return L
 
 
+def _probanza(sim: Any, agent: Any, name: str, act: dict, turn: int) -> Tuple[bool, str]:
+    """A proof of limpieza: the notary and witnesses are paid now and the proof is read in PROBANZA_TURNS turns.
+    Pesos to the witnesses (amount) may make them swear to a clean line that is not; a bought proof can be found out."""
+    import ledger
+    ppl = getattr(sim, "people", None)
+    if ppl is None or name not in ppl.households:
+        act["_gate"] = "legality"
+        return False, "no hay libro de familias en esta partida"
+    if (ppl.households[name].get("probanza") or {}).get("status") == "pending":
+        act["_gate"] = "standing"
+        return False, "ya tiene una probanza en curso"
+    bribe = max(0.0, float(act.get("amount") or 0.0))
+    cost = float(config.PROBANZA_COST)
+    if cost + bribe > max(0.0, float(agent.gold)):
+        act["_gate"] = "means"
+        return False, "no tiene {:.0f} pesos para la probanza".format(cost + bribe)
+    words = "manda hacer probanza de limpieza ({:.0f} pesos{})".format(cost, ", y {:.0f} a los testigos".format(bribe) if bribe else "")
+    if _DRY:
+        return True, words.replace("manda hacer", "mandaría hacer")
+    agent.gold -= cost + bribe
+    ledger.household("middle", cost, "probanza")             # notary and witnesses: no money is made or lost
+    if bribe:
+        ledger.household("poor", bribe, "testigos")
+    ppl.start_probanza(name, turn, bribe)
+    return True, words
+
+
+def rule_house_probanzas(sim: Any, turn: int) -> int:
+    """Once a year a rule-driven house of clean blood that the city doubts has it proved, if it can easily pay.
+    Rule houses never buy witnesses (they do not lie); a doubted New Christian house keeps quiet."""
+    ppl, n = getattr(sim, "people", None), 0
+    if ppl is None or turn % max(1, config.TURNS_PER_YEAR) != 0:
+        return 0
+    for a in sorted(getattr(sim, "agents", []) or [], key=lambda x: x.name):
+        if not _rule_house(sim, a.name) or a.name not in ppl.households:
+            continue
+        h = ppl.households[a.name]
+        if h.get("fama") == "se murmura" and ppl.linaje(a.name) == "viejo" and not h.get("probanza") \
+                and float(a.gold) >= 3 * config.PROBANZA_COST:
+            ok, _msg = apply(sim, a.name, "PROBANZA", turn)
+            n += 1 if ok else 0
+    return n
+
+
 def rule_house_marriages(sim: Any, turn: int) -> int:
     """Once a year a rule-driven house with a son of age may seek a bride: an OFFER through the same gates.
     It writes to the richest house, not much poorer than itself, that has a daughter to marry."""
@@ -2002,7 +2073,8 @@ def rule_house_marriages(sim: Any, turn: int) -> int:
         if not brides:
             continue
         o = ppl.rng.choice(sorted(brides, key=lambda x: x.name))
-        dowry = int(max(0.0, float(o.gold)) * config.MARRIAGE_RULE_DOWRY_ASK)
+        dowry = int(max(0.0, float(o.gold)) * config.MARRIAGE_RULE_DOWRY_ASK
+                    * config.MARRIAGE_FAMA_DOWRY_MULT.get(ppl.fama(o.name), 1.0))
         ok, _msg = apply(sim, a.name, "OFFER {} | MARRY {} {}".format(o.name, a.name, dowry), turn)
         n += 1 if ok else 0
     return n
@@ -2422,6 +2494,13 @@ def _house_open(sim: Any, name: str, agent: Any, out: dict, add) -> None:
             "off the books, foreign price; {:.0%} caught: goods lost, fine".format(_p._cfg("SMUGGLE_DETECT")))
     if not any(c["by"] == name and c.get("kind") == "denounce" for c in book.open_cases()):
         add("DENOUNCE", '{"verb":"DENOUNCE","house":"<house>"}', "for contraband; if false you pay {:g}".format(_p._cfg("DENOUNCE_FALSE_FINE")))
+    ppl = getattr(sim, "people", None)
+    hh = (ppl.households.get(name) if ppl is not None else None) or {}
+    if hh and (hh.get("fama", "limpio") != "limpio" or ppl.linaje(name) == "nuevo") \
+            and (hh.get("probanza") or {}).get("status") != "pending" and float(agent.gold) >= config.PROBANZA_COST:
+        add("PROBANZA", '{"verb":"PROBANZA","amount":0}',
+            "proof of limpieza, {:g} pesos, read in {} turns; amount = pesos to the witnesses ({:g}+ buys a clean proof)".format(
+                config.PROBANZA_COST, config.PROBANZA_TURNS, config.PROBANZA_BRIBE_MIN))
 
 
 def _gov_open(sim: Any, out: dict, add) -> None:
@@ -2585,6 +2664,9 @@ def _score(sim: Any, voter: str, other: str, turn: int) -> float:
     pol = getattr(sim, "politics", None)
     if pol is not None:
         s += pol.regard(other, voter, turn) / 20.0
+    ppl = getattr(sim, "people", None)
+    if ppl is not None and ppl.fama(voter) == "limpio":        # a doubted voter does not hold it against another
+        s -= config.CABILDO_FAMA_PENALTY.get(ppl.fama(other), 0.0)
     return s
 
 

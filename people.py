@@ -9,6 +9,12 @@ Facts only, with their own dice (seeded from the simulation's seed), so the peop
 disturb the economy's random draws. Orders that touch people (a marriage offer) arrive
 through agent_actions and its gates.
 
+Calidad (docs/SOCIETY_FAITH_INQUISITION.md, S1): each household has a nación (public), a true
+lineage (old or New Christian; private to the house), the fama the city believes (public, may be
+wrong), for some New Christian houses a secret practice, and perhaps a proof of limpieza (probanza),
+honest or bought. A child of a New Christian parent is a New Christian, so a marriage carries a
+lineage. The lineage has its own dice: drawing it never moves the families' births and deaths.
+
 Succession, as decided for now: the eldest son of age; else the husband of a married daughter
 (the house then stands under his family); else the steward keeps the house for a son under
 age; else a nephew arrives from Castile. Widows and daughters as heads: left for later.
@@ -33,11 +39,17 @@ NOT_SURNAMES = {"algodón", "marcos", "orinoco", "río", "hogaza", "norte", "cuc
                 "contrabandista", "cacao", "magdalena", "tinte", "andina", "extractos", "andes", "pueblo", "ladrillo",
                 "aurora", "fronterizo", "tabacalera", "ríos"}
 TEMPERS = ["Aggressive Speculator", "Cautious Merchant", "Efficient Producer", "Smuggler"]
+# A nación written in the house's own name (else it is drawn by config.NACION_SHARES).
+NACION_BY_NAME = [("flamenc", "flamenca"), ("genoves", "genovesa"), ("sevillan", "andaluza"), ("criollo", "criolla"),
+                  ("rodrigues", "portuguesa"), ("portugu", "portuguesa"), ("lisboa", "portuguesa")]
+FAMA_ORDER = ["limpio", "se murmura", "nuevo"]
+FAMA_EN = {"limpio": "clean", "se murmura": "doubted", "nuevo": "New Christian"}
 
 
 class PeopleBook:
     def __init__(self, seed: int = 0) -> None:
         self.rng = random.Random(1_000_003 * (int(seed or 0) + 1) + 17)
+        self.lrng = random.Random(7_000_019 * (int(seed or 0) + 1) + 31)   # lineage, fama, probanzas
         self.households: Dict[str, dict] = {}
         self.kin: Dict[str, List[str]] = {}          # house -> houses it is tied to by marriage
         self.events: List[dict] = []
@@ -48,7 +60,7 @@ class PeopleBook:
     def _person(self, sex: str, age: int, surname: str, role: str) -> dict:
         p = {"id": self.next_id, "name": self.rng.choice(MEN if sex == "m" else WOMEN), "surname": surname, "sex": sex,
              "age": int(age), "role": role, "alive": True, "married_into": None, "spouse_of": None,
-             "temper": self.rng.choice(TEMPERS)}
+             "temper": self.rng.choice(TEMPERS), "linaje": "viejo", "origin": None, "mother_from": None}
         self.next_id += 1
         return p
 
@@ -77,6 +89,76 @@ class PeopleBook:
                 members.append(self._person(self.rng.choice("mf"), self.rng.randint(1, max(1, min(oldest, 30))), sur, "child"))
             self.households[name] = {"house": name, "surname": sur, "members": members, "head_id": head["id"],
                                      "steward": False, "held_by": None, "founded": turn, "successions": 0}
+            self._calidad(name, members)
+
+    # ----------------------------------------------------------------- calidad (S1)
+    def _calidad(self, house: str, members: List[dict]) -> None:
+        r, low = self.lrng, house.lower()
+        nacion = next((n for key, n in NACION_BY_NAME if key in low), None)
+        if nacion is None:
+            shares = config.NACION_SHARES
+            nacion = r.choices(list(shares), weights=list(shares.values()))[0]
+        nuevo = r.random() < (config.NUEVO_SHARE_PORTUGUESA if nacion == "portuguesa" else config.NUEVO_SHARE_OTHER)
+        table = config.FAMA_START_NUEVO if nuevo else config.FAMA_START_VIEJO
+        fama = r.choices([f for f, _ in table], weights=[w for _, w in table])[0]
+        secreto = nuevo and r.random() < config.SECRETO_SHARE
+        for p in members:
+            p["linaje"], p["origin"] = ("nuevo" if nuevo else "viejo"), house
+        self.households[house].update({"nacion": nacion, "fama": fama, "secreto": secreto, "probanza": None})
+
+    def linaje(self, house: str) -> str:
+        """The house's true descent: its head's."""
+        p = self.head(house)
+        return (p or {}).get("linaje", "viejo")
+
+    def fama(self, house: str) -> str:
+        return (self.households.get(house) or {}).get("fama", "limpio")
+
+    def _stain(self, house: str, at_least: str) -> None:
+        h = self.households.get(house)
+        if h and FAMA_ORDER.index(at_least) > FAMA_ORDER.index(h.get("fama", "limpio")):
+            h["fama"] = at_least
+
+    def blood_kin(self, groom_house: str, bride_house: str) -> Optional[str]:
+        """Why the Church would not marry these two, or None: one family, or first cousins (a mother from the other house)."""
+        if groom_house == bride_house:
+            return "son de la misma casa"
+        groom, bride = self.eligible(groom_house, "m"), self.eligible(bride_house, "f")
+        if groom and bride and (groom.get("mother_from") == bride_house or bride.get("mother_from") == groom_house):
+            return "son primos hermanos: necesitan dispensa del obispo"
+        return None
+
+    def start_probanza(self, house: str, turn: int, bribe: float) -> None:
+        self.households[house]["probanza"] = {"start": turn, "due": turn + max(1, config.PROBANZA_TURNS),
+                                              "bribe": round(float(bribe), 2), "status": "pending", "forged": False}
+        self._event(turn, "probanza_start", house, "{} manda hacer probanza de limpieza de sangre".format(house))
+
+    def resolve_probanzas(self, turn: int) -> None:
+        """Each turn: proofs that are due are read. The truth decides, unless the witnesses were bought."""
+        for house in sorted(self.households):
+            h = self.households[house]
+            pr = h.get("probanza")
+            if not pr or pr["status"] != "pending" or turn < pr["due"]:
+                continue
+            if self.linaje(house) == "viejo" or pr["bribe"] >= config.PROBANZA_BRIBE_MIN:
+                pr["status"], pr["forged"] = "proved", self.linaje(house) != "viejo"
+                h["fama"] = "limpio"
+                self._event(turn, "probanza", house, "{} presenta probanza de limpieza de sangre: sus testigos juran un linaje limpio".format(house))
+            else:
+                pr["status"] = "failed"
+                h["fama"] = "nuevo"
+                self._event(turn, "probanza", house, "la probanza de {} no prueba limpieza: los testigos hablan de abuelos conversos".format(house))
+
+    def expose(self, house: str, turn: int, how: str = "") -> bool:
+        """A bought proof found out: the scandal is public and the city believes the worst."""
+        pr = (self.households.get(house) or {}).get("probanza")
+        if not pr or not pr.get("forged") or pr["status"] != "proved":
+            return False
+        pr["status"] = "exposed"
+        self.households[house]["fama"] = "nuevo"
+        self._event(turn, "probanza_exposed", house, "se descubre que los testigos de la probanza de {} fueron comprados{}".format(
+            house, " ({})".format(how) if how else ""))
+        return True
 
     # ----------------------------------------------------------------- reading
     def head(self, house: str) -> Optional[dict]:
@@ -111,11 +193,18 @@ class PeopleBook:
         bride["married_into"] = groom_house
         bride["spouse_of"] = groom["id"]
         moved = dict(bride, role="wife", surname=bride["surname"])
+        moved["origin"] = moved.get("origin") or bride_house
         self.households[groom_house]["members"].append(moved)             # she lives in her husband's house
         bride["role"] = "married_out"
         for a, b in ((groom_house, bride_house), (bride_house, groom_house)):
             if b not in self.kin.setdefault(a, []):
                 self.kin[a].append(b)
+        # The city reckons a marriage into a house of doubtful blood against both houses.
+        gf, bf = self.fama(groom_house), self.fama(bride_house)
+        if bf != "limpio":
+            self._stain(groom_house, "se murmura")
+        if gf != "limpio":
+            self._stain(bride_house, "se murmura")
         text = "{} {}, de {}, casa con doña {} {}, de {}; dote de {:.0f} pesos".format(
             groom["name"], groom["surname"], groom_house, bride["name"], bride["surname"], bride_house, dowry)
         self._event(turn, "marriage", groom_house, text, other=bride_house, dowry=round(dowry, 1))
@@ -150,6 +239,7 @@ class PeopleBook:
                 old["name"], old["surname"], sons[0]["name"], sons[0]["age"]), temper="Cautious Merchant")
             return
         new = self._person("m", self.rng.randint(24, 36), h["surname"], "head")
+        new["linaje"], new["origin"] = old.get("linaje", "viejo"), house          # a nephew of the same blood
         h["members"].append(new)
         h["head_id"], h["steward"] = new["id"], False
         self._event(turn, "succession", house, "muere don {} de {} sin herederos; llega de Castilla su sobrino {} a tomar la casa".format(
@@ -192,6 +282,9 @@ class PeopleBook:
             for w in wives:
                 if self.rng.random() < config.BIRTH_CHANCE_PER_YEAR and len(self._living(house, "child")) < 6:
                     baby = self._person(self.rng.choice("mf"), 0, h["surname"], "child")
+                    father = next((p for p in h["members"] if p["id"] == w.get("spouse_of")), None)
+                    baby["linaje"] = "nuevo" if "nuevo" in (w.get("linaje"), (father or {}).get("linaje")) else "viejo"
+                    baby["origin"], baby["mother_from"] = house, w.get("origin") if w.get("origin") != house else None
                     h["members"].append(baby)
                     self._event(turn, "birth", house, "nace {} {} en la casa {}".format(baby["name"], baby["surname"], house))
 
@@ -208,7 +301,14 @@ class PeopleBook:
                                         "married": bool(x["married_into"] or x["spouse_of"])} for x in self._living(house, "child")],
                           "married_out": [{"name": x["name"], "into": x["married_into"]} for x in h["members"]
                                           if x["role"] == "married_out" and x["alive"]],
-                          "kin": list(self.kin.get(house, []))}
+                          "kin": list(self.kin.get(house, [])),
+                          # public: what anyone may read
+                          "nacion": h.get("nacion"), "fama": h.get("fama", "limpio"),
+                          "probanza": None if not h.get("probanza") else {"status": "proved" if h["probanza"]["status"] == "proved"
+                                                                          else h["probanza"]["status"], "due": h["probanza"]["due"]},
+                          # private: read only by this house's own briefing (never shown to another house)
+                          "private": {"linaje": self.linaje(house), "secreto": bool(h.get("secreto")),
+                                      "forged": bool((h.get("probanza") or {}).get("forged"))}}
         return {"year": self.year, "households": out, "events": ev}
 
 
@@ -231,4 +331,33 @@ def household_lines(people: dict, name: str) -> List[str]:
         L.append("  Kin by marriage: {}.".format(", ".join(h["kin"])))
     if h.get("held_by"):
         L.append("  This house came to you through your wife; your father's house is {}.".format(h["held_by"]))
+    return L + calidad_lines(people, name)
+
+
+def calidad_lines(people: dict, name: str) -> List[str]:
+    """The house's blood and name: its own truth, and only the public fama of others. Sent only when it bears on
+    a decision (a doubted fama, New Christian blood, a Portuguese house, a proof under way), so most houses pay nothing."""
+    hh = (people or {}).get("households") or {}
+    h = hh.get(name)
+    if not h or not h.get("nacion"):
+        return []
+    priv, pr = h.get("private") or {}, h.get("probanza")
+    if h.get("fama", "limpio") == "limpio" and priv.get("linaje") != "nuevo" and h["nacion"] != "portuguesa" and not pr:
+        return []
+    L = ["Your blood and name (only you see the truth; the city sees the fama):",
+         "  Nación {}. The city holds your blood {} ({}). Your true descent: {}.".format(
+             h["nacion"], FAMA_EN.get(h["fama"], h["fama"]), h["fama"],
+             "New Christian (cristiano nuevo)" if priv.get("linaje") == "nuevo" else "old Christian (cristiano viejo)")]
+    if priv.get("secreto"):
+        L.append("  Your house keeps Jewish practice in secret.")
+    if pr:
+        L.append("  Probanza: {}{}.".format({"pending": "under way, read on turn {}".format(pr.get("due")), "proved": "on file",
+                                              "failed": "failed", "exposed": "found to be bought"}.get(pr["status"], pr["status"]),
+                                             " (the witnesses were bought)" if priv.get("forged") and pr["status"] == "proved" else ""))
+    kin = ["{} ({}, {})".format(k, hh[k].get("nacion"), hh[k].get("fama")) for k in h.get("kin", []) if k in hh and hh[k].get("nacion")]
+    if kin:
+        L.append("  Kin by marriage, as the city sees them: " + "; ".join(kin) + ".")
+    L.append("  A doubted house pays dearer dowries and wins fewer votes. PROBANZA costs {:g} pesos and is read in {} turns; "
+             "{:g}+ pesos to the witnesses buy a clean proof that can be found out.".format(
+                 config.PROBANZA_COST, config.PROBANZA_TURNS, config.PROBANZA_BRIBE_MIN))
     return L

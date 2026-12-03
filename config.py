@@ -1439,6 +1439,21 @@ MARRIAGE_RULE_DOWRY_MAX: float = 0.20   # a rule-driven bride's house pays at mo
 MARRIAGE_RULE_PROPOSE_CHANCE: float = 0.35   # yearly chance that a rule-driven house with a son of age seeks a bride
 MARRIAGE_RULE_DOWRY_ASK:  float = 0.10       # the dowry it asks, as a share of the bride's house's cash
 
+# ── Calidad: nación, lineage and limpieza de sangre (people.py; docs/SOCIETY_FAITH_INQUISITION.md, S1). First guesses. ──
+# Drawn with the lineage's own dice: the families' births and deaths are unchanged.
+NACION_SHARES:          dict  = {"castellana": 0.40, "andaluza": 0.25, "vizcaína": 0.10, "canaria": 0.08, "criolla": 0.12, "portuguesa": 0.05}
+NUEVO_SHARE_PORTUGUESA: float = 0.60   # households of New Christian descent among the Portuguese nación (decision 5, proposed)
+NUEVO_SHARE_OTHER:      float = 0.06   # among the rest
+SECRETO_SHARE:          float = 0.30   # of New Christian households, those that keep Jewish practice in secret (decision 5, proposed)
+FAMA_START_NUEVO:       list  = [("nuevo", 0.45), ("se murmura", 0.35), ("limpio", 0.20)]   # what the city believes at the start
+FAMA_START_VIEJO:       list  = [("limpio", 0.92), ("se murmura", 0.08)]                    # a false rumour can stain an old Christian
+PROBANZA_COST:          float = 60.0   # notary and witnesses, paid to the middle households
+PROBANZA_TURNS:         int   = 2      # turns before the proof is read
+PROBANZA_BRIBE_MIN:     float = 120.0  # pesos to the witnesses that make them swear to a clean line that is not
+PROBANZA_EXPOSE_ON_SPY: float = 0.35   # chance that looking into a house's books uncovers a bought proof
+MARRIAGE_FAMA_DOWRY_MULT: dict = {"limpio": 1.0, "se murmura": 2.0, "nuevo": 4.0}   # a rule house asks this much more dowry of a bride's house
+CABILDO_FAMA_PENALTY:   dict  = {"limpio": 0.0, "se murmura": 1.0, "nuevo": 3.0}    # weight against a candidate in a rule voter's leaning
+
 # ── The Governor's residencia (residencia.py; docs/AGENTS_AND_WORLD.md B5). First guesses. ──
 RESIDENCIA_EVERY_YEARS:        int   = 3      # with 4 turns a year: an audit every 12 turns
 RESIDENCIA_FAILS_TO_REMOVE:    int   = 2

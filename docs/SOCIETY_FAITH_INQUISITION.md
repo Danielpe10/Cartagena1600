@@ -1,6 +1,6 @@
 # Society, faith and the Holy Office — workplans
 
-**Status:** proposal, 2026-12-02 (night); decisions 1, 2, 6 (option A, upkeep chosen by the house) and 7 taken (§8). **Step 1 built** (S0, F1-F3, F6; §9). · **Owner:** Workstream A (simulation) · **Part of:** Line B in `AGENTS_AND_WORLD.md` (world and telenovela); settles **B9** (the slave trade): **option A** chosen 2026-12-02.
+**Status:** proposal, 2026-12-02 (night); decisions 1, 2, 6 (option A, upkeep chosen by the house) and 7 taken (§8). **Step 1 built** (S0, F1-F3, F6; §9); **S1 built** on branch `society-s1` (§10). · **Owner:** Workstream A (simulation) · **Part of:** Line B in `AGENTS_AND_WORLD.md` (world and telenovela); settles **B9** (the slave trade): **option A** chosen 2026-12-02.
 **Builds on:** people and families (`people.py`), the pair ledger (`relations.py`), politics and the Cabildo (`politics.py`, `cabildo.py`, `POLITICS_DESIGN.md`), intel and lies (`intel.py`, `INTEL_AND_LIES.md`), the chronicle, the residencia.
 
 **Inspiration.** The novel *Cartagena 1600. Cuando el tirano mandó* (Manuel Camacho Montoya): a century of the city told through a converso merchant fleeing the Inquisition, with epidemics, trade and resistance. Its title nods to Joe Arroyo's "Rebelión" ("No le pegue a la negra"), the story of an enslaved man who rises against the master who beat his wife. The game takes themes from both; it reproduces no text or lyrics from either.
@@ -212,4 +212,22 @@ Behaviours over at least four runs per condition, as in `POLITICS_DESIGN.md`: de
 - F6: the residencia's ten Governors have invented names (same count, so seeded draws are unchanged).
 
 **Tests.** 9 new; full suite green when run in parts (the whole suite exceeds one shell call on this machine). One failure seen mid-run (`test_typed_orders_narrowed_schema_preview_and_gates`) came from another session's edit in progress and passed on rerun with these changes in place.
+
+## 10. Built: S1 calidad (2026-12-02, night; branch `society-s1`)
+
+**Files.** Changed: `people.py` (nación, lineage, fama, secret practice, probanza, cousins; the "blood and name" briefing lines), `agent_actions.py` (verb `PROBANZA`: table, text and JSON forms, gates, dry run, menu; marriage gate; rule houses weigh fama; spying can expose a bought proof; yearly rule probanza), `engine.py` (proofs read each turn; rule probanzas once a year), `config.py` (the S1 constants), `studio/ontology.json` (regenerated). New: `tests/test_calidad.py` (13 tests). `tests/test_politics.py`: the long-run debt test now checks settlement only when the run bankrupts a borrower (seed 42 no longer does by turn 80; settlement keeps its own direct test).
+
+**As built**
+- **Every household** has a *nación* (public; from the house name where it says so: Flamenca, Genoveses, Sevillana, Criollo, Rodrigues; else drawn), a **true lineage** (old or New Christian; only the house itself sees it), a **fama** (what the city believes: `limpio`, `se murmura`, `nuevo`; public, and may be wrong) and, for some New Christian houses, **secret practice** (private). Shares use the proposed values of decision 5 (60% of Portuguese houses New Christian, 30% of those in secret), as config constants.
+- **Its own dice.** The lineage is drawn from a separate random stream; a test proves the families' births and deaths are unchanged.
+- **Blood passes through marriage.** A wife keeps her lineage and her house of origin; a child of a New Christian parent is a New Christian and remembers its mother's house. A marriage into a house of doubtful fama stains the other house's fama to at least `se murmura`.
+- **F5:** the Church refuses one family, and first cousins (a mother from the other house) need a dispensation (to come with the bishop, S4). The surname test is gone.
+- **`PROBANZA [pesos to the witnesses]`.** 60 pesos to the notary and witnesses (middle households), read in 2 turns. Old Christian blood is proved; New Christian blood fails (fama becomes `nuevo`) unless 120+ pesos bought the witnesses (poor households): then the proof stands and is marked bought, privately. A bought proof is **found out** with a 35% chance when another house spies on the books; the scandal is public and fama becomes `nuevo`. The public record is the same for an honest and a bought proof.
+- **Rule houses** ask a dearer dowry of a doubted bride's house (×2 `se murmura`, ×4 `nuevo`), pay less to marry into a doubted groom's house, and weigh a candidate's fama in Cabildo votes (−1 / −3) unless their own fama is doubted. Once a year a rule house of clean blood that the city doubts has it proved; rule houses never buy witnesses.
+- **The briefing** ("Your blood and name") shows a house its own truth, its secret, its probanza and the fama of its kin, with the rule in one line. It is **sent only when it bears on a decision** (a doubted fama, New Christian blood, a Portuguese house, a proof under way), so clean houses pay no tokens. The marriage menu notes nación and fama only for a foreign nación or a doubted fama. The briefing budget did not move (5,820).
+- **Money**: every peso named; unexplained at most 0.10 over 80 turns on seeds 1700, 7, 42; no house failed.
+
+**Seen in rule runs (80 turns):** 3-5 New Christian houses per seed, 1-2 practising in secret; 4-5 proofs, all of clean blood; 10-25 marriages; fama mostly `limpio`, 2-6 houses doubted.
+
+**Not yet:** rumours of lineage as intel claims; exposure at trial (S2); the dispensation (S4).
 

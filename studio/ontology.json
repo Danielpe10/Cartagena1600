@@ -1162,6 +1162,12 @@
         "limit": "GOV_ACTS_PER_TURN acts a turn",
         "es": "manda hacer pesquisa de contrabando"
       },
+      "PROBANZA": {
+        "args": "[pesos to the witnesses]",
+        "standing": "your house has no proof under way",
+        "limit": "PROBANZA_COST pesos; read in PROBANZA_TURNS turns; PROBANZA_BRIBE_MIN or more to the witnesses buys a clean proof, which can be found out",
+        "es": "manda hacer probanza de limpieza de sangre"
+      },
       "STAND": {
         "args": "",
         "standing": "any live house",
