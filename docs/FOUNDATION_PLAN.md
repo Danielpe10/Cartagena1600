@@ -112,7 +112,7 @@ Art sheets are large and reviewed by eye, not by the tests. They can keep going 
 **Still open in step 1:**
 
 - The agent brain's memory is not in the save (`HouseMemory` has `to_dict`; the brain's own state does not), so a live agent run cannot yet be resumed.
-- The whole turn log is in every save: about 95 KB a turn, 41 MB at turn 400.
+- The whole turn log is in every save: about 90 KB a turn in `cartagena_1600` (36 MB at turn 400) and 125 KB with the default roster of 56 houses.
 - The cast, the order table, the alcabala rates and the ledger in use live in modules and are shared by every world in the process, as is the player ID counter. `worldstate._collect_module_state` saves the order table, the cast, the player ID counter and the alcabala rates; the ledger, the shipment counter and the house-ID counter belong to the engine, which puts them in use each turn. Two worlds with different casts cannot run side by side. Step 2 moves this state into the engine.
 
 The first plan, for reference:
