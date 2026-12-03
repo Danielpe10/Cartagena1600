@@ -1,6 +1,6 @@
 # Token economy — audit and workplan
 
-**Status:** audit 2026-12-02 (night); T1 built (not yet checked against a live call: the xAI limit was hit). T7 partly built 2026-12-05 (branch `run-cost-report`): `Cerebro.run_report()` gives cost per decision, per agent with its HOLD share, and per 100 live turns, printed by `agent_trial` and summed on the score sheet. Not yet: HOLD share and per-agent cost on the score sheet, and a test that holds cost per decision under a ceiling (needs O14). · **Owner:** Workstream A · **Part of:** A5 (noise and cost) in `AGENTS_AND_WORLD.md`.
+**Status:** audit 2026-12-02 (night); decisions 1-2 taken (§6); T1 built (not yet checked against a live call: the xAI limit was hit). T7 partly built 2026-12-05 (branch `run-cost-report`): `Cerebro.run_report()` gives cost per decision, per agent with its HOLD share, and per 100 live turns, printed by `agent_trial` and summed on the score sheet. Not yet: HOLD share and per-agent cost on the score sheet, and a test that holds cost per decision under a ceiling (needs O14). · **Owner:** Workstream A · **Part of:** A5 (noise and cost) in `AGENTS_AND_WORLD.md`.
 
 **Aim.** Agentic capability for many characters, not three. The city has 39 houses, a Governor, a Cabildo, and soon a Holy Office, a palenque and families. That only works if a decision costs a fraction of a cent and most turns cost nothing.
 
@@ -51,6 +51,22 @@ From the 71 agent runs recorded in `scriptoutputs/eval_*.json`:
 | Gemini 2.5 Flash-Lite | 0.10 | 0.01 | 0.40 | Second cheap provider (the brain already speaks Gemini) |
 | A local model (Ollama is installed on the laptop) | 0 | 0 | 0 | Triage ("does this house need to decide?"), extras' lines; a second provider when an API limit is hit |
 
+### Comparison of tiers (looked up 2026-12-02; list prices per 1 M tokens, short prompts)
+
+Cost per decision assumes the measured call (4,600 in, 260 out) with 40% of the input cached, which T1 and T5 should reach.
+
+| Tier | Model | Input | Cached | Output | Per decision | Notes |
+|---|---|---|---|---|---|---|
+| Strong (today) | grok-4.20 non-reasoning | 1.25 | 0.20 | 2.50 | ~0.0045 USD | What the runs used |
+| Strong (alt.) | Claude Sonnet 5.5 | 2.00 | 0.10 | 10.00 | ~0.0083 USD | Dearer; worth trying only for the Governor or a trial |
+| **Cheap (chosen)** | **grok-4-1-fast non-reasoning** | 0.20 | 0.05 | 0.50 | **~0.0008 USD** | Same key, same code path, schema support as today |
+| Cheap (alt.) | Claude Haiku 5.5 | 0.10 | 0.01 | 0.50 | ~0.0004 USD | The brain already speaks Anthropic (default model `claude-haiku-5-5`); rates ×5 above 100K-token prompts, far above ours |
+| Cheap (alt.) | Gemini 2.5 Flash-Lite | 0.10 | 0.01 | 0.40 | ~0.0004 USD | The brain already speaks Gemini |
+| Cheap (alt.) | DeepSeek Flash (off-peak) | 0.15 | 0.003 | 0.60 | ~0.0006 USD | OpenAI-compatible: a small provider to add; cheapest cache; peak hours cost double |
+| Free | Local model (Ollama) | 0 | 0 | 0 | 0 | Triage and extras' lines; quality to be tested |
+
+**Price is not quality.** grok-4-1-fast is chosen as the cheap tier; Haiku 5.5, Gemini Flash-Lite and DeepSeek Flash cost about half as much per decision on this workload. They become the **fallback provider** (decision 1b) and a **bake-off** in the score sheet decides whether one should replace it: same seeds and cast, compared on worth against the rules, orders passed, answers in the schema, speech repairs and cost per decision.
+
 ## 4. What scale would cost (estimates, to be checked by T7)
 
 | Case | Per decision | 40 agents × 100 turns |
@@ -66,9 +82,11 @@ From the 71 agent runs recorded in `scriptoutputs/eval_*.json`:
 3. **T3** model tiers, with a second provider (Gemini Flash-Lite or local) as the fallback when one provider's limit is hit.
 4. **T4** cast tiers and the director: the step that lets the Society and Holy Office work (S1-S5) give voice to many families.
 5. **T5** and **T6**.
+6. **Bake-off** of the cheap tiers in the score sheet (needs the second provider's key).
 
 ## 6. Decisions for Daniel
 
-1. **The cheap tier:** grok-4-1-fast, Gemini 2.5 Flash-Lite, a local model, or two of them (one as the fallback)?
-2. **How many protagonists** on the strong model at once?
+1. ~~The cheap tier?~~ **Decided 2026-12-02: grok-4-1-fast** (non-reasoning), with other tiers compared (table above).
+   1b. **Open:** the fallback provider when xAI's limit is hit: Haiku 5.5 or Gemini Flash-Lite (both already wired), DeepSeek Flash, or local. Proposed: whichever wins the bake-off.
+2. ~~How many protagonists?~~ **Decided 2026-12-02: three** on the strong model at once.
 3. **A spend ceiling** per 100-turn run (today `CEREBRO_BUDGET_USD`, default 2 USD per brain).
