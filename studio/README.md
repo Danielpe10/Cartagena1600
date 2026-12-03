@@ -780,6 +780,10 @@ sides still reading as a road, no visible quay edge, one prop five times.
   the merlons (the drawn wall is wider on screen than its tiles). Same family as the old 'people behind towers'
   item. Rule applied, tuning stopped: next approach is to test walkers against a pixel mask of the wall as drawn.
 
+### 2026-12-02 (end of night) — handoff
+- Session state, open items and lessons are in `studio/HANDOFF_art_map.md` (also in the claude.ai Project as
+  `claude/art_map_handoff.md`). Start the next art/map session there.
+
 ### 2026-12-03 — Act I "Ashes": the city after Drake (proposal and code prototype; not in the view)
 - Daniel: the game starts after Drake's raid (1586): the city in ruins, walls in disrepair, everyone broke; show
   buildings at stages of neglected, burnt and destroyed, made from the standing art. Brief: `docs/ART_ACT1_ASHES.md`.
