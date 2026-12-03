@@ -356,7 +356,8 @@ class SimEngine:
 
         # Build agents
         Agent._id_counter = 0
-        _merchant_mod.set_shipment_counter(1)
+        self.shipment_ids = _merchant_mod.ShipmentIds()     # this world's own counter (see agents/merchant.py)
+        _merchant_mod.use_ids(self.shipment_ids)
         if agents is not None:
             self.agents: List[Agent] = agents
         else:
@@ -676,6 +677,18 @@ class SimEngine:
         # directly via engine.player = PlayerCasa(...) before run_turn().
         self.player: Optional[PlayerCasa] = None
 
+        self._agent_id_high: int = Agent._id_counter      # this world's own house-ID counter (see _use_counters)
+
+    def _use_counters(self) -> None:
+        """Put this world's counters in use. Shipment IDs and house IDs are drawn from
+        module- and class-level counters; another engine built, run or loaded in the
+        same process moves them. Called at the start of every turn and before a house
+        is made outside a turn, so no world ever draws from another's counter."""
+        _merchant_mod.use_ids(self.shipment_ids)
+        high = max([self._agent_id_high] + [a.id for a in self.agents if a.id < 9000])   # 9000: player.py _PLAYER_ID_BASE
+        self._agent_id_high = high
+        Agent._id_counter = high
+
     def add_player(
         self,
         name:      str = "El Jugador",
@@ -757,6 +770,7 @@ class SimEngine:
         label    = custom_name or spec["label"]
         arch     = spec["archetype"]
         profile  = make_preset(arch, label)
+        self._use_counters()
 
         if stage in ("farm", "primary"):
             land = self.rng.randint(
@@ -1711,6 +1725,7 @@ class SimEngine:
         self.turn += 1
         t = self.turn
         ledger.use(self.ledger)
+        self._use_counters()
         self.ledger.begin_turn()
         _money_before = self.money_stock()
         _gold_at_start = {a.id: a.gold for a in self.agents}
