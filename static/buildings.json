@@ -1664,6 +1664,162 @@
       ],
       "sheet": "harbour-2",
       "kind": "buildings and harbour structures"
+    },
+    "catedral_mayor": {
+      "image": "buildings/catedral_mayor.png",
+      "w": 608,
+      "h": 476,
+      "scale": 2,
+      "anchor_x": 352,
+      "footprint": [
+        11,
+        8
+      ],
+      "sheet": "plaza-1",
+      "kind": "buildings"
+    },
+    "casa_gobierno": {
+      "image": "buildings/casa_gobierno.png",
+      "w": 416,
+      "h": 358,
+      "scale": 2,
+      "anchor_x": 288,
+      "footprint": [
+        9,
+        4
+      ],
+      "sheet": "plaza-1",
+      "kind": "buildings"
+    },
+    "portales_a": {
+      "image": "buildings/portales_a.png",
+      "w": 256,
+      "h": 202,
+      "scale": 2,
+      "anchor_x": 64,
+      "footprint": [
+        2,
+        6
+      ],
+      "sheet": "plaza-1",
+      "kind": "buildings"
+    },
+    "portales_b": {
+      "image": "buildings/portales_b.png",
+      "w": 256,
+      "h": 200,
+      "scale": 2,
+      "anchor_x": 64,
+      "footprint": [
+        2,
+        6
+      ],
+      "sheet": "plaza-1",
+      "kind": "buildings"
+    },
+    "cabildo_mayor": {
+      "image": "buildings/cabildo_mayor.png",
+      "w": 384,
+      "h": 338,
+      "scale": 2,
+      "anchor_x": 128,
+      "footprint": [
+        4,
+        8
+      ],
+      "sheet": "plaza-2",
+      "kind": "buildings"
+    },
+    "fuente_mayor": {
+      "image": "buildings/fuente_mayor.png",
+      "w": 192,
+      "h": 164,
+      "scale": 2,
+      "anchor_x": 96,
+      "footprint": [
+        3,
+        3
+      ],
+      "sheet": "plaza-2",
+      "kind": "buildings"
+    },
+    "rollo": {
+      "image": "buildings/rollo.png",
+      "w": 64,
+      "h": 137,
+      "scale": 2,
+      "anchor_x": 32,
+      "footprint": [
+        1,
+        1
+      ],
+      "sheet": "plaza-2",
+      "kind": "buildings"
+    },
+    "puesto_portal": {
+      "image": "buildings/puesto_portal.png",
+      "w": 128,
+      "h": 149,
+      "scale": 2,
+      "anchor_x": 64,
+      "footprint": [
+        2,
+        2
+      ],
+      "sheet": "plaza-2",
+      "kind": "buildings"
+    },
+    "dhyna_luna": {
+      "image": "characters/dhyna_luna.png",
+      "w": 28,
+      "h": 40,
+      "scale": 2,
+      "anchor_x": 14,
+      "footprint": [
+        1,
+        1
+      ],
+      "sheet": "characters-luna-1",
+      "kind": "people"
+    },
+    "dhyna_luna_back": {
+      "image": "characters/dhyna_luna_back.png",
+      "w": 26,
+      "h": 40,
+      "scale": 2,
+      "anchor_x": 13,
+      "footprint": [
+        1,
+        1
+      ],
+      "sheet": "characters-luna-1",
+      "kind": "people"
+    },
+    "nina_amiga": {
+      "image": "characters/nina_amiga.png",
+      "w": 13,
+      "h": 30,
+      "scale": 2,
+      "anchor_x": 6,
+      "footprint": [
+        1,
+        1
+      ],
+      "sheet": "characters-luna-1",
+      "kind": "people"
+    },
+    "nina_amiga_b": {
+      "image": "characters/nina_amiga_b.png",
+      "w": 14,
+      "h": 30,
+      "scale": 2,
+      "anchor_x": 7,
+      "footprint": [
+        1,
+        1
+      ],
+      "sheet": "characters-luna-1",
+      "kind": "people"
     }
   }
 }
