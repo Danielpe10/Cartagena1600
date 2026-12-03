@@ -153,6 +153,12 @@ def lines_for(relations: dict, name: str, limit: int = 4) -> List[str]:
             parts.append("petitions: {} filed; granted {}, in part {}, denied {}".format(
                 int((me if other == GOVERNOR else them).get("petitioned", 0)), int(g.get("granted", 0)),
                 int(g.get("granted_in_part", 0)), int(g.get("denied", 0))))
+        for key, word in (("gave_gift", "gifts"), ("lent", "loans made"), ("repaid", "debts repaid"), ("defaulted", "defaults"),
+                          ("forgave", "debts forgiven"), ("demanded", "debts demanded before the Governor"),
+                          ("denounced", "denunciations"), ("accused_falsely", "false denunciations"),
+                          ("voted_for", "Cabildo votes for the other")):
+            if me.get(key) or them.get(key):
+                parts.append("{}: you {}, it {}".format(word, int(me.get(key, 0)), int(them.get(key, 0))))
         last = p["events"][-1] if p["events"] else None
         tail = "" if not last else " Last (turn {}): {} {}.".format(last["turn"], "you" if last["by"] == name else other, last["text"])
         if parts or tail:

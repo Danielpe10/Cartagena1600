@@ -137,6 +137,9 @@ def test_gifts_are_seen_only_by_giver_and_receiver_and_the_money_is_named(world)
     third = "\n".join(politics.lines_for(tl["politics"], C, tl["turn"]))
     assert "Gifts you gave" in me and "Gifts you received" in them and "Gift" not in third
     assert not any("regal" in l.lower() for l in tl["chronicle"])
+    import relations
+    mine = "\n".join(relations.lines_for(tl["relations"], A))
+    assert "gifts: you 1, it 0" in mine and C not in "\n".join(relations.lines_for(tl["relations"], B))
     assert aa.apply_order(e, A, {"verb": "GIFT", "house": B, "amount": 10 ** 6}, e.turn)["gate"] == "means"
 
 
