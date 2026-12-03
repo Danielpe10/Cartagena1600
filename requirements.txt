@@ -1,0 +1,23 @@
+# Cartagena 1600. Python 3.12.
+#   python -m venv .venv
+#   .venv\Scripts\pip install -r requirements.txt        (Windows)
+#   .venv/bin/pip install -r requirements.txt            (macOS, Linux)
+#
+# The simulation, the agent brain and the tests use the standard library only.
+
+# game server and spectator view (play_server.py, spectate.py):
+flask>=3.0
+flask-cors
+
+# art pipeline and asset builders (tools/art, build_tileset.py, build_characters.py):
+pillow>=10.0
+numpy
+
+# Caribbean map (maps.py); contextily and pyproj are optional, for the basemap only:
+matplotlib>=3.7
+
+# tests (python -m pytest tests -q):
+pytest>=8.0
+
+# only for tools/qa/shots.py and tools/qa/soak.py, then run `playwright install chromium`:
+# playwright
