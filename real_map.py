@@ -240,6 +240,34 @@ class PlanMap:
                             if 0 <= x < C and 0 <= y < R and g[y][x] in (GRASS, MANGROVE, HILL, self.FIELD):   # never across the strand
                                 g[y][x] = ROAD
         self._join_tracks()
+        self._land_bridges()
+
+    def _land_bridges(self) -> None:
+        """A bridge or causeway that comes ashore on strand or scrub is joined to the nearest walkable ground by a
+        short road (the Media Luna causeway ended two beach tiles short of the mainland track)."""
+        C, R, g = self.MAP_COLS, self.MAP_ROWS, self.grid
+        ox, oy = self.plan["offset"]
+        walk = self.WALKABLE
+        for b in self.plan.get("bridges", []):
+            for end in (b["from"], b["to"]):
+                c0, r0 = end[0] + ox, end[1] + oy
+                prev, q, goal = {(c0, r0): None}, deque([(c0, r0)]), None
+                while q and goal is None:
+                    c, r = q.popleft()
+                    for dc, dr in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                        n = (c + dc, r + dr)
+                        if not (0 <= n[0] < C and 0 <= n[1] < R) or n in prev or abs(n[0] - c0) + abs(n[1] - r0) > 10:
+                            continue
+                        t = g[n[1]][n[0]]
+                        if t in walk and t != BRIDGE and abs(n[0] - c0) + abs(n[1] - r0) > 1:
+                            prev[n] = (c, r); goal = n; break
+                        if t in (BEACH, GRASS, MANGROVE, BRIDGE) or t in walk:
+                            prev[n] = (c, r); q.append(n)
+                p = prev.get(goal) if goal else None
+                while p is not None:                         # lay the road back to the bridge end
+                    if g[p[1]][p[0]] in (BEACH, GRASS, MANGROVE):
+                        g[p[1]][p[0]] = ROAD
+                    p = prev.get(p)
 
     def _join_tracks(self) -> None:
         """Every patch of tracks joins the roads: biggest first; each other patch is linked by the shortest way over

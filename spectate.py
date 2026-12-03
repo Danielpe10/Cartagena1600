@@ -793,6 +793,7 @@ def spectate_map():
     data["placements"] = placements
     data["vs"] = VISUAL_SCALE
     data["people"] = _WORLD.get("people", {})
+    data["notables"] = _WORLD.get("notables", [])          # named people of the view (not of the simulation)
     data["sea"] = _WORLD.get("sea", [])
     data["outside"] = _WORLD.get("outside")
     data["map"] = MAP_NAME

@@ -213,7 +213,10 @@ async function boot() {
   for (let r = 1; r < ROWS && PLAN; r++) for (let c = 1; c < COLS; c++) {
     const t = MAP.tiles[r * COLS + c];
     if (t === T.WALL || t === T.FORT) for (let k = 1; k <= 4; k++) for (const [i, j] of [[k, k], [k - 1, k], [k, k - 1]]) {   // as far up the screen as the wall is tall
-      if (c - i >= 0 && r - j >= 0) walk[(r - j) * COLS + c - i] = 0;
+      if (c - i < 0 || r - j < 0) continue;
+      const tt = MAP.tiles[(r - j) * COLS + c - i];
+      if (tt === T.GATE || tt === T.BRIDGE) continue;      // the way through a gate and onto its bridge stays open
+      walk[(r - j) * COLS + c - i] = 0;
     }
   }
   buildPlaced();
@@ -229,6 +232,7 @@ async function boot() {
   fit(); window.addEventListener('resize', fit);
   goHome(); cam.x = base.x; cam.y = base.y; cam.z = base.z;
   spawnCrowd();
+  spawnNotables();
   state = await getJSON('/api/spectate/state?since=0');
   applyState(state, true);
   if (!state.turn) await step();
@@ -1004,7 +1008,10 @@ function buildPlaced() {
     const pad = p.pad || 0;                                    // a fountain's steps, a column's plinth: kept clear round the ground too
     if (!p.walk) for (let j = -pad; j < p.d + pad; j++) for (let i = -pad; i < p.w + pad; i++) {
       const c = p.c + i, r = p.r + j;
-      if (c >= 0 && r >= 0 && c < COLS && r < ROWS) walk[r * COLS + c] = 0;
+      if (c < 0 || r < 0 || c >= COLS || r >= ROWS) continue;
+      const tt = MAP.tiles[r * COLS + c];
+      if (p.wall && (tt === T.GATE || tt === T.BRIDGE)) continue;      // a gatehouse is walked through, under its arch
+      walk[r * COLS + c] = 0;
     }
   }
   placedBack = placed.slice().sort((a, b) => a.depth - b.depth);
@@ -1143,6 +1150,55 @@ function updateActor(a, dt, now) {
   if (!a.path.length) {
     a.wait = now + (a.dwellNext || 0); a.dwellNext = 0;
     if (a.onArrive) { const f = a.onArrive; a.onArrive = null; f(a); }
+  }
+}
+/* Named people of the view, from the map's world file: each keeps a day of her own (stops with a dwell, round and
+   round), may have followers (pupils who stay with her in town), and now and then says one of her own lines. */
+const notables = [];
+function spawnNotables() {
+  for (const n of MAP.notables || []) {
+    const ok = id => sprites[id] && spriteImg[id];
+    const kind = ok(n.sprite) ? n.sprite : (n.stand_in || 'vecino');
+    const a = makeActor(n.name, kind, n.home, ACTOR_PX);
+    a.notable = n; a.leg = -1; a.wander = 0; a.nextLine = performance.now() + 20000 + Math.random() * 30000;
+    actors.set(n.name, a);
+    a.followers = (n.followers || []).map((f, i) => {
+      const fk = ok(f.sprite) ? f.sprite : (f.stand_in || 'vecino');
+      const b = makeActor(f.name || (n.name + ' ' + i), fk, f.home || n.home, ACTOR_PX * (f.scale || 0.8));
+      b.leader = a; b.base = f.home; b.lag = 1.2 + i * 1.1; actors.set(b.name, b);
+      return b;
+    });
+    notables.push(a);
+  }
+}
+function updateNotables(now) {
+  for (const a of notables) {
+    const n = a.notable, day = n.day || [];
+    if (!a.path.length && !a.plan.length && now >= a.wait && day.length) {      // on to the next stop of her day
+      a.leg = (a.leg + 1) % day.length;
+      const st = day[a.leg];
+      a.plan.push({ to: snapWalk(st.at), speed: st.speed || 3.2, dwell: (st.dwell || 20) * 1000 * (0.8 + Math.random() * 0.4) });
+      a.inTown = !!st.town;
+    }
+    if (now >= a.nextLine && (a.path.length || a.plan.length)) a.nextLine = now + 2500;   // she speaks standing still, not over her shoulder
+    else if (now >= a.nextLine && (n.lines || []).length) {                    // a happy word now and then, turned to us
+      a.away = false;
+      const st = day[Math.max(0, a.leg)] || {};
+      const pool = (st.lines && st.lines.length ? st.lines : n.lines);
+      bubbleQueue.unshift({ name: a.name, voice: pool[(Math.random() * pool.length) | 0], mood: 'happy' });   // next to be heard, not lost behind the houses' talk
+      a.mood = 'happy'; a.moodUntil = now + 14000;
+      a.nextLine = now + (n.every || 75) * 1000 * (0.7 + Math.random() * 0.6);
+    }
+    for (const b of a.followers) {                                             // her pupils keep close in town, and wait at the school when she goes home
+      if (b.path.length) continue;
+      // in front of her (down the screen), one to each side: never behind her bubble or her back
+      const i = a.followers.indexOf(b), goal = a.inTown ? (a.path.length
+        ? [Math.round(a.x - b.lag), Math.round(a.y - b.lag * 0.4)]
+        : [Math.round(a.x + (i ? 0.4 : 1.6)), Math.round(a.y + (i ? 1.6 : 0.4))]) : null;
+      if (goal) { if (Math.abs(b.x - goal[0]) + Math.abs(b.y - goal[1]) > 0.9) sendTo(b, snapWalk(goal), Math.max(3, a.speed * 1.1)); else { b.away = true; } }
+      else if (b.base && Math.abs(b.x - b.base[0]) + Math.abs(b.y - b.base[1]) > 3 && now >= b.wait) { sendTo(b, snapWalk(b.base), 3); b.wait = now + 4000; }
+      else if (now >= b.wait) { sendTo(b, randomWalkable(b.base || [Math.round(b.x), Math.round(b.y)], 3), 2.2); b.wait = now + 5000 + Math.random() * 6000; }
+    }
   }
 }
 function spawnCrowd() {
@@ -1367,6 +1423,7 @@ function frame(t) {
   $('turnbar').style.width = (paused ? 0 : p * 100) + '%';
 
   for (const a of crowd) updateActor(a, dt, t);
+  updateNotables(t);
   for (const a of actors.values()) updateActor(a, dt, t);
 
   // camera: whole city by default; ease in on whoever is speaking, then back out

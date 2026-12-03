@@ -745,3 +745,22 @@ sides still reading as a road, no visible quay edge, one prop five times.
   and cleared the cloud's sprite folders (restored from the laptop). Publish only on the laptop.
 - Open nits: palm over the lantern by the cathedral steps; crowd bunches between fountain and cabildo at wide zoom;
   a money number clipped at the screen edge; the left stall's awning covers the palace's first arch corner.
+
+### 2026-12-02 (late) — Doña Dhyna Luna joins the town (QA reviews 35-37: SHOW; sheet awaits Daniel)
+- Daniel: his grandmother Dhyna Luna, who had a finca called Medialuna: a very happy, joyful grandmother,
+  dark-haired, glasses, a teacher. In 1600 she is a *maestra de amiga* (women who taught girls letters, prayers
+  and sewing at home); round spectacles are of the period. Sheet `characters-luna-1` (150 credits; total 7,000,
+  about $4.20): her front and back, two pupils (Isabelita, Juanita). Hair grey darkened after review.
+- `notables` in the world file: named people of the view with a day of stops (dwell, in town or not), followers,
+  and their own lines. She lives at the farm east of the Media Luna causeway (Finca Medialuna), teaches by the
+  Plaza de la Trinidad, sometimes takes the girls to the Plaza Mayor. Her lines jump the speech queue; she speaks
+  only standing still, turned to us; the girls stand just down-screen of her.
+- **Two old walking bugs found on the way:** nobody could cross between the city and Getsemani (the tiles behind
+  the drawn wall were closed, gate and bridge tiles included), and the Media Luna causeway came ashore two beach
+  tiles short of the mainland track (`_land_bridges` lays the joining road). The crowd now crosses both ways.
+- `art.py publish <sheet>` (merge one sheet, delete nothing; `--preview` only in a working copy). The full publish
+  now refuses when approved sprites are not packed in that copy (it had wiped the cloud copy twice).
+- Rule learned: **a named character's spot needs open ground in front of it** (down-screen): a first school spot
+  behind the Trinidad church hid her. Pick it by computation, not by eye.
+- Plaza del Reloj looked up: in 1600 the square inside the Boca del Puente was the Plaza de Mercaderes (later
+  del Esclavo, de la Yerba, de los Coches); the gate itself was begun in 1601. Proposed to Daniel, not built yet.

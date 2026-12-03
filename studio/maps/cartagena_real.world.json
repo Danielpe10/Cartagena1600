@@ -677,5 +677,119 @@
     }
    ]
   }
- }
+ },
+ "notables": [
+  {
+   "about": "2026-12-02 Daniel's grandmother, Dhyna Luna: a very happy, joyful grandmother, dark-haired, glasses, a teacher; she had a finca called Medialuna, so she lives on the farm east of the Media Luna gate (it was named for her finca) and keeps an amiga, a little school for girls, by the Plaza de la Trinidad in Getsemaní. World tiles.",
+   "name": "Doña Dhyna Luna",
+   "sprite": "dhyna_luna",
+   "stand_in": "vecino",
+   "home": [
+    336,
+    158
+   ],
+   "every": 70,
+   "day": [
+    {
+     "at": [
+      336,
+      158
+     ],
+     "dwell": 25,
+     "lines": [
+      "¡Buenos días, Medialuna! Ya canta el gallo y yo con él.",
+      "Las gallinas comidas y el café servido: ¡a la amiga, que me esperan las niñas!"
+     ]
+    },
+    {
+     "at": [
+      244,
+      149
+     ],
+     "dwell": 2,
+     "town": false
+    },
+    {
+     "at": [
+      255,
+      227
+     ],
+     "dwell": 70,
+     "town": true,
+     "lines": [
+      "A ver, mis niñas: la A con la B, ¡BA! Muy bien, ¡qué listas!",
+      "¡Esa letra está preciosa, mi amor! Otra vez, despacito.",
+      "Quien lea la cartilla entera hoy se lleva una cocada.",
+      "Leer es abrir una ventana, niñas. ¡Abridla de par en par!"
+     ]
+    },
+    {
+     "at": [
+      113,
+      294
+     ],
+     "dwell": 35,
+     "town": true,
+     "lines": [
+      "¡Mirad la fuente, niñas! El agua también canta, como vosotras.",
+      "Buenas tardes, señor Gobernador. ¡Qué día tan hermoso nos ha dado Dios!"
+     ]
+    },
+    {
+     "at": [
+      255,
+      227
+     ],
+     "dwell": 40,
+     "town": true
+    },
+    {
+     "at": [
+      244,
+      149
+     ],
+     "dwell": 2,
+     "town": false
+    },
+    {
+     "at": [
+      336,
+      158
+     ],
+     "dwell": 40,
+     "town": false,
+     "lines": [
+      "Ya en casa, en mi Medialuna. ¡Qué bonita se pone la tarde aquí!"
+     ]
+    }
+   ],
+   "lines": [
+    "¡Ay, qué alegría verlos a todos!",
+    "Un buen día empieza con una sonrisa, ¿verdad que sí?",
+    "¡Adiós, mi vida! ¡Que Dios te bendiga!"
+   ],
+   "followers": [
+    {
+     "name": "Isabelita",
+     "sprite": "nina_amiga",
+     "stand_in": "vecino",
+     "home": [
+      256,
+      228
+     ],
+     "scale": 1.0
+    },
+    {
+     "name": "Juanita",
+     "sprite": "nina_amiga_b",
+     "stand_in": "vecino",
+     "home": [
+      257,
+      227
+     ],
+     "scale": 1.0
+    }
+   ]
+  }
+ ]
 }

@@ -20,6 +20,7 @@ a parent Daniel has not approved.
                                                    write sprites + a contact sheet to art_raw/_review/
     python tools/art/art.py polish                 cut every art_raw/polish/<id>.jpg (a hand-made high-resolution redraw
                                                    of an approved object) into a double-resolution sprite
+    python tools/art/art.py publish <sheet>        add one approved sheet's sprites to the manifest, deleting nothing
     python tools/art/art.py publish                copy every approved sheet's sprites to static/buildings, characters, items, ships + manifest
                                                    (a polished sprite replaces the plain one)
 
@@ -533,8 +534,11 @@ def cmd_polish():
 
 # ---- publish ----------------------------------------------------------------------------------------------
 
-def cmd_publish():
-    """Copy the sprites of every APPROVED sheet into static/buildings/ and rewrite static/buildings.json."""
+def cmd_publish(only=None, preview=False):
+    """Copy the sprites of every APPROVED sheet into static/buildings/ and rewrite static/buildings.json.
+    With one sheet named: add or update only that sheet's sprites in the existing manifest and delete nothing (the
+    full form rebuilds the manifest from what is packed HERE, and in a copy missing packed sheets it wiped them).
+    --preview skips the approval check, for a working copy only, never Daniel's."""
     import shutil
     from PIL import Image
     assets = load(ASSETS_FILE)
@@ -550,8 +554,23 @@ def cmd_publish():
                          "Written by tools/art/art.py publish.",
                 "sprites": {}}
     n = 0
+    if only:
+        if only not in assets["sheets"]:
+            die("no sheet '{}'".format(only))
+        if not assets["sheets"][only].get("approved") and not preview:
+            die("'{}' is not approved: Daniel looks at it first.".format(only))
+        old = load(ROOT / "static" / "buildings.json")
+        manifest["sprites"] = dict(old.get("sprites", {}))
+    if not only:                                              # the full form rebuilds everything: only where everything is packed
+        gone = [c["id"] for k, sh in assets["sheets"].items() if sh.get("approved") for c in sh["cells"]
+                if not (RAW / "_packed" / k / (c["id"] + ".png")).exists() and not (RAW / "_packed_hd" / (c["id"] + ".png")).exists()]
+        if gone:
+            die("{} approved sprite(s) are not packed in this copy ({}...): a full publish here would drop them from "
+                "the manifest and delete their files. Use 'publish <sheet>' or pack them first.".format(len(gone), ", ".join(gone[:4])))
     for sid, sheet in assets["sheets"].items():
-        if not sheet.get("approved"):
+        if only and sid != only:
+            continue
+        if not sheet.get("approved") and not (only and preview):
             continue
         for cell in sheet["cells"]:
             src = RAW / "_packed" / sid / (cell["id"] + ".png")
@@ -589,6 +608,10 @@ def cmd_publish():
                                                "kind": kind}
             n += 1
     save(ROOT / "static" / "buildings.json", manifest)
+    if only:                                                  # one sheet merged in: nothing else is touched
+        print("published {} sprite(s) of {} into the manifest ({} sprites in all){}".format(
+            n, only, len(manifest["sprites"]), " [PREVIEW, not approved]" if preview else ""))
+        return
     stale = [p for f in folders for p in (ROOT / "static" / f).glob("*.png") if f + "/" + p.name not in written]
     for p in stale:                                           # a sprite that moved folder or is no longer published
         try:
@@ -606,6 +629,8 @@ def cmd_publish():
 def main(argv):
     if not argv:
         sys.exit(__doc__)
+    preview = "--preview" in argv
+    argv = [a for a in argv if a != "--preview"]          # a flag, not an argument (it once turned 'publish <sheet>' into the full publish)
     cmd, args = argv[0], argv[1:]
     why = ""
     if "--why" in args:
@@ -632,6 +657,8 @@ def main(argv):
         cmd_pack(args[0])
     elif cmd == "polish":
         cmd_polish()
+    elif cmd == "publish" and len(args) == 1:
+        cmd_publish(args[0], preview=preview)
     elif cmd == "publish":
         cmd_publish()
     else:
