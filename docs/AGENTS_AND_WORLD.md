@@ -382,3 +382,7 @@ All live sheets: seeds 1700 and 7, two runs each, 30 turns, temperature 0.3, cas
 - **Housekeeping:** the brain's journal is set aside at 40 MB (three kept), so it no longer grows without limit.
 - **Quality of goods (built, same switch).** A good's quality (1-5) is the skill level of the building that makes it; imports are plain (2). Buyers rank offers by price for the quality, 10% a level (`QUALITY_PREMIUM`), and the demand walk-down uses the same figure; the price paid is the price asked. With it, money in the city ends 1.7% lower than with skills off (2.9% without quality): better local goods take sales from plain imports. The buildings table shows `skill` and `quality` when skills are on.
 - **Tests split.** `python -m pytest -m "not slow"` runs 113 tests in about a minute; the 14 long simulations are marked `slow` (`pytest.ini`). The whole suite takes about six minutes.
+
+### 2026-12-02 (night) — options table faster, wake gate first step (T2)
+
+- Options table: pickled snapshot, shared "change nothing" run, optional worker processes (`CEREBRO_OPTIONS_WORKERS`); same output, about half the time per house. Wake gate: check-in 8 turns, political events wake houses and the Governor. Stub-model run: 51 → 39 calls, 43 → 19 s. Tests in `tests/test_options_and_wake.py`; 133 pass. Details: `docs/TOKEN_ECONOMY.md` §7.
