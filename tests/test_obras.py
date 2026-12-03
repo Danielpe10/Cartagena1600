@@ -1,0 +1,279 @@
+"""The book of works (obras.py): every building takes materials and time; condition and
+material; REBUILD and REPAIR; the 1586 start by thirds; the royal depot keeps what it buys.
+docs/REBUILDING_SYSTEM.md (R1, R2) and docs/CONSTRUCTION_ECONOMY_REVIEW.md §5a, §8."""
+import copy, json, os, sys
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+import pytest
+import config
+import obras
+import agent_actions as aa
+from engine import SimEngine
+from agents.casa import Casa
+
+
+def _engine(seed=1700, start=False, monkeypatch=None):
+    if monkeypatch is not None:
+        monkeypatch.setattr(config, "START_1586_THIRDS", start)
+    return SimEngine(seed=seed, verbose=False, scenario="cartagena_1600")
+
+
+def _workshop_house(e):
+    """A live house with one workshop that made something last turn."""
+    for a in e.agents:
+        if isinstance(a, Casa) and not a.bankrupt and len(a.workshops) == 1 \
+                and sum(a.workshops[0].production_this_turn.values()) > 0:
+            return a, a.workshops[0]
+    raise AssertionError("no producing workshop")
+
+
+def _made(log, name, kind):
+    me = next(a for a in log["agents"] if a.get("name") == name)
+    b = next(x for x in me["buildings"] if x["building_type"] == kind)
+    return sum((b.get("production_this_turn") or {}).values()), b
+
+
+def _stock_materials(agent, kind, material, work="rebuild"):
+    """Put a work's materials in the house's store, so it need not wait for the market."""
+    for g, q in obras.plan(kind, material, work)["materials"].items():
+        agent.inventory[g] = agent.inventory.get(g, 0.0) + q
+
+
+# --------------------------------------------------------------------------- costs
+def test_a_building_costs_what_it_cost_before_in_timber():
+    """Calibration: materials at base prices + labour = BUILD_COST_SHARE x the old flat cost."""
+    flat = {"farm": config.FARM_CONSTRUCTION_COST, "mill": config.MILL_CONSTRUCTION_COST,
+            "workshop": config.WORKSHOP_CONSTRUCTION_COST, "bodega": config.BODEGA_CONSTRUCTION_COST}
+    for kind, c in flat.items():
+        for m in obras.MATERIALS:
+            p = obras.plan(kind, m)
+            assert obras.cost(p) == pytest.approx(c * config.BUILD_COST_SHARE[m], abs=0.01), (kind, m)
+            assert p["turns"] == config.BUILD_TURNS[m] and p["labour"] > 0
+        assert obras.cost(obras.plan(kind, "timber", "repair")) < 0.35 * c
+
+
+# --------------------------------------------------------------------------- money and determinism
+def test_money_only_moves_through_named_flows_with_works_on(monkeypatch):
+    e = _engine(start=True, monkeypatch=monkeypatch)
+    for _ in range(60):
+        e.run_turn()
+    worst = max(abs(log["flows"]["unexplained"]) for log in e.log)
+    total = sum(abs(log["flows"]["unexplained"]) for log in e.log)
+    assert worst < 1 and total < 5, (worst, total)
+    assert e.obras.done > 0                                     # works were finished...
+    labour = sum(v for log in e.log for k, v in log["flows"]["households"].items() if k.endswith(":works labour"))
+    assert labour > 0                                           # ...and their hands were paid through the ledger
+
+
+def test_same_seed_same_run_with_works_on(monkeypatch):
+    def run():
+        e = _engine(start=True, monkeypatch=monkeypatch)
+        for _ in range(30):
+            e.run_turn()
+        return json.dumps([(l["city"], l["works"], l["market"]) for l in e.log], sort_keys=True), \
+            round(sum(a.gold for a in e.agents), 4)
+    assert run() == run()
+
+
+def test_save_mid_work_load_and_run_on_equals_straight(tmp_path, monkeypatch):
+    monkeypatch.setattr(config, "START_1586_THIRDS", True)
+    path = str(tmp_path / "works20.world")
+    straight = _engine()
+    for _ in range(30):
+        straight.run_turn()
+    e = _engine()
+    for _ in range(20):
+        e.run_turn()
+    assert any(w["turns_left"] > 0 or any(q > 0 for q in w["needs"].values()) for w in e.obras.works)
+    e.save(path)
+    loaded = SimEngine.load(path)
+    for _ in range(10):
+        loaded.run_turn()
+    assert json.dumps(loaded.log[20:], sort_keys=True, default=str) == json.dumps(straight.log[20:], sort_keys=True, default=str)
+
+
+# --------------------------------------------------------------------------- condition
+def test_condition_scales_what_a_workshop_makes(monkeypatch):
+    """From the same state: razed makes nothing, damaged REBUILD_DAMAGED_OUTPUT, sound all of it."""
+    e = _engine(monkeypatch=monkeypatch)
+    for _ in range(5):
+        e.run_turn()
+    a, _ws = _workshop_house(e)
+    made = {}
+    for cond in ("sound", "damaged", "razed"):
+        twin_a, market, town = copy.deepcopy((a, e.market, e.town))
+        twin_a.workshops[0].condition = cond
+        twin_a.workshops[0]._hire_lock = 99                    # the same hands in each case
+        twin_a.inventory[twin_a.workshops[0].chain.intermediate] = 500.0     # and input enough for them
+        twin_a.decide_turn(market, town, {})
+        made[cond] = sum(twin_a.workshops[0].production_this_turn.values())
+    assert made["sound"] > 0 and made["razed"] == 0
+    assert made["damaged"] == pytest.approx(made["sound"] * config.REBUILD_DAMAGED_OUTPUT, abs=1.0)
+
+
+def test_razed_makes_nothing_and_repaired_makes_its_full_amount_after(monkeypatch):
+    e = _engine(monkeypatch=monkeypatch)
+    for _ in range(5):
+        e.run_turn()
+    a, ws = _workshop_house(e)
+    name = a.name
+    aa.PERSISTENT_HOUSES = {name}                               # the rule does not act for it
+    try:
+        # razed: nothing is made there
+        ws.condition = "razed"
+        log = e.run_turn()
+        assert _made(log, name, "workshop")[0] == 0 and ws.workers == 0
+        # damaged, then repaired: the work is done in one turn, and the turn after the
+        # workshop makes what a twin world, where it was never damaged, makes that turn
+        ws.condition = "damaged"
+        for _ in range(3):
+            e.run_turn()
+        a.gold += 2000
+        _stock_materials(a, "workshop", obras.material_of(ws), "repair")
+        twin = copy.deepcopy(e)
+        ok, msg = aa.apply(e, name, "REPAIR workshop", e.turn)
+        assert ok, msg
+        log = e.run_turn()
+        assert any(ev.get("kind") == "work_done" and ev["house"] == name for ev in log["events"])
+        assert ws.condition == "sound" and ws.work is None
+        tw = next(x for x in twin.agents if x.name == name)
+        tw.workshops[0].condition = "sound"                     # the twin: never damaged, no works
+        twin.run_turn()
+        made_after = _made(e.run_turn(), name, "workshop")[0]
+        assert made_after > 0
+        assert made_after == _made(twin.run_turn(), name, "workshop")[0]
+    finally:
+        aa.PERSISTENT_HOUSES = set()
+
+
+def test_a_new_building_is_not_in_service_until_its_work_is_done(monkeypatch):
+    e = _engine(monkeypatch=monkeypatch)
+    e.add_player("Don Diego", "comerciante")
+    e.player.gold = 5000
+    pb = e.add_player_building("grain", "finisher", operating_budget=1500)
+    agent = pb.agent
+    assert agent.buildings == [] and len(e.obras.works) == 1
+    w = e.obras.works[0]
+    assert w["kind"] == "new" and w["target"] == "workshop" and w["material"] == config.BUILD_NEW_MATERIAL
+    done_at = None
+    for _ in range(40):
+        log = e.run_turn()
+        if any(ev.get("kind") == "work_done" and ev["house"] == agent.name for ev in log["events"]):
+            done_at = e.turn
+            break
+        assert agent.buildings == []                            # not in service, makes nothing
+        assert not any(sum(a.get("production_this_turn", {}).values()) for a in log["agents"] if a.get("name") == agent.name)
+    assert done_at is not None and done_at >= config.BUILD_TURNS[config.BUILD_NEW_MATERIAL]
+    assert len(agent.buildings) == 1 and agent.buildings[0].is_player_owned
+    assert obras.condition_of(agent.buildings[0]) == "sound"
+
+
+# --------------------------------------------------------------------------- verbs and gates
+def test_rebuild_and_repair_gates(monkeypatch):
+    e = _engine(monkeypatch=monkeypatch)
+    for _ in range(3):
+        e.run_turn()
+    a, ws = _workshop_house(e)
+    aa.PERSISTENT_HOUSES = {a.name}
+    try:
+        assert aa.parse_action("REBUILD taller piedra") == {"verb": "REBUILD", "where": "workshop", "material": "stone"}
+        assert aa.parse_action("REPAIR mill") == {"verb": "REPAIR", "where": "mill"}
+        assert aa.parse_action("REBUILD mill") is None
+        assert aa.order_from_json({"verb": "REBUILD", "where": "mill", "material": "thatch"})[0] == \
+            {"verb": "REBUILD", "where": "mill", "material": "thatch"}
+        assert aa.order_from_json({"verb": "REBUILD", "where": "mill"})[0] is None
+        r = aa.apply_order(e, a.name, {"verb": "REPAIR", "where": "workshop"}, e.turn)
+        assert not r["applied"] and r["gate"] == "standing"         # it is sound: nothing to repair
+        r = aa.apply_order(e, a.name, {"verb": "REBUILD", "where": "workshop", "material": obras.material_of(ws)}, e.turn)
+        assert not r["applied"] and r["gate"] == "legality"         # already sound in that material
+        r = aa.apply_order(e, a.name, {"verb": "REBUILD", "where": "bodega", "material": "stone"}, e.turn)
+        assert not r["applied"] and r["gate"] == "standing"         # it owns no bodega
+        gold = a.gold
+        a.gold = 1.0
+        ws.condition = "damaged"
+        r = aa.apply_order(e, a.name, {"verb": "REPAIR", "where": "workshop"}, e.turn)
+        assert not r["applied"] and r["gate"] == "means"
+        a.gold = gold
+        prev = aa.preview(e, a.name, [{"verb": "REPAIR", "where": "workshop"}], e.turn)
+        assert prev[0]["applied"] and not e.obras.works                # a preview opens nothing
+        r = aa.apply_order(e, a.name, {"verb": "REPAIR", "where": "workshop"}, e.turn)
+        assert r["applied"] and r["text"] == "REPAIR workshop" and len(e.obras.works) == 1
+        r = aa.apply_order(e, a.name, {"verb": "REBUILD", "where": "workshop", "material": "stone"}, e.turn)
+        assert not r["applied"] and r["gate"] == "rate"             # one work per building
+        assert any("REBUILD" in l or "Buildings:" in l for l in aa.orders_open(e, a.name)["help"])
+    finally:
+        aa.PERSISTENT_HOUSES = set()
+
+
+def test_rule_houses_repair_first_and_pick_material_by_cash(monkeypatch):
+    e = _engine(monkeypatch=monkeypatch)
+    for _ in range(3):
+        e.run_turn()
+    a, ws = _workshop_house(e)
+    ws.condition = "razed"
+    farm_or_mill = next((b for b in a.buildings if b is not ws and obras.kind_of(b) in ("farm", "mill")), None)
+    if farm_or_mill is not None:
+        farm_or_mill.condition = "damaged"
+    a.gold = 50_000
+    obras.rule_houses(e, e.turn)
+    w = a.open_works[0]
+    if farm_or_mill is not None:
+        assert w["kind"] == "repair" and w["_building"] is farm_or_mill      # repair what produces, first
+    else:
+        assert w["kind"] == "rebuild" and w["material"] == "stone"           # rich: stone
+    assert obras.rule_material(a, "workshop") == "stone"
+    a.gold = 200
+    assert obras.rule_material(a, "workshop") == "thatch"                    # poor: thatch
+
+
+# --------------------------------------------------------------------------- the 1586 start
+@pytest.mark.parametrize("seed", [1700, 42])
+def test_the_1586_start_by_thirds(seed, monkeypatch):
+    e = _engine(seed=seed, start=True, monkeypatch=monkeypatch)
+    blds = [b for a in e.agents for b in getattr(a, "buildings", [])]
+    n = len(blds)
+    for cond in obras.CONDITIONS:
+        k = sum(1 for b in blds if obras.condition_of(b) == cond)
+        assert abs(k - n / 3.0) <= 1.0, (cond, k, n)
+    assert all(b.workers == 0 for b in blds if obras.condition_of(b) == "razed")
+    razed = sum(1 for b in blds if obras.condition_of(b) == "razed")
+    log = e.run_turn()
+    assert sum(1 for ev in log["events"] if ev.get("kind") == "razed") == razed       # each one told, on turn 1
+    assert 0.0 < log["city"]["rebuilt_share"] < 1.0
+
+
+def test_thatch_and_timber_burn_more_than_stone(monkeypatch):
+    seen = {"burns": [0, 0], "stone": [0, 0]}
+    for seed in (1700, 42, 7, 11):
+        e = _engine(seed=seed, start=True, monkeypatch=monkeypatch)
+        for b in (b for a in e.agents for b in getattr(a, "buildings", [])):
+            k = "stone" if obras.material_of(b) == "stone" else "burns"
+            seen[k][0] += obras.condition_of(b) == "razed"
+            seen[k][1] += 1
+    assert seen["stone"][1] > 0
+    assert seen["burns"][0] / seen["burns"][1] > seen["stone"][0] / seen["stone"][1]
+
+
+def test_the_start_is_off_by_default_and_moves_nothing():
+    assert config.START_1586_THIRDS is False
+    e = SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")
+    log = e.run_turn()
+    assert log["city"]["rebuilt_share"] == 1.0 and log["works"] == []
+    b = next(x for a in log["agents"] for x in a.get("buildings") or [])
+    assert b["condition"] == "sound" and b["material"] in obras.MATERIALS and b["works"] is None
+
+
+# --------------------------------------------------------------------------- the depot
+def test_the_reserve_keeps_what_the_depot_bought():
+    from town import Town
+    t = Town(population=8000)
+    for good, regen in config.TOWN_DEPOT_GOODS.items():
+        t.endowment[good] = t.depot_cap(good)              # filled by the depot to its cap
+    t.regenerate()
+    for good, regen in config.TOWN_DEPOT_GOODS.items():
+        assert t.endowment[good] == t.depot_cap(good)       # nothing cut back, nothing added
+        assert t.depot_cap(good) > regen * config.TOWN_ENDOWMENT_CAP_TURNS
+        t.endowment[good] = 0.0
+    t.regenerate()
+    for good, regen in config.TOWN_DEPOT_GOODS.items():
+        assert t.endowment[good] == regen                   # the free backstop still flows when low

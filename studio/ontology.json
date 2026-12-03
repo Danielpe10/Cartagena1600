@@ -1296,6 +1296,18 @@
         "standing": "the Governor; the Cabildo carried that motion",
         "limit": "",
         "es": "veta un acuerdo del Cabildo"
+      },
+      "REBUILD": {
+        "args": "<building> <thatch|timber|stone>",
+        "standing": "owns that building; it is not already sound in that material",
+        "limit": "one work per building; the first turn's materials and labour affordable; materials bought on the market, labour paid each turn",
+        "es": "reconstruye un edificio"
+      },
+      "REPAIR": {
+        "args": "<building>",
+        "standing": "owns that building and it is damaged",
+        "limit": "one work per building; the first turn affordable; REPAIR_SHARE of the cost, REPAIR_TURNS turns",
+        "es": "repara un edificio dañado"
       }
     }
   },

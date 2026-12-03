@@ -1075,7 +1075,7 @@ def _orders_phrase() -> str:
 MAX_MESSAGES_PER_DECISION = 2   # must equal agent_actions.MAX_MESSAGES
 # Cost guard (tests/test_sim.py): the most one briefing and one answer schema may weigh, in tokens
 # (estimated at 4 characters each). A new tab must fit inside, or something else must give way.
-BRIEFING_TOKEN_BUDGET = 5820     # 5800, +20 for the S0 speech rule (glossary.SPEECH_RULE)
+BRIEFING_TOKEN_BUDGET = 5850     # 5800, +20 for the S0 speech rule (glossary.SPEECH_RULE), +30 for the works lines (obras.py: condition, REPAIR/REBUILD costs; worst case every building razed or damaged)
 SCHEMA_TOKEN_BUDGET = 1350       # 1100, +150 for the intel forms (SPY, INTEL, claims), +100 for loans, gifts and debts (politics.py); cached
 
 

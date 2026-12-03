@@ -828,8 +828,11 @@ def test_relations_record_what_passed_between_two_houses_and_the_chronicle_tells
         aa.PERSISTENT_HOUSES = set()
 
 
-def test_a_briefing_stays_inside_its_token_budget():
-    """Cost guard: what one call sends may not grow unnoticed. Raise the ceiling on purpose, or trim."""
+@pytest.mark.parametrize("start_1586", [False, True])
+def test_a_briefing_stays_inside_its_token_budget(start_1586, monkeypatch):
+    """Cost guard: what one call sends may not grow unnoticed. Raise the ceiling on purpose, or trim.
+    With the 1586 start on, the cast's buildings are razed or damaged and the works lines are longest."""
+    monkeypatch.setattr(config, "START_1586_THIRDS", start_1586)
     c = _brain()
     import agent_actions, json as _json
     sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tools"))
@@ -844,6 +847,9 @@ def test_a_briefing_stays_inside_its_token_budget():
     try:
         e = SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")
         cast = ["Casa Aguirre", "Compañía de Algodón", "El Gobernador"]
+        if start_1586:                    # the worst case: every building of the cast is razed or damaged
+            for i, b in enumerate(b for a in e.agents if a.name in cast for b in a.buildings):
+                b.condition = ("razed", "damaged")[i % 2]
         agent_actions.PERSISTENT_HOUSES = set(cast)
         brain = c.Cerebro(provider="spy", background=False, cast=cast, governor_every=0)
         agent_actions.wire(brain, e, c.GOOD_ES)
