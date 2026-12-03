@@ -807,3 +807,10 @@ sides still reading as a road, no visible quay edge, one prop five times.
   PASS, flat backdrop. The warehouse shell came out arched and ochre (closer to `taberna` than the timber `bodega`):
   same footprint, usable for both. Not approved, not published.
 - Construction economy reviewed for the rebuilding system: `docs/CONSTRUCTION_ECONOMY_REVIEW.md`.
+
+### 2026-12-03 — `ruinas-1` approved; `ruinas-2` and `ruinas-3` ordered
+- Daniel approved `ruinas-1`. It covers 37 of 86 building sprites (`ashes.RUIN_OF`); coverage and the buildings that
+  did not exist in 1586 are in `docs/ART_ACT1_ASHES.md` §3a.
+- Ordered together (layout proven): `ruinas-2` (cask trench, El Boquerón battered, burnt galley, rubble heap) and
+  `ruinas-3` (timber warehouse, mill, church, arcaded civic shells). 300 credits.
+- Builders: Daniel chose the contractor model after the historical check (`CONSTRUCTION_ECONOMY_REVIEW.md` §5a).

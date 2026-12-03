@@ -121,6 +121,6 @@ S5 note: a jornada is the builder house's work sold at a price. Who does the wor
 ## 8. Decisions (Daniel, 2026-12-03)
 
 1. **Goods: B, all three** (piedra, cal, teja). Go ahead: being built on branch `construction-goods`.
-2. **Builders as actors: yes, with a historical review.** Done in §5a: recommended the contractor model (concierto, remate, the gremio gating who may contract) instead of a market in days of work. **Awaits Daniel's choice.**
+2. **Builders as actors: yes, with a historical review.** Done in §5a: **Daniel chose the contractor model (2026-12-03):** maestro de obras, concierto, remate, por administración, the gremio gating who may contract, the alarife. The `jornada` market (§5) is dropped.
 3. **Every building takes materials and time**, not only rebuilding: new buildings, rebuilding and repair all go through works with materials and turns (by contract or por administración).
 4. **No earlier written plan** for construction guilds survives; this document is the plan.
