@@ -367,6 +367,31 @@ def _npc_buildings(agent: Any) -> List[Any]:
             if not getattr(b, "is_player_owned", False)]
 
 
+def hands_used(sim: Any, name: str, b: Any, turns: int = 0) -> Optional[Tuple[float, float, int]]:
+    """(made, could have made, turns) for one building over the last turns in the log; None if the log is too short."""
+    from resources import RECIPES
+    turns = turns or int(config.AGENT_HIRE_USE_TURNS)
+    kind, good = str(getattr(b, "building_type", "")), _output_good(b)
+    rec = RECIPES.get(good) or {}
+    log = (getattr(sim, "log", None) or [])[-turns:]
+    if not rec or len(log) < turns:
+        return None
+    try:
+        each = float(rec.get("output_qty", 1) or 1) * float(b.capital_efficiency()) * float(config.NPC_PRODUCTIVITY_MULT) * float(b.skill_mult())
+    except Exception:
+        return None
+    made = could = 0.0
+    for tl in log:
+        me = next((a for a in tl.get("agents") or [] if a.get("name") == name), None)
+        rowb = next((x for x in (me or {}).get("buildings") or [] if x.get("building_type") == kind), None)
+        if rowb is None:
+            return None
+        c = (int(rowb.get("workers", 0) or 0) // max(1, int(rec.get("workers", 1) or 1))) * each
+        could += c
+        made += min(c, float((rowb.get("production_this_turn") or {}).get(good, 0.0) or 0.0))
+    return (made, could, turns) if could > 0 else None
+
+
 def buildings_table(agent: Any, blds: List[Any]) -> List[dict]:
     """One row per building, from the books: hands, room, what it made, what its hands can make,
     what each piece takes, the input on hand (the store plus what the house's own building upstream
@@ -598,6 +623,13 @@ def _execute(sim: Any, agent: Any, name: str, act: dict, turn: int,
             act["_gate"] = "means"
             return False, "{}: sus {} brazos pueden hacer {} y el insumo ({}) alcanza para {}; primero insumo, después brazos".format(
                 row["where"], row["hands"], row["can_make"], row["takes"].split(" ", 1)[-1], row["enough_for"])
+        # ...nor where the hands already there have stood part idle these last turns
+        used = hands_used(sim, name, b)
+        if row and row["enough_for"] is not None and target > int(b.workers) and used is not None \
+                and used[0] < used[1] * config.AGENT_HIRE_MIN_USE:
+            act["_gate"] = "means"
+            return False, "{}: en las últimas {} vueltas sus brazos hicieron {:.0f} de las {:.0f} piezas que podían; primero insumo, después brazos".format(
+                row["where"], used[2], used[0], used[1])
     else:
         b = max(buildings, key=lambda x: int(x.workers))
         target = max(0, int(b.workers) - n)

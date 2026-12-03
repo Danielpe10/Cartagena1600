@@ -66,9 +66,12 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--seeds", default="1700,7,42,99")
     ap.add_argument("--turns", type=int, default=40)
+    ap.add_argument("--new-hand", type=float, default=None, help="try another level for a newly hired hand (config.SKILL_NEW_HAND)")
     args = ap.parse_args()
     seeds = [int(x) for x in args.seeds.split(",") if x.strip()]
     was = config.SKILLS_ENABLED
+    if args.new_hand is not None:
+        config.SKILL_NEW_HAND = args.new_hand
     off, on = [], []
     for s in seeds:
         print("seed {} ...".format(s), flush=True)

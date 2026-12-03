@@ -1396,10 +1396,12 @@ SKILLS_ENABLED:          bool  = False
 SKILL_MIN:               float = 1.0
 SKILL_MAX:               float = 5.0
 SKILL_START:             float = 2.0    # every building starts here: at this level output and wages are as before
-SKILL_NEW_HAND:          float = 1.0    # the level of a hand just hired: hiring fast lowers the building's average
+SKILL_NEW_HAND:          float = 1.5    # the level of a hand just hired: hiring fast lowers the building's average (at 1.0 rule houses never gain skill)
 SKILL_OUTPUT_PER_LEVEL:  float = 0.10   # output per hand: +10% per level above SKILL_START, -10% per level below
 SKILL_WAGE_PER_LEVEL:    float = 0.06   # wage per hand: +6% per level above SKILL_START
 SKILL_LEARN: dict = {"farm": 0.03, "mill": 0.05, "workshop": 0.04}   # levels gained in a turn of work (a year is 4 turns)
+AGENT_HIRE_MIN_USE:              float = 0.8   # ...or where the hands already there made less than this share of what they could
+AGENT_HIRE_USE_TURNS:            int   = 3     #    over this many turns
 AGENT_HIRE_MIN_INPUT_COVER:      float = 1.0   # a HIRE is refused where the input on hand feeds less than this share of what the present hands can make
 AGENT_ACTION_DUMP_DISCOUNT:      float = 0.85  # DUMP asks market price × this
 

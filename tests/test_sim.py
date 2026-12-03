@@ -650,6 +650,10 @@ def test_typed_orders_narrowed_schema_preview_and_gates():
     orders = [{"verb": "HIRE", "n": 4, "where": "workshop"}, {"verb": "PRICE", "good": "clothing", "pct": -10},
               {"verb": "PRICE", "good": "rum", "pct": 5}]
     before = dict(aa.last_decision)
+    next(x for x in e.agents if x.name == a).inventory["cloth"] = 200.0     # cloth on hand and hands busy: the hire gates pass
+    for tl in e.log[-config.AGENT_HIRE_USE_TURNS:]:
+        for row in next(x for x in tl["agents"] if x["name"] == a)["buildings"]:
+            row["production_this_turn"] = {"clothing": 99}
     seen = aa.preview(e, a, orders, e.turn)
     assert [r["applied"] for r in seen] == [True, True, False] and seen[1]["effect"].endswith("pesos")
     house = next(x for x in e.agents if x.name == a)
@@ -1124,6 +1128,7 @@ def test_skill_of_the_hands_is_off_by_default_and_when_on_hiring_dilutes_and_wor
     monkeypatch.setattr(config, "SKILLS_ENABLED", True)
     b.workers, b._skill_hands, b.skill = 10, 10, 3.0
     assert abs(b.skill_mult() - 1.10) < 1e-9 and abs(b.skill_wage_mult() - 1.06) < 1e-9 and b.skill_level() == 3
+    monkeypatch.setattr(config, "SKILL_NEW_HAND", 1.0)
     b.workers = 20                                            # ten new hands at level 1: the average falls to 2
     b.skill_tick(False)
     assert abs(b.skill - 2.0) < 1e-9 and b._skill_hands == 20
@@ -1135,3 +1140,26 @@ def test_skill_of_the_hands_is_off_by_default_and_when_on_hiring_dilutes_and_wor
     b.skill = 9.0
     b.skill_tick(True)
     assert b.skill == config.SKILL_MAX
+
+
+def test_no_more_hands_where_those_already_there_stood_idle_these_last_turns():
+    import agent_actions
+    sim = SimEngine(seed=1700, verbose=False)
+    for _ in range(4):
+        sim.run_turn()
+    a = next(x for x in sim.agents if x.name == "Casa Aguirre")
+    b = next(x for x in a.buildings if x.building_type == "workshop")
+    a.inventory["cloth"] = 200.0                               # cloth in store now, so the first gate lets it pass
+    for tl in sim.log[-3:]:                                     # ...but the books say the hands made nothing for three turns
+        me = next(x for x in tl["agents"] if x["name"] == "Casa Aguirre")
+        for row in me["buildings"]:
+            row["workers"], row["production_this_turn"] = 12, {}
+    made, could, turns = agent_actions.hands_used(sim, "Casa Aguirre", b)
+    assert made == 0 and could > 0 and turns == 3
+    r = agent_actions.apply_orders(sim, "Casa Aguirre", [{"verb": "HIRE", "n": 4, "where": "workshop"}], sim.turn)[0]
+    assert not r["applied"] and r["gate"] == "means" and "últimas 3 vueltas" in r["message"]
+    for tl in sim.log[-3:]:
+        me = next(x for x in tl["agents"] if x["name"] == "Casa Aguirre")
+        for row in me["buildings"]:
+            row["production_this_turn"] = {"clothing": 99}
+    assert agent_actions.apply_orders(sim, "Casa Aguirre", [{"verb": "HIRE", "n": 4, "where": "workshop"}], sim.turn)[0]["applied"]
