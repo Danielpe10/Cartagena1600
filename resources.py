@@ -1034,11 +1034,21 @@ def producer_era(good: str) -> int:
     return max(good_era(good), IMPORT_ONLY_BEFORE.get(good, ERAS[0]))
 
 
-def building_era(building) -> int:
-    """Era of a building = era in which its output is first made locally."""
+def building_good(building):
+    """The good a farm, mill or workshop makes (None for other buildings)."""
     chain = getattr(building, "chain", None)
     key   = _STAGE_GOOD.get(getattr(building, "building_type", ""))
-    good  = getattr(chain, key, None) if (chain is not None and key) else None
+    return getattr(chain, key, None) if (chain is not None and key) else None
+
+
+def building_inputs(building) -> dict:
+    """{good: units per batch} the building consumes to make its good."""
+    return RECIPES.get(building_good(building), {}).get("inputs", {})
+
+
+def building_era(building) -> int:
+    """Era of a building = era in which its output is first made locally."""
+    good = building_good(building)
     return producer_era(good) if good else ERAS[0]
 
 

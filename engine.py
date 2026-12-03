@@ -72,6 +72,7 @@ from resources import (
     INDIGO_CHAIN, QUINA_CHAIN, GOLD_CHAIN,
     IRON_CHAIN,
     TIMBER_CHAIN, BRICK_CHAIN,
+    building_inputs,
 )
 from events      import draw_event, aggregate_mods, apply_penalties, tick_durations, handle_import_arrival
 from town        import Town
@@ -1749,34 +1750,37 @@ class SimEngine:
         }
 
         # ── 0b. Construction material procurement ──────────────────────
-        # Governor's construction works only if cut_timber and fired_brick
-        # are in town.endowment. Agents who produce these sell to the
-        # market, but if nobody buys the endowment stays empty. This step
-        # acts as the "town depot" buyer: it drains agent inventories of
-        # cut_timber and fired_brick at market price, charging the Governor's
-        # treasury and refilling the endowment. This creates a real demand
-        # signal that keeps Aserradero and Horno de Ladrillo solvent.
-        CONSTR_GOODS = {"cut_timber", "fired_brick"}
+        # Governor's construction works only if its materials (cut_timber,
+        # fired_brick, piedra, cal, teja) are in town.endowment. Agents who
+        # produce these sell to the market, but if nobody buys the endowment
+        # stays empty. This step acts as the "town depot" buyer: it drains
+        # agent inventories of those goods at market price, charging the
+        # Governor's treasury and refilling the endowment. This creates a real
+        # demand signal that keeps the Aserradero, Horno de Ladrillo, Cantera,
+        # Calera and Tejar solvent. A house's own input stock is never bought
+        # (the Calera's piedra stays with the Calera).
         for agent in self.agents:
             if getattr(agent, "bankrupt", False):
                 continue
-            for good in CONSTR_GOODS:
+            own_inputs = {g for b in (getattr(agent, "buildings", None) or [])
+                          for g in building_inputs(b)}
+            for good, regen in config.TOWN_DEPOT_GOODS.items():
+                if good in own_inputs:
+                    continue
                 qty = agent.inventory.get(good, 0.0)
                 if qty < 1.0:
                     continue
-                # Endowment cap for this good (regen × cap_turns × 3 headroom)
-                cap_key = {"cut_timber": "TOWN_CUT_TIMBER_REGEN",
-                           "fired_brick": "TOWN_FIRED_BRICK_REGEN"}[good]
-                regen   = getattr(config, cap_key, 2)
-                depot_cap = regen * config.TOWN_ENDOWMENT_CAP_TURNS * 3
+                # Endowment cap for this good (regen × cap_turns × headroom)
+                depot_cap = regen * config.TOWN_ENDOWMENT_CAP_TURNS * config.TOWN_DEPOT_CAP_MULT
                 space   = max(0.0, depot_cap - self.town.endowment.get(good, 0.0))
                 if space < 1.0:
                     continue
                 buy_qty  = min(qty, space)
                 price    = self.market.get_price(good)
                 cost     = buy_qty * price
-                if cost > self.governor.treasury * 0.05:
-                    buy_qty = max(0.0, self.governor.treasury * 0.05 / max(price, 0.01))
+                budget   = self.governor.treasury * config.TOWN_DEPOT_TREASURY_SHARE
+                if cost > budget:
+                    buy_qty = max(0.0, budget / max(price, 0.01))
                     cost    = buy_qty * price
                 if buy_qty < 0.5:
                     continue

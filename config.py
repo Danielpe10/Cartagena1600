@@ -258,6 +258,23 @@ TOWN_CAL_REGEN:             int   = 2     # small lime buffer (calera backstop)
 TOWN_TEJA_REGEN:            int   = 2     # small roof-tile buffer (tejar backstop)
 TOWN_ENDOWMENT_CAP_TURNS:   int   = 6
 TOWN_ENDOWMENT_START_TURNS: int   = 2
+
+# ── Royal construction depot (engine step 0b) ───────────────────────────────
+# Each turn the depot buys these goods from the houses that hold them (never a
+# house's own input stock) at market price, paid from the treasury, into
+# town.endowment, where the Governor's housing draws them. good → backstop regen.
+# The depot holds at most regen × TOWN_ENDOWMENT_CAP_TURNS × TOWN_DEPOT_CAP_MULT
+# units of a good, and spends at most TOWN_DEPOT_TREASURY_SHARE of the treasury
+# on one lot.
+TOWN_DEPOT_GOODS: dict = {
+    "cut_timber":  TOWN_CUT_TIMBER_REGEN,
+    "fired_brick": TOWN_FIRED_BRICK_REGEN,
+    "piedra":      TOWN_PIEDRA_REGEN,
+    "cal":         TOWN_CAL_REGEN,
+    "teja":        TOWN_TEJA_REGEN,
+}
+TOWN_DEPOT_CAP_MULT:        int   = 3
+TOWN_DEPOT_TREASURY_SHARE:  float = 0.05
 DEMAND_SCALE_POP:           int   = 8_000
 BASE_CLOTHING_DEMAND:       int   = 20    # garments per turn at equilibrium
 BASE_RUM_DEMAND:            int   = 18    # flagons of rum — raised (poor now included)
@@ -772,11 +789,37 @@ GOV_HOUSING_BRICK_MESONES:         float = 25.0
 GOV_HOUSING_TIMBER_CASAS_GRANDES:  float = 25.0
 GOV_HOUSING_BRICK_CASAS_GRANDES:   float = 40.0
 
-# Map tier name → (timber_qty, brick_qty) for governor.act()
+# Stone, lime and tile (Dec 2026, CONSTRUCTION_ECONOMY_REVIEW §4 option B):
+# Casas Comunes (poor):  a tiled roof
+# Mesones (middle):      tiled roof, lime mortar
+# Casas Grandes (high):  coral-stone walls in lime mortar, tiled roof
+GOV_HOUSING_TEJA_CASAS_COMUNES:    float = 6.0   # teja units
+GOV_HOUSING_TEJA_MESONES:          float = 10.0
+GOV_HOUSING_CAL_MESONES:           float = 6.0   # cal units
+GOV_HOUSING_PIEDRA_CASAS_GRANDES:  float = 20.0  # piedra units
+GOV_HOUSING_CAL_CASAS_GRANDES:     float = 10.0
+GOV_HOUSING_TEJA_CASAS_GRANDES:    float = 15.0
+
+# Map tier name → {good: units drawn from the depot per build} for governor.act()
 GOV_HOUSING_MATERIAL_COSTS: dict = {
-    "casas_comunes":  (GOV_HOUSING_TIMBER_CASAS_COMUNES,  GOV_HOUSING_BRICK_CASAS_COMUNES),
-    "mesones":        (GOV_HOUSING_TIMBER_MESONES,         GOV_HOUSING_BRICK_MESONES),
-    "casas_grandes":  (GOV_HOUSING_TIMBER_CASAS_GRANDES,  GOV_HOUSING_BRICK_CASAS_GRANDES),
+    "casas_comunes": {
+        "cut_timber":  GOV_HOUSING_TIMBER_CASAS_COMUNES,
+        "fired_brick": GOV_HOUSING_BRICK_CASAS_COMUNES,
+        "teja":        GOV_HOUSING_TEJA_CASAS_COMUNES,
+    },
+    "mesones": {
+        "cut_timber":  GOV_HOUSING_TIMBER_MESONES,
+        "fired_brick": GOV_HOUSING_BRICK_MESONES,
+        "teja":        GOV_HOUSING_TEJA_MESONES,
+        "cal":         GOV_HOUSING_CAL_MESONES,
+    },
+    "casas_grandes": {
+        "cut_timber":  GOV_HOUSING_TIMBER_CASAS_GRANDES,
+        "fired_brick": GOV_HOUSING_BRICK_CASAS_GRANDES,
+        "piedra":      GOV_HOUSING_PIEDRA_CASAS_GRANDES,
+        "cal":         GOV_HOUSING_CAL_CASAS_GRANDES,
+        "teja":        GOV_HOUSING_TEJA_CASAS_GRANDES,
+    },
 }
 
 GOV_TREASURY_SEED:              float = 200.0
