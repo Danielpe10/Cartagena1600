@@ -1,6 +1,6 @@
 # Cartagena 1600 — art and map workstream: handoff (2026-12-02, night)
 
-Read this first, then `studio/README.md` (the dated log) and `studio/crew/qc.md` (the reviewer's checklist).
+Read this first, then `studio/crew/art_director.md` (how the art and map work is done), `studio/README.md` (the dated log) and `studio/crew/qc.md` (the reviewer's checklist).
 
 ## Where things stand
 Spectator view of the real-plan map: `python play_server.py --spectate --map cartagena_real --port 5001`,

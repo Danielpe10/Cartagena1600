@@ -783,6 +783,8 @@ sides still reading as a road, no visible quay edge, one prop five times.
 ### 2026-12-02 (end of night) — handoff
 - Session state, open items and lessons are in `studio/HANDOFF_art_map.md` (also in the claude.ai Project as
   `claude/art_map_handoff.md`). Start the next art/map session there.
+- Crew: `studio/crew/art_director.md` (the maker: sheets, map, named people, hand-off) beside `crew/qc.md` (the
+  reviewer). The procedure lives here, in the repo; the claude.ai skill `cartagena-art-map-studio` only points here.
 
 ### 2026-12-03 — Act I "Ashes": the city after Drake (proposal and code prototype; not in the view)
 - Daniel: the game starts after Drake's raid (1586): the city in ruins, walls in disrepair, everyone broke; show
