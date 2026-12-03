@@ -149,3 +149,31 @@ The rule to build for: **calls follow events, not turns or houses.** A steward t
 - Decision 9 in `SOCIETY_FAITH_INQUISITION.md` (the 1636 wave and the 1640 break as events or as a second scenario) is settled by the frame: they fall in Acts II and III of every season.
 - Era tags in `resources.py` are 1600 / 1650 / 1780. A 1586 start needs a tag or a rule for what exists before 1600.
 - Whether a turn every 97 minutes is the right beat, or the clock should rest at night.
+
+## 14. H4, first cut: ledgers, the end, the fall, the save (2026-12-03)
+
+Built in `tools/seat_ledgers.py` and `tools/seat_play.py`; no engine file is changed. **The points and rules below are proposals to be tuned by play, not decisions.**
+
+**The ledgers.** Caudal is the house's worth today (cash plus stock at today's price). The other three are deeds, counted each turn from the events the engine's books emit:
+
+| Ledger | Deed | Points |
+|---|---|---|
+| Mando | a turn as alcalde / as regidor | 3 / 2 |
+| Mando | a motion carried in the Cabildo | 6 |
+| Mando | a petition granted / a licence received | 4 / 8 |
+| Mando | the Governor's favour today | favour / 10 |
+| Honra | a marriage (both houses) | 20 |
+| Honra | a turn in a guild without breaking the floor | 1 |
+| Honra | a gift to another house / a debt paid off | 2 / 5 |
+| Honra | a floor broken / contraband found / an office lost | -10 each |
+| Sombra | contraband landed | 5 |
+| Sombra | a house's books looked into / a denunciation | 3 / 4 |
+| Sombra | a gift to the Governor | 3 |
+
+**The end.** The game ends on turn 96 (`--turns`). The closing page names the first five houses of each ledger, the laurels the person's house holds (first in a ledger, with more than zero), and its deeds. There is no single winner: a house is named by its laurels.
+
+**The fall.** Two ways: the house goes bankrupt, or its head dies with no son to inherit and it passes to another family (`held_by` in `people.py`). A steward keeping the house for a son under age is not a fall.
+
+**The save.** After every turn the city is written with the engine's own save (`runs/saves/seat_<house>.world`) and the desk's ledgers beside it (`.desk.json`). Starting the game continues it; `--new` starts over and keeps the last game as `.old`. A save is tied to the code that wrote it: after a change to the simulation's code the old game cannot be continued and a new one starts.
+
+**Known gaps.** The palenque's laurel is not built (no palenque in the simulation yet). The year on screen is still the 1600 scenario's, not 1586. Sombra is shown for every house on the closing page though it is secret during play. Rule-driven houses almost never smuggle, spy or denounce, so a person leads Sombra with very little. The neighbours' model memory is not in the save.

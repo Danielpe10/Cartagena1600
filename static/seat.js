@@ -36,6 +36,12 @@
   #deskBox table { border-collapse: collapse; width: 100%; font-size: 13px; } #deskBox td, #deskBox th { text-align: left; padding: 3px 8px; border-bottom: 1px solid #d9c7a0; }
   #deskBox tr.me td { font-weight: 700; } #deskBox tr.rival td { color: #a12a2a; }
   #deskBox pre { font: 12px Consolas, monospace; background: #fbf3df; border: 1px solid #c9b48a; padding: 8px; overflow: auto; margin: 0; }
+  .dk-led { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 10px 0 4px; }
+  .dk-led > div { background: #fbf3df; border: 2px solid #c9b48a; border-radius: 8px; padding: 8px 12px; }
+  .dk-led > div.first { border-color: #b8860b; background: #fbeec2; }
+  .dk-led b { font-size: 13px; letter-spacing: 1.5px; color: #6b4a24; display: block; } .dk-led .v { font-size: 22px; font-weight: 700; }
+  .dk-led small { display: block; color: #5b4a33; font-size: 12px; }
+  .dk-end { text-align: center; padding: 6px 0 2px; } .dk-end h1 { font-size: 30px; margin: 6px 0; } .dk-end p { font-size: 16px; margin: 4px 0; }
   #deskBox details summary { cursor: pointer; color: #6b4a24; font-size: 13px; letter-spacing: 1.5px; margin-top: 16px; }`;
   document.head.appendChild(Object.assign(document.createElement('style'), { textContent: css }));
 
@@ -87,15 +93,41 @@
     v.placeholder = KIND[k.value][0]; v.disabled = k.value === 'spy';
   }
 
+  const fmt = n => Math.round(n).toLocaleString('es');
+  const HELP = { caudal: 'lo que vale la casa: caja y existencias', mando: 'oficios del Cabildo, mociones, favor del Gobernador',
+                 honra: 'matrimonios, gremio guardado, regalos, deudas pagadas', sombra: 'contrabando, espías, denuncias, regalos al Gobernador' };
+  function ledgerStrip() {
+    return '<div class="dk-led">' + (st.ledgers || []).map(r => '<div class="' + (r.rank === 1 && r.leader ? 'first' : '') + '" title="' + esc(HELP[r.key]) + '"><b>' +
+      esc(r.name.toUpperCase()) + '</b><span class="v">' + fmt(r.value) + '</span> <span class="dk-dim">' + (r.rank ? r.rank + 'º de ' + r.of : '—') + '</span>' +
+      '<small>' + (!r.leader ? 'nadie ha escrito aún en este libro' : r.rank === 1 ? 'tu casa va primera' : 'primera: ' + esc(r.leader) + ' (' + fmt(r.leader_value) + ')') + '</small><small>' + esc(HELP[r.key]) + '</small></div>').join('') + '</div>';
+  }
+  function renderEnd() {
+    const n = st.laurels.length, best = Math.min(...st.ledgers.map(r => r.rank || 99));
+    const title = st.fallen ? 'La casa ha caído' : n >= 3 ? 'La primera casa de Cartagena' : n === 2 ? 'Casa de dos laureles' : n === 1 ? 'Casa laureada' :
+      best <= 5 ? 'Casa principal de la ciudad' : best <= 15 ? 'Una casa que sigue en pie' : 'Una casa entre tantas';
+    let h = '<div id="deskHead"><h2>' + esc(st.house) + '</h2><span class="sub">vuelta ' + st.turn + ' de ' + st.end_turn + '</span><span class="x" id="deskClose">ver la ciudad ✕</span></div>';
+    h += '<div class="dk-end"><h1>' + esc(title) + '</h1><p>' + (st.fallen ? esc(st.fallen) : 'Se cierra el primer acto: veinticuatro años desde las cenizas.') + '</p>' +
+      (n ? '<p>Laurel de <b>' + st.laurels.map(esc).join('</b>, <b>') + '</b>.</p>' : st.fallen ? '' : '<p>Ningún laurel esta vez. El mejor puesto de la casa: ' + best + 'º.</p>') + '</div>';
+    h += ledgerStrip();
+    h += '<h3>LOS LIBROS DE LA CIUDAD</h3><div class="dk-row">' + st.ledgers.map(r => '<div class="dk-card"><b>' + esc(r.name) + '</b>' +
+      r.top.map((t, i) => '<div class="dk-line"' + (t.house === st.house ? ' style="font-weight:700"' : '') + '>' + (i + 1) + '. ' + esc(t.house) + ' · ' + fmt(t.value) + '</div>').join('') + '</div>').join('') + '</div>';
+    h += '<h3>LO QUE HIZO TU CASA</h3>' + (st.deeds.length ? '<table><tr><th>libro</th><th>hecho</th><th>veces</th><th>puntos</th></tr>' +
+      st.deeds.map(d => '<tr><td>' + esc(d.ledger) + '</td><td>' + esc(d.words) + '</td><td>' + d.times + '</td><td>' + (d.points > 0 ? '+' : '') + d.points + '</td></tr>').join('') + '</table>'
+      : '<p class="dk-line dk-dim">Nada quedó escrito en los libros de Mando, Honra ni Sombra.</p>');
+    h += '<p class="dk-line dk-dim" style="margin-top:14px">Para otra partida: cierra el juego (Ctrl+C) y ábrelo de nuevo añadiendo --new</p>';
+    box.innerHTML = h;
+  }
+
   function render() {
+    if (st && st.over) { renderEnd(); return; }
     const keep = {};                                 // the letter being written survives a redraw too
     for (const id of ['dkTo', 'dkKind', 'dkVal']) { const el = box.querySelector('#' + id); if (el) keep[id] = el.value; }
     if (!st) return;
-    if (st.fallen) { box.innerHTML = '<h2>' + esc(st.house) + '</h2><p>La casa ha caído. El despacho está vacío.</p>'; return; }
     const others = st.houses.filter(h => !h.me);
     const houseOptions = others.map(h => '<option>' + esc(h.name) + '</option>').join('') + '<option>El Gobernador</option>';
-    let h = '<div id="deskHead"><h2>' + esc(st.house) + '</h2><span class="sub">vuelta ' + st.turn + ' · ' + esc(st.score) + ' · caja ' + st.gold + ' pesos</span><span class="x" id="deskClose">ver la ciudad ✕</span></div>';
+    let h = '<div id="deskHead"><h2>' + esc(st.house) + '</h2><span class="sub">vuelta ' + st.turn + ' de ' + st.end_turn + ' · caja ' + fmt(st.gold) + ' pesos · partida guardada</span><span class="x" id="deskClose">ver la ciudad ✕</span></div>';
 
+    h += ledgerStrip();
     if (st.last) h += '<p class="dk-line dk-dim">La vuelta pasada: ' + esc(st.last.action) + ' → ' + esc(st.last.result) + '</p>';
     for (const s of st.said || []) h += '<p class="dk-line dk-dim">En la plaza, ' + esc(s.name) + ': «' + esc(s.voice) + '»</p>';
 
@@ -221,6 +253,7 @@
   async function refresh(open) {
     st = await fetch('/api/seat/state').then(r => r.json());
     picked.clear(); answers = {}; written = []; warned = false; edits = {}; letterMsg = '';
+    if (st.over) { btn.textContent = st.fallen ? 'La casa ha caído' : 'Fin del primer acto'; render(); if (open) setTimeout(() => desk.classList.add('open'), 1800); return; }
     btn.textContent = 'Tu despacho · vuelta ' + st.turn + (st.letters && st.letters.length ? ' · ' + st.letters.length + ' carta(s)' : '');
     render();
     if (open) setTimeout(() => desk.classList.add('open'), 1800);     // let the city be seen first

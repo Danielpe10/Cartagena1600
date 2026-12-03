@@ -43,15 +43,16 @@ def _plain(x):
     return "".join(c for c in unicodedata.normalize("NFD", x) if unicodedata.category(c) != "Mn").lower().strip()
 
 
-def setup(house, seed, scenario):
+def setup(house, seed, scenario, sim=None):
     """A city, and a brain with no model whose only seat is the person's house."""
     import importlib
     import agent_actions
     importlib.reload(agent_actions)                      # fresh override table
     from engine import SimEngine
     import cerebro_cartagena as brain_mod
-    with contextlib.redirect_stdout(io.StringIO()):
-        sim = SimEngine(seed=seed, verbose=False, scenario=scenario)
+    if sim is None:                                      # else: a saved city, loaded by the host
+        with contextlib.redirect_stdout(io.StringIO()):
+            sim = SimEngine(seed=seed, verbose=False, scenario=scenario)
     names = [a.name for a in sim.agents]
     by_plain = {_plain(n): n for n in names}
     name = by_plain.get(_plain(house))
