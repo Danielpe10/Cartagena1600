@@ -1390,6 +1390,7 @@ SCENARIO_CONFIGS["cartagena_1600"] = dict(SCENARIO_CONFIGS["default"], era=1600)
 AGENT_ACTION_TTL:                int   = 3     # turns an agent override stays in force
 AGENT_ACTION_MAX_PRICE_STEP:     float = 0.30  # largest single price move (fraction)
 AGENT_ACTION_MAX_HEADCOUNT_STEP: int   = 10    # most workers hired/fired by one action
+AGENT_HIRE_MIN_INPUT_COVER:      float = 1.0   # a HIRE is refused where the input on hand feeds less than this share of what the present hands can make
 AGENT_ACTION_DUMP_DISCOUNT:      float = 0.85  # DUMP asks market price × this
 
 # ── Gremios (gremios.py; design doc section 20) ──────────────────────────────

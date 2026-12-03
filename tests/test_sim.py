@@ -685,7 +685,9 @@ def test_cast_agent_answers_in_json_is_repaired_once_and_its_figures_are_filled_
         agent_actions.PERSISTENT_HOUSES = {"Casa Aguirre"}
         brain = c.Cerebro(provider="typed", background=False, cast=["Casa Aguirre"], governor_every=0)
         agent_actions.wire(brain, e, c.GOOD_ES)
-        brain.submit(e.run_turn())
+        tl0 = e.run_turn()
+        next(a for a in e.agents if a.name == "Casa Aguirre").inventory["cloth"] = 60.0      # cloth on hand: the hire gate lets hands in
+        brain.submit(tl0)
         first, schema = calls[0]
         assert schema and "Answer with ONE JSON object" in first and "Orders open to you NOW" in first
         assert "ACTION: [exactly one order" not in first and '{"verb":"PRICE","good":"clothing","pct":-10}' in first
@@ -1096,3 +1098,18 @@ def test_a_lesson_is_untested_until_tried_three_times_and_the_options_table_coun
             "    ...and rivals cut 10% too         6      8      185          -23              0      6"]
     out = c.seen_before(rows, m.followed())
     assert out[0].endswith("rivals did so before") and out[2].endswith("1 of your 1 cuts") and out[1] == rows[1]
+
+
+def test_no_more_hands_are_hired_where_the_input_does_not_feed_those_already_there():
+    import agent_actions
+    sim = SimEngine(seed=1700, verbose=False)
+    sim.run_turn()
+    a = next(x for x in sim.agents if x.name == "Casa Aguirre")
+    a.inventory["cloth"] = 0.0
+    r = agent_actions.apply_orders(sim, "Casa Aguirre", [{"verb": "HIRE", "n": 4, "where": "workshop"}], sim.turn)[0]
+    assert not r["applied"] and r["gate"] == "means" and "primero insumo" in r["message"]
+    a.inventory["cloth"] = 60.0
+    r = agent_actions.apply_orders(sim, "Casa Aguirre", [{"verb": "HIRE", "n": 4, "where": "workshop"}], sim.turn)[0]
+    assert r["applied"]
+    al = next(x for x in sim.agents if x.name == "Compañía de Algodón")       # a farm takes no input: never gated
+    assert agent_actions.apply_orders(sim, al.name, [{"verb": "HIRE", "n": 2, "where": "farm"}], sim.turn)[0]["applied"]
