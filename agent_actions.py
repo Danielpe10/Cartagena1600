@@ -1955,6 +1955,7 @@ def options(sim: Any, name: str, good_aliases: Optional[Dict[str, str]] = None,
         rows.append(("(projection failed)", None, str(e)[:80]))
     finally:
         sim.log = full_log
+        sim._use_counters()                       # the copy put its own counters in use
         _overrides.clear(); _overrides.update(saved[0])
         _ledger.use(saved[1])
         _market._effective_alcabala_ordinaria = saved[2]

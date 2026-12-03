@@ -1,7 +1,7 @@
 """Step 1 of docs/FOUNDATION_PLAN.md: a world can be saved and loaded, a run is the
 same in any process and beside another world, and the city has not moved (the golden run).
 Several tests here exist because of the QA review of 2026-12-03 (docs/FOUNDATION_PLAN.md)."""
-import json, math, os, subprocess, sys
+import hashlib, json, math, os, pickle, subprocess, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT); sys.path.insert(0, os.path.join(ROOT, "tools"))
 import pytest
@@ -181,8 +181,19 @@ def test_load_refuses_other_code_other_config_and_damaged_files(tmp_path, monkey
     with pytest.raises(ValueError):
         worldstate.load(edited)
     junk = str(tmp_path / "junk.world")
-    open(junk, "wb").write(b"not a world\n\x00\x01")
-    with pytest.raises(ValueError):
+    for first_line in (b"not a world", b"[]", b"null", b"12", b""):        # every bad header: the same kind of error
+        open(junk, "wb").write(first_line + b"\n\x00\x01")
+        with pytest.raises(ValueError):
+            worldstate.load(junk)
+    for wrong in ([1, 2], {"sim": e}, {"sim": e, "config": {}, "modules": []}):   # a body that is not a saved world
+        blob = pickle.dumps(wrong)
+        fake = dict(json.loads(head), body_sha1=hashlib.sha1(blob).hexdigest())
+        open(junk, "wb").write(json.dumps(fake).encode() + b"\n" + blob)
+        with pytest.raises(ValueError, match="not a saved world"):
+            worldstate.load(junk)
+    relabelled = dict(json.loads(head), turn=7, seed=1)                    # a header that does not describe its body
+    open(junk, "wb").write(json.dumps(relabelled).encode() + b"\n" + body)
+    with pytest.raises(ValueError, match="header says"):
         worldstate.load(junk)
     assert not [f for f in os.listdir(str(tmp_path)) if f.endswith(".tmp")]
 
@@ -241,9 +252,73 @@ def test_same_seed_same_log_in_another_process():
     assert run(1) == run(2)
 
 
+def test_a_house_made_after_another_world_gets_an_id_of_its_own(tmp_path):
+    """House IDs come from a class counter. A world of another size built beside this one,
+    or a load, must not make the next house reuse an ID."""
+    from player import BUILDING_CATALOGUE
+    kind = sorted(BUILDING_CATALOGUE)[0]
+
+    def world():
+        e = SimEngine(seed=1700, verbose=False, scenario=CITY)
+        p = e.add_player(); p.gold += 5000
+        _step(e, 5)
+        return e, p
+
+    e, p = world()
+    p.add_player_building(e, kind, operating_budget=200)
+    want_id = e.agents[-1].id
+    _step(e, 5)
+    want_log = _logs(e, 0)
+
+    e, p = world()
+    SimEngine(seed=7, verbose=False, scenario="frontier")                 # a smaller world, built beside
+    p.add_player_building(e, kind, operating_budget=200)
+    ids = [a.id for a in e.agents]
+    assert e.agents[-1].id == want_id and len(ids) == len(set(ids))
+    _step(e, 5)
+    assert _logs(e, 0) == want_log
+
+    e, p = world()
+    path = str(tmp_path / "player.world")
+    e.save(path)
+    SimEngine(seed=7, verbose=False, scenario="frontier")
+    got = SimEngine.load(path)
+    got.player.add_player_building(got, kind, operating_budget=200)       # a house made straight after a load
+    ids = [a.id for a in got.agents]
+    assert got.agents[-1].id == want_id and len(ids) == len(set(ids))
+    _step(got, 5)
+    assert _logs(got, 0) == want_log
+
+
+def test_load_puts_the_worlds_counters_in_use_and_drops_orders_on_ids_it_took(tmp_path, _clean_room):
+    aa = _clean_room
+    import agents.merchant as merchant
+    from agents.base import Agent
+    path = str(tmp_path / "counters.world")
+    e = SimEngine(seed=1700, verbose=False, scenario=CITY)
+    _step(e, 3)
+    e.save(path)
+    other = SimEngine(seed=7, verbose=False, scenario="frontier")         # moves the counters in use
+    assert merchant._ids is other.shipment_ids
+    got = SimEngine.load(path)
+    assert merchant._ids is got.shipment_ids
+    assert Agent._id_counter == got._agent_id_high == e._agent_id_high
+
+    b = next(b for a in got.agents for b in getattr(a, "buildings", []))
+    aa._overrides[(id(b), "price", "clothing")] = 1.0                     # left by a world now gone, on an id reused
+    aa._overrides[(-1, "price", "clothing")] = 2.0                        # another live world's order: not ours to drop
+    worldstate._apply_module_state(got, worldstate._collect_module_state(e))
+    assert list(aa._overrides) == [(-1, "price", "clothing")]
+
+
 # --------------------------------------------------------------------------- the golden run
-def test_golden_run_has_not_moved(monkeypatch):
-    monkeypatch.setenv("CEREBRO_CAST", "Casa Aguirre")        # the run must not depend on the environment
+def test_golden_run_has_not_moved(_clean_room):
+    aa = _clean_room
+    aa.PERSISTENT_HOUSES = {"Casa Aguirre"}                   # the run must not depend on the cast it finds,
+    aa._overrides[(-1, "price", "clothing")] = 1.0            # nor on orders left behind
+    with golden.clean_room() as inside:
+        assert inside.PERSISTENT_HOUSES == set() and not inside._overrides
+    assert aa.PERSISTENT_HOUSES == {"Casa Aguirre"} and len(aa._overrides) == 1      # and puts both back
     got = golden.run()
     scripted = got["scripted seed {}".format(golden.SCRIPT_SEED)]
     assert scripted["orders_passed"] == scripted["orders_given"] > 10

@@ -101,7 +101,9 @@ def _collect_module_state(sim: Any) -> Dict[str, Any]:
 
 def _apply_module_state(sim: Any, state: Dict[str, Any]) -> None:
     """These live in modules, so they are set for the whole process: load a world
-    beside a running one only if both are meant to share the cast."""
+    beside a running one only if both are meant to share the cast. Standing orders of
+    another world still alive stay in the table (it is one table per process); only
+    entries whose id a loaded building took are removed."""
     import agent_actions, ledger, market
     from player import PlayerCasa
     here = {id(b) for b in _buildings(sim)}
@@ -146,15 +148,19 @@ def save(sim: Any, path: str) -> dict:
 def read_header(path: str) -> dict:
     with open(path, "rb") as fh:
         try:
-            return json.loads(fh.readline().decode("utf-8"))
+            header = json.loads(fh.readline().decode("utf-8"))
         except (ValueError, UnicodeDecodeError):
-            raise ValueError("{}: not a saved world (no header)".format(path))
+            header = None
+    if not isinstance(header, dict):
+        raise ValueError("{}: not a saved world (no header)".format(path))
+    return header
 
 
 def load(path: str, force: bool = False) -> Any:
     """Read a world written by save(). Only load files this project wrote.
-    Raises ValueError for a file that is not a save, is damaged, or was written by
-    other code or under other config values (the last two: force=True to try)."""
+    Raises ValueError for a file that is not a save, is damaged, whose header does not
+    describe its body, or that was written by other code or under other config values
+    (the last two: force=True to try)."""
     header = read_header(path)
     if header.get("format") != FORMAT:
         raise ValueError("{}: save format {} (this code reads {})".format(path, header.get("format"), FORMAT))
@@ -171,6 +177,14 @@ def load(path: str, force: bool = False) -> Any:
         data = pickle.loads(body)
     except Exception as ex:                  # a pickle can fail in many ways; one kind of error for the caller
         raise ValueError("{}: cannot be read ({}: {})".format(path, type(ex).__name__, ex))
+    if not (isinstance(data, dict) and isinstance(data.get("config"), dict)
+            and isinstance(data.get("modules"), dict) and "sim" in data):
+        raise ValueError("{}: the body is not a saved world".format(path))
+    sim = data["sim"]
+    said = (header.get("turn"), header.get("seed"), header.get("houses"))
+    held = (int(getattr(sim, "turn", 0) or 0), getattr(sim, "seed", None), len(getattr(sim, "agents", None) or []))
+    if said != held:
+        raise ValueError("{}: the header says turn, seed, houses {} and the world holds {}".format(path, said, held))
     then, now = data["config"], config_values()
     moved = sorted(k for k in set(then) | set(now) if then.get(k) != now.get(k))
     if moved and not force:
@@ -179,6 +193,8 @@ def load(path: str, force: bool = False) -> Any:
             "load(path, force=True).".format(path, ", ".join(
                 "{} was {} now {}".format(k, then.get(k), now.get(k)) for k in moved[:5]),
                 "" if len(moved) <= 5 else " and {} more".format(len(moved) - 5)))
-    sim = data["sim"]
-    _apply_module_state(sim, data["modules"])
+    try:
+        _apply_module_state(sim, data["modules"])
+    except (KeyError, TypeError, AttributeError) as ex:
+        raise ValueError("{}: the saved module state cannot be used ({}: {})".format(path, type(ex).__name__, ex))
     return sim
