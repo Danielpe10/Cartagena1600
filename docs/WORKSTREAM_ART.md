@@ -173,7 +173,7 @@ Then §5 step 1 (buildings as objects) with placeholders.
 
 ## 12. Requests for Workstream A
 
-_(empty — add here when B needs data the simulation does not expose)_
+- 2026-12-03 — **Wall works progress** in `turn_log` (stones laid, or share of the wall built), once the wall contracts of `GAME_CONCEPT.md` §6 exist, so the view can raise the wall as the city pays for it (`docs/ART_ACT1_ASHES.md` §4). Until then the view goes by year.
 
 ## 13. Log
 

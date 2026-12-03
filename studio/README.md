@@ -781,3 +781,15 @@ sides still reading as a road, no visible quay edge, one prop five times.
 - **Not passed (3 rounds):** walkers on the last paved tiles beside the wall can still read as standing between
   the merlons (the drawn wall is wider on screen than its tiles). Same family as the old 'people behind towers'
   item. Rule applied, tuning stopped: next approach is to test walkers against a pixel mask of the wall as drawn.
+
+### 2026-12-03 — Act I "Ashes": the city after Drake (proposal and code prototype; not in the view)
+- Daniel: the game starts after Drake's raid (1586): the city in ruins, walls in disrepair, everyone broke; show
+  buildings at stages of neglected, burnt and destroyed, made from the standing art. Brief: `docs/ART_ACT1_ASHES.md`.
+- History point raised: there was no stone wall in 1586 (our own `period_note`), so the proposal shows the wall
+  rising over the century instead of crumbling. Daniel to decide.
+- `tools/art/ashes.py`: stages derived in code from published sprites, no credits. Contact sheet
+  `docs/shots/ashes_stages_v1.png`. Works: descuidada, solar, en obra, the wall's four stages. Half: chamuscada.
+  Fails: en ruinas (burnt shell) except on `casa_alta`. Two rounds; tuning stopped by the rule.
+- **Rule learned:** colour cannot find a roof: ochre and cream walls fall inside the terracotta and thatch ranges.
+  Any effect aimed at the roof needs a roof mask per sprite.
+- Not seen by the QA reviewer: nothing is in the view yet, and the checklist judges the view.
