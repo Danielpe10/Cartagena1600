@@ -1,0 +1,323 @@
+# -*- coding: utf-8 -*-
+"""obras.py -- the book of works: every building takes materials and time.
+
+Design: docs/REBUILDING_SYSTEM.md (R1 state and start, R2 the verbs) and
+docs/CONSTRUCTION_ECONOMY_REVIEW.md §5a (the contractor model; this slice builds
+only "por administración": the owner builds with its own hired hands) and §8
+(every building, new or rebuilt or repaired, goes through a work).
+
+A building carries
+    condition   razed | damaged | sound     output factor config.BUILD_CONDITION_OUTPUT
+    material    thatch | timber | stone
+    work        the open work on it, or None
+
+A work is a plain dict in WorksBook.works (and in its owner's `open_works`):
+    id, owner (house name), target (building kind), chain, kind (new | rebuild |
+    repair), material (what it is built in), needs {good: units still to bring},
+    total {good: units}, labour (PoE), turns, turns_left, paid (PoE so far),
+    mode ("administracion"), started (turn)
+plus "_owner" and "_building", the objects (kept out of the log).
+
+Each turn (WorksBook.advance, after the market clears):
+  1. the owner's stock of a needed good passes into the work (the house bought it
+     in the market: Casa.desired_purchase asks for what its works still need);
+  2. a turn of work is done when the materials in hand keep pace with it: the
+     owner pays that turn's labour to the construction stratum (ledger.household);
+     a work short of materials or of cash waits;
+  3. when the turns are done and the materials are in, the building comes into
+     service: sound, in its new material (a new building joins its owner).
+
+State lives on the engine (sim.obras), so a saved world carries it; nothing here
+is module-level state (worldstate._collect_module_state needs no entry).
+"""
+from __future__ import annotations
+
+import random
+from typing import Any, Callable, Dict, List, Optional
+
+import config
+import ledger
+from resources import BASE_PRICES
+
+CONDITIONS = ("razed", "damaged", "sound")
+MATERIALS = tuple(config.BUILD_MATERIALS_LIST)
+WORK_KINDS = ("new", "rebuild", "repair")
+MATERIAL_ES = {"thatch": "paja", "timber": "madera", "stone": "piedra"}
+KIND_ES = {"farm": "hacienda", "mill": "molino", "workshop": "taller", "bodega": "bodega"}
+_EPS = 1e-6
+
+
+# --------------------------------------------------------------------------- a building
+def kind_of(b: Any) -> str:
+    return str(getattr(b, "building_type", ""))
+
+
+def material_of(b: Any) -> str:
+    return getattr(b, "material", None) or config.BUILD_DEFAULT_MATERIAL.get(kind_of(b), "timber")
+
+
+def condition_of(b: Any) -> str:
+    return getattr(b, "condition", None) or "sound"
+
+
+def output_factor(b: Any) -> float:
+    """Share of its full output a building makes in its condition (where production happens)."""
+    return float(config.BUILD_CONDITION_OUTPUT.get(condition_of(b), 1.0))
+
+
+def open_work(b: Any) -> Optional[dict]:
+    return getattr(b, "work", None)
+
+
+# --------------------------------------------------------------------------- costs
+def plan(kind: str, material: str, work: str = "rebuild") -> dict:
+    """{"materials": {good: units}, "labour": PoE, "turns": n} of one work, from config."""
+    mats = dict(config.BUILD_MATERIALS[kind][material])
+    labour = float(config.BUILD_LABOUR[kind][material])
+    turns = int(config.BUILD_TURNS[material])
+    if work == "repair":
+        share = float(config.REPAIR_SHARE)
+        mats = {g: max(1, int(q * share + 0.5)) for g, q in mats.items()}
+        labour = round(labour * share, 2)
+        turns = int(config.REPAIR_TURNS)
+    return {"materials": mats, "labour": labour, "turns": max(1, turns)}
+
+
+def base_price(good: str) -> float:
+    return float(BASE_PRICES.get(good, 1.0))
+
+
+def cost(p: dict, price: Callable[[str], float] = base_price) -> float:
+    """Materials at `price` plus labour."""
+    return sum(q * price(g) for g, q in p["materials"].items()) + p["labour"]
+
+
+def first_turn_cost(p: dict, price: Callable[[str], float] = base_price) -> float:
+    """What the first turn takes: its share of the materials and of the labour."""
+    return cost(p, price) / p["turns"]
+
+
+def running_cost(agent: Any) -> float:
+    return max(float(getattr(agent, "_last_cost", 0.0) or 0.0), float(config.RULE_WORKS_MIN_RUNNING_COST))
+
+
+def rule_material(agent: Any, kind: str, price: Callable[[str], float] = base_price) -> str:
+    """The rule-driven house's choice: stone when cash covers the stone work and
+    RULE_WORKS_CASH_TURNS turns of running costs, timber when it covers the timber
+    work the same way, thatch otherwise (poor)."""
+    gold = float(getattr(agent, "gold", 0.0) or 0.0)
+    keep = running_cost(agent) * int(config.RULE_WORKS_CASH_TURNS)
+    for m in ("stone", "timber"):
+        if gold >= cost(plan(kind, m), price) + keep:
+            return m
+    return "thatch"
+
+
+# --------------------------------------------------------------------------- what a house buys
+def want(owner: Any, good: str) -> float:
+    """Units of `good` the owner's open works still need beyond what it holds,
+    capped by WORKS_MATERIAL_CASH_SHARE of its cash at base price. Casa.desired_purchase adds this."""
+    works = getattr(owner, "open_works", None)
+    if not works:
+        return 0.0
+    outstanding = sum(float(w["needs"].get(good, 0.0)) for w in works)
+    if outstanding <= _EPS:
+        return 0.0
+    held = float((getattr(owner, "inventory", None) or {}).get(good, 0.0) or 0.0)
+    need = max(0.0, outstanding - held)
+    cash = max(0.0, float(getattr(owner, "gold", 0.0) or 0.0)) * float(config.WORKS_MATERIAL_CASH_SHARE)
+    return min(need, cash / base_price(good))
+
+
+# --------------------------------------------------------------------------- the book
+class WorksBook:
+    def __init__(self) -> None:
+        self.works: List[dict] = []
+        self.next_id: int = 1
+        self.done: int = 0
+        self.pending_events: List[dict] = []     # opened between turns; written to the next turn's log
+
+    # ---------------------------------------------------------------- queries
+    def of_owner(self, owner: Any) -> List[dict]:
+        return [w for w in self.works if w["_owner"] is owner]
+
+    def pending_new(self, owner: Any, kind: str = "") -> List[dict]:
+        return [w for w in self.of_owner(owner) if w["kind"] == "new" and (not kind or w["target"] == kind)]
+
+    # ---------------------------------------------------------------- open
+    def open(self, owner: Any, building: Any, work: str, material: str, turn: int,
+             mode: str = "administracion") -> dict:
+        """Open a work on `building` (already the owner's, or, for "new", not yet)."""
+        assert work in WORK_KINDS and material in MATERIALS, (work, material)
+        kind = kind_of(building)
+        p = plan(kind, material, work)
+        w = {
+            "id": self.next_id, "owner": getattr(owner, "name", "?"), "target": kind,
+            "chain": getattr(getattr(building, "chain", None), "name", None),
+            "kind": work, "material": material,
+            "from": None if work == "new" else {"condition": condition_of(building), "material": material_of(building)},
+            "needs": dict(p["materials"]), "total": dict(p["materials"]),
+            "labour": p["labour"], "turns": p["turns"], "turns_left": p["turns"],
+            "paid": 0.0, "mode": mode, "started": int(turn),
+            "_owner": owner, "_building": building,
+        }
+        self.next_id += 1
+        self.works.append(w)
+        if not isinstance(getattr(owner, "open_works", None), list):
+            owner.open_works = []
+        owner.open_works.append(w)
+        building.work = w
+        if work == "new":
+            building.condition = "sound"
+            building.material = material
+        self.pending_events.append(_event("work_started", w, (
+            "{} {} {} en {}: {:.0f} pesos en {} vueltas.".format(
+                w["owner"], {"new": "levanta un", "rebuild": "reconstruye su", "repair": "repara su"}[work],
+                KIND_ES.get(kind, kind), MATERIAL_ES[material], cost(p), p["turns"]))))
+        return w
+
+    # ---------------------------------------------------------------- each turn
+    def advance(self, sim: Any, turn: int, turn_log: dict) -> None:
+        """Bring materials in, do a turn of work where it can be done, finish what is finished."""
+        events = turn_log.setdefault("events", [])
+        events.extend(self.pending_events)
+        self.pending_events = []
+        stratum = config.PAY_STRATUM["construction"]
+        price = lambda g: float(sim.market.get_price(g)) if getattr(sim, "market", None) is not None else base_price(g)
+        for w in list(self.works):
+            owner = w["_owner"]
+            if getattr(owner, "bankrupt", False):
+                continue
+            inv = owner.inventory
+            for g, q in list(w["needs"].items()):
+                if q <= _EPS:
+                    continue
+                take = min(q, float(inv.get(g, 0.0) or 0.0))
+                if take > _EPS:
+                    inv[g] = inv.get(g, 0.0) - take
+                    w["needs"][g] = q - take if q - take > _EPS else 0.0
+                    w["paid"] += take * price(g)
+            if w["turns_left"] > 0:
+                total = sum(q * base_price(g) for g, q in w["total"].items())
+                left = sum(q * base_price(g) for g, q in w["needs"].items())
+                share_in = 1.0 if total <= 0 else 1.0 - left / total
+                done = w["turns"] - w["turns_left"]
+                pay = w["labour"] / w["turns"]
+                if share_in + _EPS >= (done + 1) / w["turns"] and float(owner.gold) >= pay:
+                    owner.gold -= pay
+                    owner.cost_this_turn = getattr(owner, "cost_this_turn", 0.0) + pay
+                    ledger.household(stratum, pay, "works labour")
+                    w["paid"] += pay
+                    w["turns_left"] -= 1
+            if w["turns_left"] == 0 and all(q <= _EPS for q in w["needs"].values()):
+                self._finish(w, events)
+
+    def _finish(self, w: dict, events: List[dict]) -> None:
+        owner, b = w["_owner"], w["_building"]
+        b.condition = "sound"
+        b.material = w["material"]
+        b.work = None
+        if w["kind"] == "new":
+            owner.add_building(b, pay_construction=False)
+        self.works.remove(w)
+        if w in (getattr(owner, "open_works", None) or []):
+            owner.open_works.remove(w)
+        self.done += 1
+        events.append(_event("work_done", w, "{} termina su {} de {} ({:.0f} pesos).".format(
+            w["owner"], KIND_ES.get(w["target"], w["target"]), MATERIAL_ES[w["material"]], w["paid"])))
+
+    # ---------------------------------------------------------------- log
+    def snapshot(self) -> List[dict]:
+        return [work_view(w) for w in self.works]
+
+
+def work_view(w: Optional[dict]) -> Optional[dict]:
+    """What the log shows of a work (no objects)."""
+    if not w:
+        return None
+    return {"id": w["id"], "owner": w["owner"], "target": w["target"], "kind": w["kind"], "material": w["material"],
+            "turns_left": w["turns_left"], "turns": w["turns"], "needs": {g: round(q, 2) for g, q in w["needs"].items() if q > _EPS},
+            "paid": round(w["paid"], 2), "mode": w["mode"], "started": w["started"]}
+
+
+def _event(kind: str, w: dict, text: str) -> dict:
+    return {"name": kind.upper(), "kind": kind, "house": w["owner"], "building": w["target"],
+            "material": w["material"], "work": w["kind"], "description": text}
+
+
+def rebuilt_share(agents: List[Any]) -> float:
+    """Sound buildings / all buildings the houses own."""
+    blds = [b for a in agents for b in (getattr(a, "buildings", None) or [])]
+    return round(sum(1 for b in blds if condition_of(b) == "sound") / len(blds), 4) if blds else 1.0
+
+
+# --------------------------------------------------------------------------- the 1586 start
+def start_1586(sim: Any) -> Dict[str, int]:
+    """A seeded third of the houses' buildings razed, a third damaged, a third sound
+    (docs/REBUILDING_SYSTEM.md §3). Thatch and timber are likelier to be razed.
+    Uses its own generator, so the main one is not moved. Returns the counts."""
+    rng = random.Random("{}-{}".format(getattr(sim, "seed", None), config.START_1586_SEED_SALT))
+    blds = [(a, b) for a in sim.agents for b in (getattr(a, "buildings", None) or [])
+            if not getattr(b, "is_player_owned", False)]
+    for _a, b in blds:
+        odds = config.START_1586_MATERIAL_ODDS.get(kind_of(b))
+        if odds:
+            r, acc = rng.random(), 0.0
+            for m in MATERIALS:
+                acc += float(odds.get(m, 0.0))
+                if r < acc:
+                    b.material = m
+                    break
+    n = len(blds)
+    third = int(round(n / 3.0))
+    # weighted draw without replacement (key u^(1/w)): the razed third
+    keyed = sorted(range(n), key=lambda i: -(rng.random() ** (1.0 / float(config.START_1586_RAZE_WEIGHT[material_of(blds[i][1])]))))
+    razed, rest = keyed[:third], keyed[third:]
+    rng.shuffle(rest)
+    damaged = rest[:third]
+    book = sim.obras
+    for i in razed:
+        a, b = blds[i]
+        b.condition = "razed"
+        b.workers = 0
+        book.pending_events.append({"name": "RAZED", "kind": "razed", "house": a.name, "building": kind_of(b),
+                                    "material": material_of(b),
+                                    "description": "El incendio de 1586 dejó en ruinas el {} de {}.".format(KIND_ES.get(kind_of(b), kind_of(b)), a.name)})
+    for i in damaged:
+        blds[i][1].condition = "damaged"
+    return {"razed": len(razed), "damaged": len(damaged), "sound": n - len(razed) - len(damaged)}
+
+
+# --------------------------------------------------------------------------- rule-driven houses
+def rule_houses(sim: Any, turn: int) -> int:
+    """Rule-driven houses order REPAIR / REBUILD through the same verbs and gates as agents.
+    Repair what produces first; then rebuild what produces; then the bodega. Material by
+    rule_material(). One open work a house at a time (RULE_WORKS_MAX_OPEN)."""
+    import agent_actions as aa
+    from agents.casa import Casa
+    n = 0
+    for a in list(getattr(sim, "agents", None) or []):
+        if not isinstance(a, Casa) or getattr(a, "bankrupt", False) or a.name in aa.PERSISTENT_HOUSES:
+            continue
+        blds = [b for b in a.buildings if not getattr(b, "is_player_owned", False)]
+        todo = [b for b in blds if condition_of(b) != "sound" and open_work(b) is None]
+        if not todo or len(getattr(a, "open_works", None) or []) >= int(config.RULE_WORKS_MAX_OPEN):
+            continue
+        produces = lambda b: kind_of(b) in ("farm", "mill", "workshop")
+        order = ([b for b in todo if produces(b) and condition_of(b) == "damaged"]
+                 + [b for b in todo if produces(b) and condition_of(b) == "razed"]
+                 + [b for b in todo if not produces(b)])
+        b = order[0]
+        kind = kind_of(b)
+        if condition_of(b) == "damaged":
+            ok, _ = aa.apply(sim, a.name, "REPAIR {}".format(kind), turn)
+        else:
+            price = lambda g: aa._market_price(sim, g)
+            ok = False
+            first = rule_material(a, kind, price)
+            for m in MATERIALS[MATERIALS.index(first)::-1]:       # the choice, then anything cheaper
+                ok, _ = aa.apply(sim, a.name, "REBUILD {} {}".format(kind, m), turn)
+                if ok:
+                    break
+        n += int(bool(ok))
+    return n
