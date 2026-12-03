@@ -16,6 +16,16 @@ Seven on-call agents for the code side of the project, defined in `.claude/agent
 | `c16-definitions` | **Danilo**, definitions keeper | One word, one meaning; whether Daniel's rulings and the guardrails are carried out in code | sonnet |
 | `c16-security` | **Sofia**, security watch | Secrets in a public repository, open routes, save files, what a model's text can reach, spend | sonnet |
 
+## What they work from
+
+| File | What it gives them |
+|---|---|
+| `crew/GUIDE.md` | The house rules, what to read first, how to know things, status words, the note format. Every brief points here |
+| `crew/ACKNOWLEDGED.md` | Known things that do not raise a note's status again, each with a limit and a date. Only Daniel changes it |
+| `studio/ontology.json` | The vocabulary, and since 2026-12-03 the systems map: what the engine holds, the order of a turn, who writes each turn-log key, and the state outside the engine. Generated from the code |
+| `docs/DECISIONS.md` | Daniel's rulings and the open questions, one line each with its source |
+| `docs/reviews/` | Their own earlier notes: the baseline each new note is compared with |
+
 ## How they fit the work
 
 | Moment | Who |
