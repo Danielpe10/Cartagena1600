@@ -82,6 +82,7 @@ from agents.base    import Agent
 from agents.profile import make_preset, ARCHETYPE_PRESETS, from_params
 from agents.casa          import Casa
 from agents.merchant      import Merchant, CargoShipment
+import agents.merchant as _merchant_mod
 from buildings.farm       import Farm
 from buildings.mill       import Mill
 from buildings.workshop   import Workshop
@@ -355,6 +356,7 @@ class SimEngine:
 
         # Build agents
         Agent._id_counter = 0
+        _merchant_mod.set_shipment_counter(1)
         if agents is not None:
             self.agents: List[Agent] = agents
         else:
@@ -2921,6 +2923,17 @@ class SimEngine:
         with open(path, "w", encoding="utf-8") as fh:
             fh.write(html)
         print(f"  HTML report → {path}")
+
+    def save(self, path: str) -> dict:
+        """Write the whole world to one file; worldstate.load(path) reads it back."""
+        import worldstate
+        return worldstate.save(self, path)
+
+    @staticmethod
+    def load(path: str, force: bool = False) -> "SimEngine":
+        """Read a world written by save(). Running on from it gives the same turns as never having stopped."""
+        import worldstate
+        return worldstate.load(path, force=force)
 
     def export_json(self, path: str) -> None:
         """Write the full turn log to a JSON file."""

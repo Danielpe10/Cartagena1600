@@ -45,10 +45,22 @@ import config
 import ledger
 
 # ── Stable shipment ID generator (F3.1) ─────────────────────────────────────
-_shipment_counter = itertools.count(1)
+# The counter is reset when an engine is built and saved with the world
+# (worldstate.py), so the same seed gives the same IDs in any process.
+_shipment_next = 1
 
 def _new_shipment_id() -> str:
-    return f"SHP{next(_shipment_counter):06d}"
+    global _shipment_next
+    n = _shipment_next
+    _shipment_next += 1
+    return f"SHP{n:06d}"
+
+def shipment_counter() -> int:
+    return _shipment_next
+
+def set_shipment_counter(n: int = 1) -> None:
+    global _shipment_next
+    _shipment_next = max(1, int(n))
 
 
 # ---------------------------------------------------------------------------
@@ -669,7 +681,7 @@ class Merchant(Agent):
             for c in self.cargo
         ]
         # Active export routes (destination + resource summary for UI)
-        base["active_routes"] = list({
+        base["active_routes"] = sorted({          # sorted: a set's order changes from one process to the next
             f"{c.resource}→{c.destination}" for c in self.cargo
         })
         # Last few deliveries for display in the buildings table

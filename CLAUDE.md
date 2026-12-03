@@ -49,6 +49,8 @@ Two briefs, meant to be worked in parallel on separate branches. Read the one yo
 | `tools/agent_eval.py` | Score sheet over several seeds against the rule-driven city → `scriptoutputs/latest_eval.md` |
 | `fleet.py` | Fleets on the Caribbean map, pirate risk |
 | `ledger.py` | Named money flows: outside accounts `EXTERIOR` / `CORONA` / `CAMPO`, household pay; fills `turn_log["flows"]` |
+| `worldstate.py` | Save and load a world: `sim.save(path)`, `SimEngine.load(path)`. State that lives in modules is listed in `_collect_module_state`; add any new one there |
+| `tools/golden.py`, `tests/golden/rule_city.json` | The golden run: the rule-driven city on two seeds as nine figures, checked by the tests. A change that moves them on purpose: `python tools/golden.py --update "why"` and commit the file |
 | `tools/econ_ledger.py`, `tests/` | Call-site money tracer; pytest safety net (`python -m pytest tests -q`) |
 
 ## Running
