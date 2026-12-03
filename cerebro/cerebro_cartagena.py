@@ -1362,6 +1362,9 @@ def call_xai(prompt: str, model: str, schema: Optional[dict] = None) -> str:
     if os.environ.get("CEREBRO_TEMPERATURE", "").strip():
         body["temperature"] = float(os.environ["CEREBRO_TEMPERATURE"])     # lower = less run-to-run noise
     url, head = "https://api.x.ai/v1/chat/completions", {"Content-Type": "application/json", "Authorization": "Bearer " + key}
+    # Sticky routing: xAI caches prompt prefixes per server, and only this header keeps our calls on one server.
+    # Without it 19% of input was cached across 6,344 calls (docs/TOKEN_ECONOMY.md, T1).
+    head["x-grok-conv-id"] = os.environ.get("CEREBRO_CACHE_ID", "cartagena-1600")
     d = None
     if schema is not None and "xai" not in _schema_refused:
         try:        # the provider itself holds the answer to the schema (xAI: response_format json_schema)
