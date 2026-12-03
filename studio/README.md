@@ -692,3 +692,19 @@ sides still reading as a road, no visible quay edge, one prop five times.
   code; the economy session's file. At 12 s a turn that is about 120 MB an hour, a gigabyte over an eight-hour
   stream. Suggested to them: keep the last few hundred turns in memory and write older ones to disk.
 - Ticker: "Growth stalled ..." said in Spanish; "tasa=..." figures dropped.
+
+### 2026-12-02 (night) — the wall, option A: dressed in the approved art (QA reviews 25-28: not passed)
+- Daniel: the wall is the weakest point of the map; chose A (dress the drawn wall in the approved art) and
+  commissioned C as the alternative.
+- **A, as it stands:** each face is painted with the stone of `muralla_alta`, cut from the art and laid in strips
+  (the strip takes as many columns of the art as it is wide on screen, so blocks keep their size); the corbel row
+  is left out; merlons are cut from the art; the walk is flagstones; bends are closed in the stone's own average
+  colour. Close up the wall is drawn in pieces of its own at full size (the ground pieces are half size, which
+  had turned the stone to grain); the pieces are cropped to the wall, about 15% of frame time in software
+  rendering.
+- Reviews 25-28: close up and on stretches across the screen the wall now sits with the bastions. Still failing:
+  stretches seen nearly edge-on read as grain at mid zoom; bends show as plain bands; merlons a shade too pale.
+- **Rule applied:** the same items failed twice: tuning stopped, Daniel to judge A against C.
+- **C commissioned:** `walls-across-1` (150 credits; total 6,550, about $3.93): wall sections running straight
+  across the screen, with the approved wall sheet as reference; a sheet may now set its own `view` line in
+  `art.py`. Recorded, waiting for Daniel's sync.

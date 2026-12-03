@@ -222,6 +222,7 @@ async function boot() {
   walkList = new Int32Array(nWalk);
   for (let i = 0, k = 0; i < walk.length; i++) if (walk[i]) walkList[k++] = i;
   if (PLAN) buildShore();
+  if (PLAN && MAP.wall_drawn) buildWallTexture();
 
   setupGround();
   buildOutside();
@@ -372,7 +373,7 @@ function drawBridges(g) {
 /* The city wall is drawn whole too, along the plan's own line: the ring between the plan's polygon pushed out and
    pulled in by half the wall's thickness, raised WALL_UP pixels.  First the faces the camera sees, far to near,
    then the walk on top, then the battlements.  Bastions and gatehouses are art, placed on its corners and gates. */
-const WALL_T = 2, WALL_UP = 78, WALL_PARAPET = 11, WALL_BATTER = 0.9;   // the foot stands out from the top: a sloped face shows on every side
+const WALL_T = 2, WALL_UP = 90, WALL_PARAPET = 11, WALL_BATTER = 0.9;   // the foot stands out from the top: a sloped face shows on every side
 function wallRing(poly) {
   let area = 0;
   for (let i = 0; i < poly.length; i++) { const a = poly[i], b = poly[(i + 1) % poly.length]; area += a[0] * b[1] - b[0] * a[1]; }
@@ -382,7 +383,26 @@ function wallRing(poly) {
   return { outer: off(WALL_T / 2), inner: off(-WALL_T / 2), norm };
 }
 // the stone of the approved wall art (muralla_alta): lit face, shaded face, joints, the walk, the parapet's cap
-const STONE = { lit: '#988870', mid: '#908068', shade: '#766652', line: 'rgba(72,58,46,.55)', walk: '#857560', cap: '#b8a888', dark: '#605048' };
+let STONE = { lit: '#a49478', mid: '#908068', shade: '#7a6a56', line: 'rgba(72,58,46,.55)', walk: '#9a8a70', cap: '#c4b496', dark: '#5a4a3c' };
+// option A: the face of the approved wall art, unsheared into a strip (MAP.wall_texture says where it lies in the art)
+let merlonImg = null, wallTex = null, wallTexH = 0, wallTexW = 0, wallTexPx = 64;
+function buildWallTexture() {
+  const t = MAP.wall_texture, img = t && spriteImg[t.sprite];
+  if (!img) return;
+  const skip = t.skip_top || 0;
+  wallTexW = t.x1 - t.x0; wallTexH = t.height - skip; wallTexPx = t.px_per_tile || 64;
+  const cv = document.createElement('canvas'); cv.width = wallTexW; cv.height = wallTexH;
+  const g = cv.getContext('2d'); g.imageSmoothingEnabled = false;
+  for (let x = t.x0; x < t.x1; x++) {
+    const foot = t.foot_y - (t.foot_x - x) / 2;          // the foot falls one pixel in two toward the near corner
+    g.drawImage(img, x, Math.round(foot - t.height + skip), 1, wallTexH, x - t.x0, 0, 1, wallTexH);
+  }
+  wallTex = cv;
+  const d = g.getImageData(0, 0, wallTexW, wallTexH).data;   // the stone's average colour, for the few places drawn plain
+  let rr = 0, gg = 0, bb = 0, n = 0;
+  for (let i = 0; i < d.length; i += 16) if (d[i + 3] > 128) { rr += d[i]; gg += d[i + 1]; bb += d[i + 2]; n++; }
+  if (n) { STONE.lit = 'rgb(' + [rr, gg, bb].map(v => Math.round(v / n)).join(',') + ')'; STONE.shade = 'rgb(' + [rr, gg, bb].map(v => Math.round(v / n * 0.78)).join(',') + ')'; }
+}
 function drawWalls(g, box) {
   const P = (p, lift) => [isoX(p[0], p[1]), isoY(p[0], p[1]) + HH - lift];
   const fill = (pts, col) => { g.fillStyle = col; g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.closePath(); g.fill(); };
@@ -417,8 +437,28 @@ function drawWalls(g, box) {
       const fa = a0 || a, fb = b0 || b;
       const quad = [P(fa, lo), P(fb, lo), P(b, hi), P(a, hi)];
       if (off(quad)) return;
+      drewWall++;
       fill(quad, lit ? STONE.lit : STONE.shade);
       if (LITE || plain) return;
+      if (wallTex) {                                         // the art's own stone, laid in strips half a tile wide
+        // the stone keeps its size on the screen: a strip takes as many columns of the art as it is wide on screen,
+        // so a face seen at a slant shows fewer blocks, not squeezed ones
+        const len = Math.hypot(b[0] - a[0], b[1] - a[1]), step = 0.5;
+        let tx = (salt * 97) % wallTexW;
+        for (let s0 = 0; s0 < len - 1e-6; s0 += step) {
+          const u0 = s0 / len, u1 = Math.min(1, (s0 + step) / len);
+          const T0 = P(mix(a, b, u0), hi), T1 = P(mix(a, b, u1), hi), B0 = P(mix(fa, fb, u0), lo);
+          const tw = Math.max(1, Math.abs(T1[0] - T0[0]) * wallTexPx / 32);
+          if (tx + tw > wallTexW) tx = 0;
+          g.save();
+          g.transform((T1[0] - T0[0]) / tw, (T1[1] - T0[1]) / tw, (B0[0] - T0[0]) / wallTexH, (B0[1] - T0[1]) / wallTexH, T0[0], T0[1]);
+          g.drawImage(wallTex, tx, 0, tw, wallTexH, 0, 0, tw + 0.6, wallTexH);
+          g.restore();
+          tx += tw;
+        }
+        if (!lit) fill(quad, 'rgba(28,20,12,.26)');           // the face turned from the light
+        return;
+      }
       const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
       const at = (u, lift) => { const k = (lift - lo) / (hi - lo); return P(mix(mix(fa, a, k), mix(fb, b, k), u), lift); };
       const rows = Math.max(1, Math.round((hi - lo) / COURSE)), step = 0.55;
@@ -448,15 +488,34 @@ function drawWalls(g, box) {
       // a cut end (at a gate) is the wall's own section: sloped both sides, square across
       // (a cut end at a gate is not drawn: the gatehouse art stands over it, and its face showed as a dark wedge at the tower's foot)
     }
+    // where two stretches meet at a bend, their sloped feet leave a wedge open between them: close it in stone
+    for (let k = 0; k < runs.length; k++) for (let m = 0; m < runs.length; m++) {
+      const A = runs[k], B = runs[m];
+      if (A.u1 < 0.999 || B.u0 > 0.001 || B.i !== A.j || A.seen <= -0.45 || B.seen <= -0.45) continue;
+      const na = norm[A.i], nb = norm[B.i], top = A.ob;
+      const fa = [top[0] + na[0] * WALL_BATTER * A.k1, top[1] + na[1] * WALL_BATTER * A.k1];
+      const fb = [B.oa[0] + nb[0] * WALL_BATTER * B.k0, B.oa[1] + nb[1] * WALL_BATTER * B.k0];
+      const tri = [P(top, WALL_UP), P(fa, 0), P(fb, 0)];
+      if (!off(tri)) fill(tri, A.lit && B.lit ? STONE.lit : STONE.shade);
+    }
     for (const r of runs) {                                    // 2. the walk on top, paved
       const q = [P(r.oa, WALL_UP), P(r.ob, WALL_UP), P(r.ib, WALL_UP), P(r.ia, WALL_UP)];
       if (off(q)) continue;
       fill(q, STONE.walk);
       if (LITE) continue;
-      g.strokeStyle = 'rgba(52,42,30,.30)'; g.lineWidth = 1;     // flags laid along the walk (lines across it read as steps)
-      for (const k of [0.34, 0.67]) {
-        const a = P(mix(r.oa, r.ia, k), WALL_UP), b = P(mix(r.ob, r.ib, k), WALL_UP);
-        g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke();
+      // flagstones: three rows along the walk, each flag its own shade, the joints across staggered row by row
+      const L = r.len * (r.u1 - r.u0), rows = 3;
+      for (let k = 0; k < rows; k++) {
+        const v0 = k / rows, v1 = (k + 1) / rows;
+        for (let s = -(k % 2) * 0.3, m = 0; s < L; s += 0.6, m++) {
+          const w0 = Math.max(0, s) / L, w1 = Math.min(L, s + 0.6) / L;
+          const corner = (w, v) => P(mix(mix(r.oa, r.ob, w), mix(r.ia, r.ib, w), v), WALL_UP);
+          const q = [corner(w0, v0), corner(w1, v0), corner(w1, v1), corner(w0, v1)];
+          const tone = rnd(r.i * 53 + m, k, 23);
+          fill(q, tone < 0.33 ? 'rgba(255,240,215,.10)' : tone > 0.75 ? 'rgba(40,28,16,.12)' : 'rgba(0,0,0,0)');
+          g.strokeStyle = 'rgba(58,46,34,.40)'; g.lineWidth = 1;
+          g.beginPath(); g.moveTo(q[0][0], q[0][1]); g.lineTo(q[3][0], q[3][1]); g.lineTo(q[2][0], q[2][1]); g.stroke();
+        }
       }
     }
     if (LITE) continue;
@@ -475,6 +534,17 @@ function drawWalls(g, box) {
       const qa = P(e.a, 0), qb = P(e.b, 0), gap = 0.62 * Math.min(1, 34 / (Math.hypot(qb[0] - qa[0], qb[1] - qa[1]) / len));   // evenly close on the screen, whichever way the wall runs
       for (let s = 0.3; s < len - 0.2; s += gap) {   // closer on the outside, where the guns are                  // merlons: stone blocks standing close together
         const [x, y] = P(mix(e.a, e.b, s / len), WALL_UP + up);
+        const mt = MAP.wall_texture && MAP.wall_texture.merlon, mimg = mt && spriteImg[MAP.wall_texture.sprite];
+        if (mimg) {                                           // a merlon cut from the wall art
+          const [sx, sy, sw, sh] = mt;
+          const k = 0.7;                                       // the drawn wall is two tiles thick, the art one: its merlons a little larger
+          if (!merlonImg) {                                    // cut once, a shade darker to sit with the face
+            merlonImg = document.createElement('canvas'); merlonImg.width = sw; merlonImg.height = sh;
+            const mg = merlonImg.getContext('2d'); mg.filter = 'brightness(0.82)'; mg.drawImage(mimg, sx, sy, sw, sh, 0, 0, sw, sh);
+          }
+          g.drawImage(merlonImg, x - sw * k / 2, y - sh * k + 2, sw * k, sh * k);
+          continue;
+        }
         g.fillStyle = STONE.dark; g.fillRect(x - 8, y - 14, 16, 15);
         g.fillStyle = STONE.lit; g.fillRect(x - 7, y - 13, 9, 13);
         g.fillStyle = STONE.shade; g.fillRect(x + 2, y - 13, 5, 13);
@@ -738,7 +808,7 @@ function makeChunk(i, j, L) {
     const c0 = Math.max(-PAD, s - (ROWS + PAD - 1), Math.ceil((s + u0) / 2)), c1 = Math.min(COLS + PAD - 1, s + PAD, Math.floor((s + u1) / 2));
     for (let c = c0; c <= c1; c++) groundTile(g, c, s - c);
   }
-  if (PLAN && MAP.wall_drawn) drawWalls(g, [x0, y0, x0 + size, y0 + size]);
+  if (PLAN && MAP.wall_drawn && L > 0) drawWalls(g, [x0, y0, x0 + size, y0 + size]);   // close up the wall is drawn live, at full detail (frame)
   if (PLAN) drawBridges(g);
   if (LITE) for (const b of placedBack) {                      // from far off the buildings are part of the ground piece
     if (b.ship || b.x > x0 + size || b.x + b.w < x0 || b.y > y0 + size || b.y + b.h < y0) continue;
@@ -754,6 +824,48 @@ function chunkAt(L, i, j, t, now) {                             // the piece, ma
   if (!ch && (now || chunkBudget > 0)) { ch = makeChunk(i, j, L); chunks.set(key, ch); if (!now) chunkBudget--; }
   if (ch) ch.seen = t;
   return ch;
+}
+/* The wall close up: pieces of WC world pixels drawn at full size, on a clear background, made as the camera needs
+   them (two a frame) and the least recently seen dropped; a piece with no wall in it is remembered as empty. */
+const WC = 1024, WC_KEEP = 36;
+const wallPieces = new Map();
+let drewWall = 0;
+function visibleWallPieces(vw, vh, t) {
+  const out = [];
+  const i0 = Math.floor((cam.x - vw / 2) / WC), i1 = Math.floor((cam.x + vw / 2) / WC);
+  const j0 = Math.floor((cam.y - vh / 2) / WC), j1 = Math.floor((cam.y + vh / 2 + 120) / WC);
+  let budget = 2;
+  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+    const key = i + ',' + j;
+    let w = wallPieces.get(key);
+    if (w === undefined && budget > 0) {
+      budget--;
+      const cv = document.createElement('canvas'); cv.width = cv.height = WC;
+      const g = cv.getContext('2d'); g.imageSmoothingEnabled = false;
+      g.setTransform(1, 0, 0, 1, -i * WC, -j * WC);
+      drewWall = 0;
+      drawWalls(g, [i * WC, j * WC, (i + 1) * WC, (j + 1) * WC]);
+      w = null;
+      if (drewWall) {                                          // keep only the part with wall in it: less to draw every frame
+        const a = g.getImageData(0, 0, WC, WC).data;
+        let x0 = WC, y0 = WC, x1 = -1, y1 = -1;
+        for (let y = 0; y < WC; y += 2) for (let x = 0; x < WC; x += 2) if (a[(y * WC + x) * 4 + 3]) {
+          if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+        }
+        if (x1 >= 0) {
+          x0 = Math.max(0, x0 - 2); y0 = Math.max(0, y0 - 2); x1 = Math.min(WC, x1 + 3); y1 = Math.min(WC, y1 + 3);
+          const c2 = document.createElement('canvas'); c2.width = x1 - x0; c2.height = y1 - y0;
+          c2.getContext('2d').drawImage(cv, x0, y0, c2.width, c2.height, 0, 0, c2.width, c2.height);
+          w = { cv: c2, x0: i * WC + x0, y0: j * WC + y0, w: c2.width, h: c2.height, seen: t };
+        }
+      }
+      wallPieces.set(key, w);
+    }
+    if (w) { w.seen = t; out.push(w); }
+  }
+  const held = [...wallPieces.entries()].filter(e => e[1]);
+  if (held.length > WC_KEEP) for (const [key] of held.sort((a, b) => a[1].seen - b[1].seen).slice(0, held.length - WC_KEEP)) wallPieces.delete(key);
+  return out;
 }
 function visibleChunks(vw, vh, t) {                             // the pieces under the camera
   const L = groundL = Math.max(0, Math.min(L_MAX, Math.floor(Math.log2(GS / cam.z))));
@@ -1173,6 +1285,9 @@ function frame(t) {
   const groundNow = visibleChunks(vw, vh, t);
   for (const ch of groundNow) ctx.drawImage(ch.cv, ch.x0, ch.y0, ch.size, ch.size);
   drawWater(t, groundNow);
+  if (PLAN && MAP.wall_drawn && groundL === 0) {            // the ground pieces are half size: close up the wall has pieces of its own, full size
+    for (const w of visibleWallPieces(vw, vh, t)) ctx.drawImage(w.cv, w.x0, w.y0, w.w, w.h);
+  }
   if (!PLAN && !placed.some(b => b.ship)) drawShip(4 * VS, 40 * VS, t, 9);            // code-drawn stand-in until ship art exists
   // what is on screen, in world pixels (with slack for tall sprites)
   const vx0 = cam.x - vw / 2 - 260, vx1 = cam.x + vw / 2 + 260, vy0 = cam.y - vh / 2 - 60, vy1 = cam.y + vh / 2 + 260;

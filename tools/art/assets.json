@@ -1760,6 +1760,65 @@
         "4:3",
         "own reference: the approved wall sheet"
       ]
+    },
+    "walls-across-1": {
+      "what": "buildings and structures",
+      "cols": 2,
+      "rows": 2,
+      "aspect_ratio": "4:3",
+      "needs": "civic-2",
+      "reference": {
+        "kind": "the approved wall sheet",
+        "url": "https://edit.comfyonline.app/result/2cf471da-98ae-4e63-b542-9a9527d6546e.png",
+        "intro": "Image 1 shows four objects on a flat magenta background; one of them is a straight section of a tall grey-brown stone city wall with battlements, running diagonally. Use exactly the same stone, the same block size, the same colours, the same battlements, the same wall height and the same pixel size, outlines and light for the wall pieces below. Draw the different pieces listed below, not the ones in image 1."
+      },
+      "each": "Each one is a free-standing piece of wall, complete from its foot to its battlements, with both ends cut off cleanly and vertically so it can be joined to another piece.",
+      "cells": [
+        {
+          "id": "muralla_frente",
+          "footprint": [
+            3,
+            3
+          ],
+          "desc": "a long straight section of the city wall, six blocks long; the long front face of the wall looks straight at the viewer, square to the picture, so the wall runs exactly horizontally across the picture from left to right; its top edge and its foot are horizontal lines; the walkway and battlements on top are seen from above at the same angle as in image 1; a slightly sloped foot, a band of stone at the top, a row of square merlons along the front of the walkway"
+        },
+        {
+          "id": "muralla_frente_corta",
+          "footprint": [
+            2,
+            2
+          ],
+          "desc": "a short straight section of the same city wall, half as long; the long front face of the wall looks straight at the viewer, square to the picture, so the wall runs exactly horizontally across the picture from left to right; its top edge and its foot are horizontal lines; the walkway and battlements on top are seen from above at the same angle as in image 1"
+        },
+        {
+          "id": "muralla_frente_garita",
+          "footprint": [
+            3,
+            3
+          ],
+          "desc": "the same long straight section of city wall, with a small round stone sentry box with a domed top standing on the walkway at the middle; the long front face of the wall looks straight at the viewer, square to the picture, so the wall runs exactly horizontally across the picture from left to right; its top edge and its foot are horizontal lines; the walkway and battlements on top are seen from above at the same angle as in image 1"
+        },
+        {
+          "id": "muralla_frente_desague",
+          "footprint": [
+            3,
+            3
+          ],
+          "desc": "the same long straight section of city wall, with a small arched stone drain opening at its foot and a few patches of moss; the long front face of the wall looks straight at the viewer, square to the picture, so the wall runs exactly horizontally across the picture from left to right; its top edge and its foot are horizontal lines; the walkway and battlements on top are seen from above at the same angle as in image 1"
+        }
+      ],
+      "note": "2026-12-02 Daniel chose option C as the alternative to dressing the drawn wall in the approved art (option A): wall art for the third direction, running straight across the screen. A wall running straight up the screen is seen edge-on in this view and cannot show a face in any art; the plan already keeps its sides off that line. Test sheet.",
+      "view": "isometric pixel-art view from exactly the same height and angle as image 1 (seen from above at the same slope, the same 2:1 pixel steps on slanted lines), but each wall piece is turned so that it runs straight across the picture: its long front face looks directly at the viewer, and the top of the wall is seen from above as a horizontal band",
+      "task": "83611da6-2236-4ed6-9744-75963b5913d8",
+      "url": "https://edit.comfyonline.app/result/5883a912-ba34-4457-9571-7a6924ac38bb.jpg",
+      "approved": null,
+      "recorded": "2026-12-03",
+      "made_with": [
+        2,
+        2,
+        "4:3",
+        "own reference: the approved wall sheet"
+      ]
     }
   },
   "planned_not_specified_yet": {

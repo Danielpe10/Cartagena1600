@@ -305,7 +305,24 @@
    "drawn": true,
    "section": "muralla_alta",
    "corner": "baluarte_alto",
-   "gate": "puerta_alta"
+   "gate": "puerta_alta",
+   "texture": {
+    "about": "Option A (2026-12-02): the drawn wall wears the stone of the approved wall art. The face of muralla_alta between its foot and the front edge of its walkway is unsheared into a strip and laid along every face of the drawn wall. Measured on the art (pixels of the image, 2 to a map pixel): the foot runs down 1 pixel in 2 to the right and is at y 358 at x 310; the face is 181 pixels high; x 40 to 296 is used (four tiles, 64 pixels each). 'merlon': one merlon cut from the back row of the art (x, y, width, height), stamped along the parapet. 'skip_top': rows of corbels under the walkway left out (seen small they read as a dotted line).",
+    "sprite": "muralla_alta",
+    "x0": 40,
+    "x1": 296,
+    "foot_x": 310,
+    "foot_y": 358,
+    "height": 181,
+    "px_per_tile": 64,
+    "merlon": [
+     224,
+     82,
+     27,
+     23
+    ],
+    "skip_top": 26
+   }
   },
   "outside": [
    {

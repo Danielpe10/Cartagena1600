@@ -86,7 +86,8 @@ def compile_request(style, sheet):
         "The {n} cells, left to right, top to bottom: {listing}\n\n"
         "View: {view}.\nStyle: {style}\n{negative} Exactly {n} {what}, nothing else."
     ).format(n=n, what=sheet["what"], cols=sheet["cols"], rows=sheet["rows"], each=sheet.get("each", ""),
-             listing=listing, view=style["view"], style=style["style"], negative=style["negative"],
+             listing=listing, view=sheet.get("view") or style["view"],   # a sheet may say its own view (walls-across-1)
+             style=style["style"], negative=style["negative"],
              sheet_rule=style.get("sheet_rule", ""), intro=reference_of(style, sheet)["intro"])
     return {
         "model": style["model"],
