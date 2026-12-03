@@ -199,6 +199,7 @@ async function boot() {
   WORLD_W = (COLS + ROWS + 4 * PAD) * HW;
   WORLD_H = (COLS + ROWS + 4 * PAD) * HH + TOP + 40;
   walk = new Uint8Array(COLS * ROWS);
+  veiled = new Uint8Array(COLS * ROWS);
   for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) walk[r * COLS + c] = WALKABLE.has(tileAt(c, r)) ? 1 : 0;
   // the walk just inside the wall is hidden under the wall's art where the bay comes up to it: nobody walks there
   for (let r = 0; r < ROWS && !PLAN; r++) for (let c = 0; c < COLS; c++) {
@@ -215,8 +216,25 @@ async function boot() {
     if (t === T.WALL || t === T.FORT) for (let k = 1; k <= 4; k++) for (const [i, j] of [[k, k], [k - 1, k], [k, k - 1]]) {   // as far up the screen as the wall is tall
       if (c - i < 0 || r - j < 0) continue;
       const tt = MAP.tiles[(r - j) * COLS + c - i];
-      if (tt === T.GATE || tt === T.BRIDGE) continue;      // the way through a gate and onto its bridge stays open
+      veiled[(r - j) * COLS + c - i] = 1;                          // the wall stands between this tile and us
+      if (tt === T.BRIDGE || (tt === T.GATE && inGateway(c - i, r - j))) continue;   // the way through a gate and onto its bridge stays open
       walk[(r - j) * COLS + c - i] = 0;
+    }
+  }
+  // a gate is walked through only along its bridge: its cheeks stand on the wall line, under the gatehouse art
+  for (let r = 0; r < ROWS && PLAN; r++) for (let c = 0; c < COLS; c++)
+    if (MAP.tiles[r * COLS + c] === T.GATE && !inGateway(c, r)) walk[r * COLS + c] = 0;
+  // and the lane up to a gate's passage, straight out from it along the bridge's line, is open on both sides
+  for (let r = 0; r < ROWS && PLAN; r++) for (let c = 0; c < COLS; c++) {
+    if (MAP.tiles[r * COLS + c] !== T.GATE || !inGateway(c, r)) continue;
+    for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const n = MAP.tiles[(r + dr) * COLS + c + dc];
+      if (n === T.GATE || n === T.BRIDGE) continue;                // that way runs through the gate or onto the bridge
+      for (let k = 1; k <= 5; k++) {
+        const cc = c + dc * k, rr = r + dr * k;
+        if (cc < 0 || rr < 0 || cc >= COLS || rr >= ROWS || !WALKABLE.has(MAP.tiles[rr * COLS + cc])) break;
+        walk[rr * COLS + cc] = 1;
+      }
     }
   }
   buildPlaced();
@@ -694,6 +712,17 @@ function drawTile(g, c, r, t) {
     if (wet(c - 1, r) || wet(c, r - 1)) { g.strokeStyle = '#d2c4a2'; g.lineWidth = 2; g.beginPath(); if (wet(c, r - 1)) { g.moveTo(x, y); g.lineTo(x + HW, y + HH); } if (wet(c - 1, r)) { g.moveTo(x - HW, y + HH); g.lineTo(x, y); } g.stroke(); }
   }
 }
+function inGateway(c, r) {                                 // a gate tile in line with its bridge's length (not the gate's cheeks on the wall line)
+  const at = (cc, rr) => cc >= 0 && rr >= 0 && cc < COLS && rr < ROWS ? MAP.tiles[rr * COLS + cc] : -1;
+  for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    let k = 1;
+    while (k < 8 && at(c + dc * k, r + dr * k) === T.GATE) k++;               // through the rest of the gate
+    let run = 0;
+    while (run < 5 && at(c + dc * (k + run), r + dr * (k + run)) === T.BRIDGE) run++;
+    if (run >= 5) return true;                                             // the bridge runs on this way: this is the passage
+  }
+  return false;
+}
 function inPlazaMayor(c, r) { const p = MAP.plaza_mayor; return c >= p[0] && r >= p[1] && c < p[0] + p[2] && r < p[1] + p[3]; }
 function drawLand(g, c, r, t, x, y) {
   if (t >= T.BEACH) return drawPlanTile(g, c, r, t, x, y);
@@ -1088,7 +1117,7 @@ function findPath(from, to, salt) {
   for (let cur = g; cur !== s; cur = prev[cur]) path.push([cur % COLS, (cur / COLS) | 0]);
   return path.reverse();
 }
-let walkList = null;                                        // every walkable tile, to drop people anywhere in town
+let walkList = null, veiled = null;                                        // every walkable tile, to drop people anywhere in town
 function randomWalkable(near, radius) {
   if (!near && MAP.plaza_mayor && Math.random() < 0.17) {     // the town's heart draws people: one stroll in six ends in the square
     const [c0, r0, w, h] = MAP.plaza_mayor;
@@ -1174,7 +1203,18 @@ function spawnNotables() {
 function updateNotables(now) {
   for (const a of notables) {
     const n = a.notable, day = n.day || [];
+    const here = Math.round(a.y) * COLS + Math.round(a.x);
+    const release = () => { for (const [i, v] of a.heldTiles || []) walk[i] = v; a.heldTiles = null; a.held = null; };
+    if (!a.path.length && !a.plan.length && a.held !== here) {                  // standing at a stop: nobody stands on her, or just in front of her
+      release();
+      a.held = here; a.heldTiles = [];
+      for (const [dc, dr] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
+        const i = here + dr * COLS + dc;
+        if (i >= 0 && i < walk.length) { a.heldTiles.push([i, walk[i]]); walk[i] = 0; }
+      }
+    }
     if (!a.path.length && !a.plan.length && now >= a.wait && day.length) {      // on to the next stop of her day
+      release();
       a.leg = (a.leg + 1) % day.length;
       const st = day[a.leg];
       a.plan.push({ to: snapWalk(st.at), speed: st.speed || 3.2, dwell: (st.dwell || 20) * 1000 * (0.8 + Math.random() * 0.4) });
@@ -1456,7 +1496,8 @@ function frame(t) {
   const list = [], shown = [];
   const baked = groundL >= 2;                              // far off, the buildings are in the ground pieces already
   for (const b of placed) if ((!baked || b.ship) && b.x < vx1 && b.x + b.w > vx0 && b.y < vy1 && b.y + b.h > vy0) { list.push([b.depth, 0, b]); if (!b.ship && groundL < 1) shown.push(b); }
-  const seen = a => { const x = isoX(a.x, a.y), y = isoY(a.x, a.y); return x > vx0 && x < vx1 && y > vy0 && y < vy1; };
+  // someone walking through a gateway behind the wall is inside the gate: not drawn on top of the wall
+  const seen = a => { const x = isoX(a.x, a.y), y = isoY(a.x, a.y); return x > vx0 && x < vx1 && y > vy0 && y < vy1 && !veiled[Math.round(a.y) * COLS + Math.round(a.x)]; };
   for (const a of crowd) if (seen(a)) list.push([actorDepth(a, shown), 1, a]);
   for (const a of actors.values()) if (seen(a)) list.push([actorDepth(a, shown), 1, a]);
   list.sort((u, v) => u[0] - v[0]);

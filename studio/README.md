@@ -764,3 +764,20 @@ sides still reading as a road, no visible quay edge, one prop five times.
   behind the Trinidad church hid her. Pick it by computation, not by eye.
 - Plaza del Reloj looked up: in 1600 the square inside the Boca del Puente was the Plaza de Mercaderes (later
   del Esclavo, de la Yerba, de los Coches); the gate itself was begun in 1601. Proposed to Daniel, not built yet.
+
+### 2026-12-02 (late) — Plaza de Mercaderes and María Mulata (QA reviews 38-40; one item not passed)
+- Daniel: yes to the Plaza de Mercaderes (the 1600 name of today's Plaza de los Coches, inside the Boca del
+  Puente) and a character from a painting he showed (signed E. Grau Araújo), named by him María Mulata: an original
+  figure in its spirit (white dress, coral necklace, clay jug, flowers and watermelon), not a copy of it.
+- Sheets `characters-maria-1` (María front and back, stonemason front and back) and `mercaderes-1` (Boca del
+  Puente half built in scaffolding, cut stone, tripod hoist, her stall): 300 credits, total 7,300 (about $4.38).
+- Built: the square renamed; the merchants' arcade on its west edge (where the Portal de los Dulces is); her stall;
+  stone and hoist kept five tiles off the wall; `wall.gate_art` gives a named gate its own art (same size only).
+  María: Getsemaní to her stall, the Plaza Mayor fountain, back; vendor calls ("¡Patilla, patilla fresca!").
+  Two stonemasons (Maese Andrés, Gaspar) at the gate.
+- A named person standing at a stop keeps her tile and the three in front of her clear of walkers.
+- Gates: only tiles in line with the bridge's length are walkable (the cheeks on the wall line are closed), with a
+  short approach lane; walkers on tiles the wall hides from us ('veiled') are not drawn.
+- **Not passed (3 rounds):** walkers on the last paved tiles beside the wall can still read as standing between
+  the merlons (the drawn wall is wider on screen than its tiles). Same family as the old 'people behind towers'
+  item. Rule applied, tuning stopped: next approach is to test walkers against a pixel mask of the wall as drawn.

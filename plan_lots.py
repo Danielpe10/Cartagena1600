@@ -431,10 +431,14 @@ def _walls(m, wall: dict, sprites: dict, out: List[dict]) -> None:
                 if not any(bc - 1 <= jc <= bc + k and br - 1 <= jr <= br + k for bc, br in boxes):
                     made.append({"sprite": joint, "flip": False, "c": jc - (jw - 1) // 2, "r": jr - (jw - 1) // 2, "w": jw, "d": jw, "wall": True})
         joints = []
+        gate_names = {(c + ox, r + oy): n for n, (c, r) in t.get("gates", {}).items()}
         for (gc, gr), al in placed_gates.items():
             w, d = (gw, gd) if al else (gd, gw)
+            own = first((wall.get("gate_art") or {}).get(gate_names.get((gc, gr)), ""))   # a gate with art of its own
+            if own and sprites[own]["footprint"] != sprites[gate]["footprint"]:
+                own = None                                   # only a piece of the same size takes the gatehouse's place
             # a tile toward its door, so the doorway stands on the ground in front of the wall, not on its foot
-            made.append({"sprite": gate, "flip": not al, "c": gc - gw // 2 if al else gc - gd // 2 + 1,
+            made.append({"sprite": own or gate, "flip": not al, "c": gc - gw // 2 if al else gc - gd // 2 + 1,
                          "r": gr - gd // 2 + 1 if al else gr - gw // 2, "w": w, "d": d, "walk": True, "wall": True})
     for o in ([] if drawn else made):                        # stone stands on strand, not on water
         for y in range(o["r"] - 1, o["r"] + o["d"] + 1):

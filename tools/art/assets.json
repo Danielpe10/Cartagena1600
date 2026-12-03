@@ -1863,7 +1863,7 @@
       "note": "2026-12-02 Daniel: the Plaza Mayor looked small and unimportant ('this was the beating heart'). A cathedral about three times the old one's footprint, a governor's palace with portales, and arcaded house rows to enclose the square. Footprints set to the art as drawn ([along c, along r]): the cathedral's front and both house rows' arcades face +c, the palace's +r.",
       "task": "34c7c0ee-6528-4277-91dd-a137caa579b1",
       "url": "https://edit.comfyonline.app/result/3bc70d98-3dd2-47b8-9d20-142b36dd2aa1.jpg",
-      "approved": "2026-12-03",
+      "approved": "2026-12-02",
       "recorded": "2026-12-02",
       "made_with": [
         2,
@@ -1915,7 +1915,7 @@
       "note": "2026-12-02 Plaza Mayor, second sheet: a council house to match the palace, the great fountain, the justice column, a stall for the arcades. The cabildo's arcade faces +c as drawn. Background came out a muted magenta.",
       "task": "14cf4eb4-e9a1-4032-bb40-6e0ceb0ec790",
       "url": "https://edit.comfyonline.app/result/21193ff1-a547-4d99-9b76-5bafa282b5d4.jpg",
-      "approved": "2026-12-03",
+      "approved": "2026-12-02",
       "recorded": "2026-12-02",
       "made_with": [
         2,
@@ -1971,7 +1971,115 @@
       "note": "2026-12-02 Daniel: his grandmother Dhyna Luna, who had a finca called Medialuna, added to the game near the Media Luna gate: a very happy, joyful grandmother, dark-haired, glasses, a teacher. In 1600 she is a maestra de amiga (a woman who taught girls letters, prayers and sewing in her house); round spectacles (anteojos) are of the period.",
       "task": "4e9c01c5-b8f5-4b10-b539-1ef2fdb78db9",
       "url": "https://edit.comfyonline.app/result/1ccd1889-f3e9-4a74-873a-73a643fc3001.jpg",
-      "approved": "2026-12-03",
+      "approved": "2026-12-02",
+      "recorded": "2026-12-02",
+      "made_with": [
+        2,
+        2,
+        "4:3",
+        "https://edit.comfyonline.app/ac683588-3078-4d19-9062-9b56650db2e8.png"
+      ]
+    },
+    "characters-maria-1": {
+      "what": "people",
+      "cols": 2,
+      "rows": 2,
+      "aspect_ratio": "4:3",
+      "each": "Each is one full-body figure standing still on its own, seen in the same isometric view, turned to face down and to the left toward the viewer (three-quarter front), arms at the sides, both feet visible. Chunky proportions with a large head, about as tall as a ground-floor doorway in image 1. Dress of the Spanish Caribbean around the year 1600.",
+      "cells": [
+        {
+          "id": "maria_mulata",
+          "footprint": [
+            1,
+            1
+          ],
+          "px_h": 40,
+          "desc": "María Mulata, a young, cheerful Afro-Caribbean fruit and flower seller of Cartagena: warm brown skin, a bright smile, dark hair pulled back, a long modest plain white dress with short sleeves, a necklace of red coral and white beads, a flat basket on her head piled with watermelon slices and red flowers, steadied with one hand, and a round terracotta water jug held at her hip with the other"
+        },
+        {
+          "id": "maria_mulata_back",
+          "footprint": [
+            1,
+            1
+          ],
+          "px_h": 40,
+          "desc": "the same woman, María Mulata, seen from BEHIND as she walks away up and to the right: dark hair pulled back, the long white dress, the red coral and white bead necklace's clasp at her neck, the basket of watermelon slices and red flowers on her head, the terracotta jug at her hip; her face is not visible"
+        },
+        {
+          "id": "cantero",
+          "footprint": [
+            1,
+            1
+          ],
+          "px_h": 40,
+          "desc": "a stonemason at work on the city gate: a wide straw hat, a sleeveless rough linen shirt, a long leather apron, a wooden mallet in one hand and an iron chisel in the other, dusty knee breeches and sandals"
+        },
+        {
+          "id": "cantero_back",
+          "footprint": [
+            1,
+            1
+          ],
+          "px_h": 40,
+          "desc": "the same stonemason seen from BEHIND as he walks away up and to the right: the wide straw hat, the leather apron ties across his back, the mallet hanging from his belt; his face is not visible"
+        }
+      ],
+      "note": "2026-12-02 Daniel: a character inspired by a Cartagena painting he showed (signed E. Grau Araújo), named by him María Mulata; an original figure in its spirit, not a copy of the painting: a fruit and flower seller in white with a coral necklace and a clay jug, selling in the Plaza de Mercaderes. With her, the stonemasons working on the Boca del Puente gate (begun 1601).",
+      "task": "4abd77f7-f2f1-40c1-8385-03878f2214f2",
+      "url": "https://edit.comfyonline.app/result/a12f37a5-d1c4-4857-a9f7-56a81b9f9c0f.jpg",
+      "approved": null,
+      "recorded": "2026-12-02",
+      "made_with": [
+        2,
+        2,
+        "4:3",
+        "https://edit.comfyonline.app/ac683588-3078-4d19-9062-9b56650db2e8.png"
+      ]
+    },
+    "mercaderes-1": {
+      "what": "buildings",
+      "cols": 2,
+      "rows": 2,
+      "aspect_ratio": "4:3",
+      "each": "Each one is complete and free-standing, with its whole roof and both front walls visible down to the base.",
+      "cells": [
+        {
+          "id": "boca_puente_obra",
+          "footprint": [
+            4,
+            2
+          ],
+          "desc": "a city gatehouse of grey-brown stone blocks still being built around 1601: the thick lower walls and one round-arched passage through the middle are finished, the upper part is unfinished with ragged courses of stone, and the whole front is wrapped in a wooden scaffolding of poles, planks and ladders, with a wooden hoist crane on top"
+        },
+        {
+          "id": "piedras_obra",
+          "footprint": [
+            2,
+            1
+          ],
+          "desc": "a builders' pile of large cut grey-brown stone blocks stacked on wooden rollers, a wooden sledge beside them and a few chips of stone on the ground"
+        },
+        {
+          "id": "cabria",
+          "footprint": [
+            1,
+            1
+          ],
+          "desc": "a builders' wooden tripod hoist: three tall poles lashed together at the top with a pulley, a rope running down to a cut stone block hanging just above the ground"
+        },
+        {
+          "id": "puesto_maria",
+          "footprint": [
+            2,
+            1
+          ],
+          "desc": "a small fruit and flower stall: a low wooden trestle table with whole watermelons and watermelon slices, bunches of red flowers in a terracotta jar, a round terracotta water jug and a woven basket, under a small plain cream cloth awning on two poles"
+        }
+      ],
+      "note": "2026-12-02 Plaza de Mercaderes (1600 name of today's Plaza de los Coches): the Boca del Puente under construction (begun 1601) and María Mulata's stall.",
+      "task": "064690fb-1788-4466-bebf-a055f2f01521",
+      "url": "https://edit.comfyonline.app/result/f3c939d2-4f59-4104-84ff-6c3a01c625e1.jpg",
+      "approved": null,
       "recorded": "2026-12-02",
       "made_with": [
         2,

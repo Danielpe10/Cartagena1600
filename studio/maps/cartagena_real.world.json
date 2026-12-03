@@ -265,7 +265,7 @@
     "centre": "farol",
     "tree": "palma"
    },
-   "Plaza de los Coches": {
+   "Plaza de Mercaderes": {
     "stalls": [
      "puesto_fruta",
      "puesto_pan",
@@ -317,7 +317,11 @@
     },
     "slope": 0.5364,
     "merlon_tone": 0.68
-   }
+   },
+   "gate_art": {
+    "Boca del Puente": "boca_puente_obra|puerta_alta"
+   },
+   "gate_art_about": "2026-12-02 a gate may wear its own art: the Boca del Puente was begun in 1601, so in 1600-01 it stands half built in scaffolding."
   },
   "outside": [
    {
@@ -674,6 +678,55 @@
       2
      ],
      "margin": 0
+    },
+    {
+     "sprite": "portales_b|casa_balcon",
+     "at": [
+      99,
+      183
+     ],
+     "ground": [
+      2,
+      6
+     ],
+     "margin": 1,
+     "note": "Plaza de Mercaderes: the merchants' arcade on the west edge, where the Portal de los Dulces is today"
+    },
+    {
+     "sprite": "puesto_maria|puesto_fruta",
+     "at": [
+      101,
+      186
+     ],
+     "ground": [
+      2,
+      1
+     ],
+     "margin": 0
+    },
+    {
+     "sprite": "piedras_obra|cajas",
+     "at": [
+      100,
+      190
+     ],
+     "ground": [
+      2,
+      1
+     ],
+     "margin": 0
+    },
+    {
+     "sprite": "cabria|grua",
+     "at": [
+      104,
+      184
+     ],
+     "ground": [
+      1,
+      1
+     ],
+     "margin": 0
     }
    ]
   }
@@ -789,6 +842,143 @@
      ],
      "scale": 1.0
     }
+   ]
+  },
+  {
+   "about": "2026-12-02 María Mulata, named by Daniel: a young fruit and flower seller in white with a coral necklace and a clay jug, an original figure inspired by a Cartagena painting he showed. She lives in Getsemaní, sells at her stall in the Plaza de Mercaderes and fetches water at the Plaza Mayor fountain. World tiles.",
+   "name": "María Mulata",
+   "sprite": "maria_mulata",
+   "stand_in": "vendedora",
+   "home": [
+    203,
+    258
+   ],
+   "every": 55,
+   "day": [
+    {
+     "at": [
+      203,
+      258
+     ],
+     "dwell": 20,
+     "lines": [
+      "¡Buenos días, Getsemaní! Hoy las patillas están dulcitas."
+     ]
+    },
+    {
+     "at": [
+      147,
+      258
+     ],
+     "dwell": 80,
+     "town": true,
+     "lines": [
+      "¡Patilla, patilla fresca! ¡Dulce como la miel!",
+      "¡Flores, flores para la Virgen, flores para la novia!",
+      "¡Agua fresca de la múcura, que el sol aprieta!",
+      "Pase, mi señor, que hoy le dejo la patilla a buen precio."
+     ]
+    },
+    {
+     "at": [
+      117,
+      295
+     ],
+     "dwell": 15,
+     "town": true,
+     "lines": [
+      "El agua de esta fuente es la más fresca de toda Cartagena."
+     ]
+    },
+    {
+     "at": [
+      147,
+      258
+     ],
+     "dwell": 60,
+     "town": true
+    },
+    {
+     "at": [
+      203,
+      258
+     ],
+     "dwell": 30,
+     "lines": [
+      "Se acabaron las flores: mañana traigo más."
+     ]
+    }
+   ],
+   "lines": [
+    "¡Ay, qué calor! Una tajadita de patilla y se le pasa.",
+    "¡Que tenga buen día, mi vida!"
+   ]
+  },
+  {
+   "about": "stonemasons at work on the Boca del Puente, begun 1601",
+   "name": "Maese Andrés, cantero",
+   "sprite": "cantero",
+   "stand_in": "artesano",
+   "home": [
+    149,
+    261
+   ],
+   "every": 95,
+   "day": [
+    {
+     "at": [
+      149,
+      261
+     ],
+     "dwell": 40,
+     "town": true
+    },
+    {
+     "at": [
+      150,
+      257
+     ],
+     "dwell": 25,
+     "town": true
+    }
+   ],
+   "lines": [
+    "¡Cuidado con la piedra, que va colgando!",
+    "Para el año que viene esta puerta estará en pie, Dios mediante.",
+    "Piedra de coral, la mejor para una muralla."
+   ]
+  },
+  {
+   "about": "stonemasons at work on the Boca del Puente, begun 1601",
+   "name": "Gaspar, cantero",
+   "sprite": "cantero",
+   "stand_in": "artesano",
+   "home": [
+    147,
+    260
+   ],
+   "every": 115,
+   "day": [
+    {
+     "at": [
+      147,
+      260
+     ],
+     "dwell": 40,
+     "town": true
+    },
+    {
+     "at": [
+      148,
+      262
+     ],
+     "dwell": 25,
+     "town": true
+    }
+   ],
+   "lines": [
+    "¡Arriba con esa! Despacio, despacio...",
+    "Más mortero, que se nos seca la cal."
    ]
   }
  ]

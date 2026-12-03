@@ -12,7 +12,7 @@
   "roles": {
     "about": "What the spectator view needs to know about places: where the houses gather to trade, where the governor sits, where ships are met, and which parts of town count as the plaza district and the port. A name is a plaza or landmark on this plan; a pair is a spot on it.",
     "plaza": "Plaza Mayor",
-    "market": "Plaza de los Coches",
+    "market": "Plaza de Mercaderes",
     "palace": [
       79,
       221
@@ -132,7 +132,7 @@
         14,
         18
       ],
-      "Plaza de los Coches": [
+      "Plaza de Mercaderes": [
         100,
         182,
         9,
