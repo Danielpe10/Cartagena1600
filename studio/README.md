@@ -801,3 +801,9 @@ sides still reading as a road, no visible quay edge, one prop five times.
   the system writes `condition` to the log.
 - `ruinas-1` (four burnt shells matching casa_alta, casa_baja, bohio, bodega footprints): spend approved, 150 credits.
   The sheet carries its own `view` line: the shared one says "showing its roof", which would put roofs on shells.
+
+### 2026-12-03 — `ruinas-1` back: four shells, clean (awaits Daniel)
+- Task `ac7fe964`, recorded; downloaded from this machine directly (the file host answered here). `pack`: four
+  PASS, flat backdrop. The warehouse shell came out arched and ochre (closer to `taberna` than the timber `bodega`):
+  same footprint, usable for both. Not approved, not published.
+- Construction economy reviewed for the rebuilding system: `docs/CONSTRUCTION_ECONOMY_REVIEW.md`.

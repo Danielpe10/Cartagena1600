@@ -94,7 +94,7 @@ Additive only: no existing key changes (the art contract in `WORKSTREAM_ART.md` 
 
 ## 9. Open
 
-1. **Lime, stone and roof tile** are not goods today. Stone building can use `fired_brick` and `cut_timber` alone (simplest), or add lime (`cal`, from coral and shell burned in kilns, which is period) and tile (`teja`, from clay). Adding goods moves the economy: a decision for the simulation line.
+1. **Lime, stone and roof tile** are not goods today: reviewed in `CONSTRUCTION_ECONOMY_REVIEW.md` (recommended: piedra, cal, teja, and building work sold as a good so a builders' gremio works through `gremios.py`). Stone building can use `fired_brick` and `cut_timber` alone (simplest), or add lime (`cal`, from coral and shell burned in kilns, which is period) and tile (`teja`, from clay). Adding goods moves the economy: a decision for the simulation line.
 2. **Fire as a recurring event** (thatch towns burned often): in the first cut only the 1586 start and the sack; recurring fire later.
 3. **Hurricanes** damage timber and thatch: later.
 4. **Ownership of background houses.** About 2,000 houses on the real map belong to no simulated house. The view rebuilds those by the city's `rebuilt_share`, in order of distance from the Plaza Mayor; only the houses' own buildings follow this system.
