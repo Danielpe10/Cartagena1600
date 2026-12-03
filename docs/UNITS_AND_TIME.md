@@ -1,6 +1,6 @@
 # Units and time: what a worker, a unit and a turn stand for
 
-**Status:** proposed 2026-12-03, for Daniel's ruling. Nothing in the code has been changed to follow it · **Owner:** Daniel · **Evidence:** `docs/reviews/2026-12-03_c16-definitions_time-inventory.md` (every clock in the code), `docs/reviews/2026-12-03_c16-bridge_a-year-measured.md` (a year of the city, measured), `docs/reviews/2026-12-03_sources_benchmarks-read.md` (figures read in the documents, with page and quote).
+**Status:** ruled by Daniel on 2026-12-03 (E11 men, E12 grain, E13 two clocks). The nine fixes in the last table are not built; the Governor's chest is first · **Owner:** Daniel · **Evidence:** `docs/reviews/2026-12-03_c16-definitions_time-inventory.md` (every clock in the code), `docs/reviews/2026-12-03_c16-bridge_a-year-measured.md` (a year of the city, measured), `docs/reviews/2026-12-03_sources_benchmarks-read.md` (figures read in the documents, with page and quote).
 
 ## The finding in one paragraph
 
@@ -56,9 +56,9 @@ These are the places where the two clocks touch, or where the code contradicts i
 | 8 | Rent | Computed, shown, never charged | Charge it or drop it |
 | 9 | Town and families | The town grows by a rule; the 39 families have births and deaths | One demography or two, stated |
 
-## Rulings asked of Daniel
+## Rulings (Daniel, 2026-12-03)
 
-1. One worker is one waged person, and the market is the paid layer of the town. Yes?
-2. A unit of grain is a fanega, and the other staples are stated against it. Yes?
-3. Two clocks, declared: a turn is a week of market and a season of calendar. Or a week everywhere, or a season everywhere?
-4. Which of the nine rows above to take first.
+1. One worker is one waged person, and the market is the paid layer of the town: **yes** (E11).
+2. A unit of grain is a fanega, and the other staples are stated against it: **yes** (E12).
+3. **Two clocks, declared** (E13).
+4. First of the nine: the Governor's chest (row 2).
