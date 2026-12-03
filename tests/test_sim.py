@@ -927,7 +927,7 @@ def test_lessons_are_checked_against_the_books():
     assert "Refused earlier, the books said otherwise" in m.reflection_prompt(15, "x", "Spanish")
     assert "[WHEN=<situation> DO=<move>]" in m.reflection_prompt(15, "x", "Spanish")
     m.add_lesson(15, "CUANDO llueve HACER nada PORQUE sí, sin prueba ninguna")
-    assert "not checked against the books" in "\n".join(m.tabs(15))
+    assert "UNTESTED: it carries no test" in "\n".join(m.tabs(15))
     g = c.OfficeMemory("El Gobernador")
     assert "[WHEN=" not in g.reflection_prompt(1, "x", "Spanish")
 
@@ -1050,3 +1050,49 @@ def test_the_order_cap_can_be_lowered_for_measuring(monkeypatch):
     assert got[0]["applied"] and not got[1]["applied"] and got[1]["gate"] == "rate"
     monkeypatch.setenv("CEREBRO_MAX_ORDERS", "9")
     assert agent_actions.max_orders() == c._max_orders() == agent_actions.MAX_ORDERS
+
+
+def test_the_buildings_table_shows_where_input_is_short_and_hiring_names_each_building():
+    import agent_actions
+    sim = SimEngine(seed=1700, verbose=False)
+    for _ in range(5):
+        sim.run_turn()
+    o = agent_actions.orders_open(sim, "Compañía de Algodón", None)
+    rows = {r["where"]: r for r in o["buildings"]}
+    assert set(rows) == {"farm", "mill", "workshop"}
+    w = rows["workshop"]
+    assert w["takes"].endswith("cloth") and w["can_make"] is not None and w["enough_for"] is not None
+    assert rows["farm"]["can_make"] is None and rows["farm"]["on_hand"] is None
+    hire = [l for l in o["help"] if '"verb":"HIRE"' in l]
+    assert len(hire) == 3 and all('"where":"{}"'.format(k) in "".join(hire) for k in rows)
+    a = next(x for x in sim.agents if x.name == "Compañía de Algodón")
+    a.inventory["cloth"] = 0.0                       # no cloth, and the mill made none: the workshop's hands will stand idle
+    for b in a.buildings:
+        b.production_this_turn = {}
+    w = {r["where"]: r for r in agent_actions.orders_open(sim, "Compañía de Algodón", None)["buildings"]}["workshop"]
+    assert w["enough_for"] == 0 and w["can_make"] > 0
+
+
+def test_a_lesson_is_untested_until_tried_three_times_and_the_options_table_counts_followed_cuts():
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "cerebro"))
+    import cerebro_cartagena as c
+    from house_memory import HouseMemory
+    m = HouseMemory("Casa X")
+    m.rows = [{"turn": t, "price": 20.0, "made": 2 if t > 3 else 10, "sold": 2, "stock": 0, "hands": 10, "cash": 100.0,
+               "worth": 100.0 + t, "rivals": {"Casa Y": 20.0}} for t in range(1, 9)]
+    m.orders = [{"turn": 5, "action": "HIRE 4", "applied": True}]
+    s = m.lesson_support({"when": "IDLE_HANDS", "do": "HIRE"})
+    assert s.startswith("UNTESTED") and "2 time" in s
+    assert m.lesson_support({"text": "x"}).startswith("UNTESTED")
+    assert HouseMemory._contradicted({"did": 3, "did_up": 1, "other": 2, "other_up": 2})
+    assert not HouseMemory._contradicted({"did": 2, "did_up": 0, "other": 2, "other_up": 2})
+    # my cut on turn 4, the rival's on turn 5: one cut, followed once
+    for x in m.rows:
+        x["price"] = 20.0 if x["turn"] < 4 else 17.0
+        x["rivals"] = {"Casa Y": 20.0 if x["turn"] < 5 else 17.0}
+    assert m.followed() == {"cut": (1, 1)}
+    rows = ["  move                             made   sold  takings  cash change  unsold at end  hands",
+            "  PRICE clothing -10%                 6      8      185          -23              0      6",
+            "    ...and rivals cut 10% too         6      8      185          -23              0      6"]
+    out = c.seen_before(rows, m.followed())
+    assert out[0].endswith("rivals did so before") and out[2].endswith("1 of your 1 cuts") and out[1] == rows[1]

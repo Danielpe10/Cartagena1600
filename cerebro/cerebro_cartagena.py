@@ -985,6 +985,21 @@ _FIELDS = ("PLAN", "AVOID", "ACTION", "EXPECT", "MOOD", "VOICE")
 MAX_ORDERS_PER_DECISION = 3     # must equal agent_actions.MAX_ORDERS
 
 
+def seen_before(rows: List[str], followed: dict) -> List[str]:
+    """Adds to the options table, on the two 'rivals answer in kind' rows, how often a rival has in fact done so."""
+    if not rows or not followed:
+        return rows
+    out = []
+    for l in rows:
+        if l.lstrip().startswith("move ") and "hands" in l:
+            l += "  rivals did so before"
+        for mark, key in (("...and rivals cut", "cut"), ("...and rivals raise", "rise")):
+            if mark in l and followed.get(key) and "not possible" not in l:
+                l += "  {:>2} of your {} {}".format(followed[key][0], followed[key][1], "cuts" if key == "cut" else "rises")
+        out.append(l)
+    return out
+
+
 def _max_orders() -> int:
     """The cap in force (agent_actions.max_orders reads the same setting)."""
     try:
@@ -1499,7 +1514,7 @@ class Cerebro:
                         h = self.order_help(sp["name"])
                         sp["_orders_help"], schema = h["open"]["help"], h["schema"]
                         sp["_messages_help"] = (h.get("messages") or {}).get("help") or []
-                        sp["_options"] = h.get("options") or []
+                        sp["_options"] = self._seen_before(sp["name"], h.get("options") or [])
                     except Exception as e:
                         self.stats["last_error"] = "order_help: {}".format(e)[:300]
             fmt = "json" if typed and all(sp.get("_orders_help") for sp in batch) else "text"
@@ -1725,6 +1740,12 @@ class Cerebro:
             sp["_has_rival"] = bool(rivals)
             sp["_gremio_news"] = gremio_news(tl, name, good) + petition_news(tl, name) + inbox_news(tl, name)
             self._succession(tl, name, sp, m)
+
+    def _seen_before(self, name: str, rows: List[str]) -> List[str]:
+        try:
+            return seen_before(rows, self.mem[name].followed()) if name in self.mem else rows
+        except Exception:
+            return rows
 
     def _succession(self, tl: dict, name: str, sp: dict, m: HouseMemory) -> None:
         """A new head takes the seat: his own temperament, a blank creed, his father's lessons as inherited."""

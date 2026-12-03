@@ -287,6 +287,38 @@ def _npc_buildings(agent: Any) -> List[Any]:
             if not getattr(b, "is_player_owned", False)]
 
 
+def buildings_table(agent: Any, blds: List[Any]) -> List[dict]:
+    """One row per building, from the books: hands, room, what it made, what its hands can make,
+    what each piece takes, the input on hand (the store plus what the house's own building upstream
+    made this turn) and how many pieces that is enough for."""
+    from resources import RECIPES
+    made_here = {}
+    for b in blds:
+        for g, n in (getattr(b, "production_this_turn", None) or {}).items():
+            made_here[g] = made_here.get(g, 0.0) + float(n or 0.0)
+    out = []
+    for b in blds:
+        kind, good = str(getattr(b, "building_type", "")), _output_good(b)
+        if kind not in _OUTPUT_ATTR:
+            continue
+        rec = RECIPES.get(good) or {}
+        inp = _input_good(b)
+        per = float((rec.get("inputs") or {}).get(inp, 0.0) or 0.0) if inp else 0.0
+        hands = int(b.workers)
+        try:
+            eff = float(b.capital_efficiency()) * float(config.NPC_PRODUCTIVITY_MULT)
+        except Exception:
+            eff = 1.0
+        each = float(rec.get("output_qty", 1) or 1) * eff                    # pieces one batch gives
+        can = int((hands // max(1, int(rec.get("workers", 1) or 1))) * each) if rec else None
+        on_hand = (float(agent.inventory.get(inp, 0.0) or 0.0) + (made_here.get(inp, 0.0) if kind != "farm" else 0.0)) if per else None
+        out.append({"where": kind, "hands": hands, "room": int(getattr(b, "_capacity_top", 0) or 0), "makes": good,
+                    "made": float((getattr(b, "production_this_turn", None) or {}).get(good, 0.0) or 0.0) if good else None,
+                    "can_make": can, "takes": "{:.3g} {}".format(per / each, inp) if per and each > 0 else "",
+                    "on_hand": on_hand, "enough_for": int(int(on_hand / per) * each) if per else None})
+    return out
+
+
 def _price_bounds(good: str) -> Tuple[float, float]:
     base = BASE_PRICES[good]
     ceil_mult = getattr(config, "PRICE_CEIL_" + good.upper(), config.PRICE_CEIL_MULT)
@@ -999,10 +1031,20 @@ def orders_open(sim: Any, name: str, good_aliases: Optional[Dict[str, str]] = No
     if main:
         add("DUMP", '{{"verb":"DUMP","good":"{}"}}'.format(main), "asks {:.0%} of the market price to clear stock (any good you sell)".format(config.AGENT_ACTION_DUMP_DISCOUNT))
     if blds:
-        room = ", ".join("{} {} of {}".format(str(getattr(b, "building_type", "")), int(b.workers), int(getattr(b, "_capacity_top", 0) or 0)) for b in blds)
-        w = out["where"][-1] if out["where"] else "workshop"
-        add("HIRE", '{{"verb":"HIRE","n":4,"where":"{}"}}'.format(w), "hands now: {}; at most {} per order".format(room, config.AGENT_ACTION_MAX_HEADCOUNT_STEP))
-        add("FIRE", '{{"verb":"FIRE","n":2,"where":"{}"}}'.format(w))
+        rows = buildings_table(agent, blds)
+        out["buildings"] = rows
+        H.append("  Your buildings this turn (the books). 'input on hand' = in store + what your own building made of it this turn.")
+        H.append("  Where 'enough for' is under 'hands can make', the hands will stand idle for want of input:")
+        H.append("    building   hands  room  makes         made  hands can make  each takes        input on hand  enough for")
+        for r in rows:
+            n = lambda v: "-" if v is None else "{:.0f}".format(v)
+            H.append("    {:<9} {:>6} {:>5}  {:<12} {:>5}  {:>14}  {:<16} {:>14}  {:>10}".format(
+                r["where"], r["hands"], r["room"], r["makes"] or "-", n(r["made"]), n(r["can_make"]), r["takes"] or "-", n(r["on_hand"]), n(r["enough_for"])))
+        for r in rows:
+            add("HIRE", '{{"verb":"HIRE","n":4,"where":"{}"}}'.format(r["where"]),
+                "{} of {} hands; at most {} per order".format(r["hands"], r["room"], config.AGENT_ACTION_MAX_HEADCOUNT_STEP))
+        idle = max(rows, key=lambda r: (r["can_make"] or 0) - (r["enough_for"] if r["enough_for"] is not None else (r["can_make"] or 0)))
+        add("FIRE", '{{"verb":"FIRE","n":2,"where":"{}"}}'.format(idle["where"]), "any of your buildings")
     for g in inputs:
         add("STOCK", '{{"verb":"STOCK","good":"{}","level":40,"max_price":9}}'.format(g),
             "level ALWAYS kept in store (not a purchase); now {:.0f}; \"auto\":true = house rule".format(

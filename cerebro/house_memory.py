@@ -298,13 +298,44 @@ class HouseMemory:
                 other += 1; other_up += up
         return {"did": did, "did_up": did_up, "other": other, "other_up": other_up}
 
+    LESSON_MIN_TRIES = 3      # times a move must have been tried in a situation before the books can judge it
+
+    @staticmethod
+    def _contradicted(res: Optional[dict]) -> bool:
+        """Tried at least three times, worth rose a third of the time or less, and doing otherwise did better."""
+        return bool(res and res["did"] >= HouseMemory.LESSON_MIN_TRIES and res["did_up"] * 3 <= res["did"]
+                    and res["other"] >= 1 and res["other_up"] / res["other"] > res["did_up"] / res["did"])
+
+    def followed(self) -> dict:
+        """How often any rival answered this house's own price moves in kind: {"cut": (times followed, cuts), "rise": (...)}."""
+        if not self.rows or not self.rows[-1].get("rivals"):
+            return {}
+        my = [(x["turn"], x["price"]) for x in self.rows if x["price"] > 0]
+        moves = [(t2, (p2 - p1) / p1) for (t1, p1), (t2, p2) in zip(my, my[1:]) if p1 > 0 and abs(p2 - p1) / p1 >= self.MOVE]
+        series = [dict(self._rival_series(n)) for n in self.rows[-1]["rivals"]]
+
+        def any_moved(t0, sign):
+            for by_turn in series:
+                base = by_turn.get(t0 - 1, by_turn.get(t0))
+                later = [by_turn[t] for t in range(t0, t0 + self.ANSWER_WITHIN + 1) if t in by_turn]
+                if base and later and any(sign * (p - base) / base >= self.MOVE for p in later):
+                    return True
+            return False
+        out = {}
+        for key, sign in (("cut", -1), ("rise", +1)):
+            ts = [t for t, d in moves if d * sign > 0]
+            if ts:
+                out[key] = (sum(any_moved(t, sign) for t in ts), len(ts))
+        return out
+
     def lesson_support(self, l: dict) -> str:
         t = self.test_lesson(l.get("when", ""), l.get("do", "")) if l.get("when") else None
         if t is None:
-            return "not checked against the books: it carries no test"
-        if t["did"] + t["other"] == 0:
-            return "the books: that situation has not yet been seen with {} turns after it".format(self.LESSON_HORIZON)
-        return "the books: in that situation, worth grew more than your usual over the next {} turns after {} of {} times you did this, and after {} of {} times you did otherwise".format(
+            return "UNTESTED: it carries no test the books can check"
+        if t["did"] < self.LESSON_MIN_TRIES:
+            return "UNTESTED: you have done this in that situation {} time(s); the books judge after {}. Doing otherwise, worth grew more than your usual {} of {} times".format(
+                t["did"], self.LESSON_MIN_TRIES, t["other_up"], t["other"])
+        return ("CONTRADICTED by the books: " if self._contradicted(t) else "") + "the books: in that situation, worth grew more than your usual over the next {} turns after {} of {} times you did this, and after {} of {} times you did otherwise".format(
             self.LESSON_HORIZON, t["did_up"], t["did"], t["other_up"], t["other"])
 
     def add_lesson(self, turn: int, text: str) -> bool:
@@ -319,8 +350,7 @@ class HouseMemory:
             res = self.test_lesson(when, do)
             # The books contradict it outright: tried at least three times, worth rose a third of the
             # time or less, and doing otherwise did better. It is not filed.
-            if res and res["did"] >= 3 and res["did_up"] * 3 <= res["did"] and \
-                    res["other"] >= 1 and res["other_up"] / res["other"] > res["did_up"] / res["did"]:
+            if self._contradicted(res):
                 self.lessons_refused.append({"turn": turn, "text": t, "when": when, "do": do, "books": res})
                 del self.lessons_refused[:-6]
                 return False
