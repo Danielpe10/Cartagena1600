@@ -312,6 +312,14 @@ RUIN_OF = {
                         "saladero", "tinas", "secadero", "matadero", "fundicion"],
     "ruina_bohio": ["bohio", "bohio_largo", "choza", "choza_larga", "choza_monte", "rancho", "pesquera"],
     "ruina_bodega": ["taberna", "bodega_grande", "aduana", "aduana_real", "mercado"],
+    # ruinas-3 (approved 2026-12-03)
+    "ruina_madera": ["bodega", "granero", "aserradero", "astillero", "tinglado"],
+    "ruina_iglesia": ["iglesia_santo_domingo", "iglesia_san_francisco", "iglesia_trinidad", "convento",
+                      "convento_huerta", "hospital_lazaro"],
+    "ruina_portales": ["palacio_gobernador", "casa_gobierno", "cabildo", "cabildo_mayor", "portales_a", "portales_b"],
+    # ruinas-4 (ordered 2026-12-03; until approved these two have no ruin)
+    "ruina_tahona": ["molino"],
+    "ruina_trapiche": ["trapiche"],
 }
 
 # Built after 1586: not shown in Act I until their year (from memory; the historian checks).

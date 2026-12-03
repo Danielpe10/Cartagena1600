@@ -820,3 +820,9 @@ sides still reading as a road, no visible quay edge, one prop five times.
   ruinas-3: timber frame, mill, church shell, arcaded civic shell.
 - Out of place: the mill came with a **water wheel**; Cartagena had no streams for one (its mills were worked by
   animals or by hand). Daniel to judge; the shell can serve without the wheel only by a redraw.
+
+### 2026-12-03 — `ruinas-2` and `ruinas-3` approved; `ruinas-4` ordered
+- Daniel approved both. `ashes.RUIN_OF` now maps timber buildings, churches and convents, and the arcaded civic
+  buildings to their ruins.
+- `ruinas-4` (150 credits): a mule mill (`ruina_tahona`) to replace the water-wheel mill, a burnt trapiche,
+  scaffolding (`andamio`) for the "en obra" stage of any house, a materials pile (`materiales_obra`) for works sites.
