@@ -1163,3 +1163,20 @@ def test_no_more_hands_where_those_already_there_stood_idle_these_last_turns():
         for row in me["buildings"]:
             row["production_this_turn"] = {"clothing": 99}
     assert agent_actions.apply_orders(sim, "Casa Aguirre", [{"verb": "HIRE", "n": 4, "where": "workshop"}], sim.turn)[0]["applied"]
+
+
+def test_the_journal_is_set_aside_when_it_grows_too_large(tmp_path):
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "cerebro"))
+    import cerebro_cartagena as c
+    j = tmp_path / "cerebro_journal.txt"
+    j.write_text("x" * 10, encoding="utf-8")
+    assert c.rotate_journal(str(j), max_mb=1) is None and j.exists()          # small: left alone
+    made = []
+    for i in range(4):
+        j.write_text("run {}".format(i) * 100, encoding="utf-8")
+        new = c.rotate_journal(str(j), max_mb=0.0001, keep=2)
+        assert new and not j.exists()
+        os.replace(new, new.replace(".txt", "_{}.txt".format(i)))             # same second: keep the names apart
+        made.append(i)
+    kept = sorted(p.name for p in tmp_path.iterdir())
+    assert len(kept) == 2 and "run 3" in (tmp_path / kept[-1]).read_text(encoding="utf-8")

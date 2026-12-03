@@ -155,7 +155,7 @@ Only two stages need a model: deciding, and reflecting. Everything around them i
 | Run-to-run noise larger than the effects we test | We cannot yet tell good changes from bad |
 | About 1 USD per agent-trio per 30 turns; ~5,000 tokens per call | Cost limits how many runs and how many agents |
 | Late, low guilds: cartels form after the price war, not instead of it | Agents do not see what the war is costing them until too late |
-| Overbuilding and input starvation recur | The options table (A2) now shows each move's consequences; its effect on behaviour is not recorded in this document |
+| Over-hiring recurs: in 14 of 16 house-runs the repeated move was HIRE, into buildings with no input | Showing it (options table, buildings table) did not stop it. A gate now refuses the hire (session 28); not yet run live |
 | Lessons are checked only by a blunt test (worth three turns on); the Governor's are not checked | A wrong lesson can still steer an agent |
 | Memory is lost when the server restarts; module-level state | Blocks a long-running, multiplayer world |
 | Agents keep a record of each other (A1) but it holds only offers, deals, guilds, petitions and kin. They cannot yet spy, sell information or lie (B10); no run shows whether they use the record to refuse a known cheat | Trust, grudges and scandal need more than deals |
@@ -360,3 +360,23 @@ Decisions (Daniel): a year is **4 turns**; heads **may die**; **marriage as prop
 ### 2026-12-02 (night) — politics P4 (contraband, denunciation) and P5 (residencia integrity count): built and committed
 
 - `SMUGGLE`, `DENOUNCE`, the Governor's `INQUIRE`; officers catch landings less often for the Governor's favourites; a false denunciation costs the accuser. The residencia gains an integrity count (gifts and favours to givers). Tests in `tests/test_contraband_residencia.py`; 114 pass (one failure, `test_cast_house_is_asked_on_a_cadence...`, comes from fb85cb3 and is not ours). Details: `docs/POLITICS_DESIGN.md` §11.
+
+### 2026-12-02 (session 28) — one order against three, the buildings table, the hire gate, skill of the hands
+
+All live sheets: seeds 1700 and 7, two runs each, 30 turns, temperature 0.3, cast Aguirre, Algodón, Governor. Sheets in `scriptoutputs/eval_20261202_*.md`.
+
+| Sheet | Hands half idle, turns (Aguirre / Algodón) | Same move repeated, decisions | Final clothing price | Gremio formed | Cost USD |
+|---|---|---|---|---|---|
+| 18:05 three orders, intel on | 8.2 / 21.0 | 7.8 / 8.8 | 17.6 / 16.5 | 1 of 4 | 1.71 |
+| 19:27 one order | 12.2 / 17.0 | 6.0 / 7.0 | 16.7 / 17.3 | 0 of 4 | 1.58 |
+| 20:18 buildings table, untested lessons, followed column | 10.0 / 19.2 | 8.8 / 9.0 | 14.0 / 13.2 | 1 of 4 | 1.83 |
+| 21:10 hire gate (store only) | 11.8 / 16.0 | 11.0 / 9.8 | 18.9 / 18.7 | 0 of 4 | 1.78 |
+
+- **One order per decision: rejected.** No less repetition, more unsold stock (a house cannot cut and restock in one decision), and no letters at all. `CEREBRO_MAX_ORDERS` and `agent_eval.py --max-orders` stay for measuring.
+- **The repeated move is HIRE** (14 of 16 house-runs). The offered hire order named whichever building sorted last by name (the workshop); Algodón starved its workshop with 1 hand on the farm. Fixed: the briefing carries a table per building (hands, room, made, hands can make, each takes, input on hand, enough for) and a hire line per building. Algodón now staffs its mill.
+- **Lessons** tried under three times in their situation are shown as `UNTESTED`; those the books contradict as `CONTRADICTED`. The options table's "rivals cut too" row counts how often a rival followed ("6 of your 8 cuts").
+- **Hire gate.** A HIRE is refused where the input on hand does not feed the hands already there (`AGENT_HIRE_MIN_INPUT_COVER`). Run live it almost never fired: houses stock first, so the store looks full on the turn they hire. It now also reads three turns of books: hands that made under 80% of what they could get no company (`AGENT_HIRE_MIN_USE`, `AGENT_HIRE_USE_TURNS`). **Not yet run live** (the xAI weekly limit was reached).
+- **Intel:** no house spied, made a claim or sold a report in 12 live runs.
+- **Skill of the hands** (Daniel: "CK3 meets Virtonomics"; quality of goods 1-5 to follow). Built behind `SKILLS_ENABLED = False`: one skill 1-5 per building, start 2, a new hand comes in at 1.5, output +10% and wage +6% per level, learning per turn farm 0.03 / mill 0.05 / workshop 0.04. `tools/skill_effect.py` measures the city with it off and on (rules only, four seeds, 40 turns): workshop output -1.7%, farm +4.5%, skill ends 2.2 / 2.6 / 2.5, wage bill +3.8%, money -2.9% (more imports), contentment +4 points, no failed house. With a new hand at 1.0 rule houses never gained skill and workshop output fell 7%.
+- **Still to do on skills:** a skill column in the buildings table; quality 1-5 on goods that buyers pay for; a named maestro per building, tied to the families. Switching skills on is Daniel's decision.
+- **Housekeeping:** the brain's journal is set aside at 40 MB (three kept), so it no longer grows without limit.

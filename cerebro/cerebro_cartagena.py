@@ -57,6 +57,31 @@ from house_memory import HouseMemory, OfficeMemory
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 JOURNAL_FILE = os.path.join(ROOT, "logs", "cerebro_journal.txt")
+JOURNAL_MAX_MB = 40          # past this the journal is set aside as cerebro_journal_<stamp>.txt and a new one begun
+JOURNAL_KEEP = 3             # set-aside journals kept; older ones are overwritten by name (the oldest kept is reused)
+
+
+def rotate_journal(path: str = None, max_mb: float = None, keep: int = None) -> Optional[str]:
+    """Set the journal aside when it is too large. Returns the new name, or None. Never deletes a file:
+    when more than `keep` are set aside, the oldest is overwritten by the newest (os.replace)."""
+    path = path or JOURNAL_FILE
+    max_mb = JOURNAL_MAX_MB if max_mb is None else max_mb
+    keep = JOURNAL_KEEP if keep is None else keep
+    try:
+        if not os.path.exists(path) or os.path.getsize(path) < max_mb * 1024 * 1024:
+            return None
+        stem, ext = os.path.splitext(path)
+        folder, base = os.path.dirname(path), os.path.basename(stem) + "_"
+        old = sorted(f for f in os.listdir(folder) if f.startswith(base) and f.endswith(ext))
+        new = "{}_{}{}".format(stem, time.strftime("%Y%m%d_%H%M%S"), ext)
+        if len(old) >= keep and keep > 0:
+            os.replace(path, os.path.join(folder, old[0]))            # the newest takes the oldest one's place...
+            os.replace(os.path.join(folder, old[0]), new)             # ...and its proper name
+        else:
+            os.replace(path, new)
+        return new
+    except OSError:
+        return None
 
 
 # =============================================================================
@@ -1921,6 +1946,7 @@ class Cerebro:
     def _journal(self, turn: int, new: List[dict], prompt: str, raw: str) -> None:
         try:
             os.makedirs(os.path.dirname(JOURNAL_FILE), exist_ok=True)
+            rotate_journal()
             ts = time.strftime("%Y-%m-%d %H:%M:%S")
             with open(JOURNAL_FILE, "a", encoding="utf-8") as f:
                 f.write("\n[{}] TURN {} | provider={} model={}\n".format(ts, turn, self.provider, self.model or "(auto)"))
