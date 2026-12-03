@@ -4,30 +4,31 @@
   "turns": 40,
   "figures": {
     "1700": {
-      "money_stock": 78752.97,
-      "houses_gold": 71721.0,
-      "treasury": 3433.42,
-      "household_gold": 3110.82,
+      "money_stock": 81976.49,
+      "houses_gold": 76517.66,
+      "treasury": 815.06,
+      "household_gold": 3293.86,
       "failed_houses": 0,
-      "workers": 378,
-      "happiness": 0.751,
-      "mean_price": 26.8988,
-      "largest_unexplained_money_move": 0.1
+      "workers": 408,
+      "happiness": 0.73,
+      "mean_price": 26.3702,
+      "largest_unexplained_money_move": 0.19
     },
     "42": {
-      "money_stock": 77515.12,
-      "houses_gold": 71778.75,
-      "treasury": 2503.11,
-      "household_gold": 2456.39,
+      "money_stock": 79845.94,
+      "houses_gold": 76265.88,
+      "treasury": 668.06,
+      "household_gold": 2479.53,
       "failed_houses": 0,
-      "workers": 318,
-      "happiness": 0.629,
-      "mean_price": 26.8688,
-      "largest_unexplained_money_move": 0.01
+      "workers": 356,
+      "happiness": 0.815,
+      "mean_price": 26.3226,
+      "largest_unexplained_money_move": 0.02
     }
   },
   "history": [
     "First golden run: main at b5785ef plus step 1 (shipment counter reset per engine, active_routes sorted); neither changes a figure.",
-    "construction goods step 1: piedra, cal, teja exist (prices, chains, era 1600, town backstops); no producer or buyer yet. Figures move because the market and the town carry three more goods (mean price falls: the new goods are cheap)"
+    "construction goods step 1: piedra, cal, teja exist (prices, chains, era 1600, town backstops); no producer or buyer yet. Figures move because the market and the town carry three more goods (mean price falls: the new goods are cheap)",
+    "construction goods: piedra, cal, teja (stone, lime, tile) chains and Governor housing consumers. The whole roster now spawns (DEFAULT_COMPANIES 49 -> 57): the Cantera, Calera and Tejar, and the timber and brick houses that were cut off by the old 49. Their starting capital raises the money stock; the royal depot buys their output from the treasury (treasury falls), most of which the town's backstop cap then discards"
   ]
 }

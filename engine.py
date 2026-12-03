@@ -72,6 +72,7 @@ from resources import (
     INDIGO_CHAIN, QUINA_CHAIN, GOLD_CHAIN,
     IRON_CHAIN,
     TIMBER_CHAIN, BRICK_CHAIN,
+    STONE_CHAIN, TILE_CHAIN,
     building_inputs,
 )
 from events      import draw_event, aggregate_mods, apply_penalties, tick_durations, handle_import_arrival
@@ -166,6 +167,11 @@ _FRONTIER_ROSTER = [
     # ── Masonry chain (Phase 1 — construction materials) ──────────────────
     ("Arcillares del Pueblo",  "Pequeño Agricultor", "primary",   BRICK_CHAIN),   # clay harvesting
     ("Horno de Ladrillo",      "Efficient Producer", "processor", BRICK_CHAIN),   # clay → fired_brick
+    # ── Stone and lime chain (coral stone; the quarry also sells building stone)
+    ("Cantera de Tierrabomba", "Pequeño Agricultor", "primary",   STONE_CHAIN),   # coral stone quarry
+    ("Calera de la Bahía",     "Efficient Producer", "processor", STONE_CHAIN),   # piedra → cal
+    # ── Tile chain (buys the same clay as the brick kiln; no clay pit of its own)
+    ("Tejar de Turbaco",       "Efficient Producer", "processor", TILE_CHAIN),    # clay → teja
 ]
 
 _DEFAULT_ROSTER = [
@@ -274,6 +280,18 @@ _DEFAULT_ROSTER = [
     # Magdalena floodplain clay → Horno de Ladrillo kiln → fired_brick.
     ("Arcillares del Pueblo",   "Pequeño Agricultor",    "primary",   BRICK_CHAIN),
     ("Horno de Ladrillo",       "Efficient Producer",    "processor", BRICK_CHAIN),
+
+    # ── Round 17: Stone and lime chain (construction materials) ───────────
+    # Coral stone quarried on Tierrabomba → Calera lime kiln → cal.
+    # The quarry also sells piedra itself as building stone (Casas Grandes).
+    ("Cantera de Tierrabomba",  "Pequeño Agricultor",    "primary",   STONE_CHAIN),
+    ("Calera de la Bahía",      "Efficient Producer",    "processor", STONE_CHAIN),
+
+    # ── Round 18: Tile chain (construction materials) ─────────────────────
+    # Clay → Tejar roof tiles. No clay pit of its own: it buys from the
+    # Arcillares del Pueblo (BRICK_CHAIN primary) in competition with the
+    # brick kiln, and from the town's clay backstop.
+    ("Tejar de Turbaco",        "Efficient Producer",    "processor", TILE_CHAIN),
 ]# ---------------------------------------------------------------------------
 # SIM ENGINE
 # ---------------------------------------------------------------------------

@@ -1364,10 +1364,12 @@ CITY_TIER_THRESHOLDS: tuple = (0, 1_500, 4_000, 8_000, 15_000)
 # ---------------------------------------------------------------------------
 
 DEFAULT_TURNS:     int = 50
-DEFAULT_COMPANIES: int = 49   # full 49-entry roster: 11 chains
+DEFAULT_COMPANIES: int = 57   # full 57-entry engine._DEFAULT_ROSTER: 15 chains
                               # (original 7 + indigo + quina + gold + iron/tools,
                               #  plus 2nd-gen producers and integrated casas for the
-                              #  original 4 chains)
+                              #  original 4 chains, plus timber, brick, stone and tile).
+                              # Was 49 while the roster grew to 54, so the herrería
+                              # and the timber and brick houses never spawned.
                               # Use a lower --agents value for a leaner simulation
 DEFAULT_SEED:      int = 1700
 
@@ -1395,7 +1397,7 @@ SCENARIO_CONFIGS: dict = {
         "population":       TOWN_POPULATION,           # 8,000
         "housing_capacity": TOWN_HOUSING_CAPACITY_DEFAULT,  # 9,500
         "treasury_seed":    GOV_TREASURY_SEED,         # 200.0
-        "n_agents":         DEFAULT_COMPANIES,         # 49
+        "n_agents":         DEFAULT_COMPANIES,         # 57
         "n_merchants":      5,      # F1.3 — five Merchant Casas with starting fleets
         "roster":           "default",
         "turns_hint":       DEFAULT_TURNS,
@@ -1404,7 +1406,7 @@ SCENARIO_CONFIGS: dict = {
         "population":       650,    # tiny aldea
         "housing_capacity": 700,    # immediately tight (93% full)
         "treasury_seed":    500.0,
-        "n_agents":         19,
+        "n_agents":         22,     # full _FRONTIER_ROSTER (19 + cantera, calera, tejar)
         "n_merchants":      2,
         "roster":           "frontier",
         "turns_hint":       80,
