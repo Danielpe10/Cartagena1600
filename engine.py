@@ -90,7 +90,7 @@ from buildings.bodega     import Bodega
 from world                import World, CITY_PROFILES, TRADE_ROUTES
 from resources            import TEXTILES_CHAIN, SPIRITS_CHAIN  # kept for backwards-compat
 from fleet                import FleetManager  # F3.1 — fleet registry + F3.2 pirate system
-from player               import PlayerCasa    # Phase B.1 — player economic actor
+from player               import PlayerCasa, _PLAYER_ID_BASE    # Phase B.1 — player economic actor
 
 
 # ---------------------------------------------------------------------------
@@ -685,7 +685,7 @@ class SimEngine:
         same process moves them. Called at the start of every turn and before a house
         is made outside a turn, so no world ever draws from another's counter."""
         _merchant_mod.use_ids(self.shipment_ids)
-        high = max([self._agent_id_high] + [a.id for a in self.agents if a.id < 9000])   # 9000: player.py _PLAYER_ID_BASE
+        high = max([self._agent_id_high] + [a.id for a in self.agents if a.id < _PLAYER_ID_BASE])   # players count from the base up
         self._agent_id_high = high
         Agent._id_counter = high
 

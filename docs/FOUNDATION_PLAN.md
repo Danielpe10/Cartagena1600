@@ -1,6 +1,6 @@
 # Cartagena 1600 — foundation plan: the project as a software factory
 
-**Status:** written 2026-12-03; step 0 merged (pull request 1); step 1 merged (pull request 2), reviewed by QA and corrected on `foundation-step1-fixes`; steps 2-6 not started · **Owner:** Daniel · **Extends:** the "Proposed tidy-up" in `docs/README.md`, from the documents to the whole project.
+**Status:** written 2026-12-03; step 0 merged (pull request 1); step 1 merged (pull request 2), reviewed by QA twice and corrected on `foundation-step1-fixes` (pull request 3); step 4's crew built on `crew` (pull request 4); steps 2, 3, 5 and 6 not started · **Owner:** Daniel · **Extends:** the "Proposed tidy-up" in `docs/README.md`, from the documents to the whole project.
 
 **Aim.** The game logic is about to grow: the Holy Office, Portuguese networks, the Church, bondage and resistance (S2-S5), then quality of goods, maestros and a larger cast. Each of those is a new system. This plan is the groundwork that lets several coding sessions add systems in parallel without breaking each other or the economy, and lets a change be checked before it reaches `main`.
 
@@ -70,7 +70,7 @@ Order matters: each step gives the next one its safety net. Steps 0-2 come befor
 
 Art sheets are large and reviewed by eye, not by the tests. They can keep going to `main` through a pull request that the art session merges itself once the check is green; the point of the gate is that the simulation's tests ran.
 
-### Step 1 — one world state, saved and replayed (built on `foundation-step1`)
+### Step 1 — one world state, saved and replayed (built on `foundation-step1`, corrected on `foundation-step1-fixes`)
 
 **Built 2026-12-03, and corrected the same day after an independent QA review** (`docs/reviews/QA_2026-12-03_steps_0_1.md`, verdict RED on the first version):
 
@@ -98,10 +98,14 @@ Art sheets are large and reviewed by eye, not by the tests. They can keep going 
 | A config value changed in memory (`SKILLS_ENABLED`) was in neither the save nor the code version | Every config constant is stored; load refuses when one differs, naming it |
 | The golden run saw money only: 8 of 22 changed constants caught; its result depended on `CEREBRO_CAST` and on test order; a NaN passed | Scripted run and per-key sizes added; the run sets its own cast and order table; whole numbers exact, non-finite refused. Of the constants it missed that a run can reach, it now catches the six re-tried (happiness, residencia, guild fine, petition and offer lapse, spy cost) and the lapse of agent orders |
 | The module said a missing piece of module state fails the tests; it does not | The claim is removed. A test checks each listed piece is restored; a missing one can only be found by review until step 2 |
-| `load()` left other worlds' orders in the table; header not checked against the body; raw errors on bad files; the tests wrote to `logs/` | Fixed, with tests |
-| False or stale statements in this document | Corrected above |
+| `load()` left other worlds' orders in the table | Partly. Load drops an order only when a loaded building took its id; a test covers that. The orders of another world still alive stay: there is one order table per process until step 2 (`crew/ACKNOWLEDGED.md`, K4) |
+| Header not checked against the body; raw errors on bad files | Fixed after the second review. The body's checksum, and the header's turn, seed and house count, are compared with the world loaded. Every bad file tried (empty, cut, edited, a header that is not an object, a body that is not a saved world) raises `ValueError`; a test holds each |
+| The tests wrote to `logs/` | Fixed for `tests/test_worldstate.py` and `tools/golden.py`. `tests/test_sim.py` still writes `logs/_test_decisions.jsonl` |
+| False or stale statements in this document | Corrected above, and again after the second review |
 
-**Still not caught by the golden run** (the run never reaches the code): houses failing (`RESIDENCIA_MAX_FAILED_HOUSES`), slums, piracy risk, the other scenarios, the player's paths, later eras.
+**The second review** (`docs/reviews/2026-12-03_c16-qa_step1-fixes-recheck.md`, verdict AMBER) found three parts of the fix that no test protected, one test line that did nothing, and the overclaims corrected in the table above. Done since: a test for house IDs when another world is built beside or a world is loaded; a test that load puts the world's counters in use and drops leftover orders; the golden test now sets the cast and an order itself and checks the run ignores both; `agent_actions.options()` puts the real world's counters back in use; the player ID base is imported, not repeated as a number. Each new test fails when its defect is put back.
+
+**Still not caught by the golden run** (the run never reaches the code): houses failing (`RESIDENCIA_MAX_FAILED_HOUSES`), the guild join rule (`GREMIO_RULE_JOIN_MIN`), slums, piracy risk, the other scenarios, the player's paths, later eras.
 
 **Not as first planned:** the body of a save is a Python pickle, not JSON. The engine holds some sixty kinds of object; writing each to JSON by hand is the cross-cutting edit step 2 exists to avoid. So a save is tied to the code version that wrote it (load refuses another unless forced), and it must only be loaded if this project wrote it. Each system gets `to_dict` / `from_dict` as it moves into the registry, and the body becomes JSON when the last one has.
 
@@ -109,7 +113,7 @@ Art sheets are large and reviewed by eye, not by the tests. They can keep going 
 
 - The agent brain's memory is not in the save (`HouseMemory` has `to_dict`; the brain's own state does not), so a live agent run cannot yet be resumed.
 - The whole turn log is in every save: about 95 KB a turn, 41 MB at turn 400.
-- The cast, the order table, the alcabala rates and the ledger in use live in modules and are shared by every world in the process; `worldstate._collect_module_state` lists them. Two worlds with different casts cannot run side by side. Step 2 moves this state into the engine.
+- The cast, the order table, the alcabala rates and the ledger in use live in modules and are shared by every world in the process, as is the player ID counter. `worldstate._collect_module_state` saves the order table, the cast, the player ID counter and the alcabala rates; the ledger, the shipment counter and the house-ID counter belong to the engine, which puts them in use each turn. Two worlds with different casts cannot run side by side. Step 2 moves this state into the engine.
 
 The first plan, for reference:
 
@@ -118,7 +122,7 @@ The first plan, for reference:
 - **A golden run.** The rule-driven city on two seeds for 40 turns, with a short list of figures (money stock, failed houses, employment, contentment, treasury) kept in a file. A test compares within a tolerance. It costs no tokens and takes seconds, so it runs in the gate.
 - A change that moves the figures on purpose updates the file in the same pull request, with a line saying why. That line is the record of every balance change.
 
-This closes A6 and is the base for replay and for a world that survives a restart.
+This closes the world half of A6: a rule-driven world survives a restart. The agent half stays open until the brain's memory is saved. It is the base for replay.
 
 ### Step 2 — a system registry
 
@@ -156,6 +160,8 @@ In `.claude/agents/`, in the repository, so every session has the same crew:
 | **Simulation reviewer** | Reads a pull request's diff against a checklist: money through the ledger, constants in `config.py`, random draws through the engine's seeded generator, a test for each new gate, no new edit to `run_turn`, the document's status updated | Reports, never fixes; the same rule as `studio/crew/qc.md` |
 | **Evaluator** | Runs the golden city and, when asked, a paid score sheet; compares with the last sheet of the same code version | Reports figures, not opinions |
 | **Historian** | Checks a new system's facts and names against the period and the guardrails (F1-F6) | Reports; Daniel decides |
+
+**As built (2026-12-03):** seven roles, not three, in `.claude/agents/c16-*.md`, described in `docs/CREW.md`: QA (Tomas), versions (Vera), money bridge (Bruno), tracer (Walter), librarian (Laura), definitions (Danilo) and security (Sofia). Daniel ruled the same day that these seven are the crew this step needs; there is no separate evaluator or historian. Tomas runs the golden city, and Danilo checks a change against the rulings, the guardrails among them. The paid score sheet stays a job for a session Daniel starts.
 
 And one **definition of done** for a system, kept in `CLAUDE.md`: its module, its tests, the ontology current, its briefing tab inside the budget, the golden run unchanged or updated with a reason, its document's status line, and a score sheet if it changes what agents can do.
 
