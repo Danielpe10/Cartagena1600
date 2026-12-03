@@ -1143,6 +1143,25 @@
         "limit": "",
         "es": "deja estar una demanda"
       },
+      "SMUGGLE": {
+        "args": "<good> <qty>",
+        "standing": "a good brought by sea that you make, use or sell",
+        "limit": "SMUGGLE_MAX_QTY; SMUGGLE_MAX_SHARE of cash; one a turn; officers may catch it",
+        "es": "desembarca géneros sin registro"
+      },
+      "DENOUNCE": {
+        "args": "<house>",
+        "standing": "another live house",
+        "limit": "one open denunciation; a false one is fined",
+        "es": "denuncia a una casa por contrabando"
+      },
+      "INQUIRE": {
+        "who": "governor",
+        "args": "<denounced house>",
+        "standing": "the Governor; the denunciation is before him this turn",
+        "limit": "GOV_ACTS_PER_TURN acts a turn",
+        "es": "manda hacer pesquisa de contrabando"
+      },
       "STAND": {
         "args": "",
         "standing": "any live house",

@@ -356,3 +356,7 @@ Decisions (Daniel): a year is **4 turns**; heads **may die**; **marriage as prop
 
 - `cabildo.py`, `tests/test_cabildo.py`; tasa hook in `market.py`. Eight seats elected every 4 turns (one vote per house); motions TASA / BREAK / NOMINATE, carried by majority, subject to the Governor's VETO; seats lost on bankruptcy, debt seizure, fine or guild expulsion. 104 tests pass. Not committed. Details: `docs/POLITICS_DESIGN.md` §10.
 - Next: P4 contraband and denunciation, P5 residencia integrity count.
+
+### 2026-12-02 (night) — politics P4 (contraband, denunciation) and P5 (residencia integrity count): built and committed
+
+- `SMUGGLE`, `DENOUNCE`, the Governor's `INQUIRE`; officers catch landings less often for the Governor's favourites; a false denunciation costs the accuser. The residencia gains an integrity count (gifts and favours to givers). Tests in `tests/test_contraband_residencia.py`; 114 pass (one failure, `test_cast_house_is_asked_on_a_cadence...`, comes from fb85cb3 and is not ours). Details: `docs/POLITICS_DESIGN.md` §11.

@@ -128,9 +128,9 @@ class CabildoBook:
                 self._ev(turn, "failed", id=m["id"], by=m["by"], text=m["text"], ayes=ayes, nays=nays)
         return carried
 
-    def veto(self, m: dict, turn: int) -> None:
+    def veto(self, m: dict, turn: int, shielded: Optional[List[str]] = None) -> None:
         m["status"] = "vetoed"
-        self._ev(turn, "vetoed", id=m["id"], by=m["by"], text=m["text"])
+        self._ev(turn, "vetoed", id=m["id"], by=m["by"], text=m["text"], shielded=list(shielded or []))
 
     def enacted(self, m: dict, turn: int, note: str) -> None:
         m["status"] = "enacted"
@@ -156,6 +156,8 @@ class CabildoBook:
                 self.unseat(e["house"], turn, "embargado por deudas")
             elif e.get("kind") == "fined":
                 self.unseat(e["borrower"], turn, "multado por el Gobernador")
+            elif e.get("kind") in ("convicted", "caught"):
+                self.unseat(e["house"], turn, "contrabando")
         for e in (tl.get("gremios") or {}).get("events") or []:
             if e.get("kind") == "expelled":
                 self.unseat(e.get("by"), turn, "expulsado del gremio")

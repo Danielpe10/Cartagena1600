@@ -21,6 +21,13 @@ TEMPERS = ["a soldier: the walls and the garrison before all else", "a man of th
            "a friend of the merchants: trade first, and his own interest close behind"]
 
 
+DEFAULTS = {"RESIDENCIA_MAX_GIFTS": 300.0, "RESIDENCIA_MAX_FAVOURS": 2}
+
+
+def _cfg(key: str):
+    return getattr(config, key, DEFAULTS[key])
+
+
 class Residencia:
     def __init__(self, seed: int = 0) -> None:
         self.rng = random.Random(900_001 * (int(seed or 0) + 1) + 5)
@@ -31,6 +38,8 @@ class Residencia:
         self.last: Optional[dict] = None   # the last verdict
         self.events: List[dict] = []
         self.failed_at_start: Optional[int] = None
+        self.gifts: Dict[str, float] = {}  # gifts the Governor received this term, by giver
+        self.favours: List[str] = []       # what he did this term for a house that had given to him
         self.pop_at_start: Optional[int] = None
 
     def _new(self) -> dict:
@@ -49,7 +58,8 @@ class Residencia:
         out = {"garrison_paid": sum(x["garrison"] for x in r) / n, "guard": sum(x["guard"] for x in r) / n,
                "contentment": sum(x["happy"] for x in r) / n, "growth": r[-1]["pop"] - (self.pop_at_start or r[0]["pop"]),
                "failed": r[-1]["bankrupt"] - (self.failed_at_start or 0), "treasury": r[-1]["treasury"],
-               "turns_of_spending": (r[-1]["treasury"] / spend) if spend > 0 else 0.0}
+               "turns_of_spending": (r[-1]["treasury"] / spend) if spend > 0 else 0.0,
+               "gifts": round(sum(self.gifts.values()), 2), "favours": len(self.favours)}
         out["counts"] = {
             "garrison": out["garrison_paid"] >= config.RESIDENCIA_MIN_GARRISON_PAID,
             "guard": out["guard"] >= config.RESIDENCIA_MIN_GUARD,
@@ -57,10 +67,32 @@ class Residencia:
             "growth": out["growth"] >= 0,
             "houses": out["failed"] <= config.RESIDENCIA_MAX_FAILED_HOUSES,
             "treasury": config.RESIDENCIA_MIN_TURNS_IN_HAND <= out["turns_of_spending"] <= config.RESIDENCIA_MAX_TURNS_IN_HAND,
+            "integrity": out["gifts"] <= _cfg("RESIDENCIA_MAX_GIFTS") and out["favours"] <= _cfg("RESIDENCIA_MAX_FAVOURS"),
         }
         return out
 
+    def _court(self, tl: dict) -> None:
+        """Gifts to the Governor and what he then did for the givers (politics, petitions, Cabildo events)."""
+        gave = lambda h: self.gifts.get(h, 0.0) > 0
+        for e in (tl.get("politics") or {}).get("events") or []:
+            k = e.get("kind")
+            if k == "gift" and e.get("to") == "El Gobernador":
+                self.gifts[e["frm"]] = self.gifts.get(e["frm"], 0.0) + float(e["amount"])
+            elif k == "granted" and gave(e["house"]):
+                self.favours.append("licencia a {}".format(e["house"]))
+            elif k == "case_dismissed" and gave(e["against"]):
+                self.favours.append("demanda contra {} dejada estar".format(e["against"]))
+            elif k == "false_accusation" and gave(e["against"]):
+                pass
+        for e in (tl.get("petitions") or {}).get("events") or []:
+            if str(e.get("kind", "")).startswith("granted") and gave(e.get("house", "")):
+                self.favours.append("petición de {}".format(e["house"]))
+        for e in (tl.get("cabildo") or {}).get("events") or []:
+            if e.get("kind") == "vetoed" and e.get("shielded") and any(gave(h) for h in e["shielded"]):
+                self.favours.append("veto en favor de {}".format(", ".join(h for h in e["shielded"] if gave(h))))
+
     def absorb(self, tl: dict) -> None:
+        self._court(tl)
         gov, town, turn = tl.get("governor") or {}, tl.get("town") or {}, int(tl.get("turn", 0))
         sit = float(gov.get("situado_received", 0.0) or 0.0)
         bankrupt = sum(1 for a in tl.get("agents") or [] if a.get("bankrupt"))
@@ -82,7 +114,8 @@ class Residencia:
         self.last = {"turn": turn, "term": self.term, "governor": old["name"], "removed": removed, "failed": failed,
                      "standing": {k: (round(v, 3) if isinstance(v, float) else v) for k, v in s.items() if k != "counts"}}
         es = {"garrison": "la guarnición mal pagada", "guard": "la plaza mal guardada", "contentment": "el descontento de la ciudad",
-              "growth": "la ciudad menguada", "houses": "las casas quebradas", "treasury": "el tesoro mal llevado"}
+              "growth": "la ciudad menguada", "houses": "las casas quebradas", "treasury": "el tesoro mal llevado",
+              "integrity": "los regalos recibidos y los favores hechos a quienes se los daban"}
         if removed:
             self.governor = self._new()
             self.events.append({"turn": turn, "kind": "removed", "text": "Residencia: el gobernador {} es depuesto por {}. Llega {} a tomar la plaza".format(
@@ -93,6 +126,7 @@ class Residencia:
         self.term += 1
         self.started, self.rows = turn, []
         self.pop_at_start = self.failed_at_start = None
+        self.gifts, self.favours = {}, []
 
     def snapshot(self, turn: int) -> dict:
         ev, self.events = self.events, []
@@ -117,7 +151,9 @@ def lines(res: dict) -> List[str]:
               "  the city's people since the term began: {:+d} (must not fall) -- {}".format(int(s["growth"]), mark("growth")),
               "  houses failed this term: {} (at most {}) -- {}".format(s["failed"], config.RESIDENCIA_MAX_FAILED_HOUSES, mark("houses")),
               "  treasury: {:.1f} turns of your spending in hand (between {:g} and {:g}: neither empty nor idle) -- {}".format(
-                  s["turns_of_spending"], config.RESIDENCIA_MIN_TURNS_IN_HAND, config.RESIDENCIA_MAX_TURNS_IN_HAND, mark("treasury"))]
+                  s["turns_of_spending"], config.RESIDENCIA_MIN_TURNS_IN_HAND, config.RESIDENCIA_MAX_TURNS_IN_HAND, mark("treasury")),
+              "  integrity: gifts received this term {:.0f} (at most {:g}); favours done for givers {} (at most {:g}) -- {}".format(
+                  s.get("gifts", 0), _cfg("RESIDENCIA_MAX_GIFTS"), s.get("favours", 0), _cfg("RESIDENCIA_MAX_FAVOURS"), mark("integrity"))]
     last = res.get("last")
     if last:
         L.append("  Last residencia (turn {}): {} was {}{}.".format(

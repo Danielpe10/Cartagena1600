@@ -1,6 +1,6 @@
 # Politics, favour and debt — design
 
-**Status:** P1 (debt book), P2 (favour and the Governor's powers) and P3 (Cabildo) **built** 2026-12-02 (night), uncommitted; P4–P5 proposed. See §9 and §10. **Part of:** Line B, pieces B4 (Cabildo), B6 (favour, gifts, contraband), and the debt layer of B2 in `docs/AGENTS_AND_WORLD.md`. **Builds on:** the Governor as an agent, petitions, the residencia, the pair ledger, letters, intel (`docs/INTEL_AND_LIES.md`).
+**Status:** P1–P5 **built and committed** 2026-12-02 (night): debt book, favour and the Governor's powers, Cabildo, contraband and denunciation, the residencia's integrity count. See §9–§11. Jail is for later. **Part of:** Line B, pieces B4 (Cabildo), B6 (favour, gifts, contraband), and the debt layer of B2 in `docs/AGENTS_AND_WORLD.md`. **Builds on:** the Governor as an agent, petitions, the residencia, the pair ledger, letters, intel (`docs/INTEL_AND_LIES.md`).
 
 ## 1. Aim
 
@@ -172,3 +172,22 @@ A creditor `DEMAND`s a debt that is due. The Governor hears it (limited attentio
 **Seen in rule runs** (seeds 1700 and 42, 40 turns): elections every year, seats lost and won, tasas moved by rule councillors and voted down; money conserved (unexplained at most 0.10).
 
 **Known weakness.** With little record between houses, voters fall back on the richest candidate, so the richest house is always alcalde. Agent houses (gifts, deals, kin) are what should change that; measure it in a live run.
+
+## 11. Built: P4 contraband and denunciation, P5 the integrity count (2026-12-02, night)
+
+**Verbs.** Houses: `SMUGGLE <good> <qty>`, `DENOUNCE <house>`. Governor: `INQUIRE <denounced house>` (and `DISMISS` for a denunciation).
+
+**Contraband**
+- **Smuggling.** A house lands a good that comes by sea and that it makes, uses or sells, at the foreign price (FOB) with no customs; legally it would pay FOB × 2.2 × (1 + tariff). Limits: at most 40 pieces and half the house's cash, once a turn. The money leaves the city as a named flow (`EXTERIOR:contrabando`).
+- **Officers.** They catch a landing with probability 0.15 / (1 + favour/50), so the Governor's favourites are caught less. If caught, the goods are taken for the Crown and the house is fined what they cost. Rolls use their own die from the seed, never the simulation's random stream.
+- **Secrecy.** Only the smuggler sees its landings (in its briefing). The chronicle tells only catches, convictions and denunciations.
+
+**Denunciation**
+- A denunciation goes on the Governor's docket like a debt case (2 a turn, most generous first).
+- `INQUIRE` checks the real record for the last 8 turns. If it finds landings, what remains of those goods is taken and the house is fined their cost. If it finds nothing, the accuser pays 60.
+- A rule Governor dismisses a denunciation when the accused has given him 10 or more than the accuser, and inquires otherwise.
+- A convicted or caught councillor loses the seat.
+
+**P5 integrity count.** The residencia has a seventh count: the Governor fails it if gifts received in the term exceed 300 or he did more than 2 favours for givers. A favour is a petition granted, a licence granted, a debt or denunciation against a giver dismissed, or a veto shielding a giver. Two failed counts still remove him. Rule-only runs have no gifts, so their residencias are unchanged (seeds 1700, 7 and 42, 60 turns). A test shows a rule Governor who takes three gifts of 150 and grants the petitions failing the count.
+
+**Briefing budget.** It was kept under 5,800 tokens by shortening the new menu lines and the Cabildo tab (the other thread's building table had used most of the room).

@@ -35,6 +35,14 @@ DEFAULTS = {
     "GOV_RULE_FAVOUR_GRANT": 25.0,      # a rule Governor grants a heard petition at or above this favour
     "GOV_RULE_SHELVE_MARGIN": 10.0,     # ... and lets a debt lie when the debtor stands this much better
     "GOV_RULE_FAVOUR_LICENCE": 60.0,    # ... and grants a trade licence to a house this favoured
+    "SMUGGLE_PRICE_MULT": 1.0,          # contraband costs FOB x this (a legal import: FOB x IMPORT_MARKUP_FACTOR x (1 + tariff))
+    "SMUGGLE_MAX_QTY": 40,
+    "SMUGGLE_MAX_SHARE": 0.5,           # of the smuggler's cash
+    "SMUGGLE_DETECT": 0.15,             # chance the Crown's officers catch a landing
+    "SMUGGLE_SHIELD": 50.0,             # favour that halves that chance (the officers look away)
+    "SMUGGLE_FINE_MULT": 1.0,           # fine on discovery: this x what the goods cost
+    "SMUGGLE_MEMORY": 8,                # turns an inquiry can reach back
+    "DENOUNCE_FALSE_FINE": 60.0,        # paid by an accuser whose denunciation the inquiry does not bear out
     "DEMAND_GRACE": 1,                  # turns past due before a rule-driven creditor demands
     "DEMAND_RETRY": 4,                  # turns after a dismissal before the same demand may be filed again
     "RULE_LEND_RATE_MIN": 0.02,         # a rule-driven house lends at no less than this
@@ -56,6 +64,7 @@ class PoliticsBook:
         self.grants: List[dict] = []                # licences granted and revoked
         self.impounded: Dict[str, Dict[str, float]] = {}   # goods the Crown holds, by house taken from
         self.acts: Dict[int, int] = {}              # Governor's acts by turn (rate gate)
+        self.contraband: List[dict] = []            # landings off the books; known only to the smuggler until found
         self.events: List[dict] = []                # since the last snapshot
 
     # ---- ids and events
@@ -145,11 +154,23 @@ class PoliticsBook:
         return self.regard(house, GOVERNOR, turn)
 
     # ---- cases
-    def file_case(self, turn: int, by: str, against: str, amount: float) -> dict:
-        c = {"id": self._id(), "by": by, "against": against, "amount": round(amount, 2), "filed": turn, "status": "open"}
+    def file_case(self, turn: int, by: str, against: str, amount: float, kind: str = "debt") -> dict:
+        c = {"id": self._id(), "by": by, "against": against, "amount": round(amount, 2), "filed": turn, "status": "open", "kind": kind}
         self.cases[c["id"]] = c
-        self._ev(turn, "demanded", id=c["id"], by=by, against=against, amount=c["amount"])
+        self._ev(turn, "demanded" if kind == "debt" else "denounced", id=c["id"], by=by, against=against, amount=c["amount"])
         return c
+
+    # ---- contraband
+    def land(self, turn: int, house: str, good: str, qty: float, cost: float) -> dict:
+        r = {"id": self._id(), "turn": turn, "house": house, "good": good, "qty": round(qty, 3), "cost": round(cost, 2), "status": "hidden"}
+        self.contraband.append(r)
+        self.contraband = self.contraband[-300:]
+        self._ev(turn, "smuggled", house=house, good=good, qty=r["qty"], cost=r["cost"], private=True)
+        return r
+
+    def hidden(self, house: str, turn: int) -> List[dict]:
+        reach = int(_cfg("SMUGGLE_MEMORY"))
+        return [r for r in self.contraband if r["house"] == house and r["status"] == "hidden" and turn - r["turn"] <= reach]
 
     def open_cases(self) -> List[dict]:
         return [c for c in self.cases.values() if c["status"] == "open"]
@@ -160,8 +181,8 @@ class PoliticsBook:
 
     def docket(self, turn: int, petitions_open: Optional[dict] = None) -> List[dict]:
         """Everything waiting before the Governor, those who stand best with him first, then the oldest."""
-        items = [{"kind": "case", "id": c["id"], "house": c["by"], "against": c["against"], "amount": c["amount"],
-                  "filed": c["filed"]} for c in self.open_cases()]
+        items = [{"kind": "case", "case_kind": c.get("kind", "debt"), "id": c["id"], "house": c["by"], "against": c["against"],
+                  "amount": c["amount"], "filed": c["filed"]} for c in self.open_cases()]
         items += [{"kind": "petition", "house": h, "text": p.get("text", ""), "filed": p.get("turn", 0)}
                   for h, p in (petitions_open or {}).items()]
         for it in items:
@@ -204,7 +225,15 @@ class PoliticsBook:
                 "gifts": [dict(g) for g in self.gifts if turn - g["turn"] < 12],
                 "grants": [dict(g) for g in self.grants if turn - g["turn"] < 12],
                 "impounded": {h: dict(v) for h, v in self.impounded.items()},
+                "_mine": self._mine(turn),
                 "events": ev}
+
+    def _mine(self, turn: int) -> Dict[str, List[dict]]:
+        out: Dict[str, List[dict]] = {}
+        for r in self.contraband:
+            if turn - r["turn"] < 12:
+                out.setdefault(r["house"], []).append(dict(r))
+        return out
 
 
 # ---------------------------------------------------------------------------
@@ -232,9 +261,13 @@ def lines_for(pol: dict, name: str, turn: int) -> List[str]:
     dock = pol.get("docket") or []
     for i, it in enumerate(dock):
         if it["kind"] == "case" and name in (it["house"], it["against"]):
-            L.append("  Your case: {} demands {:.0f} of {} (filed turn {}); {} before the Governor this turn.".format(
-                it["house"], it["amount"], it["against"], it["filed"],
-                "it is" if i < int(pol.get("hear", 2)) else "it waits ({} ahead of it)".format(i)))
+            what = ("{} demands {:.0f} of {}".format(it["house"], it["amount"], it["against"]) if it.get("case_kind", "debt") == "debt"
+                    else "{} has denounced {} for contraband".format(it["house"], it["against"]))
+            L.append("  Case: {} (filed turn {}); {} before the Governor this turn.".format(
+                what, it["filed"], "it is" if i < int(pol.get("hear", 2)) else "it waits ({} ahead of it)".format(i)))
+    for r in (pol.get("_mine") or {}).get(name, []):
+        L.append("  You landed {:.0f} {} off the books on turn {} (cost {:.0f}); {}.".format(
+            r["qty"], r["good"], r["turn"], r["cost"], "not discovered" if r["status"] == "hidden" else "FOUND by the Crown"))
     gave = [g for g in pol.get("gifts") or [] if g["from"] == name]
     got = [g for g in pol.get("gifts") or [] if g["to"] == name]
     if gave:
@@ -257,7 +290,10 @@ def governor_lines(pol: dict, turn: int) -> List[str]:
     dock = pol.get("docket") or []
     L = ["Before you this turn (you take up {} a turn; the rest wait):".format(hear)]
     for it in dock[:hear]:
-        if it["kind"] == "case":
+        if it["kind"] == "case" and it.get("case_kind", "debt") == "denounce":
+            L.append("  Case #{}: {} denounces {} for contraband (filed turn {}). INQUIRE {{\"house\":\"{}\"}} sends your officers: if they find it, the goods are taken and a fine laid; if not, the accuser pays. DISMISS {{\"house\":\"{}\"}} lets it lie.".format(
+                it["id"], it["house"], it["against"], it["filed"], it["against"], it["house"]))
+        elif it["kind"] == "case":
             L.append("  Case #{}: {} demands {:.0f} owed by {}, overdue (filed turn {}). SEIZE {{\"house\":\"{}\",\"amount\":<pesos>}} pays the creditor; DISMISS {{\"house\":\"{}\"}} lets it lie.".format(
                 it["id"], it["house"], it["amount"], it["against"], it["filed"], it["against"], it["house"]))
         else:
@@ -295,6 +331,10 @@ def relation_counts(e: dict) -> Optional[Tuple[str, str, str, str]]:
         return e["lender"], e["borrower"], "forgave", "perdonó {:.0f}".format(e["amount"])
     if k == "demanded":
         return e["by"], e["against"], "demanded", "reclamó {:.0f} ante el Gobernador".format(e["amount"])
+    if k == "denounced":
+        return e["by"], e["against"], "denounced", "lo denunció por contrabando"
+    if k == "false_accusation":
+        return e["by"], e["against"], "accused_falsely", "lo denunció en falso"
     return None
 
 
@@ -311,6 +351,14 @@ def chronicle_lines(events: Optional[List[dict]]) -> List[str]:
             out.append("{} reclama ante el Gobernador los {:.0f} pesos que le debe {}.".format(e["by"], e["amount"], e["against"]))
         elif k == "case_dismissed":
             out.append("El Gobernador deja estar la demanda de {} contra {}.".format(e["by"], e["against"]))
+        elif k == "denounced":
+            out.append("{} denuncia a {} ante el Gobernador por contrabando.".format(e["by"], e["against"]))
+        elif k == "caught":
+            out.append("Los oficiales reales sorprenden un desembarco de contrabando de {}: {:.0f} de {} decomisados.".format(e["house"], e["qty"], e["good"]))
+        elif k == "convicted":
+            out.append("La pesquisa del Gobernador halla contrabando en los almacenes de {}{}.".format(e["house"], " (denunciado por {})".format(e["by"]) if e.get("by") else ""))
+        elif k == "false_accusation":
+            out.append("La pesquisa no halla nada contra {}; {} paga la multa por denuncia falsa.".format(e["against"], e["by"]))
         elif k == "seized" and e.get("to") == CROWN:
             what = ", ".join("{:.0f} de {}".format(q, g) for g, q in (e.get("goods") or {}).items())
             out.append("Por orden del Gobernador se embarga a {}{}{}.".format(

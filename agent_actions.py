@@ -121,6 +121,12 @@ VERBS: Dict[str, dict] = {
                 "limit": "", "es": "perdona multas y devuelve lo embargado"},
     "DISMISS": {"who": "governor", "args": "<house that demanded>", "standing": "the Governor; its case is before him this turn",
                 "limit": "", "es": "deja estar una demanda"},
+    "SMUGGLE": {"args": "<good> <qty>", "standing": "a good brought by sea that you make, use or sell",
+                "limit": "SMUGGLE_MAX_QTY; SMUGGLE_MAX_SHARE of cash; one a turn; officers may catch it", "es": "desembarca géneros sin registro"},
+    "DENOUNCE": {"args": "<house>", "standing": "another live house", "limit": "one open denunciation; a false one is fined",
+                 "es": "denuncia a una casa por contrabando"},
+    "INQUIRE": {"who": "governor", "args": "<denounced house>", "standing": "the Governor; the denunciation is before him this turn",
+                "limit": "GOV_ACTS_PER_TURN acts a turn", "es": "manda hacer pesquisa de contrabando"},
     "STAND":   {"args": "", "standing": "any live house", "limit": "once per election", "es": "se presenta a la elección del Cabildo"},
     "VOTE":    {"args": "<candidate>", "standing": "the candidate stands for the next election", "limit": "one vote per house",
                 "es": "vota en la elección del Cabildo"},
@@ -136,8 +142,8 @@ VERBS: Dict[str, dict] = {
                 "es": "veta un acuerdo del Cabildo"},
 }
 CABILDO_VERBS = ("STAND", "VOTE", "TASA", "BREAK", "NOMINATE", "AYE", "NAY")
-HOUSE_POLITICS = ("GIFT", "REPAY", "DEMAND", "FORGIVE")
-GOV_POLITICS = ("GRANT", "REVOKE", "SEIZE", "FINE", "PARDON", "DISMISS")
+HOUSE_POLITICS = ("GIFT", "REPAY", "DEMAND", "FORGIVE", "DENOUNCE")
+GOV_POLITICS = ("GRANT", "REVOKE", "SEIZE", "FINE", "PARDON", "DISMISS", "INQUIRE")
 _CAB_TEXT = {"TASA": "tasa de {good} a {amount:g} la pieza", "BREAK": "romper el gremio de {good}",
              "NOMINATE": "proponer a {house} para licencia de comercio"}
 MESSAGE_VERBS = ("OFFER", "ACCEPT", "REJECT", "SAY", "SPY")
@@ -231,6 +237,12 @@ def parse_action(text: str, good_aliases: Optional[Dict[str, str]] = None) -> Op
         return {"verb": "OFFER", "to": parts[0], "terms": terms, "words": "|".join(parts[2:]).strip()} if terms else None
     if verb == "STAND":
         return {"verb": "STAND"}
+    if verb == "SMUGGLE":
+        qm = re.search(r"(\d+(?:\.\d+)?)\s*$", rest)
+        good = _resolve_good(rest[:qm.start()].strip(), good_aliases or {}) if qm else None
+        return {"verb": "SMUGGLE", "good": good, "n": int(float(qm.group(1)))} if good else None
+    if verb in ("DENOUNCE", "INQUIRE"):
+        return {"verb": verb, "house": rest.strip(" .\"'")} if rest.strip() else None
     if verb in ("VOTE", "NOMINATE"):
         return {"verb": verb, "house": rest.strip(" .\"'")} if rest.strip() else None
     if verb in ("AYE", "NAY", "VETO"):
@@ -526,6 +538,9 @@ def _execute(sim: Any, agent: Any, name: str, act: dict, turn: int,
 
     if act["verb"] == "PETITION":
         return _petition(sim, name, act, turn, label)
+
+    if act["verb"] == "SMUGGLE":
+        return _smuggle(sim, agent, name, act, turn, label)
 
     if act["verb"] in HOUSE_POLITICS:
         return _house_politics(sim, agent, name, act, turn)
@@ -902,6 +917,10 @@ def order_text(act: dict) -> str:
         return "{} {} {}".format(v, act["house"], act["licence"])
     if v == "STAND":
         return "STAND"
+    if v == "SMUGGLE":
+        return "SMUGGLE {} {}".format(act["good"], act["n"])
+    if v in ("DENOUNCE", "INQUIRE"):
+        return "{} {}".format(v, act["house"])
     if v in ("VOTE", "NOMINATE"):
         return "{} {}".format(v, act["house"])
     if v in ("AYE", "NAY", "VETO"):
@@ -1112,6 +1131,12 @@ def order_from_json(o: Any, good_aliases: Optional[Dict[str, str]] = None) -> Tu
         return dict({"verb": "OFFER", "to": to, "terms": terms, "words": str(o.get("words") or "")}, **({"claims": claims} if claims else {})), ""
     if verb == "STAND":
         return {"verb": "STAND"}, ""
+    if verb == "SMUGGLE":
+        err = need(good, "good") or need(num("n") is not None and num("n") >= 1, "n")
+        return (None, err) if err else ({"verb": "SMUGGLE", "good": good, "n": int(num("n"))}, "")
+    if verb in ("DENOUNCE", "INQUIRE"):
+        err = need(str(o.get("house") or "").strip(), "house")
+        return (None, err) if err else ({"verb": verb, "house": str(o["house"]).strip()}, "")
     if verb in ("VOTE", "NOMINATE"):
         err = need(str(o.get("house") or "").strip(), "house")
         return (None, err) if err else ({"verb": verb, "house": str(o["house"]).strip()}, "")
@@ -1422,10 +1447,8 @@ def messages_open(sim: Any, name: str) -> dict:
     if getattr(sim, "politics", None) is not None:
         import politics as _p
         out["loans"] = True
-        H.append('  {{"kind":"OFFER","to":"<house>","terms":{{"verb":"LOAN","amount":<pesos>,"rate":<% a turn>,"turns":<n>}}}}   lends, if accepted;'.format())
-        H.append("      BORROW asks to borrow on those terms. At most {:.0%} of the lender's cash, {:g}% a turn, {} turns. Repaid from the".format(
-            _p._cfg("LOAN_MAX_SHARE"), _p._cfg("LOAN_MAX_RATE") * 100, _p._cfg("LOAN_MAX_TURNS")))
-        H.append("      borrower's cash when due; overdue, the lender may DEMAND it before the Governor.")
+        H.append('  {{"kind":"OFFER","to":"<house>","terms":{{"verb":"LOAN","amount":<pesos>,"rate":<%>,"turns":<n>}}}}  (BORROW asks); <={:.0%} of lender cash, <={:g}%/turn; repaid when due'.format(
+            _p._cfg("LOAN_MAX_SHARE"), _p._cfg("LOAN_MAX_RATE") * 100))
     H.append('  {"kind":"SAY","to":"<name>","words":"..."}   words only; to any of the above or the Governor')
     for m in book.offers_to(name):
         out["refs"].append(m["id"])
@@ -2112,6 +2135,16 @@ def _house_politics(sim: Any, agent: Any, name: str, act: dict, turn: int) -> Tu
         if not _DRY:
             book.file_case(turn, name, other, amount)
         return True, "reclama ante el Gobernador los {:.0f} que le debe {}".format(amount, other)
+    if v == "DENOUNCE":
+        if other == GOVERNOR:
+            act["_gate"] = "standing"
+            return False, "no se denuncia al Gobernador ante sí mismo"
+        if any(c["by"] == name and c.get("kind") == "denounce" for c in book.open_cases()):
+            act["_gate"] = "rate"
+            return False, "ya tiene una denuncia abierta"
+        if not _DRY:
+            book.file_case(turn, name, other, 0.0, kind="denounce")
+        return True, "denuncia a {} ante el Gobernador por contrabando".format(other)
     # FORGIVE
     loans = book.owed_to(name, other)
     if not loans:
@@ -2167,6 +2200,25 @@ def _gov_politics(sim: Any, act: dict, turn: int) -> Tuple[bool, str]:
             book.close_case(book.cases[case["id"]], turn, "dismissed")
             book.act(turn)
         return True, "deja estar la demanda de {} contra {}".format(house, case["against"])
+    if v == "INQUIRE":
+        case = next((c for c in heard if c["kind"] == "case" and c.get("case_kind") == "denounce" and c["against"] == house), None)
+        if case is None:
+            act["_gate"] = "standing"
+            return False, "no hay denuncia contra {} ante usted esta vuelta".format(house)
+        if _DRY:
+            return True, "mandaría hacer pesquisa en los almacenes de {}".format(house)
+        found = book.hidden(house, turn)
+        book.act(turn)
+        if found:
+            _convict(sim, agent, found, turn, by=case["house"])
+            book.close_case(book.cases[case["id"]], turn, "proven")
+            return True, "la pesquisa halla contrabando en {}: {} desembarcos".format(house, len(found))
+        accuser = _find_agent(sim, case["house"])
+        if accuser is not None:
+            _crown_fine(sim, accuser, _p._cfg("DENOUNCE_FALSE_FINE"), turn)
+        book._ev(turn, "false_accusation", by=case["house"], against=house)
+        book.close_case(book.cases[case["id"]], turn, "unfounded")
+        return True, "la pesquisa no halla nada en {}; {} paga la denuncia falsa".format(house, case["house"])
     if v == "PARDON":
         crown = book.owed_by(house, _p.CROWN)
         held = book.impounded.get(house)
@@ -2191,16 +2243,12 @@ def _gov_politics(sim: Any, act: dict, turn: int) -> Tuple[bool, str]:
             return False, "una multa es de a lo más {:g} pesos".format(_p._cfg("GOV_FINE_MAX"))
         paid = round(min(amount, max(0.0, float(agent.gold))), 2)
         if not _DRY:
-            agent.gold -= paid
-            sim.governor.treasury += paid
-            loan = book.lend(turn, _p.CROWN, house, amount, 0.0, turn, "fine")
-            book.pay(loan, paid, turn, how="fine")
-            agent._active_loans = book.view(house)
+            _crown_fine(sim, agent, amount, turn)
             book.act(turn)
         return True, "multa a {} con {:.0f} pesos ({:.0f} pagados{})".format(
             house, amount, paid, "" if paid >= amount else "; debe el resto a la Real Hacienda")
     # SEIZE: for a creditor whose case is before him, or for the Crown
-    case = next((c for c in heard if c["kind"] == "case" and c["against"] == house), None)
+    case = next((c for c in heard if c["kind"] == "case" and c.get("case_kind", "debt") == "debt" and c["against"] == house), None)
     if case is not None:
         creditor = _find_agent(sim, case["house"])
         loans = [l for l in book.owed_to(case["house"], house)]
@@ -2283,6 +2331,12 @@ def rule_governor(sim: Any, turn: int) -> int:
                 ask.update(line=p["subject"], amount=p["want"])
             ok, _m = _apply_act(sim, GOVERNOR, order_text(ask), ask, turn)
             n += 1 if ok else 0
+        elif it.get("case_kind") == "denounce":
+            if book.favour(it["against"], turn) - it["favour"] > _p._cfg("GOV_RULE_SHELVE_MARGIN"):
+                ok, _m = apply(sim, GOVERNOR, "DISMISS {}".format(it["house"]), turn)
+            else:
+                ok, _m = apply(sim, GOVERNOR, "INQUIRE {}".format(it["against"]), turn)
+            n += 1 if ok else 0
         else:
             debtor_f = book.favour(it["against"], turn)
             if debtor_f - it["favour"] > _p._cfg("GOV_RULE_SHELVE_MARGIN"):
@@ -2321,7 +2375,7 @@ def _house_open(sim: Any, name: str, agent: Any, out: dict, add) -> None:
     top = max(0.0, float(agent.gold)) * _p._cfg("GIFT_MAX_SHARE")
     if top >= 1 and book.gifts_this_turn(name, turn) < _p._cfg("GIFTS_PER_TURN"):
         add("GIFT", '{"verb":"GIFT","house":"El Gobernador","amount":30}',
-            "pesos to the Governor or a house, at most {:.0f}; only you and the receiver know".format(top))
+            "to the Governor or a house, at most {:.0f}; private".format(top))
     for c in creditors:
         owed = sum(l["balance"] for l in book.owed_by(name, c))
         add("REPAY", '{{"verb":"REPAY","house":"{}","amount":{:.0f}}}'.format(c, owed), "you owe {:.0f}".format(owed))
@@ -2329,6 +2383,13 @@ def _house_open(sim: Any, name: str, agent: Any, out: dict, add) -> None:
         add("DEMAND", '{{"verb":"DEMAND","house":"{}"}}'.format(d), "overdue: the Governor may seize to pay you, or let it lie")
     for d in debtors:
         add("FORGIVE", '{{"verb":"FORGIVE","house":"{}"}}'.format(d), "writes off what it owes you")
+    sea = sorted(g for g in out["goods"] if g in config.FOB_PRICES)
+    if sea and float(agent.gold) * _p._cfg("SMUGGLE_MAX_SHARE") >= config.FOB_PRICES[sea[0]] * _p._cfg("SMUGGLE_PRICE_MULT") * 5 \
+            and not any(r["house"] == name and r["turn"] == turn for r in book.contraband):
+        add("SMUGGLE", '{{"verb":"SMUGGLE","good":"{}","n":20}}'.format(sea[0]),
+            "off the books, foreign price; {:.0%} caught: goods lost, fine".format(_p._cfg("SMUGGLE_DETECT")))
+    if not any(c["by"] == name and c.get("kind") == "denounce" for c in book.open_cases()):
+        add("DENOUNCE", '{"verb":"DENOUNCE","house":"<house>"}', "for contraband; if false you pay {:g}".format(_p._cfg("DENOUNCE_FALSE_FINE")))
 
 
 def _gov_open(sim: Any, out: dict, add) -> None:
@@ -2345,7 +2406,11 @@ def _gov_open(sim: Any, out: dict, add) -> None:
     givers = {g["from"] for g in book.gifts if g["to"] == GOVERNOR and turn - g["turn"] < 12}
     names = set(out["houses"]) | givers | set(book.impounded) | {l["borrower"] for l in book.open_loans() if l["lender"] == _p.CROWN}
     for it in heard:
-        if it["kind"] == "case":
+        if it["kind"] == "case" and it.get("case_kind") == "denounce":
+            names |= {it["house"], it["against"]}
+            add("INQUIRE", '{{"verb":"INQUIRE","house":"{}"}}'.format(it["against"]), "case #{}: officers search {}'s stores".format(it["id"], it["against"]))
+            add("DISMISS", '{{"verb":"DISMISS","house":"{}"}}'.format(it["house"]), "lets the denunciation by {} lie".format(it["house"]))
+        elif it["kind"] == "case":
             names |= {it["house"], it["against"]}
             add("SEIZE", '{{"verb":"SEIZE","house":"{}","amount":{:.0f}}}'.format(it["against"], it["amount"]),
                 "case #{}: pays {} from {}'s cash, then its goods".format(it["id"], it["house"], it["against"]))
@@ -2450,7 +2515,7 @@ def _veto(sim: Any, act: dict, turn: int) -> Tuple[bool, str]:
         act["_gate"] = "standing"
         return False, "el Cabildo no ha aprobado una moción #{} pendiente".format(act["n"])
     if not _DRY:
-        book.veto(m, turn)
+        book.veto(m, turn, shielded=_hurt_by(sim, m))
     return True, "veta el acuerdo del Cabildo: {}".format(m["text"])
 
 
@@ -2579,16 +2644,20 @@ def _rule_veto(sim: Any, m: dict, turn: int) -> bool:
     pol = getattr(sim, "politics", None)
     if pol is None:
         return False
-    fav = lambda h: pol.favour(h, turn) >= _p._cfg("GOV_RULE_FAVOUR_GRANT")
+    return any(pol.favour(h, turn) >= _p._cfg("GOV_RULE_FAVOUR_GRANT") for h in _hurt_by(sim, m))
+
+
+def _hurt_by(sim: Any, m: dict) -> List[str]:
+    """Houses a motion would hurt: makers under a tasa, members of a broken guild, rivals of a nominated house."""
     args = m["args"]
     if m["kind"] == "TASA":
-        return any(fav(x.name) for x in _makers(sim, args["good"]))
+        return sorted(x.name for x in _makers(sim, args["good"]))
     if m["kind"] == "BREAK":
         g = getattr(sim, "gremios", None)
-        return g is not None and args["good"] in g.gremios and any(fav(h) for h in g.gremios[args["good"]].members)
+        return sorted(g.gremios[args["good"]].members) if g is not None and args["good"] in g.gremios else []
     h = _find_agent(sim, args["house"])
     mine, _b = _main_good(h) if h is not None else (None, None)
-    return bool(mine) and any(fav(x.name) for x in _makers(sim, mine) if x.name != args["house"])
+    return sorted(x.name for x in _makers(sim, mine) if x.name != args["house"]) if mine else []
 
 
 def _cabildo_open(sim: Any, name: str, agent: Any, out: dict, add) -> None:
@@ -2597,7 +2666,7 @@ def _cabildo_open(sim: Any, name: str, agent: Any, out: dict, add) -> None:
         return
     turn = getattr(sim, "turn", 0)
     if name not in book.candidates:
-        add("STAND", '{"verb":"STAND"}', "stand for the Cabildo; election turn {}".format(book.next_election(turn)))
+        add("STAND", '{"verb":"STAND"}', "for the Cabildo")
     others = [c for c in book.candidates if c != book.ballots.get(name)]
     if others:
         out["houses"] = sorted(set(out["houses"]) | set(book.candidates))
@@ -2620,3 +2689,85 @@ def _cabildo_open(sim: Any, name: str, agent: Any, out: dict, add) -> None:
         out["goods"] = sorted(set(out["goods"]) | set(gg))
         add("BREAK", '{{"verb":"BREAK","good":"{}"}}'.format(gg[0]), "moves to break a guild: " + ", ".join(gg))
     add("NOMINATE", '{"verb":"NOMINATE","house":"<house>"}', "moves that a house be given a trade licence")
+
+
+# ---------------------------------------------------------------------------
+# Contraband and denunciation (politics.py; docs/POLITICS_DESIGN.md, P4)
+# ---------------------------------------------------------------------------
+
+def _crown_fine(sim: Any, agent: Any, amount: float, turn: int) -> float:
+    """A fine to the treasury from cash; what the cash cannot pay is owed to the Crown. Returns what was paid."""
+    import politics as _p
+    book = sim.politics
+    paid = round(min(amount, max(0.0, float(agent.gold))), 2)
+    agent.gold -= paid
+    sim.governor.treasury += paid
+    loan = book.lend(turn, _p.CROWN, agent.name, amount, 0.0, turn, "fine")
+    book.pay(loan, paid, turn, how="fine")
+    agent._active_loans = book.view(agent.name)
+    return paid
+
+
+def _roll(sim: Any, *parts: Any) -> float:
+    """A die of its own, from the seed and the facts: never the simulation's random stream."""
+    import hashlib
+    h = hashlib.sha256("|".join(str(x) for x in (getattr(sim, "seed", 0),) + parts).encode("utf-8")).hexdigest()
+    return int(h[:12], 16) / float(16 ** 12)
+
+
+def _convict(sim: Any, agent: Any, records: List[dict], turn: int, by: str = "") -> None:
+    """Contraband found: what is left of those goods is taken for the Crown and a fine laid on their cost."""
+    import politics as _p
+    book = sim.politics
+    goods: Dict[str, float] = {}
+    for r in records:
+        have = float(agent.inventory.get(r["good"], 0.0) or 0.0)
+        q = min(have, r["qty"])
+        if q > 0:
+            agent.inventory[r["good"]] = have - q
+            goods[r["good"]] = goods.get(r["good"], 0.0) + q
+        r["status"] = "found"
+    if goods:
+        book.impound(turn, agent.name, goods, 0.0, "contrabando")
+    _crown_fine(sim, agent, round(sum(r["cost"] for r in records) * _p._cfg("SMUGGLE_FINE_MULT"), 2), turn)
+    book._ev(turn, "convicted", house=agent.name, by=by, landings=len(records))
+
+
+def _smuggle(sim: Any, agent: Any, name: str, act: dict, turn: int, label) -> Tuple[bool, str]:
+    import ledger
+    import politics as _p
+    book = _sim_politics(sim)
+    if book is None:
+        act["_gate"] = "legality"
+        return False, "no hay libro de la Corona en esta partida"
+    good, qty = act["good"], int(act["n"])
+    fob = config.FOB_PRICES.get(good)
+    allowed = getattr(sim, "goods_allowed", None)
+    mine = {g for b in _npc_buildings(agent) for g in (_output_good(b), _input_good(b)) if g} | \
+           {g for g, q in (agent.inventory or {}).items() if q}
+    if fob is None or (allowed is not None and good not in allowed) or good not in mine:
+        act["_gate"] = "standing"
+        return False, "{} no llega por mar o no es de su trato".format(label(good))
+    if not 1 <= qty <= int(_p._cfg("SMUGGLE_MAX_QTY")):
+        act["_gate"] = "rate"
+        return False, "de 1 a {} piezas por desembarco".format(_p._cfg("SMUGGLE_MAX_QTY"))
+    if any(r["house"] == name and r["turn"] == turn for r in book.contraband):
+        act["_gate"] = "rate"
+        return False, "ya desembarcó esta vuelta"
+    cost = round(qty * fob * _p._cfg("SMUGGLE_PRICE_MULT"), 2)
+    if cost > max(0.0, float(agent.gold)) * _p._cfg("SMUGGLE_MAX_SHARE"):
+        act["_gate"] = "means"
+        return False, "{:.0f} pesos pasan de {:.0%} de su caja".format(cost, _p._cfg("SMUGGLE_MAX_SHARE"))
+    legal = round(qty * fob * config.IMPORT_MARKUP_FACTOR * (1.0 + sim.directives.trade_policy.import_tariff(good)), 2)
+    if _DRY:
+        return True, "desembarcaría {} {} sin registro por {:.0f} (por la aduana costaría {:.0f})".format(qty, label(good), cost, legal)
+    agent.gold -= cost
+    ledger.outside(ledger.EXTERIOR, -cost, "contrabando")
+    agent.inventory[good] = float(agent.inventory.get(good, 0.0) or 0.0) + qty
+    r = book.land(turn, name, good, qty, cost)
+    chance = _p._cfg("SMUGGLE_DETECT") / (1.0 + book.favour(name, turn) / _p._cfg("SMUGGLE_SHIELD"))
+    if _roll(sim, "smuggle", turn, name, good, r["id"]) < chance:
+        book._ev(turn, "caught", house=name, good=good, qty=qty)
+        _convict(sim, agent, [r], turn)
+        return True, "desembarca {} {} sin registro y los oficiales lo sorprenden: decomiso y multa".format(qty, label(good))
+    return True, "desembarca {} {} sin registro por {:.0f} pesos (por la aduana: {:.0f})".format(qty, label(good), cost, legal)
