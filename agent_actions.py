@@ -306,7 +306,7 @@ def buildings_table(agent: Any, blds: List[Any]) -> List[dict]:
         per = float((rec.get("inputs") or {}).get(inp, 0.0) or 0.0) if inp else 0.0
         hands = int(b.workers)
         try:
-            eff = float(b.capital_efficiency()) * float(config.NPC_PRODUCTIVITY_MULT)
+            eff = float(b.capital_efficiency()) * float(config.NPC_PRODUCTIVITY_MULT) * float(b.skill_mult())
         except Exception:
             eff = 1.0
         each = float(rec.get("output_qty", 1) or 1) * eff                    # pieces one batch gives

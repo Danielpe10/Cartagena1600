@@ -1113,3 +1113,25 @@ def test_no_more_hands_are_hired_where_the_input_does_not_feed_those_already_the
     assert r["applied"]
     al = next(x for x in sim.agents if x.name == "Compañía de Algodón")       # a farm takes no input: never gated
     assert agent_actions.apply_orders(sim, al.name, [{"verb": "HIRE", "n": 2, "where": "farm"}], sim.turn)[0]["applied"]
+
+
+def test_skill_of_the_hands_is_off_by_default_and_when_on_hiring_dilutes_and_work_teaches(monkeypatch):
+    sim = SimEngine(seed=1700, verbose=False)
+    b = next(x for a in sim.agents for x in a.buildings if getattr(x, "building_type", "") == "workshop")
+    assert not config.SKILLS_ENABLED and b.skill_mult() == 1.0 and b.skill_wage_mult() == 1.0
+    b.skill_tick(True)
+    assert b.skill == config.SKILL_START                      # off: nothing moves
+    monkeypatch.setattr(config, "SKILLS_ENABLED", True)
+    b.workers, b._skill_hands, b.skill = 10, 10, 3.0
+    assert abs(b.skill_mult() - 1.10) < 1e-9 and abs(b.skill_wage_mult() - 1.06) < 1e-9 and b.skill_level() == 3
+    b.workers = 20                                            # ten new hands at level 1: the average falls to 2
+    b.skill_tick(False)
+    assert abs(b.skill - 2.0) < 1e-9 and b._skill_hands == 20
+    b.skill_tick(True)                                        # a turn of work
+    assert abs(b.skill - (2.0 + config.SKILL_LEARN["workshop"])) < 1e-9
+    b.workers = 5                                             # dismissing changes nothing
+    b.skill_tick(False)
+    assert abs(b.skill - (2.0 + config.SKILL_LEARN["workshop"])) < 1e-9
+    b.skill = 9.0
+    b.skill_tick(True)
+    assert b.skill == config.SKILL_MAX

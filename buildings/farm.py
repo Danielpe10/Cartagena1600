@@ -290,12 +290,14 @@ class Farm(Building):
             if getattr(self, "is_player_owned", False)
             else config.NPC_PRODUCTIVITY_MULT
         )
+        self.skill_tick(self.workers > 0)
         crop_out = (
             self.land
             * self._yield_per_field
             * labour_eff
             * self._rainfall
             * prod_mult
+            * self.skill_mult()
         )
         crop_out = max(0.0, round(crop_out, 1))
 

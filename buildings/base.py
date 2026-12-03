@@ -93,6 +93,10 @@ class Building:
         # Dynamic worker ceiling (expanded when sold-out streaks occur)
         self._capacity_top: int = max(self.workers, 1)
 
+        # Skill of the hands (1-5, an average for the building) and the head count it was reckoned for
+        self.skill: float = float(config.SKILL_START)
+        self._skill_hands: int = self.workers
+
         # Hire-lock: turns remaining before next workforce change allowed
         self._hire_lock: int = 0
 
@@ -193,7 +197,7 @@ class Building:
         """
         if self.bankrupt or self.workers == 0:
             return ""
-        cost = self.workers * config.WORKER_UPKEEP
+        cost = self.workers * config.WORKER_UPKEEP * self.skill_wage_mult()
         self._deduct(cost, "worker upkeep")
         return f"{self.building_type}: {cost:.1f} PoE upkeep ({self.workers}w)."
 
@@ -264,6 +268,34 @@ class Building:
     # ------------------------------------------------------------------
     # Capital  (equipment efficiency — used by Mill and Workshop)
     # ------------------------------------------------------------------
+
+    # ── skill of the hands ─────────────────────────────────────────────
+    def skill_level(self) -> int:
+        return int(max(config.SKILL_MIN, min(config.SKILL_MAX, round(self.skill))))
+
+    def skill_mult(self) -> float:
+        """Output per hand against a building at SKILL_START (1.0 when skills are off)."""
+        if not config.SKILLS_ENABLED:
+            return 1.0
+        return max(0.1, 1.0 + config.SKILL_OUTPUT_PER_LEVEL * (self.skill - config.SKILL_START))
+
+    def skill_wage_mult(self) -> float:
+        if not config.SKILLS_ENABLED:
+            return 1.0
+        return max(0.5, 1.0 + config.SKILL_WAGE_PER_LEVEL * (self.skill - config.SKILL_START))
+
+    def skill_tick(self, worked: bool) -> None:
+        """Once a turn, at production: hands hired since the last turn come in unskilled and lower the
+        average; a turn of work raises it. Dismissing hands changes nothing."""
+        if not config.SKILLS_ENABLED:
+            return
+        had, now = int(self._skill_hands), int(self.workers)
+        if now > had and now > 0:
+            self.skill = (self.skill * had + config.SKILL_NEW_HAND * (now - had)) / now
+        self._skill_hands = now
+        if worked and now > 0:
+            self.skill += float(config.SKILL_LEARN.get(self.building_type, 0.0))
+        self.skill = max(config.SKILL_MIN, min(config.SKILL_MAX, self.skill))
 
     def capital_efficiency(self) -> float:
         """
@@ -361,6 +393,7 @@ class Building:
             "chain":                self.chain.name if self.chain else None,
             "workers":              self.workers,
             "capacity_top":         self._capacity_top,
+            "skill":                round(self.skill, 2),
             "capital":              round(self.capital, 1),
             "capital_eff":          round(self.capital_efficiency(), 2),
             "construction_cost":    self.construction_cost,

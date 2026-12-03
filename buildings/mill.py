@@ -323,7 +323,8 @@ class Mill(Building):
             if getattr(self, "is_player_owned", False)
             else config.NPC_PRODUCTIVITY_MULT
         )
-        total_eff  = efficiency * tools_eff * prod_mult
+        self.skill_tick(batches > 0)
+        total_eff  = efficiency * tools_eff * prod_mult * self.skill_mult()
 
         inter_made = int(batches * recipe["output_qty"] * total_eff)
         self.inventory[raw]   = max(0.0, rc_have - batches * rc_per)

@@ -1390,6 +1390,16 @@ SCENARIO_CONFIGS["cartagena_1600"] = dict(SCENARIO_CONFIGS["default"], era=1600)
 AGENT_ACTION_TTL:                int   = 3     # turns an agent override stays in force
 AGENT_ACTION_MAX_PRICE_STEP:     float = 0.30  # largest single price move (fraction)
 AGENT_ACTION_MAX_HEADCOUNT_STEP: int   = 10    # most workers hired/fired by one action
+
+# ── Skill of the hands, per building (buildings/base.py). Off until its effect on the whole city is accepted. ──
+SKILLS_ENABLED:          bool  = False
+SKILL_MIN:               float = 1.0
+SKILL_MAX:               float = 5.0
+SKILL_START:             float = 2.0    # every building starts here: at this level output and wages are as before
+SKILL_NEW_HAND:          float = 1.0    # the level of a hand just hired: hiring fast lowers the building's average
+SKILL_OUTPUT_PER_LEVEL:  float = 0.10   # output per hand: +10% per level above SKILL_START, -10% per level below
+SKILL_WAGE_PER_LEVEL:    float = 0.06   # wage per hand: +6% per level above SKILL_START
+SKILL_LEARN: dict = {"farm": 0.03, "mill": 0.05, "workshop": 0.04}   # levels gained in a turn of work (a year is 4 turns)
 AGENT_HIRE_MIN_INPUT_COVER:      float = 1.0   # a HIRE is refused where the input on hand feeds less than this share of what the present hands can make
 AGENT_ACTION_DUMP_DISCOUNT:      float = 0.85  # DUMP asks market price × this
 

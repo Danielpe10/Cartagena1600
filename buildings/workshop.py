@@ -337,7 +337,8 @@ class Workshop(Building):
             if getattr(self, "is_player_owned", False)
             else config.NPC_PRODUCTIVITY_MULT
         )
-        total_eff = efficiency * tools_eff * prod_mult
+        self.skill_tick(batches > 0)
+        total_eff = efficiency * tools_eff * prod_mult * self.skill_mult()
 
         fin_made = int(batches * recipe["output_qty"] * total_eff)
         self.inventory[inter] = max(0.0, inter_have - batches * inter_per)
