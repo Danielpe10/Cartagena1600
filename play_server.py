@@ -3220,7 +3220,6 @@ function updateFacciones(tl) {{
   // Helpers
   function aC(s) {{ return s<25?'#c0392b':(s<50?'#c9922a':'#27ae60'); }}
   function aSt(s) {{ return s<25?'⚠ Crisis':(s<50?'~ Inestable':(s<70?'◆ Moderado':'✓ Estable')); }}
-  function cz(c)  {{ return c>=80?'Estable':(c>=60?'Moderado':(c>=40?'Inquietud':(c>=25?'Resistencia':(c>=10?'Crisis':'Revuelta')))); }}
   function gf(g)  {{ return (Math.round(g)).toLocaleString() + ' PoE'; }}
 
   const GOOD_ES = {{grain:'Grano',fresh_fish:'Pescado fresco',salted_fish:'Pescado salado',bread:'Pan',clothing:'Ropa',flour:'Harina',cured_meat:'Carne curada',sausages:'Embutidos',smoked_fish:'Pescado ahumado',rum:'Ron',chocolate:'Chocolate',cigars:'Cigarros',fine_linen:'Lino fino',wine_cask:'Vino'}};

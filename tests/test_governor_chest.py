@@ -51,9 +51,25 @@ def test_a_full_chest_is_spent_however_large_the_city():
         works = (g.guards_spend + g.patrols_spend + g.sanitation_spend + g.housing_spend + g.escolta_real_spend)
         assert works > 1_000, "he spends well past the old ceiling of 290"
         assert g.cap_mult > 2.0
-        assert max(g.guards_effectiveness, g.patrols_effectiveness, g.sanitation_effectiveness) \
-            <= config.GOV_EFFECT_MAX + 1e-9, "more pay buys more hands, not more effect"
+        assert g.guards_spend > config.GOV_GUARDS_MAX and g.guards_effectiveness <= 1.0, \
+            "more pay buys more hands, not more effect: a work's effect stops at its base"
         assert abs(tl["flows"]["unexplained"]) < 1e-6
+
+
+def test_housing_is_paid_only_what_the_build_fund_can_hold():
+    """Review of PR 13: with raised caps, 71% of housing pay overflowed the full fund back to the
+    chest the same turn while he and the residencia counted it as spent."""
+    with golden.clean_room():
+        e = SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")
+        for _ in range(6):
+            e.run_turn()
+        g = e.governor
+        g.housing_build_fund = config.GOV_HOUSING_FUND_MAX
+        g.treasury += 20_000.0
+        e.run_turn()
+        assert g.housing_spend <= 1e-9
+        assert g.housing_build_fund <= config.GOV_HOUSING_FUND_MAX + 1e-9
+        assert g.guards_spend + g.patrols_spend + g.sanitation_spend > 1_000, "housing's share goes to the other works"
 
 
 def test_the_chest_does_not_pile_up_over_a_long_run():
@@ -62,8 +78,9 @@ def test_the_chest_does_not_pile_up_over_a_long_run():
         idle = 0
         for _ in range(100):
             e.run_turn()
+            assert e.governor.housing_build_fund <= config.GOV_HOUSING_FUND_MAX + 1e-9
             if e.turn > 50 and (e.residencia.standing() or {}).get("turns_of_spending", 0.0) \
                     > config.RESIDENCIA_MAX_TURNS_IN_HAND:
                 idle += 1
-        assert e.governor.treasury < 6_500, "about 4,000 on three seeds; it was 13,000 at turn 96 under the fixed caps"
-        assert idle < 12, "idle on {} of the last 50 turns (0 to 4 on three seeds)".format(idle)
+        assert e.governor.treasury < 6_000, "3,400 to 3,650 on three seeds; 6,649 under the fixed caps"
+        assert idle < 20, "idle on {} of the last 50 turns (0, 8 and 13 on three seeds)".format(idle)

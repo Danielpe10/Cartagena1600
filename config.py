@@ -516,7 +516,6 @@ GOV_TAX_HISTORY_TURNS:    int   = 4
 # The caps on his works rise with the chest (ruled 2026-12-04): what he holds above
 # GOV_RATCHET_NORMAL turns of spending is spent over this many turns.
 GOV_SPEND_DOWN_TURNS:     float = 4.0
-GOV_EFFECT_MAX:           float = 2.0    # a work's effect stops at twice its base, as under the old caps
 
 # ── Mill/Baker buffer constants ──────────────────────────────────────────────
 MILL_DESIRED_INVENTORY_TURNS:  int = 4
@@ -795,7 +794,7 @@ GOV_PAPER_BUNDLE_SATURATION:    int   = 50
 SLUM_THRESHOLD_LOW:    float = 0.10   # >10% overflow → -5% poor satisfaction/turn
 SLUM_THRESHOLD_MED:    float = 0.20   # >20% → disease risk window opens
 SLUM_THRESHOLD_HIGH:   float = 0.30   # >30% → labour pool reduced by SLUM_WORKER_PENALTY
-SLUM_THRESHOLD_CRISIS: float = 0.50   # >50% → Trabajadores faction immediate crisis
+SLUM_THRESHOLD_CRISIS: float = 0.50   # >50% → slum crisis level
 
 SLUM_SATISFACTION_PENALTY: float = 0.05  # happiness debuff per threshold exceeded (poor)
 SLUM_WORKER_PENALTY:       float = 0.10  # fraction of labour pool lost at HIGH threshold
@@ -1080,8 +1079,8 @@ CROWN_ENDOWMENT_SCALES_DOWN: bool = True   # a town smaller than DEMAND_SCALE_PO
 
 # Subsistence income floor for the poor who live on their own account, not on a house's
 # payroll (Victoria 3–style). Most of the town does: this is not unemployment (ruling E10).
-# P1 FIX: Instead of giving pure PoE (which inflates demand without supply), idle
-# workers now produce a small quantity of grain and fresh_fish each turn, which is
+# P1 FIX: Instead of giving pure PoE (which inflates demand without supply), people on
+# their own account produce a small quantity of grain and fresh_fish each turn, which is
 # added directly to Town.endowment.  A small residual PoE floor is retained so
 # the poor stratum maintains some monetary purchasing power for market goods.
 #

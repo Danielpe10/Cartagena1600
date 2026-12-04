@@ -94,6 +94,8 @@ class HouseMemory:
         through an event its books wake it as any change would. After that the briefing has told it
         what is coming, so a fall in sales, output or cash on those turns does not (ruled 2026-12-04).
         Idle hands, piled stock, a rival's move and the cadence wake it as always."""
+        if len(self.rows) < 3:      # too few books to judge a fall by: this one does not count as lived
+            return
         for name, (first, last) in shadows.items():
             seen = self.calendar_seen.get(name, 0)
             self.calendar_seen[name] = seen + 1
@@ -638,7 +640,8 @@ class HouseMemory:
         return {"name": self.name, "rows": self.rows, "orders": self.orders, "plan": self.plan,
                 "plans_made": self.plans_made, "lessons": self.lessons, "creed": self.creed,
                 "expectations": self.expectations, "lessons_refused": self.lessons_refused,
-                "reflections": self.reflections}
+                "reflections": self.reflections, "calendar_seen": self.calendar_seen,
+                "calendar_quiet": self.calendar_quiet}
 
 
 class OfficeMemory(HouseMemory):

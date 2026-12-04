@@ -746,19 +746,8 @@ def build_html(log: list, agents: list, market, town, governor) -> str:
     _emp  = _pool - _avail
     _ur   = _avail / max(1, _pool)
 
-    def _czone(c):
-        """Zone label for calma/stability scale (higher = better)."""
-        if c >= 80: return "Estable"
-        elif c >= 60: return "Moderado"
-        elif c >= 40: return "Inquietud"
-        elif c >= 25: return "Resistencia"
-        elif c >= 10: return "Crisis"
-        return "Revuelta"
-
     def _acolor(s):
         return "var(--red-seal)" if s < 25 else ("var(--gold)" if s < 50 else "var(--green)")
-    def _tcolor(t):
-        return "var(--green)" if t <= 40 else ("var(--gold)" if t <= 60 else ("var(--red)" if t <= 75 else "var(--red-seal)"))
 
     _hack_c = _acolor(_hack_apoyo)
     _ind_c  = _acolor(_ind_apoyo)
@@ -1525,7 +1514,6 @@ body {{
   <div class="section-title">Estado Político de las Facciones — Turno {log[-1]['turn']}</div>
   <p style="font-size:0.78rem;color:var(--ink-light);margin-bottom:1.5rem;font-style:italic">
     Apoyo inferido del desempeño económico de cada facción en relación al total de la economía.
-    Calma/Estabilidad de los Trabajadores: escala 0–100 (100 = plena estabilidad, 0 = revuelta).
   </p>
 
   <div class="three-col" style="margin-bottom:2rem">
@@ -1623,7 +1611,7 @@ body {{
   </div>
 
   <div style="border-top:2px double var(--border);margin-bottom:1.5rem"></div>
-  <div style="font-family:Cinzel,serif;font-size:0.72rem;letter-spacing:0.15em;text-transform:uppercase;color:var(--wood-light);margin-bottom:1rem">Mano de Obra — Calma / Estabilidad</div>
+  <div style="font-family:Cinzel,serif;font-size:0.72rem;letter-spacing:0.15em;text-transform:uppercase;color:var(--wood-light);margin-bottom:1rem">Mano de Obra</div>
 
   <div class="two-col">
 

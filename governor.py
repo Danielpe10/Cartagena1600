@@ -611,6 +611,10 @@ class Governor:
         if self.ratchet_mode in ("investment", "stimulus"):
             housing_cap *= 1.25
         escolta_cap    = config.ESCOLTA_REAL_MAX
+        # The build fund cannot hold more than GOV_HOUSING_FUND_MAX. Paying past that sent the money
+        # straight back to the chest while he and the residencia counted it as spent (review of
+        # PR 13): 71% of housing pay over 160 turns. He now pays housing only what the fund has room for.
+        housing_cap    = min(housing_cap, max(0.0, config.GOV_HOUSING_FUND_MAX - self.housing_build_fund))
 
         raw_guards     = spendable * (p_guards     / total_priority)
         raw_patrols    = spendable * (p_patrols    / total_priority)
@@ -623,6 +627,15 @@ class Governor:
         self.sanitation_spend  = min(raw_sanitation, sanitation_cap)
         self.housing_spend     = min(raw_housing,    housing_cap)
         self.escolta_real_spend = min(raw_escolta,   escolta_cap)
+        # What housing could not take goes to guards, patrols and sanitation, within their caps.
+        _spare = raw_housing - self.housing_spend
+        for _line, _cap in (("guards_spend", guards_cap), ("patrols_spend", patrols_cap),
+                            ("sanitation_spend", sanitation_cap)):
+            if _spare <= 0:
+                break
+            _add = min(_spare, max(0.0, _cap - getattr(self, _line)))
+            setattr(self, _line, getattr(self, _line) + _add)
+            _spare -= _add
 
         # ── Apply player-set spending caps (further constrain AI allocation) ──
         if spending_caps:
@@ -717,18 +730,12 @@ class Governor:
             self.escolta_real_spend / config.ESCOLTA_REAL_MAX
             if config.ESCOLTA_REAL_MAX > 0 else 0.0
         )
-        # More pay than twice a line's base buys more hands, not more effect: this was the
-        # most the old caps allowed, and the raised caps do not change what a work can do.
-        _top = config.GOV_EFFECT_MAX
-        self.guards_effectiveness     = min(_top, self.guards_effectiveness)
-        self.patrols_effectiveness    = min(_top, self.patrols_effectiveness)
-        self.sanitation_effectiveness = min(_top, self.sanitation_effectiveness)
-        self.housing_effectiveness    = min(_top * 1.25, self.housing_effectiveness)
         # Soldiers who were not paid their situado do not stand guard.
         self.guards_effectiveness  *= self.garrison_paid_frac
         self.patrols_effectiveness *= self.garrison_paid_frac
         self.escolta_effectiveness *= self.garrison_paid_frac
-        # Clamp to [0, 1]
+        # Clamp to [0, 1]: a work's effect stops at its base (GOV_*_MAX). Paying more than that, as
+        # the raised caps allow, pays more hands (households are paid) and buys no more effect.
         self.guards_effectiveness     = min(1.0, max(0.0, self.guards_effectiveness))
         self.patrols_effectiveness    = min(1.0, max(0.0, self.patrols_effectiveness))
         self.sanitation_effectiveness = min(1.0, max(0.0, self.sanitation_effectiveness))
