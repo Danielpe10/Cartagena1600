@@ -781,3 +781,69 @@ sides still reading as a road, no visible quay edge, one prop five times.
 - **Not passed (3 rounds):** walkers on the last paved tiles beside the wall can still read as standing between
   the merlons (the drawn wall is wider on screen than its tiles). Same family as the old 'people behind towers'
   item. Rule applied, tuning stopped: next approach is to test walkers against a pixel mask of the wall as drawn.
+
+### 2026-12-03 — Act I "Ashes": the city after Drake (proposal and code prototype; not in the view)
+- Daniel: the game starts after Drake's raid (1586): the city in ruins, walls in disrepair, everyone broke; show
+  buildings at stages of neglected, burnt and destroyed, made from the standing art. Brief: `docs/ART_ACT1_ASHES.md`.
+- History point raised: there was no stone wall in 1586 (our own `period_note`), so the proposal shows the wall
+  rising over the century instead of crumbling. Daniel to decide.
+- `tools/art/ashes.py`: stages derived in code from published sprites, no credits. Contact sheet
+  `docs/shots/ashes_stages_v1.png`. Works: descuidada, solar, en obra, the wall's four stages. Half: chamuscada.
+  Fails: en ruinas (burnt shell) except on `casa_alta`. Two rounds; tuning stopped by the rule.
+- **Rule learned:** colour cannot find a roof: ochre and cream walls fall inside the terracotta and thatch ranges.
+  Any effect aimed at the roof needs a roof mask per sprite.
+- Not seen by the QA reviewer: nothing is in the view yet, and the checklist judges the view.
+
+### 2026-12-03 — Daniel's decisions on Act I; `ruinas-1` ordered
+- Turn 1 by thirds: one razed, one damaged, one standing. The 1586 ruins are the field works (cask trench at La
+  Caleta, El Boquerón, a burnt galley), not a town wall; the stone wall rises over the century.
+- Rebuilding is gameplay ("C"): `docs/REBUILDING_SYSTEM.md` (simulation line). The view infers stages from money until
+  the system writes `condition` to the log.
+- `ruinas-1` (four burnt shells matching casa_alta, casa_baja, bohio, bodega footprints): spend approved, 150 credits.
+  The sheet carries its own `view` line: the shared one says "showing its roof", which would put roofs on shells.
+
+### 2026-12-03 — `ruinas-1` back: four shells, clean (awaits Daniel)
+- Task `ac7fe964`, recorded; downloaded from this machine directly (the file host answered here). `pack`: four
+  PASS, flat backdrop. The warehouse shell came out arched and ochre (closer to `taberna` than the timber `bodega`):
+  same footprint, usable for both. Not approved, not published.
+- Construction economy reviewed for the rebuilding system: `docs/CONSTRUCTION_ECONOMY_REVIEW.md`.
+
+### 2026-12-03 — `ruinas-1` approved; `ruinas-2` and `ruinas-3` ordered
+- Daniel approved `ruinas-1`. It covers 37 of 86 building sprites (`ashes.RUIN_OF`); coverage and the buildings that
+  did not exist in 1586 are in `docs/ART_ACT1_ASHES.md` §3a.
+- Ordered together (layout proven): `ruinas-2` (cask trench, El Boquerón battered, burnt galley, rubble heap) and
+  `ruinas-3` (timber warehouse, mill, church, arcaded civic shells). 300 credits.
+- Builders: Daniel chose the contractor model after the historical check (`CONSTRUCTION_ECONOMY_REVIEW.md` §5a).
+
+### 2026-12-03 — `ruinas-2` and `ruinas-3` back (both clean; await Daniel)
+- `pack`: 8 of 8 PASS. ruinas-2: cask trench, El Boquerón battered, burnt galley (on its own sand patch), rubble.
+  ruinas-3: timber frame, mill, church shell, arcaded civic shell.
+- Out of place: the mill came with a **water wheel**; Cartagena had no streams for one (its mills were worked by
+  animals or by hand). Daniel to judge; the shell can serve without the wheel only by a redraw.
+
+### 2026-12-03 — `ruinas-2` and `ruinas-3` approved; `ruinas-4` ordered
+- Daniel approved both. `ashes.RUIN_OF` now maps timber buildings, churches and convents, and the arcaded civic
+  buildings to their ruins.
+- `ruinas-4` (150 credits): a mule mill (`ruina_tahona`) to replace the water-wheel mill, a burnt trapiche,
+  scaffolding (`andamio`) for the "en obra" stage of any house, a materials pile (`materiales_obra`) for works sites.
+
+### 2026-12-04 — `ruinas-4` back (clean; awaits Daniel); handoff
+- Task `f40b1143`, `pack` 4 of 4 PASS: mule mill with its beam (no water wheel), burnt trapiche with three rollers and
+  a cracked copper pan, scaffolding, materials pile (coral stone, lime casks, tiles, timber).
+- The build and review agents for the construction slices stalled without output. Where everything stands and what
+  comes next: `docs/HANDOFF_2026-12-04_ashes_and_construction.md`.
+
+### 2026-12-04 — the 1586 map layer (branch `world-1586`; not in the view)
+- Daniel took every recommendation of `docs/MAP_1586.md` (D1-D15). Built as **data, a reader and a preview**:
+  `studio/maps/cartagena_real.ashes.json` (named by the world file's `ashes`), `ashes_layer.py` (`show`, `ground`),
+  `tests/test_ashes_layer.py`, `tools/maps/preview_ashes.py` → `docs/shots/map_1586_turn1.png`, `map_1600.png`
+  (and `*_core.png`). `ashes.NOT_BEFORE` now reads the layer's dates. No spend; nothing published.
+- Turn 1: 460 of 1678 houses, thirds 153/153/154 with half the stone core razed, no wall, empty harbour, the La
+  Caleta neck with its trench, El Boquerón and two burnt galleys (markers until `ruinas-2` is published here),
+  Getsemaní holding the friary and the slaughterhouse. D14: `period_note` corrected, anchorage moved off Manga.
+- Not seen by the QA reviewer: `qc.md` judges the live view, and the layer is not in it. The previews are for
+  Daniel's eye; a review comes with the wiring.
+- `real_map` now builds only the git-ignored grid when it is missing (`build_map.write_grid`). Before, loading the
+  map also redrew `cartagena_real.sketch.png` and `.view.png`; those committed pictures already differ from a fresh
+  build of the plan, so redrawing them is a deliberate map pass, not a side effect.
+- **Rule learned:** a tool that reads a map never rewrites the map's committed pictures; pictures are redrawn on purpose.
