@@ -160,3 +160,270 @@ def test_demolition_salvages_materials_and_makes_no_money():
     assert b not in a.buildings and value > 0
     for g, q in obras.plan("workshop", obras.material_of(b))["materials"].items():
         assert a.inventory.get(g, 0.0) - store.get(g, 0.0) == int(q * config.DEMOLISH_RETURN_RATE)
+
+
+# =========================================================================== D. the wall by auction (remate)
+import json
+import agent_actions as aa
+import muralla
+
+
+def _cried(seed=1700, turns=3, monkeypatch=None):
+    """An engine with a stretch cried (the pregón) now; rule-driven houses kept out of it."""
+    if monkeypatch is not None:
+        monkeypatch.setattr(config, "MURALLA_RULE_BIDDER_CHAINS", ())
+    e = _engine(seed)
+    for _ in range(turns):
+        e.run_turn()
+    e.governor.treasury = 5000.0
+    e.muralla._cry(e, e.turn, [])
+    assert e.muralla.auction is not None
+    return e, e.muralla
+
+
+def _builder(e, *, but=()):
+    """A live house that may bid: the licence, cash, no stretch in its charge."""
+    for a in e.agents:
+        if isinstance(a, Casa) and not a.bankrupt and config.MURALLA_BID_LICENCE in a.licenses and a.name not in but \
+                and not any(getattr(b, "is_player_owned", False) for b in a.buildings):
+            a.gold = max(a.gold, 2000.0)
+            return a
+    raise AssertionError("no house with the licence")
+
+
+def _bid(e, name, price):
+    return aa.apply_order(e, name, {"verb": "BID", "obra": "muralla", "price": price}, e.turn)
+
+
+@pytest.mark.parametrize("text,want", [
+    ("BID muralla 420",          {"verb": "BID", "obra": "muralla", "price": 420.0}),
+    ("bid lienzo 400 pesos",     {"verb": "BID", "obra": "muralla", "price": 400.0}),
+    ("**BID wall 380.5**",       {"verb": "BID", "obra": "muralla", "price": 380.5}),
+    ("BID muralla",              None),
+    ("BID castillo 400",         None),
+    ("BID muralla 400 ahora",    None),
+    ("BID muralla 0",            None),
+])
+def test_bid_parses_in_its_exact_form(text, want):
+    assert aa.parse_action(text) == want
+
+
+def test_bid_json_takes_exact_fields():
+    assert aa.order_from_json({"verb": "BID", "obra": "muralla", "price": 400})[0] == {"verb": "BID", "obra": "muralla", "price": 400.0}
+    assert aa.order_from_json({"verb": "BID", "obra": "muralla"})[0] is None
+    assert aa.order_from_json({"verb": "BID", "obra": "puente", "price": 400})[0] is None
+    assert aa.order_from_json({"verb": "BID", "obra": "muralla", "price": -5})[0] is None
+    assert "BID" in aa.VERBS and "BID" in __import__("cerebro.cerebro_cartagena", fromlist=["x"]).action_grammar("house")
+
+
+def test_bid_gates_for_an_agent(monkeypatch):
+    e, m = _cried(monkeypatch=monkeypatch)
+    a = _builder(e)
+    c = m.auction["ceiling"]
+    # shape
+    r = aa.apply_order(e, a.name, {"verb": "BID", "obra": "muralla"}, e.turn)
+    assert not r["applied"] and r["gate"] == "shape"
+    # standing: no licence; the Governor cries, he does not bid; a merchant has no licence
+    farm = next(x for x in e.agents if isinstance(x, Casa) and not x.bankrupt and config.MURALLA_BID_LICENCE not in x.licenses)
+    farm.gold = 5000.0
+    assert _bid(e, farm.name, c * 0.9)["gate"] == "standing"
+    assert _bid(e, aa.GOVERNOR, c * 0.9)["gate"] == "standing"
+    merchant = next((x for x in e.agents if not isinstance(x, Casa)), None)
+    if merchant is not None:
+        assert _bid(e, merchant.name, c * 0.9)["gate"] == "standing"
+    # legality: over the ceiling, a reckless bid under the floor share
+    assert _bid(e, a.name, c + 1)["gate"] == "legality"
+    assert _bid(e, a.name, c * config.MURALLA_BID_FLOOR_SHARE - 1)["gate"] == "legality"
+    # means
+    gold, a.gold = a.gold, config.MURALLA_BID_MIN_CASH - 1
+    assert _bid(e, a.name, c * 0.9)["gate"] == "means"
+    a.gold = gold
+    # a preview records nothing
+    assert aa.preview(e, a.name, [{"verb": "BID", "obra": "muralla", "price": c * 0.9}], e.turn)[0]["applied"]
+    assert m.auction["bids"] == {}
+    # passes; a second bid only lower (rate)
+    r = _bid(e, a.name, c * 0.9)
+    assert r["applied"] and r["text"] == "BID muralla {:g}".format(c * 0.9) and a.name in m.auction["bids"]
+    assert _bid(e, a.name, c * 0.95)["gate"] == "rate"
+    assert _bid(e, a.name, c * 0.85)["applied"] and m.auction["bids"][a.name]["price"] == pytest.approx(c * 0.85)
+    # rate: a house with a stretch in its charge may not bid for another
+    m.stretches[5].update({"state": "remate", "builder": a.name})
+    assert _bid(e, a.name, c * 0.8)["gate"] == "rate"
+    m.stretches[5].update({"state": "planned", "builder": None})
+    # legality: nothing cried
+    m.auction = None
+    assert _bid(e, a.name, c * 0.8)["gate"] == "legality"
+
+
+def test_bid_is_offered_in_the_briefing_only_while_a_stretch_is_cried(monkeypatch):
+    e, m = _cried(monkeypatch=monkeypatch)
+    a = _builder(e)
+    o = aa.orders_open(e, a.name)
+    assert "BID" in o["verbs"] and any('"verb":"BID"' in l for l in o["help"])
+    sch = aa.decision_schema(e, a.name, ["calm"])
+    assert "obra" in sch["properties"]["orders"]["items"]["properties"]
+    m.auction = None
+    assert "BID" not in aa.orders_open(e, a.name)["verbs"]
+    assert "obra" not in aa.decision_schema(e, a.name, ["calm"])["properties"]["orders"]["items"]["properties"]
+
+
+def test_rule_driven_builders_bid_through_the_same_gates(monkeypatch):
+    e, m = _cried()
+    calls = []
+    real = aa.apply
+    monkeypatch.setattr(aa, "apply", lambda sim, n, text, t, *x: calls.append((n, text)) or real(sim, n, text, t, *x))
+    for a in e.agents:
+        if isinstance(a, Casa):
+            a.gold = max(a.gold, 3000.0)
+    n = muralla.rule_bids(e, e.turn)
+    bidders = set(m.auction["bids"])
+    assert n == len(bidders) > 0 and {c[0] for c in calls} >= bidders
+    trades = set(config.MURALLA_RULE_BIDDER_CHAINS)
+    for name in bidders:
+        h = next(a for a in e.agents if a.name == name)
+        assert any(getattr(getattr(b, "chain", None), "name", None) in trades for b in h.buildings)
+        assert m.auction["bids"][name]["price"] <= m.auction["ceiling"]
+    assert muralla.rule_bids(e, e.turn) == 0                       # once an auction
+    # a rule house that cannot carry the work does not bid
+    m.auction["bids"].clear()
+    for a in e.agents:
+        if isinstance(a, Casa):
+            a.gold = 10.0
+    assert muralla.rule_bids(e, e.turn) == 0 and not m.auction["bids"]
+
+
+def test_a_players_building_house_bids_through_the_same_gates(monkeypatch):
+    e, m = _cried(monkeypatch=monkeypatch)
+    e.add_player("Don Diego", "comerciante")
+    e.player.gold = 5000
+    pb = e.add_player_building("grain", "finisher", operating_budget=1500)
+    house = pb.agent
+    c = m.auction["ceiling"]
+    assert _bid(e, e.player.name, c * 0.9)["gate"] == "standing"            # the player bids through its house
+    assert _bid(e, house.name, c + 5)["gate"] == "legality"
+    assert _bid(e, house.name, c * 0.9)["applied"] and house.name in m.auction["bids"]
+    m.auction["bids"].clear()
+    ws = house.open_works[0]["_building"]                                   # in service, of a trade the rule would bid for
+    house.buildings.append(ws)
+    monkeypatch.setattr(config, "MURALLA_RULE_BIDDER_CHAINS", (ws.chain.name,))
+    house.gold = 5000.0
+    muralla.rule_bids(e, e.turn)
+    assert house.name not in m.auction["bids"]                              # the rules never bid for the player
+
+
+def _award(e, m, name, price):
+    assert _bid(e, name, price)["applied"]
+    while m.auction is not None:
+        e.run_turn()
+    return next(s for s in m.stretches if s["builder"] == name and s["state"] in ("remate", "built"))
+
+
+def test_the_lowest_bid_wins_and_is_paid_in_instalments(monkeypatch):
+    e, m = _cried(monkeypatch=monkeypatch)
+    a = _builder(e)
+    b = _builder(e, but=(a.name,))
+    c = m.auction["ceiling"]
+    assert _bid(e, a.name, round(c * 0.95))["applied"]
+    s = _award(e, m, b.name, round(c * 0.9))
+    assert s["state"] == "remate" and s["builder"] == b.name and s["price"] == round(c * 0.9)
+    w = s["_work"]
+    assert w["mode"] == "remate" and w["_owner"] is b and w in b.open_works and w["kind"] == "public"
+    adv = s["price"] * config.MURALLA_ADVANCE_SHARE
+    assert s["paid"] >= adv - 0.01
+    for g, q in w["total"].items():                       # the builder has the materials: the work keeps pace
+        b.inventory[g] = b.inventory.get(g, 0.0) + q
+    b.gold = max(b.gold, 2000.0)
+    paid = [s["paid"]]
+    for _ in range(config.MURALLA_STRETCH_TURNS + 2):
+        log = e.run_turn()
+        assert abs(log["flows"]["unexplained"]) < 1.0
+        paid.append(s["paid"])
+        if s["state"] == "built":
+            break
+    assert s["state"] == "built" and s["mode"] == "remate"
+    assert paid == sorted(paid) and len(set(paid)) >= 3                     # in instalments, never back
+    assert s["paid"] == pytest.approx(s["price"], abs=0.01)
+    assert log["muralla"]["built"] >= 1 and log["muralla"]["by_remate"] >= 1
+    assert any(ev.get("name") == "MURALLA_BUILT" for l in e.log[-3:] for ev in l["events"])
+
+
+def test_no_bidder_the_crown_builds_por_administracion_at_a_higher_cost(monkeypatch):
+    e, m = _cried(monkeypatch=monkeypatch)
+    n = m.auction["n"]
+    while m.auction is not None and m.auction["n"] == n:
+        e.run_turn()
+    s = m.stretches[n - 1]
+    assert s["state"] == "administracion" and s["builder"] == muralla.CROWN_NAME
+    w = s["_work"]
+    plain = muralla.stretch_plan()
+    assert w["labour"] == pytest.approx(plain["labour"] * config.MURALLA_ADMIN_COST_FACTOR)
+    assert all(w["total"][g] > q for g, q in plain["materials"].items())
+    seller = next(a for a in e.agents if isinstance(a, Casa) and not a.bankrupt and a.buildings and not a.open_works
+                  and not any(set(w["total"]) & set(muralla._inputs(b)) for b in a.buildings))
+    for g, q in w["total"].items():                       # a house holds the materials the Crown needs
+        seller.inventory[g] = seller.inventory.get(g, 0.0) + q
+    e.governor.treasury = max(e.governor.treasury, 8000.0)
+    sold_before = seller.gold
+    labour = 0.0
+    for _ in range(12):
+        log = e.run_turn()
+        assert abs(log["flows"]["unexplained"]) < 1.0
+        labour += sum(v for k, v in log["flows"]["households"].items() if k.endswith(":works labour"))
+        if s["state"] == "built":
+            break
+    assert s["state"] == "built" and s["mode"] == "administracion" and s["paid"] == 0.0
+    assert labour >= w["labour"] - 0.01                   # the Crown paid the hands through the ledger
+    assert any(ev.get("name") == "MURALLA_MATERIALS" for l in e.log[-12:] for ev in l["events"])
+
+
+def test_a_winner_that_fails_to_deliver_loses_the_contract_and_pays_the_penalty(monkeypatch):
+    e, m = _cried(monkeypatch=monkeypatch)
+    a = _builder(e)
+    s = _award(e, m, a.name, round(m.auction["ceiling"] * 0.9))
+    price, n = s["price"], s["n"]
+    for g in s["_work"]["total"]:
+        a.inventory[g] = 0.0
+    monkeypatch.setattr(config, "MURALLA_TREASURY_FLOOR", 1e9)          # nothing new cried meanwhile
+    s["due"] = e.turn                                                     # the deadline is this turn
+    log = e.run_turn()
+    assert abs(log["flows"]["unexplained"]) < 1.0
+    fine = round(price * config.MURALLA_PENALTY_SHARE, 2)
+    ev = next(x for x in log["events"] if x.get("name") == "MURALLA_FAILED")
+    assert ev["penalty"] == pytest.approx(fine) and ev["house"] == a.name
+    st = m.stretches[n - 1]
+    assert st["state"] == "planned" and st["builder"] is None and st["_lienzo"].work is None
+    assert m.failed == 1 and m.contract_of(a.name) is None and s["_work"] is None
+    import politics
+    laid = [l for l in e.politics.loans.values() if l["borrower"] == a.name and l["lender"] == politics.CROWN
+            and l["kind"] == "fine" and l["issued"] == e.turn]
+    assert len(laid) == 1 and laid[0]["principal"] == pytest.approx(fine)  # the fine: cash first, the rest owed to the Crown
+    assert laid[0]["paid"] + laid[0]["balance"] == pytest.approx(fine)
+
+
+def test_turn_log_carries_the_wall_for_the_view():
+    e = _engine()
+    log = e.run_turn()
+    w = log["muralla"]
+    assert {"built", "total", "in_progress"} <= set(w)
+    assert w["total"] == config.MURALLA_STRETCHES and w["built"] == 0 and isinstance(w["in_progress"], int)
+
+
+def test_the_wall_over_a_long_run_keeps_money_explained_and_is_deterministic(tmp_path, monkeypatch):
+    monkeypatch.setattr(config, "START_1586_THIRDS", True)
+    def run(save_at=None):
+        e = _engine(42)
+        for t in range(70):
+            if save_at is not None and t == save_at:
+                path = str(tmp_path / "wall.world")
+                e.save(path)
+                e = SimEngine.load(path)
+            log = e.run_turn()
+            assert abs(log["flows"]["unexplained"]) < 1.0
+        return e, json.dumps([l["muralla"] for l in e.log], sort_keys=True)
+    e, a = run()
+    _, b = run()
+    assert a == b
+    assert e.muralla.built() > 0
+    mid = next(i for i, l in enumerate(e.log) if l["muralla"]["in_progress"] > 0) + 1
+    _, c = run(save_at=mid)                                                # saved with a stretch under works
+    assert c == a

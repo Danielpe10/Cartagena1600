@@ -4,25 +4,25 @@
   "turns": 40,
   "figures": {
     "1700": {
-      "money_stock": 78473.29,
-      "houses_gold": 74506.64,
-      "treasury": 959.91,
-      "household_gold": 2545.28,
+      "money_stock": 78670.72,
+      "houses_gold": 74688.03,
+      "treasury": 976.78,
+      "household_gold": 2541.46,
       "failed_houses": 0,
       "workers": 354,
-      "happiness": 0.673,
-      "mean_price": 26.9363,
+      "happiness": 0.634,
+      "mean_price": 26.8819,
       "largest_unexplained_money_move": 0.01
     },
     "42": {
-      "money_stock": 79818.01,
-      "houses_gold": 75175.0,
-      "treasury": 1346.37,
-      "household_gold": 2909.02,
+      "money_stock": 79376.72,
+      "houses_gold": 75136.58,
+      "treasury": 1189.77,
+      "household_gold": 2680.47,
       "failed_houses": 0,
       "workers": 373,
-      "happiness": 0.672,
-      "mean_price": 27.0574,
+      "happiness": 0.682,
+      "mean_price": 27.5649,
       "largest_unexplained_money_move": 0.01
     }
   },
@@ -34,6 +34,7 @@
     "Review fixes G1+G3 (construction-goods): houses no longer buy depot stock from the reserve (seed 42: the Calera buys piedra from the Cantera, not TOWN/CAMPO); the royal depot spends one budget per turn (5% of the treasury, not 5% per lot), so the treasury keeps more (+607 / +212) and the construction houses earn less (houses_gold -707 / -954). Unexplained money stays <= 0.1.",
     "Merge construction-goods (review fixes G1-G3) into construction-works: houses no longer buy depot stock from the reserve, and the depot spends one budget per turn under this branch's shared depot cap. With the 1586 start off the book of works moves nothing; the move is G1+G3 meeting the depot cap (treasury +20 / -115 against the depot-cap figures, houses_gold +521 / -208). Unexplained money <= 0.11.",
     "Review fixes W1-W6 and the should-fix items on construction-works: only the Casas Grandes depot cap moves the figures (Town.depot_cap is at least each housing tier's bill, so fired_brick 36 -> 40 and the depot may buy 4 more brick; seed 1700 depot spend +24 PoE over 40 turns, treasury -44, the Horno's sales shift houses_gold -303 and household_gold +418; seed 42 barely moves). W1-W6, the producers spared in the 1586 start, works keeping production inputs, the depot leaving works materials and the nits move nothing with the 1586 start off (checked after each commit). Unexplained money <= 0.1.",
-    "A (wear): sound buildings now become damaged by material (WEAR_ODDS_PER_TURN, one draw per sound building a turn from the engine's generator) and rule houses repair them; the extra draws and the repair works (materials and labour) take the run on a different course. Over 40 turns at most 2 of 43 buildings stand damaged at once; unexplained stays <= 0.01."
+    "A (wear): sound buildings now become damaged by material (WEAR_ODDS_PER_TURN, one draw per sound building a turn from the engine's generator) and rule houses repair them; the extra draws and the repair works (materials and labour) take the run on a different course. Over 40 turns at most 2 of 43 buildings stand damaged at once; unexplained stays <= 0.01.",
+    "D (the wall by auction, muralla.py): the Crown cries the first stretch once the treasury holds the ceiling plus MURALLA_TREASURY_FLOOR (turn 39 on seed 1700, turn 38 on seed 42); rule-driven builders bid with a margin drawn from the engine's generator, which moves the rest of the run; on seed 42 the Tejar wins at turn 40 and the treasury pays its 20% advance. Unexplained unchanged (<= 0.01)."
   ]
 }

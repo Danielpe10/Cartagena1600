@@ -66,6 +66,7 @@ import politics as _politics
 import cabildo as _cabildo
 import residencia as _residencia
 import obras as _obras
+import muralla as _muralla
 from resources import (
     BASE_PRICES, RECIPES,
     TEXTILES_CHAIN, SPIRITS_CHAIN, TOBACCO_CHAIN, CACAO_CHAIN,
@@ -353,6 +354,7 @@ class SimEngine:
         self.market.tasas = self.cabildo.tasas
         self.residencia = _residencia.Residencia(seed)    # the Crown's audit of the Governor
         self.obras      = _obras.WorksBook()              # the book of works: every building takes materials and time
+        self.muralla    = _muralla.Muralla()              # the wall by auction: stretches let by remate (muralla.py)
         self.town       = Town(population=sc["population"])
         self.town.housing_capacity = sc["housing_capacity"]
         self.governor   = Governor()
@@ -1782,6 +1784,9 @@ class SimEngine:
         if getattr(self, "obras", None) is None:
             self.obras = _obras.WorksBook()   # a world saved before the book of works
         _obras.rule_houses(self, t)           # rule-driven houses repair and rebuild, through the same gates
+        if getattr(self, "muralla", None) is None:
+            self.muralla = _muralla.Muralla()   # a world saved before the wall
+        _muralla.rule_bids(self, t)           # rule-driven builders bid for a cried stretch, through the same gates
         turn_log: dict = {
             "turn":           t,
             "events":         [],
@@ -2266,6 +2271,7 @@ class SimEngine:
         # a turn of work is paid where the materials keep pace (obras.py).
         self.obras.advance(self, t, turn_log)
         _obras.wear(self, t, turn_log)        # sound buildings wear by material (seeded: self.rng)
+        self.muralla.step(self, t, turn_log)  # the wall: instalments, the remate, the Crown's own works (muralla.py)
 
         # ── 10a. Update town happiness from demand fulfillment ─────────
         # Uses market.unmet_demand (set during _fill_consumer_demand above)

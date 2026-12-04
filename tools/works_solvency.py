@@ -8,7 +8,9 @@ book of works (obras.py), the 1586 start off and on.
 
 For each producer of a construction good: cash at the end, its lowest cash, the turn
 it failed (if it did). For the city: what the royal depot spent, the treasury at the
-end, works finished and the share of buildings sound.
+end, works finished and the share of buildings sound; buildings worn (step A); the wall
+(muralla.py, step D): stretches built by remate and por administración, contracts
+failed, what the treasury paid the builders and spent on the Crown's own materials.
 """
 from __future__ import annotations
 
@@ -34,13 +36,19 @@ def run(seed: int, turns: int, start: bool) -> dict:
         houses = {p: next((a for a in e.agents if a.name.startswith(p)), None) for p in PRODUCERS}
         low = {p: (a.gold if a else None) for p, a in houses.items()}
         failed = {p: None for p in PRODUCERS}
-        depot = 0.0
+        depot = worn = wall_paid = wall_materials = 0.0
         for _ in range(turns):
             log = e.run_turn()
+            wall_paid += float((log.get("muralla") or {}).get("paid_this_turn", 0.0) or 0.0)
             for ev in log["events"]:
                 if ev.get("name") == "DEPOT":
                     m = re.search(r"total ([0-9.]+) PoE", ev.get("description", ""))
                     depot += float(m.group(1)) if m else 0.0
+                elif ev.get("kind") == "worn":
+                    worn += 1
+                elif ev.get("name") == "MURALLA_MATERIALS":
+                    m = re.search(r"por ([0-9.]+) pesos", ev.get("description", ""))
+                    wall_materials += float(m.group(1)) if m else 0.0
             for p, a in houses.items():
                 if a is None:
                     continue
@@ -52,7 +60,8 @@ def run(seed: int, turns: int, start: bool) -> dict:
                            for p, a in houses.items()},
                 "depot": round(depot), "treasury": round(e.governor.treasury), "works_done": e.obras.done,
                 "works_open": len(e.obras.works), "works_abandoned": e.obras.abandoned, "rebuilt_share": log["city"]["rebuilt_share"],
-                "bankrupt": sum(1 for a in e.agents if a.bankrupt)}
+                "bankrupt": sum(1 for a in e.agents if a.bankrupt), "worn": int(worn),
+                "wall": dict((log.get("muralla") or {}), paid=round(wall_paid), materials=round(wall_materials))}
     finally:
         config.START_1586_THIRDS = was
 
@@ -94,6 +103,11 @@ def _report(args) -> None:
             print("Depot spent {}; treasury {}; works done {}, open {}, abandoned {}; sound share {}; houses failed {}".format(
                 r["depot"], r["treasury"], r["works_done"], r["works_open"], r["works_abandoned"], r["rebuilt_share"],
                 r["bankrupt"]))
+            w = r["wall"]
+            print("Worn {}; wall built {} of {} (remate {}, administración {}), under works {}, contracts failed {}; "
+                  "paid to builders {}, Crown's materials {}".format(
+                      r["worn"], w.get("built"), w.get("total"), w.get("by_remate"), w.get("by_administracion"),
+                      w.get("in_progress"), w.get("failed"), w.get("paid"), w.get("materials")))
 
 
 if __name__ == "__main__":

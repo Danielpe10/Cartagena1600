@@ -1308,6 +1308,12 @@
         "standing": "owns that building and it is damaged",
         "limit": "one work per building; the first turn affordable; REPAIR_SHARE of the cost, REPAIR_TURNS turns",
         "es": "repara un edificio dañado"
+      },
+      "BID": {
+        "args": "<obra> <price>",
+        "standing": "a live house holding the MURALLA_BID_LICENCE licence; no stretch of the wall already in its charge",
+        "limit": "a stretch is cried; at most its ceiling, at least MURALLA_BID_FLOOR_SHARE of it; cash MURALLA_BID_MIN_CASH and MURALLA_BID_CASH_SHARE of the bid; a second bid only lower; the lowest bid wins when the auction closes",
+        "es": "puja en el remate de una obra pública"
       }
     }
   },

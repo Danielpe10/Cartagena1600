@@ -1043,6 +1043,50 @@ RULE_WORKS_MIN_RUNNING_COST: float = 20.0   # running cost assumed when the hous
 WEAR_ENABLED: bool = True
 WEAR_ODDS_PER_TURN: dict = {"thatch": 0.02, "timber": 0.0125, "stone": 0.004}
 
+# ── The wall by auction (muralla.py; contracts slice, step D) ───────────────────
+# The Governor's muralla line: MURALLA_STRETCHES stretches, each a work of stone
+# (piedra and cal) and labour. The Crown cries one stretch at a time when the
+# treasury holds what it owes on the line + the ceiling + MURALLA_TREASURY_FLOOR,
+# with up to MURALLA_MAX_UNDER_WORKS stretches under works at once.
+MURALLA_ENABLED:            bool  = True
+MURALLA_STRETCHES:          int   = 24
+MURALLA_STRETCH_MATERIALS:  dict  = {"piedra": 30, "cal": 15}      # 60 + 120 PoE at base prices
+MURALLA_STRETCH_LABOUR:     float = 150.0                          # paid to PAY_STRATUM["construction"]
+MURALLA_STRETCH_TURNS:      int   = 4
+MURALLA_CEILING_MARGIN:     float = 1.3     # ceiling = (materials at market + labour) x this
+MURALLA_AUCTION_TURNS:      int   = 2       # bids taken for this many turns after the pregón
+MURALLA_MAX_UNDER_WORKS:    int   = 2
+MURALLA_TREASURY_FLOOR:     float = 300.0
+# Who may BID until the builders' guild (step F) gives a builder's licence: a live
+# house with this licence (masonry is an industry), with cash of at least
+# MURALLA_BID_MIN_CASH and MURALLA_BID_CASH_SHARE of its bid (it buys the materials
+# before the instalments catch up). A bid under MURALLA_BID_FLOOR_SHARE of the
+# ceiling is not a sound bid.
+MURALLA_BID_LICENCE:        str   = "industry"
+MURALLA_BID_MIN_CASH:       float = 300.0
+MURALLA_BID_CASH_SHARE:     float = 0.3
+MURALLA_BID_FLOOR_SHARE:    float = 0.5
+# Payment of the winning bid (treasury -> the builder house): an advance at the award,
+# the middle pro rata to the turns of work done, the retention when the stretch stands.
+MURALLA_ADVANCE_SHARE:      float = 0.2
+MURALLA_RETENTION_SHARE:    float = 0.2
+# A winner that has not finished by award + MURALLA_STRETCH_TURNS + this many turns,
+# or whose work the book abandons, loses the contract and pays this share of its bid.
+MURALLA_GRACE_TURNS:        int   = 6
+MURALLA_PENALTY_SHARE:      float = 0.25
+# No bidder: the Crown builds por administración, dearer: materials and labour x this;
+# it buys the materials from the houses that hold them, at most this share of the
+# treasury a turn.
+MURALLA_ADMIN_COST_FACTOR:  float = 1.4
+MURALLA_ADMIN_TREASURY_SHARE: float = 0.10
+# Rule-driven houses of the builders' trades bid: cost (own-made materials at
+# MURALLA_RULE_OWN_COST_SHARE of the price) x (1 + a margin drawn in MURALLA_RULE_MARGIN),
+# when cash covers MURALLA_RULE_CASH_COVER of that cost (and the BID gates pass).
+MURALLA_RULE_BIDDER_CHAINS: tuple = ("timber", "masonry", "stone", "tile")
+MURALLA_RULE_MARGIN:        tuple = (0.05, 0.25)
+MURALLA_RULE_OWN_COST_SHARE: float = 0.7
+MURALLA_RULE_CASH_COVER:    float = 0.5
+
 # ── The 1586 start (design §3): a seeded third of buildings razed, a third
 # damaged, a third sound. OFF by default so the golden run stays comparable.
 START_1586_THIRDS:     bool  = False

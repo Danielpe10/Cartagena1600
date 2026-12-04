@@ -43,9 +43,9 @@ from resources import BASE_PRICES
 
 CONDITIONS = ("razed", "damaged", "sound")
 MATERIALS = tuple(config.BUILD_MATERIALS_LIST)
-WORK_KINDS = ("new", "rebuild", "repair")
+WORK_KINDS = ("new", "rebuild", "repair", "public")     # public: a stretch of the wall (muralla.py)
 MATERIAL_ES = {"thatch": "paja", "timber": "madera", "stone": "piedra"}
-KIND_ES = {"farm": "hacienda", "mill": "molino", "workshop": "taller", "bodega": "bodega"}
+KIND_ES = {"farm": "hacienda", "mill": "molino", "workshop": "taller", "bodega": "bodega", "muralla": "lienzo de muralla"}
 _EPS = 1e-6
 
 
@@ -182,11 +182,13 @@ class WorksBook:
 
     # ---------------------------------------------------------------- open
     def open(self, owner: Any, building: Any, work: str, material: str, turn: int,
-             mode: str = "administracion") -> dict:
-        """Open a work on `building` (already the owner's, or, for "new", not yet)."""
+             mode: str = "administracion", p: Optional[dict] = None) -> dict:
+        """Open a work on `building` (already the owner's, or, for "new", not yet).
+        `p` gives the bill ({"materials", "labour", "turns"}) of a work that is not a
+        building of config.BUILD_MATERIALS (a stretch of the wall, muralla.py)."""
         assert work in WORK_KINDS and material in MATERIALS, (work, material)
         kind = kind_of(building)
-        p = plan(kind, material, work)
+        p = p or plan(kind, material, work)
         w = {
             "id": self.next_id, "owner": getattr(owner, "name", "?"), "target": kind,
             "chain": getattr(getattr(building, "chain", None), "name", None),
@@ -208,7 +210,7 @@ class WorksBook:
             building.material = material
         self.pending_events.append(_event("work_started", w, (
             "{} {} {} en {}: {:.0f} pesos en {} vueltas.".format(
-                w["owner"], {"new": "levanta un", "rebuild": "reconstruye su", "repair": "repara su"}[work],
+                w["owner"], {"new": "levanta un", "rebuild": "reconstruye su", "repair": "repara su", "public": "levanta para la Corona un"}[work],
                 KIND_ES.get(kind, kind), MATERIAL_ES[material], cost(p), p["turns"]))))
         return w
 
@@ -270,9 +272,9 @@ class WorksBook:
             owner.open_works.remove(w)
         self.abandoned += 1
         events.append(_event("work_abandoned", w, "{} abandona {} {} de {}: {} ({:.0f} pesos perdidos).".format(
-            w["owner"], {"new": "el nuevo", "rebuild": "la reconstrucción de su", "repair": "la reparación de su"}[w["kind"]],
+            w["owner"], {"new": "el nuevo", "rebuild": "la reconstrucción de su", "repair": "la reparación de su", "public": "el"}[w["kind"]],
             KIND_ES.get(w["target"], w["target"]), MATERIAL_ES[w["material"]],
-            "la casa quebró" if why == "bankrupt" else "{} vueltas sin avanzar".format(config.WORKS_STALL_TURNS),
+            {"bankrupt": "la casa quebró", "late": "pasó el plazo del remate"}.get(why, "{} vueltas sin avanzar".format(config.WORKS_STALL_TURNS)),
             w["paid"])) | {"why": why})
 
     def _finish(self, w: dict, events: List[dict]) -> None:
@@ -402,7 +404,8 @@ def rule_houses(sim: Any, turn: int) -> int:
             continue
         blds = [b for b in a.buildings if not getattr(b, "is_player_owned", False)]
         todo = [b for b in blds if condition_of(b) != "sound" and open_work(b) is None]
-        if not todo or len(getattr(a, "open_works", None) or []) >= int(config.RULE_WORKS_MAX_OPEN):
+        own_works = [w for w in (getattr(a, "open_works", None) or []) if w["kind"] != "public"]   # a wall contract is not its own fabric
+        if not todo or len(own_works) >= int(config.RULE_WORKS_MAX_OPEN):
             continue
         produces = lambda b: kind_of(b) in ("farm", "mill", "workshop")
         order = ([b for b in todo if produces(b) and condition_of(b) == "damaged"]
