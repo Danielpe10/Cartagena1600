@@ -71,3 +71,137 @@ def test_the_depot_spends_one_budget_per_turn():
         assert abs(log["depot"]["spent"] - spent) <= 0.05 * (len(lots) + 1)
         binding += spent >= 0.95 * budget > 0
     assert binding, "the depot never reached its budget, so the test proves nothing"
+
+
+# ── G4: the material gates ────────────────────────────────────────────────
+
+import pytest
+import buildings.housing as housing
+from governor import _MATERIAL_SHORT_ES
+from resources import building_inputs
+
+NEW_GOODS = ("piedra", "cal", "teja")
+
+
+def _tier(name):
+    return next(t for t in housing.HOUSING_TIERS if t.name == name)
+
+
+def _ready_to_build(monkeypatch, tier, stock):
+    """A city that wants housing and has the fund for `tier` (the only tier the
+    Governor may build), with the five depot goods at `stock`."""
+    e = SimEngine(seed=1700, verbose=False)
+    monkeypatch.setattr(housing, "HOUSING_TIERS", [tier])
+    e.town.population = e.town.housing_capacity          # pop ratio 1.0
+    e.governor.housing_build_fund = tier.construction_cost
+    for g in config.TOWN_DEPOT_GOODS:
+        e.town.endowment[g] = stock.get(g, 0.0)
+    return e
+
+
+def _act(e):
+    report = e.governor.health_check(turn=1, agents=e.agents, market=e.market, town=e.town)
+    return e.governor.act(report, e.town, directives=e.directives, market=e.market)
+
+
+def test_every_tier_has_its_own_bill_of_materials():
+    """A tier missing from GOV_HOUSING_MATERIAL_COSTS (or a misspelt good in it)
+    would fall back to timber and brick, or stop requiring that good."""
+    for tier in housing.HOUSING_TIERS:
+        assert tier.name in config.GOV_HOUSING_MATERIAL_COSTS
+        assert set(tier.materials) <= set(config.TOWN_DEPOT_GOODS)
+    used = {g for t in housing.HOUSING_TIERS for g in t.materials}
+    assert set(NEW_GOODS) <= used
+
+
+@pytest.mark.parametrize("short", NEW_GOODS)
+def test_a_tier_waits_when_any_one_new_material_is_short(monkeypatch, short):
+    tier = _tier("casas_grandes")                        # needs all five goods
+    need = tier.materials
+    assert need.get(short, 0) > 0
+    stock = dict(need, **{short: need[short] - 1})
+    e = _ready_to_build(monkeypatch, tier, stock)
+    cap = e.town.housing_capacity
+    actions = _act(e)
+    assert e.town.housing_capacity == cap, "built with a material short"
+    for g in config.TOWN_DEPOT_GOODS:
+        assert e.town.endowment[g] == stock.get(g, 0.0), f"{g} drawn by a deferred build"
+    deferred = [a for a in actions if a.startswith(f"Construcción {tier.label} diferida")]
+    assert len(deferred) == 1, actions
+    assert _MATERIAL_SHORT_ES[short] in deferred[0] and f" {short} en depósito" in deferred[0]
+
+
+@pytest.mark.parametrize("name", [t.name for t in housing.HOUSING_TIERS])
+def test_a_build_draws_exactly_its_bill_of_materials(monkeypatch, name):
+    tier = _tier(name)
+    stock = {g: 100.0 for g in config.TOWN_DEPOT_GOODS}
+    e = _ready_to_build(monkeypatch, tier, stock)
+    cap = e.town.housing_capacity
+    _act(e)
+    assert e.town.housing_capacity == cap + tier.capacity_units
+    drawn = {g: stock[g] - e.town.endowment[g] for g in config.TOWN_DEPOT_GOODS}
+    assert drawn == {g: tier.materials.get(g, 0.0) for g in config.TOWN_DEPOT_GOODS}
+
+
+def _after_depot(e):
+    """Run one turn; return (inventories right after step 0b, the turn's DEPOT lots)."""
+    seen = {}
+    real_check = e.governor.health_check
+
+    def health_check(*a, **kw):                          # runs right after step 0b
+        seen.update({x.name: dict(x.inventory) for x in e.agents})
+        return real_check(*a, **kw)
+
+    e.governor.health_check = health_check
+    log = e.run_turn()
+    lots = []
+    import re
+    for ev in log["events"]:
+        if isinstance(ev, dict) and ev.get("name") == "DEPOT":
+            m = re.search(r"compró ([\d.]+) (\w+) de (.+) @", ev["description"])
+            lots.append((m.group(2), m.group(3), float(m.group(1))))
+    return seen, lots
+
+
+def _house(e, word):
+    return next(a for a in e.agents if word in a.name)
+
+
+def test_the_depot_buys_each_new_good_from_a_house_that_holds_it():
+    e = SimEngine(seed=1700, verbose=False)
+    e.governor.treasury = 100_000.0                      # the budget never binds here
+    for g in config.TOWN_DEPOT_GOODS:
+        e.town.endowment[g] = 0.0
+    holders = {"piedra": _house(e, "Cantera"), "cal": _house(e, "Calera"),
+               "teja": _house(e, "Tejar")}
+    for g, h in holders.items():
+        h.inventory[g] = 10.0
+    _, lots = _after_depot(e)
+    for g, h in holders.items():
+        bought = sum(q for good, who, q in lots if good == g and who == h.name)
+        assert bought == pytest.approx(10.0), (g, h.name, lots)
+
+
+def test_the_depot_never_buys_a_houses_own_inputs():
+    """The Calera burns piedra into cal: the depot leaves its piedra alone."""
+    e = SimEngine(seed=1700, verbose=False)
+    e.governor.treasury = 100_000.0
+    for g in config.TOWN_DEPOT_GOODS:
+        e.town.endowment[g] = 0.0
+    calera, cantera = _house(e, "Calera"), _house(e, "Cantera")
+    calera.inventory["piedra"] = 30.0
+    cantera.inventory["piedra"] = 30.0
+    seen, lots = _after_depot(e)
+    assert not [l for l in lots if l[1] == calera.name and l[0] == "piedra"]
+    assert seen[calera.name]["piedra"] == 30.0
+    assert any(l[1] == cantera.name and l[0] == "piedra" for l in lots)  # the control
+
+
+def test_building_inputs_reads_the_recipe_of_the_buildings_good():
+    e = SimEngine(seed=1700, verbose=False)
+    (quarry,) = _house(e, "Cantera").buildings
+    (kiln,) = _house(e, "Calera").buildings
+    (tiles,) = _house(e, "Tejar").buildings
+    assert building_inputs(quarry) == {}                 # a farm makes its good from nothing
+    assert building_inputs(kiln) == {"piedra": 2}
+    assert building_inputs(tiles) == {"clay": 2}
