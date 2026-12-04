@@ -93,7 +93,7 @@ Daniel chose to generate through the **SJinn connector** he already pays for, us
 **Characters are drawn in code for now** (`build_characters.py`). Do not spend credits on characters or animation until Daniel asks.
 
 ### Cost
-`nano-banana-pro` at 2K is 150 credits, about $0.09 (GVP `rates.json`). The balance was 24,945 credits on 2026-12-01 and is **shared with the GVP show**. One image holds a whole sheet that code slices up, so the full set is about 10–15 images: roughly 2,000 credits. Log every spend in `tools/art/style.json` → `ledger`.
+The credit balance is **shared with the GVP show**. One image holds a whole sheet that code slices up, so the full set is about 10–15 images. Log every spend in the ledger, `art_raw/ledger.json` (kept out of git).
 
 ### The rules (each one cost GVP real credits to learn)
 1. **Lock the look first.** `tools/art/style.json` holds the view, the style line and the "never draw" line. One approved style sheet is passed as image 1 with every request.
@@ -173,11 +173,11 @@ Then §5 step 1 (buildings as objects) with placeholders.
 
 ## 12. Requests for Workstream A
 
-_(empty — add here when B needs data the simulation does not expose)_
+- 2026-12-03 — **Wall works progress** in `turn_log` (stones laid, or share of the wall built), once the wall contracts of `GAME_CONCEPT.md` §6 exist, so the view can raise the wall as the city pays for it (`docs/ART_ACT1_ASHES.md` §4). Until then the view goes by year.
 
 ## 13. Log
 
 - 2026-12-01 — Brief written. Spectator view v1 exists with code-drawn placeholders. No style decisions made yet.
-- 2026-12-01 — Pipeline decided: SJinn sheets with GVP-style gates; characters in code. Style sheet v1 submitted (task `676e4dad-7be6-447f-8637-d369cf236922`, 150 credits), awaiting Daniel's approval. `compile.py`, `pack.py` and `assets.json` are not written yet.
+- 2026-12-01 — Pipeline decided: SJinn sheets with GVP-style gates; characters in code. Style sheet v1 submitted (task `676e4dad-7be6-447f-8637-d369cf236922`), awaiting Daniel's approval. `compile.py`, `pack.py` and `assets.json` are not written yet.
 - 2026-12-01 — **Isometric decided.** Style sheet v1 came out isometric and Daniel approved it and chose to keep it. The 80×48 square map stays; `/spectate` must draw it as diamonds (64×32 px tiles). §4 and §5 above were written for a top-down view: read them with that change. First buildings sheet: top row sliced cleanly into 4 sprites (`art_raw/_packed/buildings-town-a/`); bottom row had terrain from the style sheet bleeding in and was re-specified as `buildings-town-b` with an explicit no-terrain rule (`style.json` → `sheet_rule`). SJinn's file host is unreachable from Claude's shells: Daniel runs `python tools/art/art.py pull`, or pastes the image into chat.
 - 2026-12-01 — **Isometric renderer v1 in `/spectate`.** Ground and city wall are drawn in code; `spectate.py` packs every BUILDING block of the map with published sprites (mirrored ones swap footprint) and puts stalls on the market ring; objects and people are depth-sorted; the camera eases in on the speaker (`cam=0` or key `c` turns that off). Known gaps: buildings are tall for a one-tile street grid, so many streets are hidden behind roofs; code-drawn characters do not match the art; farms have fields but no farm buildings; ships are still boxes; houses are not yet tied to the building their trading house owns. 10 sprites published, 8 sheets specified and unspent.

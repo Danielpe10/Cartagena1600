@@ -31,6 +31,7 @@ Claude's shells cannot reach SJinn's file host, so `pull` is the one step Daniel
 import datetime
 import json
 import pathlib
+import subprocess
 import sys
 import urllib.request
 
@@ -38,6 +39,11 @@ HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
 RAW = ROOT / "art_raw"
 STYLE_FILE = HERE / "style.json"
+# Spend is kept out of git: published files carry no credit figures (Daniel, 2026-12-04).
+LEDGER_FILE = RAW / "ledger.json"
+# Until 2026-12-04 the ledger was style.json["ledger"]; a copy that has no ledger file yet
+# seeds it once from that commit's style.json, so no past spend is lost.
+LEDGER_SEED_COMMIT = "29e0a0e"
 ASSETS_FILE = HERE / "assets.json"
 PALETTE_FILE = HERE / "palette.json"
 KEY = (255, 0, 255)          # background colour every sheet is asked to use
@@ -143,6 +149,27 @@ def cmd_emit(sid):
 
 # ---- record / approve / status ----------------------------------------------------------------------------
 
+def load_ledger():
+    """Spend so far: art_raw/ledger.json (git-ignored). Seeded once from git history if missing."""
+    if LEDGER_FILE.exists():
+        return json.loads(LEDGER_FILE.read_text(encoding="utf-8"))
+    ledger = load(STYLE_FILE).get("ledger")          # an older style.json still holding it
+    if ledger is None:
+        try:
+            old = subprocess.run(["git", "show", LEDGER_SEED_COMMIT + ":tools/art/style.json"],
+                                 cwd=ROOT, capture_output=True, text=True, encoding="utf-8", check=True).stdout
+            ledger = json.loads(old).get("ledger", [])
+        except (OSError, subprocess.CalledProcessError, ValueError):
+            ledger = []
+    save_ledger(ledger)
+    return ledger
+
+
+def save_ledger(ledger):
+    RAW.mkdir(parents=True, exist_ok=True)
+    LEDGER_FILE.write_text(json.dumps(ledger, indent=1, ensure_ascii=False), encoding="utf-8")
+
+
 def cmd_record(sid, task, url, why=""):
     assets = load(ASSETS_FILE)
     sheet = sheet_of(assets, sid)
@@ -153,8 +180,9 @@ def cmd_record(sid, task, url, why=""):
     sheet.update({"task": task, "url": url, "approved": None, "recorded": today(),
                   "made_with": layout_of(style, sheet)})
     save(ASSETS_FILE, assets)
-    style["ledger"].append({"at": today(), "stage": sid, "credits": style["credits_per_image"]})
-    save(STYLE_FILE, style)
+    ledger = load_ledger()
+    ledger.append({"at": today(), "stage": sid, "credits": style["credits_per_image"]})
+    save_ledger(ledger)
     print("recorded {} -> {}".format(sid, task))
 
 
@@ -201,7 +229,7 @@ def cmd_approve(sid):
 def cmd_status():
     style, assets = load(STYLE_FILE), load(ASSETS_FILE)
     ss = style["style_sheet"]
-    spent = sum(e.get("credits", 0) for e in style["ledger"])
+    spent = sum(e.get("credits", 0) for e in load_ledger())
     print("style sheet : {}".format("approved " + ss["approved"] if ss.get("approved") else "NOT approved"))
     print("spent       : {} credits (~${:.2f})".format(spent, spent * style["usd_per_credit"]))
     for sid, s in assets["sheets"].items():

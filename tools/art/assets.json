@@ -2087,6 +2087,218 @@
         "4:3",
         "https://edit.comfyonline.app/ac683588-3078-4d19-9062-9b56650db2e8.png"
       ]
+    },
+    "ruinas-1": {
+      "what": "buildings",
+      "cols": 2,
+      "rows": 2,
+      "aspect_ratio": "4:3",
+      "each": "Each one is complete and free-standing, with both front walls visible down to the base, seen from above so that the inside of the open shell shows.",
+      "cells": [
+        {
+          "id": "ruina_casa_alta",
+          "footprint": [
+            2,
+            2
+          ],
+          "desc": "the burnt-out shell of a two-storey Spanish colonial town house: whitewashed stone walls standing to the upper floor with ragged broken tops, black soot above the empty window openings and the doorway, open to the sky with a few charred beams across the top and the dark inside seen from above, a heap of broken terracotta tiles and stones against the front wall"
+        },
+        {
+          "id": "ruina_casa_baja",
+          "footprint": [
+            2,
+            3
+          ],
+          "desc": "the burnt-out shell of a one-storey Spanish colonial house: ochre plastered walls broken to half their height, one corner fallen into a heap of rubble, black soot round the doorway and the window openings, open to the sky with charred beams lying across the dark inside"
+        },
+        {
+          "id": "ruina_bohio",
+          "footprint": [
+            2,
+            2
+          ],
+          "desc": "the remains of a burnt palm-thatch hut: four blackened wooden corner posts and two roof poles still standing, a low ring of cracked mud wall, a mound of grey ash and charred thatch on the ground, a cracked clay jar"
+        },
+        {
+          "id": "ruina_bodega",
+          "footprint": [
+            2,
+            3
+          ],
+          "desc": "the burnt-out shell of a large harbour warehouse: thick ochre plastered walls with two tall round-arched doorways, black soot above the arches, open to the sky with the charred ends of great roof beams sticking out of the wall tops, broken barrels and a heap of rubble by the door"
+        }
+      ],
+      "note": "2026-12-03 Act I 'Ashes' (docs/ART_ACT1_ASHES.md): burnt shells that code cannot derive from the standing sprites. Footprints match casa_alta, casa_baja, bohio, bodega. Spend approved by Daniel 2026-12-03.",
+      "view": "isometric pixel-art view, exactly the same viewing angle as image 1: each object is seen from above and from one corner, showing its two front-facing walls (the left-front wall and the right-front wall) and, from above, the open inside, with the long side of each building running up and to the right",
+      "task": "ac7fe964-e419-4827-8cd0-dccc5d8636dd",
+      "url": "https://edit.comfyonline.app/result/01ff6354-54ec-4ef1-816f-abac5cd48acd.jpg",
+      "approved": "2026-12-03",
+      "recorded": "2026-12-03",
+      "made_with": [
+        2,
+        2,
+        "4:3",
+        "https://edit.comfyonline.app/ac683588-3078-4d19-9062-9b56650db2e8.png"
+      ]
+    },
+    "ruinas-2": {
+      "what": "objects",
+      "cols": 2,
+      "rows": 2,
+      "aspect_ratio": "4:3",
+      "each": "Each one is complete and free-standing, seen whole down to its base.",
+      "view": "isometric pixel-art view, exactly the same viewing angle as image 1: each object is seen from above and from one corner, showing its two front-facing sides, with its long side running up and to the right",
+      "cells": [
+        {
+          "id": "trinchera_pipas",
+          "footprint": [
+            4,
+            1
+          ],
+          "desc": "a short straight stretch of a hasty earthwork defence line: a row of big wooden wine casks filled with sand standing side by side on a low bank of earth, two casks split open and spilling sand, a few broken sharpened stakes leaning in front"
+        },
+        {
+          "id": "boqueron_ruina",
+          "footprint": [
+            3,
+            3
+          ],
+          "desc": "a small square stone fort with low thick grey-brown stone walls and a flat gun platform on top, battered: one corner of the parapet knocked down into a heap of stones, black soot marks on the walls, an old iron cannon lying off its broken wooden carriage on the platform"
+        },
+        {
+          "id": "galera_quemada",
+          "footprint": [
+            5,
+            2
+          ],
+          "desc": "the burnt hull of a long narrow oared galley lying tilted on its side: blackened hull timbers, the deck burnt through, a broken stump of a mast, a row of charred oar ports along the side"
+        },
+        {
+          "id": "escombros",
+          "footprint": [
+            2,
+            2
+          ],
+          "desc": "a heap of rubble: broken grey stones, broken terracotta roof tiles and lumps of white plaster, with three long charred wooden beams lying across it"
+        }
+      ],
+      "note": "2026-12-03 Act I: the 1586 field works (cask trench at La Caleta, El Boqueron, a burnt galley) and a rubble heap. Spend approved by Daniel 2026-12-03.",
+      "task": "3793b2ed-c823-48f3-8a17-9b883e4b4255",
+      "url": "https://edit.comfyonline.app/result/1eb0117e-e1a5-460b-93b0-1ac5fadaf9b4.jpg",
+      "approved": "2026-12-03",
+      "recorded": "2026-12-03",
+      "made_with": [
+        2,
+        2,
+        "4:3",
+        "https://edit.comfyonline.app/ac683588-3078-4d19-9062-9b56650db2e8.png"
+      ]
+    },
+    "ruinas-3": {
+      "what": "buildings",
+      "cols": 2,
+      "rows": 2,
+      "aspect_ratio": "4:3",
+      "each": "Each one is complete and free-standing, with both front walls visible down to the base, seen from above so that the inside of the open shell shows.",
+      "view": "isometric pixel-art view, exactly the same viewing angle as image 1: each object is seen from above and from one corner, showing its two front-facing walls (the left-front wall and the right-front wall) and, from above, the open inside, with the long side of each building running up and to the right",
+      "cells": [
+        {
+          "id": "ruina_madera",
+          "footprint": [
+            2,
+            3
+          ],
+          "desc": "the burnt remains of a large timber warehouse: the blackened wooden frame of corner posts and a few roof beams still standing, some charred wall planks still nailed on low down, a heap of ash and burnt planks inside, a few terracotta tiles scattered at the foot"
+        },
+        {
+          "id": "ruina_molino",
+          "footprint": [
+            2,
+            3
+          ],
+          "desc": "the burnt remains of a mill house: low stone walls broken to different heights, a big round millstone lying cracked among charred beams inside, the blackened wooden frame of the mill gear leaning, rubble at the foot"
+        },
+        {
+          "id": "ruina_iglesia",
+          "footprint": [
+            4,
+            4
+          ],
+          "desc": "the burnt-out shell of a small Spanish colonial church: the whitewashed stone front with its round-arched doorway and a bell gable with two empty arches still standing, black soot above the door, the long side walls broken to half height, open to the sky with charred beams across the nave, rubble at the foot"
+        },
+        {
+          "id": "ruina_portales",
+          "footprint": [
+            3,
+            4
+          ],
+          "desc": "the burnt-out shell of a two-storey Spanish colonial civic building with an arcade of round stone arches along its front at ground level: the arcade still standing and soot-blackened, the upper floor walls broken off raggedly, open to the sky with charred beams, rubble under the arches"
+        }
+      ],
+      "note": "2026-12-03 Act I: ruins for the families ruinas-1 does not cover (timber buildings, mills, churches and convents, arcaded civic buildings). Spend approved by Daniel 2026-12-03. ruina_molino (water wheel) not used: replaced by ruinas-4 ruina_tahona.",
+      "task": "d8b2135a-be78-439f-ae25-75f20bea5bc1",
+      "url": "https://edit.comfyonline.app/result/3dc1c56b-2d32-4aa2-a2cc-4756e63e4068.jpg",
+      "approved": "2026-12-03",
+      "recorded": "2026-12-03",
+      "made_with": [
+        2,
+        2,
+        "4:3",
+        "https://edit.comfyonline.app/ac683588-3078-4d19-9062-9b56650db2e8.png"
+      ]
+    },
+    "ruinas-4": {
+      "what": "objects",
+      "cols": 2,
+      "rows": 2,
+      "aspect_ratio": "4:3",
+      "each": "Each one is complete and free-standing, seen whole down to its base.",
+      "view": "isometric pixel-art view, exactly the same viewing angle as image 1: each object is seen from above and from one corner, showing its two front-facing sides, with its long side running up and to the right",
+      "cells": [
+        {
+          "id": "ruina_tahona",
+          "footprint": [
+            2,
+            3
+          ],
+          "desc": "the burnt remains of a mill worked by a mule: low stone walls broken to different heights, inside them a big round millstone on its stone bed with a long charred wooden beam fixed to its centre for the mule to pull round, blackened roof posts leaning, rubble at the foot"
+        },
+        {
+          "id": "ruina_trapiche",
+          "footprint": [
+            3,
+            2
+          ],
+          "desc": "the burnt remains of a small sugar mill: three tall upright wooden rollers in a heavy wooden frame, scorched black, under the charred posts of a fallen shed roof, a cracked copper boiling pan on a low brick hearth beside it"
+        },
+        {
+          "id": "andamio",
+          "footprint": [
+            2,
+            2
+          ],
+          "desc": "a builders' wooden scaffolding standing on its own: a frame of tall rough poles lashed together, two levels of plank walkways, a ladder leaning on it, a bucket hanging from a rope"
+        },
+        {
+          "id": "materiales_obra",
+          "footprint": [
+            2,
+            1
+          ],
+          "desc": "a builders' store of materials on the ground: a stack of rough grey coral stone blocks, three small wooden casks of white lime with one open, a neat stack of terracotta roof tiles, and a pile of sawn timber planks"
+        }
+      ],
+      "note": "2026-12-03: ruinas-3's mill came with a water wheel (no streams at Cartagena); tahona (mule mill) replaces it. Trapiche ruin, scaffolding and a materials pile for works sites fill the sheet. Spend approved by Daniel 2026-12-03 ('do all').",
+      "task": "f40b1143-87a2-4934-9b9f-f0a0631c5fb0",
+      "url": "https://edit.comfyonline.app/result/72148be4-3167-4a0f-b941-1e65ac15e9b5.jpg",
+      "approved": null,
+      "recorded": "2026-12-04",
+      "made_with": [
+        2,
+        2,
+        "4:3",
+        "https://edit.comfyonline.app/ac683588-3078-4d19-9062-9b56650db2e8.png"
+      ]
     }
   },
   "planned_not_specified_yet": {
