@@ -720,6 +720,12 @@ REENTRY_GOLD_MULT:         float = 1.2
 WORKER_COMMIT_TURNS:        int   = 4   # turns between workforce changes
 # Maximum workers hired or fired in a single decision (rate limiter).
 MAX_WORKER_CHANGE_PER_TURN: int   = 3
+# A processor or finisher holding more of its own output unsold than this many
+# turns of what its target hands would make hires nobody; if its inputs in hand also cannot
+# keep its hands busy, it sheds the idle hands (Building.staffing_cap). Before
+# Dec 2026 the hiring rule looked only at the capacity ceiling: the Aserradero
+# hired up to 26 hands with 100+ cut_timber unsold and no logs, and failed.
+STAFF_GLUT_TURNS:           int   = 4
 
 # ── Processor/Finisher starting inventory (warm-start) ──────────────────────
 # Processors spawn with this many turns of intermediate output pre-made, so

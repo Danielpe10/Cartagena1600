@@ -4,26 +4,26 @@
   "turns": 40,
   "figures": {
     "1700": {
-      "money_stock": 80974.88,
-      "houses_gold": 76383.43,
-      "treasury": 1687.82,
-      "household_gold": 2412.37,
+      "money_stock": 79338.45,
+      "houses_gold": 75475.04,
+      "treasury": 1201.36,
+      "household_gold": 2255.11,
       "failed_houses": 0,
-      "workers": 384,
-      "happiness": 0.673,
-      "mean_price": 26.7588,
+      "workers": 352,
+      "happiness": 0.633,
+      "mean_price": 27.5912,
       "largest_unexplained_money_move": 0.1
     },
     "42": {
-      "money_stock": 80043.98,
-      "houses_gold": 75897.6,
-      "treasury": 1168.28,
-      "household_gold": 2639.56,
+      "money_stock": 79935.33,
+      "houses_gold": 75666.79,
+      "treasury": 1200.32,
+      "household_gold": 2539.1,
       "failed_houses": 0,
-      "workers": 337,
-      "happiness": 0.564,
-      "mean_price": 27.84,
-      "largest_unexplained_money_move": 0.01
+      "workers": 328,
+      "happiness": 0.716,
+      "mean_price": 27.414,
+      "largest_unexplained_money_move": 0.02
     }
   },
   "history": [
@@ -36,6 +36,7 @@
     "Review fixes W1-W6 and the should-fix items on construction-works: only the Casas Grandes depot cap moves the figures (Town.depot_cap is at least each housing tier's bill, so fired_brick 36 -> 40 and the depot may buy 4 more brick; seed 1700 depot spend +24 PoE over 40 turns, treasury -44, the Horno's sales shift houses_gold -303 and household_gold +418; seed 42 barely moves). W1-W6, the producers spared in the 1586 start, works keeping production inputs, the depot leaving works materials and the nits move nothing with the 1586 start off (checked after each commit). Unexplained money <= 0.1.",
     "A (wear): sound buildings now become damaged by material (WEAR_ODDS_PER_TURN, one draw per sound building a turn from the engine's generator) and rule houses repair them; the extra draws and the repair works (materials and labour) take the run on a different course. Over 40 turns at most 2 of 43 buildings stand damaged at once; unexplained stays <= 0.01.",
     "D (the wall by auction, muralla.py): the Crown cries the first stretch once the treasury holds the ceiling plus MURALLA_TREASURY_FLOOR (turn 39 on seed 1700, turn 38 on seed 42); rule-driven builders bid with a margin drawn from the engine's generator, which moves the rest of the run; on seed 42 the Tejar wins at turn 40 and the treasury pays its 20% advance. Unexplained unchanged (<= 0.01).",
-    "Depot rotating start (Daniel): step 0b calls the holders of depot goods from a start that rotates with the turn, so the one budget no longer goes first to the Aserradero every turn; the quarry, lime kiln and tile works sell to the depot in their turn"
+    "Depot rotating start (Daniel): step 0b calls the holders of depot goods from a start that rotates with the turn, so the one budget no longer goes first to the Aserradero every turn; the quarry, lime kiln and tile works sell to the depot in their turn",
+    "Sawmill failure fix: houses buy the countryside's units of the construction goods from the reserve again (paying CAMPO; the depot's units stay the Governor's), and mills and workshops hire nobody with a glut of unsold output or no inputs in hand and shed idle hands when both (Building.staffing_cap)"
   ]
 }

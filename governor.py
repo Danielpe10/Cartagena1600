@@ -882,8 +882,10 @@ class Governor:
                     if materials_ok:
                         # Consume the physical materials (supply-chain gating)
                         for good, need in materials.items():
-                            town.endowment[good] = max(
-                                0.0, town.endowment.get(good, 0.0) - need)
+                            if hasattr(town, "draw_for_crown"):     # the depot's own units first
+                                town.draw_for_crown(good, need)
+                            else:
+                                town.endowment[good] = max(0.0, town.endowment.get(good, 0.0) - need)
                         material_cost = 0.0  # already included in construction_cost
 
                 if not materials_ok:

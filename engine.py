@@ -1862,6 +1862,7 @@ class SimEngine:
                 self.governor.treasury          -= cost
                 depot_spent                     += cost
                 self.town.endowment[good]       = self.town.endowment.get(good, 0.0) + buy_qty
+                self.town.add_crown_stock(good, buy_qty)        # the Governor's: never sold to houses
                 turn_log["events"].append({
                     "name": "DEPOT",
                     "description": (

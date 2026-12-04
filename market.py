@@ -650,10 +650,10 @@ class Market:
         endowment that local mills and weavers depend on.  Merchants access
         the open market exclusively through Stage 2.5 (post-consumer surplus).
 
-        The royal depot's goods (config.TOWN_DEPOT_GOODS) are not sold here:
-        the treasury paid a house for that stock (engine step 0b) and it is
-        kept for the Governor's housing. A house that needs one of them (the
-        Calera's piedra) buys it from its producer in Stage 1.5.
+        Of the royal depot's goods (config.TOWN_DEPOT_GOODS) only the
+        countryside's units are sold here (Town.for_sale), paid to CAMPO: the
+        units the treasury paid a house for (engine step 0b) are the Governor's,
+        kept for his housing, and never sold to houses.
         """
         from agents.merchant import Merchant as _MerchStage1
         if isinstance(agent, _MerchStage1):
@@ -661,13 +661,11 @@ class Market:
         records: List[TradeRecord] = []
 
         for resource in TOWN_SUPPLIES:
-            if resource in config.TOWN_DEPOT_GOODS:
-                continue          # the Governor's depot, not a backstop for houses
             want = agent.desired_purchase(resource)  # type: ignore
             if want <= 0:
                 continue
 
-            available = town.endowment.get(resource, 0.0)
+            available = town.for_sale(resource) if hasattr(town, "for_sale") else town.endowment.get(resource, 0.0)
             qty       = min(want, available)
             if qty <= 0:
                 continue
@@ -1027,7 +1025,7 @@ class Market:
             # reserves are notionally purchased by the population too.
             if remaining > 0 and resource in TOWN_SUPPLIES:
                 avail   = town.endowment.get(resource, 0.0)
-                draw    = min(remaining, avail)
+                draw    = min(remaining, town.for_sale(resource) if hasattr(town, "for_sale") else avail)
                 # Apply remaining budget cap to endowment draw too
                 if total_budget > 0 and draw > 0:
                     price_e = self._clamp_price(resource, self.last_price.get(resource, BASE_PRICES.get(resource, 0.0)))

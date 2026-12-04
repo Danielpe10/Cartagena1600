@@ -8,23 +8,84 @@ from engine import SimEngine
 
 
 def test_houses_never_buy_the_depots_stock_from_the_reserve():
-    """The treasury paid a house for the depot's stock; no house may buy it back
-    from the reserve (and pay CAMPO for it). The Calera gets its piedra from the
-    Cantera on the market instead, and money stays explained."""
+    """The treasury paid a house for the depot's stock (Town.crown_stock); no house buys
+    it back from the reserve. Houses may buy the countryside's units of those goods (its
+    regen backstop) and pay CAMPO for them. Over a long run the Crown's units only grow by
+    the depot's purchases and fall by the Governor's own draws, and money stays explained."""
     e = SimEngine(seed=1700, verbose=False)
-    from_reserve, from_cantera, worst = [], 0.0, 0.0
+    t = e.town
+    drawn = {}
+    real_draw = t.draw_for_crown
+
+    def draw_for_crown(good, qty):
+        drawn[good] = drawn.get(good, 0.0) + min(float(qty), t.crown_held(good))
+        return real_draw(good, qty)
+    t.draw_for_crown = draw_for_crown
+    worst, sold_to_houses = 0.0, 0.0
     for _ in range(80):
+        before = {g: t.crown_held(g) for g in config.TOWN_DEPOT_GOODS}
+        drawn.clear()
         log = e.run_turn()
         worst = max(worst, abs(log["flows"]["unexplained"]))
-        for tr in log["trades"]:
-            if tr["resource"] in config.TOWN_DEPOT_GOODS and tr["seller"] == "TOWN":
-                from_reserve.append((log["turn"], tr["buyer"], tr["resource"], tr["qty"]))
-            if tr["resource"] == "piedra" and "Calera" in tr["buyer"] \
-                    and "Cantera" in tr["seller"]:
-                from_cantera += tr["qty"]
-    assert from_reserve == []
-    assert from_cantera > 0, "the Calera bought no piedra from the Cantera"
+        for g in config.TOWN_DEPOT_GOODS:
+            depot_in = sum(q for gg, _who, q in _lots_by_seller(log) if gg == g)
+            assert t.crown_held(g) >= before[g] + depot_in - drawn.get(g, 0.0) - 0.1, (log["turn"], g)   # the events round to 0.1
+        sold_to_houses += sum(tr["qty"] for tr in log["trades"]
+                              if tr["resource"] in config.TOWN_DEPOT_GOODS and tr["seller"] == "TOWN")
     assert worst <= 0.05
+    assert sold_to_houses > 0, "houses bought none of the countryside's units"
+
+
+def _lots_by_seller(log):
+    """(good, seller, qty) for each DEPOT event of a turn."""
+    import re
+    out = []
+    for ev in log["events"]:
+        if isinstance(ev, dict) and ev.get("name") == "DEPOT":
+            m = re.search(r"compró ([\d.]+) (\w+) de (.+) @", ev["description"])
+            out.append((m.group(2), m.group(3), float(m.group(1))))
+    return out
+
+
+def test_a_house_buys_only_the_countrysides_units_of_a_depot_good_and_pays_campo():
+    """Reserve of 50 cut_timber, 40 of them the Crown's: a house that wants 30 gets the
+    countryside's 10, pays CAMPO for them, and the Crown's 40 stay."""
+    import ledger
+    e = SimEngine(seed=1700, verbose=False)
+    t = e.town
+    t.endowment["cut_timber"] = 50.0
+    t.crown_stock = {"cut_timber": 40.0}
+    buyer = _house(e, "Horno")
+    buyer.gold = 10_000.0
+    buyer.desired_purchase = lambda r: 30.0 if r == "cut_timber" else 0.0
+    book = ledger.Ledger()
+    ledger.use(book)
+    recs = e.market._fill_raw_buys(buyer, t, 1)
+    got = sum(r.quantity for r in recs if r.resource == "cut_timber")
+    assert got == pytest.approx(10.0)
+    assert t.crown_held("cut_timber") == pytest.approx(40.0)
+    assert t.endowment["cut_timber"] == pytest.approx(40.0)
+    assert t.crown_sales == 0.0                     # nothing of the Crown's was sold
+    price = next(r.price for r in recs if r.resource == "cut_timber")
+    assert book.turn_out["CAMPO:reserve stock bought by houses"] == pytest.approx(-10.0 * price)
+
+
+def test_the_depots_purchases_are_the_crowns_and_the_countryside_regenerates_beside_them():
+    from town import Town
+    t = Town()
+    g = "fired_brick"
+    free = config.TOWN_DEPOT_GOODS[g] * config.TOWN_ENDOWMENT_CAP_TURNS
+    t.crown_stock = {}
+    t.endowment[g] = 30.0
+    t.add_crown_stock(g, 30.0)                      # what the depot bought
+    for _ in range(40):
+        t.regenerate()
+    assert t.crown_held(g) == pytest.approx(30.0)   # kept, never cut back
+    assert t.countryside_held(g) == pytest.approx(free)
+    assert t.for_sale(g) == pytest.approx(free)
+    t.draw_for_crown(g, 35.0)                       # the Governor's housing: his own first
+    assert t.crown_held(g) == pytest.approx(0.0)
+    assert t.countryside_held(g) == pytest.approx(free - 5.0)
 
 
 def test_ciudad_spawns_the_whole_default_roster():
@@ -242,3 +303,50 @@ def test_depot_call_order_rotates_over_the_holders_only():
     assert orders == [["a", "b", "c"], ["b", "c", "a"], ["c", "a", "b"]]
     assert depot_call_order(roster, 3) == depot_call_order(roster, 0)   # the turn alone decides
     assert depot_call_order([none], 7) == []
+
+
+def _sawmill(e, workers, cut, logs):
+    a = _house(e, "Aserradero")
+    (b,) = a.buildings
+    a.gold = 5_000.0
+    b.workers, b._capacity_top, b._hire_lock = workers, 40, 0
+    b._sold_out_streak = b._idle_streak = 0
+    a.inventory["cut_timber"], a.inventory["timber_log"] = float(cut), float(logs)
+    a.sold_last_turn = {}
+    return b
+
+
+def test_a_mill_with_unsold_stock_and_no_inputs_sheds_hands():
+    """The Aserradero under the 1586 start hired up to 26 hands with 100+ cut_timber
+    unsold and no logs, and failed. The hiring rule now looks at what it can use."""
+    e = SimEngine(seed=1700, scenario="cartagena_1600", verbose=False)
+    b = _sawmill(e, workers=20, cut=100, logs=0)
+    b.decide_hiring(e.town)
+    assert b.workers < 20                                    # sheds the idle hands
+    b = _sawmill(e, workers=20, cut=100, logs=200)           # inputs, but a glut: hires nobody
+    b.decide_hiring(e.town)
+    assert b.workers == 20
+    b = _sawmill(e, workers=20, cut=0, logs=0)               # sold out, but no logs: hires nobody
+    b.decide_hiring(e.town)
+    assert b.workers == 20
+    b = _sawmill(e, workers=20, cut=0, logs=200)             # the control: logs and no stock, it hires
+    b.decide_hiring(e.town)
+    assert b.workers > 20
+
+
+def test_staffing_cap_holds_a_workshop_to_its_stock_and_inputs():
+    e = SimEngine(seed=1700, scenario="cartagena_1600", verbose=False)
+    from resources import RECIPES
+    ws = next(w for a in e.agents for w in getattr(a, "workshops", []) or [])
+    fin = ws.chain.finished
+    inputs = RECIPES[fin]["inputs"]
+    ws.workers = 12
+    for g in inputs:
+        ws.inventory[g] = 0.0
+    ws.inventory[fin] = 1_000.0
+    assert ws.staffing_cap(fin, 30) < 12                     # glut and starved: shed
+    for g, q in inputs.items():
+        ws.inventory[g] = q * 100
+    assert ws.staffing_cap(fin, 30) == 12                    # glut only: hold
+    ws.inventory[fin] = 0.0
+    assert ws.staffing_cap(fin, 30) == 30                    # neither: the rule's own target
