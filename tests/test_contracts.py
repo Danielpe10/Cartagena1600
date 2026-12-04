@@ -146,6 +146,53 @@ def test_a_player_buildings_loss_is_counted_once():
     assert losses > 0                                         # the work and the wages were losses for the house
 
 
+def test_a_players_building_keeps_its_float_and_pays_out_only_the_cash_above_it():
+    """Daniel, 2026-12-04 (E25; QA finding 1): the house keeps the operating budget as a float;
+    only cash above it goes to the player; a loss draws the float down and later profits
+    refill it before anything is paid out; a top-up raises the float."""
+    from player import PlayerCasa, PlayerBuilding
+
+    class House:
+        gold, open_works = 200.0, []
+    p, h = PlayerCasa(name="X", archetype="comerciante"), House()
+    p.gold = 0.0
+    pb = PlayerBuilding(agent=h, chain_key="grain", stage="finisher", label="L", deed_price=0.0, working_balance=200.0)
+
+    def turn(net):
+        pb.snapshot_turn_start()
+        h.gold += net
+        return p.building_income(pb)
+    assert turn(50.0) == 50.0 and (p.gold, h.gold) == (50.0, 200.0)       # profit above the float: paid out
+    assert turn(-80.0) == -80.0 and (p.gold, h.gold) == (50.0, 120.0)     # a loss draws the float down
+    turn(30.0)
+    assert (p.gold, h.gold) == (50.0, 150.0)                              # a profit refills it first
+    turn(100.0)
+    assert (p.gold, h.gold) == (100.0, 200.0) and pb._last_paid_out == 50.0
+    assert p.fund_building(pb, 100.0) == 100.0 and pb.working_balance == 300.0
+    turn(20.0)
+    assert (p.gold, h.gold) == (20.0, 300.0)                              # the float is now 300
+    h.open_works = [{"kind": "new"}]                                      # while its work is open, nothing is paid out
+    turn(40.0)
+    assert (p.gold, h.gold) == (20.0, 340.0)
+
+
+def test_a_profitable_player_building_with_losing_turns_does_not_fail():
+    """QA 2026-12-04, finding 1: with every profit swept out and every loss left in the house,
+    this building (seed 1700, budget 200) failed at turn 63 after paying the player 1,977."""
+    e = _engine()
+    e.add_player("Don Diego", "comerciante")
+    e.player.gold = 5000
+    pb = e.add_player_building("grain", "finisher", operating_budget=200)
+    start = e.player.gold
+    losing = 0
+    for _ in range(100):
+        log = e.run_turn()
+        assert abs(log["flows"]["unexplained"]) < 1.0
+        losing += pb._last_income < -0.01
+        assert not pb.agent.bankrupt, e.turn
+    assert losing >= 5 and e.player.gold > start and pb in e.player.buildings
+
+
 def test_demolition_salvages_materials_and_makes_no_money():
     """Bug 3: Casa.remove_building refunded DEMOLISH_RETURN_RATE x the building's cost in gold
     paid by nobody. Now the salvage is a share of its materials, in kind."""

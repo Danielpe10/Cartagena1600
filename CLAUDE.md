@@ -94,6 +94,7 @@ Starting point was El Cid's `cerebro_cid.py` v7 (`Games/el-cid-source/cerebro/`)
 
 ## Player Building Accounting (player.py)
 - `PlayerBuilding._last_income` = actual net gold delta (revenue − costs − input buys)
+- `PlayerBuilding.working_balance` = the float its house keeps (operating budget + `fund_building` top-ups); `building_income` pays the player only the house's cash above it (`_last_paid_out`), and nothing while the building's work is open (Daniel, E25)
 - `agent._last_revenue` = sales income; `agent._last_cost` = wages + storage
 - **Input purchases are NOT in `_last_cost`** — implied input spend = `_last_revenue − _last_cost − _last_income`
 

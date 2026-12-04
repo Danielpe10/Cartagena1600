@@ -860,6 +860,7 @@ class SimEngine:
             label      = label,
             deed_price = deed_price,
             cost_paid  = work_cost,
+            working_balance = float(operating_budget),
         )
         self.player.acquire_building(pb)
 

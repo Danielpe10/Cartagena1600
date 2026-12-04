@@ -28,8 +28,8 @@ Each turn (WorksBook.advance, after the market clears):
      service: sound, in its new material (a new building joins its owner);
   4. a work that makes no progress for WORKS_STALL_TURNS turns, or whose owner
      is bankrupt, is abandoned (WorksBook._abandon): no money moves, except that a
-     player's new building is wound up and the money left in its house goes back to
-     the player (SimEngine.player_work_abandoned).
+     player's new building is wound up, for either reason, and the money and goods
+     left in its house go back to the player (SimEngine.player_work_abandoned).
 
 State lives on the engine (sim.obras), so a saved world carries it; nothing here
 is module-level state (worldstate._collect_module_state needs no entry).
@@ -68,6 +68,14 @@ def turns_es(n: int) -> str:
     """1 vuelta, 2 vueltas."""
     return "{} vuelta{}".format(int(n), "" if int(n) == 1 else "s")
 _EPS = 1e-6
+
+
+def _wind_up_players(sim: Any, w: dict, owner: Any, events: List[dict]) -> None:
+    """A player's new building whose work was abandoned, for any reason (stalled, or its house
+    bankrupt), is wound up: the money and goods left in its house go back to the player
+    (SimEngine.player_work_abandoned). Before QA 2026-12-04 (finding 10) only "stalled" was."""
+    if w["kind"] == "new" and getattr(w["_building"], "is_player_owned", False) and hasattr(sim, "player_work_abandoned"):
+        sim.player_work_abandoned(owner, events)
 
 
 # --------------------------------------------------------------------------- a building
@@ -253,6 +261,7 @@ class WorksBook:
             w.setdefault("last_progress", int(turn))     # a work from a world saved before the stall limit
             if getattr(owner, "bankrupt", False):
                 self._abandon(w, events, "bankrupt", turn)
+                _wind_up_players(sim, w, owner, events)
                 continue
             progress = False
             inv = owner.inventory
@@ -284,8 +293,7 @@ class WorksBook:
                 w["last_progress"] = int(turn)
             elif int(turn) - int(w["last_progress"]) >= int(config.WORKS_STALL_TURNS):
                 self._abandon(w, events, "stalled", turn)
-                if w["kind"] == "new" and getattr(w["_building"], "is_player_owned", False)                         and hasattr(sim, "player_work_abandoned"):
-                    sim.player_work_abandoned(owner, events)    # the player's money comes back
+                _wind_up_players(sim, w, owner, events)
 
     def _abandon(self, w: dict, events: List[dict], why: str, turn: Optional[int] = None) -> None:
         """Strike a work from the book: nothing more is bought or paid for it. Materials

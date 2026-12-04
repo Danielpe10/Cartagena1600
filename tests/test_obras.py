@@ -229,6 +229,34 @@ def test_an_abandoned_player_building_is_wound_up_and_its_money_returned(monkeyp
     assert abs(log["flows"]["unexplained"]) < 1.0
 
 
+def test_a_player_building_whose_house_goes_bankrupt_during_its_work_is_wound_up(monkeypatch):
+    """QA 2026-12-04, finding 10 (Daniel, E25): a player's work abandoned for any reason is
+    wound up, the bankrupt case included: the money and goods left in the house go back to
+    the player, the building leaves the player's list and worth, the house leaves the roster."""
+    e = _engine(monkeypatch=monkeypatch)
+    e.add_player("Don Diego", "comerciante")
+    e.player.gold = 5000.0
+    pb = e.add_player_building("grain", "finisher", operating_budget=UI_DEFAULT_BUDGET)
+    house = pb.agent
+    e.run_turn()
+    assert e.obras.of_owner(house)                          # its work is open
+    house.inventory["flour"] = house.inventory.get("flour", 0.0) + 7.0
+    have = {g: q for g, q in house.inventory.items() if q > 0}
+    before = {g: e.player.inventory.get(g, 0.0) for g in have}
+    cash = house.gold
+    house.bankrupt = True
+    log = e.run_turn()
+    assert any(ev.get("kind") == "work_abandoned" and ev.get("why") == "bankrupt" and ev.get("house") == house.name
+               for ev in log["events"])
+    assert any(ev.get("kind") == "player_work_wound_up" for ev in log["events"])
+    assert house not in e.agents and pb not in e.player.buildings
+    assert house.gold == 0.0 and not any(q > 0 for q in house.inventory.values())
+    for g, q in have.items():
+        assert e.player.inventory.get(g, 0.0) == pytest.approx(before[g] + q)
+    assert _handed_back(log) == pytest.approx(max(0.0, cash), abs=1.0)
+    assert abs(log["flows"]["unexplained"]) < 1.0
+
+
 def pb_cost(e, pb):
     return obras.cost(obras.plan("workshop", config.BUILD_NEW_MATERIAL, "new")) + UI_DEFAULT_BUDGET
 
