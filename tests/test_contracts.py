@@ -86,3 +86,77 @@ def test_the_rule_driven_city_keeps_up_with_wear():
         assert abs(log["flows"]["unexplained"]) < 1.0
     assert worn >= 10 and repaired >= worn * 0.6, (worn, repaired)
     assert log["city"]["rebuilt_share"] >= 0.85
+
+
+# =========================================================================== C. three old money bugs
+def test_reserve_stock_the_treasury_paid_for_is_sold_for_the_treasury_not_campo(monkeypatch):
+    """Bug 1: a house buying from the reserve paid CAMPO for every unit, even the units the
+    treasury had paid for (the Governor's stimulus grain): city money left twice. Now the
+    treasury's units go first and their money reaches the treasury at step 10b."""
+    import ledger
+    e = _engine()
+    e.run_turn()
+    a = next(x for x in e.agents if isinstance(x, Casa) and not x.bankrupt and x.gold > 500)
+    monkeypatch.setattr(a, "desired_purchase", lambda r: 25.0 if r == "grain" else 0.0)
+    monkeypatch.setattr(a, "input_bid_cap", lambda r: None, raising=False)
+    e.town.endowment["grain"] = 30.0
+    e.town.add_crown_stock("grain", 20.0)            # the stimulus put 20 there, paid by the treasury
+    book = ledger.Ledger()
+    ledger.use(book)
+    price = e.market._clamp_price("grain", e.market.last_price["grain"])
+    e.market._fill_raw_buys(a, e.town, e.turn)
+    assert a.inventory["grain"] >= 25.0 - 1e-9
+    assert book.turn_out["CAMPO:reserve stock bought by houses"] == pytest.approx(-5 * price)   # only the countryside's 5
+    assert e.town.crown_sales == pytest.approx(20 * price)
+    t0 = e.governor.treasury
+    assert e.town.take_crown_sales() == pytest.approx(20 * price) and e.town.crown_sales == 0.0
+    assert e.governor.treasury == t0                  # paid in by the engine at step 10b, not here
+
+
+def test_the_governors_stimulus_food_is_crown_stock_and_money_stays_explained(monkeypatch):
+    """The stimulus marks the food it buys as the treasury's; a whole turn stays explained."""
+    for k in ("GOV_RATCHET_AUSTERITY", "GOV_RATCHET_NORMAL", "GOV_RATCHET_INVESTMENT"):
+        monkeypatch.setattr(config, k, -1.0)          # every turn in stimulus
+    e = _engine()
+    sold = 0
+    for _ in range(6):
+        e.governor.treasury = max(e.governor.treasury, 4000.0)     # a treasury that can pay for food
+        log = e.run_turn()
+        assert abs(log["flows"]["unexplained"]) < 1.0
+        assert e.governor.ratchet_mode == "stimulus"
+        sold += sum(1 for ev in log["events"] if "existencias pagadas por el tesoro" in ev.get("description", ""))
+    assert sold > 0 or e.town.crown_stock.get("grain", 0.0) > 0
+
+
+def test_a_player_buildings_loss_is_counted_once():
+    """Bug 2: the player's building's house bore each turn's loss and the player was charged it
+    again (a profit was credited twice). Now a profit moves house -> player, a loss stays with
+    the house, and money stays explained while the building's work is paid for."""
+    e = _engine()
+    e.add_player("Don Diego", "comerciante")
+    e.player.gold = 5000
+    pb = e.add_player_building("grain", "finisher", operating_budget=1500)
+    after_purchase = e.player.gold
+    losses = 0
+    for _ in range(12):
+        log = e.run_turn()
+        assert abs(log["flows"]["unexplained"]) < 1.0, log["turn"]
+        losses += pb._last_income < -0.01
+        assert e.player.gold >= after_purchase - 1e-6       # a loss is never charged to the player again
+    assert losses > 0                                         # the work and the wages were losses for the house
+
+
+def test_demolition_salvages_materials_and_makes_no_money():
+    """Bug 3: Casa.remove_building refunded DEMOLISH_RETURN_RATE x the building's cost in gold
+    paid by nobody. Now the salvage is a share of its materials, in kind."""
+    e = _engine()
+    e.run_turn()
+    a = next(x for x in e.agents if isinstance(x, Casa) and not x.bankrupt and x.workshops)
+    b = a.workshops[0]
+    gold, money = a.gold, e.money_stock()
+    store = dict(a.inventory)
+    value = a.remove_building(b)
+    assert a.gold == gold and e.money_stock() == pytest.approx(money)
+    assert b not in a.buildings and value > 0
+    for g, q in obras.plan("workshop", obras.material_of(b))["materials"].items():
+        assert a.inventory.get(g, 0.0) - store.get(g, 0.0) == int(q * config.DEMOLISH_RETURN_RATE)

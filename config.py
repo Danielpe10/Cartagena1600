@@ -954,7 +954,8 @@ MILL_CONSTRUCTION_COST:      float = 350.0   # press, rollers, millstone, shed
 WORKSHOP_CONSTRUCTION_COST:  float = 500.0   # looms, frames, finishing equipment
 BODEGA_CONSTRUCTION_COST:    float = 250.0   # stone warehouse near the port
 
-# Demolition return — fraction of construction cost recovered when torn down.
+# Demolition return — share of a building's materials (obras.plan, in its material)
+# salvaged in kind into its house's store when torn down (Casa.remove_building).
 DEMOLISH_RETURN_RATE:        float = 0.40
 
 # ---------------------------------------------------------------------------

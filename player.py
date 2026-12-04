@@ -642,16 +642,20 @@ class PlayerCasa:
     def building_income(self, pb: "PlayerBuilding") -> float:
         """
         Collect net income from a building this turn (called by engine after turn).
-        Positive = profit credited to player; negative = player absorbs loss.
 
-        The building retains its working capital so it can buy inputs next turn.
-        Only the net profit/loss is transferred to the player.
+        The building's house already holds the turn's result in its gold. A profit
+        is moved from the house to the player (house → player, inside the city); a
+        loss stays with the house, which already bore it: its working capital is
+        smaller, and the player tops it up with fund_building(). Before
+        (2026-12-04, money bug 2) the net was added to the player while the house
+        kept it too: a loss was counted twice and a profit made from nothing.
+        Returns the net (positive = profit), also kept for the UI.
         """
         net = pb.net_this_turn()
-        self.gold += net
+        if net > 0:
+            pb.agent.gold -= net
+            self.gold += net
         pb._last_income = net   # persist for UI display
-        # NOTE: we do NOT zero agent.gold — the building needs its working
-        # capital intact to purchase raw materials in future turns.
         return net
 
     def add_player_building(

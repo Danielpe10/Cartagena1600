@@ -81,6 +81,11 @@ class Town:
             "cal":           config.TOWN_CAL_REGEN           * config.TOWN_ENDOWMENT_START_TURNS,
             "teja":          config.TOWN_TEJA_REGEN          * config.TOWN_ENDOWMENT_START_TURNS,
         }
+        # Units of the reserve the treasury paid for (the Governor's stimulus food):
+        # when the reserve sells them, the money is the Crown's, not the countryside's
+        # (Town.sell_reserve; collected into the treasury at engine step 10b).
+        self.crown_stock: Dict[str, float] = {}
+        self.crown_sales: float = 0.0
 
         self.labour_pool: int = int(population * config.LABOUR_FRACTION)
 
@@ -588,6 +593,33 @@ class Town:
         regen = config.TOWN_DEPOT_GOODS[good]
         tier_need = max((float(bill.get(good, 0.0)) for bill in config.GOV_HOUSING_MATERIAL_COSTS.values()), default=0.0)
         return float(max(regen * config.TOWN_ENDOWMENT_CAP_TURNS * config.TOWN_DEPOT_CAP_MULT, tier_need))
+
+    # ── Who sold what leaves the reserve ─────────────────────────────────────
+    def add_crown_stock(self, good: str, qty: float) -> None:
+        """`qty` units the treasury paid for went into the reserve (the caller adds them to
+        the endowment and pays for them)."""
+        if qty > 0:
+            cs = self.__dict__.setdefault("crown_stock", {})
+            cs[good] = cs.get(good, 0.0) + float(qty)
+
+    def sell_reserve(self, good: str, qty: float, price: float) -> float:
+        """`qty` units of `good` leave the reserve at `price` (call before taking them out of
+        the endowment). The treasury's units go first: their money is the Crown's, held in
+        crown_sales until engine step 10b pays it into the treasury. Returns the value of
+        the rest, sold by the countryside: the caller records it as CAMPO."""
+        cs = self.__dict__.setdefault("crown_stock", {})
+        own = min(float(cs.get(good, 0.0)), max(0.0, float(self.endowment.get(good, 0.0))))  # a cap may have cut the reserve
+        crown = max(0.0, min(float(qty), own))
+        if crown > 0 or good in cs:
+            cs[good] = own - crown
+            self.crown_sales = float(getattr(self, "crown_sales", 0.0)) + crown * price
+        return (float(qty) - crown) * price
+
+    def take_crown_sales(self) -> float:
+        """What the reserve took for the treasury's stock since the last call (engine step 10b)."""
+        v = float(getattr(self, "crown_sales", 0.0))
+        self.crown_sales = 0.0
+        return v
 
     def apply_labour_modifier(
         self,

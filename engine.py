@@ -2408,6 +2408,13 @@ class SimEngine:
         else:
             self.governor.customs_revenue_this_turn = 0.0
 
+        # The reserve sold stock the treasury had paid for (Town.sell_reserve): the Crown's money.
+        _crown_sales = self.town.take_crown_sales() if hasattr(self.town, "take_crown_sales") else 0.0
+        if _crown_sales > 0:
+            self.governor.treasury += _crown_sales
+            turn_log["events"].append({"name": "CROWN", "description":
+                f"La reserva vendió existencias pagadas por el tesoro: +{_crown_sales:.1f} PoE al tesoro."})
+
         # ── 11. Pay workers ────────────────────────────────────────────
         for agent in solvent_agents:
             pw_msg = agent.pay_workers()

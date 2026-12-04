@@ -691,7 +691,9 @@ class Market:
                 tax   = cost * tax_rate
 
             agent.gold                  -= (cost + tax)  # type: ignore
-            ledger.outside(ledger.CAMPO, -cost, "reserve stock bought by houses")
+            # The countryside sold what it put in the reserve; what the treasury paid
+            # for is the Crown's sale (Town.sell_reserve: to the treasury at step 10b).
+            ledger.outside(ledger.CAMPO, -town.sell_reserve(resource, qty, price), "reserve stock bought by houses")
             agent.inventory[resource]    = (             # type: ignore
                 agent.inventory.get(resource, 0.0) + qty # type: ignore
             )
@@ -1034,6 +1036,7 @@ class Market:
                         draw = min(draw, affordable_e)
                 if draw > 0:
                     price_e = self._clamp_price(resource, self.last_price.get(resource, BASE_PRICES.get(resource, 0.0)))
+                    campo_e = town.sell_reserve(resource, draw, price_e)   # the treasury's units: the Crown's sale
                     town.endowment[resource] = avail - draw
                     # No tax on subsistence endowment draw (informal economy)
                     volume_sum  += draw
@@ -1042,7 +1045,7 @@ class Market:
                         self.last_price[resource] = price_x_vol / volume_sum
                     remaining   -= draw
                     total_spent += draw * price_e   # count against budget
-                    ledger.outside(ledger.CAMPO, -draw * price_e, "reserve stock bought by households")
+                    ledger.outside(ledger.CAMPO, -campo_e, "reserve stock bought by households")
                     records.append(TradeRecord(
                         turn     = turn,
                         resource = resource,
