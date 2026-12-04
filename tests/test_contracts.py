@@ -267,6 +267,18 @@ def test_bid_is_offered_in_the_briefing_only_while_a_stretch_is_cried(monkeypatc
     assert "obra" not in aa.decision_schema(e, a.name, ["calm"])["properties"]["orders"]["items"]["properties"]
 
 
+def test_the_briefings_example_bid_is_cost_times_the_configured_markup(monkeypatch):
+    """QA 2026-12-04, finding 8: the example bid's markup lives in config."""
+    e, m = _cried(monkeypatch=monkeypatch)
+    a = _builder(e)
+    cost = muralla.estimate(e, a)
+    assert cost * 1.2 < m.auction["ceiling"]                              # the ceiling does not bind
+    for k in (1.0, 1.2):
+        monkeypatch.setattr(config, "MURALLA_BRIEFING_BID_MARKUP", k)
+        order, _note = muralla.bid_line(e, a, a.name)
+        assert json.loads(order)["price"] == round(cost * k)
+
+
 def test_rule_driven_builders_bid_through_the_same_gates(monkeypatch):
     e, m = _cried()
     calls = []

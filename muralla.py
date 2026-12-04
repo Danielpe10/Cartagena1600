@@ -397,7 +397,7 @@ def bid_line(sim: Any, agent: Any, name: str) -> Optional[Tuple[str, str]]:
         return None
     low = m.lowest_bid()
     cost = estimate(sim, agent)
-    return ('{{"verb":"BID","obra":"muralla","price":{:.0f}}}'.format(min(a["ceiling"], cost * 1.15)),
+    return ('{{"verb":"BID","obra":"muralla","price":{:.0f}}}'.format(min(a["ceiling"], cost * float(config.MURALLA_BRIEFING_BID_MARKUP))),
             "wall stretch {}: ceiling {:.0f}, your cost ~{:.0f} ({} piedra, {} cal, labour); {}; closes turn {}; paid in instalments".format(
                 a["n"], a["ceiling"], cost, config.MURALLA_STRETCH_MATERIALS.get("piedra", 0), config.MURALLA_STRETCH_MATERIALS.get("cal", 0),
                 "lowest bid {:.0f}".format(low[1]["price"]) if low else "no bid yet", a["closes"]))

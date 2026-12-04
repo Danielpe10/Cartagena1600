@@ -1105,6 +1105,9 @@ MURALLA_RULE_BIDDER_CHAINS: tuple = ("timber", "masonry", "stone", "tile")
 MURALLA_RULE_MARGIN:        tuple = (0.05, 0.25)
 MURALLA_RULE_OWN_COST_SHARE: float = 0.7
 MURALLA_RULE_CASH_COVER:    float = 0.5
+# The example bid in a house's briefing while a stretch is cried (muralla.bid_line):
+# its cost x this, at most the ceiling. The middle of MURALLA_RULE_MARGIN.
+MURALLA_BRIEFING_BID_MARKUP: float = 1.15
 
 # ── The 1586 start (design §3): a seeded third of buildings razed, a third
 # damaged, a third sound. OFF by default so the golden run stays comparable.
