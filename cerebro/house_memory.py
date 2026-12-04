@@ -58,6 +58,8 @@ class HouseMemory:
         self.creed_turn = 0
         self.reflections = 0
         self.lessons_refused: List[dict] = []   # lessons the books contradicted when proposed
+        self.calendar_seen: Dict[str, int] = {}  # calendar event -> times this house has lived through it
+        self.calendar_quiet: List[int] = []      # turns on which a known event explains a fall in the books
         self.expectations: List[dict] = []   # forecasts of the cheapest rival, scored by the books
 
     # ------------------------------------------------------------------ facts
@@ -86,10 +88,24 @@ class HouseMemory:
             after["sold"], after["takings"], before["takings"], after["cash"] - before["cash"],
             before["hands"], after["hands"])
 
+    def note_calendar(self, turn: int, shadows: Dict[str, tuple]) -> None:
+        """Calendar events that began this turn, as {name: (first, last)}: the turns, counted from
+        this one, on which the event's mark on the books is expected. The first time a house lives
+        through an event its books wake it as any change would. After that the briefing has told it
+        what is coming, so a fall in sales, output or cash on those turns does not (ruled 2026-12-04).
+        Idle hands, piled stock, a rival's move and the cadence wake it as always."""
+        for name, (first, last) in shadows.items():
+            seen = self.calendar_seen.get(name, 0)
+            self.calendar_seen[name] = seen + 1
+            if seen >= 1:
+                self.calendar_quiet.extend(range(turn + first, turn + last + 1))
+        self.calendar_quiet = sorted({t for t in self.calendar_quiet if t >= turn})
+
     def wake_reasons(self, turn: int, every: int = 3) -> List[str]:
         """Why this house should be asked for an order now. Empty list = let its
         orders run. Asked on a fixed cadence and whenever the books change."""
         r = self.rows
+        expected = turn in self.calendar_quiet      # a calendar event this house already knows
         if not self.orders:
             return ["you have given no order yet"]
         last = self.orders[-1]
@@ -103,10 +119,10 @@ class HouseMemory:
             now, prev = r[-1], r[-2]
             base = [x for x in r[-4:-1]]
             avg_sold = sum(x["sold"] for x in base) / float(len(base))
-            if avg_sold >= 5 and now["sold"] < 0.6 * avg_sold:
+            if avg_sold >= 5 and now["sold"] < 0.6 * avg_sold and not expected:
                 why.append("sales fell to {:.0f} from about {:.0f}".format(now["sold"], avg_sold))
             avg_made = sum(x["made"] for x in base) / float(len(base))
-            if avg_made >= 5 and now["made"] < 0.6 * avg_made and now["hands"] >= prev["hands"]:
+            if avg_made >= 5 and now["made"] < 0.6 * avg_made and now["hands"] >= prev["hands"] and not expected:
                 why.append("output fell to {:.0f} from about {:.0f} with the same hands".format(now["made"], avg_made))
             if now.get("note") and not prev.get("note"):
                 why.append("hands idle: {}".format(now["note"]))
@@ -119,7 +135,7 @@ class HouseMemory:
                 move = (now["rival"] - at_order["rival"]) / at_order["rival"]
                 if abs(move) >= 0.10:
                     why.append("your cheapest rival moved {:+.0f}% since your last order".format(100 * move))
-            if prev["cash"] > 0 and now["cash"] < 0.9 * prev["cash"]:
+            if prev["cash"] > 0 and now["cash"] < 0.9 * prev["cash"] and not expected:
                 why.append("cash fell {:.0f} PoE in one turn".format(prev["cash"] - now["cash"]))
         return why
 

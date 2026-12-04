@@ -359,7 +359,7 @@ def test_cast_house_is_asked_on_a_cadence_and_when_something_changes():
     brain, _ = _memory_after(15, every=3)
     st = brain.status()
     asked = [o["turn"] for o in brain.mem["Casa Aguirre"].orders]
-    assert asked[0] == 1 and st["cast_turns_rested"] >= 3 and len(asked) + st["cast_turns_rested"] == 15   # was 5: Havana two turns away, then Holy Week and the fleet every year, each wake the house
+    assert asked[0] == 1 and st["cast_turns_rested"] >= 5 and len(asked) + st["cast_turns_rested"] == 15   # 6 measured: a calendar event wakes a house the first time only
     assert all(b - a <= 3 for a, b in zip(asked, asked[1:]))           # never left longer than the cadence
     c = _brain()
     m = c.HouseMemory("X")

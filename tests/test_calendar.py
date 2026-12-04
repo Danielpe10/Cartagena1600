@@ -74,3 +74,30 @@ def test_a_shorter_year_still_has_its_events(monkeypatch):
     rng = random.Random(1)
     got = [e.name for t in range(1, 41) for e in events.calendar_events(t, rng)]
     assert got.count("Holy Week") == 20 and got.count("Spanish Treasure Fleet") > 5
+
+
+def test_a_calendar_event_wakes_a_house_the_first_time_only():
+    """Ruled 2026-12-04. The same fall in sales wakes the house in its first Holy Week and not in
+    its second; idle hands still wake it, and so does a fall on a turn no event explains."""
+    sys.path.insert(0, os.path.join(ROOT, "cerebro"))
+    from house_memory import HouseMemory
+    shadow = {events.HOLY_WEEK.name: events.CALENDAR_SHADOW[events.HOLY_WEEK.name]}
+
+    def house(holy_weeks_before):
+        m = HouseMemory("Casa X")
+        for t in range(1, 6):
+            m.observe(t, "cloth", 10.0, 10, 10, 100.0, 4, 500.0, 900.0, 1, 10.0)
+        m.record_order(5, "HOLD", True, "ok")
+        for _ in range(holy_weeks_before):
+            m.note_calendar(1, shadow)
+        m.observe(6, "cloth", 10.0, 3, 3, 30.0, 4, 420.0, 900.0, 1, 10.0)       # the quiet week
+        m.note_calendar(6, shadow)
+        return m
+
+    first, second = house(0), house(1)
+    assert any("sales fell" in w for w in first.wake_reasons(6)), "its first Holy Week wakes it"
+    assert second.wake_reasons(6) == [], "it knew this one was coming"
+    assert second.wake_reasons(7) == [] and 8 not in second.calendar_quiet
+    second.rows[-1]["note"] = "no cloth"
+    assert any("hands idle" in w for w in second.wake_reasons(6)), "idle hands wake it whatever the week"
+    assert any("turns since" in w for w in second.wake_reasons(9)), "the cadence still runs"

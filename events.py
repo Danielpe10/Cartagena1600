@@ -252,6 +252,16 @@ TREASURE_FLEET = WorldEvent(
 )
 
 
+# The turns, counted from the turn an event begins, on which its mark on a house's books is
+# expected: (first, last). Holy Week: the week itself and the one after (less was made, so less
+# is to hand). The fleet: the turn after it leaves, when sales fall back. A house that has
+# already lived through the event is not woken by a fall on those turns (HouseMemory.note_calendar).
+CALENDAR_SHADOW = {
+    HOLY_WEEK.name:      (0, HOLY_WEEK.duration),
+    TREASURE_FLEET.name: (TREASURE_FLEET.duration, TREASURE_FLEET.duration),
+}
+
+
 def season_of(turn: int) -> int:
     """The season of the year a turn falls in, 1..TURNS_PER_YEAR. Turn 1 is season 1."""
     import config as _cfg

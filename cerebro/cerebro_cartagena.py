@@ -1574,8 +1574,13 @@ class Cerebro:
             # its OWN call: one house's books never share a prompt with a rival's.
             self._brief_cast(tl, city, speakers)
             batches = []
+            import events
+            _calendar = {ev.get("name"): events.CALENDAR_SHADOW[ev.get("name")]
+                         for ev in (tl.get("events") or []) if ev.get("name") in events.CALENDAR_SHADOW}
             for sp in speakers:
                 m = self.mem.get(sp["name"])
+                if m and isinstance(m, HouseMemory) and not isinstance(m, OfficeMemory):
+                    m.note_calendar(city["turn"], _calendar)
                 why = m.wake_reasons(city["turn"], self.decide_every) if m else ["first turn"]
                 if m and m.orders:
                     why = why + (sp.get("_gremio_news") or [])
