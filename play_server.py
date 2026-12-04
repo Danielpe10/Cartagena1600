@@ -5760,9 +5760,11 @@ if __name__ == '__main__':
     _spectate.max_turns = args.turns
     atexit.register(_recorder.finish, "server stopped")
     print(f"  Cerebro: {_brain.status().get('provider')}  |  Turnos: hasta {args.turns}  |  Parar: Ctrl+C (guarda todo)")
-    _open_url = f"http://localhost:{args.port}" + ("/spectate" if args.spectate else "")
+    # 127.0.0.1, not localhost: on Windows "localhost" tries IPv6 first and waits about 2 s on every request
+    # before it falls back to the IPv4 address the server listens on (measured 2026-12-04).
+    _open_url = f"http://127.0.0.1:{args.port}" + ("/spectate" if args.spectate else "")
     print(f"  Abriendo {_open_url} ...")
-    print(f"  Vista espectador (OBS): http://localhost:{args.port}/spectate")
+    print(f"  Vista espectador (OBS): http://127.0.0.1:{args.port}/spectate")
     import threading, webbrowser
     if not args.no_browser:
         threading.Timer(1.2, lambda: webbrowser.open(_open_url)).start()
