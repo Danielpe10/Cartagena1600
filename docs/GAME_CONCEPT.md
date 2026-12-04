@@ -177,3 +177,16 @@ Built in `tools/seat_ledgers.py` and `tools/seat_play.py`; no engine file is cha
 **The save.** After every turn the city is written with the engine's own save (`runs/saves/seat_<house>.world`) and the desk's ledgers beside it (`.desk.json`). Starting the game continues it; `--new` starts over and keeps the last game as `.old`. A save is tied to the code that wrote it: after a change to the simulation's code the old game cannot be continued and a new one starts.
 
 **Known gaps.** The palenque's laurel is not built (no palenque in the simulation yet). The year on screen is still the 1600 scenario's, not 1586. Sombra is shown for every house on the closing page though it is secret during play. Rule-driven houses almost never smuggle, spy or denounce, so a person leads Sombra with very little. The neighbours' model memory is not in the save.
+
+## 15. The living town, first cut (2026-12-03)
+
+Built in `tools/seat_town.py`, on by default in `tools/seat_play.py` (`--quiet-town` turns it off). No file of the simulation is changed: every act goes through `agent_actions.apply`, the same verbs and gates as any house.
+
+- **Characters.** Each head has two traits (codicioso, piadoso, orgulloso, prudente, astuto, generoso, envidioso, leal) and one want (an office, a good match, wealth, the Governor's favour, a rival's fall, peace), drawn from the seed, the house and the head's name. A new head after a death is a new person. Shown on the desk beside each house and each letter.
+- **Initiative.** Each turn, with chance 0.45, one rule-played house acts toward the person: offers its goods, asks to buy, asks for a loan, proposes a guild or a match, sends a gift, or writes. Every letter of words from the person gets words back, by the head's first trait; every gift gets its thanks.
+- **Shadow.** Greedy houses land contraband, sly ones look into a rival's books, envious ones denounce a house with hidden goods (the person's included), and a house that wants favour gives to the Governor. The pious and the prudent do none of it.
+- **Passing turns.** The desk can leave the orders as they are for 2, 4 or 8 turns; it stops when somebody writes or the game ends. This is not yet the steward of section 5 (a mind following the person's plan).
+
+**From a 42-turn scripted run** (seed 1700, the person holding): 19 letters of words, 2 marriage offers and 1 guild offer to the person, 2 gifts received, 1 spy on the person's books; in the city 11 landings, 7 spies, 13 gifts and 19 denunciations (the rate was then cut from 0.10 to 0.04). Sombra was led by a rule-played house with 25 points.
+
+**Known gaps.** Traits do not yet change how a house answers an offer (the engine's rules answer). The letters are fixed sentences, a few per kind. What a house has already written is not kept in the save. The want is shown but drives only gifts to the Governor and marriage offers.

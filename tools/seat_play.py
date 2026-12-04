@@ -131,11 +131,15 @@ def step():
                 plaza._next_id += 1
                 plaza.thoughts.append(t2)
         S["hood_secs"] = time.time() - t0
+    if S.get("town") is not None:                    # the rule-played houses act of their own accord
+        S["town"].act(tl, S.get("sent"))
+        S["sent"] = None
     sp = open_turn(tl)
     keep()
     me = next((a for a in tl.get("agents") or [] if a.get("name") == S["name"]), {})
     log("turn", fallen=S["fallen"], ledgers=[(r["name"], r["value"], r["rank"]) for r in S["ledgers"].standing(tl, mod, S["name"], favours(tl))], score=(sp or {}).get("_score"), gold=me.get("gold"), neighbours_secs=round(S["hood_secs"], 1), said=S["said"],
         letters_waiting=[{"id": m["id"], "from": m["from"], "terms": m["terms_text"], "words": m["words"]} for m in sim.messages.offers_to(S["name"])],
+        town=(S["town"].did if S.get("town") else []),
         to_me=[e for e in (tl.get("messages") or {}).get("events") or [] if e.get("to") == S["name"]],
         chronicle=tl.get("chronicle") or [])
     return tl
@@ -190,23 +194,30 @@ def add_routes(app):
         letters = []
         for m in sim.messages.offers_to(name):
             hd = (hh.get(m["from"]) or {}).get("head") or {}
-            letters.append({"id": m["id"], "from": m["from"], "terms": m["terms_text"], "words": m["words"],
+            letters.append({"id": m["id"], "from": m["from"], "terms": m["terms_text"], "words": m["words"], "character": char(m["from"]),
                             "head": "{}, {} años".format(hd.get("name", ""), hd.get("age", "")) if hd else ""})
-        news = []
+        town = S.get("town")
+        char = (lambda h: town.character(h, tl)) if town else (lambda h: None)
+        news, told = [], set()
+        for n in (town.news if town else []):
+            c = char(n["from"]) or {}
+            news.append({"from": n["from"], "words": n["words"], "who": ", ".join(c.get("traits") or [])})
+            told.add((n["from"], n["words"]))
         for e in (tl.get("messages") or {}).get("events") or []:
             if e.get("to") != name:
                 continue
-            if e.get("kind") == "SAY":
-                news.append('{} escribe: "{}"'.format(e["from"], e.get("words", "")))
+            if e.get("kind") == "SAY" and (e["from"], e.get("words", "")) not in told:
+                news.append({"from": e["from"], "words": e.get("words", ""), "who": ", ".join((char(e["from"]) or {}).get("traits") or [])})
             elif e.get("kind") == "OUTCOME":
-                news.append("{} responde a tu oferta ({}): {}".format(e["from"], e.get("terms_text", ""), e.get("outcome", "")))
+                news.append({"from": e["from"], "words": "", "who": "", "outcome": "responde a tu oferta ({}): {}".format(
+                    e.get("terms_text", ""), {"accepted": "ACEPTA", "rejected": "rechaza", "failed": "no pudo cumplir", "lapsed": "no contestó"}.get(str(e.get("outcome")), e.get("outcome", "")))})
         houses = []
         for a in sorted((a for a in tl.get("agents") or [] if not a.get("bankrupt")), key=lambda a: rank[a["name"]][0]):
             n = a["name"]
             h = hh.get(n) or {}
             hd = h.get("head") or {}
             makes = seat_desk._makes(a, mod)
-            houses.append({"name": n, "rank": rank[n][0], "me": n == name,
+            houses.append({"name": n, "rank": rank[n][0], "me": n == name, "character": None if n == name else char(n),
                            "head": hd.get("name", ""), "age": hd.get("age", ""), "temper": hd.get("temper", ""),
                            "to_marry": [{"name": c["name"], "sex": c["sex"], "age": c["age"]} for c in h.get("children") or []
                                         if not c["married"] and c["age"] >= (18 if c["sex"] == "m" else 15)],
@@ -254,6 +265,7 @@ def add_routes(app):
         with spectate._step_lock:
             t = seat_desk.take(S["brain"], p["sp"], p["city"], S["name"], got, p["schema"])
         S["decided"] = True
+        S["sent"] = {"orders": orders, "letters": msgs}
         S["last"] = {"turn": t["turn"], "action": t["action"], "ok": bool(t["action_applied"]), "result": t["action_result"]}
         log("decide", orders=orders, letters=msgs, raw_letters=body.get("letters"), result=S["last"])
         return jsonify(S["last"])
@@ -272,6 +284,7 @@ def main():
     ap.add_argument("--every", type=int, default=2)
     ap.add_argument("--no-browser", action="store_true")
     ap.add_argument("--turns", type=int, default=96, help="the turn the game ends on (Act I: 96 turns, 24 years)")
+    ap.add_argument("--quiet-town", action="store_true", help="the rule-played houses take no initiative (as before)")
     ap.add_argument("--new", action="store_true", help="start a new game even if one is saved for this house")
     args = ap.parse_args()
     for s in (sys.stdout, sys.stderr):
@@ -314,6 +327,8 @@ def main():
                                                      args.local, args.local_model, args.seed, args.every)
         print("  Played by the local model: {}".format(", ".join(cast)))
 
+    import seat_town
+    S["town"] = None if args.quiet_town else seat_town.Town(sim, aa, name, args.seed, played=aa.PERSISTENT_HOUSES)
     with contextlib.redirect_stdout(io.StringIO()):
         import play_server, spectate
     play_server._sim = sim

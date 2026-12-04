@@ -133,12 +133,13 @@
 
     h += '<h3>CARTAS QUE ESPERAN RESPUESTA</h3>';
     if (st.letters.length) {
-      h += '<div class="dk-row">' + st.letters.map(l => '<div class="dk-card"><b>' + esc(l.from) + '</b><small>' + esc(l.head) + '</small>' +
+      h += '<div class="dk-row">' + st.letters.map(l => '<div class="dk-card"><b>' + esc(l.from) + '</b><small>' + esc(l.head) + (l.character ? ' · ' + esc(l.character.traits.join(', ')) + ' · quiere ' + esc(l.character.want_text) : '') + '</small>' +
         '<div class="dk-line">' + esc(l.terms) + '</div>' + (l.words ? '<div class="dk-line"><i>«' + esc(l.words) + '»</i></div>' : '') +
         '<button class="dk-btn alt' + (answers[l.id] === 'accept' ? ' on' : '') + '" data-ans="accept" data-id="' + l.id + '">Aceptar</button>' +
         '<button class="dk-btn alt bad' + (answers[l.id] === 'reject' ? ' on' : '') + '" data-ans="reject" data-id="' + l.id + '">Rechazar</button></div>').join('') + '</div>';
     } else h += '<p class="dk-line dk-dim">Ninguna. Nadie escribe a una casa que no ha escrito, tratado ni entrado en un gremio.</p>';
-    for (const n of st.news) h += '<p class="dk-line">✉ ' + esc(n) + '</p>';
+    for (const n of st.news) h += '<p class="dk-line">✉ <b>' + esc(n.from) + '</b>' + (n.who ? ' <span class="dk-dim">(' + esc(n.who) + ')</span>' : '') +
+      (n.outcome ? ' ' + esc(n.outcome) : ' escribe: <i>«' + esc(n.words) + '»</i>') + '</p>';
 
     h += '<h3>ÓRDENES DE LA CASA (hasta ' + st.max_orders + ')</h3><div class="dk-row">' + st.cards.map((c, i) => {
       const inner = c.order.petition || c.order;
@@ -162,14 +163,16 @@
     h += '<details><summary>TU CASA Y TUS TRATOS</summary>' + st.household.map(l => '<p class="dk-line">' + esc(l.trim()) + '</p>').join('') +
       (st.dealings.length ? st.dealings.map(l => '<p class="dk-line">' + esc(l.trim()) + '</p>').join('') : '<p class="dk-line dk-dim">Sin tratos todavía.</p>') + '</details>';
     h += '<details><summary>LO QUE PROYECTAN LOS LIBROS (tres vueltas)</summary><pre>' + esc(st.options.join('\n')) + '</pre></details>';
-    h += '<details><summary>LAS CASAS DE LA CIUDAD</summary><table><tr><th>#</th><th>casa</th><th>cabeza</th><th>en edad de casar</th><th>hace</th></tr>' +
+    h += '<details><summary>LAS CASAS DE LA CIUDAD</summary><table><tr><th>#</th><th>casa</th><th>cabeza</th><th>carácter y deseo</th><th>en edad de casar</th><th>hace</th></tr>' +
       st.houses.map(x => '<tr class="' + (x.me ? 'me' : x.rival ? 'rival' : '') + '"><td>' + x.rank + '</td><td>' + esc(x.name) + (x.rival ? ' (rival)' : '') + '</td><td>' +
-        esc(x.head) + ', ' + x.age + ' · ' + esc(x.temper) + '</td><td>' + (x.to_marry.map(c => esc(c.name) + ' ' + (c.sex === 'm' ? 'hijo' : 'hija') + ' ' + c.age).join(', ') || '—') +
+        esc(x.head) + ', ' + x.age + ' · ' + esc(x.temper) + '</td><td>' + (x.character ? esc(x.character.traits.join(', ')) + '<br><span class="dk-dim">quiere ' + esc(x.character.want_text) + '</span>' : '—') + '</td><td>' + (x.to_marry.map(c => esc(c.name) + ' ' + (c.sex === 'm' ? 'hijo' : 'hija') + ' ' + c.age).join(', ') || '—') +
         '</td><td>' + esc(x.makes.join(', ')) + '</td></tr>').join('') + '</table></details>';
     h += '<details><summary>CRÓNICA DE LA VUELTA</summary>' + (st.chronicle.map(l => '<p class="dk-line">' + esc(l) + '</p>').join('') || '<p class="dk-line dk-dim">Nada que contar.</p>') + '</details>';
 
     h += '<div id="deskSteward"></div><div id="deskFoot"><button class="dk-btn big" id="dkSeal">Sellar la vuelta</button>' +
-      '<span id="deskCount"></span></div>';
+      '<span id="deskCount"></span><span style="margin-left:auto" class="dk-dim">o deja las órdenes como están durante ' +
+      '<select id="dkSkipN"><option>2</option><option selected>4</option><option>8</option></select> vueltas ' +
+      '<button class="dk-btn alt" id="dkSkip" title="La casa sigue con sus órdenes. Se detiene si llega una carta o pasa algo.">Pasar vueltas</button></span></div>';
     box.innerHTML = h;
     for (const id in keep) { const el = box.querySelector('#' + id); if (el) el.value = keep[id]; }
     st.cards.forEach((c, i) => { const sel = box.querySelector('[data-house="' + i + '"]'); if (!sel) return;
@@ -213,6 +216,7 @@
       written.push(line); letterMsg = ''; box.querySelector('#dkVal').value = ''; warned = false; render(); return;
     }
     if (t.id === 'dkSeal') { seal(); return; }
+    if (t.id === 'dkSkip') { skip(Number(box.querySelector('#dkSkipN').value)); return; }
     if (t.tagName === 'INPUT' || t.tagName === 'SELECT' || t.tagName === 'SUMMARY' || t.tagName === 'OPTION') return;
     const card = t.closest('[data-card]');
     if (card) {
@@ -247,6 +251,19 @@
     desk.classList.remove('open');
     btn.textContent = st.hood_secs ? 'La ciudad decide… tus vecinos piensan, cerca de ' + Math.max(20, st.hood_secs) + ' s' : 'La ciudad decide…';
     await step();                                   // the spectator view's own turn
+    await refresh(true);
+  }
+
+  async function skip(n) {                            // the house keeps its orders; stop when somebody writes or the game ends
+    desk.classList.remove('open');
+    for (let i = 0; i < n; i++) {
+      btn.textContent = 'Pasan las vueltas… ' + (i + 1) + ' de ' + n;
+      const d = await post('/api/seat/decide', { orders: [], letters: [] });
+      if (d.error) break;
+      await step();
+      await refresh(false);
+      if (st.over || (st.letters && st.letters.length) || (st.news && st.news.length)) break;
+    }
     await refresh(true);
   }
 
