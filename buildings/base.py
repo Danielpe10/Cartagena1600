@@ -43,6 +43,7 @@ from typing import TYPE_CHECKING, Dict, List, Optional
 
 import config
 import ledger
+import obras as _obras
 from resources import BASE_PRICES, RESOURCES, RESOURCE_DECAY_RATES, RESOURCE_STORAGE_VALUE_RATE
 
 if TYPE_CHECKING:
@@ -67,6 +68,10 @@ class Building:
 
     building_type:     str   = "base"
     construction_cost: float = 0.0      # overridden at class or instance level
+    # Works (obras.py): what the building is in, what state it is in, the open work on it.
+    condition:         str   = "sound"  # razed | damaged | sound
+    material:          Optional[str] = None   # thatch | timber | stone (None: config.BUILD_DEFAULT_MATERIAL)
+    work:              Optional[dict] = None
 
     # ------------------------------------------------------------------
     # Construction
@@ -89,6 +94,11 @@ class Building:
 
         # Back-reference to owning Casa — set by Casa.add_building()
         self.owner: Optional["Casa"] = None
+
+        # Works (obras.py)
+        self.condition = "sound"
+        self.material  = config.BUILD_DEFAULT_MATERIAL.get(self.building_type)
+        self.work      = None
 
         # Dynamic worker ceiling (expanded when sold-out streaks occur)
         self._capacity_top: int = max(self.workers, 1)
@@ -406,6 +416,10 @@ class Building:
             "player_worker_target": self.player_worker_target,
             "player_price_targets":  dict(self.player_price_targets),
             "player_input_orders":   {g: dict(o) for g, o in self.player_input_orders.items()},
+            # Works (obras.py; docs/REBUILDING_SYSTEM.md §7)
+            "condition":            _obras.condition_of(self),
+            "material":             _obras.material_of(self),
+            "works":                _obras.work_view(getattr(self, "work", None)),
         }
 
     def __repr__(self) -> str:

@@ -149,7 +149,8 @@ GOOD_ES = {
     "gold_dust": "oro en polvo", "gold_bar": "lingotes de oro", "gold_coin": "moneda de oro",
     "iron_ore": "mineral de hierro", "iron_ingots": "hierro", "tools": "herramientas",
     "timber_log": "troncos", "cut_timber": "madera", "clay": "arcilla",
-    "fired_brick": "ladrillo", "fine_linen": "lino fino", "wine_cask": "vino",
+    "fired_brick": "ladrillo", "piedra": "piedra", "cal": "cal", "teja": "teja",
+    "fine_linen": "lino fino", "wine_cask": "vino",
     "paper_bundle": "papel",
 }
 
@@ -1081,7 +1082,7 @@ def _orders_phrase() -> str:
 MAX_MESSAGES_PER_DECISION = 2   # must equal agent_actions.MAX_MESSAGES
 # Cost guard (tests/test_sim.py): the most one briefing and one answer schema may weigh, in tokens
 # (estimated at 4 characters each). A new tab must fit inside, or something else must give way.
-BRIEFING_TOKEN_BUDGET = 5820     # 5800, +20 for the S0 speech rule (glossary.SPEECH_RULE)
+BRIEFING_TOKEN_BUDGET = 6000     # 5800, +20 for the S0 speech rule (glossary.SPEECH_RULE), +30 for the works lines (obras.py: condition, REPAIR/REBUILD costs; worst case every building razed or damaged), +150 because the 1586 worst-case run (seed 1700) changed course with abandoned works and now has two letters (marriage offers) in its longest turn (5981)
 SCHEMA_TOKEN_BUDGET = 1350       # 1100, +150 for the intel forms (SPY, INTEL, claims), +100 for loans, gifts and debts (politics.py); cached
 
 

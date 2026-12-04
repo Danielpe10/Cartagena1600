@@ -77,6 +77,15 @@ import ledger
 if TYPE_CHECKING:
     from trade_policy import PlayerDirectives
 
+# What the log says when a housing build waits for a material (governor.act).
+_MATERIAL_SHORT_ES: Dict[str, str] = {
+    "cut_timber":  "madera insuficiente",
+    "fired_brick": "ladrillos insuficientes",
+    "piedra":      "piedra insuficiente",
+    "cal":         "cal insuficiente",
+    "teja":        "tejas insuficientes",
+}
+
 
 # ---------------------------------------------------------------------------
 # PURE METRIC FUNCTIONS
@@ -766,7 +775,8 @@ class Governor:
         Housing build loop (Phase 1 — material supply chains):
           Each turn, housing_spend PoE accumulate into housing_build_fund.
           When the fund crosses a HousingTier's construction_cost AND
-          enough cut_timber + fired_brick are available in the market,
+          enough of its materials (cut_timber, fired_brick, piedra, cal,
+          teja: config.GOV_HOUSING_MATERIAL_COSTS) are in the town depot,
           the Governor commissions that tier — permanently raising
           town.housing_capacity.  The materials are purchased at market
           price (deducted from treasury); if supply is insufficient the
@@ -858,8 +868,9 @@ class Governor:
             )
 
         # ── Housing: construct when fund is sufficient ─────────────────
-        # Phase 1 reform: Governor must source cut_timber + fired_brick
-        # from the local market before construction can proceed.
+        # Phase 1 reform: Governor must source the tier's materials
+        # (cut_timber, fired_brick, piedra, cal, teja) from the town depot,
+        # which buys them from local houses, before construction can proceed.
         # If materials are unavailable, the build fund continues to
         # accumulate — construction simply waits until supply catches up.
         pop_ratio = town.population / max(1, town.housing_capacity)
@@ -876,40 +887,35 @@ class Governor:
                     continue
 
                 # ── Phase 1: material procurement ──────────────────────
-                timber_need = tier.timber_required
-                brick_need  = tier.brick_required
+                # Bill of materials per tier: config.GOV_HOUSING_MATERIAL_COSTS
+                # (cut_timber, fired_brick, piedra, cal, teja).
+                materials = {g: q for g, q in tier.materials.items() if q > 0}
                 materials_ok = True
                 material_cost = 0.0
 
-                if market is not None and (timber_need > 0 or brick_need > 0):
+                if market is not None and materials:
                     # Check town endowment for construction materials.
                     # Governor draws physical materials from endowment as a
                     # supply-chain gate — no separate gold payment (the build
                     # fund's construction_cost already covers labour + materials).
                     # If supply is absent, defer construction until agents produce
-                    # enough cut_timber / fired_brick to replenish the endowment.
-                    timber_avail = town.endowment.get("cut_timber", 0.0)
-                    brick_avail  = town.endowment.get("fired_brick", 0.0)
-
-                    if timber_need > 0 and timber_avail < timber_need:
-                        actions.append(
-                            f"Construcción {tier.label} diferida: madera insuficiente "
-                            f"({timber_avail:.1f}/{timber_need:.0f} cut_timber en depósito)."
-                        )
-                        materials_ok = False
-                    if brick_need > 0 and brick_avail < brick_need:
-                        actions.append(
-                            f"Construcción {tier.label} diferida: ladrillos insuficientes "
-                            f"({brick_avail:.1f}/{brick_need:.0f} fired_brick en depósito)."
-                        )
-                        materials_ok = False
+                    # enough of each material to replenish the endowment (the
+                    # royal depot buys them from the houses: engine step 0b).
+                    for good, need in materials.items():
+                        avail = town.endowment.get(good, 0.0)
+                        if avail < need:
+                            actions.append(
+                                f"Construcción {tier.label} diferida: "
+                                f"{_MATERIAL_SHORT_ES.get(good, good + ' insuficiente')} "
+                                f"({avail:.1f}/{need:.0f} {good} en depósito)."
+                            )
+                            materials_ok = False
 
                     if materials_ok:
                         # Consume the physical materials (supply-chain gating)
-                        town.endowment["cut_timber"]  = max(
-                            0.0, timber_avail - timber_need)
-                        town.endowment["fired_brick"] = max(
-                            0.0, brick_avail  - brick_need)
+                        for good, need in materials.items():
+                            town.endowment[good] = max(
+                                0.0, town.endowment.get(good, 0.0) - need)
                         material_cost = 0.0  # already included in construction_cost
 
                 if not materials_ok:

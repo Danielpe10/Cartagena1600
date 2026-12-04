@@ -185,11 +185,11 @@ PRICE_NUDGE_FOOD_GOODS: frozenset = frozenset({
 # WHOLESALE_GOODS: raw + intermediate goods traded between businesses (Mercado Mayor)
 WHOLESALE_GOODS: frozenset = frozenset({
     # Raw materials
-    'raw_cotton', 'grain', 'timber_log', 'clay', 'livestock',
+    'raw_cotton', 'grain', 'timber_log', 'clay', 'piedra', 'livestock',
     'tobacco_leaf', 'cacao_beans', 'sugar_cane', 'fresh_fish',
     'raw_indigo', 'quinine_bark', 'iron_ore', 'gold_dust',
     # Intermediates
-    'cloth', 'flour', 'cut_timber', 'fired_brick', 'molasses',
+    'cloth', 'flour', 'cut_timber', 'fired_brick', 'cal', 'teja', 'molasses',
     'cured_meat', 'salted_fish', 'cured_tobacco', 'cacao_paste',
     'dried_quina', 'gold_bar', 'iron_ingots', 'indigo_cake',
     'tools', 'paper_bundle',
@@ -252,8 +252,28 @@ TOWN_TIMBER_LOG_REGEN:      int   = 8     # riverside forests replenish quickly
 TOWN_CUT_TIMBER_REGEN:      int   = 2     # small sawn-lumber buffer (aserradero backstop)
 TOWN_CLAY_REGEN:            int   = 10    # abundant Magdalena floodplain clay
 TOWN_FIRED_BRICK_REGEN:     int   = 2     # small kiln-brick buffer (horno backstop)
+TOWN_PIEDRA_REGEN:          int   = 4     # coral stone landed from the islands (cantera backstop)
+TOWN_CAL_REGEN:             int   = 2     # small lime buffer (calera backstop)
+TOWN_TEJA_REGEN:            int   = 2     # small roof-tile buffer (tejar backstop)
 TOWN_ENDOWMENT_CAP_TURNS:   int   = 6
 TOWN_ENDOWMENT_START_TURNS: int   = 2
+
+# ── Royal construction depot (engine step 0b) ───────────────────────────────
+# Each turn the depot buys these goods from the houses that hold them (never a
+# house's own input stock) at market price, paid from the treasury, into
+# town.endowment, where the Governor's housing draws them. good → backstop regen.
+# The depot holds at most regen × TOWN_ENDOWMENT_CAP_TURNS × TOWN_DEPOT_CAP_MULT
+# units of a good, and spends at most TOWN_DEPOT_TREASURY_SHARE of the treasury
+# in one turn (the treasury as it stands when the depot opens, shared by all lots).
+TOWN_DEPOT_GOODS: dict = {
+    "cut_timber":  TOWN_CUT_TIMBER_REGEN,
+    "fired_brick": TOWN_FIRED_BRICK_REGEN,
+    "piedra":      TOWN_PIEDRA_REGEN,
+    "cal":         TOWN_CAL_REGEN,
+    "teja":        TOWN_TEJA_REGEN,
+}
+TOWN_DEPOT_CAP_MULT:        int   = 3
+TOWN_DEPOT_TREASURY_SHARE:  float = 0.05
 DEMAND_SCALE_POP:           int   = 8_000
 BASE_CLOTHING_DEMAND:       int   = 20    # garments per turn at equilibrium
 BASE_RUM_DEMAND:            int   = 18    # flagons of rum — raised (poor now included)
@@ -774,11 +794,37 @@ GOV_HOUSING_BRICK_MESONES:         float = 25.0
 GOV_HOUSING_TIMBER_CASAS_GRANDES:  float = 25.0
 GOV_HOUSING_BRICK_CASAS_GRANDES:   float = 40.0
 
-# Map tier name → (timber_qty, brick_qty) for governor.act()
+# Stone, lime and tile (Dec 2026, CONSTRUCTION_ECONOMY_REVIEW §4 option B):
+# Casas Comunes (poor):  a tiled roof
+# Mesones (middle):      tiled roof, lime mortar
+# Casas Grandes (high):  coral-stone walls in lime mortar, tiled roof
+GOV_HOUSING_TEJA_CASAS_COMUNES:    float = 6.0   # teja units
+GOV_HOUSING_TEJA_MESONES:          float = 10.0
+GOV_HOUSING_CAL_MESONES:           float = 6.0   # cal units
+GOV_HOUSING_PIEDRA_CASAS_GRANDES:  float = 20.0  # piedra units
+GOV_HOUSING_CAL_CASAS_GRANDES:     float = 10.0
+GOV_HOUSING_TEJA_CASAS_GRANDES:    float = 15.0
+
+# Map tier name → {good: units drawn from the depot per build} for governor.act()
 GOV_HOUSING_MATERIAL_COSTS: dict = {
-    "casas_comunes":  (GOV_HOUSING_TIMBER_CASAS_COMUNES,  GOV_HOUSING_BRICK_CASAS_COMUNES),
-    "mesones":        (GOV_HOUSING_TIMBER_MESONES,         GOV_HOUSING_BRICK_MESONES),
-    "casas_grandes":  (GOV_HOUSING_TIMBER_CASAS_GRANDES,  GOV_HOUSING_BRICK_CASAS_GRANDES),
+    "casas_comunes": {
+        "cut_timber":  GOV_HOUSING_TIMBER_CASAS_COMUNES,
+        "fired_brick": GOV_HOUSING_BRICK_CASAS_COMUNES,
+        "teja":        GOV_HOUSING_TEJA_CASAS_COMUNES,
+    },
+    "mesones": {
+        "cut_timber":  GOV_HOUSING_TIMBER_MESONES,
+        "fired_brick": GOV_HOUSING_BRICK_MESONES,
+        "teja":        GOV_HOUSING_TEJA_MESONES,
+        "cal":         GOV_HOUSING_CAL_MESONES,
+    },
+    "casas_grandes": {
+        "cut_timber":  GOV_HOUSING_TIMBER_CASAS_GRANDES,
+        "fired_brick": GOV_HOUSING_BRICK_CASAS_GRANDES,
+        "piedra":      GOV_HOUSING_PIEDRA_CASAS_GRANDES,
+        "cal":         GOV_HOUSING_CAL_CASAS_GRANDES,
+        "teja":        GOV_HOUSING_TEJA_CASAS_GRANDES,
+    },
 }
 
 GOV_TREASURY_SEED:              float = 200.0
@@ -911,8 +957,8 @@ BLACK_MARKET_DISCOUNT:       float = 0.85
 # ---------------------------------------------------------------------------
 # BUILDINGS  (physical assets owned by Casas)
 # ---------------------------------------------------------------------------
-# Construction costs — one-time gold spend to build each building type.
-# Instant construction (no build turns) for now; phased construction later.
+# Construction costs — what a building of each type costs in timber (the
+# calibration of the works below: materials and labour add up to these).
 FARM_CONSTRUCTION_COST:      float = 150.0   # land clearing, irrigation, tools
 MILL_CONSTRUCTION_COST:      float = 350.0   # press, rollers, millstone, shed
 WORKSHOP_CONSTRUCTION_COST:  float = 500.0   # looms, frames, finishing equipment
@@ -920,6 +966,102 @@ BODEGA_CONSTRUCTION_COST:    float = 250.0   # stone warehouse near the port
 
 # Demolition return — fraction of construction cost recovered when torn down.
 DEMOLISH_RETURN_RATE:        float = 0.40
+
+# ---------------------------------------------------------------------------
+# WORKS  (obras.py; docs REBUILDING_SYSTEM.md R1/R2, CONSTRUCTION_ECONOMY_REVIEW.md §5a, §8)
+# ---------------------------------------------------------------------------
+# Every building takes materials and time: a new building, a rebuild and a
+# repair are each a work in the book of works. Mode "administracion": the
+# owner buys the materials on the market and pays the hands itself.
+#
+# Calibration. A building's cost = its materials at base prices + its labour.
+# Timber is today's flat *_CONSTRUCTION_COST; thatch half of it; stone twice.
+# Per 100 PoE of today's cost (base prices: cut_timber 6, fired_brick 6,
+# piedra 2, cal 8, teja 5):
+#   thatch  3 cut_timber (18)                                            + labour 32 =  50
+#   timber  6 cut_timber, 4 teja (56)                                    + labour 44 = 100
+#   stone  15 piedra, 5 cal, 3 fired_brick, 4 teja, 3 cut_timber (126)   + labour 74 = 200
+# scaled by the kind's size (farm 1.5, mill 3.5, workshop 5, bodega 2.5) and
+# rounded to whole pieces; the labour then takes up the rounding, so each
+# total is exactly BUILD_COST_SHARE × the kind's *_CONSTRUCTION_COST.
+BUILD_MATERIALS_LIST: tuple = ("thatch", "timber", "stone")
+BUILD_COST_SHARE: dict = {"thatch": 0.5, "timber": 1.0, "stone": 2.0}
+BUILD_MATERIALS: dict = {
+    "farm": {
+        "thatch": {"cut_timber": 5},
+        "timber": {"cut_timber": 9, "teja": 6},
+        "stone":  {"piedra": 23, "cal": 8, "fired_brick": 5, "teja": 6, "cut_timber": 5},
+    },
+    "mill": {
+        "thatch": {"cut_timber": 11},
+        "timber": {"cut_timber": 21, "teja": 14},
+        "stone":  {"piedra": 53, "cal": 18, "fired_brick": 11, "teja": 14, "cut_timber": 11},
+    },
+    "workshop": {
+        "thatch": {"cut_timber": 15},
+        "timber": {"cut_timber": 30, "teja": 20},
+        "stone":  {"piedra": 75, "cal": 25, "fired_brick": 15, "teja": 20, "cut_timber": 15},
+    },
+    "bodega": {
+        "thatch": {"cut_timber": 8},
+        "timber": {"cut_timber": 15, "teja": 10},
+        "stone":  {"piedra": 38, "cal": 13, "fired_brick": 8, "teja": 10, "cut_timber": 8},
+    },
+}
+# Labour in PoE (paid to PAY_STRATUM["construction"] over the work's turns):
+# target − materials at base prices. E.g. workshop timber: 500 − (30×6 + 20×5) = 220.
+BUILD_LABOUR: dict = {
+    "farm":     {"thatch": 45.0,  "timber": 66.0,  "stone": 100.0},
+    "mill":     {"thatch": 109.0, "timber": 154.0, "stone": 248.0},
+    "workshop": {"thatch": 160.0, "timber": 220.0, "stone": 370.0},
+    "bodega":   {"thatch": 77.0,  "timber": 110.0, "stone": 174.0},
+}
+BUILD_TURNS: dict = {"thatch": 1, "timber": 2, "stone": 4}     # turns of work (design §5)
+BUILD_DEFAULT_MATERIAL: dict = {"farm": "thatch", "mill": "timber", "workshop": "timber", "bodega": "stone"}
+BUILD_NEW_MATERIAL:   str   = "timber"      # a new building when its builder names no material
+# A repair (damaged → sound, same material): this share of the materials and
+# the labour of building it new in its material, in REPAIR_TURNS.
+REPAIR_SHARE:         float = 0.25
+REPAIR_TURNS:         int   = 1
+# Output by condition, where production happens (farm, mill, workshop).
+REBUILD_DAMAGED_OUTPUT: float = 0.6
+BUILD_CONDITION_OUTPUT: dict = {"razed": 0.0, "damaged": REBUILD_DAMAGED_OUTPUT, "sound": 1.0}
+# A house's open works, all goods together, bid each turn for materials worth (at base
+# prices) at most this share of its cash; the share is split across the goods by value.
+WORKS_MATERIAL_CASH_SHARE: float = 0.5
+# A work that makes no progress (no material drawn in, no turn of labour paid) for
+# this many turns, or whose owner goes bankrupt, is abandoned: struck from the book,
+# the building keeps what it had (a new one never comes into service), materials
+# drawn in are sunk. Rule-driven houses then rebuild it in a cheaper material.
+WORKS_STALL_TURNS: int = 6
+# Rule-driven houses (obras.rule_houses): one open work a house at a time;
+# repair what produces first, then rebuild; stone when cash covers the stone
+# work plus RULE_WORKS_CASH_TURNS turns of the house's running costs, timber
+# when it covers the timber work the same way, else thatch.
+RULE_WORKS_MAX_OPEN:   int = 1
+RULE_WORKS_CASH_TURNS: int = 6
+RULE_WORKS_MIN_RUNNING_COST: float = 20.0   # running cost assumed when the house has no last-turn figure
+
+# ── The 1586 start (design §3): a seeded third of buildings razed, a third
+# damaged, a third sound. OFF by default so the golden run stays comparable.
+START_1586_THIRDS:     bool  = False
+START_1586_SEED_SALT:  int   = 1586        # its own generator: the main one is not disturbed
+# Only town buildings take the thirds (Daniel, handoff 2026-12-04 step B): the
+# farms, quarries, clay pits and timber camps, and the sawmills, kilns, lime
+# kilns and tile works, stood outside the town and are spared (sound). Without
+# them the city has no cut_timber to rebuild with, since the reserve is the
+# Governor's (G1).
+START_1586_SPARED_KINDS:  tuple = ("farm",)
+START_1586_SPARED_CHAINS: tuple = ("timber", "masonry", "stone", "tile")
+# Weight of being drawn razed, by material (thatch and timber burn).
+START_1586_RAZE_WEIGHT: dict = {"thatch": 3.0, "timber": 2.0, "stone": 0.5}
+# Material at the start, by building kind: mostly thatch and timber, some stone.
+START_1586_MATERIAL_ODDS: dict = {
+    "farm":     {"thatch": 0.7, "timber": 0.3, "stone": 0.0},
+    "mill":     {"thatch": 0.3, "timber": 0.6, "stone": 0.1},
+    "workshop": {"thatch": 0.2, "timber": 0.6, "stone": 0.2},
+    "bodega":   {"thatch": 0.0, "timber": 0.4, "stone": 0.6},
+}
 
 # Per-turn maintenance overhead (in addition to worker upkeep).
 # Represents equipment wear, oil, repairs, foreman salary.
@@ -1345,10 +1487,12 @@ CITY_TIER_THRESHOLDS: tuple = (0, 1_500, 4_000, 8_000, 15_000)
 # ---------------------------------------------------------------------------
 
 DEFAULT_TURNS:     int = 50
-DEFAULT_COMPANIES: int = 49   # full 49-entry roster: 11 chains
+DEFAULT_COMPANIES: int = 57   # full 57-entry engine._DEFAULT_ROSTER: 15 chains
                               # (original 7 + indigo + quina + gold + iron/tools,
                               #  plus 2nd-gen producers and integrated casas for the
-                              #  original 4 chains)
+                              #  original 4 chains, plus timber, brick, stone and tile).
+                              # Was 49 while the roster grew to 54, so the herrería
+                              # and the timber and brick houses never spawned.
                               # Use a lower --agents value for a leaner simulation
 DEFAULT_SEED:      int = 1700
 
@@ -1376,7 +1520,7 @@ SCENARIO_CONFIGS: dict = {
         "population":       TOWN_POPULATION,           # 8,000
         "housing_capacity": TOWN_HOUSING_CAPACITY_DEFAULT,  # 9,500
         "treasury_seed":    GOV_TREASURY_SEED,         # 200.0
-        "n_agents":         DEFAULT_COMPANIES,         # 49
+        "n_agents":         DEFAULT_COMPANIES,         # 57
         "n_merchants":      5,      # F1.3 — five Merchant Casas with starting fleets
         "roster":           "default",
         "turns_hint":       DEFAULT_TURNS,
@@ -1385,7 +1529,7 @@ SCENARIO_CONFIGS: dict = {
         "population":       650,    # tiny aldea
         "housing_capacity": 700,    # immediately tight (93% full)
         "treasury_seed":    500.0,
-        "n_agents":         19,
+        "n_agents":         22,     # full _FRONTIER_ROSTER (19 + cantera, calera, tejar)
         "n_merchants":      2,
         "roster":           "frontier",
         "turns_hint":       80,
@@ -1399,7 +1543,7 @@ SCENARIO_CONFIGS["ciudad"] = {
     "population":       4_500,
     "housing_capacity": 5_000,
     "treasury_seed":    5_000.0,
-    "n_agents":         49,
+    "n_agents":         DEFAULT_COMPANIES,         # whole default roster (57)
     "n_merchants":      8,
     "roster":           "default",
     "turns_hint":       150,

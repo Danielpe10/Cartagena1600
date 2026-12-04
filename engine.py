@@ -65,6 +65,7 @@ import intel as _intel
 import politics as _politics
 import cabildo as _cabildo
 import residencia as _residencia
+import obras as _obras
 from resources import (
     BASE_PRICES, RECIPES,
     TEXTILES_CHAIN, SPIRITS_CHAIN, TOBACCO_CHAIN, CACAO_CHAIN,
@@ -72,6 +73,8 @@ from resources import (
     INDIGO_CHAIN, QUINA_CHAIN, GOLD_CHAIN,
     IRON_CHAIN,
     TIMBER_CHAIN, BRICK_CHAIN,
+    STONE_CHAIN, TILE_CHAIN,
+    building_inputs,
 )
 from events      import draw_event, calendar_events, aggregate_mods, apply_penalties, tick_durations, handle_import_arrival
 from town        import Town
@@ -165,6 +168,11 @@ _FRONTIER_ROSTER = [
     # ── Masonry chain (Phase 1 — construction materials) ──────────────────
     ("Arcillares del Pueblo",  "Pequeño Agricultor", "primary",   BRICK_CHAIN),   # clay harvesting
     ("Horno de Ladrillo",      "Efficient Producer", "processor", BRICK_CHAIN),   # clay → fired_brick
+    # ── Stone and lime chain (coral stone; the quarry also sells building stone)
+    ("Cantera de Tierrabomba", "Pequeño Agricultor", "primary",   STONE_CHAIN),   # coral stone quarry
+    ("Calera de la Bahía",     "Efficient Producer", "processor", STONE_CHAIN),   # piedra → cal
+    # ── Tile chain (buys the same clay as the brick kiln; no clay pit of its own)
+    ("Tejar de Turbaco",       "Efficient Producer", "processor", TILE_CHAIN),    # clay → teja
 ]
 
 _DEFAULT_ROSTER = [
@@ -273,6 +281,18 @@ _DEFAULT_ROSTER = [
     # Magdalena floodplain clay → Horno de Ladrillo kiln → fired_brick.
     ("Arcillares del Pueblo",   "Pequeño Agricultor",    "primary",   BRICK_CHAIN),
     ("Horno de Ladrillo",       "Efficient Producer",    "processor", BRICK_CHAIN),
+
+    # ── Round 17: Stone and lime chain (construction materials) ───────────
+    # Coral stone quarried on Tierrabomba → Calera lime kiln → cal.
+    # The quarry also sells piedra itself as building stone (Casas Grandes).
+    ("Cantera de Tierrabomba",  "Pequeño Agricultor",    "primary",   STONE_CHAIN),
+    ("Calera de la Bahía",      "Efficient Producer",    "processor", STONE_CHAIN),
+
+    # ── Round 18: Tile chain (construction materials) ─────────────────────
+    # Clay → Tejar roof tiles. No clay pit of its own: it buys from the
+    # Arcillares del Pueblo (BRICK_CHAIN primary) in competition with the
+    # brick kiln, and from the town's clay backstop.
+    ("Tejar de Turbaco",        "Efficient Producer",    "processor", TILE_CHAIN),
 ]# ---------------------------------------------------------------------------
 # SIM ENGINE
 # ---------------------------------------------------------------------------
@@ -332,6 +352,7 @@ class SimEngine:
         self.cabildo    = _cabildo.CabildoBook()          # the city council: seats, elections, motions, tasas
         self.market.tasas = self.cabildo.tasas
         self.residencia = _residencia.Residencia(seed)    # the Crown's audit of the Governor
+        self.obras      = _obras.WorksBook()              # the book of works: every building takes materials and time
         self.town       = Town(population=sc["population"])
         self.town.housing_capacity = sc["housing_capacity"]
         self.governor   = Governor()
@@ -677,6 +698,9 @@ class SimEngine:
         # directly via engine.player = PlayerCasa(...) before run_turn().
         self.player: Optional[PlayerCasa] = None
 
+        # ── The 1586 start (obras.py): a third razed, a third damaged, a third sound
+        if config.START_1586_THIRDS:
+            _obras.start_1586(self)
         self._agent_id_high: int = Agent._id_counter      # this world's own house-ID counter (see _use_counters)
 
     def _use_counters(self) -> None:
@@ -709,6 +733,7 @@ class SimEngine:
         stage:          str,
         operating_budget: float = 0.0,
         custom_name:    Optional[str] = None,
+        material:       Optional[str] = None,
     ) -> "PlayerBuilding":
         """
         Have the player acquire a production building.
@@ -724,11 +749,16 @@ class SimEngine:
                            ("farm" is accepted as an alias for "primary")
         operating_budget : gold seeded into the building (deducted from player)
         custom_name      : override building label (optional)
+        material         : thatch | timber | stone (default config.BUILD_NEW_MATERIAL).
+                           The building is a work (obras.py): it comes into service
+                           when its materials are bought and its turns are done.
 
         Raises
         ------
-        ValueError  if player is None, chain_name/stage is unknown, or player
-                    can't afford the deed price + operating_budget.
+        ValueError  if player is None, chain_name/stage/material is unknown, or
+                    the player can't pay the work's cost (materials at base
+                    prices + labour) + operating_budget, which both go to the
+                    building's house.
         """
         from player import PlayerBuilding, BUILDING_CATALOGUE
         from agents.profile import make_preset
@@ -754,16 +784,31 @@ class SimEngine:
         if chain is None:
             raise ValueError(f"Commodity chain '{chain_name}' not found.")
 
+        kind = {"farm": "farm", "primary": "farm", "processor": "mill", "finisher": "workshop"}.get(stage)
+        if kind is None:
+            raise ValueError(
+                f"Unknown stage '{stage}'. "
+                f"Valid player stages: primary (alias: farm), processor, finisher. "
+                f"Note: 'integrated' is reserved for NPC-only roster entries."
+            )
+        material = material or config.BUILD_NEW_MATERIAL
+        if material not in _obras.MATERIALS:
+            raise ValueError(f"Unknown material '{material}'. Valid: {list(_obras.MATERIALS)}.")
+
+        # The building is a work (obras.py) that its house pays for: materials on
+        # the market and labour each turn. The player pays the house the work's
+        # cost (materials at base prices + labour) on top of the operating budget,
+        # so the work can be done; both sums go player -> the building's house,
+        # inside the city. The deed price stays the building's book value.
         deed_price = spec["deed_price"]
-        total_cost = deed_price + operating_budget
+        work_cost  = round(_obras.cost(_obras.plan(kind, material, "new")), 2)
+        total_cost = work_cost + operating_budget
         if self.player.gold < total_cost:
             raise ValueError(
                 f"Insufficient gold. Need {total_cost:.0f} PoE "
-                f"(deed {deed_price:.0f} + budget {operating_budget:.0f}), "
+                f"(the work {work_cost:.0f}, {kind} in {material}, + budget {operating_budget:.0f}), "
                 f"have {self.player.gold:.0f}."
             )
-
-        # Deduct from player
         self.player.gold -= total_cost
 
         # Build the agent object (NPC-quality production logic)
@@ -777,33 +822,25 @@ class SimEngine:
                 config.FARMER_LAND_MIN,
                 config.FARMER_LAND_MAX,
             )
-            agent = Casa(profile=profile, starting_gold=operating_budget, licenses={"farm"})
-            agent.add_building(Farm(chain=chain, land=land, rng=self.rng),
-                               pay_construction=False)
+            agent = Casa(profile=profile, starting_gold=total_cost, licenses={"farm"})
+            _new = Farm(chain=chain, land=land, rng=self.rng)
 
-        elif stage == "processor":
-            agent = Casa(profile=profile, starting_gold=operating_budget, licenses={"industry"})
-            agent.add_building(Mill(chain=chain), pay_construction=False)
-
-        elif stage == "finisher":
-            agent = Casa(profile=profile, starting_gold=operating_budget, licenses={"industry"})
-            agent.add_building(Workshop(chain=chain), pay_construction=False)
+        elif kind == "mill":
+            agent = Casa(profile=profile, starting_gold=total_cost, licenses={"industry"})
+            _new = Mill(chain=chain)
 
         else:
-            raise ValueError(
-                f"Unknown stage '{stage}'. "
-                f"Valid player stages: primary (alias: farm), processor, finisher. "
-                f"Note: 'integrated' is reserved for NPC-only roster entries."
-            )
+            agent = Casa(profile=profile, starting_gold=total_cost, licenses={"industry"})
+            _new = Workshop(chain=chain)
 
         # Bootstrap worker capacity for player buildings.
         # NPC buildings grow _capacity_top slowly from 1; for a player building
         # we seed it immediately from the profile so the player can hire freely.
         # Also mark as player-owned so the productivity multiplier applies.
-        for _bldg in getattr(agent, "buildings", []):
-            if hasattr(_bldg, "_capacity_top"):
-                _bldg._capacity_top = profile.max_workers
-            _bldg.is_player_owned = True
+        _new._capacity_top = profile.max_workers
+        _new.is_player_owned = True
+        # Not in service until its work is done (obras.py)
+        self.obras.open(agent, _new, "new", material, self.turn)
 
         # Register in engine.agents so it ticks normally every turn
         self.agents.append(agent)
@@ -1479,7 +1516,8 @@ class SimEngine:
         for agent in self.agents:
             if not isinstance(agent, _Casa):
                 continue
-            for bldg in agent.buildings:
+            # a workshop still under works counts: it is on its way
+            for bldg in list(agent.buildings) + [w["_building"] for w in self.obras.pending_new(agent, "workshop")]:
                 if isinstance(bldg, _WS) and bldg.chain:
                     cname = bldg.chain.name
                     if cname not in chain_solvent_finishers:
@@ -1516,7 +1554,6 @@ class SimEngine:
                 starting_gold = CAPITAL,
                 licenses      = {"industry"},
             )
-            agent.add_building(_WS(chain=chain_obj), pay_construction=False)
             self.agents.append(agent)
 
             # Governor subsidy → agent's working capital
@@ -1524,6 +1561,10 @@ class SimEngine:
             self.governor.treasury -= subsidy_paid
             agent.gold += subsidy_paid
             ledger.outside(ledger.EXTERIOR, CAPITAL, "new investor capital")
+            # The workshop is a work (obras.py): built in what the house's cash allows.
+            _ws = _WS(chain=chain_obj)
+            self.obras.open(agent, _ws, "new",
+                            _obras.rule_material(agent, "workshop", self.market.get_price), turn)
 
             self._respawn_cooldowns[chain_name] = turn
             turn_log["events"].append({
@@ -1752,6 +1793,9 @@ class SimEngine:
             import agent_actions            # rule creditors demand what is overdue; a rule Governor hears his docket
             agent_actions.rule_house_debts(self, t)
             agent_actions.rule_governor(self, t)
+        if getattr(self, "obras", None) is None:
+            self.obras = _obras.WorksBook()   # a world saved before the book of works
+        _obras.rule_houses(self, t)           # rule-driven houses repair and rebuild, through the same gates
         turn_log: dict = {
             "turn":           t,
             "events":         [],
@@ -1764,34 +1808,45 @@ class SimEngine:
         }
 
         # ── 0b. Construction material procurement ──────────────────────
-        # Governor's construction works only if cut_timber and fired_brick
-        # are in town.endowment. Agents who produce these sell to the
-        # market, but if nobody buys the endowment stays empty. This step
-        # acts as the "town depot" buyer: it drains agent inventories of
-        # cut_timber and fired_brick at market price, charging the Governor's
-        # treasury and refilling the endowment. This creates a real demand
-        # signal that keeps Aserradero and Horno de Ladrillo solvent.
-        CONSTR_GOODS = {"cut_timber", "fired_brick"}
+        # Governor's construction works only if its materials (cut_timber,
+        # fired_brick, piedra, cal, teja) are in town.endowment. Agents who
+        # produce these sell to the market, but if nobody buys the endowment
+        # stays empty. This step acts as the "town depot" buyer: it drains
+        # agent inventories of those goods at market price, charging the
+        # Governor's treasury and refilling the endowment. This creates a real
+        # demand signal that keeps the Aserradero, Horno de Ladrillo, Cantera,
+        # Calera and Tejar solvent. A house's own input stock is never bought
+        # (the Calera's piedra stays with the Calera), nor a good its own open
+        # works still need (obras.py: the Aserradero rebuilding keeps its timber).
+        # One budget per turn, shared by every lot: TOWN_DEPOT_TREASURY_SHARE of
+        # the treasury as it stands when the depot opens.
+        depot_budget = max(0.0, self.governor.treasury * config.TOWN_DEPOT_TREASURY_SHARE)
+        depot_spent  = 0.0
         for agent in self.agents:
             if getattr(agent, "bankrupt", False):
                 continue
-            for good in CONSTR_GOODS:
+            own_inputs = {g for b in (getattr(agent, "buildings", None) or [])
+                          for g in building_inputs(b)}
+            own_inputs |= {g for w in (getattr(agent, "open_works", None) or [])
+                           for g, q in w["needs"].items() if q > 0}
+            for good, regen in config.TOWN_DEPOT_GOODS.items():
+                if good in own_inputs:
+                    continue
                 qty = agent.inventory.get(good, 0.0)
                 if qty < 1.0:
                     continue
-                # Endowment cap for this good (regen × cap_turns × 3 headroom)
-                cap_key = {"cut_timber": "TOWN_CUT_TIMBER_REGEN",
-                           "fired_brick": "TOWN_FIRED_BRICK_REGEN"}[good]
-                regen   = getattr(config, cap_key, 2)
-                depot_cap = regen * config.TOWN_ENDOWMENT_CAP_TURNS * 3
+                # The depot's cap is the reserve's cap for this good (Town.depot_cap):
+                # Town.regenerate keeps what the depot bought, so nothing paid for is thrown away.
+                depot_cap = self.town.depot_cap(good)
                 space   = max(0.0, depot_cap - self.town.endowment.get(good, 0.0))
                 if space < 1.0:
                     continue
                 buy_qty  = min(qty, space)
                 price    = self.market.get_price(good)
                 cost     = buy_qty * price
-                if cost > self.governor.treasury * 0.05:
-                    buy_qty = max(0.0, self.governor.treasury * 0.05 / max(price, 0.01))
+                budget   = depot_budget - depot_spent
+                if cost > budget:
+                    buy_qty = max(0.0, budget / max(price, 0.01))
                     cost    = buy_qty * price
                 if buy_qty < 0.5:
                     continue
@@ -1799,6 +1854,7 @@ class SimEngine:
                 agent.gold                      += cost
                 agent.revenue_this_turn         = getattr(agent, "revenue_this_turn", 0) + cost
                 self.governor.treasury          -= cost
+                depot_spent                     += cost
                 self.town.endowment[good]       = self.town.endowment.get(good, 0.0) + buy_qty
                 turn_log["events"].append({
                     "name": "DEPOT",
@@ -1809,6 +1865,7 @@ class SimEngine:
                         f"{self.town.endowment[good]:.1f} unidades."
                     ),
                 })
+        turn_log["depot"] = {"budget": round(depot_budget, 2), "spent": round(depot_spent, 2)}
 
         # ── 1. Governor: observe + act ─────────────────────────────────
         report = self.governor.health_check(
@@ -2000,7 +2057,7 @@ class SimEngine:
             return n_d, n_c
 
         for bod in self.bodegas:
-            if not bod.bankrupt:
+            if not bod.bankrupt and not bod.razed:
                 _, n_c = _bodega_headcounts(bod.capacity_used)
                 bod.paper_needed = round(n_c * config.BODEGA_PAPER_PER_CLERK, 2)
             else:
@@ -2222,6 +2279,10 @@ class SimEngine:
                 still_queued.append(qe)
         self.bodega_import_queue = still_queued
 
+        # ── 10. Works: materials bought in the clearing pass into the works;
+        # a turn of work is paid where the materials keep pace (obras.py).
+        self.obras.advance(self, t, turn_log)
+
         # ── 10a. Update town happiness from demand fulfillment ─────────
         # Uses market.unmet_demand (set during _fill_consumer_demand above)
         # and town._last_demand (set during consumer_demand() this turn).
@@ -2388,6 +2449,10 @@ class SimEngine:
         _bodega_clerk_wages = 0.0
         for bod in self.bodegas:
             if bod.bankrupt:
+                continue
+            if bod.razed:                  # in ruins (obras.py): no hands, no clerks, no wages, no paper
+                bod.dock_workers = bod.clerk_count = 0
+                bod.labour_cost = bod.paper_needed = 0.0
                 continue
             used = bod.capacity_used
 
@@ -2650,6 +2715,9 @@ class SimEngine:
         turn_log["town"]           = self.town.snapshot()
         turn_log["governor"]       = self.governor.snapshot()
         turn_log["agents"]         = [a.snapshot() for a in self.agents]
+        # Works (obras.py; docs/REBUILDING_SYSTEM.md §7): additive keys
+        turn_log["city"]           = {"rebuilt_share": _obras.rebuilt_share(self.agents)}
+        turn_log["works"]          = self.obras.snapshot()
         # F3.1 — fleet positions for Caribbean map overlay
         turn_log["fleets"]         = self.fleet_manager.snapshot()
         # F9: expose pending import queue for UI display

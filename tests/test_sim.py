@@ -110,7 +110,8 @@ def test_1600_scenario_has_no_later_content():
 
 
 def test_blended_scenario_keeps_every_house():
-    assert len(SimEngine(seed=1700, verbose=False).agents) == 56
+    # 57 roster houses (engine._DEFAULT_ROSTER, all spawned) + 2 bodegas + 5 merchants
+    assert len(SimEngine(seed=1700, verbose=False).agents) == 64
 
 
 def test_1600_households_buy_molasses_and_cured_tobacco():
@@ -278,10 +279,15 @@ def test_buy_order_passes_the_gates_and_brings_in_inputs():
     ok, msg = aa.apply(e, "Casa Aguirre", "BUY tela 30 max 40", e.turn, c.GOOD_ES)       # Spanish alias
     assert ok and aa.last_decision["gate"] == "passed" and aa.last_decision["order"]["good"] == "cloth"
     ws = house.buildings[0]
-    assert ws.player_input_orders["cloth"]["stock"] == 30 and ws.desired_purchase("cloth") == max(0, 30 - house.inventory.get("cloth", 0))
-    for _ in range(3):
+    short = 30 - house.inventory.get("cloth", 0)
+    assert ws.player_input_orders["cloth"]["stock"] == 30 and ws.desired_purchase("cloth") == max(0, short)
+    # Cloth is thin in 1600: the order fills over several turns (the house works
+    # cloth up meanwhile). Without the order the house buys 15 in these 5 turns.
+    for _ in range(5):
         e.run_turn()
-    assert house.inventory.get("cloth", 0) > 10                    # the stock arrived
+    bought = sum(t["qty"] for L in e.log[-5:] for t in L["trades"]
+                 if t["resource"] == "cloth" and t["buyer"] == "Casa Aguirre")
+    assert bought >= short                                         # the whole order arrived
     assert e.log[-1]["flows"]["unexplained"] == 0 or abs(e.log[-1]["flows"]["unexplained"]) < 1
 
 
@@ -588,14 +594,14 @@ def test_governor_in_the_cast_is_briefed_asked_and_remembered_like_a_house():
         for _ in range(4):
             brain.submit(e.run_turn())
         g = seen[c.GOVERNOR]
-        pet = [x for x in g if "a new petition has reached you" in x]             # woken by the inbox, not the calendar
-        assert len(pet) == 1 and len(g) <= 3   # a third call, if any, is the treasury falling a fifth in a turn
-        g = [g[0], pet[0]]
-        assert "TAX <rate>% | auto" in g[1] and "SPEND <garrison|guards" in g[1] and "situado" in g[1] and "level of full effect" in g[1] and "PRICE <good>" not in g[1] and "HIRE" not in g[1]
+        woke = [p for p in g[1:] if "a new petition has reached you" in p]       # woken by the inbox, not the calendar
+        assert woke and all("turns since your last order" not in p for p in g[1:])
+        w = woke[0]
+        assert "TAX <rate>% | auto" in w and "SPEND <garrison|guards" in w and "situado" in w and "level of full effect" in w and "PRICE <good>" not in w and "HIRE" not in w
         assert "PETITION <TAX" in seen["Casa Aguirre"][0] and "TARIFF <good> <rate>%" not in seen["Casa Aguirre"][0].split("ACTION:")[1].split("]")[0]
         m = brain.mem[c.GOVERNOR]
-        taxed = [o for o in m.orders if o["action"] == "TAX 3%"]
-        assert taxed and taxed[-1]["applied"] and m.plan and "books of the Real Hacienda" in g[1]
+        tax = [o for o in m.orders if o["action"] == "TAX 3%"]       # a later wake (treasury) may add a HOLD after it
+        assert tax and tax[-1]["applied"] and m.plan and "books of the Real Hacienda" in w
         assert e.directives.tax_rate_override == 0.03
         last = [t for t in brain.thoughts_since(0) if t["name"] == c.GOVERNOR and t["action"] == "TAX 3%"][-1]
         assert last["action_applied"] and last["expect"] == ""
@@ -825,8 +831,11 @@ def test_relations_record_what_passed_between_two_houses_and_the_chronicle_tells
         aa.PERSISTENT_HOUSES = set()
 
 
-def test_a_briefing_stays_inside_its_token_budget():
-    """Cost guard: what one call sends may not grow unnoticed. Raise the ceiling on purpose, or trim."""
+@pytest.mark.parametrize("start_1586", [False, True])
+def test_a_briefing_stays_inside_its_token_budget(start_1586, monkeypatch):
+    """Cost guard: what one call sends may not grow unnoticed. Raise the ceiling on purpose, or trim.
+    With the 1586 start on, the cast's buildings are razed or damaged and the works lines are longest."""
+    monkeypatch.setattr(config, "START_1586_THIRDS", start_1586)
     c = _brain()
     import agent_actions, json as _json
     sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tools"))
@@ -841,6 +850,9 @@ def test_a_briefing_stays_inside_its_token_budget():
     try:
         e = SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")
         cast = ["Casa Aguirre", "Compañía de Algodón", "El Gobernador"]
+        if start_1586:                    # the worst case: every building of the cast is razed or damaged
+            for i, b in enumerate(b for a in e.agents if a.name in cast for b in a.buildings):
+                b.condition = ("razed", "damaged")[i % 2]
         agent_actions.PERSISTENT_HOUSES = set(cast)
         brain = c.Cerebro(provider="spy", background=False, cast=cast, governor_every=0)
         agent_actions.wire(brain, e, c.GOOD_ES)

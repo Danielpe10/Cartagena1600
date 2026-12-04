@@ -35,6 +35,7 @@ import random
 from typing import TYPE_CHECKING, Dict
 
 import config
+import obras as _obras
 from resources import BASE_PRICES, CommodityChain, TEXTILES_CHAIN
 from buildings.base import Building
 
@@ -284,6 +285,7 @@ class Farm(Building):
             * self._rainfall
             * prod_mult
             * self.skill_mult()
+            * _obras.output_factor(self)      # condition: razed 0, damaged REBUILD_DAMAGED_OUTPUT
         )
         crop_out = max(0.0, round(crop_out, 1))
 
