@@ -1264,14 +1264,30 @@ SHIP_FOB_SELL_MARKUP:      float = 1.30    # FOB price × markup = sale price ab
 SHIP_BASE_CAPACITY:        float = 200.0   # cargo units per basic brigantine
 SHIP_DEED_PRICE:           float = 500.0   # cost to purchase a brigantine
 
+# Sailing from Cartagena, one way, in turns. A turn is a week of market (ruling E13), so
+# these are weeks at sea. ONE table for the merchant houses (world.TRADE_ROUTES) and the
+# player's ships (EXPORT_PORTS below, there and back = twice this). Before 2026-12-04 there
+# were two: Havana was 4 turns one way for a merchant house and 4 there and back for the player.
+# Read in the sources (docs/reviews/2026-12-03_sources_benchmarks-read.md): Cartagena to
+# Havana about two weeks; Spain to Cartagena about seven weeks. Not sourced, kept as they
+# were: Portobelo, Maracaibo, Veracruz, Lima.
+SAILING_TURNS: dict = {
+    "portobelo": 2,
+    "havana":    2,
+    "maracaibo": 3,
+    "veracruz":  3,
+    "lima":      5,
+    "sevilla":   7,
+}
+
 # Export ports — each port has transit_turns (round trip) and price_mult (vs FOB).
 # price_mult stacks on top of the base FOB price (not SHIP_FOB_SELL_MARKUP).
 EXPORT_PORTS: dict = {
-    "havana":     {"label": "La Habana",      "transit_turns": 4,  "price_mult": 1.25},
-    "portobelo":  {"label": "Portobelo",      "transit_turns": 3,  "price_mult": 1.20},
-    "veracruz":   {"label": "Veracruz",       "transit_turns": 6,  "price_mult": 1.35},
-    "sevilla":    {"label": "Sevilla",        "transit_turns": 14, "price_mult": 1.65},
-    "lima":       {"label": "Lima (Callao)",  "transit_turns": 10, "price_mult": 1.50},
+    "havana":     {"label": "La Habana",      "transit_turns": 2 * SAILING_TURNS["havana"],    "price_mult": 1.25},
+    "portobelo":  {"label": "Portobelo",      "transit_turns": 2 * SAILING_TURNS["portobelo"], "price_mult": 1.20},
+    "veracruz":   {"label": "Veracruz",       "transit_turns": 2 * SAILING_TURNS["veracruz"],  "price_mult": 1.35},
+    "sevilla":    {"label": "Sevilla",        "transit_turns": 2 * SAILING_TURNS["sevilla"],   "price_mult": 1.65},
+    "lima":       {"label": "Lima (Callao)",  "transit_turns": 2 * SAILING_TURNS["lima"],      "price_mult": 1.50},
 }
 
 # ---------------------------------------------------------------------------

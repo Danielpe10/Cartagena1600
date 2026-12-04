@@ -5020,7 +5020,7 @@ async function _renderFlotaPanel() {{
 
 // Port config mirrored from config.EXPORT_PORTS for client-side estimation
 const EXPORT_PORTS_JS = {{
-  portobelo: {{transit: 3,  mult: 1.20}},
+  portobelo: {{transit: 4,  mult: 1.20}},
   havana:    {{transit: 4,  mult: 1.25}},
   veracruz:  {{transit: 6,  mult: 1.35}},
   lima:      {{transit: 10, mult: 1.50}},
