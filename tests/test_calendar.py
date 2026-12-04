@@ -49,10 +49,28 @@ def test_the_city_keeps_the_calendar():
                 if ev["name"] in ("Holy Week", "Spanish Treasure Fleet"):
                     seen.setdefault(ev["name"], []).append(tl["turn"])
     assert seen["Holy Week"] == [2, 6, 10, 14]
-    assert set(seen.get("Spanish Treasure Fleet", [])) <= {4, 8, 12, 16}
+    assert set(seen.get("Spanish Treasure Fleet", [])) <= {3, 7, 11, 15}
 
 
 def test_the_briefing_tells_the_year_ahead():
     line = events.calendar_outlook(1)[0]            # written after turn 1: season 2 is next turn
-    assert "season 1 of 4" in line and "Holy Week next turn" in line and "in 3 turns" in line
-    assert "Holy Week in 4 turns" in events.calendar_outlook(2)[0]
+    assert "season 1 of 4" in line and "Holy Week next turn" in line and "in 2 turns" in line
+    assert "Holy Week was this turn" in events.calendar_outlook(2)[0]
+    assert "two years in three, was this turn" in events.calendar_outlook(3)[0]
+
+    sys.path.insert(0, os.path.join(ROOT, "cerebro"))
+    import cerebro_cartagena as c
+    with golden.clean_room():
+        e = SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")
+        brain = c.Cerebro(provider="offline", background=False, governor_every=0)
+        tl = e.run_turn()
+        city = c.build_city_context(tl)
+        prompt = c.build_unified_prompt(city, brain._select_speakers(tl, city), brain.memory, brain.lang)
+    assert line in prompt
+
+
+def test_a_shorter_year_still_has_its_events(monkeypatch):
+    monkeypatch.setattr(config, "TURNS_PER_YEAR", 2)
+    rng = random.Random(1)
+    got = [e.name for t in range(1, 41) for e in events.calendar_events(t, rng)]
+    assert got.count("Holy Week") == 20 and got.count("Spanish Treasure Fleet") > 5

@@ -31,5 +31,8 @@ def test_never_in_austerity_with_a_chest_the_residencia_calls_idle():
                 idle += 1
                 assert e.governor.ratchet_mode != "austerity", "turn {}".format(e.turn)
     assert modes.count("austerity") < 24, "austerity was 36 of 48 turns under the old yardstick"
-    assert idle < 8, "idle was 11 of 48 turns under the old yardstick"
-    assert len(e.governor.spend_history) == config.GOV_TAX_HISTORY_TURNS
+    # Idle turns are not held to a number: they depend on the seed (4 to 12 of 48), and past turn 50
+    # his spending caps, not this yardstick, decide the chest (review of 2026-12-04).
+    g = e.governor
+    assert len(g.spend_history) == config.GOV_TAX_HISTORY_TURNS
+    assert g.garrison_spend > 0 and min(g.spend_history) >= g.garrison_spend * 0.5, "the garrison counts as spending"

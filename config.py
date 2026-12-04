@@ -1448,13 +1448,16 @@ GOV_PETITION_TTL:       int   = 8      # turns an unanswered petition stays open
 GOV_ORDER_SPEND_MAX_MULT: float = 3.0
 
 # ── People and families (people.py; docs/AGENTS_AND_WORLD.md section 10) ─────────────────────
-# The only place where a turn has a length: read by the people module alone.
+# The calendar's clock (ruling E13). Read by the people module, the Cabildo, the residencia, the yearly
+# marriage round in the engine and the calendar's events.
 TURNS_PER_YEAR:          int   = 4      # the calendar moves a season each turn (ruling E13)
 
 # ── The calendar's own events (events.py). Ruled 2026-12-04: scheduled by the year, not
 # drawn at random each turn. Seasons count 1..TURNS_PER_YEAR; turn 1 is season 1. ──
 CALENDAR_HOLY_WEEK_SEASON: int   = 2      # spring: every year
-CALENDAR_FLEET_SEASON:     int   = 4      # the galleons left Spain in late summer and reached Cartagena in autumn
+CALENDAR_FLEET_SEASON:     int   = 3      # left Spain mostly April-May, about seven weeks out, left Cartagena June-August:
+                                          # in port in summer (sources note, S19 p. 21-22). It was 4 until the review of
+                                          # 2026-12-04: that rested on a summary nobody had read. Daniel may move it
 CALENDAR_FLEET_ODDS:       float = 0.65   # the Tierra Firme fleet made 64 round trips in the 98 years 1550-1647
 MAJORITY_AGE:            int   = 20     # a son may head the house
 MARRIAGE_AGE_MEN:        int   = 18

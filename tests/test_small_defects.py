@@ -80,3 +80,19 @@ def test_report_data_cannot_end_the_script_block():
     letter = {"words": "</script><img src=x onerror=alert(1)>"}
     out = space["_js"](letter)
     assert "<" not in out and json.loads(out) == letter
+
+
+def test_a_clean_line_is_left_exactly_as_it_came():
+    """The guard re-joins sentences. Run on every line, it turned "27.5 pesos" into "27. 5 pesos"
+    and made the stand-in repeat itself (QA review of 2026-12-04)."""
+    import cerebro_cartagena as c
+    e = SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")
+    brain = c.Cerebro(provider="offline", background=False, governor_every=0)
+    tl = e.run_turn()
+    city = c.build_city_context(tl)
+    sp = brain._select_speakers(tl, city)[0]
+    clean = "¿Quién compra paño a 27.5 pesos?"
+    answer = {sp["name"]: {"action": "HOLD", "plan": "KEEP", "avoid": "", "mood": "calm", "voice": clean}}
+    assert brain._take(sp, answer, "fake", city)["voice"] == clean
+    lines = {brain._take(sp, {}, "offline", city)["voice"] for _ in range(12)}
+    assert len(lines) >= 4, "the stand-in rotates its lines"

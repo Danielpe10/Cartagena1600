@@ -622,7 +622,7 @@ fish -> salted -> smoked; indigo, quina, gold and iron likewise.
 Farms need land, rain and hands. Mills and workshops need inputs, hands and tools.
 Every worker costs upkeep each turn whether or not anything sells.
 One open market clears each turn. A glut collapses the price; scarcity spikes it.
-Merchants ship goods to Havana, Portobelo, Veracruz, Lima and Seville for a
+Merchants ship goods to Havana, Portobelo and Maracaibo for a
 premium, at the risk of pirates. The Crown's escort lowers that risk.
 
 --- THE CITY ---
@@ -1754,8 +1754,11 @@ class Cerebro:
             m.record_expectation(city["turn"], got.get("expect", ""))
         # Speech rule S0 for every source. Typed orders were already scrubbed in fill_and_lint;
         # an answer in the text format, and the stand-in's line, were shown as they came.
-        got["voice"], cut = _glossary().scrub(got.get("voice") or "")
-        self.stats["speech_repairs"] = self.stats.get("speech_repairs", 0) + cut
+        # A line with no banned word is left exactly as it came: scrub() re-joins sentences,
+        # which broke "27.5 pesos" and the stand-in's guard against repeating itself.
+        if _glossary().banned_in(got.get("voice") or ""):
+            got["voice"], cut = _glossary().scrub(got["voice"])
+            self.stats["speech_repairs"] = self.stats.get("speech_repairs", 0) + cut
         self.memory.setdefault(name, deque(maxlen=5)).append(got["voice"])
         said.append(got["voice"])
         self.last_spoke[name] = city["turn"]

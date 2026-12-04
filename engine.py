@@ -1270,7 +1270,7 @@ class SimEngine:
                     self.governor.housing_build_fund  = _hf_after
                     msgs.append(
                         f"{agent.name} invirtió {donate:.1f} PoE "
-                        f"(tesoro+{donate*0.60:.0f}, vivienda+{_hf_after - _hf_before:.0f}) "
+                        f"(tesoro+{donate - (_hf_after - _hf_before):.0f}, vivienda+{_hf_after - _hf_before:.0f}) "
                         f"[excedente={surplus:.0f} PoE]."
                     )
 
@@ -1304,7 +1304,7 @@ class SimEngine:
                         self.governor.housing_build_fund  = _hf_after
                         msgs.append(
                             f"{agent.name} donó {donate:.1f} PoE "
-                            f"(tesoro+{donate*0.70:.0f}, vivienda+{_hf_after - _hf_before:.0f})."
+                            f"(tesoro+{donate - (_hf_after - _hf_before):.0f}, vivienda+{_hf_after - _hf_before:.0f})."
                         )
 
         return msgs

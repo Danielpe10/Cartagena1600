@@ -82,11 +82,11 @@ class WorldEvent:
 # Each entry is (probability_weight, WorldEvent).
 # Weights do NOT need to sum to 1.0 — random.choices normalises them.
 # The final "null" entry is the no-event outcome; its weight is calibrated
-# so that roughly 46 % of turns pass without a notable event.
+# so that roughly 58 % of turns pass without a drawn event (the calendar's events are apart).
 #
 # Historical sources used for flavour and modifiers:
 #   - Cartagena plague records (1697–1702 yellow fever epidemic)
-#   - Spanish fleet schedules (flotas de Tierra Firme, annual cycle)
+#   - Spanish fleet schedules (flotas de Tierra Firme: about two years in three, see the calendar below)
 #   - Inquisition tribunal records (fines, confiscations)
 #   - Dutch smuggling routes through Curaçao (dye, manufactured goods)
 
@@ -258,14 +258,20 @@ def season_of(turn: int) -> int:
     return (max(1, int(turn)) - 1) % max(1, _cfg.TURNS_PER_YEAR) + 1
 
 
+def _season(configured: int) -> int:
+    """A configured season held inside the year, so a shorter year still has every event."""
+    import config as _cfg
+    return min(max(1, int(configured)), max(1, _cfg.TURNS_PER_YEAR))
+
+
 def calendar_events(turn: int, rng: random.Random) -> List[WorldEvent]:
     """The calendar's events that begin this turn. Holy Week comes every year; the fleet
     comes in its season in CALENDAR_FLEET_ODDS of the years (one draw a year, in that season)."""
     import config as _cfg
     season, out = season_of(turn), []
-    if season == _cfg.CALENDAR_HOLY_WEEK_SEASON:
+    if season == _season(_cfg.CALENDAR_HOLY_WEEK_SEASON):
         out.append(copy.deepcopy(HOLY_WEEK))
-    if season == _cfg.CALENDAR_FLEET_SEASON and rng.random() < _cfg.CALENDAR_FLEET_ODDS:
+    if season == _season(_cfg.CALENDAR_FLEET_SEASON) and rng.random() < _cfg.CALENDAR_FLEET_ODDS:
         out.append(copy.deepcopy(TREASURE_FLEET))
     return out
 
@@ -274,12 +280,12 @@ def calendar_outlook(turn: int) -> List[str]:
     """What anyone in the city knows of the year ahead, for a briefing written after `turn`."""
     import config as _cfg
     year = max(1, _cfg.TURNS_PER_YEAR)
-    def away(season):
-        return (season - season_of(turn + 1)) % year + 1          # 1 = next turn
-    holy, fleet = away(_cfg.CALENDAR_HOLY_WEEK_SEASON), away(_cfg.CALENDAR_FLEET_SEASON)
-    when = lambda n: "next turn" if n == 1 else "in {} turns".format(n)
+    def when(configured):
+        n = (_season(configured) - season_of(turn)) % year              # 0 = it was this turn
+        return "was this turn" if n == 0 else "next turn" if n == 1 else "in {} turns".format(n)
     return ["Calendar:         season {} of {}. Holy Week {} (trade nearly stops); the fleet, "
-            "two years in three, {} (buyers and silver).".format(season_of(turn), year, when(holy), when(fleet))]
+            "two years in three, {} (more buyers).".format(
+                season_of(turn), year, when(_cfg.CALENDAR_HOLY_WEEK_SEASON), when(_cfg.CALENDAR_FLEET_SEASON))]
 
 
 # ---------------------------------------------------------------------------

@@ -1,6 +1,6 @@
 # Units and time: what a worker, a unit and a turn stand for
 
-**Status:** ruled by Daniel on 2026-12-03 (E11 men, E12 grain, E13 two clocks). Of the nine fixes in the last table, rows 2 to 6 are built; rows 1, 7, 8 and 9 are not · **Owner:** Daniel · **Evidence:** `docs/reviews/2026-12-03_c16-definitions_time-inventory.md` (every clock in the code), `docs/reviews/2026-12-03_c16-bridge_a-year-measured.md` (a year of the city, measured), `docs/reviews/2026-12-03_sources_benchmarks-read.md` (figures read in the documents, with page and quote).
+**Status:** ruled by Daniel on 2026-12-03 (E11 men, E12 grain, E13 two clocks) and 2026-12-04 (E14 calendar). Of the nine fixes in the last table, rows 3 to 6 are built, row 2 is built in part, and rows 1, 7, 8 and 9 are not. Reviewed by the crew on 2026-12-04 (four notes in `reviews/`); the corrections are in the rows below · **Owner:** Daniel · **Evidence:** `docs/reviews/2026-12-03_c16-definitions_time-inventory.md` (every clock in the code), `docs/reviews/2026-12-03_c16-bridge_a-year-measured.md` (a year of the city, measured), `docs/reviews/2026-12-03_sources_benchmarks-read.md` (figures read in the documents, with page and quote).
 
 ## The finding in one paragraph
 
@@ -14,10 +14,10 @@ The physical economy already agrees with itself and with the sources, **if a tur
 | A day's hire | 4 reales at Cartagena in 1610 (enslaved hands, paid to the owner); 1 real inland (Bogotá 1635, Mexico City 1600) | 1.69 a turn = 13.5 reales | **A week's pay** at about 2.25 reales a day over six days, between the inland and the port rate. As a season's pay it would be 0.15 reales a day |
 | A person's food | A 1607 ration: a fanega of maize among 62 daily rations, so 5.9 fanegas a year, 0.11 a week | The market sells 0.017 units a head a turn | As a week, the market feeds about 15% of the town. As a season, about 1% |
 | Who is paid | 4 persons to a householder | 282 waged hands | 282 hands keep about 1,100 people: the same 13 to 15% of the town the food market feeds |
-| Voyages | Cartagena to Havana about two weeks | Portobelo 2 turns, Havana 4 | Weeks, roughly. As seasons: six months and a year |
-| Crown money | The galleys' situado alone: 55,147 pieces of eight a year, 1580-1608 | 600 a turn | As weeks, 31,200 a year: the right size. As seasons, 2,400 |
+| Voyages | Cartagena to Havana about two weeks | Portobelo 2 turns; Havana was 4 for merchant houses and is 2 since row 4 below | Weeks, roughly. As seasons: six months and a year |
+| Crown money | The galleys' situado alone: 55,147 pieces of eight a year, 1580-1608 | 600 a turn | As weeks, 31,200 a year: the same order of size (the two are not the same payment). As seasons, 2,400 |
 | Interest | Censo 7.14% a year by law until 1608, 5% after | 2% a turn | **A season**: 8.2% a year. As a week, 180% |
-| Offices | Alcaldes elected each 1 January for a year | Cabildo term 4 turns | **A season** |
+| Offices | Alcaldes elected each year (from a search summary; not read in a document) | Cabildo term 4 turns | **A season** |
 | Families | A year of age each year | A year of age every 4 turns | **A season** |
 | Town growth | 300 householders in 1579, about 1,500 in the early 1600s | 0.47% a turn | **A season**: 1.9% a year. As a week, 28% |
 
@@ -47,18 +47,19 @@ These are the places where the two clocks touch, or where the code contradicts i
 | # | Where the clocks meet | Today | To decide |
 |---|---|---|---|
 | 1 | Debt against income | Interest is a season's on the principal, paid from a week's income | Is a loan 13 times heavier than meant? No loan was made in 44 turns of `cartagena_1600` |
-| 2 | The Governor's chest | **Built 2026-12-03 (branch `governor-chest`).** He now measures the chest in turns of his own spending, the residencia's yardstick: austerity under 0.5, double spending above 3. Austerity fell from 36 to 12-17 of 48 turns, the chest to about half, and he is never in austerity with a chest counted idle. Left: in the `default` scenario he still ends idle, because his spending caps stop him spending more | Raise the caps, or leave |
+| 2 | The Governor's chest | **Built in part, 2026-12-03 (branch `governor-chest`).** He measures the chest in turns of his own spending, the residencia's yardstick. What holds (re-measured by Bruno, 8 seeds): in the first 48 turns austerity falls from 36 to 12-18; he is never in austerity with a chest counted idle; the garrison is always paid; no Governor is removed (3 before). What does not: from about turn 50 his spending is pinned at its caps while tax keeps rising, and the chest regrows past the old level (about 18,500 at turn 160, 116,000 at turn 320). The residencia's treasury count still fails at 85 of 104 audits (87 before). A third of the extra spending goes above full effect. The yardstick leaves out food bought outside and housing upkeep | Raise or scale the caps, give him something to spend on, or lower the tax when the chest is idle |
 | 3 | Agents' cash words | **Built 2026-12-04 (branch `clocks-words`).** The warnings count turns of costs, which are weeks of costs under the two clocks, so they stand. The briefing's world rules now state the two clocks in three lines, so "a year is 4 turns" no longer contradicts them | Done |
-| 4 | Voyage tables | **Built 2026-12-04 (branch `clocks-voyages`).** One table, `config.SAILING_TURNS`, one way in turns: merchants' routes and the player's ports both read it. Havana is 2 for both, as sourced (it was 4 one way for merchants). The player's Portobelo round trip is 4 (was 3). Over four seeds and 60 turns: contentment unchanged, exports up 20%, Havana legs 2.5 times as many. Left: Portobelo, Maracaibo, Veracruz and Lima have no source; ordered imports still take 4 turns from any port (`IMPORT_TRAVEL_TURNS`) | Source the four; decide on imports |
-| 5 | Calendar events | **Built 2026-12-04 (branch `clocks-calendar`), ruled by Daniel the same day: scheduled by the year.** Holy Week every year in season 2; the fleet in season 4 in 65% of years (64 round trips in 98 years). Both left the random table, whose other events keep their odds. Agents are told the year ahead in one briefing line. Four seeds, 60 turns: contentment 0.619 to 0.643, no house fails. Left: there is no separate fair, only the fleet's two turns of demand; a house run by the model is now woken on 12 turns in 15, was 10 | Decide whether a known calendar event should still wake a house |
+| 4 | Voyage tables | **Built 2026-12-04 (branch `clocks-voyages`).** One table, `config.SAILING_TURNS`, one way in turns: merchants' routes and the player's ports both read it. Havana is 2 for both, as sourced (it was 4 one way for merchants). The player's Portobelo round trip is 4 (was 3). Over 60 turns: contentment unchanged; exports up 20% to 39% and outbound Havana legs 2 to 2.5 times as many, by set of seeds. A house run by the model is asked more often (see row 5). Left: Portobelo, Maracaibo, Veracruz and Lima have no source; ordered imports still take 4 turns from any port (`IMPORT_TRAVEL_TURNS`) | Source the four; decide on imports |
+| 5 | Calendar events | **Built 2026-12-04 (branch `clocks-calendar`), ruled by Daniel the same day (E14): scheduled by the year.** Holy Week every year in season 2. The fleet in season 3 in 65% of years: 64 round trips in 98 years; it left Spain mostly April-May and left Cartagena June-August (read in the source). It was first built in season 4 on an unread summary; the review caught it. Both left the random table, whose other events keep their odds. Agents read the year ahead in one briefing line (Daniel did not rule on this; it is one line to remove). Four seeds, 60 turns: contentment 0.619 to 0.641, no house fails, no loan is made. Cost: a house run by the model is asked on 12 turns in 15, was 9 before rows 4 and 5 (over 60 turns, +16% calls; a Governor in the cast 16 to 23). There is no separate fair, and no silver enters with the fleet: it only raises household demand | Whether a known calendar event should wake a house; whether the fleet should bring money; season 3 or another |
 | 6 | Words | **Built 2026-12-04 (branch `clocks-words`).** `weekly_yield` and "calibrated for a 1-week turn" are right under the two clocks and stay. `monthly_rent` is `rent_per_turn` (the log key too); `monthly_revenue` went with row 2; the situado comment says a turn's share; the interest comment says 8.2% a year. No figure moved | Done |
 | 7 | Sales tax | The Governor averages 6 to 7%; the town was charged 2% | A balance choice, noted |
 | 8 | Rent | Computed, shown, never charged | Charge it or drop it |
 | 9 | Town and families | The town grows by a rule; the 39 families have births and deaths | One demography or two, stated |
 
-## Rulings (Daniel, 2026-12-03)
+## Rulings (Daniel, 2026-12-03 and 2026-12-04)
 
 1. One worker is one waged person, and the market is the paid layer of the town: **yes** (E11).
 2. A unit of grain is a fanega, and the other staples are stated against it: **yes** (E12).
 3. **Two clocks, declared** (E13).
 4. First of the nine: the Governor's chest (row 2).
+5. Calendar events are scheduled by the year (E14, 2026-12-04).

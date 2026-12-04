@@ -698,7 +698,7 @@ class OfficeMemory(HouseMemory):
         out.append("Last {} turns, per turn: alcabala {:.0f}, customs {:.0f}, spent {:.0f}.".format(
             len(recent), sum(x["revenue"] for x in recent) / len(recent), sum(x["customs"] for x in recent) / len(recent),
             sum(x["spend"] for x in recent) / len(recent)))
-        out.append("Treasury {:+.0f} PoE over the last {} turns. Contentment {:.2f} -> {:.2f}. Idle workers {} -> {}.".format(
+        out.append("Treasury {:+.0f} PoE over the last {} turns. Contentment {:.2f} -> {:.2f}. Free to hire {} -> {}.".format(
             r[-1]["treasury"] - recent[0]["treasury"], len(recent), recent[0]["happy"], r[-1]["happy"], recent[0]["idle"], r[-1]["idle"]))
         return out
 
