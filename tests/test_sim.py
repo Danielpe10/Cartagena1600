@@ -588,13 +588,16 @@ def test_governor_in_the_cast_is_briefed_asked_and_remembered_like_a_house():
         for _ in range(4):
             brain.submit(e.run_turn())
         g = seen[c.GOVERNOR]
-        assert len(g) == 2 and "a new petition has reached you" in g[1]            # woken by the inbox, not the calendar
+        pet = [x for x in g if "a new petition has reached you" in x]             # woken by the inbox, not the calendar
+        assert len(pet) == 1 and len(g) <= 3   # a third call, if any, is the treasury falling a fifth in a turn
+        g = [g[0], pet[0]]
         assert "TAX <rate>% | auto" in g[1] and "SPEND <garrison|guards" in g[1] and "situado" in g[1] and "level of full effect" in g[1] and "PRICE <good>" not in g[1] and "HIRE" not in g[1]
         assert "PETITION <TAX" in seen["Casa Aguirre"][0] and "TARIFF <good> <rate>%" not in seen["Casa Aguirre"][0].split("ACTION:")[1].split("]")[0]
         m = brain.mem[c.GOVERNOR]
-        assert m.orders[-1]["action"] == "TAX 3%" and m.orders[-1]["applied"] and m.plan and "books of the Real Hacienda" in g[1]
+        taxed = [o for o in m.orders if o["action"] == "TAX 3%"]
+        assert taxed and taxed[-1]["applied"] and m.plan and "books of the Real Hacienda" in g[1]
         assert e.directives.tax_rate_override == 0.03
-        last = [t for t in brain.thoughts_since(0) if t["name"] == c.GOVERNOR][-1]
+        last = [t for t in brain.thoughts_since(0) if t["name"] == c.GOVERNOR and t["action"] == "TAX 3%"][-1]
         assert last["action_applied"] and last["expect"] == ""
     finally:
         c.PROVIDER_CALLS.pop("spy", None); agent_actions.PERSISTENT_HOUSES = set()

@@ -501,9 +501,16 @@ SUBST_SHIFT_MAX:        float = 0.30
 SUBST_SHIFT_RATE:       float = 0.08
 
 # ── Governor spending ratchet constants ──────────────────────────────────────
-GOV_RATCHET_AUSTERITY:    float = 2.0
-GOV_RATCHET_NORMAL:       float = 4.0
-GOV_RATCHET_INVESTMENT:   float = 8.0
+# The chest is measured in turns of the Governor's own spending in hand, the same yardstick
+# the residencia judges him by (RESIDENCIA_MIN/MAX_TURNS_IN_HAND, 0.25 to 3.0). Before
+# 2026-12-03 it was measured against four turns of tax: he saved until he held eight turns
+# of tax while the residencia called three turns of spending idle, and spent 36 of 48 turns
+# in austerity with a full chest. Below AUSTERITY he halves spending; up to NORMAL he spends
+# as usual; up to INVESTMENT half as much again; above it, the chest is idle by the
+# residencia's count and he spends double.
+GOV_RATCHET_AUSTERITY:    float = 0.5
+GOV_RATCHET_NORMAL:       float = 1.5
+GOV_RATCHET_INVESTMENT:   float = 3.0    # = RESIDENCIA_MAX_TURNS_IN_HAND (a test holds them together)
 GOV_STIMULUS_FOOD_BUDGET: float = 0.10
 GOV_TAX_HISTORY_TURNS:    int   = 4
 

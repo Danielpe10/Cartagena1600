@@ -297,6 +297,7 @@ class Governor:
 
         # ── Spending ratchet (Phase A) ──────────────────────────────────
         self.tax_history: list = []
+        self.spend_history: list = []     # what he paid out each turn, garrison included (the residencia's measure)
         self.ratchet_mode: str = "normal"
 
         # ── Treasury ───────────────────────────────────────────────────
@@ -509,6 +510,11 @@ class Governor:
         else:
             self.garrison_spend, self.garrison_paid_frac = 0.0, 1.0
 
+        # What last turn's works cost, with this turn's garrison: one turn of his spending.
+        self.spend_history.append(self.garrison_spend + self.guards_spend + self.patrols_spend
+                                  + self.sanitation_spend + self.housing_spend + self.escolta_real_spend)
+        self.spend_history = self.spend_history[-config.GOV_TAX_HISTORY_TURNS:]
+
         # Reset this turn's spending
         self.guards_spend      = 0.0
         self.patrols_spend     = 0.0
@@ -518,11 +524,11 @@ class Governor:
 
         # ── Spending ratchet (Phase A) ──────────────────────────────────
         # Apply ratchet logic based on treasury health
-        recent = self.tax_history[-config.GOV_TAX_HISTORY_TURNS:] if self.tax_history else []
-        monthly_revenue = (sum(recent) / max(1, len(recent))) * config.GOV_TAX_HISTORY_TURNS
-        if monthly_revenue <= 0:
-            monthly_revenue = max(1.0, self.treasury * 0.10)
-        treasury_ratio = self.treasury / max(1.0, monthly_revenue)
+        # Turns of his own spending in the chest: the residencia's yardstick (residencia.standing).
+        a_turn = sum(self.spend_history) / max(1, len(self.spend_history))
+        if a_turn <= 0:
+            a_turn = max(1.0, self.treasury * 0.10)
+        treasury_ratio = self.treasury / max(1.0, a_turn)
 
         if treasury_ratio < config.GOV_RATCHET_AUSTERITY:
             spend_mult, self.ratchet_mode = 0.50, "austerity"

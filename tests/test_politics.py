@@ -228,7 +228,7 @@ def test_no_debt_outlives_a_bankruptcy_over_a_long_run(tmp_path):
     aa.PERSISTENT_HOUSES = set()
     e = SimEngine(seed=42, verbose=False, scenario="cartagena_1600")
     worst = 0.0
-    for _ in range(80):
+    for _ in range(160):      # no house fails with a debt before turn 80 since the Governor spends his chest
         worst = max(worst, abs(e.run_turn()["flows"]["unexplained"]))
     broke = {a.name for a in e.agents if a.bankrupt}
     assert worst < 1.0

@@ -1,6 +1,6 @@
 # Units and time: what a worker, a unit and a turn stand for
 
-**Status:** ruled by Daniel on 2026-12-03 (E11 men, E12 grain, E13 two clocks). The nine fixes in the last table are not built; the Governor's chest is first · **Owner:** Daniel · **Evidence:** `docs/reviews/2026-12-03_c16-definitions_time-inventory.md` (every clock in the code), `docs/reviews/2026-12-03_c16-bridge_a-year-measured.md` (a year of the city, measured), `docs/reviews/2026-12-03_sources_benchmarks-read.md` (figures read in the documents, with page and quote).
+**Status:** ruled by Daniel on 2026-12-03 (E11 men, E12 grain, E13 two clocks). Of the nine fixes in the last table, the Governor's chest (row 2) is built; the other eight are not · **Owner:** Daniel · **Evidence:** `docs/reviews/2026-12-03_c16-definitions_time-inventory.md` (every clock in the code), `docs/reviews/2026-12-03_c16-bridge_a-year-measured.md` (a year of the city, measured), `docs/reviews/2026-12-03_sources_benchmarks-read.md` (figures read in the documents, with page and quote).
 
 ## The finding in one paragraph
 
@@ -47,7 +47,7 @@ These are the places where the two clocks touch, or where the code contradicts i
 | # | Where the clocks meet | Today | To decide |
 |---|---|---|---|
 | 1 | Debt against income | Interest is a season's on the principal, paid from a week's income | Is a loan 13 times heavier than meant? No loan was made in 44 turns of `cartagena_1600` |
-| 2 | The Governor's chest | He saves until he holds 8 turns of tax; the residencia calls 3 turns of spending idle. 36 of 48 turns in austerity | One rule for both |
+| 2 | The Governor's chest | **Built 2026-12-03 (branch `governor-chest`).** He now measures the chest in turns of his own spending, the residencia's yardstick: austerity under 0.5, double spending above 3. Austerity fell from 36 to 12-17 of 48 turns, the chest to about half, and he is never in austerity with a chest counted idle. Left: in the `default` scenario he still ends idle, because his spending caps stop him spending more | Raise the caps, or leave |
 | 3 | Agents' cash words | "Emergency" under 6 turns of costs, "comfortable" at 40, beside "a year is 4 turns" | Say turns only, or restate |
 | 4 | Voyage tables | Havana is 4 turns one way for merchants, 4 turns there and back for the player | One table |
 | 5 | Calendar events | Holy Week about once in six years; the "annual" fleet once in four. Sourced: a fleet two years in three | Schedule by the year |
