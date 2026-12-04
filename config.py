@@ -1032,6 +1032,16 @@ RULE_WORKS_MAX_OPEN:   int = 1
 RULE_WORKS_CASH_TURNS: int = 6
 RULE_WORKS_MIN_RUNNING_COST: float = 20.0   # running cost assumed when the house has no last-turn figure
 
+# ── Wear (obras.wear; contracts slice, step A). Each turn every sound building of a
+# live house that is not under works draws once from the engine's generator and
+# becomes damaged with this chance, by its material: thatch wears fastest, stone
+# slowest. A damaged building is repaired with REPAIR (rule-driven houses repair
+# their producers first). Player-owned buildings do not wear: the player has no
+# REPAIR path yet. Damaged does not wear further on its own.
+# About one in 50 turns for thatch, one in 80 for timber, one in 250 for stone.
+WEAR_ENABLED: bool = True
+WEAR_ODDS_PER_TURN: dict = {"thatch": 0.02, "timber": 0.0125, "stone": 0.004}
+
 # ── The 1586 start (design §3): a seeded third of buildings razed, a third
 # damaged, a third sound. OFF by default so the golden run stays comparable.
 START_1586_THIRDS:     bool  = False

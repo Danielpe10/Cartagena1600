@@ -2265,6 +2265,7 @@ class SimEngine:
         # ── 10. Works: materials bought in the clearing pass into the works;
         # a turn of work is paid where the materials keep pace (obras.py).
         self.obras.advance(self, t, turn_log)
+        _obras.wear(self, t, turn_log)        # sound buildings wear by material (seeded: self.rng)
 
         # ── 10a. Update town happiness from demand fulfillment ─────────
         # Uses market.unmet_demand (set during _fill_consumer_demand above)

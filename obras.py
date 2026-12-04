@@ -315,6 +315,35 @@ def rebuilt_share(agents: List[Any]) -> float:
     return round(sum(1 for b in blds if condition_of(b) == "sound") / len(blds), 4) if blds else 1.0
 
 
+# --------------------------------------------------------------------------- wear
+def wear(sim: Any, turn: int, turn_log: dict) -> int:
+    """Sound buildings wear (contracts slice, step A): each sound building of a live
+    house, not player-owned and not under works, draws once from the engine's generator
+    (sim.rng) and becomes damaged with config.WEAR_ODDS_PER_TURN[its material].
+    Returns how many were damaged this turn; each is an event of kind "worn"."""
+    if not config.WEAR_ENABLED:
+        return 0
+    rng = sim.rng
+    odds = config.WEAR_ODDS_PER_TURN
+    events = turn_log.setdefault("events", [])
+    n = 0
+    for a in getattr(sim, "agents", None) or []:
+        if getattr(a, "bankrupt", False):
+            continue
+        for b in getattr(a, "buildings", None) or []:
+            if getattr(b, "is_player_owned", False) or condition_of(b) != "sound" or open_work(b) is not None:
+                continue
+            if rng.random() < float(odds.get(material_of(b), 0.0)):
+                b.condition = "damaged"
+                n += 1
+                kind = kind_of(b)
+                events.append({"name": "WORN", "kind": "worn", "house": a.name, "building": kind,
+                               "material": material_of(b),
+                               "description": "El {} de {} ({}) se deteriora: pide reparación.".format(
+                                   KIND_ES.get(kind, kind), a.name, MATERIAL_ES.get(material_of(b), material_of(b)))})
+    return n
+
+
 # --------------------------------------------------------------------------- the 1586 start
 def spared_1586(b: Any) -> bool:
     """A building outside the town in 1586 (a farm, or one of the construction
