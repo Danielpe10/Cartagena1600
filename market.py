@@ -108,13 +108,22 @@ _player_alcabala_rates: dict = {}
 def rotate_ties(bids: list, turn: int) -> list:
     """Bids sorted highest max_price first. Equal bids used to go by posting order,
     which is roster order, so the house posted last (a player's building) lost every
-    tie. Now the posting order among them starts at a place that rotates with the turn:
-    deterministic (the turn alone decides), and each bidder is first in its turn."""
-    n = len(bids)
-    if n < 2:
+    tie. Now the posting order within each group of equal bids starts at a place that
+    rotates with the turn: deterministic (the turn alone decides), and each bidder of a
+    group of m is first in one turn of every m, wherever other bids stand in the book.
+    (The first version rotated over the positions of all the good's bids, so it was fair
+    only when the tied group was the whole list or contiguous: QA 2026-12-04, finding 6.)"""
+    if len(bids) < 2:
         return list(bids)
-    k = int(turn or 0) % n
-    return [b for _, b in sorted(((-b.max_price, (i - k) % n), b) for i, b in enumerate(bids))]
+    groups: dict = {}
+    for b in bids:                                   # posting order kept inside each group
+        groups.setdefault(b.max_price, []).append(b)
+    out: list = []
+    for price in sorted(groups, reverse=True):
+        g = groups[price]
+        k = int(turn or 0) % len(g)
+        out.extend(g[k:] + g[:k])
+    return out
 
 
 def tie_share(wanted: float, offer: float, tied_total: float) -> float:

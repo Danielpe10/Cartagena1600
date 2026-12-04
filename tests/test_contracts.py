@@ -437,9 +437,17 @@ def test_equal_bids_take_turns_and_share_a_short_offer():
         def __init__(self, n, p):
             self.buyer_name, self.max_price = n, p
     a, b, c, hi = B("a", 18.0), B("b", 18.0), B("c", 18.0), B("hi", 20.0)
-    firsts = {rotate_ties([a, b, c, hi], t)[1].buyer_name for t in range(3)}
-    assert all(rotate_ties([a, b, c, hi], t)[0] is hi for t in range(3))   # the highest bid first, always
-    assert firsts == {"a", "b", "c"}                                         # each equal bid first in its turn
+    for book in ([hi, a, b, c], [a, b, c, hi], [a, hi, b, c]):              # wherever the higher bid stands
+        firsts = [rotate_ties(book, t)[1].buyer_name for t in range(3)]
+        assert all(rotate_ties(book, t)[0] is hi for t in range(3))         # the highest bid first, always
+        assert sorted(firsts) == ["a", "b", "c"], (book, firsts)            # each equal bid first once in 3 turns
+    # many higher bids posted before the tied group (QA 2026-12-04, finding 6: a was first 110 times in 120)
+    his = [B("h{}".format(i), 30.0 + i) for i in range(20)]
+    p = B("player", 18.0)
+    counts = {"a": 0, "b": 0, "player": 0}
+    for t in range(120):
+        counts[rotate_ties(his + [a, b, p], t)[20].buyer_name] += 1
+    assert counts == {"a": 40, "b": 40, "player": 40}
     assert rotate_ties([a, b, c], 4) == rotate_ties([a, b, c], 1)            # the turn alone decides
     assert tie_share(30.0, 8.0, 130.0) == pytest.approx(8.0 * 30 / 130)      # short offer: pro rata
     assert tie_share(30.0, 200.0, 130.0) == 30.0                             # enough for all: all it wants
