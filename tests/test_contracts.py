@@ -412,6 +412,63 @@ def test_a_winner_that_fails_to_deliver_loses_the_contract_and_pays_the_penalty(
     assert laid[0]["paid"] + laid[0]["balance"] == pytest.approx(fine)
 
 
+def _slow_builder(e, m, monkeypatch):
+    """A stretch won by a house that makes neither piedra nor cal and buys nothing: its work
+    takes in one piedra a turn (so the book never sees it stalled) and never stands."""
+    stone = set(config.MURALLA_STRETCH_MATERIALS)
+    a = _builder(e, but=tuple(x.name for x in e.agents if muralla._makes(x) & stone))
+    monkeypatch.setattr(obras, "want", lambda owner, good: 0.0)
+    monkeypatch.setattr(config, "MURALLA_TREASURY_FLOOR", 1e9)          # nothing new cried meanwhile
+    s = _award(e, m, a.name, round(m.auction["ceiling"] * 0.9))
+    for g in stone:
+        a.inventory[g] = 0.0
+    return a, s
+
+
+def test_a_won_stretch_not_standing_by_its_deadline_fails_late(monkeypatch):
+    """QA 2026-12-04, finding 5: 'late' is the commonest failure and had no test. The deadline
+    runs from the award (the stretch's turns + the grace): ten turns with the values in force."""
+    e, m = _cried(monkeypatch=monkeypatch)
+    a, s = _slow_builder(e, m, monkeypatch)
+    n, awarded = s["n"], s["awarded"]
+    failed = None
+    for _ in range(16):
+        a.inventory["piedra"] = a.inventory.get("piedra", 0.0) + 1.0
+        log = e.run_turn()
+        assert abs(log["flows"]["unexplained"]) < 1.0
+        failed = next((x for x in log["events"] if x.get("name") == "MURALLA_FAILED"), None)
+        if failed:
+            break
+    assert failed is not None and failed["why"] == "late" and failed["house"] == a.name
+    assert e.turn == awarded + 4 + 6 + 1                                  # past award + 4 turns of work + 6 of grace
+    assert m.stretches[n - 1]["state"] == "planned" and m.contract_of(a.name) is None
+
+
+def test_the_retention_is_paid_only_when_the_stretch_stands(monkeypatch):
+    """QA 2026-12-04, finding 5: without the retention the builder had 80% of the price before
+    the stretch stood. Before it stands it has at most 1 - MURALLA_RETENTION_SHARE of it."""
+    assert config.MURALLA_RETENTION_SHARE >= 0.1                          # a retention is kept (0.2 in force)
+    e, m = _cried(monkeypatch=monkeypatch)
+    a = _builder(e)
+    s = _award(e, m, a.name, round(m.auction["ceiling"] * 0.9))
+    for g, q in s["_work"]["total"].items():                              # materials in hand: the work keeps pace
+        a.inventory[g] = a.inventory.get(g, 0.0) + q
+    a.gold = max(a.gold, 2000.0)
+    before = []
+    for _ in range(config.MURALLA_STRETCH_TURNS + 2):
+        paid = s["paid"]
+        e.run_turn()
+        if s["state"] == "built":
+            break
+        before.append(s["paid"])
+    assert s["state"] == "built"
+    keep = s["price"] * config.MURALLA_RETENTION_SHARE
+    assert before and max(before) <= s["price"] - keep + 0.01             # the retention held back until it stands
+    assert max(before) < 0.75 * s["price"]                                # 65% with the values in force; 80% without a retention
+    assert s["paid"] - paid >= keep - 0.01                                 # and paid when it stands
+    assert s["paid"] == pytest.approx(s["price"], abs=0.01)
+
+
 def test_turn_log_carries_the_wall_for_the_view():
     e = _engine()
     log = e.run_turn()
