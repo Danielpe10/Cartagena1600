@@ -1582,7 +1582,9 @@ def messages_open(sim: Any, name: str) -> dict:
         H.append('  {{"kind":"OFFER","to":"<house>","terms":{{"verb":"LOAN","amount":<pesos>,"rate":<%>,"turns":<n>}}}}  (BORROW asks); <={:.0%} of lender cash, <={:g}%/turn; repaid when due'.format(
             _p._cfg("LOAN_MAX_SHARE"), _p._cfg("LOAN_MAX_RATE") * 100))
     H.append('  {"kind":"SAY","to":"<name>","words":"..."}   words only; to any of the above or the Governor')
-    for m in book.offers_to(name):
+    mine = sorted(book.offers_to(name), key=lambda m: m["id"])
+    cap = max(0, int(config.BRIEFING_MAX_OPEN_OFFERS))
+    for m in mine[-cap:] if cap else []:          # the newest, as the letters list them: the briefing has a bound
         out["refs"].append(m["id"])
         H.append('  {{"kind":"ACCEPT","ref":{0}}} or {{"kind":"REJECT","ref":{0}}}   answers #{0} from {1}: {2}'.format(
             m["id"], m["from"], m["terms_text"]))

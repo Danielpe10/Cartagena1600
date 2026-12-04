@@ -1195,3 +1195,50 @@ def test_the_journal_is_set_aside_when_it_grows_too_large(tmp_path):
         made.append(i)
     kept = sorted(p.name for p in tmp_path.iterdir())
     assert len(kept) == 2 and "run 3" in (tmp_path / kept[-1]).read_text(encoding="utf-8")
+
+
+def test_the_briefing_worst_case_with_an_auction_open_and_many_offers_stays_inside_its_budget(monkeypatch):
+    """PR #12 note, finding 3: the budget was checked on one sample with no headroom, and
+    the open offers in the letters section had no cap. Worst case: the 1586 start with
+    every building of the cast razed or damaged, a stretch of the wall cried all run
+    (the BID line and its fields), and every turn twelve houses each send every cast
+    member an offer with the longest words a letter may carry. Only
+    config.BRIEFING_MAX_OPEN_OFFERS of them are listed, so the briefing has a bound."""
+    monkeypatch.setattr(config, "START_1586_THIRDS", True)
+    monkeypatch.setattr(config, "MURALLA_TREASURY_FLOOR", -1e9)    # cried at once...
+    monkeypatch.setattr(config, "MURALLA_AUCTION_TURNS", 1000)     # ...and open all run
+    c = _brain()
+    import agent_actions, json as _json, messages
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tools"))
+    import agent_eval
+    seen = []
+    def spy(prompt, model, schema=None):
+        if "Answer now, for:" in prompt:
+            seen.append((re.search(r"Answer now, for: (.*)", prompt).group(1).strip(), len(prompt) // 4,
+                         len(_json.dumps(schema or {})) // 4, "BID" in prompt, prompt.count(": OFFER ")))
+        return agent_eval.scripted(prompt, model, schema)
+    c.PROVIDER_CALLS["spy"] = spy
+    try:
+        e = SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")
+        cast = ["Casa Aguirre", "Compañía de Algodón", "El Gobernador"]
+        for i, b in enumerate(b for a in e.agents if a.name in cast for b in a.buildings):
+            b.condition = ("razed", "damaged")[i % 2]
+        agent_actions.PERSISTENT_HOUSES = set(cast)
+        brain = c.Cerebro(provider="spy", background=False, cast=cast, governor_every=0)
+        agent_actions.wire(brain, e, c.GOOD_ES)
+        senders = [a.name for a in e.agents if a.name not in cast][:12]
+        words = ("Muy señor mío, " + "le ruego considere esta oferta con la prudencia de siempre; " * 6)[:messages.MAX_WORDS]
+        for _ in range(16):
+            for to in cast:
+                for frm in senders:
+                    e.messages.post(e.turn, "OFFER", frm, to, {"verb": "SELL", "good": "cut_timber", "qty": 99999, "price": 99999.5}, words)
+            brain.submit(e.run_turn())
+        assert e.muralla.auction is not None
+        houses = [x for x in seen if x[0] != "El Gobernador"]
+        assert any(x[3] for x in houses)                                      # the BID line was in the briefing
+        assert max(x[4] for x in seen) == config.BRIEFING_MAX_OPEN_OFFERS     # offers listed: capped
+        worst = max(seen, key=lambda x: x[1])
+        assert worst[1] <= c.BRIEFING_TOKEN_BUDGET, "briefing of {} is ~{} tokens (budget {})".format(worst[0], worst[1], c.BRIEFING_TOKEN_BUDGET)
+        assert max(x[2] for x in seen) <= c.SCHEMA_TOKEN_BUDGET
+    finally:
+        c.PROVIDER_CALLS.pop("spy", None); agent_actions.PERSISTENT_HOUSES = set()

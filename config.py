@@ -1672,6 +1672,10 @@ RESIDENCIA_MAX_TURNS_IN_HAND:  float = 3.0    # more than three turns of spendin
 MSG_OFFER_TTL:          int   = 4      # turns an unanswered offer stays open
 MSG_MAX_OPEN_OFFERS:    int   = 3      # open offers one agent may have out at once
 MSG_MAX_PER_TURN:       int   = 3      # messages one agent may send in one turn
+# The letters section of a briefing lists at most this many of the open offers to the
+# house (the newest), as it lists at most 3 answers and 3 words: any number of houses
+# may each have MSG_MAX_OPEN_OFFERS out, so without a cap the briefing had no bound.
+BRIEFING_MAX_OPEN_OFFERS: int = 3
 
 # ── Intel and lies (intel.py; docs/INTEL_AND_LIES.md) ──
 INTEL_REVEAL_TURNS:     int   = 3      # turns before a recipient is shown what the books held when it was told

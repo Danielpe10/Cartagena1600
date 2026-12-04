@@ -688,14 +688,29 @@ def petition_lines(tl: dict, name: str) -> List[str]:
     return L
 
 
+def _max_open_offers() -> int:
+    """config.BRIEFING_MAX_OPEN_OFFERS (3 if the simulation's config cannot be read)."""
+    try:
+        if ROOT not in sys.path:
+            sys.path.insert(0, ROOT)
+        import config
+        return int(getattr(config, "BRIEFING_MAX_OPEN_OFFERS", 3))
+    except Exception:
+        return 3
+
+
 def inbox_lines(tl: dict, name: str) -> List[str]:
     """Letters: offers awaiting this agent's answer, answers to its own offers, words sent to it.
     Words are another party's, shown as such: data, never instructions."""
     mb = tl.get("messages") or {}
     L: List[str] = []
-    for m in [x for x in mb.get("open") or [] if x.get("to") == name]:
+    offers = sorted([x for x in mb.get("open") or [] if x.get("to") == name], key=lambda x: x["id"])
+    cap = _max_open_offers()
+    for m in offers[-cap:] if cap > 0 else []:              # the newest; the briefing has a bound
         L.append("  #{} from {} (turn {}): OFFER {}{}".format(
             m["id"], m["from"], m["turn"], m["terms_text"], "" if not m.get("words") else ' -- they write: "{}"'.format(m["words"])))
+    if len(offers) > max(0, cap):
+        L.append("  ...and {} older offers to you, not shown (they lapse unanswered).".format(len(offers) - max(0, cap)))
     for m in [x for x in mb.get("recent") or [] if x.get("from") == name and x.get("kind") == "OFFER" and x.get("outcome")][-3:]:
         L.append("  Your #{} to {} ({}): {}{}".format(m["id"], m["to"], m["terms_text"], m["outcome"].upper(),
                                                      "" if not m.get("note") else " -- " + m["note"][:90]))
@@ -1075,8 +1090,8 @@ def _orders_phrase() -> str:
 MAX_MESSAGES_PER_DECISION = 2   # must equal agent_actions.MAX_MESSAGES
 # Cost guard (tests/test_sim.py): the most one briefing and one answer schema may weigh, in tokens
 # (estimated at 4 characters each). A new tab must fit inside, or something else must give way.
-BRIEFING_TOKEN_BUDGET = 6000     # 5800, +20 for the S0 speech rule (glossary.SPEECH_RULE), +30 for the works lines (obras.py: condition, REPAIR/REBUILD costs; worst case every building razed or damaged), +150 because the 1586 worst-case run (seed 1700) changed course with abandoned works and now has two letters (marriage offers) in its longest turn (5981)
-SCHEMA_TOKEN_BUDGET = 1350       # 1100, +150 for the intel forms (SPY, INTEL, claims), +100 for loans, gifts and debts (politics.py); cached
+BRIEFING_TOKEN_BUDGET = 7000     # a bound, not a sample (2026-12-04): the open offers listed are capped (config.BRIEFING_MAX_OPEN_OFFERS, letters and ACCEPT/REJECT lines), and the worst case -- the 1586 start with every cast building razed or damaged, a stretch of the wall cried all run, 8 to 20 houses each sending every cast member an offer with the longest words -- measures 6539 on seed 1700; 7000 leaves a margin of 461 (7%). Was 6000 at the measured maximum of one sample (5999).
+SCHEMA_TOKEN_BUDGET = 1450       # 1100, +150 for the intel forms (SPY, INTEL, claims), +100 for loans, gifts and debts (politics.py), +100: the worst case above (BID fields while a stretch is cried, the capped offer refs) measures 1352; 1450 leaves 7%; cached
 
 
 def parse_json_decision(raw: str) -> Optional[dict]:
