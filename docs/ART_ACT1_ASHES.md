@@ -58,7 +58,7 @@ Bastions and gates follow the same cut. The existing `boca_puente_obra` (the gat
 | **Not in 1586 at all** | `boca_puente_obra` (1601), `iglesia_jesuitas` / `iglesia_compania` (Jesuits, about 1604), `palacio_inquisicion` (tribunal 1610), `castillo` (about 1657) | Hidden, their plot an empty lot, until their year (`ashes.NOT_BEFORE`; since 2026-12-04 checked and extended in `MAP_1586.md` §3 and kept as data in `studio/maps/cartagena_real.ashes.json`) |
 | **No ruin needed** | stalls, fountain, column, hoist, stone pile, cranes, piers, country houses and mine outside the town | As they are (stalls thinned by the recovery figure) |
 
-**Two more sheets proposed** (the 2×2 layout is proven, so both may go at once; 300 credits, about $0.18):
+**Two more sheets proposed** (the 2×2 layout is proven, so both may go at once):
 - `ruinas-2`, **the 1586 field works**: a stretch of the cask trench at La Caleta, El Boquerón battered, a burnt galley beached, a heap of rubble and charred beams.
 - `ruinas-3`, **the missing families**: a burnt timber warehouse frame, a burnt mill, a church shell with its front and bell gable standing, a burnt arcaded civic building.
 
@@ -79,7 +79,7 @@ All of it is data in the map's world file (`ashes` block: burn seeds, stage thre
 
 1. **Bake stages in Python, not in the canvas.** `tools/art/ashes.py` writes `<id>@<stage>.png` and their entries in `static/buildings.json`. The client picks a sprite by stage, through the manifest as now. (A canvas `filter` already failed once for the merlons; baked pixels are safe.)
 2. **A roof mask per sprite**, for chamuscada. Colour cannot separate an ochre wall from a terracotta roof. Draw the mask once per sprite in code from the roof's outline (the roof is the part above the eave line, which is known per footprint), or cut it from the sheet before the magenta key. About 25 house sprites.
-3. **One test sheet for the shells**, `ruinas-1`: four burnt shells (two-storey stone house, one-storey house, burnt bohío frame, warehouse), 2×2 at 4:3 on the clean reference: the only recipe that has passed. **150 credits (about $0.09).** Only after Daniel approves it: `ruinas-2` (earth bank and palisade, rubble heaps, charred beams, the cathedral as a damaged building site).
+3. **One test sheet for the shells**, `ruinas-1`: four burnt shells (two-storey stone house, one-storey house, burnt bohío frame, warehouse), 2×2 at 4:3 on the clean reference: the only recipe that has passed. Only after Daniel approves it: `ruinas-2` (earth bank and palisade, rubble heaps, charred beams, the cathedral as a damaged building site).
 
 **About using the standing images as reference.** Your note said to make the stages from the standing images. In code, that is exactly what `ashes.py` does. For the model, two studio rules stand against sending a standing sprite and asking for "the same, burnt": one reference image per request (the clean format reference), and "a model is never asked for the same but…" (it redraws the whole house, not the damage). The shells are specified as new objects that match the standing houses' footprints and materials. If you want to try img2img on one sprite anyway, that is a new recipe: one test, never a batch. Decision 3.
 
@@ -100,7 +100,7 @@ All of it is data in the map's world file (`ashes` block: burn seeds, stage thre
 |---|---|---|
 | 0 | This brief + the code prototype (done) | **Daniel: decisions 1-4** |
 | 1 | Roof masks; descuidada, chamuscada, solar, en obra baked for every house sprite; wall stages for walls, bastions and gates | Contact sheet to the QA reviewer, then Daniel |
-| 2 | `ruinas-1` test sheet (150 credits) | Daniel approves the sheet |
+| 2 | `ruinas-1` test sheet | Daniel approves the sheet |
 | 3 | Stages in the view: manifest entries, the burn map, the stage rules from the simulation's houses | QA reviewer on the standard nine views and the real map; then Daniel |
 | 4 | Haze, smoke, crowd and stall scaling, title card, top bar | QA reviewer (F and G items); then Daniel |
 | 5 | A soak run with the city rebuilding over the hour | Soak log |
@@ -109,7 +109,7 @@ All of it is data in the map's world file (`ashes` block: burn seeds, stage thre
 
 1. **The wall:** the ruins of 1586 are the field works (the cask trench at La Caleta, El Boquerón, a burnt galley), and the stone wall rises over the century. Approved ("good").
 2. **Turn 1 by thirds:** one third razed (shells and lots), one third damaged (scorched or neglected), one third standing. Applies to the houses' own buildings (`REBUILDING_SYSTEM.md` §3) and to the background houses (the burn map).
-3. **Shell art:** `ruinas-1` test sheet approved for spend, 150 credits ("clear yes"). `ruinas-2` (cask trench, battered fort, burnt galley hull, rubble, cathedral works) only after `ruinas-1` is approved.
+3. **Shell art:** `ruinas-1` test sheet approved for spend ("clear yes"). `ruinas-2` (cask trench, battered fort, burnt galley hull, rubble, cathedral works) only after `ruinas-1` is approved.
 4. **Rebuilding is gameplay (C):** designed in `REBUILDING_SYSTEM.md`. The view starts by inferring stages from money (B) and switches to the system's `condition` key when it exists.
 
 ### Decisions of 2026-12-04 (Daniel, on `MAP_1586.md` D1-D15)

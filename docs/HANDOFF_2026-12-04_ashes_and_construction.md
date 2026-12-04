@@ -26,7 +26,7 @@
 | `ruinas-3` | timber frame, mill (water wheel: not used), church shell, arcaded civic shell | **Approved** |
 | `ruinas-4` | mule mill (`ruina_tahona`), burnt trapiche, scaffolding (`andamio`), materials pile | Recorded and packed: **awaits Daniel's approval** |
 
-Spend: 750 credits on these five tasks (all in `style.json` → `ledger`).
+Spend for these five tasks is in the ledger (`art_raw/ledger.json`, kept out of git; see `studio/README.md`, Hard rules).
 
 On the laptop (the raw images are git-ignored and live only where they were downloaded):
 ```
