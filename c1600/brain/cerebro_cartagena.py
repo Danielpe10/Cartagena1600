@@ -1439,11 +1439,31 @@ def _http_json(url: str, headers: dict, body: Optional[dict] = None) -> dict:
         raise RuntimeError("HTTP {} from {}: {}".format(e.code, url.split("?")[0], detail))
 
 
-def call_gemini(prompt: str, model: str) -> str:
+_schema_refused: Dict[str, str] = {}     # provider -> why it would not take a schema (then we stop sending one)
+
+
+def _with_schema(provider: str, url: str, head: dict, body: dict, schema: Optional[dict], add_schema) -> dict:
+    """POST body with the answer schema attached (add_schema(body, schema) -> new body). The provider
+    then holds the answer to the schema itself. If it refuses the schema (HTTP 400/422), remember why
+    in _schema_refused, stop sending one, and ask again with JSON requested in the prompt only."""
+    if schema is not None and provider not in _schema_refused:
+        try:
+            return _http_json(url, head, add_schema(body, schema))
+        except RuntimeError as e:
+            if "HTTP 400" not in str(e) and "HTTP 422" not in str(e):
+                raise
+            _schema_refused[provider] = str(e)[:300]
+    return _http_json(url, head, body)
+
+
+def call_gemini(prompt: str, model: str, schema: Optional[dict] = None) -> str:
     key = os.environ.get("GOOGLE_API_KEY", "")
     url = "https://generativelanguage.googleapis.com/v1beta/models/{}:generateContent".format(model)
-    d = _http_json(url, {"Content-Type": "application/json", "x-goog-api-key": key},
-                   {"contents": [{"parts": [{"text": prompt}]}]})
+    # Gemini: generationConfig.responseJsonSchema takes standard JSON Schema (nullable type arrays included)
+    d = _with_schema("gemini", url, {"Content-Type": "application/json", "x-goog-api-key": key},
+                     {"contents": [{"parts": [{"text": prompt}]}]}, schema,
+                     lambda b, s: dict(b, generationConfig={"responseMimeType": "application/json",
+                                                            "responseJsonSchema": s}))
     return "".join(p.get("text", "") for p in d["candidates"][0]["content"]["parts"]).strip()
 
 
@@ -1466,9 +1486,6 @@ def _xai_default_model(key: str) -> str:
     return pick
 
 
-_schema_refused: Dict[str, str] = {}     # provider -> why it would not take a schema (then we stop sending one)
-
-
 def call_xai(prompt: str, model: str, schema: Optional[dict] = None) -> str:
     key = os.environ.get("XAI_API_KEY", "")
     model = model or _xai_default_model(key)
@@ -1479,17 +1496,8 @@ def call_xai(prompt: str, model: str, schema: Optional[dict] = None) -> str:
     # Sticky routing: xAI caches prompt prefixes per server, and only this header keeps our calls on one server.
     # Without it 19% of input was cached across 6,344 calls (docs/TOKEN_ECONOMY.md, T1).
     head["x-grok-conv-id"] = os.environ.get("CEREBRO_CACHE_ID", "cartagena-1600")
-    d = None
-    if schema is not None and "xai" not in _schema_refused:
-        try:        # the provider itself holds the answer to the schema (xAI: response_format json_schema)
-            d = _http_json(url, head, dict(body, response_format={
-                "type": "json_schema", "json_schema": {"name": "decision", "strict": True, "schema": schema}}))
-        except RuntimeError as e:
-            if "HTTP 400" not in str(e) and "HTTP 422" not in str(e):
-                raise
-            _schema_refused["xai"] = str(e)[:300]      # fall back to JSON asked for in the prompt only
-    if d is None:
-        d = _http_json(url, head, body)
+    d = _with_schema("xai", url, head, body, schema, lambda b, s: dict(b, response_format={
+        "type": "json_schema", "json_schema": {"name": "decision", "strict": True, "schema": s}}))
     u = d.get("usage") or {}
     LAST_USAGE.clear()
     # Reasoning models bill their hidden reasoning as output; count it, or the budget is understated.
@@ -1501,14 +1509,14 @@ def call_xai(prompt: str, model: str, schema: Optional[dict] = None) -> str:
     return d["choices"][0]["message"]["content"].strip()
 
 
-def call_anthropic(prompt: str, model: str) -> str:
+def call_anthropic(prompt: str, model: str, schema: Optional[dict] = None) -> str:
     key = os.environ.get("ANTHROPIC_API_KEY", "")
-    d = _http_json("https://api.anthropic.com/v1/messages",
-                   {"Content-Type": "application/json", "x-api-key": key,
-                    "anthropic-version": "2023-06-01"},
-                   {"model": model, "max_tokens": 1200,
-                    "messages": [{"role": "user", "content": prompt}]})
-    return "".join(b.get("text", "") for b in d.get("content", [])).strip()
+    # Anthropic: output_config.format json_schema (structured outputs; needs additionalProperties: false on objects)
+    d = _with_schema("anthropic", "https://api.anthropic.com/v1/messages",
+                     {"Content-Type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01"},
+                     {"model": model, "max_tokens": 1200, "messages": [{"role": "user", "content": prompt}]}, schema,
+                     lambda b, s: dict(b, output_config={"format": {"type": "json_schema", "schema": s}}))
+    return "".join(b.get("text", "") for b in d.get("content", []) if b.get("type", "text") == "text").strip()
 
 
 def call_local(prompt: str, model: str, schema: Optional[dict] = None) -> str:
