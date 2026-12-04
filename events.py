@@ -142,16 +142,6 @@ EVENT_TABLE: List[Tuple[float, WorldEvent]] = [
         labour_mult=0.5,
         duration=3,
     )),
-    (0.04, WorldEvent(
-        name="Holy Week",
-        description=(
-            "Semana Santa processions halt commerce — "
-            "no trading for three days."
-        ),
-        demand_mult=0.3,
-        labour_mult=0.4,
-        duration=1,
-    )),
     (0.03, WorldEvent(
         name="Earthquake",
         description=(
@@ -165,15 +155,6 @@ EVENT_TABLE: List[Tuple[float, WorldEvent]] = [
     )),
 
     # ── Shocks that hit demand ────────────────────────────────────────────
-    (0.06, WorldEvent(
-        name="Spanish Treasure Fleet",
-        description=(
-            "The flota arrives from Sevilla — "
-            "demand for fine cloth surges across the city."
-        ),
-        demand_mult=1.8,
-        duration=2,
-    )),
     (0.03, WorldEvent(
         name="New Settlers Arrive",
         description=(
@@ -226,9 +207,11 @@ EVENT_TABLE: List[Tuple[float, WorldEvent]] = [
 
     # ── Null event — no drama this turn ───────────────────────────────────
     # Weights across all entries sum to 0.96; random.choices normalises them
-    # automatically.  Effective null probability ≈ 0.46 / 0.96 ≈ 48 %.
+    # automatically.  Effective null probability ≈ 0.56 / 0.96 ≈ 58 %.
     # To increase drama: lower this weight.  To calm the sea: raise it.
-    (0.46, WorldEvent(
+    # Holy Week (0.04) and the fleet (0.06) left this table on 2026-12-04 for the
+    # calendar below; their weight came here, so every other event keeps its odds.
+    (0.56, WorldEvent(
         name="",
         description="",
         duration=0,
@@ -238,6 +221,65 @@ EVENT_TABLE: List[Tuple[float, WorldEvent]] = [
 # Pre-split for random.choices (avoids re-splitting every call)
 _EV_WEIGHTS: List[float]      = [w for w, _ in EVENT_TABLE]
 _EV_EVENTS:  List[WorldEvent] = [e for _, e in EVENT_TABLE]
+
+
+# ---------------------------------------------------------------------------
+# THE CALENDAR: events that come by the year, not by the dice
+# ---------------------------------------------------------------------------
+# Before 2026-12-04 these two were drawn from the table above every turn: Holy Week came
+# about once in six years and the "annual" fleet once in four. A merchant planned his year
+# around both. Seasons and odds are in config.py (CALENDAR_*).
+
+HOLY_WEEK = WorldEvent(
+    name="Holy Week",
+    description=(
+        "Semana Santa processions halt commerce — "
+        "little is bought or made this week."
+    ),
+    demand_mult=0.3,
+    labour_mult=0.4,
+    duration=1,
+)
+
+TREASURE_FLEET = WorldEvent(
+    name="Spanish Treasure Fleet",
+    description=(
+        "The flota arrives from Sevilla — "
+        "demand for fine cloth surges across the city."
+    ),
+    demand_mult=1.8,
+    duration=2,
+)
+
+
+def season_of(turn: int) -> int:
+    """The season of the year a turn falls in, 1..TURNS_PER_YEAR. Turn 1 is season 1."""
+    import config as _cfg
+    return (max(1, int(turn)) - 1) % max(1, _cfg.TURNS_PER_YEAR) + 1
+
+
+def calendar_events(turn: int, rng: random.Random) -> List[WorldEvent]:
+    """The calendar's events that begin this turn. Holy Week comes every year; the fleet
+    comes in its season in CALENDAR_FLEET_ODDS of the years (one draw a year, in that season)."""
+    import config as _cfg
+    season, out = season_of(turn), []
+    if season == _cfg.CALENDAR_HOLY_WEEK_SEASON:
+        out.append(copy.deepcopy(HOLY_WEEK))
+    if season == _cfg.CALENDAR_FLEET_SEASON and rng.random() < _cfg.CALENDAR_FLEET_ODDS:
+        out.append(copy.deepcopy(TREASURE_FLEET))
+    return out
+
+
+def calendar_outlook(turn: int) -> List[str]:
+    """What anyone in the city knows of the year ahead, for a briefing written after `turn`."""
+    import config as _cfg
+    year = max(1, _cfg.TURNS_PER_YEAR)
+    def away(season):
+        return (season - season_of(turn + 1)) % year + 1          # 1 = next turn
+    holy, fleet = away(_cfg.CALENDAR_HOLY_WEEK_SEASON), away(_cfg.CALENDAR_FLEET_SEASON)
+    when = lambda n: "next turn" if n == 1 else "in {} turns".format(n)
+    return ["Calendar:         season {} of {}. Holy Week {} (trade nearly stops); the fleet, "
+            "two years in three, {} (buyers and silver).".format(season_of(turn), year, when(holy), when(fleet))]
 
 
 # ---------------------------------------------------------------------------

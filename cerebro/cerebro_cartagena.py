@@ -816,6 +816,7 @@ def build_unified_prompt(city: dict, speakers: List[dict], memory: Dict[str, deq
     lines.append("CITY STATE -- TURN {} -- LIVE DATA".format(city["turn"]))
     lines.append("=" * 80)
     lines.append("City:             {} of {:,} souls".format(city["tier"], city["population"]))
+    lines.extend(_calendar_outlook(city["turn"]))
     lines.append("Mood of the city: {}".format(city["happiness"]))
     lines.append("Free to hire:     {:,} (living on their own account, on no house's payroll)".format(city["idle_workers"]))
     lines.append("Crown:            sales tax {}, treasury {}".format(city["tax"], city["treasury"]))
@@ -1158,6 +1159,13 @@ def _glossary():
         sys.path.insert(0, ROOT)
     import glossary
     return glossary
+
+
+def _calendar_outlook(turn: int) -> List[str]:
+    if ROOT not in sys.path:
+        sys.path.insert(0, ROOT)
+    import events
+    return events.calendar_outlook(turn)
 
 
 def _norm(name: str) -> str:

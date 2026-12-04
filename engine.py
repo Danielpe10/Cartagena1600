@@ -73,7 +73,7 @@ from resources import (
     IRON_CHAIN,
     TIMBER_CHAIN, BRICK_CHAIN,
 )
-from events      import draw_event, aggregate_mods, apply_penalties, tick_durations, handle_import_arrival
+from events      import draw_event, calendar_events, aggregate_mods, apply_penalties, tick_durations, handle_import_arrival
 from town        import Town
 from market      import Market, set_alcabala_rate as _set_alcabala_rate, set_alcabala_rates as _set_alcabala_rates
 from governor    import Governor
@@ -1844,6 +1844,9 @@ class SimEngine:
             ledger.outside(ledger.EXTERIOR, sum(a.gold for a in self.agents) - _gold_pre, "event losses")
             for pl in penalty_log:
                 turn_log["events"].append({"name": "PENALTY", "description": pl})
+        for cal_event in calendar_events(t, self.rng):          # Holy Week, the fleet: by the year
+            self.active_events.append(cal_event)
+            turn_log["events"].append({"name": cal_event.name, "description": cal_event.description})
 
         import_event = handle_import_arrival(
             self.market,

@@ -26,6 +26,7 @@ One line per ruling, with its date and the place it was recorded. **The source d
 | E11 | 2026-12-03 | One worker is one waged person. The market is the paid layer of the town, about a seventh of it | Daniel, 2026-12-03, in session; evidence in `UNITS_AND_TIME.md` | Stated; no code change needed |
 | E12 | 2026-12-03 | A unit of grain is a fanega (81 to 90 pounds). The other staples are to be stated against it, with no price moved | Daniel, 2026-12-03, in session; evidence in `UNITS_AND_TIME.md` | Not built: the table of units per good |
 | E13 | 2026-12-03 | Two clocks, declared: a turn shows one week of the market and moves the calendar one season. Flows (wages, yields, sales, spoilage, voyages, the situado, taxes) are a week's worth; the calendar (ages, offices, the residencia, interest, the town's growth) is a season's worth. This settles the turn-length question (E4 against P9) | Daniel, 2026-12-03, in session; evidence in `UNITS_AND_TIME.md` | Stated. The Governor's chest is built (branch `governor-chest`); the other eight places where the clocks meet, listed in `UNITS_AND_TIME.md`, are not |
+| E14 | 2026-12-04 | The calendar's events are scheduled by the year, not drawn at random each turn: Holy Week every year, the fleet in its season about two years in three | Daniel, 2026-12-04, in session; `UNITS_AND_TIME.md` row 5 | Built on branch `clocks-calendar`. Daniel did not rule on whether agents are told ahead; they are, in one briefing line, and that can be withdrawn |
 
 ### Agents
 | # | Date | Ruling | Source | Carried out (per the source) |
