@@ -80,3 +80,32 @@ def test_a_loan_from_an_older_save_takes_its_principal_from_the_balance():
     del loan2["principal_left"]
     loan2["balance"] = 50.0                                          # half repaid
     assert book.accrue(loan2) == 1.0
+
+
+def test_a_town_that_gets_its_base_demand_of_every_good_is_fully_content():
+    """The basket rows are scaled to the town's base demand (ruled 2026-12-04). Before, they summed to
+    more (bread 67 against 40), so a good bought in full could not score full."""
+    import config
+    with golden.clean_room():
+        town = _town()
+        scale = town.population / config.DEMAND_SCALE_POP
+        goods = {g for gs in town._STRATA_GOODS.values() for g in gs
+                 if town.allowed_goods is None or g in town.allowed_goods}
+        town._last_demand = {g: getattr(config, "BASE_{}_DEMAND".format(g.upper())) * scale + 0.05 for g in goods}
+        town.update_happiness({})
+        for stratum, filled in town.strata_filled.items():
+            for g, q in filled.items():
+                assert abs(q - town.strata_demand[stratum][g]) < 0.02, (stratum, g)
+        for g in goods:
+            want = getattr(config, "BASE_{}_DEMAND".format(g.upper())) * scale
+            got = sum(town.strata_demand[s].get(g, 0.0) for s in town.strata_demand)
+            assert abs(got - want) < 0.05, g
+
+
+def test_a_loan_from_an_older_save_below_its_principal_does_not_creep_back_up():
+    book = politics.PoliticsBook()
+    loan = book.lend(1, "A", "B", 100.0, 0.02, None, "rule")
+    del loan["principal_left"]
+    loan["balance"] = 50.0
+    total = sum(book.accrue(loan) for _ in range(10))
+    assert abs(total - 10.0) < 1e-9 and loan["principal_left"] == 50.0

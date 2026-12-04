@@ -665,7 +665,10 @@ def spend_order_top(sim: Any, line: str) -> float:
         return float(getattr(sim.governor, "situado_received", 0.0) or spend_full_effect("garrison")) * 1.25
     mult = config.GOV_ORDER_SPEND_MAX_MULT
     if line != "escolta":
-        mult = max(mult, float(getattr(sim.governor, "cap_mult", 1.0) or 1.0))
+        rule = float(getattr(sim.governor, "cap_mult", 1.0) or 1.0)
+        if line == "housing" and getattr(sim.governor, "ratchet_mode", "") in ("investment", "stimulus"):
+            rule *= 1.25                           # the rule's own housing boost with a full chest
+        mult = max(mult, rule)
     return spend_full_effect(line) * mult
 
 

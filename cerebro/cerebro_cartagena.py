@@ -301,13 +301,16 @@ def _price_desc(good: str, price: Optional[float], role: Optional[str] = None) -
 
 
 def _happiness_desc(h: float) -> str:
+    # The bands follow the town's own thresholds (ruled 2026-12-04): the town grows only above
+    # GROWTH_HAPPINESS_THRESHOLD, and people leave below EMIGRATION_THRESHOLD.
+    import config
     if h >= 0.75:
         return "content ({:.0%})".format(h)
-    if h >= 0.55:
+    if h > config.GROWTH_HAPPINESS_THRESHOLD:
         return "uneasy but calm ({:.0%})".format(h)
-    if h >= 0.40:
+    if h >= config.EMIGRATION_THRESHOLD:
         return "discontented ({:.0%}) -- growth has stalled".format(h)
-    return "ANGRY ({:.0%}) -- unrest is possible".format(h)
+    return "ANGRY ({:.0%}) -- people are leaving; unrest is possible".format(h)
 
 
 def _workers_desc(workers: int, cap: int) -> str:

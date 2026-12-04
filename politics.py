@@ -111,8 +111,10 @@ class PoliticsBook:
     def accrue(self, loan: dict) -> float:
         """Simple interest (ruled 2026-12-04, E18): charged on the principal still owed, never on interest
         unpaid. Before, it was charged on the whole balance, so a house that paid nothing owed interest
-        on its interest and the book grew without bound (27,805 a seed by turn 320)."""
-        interest = round(self._principal_left(loan) * loan["rate"], 2)
+        on its interest and the book kept growing. A loan from an older save gets its principal
+        fixed here once, so it does not creep back up to the principal."""
+        loan["principal_left"] = self._principal_left(loan)
+        interest = round(loan["principal_left"] * loan["rate"], 2)
         loan["balance"] = round(loan["balance"] + interest, 2)
         return interest
 
@@ -262,11 +264,11 @@ def lines_for(pol: dict, name: str, turn: int) -> List[str]:
     owe = [l for l in pol.get("loans") or [] if l["borrower"] == name]
     lent = [l for l in pol.get("loans") or [] if l["lender"] == name]
     for l in owe:
-        L.append("  You owe {} {:.0f} (#{}; {:.0%} a turn{}).".format(
+        L.append("  You owe {} {:.0f} (#{}; {:.0%} a turn on the principal still owed{}).".format(
             _who(l["lender"]), l["balance"], l["id"], l["rate"],
             "" if l["due"] is None else ("; OVERDUE since turn {}".format(l["due"]) if turn > l["due"] else "; due turn {}".format(l["due"]))))
     for l in lent:
-        L.append("  {} owes you {:.0f} (#{}; {:.0%} a turn{}).".format(
+        L.append("  {} owes you {:.0f} (#{}; {:.0%} a turn on the principal still owed{}).".format(
             l["borrower"], l["balance"], l["id"], l["rate"],
             "" if l["due"] is None else ("; OVERDUE since turn {}: you may DEMAND it".format(l["due"]) if turn > l["due"] else "; due turn {}".format(l["due"]))))
     dock = pol.get("docket") or []

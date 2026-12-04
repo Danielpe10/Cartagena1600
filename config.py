@@ -338,8 +338,9 @@ DEMAND_ELASTICITY_QUINA_EXTRACT: float = -0.20 # near-inelastic — medical nece
 # population fraction × propensity-to-consume and must approximately sum to
 # the corresponding BASE_* constant so that total market demand is unchanged.
 #
-# Used by Town.update_happiness() to compute correct per-stratum displayed
-# demand and properly attribute unmet demand shortfalls.
+# Town.update_happiness() reads each row as that class's share of a good and scales the
+# rows of a good so they sum to its BASE_* demand (E20, ruled 2026-12-04): the rows below
+# sum to more (bread 67 against 40), and each class is scored against its scaled basket.
 STRATA_BASE_DEMAND: dict = {
     # Cumulative baskets (each stratum includes goods from all lower strata).
     # Quantities are scaled for that stratum's share of population at DEMAND_SCALE_POP.
@@ -1243,7 +1244,7 @@ MERCHANT_STARTING_SHIPS_2: int = 1    # remaining merchants → 1 ship (standard
 # and demanded repayment too fast (15%/turn), consuming all recovery capital.
 CREDIT_ENABLED:             bool  = True
 CREDIT_LOAN_AMOUNT:         float = 275.0    # was 150.0 — covers 8-10 turns of losses
-CREDIT_INTEREST_RATE:       float = 0.02     # was 0.05. Interest follows the calendar (E13): 2% a turn is 8.2% a year at 4 turns. The legal censo rate was 7.14% until 1608. Simple interest, on the principal still owed (E18)
+CREDIT_INTEREST_RATE:       float = 0.02     # was 0.05. Interest follows the calendar (E13): 2% a turn is 8% a year at 4 turns (simple interest). The legal censo rate was 7.14% until 1608. Simple interest, on the principal still owed (E18)
 CREDIT_REPAY_RATE:          float = 0.08     # was 0.15 — slower repayment keeps capital with borrower
 CREDIT_GOLD_TRIGGER:        float = 0.0      # was -50.0 — fire before the agent is deep in crisis
 CREDIT_MIN_LENDER_GOLD:     float = 500.0    # unchanged — merchant houses remain the lender pool

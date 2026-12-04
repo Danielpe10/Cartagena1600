@@ -723,19 +723,35 @@ class Town:
         w     = 1.0 / max(1, config.HAPPINESS_ROLL_TURNS)
         scale = self.population / max(1, config.DEMAND_SCALE_POP)
 
-        # Each class's basket (its quota, scaled by population), and every class's basket together.
+        # Each class's basket, and every class's basket together. The rows of STRATA_BASE_DEMAND
+        # give each class's share of a good; they are scaled so the classes together want the
+        # town's base demand for it (BASE_<GOOD>_DEMAND), as the table's comment says they should
+        # (ruled 2026-12-04: the rows summed to more, bread 67 against 40, so a good bought in full
+        # could not score full). A good with no row is the town's demand, shared equally among the
+        # classes that want it.
         allowed = getattr(self, "allowed_goods", None)
-        baskets: Dict[str, Dict[str, float]] = {}
-        all_baskets: Dict[str, float] = {}
+        wants: Dict[str, List[str]] = {}
         for stratum, goods in self._STRATA_GOODS.items():
-            stratum_bases = config.STRATA_BASE_DEMAND.get(stratum, {})
-            b = {}
             for g in goods:
-                if allowed is not None and g not in allowed:
-                    continue
-                b[g] = round(stratum_bases.get(g, self._last_demand.get(g, 0.0)) * scale, 2)
-                all_baskets[g] = all_baskets.get(g, 0.0) + b[g]
-            baskets[stratum] = b
+                if allowed is None or g in allowed:
+                    wants.setdefault(g, []).append(stratum)
+        rows = {s: config.STRATA_BASE_DEMAND.get(s, {}) for s in self._STRATA_GOODS}
+        baskets: Dict[str, Dict[str, float]] = {s: {} for s in self._STRATA_GOODS}
+        all_baskets: Dict[str, float] = {}
+        for g, classes in wants.items():
+            with_row = [s for s in classes if g in rows[s]]
+            row_sum = sum(rows[s][g] for s in with_row)
+            target = getattr(config, "BASE_{}_DEMAND".format(g.upper()), None)
+            whole = float(target) if target else (row_sum if len(with_row) == len(classes) else self._last_demand.get(g, 0.0))
+            rows_part = whole * len(with_row) / len(classes)        # classes without a row take an equal part
+            factor = rows_part / row_sum if row_sum > 0 else 0.0
+            for s in classes:
+                if s in with_row:
+                    q = rows[s][g] * factor
+                else:
+                    q = whole / len(classes)
+                baskets[s][g] = round(q * scale, 2)
+                all_baskets[g] = all_baskets.get(g, 0.0) + baskets[s][g]
 
         for stratum, b in baskets.items():
             fill_rates:    List[float]        = []
@@ -1112,8 +1128,8 @@ class Town:
             # ── Phase A: happiness ────────────────────────────────────────
             "happiness":          round(self.happiness, 3),
             "strata_happiness":   {k: round(v, 3) for k, v in self.strata_happiness.items()},
-            "strata_demand":      self.strata_demand,
-            "strata_filled":      self.strata_filled,
+            "strata_demand":      {s: dict(v) for s, v in self.strata_demand.items()},   # copies: a past log must not move
+            "strata_filled":      {s: dict(v) for s, v in self.strata_filled.items()},
             "housing_capacity":   self.housing_capacity,
             # ── F2.2: slum / rent data ────────────────────────────────────
             "slum_index":         round(self.slum_index, 3),
