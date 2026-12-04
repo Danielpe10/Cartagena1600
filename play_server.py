@@ -5700,7 +5700,14 @@ if __name__ == '__main__':
     p.add_argument("--no-browser", action="store_true", help="Do not open a browser window")
     p.add_argument("--map", default="standard",
                    help="Map shown in the spectator view: standard, or a plan map in studio/maps (cartagena_real)")
+    p.add_argument("--start", default="1600", choices=["1600", "1586"],
+                   help="1586: the city after Drake's fire (config.START_1586_THIRDS), shown on the real map's 1586 "
+                        "layer unless --map says otherwise; 1600: the standing city (default)")
     args = p.parse_args()
+    if args.start == "1586":
+        cfg.START_1586_THIRDS = True
+        if args.map == "standard":
+            args.map = "cartagena_real"
     _spectate.use_map(args.map)
 
     # Boot simulation
@@ -5718,7 +5725,7 @@ if __name__ == '__main__':
     else:
         print("  Sin jugador — arranca sin Casa del jugador. Usa --player \"Nombre\" para entrar.")
 
-    print(f"  Semilla: {args.seed}  |  Puerto: {args.port}")
+    print(f"  Semilla: {args.seed}  |  Puerto: {args.port}  |  Arranque: {args.start}  |  Mapa: {args.map}")
     _open_url = f"http://localhost:{args.port}" + ("/spectate" if args.spectate else "")
     print(f"  Abriendo {_open_url} ...")
     print(f"  Vista espectador (OBS): http://localhost:{args.port}/spectate")

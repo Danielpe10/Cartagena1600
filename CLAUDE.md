@@ -57,6 +57,7 @@ Two briefs, meant to be worked in parallel on separate branches. Read the one yo
 ```bash
 python play_server.py --player "Don Diego" --archetype hacendado   # play
 python play_server.py --spectate                                   # watch (opens /spectate)
+python play_server.py --spectate --start 1586                      # watch the city after Drake's fire on the real map's 1586 layer
 python cerebro/cerebro_cartagena.py --turns 5 --show-prompt        # brain only, in the console
 ```
 Requires `flask`, `flask-cors`, `pillow` (asset builders), `matplotlib` (Caribbean map).
