@@ -8,12 +8,15 @@ with the 1586 start (config.START_1586_THIRDS) the view takes three things from 
   the year     1586 + (turn - 1) // config.TURNS_PER_YEAR (turn 0, before the first turn, is 1586 too).  The
                layer's schedules (which houses stand yet, landmarks not built, field works, Getsemani) read it.
   the houses   every house the map shows standing in 1586 is tied, once, to one of the simulation's buildings of
-               the same third (razed with razed, damaged with damaged, sound with sound; obras.start_1586 draws
-               the same thirds over the same buildings).  The house shows that building's state: razed (en
+               the same third (razed with razed, damaged with damaged, sound with sound), by the buildings'
+               condition in 1586 as obras.start_1586 keeps it (sim.burned_1586, saved with the world), so a
+               world loaded from a save ties the same houses to the same buildings.  A world saved before that
+               list existed ties by the buildings' condition when the view first sees it.  The house shows that building's state: razed (en
                ruinas, or a cleared solar), damaged (chamuscada or descuidada), sound (en pie), and while a work
                is open on it, en obra; the houses tied to one building come out of their works one by one as the
-               work advances, so the city does not change in blocks of eight.  A building that wears after the
-               fire (obras.wear) shows descuidada.  The layer's placeholder pace (burn.recovery) is not used.
+               work advances, so the city does not change in blocks of eight.  A building that wears after it
+               stood sound again (obras.wear) shows descuidada, whatever its 1586 stage was (the Driver remembers which
+               buildings it has seen sound; after a load it has seen none until they are sound again).  The layer's placeholder pace (burn.recovery) is not used.
   the wall     Daniel's E23: the view draws what the simulation's wall reports.  The city's wall line (the plan's
                polygon) is cut into config.MURALLA_STRETCHES equal lengths numbered from the polygon's first
                corner; a stretch is drawn when the simulation reports it built.  Its tiles are strand until then
@@ -26,7 +29,7 @@ draws a stand-in from published art (casks filling the trench's ground over a du
 a ruined tower; a scorched hull).  Once the sprite is published it is drawn instead, with no change here.
 
 A stretch of wall under works is a building site on the line: stakes along it and stone at its ends
-(WORKS_STAKE_EVERY, the published 'cerca' and 'piedras_obra').
+(config.ASHES_WORKS_STAKE_EVERY, the published 'cerca' and 'piedras_obra').
 
 What a house stands for: the simulation's town has some sixty buildings that burned, the map 460 houses; each
 building drives about eight.  The tie is fixed for a run (one Driver per simulation), so the same houses follow
@@ -50,7 +53,6 @@ STAND_IN = {
     "boqueron_ruina":  {"sprite": "torreon", "stage": "en_ruinas"},
     "galera_quemada":  {"sprite": "patache", "stage": "chamuscada"},
 }
-WORKS_STAKE_EVERY = 3.0          # picture tiles between stakes along a stretch under works
 _published: Optional[Dict[str, dict]] = None
 
 
@@ -136,8 +138,9 @@ def burned_buildings(sim: Any) -> List[Tuple[str, Any]]:
     return out
 
 
-def house_stage(b: Any, stage0: str, j: int, k: int) -> str:
-    """The stage of house j of the k houses tied to building b."""
+def house_stage(b: Any, stage0: str, j: int, k: int, recovered: bool = False) -> str:
+    """The stage of house j of the k houses tied to building b.  `recovered`: b has stood sound since the fire, so
+    damage now is wear, not the fire's (descuidada, en ruinas), whatever the house's 1586 stage."""
     cond = obras.condition_of(b)
     w = obras.open_work(b)
     if w and cond != "sound":
@@ -145,9 +148,9 @@ def house_stage(b: Any, stage0: str, j: int, k: int) -> str:
         done = 1.0 - max(0, int(w.get("turns_left") or 0)) / float(turns)
         return "en_pie" if j < int(done * k) else "en_obra"
     if cond == "razed":
-        return stage0 if stage0 in RAZED else "en_ruinas"
+        return stage0 if stage0 in RAZED and not recovered else "en_ruinas"
     if cond == "damaged":
-        return stage0 if stage0 in DAMAGED else "descuidada"
+        return stage0 if stage0 in DAMAGED and not recovered else "descuidada"
     return "en_pie"
 
 
@@ -214,15 +217,20 @@ class Driver:
     def __init__(self, sim: Any):
         self.sim = sim
         self.ties: Optional[Dict[int, Tuple[Any, int, int]]] = None     # placement index -> (building, j, k)
+        self.recovered: set = set()                                       # id() of tied buildings seen sound again
         self._cache_key = None
         self._cache: Optional[dict] = None
 
     def _tie(self, items: List[dict]) -> None:
-        blds = burned_buildings(self.sim)
+        start = getattr(self.sim, "burned_1586", None)           # [(building, condition in 1586)], saved with the world
+        if start:
+            pairs = [(b, c) for b, c in start]
+        else:                                                    # a world saved before the list was kept
+            pairs = [(b, obras.condition_of(b)) for _, b in burned_buildings(self.sim)]
         by_third: Dict[str, List[Any]] = {"razed": [], "damaged": [], "sound": []}
-        for _, b in blds:
-            by_third[{"razed": "razed", "damaged": "damaged"}.get(obras.condition_of(b), "sound")].append(b)
-        everyone = [b for _, b in blds]
+        for b, c in pairs:
+            by_third[{"razed": "razed", "damaged": "damaged"}.get(c, "sound")].append(b)
+        everyone = [b for b, _ in pairs]
         ties: Dict[int, Tuple[Any, int]] = {}
         for third in ("razed", "damaged", "sound"):
             pool = by_third[third] or everyone
@@ -263,7 +271,9 @@ class Driver:
             show = it["show"]
             if i in self.ties and show:
                 b, j, k = self.ties[i]
-                stage = house_stage(b, it.get("stage0", "en_pie"), j, k)
+                if obras.condition_of(b) == "sound" and it.get("stage0", "en_pie") != "en_pie":
+                    self.recovered.add(id(b))
+                stage = house_stage(b, it.get("stage0", "en_pie"), j, k, id(b) in self.recovered)
             if it["kind"] == "wall" and it.get("town") == "city" and city_poly is not None:
                 o = placements[i]
                 s = stretch_at(arc_of(city_poly, (o["c"] + o["w"] / 2.0, o["r"] + o["d"] / 2.0)), n)
@@ -293,7 +303,7 @@ class Driver:
                 if st != "works":
                     continue
                 s0, s1 = (sn - 1) / float(n), sn / float(n)
-                steps = max(1, int((s1 - s0) * total / WORKS_STAKE_EVERY))
+                steps = max(1, int((s1 - s0) * total / max(0.5, float(config.ASHES_WORKS_STAKE_EVERY))))
                 for k in range(steps + 1):
                     pc, pr = point_at(city_poly, s0 + (s1 - s0) * k / steps)
                     out.append({"sprite": "cerca", "c": int(pc), "r": int(pr), "w": 1, "d": 1, "works": sn, "walk": True})

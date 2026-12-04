@@ -59,7 +59,7 @@ python play_server.py --player "Don Diego" --archetype hacendado   # play
 python play_server.py --spectate                                   # watch (opens /spectate)
 python play_server.py --spectate --start 1586                      # watch the city after Drake's fire on the real map's 1586 layer
 ```
-Every run is recorded in `logs/runs/<stamp>_s<seed>_<start>/` (`run_record.py`): each turn's log as it ends, the world every 10 turns, and at the end (Ctrl+C, `--turns` reached, or `/end_run`) the final world, `run.txt`, `report.html`, the brain's thoughts and journal, the agents' decisions and `summary.md`. Stop with Ctrl+C, not by closing the window. The server refuses to start if something already answers on its port.
+Every run is recorded in `logs/runs/<stamp>_s<seed>_<start>/` (`run_record.py`): each turn's log as it ends, the world every `RECORD_SAVE_EVERY` turns (config.py, 10), and at the end (Ctrl+C or `--turns` reached) the final world, `run.txt`, `report.html`, the brain's thoughts and journal, the agents' decisions and `summary.md`. The game page's "Guardar Log" (`/end_run`) writes the same files as a checkpoint and the run goes on. `--turns N` ends the run at turn N for the game page and the spectator alike (both answer 409 after it). Stop with Ctrl+C, not by closing the window. The server refuses to start if something already answers on its port.
 ```bash
 python cerebro/cerebro_cartagena.py --turns 5 --show-prompt        # brain only, in the console
 ```
@@ -104,7 +104,7 @@ Starting point was El Cid's `cerebro_cid.py` v7 (`Games/el-cid-source/cerebro/`)
 
 ## Known UI/API Contracts (play_server.py)
 - `/api/player/inventory` → `{"items": [...], "total_value": N, "standing_sells": [...]}`; frontend reads `d.items`
-- `/end_run` POST saves `.txt` + `.html` to `logs/` ("Guardar Log")
+- `/end_run` POST saves `.txt` + `.html` to `logs/` and a checkpoint of the run's record; the run goes on ("Guardar Log")
 - Player-owned mills and workshops do NOT auto-buy tools; supply them via Almacén (`is_player_owned` gate)
 - `/api/map` serves `city_map.snapshot()`
 

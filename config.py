@@ -1721,3 +1721,9 @@ AGENT_BUY_MAX_CASH_FRACTION:     float = 0.50
 # Standing of a house = cash + stock at today's price × this. Stock is not money
 # until it sells: at 1.0 an agent could climb the table by filling its warehouse.
 AGENT_WORTH_STOCK_FACTOR:        float = 0.50
+
+# ── The view and the run's record (not the simulation: nothing here changes a turn) ──
+# A stretch of wall under works is drawn as a building site: a stake every this many picture tiles (ashes_view.py).
+ASHES_WORKS_STAKE_EVERY:         float = 3.0
+# The run's record (run_record.py) saves the whole world every this many turns (0: only at the end).
+RECORD_SAVE_EVERY:               int   = 10

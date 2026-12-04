@@ -180,3 +180,93 @@ def test_a_stretch_under_works_is_a_building_site_on_the_line(city, sim):
         if p["sprite"] == "cerca":
             assert V.stretch_at(V.arc_of(walls[v["city_wall"]], (p["c"] + 0.5, p["r"] + 0.5)), n) in (4, 5, 6)
     assert v["wall_runs"][v["city_wall"]] == []                 # under works is not built: no wall drawn yet
+
+
+# -- QA 2026-12-04 (Tomas): the gaps his note found -------------------------------------------------------------
+
+@pytest.fixture
+def out():
+    """A folder inside the project (logs/ is ignored by git), emptied after the test."""
+    import shutil, uuid
+    path = os.path.join(ROOT, "logs", "_test_runs", uuid.uuid4().hex[:8])
+    os.makedirs(path)
+    yield path
+    shutil.rmtree(path, ignore_errors=True)
+
+
+def _razed_tie(d):
+    return next(t[0] for _, t in sorted(d.ties.items()) if obras.condition_of(t[0]) == "razed")
+
+
+def test_the_maps_revision_follows_a_house_and_leaves_the_ground_alone(city, sim):
+    d, v = _view(city, sim)
+    b = _razed_tie(d)
+    b.condition = "sound"                                         # rebuilt: its houses stand again
+    m, world, pl = city
+    v2 = d.view(pl, m.plan, world, m.snapshot()["walls"], 0)
+    assert v2["rev"] != v["rev"] and v2["ground_rev"] == v["ground_rev"]
+    assert v2["houses"].get("en_pie", 0) > v["houses"].get("en_pie", 0)
+
+
+def test_a_house_worn_after_its_repair_is_neglected_not_burned(city, sim):
+    d, _ = _view(city, sim)
+    b = next(t[0] for _, t in sorted(d.ties.items()) if obras.condition_of(t[0]) == "damaged")
+    m, world, pl = city
+    mine = [i for i, t in d.ties.items() if t[0] is b]
+    b.condition = "sound"
+    d.view(pl, m.plan, world, m.snapshot()["walls"], 0)           # seen repaired ...
+    b.condition = "damaged"                                       # ... then worn again
+    v = d.view(pl, m.plan, world, m.snapshot()["walls"], 0)
+    at = {(pl[i]["c"], pl[i]["r"]) for i in mine}
+    stages = [p.get("stage", "en_pie") for p in v["placements"] if (p["c"], p["r"]) in at and not p.get("added")]
+    assert stages and "chamuscada" not in stages and "descuidada" in stages
+
+
+def test_the_houses_keep_their_buildings_after_a_save_and_load(city, sim, out):
+    from engine import SimEngine
+    d, _ = _view(city, sim)
+    idx = {id(b): n for n, (b, _c) in enumerate(sim.burned_1586)}
+    before = {i: idx[id(t[0])] for i, t in d.ties.items()}
+    _razed_tie(d).condition = "sound"                             # the conditions move on after 1586 ...
+    path = os.path.join(out, "w.sav")
+    sim.save(path)
+    sim2 = SimEngine.load(path)
+    d2, _ = _view(city, sim2)
+    idx2 = {id(b): n for n, (b, _c) in enumerate(sim2.burned_1586)}
+    assert {i: idx2[id(t[0])] for i, t in d2.ties.items()} == before   # ... the ties do not
+
+
+def test_a_published_sprite_is_drawn_as_itself_not_its_stand_in():
+    item = {"sprite": "trinchera_pipas", "c": 10, "r": 20, "ground": [4, 1], "name": "trinchera"}
+    sprites = {"barriles": {"footprint": [1, 1]}}
+    stood = V._stood_in(item, sprites)
+    assert len(stood) == 4 and all(p["stand_in"] == "trinchera_pipas" and p["ditch"] for p in stood)
+    own = V._stood_in(item, dict(sprites, trinchera_pipas={"footprint": [4, 1]}))
+    assert own == [{"added": "trinchera", "sprite": "trinchera_pipas", "c": 10, "r": 20, "w": 4, "d": 1}]
+    assert V._stood_in(item, {}) == []                            # neither: nothing drawn
+
+
+def test_the_map_route_serves_the_driven_layer_and_a_new_world_gets_a_new_driver(monkeypatch):
+    for mod in ("flask", "PIL", "numpy"):
+        pytest.importorskip(mod)
+    from flask import Flask
+    from engine import SimEngine
+    import spectate
+    monkeypatch.setattr(config, "START_1586_THIRDS", True)
+    old_map = spectate.MAP_NAME
+    holder = {"sim": SimEngine(seed=1700)}
+    app = Flask(__name__)
+    monkeypatch.setattr(spectate, "_driver", None)
+    spectate.init(app, lambda: holder["sim"])
+    try:
+        spectate.use_map("cartagena_real")
+        c = app.test_client()
+        m = c.get("/api/spectate/map").get_json()
+        assert m["year"] == 1586 and isinstance(m["city_wall"], int) and m["wall_runs"][m["city_wall"]] == []
+        assert len(m["tiles"]) == m["cols"] * m["rows"] and m["rev"] and m["ground_rev"]
+        first = spectate._driver
+        holder["sim"] = SimEngine(seed=1700)                      # a world loaded or begun again
+        c.get("/api/spectate/map")
+        assert spectate._driver is not first and spectate._driver.sim is holder["sim"]
+    finally:
+        spectate.use_map(old_map)

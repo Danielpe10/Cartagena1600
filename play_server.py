@@ -3500,6 +3500,7 @@ async function nextTurn() {{
   msg.textContent = 'Procesando…';
   try {{
     const res = await fetch('/turn', {{method:'POST'}});
+    if (res.status === 409) {{ msg.textContent = (await res.json()).error || 'La partida terminó'; return; }}
     if (!res.ok) throw new Error('HTTP ' + res.status);
     const d = await res.json();
     const tl = d.turn_log;
@@ -5243,8 +5244,17 @@ def end_run():
         _sim.export_html(html_path)
     except Exception as e:
         html_path = None   # txt saved successfully; html failed non-fatally
-    folder = _recorder.finish("end_run") if _recorder else None      # the run's whole record (run_record.py)
+    folder = _recorder.checkpoint("Guardar log") if _recorder else None   # the record as it stands; the game goes on
     return jsonify({"ok": True, "txt": txt_path, "html": html_path, "turns": n_turns, "folder": folder})
+
+
+def port_in_use(port: int) -> bool:
+    """Something already answers on 127.0.0.1:port (on Windows a second server can hold the same port, and the older
+    one answers: 2026-12-04, a forgotten server showed the 1600 city to a 1586 run)."""
+    import socket as _socket
+    with _socket.socket(_socket.AF_INET, _socket.SOCK_STREAM) as s:
+        s.settimeout(0.5)
+        return s.connect_ex(("127.0.0.1", int(port))) == 0
 
 
 @app.route('/turn', methods=['POST'])
@@ -5252,13 +5262,14 @@ def advance_turn():
     """Advance the simulation by one turn and return the turn log."""
     if _sim is None:
         return jsonify({"error": "Simulation not started"}), 503
-    if _spectate.max_turns is not None and int(_sim.turn or 0) >= _spectate.max_turns:
+    with _spectate._step_lock:                   # one turn at a time, and no view of a turn half run (QA 2026-12-04, 5)
+        if _spectate.max_turns is not None and int(_sim.turn or 0) >= _spectate.max_turns:
+            if _recorder:
+                _recorder.finish("turns reached")
+            return jsonify({"error": "La partida terminó en el turno {} (--turns)".format(_sim.turn), "ended": True}), 409
+        turn_log = _sim.run_turn()
         if _recorder:
-            _recorder.finish("turns reached")
-        return jsonify({"error": "La partida terminó en el turno {}".format(_sim.turn), "ended": True}), 409
-    turn_log = _sim.run_turn()
-    if _recorder:
-        _recorder.turn(turn_log, _spectate._ashes_state() or None)
+            _recorder.turn(turn_log, _spectate._ashes_state() or None)
     return jsonify({"ok": True, "turn_log": turn_log})
 
 
@@ -5715,14 +5726,11 @@ if __name__ == '__main__':
 
     # Another server already answering on this port would take the browser's requests: on Windows two servers can
     # hold one port, and the older one answers (2026-12-04: a forgotten server showed the 1600 city to a 1586 run).
-    import socket as _socket
-    with _socket.socket(_socket.AF_INET, _socket.SOCK_STREAM) as _s:
-        _s.settimeout(0.5)
-        if _s.connect_ex(("127.0.0.1", args.port)) == 0:
-            print(f"\n  ERROR: something is already serving http://localhost:{args.port}.")
-            print(f"  Stop it first (PowerShell: Get-NetTCPConnection -LocalPort {args.port} -State Listen | "
-                  f"Select OwningProcess; then Stop-Process -Id <id>), or use --port <another>.\n")
-            sys.exit(1)
+    if port_in_use(args.port):
+        print(f"\n  ERROR: something is already serving http://127.0.0.1:{args.port}.")
+        print(f"  Stop it first (PowerShell: Get-NetTCPConnection -LocalPort {args.port} -State Listen | "
+              f"Select OwningProcess; then Stop-Process -Id <id>), or use --port <another>.\n")
+        sys.exit(1)
 
     if args.start == "1586":
         cfg.START_1586_THIRDS = True

@@ -24,7 +24,8 @@ def _sim():
 
 
 def test_every_turn_is_written_and_the_end_writes_the_rest(out, monkeypatch):
-    monkeypatch.setattr(run_record, "RECORD_SAVE_EVERY", 2)
+    import config
+    monkeypatch.setattr(config, "RECORD_SAVE_EVERY", 2)
     sim = _sim()
     rec = run_record.RunRecorder(sim, {"start": "1600", "map": "standard", "provider": "offline"},
                                  thoughts=lambda: [{"id": 1, "voice": "x"}], brain_status=lambda: {"provider": "offline"},
@@ -65,3 +66,91 @@ def test_the_record_is_finished_when_the_process_exits(out):
     meta = json.load(open(os.path.join(folder, "run.json"), encoding="utf-8"))
     assert meta["reason"] == "server stopped" and meta["turns"] == 1
     assert os.path.exists(os.path.join(folder, "world_final.sav"))
+
+
+def _rec(sim, out, **meta):
+    return run_record.RunRecorder(sim, dict({"start": "1600", "provider": "offline"}, **meta), root=out)
+
+
+def test_a_checkpoint_writes_the_record_and_the_run_goes_on(out):
+    sim = _sim()
+    rec = _rec(sim, out)
+    rec.turn(sim.run_turn())
+    folder = rec.checkpoint("Guardar log")
+    meta = json.load(open(os.path.join(folder, "run.json"), encoding="utf-8"))
+    assert "reason" not in meta and "ended" not in meta and meta["checkpoints"][0]["turn"] == 1
+    assert os.path.exists(os.path.join(folder, "run.txt"))
+    rec.turn(sim.run_turn())                                      # still recording
+    with open(os.path.join(folder, "turns.jsonl"), encoding="utf-8") as f:
+        assert [json.loads(l)["turn"] for l in f] == [1, 2]
+    rec.finish("server stopped")
+    meta = json.load(open(os.path.join(folder, "run.json"), encoding="utf-8"))
+    assert meta["reason"] == "server stopped" and meta["last_turn"] == 2
+    rec.turn(sim.run_turn())                                      # after the end nothing more is written
+    assert rec.checkpoint("late") == folder
+    with open(os.path.join(folder, "turns.jsonl"), encoding="utf-8") as f:
+        assert len(f.readlines()) == 2
+
+
+def test_two_runs_in_one_second_never_share_a_folder(out):
+    sim = _sim()
+    a, b = _rec(sim, out), _rec(sim, out)
+    assert a.folder != b.folder and os.path.isdir(a.folder) and os.path.isdir(b.folder)
+
+
+def test_the_journal_slice_is_the_runs_own_part_even_across_a_rotation(out, monkeypatch):
+    import cerebro_cartagena as cerebro
+    journal = os.path.join(out, "logs", "cerebro_journal.txt")
+    os.makedirs(os.path.dirname(journal))
+    with open(journal, "w", encoding="utf-8") as f:
+        f.write("an earlier run's lines\n" * 50)
+    monkeypatch.setattr(cerebro, "JOURNAL_FILE", journal)
+    sim = _sim()
+    rec = _rec(sim, os.path.join(out, "runs"))
+    with open(journal, "a", encoding="utf-8") as f:
+        f.write("ours 1\n")
+    assert cerebro.rotate_journal(journal, max_mb=0) is not None   # set aside mid-run
+    with open(journal, "w", encoding="utf-8") as f:
+        f.write("ours 2\n")
+    folder = rec.finish("test")
+    with open(os.path.join(folder, "brain_journal.txt"), encoding="utf-8") as f:
+        assert f.read() == "ours 1\nours 2\n"
+
+
+def test_the_game_page_end_run_is_a_checkpoint_and_turns_stop_at_max(out, monkeypatch):
+    pytest.importorskip("flask")
+    import play_server as ps
+    import spectate
+    sim = _sim()
+    rec = _rec(sim, out)
+    ended = []
+    monkeypatch.setattr(ps, "_sim", sim)
+    monkeypatch.setattr(ps, "_recorder", rec)
+    monkeypatch.setattr(ps, "_ROOT", out)                          # its old txt/html land in out/logs
+    monkeypatch.setattr(spectate, "max_turns", 2)
+    monkeypatch.setattr(rec, "finish", lambda reason, _f=rec.finish: ended.append(reason) or _f(reason))
+    c = ps.app.test_client()
+    assert c.post("/turn").status_code == 200
+    r = c.post("/end_run").get_json()
+    assert r["ok"] and r["folder"] == rec.folder and not ended
+    assert c.post("/turn").status_code == 200                      # the game goes on after "Guardar log"
+    r = c.post("/turn")
+    assert r.status_code == 409 and r.get_json()["ended"] and ended == ["turns reached"]
+    assert sim.turn == 2
+    with open(os.path.join(rec.folder, "turns.jsonl"), encoding="utf-8") as f:
+        assert [json.loads(l)["turn"] for l in f] == [1, 2]
+
+
+def test_port_in_use():
+    pytest.importorskip("flask")
+    import socket
+    import play_server as ps
+    s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    s.bind(("127.0.0.1", 0))
+    s.listen(1)
+    port = s.getsockname()[1]
+    try:
+        assert ps.port_in_use(port)
+    finally:
+        s.close()
+    assert not ps.port_in_use(port)

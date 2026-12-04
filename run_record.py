@@ -9,9 +9,10 @@ play_server.py makes one RunRecorder per run.  The folder is logs/runs/<date>_<t
     turns.jsonl       every turn's full log, one JSON object a line, written as the turn ends (a crash loses
                       nothing already played)
     map.jsonl         with the 1586 layer: the year, houses by stage and the wall's stretches, a line a turn
-    world_latest.sav  the whole world every RECORD_SAVE_EVERY turns (SimEngine.load reads it; run on from it)
+    world_latest.sav  the whole world every config.RECORD_SAVE_EVERY turns (SimEngine.load reads it; run on from it)
 
-and when the run ends (the server stopped with Ctrl+C, --turns reached, or /end_run):
+and when the run ends (the server stopped with Ctrl+C, or --turns reached), and also at every checkpoint (the game
+page's "Guardar log" button, /end_run: the files below are written as they stand and the record goes on):
 
     world_final.sav   the world at the end
     run.txt           the readable run log (SimEngine.export_txt)
@@ -19,10 +20,15 @@ and when the run ends (the server stopped with Ctrl+C, --turns reached, or /end_
     thoughts.json     every line the brain gave (voices, plans, moods)
     brain_journal.txt the brain's prompts and answers of this run (the slice of logs/cerebro_journal.txt)
     decisions.jsonl   the agents' orders and what became of them (the slice of logs/decisions.jsonl)
-    summary.md        the headline: year, people, treasury, wall, rebuilding, houses, the player
+    summary.md        the headline: years, people, treasury, wall, rebuilding, and every house (the player's
+                      house among them, by its type)
 
 Each step of the ending is tried on its own: one failing export does not stop the others; failures are listed
-in run.json.  finish() runs once, whatever calls it first.  Closing the console window kills the process without
+in run.json.  finish() runs once, whatever calls it first; checkpoint() may run any number of times before it.
+The brain journal and the decisions log are shared files that the brain sets aside when they grow too large
+(cerebro.rotate_journal): the run's part is taken from the file live at the start, from its offset then, plus
+every file set aside since and the live one.  The folder name carries the second the run began; a second run
+started in the same second gets _2, _3...  Closing the console window kills the process without
 running exit handlers on Windows: stop the server with Ctrl+C.  Even then turns.jsonl and world_latest.sav hold
 the run up to the last turn (or the last save).
 """
@@ -36,7 +42,6 @@ import threading
 from typing import Any, Callable, Dict, List, Optional
 
 _ROOT = os.path.dirname(os.path.abspath(__file__))
-RECORD_SAVE_EVERY = 10          # turns between world saves during the run
 
 
 def _git(*args: str) -> str:
@@ -44,6 +49,17 @@ def _git(*args: str) -> str:
         return subprocess.run(["git", *args], cwd=_ROOT, capture_output=True, text=True, timeout=10).stdout.strip()
     except Exception:
         return ""
+
+
+_HEAD = 256                     # bytes that identify a shared log file (its first ones) across a rotation
+
+
+def _head(path: str) -> bytes:
+    try:
+        with open(path, "rb") as f:
+            return f.read(_HEAD)
+    except OSError:
+        return b""
 
 
 def _size(path: str) -> int:
@@ -61,14 +77,24 @@ class RunRecorder:
         self.brain_status = brain_status
         self._lock = threading.Lock()
         self._done = False
-        stamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
+        self._started = datetime.datetime.now()
+        stamp = self._started.strftime("%Y%m%d_%H%M%S")
         name = "{}_s{}_{}".format(stamp, getattr(sim, "seed", ""), meta.get("start", ""))
-        self.folder = os.path.join(root or os.path.join(_ROOT, "logs", "runs"), name)
-        os.makedirs(self.folder, exist_ok=True)
+        base = os.path.join(root or os.path.join(_ROOT, "logs", "runs"), name)
+        os.makedirs(os.path.dirname(base), exist_ok=True)
+        self.folder, k = base, 1
+        while True:                                              # never share a folder with another run
+            try:
+                os.makedirs(self.folder)
+                break
+            except FileExistsError:
+                k += 1
+                self.folder = "{}_{}".format(base, k)
         import agent_actions
         import cerebro_cartagena as cerebro
-        self._slices = {"brain_journal.txt": (cerebro.JOURNAL_FILE, _size(cerebro.JOURNAL_FILE)),
-                        "decisions.jsonl": (agent_actions.DECISIONS_FILE, _size(agent_actions.DECISIONS_FILE))}
+        self._slices = {"brain_journal.txt": (cerebro.JOURNAL_FILE, _size(cerebro.JOURNAL_FILE), _head(cerebro.JOURNAL_FILE)),
+                        "decisions.jsonl": (agent_actions.DECISIONS_FILE, _size(agent_actions.DECISIONS_FILE),
+                                            _head(agent_actions.DECISIONS_FILE))}
         try:
             import worldstate
             code = worldstate.code_version()
@@ -79,7 +105,7 @@ class RunRecorder:
                           "branch": _git("branch", "--show-current"), "commit": _git("rev-parse", "--short", "HEAD"),
                           "uncommitted": bool(_git("status", "--porcelain", "--untracked-files=no")),
                           "code_version": code, "seed": getattr(sim, "seed", None),
-                          "turn_at_start": int(getattr(sim, "turn", 0) or 0), "errors": []})
+                          "turn_at_start": int(getattr(sim, "turn", 0) or 0), "errors": [], "checkpoints": []})
         self._write_meta()
         print("  Registro de la partida: {}".format(self.folder))
 
@@ -99,8 +125,10 @@ class RunRecorder:
                 line = dict(map_state, turn=tl.get("turn"))
                 with open(os.path.join(self.folder, "map.jsonl"), "a", encoding="utf-8") as f:
                     f.write(json.dumps(line, ensure_ascii=False, default=str) + "\n")
+            import config
             t = int(tl.get("turn") or 0)
-            if t and t % RECORD_SAVE_EVERY == 0:
+            every = int(getattr(config, "RECORD_SAVE_EVERY", 10) or 0)
+            if t and every and t % every == 0:
                 self._try("world_latest.sav", lambda p: self.sim.save(p))
 
     # -- at the end --------------------------------------------------------------------------------------------
@@ -111,32 +139,57 @@ class RunRecorder:
         except Exception as e:                                   # one failing export never stops the others
             self.meta["errors"].append("{}: {}: {}".format(name, type(e).__name__, e))
 
-    def _slice(self, path: str, src: str, offset: int) -> None:
-        if not os.path.exists(src):
-            return
-        start = offset if _size(src) >= offset else 0              # the journal was set aside and begun again
-        with open(src, "rb") as f, open(path, "wb") as out:
-            f.seek(start)
-            out.write(f.read())
+    def _slice(self, path: str, src: str, offset: int, head: bytes) -> None:
+        """The run's part of a shared log: from `offset` in the file that was live at the start (found by its first
+        bytes, live or set aside since), then every file set aside after the start, then the live file."""
+        stem, ext = os.path.splitext(src)
+        folder, prefix = os.path.dirname(src), os.path.basename(stem) + "_"
+        since = self._started.timestamp() - 1.0
+        aside = []
+        try:
+            aside = sorted((os.path.join(folder, f) for f in os.listdir(folder) if f.startswith(prefix) and f.endswith(ext)
+                            and os.path.getmtime(os.path.join(folder, f)) >= since), key=os.path.getmtime)
+        except OSError:
+            pass
+        parts = aside + ([src] if os.path.exists(src) else [])
+        with open(path, "wb") as out:
+            for f in parts:
+                same = bool(head) and _head(f)[:len(head)] == head and _size(f) >= offset
+                with open(f, "rb") as fh:
+                    fh.seek(offset if same else 0)
+                    out.write(fh.read())
 
     def finish(self, reason: str) -> str:
-        """Write everything the run leaves behind.  Once; later calls return the folder."""
+        """Write everything the run leaves behind and close the record.  Once; later calls return the folder."""
         with self._lock:
             if self._done:
                 return self.folder
             self._done = True
+        return self._write_all(reason, final=True)
+
+    def checkpoint(self, reason: str) -> str:
+        """Write everything the run leaves behind as it stands now; the record goes on (the game page's
+        "Guardar log").  After finish() it does nothing."""
+        with self._lock:
+            if self._done:
+                return self.folder
+            self.meta["checkpoints"].append({"at": datetime.datetime.now().isoformat(timespec="seconds"),
+                                             "turn": int(getattr(self.sim, "turn", 0) or 0), "reason": reason})
+            return self._write_all(reason, final=False)
+
+    def _write_all(self, reason: str, final: bool) -> str:
         sim = self.sim
         self._try("world_final.sav", lambda p: sim.save(p))
         self._try("run.txt", lambda p: sim.export_txt(p))
         self._try("report.html", lambda p: sim.export_html(p))
         if self.thoughts:
             self._try("thoughts.json", self._thoughts)
-        for name, (src, offset) in self._slices.items():
-            self._try(name, lambda p, s=src, o=offset: self._slice(p, s, o))
+        for name, (src, offset, head) in self._slices.items():
+            self._try(name, lambda p, s=src, o=offset, h=head: self._slice(p, s, o, h))
         self._try("summary.md", self._summary)
-        self.meta.update({"ended": datetime.datetime.now().isoformat(timespec="seconds"), "reason": reason,
-                          "turns": len(getattr(sim, "log", None) or []),
-                          "last_turn": int(getattr(sim, "turn", 0) or 0)})
+        self.meta.update({"turns": len(getattr(sim, "log", None) or []), "last_turn": int(getattr(sim, "turn", 0) or 0)})
+        if final:
+            self.meta.update({"ended": datetime.datetime.now().isoformat(timespec="seconds"), "reason": reason})
         if self.brain_status:
             try:
                 self.meta["brain"] = self.brain_status()
@@ -144,7 +197,7 @@ class RunRecorder:
                 pass
         self.meta["files"] = sorted(os.listdir(self.folder))
         self._write_meta()
-        print("  Partida guardada ({}): {}".format(reason, self.folder))
+        print("  Partida guardada ({}): {}".format(reason if final else "punto de control, la partida sigue", self.folder))
         return self.folder
 
     def _thoughts(self, path: str) -> None:
