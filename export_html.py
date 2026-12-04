@@ -739,15 +739,12 @@ def build_html(log: list, agents: list, market, town, governor) -> str:
     # Comerciantes: high participation, profitable
     _com_apoyo = min(90, max(40, round(_fpct["comerciantes"] * 1.5 - 2)))
 
-    # Labour / tension → converted to Calma scale (same direction as faction apoyo)
+    # Who is on a payroll and who lives on their own account (ruling E10: no gauge is made of it)
     _ft   = log[-1].get("town", {})
     _pool = _ft.get("labour_pool", 0)
     _avail = _ft.get("available_workers", _pool)
     _emp  = _pool - _avail
     _ur   = _avail / max(1, _pool)
-    _trab_t = min(95, max(20, round(_ur * 80 + 10)))   # raw tension 0–100
-    # Calma scale: 100 − tensión → same direction as Apoyo político (higher = better)
-    _trab_calma = 100 - _trab_t
 
     def _czone(c):
         """Zone label for calma/stability scale (higher = better)."""
@@ -758,15 +755,6 @@ def build_html(log: list, agents: list, market, town, governor) -> str:
         elif c >= 10: return "Crisis"
         return "Revuelta"
 
-    # Keep _tzone for internal use (tension direction)
-    def _tzone(t):
-        if t <= 20: return "Calma"
-        elif t <= 40: return "Latente"
-        elif t <= 60: return "Inquietud"
-        elif t <= 75: return "Resistencia"
-        elif t <= 89: return "Crisis Laboral"
-        return "Revuelta"
-
     def _acolor(s):
         return "var(--red-seal)" if s < 25 else ("var(--gold)" if s < 50 else "var(--green)")
     def _tcolor(t):
@@ -775,8 +763,6 @@ def build_html(log: list, agents: list, market, town, governor) -> str:
     _hack_c = _acolor(_hack_apoyo)
     _ind_c  = _acolor(_ind_apoyo)
     _com_c  = _acolor(_com_apoyo)
-    # Colour now based on calma scale (same as faction apoyo — higher = greener)
-    _trab_c = _acolor(_trab_calma)
 
     def _astatus(s):
         if s < 25: return "⚠ Crisis — umbral crítico < 25"
@@ -787,7 +773,6 @@ def build_html(log: list, agents: list, market, town, governor) -> str:
     _hack_st = _astatus(_hack_apoyo)
     _ind_st  = _astatus(_ind_apoyo)
     _com_st  = _astatus(_com_apoyo)
-    _trab_z  = _tzone(_trab_t)
 
     _hack_gf = f"{_fgold['hacendados']:,.0f}"
     _ind_gf  = f"{_fgold['industriales']:,.0f}"
@@ -797,7 +782,6 @@ def build_html(log: list, agents: list, market, town, governor) -> str:
     _com_pf  = str(_fpct["comerciantes"])
     _pool_f  = f"{_avail:,}"
     _emp_f   = f"{_emp:,}"
-    _urate_f = f"{_ur:.0%}"
 
     _hack_diag = (
         f"Marginados estructuralmente. Algodón a {_cloth_fp:.2f} PoE ({_cloth_d:+.1f}%). "
@@ -816,11 +800,6 @@ def build_html(log: list, agents: list, market, town, governor) -> str:
         "Prosperan comprando barato localmente y vendiendo a precio de destino. "
         "La deflación local es su ventaja exportadora. "
         "Resistirán toda política que corrija los precios del mercado."
-    )
-    _trab_diag = (
-        f"Desempleo estructural del {_urate_f}. "
-        f"{_pool_f} personas sin acceso al mercado formal. "
-        "Sin obras públicas ni nuevos cultivos, la tensión continuará escalando."
     )
 
     # ── Strata happiness & demand voices ──────────────────────────────
@@ -1651,18 +1630,6 @@ body {{
     <!-- TRABAJADORES LIBRES -->
     <div style="border:1px solid var(--border);background:var(--parchment2);padding:1.4rem 1.4rem 1.2rem">
       <div style="font-family:Cinzel,serif;font-size:0.75rem;letter-spacing:0.18em;text-transform:uppercase;color:var(--wood-light);margin-bottom:0.9rem;border-bottom:1px solid var(--border);padding-bottom:0.4rem">✊ Población General Trabajadora</div>
-      <div style="margin-bottom:1rem">
-        <div style="display:flex;justify-content:space-between;margin-bottom:0.3rem">
-          <span style="font-size:0.72rem;color:var(--ink-light);font-style:italic">Calma / Estabilidad</span>
-          <span style="font-family:Cinzel,serif;font-size:0.80rem;font-weight:700;color:{_trab_c}">{_trab_calma} / 100 — {_czone(_trab_calma)}</span>
-        </div>
-        <div style="background:rgba(158,122,74,0.2);height:10px;border-radius:1px;overflow:hidden;border:1px solid rgba(158,122,74,0.3)">
-          <div style="width:{_trab_calma}%;height:100%;background:linear-gradient(90deg,#c0392b 0%,#c9922a 35%,#27ae60 70%)"></div>
-        </div>
-        <div style="display:flex;justify-content:space-between;font-size:0.62rem;color:var(--ink-light);margin-top:0.2rem">
-          <span>Revuelta</span><span>Resistencia</span><span>Inquietud</span><span>Moderado</span><span>Estable</span>
-        </div>
-      </div>
       <div style="display:flex;flex-direction:column;gap:0.4rem;margin-bottom:1rem">
         <div style="display:flex;justify-content:space-between;border-bottom:1px solid rgba(158,122,74,0.2);padding-bottom:0.3rem">
           <span style="font-size:0.73rem;color:var(--ink-light);font-style:italic">Felicidad (estrato pobre)</span>
@@ -1670,19 +1637,18 @@ body {{
         </div>
         <div style="display:flex;justify-content:space-between;border-bottom:1px solid rgba(158,122,74,0.2);padding-bottom:0.3rem">
           <span style="font-size:0.73rem;color:var(--ink-light);font-style:italic">Por cuenta propia</span>
-          <span style="font-family:Cinzel,serif;font-size:0.78rem;color:var(--red-seal)">{_pool_f} personas ({_ur_pct_label})</span>
+          <span style="font-family:Cinzel,serif;font-size:0.78rem;color:var(--ink)">{_pool_f} personas ({_ur_pct_label})</span>
         </div>
         <div style="display:flex;justify-content:space-between">
           <span style="font-size:0.73rem;color:var(--ink-light);font-style:italic">Empleados</span>
           <span style="font-family:Cinzel,serif;font-size:0.78rem;color:var(--ink)">{_emp_f} personas</span>
         </div>
       </div>
-      <div style="background:rgba(201,146,42,0.08);border-left:3px solid {_trab_c};padding:0.5rem 0.7rem;font-size:0.72rem;color:var(--ink);font-style:italic;line-height:1.45">{_trab_diag}</div>
       <!-- Voz Popular -->
       <div style="margin-top:0.9rem;border-top:1px dashed var(--border);padding-top:0.7rem">
         <div style="font-family:Cinzel,serif;font-size:0.65rem;letter-spacing:0.12em;text-transform:uppercase;color:var(--wood-light);margin-bottom:0.55rem">📣 Voz Popular — Bienes más escasos</div>
         {_poor_demand_bars}
-        <div style="font-size:0.68rem;color:{_trab_c};font-style:italic;margin-top:0.4rem;line-height:1.4">{_poor_voz}</div>
+        <div style="font-size:0.68rem;color:var(--ink-light);font-style:italic;margin-top:0.4rem;line-height:1.4">{_poor_voz}</div>
       </div>
     </div>
 

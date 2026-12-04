@@ -596,11 +596,6 @@ SUGAR_CANE_YIELD_PER_FIELD: float = 1.2   # sugar_cane slightly higher bulk yiel
 
 # Labour: each field needs this many workers to harvest at full capacity.
 WORKERS_PER_FIELD: int = 1
-# When more than this fraction of the labour pool is on no payroll, farms may hire beyond 1-per-field
-# up to FARM_LABOUR_SURGE_CAP × land. Mimics hacienda taking on extra peones
-# during surplus seasons.
-FARM_LABOUR_SURPLUS_THRESHOLD: float = 0.35   # >35% on no payroll triggers surge
-FARM_LABOUR_SURGE_CAP: float         = 1.25   # surge ceiling: 1.25 workers per field (was 2.5 — too aggressive, caused bankrupt farms)
 
 # Farmer starting land range.
 # Min=4 ensures no chain is starved of supply — a 3-field farm (1 worker, 0.8–1.0

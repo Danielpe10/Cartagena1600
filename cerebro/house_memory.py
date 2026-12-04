@@ -725,7 +725,7 @@ class OfficeMemory(HouseMemory):
         r = self.rows[-rows:]
         if not r:
             return []
-        lines = ["turn    tax  alcabala  customs  spent  treasury  content  people   idle  failed  petitions"]
+        lines = ["turn    tax  alcabala  customs  spent  treasury  content  people   free  failed  petitions"]
         for x in r:
             lines.append("{:>4}  {:>5.1%}  {:>8.0f}  {:>7.0f}  {:>5.0f}  {:>8,.0f}  {:>7.2f}  {:>6,}  {:>5,}  {:>6}  {:>9}".format(
                 x["turn"], x["tax"], x["revenue"], x["customs"], x["spend"], x["treasury"], x["happy"], x["pop"], x["idle"],

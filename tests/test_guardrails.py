@@ -61,6 +61,15 @@ def test_retired_enslaved_gauge():                                           # F
         assert "Fuerza Cautiva" not in src and "BENKOS" not in src, page
 
 
+def test_no_gauge_or_rule_is_made_of_people_off_the_payroll():               # E10
+    for page in ("export_html.py", "play_server.py"):
+        src = open(os.path.join(ROOT, page), encoding="utf-8").read()
+        assert "trabCalma" not in src and "_trab_calma" not in src, page
+        assert "Desempleo" not in src and "sin trabajo" not in src, page
+    import config
+    assert not hasattr(config, "FARM_LABOUR_SURPLUS_THRESHOLD")
+
+
 def test_governors_are_fictional():                                          # F6
     real = {"Jerónimo de Zuazo", "García Girón", "Pedro de Acuña", "Diego Fernández de Velasco", "Francisco de Murga"}
     assert not real & set(residencia.NAMES) and len(residencia.NAMES) == 10

@@ -3211,13 +3211,11 @@ function updateFacciones(tl) {{
   const indAp  = Math.min(85, Math.max(15, Math.round(fp.industriales * 1.5)));
   const comAp  = Math.min(90, Math.max(40, Math.round(fp.comerciantes * 1.5 - 2)));
 
-  // Labour calma
+  // Who is on a payroll and who lives on their own account (ruling E10: no gauge is made of it)
   const pool  = town.labour_pool       || 0;
   const avail = town.available_workers || pool;
   const emp   = pool - avail;
   const ur    = pool > 0 ? avail / pool : 0;
-  const trabT   = Math.min(95, Math.max(20, Math.round(ur * 80 + 10)));
-  const trabCalma = 100 - trabT;
 
   // Helpers
   function aC(s) {{ return s<25?'#c0392b':(s<50?'#c9922a':'#27ae60'); }}
@@ -3327,32 +3325,12 @@ function updateFacciones(tl) {{
     facCard('⚙','Industriales', indAp,  fg.industriales,  fp.industriales,  indDiag, 'rgba(201,146,42,.03)', indPortrait)  +
     facCard('⚓','Comerciantes', comAp,  fg.comerciantes,  fp.comerciantes,  comDiag, 'rgba(39,174,96,.03)',  comPortrait);
 
-  // ── Build labour cards ────────────────────────────────────────────
-  function laborCard(icon, title, calma, rows, diag, bg) {{
-    const c = aC(calma);
-    return `<div class="fac-card" style="background:${{bg}}">
-      <div class="fac-title">${{icon}} ${{title}}</div>
-      <div style="display:flex;align-items:center;gap:.3rem">
-        <div class="fac-bar-wrap"><div style="width:${{calma}}%;height:100%;background:linear-gradient(90deg,#c0392b 0%,#c9922a 40%,#27ae60 75%)"></div></div>
-        <span style="font-family:Cinzel,serif;font-size:.76rem;font-weight:700;color:${{c}}">${{calma}}/100 — ${{cz(calma)}}</span>
-      </div>
-      <div style="display:flex;justify-content:space-between;font-size:.6rem;color:#7a5c44;margin:.05rem 0 .35rem">
-        <span>Revuelta</span><span>Resistencia</span><span>Inquietud</span><span>Moderado</span><span>Estable</span>
-      </div>
-      ${{rows}}
-      <div class="fac-diag" style="border-left-color:${{c}}">${{diag}}</div>
-    </div>`;
-  }}
-
   const poorHap  = Math.round((sh.poor||0.5)*100);
   const trabRows = `<div class="fac-row"><span>Felicidad (pobres)</span><span style="color:${{aC(poorHap)}};font-family:Cinzel,serif">${{poorHap}}%</span></div>
-    <div class="fac-row"><span>Por cuenta propia</span><span style="color:#c0392b;font-family:Cinzel,serif">${{avail.toLocaleString()}} (${{(ur*100).toFixed(0)}}%)</span></div>
+    <div class="fac-row"><span>Por cuenta propia</span><span style="font-family:Cinzel,serif">${{avail.toLocaleString()}} (${{(ur*100).toFixed(0)}}%)</span></div>
     <div class="fac-row"><span>Empleados</span><span style="font-family:Cinzel,serif">${{emp.toLocaleString()}}</span></div>`;
-  const trabDiag = `Desempleo estructural ${{(ur*100).toFixed(0)}}%. ${{avail.toLocaleString()}} personas sin acceso al mercado formal. Sin obras públicas ni nuevos cultivos la tensión escalará.`;
-
-
   document.getElementById('laborCards').innerHTML =
-    laborCard('✊','Población Trabajadora', trabCalma, trabRows, trabDiag, '');
+    `<div class="fac-card"><div class="fac-title">✊ Población Trabajadora</div>${{trabRows}}</div>`;
 
   // ── Build canasta cards ───────────────────────────────────────────
   function canastaCard(icon, title, stratum, happy, lbl) {{
@@ -3371,7 +3349,7 @@ function updateFacciones(tl) {{
     canastaCard('💰','Estrato Alto',   'high',   Math.round((sh.high||0.8)*100),      'Encomenderos, agentes, oficiales de la Corona');
 
   // ── Faction threat messages ────────────────────────────────────────
-  checkFactionThreats(tl.turn || 0, hackAp, indAp, comAp, trabCalma);
+  checkFactionThreats(tl.turn || 0, hackAp, indAp, comAp);
 }}
 
 // ── Chart tab switching ───────────────────────────────────────────────
@@ -3824,7 +3802,7 @@ function _shownKey(faction, turn) {{
   return `${{faction}}:${{Math.floor(turn/15)}}`;
 }}
 
-function _buildFactionThreats(turn, hackAp, indAp, comAp, trabCalma) {{
+function _buildFactionThreats(turn, hackAp, indAp, comAp) {{
   const threats = [];
   // Hacendados
   if (hackAp < 20 && !_shownThreats.has(_shownKey('hack_revolta', turn))) {{
@@ -3878,32 +3856,6 @@ function _buildFactionThreats(turn, hackAp, indAp, comAp, trabCalma) {{
       color:    '#c9922a',
     }});
   }}
-  // Población Trabajadora
-  if (trabCalma < 25 && !_shownThreats.has(_shownKey('trab_revuelta', turn))) {{
-    threats.push({{
-      key:      _shownKey('trab_revuelta', turn),
-      severity: 0,
-      sender:   'VOZ DEL PUEBLO — ANÓNIMO',
-      title:    'Portavoz de los sin trabajo',
-      subject:  '🔥 AVISO URGENTE — Revuelta Inminente',
-      body:     'A quien Gobierne:\\n\\nHay hambre en los barrios. Los niños no comen. La gente habla de tomar las bodegas del puerto.\\n\\nSi no abres fuentes de trabajo o repartes grano del endowment antes de que pase la luna llena, no responderemos por lo que el pueblo haga.',
-      seal:     '— Sin firma, por miedo a la cárcel',
-      portrait: 'trab',
-      color:    '#c0392b',
-    }});
-  }} else if (trabCalma < 40 && !_shownThreats.has(_shownKey('trab_tension', turn))) {{
-    threats.push({{
-      key:      _shownKey('trab_tension', turn),
-      severity: 2,
-      sender:   'VOZ DEL PUEBLO',
-      title:    'Portavoz de los sin trabajo',
-      subject:  '~ Tensión creciente en los barrios',
-      body:     'Señor Gobernador:\\n\\nEl desempleo destruye a las familias. Llevamos semanas sin trabajo estable. Las haciendas no contratan y los talleres están cerrados.\\n\\nPedimos obras públicas que den jornal al pueblo y grano suficiente en el mercado.',
-      seal:     '— Peones, pescadores y artesanos de Cartagena',
-      portrait: 'trab',
-      color:    '#c9922a',
-    }});
-  }}
   // Sort by severity ascending (0 = most critical) so the worst comes first
   threats.sort((a, b) => a.severity - b.severity);
   return threats;
@@ -3913,7 +3865,7 @@ function _buildFactionThreats(turn, hackAp, indAp, comAp, trabCalma) {{
 function _enqueueThreat(t)  {{ /* no-op */ }}
 function _showNextThreat()  {{ /* no-op */ }}
 function dismissThreat()    {{ /* no-op */ }}
-function checkFactionThreats(turn, hackAp, indAp, comAp, trabCalma) {{ /* no-op */ }}
+function checkFactionThreats(turn, hackAp, indAp, comAp) {{ /* no-op */ }}
 
 // ── Phase B.3: Player (Jugador) Panel ─────────────────────────────────────────
 // State
