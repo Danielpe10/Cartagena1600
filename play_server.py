@@ -5231,20 +5231,21 @@ def end_run():
     logs_dir  = os.path.join(_ROOT, "logs")
     os.makedirs(logs_dir, exist_ok=True)
     ts        = _dt.datetime.now().strftime("%Y%m%d_%H%M%S")
-    n_turns   = len(_sim.log)
-    seed      = getattr(_sim, "seed", 1700)
-    base_name = f"run_{ts}_s{seed}_t{n_turns}"
-    txt_path  = os.path.join(logs_dir, base_name + ".txt")
-    html_path = os.path.join(logs_dir, base_name + ".html")
-    try:
-        _sim.export_txt(txt_path)
-    except Exception as e:
-        return jsonify({"ok": False, "error": f"export_txt: {e}"}), 500
-    try:
-        _sim.export_html(html_path)
-    except Exception as e:
-        html_path = None   # txt saved successfully; html failed non-fatally
-    folder = _recorder.checkpoint("Guardar log") if _recorder else None   # the record as it stands; the game goes on
+    with _spectate._step_lock:                   # never a world half way through a turn (QA re-check 2026-12-04, 1)
+        n_turns   = len(_sim.log)
+        seed      = getattr(_sim, "seed", 1700)
+        base_name = f"run_{ts}_s{seed}_t{n_turns}"
+        txt_path  = os.path.join(logs_dir, base_name + ".txt")
+        html_path = os.path.join(logs_dir, base_name + ".html")
+        try:
+            _sim.export_txt(txt_path)
+        except Exception as e:
+            return jsonify({"ok": False, "error": f"export_txt: {e}"}), 500
+        try:
+            _sim.export_html(html_path)
+        except Exception as e:
+            html_path = None   # txt saved successfully; html failed non-fatally
+        folder = _recorder.checkpoint("Guardar log") if _recorder else None   # the record as it stands; the game goes on
     return jsonify({"ok": True, "txt": txt_path, "html": html_path, "turns": n_turns, "folder": folder})
 
 

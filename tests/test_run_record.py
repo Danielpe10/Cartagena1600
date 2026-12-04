@@ -129,6 +129,10 @@ def test_the_game_page_end_run_is_a_checkpoint_and_turns_stop_at_max(out, monkey
     monkeypatch.setattr(ps, "_ROOT", out)                          # its old txt/html land in out/logs
     monkeypatch.setattr(spectate, "max_turns", 2)
     monkeypatch.setattr(rec, "finish", lambda reason, _f=rec.finish: ended.append(reason) or _f(reason))
+    locked = []                                                    # both routes hold the spectator's step lock
+    cls = type(sim)
+    monkeypatch.setattr(cls, "run_turn", lambda self, _f=cls.run_turn: locked.append(("turn", spectate._step_lock.locked())) or _f(self))
+    monkeypatch.setattr(cls, "export_txt", lambda self, path, _f=cls.export_txt: locked.append(("txt", spectate._step_lock.locked())) or _f(self, path))
     c = ps.app.test_client()
     assert c.post("/turn").status_code == 200
     r = c.post("/end_run").get_json()
@@ -137,6 +141,7 @@ def test_the_game_page_end_run_is_a_checkpoint_and_turns_stop_at_max(out, monkey
     r = c.post("/turn")
     assert r.status_code == 409 and r.get_json()["ended"] and ended == ["turns reached"]
     assert sim.turn == 2
+    assert locked and all(held for _, held in locked) and {k for k, _ in locked} == {"turn", "txt"}
     with open(os.path.join(rec.folder, "turns.jsonl"), encoding="utf-8") as f:
         assert [json.loads(l)["turn"] for l in f] == [1, 2]
 

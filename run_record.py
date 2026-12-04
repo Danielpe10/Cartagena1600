@@ -20,8 +20,8 @@ page's "Guardar log" button, /end_run: the files below are written as they stand
     thoughts.json     every line the brain gave (voices, plans, moods)
     brain_journal.txt the brain's prompts and answers of this run (the slice of logs/cerebro_journal.txt)
     decisions.jsonl   the agents' orders and what became of them (the slice of logs/decisions.jsonl)
-    summary.md        the headline: years, people, treasury, wall, rebuilding, and every house (the player's
-                      house among them, by its type)
+    summary.md        the headline: years, people, treasury, wall, rebuilding, and every house of the simulation
+                      (the player's own house is not among them: it is not in the turn log's agents)
 
 Each step of the ending is tried on its own: one failing export does not stop the others; failures are listed
 in run.json.  finish() runs once, whatever calls it first; checkpoint() may run any number of times before it.

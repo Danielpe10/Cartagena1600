@@ -217,7 +217,8 @@ class Driver:
     def __init__(self, sim: Any):
         self.sim = sim
         self.ties: Optional[Dict[int, Tuple[Any, int, int]]] = None     # placement index -> (building, j, k)
-        self.recovered: set = set()                                       # id() of tied buildings seen sound again
+        self.recovered: set = set()                                       # id() of tied buildings seen sound again,
+        #                                   for a world saved without burned_1586 (else kept on the world: _seen_sound)
         self._cache_key = None
         self._cache: Optional[dict] = None
 
@@ -249,6 +250,22 @@ class Driver:
             seen[id(b)] = j + 1
             self.ties[i] = (b, j, count[id(b)])
 
+    def _seen_sound(self, b: Any) -> Tuple[set, Any]:
+        """Where 'b has stood sound since the fire' is kept, and b's key there.  On the world (sim.ashes_recovered,
+        by b's place in sim.burned_1586) so a save and load keeps it (QA 2026-12-04 re-check, 3); else here, by id()."""
+        start = getattr(self.sim, "burned_1586", None)
+        if start:
+            if getattr(self, "_index_of", None) is None:
+                self._index_of = {id(x): n for n, (x, _c) in enumerate(start)}
+            n = self._index_of.get(id(b))
+            if n is not None:
+                seen = getattr(self.sim, "ashes_recovered", None)
+                if seen is None:
+                    seen = set()
+                    self.sim.ashes_recovered = seen
+                return seen, n
+        return self.recovered, id(b)
+
     def view(self, placements: List[dict], plan: dict, world: dict, walls: List[list], turn: int) -> dict:
         """What the live view draws at this turn: placements (sprite, stage), the wall's drawn runs, the year."""
         layer = world.get("ashes") or {}
@@ -271,9 +288,10 @@ class Driver:
             show = it["show"]
             if i in self.ties and show:
                 b, j, k = self.ties[i]
+                seen, key = self._seen_sound(b)
                 if obras.condition_of(b) == "sound" and it.get("stage0", "en_pie") != "en_pie":
-                    self.recovered.add(id(b))
-                stage = house_stage(b, it.get("stage0", "en_pie"), j, k, id(b) in self.recovered)
+                    seen.add(key)
+                stage = house_stage(b, it.get("stage0", "en_pie"), j, k, key in seen)
             if it["kind"] == "wall" and it.get("town") == "city" and city_poly is not None:
                 o = placements[i]
                 s = stretch_at(arc_of(city_poly, (o["c"] + o["w"] / 2.0, o["r"] + o["d"] / 2.0)), n)

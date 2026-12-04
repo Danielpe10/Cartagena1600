@@ -270,3 +270,23 @@ def test_the_map_route_serves_the_driven_layer_and_a_new_world_gets_a_new_driver
         assert spectate._driver is not first and spectate._driver.sim is holder["sim"]
     finally:
         spectate.use_map(old_map)
+
+
+def test_a_repair_seen_before_a_save_is_still_known_after_the_load(city, sim, out):
+    from engine import SimEngine
+    m, world, pl = city
+    d, _ = _view(city, sim)
+    b = next(t[0] for _, t in sorted(d.ties.items()) if obras.condition_of(t[0]) == "damaged")
+    n = next(k for k, (x, _c) in enumerate(sim.burned_1586) if x is b)
+    b.condition = "sound"
+    d.view(pl, m.plan, world, m.snapshot()["walls"], 0)           # seen repaired ...
+    b.condition = "damaged"                                       # ... worn again, then saved and loaded
+    path = os.path.join(out, "w.sav")
+    sim.save(path)
+    sim2 = SimEngine.load(path)
+    d2, v = _view(city, sim2)
+    b2 = sim2.burned_1586[n][0]
+    mine = [i for i, t in d2.ties.items() if t[0] is b2]
+    at = {(pl[i]["c"], pl[i]["r"]) for i in mine}
+    stages = [p.get("stage", "en_pie") for p in v["placements"] if (p["c"], p["r"]) in at and not p.get("added")]
+    assert stages and "chamuscada" not in stages and "descuidada" in stages
