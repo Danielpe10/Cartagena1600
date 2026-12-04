@@ -24,7 +24,7 @@ MAX_WORDS = 220
 
 def clean_words(text: Any) -> str:
     t = " ".join(str(text or "").replace("\x00", " ").split())
-    return t[:MAX_WORDS]
+    return t[:MAX_WORDS].replace('"', "'")       # shown inside double quotes in the reader's briefing
 
 
 def terms_text(t: Optional[dict]) -> str:

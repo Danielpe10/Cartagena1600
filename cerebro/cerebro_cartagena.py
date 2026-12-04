@@ -1741,6 +1741,10 @@ class Cerebro:
                 m.record_order(city["turn"], action, applied, result)
             self.stats["plans_" + m.set_plan(city["turn"], got.get("plan", ""))] += 1
             m.record_expectation(city["turn"], got.get("expect", ""))
+        # Speech rule S0 for every source. Typed orders were already scrubbed in fill_and_lint;
+        # an answer in the text format, and the stand-in's line, were shown as they came.
+        got["voice"], cut = _glossary().scrub(got.get("voice") or "")
+        self.stats["speech_repairs"] = self.stats.get("speech_repairs", 0) + cut
         self.memory.setdefault(name, deque(maxlen=5)).append(got["voice"])
         said.append(got["voice"])
         self.last_spoke[name] = city["turn"]

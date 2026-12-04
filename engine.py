@@ -1266,7 +1266,7 @@ class SimEngine:
                     _hf_add     = round(donate * 0.40, 1)
                     _hf_after   = min(_hf_before + _hf_add, config.GOV_HOUSING_FUND_MAX)
                     _hf_overflow = (_hf_before + _hf_add) - _hf_after
-                    self.governor.treasury           += round(donate * 0.60 + _hf_overflow, 1)
+                    self.governor.treasury           += donate - (_hf_after - _hf_before)   # the rest, to the cent: nothing is lost
                     self.governor.housing_build_fund  = _hf_after
                     msgs.append(
                         f"{agent.name} invirtió {donate:.1f} PoE "
@@ -1300,7 +1300,7 @@ class SimEngine:
                         _hf_add      = round(donate * 0.30, 1)
                         _hf_after    = min(_hf_before + _hf_add, config.GOV_HOUSING_FUND_MAX)
                         _hf_overflow = (_hf_before + _hf_add) - _hf_after
-                        self.governor.treasury           += round(donate * 0.70 + _hf_overflow, 1)
+                        self.governor.treasury           += donate - (_hf_after - _hf_before)   # the rest, to the cent: nothing is lost
                         self.governor.housing_build_fund  = _hf_after
                         msgs.append(
                             f"{agent.name} donó {donate:.1f} PoE "

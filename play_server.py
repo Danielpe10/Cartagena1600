@@ -3218,7 +3218,6 @@ function updateFacciones(tl) {{
   const ur    = pool > 0 ? avail / pool : 0;
   const trabT   = Math.min(95, Math.max(20, Math.round(ur * 80 + 10)));
   const trabCalma = 100 - trabT;
-  const escCalma  = 100 - Math.min(90, trabT + 17);
 
   // Helpers
   function aC(s) {{ return s<25?'#c0392b':(s<50?'#c9922a':'#27ae60'); }}
@@ -3351,13 +3350,9 @@ function updateFacciones(tl) {{
     <div class="fac-row"><span>Empleados</span><span style="font-family:Cinzel,serif">${{emp.toLocaleString()}}</span></div>`;
   const trabDiag = `Desempleo estructural ${{(ur*100).toFixed(0)}}%. ${{avail.toLocaleString()}} personas sin acceso al mercado formal. Sin obras públicas ni nuevos cultivos la tensión escalará.`;
 
-  const escRows  = `<div class="fac-row"><span>Calma relativa</span><span style="color:${{aC(escCalma)}};font-family:Cinzel,serif">${{escCalma}}/100</span></div>
-    <div class="fac-row"><span>Empleados directos</span><span style="color:#c0392b;font-family:Cinzel,serif">${{emp.toLocaleString()}}</span></div>`;
-  const escDiag  = `${{emp.toLocaleString()}} personas bajo condición de servidumbre. Si tensión supera 65 por 3 turnos — formación de Palenque inminente.`;
 
   document.getElementById('laborCards').innerHTML =
-    laborCard('✊','Población Trabajadora', trabCalma, trabRows, trabDiag, '') +
-    laborCard('⛓','Esclavos — Fuerza Cautiva', escCalma, escRows, escDiag, 'rgba(139,26,26,.04)');
+    laborCard('✊','Población Trabajadora', trabCalma, trabRows, trabDiag, '');
 
   // ── Build canasta cards ───────────────────────────────────────────
   function canastaCard(icon, title, stratum, happy, lbl) {{
@@ -3376,7 +3371,7 @@ function updateFacciones(tl) {{
     canastaCard('💰','Estrato Alto',   'high',   Math.round((sh.high||0.8)*100),      'Encomenderos, agentes, oficiales de la Corona');
 
   // ── Faction threat messages ────────────────────────────────────────
-  checkFactionThreats(tl.turn || 0, hackAp, indAp, comAp, trabCalma, escCalma);
+  checkFactionThreats(tl.turn || 0, hackAp, indAp, comAp, trabCalma);
 }}
 
 // ── Chart tab switching ───────────────────────────────────────────────
@@ -3829,7 +3824,7 @@ function _shownKey(faction, turn) {{
   return `${{faction}}:${{Math.floor(turn/15)}}`;
 }}
 
-function _buildFactionThreats(turn, hackAp, indAp, comAp, trabCalma, escCalma) {{
+function _buildFactionThreats(turn, hackAp, indAp, comAp, trabCalma) {{
   const threats = [];
   // Hacendados
   if (hackAp < 20 && !_shownThreats.has(_shownKey('hack_revolta', turn))) {{
@@ -3909,20 +3904,6 @@ function _buildFactionThreats(turn, hackAp, indAp, comAp, trabCalma, escCalma) {
       color:    '#c9922a',
     }});
   }}
-  // Esclavos
-  if (escCalma < 20 && !_shownThreats.has(_shownKey('esc_palenque', turn))) {{
-    threats.push({{
-      key:      _shownKey('esc_palenque', turn),
-      severity: 0,
-      sender:   '⛓ BENKOS — VOZ DE LOS CAUTIVOS',
-      title:    'Palenque en formación',
-      subject:  '🔥 CRISIS — Fuga masiva y palenque',
-      body:     'Gobernador:\\n\\nNos han robado todo — nuestra libertad, nuestra tierra, nuestra familia. La palabra "amo" nos envenena. Hemos enviado mensajeros a los cimarrones del monte.\\n\\nSi no cesa el trabajo forzado sin compensación, formaremos palenque esta luna. Los que huyan no volverán.',
-      seal:     '— Marcado con sangre, no con tinta',
-      portrait: 'esc',
-      color:    '#c0392b',
-    }});
-  }}
   // Sort by severity ascending (0 = most critical) so the worst comes first
   threats.sort((a, b) => a.severity - b.severity);
   return threats;
@@ -3932,7 +3913,7 @@ function _buildFactionThreats(turn, hackAp, indAp, comAp, trabCalma, escCalma) {
 function _enqueueThreat(t)  {{ /* no-op */ }}
 function _showNextThreat()  {{ /* no-op */ }}
 function dismissThreat()    {{ /* no-op */ }}
-function checkFactionThreats(turn, hackAp, indAp, comAp, trabCalma, escCalma) {{ /* no-op */ }}
+function checkFactionThreats(turn, hackAp, indAp, comAp, trabCalma) {{ /* no-op */ }}
 
 // ── Phase B.3: Player (Jugador) Panel ─────────────────────────────────────────
 // State
