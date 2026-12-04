@@ -77,7 +77,7 @@
    "log.tariff_revenue.chars": 70,
    "log.town.abs": 1534899.875,
    "log.town.leaves": 4720,
-   "log.town.chars": 45880,
+   "log.town.chars": 45920,
    "log.trades.abs": 61064.53,
    "log.trades.leaves": 12162,
    "log.trades.chars": 127436,
@@ -163,7 +163,7 @@
    "log.tariff_revenue.chars": 80,
    "log.town.abs": 1454481.411,
    "log.town.leaves": 4720,
-   "log.town.chars": 45880,
+   "log.town.chars": 45920,
    "log.trades.abs": 61260.68,
    "log.trades.leaves": 12276,
    "log.trades.chars": 128225,
@@ -251,7 +251,7 @@
    "log.tariff_revenue.chars": 35,
    "log.town.abs": 1083816.009,
    "log.town.leaves": 3540,
-   "log.town.chars": 34410,
+   "log.town.chars": 34440,
    "log.trades.abs": 43818.45,
    "log.trades.leaves": 9192,
    "log.trades.chars": 96065,
@@ -270,6 +270,7 @@
   "Money no longer made or lost by rounding: a donation's two halves, and households' draws (Bruno's bridge, 2026-12-03). Largest unexplained move is now 0.",
   "The Governor's chest is measured in turns of his own spending, the residencia's yardstick (UNITS_AND_TIME row 2). Austerity 36 -> 12 of 48 turns; chest about half.",
   "The rounding fix and the Governor's chest together (branches small-defects and governor-chest merged).",
-  "One sailing table (UNITS_AND_TIME row 4): Havana is 2 turns one way for merchant houses, as for the player and as sourced; it was 4. Over four seeds and 60 turns: contentment unchanged (0.625 -> 0.619), exports +20%, Havana legs 2.5 times as many."
+  "One sailing table (UNITS_AND_TIME row 4): Havana is 2 turns one way for merchant houses, as for the player and as sourced; it was 4. Over four seeds and 60 turns: contentment unchanged (0.625 -> 0.619), exports +20%, Havana legs 2.5 times as many.",
+  "Log key town.monthly_rent renamed rent_per_turn (UNITS_AND_TIME row 6): one character longer per turn, no figure moved."
  ]
 }

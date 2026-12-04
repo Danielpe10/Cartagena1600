@@ -610,6 +610,9 @@ WORLD_KNOWLEDGE = """
 CARTAGENA DE INDIAS, c. 1600 -- HOW THIS WORLD WORKS
 ================================================================================
 Walled Spanish port on the Caribbean. Money is the peso de ocho (PoE).
+A turn is one week of trade and one season of the calendar. Wages, costs, sales
+and voyages are a week's worth each turn. Ages, terms of office and interest
+go by the calendar: four turns make a year.
 
 --- THE ECONOMY ---
 Chains run raw -> processed -> finished: cotton -> cloth -> clothing;

@@ -1,6 +1,6 @@
 # Units and time: what a worker, a unit and a turn stand for
 
-**Status:** ruled by Daniel on 2026-12-03 (E11 men, E12 grain, E13 two clocks). Of the nine fixes in the last table, the Governor's chest (row 2) and the voyage tables (row 4) are built; the other seven are not · **Owner:** Daniel · **Evidence:** `docs/reviews/2026-12-03_c16-definitions_time-inventory.md` (every clock in the code), `docs/reviews/2026-12-03_c16-bridge_a-year-measured.md` (a year of the city, measured), `docs/reviews/2026-12-03_sources_benchmarks-read.md` (figures read in the documents, with page and quote).
+**Status:** ruled by Daniel on 2026-12-03 (E11 men, E12 grain, E13 two clocks). Of the nine fixes in the last table, rows 2, 3, 4 and 6 are built; rows 1, 5, 7, 8 and 9 are not · **Owner:** Daniel · **Evidence:** `docs/reviews/2026-12-03_c16-definitions_time-inventory.md` (every clock in the code), `docs/reviews/2026-12-03_c16-bridge_a-year-measured.md` (a year of the city, measured), `docs/reviews/2026-12-03_sources_benchmarks-read.md` (figures read in the documents, with page and quote).
 
 ## The finding in one paragraph
 
@@ -48,10 +48,10 @@ These are the places where the two clocks touch, or where the code contradicts i
 |---|---|---|---|
 | 1 | Debt against income | Interest is a season's on the principal, paid from a week's income | Is a loan 13 times heavier than meant? No loan was made in 44 turns of `cartagena_1600` |
 | 2 | The Governor's chest | **Built 2026-12-03 (branch `governor-chest`).** He now measures the chest in turns of his own spending, the residencia's yardstick: austerity under 0.5, double spending above 3. Austerity fell from 36 to 12-17 of 48 turns, the chest to about half, and he is never in austerity with a chest counted idle. Left: in the `default` scenario he still ends idle, because his spending caps stop him spending more | Raise the caps, or leave |
-| 3 | Agents' cash words | "Emergency" under 6 turns of costs, "comfortable" at 40, beside "a year is 4 turns" | Say turns only, or restate |
+| 3 | Agents' cash words | **Built 2026-12-04 (branch `clocks-words`).** The warnings count turns of costs, which are weeks of costs under the two clocks, so they stand. The briefing's world rules now state the two clocks in three lines, so "a year is 4 turns" no longer contradicts them | Done |
 | 4 | Voyage tables | **Built 2026-12-04 (branch `clocks-voyages`).** One table, `config.SAILING_TURNS`, one way in turns: merchants' routes and the player's ports both read it. Havana is 2 for both, as sourced (it was 4 one way for merchants). The player's Portobelo round trip is 4 (was 3). Over four seeds and 60 turns: contentment unchanged, exports up 20%, Havana legs 2.5 times as many. Left: Portobelo, Maracaibo, Veracruz and Lima have no source; ordered imports still take 4 turns from any port (`IMPORT_TRAVEL_TURNS`) | Source the four; decide on imports |
 | 5 | Calendar events | Holy Week about once in six years; the "annual" fleet once in four. Sourced: a fleet two years in three | Schedule by the year |
-| 6 | Words | `weekly_yield`, `monthly_rent`, `monthly_revenue`, "annual" situado paid each turn, "2%/turn ≈ 100%/yr" | Rename to "per turn"; fix the comment |
+| 6 | Words | **Built 2026-12-04 (branch `clocks-words`).** `weekly_yield` and "calibrated for a 1-week turn" are right under the two clocks and stay. `monthly_rent` is `rent_per_turn` (the log key too); `monthly_revenue` went with row 2; the situado comment says a turn's share; the interest comment says 8.2% a year. No figure moved | Done |
 | 7 | Sales tax | The Governor averages 6 to 7%; the town was charged 2% | A balance choice, noted |
 | 8 | Rent | Computed, shown, never charged | Charge it or drop it |
 | 9 | Town and families | The town grows by a rule; the 39 families have births and deaths | One demography or two, stated |

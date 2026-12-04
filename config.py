@@ -803,7 +803,7 @@ SLUM_WORKER_PENALTY:       float = 0.10  # fraction of labour pool lost at HIGH 
 
 # Rent model
 RENT_BASE:             float = 0.08   # PoE per person per turn at normal pressure
-RENT_PRESSURE_EXPONENT: float = 1.5   # monthly_rent = RENT_BASE × pressure^1.5
+RENT_PRESSURE_EXPONENT: float = 1.5   # rent_per_turn = RENT_BASE × pressure^1.5
 VIVIENDA_COST_PER_UNIT: int   = 15    # PoE per housing unit (one resident)
 
 # ---------------------------------------------------------------------------
@@ -1059,7 +1059,8 @@ STRATA_HIGH_SHARE:          float = 0.10   # merchants, officials, large landown
 # wage-lag which is historically realistic (earn Friday, spend Saturday).
 
 # Crown endowment (situado) added every turn regardless of wages — models
-# Spain's annual silver remittance to colonial garrisons & Crown provisions.
+# Spain's silver remittance to colonial garrisons & Crown provisions. Paid every turn: a turn's
+# share, a week's worth of flow under the two clocks (E13), not a yearly sum.
 # Raised from 15/10/5 on 2026-12-01. Tested on cartagena_1600, 3 seeds × 100
 # turns: share of household wants met 0.47 → 0.57, workers 336 → 486,
 # bankruptcies 3.7 → 2.7. Wage rises were tested and rejected (findings,
@@ -1240,7 +1241,7 @@ MERCHANT_STARTING_SHIPS_2: int = 1    # remaining merchants → 1 ship (standard
 # and demanded repayment too fast (15%/turn), consuming all recovery capital.
 CREDIT_ENABLED:             bool  = True
 CREDIT_LOAN_AMOUNT:         float = 275.0    # was 150.0 — covers 8-10 turns of losses
-CREDIT_INTEREST_RATE:       float = 0.02     # was 0.05 — 2%/turn ≈ 100%/yr, survivable
+CREDIT_INTEREST_RATE:       float = 0.02     # was 0.05. Interest follows the calendar (E13): 2% a turn is 8.2% a year at 4 turns. The legal censo rate was 7.14% until 1608
 CREDIT_REPAY_RATE:          float = 0.08     # was 0.15 — slower repayment keeps capital with borrower
 CREDIT_GOLD_TRIGGER:        float = 0.0      # was -50.0 — fire before the agent is deep in crisis
 CREDIT_MIN_LENDER_GOLD:     float = 500.0    # unchanged — merchant houses remain the lender pool

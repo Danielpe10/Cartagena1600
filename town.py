@@ -194,11 +194,11 @@ class Town:
         return self.population / max(1, self.housing_capacity)
 
     @property
-    def monthly_rent(self) -> float:
+    def rent_per_turn(self) -> float:
         """
         Average rent per resident per turn.
 
-        monthly_rent = RENT_BASE × rent_pressure^1.5
+        rent_per_turn = RENT_BASE × rent_pressure^1.5   (a turn of market is a week: E13)
         Rises super-linearly when housing is scarce.
         """
         return config.RENT_BASE * (self.rent_pressure ** config.RENT_PRESSURE_EXPONENT)
@@ -1094,7 +1094,7 @@ class Town:
             # ── F2.2: slum / rent data ────────────────────────────────────
             "slum_index":         round(self.slum_index, 3),
             "rent_pressure":      round(self.rent_pressure, 3),
-            "monthly_rent":       round(self.monthly_rent, 3),
+            "rent_per_turn":      round(self.rent_per_turn, 3),
             # ── F2.3: disease state ───────────────────────────────────────
             "disease_outbreak_turns": self.disease_outbreak_turns,
             "disease_penalty":        round(self.disease_penalty, 3),
