@@ -205,6 +205,49 @@ def test_rebuild_and_repair_gates(monkeypatch):
         aa.PERSISTENT_HOUSES = set()
 
 
+@pytest.mark.parametrize("text,want", [
+    ("REBUILD mill stone",            {"verb": "REBUILD", "where": "mill", "material": "stone"}),
+    ("rebuild taller piedra",         {"verb": "REBUILD", "where": "workshop", "material": "stone"}),
+    ("REBUILD taller cal y canto",    {"verb": "REBUILD", "where": "workshop", "material": "stone"}),
+    ("Rebuild  Almacén   madera",     {"verb": "REBUILD", "where": "bodega", "material": "timber"}),
+    ("**REBUILD finca paja**",        {"verb": "REBUILD", "where": "farm", "material": "thatch"}),
+    ("REPAIR mill",                   {"verb": "REPAIR", "where": "mill"}),
+    ("repair molino",                 {"verb": "REPAIR", "where": "mill"}),
+])
+def test_works_orders_parse_in_their_exact_form(text, want):
+    assert aa.parse_action(text) == want
+
+
+@pytest.mark.parametrize("text", [
+    "REBUILD farm mill stone",        # a second building
+    "REBUILD mill stone thatch",      # a second material
+    "REBUILD mill stone please",      # a leftover word
+    "REBUILD the mill stone",         # a leftover word before
+    "REBUILD stone mill",             # material before building
+    "REBUILD mill",                   # no material
+    "REBUILD mill granite",           # no such material
+    "REBUILD cal y canto",            # no building
+    "REPAIR mill stone",              # REPAIR takes no material
+    "REPAIR mill extra words",        # leftover words
+    "REPAIR farm mill",               # a second building
+    "REPAIR",                         # nothing
+])
+def test_works_orders_refuse_extra_or_conflicting_words(text):
+    assert aa.parse_action(text) is None
+
+
+def test_works_json_orders_take_exact_fields():
+    ok = lambda o: aa.order_from_json(o)[0]
+    assert ok({"verb": "REBUILD", "where": "Taller", "material": "cal y canto"}) == \
+        {"verb": "REBUILD", "where": "workshop", "material": "stone"}
+    assert ok({"verb": "repair", "where": "molino"}) == {"verb": "REPAIR", "where": "mill"}
+    order, err = aa.order_from_json({"verb": "REPAIR", "where": "mill", "material": "granite"})
+    assert order is None and "material" in err                      # REPAIR names no material
+    assert ok({"verb": "REPAIR", "where": "mill", "material": "stone"}) is None
+    assert ok({"verb": "REBUILD", "where": "mill stone", "material": "stone"}) is None
+    assert ok({"verb": "REBUILD", "where": "mill", "material": "stone thatch"}) is None
+
+
 def test_rule_houses_repair_first_and_pick_material_by_cash(monkeypatch):
     e = _engine(monkeypatch=monkeypatch)
     for _ in range(3):

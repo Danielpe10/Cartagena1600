@@ -208,6 +208,15 @@ def _decide(sim: Any, name: str, turn: int, text: str, order: Optional[dict],
 # Parsing
 # ---------------------------------------------------------------------------
 
+def _works_words(rest: str) -> List[str]:
+    """The words of a REBUILD / REPAIR order, lowercased; a name of several words
+    (cal y canto) counts as one word."""
+    s = " {} ".format(" ".join(rest.lower().split()))
+    for name in sorted((w for w in list(_BUILDING_WORDS) + list(_MATERIAL_WORDS) if " " in w), key=len, reverse=True):
+        s = s.replace(" {} ".format(name), " {} ".format(name.replace(" ", "_")))
+    return [w.replace("_", " ") for w in s.split()]
+
+
 def parse_action(text: str, good_aliases: Optional[Dict[str, str]] = None) -> Optional[dict]:
     """Turn 'PRICE rum -10%' into {'verb': 'PRICE', 'good': 'rum', 'pct': -10}.
     Returns None when the text is not a valid action."""
@@ -251,14 +260,15 @@ def parse_action(text: str, good_aliases: Optional[Dict[str, str]] = None) -> Op
     if verb == "STAND":
         return {"verb": "STAND"}
     if verb in WORKS_VERBS:
-        # REBUILD mill stone  |  REPAIR taller
-        where = next((kind for word, kind in _BUILDING_WORDS.items() if re.search(r"\b%s\b" % word, rest, flags=re.I)), None)
-        if not where:
-            return None
+        # Exactly: REPAIR <building>  |  REBUILD <building> <material>  (REBUILD mill stone, REPAIR taller,
+        # REBUILD taller cal y canto). A leftover word, a second building or material: not an order.
+        words = _works_words(rest)
         if verb == "REPAIR":
-            return {"verb": "REPAIR", "where": where}
-        mat = next((m for word, m in _MATERIAL_WORDS.items() if re.search(r"\b%s\b" % word, rest, flags=re.I)), None)
-        return {"verb": "REBUILD", "where": where, "material": mat} if mat else None
+            return {"verb": "REPAIR", "where": _BUILDING_WORDS[words[0]]} \
+                if len(words) == 1 and words[0] in _BUILDING_WORDS else None
+        if len(words) != 2 or words[0] not in _BUILDING_WORDS or words[1] not in _MATERIAL_WORDS:
+            return None
+        return {"verb": "REBUILD", "where": _BUILDING_WORDS[words[0]], "material": _MATERIAL_WORDS[words[1]]}
     if verb == "SMUGGLE":
         qm = re.search(r"(\d+(?:\.\d+)?)\s*$", rest)
         good = _resolve_good(rest[:qm.start()].strip(), good_aliases or {}) if qm else None
@@ -1200,8 +1210,10 @@ def order_from_json(o: Any, good_aliases: Optional[Dict[str, str]] = None) -> Tu
         err = need(good, "good") or need(num("n") is not None and num("n") >= 1, "n")
         return (None, err) if err else ({"verb": "SMUGGLE", "good": good, "n": int(num("n"))}, "")
     if verb in WORKS_VERBS:
-        where = _BUILDING_WORDS.get(str(o.get("where") or "").lower().strip())
-        mat = _MATERIAL_WORDS.get(str(o.get("material") or "").lower().strip())
+        where = _BUILDING_WORDS.get(" ".join(str(o.get("where") or "").lower().split()))
+        mat = _MATERIAL_WORDS.get(" ".join(str(o.get("material") or "").lower().split()))
+        if verb == "REPAIR" and str(o.get("material") or "").strip():
+            return None, "REPAIR no lleva material: repara en el que ya tiene (para cambiarlo, REBUILD)"
         err = need(where, "where") or (need(mat, "material") if verb == "REBUILD" else None)
         if err:
             return None, err
