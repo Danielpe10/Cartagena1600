@@ -699,7 +699,33 @@ def test_stone_is_razed_at_least_as_often_as_thatch():
     assert rate["stone"] >= rate["thatch"] and rate["stone"] >= rate["timber"], rate
     razed = sum(r for r, _ in seen.values())
     stock = sum(n for _, n in seen.values())
-    assert seen["stone"][0] / razed > 1.5 * seen["stone"][1] / stock, seen
+    assert seen["stone"][0] / razed > 1.3 * seen["stone"][1] / stock, seen
+
+
+def test_about_two_thirds_of_the_razed_are_stone_and_farms_and_producers_keep_their_material(monkeypatch):
+    """Daniel, 2026-12-04 (E24; QA finding 7a): the houses' own town buildings round the Plaza
+    start mostly stone and tile, so about two thirds of the razed are stone (the governor's count
+    of 1586). Farms and the spared producers of building materials keep their materials."""
+    monkeypatch.setattr(config, "START_1586_THIRDS", True)
+    for scenario in ("cartagena_1600", "default"):
+        razed = stone = 0
+        for seed in range(1, 13):
+            e = SimEngine(seed=seed, verbose=False, scenario=scenario)
+            monkeypatch.setattr(config, "START_1586_THIRDS", False)
+            plain = SimEngine(seed=seed, verbose=False, scenario=scenario)
+            monkeypatch.setattr(config, "START_1586_THIRDS", True)
+            mine = [b for a in e.agents for b in getattr(a, "buildings", [])]
+            was = [b for a in plain.agents for b in getattr(a, "buildings", [])]
+            assert len(mine) == len(was)
+            for b, b0 in zip(mine, was):
+                if obras.spared_1586(b):
+                    assert obras.material_of(b) == obras.material_of(b0)          # the producers keep theirs
+                elif obras.kind_of(b) == "farm":
+                    assert obras.material_of(b) != "stone"                        # farms stay thatch and timber
+                if obras.condition_of(b) == "razed":
+                    razed += 1
+                    stone += obras.material_of(b) == "stone"
+        assert 0.55 <= stone / razed <= 0.80, (scenario, stone, razed)
 
 
 def test_the_start_is_off_by_default_and_moves_nothing():

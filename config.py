@@ -1127,19 +1127,20 @@ START_1586_SPARED_CHAINS: tuple = ("timber", "masonry", "stone", "tile")
 # Weight of being drawn razed, by material. History (Daniel): the Governor counted
 # 248 houses burned or pulled down in 1586, two thirds of them of stone and tile:
 # Drake's men pulled down the good houses to press the ransom, so stone is not
-# spared. Stone weighs 4, thatch and timber 1. Measured over 40 seeds of each
-# roster: a stone building is razed about 7 times in 10 (0.69 cartagena_1600,
-# 0.75 default), a thatch or timber one about 3 in 10 (0.27-0.30). Stone is only
-# 11-12% of the drawn buildings (START_1586_MATERIAL_ODDS), so it is 22-27% of the
-# razed, about twice its share of the stock: the history's two thirds cannot be
-# reached with this stock, and the weight razes most of the stone there is.
+# spared. Stone weighs 4, thatch and timber 1.
 START_1586_RAZE_WEIGHT: dict = {"thatch": 1.0, "timber": 1.0, "stone": 4.0}
-# Material at the start, by building kind: mostly thatch and timber, some stone.
+# Material at the start, by building kind. Daniel, 2026-12-04 (E24): the houses' own
+# town buildings round the Plaza (mills, workshops, bodegas) start mostly stone and tile;
+# farms keep thatch and timber; the spared producers are not drawn and keep theirs.
+# Measured over seeds 1-40 of each roster: stone is 42% / 43% of the drawn buildings
+# and 64% / 71% of the razed (cartagena_1600 / default), about the history's two
+# thirds; a stone building is razed about half the time (0.51 / 0.55). Before (mill
+# 0.1, workshop 0.2, bodega 0.6 stone) stone was 11-12% of the drawn and 22-27% of the razed.
 START_1586_MATERIAL_ODDS: dict = {
-    "farm":     {"thatch": 0.7, "timber": 0.3, "stone": 0.0},
-    "mill":     {"thatch": 0.3, "timber": 0.6, "stone": 0.1},
-    "workshop": {"thatch": 0.2, "timber": 0.6, "stone": 0.2},
-    "bodega":   {"thatch": 0.0, "timber": 0.4, "stone": 0.6},
+    "farm":     {"thatch": 0.7,  "timber": 0.3, "stone": 0.0},
+    "mill":     {"thatch": 0.05, "timber": 0.3, "stone": 0.65},
+    "workshop": {"thatch": 0.0,  "timber": 0.4, "stone": 0.6},
+    "bodega":   {"thatch": 0.0,  "timber": 0.2, "stone": 0.8},
 }
 
 # Per-turn maintenance overhead (in addition to worker upkeep).
