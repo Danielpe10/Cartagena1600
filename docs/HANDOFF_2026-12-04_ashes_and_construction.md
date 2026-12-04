@@ -46,7 +46,7 @@ From the works slice (`docs/ECON_REVIEW_FINDINGS_2026-12-01.md`, last two entrie
 - Three old money bugs: reserve purchases pay `CAMPO` even for treasury-bought stock; player building losses counted twice; `Casa.remove_building` refunds from nowhere.
 - The brick recipe says 3 clay in one place and 4 in another; casas grandes need 40 brick and the depot holds 36.
 
-**Independent code review of `construction-goods` and `construction-works`: not done** (the reviewer stalled). Run it before opening those pull requests. Brief: reviewer reports, never fixes; checklist: money only through `ledger.py`, numbers in config, seeded randomness, a test per new gate, saves carry new state, `turn_log` additive only, works that can never finish, buildings in service before their work is done, double charging, roster change side effects, verbs consistent with `agent_actions.VERBS`; verdict MERGE / MERGE WITH FIXES / DO NOT MERGE.
+**Independent code review of `construction-goods` and `construction-works`: done 2026-12-04**, by three reviewer agents. Both branches: **MERGE WITH FIXES**. The fix list (G1-G5, W1-W6) and the full reports: `docs/reviews/2026-12-04/README.md`. Fix those on each branch (tests and ontology green, golden updated with a reason) before opening their pull requests. W3 (a stall limit for works) also answers the "Calera fails" finding above while the contracts slice is built.
 
 ## The next build: `construction-contracts` (Daniel: "go")
 
@@ -62,8 +62,8 @@ In order, a commit after each, tests and ontology green, golden updated with a r
 
 ## Pull requests (open on GitHub; the test check runs on each)
 
-- `art-ashes` → `main`: ready.
-- `construction-goods` → `main` and `construction-works` → `construction-goods`: after the review.
+- `art-ashes` → `main`: **open** (Daniel opened it 2026-12-04).
+- `construction-goods` → `main` and `construction-works` → `construction-goods`: reviewed; open after the fixes in `docs/reviews/2026-12-04/README.md`.
 
 ## Studio files that live only on the laptop
 
