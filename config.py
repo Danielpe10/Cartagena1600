@@ -1420,7 +1420,7 @@ SCENARIO_CONFIGS["ciudad"] = {
     "population":       4_500,
     "housing_capacity": 5_000,
     "treasury_seed":    5_000.0,
-    "n_agents":         49,
+    "n_agents":         DEFAULT_COMPANIES,         # whole default roster (57)
     "n_merchants":      8,
     "roster":           "default",
     "turns_hint":       150,

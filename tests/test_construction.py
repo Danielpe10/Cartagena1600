@@ -25,3 +25,13 @@ def test_houses_never_buy_the_depots_stock_from_the_reserve():
     assert from_reserve == []
     assert from_cantera > 0, "the Calera bought no piedra from the Cantera"
     assert worst <= 0.05
+
+
+def test_ciudad_spawns_the_whole_default_roster():
+    """Ciudad takes the default roster; it must reach the quarry, lime kiln and
+    tile works (and the sawmill and brick kiln) at the tail of it."""
+    e = SimEngine(seed=1700, scenario="ciudad", verbose=False)
+    names = {a.name for a in e.agents}
+    for house in ("Cantera de Tierrabomba", "Calera de la Bahía", "Tejar de Turbaco",
+                  "Aserradero del Río", "Horno de Ladrillo"):
+        assert house in names, f"{house} missing from the ciudad scenario"
