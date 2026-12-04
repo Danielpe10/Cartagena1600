@@ -141,3 +141,42 @@ def test_the_stage_sprite_route(monkeypatch):
     assert c.get("/api/spectate/sprite/no_such_sprite/en_obra.png").status_code == 404
     assert c.get("/api/spectate/sprite/casa_alta/en_pie.png").status_code == 404
     assert c.get("/api/spectate/sprite/casa_alta/..%2Fx.png").status_code == 404
+
+
+def test_field_works_without_their_art_get_a_stand_in(city, sim):
+    _, v = _view(city, sim)
+    published = V.published()
+    for sid, si in V.STAND_IN.items():
+        if sid in published:
+            continue                                            # this copy has the real art: drawn as itself
+        stood = [p for p in v["placements"] if p.get("stand_in") == sid]
+        assert stood, sid
+        assert all(p["sprite"] in published for p in stood)
+    if "trinchera_pipas" not in published:
+        trench = [p for p in v["placements"] if p.get("stand_in") == "trinchera_pipas"]
+        assert len(trench) == 7 * 4                             # seven pieces of four tiles, a cask on each
+        assert v["ditch"] and len(v["ditch"]) == len(trench)
+    m, world, pl = city
+    g = V.Driver(sim).tiles(m.grid, m.plan, world, m.snapshot()["walls"], v)
+    c, r, w, d = v["ditch"][0]
+    assert g[r][c] in (L.CODES["ROAD"], L.CODES["WATER"])
+    # the trench is gone once the layer says so (until 1595)
+    _, late = _view(city, sim, turn=4 * (1595 - 1586) + 1)
+    assert late["year"] == 1595 and not late["ditch"]
+    assert not any(p.get("stand_in") == "trinchera_pipas" for p in late["placements"])
+
+
+def test_a_stretch_under_works_is_a_building_site_on_the_line(city, sim):
+    for s in sim.muralla.stretches:
+        if s["n"] == 5:
+            s["state"] = "administracion"
+    _, v = _view(city, sim)
+    site = [p for p in v["placements"] if p.get("works") == 5]
+    assert sum(1 for p in site if p["sprite"] == "cerca") >= 3
+    assert sum(1 for p in site if p["sprite"] == "piedras_obra") == 2
+    walls = city[0].snapshot()["walls"]
+    n = config.MURALLA_STRETCHES
+    for p in site:
+        if p["sprite"] == "cerca":
+            assert V.stretch_at(V.arc_of(walls[v["city_wall"]], (p["c"] + 0.5, p["r"] + 0.5)), n) in (4, 5, 6)
+    assert v["wall_runs"][v["city_wall"]] == []                 # under works is not built: no wall drawn yet

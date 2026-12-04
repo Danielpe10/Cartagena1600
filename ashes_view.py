@@ -20,6 +20,14 @@ with the 1586 start (config.START_1586_THIRDS) the view takes three things from 
                (the layer's 'gone_as'), and wall art on it (bastions, gatehouses) shows at cimientos while it is
                under works.  Getsemani's wall keeps the layer's years (the simulation builds the city's only).
 
+Field works without their own art yet (STAND_IN): the layer's cask trench, El Boqueron blown up, the burnt galleys
+and the rubble are ruinas-2 art, approved but not published in every copy.  Until a copy publishes them the view
+draws a stand-in from published art (casks filling the trench's ground over a dug-earth ditch; stone for rubble;
+a ruined tower; a scorched hull).  Once the sprite is published it is drawn instead, with no change here.
+
+A stretch of wall under works is a building site on the line: stakes along it and stone at its ends
+(WORKS_STAKE_EVERY, the published 'cerca' and 'piedras_obra').
+
 What a house stands for: the simulation's town has some sixty buildings that burned, the map 460 houses; each
 building drives about eight.  The tie is fixed for a run (one Driver per simulation), so the same houses follow
 the same building from turn to turn.  Nothing here changes the simulation, its log or its golden run.
@@ -33,6 +41,73 @@ from typing import Any, Dict, List, Optional, Tuple
 import ashes_layer
 import config
 import obras
+
+# Unpublished field-work art -> what stands in for it.  "fill": that sprite on every tile of the work's ground;
+# "ditch": the ground under it dug (dirt track tiles, on land only); "sprite"/"stage": one sprite in a stage.
+STAND_IN = {
+    "trinchera_pipas": {"fill": "barriles", "ditch": True},
+    "escombros":       {"fill": "piedras_obra"},
+    "boqueron_ruina":  {"sprite": "torreon", "stage": "en_ruinas"},
+    "galera_quemada":  {"sprite": "patache", "stage": "chamuscada"},
+}
+WORKS_STAKE_EVERY = 3.0          # picture tiles between stakes along a stretch under works
+_published: Optional[Dict[str, dict]] = None
+
+
+def published() -> Dict[str, dict]:
+    """The sprites this copy has (static/buildings.json), read once."""
+    global _published
+    if _published is None:
+        import json, os
+        try:
+            with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "static", "buildings.json"), encoding="utf-8") as f:
+                _published = json.load(f)["sprites"]
+        except (OSError, ValueError, KeyError):
+            _published = {}
+    return _published
+
+
+def point_at(poly, share: float) -> Tuple[float, float]:
+    """The point at a share of the closed polygon's length from its first corner."""
+    cum, total = _cum(poly)
+    d = (share % 1.0) * total
+    for i in range(len(poly)):
+        if d <= cum[i + 1] or i == len(poly) - 1:
+            a, b = poly[i], poly[(i + 1) % len(poly)]
+            L = (cum[i + 1] - cum[i]) or 1e-9
+            u = max(0.0, min(1.0, (d - cum[i]) / L))
+            return a[0] + u * (b[0] - a[0]), a[1] + u * (b[1] - a[1])
+    return tuple(poly[0])
+
+
+def _stood_in(a: dict, sprites: Dict[str, dict]) -> List[dict]:
+    """A layer 'added' item as placements: its own sprite when published, else its stand-in."""
+    gw, gd = a.get("ground", [1, 1])
+    c, r = int(a["c"]), int(a["r"])
+    base = {"added": a.get("name", "")}
+    if a.get("mirror"):
+        base["flip"] = True
+    sid = a["sprite"]
+    si = STAND_IN.get(sid)
+    if sid in sprites or not si:
+        p = dict(base, sprite=sid, c=c, r=r, w=int(gw), d=int(gd))
+        if a.get("stage", "en_pie") != "en_pie":
+            p["stage"] = a["stage"]
+        if a.get("scale"):
+            p["scale"] = a["scale"]
+        return [p]
+    if "fill" in si and si["fill"] in sprites:
+        fw, fd = sprites[si["fill"]]["footprint"]
+        return [dict(base, sprite=si["fill"], c=c + i, r=r + j, w=fw, d=fd, stand_in=sid, ditch=bool(si.get("ditch")))
+                for j in range(0, max(1, int(gd)), fd) for i in range(0, max(1, int(gw)), fw)]
+    if "sprite" in si and si["sprite"] in sprites:
+        fw, fd = sprites[si["sprite"]]["footprint"]
+        p = dict(base, sprite=si["sprite"], c=c, r=r, w=fw, d=fd, stand_in=sid)
+        if si.get("stage"):
+            p["stage"] = si["stage"]
+        return [p]
+    return []
+
 
 RAZED = ("en_ruinas", "solar")
 DAMAGED = ("chamuscada", "descuidada")
@@ -204,16 +279,28 @@ class Driver:
             if it["kind"] == "house":
                 stages[stage] = stages.get(stage, 0) + 1
             out.append(p)
+        sprites = published()
+        ditch: List[List[int]] = []
         for a in res["added"]:
-            gw, gd = a.get("ground", [1, 1])
-            p = {"sprite": a["sprite"], "c": int(a["c"]), "r": int(a["r"]), "w": int(gw), "d": int(gd),
-                 "added": a.get("name", "")}
-            if a.get("stage", "en_pie") != "en_pie":
-                p["stage"] = a["stage"]
-            for key in ("mirror", "scale"):
-                if a.get(key):
-                    p["flip" if key == "mirror" else key] = a[key]
-            out.append(p)
+            for p in _stood_in(a, sprites):
+                if p.pop("ditch", False):
+                    ditch.append([p["c"], p["r"], p["w"], p["d"]])
+                out.append(p)
+        # a stretch under works is a building site on the line: stakes along it, stone at its two ends
+        if city_poly is not None and "cerca" in sprites:
+            total = _cum(city_poly)[1]
+            for sn, st in sorted(wstates.items()):
+                if st != "works":
+                    continue
+                s0, s1 = (sn - 1) / float(n), sn / float(n)
+                steps = max(1, int((s1 - s0) * total / WORKS_STAKE_EVERY))
+                for k in range(steps + 1):
+                    pc, pr = point_at(city_poly, s0 + (s1 - s0) * k / steps)
+                    out.append({"sprite": "cerca", "c": int(pc), "r": int(pr), "w": 1, "d": 1, "works": sn, "walk": True})
+                if "piedras_obra" in sprites:
+                    for sh in (s0, s1):
+                        pc, pr = point_at(city_poly, sh)
+                        out.append({"sprite": "piedras_obra", "c": int(pc) + 1, "r": int(pr) + 1, "w": 2, "d": 1, "works": sn})
 
         # the wall's drawn runs, per polygon, as shares of its line: the city's from the simulation, others by year
         runs: List[List[List[float]]] = []
@@ -226,12 +313,12 @@ class Driver:
                 stood = res["wall"].get(town, "none") not in ("none", "empalizada")
                 runs.append([[0.0, 1.0]] if stood else [])
 
-        ground_key = (year, tuple(tuple(tuple(x) for x in r) for r in runs))
+        ground_key = (year, tuple(tuple(tuple(x) for x in r) for r in runs), tuple(tuple(x) for x in ditch))
         rev = hashlib.sha1(repr((turn if year == start else year, ground_key,
                                  [(p["sprite"], p["c"], p["r"], p.get("stage")) for p in out])).encode()).hexdigest()[:12]
         ground_rev = hashlib.sha1(repr(ground_key).encode()).hexdigest()[:12]
         return {"year": year, "placements": out, "wall_runs": runs, "rev": rev, "ground_rev": ground_rev,
-                "city_wall": ci, "stretches": n, "houses": stages,
+                "city_wall": ci, "stretches": n, "houses": stages, "ditch": ditch,
                 "built": sum(1 for st in wstates.values() if st == "built")}
 
     def tiles(self, grid: List[List[int]], plan: dict, world: dict, walls: List[list], view: dict) -> List[List[int]]:
@@ -244,6 +331,12 @@ class Driver:
         layer["wall"] = wall
         w["ashes"] = layer
         g = ashes_layer.ground(grid, plan, w, view["year"])
+        ROAD, WATER = ashes_layer.CODES["ROAD"], ashes_layer.CODES["WATER"]
+        for c0, r0, dw, dd in view.get("ditch") or []:          # the trench's ground dug: dirt, on land only
+            for r in range(r0, min(len(g), r0 + dd)):
+                for c in range(c0, min(len(g[0]), c0 + dw)):
+                    if g[r][c] != WATER:
+                        g[r][c] = ROAD
         ci = view.get("city_wall")
         if ci is None:
             return g
