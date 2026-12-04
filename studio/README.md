@@ -826,3 +826,9 @@ sides still reading as a road, no visible quay edge, one prop five times.
   buildings to their ruins.
 - `ruinas-4` (150 credits): a mule mill (`ruina_tahona`) to replace the water-wheel mill, a burnt trapiche,
   scaffolding (`andamio`) for the "en obra" stage of any house, a materials pile (`materiales_obra`) for works sites.
+
+### 2026-12-04 — `ruinas-4` back (clean; awaits Daniel); handoff
+- Task `f40b1143`, `pack` 4 of 4 PASS: mule mill with its beam (no water wheel), burnt trapiche with three rollers and
+  a cracked copper pan, scaffolding, materials pile (coral stone, lime casks, tiles, timber).
+- The build and review agents for the construction slices stalled without output. Where everything stands and what
+  comes next: `docs/HANDOFF_2026-12-04_ashes_and_construction.md`.
