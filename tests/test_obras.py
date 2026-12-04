@@ -227,10 +227,24 @@ def test_rule_houses_repair_first_and_pick_material_by_cash(monkeypatch):
 
 
 # --------------------------------------------------------------------------- the 1586 start
+def test_the_1586_start_spares_the_producers_outside_the_town(monkeypatch):
+    """Farms and the construction materials' houses are not drawn, so the city has
+    cut_timber, brick, stone, lime and tile to rebuild with."""
+    e = _engine(start=True, monkeypatch=monkeypatch)
+    every = [b for a in e.agents for b in getattr(a, "buildings", [])]
+    spared = [b for b in every if obras.spared_1586(b)]
+    assert any(obras.kind_of(b) == "farm" for b in spared)
+    assert {getattr(b.chain, "name", None) for b in spared if obras.kind_of(b) == "mill"} >= set(config.START_1586_SPARED_CHAINS)
+    assert all(obras.condition_of(b) == "sound" for b in spared)
+    assert any(obras.condition_of(b) == "razed" for b in every)
+
+
 @pytest.mark.parametrize("seed", [1700, 42])
 def test_the_1586_start_by_thirds(seed, monkeypatch):
     e = _engine(seed=seed, start=True, monkeypatch=monkeypatch)
-    blds = [b for a in e.agents for b in getattr(a, "buildings", [])]
+    every = [b for a in e.agents for b in getattr(a, "buildings", [])]
+    assert all(obras.condition_of(b) == "sound" for b in every if obras.spared_1586(b))    # outside the town
+    blds = [b for b in every if not obras.spared_1586(b)]
     n = len(blds)
     for cond in obras.CONDITIONS:
         k = sum(1 for b in blds if obras.condition_of(b) == cond)

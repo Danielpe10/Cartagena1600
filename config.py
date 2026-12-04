@@ -1030,6 +1030,13 @@ RULE_WORKS_MIN_RUNNING_COST: float = 20.0   # running cost assumed when the hous
 # damaged, a third sound. OFF by default so the golden run stays comparable.
 START_1586_THIRDS:     bool  = False
 START_1586_SEED_SALT:  int   = 1586        # its own generator: the main one is not disturbed
+# Only town buildings take the thirds (Daniel, handoff 2026-12-04 step B): the
+# farms, quarries, clay pits and timber camps, and the sawmills, kilns, lime
+# kilns and tile works, stood outside the town and are spared (sound). Without
+# them the city has no cut_timber to rebuild with, since the reserve is the
+# Governor's (G1).
+START_1586_SPARED_KINDS:  tuple = ("farm",)
+START_1586_SPARED_CHAINS: tuple = ("timber", "masonry", "stone", "tile")
 # Weight of being drawn razed, by material (thatch and timber burn).
 START_1586_RAZE_WEIGHT: dict = {"thatch": 3.0, "timber": 2.0, "stone": 0.5}
 # Material at the start, by building kind: mostly thatch and timber, some stone.

@@ -252,13 +252,21 @@ def rebuilt_share(agents: List[Any]) -> float:
 
 
 # --------------------------------------------------------------------------- the 1586 start
+def spared_1586(b: Any) -> bool:
+    """A building outside the town in 1586 (a farm, or one of the construction
+    materials' chains): it is not drawn and stays sound."""
+    return (kind_of(b) in config.START_1586_SPARED_KINDS
+            or getattr(getattr(b, "chain", None), "name", None) in config.START_1586_SPARED_CHAINS)
+
+
 def start_1586(sim: Any) -> Dict[str, int]:
-    """A seeded third of the houses' buildings razed, a third damaged, a third sound
-    (docs/REBUILDING_SYSTEM.md §3). Thatch and timber are likelier to be razed.
+    """A seeded third of the houses' town buildings razed, a third damaged, a third sound
+    (docs/REBUILDING_SYSTEM.md §3); the producers outside the town are spared (spared_1586).
+    Thatch and timber are likelier to be razed.
     Uses its own generator, so the main one is not moved. Returns the counts."""
     rng = random.Random("{}-{}".format(getattr(sim, "seed", None), config.START_1586_SEED_SALT))
     blds = [(a, b) for a in sim.agents for b in (getattr(a, "buildings", None) or [])
-            if not getattr(b, "is_player_owned", False)]
+            if not getattr(b, "is_player_owned", False) and not spared_1586(b)]
     for _a, b in blds:
         odds = config.START_1586_MATERIAL_ODDS.get(kind_of(b))
         if odds:
