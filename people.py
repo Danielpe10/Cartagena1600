@@ -164,7 +164,7 @@ class PeopleBook:
             if house not in alive_houses:
                 continue
             h = self.households[house]
-            for p in h["members"]:
+            for p in list(h["members"]):         # an heir or a baby added this year is not aged or tried this year
                 if not p["alive"] or p["role"] == "married_out":
                     continue
                 p["age"] += 1

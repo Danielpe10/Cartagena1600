@@ -273,6 +273,12 @@ TOWN_DEPOT_GOODS: dict = {
     "teja":        TOWN_TEJA_REGEN,
 }
 TOWN_DEPOT_CAP_MULT:        int   = 3
+# Stage 1.5 of the market: equal bids take turns at being first (market.rotate_ties).
+# For these goods, the building materials a work takes unit by unit, equal bids
+# also share an offer too small for all of them in proportion to what each asks
+# (market.tie_share): with the 1586 start some 25 houses bid the same ceiling for
+# cut_timber, and a player's work, posted last, got nothing and was abandoned.
+MARKET_TIE_SHARE_GOODS: tuple = tuple(TOWN_DEPOT_GOODS)
 TOWN_DEPOT_TREASURY_SHARE:  float = 0.05
 DEMAND_SCALE_POP:           int   = 8_000
 BASE_CLOTHING_DEMAND:       int   = 20    # garments per turn at equilibrium

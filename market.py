@@ -55,7 +55,9 @@ class BuyOrder:
     Player orders (is_persistent=True) survive across turns — they are
     re-registered each turn by PlayerCasa.tick() with _filled reset to 0.
 
-    Matching:  Stage 1.5 sorts bids by max_price DESC (highest buyer wins);
+    Matching:  Stage 1.5 sorts bids by max_price DESC (highest buyer wins); equal bids
+               take turns at being first (rotate_ties), and for building materials
+               share an offer too small for all of them pro rata (tie_share);
                trade executes at the seller's ask_price (not the bid ceiling).
     Visibility: buy_orders is public — players can inspect the full order book
                 to see what agents and other players are bidding.
@@ -101,6 +103,26 @@ _effective_alcabala_ordinaria: float = config.ALCABALA_ORDINARIA
 # config.PRODUCT_ALCABALA static defaults.  Populated each turn by engine
 # via set_alcabala_rates(directives.alcabala_rates).
 _player_alcabala_rates: dict = {}
+
+
+def rotate_ties(bids: list, turn: int) -> list:
+    """Bids sorted highest max_price first. Equal bids used to go by posting order,
+    which is roster order, so the house posted last (a player's building) lost every
+    tie. Now the posting order among them starts at a place that rotates with the turn:
+    deterministic (the turn alone decides), and each bidder is first in its turn."""
+    n = len(bids)
+    if n < 2:
+        return list(bids)
+    k = int(turn or 0) % n
+    return [b for _, b in sorted(((-b.max_price, (i - k) % n), b) for i, b in enumerate(bids))]
+
+
+def tie_share(wanted: float, offer: float, tied_total: float) -> float:
+    """What one of several equal bids gets of an offer: all it wants when the offer
+    covers every equal bid, else its share of the offer in proportion to what it wants."""
+    if tied_total <= offer or tied_total <= 0:
+        return wanted
+    return offer * wanted / tied_total
 
 
 def set_alcabala_rate(rate: float) -> None:
@@ -771,17 +793,14 @@ class Market:
             # Filter to this resource, positive remaining, not from a Merchant
             # (merchants source from Stage 2.5 surplus only).
             from agents.merchant import Merchant as _MerchStage15
-            active_bids = sorted(
-                [
+            active_bids = rotate_ties([
                     bid for bid in self.buy_orders
                     if bid.good == resource
                     and bid.remaining > 0
                     and bid.buyer_id not in {
                         a.id for a in agents if isinstance(a, _MerchStage15)
                     }
-                ],
-                key=lambda b: -b.max_price,   # highest bid first
-            )
+                ], getattr(self, "turn", 0))   # highest bid first; equal bids take turns
             if not active_bids:
                 continue
 
@@ -797,6 +816,7 @@ class Market:
                 remaining_offer = offer.quantity
                 price    = self._clamp_price(resource, offer.ask_price)
                 tax_rate = _alcabala_rate(seller, resource)
+                tie_price, tie_offer, tie_total = None, 0.0, 0.0
 
                 for bid in list(active_bids):
                     if remaining_offer <= 0:
@@ -813,7 +833,18 @@ class Market:
                         active_bids.remove(bid)
                         continue
 
+                    # Building materials (config.MARKET_TIE_SHARE_GOODS): equal bids share an
+                    # offer too small for all of them in proportion to what each asks
+                    # (tie_share). A work takes them unit by unit; a production input is
+                    # worked in whole batches, so there the rotating first bidder fills whole.
+                    if bid.max_price != tie_price and resource in config.MARKET_TIE_SHARE_GOODS:
+                        tie_price, tie_offer = bid.max_price, remaining_offer
+                        tie_total = sum(b.remaining for b in active_bids if b.max_price == tie_price)
                     fill_qty = min(bid.remaining, remaining_offer)
+                    if resource in config.MARKET_TIE_SHARE_GOODS:
+                        fill_qty = min(fill_qty, tie_share(bid.remaining, tie_offer, tie_total))
+                    if fill_qty <= 0:
+                        continue
                     cost     = fill_qty * price
                     tax      = cost * tax_rate
                     total    = cost + tax

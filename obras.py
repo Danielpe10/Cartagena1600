@@ -27,7 +27,9 @@ Each turn (WorksBook.advance, after the market clears):
   3. when the turns are done and the materials are in, the building comes into
      service: sound, in its new material (a new building joins its owner);
   4. a work that makes no progress for WORKS_STALL_TURNS turns, or whose owner
-     is bankrupt, is abandoned (WorksBook._abandon): no money moves.
+     is bankrupt, is abandoned (WorksBook._abandon): no money moves, except that a
+     player's new building is wound up and the money left in its house goes back to
+     the player (SimEngine.player_work_abandoned).
 
 State lives on the engine (sim.obras), so a saved world carries it; nothing here
 is module-level state (worldstate._collect_module_state needs no entry).
@@ -258,6 +260,8 @@ class WorksBook:
                 w["last_progress"] = int(turn)
             elif int(turn) - int(w["last_progress"]) >= int(config.WORKS_STALL_TURNS):
                 self._abandon(w, events, "stalled")
+                if w["kind"] == "new" and getattr(w["_building"], "is_player_owned", False)                         and hasattr(sim, "player_work_abandoned"):
+                    sim.player_work_abandoned(owner, events)    # the player's money comes back
 
     def _abandon(self, w: dict, events: List[dict], why: str) -> None:
         """Strike a work from the book: nothing more is bought or paid for it. Materials

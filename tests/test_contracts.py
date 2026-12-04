@@ -427,3 +427,20 @@ def test_the_wall_over_a_long_run_keeps_money_explained_and_is_deterministic(tmp
     mid = next(i for i, l in enumerate(e.log) if l["muralla"]["in_progress"] > 0) + 1
     _, c = run(save_at=mid)                                                # saved with a stretch under works
     assert c == a
+
+
+# --------------------------------------------------------------------------- market ties (PR #12 note, finding 1)
+def test_equal_bids_take_turns_and_share_a_short_offer():
+    from market import rotate_ties, tie_share
+
+    class B:
+        def __init__(self, n, p):
+            self.buyer_name, self.max_price = n, p
+    a, b, c, hi = B("a", 18.0), B("b", 18.0), B("c", 18.0), B("hi", 20.0)
+    firsts = {rotate_ties([a, b, c, hi], t)[1].buyer_name for t in range(3)}
+    assert all(rotate_ties([a, b, c, hi], t)[0] is hi for t in range(3))   # the highest bid first, always
+    assert firsts == {"a", "b", "c"}                                         # each equal bid first in its turn
+    assert rotate_ties([a, b, c], 4) == rotate_ties([a, b, c], 1)            # the turn alone decides
+    assert tie_share(30.0, 8.0, 130.0) == pytest.approx(8.0 * 30 / 130)      # short offer: pro rata
+    assert tie_share(30.0, 200.0, 130.0) == 30.0                             # enough for all: all it wants
+

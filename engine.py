@@ -862,6 +862,30 @@ class SimEngine:
 
         return pb
 
+    def player_work_abandoned(self, house, events: list) -> float:
+        """A player's new building whose work was abandoned (obras.py) is wound up: the
+        money and goods left in its house go back to the player (house -> player, both
+        inside the city), the building leaves the player's list (and so the player's
+        worth), and the empty house leaves the roster. Returns the money handed back."""
+        p = self.player
+        pb = next((b for b in getattr(p, "buildings", []) if b.agent is house), None) if p is not None else None
+        if pb is None:
+            return 0.0
+        back = max(0.0, float(house.gold))
+        house.gold -= back
+        p.gold += back
+        for g, q in list(house.inventory.items()):
+            if q > 0:
+                p.inventory[g] = p.inventory.get(g, 0.0) + q
+                house.inventory[g] = 0.0
+        p.buildings.remove(pb)
+        if house in self.agents:
+            self.agents.remove(house)
+        events.append({"name": "PLAYER_WORK_WOUND_UP", "kind": "player_work_wound_up", "house": house.name,
+                       "description": "{} recupera {:.0f} pesos de la obra abandonada de {}.".format(
+                           p.name, back, pb.label)})
+        return back
+
     def money_stock(self) -> float:
         """All PoE inside the city: houses, player, treasury, housing fund,
         household pools and pay not yet credited to households."""

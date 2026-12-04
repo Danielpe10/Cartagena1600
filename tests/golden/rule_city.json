@@ -4,26 +4,26 @@
   "turns": 40,
   "figures": {
     "1700": {
-      "money_stock": 79338.45,
-      "houses_gold": 75475.04,
-      "treasury": 1201.36,
-      "household_gold": 2255.11,
+      "money_stock": 80906.45,
+      "houses_gold": 76185.21,
+      "treasury": 1512.36,
+      "household_gold": 2830.89,
       "failed_houses": 0,
-      "workers": 352,
-      "happiness": 0.633,
-      "mean_price": 27.5912,
-      "largest_unexplained_money_move": 0.1
+      "workers": 334,
+      "happiness": 0.634,
+      "mean_price": 27.4207,
+      "largest_unexplained_money_move": 0.01
     },
     "42": {
-      "money_stock": 79935.33,
-      "houses_gold": 75666.79,
-      "treasury": 1200.32,
-      "household_gold": 2539.1,
+      "money_stock": 79885.42,
+      "houses_gold": 75774.68,
+      "treasury": 1305.56,
+      "household_gold": 2427.89,
       "failed_houses": 0,
-      "workers": 328,
-      "happiness": 0.716,
-      "mean_price": 27.414,
-      "largest_unexplained_money_move": 0.02
+      "workers": 315,
+      "happiness": 0.652,
+      "mean_price": 26.7047,
+      "largest_unexplained_money_move": 0.1
     }
   },
   "history": [
@@ -37,6 +37,7 @@
     "A (wear): sound buildings now become damaged by material (WEAR_ODDS_PER_TURN, one draw per sound building a turn from the engine's generator) and rule houses repair them; the extra draws and the repair works (materials and labour) take the run on a different course. Over 40 turns at most 2 of 43 buildings stand damaged at once; unexplained stays <= 0.01.",
     "D (the wall by auction, muralla.py): the Crown cries the first stretch once the treasury holds the ceiling plus MURALLA_TREASURY_FLOOR (turn 39 on seed 1700, turn 38 on seed 42); rule-driven builders bid with a margin drawn from the engine's generator, which moves the rest of the run; on seed 42 the Tejar wins at turn 40 and the treasury pays its 20% advance. Unexplained unchanged (<= 0.01).",
     "Depot rotating start (Daniel): step 0b calls the holders of depot goods from a start that rotates with the turn, so the one budget no longer goes first to the Aserradero every turn; the quarry, lime kiln and tile works sell to the depot in their turn",
-    "Sawmill failure fix: houses buy the countryside's units of the construction goods from the reserve again (paying CAMPO; the depot's units stay the Governor's), and mills and workshops hire nobody with a glut of unsold output or no inputs in hand and shed idle hands when both (Building.staffing_cap)"
+    "Sawmill failure fix: houses buy the countryside's units of the construction goods from the reserve again (paying CAMPO; the depot's units stay the Governor's), and mills and workshops hire nobody with a glut of unsold output or no inputs in hand and shed idle hands when both (Building.staffing_cap)",
+    "Market ties (PR #12 note 1): equal bids take turns at being first (rotate_ties) and, for building materials, share a short offer pro rata, so the house posted last no longer loses every tie; and people.tick no longer ages and tries an heir in the year he takes the house"
   ]
 }
