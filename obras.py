@@ -114,19 +114,33 @@ def rule_material(agent: Any, kind: str, price: Callable[[str], float] = base_pr
 
 
 # --------------------------------------------------------------------------- what a house buys
+def held_for_works(owner: Any, good: str) -> float:
+    """Units of `good` in the owner's store that its works may count and draw."""
+    return max(0.0, float((getattr(owner, "inventory", None) or {}).get(good, 0.0) or 0.0))
+
+
+def short_of(owner: Any) -> Dict[str, float]:
+    """{good: units} the owner's open works still need beyond what it holds for them."""
+    out: Dict[str, float] = {}
+    for w in getattr(owner, "open_works", None) or []:
+        for g, q in w["needs"].items():
+            out[g] = out.get(g, 0.0) + float(q)
+    short = {g: q - held_for_works(owner, g) for g, q in out.items()}
+    return {g: q for g, q in short.items() if q > _EPS}
+
+
 def want(owner: Any, good: str) -> float:
-    """Units of `good` the owner's open works still need beyond what it holds,
-    capped by WORKS_MATERIAL_CASH_SHARE of its cash at base price. Casa.desired_purchase adds this."""
-    works = getattr(owner, "open_works", None)
-    if not works:
+    """Units of `good` the owner's open works still need beyond what it holds.
+    One cap for all of them: WORKS_MATERIAL_CASH_SHARE of the house's cash, shared
+    across the goods it is short of in proportion to their value at base prices
+    (so the works' buy orders together are worth at most that share).
+    Casa.desired_purchase adds this."""
+    short = short_of(owner)
+    if short.get(good, 0.0) <= _EPS:
         return 0.0
-    outstanding = sum(float(w["needs"].get(good, 0.0)) for w in works)
-    if outstanding <= _EPS:
-        return 0.0
-    held = float((getattr(owner, "inventory", None) or {}).get(good, 0.0) or 0.0)
-    need = max(0.0, outstanding - held)
-    cash = max(0.0, float(getattr(owner, "gold", 0.0) or 0.0)) * float(config.WORKS_MATERIAL_CASH_SHARE)
-    return min(need, cash / base_price(good))
+    value = sum(q * base_price(g) for g, q in short.items())
+    cap = max(0.0, float(getattr(owner, "gold", 0.0) or 0.0)) * float(config.WORKS_MATERIAL_CASH_SHARE)
+    return short[good] * min(1.0, cap / value) if value > _EPS else 0.0
 
 
 # --------------------------------------------------------------------------- the book

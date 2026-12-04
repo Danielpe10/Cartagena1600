@@ -205,6 +205,45 @@ def test_rebuild_and_repair_gates(monkeypatch):
         aa.PERSISTENT_HOUSES = set()
 
 
+class _OrderBook:
+    """Stands in for the market: keeps the buy orders a house posts."""
+    _PRICE_CEIL_MULT: dict = {}
+
+    def __init__(self):
+        self.orders = {}
+
+    def post_buy_order(self, buyer_id, buyer_name, good, quantity, max_price, is_persistent=False):
+        self.orders[good] = self.orders.get(good, 0.0) + quantity
+
+
+def _only_works_buy(a):
+    """Every building of the house razed: it buys nothing for production, only for its works."""
+    for b in a.buildings:
+        b.condition = "razed"
+
+
+@pytest.mark.parametrize("gold", [100.0, 255.0, 600.0, 5000.0])
+def test_works_buy_orders_together_stay_under_one_cash_cap(gold, monkeypatch):
+    """W2: the cash share is one cap over every good of the house's open works, not one per good."""
+    e = _engine(monkeypatch=monkeypatch)
+    for _ in range(3):
+        e.run_turn()
+    a, ws = _workshop_house(e)
+    _only_works_buy(a)
+    for g in obras.plan("workshop", "stone")["materials"]:
+        a.inventory[g] = 0.0
+    e.obras.open(a, ws, "rebuild", "stone", e.turn)        # 5 goods, about 1,050 at base prices
+    a.gold = gold
+    book = _OrderBook()
+    a.post_buy_orders(book)
+    value = sum(q * obras.base_price(g) for g, q in book.orders.items())
+    cap = gold * config.WORKS_MATERIAL_CASH_SHARE
+    assert value <= cap + 0.01, (value, cap)
+    need = sum(q * obras.base_price(g) for g, q in obras.plan("workshop", "stone")["materials"].items())
+    assert value == pytest.approx(min(cap, need), rel=1e-6)   # the whole cap is used, shared by value
+    assert set(book.orders) == set(obras.plan("workshop", "stone")["materials"])
+
+
 @pytest.mark.parametrize("text,want", [
     ("REBUILD mill stone",            {"verb": "REBUILD", "where": "mill", "material": "stone"}),
     ("rebuild taller piedra",         {"verb": "REBUILD", "where": "workshop", "material": "stone"}),

@@ -1016,7 +1016,8 @@ REPAIR_TURNS:         int   = 1
 # Output by condition, where production happens (farm, mill, workshop).
 REBUILD_DAMAGED_OUTPUT: float = 0.6
 BUILD_CONDITION_OUTPUT: dict = {"razed": 0.0, "damaged": REBUILD_DAMAGED_OUTPUT, "sound": 1.0}
-# A work buys its outstanding materials each turn with at most this share of the owner's cash.
+# A house's open works, all goods together, bid each turn for materials worth (at base
+# prices) at most this share of its cash; the share is split across the goods by value.
 WORKS_MATERIAL_CASH_SHARE: float = 0.5
 # Rule-driven houses (obras.rule_houses): one open work a house at a time;
 # repair what produces first, then rebuild; stone when cash covers the stone
