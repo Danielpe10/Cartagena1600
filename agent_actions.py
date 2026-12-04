@@ -2950,7 +2950,7 @@ def _works(sim: Any, agent: Any, name: str, buildings: List[Any], act: dict, tur
         cands = [b for b in mine if obras.condition_of(b) == "damaged"]
         if not cands:
             act["_gate"] = "standing"
-            return False, "su {} no está dañado (en ruinas se reconstruye: REBUILD)".format(obras.KIND_ES.get(kind, kind))
+            return False, "su {} no está {} (en ruinas se reconstruye: REBUILD)".format(obras.KIND_ES.get(kind, kind), obras.agree(kind, "dañado"))
     else:
         cands = [b for b in mine if not (obras.condition_of(b) == "sound" and obras.material_of(b) == act["material"])]
         if not cands:
@@ -2979,7 +2979,7 @@ def _works(sim: Any, agent: Any, name: str, buildings: List[Any], act: dict, tur
     act["cost"] = round(total, 1)
     msg = "{} su {} {} en {}: unos {:.0f} pesos a precios de hoy, {} vuelta{} ({:.0f} la primera)".format(
         "repara" if work == "repair" else "manda levantar", obras.KIND_ES.get(kind, kind),
-        {"razed": "en ruinas", "damaged": "dañado", "sound": "en pie"}[obras.condition_of(b)],
+        {"razed": "en ruinas", "damaged": obras.agree(kind, "dañado"), "sound": "en pie"}[obras.condition_of(b)],
         obras.MATERIAL_ES[mat], total, p["turns"], "" if p["turns"] == 1 else "s", first)
     if not _DRY:
         book.open(agent, b, work, mat, turn)

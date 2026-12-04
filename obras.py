@@ -48,6 +48,25 @@ MATERIALS = tuple(config.BUILD_MATERIALS_LIST)
 WORK_KINDS = ("new", "rebuild", "repair", "public")     # public: a stretch of the wall (muralla.py)
 MATERIAL_ES = {"thatch": "paja", "timber": "madera", "stone": "piedra"}
 KIND_ES = {"farm": "hacienda", "mill": "molino", "workshop": "taller", "bodega": "bodega", "muralla": "lienzo de muralla"}
+KIND_FEMININE = {"farm", "bodega"}           # la hacienda, la bodega; el molino, el taller, el lienzo
+
+
+def kind_es(kind: str, article: str = "") -> str:
+    """The building's Spanish name with an article that agrees: article "el" (el/la) or "un" (un/una)."""
+    name = KIND_ES.get(kind, kind)
+    fem = kind in KIND_FEMININE
+    art = {"el": "la" if fem else "el", "El": "La" if fem else "El", "un": "una" if fem else "un"}.get(article, "")
+    return "{} {}".format(art, name) if art else name
+
+
+def agree(kind: str, masculine: str) -> str:
+    """An adjective in -o that agrees with the building: dañado / dañada, nuevo / nueva."""
+    return masculine[:-1] + "a" if kind in KIND_FEMININE and masculine.endswith("o") else masculine
+
+
+def turns_es(n: int) -> str:
+    """1 vuelta, 2 vueltas."""
+    return "{} vuelta{}".format(int(n), "" if int(n) == 1 else "s")
 _EPS = 1e-6
 
 
@@ -216,9 +235,9 @@ class WorksBook:
             building.condition = "sound"
             building.material = material
         self.pending_events.append(_event("work_started", w, (
-            "{} {} {} en {}: {:.0f} pesos en {} vueltas.".format(
-                w["owner"], {"new": "levanta un", "rebuild": "reconstruye su", "repair": "repara su", "public": "levanta para la Corona un"}[work],
-                KIND_ES.get(kind, kind), MATERIAL_ES[material], cost(p), p["turns"]))))
+            "{} {} {} en {}: {:.0f} pesos en {}.".format(
+                w["owner"], {"new": "levanta", "rebuild": "reconstruye su", "repair": "repara su", "public": "levanta para la Corona"}[work],
+                kind_es(kind, "un") if work in ("new", "public") else kind_es(kind), MATERIAL_ES[material], cost(p), turns_es(p["turns"])))))
         return w
 
     # ---------------------------------------------------------------- each turn
@@ -283,10 +302,13 @@ class WorksBook:
         if w in (getattr(owner, "open_works", None) or []):
             owner.open_works.remove(w)
         self.abandoned += 1
-        events.append(_event("work_abandoned", w, "{} abandona {} {} de {}: {} ({:.0f} pesos perdidos).".format(
-            w["owner"], {"new": "el nuevo", "rebuild": "la reconstrucción de su", "repair": "la reparación de su", "public": "el"}[w["kind"]],
-            KIND_ES.get(w["target"], w["target"]), MATERIAL_ES[w["material"]],
-            {"bankrupt": "la casa quebró", "late": "pasó el plazo del remate"}.get(why, "{} vueltas sin avanzar".format(config.WORKS_STALL_TURNS)),
+        t = w["target"]
+        what = {"new": "{} {} {}".format("la" if t in KIND_FEMININE else "el", agree(t, "nuevo"), KIND_ES.get(t, t)),
+                "rebuild": "la reconstrucción de su " + KIND_ES.get(t, t), "repair": "la reparación de su " + KIND_ES.get(t, t),
+                "public": kind_es(t, "el")}[w["kind"]]
+        events.append(_event("work_abandoned", w, "{} abandona {} de {}: {} ({:.0f} pesos perdidos).".format(
+            w["owner"], what, MATERIAL_ES[w["material"]],
+            {"bankrupt": "la casa quebró", "late": "pasó el plazo del remate"}.get(why, "{} sin avanzar".format(turns_es(config.WORKS_STALL_TURNS))),
             w["paid"])) | {"why": why})
 
     def _finish(self, w: dict, events: List[dict]) -> None:
@@ -353,8 +375,8 @@ def wear(sim: Any, turn: int, turn_log: dict) -> int:
                 kind = kind_of(b)
                 events.append({"name": "WORN", "kind": "worn", "house": a.name, "building": kind,
                                "material": material_of(b),
-                               "description": "El {} de {} ({}) se deteriora: pide reparación.".format(
-                                   KIND_ES.get(kind, kind), a.name, MATERIAL_ES.get(material_of(b), material_of(b)))})
+                               "description": "{} de {} ({}) se deteriora: pide reparación.".format(
+                                   kind_es(kind, "El"), a.name, MATERIAL_ES.get(material_of(b), material_of(b)))})
     return n
 
 
@@ -398,7 +420,7 @@ def start_1586(sim: Any) -> Dict[str, int]:
         b.workers = 0
         book.pending_events.append({"name": "RAZED", "kind": "razed", "house": a.name, "building": kind_of(b),
                                     "material": material_of(b),
-                                    "description": "El incendio de 1586 dejó en ruinas el {} de {}.".format(KIND_ES.get(kind_of(b), kind_of(b)), a.name)})
+                                    "description": "El incendio de 1586 dejó en ruinas {} de {}.".format(kind_es(kind_of(b), "el"), a.name)})
     for i in damaged:
         blds[i][1].condition = "damaged"
     return {"razed": len(razed), "damaged": len(damaged), "sound": n - len(razed) - len(damaged)}

@@ -841,3 +841,28 @@ def test_a_damaged_bodega_holds_the_damaged_share_of_its_capacity(monkeypatch):
         assert bod.capacity_free == pytest.approx(0.0)
     bod.owner.gold = 50_000.0
     assert bod.decide_upgrade() == "" and bod.capacity == 1000.0     # full, rich, damaged: repaired, not enlarged
+
+
+def test_the_works_lines_agree_in_gender_and_number(monkeypatch):
+    """Definitions note 11: "el bodega", "un hacienda", "su bodega no está dañado", "1 vueltas"."""
+    assert obras.kind_es("bodega", "el") == "la bodega" and obras.kind_es("mill", "el") == "el molino"
+    assert obras.kind_es("farm", "un") == "una hacienda" and obras.kind_es("workshop", "un") == "un taller"
+    assert obras.agree("bodega", "dañado") == "dañada" and obras.agree("mill", "dañado") == "dañado"
+    assert obras.turns_es(1) == "1 vuelta" and obras.turns_es(4) == "4 vueltas"
+    e = _engine(monkeypatch=monkeypatch)
+    a = next(x for x in e.agents if isinstance(x, Casa) and x.farms and not x.bankrupt)
+    from buildings.farm import Farm
+    new = Farm(chain=a.farms[0].chain, land=2, rng=e.rng)
+    e.obras.open(a, new, "new", "thatch", e.turn)
+    text = e.obras.pending_events[-1]["description"]
+    assert "levanta una hacienda en paja" in text and "en 1 vuelta." in text, text
+    e.obras._abandon(new.work, e.obras.pending_events, "stalled", e.turn)
+    text = e.obras.pending_events[-1]["description"]
+    assert "abandona la nueva hacienda de paja" in text, text
+    bod = e.bodegas[0]
+    bod.condition = "sound"
+    ok, msg = aa.apply(e, bod.owner.name, "REPAIR bodega", e.turn)
+    assert not ok and "su bodega no está dañada" in msg, msg
+    words = " ".join(ev["description"] for L in [e.run_turn()] for ev in L["events"] if ev.get("kind") in ("razed", "worn"))
+    for bad in ("el bodega", "El bodega", "el hacienda", "El hacienda", "un hacienda", "un bodega", " 1 vueltas"):
+        assert bad not in words
