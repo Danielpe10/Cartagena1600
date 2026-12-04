@@ -1026,7 +1026,8 @@ BUILD_NEW_MATERIAL:   str   = "timber"      # a new building when its builder na
 # the labour of building it new in its material, in REPAIR_TURNS.
 REPAIR_SHARE:         float = 0.25
 REPAIR_TURNS:         int   = 1
-# Output by condition, where production happens (farm, mill, workshop).
+# Output by condition, where production happens (farm, mill, workshop), and a
+# bodega's storage capacity (Bodega.capacity_working).
 REBUILD_DAMAGED_OUTPUT: float = 0.6
 BUILD_CONDITION_OUTPUT: dict = {"razed": 0.0, "damaged": REBUILD_DAMAGED_OUTPUT, "sound": 1.0}
 # A house's open works, all goods together, bid each turn for materials worth (at base

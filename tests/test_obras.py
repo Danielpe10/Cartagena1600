@@ -823,3 +823,21 @@ def test_the_page_shows_what_the_engine_charges_and_the_worth_counts_what_was_pa
         assert shown[key]["work"] == pytest.approx(charged) == pytest.approx(new_building_work_cost(stage))
         assert pb.cost_paid == pytest.approx(charged)
         assert e.player.to_dict()["net_worth"] == pytest.approx(e.player.gold + charged)   # not the deed price
+
+
+def test_a_damaged_bodega_holds_the_damaged_share_of_its_capacity(monkeypatch):
+    """Definitions note 4: REBUILDING_SYSTEM.md §4 and the briefing say damaged works at
+    REBUILD_DAMAGED_OUTPUT for every building; a damaged bodega stored at full capacity."""
+    e = _engine(monkeypatch=monkeypatch)
+    a = next(x for x in e.agents if isinstance(x, Casa) and not x.bodegas_owned and not x.bankrupt)
+    for cond, share in (("sound", 1.0), ("damaged", config.REBUILD_DAMAGED_OUTPUT)):
+        bod = e.bodegas[0]
+        bod.tenant_inventory = {}
+        bod.capacity = 1000.0
+        bod.condition = cond
+        a.inventory["grain"] = 5000.0
+        stored = bod.deposit(a.id, a.name, "grain", 5000.0, a.inventory)
+        assert stored == pytest.approx(1000.0 * share), cond
+        assert bod.capacity_free == pytest.approx(0.0)
+    bod.owner.gold = 50_000.0
+    assert bod.decide_upgrade() == "" and bod.capacity == 1000.0     # full, rich, damaged: repaired, not enlarged
