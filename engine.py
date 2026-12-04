@@ -1325,7 +1325,7 @@ class SimEngine:
 
         Loan repayment: each turn a solvent borrower repays
         CREDIT_REPAY_RATE × outstanding_balance, plus CREDIT_INTEREST_RATE
-        interest (charged on the remaining balance).
+        interest (simple: charged on the principal still owed, E18).
 
         Loans are stored on the borrower as _active_loans (list of dicts).
         """

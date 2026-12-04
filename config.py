@@ -1243,7 +1243,7 @@ MERCHANT_STARTING_SHIPS_2: int = 1    # remaining merchants → 1 ship (standard
 # and demanded repayment too fast (15%/turn), consuming all recovery capital.
 CREDIT_ENABLED:             bool  = True
 CREDIT_LOAN_AMOUNT:         float = 275.0    # was 150.0 — covers 8-10 turns of losses
-CREDIT_INTEREST_RATE:       float = 0.02     # was 0.05. Interest follows the calendar (E13): 2% a turn is 8.2% a year at 4 turns. The legal censo rate was 7.14% until 1608
+CREDIT_INTEREST_RATE:       float = 0.02     # was 0.05. Interest follows the calendar (E13): 2% a turn is 8.2% a year at 4 turns. The legal censo rate was 7.14% until 1608. Simple interest, on the principal still owed (E18)
 CREDIT_REPAY_RATE:          float = 0.08     # was 0.15 — slower repayment keeps capital with borrower
 CREDIT_GOLD_TRIGGER:        float = 0.0      # was -50.0 — fire before the agent is deep in crisis
 CREDIT_MIN_LENDER_GOLD:     float = 500.0    # unchanged — merchant houses remain the lender pool

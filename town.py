@@ -709,10 +709,13 @@ class Town:
         and STRATA_BASE_DEMAND (from config) to compute each stratum's own
         expected quota.
 
-        Unmet demand attribution:
-          Each stratum's share of unmet_demand[g] is proportional to its
-          fraction of total demand for that good.  This keeps aggregate
-          fill accounting consistent with market.clear().
+        What a class got against its basket (ruled 2026-12-04, E20):
+          The town bought asked − unmet of each good. That is shared among the
+          classes in proportion to their baskets, so each class's fill of a
+          good is bought ÷ (the baskets of every class that wants it), capped
+          at 1. A good priced out of reach fills nothing. Before, only the
+          shortfall at the counter was counted against the basket, so a good
+          nobody could afford still scored as partly filled.
 
         Rolling average window = config.HAPPINESS_ROLL_TURNS:
             new_score = prev × (1 - w) + raw × w,  where w = 1 / window
@@ -720,33 +723,29 @@ class Town:
         w     = 1.0 / max(1, config.HAPPINESS_ROLL_TURNS)
         scale = self.population / max(1, config.DEMAND_SCALE_POP)
 
+        # Each class's basket (its quota, scaled by population), and every class's basket together.
+        allowed = getattr(self, "allowed_goods", None)
+        baskets: Dict[str, Dict[str, float]] = {}
+        all_baskets: Dict[str, float] = {}
         for stratum, goods in self._STRATA_GOODS.items():
+            stratum_bases = config.STRATA_BASE_DEMAND.get(stratum, {})
+            b = {}
+            for g in goods:
+                if allowed is not None and g not in allowed:
+                    continue
+                b[g] = round(stratum_bases.get(g, self._last_demand.get(g, 0.0)) * scale, 2)
+                all_baskets[g] = all_baskets.get(g, 0.0) + b[g]
+            baskets[stratum] = b
+
+        for stratum, b in baskets.items():
             fill_rates:    List[float]        = []
             s_demand:      Dict[str, float]   = {}
             s_filled:      Dict[str, float]   = {}
 
-            # Per-stratum base quantities from config matrix
-            stratum_bases = config.STRATA_BASE_DEMAND.get(stratum, {})
-
-            for g in goods:
-                if getattr(self, "allowed_goods", None) is not None and g not in self.allowed_goods:
-                    continue
-                # This stratum's expected quota, scaled by current population
-                base_qty  = stratum_bases.get(g, self._last_demand.get(g, 0.0))
-                demanded  = round(base_qty * scale, 2)
-
-                # Attribute unmet demand proportionally by stratum share
-                total_demanded = self._last_demand.get(g, 0.0)
-                if total_demanded > 0 and demanded > 0:
-                    frac     = min(1.0, demanded / total_demanded)
-                    unfilled = unmet_demand.get(g, 0.0) * frac
-                elif demanded > 0:
-                    # Good only in this stratum — absorb all unmet
-                    unfilled = unmet_demand.get(g, 0.0)
-                else:
-                    unfilled = 0.0
-
-                filled = max(0.0, demanded - unfilled)
+            for g, demanded in b.items():
+                bought = max(0.0, self._last_demand.get(g, 0.0) - unmet_demand.get(g, 0.0))
+                share  = min(1.0, bought / all_baskets[g]) if all_baskets[g] > 0 else 1.0
+                filled = demanded * share
                 s_demand[g] = demanded
                 s_filled[g] = round(filled, 2)
 
