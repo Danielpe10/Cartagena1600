@@ -26,6 +26,15 @@ One line per ruling, with its date and the place it was recorded. **The source d
 | E11 | 2026-12-03 | One worker is one waged person. The market is the paid layer of the town, about a seventh of it | Daniel, 2026-12-03, in session; evidence in `UNITS_AND_TIME.md` | Stated; no code change needed |
 | E12 | 2026-12-03 | A unit of grain is a fanega (81 to 90 pounds). The other staples are to be stated against it, with no price moved | Daniel, 2026-12-03, in session; evidence in `UNITS_AND_TIME.md` | Not built: the table of units per good |
 | E13 | 2026-12-03 | Two clocks, declared: a turn shows one week of the market and moves the calendar one season. Flows (wages, yields, sales, spoilage, voyages, the situado, taxes) are a week's worth; the calendar (ages, offices, the residencia, interest, the town's growth) is a season's worth. This settles the turn-length question (E4 against P9) | Daniel, 2026-12-03, in session; evidence in `UNITS_AND_TIME.md` | Stated. Not built: the nine places where the clocks meet, listed in `UNITS_AND_TIME.md`; the Governor's chest is first |
+| E14 | 2026-12-03 | Rebuilding is gameplay (option C): a decision for houses and for the player, not scenery | `REBUILDING_SYSTEM.md` header; `ART_ACT1_ASHES.md` §8.4 | Built for houses (PR #12); the player's part not built (R4) |
+| E15 | 2026-12-03 | The 1586 start by thirds: one razed, one damaged, one standing, for the houses' own buildings and the background houses | `REBUILDING_SYSTEM.md` §3; `ART_ACT1_ASHES.md` §8.2 | Built behind `START_1586_THIRDS` (off); the background houses (view) not built |
+| E16 | 2026-12-04 | The 1586 start spares only the producers of building materials (the farms and mills of the timber, brick, stone and tile chains); every other farm takes the thirds | Daniel, 2026-12-04, in session, answering the definitions note (Ask 1) | Built wider in 90cee1f (every farm spared); narrowing in progress on `construction-contracts` |
+| E17 | 2026-12-03 | Construction goods option B: `piedra`, `cal`, `teja` (cantera, calera, tejar) | `CONSTRUCTION_ECONOMY_REVIEW.md` §8.1 | Built (PR #11) |
+| E18 | 2026-12-03 | Builders under the contractor model: maestro de obras, concierto, remate, por administración, a gremio that gates who may contract, the alarife; the `jornada` market is dropped | `CONSTRUCTION_ECONOMY_REVIEW.md` §5a, §8.2 | Remate and por administración built for the wall on `construction-contracts`; maestro, concierto, gremio, alarife not built |
+| E19 | 2026-12-03 | Every building takes materials and time (new, rebuilt, repaired) | `CONSTRUCTION_ECONOMY_REVIEW.md` §8.3 | Built for the houses' buildings; the Governor's housing is still built at once |
+| E20 | 2026-12-04 | The royal depot spends 5% of the treasury a turn, one budget for all its goods | Daniel, 2026-12-04, in session; `docs/reviews/2026-12-04/README.md` on `art-ashes` | Built (PR #11) |
+| E21 | 2026-12-04 | The depot's budget is shared by a rotating start: each turn a different house has first call | Daniel, 2026-12-04, in session, answering the PR #11 QA note (N1) | In progress on `construction-contracts` |
+| E22 | 2026-12-04 | The 1586 start follows the history: stone houses can be razed (the governor's count: 248 houses burned or pulled down, two thirds stone and tile), most of the razed third in the stone core round the Plaza; no wall at turn 1, Antonelli's timber line from 1595, stone from 1609 | Daniel, 2026-12-04, in session; evidence in `LORE_1586.md` §3 (branch `world-1586`) | In progress: the draw's weights on `construction-contracts`, the map on `world-1586`. Overturns the earlier brief (`ART_ACT1_ASHES.md` §2: thatch burned, stone mostly scorched; the wall trace staked at turn 1) |
 
 ### Agents
 | # | Date | Ruling | Source | Carried out (per the source) |
@@ -80,6 +89,10 @@ Note on A10. This register first listed "A10: one order per decision, tried and 
 | V7 | 2026-12-02 | The wall: bend the plan where a stretch points at the camera; option A, dress the drawn wall in the approved art | `studio/README.md` log, "the wall passes" and "the wall, option A" | Built (see the log for the reviews) |
 | V8 | 2026-12-02 | Music: the four-file rotation is approved; the MP3s are in git | `studio/README.md` log, "music ran too fast" | Built |
 | V9 | 2026-12-02 | The Plaza de Mercaderes is in | `studio/README.md` log, "Plaza de Mercaderes and María Mulata" | Built |
+| V10 | 2026-12-03 | The ruins of 1586 are the field works (the cask trench at La Caleta, El Boquerón, the burnt galleys); the stone wall rises over the century | `ART_ACT1_ASHES.md` §8.1 | Art approved; view not built |
+| V11 | 2026-12-03, 2026-12-04 | Sheets `ruinas-1`, `-2` and `-3` approved; `ruinas-4` awaits approval | `ART_ACT1_ASHES.md` §8.3; handoff 2026-12-04 | Recorded and packed |
+| V12 | 2026-12-04 | The 1586 map is a layer on the current world file (an `ashes` block of data), not a separate map; the town shrinks to the 1586 core, about a quarter of today's houses, Getsemaní open ground, and grows back over the century | Daniel, 2026-12-04, in session; `MAP_1586.md` D1, D2, D13 (branch `world-1586`) | In progress on `world-1586` |
+| V13 | 2026-12-04 | The rest of `MAP_1586.md`'s recommendations: the La Caleta neck as land; El Boquerón blown up; an empty harbour at turn 1; real names only in the title card and history text; the new not-before dates; a well, not a fountain, on the Plaza; the customs house a plain warehouse until about 1620; fix `period_note` and the anchorage; no new art sheet until the layer works with the existing art | Daniel, 2026-12-04, in session (took every recommendation); `MAP_1586.md` D6-D15 | In progress on `world-1586` |
 
 ### The crew and the repository
 | # | Date | Ruling | Source | Carried out |
@@ -116,6 +129,11 @@ Note on A10. This register first listed "A10: one order per decision, tried and 
 | O22 | The style decisions still listed as needed: tile size, palette, outline, language of on-screen text. The view itself was settled later (V2) | `WORKSTREAM_ART.md` §4 |
 | O23 | SJinn's terms for streaming use, and the platform's rules for this content, to be checked before a public stream | `WORKSTREAM_ART.md` §7; `studio/README.md`, "Hard rules"; `SOCIETY_FAITH_INQUISITION.md` §7 |
 | O24 | `crew/ACKNOWLEDGED.md` is proposed, line by line: it counts once Daniel has read it | `crew/ACKNOWLEDGED.md` |
+| O25 | The rebuilding system (R1, R2) and the wall were built into `engine.py`, `agent_actions.py` and `config.py` before the step 2 registry, which `REBUILDING_SYSTEM.md` §10 recommended first; no ruling recorded. Confirm after the fact, or say what moves to the registry later | definitions note 2026-12-04 |
+| O26 | `BRIEFING_TOKEN_BUDGET` 5850 → 6000 (commit 05931e5): a change Daniel was told of, not a ruling. Confirm, or set a bound | definitions note 2026-12-04; PR #12 QA note finding 3 |
+| O27 | Who is paid for works labour: the code pays the construction stratum (middle); `REBUILDING_SYSTEM.md` §5 says the poor; §5a says the construction stratum. Middle, poor, or split between maestro and peones? | definitions note 2026-12-04, Ask 2 |
+| O28 | A work's turns: market weeks or calendar seasons (E13)? A stone house takes 4 turns | definitions note 2026-12-04, Ask 4 |
+| O29 | The chain ids `stone` and `timber` also name materials: rename the chains, or record the two senses | definitions note 2026-12-04, Ask 5 |
 
 ## Still open: two questions that rulings pull on
 
