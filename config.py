@@ -205,7 +205,6 @@ RETAIL_GOODS: frozenset = frozenset({
 # DUAL_GOODS: appear in BOTH markets — households buy these directly
 DUAL_GOODS: frozenset = frozenset({
     'grain', 'flour', 'fresh_fish', 'salted_fish', 'cut_timber', 'fired_brick',
-    'cal', 'teja',
 })
 
 # Wholesale alcabala discount (B2B trades taxed at half the normal consumer rate)
@@ -265,7 +264,7 @@ TOWN_ENDOWMENT_START_TURNS: int   = 2
 # town.endowment, where the Governor's housing draws them. good → backstop regen.
 # The depot holds at most regen × TOWN_ENDOWMENT_CAP_TURNS × TOWN_DEPOT_CAP_MULT
 # units of a good, and spends at most TOWN_DEPOT_TREASURY_SHARE of the treasury
-# on one lot.
+# in one turn (the treasury as it stands when the depot opens, shared by all lots).
 TOWN_DEPOT_GOODS: dict = {
     "cut_timber":  TOWN_CUT_TIMBER_REGEN,
     "fired_brick": TOWN_FIRED_BRICK_REGEN,
@@ -1503,7 +1502,7 @@ SCENARIO_CONFIGS["ciudad"] = {
     "population":       4_500,
     "housing_capacity": 5_000,
     "treasury_seed":    5_000.0,
-    "n_agents":         49,
+    "n_agents":         DEFAULT_COMPANIES,         # whole default roster (57)
     "n_merchants":      8,
     "roster":           "default",
     "turns_hint":       150,

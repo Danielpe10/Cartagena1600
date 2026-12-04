@@ -649,6 +649,11 @@ class Market:
         job is to export surplus production, not drain the town's backstop
         endowment that local mills and weavers depend on.  Merchants access
         the open market exclusively through Stage 2.5 (post-consumer surplus).
+
+        The royal depot's goods (config.TOWN_DEPOT_GOODS) are not sold here:
+        the treasury paid a house for that stock (engine step 0b) and it is
+        kept for the Governor's housing. A house that needs one of them (the
+        Calera's piedra) buys it from its producer in Stage 1.5.
         """
         from agents.merchant import Merchant as _MerchStage1
         if isinstance(agent, _MerchStage1):
@@ -656,6 +661,8 @@ class Market:
         records: List[TradeRecord] = []
 
         for resource in TOWN_SUPPLIES:
+            if resource in config.TOWN_DEPOT_GOODS:
+                continue          # the Governor's depot, not a backstop for houses
             want = agent.desired_purchase(resource)  # type: ignore
             if want <= 0:
                 continue
