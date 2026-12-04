@@ -797,7 +797,11 @@ SLUM_SATISFACTION_PENALTY: float = 0.05  # happiness debuff per threshold exceed
 SLUM_WORKER_PENALTY:       float = 0.10  # fraction of labour pool lost at HIGH threshold
 
 # Rent model
-RENT_BASE:             float = 0.08   # PoE per person per turn at normal pressure
+# Charged since 2026-12-04: one rent a turn for each waged household, poor and middle to high.
+# 0.08 against a wage of 1.69 a turn is 4.7% of a week's pay; the family budget in the sources
+# allows 5% for rent (docs/reviews/2026-12-03_sources_benchmarks-read.md, S8 p. 8-9).
+RENT_BASE:             float = 0.08   # PoE per household per turn at normal pressure
+RENT_MAX_SHARE_OF_PURSE: float = 0.25 # a turn's rent never takes more than this share of what the payers hold
 RENT_PRESSURE_EXPONENT: float = 1.5   # rent_per_turn = RENT_BASE × pressure^1.5
 VIVIENDA_COST_PER_UNIT: int   = 15    # PoE per housing unit (one resident)
 

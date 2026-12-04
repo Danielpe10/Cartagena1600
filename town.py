@@ -141,6 +141,8 @@ class Town:
             "middle": config.STRATA_GOLD_SEED_MIDDLE,
             "high":   config.STRATA_GOLD_SEED_HIGH,
         }
+        # Rent that changed hands this turn, poor and middle to high (set by allocate_strata_income)
+        self.rent_paid_this_turn: float = 0.0
         # Per-turn income breakdown for display (set by allocate_strata_income)
         self.strata_income_this_turn: Dict[str, float] = {
             "poor": 0.0, "middle": 0.0, "high": 0.0,
@@ -196,12 +198,29 @@ class Town:
     @property
     def rent_per_turn(self) -> float:
         """
-        Average rent per resident per turn.
+        Rent of one household for one turn (charged in charge_rent).
 
         rent_per_turn = RENT_BASE × rent_pressure^1.5   (a turn of market is a week: E13)
         Rises super-linearly when housing is scarce.
         """
         return config.RENT_BASE * (self.rent_pressure ** config.RENT_PRESSURE_EXPONENT)
+
+    def charge_rent(self, households: float) -> float:
+        """Move one turn's rent for `households` waged households from the poor and the
+        middle stratum to the high stratum. Returns what was actually paid."""
+        due = max(0.0, households) * self.rent_per_turn
+        payers = ("poor", "middle")
+        held = sum(max(0.0, self.strata_gold[s]) for s in payers)
+        due = min(due, held * config.RENT_MAX_SHARE_OF_PURSE)
+        if due <= 0 or held <= 0:
+            return 0.0
+        paid = 0.0
+        for s in payers:
+            share = due * max(0.0, self.strata_gold[s]) / held
+            self.strata_gold[s] -= share
+            paid += share
+        self.strata_gold["high"] += paid
+        return paid
 
     @property
     def consumer_budget(self) -> float:
@@ -314,6 +333,12 @@ class Town:
             # cannot be absorbed by the stratum's consumption.  Rather than
             # discarding it, we return it to the engine so the governor can
             # recirculate it as production subsidies, loans, or investment.
+
+        # ── Rent (UNITS_AND_TIME row 8, ruled 2026-12-04: charge it) ────────────
+        # One rent a turn for each waged household, paid by the poor and the middle
+        # stratum from what they hold and received by the high stratum, who own the
+        # houses. Money only changes hands inside the town: the money stock is untouched.
+        self.rent_paid_this_turn = self.charge_rent(employed)
 
         # ── Stratum promotion ────────────────────────────────────────────────
         # Each turn, check if a stratum's savings pool is nearly full (≥ fullness
@@ -1095,6 +1120,7 @@ class Town:
             "slum_index":         round(self.slum_index, 3),
             "rent_pressure":      round(self.rent_pressure, 3),
             "rent_per_turn":      round(self.rent_per_turn, 3),
+            "rent_paid":          round(self.rent_paid_this_turn, 2),
             # ── F2.3: disease state ───────────────────────────────────────
             "disease_outbreak_turns": self.disease_outbreak_turns,
             "disease_penalty":        round(self.disease_penalty, 3),
