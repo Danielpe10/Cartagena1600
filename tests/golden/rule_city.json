@@ -4,31 +4,32 @@
   "turns": 40,
   "figures": {
     "1700": {
-      "money_stock": 81976.49,
-      "houses_gold": 76517.66,
-      "treasury": 815.06,
-      "household_gold": 3293.86,
+      "money_stock": 80967.33,
+      "houses_gold": 75810.89,
+      "treasury": 1422.51,
+      "household_gold": 2884.66,
       "failed_houses": 0,
-      "workers": 408,
-      "happiness": 0.73,
-      "mean_price": 26.3702,
-      "largest_unexplained_money_move": 0.19
+      "workers": 382,
+      "happiness": 0.756,
+      "mean_price": 26.2807,
+      "largest_unexplained_money_move": 0.1
     },
     "42": {
-      "money_stock": 79845.94,
-      "houses_gold": 76265.88,
-      "treasury": 668.06,
-      "household_gold": 2479.53,
+      "money_stock": 79405.78,
+      "houses_gold": 75311.7,
+      "treasury": 880.28,
+      "household_gold": 2807.05,
       "failed_houses": 0,
-      "workers": 356,
-      "happiness": 0.815,
-      "mean_price": 26.3226,
-      "largest_unexplained_money_move": 0.02
+      "workers": 355,
+      "happiness": 0.795,
+      "mean_price": 26.2847,
+      "largest_unexplained_money_move": 0.01
     }
   },
   "history": [
     "First golden run: main at b5785ef plus step 1 (shipment counter reset per engine, active_routes sorted); neither changes a figure.",
     "construction goods step 1: piedra, cal, teja exist (prices, chains, era 1600, town backstops); no producer or buyer yet. Figures move because the market and the town carry three more goods (mean price falls: the new goods are cheap)",
-    "construction goods: piedra, cal, teja (stone, lime, tile) chains and Governor housing consumers. The whole roster now spawns (DEFAULT_COMPANIES 49 -> 57): the Cantera, Calera and Tejar, and the timber and brick houses that were cut off by the old 49. Their starting capital raises the money stock; the royal depot buys their output from the treasury (treasury falls), most of which the town's backstop cap then discards"
+    "construction goods: piedra, cal, teja (stone, lime, tile) chains and Governor housing consumers. The whole roster now spawns (DEFAULT_COMPANIES 49 -> 57): the Cantera, Calera and Tejar, and the timber and brick houses that were cut off by the old 49. Their starting capital raises the money stock; the royal depot buys their output from the treasury (treasury falls), most of which the town's backstop cap then discards",
+    "Review fixes G1+G3 (construction-goods): houses no longer buy depot stock from the reserve (seed 42: the Calera buys piedra from the Cantera, not TOWN/CAMPO); the royal depot spends one budget per turn (5% of the treasury, not 5% per lot), so the treasury keeps more (+607 / +212) and the construction houses earn less (houses_gold -707 / -954). Unexplained money stays <= 0.1."
   ]
 }
