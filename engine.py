@@ -1847,9 +1847,14 @@ class SimEngine:
         # produce these sell to the market, but if nobody buys the endowment
         # stays empty. This step acts as the "town depot" buyer: it drains
         # agent inventories of those goods at market price, charging the
-        # Governor's treasury and refilling the endowment. This creates a real
-        # demand signal that keeps the Aserradero, Horno de Ladrillo, Cantera,
-        # Calera and Tejar solvent. A house's own input stock is never bought
+        # Governor's treasury and refilling the endowment; what it buys is the
+        # Crown's (Town.crown_stock), kept for his housing and never sold to
+        # houses, beside the countryside's backstop units, which are. It is one
+        # buyer among several for the Aserradero, Horno de Ladrillo, Cantera,
+        # Calera and Tejar (the works and the wall are the others); it does not
+        # by itself keep them solvent: the depot spends ~1,700-2,200 PoE over 100
+        # turns of cartagena_1600 (docs/ECON_REVIEW_FINDINGS, 2026-12-04, the
+        # contracts slice). A house's own input stock is never bought
         # (the Calera's piedra stays with the Calera), nor a good its own open
         # works still need (obras.py: the Aserradero rebuilding keeps its timber).
         # One budget per turn, shared by every lot: TOWN_DEPOT_TREASURY_SHARE of
