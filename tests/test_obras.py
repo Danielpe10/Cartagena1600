@@ -763,3 +763,25 @@ def test_works_solvency_puts_the_1586_switch_back_as_it_was(monkeypatch):
     monkeypatch.setattr(config, "START_1586_THIRDS", True)
     works_solvency.run(1700, 1, False)
     assert config.START_1586_THIRDS is True
+
+
+def test_the_page_shows_what_the_engine_charges_and_the_worth_counts_what_was_paid(monkeypatch):
+    """PR #12 note, finding 2; definitions note 9: the Construir page showed deed + budget
+    while the engine charged the work's cost + budget, and the worth counted the deed."""
+    from player import BUILDING_CATALOGUE, building_prices, new_building_work_cost
+    shown = building_prices()
+    assert set(shown) == set(BUILDING_CATALOGUE)
+    page = open(os.path.join(ROOT, "play_server.py"), encoding="utf-8").read()      # flask need not be installed
+    assert "_BUILD_CATALOGUE_JS = json.dumps(_building_prices()" in page
+    assert "const BUILDING_CATALOGUE_JS = {_BUILD_CATALOGUE_JS};" in page
+    assert "'Obra: ' + spec.work + ' PoE + capital: '" in page and "spec.deed_price" not in page
+    for key in ("finisher:grain", "processor:grain", "farm:grain"):
+        e = _engine(monkeypatch=monkeypatch)
+        e.add_player("Don Diego", "comerciante")
+        e.player.gold = 5000.0
+        stage, chain = key.split(":")
+        pb = e.add_player_building(chain, stage, operating_budget=UI_DEFAULT_BUDGET)
+        charged = 5000.0 - e.player.gold - UI_DEFAULT_BUDGET
+        assert shown[key]["work"] == pytest.approx(charged) == pytest.approx(new_building_work_cost(stage))
+        assert pb.cost_paid == pytest.approx(charged)
+        assert e.player.to_dict()["net_worth"] == pytest.approx(e.player.gold + charged)   # not the deed price

@@ -790,7 +790,8 @@ class SimEngine:
         if chain is None:
             raise ValueError(f"Commodity chain '{chain_name}' not found.")
 
-        kind = {"farm": "farm", "primary": "farm", "processor": "mill", "finisher": "workshop"}.get(stage)
+        from player import STAGE_KIND, new_building_work_cost
+        kind = STAGE_KIND.get(stage)
         if kind is None:
             raise ValueError(
                 f"Unknown stage '{stage}'. "
@@ -805,9 +806,10 @@ class SimEngine:
         # the market and labour each turn. The player pays the house the work's
         # cost (materials at base prices + labour) on top of the operating budget,
         # so the work can be done; both sums go player -> the building's house,
-        # inside the city. The deed price stays the building's book value.
+        # inside the city. The work's cost is what the building counts for in the
+        # player's worth (PlayerBuilding.cost_paid); the page shows the same figure.
         deed_price = spec["deed_price"]
-        work_cost  = round(_obras.cost(_obras.plan(kind, material, "new")), 2)
+        work_cost  = new_building_work_cost(stage, material)
         total_cost = work_cost + operating_budget
         if self.player.gold < total_cost:
             raise ValueError(
@@ -857,6 +859,7 @@ class SimEngine:
             stage      = stage,
             label      = label,
             deed_price = deed_price,
+            cost_paid  = work_cost,
         )
         self.player.acquire_building(pb)
 

@@ -113,6 +113,26 @@ BUILDING_CATALOGUE: Dict[str, dict] = {
     "finisher:meat":   {"label": "Embutidería",      "deed_price": 240, "budget": 160, "archetype": "Cautious Merchant"},
 }
 
+# The building kind a catalogue stage is built as (obras.py: its work's bill).
+STAGE_KIND: Dict[str, str] = {"farm": "farm", "primary": "farm", "processor": "mill", "finisher": "workshop"}
+
+
+def new_building_work_cost(stage: str, material: Optional[str] = None) -> float:
+    """What a player pays for a new building on top of its operating budget: the cost of
+    its work (obras.py; materials at base prices plus labour). The one figure the engine
+    charges (SimEngine.add_player_building), the page shows (play_server) and the player's
+    worth counts (PlayerBuilding.cost_paid)."""
+    import obras
+    kind = STAGE_KIND[stage]
+    return round(obras.cost(obras.plan(kind, material or config.BUILD_NEW_MATERIAL, "new")), 2)
+
+
+def building_prices() -> Dict[str, dict]:
+    """{catalogue key: {"label", "work"}}: what the Construir page shows for each building,
+    the work's cost the engine charges (new_building_work_cost)."""
+    return {k: {"label": v["label"], "work": new_building_work_cost(k.split(":", 1)[0])}
+            for k, v in BUILDING_CATALOGUE.items()}
+
 
 @dataclass
 class PlayerBuilding:
@@ -124,7 +144,8 @@ class PlayerBuilding:
     engine computes net gold change on the agent and routes it to the player.
 
     Operating model:
-      - Player pays `deed_price` to acquire the building.
+      - Player pays the cost of the building's work (new_building_work_cost) to its
+        house, kept as `cost_paid`; `deed_price` is the catalogue's old figure.
       - Player allocates `operating_budget` as the building's working capital.
       - Building earns revenue → net profit/loss synced to player.gold each turn.
       - Player can top-up the budget via `fund(amount)`.
@@ -134,8 +155,14 @@ class PlayerBuilding:
     stage:            str      # "farm" | "processor" | "finisher"
     label:            str      # human-readable name
     deed_price:       float
+    cost_paid:        float = 0.0          # what the player paid for the building (its work's cost)
     _gold_start_turn: float = field(default=0.0, repr=False)
     _last_income:     float = field(default=0.0, repr=False)  # income from last completed turn
+
+    def book_value(self) -> float:
+        """What the building counts for in the player's worth: what the player paid for it
+        (a building recorded before cost_paid existed counts its deed price)."""
+        return float(self.cost_paid or self.deed_price)
 
     def net_this_turn(self) -> float:
         """Gold delta for the agent this turn (positive = profit)."""
@@ -177,6 +204,8 @@ class PlayerBuilding:
             "chain":            self.chain_key,
             "stage":            self.stage,
             "deed_price":       self.deed_price,
+            "cost_paid":        self.cost_paid,
+            "book_value":       self.book_value(),
             "agent_gold":       round(getattr(agent, "gold", 0.0), 2),
             "inventory":        {k: round(v, 2)
                                  for k, v in getattr(agent, "inventory", {}).items()
@@ -767,7 +796,7 @@ class PlayerCasa:
             ],
             "ships":    self.ships,
             "pnl_log":  self.pnl_log[-20:],
-            "net_worth": round(self.gold + sum(b.deed_price for b in self.buildings), 2),
+            "net_worth": round(self.gold + sum(b.book_value() for b in self.buildings), 2),
             "contracts": list(self.contracts),
             "routes":    list(self.routes),
         }
