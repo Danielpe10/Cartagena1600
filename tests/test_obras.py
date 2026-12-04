@@ -170,6 +170,46 @@ def test_a_new_building_is_not_in_service_until_its_work_is_done(monkeypatch):
     assert obras.condition_of(agent.buildings[0]) == "sound"
 
 
+UI_DEFAULT_BUDGET = 200.0       # play_server.player_buy_building: body.get("budget", 200)
+
+
+@pytest.mark.parametrize("stage,kind", [("finisher", "workshop"), ("processor", "mill"), ("farm", "farm")])
+def test_a_player_building_with_the_default_budget_comes_into_service(stage, kind, monkeypatch):
+    """W4: the player pays the house the work's cost (base prices + labour) on top of the
+    operating budget, inside the city, so the work is done and the building opens."""
+    e = _engine(monkeypatch=monkeypatch)
+    e.add_player("Don Diego", "comerciante")
+    work = obras.cost(obras.plan(kind, config.BUILD_NEW_MATERIAL, "new"))
+    e.player.gold = work + UI_DEFAULT_BUDGET + 50
+    money = e.money_stock()
+    pb = e.add_player_building("grain", stage, operating_budget=UI_DEFAULT_BUDGET)
+    agent = pb.agent
+    assert e.player.gold == pytest.approx(50)                          # paid the work and the budget
+    assert agent.gold == pytest.approx(work + UI_DEFAULT_BUDGET)       # ...to the building's house
+    assert e.money_stock() == pytest.approx(money)                     # nothing left the city
+    for _ in range(30):
+        e.run_turn()
+        if agent.buildings:
+            break
+    assert len(agent.buildings) == 1 and obras.condition_of(agent.buildings[0]) == "sound"
+    assert not e.obras.of_owner(agent) and e.obras.abandoned == 0
+
+
+def test_a_player_building_the_player_cannot_pay_for_is_refused(monkeypatch):
+    e = _engine(monkeypatch=monkeypatch)
+    e.add_player("Don Diego", "comerciante")
+    work = obras.cost(obras.plan("workshop", config.BUILD_NEW_MATERIAL, "new"))
+    e.player.gold = work + UI_DEFAULT_BUDGET - 1                       # short of the work + the budget
+    n = len(e.agents)
+    with pytest.raises(ValueError):
+        e.add_player_building("grain", "finisher", operating_budget=UI_DEFAULT_BUDGET)
+    assert e.player.gold == pytest.approx(work + UI_DEFAULT_BUDGET - 1) and len(e.agents) == n
+    assert not e.obras.works and not e.player.buildings
+    with pytest.raises(ValueError):                                     # a stage that does not exist costs nothing
+        e.add_player_building("grain", "integrated", operating_budget=UI_DEFAULT_BUDGET)
+    assert e.player.gold == pytest.approx(work + UI_DEFAULT_BUDGET - 1)
+
+
 # --------------------------------------------------------------------------- verbs and gates
 def test_rebuild_and_repair_gates(monkeypatch):
     e = _engine(monkeypatch=monkeypatch)

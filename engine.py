@@ -743,9 +743,10 @@ class SimEngine:
 
         Raises
         ------
-        ValueError  if player is None, chain_name/stage is unknown, or player
-                    can't afford the deed price + operating_budget (the gate;
-                    only the operating budget is paid now).
+        ValueError  if player is None, chain_name/stage/material is unknown, or
+                    the player can't pay the work's cost (materials at base
+                    prices + labour) + operating_budget, which both go to the
+                    building's house.
         """
         from player import PlayerBuilding, BUILDING_CATALOGUE
         from agents.profile import make_preset
@@ -771,20 +772,32 @@ class SimEngine:
         if chain is None:
             raise ValueError(f"Commodity chain '{chain_name}' not found.")
 
+        kind = {"farm": "farm", "primary": "farm", "processor": "mill", "finisher": "workshop"}.get(stage)
+        if kind is None:
+            raise ValueError(
+                f"Unknown stage '{stage}'. "
+                f"Valid player stages: primary (alias: farm), processor, finisher. "
+                f"Note: 'integrated' is reserved for NPC-only roster entries."
+            )
+        material = material or config.BUILD_NEW_MATERIAL
+        if material not in _obras.MATERIALS:
+            raise ValueError(f"Unknown material '{material}'. Valid: {list(_obras.MATERIALS)}.")
+
+        # The building is a work (obras.py) that its house pays for: materials on
+        # the market and labour each turn. The player pays the house the work's
+        # cost (materials at base prices + labour) on top of the operating budget,
+        # so the work can be done; both sums go player -> the building's house,
+        # inside the city. The deed price stays the building's book value.
         deed_price = spec["deed_price"]
-        total_cost = deed_price + operating_budget
+        work_cost  = round(_obras.cost(_obras.plan(kind, material, "new")), 2)
+        total_cost = work_cost + operating_budget
         if self.player.gold < total_cost:
             raise ValueError(
                 f"Insufficient gold. Need {total_cost:.0f} PoE "
-                f"(deed {deed_price:.0f} + budget {operating_budget:.0f}), "
+                f"(the work {work_cost:.0f}, {kind} in {material}, + budget {operating_budget:.0f}), "
                 f"have {self.player.gold:.0f}."
             )
-
-        # The player pays the operating budget now. The deed price is no longer a
-        # sum paid to nobody: the building is a work (obras.py) that its house
-        # pays for, materials on the market and labour each turn; the deed price
-        # stays as the gate above.
-        self.player.gold -= operating_budget
+        self.player.gold -= total_cost
 
         # Build the agent object (NPC-quality production logic)
         label    = custom_name or spec["label"]
@@ -796,23 +809,16 @@ class SimEngine:
                 config.FARMER_LAND_MIN,
                 config.FARMER_LAND_MAX,
             )
-            agent = Casa(profile=profile, starting_gold=operating_budget, licenses={"farm"})
+            agent = Casa(profile=profile, starting_gold=total_cost, licenses={"farm"})
             _new = Farm(chain=chain, land=land, rng=self.rng)
 
-        elif stage == "processor":
-            agent = Casa(profile=profile, starting_gold=operating_budget, licenses={"industry"})
+        elif kind == "mill":
+            agent = Casa(profile=profile, starting_gold=total_cost, licenses={"industry"})
             _new = Mill(chain=chain)
 
-        elif stage == "finisher":
-            agent = Casa(profile=profile, starting_gold=operating_budget, licenses={"industry"})
-            _new = Workshop(chain=chain)
-
         else:
-            raise ValueError(
-                f"Unknown stage '{stage}'. "
-                f"Valid player stages: primary (alias: farm), processor, finisher. "
-                f"Note: 'integrated' is reserved for NPC-only roster entries."
-            )
+            agent = Casa(profile=profile, starting_gold=total_cost, licenses={"industry"})
+            _new = Workshop(chain=chain)
 
         # Bootstrap worker capacity for player buildings.
         # NPC buildings grow _capacity_top slowly from 1; for a player building
@@ -821,7 +827,7 @@ class SimEngine:
         _new._capacity_top = profile.max_workers
         _new.is_player_owned = True
         # Not in service until its work is done (obras.py)
-        self.obras.open(agent, _new, "new", material or config.BUILD_NEW_MATERIAL, self.turn)
+        self.obras.open(agent, _new, "new", material, self.turn)
 
         # Register in engine.agents so it ticks normally every turn
         self.agents.append(agent)
