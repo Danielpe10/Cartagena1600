@@ -4,25 +4,25 @@
   "turns": 40,
   "figures": {
     "1700": {
-      "money_stock": 78670.72,
-      "houses_gold": 74688.03,
-      "treasury": 976.78,
-      "household_gold": 2541.46,
+      "money_stock": 80974.88,
+      "houses_gold": 76383.43,
+      "treasury": 1687.82,
+      "household_gold": 2412.37,
       "failed_houses": 0,
-      "workers": 354,
-      "happiness": 0.634,
-      "mean_price": 26.8819,
-      "largest_unexplained_money_move": 0.01
+      "workers": 384,
+      "happiness": 0.673,
+      "mean_price": 26.7588,
+      "largest_unexplained_money_move": 0.1
     },
     "42": {
-      "money_stock": 79376.72,
-      "houses_gold": 75136.58,
-      "treasury": 1189.77,
-      "household_gold": 2680.47,
+      "money_stock": 80043.98,
+      "houses_gold": 75897.6,
+      "treasury": 1168.28,
+      "household_gold": 2639.56,
       "failed_houses": 0,
-      "workers": 373,
-      "happiness": 0.682,
-      "mean_price": 27.5649,
+      "workers": 337,
+      "happiness": 0.564,
+      "mean_price": 27.84,
       "largest_unexplained_money_move": 0.01
     }
   },
@@ -35,6 +35,7 @@
     "Merge construction-goods (review fixes G1-G3) into construction-works: houses no longer buy depot stock from the reserve, and the depot spends one budget per turn under this branch's shared depot cap. With the 1586 start off the book of works moves nothing; the move is G1+G3 meeting the depot cap (treasury +20 / -115 against the depot-cap figures, houses_gold +521 / -208). Unexplained money <= 0.11.",
     "Review fixes W1-W6 and the should-fix items on construction-works: only the Casas Grandes depot cap moves the figures (Town.depot_cap is at least each housing tier's bill, so fired_brick 36 -> 40 and the depot may buy 4 more brick; seed 1700 depot spend +24 PoE over 40 turns, treasury -44, the Horno's sales shift houses_gold -303 and household_gold +418; seed 42 barely moves). W1-W6, the producers spared in the 1586 start, works keeping production inputs, the depot leaving works materials and the nits move nothing with the 1586 start off (checked after each commit). Unexplained money <= 0.1.",
     "A (wear): sound buildings now become damaged by material (WEAR_ODDS_PER_TURN, one draw per sound building a turn from the engine's generator) and rule houses repair them; the extra draws and the repair works (materials and labour) take the run on a different course. Over 40 turns at most 2 of 43 buildings stand damaged at once; unexplained stays <= 0.01.",
-    "D (the wall by auction, muralla.py): the Crown cries the first stretch once the treasury holds the ceiling plus MURALLA_TREASURY_FLOOR (turn 39 on seed 1700, turn 38 on seed 42); rule-driven builders bid with a margin drawn from the engine's generator, which moves the rest of the run; on seed 42 the Tejar wins at turn 40 and the treasury pays its 20% advance. Unexplained unchanged (<= 0.01)."
+    "D (the wall by auction, muralla.py): the Crown cries the first stretch once the treasury holds the ceiling plus MURALLA_TREASURY_FLOOR (turn 39 on seed 1700, turn 38 on seed 42); rule-driven builders bid with a margin drawn from the engine's generator, which moves the rest of the run; on seed 42 the Tejar wins at turn 40 and the treasury pays its 20% advance. Unexplained unchanged (<= 0.01).",
+    "Depot rotating start (Daniel): step 0b calls the holders of depot goods from a start that rotates with the turn, so the one budget no longer goes first to the Aserradero every turn; the quarry, lime kiln and tile works sell to the depot in their turn"
   ]
 }

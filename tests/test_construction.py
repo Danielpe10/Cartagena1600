@@ -205,3 +205,40 @@ def test_building_inputs_reads_the_recipe_of_the_buildings_good():
     assert building_inputs(quarry) == {}                 # a farm makes its good from nothing
     assert building_inputs(kiln) == {"piedra": 2}
     assert building_inputs(tiles) == {"clay": 2}
+
+
+def test_the_depot_calls_its_sellers_from_a_rotating_start():
+    """Daniel, 2026-12-04: the depot's one budget does not go by roster order. Each
+    turn the call starts one holder further on, so with a budget that covers one lot
+    the first lot goes to a different house turn after turn (in roster order it went
+    to the Aserradero every time, and the quarry, lime kiln and tile works got what
+    was left)."""
+    e = SimEngine(seed=1700, scenario="cartagena_1600", verbose=False)
+    makers = {"cut_timber": _house(e, "Aserradero"), "fired_brick": _house(e, "Horno"),
+              "piedra": _house(e, "Cantera"), "cal": _house(e, "Calera"), "teja": _house(e, "Tejar")}
+    first = []
+    for _ in range(10):
+        for g, h in makers.items():
+            h.inventory[g] = 10.0
+            e.town.endowment[g] = 0.0
+        e.governor.treasury = 30.0 / config.TOWN_DEPOT_TREASURY_SHARE   # about one lot a turn
+        _, lots = _after_depot(e)
+        if lots:
+            first.append(lots[0][1])
+    assert len(first) == 10
+    assert len(set(first) & {h.name for h in makers.values()}) >= 4, first
+
+
+def test_depot_call_order_rotates_over_the_holders_only():
+    from engine import depot_call_order
+
+    class H:
+        def __init__(self, name, held, bankrupt=False):
+            self.name, self.inventory, self.bankrupt = name, held, bankrupt
+    a, b, c = H("a", {"piedra": 5}), H("b", {"teja": 2}), H("c", {"cal": 1})
+    none, broke = H("x", {"grain": 9}), H("y", {"cal": 9}, bankrupt=True)
+    roster = [a, none, b, broke, c]
+    orders = [[h.name for h in depot_call_order(roster, t)] for t in range(3)]
+    assert orders == [["a", "b", "c"], ["b", "c", "a"], ["c", "a", "b"]]
+    assert depot_call_order(roster, 3) == depot_call_order(roster, 0)   # the turn alone decides
+    assert depot_call_order([none], 7) == []

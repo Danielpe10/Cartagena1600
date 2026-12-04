@@ -294,7 +294,23 @@ _DEFAULT_ROSTER = [
     # Arcillares del Pueblo (BRICK_CHAIN primary) in competition with the
     # brick kiln, and from the town's clay backstop.
     ("Tejar de Turbaco",        "Efficient Producer",    "processor", TILE_CHAIN),
-]# ---------------------------------------------------------------------------
+]
+
+
+def depot_call_order(agents, turn: int) -> list:
+    """The order in which the royal depot (engine step 0b) calls on houses this turn.
+    The houses holding a depot good are called in roster order from a start that
+    rotates with the turn number (Daniel, 2026-12-04): each holder has the first call
+    in its turn, so no house's place in the roster decides who the one budget pays.
+    Deterministic: the turn number is the only input. Houses holding none have
+    nothing to sell and are left out, as are bankrupt houses."""
+    holders = [a for a in agents if not getattr(a, "bankrupt", False)
+               and any(a.inventory.get(g, 0.0) >= 1.0 for g in config.TOWN_DEPOT_GOODS)]
+    k = int(turn) % len(holders) if holders else 0
+    return holders[k:] + holders[:k]
+
+
+# ---------------------------------------------------------------------------
 # SIM ENGINE
 # ---------------------------------------------------------------------------
 
@@ -1810,12 +1826,11 @@ class SimEngine:
         # (the Calera's piedra stays with the Calera), nor a good its own open
         # works still need (obras.py: the Aserradero rebuilding keeps its timber).
         # One budget per turn, shared by every lot: TOWN_DEPOT_TREASURY_SHARE of
-        # the treasury as it stands when the depot opens.
+        # the treasury as it stands when the depot opens. Who is called first
+        # rotates with the turn (depot_call_order), not the roster's order.
         depot_budget = max(0.0, self.governor.treasury * config.TOWN_DEPOT_TREASURY_SHARE)
         depot_spent  = 0.0
-        for agent in self.agents:
-            if getattr(agent, "bankrupt", False):
-                continue
+        for agent in depot_call_order(self.agents, t):
             own_inputs = {g for b in (getattr(agent, "buildings", None) or [])
                           for g in building_inputs(b)}
             own_inputs |= {g for w in (getattr(agent, "open_works", None) or [])
