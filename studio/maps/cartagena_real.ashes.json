@@ -43,7 +43,7 @@
     {"name": "Bocagrande", "about": "Sand, scrub and the landing beach in 1586; the road the English marched up (LIKELY). Farms from about 1600 (provisional)",
      "box": [20, 270, 100, 120], "inside": "land:Bocagrande",
      "built": [[1586, 0.0], [1600, 0.0], [1640, 1.0]],
-     "open_ground": {"until": 1610, "tiles": {"FIELD": "GRASS"}}}
+     "open_ground": {"until": 1610, "tiles": {"FIELD": "GRASS", "ROAD": "GRASS"}}}
   ],
 
   "stage": {
