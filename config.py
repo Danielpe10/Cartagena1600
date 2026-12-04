@@ -1691,6 +1691,16 @@ MSG_MAX_PER_TURN:       int   = 3      # messages one agent may send in one turn
 # house (the newest), as it lists at most 3 answers and 3 words: any number of houses
 # may each have MSG_MAX_OPEN_OFFERS out, so without a cap the briefing had no bound.
 BRIEFING_MAX_OPEN_OFFERS: int = 3
+# Every other list in a briefing that can grow is capped too (QA 2026-12-04, finding 4: the
+# debts and cases had no cap, and 45 open debts took the briefing over its budget). Each list
+# shows at most this many items and says how many more there are (glossary.capped / names):
+BRIEFING_MAX_DEBTS:   int = 3   # loans the house owes, and again loans it made (the largest first)
+BRIEFING_MAX_CASES:   int = 2   # cases before the Governor that name the house
+BRIEFING_MAX_RECORDS: int = 3   # other lines of one kind: contraband landings, licences granted or revoked,
+                                # Cabildo motions and tasas, goods held by the Crown, inquiries after its books,
+                                # daughters married out; the Governor's goods held, by house
+BRIEFING_MAX_NAMES:   int = 6   # names in one line: gremio members, breaches, a motion's supporters,
+                                # Cabildo candidates, ayes and nays, kin, children; the Governor's donors and waiting list
 
 # ── Intel and lies (intel.py; docs/INTEL_AND_LIES.md) ──
 INTEL_REVEAL_TURNS:     int   = 3      # turns before a recipient is shown what the books held when it was told
