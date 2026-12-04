@@ -113,7 +113,7 @@ class Town:
             "middle": 0.70,
             "high":   0.70,
         }
-        self.happiness:         float       = 0.70
+        self.happiness:         float       = 0.70   # the contentment of the city ("contento" on the pages); the code keeps the old name
         self.happiness_history: List[float] = []
 
         # Per-stratum demand and fill tracking (populated by update_happiness()).

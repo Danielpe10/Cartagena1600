@@ -67,6 +67,7 @@ def test_no_gauge_or_rule_is_made_of_people_off_the_payroll():               # E
         assert "trabCalma" not in src and "_trab_calma" not in src, page
         assert "Desempleo" not in src and "sin trabajo" not in src, page
         assert "Desocupado" not in src and "ociosos" not in src, page        # rewritten as own-account work, 2026-12-04
+        assert "Ambulante" not in src, page                                   # renamed Oficial Sin Tienda, 2026-12-04
     import config
     assert not hasattr(config, "FARM_LABOUR_SURPLUS_THRESHOLD")
 
@@ -74,3 +75,13 @@ def test_no_gauge_or_rule_is_made_of_people_off_the_payroll():               # E
 def test_governors_are_fictional():                                          # F6
     real = {"Jerónimo de Zuazo", "García Girón", "Pedro de Acuña", "Diego Fernández de Velasco", "Francisco de Murga"}
     assert not real & set(residencia.NAMES) and len(residencia.NAMES) == 10
+
+
+def test_the_contentment_of_the_city_has_one_name():                             # C6, 2026-12-04
+    """English "contentment", Spanish "contento", wherever people or agents read it."""
+    for page in ("export_html.py", "play_server.py", "spectate.py", os.path.join("static", "spectate.html")):
+        src = open(os.path.join(ROOT, page), encoding="utf-8").read()
+        for old in ("Felicidad", "felicidad", "Satisfacción", "satisfacción", "Satisf:", "Ánimo", "ánimo"):
+            assert old not in src, (page, old)
+    brief = open(os.path.join(ROOT, "cerebro", "cerebro_cartagena.py"), encoding="utf-8").read()
+    assert "Mood of the city" not in brief and "Contentment of the city" in brief

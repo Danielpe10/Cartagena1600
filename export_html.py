@@ -1399,7 +1399,7 @@ body {{
         <div class="turn-agents" id="turnAgents"></div>
       </div>
       <div>
-        <div style="font-family:Cinzel;font-size:0.70rem;letter-spacing:0.1em;color:var(--ink-light);margin-bottom:0.4rem;text-transform:uppercase">Trades este turno</div>
+        <div style="font-family:Cinzel;font-size:0.70rem;letter-spacing:0.1em;color:var(--ink-light);margin-bottom:0.4rem;text-transform:uppercase">Ventas este turno</div>
         <div class="turn-trades" id="turnTrades"></div>
       </div>
     </div>
@@ -1438,7 +1438,7 @@ body {{
       <table style="width:100%;border-collapse:collapse;font-size:0.8rem">
         <tr style="background:var(--parchment2)">
           <td style="padding:0.3rem 0.5rem;color:{_gc_happy_color}">{"✓" if _gc_happy else "✗"}</td>
-          <td style="padding:0.3rem 0.5rem">Felicidad ≥ 65%</td>
+          <td style="padding:0.3rem 0.5rem">Contento ≥ 65%</td>
           <td style="padding:0.3rem 0.5rem;color:var(--ink-light);text-align:right">{_fttown.get("happiness",0)*100:.1f}%</td>
         </tr>
         <tr>
@@ -1455,7 +1455,7 @@ body {{
 
 <!-- ── Happiness by Stratum ──────────────────────────────────────── -->
 <div class="card">
-  <div class="section-title">Felicidad por Estrato Social</div>
+  <div class="section-title">Contento por Estrato Social</div>
   <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:1.2rem;margin-bottom:1.5rem">
     <div style="text-align:center">
       <div style="font-size:0.72rem;font-family:Cinzel,serif;color:var(--ink-light);letter-spacing:0.1em">POBRES</div>
@@ -1473,7 +1473,7 @@ body {{
       <div style="font-size:0.7rem;color:var(--ink-light)">mercaderes, oficiales</div>
     </div>
   </div>
-  <div class="chart-title">Evolución de la Felicidad por Estrato</div>
+  <div class="chart-title">Evolución del Contento por Estrato</div>
   <div class="chart-wrap tall"><canvas id="happinessStratumChart"></canvas></div>
 </div>
 
@@ -1541,7 +1541,7 @@ body {{
           <span style="font-family:Cinzel,serif;font-size:0.78rem;color:{_hack_c}">{_hack_pf} %</span>
         </div>
         <div style="display:flex;justify-content:space-between">
-          <span style="font-size:0.73rem;color:var(--ink-light);font-style:italic">Felicidad (estrato medio)</span>
+          <span style="font-size:0.73rem;color:var(--ink-light);font-style:italic">Contento (estrato medio)</span>
           <span style="font-family:Cinzel,serif;font-size:0.78rem;color:{_acolor(_middle_happy_pct)}">{_middle_happy_pct}%</span>
         </div>
       </div>
@@ -1571,7 +1571,7 @@ body {{
           <span style="font-family:Cinzel,serif;font-size:0.78rem;color:{_ind_c}">{_ind_pf} %</span>
         </div>
         <div style="display:flex;justify-content:space-between">
-          <span style="font-size:0.73rem;color:var(--ink-light);font-style:italic">Felicidad (estrato alto)</span>
+          <span style="font-size:0.73rem;color:var(--ink-light);font-style:italic">Contento (estrato alto)</span>
           <span style="font-family:Cinzel,serif;font-size:0.78rem;color:{_acolor(_high_happy_pct)}">{_high_happy_pct}%</span>
         </div>
       </div>
@@ -1601,7 +1601,7 @@ body {{
           <span style="font-family:Cinzel,serif;font-size:0.78rem;color:{_com_c}">{_com_pf} %</span>
         </div>
         <div style="display:flex;justify-content:space-between">
-          <span style="font-size:0.73rem;color:var(--ink-light);font-style:italic">Felicidad (élite)</span>
+          <span style="font-size:0.73rem;color:var(--ink-light);font-style:italic">Contento (élite)</span>
           <span style="font-family:Cinzel,serif;font-size:0.78rem;color:{_acolor(_high_happy_pct)}">{_high_happy_pct}%</span>
         </div>
       </div>
@@ -1620,7 +1620,7 @@ body {{
       <div style="font-family:Cinzel,serif;font-size:0.75rem;letter-spacing:0.18em;text-transform:uppercase;color:var(--wood-light);margin-bottom:0.9rem;border-bottom:1px solid var(--border);padding-bottom:0.4rem">✊ Población General Trabajadora</div>
       <div style="display:flex;flex-direction:column;gap:0.4rem;margin-bottom:1rem">
         <div style="display:flex;justify-content:space-between;border-bottom:1px solid rgba(158,122,74,0.2);padding-bottom:0.3rem">
-          <span style="font-size:0.73rem;color:var(--ink-light);font-style:italic">Felicidad (estrato pobre)</span>
+          <span style="font-size:0.73rem;color:var(--ink-light);font-style:italic">Contento (estrato pobre)</span>
           <span style="font-family:Cinzel,serif;font-size:0.78rem;color:{_acolor(_poor_happy_pct)}">{_poor_happy_pct}%</span>
         </div>
         <div style="display:flex;justify-content:space-between;border-bottom:1px solid rgba(158,122,74,0.2);padding-bottom:0.3rem">
@@ -1655,10 +1655,10 @@ body {{
 
 <!-- ══ Canasta de Consumo por Estrato ══════════════════════════════ -->
 <div class="card" style="margin-top:1.5rem">
-  <div class="section-title">Canasta de Consumo — Satisfacción por Estrato · Turno {log[-1]['turn']}</div>
+  <div class="section-title">Canasta de Consumo — Contento por Estrato · Turno {log[-1]['turn']}</div>
   <p style="font-size:0.75rem;color:var(--ink-light);font-style:italic;margin-bottom:1.2rem">
     Porcentaje de demanda cubierta por bien en cada estrato social.
-    Tendencia felicidad ciudad: <span style="color:{_h_trend_col};font-weight:700">{_h_trend}</span>
+    Tendencia del contento de la ciudad: <span style="color:{_h_trend_col};font-weight:700">{_h_trend}</span>
   </p>
 
   <div class="three-col">
@@ -1666,7 +1666,7 @@ body {{
     <!-- ESTRATO POBRE -->
     <div style="border:1px solid var(--border);background:var(--parchment2);padding:1.2rem">
       <div style="font-family:Cinzel,serif;font-size:0.70rem;letter-spacing:0.14em;text-transform:uppercase;color:var(--wood-light);margin-bottom:0.7rem;padding-bottom:0.3rem;border-bottom:1px solid var(--border)">
-        👷 Estrato Pobre &nbsp;<span style="font-weight:700;color:{_acolor(_poor_happy_pct)}">{_poor_happy_pct}% felicidad</span>
+        👷 Estrato Pobre &nbsp;<span style="font-weight:700;color:{_acolor(_poor_happy_pct)}">{_poor_happy_pct}% contento</span>
       </div>
       <div style="font-size:0.65rem;color:var(--ink-light);font-style:italic;margin-bottom:0.6rem">Peones, pescadores, artesanos sin tierra</div>
       {_poor_demand_bars if _poor_demand_bars else '<div style="font-size:0.70rem;color:var(--ink-light);font-style:italic">Sin datos de demanda este turno.</div>'}
@@ -1676,7 +1676,7 @@ body {{
     <!-- ESTRATO MEDIO -->
     <div style="border:1px solid var(--border);background:var(--parchment2);padding:1.2rem">
       <div style="font-family:Cinzel,serif;font-size:0.70rem;letter-spacing:0.14em;text-transform:uppercase;color:var(--wood-light);margin-bottom:0.7rem;padding-bottom:0.3rem;border-bottom:1px solid var(--border)">
-        🏭 Estrato Medio &nbsp;<span style="font-weight:700;color:{_acolor(_middle_happy_pct)}">{_middle_happy_pct}% felicidad</span>
+        🏭 Estrato Medio &nbsp;<span style="font-weight:700;color:{_acolor(_middle_happy_pct)}">{_middle_happy_pct}% contento</span>
       </div>
       <div style="font-size:0.65rem;color:var(--ink-light);font-style:italic;margin-bottom:0.6rem">Maestros, artilleros, capataces, pequeños comerciantes</div>
       {_middle_demand_bars if _middle_demand_bars else '<div style="font-size:0.70rem;color:var(--ink-light);font-style:italic">Sin datos de demanda este turno.</div>'}
@@ -1686,7 +1686,7 @@ body {{
     <!-- ESTRATO ALTO -->
     <div style="border:1px solid var(--border);background:var(--parchment2);padding:1.2rem">
       <div style="font-family:Cinzel,serif;font-size:0.70rem;letter-spacing:0.14em;text-transform:uppercase;color:var(--wood-light);margin-bottom:0.7rem;padding-bottom:0.3rem;border-bottom:1px solid var(--border)">
-        💰 Estrato Alto &nbsp;<span style="font-weight:700;color:{_acolor(_high_happy_pct)}">{_high_happy_pct}% felicidad</span>
+        💰 Estrato Alto &nbsp;<span style="font-weight:700;color:{_acolor(_high_happy_pct)}">{_high_happy_pct}% contento</span>
       </div>
       <div style="font-size:0.65rem;color:var(--ink-light);font-style:italic;margin-bottom:0.6rem">Encomenderos, agentes, oficiales de la Corona</div>
       {_high_demand_bars if _high_demand_bars else '<div style="font-size:0.70rem;color:var(--ink-light);font-style:italic">Sin datos de demanda este turno.</div>'}
@@ -2112,7 +2112,7 @@ function renderTurn(idx) {{
         </div>`;
     }});
   }});
-  document.getElementById("turnTrades").innerHTML = tradeHTML || '<em style="color:var(--ink-light);padding:0.5rem;font-size:0.78rem">Sin trades este turno.</em>';
+  document.getElementById("turnTrades").innerHTML = tradeHTML || '<em style="color:var(--ink-light);padding:0.5rem;font-size:0.78rem">Sin ventas este turno.</em>';
 
   // Meta bar
   const taxThis = tl.town ? (tl.town.tax_this_turn||0).toFixed(1) : "—";
@@ -2368,7 +2368,7 @@ _mkChart(document.getElementById("happinessStratumChart"), {{
       y: {{
         ...baseOpts.scales.y,
         min: 0, max: 1,
-        title: {{ display: true, text: "Índice de satisfacción", color: "#9e7a4a", font: {{ size: 10 }} }},
+        title: {{ display: true, text: "Índice de contento", color: "#9e7a4a", font: {{ size: 10 }} }},
         ticks: {{ ...baseOpts.scales.y.ticks,
                   callback: v => (v * 100).toFixed(0) + "%" }},
       }}

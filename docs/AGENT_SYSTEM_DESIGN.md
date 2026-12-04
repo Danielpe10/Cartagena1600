@@ -120,7 +120,7 @@ Compiled per house, in this order, to a fixed size:
 | Who you are | Name, archetype persona, what you own, era | ontology, engine | private |
 | Your books | Cash and its change, stock and cover, workers, debts, open deals | metrics | private |
 | The market you see | For goods you buy or sell: price vs usual, who else sells, whether buyers went unserved | metrics | public |
-| The city | Happiness, tax rate, Crown news, events this turn | `turn_log` | public |
+| The city | Contentment, tax rate, Crown news, events this turn | `turn_log` | public |
 | Your dealings | Last few entries per counterparty: paid, undercut, defaulted, refused | memory | private |
 | On your desk | Offers and messages addressed to you, quoted and marked as another party's words | deals | private |
 | What you may do | Only the verbs this house passes gates 2-3 for, with current limits filled in | ontology + gates | — |
@@ -178,7 +178,7 @@ Events: `supplied`, `short_delivered`, `paid`, `defaulted`, `refused`, `undercut
 | Do orders arrive well-formed? | Share passing gate 1; target ≥ 95% |
 | Are they legal and affordable? | Share passing gates 2-5; target ≥ 80% |
 | Do agents play better than the rules? | Same seeds, `cartagena_1600`, 100 turns: half the houses model-driven, half rule-driven, swapped on a second run. Compare net worth and survival |
-| Does it stay an economy? | The economy tests still pass with agents on: bankruptcies ≤ 5, happiness ≥ 0.55, unnamed money ≈ 0 |
+| Does it stay an economy? | The economy tests still pass with agents on: bankruptcies ≤ 5, contentment ≥ 0.55, unnamed money ≈ 0 |
 | Is it watchable? | Daniel's call, on a recorded session |
 | What does it cost? | Model ledger: cost per turn and per 100-turn session |
 

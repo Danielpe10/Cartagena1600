@@ -29,7 +29,7 @@
    "log.chronicle.chars": 10023,
    "log.events.abs": 0.0,
    "log.events.leaves": 1618,
-   "log.events.chars": 99206,
+   "log.events.chars": 99254,
    "log.exports_by_good.abs": 1191.8816,
    "log.exports_by_good.leaves": 109,
    "log.exports_by_good.chars": 1014,
@@ -115,7 +115,7 @@
    "log.chronicle.chars": 10694,
    "log.events.abs": 0.0,
    "log.events.leaves": 1594,
-   "log.events.chars": 97837,
+   "log.events.chars": 97883,
    "log.exports_by_good.abs": 1295.9053,
    "log.exports_by_good.leaves": 90,
    "log.exports_by_good.chars": 848,
@@ -203,7 +203,7 @@
    "log.chronicle.chars": 7555,
    "log.events.abs": 0.0,
    "log.events.leaves": 1208,
-   "log.events.chars": 75803,
+   "log.events.chars": 75835,
    "log.exports_by_good.abs": 807.3481,
    "log.exports_by_good.leaves": 76,
    "log.exports_by_good.chars": 698,
@@ -279,6 +279,7 @@
   "The Governor's caps rise with the chest: what he holds above 1.5 turns of spending is spent on works over 4 turns. Four seeds, 160 turns: chest 16,659 -> 5,218, idle turns 113 -> 28 of 160, contentment 0.609 -> 0.607, waged hands 597 -> 630.",
   "Review of PR 13: housing is paid only what the build fund can hold, and its unused share goes to guards, patrols and sanitation (71% of housing pay was going straight back to the chest while counted as spent). Four seeds, 160 turns: idle turns 28 (as counted) -> 36 (honest), chest 5,218 -> 4,504; contentment at turn 60 0.611 -> 0.641.",
   "E20 contentment = what a class got against its basket; E18 simple interest on principal still owed (Daniel, 2026-12-04)",
-  "E20 basket rows scaled to the town's base demand; briefing bands follow the thresholds; snapshot copies (Daniel, 2026-12-04)"
+  "E20 basket rows scaled to the town's base demand; briefing bands follow the thresholds; snapshot copies (Daniel, 2026-12-04)",
+  "C6: contentment named one way in event text (happiness= -> contentment=); text only, no figure moved"
  ]
 }

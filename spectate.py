@@ -260,7 +260,7 @@ def _event_line(e: dict) -> str:
     if grew:                                                   # the simulation's own English lines
         return "La ciudad crece: ya son {} vecinos.".format(grew.group(2).replace(",", "."))
     if desc.startswith("Growth stalled"):
-        return "La ciudad no crece: el ánimo está bajo."
+        return "La ciudad no crece: el contento está bajo."
     desc = re.sub(r",?\s*tasa=[^)\]]*", "", desc)
     desc = desc.replace(" PoE", " pesos")
     for raw, said in (("portobelo/havana", "Portobelo y La Habana"), ("portobelo", "Portobelo"), ("havana", "La Habana"),

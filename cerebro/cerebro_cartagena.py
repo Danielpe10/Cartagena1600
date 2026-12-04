@@ -529,7 +529,7 @@ def build_agent_context(agent: dict, tl: dict) -> Dict[str, Any]:
     flags = []
     runway = gold / cost if cost > 0.5 else 999
     if bankrupt:
-        flags.append("CRITICAL: the house is bankrupt. Everything is lost or about to be.")
+        flags.append("CRITICAL: the house has failed. Everything is lost or about to be.")
     elif runway < 6:
         flags.append("EMERGENCY: about {:.0f} turns of money left. Cash before ALL else.".format(runway))
     if nosale >= 3 and not bankrupt:
@@ -820,10 +820,10 @@ def build_unified_prompt(city: dict, speakers: List[dict], memory: Dict[str, deq
     lines.append("=" * 80)
     lines.append("City:             {} of {:,} souls".format(city["tier"], city["population"]))
     lines.extend(_calendar_outlook(city["turn"]))
-    lines.append("Mood of the city: {}".format(city["happiness"]))
+    lines.append("Contentment of the city: {}".format(city["happiness"]))
     lines.append("Free to hire:     {:,} (living on their own account, on no house's payroll)".format(city["idle_workers"]))
     lines.append("Crown:            sales tax {}, treasury {}".format(city["tax"], city["treasury"]))
-    lines.append("Trading houses:   {} active, {} bankrupt".format(
+    lines.append("Trading houses:   {} active, {} failed".format(
         city["houses"] - city["bankrupt_houses"], city["bankrupt_houses"]))
     lines.append("Ships at sea:     {} ({} attacked by pirates)".format(city["ships_at_sea"], city["ships_attacked"]))
     lines.append("")

@@ -2250,7 +2250,7 @@ class SimEngine:
                 "name": "SLUM",
                 "description": (
                     f"Tugurios: índice {_slum:.0%} → "
-                    f"satisfacción pobres −{_slum_debuff:.0%}."
+                    f"contento de los pobres −{_slum_debuff:.0%}."
                 ),
             })
 
@@ -2821,7 +2821,7 @@ class SimEngine:
                     tier_note = f" → tier up to {town.tier_name}!"
                 return (
                     f"Population grew +{delta} to {town.population:,}"
-                    f" (happiness={town.happiness:.2f}){tier_note}"
+                    f" (contentment={town.happiness:.2f}){tier_note}"
                 )
             town._emigration_turns = 0
             return ""
@@ -2835,11 +2835,11 @@ class SimEngine:
                 town.population        = new_pop
                 town._emigration_turns = 0
                 return (
-                    f"Emigration: -{delta} people (happiness={town.happiness:.2f},"
+                    f"Emigration: -{delta} people (contentment={town.happiness:.2f},"
                     f" crisis turn 2). Population: {town.population:,}"
                 )
             return (
-                f"Unhappy population (happiness={town.happiness:.2f}),"
+                f"Unhappy population (contentment={town.happiness:.2f}),"
                 f" emigration imminent if sustained."
             )
 
@@ -2883,7 +2883,7 @@ class SimEngine:
 
         # City state
         t = self.town
-        print(f"  Población : {t.population:,}  |  Felicidad : {t.happiness:.3f}")
+        print(f"  Población : {t.population:,}  |  Contento : {t.happiness:.3f}")
         print(f"  Tesoro    : {self.governor.treasury:.1f} PoE")
 
         # Agent summary
@@ -3329,7 +3329,7 @@ class SimEngine:
             f"  CIUDAD │ pop={town.get('population', '?')}  "
             f"housing={town.get('housing_capacity', '?')}/{town.get('population', '?')} "
             f"({town.get('happiness_overall', town.get('happiness', 0)) * 100:.0f}%)  "
-            f"hap={town.get('happiness', 0):.3f}"
+            f"cont={town.get('happiness', 0):.3f}"
         )
 
         agents = snapshot.get("agents", [])

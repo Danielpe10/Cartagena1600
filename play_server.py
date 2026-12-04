@@ -549,7 +549,7 @@ body{{font-family:'IM Fell English',Georgia,serif;background:var(--parch);color:
   <div class="stat-box"><span class="lbl">Turno</span><span class="val" id="sTurn">—</span></div>
   <div class="stat-box"><span class="lbl">Ciudad</span><span class="val" id="sTier">—</span></div>
   <div class="stat-box"><span class="lbl">Población</span><span class="val" id="sPop">—</span></div>
-  <div class="stat-box"><span class="lbl">Satisfacción</span><span class="val" id="sHap">—</span></div>
+  <div class="stat-box"><span class="lbl">Contento</span><span class="val" id="sHap">—</span></div>
   <div class="stat-box"><span class="lbl">Tesoro</span><span class="val" id="sTreasury">—</span></div>
   <div class="stat-box"><span class="lbl">Alcabala</span><span class="val" id="sTax">—</span></div>
   <span id="turnMsg"></span>
@@ -608,7 +608,7 @@ body{{font-family:'IM Fell English',Georgia,serif;background:var(--parch);color:
         <div class="chart-panel" id="panelCiudad">
           <div class="chart-title-row">
             <div class="chart-title">Población y Vivienda</div>
-            <div class="chart-title">Satisfacción por Estrato</div>
+            <div class="chart-title">Contento por Estrato</div>
           </div>
           <div class="charts-row">
             <div class="cw"><canvas id="popChart"></canvas></div>
@@ -1089,7 +1089,7 @@ body{{font-family:'IM Fell English',Georgia,serif;background:var(--parch);color:
                  SUB-PANEL: DIARIO P&L
             ═════════════════════════════════════════════════════════ -->
             <div class="jugador-panel" id="jDiario" style="display:none;flex-direction:column;overflow-y:auto;flex:1">
-              <div class="tab-section-title">📜 Diario Económico — P&amp;L por Turno</div>
+              <div class="tab-section-title">📜 Diario Económico — Ganancia y Pérdida por Turno</div>
               <div style="overflow-x:auto;flex-shrink:0">
                 <table class="order-table" id="diarioTable">
                   <thead><tr>
@@ -2481,11 +2481,11 @@ const _ENCOUNTERS = {{
         {{text:'Negociar paso (−30 PoE, +Trabajadores)', treasury:-30, fac:'trabajadores', fd:4}},
         {{text:'Llamar a la guardia (combate)', treasury:0, combat:true, fac:'esclavistas', fd:-5}},
       ]}},
-    {{name:'Vendedor Ambulante', icon:'🧺',
-      desc:'Un vendedor que vive de lo que él mismo hace y vende pide al Gobernador sitio en la plaza para su tablero.',
+    {{name:'Oficial Sin Tienda', icon:'🧺',
+      desc:'Un oficial que vive de lo que hace con sus manos, sin tienda ni amo, pide al Gobernador un puesto en la plaza donde poner su tabla.',
       opts:[
-        {{text:'Pagarle el puesto (−20 PoE, +Satisfacción)', treasury:-20, fac:'trabajadores', fd:3}},
-        {{text:'Prometer sitio en la plaza (nada cuesta...)', treasury:0, fd:1}},
+        {{text:'Darle el puesto y pagarle la tabla (−20 PoE, +Trabajadores)', treasury:-20, fac:'trabajadores', fd:3}},
+        {{text:'Prometerle un puesto en la plaza (sin costo)', treasury:0, fd:1}},
       ]}},
   ],
   HACIENDAS: [
@@ -2743,7 +2743,7 @@ function drawTileMap(tl) {{
   ctx.font = `${{Math.max(7, Math.round(tw * 1.3))}}px monospace`;
   const emp = Math.round(((town.labour_pool||0) - (town.available_workers||0)) / Math.max(1, town.labour_pool||1) * 100);
   ctx.fillText(
-    `T${{turn}}  Pob:${{(town.population||0).toLocaleString()}}  Satisf:${{Math.round((town.happiness||0)*100)}}%  Empleo:${{emp}}%`,
+    `T${{turn}}  Pob:${{(town.population||0).toLocaleString()}}  Contento:${{Math.round((town.happiness||0)*100)}}%  Empleo:${{emp}}%`,
     tw, th * 2.9
   );
 
@@ -3163,7 +3163,7 @@ function drawPixelCity(tl) {{
   ctx.fillText('CARTAGENA DE INDIAS  · Anno Domini', S*2, S*6);
   ctx.fillStyle = '#ffe082';
   ctx.font = `${{S*3}}px monospace`;
-  ctx.fillText(`T${{turn}}  ·  Pob: ${{(town.population||0).toLocaleString()}}  ·  Satisf: ${{Math.round((town.happiness||0)*100)}}%  ·  Empleo: ${{Math.round(employed/Math.max(1,town.labour_pool||1)*100)}}%`, S*2, S*12);
+  ctx.fillText(`T${{turn}}  ·  Pob: ${{(town.population||0).toLocaleString()}}  ·  Contento: ${{Math.round((town.happiness||0)*100)}}%  ·  Empleo: ${{Math.round(employed/Math.max(1,town.labour_pool||1)*100)}}%`, S*2, S*12);
 
   // ── Legend bar ───────────────────────────────────────────────────
   const legEl = document.getElementById('cityLegend');
@@ -3325,7 +3325,7 @@ function updateFacciones(tl) {{
     facCard('⚓','Comerciantes', comAp,  fg.comerciantes,  fp.comerciantes,  comDiag, 'rgba(39,174,96,.03)',  comPortrait);
 
   const poorHap  = Math.round((sh.poor||0.5)*100);
-  const trabRows = `<div class="fac-row"><span>Felicidad (pobres)</span><span style="color:${{aC(poorHap)}};font-family:Cinzel,serif">${{poorHap}}%</span></div>
+  const trabRows = `<div class="fac-row"><span>Contento (pobres)</span><span style="color:${{aC(poorHap)}};font-family:Cinzel,serif">${{poorHap}}%</span></div>
     <div class="fac-row"><span>Por cuenta propia</span><span style="font-family:Cinzel,serif">${{avail.toLocaleString()}} (${{(ur*100).toFixed(0)}}%)</span></div>
     <div class="fac-row"><span>Empleados</span><span style="font-family:Cinzel,serif">${{emp.toLocaleString()}}</span></div>`;
   document.getElementById('laborCards').innerHTML =
