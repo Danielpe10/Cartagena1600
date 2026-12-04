@@ -1,6 +1,6 @@
 {
   "about": "Cartagena de Indias as a second map, traced by eye from Thomas Jefferys' 'Plan of the City and Suburbs of Carthagena' (18th century) and a French plan of the same period. Coordinates are picture tiles in a frame turned so the streets run along the grid: c grows inland from the sea wall (north-west to south-east), r grows along the sea wall (north-east to south-west). In the game's view that puts the Caribbean at the back (upper left), the harbour and Getsemani at the front. Positions are estimates read off the plan, good to a few tiles. This file is data for tools/maps/build_map.py; nothing here is used by the simulation.",
-  "period_note": "Game licence: 'around 1600-1650'. In 1600 itself the wall was still going up after Drake's sack of 1586 (Santo Domingo, Santa Catalina and San Lucas among the first bastions), Getsemani was an open suburb round the San Francisco convent (walled in the 1620s-30s), and the fort on San Lazaro hill came later (first version about 1657). They are all on the map because players expect them.",
+  "period_note": "Game licence: 'around 1600-1650'; this plan draws the walled city of about 1650, and players expect all of it. The history (docs/LORE_1586.md section 4, docs/MAP_1586.md section 3): in 1586 there was no wall at all, only field works; the first enclosure was Antonelli's timber-and-fascine trace of 1594-95; the stone wall was built from 1609 (Roda, 1609-1631); Getsemani was open ground round the San Francisco friary and the slaughterhouse until its fortification began in 1631, its wall 1669-71; the castle on San Lazaro hill came about 1657. The Act I layer (cartagena_real.ashes.json, read by ashes_layer.py) shows each by its year.",
   "offset": [
     45,
     70
@@ -946,8 +946,8 @@
       24
     ],
     "Fondeadero de los galeones": [
-      322,
-      235
+      248,
+      262
     ]
   },
   "coast_wobble": 5,

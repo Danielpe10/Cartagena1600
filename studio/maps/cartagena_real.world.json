@@ -343,16 +343,16 @@
    {
     "sprite": "galeon",
     "at": [
-     322,
-     235
+     244,
+     258
     ],
     "ship": true
    },
    {
     "sprite": "galeon_anclado",
     "at": [
-     310,
-     250
+     258,
+     270
     ],
     "ship": true
    },
