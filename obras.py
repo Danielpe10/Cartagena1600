@@ -434,6 +434,25 @@ def start_1586(sim: Any) -> Dict[str, int]:
     return {"razed": len(razed), "damaged": len(damaged), "sound": n - len(razed) - len(damaged)}
 
 
+# --------------------------------------------------------------------------- the engine's two calls
+def rule_turn(sim: Any, turn: int) -> int:
+    """Engine, before the turn's log: the book of works (a world saved before it gets one),
+    then the rule-driven houses' REPAIR / REBUILD orders (rule_houses)."""
+    if getattr(sim, "obras", None) is None:
+        sim.obras = WorksBook()
+    return rule_houses(sim, turn)
+
+
+def step(sim: Any, turn: int, turn_log: dict) -> None:
+    """Engine step 10, after the market clears: materials bought pass into the works and a
+    turn of work is paid where they keep pace (WorksBook.advance); sound buildings wear by
+    material (wear); then the wall (muralla.Muralla.step: instalments, the remate, the Crown's
+    own works)."""
+    sim.obras.advance(sim, turn, turn_log)
+    wear(sim, turn, turn_log)
+    sim.muralla.step(sim, turn, turn_log)
+
+
 # --------------------------------------------------------------------------- rule-driven houses
 def rule_houses(sim: Any, turn: int) -> int:
     """Rule-driven houses order REPAIR / REBUILD through the same verbs and gates as agents.

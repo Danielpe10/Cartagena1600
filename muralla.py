@@ -430,6 +430,14 @@ def bid_line(sim: Any, agent: Any, name: str) -> Optional[Tuple[str, str]]:
 
 
 # --------------------------------------------------------------------------- rule-driven houses
+def rule_turn(sim: Any, turn: int) -> int:
+    """Engine, before the turn's log: the wall (a world saved before it gets one), then the
+    rule-driven builders' bids (rule_bids)."""
+    if getattr(sim, "muralla", None) is None:
+        sim.muralla = Muralla()
+    return rule_bids(sim, turn)
+
+
 def rule_bids(sim: Any, turn: int) -> int:
     """Rule-driven houses of the builders' trades (a building of MURALLA_RULE_BIDDER_CHAINS)
     bid by a plain rule, through the same verb and gates: once an auction, when cash covers

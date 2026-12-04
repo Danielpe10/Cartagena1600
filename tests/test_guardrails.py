@@ -62,3 +62,12 @@ def test_retired_enslaved_gauge():                                           # F
 def test_governors_are_fictional():                                          # F6
     real = {"Jerónimo de Zuazo", "García Girón", "Pedro de Acuña", "Diego Fernández de Velasco", "Francisco de Murga"}
     assert not real & set(residencia.NAMES) and len(residencia.NAMES) == 10
+
+
+def test_run_turn_is_no_longer_than_before_the_contracts_slice():           # K10; QA 2026-12-04, finding 9
+    """New work goes into its module (obras, muralla, town), not into engine.run_turn: it may not
+    grow past its length at 48a3ef4, 1,016 lines counted by the parser."""
+    import ast
+    src = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "engine.py"), encoding="utf-8").read()
+    fn = next(n for n in ast.walk(ast.parse(src)) if isinstance(n, ast.FunctionDef) and n.name == "run_turn")
+    assert fn.end_lineno - fn.lineno + 1 <= 1016

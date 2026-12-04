@@ -20,7 +20,7 @@ v5 changes (Phase A — strata & happiness):
 
 from __future__ import annotations
 
-from typing import Dict, List, Optional, TYPE_CHECKING
+from typing import Any, Dict, List, Optional, TYPE_CHECKING
 
 import config
 import ledger
@@ -648,6 +648,22 @@ class Town:
         v = float(getattr(self, "crown_sales", 0.0))
         self.crown_sales = 0.0
         return v
+
+    def pay_crown_sales(self, governor: Any, turn_log: dict) -> float:
+        """Engine step 10b: the reserve sold stock the treasury had paid for (sell_reserve);
+        that money is the Crown's and goes to the treasury, with an event. Returns it."""
+        v = self.take_crown_sales()
+        if v > 0:
+            governor.treasury += v
+            turn_log.setdefault("events", []).append({"name": "CROWN", "description":
+                f"La reserva vendió existencias pagadas por el tesoro: +{v:.1f} PoE al tesoro."})
+        return v
+
+    def depot_receive(self, good: str, qty: float) -> None:
+        """The royal depot's purchase (engine step 0b): into the reserve, and the Crown's
+        (crown_stock: never sold to houses). The engine pays for it from the treasury."""
+        self.endowment[good] = self.endowment.get(good, 0.0) + qty
+        self.add_crown_stock(good, qty)
 
     def apply_labour_modifier(
         self,

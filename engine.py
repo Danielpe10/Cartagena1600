@@ -299,6 +299,23 @@ _DEFAULT_ROSTER = [
 
 def depot_call_order(agents, turn: int) -> list:
     """The order in which the royal depot (engine step 0b) calls on houses this turn.
+
+    The depot: the Governor's construction works only if its materials (cut_timber,
+    fired_brick, piedra, cal, teja) are in town.endowment. Agents who produce these
+    sell to the market, but if nobody buys the endowment stays empty. Step 0b acts as
+    the "town depot" buyer: it drains agent inventories of those goods at market
+    price, charging the Governor's treasury and refilling the endowment; what it buys
+    is the Crown's (Town.crown_stock), kept for his housing and never sold to houses,
+    beside the countryside's backstop units, which are. It is one buyer among several
+    for the Aserradero, Horno de Ladrillo, Cantera, Calera and Tejar (the works and the
+    wall are the others); it does not by itself keep them solvent: the depot spends
+    ~1,700-2,200 PoE over 100 turns of cartagena_1600 (docs/ECON_REVIEW_FINDINGS,
+    2026-12-04, the contracts slice). A house's own input stock is never bought (the
+    Calera's piedra stays with the Calera), nor a good its own open works still need
+    (obras.py: the Aserradero rebuilding keeps its timber). One budget per turn, shared
+    by every lot: TOWN_DEPOT_TREASURY_SHARE of the treasury as it stands when the
+    depot opens. (Moved here from run_turn's comment, QA 2026-12-04 finding 9.)
+
     The houses holding a depot good are called in roster order from a start that
     rotates with the turn number (Daniel, 2026-12-04): each holder has the first call
     in its turn, so no house's place in the roster decides who the one budget pays.
@@ -1825,12 +1842,8 @@ class SimEngine:
             import agent_actions            # rule creditors demand what is overdue; a rule Governor hears his docket
             agent_actions.rule_house_debts(self, t)
             agent_actions.rule_governor(self, t)
-        if getattr(self, "obras", None) is None:
-            self.obras = _obras.WorksBook()   # a world saved before the book of works
-        _obras.rule_houses(self, t)           # rule-driven houses repair and rebuild, through the same gates
-        if getattr(self, "muralla", None) is None:
-            self.muralla = _muralla.Muralla()   # a world saved before the wall
-        _muralla.rule_bids(self, t)           # rule-driven builders bid for a cried stretch, through the same gates
+        _obras.rule_turn(self, t)             # rule-driven houses repair and rebuild, through the same gates
+        _muralla.rule_turn(self, t)           # rule-driven builders bid for a cried stretch, through the same gates
         turn_log: dict = {
             "turn":           t,
             "events":         [],
@@ -1842,25 +1855,9 @@ class SimEngine:
             "agents":         [],
         }
 
-        # ── 0b. Construction material procurement ──────────────────────
-        # Governor's construction works only if its materials (cut_timber,
-        # fired_brick, piedra, cal, teja) are in town.endowment. Agents who
-        # produce these sell to the market, but if nobody buys the endowment
-        # stays empty. This step acts as the "town depot" buyer: it drains
-        # agent inventories of those goods at market price, charging the
-        # Governor's treasury and refilling the endowment; what it buys is the
-        # Crown's (Town.crown_stock), kept for his housing and never sold to
-        # houses, beside the countryside's backstop units, which are. It is one
-        # buyer among several for the Aserradero, Horno de Ladrillo, Cantera,
-        # Calera and Tejar (the works and the wall are the others); it does not
-        # by itself keep them solvent: the depot spends ~1,700-2,200 PoE over 100
-        # turns of cartagena_1600 (docs/ECON_REVIEW_FINDINGS, 2026-12-04, the
-        # contracts slice). A house's own input stock is never bought
-        # (the Calera's piedra stays with the Calera), nor a good its own open
-        # works still need (obras.py: the Aserradero rebuilding keeps its timber).
-        # One budget per turn, shared by every lot: TOWN_DEPOT_TREASURY_SHARE of
-        # the treasury as it stands when the depot opens. Who is called first
-        # rotates with the turn (depot_call_order), not the roster's order.
+        # ── 0b. The royal depot buys construction materials for the Crown's
+        # reserve from the treasury: one budget a turn, never a house's own
+        # inputs or what its works need (what and why: depot_call_order).
         depot_budget = max(0.0, self.governor.treasury * config.TOWN_DEPOT_TREASURY_SHARE)
         depot_spent  = 0.0
         for agent in depot_call_order(self.agents, t):
@@ -1894,8 +1891,7 @@ class SimEngine:
                 agent.revenue_this_turn         = getattr(agent, "revenue_this_turn", 0) + cost
                 self.governor.treasury          -= cost
                 depot_spent                     += cost
-                self.town.endowment[good]       = self.town.endowment.get(good, 0.0) + buy_qty
-                self.town.add_crown_stock(good, buy_qty)        # the Governor's: never sold to houses
+                self.town.depot_receive(good, buy_qty)          # into the reserve, the Crown's: never sold to houses
                 turn_log["events"].append({
                     "name": "DEPOT",
                     "description": (
@@ -2316,11 +2312,9 @@ class SimEngine:
                 still_queued.append(qe)
         self.bodega_import_queue = still_queued
 
-        # ── 10. Works: materials bought in the clearing pass into the works;
-        # a turn of work is paid where the materials keep pace (obras.py).
-        self.obras.advance(self, t, turn_log)
-        _obras.wear(self, t, turn_log)        # sound buildings wear by material (seeded: self.rng)
-        self.muralla.step(self, t, turn_log)  # the wall: instalments, the remate, the Crown's own works (muralla.py)
+        # ── 10. Works (obras.step): materials into the works, a turn of work
+        # where they keep pace, wear by material, then the wall (muralla.py).
+        _obras.step(self, t, turn_log)
 
         # ── 10a. Update town happiness from demand fulfillment ─────────
         # Uses market.unmet_demand (set during _fill_consumer_demand above)
@@ -2463,12 +2457,7 @@ class SimEngine:
         else:
             self.governor.customs_revenue_this_turn = 0.0
 
-        # The reserve sold stock the treasury had paid for (Town.sell_reserve): the Crown's money.
-        _crown_sales = self.town.take_crown_sales() if hasattr(self.town, "take_crown_sales") else 0.0
-        if _crown_sales > 0:
-            self.governor.treasury += _crown_sales
-            turn_log["events"].append({"name": "CROWN", "description":
-                f"La reserva vendió existencias pagadas por el tesoro: +{_crown_sales:.1f} PoE al tesoro."})
+        self.town.pay_crown_sales(self.governor, turn_log)   # reserve stock the treasury paid for: its money
 
         # ── 11. Pay workers ────────────────────────────────────────────
         for agent in solvent_agents:
