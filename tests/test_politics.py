@@ -226,16 +226,20 @@ def test_no_debt_outlives_a_bankruptcy_over_a_long_run(tmp_path):
     import agent_actions as aa
     aa.DECISIONS_FILE = str(tmp_path / "decisions.jsonl")
     aa.PERSISTENT_HOUSES = set()
-    e = SimEngine(seed=42, verbose=False, scenario="cartagena_1600")
+    # The default city on seed 42: several houses that borrowed fail within 80
+    # turns (cartagena_1600 on this seed has had no failure since the
+    # construction goods came in, which left this test checking nothing).
+    e = SimEngine(seed=42, verbose=False, scenario="default")
     worst = 0.0
     for _ in range(80):
         worst = max(worst, abs(e.run_turn()["flows"]["unexplained"]))
+    # A house that fails in a turn is settled at the next turn's credit step,
+    # so the failures counted are those standing before one more turn is run.
     broke = {a.name for a in e.agents if a.bankrupt}
+    worst = max(worst, abs(e.run_turn()["flows"]["unexplained"]))
     assert worst < 1.0
+    broke_borrowers = broke & {l["borrower"] for l in e.politics.loans.values()}
+    assert broke_borrowers, "no borrowing house failed, so the test checks nothing"
     assert not [l for l in e.politics.open_loans() if l["borrower"] in broke]
-    assert e.politics.loans                                   # the run did lend
-    # Since the construction goods came in (Dec 2026) no house fails in 80 turns
-    # on this seed, so a write-off is only checked when one does; the write-off
-    # itself is tested in test_a_bankrupt_borrowers_debt_is_settled_and_written_off.
-    if broke:
-        assert any(l["status"] in ("written_off", "paid") for l in e.politics.loans.values())
+    assert all(l["status"] in ("written_off", "paid")
+               for l in e.politics.loans.values() if l["borrower"] in broke_borrowers)
