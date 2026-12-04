@@ -73,6 +73,11 @@ def open_work(b: Any) -> Optional[dict]:
     return getattr(b, "work", None)
 
 
+def cooling_down(b: Any, turn: int) -> int:
+    """Turns left before a building whose work was abandoned may take a new one (0: it may)."""
+    return max(0, int(getattr(b, "works_cooldown_until", 0) or 0) - int(turn))
+
+
 # --------------------------------------------------------------------------- costs
 def plan(kind: str, material: str, work: str = "rebuild") -> dict:
     """{"materials": {good: units}, "labour": PoE, "turns": n} of one work, from config."""
@@ -228,7 +233,7 @@ class WorksBook:
             owner = w["_owner"]
             w.setdefault("last_progress", int(turn))     # a work from a world saved before the stall limit
             if getattr(owner, "bankrupt", False):
-                self._abandon(w, events, "bankrupt")
+                self._abandon(w, events, "bankrupt", turn)
                 continue
             progress = False
             inv = owner.inventory
@@ -259,18 +264,21 @@ class WorksBook:
             elif progress:
                 w["last_progress"] = int(turn)
             elif int(turn) - int(w["last_progress"]) >= int(config.WORKS_STALL_TURNS):
-                self._abandon(w, events, "stalled")
+                self._abandon(w, events, "stalled", turn)
                 if w["kind"] == "new" and getattr(w["_building"], "is_player_owned", False)                         and hasattr(sim, "player_work_abandoned"):
                     sim.player_work_abandoned(owner, events)    # the player's money comes back
 
-    def _abandon(self, w: dict, events: List[dict], why: str) -> None:
+    def _abandon(self, w: dict, events: List[dict], why: str, turn: Optional[int] = None) -> None:
         """Strike a work from the book: nothing more is bought or paid for it. Materials
         already drawn in are sunk and nobody pays anything back. A building under
         repair or rebuild keeps the condition and material it had; a new building
-        that never finished is not put in service. The building may take a new work."""
+        that never finished is not put in service. The building may take a new work
+        after WORKS_ABANDON_COOLDOWN_TURNS turns (cooling_down)."""
         owner, b = w["_owner"], w["_building"]
         b.work = None
         b.works_abandoned = w["material"]          # rule-driven houses build cheaper next time
+        if turn is not None:
+            b.works_cooldown_until = int(turn) + int(config.WORKS_ABANDON_COOLDOWN_TURNS)
         self.works.remove(w)
         if w in (getattr(owner, "open_works", None) or []):
             owner.open_works.remove(w)
@@ -408,7 +416,8 @@ def rule_houses(sim: Any, turn: int) -> int:
         if not isinstance(a, Casa) or getattr(a, "bankrupt", False) or a.name in aa.PERSISTENT_HOUSES:
             continue
         blds = [b for b in a.buildings if not getattr(b, "is_player_owned", False)]
-        todo = [b for b in blds if condition_of(b) != "sound" and open_work(b) is None]
+        todo = [b for b in blds if condition_of(b) != "sound" and open_work(b) is None
+                and not cooling_down(b, turn)]                  # after an abandoned work, wait
         own_works = [w for w in (getattr(a, "open_works", None) or []) if w["kind"] != "public"]   # a wall contract is not its own fabric
         if not todo or len(own_works) >= int(config.RULE_WORKS_MAX_OPEN):
             continue

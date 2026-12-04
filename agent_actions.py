@@ -2960,6 +2960,13 @@ def _works(sim: Any, agent: Any, name: str, buildings: List[Any], act: dict, tur
     if not free:
         act["_gate"] = "rate"
         return False, "ya hay obra en su {}".format(obras.KIND_ES.get(kind, kind))
+    ready = [b for b in free if not obras.cooling_down(b, turn)]
+    if not ready:                      # an abandoned work: WORKS_ABANDON_COOLDOWN_TURNS before another
+        act["_gate"] = "rate"
+        wait = min(obras.cooling_down(b, turn) for b in free)
+        return False, "la última obra de su {} se abandonó: no se empieza otra hasta la vuelta {}".format(
+            obras.KIND_ES.get(kind, kind), int(turn) + wait)
+    free = ready
     b = free[0]
     work = "repair" if act["verb"] == "REPAIR" else "rebuild"
     mat = obras.material_of(b) if work == "repair" else act["material"]
@@ -3001,7 +3008,7 @@ def _works_open(sim: Any, agent: Any, blds: List[Any], out: dict, add) -> None:
     seen = set()
     for b in sorted(blds, key=lambda x: _COND_ORDER.get(obras.condition_of(x), 3)):
         kind, cond = obras.kind_of(b), obras.condition_of(b)
-        if obras.open_work(b) is not None or kind in seen:
+        if obras.open_work(b) is not None or kind in seen or obras.cooling_down(b, int(getattr(sim, "turn", 0) or 0)):
             continue
         seen.add(kind)
         offered = False

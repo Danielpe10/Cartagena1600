@@ -486,8 +486,9 @@ def test_a_stalled_work_is_abandoned_after_works_stall_turns(monkeypatch):
         assert ws.condition == "razed"                          # the building keeps what it had
         assert e.obras.abandoned == 1
         assert max(abs(l["flows"]["unexplained"]) for l in e.log) < 1   # no money from nowhere
-        # the building can take a new work
-        ok, msg = aa.apply(e, a.name, "REBUILD workshop thatch", e.turn)
+        # the building can take a new work, after the cool-down
+        assert not aa.apply(e, a.name, "REBUILD workshop thatch", e.turn)[0]
+        ok, msg = aa.apply(e, a.name, "REBUILD workshop thatch", e.turn + config.WORKS_ABANDON_COOLDOWN_TURNS)
         assert ok, msg
         assert ws.work is not None and ws.work["material"] == "thatch"
     finally:
@@ -547,7 +548,44 @@ def test_rule_houses_build_cheaper_after_an_abandoned_work(monkeypatch):
     assert ws.work is None and ws.works_abandoned == "stone"
     a.gold = 50_000
     obras.rule_houses(e, e.turn)
+    assert ws.work is None                                      # the cool-down after an abandoned work
+    e.turn += config.WORKS_ABANDON_COOLDOWN_TURNS
+    obras.rule_houses(e, e.turn)
     assert ws.work is not None and ws.work["material"] == "timber"
+
+
+def test_after_an_abandoned_repair_the_building_waits_before_another_work(monkeypatch):
+    """PR #12 note, finding 5: a stalled repair was reopened at once and abandoned again.
+    After an abandonment the building takes no new work for WORKS_ABANDON_COOLDOWN_TURNS:
+    rule-driven houses wait, an agent's REPAIR is refused with the turn it may try again."""
+    e = _engine(monkeypatch=monkeypatch)
+    for _ in range(3):
+        e.run_turn()
+    a, ws = _workshop_house(e)
+    for b in a.buildings:
+        b.condition = "sound"
+    ws.condition = "damaged"
+    a.gold = 50_000
+    _no_materials_to_be_had(a, monkeypatch, material=obras.material_of(ws))
+    for g in obras.plan("workshop", obras.material_of(ws), "repair")["materials"]:
+        a.inventory[g] = 0.0
+    obras.rule_houses(e, e.turn)
+    assert ws.work is not None and ws.work["kind"] == "repair"
+    for _ in range(config.WORKS_STALL_TURNS + 1):
+        if ws.work is None:
+            break
+        e.turn += 1
+        e.obras.advance(e, e.turn, {"events": []})
+    assert ws.work is None and obras.condition_of(ws) == "damaged"
+    abandoned_at = e.turn
+    for k in range(1, config.WORKS_ABANDON_COOLDOWN_TURNS):
+        obras.rule_houses(e, abandoned_at + k)                  # rule-driven: it waits
+        assert ws.work is None
+        ok, msg = aa.apply(e, a.name, "REPAIR workshop", abandoned_at + k)
+        assert not ok and aa.last_decision["gate"] == "rate"
+        assert "vuelta {}".format(abandoned_at + config.WORKS_ABANDON_COOLDOWN_TURNS) in msg
+    obras.rule_houses(e, abandoned_at + config.WORKS_ABANDON_COOLDOWN_TURNS)
+    assert ws.work is not None and ws.work["kind"] == "repair"   # and then it may try again
 
 
 # --------------------------------------------------------------------------- the 1586 start

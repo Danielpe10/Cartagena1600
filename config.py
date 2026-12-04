@@ -1037,6 +1037,12 @@ WORKS_MATERIAL_CASH_SHARE: float = 0.5
 # the building keeps what it had (a new one never comes into service), materials
 # drawn in are sunk. Rule-driven houses then rebuild it in a cheaper material.
 WORKS_STALL_TURNS: int = 6
+# After a work is abandoned, its building takes no new work (REPAIR or REBUILD) for
+# this many turns: rule-driven houses wait, an agent's order is refused with the
+# turn it may try again. Without it a stalled repair was reopened at once and
+# abandoned again, 2-4 times on one building (PR #12 note, finding 5), each time
+# sinking the materials drawn in. Four turns lets the market refill.
+WORKS_ABANDON_COOLDOWN_TURNS: int = 4
 # Rule-driven houses (obras.rule_houses): one open work a house at a time;
 # repair what produces first, then rebuild; stone when cash covers the stone
 # work plus RULE_WORKS_CASH_TURNS turns of the house's running costs, timber
