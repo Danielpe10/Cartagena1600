@@ -116,9 +116,26 @@ def rule_material(agent: Any, kind: str, price: Callable[[str], float] = base_pr
 
 
 # --------------------------------------------------------------------------- what a house buys
+def input_reserve(owner: Any, good: str) -> float:
+    """Units of `good` the owner's standing buildings burn in one turn's production run
+    (the batches their hands can work, at least one batch each): kept out of its works,
+    so a Calera rebuilding in stone does not wall its own piedra into the work."""
+    from resources import RECIPES, building_good, building_inputs
+    keep = 0.0
+    for b in getattr(owner, "buildings", None) or []:
+        per = float(building_inputs(b).get(good, 0.0) or 0.0)
+        if per <= 0 or condition_of(b) == "razed":
+            continue
+        crew = int((RECIPES.get(building_good(b)) or {}).get("workers", 1) or 1)
+        keep += per * max(1, int(getattr(b, "workers", 0) or 0) // max(1, crew))
+    return keep
+
+
 def held_for_works(owner: Any, good: str) -> float:
-    """Units of `good` in the owner's store that its works may count and draw."""
-    return max(0.0, float((getattr(owner, "inventory", None) or {}).get(good, 0.0) or 0.0))
+    """Units of `good` in the owner's store that its works may count and draw: all of it
+    but its buildings' input_reserve."""
+    held = float((getattr(owner, "inventory", None) or {}).get(good, 0.0) or 0.0)
+    return max(0.0, held - input_reserve(owner, good))
 
 
 def short_of(owner: Any) -> Dict[str, float]:

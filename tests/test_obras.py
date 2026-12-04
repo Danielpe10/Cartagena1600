@@ -611,3 +611,38 @@ def test_every_housing_tier_fits_under_the_depot_cap():
             assert t.depot_cap(good) >= qty, (tier, good, qty, t.depot_cap(good))
     assert t.depot_cap("fired_brick") >= config.GOV_HOUSING_BRICK_CASAS_GRANDES
     assert t.depot_cap("grain") == 0.0                         # not a depot good
+
+
+# --------------------------------------------------------------------------- works and the house's own inputs
+def _calera(e):
+    """The house whose mill burns piedra into cal."""
+    from resources import building_inputs
+    for a in e.agents:
+        if isinstance(a, Casa) and not a.bankrupt:
+            m = next((b for b in a.buildings if "piedra" in building_inputs(b)), None)
+            if m is not None:
+                return a, m
+    raise AssertionError("no calera")
+
+
+def test_a_work_leaves_the_houses_production_inputs_alone(monkeypatch):
+    """8a: a Calera rebuilding in stone neither counts nor draws the piedra its kiln burns
+    in a turn; only what it holds above that goes into the work."""
+    e = _engine(monkeypatch=monkeypatch)
+    for _ in range(3):
+        e.run_turn()
+    a, kiln = _calera(e)
+    kiln.condition = "damaged"
+    kiln.workers = max(kiln.workers, 6)
+    reserve = obras.input_reserve(a, "piedra")
+    assert reserve >= 2 * 3                                    # three batches at six hands
+    a.inventory["piedra"] = reserve + 5
+    w = e.obras.open(a, kiln, "rebuild", "stone", e.turn)
+    need = w["needs"]["piedra"]
+    assert obras.short_of(a)["piedra"] == pytest.approx(need - 5)    # only the 5 above the reserve count
+    a.gold = 50_000
+    e.obras.advance(e, e.turn + 1, {"events": []})
+    assert w["needs"]["piedra"] == pytest.approx(need - 5)           # ...and only they are drawn
+    assert a.inventory["piedra"] == pytest.approx(reserve)           # the kiln keeps its turn of piedra
+    kiln.condition = "razed"                                         # a ruin burns nothing: all of it is free
+    assert obras.input_reserve(a, "piedra") == 0
