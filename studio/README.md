@@ -832,3 +832,18 @@ sides still reading as a road, no visible quay edge, one prop five times.
   a cracked copper pan, scaffolding, materials pile (coral stone, lime casks, tiles, timber).
 - The build and review agents for the construction slices stalled without output. Where everything stands and what
   comes next: `docs/HANDOFF_2026-12-04_ashes_and_construction.md`.
+
+### 2026-12-04 — the 1586 map layer (branch `world-1586`; not in the view)
+- Daniel took every recommendation of `docs/MAP_1586.md` (D1-D15). Built as **data, a reader and a preview**:
+  `studio/maps/cartagena_real.ashes.json` (named by the world file's `ashes`), `ashes_layer.py` (`show`, `ground`),
+  `tests/test_ashes_layer.py`, `tools/maps/preview_ashes.py` → `docs/shots/map_1586_turn1.png`, `map_1600.png`
+  (and `*_core.png`). `ashes.NOT_BEFORE` now reads the layer's dates. No spend; nothing published.
+- Turn 1: 460 of 1678 houses, thirds 153/153/154 with half the stone core razed, no wall, empty harbour, the La
+  Caleta neck with its trench, El Boquerón and two burnt galleys (markers until `ruinas-2` is published here),
+  Getsemaní holding the friary and the slaughterhouse. D14: `period_note` corrected, anchorage moved off Manga.
+- Not seen by the QA reviewer: `qc.md` judges the live view, and the layer is not in it. The previews are for
+  Daniel's eye; a review comes with the wiring.
+- `real_map` now builds only the git-ignored grid when it is missing (`build_map.write_grid`). Before, loading the
+  map also redrew `cartagena_real.sketch.png` and `.view.png`; those committed pictures already differ from a fresh
+  build of the plan, so redrawing them is a deliberate map pass, not a side effect.
+- **Rule learned:** a tool that reads a map never rewrites the map's committed pictures; pictures are redrawn on purpose.

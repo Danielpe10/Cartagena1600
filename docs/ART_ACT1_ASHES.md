@@ -1,6 +1,6 @@
 # Act I, "Ashes": the city after Drake, in the spectator view
 
-**Status:** proposal and a code prototype, 2026-12-03; nothing in the view yet · **Owner:** Daniel · **Branch:** `art-ashes`
+**Status:** proposal and a code prototype, 2026-12-03; decisions of 2026-12-04 in §8 (the history overturned two points: see there); the 1586 map layer is built as data (`MAP_1586.md` §10); nothing in the view yet · **Owner:** Daniel · **Branch:** `art-ashes`
 **Reads with:** `GAME_CONCEPT.md` §2 and §4 (the 1586 start, Act I), `WORKSTREAM_ART.md`, `studio/README.md` (the rules), `studio/maps/cartagena_real.json` → `period_note`.
 
 ## 1. What changes
@@ -13,10 +13,10 @@ The picture becomes a gauge of the game: a house that prospers rebuilds in stone
 
 | Point | What I recall | What it means for the picture |
 |---|---|---|
-| The raid | Drake took the city on 9-11 February 1586 and held it until March or April (sources differ); ransom about 107,000-110,000 ducats; much of the city plundered and destroyed. How many houses burned is not confirmed | Burned districts, not a flattened city. Most houses scorched or standing |
-| What burned | Most houses were timber and thatch (bohíos); a few were stone and tile. Fire took the thatch first | Thatched houses mostly gone; stone houses scorched shells |
+| The raid | Drake took the city on 9-11 February 1586 and held it until March or April (sources differ); ransom about 107,000-110,000 ducats; much of the city plundered and destroyed. How many houses burned is not confirmed | Burned districts, not a flattened city. Most houses scorched or standing. *2026-12-04: 248 houses burned or pulled down, two thirds stone and tile (`LORE_1586.md`); see §8* |
+| What burned | Most houses were timber and thatch (bohíos); a few were stone and tile. Fire took the thatch first | Thatched houses mostly gone; stone houses scorched shells. *Overturned 2026-12-04 (§8): stone houses were razed too, most of them in the core* |
 | The cathedral | Under construction (begun about 1577). Damage in the raid is often told but **not confirmed**; Drake is said to have lodged in one of its chapels | Cathedral as a damaged building site, not the finished one |
-| **The wall** | **No town wall in 1586** (checked 2026-12-03). The defence was field works: a trench line across the La Caleta neck (the Bocagrande strip) made with sand-filled wine casks, two galleys in the bay firing in support, and **El Boquerón**, a small stone fort of eight guns on the channel. The English stormed the seaward end of the trench; one galley was set alight and beached under El Boquerón; the fort's men slipped away. The stone wall came decades later (Antonelli's design after the raid) | Turn 1 shows the broken field works and the battered fort, and the new wall's trace. The stone wall rises over Acts I-IV: the hundred-year public work of `GAME_CONCEPT.md` §6 |
+| **The wall** | **No town wall in 1586** (checked 2026-12-03). The defence was field works: a trench line across the La Caleta neck (the Bocagrande strip) made with sand-filled wine casks, two galleys in the bay firing in support, and **El Boquerón**, a small stone fort of eight guns on the channel. The English stormed the seaward end of the trench; one galley was set alight and beached under El Boquerón; the fort's men slipped away. The stone wall came decades later (Antonelli's design after the raid) | Turn 1 shows the broken field works and the battered fort, ~~and the new wall's trace~~ (*overturned 2026-12-04: no trace at turn 1; the timber line dates from 1595*). The stone wall rises over Acts I-IV: the hundred-year public work of `GAME_CONCEPT.md` §6 |
 | After the raid | The Crown pushed rebuilding in stone and tile | Rebuilt houses come back as the current (stone, tile) art: the approved sprites are the "after" picture |
 
 Decision 1 below: the ruins of 1586 are the field works and El Boquerón, not a town wall.
@@ -55,7 +55,7 @@ Bastions and gates follow the same cut. The existing `boca_puente_obra` (the gat
 | **Need new ruin art** (about 20) | timber buildings: `bodega`, `granero`, `aserradero`, `astillero`, `tinglado`; mills: `molino`, `trapiche`; churches and convents: `iglesia_santo_domingo`, `iglesia_san_francisco`, `iglesia_trinidad`, `convento`, `convento_huerta`; great civic: `palacio_gobernador`, `casa_gobierno`, `cabildo`, `cabildo_mayor`, `portales_a/b`; `torreon`, `hospital_lazaro` | Neglected and scorched from code until then; `ruinas-3` below |
 | **The cathedral** (`catedral`, `catedral_mayor`) | Under construction in 1586 | "En obra": the works state, not a ruin |
 | **Wall pieces** (`muralla*`, `baluarte*`, `puerta*`, `garita`) | | The wall's own stages (trazada → acabada) |
-| **Not in 1586 at all** | `boca_puente_obra` (1601), `iglesia_jesuitas` / `iglesia_compania` (Jesuits, about 1604), `palacio_inquisicion` (tribunal 1610), `castillo` (about 1657) | Hidden, their plot an empty lot, until their year (`ashes.NOT_BEFORE`; dates from memory) |
+| **Not in 1586 at all** | `boca_puente_obra` (1601), `iglesia_jesuitas` / `iglesia_compania` (Jesuits, about 1604), `palacio_inquisicion` (tribunal 1610), `castillo` (about 1657) | Hidden, their plot an empty lot, until their year (`ashes.NOT_BEFORE`; since 2026-12-04 checked and extended in `MAP_1586.md` §3 and kept as data in `studio/maps/cartagena_real.ashes.json`) |
 | **No ruin needed** | stalls, fountain, column, hoist, stone pile, cranes, piers, country houses and mine outside the town | As they are (stalls thinned by the recovery figure) |
 
 **Two more sheets proposed** (the 2×2 layout is proven, so both may go at once; 300 credits, about $0.18):
@@ -69,9 +69,9 @@ The studio rule stands: the spectator view never changes game state. So:
 | Building | Its stage at turn 1 | Its stage later |
 |---|---|---|
 | A simulated house's home (56) | From the house's debt at the start | Follows the house: cash rising for N turns moves it up one stage; bankrupt (`spectate.py` already knows "en la ruina") moves it to en ruinas, then solar |
-| Background houses (about 2,000 on the real map) | A **burn map** seeded at the start: three or four fires in the town core spread over blocks; thatch burns, stone scorches; the edges are only neglected | Rebuild at a city-wide pace taken from the economy (money stock against its start), in order of distance from the Plaza Mayor |
+| Background houses (about 2,000 on the real map) | A **burn map** seeded at the start: three or four fires in the town core spread over blocks; thatch burns, stone scorches; the edges are only neglected (*2026-12-04: stone razed too, half the stone core razed; §8*) | Rebuild at a city-wide pace taken from the economy (money stock against its start), in order of distance from the Plaza Mayor |
 | Landmarks | Cathedral: damaged works; others scorched or standing, by the history above | Hand-set per act |
-| The wall | trazada | **Request for Workstream A:** expose the wall works' progress in `turn_log` when the wall contracts exist (`GAME_CONCEPT.md` §6). Until then, by year |
+| The wall | ~~trazada~~ none (*2026-12-04*: none until 1595, timber line 1595-1608, stone from 1609) | **Request for Workstream A:** expose the wall works' progress in `turn_log` when the wall contracts exist (`GAME_CONCEPT.md` §6). Until then, by year |
 
 All of it is data in the map's world file (`ashes` block: burn seeds, stage thresholds, pace), so it is tuned without code.
 
@@ -111,3 +111,15 @@ All of it is data in the map's world file (`ashes` block: burn seeds, stage thre
 2. **Turn 1 by thirds:** one third razed (shells and lots), one third damaged (scorched or neglected), one third standing. Applies to the houses' own buildings (`REBUILDING_SYSTEM.md` §3) and to the background houses (the burn map).
 3. **Shell art:** `ruinas-1` test sheet approved for spend, 150 credits ("clear yes"). `ruinas-2` (cask trench, battered fort, burnt galley hull, rubble, cathedral works) only after `ruinas-1` is approved.
 4. **Rebuilding is gameplay (C):** designed in `REBUILDING_SYSTEM.md`. The view starts by inferring stages from money (B) and switches to the system's `condition` key when it exists.
+
+### Decisions of 2026-12-04 (Daniel, on `MAP_1586.md` D1-D15)
+
+Daniel took every recommendation of `MAP_1586.md`. Where the history found for Act I **overturned** this brief, it is marked.
+
+5. **The 1586 map is a layer** on the current world file, not a separate map (D1); the town **shrinks to the 1586 core**, about a quarter of today's houses, the north of the island and Getsemaní open ground, Getsemaní holding only the San Francisco friary and the slaughterhouse, and grows back over the century (D2, D13).
+6. **No wall at turn 1** (D3). *Overturns §2, §3 and §4 above ("the new wall's trace", the wall at "trazada" at turn 1): no trace was staked in 1586.* Antonelli's timber-and-brushwood line from 1595, stone from 1609, Getsemaní's walls from 1631. The wall's code stages stand; a timber stage (`empalizada`) comes first.
+7. **Stone houses can be razed** in the 1586 start (D5). *Overturns §2 and §4 ("stone scorches"): the governor's word is "burned and pulled down", and two thirds of the 248 lost houses were stone and tile.* "Stone scorches" may stay for later fires.
+8. **Thirds kept overall, the razed third in the stone core** (D4): about half razed round the Plaza Mayor, about a fifth at the edges; the Plaza Mayor's own fronts scorched or standing. Decision 2 above stands for the totals.
+9. **The rest as `MAP_1586.md` recommends:** the La Caleta neck as land with the cask trench across it (D6); El Boquerón blown up, the approved art with rubble (D7); an empty harbour at turn 1, two burnt galleys under El Boquerón (D8); real names only in the title card and the history text (D9); the new not-before dates (D10); a well, not a fountain, on the Plaza Mayor (D11); the customs house a plain warehouse until about 1620 (D12); `period_note` corrected and the anchorage moved off Manga (D14); **no new art sheet now** (D15).
+
+Built on branch `world-1586`: `MAP_1586.md` §10 (layer, reader, tests, previews `docs/shots/map_1586_turn1.png` and `map_1600.png`, and the art still needed).
