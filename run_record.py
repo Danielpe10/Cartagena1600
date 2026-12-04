@@ -1,0 +1,196 @@
+# -*- coding: utf-8 -*-
+"""
+run_record.py -- everything a played or watched run leaves behind, in one folder
+================================================================================
+play_server.py makes one RunRecorder per run.  The folder is logs/runs/<date>_<time>_s<seed>_<start>/:
+
+    run.json          how the run was started (arguments, seed, start, map, brain, branch and commit, code
+                      version) and, once it ends, when and why, the turns played and any export that failed
+    turns.jsonl       every turn's full log, one JSON object a line, written as the turn ends (a crash loses
+                      nothing already played)
+    map.jsonl         with the 1586 layer: the year, houses by stage and the wall's stretches, a line a turn
+    world_latest.sav  the whole world every RECORD_SAVE_EVERY turns (SimEngine.load reads it; run on from it)
+
+and when the run ends (the server stopped with Ctrl+C, --turns reached, or /end_run):
+
+    world_final.sav   the world at the end
+    run.txt           the readable run log (SimEngine.export_txt)
+    report.html       the charts (SimEngine.export_html; opens in any browser)
+    thoughts.json     every line the brain gave (voices, plans, moods)
+    brain_journal.txt the brain's prompts and answers of this run (the slice of logs/cerebro_journal.txt)
+    decisions.jsonl   the agents' orders and what became of them (the slice of logs/decisions.jsonl)
+    summary.md        the headline: year, people, treasury, wall, rebuilding, houses, the player
+
+Each step of the ending is tried on its own: one failing export does not stop the others; failures are listed
+in run.json.  finish() runs once, whatever calls it first.  Closing the console window kills the process without
+running exit handlers on Windows: stop the server with Ctrl+C.  Even then turns.jsonl and world_latest.sav hold
+the run up to the last turn (or the last save).
+"""
+from __future__ import annotations
+
+import datetime
+import json
+import os
+import subprocess
+import threading
+from typing import Any, Callable, Dict, List, Optional
+
+_ROOT = os.path.dirname(os.path.abspath(__file__))
+RECORD_SAVE_EVERY = 10          # turns between world saves during the run
+
+
+def _git(*args: str) -> str:
+    try:
+        return subprocess.run(["git", *args], cwd=_ROOT, capture_output=True, text=True, timeout=10).stdout.strip()
+    except Exception:
+        return ""
+
+
+def _size(path: str) -> int:
+    try:
+        return os.path.getsize(path)
+    except OSError:
+        return 0
+
+
+class RunRecorder:
+    def __init__(self, sim: Any, meta: Dict[str, Any], thoughts: Optional[Callable[[], List[dict]]] = None,
+                 brain_status: Optional[Callable[[], dict]] = None, root: Optional[str] = None):
+        self.sim = sim
+        self.thoughts = thoughts
+        self.brain_status = brain_status
+        self._lock = threading.Lock()
+        self._done = False
+        stamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
+        name = "{}_s{}_{}".format(stamp, getattr(sim, "seed", ""), meta.get("start", ""))
+        self.folder = os.path.join(root or os.path.join(_ROOT, "logs", "runs"), name)
+        os.makedirs(self.folder, exist_ok=True)
+        import agent_actions
+        import cerebro_cartagena as cerebro
+        self._slices = {"brain_journal.txt": (cerebro.JOURNAL_FILE, _size(cerebro.JOURNAL_FILE)),
+                        "decisions.jsonl": (agent_actions.DECISIONS_FILE, _size(agent_actions.DECISIONS_FILE))}
+        try:
+            import worldstate
+            code = worldstate.code_version()
+        except Exception:
+            code = ""
+        self.meta = dict(meta)
+        self.meta.update({"folder": self.folder, "started": datetime.datetime.now().isoformat(timespec="seconds"),
+                          "branch": _git("branch", "--show-current"), "commit": _git("rev-parse", "--short", "HEAD"),
+                          "uncommitted": bool(_git("status", "--porcelain", "--untracked-files=no")),
+                          "code_version": code, "seed": getattr(sim, "seed", None),
+                          "turn_at_start": int(getattr(sim, "turn", 0) or 0), "errors": []})
+        self._write_meta()
+        print("  Registro de la partida: {}".format(self.folder))
+
+    # -- during the run ----------------------------------------------------------------------------------------
+    def _write_meta(self) -> None:
+        with open(os.path.join(self.folder, "run.json"), "w", encoding="utf-8") as f:
+            json.dump(self.meta, f, indent=2, ensure_ascii=False, default=str)
+
+    def turn(self, tl: dict, map_state: Optional[dict] = None) -> None:
+        """After every turn: the turn's log, the map line, and the world every RECORD_SAVE_EVERY turns."""
+        with self._lock:
+            if self._done:
+                return
+            with open(os.path.join(self.folder, "turns.jsonl"), "a", encoding="utf-8") as f:
+                f.write(json.dumps(tl, ensure_ascii=False, default=str) + "\n")
+            if map_state:
+                line = dict(map_state, turn=tl.get("turn"))
+                with open(os.path.join(self.folder, "map.jsonl"), "a", encoding="utf-8") as f:
+                    f.write(json.dumps(line, ensure_ascii=False, default=str) + "\n")
+            t = int(tl.get("turn") or 0)
+            if t and t % RECORD_SAVE_EVERY == 0:
+                self._try("world_latest.sav", lambda p: self.sim.save(p))
+
+    # -- at the end --------------------------------------------------------------------------------------------
+    def _try(self, name: str, fn: Callable[[str], Any]) -> None:
+        path = os.path.join(self.folder, name)
+        try:
+            fn(path)
+        except Exception as e:                                   # one failing export never stops the others
+            self.meta["errors"].append("{}: {}: {}".format(name, type(e).__name__, e))
+
+    def _slice(self, path: str, src: str, offset: int) -> None:
+        if not os.path.exists(src):
+            return
+        start = offset if _size(src) >= offset else 0              # the journal was set aside and begun again
+        with open(src, "rb") as f, open(path, "wb") as out:
+            f.seek(start)
+            out.write(f.read())
+
+    def finish(self, reason: str) -> str:
+        """Write everything the run leaves behind.  Once; later calls return the folder."""
+        with self._lock:
+            if self._done:
+                return self.folder
+            self._done = True
+        sim = self.sim
+        self._try("world_final.sav", lambda p: sim.save(p))
+        self._try("run.txt", lambda p: sim.export_txt(p))
+        self._try("report.html", lambda p: sim.export_html(p))
+        if self.thoughts:
+            self._try("thoughts.json", self._thoughts)
+        for name, (src, offset) in self._slices.items():
+            self._try(name, lambda p, s=src, o=offset: self._slice(p, s, o))
+        self._try("summary.md", self._summary)
+        self.meta.update({"ended": datetime.datetime.now().isoformat(timespec="seconds"), "reason": reason,
+                          "turns": len(getattr(sim, "log", None) or []),
+                          "last_turn": int(getattr(sim, "turn", 0) or 0)})
+        if self.brain_status:
+            try:
+                self.meta["brain"] = self.brain_status()
+            except Exception:
+                pass
+        self.meta["files"] = sorted(os.listdir(self.folder))
+        self._write_meta()
+        print("  Partida guardada ({}): {}".format(reason, self.folder))
+        return self.folder
+
+    def _thoughts(self, path: str) -> None:
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(self.thoughts(), f, indent=1, ensure_ascii=False, default=str)
+
+    def _summary(self, path: str) -> None:
+        sim = self.sim
+        log = getattr(sim, "log", None) or []
+        tl = log[-1] if log else {}
+        town, gov = tl.get("town") or {}, tl.get("governor") or {}
+        agents = tl.get("agents") or []
+        lines = ["# Run {}".format(os.path.basename(self.folder)), "",
+                 "- Started: {} · start {} · map {} · seed {} · brain {}".format(
+                     self.meta.get("started"), self.meta.get("start"), self.meta.get("map"), self.meta.get("seed"),
+                     self.meta.get("provider")),
+                 "- Code: branch `{}` at `{}`{}".format(self.meta.get("branch"), self.meta.get("commit"),
+                                                       " (with uncommitted changes)" if self.meta.get("uncommitted") else ""),
+                 "- Turns played: {} (last turn {})".format(len(log), tl.get("turn", 0))]
+        first = log[0] if log else {}
+        try:
+            import ashes_view
+            if self.meta.get("start") == "1586":
+                lines.append("- Years: {} to {}".format(ashes_view.year_of(first.get("turn", 0)), ashes_view.year_of(tl.get("turn", 0))))
+        except Exception:
+            pass
+        lines += ["", "## The city", "",
+                  "| | first turn | last turn |", "|---|---|---|",
+                  "| Population | {} | {} |".format((first.get("town") or {}).get("population", ""), town.get("population", "")),
+                  "| Contentment | {} | {} |".format((first.get("town") or {}).get("happiness", ""), town.get("happiness", "")),
+                  "| Treasury (pesos) | {} | {} |".format(round(float((first.get("governor") or {}).get("treasury") or 0)),
+                                                         round(float(gov.get("treasury") or 0))),
+                  "| Buildings sound (share) | {} | {} |".format((first.get("city") or {}).get("rebuilt_share", ""),
+                                                               (tl.get("city") or {}).get("rebuilt_share", ""))]
+        m = tl.get("muralla") or {}
+        if m:
+            lines.append("| Wall stretches built | | {} of {} ({} por remate, {} por administración; {} contracts failed) |".format(
+                m.get("built", 0), m.get("total", 0), m.get("by_remate", 0), m.get("by_administracion", 0), m.get("failed", 0)))
+        live = [a for a in agents if not a.get("bankrupt")]
+        lines += ["", "## The houses", "", "{} houses, {} bankrupt.".format(len(agents), len(agents) - len(live)), "",
+                  "| House | Type | Archetype | Gold | Cash flow | Bankrupt |", "|---|---|---|---|---|---|"]
+        for a in sorted(agents, key=lambda a: -float(a.get("gold") or 0)):
+            lines.append("| {} | {} | {} | {} | {} | {} |".format(
+                a.get("name"), a.get("agent_type", ""), a.get("archetype", ""), round(float(a.get("gold") or 0)),
+                round(float(a.get("true_cash_flow") or 0)), "yes" if a.get("bankrupt") else ""))
+        if self.meta["errors"]:
+            lines += ["", "## Exports that failed", ""] + ["- " + e for e in self.meta["errors"]]
+        with open(path, "w", encoding="utf-8") as f:
+            f.write("\n".join(lines) + "\n")

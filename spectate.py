@@ -45,6 +45,9 @@ bp = Blueprint("spectate", __name__)
 _get_sim: Callable[[], Any] = lambda: None
 _brain: Optional[cerebro.Cerebro] = None
 _step_lock = threading.Lock()
+on_turn: Optional[Callable[..., None]] = None   # play_server's run recorder: on_turn(turn_log, map_state)
+max_turns: Optional[int] = None                 # play_server --turns: the run ends there
+on_end: Optional[Callable[[str], Any]] = None   # play_server: finish the run's record
 _homes: Dict[str, Tuple[int, int]] = {}
 _last_fleet_state: Dict[str, str] = {}
 
@@ -923,7 +926,14 @@ def spectate_step():
         return jsonify({"error": "Simulation not started"}), 503
     since = request.args.get("since", 0, type=int)
     with _step_lock:
+        if max_turns is not None and int(sim.turn or 0) >= max_turns:     # the run is over: --turns reached
+            if on_end:
+                on_end("turns reached")
+            return jsonify({"error": "La partida terminó en el turno {}".format(sim.turn), "ended": True}), 409
         agent_actions.expire(sim, sim.turn)
         tl = sim.run_turn()
         brain().submit(tl)
-        return jsonify(_build_state(tl, since))
+        state = _build_state(tl, since)
+        if on_turn:
+            on_turn(tl, {k: state[k] for k in ("year", "wall", "houses_stage") if k in state} or None)
+        return jsonify(state)

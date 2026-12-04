@@ -26,6 +26,7 @@ import city_map as _city_map
 app  = Flask(__name__)
 CORS(app)
 _sim: Optional[SimEngine] = None
+_recorder = None          # run_record.RunRecorder of this run (set in __main__)
 
 # ── Production-chain groups (for tariff & import panels) ─────────────────────
 CHAIN_GROUPS = [
@@ -5242,7 +5243,8 @@ def end_run():
         _sim.export_html(html_path)
     except Exception as e:
         html_path = None   # txt saved successfully; html failed non-fatally
-    return jsonify({"ok": True, "txt": txt_path, "html": html_path, "turns": n_turns})
+    folder = _recorder.finish("end_run") if _recorder else None      # the run's whole record (run_record.py)
+    return jsonify({"ok": True, "txt": txt_path, "html": html_path, "turns": n_turns, "folder": folder})
 
 
 @app.route('/turn', methods=['POST'])
@@ -5250,7 +5252,13 @@ def advance_turn():
     """Advance the simulation by one turn and return the turn log."""
     if _sim is None:
         return jsonify({"error": "Simulation not started"}), 503
+    if _spectate.max_turns is not None and int(_sim.turn or 0) >= _spectate.max_turns:
+        if _recorder:
+            _recorder.finish("turns reached")
+        return jsonify({"error": "La partida terminó en el turno {}".format(_sim.turn), "ended": True}), 409
     turn_log = _sim.run_turn()
+    if _recorder:
+        _recorder.turn(turn_log, _spectate._ashes_state() or None)
     return jsonify({"ok": True, "turn_log": turn_log})
 
 
@@ -5704,6 +5712,18 @@ if __name__ == '__main__':
                    help="1586: the city after Drake's fire (config.START_1586_THIRDS), shown on the real map's 1586 "
                         "layer unless --map says otherwise; 1600: the standing city (default)")
     args = p.parse_args()
+
+    # Another server already answering on this port would take the browser's requests: on Windows two servers can
+    # hold one port, and the older one answers (2026-12-04: a forgotten server showed the 1600 city to a 1586 run).
+    import socket as _socket
+    with _socket.socket(_socket.AF_INET, _socket.SOCK_STREAM) as _s:
+        _s.settimeout(0.5)
+        if _s.connect_ex(("127.0.0.1", args.port)) == 0:
+            print(f"\n  ERROR: something is already serving http://localhost:{args.port}.")
+            print(f"  Stop it first (PowerShell: Get-NetTCPConnection -LocalPort {args.port} -State Listen | "
+                  f"Select OwningProcess; then Stop-Process -Id <id>), or use --port <another>.\n")
+            sys.exit(1)
+
     if args.start == "1586":
         cfg.START_1586_THIRDS = True
         if args.map == "standard":
@@ -5726,6 +5746,20 @@ if __name__ == '__main__':
         print("  Sin jugador — arranca sin Casa del jugador. Usa --player \"Nombre\" para entrar.")
 
     print(f"  Semilla: {args.seed}  |  Puerto: {args.port}  |  Arranque: {args.start}  |  Mapa: {args.map}")
+
+    # The run's record: logs/runs/<stamp>_s<seed>_<start>/, written every turn and finished at the end (run_record.py)
+    import run_record
+    _brain = _spectate.brain()
+    _recorder = run_record.RunRecorder(
+        _sim, {"argv": sys.argv[1:], "start": args.start, "map": args.map, "spectate": args.spectate,
+               "player": args.player, "archetype": args.archetype if args.player else None, "max_turns": args.turns,
+               "provider": _brain.status().get("provider"), "model": _brain.status().get("model")},
+        thoughts=lambda: _brain.thoughts_since(0), brain_status=_brain.status)
+    _spectate.on_turn = _recorder.turn
+    _spectate.on_end = _recorder.finish
+    _spectate.max_turns = args.turns
+    atexit.register(_recorder.finish, "server stopped")
+    print(f"  Cerebro: {_brain.status().get('provider')}  |  Turnos: hasta {args.turns}  |  Parar: Ctrl+C (guarda todo)")
     _open_url = f"http://localhost:{args.port}" + ("/spectate" if args.spectate else "")
     print(f"  Abriendo {_open_url} ...")
     print(f"  Vista espectador (OBS): http://localhost:{args.port}/spectate")
