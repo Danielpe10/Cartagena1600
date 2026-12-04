@@ -469,6 +469,47 @@ def test_the_retention_is_paid_only_when_the_stretch_stands(monkeypatch):
     assert s["paid"] == pytest.approx(s["price"], abs=0.01)
 
 
+def test_a_builder_that_failed_never_gets_that_stretch_again_and_waits_to_bid(monkeypatch):
+    """QA 2026-12-04, finding 2: a failed builder won the same stretch again and sank its
+    materials again. It may not bid for that stretch again, nor for any for
+    MURALLA_FAILED_BAR_TURNS turns; a bid it had standing is not awarded; the rules skip it."""
+    e, m = _cried(monkeypatch=monkeypatch)
+    a, s = _slow_builder(e, m, monkeypatch)
+    n = s["n"]
+    s["due"] = e.turn                                                      # the deadline is this turn
+    log = e.run_turn()
+    assert any(x.get("name") == "MURALLA_FAILED" and x["house"] == a.name for x in log["events"])
+    failed_at = e.turn
+    monkeypatch.setattr(config, "MURALLA_TREASURY_FLOOR", 0.0)
+    e.governor.treasury = 5000.0
+    m._cry(e, e.turn, [])
+    assert m.auction["n"] == n                                             # the same stretch, cried again
+    c = m.auction["ceiling"]
+    a.gold = max(a.gold, 2000.0)
+    r = _bid(e, a.name, round(c * 0.9))
+    assert not r["applied"] and r["gate"] == "standing"
+    assert muralla.bid_line(e, a, a.name) is None                         # not offered in its briefing
+    later = failed_at + config.MURALLA_FAILED_BAR_TURNS
+    bid = lambda t: aa.apply_order(e, a.name, {"verb": "BID", "obra": "muralla", "price": round(c * 0.9)}, t)
+    assert bid(later)["gate"] == "standing"                                # that stretch: never again
+    m.auction["n"] = n + 1                                                 # another stretch...
+    assert bid(later - 1)["gate"] == "standing"                            # ...not while the bar runs
+    assert bid(later)["applied"]                                           # ...and freely once it is over
+    # a standing bid of a barred house is not awarded; a clean bidder wins at a higher price
+    b = _builder(e, but=(a.name,))
+    m.auction.update({"n": n, "closes": e.turn})
+    m.auction["bids"] = {a.name: {"price": round(c * 0.6), "turn": e.turn, "seq": 1},
+                         b.name: {"price": round(c * 0.9), "turn": e.turn, "seq": 2}}
+    m._close(e, e.turn, [])
+    assert m.stretches[n - 1]["builder"] == b.name
+    # the rules do not bid for a barred house
+    m.auction = {"obra": muralla.OBRA, "n": n + 2, "ceiling": c, "opened": e.turn, "closes": e.turn + 2, "bids": {}}
+    monkeypatch.setattr(config, "MURALLA_RULE_BIDDER_CHAINS", tuple({b2.chain.name for b2 in a.buildings if getattr(b2, "chain", None)}))
+    a.gold = 50000.0
+    muralla.rule_bids(e, e.turn)
+    assert a.name not in m.auction["bids"]
+
+
 def test_turn_log_carries_the_wall_for_the_view():
     e = _engine()
     log = e.run_turn()

@@ -18,7 +18,9 @@ The remate, each turn (Muralla.step, after the works advance):
      standing: a live house holding the MURALLA_BID_LICENCE licence; legality: a stretch
      is cried, the price is at most the ceiling and at least MURALLA_BID_FLOOR_SHARE of
      it; means: cash >= MURALLA_BID_MIN_CASH and >= MURALLA_BID_CASH_SHARE x the price;
-     rate: no stretch already in its charge, and a second bid only lower than its first.
+     rate: no stretch already in its charge, and a second bid only lower than its first;
+     a house whose contract failed bids for no stretch for MURALLA_FAILED_BAR_TURNS turns
+     and never again for the stretch it failed (standing; QA 2026-12-04, finding 2).
   3. When the auction closes the lowest bid wins (the earliest on a tie). The stretch
      becomes a work of the winning house (mode "remate"): it buys the materials on the
      market (Casa.desired_purchase asks for what its works need) and pays the labour
@@ -31,7 +33,7 @@ The remate, each turn (Muralla.step, after the works advance):
   4. A winner that fails to deliver (its work abandoned by the book: stalled or
      bankrupt; or not standing by award + turns + MURALLA_GRACE_TURNS) loses the
      contract and is fined MURALLA_PENALTY_SHARE x the price (agent_actions._crown_fine:
-     what its cash cannot pay it owes the Crown). The stretch is cried again.
+     what its cash cannot pay it owes the Crown), and is barred (step 2). The stretch is cried again.
   5. No bidder: the Crown builds it por administración, owner = the Crown (its cash
      is the treasury): MURALLA_ADMIN_COST_FACTOR x the materials and the labour; it
      buys the materials from the houses that hold them at the market price (never a
@@ -131,8 +133,19 @@ class Muralla:
         self.paid_total = 0.0
         self.crown: Optional[Crown] = None
         self.paid_this_turn = 0.0
+        self.barred: Dict[str, int] = {}     # house -> the first turn it may bid again, after a failed contract
 
     # ---------------------------------------------------------------- queries
+    def barred_for(self, name: str, turn: int, n: Optional[int] = None) -> Optional[str]:
+        """Why `name` may not bid now (None: it may). A house whose contract failed is barred from
+        bidding until MURALLA_FAILED_BAR_TURNS turns have passed, and never again for that stretch."""
+        if n is not None and name in (self.stretches[n - 1].get("failed_by") or []):
+            return "no cumplió el lienzo {}: no se le vuelve a rematar".format(n)
+        until = (getattr(self, "barred", None) or {}).get(name)
+        if until is not None and int(turn) < until:
+            return "no cumplió un remate de la muralla: no puede pujar hasta la vuelta {}".format(until)
+        return None
+
     def count(self, state: str) -> int:
         return sum(1 for s in self.stretches if s["state"] == state)
 
@@ -174,6 +187,10 @@ class Muralla:
         if price < floor - 1e-6:
             act["_gate"] = "legality"
             return False, "puja temeraria: por menos de {:.0f} pesos no hay obra".format(floor)
+        why = self.barred_for(name, turn, a["n"])
+        if why is not None:
+            act["_gate"] = "standing"
+            return False, why
         need = max(float(config.MURALLA_BID_MIN_CASH), float(config.MURALLA_BID_CASH_SHARE) * price)
         if float(agent.gold) < need:
             act["_gate"] = "means"
@@ -261,6 +278,12 @@ class Muralla:
         fine = 0.0
         if s["mode"] == "remate":
             self.failed += 1
+            # QA 2026-12-04, finding 2: a failed builder won the same stretch again and sank its
+            # materials again. It never gets this stretch again, and bids for none for a while.
+            s["failed_by"] = list(s.get("failed_by") or []) + [s["builder"]]
+            if not isinstance(getattr(self, "barred", None), dict):
+                self.barred = {}
+            self.barred[s["builder"]] = int(turn) + int(config.MURALLA_FAILED_BAR_TURNS)
             house = next((a for a in sim.agents if a.name == s["builder"]), None)
             if house is not None and not getattr(house, "bankrupt", False):
                 import agent_actions
@@ -279,7 +302,8 @@ class Muralla:
         a, self.auction = self.auction, None
         s = self.stretches[a["n"] - 1]
         live = {x.name: x for x in sim.agents if not getattr(x, "bankrupt", False)}
-        bids = sorted(((n, b) for n, b in a["bids"].items() if n in live and self.contract_of(n) is None),
+        bids = sorted(((n, b) for n, b in a["bids"].items()
+                       if n in live and self.contract_of(n) is None and self.barred_for(n, turn, a["n"]) is None),
                       key=lambda kv: (kv[1]["price"], kv[1]["seq"]))
         if bids:
             name, b = bids[0]
@@ -393,6 +417,8 @@ def bid_line(sim: Any, agent: Any, name: str) -> Optional[Tuple[str, str]]:
         return None
     if config.MURALLA_BID_LICENCE not in (getattr(agent, "licenses", None) or set()) or m.contract_of(name) is not None:
         return None
+    if m.barred_for(name, getattr(sim, "turn", 0), a["n"]) is not None:
+        return None
     if float(agent.gold) < max(float(config.MURALLA_BID_MIN_CASH), float(config.MURALLA_BID_CASH_SHARE) * a["ceiling"] * float(config.MURALLA_BID_FLOOR_SHARE)):
         return None
     low = m.lowest_bid()
@@ -425,6 +451,8 @@ def rule_bids(sim: Any, turn: int) -> int:
             continue                     # a player's building house bids only when the player says so
         if not any(getattr(getattr(b, "chain", None), "name", None) in config.MURALLA_RULE_BIDDER_CHAINS for b in blds):
             continue
+        if m.barred_for(h.name, turn, a["n"]) is not None:
+            continue                     # a failed builder waits out its bar (the gate would refuse it)
         cost = estimate(sim, h)
         if float(h.gold) < cost * float(config.MURALLA_RULE_CASH_COVER):
             continue

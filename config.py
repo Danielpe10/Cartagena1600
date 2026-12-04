@@ -1093,6 +1093,10 @@ MURALLA_RETENTION_SHARE:    float = 0.2
 # or whose work the book abandons, loses the contract and pays this share of its bid.
 MURALLA_GRACE_TURNS:        int   = 6
 MURALLA_PENALTY_SHARE:      float = 0.25
+# A builder whose contract failed may not bid for any stretch for this many turns (two
+# years), nor ever again for the stretch it failed (QA 2026-12-04, finding 2: the same
+# Calera failed one stretch three times, each time sinking its materials).
+MURALLA_FAILED_BAR_TURNS:   int   = 8
 # No bidder: the Crown builds por administración, dearer: materials and labour x this;
 # it buys the materials from the houses that hold them, at most this share of the
 # treasury a turn.
