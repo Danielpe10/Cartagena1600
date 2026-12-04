@@ -7,9 +7,9 @@
 | Branch | Based on | What | State |
 |---|---|---|---|
 | `art-ashes` | `main` (merged in after main was rewritten) | Act I art brief, `tools/art/ashes.py` (damage stages from code, `RUIN_OF`, `NOT_BEFORE`), sheets `ruinas-1..4`, design docs | Docs and specs only; nothing in the spectator view yet |
-| `construction-goods` | `main` | Goods `piedra`, `cal`, `teja`; quarry, lime kiln, tile works; Governor housing buys them; whole roster spawns (`DEFAULT_COMPANIES` 49 → 57) | 131 tests pass, ontology clean, golden updated |
-| `construction-works` | `construction-goods` | `obras.py`: every building takes materials and turns; `condition`/`material`; REBUILD and REPAIR verbs; 1586 start by thirds (switch `START_1586_THIRDS`, off); depot no longer discards stock | 146 tests pass, ontology clean, golden updated |
-| `construction-contracts` | `construction-works` | **Empty.** The build agent stalled before writing anything | Start here (brief below) |
+| `construction-goods` | `main` | Goods `piedra`, `cal`, `teja`; quarry, lime kiln, tile works; Governor housing buys them; whole roster spawns (`DEFAULT_COMPANIES` 49 → 57) | Reviewed and fixed (G1-G5): 144 tests pass, ontology clean, golden updated. Head `df4497b` |
+| `construction-works` | `construction-goods` | `obras.py`: every building takes materials and turns; `condition`/`material`; REBUILD and REPAIR verbs; 1586 start by thirds (switch `START_1586_THIRDS`, off; producers spared, step B); depot no longer discards stock; stalled works abandoned | Reviewed and fixed (W1-W6 and more): 200 tests pass, ontology clean, golden updated. Head `48a3ef4` |
+| `construction-contracts` | `construction-works` | **Empty** (fast-forwarded to the fixed works head `48a3ef4`) | Start here (brief below) |
 
 ## Design documents (on `art-ashes`)
 
@@ -52,8 +52,9 @@ From the works slice (`docs/ECON_REVIEW_FINDINGS_2026-12-01.md`, last two entrie
 
 In order, a commit after each, tests and ontology green, golden updated with a reason when it moves:
 - **A. Wear.** Sound buildings become damaged over time by material (thatch fastest, stone slowest), seeded, constants in config.
-- **B. Spare the producers in the 1586 start.** Quarries, kilns, tile works, sawmills, clay pits, timber camps and farms stood outside the town; only town buildings take the thirds.
+- **B. Spare the producers in the 1586 start.** **Done on `construction-works`** (`90cee1f`), brought forward because the review fixes made the 1586 start deadlock without it.
 - **C. The three money bugs** above, a test each.
+- **Also:** tune `TOWN_DEPOT_TREASURY_SHARE` (Daniel kept 0.05 a turn; the Tejar and Calera need the new buyers first).
 - **D. The wall by auction (remate).** Stretches with piedra, cal and labour; the Governor funds a `muralla` line; licensed builders `BID <obra> <price>`; lowest bid under the ceiling wins; treasury pays in instalments (named flow); no bidder means the Crown builds por administración at a higher cost. Write `turn_log["muralla"] = {"built", "total", "in_progress"}` for the view.
 - **E. Maestro de obras and the concierto.** One or two builder houses in the roster with an obrador; contracts by letter (OFFER with an `obra` term, ACCEPT opens the work); advance, completion payment, penalty, unpaid balance to the debt book; por administración stays the fallback.
 - **F. The builders' guild.** Gates who may contract (builder's licence through the existing licence path) and a minimum rate the Cabildo can set or break.
@@ -63,7 +64,7 @@ In order, a commit after each, tests and ontology green, golden updated with a r
 ## Pull requests (open on GitHub; the test check runs on each)
 
 - `art-ashes` → `main`: **open** (Daniel opened it 2026-12-04).
-- `construction-goods` → `main` and `construction-works` → `construction-goods`: reviewed; open after the fixes in `docs/reviews/2026-12-04/README.md`.
+- `construction-goods` → `main` and `construction-works` → `construction-goods`: **reviewed and fixed; ready to open** (outcome in `docs/reviews/2026-12-04/README.md`).
 
 ## Studio files that live only on the laptop
 
