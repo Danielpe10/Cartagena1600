@@ -86,7 +86,7 @@ VERBS: Dict[str, dict] = {
                "limit": "GOV_ORDER_TARIFF_STEP per order; up to GOV_ORDER_TARIFF_MAX", "es": "fija el arancel de entrada"},
     "SPEND":  {"who": "governor", "args": "<garrison|guards|patrols|sanitation|housing|escolta> <PoE per turn | auto>",
                "standing": "the Governor",
-               "limit": "up to GOV_ORDER_SPEND_MAX_MULT × the line's full-effect level; paid pro rata if the treasury is short",
+               "limit": "up to GOV_ORDER_SPEND_MAX_MULT × the line's full-effect level, or the rule's own cap where a full chest has raised it; housing only what the building fund has room for; paid pro rata if the treasury is short",
                "es": "manda el gasto de una partida"},
     "DENY":   {"who": "governor", "args": "<house>", "standing": "the Governor; that house has an open petition",
                "limit": "", "es": "deniega una petición"},
@@ -656,6 +656,22 @@ def spend_full_effect(line: str) -> float:
                   "housing": config.GOV_HOUSING_MAX, "escolta": config.ESCOLTA_REAL_MAX}[line])
 
 
+def spend_order_top(sim: Any, line: str) -> float:
+    """Most a Governor's order may pay a line each turn. It is the limit the rule Governor works under:
+    GOV_ORDER_SPEND_MAX_MULT times full effect, or the rule's own cap when a full chest has raised
+    it further (ruled 2026-12-04: the agent's limit is raised to the rule's). The chest does not
+    raise the escolta, for the rule or for the agent."""
+    if line == "garrison":
+        return float(getattr(sim.governor, "situado_received", 0.0) or spend_full_effect("garrison")) * 1.25
+    mult = config.GOV_ORDER_SPEND_MAX_MULT
+    if line != "escolta":
+        rule = float(getattr(sim.governor, "cap_mult", 1.0) or 1.0)
+        if line == "housing" and getattr(sim.governor, "ratchet_mode", "") in ("investment", "stimulus"):
+            rule *= 1.25                           # the rule's own housing boost with a full chest
+        mult = max(mult, rule)
+    return spend_full_effect(line) * mult
+
+
 def _matter(sim: Any, act: dict) -> Tuple[str, Optional[float], Optional[float], str]:
     """(subject, value asked, value in force now, canonical text) of a TAX / TARIFF / SPEND order."""
     d = sim.directives
@@ -735,9 +751,7 @@ def _govern(sim: Any, act: dict, turn: int, label) -> Tuple[bool, str]:
             d.spending_orders.pop(act["line"], None)
             msg = "devuelve el gasto de {} a la regla de la Real Hacienda".format(_LINE_ES[act["line"]])
         else:
-            top = spend_full_effect(act["line"]) * config.GOV_ORDER_SPEND_MAX_MULT                      # rate
-            if act["line"] == "garrison":
-                top = float(getattr(sim.governor, "situado_received", 0.0) or spend_full_effect("garrison")) * 1.25
+            top = spend_order_top(sim, act["line"])                                                    # rate
             new = round(max(0.0, min(top, float(want))), 1)
             if new < want:
                 note = " [recortado al máximo de la partida: {:.0f}]".format(top)
@@ -1328,10 +1342,14 @@ def orders_open(sim: Any, name: str, good_aliases: Optional[Dict[str, str]] = No
             gov.tax_rate, config.GOV_ORDER_TAX_MIN, config.GOV_ORDER_TAX_MAX))
         add("TARIFF", '{"verb":"TARIFF","good":"clothing","rate":40}', "duty on one imported good; {:.0f} points per order".format(config.GOV_ORDER_TARIFF_STEP * 100))
         for line in out["lines"]:
-            top = spend_full_effect(line) * (1.25 if line == "garrison" else config.GOV_ORDER_SPEND_MAX_MULT)
+            top = spend_order_top(sim, line)
+            room = ""
+            if line == "housing":
+                room = "; paid only what the building fund has room for ({:.0f} now)".format(
+                    max(0.0, config.GOV_HOUSING_FUND_MAX - float(getattr(gov, "housing_build_fund", 0.0))))
             add("SPEND", '{{"verb":"SPEND","line":"{}","amount":{:.0f}}}'.format(line, getattr(gov, _SPEND_ATTR[line], 0.0)),
-                "paid EVERY turn; now {:.0f}, full effect at {:.0f}, at most {:.0f}; \"auto\":true returns it to the rule".format(
-                    getattr(gov, _SPEND_ATTR[line], 0.0), spend_full_effect(line), top))
+                "paid EVERY turn; now {:.0f}, full effect at {:.0f}, at most {:.0f}{}; \"auto\":true returns it to the rule".format(
+                    getattr(gov, _SPEND_ATTR[line], 0.0), spend_full_effect(line), top, room))
         out["houses"] = sorted(getattr(sim, "petitions", None).open) if getattr(sim, "petitions", None) else []
         for h in out["houses"]:
             add("DENY", '{{"verb":"DENY","house":"{}"}}'.format(h), "refuses its petition ({})".format(sim.petitions.open[h]["text"]))
@@ -1955,6 +1973,7 @@ def options(sim: Any, name: str, good_aliases: Optional[Dict[str, str]] = None,
         rows.append(("(projection failed)", None, str(e)[:80]))
     finally:
         sim.log = full_log
+        sim._use_counters()                       # the copy put its own counters in use
         _overrides.clear(); _overrides.update(saved[0])
         _ledger.use(saved[1])
         _market._effective_alcabala_ordinaria = saved[2]

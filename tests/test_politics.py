@@ -233,4 +233,7 @@ def test_no_debt_outlives_a_bankruptcy_over_a_long_run(tmp_path):
     broke = {a.name for a in e.agents if a.bankrupt}
     assert worst < 1.0
     assert not [l for l in e.politics.open_loans() if l["borrower"] in broke]
-    assert any(l["status"] in ("written_off", "paid") for l in e.politics.loans.values())
+    # Whether a house borrows or fails inside 80 turns depends on the seed and on balance: before
+    # 2026-12-04 a borrower failed by turn 80 here; since the calendar no loan is even made. So this
+    # run only holds the invariant above. The forced case, a borrower made to fail, is its own test:
+    # test_a_bankrupt_borrowers_debt_is_settled_and_written_off.

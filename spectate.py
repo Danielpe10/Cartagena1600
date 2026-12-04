@@ -222,7 +222,7 @@ def _errands(tl: dict) -> Dict[str, Tuple[str, Coord, str]]:
             out[name] = ("dock", _pick(_POOLS["dock"], name, turn), "su flota " + fleet_event[name])
         elif name in traded:
             out[name] = ("market", _pick(_POOLS["market"] + _POOLS["plaza"][::6], name, turn),
-                         "negocia en el mercado ({:.0f} pesos)".format(traded[name]))
+                         "negocia en el mercado ({:.0f} PoE)".format(traded[name]))
         elif a.get("agent_type") == "merchant":
             out[name] = ("dock", _pick(_POOLS["dock"], name, turn), "vigila el muelle")
         else:
@@ -260,9 +260,8 @@ def _event_line(e: dict) -> str:
     if grew:                                                   # the simulation's own English lines
         return "La ciudad crece: ya son {} vecinos.".format(grew.group(2).replace(",", "."))
     if desc.startswith("Growth stalled"):
-        return "La ciudad no crece: el ánimo está bajo."
+        return "La ciudad no crece: el contento está bajo."
     desc = re.sub(r",?\s*tasa=[^)\]]*", "", desc)
-    desc = desc.replace(" PoE", " pesos")
     for raw, said in (("portobelo/havana", "Portobelo y La Habana"), ("portobelo", "Portobelo"), ("havana", "La Habana"),
                       ("veracruz", "Veracruz"), ("sevilla", "Sevilla")):          # the fleets' route ids
         desc = re.sub(r"\b%s\b" % raw, said, desc)

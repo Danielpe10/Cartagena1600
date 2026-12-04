@@ -55,10 +55,35 @@ def test_holy_office_no_longer_fines_price_fixing():                       # F1
 
 
 def test_retired_enslaved_gauge():                                           # F3
-    src = open(os.path.join(ROOT, "export_html.py"), encoding="utf-8").read()
-    assert "Palenque inminente" not in src and "_esc_" not in src
+    for page in ("export_html.py", "play_server.py"):
+        src = open(os.path.join(ROOT, page), encoding="utf-8").read()
+        assert "Palenque" not in src and "_esc_" not in src and "escCalma" not in src, page
+        assert "Fuerza Cautiva" not in src and "BENKOS" not in src, page
+
+
+def test_no_gauge_or_rule_is_made_of_people_off_the_payroll():               # E10
+    for page in ("export_html.py", "play_server.py"):
+        src = open(os.path.join(ROOT, page), encoding="utf-8").read()
+        assert "trabCalma" not in src and "_trab_calma" not in src, page
+        assert "Desempleo" not in src and "sin trabajo" not in src, page
+        assert "Desocupado" not in src and "ociosos" not in src, page        # rewritten as own-account work, 2026-12-04
+        assert "Ambulante" not in src, page                                   # renamed Oficial Sin Tienda, 2026-12-04
+    import config
+    assert not hasattr(config, "FARM_LABOUR_SURPLUS_THRESHOLD")
 
 
 def test_governors_are_fictional():                                          # F6
     real = {"Jerónimo de Zuazo", "García Girón", "Pedro de Acuña", "Diego Fernández de Velasco", "Francisco de Murga"}
     assert not real & set(residencia.NAMES) and len(residencia.NAMES) == 10
+
+
+def test_the_contentment_of_the_city_has_one_name():                             # C6, 2026-12-04
+    """English "contentment", Spanish "contento", wherever people or agents read it."""
+    for page in ("export_html.py", "play_server.py", "spectate.py", os.path.join("static", "spectate.html")):
+        src = open(os.path.join(ROOT, page), encoding="utf-8").read()
+        for old in ("Felicidad", "felicidad", "Satisfacción", "satisfacción", "Satisf:", "Ánimo", "ánimo"):
+            assert old not in src, (page, old)
+        for old in ("Estrato", "estrato", "Estament", "Vueltas", " pesos"):   # calidad, turno, PoE on the pages (C6)
+            assert old not in src, (page, old)
+    brief = open(os.path.join(ROOT, "cerebro", "cerebro_cartagena.py"), encoding="utf-8").read()
+    assert "Mood of the city" not in brief and "Contentment of the city" in brief

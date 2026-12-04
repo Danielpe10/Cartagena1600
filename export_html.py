@@ -27,6 +27,12 @@ from maps import _build_caribbean_map_b64
 
 
 
+def _js(obj, **kw) -> str:
+    """JSON for a <script> block. A model's words are in the log; a "<" left as it is
+    could close the block and be read as markup by whoever opens the report."""
+    return json.dumps(obj, **kw).replace("<", "\\u003c")
+
+
 def _build_city_svg(town, governor, agents: list) -> str:
     """Return a procedurally generated SVG map of the city."""
     # Dimensions
@@ -337,8 +343,8 @@ def build_html(log: list, agents: list, market, town, governor) -> str:
         })
 
     # ── Serialize for JS ───────────────────────────────────────────────
-    log_json          = json.dumps(log, separators=(",", ":"), default=str)
-    agents_meta_json  = json.dumps({
+    log_json          = _js(log, separators=(",", ":"), default=str)
+    agents_meta_json  = _js({
         a["name"]: {
             "archetype":  a["archetype"],
             "agent_type": a.get("agent_type", "resident"),
@@ -346,8 +352,8 @@ def build_html(log: list, agents: list, market, town, governor) -> str:
         }
         for a in log[0]["agents"]
     })
-    agent_stats_json  = json.dumps(agent_stats)
-    market_table_json = json.dumps(market_table)
+    agent_stats_json  = _js(agent_stats)
+    market_table_json = _js(market_table)
 
     # Worker chart — weavers only: resident type WITH a worker_cap > 0
     # Excludes merchants (resident but worker_cap=0) and farmers (agent_type="farmer")
@@ -356,7 +362,7 @@ def build_html(log: list, agents: list, market, town, governor) -> str:
         if (ag.get("agent_type") == "resident"
             and max(worker_cap_series[ag["name"]]) > 0)
     ]
-    worker_datasets = json.dumps([
+    worker_datasets = _js([
         {
             "label":           name,
             "data":            worker_series[name],
@@ -367,7 +373,7 @@ def build_html(log: list, agents: list, market, town, governor) -> str:
         }
         for name in worker_agent_names
     ])
-    worker_cap_datasets = json.dumps([
+    worker_cap_datasets = _js([
         {
             "label":           name + " (cap)",
             "data":            worker_cap_series[name],
@@ -378,10 +384,10 @@ def build_html(log: list, agents: list, market, town, governor) -> str:
         }
         for name in worker_agent_names
     ])
-    labour_util_json = json.dumps(labour_util_series)
+    labour_util_json = _js(labour_util_series)
 
     # Capital datasets — weavers only
-    capital_datasets = json.dumps([
+    capital_datasets = _js([
         {
             "label":           name,
             "data":            capital_series[name],
@@ -398,7 +404,7 @@ def build_html(log: list, agents: list, market, town, governor) -> str:
         ag["name"] for ag in log[0]["agents"]
         if ag.get("agent_type") == "farmer"
     ]
-    land_datasets = json.dumps([
+    land_datasets = _js([
         {
             "label":           name,
             "data":            land_series[name],
@@ -411,7 +417,7 @@ def build_html(log: list, agents: list, market, town, governor) -> str:
     ])
 
 
-    price_datasets = json.dumps([
+    price_datasets = _js([
         {
             "label":           price_labels_map.get(r, r),
             "data":            price_series[r],
@@ -422,7 +428,7 @@ def build_html(log: list, agents: list, market, town, governor) -> str:
         for r in price_resources
     ])
 
-    gold_datasets = json.dumps([
+    gold_datasets = _js([
         {
             "label":           name,
             "data":            gold_series[name],
@@ -433,7 +439,7 @@ def build_html(log: list, agents: list, market, town, governor) -> str:
         for name in agent_names
     ])
 
-    all_vol_datasets = json.dumps([
+    all_vol_datasets = _js([
         {
             "label":           vol_labels[i],
             "data":            volume_series[r],
@@ -445,7 +451,7 @@ def build_html(log: list, agents: list, market, town, governor) -> str:
         for i, r in enumerate(vol_resources)
     ])
 
-    upstream_datasets = json.dumps([
+    upstream_datasets = _js([
         {
             "label":           upstream_labels[i],
             "data":            volume_series[r],
@@ -459,18 +465,18 @@ def build_html(log: list, agents: list, market, town, governor) -> str:
 
     gini_series   = [round(tl["governor"]["gini"], 4)     for tl in log]
     equal_series  = [round(tl["governor"]["equality"], 4) for tl in log]
-    gini_datasets = json.dumps([
+    gini_datasets = _js([
         {"label": "Gini",     "data": gini_series,  "borderColor": "#c0392b",
          "backgroundColor": "transparent", "tension": 0.3, "borderWidth": 2, "pointRadius": 1},
         {"label": "Igualdad", "data": equal_series, "borderColor": "#27ae60",
          "backgroundColor": "transparent", "tension": 0.3, "borderWidth": 2, "pointRadius": 1},
     ])
 
-    bar_labels = json.dumps([a["name"] for a in final_agents])
-    bar_data   = json.dumps([round(a["gold"], 1) for a in final_agents])
-    bar_colors = json.dumps([_color(a["archetype"]) for a in final_agents])
+    bar_labels = _js([a["name"] for a in final_agents])
+    bar_data   = _js([round(a["gold"], 1) for a in final_agents])
+    bar_colors = _js([_color(a["archetype"]) for a in final_agents])
 
-    turns_json = json.dumps(turns)
+    turns_json = _js(turns)
 
     # Total volumes summary string for header
     total_cloth_vol = int(sum(volume_series.get("clothing", [0])))
@@ -613,18 +619,18 @@ def build_html(log: list, agents: list, market, town, governor) -> str:
             )
     _tariff_all_html = '\n'.join(_tariff_inputs_html_parts)
 
-    pop_json       = json.dumps(pop_series)
-    capacity_json  = json.dumps(capacity_series)
-    happiness_json = json.dumps({
+    pop_json       = _js(pop_series)
+    capacity_json  = _js(capacity_series)
+    happiness_json = _js({
         "overall": happiness_series,
         "poor":    poor_hap_series,
         "middle":  middle_hap_series,
         "high":    high_hap_series,
     })
-    build_fund_json = json.dumps(build_fund_series)
+    build_fund_json = _js(build_fund_series)
 
-    gov_treasury_json = json.dumps(gov_treasury_series)
-    gov_spending_json = json.dumps([
+    gov_treasury_json = _js(gov_treasury_series)
+    gov_spending_json = _js([
         {"label": "Guardias",  "data": gov_guards_series,   "backgroundColor": "#c0392b88",
          "borderColor": "#c0392b", "borderWidth": 1},
         {"label": "Patrullas", "data": gov_patrols_series,  "backgroundColor": "#2980b988",
@@ -634,7 +640,7 @@ def build_html(log: list, agents: list, market, town, governor) -> str:
         {"label": "Vivienda",  "data": gov_housing_series,  "backgroundColor": "#c9922a88",
          "borderColor": "#c9922a", "borderWidth": 1},
     ])
-    gov_tax_json = json.dumps(gov_tax_series)
+    gov_tax_json = _js(gov_tax_series)
 
     # ── Money flows: gold delta per agent per turn ─────────────────────
     money_flow_datasets = []
@@ -652,7 +658,7 @@ def build_html(log: list, agents: list, market, town, governor) -> str:
             "tension":         0.3,
             "pointRadius":     0,
         })
-    money_flow_json = json.dumps(money_flow_datasets)
+    money_flow_json = _js(money_flow_datasets)
 
     # ── Price heatmap: normalize each resource price vs base ───────────
     from resources import BASE_PRICES as _bp_heat
@@ -683,7 +689,7 @@ def build_html(log: list, agents: list, market, town, governor) -> str:
         base_p  = _bp_heat.get(r, 1.0)
         series  = [tl["market"].get(r, base_p) for tl in log]
         heatmap_ratios[r] = [round(p / base_p, 3) for p in series]
-    heatmap_json = json.dumps({
+    heatmap_json = _js({
         "resources": heatmap_resources,
         "labels":    [heatmap_labels_es.get(r, r) for r in heatmap_resources],
         "turns":     turns,
@@ -733,44 +739,19 @@ def build_html(log: list, agents: list, market, town, governor) -> str:
     # Comerciantes: high participation, profitable
     _com_apoyo = min(90, max(40, round(_fpct["comerciantes"] * 1.5 - 2)))
 
-    # Labour / tension → converted to Calma scale (same direction as faction apoyo)
+    # Who is on a payroll and who lives on their own account (ruling E10: no gauge is made of it)
     _ft   = log[-1].get("town", {})
     _pool = _ft.get("labour_pool", 0)
     _avail = _ft.get("available_workers", _pool)
     _emp  = _pool - _avail
     _ur   = _avail / max(1, _pool)
-    _trab_t = min(95, max(20, round(_ur * 80 + 10)))   # raw tension 0–100
-    # Calma scale: 100 − tensión → same direction as Apoyo político (higher = better)
-    _trab_calma = 100 - _trab_t
-
-    def _czone(c):
-        """Zone label for calma/stability scale (higher = better)."""
-        if c >= 80: return "Estable"
-        elif c >= 60: return "Moderado"
-        elif c >= 40: return "Inquietud"
-        elif c >= 25: return "Resistencia"
-        elif c >= 10: return "Crisis"
-        return "Revuelta"
-
-    # Keep _tzone for internal use (tension direction)
-    def _tzone(t):
-        if t <= 20: return "Calma"
-        elif t <= 40: return "Latente"
-        elif t <= 60: return "Inquietud"
-        elif t <= 75: return "Resistencia"
-        elif t <= 89: return "Crisis Laboral"
-        return "Revuelta"
 
     def _acolor(s):
         return "var(--red-seal)" if s < 25 else ("var(--gold)" if s < 50 else "var(--green)")
-    def _tcolor(t):
-        return "var(--green)" if t <= 40 else ("var(--gold)" if t <= 60 else ("var(--red)" if t <= 75 else "var(--red-seal)"))
 
     _hack_c = _acolor(_hack_apoyo)
     _ind_c  = _acolor(_ind_apoyo)
     _com_c  = _acolor(_com_apoyo)
-    # Colour now based on calma scale (same as faction apoyo — higher = greener)
-    _trab_c = _acolor(_trab_calma)
 
     def _astatus(s):
         if s < 25: return "⚠ Crisis — umbral crítico < 25"
@@ -781,7 +762,6 @@ def build_html(log: list, agents: list, market, town, governor) -> str:
     _hack_st = _astatus(_hack_apoyo)
     _ind_st  = _astatus(_ind_apoyo)
     _com_st  = _astatus(_com_apoyo)
-    _trab_z  = _tzone(_trab_t)
 
     _hack_gf = f"{_fgold['hacendados']:,.0f}"
     _ind_gf  = f"{_fgold['industriales']:,.0f}"
@@ -791,7 +771,6 @@ def build_html(log: list, agents: list, market, town, governor) -> str:
     _com_pf  = str(_fpct["comerciantes"])
     _pool_f  = f"{_avail:,}"
     _emp_f   = f"{_emp:,}"
-    _urate_f = f"{_ur:.0%}"
 
     _hack_diag = (
         f"Marginados estructuralmente. Algodón a {_cloth_fp:.2f} PoE ({_cloth_d:+.1f}%). "
@@ -810,11 +789,6 @@ def build_html(log: list, agents: list, market, town, governor) -> str:
         "Prosperan comprando barato localmente y vendiendo a precio de destino. "
         "La deflación local es su ventaja exportadora. "
         "Resistirán toda política que corrija los precios del mercado."
-    )
-    _trab_diag = (
-        f"Desempleo estructural del {_urate_f}. "
-        f"{_pool_f} personas sin acceso al mercado formal. "
-        "Sin obras públicas ni nuevos cultivos, la tensión continuará escalando."
     )
 
     # ── Strata happiness & demand voices ──────────────────────────────
@@ -896,7 +870,7 @@ def build_html(log: list, agents: list, market, town, governor) -> str:
     _middle_voz = _voz_petition(_middle_worst, "clase media",          _middle_happy_pct)
     _high_voz   = _voz_petition(_high_worst,   "élite mercantil",      _high_happy_pct)
 
-    # Unemployment rate for worker section
+    # Share of the labour pool on no payroll, for the worker section
     _ur_pct_label = f"{_ur:.0%}"
 
     # ── Map tab — contextily PNG → base64 img ─────────────────────────
@@ -1121,7 +1095,7 @@ body {{
   <div class="stats-row-6">
     <div class="stat-box">
       <div class="stat-val">{n_turns}</div>
-      <div class="stat-lbl">Vueltas</div>
+      <div class="stat-lbl">Turnos</div>
     </div>
     <div class="stat-box">
       <div class="stat-val">{sum(1 for a in log[-1]['agents'] if not a['bankrupt'])}</div>
@@ -1425,7 +1399,7 @@ body {{
         <div class="turn-agents" id="turnAgents"></div>
       </div>
       <div>
-        <div style="font-family:Cinzel;font-size:0.70rem;letter-spacing:0.1em;color:var(--ink-light);margin-bottom:0.4rem;text-transform:uppercase">Trades este turno</div>
+        <div style="font-family:Cinzel;font-size:0.70rem;letter-spacing:0.1em;color:var(--ink-light);margin-bottom:0.4rem;text-transform:uppercase">Ventas este turno</div>
         <div class="turn-trades" id="turnTrades"></div>
       </div>
     </div>
@@ -1464,7 +1438,7 @@ body {{
       <table style="width:100%;border-collapse:collapse;font-size:0.8rem">
         <tr style="background:var(--parchment2)">
           <td style="padding:0.3rem 0.5rem;color:{_gc_happy_color}">{"✓" if _gc_happy else "✗"}</td>
-          <td style="padding:0.3rem 0.5rem">Felicidad ≥ 65%</td>
+          <td style="padding:0.3rem 0.5rem">Contento ≥ 65%</td>
           <td style="padding:0.3rem 0.5rem;color:var(--ink-light);text-align:right">{_fttown.get("happiness",0)*100:.1f}%</td>
         </tr>
         <tr>
@@ -1481,7 +1455,7 @@ body {{
 
 <!-- ── Happiness by Stratum ──────────────────────────────────────── -->
 <div class="card">
-  <div class="section-title">Felicidad por Estrato Social</div>
+  <div class="section-title">Contento por Calidad</div>
   <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:1.2rem;margin-bottom:1.5rem">
     <div style="text-align:center">
       <div style="font-size:0.72rem;font-family:Cinzel,serif;color:var(--ink-light);letter-spacing:0.1em">POBRES</div>
@@ -1499,7 +1473,7 @@ body {{
       <div style="font-size:0.7rem;color:var(--ink-light)">mercaderes, oficiales</div>
     </div>
   </div>
-  <div class="chart-title">Evolución de la Felicidad por Estrato</div>
+  <div class="chart-title">Evolución del Contento por Calidad</div>
   <div class="chart-wrap tall"><canvas id="happinessStratumChart"></canvas></div>
 </div>
 
@@ -1540,7 +1514,6 @@ body {{
   <div class="section-title">Estado Político de las Facciones — Turno {log[-1]['turn']}</div>
   <p style="font-size:0.78rem;color:var(--ink-light);margin-bottom:1.5rem;font-style:italic">
     Apoyo inferido del desempeño económico de cada facción en relación al total de la economía.
-    Calma/Estabilidad de los Trabajadores: escala 0–100 (100 = plena estabilidad, 0 = revuelta).
   </p>
 
   <div class="three-col" style="margin-bottom:2rem">
@@ -1568,7 +1541,7 @@ body {{
           <span style="font-family:Cinzel,serif;font-size:0.78rem;color:{_hack_c}">{_hack_pf} %</span>
         </div>
         <div style="display:flex;justify-content:space-between">
-          <span style="font-size:0.73rem;color:var(--ink-light);font-style:italic">Felicidad (estrato medio)</span>
+          <span style="font-size:0.73rem;color:var(--ink-light);font-style:italic">Contento (gente mediana)</span>
           <span style="font-family:Cinzel,serif;font-size:0.78rem;color:{_acolor(_middle_happy_pct)}">{_middle_happy_pct}%</span>
         </div>
       </div>
@@ -1598,7 +1571,7 @@ body {{
           <span style="font-family:Cinzel,serif;font-size:0.78rem;color:{_ind_c}">{_ind_pf} %</span>
         </div>
         <div style="display:flex;justify-content:space-between">
-          <span style="font-size:0.73rem;color:var(--ink-light);font-style:italic">Felicidad (estrato alto)</span>
+          <span style="font-size:0.73rem;color:var(--ink-light);font-style:italic">Contento (gente principal)</span>
           <span style="font-family:Cinzel,serif;font-size:0.78rem;color:{_acolor(_high_happy_pct)}">{_high_happy_pct}%</span>
         </div>
       </div>
@@ -1628,7 +1601,7 @@ body {{
           <span style="font-family:Cinzel,serif;font-size:0.78rem;color:{_com_c}">{_com_pf} %</span>
         </div>
         <div style="display:flex;justify-content:space-between">
-          <span style="font-size:0.73rem;color:var(--ink-light);font-style:italic">Felicidad (élite)</span>
+          <span style="font-size:0.73rem;color:var(--ink-light);font-style:italic">Contento (élite)</span>
           <span style="font-family:Cinzel,serif;font-size:0.78rem;color:{_acolor(_high_happy_pct)}">{_high_happy_pct}%</span>
         </div>
       </div>
@@ -1638,45 +1611,32 @@ body {{
   </div>
 
   <div style="border-top:2px double var(--border);margin-bottom:1.5rem"></div>
-  <div style="font-family:Cinzel,serif;font-size:0.72rem;letter-spacing:0.15em;text-transform:uppercase;color:var(--wood-light);margin-bottom:1rem">Mano de Obra — Calma / Estabilidad</div>
+  <div style="font-family:Cinzel,serif;font-size:0.72rem;letter-spacing:0.15em;text-transform:uppercase;color:var(--wood-light);margin-bottom:1rem">Mano de Obra</div>
 
   <div class="two-col">
 
     <!-- TRABAJADORES LIBRES -->
     <div style="border:1px solid var(--border);background:var(--parchment2);padding:1.4rem 1.4rem 1.2rem">
       <div style="font-family:Cinzel,serif;font-size:0.75rem;letter-spacing:0.18em;text-transform:uppercase;color:var(--wood-light);margin-bottom:0.9rem;border-bottom:1px solid var(--border);padding-bottom:0.4rem">✊ Población General Trabajadora</div>
-      <div style="margin-bottom:1rem">
-        <div style="display:flex;justify-content:space-between;margin-bottom:0.3rem">
-          <span style="font-size:0.72rem;color:var(--ink-light);font-style:italic">Calma / Estabilidad</span>
-          <span style="font-family:Cinzel,serif;font-size:0.80rem;font-weight:700;color:{_trab_c}">{_trab_calma} / 100 — {_czone(_trab_calma)}</span>
-        </div>
-        <div style="background:rgba(158,122,74,0.2);height:10px;border-radius:1px;overflow:hidden;border:1px solid rgba(158,122,74,0.3)">
-          <div style="width:{_trab_calma}%;height:100%;background:linear-gradient(90deg,#c0392b 0%,#c9922a 35%,#27ae60 70%)"></div>
-        </div>
-        <div style="display:flex;justify-content:space-between;font-size:0.62rem;color:var(--ink-light);margin-top:0.2rem">
-          <span>Revuelta</span><span>Resistencia</span><span>Inquietud</span><span>Moderado</span><span>Estable</span>
-        </div>
-      </div>
       <div style="display:flex;flex-direction:column;gap:0.4rem;margin-bottom:1rem">
         <div style="display:flex;justify-content:space-between;border-bottom:1px solid rgba(158,122,74,0.2);padding-bottom:0.3rem">
-          <span style="font-size:0.73rem;color:var(--ink-light);font-style:italic">Felicidad (estrato pobre)</span>
+          <span style="font-size:0.73rem;color:var(--ink-light);font-style:italic">Contento (gente pobre)</span>
           <span style="font-family:Cinzel,serif;font-size:0.78rem;color:{_acolor(_poor_happy_pct)}">{_poor_happy_pct}%</span>
         </div>
         <div style="display:flex;justify-content:space-between;border-bottom:1px solid rgba(158,122,74,0.2);padding-bottom:0.3rem">
-          <span style="font-size:0.73rem;color:var(--ink-light);font-style:italic">Desempleados</span>
-          <span style="font-family:Cinzel,serif;font-size:0.78rem;color:var(--red-seal)">{_pool_f} personas ({_ur_pct_label})</span>
+          <span style="font-size:0.73rem;color:var(--ink-light);font-style:italic">Por cuenta propia</span>
+          <span style="font-family:Cinzel,serif;font-size:0.78rem;color:var(--ink)">{_pool_f} personas ({_ur_pct_label})</span>
         </div>
         <div style="display:flex;justify-content:space-between">
           <span style="font-size:0.73rem;color:var(--ink-light);font-style:italic">Empleados</span>
           <span style="font-family:Cinzel,serif;font-size:0.78rem;color:var(--ink)">{_emp_f} personas</span>
         </div>
       </div>
-      <div style="background:rgba(201,146,42,0.08);border-left:3px solid {_trab_c};padding:0.5rem 0.7rem;font-size:0.72rem;color:var(--ink);font-style:italic;line-height:1.45">{_trab_diag}</div>
       <!-- Voz Popular -->
       <div style="margin-top:0.9rem;border-top:1px dashed var(--border);padding-top:0.7rem">
         <div style="font-family:Cinzel,serif;font-size:0.65rem;letter-spacing:0.12em;text-transform:uppercase;color:var(--wood-light);margin-bottom:0.55rem">📣 Voz Popular — Bienes más escasos</div>
         {_poor_demand_bars}
-        <div style="font-size:0.68rem;color:{_trab_c};font-style:italic;margin-top:0.4rem;line-height:1.4">{_poor_voz}</div>
+        <div style="font-size:0.68rem;color:var(--ink-light);font-style:italic;margin-top:0.4rem;line-height:1.4">{_poor_voz}</div>
       </div>
     </div>
 
@@ -1693,12 +1653,12 @@ body {{
   </div>
 </div>
 
-<!-- ══ Canasta de Consumo por Estrato ══════════════════════════════ -->
+<!-- ══ Canasta de Consumo por Calidad ══════════════════════════════ -->
 <div class="card" style="margin-top:1.5rem">
-  <div class="section-title">Canasta de Consumo — Satisfacción por Estrato · Turno {log[-1]['turn']}</div>
+  <div class="section-title">Canasta de Consumo — Contento por Calidad · Turno {log[-1]['turn']}</div>
   <p style="font-size:0.75rem;color:var(--ink-light);font-style:italic;margin-bottom:1.2rem">
-    Porcentaje de demanda cubierta por bien en cada estrato social.
-    Tendencia felicidad ciudad: <span style="color:{_h_trend_col};font-weight:700">{_h_trend}</span>
+    Porcentaje de demanda cubierta por bien en cada calidad.
+    Tendencia del contento de la ciudad: <span style="color:{_h_trend_col};font-weight:700">{_h_trend}</span>
   </p>
 
   <div class="three-col">
@@ -1706,7 +1666,7 @@ body {{
     <!-- ESTRATO POBRE -->
     <div style="border:1px solid var(--border);background:var(--parchment2);padding:1.2rem">
       <div style="font-family:Cinzel,serif;font-size:0.70rem;letter-spacing:0.14em;text-transform:uppercase;color:var(--wood-light);margin-bottom:0.7rem;padding-bottom:0.3rem;border-bottom:1px solid var(--border)">
-        👷 Estrato Pobre &nbsp;<span style="font-weight:700;color:{_acolor(_poor_happy_pct)}">{_poor_happy_pct}% felicidad</span>
+        👷 Gente pobre &nbsp;<span style="font-weight:700;color:{_acolor(_poor_happy_pct)}">{_poor_happy_pct}% contento</span>
       </div>
       <div style="font-size:0.65rem;color:var(--ink-light);font-style:italic;margin-bottom:0.6rem">Peones, pescadores, artesanos sin tierra</div>
       {_poor_demand_bars if _poor_demand_bars else '<div style="font-size:0.70rem;color:var(--ink-light);font-style:italic">Sin datos de demanda este turno.</div>'}
@@ -1716,7 +1676,7 @@ body {{
     <!-- ESTRATO MEDIO -->
     <div style="border:1px solid var(--border);background:var(--parchment2);padding:1.2rem">
       <div style="font-family:Cinzel,serif;font-size:0.70rem;letter-spacing:0.14em;text-transform:uppercase;color:var(--wood-light);margin-bottom:0.7rem;padding-bottom:0.3rem;border-bottom:1px solid var(--border)">
-        🏭 Estrato Medio &nbsp;<span style="font-weight:700;color:{_acolor(_middle_happy_pct)}">{_middle_happy_pct}% felicidad</span>
+        🏭 Gente mediana &nbsp;<span style="font-weight:700;color:{_acolor(_middle_happy_pct)}">{_middle_happy_pct}% contento</span>
       </div>
       <div style="font-size:0.65rem;color:var(--ink-light);font-style:italic;margin-bottom:0.6rem">Maestros, artilleros, capataces, pequeños comerciantes</div>
       {_middle_demand_bars if _middle_demand_bars else '<div style="font-size:0.70rem;color:var(--ink-light);font-style:italic">Sin datos de demanda este turno.</div>'}
@@ -1726,7 +1686,7 @@ body {{
     <!-- ESTRATO ALTO -->
     <div style="border:1px solid var(--border);background:var(--parchment2);padding:1.2rem">
       <div style="font-family:Cinzel,serif;font-size:0.70rem;letter-spacing:0.14em;text-transform:uppercase;color:var(--wood-light);margin-bottom:0.7rem;padding-bottom:0.3rem;border-bottom:1px solid var(--border)">
-        💰 Estrato Alto &nbsp;<span style="font-weight:700;color:{_acolor(_high_happy_pct)}">{_high_happy_pct}% felicidad</span>
+        💰 Gente principal &nbsp;<span style="font-weight:700;color:{_acolor(_high_happy_pct)}">{_high_happy_pct}% contento</span>
       </div>
       <div style="font-size:0.65rem;color:var(--ink-light);font-style:italic;margin-bottom:0.6rem">Encomenderos, agentes, oficiales de la Corona</div>
       {_high_demand_bars if _high_demand_bars else '<div style="font-size:0.70rem;color:var(--ink-light);font-style:italic">Sin datos de demanda este turno.</div>'}
@@ -2152,7 +2112,7 @@ function renderTurn(idx) {{
         </div>`;
     }});
   }});
-  document.getElementById("turnTrades").innerHTML = tradeHTML || '<em style="color:var(--ink-light);padding:0.5rem;font-size:0.78rem">Sin trades este turno.</em>';
+  document.getElementById("turnTrades").innerHTML = tradeHTML || '<em style="color:var(--ink-light);padding:0.5rem;font-size:0.78rem">Sin ventas este turno.</em>';
 
   // Meta bar
   const taxThis = tl.town ? (tl.town.tax_this_turn||0).toFixed(1) : "—";
@@ -2408,7 +2368,7 @@ _mkChart(document.getElementById("happinessStratumChart"), {{
       y: {{
         ...baseOpts.scales.y,
         min: 0, max: 1,
-        title: {{ display: true, text: "Índice de satisfacción", color: "#9e7a4a", font: {{ size: 10 }} }},
+        title: {{ display: true, text: "Índice de contento", color: "#9e7a4a", font: {{ size: 10 }} }},
         ticks: {{ ...baseOpts.scales.y.ticks,
                   callback: v => (v * 100).toFixed(0) + "%" }},
       }}

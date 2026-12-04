@@ -82,7 +82,7 @@ class PoliticsBook:
     def lend(self, turn: int, lender: str, borrower: str, amount: float, rate: float, due: Optional[int],
              kind: str, lender_id: Any = None) -> dict:
         loan = {"id": self._id(), "lender": lender, "lender_id": lender_id, "borrower": borrower,
-                "principal": round(amount, 2), "balance": round(amount, 2), "rate": rate, "issued": turn,
+                "principal": round(amount, 2), "principal_left": round(amount, 2), "balance": round(amount, 2), "rate": rate, "issued": turn,
                 "due": due, "kind": kind, "status": "open", "paid": 0.0}
         self.loans[loan["id"]] = loan
         self._ev(turn, "fined" if kind == "fine" else "lent", id=loan["id"], lender=lender, borrower=borrower,
@@ -103,14 +103,27 @@ class PoliticsBook:
     def overdue(self, loan: dict, turn: int) -> bool:
         return loan["status"] == "open" and loan["due"] is not None and turn > loan["due"] and loan["balance"] > 1.0
 
+    @staticmethod
+    def _principal_left(loan: dict) -> float:
+        """Principal still owed (a loan from an older save: what of the balance is not above the principal)."""
+        return float(loan.get("principal_left", min(loan["balance"], loan["principal"])))
+
     def accrue(self, loan: dict) -> float:
-        interest = round(loan["balance"] * loan["rate"], 2)
+        """Simple interest (ruled 2026-12-04, E18): charged on the principal still owed, never on interest
+        unpaid. Before, it was charged on the whole balance, so a house that paid nothing owed interest
+        on its interest and the book kept growing. A loan from an older save gets its principal
+        fixed here once, so it does not creep back up to the principal."""
+        loan["principal_left"] = self._principal_left(loan)
+        interest = round(loan["principal_left"] * loan["rate"], 2)
         loan["balance"] = round(loan["balance"] + interest, 2)
         return interest
 
     def pay(self, loan: dict, amount: float, turn: int, how: str = "paid") -> None:
         if amount <= 0:
             return
+        left = self._principal_left(loan)
+        to_principal = max(0.0, amount - max(0.0, loan["balance"] - left))   # interest owed is paid first
+        loan["principal_left"] = round(max(0.0, left - to_principal), 2)
         loan["balance"] = round(loan["balance"] - amount, 2)
         loan["paid"] = round(loan["paid"] + amount, 2)
         if loan["balance"] <= 1.0:
@@ -251,11 +264,11 @@ def lines_for(pol: dict, name: str, turn: int) -> List[str]:
     owe = [l for l in pol.get("loans") or [] if l["borrower"] == name]
     lent = [l for l in pol.get("loans") or [] if l["lender"] == name]
     for l in owe:
-        L.append("  You owe {} {:.0f} (#{}; {:.0%} a turn{}).".format(
+        L.append("  You owe {} {:.0f} (#{}; {:.0%} a turn on the principal still owed{}).".format(
             _who(l["lender"]), l["balance"], l["id"], l["rate"],
             "" if l["due"] is None else ("; OVERDUE since turn {}".format(l["due"]) if turn > l["due"] else "; due turn {}".format(l["due"]))))
     for l in lent:
-        L.append("  {} owes you {:.0f} (#{}; {:.0%} a turn{}).".format(
+        L.append("  {} owes you {:.0f} (#{}; {:.0%} a turn on the principal still owed{}).".format(
             l["borrower"], l["balance"], l["id"], l["rate"],
             "" if l["due"] is None else ("; OVERDUE since turn {}: you may DEMAND it".format(l["due"]) if turn > l["due"] else "; due turn {}".format(l["due"]))))
     dock = pol.get("docket") or []

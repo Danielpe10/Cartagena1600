@@ -1,6 +1,6 @@
 # Cartagena studio
 
-How the watchable city gets made: the art, the map picture and the spectator view. Same pattern as the GVP studio (`C:\Users\danie\DGVP\studio`): **a record in git, files on this computer, one tool, gates in code.**
+How the watchable city gets made: the art, the map picture and the spectator view. Same pattern as the GVP studio (`<Projects>\DGVP\studio`): **a record in git, files on this computer, one tool, gates in code.**
 
 This file is the source of truth for the studio. Read it at the start of every session. When something is learned that changes how the studio works, write it here in the same session.
 
@@ -83,7 +83,7 @@ This applies to buildings, ships, props and people alike. Until an object is pol
 ## Seeing the game
 
 ```
-cd C:\Users\danie\Games\Cartagena_1600
+cd <Projects>\Cartagena_1600
 python play_server.py --spectate
 ```
 

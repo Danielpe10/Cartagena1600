@@ -301,13 +301,16 @@ def _price_desc(good: str, price: Optional[float], role: Optional[str] = None) -
 
 
 def _happiness_desc(h: float) -> str:
+    # The bands follow the town's own thresholds (ruled 2026-12-04): the town grows only above
+    # GROWTH_HAPPINESS_THRESHOLD, and people leave below EMIGRATION_THRESHOLD.
+    import config
     if h >= 0.75:
         return "content ({:.0%})".format(h)
-    if h >= 0.55:
+    if h > config.GROWTH_HAPPINESS_THRESHOLD:
         return "uneasy but calm ({:.0%})".format(h)
-    if h >= 0.40:
+    if h >= config.EMIGRATION_THRESHOLD:
         return "discontented ({:.0%}) -- growth has stalled".format(h)
-    return "ANGRY ({:.0%}) -- unrest is possible".format(h)
+    return "ANGRY ({:.0%}) -- people are leaving; unrest is possible".format(h)
 
 
 def _workers_desc(workers: int, cap: int) -> str:
@@ -526,7 +529,7 @@ def build_agent_context(agent: dict, tl: dict) -> Dict[str, Any]:
     flags = []
     runway = gold / cost if cost > 0.5 else 999
     if bankrupt:
-        flags.append("CRITICAL: the house is bankrupt. Everything is lost or about to be.")
+        flags.append("CRITICAL: the house has failed. Everything is lost or about to be.")
     elif runway < 6:
         flags.append("EMERGENCY: about {:.0f} turns of money left. Cash before ALL else.".format(runway))
     if nosale >= 3 and not bankrupt:
@@ -588,7 +591,7 @@ def build_governor_context(tl: dict, city: dict) -> Dict[str, Any]:
         "treasury": "royal treasury " + city["treasury"],
         "flow": "sales tax at {}; guards {:.0f}, patrols {:.0f}, sanitation {:.0f} PoE this turn".format(
             city["tax"], _num(gov, "guards_spend"), _num(gov, "patrols_spend"), _num(gov, "sanitation_spend")),
-        "workers": "{:,} idle workers in a city of {:,}".format(city["idle_workers"], city["population"]),
+        "workers": "{:,} people on their own account, free to hire, in a city of {:,}".format(city["idle_workers"], city["population"]),
         "inventory": "n/a",
         "sold": "n/a",
         "prices": city["movers"][:3],
@@ -610,6 +613,9 @@ WORLD_KNOWLEDGE = """
 CARTAGENA DE INDIAS, c. 1600 -- HOW THIS WORLD WORKS
 ================================================================================
 Walled Spanish port on the Caribbean. Money is the peso de ocho (PoE).
+A turn is one week of trade and one season of the calendar. Wages, costs, sales
+and voyages are a week's worth each turn. Ages, terms of office and interest
+go by the calendar: four turns make a year.
 
 --- THE ECONOMY ---
 Chains run raw -> processed -> finished: cotton -> cloth -> clothing;
@@ -619,7 +625,7 @@ fish -> salted -> smoked; indigo, quina, gold and iron likewise.
 Farms need land, rain and hands. Mills and workshops need inputs, hands and tools.
 Every worker costs upkeep each turn whether or not anything sells.
 One open market clears each turn. A glut collapses the price; scarcity spikes it.
-Merchants ship goods to Havana, Portobelo, Veracruz, Lima and Seville for a
+Merchants ship goods to Havana, Portobelo and Maracaibo for a
 premium, at the risk of pirates. The Crown's escort lowers that risk.
 
 --- THE CITY ---
@@ -813,10 +819,11 @@ def build_unified_prompt(city: dict, speakers: List[dict], memory: Dict[str, deq
     lines.append("CITY STATE -- TURN {} -- LIVE DATA".format(city["turn"]))
     lines.append("=" * 80)
     lines.append("City:             {} of {:,} souls".format(city["tier"], city["population"]))
-    lines.append("Mood of the city: {}".format(city["happiness"]))
-    lines.append("Idle workers:     {:,}".format(city["idle_workers"]))
+    lines.extend(_calendar_outlook(city["turn"]))
+    lines.append("Contentment of the city: {}".format(city["happiness"]))
+    lines.append("Free to hire:     {:,} (living on their own account, on no house's payroll)".format(city["idle_workers"]))
     lines.append("Crown:            sales tax {}, treasury {}".format(city["tax"], city["treasury"]))
-    lines.append("Trading houses:   {} active, {} bankrupt".format(
+    lines.append("Trading houses:   {} active, {} failed".format(
         city["houses"] - city["bankrupt_houses"], city["bankrupt_houses"]))
     lines.append("Ships at sea:     {} ({} attacked by pirates)".format(city["ships_at_sea"], city["ships_attacked"]))
     lines.append("")
@@ -1155,6 +1162,13 @@ def _glossary():
         sys.path.insert(0, ROOT)
     import glossary
     return glossary
+
+
+def _calendar_outlook(turn: int) -> List[str]:
+    if ROOT not in sys.path:
+        sys.path.insert(0, ROOT)
+    import events
+    return events.calendar_outlook(turn)
 
 
 def _norm(name: str) -> str:
@@ -1563,8 +1577,13 @@ class Cerebro:
             # its OWN call: one house's books never share a prompt with a rival's.
             self._brief_cast(tl, city, speakers)
             batches = []
+            import events
+            _calendar = {ev.get("name"): events.CALENDAR_SHADOW[ev.get("name")]
+                         for ev in (tl.get("events") or []) if ev.get("name") in events.CALENDAR_SHADOW}
             for sp in speakers:
                 m = self.mem.get(sp["name"])
+                if m and isinstance(m, HouseMemory) and not isinstance(m, OfficeMemory):
+                    m.note_calendar(city["turn"], _calendar)
                 why = m.wake_reasons(city["turn"], self.decide_every) if m else ["first turn"]
                 if m and m.orders:
                     why = why + (sp.get("_gremio_news") or [])
@@ -1741,6 +1760,13 @@ class Cerebro:
                 m.record_order(city["turn"], action, applied, result)
             self.stats["plans_" + m.set_plan(city["turn"], got.get("plan", ""))] += 1
             m.record_expectation(city["turn"], got.get("expect", ""))
+        # Speech rule S0 for every source. Typed orders were already scrubbed in fill_and_lint;
+        # an answer in the text format, and the stand-in's line, were shown as they came.
+        # A line with no banned word is left exactly as it came: scrub() re-joins sentences,
+        # which broke "27.5 pesos" and the stand-in's guard against repeating itself.
+        if _glossary().banned_in(got.get("voice") or ""):
+            got["voice"], cut = _glossary().scrub(got["voice"])
+            self.stats["speech_repairs"] = self.stats.get("speech_repairs", 0) + cut
         self.memory.setdefault(name, deque(maxlen=5)).append(got["voice"])
         said.append(got["voice"])
         self.last_spoke[name] = city["turn"]
