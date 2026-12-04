@@ -74,7 +74,7 @@ The spectate view advances the simulation itself — do not also click "next tur
 
 Starting point was El Cid's `cerebro_cid.py` v7 (`Games/el-cid-source/cerebro/`). Kept: one unified call for strategy + voice, numbers decoded into meaning before they reach the model, active flags, anti-repeat memory, prompt journal, graceful fallback. Changed: many speakers per call, fed in-process on a background thread, stdlib HTTP, several providers.
 
-- Provider is chosen by `CEREBRO_PROVIDER` or the first key found: `GOOGLE_API_KEY` (gemini), `XAI_API_KEY` (xai), `ANTHROPIC_API_KEY` (anthropic). No key → `offline` (rule-written Spanish lines, free).
+- Provider is chosen by `CEREBRO_PROVIDER` or the first key found: `GOOGLE_API_KEY` (gemini), `XAI_API_KEY` (xai), `ANTHROPIC_API_KEY` (anthropic). No key → `offline` (rule-written Spanish lines, free). `CEREBRO_PROVIDER=local` (or `--provider local`) uses a model served on this machine through the OpenAI chat format, at `CEREBRO_LOCAL_URL` (default `http://127.0.0.1:8090/v1`): no key, no cost, never picked unasked. First run 2026-12-04 with llama.cpp's server and Llama 3.1 8B: typed answers, schema held by the server.
 - Keys can live in a `.env` file in the project root (git-ignored).
 - One model call per turn covers `CEREBRO_SPEAKERS` houses (default 4); the Governor speaks every 4th turn.
 - Output per speaker: `PLAN / AVOID / ACTION / EXPECT / MOOD / VOICE` (`EXPECT` = cast houses' CUT/HOLD/RAISE forecast of their cheapest rival, scored after 3 turns).
