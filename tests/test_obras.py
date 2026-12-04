@@ -480,6 +480,34 @@ def test_the_1586_start_by_thirds(seed, monkeypatch):
     assert 0.0 < log["city"]["rebuilt_share"] < 1.0
 
 
+def test_a_razed_bodega_stores_nothing_hires_nobody_and_earns_nothing(monkeypatch):
+    """W5: with the 1586 start on, a bodega drawn razed holds no stock, has no dock workers
+    or clerks, pays no wages and takes no fees; a damaged one keeps working."""
+    for seed in (11, 42, 1700, 7, 3, 5, 13, 21):
+        e = _engine(seed=seed, start=True, monkeypatch=monkeypatch)
+        razed = [b for b in e.bodegas if obras.condition_of(b) == "razed"]
+        if razed:
+            break
+    assert razed, "no seed drew a razed bodega"
+    bod = razed[0]
+    other = next(b for b in e.bodegas if b is not bod)
+    other.condition = "damaged"
+    aa.PERSISTENT_HOUSES = {bod.owner.name}                     # it is not rebuilt while we watch
+    try:
+        for _ in range(4):
+            e.run_turn()
+            assert obras.condition_of(bod) == "razed" and bod.capacity_free == 0 and bod.capacity_used == 0
+            assert bod.dock_workers == 0 and bod.clerk_count == 0
+            assert bod.labour_cost == 0 and bod.paper_needed == 0 and bod.storage_income == 0
+            assert bod.desired_purchase("paper_bundle") == 0
+        a = next(x for x in e.agents if isinstance(x, Casa) and not x.bodegas_owned and not x.bankrupt)
+        a.inventory["grain"] = a.inventory.get("grain", 0.0) + 50
+        assert bod.deposit(a.id, a.name, "grain", 50, a.inventory) == 0    # it takes nothing in
+        assert other.dock_workers > 0 and other.clerk_count > 0 and other.labour_cost > 0   # damaged: works
+    finally:
+        aa.PERSISTENT_HOUSES = set()
+
+
 def test_thatch_and_timber_burn_more_than_stone(monkeypatch):
     seen = {"burns": [0, 0], "stone": [0, 0]}
     for seed in (1700, 42, 7, 11):

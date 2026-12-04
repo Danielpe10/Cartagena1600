@@ -119,7 +119,15 @@ class Bodega(Building):
         )
 
     @property
+    def razed(self) -> bool:
+        """In ruins (obras.py condition): it stores nothing, hires nobody, earns no fees.
+        A damaged bodega works as a sound one."""
+        return getattr(self, "condition", None) == "razed"
+
+    @property
     def capacity_free(self) -> float:
+        if self.razed:
+            return 0.0
         return max(0.0, self.capacity - self.capacity_used)
 
     @property
@@ -135,7 +143,7 @@ class Bodega(Building):
         Bodegas consume paper_bundle for escribano clerks.
         Returns paper_needed (pre-computed by engine before market.clear()).
         """
-        if resource == "paper_bundle" and not self.bankrupt:
+        if resource == "paper_bundle" and not self.bankrupt and not self.razed:
             return self.paper_needed
         return 0.0
 
@@ -270,6 +278,9 @@ class Bodega(Building):
         """
         if self.bankrupt:
             return ""
+        if self.razed:
+            self.storage_income = 0.0       # nothing standing to keep goods in: no fees
+            return ""
 
         fee_rate   = config.BODEGA_STORAGE_FEE_RATE
         total_fees = 0.0
@@ -336,7 +347,7 @@ class Bodega(Building):
         Expand storage capacity when utilisation is high and the owning
         Casa has sufficient gold to invest.
         """
-        if self.bankrupt:
+        if self.bankrupt or self.razed:
             return ""
         if self.utilisation < config.BODEGA_UPGRADE_THRESHOLD:
             return ""

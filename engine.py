@@ -2037,7 +2037,7 @@ class SimEngine:
             return n_d, n_c
 
         for bod in self.bodegas:
-            if not bod.bankrupt:
+            if not bod.bankrupt and not bod.razed:
                 _, n_c = _bodega_headcounts(bod.capacity_used)
                 bod.paper_needed = round(n_c * config.BODEGA_PAPER_PER_CLERK, 2)
             else:
@@ -2429,6 +2429,10 @@ class SimEngine:
         _bodega_clerk_wages = 0.0
         for bod in self.bodegas:
             if bod.bankrupt:
+                continue
+            if bod.razed:                  # in ruins (obras.py): no hands, no clerks, no wages, no paper
+                bod.dock_workers = bod.clerk_count = 0
+                bod.labour_cost = bod.paper_needed = 0.0
                 continue
             used = bod.capacity_used
 
