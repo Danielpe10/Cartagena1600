@@ -646,3 +646,29 @@ def test_a_work_leaves_the_houses_production_inputs_alone(monkeypatch):
     assert a.inventory["piedra"] == pytest.approx(reserve)           # the kiln keeps its turn of piedra
     kiln.condition = "razed"                                         # a ruin burns nothing: all of it is free
     assert obras.input_reserve(a, "piedra") == 0
+
+
+def test_the_depot_does_not_buy_what_a_houses_works_still_need(monkeypatch):
+    """8b: step 0b leaves a house the materials its own open works still need
+    (it bought them back in the market the same turn)."""
+    e = _engine(monkeypatch=monkeypatch)
+    for _ in range(3):
+        e.run_turn()
+    a = next(x for x in e.agents if isinstance(x, Casa) and not x.bankrupt
+             and any(getattr(getattr(b, "chain", None), "name", None) == "timber" and obras.kind_of(b) == "mill"
+                     for b in x.buildings))                    # the Aserradero: it makes cut_timber
+    saw = next(b for b in a.buildings if obras.kind_of(b) == "mill")
+    e.town.endowment["cut_timber"] = 0.0                       # room in the depot
+    e.governor.treasury = 50_000.0                              # and money
+    a.inventory["cut_timber"] = 20.0
+
+    def depot_bought(sim):
+        log = sim.run_turn()
+        return [ev for ev in log["events"] if ev.get("name") == "DEPOT"
+                and "cut_timber" in ev["description"] and a.name in ev["description"]]
+
+    twin = copy.deepcopy(e)
+    assert depot_bought(twin)                                   # no works: the depot buys its timber
+    saw.condition = "damaged"
+    e.obras.open(a, saw, "rebuild", "timber", e.turn)
+    assert not depot_bought(e)                                  # its rebuild needs it: the depot leaves it

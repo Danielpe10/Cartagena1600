@@ -1802,7 +1802,8 @@ class SimEngine:
         # Governor's treasury and refilling the endowment. This creates a real
         # demand signal that keeps the Aserradero, Horno de Ladrillo, Cantera,
         # Calera and Tejar solvent. A house's own input stock is never bought
-        # (the Calera's piedra stays with the Calera).
+        # (the Calera's piedra stays with the Calera), nor a good its own open
+        # works still need (obras.py: the Aserradero rebuilding keeps its timber).
         # One budget per turn, shared by every lot: TOWN_DEPOT_TREASURY_SHARE of
         # the treasury as it stands when the depot opens.
         depot_budget = max(0.0, self.governor.treasury * config.TOWN_DEPOT_TREASURY_SHARE)
@@ -1812,6 +1813,8 @@ class SimEngine:
                 continue
             own_inputs = {g for b in (getattr(agent, "buildings", None) or [])
                           for g in building_inputs(b)}
+            own_inputs |= {g for w in (getattr(agent, "open_works", None) or [])
+                           for g, q in w["needs"].items() if q > 0}
             for good, regen in config.TOWN_DEPOT_GOODS.items():
                 if good in own_inputs:
                     continue
