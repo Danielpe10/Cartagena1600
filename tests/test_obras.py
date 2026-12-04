@@ -672,3 +672,34 @@ def test_the_depot_does_not_buy_what_a_houses_works_still_need(monkeypatch):
     saw.condition = "damaged"
     e.obras.open(a, saw, "rebuild", "timber", e.turn)
     assert not depot_bought(e)                                  # its rebuild needs it: the depot leaves it
+
+
+# --------------------------------------------------------------------------- nits
+def test_a_rule_house_writes_one_decision_for_its_material_fallback(tmp_path, monkeypatch):
+    """Stone, then timber, then thatch are asked dry; only the outcome is written down."""
+    e = _engine(monkeypatch=monkeypatch)
+    for _ in range(3):
+        e.run_turn()
+    a, ws = _workshop_house(e)
+    ws.condition = "razed"
+    monkeypatch.setattr(obras, "rule_material", lambda agent, kind, price=None: "stone")
+    monkeypatch.setattr(aa, "DECISIONS_FILE", str(tmp_path / "decisions.jsonl"))
+    read = lambda: [json.loads(l) for l in open(aa.DECISIONS_FILE, encoding="utf-8")] if os.path.exists(aa.DECISIONS_FILE) else []
+    a.gold = 1.0                                                # nothing passes: one refusal, the cheapest
+    obras.rule_houses(e, e.turn)
+    mine = [d for d in read() if d["house"] == a.name]
+    assert len(mine) == 1 and not mine[0]["passed"] and mine[0]["gate"] == "means"
+    assert mine[0]["text"] == "REBUILD workshop thatch" and ws.work is None
+    a.gold = 50_000                                             # stone passes: one line, the work opened
+    obras.rule_houses(e, e.turn)
+    mine = [d for d in read() if d["house"] == a.name]
+    assert len(mine) == 2 and mine[1]["passed"] and mine[1]["text"] == "REBUILD workshop stone"
+    assert ws.work is not None and ws.work["material"] == "stone"
+
+
+def test_works_solvency_puts_the_1586_switch_back_as_it_was(monkeypatch):
+    sys.path.insert(0, os.path.join(ROOT, "tools"))
+    import works_solvency
+    monkeypatch.setattr(config, "START_1586_THIRDS", True)
+    works_solvency.run(1700, 1, False)
+    assert config.START_1586_THIRDS is True

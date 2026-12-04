@@ -385,14 +385,14 @@ def rule_houses(sim: Any, turn: int) -> int:
             ok, _ = aa.apply(sim, a.name, "REPAIR {}".format(kind), turn)
         else:
             price = lambda g: aa._market_price(sim, g)
-            ok = False
             first = rule_material(a, kind, price)
             gave_up = getattr(b, "works_abandoned", None)        # a work in this material was abandoned
             if gave_up in MATERIALS:
                 first = MATERIALS[min(MATERIALS.index(first), max(0, MATERIALS.index(gave_up) - 1))]
-            for m in MATERIALS[MATERIALS.index(first)::-1]:       # the choice, then anything cheaper
-                ok, _ = aa.apply(sim, a.name, "REBUILD {} {}".format(kind, m), turn)
-                if ok:
-                    break
+            # the choice, then anything cheaper: the gates are asked dry, and only the
+            # outcome is applied and written down (the first that passes, else the cheapest's refusal)
+            tries = ["REBUILD {} {}".format(kind, m) for m in MATERIALS[MATERIALS.index(first)::-1]]
+            order = next((t for t in tries if aa.would_pass(sim, a.name, t, turn)), tries[-1])
+            ok, _ = aa.apply(sim, a.name, order, turn)
         n += int(bool(ok))
     return n

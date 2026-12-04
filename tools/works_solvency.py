@@ -27,6 +27,7 @@ PRODUCERS = ("Cantera", "Calera", "Tejar", "Aserradero", "Horno", "Madereros", "
 def run(seed: int, turns: int, start: bool) -> dict:
     import config
     from engine import SimEngine
+    was = config.START_1586_THIRDS
     config.START_1586_THIRDS = start
     try:
         e = SimEngine(seed=seed, verbose=False, scenario="cartagena_1600")
@@ -50,10 +51,10 @@ def run(seed: int, turns: int, start: bool) -> dict:
                                                      "fabric": ", ".join("{} {}".format(b.condition, b.material) for b in a.buildings)}
                            for p, a in houses.items()},
                 "depot": round(depot), "treasury": round(e.governor.treasury), "works_done": e.obras.done,
-                "works_open": len(e.obras.works), "rebuilt_share": log["city"]["rebuilt_share"],
+                "works_open": len(e.obras.works), "works_abandoned": e.obras.abandoned, "rebuilt_share": log["city"]["rebuilt_share"],
                 "bankrupt": sum(1 for a in e.agents if a.bankrupt)}
     finally:
-        config.START_1586_THIRDS = False
+        config.START_1586_THIRDS = was
 
 
 def main(argv: list) -> int:
@@ -62,14 +63,23 @@ def main(argv: list) -> int:
     ap.add_argument("--seeds", type=int, nargs="+", default=[1700, 42])
     ap.add_argument("--old-depot", action="store_true")
     args = ap.parse_args(argv)
+    import town
+    regen = town.Town.regenerate
     if args.old_depot:
-        import config, town
-        regen = town.Town.regenerate
+        import config
         def cut_back(self, *a, **k):
             regen(self, *a, **k)
             for g, r in config.TOWN_DEPOT_GOODS.items():
                 self.endowment[g] = min(self.endowment.get(g, 0.0), r * config.TOWN_ENDOWMENT_CAP_TURNS)
         town.Town.regenerate = cut_back
+    try:
+        _report(args)
+    finally:
+        town.Town.regenerate = regen
+    return 0
+
+
+def _report(args) -> None:
     for start in (False, True):
         for seed in args.seeds:
             r = run(seed, args.turns, start)
@@ -81,9 +91,9 @@ def main(argv: list) -> int:
                     print("| {} | not in this scenario | | | |".format(p))
                 else:
                     print("| {} | {} | {} | {} | {} |".format(p, h["gold"], h["low"], h["failed"] or "-", h["fabric"]))
-            print("Depot spent {}; treasury {}; works done {}, open {}; sound share {}; houses failed {}".format(
-                r["depot"], r["treasury"], r["works_done"], r["works_open"], r["rebuilt_share"], r["bankrupt"]))
-    return 0
+            print("Depot spent {}; treasury {}; works done {}, open {}, abandoned {}; sound share {}; houses failed {}".format(
+                r["depot"], r["treasury"], r["works_done"], r["works_open"], r["works_abandoned"], r["rebuilt_share"],
+                r["bankrupt"]))
 
 
 if __name__ == "__main__":

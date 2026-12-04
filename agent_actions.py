@@ -479,6 +479,21 @@ def _market_price(sim: Any, good: str) -> float:
 PERSISTENT_HOUSES = {c.strip() for c in os.environ.get("CEREBRO_CAST", "").split(",") if c.strip()}
 
 
+def would_pass(sim: Any, name: str, action_text: str, turn: int) -> bool:
+    """Whether a REBUILD / REPAIR order would pass its gates, asked dry: nothing is
+    opened or recorded (the works gates have no other side effect; use preview() for
+    orders that move money or state)."""
+    global _DRY
+    act = parse_action(action_text)
+    if act is None or act["verb"] not in WORKS_VERBS:
+        raise ValueError("would_pass is for works orders: {!r}".format(action_text))
+    was, _DRY = _DRY, True
+    try:
+        return bool(_apply_act(sim, name, action_text, act, turn)[0])
+    finally:
+        _DRY = was
+
+
 def apply(sim: Any, name: str, action_text: str, turn: int,
           good_aliases: Optional[Dict[str, str]] = None) -> Tuple[bool, str]:
     """Validate and apply one action.  Returns (applied, message in Spanish)."""
