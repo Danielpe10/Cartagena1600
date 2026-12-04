@@ -3,6 +3,7 @@
  "visual_scale": 1,
  "home_radius": 170,
  "crowd": 420,
+ "ashes": "cartagena_real.ashes.json",
  "lots_plan": {
   "about": "Stage 4 of the build (studio/README.md): the blocks built with the sprites we already have (plan_lots.py). Each block: a row of houses wall to wall on the camera's street, patios, further rows behind. 'join' is the chance two neighbours share a wall; 'back_skip' the chance a back-row plot is left as yard; a pair is [sprite, weight]. Landmarks: plan name -> [sprite, scale]; 'own|stand-in' uses the first sprite that exists.",
   "row_gap": 3,

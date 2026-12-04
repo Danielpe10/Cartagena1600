@@ -322,6 +322,13 @@ RUIN_OF = {
     "ruina_trapiche": ["trapiche"],
 }
 
-# Built after 1586: not shown in Act I until their year (from memory; the historian checks).
-NOT_BEFORE = {"boca_puente_obra": 1601, "iglesia_jesuitas": 1604, "iglesia_compania": 1604,
-              "palacio_inquisicion": 1610, "castillo": 1657}
+# Built after 1586: not shown until their year. The dates are data now (Daniel's D10, 2026-12-04, checked in
+# docs/MAP_1586.md section 3): studio/maps/cartagena_real.ashes.json -> not_before.sprites. Dates for one place
+# rather than a sprite (Santa Clara and San Diego share convento_huerta) are in not_before.places there.
+def _not_before():
+    import json
+    with open(os.path.join(ROOT, "studio", "maps", "cartagena_real.ashes.json"), encoding="utf-8") as f:
+        return dict(json.load(f)["not_before"]["sprites"])
+
+
+NOT_BEFORE = _not_before()
