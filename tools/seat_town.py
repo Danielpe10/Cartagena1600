@@ -116,6 +116,14 @@ class Town:
         self.news = []                                   # what the town did toward the seat this turn, in words
         self.did = []                                    # everything it did this turn (for the sitting log)
         self.said = {}                                   # (house, kind of letter) -> the turn it last wrote it
+        self.wants = {}                                  # "house|head|successions" -> the want drawn for that person, once
+
+    def to_dict(self):
+        return {"said": [[h, k, t] for (h, k), t in self.said.items()], "wants": self.wants}
+
+    def load(self, d):
+        self.said = {(h, k): t for h, k, t in (d or {}).get("said") or []}
+        self.wants = dict((d or {}).get("wants") or {})
 
     # ---- characters
     def character(self, house, tl):
@@ -130,8 +138,11 @@ class Town:
         pool = ["oficio", "caudal", "favor", "paz"] + (["boda"] if h.get("children") else []) + (["ruina"] if rivals else [])
         if a == "piadoso" or b == "piadoso":
             pool = [w for w in pool if w != "ruina"]
-        want = r.choice(pool)
-        rival = r.choice(sorted(set(rivals))) if rivals else ""
+        key = "{}|{}|{}".format(house, head, h.get("successions", 0))
+        if key not in self.wants:                        # drawn once: a person's want does not move with the city
+            want = r.choice(pool)
+            self.wants[key] = [want, r.choice(sorted(set(rivals))) if want == "ruina" else ""]
+        want, rival = self.wants[key]
         return {"traits": [a, b], "trait_notes": [TRAITS[a], TRAITS[b]], "want": want,
                 "want_text": WANTS[want].format(rival=rival), "rival": rival if want == "ruina" else ""}
 
@@ -160,15 +171,18 @@ class Town:
         r = _dice(self.seed, "turn", turn)
         written = set()
 
-        # 1. answers to what the person did last turn: every letter of words gets words back, every gift its thanks
-        for m in (last_decision or {}).get("letters") or []:
+        # 1. answers to what the person did last turn, as the books have it (a refused letter or gift gets no answer):
+        #    every letter of words gets words back, every gift its thanks
+        sent = [e for e in (tl.get("messages") or {}).get("events") or [] if e.get("kind") == "SAY" and e.get("from") == seat]
+        gave = [e for e in (tl.get("politics") or {}).get("events") or [] if e.get("kind") == "gift" and e.get("frm") == seat]
+        for m in sent:
             to = m.get("to")
-            if m.get("kind") == "SAY" and to in char and to not in written:
+            if to in char and to not in written:
                 if self._say(to, turn, r.choice(WORDS["reply"][char[to]["traits"][0]]), "answers the person's letter"):
                     written.add(to)
-        for o in (last_decision or {}).get("orders") or []:
-            to = o.get("house")
-            if o.get("verb") == "GIFT" and to in char and to not in written:
+        for o in gave:
+            to = o.get("to")
+            if to in char and to not in written:
                 if self._say(to, turn, r.choice(WORDS["thanks"]), "thanks the person's gift"):
                     written.add(to)
 

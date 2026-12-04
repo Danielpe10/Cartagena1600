@@ -154,7 +154,7 @@ The rule to build for: **calls follow events, not turns or houses.** A steward t
 
 Built in `tools/seat_ledgers.py` and `tools/seat_play.py`; no engine file is changed. **The points and rules below are proposals to be tuned by play, not decisions.**
 
-**The ledgers.** Caudal is the house's worth today (cash plus stock at today's price). The other three are deeds, counted each turn from the events the engine's books emit:
+**The ledgers.** Caudal is the house's worth today (cash in full, stock at half today's price, as ruling E6 has it). The other three are deeds, counted each turn from the events the engine's books emit:
 
 | Ledger | Deed | Points |
 |---|---|---|
@@ -165,7 +165,7 @@ Built in `tools/seat_ledgers.py` and `tools/seat_play.py`; no engine file is cha
 | Honra | a marriage (both houses) | 20 |
 | Honra | a turn in a guild without breaking the floor | 1 |
 | Honra | a gift to another house / a debt paid off | 2 / 5 |
-| Honra | a floor broken / contraband found / an office lost | -10 each |
+| Honra | a floor broken / a landing caught / a conviction for contraband / an office lost | -10 each |
 | Sombra | contraband landed | 5 |
 | Sombra | a house's books looked into / a denunciation | 3 / 4 |
 | Sombra | a gift to the Governor | 3 |
@@ -190,3 +190,16 @@ Built in `tools/seat_town.py`, on by default in `tools/seat_play.py` (`--quiet-t
 **From a 42-turn scripted run** (seed 1700, the person holding): 19 letters of words, 2 marriage offers and 1 guild offer to the person, 2 gifts received, 1 spy on the person's books; in the city 11 landings, 7 spies, 13 gifts and 19 denunciations (the rate was then cut from 0.10 to 0.04). Sombra was led by a rule-played house with 25 points.
 
 **Known gaps.** Traits do not yet change how a house answers an offer (the engine's rules answer). The letters are fixed sentences, a few per kind. What a house has already written is not kept in the save. The want is shown but drives only gifts to the Governor and marriage offers.
+
+## 16. First review by the crew (2026-12-04)
+
+Tomas (QA) returned RED and Sofia (security) AMBER on the branch as first pushed; their notes are `docs/reviews/2026-12-04_c16-qa_human-seat.md` and `docs/reviews/2026-12-04_c16-security_human-seat.md`. Fixed the same day, and checked by a 30-turn run against a live host:
+
+- The desk's state failed whenever a letter was waiting (a name used before it was set). Fixed; the page now says so when the desk does not answer.
+- A turn could pass without the desk: an unsealed step, the old `/turn` route, another site's page. Now a turn passes only after the desk is sealed; the host answers only this machine and its own page; `/turn`, `/end_run`, `/directives` and `/api/player/*` are refused while a seat is held; a second seal of one turn is refused.
+- A continued game: the order table is no longer wiped after the load; the seed and the end turn come from the save; what the town has written and each head's want are saved; opening the saved turn no longer moves the shipment counter.
+- A merchant house (no workshop or land) cannot be held yet: the host says so and lists the houses that can.
+- Honra counts a conviction as well as a landing caught. A gift is an order and is no longer offered among the letters. The town answers only letters and gifts the books show as sent.
+- `runs/saves/` and `_crew_scratch/` are git-ignored.
+
+**Not fixed, for others or for a ruling:** `agent_actions.partners` fails for a house with no buildings, and the options projection moves the shipment counter without putting it back (both in the simulation's own code). The speech guard is skipped for a model's malformed answer (Sofia's baseline). Acknowledged item K11 says no tool writes or loads a save; the desk now does both, and only Daniel changes that list. The desk has still not been traced in a browser by anyone but Daniel (Tomas hands that to Walter), and the ledger deeds have not been recounted from the turn log (to Bruno).

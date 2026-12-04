@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """tools/seat_ledgers.py -- the four ledgers of a house (docs/GAME_CONCEPT.md, step H4, first cut).
 
-    Caudal  wealth: what the house is worth today (cash + stock), in pesos.
+    Caudal  wealth: what the house is worth today (cash in full, stock at half its price), in pesos.
     Mando   command: office held in the Cabildo, motions carried, petitions granted, the Governor's favour.
     Honra   honour: marriages, turns kept in a guild, gifts between houses, debts paid; less for a broken floor,
             contraband found, an office lost.
@@ -30,6 +30,7 @@ POINTS = {
     "debt_paid":        ("honra", 5, "deudas pagadas"),
     "broke_floor":      ("honra", -10, "veces que vendió bajo la postura"),
     "caught":           ("honra", -10, "contrabandos descubiertos"),
+    "convicted":        ("honra", -10, "condenas por contrabando"),
     "unseated":         ("honra", -10, "oficios perdidos"),
     "smuggled":         ("sombra", 5, "contrabandos desembarcados"),
     "spied":            ("sombra", 3, "libros ajenos averiguados"),
@@ -67,8 +68,8 @@ class Ledgers:
                 d[e["frm"]]["gift_governor" if e.get("to") == GOVERNOR else "gift_house"] += 1
             elif k == "smuggled":
                 d[e["house"]]["smuggled"] += 1
-            elif k == "caught":
-                d[e["house"]]["caught"] += 1
+            elif k in ("caught", "convicted"):
+                d[e["house"]][k] += 1
             elif k == "denounced":
                 d[e["by"]]["denounced"] += 1
             elif k == "paid_off":

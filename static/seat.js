@@ -94,7 +94,7 @@
   }
 
   const fmt = n => Math.round(n).toLocaleString('es');
-  const HELP = { caudal: 'lo que vale la casa: caja y existencias', mando: 'oficios del Cabildo, mociones, favor del Gobernador',
+  const HELP = { caudal: 'lo que vale la casa: la caja entera y las existencias a mitad de precio', mando: 'oficios del Cabildo, mociones, favor del Gobernador',
                  honra: 'matrimonios, gremio guardado, regalos, deudas pagadas', sombra: 'contrabando, espías, denuncias, regalos al Gobernador' };
   function ledgerStrip() {
     return '<div class="dk-led">' + (st.ledgers || []).map(r => '<div class="' + (r.rank === 1 && r.leader ? 'first' : '') + '" title="' + esc(HELP[r.key]) + '"><b>' +
@@ -155,7 +155,7 @@
       '<select id="dkKind"><option value="say">unas palabras</option><option value="gremio">ofrecer un gremio (postura)</option>' +
       '<option value="spy">mandar averiguar sus libros</option><option value="marry">pedir a su hija para mi hijo (dote)</option>' +
       '<option value="marrytheirs">ofrecer a mi hija para su hijo (dote)</option><option value="borrow">pedir un préstamo (pesos)</option>' +
-      '<option value="loan">ofrecer un préstamo (pesos)</option><option value="gift">enviar un regalo (pesos)</option></select> ' +
+      '<option value="loan">ofrecer un préstamo (pesos)</option></select> ' +
       '<input id="dkVal" placeholder="palabras, o la cifra" style="width:300px"> <button class="dk-btn" id="dkAdd">Añadir</button>' +
       (letterMsg ? '<p class="dk-line" style="color:#a12a2a;font-weight:700">' + esc(letterMsg) + '</p>' : '') +
       '<div>' + written.map((w, i) => '<span class="dk-chip">' + esc(w) + '<span data-del="' + i + '">✕</span></span>').join('') + '</div></div>';
@@ -268,7 +268,9 @@
   }
 
   async function refresh(open) {
-    st = await fetch('/api/seat/state').then(r => r.json());
+    const r = await fetch('/api/seat/state');
+    if (!r.ok) { btn.textContent = 'El despacho no responde (error ' + r.status + '): avisa y reinicia el juego'; return; }
+    st = await r.json();
     picked.clear(); answers = {}; written = []; warned = false; edits = {}; letterMsg = '';
     if (st.over) { btn.textContent = st.fallen ? 'La casa ha caído' : 'Fin del primer acto'; render(); if (open) setTimeout(() => desk.classList.add('open'), 1800); return; }
     btn.textContent = 'Tu despacho · vuelta ' + st.turn + (st.letters && st.letters.length ? ' · ' + st.letters.length + ' carta(s)' : '');

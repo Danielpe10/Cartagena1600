@@ -47,7 +47,8 @@ def setup(house, seed, scenario, sim=None):
     """A city, and a brain with no model whose only seat is the person's house."""
     import importlib
     import agent_actions
-    importlib.reload(agent_actions)                      # fresh override table
+    if sim is None:
+        importlib.reload(agent_actions)                  # fresh override table. Never after a load: the load has just restored it
     from engine import SimEngine
     import cerebro_cartagena as brain_mod
     if sim is None:                                      # else: a saved city, loaded by the host
@@ -58,6 +59,9 @@ def setup(house, seed, scenario, sim=None):
     name = by_plain.get(_plain(house))
     if name is None:
         raise SystemExit("No house called {!r} in scenario {}. Houses: {}".format(house, scenario, ", ".join(names)))
+    if not getattr(next(a for a in sim.agents if a.name == name), "buildings", None):
+        raise SystemExit("{} is a merchant house: it has no workshop or land, and the desk cannot hold one yet. Houses that can be held: {}".format(
+            name, ", ".join(a.name for a in sim.agents if getattr(a, "buildings", None))))
     agent_actions.PERSISTENT_HOUSES = {name}             # the rules stand aside for this seat
     brain = brain_mod.Cerebro(provider="offline", background=False, cast=[name], governor_every=0, seed=seed)
     agent_actions.wire(brain, sim, brain_mod.GOOD_ES)
@@ -67,6 +71,8 @@ def setup(house, seed, scenario, sim=None):
 def local_call(url, model_name):
     """A provider for the brain: an OpenAI-compatible server on this machine (llama.cpp's llama-server). No key, no cost."""
     import urllib.request
+    if not str(url).lower().startswith(("http://", "https://")):
+        raise SystemExit("--local must be an http:// or https:// address, not {!r}".format(url))
     def fn(prompt, model, schema=None):
         body = {"model": model_name, "messages": [{"role": "user", "content": prompt}], "temperature": 0.3, "max_tokens": 800}
         if schema is not None:

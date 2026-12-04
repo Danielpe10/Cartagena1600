@@ -83,7 +83,8 @@ def keep():
         return
     try:
         S["sim"].save(path)
-        side = {"house": S["name"], "turn": S["sim"].turn, "end_turn": S["end_turn"], "ledgers": S["ledgers"].to_dict(),
+        side = {"house": S["name"], "seed": S.get("seed"), "town": S["town"].to_dict() if S.get("town") else None,
+                "turn": S["sim"].turn, "end_turn": S["end_turn"], "ledgers": S["ledgers"].to_dict(),
                 "last": S["last"], "fallen": S["fallen"], "saved": time.strftime("%Y-%m-%d %H:%M:%S")}
         with open(path + ".desk.json", "w", encoding="utf-8") as fh:
             json.dump(side, fh, ensure_ascii=False)
@@ -148,9 +149,9 @@ def step():
 def _decision(body):
     import seat_desk
     p = S["pending"]
-    orders = [o for o in (body.get("orders") or []) if isinstance(o, dict)]
+    orders = [o for o in (body.get("orders") or [])[:10] if isinstance(o, dict)]
     msgs = []
-    letters = [str(x) for x in (body.get("letters") or []) if str(x).strip()]
+    letters = [str(x)[:400] for x in (body.get("letters") or [])[:10] if str(x).strip()]
     if letters:
         d, err = seat_desk.plain_words("; ".join(letters), S["name"], S["sim"], p["sp"])
         if d is None:
@@ -172,12 +173,30 @@ def add_routes(app):
     def seat_step():
         since = request.args.get("since", 0, type=int)
         with spectate._step_lock:
-            tl = S["pending"]["tl"] if over() else step()        # after the end the city stands still
+            still = over() or not S["decided"]                   # no turn after the end, none before the desk is sealed
+            tl = S["pending"]["tl"] if still else step()
             return jsonify(spectate._build_state(tl, since))
     app.view_functions["spectate.spectate_step"] = seat_step        # the turn belongs to the desk now
 
+    @app.before_request
+    def this_machine_only():
+        """The desk is for the person at this machine: no other site's page, no other host name, and no
+        route of the old game UI that moves the city or the Governor behind the desk's back."""
+        from urllib.parse import urlparse
+        if (request.host or "").rsplit(":", 1)[0] not in ("localhost", "127.0.0.1"):
+            return jsonify({"error": "solo desde esta máquina"}), 403
+        origin = request.headers.get("Origin")
+        if origin and urlparse(origin).netloc != request.host:
+            return jsonify({"error": "solo desde la propia página del juego"}), 403
+        if request.method != "GET" and (request.path in ("/turn", "/end_run", "/directives") or request.path.startswith("/api/player/")):
+            return jsonify({"error": "en esta partida la vuelta pasa por el despacho"}), 409
+
     @app.route("/api/seat/state")
     def seat_state():
+        with spectate._step_lock:
+            return _seat_state()
+
+    def _seat_state():
         sim, mod, name, p = S["sim"], S["mod"], S["name"], S["pending"]
         tl, sp = p["tl"], p["sp"]
         led = S["ledgers"]
@@ -191,13 +210,13 @@ def add_routes(app):
         rank = seat_desk._worth_rank(tl, mod)
         me = next((a for a in tl.get("agents") or [] if a.get("name") == name), {})
         mine = set(seat_desk._makes(me, mod))
+        town = S.get("town")
+        char = (lambda h: town.character(h, tl)) if town else (lambda h: None)
         letters = []
         for m in sim.messages.offers_to(name):
             hd = (hh.get(m["from"]) or {}).get("head") or {}
             letters.append({"id": m["id"], "from": m["from"], "terms": m["terms_text"], "words": m["words"], "character": char(m["from"]),
                             "head": "{}, {} años".format(hd.get("name", ""), hd.get("age", "")) if hd else ""})
-        town = S.get("town")
-        char = (lambda h: town.character(h, tl)) if town else (lambda h: None)
         news, told = [], set()
         for n in (town.news if town else []):
             c = char(n["from"]) or {}
@@ -263,11 +282,13 @@ def add_routes(app):
         got = {"plan": str(body.get("plan") or "KEEP"), "avoid": "", "orders": orders, "action": "", "messages": msgs,
                "expect": "", "mood": "calculador", "voice": str(body.get("say") or "")}
         with spectate._step_lock:
+            if S["decided"]:                                 # two seals at once: the second finds it sealed
+                return jsonify({"error": "esta vuelta ya está sellada"}), 409
             t = seat_desk.take(S["brain"], p["sp"], p["city"], S["name"], got, p["schema"])
-        S["decided"] = True
+            S["decided"] = True
         S["sent"] = {"orders": orders, "letters": msgs}
         S["last"] = {"turn": t["turn"], "action": t["action"], "ok": bool(t["action_applied"]), "result": t["action_result"]}
-        log("decide", orders=orders, letters=msgs, raw_letters=body.get("letters"), result=S["last"])
+        log("decide", orders=orders, letters=msgs, result=S["last"])
         return jsonify(S["last"])
 
 
@@ -283,7 +304,7 @@ def main():
     ap.add_argument("--local-model", default="llama-3.1-8b")
     ap.add_argument("--every", type=int, default=2)
     ap.add_argument("--no-browser", action="store_true")
-    ap.add_argument("--turns", type=int, default=96, help="the turn the game ends on (Act I: 96 turns, 24 years)")
+    ap.add_argument("--turns", type=int, default=None, help="the turn the game ends on (a new game: 96, Act I; a continued game: as saved)")
     ap.add_argument("--quiet-town", action="store_true", help="the rule-played houses take no initiative (as before)")
     ap.add_argument("--new", action="store_true", help="start a new game even if one is saved for this house")
     args = ap.parse_args()
@@ -314,8 +335,11 @@ def main():
         for ext in ("", ".desk.json"):
             if os.path.exists(save + ext):
                 os.replace(save + ext, save + ext + ".old")          # --new keeps the last game beside the new one
+    if old is not None:                                  # a continued game keeps its own seed: the town's dice hang on it
+        args.seed = int(side.get("seed") if side.get("seed") is not None else (getattr(old, "seed", None) or args.seed))
     sim, brain, mod, aa, name = seat_desk.setup(args.house, args.seed, args.scenario, sim=old)
-    S.update(sim=sim, brain=brain, mod=mod, aa=aa, name=name, save=save, end_turn=int(side.get("end_turn") or args.turns),
+    S.update(sim=sim, brain=brain, mod=mod, aa=aa, name=name, save=save, seed=args.seed,
+             end_turn=int(args.turns or side.get("end_turn") or 96),
              ledgers=seat_ledgers.Ledgers.from_dict(side.get("ledgers")), fallen=side.get("fallen") or "", last=side.get("last"),
              resumed=side.get("saved") or "")
     os.makedirs(os.path.join(ROOT, "logs"), exist_ok=True)
@@ -329,6 +353,8 @@ def main():
 
     import seat_town
     S["town"] = None if args.quiet_town else seat_town.Town(sim, aa, name, args.seed, played=aa.PERSISTENT_HOUSES)
+    if S["town"] is not None:
+        S["town"].load(side.get("town"))
     with contextlib.redirect_stdout(io.StringIO()):
         import play_server, spectate
     play_server._sim = sim
@@ -339,7 +365,10 @@ def main():
     add_routes(play_server.app)
     with spectate._step_lock:
         if old is not None and sim.log:
+            import agents.merchant as merchant
+            n = merchant.shipment_counter()              # the brief's projection moves this counter and does not put it back
             open_turn(sim.log[-1])                       # a saved game opens where it was left
+            merchant.set_shipment_counter(n)
             print("  Continuing the game saved on {}, at turn {} of {}.".format(S["resumed"], sim.turn, S["end_turn"]))
         else:
             step()                                       # the first turn, so the desk opens with a briefing
