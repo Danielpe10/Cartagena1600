@@ -35,3 +35,39 @@ def test_ciudad_spawns_the_whole_default_roster():
     for house in ("Cantera de Tierrabomba", "Calera de la Bahía", "Tejar de Turbaco",
                   "Aserradero del Río", "Horno de Ladrillo"):
         assert house in names, f"{house} missing from the ciudad scenario"
+
+
+def _depot_lots(log):
+    """(good, qty, total PoE) for each DEPOT event of a turn."""
+    import re
+    out = []
+    for ev in log["events"]:
+        if isinstance(ev, dict) and ev.get("name") == "DEPOT":
+            m = re.search(r"compró ([\d.]+) (\w+) .*\(total ([\d.]+) PoE\)", ev["description"])
+            out.append((m.group(2), float(m.group(1)), float(m.group(3))))
+    return out
+
+
+def test_the_depot_spends_one_budget_per_turn():
+    """Step 0b spends at most TOWN_DEPOT_TREASURY_SHARE of the treasury as it
+    stood when the depot opened, over all its lots together (not per lot)."""
+    e = SimEngine(seed=1700, verbose=False)
+    after_depot = {}
+    real_check = e.governor.health_check
+
+    def health_check(*a, **kw):             # runs right after step 0b
+        after_depot[e.turn] = e.governor.treasury
+        return real_check(*a, **kw)
+
+    e.governor.health_check = health_check
+    binding = 0
+    for _ in range(30):
+        log = e.run_turn()
+        lots = _depot_lots(log)
+        spent = sum(c for _, _, c in lots)
+        at_open = after_depot[log["turn"]] + spent
+        budget = at_open * config.TOWN_DEPOT_TREASURY_SHARE
+        assert spent <= budget + 0.05 * (len(lots) + 1), (log["turn"], spent, budget)
+        assert abs(log["depot"]["spent"] - spent) <= 0.05 * (len(lots) + 1)
+        binding += spent >= 0.95 * budget > 0
+    assert binding, "the depot never reached its budget, so the test proves nothing"

@@ -1777,6 +1777,10 @@ class SimEngine:
         # demand signal that keeps the Aserradero, Horno de Ladrillo, Cantera,
         # Calera and Tejar solvent. A house's own input stock is never bought
         # (the Calera's piedra stays with the Calera).
+        # One budget per turn, shared by every lot: TOWN_DEPOT_TREASURY_SHARE of
+        # the treasury as it stands when the depot opens.
+        depot_budget = max(0.0, self.governor.treasury * config.TOWN_DEPOT_TREASURY_SHARE)
+        depot_spent  = 0.0
         for agent in self.agents:
             if getattr(agent, "bankrupt", False):
                 continue
@@ -1796,7 +1800,7 @@ class SimEngine:
                 buy_qty  = min(qty, space)
                 price    = self.market.get_price(good)
                 cost     = buy_qty * price
-                budget   = self.governor.treasury * config.TOWN_DEPOT_TREASURY_SHARE
+                budget   = depot_budget - depot_spent
                 if cost > budget:
                     buy_qty = max(0.0, budget / max(price, 0.01))
                     cost    = buy_qty * price
@@ -1806,6 +1810,7 @@ class SimEngine:
                 agent.gold                      += cost
                 agent.revenue_this_turn         = getattr(agent, "revenue_this_turn", 0) + cost
                 self.governor.treasury          -= cost
+                depot_spent                     += cost
                 self.town.endowment[good]       = self.town.endowment.get(good, 0.0) + buy_qty
                 turn_log["events"].append({
                     "name": "DEPOT",
@@ -1816,6 +1821,7 @@ class SimEngine:
                         f"{self.town.endowment[good]:.1f} unidades."
                     ),
                 })
+        turn_log["depot"] = {"budget": round(depot_budget, 2), "spent": round(depot_spent, 2)}
 
         # ── 1. Governor: observe + act ─────────────────────────────────
         report = self.governor.health_check(
