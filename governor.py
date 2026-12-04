@@ -652,6 +652,11 @@ class Governor:
             self.sanitation_spend   = spending_orders.get("sanitation", self.sanitation_spend)
             self.housing_spend      = spending_orders.get("housing",    self.housing_spend)
             self.escolta_real_spend = spending_orders.get("escolta",    self.escolta_real_spend)
+            # An ordered housing line meets the same building fund the rule does: past its room the
+            # money would go straight back to the chest while counted as spent.
+            if "housing" in spending_orders:
+                self.housing_spend = min(self.housing_spend,
+                                         max(0.0, config.GOV_HOUSING_FUND_MAX - self.housing_build_fund))
 
         total_spent = (
             self.guards_spend + self.patrols_spend

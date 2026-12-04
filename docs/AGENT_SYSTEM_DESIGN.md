@@ -680,7 +680,7 @@ City, 60 turns, seeds 1700 / 7 / 42: no bankruptcies; workers 364 / 435 / 375 (b
 - **The rule pays it in full**, so a rule-driven Governor gives exactly the same city as before (checked: identical figures on seed 1700 over 60 turns).
 - **A cast Governor may order `SPEND garrison <amount>`.** Paying less keeps the difference in the treasury; guards, patrols and escort lose effect in proportion (unpaid soldiers do not guard); households lose that income.
 - Scripted, seed 1700, 60 turns: paying half leaves household spending 9% lower; paying nothing, 22% lower, contentment 0.62 → 0.56, guard effect zero, treasury 17,000. No bankruptcies in either within 60 turns.
-- Other spending lines may now be ordered up to three times their level of full effect (was two; the Governor asked for 80 on housing and was cut to 40).
+- Other spending lines may now be ordered up to three times their level of full effect (was two; the Governor asked for 80 on housing and was cut to 40). Since 2026-12-04 the limit is three times or the rule's own cap, whichever is larger (`DECISIONS.md` A14).
 
 ## 27. Third three-agent live run (2026-12-02, seed 1700, 30 turns, 0.35 USD; own-wealth goal and SPEND in, situado not yet)
 

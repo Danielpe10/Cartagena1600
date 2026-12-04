@@ -84,3 +84,30 @@ def test_the_chest_does_not_pile_up_over_a_long_run():
                 idle += 1
         assert e.governor.treasury < 6_000, "3,400 to 3,650 on three seeds; 6,649 under the fixed caps"
         assert idle < 20, "idle on {} of the last 50 turns (0, 8 and 13 on three seeds)".format(idle)
+
+
+def test_a_governor_agent_may_order_what_the_rule_may_spend():
+    """Ruled 2026-12-04: the agent's limit is raised to the rule's. A full chest raises the caps of
+    the rule's works; an agent in the Governor's seat may order up to the same cap (never below
+    GOV_ORDER_SPEND_MAX_MULT times full effect), and an ordered housing line meets the building fund
+    the rule meets."""
+    import agent_actions as aa
+    with golden.clean_room():
+        e = SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")
+        for _ in range(4):
+            e.run_turn()
+        gov = e.governor
+        gov.treasury = 100_000.0
+        gov.cap_mult = 1.0
+        assert aa.apply(e, aa.GOVERNOR, "SPEND patrullas 100000", e.turn)[0]
+        assert e.directives.spending_orders["patrols"] == round(config.GOV_PATROLS_MAX * config.GOV_ORDER_SPEND_MAX_MULT, 1)
+        gov.cap_mult = 8.0                                     # a chest the rule would spend down
+        assert aa.apply(e, aa.GOVERNOR, "SPEND patrullas 100000", e.turn)[0]
+        assert e.directives.spending_orders["patrols"] == round(config.GOV_PATROLS_MAX * 8.0, 1)
+        assert aa.apply(e, aa.GOVERNOR, "SPEND escolta 100000", e.turn)[0]  # the chest does not raise the escolta
+        assert e.directives.spending_orders["escolta"] == round(config.ESCOLTA_REAL_MAX * config.GOV_ORDER_SPEND_MAX_MULT, 1)
+        assert aa.apply(e, aa.GOVERNOR, "SPEND vivienda 300", e.turn)[0]
+        gov.housing_build_fund = config.GOV_HOUSING_FUND_MAX - 10.0
+        log = e.run_turn()
+        assert log["governor"]["housing_spend"] <= 10.0 + 1e-9
+        assert abs(log["flows"]["unexplained"]) < 1.0

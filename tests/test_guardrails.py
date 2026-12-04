@@ -66,6 +66,7 @@ def test_no_gauge_or_rule_is_made_of_people_off_the_payroll():               # E
         src = open(os.path.join(ROOT, page), encoding="utf-8").read()
         assert "trabCalma" not in src and "_trab_calma" not in src, page
         assert "Desempleo" not in src and "sin trabajo" not in src, page
+        assert "Desocupado" not in src and "ociosos" not in src, page        # rewritten as own-account work, 2026-12-04
     import config
     assert not hasattr(config, "FARM_LABOUR_SURPLUS_THRESHOLD")
 

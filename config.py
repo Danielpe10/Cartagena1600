@@ -1447,7 +1447,7 @@ GOV_ORDER_TAX_MAX:      float = 0.15
 GOV_ORDER_TARIFF_STEP:  float = 0.15   # largest move of one import tariff in one order
 GOV_ORDER_TARIFF_MAX:   float = 1.50
 GOV_PETITION_TTL:       int   = 8      # turns an unanswered petition stays open
-GOV_ORDER_SPEND_MAX_MULT: float = 3.0
+GOV_ORDER_SPEND_MAX_MULT: float = 3.0   # an order's floor of limits; a full chest raises it to the rule's cap (A14)
 
 # ── People and families (people.py; docs/AGENTS_AND_WORLD.md section 10) ─────────────────────
 # The calendar's clock (ruling E13). Read by the people module, the Cabildo, the residencia, the yearly

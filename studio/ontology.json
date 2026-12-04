@@ -1032,7 +1032,7 @@
         "who": "governor",
         "args": "<garrison|guards|patrols|sanitation|housing|escolta> <PoE per turn | auto>",
         "standing": "the Governor",
-        "limit": "up to GOV_ORDER_SPEND_MAX_MULT × the line's full-effect level; paid pro rata if the treasury is short",
+        "limit": "up to GOV_ORDER_SPEND_MAX_MULT × the line's full-effect level, or the rule's own cap where a full chest has raised it; housing only what the building fund has room for; paid pro rata if the treasury is short",
         "es": "manda el gasto de una partida"
       },
       "DENY": {
