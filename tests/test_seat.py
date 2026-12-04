@@ -1,0 +1,98 @@
+# -*- coding: utf-8 -*-
+"""The seat host (tools/seat_play.py): the person's desk over the spectator view.
+
+The host keeps its game in module globals and adds routes and a request guard to play_server's app,
+so it runs in a process of its own: nothing here can leak into the other tests. Its files go to
+runs/_test_seat/ (git-ignored), removed before and after.
+Reviews: docs/reviews/2026-12-04_c16-qa_human-seat.md and its re-check; ..._c16-security_human-seat.md.
+"""
+import json, os, shutil, subprocess, sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+DIR = os.path.join(ROOT, "runs", "_test_seat")
+
+DRIVER = r'''
+import json, os, sys
+ROOT, DIR, NEW = sys.argv[1], sys.argv[2], sys.argv[3] == "new"
+sys.path.insert(0, os.path.join(ROOT, "tools"))
+import seat_play
+args = ["--no-browser", "--dir", DIR, "--turns", "8"] + (["--new"] if NEW else [])
+app = seat_play.main(args, serve=False)
+c = app.test_client()
+S, out = seat_play.S, {}
+state = lambda **kw: c.get("/api/seat/state", **kw)
+decide = lambda body: c.post("/api/seat/decide", json=body)
+step = lambda: c.post("/api/spectate/step")
+if not NEW:
+    s = state().get_json()
+    out["continued"] = {"turn": s["turn"], "over": s.get("over"), "ledgers": s["ledgers"]}
+    print(json.dumps(out)); sys.exit(0)
+out["first"] = state().status_code, state().get_json()["turn"]
+step()
+out["unsealed_step_turn"] = state().get_json()["turn"]
+out["foreign_origin"] = c.post("/api/spectate/step", headers={"Origin": "http://elsewhere.example"}).status_code
+out["foreign_origin_get"] = state(headers={"Origin": "http://elsewhere.example"}).status_code
+out["foreign_host"] = state(base_url="http://elsewhere.example").status_code
+out["old_turn_route"] = c.post("/turn", json={}).status_code
+out["too_big"] = c.post("/api/seat/decide", data="x" * 200000, content_type="application/json").status_code
+d = decide({"orders": [{"verb": "GIFT", "house": "Bodega Castillo", "amount": 10}], "letters": ["say Taller Moreau: Buenos dias"]})
+out["decide"] = d.status_code, d.get_json().get("ok")
+out["second_seal"] = decide({"orders": [], "letters": []}).status_code
+out["sealed_flag"] = state().get_json()["decided"]
+step()
+s = state().get_json()
+out["after_step"] = s["turn"], [n["from"] for n in s["news"]]
+sombra = next(r for r in s["ledgers"] if r["key"] == "sombra")
+out["sombra_in_play"] = {"hidden": sombra.get("hidden"), "leader": sombra["leader"], "top": sombra["top"], "rank": sombra["rank"]}
+# a letter waits for the person: the state must still answer (the first review's RED)
+S["aa"].apply(S["sim"], "Obraje de Getsemaní", "OFFER {} | GREMIO clothing 30".format(S["name"]), S["sim"].turn)
+r = state()
+out["letter_waiting"] = r.status_code, len((r.get_json() or {}).get("letters") or [])
+codes = []
+while True:
+    r = state(); codes.append(r.status_code); s = r.get_json()
+    if s.get("over"):
+        break
+    decide({"orders": [], "letters": []}); step()
+out["codes"] = sorted(set(codes))
+out["end"] = {"turn": s["turn"], "over": s["over"], "sombra_top": len(next(r for r in s["ledgers"] if r["key"] == "sombra")["top"]),
+              "ledgers": s["ledgers"]}
+out["after_end_decide"] = decide({"orders": [], "letters": []}).status_code
+step()
+out["after_end_turn"] = state().get_json()["turn"]
+print(json.dumps(out))
+'''
+
+
+def _drive(new):
+    env = dict(os.environ, PYTHONUTF8="1")
+    r = subprocess.run([sys.executable, "-c", DRIVER, ROOT, DIR, "new" if new else "continue"], cwd=ROOT, env=env,
+                       capture_output=True, text=True, encoding="utf-8", timeout=600)
+    assert r.returncode == 0, r.stderr[-2000:]
+    return json.loads(r.stdout.strip().splitlines()[-1])
+
+
+def test_seat_host_end_to_end():
+    shutil.rmtree(DIR, ignore_errors=True)
+    try:
+        o = _drive(new=True)
+        assert o["first"] == [200, 1]
+        assert o["unsealed_step_turn"] == 1                        # no turn before the desk is sealed
+        assert o["foreign_origin"] == 403 and o["foreign_origin_get"] == 403 and o["foreign_host"] == 403
+        assert o["old_turn_route"] == 409                          # the old game UI cannot move the city
+        assert o["too_big"] == 413
+        assert o["decide"] == [200, True]
+        assert o["second_seal"] == 409 and o["sealed_flag"] is True
+        turn, writers = o["after_step"]
+        assert turn == 2 and "Taller Moreau" in writers and "Bodega Castillo" in writers   # a letter answered, a gift thanked
+        assert o["sombra_in_play"] == {"hidden": True, "leader": "", "top": [], "rank": None}
+        assert o["letter_waiting"][0] == 200 and o["letter_waiting"][1] >= 1
+        assert o["codes"] == [200]
+        assert o["end"]["turn"] == 8 and o["end"]["over"] is True and o["end"]["sombra_top"] == 5   # shown at the close
+        assert o["after_end_decide"] == 409 and o["after_end_turn"] == 8
+
+        c = _drive(new=False)                                      # continue the saved game: the same game
+        assert c["continued"]["turn"] == 8 and c["continued"]["over"] is True
+        assert c["continued"]["ledgers"] == o["end"]["ledgers"]
+    finally:
+        shutil.rmtree(DIR, ignore_errors=True)

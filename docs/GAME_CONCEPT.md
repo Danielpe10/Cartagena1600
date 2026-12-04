@@ -203,3 +203,29 @@ Tomas (QA) returned RED and Sofia (security) AMBER on the branch as first pushed
 - `runs/saves/` and `_crew_scratch/` are git-ignored.
 
 **Not fixed, for others or for a ruling:** `agent_actions.partners` fails for a house with no buildings, and the options projection moves the shipment counter without putting it back (both in the simulation's own code). The speech guard is skipped for a model's malformed answer (Sofia's baseline). Acknowledged item K11 says no tool writes or loads a save; the desk now does both, and only Daniel changes that list. The desk has still not been traced in a browser by anyone but Daniel (Tomas hands that to Walter), and the ledger deeds have not been recounted from the turn log (to Bruno).
+
+## 17. Daniel's answers to Danilo's questions (2026-12-04)
+
+From `docs/reviews/2026-12-04_c16-definitions_human-seat.md`, asks 1-5:
+
+| # | Question | Daniel's answer |
+|---|---|---|
+| 1 | Is "1610" (decision 4) a date or a turn? | Turn 97 of a 1586 start: the opening of Act II. On today's 1600 scenario the tribunal is not placed by this ruling |
+| 2 | Do the seat's scores and its order preview keep the words "ledger" and "mayordomo"? | The order preview is the **escribano** ("Tu escribano dice"). "Mayordomo" and "steward" stay for the guardian of an heir under age and for the mind that holds a house in its player's absence |
+| 3 | Do model-played houses keep "make your own house as rich as you can" as their only goal? | No: each gets a want, like the town's heads |
+| 4 | Sombra hidden during play? | Yes, hidden until the closing page |
+| 5 | Does a caught landing cost Honra for every house, not only the person's? | Yes, the same rule for every house (as built) |
+
+The register lines Danilo proposed (G1-G6, the amendments to S1, S4, A3 and E6, and the open questions O30-O37) are in his note. `docs/DECISIONS.md` is on the branch `crew`; they go there with these answers, by Laura's hand-off, when that branch is next worked on.
+
+## 18. Tomas's re-check, and the answers built (2026-12-04)
+
+Tomas's re-check (`docs/reviews/2026-12-04_c16-qa_human-seat-recheck.md`) returned AMBER: every claimed fix held, and a game stopped and continued at turn 12 gave 24 turn logs byte-identical to one never stopped. Then, the same day:
+
+- **A sealed turn that has not run** (a reload between the seal and the step, a failed step) no longer strands the desk: the seal button reads "La vuelta está sellada: pasarla" and runs the turn, and "Pasar vueltas" does the same.
+- **A test drives the host**: `tests/test_seat.py` starts it in a process of its own and checks the first review's findings (the state with a letter waiting, no turn before the seal, other sites and hosts refused, the old `/turn` route refused, a body over 64 KB refused, one seal per turn, a letter answered and a gift thanked, Sombra hidden in play and shown at the close, nothing after the end, a continued game equal to the saved one). It fails if the Sombra fix is undone.
+- **Answers 2-4 of section 17 are built**: the order preview is "Tu escribano dice"; Sombra shows during play only the house's own figure; the two houses a local model plays get their head's traits and want on their "Who:" line (`seat_desk.give_wants`).
+
+**For the brain's owner:** the GOAL line in `cerebro/cerebro_cartagena.py` (about line 951) tells every model-played house that its own wealth is what counts. Answer 3 says each should weigh a want beside it. The seat adds the want only for the houses it starts, from outside the brain; the city-wide change belongs in the brain.
+
+**Still open:** K11 (the desk writes and loads a save) waits for Daniel's ruling on `crew/ACKNOWLEDGED.md`; the register lines of section 17 wait for Laura on the `crew` branch; Walter has not traced the desk in a browser; Bruno has not recounted the ledgers beyond Tomas's recount of caught and convicted.

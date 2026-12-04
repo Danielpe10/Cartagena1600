@@ -102,6 +102,20 @@ def neighbours_brain(sim, brain_mod, agent_actions, houses, url, model_name, see
     return b, cast
 
 
+def give_wants(brain, cast, town):
+    """Each house this brain plays gets its head's two traits and want on its 'Who:' line (Daniel, 2026-12-04).
+    The brain's GOAL line, shared by every model-played house, still speaks of wealth; the want sits beside it."""
+    plain = brain._brief_cast
+    def _brief_cast(tl, city, speakers):
+        plain(tl, city, speakers)
+        for sp in speakers:
+            if sp.get("name") in cast and not sp.get("_governor"):
+                c = town.character(sp["name"], tl)
+                sp["persona"] = "{} The head of this house is {} and {} ({}; {}). Above all he wants {} ('{}'). Weigh that want beside your worth: a want may be worth some pesos.".format(
+                    sp.get("persona", ""), c["traits"][0], c["traits"][1], c["trait_notes"][0], c["trait_notes"][1], c["want"], c["want_text"]).strip()
+    brain._brief_cast = _brief_cast
+
+
 def brief(brain, brain_mod, tl, name):
     """The first half of a decision: the facts, what may be ordered, the options. Returns (speaker, city, text, schema)."""
     city = brain_mod.build_city_context(tl)

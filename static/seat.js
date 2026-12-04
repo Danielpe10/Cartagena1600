@@ -99,7 +99,7 @@
   function ledgerStrip() {
     return '<div class="dk-led">' + (st.ledgers || []).map(r => '<div class="' + (r.rank === 1 && r.leader ? 'first' : '') + '" title="' + esc(HELP[r.key]) + '"><b>' +
       esc(r.name.toUpperCase()) + '</b><span class="v">' + fmt(r.value) + '</span> <span class="dk-dim">' + (r.rank ? r.rank + 'º de ' + r.of : '—') + '</span>' +
-      '<small>' + (!r.leader ? 'nadie ha escrito aún en este libro' : r.rank === 1 ? 'tu casa va primera' : 'primera: ' + esc(r.leader) + ' (' + fmt(r.leader_value) + ')') + '</small><small>' + esc(HELP[r.key]) + '</small></div>').join('') + '</div>';
+      '<small>' + (r.hidden ? 'secreto hasta el final del acto' : !r.leader ? 'nadie ha escrito aún en este libro' : r.rank === 1 ? 'tu casa va primera' : 'primera: ' + esc(r.leader) + ' (' + fmt(r.leader_value) + ')') + '</small><small>' + esc(HELP[r.key]) + '</small></div>').join('') + '</div>';
   }
   function renderEnd() {
     const n = st.laurels.length, best = Math.min(...st.ledgers.map(r => r.rank || 99));
@@ -169,7 +169,7 @@
         '</td><td>' + esc(x.makes.join(', ')) + '</td></tr>').join('') + '</table></details>';
     h += '<details><summary>CRÓNICA DE LA VUELTA</summary>' + (st.chronicle.map(l => '<p class="dk-line">' + esc(l) + '</p>').join('') || '<p class="dk-line dk-dim">Nada que contar.</p>') + '</details>';
 
-    h += '<div id="deskSteward"></div><div id="deskFoot"><button class="dk-btn big" id="dkSeal">Sellar la vuelta</button>' +
+    h += '<div id="deskSteward"></div><div id="deskFoot"><button class="dk-btn big" id="dkSeal">' + (st.decided ? 'La vuelta está sellada: pasarla' : 'Sellar la vuelta') + '</button>' +
       '<span id="deskCount"></span><span style="margin-left:auto" class="dk-dim">o deja las órdenes como están durante ' +
       '<select id="dkSkipN"><option>2</option><option selected>4</option><option>8</option></select> vueltas ' +
       '<button class="dk-btn alt" id="dkSkip" title="La casa sigue con sus órdenes. Se detiene si llega una carta o pasa algo.">Pasar vueltas</button></span></div>';
@@ -233,7 +233,15 @@
     if (i != null && picked.has(Number(i))) { picked.set(Number(i), orderOf(Number(i))); warned = false; }
   });
 
+  async function runTurn() {
+    desk.classList.remove('open');
+    btn.textContent = st.hood_secs ? 'La ciudad decide… tus vecinos piensan, cerca de ' + Math.max(20, st.hood_secs) + ' s' : 'La ciudad decide…';
+    await step();                                   // the spectator view's own turn
+    await refresh(true);
+  }
+
   async function seal() {
+    if (st.decided) { await runTurn(); return; }     // sealed already (a reload, a failed step): run the turn
     const out = box.querySelector('#deskSteward'), b = box.querySelector('#dkSeal');
     for (const i of picked.keys()) picked.set(i, orderOf(i));
     const body = payload();
@@ -241,7 +249,7 @@
     if (!warned && (body.orders.length || body.letters.length)) {
       const p = await post('/api/seat/preview', body);
       if (p.error) { out.innerHTML = '<p class="dk-line" style="color:#a12a2a">' + esc(p.error) + '</p>'; b.disabled = false; return; }
-      out.innerHTML = '<h3>TU MAYORDOMO DICE</h3>' + p.results.map(r => '<div class="dk-card ' + (r.ok ? 'on' : 'no') + '" style="margin-bottom:6px"><b>' +
+      out.innerHTML = '<h3>TU ESCRIBANO DICE</h3>' + p.results.map(r => '<div class="dk-card ' + (r.ok ? 'on' : 'no') + '" style="margin-bottom:6px"><b>' +
         esc(r.text) + '</b><small>' + (r.ok ? 'pasará: ' : 'SERÁ RECHAZADA: ') + esc(r.message) + '</small></div>').join('');
       warned = true; b.textContent = 'Enviar y pasar la vuelta'; b.disabled = false; return;
     }
@@ -258,8 +266,7 @@
     desk.classList.remove('open');
     for (let i = 0; i < n; i++) {
       btn.textContent = 'Pasan las vueltas… ' + (i + 1) + ' de ' + n;
-      const d = await post('/api/seat/decide', { orders: [], letters: [] });
-      if (d.error) break;
+      if (!st.decided) { const d = await post('/api/seat/decide', { orders: [], letters: [] }); if (d.error) break; }
       await step();
       await refresh(false);
       if (st.over || (st.letters && st.letters.length) || (st.news && st.news.length)) break;

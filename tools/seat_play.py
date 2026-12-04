@@ -161,6 +161,7 @@ def _decision(body):
 
 
 def add_routes(app):
+    app.config["MAX_CONTENT_LENGTH"] = 64 * 1024         # a desk's decision is a few hundred bytes
     import spectate, seat_desk, relations, people
 
     @app.route("/play")
@@ -201,6 +202,10 @@ def add_routes(app):
         tl, sp = p["tl"], p["sp"]
         led = S["ledgers"]
         standing = led.standing(tl, mod, name, favours(tl))
+        if not over():                                   # Sombra is secret until the closing page: the house sees its own figure only
+            for r in standing:
+                if r["key"] == "sombra":
+                    r.update(rank=None, leader="", leader_value=0, top=[], hidden=True)
         if over():
             laurels = [r["name"] for r in standing if r["rank"] == 1 and r["value"] > 0 and not S["fallen"]]
             return jsonify({"over": True, "fallen": S["fallen"], "house": name, "turn": sim.turn, "end_turn": S["end_turn"],
@@ -279,8 +284,8 @@ def add_routes(app):
         orders, msgs, err = _decision(body)
         if orders is None:
             return jsonify({"error": err}), 422
-        got = {"plan": str(body.get("plan") or "KEEP"), "avoid": "", "orders": orders, "action": "", "messages": msgs,
-               "expect": "", "mood": "calculador", "voice": str(body.get("say") or "")}
+        got = {"plan": str(body.get("plan") or "KEEP")[:300], "avoid": "", "orders": orders, "action": "", "messages": msgs,
+               "expect": "", "mood": "calculador", "voice": str(body.get("say") or "")[:300]}
         with spectate._step_lock:
             if S["decided"]:                                 # two seals at once: the second finds it sealed
                 return jsonify({"error": "esta vuelta ya está sellada"}), 409
@@ -292,7 +297,8 @@ def add_routes(app):
         return jsonify(S["last"])
 
 
-def main():
+def main(argv=None, serve=True):
+    """Start the seat. With serve=False (the tests) it returns the Flask app instead of running it."""
     ap = argparse.ArgumentParser(description="Play one house in the spectator view.")
     ap.add_argument("--house", default="Casa Aguirre")
     ap.add_argument("--seed", type=int, default=1700)
@@ -304,10 +310,11 @@ def main():
     ap.add_argument("--local-model", default="llama-3.1-8b")
     ap.add_argument("--every", type=int, default=2)
     ap.add_argument("--no-browser", action="store_true")
-    ap.add_argument("--turns", type=int, default=None, help="the turn the game ends on (a new game: 96, Act I; a continued game: as saved)")
+    ap.add_argument("--turns", type=int, default=None, help="the turn the game ends on (default: 96, Act I, or what a continued game saved; given, it replaces that)")
     ap.add_argument("--quiet-town", action="store_true", help="the rule-played houses take no initiative (as before)")
     ap.add_argument("--new", action="store_true", help="start a new game even if one is saved for this house")
-    args = ap.parse_args()
+    ap.add_argument("--dir", default="", help="a folder for the save and the sitting log (default: runs/saves and logs)")
+    args = ap.parse_args(argv)
     for s in (sys.stdout, sys.stderr):
         try:
             s.reconfigure(encoding="utf-8")
@@ -316,7 +323,7 @@ def main():
 
     import seat_desk, seat_ledgers, worldstate
     slug = "".join(c if c.isalnum() else "_" for c in seat_desk._plain(args.house)).strip("_")
-    save = os.path.join(ROOT, "runs", "saves", "seat_{}.world".format(slug))
+    save = os.path.join(args.dir or os.path.join(ROOT, "runs", "saves"), "seat_{}.world".format(slug))
     old, side = None, {}
     if os.path.exists(save) and not args.new:
         try:
@@ -342,8 +349,9 @@ def main():
              end_turn=int(args.turns or side.get("end_turn") or 96),
              ledgers=seat_ledgers.Ledgers.from_dict(side.get("ledgers")), fallen=side.get("fallen") or "", last=side.get("last"),
              resumed=side.get("saved") or "")
-    os.makedirs(os.path.join(ROOT, "logs"), exist_ok=True)
-    S["log"] = os.path.join(ROOT, "logs", "seat_play_{}.jsonl".format(time.strftime("%Y%m%d_%H%M%S")))
+    logs = args.dir or os.path.join(ROOT, "logs")
+    os.makedirs(logs, exist_ok=True)
+    S["log"] = os.path.join(logs, "seat_play_{}.jsonl".format(time.strftime("%Y%m%d_%H%M%S")))
     log("start", house=name, seed=args.seed, scenario=args.scenario, map=args.map, neighbours=args.neighbours, model=args.local_model)
     print("  This sitting is written to {}".format(S["log"]))
     if args.neighbours.strip():
@@ -355,6 +363,8 @@ def main():
     S["town"] = None if args.quiet_town else seat_town.Town(sim, aa, name, args.seed, played=aa.PERSISTENT_HOUSES)
     if S["town"] is not None:
         S["town"].load(side.get("town"))
+    if S["hood"] is not None:                            # a model-played house has a head with traits and a want, like the town's
+        seat_desk.give_wants(S["hood"], cast, S["town"] or seat_town.Town(sim, aa, name, args.seed, played=aa.PERSISTENT_HOUSES))
     with contextlib.redirect_stdout(io.StringIO()):
         import play_server, spectate
     play_server._sim = sim
@@ -374,6 +384,8 @@ def main():
             step()                                       # the first turn, so the desk opens with a briefing
     print("  The game is saved after every turn in {}".format(save))
     print("  To start over instead of continuing, add --new")
+    if not serve:
+        return play_server.app
     url = "http://localhost:{}/play".format(args.port)
     print("  You hold the seat of {}. Open {}".format(name, url))
     if not args.no_browser:
