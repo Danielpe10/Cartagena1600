@@ -608,7 +608,7 @@ body{{font-family:'IM Fell English',Georgia,serif;background:var(--parch);color:
         <div class="chart-panel" id="panelCiudad">
           <div class="chart-title-row">
             <div class="chart-title">Población y Vivienda</div>
-            <div class="chart-title">Contento por Estrato</div>
+            <div class="chart-title">Contento por Calidad</div>
           </div>
           <div class="charts-row">
             <div class="cw"><canvas id="popChart"></canvas></div>
@@ -618,7 +618,7 @@ body{{font-family:'IM Fell English',Georgia,serif;background:var(--parch);color:
           <div id="demandWrap">
             <table id="demandTable">
               <thead><tr>
-                <th>Bien</th><th>Estrato</th><th>Necesita</th><th>Disponible</th>
+                <th>Bien</th><th>Calidad</th><th>Necesita</th><th>Disponible</th>
                 <th>Cobertura</th><th>Precio local</th><th>Estado</th>
               </tr></thead>
               <tbody id="demandBody">
@@ -734,10 +734,10 @@ body{{font-family:'IM Fell English',Georgia,serif;background:var(--parch);color:
           <div class="charts-row" style="height:160px">
             <div class="cw" style="max-width:100%"><canvas id="goldChart"></canvas></div>
           </div>
-          <div class="tab-section-title">Bolsas Estamentales (PoE)</div>
+          <div class="tab-section-title">Bolsas por Calidad (PoE)</div>
           <table style="width:100%;border-collapse:collapse;font-size:0.85rem;margin-bottom:.4rem">
             <thead><tr style="background:var(--wood);color:var(--parch)">
-              <th style="padding:4px 8px;text-align:left">Estamento</th>
+              <th style="padding:4px 8px;text-align:left">Calidad</th>
               <th style="padding:4px 8px;text-align:right" title="Salarios + dotación de la Corona este turno">+ Ingreso</th>
               <th style="padding:4px 8px;text-align:right" title="Gasto en bienes de consumo este turno">− Gastado</th>
               <th style="padding:4px 8px;text-align:right" title="Saldo disponible para el próximo turno">Saldo</th>
@@ -988,7 +988,7 @@ body{{font-family:'IM Fell English',Georgia,serif;background:var(--parch);color:
           </div>
           <div class="tab-section-title" style="margin:.3rem 0 .35rem">Mano de Obra</div>
           <div class="strata-2col" id="laborCards"></div>
-          <div class="tab-section-title" style="margin:.1rem 0 .35rem">📣 Voz Popular — Canasta por Estrato</div>
+          <div class="tab-section-title" style="margin:.1rem 0 .35rem">📣 Voz Popular — Canasta por Calidad</div>
           <div class="fac-panel" id="canastCards"></div>
 
         </div><!-- /panelPolitica -->
@@ -1737,7 +1737,7 @@ function updateMarket(tl) {{
   const agents   = tl.agents         || [];
   const tariffRev= tl.tariff_revenue || {{}};  // per-good almojarifazgo from engine
 
-  // ── Bolsas Estamentales (Option B strata gold pools) ─────────────
+  // ── Bolsas por Calidad (Option B strata gold pools) ─────────────
   const town       = tl.town || {{}};
   const sg         = town.strata_gold    || {{}};
   const si         = town.strata_income  || {{}};
@@ -3343,9 +3343,9 @@ function updateFacciones(tl) {{
   }}
 
   document.getElementById('canastCards').innerHTML =
-    canastaCard('👷','Estrato Pobre',  'poor',   poorHap,                             'Peones, pescadores, artesanos sin tierra') +
-    canastaCard('🏭','Estrato Medio',  'middle', Math.round((sh.middle||0.7)*100),    'Maestros, capataces, pequeños comerciantes') +
-    canastaCard('💰','Estrato Alto',   'high',   Math.round((sh.high||0.8)*100),      'Encomenderos, agentes, oficiales de la Corona');
+    canastaCard('👷','Gente pobre',    'poor',   poorHap,                             'Peones, pescadores, artesanos sin tierra') +
+    canastaCard('🏭','Gente mediana',  'middle', Math.round((sh.middle||0.7)*100),    'Maestros, capataces, pequeños comerciantes') +
+    canastaCard('💰','Gente principal','high',   Math.round((sh.high||0.8)*100),      'Encomenderos, agentes, oficiales de la Corona');
 
   // ── Faction threat messages ────────────────────────────────────────
   checkFactionThreats(tl.turn || 0, hackAp, indAp, comAp);

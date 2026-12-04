@@ -83,5 +83,7 @@ def test_the_contentment_of_the_city_has_one_name():                            
         src = open(os.path.join(ROOT, page), encoding="utf-8").read()
         for old in ("Felicidad", "felicidad", "Satisfacción", "satisfacción", "Satisf:", "Ánimo", "ánimo"):
             assert old not in src, (page, old)
+        for old in ("Estrato", "estrato", "Estament", "Vueltas", " pesos"):   # calidad, turno, PoE on the pages (C6)
+            assert old not in src, (page, old)
     brief = open(os.path.join(ROOT, "cerebro", "cerebro_cartagena.py"), encoding="utf-8").read()
     assert "Mood of the city" not in brief and "Contentment of the city" in brief
