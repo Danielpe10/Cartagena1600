@@ -507,16 +507,22 @@ def test_rule_houses_build_cheaper_after_an_abandoned_work(monkeypatch):
 
 
 # --------------------------------------------------------------------------- the 1586 start
-def test_the_1586_start_spares_the_producers_outside_the_town(monkeypatch):
-    """Farms and the construction materials' houses are not drawn, so the city has
-    cut_timber, brick, stone, lime and tile to rebuild with."""
-    e = _engine(start=True, monkeypatch=monkeypatch)
-    every = [b for a in e.agents for b in getattr(a, "buildings", [])]
-    spared = [b for b in every if obras.spared_1586(b)]
-    assert any(obras.kind_of(b) == "farm" for b in spared)
-    assert {getattr(b.chain, "name", None) for b in spared if obras.kind_of(b) == "mill"} >= set(config.START_1586_SPARED_CHAINS)
-    assert all(obras.condition_of(b) == "sound" for b in spared)
-    assert any(obras.condition_of(b) == "razed" for b in every)
+def test_the_1586_start_spares_only_the_producers_of_building_materials(monkeypatch):
+    """Daniel, 2026-12-04: the farms and mills of the timber, masonry, stone and tile
+    chains are spared (the city rebuilds with what they make); every other farm takes
+    the thirds like the town's buildings."""
+    assert config.START_1586_SPARED_KINDS == ()
+    for seed in (1700, 42):
+        e = _engine(seed=seed, start=True, monkeypatch=monkeypatch)
+        every = [b for a in e.agents for b in getattr(a, "buildings", [])]
+        chain = lambda b: getattr(getattr(b, "chain", None), "name", None)
+        spared = [b for b in every if obras.spared_1586(b)]
+        assert spared and all(chain(b) in config.START_1586_SPARED_CHAINS for b in spared)
+        assert {chain(b) for b in spared if obras.kind_of(b) == "mill"} >= set(config.START_1586_SPARED_CHAINS)
+        assert all(obras.condition_of(b) == "sound" for b in spared)
+        other_farms = [b for b in every if obras.kind_of(b) == "farm" and chain(b) not in config.START_1586_SPARED_CHAINS]
+        assert other_farms and not any(obras.spared_1586(b) for b in other_farms)
+        assert any(obras.condition_of(b) != "sound" for b in other_farms)    # farms take the thirds now
 
 
 @pytest.mark.parametrize("seed", [1700, 42])
@@ -564,16 +570,26 @@ def test_a_razed_bodega_stores_nothing_hires_nobody_and_earns_nothing(monkeypatc
         aa.PERSISTENT_HOUSES = set()
 
 
-def test_thatch_and_timber_burn_more_than_stone(monkeypatch):
-    seen = {"burns": [0, 0], "stone": [0, 0]}
-    for seed in (1700, 42, 7, 11):
-        e = _engine(seed=seed, start=True, monkeypatch=monkeypatch)
-        for b in (b for a in e.agents for b in getattr(a, "buildings", [])):
-            k = "stone" if obras.material_of(b) == "stone" else "burns"
-            seen[k][0] += obras.condition_of(b) == "razed"
-            seen[k][1] += 1
-    assert seen["stone"][1] > 0
-    assert seen["burns"][0] / seen["burns"][1] > seen["stone"][0] / seen["stone"][1]
+def test_stone_is_razed_at_least_as_often_as_thatch():
+    """History (Daniel): two thirds of the 248 houses burned or pulled down in 1586 were
+    of stone and tile, so stone is not spared: a stone building is razed more often than
+    a thatch or timber one, and the razed hold more stone than the stock does."""
+    seen = {m: [0, 0] for m in obras.MATERIALS}
+    old = config.START_1586_THIRDS
+    config.START_1586_THIRDS = True
+    try:
+        for seed in range(1, 13):
+            e = SimEngine(seed=seed, verbose=False, scenario="cartagena_1600")
+            for b in (b for a in e.agents for b in getattr(a, "buildings", []) if not obras.spared_1586(b)):
+                seen[obras.material_of(b)][0] += obras.condition_of(b) == "razed"
+                seen[obras.material_of(b)][1] += 1
+    finally:
+        config.START_1586_THIRDS = old
+    rate = {m: r / n for m, (r, n) in seen.items() if n}
+    assert rate["stone"] >= rate["thatch"] and rate["stone"] >= rate["timber"], rate
+    razed = sum(r for r, _ in seen.values())
+    stock = sum(n for _, n in seen.values())
+    assert seen["stone"][0] / razed > 1.5 * seen["stone"][1] / stock, seen
 
 
 def test_the_start_is_off_by_default_and_moves_nothing():

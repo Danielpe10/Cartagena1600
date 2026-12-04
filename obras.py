@@ -348,16 +348,17 @@ def wear(sim: Any, turn: int, turn_log: dict) -> int:
 
 # --------------------------------------------------------------------------- the 1586 start
 def spared_1586(b: Any) -> bool:
-    """A building outside the town in 1586 (a farm, or one of the construction
-    materials' chains): it is not drawn and stays sound."""
+    """A producer of building materials (a farm or mill of START_1586_SPARED_CHAINS,
+    Daniel 2026-12-04): it is not drawn and stays sound. Other farms take the thirds."""
     return (kind_of(b) in config.START_1586_SPARED_KINDS
             or getattr(getattr(b, "chain", None), "name", None) in config.START_1586_SPARED_CHAINS)
 
 
 def start_1586(sim: Any) -> Dict[str, int]:
-    """A seeded third of the houses' town buildings razed, a third damaged, a third sound
-    (docs/REBUILDING_SYSTEM.md §3); the producers outside the town are spared (spared_1586).
-    Thatch and timber are likelier to be razed.
+    """A seeded third of the houses' buildings razed, a third damaged, a third sound
+    (docs/REBUILDING_SYSTEM.md §3); the producers of building materials are spared
+    (spared_1586). Stone is likelier to be razed (START_1586_RAZE_WEIGHT: the good
+    houses were pulled down).
     Uses its own generator, so the main one is not moved. Returns the counts."""
     rng = random.Random("{}-{}".format(getattr(sim, "seed", None), config.START_1586_SEED_SALT))
     blds = [(a, b) for a in sim.agents for b in (getattr(a, "buildings", None) or [])
