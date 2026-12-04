@@ -513,6 +513,10 @@ GOV_RATCHET_NORMAL:       float = 1.5
 GOV_RATCHET_INVESTMENT:   float = 3.0    # = RESIDENCIA_MAX_TURNS_IN_HAND (a test holds them together)
 GOV_STIMULUS_FOOD_BUDGET: float = 0.10
 GOV_TAX_HISTORY_TURNS:    int   = 4
+# The caps on his works rise with the chest (ruled 2026-12-04): what he holds above
+# GOV_RATCHET_NORMAL turns of spending is spent over this many turns.
+GOV_SPEND_DOWN_TURNS:     float = 4.0
+GOV_EFFECT_MAX:           float = 2.0    # a work's effect stops at twice its base, as under the old caps
 
 # ── Mill/Baker buffer constants ──────────────────────────────────────────────
 MILL_DESIRED_INVENTORY_TURNS:  int = 4

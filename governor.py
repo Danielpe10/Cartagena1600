@@ -299,6 +299,7 @@ class Governor:
         self.tax_history: list = []
         self.spend_history: list = []     # what he paid out each turn, garrison included (the residencia's measure)
         self.ratchet_mode: str = "normal"
+        self.cap_mult: float = 1.0          # the ratchet on the caps of his works, raised by a full chest
 
         # ── Treasury ───────────────────────────────────────────────────
         self.treasury:            float = config.GOV_TREASURY_SEED
@@ -539,7 +540,8 @@ class Governor:
         else:
             spend_mult, self.ratchet_mode = 2.00, "stimulus"
 
-        # Available budget — never spend below reserve fraction, then apply ratchet
+        # Available budget — never spend below reserve fraction, then apply ratchet.
+        # (The ratchet multiplies the caps below; the purse itself is what he holds.)
         base_spendable = self.treasury * config.GOV_BUDGET_FRACTION
         spendable = base_spendable * spend_mult
         if spendable <= 0:
@@ -592,11 +594,19 @@ class Governor:
             total_priority = 1.0
 
         # ── Proportional allocation, capped at category maxima (ratchet applied) ──
-        # Apply ratchet to the spending caps themselves
-        guards_cap     = config.GOV_GUARDS_MAX * spend_mult
-        patrols_cap    = config.GOV_PATROLS_MAX * spend_mult
-        sanitation_cap = config.GOV_SANITATION_MAX * spend_mult
-        housing_cap    = config.GOV_HOUSING_MAX * spend_mult
+        # The caps rise with the chest (ruled 2026-12-04). Fixed caps topped out at 290 a turn of
+        # works while a grown city's tax kept coming in, so the chest only grew. What he holds
+        # above GOV_RATCHET_NORMAL turns of his own spending is now spent on works over
+        # GOV_SPEND_DOWN_TURNS turns, whatever the size of the city.
+        base_caps = (config.GOV_GUARDS_MAX + config.GOV_PATROLS_MAX
+                     + config.GOV_SANITATION_MAX + config.GOV_HOUSING_MAX)
+        excess = max(0.0, self.treasury - config.GOV_RATCHET_NORMAL * a_turn) if self.spend_history else 0.0
+        cap_mult = spend_mult + excess / config.GOV_SPEND_DOWN_TURNS / max(1.0, base_caps)
+        self.cap_mult = cap_mult
+        guards_cap     = config.GOV_GUARDS_MAX * cap_mult
+        patrols_cap    = config.GOV_PATROLS_MAX * cap_mult
+        sanitation_cap = config.GOV_SANITATION_MAX * cap_mult
+        housing_cap    = config.GOV_HOUSING_MAX * cap_mult
         # In Investment/Stimulus mode, boost housing further
         if self.ratchet_mode in ("investment", "stimulus"):
             housing_cap *= 1.25
@@ -707,6 +717,13 @@ class Governor:
             self.escolta_real_spend / config.ESCOLTA_REAL_MAX
             if config.ESCOLTA_REAL_MAX > 0 else 0.0
         )
+        # More pay than twice a line's base buys more hands, not more effect: this was the
+        # most the old caps allowed, and the raised caps do not change what a work can do.
+        _top = config.GOV_EFFECT_MAX
+        self.guards_effectiveness     = min(_top, self.guards_effectiveness)
+        self.patrols_effectiveness    = min(_top, self.patrols_effectiveness)
+        self.sanitation_effectiveness = min(_top, self.sanitation_effectiveness)
+        self.housing_effectiveness    = min(_top * 1.25, self.housing_effectiveness)
         # Soldiers who were not paid their situado do not stand guard.
         self.guards_effectiveness  *= self.garrison_paid_frac
         self.patrols_effectiveness *= self.garrison_paid_frac

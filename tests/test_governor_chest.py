@@ -36,3 +36,34 @@ def test_never_in_austerity_with_a_chest_the_residencia_calls_idle():
     g = e.governor
     assert len(g.spend_history) == config.GOV_TAX_HISTORY_TURNS
     assert g.garrison_spend > 0 and min(g.spend_history) >= g.garrison_spend * 0.5, "the garrison counts as spending"
+
+
+def test_a_full_chest_is_spent_however_large_the_city():
+    """The caps rise with the chest (ruled 2026-12-04). Under fixed caps his works stopped at 290 a
+    turn, and from about turn 50 the chest only grew: 16,700 at turn 160, idle on 113 turns of 160."""
+    with golden.clean_room():
+        e = SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")
+        for _ in range(6):
+            e.run_turn()
+        g = e.governor
+        g.treasury += 20_000.0
+        tl = e.run_turn()
+        works = (g.guards_spend + g.patrols_spend + g.sanitation_spend + g.housing_spend + g.escolta_real_spend)
+        assert works > 1_000, "he spends well past the old ceiling of 290"
+        assert g.cap_mult > 2.0
+        assert max(g.guards_effectiveness, g.patrols_effectiveness, g.sanitation_effectiveness) \
+            <= config.GOV_EFFECT_MAX + 1e-9, "more pay buys more hands, not more effect"
+        assert abs(tl["flows"]["unexplained"]) < 1e-6
+
+
+def test_the_chest_does_not_pile_up_over_a_long_run():
+    with golden.clean_room():
+        e = SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")
+        idle = 0
+        for _ in range(100):
+            e.run_turn()
+            if e.turn > 50 and (e.residencia.standing() or {}).get("turns_of_spending", 0.0) \
+                    > config.RESIDENCIA_MAX_TURNS_IN_HAND:
+                idle += 1
+        assert e.governor.treasury < 6_500, "about 4,000 on three seeds; it was 13,000 at turn 96 under the fixed caps"
+        assert idle < 12, "idle on {} of the last 50 turns (0 to 4 on three seeds)".format(idle)
