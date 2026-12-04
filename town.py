@@ -563,29 +563,31 @@ class Town:
             self.endowment.get("timber_log", 0) + config.TOWN_TIMBER_LOG_REGEN,
             tl_cap,
         )
-        ct_cap = config.TOWN_CUT_TIMBER_REGEN * config.TOWN_ENDOWMENT_CAP_TURNS
-        self.endowment["cut_timber"] = min(
-            self.endowment.get("cut_timber", 0) + config.TOWN_CUT_TIMBER_REGEN,
-            ct_cap,
-        )
         cl_cap = config.TOWN_CLAY_REGEN * config.TOWN_ENDOWMENT_CAP_TURNS
         self.endowment["clay"] = min(
             self.endowment.get("clay", 0) + config.TOWN_CLAY_REGEN,
             cl_cap,
         )
-        fb_cap = config.TOWN_FIRED_BRICK_REGEN * config.TOWN_ENDOWMENT_CAP_TURNS
-        self.endowment["fired_brick"] = min(
-            self.endowment.get("fired_brick", 0) + config.TOWN_FIRED_BRICK_REGEN,
-            fb_cap,
-        )
-        # ── Stone, lime and tile backstops ─────────────────────────────
-        for _good, _regen in (("piedra", config.TOWN_PIEDRA_REGEN),
-                              ("cal",    config.TOWN_CAL_REGEN),
-                              ("teja",   config.TOWN_TEJA_REGEN)):
-            self.endowment[_good] = min(
-                self.endowment.get(_good, 0) + _regen,
-                _regen * config.TOWN_ENDOWMENT_CAP_TURNS,
-            )
+        # ── The royal depot's goods: cut_timber, fired_brick, piedra, cal, teja ──
+        # The free backstop tops the reserve up to regen × TOWN_ENDOWMENT_CAP_TURNS
+        # and no further; stock above that was bought by the depot (engine step 0b,
+        # up to depot_cap) and is kept, never cut back.
+        for _good, _regen in config.TOWN_DEPOT_GOODS.items():
+            _have = self.endowment.get(_good, 0.0)
+            _free_cap = _regen * config.TOWN_ENDOWMENT_CAP_TURNS
+            if _have < _free_cap:
+                self.endowment[_good] = min(_have + _regen, _free_cap)
+
+    def depot_cap(self, good: str) -> float:
+        """Most of a depot good the reserve holds: what the royal depot (engine step 0b)
+        buys up to and what Town.regenerate keeps. One cap, so nothing bought is discarded.
+        Never below the most one housing tier draws of the good (GOV_HOUSING_MATERIAL_COSTS),
+        or that tier could never be built (Casas Grandes: 40 fired_brick against 2 x 6 x 3 = 36)."""
+        if good not in config.TOWN_DEPOT_GOODS:
+            return 0.0
+        regen = config.TOWN_DEPOT_GOODS[good]
+        tier_need = max((float(bill.get(good, 0.0)) for bill in config.GOV_HOUSING_MATERIAL_COSTS.values()), default=0.0)
+        return float(max(regen * config.TOWN_ENDOWMENT_CAP_TURNS * config.TOWN_DEPOT_CAP_MULT, tier_need))
 
     def apply_labour_modifier(
         self,

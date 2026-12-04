@@ -38,6 +38,7 @@ import math
 from typing import TYPE_CHECKING, List
 
 import config
+import obras as _obras
 from resources import BASE_PRICES, RECIPES, CommodityChain, TEXTILES_CHAIN
 from buildings.base import Building
 
@@ -324,7 +325,7 @@ class Mill(Building):
             else config.NPC_PRODUCTIVITY_MULT
         )
         self.skill_tick(batches > 0)
-        total_eff  = efficiency * tools_eff * prod_mult * self.skill_mult()
+        total_eff  = efficiency * tools_eff * prod_mult * self.skill_mult() * _obras.output_factor(self)
 
         inter_made = int(batches * recipe["output_qty"] * total_eff)
         self.inventory[raw]   = max(0.0, rc_have - batches * rc_per)

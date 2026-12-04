@@ -947,8 +947,8 @@ BLACK_MARKET_DISCOUNT:       float = 0.85
 # ---------------------------------------------------------------------------
 # BUILDINGS  (physical assets owned by Casas)
 # ---------------------------------------------------------------------------
-# Construction costs — one-time gold spend to build each building type.
-# Instant construction (no build turns) for now; phased construction later.
+# Construction costs — what a building of each type costs in timber (the
+# calibration of the works below: materials and labour add up to these).
 FARM_CONSTRUCTION_COST:      float = 150.0   # land clearing, irrigation, tools
 MILL_CONSTRUCTION_COST:      float = 350.0   # press, rollers, millstone, shed
 WORKSHOP_CONSTRUCTION_COST:  float = 500.0   # looms, frames, finishing equipment
@@ -956,6 +956,102 @@ BODEGA_CONSTRUCTION_COST:    float = 250.0   # stone warehouse near the port
 
 # Demolition return — fraction of construction cost recovered when torn down.
 DEMOLISH_RETURN_RATE:        float = 0.40
+
+# ---------------------------------------------------------------------------
+# WORKS  (obras.py; docs REBUILDING_SYSTEM.md R1/R2, CONSTRUCTION_ECONOMY_REVIEW.md §5a, §8)
+# ---------------------------------------------------------------------------
+# Every building takes materials and time: a new building, a rebuild and a
+# repair are each a work in the book of works. Mode "administracion": the
+# owner buys the materials on the market and pays the hands itself.
+#
+# Calibration. A building's cost = its materials at base prices + its labour.
+# Timber is today's flat *_CONSTRUCTION_COST; thatch half of it; stone twice.
+# Per 100 PoE of today's cost (base prices: cut_timber 6, fired_brick 6,
+# piedra 2, cal 8, teja 5):
+#   thatch  3 cut_timber (18)                                            + labour 32 =  50
+#   timber  6 cut_timber, 4 teja (56)                                    + labour 44 = 100
+#   stone  15 piedra, 5 cal, 3 fired_brick, 4 teja, 3 cut_timber (126)   + labour 74 = 200
+# scaled by the kind's size (farm 1.5, mill 3.5, workshop 5, bodega 2.5) and
+# rounded to whole pieces; the labour then takes up the rounding, so each
+# total is exactly BUILD_COST_SHARE × the kind's *_CONSTRUCTION_COST.
+BUILD_MATERIALS_LIST: tuple = ("thatch", "timber", "stone")
+BUILD_COST_SHARE: dict = {"thatch": 0.5, "timber": 1.0, "stone": 2.0}
+BUILD_MATERIALS: dict = {
+    "farm": {
+        "thatch": {"cut_timber": 5},
+        "timber": {"cut_timber": 9, "teja": 6},
+        "stone":  {"piedra": 23, "cal": 8, "fired_brick": 5, "teja": 6, "cut_timber": 5},
+    },
+    "mill": {
+        "thatch": {"cut_timber": 11},
+        "timber": {"cut_timber": 21, "teja": 14},
+        "stone":  {"piedra": 53, "cal": 18, "fired_brick": 11, "teja": 14, "cut_timber": 11},
+    },
+    "workshop": {
+        "thatch": {"cut_timber": 15},
+        "timber": {"cut_timber": 30, "teja": 20},
+        "stone":  {"piedra": 75, "cal": 25, "fired_brick": 15, "teja": 20, "cut_timber": 15},
+    },
+    "bodega": {
+        "thatch": {"cut_timber": 8},
+        "timber": {"cut_timber": 15, "teja": 10},
+        "stone":  {"piedra": 38, "cal": 13, "fired_brick": 8, "teja": 10, "cut_timber": 8},
+    },
+}
+# Labour in PoE (paid to PAY_STRATUM["construction"] over the work's turns):
+# target − materials at base prices. E.g. workshop timber: 500 − (30×6 + 20×5) = 220.
+BUILD_LABOUR: dict = {
+    "farm":     {"thatch": 45.0,  "timber": 66.0,  "stone": 100.0},
+    "mill":     {"thatch": 109.0, "timber": 154.0, "stone": 248.0},
+    "workshop": {"thatch": 160.0, "timber": 220.0, "stone": 370.0},
+    "bodega":   {"thatch": 77.0,  "timber": 110.0, "stone": 174.0},
+}
+BUILD_TURNS: dict = {"thatch": 1, "timber": 2, "stone": 4}     # turns of work (design §5)
+BUILD_DEFAULT_MATERIAL: dict = {"farm": "thatch", "mill": "timber", "workshop": "timber", "bodega": "stone"}
+BUILD_NEW_MATERIAL:   str   = "timber"      # a new building when its builder names no material
+# A repair (damaged → sound, same material): this share of the materials and
+# the labour of building it new in its material, in REPAIR_TURNS.
+REPAIR_SHARE:         float = 0.25
+REPAIR_TURNS:         int   = 1
+# Output by condition, where production happens (farm, mill, workshop).
+REBUILD_DAMAGED_OUTPUT: float = 0.6
+BUILD_CONDITION_OUTPUT: dict = {"razed": 0.0, "damaged": REBUILD_DAMAGED_OUTPUT, "sound": 1.0}
+# A house's open works, all goods together, bid each turn for materials worth (at base
+# prices) at most this share of its cash; the share is split across the goods by value.
+WORKS_MATERIAL_CASH_SHARE: float = 0.5
+# A work that makes no progress (no material drawn in, no turn of labour paid) for
+# this many turns, or whose owner goes bankrupt, is abandoned: struck from the book,
+# the building keeps what it had (a new one never comes into service), materials
+# drawn in are sunk. Rule-driven houses then rebuild it in a cheaper material.
+WORKS_STALL_TURNS: int = 6
+# Rule-driven houses (obras.rule_houses): one open work a house at a time;
+# repair what produces first, then rebuild; stone when cash covers the stone
+# work plus RULE_WORKS_CASH_TURNS turns of the house's running costs, timber
+# when it covers the timber work the same way, else thatch.
+RULE_WORKS_MAX_OPEN:   int = 1
+RULE_WORKS_CASH_TURNS: int = 6
+RULE_WORKS_MIN_RUNNING_COST: float = 20.0   # running cost assumed when the house has no last-turn figure
+
+# ── The 1586 start (design §3): a seeded third of buildings razed, a third
+# damaged, a third sound. OFF by default so the golden run stays comparable.
+START_1586_THIRDS:     bool  = False
+START_1586_SEED_SALT:  int   = 1586        # its own generator: the main one is not disturbed
+# Only town buildings take the thirds (Daniel, handoff 2026-12-04 step B): the
+# farms, quarries, clay pits and timber camps, and the sawmills, kilns, lime
+# kilns and tile works, stood outside the town and are spared (sound). Without
+# them the city has no cut_timber to rebuild with, since the reserve is the
+# Governor's (G1).
+START_1586_SPARED_KINDS:  tuple = ("farm",)
+START_1586_SPARED_CHAINS: tuple = ("timber", "masonry", "stone", "tile")
+# Weight of being drawn razed, by material (thatch and timber burn).
+START_1586_RAZE_WEIGHT: dict = {"thatch": 3.0, "timber": 2.0, "stone": 0.5}
+# Material at the start, by building kind: mostly thatch and timber, some stone.
+START_1586_MATERIAL_ODDS: dict = {
+    "farm":     {"thatch": 0.7, "timber": 0.3, "stone": 0.0},
+    "mill":     {"thatch": 0.3, "timber": 0.6, "stone": 0.1},
+    "workshop": {"thatch": 0.2, "timber": 0.6, "stone": 0.2},
+    "bodega":   {"thatch": 0.0, "timber": 0.4, "stone": 0.6},
+}
 
 # Per-turn maintenance overhead (in addition to worker upkeep).
 # Represents equipment wear, oil, repairs, foreman salary.
