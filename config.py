@@ -800,7 +800,7 @@ GOV_HOUSING_BRICK_MESONES:         float = 25.0
 GOV_HOUSING_TIMBER_CASAS_GRANDES:  float = 25.0
 GOV_HOUSING_BRICK_CASAS_GRANDES:   float = 40.0
 
-# Stone, lime and tile (Dec 2026, CONSTRUCTION_ECONOMY_REVIEW §4 option B):
+# Stone, lime and tile (Dec 2026, docs/CONSTRUCTION_ECONOMY_REVIEW.md (branch art-ashes) §4 option B):
 # Casas Comunes (poor):  a tiled roof
 # Mesones (middle):      tiled roof, lime mortar
 # Casas Grandes (high):  coral-stone walls in lime mortar, tiled roof
@@ -971,7 +971,7 @@ BODEGA_CONSTRUCTION_COST:    float = 250.0   # stone warehouse near the port
 DEMOLISH_RETURN_RATE:        float = 0.40
 
 # ---------------------------------------------------------------------------
-# WORKS  (obras.py; docs REBUILDING_SYSTEM.md R1/R2, CONSTRUCTION_ECONOMY_REVIEW.md §5a, §8)
+# WORKS  (obras.py; docs/REBUILDING_SYSTEM.md (branch art-ashes) R1/R2, docs/CONSTRUCTION_ECONOMY_REVIEW.md (branch art-ashes) §5a, §8)
 # ---------------------------------------------------------------------------
 # Every building takes materials and time: a new building, a rebuild and a
 # repair are each a work in the book of works. Mode "administracion": the

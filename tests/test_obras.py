@@ -1,6 +1,6 @@
 """The book of works (obras.py): every building takes materials and time; condition and
 material; REBUILD and REPAIR; the 1586 start by thirds; the royal depot keeps what it buys.
-docs/REBUILDING_SYSTEM.md (R1, R2) and docs/CONSTRUCTION_ECONOMY_REVIEW.md §5a, §8."""
+docs/REBUILDING_SYSTEM.md (branch art-ashes) (R1, R2) and docs/CONSTRUCTION_ECONOMY_REVIEW.md (branch art-ashes) §5a, §8."""
 import copy, json, os, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
@@ -880,7 +880,7 @@ def test_the_page_shows_what_the_engine_charges_and_the_worth_counts_what_was_pa
 
 
 def test_a_damaged_bodega_holds_the_damaged_share_of_its_capacity(monkeypatch):
-    """Definitions note 4: REBUILDING_SYSTEM.md §4 and the briefing say damaged works at
+    """Definitions note 4: docs/REBUILDING_SYSTEM.md (branch art-ashes) §4 and the briefing say damaged works at
     REBUILD_DAMAGED_OUTPUT for every building; a damaged bodega stored at full capacity."""
     e = _engine(monkeypatch=monkeypatch)
     a = next(x for x in e.agents if isinstance(x, Casa) and not x.bodegas_owned and not x.bankrupt)

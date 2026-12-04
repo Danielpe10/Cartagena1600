@@ -1,6 +1,6 @@
 """The contracts slice (branch construction-contracts): wear (A), the three old money
-bugs (C), the wall by auction, remate (D). Design: docs/CONSTRUCTION_ECONOMY_REVIEW.md
-§5a, docs/REBUILDING_SYSTEM.md; plan: HANDOFF_2026-12-04 "The next build"."""
+bugs (C), the wall by auction, remate (D). Design: docs/CONSTRUCTION_ECONOMY_REVIEW.md (branch art-ashes)
+§5a, docs/REBUILDING_SYSTEM.md (branch art-ashes); plan: docs/HANDOFF_2026-12-04_ashes_and_construction.md (branch art-ashes) "The next build"."""
 import os, random, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)

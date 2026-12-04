@@ -441,7 +441,7 @@ class Building:
             "player_worker_target": self.player_worker_target,
             "player_price_targets":  dict(self.player_price_targets),
             "player_input_orders":   {g: dict(o) for g, o in self.player_input_orders.items()},
-            # Works (obras.py; docs/REBUILDING_SYSTEM.md §7)
+            # Works (obras.py; docs/REBUILDING_SYSTEM.md (branch art-ashes) §7)
             "condition":            _obras.condition_of(self),
             "material":             _obras.material_of(self),
             "works":                _obras.work_view(getattr(self, "work", None)),

@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """obras.py -- the book of works: every building takes materials and time.
 
-Design: docs/REBUILDING_SYSTEM.md (R1 state and start, R2 the verbs) and
-docs/CONSTRUCTION_ECONOMY_REVIEW.md §5a (the contractor model; this slice builds
+Design: docs/REBUILDING_SYSTEM.md (branch art-ashes) (R1 state and start, R2 the verbs) and
+docs/CONSTRUCTION_ECONOMY_REVIEW.md (branch art-ashes) §5a (the contractor model; this slice builds
 only "por administración": the owner builds with its own hired hands) and §8
 (every building, new or rebuilt or repaired, goes through a work).
 
@@ -398,7 +398,7 @@ def spared_1586(b: Any) -> bool:
 
 def start_1586(sim: Any) -> Dict[str, int]:
     """A seeded third of the houses' buildings razed, a third damaged, a third sound
-    (docs/REBUILDING_SYSTEM.md §3); the producers of building materials are spared
+    (docs/REBUILDING_SYSTEM.md (branch art-ashes) §3); the producers of building materials are spared
     (spared_1586). Stone is likelier to be razed (START_1586_RAZE_WEIGHT: the good
     houses were pulled down).
     Uses its own generator, so the main one is not moved. Returns the counts."""

@@ -140,7 +140,7 @@ VERBS: Dict[str, dict] = {
     "NAY":     {"args": "<motion id>", "standing": "holds a seat; the motion is open", "limit": "", "es": "vota no a una moción"},
     "VETO":    {"who": "governor", "args": "<motion id>", "standing": "the Governor; the Cabildo carried that motion", "limit": "",
                 "es": "veta un acuerdo del Cabildo"},
-    # Works (obras.py; docs/REBUILDING_SYSTEM.md §5). Same gates for agents and rule-driven houses.
+    # Works (obras.py; docs/REBUILDING_SYSTEM.md (branch art-ashes) §5). Same gates for agents and rule-driven houses.
     "REBUILD": {"args": "<building> <thatch|timber|stone>",
                 "standing": "owns that building; it is not already sound in that material",
                 "limit": "one work per building; the first turn's materials and labour affordable; materials bought on the market, labour paid each turn",
@@ -148,7 +148,7 @@ VERBS: Dict[str, dict] = {
     "REPAIR":  {"args": "<building>", "standing": "owns that building and it is damaged",
                 "limit": "one work per building; the first turn affordable; REPAIR_SHARE of the cost, REPAIR_TURNS turns",
                 "es": "repara un edificio dañado"},
-    # Public works by auction (muralla.py; CONSTRUCTION_ECONOMY_REVIEW.md §5a, remate). Same gates for
+    # Public works by auction (muralla.py; docs/CONSTRUCTION_ECONOMY_REVIEW.md (branch art-ashes) §5a, remate). Same gates for
     # agents, rule-driven houses and a player's building house; the Governor cries, he does not bid.
     "BID":     {"args": "<obra> <price>",
                 "standing": "a live house holding the MURALLA_BID_LICENCE licence; no stretch of the wall already in its charge",
@@ -2926,7 +2926,7 @@ def _bid(sim: Any, agent: Any, name: str, act: dict, turn: int) -> Tuple[bool, s
 
 
 # ---------------------------------------------------------------------------
-# Works: REBUILD and REPAIR (obras.py; docs/REBUILDING_SYSTEM.md §5)
+# Works: REBUILD and REPAIR (obras.py; docs/REBUILDING_SYSTEM.md (branch art-ashes) §5)
 # ---------------------------------------------------------------------------
 
 _COND_ORDER = {"razed": 0, "damaged": 1, "sound": 2}

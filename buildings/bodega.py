@@ -126,7 +126,7 @@ class Bodega(Building):
     @property
     def capacity_working(self) -> float:
         """What it can hold in its condition: config.BUILD_CONDITION_OUTPUT of its capacity
-        (REBUILDING_SYSTEM.md §4: damaged = REBUILD_DAMAGED_OUTPUT, as the briefing tells
+        (docs/REBUILDING_SYSTEM.md (branch art-ashes) §4: damaged = REBUILD_DAMAGED_OUTPUT, as the briefing tells
         houses for every building). Goods already in a damaged bodega stay; it takes no
         more until what it holds is under this."""
         import obras

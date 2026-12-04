@@ -2750,7 +2750,7 @@ class SimEngine:
         turn_log["town"]           = self.town.snapshot()
         turn_log["governor"]       = self.governor.snapshot()
         turn_log["agents"]         = [a.snapshot() for a in self.agents]
-        # Works (obras.py; docs/REBUILDING_SYSTEM.md §7): additive keys
+        # Works (obras.py; docs/REBUILDING_SYSTEM.md (branch art-ashes) §7): additive keys
         turn_log["city"]           = {"rebuilt_share": _obras.rebuilt_share(self.agents)}
         turn_log["works"]          = self.obras.snapshot()
         # F3.1 — fleet positions for Caribbean map overlay
