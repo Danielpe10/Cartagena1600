@@ -279,12 +279,15 @@ def test_buy_order_passes_the_gates_and_brings_in_inputs():
     ok, msg = aa.apply(e, "Casa Aguirre", "BUY tela 30 max 40", e.turn, c.GOOD_ES)       # Spanish alias
     assert ok and aa.last_decision["gate"] == "passed" and aa.last_decision["order"]["good"] == "cloth"
     ws = house.buildings[0]
-    assert ws.player_input_orders["cloth"]["stock"] == 30 and ws.desired_purchase("cloth") == max(0, 30 - house.inventory.get("cloth", 0))
-    for _ in range(3):
+    short = 30 - house.inventory.get("cloth", 0)
+    assert ws.player_input_orders["cloth"]["stock"] == 30 and ws.desired_purchase("cloth") == max(0, short)
+    # Cloth is thin in 1600: the order fills over several turns (the house works
+    # cloth up meanwhile). Without the order the house buys 15 in these 5 turns.
+    for _ in range(5):
         e.run_turn()
-    bought = sum(t["qty"] for L in e.log[-3:] for t in L["trades"]
+    bought = sum(t["qty"] for L in e.log[-5:] for t in L["trades"]
                  if t["resource"] == "cloth" and t["buyer"] == "Casa Aguirre")
-    assert bought > 5                                              # the stock arrived (and was worked up)
+    assert bought >= short                                         # the whole order arrived
     assert e.log[-1]["flows"]["unexplained"] == 0 or abs(e.log[-1]["flows"]["unexplained"]) < 1
 
 

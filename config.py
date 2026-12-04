@@ -205,7 +205,6 @@ RETAIL_GOODS: frozenset = frozenset({
 # DUAL_GOODS: appear in BOTH markets — households buy these directly
 DUAL_GOODS: frozenset = frozenset({
     'grain', 'flour', 'fresh_fish', 'salted_fish', 'cut_timber', 'fired_brick',
-    'cal', 'teja',
 })
 
 # Wholesale alcabala discount (B2B trades taxed at half the normal consumer rate)
