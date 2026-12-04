@@ -599,3 +599,15 @@ def test_the_reserve_keeps_what_the_depot_bought():
     t.regenerate()
     for good, regen in config.TOWN_DEPOT_GOODS.items():
         assert t.endowment[good] == regen                   # the free backstop still flows when low
+
+
+def test_every_housing_tier_fits_under_the_depot_cap():
+    """The reserve can hold a whole bill of each housing tier (Casas Grandes: 40 fired_brick)."""
+    from town import Town
+    t = Town(population=8000)
+    for tier, bill in config.GOV_HOUSING_MATERIAL_COSTS.items():
+        for good, qty in bill.items():
+            assert good in config.TOWN_DEPOT_GOODS, (tier, good)
+            assert t.depot_cap(good) >= qty, (tier, good, qty, t.depot_cap(good))
+    assert t.depot_cap("fired_brick") >= config.GOV_HOUSING_BRICK_CASAS_GRANDES
+    assert t.depot_cap("grain") == 0.0                         # not a depot good

@@ -580,9 +580,14 @@ class Town:
 
     def depot_cap(self, good: str) -> float:
         """Most of a depot good the reserve holds: what the royal depot (engine step 0b)
-        buys up to and what Town.regenerate keeps. One cap, so nothing bought is discarded."""
-        regen = config.TOWN_DEPOT_GOODS.get(good, 0)
-        return float(regen * config.TOWN_ENDOWMENT_CAP_TURNS * config.TOWN_DEPOT_CAP_MULT)
+        buys up to and what Town.regenerate keeps. One cap, so nothing bought is discarded.
+        Never below the most one housing tier draws of the good (GOV_HOUSING_MATERIAL_COSTS),
+        or that tier could never be built (Casas Grandes: 40 fired_brick against 2 x 6 x 3 = 36)."""
+        if good not in config.TOWN_DEPOT_GOODS:
+            return 0.0
+        regen = config.TOWN_DEPOT_GOODS[good]
+        tier_need = max((float(bill.get(good, 0.0)) for bill in config.GOV_HOUSING_MATERIAL_COSTS.values()), default=0.0)
+        return float(max(regen * config.TOWN_ENDOWMENT_CAP_TURNS * config.TOWN_DEPOT_CAP_MULT, tier_need))
 
     def apply_labour_modifier(
         self,
