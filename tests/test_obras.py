@@ -350,6 +350,62 @@ def test_rule_houses_repair_first_and_pick_material_by_cash(monkeypatch):
     assert obras.rule_material(a, "workshop") == "thatch"                    # poor: thatch
 
 
+# --------------------------------------------------------------------------- labour waits
+def _work_on_a_razed_workshop(monkeypatch, material="timber"):
+    """A house with a razed workshop and a work open on it; nothing in its store for the work."""
+    e = _engine(monkeypatch=monkeypatch)
+    for _ in range(3):
+        e.run_turn()
+    a, ws = _workshop_house(e)
+    ws.condition = "razed"
+    for g in obras.plan("workshop", material)["materials"]:
+        a.inventory[g] = 0.0
+    w = e.obras.open(a, ws, "rebuild", material, e.turn)
+    return e, a, ws, w
+
+
+def _advance(e, a):
+    """One turn of the book alone: returns the labour paid to the construction stratum."""
+    before = a.gold
+    e.obras.advance(e, e.turn + 1, {"events": []})
+    e.turn += 1
+    return before - a.gold
+
+
+def test_labour_waits_for_cash(monkeypatch):
+    """W6: materials all in, but the owner cannot pay a turn's labour: the turn is not done
+    and the house's gold never goes below zero."""
+    e, a, ws, w = _work_on_a_razed_workshop(monkeypatch)
+    _stock_materials(a, "workshop", "timber")
+    pay = w["labour"] / w["turns"]
+    a.gold = pay * 0.5
+    for _ in range(3):
+        paid = _advance(e, a)
+        assert paid == 0 and w["turns_left"] == w["turns"]
+        assert a.gold == pytest.approx(pay * 0.5) and a.gold >= 0
+    assert all(q == 0 for q in w["needs"].values())             # the materials did come in
+    a.gold = pay * 3                                             # cash: the work goes on
+    assert _advance(e, a) == pytest.approx(pay) and w["turns_left"] == w["turns"] - 1
+
+
+def test_labour_waits_for_materials(monkeypatch):
+    """W6: plenty of cash, but a turn of work is done only when the materials in hand keep
+    pace with it: none in, no labour; half in (of two turns), one turn and no more."""
+    e, a, ws, w = _work_on_a_razed_workshop(monkeypatch)
+    assert w["turns"] == 2
+    a.gold = 10_000
+    for _ in range(2):
+        assert _advance(e, a) == 0 and w["turns_left"] == 2   # nothing in: no labour paid
+    for g, q in obras.plan("workshop", "timber")["materials"].items():
+        a.inventory[g] = q / 2.0                                 # half of each good
+    pay = w["labour"] / w["turns"]
+    assert _advance(e, a) == pytest.approx(pay) and w["turns_left"] == 1
+    for _ in range(2):
+        assert _advance(e, a) == 0 and w["turns_left"] == 1   # the second half is not in
+    _stock_materials(a, "workshop", "timber")
+    assert _advance(e, a) == pytest.approx(pay) and ws.work is None and ws.condition == "sound"
+
+
 # --------------------------------------------------------------------------- stalled works
 def _no_materials_to_be_had(a, monkeypatch, kind="workshop", material="stone"):
     """The house can buy none of a work's materials and holds none: the work cannot advance."""
