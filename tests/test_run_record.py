@@ -159,3 +159,12 @@ def test_port_in_use():
     finally:
         s.close()
     assert not ps.port_in_use(port)
+
+
+def test_the_1586_start_plays_the_cartagena_1600_roster():
+    pytest.importorskip("flask")
+    import play_server as ps
+    import config
+    assert ps.scenario_for("1586") == "cartagena_1600" and ps.scenario_for("1600") == "default"   # Daniel, 2026-12-04
+    assert ps.scenario_for("1586", "default") == "default"                                         # --scenario wins
+    assert "cartagena_1600" in config.SCENARIO_CONFIGS

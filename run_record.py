@@ -211,9 +211,10 @@ class RunRecorder:
         town, gov = tl.get("town") or {}, tl.get("governor") or {}
         agents = tl.get("agents") or []
         lines = ["# Run {}".format(os.path.basename(self.folder)), "",
-                 "- Started: {} · start {} · map {} · seed {} · brain {}".format(
-                     self.meta.get("started"), self.meta.get("start"), self.meta.get("map"), self.meta.get("seed"),
-                     self.meta.get("provider")),
+                 "- Started: {} · start {} · scenario {} · map {} · seed {} · brain {}".format(
+                     self.meta.get("started"), self.meta.get("start"),
+                     self.meta.get("scenario") or getattr(self.sim, "scenario", ""), self.meta.get("map"),
+                     self.meta.get("seed"), self.meta.get("provider")),
                  "- Code: branch `{}` at `{}`{}".format(self.meta.get("branch"), self.meta.get("commit"),
                                                        " (with uncommitted changes)" if self.meta.get("uncommitted") else ""),
                  "- Turns played: {} (last turn {})".format(len(log), tl.get("turn", 0))]

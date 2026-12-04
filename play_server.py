@@ -4,6 +4,7 @@
 # Launch:
 #   python play_server.py                          # default scenario
 #   python play_server.py --scenario frontier      # frontier scenario
+#   python play_server.py --start 1586 --spectate  # the city after Drake's fire (scenario cartagena_1600)
 #   python play_server.py --seed 1700 --port 5000
 #
 # Or via main.py:
@@ -5249,6 +5250,15 @@ def end_run():
     return jsonify({"ok": True, "txt": txt_path, "html": html_path, "turns": n_turns, "folder": folder})
 
 
+def scenario_for(start: str, scenario: Optional[str] = None) -> str:
+    """The roster of houses a run plays: --scenario when given; else cartagena_1600 for the 1586 start (Daniel,
+    2026-12-04: the default roster keeps the 1650/1780 houses, which sell to nobody local and went 12-26 bankrupt
+    in 146 turns, against 2-6 on cartagena_1600; _crew_scratch TRACE_2026-12-04_bankruptcies_1586), default for 1600."""
+    if scenario:
+        return scenario
+    return "cartagena_1600" if str(start) == "1586" else "default"
+
+
 def port_in_use(port: int) -> bool:
     """Something already answers on 127.0.0.1:port (on Windows a second server can hold the same port, and the older
     one answers: 2026-12-04, a forgotten server showed the 1600 city to a 1586 run)."""
@@ -5723,7 +5733,11 @@ if __name__ == '__main__':
     p.add_argument("--start", default="1600", choices=["1600", "1586"],
                    help="1586: the city after Drake's fire (config.START_1586_THIRDS), shown on the real map's 1586 "
                         "layer unless --map says otherwise; 1600: the standing city (default)")
+    p.add_argument("--scenario", default=None, choices=sorted(cfg.SCENARIO_CONFIGS),
+                   help="Roster of houses (config.SCENARIO_CONFIGS). Default: cartagena_1600 with --start 1586, "
+                        "else default")
     args = p.parse_args()
+    args.scenario = scenario_for(args.start, args.scenario)
 
     # Another server already answering on this port would take the browser's requests: on Windows two servers can
     # hold one port, and the older one answers (2026-12-04: a forgotten server showed the 1600 city to a 1586 run).
@@ -5741,7 +5755,7 @@ if __name__ == '__main__':
 
     # Boot simulation
     from engine import SimEngine
-    _sim = SimEngine(seed=args.seed)
+    _sim = SimEngine(seed=args.seed, scenario=args.scenario)
 
     # Add player if --player given
     if args.player:
@@ -5754,13 +5768,13 @@ if __name__ == '__main__':
     else:
         print("  Sin jugador — arranca sin Casa del jugador. Usa --player \"Nombre\" para entrar.")
 
-    print(f"  Semilla: {args.seed}  |  Puerto: {args.port}  |  Arranque: {args.start}  |  Mapa: {args.map}")
+    print(f"  Semilla: {args.seed}  |  Puerto: {args.port}  |  Arranque: {args.start}  |  Escenario: {args.scenario}  |  Mapa: {args.map}")
 
     # The run's record: logs/runs/<stamp>_s<seed>_<start>/, written every turn and finished at the end (run_record.py)
     import run_record
     _brain = _spectate.brain()
     _recorder = run_record.RunRecorder(
-        _sim, {"argv": sys.argv[1:], "start": args.start, "map": args.map, "spectate": args.spectate,
+        _sim, {"argv": sys.argv[1:], "start": args.start, "scenario": args.scenario, "map": args.map, "spectate": args.spectate,
                "player": args.player, "archetype": args.archetype if args.player else None, "max_turns": args.turns,
                "provider": _brain.status().get("provider"), "model": _brain.status().get("model")},
         thoughts=lambda: _brain.thoughts_since(0), brain_status=_brain.status)
