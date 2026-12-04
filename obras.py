@@ -25,7 +25,9 @@ Each turn (WorksBook.advance, after the market clears):
      owner pays that turn's labour to the construction stratum (ledger.household);
      a work short of materials or of cash waits;
   3. when the turns are done and the materials are in, the building comes into
-     service: sound, in its new material (a new building joins its owner).
+     service: sound, in its new material (a new building joins its owner);
+  4. a work that makes no progress for WORKS_STALL_TURNS turns, or whose owner
+     is bankrupt, is abandoned (WorksBook._abandon): no money moves.
 
 State lives on the engine (sim.obras), so a saved world carries it; nothing here
 is module-level state (worldstate._collect_module_state needs no entry).
@@ -145,10 +147,13 @@ def want(owner: Any, good: str) -> float:
 
 # --------------------------------------------------------------------------- the book
 class WorksBook:
+    abandoned: int = 0          # class default: a book saved before works could be abandoned
+
     def __init__(self) -> None:
         self.works: List[dict] = []
         self.next_id: int = 1
         self.done: int = 0
+        self.abandoned: int = 0
         self.pending_events: List[dict] = []     # opened between turns; written to the next turn's log
 
     # ---------------------------------------------------------------- queries
@@ -172,7 +177,7 @@ class WorksBook:
             "from": None if work == "new" else {"condition": condition_of(building), "material": material_of(building)},
             "needs": dict(p["materials"]), "total": dict(p["materials"]),
             "labour": p["labour"], "turns": p["turns"], "turns_left": p["turns"],
-            "paid": 0.0, "mode": mode, "started": int(turn),
+            "paid": 0.0, "mode": mode, "started": int(turn), "last_progress": int(turn),
             "_owner": owner, "_building": building,
         }
         self.next_id += 1
@@ -200,17 +205,21 @@ class WorksBook:
         price = lambda g: float(sim.market.get_price(g)) if getattr(sim, "market", None) is not None else base_price(g)
         for w in list(self.works):
             owner = w["_owner"]
+            w.setdefault("last_progress", int(turn))     # a work from a world saved before the stall limit
             if getattr(owner, "bankrupt", False):
+                self._abandon(w, events, "bankrupt")
                 continue
+            progress = False
             inv = owner.inventory
             for g, q in list(w["needs"].items()):
                 if q <= _EPS:
                     continue
-                take = min(q, float(inv.get(g, 0.0) or 0.0))
+                take = min(q, held_for_works(owner, g))
                 if take > _EPS:
                     inv[g] = inv.get(g, 0.0) - take
                     w["needs"][g] = q - take if q - take > _EPS else 0.0
                     w["paid"] += take * price(g)
+                    progress = True
             if w["turns_left"] > 0:
                 total = sum(q * base_price(g) for g, q in w["total"].items())
                 left = sum(q * base_price(g) for g, q in w["needs"].items())
@@ -223,14 +232,38 @@ class WorksBook:
                     ledger.household(stratum, pay, "works labour")
                     w["paid"] += pay
                     w["turns_left"] -= 1
+                    progress = True
             if w["turns_left"] == 0 and all(q <= _EPS for q in w["needs"].values()):
                 self._finish(w, events)
+            elif progress:
+                w["last_progress"] = int(turn)
+            elif int(turn) - int(w["last_progress"]) >= int(config.WORKS_STALL_TURNS):
+                self._abandon(w, events, "stalled")
+
+    def _abandon(self, w: dict, events: List[dict], why: str) -> None:
+        """Strike a work from the book: nothing more is bought or paid for it. Materials
+        already drawn in are sunk and nobody pays anything back. A building under
+        repair or rebuild keeps the condition and material it had; a new building
+        that never finished is not put in service. The building may take a new work."""
+        owner, b = w["_owner"], w["_building"]
+        b.work = None
+        b.works_abandoned = w["material"]          # rule-driven houses build cheaper next time
+        self.works.remove(w)
+        if w in (getattr(owner, "open_works", None) or []):
+            owner.open_works.remove(w)
+        self.abandoned += 1
+        events.append(_event("work_abandoned", w, "{} abandona {} {} de {}: {} ({:.0f} pesos perdidos).".format(
+            w["owner"], {"new": "el nuevo", "rebuild": "la reconstrucción de su", "repair": "la reparación de su"}[w["kind"]],
+            KIND_ES.get(w["target"], w["target"]), MATERIAL_ES[w["material"]],
+            "la casa quebró" if why == "bankrupt" else "{} vueltas sin avanzar".format(config.WORKS_STALL_TURNS),
+            w["paid"])) | {"why": why})
 
     def _finish(self, w: dict, events: List[dict]) -> None:
         owner, b = w["_owner"], w["_building"]
         b.condition = "sound"
         b.material = w["material"]
         b.work = None
+        b.works_abandoned = None
         if w["kind"] == "new":
             owner.add_building(b, pay_construction=False)
         self.works.remove(w)
@@ -337,6 +370,9 @@ def rule_houses(sim: Any, turn: int) -> int:
             price = lambda g: aa._market_price(sim, g)
             ok = False
             first = rule_material(a, kind, price)
+            gave_up = getattr(b, "works_abandoned", None)        # a work in this material was abandoned
+            if gave_up in MATERIALS:
+                first = MATERIALS[min(MATERIALS.index(first), max(0, MATERIALS.index(gave_up) - 1))]
             for m in MATERIALS[MATERIALS.index(first)::-1]:       # the choice, then anything cheaper
                 ok, _ = aa.apply(sim, a.name, "REBUILD {} {}".format(kind, m), turn)
                 if ok:

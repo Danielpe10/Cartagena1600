@@ -1019,6 +1019,11 @@ BUILD_CONDITION_OUTPUT: dict = {"razed": 0.0, "damaged": REBUILD_DAMAGED_OUTPUT,
 # A house's open works, all goods together, bid each turn for materials worth (at base
 # prices) at most this share of its cash; the share is split across the goods by value.
 WORKS_MATERIAL_CASH_SHARE: float = 0.5
+# A work that makes no progress (no material drawn in, no turn of labour paid) for
+# this many turns, or whose owner goes bankrupt, is abandoned: struck from the book,
+# the building keeps what it had (a new one never comes into service), materials
+# drawn in are sunk. Rule-driven houses then rebuild it in a cheaper material.
+WORKS_STALL_TURNS: int = 6
 # Rule-driven houses (obras.rule_houses): one open work a house at a time;
 # repair what produces first, then rebuild; stone when cash covers the stone
 # work plus RULE_WORKS_CASH_TURNS turns of the house's running costs, timber

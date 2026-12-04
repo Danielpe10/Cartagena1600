@@ -77,19 +77,21 @@ def test_same_seed_same_run_with_works_on(monkeypatch):
 
 def test_save_mid_work_load_and_run_on_equals_straight(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "START_1586_THIRDS", True)
-    path = str(tmp_path / "works20.world")
+    path = str(tmp_path / "works8.world")
     straight = _engine()
-    for _ in range(30):
+    for _ in range(20):
         straight.run_turn()
     e = _engine()
-    for _ in range(20):
+    for _ in range(8):           # works open, some stalled towards WORKS_STALL_TURNS
         e.run_turn()
     assert any(w["turns_left"] > 0 or any(q > 0 for q in w["needs"].values()) for w in e.obras.works)
     e.save(path)
     loaded = SimEngine.load(path)
-    for _ in range(10):
+    for _ in range(12):
         loaded.run_turn()
-    assert json.dumps(loaded.log[20:], sort_keys=True, default=str) == json.dumps(straight.log[20:], sort_keys=True, default=str)
+    assert json.dumps(loaded.log[8:], sort_keys=True, default=str) == json.dumps(straight.log[8:], sort_keys=True, default=str)
+    assert any(ev.get("kind") == "work_abandoned" for l in straight.log[8:] for ev in l["events"])
+    assert any(ev.get("kind") == "work_done" for l in straight.log[8:] for ev in l["events"])
 
 
 # --------------------------------------------------------------------------- condition
@@ -306,6 +308,106 @@ def test_rule_houses_repair_first_and_pick_material_by_cash(monkeypatch):
     assert obras.rule_material(a, "workshop") == "stone"
     a.gold = 200
     assert obras.rule_material(a, "workshop") == "thatch"                    # poor: thatch
+
+
+# --------------------------------------------------------------------------- stalled works
+def _no_materials_to_be_had(a, monkeypatch, kind="workshop", material="stone"):
+    """The house can buy none of a work's materials and holds none: the work cannot advance."""
+    monkeypatch.setattr(obras, "want", lambda owner, good: 0.0)
+    for g in obras.plan(kind, material)["materials"]:
+        a.inventory[g] = 0.0
+
+
+def _abandoned(log, name):
+    return [ev for ev in log["events"] if ev.get("kind") == "work_abandoned" and ev["house"] == name]
+
+
+def test_a_stalled_work_is_abandoned_after_works_stall_turns(monkeypatch):
+    e = _engine(monkeypatch=monkeypatch)
+    for _ in range(3):
+        e.run_turn()
+    a, ws = _workshop_house(e)
+    aa.PERSISTENT_HOUSES = {a.name}                             # the rule does not act for it
+    try:
+        ws.condition = "razed"
+        _no_materials_to_be_had(a, monkeypatch)
+        a.gold += 5000
+        ok, msg = aa.apply(e, a.name, "REBUILD workshop stone", e.turn)
+        assert ok, msg
+        w = ws.work
+        opened = e.turn
+        for _ in range(config.WORKS_STALL_TURNS - 1):
+            log = e.run_turn()
+            assert ws.work is w and w in e.obras.works and not _abandoned(log, a.name)
+        log = e.run_turn()
+        ev = _abandoned(log, a.name)
+        assert ev and ev[0]["why"] == "stalled" and log["turn"] - opened == config.WORKS_STALL_TURNS
+        assert ws.work is None and w not in e.obras.works and w not in a.open_works
+        assert ws.condition == "razed"                          # the building keeps what it had
+        assert e.obras.abandoned == 1
+        assert max(abs(l["flows"]["unexplained"]) for l in e.log) < 1   # no money from nowhere
+        # the building can take a new work
+        ok, msg = aa.apply(e, a.name, "REBUILD workshop thatch", e.turn)
+        assert ok, msg
+        assert ws.work is not None and ws.work["material"] == "thatch"
+    finally:
+        aa.PERSISTENT_HOUSES = set()
+
+
+def test_a_bankrupt_owners_work_is_abandoned(monkeypatch):
+    e = _engine(monkeypatch=monkeypatch)
+    for _ in range(3):
+        e.run_turn()
+    a, ws = _workshop_house(e)
+    ws.condition = "damaged"
+    a.gold += 2000
+    e.obras.open(a, ws, "repair", obras.material_of(ws), e.turn)
+    gold = a.gold
+    a.bankrupt = True
+    log = e.run_turn()
+    ev = _abandoned(log, a.name)
+    assert ev and ev[0]["why"] == "bankrupt"
+    assert ws.work is None and not a.open_works and not e.obras.of_owner(a)
+    assert ws.condition == "damaged" and a.gold <= gold          # nothing paid back
+
+
+def test_an_abandoned_new_building_never_comes_into_service(monkeypatch):
+    from buildings.workshop import Workshop
+    e = _engine(monkeypatch=monkeypatch)
+    for _ in range(3):
+        e.run_turn()
+    a, ws = _workshop_house(e)
+    n = len(a.buildings)
+    _no_materials_to_be_had(a, monkeypatch, "workshop", "timber")
+    new = Workshop(chain=ws.chain)
+    e.obras.open(a, new, "new", "timber", e.turn)
+    for _ in range(config.WORKS_STALL_TURNS + 1):
+        e.run_turn()
+    assert new.work is None and not e.obras.pending_new(a)
+    assert new not in a.buildings and len(a.buildings) == n
+
+
+def test_rule_houses_build_cheaper_after_an_abandoned_work(monkeypatch):
+    e = _engine(monkeypatch=monkeypatch)
+    for _ in range(3):
+        e.run_turn()
+    a, ws = _workshop_house(e)
+    for b in a.buildings:
+        b.condition = "sound"
+    ws.condition = "razed"
+    a.gold = 50_000                                             # rich: stone, unless stone was given up
+    _no_materials_to_be_had(a, monkeypatch)
+    obras.rule_houses(e, e.turn)
+    assert ws.work["material"] == "stone"
+    for _ in range(config.WORKS_STALL_TURNS + 1):
+        if ws.work is None:
+            break
+        e.obras.advance(e, e.turn + 1, {"events": []})
+        e.turn += 1
+    assert ws.work is None and ws.works_abandoned == "stone"
+    a.gold = 50_000
+    obras.rule_houses(e, e.turn)
+    assert ws.work is not None and ws.work["material"] == "timber"
 
 
 # --------------------------------------------------------------------------- the 1586 start
