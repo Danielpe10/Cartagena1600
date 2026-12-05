@@ -5741,7 +5741,8 @@ if __name__ == '__main__':
         _sim, {"argv": sys.argv[1:], "start": args.start, "scenario": args.scenario, "map": args.map, "spectate": args.spectate,
                "player": args.player, "archetype": args.archetype if args.player else None, "max_turns": args.turns,
                "provider": _brain.status().get("provider"), "model": _brain.status().get("model")},
-        thoughts=lambda: _brain.thoughts_since(0), brain_status=_brain.status)
+        thoughts=lambda: _brain.thoughts_since(0), brain_status=_brain.status,
+        brain_report=getattr(_brain, "run_report", None))
     _spectate.on_turn = _recorder.turn
     _spectate.on_end = _recorder.finish
     _spectate.max_turns = args.turns

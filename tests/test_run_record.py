@@ -243,3 +243,18 @@ def test_finish_run_writes_only_what_is_missing_and_refuses_a_finished_run(out):
     assert meta["reason"].startswith("server stopped") and os.path.exists(os.path.join(folder, "run.txt"))
     assert os.path.getmtime(os.path.join(folder, "thoughts.json")) == before   # kept as it was
     assert "not recoverable" not in meta["errors"][-1]               # thoughts and slices were there
+
+
+def test_a_served_run_records_its_model_cost(out):
+    """QA 2026-12-05 (land-1586, finding 6): the record carries Cerebro.run_report as run_report.md and in run.json."""
+    import cerebro_cartagena as c
+    brain = c.Cerebro(provider="offline", background=False)
+    sim = _sim()
+    rec = run_record.RunRecorder(sim, {"start": "1600", "map": "standard", "provider": "offline"},
+                                 brain_status=brain.status, brain_report=brain.run_report, root=out)
+    rec.turn(sim.run_turn(), {"year": 1600})
+    folder = rec.finish("test")
+    text = open(os.path.join(folder, "run_report.md"), encoding="utf-8").read()
+    assert "| Cost per decision, USD |" in text
+    meta = json.load(open(os.path.join(folder, "run.json"), encoding="utf-8"))
+    assert meta["cost"]["provider"] == "offline" and "cost_per_100_turns_usd" in meta["cost"]

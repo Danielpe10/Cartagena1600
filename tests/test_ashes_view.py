@@ -1,5 +1,5 @@
 """The 1586 map driven by the simulation (ashes_view.py): the year from the turn, the burned houses following the
-simulation's buildings, the city's wall drawn stretch by stretch as the simulation builds it (Daniel's E23), and the
+simulation's buildings, the city's wall drawn stretch by stretch as the simulation builds it (Daniel's E31), and the
 stage sprites the live view asks the server for.  Nothing here runs a turn of the simulation."""
 import json, os, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))

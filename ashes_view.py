@@ -17,7 +17,7 @@ with the 1586 start (config.START_1586_THIRDS) the view takes three things from 
                work advances, so the city does not change in blocks of eight.  A building that wears after it
                stood sound again (obras.wear) shows descuidada, whatever its 1586 stage was (the Driver remembers which
                buildings it has seen sound; after a load it has seen none until they are sound again).  The layer's placeholder pace (burn.recovery) is not used.
-  the wall     Daniel's E23: the view draws what the simulation's wall reports.  The city's wall line (the plan's
+  the wall     Daniel's E31: the view draws what the simulation's wall reports.  The city's wall line (the plan's
                polygon) is cut into config.MURALLA_STRETCHES equal lengths numbered from the polygon's first
                corner; a stretch is drawn when the simulation reports it built.  Its tiles are strand until then
                (the layer's 'gone_as'), and wall art on it (bastions, gatehouses) shows at cimientos while it is
@@ -296,7 +296,7 @@ class Driver:
                 o = placements[i]
                 s = stretch_at(arc_of(city_poly, (o["c"] + o["w"] / 2.0, o["r"] + o["d"] / 2.0)), n)
                 st = wstates.get(s)
-                show = st is not None                     # the simulation's wall has no year (E23)
+                show = st is not None                     # the simulation's wall has no year (E31)
                 stage = "en_pie" if st == "built" else "cimientos"
             if not show or stage == "solar":
                 continue

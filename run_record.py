@@ -110,10 +110,12 @@ def _size(path: str) -> int:
 
 class RunRecorder:
     def __init__(self, sim: Any, meta: Dict[str, Any], thoughts: Optional[Callable[[], List[dict]]] = None,
-                 brain_status: Optional[Callable[[], dict]] = None, root: Optional[str] = None):
+                 brain_status: Optional[Callable[[], dict]] = None, root: Optional[str] = None,
+                 brain_report: Optional[Callable[[], dict]] = None):
         self.sim = sim
         self.thoughts = thoughts
         self.brain_status = brain_status
+        self.brain_report = brain_report          # Cerebro.run_report: the run's model cost (QA 2026-12-05, finding 6)
         self._lock = threading.Lock()
         self._done = False
         self._started = datetime.datetime.now()
@@ -236,6 +238,8 @@ class RunRecorder:
                 pass
         self._write_meta()
         self._try("summary.md", self._summary)
+        if getattr(self, "brain_report", None):
+            self._try("run_report.md", self._run_report)
         self._try("world_final.sav", lambda p: sim.save(p))
         if self.thoughts:
             self._try("thoughts.json", self._thoughts)
@@ -248,6 +252,15 @@ class RunRecorder:
         self._write_meta()
         print("  Partida guardada ({}): {}".format(reason if final else "punto de control, la partida sigue", self.folder))
         return self.folder
+
+    def _run_report(self, path: str) -> None:
+        """The model's cost and calls for this run, as tables (cerebro_cartagena.format_run_report)."""
+        report = self.brain_report()
+        self.meta["cost"] = {k: report.get(k) for k in ("provider", "model", "turns", "calls", "errors", "cost_usd",
+                                                         "decisions", "cost_per_decision_usd", "cost_per_100_turns_usd")}
+        with open(path, "w", encoding="utf-8") as f:
+            import cerebro_cartagena
+            f.write(cerebro_cartagena.format_run_report(report))
 
     def _thoughts(self, path: str) -> None:
         with open(path, "w", encoding="utf-8") as f:

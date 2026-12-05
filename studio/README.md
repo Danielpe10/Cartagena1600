@@ -10,7 +10,8 @@ Simulation and economy work is a different desk: see `docs/WORKSTREAM_ECONOMY_RE
 
 | Part | Where | In git |
 |---|---|---|
-| The look (view, style line, "never draw" line, palette targets, spend ledger) | `tools/art/style.json` | yes |
+| The look (view, style line, "never draw" line, palette targets) | `tools/art/style.json` | yes |
+| The spend ledger (credits, balance) | `art_raw/ledger.json` | no (V10) |
 | Sheet specs (what each generated image must contain) and their results | `tools/art/assets.json` | yes |
 | Palette derived from the approved style sheet | `tools/art/palette.json` | yes |
 | The tool | `tools/art/art.py` | yes |
