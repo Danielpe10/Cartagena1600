@@ -107,8 +107,16 @@ The brain's own figures (calls, errors, last_error) are at http://127.0.0.1:5000
 
 ## Good to know
 
-- `run.json` records the branch and commit in Docker too: the image has no git, so compose.yaml mounts the main
-  repository's `.git` read-only at `/repo.git` (`CARTAGENA_GITDIR`, default `..\_review_Cartagena1600\.git`) and
+- **Start it with compose only.** Inside the container the server listens on every address (`0.0.0.0`); it is
+  compose's `ports:` line, `127.0.0.1:<port>:5000`, that keeps it on this machine. Never `docker run -p 5000:5000`,
+  never `network_mode: host`, never a `ports:` entry without `127.0.0.1:`. Even so, every process on this machine,
+  WSL and every container can call it, with no sign-in (as with the native server).
+- Every container on this machine can also reach the llama server through `host.docker.internal:8090`, with no key.
+  To close that, start llama.cpp with `--api-key <key>` and set `CEREBRO_LOCAL_KEY` to the same key.
+
+- `run.json` records the branch and commit in Docker too: the image has no git, so compose.yaml mounts four paths of the
+  main repository's `.git` read-only under `/repo.git` (`HEAD`, `packed-refs`, `refs`, `worktrees`; never `config`, which
+  can hold a credential) (`CARTAGENA_GITDIR`, default `..\_review_Cartagena1600\.git`) and
   `run_record._head_from_files` reads them from there. Whether the tree had uncommitted changes is not known there
   (`"uncommitted": null`).
 - If a run's ending was cut off (`run.json` has no `"reason"`, no `summary.md`), finish it from its save:
