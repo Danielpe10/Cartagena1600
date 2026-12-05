@@ -104,6 +104,7 @@ Note on A10. This register first listed "A10: one order per decision, tried and 
 | C2 | 2026-12-03 | The five untracked files in the main clone and the branch `society-s1`: leave them for now | Daniel, 2026-12-03, in session | Nothing to do. Vera's note of 2026-12-03 lists the files and says what `society-s1` needs before it can merge |
 | C3 | 2026-12-03 | Commits use the placeholder identity `Daniel <daniel@local>`. The six commits that carried another address were rewritten on 2026-12-03 | Daniel, 2026-12-03, in session | Done. Commit hashes quoted in notes and documents written before the rewrite may no longer exist |
 | C7 | 2026-12-04 | Rafa (`c16-runner`, sonnet) joins the crew: the one crew member who operates. He builds the Docker image and starts and stops game servers and containers; he never edits code, uses git beyond reading, or starts, stops or calls a model. Amends C1 | Daniel, 2026-12-04, in session | Built: `.claude/agents/c16-runner.md`, `docs/CREW.md`, the exception in `crew/GUIDE.md`. C4-C6 are on `main` |
+| C8 | 2026-12-04 | The commit `bb3fefd` on `play-1586`, whose `docs/DOCKER.md` named a home path and user name (scrubbed in `7ebd71f`, already pushed), is accepted as C4 was; history is not rewritten | Daniel, 2026-12-04, in session | Done |
 
 ## Open, waiting for Daniel
 
