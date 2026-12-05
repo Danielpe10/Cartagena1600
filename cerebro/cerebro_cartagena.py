@@ -1650,14 +1650,12 @@ class Cerebro:
             try:
                 LAST_USAGE.clear()
                 fn = PROVIDER_CALLS[self.provider]
-                try:
-                    raw = fn(prompt, self.model, schema) if schema is not None else fn(prompt, self.model)
-                except TypeError as e:
-                    if schema is None:
-                        raise
-                    self._record(kind, names, t0, None, e)  # the attempt with the schema, refused
-                    t0 = time.time()
-                    raw = fn(prompt, self.model)            # a provider that takes no schema
+                # A provider that takes no schema (gemini, anthropic) is called without one: asked once,
+                # so the ledger has one row per call that reached the provider.
+                if schema is not None and _takes_schema(fn):
+                    raw = fn(prompt, self.model, schema)
+                else:
+                    raw = fn(prompt, self.model)
                 self.stats["calls"] += 1
                 acct = self._account(prompt, raw)
                 self.stats["last_latency_s"] = round(time.time() - t0, 2)
@@ -1699,7 +1697,8 @@ class Cerebro:
     def run_report(self, turns: Optional[int] = None) -> dict:
         """What the run's model calls cost and how they went (TOKEN_ECONOMY.md, T7).
 
-        calls        every attempt, failed ones included (status()["calls"] counts answered calls only)
+        calls        every call that reached the provider, failed ones included (status()["calls"] counts
+                     the calls that returned, whatever they returned)
         decisions    a house's turn the model answered (a repair belongs to the decision it repairs)
         cost         a call for several houses is split evenly among the houses it was sent for
         HOLD share   of a house's model decisions, over the whole run
@@ -2154,6 +2153,18 @@ def _main() -> None:
             print("       ORDEN | {} -> {} {}".format(t["action"], "OK" if t["action_applied"] else "NO", t["action_result"]))
     print(json.dumps(brain.status(), ensure_ascii=False))
     print(format_run_report(brain.run_report(turns=args.turns)))
+
+
+def _takes_schema(fn) -> bool:
+    """Whether a provider call accepts a third argument, the answer schema."""
+    import inspect
+    try:
+        params = list(inspect.signature(fn).parameters.values())
+    except (TypeError, ValueError):
+        return False
+    if any(p.kind == p.VAR_POSITIONAL for p in params):
+        return True
+    return len([p for p in params if p.kind in (p.POSITIONAL_ONLY, p.POSITIONAL_OR_KEYWORD)]) >= 3
 
 
 def format_run_report(r: dict) -> str:

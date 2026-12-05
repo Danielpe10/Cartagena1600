@@ -118,3 +118,59 @@ def test_failed_calls_are_counted_cost_nothing_and_warn_five_times(caplog):
 def test_report_formats_as_tables():
     text = c.format_run_report(_run(_holds, turns=3).run_report())
     assert "| Cost per decision, USD |" in text and "| Casa Aguirre |" in text
+
+
+def _typed_run(fn, turns=4, budget=5.0):
+    """A wired cast of one house answering in typed JSON."""
+    c.PROVIDER_CALLS["fake"] = fn
+    try:
+        e = SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")
+        agent_actions.PERSISTENT_HOUSES = {"Casa Aguirre"}
+        brain = c.Cerebro(provider="fake", background=False, cast=CAST, governor_every=0, budget_usd=budget)
+        brain.decide_every = 1
+        agent_actions.wire(brain, e, c.GOOD_ES)
+        for _ in range(turns):
+            brain.submit(e.run_turn())
+        return brain
+    finally:
+        c.PROVIDER_CALLS.pop("fake", None)
+        agent_actions.PERSISTENT_HOUSES = set()
+
+
+def _json_answer(orders):
+    import json
+    return json.dumps({"plan": "x", "avoid": "x", "orders": orders, "expect": None, "mood": "calculador",
+                       "say": "Bien."}, ensure_ascii=False)
+
+
+def test_a_provider_without_a_schema_is_called_once_and_nothing_fails():
+    calls = []
+    def two_args(prompt, model):
+        calls.append(prompt)
+        return _json_answer([{"verb": "PRICE", "good": "clothing", "pct": -5}])
+    brain = _typed_run(two_args)
+    r = brain.run_report()
+    assert r["calls"] == r["calls_answered"] == len(calls) and r["errors"] == 0
+
+
+def test_hold_share_counts_only_holds():
+    brain = _typed_run(lambda p, m, schema=None: _json_answer([{"verb": "PRICE", "good": "clothing", "pct": -5}]))
+    a = brain.run_report()["agents"]["Casa Aguirre"]
+    assert a["decisions"] >= 1 and a["hold_share"] == 0.0
+
+
+def test_a_repair_is_its_own_kind_and_not_a_decision():
+    def refused_then_fixed(prompt, model, schema=None):
+        if "would be REFUSED" in prompt:
+            return _json_answer([])
+        return _json_answer([{"verb": "PRICE", "good": "rum", "pct": 5}])       # Casa Aguirre sells no rum
+    brain = _typed_run(refused_then_fixed, turns=3)
+    r = brain.run_report()
+    assert r["by_kind"].get("repair", {}).get("calls", 0) >= 1
+    assert r["agents"]["Casa Aguirre"]["decisions"] == 3
+
+
+def test_the_budget_stop_is_logged(caplog):
+    with caplog.at_level(logging.WARNING, logger="cerebro"):
+        _run(_holds, turns=3, budget=1e-6)
+    assert any("budget of" in x.getMessage() for x in caplog.records)
