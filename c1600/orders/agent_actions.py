@@ -63,7 +63,7 @@ VERBS: Dict[str, dict] = {
     "HIRE":  {"args": "<n> [farm|mill|workshop]", "standing": "has a building (of that kind, if one is named)",
               "limit": "AGENT_ACTION_MAX_HEADCOUNT_STEP per order; building capacity; the input on hand must feed the hands already there; a hire that would leave fewer hands than one batch takes brings a whole crew", "es": "contrata brazos"},
     "FIRE":  {"args": "<n> [farm|mill|workshop]", "standing": "has a building (of that kind, if one is named)",
-              "limit": "AGENT_ACTION_MAX_HEADCOUNT_STEP per order; a cut that would leave fewer hands than one batch takes lets them all go",
+              "limit": "AGENT_ACTION_MAX_HEADCOUNT_STEP per order; the cut comes from a building that keeps a whole crew after it; only when none can does a building lose all its hands",
               "es": "despide brazos"},
     "STOCK": {"args": "<input good> <units to keep in store> [max <price>]",
               "standing": "has a mill or workshop that uses that input",
@@ -734,10 +734,13 @@ def _execute(sim: Any, agent: Any, name: str, act: dict, turn: int,
             return False, "{}: en las últimas {} vueltas sus brazos hicieron {:.0f} de las {:.0f} piezas que podían; primero insumo, después brazos".format(
                 row["where"], used[2], used[0], used[1])
     else:
-        b = max(buildings, key=lambda x: int(x.workers))
+        # the cut comes from the building with most hands that keeps a whole crew after it (Daniel, 2026-12-04, D19:
+        # take it from another building rather than close one); only when none can is a building cut to nothing,
+        # since one hand left where a batch takes two makes nothing and costs wages
+        keeps = [x for x in buildings if int(x.workers) - n >= _crew(x)]
+        b = max(keeps or buildings, key=lambda x: int(x.workers))
         target = max(0, int(b.workers) - n)
-        crew = _crew(b)
-        if 0 < target < crew:                     # one hand left where a batch takes two makes nothing and costs wages
+        if 0 < target < _crew(b):
             target = 0
     before = int(b.workers)
     if target == before:
