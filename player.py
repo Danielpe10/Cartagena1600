@@ -36,6 +36,7 @@ from resources import BASE_PRICES, RESOURCES
 
 if TYPE_CHECKING:
     from market import Market, BuyOrder
+    from engine import SimEngine
 
 
 # ---------------------------------------------------------------------------
@@ -147,7 +148,7 @@ class PlayerBuilding:
       - Player pays the cost of the building's work (new_building_work_cost) to its
         house, kept as `cost_paid`; `deed_price` is the catalogue's old figure.
       - Player allocates `operating_budget` as the building's working capital: its
-        house keeps it as a float (`working_balance`; Daniel, 2026-12-04, E25).
+        house keeps it as a float (`working_balance`; Daniel, 2026-12-04, E33).
       - Each turn only the house's cash above the float goes to the player; a loss
         draws the float down and later profits refill it before anything is paid out.
         The building fails only if its losses run through the float and the player
@@ -684,10 +685,10 @@ class PlayerCasa:
         a working balance, the float (pb.working_balance: the operating budget and
         any top-up); only its cash above the float moves to the player (house →
         player, inside the city). A loss draws the float down; later profits refill
-        it before anything is paid out (Daniel, 2026-12-04, E25). While the
+        it before anything is paid out (Daniel, 2026-12-04, E33). While the
         building's own work is open nothing is paid out: the house is paying for it.
         Before: (money bug 2, until 2e05d60) the net was added to the player while
-        the house kept it too; then (until E25) every profit went out and every loss
+        the house kept it too; then (until E33) every profit went out and every loss
         stayed, so the house's cash could only fall and half the buildings failed
         while showing a profit (QA 2026-12-04, finding 1).
         Returns the net (positive = profit), also kept for the UI.

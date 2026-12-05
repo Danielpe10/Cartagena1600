@@ -45,22 +45,27 @@ import config
 import ledger
 
 # ── Stable shipment ID generator (F3.1) ─────────────────────────────────────
-# The counter is reset when an engine is built and saved with the world
-# (worldstate.py), so the same seed gives the same IDs in any process.
-_shipment_next = 1
+# Each engine owns its counter (SimEngine.shipment_ids) and puts it in use at the
+# start of every turn, as it does with its ledger. So the same seed gives the same
+# IDs in any process, and two engines alive at once never share or reset a counter.
+class ShipmentIds:
+    def __init__(self, start: int = 1) -> None:
+        self.next = max(1, int(start))
+
+    def take(self) -> str:
+        n = self.next
+        self.next += 1
+        return f"SHP{n:06d}"
+
+
+_ids = ShipmentIds()          # the counter in use; a bare CargoShipment() outside any engine draws from this one
+
+def use_ids(ids: ShipmentIds) -> None:
+    global _ids
+    _ids = ids
 
 def _new_shipment_id() -> str:
-    global _shipment_next
-    n = _shipment_next
-    _shipment_next += 1
-    return f"SHP{n:06d}"
-
-def shipment_counter() -> int:
-    return _shipment_next
-
-def set_shipment_counter(n: int = 1) -> None:
-    global _shipment_next
-    _shipment_next = max(1, int(n))
+    return _ids.take()
 
 
 # ---------------------------------------------------------------------------

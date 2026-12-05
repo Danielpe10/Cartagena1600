@@ -77,7 +77,7 @@ from resources import (
     STONE_CHAIN, TILE_CHAIN,
     building_inputs,
 )
-from events      import draw_event, aggregate_mods, apply_penalties, tick_durations, handle_import_arrival
+from events      import draw_event, calendar_events, aggregate_mods, apply_penalties, tick_durations, handle_import_arrival
 from town        import Town
 from market      import Market, set_alcabala_rate as _set_alcabala_rate, set_alcabala_rates as _set_alcabala_rates
 from governor    import Governor
@@ -94,7 +94,7 @@ from buildings.bodega     import Bodega
 from world                import World, CITY_PROFILES, TRADE_ROUTES
 from resources            import TEXTILES_CHAIN, SPIRITS_CHAIN  # kept for backwards-compat
 from fleet                import FleetManager  # F3.1 — fleet registry + F3.2 pirate system
-from player               import PlayerCasa    # Phase B.1 — player economic actor
+from player               import PlayerBuilding, PlayerCasa, _PLAYER_ID_BASE    # Phase B.1 — player economic actor
 
 
 # ---------------------------------------------------------------------------
@@ -412,7 +412,8 @@ class SimEngine:
 
         # Build agents
         Agent._id_counter = 0
-        _merchant_mod.set_shipment_counter(1)
+        self.shipment_ids = _merchant_mod.ShipmentIds()     # this world's own counter (see agents/merchant.py)
+        _merchant_mod.use_ids(self.shipment_ids)
         if agents is not None:
             self.agents: List[Agent] = agents
         else:
@@ -735,6 +736,17 @@ class SimEngine:
         # ── The 1586 start (obras.py): a third razed, a third damaged, a third sound
         if config.START_1586_THIRDS:
             _obras.start_1586(self)
+        self._agent_id_high: int = Agent._id_counter      # this world's own house-ID counter (see _use_counters)
+
+    def _use_counters(self) -> None:
+        """Put this world's counters in use. Shipment IDs and house IDs are drawn from
+        module- and class-level counters; another engine built, run or loaded in the
+        same process moves them. Called at the start of every turn and before a house
+        is made outside a turn, so no world ever draws from another's counter."""
+        _merchant_mod.use_ids(self.shipment_ids)
+        high = max([self._agent_id_high] + [a.id for a in self.agents if a.id < _PLAYER_ID_BASE])   # players count from the base up
+        self._agent_id_high = high
+        Agent._id_counter = high
 
     def add_player(
         self,
@@ -840,6 +852,7 @@ class SimEngine:
         label    = custom_name or spec["label"]
         arch     = spec["archetype"]
         profile  = make_preset(arch, label)
+        self._use_counters()
 
         if stage in ("farm", "primary"):
             land = self.rng.randint(
@@ -1353,11 +1366,11 @@ class SimEngine:
                     _hf_add     = round(donate * 0.40, 1)
                     _hf_after   = min(_hf_before + _hf_add, config.GOV_HOUSING_FUND_MAX)
                     _hf_overflow = (_hf_before + _hf_add) - _hf_after
-                    self.governor.treasury           += round(donate * 0.60 + _hf_overflow, 1)
+                    self.governor.treasury           += donate - (_hf_after - _hf_before)   # the rest, to the cent: nothing is lost
                     self.governor.housing_build_fund  = _hf_after
                     msgs.append(
                         f"{agent.name} invirtió {donate:.1f} PoE "
-                        f"(tesoro+{donate*0.60:.0f}, vivienda+{_hf_after - _hf_before:.0f}) "
+                        f"(tesoro+{donate - (_hf_after - _hf_before):.0f}, vivienda+{_hf_after - _hf_before:.0f}) "
                         f"[excedente={surplus:.0f} PoE]."
                     )
 
@@ -1387,11 +1400,11 @@ class SimEngine:
                         _hf_add      = round(donate * 0.30, 1)
                         _hf_after    = min(_hf_before + _hf_add, config.GOV_HOUSING_FUND_MAX)
                         _hf_overflow = (_hf_before + _hf_add) - _hf_after
-                        self.governor.treasury           += round(donate * 0.70 + _hf_overflow, 1)
+                        self.governor.treasury           += donate - (_hf_after - _hf_before)   # the rest, to the cent: nothing is lost
                         self.governor.housing_build_fund  = _hf_after
                         msgs.append(
                             f"{agent.name} donó {donate:.1f} PoE "
-                            f"(tesoro+{donate*0.70:.0f}, vivienda+{_hf_after - _hf_before:.0f})."
+                            f"(tesoro+{donate - (_hf_after - _hf_before):.0f}, vivienda+{_hf_after - _hf_before:.0f})."
                         )
 
         return msgs
@@ -1412,7 +1425,7 @@ class SimEngine:
 
         Loan repayment: each turn a solvent borrower repays
         CREDIT_REPAY_RATE × outstanding_balance, plus CREDIT_INTEREST_RATE
-        interest (charged on the remaining balance).
+        interest (simple: charged on the principal still owed, E18).
 
         Loans are stored on the borrower as _active_loans (list of dicts).
         """
@@ -1816,6 +1829,7 @@ class SimEngine:
         self.turn += 1
         t = self.turn
         ledger.use(self.ledger)
+        self._use_counters()
         self.ledger.begin_turn()
         _money_before = self.money_stock()
         _gold_at_start = {a.id: a.gold for a in self.agents}
@@ -1937,6 +1951,9 @@ class SimEngine:
             ledger.outside(ledger.EXTERIOR, sum(a.gold for a in self.agents) - _gold_pre, "event losses")
             for pl in penalty_log:
                 turn_log["events"].append({"name": "PENALTY", "description": pl})
+        for cal_event in calendar_events(t, self.rng):          # Holy Week, the fleet: by the year
+            self.active_events.append(cal_event)
+            turn_log["events"].append({"name": cal_event.name, "description": cal_event.description})
 
         import_event = handle_import_arrival(
             self.market,
@@ -2344,7 +2361,7 @@ class SimEngine:
                 "name": "SLUM",
                 "description": (
                     f"Tugurios: índice {_slum:.0%} → "
-                    f"satisfacción pobres −{_slum_debuff:.0%}."
+                    f"contento de los pobres −{_slum_debuff:.0%}."
                 ),
             })
 
@@ -2938,7 +2955,7 @@ class SimEngine:
                     tier_note = f" → tier up to {town.tier_name}!"
                 return (
                     f"Population grew +{delta} to {town.population:,}"
-                    f" (happiness={town.happiness:.2f}){tier_note}"
+                    f" (contentment={town.happiness:.2f}){tier_note}"
                 )
             town._emigration_turns = 0
             return ""
@@ -2952,11 +2969,11 @@ class SimEngine:
                 town.population        = new_pop
                 town._emigration_turns = 0
                 return (
-                    f"Emigration: -{delta} people (happiness={town.happiness:.2f},"
+                    f"Emigration: -{delta} people (contentment={town.happiness:.2f},"
                     f" crisis turn 2). Population: {town.population:,}"
                 )
             return (
-                f"Unhappy population (happiness={town.happiness:.2f}),"
+                f"Unhappy population (contentment={town.happiness:.2f}),"
                 f" emigration imminent if sustained."
             )
 
@@ -3000,7 +3017,7 @@ class SimEngine:
 
         # City state
         t = self.town
-        print(f"  Población : {t.population:,}  |  Felicidad : {t.happiness:.3f}")
+        print(f"  Población : {t.population:,}  |  Contento : {t.happiness:.3f}")
         print(f"  Tesoro    : {self.governor.treasury:.1f} PoE")
 
         # Agent summary
@@ -3446,7 +3463,7 @@ class SimEngine:
             f"  CIUDAD │ pop={town.get('population', '?')}  "
             f"housing={town.get('housing_capacity', '?')}/{town.get('population', '?')} "
             f"({town.get('happiness_overall', town.get('happiness', 0)) * 100:.0f}%)  "
-            f"hap={town.get('happiness', 0):.3f}"
+            f"cont={town.get('happiness', 0):.3f}"
         )
 
         agents = snapshot.get("agents", [])

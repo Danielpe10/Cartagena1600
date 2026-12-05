@@ -17,12 +17,12 @@ Cities (Caribbean):
   portobelo   — Silver fair (feria), only 3 months/year, extreme price spikes
   maracaibo   — Cacao and indigo, Venezuelan coast, lower Crown oversight
 
-Trade route travel times (turns at sea):
-  cartagena → havana:      4 turns
+Trade route travel times (turns at sea, one way). Legs from Cartagena come from
+config.SAILING_TURNS, the one table shared with the player's ships:
+  cartagena → havana:      2 turns
   cartagena → portobelo:   2 turns  (short haul, silver fair)
   cartagena → maracaibo:   3 turns
   havana    → port_royal:  2 turns
-  havana    → portobelo:   5 turns
 """
 
 from __future__ import annotations
@@ -31,6 +31,7 @@ from typing import Dict, List, Optional, Tuple
 import random
 
 from resources import BASE_PRICES
+from config import SAILING_TURNS as _SAIL
 
 
 # ---------------------------------------------------------------------------
@@ -195,15 +196,15 @@ class TradeRoute:
 # Canonical route table (both directions defined separately so risk can differ)
 TRADE_ROUTES: Dict[str, TradeRoute] = {
     # Cartagena ↔ Havana  (main Spanish Main artery)
-    "cartagena→havana":   TradeRoute("cartagena", "havana",   4, piracy_risk=0.03, storm_risk=0.01),
-    "havana→cartagena":   TradeRoute("havana",   "cartagena", 4, piracy_risk=0.03, storm_risk=0.01),
+    "cartagena→havana":   TradeRoute("cartagena", "havana",   _SAIL["havana"], piracy_risk=0.03, storm_risk=0.01),
+    "havana→cartagena":   TradeRoute("havana",   "cartagena", _SAIL["havana"], piracy_risk=0.03, storm_risk=0.01),
     # Cartagena ↔ Portobelo  (silver fair, short haul)
-    "cartagena→portobelo": TradeRoute("cartagena", "portobelo", 2, piracy_risk=0.02, storm_risk=0.01),
-    "portobelo→cartagena": TradeRoute("portobelo", "cartagena", 2, piracy_risk=0.02, storm_risk=0.01,
+    "cartagena→portobelo": TradeRoute("cartagena", "portobelo", _SAIL["portobelo"], piracy_risk=0.02, storm_risk=0.01),
+    "portobelo→cartagena": TradeRoute("portobelo", "cartagena", _SAIL["portobelo"], piracy_risk=0.02, storm_risk=0.01,
                                        toll_rate=0.02),
     # Cartagena ↔ Maracaibo  (Venezuelan coast, contraband friendly)
-    "cartagena→maracaibo": TradeRoute("cartagena", "maracaibo", 3, piracy_risk=0.02, storm_risk=0.02),
-    "maracaibo→cartagena": TradeRoute("maracaibo", "cartagena", 3, piracy_risk=0.02, storm_risk=0.02),
+    "cartagena→maracaibo": TradeRoute("cartagena", "maracaibo", _SAIL["maracaibo"], piracy_risk=0.02, storm_risk=0.02),
+    "maracaibo→cartagena": TradeRoute("maracaibo", "cartagena", _SAIL["maracaibo"], piracy_risk=0.02, storm_risk=0.02),
     # Havana ↔ Port Royal  (most lucrative, high piracy)
     "havana→port_royal":   TradeRoute("havana",   "port_royal", 2, piracy_risk=0.06, storm_risk=0.02),
     "port_royal→havana":   TradeRoute("port_royal","havana",     2, piracy_risk=0.06, storm_risk=0.02),

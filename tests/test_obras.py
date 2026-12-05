@@ -230,7 +230,7 @@ def test_an_abandoned_player_building_is_wound_up_and_its_money_returned(monkeyp
 
 
 def test_a_player_building_whose_house_goes_bankrupt_during_its_work_is_wound_up(monkeypatch):
-    """QA 2026-12-04, finding 10 (Daniel, E25): a player's work abandoned for any reason is
+    """QA 2026-12-04, finding 10 (Daniel, E33): a player's work abandoned for any reason is
     wound up, the bankrupt case included: the money and goods left in the house go back to
     the player, the building leaves the player's list and worth, the house leaves the roster."""
     e = _engine(monkeypatch=monkeypatch)
@@ -703,7 +703,7 @@ def test_stone_is_razed_at_least_as_often_as_thatch():
 
 
 def test_about_two_thirds_of_the_razed_are_stone_and_farms_and_producers_keep_their_material(monkeypatch):
-    """Daniel, 2026-12-04 (E24; QA finding 7a): the houses' own town buildings round the Plaza
+    """Daniel, 2026-12-04 (E32; QA finding 7a): the houses' own town buildings round the Plaza
     start mostly stone and tile, so about two thirds of the razed are stone (the governor's count
     of 1586). Farms and the spared producers of building materials keep their materials."""
     monkeypatch.setattr(config, "START_1586_THIRDS", True)

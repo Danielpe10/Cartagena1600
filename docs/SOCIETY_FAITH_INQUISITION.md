@@ -170,7 +170,7 @@ Pieces of S5 once an option is chosen:
 | 6 | **S3** Portuguese networks | Needs S1 and S2b to matter |
 | 7 | **S5** bondage and resistance | Any time after the decision and S0; the palenque part can come first |
 
-Wire **intel** (`INTEL_WIRING.patch`) before step 3: delaciones, rumours and forged proofs all use it.
+**Intel** is wired (2026-12-02), as step 3 needs: delaciones, rumours and forged proofs all use it.
 
 ## 6. Measurement
 Behaviours over at least four runs per condition, as in `POLITICS_DESIGN.md`: delaciones made (true and false), arrests, confessions and names given, houses ruined by sequestration, sentences by kind, marriages refused or priced up on *fama*, forged proofs exposed, familiaturas, competencias, capellanías, flights and palenque size (S5). Always: money unexplained ≈ 0; the economy alive (no wave of failures that the persecution alone explains, unless that is the scene being tested).

@@ -122,7 +122,7 @@ class Town:
             "middle": 0.70,
             "high":   0.70,
         }
-        self.happiness:         float       = 0.70
+        self.happiness:         float       = 0.70   # the contentment of the city ("contento" on the pages); the code keeps the old name
         self.happiness_history: List[float] = []
 
         # Per-stratum demand and fill tracking (populated by update_happiness()).
@@ -150,6 +150,8 @@ class Town:
             "middle": config.STRATA_GOLD_SEED_MIDDLE,
             "high":   config.STRATA_GOLD_SEED_HIGH,
         }
+        # Rent that changed hands this turn, poor and middle to high (set by allocate_strata_income)
+        self.rent_paid_this_turn: float = 0.0
         # Per-turn income breakdown for display (set by allocate_strata_income)
         self.strata_income_this_turn: Dict[str, float] = {
             "poor": 0.0, "middle": 0.0, "high": 0.0,
@@ -203,14 +205,31 @@ class Town:
         return self.population / max(1, self.housing_capacity)
 
     @property
-    def monthly_rent(self) -> float:
+    def rent_per_turn(self) -> float:
         """
-        Average rent per resident per turn.
+        Rent of one household for one turn (charged in charge_rent).
 
-        monthly_rent = RENT_BASE × rent_pressure^1.5
+        rent_per_turn = RENT_BASE × rent_pressure^1.5   (a turn of market is a week: E13)
         Rises super-linearly when housing is scarce.
         """
         return config.RENT_BASE * (self.rent_pressure ** config.RENT_PRESSURE_EXPONENT)
+
+    def charge_rent(self, households: float) -> float:
+        """Move one turn's rent for `households` waged households from the poor and the
+        middle stratum to the high stratum. Returns what was actually paid."""
+        due = max(0.0, households) * self.rent_per_turn
+        payers = ("poor", "middle")
+        held = sum(max(0.0, self.strata_gold[s]) for s in payers)
+        due = min(due, held * config.RENT_MAX_SHARE_OF_PURSE)
+        if due <= 0 or held <= 0:
+            return 0.0
+        paid = 0.0
+        for s in payers:
+            share = due * max(0.0, self.strata_gold[s]) / held
+            self.strata_gold[s] -= share
+            paid += share
+        self.strata_gold["high"] += paid
+        return paid
 
     @property
     def consumer_budget(self) -> float:
@@ -243,7 +262,7 @@ class Town:
 
         Income sources:
           Poor   ← wages_paid + CROWN_ENDOWMENT_POOR
-                   + unemployed × SUBSISTENCE_INCOME_RATE  (informal labour floor)
+                   + own_account × SUBSISTENCE_INCOME_RATE  (people living by their own work)
           Middle ← military_spend × MILITARY_PAY_MIDDLE_FRAC
                    + CROWN_ENDOWMENT_MIDDLE
           High   ← agent_profits × AGENT_PROFIT_HIGH_FRAC
@@ -256,15 +275,17 @@ class Town:
         if employed is None:
             employed = wages_paid / max(config.WORKER_UPKEEP, 0.01)
         employable  = int(self.population * config.LABOUR_FRACTION)
-        unemployed  = max(0.0, float(employable) - employed)
+        # Not on any house's payroll. In 1600 that is most of the town, not a failure:
+        # own-account work, household labour, day work at the docks (ruling E10).
+        own_account = max(0.0, float(employable) - employed)
 
         # Subsistence: minimal PoE floor (reduces inflation) + supply-side goods
-        # Unemployed produce basic food and raw goods via informal labour.
-        subsistence_poe  = unemployed * config.SUBSISTENCE_INCOME_FLOOR
-        grain_produced   = unemployed * config.SUBSISTENCE_GRAIN_RATE
-        fish_produced    = unemployed * config.SUBSISTENCE_FISH_RATE
-        livestock_prod   = unemployed * config.SUBSISTENCE_LIVESTOCK_RATE
-        sugarcane_prod   = unemployed * config.SUBSISTENCE_SUGARCANE_RATE
+        # They produce basic food and raw goods for themselves and for sale.
+        subsistence_poe  = own_account * config.SUBSISTENCE_INCOME_FLOOR
+        grain_produced   = own_account * config.SUBSISTENCE_GRAIN_RATE
+        fish_produced    = own_account * config.SUBSISTENCE_FISH_RATE
+        livestock_prod   = own_account * config.SUBSISTENCE_LIVESTOCK_RATE
+        sugarcane_prod   = own_account * config.SUBSISTENCE_SUGARCANE_RATE
         self.endowment["grain"]      = (
             self.endowment.get("grain", 0.0) + grain_produced
         )
@@ -321,6 +342,12 @@ class Town:
             # cannot be absorbed by the stratum's consumption.  Rather than
             # discarding it, we return it to the engine so the governor can
             # recirculate it as production subsidies, loans, or investment.
+
+        # ── Rent (UNITS_AND_TIME row 8, ruled 2026-12-04: charge it) ────────────
+        # One rent a turn for each waged household, paid by the poor and the middle
+        # stratum from what they hold and received by the high stratum, who own the
+        # houses. Money only changes hands inside the town: the money stock is untouched.
+        self.rent_paid_this_turn = self.charge_rent(employed)
 
         # ── Stratum promotion ────────────────────────────────────────────────
         # Each turn, check if a stratum's savings pool is nearly full (≥ fullness
@@ -389,10 +416,14 @@ class Town:
             return
 
         actual_spent = min(total_spent, total_gold)
+        left = actual_spent
         for stratum in ("poor", "middle", "high"):
-            frac = self.strata_gold[stratum] / total_gold
-            draw = round(actual_spent * frac, 2)
-            self.strata_gold[stratum] = max(0.0, round(self.strata_gold[stratum] - draw, 2))
+            # Exact, not rounded to the cent: the sellers receive the exact amount, so a
+            # rounded draw made or destroyed up to 0.015 PoE a turn. The last takes the rest.
+            draw = left if stratum == "high" else actual_spent * self.strata_gold[stratum] / total_gold
+            draw = min(draw, self.strata_gold[stratum])
+            left -= draw
+            self.strata_gold[stratum] -= draw
             self.strata_spent_this_turn[stratum] = draw
 
     # ------------------------------------------------------------------
@@ -768,10 +799,13 @@ class Town:
         and STRATA_BASE_DEMAND (from config) to compute each stratum's own
         expected quota.
 
-        Unmet demand attribution:
-          Each stratum's share of unmet_demand[g] is proportional to its
-          fraction of total demand for that good.  This keeps aggregate
-          fill accounting consistent with market.clear().
+        What a class got against its basket (ruled 2026-12-04, E20):
+          The town bought asked − unmet of each good. That is shared among the
+          classes in proportion to their baskets, so each class's fill of a
+          good is bought ÷ (the baskets of every class that wants it), capped
+          at 1. A good priced out of reach fills nothing. Before, only the
+          shortfall at the counter was counted against the basket, so a good
+          nobody could afford still scored as partly filled.
 
         Rolling average window = config.HAPPINESS_ROLL_TURNS:
             new_score = prev × (1 - w) + raw × w,  where w = 1 / window
@@ -779,33 +813,45 @@ class Town:
         w     = 1.0 / max(1, config.HAPPINESS_ROLL_TURNS)
         scale = self.population / max(1, config.DEMAND_SCALE_POP)
 
+        # Each class's basket, and every class's basket together. The rows of STRATA_BASE_DEMAND
+        # give each class's share of a good; they are scaled so the classes together want the
+        # town's base demand for it (BASE_<GOOD>_DEMAND), as the table's comment says they should
+        # (ruled 2026-12-04: the rows summed to more, bread 67 against 40, so a good bought in full
+        # could not score full). A good with no row is the town's demand, shared equally among the
+        # classes that want it.
+        allowed = getattr(self, "allowed_goods", None)
+        wants: Dict[str, List[str]] = {}
         for stratum, goods in self._STRATA_GOODS.items():
+            for g in goods:
+                if allowed is None or g in allowed:
+                    wants.setdefault(g, []).append(stratum)
+        rows = {s: config.STRATA_BASE_DEMAND.get(s, {}) for s in self._STRATA_GOODS}
+        baskets: Dict[str, Dict[str, float]] = {s: {} for s in self._STRATA_GOODS}
+        all_baskets: Dict[str, float] = {}
+        for g, classes in wants.items():
+            with_row = [s for s in classes if g in rows[s]]
+            row_sum = sum(rows[s][g] for s in with_row)
+            target = getattr(config, "BASE_{}_DEMAND".format(g.upper()), None)
+            whole = float(target) if target else (row_sum if len(with_row) == len(classes) else self._last_demand.get(g, 0.0))
+            rows_part = whole * len(with_row) / len(classes)        # classes without a row take an equal part
+            factor = rows_part / row_sum if row_sum > 0 else 0.0
+            for s in classes:
+                if s in with_row:
+                    q = rows[s][g] * factor
+                else:
+                    q = whole / len(classes)
+                baskets[s][g] = round(q * scale, 2)
+                all_baskets[g] = all_baskets.get(g, 0.0) + baskets[s][g]
+
+        for stratum, b in baskets.items():
             fill_rates:    List[float]        = []
             s_demand:      Dict[str, float]   = {}
             s_filled:      Dict[str, float]   = {}
 
-            # Per-stratum base quantities from config matrix
-            stratum_bases = config.STRATA_BASE_DEMAND.get(stratum, {})
-
-            for g in goods:
-                if getattr(self, "allowed_goods", None) is not None and g not in self.allowed_goods:
-                    continue
-                # This stratum's expected quota, scaled by current population
-                base_qty  = stratum_bases.get(g, self._last_demand.get(g, 0.0))
-                demanded  = round(base_qty * scale, 2)
-
-                # Attribute unmet demand proportionally by stratum share
-                total_demanded = self._last_demand.get(g, 0.0)
-                if total_demanded > 0 and demanded > 0:
-                    frac     = min(1.0, demanded / total_demanded)
-                    unfilled = unmet_demand.get(g, 0.0) * frac
-                elif demanded > 0:
-                    # Good only in this stratum — absorb all unmet
-                    unfilled = unmet_demand.get(g, 0.0)
-                else:
-                    unfilled = 0.0
-
-                filled = max(0.0, demanded - unfilled)
+            for g, demanded in b.items():
+                bought = max(0.0, self._last_demand.get(g, 0.0) - unmet_demand.get(g, 0.0))
+                share  = min(1.0, bought / all_baskets[g]) if all_baskets[g] > 0 else 1.0
+                filled = demanded * share
                 s_demand[g] = demanded
                 s_filled[g] = round(filled, 2)
 
@@ -1172,13 +1218,14 @@ class Town:
             # ── Phase A: happiness ────────────────────────────────────────
             "happiness":          round(self.happiness, 3),
             "strata_happiness":   {k: round(v, 3) for k, v in self.strata_happiness.items()},
-            "strata_demand":      self.strata_demand,
-            "strata_filled":      self.strata_filled,
+            "strata_demand":      {s: dict(v) for s, v in self.strata_demand.items()},   # copies: a past log must not move
+            "strata_filled":      {s: dict(v) for s, v in self.strata_filled.items()},
             "housing_capacity":   self.housing_capacity,
             # ── F2.2: slum / rent data ────────────────────────────────────
             "slum_index":         round(self.slum_index, 3),
             "rent_pressure":      round(self.rent_pressure, 3),
-            "monthly_rent":       round(self.monthly_rent, 3),
+            "rent_per_turn":      round(self.rent_per_turn, 3),
+            "rent_paid":          round(self.rent_paid_this_turn, 2),
             # ── F2.3: disease state ───────────────────────────────────────
             "disease_outbreak_turns": self.disease_outbreak_turns,
             "disease_penalty":        round(self.disease_penalty, 3),

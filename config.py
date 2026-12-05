@@ -364,8 +364,9 @@ DEMAND_ELASTICITY_QUINA_EXTRACT: float = -0.20 # near-inelastic — medical nece
 # population fraction × propensity-to-consume and must approximately sum to
 # the corresponding BASE_* constant so that total market demand is unchanged.
 #
-# Used by Town.update_happiness() to compute correct per-stratum displayed
-# demand and properly attribute unmet demand shortfalls.
+# Town.update_happiness() reads each row as that class's share of a good and scales the
+# rows of a good so they sum to its BASE_* demand (E20, ruled 2026-12-04): the rows below
+# sum to more (bread 67 against 40), and each class is scored against its scaled basket.
 STRATA_BASE_DEMAND: dict = {
     # Cumulative baskets (each stratum includes goods from all lower strata).
     # Quantities are scaled for that stratum's share of population at DEMAND_SCALE_POP.
@@ -527,11 +528,21 @@ SUBST_SHIFT_MAX:        float = 0.30
 SUBST_SHIFT_RATE:       float = 0.08
 
 # ── Governor spending ratchet constants ──────────────────────────────────────
-GOV_RATCHET_AUSTERITY:    float = 2.0
-GOV_RATCHET_NORMAL:       float = 4.0
-GOV_RATCHET_INVESTMENT:   float = 8.0
+# The chest is measured in turns of the Governor's own spending in hand, the same yardstick
+# the residencia judges him by (RESIDENCIA_MIN/MAX_TURNS_IN_HAND, 0.25 to 3.0). Before
+# 2026-12-03 it was measured against four turns of tax: he saved until he held eight turns
+# of tax while the residencia called three turns of spending idle, and spent 36 of 48 turns
+# in austerity with a full chest. Below AUSTERITY he halves spending; up to NORMAL he spends
+# as usual; up to INVESTMENT half as much again; above it, the chest is idle by the
+# residencia's count and he spends double.
+GOV_RATCHET_AUSTERITY:    float = 0.5
+GOV_RATCHET_NORMAL:       float = 1.5
+GOV_RATCHET_INVESTMENT:   float = 3.0    # = RESIDENCIA_MAX_TURNS_IN_HAND (a test holds them together)
 GOV_STIMULUS_FOOD_BUDGET: float = 0.10
 GOV_TAX_HISTORY_TURNS:    int   = 4
+# The caps on his works rise with the chest (ruled 2026-12-04): what he holds above
+# GOV_RATCHET_NORMAL turns of spending is spent over this many turns.
+GOV_SPEND_DOWN_TURNS:     float = 4.0
 
 # ── Mill/Baker buffer constants ──────────────────────────────────────────────
 MILL_DESIRED_INVENTORY_TURNS:  int = 4
@@ -615,11 +626,6 @@ SUGAR_CANE_YIELD_PER_FIELD: float = 1.2   # sugar_cane slightly higher bulk yiel
 
 # Labour: each field needs this many workers to harvest at full capacity.
 WORKERS_PER_FIELD: int = 1
-# When town unemployment > this fraction, farms may hire beyond 1-per-field
-# up to FARM_LABOUR_SURGE_CAP × land. Mimics hacienda taking on extra peones
-# during surplus seasons.
-FARM_LABOUR_SURPLUS_THRESHOLD: float = 0.35   # >35% unemployed triggers surge
-FARM_LABOUR_SURGE_CAP: float         = 1.25   # surge ceiling: 1.25 workers per field (was 2.5 — too aggressive, caused bankrupt farms)
 
 # Farmer starting land range.
 # Min=4 ensures no chain is starved of supply — a 3-field farm (1 worker, 0.8–1.0
@@ -847,14 +853,18 @@ GOV_PAPER_BUNDLE_SATURATION:    int   = 50
 SLUM_THRESHOLD_LOW:    float = 0.10   # >10% overflow → -5% poor satisfaction/turn
 SLUM_THRESHOLD_MED:    float = 0.20   # >20% → disease risk window opens
 SLUM_THRESHOLD_HIGH:   float = 0.30   # >30% → labour pool reduced by SLUM_WORKER_PENALTY
-SLUM_THRESHOLD_CRISIS: float = 0.50   # >50% → Trabajadores faction immediate crisis
+SLUM_THRESHOLD_CRISIS: float = 0.50   # >50% → slum crisis level
 
 SLUM_SATISFACTION_PENALTY: float = 0.05  # happiness debuff per threshold exceeded (poor)
 SLUM_WORKER_PENALTY:       float = 0.10  # fraction of labour pool lost at HIGH threshold
 
 # Rent model
-RENT_BASE:             float = 0.08   # PoE per person per turn at normal pressure
-RENT_PRESSURE_EXPONENT: float = 1.5   # monthly_rent = RENT_BASE × pressure^1.5
+# Charged since 2026-12-04: one rent a turn for each waged household, poor and middle to high.
+# 0.08 against a wage of 1.69 a turn is 4.7% of a week's pay; the family budget in the sources
+# allows 5% for rent (docs/reviews/2026-12-03_sources_benchmarks-read.md, S8 p. 8-9).
+RENT_BASE:             float = 0.08   # PoE per household per turn at normal pressure
+RENT_MAX_SHARE_OF_PURSE: float = 0.25 # a turn's rent never takes more than this share of what the payers hold
+RENT_PRESSURE_EXPONENT: float = 1.5   # rent_per_turn = RENT_BASE × pressure^1.5
 VIVIENDA_COST_PER_UNIT: int   = 15    # PoE per housing unit (one resident)
 
 # ---------------------------------------------------------------------------
@@ -1129,7 +1139,7 @@ START_1586_SPARED_CHAINS: tuple = ("timber", "masonry", "stone", "tile")
 # Drake's men pulled down the good houses to press the ransom, so stone is not
 # spared. Stone weighs 4, thatch and timber 1.
 START_1586_RAZE_WEIGHT: dict = {"thatch": 1.0, "timber": 1.0, "stone": 4.0}
-# Material at the start, by building kind. Daniel, 2026-12-04 (E24): the houses' own
+# Material at the start, by building kind. Daniel, 2026-12-04 (E32): the houses' own
 # town buildings round the Plaza (mills, workshops, bodegas) start mostly stone and tile;
 # farms keep thatch and timber; the spared producers are not drawn and keep theirs.
 # Measured over seeds 1-40 of each roster: stone is 42% / 43% of the drawn buildings
@@ -1286,7 +1296,8 @@ STRATA_HIGH_SHARE:          float = 0.10   # merchants, officials, large landown
 # wage-lag which is historically realistic (earn Friday, spend Saturday).
 
 # Crown endowment (situado) added every turn regardless of wages — models
-# Spain's annual silver remittance to colonial garrisons & Crown provisions.
+# Spain's silver remittance to colonial garrisons & Crown provisions. Paid every turn: a turn's
+# share, a week's worth of flow under the two clocks (E13), not a yearly sum.
 # Raised from 15/10/5 on 2026-12-01. Tested on cartagena_1600, 3 seeds × 100
 # turns: share of household wants met 0.47 → 0.57, workers 336 → 486,
 # bankruptcies 3.7 → 2.7. Wage rises were tested and rejected (findings,
@@ -1301,26 +1312,27 @@ CROWN_ENDOWMENT_HIGH:       float = 100.0  # PoE/turn  (officials' salaries, pat
 SITUADO_VIA_TREASURY:       bool = True
 CROWN_ENDOWMENT_SCALES_DOWN: bool = True   # a town smaller than DEMAND_SCALE_POP gets a proportional share
 
-# Subsistence income floor for unemployed poor (Victoria 3–style).
-# P1 FIX: Instead of giving pure PoE (which inflates demand without supply), idle
-# workers now produce a small quantity of grain and fresh_fish each turn, which is
+# Subsistence income floor for the poor who live on their own account, not on a house's
+# payroll (Victoria 3–style). Most of the town does: this is not unemployment (ruling E10).
+# P1 FIX: Instead of giving pure PoE (which inflates demand without supply), people on
+# their own account produce a small quantity of grain and fresh_fish each turn, which is
 # added directly to Town.endowment.  A small residual PoE floor is retained so
 # the poor stratum maintains some monetary purchasing power for market goods.
 #
 # Old behaviour (removed): SUBSISTENCE_INCOME_RATE = 0.30 → 481 PoE/turn at T61
-# New behaviour: each unemployed person produces SUBSISTENCE_GRAIN_RATE grain and
+# New behaviour: each own-account person produces SUBSISTENCE_GRAIN_RATE grain and
 # SUBSISTENCE_FISH_RATE fish (informal gathering / subsistence farming), plus
 # SUBSISTENCE_INCOME_FLOOR PoE (keeps circular flow alive at a low level).
 #
-# With 1,604 unemployed:
+# With 1,604 on their own account:
 #   grain  ≈ 1,604 × 0.004 = 6.4 units/turn  (≈ 19% of bread demand gap)
 #   fish   ≈ 1,604 × 0.003 = 4.8 units/turn  (direct supply)
 #   PoE    ≈ 1,604 × 0.05  = 80 PoE/turn     (vs. 481 before — −83% inflation pressure)
-SUBSISTENCE_INCOME_FLOOR:   float = 0.05  # PoE per unemployed person per turn (residual)
-SUBSISTENCE_GRAIN_RATE:     float = 0.004 # grain units per unemployed person per turn
-SUBSISTENCE_FISH_RATE:      float = 0.003 # fresh_fish units per unemployed person per turn
-SUBSISTENCE_LIVESTOCK_RATE: float = 0.002 # livestock units per unemployed person per turn (husbandry)
-SUBSISTENCE_SUGARCANE_RATE: float = 0.002 # sugar_cane units per unemployed person per turn (small plots)
+SUBSISTENCE_INCOME_FLOOR:   float = 0.05  # PoE per own-account person per turn (residual)
+SUBSISTENCE_GRAIN_RATE:     float = 0.004 # grain units per own-account person per turn
+SUBSISTENCE_FISH_RATE:      float = 0.003 # fresh_fish units per own-account person per turn
+SUBSISTENCE_LIVESTOCK_RATE: float = 0.002 # livestock units per own-account person per turn (husbandry)
+SUBSISTENCE_SUGARCANE_RATE: float = 0.002 # sugar_cane units per own-account person per turn (small plots)
 # Legacy alias kept for any code paths that still reference the old name
 SUBSISTENCE_INCOME_RATE:    float = SUBSISTENCE_INCOME_FLOOR
 
@@ -1466,7 +1478,7 @@ MERCHANT_STARTING_SHIPS_2: int = 1    # remaining merchants → 1 ship (standard
 # and demanded repayment too fast (15%/turn), consuming all recovery capital.
 CREDIT_ENABLED:             bool  = True
 CREDIT_LOAN_AMOUNT:         float = 275.0    # was 150.0 — covers 8-10 turns of losses
-CREDIT_INTEREST_RATE:       float = 0.02     # was 0.05 — 2%/turn ≈ 100%/yr, survivable
+CREDIT_INTEREST_RATE:       float = 0.02     # was 0.05. Interest follows the calendar (E13): 2% a turn is 8% a year at 4 turns (simple interest). The legal censo rate was 7.14% until 1608. Simple interest, on the principal still owed (E18)
 CREDIT_REPAY_RATE:          float = 0.08     # was 0.15 — slower repayment keeps capital with borrower
 CREDIT_GOLD_TRIGGER:        float = 0.0      # was -50.0 — fire before the agent is deep in crisis
 CREDIT_MIN_LENDER_GOLD:     float = 500.0    # unchanged — merchant houses remain the lender pool
@@ -1490,14 +1502,30 @@ SHIP_FOB_SELL_MARKUP:      float = 1.30    # FOB price × markup = sale price ab
 SHIP_BASE_CAPACITY:        float = 200.0   # cargo units per basic brigantine
 SHIP_DEED_PRICE:           float = 500.0   # cost to purchase a brigantine
 
+# Sailing from Cartagena, one way, in turns. A turn is a week of market (ruling E13), so
+# these are weeks at sea. ONE table for the merchant houses (world.TRADE_ROUTES) and the
+# player's ships (EXPORT_PORTS below, there and back = twice this). Before 2026-12-04 there
+# were two: Havana was 4 turns one way for a merchant house and 4 there and back for the player.
+# Read in the sources (docs/reviews/2026-12-03_sources_benchmarks-read.md): Cartagena to
+# Havana about two weeks; Spain to Cartagena about seven weeks. Not sourced, kept as they
+# were: Portobelo, Maracaibo, Veracruz, Lima.
+SAILING_TURNS: dict = {
+    "portobelo": 2,
+    "havana":    2,
+    "maracaibo": 3,
+    "veracruz":  3,
+    "lima":      5,
+    "sevilla":   7,
+}
+
 # Export ports — each port has transit_turns (round trip) and price_mult (vs FOB).
 # price_mult stacks on top of the base FOB price (not SHIP_FOB_SELL_MARKUP).
 EXPORT_PORTS: dict = {
-    "havana":     {"label": "La Habana",      "transit_turns": 4,  "price_mult": 1.25},
-    "portobelo":  {"label": "Portobelo",      "transit_turns": 3,  "price_mult": 1.20},
-    "veracruz":   {"label": "Veracruz",       "transit_turns": 6,  "price_mult": 1.35},
-    "sevilla":    {"label": "Sevilla",        "transit_turns": 14, "price_mult": 1.65},
-    "lima":       {"label": "Lima (Callao)",  "transit_turns": 10, "price_mult": 1.50},
+    "havana":     {"label": "La Habana",      "transit_turns": 2 * SAILING_TURNS["havana"],    "price_mult": 1.25},
+    "portobelo":  {"label": "Portobelo",      "transit_turns": 2 * SAILING_TURNS["portobelo"], "price_mult": 1.20},
+    "veracruz":   {"label": "Veracruz",       "transit_turns": 2 * SAILING_TURNS["veracruz"],  "price_mult": 1.35},
+    "sevilla":    {"label": "Sevilla",        "transit_turns": 2 * SAILING_TURNS["sevilla"],   "price_mult": 1.65},
+    "lima":       {"label": "Lima (Callao)",  "transit_turns": 2 * SAILING_TURNS["lima"],      "price_mult": 1.50},
 }
 
 # ---------------------------------------------------------------------------
@@ -1656,11 +1684,20 @@ GOV_ORDER_TAX_MAX:      float = 0.15
 GOV_ORDER_TARIFF_STEP:  float = 0.15   # largest move of one import tariff in one order
 GOV_ORDER_TARIFF_MAX:   float = 1.50
 GOV_PETITION_TTL:       int   = 8      # turns an unanswered petition stays open
-GOV_ORDER_SPEND_MAX_MULT: float = 3.0
+GOV_ORDER_SPEND_MAX_MULT: float = 3.0   # an order's floor of limits; a full chest raises it to the rule's cap (A14)
 
 # ── People and families (people.py; docs/AGENTS_AND_WORLD.md section 10) ─────────────────────
-# The only place where a turn has a length: read by the people module alone.
-TURNS_PER_YEAR:          int   = 4      # a turn is a season
+# The calendar's clock (ruling E13). Read by the people module, the Cabildo, the residencia, the yearly
+# marriage round in the engine and the calendar's events.
+TURNS_PER_YEAR:          int   = 4      # the calendar moves a season each turn (ruling E13)
+
+# ── The calendar's own events (events.py). Ruled 2026-12-04: scheduled by the year, not
+# drawn at random each turn. Seasons count 1..TURNS_PER_YEAR; turn 1 is season 1. ──
+CALENDAR_HOLY_WEEK_SEASON: int   = 2      # spring: every year
+CALENDAR_FLEET_SEASON:     int   = 3      # left Spain mostly April-May, about seven weeks out, left Cartagena June-August:
+                                          # in port in summer (sources note, S19 p. 21-22). It was 4 until the review of
+                                          # 2026-12-04: that rested on a summary nobody had read. Daniel may move it
+CALENDAR_FLEET_ODDS:       float = 0.65   # the Tierra Firme fleet made 64 round trips in the 98 years 1550-1647
 MAJORITY_AGE:            int   = 20     # a son may head the house
 MARRIAGE_AGE_MEN:        int   = 18
 MARRIAGE_AGE_WOMEN:      int   = 15

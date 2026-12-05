@@ -1,12 +1,12 @@
 # Cartagena 1600 — Agents and World: where we stand, and the two lines ahead
 
-*Written 2026-12-02, at the end of the first stretch of agent work (sessions 9-21 of Workstream A); status brought up to date the same evening (A1-A3, B1-B3 and B8 built; B10 module built, not yet wired).
+*Written 2026-12-02, at the end of the first stretch of agent work (sessions 9-21 of Workstream A); status brought up to date the same evening (A1-A3, B1-B3 and B8 built; B10 built and wired).
 This is the entry point; `docs/README.md` is the map of every document. The detailed records stay where they are:*
 - `docs/AGENT_SYSTEM_DESIGN.md` — design decisions and every live run, section by section (1-29)
 - `docs/AGENT_ARCHITECTURE_REVIEW.md` — the architecture review, the target shape, steps 1, 2 and 4 as built, the score sheets
 - `docs/ECON_REVIEW_FINDINGS_2026-12-01.md` — the economy review: bugs, money flows, era, wages
 - `docs/WORKSTREAM_ECONOMY_REVIEW.md` — the session log
-- `docs/INTEL_AND_LIES.md` — B10: spying, sold reports, claims that may be false (module built, not wired)
+- `docs/INTEL_AND_LIES.md` — B10: spying, sold reports, claims that may be false (built and wired 2026-12-02)
 
 ---
 
@@ -207,7 +207,7 @@ The two lines meet in one place: an agent's memory of others. That is what makes
 5. **A2 Options table** and **A3 Lesson verification**. *Built (sessions 24, 25).*
 6. **B1 People** and **B2 Family relationships**. *Built (session 26).*
 7. **B5 Residencia**, then **B4 Cabildo**, then **B6 Favour and contraband**. *Not built.*
-8. **A4 Role profiles**, **A6 Persistence**, **A7 Verb registry** as the cast grows. *Not built.*
+8. **A4 Role profiles**, **A6 Persistence**, **A7 Verb registry** as the cast grows. *Not built.* (A6, added 2026-12-03: the world saves and loads since 2026-12-03, `worldstate.py`; the brain's memory does not.)
 9. **B10 Intel and lies** — added 2026-12-02 (evening): the cheapest high-impact step after the letters, since it needs only what exists (letters, ledger, chronicle) and costs no tokens. *Built and wired (2026-12-02); decisions for Daniel in §6 of the intel doc.*
 
 Git: the work through session 26 is committed (last at the time of writing: `e24a656`). `intel.py`, `tests/test_intel.py` and `docs/INTEL_AND_LIES.md` are new and not yet committed.
@@ -220,7 +220,7 @@ Git: the work through session 26 is committed (last at the time of writing: `e24
 - **Relationship ledger** (`relations.py`, `turn_log["relations"]`): one record per pair of agents that have dealt, engine-written from the turn log: offers made and how each was answered, sales done, turns in a guild together, floors broken, guilds left, expulsions, petitions and the Governor's answers, and the last six events. No trust score: the agent reads the record. Shown as the tab **"Who you deal with"** — only the agent's own pairs, the four most recent.
 - **Third clothing maker**: *Obraje de Getsemaní* (rule-driven, cautious, buys its cloth). The city now has 39 houses; on seeds 1700 / 7 / 42 over 60 turns: no failed houses, money balanced, the Obraje survives as the small maker (about 2,600-3,000 pesos, 6 hands). In the scripted check it answered a guild proposal before the other cast house did: sides are now taken.
 - **Chronicle** (`chronicle.py`, `turn_log["chronicle"]`): a few Spanish lines per turn, by rule, from the record only: guild proposals, formations, floors moved, breaches, departures, expulsions; offers accepted and refused; petitions and answers; tax changes; a garrison left unpaid; a city turned angry; a house failed. The trial prints them as it runs and the score data keeps them. World events (storms, blights) are still English text in `events.py` and are not told yet.
-- **Cost guard**: `BRIEFING_TOKEN_BUDGET` (5,600) and `SCHEMA_TOKEN_BUDGET` (1,100) with a test that also fails if briefings keep growing during a run. Largest briefing today: about 5,200 tokens (Compañía de Algodón, three goods). Cost tracking now uses xAI's listed prices for grok-4.20 (1.25 / 0.20 cached / 2.50 per million) and counts cached tokens.
+- **Cost guard**: `BRIEFING_TOKEN_BUDGET` (5,600 then; 9,000 since 2026-12-04, a bound over capped lists; ruling A18) and `SCHEMA_TOKEN_BUDGET` (1,100) with a test that also fails if briefings keep growing during a run. Largest briefing today: about 5,200 tokens (Compañía de Algodón, three goods). Cost tracking now uses xAI's listed prices for grok-4.20 (1.25 / 0.20 cached / 2.50 per million) and counts cached tokens.
 - Tests: 45.
 
 ### 2026-12-02 — first score sheet of the new series (39 houses; seeds 1700 and 42, two runs each; temperature 0.3)
