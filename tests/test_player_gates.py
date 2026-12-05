@@ -29,6 +29,7 @@ def client():
     p = sim.add_player("Don Diego", "hacendado")
     p.gold = 5000.0
     p.add_player_building(sim, "farm:grain", operating_budget=200)
+    p.buy_ship("Test")
     for _ in range(6):                     # the farm is built over a few turns (book of works)
         sim.run_turn()
     was = play_server._sim
@@ -92,7 +93,7 @@ def test_workers_above_todays_room_are_kept_for_when_the_room_grows(client):
     assert c.patch("/api/player/building/9/price", json={"good": "grain", "price": 3}).status_code == 404
 
 
-BAD = [float("nan"), float("inf"), -1, 0, "abc", None, [1]]
+BAD = [float("nan"), float("inf"), -1, 0, "abc", None, [1], True]
 
 
 @pytest.mark.parametrize("bad", BAD)
@@ -103,10 +104,10 @@ def test_no_route_takes_a_bad_quantity(client, bad):
              ("post", "/api/player/sell_floor", {"good": "grain", "quantity": bad, "min_price": 3}),
              ("post", "/api/player/contract", {"good": "grain", "agent_id": sim.agents[0].id, "qty_per_turn": bad, "max_price": 3}),
              ("post", "/api/player/route", {"good": "grain", "source": "almacen", "dest": "x", "qty_per_turn": bad}),
-             ("post", "/api/player/dispatch", {"ship_id": 1, "good": "grain", "qty": bad})]
+             ("post", "/api/player/dispatch", {"ship_id": sim.player.ships[0]["id"], "good": "grain", "qty": bad})]
     for verb, url, body in calls:
         r = getattr(c, verb)(url, json=body)
-        assert r.status_code in (400, 422), (url, bad, r.status_code)
+        assert r.status_code == 422 and r.get_json().get("gate") == "shape", (url, bad, r.status_code, r.get_json())
     assert sim.player.gold == gold and dict(getattr(sim.player, "inventory", {}) or {}) == stock
 
 
@@ -165,3 +166,26 @@ def test_gates_write_nothing_themselves():
     player_gates.buy_order(sim, p, "grain", 5, 3)
     player_gates.sell_floor(sim, p, "grain", 5, 3)
     assert p.gold == gold and not getattr(p, "buy_orders", None)
+
+
+def test_head_count_is_bounded_by_the_largest_building_and_says_a_farm_does_not_grow(client):
+    import config
+    c, sim = client
+    r = c.patch("/api/player/building/0/workers", json={"workers": 1000})
+    assert r.status_code == 200
+    assert all(b.player_worker_target == config.MAX_ABSOLUTE_WORKERS for b in sim.player.buildings[0].agent.buildings)
+    assert "finca" in r.get_json()["message"]
+
+
+def test_a_route_place_must_be_a_name_or_a_number(client):
+    c, sim = client
+    for bad in ([1], {"a": 1}, True):
+        r = c.post("/api/player/route", json={"good": "grain", "source": bad, "dest": "almacen", "qty_per_turn": 1})
+        assert r.status_code == 400
+    sim.run_turn()                                       # nothing left behind that breaks a turn
+
+
+def test_an_overflowing_id_is_a_400_not_a_crash(client):
+    c, sim = client
+    assert c.post("/api/player/dispatch", json={"ship_id": 1e309, "good": "grain", "qty": 1}).status_code in (400, 422)
+    assert c.post("/api/player/contract", json={"good": "grain", "agent_id": 1e309, "qty_per_turn": 1, "max_price": 3}).status_code in (400, 404, 422)

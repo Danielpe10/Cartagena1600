@@ -4706,7 +4706,7 @@ async function submitContract() {{
     }});
     const d = await r.json();
     if (d.ok) {{
-      msg.textContent = '✓ Contrato firmado con ' + (d.contract.agent_name||'proveedor') + '.';
+      msg.textContent = '✓ Contrato firmado con ' + (d.contract.agent_name||'proveedor') + (d.message ? ': ' + d.message : '.');
       msg.className = 'form-msg ok';
       _renderContractList(d.player.contracts || []);
     }} else {{ msg.textContent = d.error || 'Error.'; msg.className = 'form-msg err'; }}
@@ -5504,7 +5504,7 @@ def player_dispatch():
             _sim.turn, destination=destination,
         )
         return jsonify({"ok": True, "ship": ship, "player": player.to_dict()})
-    except (TypeError, ValueError) as exc:
+    except (TypeError, ValueError, OverflowError) as exc:
         return jsonify({"error": str(exc)}), 400
 
 
@@ -5567,7 +5567,7 @@ def player_add_contract():
     agent_map  = {a.id: a for a in _sim.agents}
     try:
         agent  = agent_map.get(int(agent_id))
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         agent  = None
     if agent is None:
         return jsonify({"error": f"Agente {agent_id} no encontrado"}), 404
@@ -5595,6 +5595,8 @@ def player_add_route():
     good   = body.get("good", "")
     source = body.get("source", "almacen")
     dest   = body.get("dest",   "almacen")
+    if not (player_gates.place(source) and player_gates.place(dest)):
+        return jsonify({"error": "Origen y destino deben ser un nombre o un número"}), 400
     if source == dest:
         return jsonify({"error": "Origen y destino deben ser distintos"}), 400
     ok, gate, msg, qty = player_gates.good_order(_sim, player, "ROUTE", good, body.get("qty_per_turn"))
