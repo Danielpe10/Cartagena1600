@@ -7,9 +7,12 @@ standing order), and each one passes the same checks an agent's order passes, in
     shape     the order parses and its numbers make sense
     standing  the house may give it (it sells that good; the building exists; it is not the Governor's)
     legality  the good belongs to the scenario's era (engine.goods_allowed)
-    bounds    a price inside the good's floor and ceiling (agent_actions._price_bounds),
-              a head-count inside the building's room (_capacity_top)
+    bounds    a price inside the good's floor and ceiling (agent_actions._price_bounds)
     means     cash for at least one unit of a purchase
+
+A head-count is not cut to the building's room: a mill or workshop grows its room by selling out,
+and a target above today's room takes effect as the room grows (buildings/mill.py, workshop.py).
+Every quantity must be a finite number above 0; NaN, infinity and text are refused at shape.
 
 A number outside its bounds is cut to the bound and the cut is reported, as it is for an agent;
 anything else that fails is refused. The agents' per-order step limits (price +/-30%, 10 hands,
@@ -39,7 +42,10 @@ def _turn(sim: Any) -> int:
 
 
 def _record(sim: Any, player: Any, text: str, passed: bool, gate: str, message: str, value: Any = None) -> Verdict:
-    agent_actions._decide(sim, _name(player), _turn(sim), text, {"by": "player"}, passed, gate, message)
+    # The record uses the agents' words: a passed order says "passed", a refusal names one of
+    # agent_actions.GATES. A cut to a bound is a pass; the message says what was cut.
+    agent_actions._decide(sim, _name(player), _turn(sim), text, {"by": "player"}, passed,
+                          gate if not passed else "passed", message)
     return passed, gate, message, value
 
 
@@ -67,6 +73,11 @@ def _number(v: Any) -> Optional[float]:
     return x if x == x and abs(x) != float("inf") else None
 
 
+def _qty(v: Any) -> Optional[float]:
+    q = _number(v)
+    return q if q is not None and q > 0 else None
+
+
 def _building(player: Any, idx: int) -> Any:
     pbs = getattr(player, "buildings", None) or []
     return pbs[idx] if 0 <= idx < len(pbs) else None
@@ -88,21 +99,20 @@ def price(sim: Any, player: Any, idx: int, good: str, value: Any) -> Verdict:
     if not any(building_good(b) == good for b in getattr(pb.agent, "buildings", []) or []):
         return _record(sim, player, text, False, "standing", "ese edificio no vende {}".format(good))
     cut, note = _clamp_price(good, p)
-    return _record(sim, player, text, True, "bounds" if note else "ok", "precio de {}: {:.2f} PoE{}".format(good, cut, note), cut)
+    return _record(sim, player, text, True, "ok", "precio de {}: {:.2f} PoE{}".format(good, cut, note), cut)
 
 
 def workers(sim: Any, player: Any, idx: int, value: Any) -> Verdict:
     text = "WORKERS {} @ building {}".format(value, idx)
     n = _number(value)
-    if n is None or n < 0 or n != int(n):
+    if n is None or n < 0 or n != int(n) or n > 10 ** 6:
         return _record(sim, player, text, False, "shape", "los brazos deben ser un número entero, 0 o más")
     pb = _building(player, idx)
     if pb is None:
         return _record(sim, player, text, False, "standing", "edificio {} no encontrado".format(idx))
     room = max([int(getattr(b, "_capacity_top", 0) or 0) for b in getattr(pb.agent, "buildings", []) or []] or [0])
-    target = min(int(n), room)
-    note = "" if target == int(n) else " (recortado de {} al cupo del edificio, {})".format(int(n), room)
-    return _record(sim, player, text, True, "bounds" if note else "ok", "brazos: {}{}".format(target, note), target)
+    note = "" if int(n) <= room else " (el edificio tiene cupo para {} hoy; el resto entra a medida que crezca)".format(room)
+    return _record(sim, player, text, True, "ok", "brazos: {}{}".format(int(n), note), int(n))
 
 
 def buy_order(sim: Any, player: Any, good: str, qty: Any, max_price: Any) -> Verdict:
@@ -117,7 +127,7 @@ def buy_order(sim: Any, player: Any, good: str, qty: Any, max_price: Any) -> Ver
     if float(getattr(player, "gold", 0.0) or 0.0) < cut:
         return _record(sim, player, text, False, "means", "la caja ({:.0f}) no alcanza ni para una unidad a {:.2f}".format(
             float(getattr(player, "gold", 0.0) or 0.0), cut))
-    return _record(sim, player, text, True, "bounds" if note else "ok",
+    return _record(sim, player, text, True, "ok",
                    "orden de compra: {:g} de {} a {:.2f} como máximo{}".format(q, good, cut, note), (q, cut))
 
 
@@ -130,33 +140,53 @@ def sell_floor(sim: Any, player: Any, good: str, qty: Any, min_price: Any) -> Ve
     if not ok:
         return _record(sim, player, text, False, gate, msg)
     cut, note = _clamp_price(good, p)
-    return _record(sim, player, text, True, "bounds" if note else "ok",
+    return _record(sim, player, text, True, "ok",
                    "venta: {:g} de {} a {:.2f} como mínimo{}".format(q, good, cut, note), (q, cut))
 
 
-def good_order(sim: Any, player: Any, verb: str, good: str) -> Verdict:
-    """Orders whose only gate here is the good itself: dispatch, supply contract, route.
-    Their own checks (ship free, cargo on hand, agent exists) stay where they are."""
-    text = "{} {}".format(verb, good)
-    if not good:
-        return _record(sim, player, text, False, "shape", "falta campo: good")
+def good_order(sim: Any, player: Any, verb: str, good: str, qty: Any) -> Verdict:
+    """Dispatch and route: the good and the quantity. The order's own checks (a free ship,
+    cargo on hand, two different places) stay in player.py and are not recorded here."""
+    text = "{} {} {}".format(verb, good, qty)
+    q = _qty(qty)
+    if not good or q is None:
+        return _record(sim, player, text, False, "shape", "faltan campos: good, y una cantidad mayor que 0")
     ok, gate, msg = _good_ok(sim, good)
     if not ok:
         return _record(sim, player, text, False, gate, msg)
-    return _record(sim, player, text, True, "ok", "{} {}".format(verb.lower(), good), good)
+    return _record(sim, player, text, True, "ok", "{} {:g} de {}".format(verb.lower(), q, good), q)
 
 
-def contract_price(sim: Any, player: Any, good: str, max_price: Any) -> Verdict:
-    """A supply contract's price cap is a bid like a buy order's: inside the good's bounds."""
-    text = "CONTRACT {} max {}".format(good, max_price)
-    p = _number(max_price)
-    if p is None or p <= 0:
-        return _record(sim, player, text, False, "shape", "max_price debe ser mayor que 0")
+def contract(sim: Any, player: Any, good: str, qty: Any, max_price: Any) -> Verdict:
+    """A supply contract: a quantity a turn and a price cap, which is a bid like a buy order's."""
+    text = "CONTRACT {} {} max {}".format(good, qty, max_price)
+    q, p = _qty(qty), _number(max_price)
+    if not good or q is None or p is None or p <= 0:
+        return _record(sim, player, text, False, "shape", "faltan campos: good, qty_per_turn (>0), max_price (>0)")
     ok, gate, msg = _good_ok(sim, good)
     if not ok:
         return _record(sim, player, text, False, gate, msg)
     cut, note = _clamp_price(good, p)
-    return _record(sim, player, text, True, "bounds" if note else "ok", "contrato de {} a {:.2f} como máximo{}".format(good, cut, note), cut)
+    return _record(sim, player, text, True, "ok", "contrato: {:g} de {} por vuelta a {:.2f} como máximo{}".format(q, good, cut, note), (q, cut))
+
+
+def building(sim: Any, player: Any, btype: str, budget: Any) -> Verdict:
+    """Buying a building: a known type, a budget of 0 or more, and a good that is made in the scenario's era."""
+    text = "BUILD {} budget {}".format(btype, budget)
+    b = _number(budget)
+    if not btype or ":" not in str(btype) or b is None or b < 0:
+        return _record(sim, player, text, False, "shape", "faltan campos: building_type (etapa:cadena) y un presupuesto de 0 o más")
+    from resources import COMMODITY_CHAINS, producer_era, in_era
+    stage, chain_name = str(btype).split(":", 1)
+    chain = COMMODITY_CHAINS.get(chain_name)
+    key = {"farm": "raw", "primary": "raw", "processor": "intermediate", "finisher": "finished"}.get(stage)
+    good = getattr(chain, key, None) if chain is not None and key else None
+    if good is None:
+        return _record(sim, player, text, False, "shape", "tipo de edificio desconocido: {}".format(btype))
+    era = getattr(sim, "era", None)
+    if not in_era(producer_era(good), era):
+        return _record(sim, player, text, False, "legality", "{} no se hace aquí en esta época".format(good))
+    return _record(sim, player, text, True, "ok", "compra {} ({})".format(btype, good), b)
 
 
 def directives(sim: Any, player: Any) -> Verdict:

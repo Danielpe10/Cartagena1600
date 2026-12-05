@@ -17,6 +17,12 @@ import player_gates                  # noqa: E402
 from engine import SimEngine         # noqa: E402
 
 
+@pytest.fixture(autouse=True)
+def _quiet_record(tmp_path, monkeypatch):
+    """Keep these decisions out of logs/decisions.jsonl."""
+    monkeypatch.setattr(agent_actions, "DECISIONS_FILE", str(tmp_path / "decisions.jsonl"))
+
+
 @pytest.fixture
 def client():
     sim = SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")
@@ -61,7 +67,7 @@ def test_price_is_cut_to_its_bounds(client):
     assert r.status_code == 200 and "recortado" in r.get_json()["message"]
     b = sim.player.buildings[idx].agent.buildings[0]
     assert b.player_price_targets[good] == round(hi, 2)
-    assert agent_actions.last_decision["gate"] == "bounds" and agent_actions.last_decision["order"] == {"by": "player"}
+    assert agent_actions.last_decision["gate"] == "passed" and agent_actions.last_decision["order"] == {"by": "player"}
 
 
 def test_price_for_a_good_the_building_does_not_sell_is_refused(client):
@@ -74,16 +80,63 @@ def test_price_for_a_good_the_building_does_not_sell_is_refused(client):
     assert r.status_code == 422 and r.get_json()["gate"] in ("standing", "legality")
 
 
-def test_workers_are_cut_to_the_buildings_room(client):
+def test_workers_above_todays_room_are_kept_for_when_the_room_grows(client):
     c, sim = client
-    if not sim.player.buildings:
-        pytest.skip("no building")
-    r = c.patch("/api/player/building/0/workers", json={"workers": 10 ** 6})
-    assert r.status_code == 200
-    room = max(int(b._capacity_top) for b in sim.player.buildings[0].agent.buildings)
-    assert all(b.player_worker_target == room for b in sim.player.buildings[0].agent.buildings)
-    r = c.patch("/api/player/building/0/workers", json={"workers": -3})
-    assert r.status_code == 422 and r.get_json()["gate"] == "shape"
+    r = c.patch("/api/player/building/0/workers", json={"workers": 40})
+    assert r.status_code == 200 and "cupo" in r.get_json()["message"]
+    assert all(b.player_worker_target == 40 for b in sim.player.buildings[0].agent.buildings)
+    for bad in (-3, 2.5, "x", None):
+        r = c.patch("/api/player/building/0/workers", json={"workers": bad})
+        assert r.status_code in (400, 422)
+    assert c.patch("/api/player/building/9/workers", json={"workers": 3}).status_code == 404
+    assert c.patch("/api/player/building/9/price", json={"good": "grain", "price": 3}).status_code == 404
+
+
+BAD = [float("nan"), float("inf"), -1, 0, "abc", None, [1]]
+
+
+@pytest.mark.parametrize("bad", BAD)
+def test_no_route_takes_a_bad_quantity(client, bad):
+    c, sim = client
+    gold, stock = sim.player.gold, dict(getattr(sim.player, "inventory", {}) or {})
+    calls = [("post", "/api/player/buy_order", {"good": "grain", "quantity": bad, "max_price": 3}),
+             ("post", "/api/player/sell_floor", {"good": "grain", "quantity": bad, "min_price": 3}),
+             ("post", "/api/player/contract", {"good": "grain", "agent_id": sim.agents[0].id, "qty_per_turn": bad, "max_price": 3}),
+             ("post", "/api/player/route", {"good": "grain", "source": "almacen", "dest": "x", "qty_per_turn": bad}),
+             ("post", "/api/player/dispatch", {"ship_id": 1, "good": "grain", "qty": bad})]
+    for verb, url, body in calls:
+        r = getattr(c, verb)(url, json=body)
+        assert r.status_code in (400, 422), (url, bad, r.status_code)
+    assert sim.player.gold == gold and dict(getattr(sim.player, "inventory", {}) or {}) == stock
+
+
+def test_a_body_that_is_not_an_object_is_refused_not_a_crash(client):
+    c, _ = client
+    for url in ("/api/player/buy_order", "/api/player/contract", "/api/player/route", "/api/player/building"):
+        assert c.post(url, json=[1, 2]).status_code in (400, 422)
+
+
+def test_contract_price_is_cut_and_the_cut_is_shown(client):
+    c, sim = client
+    lo, hi = agent_actions._price_bounds("grain")
+    r = c.post("/api/player/contract", json={"good": "grain", "agent_id": sim.agents[0].id, "qty_per_turn": 2, "max_price": 1e9})
+    assert r.status_code == 200 and "recortado" in r.get_json()["message"]
+
+
+def test_building_budget_and_era_are_gated(client):
+    c, sim = client
+    gold = sim.player.gold
+    for bad in (-4000, float("nan"), "x"):
+        r = c.post("/api/player/building", json={"building_type": "farm:grain", "budget": bad})
+        assert r.status_code == 422 and r.get_json()["gate"] == "shape"
+    assert sim.player.gold == gold
+    from resources import COMMODITY_CHAINS, producer_era
+    late = [(k, ch.finished) for k, ch in COMMODITY_CHAINS.items()
+            if getattr(ch, "finished", None) and sim.era is not None and producer_era(ch.finished) > sim.era]
+    if not late:
+        pytest.skip("every finished good is made in this era")
+    r = c.post("/api/player/building", json={"building_type": "finisher:" + late[0][0], "budget": 10})
+    assert r.status_code == 422 and r.get_json()["gate"] == "legality"
 
 
 def test_buy_order_needs_cash_for_one_unit(client):
