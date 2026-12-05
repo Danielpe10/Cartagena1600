@@ -10,6 +10,12 @@ import config
 from resources import RECIPES
 
 
+@pytest.fixture(autouse=True)
+def no_decisions_log(monkeypatch):
+    """Orders applied here would be appended to logs/decisions.jsonl, the file a live run records (QA 2026-12-04, F4)."""
+    monkeypatch.setattr(agent_actions, "DECISIONS_FILE", os.devnull)
+
+
 @pytest.fixture
 def sim():
     from engine import SimEngine
@@ -66,3 +72,44 @@ def test_bodega_stock_comes_back_when_the_house_runs_low_and_never_churns(sim):
     assert left == pytest.approx(60.0 - house.inventory[raw])
     sim._process_bodega_deposits([house])                          # at the threshold: nothing goes back in
     assert bod.get_stored(house.id, raw) == pytest.approx(left)
+
+
+def test_a_workshop_short_of_hands_says_so_and_the_brain_notes_it(sim):
+    import cerebro_cartagena as cerebro
+    house = next((a for a in sim.agents if getattr(a, "workshops", None) and not a.bankrupt), None)
+    if house is None:
+        pytest.skip("no workshop in this roster")
+    ws = house.workshops[0]
+    rec = RECIPES[ws.chain.finished]
+    crew, per = rec["workers"], rec["inputs"][ws.chain.intermediate]
+    if crew < 2:
+        pytest.skip("this workshop's batch takes one hand")
+    ws.inventory[ws.chain.intermediate] = per * 3
+    ws.workers = crew - 1
+    msg = ws.produce()
+    assert "needs {} workers for a batch".format(crew) in msg and "insufficient" not in msg
+    assert cerebro.shortage_note([msg]) == "too few hands for a batch"
+    assert cerebro.shortage_note(["Mill idle — insufficient clay."]) == "no clay"
+    assert cerebro.shortage_note(["Mill: produced 4 cal."]) == ""
+
+
+def test_a_hire_brings_a_whole_crew_where_fewer_would_make_nothing(sim):
+    house = _mill_house(sim)
+    m = house.mills[0]
+    crew = agent_actions._crew(m)
+    m.workers = 0
+    m.player_worker_target = None
+    m.inventory[m.chain.raw] = 500.0                              # input enough: the means gate has no say
+    ok, msg = agent_actions.apply(sim, house.name, "HIRE 1 mill", sim.turn)
+    assert ok and m.player_worker_target == crew, msg
+
+
+def test_two_buildings_of_one_good_share_one_threshold():
+    from types import SimpleNamespace as NS
+    from engine import SimEngine
+    farm = lambda: NS(chain=NS(raw="clay"), land=10, _yield_per_field=2.0)
+    house = NS(farms=[farm(), farm()], mills=[])
+    t = SimEngine._bodega_thresholds(house, 3)
+    assert t == {"clay": 2 * 10 * 2.0 * 3}                          # summed, not one building's figure each
+    tiny = NS(farms=[NS(chain=NS(raw="clay"), land=0, _yield_per_field=1.0)], mills=[])
+    assert SimEngine._bodega_thresholds(tiny, 3) == {"clay": config.BODEGA_KEEP_FLOOR_RAW}

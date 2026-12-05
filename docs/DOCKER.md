@@ -1,5 +1,7 @@
 # Running the game server in Docker
 
+`<Projects>` below is the folder that holds this repository's clone and worktrees on the machine.
+
 *Written 2026-12-04. Files: `Dockerfile`, `compose.yaml`, `.dockerignore` in the repository root.*
 
 `docker compose up` gives the same server as `python play_server.py --spectate --start 1586`. The game runs in a
@@ -24,7 +26,7 @@ The run records land in the worktree as usual, in `logs\runs\`.
 From the worktree (PowerShell):
 
 ```
-cd C:\Users\DanielChaves\Projects\_wt_Cartagena_p1586fix
+cd <Projects>\_wt_Cartagena_play1586      # or any worktree of this repository
 docker compose up --build      # the first time, or after requirements.txt changes
 docker compose up              # every other time
 ```
@@ -57,7 +59,7 @@ the run up to the last turn).
 $env:CARTAGENA_TREE = "..\_wt_Cartagena_x"; docker compose up
 ```
 
-To go back: `Remove-Item Env:CARTAGENA_TREE`. The worktree must be under `C:\Users\DanielChaves\Projects\`. Only
+To go back: `Remove-Item Env:CARTAGENA_TREE`. The worktree must be under `<Projects>\`. Only
 one game container runs at a time: `docker compose down` the current one first.
 
 ## Another port
@@ -88,7 +90,7 @@ is passed to the container. A `.env` file in the worktree is read as before (API
 - The GPU is an RTX 5060 with 8 GB. In Docker on Windows the GPU reaches a container only through WSL GPU
   passthrough, and a Blackwell card needs a CUDA 12.8+ image. That is a second llama.cpp build to keep working, and
   the 8 GB would have to be shared with the native one.
-- llama.cpp already works natively, on 127.0.0.1:8090, from `C:\Users\DanielChaves\Projects\fcc-runtime`. The game
+- llama.cpp already works natively, on 127.0.0.1:8090, from `<Projects>\fcc-runtime`. The game
   server is the part that had the stale-port and venv problems; the model did not.
 
 ## Checking the brain can reach the model

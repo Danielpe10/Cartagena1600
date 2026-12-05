@@ -1319,6 +1319,19 @@ def offline_thought(sp: dict, city: dict, rng: random.Random, recent: List[str])
     return {"plan": plan, "avoid": avoid, "action": offline_action(sp), "mood": mood, "voice": rng.choice(fresh)}
 
 
+def shortage_note(lines: List[str]) -> str:
+    """What a house's memory notes from its idle buildings' lines this turn: "no <input>" when the input ran out,
+    "too few hands for a batch" when the input is there and the hands are not (buildings/mill.py, workshop.py)."""
+    note = ""
+    for line in lines or []:
+        hit = re.search(r"insufficient ([a-z_]+)", str(line))
+        if hit:
+            note = "no " + hit.group(1)
+        elif re.search(r"needs \d+ workers for a batch", str(line)):
+            note = "too few hands for a batch"
+    return note
+
+
 def offline_action(sp: dict) -> str:
     """The order that goes with the offline writer's plan."""
     out = sp["_outputs"][0] if sp.get("_outputs") else None
@@ -1861,13 +1874,7 @@ class Cerebro:
                                 rival = ask
             sold = float((me.get("sold_last_turn") or {}).get(good, 0.0) or 0.0) if good else 0.0
             m = self.mem.setdefault(name, HouseMemory(name))
-            note = ""
-            for line in (tl.get("agent_actions") or {}).get(name, []):
-                hit = re.search(r"insufficient ([a-z_]+)", str(line))
-                if hit:
-                    note = "no " + hit.group(1)
-                elif re.search(r"needs \d+ workers for a batch", str(line)):
-                    note = "too few hands for a batch"
+            note = shortage_note((tl.get("agent_actions") or {}).get(name, []))
             stock = float((me.get("inventory") or {}).get(good, 0.0) or 0.0) if good else 0.0
             m.observe(city["turn"], good, price, made, sold, sp["_rev"], sp["_workers"], sp["_gold"], w, rank, rival, note, stock, rivals)
             m.close_last_order()

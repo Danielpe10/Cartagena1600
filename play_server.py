@@ -5259,6 +5259,22 @@ def scenario_for(start: str, scenario: Optional[str] = None) -> str:
     return "cartagena_1600" if str(start) == "1586" else "default"
 
 
+def finish_on_exit() -> None:
+    """At exit (Ctrl+C, docker compose down): finish the run's record.  It waits for a turn under way, so the world it
+    writes is a whole turn and not one half run, and for an ending already being written (--turns reached) to end; and
+    it ignores further Ctrl+C and stop signals while it writes (QA 2026-12-04, D1-D3)."""
+    import signal
+    for sig in (signal.SIGINT, signal.SIGTERM):
+        try:
+            signal.signal(sig, signal.SIG_IGN)
+        except (ValueError, OSError):            # not the main thread (tests), or not a signal this system has
+            pass
+    if _recorder is None:
+        return
+    with _spectate._step_lock:
+        _recorder.finish("server stopped")
+
+
 def port_in_use(port: int) -> bool:
     """Something already answers on 127.0.0.1:port (on Windows a second server can hold the same port, and the older
     one answers: 2026-12-04, a forgotten server showed the 1600 city to a 1586 run)."""
@@ -5784,11 +5800,16 @@ if __name__ == '__main__':
     _spectate.on_turn = _recorder.turn
     _spectate.on_end = _recorder.finish
     _spectate.max_turns = args.turns
-    atexit.register(_recorder.finish, "server stopped")
+    atexit.register(finish_on_exit)
     # SIGTERM (docker compose down / docker stop, Ctrl+C on `docker compose up`) ends Python without running atexit, so
-    # the record above would never be finished (seen 2026-12-04: exit 143, no "Partida guardada"). Exit normally instead.
+    # the record above would never be finished (seen 2026-12-04: exit 143, no "Partida guardada"). Exit normally instead;
+    # a second SIGTERM while the record is written is ignored (QA 2026-12-04, D3).
     import signal
-    signal.signal(signal.SIGTERM, lambda signum, frame: sys.exit(0))
+
+    def _on_sigterm(signum, frame):
+        signal.signal(signal.SIGTERM, signal.SIG_IGN)
+        sys.exit(0)
+    signal.signal(signal.SIGTERM, _on_sigterm)
     print(f"  Cerebro: {_brain.status().get('provider')}  |  Turnos: hasta {args.turns}  |  Parar: Ctrl+C (guarda todo)")
     # 127.0.0.1, not localhost: on Windows "localhost" tries IPv6 first and waits about 2 s on every request
     # before it falls back to the IPv4 address the server listens on (measured 2026-12-04).

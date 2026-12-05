@@ -189,8 +189,8 @@ def test_the_branch_and_commit_are_read_without_git(out, monkeypatch):
     """In the Docker image there is no git, and the worktree's .git names a Windows path: the recorder reads the
     repository's files from the read-only mount instead (compose.yaml, /repo.git)."""
     real = run_record._git("rev-parse", "--short", "HEAD")
-    if not real:
-        pytest.skip("not a git checkout")
+    if not real or not os.path.exists(os.path.join(ROOT, ".git")):
+        pytest.skip("not a git checkout's top level (an exported copy, QA 2026-12-04 D6)")
     assert run_record._head_from_files(ROOT) == (run_record._git("branch", "--show-current"), real)
     gitdir = run_record._git("rev-parse", "--git-dir")
     common = os.path.abspath(os.path.join(ROOT, run_record._git("rev-parse", "--git-common-dir")))
@@ -201,3 +201,45 @@ def test_the_branch_and_commit_are_read_without_git(out, monkeypatch):
         f.write("gitdir: C:/somewhere/else/.git/" + (tail if tail != "." else ""))
     monkeypatch.setenv("CARTAGENA_GITDIR_MOUNT", common)
     assert run_record._head_from_files(fake)[1] == real
+
+
+
+def test_the_stop_waits_for_a_turn_under_way_before_it_writes_the_record(monkeypatch):
+    """QA 2026-12-04, D1: a stop that landed during a turn wrote a world half way through it."""
+    pytest.importorskip("flask")
+    import threading, time
+    import play_server as ps
+    import spectate
+    done = []
+    monkeypatch.setattr(ps, "_recorder", type("R", (), {"finish": lambda self, reason: done.append(reason)})())
+    spectate._step_lock.acquire()                                  # a turn under way
+    try:
+        t = threading.Thread(target=ps.finish_on_exit)
+        t.start()
+        time.sleep(0.3)
+        assert not done                                            # waits for the turn
+    finally:
+        spectate._step_lock.release()
+    t.join(5)
+    assert done == ["server stopped"]
+
+
+def test_finish_run_writes_only_what_is_missing_and_refuses_a_finished_run(out):
+    sys.path.insert(0, os.path.join(ROOT, "tools"))
+    import finish_run
+    sim = _sim()
+    rec = run_record.RunRecorder(sim, {"start": "1600"}, thoughts=lambda: [{"id": 1}], root=out)
+    rec.turn(sim.run_turn())
+    folder = rec.finish("server stopped")
+    with pytest.raises(SystemExit):
+        finish_run.finish(folder)                                  # finished: refused, nothing rewritten
+    meta = json.load(open(os.path.join(folder, "run.json"), encoding="utf-8"))
+    del meta["reason"], meta["files"], meta["ended"]               # as if the ending had been cut off ...
+    json.dump(meta, open(os.path.join(folder, "run.json"), "w", encoding="utf-8"))
+    os.remove(os.path.join(folder, "run.txt"))                     # ... before run.txt
+    before = os.path.getmtime(os.path.join(folder, "thoughts.json"))
+    finish_run.finish(folder)
+    meta = json.load(open(os.path.join(folder, "run.json"), encoding="utf-8"))
+    assert meta["reason"].startswith("server stopped") and os.path.exists(os.path.join(folder, "run.txt"))
+    assert os.path.getmtime(os.path.join(folder, "thoughts.json")) == before   # kept as it was
+    assert "not recoverable" not in meta["errors"][-1]               # thoughts and slices were there

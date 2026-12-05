@@ -1257,6 +1257,8 @@ BODEGA_DECAY_DISCOUNT:    float = 0.40
 # Deposit trigger: agents dump excess inventory to a bodega when they hold
 # more than this many turns of per-turn-yield above the free tier threshold.
 BODEGA_DEPOSIT_EXCESS_TURNS: int = 3   # deposit if inventory > 3 × weekly yield
+BODEGA_KEEP_FLOOR_RAW: float = 4.0            # a house keeps at least this much of a crop before depositing
+BODEGA_KEEP_FLOOR_INTERMEDIATE: float = 6.0   # ... and of a milled good
 
 # ---------------------------------------------------------------------------
 # POPULATION STRATA
