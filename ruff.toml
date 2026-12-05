@@ -1,0 +1,8 @@
+# Lint gate (CI). Only rules that catch real defects: syntax errors, undefined names,
+# comparisons that are always true or false. Style rules are not checked, so the
+# existing code passes without churn; widen the list once the code is split into packages.
+target-version = "py312"
+extend-exclude = ["_crew_scratch", "art_raw", "qa_out"]
+
+[lint]
+select = ["E9", "F63", "F7", "F82"]
