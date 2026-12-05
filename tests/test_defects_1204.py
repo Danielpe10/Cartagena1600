@@ -113,3 +113,24 @@ def test_two_buildings_of_one_good_share_one_threshold():
     assert t == {"clay": 2 * 10 * 2.0 * 3}                          # summed, not one building's figure each
     tiny = NS(farms=[NS(chain=NS(raw="clay"), land=0, _yield_per_field=1.0)], mills=[])
     assert SimEngine._bodega_thresholds(tiny, 3) == {"clay": config.BODEGA_KEEP_FLOOR_RAW}
+
+
+def test_a_cut_comes_from_a_building_that_keeps_its_crew(sim, monkeypatch):
+    """Daniel, 2026-12-04 (MAP_1586 D19): rather than close a one-crew mill, take the cut from another building."""
+    house = next((a for a in sim.agents if getattr(a, "mills", None) and getattr(a, "farms", None) and not a.bankrupt), None)
+    if house is None:
+        pytest.skip("no house with a farm and a mill in this roster")
+    m, f = house.mills[0], house.farms[0]
+    monkeypatch.setattr(agent_actions, "_crew", lambda b: 3 if b is m else 1)   # a mill whose batch takes three
+    m.workers, f.workers = 7, 2                               # the mill has most hands and keeps a crew after a cut
+    m.player_worker_target = f.player_worker_target = None
+    ok, msg = agent_actions.apply(sim, house.name, "FIRE 1", sim.turn)
+    assert ok and m.player_worker_target == 6, msg
+    m.player_worker_target = f.player_worker_target = None
+    m.workers = 3                                             # still most hands, but a cut would close it ...
+    ok, msg = agent_actions.apply(sim, house.name, "FIRE 1", sim.turn + 1)
+    assert ok and f.player_worker_target == 1 and m.player_worker_target is None, msg   # ... so the farm takes it
+    m.player_worker_target = f.player_worker_target = None
+    f.workers = 1                                             # no building can keep its crew: the largest goes to none
+    ok, msg = agent_actions.apply(sim, house.name, "FIRE 1", sim.turn + 2)
+    assert ok and m.player_worker_target == 0, msg
