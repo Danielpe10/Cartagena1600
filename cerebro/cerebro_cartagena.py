@@ -41,6 +41,7 @@ Try it without the server:
 from __future__ import annotations
 
 import json
+import logging
 import os
 import random
 import re
@@ -54,6 +55,11 @@ from typing import Any, Dict, List, Optional, Tuple
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from house_memory import HouseMemory, OfficeMemory
+
+# Errors the brain survives (a failed call, a refused schema, a dead thread) are logged here as well as counted
+# in stats. The first few of a run are warnings; the rest go to debug, so a provider limit does not flood the console.
+log = logging.getLogger("cerebro")
+LOG_WARNINGS_PER_RUN = 5
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 JOURNAL_FILE = os.path.join(ROOT, "logs", "cerebro_journal.txt")
@@ -1467,6 +1473,11 @@ class Cerebro:
                       "budget_usd": self.budget_usd, "budget_stopped": False,
                       "reflections": 0, "plans_new": 0, "plans_kept": 0,
                       "cast_turns_rested": 0, "cast_turns_missed": 0}
+        # One row per model call, for the run report (run_report): who, why, how long, what it cost.
+        self.call_log: deque = deque(maxlen=20000)
+        # Per house, over the whole run: decisions the model answered, and how many of them were HOLD.
+        self.decided: Dict[str, Dict[str, int]] = {}
+        self._warned_errors = 0
         # Host hook: on_action(name, action_text, turn) -> (applied, message).
         # Left as None the brain only comments.
         self.on_action = None
@@ -1527,6 +1538,7 @@ class Cerebro:
             except Exception as e:  # never let the thread die
                 self.stats["errors"] += 1
                 self.stats["last_error"] = "process: {}".format(e)
+                log.exception("brain turn failed; the brain keeps running")
 
     def _select_speakers(self, tl: dict, city: dict) -> List[dict]:
         turn = city["turn"]
@@ -1628,21 +1640,26 @@ class Cerebro:
                 self._next_id += 1
                 self.thoughts.append(t)
 
-    def _ask(self, prompt: str, names: List[str], schema: Optional[dict] = None) -> Tuple[str, Dict[str, dict], str]:
+    def _ask(self, prompt: str, names: List[str], schema: Optional[dict] = None,
+             kind: str = "decide") -> Tuple[str, Dict[str, dict], str]:
         """One model call. Returns (raw answer, parsed by speaker, source)."""
         raw, parsed, source = "", {}, "offline"
         if self.provider in PROVIDER_CALLS:
             t0 = time.time()
+            prov = self.provider        # the call that reaches the budget is still this provider's answer
             try:
                 LAST_USAGE.clear()
                 fn = PROVIDER_CALLS[self.provider]
-                try:
-                    raw = fn(prompt, self.model, schema) if schema is not None else fn(prompt, self.model)
-                except TypeError:
-                    raw = fn(prompt, self.model)            # a provider that takes no schema
+                # A provider that takes no schema (gemini, anthropic) is called without one: asked once,
+                # so the ledger has one row per call that reached the provider.
+                if schema is not None and _takes_schema(fn):
+                    raw = fn(prompt, self.model, schema)
+                else:
+                    raw = fn(prompt, self.model)
                 self.stats["calls"] += 1
-                self._account(prompt, raw)
+                acct = self._account(prompt, raw)
                 self.stats["last_latency_s"] = round(time.time() - t0, 2)
+                self._record(kind, names, t0, acct)
                 typed = parse_json_decision(raw) if schema is not None and len(names) == 1 else None
                 if typed is not None:
                     parsed = {names[0]: typed}
@@ -1651,11 +1668,89 @@ class Cerebro:
                     parsed = parse_output(raw, names)
                     if schema is not None:
                         self.stats["answers_text_fallback"] = self.stats.get("answers_text_fallback", 0) + 1
-                source = self.provider
+                source = prov
             except Exception as e:
                 self.stats["errors"] += 1
                 self.stats["last_error"] = str(e)[:300]
+                self._record(kind, names, t0, None, e)
+                self._log_error(kind, e)
         return raw, parsed, source
+
+    def _record(self, kind: str, names: List[str], t0: float, acct: Optional[dict],
+                error: Optional[BaseException] = None) -> None:
+        """One row of the call ledger. A call that failed costs nothing and carries its error."""
+        a = acct or {}
+        self.call_log.append({"turn": self.stats.get("turns_seen", 0), "kind": kind, "names": list(names),
+                              "latency_s": round(time.time() - t0, 3), "ok": error is None,
+                              "error": "" if error is None else "{}: {}".format(type(error).__name__, str(error)[:160]),
+                              "tokens_in": a.get("in", 0), "tokens_cached": a.get("cached", 0),
+                              "tokens_out": a.get("out", 0), "cost_usd": a.get("cost_usd", 0.0),
+                              "model": a.get("model") or self.model or self.provider})
+
+    def _log_error(self, where: str, e: BaseException) -> None:
+        self._warned_errors += 1
+        level = logging.WARNING if self._warned_errors <= LOG_WARNINGS_PER_RUN else logging.DEBUG
+        log.log(level, "model call failed (%s, %s): %s", where, self.provider, str(e)[:300])
+        if self._warned_errors == LOG_WARNINGS_PER_RUN:
+            log.warning("further model errors this run go to debug; the count is in status()['errors']")
+
+    def run_report(self, turns: Optional[int] = None) -> dict:
+        """What the run's model calls cost and how they went (TOKEN_ECONOMY.md, T7).
+
+        calls        every call that reached the provider, failed ones included (status()["calls"] counts
+                     the calls that returned, whatever they returned)
+        decisions    a house's turn the model answered (a repair belongs to the decision it repairs)
+        cost         a call for several houses is split evenly among the houses it was sent for
+        HOLD share   of a house's model decisions, over the whole run
+        per 100 turns  the cost over the turns the model was live: up to the budget stop, if there was one
+        """
+        rows = list(self.call_log)
+        ok = [r for r in rows if r["ok"]]
+        lat = sorted(r["latency_s"] for r in ok)
+        pct = lambda q: lat[min(len(lat) - 1, int(round(q * (len(lat) - 1))))] if lat else None
+        t_in = sum(r["tokens_in"] for r in ok)
+        cached = sum(r["tokens_cached"] for r in ok)
+        cost = sum(r["cost_usd"] for r in ok)
+        by_kind: Dict[str, dict] = {}
+        agents: Dict[str, dict] = {}
+        for r in rows:
+            k = by_kind.setdefault(r["kind"], {"calls": 0, "errors": 0, "cost_usd": 0.0})
+            k["calls"] += 1
+            k["errors"] += 0 if r["ok"] else 1
+            k["cost_usd"] += r["cost_usd"]
+            share = r["cost_usd"] / max(1, len(r["names"]))
+            for n in r["names"]:
+                a = agents.setdefault(n, {"calls": 0, "errors": 0, "cost_usd": 0.0})
+                a["calls"] += 1
+                a["errors"] += 0 if r["ok"] else 1
+                a["cost_usd"] += share
+        for n, d in self.decided.items():
+            a = agents.setdefault(n, {"calls": 0, "errors": 0, "cost_usd": 0.0})
+            a.update(d)
+        for k in by_kind.values():
+            k["cost_usd"] = round(k["cost_usd"], 5)
+        for a in agents.values():
+            a.setdefault("decisions", 0)
+            a.setdefault("holds", 0)
+            a["hold_share"] = round(a["holds"] / a["decisions"], 3) if a["decisions"] else None
+            a["cost_per_decision_usd"] = round(a["cost_usd"] / a["decisions"], 6) if a["decisions"] else None
+            a["cost_usd"] = round(a["cost_usd"], 5)
+        decisions = sum(a["decisions"] for a in agents.values())
+        turns = turns if turns is not None else self.stats.get("turns_seen", 0)
+        live = self.stats.get("budget_stopped_turn") if self.stats.get("budget_stopped") else turns
+        live = min(turns, live) if turns and live else (live or turns)
+        return {"provider": self.provider, "model": self.stats.get("model_used") or self.model,
+                "turns": turns, "turns_live": live, "calls": len(rows), "calls_answered": len(ok),
+                "errors": len(rows) - len(ok),
+                "error_share": round((len(rows) - len(ok)) / len(rows), 3) if rows else 0.0,
+                "latency_s": {"p50": pct(0.5), "p95": pct(0.95), "max": lat[-1] if lat else None},
+                "tokens_in": t_in, "tokens_cached": cached, "tokens_out": sum(r["tokens_out"] for r in ok),
+                "cached_share": round(cached / t_in, 3) if t_in else 0.0,
+                "cost_usd": round(cost, 5), "budget_usd": self.budget_usd, "budget_stopped": self.stats.get("budget_stopped", False),
+                "decisions": decisions,
+                "cost_per_decision_usd": round(cost / decisions, 6) if decisions else None,
+                "cost_per_100_turns_usd": round(cost * 100.0 / live, 4) if live else None,
+                "by_kind": by_kind, "agents": agents}
 
     def _typed_orders(self, sp: dict, got: dict, city: dict, prompt: Optional[str], schema: Optional[dict]) -> Tuple[dict, List[dict]]:
         """Preview, one repair if the gates would refuse something, then commit. Returns (answer used, results)."""
@@ -1690,7 +1785,7 @@ class Cerebro:
                                                                             else "would go through, with this warning") for r in bad)
                         + "\nAnswer again with the complete JSON object. Change what was refused; keep a warned order only "
                           "if you mean it.")
-                raw2, parsed2, _src = self._ask(prompt + note, [name], schema)
+                raw2, parsed2, _src = self._ask(prompt + note, [name], schema, kind="repair")
                 again = parsed2.get(name)
                 if again and isinstance(again.get("orders"), list):
                     got = again
@@ -1771,6 +1866,10 @@ class Cerebro:
         self.memory.setdefault(name, deque(maxlen=5)).append(got["voice"])
         said.append(got["voice"])
         self.last_spoke[name] = city["turn"]
+        if src != "offline":
+            d = self.decided.setdefault(name, {"decisions": 0, "holds": 0})
+            d["decisions"] += 1
+            d["holds"] += 1 if str(action or "").strip().upper().startswith("HOLD") else 0
         return {
             "turn": city["turn"], "name": name, "kind": sp["kind"],
             "archetype": sp["archetype"], "plan": got["plan"], "avoid": got["avoid"],
@@ -1943,15 +2042,19 @@ class Cerebro:
         prompt = m.reflection_prompt(turn, sp.get("persona", ""), self.lang)
         raw, source = "", "offline"
         if self.provider in PROVIDER_CALLS:
+            t0 = time.time()
             try:
                 LAST_USAGE.clear()
                 raw = PROVIDER_CALLS[self.provider](prompt, self.model)
                 self.stats["calls"] += 1
-                self._account(prompt, raw)
+                acct = self._account(prompt, raw)
+                self._record("reflect", [m.name], t0, acct)
                 source = self.provider
             except Exception as e:
                 self.stats["errors"] += 1
                 self.stats["last_error"] = "reflect: {}".format(str(e)[:200])
+                self._record("reflect", [m.name], t0, None, e)
+                self._log_error("reflect", e)
         if "CREED:" not in raw.upper() and "LESSON:" not in raw.upper():
             raw, source = m.offline_reflection(turn), "offline"
         got = m.apply_reflection(turn, raw)
@@ -1964,13 +2067,14 @@ class Cerebro:
         except OSError:
             pass
 
-    def _account(self, prompt: str, raw: str) -> None:
-        """Add this call to the session's spend; stop calling the model at the cap."""
+    def _account(self, prompt: str, raw: str) -> dict:
+        """Add this call to the session's spend; stop calling the model at the cap. Returns this call's share."""
         # Providers that do not report usage are estimated at 4 characters per token.
         t_in  = LAST_USAGE.get("in")  or len(prompt) // 4
         t_out = LAST_USAGE.get("out") or len(raw) // 4
         if LAST_USAGE.get("model"):
             self.stats["model_used"] = LAST_USAGE["model"]
+        before = self.stats["cost_usd"]
         self.stats["tokens_in"]  += t_in
         self.stats["tokens_out"] += t_out
         self.stats["tokens_reasoning"] = self.stats.get("tokens_reasoning", 0) + int(LAST_USAGE.get("reasoning", 0) or 0)
@@ -1982,7 +2086,11 @@ class Cerebro:
             self.stats["budget_stopped"] = True
             self.stats["budget_stopped_turn"] = self.stats.get("turns_seen", 0)
             self.stats["last_error"] = "budget of {} USD reached; offline writer from here".format(self.budget_usd)
+            log.warning("budget of %s USD reached at turn %s; offline writer from here",
+                        self.budget_usd, self.stats.get("turns_seen", 0))
             self.provider = "offline"
+        return {"in": t_in, "out": t_out, "cached": min(t_in, int(LAST_USAGE.get("cached", 0) or 0)),
+                "cost_usd": round(self.stats["cost_usd"] - before, 6), "model": LAST_USAGE.get("model")}
 
     def _journal(self, turn: int, new: List[dict], prompt: str, raw: str) -> None:
         try:
@@ -2044,6 +2152,47 @@ def _main() -> None:
             print("       PLAN  | {}".format(t["plan"][:100]))
             print("       ORDEN | {} -> {} {}".format(t["action"], "OK" if t["action_applied"] else "NO", t["action_result"]))
     print(json.dumps(brain.status(), ensure_ascii=False))
+    print(format_run_report(brain.run_report(turns=args.turns)))
+
+
+def _takes_schema(fn) -> bool:
+    """Whether a provider call accepts a third argument, the answer schema."""
+    import inspect
+    try:
+        params = list(inspect.signature(fn).parameters.values())
+    except (TypeError, ValueError):
+        return False
+    if any(p.kind == p.VAR_POSITIONAL for p in params):
+        return True
+    return len([p for p in params if p.kind in (p.POSITIONAL_ONLY, p.POSITIONAL_OR_KEYWORD)]) >= 3
+
+
+def format_run_report(r: dict) -> str:
+    """The run report as a short Markdown block: tables and numbers, no verdict (DECISIONS: tables, not prose)."""
+    usd = lambda v: "-" if v is None else "{:.4f}".format(v)
+    sec = lambda v: "-" if v is None else "{:.2f}".format(v)
+    lat = r.get("latency_s") or {}
+    L = ["## Model cost and calls", "",
+         "| Measure | Value |", "|---|---|",
+         "| Provider / model | {} / {} |".format(r.get("provider"), r.get("model") or "-"),
+         "| Turns (model live) | {} ({}) |".format(r.get("turns"), r.get("turns_live")),
+         "| Calls attempted / answered / failed | {} / {} / {} ({:.1%}) |".format(
+             r.get("calls"), r.get("calls_answered"), r.get("errors"), r.get("error_share") or 0.0),
+         "| Latency p50 / p95 / max, s | {} / {} / {} |".format(sec(lat.get("p50")), sec(lat.get("p95")), sec(lat.get("max"))),
+         "| Tokens in (cached share) / out | {:,} ({:.0%}) / {:,} |".format(r.get("tokens_in", 0), r.get("cached_share") or 0.0, r.get("tokens_out", 0)),
+         "| Cost, USD (budget) | {} ({}){} |".format(usd(r.get("cost_usd")), r.get("budget_usd"), " STOPPED AT BUDGET" if r.get("budget_stopped") else ""),
+         "| Decisions | {} |".format(r.get("decisions")),
+         "| Cost per decision, USD | {} |".format(usd(r.get("cost_per_decision_usd"))),
+         "| Cost per 100 live turns at this rate, USD | {} |".format(usd(r.get("cost_per_100_turns_usd"))),
+         "", "| Call kind | Calls | Failed | Cost, USD |", "|---|---|---|---|"]
+    for k, v in sorted((r.get("by_kind") or {}).items()):
+        L.append("| {} | {} | {} | {} |".format(k, v["calls"], v["errors"], usd(v["cost_usd"])))
+    L += ["", "| Agent | Decisions | Failed | Cost, USD | Per decision, USD | HOLD share |", "|---|---|---|---|---|---|"]
+    for n, a in sorted((r.get("agents") or {}).items(), key=lambda kv: -kv[1]["cost_usd"]):
+        L.append("| {} | {} | {} | {} | {} | {} |".format(
+            n, a["decisions"], a["errors"], usd(a["cost_usd"]), usd(a.get("cost_per_decision_usd")),
+            "-" if a.get("hold_share") is None else "{:.0%}".format(a["hold_share"])))
+    return "\n".join(L) + "\n"
 
 
 if __name__ == "__main__":

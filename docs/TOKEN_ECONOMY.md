@@ -1,6 +1,6 @@
 # Token economy — audit and workplan
 
-**Status:** audit 2026-12-02 (night); T1 built (not yet checked against a live call: the xAI limit was hit). · **Owner:** Workstream A · **Part of:** A5 (noise and cost) in `AGENTS_AND_WORLD.md`.
+**Status:** audit 2026-12-02 (night); T1 built (not yet checked against a live call: the xAI limit was hit). T7 partly built 2026-12-05 (branch `run-cost-report`): `Cerebro.run_report()` gives cost per decision, per agent with its HOLD share, and per 100 live turns, printed by `agent_trial` and summed on the score sheet. Not yet: HOLD share and per-agent cost on the score sheet, and a test that holds cost per decision under a ceiling (needs O14). · **Owner:** Workstream A · **Part of:** A5 (noise and cost) in `AGENTS_AND_WORLD.md`.
 
 **Aim.** Agentic capability for many characters, not three. The city has 39 houses, a Governor, a Cabildo, and soon a Holy Office, a palenque and families. That only works if a decision costs a fraction of a cent and most turns cost nothing.
 
