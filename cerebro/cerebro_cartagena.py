@@ -1475,6 +1475,8 @@ class Cerebro:
                       "cast_turns_rested": 0, "cast_turns_missed": 0}
         # One row per model call, for the run report (run_report): who, why, how long, what it cost.
         self.call_log: deque = deque(maxlen=20000)
+        # Per house, over the whole run: decisions the model answered, and how many of them were HOLD.
+        self.decided: Dict[str, Dict[str, int]] = {}
         self._warned_errors = 0
         # Host hook: on_action(name, action_text, turn) -> (applied, message).
         # Left as None the brain only comments.
@@ -1644,12 +1646,17 @@ class Cerebro:
         raw, parsed, source = "", {}, "offline"
         if self.provider in PROVIDER_CALLS:
             t0 = time.time()
+            prov = self.provider        # the call that reaches the budget is still this provider's answer
             try:
                 LAST_USAGE.clear()
                 fn = PROVIDER_CALLS[self.provider]
                 try:
                     raw = fn(prompt, self.model, schema) if schema is not None else fn(prompt, self.model)
-                except TypeError:
+                except TypeError as e:
+                    if schema is None:
+                        raise
+                    self._record(kind, names, t0, None, e)  # the attempt with the schema, refused
+                    t0 = time.time()
                     raw = fn(prompt, self.model)            # a provider that takes no schema
                 self.stats["calls"] += 1
                 acct = self._account(prompt, raw)
@@ -1663,7 +1670,7 @@ class Cerebro:
                     parsed = parse_output(raw, names)
                     if schema is not None:
                         self.stats["answers_text_fallback"] = self.stats.get("answers_text_fallback", 0) + 1
-                source = self.provider
+                source = prov
             except Exception as e:
                 self.stats["errors"] += 1
                 self.stats["last_error"] = str(e)[:300]
@@ -1692,9 +1699,11 @@ class Cerebro:
     def run_report(self, turns: Optional[int] = None) -> dict:
         """What the run's model calls cost and how they went (TOKEN_ECONOMY.md, T7).
 
-        Per call: count, failures, latency. Per decision: a decision is one house answered by one call,
-        so a call for four speakers is four decisions and its cost is split evenly among them. Per agent:
-        decisions, cost and how many of its orders were HOLD. Projected: the cost of 100 turns at this rate.
+        calls        every attempt, failed ones included (status()["calls"] counts answered calls only)
+        decisions    a house's turn the model answered (a repair belongs to the decision it repairs)
+        cost         a call for several houses is split evenly among the houses it was sent for
+        HOLD share   of a house's model decisions, over the whole run
+        per 100 turns  the cost over the turns the model was live: up to the budget stop, if there was one
         """
         rows = list(self.call_log)
         ok = [r for r in rows if r["ok"]]
@@ -1702,45 +1711,46 @@ class Cerebro:
         pct = lambda q: lat[min(len(lat) - 1, int(round(q * (len(lat) - 1))))] if lat else None
         t_in = sum(r["tokens_in"] for r in ok)
         cached = sum(r["tokens_cached"] for r in ok)
-        cost = round(sum(r["cost_usd"] for r in ok), 5)
+        cost = sum(r["cost_usd"] for r in ok)
         by_kind: Dict[str, dict] = {}
         agents: Dict[str, dict] = {}
         for r in rows:
             k = by_kind.setdefault(r["kind"], {"calls": 0, "errors": 0, "cost_usd": 0.0})
             k["calls"] += 1
             k["errors"] += 0 if r["ok"] else 1
-            k["cost_usd"] = round(k["cost_usd"] + r["cost_usd"], 5)
+            k["cost_usd"] += r["cost_usd"]
             share = r["cost_usd"] / max(1, len(r["names"]))
             for n in r["names"]:
-                a = agents.setdefault(n, {"calls": 0, "decisions": 0, "errors": 0, "cost_usd": 0.0, "holds": 0, "orders": 0})
+                a = agents.setdefault(n, {"calls": 0, "errors": 0, "cost_usd": 0.0})
                 a["calls"] += 1
                 a["errors"] += 0 if r["ok"] else 1
-                a["decisions"] += 1 if (r["ok"] and r["kind"] == "decide") else 0
-                a["cost_usd"] = round(a["cost_usd"] + share, 5)
-        with self._lock:
-            thoughts = [t for t in self.thoughts if t.get("source") not in (None, "offline")]
-        for t in thoughts:
-            a = agents.get(t.get("name"))
-            if a is None:
-                continue
-            a["orders"] += 1
-            if str(t.get("action") or "").strip().upper().startswith("HOLD"):
-                a["holds"] += 1
+                a["cost_usd"] += share
+        for n, d in self.decided.items():
+            a = agents.setdefault(n, {"calls": 0, "errors": 0, "cost_usd": 0.0})
+            a.update(d)
+        for k in by_kind.values():
+            k["cost_usd"] = round(k["cost_usd"], 5)
         for a in agents.values():
-            a["hold_share"] = round(a["holds"] / a["orders"], 3) if a["orders"] else None
+            a.setdefault("decisions", 0)
+            a.setdefault("holds", 0)
+            a["hold_share"] = round(a["holds"] / a["decisions"], 3) if a["decisions"] else None
             a["cost_per_decision_usd"] = round(a["cost_usd"] / a["decisions"], 6) if a["decisions"] else None
+            a["cost_usd"] = round(a["cost_usd"], 5)
         decisions = sum(a["decisions"] for a in agents.values())
         turns = turns if turns is not None else self.stats.get("turns_seen", 0)
+        live = self.stats.get("budget_stopped_turn") if self.stats.get("budget_stopped") else turns
+        live = min(turns, live) if turns and live else (live or turns)
         return {"provider": self.provider, "model": self.stats.get("model_used") or self.model,
-                "turns": turns, "calls": len(rows), "errors": len(rows) - len(ok),
+                "turns": turns, "turns_live": live, "calls": len(rows), "calls_answered": len(ok),
+                "errors": len(rows) - len(ok),
                 "error_share": round((len(rows) - len(ok)) / len(rows), 3) if rows else 0.0,
                 "latency_s": {"p50": pct(0.5), "p95": pct(0.95), "max": lat[-1] if lat else None},
                 "tokens_in": t_in, "tokens_cached": cached, "tokens_out": sum(r["tokens_out"] for r in ok),
                 "cached_share": round(cached / t_in, 3) if t_in else 0.0,
-                "cost_usd": cost, "budget_usd": self.budget_usd, "budget_stopped": self.stats.get("budget_stopped", False),
+                "cost_usd": round(cost, 5), "budget_usd": self.budget_usd, "budget_stopped": self.stats.get("budget_stopped", False),
                 "decisions": decisions,
                 "cost_per_decision_usd": round(cost / decisions, 6) if decisions else None,
-                "cost_per_100_turns_usd": round(cost * 100.0 / turns, 4) if turns else None,
+                "cost_per_100_turns_usd": round(cost * 100.0 / live, 4) if live else None,
                 "by_kind": by_kind, "agents": agents}
 
     def _typed_orders(self, sp: dict, got: dict, city: dict, prompt: Optional[str], schema: Optional[dict]) -> Tuple[dict, List[dict]]:
@@ -1857,6 +1867,10 @@ class Cerebro:
         self.memory.setdefault(name, deque(maxlen=5)).append(got["voice"])
         said.append(got["voice"])
         self.last_spoke[name] = city["turn"]
+        if src != "offline":
+            d = self.decided.setdefault(name, {"decisions": 0, "holds": 0})
+            d["decisions"] += 1
+            d["holds"] += 1 if str(action or "").strip().upper().startswith("HOLD") else 0
         return {
             "turn": city["turn"], "name": name, "kind": sp["kind"],
             "archetype": sp["archetype"], "plan": got["plan"], "avoid": got["avoid"],
@@ -2150,14 +2164,15 @@ def format_run_report(r: dict) -> str:
     L = ["## Model cost and calls", "",
          "| Measure | Value |", "|---|---|",
          "| Provider / model | {} / {} |".format(r.get("provider"), r.get("model") or "-"),
-         "| Turns | {} |".format(r.get("turns")),
-         "| Calls (failed) | {} ({}, {:.1%}) |".format(r.get("calls"), r.get("errors"), r.get("error_share") or 0.0),
+         "| Turns (model live) | {} ({}) |".format(r.get("turns"), r.get("turns_live")),
+         "| Calls attempted / answered / failed | {} / {} / {} ({:.1%}) |".format(
+             r.get("calls"), r.get("calls_answered"), r.get("errors"), r.get("error_share") or 0.0),
          "| Latency p50 / p95 / max, s | {} / {} / {} |".format(sec(lat.get("p50")), sec(lat.get("p95")), sec(lat.get("max"))),
          "| Tokens in (cached share) / out | {:,} ({:.0%}) / {:,} |".format(r.get("tokens_in", 0), r.get("cached_share") or 0.0, r.get("tokens_out", 0)),
          "| Cost, USD (budget) | {} ({}){} |".format(usd(r.get("cost_usd")), r.get("budget_usd"), " STOPPED AT BUDGET" if r.get("budget_stopped") else ""),
          "| Decisions | {} |".format(r.get("decisions")),
          "| Cost per decision, USD | {} |".format(usd(r.get("cost_per_decision_usd"))),
-         "| Cost per 100 turns at this rate, USD | {} |".format(usd(r.get("cost_per_100_turns_usd"))),
+         "| Cost per 100 live turns at this rate, USD | {} |".format(usd(r.get("cost_per_100_turns_usd"))),
          "", "| Call kind | Calls | Failed | Cost, USD |", "|---|---|---|---|"]
     for k, v in sorted((r.get("by_kind") or {}).items()):
         L.append("| {} | {} | {} | {} |".format(k, v["calls"], v["errors"], usd(v["cost_usd"])))
