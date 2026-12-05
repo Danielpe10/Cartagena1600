@@ -178,15 +178,10 @@ class RunRecorder:
             return self._write_all(reason, final=False)
 
     def _write_all(self, reason: str, final: bool) -> str:
+        """Quickest and most needed first, slowest last: a window closed during the ending (2026-12-04, turn 190:
+        cut off in run.txt) still leaves the reason, the summary, the world, the thoughts and the slices."""
         sim = self.sim
-        self._try("world_final.sav", lambda p: sim.save(p))
-        self._try("run.txt", lambda p: sim.export_txt(p))
-        self._try("report.html", lambda p: sim.export_html(p))
-        if self.thoughts:
-            self._try("thoughts.json", self._thoughts)
-        for name, (src, offset, head) in self._slices.items():
-            self._try(name, lambda p, s=src, o=offset, h=head: self._slice(p, s, o, h))
-        self._try("summary.md", self._summary)
+        print("  Guardando la partida ... no cierres la ventana hasta 'Partida guardada'.")
         self.meta.update({"turns": len(getattr(sim, "log", None) or []), "last_turn": int(getattr(sim, "turn", 0) or 0)})
         if final:
             self.meta.update({"ended": datetime.datetime.now().isoformat(timespec="seconds"), "reason": reason})
@@ -195,6 +190,16 @@ class RunRecorder:
                 self.meta["brain"] = self.brain_status()
             except Exception:
                 pass
+        self._write_meta()
+        self._try("summary.md", self._summary)
+        self._try("world_final.sav", lambda p: sim.save(p))
+        if self.thoughts:
+            self._try("thoughts.json", self._thoughts)
+        for name, (src, offset, head) in self._slices.items():
+            self._try(name, lambda p, s=src, o=offset, h=head: self._slice(p, s, o, h))
+        self._write_meta()
+        self._try("run.txt", lambda p: sim.export_txt(p))          # the slow two: minutes on a long run
+        self._try("report.html", lambda p: sim.export_html(p))
         self.meta["files"] = sorted(os.listdir(self.folder))
         self._write_meta()
         print("  Partida guardada ({}): {}".format(reason if final else "punto de control, la partida sigue", self.folder))

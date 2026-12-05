@@ -168,3 +168,18 @@ def test_the_1586_start_plays_the_cartagena_1600_roster():
     assert ps.scenario_for("1586") == "cartagena_1600" and ps.scenario_for("1600") == "default"   # Daniel, 2026-12-04
     assert ps.scenario_for("1586", "default") == "default"                                         # --scenario wins
     assert "cartagena_1600" in config.SCENARIO_CONFIGS
+
+
+def test_an_ending_cut_off_in_the_slow_exports_still_leaves_the_record(out, monkeypatch):
+    sim = _sim()
+    rec = run_record.RunRecorder(sim, {"start": "1586"}, thoughts=lambda: [{"id": 1}], root=out)
+    rec.turn(sim.run_turn())
+    def killed(self, path):
+        raise SystemExit("window closed")                          # not an Exception: nothing after it runs
+    monkeypatch.setattr(type(sim), "export_txt", killed)
+    with pytest.raises(SystemExit):
+        rec.finish("server stopped")
+    files = set(os.listdir(rec.folder))
+    assert {"run.json", "summary.md", "world_final.sav", "thoughts.json"} <= files and "run.txt" not in files
+    meta = json.load(open(os.path.join(rec.folder, "run.json"), encoding="utf-8"))
+    assert meta["reason"] == "server stopped" and meta["last_turn"] == 1
