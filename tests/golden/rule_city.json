@@ -4,25 +4,25 @@
   "turns": 40,
   "figures": {
     "1700": {
-      "money_stock": 80906.45,
-      "houses_gold": 76185.21,
-      "treasury": 1512.36,
-      "household_gold": 2830.89,
+      "money_stock": 80609.89,
+      "houses_gold": 75335.75,
+      "treasury": 1466.83,
+      "household_gold": 3422.89,
       "failed_houses": 0,
-      "workers": 334,
-      "happiness": 0.634,
-      "mean_price": 27.4207,
-      "largest_unexplained_money_move": 0.01
+      "workers": 347,
+      "happiness": 0.707,
+      "mean_price": 26.8391,
+      "largest_unexplained_money_move": 0.1
     },
     "42": {
-      "money_stock": 79885.42,
-      "houses_gold": 75774.68,
-      "treasury": 1305.56,
-      "household_gold": 2427.89,
+      "money_stock": 79569.22,
+      "houses_gold": 75380.54,
+      "treasury": 1371.44,
+      "household_gold": 2443.78,
       "failed_houses": 0,
       "workers": 315,
-      "happiness": 0.652,
-      "mean_price": 26.7047,
+      "happiness": 0.654,
+      "mean_price": 26.6735,
       "largest_unexplained_money_move": 0.1
     }
   },
@@ -39,6 +39,7 @@
     "Depot rotating start (Daniel): step 0b calls the holders of depot goods from a start that rotates with the turn, so the one budget no longer goes first to the Aserradero every turn; the quarry, lime kiln and tile works sell to the depot in their turn",
     "Sawmill failure fix: houses buy the countryside's units of the construction goods from the reserve again (paying CAMPO; the depot's units stay the Governor's), and mills and workshops hire nobody with a glut of unsold output or no inputs in hand and shed idle hands when both (Building.staffing_cap)",
     "Market ties (PR #12 note 1): equal bids take turns at being first (rotate_ties) and, for building materials, share a short offer pro rata, so the house posted last no longer loses every tie; and people.tick no longer ages and tries an heir in the year he takes the house",
-    "No figure moves (QA note fixes 9f8a656..eaf254c: tie rotation within groups, the wall's bar after a failed contract, the player's working balance, the 1586 stone odds (start off here), run_turn moves, briefing caps: none changes this run). Note on the 'Sawmill failure fix' entry (731a1f4), per QA 2026-12-04 finding 3: its hiring cap (Building.staffing_cap) moved every processing chain, not only the sawmill. Over 8 runs of 100 turns (both scenarios, seeds 1700 and 42, start off and on), output with the cap against without: gold mill 0.76 (down 25% or more in 6 of 8), indigo mill and workshop 0.74 / 0.71, gold workshop 0.71, quina workshop 0.77, spirits mill 0.77, meat mill 0.80, cacao workshop 0.81, tobacco 0.83-0.85; houses failed 43 against 68; imports lower in 6 of 8. Details: docs/ECON_REVIEW_FINDINGS_2026-12-01.md, 2026-12-04 (later)."
+    "No figure moves (QA note fixes 9f8a656..eaf254c: tie rotation within groups, the wall's bar after a failed contract, the player's working balance, the 1586 stone odds (start off here), run_turn moves, briefing caps: none changes this run). Note on the 'Sawmill failure fix' entry (731a1f4), per QA 2026-12-04 finding 3: its hiring cap (Building.staffing_cap) moved every processing chain, not only the sawmill. Over 8 runs of 100 turns (both scenarios, seeds 1700 and 42, start off and on), output with the cap against without: gold mill 0.76 (down 25% or more in 6 of 8), indigo mill and workshop 0.74 / 0.71, gold workshop 0.71, quina workshop 0.77, spirits mill 0.77, meat mill 0.80, cacao workshop 0.81, tobacco 0.83-0.85; houses failed 43 against 68; imports lower in 6 of 8. Details: docs/ECON_REVIEW_FINDINGS_2026-12-01.md, 2026-12-04 (later).",
+    "Bodega stock comes back out below the deposit threshold (Bodega.withdraw had no caller); a FIRE never leaves fewer hands than one batch takes (TRACE 2026-12-04 input shortage)"
   ]
 }

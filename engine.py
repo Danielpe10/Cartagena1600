@@ -2830,6 +2830,9 @@ class SimEngine:
         - Finisher / integrated Casas can sell finished goods to Town every turn
           and don't need warehousing yet (fleet-window timing comes later).
         """
+        excess_turns = config.BODEGA_DEPOSIT_EXCESS_TURNS
+        self._process_bodega_withdrawals(solvent_agents, excess_turns)
+
         # Sort by free capacity — prefer the most-available bodega
         available = sorted(
             [b for b in self.bodegas if not b.bankrupt and b.capacity_free >= 1.0],
@@ -2838,8 +2841,6 @@ class SimEngine:
         )
         if not available:
             return
-
-        excess_turns = config.BODEGA_DEPOSIT_EXCESS_TURNS
 
         for agent in solvent_agents:
             if not isinstance(agent, Casa):
@@ -2874,6 +2875,25 @@ class SimEngine:
                         )
                         if deposited >= 0.5:
                             break
+
+    def _process_bodega_withdrawals(self, solvent_agents: list, excess_turns: int) -> None:
+        """Stock a house put in a Bodega comes back out when its own stock falls below the deposit threshold, so
+        it is offered for sale again (TRACE 2026-12-04: Bodega.withdraw had no caller, and 566 clay, 192 cane
+        and 65 leaf sat there for good).  Back up to the threshold only, so it never goes in and out each turn."""
+        for agent in solvent_agents:
+            if not isinstance(agent, Casa):
+                continue
+            wants = []
+            for farm in agent.farms:
+                wants.append((farm.chain.raw, max(4.0, farm.land * farm._yield_per_field * excess_turns)))
+            for mill in agent.mills:
+                wants.append((mill.chain.intermediate, max(6.0, mill._capacity_top * excess_turns)))
+            for good, threshold in wants:
+                room = threshold - agent.inventory.get(good, 0.0)
+                for bod in self.bodegas:
+                    if room < 1.0:
+                        break
+                    room -= bod.withdraw(agent.id, good, room, agent.inventory)
 
     def _was_bankrupt(self, agent: Agent, current_turn: int) -> bool:
         """True if agent was already bankrupt before this turn."""

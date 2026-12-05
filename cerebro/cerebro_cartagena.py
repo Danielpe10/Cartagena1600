@@ -1866,6 +1866,8 @@ class Cerebro:
                 hit = re.search(r"insufficient ([a-z_]+)", str(line))
                 if hit:
                     note = "no " + hit.group(1)
+                elif re.search(r"needs \d+ workers for a batch", str(line)):
+                    note = "too few hands for a batch"
             stock = float((me.get("inventory") or {}).get(good, 0.0) or 0.0) if good else 0.0
             m.observe(city["turn"], good, price, made, sold, sp["_rev"], sp["_workers"], sp["_gold"], w, rank, rival, note, stock, rivals)
             m.close_last_order()

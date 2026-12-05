@@ -361,7 +361,10 @@ class Workshop(Building):
                 result += f"  {invest_log}"
             return result
 
-        base_msg = f"Workshop idle — insufficient {inter}."
+        if batches_w == 0 and inter_have >= inter_per:    # the input is there, the hands are not (TRACE 2026-12-04)
+            base_msg = f"Workshop idle — needs {recipe['workers']} workers for a batch (has {self.workers}); {inter_have:.0f} {inter} on hand."
+        else:
+            base_msg = f"Workshop idle — insufficient {inter}."
         return f"{base_msg}  {invest_log}".strip() if invest_log else base_msg
 
     # ------------------------------------------------------------------
