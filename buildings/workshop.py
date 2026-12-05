@@ -239,6 +239,7 @@ class Workshop(Building):
         ):
             ideal = self._capacity_top
 
+        ideal = self.staffing_cap(self.chain.finished, ideal)     # unsold stock and inputs in hand (config.STAFF_GLUT_TURNS)
         diff = ideal - self.workers
 
         # ── Hire-lock guard ─────────────────────────────────────────────

@@ -120,19 +120,27 @@ class Bodega(Building):
 
     @property
     def razed(self) -> bool:
-        """In ruins (obras.py condition): it stores nothing, hires nobody, earns no fees.
-        A damaged bodega works as a sound one."""
+        """In ruins (obras.py condition): it stores nothing, hires nobody, earns no fees."""
         return getattr(self, "condition", None) == "razed"
+
+    @property
+    def capacity_working(self) -> float:
+        """What it can hold in its condition: config.BUILD_CONDITION_OUTPUT of its capacity
+        (docs/REBUILDING_SYSTEM.md (branch art-ashes) §4: damaged = REBUILD_DAMAGED_OUTPUT, as the briefing tells
+        houses for every building). Goods already in a damaged bodega stay; it takes no
+        more until what it holds is under this."""
+        import obras
+        return self.capacity * obras.output_factor(self)
 
     @property
     def capacity_free(self) -> float:
         if self.razed:
             return 0.0
-        return max(0.0, self.capacity - self.capacity_used)
+        return max(0.0, self.capacity_working - self.capacity_used)
 
     @property
     def utilisation(self) -> float:
-        return self.capacity_used / max(1.0, self.capacity)
+        return self.capacity_used / max(1.0, self.capacity_working)
 
     # ------------------------------------------------------------------
     # Lifecycle overrides — Bodega is passive; no hiring or production
@@ -347,8 +355,8 @@ class Bodega(Building):
         Expand storage capacity when utilisation is high and the owning
         Casa has sufficient gold to invest.
         """
-        if self.bankrupt or self.razed:
-            return ""
+        if self.bankrupt or getattr(self, "condition", None) in ("razed", "damaged"):
+            return ""                       # a damaged bodega is repaired, not enlarged
         if self.utilisation < config.BODEGA_UPGRADE_THRESHOLD:
             return ""
         # Keep a working reserve: expanding down to zero gold bankrupted both

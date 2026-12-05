@@ -365,9 +365,11 @@ Notes: molasses and cured tobacco now sit at their price ceiling (stand-in deman
 
 - Step 2 of `CONSTRUCTION_ECONOMY_REVIEW.md` (art-ashes branch): `STONE_CHAIN` (piedra 2.0 → cal 8.0, 2:1) and `TILE_CHAIN` (clay → teja 5.0, 2:1), era 1600; Cantera de Tierrabomba, Calera de la Bahía, Tejar de Turbaco; Governor housing tiers also draw teja / cal / piedra (`config.GOV_HOUSING_MATERIAL_COSTS`).
 - Found: `DEFAULT_COMPANIES` was 49 while the roster held 54, so the timber and brick houses (and the Herrería) had never spawned. Now 57 = the whole roster.
-- Found: the royal depot (engine step 0b) buys up to regen × 18 units of each construction good, but `Town.regenerate` caps the reserve at regen × 6 every turn, so most of what the treasury buys is discarded. `cartagena_1600`, 100 turns: the depot spends ~22,000 PoE, housing uses ~5% of the goods. That spending is what keeps the seven construction houses solvent. Tried in memory, not applied: with the reserve not cut back, the depot spends ~2,800, the treasury ends ~13,000 instead of ~2,000-3,900, and the construction houses end near zero (the Calera fails at turn 82 on seed 1700). Housing alone is too small a buyer; rebuilding and the wall are the real one.
+- Found: the royal depot (engine step 0b) buys up to regen × 18 units of each construction good, but `Town.regenerate` caps the reserve at regen × 6 every turn, so most of what the treasury buys is discarded. `cartagena_1600`, 100 turns: the depot spends ~22,000 PoE, housing uses ~5% of the goods. That spending is what keeps the seven construction houses solvent (true at 0aed41e; **2026-12-04:** after G3, one budget a turn, the depot spent 12,126 / 14,090 PoE and the treasury ended 7,808 / 6,447 on seeds 1700 / 42; after the contracts slice it spends 1,731-2,213 and is one buyer among several: see the entry of 2026-12-04 below). Tried in memory, not applied: with the reserve not cut back, the depot spends ~2,800, the treasury ends ~13,000 instead of ~2,000-3,900, and the construction houses end near zero (the Calera fails at turn 82 on seed 1700). Housing alone is too small a buyer; rebuilding and the wall are the real one.
 
 # 2026-12-03 — the book of works; the depot keeps what it buys (branch `construction-works`)
+
+> **2026-12-04:** several statements below were overtaken by the fixes of PRs #11 and #12 and of the contracts slice: the player now pays the work's cost plus the budget (W4), the 1586 start spares only the producers of building materials, houses buy the countryside's reserve units again and pay CAMPO only for those, the briefing budget is 7,000, and the figures in the table are before all of it. The entry of 2026-12-04 below gives the state and the figures now.
 
 Built (W1 + R1/R2 of `REBUILDING_SYSTEM.md`, "por administración" only): `obras.py`, a book of works on the engine (saved with the world). Every building has `condition` (razed / damaged / sound) and `material` (thatch / timber / stone); razed makes nothing, damaged makes `REBUILD_DAMAGED_OUTPUT` (0.6). New buildings (the player's, the Crown's chain respawn), rebuilds and repairs are works: the owner buys the materials on the market, pays the hands to the construction stratum each turn through the ledger, and the building comes into service when the materials are in and the turns are done. Verbs `REBUILD <building> <material>` and `REPAIR <building>`, same gates for agents and rule-driven houses. The 1586 start by thirds is `config.START_1586_THIRDS`, off.
 
@@ -394,3 +396,91 @@ Found on the way, not fixed:
 - The player's building: the deed price used to be paid to nobody; now only the operating budget is paid and the work is paid by the building's house. `PlayerBuilding` mirrors each turn's loss of its house onto the player while the house also keeps the loss: the works' costs are counted twice for a player. Pre-existing accounting, more visible now.
 - `Casa.remove_building` still refunds `DEMOLISH_RETURN_RATE` from nowhere (no caller today).
 - The briefing budget was raised 5,820 → 5,850 for the works lines (worst case: every building of a cast house razed or damaged).
+
+# 2026-12-04 — the contracts slice: review fixes and the state now (branch `construction-contracts`)
+
+Built on this branch before these fixes: wear by material (A), the three old money bugs (C: `Town.crown_stock`, the player's building income, demolition), the wall by auction (D: `muralla.py`, verb `BID`). Then the crew's review notes (PR #11 N1-N2, PR #12 findings 1-5, definitions notes 4, 8-11) and Daniel's rulings, one commit each:
+
+| What | Fixed how |
+|---|---|
+| The depot paid houses in roster order (PR #11 N1) | Daniel: a rotating start. `engine.depot_call_order` calls the holders of depot goods from a start that turns with the turn number |
+| 1586 start spared every farm (definitions note 1) | Daniel: only the farms and mills of the timber, masonry, stone and tile chains are spared. Stone is razed most (Daniel, the 248 houses, two thirds stone and tile): weights thatch 1, timber 1, stone 4. A stone building is razed ~0.7 of the time, thatch or timber ~0.3; stone is 11-12% of the drawn stock, so 22-27% of the razed: two thirds cannot be reached with this stock |
+| The sawmill failure with the start on | (a) Houses buy the countryside's regen units of the construction goods from the reserve again and pay CAMPO for them; the depot's units are the Crown's and never sold to houses (`Town.for_sale`, `draw_for_crown`). (b) Mills and workshops hired to their capacity ceiling whatever they held: `Building.staffing_cap` hires nobody with more unsold output than `STAFF_GLUT_TURNS` (4) turns of the target hands' output, or with inputs in hand that cannot work the hands already there, and sheds idle hands when both |
+| A player's building abandoned under the start (PR #12 finding 1) | Equal bids take turns at being first (`market.rotate_ties`); for building materials they share a short offer pro rata (`market.tie_share`). An abandoned player work is wound up: the money and goods in its house go back to the player, the building leaves the list and the worth |
+| The page showed the deed (finding 2, definitions note 9) | One figure: `player.new_building_work_cost`, charged by the engine, shown on the page, counted in the worth (`PlayerBuilding.cost_paid`) |
+| Briefing budget at its sample maximum (finding 3) | Open offers listed are capped (`BRIEFING_MAX_OPEN_OFFERS` 3, letters and ACCEPT lines). Worst case measured 6,539 (start on, cast razed or damaged, the wall cried all run, 8-20 senders with the longest letters): budget 7,000 (7% margin); schema 1,352: budget 1,450 |
+| Repeated abandoned repairs (finding 5) | `WORKS_ABANDON_COOLDOWN_TURNS` (4): no new work on the building; rule houses wait, an agent's order is refused with the turn |
+| A damaged bodega stored at full (definitions note 4) | `Bodega.capacity_working` = capacity x `BUILD_CONDITION_OUTPUT` |
+| Spanish agreement (definitions note 11) | `obras.kind_es`, `agree`, `turns_es` |
+| Found on the way | `people.tick` aged and tried an heir in the year he took the house; one son-in-law died at once and left a dead head |
+
+**Now** (`python tools/works_solvency.py`, `cartagena_1600`, 100 turns; cash at turn 100, F = failed; houses failed = all houses of the city):
+
+| | Cantera | Calera | Tejar | Aserradero | Horno | Madereros | Arcillares | Houses failed | Sound share | Wall: remate / administración | Treasury | Depot spent |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1700, start off | 1,352 | 43 | 215 | 57 | 272 | 153 | 293 | 1 | 1.00 | 9 / 11 (20 of 24) | 6,261 | 1,731 |
+| 42, start off | 1,039 | 111 | 54 | 210 | 30 | 137 | 201 | 0 | 0.98 | 13 / 6 (19) | 10,402 | 2,213 |
+| 1700, start on | 1,638 | 494 | 155 | 31 | 21 | 308 | 249 | 0 | 0.98 | 11 / 6 (17) | 7,655 | 1,875 |
+| 42, start on | 1,473 | 274 | −8 | 176 | 259 | 237 | 49 | 0 | 0.95 | 8 / 5 (13) | 10,419 | 2,182 |
+
+Before these fixes (91b23da) the start-on runs ended at sound share 0.65 / 0.67, the Aserradero failed at turns 92 / 79 (and the Horno at 97 on seed 42), 38 / 40 works were abandoned, and 2 / 3 houses failed. Now no producer fails, no work is abandoned on either start-on seed, and the wall goes mostly by remate. Largest unexplained money move in the golden run: 0.1 (seed 42).
+
+**Still open:**
+- The construction producers live near zero (Aserradero 31, Horno 21, Tejar −8 at turn 100 on some runs): solvent, not prosperous. The depot is a small buyer (1,700-2,200 over 100 turns); the steady buyers are the works and the wall.
+- Casas Grandes is still never built: the build fund (200 a tier) does not reach 700 (PR #12 Ask).
+- Tie-sharing is for building materials only; production inputs go whole to the rotating first bidder (pro rata on every good split lots below a batch and raised imports by ~2,800 over 40 turns).
+- The player still has no REPAIR / REBUILD route (ruling A4, R4); player buildings do not wear.
+- Works wages go to the construction stratum (middle) while `REBUILDING_SYSTEM.md` §5 says the poor; the clock of a work (weeks or seasons); the chain names `stone` / `timber` against the goods: Daniel's Asks 2, 4, 5 of the definitions note.
+- The event names differ from `REBUILDING_SYSTEM.md` §7 (`work_done`, not `rebuilt`; no `fire`), and the code cites `REBUILDING_SYSTEM.md` and `CONSTRUCTION_ECONOMY_REVIEW.md`, which live only on `art-ashes` (definitions notes 8, 10): not edited here.
+
+# 2026-12-04 (later) — the contracts QA note: fixes and Daniel's rulings (branch `construction-contracts`)
+
+Tomas's QA note of 2026-12-04 (findings 1-11) and Daniel's rulings of the same day, one commit each:
+
+| Item | Commit | What changed |
+|---|---|---|
+| Finding 6: equal bids rotated over the whole book | 9f8a656 | `market.rotate_ties` rotates within each group of equal bids, wherever other bids stand |
+| Finding 8: a number outside config | d0a24f2 | `MURALLA_BRIEFING_BID_MARKUP` (1.15) |
+| Finding 5: no test for "late" or the retention | cd8d9c1 | Two tests; each fails when its value is mutated |
+| Finding 2: a failed builder won the same stretch again | 1b2e77a | A builder whose contract fails never gets that stretch again and bids for none for `MURALLA_FAILED_BAR_TURNS` (8) turns |
+| Findings 1 and 10 (Daniel E33) | 09c0a19 | A player's building keeps its operating budget as a float (`PlayerBuilding.working_balance`); only cash above it goes to the player; losses draw it down, profits refill it first. A player's work abandoned for any reason (stalled or bankrupt) is wound up |
+| Finding 7a (Daniel E32) | acc176b | The houses' own town buildings start mostly stone: mills 0.65, workshops 0.6, bodegas 0.8 stone; farms and the spared producers keep theirs |
+| Finding 9: `run_turn` grew | 418b113 | Back to 1,005 lines (1,016 at 48a3ef4): `obras.rule_turn`, `muralla.rule_turn`, `obras.step`, `Town.pay_crown_sales`, `Town.depot_receive`, the depot's comment into `depot_call_order` |
+| Finding 4: the briefing's bound was a sample | 79eefdd | Every list that can grow is capped (`BRIEFING_MAX_DEBTS` 3, `_CASES` 2, `_RECORDS` 3, `_NAMES` 6); every list filled past its cap measures 8,271 tokens; budget 9,000 (8% margin) |
+| Definitions note 10 | eaf254c | Code citing documents on other branches names the branch |
+| Finding 7b (the wall by the years) | none | Dropped by Daniel (2026-12-04): the wall has no year gate and no timber line; stretches go up when the treasury can pay and a bid wins |
+
+**The 1586 start's stone (E32).** Seeds 1-40: stone is 42% / 43% of the drawn buildings and 64% / 71% of the razed (`cartagena_1600` / `default`); it was 11-12% and 22-27%. A stone building is razed about half the time. Side effect, measured: more stone to rebuild competes with the wall for piedra and cal. With the start on, `cartagena_1600` builds 12 / 12 stretches in 100 turns (seeds 1700 / 42; was 17 / 13), and `default` (seeds 7 / 2024) builds 5 / 6 with 9 / 8 contracts failed, against 15 / 11 built and 5 / 6 failed with the old odds and the same code. The bar (finding 2) is not the cause: with the old odds it leaves no repeated failure and as many stretches built as before (old code: 14 / 9 built, 5 / 7 failed, three stretches failed twice or three times by one house).
+
+**Now** (`python tools/works_solvency.py`, `cartagena_1600`, 100 turns; cash at turn 100; the start-off runs are unchanged from the table above):
+
+| | Cantera | Calera | Tejar | Aserradero | Horno | Madereros | Arcillares | Houses failed | Sound share | Wall first cried (turn) | Wall: remate / administración | Contracts failed | Treasury | Depot spent |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1700, start off | 1,352 | 43 | 215 | 57 | 272 | 153 | 293 | 1 | 1.00 | 33 | 9 / 11 (20 of 24) | 0 | 6,261 | 1,731 |
+| 42, start off | 1,039 | 111 | 54 | 210 | 30 | 137 | 201 | 0 | 0.98 | 39 | 13 / 6 (19) | 0 | 10,402 | 2,213 |
+| 1700, start on | 1,878 | 70 | 10 | 207 | −125 | 32 | 240 | 2 | 1.00 | 35 | 7 / 5 (12) | 0 | 7,845 | 1,839 |
+| 42, start on | 1,351 | 513 | 7 | 2 | 13 | 144 | 75 | 0 | 1.00 | 59 | 6 / 6 (12) | 0 | 9,755 | 1,993 |
+
+**A player's building (E33).** 8 buildings (seeds 1700 and 42; grain farm, mill and finisher, textiles finisher; budget 200), 100 turns: start off, 1 fails (textiles finisher, seed 42, turn 71: a net loser, 233 paid out against 362 of float lost); start on, 1 fails (the same building, turn 100). The old rule (every profit out, every loss in) failed 4 of 8 with the start off.
+
+**Finding 3: the hiring cap (731a1f4) moves every processing chain, not only the sawmill.** `Building.staffing_cap` hires nobody when a mill or workshop holds more unsold output than `STAFF_GLUT_TURNS` turns, or holds inputs that cannot work the hands it has ("starved"), and sheds hands when both. Re-measured on this branch's head against the same head with the cap removed: 8 runs of 100 turns (both scenarios, seeds 1700 and 42, start off and on), output by chain and stage, geometric mean of the ratio:
+
+| Stage | Ratio (cap / no cap) | Down 25% or more |
+|---|---|---|
+| gold mill | 0.76 | 6 of 8 |
+| indigo mill / workshop | 0.74 / 0.71 | 2 of 4 each |
+| gold workshop | 0.71 | 2 of 4 |
+| quina workshop | 0.77 | 2 of 4 |
+| spirits mill | 0.77 | 2 of 8 |
+| meat mill / workshop | 0.80 / 0.86 | 4 / 2 of 8 |
+| cacao workshop / mill | 0.81 / 0.89 | 3 / 3 of 8 |
+| tobacco farm / mill / workshop | 0.85 / 0.84 / 0.83 | 2 each |
+| iron mill, fish workshop | 0.82, 0.84 | 1 each |
+| every other stage | 0.89-1.08 | 0-2 |
+
+(The gold farm reads 0.16 because two runs make almost no gold dust without the mill's demand; the geometric mean is dominated by them.) Houses failed over the 8 runs: 43 with the cap, 68 without (Tomas measured 38 / 61 before the later fixes). Imports are 1-26% lower with the cap in 6 of 8 runs and 1-7% higher in 2. The cause, as Tomas found: the cap binds mostly as "starved", and a mill buys inputs in proportion to its hands, so under a shortage it cannot grow its share of the input. Nothing is ruled on it; the golden file's history now says that the hiring cap moved every chain.
+
+**Still open:**
+- Finding 11: `BID` has no player route. Ruling A4 (the player's routes pass the gates) is not built; `play_server.py` never calls `agent_actions` and nothing on the page shows the wall. Not built here. *(2026-12-05: A4 is now built for the player's other routes, `player_gates.py`, PR #19; BID still has no player route and the page still does not show the wall.)*
+- The construction producers still live near zero (Horno −125 at turn 100 on seed 1700 with the start on, not failed: the line is −150).
+- With the start on, seed 1700 now ends with 2 houses failed (0 before the stone odds).

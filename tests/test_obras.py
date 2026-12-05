@@ -1,6 +1,6 @@
 """The book of works (obras.py): every building takes materials and time; condition and
 material; REBUILD and REPAIR; the 1586 start by thirds; the royal depot keeps what it buys.
-docs/REBUILDING_SYSTEM.md (R1, R2) and docs/CONSTRUCTION_ECONOMY_REVIEW.md §5a, §8."""
+docs/REBUILDING_SYSTEM.md (branch art-ashes) (R1, R2) and docs/CONSTRUCTION_ECONOMY_REVIEW.md (branch art-ashes) §5a, §8."""
 import copy, json, os, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
@@ -77,8 +77,14 @@ def test_same_seed_same_run_with_works_on(monkeypatch):
 
 def test_save_mid_work_load_and_run_on_equals_straight(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "START_1586_THIRDS", True)
+    monkeypatch.setattr(config, "WORKS_STALL_TURNS", 4)
     path = str(tmp_path / "works8.world")
     straight = _engine()
+    # one house's works can never draw their materials, so a work is abandoned across the save
+    stuck = next(a.name for a in straight.agents if isinstance(a, Casa)
+                 and any(obras.condition_of(b) != "sound" for b in a.buildings))
+    held = obras.held_for_works
+    monkeypatch.setattr(obras, "held_for_works", lambda owner, good: 0.0 if owner.name == stuck else held(owner, good))
     for _ in range(20):
         straight.run_turn()
     e = _engine()
@@ -173,11 +179,15 @@ def test_a_new_building_is_not_in_service_until_its_work_is_done(monkeypatch):
 UI_DEFAULT_BUDGET = 200.0       # play_server.player_buy_building: body.get("budget", 200)
 
 
+@pytest.mark.parametrize("start", [False, True])
 @pytest.mark.parametrize("stage,kind", [("finisher", "workshop"), ("processor", "mill"), ("farm", "farm")])
-def test_a_player_building_with_the_default_budget_comes_into_service(stage, kind, monkeypatch):
+def test_a_player_building_with_the_default_budget_comes_into_service(stage, kind, start, monkeypatch):
     """W4: the player pays the house the work's cost (base prices + labour) on top of the
-    operating budget, inside the city, so the work is done and the building opens."""
-    e = _engine(monkeypatch=monkeypatch)
+    operating budget, inside the city, so the work is done and the building opens.
+    With the 1586 start on (PR #12 note, finding 1) the rule houses' works bid the same
+    ceiling for cut_timber; equal bids share a short offer, so the player's house, posted
+    last, gets its part and the work is not abandoned."""
+    e = _engine(start=start, monkeypatch=monkeypatch)
     e.add_player("Don Diego", "comerciante")
     work = obras.cost(obras.plan(kind, config.BUILD_NEW_MATERIAL, "new"))
     e.player.gold = work + UI_DEFAULT_BUDGET + 50
@@ -187,12 +197,74 @@ def test_a_player_building_with_the_default_budget_comes_into_service(stage, kin
     assert e.player.gold == pytest.approx(50)                          # paid the work and the budget
     assert agent.gold == pytest.approx(work + UI_DEFAULT_BUDGET)       # ...to the building's house
     assert e.money_stock() == pytest.approx(money)                     # nothing left the city
-    for _ in range(30):
+    for _ in range(40):
         e.run_turn()
         if agent.buildings:
             break
     assert len(agent.buildings) == 1 and obras.condition_of(agent.buildings[0]) == "sound"
-    assert not e.obras.of_owner(agent) and e.obras.abandoned == 0
+    assert not e.obras.of_owner(agent) and pb in e.player.buildings
+    assert not any(ev.get("house") == agent.name for L in e.log for ev in L["events"] if ev.get("kind") == "work_abandoned")
+
+
+def test_an_abandoned_player_building_is_wound_up_and_its_money_returned(monkeypatch):
+    """PR #12 note, finding 1: when a player's new building's work is abandoned, the money
+    left in its house goes back to the player (inside the city), the building leaves the
+    player's list and worth, and the empty house leaves the roster."""
+    e = _engine(start=True, monkeypatch=monkeypatch)
+    e.add_player("Don Diego", "comerciante")
+    e.player.gold = 5000.0
+    pb = e.add_player_building("grain", "finisher", operating_budget=UI_DEFAULT_BUDGET)
+    house = pb.agent
+    house.desired_purchase = lambda r: 0.0                  # it never gets a unit of timber
+    monkeypatch.setattr(config, "WORKS_STALL_TURNS", 2)
+    for _ in range(6):
+        log = e.run_turn()
+        if not e.obras.of_owner(house):
+            break
+    assert any(ev.get("kind") == "work_abandoned" and ev.get("house") == house.name for ev in log["events"])
+    assert house.gold == 0.0 and house not in e.agents
+    assert pb not in e.player.buildings
+    assert e.player.gold == pytest.approx(5000.0 - pb_cost(e, pb) + _handed_back(log))
+    assert e.player.to_dict()["net_worth"] == pytest.approx(e.player.gold)          # no building in the worth
+    assert abs(log["flows"]["unexplained"]) < 1.0
+
+
+def test_a_player_building_whose_house_goes_bankrupt_during_its_work_is_wound_up(monkeypatch):
+    """QA 2026-12-04, finding 10 (Daniel, E33): a player's work abandoned for any reason is
+    wound up, the bankrupt case included: the money and goods left in the house go back to
+    the player, the building leaves the player's list and worth, the house leaves the roster."""
+    e = _engine(monkeypatch=monkeypatch)
+    e.add_player("Don Diego", "comerciante")
+    e.player.gold = 5000.0
+    pb = e.add_player_building("grain", "finisher", operating_budget=UI_DEFAULT_BUDGET)
+    house = pb.agent
+    e.run_turn()
+    assert e.obras.of_owner(house)                          # its work is open
+    house.inventory["flour"] = house.inventory.get("flour", 0.0) + 7.0
+    have = {g: q for g, q in house.inventory.items() if q > 0}
+    before = {g: e.player.inventory.get(g, 0.0) for g in have}
+    cash = house.gold
+    house.bankrupt = True
+    log = e.run_turn()
+    assert any(ev.get("kind") == "work_abandoned" and ev.get("why") == "bankrupt" and ev.get("house") == house.name
+               for ev in log["events"])
+    assert any(ev.get("kind") == "player_work_wound_up" for ev in log["events"])
+    assert house not in e.agents and pb not in e.player.buildings
+    assert house.gold == 0.0 and not any(q > 0 for q in house.inventory.values())
+    for g, q in have.items():
+        assert e.player.inventory.get(g, 0.0) == pytest.approx(before[g] + q)
+    assert _handed_back(log) == pytest.approx(max(0.0, cash), abs=1.0)
+    assert abs(log["flows"]["unexplained"]) < 1.0
+
+
+def pb_cost(e, pb):
+    return obras.cost(obras.plan("workshop", config.BUILD_NEW_MATERIAL, "new")) + UI_DEFAULT_BUDGET
+
+
+def _handed_back(log):
+    import re
+    ev = next(ev for ev in log["events"] if ev.get("kind") == "player_work_wound_up")
+    return float(re.search(r"recupera (\d+)", ev["description"]).group(1))
 
 
 def test_a_player_building_the_player_cannot_pay_for_is_refused(monkeypatch):
@@ -442,8 +514,9 @@ def test_a_stalled_work_is_abandoned_after_works_stall_turns(monkeypatch):
         assert ws.condition == "razed"                          # the building keeps what it had
         assert e.obras.abandoned == 1
         assert max(abs(l["flows"]["unexplained"]) for l in e.log) < 1   # no money from nowhere
-        # the building can take a new work
-        ok, msg = aa.apply(e, a.name, "REBUILD workshop thatch", e.turn)
+        # the building can take a new work, after the cool-down
+        assert not aa.apply(e, a.name, "REBUILD workshop thatch", e.turn)[0]
+        ok, msg = aa.apply(e, a.name, "REBUILD workshop thatch", e.turn + config.WORKS_ABANDON_COOLDOWN_TURNS)
         assert ok, msg
         assert ws.work is not None and ws.work["material"] == "thatch"
     finally:
@@ -503,20 +576,63 @@ def test_rule_houses_build_cheaper_after_an_abandoned_work(monkeypatch):
     assert ws.work is None and ws.works_abandoned == "stone"
     a.gold = 50_000
     obras.rule_houses(e, e.turn)
+    assert ws.work is None                                      # the cool-down after an abandoned work
+    e.turn += config.WORKS_ABANDON_COOLDOWN_TURNS
+    obras.rule_houses(e, e.turn)
     assert ws.work is not None and ws.work["material"] == "timber"
 
 
+def test_after_an_abandoned_repair_the_building_waits_before_another_work(monkeypatch):
+    """PR #12 note, finding 5: a stalled repair was reopened at once and abandoned again.
+    After an abandonment the building takes no new work for WORKS_ABANDON_COOLDOWN_TURNS:
+    rule-driven houses wait, an agent's REPAIR is refused with the turn it may try again."""
+    e = _engine(monkeypatch=monkeypatch)
+    for _ in range(3):
+        e.run_turn()
+    a, ws = _workshop_house(e)
+    for b in a.buildings:
+        b.condition = "sound"
+    ws.condition = "damaged"
+    a.gold = 50_000
+    _no_materials_to_be_had(a, monkeypatch, material=obras.material_of(ws))
+    for g in obras.plan("workshop", obras.material_of(ws), "repair")["materials"]:
+        a.inventory[g] = 0.0
+    obras.rule_houses(e, e.turn)
+    assert ws.work is not None and ws.work["kind"] == "repair"
+    for _ in range(config.WORKS_STALL_TURNS + 1):
+        if ws.work is None:
+            break
+        e.turn += 1
+        e.obras.advance(e, e.turn, {"events": []})
+    assert ws.work is None and obras.condition_of(ws) == "damaged"
+    abandoned_at = e.turn
+    for k in range(1, config.WORKS_ABANDON_COOLDOWN_TURNS):
+        obras.rule_houses(e, abandoned_at + k)                  # rule-driven: it waits
+        assert ws.work is None
+        ok, msg = aa.apply(e, a.name, "REPAIR workshop", abandoned_at + k)
+        assert not ok and aa.last_decision["gate"] == "rate"
+        assert "vuelta {}".format(abandoned_at + config.WORKS_ABANDON_COOLDOWN_TURNS) in msg
+    obras.rule_houses(e, abandoned_at + config.WORKS_ABANDON_COOLDOWN_TURNS)
+    assert ws.work is not None and ws.work["kind"] == "repair"   # and then it may try again
+
+
 # --------------------------------------------------------------------------- the 1586 start
-def test_the_1586_start_spares_the_producers_outside_the_town(monkeypatch):
-    """Farms and the construction materials' houses are not drawn, so the city has
-    cut_timber, brick, stone, lime and tile to rebuild with."""
-    e = _engine(start=True, monkeypatch=monkeypatch)
-    every = [b for a in e.agents for b in getattr(a, "buildings", [])]
-    spared = [b for b in every if obras.spared_1586(b)]
-    assert any(obras.kind_of(b) == "farm" for b in spared)
-    assert {getattr(b.chain, "name", None) for b in spared if obras.kind_of(b) == "mill"} >= set(config.START_1586_SPARED_CHAINS)
-    assert all(obras.condition_of(b) == "sound" for b in spared)
-    assert any(obras.condition_of(b) == "razed" for b in every)
+def test_the_1586_start_spares_only_the_producers_of_building_materials(monkeypatch):
+    """Daniel, 2026-12-04: the farms and mills of the timber, masonry, stone and tile
+    chains are spared (the city rebuilds with what they make); every other farm takes
+    the thirds like the town's buildings."""
+    assert config.START_1586_SPARED_KINDS == ()
+    for seed in (1700, 42):
+        e = _engine(seed=seed, start=True, monkeypatch=monkeypatch)
+        every = [b for a in e.agents for b in getattr(a, "buildings", [])]
+        chain = lambda b: getattr(getattr(b, "chain", None), "name", None)
+        spared = [b for b in every if obras.spared_1586(b)]
+        assert spared and all(chain(b) in config.START_1586_SPARED_CHAINS for b in spared)
+        assert {chain(b) for b in spared if obras.kind_of(b) == "mill"} >= set(config.START_1586_SPARED_CHAINS)
+        assert all(obras.condition_of(b) == "sound" for b in spared)
+        other_farms = [b for b in every if obras.kind_of(b) == "farm" and chain(b) not in config.START_1586_SPARED_CHAINS]
+        assert other_farms and not any(obras.spared_1586(b) for b in other_farms)
+        assert any(obras.condition_of(b) != "sound" for b in other_farms)    # farms take the thirds now
 
 
 @pytest.mark.parametrize("seed", [1700, 42])
@@ -564,16 +680,52 @@ def test_a_razed_bodega_stores_nothing_hires_nobody_and_earns_nothing(monkeypatc
         aa.PERSISTENT_HOUSES = set()
 
 
-def test_thatch_and_timber_burn_more_than_stone(monkeypatch):
-    seen = {"burns": [0, 0], "stone": [0, 0]}
-    for seed in (1700, 42, 7, 11):
-        e = _engine(seed=seed, start=True, monkeypatch=monkeypatch)
-        for b in (b for a in e.agents for b in getattr(a, "buildings", [])):
-            k = "stone" if obras.material_of(b) == "stone" else "burns"
-            seen[k][0] += obras.condition_of(b) == "razed"
-            seen[k][1] += 1
-    assert seen["stone"][1] > 0
-    assert seen["burns"][0] / seen["burns"][1] > seen["stone"][0] / seen["stone"][1]
+def test_stone_is_razed_at_least_as_often_as_thatch():
+    """History (Daniel): two thirds of the 248 houses burned or pulled down in 1586 were
+    of stone and tile, so stone is not spared: a stone building is razed more often than
+    a thatch or timber one, and the razed hold more stone than the stock does."""
+    seen = {m: [0, 0] for m in obras.MATERIALS}
+    old = config.START_1586_THIRDS
+    config.START_1586_THIRDS = True
+    try:
+        for seed in range(1, 13):
+            e = SimEngine(seed=seed, verbose=False, scenario="cartagena_1600")
+            for b in (b for a in e.agents for b in getattr(a, "buildings", []) if not obras.spared_1586(b)):
+                seen[obras.material_of(b)][0] += obras.condition_of(b) == "razed"
+                seen[obras.material_of(b)][1] += 1
+    finally:
+        config.START_1586_THIRDS = old
+    rate = {m: r / n for m, (r, n) in seen.items() if n}
+    assert rate["stone"] >= rate["thatch"] and rate["stone"] >= rate["timber"], rate
+    razed = sum(r for r, _ in seen.values())
+    stock = sum(n for _, n in seen.values())
+    assert seen["stone"][0] / razed > 1.3 * seen["stone"][1] / stock, seen
+
+
+def test_about_two_thirds_of_the_razed_are_stone_and_farms_and_producers_keep_their_material(monkeypatch):
+    """Daniel, 2026-12-04 (E32; QA finding 7a): the houses' own town buildings round the Plaza
+    start mostly stone and tile, so about two thirds of the razed are stone (the governor's count
+    of 1586). Farms and the spared producers of building materials keep their materials."""
+    monkeypatch.setattr(config, "START_1586_THIRDS", True)
+    for scenario in ("cartagena_1600", "default"):
+        razed = stone = 0
+        for seed in range(1, 13):
+            e = SimEngine(seed=seed, verbose=False, scenario=scenario)
+            monkeypatch.setattr(config, "START_1586_THIRDS", False)
+            plain = SimEngine(seed=seed, verbose=False, scenario=scenario)
+            monkeypatch.setattr(config, "START_1586_THIRDS", True)
+            mine = [b for a in e.agents for b in getattr(a, "buildings", [])]
+            was = [b for a in plain.agents for b in getattr(a, "buildings", [])]
+            assert len(mine) == len(was)
+            for b, b0 in zip(mine, was):
+                if obras.spared_1586(b):
+                    assert obras.material_of(b) == obras.material_of(b0)          # the producers keep theirs
+                elif obras.kind_of(b) == "farm":
+                    assert obras.material_of(b) != "stone"                        # farms stay thatch and timber
+                if obras.condition_of(b) == "razed":
+                    razed += 1
+                    stone += obras.material_of(b) == "stone"
+        assert 0.55 <= stone / razed <= 0.80, (scenario, stone, razed)
 
 
 def test_the_start_is_off_by_default_and_moves_nothing():
@@ -703,3 +855,68 @@ def test_works_solvency_puts_the_1586_switch_back_as_it_was(monkeypatch):
     monkeypatch.setattr(config, "START_1586_THIRDS", True)
     works_solvency.run(1700, 1, False)
     assert config.START_1586_THIRDS is True
+
+
+def test_the_page_shows_what_the_engine_charges_and_the_worth_counts_what_was_paid(monkeypatch):
+    """PR #12 note, finding 2; definitions note 9: the Construir page showed deed + budget
+    while the engine charged the work's cost + budget, and the worth counted the deed."""
+    from player import BUILDING_CATALOGUE, building_prices, new_building_work_cost
+    shown = building_prices()
+    assert set(shown) == set(BUILDING_CATALOGUE)
+    page = open(os.path.join(ROOT, "play_server.py"), encoding="utf-8").read()      # flask need not be installed
+    assert "_BUILD_CATALOGUE_JS = json.dumps(_building_prices()" in page
+    assert "const BUILDING_CATALOGUE_JS = {_BUILD_CATALOGUE_JS};" in page
+    assert "'Obra: ' + spec.work + ' PoE + capital: '" in page and "spec.deed_price" not in page
+    for key in ("finisher:grain", "processor:grain", "farm:grain"):
+        e = _engine(monkeypatch=monkeypatch)
+        e.add_player("Don Diego", "comerciante")
+        e.player.gold = 5000.0
+        stage, chain = key.split(":")
+        pb = e.add_player_building(chain, stage, operating_budget=UI_DEFAULT_BUDGET)
+        charged = 5000.0 - e.player.gold - UI_DEFAULT_BUDGET
+        assert shown[key]["work"] == pytest.approx(charged) == pytest.approx(new_building_work_cost(stage))
+        assert pb.cost_paid == pytest.approx(charged)
+        assert e.player.to_dict()["net_worth"] == pytest.approx(e.player.gold + charged)   # not the deed price
+
+
+def test_a_damaged_bodega_holds_the_damaged_share_of_its_capacity(monkeypatch):
+    """Definitions note 4: docs/REBUILDING_SYSTEM.md (branch art-ashes) §4 and the briefing say damaged works at
+    REBUILD_DAMAGED_OUTPUT for every building; a damaged bodega stored at full capacity."""
+    e = _engine(monkeypatch=monkeypatch)
+    a = next(x for x in e.agents if isinstance(x, Casa) and not x.bodegas_owned and not x.bankrupt)
+    for cond, share in (("sound", 1.0), ("damaged", config.REBUILD_DAMAGED_OUTPUT)):
+        bod = e.bodegas[0]
+        bod.tenant_inventory = {}
+        bod.capacity = 1000.0
+        bod.condition = cond
+        a.inventory["grain"] = 5000.0
+        stored = bod.deposit(a.id, a.name, "grain", 5000.0, a.inventory)
+        assert stored == pytest.approx(1000.0 * share), cond
+        assert bod.capacity_free == pytest.approx(0.0)
+    bod.owner.gold = 50_000.0
+    assert bod.decide_upgrade() == "" and bod.capacity == 1000.0     # full, rich, damaged: repaired, not enlarged
+
+
+def test_the_works_lines_agree_in_gender_and_number(monkeypatch):
+    """Definitions note 11: "el bodega", "un hacienda", "su bodega no está dañado", "1 vueltas"."""
+    assert obras.kind_es("bodega", "el") == "la bodega" and obras.kind_es("mill", "el") == "el molino"
+    assert obras.kind_es("farm", "un") == "una hacienda" and obras.kind_es("workshop", "un") == "un taller"
+    assert obras.agree("bodega", "dañado") == "dañada" and obras.agree("mill", "dañado") == "dañado"
+    assert obras.turns_es(1) == "1 vuelta" and obras.turns_es(4) == "4 vueltas"
+    e = _engine(monkeypatch=monkeypatch)
+    a = next(x for x in e.agents if isinstance(x, Casa) and x.farms and not x.bankrupt)
+    from buildings.farm import Farm
+    new = Farm(chain=a.farms[0].chain, land=2, rng=e.rng)
+    e.obras.open(a, new, "new", "thatch", e.turn)
+    text = e.obras.pending_events[-1]["description"]
+    assert "levanta una hacienda en paja" in text and "en 1 vuelta." in text, text
+    e.obras._abandon(new.work, e.obras.pending_events, "stalled", e.turn)
+    text = e.obras.pending_events[-1]["description"]
+    assert "abandona la nueva hacienda de paja" in text, text
+    bod = e.bodegas[0]
+    bod.condition = "sound"
+    ok, msg = aa.apply(e, bod.owner.name, "REPAIR bodega", e.turn)
+    assert not ok and "su bodega no está dañada" in msg, msg
+    words = " ".join(ev["description"] for L in [e.run_turn()] for ev in L["events"] if ev.get("kind") in ("razed", "worn"))
+    for bad in ("el bodega", "El bodega", "el hacienda", "El hacienda", "un hacienda", "un bodega", " 1 vueltas"):
+        assert bad not in words

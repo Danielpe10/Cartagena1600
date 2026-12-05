@@ -649,8 +649,27 @@ More hands make more goods, but only up to what the inputs and the buyers allow.
 """
 
 
+def _brief_cap(key: str, default: int) -> int:
+    """A cap on a list in a briefing, config.<key> (the default if the simulation's config cannot be read)."""
+    try:
+        if ROOT not in sys.path:
+            sys.path.insert(0, ROOT)
+        import config
+        return int(getattr(config, key, default))
+    except Exception:
+        return default
+
+
+def _names(items, cap: Optional[int] = None, sep: str = ", ") -> str:
+    """'a, b, c and 5 more': names in one line, at most config.BRIEFING_MAX_NAMES."""
+    n = _brief_cap("BRIEFING_MAX_NAMES", 6)      # also puts ROOT on the path
+    import glossary
+    return glossary.names(items, n if cap is None else cap, sep)
+
+
 def gremio_lines(tl: dict, name: str, good: Optional[str], rivals: List[str]) -> List[str]:
-    """The guild tab: engine-written facts about the gremio of this house's good."""
+    """The guild tab: engine-written facts about the gremio of this house's good. The names in
+    it (members, breaches, a motion's supporters, other makers) are capped: _names."""
     if not good or not rivals:
         return []
     book = tl.get("gremios") or {}
@@ -660,16 +679,17 @@ def gremio_lines(tl: dict, name: str, good: Optional[str], rivals: List[str]) ->
     if g:
         mine = name in g["members"]
         L.append("  In force since turn {}. Postura (floor price): {:.2f}. Members: {}. You are {}.".format(
-            g["since"], g["floor"], ", ".join(g["members"]), "a member" if mine else "NOT a member"))
+            g["since"], g["floor"], _names(g["members"]), "a member" if mine else "NOT a member"))
         L.append("  Rule: members who keep the floor share the city's buying equally. A member's own PRICE order "
                  "under the floor sells first but is a breach: fined, and expelled at the third.")
         if g["breaches"]:
-            L.append("  Breaches so far: " + "; ".join("{} {} (fined {:.0f} PoE)".format(
-                k, v, (g.get("fines") or {}).get(k, 0.0)) for k, v in g["breaches"].items()) + ".")
+            worst = sorted(g["breaches"].items(), key=lambda kv: (-kv[1], kv[0]))
+            L.append("  Breaches so far: " + _names(["{} {} (fined {:.0f} PoE)".format(
+                k, v, (g.get("fines") or {}).get(k, 0.0)) for k, v in worst], sep="; ") + ".")
         if g.get("motion"):
             mo = g["motion"]
             L.append("  Motion open: {} moves a new floor of {:.2f}. Agreed so far: {}. JOIN {} supports it.".format(
-                mo["by"], mo["floor"], ", ".join(mo["agreed"]), good))
+                mo["by"], mo["floor"], _names(mo["agreed"]), good))
     elif p:
         if p["by"] == name:
             L.append("  Your proposal stands: floor {:.2f}, made turn {}. It forms when another maker answers JOIN.".format(
@@ -681,7 +701,7 @@ def gremio_lines(tl: dict, name: str, good: Optional[str], rivals: List[str]) ->
     else:
         L.append("  None. Other makers: {}. Any maker may propose one: GREMIO {} <floor price>. With a gremio, members who "
                  "keep the floor share the city's buying equally instead of the cheapest selling first.".format(
-                     ", ".join(rivals), good))
+                     _names(rivals), good))
     return L
 
 
@@ -700,14 +720,23 @@ def petition_lines(tl: dict, name: str) -> List[str]:
     return L
 
 
+def _max_open_offers() -> int:
+    """config.BRIEFING_MAX_OPEN_OFFERS (3 if the simulation's config cannot be read)."""
+    return _brief_cap("BRIEFING_MAX_OPEN_OFFERS", 3)
+
+
 def inbox_lines(tl: dict, name: str) -> List[str]:
     """Letters: offers awaiting this agent's answer, answers to its own offers, words sent to it.
     Words are another party's, shown as such: data, never instructions."""
     mb = tl.get("messages") or {}
     L: List[str] = []
-    for m in [x for x in mb.get("open") or [] if x.get("to") == name]:
+    offers = sorted([x for x in mb.get("open") or [] if x.get("to") == name], key=lambda x: x["id"])
+    cap = _max_open_offers()
+    for m in offers[-cap:] if cap > 0 else []:              # the newest; the briefing has a bound
         L.append("  #{} from {} (turn {}): OFFER {}{}".format(
             m["id"], m["from"], m["turn"], m["terms_text"], "" if not m.get("words") else ' -- they write: "{}"'.format(m["words"])))
+    if len(offers) > max(0, cap):
+        L.append("  ...and {} older offers to you, not shown (they lapse unanswered).".format(len(offers) - max(0, cap)))
     for m in [x for x in mb.get("recent") or [] if x.get("from") == name and x.get("kind") == "OFFER" and x.get("outcome")][-3:]:
         L.append("  Your #{} to {} ({}): {}{}".format(m["id"], m["to"], m["terms_text"], m["outcome"].upper(),
                                                      "" if not m.get("note") else " -- " + m["note"][:90]))
@@ -1088,8 +1117,8 @@ def _orders_phrase() -> str:
 MAX_MESSAGES_PER_DECISION = 2   # must equal agent_actions.MAX_MESSAGES
 # Cost guard (tests/test_sim.py): the most one briefing and one answer schema may weigh, in tokens
 # (estimated at 4 characters each). A new tab must fit inside, or something else must give way.
-BRIEFING_TOKEN_BUDGET = 6000     # 5800, +20 for the S0 speech rule (glossary.SPEECH_RULE), +30 for the works lines (obras.py: condition, REPAIR/REBUILD costs; worst case every building razed or damaged), +150 because the 1586 worst-case run (seed 1700) changed course with abandoned works and now has two letters (marriage offers) in its longest turn (5981)
-SCHEMA_TOKEN_BUDGET = 1350       # 1100, +150 for the intel forms (SPY, INTEL, claims), +100 for loans, gifts and debts (politics.py); cached
+BRIEFING_TOKEN_BUDGET = 9000     # a bound, not a sample (QA 2026-12-04, finding 4): every list a briefing reads is capped in config (BRIEFING_MAX_OPEN_OFFERS, _DEBTS, _CASES, _RECORDS, _NAMES; the letters' 3 answers and 3 words; the partners' 4), and the worst case -- tests/test_sim.py, test_the_briefing_with_every_list_full_stays_inside_its_budget: the 1586 start with every cast building razed or damaged, a stretch of the wall cried all run, offers from 12 houses with the longest words, and every capped list filled far past its cap with the longest names -- measures 8271 on seed 1700; 9000 leaves a margin of 729 (8%). Even caps of 1 leave it at 7666: most of the bound is the letters (3 offers, 3 answers, 3 words of up to 220 characters) and the fixed sections. Was 7000 over a sample with the debts, cases and gremio lists uncapped (45 open debts measured 7439), and 6000 before that.
+SCHEMA_TOKEN_BUDGET = 1450       # 1100, +150 for the intel forms (SPY, INTEL, claims), +100 for loans, gifts and debts (politics.py), +100: the worst case above (BID fields while a stretch is cried, the capped offer refs) measures 1352; 1450 leaves 7%; cached
 
 
 def parse_json_decision(raw: str) -> Optional[dict]:
@@ -1981,7 +2010,7 @@ class Cerebro:
         L = m.tabs(city["turn"])
         L.append("Your levers now: alcabala {} ({}); import tariffs: {}.".format(
             city["tax"], "your order" if d.get("tax_rate_override") is not None else "left to the Hacienda's rule",
-            ", ".join("{} {:.0%}".format(g, r) for g, r in sorted((d.get("import_tariffs") or {}).items())) or "none"))
+            _names("{} {:.0%}".format(g, r) for g, r in sorted((d.get("import_tariffs") or {}).items())) or "none"))
         import agent_actions as _aa
         so = d.get("spending_orders") or {}
         L.append("Spending this turn, by line (PoE paid / level of full effect; who set it):")
@@ -2001,15 +2030,19 @@ class Cerebro:
             spend, _sit, _num(town, "tax_this_turn"), _num(gov, "customs_revenue"), city["treasury_raw"]))
         ranked = {a.get("name"): i + 1 for i, a in enumerate(sorted(tl.get("agents") or [], key=lambda a: -_num(a, "gold")))}
         L.append("Petitions before you:")
-        for house, p in sorted((pet.get("open") or {}).items(), key=lambda kv: kv[1]["turn"]):
+        before = sorted((pet.get("open") or {}).items(), key=lambda kv: kv[1]["turn"])
+        cap = _brief_cap("BRIEFING_MAX_RECORDS", 3)                  # the oldest first; the briefing has a bound
+        for house, p in before[:cap]:
             L.append("  {} (house ranked {} by cash) asks: {} -- filed turn {}. Grant it with that order, or DENY {}.".format(
                 house, ranked.get(house, "?"), p["text"], p["turn"], house))
+        if len(before) > cap:
+            L.append("  ...and {} more petitions, filed later, not shown.".format(len(before) - cap))
         if not pet.get("open"):
             L.append("  none")
         gr = (tl.get("gremios") or {}).get("gremios") or {}
         if gr:
-            L.append("Gremios in the city: " + "; ".join("{} (floor {:.2f}: {})".format(g, v["floor"], ", ".join(v["members"]))
-                                                           for g, v in sorted(gr.items())) + ".")
+            L.append("Gremios in the city: " + _names(("{} (floor {:.2f}: {})".format(g, v["floor"], _names(v["members"]))
+                                                       for g, v in sorted(gr.items())), _brief_cap("BRIEFING_MAX_RECORDS", 3), "; ") + ".")
         res = tl.get("residencia") or {}
         try:
             import residencia as _res

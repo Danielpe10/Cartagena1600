@@ -66,6 +66,7 @@ import politics as _politics
 import cabildo as _cabildo
 import residencia as _residencia
 import obras as _obras
+import muralla as _muralla
 from resources import (
     BASE_PRICES, RECIPES,
     TEXTILES_CHAIN, SPIRITS_CHAIN, TOBACCO_CHAIN, CACAO_CHAIN,
@@ -293,7 +294,40 @@ _DEFAULT_ROSTER = [
     # Arcillares del Pueblo (BRICK_CHAIN primary) in competition with the
     # brick kiln, and from the town's clay backstop.
     ("Tejar de Turbaco",        "Efficient Producer",    "processor", TILE_CHAIN),
-]# ---------------------------------------------------------------------------
+]
+
+
+def depot_call_order(agents, turn: int) -> list:
+    """The order in which the royal depot (engine step 0b) calls on houses this turn.
+
+    The depot: the Governor's construction works only if its materials (cut_timber,
+    fired_brick, piedra, cal, teja) are in town.endowment. Agents who produce these
+    sell to the market, but if nobody buys the endowment stays empty. Step 0b acts as
+    the "town depot" buyer: it drains agent inventories of those goods at market
+    price, charging the Governor's treasury and refilling the endowment; what it buys
+    is the Crown's (Town.crown_stock), kept for his housing and never sold to houses,
+    beside the countryside's backstop units, which are. It is one buyer among several
+    for the Aserradero, Horno de Ladrillo, Cantera, Calera and Tejar (the works and the
+    wall are the others); it does not by itself keep them solvent: the depot spends
+    ~1,700-2,200 PoE over 100 turns of cartagena_1600 (docs/ECON_REVIEW_FINDINGS,
+    2026-12-04, the contracts slice). A house's own input stock is never bought (the
+    Calera's piedra stays with the Calera), nor a good its own open works still need
+    (obras.py: the Aserradero rebuilding keeps its timber). One budget per turn, shared
+    by every lot: TOWN_DEPOT_TREASURY_SHARE of the treasury as it stands when the
+    depot opens. (Moved here from run_turn's comment, QA 2026-12-04 finding 9.)
+
+    The houses holding a depot good are called in roster order from a start that
+    rotates with the turn number (Daniel, 2026-12-04): each holder has the first call
+    in its turn, so no house's place in the roster decides who the one budget pays.
+    Deterministic: the turn number is the only input. Houses holding none have
+    nothing to sell and are left out, as are bankrupt houses."""
+    holders = [a for a in agents if not getattr(a, "bankrupt", False)
+               and any(a.inventory.get(g, 0.0) >= 1.0 for g in config.TOWN_DEPOT_GOODS)]
+    k = int(turn) % len(holders) if holders else 0
+    return holders[k:] + holders[:k]
+
+
+# ---------------------------------------------------------------------------
 # SIM ENGINE
 # ---------------------------------------------------------------------------
 
@@ -353,6 +387,7 @@ class SimEngine:
         self.market.tasas = self.cabildo.tasas
         self.residencia = _residencia.Residencia(seed)    # the Crown's audit of the Governor
         self.obras      = _obras.WorksBook()              # the book of works: every building takes materials and time
+        self.muralla    = _muralla.Muralla()              # the wall by auction: stretches let by remate (muralla.py)
         self.town       = Town(population=sc["population"])
         self.town.housing_capacity = sc["housing_capacity"]
         self.governor   = Governor()
@@ -784,7 +819,8 @@ class SimEngine:
         if chain is None:
             raise ValueError(f"Commodity chain '{chain_name}' not found.")
 
-        kind = {"farm": "farm", "primary": "farm", "processor": "mill", "finisher": "workshop"}.get(stage)
+        from player import STAGE_KIND, new_building_work_cost
+        kind = STAGE_KIND.get(stage)
         if kind is None:
             raise ValueError(
                 f"Unknown stage '{stage}'. "
@@ -799,9 +835,10 @@ class SimEngine:
         # the market and labour each turn. The player pays the house the work's
         # cost (materials at base prices + labour) on top of the operating budget,
         # so the work can be done; both sums go player -> the building's house,
-        # inside the city. The deed price stays the building's book value.
+        # inside the city. The work's cost is what the building counts for in the
+        # player's worth (PlayerBuilding.cost_paid); the page shows the same figure.
         deed_price = spec["deed_price"]
-        work_cost  = round(_obras.cost(_obras.plan(kind, material, "new")), 2)
+        work_cost  = new_building_work_cost(stage, material)
         total_cost = work_cost + operating_budget
         if self.player.gold < total_cost:
             raise ValueError(
@@ -852,10 +889,36 @@ class SimEngine:
             stage      = stage,
             label      = label,
             deed_price = deed_price,
+            cost_paid  = work_cost,
+            working_balance = float(operating_budget),
         )
         self.player.acquire_building(pb)
 
         return pb
+
+    def player_work_abandoned(self, house, events: list) -> float:
+        """A player's new building whose work was abandoned (obras.py) is wound up: the
+        money and goods left in its house go back to the player (house -> player, both
+        inside the city), the building leaves the player's list (and so the player's
+        worth), and the empty house leaves the roster. Returns the money handed back."""
+        p = self.player
+        pb = next((b for b in getattr(p, "buildings", []) if b.agent is house), None) if p is not None else None
+        if pb is None:
+            return 0.0
+        back = max(0.0, float(house.gold))
+        house.gold -= back
+        p.gold += back
+        for g, q in list(house.inventory.items()):
+            if q > 0:
+                p.inventory[g] = p.inventory.get(g, 0.0) + q
+                house.inventory[g] = 0.0
+        p.buildings.remove(pb)
+        if house in self.agents:
+            self.agents.remove(house)
+        events.append({"name": "PLAYER_WORK_WOUND_UP", "kind": "player_work_wound_up", "house": house.name,
+                       "description": "{} recupera {:.0f} pesos de la obra abandonada de {}.".format(
+                           p.name, back, pb.label)})
+        return back
 
     def money_stock(self) -> float:
         """All PoE inside the city: houses, player, treasury, housing fund,
@@ -1793,9 +1856,8 @@ class SimEngine:
             import agent_actions            # rule creditors demand what is overdue; a rule Governor hears his docket
             agent_actions.rule_house_debts(self, t)
             agent_actions.rule_governor(self, t)
-        if getattr(self, "obras", None) is None:
-            self.obras = _obras.WorksBook()   # a world saved before the book of works
-        _obras.rule_houses(self, t)           # rule-driven houses repair and rebuild, through the same gates
+        _obras.rule_turn(self, t)             # rule-driven houses repair and rebuild, through the same gates
+        _muralla.rule_turn(self, t)           # rule-driven builders bid for a cried stretch, through the same gates
         turn_log: dict = {
             "turn":           t,
             "events":         [],
@@ -1807,24 +1869,12 @@ class SimEngine:
             "agents":         [],
         }
 
-        # ── 0b. Construction material procurement ──────────────────────
-        # Governor's construction works only if its materials (cut_timber,
-        # fired_brick, piedra, cal, teja) are in town.endowment. Agents who
-        # produce these sell to the market, but if nobody buys the endowment
-        # stays empty. This step acts as the "town depot" buyer: it drains
-        # agent inventories of those goods at market price, charging the
-        # Governor's treasury and refilling the endowment. This creates a real
-        # demand signal that keeps the Aserradero, Horno de Ladrillo, Cantera,
-        # Calera and Tejar solvent. A house's own input stock is never bought
-        # (the Calera's piedra stays with the Calera), nor a good its own open
-        # works still need (obras.py: the Aserradero rebuilding keeps its timber).
-        # One budget per turn, shared by every lot: TOWN_DEPOT_TREASURY_SHARE of
-        # the treasury as it stands when the depot opens.
+        # ── 0b. The royal depot buys construction materials for the Crown's
+        # reserve from the treasury: one budget a turn, never a house's own
+        # inputs or what its works need (what and why: depot_call_order).
         depot_budget = max(0.0, self.governor.treasury * config.TOWN_DEPOT_TREASURY_SHARE)
         depot_spent  = 0.0
-        for agent in self.agents:
-            if getattr(agent, "bankrupt", False):
-                continue
+        for agent in depot_call_order(self.agents, t):
             own_inputs = {g for b in (getattr(agent, "buildings", None) or [])
                           for g in building_inputs(b)}
             own_inputs |= {g for w in (getattr(agent, "open_works", None) or [])
@@ -1855,7 +1905,7 @@ class SimEngine:
                 agent.revenue_this_turn         = getattr(agent, "revenue_this_turn", 0) + cost
                 self.governor.treasury          -= cost
                 depot_spent                     += cost
-                self.town.endowment[good]       = self.town.endowment.get(good, 0.0) + buy_qty
+                self.town.depot_receive(good, buy_qty)          # into the reserve, the Crown's: never sold to houses
                 turn_log["events"].append({
                     "name": "DEPOT",
                     "description": (
@@ -2279,9 +2329,9 @@ class SimEngine:
                 still_queued.append(qe)
         self.bodega_import_queue = still_queued
 
-        # ── 10. Works: materials bought in the clearing pass into the works;
-        # a turn of work is paid where the materials keep pace (obras.py).
-        self.obras.advance(self, t, turn_log)
+        # ── 10. Works (obras.step): materials into the works, a turn of work
+        # where they keep pace, wear by material, then the wall (muralla.py).
+        _obras.step(self, t, turn_log)
 
         # ── 10a. Update town happiness from demand fulfillment ─────────
         # Uses market.unmet_demand (set during _fill_consumer_demand above)
@@ -2423,6 +2473,8 @@ class SimEngine:
             })
         else:
             self.governor.customs_revenue_this_turn = 0.0
+
+        self.town.pay_crown_sales(self.governor, turn_log)   # reserve stock the treasury paid for: its money
 
         # ── 11. Pay workers ────────────────────────────────────────────
         for agent in solvent_agents:
@@ -2715,7 +2767,7 @@ class SimEngine:
         turn_log["town"]           = self.town.snapshot()
         turn_log["governor"]       = self.governor.snapshot()
         turn_log["agents"]         = [a.snapshot() for a in self.agents]
-        # Works (obras.py; docs/REBUILDING_SYSTEM.md §7): additive keys
+        # Works (obras.py; docs/REBUILDING_SYSTEM.md (branch art-ashes) §7): additive keys
         turn_log["city"]           = {"rebuilt_share": _obras.rebuilt_share(self.agents)}
         turn_log["works"]          = self.obras.snapshot()
         # F3.1 — fleet positions for Caribbean map overlay

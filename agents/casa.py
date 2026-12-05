@@ -168,24 +168,33 @@ class Casa(Agent):
         refund:   bool = True,
     ) -> float:
         """
-        Demolish a building, release its workers, and optionally refund
-        DEMOLISH_RETURN_RATE × construction_cost to owner gold.
-        Returns the refund amount (0 if refund=False).
+        Demolish a building and release its workers. With `refund`, the house
+        keeps the salvage in kind: DEMOLISH_RETURN_RATE of the materials of
+        the building in its material (obras.plan), whole pieces, into its store,
+        nothing from a razed building. No money moves: the refund used to be
+        DEMOLISH_RETURN_RATE × construction_cost in gold paid by nobody
+        (2026-12-04, money bug 3). A building under works is not demolished.
+        Returns the salvage's value at base prices (0 if refund=False).
         """
-        if building not in self.buildings:
+        if building not in self.buildings or obras.open_work(building) is not None:
             return 0.0
 
         # Release workers back to town pool (town.agents loop handles capacity)
         building.workers = 0
 
-        refund_gold = 0.0
-        if refund and building.construction_cost > 0:
-            refund_gold  = building.construction_cost * config.DEMOLISH_RETURN_RATE
-            self.gold   += refund_gold
+        value = 0.0
+        kind = obras.kind_of(building)
+        if refund and kind in config.BUILD_MATERIALS and obras.condition_of(building) != "razed":
+            mats = obras.plan(kind, obras.material_of(building))["materials"]
+            for g, q in mats.items():
+                n = float(int(q * config.DEMOLISH_RETURN_RATE))
+                if n > 0:
+                    self.inventory[g] = self.inventory.get(g, 0.0) + n
+                    value += n * obras.base_price(g)
 
         building.owner = None
         self.buildings.remove(building)
-        return refund_gold
+        return value
 
     # ------------------------------------------------------------------
     # Licence helpers

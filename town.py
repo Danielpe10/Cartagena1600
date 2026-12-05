@@ -20,7 +20,7 @@ v5 changes (Phase A — strata & happiness):
 
 from __future__ import annotations
 
-from typing import Dict, List, Optional, TYPE_CHECKING
+from typing import Any, Dict, List, Optional, TYPE_CHECKING
 
 import config
 import ledger
@@ -81,6 +81,11 @@ class Town:
             "cal":           config.TOWN_CAL_REGEN           * config.TOWN_ENDOWMENT_START_TURNS,
             "teja":          config.TOWN_TEJA_REGEN          * config.TOWN_ENDOWMENT_START_TURNS,
         }
+        # Units of the reserve the treasury paid for (the Governor's stimulus food):
+        # when the reserve sells them, the money is the Crown's, not the countryside's
+        # (Town.sell_reserve; collected into the treasury at engine step 10b).
+        self.crown_stock: Dict[str, float] = {}
+        self.crown_sales: float = 0.0
 
         self.labour_pool: int = int(population * config.LABOUR_FRACTION)
 
@@ -600,14 +605,14 @@ class Town:
             cl_cap,
         )
         # ── The royal depot's goods: cut_timber, fired_brick, piedra, cal, teja ──
-        # The free backstop tops the reserve up to regen × TOWN_ENDOWMENT_CAP_TURNS
-        # and no further; stock above that was bought by the depot (engine step 0b,
-        # up to depot_cap) and is kept, never cut back.
+        # The countryside's backstop tops its own units up to regen ×
+        # TOWN_ENDOWMENT_CAP_TURNS and no further; the depot's units (crown_stock,
+        # bought at engine step 0b up to depot_cap) are kept beside them, never cut back.
         for _good, _regen in config.TOWN_DEPOT_GOODS.items():
-            _have = self.endowment.get(_good, 0.0)
+            _have = self.countryside_held(_good)
             _free_cap = _regen * config.TOWN_ENDOWMENT_CAP_TURNS
             if _have < _free_cap:
-                self.endowment[_good] = min(_have + _regen, _free_cap)
+                self.endowment[_good] = self.endowment.get(_good, 0.0) + min(_regen, _free_cap - _have)
 
     def depot_cap(self, good: str) -> float:
         """Most of a depot good the reserve holds: what the royal depot (engine step 0b)
@@ -619,6 +624,77 @@ class Town:
         regen = config.TOWN_DEPOT_GOODS[good]
         tier_need = max((float(bill.get(good, 0.0)) for bill in config.GOV_HOUSING_MATERIAL_COSTS.values()), default=0.0)
         return float(max(regen * config.TOWN_ENDOWMENT_CAP_TURNS * config.TOWN_DEPOT_CAP_MULT, tier_need))
+
+    # ── Who sold what leaves the reserve ─────────────────────────────────────
+    def add_crown_stock(self, good: str, qty: float) -> None:
+        """`qty` units the treasury paid for went into the reserve (the caller adds them to
+        the endowment and pays for them)."""
+        if qty > 0:
+            cs = self.__dict__.setdefault("crown_stock", {})
+            cs[good] = cs.get(good, 0.0) + float(qty)
+
+    def crown_held(self, good: str) -> float:
+        """Units of `good` in the reserve that the treasury paid for (a cap may have cut the reserve)."""
+        cs = self.__dict__.setdefault("crown_stock", {})
+        return max(0.0, min(float(cs.get(good, 0.0)), float(self.endowment.get(good, 0.0))))
+
+    def countryside_held(self, good: str) -> float:
+        """Units of `good` in the reserve that the countryside put there (its regen backstop)."""
+        return max(0.0, float(self.endowment.get(good, 0.0)) - self.crown_held(good))
+
+    def for_sale(self, good: str) -> float:
+        """Units of `good` the reserve may sell to houses and households. The royal depot's
+        units (config.TOWN_DEPOT_GOODS bought at engine step 0b) are the Governor's, kept for
+        his housing, and never sold: only the countryside's units of those goods are."""
+        if good in config.TOWN_DEPOT_GOODS:
+            return self.countryside_held(good)
+        return max(0.0, float(self.endowment.get(good, 0.0)))
+
+    def draw_for_crown(self, good: str, qty: float) -> None:
+        """The Governor's works take `qty` of `good` from the reserve, his own units first."""
+        cs = self.__dict__.setdefault("crown_stock", {})
+        own = self.crown_held(good)
+        if good in cs or own > 0:
+            cs[good] = max(0.0, own - float(qty))
+        self.endowment[good] = max(0.0, float(self.endowment.get(good, 0.0)) - float(qty))
+
+    def sell_reserve(self, good: str, qty: float, price: float) -> float:
+        """`qty` units of `good` leave the reserve at `price` (call before taking them out of
+        the endowment). The treasury's units go first: their money is the Crown's, held in
+        crown_sales until engine step 10b pays it into the treasury. Returns the value of
+        the rest, sold by the countryside: the caller records it as CAMPO.
+        A depot good's units are never sold (for_sale): what is sold is the countryside's."""
+        if good in config.TOWN_DEPOT_GOODS:
+            return float(qty) * price
+        cs = self.__dict__.setdefault("crown_stock", {})
+        own = min(float(cs.get(good, 0.0)), max(0.0, float(self.endowment.get(good, 0.0))))  # a cap may have cut the reserve
+        crown = max(0.0, min(float(qty), own))
+        if crown > 0 or good in cs:
+            cs[good] = own - crown
+            self.crown_sales = float(getattr(self, "crown_sales", 0.0)) + crown * price
+        return (float(qty) - crown) * price
+
+    def take_crown_sales(self) -> float:
+        """What the reserve took for the treasury's stock since the last call (engine step 10b)."""
+        v = float(getattr(self, "crown_sales", 0.0))
+        self.crown_sales = 0.0
+        return v
+
+    def pay_crown_sales(self, governor: Any, turn_log: dict) -> float:
+        """Engine step 10b: the reserve sold stock the treasury had paid for (sell_reserve);
+        that money is the Crown's and goes to the treasury, with an event. Returns it."""
+        v = self.take_crown_sales()
+        if v > 0:
+            governor.treasury += v
+            turn_log.setdefault("events", []).append({"name": "CROWN", "description":
+                f"La reserva vendió existencias pagadas por el tesoro: +{v:.1f} PoE al tesoro."})
+        return v
+
+    def depot_receive(self, good: str, qty: float) -> None:
+        """The royal depot's purchase (engine step 0b): into the reserve, and the Crown's
+        (crown_stock: never sold to houses). The engine pays for it from the treasury."""
+        self.endowment[good] = self.endowment.get(good, 0.0) + qty
+        self.add_crown_stock(good, qty)
 
     def apply_labour_modifier(
         self,

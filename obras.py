@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """obras.py -- the book of works: every building takes materials and time.
 
-Design: docs/REBUILDING_SYSTEM.md (R1 state and start, R2 the verbs) and
-docs/CONSTRUCTION_ECONOMY_REVIEW.md §5a (the contractor model; this slice builds
+Design: docs/REBUILDING_SYSTEM.md (branch art-ashes) (R1 state and start, R2 the verbs) and
+docs/CONSTRUCTION_ECONOMY_REVIEW.md (branch art-ashes) §5a (the contractor model; this slice builds
 only "por administración": the owner builds with its own hired hands) and §8
 (every building, new or rebuilt or repaired, goes through a work).
 
@@ -27,7 +27,9 @@ Each turn (WorksBook.advance, after the market clears):
   3. when the turns are done and the materials are in, the building comes into
      service: sound, in its new material (a new building joins its owner);
   4. a work that makes no progress for WORKS_STALL_TURNS turns, or whose owner
-     is bankrupt, is abandoned (WorksBook._abandon): no money moves.
+     is bankrupt, is abandoned (WorksBook._abandon): no money moves, except that a
+     player's new building is wound up, for either reason, and the money and goods
+     left in its house go back to the player (SimEngine.player_work_abandoned).
 
 State lives on the engine (sim.obras), so a saved world carries it; nothing here
 is module-level state (worldstate._collect_module_state needs no entry).
@@ -43,10 +45,37 @@ from resources import BASE_PRICES
 
 CONDITIONS = ("razed", "damaged", "sound")
 MATERIALS = tuple(config.BUILD_MATERIALS_LIST)
-WORK_KINDS = ("new", "rebuild", "repair")
+WORK_KINDS = ("new", "rebuild", "repair", "public")     # public: a stretch of the wall (muralla.py)
 MATERIAL_ES = {"thatch": "paja", "timber": "madera", "stone": "piedra"}
-KIND_ES = {"farm": "hacienda", "mill": "molino", "workshop": "taller", "bodega": "bodega"}
+KIND_ES = {"farm": "hacienda", "mill": "molino", "workshop": "taller", "bodega": "bodega", "muralla": "lienzo de muralla"}
+KIND_FEMININE = {"farm", "bodega"}           # la hacienda, la bodega; el molino, el taller, el lienzo
+
+
+def kind_es(kind: str, article: str = "") -> str:
+    """The building's Spanish name with an article that agrees: article "el" (el/la) or "un" (un/una)."""
+    name = KIND_ES.get(kind, kind)
+    fem = kind in KIND_FEMININE
+    art = {"el": "la" if fem else "el", "El": "La" if fem else "El", "un": "una" if fem else "un"}.get(article, "")
+    return "{} {}".format(art, name) if art else name
+
+
+def agree(kind: str, masculine: str) -> str:
+    """An adjective in -o that agrees with the building: dañado / dañada, nuevo / nueva."""
+    return masculine[:-1] + "a" if kind in KIND_FEMININE and masculine.endswith("o") else masculine
+
+
+def turns_es(n: int) -> str:
+    """1 vuelta, 2 vueltas."""
+    return "{} vuelta{}".format(int(n), "" if int(n) == 1 else "s")
 _EPS = 1e-6
+
+
+def _wind_up_players(sim: Any, w: dict, owner: Any, events: List[dict]) -> None:
+    """A player's new building whose work was abandoned, for any reason (stalled, or its house
+    bankrupt), is wound up: the money and goods left in its house go back to the player
+    (SimEngine.player_work_abandoned). Before QA 2026-12-04 (finding 10) only "stalled" was."""
+    if w["kind"] == "new" and getattr(w["_building"], "is_player_owned", False) and hasattr(sim, "player_work_abandoned"):
+        sim.player_work_abandoned(owner, events)
 
 
 # --------------------------------------------------------------------------- a building
@@ -69,6 +98,11 @@ def output_factor(b: Any) -> float:
 
 def open_work(b: Any) -> Optional[dict]:
     return getattr(b, "work", None)
+
+
+def cooling_down(b: Any, turn: int) -> int:
+    """Turns left before a building whose work was abandoned may take a new one (0: it may)."""
+    return max(0, int(getattr(b, "works_cooldown_until", 0) or 0) - int(turn))
 
 
 # --------------------------------------------------------------------------- costs
@@ -182,11 +216,13 @@ class WorksBook:
 
     # ---------------------------------------------------------------- open
     def open(self, owner: Any, building: Any, work: str, material: str, turn: int,
-             mode: str = "administracion") -> dict:
-        """Open a work on `building` (already the owner's, or, for "new", not yet)."""
+             mode: str = "administracion", p: Optional[dict] = None) -> dict:
+        """Open a work on `building` (already the owner's, or, for "new", not yet).
+        `p` gives the bill ({"materials", "labour", "turns"}) of a work that is not a
+        building of config.BUILD_MATERIALS (a stretch of the wall, muralla.py)."""
         assert work in WORK_KINDS and material in MATERIALS, (work, material)
         kind = kind_of(building)
-        p = plan(kind, material, work)
+        p = p or plan(kind, material, work)
         w = {
             "id": self.next_id, "owner": getattr(owner, "name", "?"), "target": kind,
             "chain": getattr(getattr(building, "chain", None), "name", None),
@@ -207,9 +243,9 @@ class WorksBook:
             building.condition = "sound"
             building.material = material
         self.pending_events.append(_event("work_started", w, (
-            "{} {} {} en {}: {:.0f} pesos en {} vueltas.".format(
-                w["owner"], {"new": "levanta un", "rebuild": "reconstruye su", "repair": "repara su"}[work],
-                KIND_ES.get(kind, kind), MATERIAL_ES[material], cost(p), p["turns"]))))
+            "{} {} {} en {}: {:.0f} pesos en {}.".format(
+                w["owner"], {"new": "levanta", "rebuild": "reconstruye su", "repair": "repara su", "public": "levanta para la Corona"}[work],
+                kind_es(kind, "un") if work in ("new", "public") else kind_es(kind), MATERIAL_ES[material], cost(p), turns_es(p["turns"])))))
         return w
 
     # ---------------------------------------------------------------- each turn
@@ -224,7 +260,8 @@ class WorksBook:
             owner = w["_owner"]
             w.setdefault("last_progress", int(turn))     # a work from a world saved before the stall limit
             if getattr(owner, "bankrupt", False):
-                self._abandon(w, events, "bankrupt")
+                self._abandon(w, events, "bankrupt", turn)
+                _wind_up_players(sim, w, owner, events)
                 continue
             progress = False
             inv = owner.inventory
@@ -255,24 +292,31 @@ class WorksBook:
             elif progress:
                 w["last_progress"] = int(turn)
             elif int(turn) - int(w["last_progress"]) >= int(config.WORKS_STALL_TURNS):
-                self._abandon(w, events, "stalled")
+                self._abandon(w, events, "stalled", turn)
+                _wind_up_players(sim, w, owner, events)
 
-    def _abandon(self, w: dict, events: List[dict], why: str) -> None:
+    def _abandon(self, w: dict, events: List[dict], why: str, turn: Optional[int] = None) -> None:
         """Strike a work from the book: nothing more is bought or paid for it. Materials
         already drawn in are sunk and nobody pays anything back. A building under
         repair or rebuild keeps the condition and material it had; a new building
-        that never finished is not put in service. The building may take a new work."""
+        that never finished is not put in service. The building may take a new work
+        after WORKS_ABANDON_COOLDOWN_TURNS turns (cooling_down)."""
         owner, b = w["_owner"], w["_building"]
         b.work = None
         b.works_abandoned = w["material"]          # rule-driven houses build cheaper next time
+        if turn is not None:
+            b.works_cooldown_until = int(turn) + int(config.WORKS_ABANDON_COOLDOWN_TURNS)
         self.works.remove(w)
         if w in (getattr(owner, "open_works", None) or []):
             owner.open_works.remove(w)
         self.abandoned += 1
-        events.append(_event("work_abandoned", w, "{} abandona {} {} de {}: {} ({:.0f} pesos perdidos).".format(
-            w["owner"], {"new": "el nuevo", "rebuild": "la reconstrucción de su", "repair": "la reparación de su"}[w["kind"]],
-            KIND_ES.get(w["target"], w["target"]), MATERIAL_ES[w["material"]],
-            "la casa quebró" if why == "bankrupt" else "{} vueltas sin avanzar".format(config.WORKS_STALL_TURNS),
+        t = w["target"]
+        what = {"new": "{} {} {}".format("la" if t in KIND_FEMININE else "el", agree(t, "nuevo"), KIND_ES.get(t, t)),
+                "rebuild": "la reconstrucción de su " + KIND_ES.get(t, t), "repair": "la reparación de su " + KIND_ES.get(t, t),
+                "public": kind_es(t, "el")}[w["kind"]]
+        events.append(_event("work_abandoned", w, "{} abandona {} de {}: {} ({:.0f} pesos perdidos).".format(
+            w["owner"], what, MATERIAL_ES[w["material"]],
+            {"bankrupt": "la casa quebró", "late": "pasó el plazo del remate"}.get(why, "{} sin avanzar".format(turns_es(config.WORKS_STALL_TURNS))),
             w["paid"])) | {"why": why})
 
     def _finish(self, w: dict, events: List[dict]) -> None:
@@ -315,18 +359,48 @@ def rebuilt_share(agents: List[Any]) -> float:
     return round(sum(1 for b in blds if condition_of(b) == "sound") / len(blds), 4) if blds else 1.0
 
 
+# --------------------------------------------------------------------------- wear
+def wear(sim: Any, turn: int, turn_log: dict) -> int:
+    """Sound buildings wear (contracts slice, step A): each sound building of a live
+    house, not player-owned and not under works, draws once from the engine's generator
+    (sim.rng) and becomes damaged with config.WEAR_ODDS_PER_TURN[its material].
+    Returns how many were damaged this turn; each is an event of kind "worn"."""
+    if not config.WEAR_ENABLED:
+        return 0
+    rng = sim.rng
+    odds = config.WEAR_ODDS_PER_TURN
+    events = turn_log.setdefault("events", [])
+    n = 0
+    for a in getattr(sim, "agents", None) or []:
+        if getattr(a, "bankrupt", False):
+            continue
+        for b in getattr(a, "buildings", None) or []:
+            if getattr(b, "is_player_owned", False) or condition_of(b) != "sound" or open_work(b) is not None:
+                continue
+            if rng.random() < float(odds.get(material_of(b), 0.0)):
+                b.condition = "damaged"
+                n += 1
+                kind = kind_of(b)
+                events.append({"name": "WORN", "kind": "worn", "house": a.name, "building": kind,
+                               "material": material_of(b),
+                               "description": "{} de {} ({}) se deteriora: pide reparación.".format(
+                                   kind_es(kind, "El"), a.name, MATERIAL_ES.get(material_of(b), material_of(b)))})
+    return n
+
+
 # --------------------------------------------------------------------------- the 1586 start
 def spared_1586(b: Any) -> bool:
-    """A building outside the town in 1586 (a farm, or one of the construction
-    materials' chains): it is not drawn and stays sound."""
+    """A producer of building materials (a farm or mill of START_1586_SPARED_CHAINS,
+    Daniel 2026-12-04): it is not drawn and stays sound. Other farms take the thirds."""
     return (kind_of(b) in config.START_1586_SPARED_KINDS
             or getattr(getattr(b, "chain", None), "name", None) in config.START_1586_SPARED_CHAINS)
 
 
 def start_1586(sim: Any) -> Dict[str, int]:
-    """A seeded third of the houses' town buildings razed, a third damaged, a third sound
-    (docs/REBUILDING_SYSTEM.md §3); the producers outside the town are spared (spared_1586).
-    Thatch and timber are likelier to be razed.
+    """A seeded third of the houses' buildings razed, a third damaged, a third sound
+    (docs/REBUILDING_SYSTEM.md (branch art-ashes) §3); the producers of building materials are spared
+    (spared_1586). Stone is likelier to be razed (START_1586_RAZE_WEIGHT: the good
+    houses were pulled down).
     Uses its own generator, so the main one is not moved. Returns the counts."""
     rng = random.Random("{}-{}".format(getattr(sim, "seed", None), config.START_1586_SEED_SALT))
     blds = [(a, b) for a in sim.agents for b in (getattr(a, "buildings", None) or [])
@@ -354,10 +428,29 @@ def start_1586(sim: Any) -> Dict[str, int]:
         b.workers = 0
         book.pending_events.append({"name": "RAZED", "kind": "razed", "house": a.name, "building": kind_of(b),
                                     "material": material_of(b),
-                                    "description": "El incendio de 1586 dejó en ruinas el {} de {}.".format(KIND_ES.get(kind_of(b), kind_of(b)), a.name)})
+                                    "description": "El incendio de 1586 dejó en ruinas {} de {}.".format(kind_es(kind_of(b), "el"), a.name)})
     for i in damaged:
         blds[i][1].condition = "damaged"
     return {"razed": len(razed), "damaged": len(damaged), "sound": n - len(razed) - len(damaged)}
+
+
+# --------------------------------------------------------------------------- the engine's two calls
+def rule_turn(sim: Any, turn: int) -> int:
+    """Engine, before the turn's log: the book of works (a world saved before it gets one),
+    then the rule-driven houses' REPAIR / REBUILD orders (rule_houses)."""
+    if getattr(sim, "obras", None) is None:
+        sim.obras = WorksBook()
+    return rule_houses(sim, turn)
+
+
+def step(sim: Any, turn: int, turn_log: dict) -> None:
+    """Engine step 10, after the market clears: materials bought pass into the works and a
+    turn of work is paid where they keep pace (WorksBook.advance); sound buildings wear by
+    material (wear); then the wall (muralla.Muralla.step: instalments, the remate, the Crown's
+    own works)."""
+    sim.obras.advance(sim, turn, turn_log)
+    wear(sim, turn, turn_log)
+    sim.muralla.step(sim, turn, turn_log)
 
 
 # --------------------------------------------------------------------------- rule-driven houses
@@ -372,8 +465,10 @@ def rule_houses(sim: Any, turn: int) -> int:
         if not isinstance(a, Casa) or getattr(a, "bankrupt", False) or a.name in aa.PERSISTENT_HOUSES:
             continue
         blds = [b for b in a.buildings if not getattr(b, "is_player_owned", False)]
-        todo = [b for b in blds if condition_of(b) != "sound" and open_work(b) is None]
-        if not todo or len(getattr(a, "open_works", None) or []) >= int(config.RULE_WORKS_MAX_OPEN):
+        todo = [b for b in blds if condition_of(b) != "sound" and open_work(b) is None
+                and not cooling_down(b, turn)]                  # after an abandoned work, wait
+        own_works = [w for w in (getattr(a, "open_works", None) or []) if w["kind"] != "public"]   # a wall contract is not its own fabric
+        if not todo or len(own_works) >= int(config.RULE_WORKS_MAX_OPEN):
             continue
         produces = lambda b: kind_of(b) in ("farm", "mill", "workshop")
         order = ([b for b in todo if produces(b) and condition_of(b) == "damaged"]

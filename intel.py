@@ -259,7 +259,10 @@ def lines_for(snap: dict, name: str, label: Callable[[str], str] = lambda g: g, 
             out.append("  {} (turn {}): {}.".format(t, rep["turn"], "; ".join(bits) or "nothing of note"))
     w = (snap or {}).get("watched", {}).get(name) or []
     if w:
-        out.append("Found asking after your books: {}.".format("; ".join("{} (turn {})".format(x["by"], x["turn"]) for x in w)))
+        from glossary import names                          # capped: the briefing has a bound
+        import config
+        out.append("Found asking after your books: {}.".format(names(["{} (turn {})".format(x["by"], x["turn"]) for x in reversed(w)],
+                                                                    config.BRIEFING_MAX_RECORDS, "; ")))
     return out
 
 
