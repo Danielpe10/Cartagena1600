@@ -5723,6 +5723,9 @@ if __name__ == '__main__':
                    help="Starting archetype: hacendado | comerciante | artesano | pescador | contrabandista")
     p.add_argument("--gold",   type=float, default=None, help="Override starting gold")
     p.add_argument("--port",   type=int,   default=5000, help="HTTP port (default 5000)")
+    p.add_argument("--host",   default="127.0.0.1",
+                   help="Address to listen on (default 127.0.0.1, this machine only). The Docker container uses "
+                        "0.0.0.0; compose.yaml publishes it on the host's 127.0.0.1 only (docs/DOCKER.md)")
     p.add_argument("--turns",  type=int,   default=200,  help="Max turns before sim ends")
     p.add_argument("--seed",   type=int,   default=1700, help="Random seed")
     p.add_argument("--spectate", action="store_true",
@@ -5782,6 +5785,10 @@ if __name__ == '__main__':
     _spectate.on_end = _recorder.finish
     _spectate.max_turns = args.turns
     atexit.register(_recorder.finish, "server stopped")
+    # SIGTERM (docker compose down / docker stop, Ctrl+C on `docker compose up`) ends Python without running atexit, so
+    # the record above would never be finished (seen 2026-12-04: exit 143, no "Partida guardada"). Exit normally instead.
+    import signal
+    signal.signal(signal.SIGTERM, lambda signum, frame: sys.exit(0))
     print(f"  Cerebro: {_brain.status().get('provider')}  |  Turnos: hasta {args.turns}  |  Parar: Ctrl+C (guarda todo)")
     # 127.0.0.1, not localhost: on Windows "localhost" tries IPv6 first and waits about 2 s on every request
     # before it falls back to the IPv4 address the server listens on (measured 2026-12-04).
@@ -5791,4 +5798,4 @@ if __name__ == '__main__':
     import threading, webbrowser
     if not args.no_browser:
         threading.Timer(1.2, lambda: webbrowser.open(_open_url)).start()
-    app.run(debug=False, port=args.port)
+    app.run(debug=False, host=args.host, port=args.port)

@@ -183,3 +183,21 @@ def test_an_ending_cut_off_in_the_slow_exports_still_leaves_the_record(out, monk
     assert {"run.json", "summary.md", "world_final.sav", "thoughts.json"} <= files and "run.txt" not in files
     meta = json.load(open(os.path.join(rec.folder, "run.json"), encoding="utf-8"))
     assert meta["reason"] == "server stopped" and meta["last_turn"] == 1
+
+
+def test_the_branch_and_commit_are_read_without_git(out, monkeypatch):
+    """In the Docker image there is no git, and the worktree's .git names a Windows path: the recorder reads the
+    repository's files from the read-only mount instead (compose.yaml, /repo.git)."""
+    real = run_record._git("rev-parse", "--short", "HEAD")
+    if not real:
+        pytest.skip("not a git checkout")
+    assert run_record._head_from_files(ROOT) == (run_record._git("branch", "--show-current"), real)
+    gitdir = run_record._git("rev-parse", "--git-dir")
+    common = os.path.abspath(os.path.join(ROOT, run_record._git("rev-parse", "--git-common-dir")))
+    tail = os.path.relpath(os.path.abspath(os.path.join(ROOT, gitdir)), common).replace("\\", "/")
+    fake = os.path.join(out, "tree")
+    os.makedirs(fake)
+    with open(os.path.join(fake, ".git"), "w", encoding="utf-8") as f:
+        f.write("gitdir: C:/somewhere/else/.git/" + (tail if tail != "." else ""))
+    monkeypatch.setenv("CARTAGENA_GITDIR_MOUNT", common)
+    assert run_record._head_from_files(fake)[1] == real

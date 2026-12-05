@@ -51,6 +51,45 @@ def _git(*args: str) -> str:
         return ""
 
 
+def _head_from_files(root: str = None) -> tuple:
+    """(branch, short commit) read from the repository's files, for where there is no git (the Docker image): the
+    worktree's .git names its gitdir by a Windows path; compose.yaml mounts the main repository's .git read-only at
+    /repo.git (CARTAGENA_GITDIR_MOUNT), so the same tail is looked for there.  Reads only; ("", "") when not found."""
+    root = root or _ROOT
+    try:
+        dot = os.path.join(root, ".git")
+        if os.path.isdir(dot):
+            gitdir = dot
+        else:
+            with open(dot, encoding="utf-8") as f:
+                gitdir = f.read().split("gitdir:", 1)[1].strip()
+            if not os.path.isdir(gitdir):
+                tail = gitdir.replace("\\", "/").split("/.git/", 1)[1] if "/.git/" in gitdir.replace("\\", "/") else ""
+                gitdir = os.path.join(os.environ.get("CARTAGENA_GITDIR_MOUNT", "/repo.git"), tail)
+        common = gitdir
+        if os.path.exists(os.path.join(gitdir, "commondir")):
+            with open(os.path.join(gitdir, "commondir"), encoding="utf-8") as f:
+                common = os.path.normpath(os.path.join(gitdir, f.read().strip()))
+        with open(os.path.join(gitdir, "HEAD"), encoding="utf-8") as f:
+            head = f.read().strip()
+        if not head.startswith("ref:"):
+            return "", head[:7]
+        ref = head[4:].strip()
+        branch = ref[len("refs/heads/"):] if ref.startswith("refs/heads/") else ref
+        for base in (gitdir, common):
+            p = os.path.join(base, *ref.split("/"))
+            if os.path.exists(p):
+                with open(p, encoding="utf-8") as f:
+                    return branch, f.read().strip()[:7]
+        with open(os.path.join(common, "packed-refs"), encoding="utf-8") as f:
+            for line in f:
+                if line.strip().endswith(" " + ref):
+                    return branch, line.split()[0][:7]
+        return branch, ""
+    except Exception:
+        return "", ""
+
+
 _HEAD = 256                     # bytes that identify a shared log file (its first ones) across a rotation
 
 
@@ -100,10 +139,15 @@ class RunRecorder:
             code = worldstate.code_version()
         except Exception:
             code = ""
+        commit = _git("rev-parse", "--short", "HEAD")
+        have_git = bool(commit)
+        branch = _git("branch", "--show-current") if have_git else ""
+        if not have_git:                                       # no git here (Docker): read the repository's files
+            branch, commit = _head_from_files()
         self.meta = dict(meta)
         self.meta.update({"folder": self.folder, "started": datetime.datetime.now().isoformat(timespec="seconds"),
-                          "branch": _git("branch", "--show-current"), "commit": _git("rev-parse", "--short", "HEAD"),
-                          "uncommitted": bool(_git("status", "--porcelain", "--untracked-files=no")),
+                          "branch": branch, "commit": commit,
+                          "uncommitted": bool(_git("status", "--porcelain", "--untracked-files=no")) if have_git else None,
                           "code_version": code, "seed": getattr(sim, "seed", None),
                           "turn_at_start": int(getattr(sim, "turn", 0) or 0), "errors": [], "checkpoints": []})
         self._write_meta()
