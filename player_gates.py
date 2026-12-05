@@ -203,7 +203,16 @@ def building(sim: Any, player: Any, btype: str, budget: Any) -> Verdict:
     era = getattr(sim, "era", None)
     if not in_era(producer_era(good), era):
         return _record(sim, player, text, False, "legality", "{} no se hace aquí en esta época".format(good))
-    return _record(sim, player, text, True, "ok", "compra {} ({})".format(btype, good), b)
+    try:
+        from player import building_prices
+        work = float((building_prices().get(str(btype)) or {}).get("work", 0.0) or 0.0)
+    except Exception:          # a catalogue without prices: the engine's own check still stands
+        work = 0.0
+    gold = float(getattr(player, "gold", 0.0) or 0.0)
+    if gold < work + b:
+        return _record(sim, player, text, False, "means",
+                       "la obra cuesta {:.0f} y el presupuesto {:.0f}; la caja tiene {:.0f}".format(work, b, gold))
+    return _record(sim, player, text, True, "ok", "compra {} ({}): obra {:.0f} + presupuesto {:.0f}".format(btype, good, work, b), b)
 
 
 def directives(sim: Any, player: Any) -> Verdict:

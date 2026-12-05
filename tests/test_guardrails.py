@@ -77,6 +77,36 @@ def test_governors_are_fictional():                                          # F
     assert not real & set(residencia.NAMES) and len(residencia.NAMES) == 10
 
 
+def test_run_turn_is_no_longer_than_before_the_contracts_slice():           # K10; QA 2026-12-04, finding 9
+    """New work goes into its module (obras, muralla, town), not into engine.run_turn: it may not
+    grow past its length at 48a3ef4, 1,016 lines counted by the parser."""
+    import ast
+    src = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "engine.py"), encoding="utf-8").read()
+    fn = next(n for n in ast.walk(ast.parse(src)) if isinstance(n, ast.FunctionDef) and n.name == "run_turn")
+    assert fn.end_lineno - fn.lineno + 1 <= 1016
+
+
+def test_code_names_the_branch_of_a_document_it_cites_from_another_branch():   # definitions note 10, 2026-12-04
+    """A document cited in the code that is not in this tree is named with its branch,
+    'docs/X.md (branch b)', so a reader knows where to find it."""
+    import re
+    missing = []
+    for d, dirs, files in os.walk(ROOT):
+        dirs[:] = [x for x in dirs if not x.startswith((".", "_")) and x not in ("logs", "runs", "__pycache__", "node_modules")]
+        for f in files:
+            if not f.endswith(".py"):
+                continue
+            path = os.path.join(d, f)
+            src = open(path, encoding="utf-8", errors="replace").read()
+            for m in re.finditer(r"(?:docs/)?\b([A-Z][A-Z0-9_]*(?:-[0-9]+)*[A-Za-z0-9_-]*\.md)\b", src):
+                name = m.group(1)
+                if os.path.exists(os.path.join(ROOT, "docs", name)) or os.path.exists(os.path.join(ROOT, name)):
+                    continue
+                if not src[m.end():m.end() + 9].startswith(" (branch "):
+                    missing.append("{}: {}".format(os.path.relpath(path, ROOT), name))
+    assert not missing, missing
+
+
 def test_the_contentment_of_the_city_has_one_name():                             # C6, 2026-12-04
     """English "contentment", Spanish "contento", wherever people or agents read it."""
     for page in ("export_html.py", "play_server.py", "spectate.py", os.path.join("static", "spectate.html")):

@@ -140,6 +140,11 @@ _MARKUP       = cfg.IMPORT_MARKUP_FACTOR
 # F1.1 — JSON of product-alcabala defaults so JS can init sliders on load
 _ALCABALA_DEFAULTS_JSON = json.dumps({k: round(v*100, 1) for k, v in cfg.PRODUCT_ALCABALA.items()})
 
+# The Construir panel's catalogue: what the engine charges for each building's work
+# (player.building_prices), so the page and the charge cannot differ.
+from player import building_prices as _building_prices
+_BUILD_CATALOGUE_JS = json.dumps(_building_prices(), ensure_ascii=True)
+
 GAME_HTML = f"""<!DOCTYPE html>
 <html lang="es">
 <head>
@@ -1183,7 +1188,7 @@ body{{font-family:'IM Fell English',Georgia,serif;background:var(--parch);color:
               <div class="tab-section-title" style="margin-top:.5rem">📚 Catálogo de Precios</div>
               <div style="overflow-x:auto;flex-shrink:0">
                 <table class="order-table" id="catalogueTable">
-                  <thead><tr><th>Cadena</th><th>Etapa</th><th>Edificio</th><th>Escritura (PoE)</th></tr></thead>
+                  <thead><tr><th>Cadena</th><th>Etapa</th><th>Edificio</th><th>Obra (PoE)</th></tr></thead>
                   <tbody id="catalogueBody"></tbody>
                 </table>
               </div>
@@ -4300,20 +4305,7 @@ async function cancelSellFloorForm() {{
 }}
 
 /* ── Construir panel ─────────────────────────────────────────────────────── */
-const BUILDING_CATALOGUE_JS = {{
-  'farm:grain':        {{label:'Granja',            deed_price:200}},
-  'farm:textiles':     {{label:'Hacienda Algod\xf3n',deed_price:350}},
-  'farm:fish':         {{label:'Pesquera',           deed_price:120}},
-  'farm:meat':         {{label:'Rancho',             deed_price:180}},
-  'farm:spirits':      {{label:'Ca\xf1averal',        deed_price:280}},
-  'processor:grain':   {{label:'Molino de Harina',  deed_price:250}},
-  'processor:textiles':{{label:'Taller de Tejer',   deed_price:300}},
-  'processor:fish':    {{label:'Saladero',           deed_price:150}},
-  'processor:meat':    {{label:'Carnicer\xeda',       deed_price:200}},
-  'finisher:grain':    {{label:'Panader\xeda',        deed_price:220}},
-  'finisher:textiles': {{label:'Sastre\xeda',         deed_price:400}},
-  'finisher:spirits':  {{label:'Destiler\xeda',       deed_price:350}},
-}};
+const BUILDING_CATALOGUE_JS = {_BUILD_CATALOGUE_JS};
 
 function updateBuildPrice() {{
   const chain = document.getElementById('buildChain').value;
@@ -4322,7 +4314,7 @@ function updateBuildPrice() {{
   const el    = document.getElementById('buildPriceInfo');
   if (spec) {{
     const budget = parseFloat(document.getElementById('buildBudget').value) || 0;
-    el.textContent = 'Escritura: ' + spec.deed_price + ' PoE + capital: ' + budget + ' PoE = Total ' + (spec.deed_price + budget) + ' PoE';
+    el.textContent = 'Obra: ' + spec.work + ' PoE + capital: ' + budget + ' PoE = Total ' + (spec.work + budget) + ' PoE';
   }} else {{ el.textContent = 'Combinaci\xf3n no disponible.'; }}
 }}
 function updateBuildStages() {{ updateBuildPrice(); }}
@@ -4335,7 +4327,7 @@ function _renderConstruirPanel() {{
     STAGES.forEach(([st, stLabel]) => {{
       const spec = BUILDING_CATALOGUE_JS[st + ':' + c];
       if (!spec) return;
-      catRows.push('<tr><td>' + (GOOD_NAMES[c]||c) + '</td><td>' + stLabel + '</td><td>' + spec.label + '</td><td style="text-align:right">' + spec.deed_price + ' PoE</td></tr>');
+      catRows.push('<tr><td>' + (GOOD_NAMES[c]||c) + '</td><td>' + stLabel + '</td><td>' + spec.label + '</td><td style="text-align:right">' + spec.work + ' PoE</td></tr>');
     }});
   }});
   const catBody = document.getElementById('catalogueBody');

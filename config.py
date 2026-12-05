@@ -273,6 +273,12 @@ TOWN_DEPOT_GOODS: dict = {
     "teja":        TOWN_TEJA_REGEN,
 }
 TOWN_DEPOT_CAP_MULT:        int   = 3
+# Stage 1.5 of the market: equal bids take turns at being first (market.rotate_ties).
+# For these goods, the building materials a work takes unit by unit, equal bids
+# also share an offer too small for all of them in proportion to what each asks
+# (market.tie_share): with the 1586 start some 25 houses bid the same ceiling for
+# cut_timber, and a player's work, posted last, got nothing and was abandoned.
+MARKET_TIE_SHARE_GOODS: tuple = tuple(TOWN_DEPOT_GOODS)
 TOWN_DEPOT_TREASURY_SHARE:  float = 0.05
 DEMAND_SCALE_POP:           int   = 8_000
 BASE_CLOTHING_DEMAND:       int   = 20    # garments per turn at equilibrium
@@ -726,6 +732,12 @@ REENTRY_GOLD_MULT:         float = 1.2
 WORKER_COMMIT_TURNS:        int   = 4   # turns between workforce changes
 # Maximum workers hired or fired in a single decision (rate limiter).
 MAX_WORKER_CHANGE_PER_TURN: int   = 3
+# A processor or finisher holding more of its own output unsold than this many
+# turns of what its target hands would make hires nobody; if its inputs in hand also cannot
+# keep its hands busy, it sheds the idle hands (Building.staffing_cap). Before
+# Dec 2026 the hiring rule looked only at the capacity ceiling: the Aserradero
+# hired up to 26 hands with 100+ cut_timber unsold and no logs, and failed.
+STAFF_GLUT_TURNS:           int   = 4
 
 # ── Processor/Finisher starting inventory (warm-start) ──────────────────────
 # Processors spawn with this many turns of intermediate output pre-made, so
@@ -794,7 +806,7 @@ GOV_HOUSING_BRICK_MESONES:         float = 25.0
 GOV_HOUSING_TIMBER_CASAS_GRANDES:  float = 25.0
 GOV_HOUSING_BRICK_CASAS_GRANDES:   float = 40.0
 
-# Stone, lime and tile (Dec 2026, CONSTRUCTION_ECONOMY_REVIEW §4 option B):
+# Stone, lime and tile (Dec 2026, docs/CONSTRUCTION_ECONOMY_REVIEW.md (branch art-ashes) §4 option B):
 # Casas Comunes (poor):  a tiled roof
 # Mesones (middle):      tiled roof, lime mortar
 # Casas Grandes (high):  coral-stone walls in lime mortar, tiled roof
@@ -964,11 +976,12 @@ MILL_CONSTRUCTION_COST:      float = 350.0   # press, rollers, millstone, shed
 WORKSHOP_CONSTRUCTION_COST:  float = 500.0   # looms, frames, finishing equipment
 BODEGA_CONSTRUCTION_COST:    float = 250.0   # stone warehouse near the port
 
-# Demolition return — fraction of construction cost recovered when torn down.
+# Demolition return — share of a building's materials (obras.plan, in its material)
+# salvaged in kind into its house's store when torn down (Casa.remove_building).
 DEMOLISH_RETURN_RATE:        float = 0.40
 
 # ---------------------------------------------------------------------------
-# WORKS  (obras.py; docs REBUILDING_SYSTEM.md R1/R2, CONSTRUCTION_ECONOMY_REVIEW.md §5a, §8)
+# WORKS  (obras.py; docs/REBUILDING_SYSTEM.md (branch art-ashes) R1/R2, docs/CONSTRUCTION_ECONOMY_REVIEW.md (branch art-ashes) §5a, §8)
 # ---------------------------------------------------------------------------
 # Every building takes materials and time: a new building, a rebuild and a
 # repair are each a work in the book of works. Mode "administracion": the
@@ -1023,7 +1036,8 @@ BUILD_NEW_MATERIAL:   str   = "timber"      # a new building when its builder na
 # the labour of building it new in its material, in REPAIR_TURNS.
 REPAIR_SHARE:         float = 0.25
 REPAIR_TURNS:         int   = 1
-# Output by condition, where production happens (farm, mill, workshop).
+# Output by condition, where production happens (farm, mill, workshop), and a
+# bodega's storage capacity (Bodega.capacity_working).
 REBUILD_DAMAGED_OUTPUT: float = 0.6
 BUILD_CONDITION_OUTPUT: dict = {"razed": 0.0, "damaged": REBUILD_DAMAGED_OUTPUT, "sound": 1.0}
 # A house's open works, all goods together, bid each turn for materials worth (at base
@@ -1034,6 +1048,12 @@ WORKS_MATERIAL_CASH_SHARE: float = 0.5
 # the building keeps what it had (a new one never comes into service), materials
 # drawn in are sunk. Rule-driven houses then rebuild it in a cheaper material.
 WORKS_STALL_TURNS: int = 6
+# After a work is abandoned, its building takes no new work (REPAIR or REBUILD) for
+# this many turns: rule-driven houses wait, an agent's order is refused with the
+# turn it may try again. Without it a stalled repair was reopened at once and
+# abandoned again, 2-4 times on one building (PR #12 note, finding 5), each time
+# sinking the materials drawn in. Four turns lets the market refill.
+WORKS_ABANDON_COOLDOWN_TURNS: int = 4
 # Rule-driven houses (obras.rule_houses): one open work a house at a time;
 # repair what produces first, then rebuild; stone when cash covers the stone
 # work plus RULE_WORKS_CASH_TURNS turns of the house's running costs, timber
@@ -1042,25 +1062,95 @@ RULE_WORKS_MAX_OPEN:   int = 1
 RULE_WORKS_CASH_TURNS: int = 6
 RULE_WORKS_MIN_RUNNING_COST: float = 20.0   # running cost assumed when the house has no last-turn figure
 
+# ── Wear (obras.wear; contracts slice, step A). Each turn every sound building of a
+# live house that is not under works draws once from the engine's generator and
+# becomes damaged with this chance, by its material: thatch wears fastest, stone
+# slowest. A damaged building is repaired with REPAIR (rule-driven houses repair
+# their producers first). Player-owned buildings do not wear: the player has no
+# REPAIR path yet. Damaged does not wear further on its own.
+# About one in 50 turns for thatch, one in 80 for timber, one in 250 for stone.
+WEAR_ENABLED: bool = True
+WEAR_ODDS_PER_TURN: dict = {"thatch": 0.02, "timber": 0.0125, "stone": 0.004}
+
+# ── The wall by auction (muralla.py; contracts slice, step D) ───────────────────
+# The Governor's muralla line: MURALLA_STRETCHES stretches, each a work of stone
+# (piedra and cal) and labour. The Crown cries one stretch at a time when the
+# treasury holds what it owes on the line + the ceiling + MURALLA_TREASURY_FLOOR,
+# with up to MURALLA_MAX_UNDER_WORKS stretches under works at once.
+MURALLA_ENABLED:            bool  = True
+MURALLA_STRETCHES:          int   = 24
+MURALLA_STRETCH_MATERIALS:  dict  = {"piedra": 30, "cal": 15}      # 60 + 120 PoE at base prices
+MURALLA_STRETCH_LABOUR:     float = 150.0                          # paid to PAY_STRATUM["construction"]
+MURALLA_STRETCH_TURNS:      int   = 4
+MURALLA_CEILING_MARGIN:     float = 1.3     # ceiling = (materials at market + labour) x this
+MURALLA_AUCTION_TURNS:      int   = 2       # bids taken for this many turns after the pregón
+MURALLA_MAX_UNDER_WORKS:    int   = 2
+MURALLA_TREASURY_FLOOR:     float = 300.0
+# Who may BID until the builders' guild (step F) gives a builder's licence: a live
+# house with this licence (masonry is an industry), with cash of at least
+# MURALLA_BID_MIN_CASH and MURALLA_BID_CASH_SHARE of its bid (it buys the materials
+# before the instalments catch up). A bid under MURALLA_BID_FLOOR_SHARE of the
+# ceiling is not a sound bid.
+MURALLA_BID_LICENCE:        str   = "industry"
+MURALLA_BID_MIN_CASH:       float = 300.0
+MURALLA_BID_CASH_SHARE:     float = 0.3
+MURALLA_BID_FLOOR_SHARE:    float = 0.5
+# Payment of the winning bid (treasury -> the builder house): an advance at the award,
+# the middle pro rata to the turns of work done, the retention when the stretch stands.
+MURALLA_ADVANCE_SHARE:      float = 0.2
+MURALLA_RETENTION_SHARE:    float = 0.2
+# A winner that has not finished by award + MURALLA_STRETCH_TURNS + this many turns,
+# or whose work the book abandons, loses the contract and pays this share of its bid.
+MURALLA_GRACE_TURNS:        int   = 6
+MURALLA_PENALTY_SHARE:      float = 0.25
+# A builder whose contract failed may not bid for any stretch for this many turns (two
+# years), nor ever again for the stretch it failed (QA 2026-12-04, finding 2: the same
+# Calera failed one stretch three times, each time sinking its materials).
+MURALLA_FAILED_BAR_TURNS:   int   = 8
+# No bidder: the Crown builds por administración, dearer: materials and labour x this;
+# it buys the materials from the houses that hold them, at most this share of the
+# treasury a turn.
+MURALLA_ADMIN_COST_FACTOR:  float = 1.4
+MURALLA_ADMIN_TREASURY_SHARE: float = 0.10
+# Rule-driven houses of the builders' trades bid: cost (own-made materials at
+# MURALLA_RULE_OWN_COST_SHARE of the price) x (1 + a margin drawn in MURALLA_RULE_MARGIN),
+# when cash covers MURALLA_RULE_CASH_COVER of that cost (and the BID gates pass).
+MURALLA_RULE_BIDDER_CHAINS: tuple = ("timber", "masonry", "stone", "tile")
+MURALLA_RULE_MARGIN:        tuple = (0.05, 0.25)
+MURALLA_RULE_OWN_COST_SHARE: float = 0.7
+MURALLA_RULE_CASH_COVER:    float = 0.5
+# The example bid in a house's briefing while a stretch is cried (muralla.bid_line):
+# its cost x this, at most the ceiling. The middle of MURALLA_RULE_MARGIN.
+MURALLA_BRIEFING_BID_MARKUP: float = 1.15
+
 # ── The 1586 start (design §3): a seeded third of buildings razed, a third
 # damaged, a third sound. OFF by default so the golden run stays comparable.
 START_1586_THIRDS:     bool  = False
 START_1586_SEED_SALT:  int   = 1586        # its own generator: the main one is not disturbed
-# Only town buildings take the thirds (Daniel, handoff 2026-12-04 step B): the
-# farms, quarries, clay pits and timber camps, and the sawmills, kilns, lime
-# kilns and tile works, stood outside the town and are spared (sound). Without
-# them the city has no cut_timber to rebuild with, since the reserve is the
-# Governor's (G1).
-START_1586_SPARED_KINDS:  tuple = ("farm",)
+# Daniel, 2026-12-04: only the producers of building materials are spared: the
+# farms and mills of the timber, masonry (brick), stone and tile chains (timber
+# camps, clay pits, the quarry; the sawmill, brick kiln, lime kiln, tile works).
+# Without them the city has nothing to rebuild with. Every other farm takes the
+# thirds like the town's buildings (START_1586_SPARED_KINDS is empty).
+START_1586_SPARED_KINDS:  tuple = ()
 START_1586_SPARED_CHAINS: tuple = ("timber", "masonry", "stone", "tile")
-# Weight of being drawn razed, by material (thatch and timber burn).
-START_1586_RAZE_WEIGHT: dict = {"thatch": 3.0, "timber": 2.0, "stone": 0.5}
-# Material at the start, by building kind: mostly thatch and timber, some stone.
+# Weight of being drawn razed, by material. History (Daniel): the Governor counted
+# 248 houses burned or pulled down in 1586, two thirds of them of stone and tile:
+# Drake's men pulled down the good houses to press the ransom, so stone is not
+# spared. Stone weighs 4, thatch and timber 1.
+START_1586_RAZE_WEIGHT: dict = {"thatch": 1.0, "timber": 1.0, "stone": 4.0}
+# Material at the start, by building kind. Daniel, 2026-12-04 (E32): the houses' own
+# town buildings round the Plaza (mills, workshops, bodegas) start mostly stone and tile;
+# farms keep thatch and timber; the spared producers are not drawn and keep theirs.
+# Measured over seeds 1-40 of each roster: stone is 42% / 43% of the drawn buildings
+# and 64% / 71% of the razed (cartagena_1600 / default), about the history's two
+# thirds; a stone building is razed about half the time (0.51 / 0.55). Before (mill
+# 0.1, workshop 0.2, bodega 0.6 stone) stone was 11-12% of the drawn and 22-27% of the razed.
 START_1586_MATERIAL_ODDS: dict = {
-    "farm":     {"thatch": 0.7, "timber": 0.3, "stone": 0.0},
-    "mill":     {"thatch": 0.3, "timber": 0.6, "stone": 0.1},
-    "workshop": {"thatch": 0.2, "timber": 0.6, "stone": 0.2},
-    "bodega":   {"thatch": 0.0, "timber": 0.4, "stone": 0.6},
+    "farm":     {"thatch": 0.7,  "timber": 0.3, "stone": 0.0},
+    "mill":     {"thatch": 0.05, "timber": 0.3, "stone": 0.65},
+    "workshop": {"thatch": 0.0,  "timber": 0.4, "stone": 0.6},
+    "bodega":   {"thatch": 0.0,  "timber": 0.2, "stone": 0.8},
 }
 
 # Per-turn maintenance overhead (in addition to worker upkeep).
@@ -1634,6 +1724,20 @@ RESIDENCIA_MAX_TURNS_IN_HAND:  float = 3.0    # more than three turns of spendin
 MSG_OFFER_TTL:          int   = 4      # turns an unanswered offer stays open
 MSG_MAX_OPEN_OFFERS:    int   = 3      # open offers one agent may have out at once
 MSG_MAX_PER_TURN:       int   = 3      # messages one agent may send in one turn
+# The letters section of a briefing lists at most this many of the open offers to the
+# house (the newest), as it lists at most 3 answers and 3 words: any number of houses
+# may each have MSG_MAX_OPEN_OFFERS out, so without a cap the briefing had no bound.
+BRIEFING_MAX_OPEN_OFFERS: int = 3
+# Every other list in a briefing that can grow is capped too (QA 2026-12-04, finding 4: the
+# debts and cases had no cap, and 45 open debts took the briefing over its budget). Each list
+# shows at most this many items and says how many more there are (glossary.capped / names):
+BRIEFING_MAX_DEBTS:   int = 3   # loans the house owes, and again loans it made (the largest first)
+BRIEFING_MAX_CASES:   int = 2   # cases before the Governor that name the house
+BRIEFING_MAX_RECORDS: int = 3   # other lines of one kind: contraband landings, licences granted or revoked,
+                                # Cabildo motions and tasas, goods held by the Crown, inquiries after its books,
+                                # daughters married out; the Governor's goods held, by house
+BRIEFING_MAX_NAMES:   int = 6   # names in one line: gremio members, breaches, a motion's supporters,
+                                # Cabildo candidates, ayes and nays, kin, children; the Governor's donors and waiting list
 
 # ── Intel and lies (intel.py; docs/INTEL_AND_LIES.md) ──
 INTEL_REVEAL_TURNS:     int   = 3      # turns before a recipient is shown what the books held when it was told

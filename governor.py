@@ -828,6 +828,9 @@ class Governor:
             bread_add = min(food_budget * 0.4 / max(0.01, bread_price), 12.0)
             town.endowment['grain'] = town.endowment.get('grain', 0.0) + grain_add
             town.endowment['bread'] = town.endowment.get('bread', 0.0) + bread_add
+            if hasattr(town, "add_crown_stock"):          # bought with treasury money: sold for the treasury
+                town.add_crown_stock('grain', grain_add)
+                town.add_crown_stock('bread', bread_add)
             # Charge what the food cost. The quantities above are capped, so the
             # full budget used to buy at most ~200 PoE of food for up to 800 PoE.
             food_budget = min(food_budget, grain_add * grain_price + bread_add * bread_price)
@@ -914,8 +917,10 @@ class Governor:
                     if materials_ok:
                         # Consume the physical materials (supply-chain gating)
                         for good, need in materials.items():
-                            town.endowment[good] = max(
-                                0.0, town.endowment.get(good, 0.0) - need)
+                            if hasattr(town, "draw_for_crown"):     # the depot's own units first
+                                town.draw_for_crown(good, need)
+                            else:
+                                town.endowment[good] = max(0.0, town.endowment.get(good, 0.0) - need)
                         material_cost = 0.0  # already included in construction_cost
 
                 if not materials_ok:

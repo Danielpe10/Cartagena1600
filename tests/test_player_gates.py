@@ -189,3 +189,15 @@ def test_an_overflowing_id_is_a_400_not_a_crash(client):
     c, sim = client
     assert c.post("/api/player/dispatch", json={"ship_id": 1e309, "good": "grain", "qty": 1}).status_code in (400, 422)
     assert c.post("/api/player/contract", json={"good": "grain", "agent_id": 1e309, "qty_per_turn": 1, "max_price": 3}).status_code in (400, 404, 422)
+
+
+def test_buying_a_building_needs_the_works_cost_and_the_budget_in_cash(client):
+    c, sim = client
+    from player import building_prices
+    work = building_prices()["farm:grain"]["work"]
+    sim.player.gold = work + 10
+    for budget in (1e308, 11):
+        r = c.post("/api/player/building", json={"building_type": "farm:grain", "budget": budget})
+        assert r.status_code == 422 and r.get_json()["gate"] == "means"
+    assert sim.player.gold == work + 10
+    assert agent_actions.last_decision["gate"] == "means"
