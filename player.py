@@ -36,6 +36,7 @@ from resources import BASE_PRICES, RESOURCES
 
 if TYPE_CHECKING:
     from market import Market, BuyOrder
+    from engine import SimEngine
 
 
 # ---------------------------------------------------------------------------

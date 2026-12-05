@@ -93,7 +93,7 @@ from buildings.bodega     import Bodega
 from world                import World, CITY_PROFILES, TRADE_ROUTES
 from resources            import TEXTILES_CHAIN, SPIRITS_CHAIN  # kept for backwards-compat
 from fleet                import FleetManager  # F3.1 — fleet registry + F3.2 pirate system
-from player               import PlayerCasa, _PLAYER_ID_BASE    # Phase B.1 — player economic actor
+from player               import PlayerBuilding, PlayerCasa, _PLAYER_ID_BASE    # Phase B.1 — player economic actor
 
 
 # ---------------------------------------------------------------------------
