@@ -1118,7 +1118,7 @@
         "who": "governor",
         "args": "<garrison|guards|patrols|sanitation|housing|escolta> <PoE per turn | auto>",
         "standing": "the Governor",
-        "limit": "up to GOV_ORDER_SPEND_MAX_MULT × the line's full-effect level; paid pro rata if the treasury is short",
+        "limit": "up to GOV_ORDER_SPEND_MAX_MULT × the line's full-effect level, or the rule's own cap where a full chest has raised it; housing only what the building fund has room for; paid pro rata if the treasury is short",
         "es": "manda el gasto de una partida"
       },
       "DENY": {
@@ -1367,6 +1367,406 @@
       "cartagena_1600": {
         "era": 1600,
         "population": 8000
+      }
+    }
+  },
+  "engine_holds": {
+    "defined_in": "engine.py SimEngine.__init__ (self.X = Class(...))",
+    "items": {
+      "market": {
+        "class": "Market",
+        "defined_in": "market.py"
+      },
+      "gremios": {
+        "class": "GremioBook",
+        "defined_in": "gremios.py"
+      },
+      "petitions": {
+        "class": "PetitionBook",
+        "defined_in": "petitions.py"
+      },
+      "messages": {
+        "class": "MessageBook",
+        "defined_in": "messages.py"
+      },
+      "relations": {
+        "class": "RelationBook",
+        "defined_in": "relations.py"
+      },
+      "people": {
+        "class": "PeopleBook",
+        "defined_in": "people.py"
+      },
+      "intel": {
+        "class": "IntelBook",
+        "defined_in": "intel.py"
+      },
+      "politics": {
+        "class": "PoliticsBook",
+        "defined_in": "politics.py"
+      },
+      "cabildo": {
+        "class": "CabildoBook",
+        "defined_in": "cabildo.py"
+      },
+      "residencia": {
+        "class": "Residencia",
+        "defined_in": "residencia.py"
+      },
+      "town": {
+        "class": "Town",
+        "defined_in": "town.py"
+      },
+      "governor": {
+        "class": "Governor",
+        "defined_in": "governor.py"
+      },
+      "world": {
+        "class": "World",
+        "defined_in": "world.py"
+      },
+      "fleet_manager": {
+        "class": "FleetManager",
+        "defined_in": "fleet.py"
+      },
+      "ledger": {
+        "class": "Ledger",
+        "defined_in": "ledger.py"
+      },
+      "shipment_ids": {
+        "class": "ShipmentIds",
+        "defined_in": "agents/merchant.py"
+      }
+    }
+  },
+  "turn_order": {
+    "defined_in": "engine.py SimEngine.run_turn, first call of each step, in source order",
+    "items": [
+      "engine._use_counters",
+      "ledger.begin_turn",
+      "engine.money_stock",
+      "people.ensure",
+      "people.tick",
+      "gremios.sweep",
+      "petitions.sweep",
+      "messages.sweep",
+      "intel.reveal",
+      "town.depot_cap",
+      "market.get_price",
+      "town.depot_receive",
+      "governor.health_check",
+      "governor.receive_situado",
+      "town.crown_pay",
+      "governor.act",
+      "town.regenerate",
+      "town.apply_labour_modifier",
+      "world.reset_deliveries",
+      "world.nudge_external_prices",
+      "world.snapshot",
+      "market.post_sell_order",
+      "engine._process_bodega_deposits",
+      "engine._deliver_pending_imports",
+      "engine._execute_contracts",
+      "engine._execute_routes",
+      "market.clear",
+      "gremios.settle",
+      "market.crown_purchases",
+      "fleet_manager.clear_attack_logs",
+      "fleet_manager.sync_all",
+      "market.post_import_sell_order",
+      "engine._merchant_import_step",
+      "engine._bodega_restock_step",
+      "engine._assign_charter_cargo",
+      "town.update_happiness",
+      "governor.fund_treasury",
+      "town.pay_crown_sales",
+      "town.allocate_strata_income",
+      "ledger.take_pending",
+      "engine._gold_recirculation_step",
+      "engine._credit_step",
+      "engine._was_bankrupt",
+      "engine._respawn_dead_chains",
+      "town.record_tax_turn",
+      "engine._city_growth_check",
+      "engine._tick_player_ships",
+      "market.price_snapshot",
+      "town.snapshot",
+      "governor.snapshot",
+      "fleet_manager.snapshot",
+      "gremios.snapshot",
+      "petitions.snapshot",
+      "messages.snapshot",
+      "people.snapshot",
+      "politics.snapshot",
+      "cabildo.absorb",
+      "cabildo.snapshot",
+      "residencia.absorb",
+      "residencia.snapshot",
+      "intel.snapshot",
+      "relations.absorb",
+      "relations.snapshot",
+      "ledger.snapshot",
+      "engine._print_turn"
+    ]
+  },
+  "turn_log_keys": {
+    "defined_in": "engine.py: the turn_log dict and every turn_log[key] = ...; 'from' lists what the engine holds that is read where the key is written (directly; a value passed through a local name is not followed)",
+    "items": {
+      "events": {
+        "set_in": "engine._respawn_dead_chains",
+        "from": [
+          "town",
+          "governor",
+          "_last_city_tier",
+          "player"
+        ]
+      },
+      "turn": {
+        "set_in": "engine.run_turn",
+        "from": []
+      },
+      "agent_actions": {
+        "set_in": "engine.run_turn",
+        "from": []
+      },
+      "trades": {
+        "set_in": "engine.run_turn",
+        "from": []
+      },
+      "market": {
+        "set_in": "engine.run_turn",
+        "from": [
+          "market"
+        ]
+      },
+      "town": {
+        "set_in": "engine.run_turn",
+        "from": [
+          "town"
+        ]
+      },
+      "governor": {
+        "set_in": "engine.run_turn",
+        "from": [
+          "governor"
+        ]
+      },
+      "agents": {
+        "set_in": "engine.run_turn",
+        "from": [
+          "agents"
+        ]
+      },
+      "depot": {
+        "set_in": "engine.run_turn",
+        "from": []
+      },
+      "world": {
+        "set_in": "engine.run_turn",
+        "from": [
+          "world"
+        ]
+      },
+      "tariff_revenue": {
+        "set_in": "engine.run_turn",
+        "from": [
+          "market"
+        ]
+      },
+      "exports_by_good": {
+        "set_in": "engine.run_turn",
+        "from": []
+      },
+      "city": {
+        "set_in": "engine.run_turn",
+        "from": [
+          "agents"
+        ]
+      },
+      "works": {
+        "set_in": "engine.run_turn",
+        "from": [
+          "obras"
+        ]
+      },
+      "fleets": {
+        "set_in": "engine.run_turn",
+        "from": [
+          "fleet_manager"
+        ]
+      },
+      "pending_imports": {
+        "set_in": "engine.run_turn",
+        "from": [
+          "_pending_imports",
+          "agents",
+          "market"
+        ]
+      },
+      "bodega_import_queue": {
+        "set_in": "engine.run_turn",
+        "from": [
+          "bodega_import_queue"
+        ]
+      },
+      "gremios": {
+        "set_in": "engine.run_turn",
+        "from": [
+          "gremios"
+        ]
+      },
+      "petitions": {
+        "set_in": "engine.run_turn",
+        "from": [
+          "petitions"
+        ]
+      },
+      "messages": {
+        "set_in": "engine.run_turn",
+        "from": [
+          "messages"
+        ]
+      },
+      "people": {
+        "set_in": "engine.run_turn",
+        "from": [
+          "people"
+        ]
+      },
+      "politics": {
+        "set_in": "engine.run_turn",
+        "from": [
+          "politics",
+          "petitions"
+        ]
+      },
+      "cabildo": {
+        "set_in": "engine.run_turn",
+        "from": [
+          "cabildo"
+        ]
+      },
+      "residencia": {
+        "set_in": "engine.run_turn",
+        "from": [
+          "residencia"
+        ]
+      },
+      "intel": {
+        "set_in": "engine.run_turn",
+        "from": [
+          "intel"
+        ]
+      },
+      "relations": {
+        "set_in": "engine.run_turn",
+        "from": [
+          "relations"
+        ]
+      },
+      "chronicle": {
+        "set_in": "engine.run_turn",
+        "from": [
+          "log"
+        ]
+      },
+      "flows": {
+        "set_in": "engine.run_turn",
+        "from": [
+          "ledger"
+        ]
+      }
+    }
+  },
+  "state_outside_the_engine": {
+    "defined_in": "module-level and class-level state in the simulation and the brain. A world saved by worldstate.py resumes exactly only if what matters here is saved or set again; 'put_back_by' says who sets it again for a world (empty: nobody). It is a text search, a hint for review and not a proof",
+    "items": {
+      "agent_actions.py": {
+        "PERSISTENT_HOUSES": {
+          "kind": "read from the environment when the module loads",
+          "put_back_by": [
+            "worldstate.py on load"
+          ]
+        },
+        "_DRY": {
+          "kind": "rebound by a function (global)",
+          "put_back_by": []
+        },
+        "_overrides": {
+          "kind": "a table that code adds to",
+          "put_back_by": [
+            "worldstate.py on load"
+          ]
+        },
+        "last_decision": {
+          "kind": "a table that code adds to",
+          "put_back_by": []
+        }
+      },
+      "market.py": {
+        "_effective_alcabala_ordinaria": {
+          "kind": "rebound by a function (global)",
+          "put_back_by": [
+            "worldstate.py on load"
+          ]
+        },
+        "_player_alcabala_rates": {
+          "kind": "rebound by a function (global)",
+          "put_back_by": [
+            "worldstate.py on load"
+          ]
+        }
+      },
+      "ledger.py": {
+        "CURRENT": {
+          "kind": "rebound by a function (global)",
+          "put_back_by": [
+            "worldstate.py on load",
+            "the engine, each turn"
+          ]
+        }
+      },
+      "player.py": {
+        "PlayerCasa._id_counter": {
+          "kind": "a counter on the class",
+          "put_back_by": [
+            "worldstate.py on load"
+          ]
+        }
+      },
+      "agents/base.py": {
+        "Agent._id_counter": {
+          "kind": "a counter on the class",
+          "put_back_by": [
+            "the engine, each turn"
+          ]
+        }
+      },
+      "agents/merchant.py": {
+        "_ids": {
+          "kind": "rebound by a function (global)",
+          "put_back_by": [
+            "the engine, each turn"
+          ]
+        }
+      },
+      "cerebro/cerebro_cartagena.py": {
+        "HTTP_TIMEOUT": {
+          "kind": "read from the environment when the module loads",
+          "put_back_by": []
+        },
+        "_STOCK_FACTOR": {
+          "kind": "rebound by a function (global)",
+          "put_back_by": []
+        },
+        "_schema_refused": {
+          "kind": "a table that code adds to",
+          "put_back_by": []
+        },
+        "_xai_model_cache": {
+          "kind": "a table that code adds to",
+          "put_back_by": []
+        }
       }
     }
   }

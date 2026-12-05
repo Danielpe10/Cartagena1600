@@ -1,12 +1,12 @@
 # Cartagena 1600 — Agents and World: where we stand, and the two lines ahead
 
-*Written 2026-12-02, at the end of the first stretch of agent work (sessions 9-21 of Workstream A); status brought up to date the same evening (A1-A3, B1-B3 and B8 built; B10 module built, not yet wired).
+*Written 2026-12-02, at the end of the first stretch of agent work (sessions 9-21 of Workstream A); status brought up to date the same evening (A1-A3, B1-B3 and B8 built; B10 built and wired).
 This is the entry point; `docs/README.md` is the map of every document. The detailed records stay where they are:*
 - `docs/AGENT_SYSTEM_DESIGN.md` — design decisions and every live run, section by section (1-29)
 - `docs/AGENT_ARCHITECTURE_REVIEW.md` — the architecture review, the target shape, steps 1, 2 and 4 as built, the score sheets
 - `docs/ECON_REVIEW_FINDINGS_2026-12-01.md` — the economy review: bugs, money flows, era, wages
 - `docs/WORKSTREAM_ECONOMY_REVIEW.md` — the session log
-- `docs/INTEL_AND_LIES.md` — B10: spying, sold reports, claims that may be false (module built, not wired)
+- `docs/INTEL_AND_LIES.md` — B10: spying, sold reports, claims that may be false (built and wired 2026-12-02)
 
 ---
 
@@ -207,7 +207,7 @@ The two lines meet in one place: an agent's memory of others. That is what makes
 5. **A2 Options table** and **A3 Lesson verification**. *Built (sessions 24, 25).*
 6. **B1 People** and **B2 Family relationships**. *Built (session 26).*
 7. **B5 Residencia**, then **B4 Cabildo**, then **B6 Favour and contraband**. *Not built.*
-8. **A4 Role profiles**, **A6 Persistence**, **A7 Verb registry** as the cast grows. *Not built.*
+8. **A4 Role profiles**, **A6 Persistence**, **A7 Verb registry** as the cast grows. *Not built.* (A6, added 2026-12-03: the world saves and loads since 2026-12-03, `worldstate.py`; the brain's memory does not.)
 9. **B10 Intel and lies** — added 2026-12-02 (evening): the cheapest high-impact step after the letters, since it needs only what exists (letters, ledger, chronicle) and costs no tokens. *Built and wired (2026-12-02); decisions for Daniel in §6 of the intel doc.*
 
 Git: the work through session 26 is committed (last at the time of writing: `e24a656`). `intel.py`, `tests/test_intel.py` and `docs/INTEL_AND_LIES.md` are new and not yet committed.

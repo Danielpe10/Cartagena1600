@@ -21,6 +21,7 @@ from flask_cors import CORS
 import config as cfg
 from engine import SimEngine
 from trade_policy import PlayerDirectives, TradePolicy
+import player_gates
 import city_map as _city_map
 
 app  = Flask(__name__)
@@ -556,7 +557,7 @@ body{{font-family:'IM Fell English',Georgia,serif;background:var(--parch);color:
   <div class="stat-box"><span class="lbl">Turno</span><span class="val" id="sTurn">—</span></div>
   <div class="stat-box"><span class="lbl">Ciudad</span><span class="val" id="sTier">—</span></div>
   <div class="stat-box"><span class="lbl">Población</span><span class="val" id="sPop">—</span></div>
-  <div class="stat-box"><span class="lbl">Satisfacción</span><span class="val" id="sHap">—</span></div>
+  <div class="stat-box"><span class="lbl">Contento</span><span class="val" id="sHap">—</span></div>
   <div class="stat-box"><span class="lbl">Tesoro</span><span class="val" id="sTreasury">—</span></div>
   <div class="stat-box"><span class="lbl">Alcabala</span><span class="val" id="sTax">—</span></div>
   <span id="turnMsg"></span>
@@ -615,7 +616,7 @@ body{{font-family:'IM Fell English',Georgia,serif;background:var(--parch);color:
         <div class="chart-panel" id="panelCiudad">
           <div class="chart-title-row">
             <div class="chart-title">Población y Vivienda</div>
-            <div class="chart-title">Satisfacción por Estrato</div>
+            <div class="chart-title">Contento por Calidad</div>
           </div>
           <div class="charts-row">
             <div class="cw"><canvas id="popChart"></canvas></div>
@@ -625,7 +626,7 @@ body{{font-family:'IM Fell English',Georgia,serif;background:var(--parch);color:
           <div id="demandWrap">
             <table id="demandTable">
               <thead><tr>
-                <th>Bien</th><th>Estrato</th><th>Necesita</th><th>Disponible</th>
+                <th>Bien</th><th>Calidad</th><th>Necesita</th><th>Disponible</th>
                 <th>Cobertura</th><th>Precio local</th><th>Estado</th>
               </tr></thead>
               <tbody id="demandBody">
@@ -741,10 +742,10 @@ body{{font-family:'IM Fell English',Georgia,serif;background:var(--parch);color:
           <div class="charts-row" style="height:160px">
             <div class="cw" style="max-width:100%"><canvas id="goldChart"></canvas></div>
           </div>
-          <div class="tab-section-title">Bolsas Estamentales (PoE)</div>
+          <div class="tab-section-title">Bolsas por Calidad (PoE)</div>
           <table style="width:100%;border-collapse:collapse;font-size:0.85rem;margin-bottom:.4rem">
             <thead><tr style="background:var(--wood);color:var(--parch)">
-              <th style="padding:4px 8px;text-align:left">Estamento</th>
+              <th style="padding:4px 8px;text-align:left">Calidad</th>
               <th style="padding:4px 8px;text-align:right" title="Salarios + dotación de la Corona este turno">+ Ingreso</th>
               <th style="padding:4px 8px;text-align:right" title="Gasto en bienes de consumo este turno">− Gastado</th>
               <th style="padding:4px 8px;text-align:right" title="Saldo disponible para el próximo turno">Saldo</th>
@@ -995,7 +996,7 @@ body{{font-family:'IM Fell English',Georgia,serif;background:var(--parch);color:
           </div>
           <div class="tab-section-title" style="margin:.3rem 0 .35rem">Mano de Obra</div>
           <div class="strata-2col" id="laborCards"></div>
-          <div class="tab-section-title" style="margin:.1rem 0 .35rem">📣 Voz Popular — Canasta por Estrato</div>
+          <div class="tab-section-title" style="margin:.1rem 0 .35rem">📣 Voz Popular — Canasta por Calidad</div>
           <div class="fac-panel" id="canastCards"></div>
 
         </div><!-- /panelPolitica -->
@@ -1096,7 +1097,7 @@ body{{font-family:'IM Fell English',Georgia,serif;background:var(--parch);color:
                  SUB-PANEL: DIARIO P&L
             ═════════════════════════════════════════════════════════ -->
             <div class="jugador-panel" id="jDiario" style="display:none;flex-direction:column;overflow-y:auto;flex:1">
-              <div class="tab-section-title">📜 Diario Económico — P&amp;L por Turno</div>
+              <div class="tab-section-title">📜 Diario Económico — Ganancia y Pérdida por Turno</div>
               <div style="overflow-x:auto;flex-shrink:0">
                 <table class="order-table" id="diarioTable">
                   <thead><tr>
@@ -1744,7 +1745,7 @@ function updateMarket(tl) {{
   const agents   = tl.agents         || [];
   const tariffRev= tl.tariff_revenue || {{}};  // per-good almojarifazgo from engine
 
-  // ── Bolsas Estamentales (Option B strata gold pools) ─────────────
+  // ── Bolsas por Calidad (Option B strata gold pools) ─────────────
   const town       = tl.town || {{}};
   const sg         = town.strata_gold    || {{}};
   const si         = town.strata_income  || {{}};
@@ -1818,7 +1819,7 @@ function updateMarket(tl) {{
     }}
   }});
 
-  // ── Subsistence production (unemployed informal economy) ─────────────
+  // ── Subsistence production (people on their own account) ─────────────
   // Added to town.endowment each turn, consumed via endowment backstop.
   // Not visible in trade records → add to "Producido" column explicitly.
   const subsistence = town.subsistence_produced || {{}};
@@ -2488,11 +2489,11 @@ const _ENCOUNTERS = {{
         {{text:'Negociar paso (−30 PoE, +Trabajadores)', treasury:-30, fac:'trabajadores', fd:4}},
         {{text:'Llamar a la guardia (combate)', treasury:0, combat:true, fac:'esclavistas', fd:-5}},
       ]}},
-    {{name:'Trabajador Desocupado', icon:'🔨',
-      desc:'Un trabajador hambriento suplica trabajo al Gobernador.',
+    {{name:'Oficial Sin Tienda', icon:'🧺',
+      desc:'Un oficial que vive de lo que hace con sus manos, sin tienda ni amo, pide al Gobernador un puesto en la plaza donde poner su tabla.',
       opts:[
-        {{text:'Dar sustento (−20 PoE, +Satisfacción)', treasury:-20, fac:'trabajadores', fd:3}},
-        {{text:'Prometer empleo (nada cuesta...)', treasury:0, fd:1}},
+        {{text:'Darle el puesto y pagarle la tabla (−20 PoE, +Trabajadores)', treasury:-20, fac:'trabajadores', fd:3}},
+        {{text:'Prometerle un puesto en la plaza (sin costo)', treasury:0, fd:1}},
       ]}},
   ],
   HACIENDAS: [
@@ -2750,7 +2751,7 @@ function drawTileMap(tl) {{
   ctx.font = `${{Math.max(7, Math.round(tw * 1.3))}}px monospace`;
   const emp = Math.round(((town.labour_pool||0) - (town.available_workers||0)) / Math.max(1, town.labour_pool||1) * 100);
   ctx.fillText(
-    `T${{turn}}  Pob:${{(town.population||0).toLocaleString()}}  Satisf:${{Math.round((town.happiness||0)*100)}}%  Empleo:${{emp}}%`,
+    `T${{turn}}  Pob:${{(town.population||0).toLocaleString()}}  Contento:${{Math.round((town.happiness||0)*100)}}%  Empleo:${{emp}}%`,
     tw, th * 2.9
   );
 
@@ -3100,7 +3101,7 @@ function drawPixelCity(tl) {{
 
   // ── Walking people sprites (pixel-art characters) ─────────────────
   const employed   = (town.labour_pool||0) - (town.available_workers||0);
-  const unemployed = town.available_workers || 0;
+  const ownAccount = town.available_workers || 0;
   const baseStreetY = groundY + S*9;  // top of street zone
 
   // Draws a tiny pixel-art person at (px, py=feet level)
@@ -3154,8 +3155,8 @@ function drawPixelCity(tl) {{
     drawPerson(spx, spy, COATS[pi%COATS.length], '#5d4037', 'walk');
   }}
 
-  // Desempleados — idle / loitering
-  const nIdle = Math.min(8, Math.round(unemployed / Math.max(1,(town.labour_pool||1)) * 12));
+  // Por cuenta propia: people in the street, on no payroll
+  const nIdle = Math.min(8, Math.round(ownAccount / Math.max(1,(town.labour_pool||1)) * 12));
   for (let pi = 0; pi < nIdle; pi++) {{
     const spx = ((pi * 113 + turn * 2) % (W - S*12)) + S*6;
     const spy = baseStreetY + S*3 + (pi%2)*S*2;
@@ -3170,7 +3171,7 @@ function drawPixelCity(tl) {{
   ctx.fillText('CARTAGENA DE INDIAS  · Anno Domini', S*2, S*6);
   ctx.fillStyle = '#ffe082';
   ctx.font = `${{S*3}}px monospace`;
-  ctx.fillText(`T${{turn}}  ·  Pob: ${{(town.population||0).toLocaleString()}}  ·  Satisf: ${{Math.round((town.happiness||0)*100)}}%  ·  Empleo: ${{Math.round(employed/Math.max(1,town.labour_pool||1)*100)}}%`, S*2, S*12);
+  ctx.fillText(`T${{turn}}  ·  Pob: ${{(town.population||0).toLocaleString()}}  ·  Contento: ${{Math.round((town.happiness||0)*100)}}%  ·  Empleo: ${{Math.round(employed/Math.max(1,town.labour_pool||1)*100)}}%`, S*2, S*12);
 
   // ── Legend bar ───────────────────────────────────────────────────
   const legEl = document.getElementById('cityLegend');
@@ -3218,19 +3219,15 @@ function updateFacciones(tl) {{
   const indAp  = Math.min(85, Math.max(15, Math.round(fp.industriales * 1.5)));
   const comAp  = Math.min(90, Math.max(40, Math.round(fp.comerciantes * 1.5 - 2)));
 
-  // Labour calma
+  // Who is on a payroll and who lives on their own account (ruling E10: no gauge is made of it)
   const pool  = town.labour_pool       || 0;
   const avail = town.available_workers || pool;
   const emp   = pool - avail;
   const ur    = pool > 0 ? avail / pool : 0;
-  const trabT   = Math.min(95, Math.max(20, Math.round(ur * 80 + 10)));
-  const trabCalma = 100 - trabT;
-  const escCalma  = 100 - Math.min(90, trabT + 17);
 
   // Helpers
   function aC(s) {{ return s<25?'#c0392b':(s<50?'#c9922a':'#27ae60'); }}
   function aSt(s) {{ return s<25?'⚠ Crisis':(s<50?'~ Inestable':(s<70?'◆ Moderado':'✓ Estable')); }}
-  function cz(c)  {{ return c>=80?'Estable':(c>=60?'Moderado':(c>=40?'Inquietud':(c>=25?'Resistencia':(c>=10?'Crisis':'Revuelta')))); }}
   function gf(g)  {{ return (Math.round(g)).toLocaleString() + ' PoE'; }}
 
   const GOOD_ES = {{grain:'Grano',fresh_fish:'Pescado fresco',salted_fish:'Pescado salado',bread:'Pan',clothing:'Ropa',flour:'Harina',cured_meat:'Carne curada',sausages:'Embutidos',smoked_fish:'Pescado ahumado',rum:'Ron',chocolate:'Chocolate',cigars:'Cigarros',fine_linen:'Lino fino',wine_cask:'Vino'}};
@@ -3335,36 +3332,12 @@ function updateFacciones(tl) {{
     facCard('⚙','Industriales', indAp,  fg.industriales,  fp.industriales,  indDiag, 'rgba(201,146,42,.03)', indPortrait)  +
     facCard('⚓','Comerciantes', comAp,  fg.comerciantes,  fp.comerciantes,  comDiag, 'rgba(39,174,96,.03)',  comPortrait);
 
-  // ── Build labour cards ────────────────────────────────────────────
-  function laborCard(icon, title, calma, rows, diag, bg) {{
-    const c = aC(calma);
-    return `<div class="fac-card" style="background:${{bg}}">
-      <div class="fac-title">${{icon}} ${{title}}</div>
-      <div style="display:flex;align-items:center;gap:.3rem">
-        <div class="fac-bar-wrap"><div style="width:${{calma}}%;height:100%;background:linear-gradient(90deg,#c0392b 0%,#c9922a 40%,#27ae60 75%)"></div></div>
-        <span style="font-family:Cinzel,serif;font-size:.76rem;font-weight:700;color:${{c}}">${{calma}}/100 — ${{cz(calma)}}</span>
-      </div>
-      <div style="display:flex;justify-content:space-between;font-size:.6rem;color:#7a5c44;margin:.05rem 0 .35rem">
-        <span>Revuelta</span><span>Resistencia</span><span>Inquietud</span><span>Moderado</span><span>Estable</span>
-      </div>
-      ${{rows}}
-      <div class="fac-diag" style="border-left-color:${{c}}">${{diag}}</div>
-    </div>`;
-  }}
-
   const poorHap  = Math.round((sh.poor||0.5)*100);
-  const trabRows = `<div class="fac-row"><span>Felicidad (pobres)</span><span style="color:${{aC(poorHap)}};font-family:Cinzel,serif">${{poorHap}}%</span></div>
-    <div class="fac-row"><span>Desempleados</span><span style="color:#c0392b;font-family:Cinzel,serif">${{avail.toLocaleString()}} (${{(ur*100).toFixed(0)}}%)</span></div>
+  const trabRows = `<div class="fac-row"><span>Contento (pobres)</span><span style="color:${{aC(poorHap)}};font-family:Cinzel,serif">${{poorHap}}%</span></div>
+    <div class="fac-row"><span>Por cuenta propia</span><span style="font-family:Cinzel,serif">${{avail.toLocaleString()}} (${{(ur*100).toFixed(0)}}%)</span></div>
     <div class="fac-row"><span>Empleados</span><span style="font-family:Cinzel,serif">${{emp.toLocaleString()}}</span></div>`;
-  const trabDiag = `Desempleo estructural ${{(ur*100).toFixed(0)}}%. ${{avail.toLocaleString()}} personas sin acceso al mercado formal. Sin obras públicas ni nuevos cultivos la tensión escalará.`;
-
-  const escRows  = `<div class="fac-row"><span>Calma relativa</span><span style="color:${{aC(escCalma)}};font-family:Cinzel,serif">${{escCalma}}/100</span></div>
-    <div class="fac-row"><span>Empleados directos</span><span style="color:#c0392b;font-family:Cinzel,serif">${{emp.toLocaleString()}}</span></div>`;
-  const escDiag  = `${{emp.toLocaleString()}} personas bajo condición de servidumbre. Si tensión supera 65 por 3 turnos — formación de Palenque inminente.`;
-
   document.getElementById('laborCards').innerHTML =
-    laborCard('✊','Población Trabajadora', trabCalma, trabRows, trabDiag, '') +
-    laborCard('⛓','Esclavos — Fuerza Cautiva', escCalma, escRows, escDiag, 'rgba(139,26,26,.04)');
+    `<div class="fac-card"><div class="fac-title">✊ Población Trabajadora</div>${{trabRows}}</div>`;
 
   // ── Build canasta cards ───────────────────────────────────────────
   function canastaCard(icon, title, stratum, happy, lbl) {{
@@ -3378,12 +3351,12 @@ function updateFacciones(tl) {{
   }}
 
   document.getElementById('canastCards').innerHTML =
-    canastaCard('👷','Estrato Pobre',  'poor',   poorHap,                             'Peones, pescadores, artesanos sin tierra') +
-    canastaCard('🏭','Estrato Medio',  'middle', Math.round((sh.middle||0.7)*100),    'Maestros, capataces, pequeños comerciantes') +
-    canastaCard('💰','Estrato Alto',   'high',   Math.round((sh.high||0.8)*100),      'Encomenderos, agentes, oficiales de la Corona');
+    canastaCard('👷','Gente pobre',    'poor',   poorHap,                             'Peones, pescadores, artesanos sin tierra') +
+    canastaCard('🏭','Gente mediana',  'middle', Math.round((sh.middle||0.7)*100),    'Maestros, capataces, pequeños comerciantes') +
+    canastaCard('💰','Gente principal','high',   Math.round((sh.high||0.8)*100),      'Encomenderos, agentes, oficiales de la Corona');
 
   // ── Faction threat messages ────────────────────────────────────────
-  checkFactionThreats(tl.turn || 0, hackAp, indAp, comAp, trabCalma, escCalma);
+  checkFactionThreats(tl.turn || 0, hackAp, indAp, comAp);
 }}
 
 // ── Chart tab switching ───────────────────────────────────────────────
@@ -3836,7 +3809,7 @@ function _shownKey(faction, turn) {{
   return `${{faction}}:${{Math.floor(turn/15)}}`;
 }}
 
-function _buildFactionThreats(turn, hackAp, indAp, comAp, trabCalma, escCalma) {{
+function _buildFactionThreats(turn, hackAp, indAp, comAp) {{
   const threats = [];
   // Hacendados
   if (hackAp < 20 && !_shownThreats.has(_shownKey('hack_revolta', turn))) {{
@@ -3858,7 +3831,7 @@ function _buildFactionThreats(turn, hackAp, indAp, comAp, trabCalma, escCalma) {
       sender:   'DON BERNARDO DE HEREDIA',
       title:    'Alcalde Mayor de los Hacendados',
       subject:  '⚠ Aviso — Competencia Desleal',
-      body:     'Señor Gobernador:\\n\\nLos navíos extranjeros inundan el mercado con mercancías a precios que ningún productor local puede igualar. Nuestros peones y esclavos quedan ociosos.\\n\\nExigimos un arancel de al menos 30% sobre los géneros importados. De lo contrario, reduciremos la siembra la próxima temporada.',
+      body:     'Señor Gobernador:\\n\\nLos navíos extranjeros inundan el mercado con mercancías a precios que ningún productor local puede igualar. Nuestras cosechas se quedan sin comprador en los almacenes.\\n\\nExigimos un arancel de al menos 30% sobre los géneros importados. De lo contrario, reduciremos la siembra la próxima temporada.',
       seal:     '— Con respeto pero sin paciencia, Los Hacendados',
       portrait: 'hack',
       color:    '#c9922a',
@@ -3890,46 +3863,6 @@ function _buildFactionThreats(turn, hackAp, indAp, comAp, trabCalma, escCalma) {
       color:    '#c9922a',
     }});
   }}
-  // Población Trabajadora
-  if (trabCalma < 25 && !_shownThreats.has(_shownKey('trab_revuelta', turn))) {{
-    threats.push({{
-      key:      _shownKey('trab_revuelta', turn),
-      severity: 0,
-      sender:   'VOZ DEL PUEBLO — ANÓNIMO',
-      title:    'Portavoz de los sin trabajo',
-      subject:  '🔥 AVISO URGENTE — Revuelta Inminente',
-      body:     'A quien Gobierne:\\n\\nHay hambre en los barrios. Los niños no comen. La gente habla de tomar las bodegas del puerto.\\n\\nSi no abres fuentes de trabajo o repartes grano del endowment antes de que pase la luna llena, no responderemos por lo que el pueblo haga.',
-      seal:     '— Sin firma, por miedo a la cárcel',
-      portrait: 'trab',
-      color:    '#c0392b',
-    }});
-  }} else if (trabCalma < 40 && !_shownThreats.has(_shownKey('trab_tension', turn))) {{
-    threats.push({{
-      key:      _shownKey('trab_tension', turn),
-      severity: 2,
-      sender:   'VOZ DEL PUEBLO',
-      title:    'Portavoz de los sin trabajo',
-      subject:  '~ Tensión creciente en los barrios',
-      body:     'Señor Gobernador:\\n\\nEl desempleo destruye a las familias. Llevamos semanas sin trabajo estable. Las haciendas no contratan y los talleres están cerrados.\\n\\nPedimos obras públicas que den jornal al pueblo y grano suficiente en el mercado.',
-      seal:     '— Peones, pescadores y artesanos de Cartagena',
-      portrait: 'trab',
-      color:    '#c9922a',
-    }});
-  }}
-  // Esclavos
-  if (escCalma < 20 && !_shownThreats.has(_shownKey('esc_palenque', turn))) {{
-    threats.push({{
-      key:      _shownKey('esc_palenque', turn),
-      severity: 0,
-      sender:   '⛓ BENKOS — VOZ DE LOS CAUTIVOS',
-      title:    'Palenque en formación',
-      subject:  '🔥 CRISIS — Fuga masiva y palenque',
-      body:     'Gobernador:\\n\\nNos han robado todo — nuestra libertad, nuestra tierra, nuestra familia. La palabra "amo" nos envenena. Hemos enviado mensajeros a los cimarrones del monte.\\n\\nSi no cesa el trabajo forzado sin compensación, formaremos palenque esta luna. Los que huyan no volverán.',
-      seal:     '— Marcado con sangre, no con tinta',
-      portrait: 'esc',
-      color:    '#c0392b',
-    }});
-  }}
   // Sort by severity ascending (0 = most critical) so the worst comes first
   threats.sort((a, b) => a.severity - b.severity);
   return threats;
@@ -3939,7 +3872,7 @@ function _buildFactionThreats(turn, hackAp, indAp, comAp, trabCalma, escCalma) {
 function _enqueueThreat(t)  {{ /* no-op */ }}
 function _showNextThreat()  {{ /* no-op */ }}
 function dismissThreat()    {{ /* no-op */ }}
-function checkFactionThreats(turn, hackAp, indAp, comAp, trabCalma, escCalma) {{ /* no-op */ }}
+function checkFactionThreats(turn, hackAp, indAp, comAp) {{ /* no-op */ }}
 
 // ── Phase B.3: Player (Jugador) Panel ─────────────────────────────────────────
 // State
@@ -4298,7 +4231,7 @@ async function submitBuyOrder() {{
     }});
     const d = await r.json();
     if (d.ok) {{
-      msg.textContent = '\u2713 Orden de compra publicada: ' + (GOOD_NAMES[good]||good) + ' \xd7 ' + qty + ' @ ' + maxP + ' PoE';
+      msg.textContent = '\u2713 ' + (d.message || ('Orden de compra publicada: ' + (GOOD_NAMES[good]||good) + ' \xd7 ' + qty + ' @ ' + maxP + ' PoE'));
       msg.className = 'form-msg ok';
       _playerData = d.player;
       _renderPlayerStats(d.player);
@@ -4343,7 +4276,7 @@ async function submitSellFloor() {{
     }});
     const d = await r.json();
     if (d.ok) {{
-      msg.textContent = '\u2713 Piso de venta publicado: ' + (GOOD_NAMES[good]||good) + ' \xd7 ' + qty + ' m\xedn. ' + minP + ' PoE';
+      msg.textContent = '\u2713 ' + (d.message || ('Piso de venta publicado: ' + (GOOD_NAMES[good]||good) + ' \xd7 ' + qty + ' m\xedn. ' + minP + ' PoE'));
       msg.className = 'form-msg ok';
       _playerData = d.player;
       _renderPlayerStats(d.player);
@@ -4765,7 +4698,7 @@ async function submitContract() {{
     }});
     const d = await r.json();
     if (d.ok) {{
-      msg.textContent = '✓ Contrato firmado con ' + (d.contract.agent_name||'proveedor') + '.';
+      msg.textContent = '✓ Contrato firmado con ' + (d.contract.agent_name||'proveedor') + (d.message ? ': ' + d.message : '.');
       msg.className = 'form-msg ok';
       _renderContractList(d.player.contracts || []);
     }} else {{ msg.textContent = d.error || 'Error.'; msg.className = 'form-msg err'; }}
@@ -4966,7 +4899,7 @@ async function submitSetPrice(idx, good) {{
     }});
     const d = await r.json();
     if (d.ok) {{
-      msg.textContent = '\u2713 Precio ' + (GOOD_NAMES[good]||good) + ' \u2192 ' + price + ' PoE';
+      msg.textContent = '\u2713 ' + (d.message || ('Precio ' + (GOOD_NAMES[good]||good) + ' \u2192 ' + price + ' PoE'));
       msg.className = 'form-msg ok';
     }} else {{ msg.textContent = d.error || 'Error.'; msg.className = 'form-msg err'; }}
   }} catch(e) {{ msg.textContent = e.message; msg.className = 'form-msg err'; }}
@@ -5033,7 +4966,7 @@ async function _renderFlotaPanel() {{
 
 // Port config mirrored from config.EXPORT_PORTS for client-side estimation
 const EXPORT_PORTS_JS = {{
-  portobelo: {{transit: 3,  mult: 1.20}},
+  portobelo: {{transit: 4,  mult: 1.20}},
   havana:    {{transit: 4,  mult: 1.25}},
   veracruz:  {{transit: 6,  mult: 1.35}},
   lima:      {{transit: 10, mult: 1.50}},
@@ -5268,6 +5201,10 @@ def get_directives():
 def set_directives():
     if _sim is None:
         return jsonify({"error": "Not started"}), 503
+    # Ruling A4: tax, tariffs and spending are the Governor's verbs; the player's routes pass the gates.
+    ok, gate, msg, _ = player_gates.directives(_sim, _sim.player)
+    if not ok:
+        return jsonify({"error": msg, "gate": gate}), 403
     body = request.get_json(silent=True)
     if body is None:
         return jsonify({"error": "Invalid JSON"}), 400
@@ -5293,6 +5230,12 @@ def get_fleets():
 
 
 # ── Phase B.1/B.2: Player API endpoints ──────────────────────────────────────
+
+def _json_body() -> dict:
+    """The request's JSON object, or {} for anything else (a list, a number, bad JSON)."""
+    body = request.get_json(silent=True)
+    return body if isinstance(body, dict) else {}
+
 
 def _require_player():
     """Helper: returns (player, None) or (None, error_response)."""
@@ -5355,22 +5298,21 @@ def market_snapshot():
 def player_post_buy_order():
     player, err = _require_player()
     if err: return err
-    body = request.get_json(silent=True) or {}
-    good = body.get("good",""); quantity = float(body.get("quantity",0)); max_price = float(body.get("max_price",0))
-    if not good or quantity <= 0 or max_price <= 0:
-        return jsonify({"error": "Faltan campos: good, quantity (>0), max_price (>0)"}), 400
-    from resources import RESOURCES
-    if good not in RESOURCES:
-        return jsonify({"error": f"Bien desconocido: {good}"}), 400
+    body = _json_body()
+    good = body.get("good","")
+    ok, gate, msg, val = player_gates.buy_order(_sim, player, good, body.get("quantity"), body.get("max_price"))
+    if not ok:
+        return jsonify({"error": msg, "gate": gate}), 422
+    quantity, max_price = val
     player.post_buy_order(_sim.market, good, quantity, max_price)
-    return jsonify({"ok": True, "player": player.to_dict()})
+    return jsonify({"ok": True, "message": msg, "player": player.to_dict()})
 
 
 @app.route('/api/player/buy_order', methods=['DELETE'])
 def player_cancel_buy_order():
     player, err = _require_player()
     if err: return err
-    body = request.get_json(silent=True) or {}
+    body = _json_body()
     good = body.get("good","")
     if not good: return jsonify({"error": "Falta campo: good"}), 400
     player.cancel_buy_order(_sim.market, good)
@@ -5381,22 +5323,21 @@ def player_cancel_buy_order():
 def player_set_sell_floor():
     player, err = _require_player()
     if err: return err
-    body = request.get_json(silent=True) or {}
-    good = body.get("good",""); quantity = float(body.get("quantity",0)); min_price = float(body.get("min_price",0))
-    if not good or quantity <= 0 or min_price <= 0:
-        return jsonify({"error": "Faltan campos: good, quantity (>0), min_price (>0)"}), 400
-    from resources import RESOURCES
-    if good not in RESOURCES:
-        return jsonify({"error": f"Bien desconocido: {good}"}), 400
+    body = _json_body()
+    good = body.get("good","")
+    ok, gate, msg, val = player_gates.sell_floor(_sim, player, good, body.get("quantity"), body.get("min_price"))
+    if not ok:
+        return jsonify({"error": msg, "gate": gate}), 422
+    quantity, min_price = val
     player.set_sell_floor(good, quantity, min_price)
-    return jsonify({"ok": True, "player": player.to_dict()})
+    return jsonify({"ok": True, "message": msg, "player": player.to_dict()})
 
 
 @app.route('/api/player/sell_floor', methods=['DELETE'])
 def player_cancel_sell_floor():
     player, err = _require_player()
     if err: return err
-    body = request.get_json(silent=True) or {}
+    body = _json_body()
     good = body.get("good","")
     if not good: return jsonify({"error": "Falta campo: good"}), 400
     player.cancel_sell_floor(good)
@@ -5457,19 +5398,17 @@ def player_inventory():
 def player_set_workers(idx):
     player, err = _require_player()
     if err: return err
-    body   = request.get_json(silent=True) or {}
+    body   = _json_body()
     target = body.get("workers")
     if target is None:
         return jsonify({"error": "Falta campo: workers"}), 400
-    target = int(target)
-    pb_list = player.buildings
-    if idx < 0 or idx >= len(pb_list):
-        return jsonify({"error": f"Edificio {idx} no encontrado"}), 404
-    pb    = pb_list[idx]
-    agent = pb.agent
+    ok, gate, msg, target = player_gates.workers(_sim, player, idx, target)
+    if not ok:
+        return jsonify({"error": msg, "gate": gate}), (404 if gate == "standing" else 422)
+    agent = player.buildings[idx].agent
     for bldg in getattr(agent, "buildings", []):
         bldg.player_worker_target = target
-    return jsonify({"ok": True, "player": player.to_dict()})
+    return jsonify({"ok": True, "message": msg, "player": player.to_dict()})
 
 
 @app.route('/api/player/building/<int:idx>/workers/reset', methods=['POST'])
@@ -5490,31 +5429,31 @@ def player_reset_workers(idx):
 def player_set_price(idx):
     player, err = _require_player()
     if err: return err
-    body      = request.get_json(silent=True) or {}
+    body      = _json_body()
     good      = body.get("good", "")
     price_val = body.get("price")
     if not good or price_val is None:
         return jsonify({"error": "Faltan campos: good, price"}), 400
-    price_val = float(price_val)
-    pb_list = player.buildings
-    if idx < 0 or idx >= len(pb_list):
+    if idx < 0 or idx >= len(player.buildings):
         return jsonify({"error": f"Edificio {idx} no encontrado"}), 404
-    pb    = pb_list[idx]
-    agent = pb.agent
+    ok, gate, msg, price_val = player_gates.price(_sim, player, idx, good, price_val)
+    if not ok:
+        return jsonify({"error": msg, "gate": gate}), 422
+    agent = player.buildings[idx].agent
     for bldg in getattr(agent, "buildings", []):
         bldg.player_price_targets[good] = price_val
-    return jsonify({"ok": True, "player": player.to_dict()})
+    return jsonify({"ok": True, "message": msg, "player": player.to_dict()})
 
 
 @app.route('/api/player/building', methods=['POST'])
 def player_buy_building():
     player, err = _require_player()
     if err: return err
-    body      = request.get_json(silent=True) or {}
+    body      = _json_body()
     btype     = body.get("building_type", "")
-    budget    = float(body.get("budget", 200))
-    if not btype:
-        return jsonify({"error": "Falta campo: building_type"}), 400
+    ok, gate, msg, budget = player_gates.building(_sim, player, btype, body.get("budget", 200))
+    if not ok:
+        return jsonify({"error": msg, "gate": gate}), 422
     try:
         pb = player.add_player_building(_sim, btype, operating_budget=budget)
         return jsonify({"ok": True, "building": pb.to_dict(), "player": player.to_dict()})
@@ -5528,7 +5467,7 @@ def player_buy_building():
 def player_buy_ship():
     player, err = _require_player()
     if err: return err
-    body = request.get_json(silent=True) or {}
+    body = _json_body()
     name = body.get("name", "")
     try:
         ship = player.buy_ship(name)
@@ -5541,20 +5480,23 @@ def player_buy_ship():
 def player_dispatch():
     player, err = _require_player()
     if err: return err
-    body        = request.get_json(silent=True) or {}
+    body        = _json_body()
     ship_id     = body.get("ship_id")
     good        = body.get("good", "")
     qty         = body.get("qty", 0.0)
     destination = body.get("destination", "portobelo")
-    if ship_id is None or not good or not qty:
-        return jsonify({"error": "Faltan campos: ship_id, good, qty"}), 400
+    if ship_id is None:
+        return jsonify({"error": "Falta campo: ship_id"}), 400
+    ok, gate, msg, qty = player_gates.good_order(_sim, player, "DISPATCH", good, qty)
+    if not ok:
+        return jsonify({"error": msg, "gate": gate}), 422
     try:
         ship = player.dispatch_ship(
-            int(ship_id), good, float(qty),
+            int(ship_id), good, qty,
             _sim.turn, destination=destination,
         )
         return jsonify({"ok": True, "ship": ship, "player": player.to_dict()})
-    except ValueError as exc:
+    except (TypeError, ValueError, OverflowError) as exc:
         return jsonify({"error": str(exc)}), 400
 
 
@@ -5604,23 +5546,25 @@ def agents_by_good(good):
 def player_add_contract():
     player, err = _require_player()
     if err: return err
-    body       = request.get_json(silent=True) or {}
+    body       = _json_body()
     good       = body.get("good", "")
     agent_id   = body.get("agent_id")
-    qty        = float(body.get("qty_per_turn", 0))
-    max_price  = float(body.get("max_price", 0))
-    if not good or agent_id is None or qty <= 0 or max_price <= 0:
-        return jsonify({"error": "Faltan campos: good, agent_id, qty_per_turn, max_price"}), 400
-    from resources import RESOURCES
-    if good not in RESOURCES:
-        return jsonify({"error": f"Bien desconocido: {good}"}), 400
+    if agent_id is None:
+        return jsonify({"error": "Falta campo: agent_id"}), 400
+    ok, gate, msg, val = player_gates.contract(_sim, player, good, body.get("qty_per_turn"), body.get("max_price"))
+    if not ok:
+        return jsonify({"error": msg, "gate": gate}), 422
+    qty, max_price = val
     # Look up agent name
     agent_map  = {a.id: a for a in _sim.agents}
-    agent      = agent_map.get(int(agent_id))
+    try:
+        agent  = agent_map.get(int(agent_id))
+    except (TypeError, ValueError, OverflowError):
+        agent  = None
     if agent is None:
         return jsonify({"error": f"Agente {agent_id} no encontrado"}), 404
     contract = player.add_contract(good, int(agent_id), agent.name, qty, max_price)
-    return jsonify({"ok": True, "contract": contract, "player": player.to_dict()})
+    return jsonify({"ok": True, "message": msg, "contract": contract, "player": player.to_dict()})
 
 
 @app.route('/api/player/contract/<int:cid>', methods=['DELETE'])
@@ -5639,16 +5583,17 @@ def player_cancel_contract(cid):
 def player_add_route():
     player, err = _require_player()
     if err: return err
-    body  = request.get_json(silent=True) or {}
+    body  = _json_body()
     good   = body.get("good", "")
     source = body.get("source", "almacen")
     dest   = body.get("dest",   "almacen")
-    qty    = float(body.get("qty_per_turn", 0) or 0)
-
-    if not good or qty <= 0:
-        return jsonify({"error": "Faltan campos: good, qty_per_turn"}), 400
+    if not (player_gates.place(source) and player_gates.place(dest)):
+        return jsonify({"error": "Origen y destino deben ser un nombre o un número"}), 400
     if source == dest:
         return jsonify({"error": "Origen y destino deben ser distintos"}), 400
+    ok, gate, msg, qty = player_gates.good_order(_sim, player, "ROUTE", good, body.get("qty_per_turn"))
+    if not ok:
+        return jsonify({"error": msg, "gate": gate}), 422
 
     # Resolve building names for display
     def _bldg_name(ref):

@@ -120,7 +120,7 @@ Compiled per house, in this order, to a fixed size:
 | Who you are | Name, archetype persona, what you own, era | ontology, engine | private |
 | Your books | Cash and its change, stock and cover, workers, debts, open deals | metrics | private |
 | The market you see | For goods you buy or sell: price vs usual, who else sells, whether buyers went unserved | metrics | public |
-| The city | Happiness, tax rate, Crown news, events this turn | `turn_log` | public |
+| The city | Contentment, tax rate, Crown news, events this turn | `turn_log` | public |
 | Your dealings | Last few entries per counterparty: paid, undercut, defaulted, refused | memory | private |
 | On your desk | Offers and messages addressed to you, quoted and marked as another party's words | deals | private |
 | What you may do | Only the verbs this house passes gates 2-3 for, with current limits filled in | ontology + gates | — |
@@ -178,7 +178,7 @@ Events: `supplied`, `short_delivered`, `paid`, `defaulted`, `refused`, `undercut
 | Do orders arrive well-formed? | Share passing gate 1; target ≥ 95% |
 | Are they legal and affordable? | Share passing gates 2-5; target ≥ 80% |
 | Do agents play better than the rules? | Same seeds, `cartagena_1600`, 100 turns: half the houses model-driven, half rule-driven, swapped on a second run. Compare net worth and survival |
-| Does it stay an economy? | The economy tests still pass with agents on: bankruptcies ≤ 5, happiness ≥ 0.55, unnamed money ≈ 0 |
+| Does it stay an economy? | The economy tests still pass with agents on: bankruptcies ≤ 5, contentment ≥ 0.55, unnamed money ≈ 0 |
 | Is it watchable? | Daniel's call, on a recorded session |
 | What does it cost? | Model ledger: cost per turn and per 100-turn session |
 
@@ -669,7 +669,7 @@ City, 60 turns, seeds 1700 / 7 / 42: no bankruptcies; workers 364 / 435 / 375 (b
 ### Decisions after the second run (Daniel, 2026-12-02), applied
 
 1. **A house's goal is its own wealth.** The prompt now says so; rank is shown for reference only.
-2. **The Governor spends.** `CAP` is replaced by `SPEND <guards|patrols|sanitation|housing|escolta> <PoE per turn | auto>`: it sets what the Hacienda pays on that line every turn, up or down, replacing the rule for that line (`PlayerDirectives.spending_orders`, obeyed in `Governor.allocate_budget`). Limits: twice the line's level of full effect; refused if the treasury cannot cover one turn of everything ordered; paid pro rata if it later runs short. His briefing lists each line with what it does, what is paid and its level of full effect, and how many turns of spending the treasury holds. He is told he will be judged on defence, peace, growth and a solvent Hacienda, not on the hoard.
+2. **The Governor spends.** `CAP` is replaced by `SPEND <guards|patrols|sanitation|housing|escolta> <PoE per turn | auto>`: it sets what the Hacienda pays on that line every turn, up or down, replacing the rule for that line (`PlayerDirectives.spending_orders`, obeyed in `Governor.allocate_budget`). Limits: twice the line's level of full effect (later three times, and since 2026-12-04 the rule's own cap where larger: see below and `DECISIONS.md` A14); refused if the treasury cannot cover one turn of everything ordered; paid pro rata if it later runs short. His briefing lists each line with what it does, what is paid and its level of full effect, and how many turns of spending the treasury holds. He is told he will be judged on defence, peace, growth and a solvent Hacienda, not on the hoard.
 3. Unsold stock ignored by a house: left as is for one more run.
 
 **Open, raised by Daniel's note that the Governor "gets tax income and the Crown's money for defence":** today the Crown's 600 a turn is paid straight to households and never passes through the treasury; the Governor lives on the alcabala and customs alone (about 120-150 a turn). Routing the Crown's defence money (the *situado*) through the treasury would make his spending the main channel of money into the city.
@@ -680,7 +680,7 @@ City, 60 turns, seeds 1700 / 7 / 42: no bankruptcies; workers 364 / 435 / 375 (b
 - **The rule pays it in full**, so a rule-driven Governor gives exactly the same city as before (checked: identical figures on seed 1700 over 60 turns).
 - **A cast Governor may order `SPEND garrison <amount>`.** Paying less keeps the difference in the treasury; guards, patrols and escort lose effect in proportion (unpaid soldiers do not guard); households lose that income.
 - Scripted, seed 1700, 60 turns: paying half leaves household spending 9% lower; paying nothing, 22% lower, contentment 0.62 → 0.56, guard effect zero, treasury 17,000. No bankruptcies in either within 60 turns.
-- Other spending lines may now be ordered up to three times their level of full effect (was two; the Governor asked for 80 on housing and was cut to 40).
+- Other spending lines may now be ordered up to three times their level of full effect (was two; the Governor asked for 80 on housing and was cut to 40). Since 2026-12-04 the limit is three times or the rule's own cap, whichever is larger (`DECISIONS.md` A14).
 
 ## 27. Third three-agent live run (2026-12-02, seed 1700, 30 turns, 0.35 USD; own-wealth goal and SPEND in, situado not yet)
 

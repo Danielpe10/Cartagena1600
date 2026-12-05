@@ -88,7 +88,7 @@ Order matters; each step is visible on its own.
 
 ## 7. Phase 2 — Pipeline (decided 2026-12-01: SJinn sheets, gated)
 
-Daniel chose to generate through the **SJinn connector** he already pays for, using what the GVP studio learned (`C:\\Users\\danie\\DGVP\\studio\\README.md`). No new account. PixelLab stays a fallback for characters only.
+Daniel chose to generate through the **SJinn connector** he already pays for, using what the GVP studio learned (`<Projects>\\DGVP\\studio\\README.md`). No new account. PixelLab stays a fallback for characters only.
 
 **Characters are drawn in code for now** (`build_characters.py`). Do not spend credits on characters or animation until Daniel asks.
 

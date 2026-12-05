@@ -221,19 +221,6 @@ class Farm(Building):
         elif gentle_overstock:
             # Shed 1 worker per turn while stockpile pressure persists
             ideal_workers = max(1, self.workers - 1)
-        else:
-            # ── Labour-surplus surge ──────────────────────────────────────
-            # When the town has a large pool of idle workers, the hacienda can
-            # absorb extra peones — increasing output to meet growing demand.
-            pool      = town.labour_pool
-            available = town.available_workers()
-            if pool > 0:
-                unemployed_frac = available / pool
-                if unemployed_frac > config.FARM_LABOUR_SURPLUS_THRESHOLD:
-                    surge_cap = int(self.land * config.FARM_LABOUR_SURGE_CAP)
-                    ideal_workers = min(surge_cap, base_ideal + max(1, int(
-                        (unemployed_frac - config.FARM_LABOUR_SURPLUS_THRESHOLD) * pool * 0.05
-                    )))
 
         upkeep_needed = ideal_workers * config.WORKER_UPKEEP * config.HIRE_SUSTAINABILITY_TURNS
         if self.gold < upkeep_needed:
@@ -248,8 +235,7 @@ class Farm(Building):
             if can_hire > 0:
                 self.workers       += can_hire
                 self._capacity_top  = max(self._capacity_top, self.workers)
-                surge_note = " [labour surge]" if ideal_workers > base_ideal else ""
-                return f"Farm: hired {can_hire} seasonal workers (total {self.workers}).{surge_note}"
+                return f"Farm: hired {can_hire} seasonal workers (total {self.workers})."
             return "Farm: wanted workers — none available in town."
         if diff < 0:
             self.workers = max(0, self.workers + diff)

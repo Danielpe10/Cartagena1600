@@ -81,7 +81,7 @@
     <span id="title">CARTAGENA DE INDIAS</span>
     <span id="week">Anno Domini 1600</span>
     <span class="chip">Población <b id="cPop">—</b></span>
-    <span class="chip">Ánimo <b id="cHap">—</b></span>
+    <span class="chip">Contento <b id="cHap">—</b></span>
     <span class="chip">Tesoro real <b id="cTre">—</b></span>
     <span class="chip">Alcabala <b id="cTax">—</b></span>
     <span class="chip">Naves en la mar <b id="cSea">—</b></span>
@@ -1331,7 +1331,7 @@ function renderHud(s) {
   const hap = s.city.happiness, hapEl = $('cHap');
   hapEl.textContent = Math.round(hap * 100) + '%';
   hapEl.style.color = hap >= 0.55 ? 'var(--good)' : hap >= 0.4 ? 'var(--warn)' : 'var(--bad)';
-  $('cTre').textContent = fmt(s.city.treasury) + ' pesos';
+  $('cTre').textContent = fmt(s.city.treasury) + ' PoE';
   $('cTax').textContent = (s.city.tax * 100).toFixed(1) + '%';
   $('cSea').textContent = s.fleets.sailing + (s.fleets.attacked ? ' (' + s.fleets.attacked + ' atacadas)' : '');
   $('cBk').textContent = s.city.bankrupt + ' / ' + s.city.houses;
