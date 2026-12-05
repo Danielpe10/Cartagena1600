@@ -103,6 +103,7 @@ Note on A10. This register first listed "A10: one order per decision, tried and 
 | C1 | 2026-12-03 | The seven crew agents are the roles step 4 of the foundation plan needs. There is no separate evaluator or historian | Daniel, 2026-12-03, in session | Built: `.claude/agents/c16-*.md`, `docs/CREW.md`. `FOUNDATION_PLAN.md` step 4 still names three other roles; its owner brings it in step |
 | C2 | 2026-12-03 | The five untracked files in the main clone and the branch `society-s1`: leave them for now | Daniel, 2026-12-03, in session | Nothing to do. Vera's note of 2026-12-03 lists the files and says what `society-s1` needs before it can merge |
 | C3 | 2026-12-03 | Commits use the placeholder identity `Daniel <daniel@local>`. The six commits that carried another address were rewritten on 2026-12-03 | Daniel, 2026-12-03, in session | Done. Commit hashes quoted in notes and documents written before the rewrite may no longer exist |
+| C7 | 2026-12-04 | Rafa (`c16-runner`, sonnet) joins the crew: the one crew member who operates. He builds the Docker image and starts and stops game servers and containers; he never edits code, uses git beyond reading, or starts, stops or calls a model. Amends C1 | Daniel, 2026-12-04, in session | Built: `.claude/agents/c16-runner.md`, `docs/CREW.md`, the exception in `crew/GUIDE.md`. C4-C6 are on `main` |
 
 ## Open, waiting for Daniel
 
