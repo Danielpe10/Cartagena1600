@@ -21,6 +21,7 @@ from flask_cors import CORS
 import config as cfg
 from engine import SimEngine
 from trade_policy import PlayerDirectives, TradePolicy
+import player_gates
 import city_map as _city_map
 
 app  = Flask(__name__)
@@ -5208,6 +5209,10 @@ def get_directives():
 def set_directives():
     if _sim is None:
         return jsonify({"error": "Not started"}), 503
+    # Ruling A4: tax, tariffs and spending are the Governor's verbs; the player's routes pass the gates.
+    ok, gate, msg, _ = player_gates.directives(_sim, _sim.player)
+    if not ok:
+        return jsonify({"error": msg, "gate": gate}), 403
     body = request.get_json(silent=True)
     if body is None:
         return jsonify({"error": "Invalid JSON"}), 400
@@ -5296,14 +5301,13 @@ def player_post_buy_order():
     player, err = _require_player()
     if err: return err
     body = request.get_json(silent=True) or {}
-    good = body.get("good",""); quantity = float(body.get("quantity",0)); max_price = float(body.get("max_price",0))
-    if not good or quantity <= 0 or max_price <= 0:
-        return jsonify({"error": "Faltan campos: good, quantity (>0), max_price (>0)"}), 400
-    from resources import RESOURCES
-    if good not in RESOURCES:
-        return jsonify({"error": f"Bien desconocido: {good}"}), 400
+    good = body.get("good","")
+    ok, gate, msg, val = player_gates.buy_order(_sim, player, good, body.get("quantity"), body.get("max_price"))
+    if not ok:
+        return jsonify({"error": msg, "gate": gate}), 422
+    quantity, max_price = val
     player.post_buy_order(_sim.market, good, quantity, max_price)
-    return jsonify({"ok": True, "player": player.to_dict()})
+    return jsonify({"ok": True, "message": msg, "player": player.to_dict()})
 
 
 @app.route('/api/player/buy_order', methods=['DELETE'])
@@ -5322,14 +5326,13 @@ def player_set_sell_floor():
     player, err = _require_player()
     if err: return err
     body = request.get_json(silent=True) or {}
-    good = body.get("good",""); quantity = float(body.get("quantity",0)); min_price = float(body.get("min_price",0))
-    if not good or quantity <= 0 or min_price <= 0:
-        return jsonify({"error": "Faltan campos: good, quantity (>0), min_price (>0)"}), 400
-    from resources import RESOURCES
-    if good not in RESOURCES:
-        return jsonify({"error": f"Bien desconocido: {good}"}), 400
+    good = body.get("good","")
+    ok, gate, msg, val = player_gates.sell_floor(_sim, player, good, body.get("quantity"), body.get("min_price"))
+    if not ok:
+        return jsonify({"error": msg, "gate": gate}), 422
+    quantity, min_price = val
     player.set_sell_floor(good, quantity, min_price)
-    return jsonify({"ok": True, "player": player.to_dict()})
+    return jsonify({"ok": True, "message": msg, "player": player.to_dict()})
 
 
 @app.route('/api/player/sell_floor', methods=['DELETE'])
@@ -5401,15 +5404,13 @@ def player_set_workers(idx):
     target = body.get("workers")
     if target is None:
         return jsonify({"error": "Falta campo: workers"}), 400
-    target = int(target)
-    pb_list = player.buildings
-    if idx < 0 or idx >= len(pb_list):
-        return jsonify({"error": f"Edificio {idx} no encontrado"}), 404
-    pb    = pb_list[idx]
-    agent = pb.agent
+    ok, gate, msg, target = player_gates.workers(_sim, player, idx, target)
+    if not ok:
+        return jsonify({"error": msg, "gate": gate}), (404 if gate == "standing" else 422)
+    agent = player.buildings[idx].agent
     for bldg in getattr(agent, "buildings", []):
         bldg.player_worker_target = target
-    return jsonify({"ok": True, "player": player.to_dict()})
+    return jsonify({"ok": True, "message": msg, "player": player.to_dict()})
 
 
 @app.route('/api/player/building/<int:idx>/workers/reset', methods=['POST'])
@@ -5435,15 +5436,13 @@ def player_set_price(idx):
     price_val = body.get("price")
     if not good or price_val is None:
         return jsonify({"error": "Faltan campos: good, price"}), 400
-    price_val = float(price_val)
-    pb_list = player.buildings
-    if idx < 0 or idx >= len(pb_list):
-        return jsonify({"error": f"Edificio {idx} no encontrado"}), 404
-    pb    = pb_list[idx]
-    agent = pb.agent
+    ok, gate, msg, price_val = player_gates.price(_sim, player, idx, good, price_val)
+    if not ok:
+        return jsonify({"error": msg, "gate": gate}), 422
+    agent = player.buildings[idx].agent
     for bldg in getattr(agent, "buildings", []):
         bldg.player_price_targets[good] = price_val
-    return jsonify({"ok": True, "player": player.to_dict()})
+    return jsonify({"ok": True, "message": msg, "player": player.to_dict()})
 
 
 @app.route('/api/player/building', methods=['POST'])
@@ -5488,6 +5487,9 @@ def player_dispatch():
     destination = body.get("destination", "portobelo")
     if ship_id is None or not good or not qty:
         return jsonify({"error": "Faltan campos: ship_id, good, qty"}), 400
+    ok, gate, msg, _ = player_gates.good_order(_sim, player, "DISPATCH", good)
+    if not ok:
+        return jsonify({"error": msg, "gate": gate}), 422
     try:
         ship = player.dispatch_ship(
             int(ship_id), good, float(qty),
@@ -5551,9 +5553,9 @@ def player_add_contract():
     max_price  = float(body.get("max_price", 0))
     if not good or agent_id is None or qty <= 0 or max_price <= 0:
         return jsonify({"error": "Faltan campos: good, agent_id, qty_per_turn, max_price"}), 400
-    from resources import RESOURCES
-    if good not in RESOURCES:
-        return jsonify({"error": f"Bien desconocido: {good}"}), 400
+    ok, gate, msg, max_price = player_gates.contract_price(_sim, player, good, max_price)
+    if not ok:
+        return jsonify({"error": msg, "gate": gate}), 422
     # Look up agent name
     agent_map  = {a.id: a for a in _sim.agents}
     agent      = agent_map.get(int(agent_id))
@@ -5589,6 +5591,9 @@ def player_add_route():
         return jsonify({"error": "Faltan campos: good, qty_per_turn"}), 400
     if source == dest:
         return jsonify({"error": "Origen y destino deben ser distintos"}), 400
+    ok, gate, msg, _ = player_gates.good_order(_sim, player, "ROUTE", good)
+    if not ok:
+        return jsonify({"error": msg, "gate": gate}), 422
 
     # Resolve building names for display
     def _bldg_name(ref):
