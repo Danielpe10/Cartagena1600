@@ -1139,7 +1139,7 @@ START_1586_SPARED_CHAINS: tuple = ("timber", "masonry", "stone", "tile")
 # Drake's men pulled down the good houses to press the ransom, so stone is not
 # spared. Stone weighs 4, thatch and timber 1.
 START_1586_RAZE_WEIGHT: dict = {"thatch": 1.0, "timber": 1.0, "stone": 4.0}
-# Material at the start, by building kind. Daniel, 2026-12-04 (E24): the houses' own
+# Material at the start, by building kind. Daniel, 2026-12-04 (E32): the houses' own
 # town buildings round the Plaza (mills, workshops, bodegas) start mostly stone and tile;
 # farms keep thatch and timber; the spared producers are not drawn and keep theirs.
 # Measured over seeds 1-40 of each roster: stone is 42% / 43% of the drawn buildings

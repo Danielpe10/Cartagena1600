@@ -147,7 +147,7 @@ def test_a_player_buildings_loss_is_counted_once():
 
 
 def test_a_players_building_keeps_its_float_and_pays_out_only_the_cash_above_it():
-    """Daniel, 2026-12-04 (E25; QA finding 1): the house keeps the operating budget as a float;
+    """Daniel, 2026-12-04 (E33; QA finding 1): the house keeps the operating budget as a float;
     only cash above it goes to the player; a loss draws the float down and later profits
     refill it before anything is paid out; a top-up raises the float."""
     from player import PlayerCasa, PlayerBuilding
