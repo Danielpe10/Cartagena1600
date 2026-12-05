@@ -23,8 +23,13 @@ services:
     command: python play_server.py --spectate --start 1586 --no-browser --host 0.0.0.0 ${GAME_ARGS:-}
     volumes:
       - ${CARTAGENA_TREE:-.}:/app
-      # the main repository's .git, read-only: run.json records the branch and commit without git in the image
-      - ${CARTAGENA_GITDIR:-../_review_Cartagena1600/.git}:/repo.git:ro
+      # Only what run.json needs to name the branch and commit (run_record._head_from_files), read-only. Never the whole
+      # .git: its config can hold a credential in the remote URL (Sofia, 2026-12-04). create_host_path: false, so a
+      # missing path fails the start instead of Docker creating a folder inside .git.
+      - {type: bind, source: "${CARTAGENA_GITDIR:-../_review_Cartagena1600/.git}/HEAD", target: /repo.git/HEAD, read_only: true, bind: {create_host_path: false}}
+      - {type: bind, source: "${CARTAGENA_GITDIR:-../_review_Cartagena1600/.git}/packed-refs", target: /repo.git/packed-refs, read_only: true, bind: {create_host_path: false}}
+      - {type: bind, source: "${CARTAGENA_GITDIR:-../_review_Cartagena1600/.git}/refs", target: /repo.git/refs, read_only: true, bind: {create_host_path: false}}
+      - {type: bind, source: "${CARTAGENA_GITDIR:-../_review_Cartagena1600/.git}/worktrees", target: /repo.git/worktrees, read_only: true, bind: {create_host_path: false}}
     working_dir: /app
     ports:
       - "127.0.0.1:${PORT:-5000}:5000"    # this machine only, never the network
