@@ -71,15 +71,14 @@ def main():
     # Both flags launch the interactive play_server (turn-by-turn UI).
     # --live is kept as an alias so existing launch scripts keep working.
     if getattr(args, "play", False) or getattr(args, "live", False):
+        # Hands over to the game server, as `python play_server.py --scenario S --seed N --port P`
+        # would. (It called a start_server() that no version of the server had; QA 2026-12-05.)
+        import runpy
         sys.path.insert(0, _ROOT)
-        from c1600.server.play_server import start_server
-        start_server(
-            scenario     = getattr(args, "scenario", "default"),
-            seed         = args.seed,
-            port         = getattr(args, "port", 5000),
-            open_browser = True,
-        )
-        return   # start_server() blocks until Ctrl-C
+        sys.argv = ["play_server.py", "--scenario", getattr(args, "scenario", "default"),
+                    "--seed", str(args.seed), "--port", str(getattr(args, "port", 5000))]
+        runpy.run_module("c1600.server.play_server", run_name="__main__", alter_sys=True)
+        return   # the server blocks until Ctrl-C
 
     sim = SimEngine(
         n_agents    = args.agents,
