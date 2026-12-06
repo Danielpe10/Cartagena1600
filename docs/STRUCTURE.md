@@ -98,5 +98,5 @@ tools/  tests/  static/  studio/  docs/  crew/  .claude/
 
 ## Known after the move (QA, 2026-12-05)
 
-- `runs/main.py --play` / `--live` import `start_server`, which exists in no version of the server: broken before the move too. Use `python play_server.py`.
+- ~~`runs/main.py --play` / `--live` import a `start_server` that never existed~~: fixed 2026-12-06; it hands over to the game server with its seed, port and scenario.
 - `human-seat` and `society-s1` were ported to the package on 2026-12-06 (`land-human-seat`, `land-society-s1`).
