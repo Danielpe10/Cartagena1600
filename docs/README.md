@@ -55,14 +55,14 @@
 | `CREDITS.md` | Credits and inspiration; says where the game departs from history | Does not yet credit the music, the generated art, the fonts or Chart.js (Sofia's note, 2026-12-03) |
 | `scriptoutputs/` | Trial and score-sheet output (`agent_trial_*.txt`, `eval_*.md/json`, `latest_eval.md`) | Where live-run output goes, so it need not be pasted into chat. Git-ignored except the score sheets `eval_*`, and none of those is in git yet (2026-12-03) |
 | `logs/` | Run logs, `decisions.jsonl` | Git-ignored |
-| `Claude outputs/` | Preview images from art sessions | Not documentation |
-| `Cartagena1600_DevArticle_Apr2026.docx` (+ `_v2`), `cartagena_econ_analysis.docx` (+ `_v2`) | Early write-ups (April 2026) | Predate the agent work; candidates for an `archive/` folder |
+| `docs/archive/` | The four April 2026 write-ups (`Cartagena1600_DevArticle_Apr2026.docx` and `_v2`, `cartagena_econ_analysis.docx` and `_v2`) and `claude-outputs/`, preview images from art sessions | Moved from the root on 2026-12-05 (`STRUCTURE.md`, phase 0). They predate the agent work |
+| `STRUCTURE.md` | Where code, data and documents live; where a new file goes; the plan for packages | Read before adding a module |
 
 ## Proposed tidy-up (not done; do it when the working tree is quiet)
 
 1. **Keep `docs/` flat** and keep these filenames. Renaming breaks the comments that cite them and any open session that has them in context.
 2. Add a one-line **status header** to each long document in the same form (`Status · Owner · Last updated`), starting with `AGENT_SYSTEM_DESIGN.md`, whose header is stale.
-3. Move the four April `.docx` files and `Claude outputs/` into `archive/` (or `docs/archive/`), and say so in `CLAUDE.md`.
+3. ~~Move the four April `.docx` files and `Claude outputs/` into `docs/archive/`.~~ Done 2026-12-05.
 4. Edit the two briefs to say how work reaches `main` today (by pull request from a branch), or mark them superseded.
 5. When `AGENTS_AND_WORLD.md` passes about 400 lines, move its dated log (section 9 and the session entries in 10) to `docs/LOG_AGENTS.md` and leave a pointer, keeping the section numbers that code cites.
 6. One owner per file, so two sessions do not append to the same one at once. Today the progress log is the only file both lines of work write to.

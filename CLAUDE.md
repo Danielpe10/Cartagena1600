@@ -13,6 +13,8 @@ Pixel-art colonial economy sim set in Cartagena de Indias, c. 1600. Turn-based, 
 ## Active workstreams (Dec 2026)
 **Document map:** `docs/README.md` lists every document, its status and what to read first.
 
+**Where a new file goes:** `docs/STRUCTURE.md`. The repository root is closed to new modules (a test checks it); each code folder has a `README.md` saying what it owns.
+
 Two briefs, meant to be worked in parallel on separate branches. Read the one you are working on before anything else.
 - `docs/WORKSTREAM_ECONOMY_REVIEW.md` — mechanics, economy and full code review (branch `economy-review`; owns simulation modules)
 - `docs/WORKSTREAM_ART.md` — renderer, map and art pipeline (branch `art-pipeline`; owns `static/`, `spectate.py`, `city_map.py`, asset builders)
