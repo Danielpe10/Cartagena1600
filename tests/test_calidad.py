@@ -176,3 +176,99 @@ def test_rule_houses_weigh_the_fama_of_a_match_and_of_a_candidate(world):
     e.people.households[A]["fama"] = "se murmura"                 # a doubted voter does not hold it against another
     assert aa._score(e, A, B, e.turn) == pytest.approx(clean)
     assert config.MARRIAGE_FAMA_DOWRY_MULT["nuevo"] > config.MARRIAGE_FAMA_DOWRY_MULT["limpio"]
+
+
+# ---- QA 2026-12-06 (land-society-s1): paths that passed with the feature removed, and the gaps found
+
+def test_a_failed_or_exposed_proof_stays_on_the_record(world):
+    """Finding 1 (provisional until Daniel rules): a proof that failed or was found bought is not redone,
+    so its mark cannot be bought away; the menu does not offer it either."""
+    e, aa = world
+    for status, fama in (("failed", "se murmura"), ("exposed", "nuevo")):
+        _set(e, B, "nuevo", fama)
+        e.people.households[B]["probanza"] = {"start": 0, "due": 1, "bribe": 0, "status": status, "forged": status == "exposed"}
+        aa._find_agent(e, B).gold = 5000.0
+        r = aa.apply_order(e, B, {"verb": "PROBANZA", "amount": 0}, e.turn)
+        assert r["gate"] == "standing", r
+        assert e.people.households[B]["probanza"]["status"] == status and e.people.fama(B) == fama
+        assert "PROBANZA" not in aa.orders_open(e, B)["verbs"]                 # not offered either
+
+
+def test_spying_can_find_out_a_bought_proof_and_only_then(world, monkeypatch):
+    e, aa = world
+    _set(e, B, "nuevo", "se murmura")
+    aa._find_agent(e, B).gold = 1000.0
+    aa.apply_order(e, B, {"verb": "PROBANZA", "amount": config.PROBANZA_BRIBE_MIN + 10}, e.turn)
+    for _ in range(config.PROBANZA_TURNS + 1):
+        e.run_turn()
+    assert e.people.households[B]["probanza"]["forged"] and e.people.fama(B) == "limpio"
+    aa._find_agent(e, A).gold = 5000.0
+    monkeypatch.setattr(config, "PROBANZA_EXPOSE_ON_SPY", 0.0)
+    assert aa.apply_order(e, A, {"verb": "SPY", "to": B}, e.turn)["applied"]
+    assert e.people.households[B]["probanza"]["status"] == "proved"          # never found out at chance 0
+    monkeypatch.setattr(config, "PROBANZA_EXPOSE_ON_SPY", 1.0)
+    other = next(a.name for a in e.agents if a.name not in (A, B) and not a.bankrupt and getattr(a, "buildings", None))
+    aa._find_agent(e, other).gold = 5000.0
+    r = aa.apply_order(e, other, {"verb": "SPY", "to": B}, e.turn)
+    assert r["applied"], r
+    assert e.people.households[B]["probanza"]["status"] == "exposed" and e.people.fama(B) == "nuevo"
+
+
+def test_probanza_is_offered_to_a_house_that_may_give_it(world):
+    from c1600.brain import cerebro_cartagena as brain
+    e, aa = world
+    _set(e, A, "viejo", "se murmura")
+    aa._find_agent(e, A).gold = 1000.0
+    assert "PROBANZA" in aa.orders_open(e, A)["verbs"]
+    schema = aa.decision_schema(e, A, list(brain.MOODS))
+    assert "PROBANZA" in str(schema)
+
+
+def test_the_order_is_read_exactly_and_a_bad_sum_is_refused(world):
+    e, aa = world
+    assert aa.parse_action("PROBANZA") == {"verb": "PROBANZA", "amount": 0.0}
+    assert aa.parse_action("PROBANZA 150 pesos") == {"verb": "PROBANZA", "amount": 150.0}
+    for bad in ("PROBANZA -150", "PROBANZA 10 20", "PROBANZA mucho"):
+        assert aa.parse_action(bad) is None, bad
+    aa._find_agent(e, A).gold = 1000.0
+    for amt in (-50, float("inf"), float("nan")):
+        assert aa.apply_order(e, A, {"verb": "PROBANZA", "amount": amt}, e.turn)["gate"] == "shape", amt
+
+
+def test_no_family_book_means_no_probanza(world, monkeypatch):
+    e, aa = world
+    monkeypatch.setattr(e, "people", None)
+    assert aa.apply_order(e, A, {"verb": "PROBANZA", "amount": 0}, e.turn)["gate"] == "legality"
+
+
+def test_rule_houses_prove_a_doubted_clean_line_once_a_year(world):
+    e, aa = world
+    _set(e, A, "viejo", "se murmura")
+    aa._find_agent(e, A).gold = 10 * config.PROBANZA_COST
+    turn = config.TURNS_PER_YEAR * 3
+    assert aa.rule_house_probanzas(e, turn) >= 1
+    assert e.people.households[A]["probanza"]["status"] == "pending"
+    _set(e, B, "nuevo", "se murmura")                                   # a doubted New Christian house keeps quiet
+    aa._find_agent(e, B).gold = 10 * config.PROBANZA_COST
+    aa.rule_house_probanzas(e, turn + config.TURNS_PER_YEAR)
+    assert e.people.households[B]["probanza"] is None
+
+
+def test_kin_in_a_briefing_are_capped(world):
+    e, aa = world
+    names = sorted(e.people.households)[:config.BRIEFING_KIN_MAX + 5]
+    _set(e, A, "nuevo", "se murmura")
+    e.people.kin[A] = [n for n in names if n != A]
+    lines = "\n".join(people.household_lines(e.people.snapshot(), A))
+    shown = lines.split("Kin by marriage, as the city sees them: ")[1].split("\n")[0]
+    assert shown.count(";") + 1 <= config.BRIEFING_KIN_MAX
+
+
+def test_an_old_family_book_gets_a_lineage_stream_when_a_house_is_founded(world):
+    e, aa = world
+    del e.people.lrng                                                    # as a book saved before S1
+    p = e.add_player("Don Diego", "hacendado")
+    p.gold = 5000.0
+    p.add_player_building(e, "farm:grain", operating_budget=200)
+    for _ in range(3):
+        e.run_turn()                                                     # no AttributeError

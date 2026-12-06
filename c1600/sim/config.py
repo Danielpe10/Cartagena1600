@@ -1724,6 +1724,8 @@ PROBANZA_COST:          float = 60.0   # notary and witnesses, paid to the middl
 PROBANZA_TURNS:         int   = 2      # turns before the proof is read
 PROBANZA_BRIBE_MIN:     float = 120.0  # pesos to the witnesses that make them swear to a clean line that is not
 PROBANZA_EXPOSE_ON_SPY: float = 0.35   # chance that looking into a house's books uncovers a bought proof
+PROBANZA_RULE_CASH_TIMES: float = 3.0  # a rule house has its blood proved only with this many times the cost in cash
+BRIEFING_KIN_MAX:       int   = 6      # kin by marriage listed in a house's "blood and name" lines (A18: every list capped)
 MARRIAGE_FAMA_DOWRY_MULT: dict = {"limpio": 1.0, "se murmura": 2.0, "nuevo": 4.0}   # a rule house asks this much more dowry of a bride's house
 CABILDO_FAMA_PENALTY:   dict  = {"limpio": 0.0, "se murmura": 1.0, "nuevo": 3.0}    # weight against a candidate in a rule voter's leaning
 

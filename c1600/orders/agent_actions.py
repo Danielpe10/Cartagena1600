@@ -289,8 +289,12 @@ def parse_action(text: str, good_aliases: Optional[Dict[str, str]] = None) -> Op
         obra = muralla.OBRA_WORDS.get(bm.group(1).lower()) if bm else None
         return {"verb": "BID", "obra": obra, "price": float(bm.group(2))} if obra and float(bm.group(2)) > 0 else None
     if verb == "PROBANZA":
-        bm = re.search(r"(\d+(?:\.\d+)?)", rest)
-        return {"verb": "PROBANZA", "amount": float(bm.group(1)) if bm else 0.0}
+        # Exactly: PROBANZA  |  PROBANZA <pesos to the witnesses> [pesos]. A sign, a second number or another word:
+        # not an order (QA 2026-12-06: "PROBANZA -150" was read as a bribe of 150).
+        if not rest.strip():
+            return {"verb": "PROBANZA", "amount": 0.0}
+        bm = re.match(r"^(\d+(?:\.\d+)?)\s*(?:PoE|pesos)?$", rest.strip(), flags=re.I)
+        return {"verb": "PROBANZA", "amount": float(bm.group(1))} if bm else None
     if verb == "SMUGGLE":
         qm = re.search(r"(\d+(?:\.\d+)?)\s*$", rest)
         good = _resolve_good(rest[:qm.start()].strip(), good_aliases or {}) if qm else None
@@ -1286,7 +1290,8 @@ def order_from_json(o: Any, good_aliases: Optional[Dict[str, str]] = None) -> Tu
     if verb == "STAND":
         return {"verb": "STAND"}, ""
     if verb == "PROBANZA":
-        return {"verb": "PROBANZA", "amount": max(0.0, num("amount") or 0.0)}, ""
+        amt = num("amount")                       # a negative or endless sum is refused at the gate (shape), not made 0
+        return {"verb": "PROBANZA", "amount": 0.0 if amt is None else amt}, ""
     if verb == "SMUGGLE":
         err = need(good, "good") or need(num("n") is not None and num("n") >= 1, "n")
         return (None, err) if err else ({"verb": "SMUGGLE", "good": good, "n": int(num("n"))}, "")
@@ -2151,10 +2156,22 @@ def _probanza(sim: Any, agent: Any, name: str, act: dict, turn: int) -> Tuple[bo
     if ppl is None or name not in ppl.households:
         act["_gate"] = "legality"
         return False, "no hay libro de familias en esta partida"
-    if (ppl.households[name].get("probanza") or {}).get("status") == "pending":
+    status = (ppl.households[name].get("probanza") or {}).get("status")
+    if status == "pending":
         act["_gate"] = "standing"
         return False, "ya tiene una probanza en curso"
-    bribe = max(0.0, float(act.get("amount") or 0.0))
+    if status in ("failed", "exposed"):
+        # Provisional (QA 2026-12-06, finding 1; question for Daniel): a proof that failed or was found bought
+        # stays on the house's record, and a new one would wipe it. Until Daniel rules, it cannot be redone.
+        act["_gate"] = "standing"
+        return False, "su probanza {} consta en el libro: no se rehace".format("fallida" if status == "failed" else "comprada y descubierta")
+    try:
+        bribe = float(act.get("amount") or 0.0)
+    except (TypeError, ValueError):
+        bribe = float("nan")
+    if not (bribe == bribe) or bribe < 0 or bribe == float("inf"):
+        act["_gate"] = "shape"
+        return False, "lo de los testigos debe ser 0 o más pesos"
     cost = float(config.PROBANZA_COST)
     if cost + bribe > max(0.0, float(agent.gold)):
         act["_gate"] = "means"
@@ -2181,7 +2198,7 @@ def rule_house_probanzas(sim: Any, turn: int) -> int:
             continue
         h = ppl.households[a.name]
         if h.get("fama") == "se murmura" and ppl.linaje(a.name) == "viejo" and not h.get("probanza") \
-                and float(a.gold) >= 3 * config.PROBANZA_COST:
+                and float(a.gold) >= config.PROBANZA_RULE_CASH_TIMES * config.PROBANZA_COST:
             ok, _msg = apply(sim, a.name, "PROBANZA", turn)
             n += 1 if ok else 0
     return n
@@ -2639,7 +2656,8 @@ def _house_open(sim: Any, name: str, agent: Any, out: dict, add) -> None:
     ppl = getattr(sim, "people", None)
     hh = (ppl.households.get(name) if ppl is not None else None) or {}
     if hh and (hh.get("fama", "limpio") != "limpio" or ppl.linaje(name) == "nuevo") \
-            and (hh.get("probanza") or {}).get("status") != "pending" and float(agent.gold) >= config.PROBANZA_COST:
+            and (hh.get("probanza") or {}).get("status") not in ("pending", "failed", "exposed") \
+            and float(agent.gold) >= config.PROBANZA_COST:
         add("PROBANZA", '{"verb":"PROBANZA","amount":0}',
             "proof of limpieza, {:g} pesos, read in {} turns; amount = pesos to the witnesses ({:g}+ buys a clean proof)".format(
                 config.PROBANZA_COST, config.PROBANZA_TURNS, config.PROBANZA_BRIBE_MIN))

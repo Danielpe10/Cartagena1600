@@ -93,6 +93,8 @@ class PeopleBook:
 
     # ----------------------------------------------------------------- calidad (S1)
     def _calidad(self, house: str, members: List[dict]) -> None:
+        if not hasattr(self, "lrng"):        # a book saved before S1 (loaded with force): a lineage stream of its own
+            self.lrng = random.Random(self.rng.random())
         r, low = self.lrng, house.lower()
         nacion = next((n for key, n in NACION_BY_NAME if key in low), None)
         if nacion is None:
@@ -359,6 +361,7 @@ def calidad_lines(people: dict, name: str) -> List[str]:
                                               "failed": "failed", "exposed": "found to be bought"}.get(pr["status"], pr["status"]),
                                              " (the witnesses were bought)" if priv.get("forged") and pr["status"] == "proved" else ""))
     kin = ["{} ({}, {})".format(k, hh[k].get("nacion"), hh[k].get("fama")) for k in h.get("kin", []) if k in hh and hh[k].get("nacion")]
+    kin = kin[:max(0, int(config.BRIEFING_KIN_MAX))]
     if kin:
         L.append("  Kin by marriage, as the city sees them: " + "; ".join(kin) + ".")
     L.append("  A doubted house pays dearer dowries and wins fewer votes. PROBANZA costs {:g} pesos and is read in {} turns; "
