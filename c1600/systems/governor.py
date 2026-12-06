@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-governor.py  --  Cartagena | Governor (Macro Policy Agent)
+c1600/systems/governor.py  --  Cartagena | Governor (Macro Policy Agent)
 ==================================================================
 The Governor represents the Crown's Viceroy — the outer-loop policy
 agent that watches the economy's health and adjusts macro levers to

@@ -1,5 +1,5 @@
 """
-messages.py — what agents say to one another (docs/AGENT_ARCHITECTURE_REVIEW.md, step 4).
+c1600/systems/messages.py — what agents say to one another (docs/AGENT_ARCHITECTURE_REVIEW.md, step 4).
 
 Kinds:
   OFFER   terms the engine can carry out if the other side ACCEPTs:

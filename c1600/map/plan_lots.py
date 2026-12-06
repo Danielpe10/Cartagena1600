@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-plan_lots.py -- houses, institutions and plaza furniture for a plan map (real_map.py)
+c1600/map/plan_lots.py -- houses, institutions and plaza furniture for a plan map (real_map.py)
 ======================================================================================
 The standard map's blocks are small rectangles and spectate._placements() builds them front by front.  A plan
 map's blocks are big and cut by slanting walls, so they are built the way a colonial block was: a row of houses

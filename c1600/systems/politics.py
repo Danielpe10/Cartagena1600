@@ -1,5 +1,5 @@
 """
-politics.py -- debts, gifts, cases before the Governor, and what he grants (docs/POLITICS_DESIGN.md).
+c1600/systems/politics.py -- debts, gifts, cases before the Governor, and what he grants (docs/POLITICS_DESIGN.md).
 
 State and rules only, like messages.py and intel.py: the book records who owes whom, who gave
 what to whom, which cases wait before the Governor and what he granted or took away. Money and

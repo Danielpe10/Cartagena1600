@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""fleet.py  —  F3.1 + F3.2  Fleet navigation & pirate attack system
+"""c1600/systems/fleet.py  —  F3.1 + F3.2  Fleet navigation & pirate attack system
 ====================================================================
 Manages visual Fleet entities that shadow active CargoShipments and
 drives the per-turn pirate attack resolution system.

@@ -1,9 +1,9 @@
 # -*- coding: utf-8 -*-
-# play_server.py  –  Cartagena | Interactive Game Server
+# c1600/server/play_server.py  –  Cartagena | Interactive Game Server
 #
 # Launch:
-#   python play_server.py                          # default scenario
-#   python play_server.py --scenario frontier      # frontier scenario
+#   python c1600/server/play_server.py                          # default scenario
+#   python c1600/server/play_server.py --scenario frontier      # frontier scenario
 #   python play_server.py --start 1586 --spectate  # the city after Drake's fire (scenario cartagena_1600)
 #   python play_server.py --seed 1700 --port 5000
 #

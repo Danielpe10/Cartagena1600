@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""worldstate.py -- save a running world and load it back (docs/FOUNDATION_PLAN.md, step 1).
+"""c1600/sim/worldstate.py -- save a running world and load it back (docs/FOUNDATION_PLAN.md, step 1).
 
     info = worldstate.save(sim, "runs/saves/turn40.world")
     sim  = worldstate.load("runs/saves/turn40.world")

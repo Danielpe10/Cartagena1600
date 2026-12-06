@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-agents/base.py  --  Cartagena | Agent Base Class
+c1600/houses/base.py  --  Cartagena | Agent Base Class
 =========================================================
 Abstract base class for all economic actors.
 

@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-ashes_view.py -- the 1586 map driven by a running simulation (the live view's side; the simulation never reads it)
+c1600/map/ashes_view.py -- the 1586 map driven by a running simulation (the live view's side; the simulation never reads it)
 ================================================================================================================
 ashes_layer.show() says what the plan map shows in a year when nothing drives it.  With a simulation that began
 with the 1586 start (config.START_1586_THIRDS) the view takes three things from the simulation instead:

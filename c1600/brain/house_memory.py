@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-cerebro/house_memory.py -- what a model-driven house remembers
+c1600/brain/house_memory.py -- what a model-driven house remembers
 ========================================================
 One HouseMemory per cast house.  It is organised as tabs, each with an owner
 and a size cap (docs/AGENT_SYSTEM_DESIGN.md, section 15):

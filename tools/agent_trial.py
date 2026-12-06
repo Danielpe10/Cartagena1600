@@ -18,7 +18,7 @@ finishes on the free offline writer.  Result: logs/agent_trial_<time>.json
 import argparse, contextlib, io, json, os, sys, time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, ROOT); sys.path.insert(0, os.path.join(ROOT, "cerebro"))
+sys.path.insert(0, ROOT)
 
 
 def worth(agent, base_prices):

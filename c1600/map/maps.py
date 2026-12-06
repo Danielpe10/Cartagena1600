@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-maps.py - Map generation functions
+c1600/map/maps.py - Map generation functions
 """
 import io
 import base64

@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-events.py  --  Cartagena | World Events
+c1600/sim/events.py  --  Cartagena | World Events
 ===============================================
 Historical Caribbean shocks that fire each turn and alter the
 simulation's economic conditions for one or more turns.

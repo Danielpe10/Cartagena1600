@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-cerebro_cartagena.py  --  Cartagena 1600 agent brain v1
+c1600/brain/cerebro_cartagena.py  --  Cartagena 1600 agent brain v1
 =======================================================
 Starting point: cerebro_cid.py v7 (El Cid, Warband).  What carries over:
 

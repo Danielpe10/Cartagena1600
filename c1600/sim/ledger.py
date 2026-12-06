@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-ledger.py  --  Cartagena | Named money flows
+c1600/sim/ledger.py  --  Cartagena | Named money flows
 ============================================
 The city is an open economy. Money enters and leaves only through three
 outside accounts, and every such movement is recorded here with a label:

@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-buildings/mill.py  —  Cartagena | Mill Building (Stage 2)
+c1600/buildings/mill.py  —  Cartagena | Mill Building (Stage 2)
 =================================================================
 A cloth-processing mill (or sugar-house, tobacco press, cacao grinder)
 owned by an Industrial Casa.

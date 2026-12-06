@@ -134,5 +134,5 @@ Starting point was El Cid's `cerebro_cid.py` v7 (`Games/el-cid-source/cerebro/`)
 ## Good practices
 - Read `c1600/sim/config.py` before adding any numeric constant
 - Check `c1600/sim/engine.py` turn order before adding side effects
-- Production chain changes in `c1600/sim/resources.py` must be reflected in `buildings/` and `c1600/sim/config.py`
+- Production chain changes in `c1600/sim/resources.py` must be reflected in `c1600/buildings/` and `c1600/sim/config.py`
 - Commit after each working change

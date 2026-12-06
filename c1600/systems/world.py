@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-world.py  —  Cartagena | Phase 3A
+c1600/systems/world.py  —  Cartagena | Phase 3A
 =========================================
 Multi-city map: cities, trade routes, and the arbitrage layer.
 

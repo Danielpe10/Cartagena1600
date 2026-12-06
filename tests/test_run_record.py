@@ -3,7 +3,6 @@ once at the end, with a failing export noted rather than stopping the others."""
 import json, os, subprocess, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
-sys.path.insert(0, os.path.join(ROOT, "cerebro"))
 import pytest
 from c1600.server import run_record
 
@@ -53,13 +52,13 @@ def test_every_turn_is_written_and_the_end_writes_the_rest(out, monkeypatch):
 
 
 def test_the_record_is_finished_when_the_process_exits(out):
-    code = ("import sys, atexit; sys.path[:0] = [{root!r}, {cer!r}]\n"
+    code = ("import sys, atexit; sys.path[:0] = [{root!r}]\n"
             "from c1600.server import run_record\nfrom c1600.sim.engine import SimEngine\n"
             "sim = SimEngine(seed=1700)\n"
             "rec = run_record.RunRecorder(sim, {{'start': '1600'}}, root={tmp!r})\n"
             "atexit.register(rec.finish, 'server stopped')\n"
             "rec.turn(sim.run_turn())\n"
-            "print(rec.folder)\n").format(root=ROOT, cer=os.path.join(ROOT, "cerebro"), tmp=out)
+            "print(rec.folder)\n").format(root=ROOT, tmp=out)
     res = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=300,
                          env=dict(os.environ, PYTHONIOENCODING="utf-8"), cwd=ROOT)
     folder = [l for l in res.stdout.splitlines() if l.startswith(out)][0]

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""obras.py -- the book of works: every building takes materials and time.
+"""c1600/systems/obras.py -- the book of works: every building takes materials and time.
 
 Design: docs/REBUILDING_SYSTEM.md (branch art-ashes) (R1 state and start, R2 the verbs) and
 docs/CONSTRUCTION_ECONOMY_REVIEW.md (branch art-ashes) §5a (the contractor model; this slice builds

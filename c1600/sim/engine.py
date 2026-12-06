@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-engine.py  --  Cartagena | Simulation Engine
+c1600/sim/engine.py  --  Cartagena | Simulation Engine
 =====================================================
 SimEngine orchestrates the turn loop. It owns no business logic —
 every decision, price calculation, and policy action lives in the

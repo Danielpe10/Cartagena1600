@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-buildings/base.py  —  Cartagena | Building Base Class
+c1600/buildings/base.py  —  Cartagena | Building Base Class
 =============================================================
 Abstract base class for all physical infrastructure owned by Casa agents.
 

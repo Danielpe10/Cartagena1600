@@ -27,7 +27,7 @@ tools/  tests/  static/  studio/  docs/  crew/  .claude/
 | Folder | Rule |
 |---|---|
 | repository root | **Closed:** no new module here (`tests/test_guardrails.py`). A new module goes in the `c1600` package its layer belongs to |
-| `c1600/*` | Each package keeps its layer: `server` and `brain` call `orders`; `orders` call `systems` and `houses`; nothing below calls up (`ARCHITECTURE.md`). `c1600.ROOT` is the repository root, for files in `static/`, `studio/`, `logs/` |
+| `c1600/*` | A module imports its own layer or a lower one (`c1600.LAYERS`; houses, buildings and systems are one layer, `world`); the three imports that go up today are listed with their reason in `c1600.LAYER_EXCEPTIONS`, and the ontology check fails on any other. `c1600.ROOT` is the repository root, for files in `static/`, `studio/`, `logs/` |
 | `tools/` | Scripts people run; never imported by the game. `build_characters.py` and `build_tileset.py` moved to `tools/art/` |
 | `tests/` | pytest; `tests/test_structure.py` keeps the package one (no module under its old name, no second copy of a module's state) |
 | `static/`, `studio/` | What the browser loads; the art studio. The server serves `static/` from the root |
@@ -95,3 +95,8 @@ tools/  tests/  static/  studio/  docs/  crew/  .claude/
 - Step 2 of `FOUNDATION_PLAN.md` (the system registry) fills `c1600/systems/` one system at a time; saves become JSON.
 - `play_server.py`'s page leaves the f-string for `static/`; the player API becomes its own module under `server/`.
 - The long documents split as `docs/README.md` proposes (for example `AGENTS_AND_WORLD.md`'s dated log).
+
+## Known after the move (QA, 2026-12-05)
+
+- `runs/main.py --play` / `--live` import `start_server`, which exists in no version of the server: broken before the move too. Use `python play_server.py`.
+- Open branches: `human-seat` (its `tools/seat_*.py` use old imports) and `society-s1` (conflicts in `agent_actions` and `engine`) need `main` merged in and their imports rewritten as the move did before they can land.

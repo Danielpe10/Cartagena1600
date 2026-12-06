@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""player_gates.py -- the human player's orders pass the agents' gates (docs/DECISIONS.md, ruling A4).
+"""c1600/orders/player_gates.py -- the human player's orders pass the agents' gates (docs/DECISIONS.md, ruling A4).
 
 Daniel, 2026-12-05: "bounds only". The player keeps absolute controls (a price, a head-count, a
 standing order), and each one passes the same checks an agent's order passes, in the same order:

@@ -22,7 +22,11 @@ def test_no_module_of_the_game_is_left_at_its_old_name():
         if name == "play_server":            # the root's play_server.py only runs c1600/server/play_server.py
             continue
         assert not os.path.exists(os.path.join(ROOT, name + ".py")), name
-        assert not os.path.isdir(os.path.join(ROOT, name)) or name == "tests", name
+        folder = os.path.join(ROOT, name)
+        # a working copy that ran Python before the move keeps agents/, buildings/, cerebro/ holding only
+        # __pycache__ (git does not remove untracked files): that is not a module (QA 2026-12-05, finding 1)
+        left = [f for f in os.listdir(folder) if f != "__pycache__"] if os.path.isdir(folder) else []
+        assert not left, (name, left)
 
 
 def test_a_run_imports_nothing_by_an_old_name():

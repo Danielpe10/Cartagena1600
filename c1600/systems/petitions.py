@@ -1,5 +1,5 @@
 """
-petitions.py — what houses ask of the Governor (design doc, section 22).
+c1600/systems/petitions.py — what houses ask of the Governor (design doc, section 22).
 
 A petition is a structured request: the house names the exact order it wants the
 Governor to give (TAX 5%, TARIFF cloth 30%, CAP guards 20). The Governor answers

@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-player.py  --  Cartagena | Player Layer
+c1600/houses/player.py  --  Cartagena | Player Layer
 ========================================
 PlayerCasa — the player as an economic actor in Cartagena de Indias.
 

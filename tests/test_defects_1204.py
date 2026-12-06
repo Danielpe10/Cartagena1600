@@ -3,7 +3,7 @@ with its input on hand but too few hands said "insufficient <input>"; a FIRE cou
 two; stock put in a Bodega never came back out."""
 import os, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path[:0] = [ROOT, os.path.join(ROOT, "cerebro")]
+sys.path[:0] = [ROOT]
 import pytest
 from c1600.orders import agent_actions
 from c1600.sim import config

@@ -1,5 +1,5 @@
 """
-residencia.py — the Crown's audit of the Governor (docs/AGENTS_AND_WORLD.md, B5).
+c1600/systems/residencia.py — the Crown's audit of the Governor (docs/AGENTS_AND_WORLD.md, B5).
 
 Every config.RESIDENCIA_EVERY_YEARS the Crown judges the Governor's term on facts from the
 turn log: the garrison paid, the guard kept, the city's contentment, its growth, the houses

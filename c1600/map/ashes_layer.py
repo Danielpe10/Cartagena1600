@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-ashes_layer.py -- the 1586 layer on a plan map: what the map shows in a given year
+c1600/map/ashes_layer.py -- the 1586 layer on a plan map: what the map shows in a given year
 ===================================================================================
 The game starts in 1586, just after Drake's raid, and the city grows back into today's plan
 (studio/maps/cartagena_real.json) over the century.  The plan is not copied: one geometry, and a block of data,

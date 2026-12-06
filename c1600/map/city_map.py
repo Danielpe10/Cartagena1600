@@ -1,4 +1,4 @@
-"""city_map.py  —  Cartagena 1600  Mapa Abierto  (F2.1)
+"""c1600/map/city_map.py  —  Cartagena 1600  Mapa Abierto  (F2.1)
 ====================================================
 80 × 48 tile grid representing the walled city of Cartagena de Indias, ~1600 AD.
 

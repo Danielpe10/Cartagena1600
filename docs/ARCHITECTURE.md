@@ -13,7 +13,7 @@ flowchart TD
     GATES["Gates<br/>agent_actions.py (40 verbs) · player_gates.py (A4)"]
     ENGINE["Turn orchestrator<br/>engine.py (run_turn)"]
     SYSTEMS["Systems<br/>market · town · governor · gremios · politics · cabildo · residencia · intel · messages · petitions · relations · people · obras · chronicle · events · fleet · world"]
-    MODEL["Domain model<br/>agents/ · buildings/ · player.py · resources.py"]
+    MODEL["Domain model<br/>houses/ · buildings/ · player.py · resources.py"]
     BASE["Foundations<br/>config.py · ledger.py · worldstate.py · glossary.py"]
     UI --> BRAIN
     UI --> GATES
@@ -57,7 +57,7 @@ These hold today and are checked by tests or reviews.
 | Gap | Where it shows | Planned fix |
 |---|---|---|
 | State lives in modules | `global` statements and module-level tables; `c1600/sim/worldstate.py` lists them by hand (`_collect_module_state`) | System registry, `FOUNDATION_PLAN.md` step 2 |
-| No packages | About 65 files at the root; `c1600/sim/engine.py` imports about 25 modules | Packages per layer, after the registry and JSON saves (a move breaks pickle saves) |
+| ~~No packages~~ | Done 2026-12-05: the game is the `c1600` package, by layer (`STRUCTURE.md`); the layer rule is checked by the ontology | — |
 | `run_turn` is long | About 1,000 lines in one method | Split by system once the registry exists |
 | Config is mutable | Tests and runs set `config` values at runtime; saves store every constant | Config passed in as an object |
 | UI and API in one file | `c1600/server/play_server.py` holds the page as an f-string and the player API | Page in `static/`, API in its own module, versioned |

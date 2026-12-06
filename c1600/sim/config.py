@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-config.py  --  Cartagena | Global Configuration
+c1600/sim/config.py  --  Cartagena | Global Configuration
 =======================================================
 ALL magic numbers live here. Nothing else in the codebase
 should contain a bare numeric literal that affects simulation

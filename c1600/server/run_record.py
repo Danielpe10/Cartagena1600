@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-run_record.py -- everything a played or watched run leaves behind, in one folder
+c1600/server/run_record.py -- everything a played or watched run leaves behind, in one folder
 ================================================================================
 play_server.py makes one RunRecorder per run.  The folder is logs/runs/<date>_<time>_s<seed>_<start>/:
 

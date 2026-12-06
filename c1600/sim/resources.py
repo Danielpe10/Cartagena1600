@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-resources.py  --  Cartagena | Resource Definitions
+c1600/sim/resources.py  --  Cartagena | Resource Definitions
 ==========================================================
 Pure data module — no classes, no logic.
 

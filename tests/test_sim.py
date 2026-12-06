@@ -145,7 +145,6 @@ def test_ontology_is_current_and_consistent():
 
 def _brain():
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    sys.path.insert(0, os.path.join(root, "cerebro"))
     from c1600.brain import cerebro_cartagena
     return cerebro_cartagena
 

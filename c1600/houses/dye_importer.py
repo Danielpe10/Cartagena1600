@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-agents/dye_importer.py  --  Cartagena | DyeImporter Agent
+c1600/houses/dye_importer.py  --  Cartagena | DyeImporter Agent
 =================================================================
 A foreign merchant who arrives periodically with a cargo of dye
 (and sometimes foreign_cloth) from Curaçao, Jamaica, or Seville.

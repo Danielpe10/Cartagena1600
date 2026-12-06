@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-buildings/bodega.py  —  Cartagena | Bodega Building
+c1600/buildings/bodega.py  —  Cartagena | Bodega Building
 ===========================================================
 A physical warehouse (almacén / bodega portuaria) owned by a Casa.
 Unlike Farm/Mill/Workshop it does not produce goods — instead it earns

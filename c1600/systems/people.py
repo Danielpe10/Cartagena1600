@@ -1,5 +1,5 @@
 """
-people.py — the families behind the houses (docs/AGENTS_AND_WORLD.md, section 10; B1 and B2).
+c1600/systems/people.py — the families behind the houses (docs/AGENTS_AND_WORLD.md, section 10; B1 and B2).
 
 Every house is a family: a head, a spouse, children. People age once a year
 (config.TURNS_PER_YEAR turns), may die, are born, come of age; a dead head is succeeded;

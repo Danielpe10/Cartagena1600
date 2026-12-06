@@ -1,5 +1,5 @@
 """
-glossary.py — period terms and the guardrails on speech (docs/SOCIETY_FAITH_INQUISITION.md, S0).
+c1600/sim/glossary.py — period terms and the guardrails on speech (docs/SOCIETY_FAITH_INQUISITION.md, S0).
 
 Three things live here:
 1. RECORD_TERMS: the period words the ENGINE may write as record (chronicle, briefings), each with a

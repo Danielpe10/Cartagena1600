@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-buildings/housing.py  —  Cartagena | Housing Tiers
+c1600/buildings/housing.py  —  Cartagena | Housing Tiers
 ==========================================================
 Housing is NOT a Building subclass — it carries no workers, no inventory,
 and no production logic.  Instead it is a Governor-managed capacity

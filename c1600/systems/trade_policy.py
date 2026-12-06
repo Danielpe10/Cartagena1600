@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-trade_policy.py  --  Cartagena | Trade Policy & Player Directives
+c1600/systems/trade_policy.py  --  Cartagena | Trade Policy & Player Directives
 =========================================================================
 Two dataclasses that give the human player control over the economy's
 outer-loop policy levers — the Crown's trade & fiscal instruments.

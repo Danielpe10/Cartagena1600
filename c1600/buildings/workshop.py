@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-buildings/workshop.py  —  Cartagena | Workshop Building (Stage 3)
+c1600/buildings/workshop.py  —  Cartagena | Workshop Building (Stage 3)
 =========================================================================
 A finishing workshop (taller de confección, destilería, cigarrería, chocolatería)
 owned by an Industrial Casa.

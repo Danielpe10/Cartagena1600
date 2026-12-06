@@ -1,5 +1,5 @@
 """
-gremios.py — guilds of one trade (design doc, section 20).
+c1600/systems/gremios.py — guilds of one trade (design doc, section 20).
 
 A gremio is an agreement among makers of one good:
   * it sets a floor price (the *postura*);

@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-agent_actions.py -- let the brain's ACTION line change what a house does
+c1600/orders/agent_actions.py -- let the brain's ACTION line change what a house does
 ========================================================================
 The brain (cerebro/) proposes one action per speaker.  This module validates
 it and applies it through the SAME hooks the human player uses:

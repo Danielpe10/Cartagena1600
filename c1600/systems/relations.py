@@ -1,5 +1,5 @@
 """
-relations.py — what has passed between each pair of agents (docs/AGENTS_AND_WORLD.md, A1).
+c1600/systems/relations.py — what has passed between each pair of agents (docs/AGENTS_AND_WORLD.md, A1).
 
 Engine-written facts only, absorbed each turn from the turn log: offers made and how they
 were answered, deals done, turns spent in a guild together, floors broken, guilds left,

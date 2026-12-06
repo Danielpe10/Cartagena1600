@@ -1,5 +1,5 @@
 """
-cabildo.py -- the city council: seats, elections, motions, the Governor's veto (docs/POLITICS_DESIGN.md, P3).
+c1600/systems/cabildo.py -- the city council: seats, elections, motions, the Governor's veto (docs/POLITICS_DESIGN.md, P3).
 
 Eight seats: two alcaldes ordinarios and six regidores. Each year (CABILDO_TERM turns) the
 houses elect them: a house that STANDs is a candidate; every live house has one vote. The

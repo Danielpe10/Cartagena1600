@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-agents/casa.py  —  Cartagena | Casa (Economic Actor)
+c1600/houses/casa.py  —  Cartagena | Casa (Economic Actor)
 ============================================================
 A Casa is the top-level economic actor.  It owns Buildings (Farm, Mill,
 Workshop, Bodega) and holds all gold and inventory.  Buildings are physical

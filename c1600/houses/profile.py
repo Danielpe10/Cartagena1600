@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-agents/profile.py  --  Cartagena | Agent Profile
+c1600/houses/profile.py  --  Cartagena | Agent Profile
 =========================================================
 Defines the personality space that shapes every agent's decisions.
 

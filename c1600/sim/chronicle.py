@@ -1,5 +1,5 @@
 """
-chronicle.py — the city's chronicle (docs/AGENTS_AND_WORLD.md, B8).
+c1600/sim/chronicle.py — the city's chronicle (docs/AGENTS_AND_WORLD.md, B8).
 
 A few Spanish lines per turn, written by rule from the turn log: nothing here is invented,
 every line is an event in the record. For the stream, the game and the reader of a run.

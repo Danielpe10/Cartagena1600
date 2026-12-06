@@ -1,4 +1,4 @@
-# agents/__init__.py
+# c1600/houses/__init__.py
 """
 agents  --  Cartagena agent package.
 

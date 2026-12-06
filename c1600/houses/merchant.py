@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-agents/merchant.py  —  Cartagena | Phase 3A
+c1600/houses/merchant.py  —  Cartagena | Phase 3A
 ====================================================
 Merchant(Agent): buys goods cheaply in one city, ships them,
 sells at a premium in another.

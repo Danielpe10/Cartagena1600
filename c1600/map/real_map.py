@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-real_map.py -- a map traced from the real plan, offered under the same names as city_map
+c1600/map/real_map.py -- a map traced from the real plan, offered under the same names as city_map
 =========================================================================================
 The spectator view (spectate.py) reads its map through a handful of names: grid, zone_map, walkable,
 MAP_COLS, the tile codes, four landmark coordinates and snapshot().  load("cartagena_real") returns an
