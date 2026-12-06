@@ -7,6 +7,7 @@
 | If you want to… | Read |
 |---|---|
 | Know where the agent system and the economy stand, what the runs showed, and what is next | `AGENTS_AND_WORLD.md` — **the entry point**; every piece has a status |
+| Play one house yourself, or read the game a person plays | `GAME_CONCEPT.md` (goal, loss, end; the human seat: `tools/seat_desk.py` in the console, `tools/seat_play.py` in the browser) |
 | Add or change anything agents can do | `AGENT_SYSTEM_DESIGN.md` (decisions and live runs, §1-29), then `AGENT_ARCHITECTURE_REVIEW.md` (target shape, steps built) |
 | Work on spying, reports, lying | `INTEL_AND_LIES.md` (built and wired 2026-12-02) |
 | Work on politics, favour, the Cabildo, debt | `POLITICS_DESIGN.md` |
@@ -26,6 +27,7 @@
 | File | Kind | Status |
 |---|---|---|
 | `AGENTS_AND_WORLD.md` | Entry point: state, evidence, open problems, the two lines (A agent system, B world), progress log | Living; updated each session. Sections 1-8 are the state; 9 and 10 hold the dated log |
+| `GAME_CONCEPT.md` | The game for a person, and the human seat | Concept 2026-12-03; the seat built and landed 2026-12-06; its rulings G1-G6 are not yet in `DECISIONS.md` |
 | `AGENT_SYSTEM_DESIGN.md` | Design and run log | Long (700+ lines). Its header still says "proposal, nothing built"; much of it has since been built. **The as-built state is in `AGENTS_AND_WORLD.md`** |
 | `AGENT_ARCHITECTURE_REVIEW.md` | Review and plan | Steps 1, 2 and 4 built (typed orders, evaluation, letters) |
 | `INTEL_AND_LIES.md` | Design (B10) | Built and wired (2026-12-02) |

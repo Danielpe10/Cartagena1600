@@ -181,7 +181,8 @@ BUDGET_LINES = {"guards": "guards", "guardias": "guards", "patrols": "patrols", 
 ALIASES = {"BUY": "STOCK"}
 GATES = ("shape", "standing", "legality", "means", "rate")
 from c1600 import ROOT as _ROOT
-DECISIONS_FILE = os.path.join(_ROOT, "logs", "decisions.jsonl")
+# C1600_DECISIONS_FILE moves the record (the tests set it, so a child process or a reload keeps it out of logs/).
+DECISIONS_FILE = os.environ.get("C1600_DECISIONS_FILE") or os.path.join(_ROOT, "logs", "decisions.jsonl")
 _DRY = False            # True while preview() runs: gates decide, nothing is recorded
 MAX_ORDERS = 3          # orders one decision may carry
 

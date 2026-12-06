@@ -1,0 +1,7 @@
+who
+house obraje
+gremio obraje 30; say algodon: Vecino, la guerra de precios no nos conviene a ninguno.
+
+price clothing -5; spy algodon
+marry granja de trigo 40
+

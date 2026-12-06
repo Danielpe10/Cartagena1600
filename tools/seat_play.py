@@ -1,0 +1,396 @@
+# -*- coding: utf-8 -*-
+"""tools/seat_play.py -- play one house in the spectator view, with cards (docs/GAME_CONCEPT.md, step H5, first cut).
+
+    python tools/seat_play.py                                   # Casa Aguirre; opens http://localhost:5000/play
+    python tools/seat_play.py --house "Compañía de Algodón"
+    python tools/seat_play.py --neighbours "Obraje de Getsemaní,Compañía de Algodón"    # a local model plays those houses
+
+/play is static/spectate.html as it is, with static/seat.js added: the city on screen, and a desk
+of cards over it. The turn advances when the person seals the desk. No file of the spectator view
+is changed: this host adds its routes to the same Flask app and takes over the step route.
+"""
+import argparse, contextlib, io, json, os, sys, threading, time, webbrowser
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT); sys.path.insert(0, os.path.join(ROOT, "tools"))
+
+from flask import jsonify, request, Response
+
+S = {"sim": None, "brain": None, "mod": None, "aa": None, "name": "", "hood": None, "hood_seen": 0,
+     "pending": None, "decided": False, "last": None, "hood_secs": 0.0, "said": [],
+     "ledgers": None, "fallen": "", "end_turn": 96, "save": "", "resumed": "", "log": ""}
+
+TITLES = {"PRICE": "Cambiar el precio", "DUMP": "Liquidar existencias", "HIRE": "Tomar brazos", "FIRE": "Despedir brazos",
+          "STOCK": "Insumo en almacén", "GREMIO": "Proponer un gremio", "JOIN": "Entrar al gremio", "LEAVE": "Salir del gremio",
+          "GIFT": "Hacer un regalo", "SMUGGLE": "Contrabando", "DENOUNCE": "Denunciar una casa", "STAND": "Presentarse al Cabildo",
+          "VOTE": "Votar", "PETITION": "Pedir al Gobernador", "REPAY": "Pagar una deuda", "DEMAND": "Reclamar una deuda",
+          "FORGIVE": "Perdonar una deuda", "TASA": "Moción: tasa", "BREAK": "Moción: romper un gremio",
+          "NOMINATE": "Moción: licencia", "AYE": "Votar sí", "NAY": "Votar no"}
+NUMBER_KEYS = ("pct", "n", "floor", "amount", "level", "rate")
+
+
+def cards(help_lines):
+    """The orders open to the house, each as a card: the engine's own example is the order."""
+    out = []
+    for line in help_lines or []:
+        t = line.strip()
+        if not t.startswith("{"):
+            continue
+        try:
+            order, end = json.JSONDecoder().raw_decode(t)
+        except ValueError:
+            continue
+        verb = order.get("verb")
+        if not verb or verb == "HOLD":
+            continue
+        inner = order.get("petition") if isinstance(order.get("petition"), dict) else order
+        key = next((k for k in NUMBER_KEYS if isinstance(inner.get(k), (int, float)) and not isinstance(inner.get(k), bool)), None)
+        out.append({"verb": verb, "title": TITLES.get(verb, verb), "order": order, "note": t[end:].strip(),
+                    "number": key, "needs_house": "house" in order or any(isinstance(v, str) and v.startswith("<") for v in order.values())})
+    return out
+
+
+def log(kind, **row):
+    """One line per event of the sitting, in logs/ (what the person did, what the gates said, what the neighbours said)."""
+    if not S.get("log"):
+        return
+    row = dict(at=time.strftime("%H:%M:%S"), kind=kind, turn=getattr(S["sim"], "turn", None), **row)
+    with open(S["log"], "a", encoding="utf-8") as fh:
+        fh.write(json.dumps(row, ensure_ascii=False, default=str) + chr(10))
+
+
+def fall(tl):
+    """Why the person's house is lost, or ''. A steward keeping it for a son under age is not a fall."""
+    name = S["name"]
+    me = next((a for a in tl.get("agents") or [] if a.get("name") == name), None)
+    if me is None or me.get("bankrupt"):
+        return "La casa quebró: la caja no alcanzó para sus deudas."
+    h = ((tl.get("people") or {}).get("households") or {}).get(name) or {}
+    if h.get("held_by"):
+        return "Murió la cabeza sin hijo que heredara: la casa pasó a la familia de {}.".format(h["held_by"])
+    return ""
+
+
+def favours(tl):
+    sim = S["sim"]
+    return {a["name"]: sim.politics.favour(a["name"], sim.turn) for a in tl.get("agents") or []}
+
+
+def keep():
+    """Write the game to disk: the city (the engine's own save) and, beside it, what the desk keeps."""
+    path = S.get("save")
+    if not path:
+        return
+    try:
+        S["sim"].save(path)
+        side = {"house": S["name"], "seed": S.get("seed"), "town": S["town"].to_dict() if S.get("town") else None,
+                "turn": S["sim"].turn, "end_turn": S["end_turn"], "ledgers": S["ledgers"].to_dict(),
+                "last": S["last"], "fallen": S["fallen"], "saved": time.strftime("%Y-%m-%d %H:%M:%S")}
+        with open(path + ".desk.json", "w", encoding="utf-8") as fh:
+            json.dump(side, fh, ensure_ascii=False)
+    except Exception as e:                                   # a save that fails must not stop the game
+        log("save_failed", error=str(e)[:300])
+
+
+def open_turn(tl):
+    """The brief for the person's seat on this turn's city (after a turn, or after loading a game)."""
+    import seat_desk
+    S["ledgers"].absorb(tl)
+    S["fallen"] = S["fallen"] or fall(tl)
+    sp, city, text, schema = (None, None, "", None) if S["fallen"] else seat_desk.brief(S["brain"], S["mod"], tl, S["name"])
+    if sp is None and not S["fallen"]:
+        S["fallen"] = "La casa quebró: la caja no alcanzó para sus deudas."
+    S["pending"] = {"sp": sp or {}, "city": city, "schema": schema, "tl": tl}
+    S["decided"] = False
+    return sp
+
+
+def over():
+    return bool(S["fallen"]) or S["sim"].turn >= S["end_turn"]
+
+
+def step():
+    """One turn of the city, then the brief for the person's seat."""
+    from c1600.server import spectate
+    sim, aa, mod = S["sim"], S["aa"], S["mod"]
+    aa.expire(sim, sim.turn)
+    with contextlib.redirect_stdout(io.StringIO()):
+        tl = sim.run_turn()
+    plaza = spectate.brain()
+    plaza.submit(tl)
+    S["said"] = []
+    if S["hood"] is not None:
+        t0 = time.time()
+        S["hood"].submit(tl)
+        for t in S["hood"].thoughts_since(S["hood_seen"]):
+            S["hood_seen"] = t["id"]
+            if t.get("source") == "offline":
+                continue
+            S["said"].append({"name": t["name"], "voice": t["voice"], "action": t["action"]})
+            with plaza._lock:                            # the neighbours speak in the plaza too
+                t2 = dict(t, id=plaza._next_id)
+                plaza._next_id += 1
+                plaza.thoughts.append(t2)
+        S["hood_secs"] = time.time() - t0
+    if S.get("town") is not None:                    # the rule-played houses act of their own accord
+        S["town"].act(tl, S.get("sent"))
+        S["sent"] = None
+    sp = open_turn(tl)
+    keep()
+    me = next((a for a in tl.get("agents") or [] if a.get("name") == S["name"]), {})
+    log("turn", fallen=S["fallen"], ledgers=[(r["name"], r["value"], r["rank"]) for r in S["ledgers"].standing(tl, mod, S["name"], favours(tl))], score=(sp or {}).get("_score"), gold=me.get("gold"), neighbours_secs=round(S["hood_secs"], 1), said=S["said"],
+        letters_waiting=[{"id": m["id"], "from": m["from"], "terms": m["terms_text"], "words": m["words"]} for m in sim.messages.offers_to(S["name"])],
+        town=(S["town"].did if S.get("town") else []),
+        to_me=[e for e in (tl.get("messages") or {}).get("events") or [] if e.get("to") == S["name"]],
+        chronicle=tl.get("chronicle") or [])
+    return tl
+
+
+def _decision(body):
+    import seat_desk
+    p = S["pending"]
+    orders = [o for o in (body.get("orders") or [])[:10] if isinstance(o, dict)]
+    msgs = []
+    letters = [str(x)[:400] for x in (body.get("letters") or [])[:10] if str(x).strip()]
+    if letters:
+        d, err = seat_desk.plain_words("; ".join(letters), S["name"], S["sim"], p["sp"])
+        if d is None:
+            return None, None, err
+        orders, msgs = orders + d["orders"], d["messages"]
+    return orders, msgs, ""
+
+
+def add_routes(app):
+    app.config["MAX_CONTENT_LENGTH"] = 64 * 1024         # a desk's decision is a few hundred bytes
+    import seat_desk; from c1600.server import spectate; from c1600.systems import relations; from c1600.systems import people
+
+    @app.route("/play")
+    def play_page():
+        with open(os.path.join(ROOT, "static", "spectate.html"), encoding="utf-8") as fh:
+            html = fh.read()
+        html = html.replace("</body>", '<script src="/static/seat.js?v={}"></script>\n</body>'.format(int(time.time())))
+        return Response(html, mimetype="text/html", headers={"Cache-Control": "no-store"})
+
+    def seat_step():
+        since = request.args.get("since", 0, type=int)
+        with spectate._step_lock:
+            still = over() or not S["decided"]                   # no turn after the end, none before the desk is sealed
+            tl = S["pending"]["tl"] if still else step()
+            return jsonify(spectate._build_state(tl, since))
+    app.view_functions["spectate.spectate_step"] = seat_step        # the turn belongs to the desk now
+
+    @app.before_request
+    def this_machine_only():
+        """The desk is for the person at this machine: no other site's page, no other host name, and no
+        route of the old game UI that moves the city or the Governor behind the desk's back."""
+        from urllib.parse import urlparse
+        if (request.host or "").rsplit(":", 1)[0] not in ("localhost", "127.0.0.1"):
+            return jsonify({"error": "solo desde esta máquina"}), 403
+        origin = request.headers.get("Origin")
+        if origin and urlparse(origin).netloc != request.host:
+            return jsonify({"error": "solo desde la propia página del juego"}), 403
+        if request.method != "GET" and (request.path in ("/turn", "/end_run", "/directives") or request.path.startswith("/api/player/")):
+            return jsonify({"error": "en esta partida la vuelta pasa por el despacho"}), 409
+
+    @app.route("/api/seat/state")
+    def seat_state():
+        with spectate._step_lock:
+            return _seat_state()
+
+    def _seat_state():
+        sim, mod, name, p = S["sim"], S["mod"], S["name"], S["pending"]
+        tl, sp = p["tl"], p["sp"]
+        led = S["ledgers"]
+        standing = led.standing(tl, mod, name, favours(tl))
+        if not over():                                   # Sombra is secret until the closing page: the house sees its own figure only
+            for r in standing:
+                if r["key"] == "sombra":
+                    r.update(rank=None, leader="", leader_value=0, top=[], hidden=True)
+        if over():
+            laurels = [r["name"] for r in standing if r["rank"] == 1 and r["value"] > 0 and not S["fallen"]]
+            return jsonify({"over": True, "fallen": S["fallen"], "house": name, "turn": sim.turn, "end_turn": S["end_turn"],
+                            "ledgers": standing, "laurels": laurels, "deeds": led.deeds_of(name),
+                            "chronicle": tl.get("chronicle") or [], "save": S.get("save") or ""})
+        hh = (tl.get("people") or {}).get("households") or {}
+        rank = seat_desk._worth_rank(tl, mod)
+        me = next((a for a in tl.get("agents") or [] if a.get("name") == name), {})
+        mine = set(seat_desk._makes(me, mod))
+        town = S.get("town")
+        char = (lambda h: town.character(h, tl)) if town else (lambda h: None)
+        letters = []
+        for m in sim.messages.offers_to(name):
+            hd = (hh.get(m["from"]) or {}).get("head") or {}
+            letters.append({"id": m["id"], "from": m["from"], "terms": m["terms_text"], "words": m["words"], "character": char(m["from"]),
+                            "head": "{}, {} años".format(hd.get("name", ""), hd.get("age", "")) if hd else ""})
+        news, told = [], set()
+        for n in (town.news if town else []):
+            c = char(n["from"]) or {}
+            news.append({"from": n["from"], "words": n["words"], "who": ", ".join(c.get("traits") or [])})
+            told.add((n["from"], n["words"]))
+        for e in (tl.get("messages") or {}).get("events") or []:
+            if e.get("to") != name:
+                continue
+            if e.get("kind") == "SAY" and (e["from"], e.get("words", "")) not in told:
+                news.append({"from": e["from"], "words": e.get("words", ""), "who": ", ".join((char(e["from"]) or {}).get("traits") or [])})
+            elif e.get("kind") == "OUTCOME":
+                news.append({"from": e["from"], "words": "", "who": "", "outcome": "responde a tu oferta ({}): {}".format(
+                    e.get("terms_text", ""), {"accepted": "ACEPTA", "rejected": "rechaza", "failed": "no pudo cumplir", "lapsed": "no contestó"}.get(str(e.get("outcome")), e.get("outcome", "")))})
+        houses = []
+        for a in sorted((a for a in tl.get("agents") or [] if not a.get("bankrupt")), key=lambda a: rank[a["name"]][0]):
+            n = a["name"]
+            h = hh.get(n) or {}
+            hd = h.get("head") or {}
+            makes = seat_desk._makes(a, mod)
+            houses.append({"name": n, "rank": rank[n][0], "me": n == name, "character": None if n == name else char(n),
+                           "head": hd.get("name", ""), "age": hd.get("age", ""), "temper": hd.get("temper", ""),
+                           "to_marry": [{"name": c["name"], "sex": c["sex"], "age": c["age"]} for c in h.get("children") or []
+                                        if not c["married"] and c["age"] >= (18 if c["sex"] == "m" else 15)],
+                           "makes": makes, "rival": n != name and bool(mine & set(makes))})
+        return jsonify({
+            "ledgers": standing, "end_turn": S["end_turn"], "resumed": S.get("resumed") or "",
+            "house": name, "turn": p["city"]["turn"], "score": sp.get("_score", ""), "gold": round(float(me.get("gold", 0.0)), 0),
+            "good": sp.get("_good_en", ""), "decided": S["decided"], "last": S["last"],
+            "household": people.household_lines(tl.get("people") or {}, name)[1:],
+            "letters": letters, "news": news,
+            "dealings": relations.lines_for(tl.get("relations") or {}, name, limit=6)[1:],
+            "cards": cards(sp.get("_orders_help")), "options": sp.get("_options") or [],
+            "houses": houses, "chronicle": tl.get("chronicle") or [], "said": S["said"],
+            "max_orders": S["aa"].MAX_ORDERS, "max_letters": S["aa"].MAX_MESSAGES, "hood_secs": round(S["hood_secs"], 0)})
+
+    @app.route("/api/seat/preview", methods=["POST"])
+    def seat_preview():
+        p = S["pending"]
+        if over():
+            return jsonify({"error": "la partida ha terminado"}), 409
+        orders, msgs, err = _decision(request.get_json(silent=True) or {})
+        if orders is None:
+            return jsonify({"error": err}), 422
+        if not orders and not msgs:
+            return jsonify({"results": []})
+        with spectate._step_lock:
+            seen = S["brain"].on_preview(S["name"], orders, p["city"]["turn"], msgs)
+        res = [{"ok": bool(r["applied"]), "text": r["text"], "message": r["message"]} for r in seen]
+        log("preview", orders=orders, letters=msgs, results=res)
+        return jsonify({"results": res})
+
+    @app.route("/api/seat/decide", methods=["POST"])
+    def seat_decide():
+        p = S["pending"]
+        if over():
+            return jsonify({"error": "la partida ha terminado"}), 409
+        if S["decided"]:
+            return jsonify({"error": "esta vuelta ya está sellada"}), 409
+        body = request.get_json(silent=True) or {}
+        orders, msgs, err = _decision(body)
+        if orders is None:
+            return jsonify({"error": err}), 422
+        got = {"plan": str(body.get("plan") or "KEEP")[:300], "avoid": "", "orders": orders, "action": "", "messages": msgs,
+               "expect": "", "mood": "calculador", "voice": str(body.get("say") or "")[:300]}
+        with spectate._step_lock:
+            if S["decided"]:                                 # two seals at once: the second finds it sealed
+                return jsonify({"error": "esta vuelta ya está sellada"}), 409
+            t = seat_desk.take(S["brain"], p["sp"], p["city"], S["name"], got, p["schema"])
+            S["decided"] = True
+        S["sent"] = {"orders": orders, "letters": msgs}
+        S["last"] = {"turn": t["turn"], "action": t["action"], "ok": bool(t["action_applied"]), "result": t["action_result"]}
+        log("decide", orders=orders, letters=msgs, result=S["last"])
+        return jsonify(S["last"])
+
+
+def main(argv=None, serve=True):
+    """Start the seat. With serve=False (the tests) it returns the Flask app instead of running it."""
+    ap = argparse.ArgumentParser(description="Play one house in the spectator view.")
+    ap.add_argument("--house", default="Casa Aguirre")
+    ap.add_argument("--seed", type=int, default=1700)
+    ap.add_argument("--scenario", default="cartagena_1600")
+    ap.add_argument("--port", type=int, default=5000)
+    ap.add_argument("--map", default="cartagena_real", help="the map on screen: cartagena_real (the reworked city) or standard")
+    ap.add_argument("--neighbours", default="", help="houses a local model plays, separated by commas")
+    ap.add_argument("--local", default="http://127.0.0.1:8090", help="the local model server (OpenAI-compatible)")
+    ap.add_argument("--local-model", default="llama-3.1-8b")
+    ap.add_argument("--every", type=int, default=2)
+    ap.add_argument("--no-browser", action="store_true")
+    ap.add_argument("--turns", type=int, default=None, help="the turn the game ends on (default: 96, Act I, or what a continued game saved; given, it replaces that)")
+    ap.add_argument("--quiet-town", action="store_true", help="the rule-played houses take no initiative (as before)")
+    ap.add_argument("--new", action="store_true", help="start a new game even if one is saved for this house")
+    ap.add_argument("--dir", default="", help="a folder for the save and the sitting log (default: runs/saves and logs)")
+    args = ap.parse_args(argv)
+    for s in (sys.stdout, sys.stderr):
+        try:
+            s.reconfigure(encoding="utf-8")
+        except Exception:
+            pass
+
+    import seat_desk, seat_ledgers; from c1600.sim import worldstate
+    slug = "".join(c if c.isalnum() else "_" for c in seat_desk._plain(args.house)).strip("_")
+    save = os.path.join(args.dir or os.path.join(ROOT, "runs", "saves"), "seat_{}.world".format(slug))
+    old, side = None, {}
+    if os.path.exists(save) and not args.new:
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                old = worldstate.load(save)
+            with open(save + ".desk.json", encoding="utf-8") as fh:
+                side = json.load(fh)
+        except Exception as e:
+            print("  The saved game cannot be continued ({}).".format(str(e)[:200]))
+            print("  It is kept as {}.old and a new game starts.".format(save))
+            old, side = None, {}
+            for ext in ("", ".desk.json"):
+                if os.path.exists(save + ext):
+                    os.replace(save + ext, save + ext + ".old")
+    elif os.path.exists(save):
+        for ext in ("", ".desk.json"):
+            if os.path.exists(save + ext):
+                os.replace(save + ext, save + ext + ".old")          # --new keeps the last game beside the new one
+    if old is not None:                                  # a continued game keeps its own seed: the town's dice hang on it
+        args.seed = int(side.get("seed") if side.get("seed") is not None else (getattr(old, "seed", None) or args.seed))
+    sim, brain, mod, aa, name = seat_desk.setup(args.house, args.seed, args.scenario, sim=old)
+    S.update(sim=sim, brain=brain, mod=mod, aa=aa, name=name, save=save, seed=args.seed,
+             end_turn=int(args.turns or side.get("end_turn") or 96),
+             ledgers=seat_ledgers.Ledgers.from_dict(side.get("ledgers")), fallen=side.get("fallen") or "", last=side.get("last"),
+             resumed=side.get("saved") or "")
+    logs = args.dir or os.path.join(ROOT, "logs")
+    os.makedirs(logs, exist_ok=True)
+    S["log"] = os.path.join(logs, "seat_play_{}.jsonl".format(time.strftime("%Y%m%d_%H%M%S")))
+    log("start", house=name, seed=args.seed, scenario=args.scenario, map=args.map, neighbours=args.neighbours, model=args.local_model)
+    print("  This sitting is written to {}".format(S["log"]))
+    if args.neighbours.strip():
+        S["hood"], cast = seat_desk.neighbours_brain(sim, mod, aa, [h for h in args.neighbours.split(",") if h.strip()],
+                                                     args.local, args.local_model, args.seed, args.every)
+        print("  Played by the local model: {}".format(", ".join(cast)))
+
+    import seat_town
+    S["town"] = None if args.quiet_town else seat_town.Town(sim, aa, name, args.seed, played=aa.PERSISTENT_HOUSES)
+    if S["town"] is not None:
+        S["town"].load(side.get("town"))
+    if S["hood"] is not None:                            # a model-played house has a head with traits and a want, like the town's
+        seat_desk.give_wants(S["hood"], cast, S["town"] or seat_town.Town(sim, aa, name, args.seed, played=aa.PERSISTENT_HOUSES))
+    with contextlib.redirect_stdout(io.StringIO()):
+        from c1600.server import play_server; from c1600.server import spectate
+    play_server._sim = sim
+    spectate.use_map(args.map)
+    plaza = mod.Cerebro(provider="offline")              # the plaza talks; it gives no orders to anyone
+    plaza.on_action = None
+    spectate._brain = plaza
+    add_routes(play_server.app)
+    with spectate._step_lock:
+        if old is not None and sim.log:
+            n = sim.shipment_ids.next              # the brief's projection moves this counter; it is put back below
+            open_turn(sim.log[-1])                       # a saved game opens where it was left
+            sim.shipment_ids.next = n
+            print("  Continuing the game saved on {}, at turn {} of {}.".format(S["resumed"], sim.turn, S["end_turn"]))
+        else:
+            step()                                       # the first turn, so the desk opens with a briefing
+    print("  The game is saved after every turn in {}".format(save))
+    print("  To start over instead of continuing, add --new")
+    if not serve:
+        return play_server.app
+    url = "http://localhost:{}/play".format(args.port)
+    print("  You hold the seat of {}. Open {}".format(name, url))
+    if not args.no_browser:
+        threading.Timer(1.2, lambda: webbrowser.open(url)).start()
+    play_server.app.run(debug=False, port=args.port, threaded=True)
+
+
+if __name__ == "__main__":
+    main()
