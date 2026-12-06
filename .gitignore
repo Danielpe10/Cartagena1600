@@ -3,10 +3,19 @@ __pycache__/
 logs/
 .claude/settings.local.json
 .env
+.venv/
+venv/
+.pytest_cache/
 *.docx.tmp
 art_raw/
 qa_out/
-scriptoutputs/
+# score sheets are evidence and are kept; trial dumps and the rest are not
+scriptoutputs/*
+!scriptoutputs/eval_*.json
+!scriptoutputs/eval_*.md
 static/music/_to_delete/
 studio/maps/*.grid.json
 static/_to_delete/
+*.world
+_crew_scratch/
+*.world.*.tmp

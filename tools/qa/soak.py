@@ -36,7 +36,7 @@ PROBE = """() => new Promise(done => {
 def server_rss(port):
     try:
         out = subprocess.run(["ps", "-eo", "rss,args"], capture_output=True, text=True).stdout
-        return max((int(l.split()[0]) for l in out.splitlines() if "play_server.py" in l and str(port) in l), default=None)
+        return max((int(l.split()[0]) for l in out.splitlines() if "play_server" in l and str(port) in l), default=None)
     except Exception:
         return None
 

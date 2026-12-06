@@ -1,0 +1,48 @@
+# Runs on every pull request to main and on every push to main.
+# To make it a gate: Settings > Branches > protect `main` > require the "pytest" check.
+
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pytest:
+    name: pytest
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # The simulation and the brain are standard library, and no test calls a model provider
+      # (the brain runs offline without a key). Flask is installed so tests of the server's
+      # routes run here rather than being skipped; Pillow and numpy because the 1586 map
+      # layer's tests build the map (tools/maps/build_map.py). Versions come from requirements.txt; the step
+      # fails if any of the six pins is missing or renamed, so a test can never be skipped silently.
+      - name: Install test tools
+        run: |
+          grep -E '^(flask|flask-cors|pillow|numpy|pytest|ruff)==' requirements.txt > ci-requirements.txt
+          test "$(wc -l < ci-requirements.txt)" -eq 6 || { echo "expected 6 pins, found:"; cat ci-requirements.txt; exit 1; }
+          python -m pip install -r ci-requirements.txt
+
+      - name: Lint (defects only, ruff.toml)
+        run: ruff check .
+
+      - name: Ontology is current
+        run: python tools/build_ontology.py --check
+
+      - name: Tests
+        run: python -m pytest tests -q

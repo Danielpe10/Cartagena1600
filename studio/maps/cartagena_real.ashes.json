@@ -1,0 +1,116 @@
+{
+  "about": "Act I layer (1586 onward) on the plan map cartagena_real: what the city of 1586 lacked, had and lost, and how it grows back into today's plan by year. Read by ashes_layer.py (show, ground); named by cartagena_real.world.json -> 'ashes'. Kept beside the world file, not inside it, because the world file is machine-formatted one number to a line and these numbers are tuned by hand. Coordinates are PLAN tiles [c, r] as in cartagena_real.json (a box is [c, r, width, height]). A year rule 'from'/'until' means from <= year < until. Design and sources: docs/MAP_1586.md (decisions D1-D15, 2026-12-04), docs/LORE_1586.md. Nothing in the simulation or the live spectator view reads this yet.",
+  "start_year": 1586,
+  "seed": 1586,
+
+  "not_before": {
+    "about": "The first year each may be shown (D10). 'sprites' applies wherever the sprite stands and is what tools/art/ashes.py reads as NOT_BEFORE; 'places' applies to a landmark by its plan name (two places can share a sprite: San Diego and Santa Clara are both convento_huerta). Provisional: hospital_lazaro 1610, aduana_real 1620, iglesia_trinidad 1640 (only 'after 1600' is confirmed). fuente_mayor 9999 = not in the game: the aqueduct was never finished (D11).",
+    "sprites": {"boca_puente_obra": 1601, "iglesia_jesuitas": 1604, "iglesia_compania": 1604, "palacio_inquisicion": 1610,
+                "castillo": 1657, "iglesia_trinidad": 1640, "hospital_lazaro": 1610, "aduana_real": 1620,
+                "fuente_mayor": 9999, "bateria": 1587},
+    "places": {"Santa Clara": 1617, "San Diego": 1608, "La Merced": 1617, "La Trinidad": 1640,
+               "Compania de Jesus (San Pedro Claver)": 1604, "Palacio de la Inquisicion": 1610}
+  },
+
+  "replace": [
+    {"about": "D12: the customs house is a plain warehouse of the royal officials until about 1620 (provisional)", "match": {"landmark": "Aduana"}, "sprite": "bodega_grande", "until": 1620},
+    {"about": "D11: a well, not a fountain, on the Plaza Mayor", "match": {"sprite": "fuente_mayor"}, "sprite": "pozo", "until": 9999}
+  ],
+
+  "trees": ["palma", "ceiba", "arbusto"],
+  "thatch_sprite": {"2x2": "bohio"},
+  "new_house_works_years": 1,
+
+  "areas": [
+    {"name": "nucleo de piedra", "about": "The stone-and-tile core between the harbour, the Plaza Mayor and Santo Domingo (the same box as burn.stone_core)",
+     "box": [20, 195, 100, 62], "inside": "city",
+     "built": [[1586, 1.0]], "thatch": [[1586, 0.05], [1600, 0.0]]},
+    {"name": "nucleo 1586", "about": "D2: the rest of the built town of 1586, south of San Agustin; timber and thatch towards the edges",
+     "box": [-10, 165, 150, 130], "inside": "city",
+     "built": [[1586, 1.0]], "thatch": [[1586, 0.45], [1610, 0.0]]},
+    {"name": "medio", "about": "Scattered houses, yards, huertas and bohios; streets only partly laid out (NOT CONFIRMED)",
+     "box": [-10, 95, 150, 70], "inside": "city",
+     "built": [[1586, 0.15], [1600, 0.45], [1625, 1.0]], "thatch": [[1586, 0.6], [1625, 0.0]],
+     "open_ground": {"until": 1600, "tiles": {"BUILDING": "GARDEN", "STREET": "ROAD", "AVENUE": "ROAD", "PLAZA": "GRASS", "MARKET": "GRASS"}}},
+    {"name": "norte", "about": "Open ground, huertas, a few bohios; outside Antonelli's 1594 trace (LIKELY). San Diego 1608 and Santa Clara 1617 grow it",
+     "box": [-10, -20, 150, 115], "inside": "city",
+     "built": [[1586, 0.0], [1600, 0.03], [1610, 0.15], [1640, 1.0]], "thatch": [[1586, 0.8], [1640, 0.0]],
+     "open_ground": {"until": 1615, "tiles": {"BUILDING": "GARDEN", "STREET": "ROAD", "AVENUE": "ROAD", "PLAZA": "GRASS", "MARKET": "GRASS"}}},
+    {"name": "Getsemani", "about": "D13: open ground holding only the San Francisco friary and the slaughterhouse (CONFIRMED still in 1594-95); the arrabal grows with its walls from 1631",
+     "box": [130, 50, 180, 200], "inside": "getsemani",
+     "built": [[1586, 0.0], [1600, 0.0], [1631, 0.4], [1671, 1.0]], "thatch": [[1600, 0.7], [1660, 0.0]],
+     "open_ground": {"until": 1631, "tiles": {"BUILDING": "GARDEN", "STREET": "ROAD", "AVENUE": "ROAD", "PLAZA": "GRASS", "MARKET": "GRASS"}}},
+    {"name": "Bocagrande", "about": "Sand, scrub and the landing beach in 1586; the road the English marched up (LIKELY). Farms from about 1600 (provisional)",
+     "box": [20, 270, 100, 120], "inside": "land:Bocagrande",
+     "built": [[1586, 0.0], [1600, 0.0], [1640, 1.0]],
+     "open_ground": {"until": 1610, "tiles": {"FIELD": "GRASS", "ROAD": "GRASS"}}}
+  ],
+
+  "stage": {
+    "about": "Landmarks by plan name ('palace' and 'Cabildo' are the Plaza Mayor set's), or a sprite: the stage in force from each year. Before the first year listed: en_pie.",
+    "Catedral": {"1586": "en_obra", "1612": "en_pie"},
+    "Santo Domingo": {"1586": "en_ruinas", "1588": "en_obra", "1620": "en_pie"},
+    "San Agustin": {"1586": "en_obra", "1600": "en_pie"},
+    "San Francisco": {"1586": "en_pie"},
+    "El Matadero": {"1586": "chamuscada", "1590": "en_pie"},
+    "Mercado": {"1586": "chamuscada", "1589": "en_pie"},
+    "Hospital": {"1586": "descuidada", "1592": "en_pie"},
+    "palace": {"1586": "descuidada", "1590": "en_pie"},
+    "Cabildo": {"1586": "descuidada", "1590": "en_pie"},
+    "Bodega Real": {"1586": "chamuscada", "1588": "en_pie"},
+    "bateria": {"1587": "en_obra", "1595": "en_pie"}
+  },
+
+  "wall": {
+    "about": "D3: no wall at turn 1. Antonelli's timber-and-fascine line 1595 (empalizada: the view draws it along the plan's line; no wall art stands), Roda's stone works 1609-1631, Getsemani's fortification from 1631 and its wall 1669-71. Years stand in until the contracts slice writes turn_log['muralla']. Simplification: the timber line follows today's wall, though the 1594 trace left the north quarter outside.",
+    "city": {"1586": "none", "1595": "empalizada", "1609": "cimientos", "1620": "a_medio_alzar", "1631": "acabada"},
+    "getsemani": {"1586": "none", "1631": "cimientos", "1650": "a_medio_alzar", "1671": "acabada"},
+    "gone_as": "BEACH",
+    "gate_gone_as": "ROAD"
+  },
+
+  "harbour": {
+    "about": "D8: the harbour emptied by the raid (six ships taken, the galleys burnt); the summer fleet arrives on turn 2 (13 July 1586). Boats and canoes stay.",
+    "empty_turns": 1,
+    "big_ships": ["galeon", "galeon_anclado", "patache", "balandra"]
+  },
+
+  "burn": {
+    "about": "D4/D5: thirds overall among the houses standing at the start (razed: en ruinas or solar; damaged: chamuscada or descuidada; standing), the razed third weighted to the stone core round the Plaza Mayor (about half razed there), stone houses razeable. Ranked by distance to the nearest of the fires plus a seeded jitter (tiles). The Plaza Mayor's own fronts are never razed (the English quartered there). 'recovery' is a placeholder pace until the simulation's 'condition' drives each house (REBUILDING_SYSTEM.md).",
+    "fires": [[40, 245], [85, 175], [25, 200], [100, 235]],
+    "razed": 0.3333333,
+    "damaged": 0.3333333,
+    "jitter": 14,
+    "stone_core": {"box": [20, 195, 100, 62], "inside": "city", "razed_share": 0.5},
+    "spared": [{"name": "Plaza Mayor fronts", "box": [56, 206, 30, 28]}],
+    "razed_as": [["en_ruinas", 3], ["solar", 2]],
+    "damaged_as": [["chamuscada", 2], ["descuidada", 1]],
+    "recovery": {"damaged_back": [1587, 1598], "razed_works": [1588, 1615], "works_years": 3}
+  },
+
+  "terrain": [
+    {"name": "istmo de La Caleta", "about": "D6: the sand neck joining the town to Bocagrande, which the English marched along (CONFIRMED); today's plan shows water there", "poly": [[0, 266], [48, 273], [50, 284], [26, 286], [16, 281], [6, 274]], "over": ["WATER"], "to": "BEACH", "until": 1700},
+    {"name": "cerro de San Lazaro", "about": "The hill without its castle (finished 1657)", "from_tile": "FORT", "to": "HILL", "until": 1657}
+  ],
+
+  "add": [
+    {"name": "La Caleta trench", "sprite": "trinchera_pipas", "at": [13, 279], "ground": [4, 1], "count": 4, "repeat": [4, 0], "until": 1595, "label": "trinchera de pipas", "about": "Earth-filled wine casks across the neck; the gap for horsemen follows (CONFIRMED; line LIKELY)"},
+    {"name": "La Caleta breastwork", "sprite": "muralla_alta", "stage": "cimientos", "at": [32, 279], "ground": [5, 1], "until": 1595, "label": "parapeto", "about": "The short stone breastwork with its ditch (English account): the wall art cut at its 'cimientos' height"},
+    {"name": "La Caleta trench, harbour end", "sprite": "trinchera_pipas", "at": [37, 279], "ground": [4, 1], "count": 3, "repeat": [4, 0], "until": 1595, "label": "trinchera de pipas"},
+    {"name": "casks in the surf", "sprite": "barriles", "at": [9, 278], "count": 2, "repeat": [2, 1], "until": 1590, "label": "pipas", "on_water": true},
+    {"name": "El Boqueron", "sprite": "boqueron_ruina", "at": [298, 235], "ground": [3, 3], "until": 1600, "label": "El Boqueron (volado)", "about": "D7: the eight-gun fort on Manga, mined and blown up by the English (CONFIRMED); place on this plan estimated"},
+    {"name": "El Boqueron rubble", "sprite": "escombros", "at": [301, 238], "ground": [2, 2], "until": 1600, "label": "escombros"},
+    {"name": "El Boqueron rubble", "sprite": "escombros", "at": [296, 232], "ground": [2, 2], "until": 1600, "label": "escombros"},
+    {"name": "galley Santiago", "sprite": "galera_quemada", "at": [290, 240], "ground": [5, 2], "until": 1592, "label": "galera quemada", "about": "D8: the two galleys beached and burnt under El Boqueron (CONFIRMED)"},
+    {"name": "galley Ocasion", "sprite": "galera_quemada", "at": [292, 250], "ground": [5, 2], "mirror": true, "until": 1592, "label": "galera quemada"},
+    {"name": "Cienaga del Ahorcado trench", "sprite": "cerca", "at": [14, 10], "count": 8, "repeat": [3, 0], "until": 1595, "label": "trinchera (lugar no confirmado)", "about": "Sand, fascines and stakes held during the raid (trench CONFIRMED; place NOT CONFIRMED: the north end of the island)"},
+    {"name": "bridge guard, city end", "sprite": "garita", "at": [106, 188], "until": 1595, "label": "guardia del puente"},
+    {"name": "bridge guard, city end", "sprite": "cerca", "at": [107, 195], "count": 2, "repeat": [-1, 0], "until": 1595},
+    {"name": "bridge guard, Getsemani end", "sprite": "garita", "at": [143, 195], "until": 1595, "label": "guardia del puente"},
+    {"name": "bridge guard, Getsemani end", "sprite": "cerca", "at": [142, 189], "count": 2, "repeat": [1, 0], "until": 1595},
+    {"name": "street barricade", "sprite": "barriles", "at": [80, 219], "until": 1587, "about": "Earth banks and barrels at the street ends round the Plaza Mayor, overrun (CONFIRMED, Bigges)"},
+    {"name": "street barricade", "sprite": "escombros", "at": [69, 230], "ground": [2, 1], "until": 1587, "label": "barricada"},
+    {"name": "street barricade", "sprite": "escombros", "at": [58, 224], "ground": [1, 2], "until": 1587, "label": "barricada"},
+    {"name": "well by the wharf", "sprite": "pozo", "at": [121, 233], "label": "pozo", "about": "Water came by carriers and from wells (CONFIRMED)"}
+  ]
+}

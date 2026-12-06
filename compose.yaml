@@ -1,0 +1,58 @@
+# Cartagena 1600 game server in Docker; the local model stays native on Windows. See docs/DOCKER.md.
+#
+#   docker compose up --build        # first time (or after requirements.txt changes)
+#   docker compose up                # = python play_server.py --spectate --start 1586, on http://127.0.0.1:5000/spectate
+#   docker compose down              # stop; wait for "Partida guardada" in the log
+#
+# Variables (set in the shell, or in a .env file next to this one):
+#   CARTAGENA_TREE     the worktree to serve (default: this folder), e.g. ..\_wt_Cartagena_x
+#   PORT               host port (default 5000); published on 127.0.0.1 only
+#   GAME_ARGS          extra play_server.py arguments, appended (e.g. "--turns 2 --seed 42"; a repeated option wins)
+#   CEREBRO_PROVIDER   local (default) | offline | gemini | xai | anthropic
+#   CEREBRO_LOCAL_URL  the llama.cpp server (default http://host.docker.internal:8090/v1)
+#   TZ                 time zone of the run folders' names (default America/Bogota)
+#   CARTAGENA_GITDIR   the main repository's .git (default ..\_review_Cartagena1600\.git), mounted read-only
+
+services:
+  game:
+    build: .
+    image: cartagena-game:latest
+    # One fixed name: a second `docker compose up` (from any folder or project name) cannot start a twin server.
+    container_name: cartagena-game
+    init: true                            # tini as PID 1: passes SIGTERM on to Python
+    command: python play_server.py --spectate --start 1586 --no-browser --host 0.0.0.0 ${GAME_ARGS:-}
+    volumes:
+      - ${CARTAGENA_TREE:-.}:/app
+      # the main repository's .git, read-only: run.json records the branch and commit without git in the image
+      - ${CARTAGENA_GITDIR:-../_review_Cartagena1600/.git}:/repo.git:ro
+    working_dir: /app
+    ports:
+      - "127.0.0.1:${PORT:-5000}:5000"    # this machine only, never the network
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      CEREBRO_PROVIDER: ${CEREBRO_PROVIDER:-local}
+      CEREBRO_LOCAL_URL: ${CEREBRO_LOCAL_URL:-http://host.docker.internal:8090/v1}
+      TZ: ${TZ:-America/Bogota}
+      # optional; passed through only when set in the shell (unset ones stay unset, so .env in the tree still applies)
+      CEREBRO_MODEL:
+      CEREBRO_LOCAL_KEY:
+      CEREBRO_LOCAL_MAX_TOKENS:
+      CEREBRO_TEMPERATURE:
+      CEREBRO_TIMEOUT:
+      CEREBRO_SPEAKERS:
+      CEREBRO_LANG:
+      CEREBRO_ACTIONS:
+      CEREBRO_MAX_ORDERS:
+      CEREBRO_DECIDE_EVERY:
+      CEREBRO_REFLECT_EVERY:
+      CEREBRO_CAST:
+      CEREBRO_FORMAT:
+      CEREBRO_OPTIONS:
+      CEREBRO_BUDGET_USD:
+      CEREBRO_CACHE_ID:
+      CEREBRO_PRICE_IN:
+      CEREBRO_PRICE_OUT:
+      CEREBRO_PRICE_CACHED:
+    # On stop the server writes the run record (world, run.txt, report.html...): minutes on a long run.
+    stop_grace_period: 300s

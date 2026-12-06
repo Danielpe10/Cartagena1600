@@ -1,6 +1,6 @@
 # Agent system — architecture review (2026-12-02)
 
-Scope: the code that lets a model run a house or the Governor — `cerebro/cerebro_cartagena.py` (1,568 lines), `cerebro/house_memory.py` (582), `agent_actions.py` (661), `gremios.py`, `petitions.py`, `tools/agent_trial.py`. Question asked: is this a foundation that can be maintained and scaled, and how should agents and the engine talk to each other.
+Scope: the code that lets a model run a house or the Governor — `c1600/brain/cerebro_cartagena.py` (1,568 lines), `c1600/brain/house_memory.py` (582), `c1600/orders/agent_actions.py` (661), `c1600/systems/gremios.py`, `c1600/systems/petitions.py`, `tools/agent_trial.py`. Question asked: is this a foundation that can be maintained and scaled, and how should agents and the engine talk to each other.
 
 Short answer: the **control side is sound** (one verb table, gates, decision record, engine-written facts). The **interface side is still El Cid's**: prose in, prose out, parsed by regular expressions, assembled in one large file. That is what limits maintenance, scale and agent-to-agent communication.
 
@@ -25,7 +25,7 @@ The model answers with a text block (`PLAN / AVOID / ACTION / EXPECT / MOOD / VO
 - All three providers in use can enforce a JSON schema on the answer (xAI documents `response_format: json_schema` and strict tool arguments). We use none of it.
 
 ### F2. A verb is defined in five places
-Adding `GREMIO` touched: the `VERBS` entry, a parser branch, an executor branch, hand-written explanation lines in the prompt, and the Spanish result messages; `gremios.py` holds the rules but not its own orders. The table is the single source for names only.
+Adding `GREMIO` touched: the `VERBS` entry, a parser branch, an executor branch, hand-written explanation lines in the prompt, and the Spanish result messages; `c1600/systems/gremios.py` holds the rules but not its own orders. The table is the single source for names only.
 
 ### F3. The input contract is a string
 The briefing is built by some 250 `lines.append(...)` calls with `if governing:` branches. Facts reach the model as English sentences produced by helper functions (`_price_desc`, `_economics`, `tabs()`).
@@ -65,7 +65,7 @@ simulation ◄── gates ◄── Orders [typed] ◄── Decision ◄──
                          verb registry      message bus ──► other agents' inboxes
 ```
 
-1. **Verb registry.** One object per verb: name, who may use it, typed parameters, its gates, its executor, its one-line description, its Spanish label. Feature modules register their own (`gremios.py` owns `GREMIO/JOIN/LEAVE`). Prompt text, JSON schema, ontology and tests are generated from it.
+1. **Verb registry.** One object per verb: name, who may use it, typed parameters, its gates, its executor, its one-line description, its Spanish label. Feature modules register their own (`c1600/systems/gremios.py` owns `GREMIO/JOIN/LEAVE`). Prompt text, JSON schema, ontology and tests are generated from it.
 2. **Typed decision.** The model returns JSON checked by the provider against a schema built from the registry:
    ```json
    {"plan": "KEEP", "orders": [{"verb": "HIRE", "n": 6, "where": "workshop"},
@@ -168,7 +168,7 @@ Tests: 40, two new (narrowing, preview leaves no trace, three-order cap; a cast 
 - The verb table still has hand-written parser and executor branches; `orders_open` and `order_from_json` are new single places for the typed path, but a verb is not yet one object that feature modules register. Finish with step 3.
 - The Gremio and petition tabs still quote the old text grammar beside the new JSON examples.
 - Not seen against the live xAI API: whether it accepts this schema (nullable enums, nested petition object) is unknown until a run.
-- `spectate.py` (art session's file) still sets only `on_action`, so the stream keeps the text format until it calls `agent_actions.wire`.
+- `c1600/server/spectate.py` (art session's file) still sets only `on_action`, so the stream keeps the text format until it calls `agent_actions.wire`.
 
 ## 8. Steps 2 and 4, built (2026-12-02)
 
@@ -181,7 +181,7 @@ Daniel approved both, with the message bus pulled ahead of step 3.
 - `--provider script` (the default) is a fixed policy that answers in the typed format from its own briefing: free, and it exercises every stage (orders, guild offer, answers). `--provider xai` for the real thing.
 - Not built: replay of a recorded run without the model.
 
-### Step 4 — messages between agents: `messages.py`
+### Step 4 — messages between agents: `c1600/systems/messages.py`
 | Kind | Terms | When accepted |
 |---|---|---|
 | `OFFER` | `GREMIO good floor` | the two houses form (or join) a guild at that floor |

@@ -24,10 +24,10 @@ for p in (ROOT, os.path.join(ROOT, "cerebro"), os.path.join(ROOT, "tools")):
         sys.path.insert(0, p)
 
 import agent_trial                                    # noqa: E402
-import cerebro_cartagena as brain_mod                 # noqa: E402
+from c1600.brain import cerebro_cartagena as brain_mod                 # noqa: E402
 
-VERSIONED = ["cerebro/cerebro_cartagena.py", "cerebro/house_memory.py", "agent_actions.py", "gremios.py",
-             "petitions.py", "messages.py", "config.py", "market.py", "governor.py"]
+VERSIONED = ["c1600/brain/cerebro_cartagena.py", "c1600/brain/house_memory.py", "c1600/orders/agent_actions.py", "c1600/systems/gremios.py",
+             "c1600/systems/petitions.py", "c1600/systems/messages.py", "c1600/sim/config.py", "c1600/systems/market.py", "c1600/systems/governor.py"]
 
 
 def code_version() -> str:
@@ -132,7 +132,8 @@ def score_run(seed, base, trial, orders, status, memory, cast) -> dict:
             "model": {k: st.get(k) for k in ("model_used", "calls", "errors", "cost_usd", "tokens_in", "tokens_out",
                                              "tokens_reasoning", "tokens_cached", "answers_json", "answers_text_fallback", "repairs_asked",
                                              "repairs_taken", "speech_repairs", "messages_sent", "messages_refused",
-                                             "cast_turns_missed", "schema_refused", "budget_stopped_turn")}}
+                                             "cast_turns_missed", "schema_refused", "budget_stopped_turn")},
+            "report": st.get("report") or {}}
 
 
 def _mean(xs):
@@ -188,6 +189,15 @@ def summary(runs: List[dict], cast: List[str]) -> dict:
                     "budget_stops": [m.get("budget_stopped_turn") for m in M],
                     "tokens_in": sum(m.get("tokens_in") or 0 for m in M), "tokens_cached": sum(m.get("tokens_cached") or 0 for m in M),
                     "tokens_out": sum(m.get("tokens_out") or 0 for m in M)}
+    R = [r.get("report") or {} for r in runs if r.get("report")]
+    if R:
+        lat95 = [x["latency_s"]["p95"] for x in R if (x.get("latency_s") or {}).get("p95") is not None]
+        dec = sum(x.get("decisions") or 0 for x in R)
+        cost = sum(x.get("cost_usd") or 0 for x in R)
+        per100 = [x["cost_per_100_turns_usd"] for x in R if x.get("cost_per_100_turns_usd") is not None]
+        out["model"].update({"decisions": dec, "cost_per_decision_usd": round(cost / dec, 6) if dec else None,
+                             "cost_per_100_turns_usd_mean": round(sum(per100) / len(per100), 4) if per100 else None,
+                             "latency_p95_s_max": max(lat95) if lat95 else None})
     return out
 
 
@@ -232,6 +242,9 @@ def markdown(sheet: dict, before: dict = None) -> str:
           "", "Tokens in {:,} (of which cached {:,}) · out {:,} · per call {:,} in".format(
               m.get("tokens_in", 0), m.get("tokens_cached", 0), m.get("tokens_out", 0),
               round(m.get("tokens_in", 0) / max(1, m["calls"]))),
+          "", "Decisions {} · cost per decision {} USD · cost per 100 turns (mean per run) {} USD · slowest p95 latency {} s".format(
+              m.get("decisions", "-"), m.get("cost_per_decision_usd", "-"), m.get("cost_per_100_turns_usd_mean", "-"),
+              m.get("latency_p95_s_max", "-")),
           "", "Budget reached (turn, per seed): {}".format(", ".join("-" if t is None else "T{}".format(t) for t in m.get("budget_stops", [])) or "-"),
           "", "## Per seed", "", "| Seed | Agent | Worth (rules) | Orders passed | Gremio events |", "|---|---|---|---|---|"]
     for r in sheet["runs"]:
@@ -244,7 +257,7 @@ def markdown(sheet: dict, before: dict = None) -> str:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--provider", default="script", help="script (free, fixed policy) | xai | anthropic | gemini | offline")
+    ap.add_argument("--provider", default="script", help="script (free, fixed policy) | local (a model served on this machine) | xai | anthropic | gemini | offline")
     ap.add_argument("--model", default=None)
     ap.add_argument("--house", default="Casa Aguirre,Compania de Algodon,El Gobernador")
     ap.add_argument("--seeds", default="1700,7,42")
@@ -267,7 +280,7 @@ def main() -> None:
         os.environ["CEREBRO_OPTIONS"] = "0"
     if args.temperature is not None:
         os.environ["CEREBRO_TEMPERATURE"] = str(args.temperature)
-    if args.provider in ("script", "offline"):
+    if args.provider in ("script", "offline", "local"):
         os.environ["CEREBRO_PRICE_IN"] = os.environ["CEREBRO_PRICE_OUT"] = "0"
     seeds = [int(x) for x in args.seeds.split(",") if x.strip()]
     cast_in = [h.strip() for h in args.house.split(",") if h.strip()]

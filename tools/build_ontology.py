@@ -16,15 +16,15 @@ Spanish label policy: `label_es` is the game UI's name (play_server.GOOD_NAMES),
 import ast, json, os, re, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, ROOT); sys.path.insert(0, os.path.join(ROOT, "cerebro"))
+sys.path.insert(0, ROOT)
 OUT = os.path.join(ROOT, "studio", "ontology.json")
 
-import config
-import resources as R
-import ledger
-import city_map
-import cerebro_cartagena as brain
-from agents.profile import ARCHETYPE_PRESETS
+from c1600.sim import config
+from c1600.sim import resources as R
+from c1600.sim import ledger
+from c1600.map import city_map
+from c1600.brain import cerebro_cartagena as brain
+from c1600.houses.profile import ARCHETYPE_PRESETS
 
 
 def _literal_from_source(path, name):
@@ -40,8 +40,191 @@ def _regex_from_source(path, pattern):
     return re.findall(pattern, open(os.path.join(ROOT, path), encoding="utf-8").read())
 
 
+# --------------------------------------------------------------------------- the systems map
+# Read from the source with ast, never by running a turn: what the engine holds,
+# the order a turn calls it in, who writes each key of the turn log, and the state
+# that lives outside the engine. No line numbers, so that an edit elsewhere in a
+# file does not change this section.
+STATE_MODULES = ["c1600/sim/engine.py", "c1600/orders/agent_actions.py", "c1600/systems/market.py", "c1600/sim/ledger.py", "c1600/systems/town.py", "c1600/systems/governor.py", "c1600/systems/gremios.py",
+                 "c1600/systems/petitions.py", "c1600/systems/messages.py", "c1600/systems/politics.py", "c1600/systems/cabildo.py", "c1600/systems/intel.py", "c1600/systems/people.py", "c1600/systems/relations.py",
+                 "c1600/systems/residencia.py", "c1600/sim/events.py", "c1600/systems/fleet.py", "c1600/systems/world.py", "c1600/houses/player.py", "c1600/systems/trade_policy.py", "c1600/sim/chronicle.py",
+                 "c1600/houses/base.py", "c1600/houses/casa.py", "c1600/houses/merchant.py", "c1600/houses/profile.py", "c1600/houses/dye_importer.py",
+                 "c1600/buildings/base.py", "c1600/buildings/farm.py", "c1600/buildings/mill.py", "c1600/buildings/workshop.py",
+                 "c1600/buildings/bodega.py", "c1600/buildings/housing.py", "c1600/brain/cerebro_cartagena.py", "c1600/brain/house_memory.py"]
+
+
+def _tree(path):
+    with open(os.path.join(ROOT, path), encoding="utf-8") as fh:
+        return ast.parse(fh.read())
+
+
+def _self_attrs(node) -> list:
+    """Names X in every `self.X` under node, in order of first appearance."""
+    seen = []
+    for n in ast.walk(node):
+        if isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name) and n.value.id == "self" and n.attr not in seen:
+            seen.append(n.attr)
+    return seen
+
+
+def _engine_methods() -> dict:
+    cls = next(n for n in _tree("c1600/sim/engine.py").body if isinstance(n, ast.ClassDef) and n.name == "SimEngine")
+    return {n.name: n for n in cls.body if isinstance(n, ast.FunctionDef)}
+
+
+def _class_homes() -> dict:
+    """Class name -> the file that defines it."""
+    homes = {}
+    for path in STATE_MODULES:
+        if os.path.exists(os.path.join(ROOT, path)):
+            for n in _tree(path).body:
+                if isinstance(n, ast.ClassDef):
+                    homes.setdefault(n.name, path)
+    return homes
+
+
+def systems_map() -> dict:
+    methods, homes = _engine_methods(), _class_homes()
+
+    # what the engine holds: self.X = SomeClass(...) in __init__
+    books = {}
+    for n in ast.walk(methods["__init__"]):
+        if isinstance(n, (ast.Assign, ast.AnnAssign)) and isinstance(n.value, ast.Call):
+            targets = n.targets if isinstance(n, ast.Assign) else [n.target]
+            f = n.value.func
+            cname = f.attr if isinstance(f, ast.Attribute) else getattr(f, "id", None)
+            for t in targets:
+                if (isinstance(t, ast.Attribute) and isinstance(t.value, ast.Name) and t.value.id == "self"
+                        and cname in homes and t.attr not in books):
+                    books[t.attr] = {"class": cname, "defined_in": homes[cname]}
+
+    # the order of a turn: first call of each self.<book>.<method>() and each self._step() in run_turn
+    order = []
+    calls = [n for n in ast.walk(methods["run_turn"]) if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute)]
+    for n in sorted(calls, key=lambda c: (c.lineno, c.col_offset)):
+        f = n.func
+        if isinstance(f.value, ast.Attribute) and isinstance(f.value.value, ast.Name) and f.value.value.id == "self" \
+                and f.value.attr in books:
+            step = "{}.{}".format(f.value.attr, f.attr)
+        elif isinstance(f.value, ast.Name) and f.value.id == "self" and f.attr in methods:
+            step = "engine.{}".format(f.attr)
+        else:
+            continue
+        if step not in order:
+            order.append(step)
+
+    # who writes each key of the turn log. A key is often made empty and filled later in the
+    # turn, so every statement that writes it counts: turn_log[key] = ..., turn_log[key][x] = ...,
+    # and turn_log[key].append(...) and the like.
+    held = set(books)
+    for n in ast.walk(methods["__init__"]):
+        if isinstance(n, (ast.Assign, ast.AnnAssign)):
+            for t in (n.targets if isinstance(n, ast.Assign) else [n.target]):
+                if isinstance(t, ast.Attribute) and isinstance(t.value, ast.Name) and t.value.id == "self":
+                    held.add(t.attr)
+
+    def log_key(node):
+        """The key when node is turn_log["key"] or something reached through it, else None."""
+        while isinstance(node, (ast.Subscript, ast.Attribute, ast.Call)):
+            if (isinstance(node, ast.Subscript) and isinstance(node.value, ast.Name) and node.value.id == "turn_log"
+                    and isinstance(node.slice, ast.Constant)):
+                return node.slice.value
+            node = node.func if isinstance(node, ast.Call) else node.value
+        return None
+
+    keys = {}
+    def note(key, value, where):
+        entry = keys.setdefault(key, {"set_in": "engine." + where, "from": []})
+        for a in _self_attrs(value):
+            if a in held and a not in entry["from"]:
+                entry["from"].append(a)
+    for name, m in methods.items():
+        writes = [x for x in ast.walk(m) if isinstance(x, (ast.Assign, ast.AnnAssign, ast.AugAssign, ast.Expr))]
+        for n in sorted(writes, key=lambda x: (x.lineno, x.col_offset)):
+            if isinstance(n, ast.Expr):
+                if isinstance(n.value, ast.Call) and log_key(n.value.func) is not None:
+                    note(log_key(n.value.func), n.value, name)
+                continue
+            if n.value is None:
+                continue
+            targets = n.targets if isinstance(n, ast.Assign) else [n.target]
+            for t in targets:
+                if isinstance(t, ast.Name) and t.id == "turn_log" and isinstance(n.value, ast.Dict):
+                    for k, v in zip(n.value.keys, n.value.values):
+                        if isinstance(k, ast.Constant):
+                            note(k.value, v, name)
+                elif log_key(t) is not None:
+                    note(log_key(t), n.value, name)
+
+    # state outside the engine
+    saved = open(os.path.join(ROOT, "c1600/sim/worldstate.py"), encoding="utf-8").read() if os.path.exists(os.path.join(ROOT, "c1600/sim/worldstate.py")) else ""
+    engine_src = open(os.path.join(ROOT, "c1600/sim/engine.py"), encoding="utf-8").read()
+    each_turn = "\n".join(ast.get_source_segment(engine_src, methods[m]) or "" for m in ("run_turn", "_use_counters") if m in methods)
+
+    def put_back_by(name, setters):
+        """Who sets this state again for a world: a text search for its name, or for a call of a
+        function of its module that rebinds it (ledger.use, merchant.use_ids)."""
+        marks = [name] + [".{}(".format(f) for f in setters]
+        who = []
+        if any(x in saved for x in marks):
+            who.append("worldstate.py on load")
+        if any(x in each_turn for x in marks):
+            who.append("the engine, each turn")
+        return who
+    mutable = (ast.Dict, ast.List, ast.Set, ast.DictComp, ast.ListComp, ast.SetComp)
+    state = {}
+    for path in STATE_MODULES:
+        if not os.path.exists(os.path.join(ROOT, path)):
+            continue
+        tree, found = _tree(path), {}
+        rebound = sorted({name for n in ast.walk(tree) if isinstance(n, ast.Global) for name in n.names})
+        setters = {}
+        for fn in [n for n in tree.body if isinstance(n, ast.FunctionDef)]:
+            for g in [n for n in ast.walk(fn) if isinstance(n, ast.Global)]:
+                for name in g.names:
+                    setters.setdefault(name, []).append(fn.name)
+        for n in tree.body:
+            if isinstance(n, (ast.Assign, ast.AnnAssign)) and n.value is not None:
+                targets = n.targets if isinstance(n, ast.Assign) else [n.target]
+                for t in targets:
+                    if not isinstance(t, ast.Name):
+                        continue
+                    env = any(isinstance(x, ast.Attribute) and x.attr == "environ" for x in ast.walk(n.value))
+                    call = isinstance(n.value, ast.Call) and getattr(n.value.func, "id", "") in ("dict", "set", "list")
+                    if t.id in rebound:
+                        found[t.id] = "rebound by a function (global)"
+                    elif env:
+                        found[t.id] = "read from the environment when the module loads"
+                    elif (isinstance(n.value, mutable) or call) and not t.id.isupper() and not t.id.strip("_").isupper():
+                        found[t.id] = "a table that code adds to"
+            elif isinstance(n, ast.ClassDef):
+                for c in n.body:
+                    if isinstance(c, (ast.Assign, ast.AnnAssign)):
+                        for t in (c.targets if isinstance(c, ast.Assign) else [c.target]):
+                            if isinstance(t, ast.Name) and t.id.endswith("_counter"):
+                                found["{}.{}".format(n.name, t.id)] = "a counter on the class"
+        if found:
+            state[path] = {k: {"kind": v, "put_back_by": put_back_by(k, setters.get(k, []))} for k, v in sorted(found.items())}
+
+    return {
+        "engine_holds": {"defined_in": "c1600/sim/engine.py SimEngine.__init__ (self.X = Class(...))", "items": books},
+        "turn_order": {"defined_in": "c1600/sim/engine.py SimEngine.run_turn, first call of each step, in source order",
+                       "items": order},
+        "turn_log_keys": {"defined_in": "c1600/sim/engine.py: the turn_log dict and every turn_log[key] = ...; "
+                                        "'from' lists what the engine holds that is read where the key is written "
+                                        "(directly; a value passed through a local name is not followed)",
+                          "items": keys},
+        "state_outside_the_engine": {
+            "defined_in": "module-level and class-level state in the simulation and the brain. A world saved by "
+                          "worldstate.py resumes exactly only if what matters here is saved or set again; "
+                          "'put_back_by' says who sets it again for a world (empty: nobody). It is a text search, "
+                          "a hint for review and not a proof",
+            "items": state},
+    }
+
+
 def build() -> dict:
-    ui_names = _literal_from_source("play_server.py", "GOOD_NAMES")
+    ui_names = _literal_from_source("c1600/server/play_server.py", "GOOD_NAMES")
     stage_of, chain_of = {}, {}
     for c in R.CHAINS:
         for stage, good in (("raw", c.raw), ("intermediate", c.intermediate), ("finished", c.finished)):
@@ -84,47 +267,128 @@ def build() -> dict:
             "is_house_preset": a in ARCHETYPE_PRESETS,
         }
 
-    import agent_actions
+    from c1600.orders import agent_actions
     verbs = {v: dict(d) for v, d in agent_actions.VERBS.items()}
     zones = sorted(v for k, v in vars(city_map).items() if k.startswith("ZONE_") and isinstance(v, str))
-    errands = sorted(set(_regex_from_source("spectate.py", r'out\[name\] = \("(\w+)"')))
+    errands = sorted(set(_regex_from_source("c1600/server/spectate.py", r'out\[name\] = \("(\w+)"')))
 
     return {
         "about": "GENERATED by tools/build_ontology.py from the code. Do not edit. "
                  "Each section names the file that defines it.",
-        "eras": {"values": list(R.ERAS), "blended": None, "defined_in": "resources.py ERAS, GOOD_ERA_FROM"},
-        "goods": {"defined_in": "resources.py RESOURCES/BASE_PRICES; labels play_server.GOOD_NAMES, cerebro GOOD_ES", "items": goods},
-        "chains": {"defined_in": "resources.py CHAINS", "items": chains},
-        "building_kinds": {"defined_in": "buildings/ + resources.py CHAINS; era resources.building_era", "items": building_kinds},
-        "archetypes": {"defined_in": "agents/profile.py ARCHETYPE_PRESETS; cerebro PERSONAS, SPRITE_KIND", "items": archetypes},
-        "strata": {"defined_in": "ledger.py STRATA; shares config.STRATA_*_SHARE",
+        "eras": {"values": list(R.ERAS), "blended": None, "defined_in": "c1600/sim/resources.py ERAS, GOOD_ERA_FROM"},
+        "goods": {"defined_in": "c1600/sim/resources.py RESOURCES/BASE_PRICES; labels play_server.GOOD_NAMES, cerebro GOOD_ES", "items": goods},
+        "chains": {"defined_in": "c1600/sim/resources.py CHAINS", "items": chains},
+        "building_kinds": {"defined_in": "c1600/buildings/ + c1600/sim/resources.py CHAINS; era resources.building_era", "items": building_kinds},
+        "archetypes": {"defined_in": "c1600/houses/profile.py ARCHETYPE_PRESETS; cerebro PERSONAS, SPRITE_KIND", "items": archetypes},
+        "strata": {"defined_in": "c1600/sim/ledger.py STRATA; shares config.STRATA_*_SHARE",
                    "items": {"poor": {"label_es": "pobres", "share": config.STRATA_POOR_SHARE},
                              "middle": {"label_es": "medios", "share": config.STRATA_MIDDLE_SHARE},
                              "high": {"label_es": "élite", "share": config.STRATA_HIGH_SHARE}}},
-        "outside_accounts": {"defined_in": "ledger.py",
+        "outside_accounts": {"defined_in": "c1600/sim/ledger.py",
                              "items": {ledger.EXTERIOR: {"label_es": "puertos extranjeros"},
                                        ledger.CORONA: {"label_es": "la Corona"},
                                        ledger.CAMPO: {"label_es": "el campo"}}},
-        "who_gets_paid": {"defined_in": "config.py PAY_STRATUM, WAGE_STRATUM_BY_BUILDING",
+        "who_gets_paid": {"defined_in": "c1600/sim/config.py PAY_STRATUM, WAGE_STRATUM_BY_BUILDING",
                           "items": dict(config.PAY_STRATUM, **{f"wages:{k}": v for k, v in config.WAGE_STRATUM_BY_BUILDING.items()})},
-        "trade_parties": {"defined_in": "market.py TradeRecord.buyer/seller (besides house names)",
+        "trade_parties": {"defined_in": "c1600/systems/market.py TradeRecord.buyer/seller (besides house names)",
                           "items": ["TOWN", "MERCADO", "ENDOWMENT", "IMPORT", "STOCK", "CORONA"]},
-        "ports": {"defined_in": "resources.py PORT_ERA_FROM; config.EXPORT_PORTS; world.py",
+        "ports": {"defined_in": "c1600/sim/resources.py PORT_ERA_FROM; config.EXPORT_PORTS; c1600/systems/world.py",
                   "items": {p: {"era_from": e, "label_es": config.EXPORT_PORTS.get(p, {}).get("label")}
                             for p, e in R.PORT_ERA_FROM.items()}},
-        "order_verbs": {"defined_in": "agent_actions.py VERBS (parser, gates and the prompt grammar are built from it)",
+        "order_verbs": {"defined_in": "c1600/orders/agent_actions.py VERBS (parser, gates and the prompt grammar are built from it)",
                         "gates": list(agent_actions.GATES), "items": verbs},
-        "moods": {"defined_in": "cerebro/cerebro_cartagena.py MOODS", "items": list(brain.MOODS)},
-        "zones": {"defined_in": "city_map.py ZONE_*", "items": zones},
-        "errands": {"defined_in": "spectate.py _errands", "items": errands},
-        "scenarios": {"defined_in": "config.py SCENARIO_CONFIGS",
+        "moods": {"defined_in": "c1600/brain/cerebro_cartagena.py MOODS", "items": list(brain.MOODS)},
+        "zones": {"defined_in": "c1600/map/city_map.py ZONE_*", "items": zones},
+        "errands": {"defined_in": "c1600/server/spectate.py _errands", "items": errands},
+        "scenarios": {"defined_in": "c1600/sim/config.py SCENARIO_CONFIGS",
                       "items": {k: {"era": v.get("era"), "population": v["population"]} for k, v in config.SCENARIO_CONFIGS.items()}},
+        **systems_map(),
+        **code_layout(),
     }
+
+
+def _module_imports():
+    """Every c1600 module, its first docstring line, and the c1600 modules it imports (read with ast)."""
+    mods = {}
+    for d, _, files in os.walk(os.path.join(ROOT, "c1600")):
+        for f in sorted(files):
+            if not f.endswith(".py"):
+                continue
+            path = os.path.join(d, f)
+            rel = os.path.relpath(path, ROOT).replace(os.sep, "/")
+            name = rel[:-3].replace("/", ".")
+            name = name[:-len(".__init__")] if name.endswith(".__init__") else name
+            tree = ast.parse(open(path, encoding="utf-8").read())
+            doc = (ast.get_docstring(tree) or "").strip().split("\n")[0]
+            used = set()
+            typing_only = {id(x) for i in ast.walk(tree) if isinstance(i, ast.If)
+                           and getattr(i.test, "id", getattr(i.test, "attr", None)) == "TYPE_CHECKING"
+                           for b in i.body for x in ast.walk(b)}
+            for n in ast.walk(tree):
+                if id(n) in typing_only:          # imports for type hints only: not a call at run time
+                    continue
+                if isinstance(n, ast.ImportFrom) and n.module and (n.module == "c1600" or n.module.startswith("c1600.")):
+                    for a in n.names:
+                        full = n.module + "." + a.name
+                        sub = os.path.join(ROOT, *full.split("."))
+                        used.add(full if (os.path.exists(sub + ".py") or os.path.isdir(sub)) else n.module)
+                elif isinstance(n, ast.Import):
+                    used |= {a.name for a in n.names if a.name.startswith("c1600.")}
+            mods[name] = {"file": rel, "about": doc, "imports": sorted(used - {name})}
+    return dict(sorted(mods.items()))
+
+
+def code_layout():
+    """Where the code lives and which layer may call which (docs/STRUCTURE.md, c1600.LAYERS)."""
+    import c1600
+    rank = {name: i for i, (name, _, _) in enumerate(c1600.LAYERS)}
+    mods = _module_imports()
+    packages = {}
+    between = {}
+    for m, d in mods.items():
+        pkg = ".".join(m.split(".")[:2])
+        packages.setdefault(pkg, {})[m] = {"file": d["file"], "layer": c1600.layer_of(m), "about": d["about"]}
+        for t in d["imports"]:
+            a, b = c1600.layer_of(m), c1600.layer_of(t)
+            if a != b:
+                between[f"{a} -> {b}"] = between.get(f"{a} -> {b}", 0) + 1
+    return {"code_layout": {
+        "defined_in": "c1600/__init__.py LAYERS, LAYER_EXCEPTIONS; the package tree (docs/STRUCTURE.md)",
+        "rule": "a module imports modules of its own layer or a lower one; an import that goes up is listed in exceptions",
+        "layers": [{"name": n, "rank": rank[n], "what": w, "members": list(ms)} for n, w, ms in c1600.LAYERS],
+        "exceptions": [{"from": a, "to": b, "why": why} for (a, b), why in sorted(c1600.LAYER_EXCEPTIONS.items())],
+        "imports_between_layers": dict(sorted(between.items())),
+        "packages": packages,
+        "outside_the_package": {
+            "play_server.py": "the root's one module: runs c1600/server/play_server.py as the program",
+            "runs/main.py": "the old console entry point",
+            "tools/": "scripts people run; never imported by the game",
+            "tests/": "pytest; tests/golden/ the golden run",
+            "static/": "what the browser loads (served from the repository root)",
+            "studio/": "the art studio: the world's look as data, maps, this file",
+            "docs/": "design documents, rulings (DECISIONS.md), the document map (README.md); flat",
+            "crew/, .claude/agents/": "the crew's rules and briefs"}}}
+
+
+def layer_problems() -> list:
+    import c1600
+    rank = {name: i for i, (name, _, _) in enumerate(c1600.LAYERS)}
+    out, seen = [], set()
+    for m, d in _module_imports().items():
+        for t in d["imports"]:
+            if rank[c1600.layer_of(t)] > rank[c1600.layer_of(m)]:
+                seen.add((m, t))
+                if (m, t) not in c1600.LAYER_EXCEPTIONS:
+                    out.append(f"{m} ({c1600.layer_of(m)}) imports {t} ({c1600.layer_of(t)}), a higher layer: "
+                               f"move the code, or list the import in c1600.LAYER_EXCEPTIONS with its reason")
+    for k in set(c1600.LAYER_EXCEPTIONS) - seen:
+        out.append(f"c1600.LAYER_EXCEPTIONS lists {k[0]} -> {k[1]}, which no longer happens: remove it")
+    return out
 
 
 def problems(onto: dict) -> list:
     """Cross-file rules. Empty list = the vocabulary agrees everywhere."""
-    out = []
+    out = list(layer_problems())
     for g, d in onto["goods"]["items"].items():
         if not d["label_es"]:  out.append(f"good {g}: no UI name in play_server.GOOD_NAMES")
         if not d["spoken_es"]: out.append(f"good {g}: no spoken name in cerebro GOOD_ES")

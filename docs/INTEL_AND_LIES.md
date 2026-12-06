@@ -1,7 +1,7 @@
 # Intel and lies — spying, sold reports, claims that may be false
 
-**Status:** module built and tested (`intel.py`, `tests/test_intel.py`, 16 tests). **Wired** into the engine, verbs, briefing, relations and chronicle (applied 2026-12-02; `tests/test_intel_wired.py`). The patch it was delivered as is no longer needed.
-**Part of:** Line B, piece **B10** in `docs/AGENTS_AND_WORLD.md` · **Builds on:** the letters (`messages.py`) and the relationship ledger (`relations.py`).
+**Status:** module built and tested (`c1600/systems/intel.py`, `tests/test_intel.py`, 16 tests). **Wired** into the engine, verbs, briefing, relations and chronicle (applied 2026-12-02; `tests/test_intel_wired.py`). The patch it was delivered as is no longer needed.
+**Part of:** Line B, piece **B10** in `docs/AGENTS_AND_WORLD.md` · **Builds on:** the letters (`c1600/systems/messages.py`) and the relationship ledger (`c1600/systems/relations.py`).
 
 ## 1. The idea in one paragraph
 
@@ -43,7 +43,7 @@ git apply docs/INTEL_WIRING.patch
 python tools/build_ontology.py          # the ontology is generated from the verb table; the patch does not carry it
 python -m pytest tests -q               # 80 passed on a clean HEAD with the patch (70 before, 10 new in tests/test_intel_wired.py)
 ```
-It touches `agent_actions.py`, `cerebro/cerebro_cartagena.py`, `chronicle.py`, `config.py`, `engine.py`, `messages.py`, `relations.py`, and adds `tests/test_intel_wired.py`. If the files have moved on and it no longer applies, it can be regenerated from the table below (each change is a small anchored edit).
+It touches `c1600/orders/agent_actions.py`, `c1600/brain/cerebro_cartagena.py`, `c1600/sim/chronicle.py`, `c1600/sim/config.py`, `c1600/sim/engine.py`, `c1600/systems/messages.py`, `c1600/systems/relations.py`, and adds `tests/test_intel_wired.py`. If the files have moved on and it no longer applies, it can be regenerated from the table below (each change is a small anchored edit).
 
 **Where the patch differs from the design above**
 - **SPY travels with the letters**: `{"kind":"SPY","to":"<house>"}`, counted among the two messages a decision may carry. The target must be one of the houses the agent already deals with (its rivals, suppliers, clients, marriage matches), which keeps the schema small.
@@ -58,13 +58,13 @@ It touches `agent_actions.py`, `cerebro/cerebro_cartagena.py`, `chronicle.py`, `
 
 | Where | Change |
 |---|---|
-| `config.py` | Move the `INTEL_*` and `SPY_*` defaults from `intel.DEFAULTS` into config (names are the same; `intel.py` already reads config first) |
-| `engine.py` | `self.intel = IntelBook(seed)` beside `self.messages`; each turn `self.intel.reveal(t)`; `turn_log["intel"] = self.intel.snapshot()` **before** `self.relations.absorb(turn_log)` |
-| `messages.py` | `terms_text`: an `INTEL` branch (`intel.terms_text`); `SAY` and `OFFER` carry an optional `claims` list |
-| `agent_actions.py` | Verb `SPY`; `INTEL` in `_terms_gate` and `_execute_terms` (`intel.sell` with the existing sale payment as `pay`); a small adapter giving `truth` (cash, stock, lowest ask price) and `look`; `claims` handled in `_message`; rule houses answer `INTEL` with REJECT; schema and `messages_open` offer the new forms; regenerate `studio/ontology.json` |
-| `relations.py` | In `absorb`: for each event in `tl["intel"]["events"]`, `r = intel.relation_counts(e)`; if `r`: `self._count(r[0], r[1], r[2], turn, r[3])`. In `lines_for`: `parts.extend(intel.intel_summary(them, me))` |
-| `cerebro/cerebro_cartagena.py` | Add `intel.lines_for(tl["intel"], name, label)` to the briefing; wake the house on an audit |
-| `chronicle.py` | `lines += intel.chronicle_lines(tl["intel"]["events"])` |
+| `c1600/sim/config.py` | Move the `INTEL_*` and `SPY_*` defaults from `intel.DEFAULTS` into config (names are the same; `c1600/systems/intel.py` already reads config first) |
+| `c1600/sim/engine.py` | `self.intel = IntelBook(seed)` beside `self.messages`; each turn `self.intel.reveal(t)`; `turn_log["intel"] = self.intel.snapshot()` **before** `self.relations.absorb(turn_log)` |
+| `c1600/systems/messages.py` | `terms_text`: an `INTEL` branch (`intel.terms_text`); `SAY` and `OFFER` carry an optional `claims` list |
+| `c1600/orders/agent_actions.py` | Verb `SPY`; `INTEL` in `_terms_gate` and `_execute_terms` (`intel.sell` with the existing sale payment as `pay`); a small adapter giving `truth` (cash, stock, lowest ask price) and `look`; `claims` handled in `_message`; rule houses answer `INTEL` with REJECT; schema and `messages_open` offer the new forms; regenerate `studio/ontology.json` |
+| `c1600/systems/relations.py` | In `absorb`: for each event in `tl["intel"]["events"]`, `r = intel.relation_counts(e)`; if `r`: `self._count(r[0], r[1], r[2], turn, r[3])`. In `lines_for`: `parts.extend(intel.intel_summary(them, me))` |
+| `c1600/brain/cerebro_cartagena.py` | Add `intel.lines_for(tl["intel"], name, label)` to the briefing; wake the house on an audit |
+| `c1600/sim/chronicle.py` | `lines += intel.chronicle_lines(tl["intel"]["events"])` |
 | tests | One scripted run with a seller who lies and a buyer who is audited; the "identical with and without" test that already exists for options |
 
 **A scripted run** (seed 1700, one house lies in a letter, sells one true report; turns 4-7): the false claim (99,999 against 950) is audited on turn 7 and the chronicle prints *Los libros de Taller Moreau no concuerdan con lo que Casa Aguirre le había dicho a Compañía de Algodón: 99999 contra 950*; the true report is audited as a match; the buyer's tab shows both with the figures and the price paid, no verdict; the pair line reads "of 2 things it told you that were later checked, 1 matched the books and 1 did not"; money unexplained: 0.
