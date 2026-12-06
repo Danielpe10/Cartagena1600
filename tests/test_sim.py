@@ -110,7 +110,8 @@ def test_1600_scenario_has_no_later_content():
 
 
 def test_blended_scenario_keeps_every_house():
-    assert len(SimEngine(seed=1700, verbose=False).agents) == 56
+    # 57 roster houses (engine._DEFAULT_ROSTER, all spawned) + 2 bodegas + 5 merchants
+    assert len(SimEngine(seed=1700, verbose=False).agents) == 64
 
 
 def test_1600_households_buy_molasses_and_cured_tobacco():
@@ -278,10 +279,15 @@ def test_buy_order_passes_the_gates_and_brings_in_inputs():
     ok, msg = aa.apply(e, "Casa Aguirre", "BUY tela 30 max 40", e.turn, c.GOOD_ES)       # Spanish alias
     assert ok and aa.last_decision["gate"] == "passed" and aa.last_decision["order"]["good"] == "cloth"
     ws = house.buildings[0]
-    assert ws.player_input_orders["cloth"]["stock"] == 30 and ws.desired_purchase("cloth") == max(0, 30 - house.inventory.get("cloth", 0))
-    for _ in range(3):
+    short = 30 - house.inventory.get("cloth", 0)
+    assert ws.player_input_orders["cloth"]["stock"] == 30 and ws.desired_purchase("cloth") == max(0, short)
+    # Cloth is thin in 1600: the order fills over several turns (the house works
+    # cloth up meanwhile). Without the order the house buys 15 in these 5 turns.
+    for _ in range(5):
         e.run_turn()
-    assert house.inventory.get("cloth", 0) > 10                    # the stock arrived
+    bought = sum(t["qty"] for L in e.log[-5:] for t in L["trades"]
+                 if t["resource"] == "cloth" and t["buyer"] == "Casa Aguirre")
+    assert bought >= short                                         # the whole order arrived
     assert e.log[-1]["flows"]["unexplained"] == 0 or abs(e.log[-1]["flows"]["unexplained"]) < 1
 
 
@@ -359,7 +365,7 @@ def test_cast_house_is_asked_on_a_cadence_and_when_something_changes():
     brain, _ = _memory_after(15, every=3)
     st = brain.status()
     asked = [o["turn"] for o in brain.mem["Casa Aguirre"].orders]
-    assert asked[0] == 1 and st["cast_turns_rested"] >= 5 and len(asked) + st["cast_turns_rested"] == 15
+    assert asked[0] == 1 and st["cast_turns_rested"] >= 4 and len(asked) + st["cast_turns_rested"] == 15   # 5 measured (11 asked before E15, 10 after)
     assert all(b - a <= 3 for a, b in zip(asked, asked[1:]))           # never left longer than the cadence
     c = _brain()
     m = c.HouseMemory("X")
@@ -588,13 +594,16 @@ def test_governor_in_the_cast_is_briefed_asked_and_remembered_like_a_house():
         for _ in range(4):
             brain.submit(e.run_turn())
         g = seen[c.GOVERNOR]
-        assert len(g) == 2 and "a new petition has reached you" in g[1]            # woken by the inbox, not the calendar
-        assert "TAX <rate>% | auto" in g[1] and "SPEND <garrison|guards" in g[1] and "situado" in g[1] and "level of full effect" in g[1] and "PRICE <good>" not in g[1] and "HIRE" not in g[1]
+        woke = [p for p in g[1:] if "a new petition has reached you" in p]       # woken by the inbox, not the calendar
+        assert woke and all("turns since your last order" not in p for p in g[1:])
+        w = woke[0]
+        assert "TAX <rate>% | auto" in w and "SPEND <garrison|guards" in w and "situado" in w and "level of full effect" in w and "PRICE <good>" not in w and "HIRE" not in w
         assert "PETITION <TAX" in seen["Casa Aguirre"][0] and "TARIFF <good> <rate>%" not in seen["Casa Aguirre"][0].split("ACTION:")[1].split("]")[0]
         m = brain.mem[c.GOVERNOR]
-        assert m.orders[-1]["action"] == "TAX 3%" and m.orders[-1]["applied"] and m.plan and "books of the Real Hacienda" in g[1]
+        tax = [o for o in m.orders if o["action"] == "TAX 3%"]       # a later wake (treasury) may add a HOLD after it
+        assert tax and tax[-1]["applied"] and m.plan and "books of the Real Hacienda" in w
         assert e.directives.tax_rate_override == 0.03
-        last = [t for t in brain.thoughts_since(0) if t["name"] == c.GOVERNOR][-1]
+        last = [t for t in brain.thoughts_since(0) if t["name"] == c.GOVERNOR and t["action"] == "TAX 3%"][-1]
         assert last["action_applied"] and last["expect"] == ""
     finally:
         c.PROVIDER_CALLS.pop("spy", None); agent_actions.PERSISTENT_HOUSES = set()
@@ -822,8 +831,11 @@ def test_relations_record_what_passed_between_two_houses_and_the_chronicle_tells
         aa.PERSISTENT_HOUSES = set()
 
 
-def test_a_briefing_stays_inside_its_token_budget():
-    """Cost guard: what one call sends may not grow unnoticed. Raise the ceiling on purpose, or trim."""
+@pytest.mark.parametrize("start_1586", [False, True])
+def test_a_briefing_stays_inside_its_token_budget(start_1586, monkeypatch):
+    """Cost guard: what one call sends may not grow unnoticed. Raise the ceiling on purpose, or trim.
+    With the 1586 start on, the cast's buildings are razed or damaged and the works lines are longest."""
+    monkeypatch.setattr(config, "START_1586_THIRDS", start_1586)
     c = _brain()
     import agent_actions, json as _json
     sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tools"))
@@ -838,6 +850,9 @@ def test_a_briefing_stays_inside_its_token_budget():
     try:
         e = SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")
         cast = ["Casa Aguirre", "Compañía de Algodón", "El Gobernador"]
+        if start_1586:                    # the worst case: every building of the cast is razed or damaged
+            for i, b in enumerate(b for a in e.agents if a.name in cast for b in a.buildings):
+                b.condition = ("razed", "damaged")[i % 2]
         agent_actions.PERSISTENT_HOUSES = set(cast)
         brain = c.Cerebro(provider="spy", background=False, cast=cast, governor_every=0)
         agent_actions.wire(brain, e, c.GOOD_ES)
@@ -1180,3 +1195,163 @@ def test_the_journal_is_set_aside_when_it_grows_too_large(tmp_path):
         made.append(i)
     kept = sorted(p.name for p in tmp_path.iterdir())
     assert len(kept) == 2 and "run 3" in (tmp_path / kept[-1]).read_text(encoding="utf-8")
+
+
+def test_the_briefing_worst_case_with_an_auction_open_and_many_offers_stays_inside_its_budget(monkeypatch):
+    """PR #12 note, finding 3: the budget was checked on one sample with no headroom, and
+    the open offers in the letters section had no cap. Worst case: the 1586 start with
+    every building of the cast razed or damaged, a stretch of the wall cried all run
+    (the BID line and its fields), and every turn twelve houses each send every cast
+    member an offer with the longest words a letter may carry. Only
+    config.BRIEFING_MAX_OPEN_OFFERS of them are listed, so the briefing has a bound."""
+    monkeypatch.setattr(config, "START_1586_THIRDS", True)
+    monkeypatch.setattr(config, "MURALLA_TREASURY_FLOOR", -1e9)    # cried at once...
+    monkeypatch.setattr(config, "MURALLA_AUCTION_TURNS", 1000)     # ...and open all run
+    c = _brain()
+    import agent_actions, json as _json, messages
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tools"))
+    import agent_eval
+    seen = []
+    def spy(prompt, model, schema=None):
+        if "Answer now, for:" in prompt:
+            seen.append((re.search(r"Answer now, for: (.*)", prompt).group(1).strip(), len(prompt) // 4,
+                         len(_json.dumps(schema or {})) // 4, "BID" in prompt, prompt.count(": OFFER ")))
+        return agent_eval.scripted(prompt, model, schema)
+    c.PROVIDER_CALLS["spy"] = spy
+    try:
+        e = SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")
+        cast = ["Casa Aguirre", "Compañía de Algodón", "El Gobernador"]
+        for i, b in enumerate(b for a in e.agents if a.name in cast for b in a.buildings):
+            b.condition = ("razed", "damaged")[i % 2]
+        agent_actions.PERSISTENT_HOUSES = set(cast)
+        brain = c.Cerebro(provider="spy", background=False, cast=cast, governor_every=0)
+        agent_actions.wire(brain, e, c.GOOD_ES)
+        senders = [a.name for a in e.agents if a.name not in cast][:12]
+        words = ("Muy señor mío, " + "le ruego considere esta oferta con la prudencia de siempre; " * 6)[:messages.MAX_WORDS]
+        for _ in range(16):
+            for to in cast:
+                for frm in senders:
+                    e.messages.post(e.turn, "OFFER", frm, to, {"verb": "SELL", "good": "cut_timber", "qty": 99999, "price": 99999.5}, words)
+            brain.submit(e.run_turn())
+        assert e.muralla.auction is not None
+        houses = [x for x in seen if x[0] != "El Gobernador"]
+        assert any(x[3] for x in houses)                                      # the BID line was in the briefing
+        assert max(x[4] for x in seen) == config.BRIEFING_MAX_OPEN_OFFERS     # offers listed: capped
+        worst = max(seen, key=lambda x: x[1])
+        assert worst[1] <= c.BRIEFING_TOKEN_BUDGET, "briefing of {} is ~{} tokens (budget {})".format(worst[0], worst[1], c.BRIEFING_TOKEN_BUDGET)
+        assert max(x[2] for x in seen) <= c.SCHEMA_TOKEN_BUDGET
+    finally:
+        c.PROVIDER_CALLS.pop("spy", None); agent_actions.PERSISTENT_HOUSES = set()
+
+
+def _fill_every_list(tl: dict, cast: list, houses: list, goods: list, words: str) -> None:
+    """Every list a briefing reads from the turn log, filled far past its cap with the longest
+    names and figures (QA 2026-12-04, finding 4): debts both ways, cases, landings off the
+    books, gifts, grants, goods held by the Crown, gremios with every house in them, the
+    Cabildo with every house standing and voting, inquiries after the books, a household
+    with many children and kin, a petition from every house, answers and words in the letters.
+    Texts the engine writes (motions, petitions, terms) are the longest it writes; words are
+    messages.MAX_WORDS long."""
+    gov = "El Gobernador"
+    big, t = 999999.5, int(tl.get("turn", 0))
+    many = range(40)
+    pol = tl.setdefault("politics", {})
+    pol["loans"] = [{"id": 9000 + 2 * i + k, "lender": (houses[i % len(houses)] if k else c), "borrower": (c if k else houses[i % len(houses)]),
+                     "balance": big - i, "rate": 0.25, "due": 1, "kind": "loan"}
+                    for c in cast for i in many for k in (0, 1)]
+    pol["docket"] = [{"kind": "case", "case_kind": ("debt", "denounce")[i % 2], "id": 8000 + i, "house": houses[i % len(houses)],
+                      "against": cast[i % len(cast)], "amount": big, "filed": t} for i in many]
+    pol["_mine"] = {c: [{"qty": big, "good": goods[i % len(goods)], "turn": t, "cost": big, "status": "found"} for i in many] for c in cast + [gov]}
+    pol["gifts"] = [{"from": houses[i % len(houses)], "to": to, "amount": big, "turn": t} for i in many for to in cast + [gov]] + \
+                   [{"from": c, "to": houses[i % len(houses)], "amount": big, "turn": t} for i in many for c in cast]
+    pol["grants"] = [{"turn": t, "house": c, "what": "industry", "revoked": bool(i % 2)} for i in many for c in cast]
+    pol["impounded"] = {h: {g: big for g in goods} for h in houses + cast}
+    tl["gremios"] = {"gremios": {g: {"good": g, "floor": big, "members": houses + cast, "since": t,
+                                     "breaches": {h: 2 for h in houses + cast}, "fines": {h: big for h in houses + cast},
+                                     "motion": {"by": houses[0], "floor": big, "agreed": houses + cast}} for g in goods},
+                     "proposals": {}, "events": []}
+    tl["cabildo"] = {"seats": {h: ("alcalde" if i < 2 else "regidor") for i, h in enumerate(houses[:8])},
+                     "candidates": houses + cast, "ballots": {c: houses[0] for c in cast}, "next_election": t + 4,
+                     "motions": [{"id": 700 + i, "by": houses[i % len(houses)], "text": "proponer a {} para licencia de comercio".format(houses[0]), "status": ("open", "passed")[i % 2],
+                                  "votes": {h: bool(j % 2) for j, h in enumerate(houses + cast)}} for i in many],
+                     "tasas": {g: {"cap": big, "until": t + 99} for g in goods}}
+    intel = tl.setdefault("intel", {})
+    intel["watched"] = {c: [{"by": houses[i % len(houses)], "turn": t} for i in many] for c in cast + [gov]}
+    tl["people"] = {"year": 99, "events": [], "households": {c: {
+        "head": {"name": "Bartolomé Hernández de Villalobos", "age": 99}, "steward": False, "surname": "Hernández de Villalobos y Mendoza",
+        "spouse": {"name": "María de la Concepción", "age": 99},
+        "children": [{"name": "Juan Nepomuceno de Villalobos", "sex": "m", "age": 99, "married": True} for _ in many],
+        "married_out": [{"name": "María de los Dolores", "into": h} for h in houses],
+        "kin": houses, "held_by": houses[0]} for c in cast}}
+    pet = tl.setdefault("petitions", {})
+    pet["open"] = {h: {"text": "TARIFF cured_tobacco 150%", "turn": t} for h in houses + cast}       # the longest order text
+    mb = tl.setdefault("messages", {})
+    mb["recent"] = list(mb.get("recent") or []) + [
+        {"id": 6000 + i, "from": c, "to": houses[i % len(houses)], "kind": "OFFER", "terms_text": "SELL cut_timber 99999 a 99999.5 la pieza", "outcome": "rejected", "note": words}
+        for i in many for c in cast] + [
+        {"id": 7000 + i, "from": houses[i % len(houses)], "to": c, "kind": "SAY", "turn": t, "words": words}
+        for i in many for c in cast + [gov]]
+
+
+def test_the_briefing_with_every_list_full_stays_inside_its_budget(monkeypatch):
+    """QA 2026-12-04, finding 4: the budget's 'bound' was a sample; the debts, the cases and the
+    gremio lists had no cap (45 open debts took a briefing to 7,439). Every list a briefing
+    reads is now capped in config (BRIEFING_MAX_*). The worst case here fills every one of
+    them far past its cap, every turn, on top of the 1586 start with the cast's buildings
+    razed or damaged, a stretch of the wall cried all run and twelve houses each sending every
+    cast member an offer with the longest words: the briefing and the schema stay in budget."""
+    monkeypatch.setattr(config, "START_1586_THIRDS", True)
+    monkeypatch.setattr(config, "MURALLA_TREASURY_FLOOR", -1e9)
+    monkeypatch.setattr(config, "MURALLA_AUCTION_TURNS", 1000)
+    c = _brain()
+    import agent_actions, json as _json, messages
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tools"))
+    import agent_eval
+    seen = []
+    def spy(prompt, model, schema=None):
+        if "Answer now, for:" in prompt:
+            seen.append((re.search(r"Answer now, for: (.*)", prompt).group(1).strip(), len(prompt) // 4,
+                         len(_json.dumps(schema or {})) // 4, prompt))
+        return agent_eval.scripted(prompt, model, schema)
+    c.PROVIDER_CALLS["spy"] = spy
+    try:
+        e = SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")
+        cast = ["Casa Aguirre", "Compañía de Algodón", "El Gobernador"]
+        for i, b in enumerate(b for a in e.agents if a.name in cast for b in a.buildings):
+            b.condition = ("razed", "damaged")[i % 2]
+        agent_actions.PERSISTENT_HOUSES = set(cast)
+        brain = c.Cerebro(provider="spy", background=False, cast=cast, governor_every=0)
+        agent_actions.wire(brain, e, c.GOOD_ES)
+        houses = sorted((a.name for a in e.agents if a.name not in cast), key=lambda n: (-len(n), n))
+        senders = houses[:12]
+        words = ("Muy señor mío, " + "le ruego considere esta oferta con la prudencia de siempre; " * 6)[:messages.MAX_WORDS]
+        for _ in range(16):
+            for to in cast:
+                for frm in senders:
+                    e.messages.post(e.turn, "OFFER", frm, to, {"verb": "SELL", "good": "cut_timber", "qty": 99999, "price": 99999.5}, words)
+            tl = e.run_turn()
+            _fill_every_list(tl, [x for x in cast if x != "El Gobernador"], houses, sorted(tl["market"]), words)
+            brain.submit(tl)
+        worst = max(seen, key=lambda x: x[1])
+        assert "...and" in worst[3] and " more" in worst[3]                    # the caps were reached
+        assert worst[1] <= c.BRIEFING_TOKEN_BUDGET, "briefing of {} is ~{} tokens (budget {})".format(worst[0], worst[1], c.BRIEFING_TOKEN_BUDGET)
+        assert max(x[2] for x in seen) <= c.SCHEMA_TOKEN_BUDGET
+    finally:
+        c.PROVIDER_CALLS.pop("spy", None); agent_actions.PERSISTENT_HOUSES = set()
+
+
+def test_each_list_in_a_briefing_shows_its_cap_and_counts_the_rest():
+    """QA 2026-12-04, finding 4, the reproduction: 45 open debts owed by Casa Aguirre."""
+    import politics, cabildo
+    loans = [{"id": i, "lender": "Casa {}".format(i), "borrower": "Casa Aguirre", "balance": 100.0 + i, "rate": 0.05, "due": 999}
+             for i in range(45)]
+    L = politics.lines_for({"loans": loans}, "Casa Aguirre", 10)
+    owe = [l for l in L if l.startswith("  You owe")]
+    assert len(owe) == config.BRIEFING_MAX_DEBTS and "144" in owe[0]                 # the largest first
+    assert any("...and {} more debts you owe".format(45 - config.BRIEFING_MAX_DEBTS) in l for l in L)
+    dock = [{"kind": "case", "id": i, "house": "Casa {}".format(i), "against": "Casa Aguirre", "amount": 50.0, "filed": 1} for i in range(9)]
+    L = politics.lines_for({"docket": dock}, "Casa Aguirre", 10)
+    assert sum(l.startswith("  Case:") for l in L) == config.BRIEFING_MAX_CASES
+    cab = {"candidates": ["Casa {}".format(i) for i in range(30)], "motions": [], "tasas": {}}
+    line = cabildo.lines_for(cab, "Casa Aguirre", 10)[1]
+    assert line.count("Casa ") == config.BRIEFING_MAX_NAMES and "and {} more".format(30 - config.BRIEFING_MAX_NAMES) in line

@@ -32,6 +32,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import List
 
+import config
+
 
 @dataclass(frozen=True)
 class HousingTier:
@@ -48,6 +50,9 @@ class HousingTier:
     strata_served     : "poor" | "middle" | "high" — primary beneficiary
     timber_required   : units of cut_timber consumed per build (Phase 1)
     brick_required    : units of fired_brick consumed per build (Phase 1)
+
+    The full bill of materials per build (timber, brick, stone, lime, tile)
+    is `materials`, read from config.GOV_HOUSING_MATERIAL_COSTS.
     """
     name:              str
     label:             str
@@ -57,6 +62,12 @@ class HousingTier:
     strata_served:     str
     timber_required:   float = 0.0   # cut_timber units; 0 = no material check (legacy)
     brick_required:    float = 0.0   # fired_brick units; 0 = no material check (legacy)
+
+    @property
+    def materials(self) -> dict:
+        """{good: units} drawn from the town depot per build."""
+        return dict(config.GOV_HOUSING_MATERIAL_COSTS.get(
+            self.name, {"cut_timber": self.timber_required, "fired_brick": self.brick_required}))
 
 
 # ---------------------------------------------------------------------------
@@ -71,8 +82,8 @@ HOUSING_TIERS: List[HousingTier] = [
         capacity_units    = 300,
         maintenance       = 1.0,
         strata_served     = "poor",
-        timber_required   = 8.0,
-        brick_required    = 12.0,
+        timber_required   = config.GOV_HOUSING_TIMBER_CASAS_COMUNES,
+        brick_required    = config.GOV_HOUSING_BRICK_CASAS_COMUNES,
     ),
     HousingTier(
         name              = "mesones",
@@ -81,8 +92,8 @@ HOUSING_TIERS: List[HousingTier] = [
         capacity_units    = 500,
         maintenance       = 2.0,
         strata_served     = "middle",
-        timber_required   = 15.0,
-        brick_required    = 25.0,
+        timber_required   = config.GOV_HOUSING_TIMBER_MESONES,
+        brick_required    = config.GOV_HOUSING_BRICK_MESONES,
     ),
     HousingTier(
         name              = "casas_grandes",
@@ -91,8 +102,8 @@ HOUSING_TIERS: List[HousingTier] = [
         capacity_units    = 400,
         maintenance       = 3.5,
         strata_served     = "high",
-        timber_required   = 25.0,
-        brick_required    = 40.0,
+        timber_required   = config.GOV_HOUSING_TIMBER_CASAS_GRANDES,
+        brick_required    = config.GOV_HOUSING_BRICK_CASAS_GRANDES,
     ),
 ]
 

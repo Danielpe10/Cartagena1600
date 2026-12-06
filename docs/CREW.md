@@ -4,9 +4,9 @@
 
 Eight on-call agents for the code side of the project, defined in `.claude/agents/`. They are Cartagena editions of roles Daniel's other agent teams already use; the originals stay where they are and are not changed. The art side keeps its own reviewer, `studio/crew/qc.md`.
 
-**These seven are the roles step 4 needs** (Daniel, 2026-12-03; `docs/DECISIONS.md` C1), **and Rafa runs the servers** (Daniel, 2026-12-04; C7). The plan's step 4 first named a simulation reviewer, an evaluator and a historian. Tomas is the simulation reviewer. No separate evaluator or historian will be made.
+**These seven are the roles step 4 needs** (Daniel, 2026-12-03; `docs/DECISIONS.md` C1), **and Rafa runs the servers** (Daniel, 2026-12-04; C10). The plan's step 4 first named a simulation reviewer, an evaluator and a historian. Tomas is the simulation reviewer. No separate evaluator or historian will be made.
 
-**Every one of them reports and never fixes.** Rafa alone also operates: he builds the Docker image and starts and stops game servers and containers, never code, git or a model (C7). None commits, pushes or edits code, art or documents; each writes one note in `docs/reviews/`. The notes are committed to a public repository, so they carry no secrets, home paths, e-mail addresses or personal names beyond the agents' and Daniel's. None runs on a schedule: they run when Daniel, or a session working for him, calls them. None makes a paid model call.
+**Every one of them reports and never fixes.** Rafa alone also operates: he builds the Docker image and starts and stops game servers and containers, never code, git or a model (C10). None commits, pushes or edits code, art or documents; each writes one note in `docs/reviews/`. The notes are committed to a public repository, so they carry no secrets, home paths, e-mail addresses or personal names beyond the agents' and Daniel's. None runs on a schedule: they run when Daniel, or a session working for him, calls them. None makes a paid model call.
 
 | Agent | Who | Call them for | Model |
 |---|---|---|---|

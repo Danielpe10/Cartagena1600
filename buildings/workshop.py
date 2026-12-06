@@ -38,6 +38,7 @@ import math
 from typing import TYPE_CHECKING
 
 import config
+import obras as _obras
 from resources import BASE_PRICES, RECIPES, CommodityChain, TEXTILES_CHAIN
 from buildings.base import Building
 
@@ -238,6 +239,7 @@ class Workshop(Building):
         ):
             ideal = self._capacity_top
 
+        ideal = self.staffing_cap(self.chain.finished, ideal)     # unsold stock and inputs in hand (config.STAFF_GLUT_TURNS)
         diff = ideal - self.workers
 
         # ── Hire-lock guard ─────────────────────────────────────────────
@@ -338,7 +340,7 @@ class Workshop(Building):
             else config.NPC_PRODUCTIVITY_MULT
         )
         self.skill_tick(batches > 0)
-        total_eff = efficiency * tools_eff * prod_mult * self.skill_mult()
+        total_eff = efficiency * tools_eff * prod_mult * self.skill_mult() * _obras.output_factor(self)
 
         fin_made = int(batches * recipe["output_qty"] * total_eff)
         self.inventory[inter] = max(0.0, inter_have - batches * inter_per)
@@ -359,7 +361,10 @@ class Workshop(Building):
                 result += f"  {invest_log}"
             return result
 
-        base_msg = f"Workshop idle — insufficient {inter}."
+        if batches_w == 0 and inter_have >= inter_per:    # the input is there, the hands are not (TRACE 2026-12-04)
+            base_msg = f"Workshop idle — needs {recipe['workers']} workers for a batch (has {self.workers}); {inter_have:.0f} {inter} on hand."
+        else:
+            base_msg = f"Workshop idle — insufficient {inter}."
         return f"{base_msg}  {invest_log}".strip() if invest_log else base_msg
 
     # ------------------------------------------------------------------

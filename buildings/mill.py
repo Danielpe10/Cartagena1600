@@ -38,6 +38,7 @@ import math
 from typing import TYPE_CHECKING, List
 
 import config
+import obras as _obras
 from resources import BASE_PRICES, RECIPES, CommodityChain, TEXTILES_CHAIN
 from buildings.base import Building
 
@@ -229,6 +230,7 @@ class Mill(Building):
         ):
             ideal = self._capacity_top
 
+        ideal = self.staffing_cap(self.chain.intermediate, ideal)     # unsold stock and inputs in hand (config.STAFF_GLUT_TURNS)
         diff = ideal - self.workers
 
         # ── Hire-lock guard ─────────────────────────────────────────────
@@ -324,7 +326,7 @@ class Mill(Building):
             else config.NPC_PRODUCTIVITY_MULT
         )
         self.skill_tick(batches > 0)
-        total_eff  = efficiency * tools_eff * prod_mult * self.skill_mult()
+        total_eff  = efficiency * tools_eff * prod_mult * self.skill_mult() * _obras.output_factor(self)
 
         inter_made = int(batches * recipe["output_qty"] * total_eff)
         self.inventory[raw]   = max(0.0, rc_have - batches * rc_per)
@@ -345,7 +347,10 @@ class Mill(Building):
                 result += f"  {invest_log}"
             return result
 
-        base_msg = f"Mill idle — insufficient {raw}."
+        if batches_w == 0 and rc_have >= rc_per:          # the input is there, the hands are not (TRACE 2026-12-04)
+            base_msg = f"Mill idle — needs {recipe['workers']} workers for a batch (has {self.workers}); {rc_have:.0f} {raw} on hand."
+        else:
+            base_msg = f"Mill idle — insufficient {raw}."
         return f"{base_msg}  {invest_log}".strip() if invest_log else base_msg
 
     # ------------------------------------------------------------------

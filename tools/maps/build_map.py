@@ -232,13 +232,21 @@ def view(grid, path):
     out.save(path)
 
 
-def main(name):
+def write_grid(name):
+    """Build the tiles and write <name>.grid.json only (git-ignored).  real_map.py calls this when the grid is
+    missing or older than the plan, so loading a map never rewrites the committed pictures."""
     plan = json.loads((ROOT / "studio" / "maps" / (name + ".json")).read_text(encoding="utf-8"))
     grid = build(plan)
     W, H = grid.size
-    data = list(grid.tobytes())
     (ROOT / "studio" / "maps" / (name + ".grid.json")).write_text(json.dumps(
-        {"cols": W, "rows": H, "tiles": data, "about": "Built by tools/maps/build_map.py from {}.json; do not edit by hand.".format(name)}), encoding="utf-8")
+        {"cols": W, "rows": H, "tiles": list(grid.tobytes()), "about": "Built by tools/maps/build_map.py from {}.json; do not edit by hand.".format(name)}), encoding="utf-8")
+    return plan, grid
+
+
+def main(name):
+    plan, grid = write_grid(name)
+    W, H = grid.size
+    data = list(grid.tobytes())
     sketch(plan, grid, ROOT / "studio" / "maps" / (name + ".sketch.png"))
     view(grid, ROOT / "studio" / "maps" / (name + ".view.png"))
     from collections import Counter

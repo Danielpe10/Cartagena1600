@@ -109,6 +109,8 @@ def run(seed, scenario, turns, houses=None, provider="offline", budget=1.0, quie
                   "contentment": round(float(town.get("happiness", 0.0)), 3), "treasury": round(float(gov.get("treasury", 0.0)), 1),
                   "tax_rate": gov.get("tax_rate"), "gremios_at_end": {g: v["members"] for g, v in ((tl.get("gremios") or {}).get("gremios") or {}).items()}})
     status = brain.status() if brain else {}
+    if brain:
+        status["report"] = brain.run_report(turns=turns)
     status["world"] = world
     return table, orders, status, memory
 
@@ -120,7 +122,7 @@ def main():
     ap.add_argument("--turns", type=int, default=30)
     ap.add_argument("--seed", type=int, default=1700)
     ap.add_argument("--scenario", default="cartagena_1600")
-    ap.add_argument("--provider", default="offline", help="offline | xai | gemini | anthropic")
+    ap.add_argument("--provider", default="offline", help="offline | local | xai | gemini | anthropic")
     ap.add_argument("--budget", type=float, default=1.0, help="USD cap for this run")
     ap.add_argument("--every", type=int, default=3,
                     help="ask each house at least every N turns (and sooner when something changes); 1 = every turn")
@@ -205,6 +207,15 @@ def main():
             "" if not status.get("schema_refused") else "; provider refused the schema: " + str(status["schema_refused"])[:160]))
         if status["last_error"]:
             print("last error: {}".format(status["last_error"]))
+        if status.get("report"):
+            import cerebro_cartagena as brain_mod
+            text = brain_mod.format_run_report(status["report"])
+            print("\n" + text)
+            rep = os.path.join(ROOT, "scriptoutputs", "run_report_{}.md".format(time.strftime("%Y%m%d_%H%M%S")))
+            os.makedirs(os.path.dirname(rep), exist_ok=True)
+            with open(rep, "w", encoding="utf-8") as f:
+                f.write("# Run report — {} turns, seed {}, cast {}\n\n{}".format(args.turns, args.seed, ", ".join(houses), text))
+            print("run report: {}".format(rep))
     out = os.path.join(ROOT, "logs", "agent_trial_{}.json".format(time.strftime("%Y%m%d_%H%M%S")))
     os.makedirs(os.path.dirname(out), exist_ok=True)
     with open(out, "w", encoding="utf-8") as f:

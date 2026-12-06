@@ -177,7 +177,9 @@ class CabildoBook:
 # ---------------------------------------------------------------------------
 
 def lines_for(cab: dict, name: str, turn: int) -> List[str]:
-    """The Cabildo tab: public (seats, candidates, motions and how each councillor voted), plus this house's own ballot."""
+    """The Cabildo tab: public (seats, candidates, motions and how each councillor voted), plus this house's own ballot.
+    The seats are as many as config gives; the candidates, motions, votes and tasas are capped (config.BRIEFING_MAX_*)."""
+    from glossary import capped, names, more_line
     cab = cab or {}
     seats = cab.get("seats") or {}
     alc = [h for h, o in sorted(seats.items()) if o == "alcalde"]
@@ -186,26 +188,32 @@ def lines_for(cab: dict, name: str, turn: int) -> List[str]:
          + (" You hold a seat: TASA, BREAK, NOMINATE; AYE/NAY on motions." if name in seats else "")]
     cands = cab.get("candidates") or []
     mine = (cab.get("ballots") or {}).get(name)
-    L.append("  Election turn {}; standing: {}.{}{}".format(cab.get("next_election", "?"), ", ".join(cands) or "nobody",
+    L.append("  Election turn {}; standing: {}.{}{}".format(cab.get("next_election", "?"), names(cands, config.BRIEFING_MAX_NAMES) or "nobody",
              "" if name in cands else " You may STAND.", " You voted {}.".format(mine) if mine else ""))
-    for m in cab.get("motions") or []:
-        if m["status"] in ("open", "passed"):
-            ayes = [h for h, v in m["votes"].items() if v]
-            nays = [h for h, v in m["votes"].items() if not v]
-            L.append("  Motion #{} by {}: {} -- {}; aye {}, nay {}.".format(
-                m["id"], m["by"], m["text"], "open" if m["status"] == "open" else "CARRIED, before the Governor",
-                ", ".join(ayes) or "-", ", ".join(nays) or "-"))
-    for g, t in sorted((cab.get("tasas") or {}).items()):
+    motions, motions_more = capped([m for m in cab.get("motions") or [] if m["status"] in ("open", "passed")],
+                                   config.BRIEFING_MAX_RECORDS)
+    for m in motions:
+        ayes = [h for h, v in m["votes"].items() if v]
+        nays = [h for h, v in m["votes"].items() if not v]
+        L.append("  Motion #{} by {}: {} -- {}; aye {}, nay {}.".format(
+            m["id"], m["by"], m["text"], "open" if m["status"] == "open" else "CARRIED, before the Governor",
+            names(ayes, config.BRIEFING_MAX_NAMES) or "-", names(nays, config.BRIEFING_MAX_NAMES) or "-"))
+    L += more_line(motions_more, "motions before the Cabildo")
+    tasas, tasas_more = capped(sorted((cab.get("tasas") or {}).items()), config.BRIEFING_MAX_RECORDS)
+    for g, t in tasas:
         L.append("  Tasa: {} at most {:.2f} until turn {}.".format(g, t["cap"], t["until"]))
+    L += more_line(tasas_more, "tasas in force")
     return L
 
 
 def governor_lines(cab: dict) -> List[str]:
+    from glossary import capped, more_line
     out = []
-    for m in (cab or {}).get("motions") or []:
-        if m["status"] == "passed":
-            out.append("  The Cabildo carried motion #{} ({}, moved by {}). It takes effect next turn unless you VETO {{\"verb\":\"VETO\",\"n\":{}}}.".format(
-                m["id"], m["text"], m["by"], m["id"]))
+    passed, passed_more = capped([m for m in (cab or {}).get("motions") or [] if m["status"] == "passed"], config.BRIEFING_MAX_RECORDS)
+    for m in passed:
+        out.append("  The Cabildo carried motion #{} ({}, moved by {}). It takes effect next turn unless you VETO {{\"verb\":\"VETO\",\"n\":{}}}.".format(
+            m["id"], m["text"], m["by"], m["id"]))
+    out += more_line(passed_more, "carried motions")
     seats = (cab or {}).get("seats") or {}
     head = ["The Cabildo: " + ("; ".join("{} ({})".format(h, o) for h, o in sorted(seats.items(), key=lambda kv: (kv[1] != "alcalde", kv[0]))) or "no council yet") + "."]
     return head + out

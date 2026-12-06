@@ -47,6 +47,7 @@ from buildings.farm     import Farm
 from buildings.mill     import Mill
 from buildings.workshop import Workshop
 from buildings.bodega   import Bodega
+import obras
 from resources import RESOURCES, BASE_PRICES
 
 if TYPE_CHECKING:
@@ -80,6 +81,8 @@ class Casa(Agent):
 
         # ── Building ownership ──────────────────────────────────────────
         self.buildings: List[Building] = []
+        # Works under way for this house (obras.py; the same dicts as sim.obras.works)
+        self.open_works: List[dict] = []
 
         # ── Agent classification ────────────────────────────────────────
         # "farmer"   → alcabala-exempt on first-sale raw goods
@@ -131,18 +134,19 @@ class Casa(Agent):
     def add_building(
         self,
         building:         Building,
-        pay_construction: bool = True,
+        pay_construction: bool = False,
     ) -> Building:
         """
-        Attach a Building to this Casa and optionally deduct its
-        construction cost from owner gold immediately.
+        Attach a standing Building to this Casa.
 
         Parameters
         ----------
         building         : the Building instance to attach
-        pay_construction : if True, deduct building.construction_cost
-                           Set False when seeding initial buildings so
-                           starting agents are not immediately penalised.
+        pay_construction : must be False. A building is no longer paid for in one
+                           sum to nobody: a new one is a work in the book of works
+                           (obras.WorksBook.open(owner, building, "new", material, turn)),
+                           which buys its materials and pays its hands through the
+                           ledger and attaches the building when it is done.
 
         Returns the building (for fluent chaining).
         """
@@ -152,10 +156,8 @@ class Casa(Agent):
         if building._capacity_top <= 1 and hasattr(self.profile, "max_workers"):
             building._capacity_top = self.profile.max_workers
 
-        # Deduct construction cost
-        if pay_construction and building.construction_cost > 0:
-            self.gold           -= building.construction_cost
-            self.cost_this_turn += building.construction_cost
+        if pay_construction:
+            raise ValueError("a new building is a work: open it with obras.WorksBook.open(..., 'new', ...)")
 
         self.buildings.append(building)
         return building
@@ -166,24 +168,33 @@ class Casa(Agent):
         refund:   bool = True,
     ) -> float:
         """
-        Demolish a building, release its workers, and optionally refund
-        DEMOLISH_RETURN_RATE × construction_cost to owner gold.
-        Returns the refund amount (0 if refund=False).
+        Demolish a building and release its workers. With `refund`, the house
+        keeps the salvage in kind: DEMOLISH_RETURN_RATE of the materials of
+        the building in its material (obras.plan), whole pieces, into its store,
+        nothing from a razed building. No money moves: the refund used to be
+        DEMOLISH_RETURN_RATE × construction_cost in gold paid by nobody
+        (2026-12-04, money bug 3). A building under works is not demolished.
+        Returns the salvage's value at base prices (0 if refund=False).
         """
-        if building not in self.buildings:
+        if building not in self.buildings or obras.open_work(building) is not None:
             return 0.0
 
         # Release workers back to town pool (town.agents loop handles capacity)
         building.workers = 0
 
-        refund_gold = 0.0
-        if refund and building.construction_cost > 0:
-            refund_gold  = building.construction_cost * config.DEMOLISH_RETURN_RATE
-            self.gold   += refund_gold
+        value = 0.0
+        kind = obras.kind_of(building)
+        if refund and kind in config.BUILD_MATERIALS and obras.condition_of(building) != "razed":
+            mats = obras.plan(kind, obras.material_of(building))["materials"]
+            for g, q in mats.items():
+                n = float(int(q * config.DEMOLISH_RETURN_RATE))
+                if n > 0:
+                    self.inventory[g] = self.inventory.get(g, 0.0) + n
+                    value += n * obras.base_price(g)
 
         building.owner = None
         self.buildings.remove(building)
-        return refund_gold
+        return value
 
     # ------------------------------------------------------------------
     # Licence helpers
@@ -214,7 +225,9 @@ class Casa(Agent):
         """
         if self.bankrupt:
             return 0.0
-        return sum(b.desired_purchase(resource) for b in self.buildings)
+        # A razed building buys nothing; the house's works buy their materials.
+        return (sum(b.desired_purchase(resource) for b in self.buildings if obras.condition_of(b) != "razed")
+                + obras.want(self, resource))
 
     # ------------------------------------------------------------------
     # Turn orchestration
@@ -258,6 +271,12 @@ class Casa(Agent):
         # kept through end_turn_accounting so the turn snapshot can show them).
         for b in self.buildings:
             b.production_this_turn = {}
+        # A razed building has no hands and makes nothing (obras.py); it may still
+        # price and offer what the house holds of its good.
+        razed = {id(b) for b in self.buildings if obras.condition_of(b) == "razed"}
+        for b in self.buildings:
+            if id(b) in razed:
+                b.workers = 0
 
         peers = peers_by_type or {}
         logs:  List[str] = []
@@ -269,25 +288,28 @@ class Casa(Agent):
         # ── Stage 1: Farms ────────────────────────────────────────────
         farm_peers = peers.get("farm", [])
         for farm in self.farms:
-            _add(farm.decide_planting(market))
-            _add(farm.decide_hiring(town))
-            _add(farm.produce())
+            if id(farm) not in razed:
+                _add(farm.decide_planting(market))
+                _add(farm.decide_hiring(town))
+                _add(farm.produce())
             _add(farm.decide_pricing(market, farm_peers))
             _add(farm.post_sell_orders(market))
 
         # ── Stage 2: Mills ────────────────────────────────────────────
         mill_peers = peers.get("mill", [])
         for mill in self.mills:
-            _add(mill.decide_hiring(town))
-            _add(mill.produce())
+            if id(mill) not in razed:
+                _add(mill.decide_hiring(town))
+                _add(mill.produce())
             _add(mill.decide_pricing(market, mill_peers))
             _add(mill.post_sell_orders(market))
 
         # ── Stage 3: Workshops ────────────────────────────────────────
         ws_peers = peers.get("workshop", [])
         for workshop in self.workshops:
-            _add(workshop.decide_hiring(town))
-            _add(workshop.produce())
+            if id(workshop) not in razed:
+                _add(workshop.decide_hiring(town))
+                _add(workshop.produce())
             _add(workshop.decide_pricing(market, ws_peers))
             _add(workshop.post_sell_orders(market))
 
@@ -308,6 +330,8 @@ class Casa(Agent):
             msg = b.pay_upkeep()
             if msg:
                 lines.append(msg)
+            if obras.condition_of(b) == "razed":
+                continue                      # nothing standing to keep up
             oh = b.pay_overhead()
             if oh:
                 lines.append(oh)

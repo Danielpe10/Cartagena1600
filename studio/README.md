@@ -10,7 +10,8 @@ Simulation and economy work is a different desk: see `docs/WORKSTREAM_ECONOMY_RE
 
 | Part | Where | In git |
 |---|---|---|
-| The look (view, style line, "never draw" line, palette targets, spend ledger) | `tools/art/style.json` | yes |
+| The look (view, style line, "never draw" line, palette targets) | `tools/art/style.json` | yes |
+| The spend ledger (credits, balance) | `art_raw/ledger.json` | no (V10) |
 | Sheet specs (what each generated image must contain) and their results | `tools/art/assets.json` | yes |
 | Palette derived from the approved style sheet | `tools/art/palette.json` | yes |
 | The tool | `tools/art/art.py` | yes |
@@ -28,7 +29,7 @@ Simulation and economy work is a different desk: see `docs/WORKSTREAM_ECONOMY_RE
 
 ## Hard rules
 
-- **SJinn only** for generation by Claude (connector, signed in as Daniel). Credits are shared with the GVP show: log every spend in `style.json` → `ledger`.
+- **SJinn only** for generation by Claude (connector, signed in as Daniel). Credits are shared with the GVP show: log every spend in the ledger, `art_raw/ledger.json`, which is kept out of git (`art.py record` writes it; `art.py status` sums it). Spend figures are not written in published files.
 - **Polish pass (decided 2026-12-01).** SJinn sets each design; Daniel may then redraw an approved object at high resolution in Grok. One object per image, flat pink or magenta backdrop, no shadow, same angle, file named `<id>.jpg` in `art_raw/polish/`. `art.py polish` cuts it into a double-resolution sprite that replaces the plain one on `publish`. Polish a whole set or none: mixed detail levels look like two games.
 - **Nothing is generated from an unapproved parent.** `art.py emit` refuses; never work around it.
 - **Requests are compiled, never hand-written.** To change a result, change `style.json` or the sheet's spec in `assets.json` and re-emit. Submit exactly what `emit` prints.
@@ -114,9 +115,9 @@ Mouse: drag to move, wheel to zoom. Keys: space pause · → next turn · +/− 
 
 ## Log
 
-- 2026-12-01 — Studio set up. Style sheet approved (isometric). `buildings-town-a` and `-b` approved and published: 10 sprites. Isometric renderer v1, then widened 2× with yards and a movable camera. 450 credits spent.
+- 2026-12-01 — Studio set up. Style sheet approved (isometric). `buildings-town-a` and `-b` approved and published: 10 sprites. Isometric renderer v1, then widened 2× with yards and a movable camera.
 - 2026-12-01 — Grok polish pass adopted: all 10 sprites replaced by double-resolution redraws (no credits). Manifest sprites now carry `scale`.
-- 2026-12-01 — **Loss: 1,350 credits (about $0.81).** Nine design sheets were submitted at once and Daniel rejected all of them: mixed backgrounds. Causes, all Claude's: (1) the terrain bleed seen on the first sheet was patched with a longer prompt instead of removing its source, the style sheet used as reference; (2) that patch listed everything not to draw, which this model treats as a shopping list, a lesson already written down from GVP; (3) the one clean result was 4 objects at 4:3, and the batch used 6 to 16 objects at 16:9, a layout that had only ever failed; (4) nine were sent before one had been looked at. Fixes are now rules above and gates in `art.py`: clean reference image, short sheet rule, 2×2 at 4:3, one test sheet until a layout is proven, automatic backdrop check, `reject`. All specs were re-cut into 18 sheets of four.
+- 2026-12-01 — **A costly mistake.** Nine design sheets were submitted at once and Daniel rejected all of them: mixed backgrounds. Causes, all Claude's: (1) the terrain bleed seen on the first sheet was patched with a longer prompt instead of removing its source, the style sheet used as reference; (2) that patch listed everything not to draw, which this model treats as a shopping list, a lesson already written down from GVP; (3) the one clean result was 4 objects at 4:3, and the batch used 6 to 16 objects at 16:9, a layout that had only ever failed; (4) nine were sent before one had been looked at. Fixes are now rules above and gates in `art.py`: clean reference image, short sheet rule, 2×2 at 4:3, one test sheet until a layout is proven, automatic backdrop check, `reject`. All specs were re-cut into 18 sheets of four.
 - 2026-12-01 — **Recipe proven.** Test sheet `buildings-country-1` (clean reference, short prompt, 2×2 at 4:3) came back on flat magenta with four separate buildings, as detailed as the Grok redraws; Daniel approved. `pack` now cuts the double-resolution sprite straight from such sheets, so the Grok pass is optional for them. 14 sprites published. Twelve more sheets submitted and recorded (ten object sheets, plus `props-1` and `characters-front-1` as first tests of those subjects).
 - 2026-12-01 — Eleven more sheets approved and published: **58 sprites**. City laid out from `studio/world.json`: landmarks first (cathedral, palace, customs house, mint), zone pools, one farm building per field, props in the yards, ships at moorings. `characters-front-1` came back with **seven figures instead of four** (clean otherwise): held for Daniel's verdict. Grok pass dropped for sheets made with the clean reference. **Bug found:** `spectate.py` on the laptop had silently stayed at its pre-widening version, because a file copied to the hand-off folder and committed within the same few seconds can be read stale. Rule: wait, then verify on the laptop with `grep` after every commit of a changed file.
 
@@ -131,7 +132,7 @@ Mouse: drag to move, wheel to zoom. Keys: space pause · → next turn · +/− 
 - `characters-front-1` approved with the seven figures it returned (asked for four). People are sized by height
   (`px_h` in the spec), published with the other sprites (kind `people`) and worn by actors through `people` in
   `world.json`. One drawing per person: mirrored when heading right, the walk is a hop in code. No back view yet.
-- Sent: `props-2`, `props-3`, `props-4`, `characters-front-2` (600 credits). `characters-front-3` waits until
+- Sent: `props-2`, `props-3`, `props-4`, `characters-front-2`. `characters-front-3` waits until
   front-2 has been seen: character sheets have returned the wrong count once, so they go one at a time.
 - Device note: `/tmp` on the device VM holds other sessions' files; write scratch scripts under `$HOME` with a
   project-specific name.
@@ -153,7 +154,7 @@ Mouse: drag to move, wheel to zoom. Keys: space pause · → next turn · +/− 
   bales on the quay; haystacks in the fields. The governor, monopolist, smuggler and townsman wear their own art.
 - `pack` now joins the nearest blobs when a sheet returns more pieces than cells (the cannon and its shot).
 - Objects that are not a tile wide carry `px_w` or `px_h` in the spec (palm, cross, lantern).
-- `characters-front-3` generated and recorded, not yet seen. Spend: 4,500 credits (~$2.70).
+- `characters-front-3` generated and recorded, not yet seen.
 
 ### 2026-12-01 (night) — the Plaza Mayor set out by hand
 - Daniel: make the central plaza historic (church, government building, a monument). `plaza_mayor` in `world.json`
@@ -161,7 +162,7 @@ Mouse: drag to move, wheel to zoom. Keys: space pause · → next turn · +/− 
   north side; great houses and notaries on the west; stone cross at the centre, fountain, trees. The two near
   sides stay open so the camera sees in. They stand on the wide streets round the square; the map is untouched.
 - There is no statue sprite; the cross stands in. A fixture may carry `scale`.
-- `characters-front-3` approved: 85 sprites, 15 people. Spend 4,500 credits (~$2.70).
+- `characters-front-3` approved: 85 sprites, 15 people.
 
 ## QA reviewer (added 2026-12-01)
 An independent reviewer checks the picture before Daniel is asked to look. It is a **fresh agent that has not seen
@@ -222,7 +223,7 @@ D3 (trees, lanterns and stalls stacked on the plaza), E1 (people 1.3-2x door hei
 - `lots.irregular` (0-1) added, **off by default**, previewed at 0.8: shared walls near the plaza, varied gaps,
   setbacks, uncentred rows, thin blocks at the edge. Still one row per camera-facing street, so nothing is hidden.
 - Sheets `civic-2` (governor's palace, tall wall, gate, bastion) and `housing-2` (inn, balcony house, two bohíos)
-  generated and recorded, not yet seen. Spend 4,800 credits (~$2.88).
+  generated and recorded, not yet seen.
 
 ### 2026-12-01 (night) — civic-2 and housing-2 in
 - Both sheets approved (clean, four each). 93 sprites. Wall, gate and bastions use the tall versions (`wall` in
@@ -257,9 +258,9 @@ palace's 1785 flag), G2 (import lines read like log entries), G5 (one line from 
   or key press (the status shows "♪ clic para oír"); an OBS browser source plays at once.
 - Checked without ears: rendered offline, no clipping (peak 0.57), energy spread across bass, guitar and melody.
   **Nobody has listened to it in the game yet**; Daniel judges the tune from the two MP3 previews.
-- SJinn `seed-audio-1-0` music test: one clip, 100 credits (~$0.06). Result
+- SJinn `seed-audio-1-0` music test: one clip. Result
   https://edit.comfyonline.app/result/d2ab704f-c3be-454d-8fb9-dde46e883f02.mp3 (task 6a9fad5c). Not heard by Claude
-  (that host is unreachable from here). Total SJinn spend 4,900 credits (~$2.94).
+  (that host is unreachable from here).
 - 2026-12-01: `static/music.js` plays `static/music/town.mp3` when that file exists (looped with a crossfade, muffled at night, the code band adds only the drum fill for news); otherwise the code band plays. Tested with a stand-in file, not with the SJinn clip.
 
 ### 2026-12-02 — music ran "too fast" after a couple of hours
@@ -272,8 +273,8 @@ palace's 1785 flag), G2 (import lines read like log entries), G5 (one line from 
 - Not tested for hours. `town.mp3` is 16.6 s, about 113 bpm: a 14.6 s loop.
 - 2026-12-02: rotation. `music.js` loads whichever of `static/music/town.mp3`, `town2.mp3` ... `town6.mp3` exist and
   weaves them into one long loop (each clip twice, cross-faded, last into first), still one looping source.
-  Three more clips generated with the first as reference audio (300 credits): tasks c19bdb99 (livelier),
-  a660c659 (calmer), 100c70a9 (festive, flute). Not heard by Claude. SJinn spend 5,200 credits (~$3.12).
+  Three more clips generated with the first as reference audio: tasks c19bdb99 (livelier),
+  a660c659 (calmer), 100c70a9 (festive, flute). Not heard by Claude.
   The MP3s are not in git (`static/music/` is untracked): they are Daniel's downloads.
 - 2026-12-02: Daniel rejected the three extra SJinn clips ("sounds everywhere", "soundslop"); they were never
   installed. The rotation is now made only from what he approved: `town.mp3` (the SJinn clip), `town2.mp3` (the
@@ -295,7 +296,7 @@ palace's 1785 flag), G2 (import lines read like log entries), G5 (one line from 
   painting) are in the chat of this date. They show the city about 150 years after 1600: the full wall, Getsemaní
   as a second walled island, San Felipe on its hill.
 - Back views: test sheet `characters-back-2`, drawn from the approved front sheet as its reference (spec field
-  `reference` on a sheet; `emit` treats it as its own unproven layout). Task 404102cc, 150 credits, not yet seen.
+  `reference` on a sheet; `emit` treats it as its own unproven layout). Task 404102cc, not yet seen.
 - QA shots: two close views added (palace, inn); eleven in all.
 
 ### 2026-12-02 — fourth QA review (verdict: SHIP WITH FIXES), eleven views
@@ -319,7 +320,7 @@ uneven layout, the re-spaced plaza and the repainted flag all read as intended.
   coordinates now run from -pad; nothing in the simulation changed.
 - **Back views**: `characters-back-2` approved (all four match their fronts) and in the game: a person heading up
   the screen shows the `_back` sprite, mirrored for up-left. `characters-back-1` (7) and `-back-3` (4) sent:
-  tasks a25e524c, 183d6f5f, 300 credits. Spend 5,650 credits (~$3.39).
+  tasks a25e524c, 183d6f5f.
 - `qc.md`: B4 reworded, B5 added (outside the wall). QA shots: three views added (south, sea, east); fourteen.
 - Next: the real-plan map as a second map file (not started).
 
@@ -456,7 +457,7 @@ running, huts stuck to houses in Getsemani. Far views had no holes and no missin
   always stepping to the outside of the town (`_walls` in `plan_lots.py`); `baluarte_alto` on every corner of the
   plan, `puerta_alta` on every gate. 310 pieces. Slanted wall art was dropped: sections drawn along the two
   diagonals would not sort against people and would not tile.
-- **Ordered (450 credits, running total 6,100, about $3.66):** `iglesias-1` (Santo Domingo, the Jesuit church,
+- **Ordered:** `iglesias-1` (Santo Domingo, the Jesuit church,
   San Francisco with its cloister, La Trinidad), `fuerte-1` (the castle, a shore battery, a sentry box, the San
   Lazaro hospital), `conventos-1` (two convents, the slaughterhouse, a town hospital). All three use the proven
   buildings recipe, so they went together; nothing on a new recipe was batched.
@@ -469,8 +470,7 @@ running, huts stuck to houses in Getsemani. Far views had no holes and no missin
   and published (120 sprites). On the map: four churches in their own art, two convents at four places, the
   slaughterhouse, a hospital, the castle on its hill (scale 1.6), the San Lazaro hospital.
 - **Daniel on the Jesuit church:** "looks weird, different front and back" (a pink stone front on a white house:
-  the spec asked for a college wing). `iglesia_compania` is published but unused. Ordered `civic-3` (150 credits,
-  total 6,250, about $3.75): `iglesia_jesuitas` as one stone building, plus `palacio_inquisicion`, `cabildo`,
+  the spec asked for a college wing). `iglesia_compania` is published but unused. Ordered `civic-3`: `iglesia_jesuitas` as one stone building, plus `palacio_inquisicion`, `cabildo`,
   `mercado`. The map's world file names all four already.
 - **Rule learned:** one building is one material all round unless the mix is the point; a wing in another finish
   reads as two buildings glued together.
@@ -529,7 +529,7 @@ saw-tooth joints, holes at the bridge heads, wall teeth standing in water (B4); 
   the bay (further north a pier reaches Getsemani's wall); four piers three sections long; a street from the Plaza
   de la Aduana through the Puerta de la Aduana onto the stones; royal warehouses beside the plaza; cargo across
   the apron; what is built outside (the battery) stands on strand.
-- **Ordered `harbour-2` (150 credits; total 6,400, about $3.84):** `torreon`, `muelle_grande` (a wharf twice a
+- **Ordered `harbour-2`:** `torreon`, `muelle_grande` (a wharf twice a
   pier's width), `tinglado` (quay shed), `aduana_real` (7x4). Reference: the approved wall sheet, for the stone.
 - Not reviewed: the new wall and wharf (director only).
 - **Rule learned:** look at a joint at full zoom before calling pieces "joined"; a straight piece needs its own
@@ -705,7 +705,7 @@ sides still reading as a road, no visible quay edge, one prop five times.
 - Reviews 25-28: close up and on stretches across the screen the wall now sits with the bastions. Still failing:
   stretches seen nearly edge-on read as grain at mid zoom; bends show as plain bands; merlons a shade too pale.
 - **Rule applied:** the same items failed twice: tuning stopped, Daniel to judge A against C.
-- **C commissioned:** `walls-across-1` (150 credits; total 6,550, about $3.93): wall sections running straight
+- **C commissioned:** `walls-across-1`: wall sections running straight
   across the screen, with the approved wall sheet as reference; a sheet may now set its own `view` line in
   `art.py`. Recorded, waiting for Daniel's sync.
 
@@ -729,8 +729,7 @@ sides still reading as a road, no visible quay edge, one prop five times.
 ### 2026-12-02 (late) — the Plaza Mayor made the town's heart (QA reviews 32-34: SHOW; sheets await Daniel)
 - Daniel: the cathedral and government house looked "miniscule, unimportant"; the square was a big empty field.
 - **Art:** `plaza-1` (cathedral, governor's palace with portales and Burgundy flags, two arcaded house rows) and
-  `plaza-2` (cabildo with double arcade and bell turret, great fountain, justice column, arcade stall): 300 credits,
-  total 6,850 (about $4.11). Footprints set to the art as drawn: cathedral, house rows and cabildo face +c, palace +r.
+  `plaza-2` (cabildo with double arcade and bell turret, great fountain, justice column, arcade stall). Footprints set to the art as drawn: cathedral, house rows and cabildo face +c, palace +r.
   plaza-2 came back on a muted magenta (hue 325): the key now accepts up to 332.
 - **Composed square** (`lots_plan.plaza_set` in the world file, step 0 of `plan_lots.place`): exact placements in
   plan coordinates, ground claimed as building ground, optional turn, `pad` keeps a walk-clear ring (fountain,
@@ -749,8 +748,7 @@ sides still reading as a road, no visible quay edge, one prop five times.
 ### 2026-12-02 (late) — Doña Dhyna Luna joins the town (QA reviews 35-37: SHOW; sheet awaits Daniel)
 - Daniel: his grandmother Dhyna Luna, who had a finca called Medialuna: a very happy, joyful grandmother,
   dark-haired, glasses, a teacher. In 1600 she is a *maestra de amiga* (women who taught girls letters, prayers
-  and sewing at home); round spectacles are of the period. Sheet `characters-luna-1` (150 credits; total 7,000,
-  about $4.20): her front and back, two pupils (Isabelita, Juanita). Hair grey darkened after review.
+  and sewing at home); round spectacles are of the period. Sheet `characters-luna-1`: her front and back, two pupils (Isabelita, Juanita). Hair grey darkened after review.
 - `notables` in the world file: named people of the view with a day of stops (dwell, in town or not), followers,
   and their own lines. She lives at the farm east of the Media Luna causeway (Finca Medialuna), teaches by the
   Plaza de la Trinidad, sometimes takes the girls to the Plaza Mayor. Her lines jump the speech queue; she speaks
@@ -770,7 +768,7 @@ sides still reading as a road, no visible quay edge, one prop five times.
   Puente) and a character from a painting he showed (signed E. Grau Araújo), named by him María Mulata: an original
   figure in its spirit (white dress, coral necklace, clay jug, flowers and watermelon), not a copy of it.
 - Sheets `characters-maria-1` (María front and back, stonemason front and back) and `mercaderes-1` (Boca del
-  Puente half built in scaffolding, cut stone, tripod hoist, her stall): 300 credits, total 7,300 (about $4.38).
+  Puente half built in scaffolding, cut stone, tripod hoist, her stall).
 - Built: the square renamed; the merchants' arcade on its west edge (where the Portal de los Dulces is); her stall;
   stone and hoist kept five tiles off the wall; `wall.gate_art` gives a named gate its own art (same size only).
   María: Getsemaní to her stall, the Plaza Mayor fountain, back; vendor calls ("¡Patilla, patilla fresca!").
@@ -781,3 +779,69 @@ sides still reading as a road, no visible quay edge, one prop five times.
 - **Not passed (3 rounds):** walkers on the last paved tiles beside the wall can still read as standing between
   the merlons (the drawn wall is wider on screen than its tiles). Same family as the old 'people behind towers'
   item. Rule applied, tuning stopped: next approach is to test walkers against a pixel mask of the wall as drawn.
+
+### 2026-12-03 — Act I "Ashes": the city after Drake (proposal and code prototype; not in the view)
+- Daniel: the game starts after Drake's raid (1586): the city in ruins, walls in disrepair, everyone broke; show
+  buildings at stages of neglected, burnt and destroyed, made from the standing art. Brief: `docs/ART_ACT1_ASHES.md`.
+- History point raised: there was no stone wall in 1586 (our own `period_note`), so the proposal shows the wall
+  rising over the century instead of crumbling. Daniel to decide.
+- `tools/art/ashes.py`: stages derived in code from published sprites, no credits. Contact sheet
+  `docs/shots/ashes_stages_v1.png`. Works: descuidada, solar, en obra, the wall's four stages. Half: chamuscada.
+  Fails: en ruinas (burnt shell) except on `casa_alta`. Two rounds; tuning stopped by the rule.
+- **Rule learned:** colour cannot find a roof: ochre and cream walls fall inside the terracotta and thatch ranges.
+  Any effect aimed at the roof needs a roof mask per sprite.
+- Not seen by the QA reviewer: nothing is in the view yet, and the checklist judges the view.
+
+### 2026-12-03 — Daniel's decisions on Act I; `ruinas-1` ordered
+- Turn 1 by thirds: one razed, one damaged, one standing. The 1586 ruins are the field works (cask trench at La
+  Caleta, El Boquerón, a burnt galley), not a town wall; the stone wall rises over the century.
+- Rebuilding is gameplay ("C"): `docs/REBUILDING_SYSTEM.md` (simulation line). The view infers stages from money until
+  the system writes `condition` to the log.
+- `ruinas-1` (four burnt shells matching casa_alta, casa_baja, bohio, bodega footprints): spend approved.
+  The sheet carries its own `view` line: the shared one says "showing its roof", which would put roofs on shells.
+
+### 2026-12-03 — `ruinas-1` back: four shells, clean (awaits Daniel)
+- Task `ac7fe964`, recorded; downloaded from this machine directly (the file host answered here). `pack`: four
+  PASS, flat backdrop. The warehouse shell came out arched and ochre (closer to `taberna` than the timber `bodega`):
+  same footprint, usable for both. Not approved, not published.
+- Construction economy reviewed for the rebuilding system: `docs/CONSTRUCTION_ECONOMY_REVIEW.md`.
+
+### 2026-12-03 — `ruinas-1` approved; `ruinas-2` and `ruinas-3` ordered
+- Daniel approved `ruinas-1`. It covers 37 of 86 building sprites (`ashes.RUIN_OF`); coverage and the buildings that
+  did not exist in 1586 are in `docs/ART_ACT1_ASHES.md` §3a.
+- Ordered together (layout proven): `ruinas-2` (cask trench, El Boquerón battered, burnt galley, rubble heap) and
+  `ruinas-3` (timber warehouse, mill, church, arcaded civic shells).
+- Builders: Daniel chose the contractor model after the historical check (`CONSTRUCTION_ECONOMY_REVIEW.md` §5a).
+
+### 2026-12-03 — `ruinas-2` and `ruinas-3` back (both clean; await Daniel)
+- `pack`: 8 of 8 PASS. ruinas-2: cask trench, El Boquerón battered, burnt galley (on its own sand patch), rubble.
+  ruinas-3: timber frame, mill, church shell, arcaded civic shell.
+- Out of place: the mill came with a **water wheel**; Cartagena had no streams for one (its mills were worked by
+  animals or by hand). Daniel to judge; the shell can serve without the wheel only by a redraw.
+
+### 2026-12-03 — `ruinas-2` and `ruinas-3` approved; `ruinas-4` ordered
+- Daniel approved both. `ashes.RUIN_OF` now maps timber buildings, churches and convents, and the arcaded civic
+  buildings to their ruins.
+- `ruinas-4`: a mule mill (`ruina_tahona`) to replace the water-wheel mill, a burnt trapiche,
+  scaffolding (`andamio`) for the "en obra" stage of any house, a materials pile (`materiales_obra`) for works sites.
+
+### 2026-12-04 — `ruinas-4` back (clean; awaits Daniel); handoff
+- Task `f40b1143`, `pack` 4 of 4 PASS: mule mill with its beam (no water wheel), burnt trapiche with three rollers and
+  a cracked copper pan, scaffolding, materials pile (coral stone, lime casks, tiles, timber).
+- The build and review agents for the construction slices stalled without output. Where everything stands and what
+  comes next: `docs/HANDOFF_2026-12-04_ashes_and_construction.md`.
+
+### 2026-12-04 — the 1586 map layer (branch `world-1586`; not in the view)
+- Daniel took every recommendation of `docs/MAP_1586.md` (D1-D15). Built as **data, a reader and a preview**:
+  `studio/maps/cartagena_real.ashes.json` (named by the world file's `ashes`), `ashes_layer.py` (`show`, `ground`),
+  `tests/test_ashes_layer.py`, `tools/maps/preview_ashes.py` → `docs/shots/map_1586_turn1.png`, `map_1600.png`
+  (and `*_core.png`). `ashes.NOT_BEFORE` now reads the layer's dates. No spend; nothing published.
+- Turn 1: 460 of 1678 houses, thirds 153/153/154 with half the stone core razed, no wall, empty harbour, the La
+  Caleta neck with its trench, El Boquerón and two burnt galleys (markers until `ruinas-2` is published here),
+  Getsemaní holding the friary and the slaughterhouse. D14: `period_note` corrected, anchorage moved off Manga.
+- Not seen by the QA reviewer: `qc.md` judges the live view, and the layer is not in it. The previews are for
+  Daniel's eye; a review comes with the wiring.
+- `real_map` now builds only the git-ignored grid when it is missing (`build_map.write_grid`). Before, loading the
+  map also redrew `cartagena_real.sketch.png` and `.view.png`; those committed pictures already differ from a fresh
+  build of the plan, so redrawing them is a deliberate map pass, not a side effect.
+- **Rule learned:** a tool that reads a map never rewrites the map's committed pictures; pictures are redrawn on purpose.

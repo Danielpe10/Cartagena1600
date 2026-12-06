@@ -82,11 +82,11 @@ class WorldEvent:
 # Each entry is (probability_weight, WorldEvent).
 # Weights do NOT need to sum to 1.0 — random.choices normalises them.
 # The final "null" entry is the no-event outcome; its weight is calibrated
-# so that roughly 46 % of turns pass without a notable event.
+# so that roughly 58 % of turns pass without a drawn event (the calendar's events are apart).
 #
 # Historical sources used for flavour and modifiers:
 #   - Cartagena plague records (1697–1702 yellow fever epidemic)
-#   - Spanish fleet schedules (flotas de Tierra Firme, annual cycle)
+#   - Spanish fleet schedules (flotas de Tierra Firme: about two years in three, see the calendar below)
 #   - Inquisition tribunal records (fines, confiscations)
 #   - Dutch smuggling routes through Curaçao (dye, manufactured goods)
 
@@ -142,16 +142,6 @@ EVENT_TABLE: List[Tuple[float, WorldEvent]] = [
         labour_mult=0.5,
         duration=3,
     )),
-    (0.04, WorldEvent(
-        name="Holy Week",
-        description=(
-            "Semana Santa processions halt commerce — "
-            "no trading for three days."
-        ),
-        demand_mult=0.3,
-        labour_mult=0.4,
-        duration=1,
-    )),
     (0.03, WorldEvent(
         name="Earthquake",
         description=(
@@ -165,15 +155,6 @@ EVENT_TABLE: List[Tuple[float, WorldEvent]] = [
     )),
 
     # ── Shocks that hit demand ────────────────────────────────────────────
-    (0.06, WorldEvent(
-        name="Spanish Treasure Fleet",
-        description=(
-            "The flota arrives from Sevilla — "
-            "demand for fine cloth surges across the city."
-        ),
-        demand_mult=1.8,
-        duration=2,
-    )),
     (0.03, WorldEvent(
         name="New Settlers Arrive",
         description=(
@@ -226,9 +207,11 @@ EVENT_TABLE: List[Tuple[float, WorldEvent]] = [
 
     # ── Null event — no drama this turn ───────────────────────────────────
     # Weights across all entries sum to 0.96; random.choices normalises them
-    # automatically.  Effective null probability ≈ 0.46 / 0.96 ≈ 48 %.
+    # automatically.  Effective null probability ≈ 0.56 / 0.96 ≈ 58 %.
     # To increase drama: lower this weight.  To calm the sea: raise it.
-    (0.46, WorldEvent(
+    # Holy Week (0.04) and the fleet (0.06) left this table on 2026-12-04 for the
+    # calendar below; their weight came here, so every other event keeps its odds.
+    (0.56, WorldEvent(
         name="",
         description="",
         duration=0,
@@ -238,6 +221,81 @@ EVENT_TABLE: List[Tuple[float, WorldEvent]] = [
 # Pre-split for random.choices (avoids re-splitting every call)
 _EV_WEIGHTS: List[float]      = [w for w, _ in EVENT_TABLE]
 _EV_EVENTS:  List[WorldEvent] = [e for _, e in EVENT_TABLE]
+
+
+# ---------------------------------------------------------------------------
+# THE CALENDAR: events that come by the year, not by the dice
+# ---------------------------------------------------------------------------
+# Before 2026-12-04 these two were drawn from the table above every turn: Holy Week came
+# about once in six years and the "annual" fleet once in four. A merchant planned his year
+# around both. Seasons and odds are in config.py (CALENDAR_*).
+
+HOLY_WEEK = WorldEvent(
+    name="Holy Week",
+    description=(
+        "Semana Santa processions halt commerce — "
+        "little is bought or made this week."
+    ),
+    demand_mult=0.3,
+    labour_mult=0.4,
+    duration=1,
+)
+
+TREASURE_FLEET = WorldEvent(
+    name="Spanish Treasure Fleet",
+    description=(
+        "The flota arrives from Sevilla — "
+        "demand for fine cloth surges across the city."
+    ),
+    demand_mult=1.8,
+    duration=2,
+)
+
+
+# The turns, counted from the turn an event begins, on which its mark on a house's books is
+# expected: (first, last). Holy Week: the week itself and the one after (less was made, so less
+# is to hand). The fleet: the turn after it leaves, when sales fall back. A house that has
+# already lived through the event is not woken by a fall on those turns (HouseMemory.note_calendar).
+CALENDAR_SHADOW = {
+    HOLY_WEEK.name:      (0, HOLY_WEEK.duration),
+    TREASURE_FLEET.name: (TREASURE_FLEET.duration, TREASURE_FLEET.duration),
+}
+
+
+def season_of(turn: int) -> int:
+    """The season of the year a turn falls in, 1..TURNS_PER_YEAR. Turn 1 is season 1."""
+    import config as _cfg
+    return (max(1, int(turn)) - 1) % max(1, _cfg.TURNS_PER_YEAR) + 1
+
+
+def _season(configured: int) -> int:
+    """A configured season held inside the year, so a shorter year still has every event."""
+    import config as _cfg
+    return min(max(1, int(configured)), max(1, _cfg.TURNS_PER_YEAR))
+
+
+def calendar_events(turn: int, rng: random.Random) -> List[WorldEvent]:
+    """The calendar's events that begin this turn. Holy Week comes every year; the fleet
+    comes in its season in CALENDAR_FLEET_ODDS of the years (one draw a year, in that season)."""
+    import config as _cfg
+    season, out = season_of(turn), []
+    if season == _season(_cfg.CALENDAR_HOLY_WEEK_SEASON):
+        out.append(copy.deepcopy(HOLY_WEEK))
+    if season == _season(_cfg.CALENDAR_FLEET_SEASON) and rng.random() < _cfg.CALENDAR_FLEET_ODDS:
+        out.append(copy.deepcopy(TREASURE_FLEET))
+    return out
+
+
+def calendar_outlook(turn: int) -> List[str]:
+    """What anyone in the city knows of the year ahead, for a briefing written after `turn`."""
+    import config as _cfg
+    year = max(1, _cfg.TURNS_PER_YEAR)
+    def when(configured):
+        n = (_season(configured) - season_of(turn)) % year              # 0 = it was this turn
+        return "was this turn" if n == 0 else "next turn" if n == 1 else "in {} turns".format(n)
+    return ["Calendar:         season {} of {}. Holy Week {} (trade nearly stops); the fleet, "
+            "two years in three, {} (more buyers).".format(
+                season_of(turn), year, when(_cfg.CALENDAR_HOLY_WEEK_SEASON), when(_cfg.CALENDAR_FLEET_SEASON))]
 
 
 # ---------------------------------------------------------------------------

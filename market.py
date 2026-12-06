@@ -55,7 +55,9 @@ class BuyOrder:
     Player orders (is_persistent=True) survive across turns — they are
     re-registered each turn by PlayerCasa.tick() with _filled reset to 0.
 
-    Matching:  Stage 1.5 sorts bids by max_price DESC (highest buyer wins);
+    Matching:  Stage 1.5 sorts bids by max_price DESC (highest buyer wins); equal bids
+               take turns at being first (rotate_ties), and for building materials
+               share an offer too small for all of them pro rata (tie_share);
                trade executes at the seller's ask_price (not the bid ceiling).
     Visibility: buy_orders is public — players can inspect the full order book
                 to see what agents and other players are bidding.
@@ -101,6 +103,35 @@ _effective_alcabala_ordinaria: float = config.ALCABALA_ORDINARIA
 # config.PRODUCT_ALCABALA static defaults.  Populated each turn by engine
 # via set_alcabala_rates(directives.alcabala_rates).
 _player_alcabala_rates: dict = {}
+
+
+def rotate_ties(bids: list, turn: int) -> list:
+    """Bids sorted highest max_price first. Equal bids used to go by posting order,
+    which is roster order, so the house posted last (a player's building) lost every
+    tie. Now the posting order within each group of equal bids starts at a place that
+    rotates with the turn: deterministic (the turn alone decides), and each bidder of a
+    group of m is first in one turn of every m, wherever other bids stand in the book.
+    (The first version rotated over the positions of all the good's bids, so it was fair
+    only when the tied group was the whole list or contiguous: QA 2026-12-04, finding 6.)"""
+    if len(bids) < 2:
+        return list(bids)
+    groups: dict = {}
+    for b in bids:                                   # posting order kept inside each group
+        groups.setdefault(b.max_price, []).append(b)
+    out: list = []
+    for price in sorted(groups, reverse=True):
+        g = groups[price]
+        k = int(turn or 0) % len(g)
+        out.extend(g[k:] + g[:k])
+    return out
+
+
+def tie_share(wanted: float, offer: float, tied_total: float) -> float:
+    """What one of several equal bids gets of an offer: all it wants when the offer
+    covers every equal bid, else its share of the offer in proportion to what it wants."""
+    if tied_total <= offer or tied_total <= 0:
+        return wanted
+    return offer * wanted / tied_total
 
 
 def set_alcabala_rate(rate: float) -> None:
@@ -649,6 +680,11 @@ class Market:
         job is to export surplus production, not drain the town's backstop
         endowment that local mills and weavers depend on.  Merchants access
         the open market exclusively through Stage 2.5 (post-consumer surplus).
+
+        Of the royal depot's goods (config.TOWN_DEPOT_GOODS) only the
+        countryside's units are sold here (Town.for_sale), paid to CAMPO: the
+        units the treasury paid a house for (engine step 0b) are the Governor's,
+        kept for his housing, and never sold to houses.
         """
         from agents.merchant import Merchant as _MerchStage1
         if isinstance(agent, _MerchStage1):
@@ -660,7 +696,7 @@ class Market:
             if want <= 0:
                 continue
 
-            available = town.endowment.get(resource, 0.0)
+            available = town.for_sale(resource) if hasattr(town, "for_sale") else town.endowment.get(resource, 0.0)
             qty       = min(want, available)
             if qty <= 0:
                 continue
@@ -684,7 +720,9 @@ class Market:
                 tax   = cost * tax_rate
 
             agent.gold                  -= (cost + tax)  # type: ignore
-            ledger.outside(ledger.CAMPO, -cost, "reserve stock bought by houses")
+            # The countryside sold what it put in the reserve; what the treasury paid
+            # for is the Crown's sale (Town.sell_reserve: to the treasury at step 10b).
+            ledger.outside(ledger.CAMPO, -town.sell_reserve(resource, qty, price), "reserve stock bought by houses")
             agent.inventory[resource]    = (             # type: ignore
                 agent.inventory.get(resource, 0.0) + qty # type: ignore
             )
@@ -764,17 +802,14 @@ class Market:
             # Filter to this resource, positive remaining, not from a Merchant
             # (merchants source from Stage 2.5 surplus only).
             from agents.merchant import Merchant as _MerchStage15
-            active_bids = sorted(
-                [
+            active_bids = rotate_ties([
                     bid for bid in self.buy_orders
                     if bid.good == resource
                     and bid.remaining > 0
                     and bid.buyer_id not in {
                         a.id for a in agents if isinstance(a, _MerchStage15)
                     }
-                ],
-                key=lambda b: -b.max_price,   # highest bid first
-            )
+                ], getattr(self, "turn", 0))   # highest bid first; equal bids take turns
             if not active_bids:
                 continue
 
@@ -790,6 +825,7 @@ class Market:
                 remaining_offer = offer.quantity
                 price    = self._clamp_price(resource, offer.ask_price)
                 tax_rate = _alcabala_rate(seller, resource)
+                tie_price, tie_offer, tie_total = None, 0.0, 0.0
 
                 for bid in list(active_bids):
                     if remaining_offer <= 0:
@@ -806,7 +842,18 @@ class Market:
                         active_bids.remove(bid)
                         continue
 
+                    # Building materials (config.MARKET_TIE_SHARE_GOODS): equal bids share an
+                    # offer too small for all of them in proportion to what each asks
+                    # (tie_share). A work takes them unit by unit; a production input is
+                    # worked in whole batches, so there the rotating first bidder fills whole.
+                    if bid.max_price != tie_price and resource in config.MARKET_TIE_SHARE_GOODS:
+                        tie_price, tie_offer = bid.max_price, remaining_offer
+                        tie_total = sum(b.remaining for b in active_bids if b.max_price == tie_price)
                     fill_qty = min(bid.remaining, remaining_offer)
+                    if resource in config.MARKET_TIE_SHARE_GOODS:
+                        fill_qty = min(fill_qty, tie_share(bid.remaining, tie_offer, tie_total))
+                    if fill_qty <= 0:
+                        continue
                     cost     = fill_qty * price
                     tax      = cost * tax_rate
                     total    = cost + tax
@@ -1018,7 +1065,7 @@ class Market:
             # reserves are notionally purchased by the population too.
             if remaining > 0 and resource in TOWN_SUPPLIES:
                 avail   = town.endowment.get(resource, 0.0)
-                draw    = min(remaining, avail)
+                draw    = min(remaining, town.for_sale(resource) if hasattr(town, "for_sale") else avail)
                 # Apply remaining budget cap to endowment draw too
                 if total_budget > 0 and draw > 0:
                     price_e = self._clamp_price(resource, self.last_price.get(resource, BASE_PRICES.get(resource, 0.0)))
@@ -1027,6 +1074,7 @@ class Market:
                         draw = min(draw, affordable_e)
                 if draw > 0:
                     price_e = self._clamp_price(resource, self.last_price.get(resource, BASE_PRICES.get(resource, 0.0)))
+                    campo_e = town.sell_reserve(resource, draw, price_e)   # the treasury's units: the Crown's sale
                     town.endowment[resource] = avail - draw
                     # No tax on subsistence endowment draw (informal economy)
                     volume_sum  += draw
@@ -1035,7 +1083,7 @@ class Market:
                         self.last_price[resource] = price_x_vol / volume_sum
                     remaining   -= draw
                     total_spent += draw * price_e   # count against budget
-                    ledger.outside(ledger.CAMPO, -draw * price_e, "reserve stock bought by households")
+                    ledger.outside(ledger.CAMPO, -campo_e, "reserve stock bought by households")
                     records.append(TradeRecord(
                         turn     = turn,
                         resource = resource,

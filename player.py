@@ -36,6 +36,7 @@ from resources import BASE_PRICES, RESOURCES
 
 if TYPE_CHECKING:
     from market import Market, BuyOrder
+    from engine import SimEngine
 
 
 # ---------------------------------------------------------------------------
@@ -113,6 +114,26 @@ BUILDING_CATALOGUE: Dict[str, dict] = {
     "finisher:meat":   {"label": "Embutidería",      "deed_price": 240, "budget": 160, "archetype": "Cautious Merchant"},
 }
 
+# The building kind a catalogue stage is built as (obras.py: its work's bill).
+STAGE_KIND: Dict[str, str] = {"farm": "farm", "primary": "farm", "processor": "mill", "finisher": "workshop"}
+
+
+def new_building_work_cost(stage: str, material: Optional[str] = None) -> float:
+    """What a player pays for a new building on top of its operating budget: the cost of
+    its work (obras.py; materials at base prices plus labour). The one figure the engine
+    charges (SimEngine.add_player_building), the page shows (play_server) and the player's
+    worth counts (PlayerBuilding.cost_paid)."""
+    import obras
+    kind = STAGE_KIND[stage]
+    return round(obras.cost(obras.plan(kind, material or config.BUILD_NEW_MATERIAL, "new")), 2)
+
+
+def building_prices() -> Dict[str, dict]:
+    """{catalogue key: {"label", "work"}}: what the Construir page shows for each building,
+    the work's cost the engine charges (new_building_work_cost)."""
+    return {k: {"label": v["label"], "work": new_building_work_cost(k.split(":", 1)[0])}
+            for k, v in BUILDING_CATALOGUE.items()}
+
 
 @dataclass
 class PlayerBuilding:
@@ -124,18 +145,30 @@ class PlayerBuilding:
     engine computes net gold change on the agent and routes it to the player.
 
     Operating model:
-      - Player pays `deed_price` to acquire the building.
-      - Player allocates `operating_budget` as the building's working capital.
-      - Building earns revenue → net profit/loss synced to player.gold each turn.
-      - Player can top-up the budget via `fund(amount)`.
+      - Player pays the cost of the building's work (new_building_work_cost) to its
+        house, kept as `cost_paid`; `deed_price` is the catalogue's old figure.
+      - Player allocates `operating_budget` as the building's working capital: its
+        house keeps it as a float (`working_balance`; Daniel, 2026-12-04, E33).
+      - Each turn only the house's cash above the float goes to the player; a loss
+        draws the float down and later profits refill it before anything is paid out.
+        The building fails only if its losses run through the float and the player
+        does not top it up (`PlayerCasa.fund_building`, which raises the float).
     """
     agent:            object   # Casa / Agent ref
     chain_key:        str      # e.g. "grain"
     stage:            str      # "farm" | "processor" | "finisher"
     label:            str      # human-readable name
     deed_price:       float
+    cost_paid:        float = 0.0          # what the player paid for the building (its work's cost)
+    working_balance:  float = 0.0          # the float its house keeps: the operating budget + top-ups
     _gold_start_turn: float = field(default=0.0, repr=False)
     _last_income:     float = field(default=0.0, repr=False)  # income from last completed turn
+    _last_paid_out:   float = field(default=0.0, repr=False)  # what went to the player last turn
+
+    def book_value(self) -> float:
+        """What the building counts for in the player's worth: what the player paid for it
+        (a building recorded before cost_paid existed counts its deed price)."""
+        return float(self.cost_paid or self.deed_price)
 
     def net_this_turn(self) -> float:
         """Gold delta for the agent this turn (positive = profit)."""
@@ -177,6 +210,8 @@ class PlayerBuilding:
             "chain":            self.chain_key,
             "stage":            self.stage,
             "deed_price":       self.deed_price,
+            "cost_paid":        self.cost_paid,
+            "book_value":       self.book_value(),
             "agent_gold":       round(getattr(agent, "gold", 0.0), 2),
             "inventory":        {k: round(v, 2)
                                  for k, v in getattr(agent, "inventory", {}).items()
@@ -184,6 +219,8 @@ class PlayerBuilding:
             "workers":          getattr(agent, "workers", 0),
             "worker_cap":       raw_cap,
             "gold_this_turn":   round(self._last_income, 2),
+            "working_balance":  round(self.working_balance, 2),
+            "paid_out":         round(self._last_paid_out, 2),
             "land":             land,
             "optimal_workers":  optimal_wkrs,
             "production":       prod_this_turn,
@@ -632,26 +669,41 @@ class PlayerCasa:
         Transfer gold from player to a building's operating budget.
         Returns amount actually transferred (capped by player.gold).
         """
-        transfer = min(amount, self.gold)
+        transfer = max(0.0, min(amount, self.gold))
         self.gold -= transfer
         agent = pb.agent
         if hasattr(agent, "gold"):
             agent.gold += transfer
+        pb.working_balance = float(getattr(pb, "working_balance", 0.0) or 0.0) + transfer
         return transfer
 
     def building_income(self, pb: "PlayerBuilding") -> float:
         """
         Collect net income from a building this turn (called by engine after turn).
-        Positive = profit credited to player; negative = player absorbs loss.
 
-        The building retains its working capital so it can buy inputs next turn.
-        Only the net profit/loss is transferred to the player.
+        The building's house already holds the turn's result in its gold. It keeps
+        a working balance, the float (pb.working_balance: the operating budget and
+        any top-up); only its cash above the float moves to the player (house →
+        player, inside the city). A loss draws the float down; later profits refill
+        it before anything is paid out (Daniel, 2026-12-04, E33). While the
+        building's own work is open nothing is paid out: the house is paying for it.
+        Before: (money bug 2, until 2e05d60) the net was added to the player while
+        the house kept it too; then (until E33) every profit went out and every loss
+        stayed, so the house's cash could only fall and half the buildings failed
+        while showing a profit (QA 2026-12-04, finding 1).
+        Returns the net (positive = profit), also kept for the UI.
         """
         net = pb.net_this_turn()
-        self.gold += net
+        house = pb.agent
+        paid = 0.0
+        if not (getattr(house, "open_works", None) or []):
+            keep = float(getattr(pb, "working_balance", 0.0) or 0.0)
+            paid = max(0.0, float(house.gold) - keep)
+            if paid > 0:
+                house.gold -= paid
+                self.gold += paid
         pb._last_income = net   # persist for UI display
-        # NOTE: we do NOT zero agent.gold — the building needs its working
-        # capital intact to purchase raw materials in future turns.
+        pb._last_paid_out = paid
         return net
 
     def add_player_building(
@@ -763,7 +815,7 @@ class PlayerCasa:
             ],
             "ships":    self.ships,
             "pnl_log":  self.pnl_log[-20:],
-            "net_worth": round(self.gold + sum(b.deed_price for b in self.buildings), 2),
+            "net_worth": round(self.gold + sum(b.book_value() for b in self.buildings), 2),
             "contracts": list(self.contracts),
             "routes":    list(self.routes),
         }

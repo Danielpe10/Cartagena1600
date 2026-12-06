@@ -382,6 +382,36 @@
         "made_locally_from": 1600,
         "crown_buys": false
       },
+      "piedra": {
+        "label_es": "Piedra coralina",
+        "spoken_es": "piedra",
+        "base_price": 2.0,
+        "chain": "stone",
+        "stage": "raw",
+        "era_from": 1600,
+        "made_locally_from": 1600,
+        "crown_buys": false
+      },
+      "cal": {
+        "label_es": "Cal",
+        "spoken_es": "cal",
+        "base_price": 8.0,
+        "chain": "stone",
+        "stage": "intermediate",
+        "era_from": 1600,
+        "made_locally_from": 1600,
+        "crown_buys": false
+      },
+      "teja": {
+        "label_es": "Teja",
+        "spoken_es": "teja",
+        "base_price": 5.0,
+        "chain": "tile",
+        "stage": "intermediate",
+        "era_from": 1600,
+        "made_locally_from": 1600,
+        "crown_buys": false
+      },
       "fine_linen": {
         "label_es": "Lino fino",
         "spoken_es": "lino fino",
@@ -507,6 +537,20 @@
         "intermediate": "fired_brick",
         "finished": "fired_brick",
         "era_from": 1600
+      },
+      "stone": {
+        "label_es": "Cantería",
+        "raw": "piedra",
+        "intermediate": "cal",
+        "finished": "cal",
+        "era_from": 1600
+      },
+      "tile": {
+        "label_es": "Tejar",
+        "raw": "clay",
+        "intermediate": "teja",
+        "finished": "teja",
+        "era_from": 1600
       }
     }
   },
@@ -604,6 +648,20 @@
         "era_from": 1600,
         "wages_go_to": "poor"
       },
+      "farm:stone": {
+        "building_type": "farm",
+        "chain": "stone",
+        "makes": "piedra",
+        "era_from": 1600,
+        "wages_go_to": "poor"
+      },
+      "farm:tile": {
+        "building_type": "farm",
+        "chain": "tile",
+        "makes": "clay",
+        "era_from": 1600,
+        "wages_go_to": "poor"
+      },
       "mill:textiles": {
         "building_type": "mill",
         "chain": "textiles",
@@ -695,6 +753,20 @@
         "era_from": 1600,
         "wages_go_to": "middle"
       },
+      "mill:stone": {
+        "building_type": "mill",
+        "chain": "stone",
+        "makes": "cal",
+        "era_from": 1600,
+        "wages_go_to": "middle"
+      },
+      "mill:tile": {
+        "building_type": "mill",
+        "chain": "tile",
+        "makes": "teja",
+        "era_from": 1600,
+        "wages_go_to": "middle"
+      },
       "workshop:textiles": {
         "building_type": "workshop",
         "chain": "textiles",
@@ -783,6 +855,20 @@
         "building_type": "workshop",
         "chain": "masonry",
         "makes": "fired_brick",
+        "era_from": 1600,
+        "wages_go_to": "middle"
+      },
+      "workshop:stone": {
+        "building_type": "workshop",
+        "chain": "stone",
+        "makes": "cal",
+        "era_from": 1600,
+        "wages_go_to": "middle"
+      },
+      "workshop:tile": {
+        "building_type": "workshop",
+        "chain": "tile",
+        "makes": "teja",
         "era_from": 1600,
         "wages_go_to": "middle"
       },
@@ -975,13 +1061,13 @@
       "HIRE": {
         "args": "<n> [farm|mill|workshop]",
         "standing": "has a building (of that kind, if one is named)",
-        "limit": "AGENT_ACTION_MAX_HEADCOUNT_STEP per order; building capacity; the input on hand must feed the hands already there",
+        "limit": "AGENT_ACTION_MAX_HEADCOUNT_STEP per order; building capacity; the input on hand must feed the hands already there; a hire that would leave fewer hands than one batch takes brings a whole crew",
         "es": "contrata brazos"
       },
       "FIRE": {
         "args": "<n> [farm|mill|workshop]",
         "standing": "has a building (of that kind, if one is named)",
-        "limit": "AGENT_ACTION_MAX_HEADCOUNT_STEP per order",
+        "limit": "AGENT_ACTION_MAX_HEADCOUNT_STEP per order; a cut that would leave fewer hands than one batch takes lets them all go",
         "es": "despide brazos"
       },
       "STOCK": {
@@ -1032,7 +1118,7 @@
         "who": "governor",
         "args": "<garrison|guards|patrols|sanitation|housing|escolta> <PoE per turn | auto>",
         "standing": "the Governor",
-        "limit": "up to GOV_ORDER_SPEND_MAX_MULT × the line's full-effect level; paid pro rata if the treasury is short",
+        "limit": "up to GOV_ORDER_SPEND_MAX_MULT × the line's full-effect level, or the rule's own cap where a full chest has raised it; housing only what the building fund has room for; paid pro rata if the treasury is short",
         "es": "manda el gasto de una partida"
       },
       "DENY": {
@@ -1210,6 +1296,24 @@
         "standing": "the Governor; the Cabildo carried that motion",
         "limit": "",
         "es": "veta un acuerdo del Cabildo"
+      },
+      "REBUILD": {
+        "args": "<building> <thatch|timber|stone>",
+        "standing": "owns that building; it is not already sound in that material",
+        "limit": "one work per building; the first turn's materials and labour affordable; materials bought on the market, labour paid each turn",
+        "es": "reconstruye un edificio"
+      },
+      "REPAIR": {
+        "args": "<building>",
+        "standing": "owns that building and it is damaged",
+        "limit": "one work per building; the first turn affordable; REPAIR_SHARE of the cost, REPAIR_TURNS turns",
+        "es": "repara un edificio dañado"
+      },
+      "BID": {
+        "args": "<obra> <price>",
+        "standing": "a live house holding the MURALLA_BID_LICENCE licence; no stretch of the wall already in its charge",
+        "limit": "a stretch is cried; at most its ceiling, at least MURALLA_BID_FLOOR_SHARE of it; cash MURALLA_BID_MIN_CASH and MURALLA_BID_CASH_SHARE of the bid; a second bid only lower; the lowest bid wins when the auction closes",
+        "es": "puja en el remate de una obra pública"
       }
     }
   },
@@ -1347,7 +1451,9 @@
       "petitions.sweep",
       "messages.sweep",
       "intel.reveal",
+      "town.depot_cap",
       "market.get_price",
+      "town.depot_receive",
       "governor.health_check",
       "governor.receive_situado",
       "town.crown_pay",
@@ -1373,6 +1479,7 @@
       "engine._assign_charter_cargo",
       "town.update_happiness",
       "governor.fund_treasury",
+      "town.pay_crown_sales",
       "town.allocate_strata_income",
       "ledger.take_pending",
       "engine._gold_recirculation_step",
@@ -1450,6 +1557,10 @@
           "agents"
         ]
       },
+      "depot": {
+        "set_in": "engine.run_turn",
+        "from": []
+      },
       "world": {
         "set_in": "engine.run_turn",
         "from": [
@@ -1465,6 +1576,18 @@
       "exports_by_good": {
         "set_in": "engine.run_turn",
         "from": []
+      },
+      "city": {
+        "set_in": "engine.run_turn",
+        "from": [
+          "agents"
+        ]
+      },
+      "works": {
+        "set_in": "engine.run_turn",
+        "from": [
+          "obras"
+        ]
       },
       "fleets": {
         "set_in": "engine.run_turn",

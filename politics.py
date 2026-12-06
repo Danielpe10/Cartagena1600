@@ -82,7 +82,7 @@ class PoliticsBook:
     def lend(self, turn: int, lender: str, borrower: str, amount: float, rate: float, due: Optional[int],
              kind: str, lender_id: Any = None) -> dict:
         loan = {"id": self._id(), "lender": lender, "lender_id": lender_id, "borrower": borrower,
-                "principal": round(amount, 2), "balance": round(amount, 2), "rate": rate, "issued": turn,
+                "principal": round(amount, 2), "principal_left": round(amount, 2), "balance": round(amount, 2), "rate": rate, "issued": turn,
                 "due": due, "kind": kind, "status": "open", "paid": 0.0}
         self.loans[loan["id"]] = loan
         self._ev(turn, "fined" if kind == "fine" else "lent", id=loan["id"], lender=lender, borrower=borrower,
@@ -103,14 +103,27 @@ class PoliticsBook:
     def overdue(self, loan: dict, turn: int) -> bool:
         return loan["status"] == "open" and loan["due"] is not None and turn > loan["due"] and loan["balance"] > 1.0
 
+    @staticmethod
+    def _principal_left(loan: dict) -> float:
+        """Principal still owed (a loan from an older save: what of the balance is not above the principal)."""
+        return float(loan.get("principal_left", min(loan["balance"], loan["principal"])))
+
     def accrue(self, loan: dict) -> float:
-        interest = round(loan["balance"] * loan["rate"], 2)
+        """Simple interest (ruled 2026-12-04, E18): charged on the principal still owed, never on interest
+        unpaid. Before, it was charged on the whole balance, so a house that paid nothing owed interest
+        on its interest and the book kept growing. A loan from an older save gets its principal
+        fixed here once, so it does not creep back up to the principal."""
+        loan["principal_left"] = self._principal_left(loan)
+        interest = round(loan["principal_left"] * loan["rate"], 2)
         loan["balance"] = round(loan["balance"] + interest, 2)
         return interest
 
     def pay(self, loan: dict, amount: float, turn: int, how: str = "paid") -> None:
         if amount <= 0:
             return
+        left = self._principal_left(loan)
+        to_principal = max(0.0, amount - max(0.0, loan["balance"] - left))   # interest owed is paid first
+        loan["principal_left"] = round(max(0.0, left - to_principal), 2)
         loan["balance"] = round(loan["balance"] - amount, 2)
         loan["paid"] = round(loan["paid"] + amount, 2)
         if loan["balance"] <= 1.0:
@@ -245,46 +258,60 @@ def _who(n: str) -> str:
 
 
 def lines_for(pol: dict, name: str, turn: int) -> List[str]:
-    """A house's own debts, cases and gifts. Nobody else's: gifts are seen only by giver and receiver."""
+    """A house's own debts, cases and gifts. Nobody else's: gifts are seen only by giver and receiver.
+    Every list is capped (config.BRIEFING_MAX_*: the largest debts, the first cases in the docket,
+    the latest records) and says how many more there are: the briefing has a bound."""
+    from glossary import capped, names, more_line
     pol = pol or {}
     L: List[str] = []
-    owe = [l for l in pol.get("loans") or [] if l["borrower"] == name]
-    lent = [l for l in pol.get("loans") or [] if l["lender"] == name]
+    big = lambda ls: sorted(ls, key=lambda l: (-float(l["balance"]), l["id"]))
+    owe, owe_more = capped(big(l for l in pol.get("loans") or [] if l["borrower"] == name), config.BRIEFING_MAX_DEBTS)
+    lent, lent_more = capped(big(l for l in pol.get("loans") or [] if l["lender"] == name), config.BRIEFING_MAX_DEBTS)
     for l in owe:
-        L.append("  You owe {} {:.0f} (#{}; {:.0%} a turn{}).".format(
+        L.append("  You owe {} {:.0f} (#{}; {:.0%} a turn on the principal still owed{}).".format(
             _who(l["lender"]), l["balance"], l["id"], l["rate"],
             "" if l["due"] is None else ("; OVERDUE since turn {}".format(l["due"]) if turn > l["due"] else "; due turn {}".format(l["due"]))))
+    L += more_line(owe_more, "debts you owe (smaller)")
     for l in lent:
-        L.append("  {} owes you {:.0f} (#{}; {:.0%} a turn{}).".format(
+        L.append("  {} owes you {:.0f} (#{}; {:.0%} a turn on the principal still owed{}).".format(
             l["borrower"], l["balance"], l["id"], l["rate"],
             "" if l["due"] is None else ("; OVERDUE since turn {}: you may DEMAND it".format(l["due"]) if turn > l["due"] else "; due turn {}".format(l["due"]))))
+    L += more_line(lent_more, "debts owed to you (smaller)")
     dock = pol.get("docket") or []
-    for i, it in enumerate(dock):
-        if it["kind"] == "case" and name in (it["house"], it["against"]):
-            what = ("{} demands {:.0f} of {}".format(it["house"], it["amount"], it["against"]) if it.get("case_kind", "debt") == "debt"
-                    else "{} has denounced {} for contraband".format(it["house"], it["against"]))
-            L.append("  Case: {} (filed turn {}); {} before the Governor this turn.".format(
-                what, it["filed"], "it is" if i < int(pol.get("hear", 2)) else "it waits ({} ahead of it)".format(i)))
-    for r in (pol.get("_mine") or {}).get(name, []):
+    cases, cases_more = capped([(i, it) for i, it in enumerate(dock) if it["kind"] == "case" and name in (it["house"], it["against"])],
+                               config.BRIEFING_MAX_CASES)
+    for i, it in cases:
+        what = ("{} demands {:.0f} of {}".format(it["house"], it["amount"], it["against"]) if it.get("case_kind", "debt") == "debt"
+                else "{} has denounced {} for contraband".format(it["house"], it["against"]))
+        L.append("  Case: {} (filed turn {}); {} before the Governor this turn.".format(
+            what, it["filed"], "it is" if i < int(pol.get("hear", 2)) else "it waits ({} ahead of it)".format(i)))
+    L += more_line(cases_more, "cases that name you, further down the docket")
+    landed, landed_more = capped(list(reversed((pol.get("_mine") or {}).get(name, []))), config.BRIEFING_MAX_RECORDS)
+    for r in landed:
         L.append("  You landed {:.0f} {} off the books on turn {} (cost {:.0f}); {}.".format(
             r["qty"], r["good"], r["turn"], r["cost"], "not discovered" if r["status"] == "hidden" else "FOUND by the Crown"))
+    L += more_line(landed_more, "earlier landings off the books")
     gave = [g for g in pol.get("gifts") or [] if g["from"] == name]
     got = [g for g in pol.get("gifts") or [] if g["to"] == name]
     if gave:
         L.append("  Gifts you gave (12 turns): " + "; ".join("{} {:.0f} (turn {})".format(g["to"], g["amount"], g["turn"]) for g in gave[-4:]) + ".")
     if got:
         L.append("  Gifts you received (12 turns): " + "; ".join("{} {:.0f} (turn {})".format(g["from"], g["amount"], g["turn"]) for g in got[-4:]) + ".")
-    for g in pol.get("grants") or []:
-        if g["house"] == name:
-            L.append("  Turn {}: the Governor {} your {}.".format(g["turn"], "REVOKED" if g["revoked"] else "granted", LICENCE_ES.get(g["what"], g["what"])))
+    grants, grants_more = capped(list(reversed([g for g in pol.get("grants") or [] if g["house"] == name])), config.BRIEFING_MAX_RECORDS)
+    for g in grants:
+        L.append("  Turn {}: the Governor {} your {}.".format(g["turn"], "REVOKED" if g["revoked"] else "granted", LICENCE_ES.get(g["what"], g["what"])))
+    L += more_line(grants_more, "earlier grants and revocations")
     held = (pol.get("impounded") or {}).get(name)
     if held:
-        L.append("  The Crown holds goods taken from you: " + ", ".join("{} {:.0f}".format(g, q) for g, q in sorted(held.items())) + " (a PARDON returns them).")
+        L.append("  The Crown holds goods taken from you: " + names(["{} {:.0f}".format(g, q) for g, q in sorted(held.items(), key=lambda kv: -kv[1])],
+                                                                    config.BRIEFING_MAX_RECORDS) + " (a PARDON returns them).")
     return (["Debts, favours and the Governor's court (only what concerns you):"] + L) if L else []
 
 
 def governor_lines(pol: dict, turn: int) -> List[str]:
-    """The Governor's docket: what he takes up this turn, who has been generous to him, what he holds."""
+    """The Governor's docket: what he takes up this turn, who has been generous to him, what he holds.
+    The names and the houses whose goods he holds are capped (config.BRIEFING_MAX_*)."""
+    from glossary import names
     pol = pol or {}
     hear = int(pol.get("hear", 2))
     dock = pol.get("docket") or []
@@ -301,16 +328,19 @@ def governor_lines(pol: dict, turn: int) -> List[str]:
     if not dock:
         L.append("  nothing")
     elif len(dock) > hear:
-        L.append("  Waiting: {} more ({}).".format(len(dock) - hear, ", ".join(sorted({it["house"] for it in dock[hear:]}))))
+        L.append("  Waiting: {} more ({}).".format(len(dock) - hear, names(sorted({it["house"] for it in dock[hear:]}), config.BRIEFING_MAX_NAMES)))
     mine = {}
     for g in pol.get("gifts") or []:
         if g["to"] == GOVERNOR:
             mine[g["from"]] = mine.get(g["from"], 0.0) + g["amount"]
     if mine:
-        L.append("Gifts you received (12 turns): " + "; ".join("{} {:.0f}".format(h, v) for h, v in sorted(mine.items(), key=lambda kv: -kv[1])) + ".")
+        L.append("Gifts you received (12 turns): " + names(["{} {:.0f}".format(h, v) for h, v in sorted(mine.items(), key=lambda kv: -kv[1])],
+                                                           config.BRIEFING_MAX_NAMES, "; ") + ".")
     if pol.get("impounded"):
-        L.append("Goods you hold for the Crown: " + "; ".join("{}: {}".format(h, ", ".join("{} {:.0f}".format(g, q) for g, q in sorted(v.items())))
-                                                      for h, v in sorted(pol["impounded"].items())) + ".")
+        held = sorted(pol["impounded"].items(), key=lambda kv: (-sum(kv[1].values()), kv[0]))
+        L.append("Goods you hold for the Crown: " + names(["{}: {}".format(h, names(["{} {:.0f}".format(g, q) for g, q in sorted(v.items(), key=lambda kv: -kv[1])],
+                                                                                   config.BRIEFING_MAX_RECORDS)) for h, v in held],
+                                                          config.BRIEFING_MAX_RECORDS, "; ") + ".")
     return L
 
 

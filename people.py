@@ -164,7 +164,7 @@ class PeopleBook:
             if house not in alive_houses:
                 continue
             h = self.households[house]
-            for p in h["members"]:
+            for p in list(h["members"]):         # an heir or a baby added this year is not aged or tried this year
                 if not p["alive"] or p["role"] == "married_out":
                     continue
                 p["age"] += 1
@@ -213,22 +213,26 @@ class PeopleBook:
 
 
 def household_lines(people: dict, name: str) -> List[str]:
-    """The 'Your household' tab."""
+    """The 'Your household' tab. Children, daughters married out and kin are capped
+    (config.BRIEFING_MAX_NAMES / BRIEFING_MAX_RECORDS): the briefing has a bound."""
+    from glossary import names
     h = ((people or {}).get("households") or {}).get(name)
     if not h or not h.get("head"):
         return []
     hd = h["head"]
     who = "The house is kept by its steward until the heir is of age." if h["steward"] else \
         "You are don {} de {}, {} years old, head of this house.".format(hd["name"], h["surname"], hd["age"])
-    kids = "; ".join("{} ({}, {}{})".format(c["name"], "son" if c["sex"] == "m" else "daughter", c["age"],
-                                            ", married" if c["married"] else "") for c in h["children"]) or "none"
+    kids = names(["{} ({}, {}{})".format(c["name"], "son" if c["sex"] == "m" else "daughter", c["age"],
+                                         ", married" if c["married"] else "") for c in h["children"]],
+                 config.BRIEFING_MAX_NAMES, "; ") or "none"
     L = ["Your household (year {} of this chronicle; a year is {} turns):".format((people or {}).get("year", 0), config.TURNS_PER_YEAR),
          "  " + who + (" Wife: doña {}, {}.".format(h["spouse"]["name"], h["spouse"]["age"]) if h.get("spouse") else " A widower."),
          "  Children at home: {}.".format(kids)]
     if h["married_out"]:
-        L.append("  Daughters married out: " + "; ".join("{} into {}".format(x["name"], x["into"]) for x in h["married_out"]) + ".")
+        L.append("  Daughters married out: " + names(["{} into {}".format(x["name"], x["into"]) for x in h["married_out"]],
+                                                       config.BRIEFING_MAX_RECORDS, "; ") + ".")
     if h["kin"]:
-        L.append("  Kin by marriage: {}.".format(", ".join(h["kin"])))
+        L.append("  Kin by marriage: {}.".format(names(h["kin"], config.BRIEFING_MAX_NAMES)))
     if h.get("held_by"):
         L.append("  This house came to you through your wife; your father's house is {}.".format(h["held_by"]))
     return L

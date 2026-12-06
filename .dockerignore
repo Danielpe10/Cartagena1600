@@ -1,0 +1,18 @@
+# The image holds the dependencies only (the code is bind-mounted at run time), so the build needs requirements.txt
+# and nothing else. Everything is left out, then requirements.txt let back in.
+*
+!requirements.txt
+
+# Named for the record (already covered by the * above): never send these to the build.
+.git
+logs
+.venv
+venv
+_crew_scratch
+*.sav
+art_raw
+qa_out
+studio/maps/*.grid.json
+static/_to_delete
+static/music/_to_delete
+.env

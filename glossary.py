@@ -1,13 +1,15 @@
 """
 glossary.py — period terms and the guardrails on speech (docs/SOCIETY_FAITH_INQUISITION.md, S0).
 
-Two things live here:
+Three things live here:
 1. RECORD_TERMS: the period words the ENGINE may write as record (chronicle, briefings), each with a
    neutral gloss. They describe institutions and legal standing, never a judgement of anyone.
 2. scrub(): what an AGENT may not say in its one line of speech. A house or the Governor speaks about
    prices, hands, goods and deals. It does not accuse anyone of a faith crime in speech (an accusation
    is an order, gated and recorded, not dialogue), does not talk about anyone's blood, lineage or
    colour, and does not insult any people. A sentence that does any of this is removed whole.
+3. capped() and names(): a list written into a briefing shows at most a configured number of
+   its items and says how many more there are, so a briefing has a bound (config.BRIEFING_MAX_*).
 
 The lists are a proposal (decision 8 in the doc is open). Stdlib only, no simulation import.
 """
@@ -80,3 +82,22 @@ SPEECH_RULE = "- Never in speech: faith accusations, blood, lineage, colour, ins
 STREAM_CARD = ("Cartagena de Indias, hacia 1600. Puerto del Santo Oficio y de la trata de personas esclavizadas. "
                "Esta crónica muestra la violencia de su tiempo para contarla, no para celebrarla. "
                "Los personajes son ficticios.")
+
+
+# ---------------------------------------------------------------- 3. lists in a briefing
+def capped(items, cap: int):
+    """(shown, left): at most `cap` of `items` (in the order given) and how many are not shown."""
+    items = list(items)
+    cap = max(0, int(cap))
+    return items[:cap], max(0, len(items) - cap)
+
+
+def names(items, cap: int, sep: str = ", ") -> str:
+    """'a, b, c' -- or 'a, b, c and 5 more' when there are more than `cap`."""
+    shown, left = capped(items, cap)
+    return sep.join(str(x) for x in shown) + (" and {} more".format(left) if left else "")
+
+
+def more_line(left: int, what: str, indent: str = "  ") -> list:
+    """['  ...and 5 more <what>, not shown.'] when some were left out, else []."""
+    return ["{}...and {} more {}, not shown.".format(indent, left, what)] if left else []

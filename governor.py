@@ -77,6 +77,15 @@ import ledger
 if TYPE_CHECKING:
     from trade_policy import PlayerDirectives
 
+# What the log says when a housing build waits for a material (governor.act).
+_MATERIAL_SHORT_ES: Dict[str, str] = {
+    "cut_timber":  "madera insuficiente",
+    "fired_brick": "ladrillos insuficientes",
+    "piedra":      "piedra insuficiente",
+    "cal":         "cal insuficiente",
+    "teja":        "tejas insuficientes",
+}
+
 
 # ---------------------------------------------------------------------------
 # PURE METRIC FUNCTIONS
@@ -297,7 +306,9 @@ class Governor:
 
         # ── Spending ratchet (Phase A) ──────────────────────────────────
         self.tax_history: list = []
+        self.spend_history: list = []     # what he paid out each turn, garrison included (the residencia's measure)
         self.ratchet_mode: str = "normal"
+        self.cap_mult: float = 1.0          # the ratchet on the caps of his works, raised by a full chest
 
         # ── Treasury ───────────────────────────────────────────────────
         self.treasury:            float = config.GOV_TREASURY_SEED
@@ -509,6 +520,11 @@ class Governor:
         else:
             self.garrison_spend, self.garrison_paid_frac = 0.0, 1.0
 
+        # What last turn's works cost, with this turn's garrison: one turn of his spending.
+        self.spend_history.append(self.garrison_spend + self.guards_spend + self.patrols_spend
+                                  + self.sanitation_spend + self.housing_spend + self.escolta_real_spend)
+        self.spend_history = self.spend_history[-config.GOV_TAX_HISTORY_TURNS:]
+
         # Reset this turn's spending
         self.guards_spend      = 0.0
         self.patrols_spend     = 0.0
@@ -518,11 +534,11 @@ class Governor:
 
         # ── Spending ratchet (Phase A) ──────────────────────────────────
         # Apply ratchet logic based on treasury health
-        recent = self.tax_history[-config.GOV_TAX_HISTORY_TURNS:] if self.tax_history else []
-        monthly_revenue = (sum(recent) / max(1, len(recent))) * config.GOV_TAX_HISTORY_TURNS
-        if monthly_revenue <= 0:
-            monthly_revenue = max(1.0, self.treasury * 0.10)
-        treasury_ratio = self.treasury / max(1.0, monthly_revenue)
+        # Turns of his own spending in the chest: the residencia's yardstick (residencia.standing).
+        a_turn = sum(self.spend_history) / max(1, len(self.spend_history))
+        if a_turn <= 0:
+            a_turn = max(1.0, self.treasury * 0.10)
+        treasury_ratio = self.treasury / max(1.0, a_turn)
 
         if treasury_ratio < config.GOV_RATCHET_AUSTERITY:
             spend_mult, self.ratchet_mode = 0.50, "austerity"
@@ -533,7 +549,8 @@ class Governor:
         else:
             spend_mult, self.ratchet_mode = 2.00, "stimulus"
 
-        # Available budget — never spend below reserve fraction, then apply ratchet
+        # Available budget — never spend below reserve fraction, then apply ratchet.
+        # (The ratchet multiplies the caps below; the purse itself is what he holds.)
         base_spendable = self.treasury * config.GOV_BUDGET_FRACTION
         spendable = base_spendable * spend_mult
         if spendable <= 0:
@@ -586,15 +603,27 @@ class Governor:
             total_priority = 1.0
 
         # ── Proportional allocation, capped at category maxima (ratchet applied) ──
-        # Apply ratchet to the spending caps themselves
-        guards_cap     = config.GOV_GUARDS_MAX * spend_mult
-        patrols_cap    = config.GOV_PATROLS_MAX * spend_mult
-        sanitation_cap = config.GOV_SANITATION_MAX * spend_mult
-        housing_cap    = config.GOV_HOUSING_MAX * spend_mult
+        # The caps rise with the chest (ruled 2026-12-04). Fixed caps topped out at 290 a turn of
+        # works while a grown city's tax kept coming in, so the chest only grew. What he holds
+        # above GOV_RATCHET_NORMAL turns of his own spending is now spent on works over
+        # GOV_SPEND_DOWN_TURNS turns, whatever the size of the city.
+        base_caps = (config.GOV_GUARDS_MAX + config.GOV_PATROLS_MAX
+                     + config.GOV_SANITATION_MAX + config.GOV_HOUSING_MAX)
+        excess = max(0.0, self.treasury - config.GOV_RATCHET_NORMAL * a_turn) if self.spend_history else 0.0
+        cap_mult = spend_mult + excess / config.GOV_SPEND_DOWN_TURNS / max(1.0, base_caps)
+        self.cap_mult = cap_mult
+        guards_cap     = config.GOV_GUARDS_MAX * cap_mult
+        patrols_cap    = config.GOV_PATROLS_MAX * cap_mult
+        sanitation_cap = config.GOV_SANITATION_MAX * cap_mult
+        housing_cap    = config.GOV_HOUSING_MAX * cap_mult
         # In Investment/Stimulus mode, boost housing further
         if self.ratchet_mode in ("investment", "stimulus"):
             housing_cap *= 1.25
         escolta_cap    = config.ESCOLTA_REAL_MAX
+        # The build fund cannot hold more than GOV_HOUSING_FUND_MAX. Paying past that sent the money
+        # straight back to the chest while he and the residencia counted it as spent (review of
+        # PR 13): 71% of housing pay over 160 turns. He now pays housing only what the fund has room for.
+        housing_cap    = min(housing_cap, max(0.0, config.GOV_HOUSING_FUND_MAX - self.housing_build_fund))
 
         raw_guards     = spendable * (p_guards     / total_priority)
         raw_patrols    = spendable * (p_patrols    / total_priority)
@@ -607,6 +636,15 @@ class Governor:
         self.sanitation_spend  = min(raw_sanitation, sanitation_cap)
         self.housing_spend     = min(raw_housing,    housing_cap)
         self.escolta_real_spend = min(raw_escolta,   escolta_cap)
+        # What housing could not take goes to guards, patrols and sanitation, within their caps.
+        _spare = raw_housing - self.housing_spend
+        for _line, _cap in (("guards_spend", guards_cap), ("patrols_spend", patrols_cap),
+                            ("sanitation_spend", sanitation_cap)):
+            if _spare <= 0:
+                break
+            _add = min(_spare, max(0.0, _cap - getattr(self, _line)))
+            setattr(self, _line, getattr(self, _line) + _add)
+            _spare -= _add
 
         # ── Apply player-set spending caps (further constrain AI allocation) ──
         if spending_caps:
@@ -623,6 +661,11 @@ class Governor:
             self.sanitation_spend   = spending_orders.get("sanitation", self.sanitation_spend)
             self.housing_spend      = spending_orders.get("housing",    self.housing_spend)
             self.escolta_real_spend = spending_orders.get("escolta",    self.escolta_real_spend)
+            # An ordered housing line meets the same building fund the rule does: past its room the
+            # money would go straight back to the chest while counted as spent.
+            if "housing" in spending_orders:
+                self.housing_spend = min(self.housing_spend,
+                                         max(0.0, config.GOV_HOUSING_FUND_MAX - self.housing_build_fund))
 
         total_spent = (
             self.guards_spend + self.patrols_spend
@@ -705,7 +748,8 @@ class Governor:
         self.guards_effectiveness  *= self.garrison_paid_frac
         self.patrols_effectiveness *= self.garrison_paid_frac
         self.escolta_effectiveness *= self.garrison_paid_frac
-        # Clamp to [0, 1]
+        # Clamp to [0, 1]: a work's effect stops at its base (GOV_*_MAX). Paying more than that, as
+        # the raised caps allow, pays more hands (households are paid) and buys no more effect.
         self.guards_effectiveness     = min(1.0, max(0.0, self.guards_effectiveness))
         self.patrols_effectiveness    = min(1.0, max(0.0, self.patrols_effectiveness))
         self.sanitation_effectiveness = min(1.0, max(0.0, self.sanitation_effectiveness))
@@ -731,7 +775,8 @@ class Governor:
         Housing build loop (Phase 1 — material supply chains):
           Each turn, housing_spend PoE accumulate into housing_build_fund.
           When the fund crosses a HousingTier's construction_cost AND
-          enough cut_timber + fired_brick are available in the market,
+          enough of its materials (cut_timber, fired_brick, piedra, cal,
+          teja: config.GOV_HOUSING_MATERIAL_COSTS) are in the town depot,
           the Governor commissions that tier — permanently raising
           town.housing_capacity.  The materials are purchased at market
           price (deducted from treasury); if supply is insufficient the
@@ -783,6 +828,9 @@ class Governor:
             bread_add = min(food_budget * 0.4 / max(0.01, bread_price), 12.0)
             town.endowment['grain'] = town.endowment.get('grain', 0.0) + grain_add
             town.endowment['bread'] = town.endowment.get('bread', 0.0) + bread_add
+            if hasattr(town, "add_crown_stock"):          # bought with treasury money: sold for the treasury
+                town.add_crown_stock('grain', grain_add)
+                town.add_crown_stock('bread', bread_add)
             # Charge what the food cost. The quantities above are capped, so the
             # full budget used to buy at most ~200 PoE of food for up to 800 PoE.
             food_budget = min(food_budget, grain_add * grain_price + bread_add * bread_price)
@@ -823,8 +871,9 @@ class Governor:
             )
 
         # ── Housing: construct when fund is sufficient ─────────────────
-        # Phase 1 reform: Governor must source cut_timber + fired_brick
-        # from the local market before construction can proceed.
+        # Phase 1 reform: Governor must source the tier's materials
+        # (cut_timber, fired_brick, piedra, cal, teja) from the town depot,
+        # which buys them from local houses, before construction can proceed.
         # If materials are unavailable, the build fund continues to
         # accumulate — construction simply waits until supply catches up.
         pop_ratio = town.population / max(1, town.housing_capacity)
@@ -841,40 +890,37 @@ class Governor:
                     continue
 
                 # ── Phase 1: material procurement ──────────────────────
-                timber_need = tier.timber_required
-                brick_need  = tier.brick_required
+                # Bill of materials per tier: config.GOV_HOUSING_MATERIAL_COSTS
+                # (cut_timber, fired_brick, piedra, cal, teja).
+                materials = {g: q for g, q in tier.materials.items() if q > 0}
                 materials_ok = True
                 material_cost = 0.0
 
-                if market is not None and (timber_need > 0 or brick_need > 0):
+                if market is not None and materials:
                     # Check town endowment for construction materials.
                     # Governor draws physical materials from endowment as a
                     # supply-chain gate — no separate gold payment (the build
                     # fund's construction_cost already covers labour + materials).
                     # If supply is absent, defer construction until agents produce
-                    # enough cut_timber / fired_brick to replenish the endowment.
-                    timber_avail = town.endowment.get("cut_timber", 0.0)
-                    brick_avail  = town.endowment.get("fired_brick", 0.0)
-
-                    if timber_need > 0 and timber_avail < timber_need:
-                        actions.append(
-                            f"Construcción {tier.label} diferida: madera insuficiente "
-                            f"({timber_avail:.1f}/{timber_need:.0f} cut_timber en depósito)."
-                        )
-                        materials_ok = False
-                    if brick_need > 0 and brick_avail < brick_need:
-                        actions.append(
-                            f"Construcción {tier.label} diferida: ladrillos insuficientes "
-                            f"({brick_avail:.1f}/{brick_need:.0f} fired_brick en depósito)."
-                        )
-                        materials_ok = False
+                    # enough of each material to replenish the endowment (the
+                    # royal depot buys them from the houses: engine step 0b).
+                    for good, need in materials.items():
+                        avail = town.endowment.get(good, 0.0)
+                        if avail < need:
+                            actions.append(
+                                f"Construcción {tier.label} diferida: "
+                                f"{_MATERIAL_SHORT_ES.get(good, good + ' insuficiente')} "
+                                f"({avail:.1f}/{need:.0f} {good} en depósito)."
+                            )
+                            materials_ok = False
 
                     if materials_ok:
                         # Consume the physical materials (supply-chain gating)
-                        town.endowment["cut_timber"]  = max(
-                            0.0, timber_avail - timber_need)
-                        town.endowment["fired_brick"] = max(
-                            0.0, brick_avail  - brick_need)
+                        for good, need in materials.items():
+                            if hasattr(town, "draw_for_crown"):     # the depot's own units first
+                                town.draw_for_crown(good, need)
+                            else:
+                                town.endowment[good] = max(0.0, town.endowment.get(good, 0.0) - need)
                         material_cost = 0.0  # already included in construction_cost
 
                 if not materials_ok:

@@ -58,6 +58,10 @@ Two briefs, meant to be worked in parallel on separate branches. Read the one yo
 ```bash
 python play_server.py --player "Don Diego" --archetype hacendado   # play
 python play_server.py --spectate                                   # watch (opens /spectate)
+python play_server.py --spectate --start 1586                      # watch the city after Drake's fire on the real map's 1586 layer (scenario cartagena_1600; --scenario to change)
+```
+Every run is recorded in `logs/runs/<stamp>_s<seed>_<start>/` (`run_record.py`): each turn's log as it ends, the world every `RECORD_SAVE_EVERY` turns (config.py, 10), and at the end (Ctrl+C or `--turns` reached) the final world, `run.txt`, `report.html`, the brain's thoughts and journal, the agents' decisions and `summary.md`. The game page's "Guardar Log" (`/end_run`) writes the same files as a checkpoint and the run goes on. `--turns N` ends the run at turn N for the game page and the spectator alike (both answer 409 after it). Stop with Ctrl+C once, not by closing the window, and wait for "Partida guardada" (a long run's run.txt and report.html take minutes; the reason, summary.md and the final world are written first). The server refuses to start if something already answers on its port.
+```bash
 python cerebro/cerebro_cartagena.py --turns 5 --show-prompt        # brain only, in the console
 ```
 See `requirements.txt`: `flask` and `flask-cors` for the server, `pillow` and `numpy` for the art tools and asset builders, `matplotlib` for the Caribbean map. The simulation, the brain and the tests need only `pytest`.
@@ -71,7 +75,7 @@ The spectate view advances the simulation itself — do not also click "next tur
 
 Starting point was El Cid's `cerebro_cid.py` v7 (`Games/el-cid-source/cerebro/`). Kept: one unified call for strategy + voice, numbers decoded into meaning before they reach the model, active flags, anti-repeat memory, prompt journal, graceful fallback. Changed: many speakers per call, fed in-process on a background thread, stdlib HTTP, several providers.
 
-- Provider is chosen by `CEREBRO_PROVIDER` or the first key found: `GOOGLE_API_KEY` (gemini), `XAI_API_KEY` (xai), `ANTHROPIC_API_KEY` (anthropic). No key → `offline` (rule-written Spanish lines, free).
+- Provider is chosen by `CEREBRO_PROVIDER` or the first key found: `GOOGLE_API_KEY` (gemini), `XAI_API_KEY` (xai), `ANTHROPIC_API_KEY` (anthropic). No key → `offline` (rule-written Spanish lines, free). `CEREBRO_PROVIDER=local` (or `--provider local`) uses a model served on this machine through the OpenAI chat format, at `CEREBRO_LOCAL_URL` (default `http://127.0.0.1:8090/v1`): no key, no cost, never picked unasked. First run 2026-12-04 with llama.cpp's server and Llama 3.1 8B: typed answers, schema held by the server.
 - Keys can live in a `.env` file in the project root (git-ignored).
 - One model call per turn covers `CEREBRO_SPEAKERS` houses (default 4); the Governor speaks every 4th turn.
 - Output per speaker: `PLAN / AVOID / ACTION / EXPECT / MOOD / VOICE` (`EXPECT` = cast houses' CUT/HOLD/RAISE forecast of their cheapest rival, scored after 3 turns).
@@ -95,12 +99,13 @@ Starting point was El Cid's `cerebro_cid.py` v7 (`Games/el-cid-source/cerebro/`)
 
 ## Player Building Accounting (player.py)
 - `PlayerBuilding._last_income` = actual net gold delta (revenue − costs − input buys)
+- `PlayerBuilding.working_balance` = the float its house keeps (operating budget + `fund_building` top-ups); `building_income` pays the player only the house's cash above it (`_last_paid_out`), and nothing while the building's work is open (Daniel, E33)
 - `agent._last_revenue` = sales income; `agent._last_cost` = wages + storage
 - **Input purchases are NOT in `_last_cost`** — implied input spend = `_last_revenue − _last_cost − _last_income`
 
 ## Known UI/API Contracts (play_server.py)
 - `/api/player/inventory` → `{"items": [...], "total_value": N, "standing_sells": [...]}`; frontend reads `d.items`
-- `/end_run` POST saves `.txt` + `.html` to `logs/` ("Guardar Log")
+- `/end_run` POST saves `.txt` + `.html` to `logs/` and a checkpoint of the run's record; the run goes on ("Guardar Log")
 - Player-owned mills and workshops do NOT auto-buy tools; supply them via Almacén (`is_player_owned` gate)
 - `/api/map` serves `city_map.snapshot()`
 
@@ -112,7 +117,7 @@ Starting point was El Cid's `cerebro_cid.py` v7 (`Games/el-cid-source/cerebro/`)
 - Python ≤3.11: no backslashes inside f-string `{}`.
 
 ## Open problems
-- **Balance — read `docs/ECON_REVIEW_FINDINGS_2026-12-01.md` first; it supersedes the bullets below.** Bug fixes B1-B5/B7 are applied (exports now pay sellers, runs are deterministic per seed); `python tools/econ_ledger.py` and `python -m pytest tests -q` are the instruments. Decided: open economy with named outside flows, era-tagged content, turn length left time-agnostic. Since session 4: every payment goes to a household stratum or a named outside account (use `ledger.household` / `ledger.outside`, never a bare `gold -=` to nobody); era tags live in `resources.py` (`GOOD_ERA_FROM`, `house_era`), not yet used to filter.
+- **Balance — read `docs/ECON_REVIEW_FINDINGS_2026-12-01.md` first; it supersedes the bullets below.** Bug fixes B1-B5/B7 are applied (exports now pay sellers, runs are deterministic per seed); `python tools/econ_ledger.py` and `python -m pytest tests -q` are the instruments. Decided: open economy with named outside flows, era-tagged content, a turn is one week of market and one season of calendar (ruling E13, `docs/UNITS_AND_TIME.md`). Since session 4: every payment goes to a household stratum or a named outside account (use `ledger.household` / `ledger.outside`, never a bare `gold -=` to nobody); era tags live in `resources.py` (`GOOD_ERA_FROM`, `house_era`), not yet used to filter.
 - **Balance, original diagnosis (measured Dec 2026, seed 1700, before the fixes):**
   - The city wants ~4,760 PoE of goods per turn at usual prices and can pay ~750.
   - Then, as recorded and not re-run since: total money (firms + treasury + households) fell 75k → 42k in 30 turns; 21 of 56 houses were bankrupt by turn 100.

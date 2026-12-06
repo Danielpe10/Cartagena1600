@@ -7,6 +7,9 @@ Adds three routes to the play server without touching the game UI:
     GET  /spectate               full-screen view (static/spectate.html)
     GET  /api/spectate/state     city + agents + thoughts, no side effects
     POST /api/spectate/step      advance one turn, feed the brain, return state
+    GET  /api/spectate/sprite/<sprite>/<stage>.png
+                                 a building in a stage of the 1586 layer (burned, ruined, under works),
+                                 derived from its approved art by tools/art/ashes.py, as the layer's preview does
 
 The view is meant to be captured by OBS as a browser source:
     http://localhost:5000/spectate?speed=12
@@ -27,7 +30,7 @@ import zlib
 from collections import deque
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
-from flask import Blueprint, jsonify, request, send_from_directory
+from flask import Blueprint, abort, jsonify, request, send_file, send_from_directory
 
 import agent_actions
 import city_map
@@ -42,6 +45,9 @@ bp = Blueprint("spectate", __name__)
 _get_sim: Callable[[], Any] = lambda: None
 _brain: Optional[cerebro.Cerebro] = None
 _step_lock = threading.Lock()
+on_turn: Optional[Callable[..., None]] = None   # play_server's run recorder: on_turn(turn_log, map_state)
+max_turns: Optional[int] = None                 # play_server --turns: the run ends there
+on_end: Optional[Callable[[str], Any]] = None   # play_server: finish the run's record
 _homes: Dict[str, Tuple[int, int]] = {}
 _last_fleet_state: Dict[str, str] = {}
 
@@ -222,7 +228,7 @@ def _errands(tl: dict) -> Dict[str, Tuple[str, Coord, str]]:
             out[name] = ("dock", _pick(_POOLS["dock"], name, turn), "su flota " + fleet_event[name])
         elif name in traded:
             out[name] = ("market", _pick(_POOLS["market"] + _POOLS["plaza"][::6], name, turn),
-                         "negocia en el mercado ({:.0f} pesos)".format(traded[name]))
+                         "negocia en el mercado ({:.0f} PoE)".format(traded[name]))
         elif a.get("agent_type") == "merchant":
             out[name] = ("dock", _pick(_POOLS["dock"], name, turn), "vigila el muelle")
         else:
@@ -260,9 +266,8 @@ def _event_line(e: dict) -> str:
     if grew:                                                   # the simulation's own English lines
         return "La ciudad crece: ya son {} vecinos.".format(grew.group(2).replace(",", "."))
     if desc.startswith("Growth stalled"):
-        return "La ciudad no crece: el ánimo está bajo."
+        return "La ciudad no crece: el contento está bajo."
     desc = re.sub(r",?\s*tasa=[^)\]]*", "", desc)
-    desc = desc.replace(" PoE", " pesos")
     for raw, said in (("portobelo/havana", "Portobelo y La Habana"), ("portobelo", "Portobelo"), ("havana", "La Habana"),
                       ("veracruz", "Veracruz"), ("sevilla", "Sevilla")):          # the fleets' route ids
         desc = re.sub(r"\b%s\b" % raw, said, desc)
@@ -277,6 +282,15 @@ def _empty_state() -> dict:
     return {"turn": 0, "ready": _get_sim() is not None, "city": {}, "prices": [], "events": [],
             "agents": [], "trades": [], "fleets": {"sailing": 0, "docked": 0, "attacked": 0},
             "thoughts": [], "brain": brain().status()}
+
+
+def _ashes_state() -> dict:
+    """The year and the map's revision, when the 1586 layer is driven: the view fetches the map again on a change."""
+    v = _ashes_view()
+    if v is None:
+        return {}
+    return {"year": v["year"], "map_rev": v["rev"], "wall": {"built": v["built"], "total": v["stretches"]},
+            "houses_stage": v["houses"]}
 
 
 def _build_state(tl: dict, since: int) -> dict:
@@ -343,6 +357,7 @@ def _build_state(tl: dict, since: int) -> dict:
                    "docked": sum(1 for f in fleets if f.get("state") != "sailing"),
                    "attacked": sum(1 for f in fleets if f.get("attack_log"))},
         "palace": list(city_map.PALACE_COORD),
+        **_ashes_state(),
         "thoughts": brain().thoughts_since(since),
         "brain": brain().status(),
     }
@@ -405,6 +420,8 @@ def _load_world(path: Optional[str] = None) -> None:
 _load_world()
 _POOLS = _build_pools()
 MAP_NAME = "standard"
+_ASHES_WORLD: Optional[dict] = None   # the plan map's world file with its 1586 layer read in (ashes_layer.load)
+_driver = None                        # ashes_view.Driver of the running simulation
 
 
 def use_map(name: str) -> None:
@@ -412,11 +429,14 @@ def use_map(name: str) -> None:
     map, so this changes the picture only.  "standard" is city_map.py with studio/world.json, as before; any
     other name is a plan map: studio/maps/<name>.json, with its look in studio/maps/<name>.world.json.
     People and event lines stay those of studio/world.json."""
-    global city_map, _POOLS, _placements_cache, MAP_NAME, VISUAL_SCALE, BLOCK_MARGIN
+    global city_map, _POOLS, _placements_cache, MAP_NAME, VISUAL_SCALE, BLOCK_MARGIN, _ASHES_WORLD
     if not name or name == "standard":
         return
     import real_map
     city_map = real_map.load(name)
+    import ashes_layer
+    w = ashes_layer.load(name)
+    _ASHES_WORLD = w if w.get("ashes") else None
     shared = {k: _WORLD[k] for k in ("people", "events") if k in _WORLD}
     _WORLD.clear()
     _WORLD.update(shared)
@@ -791,6 +811,14 @@ def spectate_map():
     placements = _placements()                   # first: on a plan map the wall lays strand under itself
     data = dict(city_map.snapshot())
     data["placements"] = placements
+    with _step_lock:
+        v = _ashes_view()
+        if v is not None:                        # the 1586 layer, driven by the simulation (ashes_view.py)
+            data["placements"] = v["placements"]
+            grid = _driver.tiles(city_map.grid, city_map.plan, _ASHES_WORLD, data["walls"], v)
+            data["tiles"] = [t for row in grid for t in row]
+            for k in ("year", "rev", "ground_rev", "wall_runs", "stretches", "city_wall"):
+                data[k] = v[k]
     data["vs"] = VISUAL_SCALE
     data["people"] = _WORLD.get("people", {})
     data["notables"] = _WORLD.get("notables", [])          # named people of the view (not of the simulation)
@@ -810,6 +838,67 @@ def spectate_map():
     data["fort_art"] = any(p.get("sprite") == "castillo" for p in data["placements"])
     resp = jsonify(data)
     resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
+def _ashes_view() -> Optional[dict]:
+    """The 1586 layer as the running simulation drives it, for its current turn; None when it does not apply."""
+    global _driver
+    sim = _get_sim()
+    import ashes_view
+    if _ASHES_WORLD is None or not ashes_view.active(_ASHES_WORLD, sim):
+        return None
+    if _driver is None or _driver.sim is not sim:
+        _driver = ashes_view.Driver(sim)
+    turn = int(getattr(sim, "turn", 0) or 0)
+    if _driver._cache_key != turn:
+        _driver._cache = _driver.view(_placements(), city_map.plan, _ASHES_WORLD, city_map.snapshot()["walls"], turn)
+        _driver._cache_key = turn
+    return _driver._cache
+
+
+_stage_png: Dict[Tuple[str, str], bytes] = {}
+_STAGE_FRAC = {"cimientos": 0.22, "a_medio_alzar": 0.55}     # as tools/maps/preview_ashes.py draws the wall
+
+
+@bp.route("/api/spectate/sprite/<sid>/<stage>.png")
+def spectate_stage_sprite(sid: str, stage: str):
+    """A sprite in a stage of the 1586 layer.  en_ruinas uses the approved ruin that stands in for it when this
+    copy has it (tools/art/ashes.RUIN_OF), else the ruin derived in code; the other stages are derived in code."""
+    import io
+    import json
+    key = (sid, stage)
+    if key not in _stage_png:
+        try:
+            with open(os.path.join(_ROOT, "static", "buildings.json"), encoding="utf-8") as f:
+                sprites = json.load(f)["sprites"]
+        except (OSError, ValueError, KeyError):
+            abort(404)
+        if sid not in sprites or stage not in ("descuidada", "chamuscada", "en_ruinas", "en_obra", "cimientos", "a_medio_alzar"):
+            abort(404)
+        art = os.path.join(_ROOT, "tools", "art")
+        if art not in sys.path:
+            sys.path.insert(0, art)
+        import ashes                              # numpy and pillow: requirements.txt, the art pipeline
+        from PIL import Image
+        img = Image.open(os.path.join(_ROOT, "static", sprites[sid]["image"])).convert("RGBA")
+        if stage in _STAGE_FRAC:
+            out = ashes.wall_stage(img, _STAGE_FRAC[stage], sid)
+        elif stage == "en_ruinas":
+            ruin = next((r for r, of in ashes.RUIN_OF.items() if sid in of and r in sprites), None)
+            if ruin:
+                out = Image.open(os.path.join(_ROOT, "static", sprites[ruin]["image"])).convert("RGBA")
+                if out.size != img.size:
+                    out = out.resize(img.size, Image.LANCZOS)
+            else:
+                out = ashes.stage(img, sid, stage)
+        else:
+            out = ashes.stage(img, sid, stage)
+        buf = io.BytesIO()
+        out.save(buf, "PNG")
+        _stage_png[key] = buf.getvalue()
+    resp = send_file(io.BytesIO(_stage_png[key]), mimetype="image/png")
+    resp.headers["Cache-Control"] = "max-age=3600"
     return resp
 
 
@@ -836,7 +925,14 @@ def spectate_step():
         return jsonify({"error": "Simulation not started"}), 503
     since = request.args.get("since", 0, type=int)
     with _step_lock:
+        if max_turns is not None and int(sim.turn or 0) >= max_turns:     # the run is over: --turns reached
+            if on_end:
+                on_end("turns reached")
+            return jsonify({"error": "La partida terminó en el turno {}".format(sim.turn), "ended": True}), 409
         agent_actions.expire(sim, sim.turn)
         tl = sim.run_turn()
         brain().submit(tl)
-        return jsonify(_build_state(tl, since))
+        state = _build_state(tl, since)
+        if on_turn:
+            on_turn(tl, {k: state[k] for k in ("year", "wall", "houses_stage") if k in state} or None)
+        return jsonify(state)

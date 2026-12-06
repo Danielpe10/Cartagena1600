@@ -43,6 +43,7 @@ from typing import TYPE_CHECKING, Dict, List, Optional
 
 import config
 import ledger
+import obras as _obras
 from resources import BASE_PRICES, RESOURCES, RESOURCE_DECAY_RATES, RESOURCE_STORAGE_VALUE_RATE
 
 if TYPE_CHECKING:
@@ -67,6 +68,10 @@ class Building:
 
     building_type:     str   = "base"
     construction_cost: float = 0.0      # overridden at class or instance level
+    # Works (obras.py): what the building is in, what state it is in, the open work on it.
+    condition:         str   = "sound"  # razed | damaged | sound
+    material:          Optional[str] = None   # thatch | timber | stone (None: config.BUILD_DEFAULT_MATERIAL)
+    work:              Optional[dict] = None
 
     # ------------------------------------------------------------------
     # Construction
@@ -89,6 +94,11 @@ class Building:
 
         # Back-reference to owning Casa — set by Casa.add_building()
         self.owner: Optional["Casa"] = None
+
+        # Works (obras.py)
+        self.condition = "sound"
+        self.material  = config.BUILD_DEFAULT_MATERIAL.get(self.building_type)
+        self.work      = None
 
         # Dynamic worker ceiling (expanded when sold-out streaks occur)
         self._capacity_top: int = max(self.workers, 1)
@@ -253,6 +263,31 @@ class Building:
         """Adjust workforce for this building. Override in subclasses."""
         return ""
 
+    def staffing_cap(self, out_good: str, ideal: int) -> int:
+        """The hiring rule's target `ideal`, held to what the building can use (mills and
+        workshops, before they hire or fire):
+          * glut: more of `out_good` unsold in store than config.STAFF_GLUT_TURNS turns of
+            what the rule's target hands would make (so a warm-start stock is no glut):
+            hire nobody;
+          * starved: the inputs in hand cannot work the hands it has: hire nobody;
+          * both: shed the hands its inputs cannot keep busy.
+        One crew may always be kept or taken on, so a building that starts empty with
+        its warm-start stock (or sells off a glut) can work again."""
+        from resources import RECIPES
+        recipe = RECIPES.get(out_good) or {}
+        crew = max(1, int(recipe.get("workers", 1) or 1))
+        batches = int(self.workers) // crew
+        made = max(1, batches, int(ideal) // crew) * float(recipe.get("output_qty", 1) or 1)
+        glut = self.inventory.get(out_good, 0.0) > made * int(config.STAFF_GLUT_TURNS)
+        inputs = {g: float(q) for g, q in (recipe.get("inputs") or {}).items() if float(q) > 0}
+        workable = min((int(self.inventory.get(g, 0.0) // q) for g, q in inputs.items()), default=batches)
+        starved = workable < batches
+        if glut or starved:
+            ideal = min(ideal, max(int(self.workers), crew))
+        if glut and starved:
+            ideal = min(ideal, max(crew, workable * crew))
+        return ideal
+
     def produce(self) -> str:
         """Run one turn of production. Override in subclasses."""
         return ""
@@ -406,6 +441,10 @@ class Building:
             "player_worker_target": self.player_worker_target,
             "player_price_targets":  dict(self.player_price_targets),
             "player_input_orders":   {g: dict(o) for g, o in self.player_input_orders.items()},
+            # Works (obras.py; docs/REBUILDING_SYSTEM.md (branch art-ashes) §7)
+            "condition":            _obras.condition_of(self),
+            "material":             _obras.material_of(self),
+            "works":                _obras.work_view(getattr(self, "work", None)),
         }
 
     def __repr__(self) -> str:
