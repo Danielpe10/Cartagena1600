@@ -1689,6 +1689,10 @@
     "defined_in": "module-level and class-level state in the simulation and the brain. A world saved by worldstate.py resumes exactly only if what matters here is saved or set again; 'put_back_by' says who sets it again for a world (empty: nobody). It is a text search, a hint for review and not a proof",
     "items": {
       "c1600/orders/agent_actions.py": {
+        "DECISIONS_FILE": {
+          "kind": "read from the environment when the module loads",
+          "put_back_by": []
+        },
         "PERSISTENT_HOUSES": {
           "kind": "read from the environment when the module loads",
           "put_back_by": [
@@ -1759,6 +1763,10 @@
       },
       "c1600/brain/cerebro_cartagena.py": {
         "HTTP_TIMEOUT": {
+          "kind": "read from the environment when the module loads",
+          "put_back_by": []
+        },
+        "JOURNAL_FILE": {
           "kind": "read from the environment when the module loads",
           "put_back_by": []
         },

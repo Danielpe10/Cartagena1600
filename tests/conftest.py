@@ -18,7 +18,12 @@ for p in (ROOT,):
 
 @pytest.fixture(scope="session")
 def _session_logs(tmp_path_factory):
-    return tmp_path_factory.mktemp("logs")
+    d = tmp_path_factory.mktemp("logs")
+    # Child processes (the seat's host, the run record's subprocess) and a module reload read these
+    # instead of logs/ (QA 2026-12-06, land-human-seat finding 2).
+    os.environ["C1600_DECISIONS_FILE"] = str(d / "decisions.jsonl")
+    os.environ["C1600_JOURNAL_FILE"] = str(d / "cerebro_journal.txt")
+    return d
 
 
 @pytest.fixture(autouse=True)

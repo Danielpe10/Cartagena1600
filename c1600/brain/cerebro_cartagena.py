@@ -61,7 +61,7 @@ log = logging.getLogger("cerebro")
 LOG_WARNINGS_PER_RUN = 5
 
 from c1600 import ROOT
-JOURNAL_FILE = os.path.join(ROOT, "logs", "cerebro_journal.txt")
+JOURNAL_FILE = os.environ.get("C1600_JOURNAL_FILE") or os.path.join(ROOT, "logs", "cerebro_journal.txt")   # the tests move it
 JOURNAL_MAX_MB = 40          # past this the journal is set aside as cerebro_journal_<stamp>.txt and a new one begun
 JOURNAL_KEEP = 3             # set-aside journals kept; older ones are overwritten by name (the oldest kept is reused)
 
