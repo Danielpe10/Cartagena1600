@@ -1267,6 +1267,8 @@ BODEGA_DECAY_DISCOUNT:    float = 0.40
 # Deposit trigger: agents dump excess inventory to a bodega when they hold
 # more than this many turns of per-turn-yield above the free tier threshold.
 BODEGA_DEPOSIT_EXCESS_TURNS: int = 3   # deposit if inventory > 3 × weekly yield
+BODEGA_KEEP_FLOOR_RAW: float = 4.0            # a house keeps at least this much of a crop before depositing
+BODEGA_KEEP_FLOOR_INTERMEDIATE: float = 6.0   # ... and of a milled good
 
 # ---------------------------------------------------------------------------
 # POPULATION STRATA
@@ -1758,3 +1760,9 @@ AGENT_BUY_MAX_CASH_FRACTION:     float = 0.50
 # Standing of a house = cash + stock at today's price × this. Stock is not money
 # until it sells: at 1.0 an agent could climb the table by filling its warehouse.
 AGENT_WORTH_STOCK_FACTOR:        float = 0.50
+
+# ── The view and the run's record (not the simulation: nothing here changes a turn) ──
+# A stretch of wall under works is drawn as a building site: a stake every this many picture tiles (ashes_view.py).
+ASHES_WORKS_STAKE_EVERY:         float = 3.0
+# The run's record (run_record.py) saves the whole world every this many turns (0: only at the end).
+RECORD_SAVE_EVERY:               int   = 10

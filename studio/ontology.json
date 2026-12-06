@@ -1061,13 +1061,13 @@
       "HIRE": {
         "args": "<n> [farm|mill|workshop]",
         "standing": "has a building (of that kind, if one is named)",
-        "limit": "AGENT_ACTION_MAX_HEADCOUNT_STEP per order; building capacity; the input on hand must feed the hands already there",
+        "limit": "AGENT_ACTION_MAX_HEADCOUNT_STEP per order; building capacity; the input on hand must feed the hands already there; a hire that would leave fewer hands than one batch takes brings a whole crew",
         "es": "contrata brazos"
       },
       "FIRE": {
         "args": "<n> [farm|mill|workshop]",
         "standing": "has a building (of that kind, if one is named)",
-        "limit": "AGENT_ACTION_MAX_HEADCOUNT_STEP per order",
+        "limit": "AGENT_ACTION_MAX_HEADCOUNT_STEP per order; a cut that would leave fewer hands than one batch takes lets them all go",
         "es": "despide brazos"
       },
       "STOCK": {

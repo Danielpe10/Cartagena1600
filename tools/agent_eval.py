@@ -257,7 +257,7 @@ def markdown(sheet: dict, before: dict = None) -> str:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--provider", default="script", help="script (free, fixed policy) | xai | anthropic | gemini | offline")
+    ap.add_argument("--provider", default="script", help="script (free, fixed policy) | local (a model served on this machine) | xai | anthropic | gemini | offline")
     ap.add_argument("--model", default=None)
     ap.add_argument("--house", default="Casa Aguirre,Compania de Algodon,El Gobernador")
     ap.add_argument("--seeds", default="1700,7,42")
@@ -280,7 +280,7 @@ def main() -> None:
         os.environ["CEREBRO_OPTIONS"] = "0"
     if args.temperature is not None:
         os.environ["CEREBRO_TEMPERATURE"] = str(args.temperature)
-    if args.provider in ("script", "offline"):
+    if args.provider in ("script", "offline", "local"):
         os.environ["CEREBRO_PRICE_IN"] = os.environ["CEREBRO_PRICE_OUT"] = "0"
     seeds = [int(x) for x in args.seeds.split(",") if x.strip()]
     cast_in = [h.strip() for h in args.house.split(",") if h.strip()]

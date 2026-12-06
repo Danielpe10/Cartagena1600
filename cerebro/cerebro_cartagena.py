@@ -117,6 +117,7 @@ DEFAULT_MODELS = {
     "gemini":    "gemini-2.5-flash",      # same model El Cid uses
     "anthropic": "claude-haiku-5-5",
     "xai":       "",                      # discovered from the account at first call
+    "local":     "",                      # whatever the local server has loaded
 }
 KEY_ENV = {
     "gemini":    "GOOGLE_API_KEY",
@@ -130,7 +131,7 @@ HTTP_TIMEOUT = int(os.environ.get("CEREBRO_TIMEOUT", "120"))
 
 def pick_provider() -> str:
     forced = (os.environ.get("CEREBRO_PROVIDER") or "").strip().lower()
-    if forced in ("gemini", "xai", "anthropic", "offline"):
+    if forced in ("gemini", "xai", "anthropic", "offline", "local"):      # local is never picked unasked: it needs no key
         return forced
     for name, env in KEY_ENV.items():
         if os.environ.get(env):
@@ -1338,6 +1339,19 @@ def offline_thought(sp: dict, city: dict, rng: random.Random, recent: List[str])
     return {"plan": plan, "avoid": avoid, "action": offline_action(sp), "mood": mood, "voice": rng.choice(fresh)}
 
 
+def shortage_note(lines: List[str]) -> str:
+    """What a house's memory notes from its idle buildings' lines this turn: "no <input>" when the input ran out,
+    "too few hands for a batch" when the input is there and the hands are not (buildings/mill.py, workshop.py)."""
+    note = ""
+    for line in lines or []:
+        hit = re.search(r"insufficient ([a-z_]+)", str(line))
+        if hit:
+            note = "no " + hit.group(1)
+        elif re.search(r"needs \d+ workers for a batch", str(line)):
+            note = "too few hands for a batch"
+    return note
+
+
 def offline_action(sp: dict) -> str:
     """The order that goes with the offline writer's plan."""
     out = sp["_outputs"][0] if sp.get("_outputs") else None
@@ -1447,7 +1461,39 @@ def call_anthropic(prompt: str, model: str) -> str:
     return "".join(b.get("text", "") for b in d.get("content", [])).strip()
 
 
-PROVIDER_CALLS = {"gemini": call_gemini, "xai": call_xai, "anthropic": call_anthropic}
+def call_local(prompt: str, model: str, schema: Optional[dict] = None) -> str:
+    """A model served on this machine through the OpenAI chat format (llama.cpp's server, Ollama,
+    LM Studio). No key, no cost. CEREBRO_LOCAL_URL names the server (default http://127.0.0.1:8090/v1).
+    The schema is sent as response_format, so the server itself holds the answer to it; a server
+    that refuses it is asked for JSON by the prompt alone from then on."""
+    base = os.environ.get("CEREBRO_LOCAL_URL", "http://127.0.0.1:8090/v1").rstrip("/")
+    head = {"Content-Type": "application/json"}
+    if os.environ.get("CEREBRO_LOCAL_KEY"):
+        head["Authorization"] = "Bearer " + os.environ["CEREBRO_LOCAL_KEY"]
+    body = {"model": model or "local", "messages": [{"role": "user", "content": prompt}],
+            "max_tokens": int(os.environ.get("CEREBRO_LOCAL_MAX_TOKENS", "700"))}
+    if os.environ.get("CEREBRO_TEMPERATURE", "").strip():
+        body["temperature"] = float(os.environ["CEREBRO_TEMPERATURE"])
+    url, d = base + "/chat/completions", None
+    if schema is not None and "local" not in _schema_refused:
+        try:
+            d = _http_json(url, head, dict(body, response_format={
+                "type": "json_schema", "json_schema": {"name": "decision", "strict": True, "schema": schema}}))
+        except RuntimeError as e:
+            if "HTTP 400" not in str(e) and "HTTP 422" not in str(e):
+                raise
+            _schema_refused["local"] = str(e)[:300]
+    if d is None:
+        d = _http_json(url, head, body)
+    u = d.get("usage") or {}
+    LAST_USAGE.clear()
+    LAST_USAGE.update({"in": int(u.get("prompt_tokens", 0) or 0), "out": int(u.get("completion_tokens", 0) or 0),
+                       "reasoning": 0, "model": d.get("model") or model or "local",
+                       "cached": int(((u.get("prompt_tokens_details") or {}).get("cached_tokens", 0)) or 0)})
+    return (d["choices"][0]["message"].get("content") or "").strip()
+
+
+PROVIDER_CALLS = {"gemini": call_gemini, "xai": call_xai, "anthropic": call_anthropic, "local": call_local}
 
 
 # =============================================================================
@@ -1474,9 +1520,10 @@ class Cerebro:
         self.budget_usd = float(budget_usd if budget_usd is not None else os.environ.get("CEREBRO_BUDGET_USD", "2.0"))
         # USD per million tokens. Defaults are xAI's listed prices for grok-4.20 (docs.x.ai, Dec 2026):
         # input 1.25, cached input 0.20, output 2.50. Set the three variables for any other model.
-        self.price_in     = float(os.environ.get("CEREBRO_PRICE_IN",  "1.25"))
-        self.price_cached = float(os.environ.get("CEREBRO_PRICE_CACHED", "0.20"))
-        self.price_out    = float(os.environ.get("CEREBRO_PRICE_OUT", "2.50"))
+        _free = self.provider == "local"                  # a model on this machine costs nothing per token
+        self.price_in     = float(os.environ.get("CEREBRO_PRICE_IN",  "0" if _free else "1.25"))
+        self.price_cached = float(os.environ.get("CEREBRO_PRICE_CACHED", "0" if _free else "0.20"))
+        self.price_out    = float(os.environ.get("CEREBRO_PRICE_OUT", "0" if _free else "2.50"))
         self.model = os.environ.get("CEREBRO_MODEL") or DEFAULT_MODELS.get(self.provider, "")
         self.lang = os.environ.get("CEREBRO_LANG", "Spanish")
         self.speakers_per_turn = speakers_per_turn or int(os.environ.get("CEREBRO_SPEAKERS", "4"))
@@ -1952,11 +1999,7 @@ class Cerebro:
                                 rival = ask
             sold = float((me.get("sold_last_turn") or {}).get(good, 0.0) or 0.0) if good else 0.0
             m = self.mem.setdefault(name, HouseMemory(name))
-            note = ""
-            for line in (tl.get("agent_actions") or {}).get(name, []):
-                hit = re.search(r"insufficient ([a-z_]+)", str(line))
-                if hit:
-                    note = "no " + hit.group(1)
+            note = shortage_note((tl.get("agent_actions") or {}).get(name, []))
             stock = float((me.get("inventory") or {}).get(good, 0.0) or 0.0) if good else 0.0
             m.observe(city["turn"], good, price, made, sold, sp["_rev"], sp["_workers"], sp["_gold"], w, rank, rival, note, stock, rivals)
             m.close_last_order()

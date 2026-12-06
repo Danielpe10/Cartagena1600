@@ -431,6 +431,9 @@ def start_1586(sim: Any) -> Dict[str, int]:
                                     "description": "El incendio de 1586 dejó en ruinas {} de {}.".format(kind_es(kind_of(b), "el"), a.name)})
     for i in damaged:
         blds[i][1].condition = "damaged"
+    # what burned and how, kept with the world (a save carries it): the 1586 map ties its houses to these
+    # (ashes_view.py).  Nothing in the simulation reads it.
+    sim.burned_1586 = [(b, condition_of(b)) for _a, b in blds]
     return {"razed": len(razed), "damaged": len(damaged), "sound": n - len(razed) - len(damaged)}
 
 

@@ -61,9 +61,10 @@ VERBS: Dict[str, dict] = {
     "DUMP":  {"args": "<good>", "standing": "sells that good",
               "limit": "asks market price x AGENT_ACTION_DUMP_DISCOUNT", "es": "liquida existencias"},
     "HIRE":  {"args": "<n> [farm|mill|workshop]", "standing": "has a building (of that kind, if one is named)",
-              "limit": "AGENT_ACTION_MAX_HEADCOUNT_STEP per order; building capacity; the input on hand must feed the hands already there", "es": "contrata brazos"},
+              "limit": "AGENT_ACTION_MAX_HEADCOUNT_STEP per order; building capacity; the input on hand must feed the hands already there; a hire that would leave fewer hands than one batch takes brings a whole crew", "es": "contrata brazos"},
     "FIRE":  {"args": "<n> [farm|mill|workshop]", "standing": "has a building (of that kind, if one is named)",
-              "limit": "AGENT_ACTION_MAX_HEADCOUNT_STEP per order", "es": "despide brazos"},
+              "limit": "AGENT_ACTION_MAX_HEADCOUNT_STEP per order; a cut that would leave fewer hands than one batch takes lets them all go",
+              "es": "despide brazos"},
     "STOCK": {"args": "<input good> <units to keep in store> [max <price>]",
               "standing": "has a mill or workshop that uses that input",
               "limit": "stock cut to AGENT_BUY_MAX_TURNS_OF_USE turns of full use and to AGENT_BUY_MAX_CASH_FRACTION of cash",
@@ -401,6 +402,14 @@ def _find_agent(sim: Any, name: str) -> Any:
     return None
 
 
+def _crew(b: Any) -> int:
+    """Hands one batch of a mill or workshop takes (the recipe's workers); 1 for anything else."""
+    if str(getattr(b, "building_type", "")) not in ("mill", "workshop"):
+        return 1
+    from resources import RECIPES
+    return max(1, int((RECIPES.get(_output_good(b)) or {}).get("workers", 1) or 1))
+
+
 def _output_good(b: Any) -> Optional[str]:
     attr = _OUTPUT_ATTR.get(str(getattr(b, "building_type", "")))
     chain = getattr(b, "chain", None)
@@ -686,6 +695,9 @@ def _execute(sim: Any, agent: Any, name: str, act: dict, turn: int,
     if act["verb"] == "HIRE":
         b = max(buildings, key=lambda x: cap(x) - int(x.workers))
         target = min(cap(b), int(b.workers) + n)
+        crew = _crew(b)
+        if 0 < target < crew:                     # fewer hands than a batch takes make nothing: a whole crew or none
+            target = crew if cap(b) >= crew else int(b.workers)
         # means: no more hands where the input on hand does not feed the hands already there
         row = next((r for r in buildings_table(agent, _npc_buildings(agent)) if r["where"] == str(getattr(b, "building_type", ""))), None)
         if row and row["enough_for"] is not None and row["can_make"] and target > int(b.workers) \
@@ -703,6 +715,9 @@ def _execute(sim: Any, agent: Any, name: str, act: dict, turn: int,
     else:
         b = max(buildings, key=lambda x: int(x.workers))
         target = max(0, int(b.workers) - n)
+        crew = _crew(b)
+        if 0 < target < crew:                     # one hand left where a batch takes two makes nothing and costs wages
+            target = 0
     before = int(b.workers)
     if target == before:
         return False, "no hay margen para {} brazos".format("contratar" if act["verb"] == "HIRE" else "despedir")

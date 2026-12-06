@@ -347,7 +347,10 @@ class Mill(Building):
                 result += f"  {invest_log}"
             return result
 
-        base_msg = f"Mill idle — insufficient {raw}."
+        if batches_w == 0 and rc_have >= rc_per:          # the input is there, the hands are not (TRACE 2026-12-04)
+            base_msg = f"Mill idle — needs {recipe['workers']} workers for a batch (has {self.workers}); {rc_have:.0f} {raw} on hand."
+        else:
+            base_msg = f"Mill idle — insufficient {raw}."
         return f"{base_msg}  {invest_log}".strip() if invest_log else base_msg
 
     # ------------------------------------------------------------------

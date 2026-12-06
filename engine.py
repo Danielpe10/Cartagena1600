@@ -43,7 +43,7 @@ import json
 import os
 import random
 import sys
-from typing import Dict, List, Optional
+from typing import Any, Dict, List, Optional
 
 # ── Path guard ────────────────────────────────────────────────────────────
 # Ensures bare imports (market, town, config, etc.) resolve correctly
@@ -2847,6 +2847,9 @@ class SimEngine:
         - Finisher / integrated Casas can sell finished goods to Town every turn
           and don't need warehousing yet (fleet-window timing comes later).
         """
+        excess_turns = config.BODEGA_DEPOSIT_EXCESS_TURNS
+        self._process_bodega_withdrawals(solvent_agents, excess_turns)
+
         # Sort by free capacity — prefer the most-available bodega
         available = sorted(
             [b for b in self.bodegas if not b.bankrupt and b.capacity_free >= 1.0],
@@ -2856,41 +2859,52 @@ class SimEngine:
         if not available:
             return
 
-        excess_turns = config.BODEGA_DEPOSIT_EXCESS_TURNS
-
         for agent in solvent_agents:
             if not isinstance(agent, Casa):
                 continue
-
-            # ── Farms: excess raw crop ───────────────────────────────────
-            for farm in agent.farms:
-                raw          = farm.chain.raw
-                held         = agent.inventory.get(raw, 0.0)
-                weekly_yield = farm.land * farm._yield_per_field
-                threshold    = max(4.0, weekly_yield * excess_turns)
-                excess       = max(0.0, held - threshold)
+            for good, threshold in self._bodega_thresholds(agent, excess_turns).items():
+                excess = max(0.0, agent.inventory.get(good, 0.0) - threshold)
                 if excess >= 1.0:
                     for bod in available:
-                        deposited = bod.deposit(
-                            agent.id, agent.name, raw, excess, agent.inventory
-                        )
-                        if deposited >= 0.5:
+                        if bod.deposit(agent.id, agent.name, good, excess, agent.inventory) >= 0.5:
                             break
 
-            # ── Mills: excess intermediate goods ─────────────────────────
-            for mill in agent.mills:
-                inter     = mill.chain.intermediate
-                held      = agent.inventory.get(inter, 0.0)
-                cap       = mill._capacity_top
-                threshold = max(6.0, cap * excess_turns)
-                excess    = max(0.0, held - threshold)
-                if excess >= 1.0:
-                    for bod in available:
-                        deposited = bod.deposit(
-                            agent.id, agent.name, inter, excess, agent.inventory
-                        )
-                        if deposited >= 0.5:
-                            break
+    @staticmethod
+    def _bodega_thresholds(agent: Any, excess_turns: int) -> Dict[str, float]:
+        """The stock a house keeps of each good it grows or mills before the rest goes to a Bodega: its buildings'
+        turns of yield (farms) or capacity (mills) for that good, summed, with a floor.  One figure per good, used by
+        deposits and withdrawals alike, so two buildings of one good never move stock out and back (QA 2026-12-04, F2)."""
+        out: Dict[str, float] = {}
+        for farm in agent.farms:
+            g = farm.chain.raw
+            out[g] = out.get(g, 0.0) + farm.land * farm._yield_per_field * excess_turns
+        for g in list(out):
+            out[g] = max(config.BODEGA_KEEP_FLOOR_RAW, out[g])
+        mills: Dict[str, float] = {}
+        for mill in agent.mills:
+            g = mill.chain.intermediate
+            mills[g] = mills.get(g, 0.0) + mill._capacity_top * excess_turns
+        for g, v in mills.items():
+            out[g] = max(out.get(g, 0.0), max(config.BODEGA_KEEP_FLOOR_INTERMEDIATE, v))
+        return out
+
+    def _process_bodega_withdrawals(self, solvent_agents: list, excess_turns: int) -> None:
+        """Stock a house put in a Bodega comes back out when its own stock falls below the deposit threshold, so
+        it is offered for sale again (TRACE 2026-12-04: Bodega.withdraw had no caller, and 566 clay, 192 cane
+        and 65 leaf sat there for good).  Back up to the threshold only, so nothing goes in and out in one turn.
+        Across turns some does: the turn posts its sell orders before deposits and the market clears after them, so
+        a harvest that lifts the stock over the threshold goes back in before it can sell (QA 2026-12-04, F1: about a
+        quarter of what is withdrawn, at no cost in money; the order of posting, depositing and clearing is the
+        older question of sellers' stock, Bruno's)."""
+        for agent in solvent_agents:
+            if not isinstance(agent, Casa):
+                continue
+            for good, threshold in self._bodega_thresholds(agent, excess_turns).items():
+                room = threshold - agent.inventory.get(good, 0.0)
+                for bod in self.bodegas:
+                    if room < 1.0:
+                        break
+                    room -= bod.withdraw(agent.id, good, room, agent.inventory)
 
     def _was_bankrupt(self, agent: Agent, current_turn: int) -> bool:
         """True if agent was already bankrupt before this turn."""

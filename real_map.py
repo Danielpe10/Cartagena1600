@@ -48,7 +48,7 @@ def _grid_file(name: str) -> dict:
             "_build_map", os.path.join(_ROOT, "tools", "maps", "build_map.py"))
         mod = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(mod)
-        mod.main(name)
+        mod.write_grid(name)                                 # the tiles only: the pictures are redrawn by hand (build_map.py)
     with open(grid_path, encoding="utf-8") as f:
         return json.load(f)
 

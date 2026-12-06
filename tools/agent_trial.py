@@ -122,7 +122,7 @@ def main():
     ap.add_argument("--turns", type=int, default=30)
     ap.add_argument("--seed", type=int, default=1700)
     ap.add_argument("--scenario", default="cartagena_1600")
-    ap.add_argument("--provider", default="offline", help="offline | xai | gemini | anthropic")
+    ap.add_argument("--provider", default="offline", help="offline | local | xai | gemini | anthropic")
     ap.add_argument("--budget", type=float, default=1.0, help="USD cap for this run")
     ap.add_argument("--every", type=int, default=3,
                     help="ask each house at least every N turns (and sooner when something changes); 1 = every turn")

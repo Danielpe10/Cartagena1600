@@ -4,6 +4,7 @@
 # Launch:
 #   python play_server.py                          # default scenario
 #   python play_server.py --scenario frontier      # frontier scenario
+#   python play_server.py --start 1586 --spectate  # the city after Drake's fire (scenario cartagena_1600)
 #   python play_server.py --seed 1700 --port 5000
 #
 # Or via main.py:
@@ -27,6 +28,7 @@ import city_map as _city_map
 app  = Flask(__name__)
 CORS(app)
 _sim: Optional[SimEngine] = None
+_recorder = None          # run_record.RunRecorder of this run (set in __main__)
 
 # ── Production-chain groups (for tariff & import panels) ─────────────────────
 CHAIN_GROUPS = [
@@ -3472,6 +3474,7 @@ async function nextTurn() {{
   msg.textContent = 'Procesando…';
   try {{
     const res = await fetch('/turn', {{method:'POST'}});
+    if (res.status === 409) {{ msg.textContent = (await res.json()).error || 'La partida terminó'; return; }}
     if (!res.ok) throw new Error('HTTP ' + res.status);
     const d = await res.json();
     const tl = d.turn_log;
@@ -5162,20 +5165,56 @@ def end_run():
     logs_dir  = os.path.join(_ROOT, "logs")
     os.makedirs(logs_dir, exist_ok=True)
     ts        = _dt.datetime.now().strftime("%Y%m%d_%H%M%S")
-    n_turns   = len(_sim.log)
-    seed      = getattr(_sim, "seed", 1700)
-    base_name = f"run_{ts}_s{seed}_t{n_turns}"
-    txt_path  = os.path.join(logs_dir, base_name + ".txt")
-    html_path = os.path.join(logs_dir, base_name + ".html")
-    try:
-        _sim.export_txt(txt_path)
-    except Exception as e:
-        return jsonify({"ok": False, "error": f"export_txt: {e}"}), 500
-    try:
-        _sim.export_html(html_path)
-    except Exception as e:
-        html_path = None   # txt saved successfully; html failed non-fatally
-    return jsonify({"ok": True, "txt": txt_path, "html": html_path, "turns": n_turns})
+    with _spectate._step_lock:                   # never a world half way through a turn (QA re-check 2026-12-04, 1)
+        n_turns   = len(_sim.log)
+        seed      = getattr(_sim, "seed", 1700)
+        base_name = f"run_{ts}_s{seed}_t{n_turns}"
+        txt_path  = os.path.join(logs_dir, base_name + ".txt")
+        html_path = os.path.join(logs_dir, base_name + ".html")
+        try:
+            _sim.export_txt(txt_path)
+        except Exception as e:
+            return jsonify({"ok": False, "error": f"export_txt: {e}"}), 500
+        try:
+            _sim.export_html(html_path)
+        except Exception as e:
+            html_path = None   # txt saved successfully; html failed non-fatally
+        folder = _recorder.checkpoint("Guardar log") if _recorder else None   # the record as it stands; the game goes on
+    return jsonify({"ok": True, "txt": txt_path, "html": html_path, "turns": n_turns, "folder": folder})
+
+
+def scenario_for(start: str, scenario: Optional[str] = None) -> str:
+    """The roster of houses a run plays: --scenario when given; else cartagena_1600 for the 1586 start (Daniel,
+    2026-12-04: the default roster keeps the 1650/1780 houses, which sell to nobody local and went 12-26 bankrupt
+    in 146 turns, against 2-6 on cartagena_1600; _crew_scratch TRACE_2026-12-04_bankruptcies_1586), default for 1600."""
+    if scenario:
+        return scenario
+    return "cartagena_1600" if str(start) == "1586" else "default"
+
+
+def finish_on_exit() -> None:
+    """At exit (Ctrl+C, docker compose down): finish the run's record.  It waits for a turn under way, so the world it
+    writes is a whole turn and not one half run, and for an ending already being written (--turns reached) to end; and
+    it ignores further Ctrl+C and stop signals while it writes (QA 2026-12-04, D1-D3)."""
+    import signal
+    for sig in (signal.SIGINT, signal.SIGTERM):
+        try:
+            signal.signal(sig, signal.SIG_IGN)
+        except (ValueError, OSError):            # not the main thread (tests), or not a signal this system has
+            pass
+    if _recorder is None:
+        return
+    with _spectate._step_lock:
+        _recorder.finish("server stopped")
+
+
+def port_in_use(port: int) -> bool:
+    """Something already answers on 127.0.0.1:port (on Windows a second server can hold the same port, and the older
+    one answers: 2026-12-04, a forgotten server showed the 1600 city to a 1586 run)."""
+    import socket as _socket
+    with _socket.socket(_socket.AF_INET, _socket.SOCK_STREAM) as s:
+        s.settimeout(0.5)
+        return s.connect_ex(("127.0.0.1", int(port))) == 0
 
 
 @app.route('/turn', methods=['POST'])
@@ -5183,7 +5222,14 @@ def advance_turn():
     """Advance the simulation by one turn and return the turn log."""
     if _sim is None:
         return jsonify({"error": "Simulation not started"}), 503
-    turn_log = _sim.run_turn()
+    with _spectate._step_lock:                   # one turn at a time, and no view of a turn half run (QA 2026-12-04, 5)
+        if _spectate.max_turns is not None and int(_sim.turn or 0) >= _spectate.max_turns:
+            if _recorder:
+                _recorder.finish("turns reached")
+            return jsonify({"error": "La partida terminó en el turno {} (--turns)".format(_sim.turn), "ended": True}), 409
+        turn_log = _sim.run_turn()
+        if _recorder:
+            _recorder.turn(turn_log, _spectate._ashes_state() or None)
     return jsonify({"ok": True, "turn_log": turn_log})
 
 
@@ -5638,6 +5684,9 @@ if __name__ == '__main__':
                    help="Starting archetype: hacendado | comerciante | artesano | pescador | contrabandista")
     p.add_argument("--gold",   type=float, default=None, help="Override starting gold")
     p.add_argument("--port",   type=int,   default=5000, help="HTTP port (default 5000)")
+    p.add_argument("--host",   default="127.0.0.1",
+                   help="Address to listen on (default 127.0.0.1, this machine only). The Docker container uses "
+                        "0.0.0.0; compose.yaml publishes it on the host's 127.0.0.1 only (docs/DOCKER.md)")
     p.add_argument("--turns",  type=int,   default=200,  help="Max turns before sim ends")
     p.add_argument("--seed",   type=int,   default=1700, help="Random seed")
     p.add_argument("--spectate", action="store_true",
@@ -5645,12 +5694,32 @@ if __name__ == '__main__':
     p.add_argument("--no-browser", action="store_true", help="Do not open a browser window")
     p.add_argument("--map", default="standard",
                    help="Map shown in the spectator view: standard, or a plan map in studio/maps (cartagena_real)")
+    p.add_argument("--start", default="1600", choices=["1600", "1586"],
+                   help="1586: the city after Drake's fire (config.START_1586_THIRDS), shown on the real map's 1586 "
+                        "layer unless --map says otherwise; 1600: the standing city (default)")
+    p.add_argument("--scenario", default=None, choices=sorted(cfg.SCENARIO_CONFIGS),
+                   help="Roster of houses (config.SCENARIO_CONFIGS). Default: cartagena_1600 with --start 1586, "
+                        "else default")
     args = p.parse_args()
+    args.scenario = scenario_for(args.start, args.scenario)
+
+    # Another server already answering on this port would take the browser's requests: on Windows two servers can
+    # hold one port, and the older one answers (2026-12-04: a forgotten server showed the 1600 city to a 1586 run).
+    if port_in_use(args.port):
+        print(f"\n  ERROR: something is already serving http://127.0.0.1:{args.port}.")
+        print(f"  Stop it first (PowerShell: Get-NetTCPConnection -LocalPort {args.port} -State Listen | "
+              f"Select OwningProcess; then Stop-Process -Id <id>), or use --port <another>.\n")
+        sys.exit(1)
+
+    if args.start == "1586":
+        cfg.START_1586_THIRDS = True
+        if args.map == "standard":
+            args.map = "cartagena_real"
     _spectate.use_map(args.map)
 
     # Boot simulation
     from engine import SimEngine
-    _sim = SimEngine(seed=args.seed)
+    _sim = SimEngine(seed=args.seed, scenario=args.scenario)
 
     # Add player if --player given
     if args.player:
@@ -5663,11 +5732,37 @@ if __name__ == '__main__':
     else:
         print("  Sin jugador — arranca sin Casa del jugador. Usa --player \"Nombre\" para entrar.")
 
-    print(f"  Semilla: {args.seed}  |  Puerto: {args.port}")
-    _open_url = f"http://localhost:{args.port}" + ("/spectate" if args.spectate else "")
+    print(f"  Semilla: {args.seed}  |  Puerto: {args.port}  |  Arranque: {args.start}  |  Escenario: {args.scenario}  |  Mapa: {args.map}")
+
+    # The run's record: logs/runs/<stamp>_s<seed>_<start>/, written every turn and finished at the end (run_record.py)
+    import run_record
+    _brain = _spectate.brain()
+    _recorder = run_record.RunRecorder(
+        _sim, {"argv": sys.argv[1:], "start": args.start, "scenario": args.scenario, "map": args.map, "spectate": args.spectate,
+               "player": args.player, "archetype": args.archetype if args.player else None, "max_turns": args.turns,
+               "provider": _brain.status().get("provider"), "model": _brain.status().get("model")},
+        thoughts=lambda: _brain.thoughts_since(0), brain_status=_brain.status,
+        brain_report=getattr(_brain, "run_report", None))
+    _spectate.on_turn = _recorder.turn
+    _spectate.on_end = _recorder.finish
+    _spectate.max_turns = args.turns
+    atexit.register(finish_on_exit)
+    # SIGTERM (docker compose down / docker stop, Ctrl+C on `docker compose up`) ends Python without running atexit, so
+    # the record above would never be finished (seen 2026-12-04: exit 143, no "Partida guardada"). Exit normally instead;
+    # a second SIGTERM while the record is written is ignored (QA 2026-12-04, D3).
+    import signal
+
+    def _on_sigterm(signum, frame):
+        signal.signal(signal.SIGTERM, signal.SIG_IGN)
+        sys.exit(0)
+    signal.signal(signal.SIGTERM, _on_sigterm)
+    print(f"  Cerebro: {_brain.status().get('provider')}  |  Turnos: hasta {args.turns}  |  Parar: Ctrl+C (guarda todo)")
+    # 127.0.0.1, not localhost: on Windows "localhost" tries IPv6 first and waits about 2 s on every request
+    # before it falls back to the IPv4 address the server listens on (measured 2026-12-04).
+    _open_url = f"http://127.0.0.1:{args.port}" + ("/spectate" if args.spectate else "")
     print(f"  Abriendo {_open_url} ...")
-    print(f"  Vista espectador (OBS): http://localhost:{args.port}/spectate")
+    print(f"  Vista espectador (OBS): http://127.0.0.1:{args.port}/spectate")
     import threading, webbrowser
     if not args.no_browser:
         threading.Timer(1.2, lambda: webbrowser.open(_open_url)).start()
-    app.run(debug=False, port=args.port)
+    app.run(debug=False, host=args.host, port=args.port)
