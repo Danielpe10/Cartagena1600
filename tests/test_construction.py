@@ -3,8 +3,8 @@ materials and the houses that make piedra, cal and teja. Run:
 python -m pytest tests/test_construction.py -q"""
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-import config
-from engine import SimEngine
+from c1600.sim import config
+from c1600.sim.engine import SimEngine
 
 
 def test_houses_never_buy_the_depots_stock_from_the_reserve():
@@ -50,7 +50,7 @@ def _lots_by_seller(log):
 def test_a_house_buys_only_the_countrysides_units_of_a_depot_good_and_pays_campo():
     """Reserve of 50 cut_timber, 40 of them the Crown's: a house that wants 30 gets the
     countryside's 10, pays CAMPO for them, and the Crown's 40 stay."""
-    import ledger
+    from c1600.sim import ledger
     e = SimEngine(seed=1700, verbose=False)
     t = e.town
     t.endowment["cut_timber"] = 50.0
@@ -71,7 +71,7 @@ def test_a_house_buys_only_the_countrysides_units_of_a_depot_good_and_pays_campo
 
 
 def test_the_depots_purchases_are_the_crowns_and_the_countryside_regenerates_beside_them():
-    from town import Town
+    from c1600.systems.town import Town
     t = Town()
     g = "fired_brick"
     free = config.TOWN_DEPOT_GOODS[g] * config.TOWN_ENDOWMENT_CAP_TURNS
@@ -137,9 +137,9 @@ def test_the_depot_spends_one_budget_per_turn():
 # ── G4: the material gates ────────────────────────────────────────────────
 
 import pytest
-import buildings.housing as housing
-from governor import _MATERIAL_SHORT_ES
-from resources import building_inputs
+from c1600.buildings import housing
+from c1600.systems.governor import _MATERIAL_SHORT_ES
+from c1600.sim.resources import building_inputs
 
 NEW_GOODS = ("piedra", "cal", "teja")
 
@@ -291,7 +291,7 @@ def test_the_depot_calls_its_sellers_from_a_rotating_start():
 
 
 def test_depot_call_order_rotates_over_the_holders_only():
-    from engine import depot_call_order
+    from c1600.sim.engine import depot_call_order
 
     class H:
         def __init__(self, name, held, bankrupt=False):
@@ -336,7 +336,7 @@ def test_a_mill_with_unsold_stock_and_no_inputs_sheds_hands():
 
 def test_staffing_cap_holds_a_workshop_to_its_stock_and_inputs():
     e = SimEngine(seed=1700, scenario="cartagena_1600", verbose=False)
-    from resources import RECIPES
+    from c1600.sim.resources import RECIPES
     ws = next(w for a in e.agents for w in getattr(a, "workshops", []) or [])
     fin = ws.chain.finished
     inputs = RECIPES[fin]["inputs"]

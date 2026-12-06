@@ -14,8 +14,8 @@ sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 
 import golden
-import politics
-from engine import SimEngine
+from c1600.systems import politics
+from c1600.sim.engine import SimEngine
 
 
 def _town():
@@ -85,7 +85,7 @@ def test_a_loan_from_an_older_save_takes_its_principal_from_the_balance():
 def test_a_town_that_gets_its_base_demand_of_every_good_is_fully_content():
     """The basket rows are scaled to the town's base demand (ruled 2026-12-04). Before, they summed to
     more (bread 67 against 40), so a good bought in full could not score full."""
-    import config
+    from c1600.sim import config
     with golden.clean_room():
         town = _town()
         scale = town.population / config.DEMAND_SCALE_POP

@@ -18,7 +18,7 @@ Simulation and economy work is a different desk: see `docs/WORKSTREAM_ECONOMY_RE
 | The city as a picture (scale, yards, which sprite goes in which zone, which house lives where) | `studio/world.json` | yes |
 | Raw generated images, sliced sprites, contact sheets | `art_raw/` | no (git-ignored) |
 | Game-ready sprites and their manifest | `static/buildings/`, `static/buildings.json` | yes |
-| Characters (drawn in code for now) | `build_characters.py` → `static/characters.png` + `.json` | yes |
+| Characters (drawn in code for now) | `tools/art/build_characters.py` → `static/characters.png` + `.json` | yes |
 | The view | `static/spectate.html` + `spectate.py` | yes |
 
 ## Who does what

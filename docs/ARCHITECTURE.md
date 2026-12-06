@@ -4,7 +4,7 @@
 
 ## The layers
 
-All modules sit at the repository root except `agents/`, `buildings/`, `cerebro/`, `tools/` and `tests/`. The layers below are a reading of who imports whom, not folders.
+Since 2026-12-05 the layers are folders of the `c1600` package (`STRUCTURE.md`): `server`, `brain`, `orders`, `sim` (the orchestrator and foundations), `systems`, `houses` and `buildings`, `map`. The table keeps the module names.
 
 ```mermaid
 flowchart TD

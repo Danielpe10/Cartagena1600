@@ -4,8 +4,8 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-import intel
-from intel import IntelBook
+from c1600.systems import intel
+from c1600.systems.intel import IntelBook
 
 ALIVE = {"Aguirre", "Algodón", "Obraje", "Cacao"}
 BOOKS = {("Obraje", "STOCK", "cloth"): 12.0, ("Obraje", "PRICE", "cloth"): 27.0, ("Obraje", "GOLD", ""): 900.0,

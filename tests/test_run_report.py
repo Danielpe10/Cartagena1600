@@ -12,9 +12,9 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.join(ROOT, "cerebro"))
 
-import agent_actions                    # noqa: E402
-import cerebro_cartagena as c          # noqa: E402
-from engine import SimEngine            # noqa: E402
+from c1600.orders import agent_actions                    # noqa: E402
+from c1600.brain import cerebro_cartagena as c          # noqa: E402
+from c1600.sim.engine import SimEngine            # noqa: E402
 
 CAST = ["Casa Aguirre"]
 

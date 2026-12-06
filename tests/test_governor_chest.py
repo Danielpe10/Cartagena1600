@@ -8,9 +8,9 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 
-import config
+from c1600.sim import config
 import golden
-from engine import SimEngine
+from c1600.sim.engine import SimEngine
 
 
 def test_the_ratchet_sits_inside_the_residencias_band():
@@ -91,7 +91,7 @@ def test_a_governor_agent_may_order_what_the_rule_may_spend():
     the rule's works; an agent in the Governor's seat may order up to the same cap (never below
     GOV_ORDER_SPEND_MAX_MULT times full effect), and an ordered housing line meets the building fund
     the rule meets."""
-    import agent_actions as aa
+    from c1600.orders import agent_actions as aa
     with golden.clean_room():
         e = SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")
         for _ in range(4):

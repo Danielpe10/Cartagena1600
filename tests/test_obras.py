@@ -5,11 +5,11 @@ import copy, json, os, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 import pytest
-import config
-import obras
-import agent_actions as aa
-from engine import SimEngine
-from agents.casa import Casa
+from c1600.sim import config
+from c1600.systems import obras
+from c1600.orders import agent_actions as aa
+from c1600.sim.engine import SimEngine
+from c1600.houses.casa import Casa
 
 
 def _engine(seed=1700, start=False, monkeypatch=None):
@@ -541,7 +541,7 @@ def test_a_bankrupt_owners_work_is_abandoned(monkeypatch):
 
 
 def test_an_abandoned_new_building_never_comes_into_service(monkeypatch):
-    from buildings.workshop import Workshop
+    from c1600.buildings.workshop import Workshop
     e = _engine(monkeypatch=monkeypatch)
     for _ in range(3):
         e.run_turn()
@@ -739,7 +739,7 @@ def test_the_start_is_off_by_default_and_moves_nothing():
 
 # --------------------------------------------------------------------------- the depot
 def test_the_reserve_keeps_what_the_depot_bought():
-    from town import Town
+    from c1600.systems.town import Town
     t = Town(population=8000)
     for good, regen in config.TOWN_DEPOT_GOODS.items():
         t.endowment[good] = t.depot_cap(good)              # filled by the depot to its cap
@@ -755,7 +755,7 @@ def test_the_reserve_keeps_what_the_depot_bought():
 
 def test_every_housing_tier_fits_under_the_depot_cap():
     """The reserve can hold a whole bill of each housing tier (Casas Grandes: 40 fired_brick)."""
-    from town import Town
+    from c1600.systems.town import Town
     t = Town(population=8000)
     for tier, bill in config.GOV_HOUSING_MATERIAL_COSTS.items():
         for good, qty in bill.items():
@@ -768,7 +768,7 @@ def test_every_housing_tier_fits_under_the_depot_cap():
 # --------------------------------------------------------------------------- works and the house's own inputs
 def _calera(e):
     """The house whose mill burns piedra into cal."""
-    from resources import building_inputs
+    from c1600.sim.resources import building_inputs
     for a in e.agents:
         if isinstance(a, Casa) and not a.bankrupt:
             m = next((b for b in a.buildings if "piedra" in building_inputs(b)), None)
@@ -860,10 +860,10 @@ def test_works_solvency_puts_the_1586_switch_back_as_it_was(monkeypatch):
 def test_the_page_shows_what_the_engine_charges_and_the_worth_counts_what_was_paid(monkeypatch):
     """PR #12 note, finding 2; definitions note 9: the Construir page showed deed + budget
     while the engine charged the work's cost + budget, and the worth counted the deed."""
-    from player import BUILDING_CATALOGUE, building_prices, new_building_work_cost
+    from c1600.houses.player import BUILDING_CATALOGUE, building_prices, new_building_work_cost
     shown = building_prices()
     assert set(shown) == set(BUILDING_CATALOGUE)
-    page = open(os.path.join(ROOT, "play_server.py"), encoding="utf-8").read()      # flask need not be installed
+    page = open(os.path.join(ROOT, "c1600/server/play_server.py"), encoding="utf-8").read()      # flask need not be installed
     assert "_BUILD_CATALOGUE_JS = json.dumps(_building_prices()" in page
     assert "const BUILDING_CATALOGUE_JS = {_BUILD_CATALOGUE_JS};" in page
     assert "'Obra: ' + spec.work + ' PoE + capital: '" in page and "spec.deed_price" not in page
@@ -905,7 +905,7 @@ def test_the_works_lines_agree_in_gender_and_number(monkeypatch):
     assert obras.turns_es(1) == "1 vuelta" and obras.turns_es(4) == "4 vueltas"
     e = _engine(monkeypatch=monkeypatch)
     a = next(x for x in e.agents if isinstance(x, Casa) and x.farms and not x.bankrupt)
-    from buildings.farm import Farm
+    from c1600.buildings.farm import Farm
     new = Farm(chain=a.farms[0].chain, land=2, rng=e.rng)
     e.obras.open(a, new, "new", "thatch", e.turn)
     text = e.obras.pending_events[-1]["description"]

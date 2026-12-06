@@ -24,10 +24,10 @@ for p in (ROOT, os.path.join(ROOT, "cerebro"), os.path.join(ROOT, "tools")):
         sys.path.insert(0, p)
 
 import agent_trial                                    # noqa: E402
-import cerebro_cartagena as brain_mod                 # noqa: E402
+from c1600.brain import cerebro_cartagena as brain_mod                 # noqa: E402
 
-VERSIONED = ["cerebro/cerebro_cartagena.py", "cerebro/house_memory.py", "agent_actions.py", "gremios.py",
-             "petitions.py", "messages.py", "config.py", "market.py", "governor.py"]
+VERSIONED = ["c1600/brain/cerebro_cartagena.py", "c1600/brain/house_memory.py", "c1600/orders/agent_actions.py", "c1600/systems/gremios.py",
+             "c1600/systems/petitions.py", "c1600/systems/messages.py", "c1600/sim/config.py", "c1600/systems/market.py", "c1600/systems/governor.py"]
 
 
 def code_version() -> str:

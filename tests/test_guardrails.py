@@ -6,11 +6,11 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.join(ROOT, "cerebro"))
 
-import glossary
-import chronicle
-import events
-import residencia
-import cerebro_cartagena as cb
+from c1600.sim import glossary
+from c1600.sim import chronicle
+from c1600.sim import events
+from c1600.systems import residencia
+from c1600.brain import cerebro_cartagena as cb
 
 
 def test_scrub_removes_accusations_lineage_casta_and_insults():
@@ -38,7 +38,7 @@ def test_the_brain_applies_the_guard_to_speech():
 
 
 def test_the_rule_is_in_the_prompt_for_houses_and_governor():
-    src = open(os.path.join(ROOT, "cerebro", "cerebro_cartagena.py"), encoding="utf-8").read()
+    src = open(os.path.join(ROOT, "c1600", "brain", "cerebro_cartagena.py"), encoding="utf-8").read()
     assert src.count("_glossary().SPEECH_RULE") == 2
 
 
@@ -55,20 +55,20 @@ def test_holy_office_no_longer_fines_price_fixing():                       # F1
 
 
 def test_retired_enslaved_gauge():                                           # F3
-    for page in ("export_html.py", "play_server.py"):
+    for page in ("c1600/server/export_html.py", "c1600/server/play_server.py"):
         src = open(os.path.join(ROOT, page), encoding="utf-8").read()
         assert "Palenque" not in src and "_esc_" not in src and "escCalma" not in src, page
         assert "Fuerza Cautiva" not in src and "BENKOS" not in src, page
 
 
 def test_no_gauge_or_rule_is_made_of_people_off_the_payroll():               # E10
-    for page in ("export_html.py", "play_server.py"):
+    for page in ("c1600/server/export_html.py", "c1600/server/play_server.py"):
         src = open(os.path.join(ROOT, page), encoding="utf-8").read()
         assert "trabCalma" not in src and "_trab_calma" not in src, page
         assert "Desempleo" not in src and "sin trabajo" not in src, page
         assert "Desocupado" not in src and "ociosos" not in src, page        # rewritten as own-account work, 2026-12-04
         assert "Ambulante" not in src, page                                   # renamed Oficial Sin Tienda, 2026-12-04
-    import config
+    from c1600.sim import config
     assert not hasattr(config, "FARM_LABOUR_SURPLUS_THRESHOLD")
 
 
@@ -81,7 +81,7 @@ def test_run_turn_is_no_longer_than_before_the_contracts_slice():           # K1
     """New work goes into its module (obras, muralla, town), not into engine.run_turn: it may not
     grow past its length at 48a3ef4, 1,016 lines counted by the parser."""
     import ast
-    src = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "engine.py"), encoding="utf-8").read()
+    src = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "c1600/sim/engine.py"), encoding="utf-8").read()
     fn = next(n for n in ast.walk(ast.parse(src)) if isinstance(n, ast.FunctionDef) and n.name == "run_turn")
     assert fn.end_lineno - fn.lineno + 1 <= 1016
 
@@ -109,57 +109,18 @@ def test_code_names_the_branch_of_a_document_it_cites_from_another_branch():   #
 
 def test_the_contentment_of_the_city_has_one_name():                             # C6, 2026-12-04
     """English "contentment", Spanish "contento", wherever people or agents read it."""
-    for page in ("export_html.py", "play_server.py", "spectate.py", os.path.join("static", "spectate.html")):
+    for page in ("c1600/server/export_html.py", "c1600/server/play_server.py", "c1600/server/spectate.py", os.path.join("static", "spectate.html")):
         src = open(os.path.join(ROOT, page), encoding="utf-8").read()
         for old in ("Felicidad", "felicidad", "Satisfacción", "satisfacción", "Satisf:", "Ánimo", "ánimo"):
             assert old not in src, (page, old)
         for old in ("Estrato", "estrato", "Estament", "Vueltas", " pesos"):   # calidad, turno, PoE on the pages (C6)
             assert old not in src, (page, old)
-    brief = open(os.path.join(ROOT, "cerebro", "cerebro_cartagena.py"), encoding="utf-8").read()
+    brief = open(os.path.join(ROOT, "c1600", "brain", "cerebro_cartagena.py"), encoding="utf-8").read()
     assert "Mood of the city" not in brief and "Contentment of the city" in brief
 
 
 ROOT_MODULES = {    # the repository root is closed to new modules (docs/STRUCTURE.md, 2026-12-05)
-    "agent_actions.py",
-    "ashes_layer.py",
-    "ashes_view.py",
-    "build_characters.py",
-    "build_tileset.py",
-    "cabildo.py",
-    "chronicle.py",
-    "city_map.py",
-    "config.py",
-    "engine.py",
-    "events.py",
-    "export_html.py",
-    "fleet.py",
-    "glossary.py",
-    "governor.py",
-    "gremios.py",
-    "intel.py",
-    "ledger.py",
-    "maps.py",
-    "market.py",
-    "messages.py",
-    "muralla.py",
-    "obras.py",
-    "people.py",
-    "petitions.py",
-    "plan_lots.py",
-    "play_server.py",
-    "player.py",
-    "player_gates.py",
-    "politics.py",
-    "real_map.py",
-    "relations.py",
-    "residencia.py",
-    "resources.py",
-    "run_record.py",
-    "spectate.py",
-    "town.py",
-    "trade_policy.py",
-    "world.py",
-    "worldstate.py",
+    "play_server.py",   # the command everyone knows; it runs c1600/server/play_server.py
 }
 
 

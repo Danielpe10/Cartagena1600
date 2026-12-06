@@ -11,9 +11,9 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.join(ROOT, "cerebro"))
 
-import agent_actions
-import messages
-from engine import SimEngine
+from c1600.orders import agent_actions
+from c1600.systems import messages
+from c1600.sim.engine import SimEngine
 
 
 @pytest.fixture(autouse=True)
@@ -52,7 +52,7 @@ def test_households_pay_exactly_what_was_spent():
 
 # --------------------------------------------------------------------------- speech and letters
 def test_a_text_answer_is_scrubbed_like_a_typed_one():
-    import cerebro_cartagena as c
+    from c1600.brain import cerebro_cartagena as c
     e = SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")
     brain = c.Cerebro(provider="offline", background=False, governor_every=0)
     tl = e.run_turn()
@@ -71,12 +71,12 @@ def test_a_letter_cannot_close_its_own_quotation():
 
 
 def test_report_data_cannot_end_the_script_block():
-    src = open(os.path.join(ROOT, "export_html.py"), encoding="utf-8").read()
+    src = open(os.path.join(ROOT, "c1600/server/export_html.py"), encoding="utf-8").read()
     assert src.count("json.dumps(") == 1, "every value placed in the report goes through _js()"
     import ast                                         # the module needs matplotlib; the function does not
     fn = next(n for n in ast.parse(src).body if isinstance(n, ast.FunctionDef) and n.name == "_js")
     space = {"json": json}
-    exec(compile(ast.Module(body=[fn], type_ignores=[]), "export_html.py", "exec"), space)
+    exec(compile(ast.Module(body=[fn], type_ignores=[]), "c1600/server/export_html.py", "exec"), space)
     letter = {"words": "</script><img src=x onerror=alert(1)>"}
     out = space["_js"](letter)
     assert "<" not in out and json.loads(out) == letter
@@ -85,7 +85,7 @@ def test_report_data_cannot_end_the_script_block():
 def test_a_clean_line_is_left_exactly_as_it_came():
     """The guard re-joins sentences. Run on every line, it turned "27.5 pesos" into "27. 5 pesos"
     and made the stand-in repeat itself (QA review of 2026-12-04)."""
-    import cerebro_cartagena as c
+    from c1600.brain import cerebro_cartagena as c
     e = SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")
     brain = c.Cerebro(provider="offline", background=False, governor_every=0)
     tl = e.run_turn()

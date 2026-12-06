@@ -63,7 +63,7 @@ def clean_room(cast=()):
     """Run with a known cast and no orders left by an earlier world, and put back
     what was there. The cast and the order table live in agent_actions, for the
     whole process: without this the figures depend on CEREBRO_CAST and on what ran before."""
-    import agent_actions as aa
+    from c1600.orders import agent_actions as aa
     kept = (set(aa.PERSISTENT_HOUSES), dict(aa._overrides), aa.DECISIONS_FILE)
     aa.PERSISTENT_HOUSES = set(cast)
     aa._overrides.clear()
@@ -92,7 +92,7 @@ def _sizes(node, acc):
 
 
 def figures(seed: int, turns: int = TURNS, scenario: str = SCENARIO, script=None, cast=()) -> dict:
-    from engine import SimEngine
+    from c1600.sim.engine import SimEngine
     with clean_room(cast) as aa:
         e = SimEngine(seed=seed, verbose=False, scenario=scenario)
         unexplained, passed, given = 0.0, 0, 0

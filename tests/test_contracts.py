@@ -5,10 +5,10 @@ import os, random, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 import pytest
-import config
-import obras
-from engine import SimEngine
-from agents.casa import Casa
+from c1600.sim import config
+from c1600.systems import obras
+from c1600.sim.engine import SimEngine
+from c1600.houses.casa import Casa
 
 
 def _engine(seed=1700):
@@ -93,7 +93,7 @@ def test_reserve_stock_the_treasury_paid_for_is_sold_for_the_treasury_not_campo(
     """Bug 1: a house buying from the reserve paid CAMPO for every unit, even the units the
     treasury had paid for (the Governor's stimulus grain): city money left twice. Now the
     treasury's units go first and their money reaches the treasury at step 10b."""
-    import ledger
+    from c1600.sim import ledger
     e = _engine()
     e.run_turn()
     a = next(x for x in e.agents if isinstance(x, Casa) and not x.bankrupt and x.gold > 500)
@@ -150,7 +150,7 @@ def test_a_players_building_keeps_its_float_and_pays_out_only_the_cash_above_it(
     """Daniel, 2026-12-04 (E33; QA finding 1): the house keeps the operating budget as a float;
     only cash above it goes to the player; a loss draws the float down and later profits
     refill it before anything is paid out; a top-up raises the float."""
-    from player import PlayerCasa, PlayerBuilding
+    from c1600.houses.player import PlayerCasa, PlayerBuilding
 
     class House:
         gold, open_works = 200.0, []
@@ -211,8 +211,8 @@ def test_demolition_salvages_materials_and_makes_no_money():
 
 # =========================================================================== D. the wall by auction (remate)
 import json
-import agent_actions as aa
-import muralla
+from c1600.orders import agent_actions as aa
+from c1600.systems import muralla
 
 
 def _cried(seed=1700, turns=3, monkeypatch=None):
@@ -260,7 +260,7 @@ def test_bid_json_takes_exact_fields():
     assert aa.order_from_json({"verb": "BID", "obra": "muralla"})[0] is None
     assert aa.order_from_json({"verb": "BID", "obra": "puente", "price": 400})[0] is None
     assert aa.order_from_json({"verb": "BID", "obra": "muralla", "price": -5})[0] is None
-    assert "BID" in aa.VERBS and "BID" in __import__("cerebro.cerebro_cartagena", fromlist=["x"]).action_grammar("house")
+    assert "BID" in aa.VERBS and "BID" in __import__("c1600.brain.cerebro_cartagena", fromlist=["x"]).action_grammar("house")
 
 
 def test_bid_gates_for_an_agent(monkeypatch):
@@ -452,7 +452,7 @@ def test_a_winner_that_fails_to_deliver_loses_the_contract_and_pays_the_penalty(
     st = m.stretches[n - 1]
     assert st["state"] == "planned" and st["builder"] is None and st["_lienzo"].work is None
     assert m.failed == 1 and m.contract_of(a.name) is None and s["_work"] is None
-    import politics
+    from c1600.systems import politics
     laid = [l for l in e.politics.loans.values() if l["borrower"] == a.name and l["lender"] == politics.CROWN
             and l["kind"] == "fine" and l["issued"] == e.turn]
     assert len(laid) == 1 and laid[0]["principal"] == pytest.approx(fine)  # the fine: cash first, the rest owed to the Crown
@@ -588,7 +588,7 @@ def test_the_wall_over_a_long_run_keeps_money_explained_and_is_deterministic(tmp
 
 # --------------------------------------------------------------------------- market ties (PR #12 note, finding 1)
 def test_equal_bids_take_turns_and_share_a_short_offer():
-    from market import rotate_ties, tie_share
+    from c1600.systems.market import rotate_ties, tie_share
 
     class B:
         def __init__(self, n, p):

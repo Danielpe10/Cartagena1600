@@ -23,10 +23,10 @@ def _session_logs(tmp_path_factory):
 
 @pytest.fixture(autouse=True)
 def _logs_out_of_the_tree(_session_logs, monkeypatch):
-    import agent_actions
+    from c1600.orders import agent_actions
     monkeypatch.setattr(agent_actions, "DECISIONS_FILE", str(_session_logs / "decisions.jsonl"))
     try:
-        import cerebro_cartagena
+        from c1600.brain import cerebro_cartagena
         monkeypatch.setattr(cerebro_cartagena, "JOURNAL_FILE", str(_session_logs / "cerebro_journal.txt"))
     except ImportError:
         pass

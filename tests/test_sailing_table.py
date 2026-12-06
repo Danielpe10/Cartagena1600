@@ -7,8 +7,8 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
-import config
-import world
+from c1600.sim import config
+from c1600.systems import world
 
 
 def test_merchant_routes_from_cartagena_use_the_table():
@@ -25,7 +25,7 @@ def test_a_players_voyage_is_there_and_back():
 
 
 def test_the_game_pages_copy_of_the_ports_agrees():
-    src = open(os.path.join(ROOT, "play_server.py"), encoding="utf-8").read()
+    src = open(os.path.join(ROOT, "c1600/server/play_server.py"), encoding="utf-8").read()
     block = src[src.index("const EXPORT_PORTS_JS"):]
     block = block[:block.index("}};")]
     found = {m.group(1): (int(m.group(2)), float(m.group(3)))

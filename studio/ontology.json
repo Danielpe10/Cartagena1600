@@ -956,7 +956,7 @@
     }
   },
   "outside_accounts": {
-    "defined_in": "ledger.py",
+    "defined_in": "c1600/sim/ledger.py",
     "items": {
       "EXTERIOR": {
         "label_es": "puertos extranjeros"
@@ -1318,7 +1318,7 @@
     }
   },
   "moods": {
-    "defined_in": "cerebro/cerebro_cartagena.py MOODS",
+    "defined_in": "c1600/brain/cerebro_cartagena.py MOODS",
     "items": [
       "triunfante",
       "contento",
@@ -1375,67 +1375,67 @@
     "items": {
       "market": {
         "class": "Market",
-        "defined_in": "market.py"
+        "defined_in": "c1600/systems/market.py"
       },
       "gremios": {
         "class": "GremioBook",
-        "defined_in": "gremios.py"
+        "defined_in": "c1600/systems/gremios.py"
       },
       "petitions": {
         "class": "PetitionBook",
-        "defined_in": "petitions.py"
+        "defined_in": "c1600/systems/petitions.py"
       },
       "messages": {
         "class": "MessageBook",
-        "defined_in": "messages.py"
+        "defined_in": "c1600/systems/messages.py"
       },
       "relations": {
         "class": "RelationBook",
-        "defined_in": "relations.py"
+        "defined_in": "c1600/systems/relations.py"
       },
       "people": {
         "class": "PeopleBook",
-        "defined_in": "people.py"
+        "defined_in": "c1600/systems/people.py"
       },
       "intel": {
         "class": "IntelBook",
-        "defined_in": "intel.py"
+        "defined_in": "c1600/systems/intel.py"
       },
       "politics": {
         "class": "PoliticsBook",
-        "defined_in": "politics.py"
+        "defined_in": "c1600/systems/politics.py"
       },
       "cabildo": {
         "class": "CabildoBook",
-        "defined_in": "cabildo.py"
+        "defined_in": "c1600/systems/cabildo.py"
       },
       "residencia": {
         "class": "Residencia",
-        "defined_in": "residencia.py"
+        "defined_in": "c1600/systems/residencia.py"
       },
       "town": {
         "class": "Town",
-        "defined_in": "town.py"
+        "defined_in": "c1600/systems/town.py"
       },
       "governor": {
         "class": "Governor",
-        "defined_in": "governor.py"
+        "defined_in": "c1600/systems/governor.py"
       },
       "world": {
         "class": "World",
-        "defined_in": "world.py"
+        "defined_in": "c1600/systems/world.py"
       },
       "fleet_manager": {
         "class": "FleetManager",
-        "defined_in": "fleet.py"
+        "defined_in": "c1600/systems/fleet.py"
       },
       "ledger": {
         "class": "Ledger",
-        "defined_in": "ledger.py"
+        "defined_in": "c1600/sim/ledger.py"
       },
       "shipment_ids": {
         "class": "ShipmentIds",
-        "defined_in": "agents/merchant.py"
+        "defined_in": "c1600/houses/merchant.py"
       }
     }
   },
@@ -1681,7 +1681,7 @@
   "state_outside_the_engine": {
     "defined_in": "module-level and class-level state in the simulation and the brain. A world saved by worldstate.py resumes exactly only if what matters here is saved or set again; 'put_back_by' says who sets it again for a world (empty: nobody). It is a text search, a hint for review and not a proof",
     "items": {
-      "agent_actions.py": {
+      "c1600/orders/agent_actions.py": {
         "PERSISTENT_HOUSES": {
           "kind": "read from the environment when the module loads",
           "put_back_by": [
@@ -1703,7 +1703,7 @@
           "put_back_by": []
         }
       },
-      "market.py": {
+      "c1600/systems/market.py": {
         "_effective_alcabala_ordinaria": {
           "kind": "rebound by a function (global)",
           "put_back_by": [
@@ -1717,7 +1717,7 @@
           ]
         }
       },
-      "ledger.py": {
+      "c1600/sim/ledger.py": {
         "CURRENT": {
           "kind": "rebound by a function (global)",
           "put_back_by": [
@@ -1726,7 +1726,7 @@
           ]
         }
       },
-      "player.py": {
+      "c1600/houses/player.py": {
         "PlayerCasa._id_counter": {
           "kind": "a counter on the class",
           "put_back_by": [
@@ -1734,7 +1734,7 @@
           ]
         }
       },
-      "agents/base.py": {
+      "c1600/houses/base.py": {
         "Agent._id_counter": {
           "kind": "a counter on the class",
           "put_back_by": [
@@ -1742,7 +1742,7 @@
           ]
         }
       },
-      "agents/merchant.py": {
+      "c1600/houses/merchant.py": {
         "_ids": {
           "kind": "rebound by a function (global)",
           "put_back_by": [
@@ -1750,7 +1750,7 @@
           ]
         }
       },
-      "cerebro/cerebro_cartagena.py": {
+      "c1600/brain/cerebro_cartagena.py": {
         "HTTP_TIMEOUT": {
           "kind": "read from the environment when the module loads",
           "put_back_by": []

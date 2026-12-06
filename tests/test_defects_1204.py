@@ -5,9 +5,9 @@ import os, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [ROOT, os.path.join(ROOT, "cerebro")]
 import pytest
-import agent_actions
-import config
-from resources import RECIPES
+from c1600.orders import agent_actions
+from c1600.sim import config
+from c1600.sim.resources import RECIPES
 
 
 @pytest.fixture(autouse=True)
@@ -18,7 +18,7 @@ def no_decisions_log(monkeypatch):
 
 @pytest.fixture
 def sim():
-    from engine import SimEngine
+    from c1600.sim.engine import SimEngine
     return SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")
 
 
@@ -75,7 +75,7 @@ def test_bodega_stock_comes_back_when_the_house_runs_low_and_never_churns(sim):
 
 
 def test_a_workshop_short_of_hands_says_so_and_the_brain_notes_it(sim):
-    import cerebro_cartagena as cerebro
+    from c1600.brain import cerebro_cartagena as cerebro
     house = next((a for a in sim.agents if getattr(a, "workshops", None) and not a.bankrupt), None)
     if house is None:
         pytest.skip("no workshop in this roster")
@@ -106,7 +106,7 @@ def test_a_hire_brings_a_whole_crew_where_fewer_would_make_nothing(sim):
 
 def test_two_buildings_of_one_good_share_one_threshold():
     from types import SimpleNamespace as NS
-    from engine import SimEngine
+    from c1600.sim.engine import SimEngine
     farm = lambda: NS(chain=NS(raw="clay"), land=10, _yield_per_field=2.0)
     house = NS(farms=[farm(), farm()], mills=[])
     t = SimEngine._bodega_thresholds(house, 3)

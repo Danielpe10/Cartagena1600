@@ -23,10 +23,10 @@ sys.path.insert(0, os.path.join(ROOT, "tools", "art"))
 sys.path.insert(0, os.path.join(ROOT, "tools", "maps"))
 
 import ashes                      # noqa: E402  (stage art, derived in code)
-import ashes_layer as L           # noqa: E402
+from c1600.map import ashes_layer as L           # noqa: E402
 import build_map                  # noqa: E402
-import plan_lots                  # noqa: E402
-import real_map                   # noqa: E402
+from c1600.map import plan_lots                  # noqa: E402
+from c1600.map import real_map                   # noqa: E402
 
 COLOUR = dict(build_map.COLOUR)
 COLOUR.update({16: (120, 146, 74), 17: (172, 146, 104), 5: (176, 168, 96), 7: (226, 206, 150)})
