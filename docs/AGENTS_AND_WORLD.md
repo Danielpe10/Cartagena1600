@@ -157,7 +157,7 @@ Only two stages need a model: deciding, and reflecting. Everything around them i
 | Late, low guilds: cartels form after the price war, not instead of it | Agents do not see what the war is costing them until too late |
 | Over-hiring recurs: in 14 of 16 house-runs the repeated move was HIRE, into buildings with no input | Showing it (options table, buildings table) did not stop it. A gate now refuses the hire (session 28); not yet run live |
 | Lessons are checked only by a blunt test (worth three turns on); the Governor's are not checked | A wrong lesson can still steer an agent |
-| Memory is lost when the server restarts; module-level state | Blocks a long-running, multiplayer world |
+| Memory now saves (`memory.json` beside the world save) and loads (`--memory FILE`, `Cerebro.load_memory`); the session's module-level state (`_overrides`, `PERSISTENT_HOUSES`) still does not, and no flag resumes the world itself | One simulation per process still blocks a multiplayer world |
 | Agents keep a record of each other (A1) but it holds only offers, deals, guilds, petitions and kin. They cannot yet spy, sell information or lie (B10); no run shows whether they use the record to refuse a known cheat | Trust, grudges and scandal need more than deals |
 | Only clothing has a real contest (three makers); rule-driven houses never propose a marriage | The rest of the city is quiet |
 | Households are one purse | Rich and poor cannot pull the market in different directions |
@@ -207,7 +207,7 @@ The two lines meet in one place: an agent's memory of others. That is what makes
 5. **A2 Options table** and **A3 Lesson verification**. *Built (sessions 24, 25).*
 6. **B1 People** and **B2 Family relationships**. *Built (session 26).*
 7. **B5 Residencia**, then **B4 Cabildo**, then **B6 Favour and contraband**. *Not built.*
-8. **A4 Role profiles**, **A6 Persistence**, **A7 Verb registry** as the cast grows. *Not built.* (A6, added 2026-12-03: the world saves and loads since 2026-12-03, `c1600/sim/worldstate.py`; the brain's memory does not.)
+8. **A4 Role profiles**, **A6 Persistence**, **A7 Verb registry** as the cast grows. *Not built.* (A6, added 2026-12-03: the world saves and loads since 2026-12-03, `c1600/sim/worldstate.py`; the brain's memory saves and loads since 2026-12-06: `HouseMemory.from_dict`, `Cerebro.save_memory/load_memory`, `memory.json` in the run folder, `play_server.py --memory FILE`. Replay without the model is still not built.)
 9. **B10 Intel and lies** — added 2026-12-02 (evening): the cheapest high-impact step after the letters, since it needs only what exists (letters, ledger, chronicle) and costs no tokens. *Built and wired (2026-12-02); decisions for Daniel in §6 of the intel doc.*
 
 Git: the work through session 26 is committed (last at the time of writing: `e24a656`). `c1600/systems/intel.py`, `tests/test_intel.py` and `docs/INTEL_AND_LIES.md` are new and not yet committed.

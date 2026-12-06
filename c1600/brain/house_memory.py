@@ -637,11 +637,29 @@ class HouseMemory:
         return "\n".join(out)
 
     def to_dict(self) -> dict:
-        return {"name": self.name, "rows": self.rows, "orders": self.orders, "plan": self.plan,
-                "plans_made": self.plans_made, "lessons": self.lessons, "creed": self.creed,
-                "expectations": self.expectations, "lessons_refused": self.lessons_refused,
-                "reflections": self.reflections, "calendar_seen": self.calendar_seen,
-                "calendar_quiet": self.calendar_quiet}
+        return {"kind": type(self).__name__, "name": self.name, "rows": self.rows, "orders": self.orders,
+                "plan": self.plan, "plans_made": self.plans_made, "lessons": self.lessons, "creed": self.creed,
+                "creed_turn": self.creed_turn, "expectations": self.expectations,
+                "lessons_refused": self.lessons_refused, "reflections": self.reflections,
+                "calendar_seen": self.calendar_seen, "calendar_quiet": self.calendar_quiet}
+
+    @classmethod
+    def from_dict(cls, d: dict) -> "HouseMemory":
+        """The inverse of to_dict. Unknown or missing keys keep their defaults, so a file written by an older
+        version still loads; the lists are copied, not shared with the dict."""
+        m = cls(str(d.get("name", "")))
+        for key in ("rows", "orders", "lessons", "expectations", "lessons_refused", "calendar_quiet"):
+            v = d.get(key)
+            if isinstance(v, list):
+                setattr(m, key, [dict(x) if isinstance(x, dict) else x for x in v])
+        if isinstance(d.get("plan"), dict):
+            m.plan = dict(d["plan"])
+        if isinstance(d.get("calendar_seen"), dict):
+            m.calendar_seen = {str(k): int(v) for k, v in d["calendar_seen"].items()}
+        m.creed = str(d.get("creed") or "")
+        for key in ("plans_made", "creed_turn", "reflections"):
+            setattr(m, key, int(d.get(key) or 0))
+        return m
 
 
 class OfficeMemory(HouseMemory):
@@ -759,3 +777,9 @@ class OfficeMemory(HouseMemory):
 
     def offline_reflection(self, turn: int) -> str:
         return "CREED: Gobierno por las cuentas de la Real Hacienda y el sosiego de la ciudad, no por el ruego del último que llega."
+
+
+def memory_from_dict(d: dict) -> HouseMemory:
+    """Rebuild a memory of the right kind (a house's or the Governor's) from what to_dict wrote."""
+    cls = OfficeMemory if d.get("kind") == "OfficeMemory" else HouseMemory
+    return cls.from_dict(d)

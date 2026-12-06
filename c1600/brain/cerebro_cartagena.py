@@ -53,7 +53,7 @@ import urllib.request
 from collections import deque
 from typing import Any, Dict, List, Optional, Tuple
 
-from c1600.brain.house_memory import HouseMemory, OfficeMemory
+from c1600.brain.house_memory import HouseMemory, OfficeMemory, memory_from_dict
 
 # Errors the brain survives (a failed call, a refused schema, a dead thread) are logged here as well as counted
 # in stats. The first few of a run are warnings; the rest go to debug, so a provider limit does not flood the console.
@@ -2016,6 +2016,44 @@ class Cerebro:
             return seen_before(rows, self.mem[name].followed()) if name in self.mem else rows
         except Exception:
             return rows
+
+    # -- memory that outlives the process (architecture review F6) -------------------------------------
+    MEMORY_FILE_VERSION = 1
+
+    def memory_state(self) -> dict:
+        """Every house's memory, as plain data: what a restart needs to go on where the run stopped."""
+        with self._lock:
+            return {"version": self.MEMORY_FILE_VERSION, "houses": {n: m.to_dict() for n, m in self.mem.items()}}
+
+    def load_memory_state(self, state: dict) -> List[str]:
+        """Put saved memories back. Returns the names loaded. A newer file version, or an entry that will not
+        parse, is skipped and never stops the run: memory is an enhancement, not a dependency."""
+        if not isinstance(state, dict) or int(state.get("version") or 0) > self.MEMORY_FILE_VERSION:
+            return []
+        loaded = []
+        for name, d in (state.get("houses") or {}).items():
+            try:
+                m = memory_from_dict(d)
+                m.name = name
+            except Exception:
+                continue
+            with self._lock:
+                self.mem[name] = m
+            loaded.append(name)
+        return loaded
+
+    def save_memory(self, path: str) -> None:
+        tmp = path + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(self.memory_state(), f, ensure_ascii=False, indent=1)
+        os.replace(tmp, path)                    # never leave half a file where a good one was
+
+    def load_memory(self, path: str) -> List[str]:
+        try:
+            with open(path, encoding="utf-8") as f:
+                return self.load_memory_state(json.load(f))
+        except (OSError, ValueError):
+            return []
 
     def _succession(self, tl: dict, name: str, sp: dict, m: HouseMemory) -> None:
         """A new head takes the seat: his own temperament, a blank creed, his father's lessons as inherited."""
