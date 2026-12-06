@@ -13,53 +13,60 @@ Pixel-art colonial economy sim set in Cartagena de Indias, c. 1600. Turn-based, 
 ## Active workstreams (Dec 2026)
 **Document map:** `docs/README.md` lists every document, its status and what to read first.
 
+**Where a new file goes:** `docs/STRUCTURE.md`. The game is one package, `c1600/` (since 2026-12-05): `sim/` (engine, config, ledger, resources, worldstate), `systems/` (market, town, governor, guilds, Cabildo, intel, works ...), `houses/` (rule-driven houses, merchants, the player's), `buildings/`, `orders/` (every order passes here), `brain/`, `map/`, `server/`. Imports are absolute (`from c1600.sim import config`); the repository root must be on `sys.path`, as it is for `python play_server.py`, the tools and the tests. The root's `play_server.py` only starts `c1600/server/play_server.py`. The root is closed to new modules (a test checks it); each code folder has a `README.md` saying what it owns. A module imports its own layer or a lower one (`c1600.LAYERS`: foundations, world, orders, run, brain, view); the ontology check fails otherwise, and `studio/ontology.json` → `code_layout` maps every module to its layer. Older documents name files by their old place: `STRUCTURE.md` has the table.
+
 Two briefs, meant to be worked in parallel on separate branches. Read the one you are working on before anything else.
 - `docs/WORKSTREAM_ECONOMY_REVIEW.md` — mechanics, economy and full code review (branch `economy-review`; owns simulation modules)
-- `docs/WORKSTREAM_ART.md` — renderer, map and art pipeline (branch `art-pipeline`; owns `static/`, `spectate.py`, `city_map.py`, asset builders)
+- `docs/WORKSTREAM_ART.md` — renderer, map and art pipeline (branch `art-pipeline`; owns `static/`, `c1600/server/spectate.py`, `c1600/map/city_map.py`, asset builders)
 
 ## Tech Stack
-- **Simulation:** pure Python, discrete turns — `engine.py` orchestrates
-- **Server:** Flask — `play_server.py` (game UI, an f-string HTML page) + `spectate.py` (spectator routes)
+- **Simulation:** pure Python, discrete turns — `c1600/sim/engine.py` orchestrates
+- **Server:** Flask — `c1600/server/play_server.py` (game UI, an f-string HTML page) + `c1600/server/spectate.py` (spectator routes)
 - **Spectator client:** `static/spectate.html` — plain HTML/JS/canvas, *not* an f-string, edit freely
-- **Agent brain:** `cerebro/cerebro_cartagena.py` — stdlib only, provider-agnostic
+- **Agent brain:** `c1600/brain/cerebro_cartagena.py` — stdlib only, provider-agnostic
 - **State:** in memory; JSON/TXT/HTML logs in `logs/` (git-ignored)
-- **Version control:** git, branch `main`. `logs/`, `__pycache__/`, `.env` are ignored.
-- **Setup and gate:** `requirements.txt` (Python 3.12, a `.venv` in the project root). `.github/workflows/tests.yml` runs the ontology check and the tests on every pull request to `main`. The order of the groundwork is in `docs/FOUNDATION_PLAN.md`.
+- **Version control:** git; trunk is `main`. Since 2026-12-03 work reaches `main` by pull request from a branch. `logs/`, `__pycache__/`, `.env` are ignored. The repository is public: no home path, Windows user name, e-mail address or key in anything committed.
+- **The crew:** seven on-call review agents in `.claude/agents/` (QA, versions, bridge, tracer, librarian, definitions, security). They report and never fix; who to call for what is in `docs/CREW.md`; their shared rules are in `crew/GUIDE.md`. Daniel's rulings and open questions are indexed in `docs/DECISIONS.md`. Before opening a pull request for simulation or agent code, have `c16-qa` review the branch.
+- **Setup and gate:** `requirements.txt` (Python 3.12; the file says how to make a `.venv` in the project root, and none is checked in, so use the interpreter your machine allows). `.github/workflows/tests.yml` runs the ontology check and the tests on every pull request to `main`. The order of the groundwork is in `docs/FOUNDATION_PLAN.md`.
 
 ## Key Files
 | File | Role |
 |------|------|
-| `play_server.py` | Flask app, game UI (`GAME_HTML`), player REST API |
-| `spectate.py` | `/spectate`, `/api/spectate/{map,state,step,thoughts}`; assigns homes and per-turn errands |
+| `c1600/server/play_server.py` | Flask app, game UI (`GAME_HTML`), player REST API |
+| `c1600/server/spectate.py` | `/spectate`, `/api/spectate/{map,state,step,thoughts}`; assigns homes and per-turn errands |
 | `static/spectate.html` | Full-screen stream view: walking sprites, speech bubbles, thought feed, price ticker |
-| `cerebro/cerebro_cartagena.py` | Agent brain: context builders, unified prompt, parser, providers, offline writer |
-| `agent_actions.py` | Applies the brain's ACTION through the player override hooks; expiry |
-| `build_characters.py` | Generates placeholder `static/characters.png` + `characters.json` |
-| `build_tileset.py` | Generates `static/tileset.png` (5×4 tiles, 16 px) |
-| `city_map.py` | 80×48 tile city, zones, walkability, landmarks |
-| `engine.py` | Turn orchestrator (hire → produce → price → market → tax) |
-| `config.py` | All numeric constants |
-| `market.py` / `town.py` / `governor.py` | Clearing and prices / population and tax / NPC governor |
-| `player.py` | `PlayerCasa`, archetypes, building catalogue, ships |
-| `agents/` , `buildings/` | NPC houses and merchants; farm, mill, workshop, bodega, housing |
-| `resources.py` | Goods, chains, `BASE_PRICES` |
-| `gremios.py` | Guilds of one trade: floor price, shared market, fined breaches (design doc §21) |
-| `petitions.py` | What houses ask of the Governor; scored against the order he gives (design doc §22) |
-| `messages.py` | Letters between agents: offers (guild, sale, purchase), answers, words (architecture review §8) |
+| `c1600/brain/cerebro_cartagena.py` | Agent brain: context builders, unified prompt, parser, providers, offline writer |
+| `c1600/orders/agent_actions.py` | Applies the brain's ACTION through the player override hooks; expiry |
+| `tools/art/build_characters.py` | Generates placeholder `static/characters.png` + `characters.json` |
+| `tools/art/build_tileset.py` | Generates `static/tileset.png` (5×4 tiles, 16 px) |
+| `c1600/map/city_map.py` | 80×48 tile city, zones, walkability, landmarks |
+| `c1600/sim/engine.py` | Turn orchestrator (hire → produce → price → market → tax) |
+| `c1600/sim/config.py` | All numeric constants |
+| `c1600/systems/market.py` / `c1600/systems/town.py` / `c1600/systems/governor.py` | Clearing and prices / population and tax / NPC governor |
+| `c1600/houses/player.py` | `PlayerCasa`, archetypes, building catalogue, ships |
+| `c1600/houses/`, `c1600/buildings/` | NPC houses and merchants; farm, mill, workshop, bodega, housing |
+| `c1600/sim/resources.py` | Goods, chains, `BASE_PRICES` |
+| `c1600/systems/gremios.py` | Guilds of one trade: floor price, shared market, fined breaches (design doc §21) |
+| `c1600/systems/petitions.py` | What houses ask of the Governor; scored against the order he gives (design doc §22) |
+| `c1600/systems/messages.py` | Letters between agents: offers (guild, sale, purchase), answers, words (architecture review §8) |
 | `tools/agent_eval.py` | Score sheet over several seeds against the rule-driven city → `scriptoutputs/latest_eval.md` |
-| `fleet.py` | Fleets on the Caribbean map, pirate risk |
-| `ledger.py` | Named money flows: outside accounts `EXTERIOR` / `CORONA` / `CAMPO`, household pay; fills `turn_log["flows"]` |
-| `worldstate.py` | Save and load a world: `sim.save(path)`, `SimEngine.load(path)`. State that lives in modules is listed in `_collect_module_state`; add any new one there |
-| `tools/golden.py`, `tests/golden/rule_city.json` | The golden run: the rule-driven city on two seeds as nine figures, checked by the tests. A change that moves them on purpose: `python tools/golden.py --update "why"` and commit the file |
+| `c1600/systems/fleet.py` | Fleets on the Caribbean map, pirate risk |
+| `c1600/sim/ledger.py` | Named money flows: outside accounts `EXTERIOR` / `CORONA` / `CAMPO`, household pay; fills `turn_log["flows"]` |
+| `c1600/sim/worldstate.py` | Save and load a world: `sim.save(path)`, `SimEngine.load(path)`. State that lives in modules is listed in `_collect_module_state`; add any new one there |
+| `tools/golden.py`, `tests/golden/rule_city.json` | The golden run, checked by the tests: three runs. Two are the rule-driven city (`cartagena_1600`, seeds 1700 and 42, 40 turns). One is a scripted run (seed 1700, 30 turns) with a cast of two and 15 orders put through the gates. Each run is kept as nine headline figures plus the size of every turn-log key. A change that moves them on purpose: `python tools/golden.py --update "why"` and commit the file |
 | `tools/econ_ledger.py`, `tests/` | Call-site money tracer; pytest safety net (`python -m pytest tests -q`) |
 
 ## Running
 ```bash
 python play_server.py --player "Don Diego" --archetype hacendado   # play
 python play_server.py --spectate                                   # watch (opens /spectate)
-python cerebro/cerebro_cartagena.py --turns 5 --show-prompt        # brain only, in the console
+python play_server.py --spectate --start 1586                      # watch the city after Drake's fire on the real map's 1586 layer (scenario cartagena_1600; --scenario to change)
 ```
-Requires `flask`, `flask-cors`, `pillow` (asset builders), `matplotlib` (Caribbean map).
+Every run is recorded in `logs/runs/<stamp>_s<seed>_<start>/` (`c1600/server/run_record.py`): each turn's log as it ends, the world every `RECORD_SAVE_EVERY` turns (config.py, 10), and at the end (Ctrl+C or `--turns` reached) the final world, `run.txt`, `report.html`, the brain's thoughts and journal, the agents' decisions and `summary.md`. The game page's "Guardar Log" (`/end_run`) writes the same files as a checkpoint and the run goes on. `--turns N` ends the run at turn N for the game page and the spectator alike (both answer 409 after it). Stop with Ctrl+C once, not by closing the window, and wait for "Partida guardada" (a long run's run.txt and report.html take minutes; the reason, summary.md and the final world are written first). The server refuses to start if something already answers on its port.
+```bash
+python -m c1600.brain.cerebro_cartagena --turns 5 --show-prompt   # brain only, in the console
+```
+See `requirements.txt`: `flask` and `flask-cors` for the server, `pillow` and `numpy` for the art tools and asset builders, `matplotlib` for the Caribbean map. The simulation, the brain and the tests need only `pytest`.
 
 **Streaming:** add `http://localhost:5000/spectate?speed=12` as an OBS browser source at 1920×1080.
 URL params: `speed` (seconds per turn), `auto=0` (start paused), `panel=0`, `crowd=N`. Keys: space, →, +/−.
@@ -70,21 +77,21 @@ The spectate view advances the simulation itself — do not also click "next tur
 
 Starting point was El Cid's `cerebro_cid.py` v7 (`Games/el-cid-source/cerebro/`). Kept: one unified call for strategy + voice, numbers decoded into meaning before they reach the model, active flags, anti-repeat memory, prompt journal, graceful fallback. Changed: many speakers per call, fed in-process on a background thread, stdlib HTTP, several providers.
 
-- Provider is chosen by `CEREBRO_PROVIDER` or the first key found: `GOOGLE_API_KEY` (gemini), `XAI_API_KEY` (xai), `ANTHROPIC_API_KEY` (anthropic). No key → `offline` (rule-written Spanish lines, free).
+- Provider is chosen by `CEREBRO_PROVIDER` or the first key found: `GOOGLE_API_KEY` (gemini), `XAI_API_KEY` (xai), `ANTHROPIC_API_KEY` (anthropic). No key → `offline` (rule-written Spanish lines, free). `CEREBRO_PROVIDER=local` (or `--provider local`) uses a model served on this machine through the OpenAI chat format, at `CEREBRO_LOCAL_URL` (default `http://127.0.0.1:8090/v1`): no key, no cost, never picked unasked. First run 2026-12-04 with llama.cpp's server and Llama 3.1 8B: typed answers, schema held by the server.
 - Keys can live in a `.env` file in the project root (git-ignored).
 - One model call per turn covers `CEREBRO_SPEAKERS` houses (default 4); the Governor speaks every 4th turn.
 - Output per speaker: `PLAN / AVOID / ACTION / EXPECT / MOOD / VOICE` (`EXPECT` = cast houses' CUT/HOLD/RAISE forecast of their cheapest rival, scored after 3 turns).
-- `ACTION` is real: `agent_actions.py` validates it (`HOLD | PRICE <good> ±N% | DUMP <good> | HIRE n | FIRE n | STOCK <input> <units to keep> [max <price>] | GREMIO <good> <floor> | JOIN <good> | LEAVE <good> | PETITION <order>`; the Governor, when in the cast: `TAX | TARIFF | SPEND | DENY`; the one definition is `agent_actions.VERBS`) and applies it through the player override hooks (`player_price_targets`, `player_worker_target`). Overrides lift after `config.AGENT_ACTION_TTL` turns. Player-owned buildings are never touched. `CEREBRO_ACTIONS=0` turns this off.
+- `ACTION` is real: `c1600/orders/agent_actions.py` validates it (`HOLD | PRICE <good> ±N% | DUMP <good> | HIRE n | FIRE n | STOCK <input> <units to keep> [max <price>] | GREMIO <good> <floor> | JOIN <good> | LEAVE <good> | PETITION <order>`; the Governor, when in the cast: `TAX | TARIFF | SPEND | DENY`. These are examples: the full table has 40 verbs (2026-12-03), defined once in `agent_actions.VERBS` and listed in `studio/ontology.json` under `order_verbs`) and applies it through the player override hooks (`player_price_targets`, `player_worker_target`). Overrides lift after `config.AGENT_ACTION_TTL` turns. Player-owned buildings are never touched. `CEREBRO_ACTIONS=0` turns this off.
 - **Typed orders (Dec 2026):** a cast agent answers with one JSON object carrying up to 3 orders; `agent_actions.wire(brain, sim, GOOD_ES)` connects a brain to a sim (text orders, typed orders, preview, per-agent schema). See `docs/AGENT_ARCHITECTURE_REVIEW.md` for the architecture review and the order of work.
 - Every prompt and raw answer is appended to `logs/cerebro_journal.txt`.
-- **Not yet verified against a live API** — only the offline path and the parser have been exercised.
+- Live runs with xAI are recorded in `docs/AGENT_SYSTEM_DESIGN.md` (§14, §23, §25, §27-29). Which other providers have been run live is not recorded.
 
 **Next step:** follow `docs/AGENT_SYSTEM_DESIGN.md` (orders from the ontology, gates in code, per-house context, deals, memory). Read it before adding any verb.
 
 ## Art pipeline
 - `static/characters.json` describes the sprite sheet (frame size, frames, directions, kinds). The client reads it, so art at any frame size drops in: replace `characters.png`, edit the JSON.
 - Kinds: hacendado, campesino, artesano, mercader, monopolista, contrabandista, gobernador, vecino.
-- `tileset.png` tile → sprite mapping lives in `TILE_SPRITES` / `ZONE_BUILDING_SPRITE` (duplicated in `play_server.py` and `spectate.html`).
+- `tileset.png` tile → sprite mapping lives in `TILE_SPRITES` / `ZONE_BUILDING_SPRITE` in `c1600/server/play_server.py` (game UI only). The stream view does not use them: it takes its sprites from `studio/world.json` and `static/buildings.json`; see `studio/README.md`.
 
 ## Architecture Notes
 - **Config is the source of truth** for numeric constants — never hardcode magic numbers elsewhere.
@@ -94,28 +101,30 @@ Starting point was El Cid's `cerebro_cid.py` v7 (`Games/el-cid-source/cerebro/`)
 
 ## Player Building Accounting (player.py)
 - `PlayerBuilding._last_income` = actual net gold delta (revenue − costs − input buys)
+- `PlayerBuilding.working_balance` = the float its house keeps (operating budget + `fund_building` top-ups); `building_income` pays the player only the house's cash above it (`_last_paid_out`), and nothing while the building's work is open (Daniel, E33)
 - `agent._last_revenue` = sales income; `agent._last_cost` = wages + storage
 - **Input purchases are NOT in `_last_cost`** — implied input spend = `_last_revenue − _last_cost − _last_income`
 
 ## Known UI/API Contracts (play_server.py)
 - `/api/player/inventory` → `{"items": [...], "total_value": N, "standing_sells": [...]}`; frontend reads `d.items`
-- `/end_run` POST saves `.txt` + `.html` to `logs/` ("Guardar Log")
+- `/end_run` POST saves `.txt` + `.html` to `logs/` and a checkpoint of the run's record; the run goes on ("Guardar Log")
 - Player-owned mills and workshops do NOT auto-buy tools; supply them via Almacén (`is_player_owned` gate)
 - `/api/map` serves `city_map.snapshot()`
 
 ## Gotchas
-- `GAME_HTML` in `play_server.py` is an f-string: JS braces must be `{{` / `}}`. Put new front-end work in `static/` instead.
-- Large edits to `play_server.py` / `player.py` have truncated the file before — make small targeted replacements and check the file still parses.
+- `GAME_HTML` in `c1600/server/play_server.py` is an f-string: JS braces must be `{{` / `}}`. Put new front-end work in `static/` instead.
+- Large edits to `c1600/server/play_server.py` / `c1600/houses/player.py` have truncated the file before — make small targeted replacements and check the file still parses.
 - `Casa.workers` is a read-only aggregate — set `agent.buildings[i].workers`.
-- Server needs `--player "Name"` for player mode; inheritance runs in `start_server()`.
+- Server needs `--player "Name"` for player mode; the player is added in the `__main__` block of `c1600/server/play_server.py` (`_sim.add_player`).
 - Python ≤3.11: no backslashes inside f-string `{}`.
 
 ## Open problems
-- **Balance — read `docs/ECON_REVIEW_FINDINGS_2026-12-01.md` first; it supersedes the bullets below.** Bug fixes B1-B5/B7 are applied (exports now pay sellers, runs are deterministic per seed); `python tools/econ_ledger.py` and `python -m pytest tests -q` are the instruments. Decided: open economy with named outside flows, era-tagged content, turn length left time-agnostic. Since session 4: every payment goes to a household stratum or a named outside account (use `ledger.household` / `ledger.outside`, never a bare `gold -=` to nobody); era tags live in `resources.py` (`GOOD_ERA_FROM`, `house_era`), not yet used to filter.
+- **Balance — read `docs/ECON_REVIEW_FINDINGS_2026-12-01.md` first; it supersedes the bullets below.** Bug fixes B1-B5/B7 are applied (exports now pay sellers, runs are deterministic per seed); `python tools/econ_ledger.py` and `python -m pytest tests -q` are the instruments. Decided: open economy with named outside flows, era-tagged content, a turn is one week of market and one season of calendar (ruling E13, `docs/UNITS_AND_TIME.md`). Since session 4: every payment goes to a household stratum or a named outside account (use `ledger.household` / `ledger.outside`, never a bare `gold -=` to nobody); era tags live in `c1600/sim/resources.py` (`GOOD_ERA_FROM`, `house_era`), not yet used to filter.
 - **Balance, original diagnosis (measured Dec 2026, seed 1700, before the fixes):**
   - The city wants ~4,760 PoE of goods per turn at usual prices and can pay ~750.
-  - Total money (firms + treasury + households) falls 75k → 42k in 30 turns; 21 of 56 houses are bankrupt by turn 100.
-  - Wages are skimmed: `STRATA_SAVINGS_CAP_POOR = 400` while the wage bill is ~470/turn (1,770 at full employment); the excess goes to the treasury, so hiring never raises demand.
+  - Then, as recorded and not re-run since: total money (firms + treasury + households) fell 75k → 42k in 30 turns; 21 of 56 houses were bankrupt by turn 100.
+  - **Today the direction is the opposite.** Measured by Bruno on 2026-12-03 (`docs/reviews/2026-12-03_c16-bridge_money-stock.md`; default scenario of 56 houses, seed 1700, no cast, a free rule run): the same total rises from 78,388 at the start to 101,378 after turn 30. `money_stock()`, which also counts the housing fund and pay not yet credited, goes 78,388 → 101,945 at turn 30 → 151,291 at turn 100. 13 of 56 houses are bankrupt at turn 100, none at turn 30. Money no longer drains; houses still fail, and why is not yet known. The other bullets here were not re-measured.
+  - Wages are skimmed: `STRATA_SAVINGS_CAP_POOR = 400` (400 then; 20,000 since the fixes) while the wage bill is ~470/turn (1,770 at full employment); the excess goes to the treasury, so hiring never raises demand.
   - The middle stratum (30% of people) earns ~45 PoE/turn — all wages go to "poor".
   - Money leaves the loop: firm purchases from `MERCADO` (~360/turn), governor spending (~290/turn, only 25% of guards/patrols returns), overheads, bodega expansion, household purchases from `IMPORT`/`ENDOWMENT`.
   - Tried in memory, not applied: raising the three savings caps (4000/2000/2500) lifts town spending ~30% and saves 3 houses by turn 100; adding a 35% wage share to the middle stratum on top changes little. Neither fixes the leak — the sinks have to pay someone.
@@ -123,7 +132,7 @@ Starting point was El Cid's `cerebro_cid.py` v7 (`Games/el-cid-source/cerebro/`)
 - Agents in the game UI's own city canvas are still static dots; only `/spectate` animates them.
 
 ## Good practices
-- Read `config.py` before adding any numeric constant
-- Check `engine.py` turn order before adding side effects
-- Production chain changes in `resources.py` must be reflected in `buildings/` and `config.py`
+- Read `c1600/sim/config.py` before adding any numeric constant
+- Check `c1600/sim/engine.py` turn order before adding side effects
+- Production chain changes in `c1600/sim/resources.py` must be reflected in `c1600/buildings/` and `c1600/sim/config.py`
 - Commit after each working change

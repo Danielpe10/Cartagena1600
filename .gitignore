@@ -20,3 +20,4 @@ static/_to_delete/
 runs/saves/
 _crew_scratch/
 runs/_test_seat/
+*.world.*.tmp

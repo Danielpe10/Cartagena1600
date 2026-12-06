@@ -33,7 +33,7 @@ other. Step H2 makes that split part of the brain.
 import argparse, contextlib, io, json, os, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, ROOT); sys.path.insert(0, os.path.join(ROOT, "cerebro"))
+sys.path.insert(0, ROOT)
 
 BRIEFING_START = "CITY STATE"          # the briefing proper; what comes before it is the same every turn
 
@@ -46,11 +46,11 @@ def _plain(x):
 def setup(house, seed, scenario, sim=None):
     """A city, and a brain with no model whose only seat is the person's house."""
     import importlib
-    import agent_actions
+    from c1600.orders import agent_actions
     if sim is None:
         importlib.reload(agent_actions)                  # fresh override table. Never after a load: the load has just restored it
-    from engine import SimEngine
-    import cerebro_cartagena as brain_mod
+    from c1600.sim.engine import SimEngine
+    from c1600.brain import cerebro_cartagena as brain_mod
     if sim is None:                                      # else: a saved city, loaded by the host
         with contextlib.redirect_stdout(io.StringIO()):
             sim = SimEngine(seed=seed, verbose=False, scenario=scenario)
@@ -165,7 +165,7 @@ def _main_good(sp):
 
 def people_panel(sim, tl, name):
     """Letters waiting for an answer, what others wrote this turn, and the record with each house dealt with."""
-    import relations
+    from c1600.systems import relations
     L = ["", "LETTERS AND PEOPLE"]
     book = getattr(sim, "messages", None)
     waiting = book.offers_to(name) if book is not None else []
@@ -228,7 +228,7 @@ def who(tl, name, brain_mod):
 
 
 def house(tl, sim, me, query, brain_mod):
-    import people, relations
+    from c1600.systems import people; from c1600.systems import relations
     names = [a["name"] for a in tl.get("agents") or []]
     n = next((x for x in names if _plain(x) == _plain(query)), None) or next((x for x in names if _plain(query) in _plain(x)), None)
     if n is None:

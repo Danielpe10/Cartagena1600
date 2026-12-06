@@ -81,7 +81,7 @@
     <span id="title">CARTAGENA DE INDIAS</span>
     <span id="week">Anno Domini 1600</span>
     <span class="chip">Población <b id="cPop">—</b></span>
-    <span class="chip">Ánimo <b id="cHap">—</b></span>
+    <span class="chip">Contento <b id="cHap">—</b></span>
     <span class="chip">Tesoro real <b id="cTre">—</b></span>
     <span class="chip">Alcabala <b id="cTax">—</b></span>
     <span class="chip">Naves en la mar <b id="cSea">—</b></span>
@@ -119,6 +119,7 @@
 const Q = new URLSearchParams(location.search);
 let SPEED = Math.max(3, parseFloat(Q.get('speed') || '12'));
 let paused = Q.get('auto') === '0';
+let ended = '';                                            // the server's word that the run is over (--turns)
 let director = Q.get('cam') !== '0';
 const CROWD = parseInt(Q.get('crowd') || '90', 10);
 if (Q.get('panel') === '0') document.body.classList.add('nopanel');
@@ -198,6 +199,29 @@ async function boot() {
   OX = (ROWS + 2 * PAD) * HW;
   WORLD_W = (COLS + ROWS + 4 * PAD) * HW;
   WORLD_H = (COLS + ROWS + 4 * PAD) * HH + TOP + 40;
+  await loadStageImages();
+  computeWalk();
+  if (PLAN) buildShore();
+  if (PLAN && MAP.wall_drawn) { buildWallTexture(); await loadWallDressing(); }
+
+  setupGround();
+  buildOutside();
+  fit(); window.addEventListener('resize', fit);
+  goHome(); cam.x = base.x; cam.y = base.y; cam.z = base.z;
+  spawnCrowd();
+  spawnNotables();
+  state = await getJSON('/api/spectate/state?since=0');
+  applyState(state, true);
+  if (!state.turn) await step();
+  turnStart = performance.now();
+  setInterval(pollThoughts, 2000);
+  requestAnimationFrame(frame);
+  if (MUSIC) Music.start(Q.get('vol') === null ? undefined : parseFloat(Q.get('vol')));
+}
+
+/* What can be walked, from the tiles and the buildings on them.  Run at boot and again when the 1586 layer
+   changes the map (a house rebuilt, a stretch of wall built, a new year). */
+function computeWalk() {
   walk = new Uint8Array(COLS * ROWS);
   veiled = new Uint8Array(COLS * ROWS);
   for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) walk[r * COLS + c] = WALKABLE.has(tileAt(c, r)) ? 1 : 0;
@@ -242,22 +266,40 @@ async function boot() {
   for (let i = 0; i < walk.length; i++) nWalk += walk[i];
   walkList = new Int32Array(nWalk);
   for (let i = 0, k = 0; i < walk.length; i++) if (walk[i]) walkList[k++] = i;
-  if (PLAN) buildShore();
-  if (PLAN && MAP.wall_drawn) { buildWallTexture(); await loadWallDressing(); }
+}
 
-  setupGround();
-  buildOutside();
-  fit(); window.addEventListener('resize', fit);
-  goHome(); cam.x = base.x; cam.y = base.y; cam.z = base.z;
-  spawnCrowd();
-  spawnNotables();
-  state = await getJSON('/api/spectate/state?since=0');
-  applyState(state, true);
-  if (!state.turn) await step();
-  turnStart = performance.now();
-  setInterval(pollThoughts, 2000);
-  requestAnimationFrame(frame);
-  if (MUSIC) Music.start(Q.get('vol') === null ? undefined : parseFloat(Q.get('vol')));
+/* The 1586 layer (ashes_view.py): a building may come in a stage (chamuscada, en_ruinas, en_obra...), drawn from
+   its approved art by the server.  Each image is fetched once. */
+const stageImg = {};
+async function loadStageImages() {
+  const want = new Set();
+  for (const p of MAP.placements || []) if (p.stage && sprites[p.sprite]) want.add(p.sprite + '|' + p.stage);
+  await Promise.all([...want].filter(k => !(k in stageImg)).map(async k => {
+    const [sid, st] = k.split('|');
+    stageImg[k] = await loadImage('/api/spectate/sprite/' + encodeURIComponent(sid) + '/' + encodeURIComponent(st) + '.png').catch(() => null);
+  }));
+}
+/* The simulation changed the map: fetch it again and redraw what depends on it.  The ground pieces already made
+   are kept on screen until their new ones are ready (chunkAt), so the change comes in without a pause. */
+let mapRefreshing = false;
+async function refreshMap(rev) {
+  if (mapRefreshing || !MAP || MAP.rev === rev) return;
+  mapRefreshing = true;
+  try {
+    const m = await getJSON('/api/spectate/map');
+    const groundChanged = m.ground_rev !== MAP.ground_rev;
+    MAP = m;
+    await loadStageImages();
+    computeWalk();
+    buildOutside();                                            // the country's farms and palms go back on the list
+    if (groundChanged && PLAN) { buildShore(); wallPieces.clear(); }
+    for (const ch of chunks.values()) ch.stale = true;
+    for (const a of [...actors.values(), ...crowd]) {          // named people, their followers and the townsfolk: nobody left inside a new wall or house
+      const p = snapWalk([Math.round(a.x), Math.round(a.y)]);
+      if (p) { a.x = p[0]; a.y = p[1]; a.path = []; }
+    }
+  } catch (e) { /* the next turn tries again */ }
+  mapRefreshing = false;
 }
 
 function fit() {
@@ -449,7 +491,9 @@ function drawWalls(g, box) {
   const off = pts => box && (Math.max(...pts.map(p => p[0])) < box[0] || Math.min(...pts.map(p => p[0])) > box[2] || Math.max(...pts.map(p => p[1])) < box[1] || Math.min(...pts.map(p => p[1])) > box[3]);
   const mix = (a, b, u) => [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u];
   const COURSE = 9, GATE_HALF = 1.5, GATE_FLARE = 1.8;      // the wall runs in under the gatehouse art, which hides its ends
-  for (const poly of MAP.walls || []) {
+  for (const [pi, poly] of (MAP.walls || []).entries()) {
+    const drawn = MAP.wall_runs && MAP.wall_runs[pi];         // the 1586 layer: only the stretches standing
+    if (drawn && !drawn.length) continue;
     const { outer, inner, norm } = wallRing(poly), n = poly.length, runs = [];
     for (let i = 0; i < n; i++) {                              // each side of the town, in the stretches between its gates
       const j = (i + 1) % n, a = poly[i], b = poly[j], len = Math.hypot(b[0] - a[0], b[1] - a[1]);
@@ -464,6 +508,21 @@ function drawWalls(g, box) {
       const slope = u => Math.min(1, ...gates.map(t => Math.max(0, (Math.abs(u - t) * len - GATE_HALF) / GATE_FLARE)));
       marks.sort((x, y) => x - y);
       for (let k = 0; k + 1 < marks.length; k++) if (marks[k + 1] - marks[k] > 1e-4) runs.push({ i, j, u0: marks[k], u1: marks[k + 1], len, k0: slope(marks[k]), k1: slope(marks[k + 1]) });
+    }
+    if (drawn) {                                               // cut the runs at the stretches' ends, keep those standing
+      const cum = [0];
+      for (let i = 0; i < n; i++) { const a = poly[i], b = poly[(i + 1) % n]; cum.push(cum[i] + Math.hypot(b[0] - a[0], b[1] - a[1])); }
+      const total = cum[n] || 1, cut = [];
+      for (const r of runs) {
+        const s0 = (cum[r.i] + r.u0 * r.len) / total, s1 = (cum[r.i] + r.u1 * r.len) / total;
+        for (const [a, b] of drawn) {
+          const lo = Math.max(s0, a), hi = Math.min(s1, b);
+          if (hi - lo < 1e-6) continue;
+          const u0 = (lo * total - cum[r.i]) / r.len, u1 = (hi * total - cum[r.i]) / r.len;
+          cut.push(Object.assign({}, r, { u0, u1, k0: lo > s0 ? 1 : r.k0, k1: hi < s1 ? 1 : r.k1 }));
+        }
+      }
+      runs.length = 0; runs.push(...cut);
     }
     for (const r of runs) {
       r.oa = mix(outer[r.i], outer[r.j], r.u0); r.ob = mix(outer[r.i], outer[r.j], r.u1);
@@ -953,6 +1012,7 @@ function chunkAt(L, i, j, t, now) {                             // the piece, ma
   const key = L + ':' + i + ',' + j;
   let ch = chunks.get(key);
   if (!ch && (now || chunkBudget > 0)) { ch = makeChunk(i, j, L); chunks.set(key, ch); if (!now) chunkBudget--; }
+  else if (ch && ch.stale && chunkBudget > 0) { ch = makeChunk(i, j, L); chunks.set(key, ch); chunkBudget--; }   // the map changed: the old piece shows until this one is made
   if (ch) ch.seen = t;
   return ch;
 }
@@ -1025,7 +1085,7 @@ let placedBack = [];                                          // the same, back 
 function buildPlaced() {
   placed = [];
   for (const p of MAP.placements || []) {
-    const sp = sprites[p.sprite], img = spriteImg[p.sprite];
+    const sp = sprites[p.sprite], img = p.stage ? stageImg[p.sprite + '|' + p.stage] : spriteImg[p.sprite];
     if (!sp || !img) continue;
     const k = p.scale || 1;                                                   // a landmark may be drawn larger
     const ax = (p.flip ? sp.w - sp.anchor_x : sp.anchor_x) * k;
@@ -1253,6 +1313,7 @@ function spawnCrowd() {
 /* ───────────────────────── applying a turn ───────────────────────── */
 function applyState(s, first) {
   state = s;
+  if (s.map_rev && MAP && s.map_rev !== MAP.rev) refreshMap(s.map_rev);
   const now = performance.now();
   const tripTime = SPEED * 0.36;
   for (const ag of s.agents || []) {
@@ -1294,7 +1355,8 @@ async function step() {
   stepping = true;
   try {
     const s = await getJSON('/api/spectate/step?since=' + lastThoughtId, { method: 'POST' });
-    if (!s.error) applyState(s, false);
+    if (s.ended) { ended = s.error || 'partida terminada'; paused = true; }   // --turns reached: stop asking for turns
+    else if (!s.error) applyState(s, false);
     setStatus(true);
   } catch (e) { setStatus(false); }
   stepping = false;
@@ -1325,13 +1387,18 @@ function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&
 
 function renderHud(s) {
   if (!s.city || !s.turn) return;
-  const year = 1600 + Math.floor((s.turn - 1) / 52), week = ((s.turn - 1) % 52) + 1;
-  $('week').textContent = 'Anno Domini ' + year + ' · semana ' + week + ' · turno ' + s.turn;
+  if (s.year) {                                              // the 1586 start: the simulation's own year (4 turns a year)
+    $('week').textContent = 'Anno Domini ' + s.year + ' · turno ' + s.turn +
+      (s.wall ? ' · muralla ' + s.wall.built + '/' + s.wall.total + ' lienzos' : '');
+  } else {
+    const year = 1600 + Math.floor((s.turn - 1) / 52), week = ((s.turn - 1) % 52) + 1;
+    $('week').textContent = 'Anno Domini ' + year + ' · semana ' + week + ' · turno ' + s.turn;
+  }
   $('cPop').textContent = fmt(s.city.population);
   const hap = s.city.happiness, hapEl = $('cHap');
   hapEl.textContent = Math.round(hap * 100) + '%';
   hapEl.style.color = hap >= 0.55 ? 'var(--good)' : hap >= 0.4 ? 'var(--warn)' : 'var(--bad)';
-  $('cTre').textContent = fmt(s.city.treasury) + ' pesos';
+  $('cTre').textContent = fmt(s.city.treasury) + ' PoE';
   $('cTax').textContent = (s.city.tax * 100).toFixed(1) + '%';
   $('cSea').textContent = s.fleets.sailing + (s.fleets.attacked ? ' (' + s.fleets.attacked + ' atacadas)' : '');
   $('cBk').textContent = s.city.bankrupt + ' / ' + s.city.houses;
@@ -1357,6 +1424,7 @@ function renderHud(s) {
 function setStatus(ok) {
   const b = state && state.brain;
   $('statusText').textContent = !ok ? 'sin conexión con el servidor'
+    : ended ? ended
     : (paused ? 'en pausa' : 'en vivo') + (Q.get('debug') === '1' ? ' · ' + SPEED + 's/turno · cerebro: ' + (b ? b.provider : '—') : '')
       + (MUSIC ? ({ waiting: ' · ♪ clic para oír', muted: ' · ♪ en silencio' }[Music.state()] || '') : '');
   document.body.classList.toggle('paused', paused || !ok);
@@ -1575,7 +1643,8 @@ function updateBubble(t, fa) {
 
 /* ───────────────────────── controls ───────────────────────── */
 window.addEventListener('keydown', e => {
-  if (e.code === 'Space') { paused = !paused; turnStart = performance.now(); e.preventDefault(); }
+  if (e.code === 'Space' && ended) { e.preventDefault(); }
+  else if (e.code === 'Space') { paused = !paused; turnStart = performance.now(); e.preventDefault(); }
   else if (e.code === 'ArrowRight') step();
   else if (e.key === '+' || e.key === '=') SPEED = Math.max(3, SPEED - 1);
   else if (e.key === '-') SPEED = Math.min(60, SPEED + 1);

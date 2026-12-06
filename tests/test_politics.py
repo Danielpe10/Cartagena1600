@@ -6,16 +6,16 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import pytest
 
-import config
-import politics
-from engine import SimEngine
+from c1600.sim import config
+from c1600.systems import politics
+from c1600.sim.engine import SimEngine
 
 A, B, C = "Casa Aguirre", "Compañía de Algodón", "Taller Moreau"
 
 
 @pytest.fixture
 def world(tmp_path):
-    import agent_actions as aa
+    from c1600.orders import agent_actions as aa
     aa.DECISIONS_FILE = str(tmp_path / "decisions.jsonl")
     aa.PERSISTENT_HOUSES = set()
     e = SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")
@@ -137,7 +137,7 @@ def test_gifts_are_seen_only_by_giver_and_receiver_and_the_money_is_named(world)
     third = "\n".join(politics.lines_for(tl["politics"], C, tl["turn"]))
     assert "Gifts you gave" in me and "Gifts you received" in them and "Gift" not in third
     assert not any("regal" in l.lower() for l in tl["chronicle"])
-    import relations
+    from c1600.systems import relations
     mine = "\n".join(relations.lines_for(tl["relations"], A))
     assert "gifts: you 1, it 0" in mine and C not in "\n".join(relations.lines_for(tl["relations"], B))
     assert aa.apply_order(e, A, {"verb": "GIFT", "house": B, "amount": 10 ** 6}, e.turn)["gate"] == "means"
@@ -223,14 +223,23 @@ def test_the_prompt_and_schema_offer_the_new_forms(world):
 
 
 def test_no_debt_outlives_a_bankruptcy_over_a_long_run(tmp_path):
-    import agent_actions as aa
+    from c1600.orders import agent_actions as aa
     aa.DECISIONS_FILE = str(tmp_path / "decisions.jsonl")
     aa.PERSISTENT_HOUSES = set()
-    e = SimEngine(seed=42, verbose=False, scenario="cartagena_1600")
+    # The default city on seed 42: several houses that borrowed fail within 80
+    # turns (cartagena_1600 on this seed has had no failure since the
+    # construction goods came in, which left this test checking nothing).
+    e = SimEngine(seed=42, verbose=False, scenario="default")
     worst = 0.0
     for _ in range(80):
         worst = max(worst, abs(e.run_turn()["flows"]["unexplained"]))
+    # A house that fails in a turn is settled at the next turn's credit step,
+    # so the failures counted are those standing before one more turn is run.
     broke = {a.name for a in e.agents if a.bankrupt}
+    worst = max(worst, abs(e.run_turn()["flows"]["unexplained"]))
     assert worst < 1.0
+    broke_borrowers = broke & {l["borrower"] for l in e.politics.loans.values()}
+    assert broke_borrowers, "no borrowing house failed, so the test checks nothing"
     assert not [l for l in e.politics.open_loans() if l["borrower"] in broke]
-    assert any(l["status"] in ("written_off", "paid") for l in e.politics.loans.values())
+    assert all(l["status"] in ("written_off", "paid")
+               for l in e.politics.loans.values() if l["borrower"] in broke_borrowers)

@@ -1,6 +1,6 @@
 # Cartagena 1586-1697 — the game: concept, and the human seat
 
-**Status:** concept agreed in outline with Daniel, 2026-12-03; nothing here is built · **Owner:** Daniel · **Last updated:** 2026-12-03
+**Status:** concept agreed in outline with Daniel, 2026-12-03; the human seat (§ on the seat) is built: `tools/seat_desk.py`, `tools/seat_play.py`, landed on `main` 2026-12-06 · **Owner:** Daniel · **Last updated:** 2026-12-03
 **Reads with:** `AGENTS_AND_WORLD.md` (what exists), `FOUNDATION_PLAN.md` (the groundwork), `SOCIETY_FAITH_INQUISITION.md` (S0-S5), `TOKEN_ECONOMY.md` (cost).
 
 **Why this document.** By December 2026 the project had a deep economy, a wide set of verbs for agents, and a stream to watch. It had no game for a person: no goal, no loss, no end, and a human player who could reach about 14 logistics actions while the agents had about 40 verbs. This document says what the game is, and sizes the first piece of it: a seat a human can sit in.
@@ -91,15 +91,15 @@ Read on `main` at `e3de382`. The seat is smaller than it looks, because the seam
 | Finding | Where | What it means |
 |---|---|---|
 | The brain reaches a simulation through five functions that take a house **name** and need no model: what may be ordered now, the options table, the decision schema, preview, commit orders, send letters | `agent_actions.wire` | A person's desk is a second client of the same seam. The gates need no change |
-| A house in `PERSISTENT_HOUSES` keeps its orders past 3 turns, and the rules stop answering guild proposals, offers, marriages and loans for it | `agent_actions.py` (lines 549, 851, 1810, 1984, 2332, 2593) | That set already means "this seat is held by a mind". A person takes a seat by being put in it |
-| `is_player` is tested in six places and set nowhere | `agent_actions.py` | Dead checks. The old `PlayerCasa` path never reached the verbs, and the seat does not need it |
+| A house in `PERSISTENT_HOUSES` keeps its orders past 3 turns, and the rules stop answering guild proposals, offers, marriages and loans for it | `c1600/orders/agent_actions.py` (lines 549, 851, 1810, 1984, 2332, 2593) | That set already means "this seat is held by a mind". A person takes a seat by being put in it |
+| `is_player` is tested in six places and set nowhere | `c1600/orders/agent_actions.py` | Dead checks. The old `PlayerCasa` path never reached the verbs, and the seat does not need it |
 | The facts a house reads (trend, record, rivals, guild, letters, household, politics) are written by code, with no model | `Cerebro._brief_cast`, `HouseMemory.tabs` | The briefing can be shown to a person as it is |
 | A decision is one pass: brief, ask the model, preview, repair once, commit | `Cerebro._process`, `_ask`, `_typed_orders`, `_take` | **The one real change in the brain**: split the pass into "brief" and "take", so an answer can come later and from a person |
 | One provider for the whole brain | `Cerebro.provider` | Needs one per seat: person, model or rules |
 | Plan, lessons and creed are tabs the agent writes | `HouseMemory` | The player writes them, and they are the steward's instructions |
-| A world can be saved and loaded, but not the brain or its memory | `worldstate.py` | A season that survives a restart needs the brain's memory saved with the world |
-| `_overrides` and `PERSISTENT_HOUSES` are module state | `agent_actions.py` | One world per process. Enough for one city with many seats |
-| `play_server.py` builds no brain; `spectate.py` builds one without `wire` | | The seat gets a new small host, modelled on the loop in `tools/agent_trial.py`. `play_server.py` is left alone |
+| A world can be saved and loaded, but not the brain or its memory | `c1600/sim/worldstate.py` | A season that survives a restart needs the brain's memory saved with the world |
+| `_overrides` and `PERSISTENT_HOUSES` are module state | `c1600/orders/agent_actions.py` | One world per process. Enough for one city with many seats |
+| `c1600/server/play_server.py` builds no brain; `c1600/server/spectate.py` builds one without `wire` | | The seat gets a new small host, modelled on the loop in `tools/agent_trial.py`. `c1600/server/play_server.py` is left alone |
 
 **Not checked:** how long one turn takes with a full cast; whether the economy stays healthy past 100 turns (the health runs are 60-100 turns; a century is 444); how the briefing reads to a person (it is about 5,000 tokens of English tables written for a model).
 
@@ -147,7 +147,7 @@ The rule to build for: **calls follow events, not turns or houses.** A steward t
 - The history in §4 and §6 is from memory and unchecked.
 - S5 was ruled for agents and a stream. With a person in the seat, read its guardrails again: what the desk shows and how the chronicle tells it.
 - Decision 9 in `SOCIETY_FAITH_INQUISITION.md` (the 1636 wave and the 1640 break as events or as a second scenario) is settled by the frame: they fall in Acts II and III of every season.
-- Era tags in `resources.py` are 1600 / 1650 / 1780. A 1586 start needs a tag or a rule for what exists before 1600.
+- Era tags in `c1600/sim/resources.py` are 1600 / 1650 / 1780. A 1586 start needs a tag or a rule for what exists before 1600.
 - Whether a turn every 97 minutes is the right beat, or the clock should rest at night.
 
 ## 14. H4, first cut: ledgers, the end, the fall, the save (2026-12-03)
@@ -172,7 +172,7 @@ Built in `tools/seat_ledgers.py` and `tools/seat_play.py`; no engine file is cha
 
 **The end.** The game ends on turn 96 (`--turns`). The closing page names the first five houses of each ledger, the laurels the person's house holds (first in a ledger, with more than zero), and its deeds. There is no single winner: a house is named by its laurels.
 
-**The fall.** Two ways: the house goes bankrupt, or its head dies with no son to inherit and it passes to another family (`held_by` in `people.py`). A steward keeping the house for a son under age is not a fall.
+**The fall.** Two ways: the house goes bankrupt, or its head dies with no son to inherit and it passes to another family (`held_by` in `c1600/systems/people.py`). A steward keeping the house for a son under age is not a fall.
 
 **The save.** After every turn the city is written with the engine's own save (`runs/saves/seat_<house>.world`) and the desk's ledgers beside it (`.desk.json`). Starting the game continues it; `--new` starts over and keeps the last game as `.old`. A save is tied to the code that wrote it: after a change to the simulation's code the old game cannot be continued and a new one starts.
 
@@ -226,6 +226,6 @@ Tomas's re-check (`docs/reviews/2026-12-04_c16-qa_human-seat-recheck.md`) return
 - **A test drives the host**: `tests/test_seat.py` starts it in a process of its own and checks the first review's findings (the state with a letter waiting, no turn before the seal, other sites and hosts refused, the old `/turn` route refused, a body over 64 KB refused, one seal per turn, a letter answered and a gift thanked, Sombra hidden in play and shown at the close, nothing after the end, a continued game equal to the saved one). It fails if the Sombra fix is undone.
 - **Answers 2-4 of section 17 are built**: the order preview is "Tu escribano dice"; Sombra shows during play only the house's own figure; the two houses a local model plays get their head's traits and want on their "Who:" line (`seat_desk.give_wants`).
 
-**For the brain's owner:** the GOAL line in `cerebro/cerebro_cartagena.py` (about line 951) tells every model-played house that its own wealth is what counts. Answer 3 says each should weigh a want beside it. The seat adds the want only for the houses it starts, from outside the brain; the city-wide change belongs in the brain.
+**For the brain's owner:** the GOAL line in `c1600/brain/cerebro_cartagena.py` (about line 951) tells every model-played house that its own wealth is what counts. Answer 3 says each should weigh a want beside it. The seat adds the want only for the houses it starts, from outside the brain; the city-wide change belongs in the brain.
 
 **Still open:** K11 (the desk writes and loads a save) waits for Daniel's ruling on `crew/ACKNOWLEDGED.md`; the register lines of section 17 wait for Laura on the `crew` branch; Walter has not traced the desk in a browser; Bruno has not recounted the ledgers beyond Tomas's recount of caught and convicted.

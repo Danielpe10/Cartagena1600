@@ -20,8 +20,8 @@ if _ROOT not in sys.path:
 import argparse
 import datetime
 import threading
-import config
-from engine import SimEngine
+from c1600.sim import config
+from c1600.sim.engine import SimEngine
 
 def parse_args():
     p = argparse.ArgumentParser(
@@ -72,7 +72,7 @@ def main():
     # --live is kept as an alias so existing launch scripts keep working.
     if getattr(args, "play", False) or getattr(args, "live", False):
         sys.path.insert(0, _ROOT)
-        from play_server import start_server
+        from c1600.server.play_server import start_server
         start_server(
             scenario     = getattr(args, "scenario", "default"),
             seed         = args.seed,

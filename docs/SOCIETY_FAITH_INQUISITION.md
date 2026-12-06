@@ -1,7 +1,7 @@
 # Society, faith and the Holy Office — workplans
 
 **Status:** proposal, 2026-12-02 (night); decisions 1, 2, 6 (option A, upkeep chosen by the house) and 7 taken (§8). **Step 1 built** (S0, F1-F3, F6; §9). · **Owner:** Workstream A (simulation) · **Part of:** Line B in `AGENTS_AND_WORLD.md` (world and telenovela); settles **B9** (the slave trade): **option A** chosen 2026-12-02.
-**Builds on:** people and families (`people.py`), the pair ledger (`relations.py`), politics and the Cabildo (`politics.py`, `cabildo.py`, `POLITICS_DESIGN.md`), intel and lies (`intel.py`, `INTEL_AND_LIES.md`), the chronicle, the residencia.
+**Builds on:** people and families (`c1600/systems/people.py`), the pair ledger (`c1600/systems/relations.py`), politics and the Cabildo (`c1600/systems/politics.py`, `c1600/systems/cabildo.py`, `POLITICS_DESIGN.md`), intel and lies (`c1600/systems/intel.py`, `INTEL_AND_LIES.md`), the chronicle, the residencia.
 
 **Inspiration.** The novel *Cartagena 1600. Cuando el tirano mandó* (Manuel Camacho Montoya): a century of the city told through a converso merchant fleeing the Inquisition, with epidemics, trade and resistance. Its title nods to Joe Arroyo's "Rebelión" ("No le pegue a la negra"), the story of an enslaved man who rises against the master who beat his wife. The game takes themes from both; it reproduces no text or lyrics from either.
 
@@ -19,18 +19,18 @@ The aim is the same as the rest of Line B: **the drama comes from the mechanics.
 
 | Piece | State | Where | Use here |
 |---|---|---|---|
-| Families: head, spouse, children, ageing, death, succession, marriage with dowry | Built | `people.py` | Lineage, *nación* and faith attach to people and are inherited |
+| Families: head, spouse, children, ageing, death, succession, marriage with dowry | Built | `c1600/systems/people.py` | Lineage, *nación* and faith attach to people and are inherited |
 | Marriage gate "same blood: the Church does not consent" | Built; uses the surname as the test of kinship | `agent_actions._terms_gate` | Becomes a real kin check plus the limpieza question (S1) |
-| Foreign houses in the scenario: *Casa Flamenca*, *Genoveses*, *Casa Sevillana*, *Finca Rodrigues*, *criollo* houses | Names only | `engine.py`, `people.NOT_SURNAMES` | Seed the *nación* of each house (S1, S3) |
-| Event "Inquisition Investigation": the richest house fined 80 for price-fixing | Random event, 2% a turn | `events.py`, `chronicle.py` | **Wrong jurisdiction**: price-fixing was a matter for the Governor and Cabildo, not the Holy Office. Replace (F1) |
-| Events: yellow fever, Holy Week, Portuguese carrack, Dutch contraband | Random events | `events.py` | Holy Week becomes a feast calendar (S4); fever links to healers (S2 charges) |
-| Denunciation to the Governor, favour, seizure, fines, Cabildo seats lost on conviction | P1-P3 built; `DENOUNCE` and contraband (P4) proposed | `politics.py`, `cabildo.py` | The Holy Office is a **second jurisdiction** beside the Governor's (S2) |
-| Spying, claims, sold reports, lies, audits | Built, not wired | `intel.py` | Evidence for a delación; a forged proof of limpieza; rumours of lineage |
-| Residencia: Governors by name and temperament | Built | `residencia.py` | Its names already include **Jerónimo de Zuazo** and **García Girón**, the governors in the history of Benkos Biohó (S5) |
-| *Barrio Esclavo* zone, less patrolled | Built (map) | `city_map.py` | Where S5 people live; the zone exists, the people do not |
-| Enslaved labour | **Inconsistent**: the poor stratum is "labourers, slaves" and earns wages; the *Grande Hacienda* employs "enslaved + indentured" workers who are paid wages | `config.py` | Resolve with the B9 decision (F2) |
-| "Esclavos" tension and "Palenque inminente" gauge | Cosmetic: computed from unemployment in the old Governor-era report | `export_html.py` | Retire, or rebuild on S5 (F3) |
-| Church tithe | Only a comment on the idle-gold levy | `engine.py` | Real *diezmo* as a named flow (S4) |
+| Foreign houses in the scenario: *Casa Flamenca*, *Genoveses*, *Casa Sevillana*, *Finca Rodrigues*, *criollo* houses | Names only | `c1600/sim/engine.py`, `people.NOT_SURNAMES` | Seed the *nación* of each house (S1, S3) |
+| Event "Inquisition Investigation": the richest house fined 80 for price-fixing | Random event, 2% a turn | `c1600/sim/events.py`, `c1600/sim/chronicle.py` | **Wrong jurisdiction**: price-fixing was a matter for the Governor and Cabildo, not the Holy Office. Replace (F1) |
+| Events: yellow fever, Holy Week, Portuguese carrack, Dutch contraband | Random events | `c1600/sim/events.py` | Holy Week becomes a feast calendar (S4); fever links to healers (S2 charges) |
+| Denunciation to the Governor, favour, seizure, fines, Cabildo seats lost on conviction | P1-P3 built; `DENOUNCE` and contraband (P4) proposed | `c1600/systems/politics.py`, `c1600/systems/cabildo.py` | The Holy Office is a **second jurisdiction** beside the Governor's (S2) |
+| Spying, claims, sold reports, lies, audits | Built, not wired | `c1600/systems/intel.py` | Evidence for a delación; a forged proof of limpieza; rumours of lineage |
+| Residencia: Governors by name and temperament | Built | `c1600/systems/residencia.py` | Its names already include **Jerónimo de Zuazo** and **García Girón**, the governors in the history of Benkos Biohó (S5) |
+| *Barrio Esclavo* zone, less patrolled | Built (map) | `c1600/map/city_map.py` | Where S5 people live; the zone exists, the people do not |
+| Enslaved labour | **Inconsistent**: the poor stratum is "labourers, slaves" and earns wages; the *Grande Hacienda* employs "enslaved + indentured" workers who are paid wages | `c1600/sim/config.py` | Resolve with the B9 decision (F2) |
+| "Esclavos" tension and "Palenque inminente" gauge | Cosmetic: computed from unemployment in the old Governor-era report | `c1600/server/export_html.py` | Retire, or rebuild on S5 (F3) |
+| Church tithe | Only a comment on the idle-gold levy | `c1600/sim/engine.py` | Real *diezmo* as a named flow (S4) |
 
 ## 3. The history the design rests on
 
@@ -151,12 +151,12 @@ Pieces of S5 once an option is chosen:
 ### S6 Small fixes found in the review · Small
 | # | Fix | Where |
 |---|---|---|
-| F1 | Remove the "Inquisition Investigation" price-fixing fine (wrong jurisdiction); until S2, relabel it as a Governor's *visita* | `events.py`, `chronicle.py` |
-| F2 | Enslaved workers paid wages: settled by option A (S5); until S5 lands, rename the stratum comment to "labourers" so the code does not claim what it does not do | `config.py` |
-| F3 | Retire the cosmetic "Esclavos / Palenque inminente" gauge, or rebuild it on S5 | `export_html.py` |
-| F4 | Holy Week from a random event to the calendar | `events.py` → S4 |
+| F1 | Remove the "Inquisition Investigation" price-fixing fine (wrong jurisdiction); until S2, relabel it as a Governor's *visita* | `c1600/sim/events.py`, `c1600/sim/chronicle.py` |
+| F2 | Enslaved workers paid wages: settled by option A (S5); until S5 lands, rename the stratum comment to "labourers" so the code does not claim what it does not do | `c1600/sim/config.py` |
+| F3 | Retire the cosmetic "Esclavos / Palenque inminente" gauge, or rebuild it on S5 | `c1600/server/export_html.py` |
+| F4 | Holy Week from a random event to the calendar | `c1600/sim/events.py` → S4 |
 | F5 | Kinship check from surnames to the people book | `agent_actions._terms_gate` → S1 |
-| F6 | Replace the real governors in the residencia's name list (Jerónimo de Zuazo, García Girón and the others) with invented names (decision 7) | `residencia.py` |
+| F6 | Replace the real governors in the residencia's name list (Jerónimo de Zuazo, García Girón and the others) with invented names (decision 7) | `c1600/systems/residencia.py` |
 
 ## 5. Order of work
 
@@ -170,7 +170,7 @@ Pieces of S5 once an option is chosen:
 | 6 | **S3** Portuguese networks | Needs S1 and S2b to matter |
 | 7 | **S5** bondage and resistance | Any time after the decision and S0; the palenque part can come first |
 
-Wire **intel** (`INTEL_WIRING.patch`) before step 3: delaciones, rumours and forged proofs all use it.
+**Intel** is wired (2026-12-02), as step 3 needs: delaciones, rumours and forged proofs all use it.
 
 ## 6. Measurement
 Behaviours over at least four runs per condition, as in `POLITICS_DESIGN.md`: delaciones made (true and false), arrests, confessions and names given, houses ruined by sequestration, sentences by kind, marriages refused or priced up on *fama*, forged proofs exposed, familiaturas, competencias, capellanías, flights and palenque size (S5). Always: money unexplained ≈ 0; the economy alive (no wave of failures that the persecution alone explains, unless that is the scene being tested).
@@ -181,7 +181,7 @@ Behaviours over at least four runs per condition, as in `POLITICS_DESIGN.md`: de
 - **Stream and audience**: Inquisition and slavery content on a public stream needs the opening card and the speech lint; check platform rules before going live.
 - **Token cost**: more tabs and wake triggers. Keep tabs to tables; wake only on the triggers listed.
 - **History**: §3 is checked against scholarship; names, dates and offices shown to players should be checked again. Benkos Biohó is semi-legendary in parts of the record.
-- **Parallel work**: `agent_actions.py`, `engine.py` and the briefing are edited by other sessions; land each piece small, with its tests.
+- **Parallel work**: `c1600/orders/agent_actions.py`, `c1600/sim/engine.py` and the briefing are edited by other sessions; land each piece small, with its tests.
 
 ## 8. Decisions for Daniel
 1. ~~When does the tribunal exist?~~ **Decided 2026-12-02: from turn 1.**
@@ -197,7 +197,7 @@ Behaviours over at least four runs per condition, as in `POLITICS_DESIGN.md`: de
 
 ## 9. Built: step 1 (2026-12-02, night)
 
-**Files.** New `glossary.py` (period terms the engine may write, with glosses; `scrub()` for agent speech; the prompt rule; the stream card text), `tests/test_guardrails.py` (9 tests), `CREDITS.md`. Changed: `cerebro/cerebro_cartagena.py` (`fill_and_lint` runs `scrub`; the rule is in the house and Governor registers; `BRIEFING_TOKEN_BUDGET` 5800 → 5820), `events.py` and `chronicle.py` and `studio/world.json` (F1), `config.py` comments (F2), `export_html.py` (F3), `residencia.py` (F6). Uncommitted: other sessions have work in progress in the same tree.
+**Files.** New `c1600/sim/glossary.py` (period terms the engine may write, with glosses; `scrub()` for agent speech; the prompt rule; the stream card text), `tests/test_guardrails.py` (9 tests), `CREDITS.md`. Changed: `c1600/brain/cerebro_cartagena.py` (`fill_and_lint` runs `scrub`; the rule is in the house and Governor registers; `BRIEFING_TOKEN_BUDGET` 5800 → 5820), `c1600/sim/events.py` and `c1600/sim/chronicle.py` and `studio/world.json` (F1), `c1600/sim/config.py` comments (F2), `c1600/server/export_html.py` (F3), `c1600/systems/residencia.py` (F6). Uncommitted: other sessions have work in progress in the same tree.
 
 **S0, as built**
 - Agent speech loses any sentence that accuses anyone of a faith crime, speaks of blood, lineage, descent, colour or casta, or insults a people. "Negro/negra" is caught only as a noun with an article or determiner ("los negros"), so "paño negro" and "tinta negra" pass; "indio(s)" is caught, "las Indias" is not. Each struck sentence counts as a speech repair in the brain's stats.

@@ -20,14 +20,14 @@ The economy now holds together (`docs/ECON_REVIEW_FINDINGS_2026-12-01.md`, sessi
 
 | Piece | State |
 |---|---|
-| `cerebro/cerebro_cartagena.py` | One model call per turn for `CEREBRO_SPEAKERS` houses (default 4). Output `PLAN / AVOID / ACTION / MOOD / VOICE`, parsed by regex. Offline writer as fallback. **Never run against a live model.** |
-| `agent_actions.py` | Five verbs: `HOLD`, `PRICE <good> ±N%`, `DUMP <good>`, `HIRE n`, `FIRE n`. Applied through the player override hooks; lifted after `AGENT_ACTION_TTL` (3) turns. |
+| `c1600/brain/cerebro_cartagena.py` | One model call per turn for `CEREBRO_SPEAKERS` houses (default 4). Output `PLAN / AVOID / ACTION / MOOD / VOICE`, parsed by regex. Offline writer as fallback. **Never run against a live model.** |
+| `c1600/orders/agent_actions.py` | Five verbs: `HOLD`, `PRICE <good> ±N%`, `DUMP <good>`, `HIRE n`, `FIRE n`. Applied through the player override hooks; lifted after `AGENT_ACTION_TTL` (3) turns. |
 | Limits | `AGENT_ACTION_MAX_PRICE_STEP` 30%, `AGENT_ACTION_MAX_HEADCOUNT_STEP` 10, player-owned buildings untouched. |
-| Player verbs | Buy building, buy ship, dispatch ship, standing buy order, sell floor, supply contract, logistics route. **They live on `PlayerCasa` (`player.py`), a different class from the NPC `Casa`.** NPC houses cannot use them as written. |
+| Player verbs | Buy building, buy ship, dispatch ship, standing buy order, sell floor, supply contract, logistics route. **They live on `PlayerCasa` (`c1600/houses/player.py`), a different class from the NPC `Casa`.** NPC houses cannot use them as written. |
 | Engine-assigned dealings | Loans (`engine._credit_step`), import charters, the idle-gold donation. All by rule; no house chooses. |
 | Record | `logs/cerebro_journal.txt` (git-ignored): prompt and raw answer. No outcome, no gate result. |
 | Ontology | `studio/ontology.json`, generated, tested for drift. Lists verbs by name only. |
-| Money accounting | `ledger.py`; a test fails if money moves without a name. |
+| Money accounting | `c1600/sim/ledger.py`; a test fails if money moves without a name. |
 | Determinism | Same seed, same run (tested). |
 
 Consequence: an agent can nudge a house for three turns but cannot change its position, and no house can affect another except through a shared price.
@@ -45,13 +45,13 @@ ontology  ─►  metrics  ─►  context  ─►  model  ─►  order  ─►
 | Layer | Module (proposed) | Reads | Writes |
 |---|---|---|---|
 | Ontology | `tools/build_ontology.py` → `studio/ontology.json` | code | verbs with schema, standing, cost, preconditions |
-| Metrics | `agents/metrics.py` | `turn_log`, engine | named figures: `cash`, `cash_change`, `stock_cover_turns`, `market_share[good]`, `price_vs_usual[good]`, `rivals[good]`, `debt`, `standing_with[house]` |
-| Context | `cerebro/context.py` | metrics, memory, ontology | one context object per house; rendered to text by a template |
-| Orders | `agents/orders.py` (replaces `agent_actions.py`) | ontology | validated `Order` objects |
-| Gates | `agents/gates.py` | engine state | `GateResult(passed, gate, reason)` |
-| Deals | `agents/deals.py` | orders | `Offer` and `Deal` objects held by the engine |
-| Memory | `agents/memory.py` | deals, trades, defaults | per-house ledger of dealings |
-| Record | `agents/journal.py` → `logs/decisions.jsonl` | all of the above | one line per decision |
+| Metrics | `c1600/houses/metrics.py` | `turn_log`, engine | named figures: `cash`, `cash_change`, `stock_cover_turns`, `market_share[good]`, `price_vs_usual[good]`, `rivals[good]`, `debt`, `standing_with[house]` |
+| Context | `c1600/brain/context.py` | metrics, memory, ontology | one context object per house; rendered to text by a template |
+| Orders | `c1600/houses/orders.py` (replaces `c1600/orders/agent_actions.py`) | ontology | validated `Order` objects |
+| Gates | `c1600/houses/gates.py` | engine state | `GateResult(passed, gate, reason)` |
+| Deals | `c1600/houses/deals.py` | orders | `Offer` and `Deal` objects held by the engine |
+| Memory | `c1600/houses/memory.py` | deals, trades, defaults | per-house ledger of dealings |
+| Record | `c1600/houses/journal.py` → `logs/decisions.jsonl` | all of the above | one line per decision |
 
 Engine stays an orchestrator: it calls `orders.apply(...)` at one fixed point in the turn (before hiring), and `deals.settle(...)` at another (before market clearing).
 
@@ -109,7 +109,7 @@ Run in order; first failure drops the order.
 
 Gate 6 is the existing test suite turned into a runtime check. Gate 7 mirrors the art credit ledger.
 
-Kill switches: `CEREBRO_ACTIONS=0` (exists) turns all orders off; add `AGENT_VERBS_ENABLED` in `config.py` to enable verbs phase by phase.
+Kill switches: `CEREBRO_ACTIONS=0` (exists) turns all orders off; add `AGENT_VERBS_ENABLED` in `c1600/sim/config.py` to enable verbs phase by phase.
 
 ## 6. Context: what a house is told
 
@@ -120,7 +120,7 @@ Compiled per house, in this order, to a fixed size:
 | Who you are | Name, archetype persona, what you own, era | ontology, engine | private |
 | Your books | Cash and its change, stock and cover, workers, debts, open deals | metrics | private |
 | The market you see | For goods you buy or sell: price vs usual, who else sells, whether buyers went unserved | metrics | public |
-| The city | Happiness, tax rate, Crown news, events this turn | `turn_log` | public |
+| The city | Contentment, tax rate, Crown news, events this turn | `turn_log` | public |
 | Your dealings | Last few entries per counterparty: paid, undercut, defaulted, refused | memory | private |
 | On your desk | Offers and messages addressed to you, quoted and marked as another party's words | deals | private |
 | What you may do | Only the verbs this house passes gates 2-3 for, with current limits filled in | ontology + gates | — |
@@ -178,7 +178,7 @@ Events: `supplied`, `short_delivered`, `paid`, `defaulted`, `refused`, `undercut
 | Do orders arrive well-formed? | Share passing gate 1; target ≥ 95% |
 | Are they legal and affordable? | Share passing gates 2-5; target ≥ 80% |
 | Do agents play better than the rules? | Same seeds, `cartagena_1600`, 100 turns: half the houses model-driven, half rule-driven, swapped on a second run. Compare net worth and survival |
-| Does it stay an economy? | The economy tests still pass with agents on: bankruptcies ≤ 5, happiness ≥ 0.55, unnamed money ≈ 0 |
+| Does it stay an economy? | The economy tests still pass with agents on: bankruptcies ≤ 5, contentment ≥ 0.55, unnamed money ≈ 0 |
 | Is it watchable? | Daniel's call, on a recorded session |
 | What does it cost? | Model ledger: cost per turn and per 100-turn session |
 
@@ -209,7 +209,7 @@ Each step ends with tests and leaves the game playable.
 | 4 | Human player | **Same gates, one path for everyone.** |
 | 5 | Language | **Spanish** for speech and reasons. |
 
-Built for step 0 (2026-12-01): cast selection, token and cost accounting with a budget stop (`cerebro_cartagena.py`), and `tools/agent_trial.py`, which runs the same seed twice (rules only; one house on the model) and compares that house's gold, worth, workers and rank. Tested offline only: the sandbox cannot reach `api.x.ai`, so the live run has to be started on Daniel's machine.
+Built for step 0 (2026-12-01): cast selection, token and cost accounting with a budget stop (`c1600/brain/cerebro_cartagena.py`), and `tools/agent_trial.py`, which runs the same seed twice (rules only; one house on the model) and compares that house's gold, worth, workers and rank. Tested offline only: the sandbox cannot reach `api.x.ai`, so the live run has to be started on Daniel's machine.
 
 Known wart: the offline writer's stock phrases say "semana", which breaks the time-agnostic rule. To clean up with step 2.
 
@@ -219,7 +219,7 @@ Known wart: the offline writer's stock phrases say "semana", which breaks the ti
 - **One model call for many houses leaks information between them.** Mitigation: separate blocks per house; test that no house's private figure appears in another's block; move to one call per house if needed.
 - **Cost growth with verbs and memory.** Mitigation: fixed context size, a cast, the budget gate.
 - **Pooled household budget (finding B8)** makes which goods sell partly arbitrary; it will distort competition for consumers until fixed.
-- **`play_server.py` is fragile.** New agent code stays out of it.
+- **`c1600/server/play_server.py` is fragile.** New agent code stays out of it.
 
 ## 14. First live run and what it taught (2026-12-01)
 
@@ -243,7 +243,7 @@ Plumbing worked: 30 calls, 0 errors, 25 of 30 orders applied. The play was poor,
 | Planned to buy cloth, dump tools, pivot to paper | A verb list that included things it cannot do |
 | Hire 8, fire 2, fire 9, hire 4, fire 7 | No goal, no standing, no plan carried between turns; HOLD handed the house back to the rules, which rehired, and the agent fired them again |
 
-Changed the same day (cast houses; `cerebro_cartagena.py`, `agent_actions.py`):
+Changed the same day (cast houses; `c1600/brain/cerebro_cartagena.py`, `c1600/orders/agent_actions.py`):
 
 - **Margin** per unit in the house's own terms (asking price, input cost, wages) with a plain verdict; **Output** (made, sold, left, sold out or not); **Rivals** and their asking prices.
 - Price words are neutral and role-aware: a cheap input is marked as good for the house.
@@ -284,7 +284,7 @@ It hired to the limit of 40 in nine turns, then cut its price fourteen turns run
 
 ## 15. Memory (built 2026-12-01, first version)
 
-`cerebro/house_memory.py`, one `HouseMemory` per cast house. Tabs, each with an owner and a cap:
+`c1600/brain/house_memory.py`, one `HouseMemory` per cast house. Tabs, each with an owner and a cap:
 
 | Tab | Written by | Cap | Content |
 |---|---|---|---|
@@ -396,7 +396,7 @@ Measured with a scripted policy, 30 turns: asked every turn = 33 calls; every 3 
 
 The first two-house run spoke like El Cid ("Dios mío", "juro aplastarte"). The cause was in the prompt inherited from that game: the VOICE was to be "spoken to a clerk, a rival, the workers, or God ... how this person FEELS", numbers were discouraged, and the personas were drawn as dramatic characters.
 
-Changed in `cerebro_cartagena.py` and `house_memory.py`:
+Changed in `c1600/brain/cerebro_cartagena.py` and `c1600/brain/house_memory.py`:
 - Personas rewritten as ways of doing business (how each kind of house buys, prices, gives credit).
 - VOICE is what the head of the house says in his counting-house to his escribano, factor or a rival: the decision and its commercial reason, at most 26 words, figures welcome, "pesos" not "PoE".
 - A REGISTER rule with the vocabulary of the trade (obraje, oficiales, jornales, almacén, existencias, de contado, al fiado, alcabala, flota, feria de Portobelo, Cabildo, vuestra merced) and an explicit list of what it is not: prayers, oaths, curses, crushing, vengeance, glory, laments, exclamation marks.
@@ -497,15 +497,15 @@ Daniel's direction: politics and licences belong in the game ("it's 1600 after a
 1. **Gremio replaces "cheapest first" for its members.** While the floor holds, members share the market; undercutting inside the gremio is a breach, not a tactic.
 2. **Cabildo seats are elected.** Wealth is reputation, not a seat. Votes are won through relations between houses, moved by several levers: gifts first, others later. This needs a relations ledger per pair of houses (engine-written).
 3. **Governor: an agent.** He was always meant to be one. Review of what exists:
-   - `governor.py` (1,003 lines) is a full rule policy: health check (Gini, profitability, supply gap, volatility), treasury, spending ratchet (austerity / normal / investment / stimulus), budget across guards, patrols, sanitation, housing, royal escort, a housing build loop that buys timber and brick, and automatic tax moves of half a point between 1% and 12%.
-   - `PlayerDirectives` (`trade_policy.py`) already is his order surface: tax override, per-good alcabala, per-good tariffs, spending caps. It was built for the human governor of the old game and is still wired to `/directives`.
+   - `c1600/systems/governor.py` (1,003 lines) is a full rule policy: health check (Gini, profitability, supply gap, volatility), treasury, spending ratchet (austerity / normal / investment / stimulus), budget across guards, patrols, sanitation, housing, royal escort, a housing build loop that buys timber and brick, and automatic tax moves of half a point between 1% and 12%.
+   - `PlayerDirectives` (`c1600/systems/trade_policy.py`) already is his order surface: tax override, per-good alcabala, per-good tariffs, spending caps. It was built for the human governor of the old game and is still wired to `/directives`.
    - In the brain he only speaks (every 4th turn, city-level context, no ACTION).
    - So: keep the rule policy as his default hands, give the model `PlayerDirectives` as its verbs (`SET_TAX`, `SET_ALCABALA <good>`, `SET_TARIFF <good>`, `CAP <line>`), with step limits, and add an inbox for petitions. No new mechanics needed for the first version. The docstring of `Governor.act` already says "Phase 4: replace with LLM call".
 4. **Darkness: nothing period-true is off the table.** Gifts to officials and contraband are in. Daniel notes Cartagena's slave trade: the port was the main licensed entry for enslaved Africans in Spanish America in this period (the asiento), and today the sim's labour is all waged "workers". Whether and how the game represents this is an open design question, logged here, not decided.
 
 ## 21. Gremio, first version (built 2026-12-02)
 
-**Code:** `gremios.py` (state and rules), verbs in `agent_actions.VERBS`, two hooks in `market.py`, four calls in `engine.py`, constants `GREMIO_*` in `config.py`, `turn_log["gremios"]`.
+**Code:** `c1600/systems/gremios.py` (state and rules), verbs in `agent_actions.VERBS`, two hooks in `c1600/systems/market.py`, four calls in `c1600/sim/engine.py`, constants `GREMIO_*` in `c1600/sim/config.py`, `turn_log["gremios"]`.
 
 | Verb | Standing | Effect |
 |---|---|---|
@@ -547,7 +547,7 @@ The Governor, and any later seat-holder, uses the same parts as a house: verbs d
 
 **Findings stripped of advice.** Three lines in "What the numbers show" carried a verdict or an instruction ("Stock is not money until it sells", "check 'Input' and your STOCK order", "more hands will not help"). They now state the number only. The rule of the world they leaned on (the house stops buying inputs while unsold output fills the store) was already in the prompt's rules. To watch on the next live run: the run-4 and run-5 mistakes (hiring into a full store; a STOCK level under one turn's use).
 
-**The Governor** joins the cast by name (`El Gobernador`). Nothing new in the simulation: his orders write to `PlayerDirectives`, which `governor.py` already obeys; the rule policy keeps dividing the budget and, unless he orders `TAX`, keeps setting the alcabala.
+**The Governor** joins the cast by name (`El Gobernador`). Nothing new in the simulation: his orders write to `PlayerDirectives`, which `c1600/systems/governor.py` already obeys; the rule policy keeps dividing the budget and, unless he orders `TAX`, keeps setting the alcabala.
 
 | Verb | Who | Limit |
 |---|---|---|
@@ -623,7 +623,7 @@ Recommendation: B now, C as its own piece of work.
 
 ### Decision and result (Daniel, 2026-12-02): option B, applied
 
-`DEMAND_AT_OFFER_PRICE = True`. Elasticities changed in `config.py` (old value kept in a comment on each line):
+`DEMAND_AT_OFFER_PRICE = True`. Elasticities changed in `c1600/sim/config.py` (old value kept in a comment on each line):
 
 | Good | Was | Now |
 |---|---|---|
@@ -669,7 +669,7 @@ City, 60 turns, seeds 1700 / 7 / 42: no bankruptcies; workers 364 / 435 / 375 (b
 ### Decisions after the second run (Daniel, 2026-12-02), applied
 
 1. **A house's goal is its own wealth.** The prompt now says so; rank is shown for reference only.
-2. **The Governor spends.** `CAP` is replaced by `SPEND <guards|patrols|sanitation|housing|escolta> <PoE per turn | auto>`: it sets what the Hacienda pays on that line every turn, up or down, replacing the rule for that line (`PlayerDirectives.spending_orders`, obeyed in `Governor.allocate_budget`). Limits: twice the line's level of full effect; refused if the treasury cannot cover one turn of everything ordered; paid pro rata if it later runs short. His briefing lists each line with what it does, what is paid and its level of full effect, and how many turns of spending the treasury holds. He is told he will be judged on defence, peace, growth and a solvent Hacienda, not on the hoard.
+2. **The Governor spends.** `CAP` is replaced by `SPEND <guards|patrols|sanitation|housing|escolta> <PoE per turn | auto>`: it sets what the Hacienda pays on that line every turn, up or down, replacing the rule for that line (`PlayerDirectives.spending_orders`, obeyed in `Governor.allocate_budget`). Limits: twice the line's level of full effect (later three times, and since 2026-12-04 the rule's own cap where larger: see below and `DECISIONS.md` A14); refused if the treasury cannot cover one turn of everything ordered; paid pro rata if it later runs short. His briefing lists each line with what it does, what is paid and its level of full effect, and how many turns of spending the treasury holds. He is told he will be judged on defence, peace, growth and a solvent Hacienda, not on the hoard.
 3. Unsold stock ignored by a house: left as is for one more run.
 
 **Open, raised by Daniel's note that the Governor "gets tax income and the Crown's money for defence":** today the Crown's 600 a turn is paid straight to households and never passes through the treasury; the Governor lives on the alcabala and customs alone (about 120-150 a turn). Routing the Crown's defence money (the *situado*) through the treasury would make his spending the main channel of money into the city.
@@ -680,7 +680,7 @@ City, 60 turns, seeds 1700 / 7 / 42: no bankruptcies; workers 364 / 435 / 375 (b
 - **The rule pays it in full**, so a rule-driven Governor gives exactly the same city as before (checked: identical figures on seed 1700 over 60 turns).
 - **A cast Governor may order `SPEND garrison <amount>`.** Paying less keeps the difference in the treasury; guards, patrols and escort lose effect in proportion (unpaid soldiers do not guard); households lose that income.
 - Scripted, seed 1700, 60 turns: paying half leaves household spending 9% lower; paying nothing, 22% lower, contentment 0.62 → 0.56, guard effect zero, treasury 17,000. No bankruptcies in either within 60 turns.
-- Other spending lines may now be ordered up to three times their level of full effect (was two; the Governor asked for 80 on housing and was cut to 40).
+- Other spending lines may now be ordered up to three times their level of full effect (was two; the Governor asked for 80 on housing and was cut to 40). Since 2026-12-04 the limit is three times or the rule's own cap, whichever is larger (`DECISIONS.md` A14).
 
 ## 27. Third three-agent live run (2026-12-02, seed 1700, 30 turns, 0.35 USD; own-wealth goal and SPEND in, situado not yet)
 

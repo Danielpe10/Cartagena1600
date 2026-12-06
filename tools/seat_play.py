@@ -12,7 +12,7 @@ is changed: this host adds its routes to the same Flask app and takes over the s
 import argparse, contextlib, io, json, os, sys, threading, time, webbrowser
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, ROOT); sys.path.insert(0, os.path.join(ROOT, "tools")); sys.path.insert(0, os.path.join(ROOT, "cerebro"))
+sys.path.insert(0, ROOT); sys.path.insert(0, os.path.join(ROOT, "tools"))
 
 from flask import jsonify, request, Response
 
@@ -111,7 +111,7 @@ def over():
 
 def step():
     """One turn of the city, then the brief for the person's seat."""
-    import spectate
+    from c1600.server import spectate
     sim, aa, mod = S["sim"], S["aa"], S["mod"]
     aa.expire(sim, sim.turn)
     with contextlib.redirect_stdout(io.StringIO()):
@@ -162,7 +162,7 @@ def _decision(body):
 
 def add_routes(app):
     app.config["MAX_CONTENT_LENGTH"] = 64 * 1024         # a desk's decision is a few hundred bytes
-    import spectate, seat_desk, relations, people
+    import seat_desk; from c1600.server import spectate; from c1600.systems import relations; from c1600.systems import people
 
     @app.route("/play")
     def play_page():
@@ -321,7 +321,7 @@ def main(argv=None, serve=True):
         except Exception:
             pass
 
-    import seat_desk, seat_ledgers, worldstate
+    import seat_desk, seat_ledgers; from c1600.sim import worldstate
     slug = "".join(c if c.isalnum() else "_" for c in seat_desk._plain(args.house)).strip("_")
     save = os.path.join(args.dir or os.path.join(ROOT, "runs", "saves"), "seat_{}.world".format(slug))
     old, side = None, {}
@@ -366,7 +366,7 @@ def main(argv=None, serve=True):
     if S["hood"] is not None:                            # a model-played house has a head with traits and a want, like the town's
         seat_desk.give_wants(S["hood"], cast, S["town"] or seat_town.Town(sim, aa, name, args.seed, played=aa.PERSISTENT_HOUSES))
     with contextlib.redirect_stdout(io.StringIO()):
-        import play_server, spectate
+        from c1600.server import play_server; from c1600.server import spectate
     play_server._sim = sim
     spectate.use_map(args.map)
     plaza = mod.Cerebro(provider="offline")              # the plaza talks; it gives no orders to anyone
@@ -375,10 +375,10 @@ def main(argv=None, serve=True):
     add_routes(play_server.app)
     with spectate._step_lock:
         if old is not None and sim.log:
-            import agents.merchant as merchant
-            n = merchant.shipment_counter()              # the brief's projection moves this counter and does not put it back
+            from c1600.houses import merchant
+            n = sim.shipment_ids.next              # the brief's projection moves this counter and does not put it back
             open_turn(sim.log[-1])                       # a saved game opens where it was left
-            merchant.set_shipment_counter(n)
+            sim.shipment_ids.next = n
             print("  Continuing the game saved on {}, at turn {} of {}.".format(S["resumed"], sim.turn, S["end_turn"]))
         else:
             step()                                       # the first turn, so the desk opens with a briefing

@@ -1,12 +1,12 @@
 # Cartagena 1600 — Agents and World: where we stand, and the two lines ahead
 
-*Written 2026-12-02, at the end of the first stretch of agent work (sessions 9-21 of Workstream A); status brought up to date the same evening (A1-A3, B1-B3 and B8 built; B10 module built, not yet wired).
+*Written 2026-12-02, at the end of the first stretch of agent work (sessions 9-21 of Workstream A); status brought up to date the same evening (A1-A3, B1-B3 and B8 built; B10 built and wired).
 This is the entry point; `docs/README.md` is the map of every document. The detailed records stay where they are:*
 - `docs/AGENT_SYSTEM_DESIGN.md` — design decisions and every live run, section by section (1-29)
 - `docs/AGENT_ARCHITECTURE_REVIEW.md` — the architecture review, the target shape, steps 1, 2 and 4 as built, the score sheets
 - `docs/ECON_REVIEW_FINDINGS_2026-12-01.md` — the economy review: bugs, money flows, era, wages
 - `docs/WORKSTREAM_ECONOMY_REVIEW.md` — the session log
-- `docs/INTEL_AND_LIES.md` — B10: spying, sold reports, claims that may be false (module built, not wired)
+- `docs/INTEL_AND_LIES.md` — B10: spying, sold reports, claims that may be false (built and wired 2026-12-02)
 
 ---
 
@@ -48,15 +48,15 @@ Only two stages need a model: deciding, and reflecting. Everything around them i
 | What may be ordered now | Verbs, goods, buildings, lines, petitioners narrowed to this agent at this moment; the schema is built from it | `orders_open`, `messages_open`, `decision_schema` |
 | Preview | A dry run through the gates that leaves nothing behind | `agent_actions.preview` |
 | Decision record | Every order with its gate result, seed and scenario | `logs/decisions.jsonl` |
-| Brain | Context building, prompt, provider calls, repair, speech filling, memory, cadence, budget | `cerebro/cerebro_cartagena.py` |
-| Memory | Engine-written fact tabs and agent-written opinion tabs, per agent | `cerebro/house_memory.py` (`HouseMemory`, `OfficeMemory`) |
-| Guilds | Floor price, shared market, breaches, fines, expulsion | `gremios.py` |
-| Petitions | Houses ask the Governor for an exact order; scored by what he does | `petitions.py` |
-| Letters | Offers (guild, sale, purchase, marriage), answers, words between agents | `messages.py` |
-| Relationship ledger | Per pair of agents: offers and answers, deals, guild turns, floors broken, kinship. Engine-written, no score; shown as "Who you deal with" (A1) | `relations.py` |
-| Chronicle | A few Spanish lines per turn, by rule, from the record only (B8) | `chronicle.py` |
-| People | Heads and families: ageing, death, succession, marriage by letter with dowry (B1, B2) | `people.py` |
-| Intel | Spying, claims, sold reports and their audits; lying is legal, the record is kept (B10). **Built, wired and tested** (`tests/test_intel.py`, `tests/test_intel_wired.py`) | `intel.py` |
+| Brain | Context building, prompt, provider calls, repair, speech filling, memory, cadence, budget | `c1600/brain/cerebro_cartagena.py` |
+| Memory | Engine-written fact tabs and agent-written opinion tabs, per agent | `c1600/brain/house_memory.py` (`HouseMemory`, `OfficeMemory`) |
+| Guilds | Floor price, shared market, breaches, fines, expulsion | `c1600/systems/gremios.py` |
+| Petitions | Houses ask the Governor for an exact order; scored by what he does | `c1600/systems/petitions.py` |
+| Letters | Offers (guild, sale, purchase, marriage), answers, words between agents | `c1600/systems/messages.py` |
+| Relationship ledger | Per pair of agents: offers and answers, deals, guild turns, floors broken, kinship. Engine-written, no score; shown as "Who you deal with" (A1) | `c1600/systems/relations.py` |
+| Chronicle | A few Spanish lines per turn, by rule, from the record only (B8) | `c1600/sim/chronicle.py` |
+| People | Heads and families: ageing, death, succession, marriage by letter with dowry (B1, B2) | `c1600/systems/people.py` |
+| Intel | Spying, claims, sold reports and their audits; lying is legal, the record is kept (B10). **Built, wired and tested** (`tests/test_intel.py`, `tests/test_intel_wired.py`) | `c1600/systems/intel.py` |
 | One hook | `agent_actions.wire(brain, sim)` — the brain's only way into a simulation | |
 | Trial and evaluation | One run with a console transcript; a score sheet over seeds and repeats | `tools/agent_trial.py`, `tools/agent_eval.py` → `scriptoutputs/` |
 
@@ -207,20 +207,20 @@ The two lines meet in one place: an agent's memory of others. That is what makes
 5. **A2 Options table** and **A3 Lesson verification**. *Built (sessions 24, 25).*
 6. **B1 People** and **B2 Family relationships**. *Built (session 26).*
 7. **B5 Residencia**, then **B4 Cabildo**, then **B6 Favour and contraband**. *Not built.*
-8. **A4 Role profiles**, **A6 Persistence**, **A7 Verb registry** as the cast grows. *Not built.*
+8. **A4 Role profiles**, **A6 Persistence**, **A7 Verb registry** as the cast grows. *Not built.* (A6, added 2026-12-03: the world saves and loads since 2026-12-03, `c1600/sim/worldstate.py`; the brain's memory does not.)
 9. **B10 Intel and lies** — added 2026-12-02 (evening): the cheapest high-impact step after the letters, since it needs only what exists (letters, ledger, chronicle) and costs no tokens. *Built and wired (2026-12-02); decisions for Daniel in §6 of the intel doc.*
 
-Git: the work through session 26 is committed (last at the time of writing: `e24a656`). `intel.py`, `tests/test_intel.py` and `docs/INTEL_AND_LIES.md` are new and not yet committed.
+Git: the work through session 26 is committed (last at the time of writing: `e24a656`). `c1600/systems/intel.py`, `tests/test_intel.py` and `docs/INTEL_AND_LIES.md` are new and not yet committed.
 
 ---
 
 ## 9. Progress on the two lines
 
 ### 2026-12-02 (session 23) — A1, B3, B8 and the cost guard, built
-- **Relationship ledger** (`relations.py`, `turn_log["relations"]`): one record per pair of agents that have dealt, engine-written from the turn log: offers made and how each was answered, sales done, turns in a guild together, floors broken, guilds left, expulsions, petitions and the Governor's answers, and the last six events. No trust score: the agent reads the record. Shown as the tab **"Who you deal with"** — only the agent's own pairs, the four most recent.
+- **Relationship ledger** (`c1600/systems/relations.py`, `turn_log["relations"]`): one record per pair of agents that have dealt, engine-written from the turn log: offers made and how each was answered, sales done, turns in a guild together, floors broken, guilds left, expulsions, petitions and the Governor's answers, and the last six events. No trust score: the agent reads the record. Shown as the tab **"Who you deal with"** — only the agent's own pairs, the four most recent.
 - **Third clothing maker**: *Obraje de Getsemaní* (rule-driven, cautious, buys its cloth). The city now has 39 houses; on seeds 1700 / 7 / 42 over 60 turns: no failed houses, money balanced, the Obraje survives as the small maker (about 2,600-3,000 pesos, 6 hands). In the scripted check it answered a guild proposal before the other cast house did: sides are now taken.
-- **Chronicle** (`chronicle.py`, `turn_log["chronicle"]`): a few Spanish lines per turn, by rule, from the record only: guild proposals, formations, floors moved, breaches, departures, expulsions; offers accepted and refused; petitions and answers; tax changes; a garrison left unpaid; a city turned angry; a house failed. The trial prints them as it runs and the score data keeps them. World events (storms, blights) are still English text in `events.py` and are not told yet.
-- **Cost guard**: `BRIEFING_TOKEN_BUDGET` (5,600) and `SCHEMA_TOKEN_BUDGET` (1,100) with a test that also fails if briefings keep growing during a run. Largest briefing today: about 5,200 tokens (Compañía de Algodón, three goods). Cost tracking now uses xAI's listed prices for grok-4.20 (1.25 / 0.20 cached / 2.50 per million) and counts cached tokens.
+- **Chronicle** (`c1600/sim/chronicle.py`, `turn_log["chronicle"]`): a few Spanish lines per turn, by rule, from the record only: guild proposals, formations, floors moved, breaches, departures, expulsions; offers accepted and refused; petitions and answers; tax changes; a garrison left unpaid; a city turned angry; a house failed. The trial prints them as it runs and the score data keeps them. World events (storms, blights) are still English text in `c1600/sim/events.py` and are not told yet.
+- **Cost guard**: `BRIEFING_TOKEN_BUDGET` (5,600 then; 9,000 since 2026-12-04, a bound over capped lists; ruling A18) and `SCHEMA_TOKEN_BUDGET` (1,100) with a test that also fails if briefings keep growing during a run. Largest briefing today: about 5,200 tokens (Compañía de Algodón, three goods). Cost tracking now uses xAI's listed prices for grok-4.20 (1.25 / 0.20 cached / 2.50 per million) and counts cached tokens.
 - Tests: 45.
 
 ### 2026-12-02 — first score sheet of the new series (39 houses; seeds 1700 and 42, two runs each; temperature 0.3)
@@ -256,10 +256,10 @@ Git: the work through session 26 is committed (last at the time of writing: `e24
 - Limits: "worth rose three turns later" is a blunt measure, and with few cases it proves little; the count is shown so the agent can weigh it. Tests: 49.
 
 ### 2026-12-02 (evening) — B10 intel and lies: module built, not wired
-- **`intel.py`** (no simulation import; draws nothing from the simulation's dice): `IntelBook` with **spy** (true figures as of this turn; the target may learn who asked, rolled from seed, turn and names), **claim** (a statement about a house's price, stock or cash, on a letter or sold as an INTEL offer; checked quietly against the real books when made) and **reveal** (three turns later the recipient is told the figure it was given and the figure the books held that turn). Lying is never refused: the gates check shape, standing and rate, not truth. No verdicts and no trust score; the pair ledger would count matches and misses.
+- **`c1600/systems/intel.py`** (no simulation import; draws nothing from the simulation's dice): `IntelBook` with **spy** (true figures as of this turn; the target may learn who asked, rolled from seed, turn and names), **claim** (a statement about a house's price, stock or cash, on a letter or sold as an INTEL offer; checked quietly against the real books when made) and **reveal** (three turns later the recipient is told the figure it was given and the figure the books held that turn). Lying is never refused: the gates check shape, standing and rate, not truth. No verdicts and no trust score; the pair ledger would count matches and misses.
 - **Adapters** for the files that own them: `relation_counts` and `intel_summary` (relations), `chronicle_lines` (chronicle), `lines_for` (the briefing tab).
 - **Tests**: `tests/test_intel.py`, 16, all passing: a lie is accepted and audited; no verdict before the news arrives; the audit shows the figure of the turn it was told; tolerance (a fifth or one unit); unknown figures are never audited; gates and caps; a claim about oneself is allowed in a letter but not for sale; payment first, record only if paid; spy limits and about a quarter found out over many turns; the global random state is not touched.
-- **Not touched, on purpose**: `engine.py`, `agent_actions.py`, `messages.py`, `relations.py`, `chronicle.py`, `config.py` and the brain, which were being edited by the people-and-families work. Wiring is a list of small changes in `docs/INTEL_AND_LIES.md` §5; until then the module has no effect on any run.
+- **Not touched, on purpose**: `c1600/sim/engine.py`, `c1600/orders/agent_actions.py`, `c1600/systems/messages.py`, `c1600/systems/relations.py`, `c1600/sim/chronicle.py`, `c1600/sim/config.py` and the brain, which were being edited by the people-and-families work. Wiring is a list of small changes in `docs/INTEL_AND_LIES.md` §5; until then the module has no effect on any run.
 - **Documentation**: this file brought up to date (status on every piece, parts table, open problems); `docs/README.md` added as the index. No document was moved or renumbered, because code comments cite paths and section numbers (for example "section 10", "A1", "B1").
 
 ## 10. Proposal — B1 People and B2 Families (built in session 26; the decisions are answered at the end of this section)
@@ -291,7 +291,7 @@ Period customs here (dowry, widows running houses, inheritance) are from general
 
 Decisions (Daniel): a year is **4 turns**; heads **may die**; **marriage as proposed**; **every house is a family**; widows and daughters as heads — **left for later**.
 
-- **`people.py`**: every house has a head (name, surname, age, temperament), usually a wife, and up to three children. Names and ages are drawn with the people's own dice, seeded from the run's seed, so the economy's random draws are untouched.
+- **`c1600/systems/people.py`**: every house has a head (name, surname, age, temperament), usually a wife, and up to three children. Names and ages are drawn with the people's own dice, seeded from the run's seed, so the economy's random draws are untouched.
 - **Each year** (4 turns): everyone ages; a chance of death by age (tripled in a year of yellow fever); births to wives of forty or under; a son under a steward comes of age.
 - **Succession**: the eldest son of twenty or more; else the husband of a married daughter (the house then stands under his family, `held_by`); else the steward keeps the house until a son is of age; else a nephew arrives from Castile.
 - **Marriage** is a new kind of offer by letter: `{"verb":"MARRY","son_of":<house giving the groom>,"dowry":<pesos>}`. Gates: both houses have an eligible son and daughter (18 and 15), different surnames, the dowry within half the bride's house's cash. Accepted: the dowry moves from the bride's house to the groom's, the bride moves to her husband's household, the houses are kin. Rule-driven houses answer by rule (a groom's house wants at least 5% of its cash; a bride's house pays at most 20% and wants a house not much poorer than itself).
@@ -325,7 +325,7 @@ Decisions (Daniel): a year is **4 turns**; heads **may die**; **marriage as prop
 ### 2026-12-02 (session 27) — rule-house marriages, prompt trim, B5 residencia: built
 - **Rule-driven houses seek marriages.** Once a year a rule house with a son of age may (35%) write to the richest house, not much poorer than itself, that has a daughter to marry, asking a dowry of 10% of that house's cash; the offer goes through the same gates and the recipient answers by rule or by model. Over 40 rule-driven turns: 1, 0 and 3 marriages on seeds 1700, 7 and 42.
 - **Prompt trim** (largest scripted briefing, Compañía de Algodón: 5,630 → about 5,050 tokens before the new tabs): cast houses no longer get the raw house log, the per-good price lines that 'Margin' repeats, or the Hacienda's budget line in the news; the guild and petition tabs dropped the old text grammar; `DUMP` and guild proposals are listed for the main good only; partner lists are capped at four. Budget guard: 5,800.
-- **Residencia** (`residencia.py`, `turn_log["residencia"]`): every three years (12 turns) the Crown audits the Governor on six counts taken from the turn log — garrison paid (≥ 90% of the situado), guard kept (≥ 40% of full effect), contentment (≥ 0.50), the city not smaller, at most two failed houses, and a treasury between a quarter of a turn and three turns of his spending. Two failed counts remove him: a new Governor arrives with a name and a temperament. One failed count: confirmed with a reproach.
+- **Residencia** (`c1600/systems/residencia.py`, `turn_log["residencia"]`): every three years (12 turns) the Crown audits the Governor on six counts taken from the turn log — garrison paid (≥ 90% of the situado), guard kept (≥ 40% of full effect), contentment (≥ 0.50), the city not smaller, at most two failed houses, and a treasury between a quarter of a turn and three turns of his spending. Two failed counts remove him: a new Governor arrives with a name and a temperament. One failed count: confirmed with a reproach.
   - The Governor's briefing shows the six counts as they stand, turns left, and the last verdict. He is woken three turns before the audit and when it falls.
   - A model-driven Governor who is removed is replaced in the seat: creed and plan cleared, lessons marked as his predecessor's.
   - Rule-driven Governors on three seeds were confirmed each time, with a reproach for an idle treasury at the later audits.
@@ -347,14 +347,14 @@ Decisions (Daniel): a year is **4 turns**; heads **may die**; **marriage as prop
 
 ### 2026-12-02 (night) — politics P1 (debt book) and P2 (favour, the Governor's powers): built
 
-- Design and decisions: `docs/POLITICS_DESIGN.md` (decisions §1, what was built §9). New `politics.py`, `tests/test_politics.py`; wiring in engine, verbs, briefing, relations, chronicle. 96 tests pass. Not committed.
+- Design and decisions: `docs/POLITICS_DESIGN.md` (decisions §1, what was built §9). New `c1600/systems/politics.py`, `tests/test_politics.py`; wiring in engine, verbs, briefing, relations, chronicle. 96 tests pass. Not committed.
 - Debt: the rule loans moved onto one book. Houses can now lend and borrow by offer, repay, demand, forgive. A bankrupt borrower's debt is settled from its cash and goods, and the rest is written off.
 - Favour: gifts (seen only by the two parties) put a house ahead on the Governor's docket (2 items a turn). A rule Governor grants a favourite's petitions, dismisses demands against it and grants it a trade licence. The Governor can grant and revoke licences, fine, seize, pardon and dismiss.
 - Next: P3 Cabildo (one vote per house), P4 contraband and denunciation, P5 residencia integrity count; jail later.
 
 ### 2026-12-02 (night) — politics P3: the Cabildo, built
 
-- `cabildo.py`, `tests/test_cabildo.py`; tasa hook in `market.py`. Eight seats elected every 4 turns (one vote per house); motions TASA / BREAK / NOMINATE, carried by majority, subject to the Governor's VETO; seats lost on bankruptcy, debt seizure, fine or guild expulsion. 104 tests pass. Not committed. Details: `docs/POLITICS_DESIGN.md` §10.
+- `c1600/systems/cabildo.py`, `tests/test_cabildo.py`; tasa hook in `c1600/systems/market.py`. Eight seats elected every 4 turns (one vote per house); motions TASA / BREAK / NOMINATE, carried by majority, subject to the Governor's VETO; seats lost on bankruptcy, debt seizure, fine or guild expulsion. 104 tests pass. Not committed. Details: `docs/POLITICS_DESIGN.md` §10.
 - Next: P4 contraband and denunciation, P5 residencia integrity count.
 
 ### 2026-12-02 (night) — politics P4 (contraband, denunciation) and P5 (residencia integrity count): built and committed

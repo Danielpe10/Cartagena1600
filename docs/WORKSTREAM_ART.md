@@ -19,10 +19,10 @@ Two halves, and the first needs no generated art:
 
 | Piece | Today |
 |---|---|
-| Map | `city_map.py`: 80×48 tiles, 8 tile codes, 6 zones. Buildings are rectangles of the `BUILDING` code with no identity. |
-| Tiles | `static/tileset.png`: 20 tiles of 16 px, drawn in code by `build_tileset.py`. |
-| Characters | `static/characters.png`: 8 kinds × 4 directions × 4 frames at 16 px, drawn in code by `build_characters.py`. Layout described by `static/characters.json`. |
-| Spectator view | `static/spectate.html` (plain HTML/JS canvas) + `spectate.py`. Internal resolution 2560×1536 (32 px per tile), scaled to fit. |
+| Map | `c1600/map/city_map.py`: 80×48 tiles, 8 tile codes, 6 zones. Buildings are rectangles of the `BUILDING` code with no identity. |
+| Tiles | `static/tileset.png`: 20 tiles of 16 px, drawn in code by `tools/art/build_tileset.py`. |
+| Characters | `static/characters.png`: 8 kinds × 4 directions × 4 frames at 16 px, drawn in code by `tools/art/build_characters.py`. Layout described by `static/characters.json`. |
+| Spectator view | `static/spectate.html` (plain HTML/JS canvas) + `c1600/server/spectate.py`. Internal resolution 2560×1536 (32 px per tile), scaled to fit. |
 | Ships | Three boxes drawn in JS in a 7×10-tile patch of water. |
 | Icons, portraits, UI art | None. |
 | Sound | None. |
@@ -33,9 +33,9 @@ Two halves, and the first needs no generated art:
 
 ## 3. Scope
 
-**In:** `static/`, `spectate.py`, `city_map.py`, `maps.py`, `build_tileset.py`, `build_characters.py`, new `tools/art/`, and the HTML/JS inside `play_server.py` only if the game UI should share the new art.
+**In:** `static/`, `c1600/server/spectate.py`, `c1600/map/city_map.py`, `c1600/map/maps.py`, `tools/art/build_tileset.py`, `tools/art/build_characters.py`, new `tools/art/`, and the HTML/JS inside `c1600/server/play_server.py` only if the game UI should share the new art.
 
-**Out:** simulation logic. `engine.py`, `market.py`, `town.py`, `config.py`, `agents/`, `buildings/`, `agent_actions.py`, `cerebro/` belong to Workstream A.
+**Out:** simulation logic. `c1600/sim/engine.py`, `c1600/systems/market.py`, `c1600/systems/town.py`, `c1600/sim/config.py`, `c1600/houses/`, `c1600/buildings/`, `c1600/orders/agent_actions.py`, `c1600/brain/` belong to Workstream A.
 
 **Contract with A:** this workstream reads the payload of `/api/spectate/state` and `/api/spectate/step`. A has agreed not to change the `turn_log` fields that payload is built from. If more data is needed (for example which building a house owns, or stock levels to show crates), write it under "Requests for A" below.
 
@@ -57,14 +57,14 @@ These lock the style. Changing them later means regenerating everything.
 
 Order matters; each step is visible on its own.
 
-1. **Buildings as objects.** In `city_map.py`, turn each connected `BUILDING` rectangle into a record: `{id, kind, col, row, w, h, zone}`. Serve the list in `/api/spectate/map`. In `spectate.html`, draw one sprite per building, anchored at the bottom of its footprint and allowed to rise above it, sorted by row with the actors so people walk behind roofs.
-2. **Building kinds.** At least: town house, artisan workshop, mill, bakery, warehouse (bodega), hacienda house, barn, hut, church, Governor's palace, customs house, market stalls, fort bastion, city gate. Assign by zone and by the house that lives there (`spectate.py` already assigns each house a home tile — move that to "home building").
-3. **Landmarks.** Place the cathedral, the palace, the customs house and one fort by hand at the coordinates already named in `city_map.py` (`PALACE_COORD`, `PLAZA_COORD`, `MARKET_COORD`, `DOCK_START_COORD`).
+1. **Buildings as objects.** In `c1600/map/city_map.py`, turn each connected `BUILDING` rectangle into a record: `{id, kind, col, row, w, h, zone}`. Serve the list in `/api/spectate/map`. In `spectate.html`, draw one sprite per building, anchored at the bottom of its footprint and allowed to rise above it, sorted by row with the actors so people walk behind roofs.
+2. **Building kinds.** At least: town house, artisan workshop, mill, bakery, warehouse (bodega), hacienda house, barn, hut, church, Governor's palace, customs house, market stalls, fort bastion, city gate. Assign by zone and by the house that lives there (`c1600/server/spectate.py` already assigns each house a home tile — move that to "home building").
+3. **Landmarks.** Place the cathedral, the palace, the customs house and one fort by hand at the coordinates already named in `c1600/map/city_map.py` (`PALACE_COORD`, `PLAZA_COORD`, `MARKET_COORD`, `DOCK_START_COORD`).
 4. **A real harbour.** The bay should take the west and south-west edge, with a quay, moored ships and a channel for ships to enter and leave. Ships that the simulation reports as sailing or returning (`fleets` in the payload) should be seen leaving and arriving.
 5. **Terrain variety.** Auto-tiling for coast, street edges and field borders; 3–4 variants of street and field so repetition disappears; trees, wells, carts, crates, fences as scattered props.
 6. **Signs of the economy.** Crates or sacks outside a house in proportion to its stock; smoke from working workshops; shuttered windows and a "se vende" sign on a bankrupt house; a queue at the market when bread is short.
 7. **Camera.** A slow director: every 15–20 s ease towards whoever is speaking (zoom 1.0 → 1.6), then back. Keep the full-map shot as the default.
-8. **Placeholder first.** Draw all of the above with code-generated placeholders (extend `build_tileset.py` or add `build_buildings.py`) so the renderer is finished and testable before any art is bought.
+8. **Placeholder first.** Draw all of the above with code-generated placeholders (extend `tools/art/build_tileset.py` or add `build_buildings.py`) so the renderer is finished and testable before any art is bought.
 
 **Manifests** — one JSON per sheet, read by the client, so swapping art never needs a code change:
 
@@ -88,12 +88,12 @@ Order matters; each step is visible on its own.
 
 ## 7. Phase 2 — Pipeline (decided 2026-12-01: SJinn sheets, gated)
 
-Daniel chose to generate through the **SJinn connector** he already pays for, using what the GVP studio learned (`C:\\Users\\danie\\DGVP\\studio\\README.md`). No new account. PixelLab stays a fallback for characters only.
+Daniel chose to generate through the **SJinn connector** he already pays for, using what the GVP studio learned (`<Projects>\\DGVP\\studio\\README.md`). No new account. PixelLab stays a fallback for characters only.
 
-**Characters are drawn in code for now** (`build_characters.py`). Do not spend credits on characters or animation until Daniel asks.
+**Characters are drawn in code for now** (`tools/art/build_characters.py`). Do not spend credits on characters or animation until Daniel asks.
 
 ### Cost
-`nano-banana-pro` at 2K is 150 credits, about $0.09 (GVP `rates.json`). The balance was 24,945 credits on 2026-12-01 and is **shared with the GVP show**. One image holds a whole sheet that code slices up, so the full set is about 10–15 images: roughly 2,000 credits. Log every spend in `tools/art/style.json` → `ledger`.
+The credit balance is **shared with the GVP show**. One image holds a whole sheet that code slices up, so the full set is about 10–15 images. Log every spend in the ledger, `art_raw/ledger.json` (kept out of git).
 
 ### The rules (each one cost GVP real credits to learn)
 1. **Lock the look first.** `tools/art/style.json` holds the view, the style line and the "never draw" line. One approved style sheet is passed as image 1 with every request.
@@ -150,14 +150,14 @@ Daniel chose to generate through the **SJinn connector** he already pays for, us
 - Each of the 8 house kinds is recognisable by silhouette at normal zoom.
 - A bankrupt house, a working workshop and a house with a full yard look different.
 - All art loads through manifests; replacing a PNG and its JSON changes the look with no code edit.
-- `python build_tileset.py && python build_characters.py` (and any new builder) still produce a complete placeholder set, so the game runs from a clean clone with no purchased art.
+- `python tools/art/build_tileset.py && python tools/art/build_characters.py` (and any new builder) still produce a complete placeholder set, so the game runs from a clean clone with no purchased art.
 - No console errors in the browser over a 30-minute run; frame rate target in §8 met.
 
 ## 10. Rules of engagement
 
 - **Coordinate, don't collide.** This workstream owns the files in §3. Do not edit simulation modules; write the need under "Requests for A".
-- `GAME_HTML` in `play_server.py` is an f-string where JS braces must be doubled. Put new front-end work in `static/` instead.
-- Keep `spectate.py`'s payload backward-compatible: add fields, don't rename them.
+- `GAME_HTML` in `c1600/server/play_server.py` is an f-string where JS braces must be doubled. Put new front-end work in `static/` instead.
+- Keep `c1600/server/spectate.py`'s payload backward-compatible: add fields, don't rename them.
 - Test in a real browser at 1920×1080 after each step and keep a screenshot in `docs/shots/` so progress is visible.
 - Paying for anything, creating accounts and accepting a service's terms are Daniel's to do.
 
@@ -173,11 +173,11 @@ Then §5 step 1 (buildings as objects) with placeholders.
 
 ## 12. Requests for Workstream A
 
-_(empty — add here when B needs data the simulation does not expose)_
+- 2026-12-03 — **Wall works progress** in `turn_log` (stones laid, or share of the wall built), once the wall contracts of `GAME_CONCEPT.md` §6 exist, so the view can raise the wall as the city pays for it (`docs/ART_ACT1_ASHES.md` §4). Until then the view goes by year.
 
 ## 13. Log
 
 - 2026-12-01 — Brief written. Spectator view v1 exists with code-drawn placeholders. No style decisions made yet.
-- 2026-12-01 — Pipeline decided: SJinn sheets with GVP-style gates; characters in code. Style sheet v1 submitted (task `676e4dad-7be6-447f-8637-d369cf236922`, 150 credits), awaiting Daniel's approval. `compile.py`, `pack.py` and `assets.json` are not written yet.
+- 2026-12-01 — Pipeline decided: SJinn sheets with GVP-style gates; characters in code. Style sheet v1 submitted (task `676e4dad-7be6-447f-8637-d369cf236922`), awaiting Daniel's approval. `compile.py`, `pack.py` and `assets.json` are not written yet.
 - 2026-12-01 — **Isometric decided.** Style sheet v1 came out isometric and Daniel approved it and chose to keep it. The 80×48 square map stays; `/spectate` must draw it as diamonds (64×32 px tiles). §4 and §5 above were written for a top-down view: read them with that change. First buildings sheet: top row sliced cleanly into 4 sprites (`art_raw/_packed/buildings-town-a/`); bottom row had terrain from the style sheet bleeding in and was re-specified as `buildings-town-b` with an explicit no-terrain rule (`style.json` → `sheet_rule`). SJinn's file host is unreachable from Claude's shells: Daniel runs `python tools/art/art.py pull`, or pastes the image into chat.
-- 2026-12-01 — **Isometric renderer v1 in `/spectate`.** Ground and city wall are drawn in code; `spectate.py` packs every BUILDING block of the map with published sprites (mirrored ones swap footprint) and puts stalls on the market ring; objects and people are depth-sorted; the camera eases in on the speaker (`cam=0` or key `c` turns that off). Known gaps: buildings are tall for a one-tile street grid, so many streets are hidden behind roofs; code-drawn characters do not match the art; farms have fields but no farm buildings; ships are still boxes; houses are not yet tied to the building their trading house owns. 10 sprites published, 8 sheets specified and unspent.
+- 2026-12-01 — **Isometric renderer v1 in `/spectate`.** Ground and city wall are drawn in code; `c1600/server/spectate.py` packs every BUILDING block of the map with published sprites (mirrored ones swap footprint) and puts stalls on the market ring; objects and people are depth-sorted; the camera eases in on the speaker (`cam=0` or key `c` turns that off). Known gaps: buildings are tall for a one-tile street grid, so many streets are hidden behind roofs; code-drawn characters do not match the art; farms have fields but no farm buildings; ships are still boxes; houses are not yet tied to the building their trading house owns. 10 sprites published, 8 sheets specified and unspent.
