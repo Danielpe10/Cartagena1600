@@ -65,3 +65,24 @@ Not an intended effect of S1 and not a defect. Golden rule run, seed 1700, happi
 ## About my brief
 - The brief says to run full-suite mutations with a plugin. Here `tests/test_sim.py:266` reloads `agent_actions`, which silently undoes any patch of that module for every later file. A plugin that patches `agent_actions` then shows a false "passed". The brief could say so.
 - No interpreter was named; the machine has one.
+
+## Re-check after the fixes (2026-12-06)
+**Status:** AMBER — every finding is fixed and each new test fails when its defect is put back; what is left is two small wording slips in §10 and one quiet conversion in the JSON form. None of it blocks the merge.
+**Looked at:** cde4669 on `land-society-s1` (42e9714 plus the merge of main, human-seat); working tree clean apart from this note.
+
+**What I ran** (the machine's one interpreter, Python 3.13): `build_ontology.py --check` up to date; full suite 421 passed in 3m03s; reverse file order 421 passed in 3m01s; `tests/test_calidad.py` alone 21 passed; `tools/golden.py` unchanged. My finding 1 reproduction run again on `cartagena_1600` seed 1700 and `default` seed 42: the bought proof is found out, then a text order and a JSON order to redo it are both refused at standing, the menu no longer offers it, and the worst unexplained is 0.0. Mutations: a plugin in scratch put back the pre-fix version of each function (taken from 42e9714^ with `git show`), and I ran `test_calidad.py` alone (to avoid the `test_sim` reload).
+
+**Earlier findings**
+1. Redo after a failed or exposed proof: **fixed** (`agent_actions.py:2164`, the menu at 2659). Test fails with the old `_probanza` and also with only the old menu. Past proofs are still overwritten in principle, but nothing can reach that now. The rule stays provisional until Daniel answers.
+2. Untested paths: **fixed** for spy exposure (fails with `expose` made a no-op), menu and schema (fails with PROBANZA filtered out), rule probanzas (fails with a no-op), legality. **Still open, minor:** the fama dowry weighting is still checked only through the config dict (`test_calidad.py:178`), and `test_the_gates_on_a_probanza` still asserts only that `preview` returns something.
+3. Parser and shape: **fixed**. `-150`, `+150`, `10 20`, `mucho`, `1e3`, `150 ducados` give None; `150`, `150.5`, `150 PoE`, `150pesos` are read. JSON -50, inf and nan are refused at shape. The test fails with the old parser and with the old `order_from_json`.
+4. §10: **fixed** in substance (test_politics, the budget of 9,000 and about 8,440, the measured figures, dated). Two slips remain, see new findings.
+5. Kin cap: **fixed** (`people.py:364`, `config.BRIEFING_KIN_MAX` = 6). Test fails with the old `calidad_lines` (shows 10).
+6. `lrng` on an old book: **fixed** (`people.py:96`). Test fails with the old `_calidad` (AttributeError). Read: the fallback seeds itself from `self.rng`, the book's seeded stream, so it is deterministic. It also moves that stream by one draw, which is reached only by a forced load.
+7. Magic 3: **fixed** (`config.PROBANZA_RULE_CASH_TIMES`).
+
+**New findings**
+- (run) `agent_actions.py:1293`: a JSON `amount` that is not a number (`"200"`, `true`) quietly becomes 0. The proof goes ahead with no witnesses paid, so a New Christian house that meant to bribe gets a failed proof and fama `nuevo`, with no error. A negative sum is now refused, but this one is not. Direction: refuse at shape when `amount` is present and is not a number.
+- (read) `docs/SOCIETY_FAITH_INQUISITION.md:230` says "a … missing sum is refused at shape". A missing sum is read as 0 and passes, by design (`PROBANZA` alone). `:218` still says `tests/test_calidad.py` has 13 tests; it has 21. A false statement in a document. Direction: correct both lines.
+
+**State I left:** scratch `_crew_scratch/tomas/` deleted; the suite appended to `logs/` as usual.

@@ -272,3 +272,12 @@ def test_an_old_family_book_gets_a_lineage_stream_when_a_house_is_founded(world)
     p.add_player_building(e, "farm:grain", operating_budget=200)
     for _ in range(3):
         e.run_turn()                                                     # no AttributeError
+
+
+def test_a_typed_probanza_sum_must_be_a_number():
+    from c1600.orders import agent_actions as aa
+    assert aa.order_from_json({"verb": "PROBANZA"})[0] == {"verb": "PROBANZA", "amount": 0.0}
+    assert aa.order_from_json({"verb": "PROBANZA", "amount": 150})[0] == {"verb": "PROBANZA", "amount": 150.0}
+    for bad in ("200", True, [1]):
+        act, why = aa.order_from_json({"verb": "PROBANZA", "amount": bad})
+        assert act is None and why, bad

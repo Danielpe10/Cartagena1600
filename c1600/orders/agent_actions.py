@@ -1291,8 +1291,12 @@ def order_from_json(o: Any, good_aliases: Optional[Dict[str, str]] = None) -> Tu
     if verb == "STAND":
         return {"verb": "STAND"}, ""
     if verb == "PROBANZA":
+        if o.get("amount") is None:               # no sum: an honest proof, nothing to the witnesses
+            return {"verb": "PROBANZA", "amount": 0.0}, ""
         amt = num("amount")                       # a negative or endless sum is refused at the gate (shape), not made 0
-        return {"verb": "PROBANZA", "amount": 0.0 if amt is None else amt}, ""
+        if amt is None:
+            return None, "PROBANZA amount debe ser un número de pesos (o nada)"
+        return {"verb": "PROBANZA", "amount": amt}, ""
     if verb == "SMUGGLE":
         err = need(good, "good") or need(num("n") is not None and num("n") >= 1, "n")
         return (None, err) if err else ({"verb": "SMUGGLE", "good": good, "n": int(num("n"))}, "")
