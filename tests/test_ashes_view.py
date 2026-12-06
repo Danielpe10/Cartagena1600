@@ -5,15 +5,15 @@ import json, os, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 import pytest
-import ashes_layer as L
-import ashes_view as V
-import config
-import obras
+from c1600.map import ashes_layer as L
+from c1600.map import ashes_view as V
+from c1600.sim import config
+from c1600.systems import obras
 
 
 @pytest.fixture(scope="module")
 def city():
-    import real_map, plan_lots
+    from c1600.map import real_map; from c1600.map import plan_lots
     m = real_map.load("cartagena_real")
     with open(os.path.join(ROOT, "static", "buildings.json"), encoding="utf-8") as f:
         sprites = json.load(f)["sprites"]
@@ -24,7 +24,7 @@ def city():
 @pytest.fixture
 def sim(monkeypatch):
     monkeypatch.setattr(config, "START_1586_THIRDS", True)
-    from engine import SimEngine
+    from c1600.sim.engine import SimEngine
     return SimEngine(seed=1700)
 
 
@@ -131,7 +131,7 @@ def test_the_stage_sprite_route(monkeypatch):
     for mod in ("flask", "PIL", "numpy"):                    # the server and the art pipeline; CI installs pytest only
         pytest.importorskip(mod)
     from flask import Flask
-    import spectate
+    from c1600.server import spectate
     app = Flask(__name__)
     app.register_blueprint(spectate.bp)
     c = app.test_client()
@@ -223,7 +223,7 @@ def test_a_house_worn_after_its_repair_is_neglected_not_burned(city, sim):
 
 
 def test_the_houses_keep_their_buildings_after_a_save_and_load(city, sim, out):
-    from engine import SimEngine
+    from c1600.sim.engine import SimEngine
     d, _ = _view(city, sim)
     idx = {id(b): n for n, (b, _c) in enumerate(sim.burned_1586)}
     before = {i: idx[id(t[0])] for i, t in d.ties.items()}
@@ -250,8 +250,8 @@ def test_the_map_route_serves_the_driven_layer_and_a_new_world_gets_a_new_driver
     for mod in ("flask", "PIL", "numpy"):
         pytest.importorskip(mod)
     from flask import Flask
-    from engine import SimEngine
-    import spectate
+    from c1600.sim.engine import SimEngine
+    from c1600.server import spectate
     monkeypatch.setattr(config, "START_1586_THIRDS", True)
     old_map = spectate.MAP_NAME
     holder = {"sim": SimEngine(seed=1700)}
@@ -273,7 +273,7 @@ def test_the_map_route_serves_the_driven_layer_and_a_new_world_gets_a_new_driver
 
 
 def test_a_repair_seen_before_a_save_is_still_known_after_the_load(city, sim, out):
-    from engine import SimEngine
+    from c1600.sim.engine import SimEngine
     m, world, pl = city
     d, _ = _view(city, sim)
     b = next(t[0] for _, t in sorted(d.ties.items()) if obras.condition_of(t[0]) == "damaged")

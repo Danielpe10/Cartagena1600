@@ -6,17 +6,17 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import pytest
 
-import config
-import politics
-import residencia
-from engine import SimEngine
+from c1600.sim import config
+from c1600.systems import politics
+from c1600.systems import residencia
+from c1600.sim.engine import SimEngine
 
 A, B, C = "Casa Aguirre", "Compañía de Algodón", "Taller Moreau"
 
 
 @pytest.fixture
 def world(tmp_path):
-    import agent_actions as aa
+    from c1600.orders import agent_actions as aa
     aa.DECISIONS_FILE = str(tmp_path / "decisions.jsonl")
     aa.PERSISTENT_HOUSES = set()
     e = SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")

@@ -11,10 +11,10 @@ sys.path.insert(0, ROOT)
 
 pytest.importorskip("flask")
 
-import agent_actions                 # noqa: E402
-import play_server                   # noqa: E402
-import player_gates                  # noqa: E402
-from engine import SimEngine         # noqa: E402
+from c1600.orders import agent_actions                 # noqa: E402
+from c1600.server import play_server                   # noqa: E402
+from c1600.orders import player_gates                  # noqa: E402
+from c1600.sim.engine import SimEngine         # noqa: E402
 
 
 @pytest.fixture(autouse=True)
@@ -41,7 +41,7 @@ def client():
 
 
 def _sold_good(player):
-    from resources import building_good
+    from c1600.sim.resources import building_good
     for i, pb in enumerate(player.buildings):
         for b in getattr(pb.agent, "buildings", []) or []:
             g = building_good(b)
@@ -131,7 +131,7 @@ def test_building_budget_and_era_are_gated(client):
         r = c.post("/api/player/building", json={"building_type": "farm:grain", "budget": bad})
         assert r.status_code == 422 and r.get_json()["gate"] == "shape"
     assert sim.player.gold == gold
-    from resources import COMMODITY_CHAINS, producer_era
+    from c1600.sim.resources import COMMODITY_CHAINS, producer_era
     late = [(k, ch.finished) for k, ch in COMMODITY_CHAINS.items()
             if getattr(ch, "finished", None) and sim.era is not None and producer_era(ch.finished) > sim.era]
     if not late:
@@ -169,7 +169,7 @@ def test_gates_write_nothing_themselves():
 
 
 def test_head_count_is_bounded_by_the_largest_building_and_says_a_farm_does_not_grow(client):
-    import config
+    from c1600.sim import config
     c, sim = client
     r = c.patch("/api/player/building/0/workers", json={"workers": 1000})
     assert r.status_code == 200
@@ -193,7 +193,7 @@ def test_an_overflowing_id_is_a_400_not_a_crash(client):
 
 def test_buying_a_building_needs_the_works_cost_and_the_budget_in_cash(client):
     c, sim = client
-    from player import building_prices
+    from c1600.houses.player import building_prices
     work = building_prices()["farm:grain"]["work"]
     sim.player.gold = work + 10
     for budget in (1e308, 11):

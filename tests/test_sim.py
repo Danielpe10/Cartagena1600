@@ -1,9 +1,9 @@
 """Safety net for the simulation (Workstream A, Phase 1). Run:  python -m pytest tests -q"""
 import os, sys, re
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-import config
+from c1600.sim import config
 import pytest
-from engine import SimEngine
+from c1600.sim.engine import SimEngine
 
 TURN_LOG_KEYS = {"turn", "events", "agent_actions", "trades", "market", "town",
                  "governor", "agents", "world", "fleets"}
@@ -87,7 +87,7 @@ def test_no_savings_skim():
 
 
 def test_every_good_has_an_era():
-    import resources as r
+    from c1600.sim import resources as r
     assert set(r.RESOURCES) <= set(r.GOOD_ERA_FROM)
     assert set(r.GOOD_ERA_FROM.values()) <= set(r.ERAS)
     assert len(r.goods_in_era(None)) == len(r.RESOURCES)
@@ -97,7 +97,7 @@ def test_every_good_has_an_era():
 
 
 def test_1600_scenario_has_no_later_content():
-    import resources as r
+    from c1600.sim import resources as r
     e = SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")
     for _ in range(30):
         e.run_turn()
@@ -145,8 +145,7 @@ def test_ontology_is_current_and_consistent():
 
 def _brain():
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    sys.path.insert(0, os.path.join(root, "cerebro"))
-    import cerebro_cartagena
+    from c1600.brain import cerebro_cartagena
     return cerebro_cartagena
 
 
@@ -189,7 +188,7 @@ def _scripted(prompt, model):
 
 def _memory_after(turns, every=1):
     c = _brain()
-    import agent_actions
+    from c1600.orders import agent_actions
     e = SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")
     agent_actions.PERSISTENT_HOUSES = {"Casa Aguirre"}
     c.PROVIDER_CALLS["script"] = _scripted
@@ -251,7 +250,7 @@ def test_agent_cannot_rewrite_facts_and_opinion_tabs_are_capped():
 
 def test_bold_markers_from_the_model_do_not_break_orders_or_plans():
     c = _brain()
-    import agent_actions
+    from c1600.orders import agent_actions
     got = c.parse_output("**### Casa Aguirre**\n**PLAN:** KEEP\n**AVOID:** x\n**ACTION:** HOLD\n"
                          "**MOOD:** triunfante\n**VOICE:** Hola", ["Casa Aguirre"])["Casa Aguirre"]
     assert got["plan"] == "KEEP" and got["action"] == "HOLD"
@@ -263,7 +262,7 @@ def test_bold_markers_from_the_model_do_not_break_orders_or_plans():
 
 
 def _sim_1600():
-    import importlib, agent_actions
+    import importlib; from c1600.orders import agent_actions
     importlib.reload(agent_actions)
     agent_actions.DECISIONS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "logs", "_test_decisions.jsonl")
     e = SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")
@@ -320,7 +319,7 @@ def test_a_lapsed_buy_order_hands_buying_back_to_the_house_rule():
 
 def test_prompt_offers_exactly_the_verbs_in_the_table():
     c = _brain()
-    import agent_actions
+    from c1600.orders import agent_actions
     assert set(__import__("re").findall(r"\b([A-Z]{3,8})\b", c.action_grammar())) == set(agent_actions.VERBS)
     _, prompts = _memory_after(4)
     assert "STOCK <input good>" in prompts[-1] and "Input:      cloth" in prompts[-1]
@@ -343,7 +342,7 @@ def test_a_stock_level_below_one_turn_of_use_is_flagged():
 
 def test_when_the_model_is_silent_a_cast_house_holds_its_orders():
     c = _brain()
-    import agent_actions
+    from c1600.orders import agent_actions
     def boom(prompt, model):
         raise RuntimeError("timed out")
     c.PROVIDER_CALLS["fake"] = boom
@@ -382,7 +381,7 @@ def test_cast_house_is_asked_on_a_cadence_and_when_something_changes():
 
 def test_two_cast_houses_get_separate_calls_and_never_see_each_others_books():
     c = _brain()
-    import agent_actions
+    from c1600.orders import agent_actions
     seen = []
     def spy(prompt, model):
         seen.append(prompt)
@@ -430,7 +429,7 @@ def test_rivals_tab_and_forecasts_are_built_from_posted_prices():
 
 def test_rivals_see_each_others_ordered_price_and_are_asked_to_forecast():
     c = _brain()
-    import agent_actions
+    from c1600.orders import agent_actions
     seen = []
     def spy(prompt, model):
         seen.append(prompt)
@@ -455,7 +454,7 @@ def test_rivals_see_each_others_ordered_price_and_are_asked_to_forecast():
 
 
 def _clothing_sim():
-    import agent_actions
+    from c1600.orders import agent_actions
     e = SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")
     for _ in range(4):
         e.run_turn()
@@ -507,7 +506,7 @@ def test_gremio_breach_is_fined_then_expelled_and_money_is_conserved():
 
 def test_brain_shows_the_gremio_tab_and_wakes_on_a_proposal():
     c = _brain()
-    import agent_actions
+    from c1600.orders import agent_actions
     seen = {}
     def spy(prompt, model):
         name = re.search(r"Answer now, for: (.*)", prompt).group(1).strip()
@@ -571,7 +570,7 @@ def test_governor_orders_and_petitions_pass_the_same_gates():
 
 def test_governor_in_the_cast_is_briefed_asked_and_remembered_like_a_house():
     c = _brain()
-    import agent_actions
+    from c1600.orders import agent_actions
     seen = {}
     def spy(prompt, model):
         name = re.search(r"Answer now, for: (.*)", prompt).group(1).strip()
@@ -612,13 +611,13 @@ def test_governor_in_the_cast_is_briefed_asked_and_remembered_like_a_house():
 def test_the_brain_has_no_path_to_the_simulation_but_on_action():
     """No drift: a model-driven agent, house or Governor, acts only through agent_actions.apply."""
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    for f in ("cerebro/cerebro_cartagena.py", "cerebro/house_memory.py"):
+    for f in ("c1600/brain/cerebro_cartagena.py", "c1600/brain/house_memory.py"):
         src = open(os.path.join(root, f), encoding="utf-8").read()
-        for needle in ("import engine", "from engine", "SimEngine(", "set_directives", ".tax_rate_override =",
+        for needle in ("import engine", "from engine", "c1600.sim.engine", "from c1600.sim import engine", "SimEngine(", "set_directives", ".tax_rate_override =",
                        "player_price_targets[", "player_worker_target =", "player_input_orders["):
             body = src.split("def _main(")[0]                 # the console demo at the bottom builds its own sim
             assert needle not in body, (f, needle)
-    import agent_actions
+    from c1600.orders import agent_actions
     assert all({"args", "standing", "limit", "es"} <= set(v) for v in agent_actions.VERBS.values())
 
 
@@ -679,7 +678,7 @@ def test_typed_orders_narrowed_schema_preview_and_gates():
 
 def test_cast_agent_answers_in_json_is_repaired_once_and_its_figures_are_filled_in():
     c = _brain()
-    import agent_actions, json as _json
+    import json as _json; from c1600.orders import agent_actions
     calls = []
     def typed(prompt, model, schema=None):
         calls.append((prompt, schema))
@@ -764,7 +763,7 @@ def test_rule_houses_answer_offers_and_offers_lapse():
 
 def test_cast_agents_see_their_letters_and_send_messages_in_json():
     c = _brain()
-    import agent_actions, json as _json
+    import json as _json; from c1600.orders import agent_actions
     calls = {}
     def typed(prompt, model, schema=None):
         name = re.search(r"Answer now, for: (.*)", prompt).group(1).strip()
@@ -819,7 +818,7 @@ def test_relations_record_what_passed_between_two_houses_and_the_chronicle_tells
         pair = log["relations"]["|".join(sorted((a, b)))]
         assert pair["by"][b]["offered_gremio"] == 2 and pair["by"][a]["rejected"] == 1 and pair["by"][a]["accepted"] == 1
         assert pair["guild_turns"] >= 1 and pair["by"][a].get("broke_floor", 0) >= 1
-        import relations
+        from c1600.systems import relations
         mine = " ".join(relations.lines_for(log["relations"], b))
         assert a in mine and "you made 2 (it accepted 1, refused 1)" in mine and "floor broken by you 0 times, by it" in mine
         gov = " ".join(relations.lines_for(log["relations"], a))
@@ -837,7 +836,7 @@ def test_a_briefing_stays_inside_its_token_budget(start_1586, monkeypatch):
     With the 1586 start on, the cast's buildings are razed or damaged and the works lines are longest."""
     monkeypatch.setattr(config, "START_1586_THIRDS", start_1586)
     c = _brain()
-    import agent_actions, json as _json
+    import json as _json; from c1600.orders import agent_actions
     sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tools"))
     import agent_eval
     seen = []
@@ -868,14 +867,14 @@ def test_a_briefing_stays_inside_its_token_budget(start_1586, monkeypatch):
 
 
 def test_the_chronicle_tells_every_world_event_in_spanish():
-    import chronicle, events as ev
+    from c1600.sim import chronicle; from c1600.sim import events as ev
     names = set(re.findall(r'name="([^"]+)"', open(ev.__file__, encoding="utf-8").read())) - {"Import Shipment"}
     assert names and names <= set(chronicle.WORLD_ES), sorted(names - set(chronicle.WORLD_ES))
     assert chronicle.entries({"events": [{"name": "Earthquake", "description": "Tremors..."}]}) == [chronicle.WORLD_ES["Earthquake"]]
 
 
 def test_options_table_projects_without_touching_the_real_city():
-    import agent_actions as aa, json as _json
+    import json as _json; from c1600.orders import agent_actions as aa
     def run(project):
         e = SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")
         sig, table = [], []
@@ -893,13 +892,13 @@ def test_options_table_projects_without_touching_the_real_city():
     assert "change nothing" in text and "PRICE clothing -10%" in text and "HIRE 4 workshop" in text and "unsold at end" in text
     assert "...and rivals cut 10% too" in text and "...and rivals raise 10% too" in text
     assert len(e.log) == 9 and aa._DRY is False
-    import ledger
+    from c1600.sim import ledger
     assert ledger.CURRENT is e.ledger
 
 
 def test_cast_house_is_shown_its_options_in_the_typed_briefing():
     c = _brain()
-    import agent_actions
+    from c1600.orders import agent_actions
     sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tools"))
     import agent_eval
     seen = []
@@ -986,7 +985,7 @@ def test_marriage_by_letter_moves_the_dowry_and_makes_kin_and_can_pass_a_house_t
     log = e.run_turn()
     assert any("casa con doña Leonor" in line for line in log["chronicle"])
     assert log["relations"]["|".join(sorted((a, b)))]["kin"] is True
-    import people
+    from c1600.systems import people
     assert "Kin by marriage: " + b in "\n".join(people.household_lines(log["people"], a))
     # Algodón's head dies with no son: the house passes to the son-in-law, of Aguirre's family
     B["members"] = [p for p in B["members"] if not (p["role"] == "child" and p["sex"] == "m")]
@@ -996,7 +995,7 @@ def test_marriage_by_letter_moves_the_dowry_and_makes_kin_and_can_pass_a_house_t
 
 def test_a_new_head_brings_his_own_temper_and_inherits_the_lessons():
     c = _brain()
-    import agent_actions
+    from c1600.orders import agent_actions
     sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tools"))
     import agent_eval
     seen = []
@@ -1025,14 +1024,14 @@ def test_a_new_head_brings_his_own_temper_and_inherits_the_lessons():
 
 
 def test_residencia_confirms_or_removes_the_governor_on_the_record():
-    import residencia
+    from c1600.systems import residencia
     a = _run(1700, 13)
     res = a.log[-1]["residencia"]
     assert res["last"] and res["last"]["turn"] == config.RESIDENCIA_EVERY_YEARS * config.TURNS_PER_YEAR and res["term"] == 2
     assert any("Residencia: el gobernador" in line for L in a.log for line in L["chronicle"])
     # A Governor who pays no garrison and lets the chest fill is removed, and another man arrives.
     e = SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")
-    import agent_actions as aa
+    from c1600.orders import agent_actions as aa
     e.run_turn()
     assert aa.apply(e, aa.GOVERNOR, "SPEND garrison 0", e.turn)[0]
     first = e.residencia.governor["name"]
@@ -1058,9 +1057,9 @@ def test_rule_houses_seek_marriages_through_the_same_gates():
 
 def test_the_order_cap_can_be_lowered_for_measuring(monkeypatch):
     """CEREBRO_MAX_ORDERS lowers the cap in the gate and in the brain alike; it can never raise it."""
-    import agent_actions
+    from c1600.orders import agent_actions
     sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "cerebro"))
-    import cerebro_cartagena as c
+    from c1600.brain import cerebro_cartagena as c
     assert agent_actions.max_orders() == c._max_orders() == agent_actions.MAX_ORDERS
     monkeypatch.setenv("CEREBRO_MAX_ORDERS", "1")
     assert agent_actions.max_orders() == c._max_orders() == 1
@@ -1074,7 +1073,7 @@ def test_the_order_cap_can_be_lowered_for_measuring(monkeypatch):
 
 
 def test_the_buildings_table_shows_where_input_is_short_and_hiring_names_each_building():
-    import agent_actions
+    from c1600.orders import agent_actions
     sim = SimEngine(seed=1700, verbose=False)
     for _ in range(5):
         sim.run_turn()
@@ -1096,8 +1095,8 @@ def test_the_buildings_table_shows_where_input_is_short_and_hiring_names_each_bu
 
 def test_a_lesson_is_untested_until_tried_three_times_and_the_options_table_counts_followed_cuts():
     sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "cerebro"))
-    import cerebro_cartagena as c
-    from house_memory import HouseMemory
+    from c1600.brain import cerebro_cartagena as c
+    from c1600.brain.house_memory import HouseMemory
     m = HouseMemory("Casa X")
     m.rows = [{"turn": t, "price": 20.0, "made": 2 if t > 3 else 10, "sold": 2, "stock": 0, "hands": 10, "cash": 100.0,
                "worth": 100.0 + t, "rivals": {"Casa Y": 20.0}} for t in range(1, 9)]
@@ -1120,7 +1119,7 @@ def test_a_lesson_is_untested_until_tried_three_times_and_the_options_table_coun
 
 
 def test_no_more_hands_are_hired_where_the_input_does_not_feed_those_already_there():
-    import agent_actions
+    from c1600.orders import agent_actions
     sim = SimEngine(seed=1700, verbose=False)
     sim.run_turn()
     a = next(x for x in sim.agents if x.name == "Casa Aguirre")
@@ -1158,7 +1157,7 @@ def test_skill_of_the_hands_is_off_by_default_and_when_on_hiring_dilutes_and_wor
 
 
 def test_no_more_hands_where_those_already_there_stood_idle_these_last_turns():
-    import agent_actions
+    from c1600.orders import agent_actions
     sim = SimEngine(seed=1700, verbose=False)
     for _ in range(4):
         sim.run_turn()
@@ -1182,7 +1181,7 @@ def test_no_more_hands_where_those_already_there_stood_idle_these_last_turns():
 
 def test_the_journal_is_set_aside_when_it_grows_too_large(tmp_path):
     sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "cerebro"))
-    import cerebro_cartagena as c
+    from c1600.brain import cerebro_cartagena as c
     j = tmp_path / "cerebro_journal.txt"
     j.write_text("x" * 10, encoding="utf-8")
     assert c.rotate_journal(str(j), max_mb=1) is None and j.exists()          # small: left alone
@@ -1208,7 +1207,7 @@ def test_the_briefing_worst_case_with_an_auction_open_and_many_offers_stays_insi
     monkeypatch.setattr(config, "MURALLA_TREASURY_FLOOR", -1e9)    # cried at once...
     monkeypatch.setattr(config, "MURALLA_AUCTION_TURNS", 1000)     # ...and open all run
     c = _brain()
-    import agent_actions, json as _json, messages
+    import json as _json; from c1600.orders import agent_actions; from c1600.systems import messages
     sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tools"))
     import agent_eval
     seen = []
@@ -1304,7 +1303,7 @@ def test_the_briefing_with_every_list_full_stays_inside_its_budget(monkeypatch):
     monkeypatch.setattr(config, "MURALLA_TREASURY_FLOOR", -1e9)
     monkeypatch.setattr(config, "MURALLA_AUCTION_TURNS", 1000)
     c = _brain()
-    import agent_actions, json as _json, messages
+    import json as _json; from c1600.orders import agent_actions; from c1600.systems import messages
     sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tools"))
     import agent_eval
     seen = []
@@ -1342,7 +1341,7 @@ def test_the_briefing_with_every_list_full_stays_inside_its_budget(monkeypatch):
 
 def test_each_list_in_a_briefing_shows_its_cap_and_counts_the_rest():
     """QA 2026-12-04, finding 4, the reproduction: 45 open debts owed by Casa Aguirre."""
-    import politics, cabildo
+    from c1600.systems import politics; from c1600.systems import cabildo
     loans = [{"id": i, "lender": "Casa {}".format(i), "borrower": "Casa Aguirre", "balance": 100.0 + i, "rate": 0.05, "due": 999}
              for i in range(45)]
     L = politics.lines_for({"loans": loans}, "Casa Aguirre", 10)

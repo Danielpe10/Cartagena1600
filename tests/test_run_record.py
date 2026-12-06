@@ -3,9 +3,8 @@ once at the end, with a failing export noted rather than stopping the others."""
 import json, os, subprocess, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
-sys.path.insert(0, os.path.join(ROOT, "cerebro"))
 import pytest
-import run_record
+from c1600.server import run_record
 
 
 @pytest.fixture
@@ -19,12 +18,12 @@ def out():
 
 
 def _sim():
-    from engine import SimEngine
+    from c1600.sim.engine import SimEngine
     return SimEngine(seed=1700)
 
 
 def test_every_turn_is_written_and_the_end_writes_the_rest(out, monkeypatch):
-    import config
+    from c1600.sim import config
     monkeypatch.setattr(config, "RECORD_SAVE_EVERY", 2)
     sim = _sim()
     rec = run_record.RunRecorder(sim, {"start": "1600", "map": "standard", "provider": "offline"},
@@ -48,18 +47,18 @@ def test_every_turn_is_written_and_the_end_writes_the_rest(out, monkeypatch):
     meta = json.load(open(os.path.join(folder, "run.json"), encoding="utf-8"))
     assert meta["reason"] == "test" and meta["turns"] == 2 and meta["seed"] == 1700
     assert any(e.startswith("report.html: RuntimeError") for e in meta["errors"])   # ... and is noted, the rest written
-    from engine import SimEngine
+    from c1600.sim.engine import SimEngine
     assert SimEngine.load(os.path.join(folder, "world_final.sav")).turn == 2
 
 
 def test_the_record_is_finished_when_the_process_exits(out):
-    code = ("import sys, atexit; sys.path[:0] = [{root!r}, {cer!r}]\n"
-            "import run_record\nfrom engine import SimEngine\n"
+    code = ("import sys, atexit; sys.path[:0] = [{root!r}]\n"
+            "from c1600.server import run_record\nfrom c1600.sim.engine import SimEngine\n"
             "sim = SimEngine(seed=1700)\n"
             "rec = run_record.RunRecorder(sim, {{'start': '1600'}}, root={tmp!r})\n"
             "atexit.register(rec.finish, 'server stopped')\n"
             "rec.turn(sim.run_turn())\n"
-            "print(rec.folder)\n").format(root=ROOT, cer=os.path.join(ROOT, "cerebro"), tmp=out)
+            "print(rec.folder)\n").format(root=ROOT, tmp=out)
     res = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=300,
                          env=dict(os.environ, PYTHONIOENCODING="utf-8"), cwd=ROOT)
     folder = [l for l in res.stdout.splitlines() if l.startswith(out)][0]
@@ -99,7 +98,7 @@ def test_two_runs_in_one_second_never_share_a_folder(out):
 
 
 def test_the_journal_slice_is_the_runs_own_part_even_across_a_rotation(out, monkeypatch):
-    import cerebro_cartagena as cerebro
+    from c1600.brain import cerebro_cartagena as cerebro
     journal = os.path.join(out, "logs", "cerebro_journal.txt")
     os.makedirs(os.path.dirname(journal))
     with open(journal, "w", encoding="utf-8") as f:
@@ -119,8 +118,8 @@ def test_the_journal_slice_is_the_runs_own_part_even_across_a_rotation(out, monk
 
 def test_the_game_page_end_run_is_a_checkpoint_and_turns_stop_at_max(out, monkeypatch):
     pytest.importorskip("flask")
-    import play_server as ps
-    import spectate
+    from c1600.server import play_server as ps
+    from c1600.server import spectate
     sim = _sim()
     rec = _rec(sim, out)
     ended = []
@@ -149,7 +148,7 @@ def test_the_game_page_end_run_is_a_checkpoint_and_turns_stop_at_max(out, monkey
 def test_port_in_use():
     pytest.importorskip("flask")
     import socket
-    import play_server as ps
+    from c1600.server import play_server as ps
     s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     s.bind(("127.0.0.1", 0))
     s.listen(1)
@@ -163,8 +162,8 @@ def test_port_in_use():
 
 def test_the_1586_start_plays_the_cartagena_1600_roster():
     pytest.importorskip("flask")
-    import play_server as ps
-    import config
+    from c1600.server import play_server as ps
+    from c1600.sim import config
     assert ps.scenario_for("1586") == "cartagena_1600" and ps.scenario_for("1600") == "default"   # Daniel, 2026-12-04
     assert ps.scenario_for("1586", "default") == "default"                                         # --scenario wins
     assert "cartagena_1600" in config.SCENARIO_CONFIGS
@@ -208,8 +207,8 @@ def test_the_stop_waits_for_a_turn_under_way_before_it_writes_the_record(monkeyp
     """QA 2026-12-04, D1: a stop that landed during a turn wrote a world half way through it."""
     pytest.importorskip("flask")
     import threading, time
-    import play_server as ps
-    import spectate
+    from c1600.server import play_server as ps
+    from c1600.server import spectate
     done = []
     monkeypatch.setattr(ps, "_recorder", type("R", (), {"finish": lambda self, reason: done.append(reason)})())
     spectate._step_lock.acquire()                                  # a turn under way
@@ -247,7 +246,7 @@ def test_finish_run_writes_only_what_is_missing_and_refuses_a_finished_run(out):
 
 def test_a_served_run_records_its_model_cost(out):
     """QA 2026-12-05 (land-1586, finding 6): the record carries Cerebro.run_report as run_report.md and in run.json."""
-    import cerebro_cartagena as c
+    from c1600.brain import cerebro_cartagena as c
     brain = c.Cerebro(provider="offline", background=False)
     sim = _sim()
     rec = run_record.RunRecorder(sim, {"start": "1600", "map": "standard", "provider": "offline"},

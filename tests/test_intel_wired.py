@@ -6,15 +6,15 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import pytest
 
-import config
-from engine import SimEngine
+from c1600.sim import config
+from c1600.sim.engine import SimEngine
 
 A, B, C = "Casa Aguirre", "Compañía de Algodón", "Taller Moreau"
 
 
 @pytest.fixture
 def world(tmp_path):
-    import agent_actions as aa
+    from c1600.orders import agent_actions as aa
     aa.DECISIONS_FILE = str(tmp_path / "decisions.jsonl")
     aa.PERSISTENT_HOUSES = set()
     e = SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")
@@ -78,10 +78,10 @@ def test_a_lie_in_a_letter_is_audited_and_the_ledger_and_chronicle_keep_it(world
     assert len(audits) == 1 and audits[0]["ok"] is False and audits[0]["said"] == 99999 and audits[0]["to"] == B
     told = next(lg for lg in logs if any(x["kind"] == "AUDIT" for x in lg["intel"]["events"]))
     assert any("no concuerdan" in line for line in told["chronicle"])
-    import relations
+    from c1600.systems import relations
     lines = " ".join(relations.lines_for(e.relations.snapshot(), B))
     assert "0 matched the books and 1 did not" in lines
-    brief = " ".join(__import__("intel").lines_for(logs[-1]["intel"], B))
+    brief = " ".join(__import__("c1600.systems.intel", fromlist=["x"]).lines_for(logs[-1]["intel"], B))
     assert "told you" in brief and "the books of that turn said" in brief and "lied" not in brief
 
 
@@ -110,7 +110,7 @@ def test_a_sold_report_is_paid_with_the_alcabala_and_audited(world):
     assert e.intel.claims[-1]["channel"] == "INTEL" and e.intel.claims[-1]["price"] == 50
     logs = _run(e, config.INTEL_REVEAL_TURNS + 1)
     assert abs(max(abs(lg["flows"]["unexplained"]) for lg in logs)) < 1.0
-    assert any("(you paid 50)" in l for l in __import__("intel").lines_for(logs[-1]["intel"], B))
+    assert any("(you paid 50)" in l for l in __import__("c1600.systems.intel", fromlist=["x"]).lines_for(logs[-1]["intel"], B))
 
 
 def test_the_gates_on_reports(world):
@@ -136,7 +136,7 @@ def test_rule_driven_houses_neither_buy_nor_lie(world):
 
 
 def test_claims_cost_nothing_and_do_not_change_the_run(tmp_path):
-    import agent_actions as aa
+    from c1600.orders import agent_actions as aa
     aa.DECISIONS_FILE = str(tmp_path / "d.jsonl")
     def run(with_claims):
         e = SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")

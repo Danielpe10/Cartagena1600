@@ -8,9 +8,9 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 
-import config
+from c1600.sim import config
 import golden
-from engine import SimEngine
+from c1600.sim.engine import SimEngine
 
 
 def _engine():

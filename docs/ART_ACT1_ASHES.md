@@ -68,7 +68,7 @@ The studio rule stands: the spectator view never changes game state. So:
 
 | Building | Its stage at turn 1 | Its stage later |
 |---|---|---|
-| A simulated house's home (56) | From the house's debt at the start | Follows the house: cash rising for N turns moves it up one stage; bankrupt (`spectate.py` already knows "en la ruina") moves it to en ruinas, then solar |
+| A simulated house's home (56) | From the house's debt at the start | Follows the house: cash rising for N turns moves it up one stage; bankrupt (`c1600/server/spectate.py` already knows "en la ruina") moves it to en ruinas, then solar |
 | Background houses (about 2,000 on the real map) | A **burn map** seeded at the start: three or four fires in the town core spread over blocks; thatch burns, stone scorches; the edges are only neglected (*2026-12-04: stone razed too, half the stone core razed; §8*) | Rebuild at a city-wide pace taken from the economy (money stock against its start), in order of distance from the Plaza Mayor |
 | Landmarks | Cathedral: damaged works; others scorched or standing, by the history above | Hand-set per act |
 | The wall | ~~trazada~~ none (*2026-12-04*: none until 1595, timber line 1595-1608, stone from 1609) | **Request for Workstream A:** expose the wall works' progress in `turn_log` when the wall contracts exist (`GAME_CONCEPT.md` §6). Until then, by year |

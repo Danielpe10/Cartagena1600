@@ -19,15 +19,15 @@ Make the city a place where *who you know and what you owe* matters as much as w
 
 | Piece | State | Where | Use here |
 |---|---|---|---|
-| Governor as an agent | Orders `TAX`, `TARIFF`, `SPEND`, `DENY`; answers petitions | `agent_actions`, `governor.py` | The seat of favour; needs more powers (§4.3) |
-| Petitions | A house asks for an exact order; granted, part-granted, denied or lapsed | `petitions.py` | The ordinary road to the Governor; favour decides which are heard |
-| Residencia | Every 12 turns the Crown audits him on garrison, guard, contentment, growth, failures, treasury; two failed counts remove him; a new Governor with a new temperament | `residencia.py` | Add a corruption count (§4.5) |
-| Licences | Houses carry `licenses` (`farm`, `industry`, `trade`) fixed at creation | `engine.py` | A real lever to grant and revoke |
-| Tariffs | Per-good almojarifazgo | `trade_policy.py` | A real lever to exempt (franchise) |
-| Gremios | Floor, shared market, fines, expulsion | `gremios.py` | Cabildo will confirm or break them |
-| Pair ledger, kin, marriage | Engine-written record between pairs | `relations.py`, `people.py` | Blocs and favours read from it |
-| Intel | Spying, claims, audits | `intel.py` | Evidence for denunciation; forged evidence |
-| Seizure | Only the bodega: a defaulting tenant's goods are cleared | `buildings/bodega.py` | The one seizure precedent |
+| Governor as an agent | Orders `TAX`, `TARIFF`, `SPEND`, `DENY`; answers petitions | `agent_actions`, `c1600/systems/governor.py` | The seat of favour; needs more powers (§4.3) |
+| Petitions | A house asks for an exact order; granted, part-granted, denied or lapsed | `c1600/systems/petitions.py` | The ordinary road to the Governor; favour decides which are heard |
+| Residencia | Every 12 turns the Crown audits him on garrison, guard, contentment, growth, failures, treasury; two failed counts remove him; a new Governor with a new temperament | `c1600/systems/residencia.py` | Add a corruption count (§4.5) |
+| Licences | Houses carry `licenses` (`farm`, `industry`, `trade`) fixed at creation | `c1600/sim/engine.py` | A real lever to grant and revoke |
+| Tariffs | Per-good almojarifazgo | `c1600/systems/trade_policy.py` | A real lever to exempt (franchise) |
+| Gremios | Floor, shared market, fines, expulsion | `c1600/systems/gremios.py` | Cabildo will confirm or break them |
+| Pair ledger, kin, marriage | Engine-written record between pairs | `c1600/systems/relations.py`, `c1600/systems/people.py` | Blocs and favours read from it |
+| Intel | Spying, claims, audits | `c1600/systems/intel.py` | Evidence for denunciation; forged evidence |
+| Seizure | Only the bodega: a defaulting tenant's goods are cleared | `c1600/buildings/bodega.py` | The one seizure precedent |
 | Cabildo, gifts, contraband, denunciation | **Not built** | | §4 |
 
 ## 3. The debt work, verified
@@ -49,7 +49,7 @@ Make the city a place where *who you know and what you owe* matters as much as w
 4. **No enforcement of any kind**: no seizure, licence loss, embargo or jail. Default has no consequence except the borrower's own failure.
 5. **Nobody chooses**: lender and borrower are picked by rule; the pair ledger does not see loans; an agent cannot lend, borrow, refuse or forgive.
 6. **No test covers it** (`grep` of `tests/` finds nothing on loans, credit or debt).
-7. **The bodega's default seizure clears the tenant's goods**; as written they are not handed to the owner (`buildings/bodega.py`). Worth a second look; I did not test it.
+7. **The bodega's default seizure clears the tenant's goods**; as written they are not handed to the owner (`c1600/buildings/bodega.py`). Worth a second look; I did not test it.
 
 These must be fixed before debt carries the weight of the politics (§6, P1).
 
@@ -99,9 +99,9 @@ His temperament (from the residencia) shapes how he uses these. A rule-driven Go
 - **Residencia, new count: integrity.** Gifts received above a threshold, seizures without a recorded reason and favourites' franchises are weighed; two failed counts still remove him. Courting him is therefore a gamble for both sides.
 
 ### 4.6 Data and contracts
-- New module `politics.py` (state only, like `messages.py`): `DebtBook` (replaces `_active_loans`: lender, borrower, principal, rate, due, pledge, status), a favour ledger (gifts and services), the Cabildo (seats, terms, motions, votes), cases (demands, denunciations). `turn_log["politics"]`, absorbed by `relations.py`, told by `chronicle.py`, shown as briefing tabs: **Your debts**, **Your standing at court** (facts: gifts you gave, petitions answered, who was granted what this term; public), **The Cabildo**.
+- New module `c1600/systems/politics.py` (state only, like `c1600/systems/messages.py`): `DebtBook` (replaces `_active_loans`: lender, borrower, principal, rate, due, pledge, status), a favour ledger (gifts and services), the Cabildo (seats, terms, motions, votes), cases (demands, denunciations). `turn_log["politics"]`, absorbed by `c1600/systems/relations.py`, told by `c1600/sim/chronicle.py`, shown as briefing tabs: **Your debts**, **Your standing at court** (facts: gifts you gave, petitions answered, who was granted what this term; public), **The Cabildo**.
 - Orders arrive through `agent_actions` (the verb table), as for intel; the ontology is regenerated.
-- Everything deterministic from the seed, with its own dice (as `people.py` and `intel.py`).
+- Everything deterministic from the seed, with its own dice (as `c1600/systems/people.py` and `c1600/systems/intel.py`).
 
 ## 5. Proposed rule for debt enforcement (to confirm)
 A creditor `DEMAND`s a debt that is due. The Governor hears it (limited attention; favour decides how soon) and may: order payment from cash; `SEIZE` goods or the pledge up to the debt; `REVOKE` a licence until paid; or let it lie. An unpaid debt at bankruptcy is settled from what the house owns in a fixed order (goods, buildings, pledge) and the remainder is **written off and recorded**, so no phantom asset stays on a lender's books. A favoured debtor is protected by the Governor's choice, and that is recorded for the residencia. Jail (a head of house out of play for N turns) is a later option.
@@ -133,7 +133,7 @@ A creditor `DEMAND`s a debt that is due. The Governor hears it (limited attentio
 
 ## 9. Built: P1 and P2 (2026-12-02, night)
 
-**Files.** New `politics.py` (the book: loans, gifts, cases, grants, goods held by the Crown; briefing lines, pair-ledger counts, chronicle lines) and `tests/test_politics.py` (13 tests). Changed: `engine.py` (credit step on the book; rule creditors and the rule Governor each turn; `turn_log["politics"]`), `agent_actions.py` (verbs, gates, order menus, schema, dry run), `messages.py` (loan terms text), `relations.py`, `chronicle.py`, `cerebro/cerebro_cartagena.py` (briefing tab for houses, docket for the Governor; `SCHEMA_TOKEN_BUDGET` 1250 → 1350). Ontology regenerated. Full suite: 96 passed.
+**Files.** New `c1600/systems/politics.py` (the book: loans, gifts, cases, grants, goods held by the Crown; briefing lines, pair-ledger counts, chronicle lines) and `tests/test_politics.py` (13 tests). Changed: `c1600/sim/engine.py` (credit step on the book; rule creditors and the rule Governor each turn; `turn_log["politics"]`), `c1600/orders/agent_actions.py` (verbs, gates, order menus, schema, dry run), `c1600/systems/messages.py` (loan terms text), `c1600/systems/relations.py`, `c1600/sim/chronicle.py`, `c1600/brain/cerebro_cartagena.py` (briefing tab for houses, docket for the Governor; `SCHEMA_TOKEN_BUDGET` 1250 → 1350). Ontology regenerated. Full suite: 96 passed.
 
 **Verbs.** Houses: `GIFT <house|Governor> <pesos>`, `REPAY <creditor> <pesos>`, `DEMAND <debtor>`, `FORGIVE <debtor>`; offers `LOAN` / `BORROW` (amount, rate a turn, turns). Governor: `GRANT` / `REVOKE <house> <trade|industry|farm>`, `SEIZE <house> <pesos>`, `FINE <house> <pesos>`, `PARDON <house>`, `DISMISS <house that demanded>`; at most 3 such acts a turn.
 
@@ -158,7 +158,7 @@ A creditor `DEMAND`s a debt that is due. The Governor hears it (limited attentio
 
 ## 10. Built: P3 the Cabildo (2026-12-02, night)
 
-**Files.** New `cabildo.py` and `tests/test_cabildo.py` (8 tests). Changed: `engine.py` (the Cabildo sits each turn; `turn_log["cabildo"]`), `market.py` (the tasa caps asking prices before clearing, after the guild floor), `agent_actions.py`, `relations.py`, `chronicle.py`, briefing. Full suite: 104 passed.
+**Files.** New `c1600/systems/cabildo.py` and `tests/test_cabildo.py` (8 tests). Changed: `c1600/sim/engine.py` (the Cabildo sits each turn; `turn_log["cabildo"]`), `c1600/systems/market.py` (the tasa caps asking prices before clearing, after the guild floor), `c1600/orders/agent_actions.py`, `c1600/systems/relations.py`, `c1600/sim/chronicle.py`, briefing. Full suite: 104 passed.
 
 **Verbs.** Any house: `STAND`, `VOTE <candidate>`. Seated houses: `TASA <good> <cap>`, `BREAK <good>`, `NOMINATE <house>` (for a trade licence), `AYE <n>`, `NAY <n>`. Governor: `VETO <n>`.
 

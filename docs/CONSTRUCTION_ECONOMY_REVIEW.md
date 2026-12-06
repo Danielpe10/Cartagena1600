@@ -11,13 +11,13 @@
 
 | Piece | Where | What it does |
 |---|---|---|
-| **Timber chain** | `resources.py` | `timber_log` → `cut_timber` (aserradero) |
-| **Brick chain** | `resources.py`, `fired_brick` recipe | `clay` → `fired_brick`, 3 clay to 1 brick (horno de ladrillo) |
-| Town backstops | `config.py` 250-254 | Small regen of logs, lumber, clay, brick so the chains never run dry |
-| **The Governor builds housing from materials** | `buildings/housing.py`, `config.GOV_HOUSING_MATERIAL_COSTS` | Three tiers (casas comunes, mesones, casas grandes) each buy cut_timber and fired_brick on the market. **The only real consumer of construction goods today** |
-| Private buildings | `config.py` 904-911, `agents/casa.py` 134-181 | Farm 150, mill 350, workshop 500, bodega 250 PoE, flat gold, **instant**, no materials ("phased construction later"). Demolition refunds a share |
+| **Timber chain** | `c1600/sim/resources.py` | `timber_log` → `cut_timber` (aserradero) |
+| **Brick chain** | `c1600/sim/resources.py`, `fired_brick` recipe | `clay` → `fired_brick`, 3 clay to 1 brick (horno de ladrillo) |
+| Town backstops | `c1600/sim/config.py` 250-254 | Small regen of logs, lumber, clay, brick so the chains never run dry |
+| **The Governor builds housing from materials** | `c1600/buildings/housing.py`, `config.GOV_HOUSING_MATERIAL_COSTS` | Three tiers (casas comunes, mesones, casas grandes) each buy cut_timber and fired_brick on the market. **The only real consumer of construction goods today** |
+| Private buildings | `c1600/sim/config.py` 904-911, `c1600/houses/casa.py` 134-181 | Farm 150, mill 350, workshop 500, bodega 250 PoE, flat gold, **instant**, no materials ("phased construction later"). Demolition refunds a share |
 | Builders' pay | `config.PAY_STRATUM["construction"] = "middle"` | Construction money goes to the middle stratum as "masons, carpenters, shipwrights": a payment, not a business |
-| Guilds | `gremios.py`, verbs `GREMIO`, `JOIN`, `LEAVE`; Cabildo `BREAK` | A **guild of one good**: makers set a floor price and share the market by standing. Breaches fined |
+| Guilds | `c1600/systems/gremios.py`, verbs `GREMIO`, `JOIN`, `LEAVE`; Cabildo `BREAK` | A **guild of one good**: makers set a floor price and share the market by standing. Breaches fined |
 | Planned archetype | Dev article v2 (Apr 2026) | **"Constructor Real"**: one sawmill and one brickyard, "housing construction supply; Governor relations path". Not built |
 | Planned institution | `GAME_CONCEPT.md` §4, §6 | Act I: "contracts for the walls". Houses sell stone, lime, food and labour to the wall; the wall tax is a Cabildo vote |
 
@@ -87,7 +87,7 @@ Daniel asked whether selling days of work makes historical sense, or whether bui
 | **Gremio de albañiles y carpinteros** | Controls **who may take a contract** (the examined maestro, a gate like a licence) and lobbies for a minimum rate (*arancel*) that the Cabildo sets or breaks | Licence gates (`GRANT`/`REVOKE`), Cabildo `TASA` and `BREAK` |
 | **The alarife** | A Cabildo office a house can hold: inspects works and fines bad ones. Worth Mando | Cabildo seats and offices |
 
-**Cost against the `jornada` idea:** this needs one new object, a book of works (contract, progress, payments), saved with the world. The guild here gates entry instead of setting a market floor, so `gremios.py` is extended, not reused as it is. In return it fits the history, the Constructor Real archetype, and the wall contracts of `GAME_CONCEPT.md` §6.
+**Cost against the `jornada` idea:** this needs one new object, a book of works (contract, progress, payments), saved with the world. The guild here gates entry instead of setting a market floor, so `c1600/systems/gremios.py` is extended, not reused as it is. In return it fits the history, the Constructor Real archetype, and the wall contracts of `GAME_CONCEPT.md` §6.
 
 ## 5. First proposal: builders sell days of work (superseded by 5a)
 
@@ -95,7 +95,7 @@ Today the work of building is a payment to a stratum. To make builders a trade t
 
 - New good **`jornada`** (a day of skilled building work), made by a new building, the **obrador** (builder's yard), from workers and no inputs. Sold on the market like any good.
 - Rebuilding and the wall **buy jornadas** with their materials. A house with no obrador buys them; a house with one can build cheaper for itself and sell the rest.
-- **The guild needs no new code:** `gremios.py` already lets makers of a good set a floor. A **gremio de albañiles** is a gremio on `jornada`: a floor on the day rate, members share the work by standing, the Cabildo can break it with `BREAK`, and a `TASA` caps the rate. All the existing verbs, gates and fines apply.
+- **The guild needs no new code:** `c1600/systems/gremios.py` already lets makers of a good set a floor. A **gremio de albañiles** is a gremio on `jornada`: a floor on the day rate, members share the work by standing, the Cabildo can break it with `BREAK`, and a `TASA` caps the rate. All the existing verbs, gates and fines apply.
 - **The wall contract** (`GAME_CONCEPT.md` §6) becomes an *asiento*: the city buys a fixed amount of piedra, cal and jornadas per turn at a price; houses bid. A builders' gremio can hold the price up; the Governor and the Cabildo want it down. The Constructor Real archetype is the house built to win it.
 - **Maestros** (the foundation plan's "quality of goods, maestros"): later, an examined maestro's obrador makes better work (stone that lasts), the guild controls the exam. Not in the first cut.
 

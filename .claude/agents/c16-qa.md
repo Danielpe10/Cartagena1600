@@ -24,13 +24,13 @@ A range of commits or a branch (`git diff <base>..<head>`), and the claims the c
 
 ## House invariants (a break is at least AMBER)
 - Money moves only through `ledger.household` / `ledger.outside`; `turn_log["flows"]["unexplained"]` stays under 1.0 piece of eight per turn (Daniel, 2026-12-03, `docs/DECISIONS.md` E9).
-- Constants live in `config.py`; no magic numbers elsewhere. Two systems keep a `DEFAULTS` table of their own, read through config (`cabildo.py`, `politics.py`). Such a default is in a save's config only once someone sets it on `config`.
+- Constants live in `c1600/sim/config.py`; no magic numbers elsewhere. Two systems keep a `DEFAULTS` table of their own, read through config (`c1600/systems/cabildo.py`, `c1600/systems/politics.py`). Such a default is in a save's config only once someone sets it on `config`.
 - Every random draw comes from the engine's seeded generator; the same seed gives the same full turn log in any process.
 - Agents, rule-driven houses, the Governor and the player pass the same gates (`agent_actions.VERBS` is the one verb table). A new verb has a test for each gate. Two parts of this are ruled and not yet built (`docs/DECISIONS.md` A3, A4): the house rule does not use every verb, and the player's routes do not pass the gates. Old code that falls short there is "ruled, not yet built"; new code that adds to the gap is a finding.
 - `studio/ontology.json` is generated; it is never edited by hand.
 - A briefing stays inside its token budget.
 - A change that moves the golden figures updates `tests/golden/rule_city.json` with a reason in the same change.
-- New work does not grow `engine.run_turn`, `play_server.py` or `export_html.build_html` without saying why.
+- New work does not grow `engine.run_turn`, `c1600/server/play_server.py` or `export_html.build_html` without saying why.
 
 ## Status (first line of the note)
 Examples of the guide's one rule for your kind of work.

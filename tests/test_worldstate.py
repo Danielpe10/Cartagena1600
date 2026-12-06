@@ -5,9 +5,9 @@ import hashlib, json, math, os, pickle, subprocess, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT); sys.path.insert(0, os.path.join(ROOT, "tools"))
 import pytest
-import config
-from engine import SimEngine
-import worldstate
+from c1600.sim import config
+from c1600.sim.engine import SimEngine
+from c1600.sim import worldstate
 import golden
 
 CITY = "cartagena_1600"
@@ -119,8 +119,8 @@ def test_the_cast_is_saved_with_the_world(tmp_path, _clean_room):
 
 def test_load_restores_each_piece_of_module_state(tmp_path, _clean_room):
     aa = _clean_room
-    import market, ledger
-    from player import PlayerCasa
+    from c1600.systems import market; from c1600.sim import ledger
+    from c1600.houses.player import PlayerCasa
     path = str(tmp_path / "pieces.world")
     aa.PERSISTENT_HOUSES = {"Casa Aguirre"}
     e = SimEngine(seed=1700, verbose=False, scenario=CITY)
@@ -230,10 +230,10 @@ def test_a_second_world_does_not_change_the_first(at, tmp_path):
 _ONE_RUN = """
 import hashlib, json, os, sys
 sys.path.insert(0, {root!r})
-import agent_actions
+from c1600.orders import agent_actions
 agent_actions.DECISIONS_FILE = os.devnull
 agent_actions.PERSISTENT_HOUSES = set()
-from engine import SimEngine
+from c1600.sim.engine import SimEngine
 e = SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")
 for _ in range(25):
     e.run_turn()
@@ -255,7 +255,7 @@ def test_same_seed_same_log_in_another_process():
 def test_a_house_made_after_another_world_gets_an_id_of_its_own(tmp_path):
     """House IDs come from a class counter. A world of another size built beside this one,
     or a load, must not make the next house reuse an ID."""
-    from player import BUILDING_CATALOGUE
+    from c1600.houses.player import BUILDING_CATALOGUE
     kind = sorted(BUILDING_CATALOGUE)[0]
 
     def world():
@@ -292,8 +292,8 @@ def test_a_house_made_after_another_world_gets_an_id_of_its_own(tmp_path):
 
 def test_load_puts_the_worlds_counters_in_use_and_drops_orders_on_ids_it_took(tmp_path, _clean_room):
     aa = _clean_room
-    import agents.merchant as merchant
-    from agents.base import Agent
+    from c1600.houses import merchant
+    from c1600.houses.base import Agent
     path = str(tmp_path / "counters.world")
     e = SimEngine(seed=1700, verbose=False, scenario=CITY)
     _step(e, 3)

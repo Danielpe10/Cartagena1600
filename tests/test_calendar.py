@@ -8,10 +8,10 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 
-import config
-import events
+from c1600.sim import config
+from c1600.sim import events
 import golden
-from engine import SimEngine
+from c1600.sim.engine import SimEngine
 
 
 def test_seasons_count_from_turn_one():
@@ -58,8 +58,7 @@ def test_the_briefing_tells_the_year_ahead():
     assert "Holy Week was this turn" in events.calendar_outlook(2)[0]
     assert "two years in three, was this turn" in events.calendar_outlook(3)[0]
 
-    sys.path.insert(0, os.path.join(ROOT, "cerebro"))
-    import cerebro_cartagena as c
+    from c1600.brain import cerebro_cartagena as c
     with golden.clean_room():
         e = SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")
         brain = c.Cerebro(provider="offline", background=False, governor_every=0)
@@ -79,8 +78,7 @@ def test_a_shorter_year_still_has_its_events(monkeypatch):
 def test_a_calendar_event_wakes_a_house_the_first_time_only():
     """Ruled 2026-12-04. The same fall in sales wakes the house in its first Holy Week and not in
     its second; idle hands still wake it, and so does a fall on a turn no event explains."""
-    sys.path.insert(0, os.path.join(ROOT, "cerebro"))
-    from house_memory import HouseMemory
+    from c1600.brain.house_memory import HouseMemory
     shadow = {events.HOLY_WEEK.name: events.CALENDAR_SHADOW[events.HOLY_WEEK.name]}
 
     def house(holy_weeks_before):
@@ -106,8 +104,7 @@ def test_a_calendar_event_wakes_a_house_the_first_time_only():
 def test_an_event_before_the_house_has_books_does_not_count_as_lived():
     """Review of PR 13: Holy Week falls on turn 2, when a house has two turns of books and a fall is
     judged against three. Counted as lived, it made every later Holy Week quiet without one wake."""
-    sys.path.insert(0, os.path.join(ROOT, "cerebro"))
-    from house_memory import HouseMemory
+    from c1600.brain.house_memory import HouseMemory
     shadow = {events.HOLY_WEEK.name: events.CALENDAR_SHADOW[events.HOLY_WEEK.name]}
     m = HouseMemory("Casa X")
     for t in (1, 2):

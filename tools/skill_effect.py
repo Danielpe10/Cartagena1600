@@ -10,9 +10,9 @@ import argparse, contextlib, io, os, sys, time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
-import config                                         # noqa: E402
-from engine import SimEngine                          # noqa: E402
-from resources import BASE_PRICES                     # noqa: E402
+from c1600.sim import config                                         # noqa: E402
+from c1600.sim.engine import SimEngine                          # noqa: E402
+from c1600.sim.resources import BASE_PRICES                     # noqa: E402
 
 KINDS = ("farm", "mill", "workshop")
 

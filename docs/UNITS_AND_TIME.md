@@ -27,7 +27,7 @@ Not found in any document read, so not anchored: a free labourer's wage at Carta
 
 **1. Men.** One worker is one waged person. The houses' payroll is one layer of the town, about a seventh of it. Everyone else lives on their own account: own work, household labour, day work, bondage, the Crown's pay. Full employment is not an aim of the game (ruling E10). Enslaved labour and the garrison are not modelled yet (S5); until they are, they sit inside "own account".
 
-**2. Goods.** A unit of grain is a fanega. Each other staple gets its unit stated from its price and recipe against grain, in one table in `config.py`: flour, bread, fish, meat, cloth, clothing. Bread at 15 pieces of eight a unit cannot be a loaf (a 1.5 pound cassava loaf cost half a real): it is closer to a load of 360 pounds. To be worked out good by good, with no price moved.
+**2. Goods.** A unit of grain is a fanega. Each other staple gets its unit stated from its price and recipe against grain, in one table in `c1600/sim/config.py`: flour, bread, fish, meat, cloth, clothing. Bread at 15 pieces of eight a unit cannot be a loaf (a 1.5 pound cassava loaf cost half a real): it is closer to a load of 360 pounds. To be worked out good by good, with no price moved.
 
 **3. Money.** A piece of eight is a piece of eight: 8 reales.
 

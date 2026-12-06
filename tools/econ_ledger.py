@@ -14,11 +14,11 @@ import sys, os, collections, random, json
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); sys.path.insert(0, ROOT)
 TURNS = int(sys.argv[1]) if len(sys.argv) > 1 else 30
 SEED  = int(sys.argv[2]) if len(sys.argv) > 2 else 1700
-import config
+from c1600.sim import config
 for kv in sys.argv[3:]:
     k, v = kv.split("="); setattr(config, k, type(getattr(config, k))(float(v)))
-from engine import SimEngine
-import agents.base as ab, governor as gv
+from c1600.sim.engine import SimEngine
+from c1600.houses import base as ab; from c1600.systems import governor as gv
 
 FLOW = collections.defaultdict(float)   # (holder_kind, site) -> net
 CNT  = collections.Counter()
@@ -73,7 +73,7 @@ for s, v in sorted(agg.items(), key=lambda x: x[1]):
         print(f"{v:10.0f}  {s:45s} {parts}")
 print("TOTAL net", round(sum(agg.values())), " stock delta", round(sum(rows[-1][1:]) - sum(rows[0][1:])))
 print("bankrupt:", [a.name for a in e.agents if a.bankrupt])
-m = e.market; import resources as R
+m = e.market; from c1600.sim import resources as R
 pr = {g: round(m.last_price[g] / R.BASE_PRICES[g], 2) for g in R.BASE_PRICES}
 print("price/base low:", {g: v for g, v in pr.items() if v <= 0.45}, "\nhigh:", {g: v for g, v in pr.items() if v >= 1.8})
 sp = [sum(x["qty"] * x["price"] for x in L["trades"] if x["buyer"] == "TOWN") for L in e.log]

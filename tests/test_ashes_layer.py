@@ -5,14 +5,14 @@ import json, os, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 import pytest
-import ashes_layer as L
+from c1600.map import ashes_layer as L
 
 START = 1586
 
 
 @pytest.fixture(scope="module")
 def city():
-    import real_map, plan_lots
+    from c1600.map import real_map; from c1600.map import plan_lots
     m = real_map.load("cartagena_real")
     with open(os.path.join(ROOT, "static", "buildings.json"), encoding="utf-8") as f:
         sprites = json.load(f)["sprites"]

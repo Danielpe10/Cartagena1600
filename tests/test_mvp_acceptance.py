@@ -24,10 +24,9 @@ import pytest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
-sys.path.insert(0, os.path.join(ROOT, "cerebro"))
 
-import agent_actions                    # noqa: E402
-from engine import SimEngine            # noqa: E402
+from c1600.orders import agent_actions                    # noqa: E402
+from c1600.sim.engine import SimEngine            # noqa: E402
 
 SCENARIO = "cartagena_1600"
 SEEDS = (1700, 42, 7)
@@ -81,7 +80,7 @@ def test_a_guild_floor_holds_through_a_long_run():
 
 
 def _two_house_brain(provider, cast, sim, **kw):
-    import cerebro_cartagena as c
+    from c1600.brain import cerebro_cartagena as c
     brain = c.Cerebro(provider=provider, background=False, cast=list(cast), governor_every=0, budget_usd=5.0, **kw)
     brain.decide_every = 1
     agent_actions.wire(brain, sim, c.GOOD_ES)
@@ -97,7 +96,7 @@ def _typed(prompt, model, schema=None):
 
 
 def test_two_model_houses_give_orders_only_through_the_gates(tmp_path, monkeypatch):
-    import cerebro_cartagena as c
+    from c1600.brain import cerebro_cartagena as c
     monkeypatch.setattr(c, "JOURNAL_FILE", str(tmp_path / "journal.txt"))
     record = []
     real = agent_actions._decide
@@ -121,7 +120,7 @@ def test_two_model_houses_give_orders_only_through_the_gates(tmp_path, monkeypat
 
 
 def test_the_run_reports_its_cost(tmp_path, monkeypatch):
-    import cerebro_cartagena as c
+    from c1600.brain import cerebro_cartagena as c
     monkeypatch.setattr(c, "JOURNAL_FILE", str(tmp_path / "journal.txt"))
     e = SimEngine(seed=SEEDS[0], verbose=False, scenario=SCENARIO)
     c.PROVIDER_CALLS["typed"] = _typed
@@ -140,7 +139,7 @@ def test_the_run_reports_its_cost(tmp_path, monkeypatch):
 
 def test_the_stream_page_and_its_data_answer():
     pytest.importorskip("flask")
-    import play_server
+    from c1600.server import play_server
     was = play_server._sim
     play_server._sim = SimEngine(seed=SEEDS[0], verbose=False, scenario=SCENARIO)
     try:

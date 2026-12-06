@@ -28,8 +28,8 @@ PRODUCERS = ("Cantera", "Calera", "Tejar", "Aserradero", "Horno", "Madereros", "
 
 
 def run(seed: int, turns: int, start: bool) -> dict:
-    import config
-    from engine import SimEngine
+    from c1600.sim import config
+    from c1600.sim.engine import SimEngine
     was = config.START_1586_THIRDS
     config.START_1586_THIRDS = start
     try:
@@ -76,10 +76,10 @@ def main(argv: list) -> int:
     ap.add_argument("--seeds", type=int, nargs="+", default=[1700, 42])
     ap.add_argument("--old-depot", action="store_true")
     args = ap.parse_args(argv)
-    import town
+    from c1600.systems import town
     regen = town.Town.regenerate
     if args.old_depot:
-        import config
+        from c1600.sim import config
         def cut_back(self, *a, **k):
             regen(self, *a, **k)
             for g, r in config.TOWN_DEPOT_GOODS.items():

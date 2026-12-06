@@ -13,8 +13,8 @@ sys.path[:0] = [ROOT, os.path.join(ROOT, "cerebro")]
 
 
 def finish(folder: str) -> str:
-    import run_record
-    from engine import SimEngine
+    from c1600.server import run_record
+    from c1600.sim.engine import SimEngine
     d = os.path.abspath(folder)
     with open(os.path.join(d, "run.json"), encoding="utf-8") as f:
         meta = json.load(f)
