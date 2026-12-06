@@ -15,7 +15,7 @@ A software factory is a loop: a unit of work with a way to accept it, a maker, a
 | Part of the loop | Art and map | Simulation and agents |
 |---|---|---|
 | Unit of work | A sheet in `tools/art/assets.json` | A section of a design document; no one list |
-| Rules in data | `studio/world.json`, `tools/art/style.json` | `config.py`, `resources.py`, the generated `studio/ontology.json` |
+| Rules in data | `studio/world.json`, `tools/art/style.json` | `c1600/sim/config.py`, `c1600/sim/resources.py`, the generated `studio/ontology.json` |
 | Gate in code | `tools/art/art.py` refuses a step out of order | The tests exist, but nothing runs them before a commit lands |
 | Independent reviewer | `studio/crew/qc.md`: reports, never fixes; 40 reviews logged | None |
 | Human decision | Daniel approves a sheet before it is published | Decisions are recorded in the documents; nothing waits for them |
@@ -26,7 +26,7 @@ The art side is a complete loop. The simulation side has good instruments and no
 ### Instruments the simulation already has
 
 - **Same seed, same run** (`test_same_seed_same_run`).
-- **Money moves only through named flows** (`test_money_only_moves_through_named_flows`, `ledger.py`).
+- **Money moves only through named flows** (`test_money_only_moves_through_named_flows`, `c1600/sim/ledger.py`).
 - **One vocabulary, generated from the code** (`tools/build_ontology.py --check`, run by the tests).
 - **One verb table and the same gates** for agents, rule-driven houses and the Governor (`agent_actions.VERBS`).
 - **A token budget per briefing**, kept by a test.
@@ -41,15 +41,15 @@ These are the right instruments. Steps 0-6 put them to work.
 
 | # | Gap | Evidence | What it costs |
 |---|---|---|---|
-| 1 | **The engine has no seams** | `engine.run_turn` is 989 lines; `engine.py` imports about 30 modules. `agent_actions.py` is 2,805 lines with 177 `getattr`/`hasattr` calls. The S1 commit on `society-s1` edits `engine.py`, `agent_actions.py`, `config.py` and `people.py` | Every new system edits the same four files. Two sessions working in parallel will collide, and a system cannot be switched off or tested alone |
+| 1 | **The engine has no seams** | `engine.run_turn` is 989 lines; `c1600/sim/engine.py` imports about 30 modules. `c1600/orders/agent_actions.py` is 2,805 lines with 177 `getattr`/`hasattr` calls. The S1 commit on `society-s1` edits `c1600/sim/engine.py`, `c1600/orders/agent_actions.py`, `c1600/sim/config.py` and `c1600/systems/people.py` | Every new system edits the same four files. Two sessions working in parallel will collide, and a system cannot be switched off or tested alone |
 | 2 | **The world cannot be saved** | Nothing wrote the whole world out: `to_dict` exists for `HouseMemory`, the guild book, the player's house and the trade directives only. State is spread over `SimEngine` attributes and the modules' own books; six modules use `global` | No replay, no "load turn 40 and try the other choice", no long-running or multiplayer world. Already listed as an open problem (A6) |
-| 3 | **`turn_log` is not typed** | A plain dict with 25 keys written in `engine.py`; read by `play_server.py`, `spectate.py`, the brain, the tools and `export_html.py` | A renamed key breaks the stream view or a tool without any test failing |
+| 3 | **`turn_log` is not typed** | A plain dict with 25 keys written in `c1600/sim/engine.py`; read by `c1600/server/play_server.py`, `c1600/server/spectate.py`, the brain, the tools and `c1600/server/export_html.py` | A renamed key breaks the stream view or a tool without any test failing |
 | 4 | **No gate before `main`** | No CI, no `requirements.txt`, no committed `.claude/`. All 110 commits are on `main`. The economy log records two sessions committing from the same folder | A broken commit is found by the next session, not by the one that made it |
 | 5 | **Evidence is not kept** | `scriptoutputs/` is ignored by git: 71 agent runs, about 51 USD of model calls, exist on one laptop | A finding in a document cannot be checked against its sheet from a clone; a lost disk loses the record |
 | 6 | **No backlog** | The repository has no issues. `studio/README.md` is 783 lines and changed in 60 commits; `AGENT_SYSTEM_DESIGN.md` has a header that still says "nothing built" | A session must read hundreds of lines to learn what to do next, and two sessions can pick the same thing |
 | 7 | **Cost per decision** | `docs/TOKEN_ECONOMY.md`: 94% of paid decisions were HOLD; T2-T7 are open | The cast cannot grow past three |
 
-Two smaller things, for the same reason as gap 1: `export_html.build_html` is one function of 2,418 lines and `play_server.py` is 5,734 lines with the page as an f-string. They are stable today. Leave them until something has to change there.
+Two smaller things, for the same reason as gap 1: `export_html.build_html` is one function of 2,418 lines and `c1600/server/play_server.py` is 5,734 lines with the page as an f-string. They are stable today. Leave them until something has to change there.
 
 ---
 
@@ -76,7 +76,7 @@ Art sheets are large and reviewed by eye, not by the tests. They can keep going 
 
 | Item | Where |
 |---|---|
-| `sim.save(path)` and `SimEngine.load(path)` | `worldstate.py`; the file is a JSON header line (turn, seed, code version, checksum of the body) and the body |
+| `sim.save(path)` and `SimEngine.load(path)` | `c1600/sim/worldstate.py`; the file is a JSON header line (turn, seed, code version, checksum of the body) and the body |
 | Save at 20, load, run 10 = 30 turns straight, turn log for turn log | `tests/test_worldstate.py` |
 | Agents' standing orders and the cast survive a save | same file |
 | A second world built, run, saved or loaded in the same process does not change the first | same file |
@@ -135,21 +135,21 @@ Today a new system is wired by hand into the turn, the verbs, the briefing and t
 | Its state, with `to_dict` / `from_dict` (step 1) | Attributes on the engine or the module |
 | Its briefing tab and that tab's token budget | `cerebro_cartagena.build_unified_prompt` |
 | Its `turn_log` keys (step 3) | Assignments in `run_turn` |
-| Its constants | A block in `config.py` |
+| Its constants | A block in `c1600/sim/config.py` |
 | Its on/off switch | A constant, where one exists |
 
 - `run_turn` becomes a loop over the registered phases in a declared order. The order is data and a test prints it.
 - This is A7 (verb registry) made wider. Do the verbs first, since the table already exists.
-- Move one system first as the pattern: `gremios.py` is small and well tested. Then politics, intel, Cabildo, and calidad from `society-s1`. The core (hire, produce, price, clear, tax) moves last or stays.
+- Move one system first as the pattern: `c1600/systems/gremios.py` is small and well tested. Then politics, intel, Cabildo, and calidad from `society-s1`. The core (hire, produce, price, clear, tax) moves last or stays.
 - A test runs the golden city with each optional system off, so a system that cannot be switched off is found at once.
 
-**Done when:** a new system is one new module, one new test file and one line that registers it, and its pull request does not touch `engine.py` or `agent_actions.py`.
+**Done when:** a new system is one new module, one new test file and one line that registers it, and its pull request does not touch `c1600/sim/engine.py` or `c1600/orders/agent_actions.py`.
 
 ### Step 3 — a typed `turn_log`
 
 - A `TypedDict` or dataclass for the log and its parts, in one module, with each key's owner (step 2).
 - A test checks a real turn's log against it, and the ontology file lists the keys so the studio side reads the same list.
-- The readers (`spectate.py`, the brain, the tools) use the names from that module.
+- The readers (`c1600/server/spectate.py`, the brain, the tools) use the names from that module.
 
 ### Step 4 — the factory's roles for code, committed
 
@@ -157,7 +157,7 @@ In `.claude/agents/`, in the repository, so every session has the same crew:
 
 | Role | What it does | Rule |
 |---|---|---|
-| **Simulation reviewer** | Reads a pull request's diff against a checklist: money through the ledger, constants in `config.py`, random draws through the engine's seeded generator, a test for each new gate, no new edit to `run_turn`, the document's status updated | Reports, never fixes; the same rule as `studio/crew/qc.md` |
+| **Simulation reviewer** | Reads a pull request's diff against a checklist: money through the ledger, constants in `c1600/sim/config.py`, random draws through the engine's seeded generator, a test for each new gate, no new edit to `run_turn`, the document's status updated | Reports, never fixes; the same rule as `studio/crew/qc.md` |
 | **Evaluator** | Runs the golden city and, when asked, a paid score sheet; compares with the last sheet of the same code version | Reports figures, not opinions |
 | **Historian** | Checks a new system's facts and names against the period and the guardrails (F1-F6) | Reports; Daniel decides |
 
@@ -187,5 +187,5 @@ T2 (the wake gate) and T7 (cost in the score sheet, with a ceiling kept by a tes
 ## 5. What this plan does not do
 
 - It does not change the game's rules or any number.
-- It does not rewrite `play_server.py` or `export_html.py`.
+- It does not rewrite `c1600/server/play_server.py` or `c1600/server/export_html.py`.
 - It does not add a database: saved state is files (a pickle today, JSON after step 2) until the multiplayer world needs more.

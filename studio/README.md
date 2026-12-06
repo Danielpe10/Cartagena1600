@@ -19,7 +19,7 @@ Simulation and economy work is a different desk: see `docs/WORKSTREAM_ECONOMY_RE
 | Raw generated images, sliced sprites, contact sheets | `art_raw/` | no (git-ignored) |
 | Game-ready sprites and their manifest | `static/buildings/`, `static/buildings.json` | yes |
 | Characters (drawn in code for now) | `tools/art/build_characters.py` → `static/characters.png` + `.json` | yes |
-| The view | `static/spectate.html` + `spectate.py` | yes |
+| The view | `static/spectate.html` + `c1600/server/spectate.py` | yes |
 
 ## Who does what
 
@@ -39,7 +39,7 @@ Simulation and economy work is a different desk: see `docs/WORKSTREAM_ECONOMY_RE
 - **Four objects per sheet, 2×2 at 4:3.** It is the only layout that has passed. Try another layout as a single test sheet, never as a batch.
 - **Derive, don't regenerate.** Mirrors, recolours, crops and downscales are made in code.
 - **No generated animation, no text from a model.** Walk cycles, water, smoke, signs, labels and UI text are code.
-- **The simulation's map is never edited for looks.** `city_map.py` stays 80×48; the picture is widened through `studio/world.json`.
+- **The simulation's map is never edited for looks.** `c1600/map/city_map.py` stays 80×48; the picture is widened through `studio/world.json`.
 - **Verify every hand-off.** After committing a changed file to the laptop, check there that the change arrived (`grep` for a new line). A file written and committed within seconds can arrive as its older version.
 - **The spectator view only reads the simulation.** It must not change game state except by asking for the next turn.
 - **No real people's likenesses, no copies of other games' art.** Check SJinn's terms for streaming use before going public.
@@ -88,7 +88,7 @@ cd <Projects>\Cartagena_1600
 python play_server.py --spectate
 ```
 
-Python changes (`spectate.py`, `studio/world.json`) need the server **stopped (Ctrl+C) and started again**. The page itself is never cached. If the view looks old, the server is old.
+Python changes (`c1600/server/spectate.py`, `studio/world.json`) need the server **stopped (Ctrl+C) and started again**. The page itself is never cached. If the view looks old, the server is old.
 
 Mouse: drag to move, wheel to zoom. Keys: space pause · → next turn · +/− speed · `c` camera follows speakers · `f` whole city · `0` back to the plaza. URL: `?speed=12&cam=0&panel=0&crowd=90`.
 
@@ -119,11 +119,11 @@ Mouse: drag to move, wheel to zoom. Keys: space pause · → next turn · +/− 
 - 2026-12-01 — Grok polish pass adopted: all 10 sprites replaced by double-resolution redraws (no credits). Manifest sprites now carry `scale`.
 - 2026-12-01 — **A costly mistake.** Nine design sheets were submitted at once and Daniel rejected all of them: mixed backgrounds. Causes, all Claude's: (1) the terrain bleed seen on the first sheet was patched with a longer prompt instead of removing its source, the style sheet used as reference; (2) that patch listed everything not to draw, which this model treats as a shopping list, a lesson already written down from GVP; (3) the one clean result was 4 objects at 4:3, and the batch used 6 to 16 objects at 16:9, a layout that had only ever failed; (4) nine were sent before one had been looked at. Fixes are now rules above and gates in `art.py`: clean reference image, short sheet rule, 2×2 at 4:3, one test sheet until a layout is proven, automatic backdrop check, `reject`. All specs were re-cut into 18 sheets of four.
 - 2026-12-01 — **Recipe proven.** Test sheet `buildings-country-1` (clean reference, short prompt, 2×2 at 4:3) came back on flat magenta with four separate buildings, as detailed as the Grok redraws; Daniel approved. `pack` now cuts the double-resolution sprite straight from such sheets, so the Grok pass is optional for them. 14 sprites published. Twelve more sheets submitted and recorded (ten object sheets, plus `props-1` and `characters-front-1` as first tests of those subjects).
-- 2026-12-01 — Eleven more sheets approved and published: **58 sprites**. City laid out from `studio/world.json`: landmarks first (cathedral, palace, customs house, mint), zone pools, one farm building per field, props in the yards, ships at moorings. `characters-front-1` came back with **seven figures instead of four** (clean otherwise): held for Daniel's verdict. Grok pass dropped for sheets made with the clean reference. **Bug found:** `spectate.py` on the laptop had silently stayed at its pre-widening version, because a file copied to the hand-off folder and committed within the same few seconds can be read stale. Rule: wait, then verify on the laptop with `grep` after every commit of a changed file.
+- 2026-12-01 — Eleven more sheets approved and published: **58 sprites**. City laid out from `studio/world.json`: landmarks first (cathedral, palace, customs house, mint), zone pools, one farm building per field, props in the yards, ships at moorings. `characters-front-1` came back with **seven figures instead of four** (clean otherwise): held for Daniel's verdict. Grok pass dropped for sheets made with the clean reference. **Bug found:** `c1600/server/spectate.py` on the laptop had silently stayed at its pre-widening version, because a file copied to the hand-off folder and committed within the same few seconds can be read stale. Rule: wait, then verify on the laptop with `grep` after every commit of a changed file.
 
 ### 2026-12-01 (later) — lots, people, four more sheets
 - **Daniel: "buildings look all crumbled together".** Cause: blocks were packed wall to wall with no space between
-  sprites, and half the buildings were mirrored (light from the wrong side). Now `spectate.py` builds each block in
+  sprites, and half the buildings were mirrored (light from the wrong side). Now `c1600/server/spectate.py` builds each block in
   straight rows along its streets: a gap between neighbours, an alley between rows, fronts lined up on the street,
   low sprites preferred in the front row, **no mirroring**. Landmarks stand alone and centred on their own block; the
   customs house goes to the port. All of it is data under `lots`, `landmarks`, `yard` in `studio/world.json`.
@@ -247,7 +247,7 @@ palace's 1785 flag), G2 (import lines read like log entries), G5 (one line from 
 - `qc.md` A1 now says a terrace (shared side wall in one row) is intended, since `irregular` is on.
 - Not re-reviewed. Open: no close screenshot of the palace or inn in the standard set; basin and sea meet in a
   hard seam; the inn is nearly as long as the palace.
-- The one-line change in `cerebro/cerebro_cartagena.py` is NOT committed: that file also holds the other
+- The one-line change in `c1600/brain/cerebro_cartagena.py` is NOT committed: that file also holds the other
   session's uncommitted work.
 
 ### 2026-12-01 — music
@@ -288,7 +288,7 @@ palace's 1785 flag), G2 (import lines read like log entries), G5 (one line from 
 - 2026-12-02: Daniel approved the four-file rotation. The MP3s are now in git.
 
 ### 2026-12-02 — map facts, back views
-- **The simulation does not use the map.** `city_map.py` is read only by `spectate.py`, `play_server.py` (`/api/map`)
+- **The simulation does not use the map.** `c1600/map/city_map.py` is read only by `c1600/server/spectate.py`, `c1600/server/play_server.py` (`/api/map`)
   and `tools/build_ontology.py`. A second, larger or real-shaped map is therefore a picture-side job; the sim's
   houses, prices and turns do not change. (The earlier rule "never edit city_map for looks" stays for the standard
   map; a new map is a new file.)
@@ -379,14 +379,14 @@ top of the screen), G4 (two faded numbers close together), G5 (one sentence from
   sea's texture fades before the world's edge; a second, longer noise bends every shore, and the north and west
   land is wider; nobody walks the wall's inner walk where water touches it; a caption is always at the foot.
 - Not fixed: G4 (the two numbers did not touch). G5 could not be re-checked: the review ran on the cloud copy's
-  older brain; the fix is in the laptop's `cerebro_cartagena.py`, which the other session is also changing.
+  older brain; the fix is in the laptop's `c1600/brain/cerebro_cartagena.py`, which the other session is also changing.
 - Open: the south road still ends square on the beach; the plaza's north buildings back straight onto the fields.
 - Stage 2 of the map build: the ground-in-pieces half has passed its gate. The choice of map at start is not built.
 
 ### 2026-12-02 — the real-plan map: outline approved, map chosen at start, ground walkable (stages 1-3)
 - **Stage 1 gate passed:** Daniel approved outline v2 ("approved").
 - **Stage 2 done.** `python play_server.py --spectate --map cartagena_real` shows the plan map; without `--map` the
-  standard map runs as before. `real_map.py` offers a plan map under `city_map`'s names (the simulation still reads
+  standard map runs as before. `c1600/map/real_map.py` offers a plan map under `city_map`'s names (the simulation still reads
   no map); `spectate.use_map()` swaps it in. The plan's `roles` say which plaza is the market, where the governor
   sits, where ships are met and which parts are plaza district and port. The map's look is its own file,
   `studio/maps/cartagena_real.world.json` (people and event lines stay those of `world.json`).
@@ -421,7 +421,7 @@ top of the screen), G4 (two faded numbers close together), G5 (one sentence from
   with piles, a shadow, planks and a rail each side. Tile by tile a slanting bridge came out as a sawtooth.
   The plan's bridges reach the client in the map snapshot. **Streets** on a plan map get lighter stones and a drain
   down the middle of a two-tile street. Still to do on roads: narrow side streets and hand-placed bends are plan work.
-- **Stage 4, houses (`plan_lots.py`, settings in `studio/maps/cartagena_real.world.json` under `lots_plan`):**
+- **Stage 4, houses (`c1600/map/plan_lots.py`, settings in `studio/maps/cartagena_real.world.json` under `lots_plan`):**
   each block is built as a colonial block: a row of houses wall to wall on the camera's street, patios, further rows
   behind. About 2,000 houses, 550 patio trees and wells; cathedral, governor's palace, Inquisition palace and customs
   house at their places on the plan; four churches wear the cathedral until stage 5; plazas get a centrepiece,
@@ -454,7 +454,7 @@ running, huts stuck to houses in Getsemani. Far views had no holes and no missin
 ### 2026-12-02 — stage 5: the wall in art, three sheets ordered
 - Daniel: yes to the test sheet, "any visual assets needed wanted do in this run".
 - **The wall needed no new art.** A slanting stretch is built as a saw-tooth of whole `muralla_alta` sections,
-  always stepping to the outside of the town (`_walls` in `plan_lots.py`); `baluarte_alto` on every corner of the
+  always stepping to the outside of the town (`_walls` in `c1600/map/plan_lots.py`); `baluarte_alto` on every corner of the
   plan, `puerta_alta` on every gate. 310 pieces. Slanted wall art was dropped: sections drawn along the two
   diagonals would not sort against people and would not tile.
 - **Ordered:** `iglesias-1` (Santo Domingo, the Jesuit church,
@@ -481,8 +481,8 @@ running, huts stuck to houses in Getsemani. Far views had no holes and no missin
   church as one stone building, the Inquisition palace, the council house on the Plaza Mayor, a market hall by the
   Plaza de los Coches.
 - **Daniel: "I don't see the pier muelle, or where the ships dock?"** The real map had no harbour. Now: the plan has
-  a quay outside the wall on the Bahia de las Animas (`quays`, built by `real_map.py`: a paved strip out from the
-  outermost wall tile, row by row) and a gate to it (Puerta de la Aduana); `plan_lots.py` `harbour` lays four
+  a quay outside the wall on the Bahia de las Animas (`quays`, built by `c1600/map/real_map.py`: a paved strip out from the
+  outermost wall tile, row by row) and a gate to it (Puerta de la Aduana); `c1600/map/plan_lots.py` `harbour` lays four
   piers out from the quay, a ship moored at each, a boat beside, a crane and cargo on the stones; ships at anchor
   and a shore battery are under `outside`. Merchants' dock errands go to the quay's tiles.
 - Ticker: the simulation's "Population grew ..." line is said in Spanish.
@@ -687,7 +687,7 @@ sides still reading as a road, no visible quay edge, one prop five times.
   errand; no page errors; **music: the recorded tracks played as one looping source at rate 1 for the whole run,
   the music clock 0.3 s behind the wall clock after 58 minutes**, so the "too fast after a couple of hours" fault
   did not come back.
-- **Found:** the server's memory grows about 2 MB a minute (56 to 170 MB in 58 minutes). Traced: `engine.py` keeps
+- **Found:** the server's memory grows about 2 MB a minute (56 to 170 MB in 58 minutes). Traced: `c1600/sim/engine.py` keeps
   every turn's full log in `sim.log`, agent and building snapshots included, about 400 KB a turn. Not the view's
   code; the economy session's file. At 12 s a turn that is about 120 MB an hour, a gigabyte over an eight-hour
   stream. Suggested to them: keep the last few hundred turns in memory and write older ones to disk.
@@ -833,7 +833,7 @@ sides still reading as a road, no visible quay edge, one prop five times.
 
 ### 2026-12-04 — the 1586 map layer (branch `world-1586`; not in the view)
 - Daniel took every recommendation of `docs/MAP_1586.md` (D1-D15). Built as **data, a reader and a preview**:
-  `studio/maps/cartagena_real.ashes.json` (named by the world file's `ashes`), `ashes_layer.py` (`show`, `ground`),
+  `studio/maps/cartagena_real.ashes.json` (named by the world file's `ashes`), `c1600/map/ashes_layer.py` (`show`, `ground`),
   `tests/test_ashes_layer.py`, `tools/maps/preview_ashes.py` → `docs/shots/map_1586_turn1.png`, `map_1600.png`
   (and `*_core.png`). `ashes.NOT_BEFORE` now reads the layer's dates. No spend; nothing published.
 - Turn 1: 460 of 1678 houses, thirds 153/153/154 with half the stone core razed, no wall, empty harbour, the La

@@ -36,6 +36,8 @@ tools/  tests/  static/  studio/  docs/  crew/  .claude/
 | `crew/`, `.claude/agents/` | The crew's rules and briefs |
 | `logs/`, `scriptoutputs/`, `art_raw/`, `runs/saves/`, `_crew_scratch/` | Output; git-ignored (the score sheets excepted) |
 
+**Layers, in the ontology:** the layers are data in `c1600/__init__.py` (`LAYERS`, lowest first: foundations, world, orders, run, brain, view) with the imports that go up today and why (`LAYER_EXCEPTIONS`: three). `python tools/build_ontology.py` writes them into `studio/ontology.json` under `code_layout`: every package and module with its layer and the first line of its docstring, the import counts between layers, and the folders outside the package. Its check, run by the tests and CI, fails on a new import that goes up a layer, and on an exception that no longer happens. A new module needs no registration: its folder gives its layer.
+
 **Saves:** a world saved before the move names its classes by their old modules. `worldstate.load` maps them (`new_module_name`), so a forced load (K3) still works; checked on a save written by `main` before the move. A save's code version now hashes `c1600/` but `c1600/brain/`.
 
 **Behaviour:** unchanged. The full turn log of 40 turns (seed 1700: `cartagena_1600`, `default`, and the 1586 start, each with a player) is byte-identical before and after the move; the golden run is unchanged.

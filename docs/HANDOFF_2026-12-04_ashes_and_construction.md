@@ -8,7 +8,7 @@
 |---|---|---|---|
 | `art-ashes` | `main` (merged in after main was rewritten) | Act I art brief, `tools/art/ashes.py` (damage stages from code, `RUIN_OF`, `NOT_BEFORE`), sheets `ruinas-1..4`, design docs | Docs and specs only; nothing in the spectator view yet |
 | `construction-goods` | `main` | Goods `piedra`, `cal`, `teja`; quarry, lime kiln, tile works; Governor housing buys them; whole roster spawns (`DEFAULT_COMPANIES` 49 → 57) | Reviewed and fixed (G1-G5): 144 tests pass, ontology clean, golden updated. Head `df4497b` |
-| `construction-works` | `construction-goods` | `obras.py`: every building takes materials and turns; `condition`/`material`; REBUILD and REPAIR verbs; 1586 start by thirds (switch `START_1586_THIRDS`, off; producers spared, step B); depot no longer discards stock; stalled works abandoned | Reviewed and fixed (W1-W6 and more): 200 tests pass, ontology clean, golden updated. Head `48a3ef4` |
+| `construction-works` | `construction-goods` | `c1600/systems/obras.py`: every building takes materials and turns; `condition`/`material`; REBUILD and REPAIR verbs; 1586 start by thirds (switch `START_1586_THIRDS`, off; producers spared, step B); depot no longer discards stock; stalled works abandoned | Reviewed and fixed (W1-W6 and more): 200 tests pass, ontology clean, golden updated. Head `48a3ef4` |
 | `construction-contracts` | `construction-works` | **Empty** (fast-forwarded to the fixed works head `48a3ef4`) | Start here (brief below) |
 
 ## Design documents (on `art-ashes`)

@@ -7,10 +7,10 @@
       1780
     ],
     "blended": null,
-    "defined_in": "resources.py ERAS, GOOD_ERA_FROM"
+    "defined_in": "c1600/sim/resources.py ERAS, GOOD_ERA_FROM"
   },
   "goods": {
-    "defined_in": "resources.py RESOURCES/BASE_PRICES; labels play_server.GOOD_NAMES, cerebro GOOD_ES",
+    "defined_in": "c1600/sim/resources.py RESOURCES/BASE_PRICES; labels play_server.GOOD_NAMES, cerebro GOOD_ES",
     "items": {
       "raw_cotton": {
         "label_es": "Algodón crudo",
@@ -445,7 +445,7 @@
     }
   },
   "chains": {
-    "defined_in": "resources.py CHAINS",
+    "defined_in": "c1600/sim/resources.py CHAINS",
     "items": {
       "textiles": {
         "label_es": "Textiles",
@@ -555,7 +555,7 @@
     }
   },
   "building_kinds": {
-    "defined_in": "buildings/ + resources.py CHAINS; era resources.building_era",
+    "defined_in": "c1600/buildings/ + c1600/sim/resources.py CHAINS; era resources.building_era",
     "items": {
       "farm:textiles": {
         "building_type": "farm",
@@ -889,7 +889,7 @@
     }
   },
   "archetypes": {
-    "defined_in": "agents/profile.py ARCHETYPE_PRESETS; cerebro PERSONAS, SPRITE_KIND",
+    "defined_in": "c1600/houses/profile.py ARCHETYPE_PRESETS; cerebro PERSONAS, SPRITE_KIND",
     "items": {
       "Aggressive Speculator": {
         "sprite_kind": "mercader",
@@ -939,7 +939,7 @@
     }
   },
   "strata": {
-    "defined_in": "ledger.py STRATA; shares config.STRATA_*_SHARE",
+    "defined_in": "c1600/sim/ledger.py STRATA; shares config.STRATA_*_SHARE",
     "items": {
       "poor": {
         "label_es": "pobres",
@@ -970,7 +970,7 @@
     }
   },
   "who_gets_paid": {
-    "defined_in": "config.py PAY_STRATUM, WAGE_STRATUM_BY_BUILDING",
+    "defined_in": "c1600/sim/config.py PAY_STRATUM, WAGE_STRATUM_BY_BUILDING",
     "items": {
       "storage": "poor",
       "overhead": "poor",
@@ -987,7 +987,7 @@
     }
   },
   "trade_parties": {
-    "defined_in": "market.py TradeRecord.buyer/seller (besides house names)",
+    "defined_in": "c1600/systems/market.py TradeRecord.buyer/seller (besides house names)",
     "items": [
       "TOWN",
       "MERCADO",
@@ -998,7 +998,7 @@
     ]
   },
   "ports": {
-    "defined_in": "resources.py PORT_ERA_FROM; config.EXPORT_PORTS; world.py",
+    "defined_in": "c1600/sim/resources.py PORT_ERA_FROM; config.EXPORT_PORTS; c1600/systems/world.py",
     "items": {
       "portobelo": {
         "era_from": 1600,
@@ -1031,7 +1031,7 @@
     }
   },
   "order_verbs": {
-    "defined_in": "agent_actions.py VERBS (parser, gates and the prompt grammar are built from it)",
+    "defined_in": "c1600/orders/agent_actions.py VERBS (parser, gates and the prompt grammar are built from it)",
     "gates": [
       "shape",
       "standing",
@@ -1329,7 +1329,7 @@
     ]
   },
   "zones": {
-    "defined_in": "city_map.py ZONE_*",
+    "defined_in": "c1600/map/city_map.py ZONE_*",
     "items": [
       "BARRIO_ESCLAVO",
       "HACIENDAS",
@@ -1340,7 +1340,7 @@
     ]
   },
   "errands": {
-    "defined_in": "spectate.py _errands",
+    "defined_in": "c1600/server/spectate.py _errands",
     "items": [
       "dock",
       "home",
@@ -1350,7 +1350,7 @@
     ]
   },
   "scenarios": {
-    "defined_in": "config.py SCENARIO_CONFIGS",
+    "defined_in": "c1600/sim/config.py SCENARIO_CONFIGS",
     "items": {
       "default": {
         "era": null,
@@ -1371,7 +1371,7 @@
     }
   },
   "engine_holds": {
-    "defined_in": "engine.py SimEngine.__init__ (self.X = Class(...))",
+    "defined_in": "c1600/sim/engine.py SimEngine.__init__ (self.X = Class(...))",
     "items": {
       "market": {
         "class": "Market",
@@ -1440,7 +1440,7 @@
     }
   },
   "turn_order": {
-    "defined_in": "engine.py SimEngine.run_turn, first call of each step, in source order",
+    "defined_in": "c1600/sim/engine.py SimEngine.run_turn, first call of each step, in source order",
     "items": [
       "engine._use_counters",
       "ledger.begin_turn",
@@ -1510,7 +1510,7 @@
     ]
   },
   "turn_log_keys": {
-    "defined_in": "engine.py: the turn_log dict and every turn_log[key] = ...; 'from' lists what the engine holds that is read where the key is written (directly; a value passed through a local name is not followed)",
+    "defined_in": "c1600/sim/engine.py: the turn_log dict and every turn_log[key] = ...; 'from' lists what the engine holds that is read where the key is written (directly; a value passed through a local name is not followed)",
     "items": {
       "events": {
         "set_in": "engine._respawn_dead_chains",
@@ -1768,6 +1768,437 @@
           "put_back_by": []
         }
       }
+    }
+  },
+  "code_layout": {
+    "defined_in": "c1600/__init__.py LAYERS, LAYER_EXCEPTIONS; the package tree (docs/STRUCTURE.md)",
+    "rule": "a module imports modules of its own layer or a lower one; an import that goes up is listed in exceptions",
+    "layers": [
+      {
+        "name": "foundations",
+        "rank": 0,
+        "what": "Numbers, goods and chains, period words, the named money flows. Import nothing of the game.",
+        "members": [
+          "c1600",
+          "c1600.sim.config",
+          "c1600.sim.resources",
+          "c1600.sim.glossary",
+          "c1600.sim.ledger"
+        ]
+      },
+      {
+        "name": "world",
+        "rank": 1,
+        "what": "Houses, buildings and the systems of the city: what exists and how it moves in a turn.",
+        "members": [
+          "c1600.houses",
+          "c1600.buildings",
+          "c1600.systems",
+          "c1600.sim.events",
+          "c1600.sim.chronicle"
+        ]
+      },
+      {
+        "name": "orders",
+        "rank": 2,
+        "what": "Every order any house, the Governor or the player gives: parsed, gated, applied, recorded (A4).",
+        "members": [
+          "c1600.orders"
+        ]
+      },
+      {
+        "name": "run",
+        "rank": 3,
+        "what": "The turn engine that calls the world in order, and the save of a whole world.",
+        "members": [
+          "c1600.sim.engine",
+          "c1600.sim.worldstate",
+          "c1600.sim"
+        ]
+      },
+      {
+        "name": "brain",
+        "rank": 4,
+        "what": "The agent brain: briefings, model calls, memory. Returns orders; never touches the world.",
+        "members": [
+          "c1600.brain"
+        ]
+      },
+      {
+        "name": "view",
+        "rank": 5,
+        "what": "What people see and drive: the maps, the server, the stream view, the run record.",
+        "members": [
+          "c1600.map",
+          "c1600.server"
+        ]
+      }
+    ],
+    "exceptions": [
+      {
+        "from": "c1600.sim.engine",
+        "to": "c1600.server.export_html",
+        "why": "SimEngine.write_html builds the HTML report; it belongs in the view layer (phase 2)"
+      },
+      {
+        "from": "c1600.systems.muralla",
+        "to": "c1600.orders.agent_actions",
+        "why": "the wall's auction reads the BID orders the houses gave"
+      },
+      {
+        "from": "c1600.systems.obras",
+        "to": "c1600.orders.agent_actions",
+        "why": "the book of works reads the standing order a house gave its building (repair, rebuild)"
+      }
+    ],
+    "imports_between_layers": {
+      "brain -> foundations": 4,
+      "brain -> orders": 1,
+      "brain -> run": 1,
+      "brain -> world": 7,
+      "orders -> foundations": 6,
+      "orders -> world": 8,
+      "run -> foundations": 6,
+      "run -> orders": 2,
+      "run -> view": 1,
+      "run -> world": 30,
+      "view -> brain": 2,
+      "view -> foundations": 11,
+      "view -> orders": 3,
+      "view -> run": 2,
+      "view -> world": 3,
+      "world -> foundations": 55,
+      "world -> orders": 2
+    },
+    "packages": {
+      "c1600": {
+        "c1600": {
+          "file": "c1600/__init__.py",
+          "layer": "foundations",
+          "about": "Cartagena 1600: the game, one importable package (docs/STRUCTURE.md, phase 1)."
+        }
+      },
+      "c1600.brain": {
+        "c1600.brain": {
+          "file": "c1600/brain/__init__.py",
+          "layer": "brain",
+          "about": "See c1600/__init__.py and docs/STRUCTURE.md."
+        },
+        "c1600.brain.cerebro_cartagena": {
+          "file": "c1600/brain/cerebro_cartagena.py",
+          "layer": "brain",
+          "about": "cerebro_cartagena.py  --  Cartagena 1600 agent brain v1"
+        },
+        "c1600.brain.house_memory": {
+          "file": "c1600/brain/house_memory.py",
+          "layer": "brain",
+          "about": "cerebro/house_memory.py -- what a model-driven house remembers"
+        }
+      },
+      "c1600.buildings": {
+        "c1600.buildings": {
+          "file": "c1600/buildings/__init__.py",
+          "layer": "world",
+          "about": "buildings  --  Cartagena | Physical Asset Package"
+        },
+        "c1600.buildings.base": {
+          "file": "c1600/buildings/base.py",
+          "layer": "world",
+          "about": "buildings/base.py  —  Cartagena | Building Base Class"
+        },
+        "c1600.buildings.bodega": {
+          "file": "c1600/buildings/bodega.py",
+          "layer": "world",
+          "about": "buildings/bodega.py  —  Cartagena | Bodega Building"
+        },
+        "c1600.buildings.farm": {
+          "file": "c1600/buildings/farm.py",
+          "layer": "world",
+          "about": "buildings/farm.py  —  Cartagena | Farm Building (Stage 1)"
+        },
+        "c1600.buildings.housing": {
+          "file": "c1600/buildings/housing.py",
+          "layer": "world",
+          "about": "buildings/housing.py  —  Cartagena | Housing Tiers"
+        },
+        "c1600.buildings.mill": {
+          "file": "c1600/buildings/mill.py",
+          "layer": "world",
+          "about": "buildings/mill.py  —  Cartagena | Mill Building (Stage 2)"
+        },
+        "c1600.buildings.workshop": {
+          "file": "c1600/buildings/workshop.py",
+          "layer": "world",
+          "about": "buildings/workshop.py  —  Cartagena | Workshop Building (Stage 3)"
+        }
+      },
+      "c1600.houses": {
+        "c1600.houses": {
+          "file": "c1600/houses/__init__.py",
+          "layer": "world",
+          "about": "agents  --  Cartagena agent package."
+        },
+        "c1600.houses.base": {
+          "file": "c1600/houses/base.py",
+          "layer": "world",
+          "about": "agents/base.py  --  Cartagena | Agent Base Class"
+        },
+        "c1600.houses.casa": {
+          "file": "c1600/houses/casa.py",
+          "layer": "world",
+          "about": "agents/casa.py  —  Cartagena | Casa (Economic Actor)"
+        },
+        "c1600.houses.dye_importer": {
+          "file": "c1600/houses/dye_importer.py",
+          "layer": "world",
+          "about": "agents/dye_importer.py  --  Cartagena | DyeImporter Agent"
+        },
+        "c1600.houses.merchant": {
+          "file": "c1600/houses/merchant.py",
+          "layer": "world",
+          "about": "agents/merchant.py  —  Cartagena | Phase 3A"
+        },
+        "c1600.houses.player": {
+          "file": "c1600/houses/player.py",
+          "layer": "world",
+          "about": "player.py  --  Cartagena | Player Layer"
+        },
+        "c1600.houses.profile": {
+          "file": "c1600/houses/profile.py",
+          "layer": "world",
+          "about": "agents/profile.py  --  Cartagena | Agent Profile"
+        }
+      },
+      "c1600.map": {
+        "c1600.map": {
+          "file": "c1600/map/__init__.py",
+          "layer": "view",
+          "about": "See c1600/__init__.py and docs/STRUCTURE.md."
+        },
+        "c1600.map.ashes_layer": {
+          "file": "c1600/map/ashes_layer.py",
+          "layer": "view",
+          "about": "ashes_layer.py -- the 1586 layer on a plan map: what the map shows in a given year"
+        },
+        "c1600.map.ashes_view": {
+          "file": "c1600/map/ashes_view.py",
+          "layer": "view",
+          "about": "ashes_view.py -- the 1586 map driven by a running simulation (the live view's side; the simulation never reads it)"
+        },
+        "c1600.map.city_map": {
+          "file": "c1600/map/city_map.py",
+          "layer": "view",
+          "about": "city_map.py  —  Cartagena 1600  Mapa Abierto  (F2.1)"
+        },
+        "c1600.map.maps": {
+          "file": "c1600/map/maps.py",
+          "layer": "view",
+          "about": "maps.py - Map generation functions"
+        },
+        "c1600.map.plan_lots": {
+          "file": "c1600/map/plan_lots.py",
+          "layer": "view",
+          "about": "plan_lots.py -- houses, institutions and plaza furniture for a plan map (real_map.py)"
+        },
+        "c1600.map.real_map": {
+          "file": "c1600/map/real_map.py",
+          "layer": "view",
+          "about": "real_map.py -- a map traced from the real plan, offered under the same names as city_map"
+        }
+      },
+      "c1600.orders": {
+        "c1600.orders": {
+          "file": "c1600/orders/__init__.py",
+          "layer": "orders",
+          "about": "See c1600/__init__.py and docs/STRUCTURE.md."
+        },
+        "c1600.orders.agent_actions": {
+          "file": "c1600/orders/agent_actions.py",
+          "layer": "orders",
+          "about": "agent_actions.py -- let the brain's ACTION line change what a house does"
+        },
+        "c1600.orders.player_gates": {
+          "file": "c1600/orders/player_gates.py",
+          "layer": "orders",
+          "about": "player_gates.py -- the human player's orders pass the agents' gates (docs/DECISIONS.md, ruling A4)."
+        }
+      },
+      "c1600.server": {
+        "c1600.server": {
+          "file": "c1600/server/__init__.py",
+          "layer": "view",
+          "about": "See c1600/__init__.py and docs/STRUCTURE.md."
+        },
+        "c1600.server.export_html": {
+          "file": "c1600/server/export_html.py",
+          "layer": "view",
+          "about": "export_html.py  --  Cartagena | HTML Report Generator"
+        },
+        "c1600.server.play_server": {
+          "file": "c1600/server/play_server.py",
+          "layer": "view",
+          "about": ""
+        },
+        "c1600.server.run_record": {
+          "file": "c1600/server/run_record.py",
+          "layer": "view",
+          "about": "run_record.py -- everything a played or watched run leaves behind, in one folder"
+        },
+        "c1600.server.spectate": {
+          "file": "c1600/server/spectate.py",
+          "layer": "view",
+          "about": "spectate.py -- stream-ready spectator view for Cartagena 1600"
+        }
+      },
+      "c1600.sim": {
+        "c1600.sim": {
+          "file": "c1600/sim/__init__.py",
+          "layer": "run",
+          "about": "See c1600/__init__.py and docs/STRUCTURE.md."
+        },
+        "c1600.sim.chronicle": {
+          "file": "c1600/sim/chronicle.py",
+          "layer": "world",
+          "about": "chronicle.py — the city's chronicle (docs/AGENTS_AND_WORLD.md, B8)."
+        },
+        "c1600.sim.config": {
+          "file": "c1600/sim/config.py",
+          "layer": "foundations",
+          "about": "config.py  --  Cartagena | Global Configuration"
+        },
+        "c1600.sim.engine": {
+          "file": "c1600/sim/engine.py",
+          "layer": "run",
+          "about": "engine.py  --  Cartagena | Simulation Engine"
+        },
+        "c1600.sim.events": {
+          "file": "c1600/sim/events.py",
+          "layer": "world",
+          "about": "events.py  --  Cartagena | World Events"
+        },
+        "c1600.sim.glossary": {
+          "file": "c1600/sim/glossary.py",
+          "layer": "foundations",
+          "about": "glossary.py — period terms and the guardrails on speech (docs/SOCIETY_FAITH_INQUISITION.md, S0)."
+        },
+        "c1600.sim.ledger": {
+          "file": "c1600/sim/ledger.py",
+          "layer": "foundations",
+          "about": "ledger.py  --  Cartagena | Named money flows"
+        },
+        "c1600.sim.resources": {
+          "file": "c1600/sim/resources.py",
+          "layer": "foundations",
+          "about": "resources.py  --  Cartagena | Resource Definitions"
+        },
+        "c1600.sim.worldstate": {
+          "file": "c1600/sim/worldstate.py",
+          "layer": "run",
+          "about": "worldstate.py -- save a running world and load it back (docs/FOUNDATION_PLAN.md, step 1)."
+        }
+      },
+      "c1600.systems": {
+        "c1600.systems": {
+          "file": "c1600/systems/__init__.py",
+          "layer": "world",
+          "about": "See c1600/__init__.py and docs/STRUCTURE.md."
+        },
+        "c1600.systems.cabildo": {
+          "file": "c1600/systems/cabildo.py",
+          "layer": "world",
+          "about": "cabildo.py -- the city council: seats, elections, motions, the Governor's veto (docs/POLITICS_DESIGN.md, P3)."
+        },
+        "c1600.systems.fleet": {
+          "file": "c1600/systems/fleet.py",
+          "layer": "world",
+          "about": "fleet.py  —  F3.1 + F3.2  Fleet navigation & pirate attack system"
+        },
+        "c1600.systems.governor": {
+          "file": "c1600/systems/governor.py",
+          "layer": "world",
+          "about": "governor.py  --  Cartagena | Governor (Macro Policy Agent)"
+        },
+        "c1600.systems.gremios": {
+          "file": "c1600/systems/gremios.py",
+          "layer": "world",
+          "about": "gremios.py — guilds of one trade (design doc, section 20)."
+        },
+        "c1600.systems.intel": {
+          "file": "c1600/systems/intel.py",
+          "layer": "world",
+          "about": "intel.py — what agents know of one another, what they sell, and whether it was true"
+        },
+        "c1600.systems.market": {
+          "file": "c1600/systems/market.py",
+          "layer": "world",
+          "about": "market.py  --  Cartagena | Market"
+        },
+        "c1600.systems.messages": {
+          "file": "c1600/systems/messages.py",
+          "layer": "world",
+          "about": "messages.py — what agents say to one another (docs/AGENT_ARCHITECTURE_REVIEW.md, step 4)."
+        },
+        "c1600.systems.muralla": {
+          "file": "c1600/systems/muralla.py",
+          "layer": "world",
+          "about": "muralla.py -- the wall by auction (remate): the contracts slice, step D."
+        },
+        "c1600.systems.obras": {
+          "file": "c1600/systems/obras.py",
+          "layer": "world",
+          "about": "obras.py -- the book of works: every building takes materials and time."
+        },
+        "c1600.systems.people": {
+          "file": "c1600/systems/people.py",
+          "layer": "world",
+          "about": "people.py — the families behind the houses (docs/AGENTS_AND_WORLD.md, section 10; B1 and B2)."
+        },
+        "c1600.systems.petitions": {
+          "file": "c1600/systems/petitions.py",
+          "layer": "world",
+          "about": "petitions.py — what houses ask of the Governor (design doc, section 22)."
+        },
+        "c1600.systems.politics": {
+          "file": "c1600/systems/politics.py",
+          "layer": "world",
+          "about": "politics.py -- debts, gifts, cases before the Governor, and what he grants (docs/POLITICS_DESIGN.md)."
+        },
+        "c1600.systems.relations": {
+          "file": "c1600/systems/relations.py",
+          "layer": "world",
+          "about": "relations.py — what has passed between each pair of agents (docs/AGENTS_AND_WORLD.md, A1)."
+        },
+        "c1600.systems.residencia": {
+          "file": "c1600/systems/residencia.py",
+          "layer": "world",
+          "about": "residencia.py — the Crown's audit of the Governor (docs/AGENTS_AND_WORLD.md, B5)."
+        },
+        "c1600.systems.town": {
+          "file": "c1600/systems/town.py",
+          "layer": "world",
+          "about": "town.py  --  Cartagena | Town"
+        },
+        "c1600.systems.trade_policy": {
+          "file": "c1600/systems/trade_policy.py",
+          "layer": "world",
+          "about": "trade_policy.py  --  Cartagena | Trade Policy & Player Directives"
+        },
+        "c1600.systems.world": {
+          "file": "c1600/systems/world.py",
+          "layer": "world",
+          "about": "world.py  —  Cartagena | Phase 3A"
+        }
+      }
+    },
+    "outside_the_package": {
+      "play_server.py": "the root's one module: runs c1600/server/play_server.py as the program",
+      "runs/main.py": "the old console entry point",
+      "tools/": "scripts people run; never imported by the game",
+      "tests/": "pytest; tests/golden/ the golden run",
+      "static/": "what the browser loads (served from the repository root)",
+      "studio/": "the art studio: the world's look as data, maps, this file",
+      "docs/": "design documents, rulings (DECISIONS.md), the document map (README.md); flat",
+      "crew/, .claude/agents/": "the crew's rules and briefs"
     }
   }
 }

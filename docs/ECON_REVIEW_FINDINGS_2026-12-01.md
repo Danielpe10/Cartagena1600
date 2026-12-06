@@ -16,12 +16,12 @@ The brief's "where the money goes" table missed the three largest flows.
 
 | Flow, 30 turns | PoE | In the brief? |
 |---|---|---|
-| Idle-gold levy, houses → treasury (`engine.py` ~2437-2447, `_IDLE_MULT`/`_IDLE_RATE` hard-coded) | 23,522 | No |
-| Governor "stimulus food" (`governor.py:734`) — destroyed | 18,987 | No |
-| Storage costs (`agents/base.py:204`) — destroyed | 16,027 | No |
-| Merchants' export purchases from `MERCADO` (`market.py:507`) — destroyed | 12,351 | Yes (10,797) |
-| Governor budget lines (`governor.py:595`) — destroyed | 8,514 | Yes (as ~8,700, described as the whole of Governor spending) |
-| Stratum overflow → treasury (`engine.py:2345`) | 8,264 | Yes |
+| Idle-gold levy, houses → treasury (`c1600/sim/engine.py` ~2437-2447, `_IDLE_MULT`/`_IDLE_RATE` hard-coded) | 23,522 | No |
+| Governor "stimulus food" (`c1600/systems/governor.py:734`) — destroyed | 18,987 | No |
+| Storage costs (`c1600/houses/base.py:204`) — destroyed | 16,027 | No |
+| Merchants' export purchases from `MERCADO` (`c1600/systems/market.py:507`) — destroyed | 12,351 | Yes (10,797) |
+| Governor budget lines (`c1600/systems/governor.py:595`) — destroyed | 8,514 | Yes (as ~8,700, described as the whole of Governor spending) |
+| Stratum overflow → treasury (`c1600/sim/engine.py:2345`) | 8,264 | Yes |
 
 Governor outflow is ~917 PoE/turn, not ~290. The pipeline is: levy sweeps house gold into the treasury, the treasury burns it.
 
@@ -31,20 +31,20 @@ Money is also *created* in places the brief did not list:
 |---|---|
 | High stratum receives 25% of house profits; houses are not debited (`town.allocate_strata_income`) | ~11,250 |
 | Exports delivered abroad (`merchant._deliver`) — a genuine external inflow | 16,221 |
-| Import resale value credited to the consignee when cargo is *posted*, sold or not (`engine.py:2003`, `_deliver_pending_imports:844`) | 5,778 |
+| Import resale value credited to the consignee when cargo is *posted*, sold or not (`c1600/sim/engine.py:2003`, `_deliver_pending_imports:844`) | 5,778 |
 | Subsistence floor + Crown endowment to strata | ~4,800 |
 
 ## 3. Bugs (reproduced; safe to fix without a design decision)
 
 | # | Where | What | Evidence |
 |---|---|---|---|
-| B1 | `market.py` Stage 2.5 (470-520) | Merchants pay for export cargo but **no seller is paid and no seller inventory is reduced**. Goods are conjured; money vanishes. Producers never see export demand, which is the natural outlet for the glut. | 12,351 PoE debited from merchants in 30 turns, no matching credit |
+| B1 | `c1600/systems/market.py` Stage 2.5 (470-520) | Merchants pay for export cargo but **no seller is paid and no seller inventory is reduced**. Goods are conjured; money vanishes. Producers never see export demand, which is the natural outlet for the glut. | 12,351 PoE debited from merchants in 30 turns, no matching credit |
 | B2 | `market._fill_consumer_demand` (~820) | `offer.quantity` is never reduced after a consumer fill, so `_merchant_surplus` counts goods already sold. | read |
-| B3 | `governor.py:726-734` | Stimulus food charges 10% of the *whole treasury* for at most 25 grain + 12 bread (~200 PoE of goods). | 18,987 PoE in 30 turns |
-| B4 | `market.py:735/740` | B2B alcabala charged twice (buyer pays cost+tax, seller gets cost−tax), credited once. | buyers −19,048, sellers +17,986, tax ≈ 531 |
-| B5 | `engine.py` (`import random as _rnd`; `random.random()` in disease) | Global RNG: same seed gives different runs. | 3 runs of 40 turns: 6 / 7 / 8 bankrupt |
-| B6 | `engine.py` `_wages_paid` | Poor income is computed from head-count × `WORKER_UPKEEP`, not from gold actually paid. | read |
-| B7 | `agents/casa.py:382` | Buildings' `production_this_turn` is cleared in `end_turn_accounting`, before `snapshot()`. Confirms the brief's note. | read |
+| B3 | `c1600/systems/governor.py:726-734` | Stimulus food charges 10% of the *whole treasury* for at most 25 grain + 12 bread (~200 PoE of goods). | 18,987 PoE in 30 turns |
+| B4 | `c1600/systems/market.py:735/740` | B2B alcabala charged twice (buyer pays cost+tax, seller gets cost−tax), credited once. | buyers −19,048, sellers +17,986, tax ≈ 531 |
+| B5 | `c1600/sim/engine.py` (`import random as _rnd`; `random.random()` in disease) | Global RNG: same seed gives different runs. | 3 runs of 40 turns: 6 / 7 / 8 bankrupt |
+| B6 | `c1600/sim/engine.py` `_wages_paid` | Poor income is computed from head-count × `WORKER_UPKEEP`, not from gold actually paid. | read |
+| B7 | `c1600/houses/casa.py:382` | Buildings' `production_this_turn` is cleared in `end_turn_accounting`, before `snapshot()`. Confirms the brief's note. | read |
 | B8 | `market._fill_consumer_demand` | One pooled budget for all strata, spent in dict order of goods; strata are debited pro-rata to balance, not by who bought. Strata do not constrain purchases. | read |
 | B9 | `server.py` | Imported nowhere. Dead. | grep |
 
@@ -107,18 +107,18 @@ The demand model (wage-earning households in three strata driving sales) describ
 | 2 | Economy | Open, with named outside flows. The "total money ±10%" target is replaced by: every outside flow is named, and unexplained movement is 0. |
 | 3 | Treasury surplus | Left as is for now. |
 | 4 | What a turn is | Undecided. Keep the code time-agnostic: no new constant or comment may assume a week, month or year. |
-| 5 | Idle-gold levy | Open. Constants moved to `config.py` (`IDLE_GOLD_LEVY_*`), values unchanged. |
+| 5 | Idle-gold levy | Open. Constants moved to `c1600/sim/config.py` (`IDLE_GOLD_LEVY_*`), values unchanged. |
 
 ## Applied (pure bugs, working tree, not committed)
 
 | Bug | File | Change |
 |---|---|---|
-| B1 | `market.py` Stage 2.5 | Merchants buy export cargo from real sell orders; the seller is paid and gives up the goods. |
-| B2 | `market.py` consumer fill | A filled sell order is reduced by the quantity sold. |
-| B3 | `governor.py` | Stimulus food charges the cost of the food added, not 10% of the treasury. |
-| B4 | `market.py` B2B settle | Alcabala charged once (seller receives the full price). |
-| B5 | `engine.py` | Agent shuffle and disease rolls use `self.rng`. Same seed, same run. |
-| B7 | `agents/casa.py` | Building `production_this_turn` survives to the snapshot; cleared at the start of the next `decide_turn`. |
+| B1 | `c1600/systems/market.py` Stage 2.5 | Merchants buy export cargo from real sell orders; the seller is paid and gives up the goods. |
+| B2 | `c1600/systems/market.py` consumer fill | A filled sell order is reduced by the quantity sold. |
+| B3 | `c1600/systems/governor.py` | Stimulus food charges the cost of the food added, not 10% of the treasury. |
+| B4 | `c1600/systems/market.py` B2B settle | Alcabala charged once (seller receives the full price). |
+| B5 | `c1600/sim/engine.py` | Agent shuffle and disease rolls use `self.rng`. Same seed, same run. |
+| B7 | `c1600/houses/casa.py` | Building `production_this_turn` survives to the snapshot; cleared at the start of the next `decide_turn`. |
 
 Not applied: B6 (wages by head-count), B8 (pooled household budget), B9 (`server.py` removal) — B6 and B8 belong with the outside-flow work; B9 needs file deletion.
 
@@ -176,16 +176,16 @@ Decisions: idle-gold levy **off**; Proposal A **approved**; Proposal B **approve
 
 ## What was built
 
-- `ledger.py` — three outside accounts (`EXTERIOR`, `CORONA`, `CAMPO`) and one path for household income. The engine owns a `Ledger`; `turn_log["flows"]` now carries `outside`, `households`, `net_outside`, `money_stock`, `unexplained`.
-- Who gets paid lives in `config.py`: `WAGE_STRATUM_BY_BUILDING`, `PAY_STRATUM`.
+- `c1600/sim/ledger.py` — three outside accounts (`EXTERIOR`, `CORONA`, `CAMPO`) and one path for household income. The engine owns a `Ledger`; `turn_log["flows"]` now carries `outside`, `households`, `net_outside`, `money_stock`, `unexplained`.
+- Who gets paid lives in `c1600/sim/config.py`: `WAGE_STRATUM_BY_BUILDING`, `PAY_STRATUM`.
 - Savings caps no longer skim. `STRATA_SAVINGS_CAP_*` are now reference levels (20,000 / 10,000 / 15,000) used only for the demand boost and promotion trigger.
 - `IDLE_GOLD_LEVY_RATE = 0.0`.
 - Owner households' 25% profit share is debited from the house, and profit is the gold actually gained in the turn.
 - Imports are consigned: the importer is paid as households buy; unsold cargo goes to the importer's stockroom. The up-front credit (and, on the charter path, a second payment at sale) is gone.
 - Governor: soldiers and labourers are paid; if the treasury is short, everyone is paid pro rata (the shortfall used to be minted).
-- Era tags in `resources.py`: `ERAS`, `GOOD_ERA_FROM`, `PORT_ERA_FROM`, `HOUSE_ERA_OVERRIDES`, helpers `good_era`, `goods_in_era`, `chain_era`, `house_era`. Each casa snapshot has `era_from`. Scenarios have an `era` key (`None` = blended). **No roster, port or good is filtered yet.**
+- Era tags in `c1600/sim/resources.py`: `ERAS`, `GOOD_ERA_FROM`, `PORT_ERA_FROM`, `HOUSE_ERA_OVERRIDES`, helpers `good_era`, `goods_in_era`, `chain_era`, `house_era`. Each casa snapshot has `era_from`. Scenarios have an `era` key (`None` = blended). **No roster, port or good is filtered yet.**
 
-Calls made beyond the approved table (easy to reverse, all in `config.py` or one line):
+Calls made beyond the approved table (easy to reverse, all in `c1600/sim/config.py` or one line):
 
 | Payment | Recipient |
 |---|---|
@@ -230,11 +230,11 @@ Unexplained money: at most ~4 PoE in any turn, 4-13 PoE summed over 100 turns (r
 
 `python -c "from engine import SimEngine; SimEngine(scenario='cartagena_1600')"` — the default city with `era=1600`.
 
-What the key does (`engine.__init__`, `resources.py`):
+What the key does (`engine.__init__`, `c1600/sim/resources.py`):
 - Houses whose buildings make a later good are not spawned (56 → 37). A building's era is the era its output is first made locally (`building_era`), so a molasses mill stays and a rum distillery goes.
 - Later goods are not demanded by households, not held in the town reserve, not stocked or imported.
 - Tools are import-only before 1650: the smithy and foundry are dropped and the bodegas stock tools from Portobelo.
-- Not wired yet: the player's export-port list in `play_server.py`, world events, and `Port Royal` (NPC merchants only sail the three 1600 routes already).
+- Not wired yet: the player's export-port list in `c1600/server/play_server.py`, world events, and `Port Royal` (NPC merchants only sail the three 1600 routes already).
 
 ## 1600 scenario, 100 turns
 
@@ -307,7 +307,7 @@ Applied:
 - `CROWN_ENDOWMENT_POOR / MIDDLE / HIGH` = 200 / 300 / 100 (was 15 / 10 / 5). With `CROWN_ENDOWMENT_SCALES_DOWN`, a town below `DEMAND_SCALE_POP` gets a proportional share (frontier: ~49/turn, was 30); it never scales up.
 - `config.ERA_STANDIN_DEMAND`: when a scenario's era lacks rum, households buy molasses; when it lacks cigars, cured tobacco. Blended game unchanged.
 - `governor.fund_treasury`: the paperwork bonus on tax is now a named `CORONA` flow. This was the residual leak noted in session 4.
-- `buildings/bodega.py collect_fees`: a defaulting tenant with negative gold was reset to zero, wiping the debt and creating money. Fixed.
+- `c1600/buildings/bodega.py collect_fees`: a defaulting tenant with negative gold was reset to zero, wiping the debt and creating money. Fixed.
 - Test for unnamed money tightened to under 1 PoE in any turn and under 5 over 60 turns. 13 tests green.
 
 ## Result, 100 turns
@@ -358,7 +358,7 @@ Notes: molasses and cured tobacco now sit at their price ceiling (stand-in deman
 
 - `tools/build_ontology.py` writes `studio/ontology.json` from the code: eras, goods (UI name, spoken name, base price, chain, stage, era), chains, building kinds, archetypes, strata, outside accounts, who gets paid, trade parties, ports, order verbs, moods, zones, errands, scenarios. Each section names the file that defines it.
 - `--check` and a test fail when the file is stale or when the lists disagree (goods without a name, an archetype without persona or sprite, sprite kinds missing from `characters.json`, parser verbs vs prompt verbs, building kinds in `studio/world.json` unknown to the simulation).
-- Label policy: `label_es` = the game UI's name (`play_server.GOOD_NAMES`); `spoken_es` = the agent brain's short form. `export_html.py` still has four tables of its own with different wording; not touched.
+- Label policy: `label_es` = the game UI's name (`play_server.GOOD_NAMES`); `spoken_es` = the agent brain's short form. `c1600/server/export_html.py` still has four tables of its own with different wording; not touched.
 - The one real gap found was fixed: the "Indigo Specialist" preset had no persona or sprite kind.
 
 # 2026-12-03 — construction goods: piedra, cal, teja (branch `construction-goods`)
@@ -371,7 +371,7 @@ Notes: molasses and cured tobacco now sit at their price ceiling (stand-in deman
 
 > **2026-12-04:** several statements below were overtaken by the fixes of PRs #11 and #12 and of the contracts slice: the player now pays the work's cost plus the budget (W4), the 1586 start spares only the producers of building materials, houses buy the countryside's reserve units again and pay CAMPO only for those, the briefing budget is 7,000, and the figures in the table are before all of it. The entry of 2026-12-04 below gives the state and the figures now.
 
-Built (W1 + R1/R2 of `REBUILDING_SYSTEM.md`, "por administración" only): `obras.py`, a book of works on the engine (saved with the world). Every building has `condition` (razed / damaged / sound) and `material` (thatch / timber / stone); razed makes nothing, damaged makes `REBUILD_DAMAGED_OUTPUT` (0.6). New buildings (the player's, the Crown's chain respawn), rebuilds and repairs are works: the owner buys the materials on the market, pays the hands to the construction stratum each turn through the ledger, and the building comes into service when the materials are in and the turns are done. Verbs `REBUILD <building> <material>` and `REPAIR <building>`, same gates for agents and rule-driven houses. The 1586 start by thirds is `config.START_1586_THIRDS`, off.
+Built (W1 + R1/R2 of `REBUILDING_SYSTEM.md`, "por administración" only): `c1600/systems/obras.py`, a book of works on the engine (saved with the world). Every building has `condition` (razed / damaged / sound) and `material` (thatch / timber / stone); razed makes nothing, damaged makes `REBUILD_DAMAGED_OUTPUT` (0.6). New buildings (the player's, the Crown's chain respawn), rebuilds and repairs are works: the owner buys the materials on the market, pays the hands to the construction stratum each turn through the ledger, and the building comes into service when the materials are in and the turns are done. Verbs `REBUILD <building> <material>` and `REPAIR <building>`, same gates for agents and rule-driven houses. The 1586 start by thirds is `config.START_1586_THIRDS`, off.
 
 **Calibration.** Materials at base prices + labour = 0.5 / 1 / 2 × the old `*_CONSTRUCTION_COST` for thatch / timber / stone (workshop: 250 / 500 / 1,000). Per 100 PoE: thatch 3 cut_timber + 32 labour; timber 6 cut_timber, 4 teja + 44; stone 15 piedra, 5 cal, 3 fired_brick, 4 teja, 3 cut_timber + 74; scaled by kind and rounded, labour takes the rounding. A repair is 25% in one turn. Turns 1 / 2 / 4.
 
@@ -399,7 +399,7 @@ Found on the way, not fixed:
 
 # 2026-12-04 — the contracts slice: review fixes and the state now (branch `construction-contracts`)
 
-Built on this branch before these fixes: wear by material (A), the three old money bugs (C: `Town.crown_stock`, the player's building income, demolition), the wall by auction (D: `muralla.py`, verb `BID`). Then the crew's review notes (PR #11 N1-N2, PR #12 findings 1-5, definitions notes 4, 8-11) and Daniel's rulings, one commit each:
+Built on this branch before these fixes: wear by material (A), the three old money bugs (C: `Town.crown_stock`, the player's building income, demolition), the wall by auction (D: `c1600/systems/muralla.py`, verb `BID`). Then the crew's review notes (PR #11 N1-N2, PR #12 findings 1-5, definitions notes 4, 8-11) and Daniel's rulings, one commit each:
 
 | What | Fixed how |
 |---|---|
@@ -481,6 +481,6 @@ Tomas's QA note of 2026-12-04 (findings 1-11) and Daniel's rulings of the same d
 (The gold farm reads 0.16 because two runs make almost no gold dust without the mill's demand; the geometric mean is dominated by them.) Houses failed over the 8 runs: 43 with the cap, 68 without (Tomas measured 38 / 61 before the later fixes). Imports are 1-26% lower with the cap in 6 of 8 runs and 1-7% higher in 2. The cause, as Tomas found: the cap binds mostly as "starved", and a mill buys inputs in proportion to its hands, so under a shortage it cannot grow its share of the input. Nothing is ruled on it; the golden file's history now says that the hiring cap moved every chain.
 
 **Still open:**
-- Finding 11: `BID` has no player route. Ruling A4 (the player's routes pass the gates) is not built; `play_server.py` never calls `agent_actions` and nothing on the page shows the wall. Not built here. *(2026-12-05: A4 is now built for the player's other routes, `player_gates.py`, PR #19; BID still has no player route and the page still does not show the wall.)*
+- Finding 11: `BID` has no player route. Ruling A4 (the player's routes pass the gates) is not built; `c1600/server/play_server.py` never calls `agent_actions` and nothing on the page shows the wall. Not built here. *(2026-12-05: A4 is now built for the player's other routes, `c1600/orders/player_gates.py`, PR #19; BID still has no player route and the page still does not show the wall.)*
 - The construction producers still live near zero (Horno −125 at turn 100 on seed 1700 with the start on, not failed: the line is −150).
 - With the start on, seed 1700 now ends with 2 houses failed (0 before the stone odds).

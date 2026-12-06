@@ -33,7 +33,7 @@ docker compose up              # every other time
 
 Then open http://127.0.0.1:5000/spectate (the container does not open a browser).
 
-Extra arguments for `play_server.py` go in `GAME_ARGS`; they are added after the defaults, and a repeated option
+Extra arguments for `c1600/server/play_server.py` go in `GAME_ARGS`; they are added after the defaults, and a repeated option
 wins:
 
 ```

@@ -2,7 +2,7 @@
 
 **Status:** design, 2026-12-03; nothing built · **Owner:** Daniel · **Decided:** Daniel chose "C" on 2026-12-03: rebuilding is a decision for houses and for the player, not scenery.
 **Reads with:** `GAME_CONCEPT.md` (§2 the frame, §4 Act I, §5 the ledgers, §6 the walls), `FOUNDATION_PLAN.md` (step 2, the registry), `ART_ACT1_ASHES.md` (what the view draws from this system).
-**Belongs to:** the simulation line (Workstream A owns `engine.py`, `agent_actions.py`, `config.py`, `buildings/`). The art line only reads what this system writes to `turn_log`.
+**Belongs to:** the simulation line (Workstream A owns `c1600/sim/engine.py`, `c1600/orders/agent_actions.py`, `c1600/sim/config.py`, `c1600/buildings/`). The art line only reads what this system writes to `turn_log`.
 
 ## 1. The choice it adds
 
@@ -43,7 +43,7 @@ Material at the start: mostly thatch and timber, a few stone houses round the Pl
 | `sound` | 1.0 | full | en pie in its material |
 | works under way | as before the works | as before | en obra |
 
-All factors are constants in `config.py`, none in the module.
+All factors are constants in `c1600/sim/config.py`, none in the module.
 
 ## 5. The verb
 
@@ -69,7 +69,7 @@ REBUILD <building> <thatch|timber|stone>
 
 ## 6. Why it helps the economy
 
-`docs/ECON_REVIEW_FINDINGS_2026-12-01.md`: the city wants more goods than it can pay for, and money leaves the loop. Rebuilding is **demand inside the city**: brick, timber and wages paid to local sellers and households. The Governor already builds housing from `cut_timber` and `fired_brick` (`buildings/housing.py`), so the goods and their chains exist. The wall contracts (Act I, `GAME_CONCEPT.md` §6) will compete for the same materials: private rebuilding and the public wall bid against each other, which is a story by itself.
+`docs/ECON_REVIEW_FINDINGS_2026-12-01.md`: the city wants more goods than it can pay for, and money leaves the loop. Rebuilding is **demand inside the city**: brick, timber and wages paid to local sellers and households. The Governor already builds housing from `cut_timber` and `fired_brick` (`c1600/buildings/housing.py`), so the goods and their chains exist. The wall contracts (Act I, `GAME_CONCEPT.md` §6) will compete for the same materials: private rebuilding and the public wall bid against each other, which is a story by itself.
 
 ## 7. What it writes to `turn_log`
 
@@ -94,7 +94,7 @@ Additive only: no existing key changes (the art contract in `WORKSTREAM_ART.md` 
 
 ## 9. Open
 
-1. **Lime, stone and roof tile** are not goods today: reviewed in `CONSTRUCTION_ECONOMY_REVIEW.md` (recommended: piedra, cal, teja, and building work sold as a good so a builders' gremio works through `gremios.py`). Stone building can use `fired_brick` and `cut_timber` alone (simplest), or add lime (`cal`, from coral and shell burned in kilns, which is period) and tile (`teja`, from clay). Adding goods moves the economy: a decision for the simulation line.
+1. **Lime, stone and roof tile** are not goods today: reviewed in `CONSTRUCTION_ECONOMY_REVIEW.md` (recommended: piedra, cal, teja, and building work sold as a good so a builders' gremio works through `c1600/systems/gremios.py`). Stone building can use `fired_brick` and `cut_timber` alone (simplest), or add lime (`cal`, from coral and shell burned in kilns, which is period) and tile (`teja`, from clay). Adding goods moves the economy: a decision for the simulation line.
 2. **Fire as a recurring event** (thatch towns burned often): in the first cut only the 1586 start and the sack; recurring fire later.
 3. **Hurricanes** damage timber and thatch: later.
 4. **Ownership of background houses.** About 2,000 houses on the real map belong to no simulated house. The view rebuilds those by the city's `rebuilt_share`, in order of distance from the Plaza Mayor; only the houses' own buildings follow this system.
@@ -108,6 +108,6 @@ Additive only: no existing key changes (the art contract in `WORKSTREAM_ART.md` 
 | R3 | The sack and fire events read `material` | Small |
 | R4 | The player's desk shows it (H1 console first, H5 page later) | Small |
 
-**Where it sits in the foundation plan.** It is a new system with a verb, state, a briefing tab and log keys: exactly what step 2's registry is for. Built before the registry, it edits `engine.py`, `agent_actions.py` and `config.py`, the files other sessions are editing now. **Recommended:** build it as the first new system on the registry, or right after `gremios.py` is moved as the pattern. If it is wanted sooner, R1 alone is small enough to go in first and be moved later.
+**Where it sits in the foundation plan.** It is a new system with a verb, state, a briefing tab and log keys: exactly what step 2's registry is for. Built before the registry, it edits `c1600/sim/engine.py`, `c1600/orders/agent_actions.py` and `c1600/sim/config.py`, the files other sessions are editing now. **Recommended:** build it as the first new system on the registry, or right after `c1600/systems/gremios.py` is moved as the pattern. If it is wanted sooner, R1 alone is small enough to go in first and be moved later.
 
 The view does not wait: until R1 exists it infers a house's stage from its money (`ART_ACT1_ASHES.md` §4, option B), and switches to `condition` when the key appears in the log.
