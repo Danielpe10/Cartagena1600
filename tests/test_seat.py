@@ -96,3 +96,52 @@ def test_seat_host_end_to_end():
         assert c["continued"]["ledgers"] == o["end"]["ledgers"]
     finally:
         shutil.rmtree(DIR, ignore_errors=True)
+
+
+PLAY = r'''
+import hashlib, json, os, sys
+ROOT, DIR, MODE, UPTO = sys.argv[1], sys.argv[2], sys.argv[3], int(sys.argv[4])
+sys.path.insert(0, os.path.join(ROOT, "tools"))
+import seat_play
+args = ["--no-browser", "--dir", DIR, "--turns", "20"] + (["--new"] if MODE == "new" else [])
+app = seat_play.main(args, serve=False)
+c = app.test_client()
+S = seat_play.S
+at_start = len(S["aa"]._overrides)
+# the same play: a price order on the house's first good in turns 1-3 and 6-7, none after
+while S["sim"].turn < UPTO:
+    st = c.get("/api/seat/state").get_json()
+    cards = [k for k in st["cards"] if k["verb"] == "PRICE"]
+    early = S["sim"].turn <= 3 or S["sim"].turn in (6, 7)   # turns 6-7: an order still stands across the stop at 8
+    c.post("/api/seat/decide", json={"orders": [cards[0]["order"]] if (cards and early) else [], "letters": []})
+    c.post("/api/spectate/step")
+h = lambda x: hashlib.sha1(json.dumps(x, sort_keys=True, default=str).encode()).hexdigest()
+print(json.dumps({"turn": S["sim"].turn, "logs": [h(t) for t in S["sim"].log], "orders_at_start": at_start,
+                  "orders": len(S["aa"]._overrides), "ledgers": c.get("/api/seat/state").get_json()["ledgers"]}))
+'''
+
+
+def _play(mode, upto):
+    env = dict(os.environ, PYTHONUTF8="1")
+    r = subprocess.run([sys.executable, "-c", PLAY, ROOT, DIR, mode, str(upto)], cwd=ROOT, env=env,
+                       capture_output=True, text=True, encoding="utf-8", timeout=600)
+    assert r.returncode == 0, r.stderr[-2000:]
+    return json.loads(r.stdout.strip().splitlines()[-1])
+
+
+def test_a_continued_game_is_the_game_played_straight_through():
+    """QA 2026-12-06 (land-human-seat, finding 1): stop at turn 8 with an order standing, continue to 16; it must
+    equal 16 turns played at once: every turn log and the ledgers."""
+    shutil.rmtree(DIR, ignore_errors=True)
+    try:
+        straight = _play("new", 16)
+        shutil.rmtree(DIR, ignore_errors=True)
+        stopped = _play("new", 8)
+        assert stopped["orders"] > 0, "no order stands at the stop, so the continue checks no order table"
+        continued = _play("continue", 16)
+        assert continued["orders_at_start"] == stopped["orders"]      # the order table comes back with the city
+        assert straight["turn"] == continued["turn"] == 16
+        assert continued["logs"] == straight["logs"]
+        assert continued["ledgers"] == straight["ledgers"]
+    finally:
+        shutil.rmtree(DIR, ignore_errors=True)

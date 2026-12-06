@@ -11,7 +11,7 @@ committed to the city: answers are previewed only, and the house holds.
 import argparse, contextlib, io, json, os, sys, time, urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, ROOT); sys.path.insert(0, os.path.join(ROOT, "tools")); sys.path.insert(0, os.path.join(ROOT, "cerebro"))
+sys.path.insert(0, ROOT); sys.path.insert(0, os.path.join(ROOT, "tools"))
 
 
 def call(url, prompt, schema, model, max_tokens):

@@ -375,8 +375,7 @@ def main(argv=None, serve=True):
     add_routes(play_server.app)
     with spectate._step_lock:
         if old is not None and sim.log:
-            from c1600.houses import merchant
-            n = sim.shipment_ids.next              # the brief's projection moves this counter and does not put it back
+            n = sim.shipment_ids.next              # the brief's projection moves this counter; it is put back below
             open_turn(sim.log[-1])                       # a saved game opens where it was left
             sim.shipment_ids.next = n
             print("  Continuing the game saved on {}, at turn {} of {}.".format(S["resumed"], sim.turn, S["end_turn"]))

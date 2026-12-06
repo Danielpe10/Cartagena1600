@@ -8,6 +8,8 @@ Never imported by the game. Each script says how to run it in its header; run th
 | `agent_trial.py`, `agent_eval.py` | A cast trial (writes `scriptoutputs/run_report_*.md`) and the score sheet over seeds |
 | `econ_ledger.py`, `works_solvency.py`, `skill_effect.py`, `politics_count.py` | Measurements of the economy |
 | `finish_run.py` | Finish a run record whose ending was cut off |
+| `seat_desk.py`, `seat_play.py`, `seat_town.py`, `seat_ledgers.py` | The human seat: play one house at a console desk or in the browser, with the living town and its ledgers (`docs/GAME_CONCEPT.md`) |
+| `local_model_check.py` | Check that a local model server answers the brain's typed orders |
 | `build_ontology.py` | Rebuild `studio/ontology.json` (`--check` in CI) |
 | `art/` | The art pipeline (`art.py`; read `studio/README.md`); `tools/art/build_characters.py` and `tools/art/build_tileset.py`, the placeholder sprite and tile builders |
 | `maps/` | Map builders and previews |

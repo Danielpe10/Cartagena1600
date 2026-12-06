@@ -1,6 +1,6 @@
 # Cartagena 1586-1697 — the game: concept, and the human seat
 
-**Status:** concept agreed in outline with Daniel, 2026-12-03; the human seat (§ on the seat) is built: `tools/seat_desk.py`, `tools/seat_play.py`, landed on `main` 2026-12-06 · **Owner:** Daniel · **Last updated:** 2026-12-03
+**Status:** concept agreed in outline with Daniel, 2026-12-03; the human seat (§ on the seat) is built: `tools/seat_desk.py`, `tools/seat_play.py`, landed on `main` 2026-12-06 · **Owner:** Daniel · **Last updated:** 2026-12-06
 **Reads with:** `AGENTS_AND_WORLD.md` (what exists), `FOUNDATION_PLAN.md` (the groundwork), `SOCIETY_FAITH_INQUISITION.md` (S0-S5), `TOKEN_ECONOMY.md` (cost).
 
 **Why this document.** By December 2026 the project had a deep economy, a wide set of verbs for agents, and a stream to watch. It had no game for a person: no goal, no loss, no end, and a human player who could reach about 14 logistics actions while the agents had about 40 verbs. This document says what the game is, and sizes the first piece of it: a seat a human can sit in.
@@ -91,7 +91,7 @@ Read on `main` at `e3de382`. The seat is smaller than it looks, because the seam
 | Finding | Where | What it means |
 |---|---|---|
 | The brain reaches a simulation through five functions that take a house **name** and need no model: what may be ordered now, the options table, the decision schema, preview, commit orders, send letters | `agent_actions.wire` | A person's desk is a second client of the same seam. The gates need no change |
-| A house in `PERSISTENT_HOUSES` keeps its orders past 3 turns, and the rules stop answering guild proposals, offers, marriages and loans for it | `c1600/orders/agent_actions.py` (lines 549, 851, 1810, 1984, 2332, 2593) | That set already means "this seat is held by a mind". A person takes a seat by being put in it |
+| A house in `PERSISTENT_HOUSES` keeps its orders past 3 turns, and the rules stop answering guild proposals, offers, marriages and loans for it | `c1600/orders/agent_actions.py` (every use of `PERSISTENT_HOUSES`; lines move, search the name) | That set already means "this seat is held by a mind". A person takes a seat by being put in it |
 | `is_player` is tested in six places and set nowhere | `c1600/orders/agent_actions.py` | Dead checks. The old `PlayerCasa` path never reached the verbs, and the seat does not need it |
 | The facts a house reads (trend, record, rivals, guild, letters, household, politics) are written by code, with no model | `Cerebro._brief_cast`, `HouseMemory.tabs` | The briefing can be shown to a person as it is |
 | A decision is one pass: brief, ask the model, preview, repair once, commit | `Cerebro._process`, `_ask`, `_typed_orders`, `_take` | **The one real change in the brain**: split the pass into "brief" and "take", so an answer can come later and from a person |
@@ -202,7 +202,7 @@ Tomas (QA) returned RED and Sofia (security) AMBER on the branch as first pushed
 - Honra counts a conviction as well as a landing caught. A gift is an order and is no longer offered among the letters. The town answers only letters and gifts the books show as sent.
 - `runs/saves/` and `_crew_scratch/` are git-ignored.
 
-**Not fixed, for others or for a ruling:** `agent_actions.partners` fails for a house with no buildings, and the options projection moves the shipment counter without putting it back (both in the simulation's own code). The speech guard is skipped for a model's malformed answer (Sofia's baseline). Acknowledged item K11 says no tool writes or loads a save; the desk now does both, and only Daniel changes that list. The desk has still not been traced in a browser by anyone but Daniel (Tomas hands that to Walter), and the ledger deeds have not been recounted from the turn log (to Bruno).
+**Not fixed, for others or for a ruling:** `agent_actions.partners` fails for a house with no buildings, (in the simulation's own code). The options projection's move of the shipment counter is put back since the port to `c1600` (the counter is `sim.shipment_ids`, 2026-12-06). The speech guard is skipped for a model's malformed answer (Sofia's baseline). Acknowledged item K11 says no tool writes or loads a save; the desk now does both, and only Daniel changes that list. The desk has still not been traced in a browser by anyone but Daniel (Tomas hands that to Walter), and the ledger deeds have not been recounted from the turn log (to Bruno).
 
 ## 17. Daniel's answers to Danilo's questions (2026-12-04)
 
@@ -226,6 +226,6 @@ Tomas's re-check (`docs/reviews/2026-12-04_c16-qa_human-seat-recheck.md`) return
 - **A test drives the host**: `tests/test_seat.py` starts it in a process of its own and checks the first review's findings (the state with a letter waiting, no turn before the seal, other sites and hosts refused, the old `/turn` route refused, a body over 64 KB refused, one seal per turn, a letter answered and a gift thanked, Sombra hidden in play and shown at the close, nothing after the end, a continued game equal to the saved one). It fails if the Sombra fix is undone.
 - **Answers 2-4 of section 17 are built**: the order preview is "Tu escribano dice"; Sombra shows during play only the house's own figure; the two houses a local model plays get their head's traits and want on their "Who:" line (`seat_desk.give_wants`).
 
-**For the brain's owner:** the GOAL line in `c1600/brain/cerebro_cartagena.py` (about line 951) tells every model-played house that its own wealth is what counts. Answer 3 says each should weigh a want beside it. The seat adds the want only for the houses it starts, from outside the brain; the city-wide change belongs in the brain.
+**For the brain's owner:** the GOAL line in `c1600/brain/cerebro_cartagena.py` (search `GOAL`) tells every model-played house that its own wealth is what counts. Answer 3 says each should weigh a want beside it. The seat adds the want only for the houses it starts, from outside the brain; the city-wide change belongs in the brain.
 
-**Still open:** K11 (the desk writes and loads a save) waits for Daniel's ruling on `crew/ACKNOWLEDGED.md`; the register lines of section 17 wait for Laura on the `crew` branch; Walter has not traced the desk in a browser; Bruno has not recounted the ledgers beyond Tomas's recount of caught and convicted.
+**Still open:** K11 (the desk writes and loads a save) is settled: ruling C12 allows it (2026-12-05); the register lines of section 17 wait for Laura on the `crew` branch; Walter has not traced the desk in a browser; Bruno has not recounted the ledgers beyond Tomas's recount of caught and convicted.
