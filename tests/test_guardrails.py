@@ -117,3 +117,54 @@ def test_the_contentment_of_the_city_has_one_name():                            
             assert old not in src, (page, old)
     brief = open(os.path.join(ROOT, "cerebro", "cerebro_cartagena.py"), encoding="utf-8").read()
     assert "Mood of the city" not in brief and "Contentment of the city" in brief
+
+
+ROOT_MODULES = {    # the repository root is closed to new modules (docs/STRUCTURE.md, 2026-12-05)
+    "agent_actions.py",
+    "ashes_layer.py",
+    "ashes_view.py",
+    "build_characters.py",
+    "build_tileset.py",
+    "cabildo.py",
+    "chronicle.py",
+    "city_map.py",
+    "config.py",
+    "engine.py",
+    "events.py",
+    "export_html.py",
+    "fleet.py",
+    "glossary.py",
+    "governor.py",
+    "gremios.py",
+    "intel.py",
+    "ledger.py",
+    "maps.py",
+    "market.py",
+    "messages.py",
+    "muralla.py",
+    "obras.py",
+    "people.py",
+    "petitions.py",
+    "plan_lots.py",
+    "play_server.py",
+    "player.py",
+    "player_gates.py",
+    "politics.py",
+    "real_map.py",
+    "relations.py",
+    "residencia.py",
+    "resources.py",
+    "run_record.py",
+    "spectate.py",
+    "town.py",
+    "trade_policy.py",
+    "world.py",
+    "worldstate.py",
+}
+
+
+def test_no_new_module_at_the_repository_root():
+    """A new module goes in the folder its layer will have in phase 1 of docs/STRUCTURE.md.
+    Moving one out of the root is fine: remove it from ROOT_MODULES."""
+    here = {f for f in os.listdir(ROOT) if f.endswith(".py")}
+    assert not here - ROOT_MODULES, "new module at the root: " + ", ".join(sorted(here - ROOT_MODULES))

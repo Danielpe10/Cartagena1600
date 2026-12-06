@@ -3,7 +3,7 @@
 **Status:** review and proposal, 2026-12-03 · **Owner:** Daniel · **Asked by:** Daniel ("review this as we've planned on construction guilds and construction economy")
 **Reads with:** `REBUILDING_SYSTEM.md` (the rebuilding system this feeds), `GAME_CONCEPT.md` §6 (the wall as a public work), `AGENT_SYSTEM_DESIGN.md` (institutions: gremio, Cabildo, licence), `ECON_REVIEW_FINDINGS_2026-12-01.md`, `SOCIETY_FAITH_INQUISITION.md` (S5 guardrails on bondage).
 
-**Searched:** `main`, `crew`, `society-s1`, `foundation-step1-fixes`; the design documents; the three Word documents in the root (`Cartagena1600_DevArticle_Apr2026*.docx`, `cartagena_econ_analysis*.docx`). **No written plan for construction guilds was found** in any of them. If it lives elsewhere (the laptop's studio files, another conversation), this review should be checked against it.
+**Searched:** `main`, `crew`, `society-s1`, `foundation-step1-fixes`; the design documents; the three Word documents then in the root, now in `docs/archive/` (`Cartagena1600_DevArticle_Apr2026*.docx`, `cartagena_econ_analysis*.docx`). **No written plan for construction guilds was found** in any of them. If it lives elsewhere (the laptop's studio files, another conversation), this review should be checked against it.
 
 ---
 
