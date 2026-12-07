@@ -236,11 +236,13 @@ def test_finish_run_writes_only_what_is_missing_and_refuses_a_finished_run(out):
     del meta["reason"], meta["files"], meta["ended"]               # as if the ending had been cut off ...
     json.dump(meta, open(os.path.join(folder, "run.json"), "w", encoding="utf-8"))
     os.remove(os.path.join(folder, "run.txt"))                     # ... before run.txt
-    before = os.path.getmtime(os.path.join(folder, "thoughts.json"))
+    kept = [os.path.join(folder, n) for n in ("summary.md", "world_final.sav")]   # files finish_run could rewrite
+    for p in kept:                                                 # (QA 2026-12-04, N4: thoughts.json it never writes)
+        os.utime(p, (1_000_000_000, 1_000_000_000))
     finish_run.finish(folder)
     meta = json.load(open(os.path.join(folder, "run.json"), encoding="utf-8"))
     assert meta["reason"].startswith("server stopped") and os.path.exists(os.path.join(folder, "run.txt"))
-    assert os.path.getmtime(os.path.join(folder, "thoughts.json")) == before   # kept as it was
+    assert [os.path.getmtime(p) for p in kept] == [1_000_000_000] * 2   # kept as they were
     assert "not recoverable" not in meta["errors"][-1]               # thoughts and slices were there
 
 
@@ -257,3 +259,31 @@ def test_a_served_run_records_its_model_cost(out):
     assert "| Cost per decision, USD |" in text
     meta = json.load(open(os.path.join(folder, "run.json"), encoding="utf-8"))
     assert meta["cost"]["provider"] == "offline" and "cost_per_100_turns_usd" in meta["cost"]
+
+
+def test_an_ending_cut_off_after_a_checkpoint_is_finished_not_refused(out, monkeypatch):
+    """QA 2026-12-04, N2: a "Guardar log" checkpoint wrote "files" into run.json and nothing cleared it, so an ending
+    cut off later looked finished: finish_run refused it, and run.txt and report.html stayed the checkpoint's."""
+    sys.path.insert(0, os.path.join(ROOT, "tools"))
+    import finish_run
+    sim = _sim()
+    rec = run_record.RunRecorder(sim, {"start": "1586"}, thoughts=lambda: [{"id": 1}], root=out)
+    rec.turn(sim.run_turn())
+    rec.checkpoint("Guardar log")
+    rec.turn(sim.run_turn())
+    def killed(self, path):
+        raise SystemExit("window closed")
+    monkeypatch.setattr(type(sim), "export_txt", killed)
+    with pytest.raises(SystemExit):
+        rec.finish("server stopped")
+    monkeypatch.undo()
+    path = lambda n: os.path.join(rec.folder, n)
+    meta = json.load(open(path("run.json"), encoding="utf-8"))
+    assert "files" not in meta and meta["reason"] == "server stopped"      # not finished: the files come last
+    ended = meta["ended"]
+    for n in ("run.txt", "report.html"):                           # the checkpoint's, older than the ending's save
+        os.utime(path(n), (1_000_000_000, 1_000_000_000))
+    finish_run.finish(rec.folder)
+    meta = json.load(open(path("run.json"), encoding="utf-8"))
+    assert meta["files"] and meta["ended"] == ended                # finished, and when it ended is kept
+    assert min(os.path.getmtime(path(n)) for n in ("run.txt", "report.html")) >= os.path.getmtime(path("world_final.sav"))

@@ -119,7 +119,7 @@ The brain's own figures (calls, errors, last_error) are at http://127.0.0.1:5000
   can hold a credential) (`CARTAGENA_GITDIR`, default `..\_review_Cartagena1600\.git`) and
   `run_record._head_from_files` reads them from there. Whether the tree had uncommitted changes is not known there
   (`"uncommitted": null`).
-- If a run's ending was cut off (`run.json` has no `"reason"`, no `summary.md`), finish it from its save:
+- If a run's ending was cut off (`run.json` has no `"files"`: the ending writes that last), finish it from its save:
   `..\_review_Cartagena1600\.venv\Scripts\python.exe tools/finish_run.py logs/runs/<run folder>`.
 - The run folders are named by the local time; the container uses `TZ=America/Bogota` (the laptop's zone). Set
   `TZ` to change it.

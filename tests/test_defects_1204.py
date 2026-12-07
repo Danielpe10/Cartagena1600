@@ -100,8 +100,40 @@ def test_a_hire_brings_a_whole_crew_where_fewer_would_make_nothing(sim):
     m.workers = 0
     m.player_worker_target = None
     m.inventory[m.chain.raw] = 500.0                              # input enough: the means gate has no say
+    house.inventory[m.chain.raw] = 500.0
     ok, msg = agent_actions.apply(sim, house.name, "HIRE 1 mill", sim.turn)
     assert ok and m.player_worker_target == crew, msg
+
+
+def test_a_first_crew_is_not_hired_where_the_input_feeds_no_batch(sim):
+    """QA 2026-12-04, N1: HIRE 1 put a crew of two in a mill with no cotton, past the means gate (which looked only
+    at the hands already there); the next turn the mill stood idle for want of input."""
+    house = _mill_house(sim)
+    m = house.mills[0]
+    m.workers = 0
+    m.player_worker_target = None
+    house.inventory[m.chain.raw] = 0.0
+    for b in list(getattr(house, "farms", None) or []) + list(house.mills):
+        b.production_this_turn = {}                                # nothing made upstream this turn either
+    ok, msg = agent_actions.apply(sim, house.name, "HIRE 1 mill", sim.turn)
+    assert not ok and "primero insumo" in msg and m.player_worker_target is None, msg
+
+
+def test_a_house_with_two_farms_of_one_crop_keeps_its_stock_and_moves_none(sim):
+    """QA 2026-12-04, F2 through the deposit step (N4: the threshold test alone passed with the old per-farm figures):
+    with two farms of one crop and the stock at their joint threshold, nothing goes in or out, turn after turn."""
+    import copy
+    house = next(a for a in sim.agents if getattr(a, "farms", None) and not a.bankrupt)
+    raw = house.farms[0].chain.raw
+    house.farms.append(copy.copy(house.farms[0]))
+    keep = sim._bodega_thresholds(house, config.BODEGA_DEPOSIT_EXCESS_TURNS)[raw]
+    assert keep > 2 * config.BODEGA_KEEP_FLOOR_RAW                 # one farm's figure alone would send half away
+    assert any(not b.bankrupt and b.capacity_free >= keep for b in sim.bodegas)   # room enough: a deposit could happen
+    house.inventory[raw] = keep
+    for _ in range(2):
+        sim._process_bodega_deposits([house])
+        assert house.inventory[raw] == pytest.approx(keep)
+        assert sum(b.get_stored(house.id, raw) for b in sim.bodegas) == pytest.approx(0.0)
 
 
 def test_two_buildings_of_one_good_share_one_threshold():
