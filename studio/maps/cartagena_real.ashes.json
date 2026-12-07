@@ -107,7 +107,6 @@
     {"name": "bridge guard, Getsemani end", "sprite": "garita", "at": [143, 195], "until": 1595, "label": "guardia del puente"},
     {"name": "bridge guard, Getsemani end", "sprite": "cerca", "at": [142, 189], "count": 2, "repeat": [1, 0], "until": 1595},
     {"name": "street barricade", "sprite": "barriles", "at": [86, 222], "until": 1587, "about": "Earth banks and barrels at the street ends round the Plaza Mayor, overrun (CONFIRMED, Bigges)"},
-    {"name": "street barricade", "sprite": "escombros", "at": [69, 233], "ground": [2, 1], "until": 1587, "label": "barricada"},
     {"name": "street barricade", "sprite": "escombros", "at": [58, 224], "ground": [1, 2], "until": 1587, "label": "barricada"},
     {"name": "well by the wharf", "sprite": "pozo", "at": [121, 233], "label": "pozo", "about": "Water came by carriers and from wells (CONFIRMED)"},
     {"name": "Plaza de los Xagueyes", "sprite": "pozo", "at": [59, 118], "count": 3, "repeat": [3, 1], "label": "jagüeyes", "about": "The town's wells gave the Plaza de los Xagueyes (today Santo Toribio) its name (Borrego Pla et al. 2010, LORE_1586.md §15). Place approximate: north-east of San Agustin, at the edge of the 1586 town"}

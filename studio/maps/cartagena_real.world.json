@@ -953,6 +953,126 @@
       1
      ],
      "margin": 0
+    },
+    {
+     "sprite": "puesto_portal",
+     "at": [
+      69,
+      228
+     ],
+     "ground": [
+      2,
+      2
+     ],
+     "margin": 0
+    },
+    {
+     "sprite": "puesto_fruta",
+     "at": [
+      72,
+      228
+     ],
+     "ground": [
+      1,
+      1
+     ],
+     "margin": 0
+    },
+    {
+     "sprite": "puesto_portal",
+     "at": [
+      64,
+      231
+     ],
+     "ground": [
+      2,
+      2
+     ],
+     "margin": 0
+    },
+    {
+     "sprite": "puesto_pan",
+     "at": [
+      67,
+      231
+     ],
+     "ground": [
+      1,
+      1
+     ],
+     "margin": 0
+    },
+    {
+     "sprite": "puesto_tela",
+     "at": [
+      69,
+      231
+     ],
+     "ground": [
+      1,
+      1
+     ],
+     "margin": 0
+    },
+    {
+     "sprite": "puesto_portal",
+     "at": [
+      71,
+      231
+     ],
+     "ground": [
+      2,
+      2
+     ],
+     "margin": 0
+    },
+    {
+     "sprite": "puesto_fruta",
+     "at": [
+      74,
+      231
+     ],
+     "ground": [
+      1,
+      1
+     ],
+     "margin": 0
+    },
+    {
+     "sprite": "puesto_pan",
+     "at": [
+      76,
+      231
+     ],
+     "ground": [
+      1,
+      1
+     ],
+     "margin": 0
+    },
+    {
+     "sprite": "fardos",
+     "at": [
+      68,
+      230
+     ],
+     "ground": [
+      1,
+      1
+     ],
+     "margin": 0
+    },
+    {
+     "sprite": "barriles",
+     "at": [
+      73,
+      230
+     ],
+     "ground": [
+      1,
+      1
+     ],
+     "margin": 0
     }
    ]
   }
