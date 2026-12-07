@@ -858,3 +858,8 @@ sides still reading as a road, no visible quay edge, one prop five times.
 - Checked in headless Chrome on the real map: no page errors, 416 trees and 40 clouds at 82 fps, rest observed
   (pass 139 s, back after the rest). **Nobody has listened to the bed or the bell yet; not run for hours; no QA
   review yet.**
+- 2026-12-07, after Daniel watched the preview: clouds cut to a third and half as dark; trees swing more; the bell
+  dropped; songs now play one at a time, each twice through, with ~75 s of wind and sea between them; during a song
+  nothing else sounds. Short sounds in the gaps, one at a time: gulls, rooster, donkey from Wikimedia Commons
+  (public domain / CC0), five street cries made with SJinn and checked by transcription (`static/sfx/SOURCES.md`).
+  Not yet heard by anyone.

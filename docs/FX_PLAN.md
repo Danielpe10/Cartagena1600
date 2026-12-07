@@ -34,26 +34,32 @@ stage is built, shown to the QA reviewer (`studio/crew/qc.md`), then to Daniel, 
 Until stage 1 that loop played without a break, so each clip came round about 25 times an hour. The three other
 SJinn clips (livelier, calmer, festive) were rejected and never installed.
 
-Since stage 1 the music plays one full pass, rests (default 180 s, `?rest=N`, `rest=0` = never), then plays again.
-During a rest you hear only the sea, the wind and the bells. Exposure is roughly halved. Stage 3 adds cues
-(the music comes back for the fleet, a festival or the end of a rest), so it arrives when something happens.
+Since stage 1 (revised 2026-12-07 after Daniel listened) each song plays on its own, twice through, then the
+wind and the sea carry a gap of about 75 s (`?rest=N`, varies ±20%; `rest=0` = one song after another), then the
+next song. The music is on about a third of the time. Daniel, 2026-12-07: "use wind and wave sounds to separate
+tracks", "don't clutter".
 
 ## Stages
 
 ### Stage 1: wind, clouds, water, the bell (built on `fx-1`)
 Code only, no new art.
 - **One wind** for the whole town (`windAt(t)`: slow waves plus gusts, 0..1, blowing towards screen right).
-- **Trees lean with it**: `palma` most, `arbusto` less, `ceiba` least (`SWAY` table). The foot stays put and the
+- **Trees swing and lean with it** (the swing made larger on 2026-12-07 so it shows from the whole-city view): `palma` most, `arbusto` less, `ceiba` least (`SWAY` table). The foot stays put and the
   crown leans (a shear about the foot), and each tree keeps its own time.
 - **Ships roll** a little more in a stronger wind.
-- **Cloud shadows** drift over land, roofs and sea with the wind. Each cloud is a soft patch drawn once and then
-  only moved; they fade at night. Mostly sun.
+- **Cloud shadows** drift over land, roofs and sea with the wind: few and light (cut to a third and half the
+  darkness after Daniel: "clouds are too much"). They fade at night.
 - **Wave glints** run faster in a stronger wind.
-- **Sound** (`static/ambience.js`, all made in code): the sea (low surf on a swell), the wind (louder and brighter
-  with the same wind value), and the cathedral bell: one stroke far off at each turn, three when news arrives.
-  The Angelus (three times three strokes) rings at dusk only when a turn lasts 45 s or more, the same threshold
-  the music uses for night.
-- **Music rests** between passes (above).
+- **Sound** (`static/ambience.js`), one thing at a time:
+  - **during a song**: the song alone; wind and sea drop almost to silence, no other sound;
+  - **between songs**: the wind (louder and brighter with the same wind value as the trees), a low swell and waves
+    breaking every 5-10 s, all made in code;
+  - **in the gaps only, now and then, one at a time** (8 s of quiet round each): laughing gulls and other gulls,
+    five street cries ("¡Agua fresca!", "¡Pescado fresco!", "¡Casabe!", "¡Dulces de coco!", "¡Leña!"), a rooster at
+    dawn, a donkey. Files in `static/sfx/`, sources and licences in `static/sfx/SOURCES.md` (public domain and CC0
+    from Wikimedia Commons; the cries made with SJinn and checked by transcription).
+  - The church bell was tried and dropped (Daniel: it did not sound right).
+- **Music spaced out** by the wind and the sea (above).
 - Keys: `m` mutes all sound together.
 
 Checked (2026-12-07, headless Chrome, real-plan map): no page errors. 416 trees swaying and 40 clouds at 82 fps

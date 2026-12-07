@@ -111,8 +111,8 @@
      panel=0    hide the side panel     crowd=40 ambient townsfolk
      cam=0      the camera never moves by itself
      fx=0       no wind, no cloud shadows (docs/FX_PLAN.md)
-     amb=0      no sea, wind or bells; amb=0..1 sets their level
-     rest=180   seconds the recorded music rests after each full pass (rest=0: it never rests)
+     amb=0      no wind, sea, gulls or street cries; amb=0..1 sets their level
+     rest=75    about how long the sea plays alone between two songs (rest=0: one song after another)
    Mouse: drag to move, wheel to zoom.
    Keys: space pause · right arrow step now · + / - speed
          c camera follows speakers on/off · f whole city · 0 back to the plaza
@@ -128,12 +128,12 @@ let director = Q.get('cam') !== '0';
 const CROWD = parseInt(Q.get('crowd') || '90', 10);
 if (Q.get('panel') === '0') document.body.classList.add('nopanel');
 const MUSIC = Q.get('music') !== '0' && !!window.Music;      // ?music=0 for silence, ?vol=0..1, key m to mute
-const AMB = Q.get('amb') !== '0' && !!window.Ambience;        // the sea, the wind, the bells (static/ambience.js); key m mutes them too
+const AMB = Q.get('amb') !== '0' && !!window.Ambience;        // the sea, gulls, street cries (static/ambience.js); key m mutes them too
 const FX = Q.get('fx') !== '0';                               // the wind in the trees, the cloud shadows
 let WIND = 0.5;
 // how far a sprite's top leans in a full wind, as a share of its height; palms bend most, the ceiba is a stiff giant
-const SWAY = { palma: 0.07, arbusto: 0.035, ceiba: 0.022 };
-let freshNews = false;                                        // news arrived with this turn: the bell rings three times
+const SWAY = { palma: 0.13, arbusto: 0.06, ceiba: 0.035 };
+let freshNews = false;                                        // news arrived with this turn
 let lastNews = '';
 
 const HW = 32, HH = 16;           // half a tile: the isometric step per grid unit
@@ -1161,8 +1161,9 @@ function drawPlaced(b, t) {
     return;
   }
   if (b.sway && FX) {                                         // a tree: its foot stays put, its crown leans (a shear about the foot)
-    const own = Math.sin(t / (1100 + b.bob * 90) + b.bob) * (0.25 + 0.35 * WIND);   // each tree in its own time
-    const k = -b.sway * (0.25 + 0.75 * WIND) * (0.55 + 0.45 * own), foot = b.y + b.h;
+    // a steady lean with the wind, and a swing about it that a viewer can see from the whole-city view; each tree in its own time
+    const swing = Math.sin(t / (650 + b.bob * 60) + b.bob) + 0.35 * Math.sin(t / 290 + b.bob * 3);
+    const k = -b.sway * (0.3 * WIND + (0.35 + 0.45 * WIND) * swing * 0.75), foot = b.y + b.h;
     ctx.save(); ctx.transform(1, 0, k, 1, -k * foot, 0);
     if (b.flip) { ctx.translate(b.x + b.w, b.y); ctx.scale(-1, 1); ctx.drawImage(b.img, 0, 0, b.w, b.h); }
     else ctx.drawImage(b.img, b.x, b.y, b.w, b.h);
@@ -1392,12 +1393,11 @@ async function step() {
   try {
     const s = await getJSON('/api/spectate/step?since=' + lastThoughtId, { method: 'POST' });
     if (s.ended) { ended = s.error || 'partida terminada'; paused = true; }   // --turns reached: stop asking for turns
-    else if (!s.error) { applyState(s, false); if (AMB) Ambience.turn({ news: freshNews }); }   // the cathedral bell marks each turn
+    else if (!s.error) applyState(s, false);
     freshNews = false;
     setStatus(true);
   } catch (e) { setStatus(false); }
   stepping = false;
-  angelusRung = false;
   turnStart = performance.now();
 }
 async function pollThoughts() {
@@ -1448,7 +1448,7 @@ function renderHud(s) {
                (p.pct > 0 ? '▲' : p.pct < 0 ? '▼' : '') + Math.abs(p.pct) + '%</i></span>');
   }
   const news = (s.events || []).join('|');
-  if (news && news !== lastNews) { freshNews = true; if (MUSIC) Music.fill(); }   // a drum fill, and three strokes of the bell, when there is news
+  if (news && news !== lastNews) { freshNews = true; if (MUSIC) Music.fill(); }   // a drum fill when there is news (only while a song plays)
   lastNews = news;
   for (const e of s.events || []) parts.push('<span class="ev">✦ ' + esc(e) + '</span>');
   const tk = $('ticker');
@@ -1554,7 +1554,7 @@ const clouds = [];
 function buildClouds() {
   clouds.length = 0;
   if (!FX || !WORLD_W) return;
-  const n = Math.max(5, Math.min(40, Math.round(WORLD_W * WORLD_H / 4.5e6)));
+  const n = Math.max(2, Math.min(12, Math.round(WORLD_W * WORLD_H / 1.5e7)));   // few: most of the town in sun (Daniel 2026-12-07: "clouds are too much")
   for (let i = 0; i < n; i++) {
     const R = 260 + rnd(i, 7, 1) * 420, cv = document.createElement('canvas');
     cv.width = Math.ceil(R * 4); cv.height = Math.ceil(R * 2);
@@ -1572,7 +1572,7 @@ function buildClouds() {
 function drawClouds(dt, p, vx0, vx1, vy0, vy1) {
   const night = p > 0.84 ? Math.max(0, 1 - (p - 0.84) / 0.06) : 1;   // no sun, no shadow: they fade out as night falls
   const dawn = p < 0.05 ? p / 0.05 : 1;
-  const a = 0.5 * night * dawn;
+  const a = 0.22 * night * dawn;
   for (const c of clouds) {
     c.x += dt * c.v * (12 + 40 * WIND); c.y += dt * c.v * 3;           // with the wind, and a little down the screen
     if (c.x > WORLD_W) c.x = -c.w;
@@ -1597,7 +1597,7 @@ function dayTint(p) {
   return 'rgba(14,18,60,' + (0.12 + 0.30 * (p - 0.84) / 0.16).toFixed(3) + ')';
 }
 
-let lastT = performance.now(), angelusRung = false;
+let lastT = performance.now();
 function frame(t) {
   const dt = Math.min(0.1, (t - lastT) / 1000); lastT = t;
   WIND = windAt(t);
@@ -1671,10 +1671,7 @@ function frame(t) {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   // night changes the music only when a turn is long enough to hear it; at a few seconds a turn it would wobble
   if (MUSIC) Music.setMood({ night: SPEED >= 45 && p > 0.84, busy: Math.min(1, ((state && state.trades) || []).length / 6) });
-  if (AMB) {
-    Ambience.setMood({ wind: WIND, night: SPEED >= 45 && p > 0.84 });
-    if (SPEED >= 45 && !paused && p > 0.74 && !angelusRung) { angelusRung = true; Ambience.angelus(); }   // the evening bell, when a day is long enough to hear it
-  }
+  if (AMB) Ambience.setMood({ wind: WIND, night: p > 0.86, dawn: p < 0.12, music: MUSIC && Music.state() === 'on' && !Music.resting() });
   const tint = dayTint(p);
   if (tint) { ctx.fillStyle = tint; ctx.fillRect(0, 0, stage.width, stage.height); }
 
