@@ -599,9 +599,10 @@
     {
      "sprite": "rollo|cruz",
      "at": [
-      76,
-      220
+      106,
+      185
      ],
+     "note": "The pillar of justice stood on the Plaza de la Yerba or del Puente (today Plaza de los Coches), not the Plaza Mayor (Borrego Pla et al. 2010, LORE_1586.md §15)",
      "ground": [
       1,
       1
