@@ -65,7 +65,7 @@ def test_a_change_outside_the_gates_gives_a_fresh_table(world):
     v = aa.STATE_VERSION
     rival = next(b for x in e.agents if x.name != A and not x.bankrupt for b in x.buildings
                  if b.building_type == "workshop" and getattr(b.chain, "finished", None) == "clothing")
-    rival.player_price_targets["clothing"] = 1.0                 # what POST /directives does
+    rival.player_price_targets["clothing"] = 1.0                 # what a player route or a host override does
     assert aa.STATE_VERSION == v                                  # no order passed ...
     after = aa.options(e, A)
     aa._PROJ.update(key=None, blob=None, base=None)
@@ -175,3 +175,22 @@ def test_a_cast_house_rests_until_something_touches_it(monkeypatch):
         assert st["cast_turns_rested"] >= 3 and st["woken_by_event"] + st["woken_by_checkin"] + 1 == len(calls)
     finally:
         aa.PERSISTENT_HOUSES = set()
+
+
+def test_cancelling_a_player_contract_gives_a_fresh_table(tmp_path):
+    """DELETE /api/player/contract passes no gate: the player's books are in the fingerprint (QA, PR #35, 1)."""
+    from c1600.orders import agent_actions as aa
+    aa.DECISIONS_FILE = str(tmp_path / "decisions.jsonl")
+    aa._PROJ.update(key=None, blob=None, base=None)
+    e = SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")
+    p = e.add_player("Don Diego", "hacendado")
+    seller = aa._find_agent(e, A)
+    c = p.add_contract("clothing", seller.id, seller.name, 20, 10.0)
+    for _ in range(3):
+        e.run_turn()
+    before = aa.options(e, A)
+    v = aa.STATE_VERSION
+    assert p.cancel_contract(c["id"]) and aa.STATE_VERSION == v
+    after = aa.options(e, A)
+    aa._PROJ.update(key=None, blob=None, base=None)
+    assert after == aa.options(e, A) and after != before

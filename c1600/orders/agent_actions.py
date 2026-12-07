@@ -2080,11 +2080,19 @@ _POOL: Dict[str, Any] = {"pool": None, "n": 0}
 
 
 def _fingerprint(sim: Any) -> int:
-    """What can change the city inside a turn without passing the gates (a player route, POST /directives,
-    a host setting an override): every house's gold and stock, every building's hands and standing
-    orders, the treasury.  Cheap next to the pickle it guards; STATE_VERSION alone missed these (QA, PR #32, 1)."""
+    """What can change the city inside a turn without passing the gates (the player's routes that skip them,
+    such as cancelling a contract or setting a building's hands or prices, and a host setting an override):
+    every house's gold and stock, the player's too, with the player's contracts; every building's hands and
+    standing orders; the treasury.  Cheap next to the pickle it guards (about 1% of options());
+    STATE_VERSION alone missed these (QA, PR #32, 1; PR #35, 1).
+    Not seen: the tax rate and ask prices, which change only through gated verbs or inside run_turn."""
     rows = []
-    for a in getattr(sim, "agents", None) or []:
+    player = getattr(sim, "player", None)
+    houses = list(getattr(sim, "agents", None) or [])
+    if player is not None and player not in houses:
+        houses.append(player)
+        rows.append(repr(sorted((sorted(c.items()) for c in getattr(player, "contracts", None) or []), key=repr)))
+    for a in houses:
         inv = getattr(a, "inventory", None) or {}
         rows.append((getattr(a, "name", ""), round(float(getattr(a, "gold", 0.0)), 6),
                      tuple(sorted((k, round(float(v), 6)) for k, v in inv.items() if v))))
