@@ -685,7 +685,8 @@
       3
      ],
      "margin": 0,
-     "note": "A big ceiba in the middle of the square, drawn half as big again (Daniel 2026-12-07). A picture choice: no source puts a tree on the colonial Plaza Mayor, which was kept open for the market and processions"
+     "note": "A big ceiba in the middle of the square, drawn half as big again (Daniel 2026-12-07). A picture choice: no source puts a tree on the colonial Plaza Mayor, which was kept open for the market and processions",
+     "centre": true
     },
     {
      "sprite": "portales_b|casa_balcon",
@@ -793,18 +794,6 @@
      "ground": [
       2,
       2
-     ],
-     "margin": 0
-    },
-    {
-     "sprite": "puesto_tela",
-     "at": [
-      75,
-      223
-     ],
-     "ground": [
-      1,
-      1
      ],
      "margin": 0
     },
