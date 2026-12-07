@@ -934,6 +934,10 @@ sides still reading as a road, no visible quay edge, one prop five times.
 - 2026-12-07, last (branch `plaza-stalls`): eight more stalls and two piles of goods in the square's south-west (rows at
   r 228 and r 231), and the 1586 barricade at plan [69, 233] removed: its rubble lay inside the square beside the stalls.
   Two barricades remain (33 field-work pieces become 32). Daniel: "missing some stalls also remove rubble there".
+- 2026-12-07, corrected (branch `plaza-west-open`): that reading was wrong. Daniel meant the stalls between the
+  cathedral and the tree to go, not more of them. Every stall and pile west of the ceiba (plan c < 74) is out: the eight
+  added above and the two older ones with their sacks. The square's west half is open; stalls stand east and south of
+  the tree only. Checked on a screenshot of the real view.
 
 ### 2026-12-07 — FX stage 1: wind, clouds, sea and town sounds; songs spaced out (branch `fx-1`; approved by Daniel)
 - Plan for the whole effort: `docs/FX_PLAN.md` (five stages, gates). Daniel, 2026-12-06: the city should feel
