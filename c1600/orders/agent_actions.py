@@ -724,7 +724,7 @@ def _execute(sim: Any, agent: Any, name: str, act: dict, turn: int,
         # ...and a first crew only where the input on hand feeds one batch (QA 2026-12-04, N1: the round-up above put
         # a crew of two in a mill with no cotton, since the gate below looks only at the hands already there)
         if row and row["on_hand"] is not None and int(b.workers) < crew <= target:
-            from resources import RECIPES
+            from c1600.sim.resources import RECIPES
             inp = _input_good(b)
             per = float(((RECIPES.get(_output_good(b)) or {}).get("inputs") or {}).get(inp, 0.0) or 0.0)
             if row["on_hand"] < per:
