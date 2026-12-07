@@ -15,6 +15,9 @@ param(
     [string]$Start = "1586",
     [int]$Seed = 1700,
     [int]$Port = 5000,
+    # Seconds a turn stays on screen. With a cast of eight a round of answers takes about 20 s: at the page's
+    # own 12 s the brain missed 13 of 40 turns (run of 2026-12-07, 16:08).
+    [double]$Speed = 25,
     # Seven houses and the Governor (Daniel, 2026-12-07, ruling A20): three rival clothiers and the
     # weaver who supplies them, a sugar estate, the sawmill of the rebuilding, the town's baker.
     [string]$Cast = "Casa Aguirre,Compañía de Algodón,Obraje de Getsemaní,Taller Moreau,Cañaveral de Ríos,Aserradero del Río,Panadería La Hogaza,El Gobernador",
@@ -43,5 +46,5 @@ $env:PYTHONUTF8 = "1"
 
 $n = ($Cast -split ",").Count
 Write-Host "Live run: provider $Provider, cast of $n, $Turns turns, start $Start, seed $Seed, at most $Budget USD." -ForegroundColor Cyan
-Write-Host "Watch at http://127.0.0.1:$Port/spectate  -  stop with Ctrl+C once and wait for 'Partida guardada'." -ForegroundColor Cyan
-python play_server.py --spectate --start $Start --turns $Turns --seed $Seed --port $Port
+Write-Host "Watch at http://127.0.0.1:$Port/spectate?speed=$Speed  -  stop with Ctrl+C once and wait for 'Partida guardada'." -ForegroundColor Cyan
+python play_server.py --spectate --start $Start --turns $Turns --seed $Seed --port $Port --speed $Speed
