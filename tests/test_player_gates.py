@@ -201,3 +201,102 @@ def test_buying_a_building_needs_the_works_cost_and_the_budget_in_cash(client):
         assert r.status_code == 422 and r.get_json()["gate"] == "means"
     assert sim.player.gold == work + 10
     assert agent_actions.last_decision["gate"] == "means"
+
+
+# -- the six routes that had no gate (Walter's trace, 2026-12-07; Daniel: "put through gates") --------------
+
+def _decisions():
+    import json
+    with open(agent_actions.DECISIONS_FILE, encoding="utf-8") as f:
+        return [json.loads(x) for x in f if x.strip()]
+
+
+def test_a_ship_needs_the_deeds_price_and_the_purchase_is_recorded(client):
+    from c1600.sim import config
+    c, sim = client
+    p = sim.player
+    p.gold = config.SHIP_DEED_PRICE - 1
+    r = c.post("/api/player/ship", json={"name": "Pobre"})
+    assert r.status_code == 422 and r.get_json()["gate"] == "means" and len(p.ships) == 1
+    p.gold = config.SHIP_DEED_PRICE
+    v = agent_actions.STATE_VERSION
+    r = c.post("/api/player/ship", json={"name": "Santa Ana"})
+    assert r.status_code == 200 and len(p.ships) == 2 and p.gold == 0
+    assert agent_actions.STATE_VERSION == v + 1                   # the options tables are worked out afresh
+    last = _decisions()[-2:]
+    assert [d["passed"] for d in last] == [False, True] and "SHIP" in last[1]["text"]
+    assert c.post("/api/player/ship", json={"name": [1]}).get_json()["gate"] == "shape"
+
+
+def test_a_voyage_names_a_real_port_a_ship_in_port_and_cargo_on_hand(client):
+    c, sim = client
+    p = sim.player
+    sid = p.ships[0]["id"]
+    p.inventory["grain"] = 500.0
+    body = {"ship_id": sid, "good": "grain", "qty": 10, "destination": "atlantis"}
+    r = c.post("/api/player/dispatch", json=body)
+    assert r.status_code == 422 and r.get_json()["gate"] == "standing" and "puerto" in r.get_json()["error"]
+    assert p.ships[0]["status"] == "docked" and p.inventory["grain"] == 500.0     # no silent default port
+    r = c.post("/api/player/dispatch", json=dict(body, ship_id=sid + 99, destination="havana"))
+    assert r.status_code == 422 and r.get_json()["gate"] == "standing"
+    p.inventory["grain"] = 3.0
+    r = c.post("/api/player/dispatch", json=dict(body, destination="havana"))
+    assert r.status_code == 422 and r.get_json()["gate"] == "means" and p.inventory["grain"] == 3.0
+    p.inventory["grain"] = 500.0
+    r = c.post("/api/player/dispatch", json=dict(body, qty=400, destination="havana"))   # above the hold: cut, and said
+    hold = p.ships[0]["capacity"]
+    assert r.status_code == 200 and "recortado" in r.get_json()["message"]
+    assert p.ships[0]["cargo_qty"] == hold and p.inventory["grain"] == 500.0 - hold and p.ships[0]["destination"] == "havana"
+    r = c.post("/api/player/dispatch", json=dict(body, destination="havana"))            # at sea now
+    assert r.status_code == 422 and r.get_json()["gate"] == "standing"
+    assert [d["passed"] for d in _decisions()[-5:]] == [False, False, False, True, False]
+
+
+def test_a_route_runs_between_the_storehouse_and_the_players_own_buildings(client):
+    c, sim = client
+    p = sim.player
+    label = p.buildings[0].label
+    r = c.post("/api/player/route", json={"good": "grain", "source": "almacen", "dest": "la luna", "qty_per_turn": 2})
+    assert r.status_code == 422 and r.get_json()["gate"] == "standing" and not p.routes
+    r = c.post("/api/player/route", json={"good": "grain", "source": "almacen", "dest": "almacen", "qty_per_turn": 2})
+    assert r.status_code == 400 and not p.routes
+    r = c.post("/api/player/route", json={"good": "grain", "source": label, "dest": "almacen", "qty_per_turn": 2})
+    assert r.status_code == 200 and len(p.routes) == 1 and p.routes[0]["source"] == label
+    sim.run_turn()
+
+
+def test_every_cancel_is_checked_for_standing_and_recorded(client):
+    c, sim = client
+    p = sim.player
+    label = p.buildings[0].label
+    # nothing to cancel yet: each is refused at standing, and recorded
+    for verb, url, body in [("delete", "/api/player/contract/999", None), ("delete", "/api/player/route/999", None),
+                            ("delete", "/api/player/buy_order", {"good": "grain"}),
+                            ("delete", "/api/player/sell_floor", {"good": "grain"}),
+                            ("post", "/api/player/building/99/workers/reset", None)]:
+        r = getattr(c, verb)(url, json=body)
+        assert r.status_code == 404 and r.get_json()["gate"] == "standing", (url, r.status_code, r.get_json())
+    assert [d["passed"] for d in _decisions()[-5:]] == [False] * 5
+    assert c.delete("/api/player/buy_order", json={}).status_code == 400
+    # make one of each, then take each back
+    cid = c.post("/api/player/contract", json={"good": "grain", "agent_id": sim.agents[0].id, "qty_per_turn": 2,
+                                               "max_price": 3}).get_json()["contract"]["id"]
+    rid = c.post("/api/player/route", json={"good": "grain", "source": label, "dest": "almacen",
+                                            "qty_per_turn": 2}).get_json()["route"]["id"]
+    assert c.post("/api/player/buy_order", json={"good": "grain", "quantity": 5, "max_price": 3}).status_code == 200
+    assert c.post("/api/player/sell_floor", json={"good": "grain", "quantity": 5, "min_price": 3}).status_code == 200
+    assert c.patch("/api/player/building/0/workers", json={"workers": 3}).status_code == 200
+    v = agent_actions.STATE_VERSION
+    for verb, url, body in [("delete", "/api/player/contract/{}".format(cid), None),
+                            ("delete", "/api/player/route/{}".format(rid), None),
+                            ("delete", "/api/player/buy_order", {"good": "grain"}),
+                            ("delete", "/api/player/sell_floor", {"good": "grain"}),
+                            ("post", "/api/player/building/0/workers/reset", None)]:
+        r = getattr(c, verb)(url, json=body)
+        assert r.status_code == 200, (url, r.status_code, r.get_json())
+    assert agent_actions.STATE_VERSION == v + 5
+    assert not p.contracts and not p.routes and not p._standing_buys and not p._standing_sells
+    assert all(b.player_worker_target is None for b in p.buildings[0].agent.buildings)
+    last = _decisions()[-5:]
+    assert all(d["passed"] and d["text"].startswith("CANCEL") for d in last)
+    sim.run_turn()

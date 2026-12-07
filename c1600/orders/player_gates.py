@@ -8,7 +8,12 @@ standing order), and each one passes the same checks an agent's order passes, in
     standing  the house may give it (it sells that good; the building exists; it is not the Governor's)
     legality  the good belongs to the scenario's era (engine.goods_allowed)
     bounds    a price inside the good's floor and ceiling (agent_actions._price_bounds)
-    means     cash for at least one unit of a purchase
+    means     cash for at least one unit of a purchase; the price of a ship; the cargo on hand
+
+A ship, a voyage, a route and every cancel pass here too (Daniel, 2026-12-07, after the trace in
+docs/reviews/2026-12-07_c16-tracer_player-routes-vs-gates.md). A voyage's cargo above the hold is cut to
+the hold; an unknown port is refused, never replaced by a default. A cancel is checked for standing (the
+order is one the player has) and recorded.
 
 A head-count is bounded by the most hands any building may hold (config.MAX_ABSOLUTE_WORKERS), not
 by today's room: a mill or workshop grows its room by selling out, up to that bound, and a target
@@ -161,17 +166,95 @@ def place(v: Any) -> bool:
     return isinstance(v, (str, int)) and not isinstance(v, bool)
 
 
-def good_order(sim: Any, player: Any, verb: str, good: str, qty: Any) -> Verdict:
-    """Dispatch and route: the good and the quantity. The order's own checks (a free ship,
-    cargo on hand, two different places) stay in player.py and are not recorded here."""
-    text = "{} {} {}".format(verb, good, qty)
-    q = _qty(qty)
-    if not good or q is None:
-        return _record(sim, player, text, False, "shape", "faltan campos: good, y una cantidad mayor que 0")
+ALMACEN = "almacen"                     # the player's own storehouse, as the routes name it
+
+
+def ship(sim: Any, player: Any, name: Any) -> Verdict:
+    """Buying a ship: a name that is text (or none), and the deed's price in cash."""
+    text = "SHIP {}".format(name)
+    if name is not None and not isinstance(name, str):
+        return _record(sim, player, text, False, "shape", "el nombre del barco debe ser texto")
+    deed = float(config.SHIP_DEED_PRICE)
+    gold = float(getattr(player, "gold", 0.0) or 0.0)
+    if gold < deed:
+        return _record(sim, player, text, False, "means", "el barco cuesta {:.0f} PoE; la caja tiene {:.0f}".format(deed, gold))
+    return _record(sim, player, text, True, "ok", "compra un barco por {:.0f} PoE".format(deed), (name or "").strip())
+
+
+def dispatch(sim: Any, player: Any, ship_id: Any, good: str, qty: Any, destination: Any) -> Verdict:
+    """Sending a ship: a ship of the player's that lies in port, a port the ships sail to, a good of the era,
+    cargo cut to the hold, and that cargo on hand."""
+    text = "DISPATCH ship {} {} {} to {}".format(ship_id, good, qty, destination)
+    q, sid = _qty(qty), _number(ship_id)
+    if not good or q is None or sid is None or sid != int(sid) or not isinstance(destination, str):
+        return _record(sim, player, text, False, "shape", "faltan campos: ship_id, good, una cantidad mayor que 0 y un puerto")
+    vessel = next((s for s in getattr(player, "ships", None) or [] if s.get("id") == int(sid)), None)
+    if vessel is None:
+        return _record(sim, player, text, False, "standing", "barco {} no encontrado".format(int(sid)))
+    if vessel.get("status") != "docked":
+        return _record(sim, player, text, False, "standing", "el barco «{}» no está en puerto".format(vessel.get("name", "")))
+    if destination not in config.EXPORT_PORTS:
+        return _record(sim, player, text, False, "standing", "puerto desconocido: {} (los barcos van a {})".format(
+            destination, ", ".join(sorted(config.EXPORT_PORTS))))
     ok, gate, msg = _good_ok(sim, good)
     if not ok:
         return _record(sim, player, text, False, gate, msg)
-    return _record(sim, player, text, True, "ok", "{} {:g} de {}".format(verb.lower(), q, good), q)
+    hold = float(vessel.get("capacity", 0.0) or 0.0)
+    cut = min(q, hold)
+    note = "" if cut == q else " (recortado de {:g} a la bodega del barco, {:g})".format(q, hold)
+    have = float((getattr(player, "inventory", None) or {}).get(good, 0.0) or 0.0)
+    if cut <= 0 or have < cut:
+        return _record(sim, player, text, False, "means", "en el almacén hay {:.1f} de {}; el barco pide {:.1f}".format(have, good, cut))
+    return _record(sim, player, text, True, "ok",
+                   "zarpa «{}» a {} con {:g} de {}{}".format(vessel.get("name", ""), destination, cut, good, note),
+                   (int(sid), cut, destination))
+
+
+def route(sim: Any, player: Any, good: str, qty: Any, source: Any, dest: Any) -> Verdict:
+    """A standing transfer: two different places, each the storehouse or one of the player's buildings
+    (by its label, as the engine reads a route), a good of the era and a quantity."""
+    text = "ROUTE {} {} {} -> {}".format(good, qty, source, dest)
+    q = _qty(qty)
+    if not (place(source) and place(dest)):
+        return _record(sim, player, text, False, "shape", "origen y destino deben ser un nombre o un número")
+    if not good or q is None:
+        return _record(sim, player, text, False, "shape", "faltan campos: good, y una cantidad mayor que 0")
+    if source == dest:
+        return _record(sim, player, text, False, "shape", "origen y destino deben ser distintos")
+    labels = {getattr(b, "label", None) for b in getattr(player, "buildings", None) or []}
+    for ref in (source, dest):
+        if ref != ALMACEN and ref not in labels:
+            return _record(sim, player, text, False, "standing", "{} no es el almacén ni un edificio suyo".format(ref))
+    ok, gate, msg = _good_ok(sim, good)
+    if not ok:
+        return _record(sim, player, text, False, gate, msg)
+    return _record(sim, player, text, True, "ok", "ruta: {:g} de {} por vuelta, {} -> {}".format(q, good, source, dest), q)
+
+
+def cancel(sim: Any, player: Any, what: str, ref: Any) -> Verdict:
+    """Taking back a standing order: it must be one the player has. `what` is contract, route, buy_order,
+    sell_floor or workers; `ref` is its id, its good or the building's number. Recorded like any order."""
+    text = "CANCEL {} {}".format(what, ref)
+    if what in ("contract", "route"):
+        held = getattr(player, "contracts" if what == "contract" else "routes", None) or []
+        n = _number(ref)
+        found = n is not None and any(x.get("id") == int(n) for x in held)
+        missing = ("contrato {} no encontrado" if what == "contract" else "ruta {} no encontrada").format(ref)
+    elif what in ("buy_order", "sell_floor"):
+        if not ref or not isinstance(ref, str):
+            return _record(sim, player, text, False, "shape", "falta campo: good")
+        held = getattr(player, "_standing_buys" if what == "buy_order" else "_standing_sells", None) or []
+        found = any(getattr(o, "good", None) == ref for o in held)
+        missing = ("no hay orden de compra de {}" if what == "buy_order" else "no hay venta fijada de {}").format(ref)
+    elif what == "workers":
+        n = _number(ref)
+        found = n is not None and n == int(n) and _building(player, int(n)) is not None
+        missing = "edificio {} no encontrado".format(ref)
+    else:
+        return _record(sim, player, text, False, "shape", "no se puede cancelar: {}".format(what))
+    if not found:
+        return _record(sim, player, text, False, "standing", missing)
+    return _record(sim, player, text, True, "ok", "cancelado: {} {}".format(what, ref), ref)
 
 
 def contract(sim: Any, player: Any, good: str, qty: Any, max_price: Any) -> Verdict:
