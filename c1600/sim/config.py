@@ -1782,5 +1782,9 @@ AGENT_WORTH_STOCK_FACTOR:        float = 0.50
 # ── The view and the run's record (not the simulation: nothing here changes a turn) ──
 # A stretch of wall under works is drawn as a building site: a stake every this many picture tiles (ashes_view.py).
 ASHES_WORKS_STAKE_EVERY:         float = 3.0
+# A building's work goes through its houses on the map a few at a time: this share of them is under works at once,
+# those already done stand, the rest keep their fire damage until the works reach them (Daniel 2026-12-07: mix the
+# burnt and the works over the whole town, not one or the other).
+ASHES_WORKS_AT_ONCE:             float = 0.35
 # The run's record (run_record.py) saves the whole world every this many turns (0: only at the end).
 RECORD_SAVE_EVERY:               int   = 10

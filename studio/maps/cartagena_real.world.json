@@ -532,7 +532,7 @@
    ]
   },
   "plaza_set": {
-   "about": "2026-12-02 the Plaza Mayor composed by hand (Daniel: 'this was the beating heart'). Plan coordinates. Only the west (low c) and north (low r) sides can show a front to the square in this view, so the grand buildings stand there: the cathedral (front +c, as drawn) and an arcaded row on the west; the governor's palace (front +r) and the cabildo (turned to face +r) on the north, either side of the Calle Real. 'ground' is [along c, along r] as it stands.",
+   "about": "2026-12-02 the Plaza Mayor composed by hand (Daniel: 'this was the beating heart'). Plan coordinates. Only the west (low c) and north (low r) sides can show a front to the square in this view, so the grand buildings stand there: the cathedral (front +c, as drawn) and an arcaded row on the west; the governor's palace (front +r) and the cabildo (turned to face +r) on the north, either side of the Calle Real. 'ground' is [along c, along r] as it stands. 2026-12-07: the square made bigger over the blocks south and east of it (plan [62, 214, 24, 19]), with three rows of stalls (Daniel: 'make plaza bigger ... add more market stalls').",
    "items": [
     {
      "sprite": "catedral_sin_torre|catedral_mayor|catedral",
@@ -618,7 +618,7 @@
      "sprite": "farol",
      "at": [
       62,
-      227
+      232
      ],
      "ground": [
       1,
@@ -629,8 +629,8 @@
     {
      "sprite": "farol",
      "at": [
-      77,
-      227
+      85,
+      232
      ],
      "ground": [
       1,
@@ -728,6 +728,270 @@
      "at": [
       104,
       184
+     ],
+     "ground": [
+      1,
+      1
+     ],
+     "margin": 0
+    },
+    {
+     "sprite": "puesto_portal",
+     "at": [
+      74,
+      218
+     ],
+     "ground": [
+      2,
+      2
+     ],
+     "margin": 0
+    },
+    {
+     "sprite": "puesto_fruta",
+     "at": [
+      77,
+      218
+     ],
+     "ground": [
+      1,
+      1
+     ],
+     "margin": 0
+    },
+    {
+     "sprite": "puesto_pan",
+     "at": [
+      79,
+      218
+     ],
+     "ground": [
+      1,
+      1
+     ],
+     "margin": 0
+    },
+    {
+     "sprite": "puesto_tela",
+     "at": [
+      81,
+      218
+     ],
+     "ground": [
+      1,
+      1
+     ],
+     "margin": 0
+    },
+    {
+     "sprite": "puesto_portal",
+     "at": [
+      83,
+      218
+     ],
+     "ground": [
+      2,
+      2
+     ],
+     "margin": 0
+    },
+    {
+     "sprite": "puesto_tela",
+     "at": [
+      74,
+      223
+     ],
+     "ground": [
+      1,
+      1
+     ],
+     "margin": 0
+    },
+    {
+     "sprite": "puesto_portal",
+     "at": [
+      76,
+      223
+     ],
+     "ground": [
+      2,
+      2
+     ],
+     "margin": 0
+    },
+    {
+     "sprite": "puesto_fruta",
+     "at": [
+      79,
+      223
+     ],
+     "ground": [
+      1,
+      1
+     ],
+     "margin": 0
+    },
+    {
+     "sprite": "puesto_pan",
+     "at": [
+      81,
+      223
+     ],
+     "ground": [
+      1,
+      1
+     ],
+     "margin": 0
+    },
+    {
+     "sprite": "puesto_fruta",
+     "at": [
+      83,
+      223
+     ],
+     "ground": [
+      1,
+      1
+     ],
+     "margin": 0
+    },
+    {
+     "sprite": "puesto_pan",
+     "at": [
+      64,
+      228
+     ],
+     "ground": [
+      1,
+      1
+     ],
+     "margin": 0
+    },
+    {
+     "sprite": "puesto_fruta",
+     "at": [
+      66,
+      228
+     ],
+     "ground": [
+      1,
+      1
+     ],
+     "margin": 0
+    },
+    {
+     "sprite": "puesto_portal",
+     "at": [
+      74,
+      228
+     ],
+     "ground": [
+      2,
+      2
+     ],
+     "margin": 0
+    },
+    {
+     "sprite": "puesto_tela",
+     "at": [
+      77,
+      228
+     ],
+     "ground": [
+      1,
+      1
+     ],
+     "margin": 0
+    },
+    {
+     "sprite": "puesto_fruta",
+     "at": [
+      79,
+      228
+     ],
+     "ground": [
+      1,
+      1
+     ],
+     "margin": 0
+    },
+    {
+     "sprite": "puesto_portal",
+     "at": [
+      82,
+      228
+     ],
+     "ground": [
+      2,
+      2
+     ],
+     "margin": 0
+    },
+    {
+     "sprite": "sacos",
+     "at": [
+      78,
+      220
+     ],
+     "ground": [
+      1,
+      1
+     ],
+     "margin": 0
+    },
+    {
+     "sprite": "barriles",
+     "at": [
+      85,
+      219
+     ],
+     "ground": [
+      1,
+      1
+     ],
+     "margin": 0
+    },
+    {
+     "sprite": "cajas",
+     "at": [
+      75,
+      226
+     ],
+     "ground": [
+      1,
+      1
+     ],
+     "margin": 0
+    },
+    {
+     "sprite": "fardos",
+     "at": [
+      80,
+      230
+     ],
+     "ground": [
+      1,
+      1
+     ],
+     "margin": 0
+    },
+    {
+     "sprite": "sacos",
+     "at": [
+      67,
+      229
+     ],
+     "ground": [
+      1,
+      1
+     ],
+     "margin": 0
+    },
+    {
+     "sprite": "cajas",
+     "at": [
+      84,
+      225
      ],
      "ground": [
       1,

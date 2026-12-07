@@ -69,7 +69,12 @@ def test_a_house_shows_its_buildings_condition_and_works(city, sim):
     assert all(V.house_stage(b, "en_ruinas", jj, k) == "en_ruinas" for jj in range(k))
     b.work = {"turns": 4, "turns_left": 2}                       # half done: half its houses stand again
     stages = [V.house_stage(b, "en_ruinas", jj, k) for jj in range(k)]
-    assert stages.count("en_pie") == k // 2 and stages.count("en_obra") == k - k // 2
+    crew = max(1, round(config.ASHES_WORKS_AT_ONCE * k))         # a few under works, the rest still in ruins
+    assert stages.count("en_pie") == k // 2
+    assert stages.count("en_obra") == min(crew, k - k // 2)
+    assert stages.count("en_ruinas") == k - k // 2 - min(crew, k - k // 2)
+    b.work = {"turns": 4, "turns_left": 4}                       # just begun: the fire's damage shows beside the works
+    assert "en_ruinas" in [V.house_stage(b, "en_ruinas", jj, k) for jj in range(k)] or k <= 1
     b.work = None
     b.condition = "sound"
     assert all(V.house_stage(b, "en_ruinas", jj, k) == "en_pie" for jj in range(k))
