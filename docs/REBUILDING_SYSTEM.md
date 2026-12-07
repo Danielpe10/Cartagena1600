@@ -1,6 +1,7 @@
 # Reconstrucción: rebuilding the city as gameplay (system design)
 
 **Status:** design, 2026-12-03; nothing built · **Owner:** Daniel · **Decided:** Daniel chose "C" on 2026-12-03: rebuilding is a decision for houses and for the player, not scenery.
+**State on 2026-12-07** (`WORKSTREAMS.md`): R1 and R2 are built and on `main` (pull request 22): the book of works, REBUILD and REPAIR, the start by thirds behind `START_1586_THIRDS`. R3 and R4 are not built. The line above is the header as first written.
 **Reads with:** `GAME_CONCEPT.md` (§2 the frame, §4 Act I, §5 the ledgers, §6 the walls), `FOUNDATION_PLAN.md` (step 2, the registry), `ART_ACT1_ASHES.md` (what the view draws from this system).
 **Belongs to:** the simulation line (Workstream A owns `c1600/sim/engine.py`, `c1600/orders/agent_actions.py`, `c1600/sim/config.py`, `c1600/buildings/`). The art line only reads what this system writes to `turn_log`.
 
@@ -55,7 +56,7 @@ REBUILD <building> <thatch|timber|stone>
 |---|---|---|---|
 | Cost (per footprint tile, suggested) | low | middle | high |
 | Materials bought on the market | cut_timber (little) | cut_timber | fired_brick, cut_timber; lime and stone if added (§9) |
-| Labour | wages to the poor stratum | the same, more | the same, most |
+| Labour | wages to the construction stratum (middle; ruling E34, corrected 2026-12-07: this cell first said the poor stratum) | the same, more | the same, most |
 | Turns | 1 | 2 | 4 |
 | Fire | burns, can spread to its neighbours | burns | scorches only (`damaged`) |
 | The 1697 sack | lost | lost | survives |

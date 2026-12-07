@@ -1,6 +1,7 @@
 # Token economy — audit and workplan
 
 **Status:** audit 2026-12-02 (night); decisions 1-2 taken (§6); T1 built (not yet checked against a live call: the xAI limit was hit). T7 partly built 2026-12-05 (branch `run-cost-report`): `Cerebro.run_report()` gives cost per decision, per agent with its HOLD share, and per 100 live turns, printed by `agent_trial` and summed on the score sheet. Not yet: HOLD share and per-agent cost on the score sheet, and a test that holds cost per decision under a ceiling (needs O14). · **Owner:** Workstream A · **Part of:** A5 (noise and cost) in `AGENTS_AND_WORLD.md`.
+**State on 2026-12-07** (`WORKSTREAMS.md`): T1 built; T2's first step built (§7: the wake gate, a check-in every 8 turns; on `main` with pull request 32); T7 partly built and on `main` (pull request 17). A local model through llama.cpp has been run (pull request 23, `DOCKER.md`), not Ollama. Ruling A20 notes that the account no longer offers grok-4-1-fast, the cheap tier chosen in §6.
 
 **Aim.** Agentic capability for many characters, not three. The city has 39 houses, a Governor, a Cabildo, and soon a Holy Office, a palenque and families. That only works if a decision costs a fraction of a cent and most turns cost nothing.
 

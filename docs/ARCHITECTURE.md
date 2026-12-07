@@ -1,6 +1,6 @@
 # Cartagena 1600 — architecture map
 
-*Written 2026-12-05 from the code on `main` (commit `6177c13`). A map of the layers as they stand, the rules between them, and the known gaps. It changes no code. The target shape and the order of work are in `FOUNDATION_PLAN.md`; the gaps are tracked in the MVP plan's architecture backlog.*
+*Written 2026-12-05 from the code on `main` (commit `6177c13`). A map of the layers as they stand, the rules between them, and the known gaps. It changes no code. The target shape and the order of work are in `FOUNDATION_PLAN.md`; the gaps are tracked in the MVP plan's architecture backlog (the plan is kept outside the repository; its substance is in `WORKSTREAMS.md`). File sizes below are those of 2026-12-05.*
 
 ## The layers
 
@@ -10,7 +10,7 @@ Since 2026-12-05 the layers are folders of the `c1600` package (`STRUCTURE.md`):
 flowchart TD
     UI["UI and API<br/>play_server.py · spectate.py · static/"]
     BRAIN["Agent brain<br/>cerebro/cerebro_cartagena.py · cerebro/house_memory.py"]
-    GATES["Gates<br/>agent_actions.py (40 verbs) · player_gates.py (A4)"]
+    GATES["Gates<br/>agent_actions.py (44 verbs) · player_gates.py (A4)"]
     ENGINE["Turn orchestrator<br/>engine.py (run_turn)"]
     SYSTEMS["Systems<br/>market · town · governor · gremios · politics · cabildo · residencia · intel · messages · petitions · relations · people · obras · chronicle · events · fleet · world"]
     MODEL["Domain model<br/>houses/ · buildings/ · player.py · resources.py"]
@@ -32,7 +32,7 @@ flowchart TD
 |---|---|---|---|
 | UI and API | `c1600/server/play_server.py`, `c1600/server/spectate.py`, `static/` | Flask routes; the game page (`GAME_HTML`, an f-string); the stream view | `c1600/server/play_server.py` 5,668 |
 | Agent brain | `c1600/brain/` | Prompts, providers, parsing, house memory, spend and the run report | `c1600/brain/cerebro_cartagena.py` 2,050 |
-| Gates | `c1600/orders/agent_actions.py`; `c1600/orders/player_gates.py` on branch `player-gates` | Every order an agent, a rule house, the Governor or the player gives: parse, check, apply, record | `c1600/orders/agent_actions.py` 3,000 |
+| Gates | `c1600/orders/agent_actions.py`; `c1600/orders/player_gates.py` (on `main` since pull requests 19 and 39) | Every order an agent, a rule house, the Governor or the player gives: parse, check, apply, record | `c1600/orders/agent_actions.py` 3,000 |
 | Turn orchestrator | `c1600/sim/engine.py` | The turn sequence; `run_turn` alone runs about 1,000 lines | `c1600/sim/engine.py` 3,417 |
 | Systems | `c1600/systems/market.py`, `c1600/systems/town.py`, `c1600/systems/governor.py`, `c1600/systems/gremios.py`, `c1600/systems/politics.py`, `c1600/systems/cabildo.py`, `c1600/systems/residencia.py`, `c1600/systems/intel.py`, `c1600/systems/messages.py`, `c1600/systems/petitions.py`, `c1600/systems/relations.py`, `c1600/systems/people.py`, `c1600/systems/obras.py`, `c1600/sim/chronicle.py`, `c1600/sim/events.py`, `c1600/systems/fleet.py`, `c1600/systems/world.py` | One area of the world each | `c1600/systems/town.py` 1,162 |
 | Domain model | `c1600/houses/`, `c1600/buildings/`, `c1600/houses/player.py`, `c1600/sim/resources.py` | Houses, buildings, the player's house, goods and chains | `c1600/sim/resources.py` 1,066 |
@@ -45,7 +45,7 @@ The layer rule itself is checked: `c1600.LAYERS` names the layers (foundations, 
 
 These hold today and are checked by tests or reviews.
 
-1. **One gate for every order.** Agents, rule houses and the Governor change the world only through `agent_actions`. The player's routes join them with `c1600/orders/player_gates.py` (ruling A4, branch `player-gates`, not yet on `main`), which writes to the same decision record.
+1. **One gate for every order.** Agents, rule houses and the Governor change the world only through `agent_actions`. The player's routes join them with `c1600/orders/player_gates.py` (ruling A4; on `main` since pull requests 19 and 39), which writes to the same decision record.
 2. **Money moves only through `ledger`** (`ledger.household`, `ledger.outside`); unexplained money stays under 1.0 piece of eight a turn (ruling E9).
 3. **Constants live in `c1600/sim/config.py`.** `c1600/systems/cabildo.py` and `c1600/systems/politics.py` keep a `DEFAULTS` table read through config.
 4. **The engine orchestrates; systems hold the logic** (CLAUDE.md). Each system is called from `run_turn` in a fixed order.
@@ -62,4 +62,4 @@ These hold today and are checked by tests or reviews.
 | Config is mutable | Tests and runs set `config` values at runtime; saves store every constant | Config passed in as an object |
 | UI and API in one file | `c1600/server/play_server.py` holds the page as an f-string and the player API | Page in `static/`, API in its own module, versioned |
 | Saves are pickles | `c1600/sim/worldstate.py`: tied to the code that wrote them, unsafe to load from elsewhere | JSON with a schema version, step 2 |
-| Dead server | `server.py` is imported nowhere (`ECON_REVIEW_FINDINGS` B9) and still has an open `/directives` | Delete, pending Daniel |
+| Dead server | `server.py` is imported nowhere (`ECON_REVIEW_FINDINGS` B9) and still has an open `/directives` | Deleted 2026-12-05 (ruling C7, pull request 16) |

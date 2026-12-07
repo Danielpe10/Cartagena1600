@@ -1,6 +1,7 @@
 # Agent system design — houses that compete and deal
 
 **Status:** proposal, agreed in outline 2026-12-01 · **Owner:** Workstream A (simulation) · **Nothing here is built yet** except where §2 says so.
+**State on 2026-12-07** (`WORKSTREAMS.md`): most of this design is built. This file is the design record and the log of live runs up to 2026-12-02; what is built is in `AGENTS_AND_WORLD.md`, and politics (§20, headed as a proposal) is built as P1-P5 (`POLITICS_DESIGN.md`).
 
 The economy now holds together (`docs/ECON_REVIEW_FINDINGS_2026-12-01.md`, session 8). This document says how LLM-driven houses will act in it: what they may do, what they are told, what stops a bad order, how they bind each other, and how we know it worked. It borrows two habits Daniel already works by: one approved definition for every figure (the HBH semantic layer) and rules enforced by code with a record in git (the GVP studio, `studio/README.md`).
 

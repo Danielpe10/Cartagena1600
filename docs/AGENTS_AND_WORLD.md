@@ -1,6 +1,7 @@
 # Cartagena 1600 — Agents and World: where we stand, and the two lines ahead
 
 *Written 2026-12-02, at the end of the first stretch of agent work (sessions 9-21 of Workstream A); status brought up to date the same evening (A1-A3, B1-B3 and B8 built; B10 built and wired).
+*State on 2026-12-07: the dated log below stops on 2026-12-03. What landed since (the human seat, S1 calidad, construction, the 1586 start, the wake gate, the run report, the local model, rulings A14-A20) and what is open is in `docs/WORKSTREAMS.md`. Three lines of §5 and one of §8 were corrected on 2026-12-07 and say so.*
 This is the entry point; `docs/README.md` is the map of every document. The detailed records stay where they are:*
 - `docs/AGENT_SYSTEM_DESIGN.md` — design decisions and every live run, section by section (1-29)
 - `docs/AGENT_ARCHITECTURE_REVIEW.md` — the architecture review, the target shape, steps 1, 2 and 4 as built, the score sheets
@@ -158,8 +159,8 @@ Only two stages need a model: deciding, and reflecting. Everything around them i
 | Over-hiring recurs: in 14 of 16 house-runs the repeated move was HIRE, into buildings with no input | Showing it (options table, buildings table) did not stop it. A gate now refuses the hire (session 28); not yet run live |
 | Lessons are checked only by a blunt test (worth three turns on); the Governor's are not checked | A wrong lesson can still steer an agent |
 | Memory is lost when the server restarts; module-level state | Blocks a long-running, multiplayer world |
-| Agents keep a record of each other (A1) but it holds only offers, deals, guilds, petitions and kin. They cannot yet spy, sell information or lie (B10); no run shows whether they use the record to refuse a known cheat | Trust, grudges and scandal need more than deals |
-| Only clothing has a real contest (three makers); rule-driven houses never propose a marriage | The rest of the city is quiet |
+| Agents keep a record of each other (A1) but it holds only offers, deals, guilds, petitions and kin. Spying, sold reports and lies are built (B10, corrected 2026-12-07); no run shows whether they use the record to refuse a known cheat | Trust, grudges and scandal need more than deals |
+| Only clothing has a real contest (three makers); rule-driven houses propose marriages among equals since session 27 (corrected 2026-12-07) | The rest of the city is quiet |
 | Households are one purse | Rich and poor cannot pull the market in different directions |
 | The stream view still uses the old text orders | The spectacle lags the system |
 
@@ -206,11 +207,11 @@ The two lines meet in one place: an agent's memory of others. That is what makes
 4. **A5 Noise and cost** — so that what follows can be measured. *Partly built (session 23: token budget, cost tracking); the rest is open.*
 5. **A2 Options table** and **A3 Lesson verification**. *Built (sessions 24, 25).*
 6. **B1 People** and **B2 Family relationships**. *Built (session 26).*
-7. **B5 Residencia**, then **B4 Cabildo**, then **B6 Favour and contraband**. *Not built.*
+7. **B5 Residencia**, then **B4 Cabildo**, then **B6 Favour and contraband**. *Built 2026-12-02/03 as politics P1-P5 (`POLITICS_DESIGN.md`; corrected 2026-12-07).*
 8. **A4 Role profiles**, **A6 Persistence**, **A7 Verb registry** as the cast grows. *Not built.* (A6, added 2026-12-03: the world saves and loads since 2026-12-03, `c1600/sim/worldstate.py`; the brain's memory does not.)
 9. **B10 Intel and lies** — added 2026-12-02 (evening): the cheapest high-impact step after the letters, since it needs only what exists (letters, ledger, chronicle) and costs no tokens. *Built and wired (2026-12-02); decisions for Daniel in §6 of the intel doc.*
 
-Git: the work through session 26 is committed (last at the time of writing: `e24a656`). `c1600/systems/intel.py`, `tests/test_intel.py` and `docs/INTEL_AND_LIES.md` are new and not yet committed.
+Git: the work through session 26 is committed (last at the time of writing: `e24a656`). `c1600/systems/intel.py`, `tests/test_intel.py` and `docs/INTEL_AND_LIES.md` were committed on 2026-12-03 (`c6cc5a9`).
 
 ---
 

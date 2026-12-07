@@ -1,6 +1,7 @@
 # Cartagena 1600 — foundation plan: the project as a software factory
 
 **Status:** written 2026-12-03; step 0 merged (pull request 1); step 1 merged (pull request 2), reviewed by QA twice and corrected on `foundation-step1-fixes` (pull request 3); step 4's crew built on `crew` (pull request 4); steps 2, 3, 5 and 6 not started · **Owner:** Daniel · **Extends:** the "Proposed tidy-up" in `docs/README.md`, from the documents to the whole project.
+**State on 2026-12-07** (`WORKSTREAMS.md`): steps 0, 1 and 4 are on `main` (pull requests 1 to 4; the crew is eight since Rafa joined, pull request 24). The check now also pins versions and lints (18). Still open in step 0: `main` is not protected and no score sheet is in git. Steps 2, 3 and 5 are not started; step 2 waits until after the MVP (ruling C9). Step 6 is part built: T7 (17) and T2's first step (32). S1 calidad, named below as on `society-s1`, landed in pull request 30.
 
 **Aim.** The game logic is about to grow: the Holy Office, Portuguese networks, the Church, bondage and resistance (S2-S5), then quality of goods, maestros and a larger cast. Each of those is a new system. This plan is the groundwork that lets several coding sessions add systems in parallel without breaking each other or the economy, and lets a change be checked before it reaches `main`.
 
