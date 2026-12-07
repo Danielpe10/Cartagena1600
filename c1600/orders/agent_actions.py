@@ -37,6 +37,7 @@ Buildings owned by the human player are never touched.
 from __future__ import annotations
 
 import copy
+import inspect
 import os
 
 import json
@@ -1465,12 +1466,18 @@ def preview(sim: Any, name: str, orders: List[Any], turn: int,
 def orders_open(sim: Any, name: str, good_aliases: Optional[Dict[str, str]] = None) -> dict:
     """What this agent may order NOW, narrowed from the verb table by its own situation:
     {"verbs", "goods", "where", "lines", "houses", "help": [text lines]}. The prompt and the
-    JSON schema are both built from this, so an order outside it cannot be written."""
+    JSON schema are both built from this, so an order outside it cannot be written.
+    "targets" narrows further, verb by verb: {"PRICE": [{"good": [...]}], "REBUILD": [{"where": ["mill"],
+    "material": [...]}, ...], ...}. Each entry is one open form of that verb and the only values its fields
+    take now (shared_help builds its schema from them; a field with no entry is free, or takes the agent-wide
+    list above)."""
     H: List[str] = []
-    out = {"verbs": ["HOLD"], "goods": [], "where": [], "lines": [], "houses": [], "help": H}
-    def add(verb, example, note=""):
+    out = {"verbs": ["HOLD"], "goods": [], "where": [], "lines": [], "houses": [], "help": H, "targets": {}}
+    def add(verb, example, note="", **targets):
         if verb not in out["verbs"]:
             out["verbs"].append(verb)
+        if targets:
+            out["targets"].setdefault(verb, []).append({f: list(v) for f, v in targets.items()})
         H.append("  {:<62} {}".format(example, note).rstrip())
     if name == GOVERNOR:
         gov, d = sim.governor, sim.directives
@@ -1512,30 +1519,35 @@ def orders_open(sim: Any, name: str, good_aliases: Optional[Dict[str, str]] = No
         lo, hi = _price_bounds(g)
         add("PRICE", '{{"verb":"PRICE","good":"{}","pct":-10}}'.format(g),
             "now {:.2f}; pct -{:.0f} to +{:.0f}; allowed {:.1f} to {:.1f}".format(
-                now, config.AGENT_ACTION_MAX_PRICE_STEP * 100, config.AGENT_ACTION_MAX_PRICE_STEP * 100, lo, hi))
+                now, config.AGENT_ACTION_MAX_PRICE_STEP * 100, config.AGENT_ACTION_MAX_PRICE_STEP * 100, lo, hi), good=[g])
     if main:
-        add("DUMP", '{{"verb":"DUMP","good":"{}"}}'.format(main), "asks {:.0%} of the market price to clear stock (any good you sell)".format(config.AGENT_ACTION_DUMP_DISCOUNT))
+        add("DUMP", '{{"verb":"DUMP","good":"{}"}}'.format(main), "asks {:.0%} of the market price to clear stock (any good you sell)".format(config.AGENT_ACTION_DUMP_DISCOUNT),
+            good=sells)
     if blds:
         rows = buildings_table(agent, blds)
         out["buildings"] = rows
-        H.append("  Your buildings this turn (the books). 'input on hand' = in store + what your own building made of it this turn.")
-        H.append("  Where 'enough for' is under 'hands can make', the hands will stand idle for want of input:")
-        H.append("    building   hands  room  makes         made  hands can make  each takes        input on hand  enough for")
+        if rows:                                 # a house of warehouses only has no hands to show: no empty table
+            H.append("  Your buildings this turn (the books). 'input on hand' = in store + what your own building made of it this turn.")
+            H.append("  Where 'enough for' is under 'hands can make', the hands will stand idle for want of input:")
+            H.append("    building   hands  room  makes         made  hands can make  each takes        input on hand  enough for")
         for r in rows:
             n = lambda v: "-" if v is None else "{:.0f}".format(v)
             H.append("    {:<9} {:>6} {:>5}  {:<12} {:>5}  {:>14}  {:<16} {:>14}  {:>10}".format(
                 r["where"], r["hands"], r["room"], r["makes"] or "-", n(r["made"]), n(r["can_make"]), r["takes"] or "-", n(r["on_hand"]), n(r["enough_for"])))
         for r in rows:
-            add("HIRE", '{{"verb":"HIRE","n":4,"where":"{}"}}'.format(r["where"]),
-                "{} of {} hands; at most {} per order".format(r["hands"], r["room"], config.AGENT_ACTION_MAX_HEADCOUNT_STEP))
-        if rows:
-            idle = max(rows, key=lambda r: (r["can_make"] or 0) - (r["enough_for"] if r["enough_for"] is not None else (r["can_make"] or 0)))
-            add("FIRE", '{{"verb":"FIRE","n":2,"where":"{}"}}'.format(idle["where"]), "any of your buildings")
+            if r["hands"] < r["room"]:           # a full building takes no more hands: not open now
+                add("HIRE", '{{"verb":"HIRE","n":4,"where":"{}"}}'.format(r["where"]),
+                    "{} of {} hands; at most {} per order".format(r["hands"], r["room"], config.AGENT_ACTION_MAX_HEADCOUNT_STEP), where=[r["where"]])
+        manned = [r for r in rows if r["hands"] > 0]
+        if manned:                               # nobody to let go in an empty building
+            idle = max(manned, key=lambda r: (r["can_make"] or 0) - (r["enough_for"] if r["enough_for"] is not None else (r["can_make"] or 0)))
+            add("FIRE", '{{"verb":"FIRE","n":2,"where":"{}"}}'.format(idle["where"]), "any of your buildings with hands",
+                where=[r["where"] for r in manned])
         _works_open(sim, agent, blds, out, add)
     for g in inputs:
         add("STOCK", '{{"verb":"STOCK","good":"{}","level":40,"max_price":9}}'.format(g),
             "level ALWAYS kept in store (not a purchase); now {:.0f}; \"auto\":true = house rule".format(
-                float(agent.inventory.get(g, 0.0) or 0.0)))
+                float(agent.inventory.get(g, 0.0) or 0.0)), good=[g])
     book = getattr(sim, "gremios", None)
     for g in sells if book is not None else []:
         gr, prop = book.gremios.get(g), book.proposals.get(g)
@@ -1545,11 +1557,11 @@ def orders_open(sim: Any, name: str, good_aliases: Optional[Dict[str, str]] = No
         free = [m for m in _makers(sim, g) if m.name != name and not book.is_banned(m.name, g, getattr(sim, "turn", 0))]
         if ((gr is None and free) or member) and (g == main or member):
             add("GREMIO", '{{"verb":"GREMIO","good":"{}","floor":{:.0f}}}'.format(g, gr.floor if gr else BASE_PRICES[g] * 0.75),
-                "moves a new floor" if member else "proposes a guild with that floor price")
+                "moves a new floor" if member else "proposes a guild with that floor price", good=[g])
         if (gr is not None and not member) or (member and gr.motion and name not in gr.motion["agreed"]) or (gr is None and prop and prop["by"] != name):
-            add("JOIN", '{{"verb":"JOIN","good":"{}"}}'.format(g), "accepts what is on the table")
+            add("JOIN", '{{"verb":"JOIN","good":"{}"}}'.format(g), "accepts what is on the table", good=[g])
         if member:
-            add("LEAVE", '{{"verb":"LEAVE","good":"{}"}}'.format(g))
+            add("LEAVE", '{{"verb":"LEAVE","good":"{}"}}'.format(g), good=[g])
     _house_open(sim, name, agent, out, add)
     _cabildo_open(sim, name, agent, out, add)
     from c1600.systems import muralla
@@ -1583,7 +1595,7 @@ def messages_open(sim: Any, name: str) -> dict:
     p["buy_from_you"], p["sell_to_you"] = p["buy_from_you"][:4], p["sell_to_you"][:4]
     out["to"] = sorted(set(who(p["rivals"]) + who(p["buy_from_you"]) + who(p["sell_to_you"])) | {GOVERNOR})
     a = _find_agent(sim, name)
-    makes = sorted({g for g in (_output_good(b) for b in a.buildings) if g})
+    makes = sorted({g for g in (_output_good(b) for b in (getattr(a, "buildings", None) or [])) if g})
     uses = sorted({g for g in (_input_good(b) for b in _npc_buildings(a)) if g})
     out["goods"] = sorted(set(makes) | set(uses))
     book_g = getattr(sim, "gremios", None)
@@ -1660,17 +1672,29 @@ def messages_open(sim: Any, name: str) -> dict:
     return out
 
 
-def decision_schema(sim: Any, name: str, moods: List[str], good_aliases: Optional[Dict[str, str]] = None) -> dict:
-    """JSON Schema of one decision for this agent now. Flat on purpose (no oneOf): providers that
-    enforce schemas support this subset. The combination of fields is checked by order_from_json."""
-    o = orders_open(sim, name, good_aliases)
+# The fields each order reads (order_from_json). A shared answer's schema carries only the fields of the verbs
+# open to that speaker, so a house with no building is not asked to fill "where" (tests/test_shared_orders.py
+# checks this table against order_from_json: a field left out here must not change what an order means).
+ORDER_FIELDS: Dict[str, Tuple[str, ...]] = {
+    "HOLD": (), "STAND": (),
+    "PRICE": ("good", "pct"), "DUMP": ("good",), "JOIN": ("good",), "LEAVE": ("good",), "BREAK": ("good",),
+    "HIRE": ("n", "where"), "FIRE": ("n", "where"),
+    "STOCK": ("good", "level", "max_price", "auto"), "GREMIO": ("good", "floor"),
+    "TAX": ("rate", "auto"), "TARIFF": ("good", "rate"), "SPEND": ("line", "amount", "auto"),
+    "PETITION": ("petition",), "PROBANZA": ("amount",), "SMUGGLE": ("good", "n"),
+    "REBUILD": ("where", "material"), "REPAIR": ("where",), "BID": ("obra", "price"),
+    "DENY": ("house",), "DENOUNCE": ("house",), "INQUIRE": ("house",), "VOTE": ("house",), "NOMINATE": ("house",),
+    "DEMAND": ("house",), "FORGIVE": ("house",), "PARDON": ("house",), "DISMISS": ("house",),
+    "AYE": ("n",), "NAY": ("n",), "VETO": ("n",), "TASA": ("good", "amount"),
+    "GIFT": ("house", "amount"), "REPAY": ("house", "amount"), "SEIZE": ("house", "amount"), "FINE": ("house", "amount"),
+    "GRANT": ("house", "licence"), "REVOKE": ("house", "licence"),
+}
+
+
+def _order_schema(name: str, o: dict, petition: dict) -> dict:
+    """The JSON Schema of one order for an agent whose open orders are `o` (orders_open): every enum is its own."""
     opt = lambda t: {"type": [t, "null"]}
     enum = lambda vals: {"type": ["string", "null"], "enum": list(vals) + [None]} if vals else {"type": "null"}
-    pet_goods = sorted(getattr(sim, "goods_allowed", None) or BASE_PRICES) if "PETITION" in o["verbs"] else []
-    petition = {"type": ["object", "null"], "additionalProperties": False,
-                "properties": {"verb": {"type": "string", "enum": ["TAX", "TARIFF", "SPEND"]}, "good": enum(pet_goods),
-                               "rate": opt("number"), "line": enum(list(_SPEND_ATTR)), "amount": opt("number"), "auto": opt("boolean")},
-                "required": ["verb", "good", "rate", "line", "amount", "auto"]}
     order = {"type": "object", "additionalProperties": False,
              "properties": {"verb": {"type": "string", "enum": o["verbs"]}, "good": enum(o["goods"]), "pct": opt("number"),
                             "n": opt("integer"), "where": enum(o["where"]), "level": opt("number"), "max_price": opt("number"),
@@ -1686,6 +1710,21 @@ def decision_schema(sim: Any, name: str, moods: List[str], good_aliases: Optiona
     if name == GOVERNOR and any(v in o["verbs"] for v in ("GRANT", "REVOKE")):
         order["properties"]["licence"] = enum(["trade", "industry", "farm"])
         order["required"].append("licence")
+    return order
+
+
+def decision_schema(sim: Any, name: str, moods: List[str], good_aliases: Optional[Dict[str, str]] = None) -> dict:
+    """JSON Schema of one decision for this agent now. Flat on purpose (no oneOf): providers that
+    enforce schemas support this subset. The combination of fields is checked by order_from_json."""
+    o = orders_open(sim, name, good_aliases)
+    opt = lambda t: {"type": [t, "null"]}
+    enum = lambda vals: {"type": ["string", "null"], "enum": list(vals) + [None]} if vals else {"type": "null"}
+    pet_goods = sorted(getattr(sim, "goods_allowed", None) or BASE_PRICES) if "PETITION" in o["verbs"] else []
+    petition = {"type": ["object", "null"], "additionalProperties": False,
+                "properties": {"verb": {"type": "string", "enum": ["TAX", "TARIFF", "SPEND"]}, "good": enum(pet_goods),
+                               "rate": opt("number"), "line": enum(list(_SPEND_ATTR)), "amount": opt("number"), "auto": opt("boolean")},
+                "required": ["verb", "good", "rate", "line", "amount", "auto"]}
+    order = _order_schema(name, o, petition)
     mo = messages_open(sim, name)
     kinds = ["SAY"] + (["ACCEPT", "REJECT"] if mo["refs"] else []) + (["OFFER"] if name != GOVERNOR else []) + (["SPY"] if mo.get("spy") else [])
     intel_on = bool(mo.get("spy"))
@@ -1723,21 +1762,134 @@ def decision_schema(sim: Any, name: str, moods: List[str], good_aliases: Optiona
             "required": ["plan", "avoid", "orders", "messages", "expect", "mood", "say"]}
 
 
-def wire(brain: Any, sim: Any, good_aliases: Optional[Dict[str, str]] = None) -> None:
+SPEAK_ONLY_HELP = '  {"verb":"HOLD"}                                                  the only order open to you: you speak, you do not command'
+# Fields an order cannot do without (order_from_json refuses it): in a shared answer they are never null.
+ORDER_NEEDS = {("PRICE", "pct"), ("HIRE", "n"), ("FIRE", "n"), ("GREMIO", "floor"), ("SMUGGLE", "n"), ("TASA", "amount"),
+               ("GIFT", "amount"), ("REPAY", "amount"), ("BID", "price"), ("BID", "obra"), ("PETITION", "petition"),
+               ("TAX", "rate"), ("TARIFF", "rate"), ("SEIZE", "amount"), ("FINE", "amount")}
+
+
+def _order_forms(name: str, o: dict, petition: dict) -> List[dict]:
+    """Every form of order open to an agent (orders_open), each a JSON Schema with one verb and only that verb's
+    fields. A field the verb has targets for takes those values and nothing else; a field it cannot do without
+    is never null."""
+    full = _order_schema(name, o, petition)["properties"]
+    forms: List[dict] = []
+    for verb in o["verbs"]:
+        fields = ORDER_FIELDS.get(verb)
+        if fields is None:                       # a verb with no JSON form here is not offered
+            continue
+        cases = list((o.get("targets") or {}).get(verb) or [{}])
+        if verb == "STOCK":                      # two forms: a level to keep, or back to the house rule
+            goods = [g for c in cases for g in c.get("good", [])]
+            good = {"type": "string", "enum": goods} if goods else copy.deepcopy(full["good"])
+            forms.append({"type": "object", "additionalProperties": False, "required": ["verb", "good", "level", "max_price"],
+                          "properties": {"verb": {"type": "string", "enum": ["STOCK"]}, "good": good,
+                                         "level": {"type": "number"}, "max_price": {"type": ["number", "null"]}}})
+            forms.append({"type": "object", "additionalProperties": False, "required": ["verb", "good", "auto"],
+                          "properties": {"verb": {"type": "string", "enum": ["STOCK"]}, "good": good,
+                                         "auto": {"type": "boolean", "enum": [True]}}})
+            continue
+        if all(len(c) == 1 for c in cases) and len({next(iter(c)) for c in cases}) == 1:
+            f = next(iter(cases[0]))             # one field narrowed, case by case: one form with all its values
+            merged: List[Any] = []
+            for c in cases:
+                merged.extend(v for v in c[f] if v not in merged)
+            cases = [{f: merged}]
+        for case in cases:
+            props: Dict[str, Any] = {"verb": {"type": "string", "enum": [verb]}}
+            for f in fields:
+                if case.get(f):
+                    props[f] = {"type": "integer" if all(isinstance(v, int) and not isinstance(v, bool) for v in case[f]) else "string",
+                                "enum": list(case[f])}
+                    continue
+                spec = copy.deepcopy(full.get(f) or {"type": ["number", "null"]})
+                if (verb, f) in ORDER_NEEDS and isinstance(spec.get("type"), list):
+                    spec["type"] = [t for t in spec["type"] if t != "null"]
+                    spec["type"] = spec["type"][0] if len(spec["type"]) == 1 else spec["type"]
+                    if "enum" in spec:
+                        spec["enum"] = [v for v in spec["enum"] if v is not None]
+                props[f] = spec
+            forms.append({"type": "object", "additionalProperties": False, "properties": props, "required": list(props)})
+    return forms
+
+
+def shared_help(sim: Any, names: List[str], moods: List[str], good_aliases: Optional[Dict[str, str]] = None,
+                speak_only: Tuple[str, ...] = ()) -> dict:
+    """Several speakers answering in one call (the brain with no cast): for each, the orders open to it NOW
+    (orders_open, the same source a cast agent's briefing and schema use) and one JSON Schema for the whole
+    answer: an object with one entry per speaker, each carrying exactly one order. The order is one of that
+    speaker's own open forms (anyOf): its verbs, and for each verb its own goods, buildings, houses and motions.
+    A name in `speak_only` (the Governor while the Hacienda's rule governs) may only HOLD.
+    Returns {"help": {name: [lines]}, "schema": {...}}."""
+    opt = lambda t: {"type": [t, "null"]}
+    enum = lambda vals: {"type": ["string", "null"], "enum": list(vals) + [None]} if vals else {"type": "null"}
+    helps: Dict[str, List[str]] = {}
+    entries: Dict[str, dict] = {}
+    for name in names:
+        if name in speak_only:
+            o = {"verbs": ["HOLD"], "goods": [], "where": [], "lines": [], "houses": [], "help": [SPEAK_ONLY_HELP]}
+        else:
+            o = orders_open(sim, name, good_aliases)
+        if not o["help"]:                        # a failed house, or a name that runs no house
+            o["verbs"], o["help"] = ["HOLD"], ['  {"verb":"HOLD"}                                                  nothing else is open to you']
+        pet_goods = sorted(getattr(sim, "goods_allowed", None) or BASE_PRICES) if "PETITION" in o["verbs"] else []
+        petition = {"type": ["object", "null"], "additionalProperties": False,
+                    "properties": {"verb": {"type": "string", "enum": ["TAX", "TARIFF", "SPEND"]}, "good": enum(pet_goods),
+                                   "rate": opt("number"), "line": enum(list(_SPEND_ATTR)), "amount": opt("number"), "auto": opt("boolean")},
+                    "required": ["verb", "good", "rate", "line", "amount", "auto"]}
+        helps[name] = list(o["help"])
+        entries[name] = {"type": "object", "additionalProperties": False,
+                         "properties": {"plan": {"type": "string"}, "avoid": {"type": "string"},
+                                        "order": {"anyOf": _order_forms(name, o, petition)},
+                                        "mood": {"type": "string", "enum": list(moods)}, "say": {"type": "string"}},
+                         "required": ["plan", "avoid", "order", "mood", "say"]}
+    return {"help": helps,
+            "schema": {"type": "object", "additionalProperties": False, "properties": entries, "required": list(entries)}}
+
+
+def wire(brain: Any, sim: Any, good_aliases: Optional[Dict[str, str]] = None, lock: Any = None) -> None:
     """Give a Cerebro its only ways into this simulation: text orders, typed orders, preview, and
-    the per-agent description of what may be ordered. Hosts call this once."""
-    brain.on_action  = lambda n, a, t: apply(sim, n, a, sim.turn, good_aliases)
-    def _orders(n, orders, t):
+    the per-agent description of what may be ordered. Hosts call this once.
+    `sim` is the simulation, or a function with no arguments that returns it (a server whose simulation
+    is made after its brain). `lock`, when given, is held around every call: a host whose brain runs on its
+    own thread passes the lock its turns take, so an order is never read or applied half-way through a turn."""
+    get = sim if inspect.isroutine(sim) else (lambda: sim)        # a function or method; a simulation is neither
+
+    def locked(fn):
+        def run(*a, **k):
+            s = get()
+            if s is None:
+                raise RuntimeError("sin simulación")
+            if lock is None:
+                return fn(s, *a, **k)
+            with lock:
+                return fn(s, *a, **k)
+        return run
+
+    def _action(s, n, a, t):
+        return apply(s, n, a, s.turn, good_aliases)
+
+    def _orders(s, n, orders, t):
         if n == GOVERNOR:
-            sim.governor_is_agent = True            # from now on the rule Governor stands aside
-        return apply_orders(sim, n, orders, sim.turn, good_aliases)
-    brain.on_orders  = _orders
-    brain.on_preview = lambda n, orders, t, msgs=None: preview(sim, n, orders, sim.turn, good_aliases, msgs)
-    brain.on_messages = lambda n, msgs, t: apply_orders(sim, n, [as_order(m) for m in (msgs or [])], sim.turn,
-                                                        good_aliases, cap=MAX_MESSAGES)
-    brain.order_help = lambda n: {"open": orders_open(sim, n, good_aliases), "messages": messages_open(sim, n),
-                                  "options": options(sim, n, good_aliases) if getattr(brain, "show_options", True) else [],
-                                  "schema": decision_schema(sim, n, getattr(brain, "moods", []) or [], good_aliases)}
+            s.governor_is_agent = True            # from now on the rule Governor stands aside
+        return apply_orders(s, n, orders, s.turn, good_aliases)
+
+    def _action_or_none(n, a, t):
+        try:
+            return locked(_action)(n, a, t)
+        except RuntimeError as e:
+            return False, str(e)
+    brain.on_action  = _action_or_none
+    brain.on_orders  = locked(_orders)
+    brain.on_preview = locked(lambda s, n, orders, t, msgs=None: preview(s, n, orders, s.turn, good_aliases, msgs))
+    brain.on_messages = locked(lambda s, n, msgs, t: apply_orders(s, n, [as_order(m) for m in (msgs or [])], s.turn,
+                                                                  good_aliases, cap=MAX_MESSAGES))
+    brain.order_help = locked(lambda s, n: {"open": orders_open(s, n, good_aliases), "messages": messages_open(s, n),
+                                            "options": options(s, n, good_aliases) if getattr(brain, "show_options", True) else [],
+                                            "schema": decision_schema(s, n, getattr(brain, "moods", []) or [], good_aliases)})
+    brain.shared_help = locked(lambda s, names, speak_only=(): shared_help(s, names, getattr(brain, "moods", []) or [],
+                                                                           good_aliases, tuple(speak_only)))
 
 
 # ---------------------------------------------------------------------------
@@ -2031,7 +2183,7 @@ def partners(sim: Any, name: str) -> Dict[str, List[str]]:
     out = {"rivals": [], "buy_from_you": [], "sell_to_you": []}
     if a is None:
         return out
-    makes = {g for g in (_output_good(b) for b in a.buildings) if g}
+    makes = {g for g in (_output_good(b) for b in (getattr(a, "buildings", None) or [])) if g}   # a ship merchant has none
     uses = {g for g in (_input_good(b) for b in _npc_buildings(a)) if g}
     for o in getattr(sim, "agents", []) or []:
         if o.name == name or getattr(o, "bankrupt", False):
@@ -2633,31 +2785,41 @@ def _house_open(sim: Any, name: str, agent: Any, out: dict, add) -> None:
     if book is None:
         return
     turn = getattr(sim, "turn", 0)
-    creditors = sorted({l["lender"] for l in book.owed_by(name) if l["lender"] != _p.CROWN})
-    debtors = sorted({l["borrower"] for l in book.owed_to(name)})
-    overdue = sorted({l["borrower"] for l in book.owed_to(name) if book.overdue(l, turn)}
-                     - {c["against"] for c in book.open_cases() if c["by"] == name})
+    # Each list is capped as the briefing's debts are (config.BRIEFING_MAX_DEBTS, the largest first): any number
+    # of houses may owe or be owed, and without a cap neither the order list nor its schema had a bound.
+    def largest(loans, who):
+        owed: Dict[str, float] = {}
+        for l in loans:
+            owed[l[who]] = owed.get(l[who], 0.0) + float(l.get("balance", 0.0) or 0.0)
+        return sorted(sorted(owed), key=lambda h: -owed[h])[:max(0, int(config.BRIEFING_MAX_DEBTS))]
+    creditors = largest([l for l in book.owed_by(name) if l["lender"] != _p.CROWN], "lender")
+    debtors = largest(book.owed_to(name), "borrower")
+    sued = {c["against"] for c in book.open_cases() if c["by"] == name}
+    overdue = largest([l for l in book.owed_to(name) if book.overdue(l, turn) and l["borrower"] not in sued], "borrower")
     p = partners(sim, name)
     near = [x.split(" (")[0] for x in (p.get("rivals", []) + p.get("buy_from_you", []) + p.get("sell_to_you", []))][:4]
     out["houses"] = sorted(set(out["houses"]) | {GOVERNOR} | set(creditors) | set(debtors) | set(near))
     top = max(0.0, float(agent.gold)) * _p._cfg("GIFT_MAX_SHARE")
     if top >= 1 and book.gifts_this_turn(name, turn) < _p._cfg("GIFTS_PER_TURN"):
         add("GIFT", '{"verb":"GIFT","house":"El Gobernador","amount":30}',
-            "to the Governor or a house, at most {:.0f}; private".format(top))
+            "to the Governor or a house, at most {:.0f}; private".format(top), house=[h for h in out["houses"] if h != name])
     for c in creditors:
         owed = sum(l["balance"] for l in book.owed_by(name, c))
-        add("REPAY", '{{"verb":"REPAY","house":"{}","amount":{:.0f}}}'.format(c, owed), "you owe {:.0f}".format(owed))
+        add("REPAY", '{{"verb":"REPAY","house":"{}","amount":{:.0f}}}'.format(c, owed), "you owe {:.0f}".format(owed), house=[c])
     for d in overdue:
-        add("DEMAND", '{{"verb":"DEMAND","house":"{}"}}'.format(d), "overdue: the Governor may seize to pay you, or let it lie")
+        add("DEMAND", '{{"verb":"DEMAND","house":"{}"}}'.format(d), "overdue: the Governor may seize to pay you, or let it lie", house=[d])
     for d in debtors:
-        add("FORGIVE", '{{"verb":"FORGIVE","house":"{}"}}'.format(d), "writes off what it owes you")
+        add("FORGIVE", '{{"verb":"FORGIVE","house":"{}"}}'.format(d), "writes off what it owes you", house=[d])
     sea = sorted(g for g in out["goods"] if g in config.FOB_PRICES)
     if sea and float(agent.gold) * _p._cfg("SMUGGLE_MAX_SHARE") >= config.FOB_PRICES[sea[0]] * _p._cfg("SMUGGLE_PRICE_MULT") * 5 \
             and not any(r["house"] == name and r["turn"] == turn for r in book.contraband):
         add("SMUGGLE", '{{"verb":"SMUGGLE","good":"{}","n":20}}'.format(sea[0]),
-            "off the books, foreign price; {:.0%} caught: goods lost, fine".format(_p._cfg("SMUGGLE_DETECT")))
-    if not any(c["by"] == name and c.get("kind") == "denounce" for c in book.open_cases()):
-        add("DENOUNCE", '{"verb":"DENOUNCE","house":"<house>"}', "for contraband; if false you pay {:g}".format(_p._cfg("DENOUNCE_FALSE_FINE")))
+            "off the books, foreign price; {:.0%} caught: goods lost, fine".format(_p._cfg("SMUGGLE_DETECT")), good=sea)
+    # A house denounces a house it knows (a partner, a creditor, a debtor), never the Governor to himself.
+    known = [h for h in out["houses"] if h not in (name, GOVERNOR) and _alive(sim, h)]
+    if known and not any(c["by"] == name and c.get("kind") == "denounce" for c in book.open_cases()):
+        add("DENOUNCE", '{"verb":"DENOUNCE","house":"<house>"}', "for contraband; if false you pay {:g}".format(_p._cfg("DENOUNCE_FALSE_FINE")),
+            house=known)
     ppl = getattr(sim, "people", None)
     hh = (ppl.households.get(name) if ppl is not None else None) or {}
     if hh and (hh.get("fama", "limpio") != "limpio" or ppl.linaje(name) == "nuevo") \
@@ -2949,25 +3111,31 @@ def _cabildo_open(sim: Any, name: str, agent: Any, out: dict, add) -> None:
     others = [c for c in book.candidates if c != book.ballots.get(name)]
     if others:
         out["houses"] = sorted(set(out["houses"]) | set(book.candidates))
-        add("VOTE", '{{"verb":"VOTE","house":"{}"}}'.format(others[0]), "one vote; candidates: {}".format(", ".join(book.candidates)))
+        add("VOTE", '{{"verb":"VOTE","house":"{}"}}'.format(others[0]), "one vote; candidates: {}".format(", ".join(book.candidates)), house=others)
     if name not in book.seats:
         return
-    for m in book.open_motions():
+    waiting = sorted((m for m in book.open_motions() if name not in m["votes"]), key=lambda m: m["id"])
+    for m in waiting[-max(0, int(config.BRIEFING_MAX_RECORDS)):] if int(config.BRIEFING_MAX_RECORDS) > 0 else []:   # the newest; the rest next time
         if name not in m["votes"]:
-            add("AYE", '{{"verb":"AYE","n":{}}}'.format(m["id"]), "motion #{} by {}: {}".format(m["id"], m["by"], m["text"]))
-            add("NAY", '{{"verb":"NAY","n":{}}}'.format(m["id"]))
+            add("AYE", '{{"verb":"AYE","n":{}}}'.format(m["id"]), "motion #{} by {}: {}".format(m["id"], m["by"], m["text"]), n=[m["id"]])
+            add("NAY", '{{"verb":"NAY","n":{}}}'.format(m["id"]), n=[m["id"]])
     if any(m["by"] == name for m in book.open_motions()):
         return
     goods = sorted(set(out["goods"]))
     if goods:
         lo, hi = _price_bounds(goods[0])
         add("TASA", '{{"verb":"TASA","good":"{}","amount":{:.1f}}}'.format(goods[0], BASE_PRICES[goods[0]]),
-            "moves a price cap on a good (any of your goods) for {} turns".format(__import__("c1600.systems.cabildo", fromlist=["x"])._cfg("CABILDO_TASA_TURNS")))
+            "moves a price cap on a good (any of your goods) for {} turns".format(__import__("c1600.systems.cabildo", fromlist=["x"])._cfg("CABILDO_TASA_TURNS")),
+            good=goods)
     gg = sorted(getattr(getattr(sim, "gremios", None), "gremios", {}) or {})
     if gg:
         out["goods"] = sorted(set(out["goods"]) | set(gg))
-        add("BREAK", '{{"verb":"BREAK","good":"{}"}}'.format(gg[0]), "moves to break a guild: " + ", ".join(gg))
-    add("NOMINATE", '{"verb":"NOMINATE","house":"<house>"}', "moves that a house be given a trade licence")
+        add("BREAK", '{{"verb":"BREAK","good":"{}"}}'.format(gg[0]), "moves to break a guild: " + ", ".join(gg), good=gg)
+    # A house it knows that could take the licence: alive, not itself, and without one already.
+    lacking = [h for h in out["houses"] if h not in (name, GOVERNOR) and _alive(sim, h)
+               and isinstance(getattr(_find_agent(sim, h), "licenses", None), set) and "trade" not in _find_agent(sim, h).licenses]
+    if lacking:
+        add("NOMINATE", '{"verb":"NOMINATE","house":"<house>"}', "moves that a house be given a trade licence", house=lacking)
 
 
 # ---------------------------------------------------------------------------
@@ -3157,7 +3325,7 @@ def _works_open(sim: Any, agent: Any, blds: List[Any], out: dict, add) -> None:
             if gold >= obras.first_turn_cost(p, price):
                 offered = True
                 add("REPAIR", '{{"verb":"REPAIR","where":"{}"}}'.format(kind),
-                    "to sound ~{:.0f}/{}t".format(obras.cost(p, price), p["turns"]))
+                    "to sound ~{:.0f}/{}t".format(obras.cost(p, price), p["turns"]), where=[kind])
         if cond == "damaged":
             continue                   # repaired, not rebuilt, by the rule; REBUILD stays in the grammar
         mats = [m for m in obras.MATERIALS if not (cond == "sound" and m == obras.material_of(b))]
@@ -3169,7 +3337,8 @@ def _works_open(sim: Any, agent: Any, blds: List[Any], out: dict, add) -> None:
         if costs:
             offered = True
             add("REBUILD", '{{"verb":"REBUILD","where":"{}","material":"{}"}}'.format(kind, costs[0][0]),
-                "; ".join("{} ~{:.0f}/{}t".format(m, obras.cost(p, price), p["turns"]) for m, p in costs))
+                "; ".join("{} ~{:.0f}/{}t".format(m, obras.cost(p, price), p["turns"]) for m, p in costs),
+                where=[kind], material=[m for m, _ in costs])
             out.setdefault("materials", [])
             out["materials"] = sorted(set(out["materials"]) | {m for m, _ in costs}, key=obras.MATERIALS.index)
         if offered and kind not in out["where"]:

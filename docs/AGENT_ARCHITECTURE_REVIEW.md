@@ -168,7 +168,7 @@ Tests: 40, two new (narrowing, preview leaves no trace, three-order cap; a cast 
 - The verb table still has hand-written parser and executor branches; `orders_open` and `order_from_json` are new single places for the typed path, but a verb is not yet one object that feature modules register. Finish with step 3.
 - The Gremio and petition tabs still quote the old text grammar beside the new JSON examples.
 - Not seen against the live xAI API: whether it accepts this schema (nullable enums, nested petition object) is unknown until a run.
-- `c1600/server/spectate.py` (art session's file) still sets only `on_action`, so the stream keeps the text format until it calls `agent_actions.wire`.
+- ~~`c1600/server/spectate.py` (art session's file) still sets only `on_action`, so the stream keeps the text format until it calls `agent_actions.wire`.~~ Done 2026-12-07 (branch `briefing-targets`): `spectate.brain()` calls `agent_actions.wire` with the step lock, and with no cast the turn's speakers answer in one typed, shared answer (`agent_actions.shared_help`).
 
 ## 8. Steps 2 and 4, built (2026-12-02)
 

@@ -643,7 +643,7 @@ Bread, fish and meat are what the poor buy first.
 --- WHAT A HOUSE CAN ACTUALLY DO ---
 Hire or dismiss hands. Raise or cut its asking price. Dump stock. Set how much of
 its input to keep in store and the most it will pay for it. Or change nothing.
-Nothing else: a house cannot yet build, borrow or send ships by order.
+Nothing else, unless it is listed among that speaker's own open orders.
 More hands make more goods, but only up to what the inputs and the buyers allow.
 ================================================================================
 """
@@ -884,7 +884,8 @@ def build_unified_prompt(city: dict, speakers: List[dict], memory: Dict[str, deq
         lines.append("In store:   {}".format(sp["inventory"]))
         lines.append("Sold:       {}".format(sp["sold"]))
         if not sp.get("_governor"):
-            lines.append("Can price:  {}".format(", ".join(sp["sells"]) if sp["sells"] else "nothing (no ACTION but HOLD)"))
+            lines.append("Can price:  {}".format(", ".join(sp["sells"]) if sp["sells"] else (
+                "nothing" if (fmt == "json" and sp.get("_orders_help")) else "nothing (no ACTION but HOLD)")))
         for p in ([] if (sp.get("_cast") and not sp.get("_governor")) else sp["prices"]):   # 'Margin' already carries the price
             lines.append("Price:      {}".format(p))
         lines.extend(sp.get("economics") or [])
@@ -915,6 +916,9 @@ def build_unified_prompt(city: dict, speakers: List[dict], memory: Dict[str, deq
         else:
             recent = list(memory.get(sp["name"], []))[-3:]
             lines.append("Do NOT repeat: {}".format(" / ".join(recent) if recent else "none -- fresh thoughts welcome"))
+            if fmt == "json" and sp.get("_orders_help"):
+                lines.append("Orders open to {} NOW (each a JSON object; only these, with your own values):".format(sp["name"]))
+                lines.extend(sp["_orders_help"])
         lines.append("")
     lines.append("== YOUR TASK ==")
     lines.append("For EACH speaker you are both their steward and the person themself.")
@@ -1040,7 +1044,41 @@ def build_unified_prompt(city: dict, speakers: List[dict], memory: Dict[str, deq
     lines.append(_glossary().SPEECH_RULE)
     if governing:
         del lines[_end_of_governor_rules:]      # the rules that follow are a house's
-    if fmt == "json":
+    shared = fmt == "json" and not any(sp.get("_cast") for sp in speakers)
+    if shared:
+        # Several speakers, one answer: an entry each, and in it exactly one order from that speaker's own list.
+        a = lines.index("Output EXACTLY this block for every speaker, in the order given, no other text:")
+        b = lines.index("Rules:")
+        lines[a:b] = [
+            "Answer with ONE JSON object and nothing else -- no prose before or after, no code fence. It has one",
+            "entry for EVERY speaker, in the order given, keyed by the speaker's name exactly as written above:",
+            "{",
+            '  "<speaker name>": {',
+            '    "plan":  in {}, one specific move for the next 1-3 turns. Name goods, prices, head counts,'.format(lang),
+            '    "avoid": in {}, the single biggest commercial risk right now, one sentence,'.format(lang),
+            '    "order": exactly ONE order, copied in form from that speaker\'s own \'Orders open to ... NOW\' with your',
+            "             own values. Nothing else can be ordered: a building, a good or a house that is not in that",
+            "             speaker's list is not theirs to command, and another speaker's list is not theirs either.",
+            '             {"verb":"HOLD"} changes nothing. The order must be the first step of the plan: a plan to',
+            "             lower a price is not carried out by an order that raises it,",
+            '    "mood":  one of: {},'.format(", ".join(MOODS)),
+            '    "say":   in {}. What that person says aloud -- the head of a house in his counting-house, to his'.format(lang),
+            "             escribano, his factor or mayordomo, or to a rival met in the plaza; the Governor in the Casa del",
+            "             Cabildo. One or two short sentences, at most 26 words, first person. It gives the decision and",
+            "             its reason. NEVER write the figure the order sets: write {1} where the VALUE AFTER the order",
+            "             belongs -- the new price ('25,4 pesos'), the whole house's hands ('17 oficiales'), the level",
+            "             kept ('40 de paño'). The unit comes with it: do not add one. It is a value, not a change:",
+            "             'pongo la ropa a {1}', 'quedamos con {1}' -- never 'bajo {1}' or '{1} más'. Other figures",
+            "             you may state yourself.",
+            "  },",
+            "  ... and so on, one entry for every speaker",
+            "}",
+            "",
+        ]
+        lines[:] = [l.replace("- The ACTION is really carried out and lasts about three turns. HOLD is a fine answer.",
+                              "- The order is really carried out and lasts about three turns. HOLD is a fine answer.")
+                    for l in lines]
+    elif fmt == "json":
         a = lines.index("Output EXACTLY this block for every speaker, in the order given, no other text:")
         b = lines.index("Rules:")
         who = ("What the Governor says aloud in the Casa del Cabildo: to his secretary, the royal treasurer or a petitioner"
@@ -1115,6 +1153,11 @@ def _orders_phrase() -> str:
     n = _max_orders()
     return "One order per answer" if n == 1 else "Up to {} orders per answer".format(n)
 MAX_MESSAGES_PER_DECISION = 2   # must equal agent_actions.MAX_MESSAGES
+SHARED_TOKENS_PER_SPEAKER = 320 # room allowed for one speaker's entry in a shared answer (plan, avoid, one order, mood, say)
+# The schema of a shared answer, per speaker, in tokens (4 characters each; tests/test_shared_orders.py holds it to this
+# with every capped list full). It is larger than one cast decision's order item because each open verb is its own form
+# and a PETITION form carries the list of goods; a provider that caches the schema pays for it once.
+SHARED_SCHEMA_TOKENS_PER_SPEAKER = 1700
 # Cost guard (tests/test_sim.py): the most one briefing and one answer schema may weigh, in tokens
 # (estimated at 4 characters each). A new tab must fit inside, or something else must give way.
 BRIEFING_TOKEN_BUDGET = 9000     # a bound, not a sample (QA 2026-12-04, finding 4): every list a briefing reads is capped in config (BRIEFING_MAX_OPEN_OFFERS, _DEBTS, _CASES, _RECORDS, _NAMES; the letters' 3 answers and 3 words; the partners' 4), and the worst case -- tests/test_sim.py, test_the_briefing_with_every_list_full_stays_inside_its_budget: the 1586 start with every cast building razed or damaged, a stretch of the wall cried all run, offers from 12 houses with the longest words, and every capped list filled far past its cap with the longest names -- measures 8271 on seed 1700; 9000 leaves a margin of 729 (8%). Even caps of 1 leave it at 7666: most of the bound is the letters (3 offers, 3 answers, 3 words of up to 220 characters) and the fixed sections. Was 7000 over a sample with the debts, cases and gremio lists uncapped (45 open debts measured 7439), and 6000 before that.
@@ -1143,6 +1186,52 @@ def parse_json_decision(raw: str) -> Optional[dict]:
             "messages": [m for m in (d.get("messages") or []) if isinstance(m, dict)],
             "expect": ("{} {}".format(ex.get("move", ""), ex.get("why", "")).strip() if ex else ""),
             "mood": mood if mood in MOODS else "calculador", "voice": str(d.get("say") or "").strip()}
+
+
+def shared_speakers(schema: Optional[dict]) -> int:
+    """How many speakers a schema asks for: 0 for one agent's decision, the number of entries for a shared answer."""
+    props = (schema or {}).get("properties") or {}
+    return 0 if (not props or "say" in props) else len(props)
+
+
+def parse_json_shared(raw: str, names: List[str]) -> Dict[str, dict]:
+    """The shared typed answer: one JSON object with an entry per speaker, each carrying one order.
+    Returns {speaker: the keys the text parser gives, plus 'orders' (a list of one order object)}; a speaker
+    whose entry is missing or is not an object with an order is left out. {} if the answer is not such an object."""
+    if not raw:
+        return {}
+    t = raw.strip()
+    d, b = None, t.rfind("}")
+    for a in [i for i, ch in enumerate(t) if ch == "{"][:8]:      # prose before the object may hold a brace of its own
+        try:
+            d = json.loads(t[a:b + 1])
+        except ValueError:
+            d = None
+            continue
+        if isinstance(d, dict):
+            break
+    if not isinstance(d, dict):
+        return {}
+    # A key is the speaker's name as written; failing that, the one speaker it can only be once marks and case
+    # are set aside. Two speakers whose names differ only so are never told apart that way.
+    loose: Dict[str, List[str]] = {}
+    for n in names:
+        loose.setdefault(_norm(n), []).append(n)
+    out: Dict[str, dict] = {}
+    for key, e in d.items():
+        key = str(key).strip()
+        same = loose.get(_norm(key)) or []
+        name = key if key in names else (same[0] if len(same) == 1 else None)
+        order = e.get("order") if isinstance(e, dict) else None
+        if isinstance(order, list):              # a list where one order was asked: its first
+            order = next((x for x in order if isinstance(x, dict)), None)
+        if name is None or name in out or not isinstance(order, dict):
+            continue
+        mood = str(e.get("mood") or "").strip().lower()
+        out[name] = {"plan": str(e.get("plan") or "").strip(), "avoid": str(e.get("avoid") or "").strip(),
+                     "orders": [order], "action": "", "messages": [], "expect": "",
+                     "mood": mood if mood in MOODS else "calculador", "voice": str(e.get("say") or "").strip()}
+    return out
 
 
 # Warnings that are likely mistakes earn the one repair; a deliberate move (breaking a guild floor) and a
@@ -1469,8 +1558,9 @@ def call_local(prompt: str, model: str, schema: Optional[dict] = None) -> str:
     head = {"Content-Type": "application/json"}
     if os.environ.get("CEREBRO_LOCAL_KEY"):
         head["Authorization"] = "Bearer " + os.environ["CEREBRO_LOCAL_KEY"]
-    body = {"model": model or "local", "messages": [{"role": "user", "content": prompt}],
-            "max_tokens": int(os.environ.get("CEREBRO_LOCAL_MAX_TOKENS", "700"))}
+    # A shared answer (several speakers, one entry each) needs room for every entry: cut short it is not JSON at all.
+    room = max(int(os.environ.get("CEREBRO_LOCAL_MAX_TOKENS", "700")), SHARED_TOKENS_PER_SPEAKER * shared_speakers(schema))
+    body = {"model": model or "local", "messages": [{"role": "user", "content": prompt}], "max_tokens": room}
     if os.environ.get("CEREBRO_TEMPERATURE", "").strip():
         body["temperature"] = float(os.environ["CEREBRO_TEMPERATURE"])
     url, d = base + "/chat/completions", None
@@ -1563,6 +1653,9 @@ class Cerebro:
         self.on_orders = None
         self.on_preview = None
         self.on_messages = None
+        # With no cast, the speakers of a turn share one call. shared_help(names, speak_only) ->
+        # {"help": {name: [lines]}, "schema": {...}} gives each its own open orders and one schema for the answer.
+        self.shared_help = None
         self.show_options = os.environ.get("CEREBRO_OPTIONS", "1") != "0"     # the projected options table
         self.moods = list(MOODS)
         self.format = os.environ.get("CEREBRO_FORMAT", "json")      # "text" forces the old block format
@@ -1685,8 +1778,24 @@ class Cerebro:
 
         new = []
         typed = bool(self.cast and self.order_help and self.on_orders and self.format != "text")
+        # No cast: the speakers share one call, and each still answers with a typed order from its own list.
+        shared = bool(not self.cast and self.shared_help and self.on_orders and self.actions_enabled
+                      and self.format != "text" and self.provider in PROVIDER_CALLS)
         for batch in batches:
             schema = None
+            if shared:
+                try:
+                    # The Governor speaks here but the Hacienda's rule governs: he is given no order to write.
+                    h = self.shared_help([sp["name"] for sp in batch], [sp["name"] for sp in batch if sp.get("_governor")])
+                    for sp in batch:
+                        sp["_orders_help"] = h["help"][sp["name"]]
+                        sp["_typed"] = True
+                    schema = h["schema"]
+                except Exception as e:
+                    self.stats["last_error"] = "shared_help: {}".format(e)[:300]
+                    for sp in batch:
+                        sp.pop("_orders_help", None); sp.pop("_typed", None)
+                    schema = None
             if typed:
                 for sp in batch:
                     try:
@@ -1696,10 +1805,11 @@ class Cerebro:
                         sp["_options"] = self._seen_before(sp["name"], h.get("options") or [])
                     except Exception as e:
                         self.stats["last_error"] = "order_help: {}".format(e)[:300]
-            fmt = "json" if typed and all(sp.get("_orders_help") for sp in batch) else "text"
+            fmt = "json" if (typed or schema is not None) and all(sp.get("_orders_help") for sp in batch) else "text"
             prompt = build_unified_prompt(city, batch, self.memory, self.lang, fmt)
             raw, parsed, source = self._ask(prompt, [sp["name"] for sp in batch], schema if fmt == "json" else None)
-            made = [self._take(sp, parsed, source, city, prompt if fmt == "json" else None, schema) for sp in batch]
+            # A shared answer is not repaired (one speaker's refused order would ask all of them again): no preview.
+            made = [self._take(sp, parsed, source, city, prompt if (fmt == "json" and typed) else None, schema) for sp in batch]
             new.extend(made)
             self._journal(city["turn"], made, prompt, raw)
 
@@ -1735,10 +1845,16 @@ class Cerebro:
                 acct = self._account(prompt, raw)
                 self.stats["last_latency_s"] = round(time.time() - t0, 2)
                 self._record(kind, names, t0, acct)
-                typed = parse_json_decision(raw) if schema is not None and len(names) == 1 else None
+                typed = parse_json_decision(raw) if schema is not None and not shared_speakers(schema) and len(names) == 1 else None
+                several = parse_json_shared(raw, names) if shared_speakers(schema) else {}
                 if typed is not None:
                     parsed = {names[0]: typed}
                     self.stats["answers_json"] = self.stats.get("answers_json", 0) + 1
+                elif several:
+                    parsed = several
+                    self.stats["answers_json"] = self.stats.get("answers_json", 0) + 1
+                    if len(several) < len(names):
+                        self.stats["speakers_missing"] = self.stats.get("speakers_missing", 0) + len(names) - len(several)
                 else:
                     parsed = parse_output(raw, names)
                     if schema is not None:
@@ -1891,8 +2007,16 @@ class Cerebro:
         recent = list(said) + list(self.memory.get(name, []))   # the speaker's own lines count as the most recent
         got = parsed.get(name)
         src = source if got else "offline"
+        if got and sp.get("_typed") and not got.get("voice"):
+            # Its order stands; only the line is missing, and the stand-in lends one.
+            got["voice"] = offline_thought(sp, city, self._rng, recent)["voice"]
         if not got:
             got = offline_thought(sp, city, self._rng, recent)
+            if sp.get("_typed"):
+                # The model left this speaker out of a shared answer. The stand-in may speak, but it must not
+                # play: its text order is not one of the orders this speaker was shown.
+                got["action"] = "HOLD"
+                sp["_spoken_for"] = True
             if self.cast and name in self.cast:
                 # The model did not answer for a house it runs. The stand-in may
                 # speak, but it must not play: its orders fought the model's on the
@@ -1902,8 +2026,15 @@ class Cerebro:
         action = (got.get("action") or "HOLD").strip()
         applied, result = False, ""
         results: Optional[List[dict]] = None
-        if (isinstance(got.get("orders"), list) and src != "offline" and self.actions_enabled and self.on_orders
-                and self.cast and name in self.cast):
+        if sp.get("_spoken_for"):
+            action = "HOLD"                      # nothing is ordered in its name
+        elif sp.get("_typed") and sp.get("_governor") and name not in self.cast:
+            # He speaks; the Hacienda's rule governs. Nothing he writes here is an order.
+            action = "HOLD"
+            got["voice"], fixed = fill_and_lint(got.get("voice", ""), [])
+            self.stats["speech_repairs"] = self.stats.get("speech_repairs", 0) + fixed
+        elif (isinstance(got.get("orders"), list) and src != "offline" and self.actions_enabled and self.on_orders
+                and ((self.cast and name in self.cast) or sp.get("_typed"))):
             got, results = self._typed_orders(sp, got, city, prompt, schema)
             if not results:
                 results = [{"applied": True, "message": "mantiene sus órdenes", "text": "HOLD", "effect": ""}]
