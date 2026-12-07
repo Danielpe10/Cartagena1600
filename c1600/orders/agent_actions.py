@@ -1822,7 +1822,9 @@ _BLANKS = {"PRICE": {"pct": "<your % change>"}, "HIRE": {"n": "<how many>"}, "FI
            "STOCK": {"level": "<units to keep>", "max_price": "<most you pay, or null>"},
            "GIFT": {"amount": "<pesos>"}, "SMUGGLE": {"n": "<units>"}, "PROBANZA": {"amount": "<pesos to the witnesses, or 0>"},
            "PETITION": {"rate": "<rate>"}}
-_EXAMPLE = re.compile(r'^(\s*)(\{"verb":"([A-Z]+)".*?\})(\s{2,}.*|\s*)$')
+# An example is one flat JSON object at the head of the line; what follows it is its note. Matched by its braces,
+# not by the column the note starts at: a long example (STOCK of a long-named good) runs past the padding.
+_EXAMPLE = re.compile(r'^(\s*)(\{"verb":"([A-Z]+)"(?:[^{}]|\{[^{}]*\})*\})(\s.*|)$')
 
 
 def _blank_example(line: str) -> str:
@@ -1853,8 +1855,8 @@ def _turned(lines: List[str], by: int) -> List[str]:
         verb = m.group(3)
         if verb == "HOLD":
             tail.append(line)
-        elif verb == last_verb and not pending:
-            blocks[-1].append(line)
+        elif (verb == last_verb or (verb, last_verb) == ("NAY", "AYE")) and not pending and blocks:
+            blocks[-1].append(line)                      # a motion's NAY stays under its AYE, which carries the text
         else:
             blocks.append(pending + [line])
             pending = []
@@ -3157,6 +3159,16 @@ def _hurt_by(sim: Any, m: dict) -> List[str]:
     return sorted(x.name for x in _makers(sim, mine) if x.name != args["house"]) if mine else []
 
 
+def _some_names(names, turn: int) -> List[str]:
+    """At most config.BRIEFING_MAX_NAMES of them, so a list of houses has a bound; when there are more, the
+    window starts one further along each turn, so every one is offered in its turn."""
+    names, cap = list(names), max(0, int(config.BRIEFING_MAX_NAMES))
+    if len(names) <= cap:
+        return names
+    k = int(turn) % len(names)
+    return (names[k:] + names[:k])[:cap]
+
+
 def _cabildo_open(sim: Any, name: str, agent: Any, out: dict, add) -> None:
     book = getattr(sim, "cabildo", None)
     if book is None:
@@ -3164,10 +3176,13 @@ def _cabildo_open(sim: Any, name: str, agent: Any, out: dict, add) -> None:
     turn = getattr(sim, "turn", 0)
     if name not in book.candidates:
         add("STAND", '{"verb":"STAND"}', "for the Cabildo")
-    others = [c for c in book.candidates if c != book.ballots.get(name)]
+    every = [c for c in book.candidates if c != book.ballots.get(name)]
+    others = _some_names(every, turn)                    # capped: any house may STAND, so the list has no bound of its own
     if others:
-        out["houses"] = sorted(set(out["houses"]) | set(book.candidates))
-        add("VOTE", '{{"verb":"VOTE","house":"{}"}}'.format(others[0]), "one vote; candidates: {}".format(", ".join(book.candidates)), house=others)
+        out["houses"] = sorted(set(out["houses"]) | set(others))
+        more = len(every) - len(others)
+        add("VOTE", '{{"verb":"VOTE","house":"{}"}}'.format(others[0]), "one vote; candidates: {}{}".format(
+            ", ".join(others), " and {} more (offered on later turns)".format(more) if more else ""), house=others)
     if name not in book.seats:
         return
     waiting = sorted((m for m in book.open_motions() if name not in m["votes"]), key=lambda m: m["id"])
@@ -3190,6 +3205,7 @@ def _cabildo_open(sim: Any, name: str, agent: Any, out: dict, add) -> None:
     # A house it knows that could take the licence: alive, not itself, and without one already.
     lacking = [h for h in out["houses"] if h not in (name, GOVERNOR) and _alive(sim, h)
                and isinstance(getattr(_find_agent(sim, h), "licenses", None), set) and "trade" not in _find_agent(sim, h).licenses]
+    lacking = _some_names(lacking, turn)
     if lacking:
         add("NOMINATE", '{"verb":"NOMINATE","house":"<house>"}', "moves that a house be given a trade licence", house=lacking)
 

@@ -29,10 +29,10 @@ NOT_YOURS = re.compile(r"la casa no tiene|no tiene talleres|no vende|parte desco
 SAMPLE = {"pct": -10, "n": 2, "floor": 3, "amount": 5, "price": 300, "level": 20, "rate": 3}
 
 
-def _city(turns, start_1586=True, seed=1700):
+def _city(turns, start_1586=True, seed=1700, scenario="cartagena_1600"):
     from c1600.sim.engine import SimEngine
     config.START_1586_THIRDS = start_1586
-    sim = SimEngine(seed=seed, scenario="cartagena_1600")
+    sim = SimEngine(seed=seed, scenario=scenario) if scenario else SimEngine(seed=seed)
     tl = None
     with contextlib.redirect_stdout(io.StringIO()):
         for _ in range(turns):
@@ -130,6 +130,11 @@ def test_each_speaker_can_write_only_orders_on_what_is_its_own(room):
                     if (verb, f) in aa.ORDER_NEEDS or (verb == "STOCK" and f in ("good", "level", "auto")):
                         assert "null" not in json.dumps(spec.get("type")) and None not in spec.get("enum", []), \
                             "{} may leave '{}' null, and the reader would refuse it".format(verb, f)
+                first = next(_orders_of(form))
+                for f, spec in form["properties"].items():      # against the reader itself, not the table:
+                    if f != "verb" and ("null" in json.dumps(spec.get("type")) or None in spec.get("enum", [])):
+                        act, why = aa.order_from_json(dict(first, **{f: None}))
+                        assert act is not None, "{} may leave '{}' null and the reader refuses it: {}".format(verb, f, why)
                 for order in _orders_of(form):
                     r = aa.preview(sim, name, [order], sim.turn, c.GOOD_ES)[0]
                     seen += 1
@@ -284,6 +289,9 @@ def test_the_governor_speaks_with_no_cast_and_orders_nothing(room, monkeypatch):
     b, sent = _brain(monkeypatch, sim, lambda prompt, schema: _first_answer(schema))
     b.submit(tl)
     assert aa.GOVERNOR in sent[0][1]["properties"]
+    forms = sent[0][1]["properties"][aa.GOVERNOR]["properties"]["order"]["anyOf"]
+    assert [f["properties"]["verb"]["enum"] for f in forms] == [["HOLD"]], "the brain asks him to speak only"
+    assert 'alcabala now' not in sent[0][0] and '"verb":"SEIZE"' not in sent[0][0] and aa.SPEAK_ONLY_HELP in sent[0][0], "and shows him no order of his office"
     gov = next(t for t in b.thoughts_since(0) if t["name"] == aa.GOVERNOR)
     assert gov["action"] == "HOLD" and not gov["action_applied"] and "{1}" not in gov["voice"]
     assert not getattr(sim, "governor_is_agent", False), "the Hacienda's rule still governs"
@@ -363,19 +371,23 @@ def test_a_shared_briefing_stays_inside_the_briefing_budget(room):
     assert 3000 < worst < c.BRIEFING_TOKEN_BUDGET, worst
 
 
-def test_with_every_list_full_the_shared_briefing_and_its_schema_stay_inside_their_bounds(room):
-    """A bound, not a sample (A18; QA 2026-12-04 finding 4, QA 2026-12-07 finding 1): four seated houses of the 1586
-    city with their buildings razed or damaged, each owing 40 houses and owed by 40 (all overdue), 20 motions open
-    in the Cabildo, a stretch of the wall cried. The lists that can grow are capped in config, so 40 and 20 weigh
-    what 3 and 3 do."""
-    from c1600.systems import obras
-    sim, tl = _city(10)
+@pytest.mark.parametrize("scenario,start_1586", [("cartagena_1600", True), (None, False)])
+def test_with_every_list_full_the_shared_briefing_and_its_schema_stay_inside_their_bounds(room, monkeypatch, scenario, start_1586):
+    """A bound, not a sample (A18; QA 2026-12-04 finding 4, QA 2026-12-07 finding 1 and the re-check's finding 1):
+    the four seated houses with the most buildings, each owing 40 houses and owed by 40 (all overdue), 20 motions
+    open in the Cabildo, and every house of the city standing for it. On the 1586 city, and on the default
+    roster with the 1600 start (the server's own default). The lists that can grow are capped in config, so 40
+    loans, 20 motions and a city of candidates weigh what 3, 3 and 6 do."""
+    monkeypatch.setattr(config, "START_1586_THIRDS", start_1586)
+    sim, tl = _city(10, start_1586, scenario=scenario)
     makers = [a for a in sim.agents if not a.bankrupt and len(aa._npc_buildings(a)) >= 1 and aa._output_good(aa._npc_buildings(a)[0])]
     four = sorted(makers, key=lambda a: -len(aa._npc_buildings(a)))[:4]
     others = [a.name for a in sim.agents if a not in four][:40]
     book, cab = aa._sim_politics(sim), sim.cabildo
 
-    def fill(loans, motions):
+    def fill(loans, motions, standing=6):
+        for h in [a.name for a in sim.agents][:standing]:
+            cab.stand(h, sim.turn)
         for a in four:
             a.gold = 5000.0
             cab.seats[a.name] = "regidor"
@@ -396,16 +408,19 @@ def test_with_every_list_full_the_shared_briefing_and_its_schema_stay_inside_the
 
     fill(3, 3)
     p3, s3, _ = weigh()
-    fill(40, 20)
+    fill(40, 20, standing=len(sim.agents))
     p40, s40, h = weigh()
-    assert p40 < c.BRIEFING_TOKEN_BUDGET, p40
+    assert p40 < c.SHARED_BRIEFING_TOKEN_BUDGET, p40
     assert s40 < 4 * c.SHARED_SCHEMA_TOKENS_PER_SPEAKER, s40
     assert p40 - p3 < 150 and s40 - s3 < 150, "past the caps a longer list adds nothing: {} -> {}, {} -> {}".format(p3, p40, s3, s40)
     for name in h["help"]:
         forms = h["schema"]["properties"][name]["properties"]["order"]["anyOf"]
         verbs = [f["properties"]["verb"]["enum"][0] for f in forms]
         assert {"REPAY", "FORGIVE", "DEMAND", "AYE", "NAY"} <= set(verbs), "the full lists are there, capped"
+        assert max(len(json.dumps(e, ensure_ascii=False)) // 4 for e in h["schema"]["properties"].values()) < c.SHARED_SCHEMA_TOKENS_PER_SPEAKER
         for f in forms:
+            if f["properties"]["verb"]["enum"][0] in ("VOTE", "NOMINATE"):
+                assert len(f["properties"]["house"]["enum"]) <= config.BRIEFING_MAX_NAMES
             if f["properties"]["verb"]["enum"][0] in ("REPAY", "FORGIVE", "DEMAND"):
                 assert len(f["properties"]["house"]["enum"]) <= config.BRIEFING_MAX_DEBTS
             if f["properties"]["verb"]["enum"][0] in ("AYE", "NAY"):
@@ -476,9 +491,43 @@ def test_a_shared_briefing_shows_blanks_where_the_speaker_must_choose_a_number(r
     text = "\n".join(l for n in names for l in h["help"][n])
     assert '"pct":<your % change>' in text and '"n":<how many>' in text and '"level":<units to keep>' in text
     assert not re.search(r'"verb":"(PRICE|HIRE|FIRE|GIFT|SMUGGLE)"[^}]*"(pct|n|amount)":-?\d', text), "no sample number to copy"
+    stock = [l for l in text.split("\n") if l.lstrip().startswith('{"verb":"STOCK"') and '"auto":true' not in l.split("}")[0]]
+    assert len({l.split('"good":"')[1].split('"')[0] for l in stock}) >= 8 and max(len(l.split("}")[0]) for l in stock) > 62, \
+        "long-named goods are among them (their example runs past the note's column)"
+    for l in stock:
+        assert '"level":<units to keep>' in l and not re.search(r'"(level|max_price)":-?\d', l.split("}")[0]), l
+    for l in text.split("\n"):                          # every example line of every verb that has a blank
+        if l.lstrip().startswith('{"verb":"'):
+            m = aa._EXAMPLE.match(l)
+            assert m, "an example line the briefing does not know for one: " + l
+            for f in aa._BLANKS.get(m.group(3), ()):
+                assert not re.search(r'"%s":-?\d' % f, m.group(2)), l
     assert "now " in text and "at most " in text, "the facts beside each example are kept"
     cast_view = "\n".join(aa.orders_open(sim, names[0], c.GOOD_ES)["help"])
     assert "<your % change>" not in cast_view, "the cast's own briefing is as it was"
+
+
+def test_stock_and_a_motion_turn_as_blocks(room):
+    """QA 2026-12-07 (re-check) findings 2 and 4: STOCK leads the list on some turn like any other verb, and a
+    motion's NAY is never parted from the AYE line that carries the motion's text."""
+    sim, _ = _city(10)
+    cab = sim.cabildo
+    name = next(a.name for a in sim.agents if not a.bankrupt and '"verb":"STOCK"' in "\n".join(aa.orders_open(sim, a.name, c.GOOD_ES)["help"]))
+    cab.seats[name] = "regidor"
+    other = next(a.name for a in sim.agents if a.name != name)
+    for i in range(2):
+        cab.move(sim.turn, other, "TASA", {"good": "bread", "amount": 9.0}, "tasa de pan, moción {}".format(i))
+    plain = [aa._blank_example(l) for l in aa.orders_open(sim, name, c.GOOD_ES)["help"]]
+    assert any('"verb":"NAY"' in l for l in plain)
+    firsts = set()
+    for by in range(len(plain)):
+        turned = aa._turned(plain, by)
+        assert sorted(turned) == sorted(plain)
+        firsts.add(next(l for l in turned if l.lstrip().startswith('{"verb"')).split('"')[3])
+        for i, l in enumerate(turned):
+            if '"verb":"NAY"' in l:
+                assert '"verb":"AYE"' in turned[i - 1] and turned[i - 1].split('}')[0].split('"n":')[1] == l.split('}')[0].split('"n":')[1], turned[i - 1:i + 1]
+    assert "STOCK" in firsts and "NAY" not in firsts and "HOLD" not in firsts, firsts
 
 
 def test_the_list_starts_elsewhere_each_turn_and_loses_nothing(room):

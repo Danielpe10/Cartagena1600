@@ -1158,7 +1158,12 @@ SHARED_TOKENS_PER_SPEAKER = 320 # room allowed for one speaker's entry in a shar
 # The schema of a shared answer, per speaker, in tokens (4 characters each; tests/test_shared_orders.py holds it to this
 # with every capped list full). It is larger than one cast decision's order item because each open verb is its own form
 # and a PETITION form carries the list of goods; a provider that caches the schema pays for it once.
-SHARED_SCHEMA_TOKENS_PER_SPEAKER = 1700
+SHARED_SCHEMA_TOKENS_PER_SPEAKER = 2000    # worst measured 1852 (default roster, 1600 start, every list full, every house standing)
+# A shared briefing carries four speakers' open orders, so it has a bound of its own, above one cast house's
+# BRIEFING_TOKEN_BUDGET: with every capped list full and every house a candidate it measures 7632 on the 1586 city
+# and 9605 on the default roster with the 1600 start (4678 of that is the prompt without the order lists). It must
+# also leave the answer its room inside the local model's context (16384 as launched: 10500 + 4 x 320 fits).
+SHARED_BRIEFING_TOKEN_BUDGET = 10500
 # Cost guard (tests/test_sim.py): the most one briefing and one answer schema may weigh, in tokens
 # (estimated at 4 characters each). A new tab must fit inside, or something else must give way.
 BRIEFING_TOKEN_BUDGET = 9000     # a bound, not a sample (QA 2026-12-04, finding 4): every list a briefing reads is capped in config (BRIEFING_MAX_OPEN_OFFERS, _DEBTS, _CASES, _RECORDS, _NAMES; the letters' 3 answers and 3 words; the partners' 4), and the worst case -- tests/test_sim.py, test_the_briefing_with_every_list_full_stays_inside_its_budget: the 1586 start with every cast building razed or damaged, a stretch of the wall cried all run, offers from 12 houses with the longest words, and every capped list filled far past its cap with the longest names -- measures 8271 on seed 1700; 9000 leaves a margin of 729 (8%). Even caps of 1 leave it at 7666: most of the bound is the letters (3 offers, 3 answers, 3 words of up to 220 characters) and the fixed sections. Was 7000 over a sample with the debts, cases and gremio lists uncapped (45 open debts measured 7439), and 6000 before that.
