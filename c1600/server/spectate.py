@@ -63,18 +63,11 @@ def brain() -> cerebro.Cerebro:
     global _brain
     if _brain is None:
         _brain = cerebro.Cerebro()
-        _brain.on_action = _apply_action
+        # Every way the brain has into the simulation: text orders, typed orders, their preview, and what each
+        # speaker may order now (its own buildings, goods and houses). The brain runs on its own thread, so each
+        # call takes the step lock: an order is never read or applied half-way through a turn.
+        agent_actions.wire(_brain, lambda: _get_sim(), cerebro.GOOD_ES, lock=_step_lock)
     return _brain
-
-
-def _apply_action(name: str, action: str, turn: int):
-    """Called from the brain's thread.  Takes the step lock so an order is
-    never applied half-way through a turn."""
-    sim = _get_sim()
-    if sim is None:
-        return False, "sin simulación"
-    with _step_lock:
-        return agent_actions.apply(sim, name, action, sim.turn, cerebro.GOOD_ES)
 
 
 # ---------------------------------------------------------------------------

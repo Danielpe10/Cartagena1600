@@ -351,6 +351,36 @@ def test_rule_driven_builders_bid_through_the_same_gates(monkeypatch):
     assert muralla.rule_bids(e, e.turn) == 0 and not m.auction["bids"]
 
 
+def test_the_rule_bidder_sends_no_bid_the_gates_must_refuse(monkeypatch):
+    """Trace 2026-12-07 (run 20261206_225848_s1700_1586): 137 rule bids in 178 turns, all refused -- 102 from the
+    timber camp, the clay pit and the quarry, which hold "farm" and not the licence a bid needs, 35 from licensed
+    houses under the cash the gate asks. A rule house now bids only where the gate would hear it."""
+    e, m = _cried()
+    calls = []
+    real = aa.apply
+    monkeypatch.setattr(aa, "apply", lambda sim, n, text, t, *x: calls.append(n) or real(sim, n, text, t, *x))
+    trades = set(config.MURALLA_RULE_BIDDER_CHAINS)
+    in_trade = [a for a in e.agents if isinstance(a, Casa) and not a.bankrupt
+                and any(getattr(getattr(b, "chain", None), "name", None) in trades for b in a.buildings)]
+    unlicensed = [a for a in in_trade if config.MURALLA_BID_LICENCE not in a.licenses]
+    licensed = [a for a in in_trade if config.MURALLA_BID_LICENCE in a.licenses]
+    assert unlicensed and licensed, "the roster has builders' trades on both sides of the licence"
+    for a in in_trade:
+        a.gold = 3000.0
+    poor = licensed[0]
+    poor.gold = float(config.MURALLA_BID_MIN_CASH) - 1.0
+    rng_before = e.rng.getstate()
+    muralla.rule_bids(e, e.turn)
+    assert calls and not set(calls) & ({a.name for a in unlicensed} | {poor.name})
+    assert set(calls) == set(m.auction["bids"]), "every bid sent was accepted"
+    assert e.rng.getstate() != rng_before, "the margins are still drawn (the generator runs as it did)"
+    held = next(a for a in licensed if a.name in m.auction["bids"])
+    monkeypatch.setattr(m, "contract_of", lambda name: {"n": 1} if name == held.name else None)
+    m.auction["bids"].clear(); calls.clear()
+    muralla.rule_bids(e, e.turn)
+    assert held.name not in calls, "a house with a stretch in its charge does not bid for another"
+
+
 def test_a_players_building_house_bids_through_the_same_gates(monkeypatch):
     e, m = _cried(monkeypatch=monkeypatch)
     e.add_player("Don Diego", "comerciante")

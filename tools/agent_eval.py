@@ -130,7 +130,7 @@ def score_run(seed, base, trial, orders, status, memory, cast) -> dict:
     st = status or {}
     return {"seed": seed, "agents": agents, "world": st.get("world", {}),
             "model": {k: st.get(k) for k in ("model_used", "calls", "errors", "cost_usd", "tokens_in", "tokens_out",
-                                             "tokens_reasoning", "tokens_cached", "answers_json", "answers_text_fallback", "repairs_asked",
+                                             "tokens_reasoning", "tokens_cached", "answers_json", "answers_text_fallback", "answers_cut_short", "repairs_asked",
                                              "repairs_taken", "speech_repairs", "messages_sent", "messages_refused",
                                              "cast_turns_missed", "schema_refused", "budget_stopped_turn")},
             "report": st.get("report") or {}}
