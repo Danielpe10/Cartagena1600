@@ -531,7 +531,7 @@
    "about": "2026-12-02 the Plaza Mayor composed by hand (Daniel: 'this was the beating heart'). Plan coordinates. Only the west (low c) and north (low r) sides can show a front to the square in this view, so the grand buildings stand there: the cathedral (front +c, as drawn) and an arcaded row on the west; the governor's palace (front +r) and the cabildo (turned to face +r) on the north, either side of the Calle Real. 'ground' is [along c, along r] as it stands.",
    "items": [
     {
-     "sprite": "catedral_mayor|catedral",
+     "sprite": "catedral_sin_torre|catedral_mayor|catedral",
      "at": [
       51,
       220
@@ -540,6 +540,7 @@
       11,
       8
      ],
+     "flip": true,
      "landmark": "Catedral",
      "margin": 1
     },

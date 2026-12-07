@@ -322,7 +322,7 @@ WORKS_OF = {
     # obras-1's catedral_obra is published and not used: too small, too plain, too far built (Daniel, 2026-12-06)
     # catedral-1 (2026-12-07): the church was roofed in 1585 and shot open in 1586, so its works are a repair.
     # Used once the sheet is published; obras-3's catedral_en_obra (a site a third up) contradicts the source.
-    "catedral_reparo": ["catedral_mayor", "catedral"],
+    "catedral_reparo": ["catedral_sin_torre", "catedral_mayor", "catedral"],
     "obra_iglesia": ["iglesia_santo_domingo", "iglesia_san_francisco", "iglesia_trinidad", "convento",
                      "convento_huerta", "hospital_lazaro"],
     "obra_portales": ["palacio_gobernador", "casa_gobierno", "cabildo", "cabildo_mayor", "portales_a", "portales_b"],
@@ -346,6 +346,8 @@ RUIN_OF = {
     "ruina_bodega": ["taberna", "bodega_grande", "aduana", "aduana_real", "mercado"],
     # ruinas-3 (approved 2026-12-03)
     "ruina_madera": ["bodega", "granero", "aserradero", "astillero", "tinglado"],
+    # catedral-1: the church as Drake's guns left it in 1586, one side shot open (LORE_1586.md §3, §12)
+    "catedral_herida": ["catedral_sin_torre", "catedral_mayor", "catedral"],
     "ruina_iglesia": ["iglesia_santo_domingo", "iglesia_san_francisco", "iglesia_trinidad", "convento",
                       "convento_huerta", "hospital_lazaro"],
     "ruina_portales": ["palacio_gobernador", "casa_gobierno", "cabildo", "cabildo_mayor", "portales_a", "portales_b"],

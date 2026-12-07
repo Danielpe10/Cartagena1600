@@ -890,7 +890,11 @@ def spectate_stage_sprite(sid: str, stage: str):
                 if sp is None:
                     return None
                 im = Image.open(os.path.join(_ROOT, "static", sprites[sp]["image"])).convert("RGBA")
-                return im if im.size == img.size else im.resize(img.size, Image.LANCZOS)
+                if im.size == img.size or im.width != img.width:
+                    return im if im.size == img.size else im.resize(img.size, Image.LANCZOS)
+                same = Image.new("RGBA", img.size, (0, 0, 0, 0))   # one sheet, one width: stand it on the
+                same.paste(im, (0, img.height - im.height))        # same base line, unscaled
+                return same
             # Drawn art or the neglected house, never a burn or a shell cut in code and never one picture
             # pasted on another: those read as broken (Daniel, 2026-12-06).
             out = None

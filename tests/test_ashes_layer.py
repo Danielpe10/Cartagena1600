@@ -139,7 +139,10 @@ def test_stand_ins_well_and_warehouse(city):
     by = {pl[it["i"]].get("landmark"): it for it in res["items"] if pl[it["i"]].get("landmark")}
     assert by["Aduana"]["sprite"] == "bodega_grande" and by["Aduana"]["show"]
     assert any(it["show"] and it.get("replaced") == "fuente_mayor" and it["sprite"] == "pozo" for it in res["items"])
-    assert by["Catedral"]["stage"] == "en_obra" and by["Santo Domingo"]["stage"] == "en_ruinas"
+    # the cathedral: shot open in 1586, under repair from 1587 (Isaza Londoño; LORE_1586.md §12)
+    assert by["Catedral"]["stage"] == "en_ruinas" and by["Santo Domingo"]["stage"] == "en_ruinas"
+    y87 = {pl[it["i"]].get("landmark"): it for it in _show(city, 1587)["items"] if pl[it["i"]].get("landmark")}
+    assert y87["Catedral"]["stage"] == "en_obra"
     late = {pl[it["i"]].get("landmark"): it for it in _show(city, 1625)["items"] if pl[it["i"]].get("landmark")}
     assert late["Aduana"]["sprite"] == "aduana_real" and late["Aduana"]["show"]
 
