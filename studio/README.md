@@ -878,3 +878,17 @@ sides still reading as a road, no visible quay edge, one prop five times.
 - `obras-2` ordered, back and packed (4 of 4 PASS): the four house families being rebuilt, scaffold drawn as part of
   each. The lime casks came out green, not white. Awaits Daniel, with `chamuscadas-1` and `obras-1`.
 - **Rule learned:** never compose a stage by pasting one sprite on another. A stage is one drawing or it is not shown.
+
+### 2026-12-06 (night) — three sheets approved and published; the cathedral redrawn (`obras-3`, awaits Daniel)
+- Daniel approved `chamuscadas-1`, `obras-2` and `obras-1` except its cathedral ("bigger, grander, but less built").
+  Published: 176 sprites. `catedral_obra` is published and not used.
+- `obras-3` ordered and back: `catedral_en_obra` (walls a third up, columns, the great doorway, a treadwheel crane),
+  and the works stage for churches, arcaded buildings and timber buildings. 4 of 4 PASS after two fixes to `pack`:
+  - the cathedral is so large that the objects' rectangles overlap, and each sprite carried a corner of its
+    neighbour: where rectangles overlap, a sprite now keeps only its own connected pixels (`_own_masks`);
+  - the timber frame's plank pile was a fifth object and the two big rectangles were joined instead: the smallest
+    piece now joins its nearest neighbour. Checked on all 44 recorded sheets without writing: only `obras-3` changes.
+- A mistake to avoid: repacking every sheet to check a change overwrote `art_raw/_packed` (older sheets do not
+  repack byte for byte today). Restored from a copy taken first; nothing published changed. The review pictures
+  of the older sheets in `art_raw/_review` were redrawn by that run.
+- **Rule learned:** to test a change to `pack`, compare its decisions in memory; never repack an approved sheet.
