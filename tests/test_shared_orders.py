@@ -450,7 +450,7 @@ def test_wire_takes_a_way_to_get_the_simulation_and_holds_the_hosts_lock(room):
     assert b.on_action(name, "HOLD", sim.turn)[0] is True and held == [True, False]
     from unittest import mock
     b2 = c.Cerebro(provider="offline", background=False, cast=[])
-    aa.wire(b2, mock.Mock(return_value=None, agents=sim.agents, turn=sim.turn), c.GOOD_ES)     # a double that can be called is still the simulation
+    aa.wire(b2, mock.Mock(return_value=None, agents=sim.agents, turn=sim.turn, seed=None, scenario=None), c.GOOD_ES)     # a double that can be called is still the simulation
     assert b2.on_action("nadie", "HOLD", 1) == (False, "no dirige una casa")
     for call in (lambda: b.shared_help([name]), lambda: b.order_help(name), lambda: b.on_orders(name, [{"verb": "HOLD"}], sim.turn),
                  lambda: b.on_preview(name, [{"verb": "HOLD"}], sim.turn)):
