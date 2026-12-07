@@ -186,7 +186,7 @@ def dispatch(sim: Any, player: Any, ship_id: Any, good: str, qty: Any, destinati
     cargo cut to the hold, and that cargo on hand."""
     text = "DISPATCH ship {} {} {} to {}".format(ship_id, good, qty, destination)
     q, sid = _qty(qty), _number(ship_id)
-    if not good or q is None or sid is None or sid != int(sid) or not isinstance(destination, str):
+    if not good or q is None or sid is None or sid != int(sid) or not isinstance(destination, str) or not destination:
         return _record(sim, player, text, False, "shape", "faltan campos: ship_id, good, una cantidad mayor que 0 y un puerto")
     vessel = next((s for s in getattr(player, "ships", None) or [] if s.get("id") == int(sid)), None)
     if vessel is None:
@@ -248,8 +248,10 @@ def cancel(sim: Any, player: Any, what: str, ref: Any) -> Verdict:
         missing = ("no hay orden de compra de {}" if what == "buy_order" else "no hay venta fijada de {}").format(ref)
     elif what == "workers":
         n = _number(ref)
-        found = n is not None and n == int(n) and _building(player, int(n)) is not None
-        missing = "edificio {} no encontrado".format(ref)
+        pb = _building(player, int(n)) if n is not None and n == int(n) else None
+        found = pb is not None and any(getattr(b, "player_worker_target", None) is not None
+                                       for b in getattr(pb.agent, "buildings", []) or [])
+        missing = ("edificio {} no encontrado" if pb is None else "el edificio {} no tiene brazos fijados").format(ref)
     else:
         return _record(sim, player, text, False, "shape", "no se puede cancelar: {}".format(what))
     if not found:

@@ -250,6 +250,17 @@ def test_a_voyage_names_a_real_port_a_ship_in_port_and_cargo_on_hand(client):
     r = c.post("/api/player/dispatch", json=dict(body, destination="havana"))            # at sea now
     assert r.status_code == 422 and r.get_json()["gate"] == "standing"
     assert [d["passed"] for d in _decisions()[-5:]] == [False, False, False, True, False]
+    p.ships[0]["status"] = "docked"
+    r = c.post("/api/player/dispatch", json={"ship_id": sid, "good": "grain", "qty": 1})     # no port: no default
+    assert r.status_code == 422 and r.get_json()["gate"] == "shape" and p.ships[0]["status"] == "docked"
+
+
+def test_a_contract_with_an_unknown_supplier_leaves_no_passed_record(client):
+    c, sim = client
+    n = len(_decisions()) if os.path.exists(agent_actions.DECISIONS_FILE) else 0
+    r = c.post("/api/player/contract", json={"good": "grain", "agent_id": 10 ** 9, "qty_per_turn": 2, "max_price": 3})
+    assert r.status_code == 404 and not sim.player.contracts
+    assert (len(_decisions()) if os.path.exists(agent_actions.DECISIONS_FILE) else 0) == n
 
 
 def test_a_route_runs_between_the_storehouse_and_the_players_own_buildings(client):
@@ -286,6 +297,14 @@ def test_every_cancel_is_checked_for_standing_and_recorded(client):
     assert c.post("/api/player/buy_order", json={"good": "grain", "quantity": 5, "max_price": 3}).status_code == 200
     assert c.post("/api/player/sell_floor", json={"good": "grain", "quantity": 5, "min_price": 3}).status_code == 200
     assert c.patch("/api/player/building/0/workers", json={"workers": 3}).status_code == 200
+    # a wrong id or good while a real one is held is still refused, and nothing is removed
+    for verb, url, body in [("delete", "/api/player/contract/{}".format(cid + 50), None),
+                            ("delete", "/api/player/route/{}".format(rid + 50), None),
+                            ("delete", "/api/player/buy_order", {"good": "cloth"}),
+                            ("delete", "/api/player/sell_floor", {"good": "cloth"})]:
+        r = getattr(c, verb)(url, json=body)
+        assert r.status_code == 404 and r.get_json()["gate"] == "standing", (url, r.status_code, r.get_json())
+    assert len(p.contracts) == 1 and len(p.routes) == 1 and len(p._standing_buys) == 1 and len(p._standing_sells) == 1
     v = agent_actions.STATE_VERSION
     for verb, url, body in [("delete", "/api/player/contract/{}".format(cid), None),
                             ("delete", "/api/player/route/{}".format(rid), None),
@@ -299,4 +318,6 @@ def test_every_cancel_is_checked_for_standing_and_recorded(client):
     assert all(b.player_worker_target is None for b in p.buildings[0].agent.buildings)
     last = _decisions()[-5:]
     assert all(d["passed"] and d["text"].startswith("CANCEL") for d in last)
+    r = c.post("/api/player/building/0/workers/reset")            # nothing set any more: refused like the others
+    assert r.status_code == 404 and r.get_json()["gate"] == "standing"
     sim.run_turn()

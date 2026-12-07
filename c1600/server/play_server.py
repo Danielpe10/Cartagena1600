@@ -5036,7 +5036,8 @@ async function submitDispatch() {{
       const portInfo  = EXPORT_PORTS_JS[destination] || {{}};
       const portLabel = (document.getElementById('dispatchPort').selectedOptions[0]?.text || destination).split(' — ')[0];
       msg.textContent = '\u2713 ' + d.ship.name + ' zarp\xf3 hacia ' + portLabel
-        + ' con ' + qty + ' u. de ' + (GOOD_NAMES[good]||good)
+        + ' con ' + d.ship.cargo_qty + ' u. de ' + (GOOD_NAMES[good]||good)
+        + (d.ship.cargo_qty < qty ? ' (la bodega no lleva más)' : '')
         + '! Regresa turno ' + d.ship.return_turn + '.';
       msg.className = 'form-msg ok';
       _playerData = d.player;
@@ -5536,7 +5537,7 @@ def player_dispatch():
     ship_id     = body.get("ship_id")
     good        = body.get("good", "")
     qty         = body.get("qty", 0.0)
-    destination = body.get("destination", "portobelo")
+    destination = body.get("destination")           # no default: the gate refuses a voyage with no port
     if ship_id is None:
         return jsonify({"error": "Falta campo: ship_id"}), 400
     ok, gate, msg, val = player_gates.dispatch(_sim, player, ship_id, good, qty, destination)
@@ -5604,11 +5605,7 @@ def player_add_contract():
     agent_id   = body.get("agent_id")
     if agent_id is None:
         return jsonify({"error": "Falta campo: agent_id"}), 400
-    ok, gate, msg, val = player_gates.contract(_sim, player, good, body.get("qty_per_turn"), body.get("max_price"))
-    if not ok:
-        return jsonify({"error": msg, "gate": gate}), 422
-    qty, max_price = val
-    # Look up agent name
+    # Look up agent name (before the gate: what the gate records as passed is then applied)
     agent_map  = {a.id: a for a in _sim.agents}
     try:
         agent  = agent_map.get(int(agent_id))
@@ -5616,6 +5613,10 @@ def player_add_contract():
         agent  = None
     if agent is None:
         return jsonify({"error": f"Agente {agent_id} no encontrado"}), 404
+    ok, gate, msg, val = player_gates.contract(_sim, player, good, body.get("qty_per_turn"), body.get("max_price"))
+    if not ok:
+        return jsonify({"error": msg, "gate": gate}), 422
+    qty, max_price = val
     contract = player.add_contract(good, int(agent_id), agent.name, qty, max_price)
     return jsonify({"ok": True, "message": msg, "contract": contract, "player": player.to_dict()})
 
