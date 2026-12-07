@@ -305,7 +305,7 @@ if __name__ == "__main__":
         print(__doc__)
 
 
-# Which approved scorched house stands in for each standing sprite (chamuscadas-1, ordered 2026-12-06): the same
+# Which approved scorched house stands in for each standing sprite (chamuscadas-1, approved 2026-12-06): the same
 # families as the shells of ruinas-1. Until a copy publishes them the scorched stage is made in code (scorched).
 SCORCHED_OF = {
     "chamuscada_casa_alta": ["casa_alta", "casa_balcon", "casa_esquina", "casona", "casa_tienda", "meson", "posada",
@@ -317,9 +317,14 @@ SCORCHED_OF = {
 }
 
 # Which drawn works stage stands in for each standing sprite: the building being rebuilt, its scaffolding part of
-# the drawing (obras-1 and obras-2, ordered 2026-12-06). The same families as the shells of ruinas-1.
+# the drawing (obras-2 approved 2026-12-06; obras-3 ordered the same day). The same families as the shells of ruinas-1.
 WORKS_OF = {
-    "catedral_obra": ["catedral_mayor", "catedral"],
+    # obras-1's catedral_obra is published and not used: too small, too plain, too far built (Daniel, 2026-12-06)
+    "catedral_en_obra": ["catedral_mayor", "catedral"],
+    "obra_iglesia": ["iglesia_santo_domingo", "iglesia_san_francisco", "iglesia_trinidad", "convento",
+                     "convento_huerta", "hospital_lazaro"],
+    "obra_portales": ["palacio_gobernador", "casa_gobierno", "cabildo", "cabildo_mayor", "portales_a", "portales_b"],
+    "obra_madera": ["bodega", "granero", "aserradero", "astillero", "tinglado"],
     "obra_casa_alta": ["casa_alta", "casa_balcon", "casa_esquina", "casona", "casa_tienda", "meson", "posada",
                        "escritorio", "botica", "casa_moneda", "cuartel", "hospital", "palacio"],
     "obra_casa_baja": ["casa_baja", "taller", "panaderia", "sastreria", "confiteria", "destileria", "ahumadero",

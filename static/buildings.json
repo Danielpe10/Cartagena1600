@@ -2132,6 +2132,162 @@
       ],
       "sheet": "ruinas-4",
       "kind": "objects"
+    },
+    "chamuscada_casa_alta": {
+      "image": "buildings/chamuscada_casa_alta.png",
+      "w": 128,
+      "h": 151,
+      "scale": 2,
+      "anchor_x": 64,
+      "footprint": [
+        2,
+        2
+      ],
+      "sheet": "chamuscadas-1",
+      "kind": "buildings"
+    },
+    "chamuscada_casa_baja": {
+      "image": "buildings/chamuscada_casa_baja.png",
+      "w": 160,
+      "h": 166,
+      "scale": 2,
+      "anchor_x": 64,
+      "footprint": [
+        2,
+        3
+      ],
+      "sheet": "chamuscadas-1",
+      "kind": "buildings"
+    },
+    "chamuscada_bohio": {
+      "image": "buildings/chamuscada_bohio.png",
+      "w": 128,
+      "h": 128,
+      "scale": 2,
+      "anchor_x": 64,
+      "footprint": [
+        2,
+        2
+      ],
+      "sheet": "chamuscadas-1",
+      "kind": "buildings"
+    },
+    "chamuscada_bodega": {
+      "image": "buildings/chamuscada_bodega.png",
+      "w": 160,
+      "h": 149,
+      "scale": 2,
+      "anchor_x": 64,
+      "footprint": [
+        2,
+        3
+      ],
+      "sheet": "chamuscadas-1",
+      "kind": "buildings"
+    },
+    "obra_casa_alta": {
+      "image": "buildings/obra_casa_alta.png",
+      "w": 128,
+      "h": 124,
+      "scale": 2,
+      "anchor_x": 64,
+      "footprint": [
+        2,
+        2
+      ],
+      "sheet": "obras-2",
+      "kind": "buildings"
+    },
+    "obra_casa_baja": {
+      "image": "buildings/obra_casa_baja.png",
+      "w": 160,
+      "h": 142,
+      "scale": 2,
+      "anchor_x": 64,
+      "footprint": [
+        2,
+        3
+      ],
+      "sheet": "obras-2",
+      "kind": "buildings"
+    },
+    "obra_bohio": {
+      "image": "buildings/obra_bohio.png",
+      "w": 128,
+      "h": 112,
+      "scale": 2,
+      "anchor_x": 64,
+      "footprint": [
+        2,
+        2
+      ],
+      "sheet": "obras-2",
+      "kind": "buildings"
+    },
+    "obra_bodega": {
+      "image": "buildings/obra_bodega.png",
+      "w": 160,
+      "h": 128,
+      "scale": 2,
+      "anchor_x": 96,
+      "footprint": [
+        3,
+        2
+      ],
+      "sheet": "obras-2",
+      "kind": "buildings"
+    },
+    "catedral_obra": {
+      "image": "buildings/catedral_obra.png",
+      "w": 608,
+      "h": 525,
+      "scale": 1,
+      "anchor_x": 256,
+      "footprint": [
+        8,
+        11
+      ],
+      "sheet": "obras-1",
+      "kind": "objects"
+    },
+    "pozo_grande": {
+      "image": "buildings/pozo_grande.png",
+      "w": 192,
+      "h": 219,
+      "scale": 2,
+      "anchor_x": 96,
+      "footprint": [
+        3,
+        3
+      ],
+      "sheet": "obras-1",
+      "kind": "objects"
+    },
+    "empalizada": {
+      "image": "buildings/empalizada.png",
+      "w": 160,
+      "h": 128,
+      "scale": 2,
+      "anchor_x": 128,
+      "footprint": [
+        4,
+        1
+      ],
+      "sheet": "obras-1",
+      "kind": "objects"
+    },
+    "solar": {
+      "image": "buildings/solar.png",
+      "w": 128,
+      "h": 76,
+      "scale": 2,
+      "anchor_x": 64,
+      "footprint": [
+        2,
+        2
+      ],
+      "sheet": "obras-1",
+      "kind": "objects"
     }
   }
 }
