@@ -144,10 +144,13 @@ def test_stand_ins_well_and_warehouse(city):
     assert by["palace"]["sprite"] == "casa_gobierno" and by["Cabildo"]["sprite"] == "cabildo_mayor"
     assert not any(it["show"] and pl[it["i"]]["sprite"] == "fuente_mayor" for it in res["items"])
     assert any(a["sprite"] == "pozo" and a["name"] == "Plaza de los Xagueyes" for a in res["added"])
-    # the cathedral: shot open in 1586, under repair from 1587 (Isaza Londoño; LORE_1586.md §12)
+    # the cathedral: shot open in 1586 and shown so until 1590 (Daniel 2026-12-07; the repairs began in 1587:
+    # Isaza Londoño; LORE_1586.md §12), under repair from 1590
     assert by["Catedral"]["stage"] == "en_ruinas" and by["Santo Domingo"]["stage"] == "en_obra"
-    y87 = {pl[it["i"]].get("landmark"): it for it in _show(city, 1587)["items"] if pl[it["i"]].get("landmark")}
-    assert y87["Catedral"]["stage"] == "en_obra"
+    y89 = {pl[it["i"]].get("landmark"): it for it in _show(city, 1589)["items"] if pl[it["i"]].get("landmark")}
+    assert y89["Catedral"]["stage"] == "en_ruinas"
+    y90 = {pl[it["i"]].get("landmark"): it for it in _show(city, 1590)["items"] if pl[it["i"]].get("landmark")}
+    assert y90["Catedral"]["stage"] == "en_obra"
     late = {pl[it["i"]].get("landmark"): it for it in _show(city, 1625)["items"] if pl[it["i"]].get("landmark")}
     assert late["Aduana"]["sprite"] == "aduana_real" and late["Aduana"]["show"]
 

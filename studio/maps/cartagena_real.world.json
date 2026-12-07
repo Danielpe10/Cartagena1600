@@ -677,14 +677,15 @@
     {
      "sprite": "ceiba",
      "at": [
-      64,
-      223
+      71,
+      222
      ],
      "ground": [
-      2,
-      2
+      3,
+      3
      ],
-     "margin": 0
+     "margin": 0,
+     "note": "A big ceiba in the middle of the square, drawn half as big again (Daniel 2026-12-07). A picture choice: no source puts a tree on the colonial Plaza Mayor, which was kept open for the market and processions"
     },
     {
      "sprite": "portales_b|casa_balcon",
@@ -798,7 +799,7 @@
     {
      "sprite": "puesto_tela",
      "at": [
-      74,
+      75,
       223
      ],
      "ground": [
