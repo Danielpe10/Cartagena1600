@@ -708,7 +708,7 @@ def _execute(sim: Any, agent: Any, name: str, act: dict, turn: int,
             per = float(((RECIPES.get(_output_good(b)) or {}).get("inputs") or {}).get(inp, 0.0) or 0.0)
             if row["on_hand"] < per:
                 act["_gate"] = "means"
-                return False, "{}: un lote pide {:g} {} y hay {:.0f}; primero insumo, después brazos".format(
+                return False, "{}: un lote pide {:g} {} y hay {:.1f}; primero insumo, después brazos".format(
                     row["where"], per, inp, row["on_hand"])
         if row and row["enough_for"] is not None and row["can_make"] and target > int(b.workers) \
                 and row["enough_for"] < row["can_make"] * config.AGENT_HIRE_MIN_INPUT_COVER:

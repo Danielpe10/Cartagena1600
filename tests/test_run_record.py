@@ -266,7 +266,8 @@ def test_an_ending_cut_off_after_a_checkpoint_is_finished_not_refused(out, monke
     path = lambda n: os.path.join(rec.folder, n)
     meta = json.load(open(path("run.json"), encoding="utf-8"))
     assert "files" not in meta and meta["reason"] == "server stopped"      # not finished: the files come last
-    ended = meta["ended"]
+    meta["ended"] = ended = "2000-01-01T00:00:00"                 # an overwrite would show (QA N9: same second)
+    json.dump(meta, open(path("run.json"), "w", encoding="utf-8"))
     for n in ("run.txt", "report.html"):                           # the checkpoint's, older than the ending's save
         os.utime(path(n), (1_000_000_000, 1_000_000_000))
     finish_run.finish(rec.folder)
