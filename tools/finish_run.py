@@ -19,11 +19,12 @@ def finish(folder: str) -> str:
     d = os.path.abspath(folder)
     with open(os.path.join(d, "run.json"), encoding="utf-8") as f:
         meta = json.load(f)
-    # run.txt and report.html are written after the save: older than it, they are a "Guardar log" checkpoint's, not this
-    # ending's (QA 2026-12-04, N2), and count as missing
+    # run.txt and report.html are written after the save: older than it, after a "Guardar log" checkpoint, they are the
+    # checkpoint's, not this ending's (QA 2026-12-04, N2), and count as missing.  Only where run.json lists a checkpoint:
+    # a copy that gives every file new times (an unzipped run) is otherwise judged by run.json alone (N8)
     saved = os.path.getmtime(os.path.join(d, "world_final.sav"))
-    stale = {n for n in ("run.txt", "report.html")
-             if os.path.exists(os.path.join(d, n)) and os.path.getmtime(os.path.join(d, n)) < saved}
+    stale = {n for n in ("run.txt", "report.html") if meta.get("checkpoints")
+             and os.path.exists(os.path.join(d, n)) and os.path.getmtime(os.path.join(d, n)) < saved}
     if meta.get("reason") and meta.get("files") and not stale:
         raise SystemExit("already finished ({}): nothing to do".format(meta["reason"]))
     have = set(os.listdir(d)) - stale

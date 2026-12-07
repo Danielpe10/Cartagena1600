@@ -125,8 +125,10 @@ def test_a_house_with_two_farms_of_one_crop_keeps_its_stock_and_moves_none(sim):
     import copy
     house = next(a for a in sim.agents if getattr(a, "farms", None) and not a.bankrupt)
     raw = house.farms[0].chain.raw
-    house.farms.append(copy.copy(house.farms[0]))
-    keep = sim._bodega_thresholds(house, config.BODEGA_DEPOSIT_EXCESS_TURNS)[raw]
+    house.buildings.append(copy.copy(house.farms[0]))              # Casa.farms is rebuilt from buildings (QA N5)
+    assert len(house.farms) == 2
+    turns = config.BODEGA_DEPOSIT_EXCESS_TURNS                     # the joint figure worked out here, not by the helper
+    keep = sum(f.land * f._yield_per_field * turns for f in house.farms if f.chain.raw == raw)   # under test (QA N5)
     assert keep > 2 * config.BODEGA_KEEP_FLOOR_RAW                 # one farm's figure alone would send half away
     assert any(not b.bankrupt and b.capacity_free >= keep for b in sim.bodegas)   # room enough: a deposit could happen
     house.inventory[raw] = keep

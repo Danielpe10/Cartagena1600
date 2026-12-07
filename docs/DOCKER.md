@@ -119,6 +119,10 @@ The brain's own figures (calls, errors, last_error) are at http://127.0.0.1:5000
   can hold a credential) (`CARTAGENA_GITDIR`, default `..\_review_Cartagena1600\.git`) and
   `run_record._head_from_files` reads them from there. Whether the tree had uncommitted changes is not known there
   (`"uncommitted": null`).
+  All four must exist before `up`: Docker Desktop does not refuse a missing one, it makes an empty folder by that
+  name inside `.git` (an empty `packed-refs` folder can break git). `packed-refs` comes with a clone (or
+  `git pack-refs --all`); `worktrees` exists while any worktree does. Check with
+  `Test-Path ..\_review_Cartagena1600\.git\packed-refs -PathType Leaf` and `... \.git\worktrees`.
 - If a run's ending was cut off (`run.json` has no `"files"`: the ending writes that last), finish it from its save:
   `..\_review_Cartagena1600\.venv\Scripts\python.exe tools/finish_run.py logs/runs/<run folder>`.
 - The run folders are named by the local time; the container uses `TZ=America/Bogota` (the laptop's zone). Set
