@@ -64,7 +64,23 @@ Code only, no new art.
 
 Checked (2026-12-07, headless Chrome, real-plan map): no page errors. 416 trees swaying and 40 clouds at 82 fps
 on the last view. The palm's foot stays fixed. The music rested after one pass (139 s) and came back after the
-rest. **Not checked:** how it sounds (nobody has listened yet), the standard map by eye, a run of several hours.
+rest. Daniel listened and approved (2026-12-07).
+
+**One-hour soak (gate 5), 2026-12-07,** headless Chrome with sound muted, real-plan map, the tab hidden for minutes
+10-20 and 30-45. Two runs:
+- First run: no page errors; 27 songs, none overlapping, music on 29% of the hour; one-shots never overlapped each
+  other (smallest gap 8.0 s). Faults: 6 one-shots played over songs (5 while hidden: the page told the ambience
+  about songs from its drawing loop, which stops in a hidden tab), and waves and rests stretched while hidden
+  (timers held to once a minute; both scripts looked only 2-3 s ahead).
+- Fixed: both scripts look 65 s ahead while the tab is hidden; the ambience reads the song times from `music.js`
+  (`Music.window()`) and ducks the bed on the audio clock. Second run: 0 one-shots over songs, 0 overlaps, no errors,
+  28 songs, music 30%.
+- **Still open:** in the long hidden stretch the muted headless tab stopped running timers for 5-7 minutes (no
+  waves then, one rest of 147 s); a real tab that plays sound is not frozen that way and OBS never hides its
+  source, but neither was tested. In both runs the music's audio clock fell behind wall time (8 minutes over
+  the hour), mostly while hidden or while the laptop was loaded; the ambience's clock kept time (1.6 s). Not
+  explained. Nothing stacked or overlapped because of it. To check: an hour in a real browser with the tab in the
+  background, listening.
 
 ### Stage 2: life tied to the simulation
 - **Smoke** from chimneys of buildings that produced something this turn (workshop, bakery oven, lime kiln, tile
