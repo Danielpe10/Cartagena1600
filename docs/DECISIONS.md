@@ -174,5 +174,5 @@ Note on A10. This register first listed "A10: one order per decision, tried and 
 
 ## Closed on 2026-12-03
 
-- **A4 against the open `/directives` route.** Ruled: the player's routes go through the gates (A4, ruled, not yet built). The gap is every `/api/player/*` route as well as `/directives`.
+- **A4 against the open `/directives` route.** Ruled: the player's routes go through the gates (A4, ruled, not yet built). The gap is every `/api/player/*` route as well as `/directives`. *Since then (traced 2026-12-07, `docs/reviews/2026-12-07_c16-tracer_player-routes-vs-gates.md`): `/directives` is always refused and most routes pass `c1600/orders/player_gates.py`; six do not: buying a ship, and cancelling a contract, a route, a standing buy or sell, or a reset of hands.*
 - **"Unexplained is 0" (E2) against the tests' `< 1.0`.** Ruled: under 1.0 piece of eight per turn (E9).

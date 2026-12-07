@@ -2079,11 +2079,19 @@ _PROJ: Dict[str, Any] = {"key": None, "blob": None, "base": None}    # one city 
 _POOL: Dict[str, Any] = {"pool": None, "n": 0}
 
 
+def _plain(x: Any) -> Any:
+    """An order, ship or route as its fields (never its address), for the fingerprint."""
+    d = x if isinstance(x, dict) else getattr(x, "__dict__", None)
+    return sorted((k, repr(v)) for k, v in d.items()) if isinstance(d, dict) else repr(x)
+
+
 def _fingerprint(sim: Any) -> int:
-    """What can change the city inside a turn without passing the gates (the player's routes that skip them,
-    such as cancelling a contract or setting a building's hands or prices, and a host setting an override):
-    every house's gold and stock, the player's too, with the player's contracts; every building's hands and
-    standing orders; the treasury.  Cheap next to the pickle it guards (about 1% of options());
+    """What can change the city inside a turn without moving STATE_VERSION.  The player's gated routes do move
+    it (player_gates._record calls _decide); six routes have no gate (buying a ship; cancelling a contract, a
+    route or a standing buy or sell; resetting hands; see
+    docs/reviews/2026-12-07_c16-tracer_player-routes-vs-gates.md), and a host may set an override directly.  It reads every house's gold and stock, the player's too with its contracts,
+    standing buys and sells, routes and ships; every building's hands and standing orders; the market's live
+    buy orders; the treasury.  Cheap next to the pickle it guards (about 1% of options());
     STATE_VERSION alone missed these (QA, PR #32, 1; PR #35, 1).
     Not seen: the tax rate and ask prices, which change only through gated verbs or inside run_turn."""
     rows = []
@@ -2092,6 +2100,9 @@ def _fingerprint(sim: Any) -> int:
     if player is not None and player not in houses:
         houses.append(player)
         rows.append(repr(sorted((sorted(c.items()) for c in getattr(player, "contracts", None) or []), key=repr)))
+        for k in ("_standing_buys", "_standing_sells", "routes", "ships"):
+            rows.append(repr([_plain(x) for x in getattr(player, k, None) or []]))
+    rows.append(repr([_plain(x) for x in getattr(getattr(sim, "market", None), "buy_orders", None) or []]))
     for a in houses:
         inv = getattr(a, "inventory", None) or {}
         rows.append((getattr(a, "name", ""), round(float(getattr(a, "gold", 0.0)), 6),
