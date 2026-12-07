@@ -73,6 +73,8 @@ def place(m, cfg: dict, sprites: dict) -> List[dict]:
         flip = bool(it.get("flip"))
         fw, fd = sprites[sprite]["footprint"]                # as drawn: along c, along r (turned, the two swap)
         scale = round(w / (fd if flip else fw), 3)           # a stand-in is drawn up to the ground it is given
+        if it.get("scale"):                                  # ...unless the item says its size (a tree on wider ground)
+            scale = float(it["scale"])
         for y in range(r, r + d):
             for x in range(c, c + w):
                 if 0 <= x < C and 0 <= y < R:
