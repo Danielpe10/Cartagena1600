@@ -178,7 +178,8 @@ def test_a_cast_house_rests_until_something_touches_it(monkeypatch):
 
 
 def test_cancelling_a_player_contract_gives_a_fresh_table(tmp_path):
-    """DELETE /api/player/contract passes no gate: the player's books are in the fingerprint (QA, PR #35, 1)."""
+    """A contract taken back outside the gates (a host or a tool calling the method): the player's books are in
+    the fingerprint (QA, PR #35, 1). The route itself passes player_gates.cancel since 2026-12-07."""
     from c1600.orders import agent_actions as aa
     aa.DECISIONS_FILE = str(tmp_path / "decisions.jsonl")
     aa._PROJ.update(key=None, blob=None, base=None)
@@ -214,7 +215,7 @@ def test_the_fingerprint_sees_the_players_orders_routes_and_ships():
     e.market.buy_orders.append(BuyOrder(buyer_id=-1, buyer_name="Don Diego", good="cloth", quantity=5.0, max_price=3.0))
     f3 = aa._fingerprint(e)
     assert f3 != f2
-    p.set_sell_floor("cloth", 10.0, 4.0)                          # DELETE /api/player/sell_floor has no gate
+    p.set_sell_floor("cloth", 10.0, 4.0)                          # set and taken back by the methods, outside the gates
     assert aa._fingerprint(e) != f3
     p.cancel_sell_floor("cloth")
     assert aa._fingerprint(e) == f3                               # back as it was: the same key
