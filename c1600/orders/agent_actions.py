@@ -1814,6 +1814,57 @@ def _order_forms(name: str, o: dict, petition: dict) -> List[dict]:
     return forms
 
 
+# A small model copies the example it is shown: on seed 1700 (run 20261207_002051_s1700_1586) 123 of the last 202
+# PRICE orders were the example's own -10%, and the first line of the list (PRICE) took two orders in three. So in a
+# shared briefing a number the speaker must choose is shown as a blank, not a sample, and the list starts at a
+# different order each turn. Figures that inform (what is owed, a motion's number, a bid at cost) are left.
+_BLANKS = {"PRICE": {"pct": "<your % change>"}, "HIRE": {"n": "<how many>"}, "FIRE": {"n": "<how many>"},
+           "STOCK": {"level": "<units to keep>", "max_price": "<most you pay, or null>"},
+           "GIFT": {"amount": "<pesos>"}, "SMUGGLE": {"n": "<units>"}, "PROBANZA": {"amount": "<pesos to the witnesses, or 0>"},
+           "PETITION": {"rate": "<rate>"}}
+_EXAMPLE = re.compile(r'^(\s*)(\{"verb":"([A-Z]+)".*?\})(\s{2,}.*|\s*)$')
+
+
+def _blank_example(line: str) -> str:
+    """One help line with the numbers the speaker must choose replaced by blanks (see _BLANKS)."""
+    m = _EXAMPLE.match(line)
+    if not m or m.group(3) not in _BLANKS:
+        return line
+    example = m.group(2)
+    for field, blank in _BLANKS[m.group(3)].items():
+        example = re.sub(r'("%s":)-?\d+(?:\.\d+)?' % field, lambda mm: mm.group(1) + blank, example)
+    return "  {:<62} {}".format(example, m.group(4).strip()).rstrip()
+
+
+def _turned(lines: List[str], by: int) -> List[str]:
+    """The help lines with their blocks in another order: a block is the example lines of one verb with the
+    lines of fact printed above them (the buildings table goes with HIRE). HOLD stays last. Nothing is added
+    or dropped; `by` chooses which block comes first."""
+    blocks: List[List[str]] = []
+    pending: List[str] = []
+    last_verb = None
+    tail: List[str] = []
+    for line in lines:
+        m = _EXAMPLE.match(line)
+        if not m:
+            pending.append(line)
+            last_verb = None
+            continue
+        verb = m.group(3)
+        if verb == "HOLD":
+            tail.append(line)
+        elif verb == last_verb and not pending:
+            blocks[-1].append(line)
+        else:
+            blocks.append(pending + [line])
+            pending = []
+        last_verb = verb
+    if not blocks:
+        return list(lines)
+    k = by % len(blocks)
+    return [l for b in blocks[k:] + blocks[:k] for l in b] + pending + tail
+
+
 def shared_help(sim: Any, names: List[str], moods: List[str], good_aliases: Optional[Dict[str, str]] = None,
                 speak_only: Tuple[str, ...] = ()) -> dict:
     """Several speakers answering in one call (the brain with no cast): for each, the orders open to it NOW
@@ -1838,10 +1889,15 @@ def shared_help(sim: Any, names: List[str], moods: List[str], good_aliases: Opti
                     "properties": {"verb": {"type": "string", "enum": ["TAX", "TARIFF", "SPEND"]}, "good": enum(pet_goods),
                                    "rate": opt("number"), "line": enum(list(_SPEND_ATTR)), "amount": opt("number"), "auto": opt("boolean")},
                     "required": ["verb", "good", "rate", "line", "amount", "auto"]}
-        helps[name] = list(o["help"])
+        turn = int(getattr(sim, "turn", 0) or 0) + len(helps)        # each turn, and each speaker of it, starts elsewhere
+        helps[name] = _turned([_blank_example(l) for l in o["help"]], turn)
+        forms = _order_forms(name, o, petition)
+        hold = [f for f in forms if f["properties"]["verb"]["enum"] == ["HOLD"]]
+        rest = [f for f in forms if f["properties"]["verb"]["enum"] != ["HOLD"]]
+        k = turn % len(rest) if rest else 0
         entries[name] = {"type": "object", "additionalProperties": False,
                          "properties": {"plan": {"type": "string"}, "avoid": {"type": "string"},
-                                        "order": {"anyOf": _order_forms(name, o, petition)},
+                                        "order": {"anyOf": rest[k:] + rest[:k] + hold},
                                         "mood": {"type": "string", "enum": list(moods)}, "say": {"type": "string"}},
                          "required": ["plan", "avoid", "order", "mood", "say"]}
     return {"help": helps,

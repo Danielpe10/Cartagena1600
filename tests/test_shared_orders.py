@@ -464,3 +464,41 @@ def test_the_local_provider_leaves_room_for_every_speakers_entry(monkeypatch):
     c.call_local("p", "", {"properties": {"say": {}}})
     c.call_local("p", "", {"properties": {n: {} for n in "ABCD"}})
     assert seen[0]["max_tokens"] == 700 and seen[1]["max_tokens"] == 4 * c.SHARED_TOKENS_PER_SPEAKER > 700
+
+
+# ---------------------------------------------------------------------------------------------- examples are not answers
+
+def test_a_shared_briefing_shows_blanks_where_the_speaker_must_choose_a_number(room):
+    """Run 20261207_002051_s1700_1586: 123 of the last 202 PRICE orders were the example's own -10%."""
+    sim, _ = _city(9)
+    names = [a.name for a in sim.agents]
+    h = aa.shared_help(sim, names, list(c.MOODS), c.GOOD_ES)
+    text = "\n".join(l for n in names for l in h["help"][n])
+    assert '"pct":<your % change>' in text and '"n":<how many>' in text and '"level":<units to keep>' in text
+    assert not re.search(r'"verb":"(PRICE|HIRE|FIRE|GIFT|SMUGGLE)"[^}]*"(pct|n|amount)":-?\d', text), "no sample number to copy"
+    assert "now " in text and "at most " in text, "the facts beside each example are kept"
+    cast_view = "\n".join(aa.orders_open(sim, names[0], c.GOOD_ES)["help"])
+    assert "<your % change>" not in cast_view, "the cast's own briefing is as it was"
+
+
+def test_the_list_starts_elsewhere_each_turn_and_loses_nothing(room):
+    sim, _ = _city(9)
+    name = next(a.name for a in sim.agents if len(aa._npc_buildings(a)) >= 2)
+    plain = [aa._blank_example(l) for l in aa.orders_open(sim, name, c.GOOD_ES)["help"]]
+    firsts = set()
+    for by in range(6):
+        turned = aa._turned(plain, by)
+        assert sorted(turned) == sorted(plain), "the same lines, in another order"
+        assert turned[-1].lstrip().startswith('{"verb":"HOLD"}')
+        i = next(i for i, l in enumerate(turned) if '"verb":"HIRE"' in l)
+        assert "building   hands  room" in turned[i - 2] or "building   hands  room" in "\n".join(turned[max(0, i - 6):i]), \
+            "the buildings table stays above the HIRE lines it explains"
+        firsts.add(next(l for l in turned if l.lstrip().startswith('{"verb"')).split('"')[3])
+    assert len(firsts) >= 3, firsts
+    a = aa.shared_help(sim, [name], list(c.MOODS), c.GOOD_ES)
+    with contextlib.redirect_stdout(io.StringIO()):
+        sim.run_turn()
+    b = aa.shared_help(sim, [name], list(c.MOODS), c.GOOD_ES)
+    first_form = lambda h: h["schema"]["properties"][name]["properties"]["order"]["anyOf"][0]["properties"]["verb"]["enum"][0]
+    last_form = lambda h: h["schema"]["properties"][name]["properties"]["order"]["anyOf"][-1]["properties"]["verb"]["enum"][0]
+    assert first_form(a) != first_form(b) and last_form(a) == last_form(b) == "HOLD"
