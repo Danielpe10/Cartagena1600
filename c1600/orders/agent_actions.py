@@ -494,7 +494,8 @@ def buildings_table(agent: Any, blds: List[Any]) -> List[dict]:
                     "made": float((getattr(b, "production_this_turn", None) or {}).get(good, 0.0) or 0.0) if good else None,
                     "can_make": can, "takes": "{:.3g} {}".format(per / each, inp) if per and each > 0 else "",
                     "on_hand": on_hand, "enough_for": int(int(on_hand / per) * each) if per else None,
-                    "skill": round(float(getattr(b, "skill", config.SKILL_START)), 1), "quality": b.skill_level()})
+                    "skill": round(float(getattr(b, "skill", config.SKILL_START)), 1), "quality": b.skill_level(),
+                    "condition": str(getattr(b, "condition", "sound") or "sound")})
     return out
 
 
@@ -722,8 +723,11 @@ def _execute(sim: Any, agent: Any, name: str, act: dict, turn: int,
     if act["verb"] == "HIRE":
         standing = [x for x in buildings if str(getattr(x, "condition", "sound") or "sound") != "razed"]
         if not standing:              # hands in a ruin make nothing: the order passed and nobody came (same run)
-            return False, "{} en ruinas: nadie puede trabajar ahí hasta levantarlo (REBUILD)".format(
-                str(getattr(buildings[0], "building_type", "taller")))
+            from c1600.systems import obras
+            w = obras.open_work(buildings[0]) if getattr(sim, "obras", None) is not None else None
+            return False, "{} en ruinas: nadie puede trabajar ahí hasta {}".format(
+                str(getattr(buildings[0], "building_type", "taller")),
+                "que acabe la obra abierta ({} vueltas)".format(w["turns_left"]) if w else "levantarlo (REBUILD)")
         buildings = standing
     if act["verb"] == "HIRE":
         b = max(buildings, key=lambda x: cap(x) - int(x.workers))
@@ -1552,6 +1556,11 @@ def orders_open(sim: Any, name: str, good_aliases: Optional[Dict[str, str]] = No
     sells = sorted({g for g in (_output_good(b) for b in blds) if g})
     inputs = sorted({g for g in (_input_good(b) for b in blds) if g})
     out["where"] = sorted({str(getattr(b, "building_type", "")) for b in blds} & set(_OUTPUT_ATTR))
+    # a kind of works that is all ruins and empty takes no HIRE and has nobody to FIRE: not offered (QA 2026-12-07)
+    usable = sorted({str(getattr(b, "building_type", "")) for b in blds
+                     if str(getattr(b, "condition", "sound") or "sound") != "razed" or int(getattr(b, "workers", 0) or 0) > 0}
+                    & set(_OUTPUT_ATTR))
+    out["where"] = usable or out["where"]
     out["goods"] = sorted(set(sells) | set(inputs))
     main, _mb = _main_good(agent)
     for g in sells:
@@ -1580,6 +1589,8 @@ def orders_open(sim: Any, name: str, good_aliases: Optional[Dict[str, str]] = No
                 r["where"], r["hands"], r["room"], r["makes"] or "-", n(r["made"]), n(r["can_make"]), r["takes"] or "-", n(r["on_hand"]), n(r["enough_for"]))
                 + ("  {:>5.1f}  {:>7}".format(r["skill"], r["quality"]) if sk else ""))
         for r in rows:
+            if r["condition"] == "razed":         # the gate refuses hands into a ruin: do not offer what it refuses
+                continue
             add("HIRE", '{{"verb":"HIRE","n":4,"where":"{}"}}'.format(r["where"]),
                 "{} of {} hands; at most {} per order".format(r["hands"], r["room"], config.AGENT_ACTION_MAX_HEADCOUNT_STEP))
         if rows:

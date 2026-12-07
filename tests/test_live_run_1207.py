@@ -104,3 +104,53 @@ def test_a_cast_houses_hands_move_only_by_its_own_order(sim, monkeypatch):
     agent_actions.expire(sim, sim.turn)
     sim.run_turn()
     assert int(house.workers) > start
+
+
+def _server_brain(sim, monkeypatch, **kw):
+    from c1600.server import spectate
+    from c1600.brain import cerebro_cartagena as c
+    b = c.Cerebro(provider="offline", background=False, cast=["Casa Aguirre"], **kw)
+    b._wired_by_server = True
+    monkeypatch.setattr(spectate, "_get_sim", lambda: sim)
+    monkeypatch.setattr(spectate, "_brain", b)
+    monkeypatch.setattr(spectate, "_wired_sim", None)
+    return spectate, spectate.brain()
+
+
+def test_each_way_in_waits_for_the_step_and_follows_a_new_game(sim, monkeypatch):
+    """QA 2026-12-07: nothing held the step lock claim, nor that a re-wire moves the hooks to the new simulation."""
+    import threading
+    spectate, b = _server_brain(sim, monkeypatch)
+    done = threading.Event()
+    with spectate._step_lock:                                      # a turn is being played
+        t = threading.Thread(target=lambda: (b.order_help("Casa Aguirre"), done.set()), daemon=True)
+        t.start()
+        assert not done.wait(0.5)                                  # the brain's thread waits for it
+    assert done.wait(60)
+    from c1600.sim.engine import SimEngine
+    other = SimEngine(seed=42, verbose=False, scenario="cartagena_1600")
+    for _ in range(2):
+        other.run_turn()
+    seen = []
+    real = agent_actions.orders_open
+    monkeypatch.setattr(agent_actions, "orders_open", lambda s, *a, **k: seen.append(s) or real(s, *a, **k))
+    monkeypatch.setattr(spectate, "_get_sim", lambda: other)
+    spectate.brain().order_help("Casa Aguirre")
+    assert seen and seen[-1] is other                              # what may be ordered is read from the new game
+
+
+def test_with_actions_off_the_server_keeps_the_plain_briefing(sim, monkeypatch):
+    monkeypatch.setenv("CEREBRO_ACTIONS", "0")
+    spectate, b = _server_brain(sim, monkeypatch)
+    assert not b.status()["typed_orders"] and not b.on_orders and spectate._wired_sim is None
+
+
+def test_hands_into_a_ruin_are_not_offered(sim):
+    house = _only(sim, "workshop")
+    for b in agent_actions._npc_buildings(house):
+        b.condition, b.workers = "razed", 0
+    open_ = agent_actions.orders_open(sim, house.name)
+    assert not any('"verb":"HIRE"' in line for line in open_["help"]), open_["help"]
+    for b in agent_actions._npc_buildings(house):
+        b.condition = "damaged"
+    assert any('"verb":"HIRE"' in line for line in agent_actions.orders_open(sim, house.name)["help"])

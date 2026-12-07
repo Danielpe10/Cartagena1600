@@ -71,6 +71,7 @@ def brain() -> cerebro.Cerebro:
 
 
 _wired_sim: Any = None
+_wire_lock = threading.Lock()
 
 
 def _wire(b: cerebro.Cerebro) -> None:
@@ -81,18 +82,21 @@ def _wire(b: cerebro.Cerebro) -> None:
     when the simulation is replaced."""
     global _wired_sim
     sim = _get_sim() if _get_sim else None
-    if sim is None or sim is _wired_sim:
-        return
-    agent_actions.wire(b, sim, cerebro.GOOD_ES)
-    def locked(fn):
-        def call(*a, **k):
-            with _step_lock:
-                return fn(*a, **k)
-        return call
-    for hook in ("on_orders", "on_preview", "on_messages", "order_help"):
-        setattr(b, hook, locked(getattr(b, hook)))
-    b.on_action = _apply_action
-    _wired_sim = sim
+    if sim is None or sim is _wired_sim or not getattr(b, "actions_enabled", True):
+        return                         # CEREBRO_ACTIONS=0: no orders, so the plain briefing, as before (QA 2026-12-07)
+    with _wire_lock:                   # two requests at once must not wrap a hook twice: the step lock is not reentrant
+        if sim is _wired_sim:
+            return
+        agent_actions.wire(b, sim, cerebro.GOOD_ES)
+        def locked(fn):
+            def call(*a, **k):
+                with _step_lock:
+                    return fn(*a, **k)
+            return call
+        for hook in ("on_orders", "on_preview", "on_messages", "order_help"):
+            setattr(b, hook, locked(getattr(b, hook)))
+        b.on_action = _apply_action
+        _wired_sim = sim
 
 
 def _apply_action(name: str, action: str, turn: int):
