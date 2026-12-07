@@ -8,7 +8,7 @@ Daniel's ruling at the end of the session: stop tuning the model's briefing and 
 
 ## Branch
 
-`briefing-targets`, cut from `main` at `4b2d37c`. **Local only: not pushed, no pull request.** Opening one needs Daniel's say.
+`briefing-targets`, cut from `main` at `4b2d37c`. Pushed on 2026-12-07 with a pull request into `main`; not merged.
 
 | Commit | What |
 |---|---|
@@ -19,7 +19,7 @@ Daniel's ruling at the end of the session: stop tuning the model's briefing and 
 | `5add64b` | Local answers get 1400 tokens (`LOCAL_MAX_TOKENS`, env `CEREBRO_LOCAL_MAX_TOKENS`); the books say when the price has moved the same way several times running (`STREAK_SHOWN`, env `CEREBRO_STREAK`, 0 hides it); stat `answers_cut_short` |
 | this commit | The four score sheets and this handoff |
 
-Review state: Tomas (c16-qa) reviewed up to `fbfe4ab` and called it fit to open. **`5add64b` has not been reviewed.** The full test suite was last run before the final test fix (449 pass, 1 fail in `tests/test_local_provider.py`); after the fix only the two affected files were rerun (29 pass). Run the whole suite before any pull request.
+Review state: Tomas (c16-qa) reviewed up to `fbfe4ab` and called it fit to open. **`5add64b` has not been reviewed.** The full test suite passes at the head of the branch (450 pass, run before the push).
 
 Left open from Tomas's notes:
 
