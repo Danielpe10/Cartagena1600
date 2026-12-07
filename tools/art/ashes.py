@@ -221,6 +221,8 @@ def cleared(img, sid):
 
 
 def rebuilding(img, sid):
+    """Only for the offline contact sheet and preview. The live view never shows it: one picture pasted on
+    another reads as pasted (Daniel, 2026-12-06), so a works stage is drawn art or nothing (WORKS_OF)."""
     shell = ruins(img, sid, keep=0.8)
     hoist = Image.open(os.path.join(SPRITES, "cabria.png")).convert("RGBA")
     s = shell.height * 0.55 / hoist.height
@@ -303,6 +305,36 @@ if __name__ == "__main__":
         print(__doc__)
 
 
+# Which approved scorched house stands in for each standing sprite (chamuscadas-1, approved 2026-12-06): the same
+# families as the shells of ruinas-1. Until a copy publishes them the scorched stage is made in code (scorched).
+SCORCHED_OF = {
+    "chamuscada_casa_alta": ["casa_alta", "casa_balcon", "casa_esquina", "casona", "casa_tienda", "meson", "posada",
+                             "escritorio", "botica", "hospital"],
+    "chamuscada_casa_baja": ["casa_baja", "taller", "panaderia", "sastreria", "confiteria", "destileria", "ahumadero",
+                             "matadero"],
+    "chamuscada_bohio": ["bohio", "bohio_largo", "choza", "choza_larga", "choza_monte", "rancho", "pesquera"],
+    "chamuscada_bodega": ["taberna", "bodega_grande", "aduana", "aduana_real", "mercado"],
+}
+
+# Which drawn works stage stands in for each standing sprite: the building being rebuilt, its scaffolding part of
+# the drawing (obras-2 approved 2026-12-06; obras-3 ordered the same day). The same families as the shells of ruinas-1.
+WORKS_OF = {
+    # obras-1's catedral_obra is published and not used: too small, too plain, too far built (Daniel, 2026-12-06)
+    # catedral-1 (2026-12-07): the church was roofed in 1585 and shot open in 1586, so its works are a repair.
+    # Used once the sheet is published; obras-3's catedral_en_obra (a site a third up) contradicts the source.
+    "catedral_reparo": ["catedral_sin_torre", "catedral_mayor", "catedral"],
+    "obra_iglesia": ["iglesia_santo_domingo", "iglesia_san_francisco", "iglesia_trinidad", "convento",
+                     "convento_huerta", "hospital_lazaro"],
+    "obra_portales": ["palacio_gobernador", "casa_gobierno", "cabildo", "cabildo_mayor", "portales_a", "portales_b"],
+    "obra_madera": ["bodega", "granero", "aserradero", "astillero", "tinglado"],
+    "obra_casa_alta": ["casa_alta", "casa_balcon", "casa_esquina", "casona", "casa_tienda", "meson", "posada",
+                       "escritorio", "botica", "casa_moneda", "cuartel", "hospital", "palacio"],
+    "obra_casa_baja": ["casa_baja", "taller", "panaderia", "sastreria", "confiteria", "destileria", "ahumadero",
+                       "saladero", "tinas", "secadero", "matadero", "fundicion"],
+    "obra_bohio": ["bohio", "bohio_largo", "choza", "choza_larga", "choza_monte", "rancho", "pesquera"],
+    "obra_bodega": ["taberna", "bodega_grande", "aduana", "aduana_real", "mercado"],
+}
+
 # Which approved ruin stands in for each standing sprite (ruinas-1, approved 2026-12-03).
 # A sprite missing here has no ruin yet: see docs/ART_ACT1_ASHES.md §3a.
 RUIN_OF = {
@@ -314,10 +346,12 @@ RUIN_OF = {
     "ruina_bodega": ["taberna", "bodega_grande", "aduana", "aduana_real", "mercado"],
     # ruinas-3 (approved 2026-12-03)
     "ruina_madera": ["bodega", "granero", "aserradero", "astillero", "tinglado"],
+    # catedral-1: the church as Drake's guns left it in 1586, one side shot open (LORE_1586.md §3, §12)
+    "catedral_herida": ["catedral_sin_torre", "catedral_mayor", "catedral"],
     "ruina_iglesia": ["iglesia_santo_domingo", "iglesia_san_francisco", "iglesia_trinidad", "convento",
                       "convento_huerta", "hospital_lazaro"],
     "ruina_portales": ["palacio_gobernador", "casa_gobierno", "cabildo", "cabildo_mayor", "portales_a", "portales_b"],
-    # ruinas-4 (ordered 2026-12-03; until approved these two have no ruin)
+    # ruinas-4 (approved 2026-12-06)
     "ruina_tahona": ["molino"],
     "ruina_trapiche": ["trapiche"],
 }

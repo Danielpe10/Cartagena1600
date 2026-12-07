@@ -48,7 +48,7 @@
 
   "stage": {
     "about": "Landmarks by plan name ('palace' and 'Cabildo' are the Plaza Mayor set's), or a sprite: the stage in force from each year. Before the first year listed: en_pie.",
-    "Catedral": {"1586": "en_obra", "1612": "en_pie"},
+    "Catedral": {"1586": "en_ruinas", "1587": "en_obra", "1612": "en_pie"},
     "Santo Domingo": {"1586": "en_ruinas", "1588": "en_obra", "1620": "en_pie"},
     "San Agustin": {"1586": "en_obra", "1600": "en_pie"},
     "San Francisco": {"1586": "en_pie"},

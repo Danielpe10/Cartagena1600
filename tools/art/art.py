@@ -350,6 +350,58 @@ def _blobs(mask, min_area):
     return boxes
 
 
+def _labels(mask):
+    """Every connected foreground region (4-neighbour): an array of labels (0 = none) and each label's box."""
+    import numpy as np
+    h, w = mask.shape
+    lab = np.zeros((h, w), dtype=np.int32)
+    boxes = {}
+    ys, xs = np.nonzero(mask)
+    n = 0
+    for y0, x0 in zip(ys, xs):
+        if lab[y0, x0]:
+            continue
+        n += 1
+        stack = [(y0, x0)]
+        lab[y0, x0] = n
+        x_min = x_max = x0
+        y_min = y_max = y0
+        while stack:
+            y, x = stack.pop()
+            if x < x_min: x_min = x
+            if x > x_max: x_max = x
+            if y < y_min: y_min = y
+            if y > y_max: y_max = y
+            for ny, nx in ((y + 1, x), (y - 1, x), (y, x + 1), (y, x - 1)):
+                if 0 <= ny < h and 0 <= nx < w and mask[ny, nx] and not lab[ny, nx]:
+                    lab[ny, nx] = n
+                    stack.append((ny, nx))
+        boxes[n] = (x_min, y_min, x_max + 1, y_max + 1)
+    return lab, boxes
+
+
+def _own_masks(small, ordered):
+    """For objects whose boxes overlap (a big building beside its neighbours): per box, the pixels of the regions
+    that are its own, so a neighbour's corner inside the rectangle is not cut into the sprite. A region belongs
+    to the box that holds all of it; held by several, to the one whose centre is nearest. None for a box that
+    overlaps no other: it is cut as a plain rectangle, as always."""
+    import numpy as np
+    def meets(p, q):
+        return p[0] < q[2] and q[0] < p[2] and p[1] < q[3] and q[1] < p[3]
+    if not any(meets(p, q) for i, p in enumerate(ordered) for q in ordered[i + 1:]):
+        return [None] * len(ordered)
+    lab, regions = _labels(small)
+    owner = np.zeros(len(regions) + 1, dtype=np.int32) - 1
+    for n, r in regions.items():
+        inside = [i for i, b in enumerate(ordered) if b[0] <= r[0] and b[1] <= r[1] and r[2] <= b[2] and r[3] <= b[3]]
+        if inside:
+            cx, cy = (r[0] + r[2]) / 2, (r[1] + r[3]) / 2
+            owner[n] = min(inside, key=lambda i: (cx - (ordered[i][0] + ordered[i][2]) / 2) ** 2
+                                                 + (cy - (ordered[i][1] + ordered[i][3]) / 2) ** 2)
+    own = owner[lab]
+    return [own == i for i in range(len(ordered))]
+
+
 def _is_background(rgb):
     """True where a pixel is the magenta key or a shadow cast on it (same hue, darker)."""
     import numpy as np
@@ -404,9 +456,13 @@ def cmd_pack(sid):
         dx = max(q[0] - p[2], p[0] - q[2], 0)
         dy = max(q[1] - p[3], p[1] - q[3], 0)
         return dx + dy
+    def _area(b):
+        return (b[2] - b[0]) * (b[3] - b[1])
     while len(boxes) > len(sheet["cells"]):
-        i, j = min(((i, j) for i in range(len(boxes)) for j in range(i + 1, len(boxes))),
-                   key=lambda ij: _gap(boxes[ij[0]], boxes[ij[1]]))
+        # the smallest piece joins its nearest neighbour. (Before 2026-12-06: the two nearest boxes of all, which
+        # joined two big buildings whose rectangles overlap and left a plank pile as an object of its own.)
+        i = min(range(len(boxes)), key=lambda k: _area(boxes[k]))
+        j = min((k for k in range(len(boxes)) if k != i), key=lambda k: (_gap(boxes[i], boxes[k]), _area(boxes[k])))
         p, q = boxes[i], boxes[j]
         boxes = [b for k, b in enumerate(boxes) if k not in (i, j)] + [(min(p[0], q[0]), min(p[1], q[1]), max(p[2], q[2]), max(p[3], q[3]))]
     rows = {}
@@ -415,6 +471,7 @@ def cmd_pack(sid):
         rows.setdefault(int(((b[1] + b[3]) / 2) // row_h), []).append(b)
     ordered = [b for r in sorted(rows) for b in sorted(rows[r], key=lambda b: b[0])]
 
+    own = _own_masks(small, ordered)
     cells = sheet["cells"]
     report = []
     if len(ordered) != len(cells):
@@ -432,12 +489,19 @@ def cmd_pack(sid):
     out_dir = RAW / "_packed" / sid
     out_dir.mkdir(parents=True, exist_ok=True)
     thumbs = []
-    for cell, b in zip(cells, ordered):
+    for k_cell, (cell, b) in enumerate(zip(cells, ordered)):
         x0, y0, x1, y1 = [v * work for v in b]
         pad = work
         x0, y0, x1, y1 = max(0, x0 - pad), max(0, y0 - pad), min(im.width, x1 + pad), min(im.height, y1 + pad)
         clipped = x0 == 0 or y0 == 0 or x1 == im.width or y1 == im.height
         m = fg[y0:y1, x0:x1].astype(np.float32)
+        if k_cell < len(own) and own[k_cell] is not None:               # its own pixels only (boxes overlap)
+            mine = Image.fromarray(own[k_cell]).filter(ImageFilter.MaxFilter(3)).resize(
+                (small.shape[1] * work, small.shape[0] * work), Image.NEAREST)
+            mine = np.asarray(mine)
+            full = np.zeros(fg.shape, dtype=bool)
+            full[:mine.shape[0], :mine.shape[1]] = mine[:fg.shape[0], :fg.shape[1]]
+            m = m * full[y0:y1, x0:x1]
         rgb = a[y0:y1, x0:x1].astype(np.float32) * m[..., None]       # premultiplied: no magenta bleeds in on downscale
         tw = cell.get("px_w") or (cell["footprint"][0] + cell["footprint"][1]) * half   # px_w: things that are not a tile wide
         if cell.get("px_h"):                                           # px_h: people are sized by height, whatever they hold
