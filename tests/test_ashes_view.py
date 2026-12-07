@@ -143,7 +143,9 @@ def test_the_stage_sprite_route(monkeypatch):
     assert c.get("/api/spectate/sprite/casa_alta/..%2Fx.png").status_code == 404
 
 
-def test_field_works_without_their_art_get_a_stand_in(city, sim):
+def test_field_works_without_their_art_get_a_stand_in(city, sim, monkeypatch):
+    # a copy that has not published ruinas-2: the four field works are drawn from other art
+    monkeypatch.setattr(V, "_published", {k: x for k, x in V.published().items() if k not in V.STAND_IN})
     _, v = _view(city, sim)
     published = V.published()
     for sid, si in V.STAND_IN.items():
@@ -164,6 +166,19 @@ def test_field_works_without_their_art_get_a_stand_in(city, sim):
     _, late = _view(city, sim, turn=4 * (1595 - 1586) + 1)
     assert late["year"] == 1595 and not late["ditch"]
     assert not any(p.get("stand_in") == "trinchera_pipas" for p in late["placements"])
+
+
+def test_field_works_with_their_art_are_drawn_as_themselves(city, sim, monkeypatch):
+    """A copy that has published ruinas-2 (the laptop, since 2026-12-06): no stand-in, no dug ditch."""
+    sprites = dict(V.published())
+    for sid in V.STAND_IN:                                      # holds in a copy without the art too
+        sprites.setdefault(sid, {"footprint": [1, 1]})
+    monkeypatch.setattr(V, "_published", sprites)
+    _, v = _view(city, sim)
+    assert not any(p.get("stand_in") for p in v["placements"]) and not v["ditch"]
+    for sid in V.STAND_IN:
+        assert any(p["sprite"] == sid for p in v["placements"]), sid
+    assert sum(1 for p in v["placements"] if p["sprite"] == "trinchera_pipas") == 7
 
 
 def test_a_stretch_under_works_is_a_building_site_on_the_line(city, sim):
