@@ -811,30 +811,6 @@
      "margin": 0
     },
     {
-     "sprite": "puesto_pan",
-     "at": [
-      64,
-      228
-     ],
-     "ground": [
-      1,
-      1
-     ],
-     "margin": 0
-    },
-    {
-     "sprite": "puesto_fruta",
-     "at": [
-      66,
-      228
-     ],
-     "ground": [
-      1,
-      1
-     ],
-     "margin": 0
-    },
-    {
      "sprite": "puesto_portal",
      "at": [
       74,
@@ -931,18 +907,6 @@
      "margin": 0
     },
     {
-     "sprite": "sacos",
-     "at": [
-      67,
-      229
-     ],
-     "ground": [
-      1,
-      1
-     ],
-     "margin": 0
-    },
-    {
      "sprite": "cajas",
      "at": [
       84,
@@ -951,78 +915,6 @@
      "ground": [
       1,
       1
-     ],
-     "margin": 0
-    },
-    {
-     "sprite": "puesto_portal",
-     "at": [
-      69,
-      228
-     ],
-     "ground": [
-      2,
-      2
-     ],
-     "margin": 0
-    },
-    {
-     "sprite": "puesto_fruta",
-     "at": [
-      72,
-      228
-     ],
-     "ground": [
-      1,
-      1
-     ],
-     "margin": 0
-    },
-    {
-     "sprite": "puesto_portal",
-     "at": [
-      64,
-      231
-     ],
-     "ground": [
-      2,
-      2
-     ],
-     "margin": 0
-    },
-    {
-     "sprite": "puesto_pan",
-     "at": [
-      67,
-      231
-     ],
-     "ground": [
-      1,
-      1
-     ],
-     "margin": 0
-    },
-    {
-     "sprite": "puesto_tela",
-     "at": [
-      69,
-      231
-     ],
-     "ground": [
-      1,
-      1
-     ],
-     "margin": 0
-    },
-    {
-     "sprite": "puesto_portal",
-     "at": [
-      71,
-      231
-     ],
-     "ground": [
-      2,
-      2
      ],
      "margin": 0
     },
@@ -1043,30 +935,6 @@
      "at": [
       76,
       231
-     ],
-     "ground": [
-      1,
-      1
-     ],
-     "margin": 0
-    },
-    {
-     "sprite": "fardos",
-     "at": [
-      68,
-      230
-     ],
-     "ground": [
-      1,
-      1
-     ],
-     "margin": 0
-    },
-    {
-     "sprite": "barriles",
-     "at": [
-      73,
-      230
      ],
      "ground": [
       1,
