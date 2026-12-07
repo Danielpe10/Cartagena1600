@@ -907,9 +907,12 @@ def spectate_stage_sprite(sid: str, stage: str):
         buf = io.BytesIO()
         out.save(buf, "PNG")
         _stage_png[key] = buf.getvalue()
+    # The browser asks every time and is told "unchanged" by the picture's own hash. (It used to keep a stage
+    # picture for an hour, so after new art was published the page went on showing the old one.)
     resp = send_file(io.BytesIO(_stage_png[key]), mimetype="image/png")
-    resp.headers["Cache-Control"] = "max-age=3600"
-    return resp
+    resp.headers["Cache-Control"] = "no-cache"
+    resp.set_etag("{:08x}".format(zlib.crc32(_stage_png[key])))
+    return resp.make_conditional(request)
 
 
 @bp.route("/api/spectate/state")
