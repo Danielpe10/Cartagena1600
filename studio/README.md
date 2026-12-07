@@ -868,3 +868,13 @@ sides still reading as a road, no visible quay edge, one prop five times.
 - `tools/qa/census.py`: the map by lettered square from its data (stage, and whether each picture is drawn, code
   or a stand-in; overlaps; unpublished sprites), worst squares first, with the tile to point the camera at.
 - **Rule learned:** when a sheet is published, check each stage that could use it, not only the one it was drawn for.
+
+### 2026-12-06 (later) — Daniel rejects the pasted scaffolding; the works stage becomes a drawing
+- Daniel, on the scaffolding and materials set on a shell in code, and on the cathedral's code shell: "this looks
+  terrible, all images like this are terrible, rework this whole image and concept".
+- The live view now shows approved art or the neglected house, nothing else: no burn or shell cut in code, no
+  picture pasted on another. `en obra` is a drawn building (`ashes.WORKS_OF`), else the plain approved shell.
+  A building with no art for its stage shows as neglected (the census still counts it, as a stage that cannot be read).
+- `obras-2` ordered, back and packed (4 of 4 PASS): the four house families being rebuilt, scaffold drawn as part of
+  each. The lime casks came out green, not white. Awaits Daniel, with `chamuscadas-1` and `obras-1`.
+- **Rule learned:** never compose a stage by pasting one sprite on another. A stage is one drawing or it is not shown.
