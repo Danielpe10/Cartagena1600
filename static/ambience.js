@@ -92,18 +92,22 @@
     s.start(at, rand(0, 3)); s.stop(at + up + back + 0.1);
   }
 
-  function shot(kind, at) {
+  function pick(kind) {                                       // which file, and how long a piece of it
     const K = KINDS[kind], have = K.files.filter(f => bufs[f]);
-    if (!have.length) return 0;
+    if (!have.length) return null;
     const b = bufs[have[Math.floor(Math.random() * have.length)]];
+    let off = 0, len = b.duration;
+    if (K.piece) { len = Math.min(b.duration, rand(K.piece[0], K.piece[1])); off = rand(0, b.duration - len); }
+    return { b, off, len };
+  }
+  function shot(kind, at, p) {
+    const K = KINDS[kind], b = p.b, off = p.off, len = p.len;
     const s = ctx.createBufferSource(); s.buffer = b;
     const g = ctx.createGain(), pan = ctx.createStereoPanner(), far = ctx.createBiquadFilter();
     const dist = rand(0, 1);                                  // near or across the square: quieter and duller far off
     far.type = 'lowpass'; far.frequency.value = 9000 - 6000 * dist;
     pan.pan.value = rand(-0.8, 0.8);
     const lvl = K.gain * (1 - 0.55 * dist);
-    let off = 0, len = b.duration;
-    if (K.piece) { len = Math.min(b.duration, rand(K.piece[0], K.piece[1])); off = rand(0, b.duration - len); }
     const f = Math.min(0.4, len / 4);
     g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(lvl, at + f);
     g.gain.setValueAtTime(lvl, at + len - f); g.gain.linearRampToValueAtTime(0, at + len);
@@ -112,16 +116,41 @@
     return len;
   }
 
+  // The songs' times, on this clock, straight from static/music.js: the page's own word (setMood music) comes from its
+  // drawing loop, which stops while the tab is hidden.  The bed is ducked on the audio clock for each song as it is
+  // scheduled, so it falls and comes back on time even when the page is not drawing.
+  let songKey = null;
+  function songNow(now) {
+    const w = window.Music && Music.window ? Music.window() : null;
+    if (!w) return mood.music ? { start: now - 1, end: Infinity } : null;
+    return { start: now + w.start, end: now + w.end };
+  }
+  function duck(song, now) {
+    if (!song || !isFinite(song.end)) return;
+    const key = Math.round(song.start * 10);
+    if (key === songKey) return;
+    songKey = key;
+    bed.gain.cancelScheduledValues(now);
+    bed.gain.setTargetAtTime(0.15, Math.max(now, song.start - 0.5), 1.2);   // the song alone
+    bed.gain.setTargetAtTime(1, song.end - 1, 2.5);                         // then the wind and the sea come back
+  }
+
   function pump() {
     if (!ctx || ctx.state !== 'running') return;
-    const now = ctx.currentTime, ahead = now + 2;
+    // a hidden tab's timers may run only once a minute: then look a minute ahead (one-hour soak, 2026-12-07)
+    const now = ctx.currentTime, ahead = now + (document.hidden ? 65 : 2);
+    const song = songNow(now);
+    duck(song, now);
     if (nextWave < now) nextWave = now + 0.5;                 // a tab whose timers were held back starts from now
     while (nextWave < ahead) { wave(nextWave); nextWave += rand(5, 10); }
     for (const k in KINDS) {
       if (nextAt[k] > ahead) continue;
       const at = Math.max(nextAt[k], now + 0.1, quietUntil);
       if (at > ahead) continue;                                 // another sound still has the floor: wait for it
-      if (KINDS[k].when(mood) && !mood.music) { quietUntil = at + shot(k, at) + GAP; }   // a song plays alone
+      const p = KINDS[k].when(mood) ? pick(k) : null;
+      // a song plays alone: nothing that would still sound when it starts, or start before it ends
+      const clear = p && (!song || at + p.len + 1 < song.start || at > song.end + 1);
+      if (clear) { shot(k, at, p); quietUntil = at + p.len + GAP; }
       nextAt[k] = at + rand(KINDS[k].every[0], KINDS[k].every[1]);
     }
   }
@@ -153,8 +182,9 @@
       if ('night' in m) mood.night = !!m.night;
       if ('dawn' in m) mood.dawn = !!m.dawn;
       if ('music' in m && !!m.music !== mood.music) {
-        mood.music = !!m.music;                                 // between songs the sea comes up a little
-        bed.gain.setTargetAtTime(mood.music ? 0.15 : 1, ctx.currentTime, mood.music ? 1.2 : 2.5);   // the song alone; then wind and sea come back
+        mood.music = !!m.music;                                 // used only without static/music.js's song times
+        if (!(window.Music && Music.window && Music.window()))
+          bed.gain.setTargetAtTime(mood.music ? 0.15 : 1, ctx.currentTime, mood.music ? 1.2 : 2.5);
       }
     },
     loaded() { return Object.keys(bufs).length; },

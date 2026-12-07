@@ -168,7 +168,10 @@
   // (A timer that started the music itself once stacked many copies after a tab sat in the background.)
   const TRACK_URLS = ['town', 'town2', 'town3', 'town4', 'town5', 'town6'].map(n => '/static/music/' + n + '.mp3'), XFADE = 2.0, FADE = 2.5;
   let songs = [], trackLP = null, trackBus = null, track = null;
-  let restS = 75, nextSongAt = 0, songEnd = 0, songIdx = 0;
+  let restS = 75, nextSongAt = 0, songStart = 0, songEnd = 0, songIdx = 0;
+  // How far ahead to schedule.  A hidden tab's timers may run only once a minute (Chrome's throttling), so then the
+  // next song is put on the audio clock a minute ahead; it starts on time either way (one-hour soak, 2026-12-07).
+  const ahead = () => (document.hidden ? 65 : 3);
   function twice(b) {                                         // the song played twice through, the join cross-faded
     const sr = ctx.sampleRate, x = Math.floor(XFADE * sr), n = b.length, out = ctx.createBuffer(2, 2 * n - x, sr);
     for (let ch = 0; ch < 2; ch++) {
@@ -183,14 +186,14 @@
   function songPump() {
     if (!songs.length) return;
     const now = ctx.currentTime;
-    if (now + 3 < nextSongAt) return;
+    if (now + ahead() < nextSongAt) return;
     const at = Math.max(nextSongAt, now + 0.1), buf = songs[songIdx++ % songs.length];
     const src = ctx.createBufferSource(), env = ctx.createGain();
     src.buffer = buf; src.connect(env); env.connect(trackLP);
     env.gain.setValueAtTime(0, at); env.gain.linearRampToValueAtTime(1, at + FADE);
     env.gain.setValueAtTime(1, at + buf.duration - FADE); env.gain.linearRampToValueAtTime(0, at + buf.duration);
     src.start(at); src.stop(at + buf.duration + 0.05);
-    track = src; songEnd = at + buf.duration;
+    track = src; songStart = at; songEnd = at + buf.duration;
     nextSongAt = songEnd + restS * (0.8 + Math.random() * 0.4);   // the sea's turn: never quite the same length
   }
   async function loadTrack() {
@@ -219,7 +222,7 @@
     ctx = new AC();
     master = ctx.createGain(); master.gain.value = volume; master.connect(ctx.destination);
     player = Player(ctx, master);
-    timer = setInterval(() => { if (ctx.state === 'running') { player.pump(ctx.currentTime + 1.5); songPump(); } }, 100);   // 1.5 s ahead: survives a tab whose timers are slowed
+    timer = setInterval(() => { if (ctx.state === 'running') { player.pump(ctx.currentTime + (document.hidden ? 65 : 1.5)); songPump(); } }, 100);   // 1.5 s ahead: survives a tab whose timers are slowed
     loadTrack();
     const wake = () => { if (ctx.state !== 'running') ctx.resume(); };
     window.addEventListener('pointerdown', wake); window.addEventListener('keydown', wake);
@@ -241,7 +244,15 @@
     },
     source() { return songs.length ? 'track' : 'code'; },
     setRest(seconds) { restS = Math.max(0, +seconds || 0); },
-    resting() { return !!songs.length && !!ctx && ctx.currentTime >= songEnd; },
+    resting() { return !!songs.length && !!ctx && (ctx.currentTime < songStart || ctx.currentTime >= songEnd); },
+    // the song now playing or next due, in seconds from now (start <= 0 < end: playing); null when none is known.
+    // static/ambience.js keeps its sounds out of it without the page having to tell it (the page stops drawing when hidden)
+    window() {
+      if (!ctx || !songs.length) return null;
+      const now = ctx.currentTime;
+      if (now < songEnd) return { start: songStart - now, end: songEnd - now };
+      return { start: nextSongAt - now, end: Infinity };       // the next song is not scheduled yet: its length is unknown
+    },
     tracks() { return songs.length; },
     fill() { if (player && !this.resting()) player.fill(); },      // no drum fill out of nowhere while only the sea plays
     debug() { return ctx ? { t: ctx.currentTime, state: ctx.state, source: songs.length ? 'track' : 'code', song: songIdx, resting: this.resting(), next: +nextSongAt.toFixed(1) } : null; },   // for tools/qa/soak.py
