@@ -6,8 +6,8 @@ how its picture is made:
 
     drawn     approved art (the standing sprite, or the approved ruin for its family)
     code ok   a stage made in code that reads well (descuidada, the wall's stages)
-    code bad  a stage made in code that is known to read badly (chamuscada: the roof holes
-              fall on walls; en ruinas / en obra of a building with no approved ruin)
+    code bad  a damaged stage with no approved art for this building: the view shows the
+              neglected house instead, so the stage cannot be read from the picture
     stand-in  other art used until the thing's own sprite is published
 
 Squares are lettered west to east and numbered north to south (A1 is the north-west), each

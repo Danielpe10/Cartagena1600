@@ -861,9 +861,9 @@ _STAGE_FRAC = {"cimientos": 0.22, "a_medio_alzar": 0.55}     # as tools/maps/pre
 
 @bp.route("/api/spectate/sprite/<sid>/<stage>.png")
 def spectate_stage_sprite(sid: str, stage: str):
-    """A sprite in a stage of the 1586 layer.  Approved art first, where this copy has it: the scorched house of its
-    family (ashes.SCORCHED_OF), the ruin of its family (RUIN_OF), for works its own works picture (WORKS_OF) or
-    the ruin with scaffolding. Otherwise, and for descuidada, the stage is derived in code."""
+    """A sprite in a stage of the 1586 layer. Approved art where this copy has it: the scorched house of its
+    family (ashes.SCORCHED_OF), the ruin of its family (RUIN_OF), the drawn works stage (WORKS_OF, else the plain
+    ruin). Where there is none, and for descuidada, the neglected house made in code."""
     import io
     import json
     key = (sid, stage)
@@ -891,18 +891,19 @@ def spectate_stage_sprite(sid: str, stage: str):
                     return None
                 im = Image.open(os.path.join(_ROOT, "static", sprites[sp]["image"])).convert("RGBA")
                 return im if im.size == img.size else im.resize(img.size, Image.LANCZOS)
+            # Drawn art or the neglected house, never a burn or a shell cut in code and never one picture
+            # pasted on another: those read as broken (Daniel, 2026-12-06).
             out = None
             if stage == "chamuscada":
                 out = drawn(ashes.SCORCHED_OF)
             elif stage == "en_ruinas":
                 out = drawn(ashes.RUIN_OF)
             elif stage == "en_obra":
-                out = drawn(ashes.WORKS_OF)                 # its own works picture
+                out = drawn(ashes.WORKS_OF)                 # the building being rebuilt, as drawn
                 if out is None:
-                    shell = drawn(ashes.RUIN_OF)            # else works on the approved shell
-                    out = ashes.works_on(shell) if shell is not None else None
+                    out = drawn(ashes.RUIN_OF)              # else its shell, plain
             if out is None:
-                out = ashes.stage(img, sid, stage)
+                out = ashes.stage(img, sid, "descuidada")
         buf = io.BytesIO()
         out.save(buf, "PNG")
         _stage_png[key] = buf.getvalue()

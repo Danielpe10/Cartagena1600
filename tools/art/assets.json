@@ -2404,6 +2404,49 @@
         "4:3",
         "https://edit.comfyonline.app/ac683588-3078-4d19-9062-9b56650db2e8.png"
       ]
+    },
+    "obras-2": {
+      "what": "buildings",
+      "cols": 2,
+      "rows": 2,
+      "aspect_ratio": "4:3",
+      "each": "Each one is complete and free-standing, with both front walls visible down to the base. The scaffolding is part of each building's drawing, standing on the ground right against its wall, not a separate object.",
+      "view": "isometric pixel-art view, exactly the same viewing angle as image 1: each object is seen from above and from one corner, showing its two front-facing walls (the left-front wall and the right-front wall) and, from above, the open inside, with the long side of each building running up and to the right",
+      "cells": [
+        {
+          "id": "obra_casa_alta",
+          "footprint": [
+            2,
+            2
+          ],
+          "desc": "a two-storey Spanish colonial town house being rebuilt after a fire: whitewashed stone walls mended to full height with patches of new pale stone and old soot stains, empty window openings without shutters, a new roof frame of fresh pale timber rafters with terracotta tiles already laid on its lower half and the upper half still open, wooden scaffolding of lashed poles and planks standing against the right-front wall up to the eaves with a ladder, a stack of terracotta tiles and a lime cask on the ground by the door"
+        },
+        {
+          "id": "obra_casa_baja",
+          "footprint": [
+            2,
+            3
+          ],
+          "desc": "a one-storey Spanish colonial house being rebuilt after a fire: ochre plastered walls mended to full height with one stretch of new bare stone not yet plastered, an empty doorway, a new roof frame of fresh pale timber rafters with no tiles yet, a low wooden scaffold of poles and planks against the right-front wall, a pile of stone blocks and sawn planks on the ground by the wall"
+        },
+        {
+          "id": "obra_bohio",
+          "footprint": [
+            2,
+            2
+          ],
+          "desc": "a bohio hut being built anew: a frame of fresh pale wooden posts and roof poles, new cane walls woven half way up, the palm-thatch roof laid on one side only with the other side bare poles, bundles of palm leaves and cane lying on the ground beside it, a short ladder leaning on the frame"
+        },
+        {
+          "id": "obra_bodega",
+          "footprint": [
+            2,
+            3
+          ],
+          "desc": "a large harbour warehouse being rebuilt after a fire: thick ochre plastered walls mended to full height with two tall round-arched doorways and faint soot above the arches, great new roof beams of fresh pale timber laid across the top with no tiles yet, wooden scaffolding of lashed poles and planks standing against the right-front wall, a stack of stone blocks and two lime casks on the ground by the door"
+        }
+      ],
+      "note": "2026-12-06 Act I: the works stage (en obra) as drawn buildings. Daniel rejected scaffolding pasted on a shell in code ('looks terrible... rework this whole image and concept'): a works stage is one drawing, the scaffold part of it. Same families and footprints as ruinas-1 (ashes.WORKS_OF)."
     }
   },
   "planned_not_specified_yet": {

@@ -221,30 +221,15 @@ def cleared(img, sid):
 
 
 def rebuilding(img, sid):
-    return works_on(ruins(img, sid, keep=0.8))
-
-
-def works_on(shell):
-    """A shell under works. Where this copy has them (ruinas-4), the approved scaffolding (`andamio`) stands
-    against its right-front wall and the builders' materials (`materiales_obra`) lie at its left foot; else the
-    approved hoist (`cabria`). The shell is the approved ruin where a copy has it (the live view), else the
-    one cut in code (rebuilding)."""
-    def piece(name, share_h):
-        im = Image.open(os.path.join(SPRITES, name + ".png")).convert("RGBA")
-        s = shell.height * share_h / im.height
-        return im.resize((max(1, int(im.width * s)), max(1, int(im.height * s))), Image.LANCZOS)
+    """Only for the offline contact sheet and preview. The live view never shows it: one picture pasted on
+    another reads as pasted (Daniel, 2026-12-06), so a works stage is drawn art or nothing (WORKS_OF)."""
+    shell = ruins(img, sid, keep=0.8)
+    hoist = Image.open(os.path.join(SPRITES, "cabria.png")).convert("RGBA")
+    s = shell.height * 0.55 / hoist.height
+    hoist = hoist.resize((int(hoist.width * s), int(hoist.height * s)), Image.LANCZOS)
     out = Image.new("RGBA", shell.size, (0, 0, 0, 0))
     out.alpha_composite(shell)
-    if os.path.exists(os.path.join(SPRITES, "andamio.png")):
-        scaffold = piece("andamio", 0.78)
-        out.alpha_composite(scaffold, (max(0, min(shell.width - scaffold.width, int(shell.width * 0.56))),
-                                       shell.height - scaffold.height - 2))
-        if os.path.exists(os.path.join(SPRITES, "materiales_obra.png")):
-            pile = piece("materiales_obra", 0.26)
-            out.alpha_composite(pile, (max(0, int(shell.width * 0.04)), shell.height - pile.height - 1))
-    else:
-        hoist = piece("cabria", 0.55)
-        out.alpha_composite(hoist, (int(shell.width * 0.62), shell.height - hoist.height - 4))
+    out.alpha_composite(hoist, (int(shell.width * 0.62), shell.height - hoist.height - 4))
     return out
 
 
@@ -331,8 +316,17 @@ SCORCHED_OF = {
     "chamuscada_bodega": ["taberna", "bodega_grande", "aduana", "aduana_real", "mercado"],
 }
 
-# A building with its own drawn works stage (obras-1, ordered 2026-12-06): shown as it is, no scaffolding added.
-WORKS_OF = {"catedral_obra": ["catedral_mayor", "catedral"]}
+# Which drawn works stage stands in for each standing sprite: the building being rebuilt, its scaffolding part of
+# the drawing (obras-1 and obras-2, ordered 2026-12-06). The same families as the shells of ruinas-1.
+WORKS_OF = {
+    "catedral_obra": ["catedral_mayor", "catedral"],
+    "obra_casa_alta": ["casa_alta", "casa_balcon", "casa_esquina", "casona", "casa_tienda", "meson", "posada",
+                       "escritorio", "botica", "casa_moneda", "cuartel", "hospital", "palacio"],
+    "obra_casa_baja": ["casa_baja", "taller", "panaderia", "sastreria", "confiteria", "destileria", "ahumadero",
+                       "saladero", "tinas", "secadero", "matadero", "fundicion"],
+    "obra_bohio": ["bohio", "bohio_largo", "choza", "choza_larga", "choza_monte", "rancho", "pesquera"],
+    "obra_bodega": ["taberna", "bodega_grande", "aduana", "aduana_real", "mercado"],
+}
 
 # Which approved ruin stands in for each standing sprite (ruinas-1, approved 2026-12-03).
 # A sprite missing here has no ruin yet: see docs/ART_ACT1_ASHES.md §3a.
