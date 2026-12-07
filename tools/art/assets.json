@@ -2340,7 +2340,17 @@
           "desc": "a harbour warehouse damaged by fire but still standing: thick ochre plastered walls whole, two tall round-arched doorways with black soot fanning up the wall above each arch, its long terracotta tile roof still on with one large burnt hole showing charred beams, blackened tiles round the hole, a scorched barrel by the door"
         }
       ],
-      "note": "2026-12-06 Act I: the scorched stage (chamuscada). Code cannot find a roof by colour (ART_ACT1_ASHES.md, prototype verdict), so its burn holes fall on walls. One scorched house per family, as ruinas-1 does for shells (ashes.SCORCHED_OF). Footprints match casa_alta, casa_baja, bohio, taberna. Spend approved by Daniel 2026-12-06 ('approved get it done')."
+      "note": "2026-12-06 Act I: the scorched stage (chamuscada). Code cannot find a roof by colour (ART_ACT1_ASHES.md, prototype verdict), so its burn holes fall on walls. One scorched house per family, as ruinas-1 does for shells (ashes.SCORCHED_OF). Footprints match casa_alta, casa_baja, bohio, taberna. Spend approved by Daniel 2026-12-06 ('approved get it done').",
+      "task": "07780c5e-23bb-430a-907d-e5d4ac2037dd",
+      "url": "https://edit.comfyonline.app/result/af037fd1-7c47-41b2-8da7-70f17cc19ce6.jpg",
+      "approved": null,
+      "recorded": "2026-12-06",
+      "made_with": [
+        2,
+        2,
+        "4:3",
+        "https://edit.comfyonline.app/ac683588-3078-4d19-9062-9b56650db2e8.png"
+      ]
     },
     "obras-1": {
       "what": "objects",
@@ -2383,7 +2393,17 @@
           "desc": "a cleared building lot after a fire: a low mound of broken stone, plaster and terracotta tiles pushed into one heap, three charred beams lying across it, a patch of bare trodden earth, a few weeds"
         }
       ],
-      "note": "2026-12-06 Act I: the wanted list of MAP_1586.md section 10. The cathedral in 1586 was under construction and damaged in the raid (no ruin sprite stands for it; its works stage was a shell cut in code). A larger well-head for the Plaza Mayor (D11; the 1x1 pozo stands in for the 3x3 fountain). The fascine-and-stake bank (the Cienaga trench, Antonelli's 1595 line; stakes drawn in code until now). A cleared lot (the code mound repeats). Spend approved by Daniel 2026-12-06 ('approved get it done')."
+      "note": "2026-12-06 Act I: the wanted list of MAP_1586.md section 10. The cathedral in 1586 was under construction and damaged in the raid (no ruin sprite stands for it; its works stage was a shell cut in code). A larger well-head for the Plaza Mayor (D11; the 1x1 pozo stands in for the 3x3 fountain). The fascine-and-stake bank (the Cienaga trench, Antonelli's 1595 line; stakes drawn in code until now). A cleared lot (the code mound repeats). Spend approved by Daniel 2026-12-06 ('approved get it done').",
+      "task": "3f16a523-1687-47db-9707-a6e079159f23",
+      "url": "https://edit.comfyonline.app/result/965e94d2-f72f-4dd0-94a8-582ea9d2410f.jpg",
+      "approved": null,
+      "recorded": "2026-12-06",
+      "made_with": [
+        2,
+        2,
+        "4:3",
+        "https://edit.comfyonline.app/ac683588-3078-4d19-9062-9b56650db2e8.png"
+      ]
     }
   },
   "planned_not_specified_yet": {
