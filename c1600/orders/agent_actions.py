@@ -2079,8 +2079,28 @@ _PROJ: Dict[str, Any] = {"key": None, "blob": None, "base": None}    # one city 
 _POOL: Dict[str, Any] = {"pool": None, "n": 0}
 
 
+def _fingerprint(sim: Any) -> int:
+    """What can change the city inside a turn without passing the gates (a player route, POST /directives,
+    a host setting an override): every house's gold and stock, every building's hands and standing
+    orders, the treasury.  Cheap next to the pickle it guards; STATE_VERSION alone missed these (QA, PR #32, 1)."""
+    rows = []
+    for a in getattr(sim, "agents", None) or []:
+        inv = getattr(a, "inventory", None) or {}
+        rows.append((getattr(a, "name", ""), round(float(getattr(a, "gold", 0.0)), 6),
+                     tuple(sorted((k, round(float(v), 6)) for k, v in inv.items() if v))))
+        for b in getattr(a, "buildings", None) or []:
+            rows.append((getattr(b, "workers", 0), getattr(b, "player_worker_target", None),
+                         tuple(sorted((getattr(b, "player_price_targets", None) or {}).items())),
+                         tuple(sorted((k, tuple(sorted(v.items())) if isinstance(v, dict) else v)
+                                      for k, v in (getattr(b, "player_input_orders", None) or {}).items()))))
+    gov = getattr(sim, "governor", None)
+    rows.append(round(float(getattr(gov, "treasury", 0.0) or 0.0), 6))
+    return hash(repr(rows))
+
+
 def _state_key(sim: Any, horizon: int) -> tuple:
-    return (id(sim), int(getattr(sim, "turn", 0)), len(getattr(sim, "log", []) or []), STATE_VERSION, horizon)
+    return (id(sim), int(getattr(sim, "turn", 0)), len(getattr(sim, "log", []) or []), STATE_VERSION, horizon,
+            _fingerprint(sim))
 
 
 def _snapshot(sim: Any, horizon: int) -> Optional[bytes]:

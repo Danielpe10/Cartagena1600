@@ -938,7 +938,7 @@ class Market:
     @staticmethod
     def quality_factor(quality: int) -> float:
         """What a price is divided by in the buyers' eyes: 1.0 at SKILL_START, more for better goods."""
-        return max(0.5, 1.0 + config.QUALITY_PREMIUM * (quality - config.SKILL_START))
+        return max(config.QUALITY_FACTOR_FLOOR, 1.0 + config.QUALITY_PREMIUM * (quality - config.SKILL_START))
 
     def _fill_consumer_demand(
         self,
