@@ -5700,7 +5700,7 @@ if __name__ == '__main__':
                    help="Open the stream-ready spectator view (/spectate) instead of the game UI")
     p.add_argument("--no-browser", action="store_true", help="Do not open a browser window")
     p.add_argument("--memory", default=None, metavar="FILE",
-                   help="Load the cast houses' memory from a memory.json written by an earlier run")
+                   help="Load the cast houses' memory from a memory.json of the same world at the same turn (refused otherwise)")
     p.add_argument("--map", default="standard",
                    help="Map shown in the spectator view: standard, or a plan map in studio/maps (cartagena_real)")
     p.add_argument("--start", default="1600", choices=["1600", "1586"],
@@ -5747,9 +5747,9 @@ if __name__ == '__main__':
     from c1600.server import run_record
     _brain = _spectate.brain()
     if args.memory:
-        _loaded = _brain.load_memory(args.memory)
+        _loaded = _brain.load_memory(args.memory, world={"turn": _sim.turn, "seed": args.seed, "scenario": args.scenario})
         print(f"  Memoria: {len(_loaded)} casas recuperadas de {args.memory}" if _loaded
-              else f"  Memoria: nada que cargar de {args.memory}")
+              else f"  Memoria: no se carga {args.memory} ({getattr(_brain, 'memory_refused', '') or 'nada que cargar'})")
     _recorder = run_record.RunRecorder(
         _sim, {"argv": sys.argv[1:], "start": args.start, "scenario": args.scenario, "map": args.map, "spectate": args.spectate,
                "player": args.player, "archetype": args.archetype if args.player else None, "max_turns": args.turns,

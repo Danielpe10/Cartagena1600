@@ -59,3 +59,81 @@ def test_run_record_writes_memory_json(tmp_path):
     rec._try("memory.json", rec._memory)
     with open(os.path.join(rec.folder, "memory.json"), encoding="utf-8") as f:
         assert list(json.load(f)["houses"]) == ["A"]
+
+
+def _full_memory():
+    """A memory with every saved field filled (QA 2026-12-07, PR #42, finding 4: an empty field hid a dropped one)."""
+    brain, _ = _memory_after(12)
+    m = brain.mem["Casa Aguirre"]
+    m.lessons_refused = [{"turn": 5, "text": "no fiar"}]
+    m.calendar_quiet = m.calendar_quiet or [3]
+    m.calendar_seen = m.calendar_seen or {"flota": 4}
+    m.lessons = m.lessons or [{"turn": 6, "text": "vender antes de la flota"}]
+    m.expectations = m.expectations or [{"turn": 7, "rival": "X", "call": "CUT", "right": None}]
+    m.creed, m.creed_turn = m.creed or "cuentas claras", m.creed_turn or 8
+    d = m.to_dict()
+    empty = [k for k, v in d.items() if v in ([], {}, "", 0, None)]
+    assert not empty, empty
+    return brain
+
+
+def test_no_saved_field_is_lost(tmp_path):
+    brain = _full_memory()
+    brain.__dict__.setdefault("_tempers", {})["Casa Aguirre"] = "Cautious Merchant"     # a new head took the seat
+    brain.memory["Casa Aguirre"].append("Una línea ya dicha")
+    path = str(tmp_path / "memory.json")
+    brain.save_memory(path)
+    fresh = c.Cerebro(provider="script", background=False, cast=["Casa Aguirre"], governor_every=0)
+    assert fresh.load_memory(path, world={"turn": 12, "seed": 1700, "scenario": "cartagena_1600"}) == ["Casa Aguirre"]
+    assert fresh.mem["Casa Aguirre"].to_dict() == brain.mem["Casa Aguirre"].to_dict()
+    assert fresh._tempers == {"Casa Aguirre": "Cautious Merchant"}                       # the "Who:" line stays his
+    assert list(fresh.memory["Casa Aguirre"]) == list(brain.memory["Casa Aguirre"])     # and the lines not to repeat
+
+
+def test_a_memory_from_another_turn_seed_or_scenario_is_refused(tmp_path):
+    """QA 2026-12-07 (PR #42, finding 1): a memory of turn 40 beside a world at turn 0 kept the house asleep for 39
+    turns and then showed it two runs' books as one."""
+    brain, _ = _memory_after(12)
+    state = dict(brain.memory_state(), seed=1700, scenario="cartagena_1600")
+    assert state["turn"] == 12 and state["cast"] == ["Casa Aguirre"]
+    fresh = c.Cerebro(provider="script", background=False, cast=["Casa Aguirre"], governor_every=0)
+    same = {"turn": 12, "seed": 1700, "scenario": "cartagena_1600"}
+    for world, word in ((dict(same, turn=0), "turn 12"), (dict(same, seed=42), "seed"), (dict(same, scenario="otra"), "scenario")):
+        assert fresh.load_memory_state(state, world) == [] and word in fresh.memory_refused, (world, fresh.memory_refused)
+        assert fresh.mem == {}
+    old = {"version": 1, "houses": state["houses"]}                 # a file from before "turn" was written: its rows say
+    assert fresh.load_memory_state(old, dict(same, turn=0)) == [] and "turn 12" in fresh.memory_refused
+    assert fresh.load_memory_state(state, same) == ["Casa Aguirre"] and fresh.memory_refused == ""
+
+
+def test_a_file_of_the_wrong_shape_neither_stops_the_load_nor_breaks_the_turns():
+    """QA 2026-12-07 (PR #42, finding 3): each of these either raised at load or loaded and failed every turn."""
+    fresh = c.Cerebro(provider="script", background=False, cast=["Casa Aguirre"], governor_every=0)
+    good = HouseMemory("A").to_dict()
+    for bad in ({"version": [1], "houses": {}}, {"version": 1, "houses": ["A"]}, ["A"], None,
+                {"version": 1, "houses": {"A": dict(good, rows=[1, 2])}},
+                {"version": 1, "houses": {"A": dict(good, orders=[{"turn": 3, "text": "HOLD"}])}},
+                {"version": 1, "houses": {"A": dict(good, rows=[{"turn": "tres"}])}}):
+        assert fresh.load_memory_state(bad) == [], bad
+    assert fresh.mem == {}
+    gov = dict(OfficeMemory(c.GOVERNOR).to_dict())
+    gov.pop("kind", None)                                           # the Governor's entry without its kind
+    assert fresh.load_memory_state({"version": 1, "houses": {c.GOVERNOR: gov}}) == [c.GOVERNOR]
+    assert isinstance(fresh.mem[c.GOVERNOR], OfficeMemory)
+
+
+def test_the_record_writes_memory_at_a_save_turn_with_the_world_it_belongs_to(tmp_path, monkeypatch):
+    from c1600.server import run_record
+    from c1600.sim import config
+    from c1600.sim.engine import SimEngine
+    monkeypatch.setattr(config, "RECORD_SAVE_EVERY", 2)
+    sim = SimEngine(seed=1700)
+    rec = run_record.RunRecorder(sim, {"start": "1600", "map": "standard", "provider": "offline", "scenario": "cartagena_1600"},
+                                 root=str(tmp_path), brain_memory=lambda: {"version": 1, "turn": sim.turn, "houses": {}})
+    path = os.path.join(rec.folder, "memory.json")
+    rec.turn(sim.run_turn())
+    assert not os.path.exists(path)
+    rec.turn(sim.run_turn())
+    with open(path, encoding="utf-8") as f:
+        d = json.load(f)
+    assert (d["turn"], d["seed"], d["scenario"]) == (2, 1700, "cartagena_1600")

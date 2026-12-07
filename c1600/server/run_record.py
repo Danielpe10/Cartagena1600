@@ -263,7 +263,10 @@ class RunRecorder:
             return
         tmp = path + ".tmp"
         with open(tmp, "w", encoding="utf-8") as f:
-            json.dump(self.brain_memory(), f, ensure_ascii=False, indent=1, default=str)
+            state = dict(self.brain_memory() or {}, seed=getattr(self.sim, "seed", None),
+                         scenario=self.meta.get("scenario") or getattr(self.sim, "scenario", None),
+                         world_turn=int(getattr(self.sim, "turn", 0) or 0))
+            json.dump(state, f, ensure_ascii=False, indent=1, default=str)
         os.replace(tmp, path)
 
     def _run_report(self, path: str) -> None:

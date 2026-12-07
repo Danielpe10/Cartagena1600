@@ -40,6 +40,7 @@ All interaction is indirect: posted prices, gremio state, petitions. There is no
 `_overrides`, `PERSISTENT_HOUSES`, `last_decision` and the decisions file path are module globals; the trial tool reloads the module to reset them. One simulation per process, and a hazard for the multiplayer target.
 
 ### F6. Memory does not persist and is not typed
+*Since 2026-12-07 the memory saves and loads (`memory.json`, `Cerebro.save_memory` / `load_memory`); the rest of this finding stands as written on the day.*
 `HouseMemory` has `to_dict` but no load: a restarted server forgets every plan, lesson and creed. Rows are free dictionaries. Lessons are not checked against the books (today: "idle for want of cloth → hire", written three times). Everything a house remembers is sent on every call; nothing is retrieved by relevance.
 
 ### F7. Runtime
