@@ -2288,6 +2288,110 @@
       ],
       "sheet": "obras-1",
       "kind": "objects"
+    },
+    "catedral_torre": {
+      "image": "buildings/catedral_torre.png",
+      "w": 608,
+      "h": 552,
+      "scale": 1,
+      "anchor_x": 256,
+      "footprint": [
+        8,
+        11
+      ],
+      "sheet": "catedral-1",
+      "kind": "buildings"
+    },
+    "catedral_herida": {
+      "image": "buildings/catedral_herida.png",
+      "w": 608,
+      "h": 491,
+      "scale": 1,
+      "anchor_x": 256,
+      "footprint": [
+        8,
+        11
+      ],
+      "sheet": "catedral-1",
+      "kind": "buildings"
+    },
+    "catedral_reparo": {
+      "image": "buildings/catedral_reparo.png",
+      "w": 608,
+      "h": 476,
+      "scale": 1,
+      "anchor_x": 352,
+      "footprint": [
+        11,
+        8
+      ],
+      "sheet": "catedral-1",
+      "kind": "buildings"
+    },
+    "catedral_sin_torre": {
+      "image": "buildings/catedral_sin_torre.png",
+      "w": 608,
+      "h": 489,
+      "scale": 1,
+      "anchor_x": 256,
+      "footprint": [
+        8,
+        11
+      ],
+      "sheet": "catedral-1",
+      "kind": "buildings"
+    },
+    "catedral_en_obra": {
+      "image": "buildings/catedral_en_obra.png",
+      "w": 608,
+      "h": 420,
+      "scale": 2,
+      "anchor_x": 352,
+      "footprint": [
+        11,
+        8
+      ],
+      "sheet": "obras-3",
+      "kind": "buildings"
+    },
+    "obra_iglesia": {
+      "image": "buildings/obra_iglesia.png",
+      "w": 256,
+      "h": 223,
+      "scale": 2,
+      "anchor_x": 128,
+      "footprint": [
+        4,
+        4
+      ],
+      "sheet": "obras-3",
+      "kind": "buildings"
+    },
+    "obra_portales": {
+      "image": "buildings/obra_portales.png",
+      "w": 224,
+      "h": 211,
+      "scale": 2,
+      "anchor_x": 128,
+      "footprint": [
+        4,
+        3
+      ],
+      "sheet": "obras-3",
+      "kind": "buildings"
+    },
+    "obra_madera": {
+      "image": "buildings/obra_madera.png",
+      "w": 160,
+      "h": 140,
+      "scale": 2,
+      "anchor_x": 64,
+      "footprint": [
+        2,
+        3
+      ],
+      "sheet": "obras-3",
+      "kind": "buildings"
     }
   }
 }
