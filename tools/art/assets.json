@@ -2291,8 +2291,272 @@
       "note": "2026-12-03: ruinas-3's mill came with a water wheel (no streams at Cartagena); tahona (mule mill) replaces it. Trapiche ruin, scaffolding and a materials pile for works sites fill the sheet. Spend approved by Daniel 2026-12-03 ('do all').",
       "task": "f40b1143-87a2-4934-9b9f-f0a0631c5fb0",
       "url": "https://edit.comfyonline.app/result/72148be4-3167-4a0f-b941-1e65ac15e9b5.jpg",
-      "approved": null,
+      "approved": "2026-12-06",
       "recorded": "2026-12-04",
+      "made_with": [
+        2,
+        2,
+        "4:3",
+        "https://edit.comfyonline.app/ac683588-3078-4d19-9062-9b56650db2e8.png"
+      ]
+    },
+    "chamuscadas-1": {
+      "what": "buildings",
+      "cols": 2,
+      "rows": 2,
+      "aspect_ratio": "4:3",
+      "each": "Each one is complete and free-standing, with its whole roof and both front walls visible down to the base.",
+      "cells": [
+        {
+          "id": "chamuscada_casa_alta",
+          "footprint": [
+            2,
+            2
+          ],
+          "desc": "a two-storey whitewashed Spanish colonial town house damaged by fire but still standing: all its walls whole, its terracotta tile roof still on but with one ragged hole burnt through near the ridge showing charred rafters, the tiles round the hole blackened, streaks of black soot rising on the wall above the door and above each window, the wooden balcony charred, one shutter hanging loose"
+        },
+        {
+          "id": "chamuscada_casa_baja",
+          "footprint": [
+            3,
+            2
+          ],
+          "desc": "a one-storey ochre Spanish colonial house damaged by fire but still standing: all its walls whole, its terracotta tile roof still on with a burnt hole at one end showing charred rafters and a patch of slipped and missing tiles, black soot on the wall above the doorway and the two windows, the door scorched dark"
+        },
+        {
+          "id": "chamuscada_bohio",
+          "footprint": [
+            2,
+            2
+          ],
+          "desc": "a bohio hut damaged by fire but still standing: pale cane and mud walls smudged with soot, its tall palm-thatch roof half burnt, one side still golden thatch and the other side black and burnt away to the bare roof poles, an open doorway, a clay water jar by the door"
+        },
+        {
+          "id": "chamuscada_bodega",
+          "footprint": [
+            3,
+            2
+          ],
+          "desc": "a harbour warehouse damaged by fire but still standing: thick ochre plastered walls whole, two tall round-arched doorways with black soot fanning up the wall above each arch, its long terracotta tile roof still on with one large burnt hole showing charred beams, blackened tiles round the hole, a scorched barrel by the door"
+        }
+      ],
+      "note": "2026-12-06 Act I: the scorched stage (chamuscada). Code cannot find a roof by colour (ART_ACT1_ASHES.md, prototype verdict), so its burn holes fall on walls. One scorched house per family, as ruinas-1 does for shells (ashes.SCORCHED_OF). Footprints match casa_alta, casa_baja, bohio, taberna. Spend approved by Daniel 2026-12-06 ('approved get it done').",
+      "task": "07780c5e-23bb-430a-907d-e5d4ac2037dd",
+      "url": "https://edit.comfyonline.app/result/af037fd1-7c47-41b2-8da7-70f17cc19ce6.jpg",
+      "approved": "2026-12-06",
+      "recorded": "2026-12-06",
+      "made_with": [
+        2,
+        2,
+        "4:3",
+        "https://edit.comfyonline.app/ac683588-3078-4d19-9062-9b56650db2e8.png"
+      ]
+    },
+    "obras-1": {
+      "what": "objects",
+      "cols": 2,
+      "rows": 2,
+      "aspect_ratio": "4:3",
+      "each": "Each one is complete and free-standing, seen whole down to its base.",
+      "view": "isometric pixel-art view, exactly the same viewing angle as image 1: each object is seen from above and from one corner, showing its two front-facing sides, with its long side running up and to the right",
+      "cells": [
+        {
+          "id": "catedral_obra",
+          "footprint": [
+            11,
+            8
+          ],
+          "desc": "a large stone cathedral under construction and damaged, the biggest object on the sheet: a long basilica of warm grey-gold coral stone blocks with a wide sober front, one very large round-arched stone doorway and a round window above it, a raised stone platform with three broad steps along the front; the walls stand to full height at the front and step down unfinished towards the back, the nave has no roof and is open to the sky with a few bare timber roof trusses, the square bell tower at the front corner is built only to half height with a flat unfinished top, the arches along one side have fallen into a heap of stone blocks, wooden scaffolding of lashed poles and planks stands against the front and the tower, cut stone blocks stacked at the foot"
+        },
+        {
+          "id": "pozo_grande",
+          "footprint": [
+            3,
+            3
+          ],
+          "desc": "a large public well-head for a town square: a wide round wall of grey coral stone blocks, waist high, on a round stone step, with two stone pillars carrying a heavy wooden beam, an iron pulley, a rope and a wooden bucket, a stone drinking trough beside it"
+        },
+        {
+          "id": "empalizada",
+          "footprint": [
+            4,
+            1
+          ],
+          "desc": "a short straight stretch of a timber and brushwood defence line: a row of tall sharpened wooden stakes driven into a low bank of earth, bundles of brushwood tied with rope packed tightly between and behind the stakes"
+        },
+        {
+          "id": "solar",
+          "footprint": [
+            2,
+            2
+          ],
+          "desc": "a cleared building lot after a fire: a low mound of broken stone, plaster and terracotta tiles pushed into one heap, three charred beams lying across it, a patch of bare trodden earth, a few weeds"
+        }
+      ],
+      "note": "2026-12-06 Act I: the wanted list of MAP_1586.md section 10. The cathedral in 1586 was under construction and damaged in the raid (no ruin sprite stands for it; its works stage was a shell cut in code). A larger well-head for the Plaza Mayor (D11; the 1x1 pozo stands in for the 3x3 fountain). The fascine-and-stake bank (the Cienaga trench, Antonelli's 1595 line; stakes drawn in code until now). A cleared lot (the code mound repeats). Spend approved by Daniel 2026-12-06 ('approved get it done'). Approved 2026-12-06 except the cathedral: Daniel: 'needs to be bigger, grander, but less built'. catedral_obra is published and not used; obras-3 redraws it as catedral_en_obra.",
+      "task": "3f16a523-1687-47db-9707-a6e079159f23",
+      "url": "https://edit.comfyonline.app/result/965e94d2-f72f-4dd0-94a8-582ea9d2410f.jpg",
+      "approved": "2026-12-06",
+      "recorded": "2026-12-06",
+      "made_with": [
+        2,
+        2,
+        "4:3",
+        "https://edit.comfyonline.app/ac683588-3078-4d19-9062-9b56650db2e8.png"
+      ]
+    },
+    "obras-2": {
+      "what": "buildings",
+      "cols": 2,
+      "rows": 2,
+      "aspect_ratio": "4:3",
+      "each": "Each one is complete and free-standing, with both front walls visible down to the base. The scaffolding is part of each building's drawing, standing on the ground right against its wall, not a separate object.",
+      "view": "isometric pixel-art view, exactly the same viewing angle as image 1: each object is seen from above and from one corner, showing its two front-facing walls (the left-front wall and the right-front wall) and, from above, the open inside, with the long side of each building running up and to the right",
+      "cells": [
+        {
+          "id": "obra_casa_alta",
+          "footprint": [
+            2,
+            2
+          ],
+          "desc": "a two-storey Spanish colonial town house being rebuilt after a fire: whitewashed stone walls mended to full height with patches of new pale stone and old soot stains, empty window openings without shutters, a new roof frame of fresh pale timber rafters with terracotta tiles already laid on its lower half and the upper half still open, wooden scaffolding of lashed poles and planks standing against the right-front wall up to the eaves with a ladder, a stack of terracotta tiles and a lime cask on the ground by the door"
+        },
+        {
+          "id": "obra_casa_baja",
+          "footprint": [
+            2,
+            3
+          ],
+          "desc": "a one-storey Spanish colonial house being rebuilt after a fire: ochre plastered walls mended to full height with one stretch of new bare stone not yet plastered, an empty doorway, a new roof frame of fresh pale timber rafters with no tiles yet, a low wooden scaffold of poles and planks against the right-front wall, a pile of stone blocks and sawn planks on the ground by the wall"
+        },
+        {
+          "id": "obra_bohio",
+          "footprint": [
+            2,
+            2
+          ],
+          "desc": "a bohio hut being built anew: a frame of fresh pale wooden posts and roof poles, new cane walls woven half way up, the palm-thatch roof laid on one side only with the other side bare poles, bundles of palm leaves and cane lying on the ground beside it, a short ladder leaning on the frame"
+        },
+        {
+          "id": "obra_bodega",
+          "footprint": [
+            2,
+            3
+          ],
+          "desc": "a large harbour warehouse being rebuilt after a fire: thick ochre plastered walls mended to full height with two tall round-arched doorways and faint soot above the arches, great new roof beams of fresh pale timber laid across the top with no tiles yet, wooden scaffolding of lashed poles and planks standing against the right-front wall, a stack of stone blocks and two lime casks on the ground by the door"
+        }
+      ],
+      "note": "2026-12-06 Act I: the works stage (en obra) as drawn buildings. Daniel rejected scaffolding pasted on a shell in code ('looks terrible... rework this whole image and concept'): a works stage is one drawing, the scaffold part of it. Same families and footprints as ruinas-1 (ashes.WORKS_OF).",
+      "task": "9c8e5bd7-fc13-4bc3-92d8-bf0c1f21d740",
+      "url": "https://edit.comfyonline.app/result/2ce414b4-7c23-4ce1-a287-238f54ed88b8.jpg",
+      "approved": "2026-12-06",
+      "recorded": "2026-12-06",
+      "made_with": [
+        2,
+        2,
+        "4:3",
+        "https://edit.comfyonline.app/ac683588-3078-4d19-9062-9b56650db2e8.png"
+      ]
+    },
+    "obras-3": {
+      "what": "buildings",
+      "cols": 2,
+      "rows": 2,
+      "aspect_ratio": "4:3",
+      "each": "Each one is complete and free-standing, with both front walls visible down to the base. The scaffolding is part of each building's drawing, standing on the ground right against its wall, not a separate object.",
+      "view": "isometric pixel-art view, exactly the same viewing angle as image 1: each object is seen from above and from one corner, showing its two front-facing walls (the left-front wall and the right-front wall) and, from above, the open inside, with the long side of each building running up and to the right",
+      "cells": [
+        {
+          "id": "catedral_en_obra",
+          "footprint": [
+            11,
+            8
+          ],
+          "desc": "a very grand cathedral in the early stage of its building, by far the largest object on the sheet and filling its cell: the vast ground plan of a great basilica laid out in massive warm grey-gold coral stone blocks, every wall risen only to about a third of its final height with a ragged stepped top, very heavy stepped stone buttresses all along the long side wall, a wide monumental front where the huge round-arched carved stone doorway is finished and stands taller than the unfinished wall each side of it, the base of one great square bell tower at the front corner built only one storey high, no roof anywhere, inside seen from above two long rows of thick round stone columns of different unfinished heights on a stone floor, one stretch of the side wall fallen into a heap of blocks, tall wooden scaffolding of lashed poles and planks against the front and the tower base, a big wooden treadwheel crane lifting a stone block, stacks of cut stone at the foot, a raised stone platform with three broad steps along the whole front"
+        },
+        {
+          "id": "obra_iglesia",
+          "footprint": [
+            4,
+            4
+          ],
+          "desc": "a small Spanish colonial church being rebuilt after a fire: the whitewashed stone front with its round-arched doorway and a bell gable with two arches standing whole, the long side walls mended to full height with patches of new bare stone, a new roof frame of fresh pale timber trusses over the nave with no tiles yet, wooden scaffolding of lashed poles and planks standing against the right-front wall, a stack of terracotta tiles and stone blocks on the ground by the door"
+        },
+        {
+          "id": "obra_portales",
+          "footprint": [
+            3,
+            4
+          ],
+          "desc": "a two-storey Spanish colonial civic building with an arcade of round stone arches along its front at ground level, being rebuilt after a fire: the arcade whole, the upper floor walls rebuilt to full height in new pale stone not yet plastered with empty window openings, a new roof frame of fresh pale timber rafters with no tiles yet, wooden scaffolding of lashed poles and planks standing against the right-front wall, stone blocks and a stack of timber under the arches"
+        },
+        {
+          "id": "obra_madera",
+          "footprint": [
+            2,
+            3
+          ],
+          "desc": "a large timber warehouse being built anew: a tall frame of fresh pale wooden posts and beams, new plank walls nailed on half way up, the roof frame of pale rafters bare with no covering, a ladder leaning on the frame, a pile of sawn planks and a sawhorse on the ground beside it"
+        }
+      ],
+      "note": "2026-12-06 Act I: the cathedral redrawn on Daniel's word (obras-1's was a small plain church nearly finished): bigger, grander, less built. The other three cells give the works stage to the families ruinas-3 covers (churches and convents, arcaded civic buildings, timber buildings), so no house under works falls back to a bare shell. ashes.WORKS_OF.",
+      "task": "468578de-afbc-4207-81c1-32a5ed2833c9",
+      "url": "https://edit.comfyonline.app/result/b125dbcf-e988-4311-824a-d3b6e61fd7d4.jpg",
+      "approved": "2026-12-07",
+      "recorded": "2026-12-06",
+      "made_with": [
+        2,
+        2,
+        "4:3",
+        "https://edit.comfyonline.app/ac683588-3078-4d19-9062-9b56650db2e8.png"
+      ]
+    },
+    "catedral-1": {
+      "what": "buildings",
+      "cols": 2,
+      "rows": 2,
+      "aspect_ratio": "4:3",
+      "each": "The four are the same cathedral at four moments, the same size and seen the same way. Each one is complete and free-standing, with both front walls visible down to the base, and each fills its cell. Any scaffolding is part of the building's drawing, standing on the ground right against its wall, not a separate object.",
+      "view": "isometric pixel-art view, exactly the same viewing angle as image 1: each object is seen from above and from one corner, showing its two front-facing walls (the left-front wall and the right-front wall) and its roof from above, with the long side of each building running up and to the right",
+      "cells": [
+        {
+          "id": "catedral_torre",
+          "footprint": [
+            11,
+            8
+          ],
+          "desc": "a grand Spanish colonial cathedral, a long basilica of three naves, by far the largest thing in its cell and filling it: walls plastered and painted a warm yellow ochre, the lowest courses, the corners and one end left in bare weathered grey-gold coral stone blocks, the short front wall carrying a monumental carved pale stone portal of two tiers: below, pairs of tall classical columns on pedestals either side of a tall round-arched doorway with dark red wooden doors, above, a smaller tier with a niche between small columns under a triangular pediment; a second smaller doorway with its own pediment and dark red door in the long side wall, a row of small round-arched and round windows high up under the eaves, the middle nave rising a little above the two side aisles, a low-pitched roof of terracotta tiles whole from end to end, and at the front corner beside the portal a very tall slender bell tower painted pale pink with cream trim, of four stacked storeys each with round-arched openings, crowned by an eight-sided lantern and a small pink dome with a spire"
+        },
+        {
+          "id": "catedral_herida",
+          "footprint": [
+            11,
+            8
+          ],
+          "desc": "a grand Spanish colonial cathedral, a long basilica of three naves, by far the largest thing in its cell and filling it: walls plastered and painted a warm yellow ochre, the lowest courses, the corners and one end left in bare weathered grey-gold coral stone blocks, the short front wall carrying a monumental carved pale stone portal of two tiers: below, pairs of tall classical columns on pedestals either side of a tall round-arched doorway with dark red wooden doors, above, a smaller tier with a niche between small columns under a triangular pediment; a second smaller doorway with its own pediment and dark red door in the long side wall, a row of small round-arched and round windows high up under the eaves, the middle nave rising a little above the two side aisles, just hit by cannon fire and with no bell tower, only the square base of one in bare stone one storey high at the front corner: the front and its portal stand whole, but the middle of the long side wall is broken open in a great ragged breach from the eaves almost to the ground, the roof above it fallen in over a third of the church leaving broken roof timbers, and through the gap the inside is seen: thick round stone columns with plain capitals carrying round arches, three columns fallen and four arches broken, a heap of stone blocks, tiles and beams on the floor and spilling outside, soot stains above the breach"
+        },
+        {
+          "id": "catedral_reparo",
+          "footprint": [
+            11,
+            8
+          ],
+          "desc": "a grand Spanish colonial cathedral, a long basilica of three naves, by far the largest thing in its cell and filling it: walls plastered and painted a warm yellow ochre, the lowest courses, the corners and one end left in bare weathered grey-gold coral stone blocks, the short front wall carrying a monumental carved pale stone portal of two tiers: below, pairs of tall classical columns on pedestals either side of a tall round-arched doorway with dark red wooden doors, above, a smaller tier with a niche between small columns under a triangular pediment; a second smaller doorway with its own pediment and dark red door in the long side wall, a row of small round-arched and round windows high up under the eaves, the middle nave rising a little above the two side aisles, being repaired after cannon fire and with no bell tower, only the square base of one in bare stone one storey high: the breach in the long side wall half filled with new pale unplastered stone, a new roof frame of fresh pale timber trusses over that part with no tiles yet, tall wooden scaffolding of lashed poles and planks against the mended wall, a wooden treadwheel crane lifting a stone block, stacks of cut stone, lime barrels and timber at the foot"
+        },
+        {
+          "id": "catedral_sin_torre",
+          "footprint": [
+            11,
+            8
+          ],
+          "desc": "a grand Spanish colonial cathedral, a long basilica of three naves, by far the largest thing in its cell and filling it: walls plastered and painted a warm yellow ochre, the lowest courses, the corners and one end left in bare weathered grey-gold coral stone blocks, the short front wall carrying a monumental carved pale stone portal of two tiers: below, pairs of tall classical columns on pedestals either side of a tall round-arched doorway with dark red wooden doors, above, a smaller tier with a niche between small columns under a triangular pediment; a second smaller doorway with its own pediment and dark red door in the long side wall, a row of small round-arched and round windows high up under the eaves, the middle nave rising a little above the two side aisles, whole and finished but with no tall bell tower: the tiled roof whole from end to end, fresh yellow ochre plaster, and at the front corner only a short square tower of bare coral stone two storeys high, capped with a small low tiled roof and holding one bell in an arched opening"
+        }
+      ],
+      "note": "2026-12-07 Act I: the cathedral as Daniel asked, like the building that stands today (his photograph: ochre plaster over coral stone, the two-tier portal, red doors, the pink tower and dome), and as Isaza Londono describes it in 1586: roofed and nearly finished in 1585, without its tower, then shot through on the Epistle side (three columns, four arches, part of the roof). Replaces obras-3's catedral_en_obra, which showed a building site a third up. The tall tower and dome are 20th-century work (Lelarge): catedral_torre is for a late year or Daniel's choice; catedral_sin_torre is the 1612 church.",
+      "task": "42e9db5a-4aaa-41db-84aa-67d090b51e5b",
+      "url": "https://edit.comfyonline.app/result/7b3efe60-38ca-433b-96d0-2c3e208c4e92.jpg",
+      "approved": "2026-12-07",
+      "recorded": "2026-12-07",
       "made_with": [
         2,
         2,

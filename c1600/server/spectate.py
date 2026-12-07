@@ -861,8 +861,9 @@ _STAGE_FRAC = {"cimientos": 0.22, "a_medio_alzar": 0.55}     # as tools/maps/pre
 
 @bp.route("/api/spectate/sprite/<sid>/<stage>.png")
 def spectate_stage_sprite(sid: str, stage: str):
-    """A sprite in a stage of the 1586 layer.  en_ruinas uses the approved ruin that stands in for it when this
-    copy has it (tools/art/ashes.RUIN_OF), else the ruin derived in code; the other stages are derived in code."""
+    """A sprite in a stage of the 1586 layer. Approved art where this copy has it: the scorched house of its
+    family (ashes.SCORCHED_OF), the ruin of its family (RUIN_OF), the drawn works stage (WORKS_OF, else the plain
+    ruin). Where there is none, and for descuidada, the neglected house made in code."""
     import io
     import json
     key = (sid, stage)
@@ -882,22 +883,40 @@ def spectate_stage_sprite(sid: str, stage: str):
         img = Image.open(os.path.join(_ROOT, "static", sprites[sid]["image"])).convert("RGBA")
         if stage in _STAGE_FRAC:
             out = ashes.wall_stage(img, _STAGE_FRAC[stage], sid)
-        elif stage == "en_ruinas":
-            ruin = next((r for r, of in ashes.RUIN_OF.items() if sid in of and r in sprites), None)
-            if ruin:
-                out = Image.open(os.path.join(_ROOT, "static", sprites[ruin]["image"])).convert("RGBA")
-                if out.size != img.size:
-                    out = out.resize(img.size, Image.LANCZOS)
-            else:
-                out = ashes.stage(img, sid, stage)
         else:
-            out = ashes.stage(img, sid, stage)
+            # approved art first, where this copy has it; code otherwise
+            def drawn(families):
+                sp = next((k for k, of in families.items() if sid in of and k in sprites), None)
+                if sp is None:
+                    return None
+                im = Image.open(os.path.join(_ROOT, "static", sprites[sp]["image"])).convert("RGBA")
+                if im.size == img.size or im.width != img.width:
+                    return im if im.size == img.size else im.resize(img.size, Image.LANCZOS)
+                same = Image.new("RGBA", img.size, (0, 0, 0, 0))   # one sheet, one width: stand it on the
+                same.paste(im, (0, img.height - im.height))        # same base line, unscaled
+                return same
+            # Drawn art or the neglected house, never a burn or a shell cut in code and never one picture
+            # pasted on another: those read as broken (Daniel, 2026-12-06).
+            out = None
+            if stage == "chamuscada":
+                out = drawn(ashes.SCORCHED_OF)
+            elif stage == "en_ruinas":
+                out = drawn(ashes.RUIN_OF)
+            elif stage == "en_obra":
+                out = drawn(ashes.WORKS_OF)                 # the building being rebuilt, as drawn
+                if out is None:
+                    out = drawn(ashes.RUIN_OF)              # else its shell, plain
+            if out is None:
+                out = ashes.stage(img, sid, "descuidada")
         buf = io.BytesIO()
         out.save(buf, "PNG")
         _stage_png[key] = buf.getvalue()
+    # The browser asks every time and is told "unchanged" by the picture's own hash. (It used to keep a stage
+    # picture for an hour, so after new art was published the page went on showing the old one.)
     resp = send_file(io.BytesIO(_stage_png[key]), mimetype="image/png")
-    resp.headers["Cache-Control"] = "max-age=3600"
-    return resp
+    resp.headers["Cache-Control"] = "no-cache"
+    resp.set_etag("{:08x}".format(zlib.crc32(_stage_png[key])))
+    return resp.make_conditional(request)
 
 
 @bp.route("/api/spectate/state")
