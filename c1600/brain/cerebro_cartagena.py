@@ -53,7 +53,7 @@ import urllib.request
 from collections import deque
 from typing import Any, Dict, List, Optional, Tuple
 
-from c1600.brain.house_memory import HouseMemory, OfficeMemory
+from c1600.brain.house_memory import HouseMemory, OfficeMemory, memory_from_dict
 
 # Errors the brain survives (a failed call, a refused schema, a dead thread) are logged here as well as counted
 # in stats. The first few of a run are warnings; the rest go to debug, so a provider limit does not flood the console.
@@ -1558,6 +1558,24 @@ PROVIDER_CALLS = {"gemini": call_gemini, "xai": call_xai, "anthropic": call_anth
 # SECTION 11 -- CEREBRO CLASS
 # =============================================================================
 
+def _memory_turn(d: dict) -> int:
+    """The last turn a saved memory saw (its newest row)."""
+    return max([int(x["turn"]) for x in (d.get("rows") or [])] or [0])
+
+
+def _check_memory_entry(d: dict) -> None:
+    """Raise unless a saved memory has the shape the briefing reads: a wrong one would load and then fail every
+    turn, leaving the whole cast silent (QA 2026-12-07, PR #42, finding 3)."""
+    need = {"rows": ("turn",), "orders": ("turn", "outcome"), "lessons": ("turn", "text"), "expectations": ("turn",)}
+    if not isinstance(d, dict):
+        raise ValueError("not an object")
+    for key, fields in need.items():
+        for x in d.get(key) or []:
+            if not isinstance(x, dict) or any(f not in x for f in fields):
+                raise ValueError("{}: an entry lacks {}".format(key, fields))
+            int(x["turn"])
+
+
 class Cerebro:
     """
     Feed it turn logs with submit(); read what the city is thinking with
@@ -2079,6 +2097,88 @@ class Cerebro:
             return seen_before(rows, self.mem[name].followed()) if name in self.mem else rows
         except Exception:
             return rows
+
+    # -- memory that outlives the process (architecture review F6) -------------------------------------
+    MEMORY_FILE_VERSION = 1
+
+    def memory_state(self) -> dict:
+        """Every house's memory, as plain data, with what tells one run's memory from another's: the last turn
+        any house saw, the cast, each seat's present head (a succession) and the lines not to say again.  A copy:
+        nothing in it is shared with the live memories."""
+        with self._lock:
+            state = {"version": self.MEMORY_FILE_VERSION,
+                     "turn": max([_memory_turn(m.to_dict()) for m in self.mem.values()] or [0]),
+                     "cast": list(self.cast or []),
+                     "tempers": dict(self.__dict__.get("_tempers") or {}),
+                     "voices": {n: list(v) for n, v in self.memory.items()},
+                     "houses": {n: m.to_dict() for n, m in self.mem.items()}}
+            return json.loads(json.dumps(state, ensure_ascii=False, default=str))
+
+    def load_memory_state(self, state: dict, world: Optional[dict] = None) -> List[str]:
+        """Put saved memories back. Returns the names loaded; `self.memory_refused` says why none were.
+        `world` is the world they are loaded beside ({"turn", "seed", "scenario"}): a memory from another turn,
+        seed or scenario is refused whole, because a house that remembers turn 40 in a world at turn 0 is never
+        woken and then reads two runs' books as one (QA 2026-12-07, PR #42).  A newer file version, a file of the
+        wrong shape or an entry that will not parse is skipped and never stops the run: memory is an enhancement,
+        not a dependency."""
+        self.memory_refused = ""
+        try:
+            if int(state.get("version") or 0) > self.MEMORY_FILE_VERSION:
+                self.memory_refused = "written by a newer version"
+                return []
+            houses = dict(state.get("houses") or {})
+            turn = int(state["turn"]) if "turn" in state else max([_memory_turn(d) for d in houses.values()] or [0])
+        except Exception:
+            self.memory_refused = "not a memory file"
+            return []
+        if world is not None:
+            now = int(world.get("turn") or 0)
+            try:                       # the record says which world turn the memory was written beside: on the server the
+                beside = int(state["world_turn"])        # brain thinks on its own thread and may trail it (QA re-check, N1)
+            except Exception:
+                beside = turn
+            if beside != now or turn > now:
+                self.memory_refused = "it remembers up to turn {}, the world is at turn {}".format(max(turn, beside), now)
+            for key in ("seed", "scenario"):
+                if state.get(key) is not None and world.get(key) is not None and str(state[key]) != str(world[key]):
+                    self.memory_refused = "its {} is {}, the world's is {}".format(key, state[key], world[key])
+            if self.memory_refused:
+                return []
+        loaded = []
+        for name, d in houses.items():
+            try:
+                _check_memory_entry(d)
+                m = OfficeMemory.from_dict(d) if name == GOVERNOR else memory_from_dict(d)
+                m.name = name
+            except Exception:
+                continue
+            with self._lock:
+                self.mem[name] = m
+            loaded.append(name)
+        tempers, voices = state.get("tempers"), state.get("voices")
+        if isinstance(tempers, dict):
+            self.__dict__.setdefault("_tempers", {}).update(
+                {str(n): str(t) for n, t in tempers.items() if n in loaded and t in PERSONAS})
+        if isinstance(voices, dict):
+            for n, lines in voices.items():
+                if isinstance(lines, list):
+                    self.memory[str(n)] = deque([str(x) for x in lines], maxlen=5)
+        return loaded
+
+    def save_memory(self, path: str, world: Optional[dict] = None) -> None:
+        tmp = path + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(dict(self.memory_state(), **(world or {})), f, ensure_ascii=False, indent=1)
+        os.replace(tmp, path)                    # never leave half a file where a good one was
+
+    def load_memory(self, path: str, world: Optional[dict] = None) -> List[str]:
+        try:
+            with open(path, encoding="utf-8") as f:
+                state = json.load(f)
+        except (OSError, ValueError):
+            self.memory_refused = "the file is missing or is not JSON"
+            return []
+        return self.load_memory_state(state, world)
 
     def _succession(self, tl: dict, name: str, sp: dict, m: HouseMemory) -> None:
         """A new head takes the seat: his own temperament, a blank creed, his father's lessons as inherited."""

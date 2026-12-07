@@ -5699,6 +5699,8 @@ if __name__ == '__main__':
     p.add_argument("--spectate", action="store_true",
                    help="Open the stream-ready spectator view (/spectate) instead of the game UI")
     p.add_argument("--no-browser", action="store_true", help="Do not open a browser window")
+    p.add_argument("--memory", default=None, metavar="FILE",
+                   help="Load the cast houses' memory from a memory.json of the same world at the same turn (refused otherwise)")
     p.add_argument("--map", default="standard",
                    help="Map shown in the spectator view: standard, or a plan map in studio/maps (cartagena_real)")
     p.add_argument("--start", default="1600", choices=["1600", "1586"],
@@ -5744,12 +5746,16 @@ if __name__ == '__main__':
     # The run's record: logs/runs/<stamp>_s<seed>_<start>/, written every turn and finished at the end (run_record.py)
     from c1600.server import run_record
     _brain = _spectate.brain()
+    if args.memory:
+        _loaded = _brain.load_memory(args.memory, world={"turn": _sim.turn, "seed": args.seed, "scenario": args.scenario})
+        print(f"  Memoria: {len(_loaded)} casas recuperadas de {args.memory}" if _loaded
+              else f"  Memoria: no se carga {args.memory} ({getattr(_brain, 'memory_refused', '') or 'nada que cargar'})")
     _recorder = run_record.RunRecorder(
         _sim, {"argv": sys.argv[1:], "start": args.start, "scenario": args.scenario, "map": args.map, "spectate": args.spectate,
                "player": args.player, "archetype": args.archetype if args.player else None, "max_turns": args.turns,
                "provider": _brain.status().get("provider"), "model": _brain.status().get("model")},
         thoughts=lambda: _brain.thoughts_since(0), brain_status=_brain.status,
-        brain_report=getattr(_brain, "run_report", None))
+        brain_report=getattr(_brain, "run_report", None), brain_memory=getattr(_brain, "memory_state", None))
     _spectate.on_turn = _recorder.turn
     _spectate.on_end = _recorder.finish
     _spectate.max_turns = args.turns
