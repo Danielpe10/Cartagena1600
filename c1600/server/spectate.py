@@ -861,8 +861,8 @@ _STAGE_FRAC = {"cimientos": 0.22, "a_medio_alzar": 0.55}     # as tools/maps/pre
 
 @bp.route("/api/spectate/sprite/<sid>/<stage>.png")
 def spectate_stage_sprite(sid: str, stage: str):
-    """A sprite in a stage of the 1586 layer.  en_ruinas uses the approved ruin that stands in for it when this
-    copy has it (tools/art/ashes.RUIN_OF), else the ruin derived in code; the other stages are derived in code."""
+    """A sprite in a stage of the 1586 layer.  en_ruinas and en_obra use the approved ruin that stands in for it when
+    this copy has it (tools/art/ashes.RUIN_OF), else the ruin derived in code; the other stages are derived in code."""
     import io
     import json
     key = (sid, stage)
@@ -882,12 +882,14 @@ def spectate_stage_sprite(sid: str, stage: str):
         img = Image.open(os.path.join(_ROOT, "static", sprites[sid]["image"])).convert("RGBA")
         if stage in _STAGE_FRAC:
             out = ashes.wall_stage(img, _STAGE_FRAC[stage], sid)
-        elif stage == "en_ruinas":
+        elif stage in ("en_ruinas", "en_obra"):
             ruin = next((r for r, of in ashes.RUIN_OF.items() if sid in of and r in sprites), None)
             if ruin:
                 out = Image.open(os.path.join(_ROOT, "static", sprites[ruin]["image"])).convert("RGBA")
                 if out.size != img.size:
                     out = out.resize(img.size, Image.LANCZOS)
+                if stage == "en_obra":              # works on the approved shell, not on one cut in code
+                    out = ashes.works_on(out)
             else:
                 out = ashes.stage(img, sid, stage)
         else:

@@ -221,7 +221,12 @@ def cleared(img, sid):
 
 
 def rebuilding(img, sid):
-    shell = ruins(img, sid, keep=0.8)
+    return works_on(ruins(img, sid, keep=0.8))
+
+
+def works_on(shell):
+    """A shell under works: the approved hoist (`cabria`) set at its foot. The shell is the approved ruin
+    where a copy has it (the live view), else the one cut in code (rebuilding)."""
     hoist = Image.open(os.path.join(SPRITES, "cabria.png")).convert("RGBA")
     s = shell.height * 0.55 / hoist.height
     hoist = hoist.resize((int(hoist.width * s), int(hoist.height * s)), Image.LANCZOS)
