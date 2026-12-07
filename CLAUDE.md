@@ -68,6 +68,8 @@ python -m c1600.brain.cerebro_cartagena --turns 5 --show-prompt   # brain only, 
 ```
 See `requirements.txt`: `flask` and `flask-cors` for the server, `pillow` and `numpy` for the art tools and asset builders, `matplotlib` for the Caribbean map. The simulation, the brain and the tests need only `pytest`.
 
+**Tests:** `python -m pytest -m "not slow"` (about a minute); `python -m pytest` runs the long simulations too (about six).
+
 **Streaming:** add `http://localhost:5000/spectate?speed=12` as an OBS browser source at 1920×1080.
 URL params: `speed` (seconds per turn), `auto=0` (start paused), `panel=0`, `crowd=N`. Keys: space, →, +/−.
 The spectate view advances the simulation itself — do not also click "next turn" in the game UI while streaming.

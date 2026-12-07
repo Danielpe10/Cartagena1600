@@ -5036,7 +5036,8 @@ async function submitDispatch() {{
       const portInfo  = EXPORT_PORTS_JS[destination] || {{}};
       const portLabel = (document.getElementById('dispatchPort').selectedOptions[0]?.text || destination).split(' — ')[0];
       msg.textContent = '\u2713 ' + d.ship.name + ' zarp\xf3 hacia ' + portLabel
-        + ' con ' + qty + ' u. de ' + (GOOD_NAMES[good]||good)
+        + ' con ' + d.ship.cargo_qty + ' u. de ' + (GOOD_NAMES[good]||good)
+        + (d.ship.cargo_qty < qty ? ' (la bodega no lleva más)' : '')
         + '! Regresa turno ' + d.ship.return_turn + '.';
       msg.className = 'form-msg ok';
       _playerData = d.player;
@@ -5360,9 +5361,11 @@ def player_cancel_buy_order():
     if err: return err
     body = _json_body()
     good = body.get("good","")
-    if not good: return jsonify({"error": "Falta campo: good"}), 400
+    ok, gate, msg, _v = player_gates.cancel(_sim, player, "buy_order", good)
+    if not ok:
+        return jsonify({"error": msg, "gate": gate}), (400 if gate == "shape" else 404)
     player.cancel_buy_order(_sim.market, good)
-    return jsonify({"ok": True, "player": player.to_dict()})
+    return jsonify({"ok": True, "message": msg, "player": player.to_dict()})
 
 
 @app.route('/api/player/sell_floor', methods=['POST'])
@@ -5385,9 +5388,11 @@ def player_cancel_sell_floor():
     if err: return err
     body = _json_body()
     good = body.get("good","")
-    if not good: return jsonify({"error": "Falta campo: good"}), 400
+    ok, gate, msg, _v = player_gates.cancel(_sim, player, "sell_floor", good)
+    if not ok:
+        return jsonify({"error": msg, "gate": gate}), (400 if gate == "shape" else 404)
     player.cancel_sell_floor(good)
-    return jsonify({"ok": True, "player": player.to_dict()})
+    return jsonify({"ok": True, "message": msg, "player": player.to_dict()})
 
 
 @app.route('/api/player/pnl', methods=['GET'])
@@ -5461,14 +5466,14 @@ def player_set_workers(idx):
 def player_reset_workers(idx):
     player, err = _require_player()
     if err: return err
-    pb_list = player.buildings
-    if idx < 0 or idx >= len(pb_list):
-        return jsonify({"error": f"Edificio {idx} no encontrado"}), 404
-    pb    = pb_list[idx]
+    ok, gate, msg, _v = player_gates.cancel(_sim, player, "workers", idx)
+    if not ok:
+        return jsonify({"error": msg, "gate": gate}), 404
+    pb    = player.buildings[idx]
     agent = pb.agent
     for bldg in getattr(agent, "buildings", []):
         bldg.player_worker_target = None
-    return jsonify({"ok": True, "player": player.to_dict()})
+    return jsonify({"ok": True, "message": msg, "player": player.to_dict()})
 
 
 @app.route('/api/player/building/<int:idx>/price', methods=['PATCH'])
@@ -5514,10 +5519,12 @@ def player_buy_ship():
     player, err = _require_player()
     if err: return err
     body = _json_body()
-    name = body.get("name", "")
+    ok, gate, msg, name = player_gates.ship(_sim, player, body.get("name", ""))
+    if not ok:
+        return jsonify({"error": msg, "gate": gate}), 422
     try:
         ship = player.buy_ship(name)
-        return jsonify({"ok": True, "ship": ship, "player": player.to_dict()})
+        return jsonify({"ok": True, "message": msg, "ship": ship, "player": player.to_dict()})
     except ValueError as exc:
         return jsonify({"error": str(exc)}), 400
 
@@ -5530,18 +5537,19 @@ def player_dispatch():
     ship_id     = body.get("ship_id")
     good        = body.get("good", "")
     qty         = body.get("qty", 0.0)
-    destination = body.get("destination", "portobelo")
+    destination = body.get("destination")           # no default: the gate refuses a voyage with no port
     if ship_id is None:
         return jsonify({"error": "Falta campo: ship_id"}), 400
-    ok, gate, msg, qty = player_gates.good_order(_sim, player, "DISPATCH", good, qty)
+    ok, gate, msg, val = player_gates.dispatch(_sim, player, ship_id, good, qty, destination)
     if not ok:
         return jsonify({"error": msg, "gate": gate}), 422
+    ship_id, qty, destination = val
     try:
         ship = player.dispatch_ship(
-            int(ship_id), good, qty,
+            ship_id, good, qty,
             _sim.turn, destination=destination,
         )
-        return jsonify({"ok": True, "ship": ship, "player": player.to_dict()})
+        return jsonify({"ok": True, "message": msg, "ship": ship, "player": player.to_dict()})
     except (TypeError, ValueError, OverflowError) as exc:
         return jsonify({"error": str(exc)}), 400
 
@@ -5597,11 +5605,7 @@ def player_add_contract():
     agent_id   = body.get("agent_id")
     if agent_id is None:
         return jsonify({"error": "Falta campo: agent_id"}), 400
-    ok, gate, msg, val = player_gates.contract(_sim, player, good, body.get("qty_per_turn"), body.get("max_price"))
-    if not ok:
-        return jsonify({"error": msg, "gate": gate}), 422
-    qty, max_price = val
-    # Look up agent name
+    # Look up agent name (before the gate: what the gate records as passed is then applied)
     agent_map  = {a.id: a for a in _sim.agents}
     try:
         agent  = agent_map.get(int(agent_id))
@@ -5609,6 +5613,10 @@ def player_add_contract():
         agent  = None
     if agent is None:
         return jsonify({"error": f"Agente {agent_id} no encontrado"}), 404
+    ok, gate, msg, val = player_gates.contract(_sim, player, good, body.get("qty_per_turn"), body.get("max_price"))
+    if not ok:
+        return jsonify({"error": msg, "gate": gate}), 422
+    qty, max_price = val
     contract = player.add_contract(good, int(agent_id), agent.name, qty, max_price)
     return jsonify({"ok": True, "message": msg, "contract": contract, "player": player.to_dict()})
 
@@ -5617,10 +5625,11 @@ def player_add_contract():
 def player_cancel_contract(cid):
     player, err = _require_player()
     if err: return err
-    ok = player.cancel_contract(cid)
+    ok, gate, msg, _v = player_gates.cancel(_sim, player, "contract", cid)
     if not ok:
-        return jsonify({"error": f"Contrato {cid} no encontrado"}), 404
-    return jsonify({"ok": True, "player": player.to_dict()})
+        return jsonify({"error": msg, "gate": gate}), 404
+    player.cancel_contract(cid)
+    return jsonify({"ok": True, "message": msg, "player": player.to_dict()})
 
 
 # ── Logistics routes ───────────────────────────────────────────────────────────
@@ -5633,13 +5642,10 @@ def player_add_route():
     good   = body.get("good", "")
     source = body.get("source", "almacen")
     dest   = body.get("dest",   "almacen")
-    if not (player_gates.place(source) and player_gates.place(dest)):
-        return jsonify({"error": "Origen y destino deben ser un nombre o un número"}), 400
-    if source == dest:
-        return jsonify({"error": "Origen y destino deben ser distintos"}), 400
-    ok, gate, msg, qty = player_gates.good_order(_sim, player, "ROUTE", good, body.get("qty_per_turn"))
+    ok, gate, msg, qty = player_gates.route(_sim, player, good, body.get("qty_per_turn"), source, dest)
     if not ok:
-        return jsonify({"error": msg, "gate": gate}), 422
+        places = gate == "shape" and (not (player_gates.place(source) and player_gates.place(dest)) or source == dest)
+        return jsonify({"error": msg, "gate": gate}), (400 if places else 422)
 
     # Resolve building names for display
     def _bldg_name(ref):
@@ -5660,17 +5666,18 @@ def player_add_route():
     # Store source/dest directly on the route dict for the JS renderer
     route["source"] = source
     route["dest"]   = dest
-    return jsonify({"ok": True, "route": route, "player": player.to_dict()})
+    return jsonify({"ok": True, "message": msg, "route": route, "player": player.to_dict()})
 
 
 @app.route('/api/player/route/<int:rid>', methods=['DELETE'])
 def player_cancel_route(rid):
     player, err = _require_player()
     if err: return err
-    ok = player.cancel_route(rid)
+    ok, gate, msg, _v = player_gates.cancel(_sim, player, "route", rid)
     if not ok:
-        return jsonify({"error": f"Ruta {rid} no encontrada"}), 404
-    return jsonify({"ok": True, "player": player.to_dict()})
+        return jsonify({"error": msg, "gate": gate}), 404
+    player.cancel_route(rid)
+    return jsonify({"ok": True, "message": msg, "player": player.to_dict()})
 
 
 # ── Entry point ───────────────────────────────────────────────────────────────

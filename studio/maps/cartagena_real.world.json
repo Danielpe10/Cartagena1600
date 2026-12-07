@@ -221,7 +221,11 @@
    ],
    "El Matadero": [
     "matadero",
-    1.0
+    1.0,
+    [
+     168,
+     187
+    ]
    ],
    "Hospital": [
     "hospital",
@@ -531,7 +535,7 @@
    "about": "2026-12-02 the Plaza Mayor composed by hand (Daniel: 'this was the beating heart'). Plan coordinates. Only the west (low c) and north (low r) sides can show a front to the square in this view, so the grand buildings stand there: the cathedral (front +c, as drawn) and an arcaded row on the west; the governor's palace (front +r) and the cabildo (turned to face +r) on the north, either side of the Calle Real. 'ground' is [along c, along r] as it stands.",
    "items": [
     {
-     "sprite": "catedral_mayor|catedral",
+     "sprite": "catedral_sin_torre|catedral_mayor|catedral",
      "at": [
       51,
       220
@@ -540,6 +544,7 @@
       11,
       8
      ],
+     "flip": true,
      "landmark": "Catedral",
      "margin": 1
     },
@@ -598,9 +603,10 @@
     {
      "sprite": "rollo|cruz",
      "at": [
-      76,
-      220
+      106,
+      185
      ],
+     "note": "The pillar of justice stood on the Plaza de la Yerba or del Puente (today Plaza de los Coches), not the Plaza Mayor (Borrego Pla et al. 2010, LORE_1586.md §15)",
      "ground": [
       1,
       1

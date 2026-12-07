@@ -6,15 +6,15 @@
   "not_before": {
     "about": "The first year each may be shown (D10). 'sprites' applies wherever the sprite stands and is what tools/art/ashes.py reads as NOT_BEFORE; 'places' applies to a landmark by its plan name (two places can share a sprite: San Diego and Santa Clara are both convento_huerta). Provisional: hospital_lazaro 1610, aduana_real 1620, iglesia_trinidad 1640 (only 'after 1600' is confirmed). fuente_mayor 9999 = not in the game: the aqueduct was never finished (D11).",
     "sprites": {"boca_puente_obra": 1601, "iglesia_jesuitas": 1604, "iglesia_compania": 1604, "palacio_inquisicion": 1610,
-                "castillo": 1657, "iglesia_trinidad": 1640, "hospital_lazaro": 1610, "aduana_real": 1620,
+                "castillo": 1657, "iglesia_trinidad": 1640, "hospital_lazaro": 1610,
                 "fuente_mayor": 9999, "bateria": 1587},
     "places": {"Santa Clara": 1617, "San Diego": 1608, "La Merced": 1617, "La Trinidad": 1640,
                "Compania de Jesus (San Pedro Claver)": 1604, "Palacio de la Inquisicion": 1610}
   },
 
   "replace": [
-    {"about": "D12: the customs house is a plain warehouse of the royal officials until about 1620 (provisional)", "match": {"landmark": "Aduana"}, "sprite": "bodega_grande", "until": 1620},
-    {"about": "D11: a well, not a fountain, on the Plaza Mayor", "match": {"sprite": "fuente_mayor"}, "sprite": "pozo", "until": 9999}
+    {"about": "The Cabildo's houses facing the cathedral held the council, the courts, the jail and the governor's dwelling (Borrego Pla et al. 2010, LORE_1586.md §15): two large town houses, not a palace and a hall, until the Casa del Cabildo of 1676 (CVC)", "match": {"landmark": "palace"}, "sprite": "casona", "until": 1676},
+    {"about": "The same: the second of the Cabildo's houses", "match": {"landmark": "Cabildo"}, "sprite": "casona", "until": 1676}
   ],
 
   "trees": ["palma", "ceiba", "arbusto"],
@@ -48,8 +48,8 @@
 
   "stage": {
     "about": "Landmarks by plan name ('palace' and 'Cabildo' are the Plaza Mayor set's), or a sprite: the stage in force from each year. Before the first year listed: en_pie.",
-    "Catedral": {"1586": "en_obra", "1612": "en_pie"},
-    "Santo Domingo": {"1586": "en_ruinas", "1588": "en_obra", "1620": "en_pie"},
+    "Catedral": {"1586": "en_ruinas", "1587": "en_obra", "1612": "en_pie"},
+    "Santo Domingo": {"1586": "en_obra", "1620": "en_pie"},
     "San Agustin": {"1586": "en_obra", "1600": "en_pie"},
     "San Francisco": {"1586": "en_pie"},
     "El Matadero": {"1586": "chamuscada", "1590": "en_pie"},
@@ -111,6 +111,7 @@
     {"name": "street barricade", "sprite": "barriles", "at": [80, 219], "until": 1587, "about": "Earth banks and barrels at the street ends round the Plaza Mayor, overrun (CONFIRMED, Bigges)"},
     {"name": "street barricade", "sprite": "escombros", "at": [69, 230], "ground": [2, 1], "until": 1587, "label": "barricada"},
     {"name": "street barricade", "sprite": "escombros", "at": [58, 224], "ground": [1, 2], "until": 1587, "label": "barricada"},
-    {"name": "well by the wharf", "sprite": "pozo", "at": [121, 233], "label": "pozo", "about": "Water came by carriers and from wells (CONFIRMED)"}
+    {"name": "well by the wharf", "sprite": "pozo", "at": [121, 233], "label": "pozo", "about": "Water came by carriers and from wells (CONFIRMED)"},
+    {"name": "Plaza de los Xagueyes", "sprite": "pozo", "at": [59, 118], "count": 3, "repeat": [3, 1], "label": "jagüeyes", "about": "The town's wells gave the Plaza de los Xagueyes (today Santo Toribio) its name (Borrego Pla et al. 2010, LORE_1586.md §15). Place approximate: north-east of San Agustin, at the edge of the 1586 town"}
   ]
 }

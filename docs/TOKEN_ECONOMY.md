@@ -1,6 +1,6 @@
 # Token economy — audit and workplan
 
-**Status:** audit 2026-12-02 (night); T1 built (not yet checked against a live call: the xAI limit was hit). T7 partly built 2026-12-05 (branch `run-cost-report`): `Cerebro.run_report()` gives cost per decision, per agent with its HOLD share, and per 100 live turns, printed by `agent_trial` and summed on the score sheet. Not yet: HOLD share and per-agent cost on the score sheet, and a test that holds cost per decision under a ceiling (needs O14). · **Owner:** Workstream A · **Part of:** A5 (noise and cost) in `AGENTS_AND_WORLD.md`.
+**Status:** audit 2026-12-02 (night); decisions 1-2 taken (§6); T1 built (not yet checked against a live call: the xAI limit was hit). T7 partly built 2026-12-05 (branch `run-cost-report`): `Cerebro.run_report()` gives cost per decision, per agent with its HOLD share, and per 100 live turns, printed by `agent_trial` and summed on the score sheet. Not yet: HOLD share and per-agent cost on the score sheet, and a test that holds cost per decision under a ceiling (needs O14). · **Owner:** Workstream A · **Part of:** A5 (noise and cost) in `AGENTS_AND_WORLD.md`.
 
 **Aim.** Agentic capability for many characters, not three. The city has 39 houses, a Governor, a Cabildo, and soon a Holy Office, a palenque and families. That only works if a decision costs a fraction of a cent and most turns cost nothing.
 
@@ -35,7 +35,7 @@ From the 71 agent runs recorded in `scriptoutputs/eval_*.json`:
 | # | Lever | What it does | Expected gain | Size |
 |---|---|---|---|---|
 | **T1** | **Sticky cache header** | `x-grok-conv-id` on every xAI call (`CEREBRO_CACHE_ID`, default `cartagena-1600`). **Built.** | Fixed prefix and schema at the cached price (0.20 vs 1.25 on grok-4.20): roughly a third off input | Done |
-| **T2** | **Wake gate in code** | No call when nothing woke the agent: no trigger fired, standing orders hold, no letter, no case, no crisis. A HOLD is the default, not a paid answer | Calls ÷ 3 to 5 | Small |
+| **T2** | **Wake gate in code** | No call when nothing woke the agent: no trigger fired, standing orders hold, no letter, no case, no crisis. A HOLD is the default, not a paid answer. **First step built 2026-12-02 (night), see §7** | Calls ÷ 3 to 5 | Small |
 | **T3** | **Model tiers** | Routine decisions on a fast model; a strong model only for what matters: offers and letters, reflection, the Governor in a crisis, a trial or a confession (S2) | ~6× cheaper per routine call | Small |
 | **T4** | **Cast tiers and a director** | *Protagonists* (strong model, full memory), *supporting* (fast model, short briefing, wake on events only), *extras* (rules and the offline writer: no tokens). A director in code picks who is on stage each turn under a token budget for the turn, and promotes a house into a scene (an arrest, a marriage, a guild war), then demotes it | Lets the cast grow from 3 to the whole city | Medium |
 | **T5** | **Briefing diet** | A tab is sent only when it bears on the decision (the guild tab to a guild member, the Holy Office tab to the accused or the edict's turn); a "since your last decision" delta instead of the full trend; the schema's stable part moved into the cached prefix | 30-50% off the variable part | Medium |
@@ -51,6 +51,22 @@ From the 71 agent runs recorded in `scriptoutputs/eval_*.json`:
 | Gemini 2.5 Flash-Lite | 0.10 | 0.01 | 0.40 | Second cheap provider (the brain already speaks Gemini) |
 | A local model (Ollama is installed on the laptop) | 0 | 0 | 0 | Triage ("does this house need to decide?"), extras' lines; a second provider when an API limit is hit |
 
+### Comparison of tiers (looked up 2026-12-02; list prices per 1 M tokens, short prompts)
+
+Cost per decision assumes the measured call (4,600 in, 260 out) with 40% of the input cached, which T1 and T5 should reach.
+
+| Tier | Model | Input | Cached | Output | Per decision | Notes |
+|---|---|---|---|---|---|---|
+| Strong (today) | grok-4.20 non-reasoning | 1.25 | 0.20 | 2.50 | ~0.0045 USD | What the runs used |
+| Strong (alt.) | Claude Sonnet 5.5 | 2.00 | 0.10 | 10.00 | ~0.0083 USD | Dearer; worth trying only for the Governor or a trial |
+| **Cheap (chosen)** | **grok-4-1-fast non-reasoning** | 0.20 | 0.05 | 0.50 | **~0.0008 USD** | Same key, same code path, schema support as today |
+| Cheap (alt.) | Claude Haiku 5.5 | 0.10 | 0.01 | 0.50 | ~0.0004 USD | The brain already speaks Anthropic (default model `claude-haiku-5-5`); rates ×5 above 100K-token prompts, far above ours |
+| Cheap (alt.) | Gemini 2.5 Flash-Lite | 0.10 | 0.01 | 0.40 | ~0.0004 USD | The brain already speaks Gemini |
+| Cheap (alt.) | DeepSeek Flash (off-peak) | 0.15 | 0.003 | 0.60 | ~0.0006 USD | OpenAI-compatible: a small provider to add; cheapest cache; peak hours cost double |
+| Free | Local model (Ollama) | 0 | 0 | 0 | 0 | Triage and extras' lines; quality to be tested |
+
+**Price is not quality.** grok-4-1-fast is chosen as the cheap tier; Haiku 5.5, Gemini Flash-Lite and DeepSeek Flash cost about half as much per decision on this workload. They become the **fallback provider** (decision 1b) and a **bake-off** in the score sheet decides whether one should replace it: same seeds and cast, compared on worth against the rules, orders passed, answers in the schema, speech repairs and cost per decision.
+
 ## 4. What scale would cost (estimates, to be checked by T7)
 
 | Case | Per decision | 40 agents × 100 turns |
@@ -62,13 +78,37 @@ From the 71 agent runs recorded in `scriptoutputs/eval_*.json`:
 ## 5. Order of work
 
 1. **T1** (built) and **T7** (measure first, so every later step is judged by numbers).
-2. **T2** wake gate: the largest saving, no loss of capability.
+2. **T2** wake gate: the largest saving, no loss of capability. *First step built (§7).*
 3. **T3** model tiers, with a second provider (Gemini Flash-Lite or local) as the fallback when one provider's limit is hit.
 4. **T4** cast tiers and the director: the step that lets the Society and Holy Office work (S1-S5) give voice to many families.
 5. **T5** and **T6**.
+6. **Bake-off** of the cheap tiers in the score sheet (needs the second provider's key).
+
+## 7. Built: wake gate (first step) and a faster options table (2026-12-02, night)
+
+**Measured first.** The simulation runs at 53 ms a turn for 39 houses. Building one house's prompt took about 1 s without the profiler (1.6 s with a stub model and the whole brain), almost all of it the options table: 7 moves, each a deep copy of the city plus 3 turns played ahead. At 100 agents asked every turn that is minutes of CPU per turn, so it had to fall before the cast could grow.
+
+**Options table** (`agent_actions.options`). Output is unchanged: 10 of 10 tables identical to the old code on seed 1700.
+- The city is pickled once per state and unpickled for each move: 20 ms against 79 ms for a deep copy, with identical results.
+- The "change nothing" run is played once per state and shared by every house asked in that state. The state moves with `STATE_VERSION`, which every passed order bumps (a standing HOLD does not).
+- Optional worker processes: `CEREBRO_OPTIONS_WORKERS=N`. Off by default; check that the launching script is import-safe on Windows before turning it on.
+- Result: about 1.0 s a house before, 0.54 s now, 0.34 s with 4 workers on the 2-core test machine. More cores should do better.
+
+**Wake gate** (`cerebro_cartagena`)
+- The check-in after the last order is now 8 turns instead of 3 (`CEREBRO_DECIDE_EVERY`).
+- The business triggers already in `HouseMemory.wake_reasons` are kept (sales or output fell, a rival moved 10%, cash fell, stock piling up, an order refused).
+- New political triggers (`politics_news`). A house is woken when one of its debts falls due or is overdue, a case it is party to is heard, it receives a gift, it is fined or has goods taken, its licence is granted or revoked, it is sued or denounced, the Cabildo election is next turn and it has not voted, a motion awaits its vote, or it loses its seat. The Governor is woken by cases on his docket, a carried motion awaiting his veto, or a gift.
+- `stats` now counts `woken_by_event` and `woken_by_checkin`.
+- Result, stub model, 3 houses and the Governor, 24 turns: **51 calls → 39** and **42.7 s → 19 s**. Of 31 wakes, 3 were the check-in; 18 were "sales fell" or "a rival moved", the existing business triggers.
+
+**Next steps for T2**
+1. Standing policies that code executes every turn (keep N in stock, never sell under X, lend at Y%), so that business triggers within a policy's bounds do not wake the house.
+2. Raise the rival-move trigger from 10% to about 15% if its wakes keep ending in HOLD.
+3. Measure the HOLD share again on a live run.
 
 ## 6. Decisions for Daniel
 
-1. **The cheap tier:** grok-4-1-fast, Gemini 2.5 Flash-Lite, a local model, or two of them (one as the fallback)?
-2. **How many protagonists** on the strong model at once?
+1. ~~The cheap tier?~~ **Decided 2026-12-02: grok-4-1-fast** (non-reasoning), with other tiers compared (table above).
+   1b. **Open:** the fallback provider when xAI's limit is hit: Haiku 5.5 or Gemini Flash-Lite (both already wired), DeepSeek Flash, or local. Proposed: whichever wins the bake-off.
+2. ~~How many protagonists?~~ **Decided 2026-12-02: three** on the strong model at once.
 3. **A spend ceiling** per 100-turn run (today `CEREBRO_BUDGET_USD`, default 2 USD per brain).
