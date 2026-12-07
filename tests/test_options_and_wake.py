@@ -212,4 +212,12 @@ def test_the_fingerprint_sees_the_players_orders_routes_and_ships():
     f2 = aa._fingerprint(e)
     assert f2 != f1
     e.market.buy_orders.append(BuyOrder(buyer_id=-1, buyer_name="Don Diego", good="cloth", quantity=5.0, max_price=3.0))
-    assert aa._fingerprint(e) != f2
+    f3 = aa._fingerprint(e)
+    assert f3 != f2
+    p.set_sell_floor("cloth", 10.0, 4.0)                          # DELETE /api/player/sell_floor has no gate
+    assert aa._fingerprint(e) != f3
+    p.cancel_sell_floor("cloth")
+    assert aa._fingerprint(e) == f3                               # back as it was: the same key
+    from c1600.houses.player import StandingBuyOrder
+    p._standing_buys.append(StandingBuyOrder("cloth", 5.0, 3.0))  # the standing half of a buy order alone
+    assert aa._fingerprint(e) != f3

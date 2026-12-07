@@ -2086,10 +2086,10 @@ def _plain(x: Any) -> Any:
 
 
 def _fingerprint(sim: Any) -> int:
-    """What can change the city inside a turn without passing the agents' gates: the player's routes (the gated
-    ones record no agent decision, and some have no gate: buying a ship, cancelling a contract, a route or a
-    standing order, resetting hands; see docs/reviews/2026-12-07_c16-tracer_player-routes-vs-gates.md) and a
-    host setting an override.  It reads every house's gold and stock, the player's too with its contracts,
+    """What can change the city inside a turn without moving STATE_VERSION.  The player's gated routes do move
+    it (player_gates._record calls _decide); six routes have no gate (buying a ship; cancelling a contract, a
+    route or a standing buy or sell; resetting hands; see
+    docs/reviews/2026-12-07_c16-tracer_player-routes-vs-gates.md), and a host may set an override directly.  It reads every house's gold and stock, the player's too with its contracts,
     standing buys and sells, routes and ships; every building's hands and standing orders; the market's live
     buy orders; the treasury.  Cheap next to the pickle it guards (about 1% of options());
     STATE_VERSION alone missed these (QA, PR #32, 1; PR #35, 1).
