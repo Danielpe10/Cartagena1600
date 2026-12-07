@@ -61,7 +61,7 @@ VERBS: Dict[str, dict] = {
     "DUMP":  {"args": "<good>", "standing": "sells that good",
               "limit": "asks market price x AGENT_ACTION_DUMP_DISCOUNT", "es": "liquida existencias"},
     "HIRE":  {"args": "<n> [farm|mill|workshop]", "standing": "has a building (of that kind, if one is named)",
-              "limit": "AGENT_ACTION_MAX_HEADCOUNT_STEP per order; building capacity; the input on hand must feed the hands already there; a hire that would leave fewer hands than one batch takes brings a whole crew", "es": "contrata brazos"},
+              "limit": "AGENT_ACTION_MAX_HEADCOUNT_STEP per order; building capacity; the input on hand must feed the hands already there, and a first crew one batch; a hire that would leave fewer hands than one batch takes brings a whole crew", "es": "contrata brazos"},
     "FIRE":  {"args": "<n> [farm|mill|workshop]", "standing": "has a building (of that kind, if one is named)",
               "limit": "AGENT_ACTION_MAX_HEADCOUNT_STEP per order; the cut comes from a building that keeps a whole crew after it; only when none can does a building lose all its hands",
               "es": "despide brazos"},
@@ -700,6 +700,16 @@ def _execute(sim: Any, agent: Any, name: str, act: dict, turn: int,
             target = crew if cap(b) >= crew else int(b.workers)
         # means: no more hands where the input on hand does not feed the hands already there
         row = next((r for r in buildings_table(agent, _npc_buildings(agent)) if r["where"] == str(getattr(b, "building_type", ""))), None)
+        # ...and a first crew only where the input on hand feeds one batch (QA 2026-12-04, N1: the round-up above put
+        # a crew of two in a mill with no cotton, since the gate below looks only at the hands already there)
+        if row and row["on_hand"] is not None and int(b.workers) < crew <= target:
+            from resources import RECIPES
+            inp = _input_good(b)
+            per = float(((RECIPES.get(_output_good(b)) or {}).get("inputs") or {}).get(inp, 0.0) or 0.0)
+            if row["on_hand"] < per:
+                act["_gate"] = "means"
+                return False, "{}: un lote pide {:g} {} y hay {:.0f}; primero insumo, después brazos".format(
+                    row["where"], per, inp, row["on_hand"])
         if row and row["enough_for"] is not None and row["can_make"] and target > int(b.workers) \
                 and row["enough_for"] < row["can_make"] * config.AGENT_HIRE_MIN_INPUT_COVER:
             act["_gate"] = "means"

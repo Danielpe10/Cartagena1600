@@ -4,7 +4,8 @@
 
 Writes only the files that are missing (run.txt, report.html, summary.md) into the run's own folder, gives run.json
 its reason, and keeps everything already there as it is (the save first of all).  A run whose record was finished
-(run.json lists its files and has a reason) is refused.  What cannot be recovered (the brain's thoughts and the
+(run.json lists its files and has a reason, and run.txt and report.html are
+no older than the save) is refused.  What cannot be recovered (the brain's thoughts and the
 journal/decisions slices were in the stopped server's memory) is named in run.json's "errors", and only if missing.
 First used 2026-12-04 on a 190-turn run."""
 import datetime, json, os, sys, threading
@@ -18,9 +19,14 @@ def finish(folder: str) -> str:
     d = os.path.abspath(folder)
     with open(os.path.join(d, "run.json"), encoding="utf-8") as f:
         meta = json.load(f)
-    if meta.get("reason") and meta.get("files"):
+    # run.txt and report.html are written after the save: older than it, they are a "Guardar log" checkpoint's, not this
+    # ending's (QA 2026-12-04, N2), and count as missing
+    saved = os.path.getmtime(os.path.join(d, "world_final.sav"))
+    stale = {n for n in ("run.txt", "report.html")
+             if os.path.exists(os.path.join(d, n)) and os.path.getmtime(os.path.join(d, n)) < saved}
+    if meta.get("reason") and meta.get("files") and not stale:
         raise SystemExit("already finished ({}): nothing to do".format(meta["reason"]))
-    have = set(os.listdir(d))
+    have = set(os.listdir(d)) - stale
     sim = SimEngine.load(os.path.join(d, "world_final.sav"))
     rec = run_record.RunRecorder.__new__(run_record.RunRecorder)
     rec.sim, rec.folder, rec.thoughts, rec.brain_status = sim, d, None, None
