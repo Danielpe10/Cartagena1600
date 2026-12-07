@@ -1079,7 +1079,7 @@ def build_unified_prompt(city: dict, speakers: List[dict], memory: Dict[str, deq
     lines.append("  peso), and do not use reales or maravedíes at all.")
     lines.append("- HANDS: 'Labour' counts the whole house; a HIRE or FIRE order acts on one building (your farm, mill or workshop) and its answer")
     lines.append("  shows both figures. When you speak of your oficiales, give the whole house's number. Nobody is")
-    lines.append("  hired or dismissed in your house unless you order it.")
+    lines.append("  hired or dismissed in a working building of yours unless you order it.")
     lines.append("- Figures belong in the VOICE: prices, quantities, what the rival asks.")
     lines.append("- This briefing is in English; your {} must not borrow its words. Say: lo cobrado or las ventas".format(lang))
     lines.append("  (takings), oficiales or brazos (hands), existencias (stock, unsold), ganancia por pieza (margin),")

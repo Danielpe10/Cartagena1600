@@ -120,13 +120,16 @@ def _server_brain(sim, monkeypatch, **kw):
 def test_each_way_in_waits_for_the_step_and_follows_a_new_game(sim, monkeypatch):
     """QA 2026-12-07: nothing held the step lock claim, nor that a re-wire moves the hooks to the new simulation."""
     import threading
+    entered, done = threading.Event(), threading.Event()
+    real = agent_actions.orders_open                               # the first thing order_help reads
+    monkeypatch.setattr(agent_actions, "orders_open", lambda s, *a, **k: entered.set() or real(s, *a, **k))
     spectate, b = _server_brain(sim, monkeypatch)
-    done = threading.Event()
     with spectate._step_lock:                                      # a turn is being played
         t = threading.Thread(target=lambda: (b.order_help("Casa Aguirre"), done.set()), daemon=True)
         t.start()
-        assert not done.wait(0.5)                                  # the brain's thread waits for it
-    assert done.wait(60)
+        assert not entered.wait(1.0)                               # the brain's thread has not got in (not a timing of
+    assert done.wait(60) and entered.is_set()                      # the whole call: QA re-check 2026-12-07, A)
+    monkeypatch.setattr(agent_actions, "orders_open", real)
     from c1600.sim.engine import SimEngine
     other = SimEngine(seed=42, verbose=False, scenario="cartagena_1600")
     for _ in range(2):

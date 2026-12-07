@@ -1052,7 +1052,8 @@ def hold_cast_hands(sim: Any) -> int:
         if a.name not in PERSISTENT_HOUSES or getattr(a, "bankrupt", False) or getattr(a, "is_player", False):
             continue
         for b in _npc_buildings(a):
-            if str(getattr(b, "building_type", "")) in _OUTPUT_ATTR and b.player_worker_target is None                     and int(b.workers) > 0:           # an empty works is left to take its first crew by the rule
+            kind = str(getattr(b, "building_type", ""))               # an empty works takes its first crew by the rule
+            if kind in _OUTPUT_ATTR and b.player_worker_target is None and int(b.workers) > 0:
                 b.player_worker_target = int(b.workers)
                 _overrides[(id(b), "workers", "")] = (float(b.player_worker_target), 10 ** 9)
                 held += 1

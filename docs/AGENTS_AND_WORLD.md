@@ -412,6 +412,11 @@ houses and the Governor, `grok-4.20-0309-non-reasoning`. 142 calls, none failed;
   own passed (a bakery 3 -> 21 hands with no hire order, the control run kept 6). `agent_actions.hold_cast_hands`,
   called from `expire`, holds each of a cast house's works at the hands it has; an empty works still takes its first
   crew by the rule. Daniel, 2026-12-07: "fix the rule hiring". Pricing stays the rule's until the agent orders a price.
-- Open, not changed: Compañía de Algodón set its cloth ceiling under the market 12 times and got none; Taller Moreau's
-  hands went 3 -> 21 by the house rule while each cloth lost 2 pesos and every HIRE of its own was refused; the
-  Governor's first garrison order (800) was cut to the run's top (750); English words in the voice ("timber_log").
+- **What the hold costs** (QA's probe, 2026-12-07; the seven cast houses, 40 turns, no orders given at all): 10,037
+  pesos between them with their hands held against 19,315 with the rule hiring. A cast house whose agent never hires
+  stays at its first crew. Open for Daniel: hold from the start (as built), or only after the agent's first HIRE or
+  FIRE.
+- Open, not changed: Compañía de Algodón set its cloth ceiling under the market 12 times and got none; the
+  Governor's first garrison order (800) was cut to the run's top (750); English words in the voice ("timber_log");
+  a redirected HIRE or FIRE is recorded under the kind of works asked for, not the one used; a hold outlives a
+  house's place in the cast.

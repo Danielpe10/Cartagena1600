@@ -10,7 +10,7 @@ Interpreter: the one the caller named (Python 3.9, `PYTHONUTF8=1`), in an export
 - `tools/build_ontology.py --check`: up to date (6 s). `tools/golden.py`: unchanged (6 s).
 - `tests/test_live_run_1207.py`: 4 passed (1.5 s).
 - Fast suite (`-m "not slow"`), branch: **1 failed, 438 passed, 1 skipped**, 734 s. Failure: `test_seat.py::test_a_continued_game_is_the_game_played_straight_through` (`assert 6 == 7`, orders at the stop vs at the continue). Run again alone: fails again (37 s). Same test on `main` d971733: passes (64 s).
-- Fast suite with the test files in reverse order: RESULT_REV.
+- Fast suite with the test files in reverse order: not completed (see the re-check note).
 - Defects put back in memory with a pytest plugin (`-p tomas_defect`), against the 4 new tests: see Finding 4.
 - Probes (scripts in my scratch folder, all scenario `cartagena_1600`, seed 1700, `START_1586_THIRDS`):
   - `seat_plaza.py`: `seat_play.main(["--new","--quiet-town","--turns","8"], serve=False)`, five sealed turns through the Flask test client.
@@ -93,7 +93,7 @@ Direction: "24 of the 38".
 - Next: Walter - trace the seat game's plaza orders after this commit (`seat_play.step` → `spectate.brain()` → `_apply_action`) over a full 96-turn game, and whether one lands on the seat's own house.
 
 ## State I left
-Scratch: my exported trees, probes, plugin and outputs in the caller's scratch folder (outside the repository, as the caller asked); STATE_LEFT. Older subfolders there from earlier work (`plug`, `re47`, `notes`) left as they were. The seat test run on the exported trees wrote and removed its own `runs/_test_seat/` there; decisions went to `os.devnull` or my scratch. Nothing written to the main working tree, its branch or `logs/`; no server started on a port (the server was driven in process through Flask's test client).
+Scratch: my exported trees, probes, plugin and outputs in the caller's scratch folder (outside the repository, as the caller asked); kept for the re-check. Older subfolders there from earlier work (`plug`, `re47`, `notes`) left as they were. The seat test run on the exported trees wrote and removed its own `runs/_test_seat/` there; decisions went to `os.devnull` or my scratch. Nothing written to the main working tree, its branch or `logs/`; no server started on a port (the server was driven in process through Flask's test client).
 
 ## About my brief
 The caller moved scratch out of the repository (`_crew_scratch/` in the guide) to a temp folder, and the note there too; I followed the caller. The guide's "one test process at a time" and a 12-minute fast suite on this machine made the reverse-order run the longest step.
