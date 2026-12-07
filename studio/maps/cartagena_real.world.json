@@ -563,7 +563,7 @@
     {
      "sprite": "casa_gobierno|palacio_gobernador",
      "at": [
-      60,
+      64,
       210
      ],
      "ground": [
@@ -576,7 +576,7 @@
     {
      "sprite": "cabildo_mayor|cabildo",
      "at": [
-      72,
+      76,
       210
      ],
      "ground": [
@@ -635,42 +635,6 @@
      "ground": [
       1,
       1
-     ],
-     "margin": 0
-    },
-    {
-     "sprite": "puesto_portal",
-     "at": [
-      63,
-      216
-     ],
-     "ground": [
-      2,
-      2
-     ],
-     "margin": 0
-    },
-    {
-     "sprite": "puesto_portal",
-     "at": [
-      66,
-      216
-     ],
-     "ground": [
-      2,
-      2
-     ],
-     "margin": 0
-    },
-    {
-     "sprite": "puesto_portal",
-     "at": [
-      62,
-      214
-     ],
-     "ground": [
-      2,
-      2
      ],
      "margin": 0
     },
