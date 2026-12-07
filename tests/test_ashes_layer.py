@@ -137,10 +137,14 @@ def test_stand_ins_well_and_warehouse(city):
     m, world, pl = city
     res = _show(city, START, 1)
     by = {pl[it["i"]].get("landmark"): it for it in res["items"] if pl[it["i"]].get("landmark")}
-    assert by["Aduana"]["sprite"] == "bodega_grande" and by["Aduana"]["show"]
-    assert any(it["show"] and it.get("replaced") == "fuente_mayor" and it["sprite"] == "pozo" for it in res["items"])
+    # LORE_1586.md §15 (Borrego Plá et al. 2010): the Aduana of 1572-75 stands; the Cabildo's houses are town houses;
+    # Santo Domingo was only damaged, its works went on; no fountain or well on the Plaza Mayor
+    assert by["Aduana"]["sprite"] == "aduana_real" and by["Aduana"]["show"]
+    assert by["palace"]["sprite"] == "casona" and by["Cabildo"]["sprite"] == "casona"
+    assert not any(it["show"] and pl[it["i"]]["sprite"] == "fuente_mayor" for it in res["items"])
+    assert any(a["sprite"] == "pozo" and a["name"] == "Plaza de los Xagueyes" for a in res["added"])
     # the cathedral: shot open in 1586, under repair from 1587 (Isaza Londoño; LORE_1586.md §12)
-    assert by["Catedral"]["stage"] == "en_ruinas" and by["Santo Domingo"]["stage"] == "en_ruinas"
+    assert by["Catedral"]["stage"] == "en_ruinas" and by["Santo Domingo"]["stage"] == "en_obra"
     y87 = {pl[it["i"]].get("landmark"): it for it in _show(city, 1587)["items"] if pl[it["i"]].get("landmark")}
     assert y87["Catedral"]["stage"] == "en_obra"
     late = {pl[it["i"]].get("landmark"): it for it in _show(city, 1625)["items"] if pl[it["i"]].get("landmark")}

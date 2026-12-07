@@ -198,6 +198,7 @@ def max_orders() -> int:
     except ValueError:
         return MAX_ORDERS
 last_decision: Dict[str, Any] = {}     # the most recent gate result, for hosts and tests
+STATE_VERSION = 0                      # bumped by every order that may change the city: projections are cached per version
 
 
 def _decide(sim: Any, name: str, turn: int, text: str, order: Optional[dict],
@@ -205,6 +206,9 @@ def _decide(sim: Any, name: str, turn: int, text: str, order: Optional[dict],
     """Record one decision (design doc, section 9) and return apply()'s answer."""
     if _DRY:
         return passed, message
+    global STATE_VERSION
+    if passed and not (order and order.get("verb") == "HOLD" and message == "mantiene sus órdenes"):
+        STATE_VERSION += 1
     last_decision.clear()
     last_decision.update({"turn": turn, "house": name, "text": text, "order": order,
                           "passed": passed, "gate": gate, "message": message,
@@ -489,7 +493,8 @@ def buildings_table(agent: Any, blds: List[Any]) -> List[dict]:
         out.append({"where": kind, "hands": hands, "room": int(getattr(b, "_capacity_top", 0) or 0), "makes": good,
                     "made": float((getattr(b, "production_this_turn", None) or {}).get(good, 0.0) or 0.0) if good else None,
                     "can_make": can, "takes": "{:.3g} {}".format(per / each, inp) if per and each > 0 else "",
-                    "on_hand": on_hand, "enough_for": int(int(on_hand / per) * each) if per else None})
+                    "on_hand": on_hand, "enough_for": int(int(on_hand / per) * each) if per else None,
+                    "skill": round(float(getattr(b, "skill", config.SKILL_START)), 1), "quality": b.skill_level()})
     return out
 
 
@@ -1518,13 +1523,19 @@ def orders_open(sim: Any, name: str, good_aliases: Optional[Dict[str, str]] = No
     if blds:
         rows = buildings_table(agent, blds)
         out["buildings"] = rows
+        sk = bool(config.SKILLS_ENABLED)
         H.append("  Your buildings this turn (the books). 'input on hand' = in store + what your own building made of it this turn.")
         H.append("  Where 'enough for' is under 'hands can make', the hands will stand idle for want of input:")
-        H.append("    building   hands  room  makes         made  hands can make  each takes        input on hand  enough for")
+        if sk:
+            H.append("  'skill' (1-5) is the hands' average: a turn of work raises it, each new hand comes in at {:g} and lowers it; +{:.0%} output and +{:.0%} wage per level.".format(
+                config.SKILL_NEW_HAND, config.SKILL_OUTPUT_PER_LEVEL, config.SKILL_WAGE_PER_LEVEL))
+            H.append("  'quality' is the skill rounded: buyers rank offers by price for the quality, {:.0%} a level.".format(config.QUALITY_PREMIUM))
+        H.append("    building   hands  room  makes         made  hands can make  each takes        input on hand  enough for" + ("  skill  quality" if sk else ""))
         for r in rows:
             n = lambda v: "-" if v is None else "{:.0f}".format(v)
             H.append("    {:<9} {:>6} {:>5}  {:<12} {:>5}  {:>14}  {:<16} {:>14}  {:>10}".format(
-                r["where"], r["hands"], r["room"], r["makes"] or "-", n(r["made"]), n(r["can_make"]), r["takes"] or "-", n(r["on_hand"]), n(r["enough_for"])))
+                r["where"], r["hands"], r["room"], r["makes"] or "-", n(r["made"]), n(r["can_make"]), r["takes"] or "-", n(r["on_hand"]), n(r["enough_for"]))
+                + ("  {:>5.1f}  {:>7}".format(r["skill"], r["quality"]) if sk else ""))
         for r in rows:
             add("HIRE", '{{"verb":"HIRE","n":4,"where":"{}"}}'.format(r["where"]),
                 "{} of {} hands; at most {} per order".format(r["hands"], r["room"], config.AGENT_ACTION_MAX_HEADCOUNT_STEP))
@@ -2064,12 +2075,143 @@ def _main_good(agent: Any) -> Tuple[Optional[str], Optional[Any]]:
     return None, None
 
 
+_PROJ: Dict[str, Any] = {"key": None, "blob": None, "base": None}    # one city state: its snapshot and its baseline
+_POOL: Dict[str, Any] = {"pool": None, "n": 0}
+
+
+def _fingerprint(sim: Any) -> int:
+    """What can change the city inside a turn without passing the gates (the player's routes that skip them,
+    such as cancelling a contract or setting a building's hands or prices, and a host setting an override):
+    every house's gold and stock, the player's too, with the player's contracts; every building's hands and
+    standing orders; the treasury.  Cheap next to the pickle it guards (about 1% of options());
+    STATE_VERSION alone missed these (QA, PR #32, 1; PR #35, 1).
+    Not seen: the tax rate and ask prices, which change only through gated verbs or inside run_turn."""
+    rows = []
+    player = getattr(sim, "player", None)
+    houses = list(getattr(sim, "agents", None) or [])
+    if player is not None and player not in houses:
+        houses.append(player)
+        rows.append(repr(sorted((sorted(c.items()) for c in getattr(player, "contracts", None) or []), key=repr)))
+    for a in houses:
+        inv = getattr(a, "inventory", None) or {}
+        rows.append((getattr(a, "name", ""), round(float(getattr(a, "gold", 0.0)), 6),
+                     tuple(sorted((k, round(float(v), 6)) for k, v in inv.items() if v))))
+        for b in getattr(a, "buildings", None) or []:
+            rows.append((getattr(b, "workers", 0), getattr(b, "player_worker_target", None),
+                         tuple(sorted((getattr(b, "player_price_targets", None) or {}).items())),
+                         tuple(sorted((k, tuple(sorted(v.items())) if isinstance(v, dict) else v)
+                                      for k, v in (getattr(b, "player_input_orders", None) or {}).items()))))
+    gov = getattr(sim, "governor", None)
+    rows.append(round(float(getattr(gov, "treasury", 0.0) or 0.0), 6))
+    return hash(repr(rows))
+
+
+def _state_key(sim: Any, horizon: int) -> tuple:
+    return (id(sim), int(getattr(sim, "turn", 0)), len(getattr(sim, "log", []) or []), STATE_VERSION, horizon,
+            _fingerprint(sim))
+
+
+def _snapshot(sim: Any, horizon: int) -> Optional[bytes]:
+    """The city pickled once per state (about 4x faster than a deep copy, same results); None if it cannot be pickled."""
+    import pickle
+    key = _state_key(sim, horizon)
+    if _PROJ["key"] != key:
+        full = sim.log
+        sim.log = full[-2:]                      # the copy does not need the whole history
+        try:
+            blob = pickle.dumps(sim, protocol=pickle.HIGHEST_PROTOCOL)
+        except Exception:
+            blob = None
+        finally:
+            sim.log = full
+        _PROJ.update(key=key, blob=blob, base=None)
+    return _PROJ["blob"]
+
+
+def _clone(sim: Any, horizon: int) -> Any:
+    import pickle
+    blob = _snapshot(sim, horizon)
+    if blob is not None:
+        return pickle.loads(blob)
+    full = sim.log
+    sim.log = full[-2:]
+    try:
+        return copy.deepcopy(sim)
+    finally:
+        sim.log = full
+
+
+def _measure(tls: List[dict], me: Any, name: str, good: str, cash0: float) -> dict:
+    made = sold = takings = 0.0
+    for tl in tls:
+        mine = next((a for a in tl["agents"] if a.get("name") == name), {})
+        sold += float((mine.get("sold_last_turn") or {}).get(good, 0.0) or 0.0)
+        for bd in mine.get("buildings") or []:
+            made += float((bd.get("production_this_turn") or {}).get(good, 0.0) or 0.0)
+        takings += sum(tr["qty"] * tr["price"] for tr in tl["trades"] if tr["seller"] == name and tr["resource"] == good)
+    return {"made": made, "sold": sold, "takings": takings, "cash": float(me.gold) - cash0,
+            "unsold": float(me.inventory.get(good, 0.0) or 0.0), "hands": sum(int(x.workers) for x in _npc_buildings(me))}
+
+
+def _project(clone: Any, name: str, label: str, order: Optional[dict], good: str, rivals: List[str],
+             horizon: int, good_aliases: Optional[Dict[str, str]]) -> Tuple[str, Optional[dict], str]:
+    """One candidate move played `horizon` turns ahead on a copy. Runs with _DRY set (nothing recorded)."""
+    import random
+    clone.verbose = False
+    clone.rng = random.Random(7919 * int(getattr(clone, "seed", 0) or 0) + int(clone.turn))   # not the real next draw
+    me = _find_agent(clone, name)
+    note = ""
+    if order is not None:
+        follow = bool(order.get("_follow"))
+        order = {k: v for k, v in order.items() if k != "_follow"}
+        if follow:
+            for rn in rivals:                 # every other maker moves its price the same way
+                for rb in _npc_buildings(_find_agent(clone, rn)):
+                    if _output_good(rb) == good:
+                        cur = rb.player_price_targets.get(good) or rb.ask_prices.get(good, BASE_PRICES[good])
+                        lo_, hi_ = _price_bounds(good)
+                        rb.player_price_targets[good] = round(max(lo_, min(hi_, cur * (1 + order["pct"] / 100.0))), 2)
+        act, _why = order_from_json(order, good_aliases)
+        ok, msg = _apply_act(clone, name, label, act, clone.turn, good_aliases)
+        if not ok:
+            return label, None, msg
+        if "infracción" in msg:
+            note = "breaks the guild floor: fined"
+    cash0 = float(me.gold)
+    tls = [clone.run_turn() for _ in range(horizon)]
+    return label, _measure(tls, me, name, good, cash0), note
+
+
+def _worker_project(blob: bytes, globals_: dict, name: str, label: str, order: Optional[dict], good: str,
+                    rivals: List[str], horizon: int, good_aliases: Optional[Dict[str, str]]):
+    """In a worker process: the same projection, from the pickled city and the module state it needs."""
+    global _DRY, PERSISTENT_HOUSES
+    import pickle
+    from c1600.systems import market as _market
+    _DRY = True
+    PERSISTENT_HOUSES = set(globals_["persistent"])
+    _market._effective_alcabala_ordinaria = globals_["alcabala"]
+    _market._player_alcabala_rates = dict(globals_["alcabala_rates"])
+    return _project(pickle.loads(blob), name, label, order, good, rivals, horizon, good_aliases)
+
+
+def _pool(n: int):
+    """A pool of worker processes for projections (CEREBRO_OPTIONS_WORKERS > 1), kept for the run."""
+    if _POOL["pool"] is None or _POOL["n"] != n:
+        import concurrent.futures as cf
+        import multiprocessing as mp
+        _POOL["pool"] = cf.ProcessPoolExecutor(max_workers=n, mp_context=mp.get_context("spawn"))
+        _POOL["n"] = n
+    return _POOL["pool"]
+
+
 def options(sim: Any, name: str, good_aliases: Optional[Dict[str, str]] = None,
             horizon: int = OPTIONS_HORIZON) -> List[str]:
     """Lines for the briefing: each candidate move played `horizon` turns ahead on a copy of the
-    simulation, everyone else keeping the orders they have now. The real simulation is untouched."""
+    simulation, everyone else keeping the orders they have now. The real simulation is untouched.
+    The city is pickled once per state; the "change nothing" run is shared by every house asked in
+    that state; with CEREBRO_OPTIONS_WORKERS > 1 the moves run in worker processes."""
     global _DRY
-    import random
     from c1600.sim import ledger as _ledger
     from c1600.systems import market as _market
     agent = _find_agent(sim, name)
@@ -2080,60 +2222,48 @@ def options(sim: Any, name: str, good_aliases: Optional[Dict[str, str]] = None,
         return []
     where = str(getattr(b, "building_type", "workshop"))
     rivals = [o.name for o in _makers(sim, good) if o.name != name]
-    moves = [("change nothing", None),
-             ("PRICE {} -10%".format(good), {"verb": "PRICE", "good": good, "pct": -10}),
+    moves = [("PRICE {} -10%".format(good), {"verb": "PRICE", "good": good, "pct": -10}),
              ("PRICE {} +10%".format(good), {"verb": "PRICE", "good": good, "pct": 10}),
              ("HIRE 4 {}".format(where), {"verb": "HIRE", "n": 4, "where": where}),
              ("FIRE 4 {}".format(where), {"verb": "FIRE", "n": 4, "where": where})]
     if rivals:      # a price move judged twice: the rivals hold, or they answer in kind
-        moves[2:2] = [("  ...and rivals cut 10% too", {"verb": "PRICE", "good": good, "pct": -10, "_follow": True})]
-        moves[4:4] = [("  ...and rivals raise 10% too", {"verb": "PRICE", "good": good, "pct": 10, "_follow": True})]
+        moves[1:1] = [("  ...and rivals cut 10% too", {"verb": "PRICE", "good": good, "pct": -10, "_follow": True})]
+        moves[3:3] = [("  ...and rivals raise 10% too", {"verb": "PRICE", "good": good, "pct": 10, "_follow": True})]
     saved = (dict(_overrides), _ledger.CURRENT, _market._effective_alcabala_ordinaria, dict(_market._player_alcabala_rates),
              dict(last_decision), _DRY)
-    full_log, rows = sim.log, []
-    sim.log = full_log[-2:]                      # the copy does not need the whole history
+    rows: List[Tuple[str, Optional[dict], str]] = []
     try:
-        for label, order in moves:
-            clone = copy.deepcopy(sim)
+        _DRY = True
+        _snapshot(sim, horizon)
+        if _PROJ["base"] is None:                # the "change nothing" run, once for this state
+            clone = _clone(sim, horizon)
+            import random
             clone.verbose = False
-            clone.rng = random.Random(7919 * int(getattr(sim, "seed", 0) or 0) + int(sim.turn))   # not the real next draw
-            _DRY = True
-            me = _find_agent(clone, name)
-            note = ""
-            follow = bool(order and order.get("_follow"))
-            if order is not None:
-                order = {k: v for k, v in order.items() if k != "_follow"}
-                if follow:
-                    for rn in rivals:                 # every other maker moves its price the same way
-                        for rb in _npc_buildings(_find_agent(clone, rn)):
-                            if _output_good(rb) == good:
-                                cur = rb.player_price_targets.get(good) or rb.ask_prices.get(good, BASE_PRICES[good])
-                                lo_, hi_ = _price_bounds(good)
-                                rb.player_price_targets[good] = round(max(lo_, min(hi_, cur * (1 + order["pct"] / 100.0))), 2)
-                act, _why = order_from_json(order, good_aliases)
-                ok, msg = _apply_act(clone, name, label, act, clone.turn, good_aliases)
-                if not ok:
-                    rows.append((label, None, msg))
-                    continue
-                if "infracción" in msg:
-                    note = "breaks the guild floor: fined"
-            cash0 = float(me.gold)
-            made = sold = takings = 0.0
-            for _ in range(horizon):
-                tl = clone.run_turn()
-                mine = next((a for a in tl["agents"] if a.get("name") == name), {})
-                sold += float((mine.get("sold_last_turn") or {}).get(good, 0.0) or 0.0)
-                for bd in mine.get("buildings") or []:
-                    made += float((bd.get("production_this_turn") or {}).get(good, 0.0) or 0.0)
-                takings += sum(tr["qty"] * tr["price"] for tr in tl["trades"] if tr["seller"] == name and tr["resource"] == good)
-            rows.append((label, {"made": made, "sold": sold, "takings": takings, "cash": float(me.gold) - cash0,
-                                 "unsold": float(me.inventory.get(good, 0.0) or 0.0),
-                                 "hands": sum(int(x.workers) for x in _npc_buildings(me))}, note))
+            clone.rng = random.Random(7919 * int(getattr(sim, "seed", 0) or 0) + int(sim.turn))
+            cash0 = {a.name: float(a.gold) for a in clone.agents}
+            _PROJ["base"] = {"tls": [clone.run_turn() for _ in range(horizon)], "clone": clone, "cash0": cash0}
+        base = _PROJ["base"]
+        rows.append(("change nothing", _measure(base["tls"], _find_agent(base["clone"], name), name, good,
+                                                 base["cash0"].get(name, 0.0)), ""))
+        workers = int(os.environ.get("CEREBRO_OPTIONS_WORKERS", "0") or 0)
+        done = None
+        if workers > 1 and _PROJ["blob"] is not None:
+            try:
+                g = {"persistent": sorted(PERSISTENT_HOUSES), "alcabala": _market._effective_alcabala_ordinaria,
+                     "alcabala_rates": dict(_market._player_alcabala_rates)}
+                futs = [_pool(workers).submit(_worker_project, _PROJ["blob"], g, name, label, order, good, rivals, horizon, good_aliases)
+                        for label, order in moves]
+                done = [f.result() for f in futs]
+            except Exception:
+                done = None                      # a pool that cannot start: reckon here instead
+        if done is None:
+            done = [_project(_clone(sim, horizon), name, label, order, good, rivals, horizon, good_aliases)
+                    for label, order in moves]
+        rows.extend(done)
     except Exception as e:                        # a projection must never stop a decision
         rows.append(("(projection failed)", None, str(e)[:80]))
     finally:
-        sim.log = full_log
-        sim._use_counters()                       # the copy put its own counters in use
+        sim._use_counters()                       # the copies put their own counters in use
         _overrides.clear(); _overrides.update(saved[0])
         _ledger.use(saved[1])
         _market._effective_alcabala_ordinaria = saved[2]
