@@ -1387,3 +1387,32 @@ def test_buyers_rank_offers_by_price_for_the_quality_when_skills_are_on(monkeypa
     assert Market.offer_quality(Offer, by_id) == 2                                              # imports are plain
     help_ = "\\n".join(agent_actions.orders_open(sim, "Casa Aguirre", None)["help"])
     assert "skill  quality" in help_ and "  4.0        4" in help_
+
+
+def test_the_clearing_fills_the_better_good_first_though_it_asks_more(monkeypatch):
+    """Two offers of cloth: the better one asks 15% more, under its 20% premium, so the town buys it first (QA, PR #32, 4)."""
+    from c1600.systems.market import Market, OrderEntry
+    sim = SimEngine(seed=1700, verbose=False)
+    sim.run_turn()
+    plain, fine = [x for x in sim.agents if not x.bankrupt][:2]
+    by_id = {plain.id: plain, fine.id: fine}
+    from c1600.sim.resources import BASE_PRICES
+    good, base = "clothing", BASE_PRICES["clothing"]
+
+    class Town:
+        consumer_budget, tax_collected, endowment = 0.0, 0.0, {}
+
+        def deduct_consumer_spend(self, spent):
+            pass
+
+    def clear(quality_on):
+        m = Market()
+        m._demand_ref = {good: base}
+        m.sell_orders = [OrderEntry(plain.id, good, 50.0, base), OrderEntry(fine.id, good, 50.0, base * 1.15)]
+        monkeypatch.setattr(Market, "offer_quality", staticmethod(
+            lambda o, reg: (4 if o.agent_id == fine.id else 2) if quality_on else 2))
+        recs = m._fill_consumer_demand({good: 10.0}, by_id, Town(), sim.turn)[0]
+        return [r.seller for r in recs if r.resource == good]
+
+    assert clear(False)[0] == plain.name                          # same quality: the cheaper is taken first
+    assert clear(True)[0] == fine.name                            # better quality: the dearer is taken first
