@@ -1023,6 +1023,7 @@ def _lift(b: Any, key: Tuple[int, str, str]) -> None:
 
 def expire(sim: Any, turn: int) -> int:
     """Lift every override whose time is up.  Call once per turn, before run_turn()."""
+    hold_cast_hands(sim)
     due = [k for k, (_, until) in _overrides.items() if until <= turn]
     if not due:
         return 0
@@ -1035,6 +1036,23 @@ def expire(sim: Any, turn: int) -> int:
         else:
             _lift(b, key)
     return len(due)
+
+
+def hold_cast_hands(sim: Any) -> int:
+    """A cast house's hands are its agent's to set: each of its works with no head-count order is held at the hands
+    it has now, so only HIRE and FIRE move them.  Until 2026-12-07 the building's own rule went on hiring for a cast
+    house that had given no accepted order (live run, seed 1700: a bakery went 3 -> 21 hands and a cotton mill
+    3 -> 24 with no hiring of their own, at a loss).  A player's buildings and the Governor are not touched."""
+    held = 0
+    for a in (getattr(sim, "agents", None) or []):
+        if a.name not in PERSISTENT_HOUSES or getattr(a, "bankrupt", False) or getattr(a, "is_player", False):
+            continue
+        for b in _npc_buildings(a):
+            if str(getattr(b, "building_type", "")) in _OUTPUT_ATTR and b.player_worker_target is None                     and int(b.workers) > 0:           # an empty works is left to take its first crew by the rule
+                b.player_worker_target = int(b.workers)
+                _overrides[(id(b), "workers", "")] = (float(b.player_worker_target), 10 ** 9)
+                held += 1
+    return held
 
 
 def active_count() -> int:

@@ -59,8 +59,14 @@ def test_the_servers_brain_is_given_typed_orders(sim, monkeypatch):
     from c1600.server import spectate
     from c1600.brain import cerebro_cartagena as c
     monkeypatch.setattr(spectate, "_get_sim", lambda: sim)
-    monkeypatch.setattr(spectate, "_brain", c.Cerebro(provider="offline", background=False, cast=["Casa Aguirre"]))
+    plaza = c.Cerebro(provider="offline", background=False)
+    plaza.on_action = None
+    monkeypatch.setattr(spectate, "_brain", plaza)                 # a host's own brain (the seat game's plaza)...
     monkeypatch.setattr(spectate, "_wired_sim", None)
+    assert spectate.brain() is plaza and plaza.on_action is None and not plaza.on_orders   # ...is left alone
+    own = c.Cerebro(provider="offline", background=False, cast=["Casa Aguirre"])
+    own._wired_by_server = True
+    monkeypatch.setattr(spectate, "_brain", own)
     b = spectate.brain()
     assert b.status()["typed_orders"] and b.on_preview and b.on_messages
     help_ = b.order_help("Casa Aguirre")
@@ -71,3 +77,30 @@ def test_the_servers_brain_is_given_typed_orders(sim, monkeypatch):
     monkeypatch.setattr(spectate, "_get_sim", lambda: other)        # a new game on the same server
     spectate.brain()
     assert spectate._wired_sim is other
+
+
+def test_a_cast_houses_hands_move_only_by_its_own_order(sim, monkeypatch):
+    """The building's rule hired for a cast house that had given no accepted order: 3 -> 21 hands in 40 turns."""
+    house = _only(sim, "mill")
+    other = next(a for a in sim.agents if a is not house and not a.bankrupt and agent_actions._npc_buildings(a))
+    monkeypatch.setattr(agent_actions, "PERSISTENT_HOUSES", {house.name})
+    assert int(house.workers) == 0
+    for _ in range(3):                                             # an empty works takes its first crew by the rule
+        agent_actions.expire(sim, sim.turn)
+        sim.run_turn()
+    rule = {a.name: a.workers for a in sim.agents}
+    start = int(house.workers)
+    assert start > 0
+    for _ in range(12):
+        agent_actions.expire(sim, sim.turn)
+        sim.run_turn()
+    assert int(house.workers) == start                              # held: no order was given
+    assert all(b.player_worker_target is None for b in agent_actions._npc_buildings(other))   # a rule house is not held
+    assert any(a.workers != rule[a.name] for a in sim.agents if a is not house)                # ...and its rule still hires
+    m = house.mills[0]
+    house.inventory[m.chain.raw] = 500.0
+    ok, msg = agent_actions.apply(sim, house.name, "HIRE 2 mill", sim.turn)
+    assert ok, msg
+    agent_actions.expire(sim, sim.turn)
+    sim.run_turn()
+    assert int(house.workers) > start

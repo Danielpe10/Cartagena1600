@@ -64,7 +64,9 @@ def brain() -> cerebro.Cerebro:
     if _brain is None:
         _brain = cerebro.Cerebro()
         _brain.on_action = _apply_action
-    _wire(_brain)
+        _brain._wired_by_server = True       # a brain set from outside (the seat game's plaza, which gives no orders
+    if getattr(_brain, "_wired_by_server", False):       # to anyone) is left as its host made it
+        _wire(_brain)
     return _brain
 
 
