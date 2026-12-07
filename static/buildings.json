@@ -1924,6 +1924,162 @@
       ],
       "sheet": "mercaderes-1",
       "kind": "buildings"
+    },
+    "ruina_casa_alta": {
+      "image": "buildings/ruina_casa_alta.png",
+      "w": 128,
+      "h": 146,
+      "scale": 2,
+      "anchor_x": 64,
+      "footprint": [
+        2,
+        2
+      ],
+      "sheet": "ruinas-1",
+      "kind": "buildings"
+    },
+    "ruina_casa_baja": {
+      "image": "buildings/ruina_casa_baja.png",
+      "w": 160,
+      "h": 144,
+      "scale": 2,
+      "anchor_x": 96,
+      "footprint": [
+        3,
+        2
+      ],
+      "sheet": "ruinas-1",
+      "kind": "buildings"
+    },
+    "ruina_bohio": {
+      "image": "buildings/ruina_bohio.png",
+      "w": 128,
+      "h": 124,
+      "scale": 2,
+      "anchor_x": 64,
+      "footprint": [
+        2,
+        2
+      ],
+      "sheet": "ruinas-1",
+      "kind": "buildings"
+    },
+    "ruina_bodega": {
+      "image": "buildings/ruina_bodega.png",
+      "w": 160,
+      "h": 146,
+      "scale": 2,
+      "anchor_x": 64,
+      "footprint": [
+        2,
+        3
+      ],
+      "sheet": "ruinas-1",
+      "kind": "buildings"
+    },
+    "trinchera_pipas": {
+      "image": "buildings/trinchera_pipas.png",
+      "w": 160,
+      "h": 109,
+      "scale": 2,
+      "anchor_x": 128,
+      "footprint": [
+        4,
+        1
+      ],
+      "sheet": "ruinas-2",
+      "kind": "objects"
+    },
+    "boqueron_ruina": {
+      "image": "buildings/boqueron_ruina.png",
+      "w": 192,
+      "h": 184,
+      "scale": 2,
+      "anchor_x": 96,
+      "footprint": [
+        3,
+        3
+      ],
+      "sheet": "ruinas-2",
+      "kind": "objects"
+    },
+    "galera_quemada": {
+      "image": "buildings/galera_quemada.png",
+      "w": 224,
+      "h": 166,
+      "scale": 2,
+      "anchor_x": 160,
+      "footprint": [
+        5,
+        2
+      ],
+      "sheet": "ruinas-2",
+      "kind": "objects"
+    },
+    "escombros": {
+      "image": "buildings/escombros.png",
+      "w": 128,
+      "h": 85,
+      "scale": 2,
+      "anchor_x": 64,
+      "footprint": [
+        2,
+        2
+      ],
+      "sheet": "ruinas-2",
+      "kind": "objects"
+    },
+    "ruina_madera": {
+      "image": "buildings/ruina_madera.png",
+      "w": 160,
+      "h": 168,
+      "scale": 2,
+      "anchor_x": 96,
+      "footprint": [
+        3,
+        2
+      ],
+      "sheet": "ruinas-3",
+      "kind": "buildings"
+    },
+    "ruina_molino": {
+      "image": "buildings/ruina_molino.png",
+      "w": 160,
+      "h": 129,
+      "scale": 2,
+      "anchor_x": 96,
+      "footprint": [
+        3,
+        2
+      ],
+      "sheet": "ruinas-3",
+      "kind": "buildings"
+    },
+    "ruina_iglesia": {
+      "image": "buildings/ruina_iglesia.png",
+      "w": 256,
+      "h": 240,
+      "scale": 2,
+      "anchor_x": 128,
+      "footprint": [
+        4,
+        4
+      ],
+      "sheet": "ruinas-3",
+      "kind": "buildings"
+    },
+    "ruina_portales": {
+      "image": "buildings/ruina_portales.png",
+      "w": 224,
+      "h": 211,
+      "scale": 2,
+      "anchor_x": 128,
+      "footprint": [
+        4,
+        3
+      ],
+      "sheet": "ruinas-3",
+      "kind": "buildings"
     }
   }
 }

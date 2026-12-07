@@ -845,3 +845,11 @@ sides still reading as a road, no visible quay edge, one prop five times.
   map also redrew `cartagena_real.sketch.png` and `.view.png`; those committed pictures already differ from a fresh
   build of the plan, so redrawing them is a deliberate map pass, not a side effect.
 - **Rule learned:** a tool that reads a map never rewrites the map's committed pictures; pictures are redrawn on purpose.
+
+### 2026-12-06 — `ruinas-1`, `-2`, `-3` published on the laptop (160 sprites)
+- `pull` fetched the four ruin sheets here (the file host answered); `pack`: 16 of 16 PASS.
+- Published one sheet at a time, the three Daniel approved on 2026-12-03: 12 sprites added, none removed or
+  changed (old and new manifest compared entry by entry). The 1586 view now has its own shells, the cask trench,
+  El Boquerón blown up, the burnt galley and the rubble; `ashes_view.STAND_IN` falls away for those with no code change.
+- `ruinas-4` (mule mill, trapiche, scaffolding, materials pile) is packed and still awaits Daniel: not published.
+- Not yet seen by the QA reviewer in the live view.
