@@ -924,3 +924,6 @@ sides still reading as a road, no visible quay edge, one prop five times.
 - Reviewer (`qc.md`): FIX FIRST on the first pass (an earth patch where the fountain's ground was kept, a barrel
   barricade left inside the square); both fixed. Open: blocks whose buildings have no works yet stay all burnt.
 - Daniel: "approved ... very good work".
+- 2026-12-07, later (branch `ceiba-centre`): the ceiba stands on the square's exact centre (it was 1.5 tiles toward the
+  cathedral). The square is 24 wide, so its ground is 4 wide and a new plaza-set option `scale` keeps the tree at 1.5;
+  the middle row of stalls moved one tile east. Daniel: "centre the ceiba". Checked on a screenshot of the real view.
