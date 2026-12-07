@@ -494,7 +494,8 @@ def buildings_table(agent: Any, blds: List[Any]) -> List[dict]:
                     "made": float((getattr(b, "production_this_turn", None) or {}).get(good, 0.0) or 0.0) if good else None,
                     "can_make": can, "takes": "{:.3g} {}".format(per / each, inp) if per and each > 0 else "",
                     "on_hand": on_hand, "enough_for": int(int(on_hand / per) * each) if per else None,
-                    "skill": round(float(getattr(b, "skill", config.SKILL_START)), 1), "quality": b.skill_level()})
+                    "skill": round(float(getattr(b, "skill", config.SKILL_START)), 1), "quality": b.skill_level(),
+                    "condition": str(getattr(b, "condition", "sound") or "sound")})
     return out
 
 
@@ -710,9 +711,24 @@ def _execute(sim: Any, agent: Any, name: str, act: dict, turn: int,
     if act.get("where"):
         if act["where"] not in _OUTPUT_ATTR:
             return False, "{} no contrata brazos por orden".format(act["where"])
-        buildings = [x for x in buildings if str(getattr(x, "building_type", "")) == act["where"]]
-        if not buildings:
-            return False, "la casa no tiene {}".format(act["where"])
+        own = [x for x in buildings if str(getattr(x, "building_type", "")) in _OUTPUT_ATTR]
+        named = [x for x in own if str(getattr(x, "building_type", "")) == act["where"]]
+        kinds = sorted({str(getattr(x, "building_type", "")) for x in own})
+        if not named and len(kinds) == 1:
+            named = own               # one kind of works only: the order can mean no other (a cotton mill told
+                                      # "HIRE 2 workshop" was refused 15 turns running, live run 2026-12-07)
+        if not named:
+            return False, "la casa no tiene {}; tiene {}".format(act["where"], ", ".join(kinds) or "ninguna obra que tome brazos")
+        buildings = named
+    if act["verb"] == "HIRE":
+        standing = [x for x in buildings if str(getattr(x, "condition", "sound") or "sound") != "razed"]
+        if not standing:              # hands in a ruin make nothing: the order passed and nobody came (same run)
+            from c1600.systems import obras
+            w = obras.open_work(buildings[0]) if getattr(sim, "obras", None) is not None else None
+            return False, "{} en ruinas: nadie puede trabajar ahí hasta {}".format(
+                str(getattr(buildings[0], "building_type", "taller")),
+                "que acabe la obra abierta ({} vueltas)".format(w["turns_left"]) if w else "levantarlo (REBUILD)")
+        buildings = standing
     if act["verb"] == "HIRE":
         b = max(buildings, key=lambda x: cap(x) - int(x.workers))
         target = min(cap(b), int(b.workers) + n)
@@ -1011,6 +1027,7 @@ def _lift(b: Any, key: Tuple[int, str, str]) -> None:
 
 def expire(sim: Any, turn: int) -> int:
     """Lift every override whose time is up.  Call once per turn, before run_turn()."""
+    hold_cast_hands(sim)
     due = [k for k, (_, until) in _overrides.items() if until <= turn]
     if not due:
         return 0
@@ -1023,6 +1040,24 @@ def expire(sim: Any, turn: int) -> int:
         else:
             _lift(b, key)
     return len(due)
+
+
+def hold_cast_hands(sim: Any) -> int:
+    """A cast house's hands are its agent's to set: each of its works with no head-count order is held at the hands
+    it has now, so only HIRE and FIRE move them.  Until 2026-12-07 the building's own rule went on hiring for a cast
+    house that had given no accepted order (live run, seed 1700: a bakery went 3 -> 21 hands and a cotton mill
+    3 -> 24 with no hiring of their own, at a loss).  A player's buildings and the Governor are not touched."""
+    held = 0
+    for a in (getattr(sim, "agents", None) or []):
+        if a.name not in PERSISTENT_HOUSES or getattr(a, "bankrupt", False) or getattr(a, "is_player", False):
+            continue
+        for b in _npc_buildings(a):
+            kind = str(getattr(b, "building_type", ""))               # an empty works takes its first crew by the rule
+            if kind in _OUTPUT_ATTR and b.player_worker_target is None and int(b.workers) > 0:
+                b.player_worker_target = int(b.workers)
+                _overrides[(id(b), "workers", "")] = (float(b.player_worker_target), 10 ** 9)
+                held += 1
+    return held
 
 
 def active_count() -> int:
@@ -1522,6 +1557,11 @@ def orders_open(sim: Any, name: str, good_aliases: Optional[Dict[str, str]] = No
     sells = sorted({g for g in (_output_good(b) for b in blds) if g})
     inputs = sorted({g for g in (_input_good(b) for b in blds) if g})
     out["where"] = sorted({str(getattr(b, "building_type", "")) for b in blds} & set(_OUTPUT_ATTR))
+    # a kind of works that is all ruins and empty takes no HIRE and has nobody to FIRE: not offered (QA 2026-12-07)
+    usable = sorted({str(getattr(b, "building_type", "")) for b in blds
+                     if str(getattr(b, "condition", "sound") or "sound") != "razed" or int(getattr(b, "workers", 0) or 0) > 0}
+                    & set(_OUTPUT_ATTR))
+    out["where"] = usable or out["where"]
     out["goods"] = sorted(set(sells) | set(inputs))
     main, _mb = _main_good(agent)
     for g in sells:
@@ -1550,6 +1590,8 @@ def orders_open(sim: Any, name: str, good_aliases: Optional[Dict[str, str]] = No
                 r["where"], r["hands"], r["room"], r["makes"] or "-", n(r["made"]), n(r["can_make"]), r["takes"] or "-", n(r["on_hand"]), n(r["enough_for"]))
                 + ("  {:>5.1f}  {:>7}".format(r["skill"], r["quality"]) if sk else ""))
         for r in rows:
+            if r["condition"] == "razed":         # the gate refuses hands into a ruin: do not offer what it refuses
+                continue
             add("HIRE", '{{"verb":"HIRE","n":4,"where":"{}"}}'.format(r["where"]),
                 "{} of {} hands; at most {} per order".format(r["hands"], r["room"], config.AGENT_ACTION_MAX_HEADCOUNT_STEP))
         if rows:

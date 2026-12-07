@@ -386,3 +386,37 @@ All live sheets: seeds 1700 and 7, two runs each, 30 turns, temperature 0.3, cas
 ### 2026-12-02 (night) — options table faster, wake gate first step (T2)
 
 - Options table: pickled snapshot, shared "change nothing" run, optional worker processes (`CEREBRO_OPTIONS_WORKERS`); same output, about half the time per house. Wake gate: check-in 8 turns, political events wake houses and the Governor. Stub-model run: 51 → 39 calls, 43 → 19 s. Tests in `tests/test_options_and_wake.py`; 133 pass. Details: `docs/TOKEN_ECONOMY.md` §7.
+
+### 2026-12-07 — first live run from the server with a cast of eight (xAI), and what it showed
+Run `logs/runs/20261207_133533_s1700_1586` (kept on Daniel's laptop, not in git): start 1586, seed 1700, 40 turns, seven
+houses and the Governor, `grok-4.20-0309-non-reasoning`. 142 calls, none failed; 0.59 USD; 80 orders applied, 38 refused.
+- **The server's brain had the text order only.** `spectate.brain()` set `on_action` and never called
+  `agent_actions.wire`, so the run used the old path: one order a turn, no options table, no "Buildings:" line, no
+  letters. Fixed: the server wires its brain as the tools do (`spectate._wire`). Checked offline on a server for 8
+  turns; **not yet run with a model from the server.**
+- **24 of the 38 refusals were one word.** Taller Moreau (a cotton mill) and Aserradero del Río (a sawmill) asked for
+  hands in a "workshop" and were told "la casa no tiene workshop", 15 and 8 times; the sawmill's one FIRE was refused the
+  same way while 419 boards lay unsold and its cash fell 1,103 -> 79. Fixed: where a house has one kind of works, the
+  order goes to it; otherwise the refusal names the kinds it has. The prompt's rule no longer says "one workshop".
+- **A ruin took orders.** Obraje de Getsemaní's only workshop was razed. It ordered HIRE 6 eight times, was told
+  "0 -> 6" each time and never had a hand; it was never told the building was a ruin. Fixed: HIRE into a ruin is
+  refused and names REBUILD.
+- **Control run, and a second live run** (`20261207_142358`, same seed and cast, 0.63 USD, 51 refusals of which 34 were
+  the same word). The same city played 40 turns with no model and no agent orders: the seven cast houses end with
+  17,316 pesos between them on rules alone and 17,464 with agents. Casa Aguirre is 5,250 up on its rule-run self and
+  the other six about 5,100 down. The largest cause is that the rules repair and rebuild for a rule house and stand
+  aside for a cast house (`obras.py`), and on the text path the agent was not told its building's condition: four of
+  the seven repaired or rebuilt in the control run, none in the live run. The city bought about 150 boards in 40
+  turns and half the cane found no buyer in either run.
+- **A cast house's hands are now its agent's.** The building's own rule hired for a cast house until an order of its
+  own passed (a bakery 3 -> 21 hands with no hire order, the control run kept 6). `agent_actions.hold_cast_hands`,
+  called from `expire`, holds each of a cast house's works at the hands it has; an empty works still takes its first
+  crew by the rule. Daniel, 2026-12-07: "fix the rule hiring". Pricing stays the rule's until the agent orders a price.
+- **What the hold costs** (QA's probe, 2026-12-07; the seven cast houses, 40 turns, no orders given at all): 10,037
+  pesos between them with their hands held against 19,315 with the rule hiring. A cast house whose agent never hires
+  stays at its first crew. Open for Daniel: hold from the start (as built), or only after the agent's first HIRE or
+  FIRE.
+- Open, not changed: Compañía de Algodón set its cloth ceiling under the market 12 times and got none; the
+  Governor's first garrison order (800) was cut to the run's top (750); English words in the voice ("timber_log");
+  a redirected HIRE or FIRE is recorded under the kind of works asked for, not the one used; a hold outlives a
+  house's place in the cast.
