@@ -1107,6 +1107,7 @@ function buildPlaced() {
     const nx = isoX(p.c + p.w, p.r + p.d), ny = isoY(p.c + p.w, p.r + p.d);   // near corner of the footprint
     placed.push({ img, flip: p.flip, x: Math.round(nx - ax), y: Math.round(ny - sp.h * k), w: sp.w * k, h: sp.h * k,
                   ship: !!p.ship, bob: rnd(p.c, p.r) * 6.28, sway: SWAY[p.sprite] || 0, c1: p.c + p.w, r1: p.r + p.d,
+                  sid: p.sprite, stage: p.stage || '', wall: !!p.wall,
                   depth: (p.c + p.w - 1) + (p.r + p.d - 1) + (p.walk ? -0.6 : 0.4) });
     // a building stands where it stands: nobody walks through it (matters for farm buildings set in the fields)
     const pad = p.pad || 0;                                    // a fountain's steps, a column's plinth: kept clear round the ground too
@@ -1119,6 +1120,7 @@ function buildPlaced() {
     }
   }
   placedBack = placed.slice().sort((a, b) => a.depth - b.depth);
+  if (state) setSmoke(state);                                  // the map changed: the plumes move to the new roofs
 }
 function buildOutside() {                                     // ships at sea, farms and trees on the land round the city
   if (!OUT) return;
@@ -1376,6 +1378,7 @@ function applyState(s, first) {
     const g = makeActor('El Gobernador', 'gobernador', vis(s.palace, 1), ACTOR_PX);
     g.wander = 8; actors.set('El Gobernador', g);
   }
+  setSmoke(s);
   renderHud(s);
   takeThoughts(s.thoughts);
 }
@@ -1582,6 +1585,110 @@ function drawClouds(dt, p, vx0, vx1, vy0, vy1) {
   }
   ctx.globalAlpha = 1;
 }
+/* ───────────────────────── smoke (docs/FX_PLAN.md, stage 2) ─────────────────────────
+   Smoke rises where the simulation lit a fire this turn.  The server lists the houses whose mill or workshop made
+   something over a fire (spectate.py _smoke: the good, dark or pale smoke, and how much); each plume comes out of
+   the roof nearest that house's home, the bakery for bread, the still for rum and so on when one stands close by.
+   After the 1586 fire the scorched and ruined blocks smoulder for the first few turns (ART_ACT1_ASHES.md).  Every
+   puff drifts with the same wind as the trees, more the higher it rises. */
+const SMOKE_MAX = 900, SMOULDER_TURNS = 4, SMOKE_NEAR = 14;
+const SMOKE_SPRITE = {                                       // a building of the right trade, if one is near the house
+  bread: ['panaderia'], molasses: ['trapiche'], rum: ['destileria'], quina_extract: ['botica'],
+  smoked_fish: ['ahumadero', 'saladero', 'pesquera'], cured_meat: ['ahumadero', 'matadero'], sausages: ['ahumadero', 'matadero'],
+  iron_ingots: ['fundicion'], tools: ['fundicion', 'taller'], gold_bar: ['fundicion', 'casa_moneda'], gold_coin: ['casa_moneda', 'fundicion'],
+};
+// where the fire shows in the trade's own sprite (fractions of the sprite, measured from its picture): the chimney of
+// the bakery's oven, the foundry and the smokehouse; the open copper of the sugar mill; the still in the distillery's arch
+const CHIMNEY = { panaderia: [0.80, 0.03], fundicion: [0.78, 0.03], ahumadero: [0.68, 0.03], trapiche: [0.80, 0.48], destileria: [0.69, 0.45] };
+// no chimney: the wall and its works, churches, fountains, stalls, piles, quays, the great houses of the Crown
+const NO_CHIMNEY = /^(muralla|baluarte|puerta|garita|torreon|castillo|iglesia|catedral|convento|fuente|pozo|cruz|rollo|puesto|barriles|cajas|fardos|sacos|ancla|canon|bateria|grua|cabria|muelle|farol|cerca|empalizada|solar|escombros|materiales|piedras|andamio|ruina|obra|boca|trinchera|tinas|secadero|horca|carreta|palma|arbusto|ceiba|cuartel|hospital|aduana|cabildo|palacio|casa_gobierno|mercado|tinglado|galeon|galera|balandra|bote|canoa|patache|barca|barco)/;
+function puffSprite(rgb) {                                   // one soft puff, drawn once, then only moved
+  const cv = document.createElement('canvas'); cv.width = cv.height = 32;
+  const g = cv.getContext('2d'), gr = g.createRadialGradient(16, 16, 0, 16, 16, 16);
+  gr.addColorStop(0, 'rgba(' + rgb + ',.9)'); gr.addColorStop(0.55, 'rgba(' + rgb + ',.45)'); gr.addColorStop(1, 'rgba(' + rgb + ',0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 32, 32); return cv;
+}
+const PUFF = { dark: puffSprite('76,70,68'), pale: puffSprite('190,186,182'), ash: puffSprite('58,54,54') };
+let smokeSrc = [], puffs = [];
+function roofTop(b) {                                        // the top of the roof over a column of the sprite: the chimney
+  if (b.roof) return b.roof;
+  const ch = CHIMNEY[b.sid];
+  if (ch) return (b.roof = [b.x + b.w * (b.flip ? 1 - ch[0] : ch[0]), b.y + b.h * ch[1]]);
+  const fx = 0.35 + 0.3 * rnd(b.c1, b.r1, 5);
+  let fy = 0.15;
+  try {
+    const W = Math.min(b.img.width, 256), H = Math.max(1, Math.round(b.img.height * W / b.img.width));
+    const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    const g = cv.getContext('2d'); g.drawImage(b.img, 0, 0, W, H);
+    const d = g.getImageData(Math.round(fx * (W - 1)), 0, 1, H).data;
+    for (let i = 0; i < H; i++) if (d[i * 4 + 3] > 160) { fy = i / H; break; }
+  } catch (e) { /* the guess above */ }
+  return (b.roof = [b.x + b.w * (b.flip ? 1 - fx : fx), b.y + b.h * fy]);
+}
+function chimneyNear(c, r, good, taken) {
+  const want = SMOKE_SPRITE[good] || [];
+  let best = null, bs = 1e9;
+  for (const b of placed) {
+    if (b.ship || b.sway || b.wall || !b.sid || taken.has(b)) continue;
+    if (b.stage && b.stage !== 'descuidada' && b.stage !== 'en_obra') continue;   // no fire in a ruin or a shell
+    const d = Math.abs(b.c1 - c) + Math.abs(b.r1 - r);
+    const fits = want.includes(b.sid);
+    if (d > SMOKE_NEAR * (fits ? 3 : 2)) continue;                 // a bakery a street further off still wins over a house next door
+    if (!fits && NO_CHIMNEY.test(b.sid)) continue;
+    const score = d - (fits ? SMOKE_NEAR : 0);
+    if (score < bs) { bs = score; best = b; }
+  }
+  return best;
+}
+function setSmoke(s) {
+  smokeSrc = [];
+  if (!FX || !s || !placed.length) return;
+  const taken = new Set();
+  for (const sm of s.smoke || []) {
+    const a = actors.get(sm.name);
+    if (!a || !a.home) continue;
+    const b = chimneyNear(a.home[0], a.home[1], sm.good, taken);
+    if (!b) continue;                                          // no roof near (a kiln out in the fields): no kiln sprite yet, so no smoke from bare ground
+    taken.add(b);
+    const [x, y] = roofTop(b);
+    smokeSrc.push({ x, y, n: sm.n, tone: sm.tone, acc: rnd(sm.name, 0, 9), name: sm.name, good: sm.good, sid: b.sid });
+  }
+  const left = s.year ? Math.max(0, 1 - (Math.max(1, s.turn || 0) - 1) / SMOULDER_TURNS) : 0;   // the 1586 fire, dying down
+  if (left > 0) {
+    let k = 0;
+    for (const b of placed) {
+      if ((b.stage !== 'chamuscada' && b.stage !== 'en_ruinas') || rnd(b.c1, b.r1, 13) > 0.45 || k++ >= 90) continue;
+      const [x, y] = roofTop(b);
+      smokeSrc.push({ x, y: y + b.h * 0.12, n: 0.2 + 0.35 * left, tone: 'ash', acc: rnd(x, y, 9), smoulder: true });
+    }
+  }
+}
+function drawSmoke(dt, t, vx0, vx1, vy0, vy1) {
+  const drift = 8 + 34 * WIND, zs = Math.max(1, Math.min(2.4, 0.8 / cam.z));   // seen from far off a plume is drawn a little bigger
+  for (const s of smokeSrc) {
+    s.acc += dt * (s.smoulder ? 0.4 + 0.8 * s.n : 0.7 + 2.6 * s.n);
+    while (s.acc >= 1 && puffs.length < SMOKE_MAX) {
+      s.acc -= 1;
+      puffs.push({ x: s.x + (Math.random() - 0.5) * 3, y: s.y, age: 0, life: (s.smoulder ? 5 : 7) + 5 * s.n + Math.random() * 2,
+                   r0: 3 + 2 * s.n, r1: (s.smoulder ? 12 : 16) + 20 * s.n, a: s.smoulder ? 0.4 : 0.4 + 0.4 * s.n,
+                   img: PUFF[s.tone] || PUFF.dark, wob: Math.random() * 6.28 });
+    }
+    if (s.acc > 1) s.acc = 1;
+  }
+  for (let i = puffs.length - 1; i >= 0; i--) {
+    const q = puffs[i];
+    q.age += dt;
+    const k = q.age / q.life;
+    if (k >= 1) { puffs[i] = puffs[puffs.length - 1]; puffs.pop(); continue; }
+    q.y -= dt * (16 - 8 * k);                                 // it rises, slower as it cools
+    q.x += dt * drift * (0.25 + k) + Math.sin(t / 700 + q.wob) * dt * 3;
+    if (q.x < vx0 || q.x > vx1 || q.y < vy0 - 200 || q.y > vy1) continue;
+    const r = (q.r0 + (q.r1 - q.r0) * Math.sqrt(k)) * zs;
+    ctx.globalAlpha = q.a * (k < 0.12 ? k / 0.12 : 1 - (k - 0.12) / 0.88);
+    ctx.drawImage(q.img, q.x - r, q.y - r, 2 * r, 2 * r);
+  }
+  ctx.globalAlpha = 1;
+}
 function drawShip(c, r, t, u) {
   const x = isoX(c, r), y = isoY(c, r) + Math.sin(t / 700 + c) * 2;
   ctx.fillStyle = '#5a3a22'; ctx.fillRect(x - u * 5, y, u * 10, u * 2);
@@ -1646,6 +1753,7 @@ function frame(t) {
   list.sort((u, v) => u[0] - v[0]);
   for (const it of list) { if (it[1]) drawActor(it[2], t); else { ctx.imageSmoothingEnabled = smooth; drawPlaced(it[2], t); } }
   ctx.imageSmoothingEnabled = smooth;
+  if (FX) drawSmoke(dt, t, vx0, vx1, vy0, vy1);
   if (FX) drawClouds(dt, p, vx0, vx1, vy0, vy1);
 
   if (fa) {

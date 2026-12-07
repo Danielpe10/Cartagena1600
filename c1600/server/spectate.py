@@ -23,6 +23,7 @@ The browser does the walking (path-finding and animation).
 
 from __future__ import annotations
 
+import math
 import os
 import sys
 import threading
@@ -291,6 +292,39 @@ def _ashes_state() -> dict:
             "houses_stage": v["houses"]}
 
 
+# Smoke (docs/FX_PLAN.md, stage 2): what is made with a fire, and what the fire looks like.  "dark" is a forge, a
+# kiln or a smokehouse; "pale" is a copper boiling (sugar, rum, quina) or an oven.  A good not here makes no smoke.
+_FIRE_GOODS = {
+    "molasses": "pale", "rum": "pale", "quina_extract": "pale", "bread": "pale", "cacao_paste": "pale",
+    "cured_meat": "dark", "sausages": "dark", "smoked_fish": "dark", "gold_bar": "dark", "gold_coin": "dark",
+    "iron_ingots": "dark", "tools": "dark", "fired_brick": "dark", "cal": "dark", "teja": "dark",
+}
+
+
+def _smoke(agents: List[dict], market: dict) -> List[dict]:
+    """The houses whose mill or workshop made something over a fire this turn: one entry each, with the good, the
+    kind of smoke and how much (0..1, from the value made: about 10 PoE a faint thread, 1,000 PoE a full plume)."""
+    out = []
+    for a in agents:
+        if a.get("bankrupt"):
+            continue
+        best, tone, value = None, None, 0.0
+        for b in a.get("buildings") or []:
+            if b.get("building_type") in ("farm", "bodega", "housing"):
+                continue
+            for good, qty in (b.get("production_this_turn") or {}).items():
+                t = _FIRE_GOODS.get(good)
+                if not t:
+                    continue
+                v = float(qty or 0) * float(cerebro._price_of(market, good) or cerebro._BASE.get(good) or 1.0)
+                if v > value:
+                    best, tone, value = good, t, v
+        if best and value > 0:
+            out.append({"name": a.get("name"), "good": best, "tone": tone,
+                        "n": round(max(0.15, min(1.0, math.log10(1.0 + value) / 3.0)), 2)})
+    return out
+
+
 def _build_state(tl: dict, since: int) -> dict:
     agents = tl.get("agents") or []
     _assign_homes(agents)
@@ -355,6 +389,7 @@ def _build_state(tl: dict, since: int) -> dict:
                    "docked": sum(1 for f in fleets if f.get("state") != "sailing"),
                    "attacked": sum(1 for f in fleets if f.get("attack_log"))},
         "palace": list(city_map.PALACE_COORD),
+        "smoke": _smoke(agents, market),
         **_ashes_state(),
         "thoughts": brain().thoughts_since(since),
         "brain": brain().status(),

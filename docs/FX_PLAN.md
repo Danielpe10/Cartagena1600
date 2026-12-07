@@ -67,8 +67,17 @@ on the last view. The palm's foot stays fixed. The music rested after one pass (
 rest. **Not checked:** how it sounds (nobody has listened yet), the standard map by eye, a run of several hours.
 
 ### Stage 2: life tied to the simulation
+*Smoke built on branch `fx-2` (2026-12-07), not yet shown to Daniel; the rest of the stage not started.*
 - **Smoke** from chimneys of buildings that produced something this turn (workshop, bakery oven, lime kiln, tile
   kiln); smouldering blocks after the 1586 fire (`ART_ACT1_ASHES.md`). Drifts with the wind.
+  *Built:* the server lists, each turn, the houses whose mill or workshop made a good over a fire
+  (`spectate.py` `_FIRE_GOODS`: sugar, rum, quina and cacao boilings and bread give pale smoke; forges, kilns,
+  smokehouses and the mint dark), with a strength from the value made. The page puts each plume on the roof nearest
+  the house's home, preferring the building of its trade (bakery, sugar mill, still, foundry, smokehouse) whose
+  fire is placed from its picture (`CHIMNEY`). Scorched and ruined blocks smoulder for the first 4 turns, fading.
+  Seed 1700 on the 1586 map: 2-3 plumes at turn 2, about 10 by turn 10, as the town comes back. A house with no
+  building near its home (the brick and tile kilns out in the fields) makes no smoke until there is a kiln sprite
+  (stage 5). `fx=0` turns it off with the rest.
 - **Work at building sites** (`obras`): dust, a hammer's spark, a pile that grows. Hammering is heard only when
   the camera is near.
 - **Crowds follow the city**: the market is full when trade is high and the streets empty when contentment is low;
