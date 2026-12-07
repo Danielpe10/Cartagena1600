@@ -1,8 +1,8 @@
 # Workstream A — Game mechanics, economy and full code review
 
-**Status:** open · **Created:** 2026-12-01 · **Branch:** `economy-review` · **Runs in parallel with:** [Workstream B — Art](WORKSTREAM_ART.md)
+**Status:** historical record since 2026-12-07 · **Created:** 2026-12-01 · **Log ends:** session 22, 2026-12-02 · **Today's state:** [WORKSTREAMS.md](WORKSTREAMS.md) §2.3
 
-This is a self-contained brief. A fresh session should be able to start from this file and `CLAUDE.md` alone.
+This was the brief the economy work started from. It is kept because the findings file, the decisions register and code comments cite its sections. Do not start from it: §2 describes the code before the fixes (no tests, money draining), the branch `economy-review` was never created (work reaches `main` by pull request from a branch), the three documents §6 asks for (`CODE_REVIEW.md`, `econ_baseline_2026-12.md`, `econ_after.md`) were never written, and of the §5 targets employment was dropped by ruling E10. What became of each target and of the "noticed in passing" list is in `WORKSTREAMS.md` §2.3.
 
 ---
 

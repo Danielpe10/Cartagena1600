@@ -1,6 +1,7 @@
 # Act I, "Ashes": the city after Drake, in the spectator view
 
 **Status:** proposal and a code prototype, 2026-12-03; decisions of 2026-12-04 in §8 (the history overturned two points: see there); the 1586 map layer is built as data (`MAP_1586.md` §10); nothing in the view yet · **Owner:** Daniel · **Branch:** `art-ashes`
+**State on 2026-12-07** (`WORKSTREAMS.md`): the 1586 layer is in the live view on `main` (pull request 23), with ruin, scorched and works art published (31) and the plaza enlarged (36). The branch `art-ashes` is closed; its work reached `main` with 23. Still open from §7: step 4 (haze, title card, top bar) and step 5 (a soak of the rebuilding city).
 **Reads with:** `GAME_CONCEPT.md` §2 and §4 (the 1586 start, Act I), `WORKSTREAM_ART.md`, `studio/README.md` (the rules), `studio/maps/cartagena_real.json` → `period_note`.
 
 ## 1. What changes

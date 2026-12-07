@@ -2,6 +2,8 @@
 
 **Written for:** the next session, on Daniel's own laptop. Read this first, then `studio/README.md` (last entries) and the three design documents below.
 
+**Superseded 2026-12-05.** Every branch listed below has landed on `main` (pull requests 11, 22, 23, 31); `ruinas-4` was approved on 2026-12-06. Kept as the record of that day. Today's state: `WORKSTREAMS.md` §2.4 and §2.6.
+
 ## Branches (all pushed to GitHub; none merged into `main`)
 
 | Branch | Based on | What | State |

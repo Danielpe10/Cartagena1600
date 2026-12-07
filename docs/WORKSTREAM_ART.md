@@ -1,8 +1,8 @@
 # Workstream B — Art and the watchable city
 
-**Status:** open · **Created:** 2026-12-01 · **Branch:** `art-pipeline` · **Runs in parallel with:** [Workstream A — Economy review](WORKSTREAM_ECONOMY_REVIEW.md)
+**Status:** historical record since 2026-12-07 · **Created:** 2026-12-01 · **Log ends:** 2026-12-01 · **Today's state:** [WORKSTREAMS.md](WORKSTREAMS.md) §2.6; the rules for visual work are in `studio/README.md`
 
-This is a self-contained brief. A fresh session should be able to start from this file and `CLAUDE.md` alone.
+This was the brief the art work started from. It is kept because the decisions register cites its sections (O22, O23). Do not start from it: §2 describes the 16 px placeholder view, §4 and §5 were written for a top-down view before the isometric one was chosen, the branch `art-pipeline` was never created, characters are no longer drawn in code, and `docs/STREAMING.md` (§8) was never written. Of §5, items 1-3 and 7 are done, 4 mostly, 6 is open, 5 and 8 no longer apply. Of §8, sound is done; the title card, the portrait box and the OBS notes are open.
 
 ---
 

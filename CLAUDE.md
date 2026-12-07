@@ -5,19 +5,19 @@ Pixel-art colonial economy sim set in Cartagena de Indias, c. 1600. Turn-based, 
 
 **Direction (since April 2026):** no longer a top-down Governor game. The player is a *hacendado-comerciante* running a trading house (`PlayerCasa`), the Governor is an NPC, and the long-term target is a multiplayer world populated by LLM-driven houses. **New features target the entrepreneur player and the agents, not the Governor.**
 
-**Current focus (Dec 2026):** agents that play and can be watched — a stream-ready spectator view plus an LLM "brain" that gives each house a plan and a voice.
+**Current focus (Dec 2026):** the MVP, due 2027-01-01: a private, stream-ready demo in which one command runs 100 turns of 1586 Cartagena with two model-run houses, the Governor and the Cabildo on the isometric map, at a cost Daniel caps. Its nine boxes, the state of each line of work and what is open are in `docs/WORKSTREAMS.md`. Work that moves no box waits until after the MVP.
 
 ## Studio (art, map picture, spectator view)
 **Read `studio/README.md` first for any visual work.** It is the source of truth: the parts, the hard rules, the gates `tools/art/art.py` enforces, how to see the game, and what the image model is known to do. The city's look is data in `studio/world.json`; the art's look is data in `tools/art/style.json`.
 
 ## Active workstreams (Dec 2026)
+**Where each line of work stands:** `docs/WORKSTREAMS.md` (agents; the human seat and player gates; the economy; construction and rebuilding; politics, society and people; art, map and stream; foundations), with the open pull requests and what waits for Daniel. Read the line you are working on before anything else.
+
 **Document map:** `docs/README.md` lists every document, its status and what to read first.
 
 **Where a new file goes:** `docs/STRUCTURE.md`. The game is one package, `c1600/` (since 2026-12-05): `sim/` (engine, config, ledger, resources, worldstate), `systems/` (market, town, governor, guilds, Cabildo, intel, works ...), `houses/` (rule-driven houses, merchants, the player's), `buildings/`, `orders/` (every order passes here), `brain/`, `map/`, `server/`. Imports are absolute (`from c1600.sim import config`); the repository root must be on `sys.path`, as it is for `python play_server.py`, the tools and the tests. The root's `play_server.py` only starts `c1600/server/play_server.py`. The root is closed to new modules (a test checks it); each code folder has a `README.md` saying what it owns. A module imports its own layer or a lower one (`c1600.LAYERS`: foundations, world, orders, run, brain, view); the ontology check fails otherwise, and `studio/ontology.json` → `code_layout` maps every module to its layer. Older documents name files by their old place: `STRUCTURE.md` has the table.
 
-Two briefs, meant to be worked in parallel on separate branches. Read the one you are working on before anything else.
-- `docs/WORKSTREAM_ECONOMY_REVIEW.md` — mechanics, economy and full code review (branch `economy-review`; owns simulation modules)
-- `docs/WORKSTREAM_ART.md` — renderer, map and art pipeline (branch `art-pipeline`; owns `static/`, `c1600/server/spectate.py`, `c1600/map/city_map.py`, asset builders)
+The two briefs of 2026-12-01, `docs/WORKSTREAM_ECONOMY_REVIEW.md` and `docs/WORKSTREAM_ART.md`, are historical records: the branches they name (`economy-review`, `art-pipeline`) were never created. One rule of theirs still holds: a simulation session does not edit `static/`, `c1600/server/spectate.py` or `c1600/map/`, and an art session does not edit simulation modules; each writes what it needs from the other in its pull request.
 
 ## Tech Stack
 - **Simulation:** pure Python, discrete turns — `c1600/sim/engine.py` orchestrates
@@ -26,8 +26,8 @@ Two briefs, meant to be worked in parallel on separate branches. Read the one yo
 - **Agent brain:** `c1600/brain/cerebro_cartagena.py` — stdlib only, provider-agnostic
 - **State:** in memory; JSON/TXT/HTML logs in `logs/` (git-ignored)
 - **Version control:** git; trunk is `main`. Since 2026-12-03 work reaches `main` by pull request from a branch. `logs/`, `__pycache__/`, `.env` are ignored. The repository is public: no home path, Windows user name, e-mail address or key in anything committed.
-- **The crew:** seven on-call review agents in `.claude/agents/` (QA, versions, bridge, tracer, librarian, definitions, security). They report and never fix; who to call for what is in `docs/CREW.md`; their shared rules are in `crew/GUIDE.md`. Daniel's rulings and open questions are indexed in `docs/DECISIONS.md`. Before opening a pull request for simulation or agent code, have `c16-qa` review the branch.
-- **Setup and gate:** `requirements.txt` (Python 3.12; the file says how to make a `.venv` in the project root, and none is checked in, so use the interpreter your machine allows). `.github/workflows/tests.yml` runs the ontology check and the tests on every pull request to `main`. The order of the groundwork is in `docs/FOUNDATION_PLAN.md`.
+- **The crew:** eight on-call agents in `.claude/agents/`: seven reviewers (QA, versions, bridge, tracer, librarian, definitions, security), who report and never fix, and the runner (`c16-runner`), who starts and stops servers and containers; who to call for what is in `docs/CREW.md`; their shared rules are in `crew/GUIDE.md`. Daniel's rulings and open questions are indexed in `docs/DECISIONS.md`. Before opening a pull request for simulation or agent code, have `c16-qa` review the branch.
+- **Setup and gate:** `requirements.txt` (Python 3.12; the file says how to make a `.venv` in the project root, and none is checked in, so use the interpreter your machine allows). `.github/workflows/tests.yml` installs the pinned versions and runs the lint (`ruff check .`), the ontology check and the tests on every pull request to `main`. The order of the groundwork is in `docs/FOUNDATION_PLAN.md`.
 
 ## Key Files
 | File | Role |
@@ -50,6 +50,9 @@ Two briefs, meant to be worked in parallel on separate branches. Read the one yo
 | `c1600/systems/petitions.py` | What houses ask of the Governor; scored against the order he gives (design doc §22) |
 | `c1600/systems/messages.py` | Letters between agents: offers (guild, sale, purchase), answers, words (architecture review §8) |
 | `tools/agent_eval.py` | Score sheet over several seeds against the rule-driven city → `scriptoutputs/latest_eval.md` |
+| `c1600/orders/player_gates.py` | The gates every player route passes (ruling A4, bounds only) |
+| `tools/seat_desk.py`, `tools/seat_play.py` | The human seat: play one house at a console desk or in the browser (`docs/GAME_CONCEPT.md`) |
+| `tools/live_run.ps1` | A live watched run from PowerShell in one line: provider, cast of eight, turns, spend ceiling (ruling A20) |
 | `c1600/systems/fleet.py` | Fleets on the Caribbean map, pirate risk |
 | `c1600/sim/ledger.py` | Named money flows: outside accounts `EXTERIOR` / `CORONA` / `CAMPO`, household pay; fills `turn_log["flows"]` |
 | `c1600/sim/worldstate.py` | Save and load a world: `sim.save(path)`, `SimEngine.load(path)`. State that lives in modules is listed in `_collect_module_state`; add any new one there |
@@ -83,12 +86,12 @@ Starting point was El Cid's `cerebro_cid.py` v7 (`Games/el-cid-source/cerebro/`)
 - Keys can live in a `.env` file in the project root (git-ignored).
 - One model call per turn covers `CEREBRO_SPEAKERS` houses (default 4); the Governor speaks every 4th turn.
 - Output per speaker: `PLAN / AVOID / ACTION / EXPECT / MOOD / VOICE` (`EXPECT` = cast houses' CUT/HOLD/RAISE forecast of their cheapest rival, scored after 3 turns).
-- `ACTION` is real: `c1600/orders/agent_actions.py` validates it (`HOLD | PRICE <good> ±N% | DUMP <good> | HIRE n | FIRE n | STOCK <input> <units to keep> [max <price>] | GREMIO <good> <floor> | JOIN <good> | LEAVE <good> | PETITION <order>`; the Governor, when in the cast: `TAX | TARIFF | SPEND | DENY`. These are examples: the full table has 40 verbs (2026-12-03), defined once in `agent_actions.VERBS` and listed in `studio/ontology.json` under `order_verbs`) and applies it through the player override hooks (`player_price_targets`, `player_worker_target`). Overrides lift after `config.AGENT_ACTION_TTL` turns. Player-owned buildings are never touched. `CEREBRO_ACTIONS=0` turns this off.
-- **Typed orders (Dec 2026):** a cast agent answers with one JSON object carrying up to 3 orders; `agent_actions.wire(brain, sim, GOOD_ES)` connects a brain to a sim (text orders, typed orders, preview, per-agent schema). See `docs/AGENT_ARCHITECTURE_REVIEW.md` for the architecture review and the order of work.
+- `ACTION` is real: `c1600/orders/agent_actions.py` validates it (`HOLD | PRICE <good> ±N% | DUMP <good> | HIRE n | FIRE n | STOCK <input> <units to keep> [max <price>] | GREMIO <good> <floor> | JOIN <good> | LEAVE <good> | PETITION <order>`; the Governor, when in the cast: `TAX | TARIFF | SPEND | DENY`. These are examples: the full table has 44 verbs (2026-12-07), defined once in `agent_actions.VERBS` and listed in `studio/ontology.json` under `order_verbs`) and applies it through the player override hooks (`player_price_targets`, `player_worker_target`). Overrides lift after `config.AGENT_ACTION_TTL` turns. Player-owned buildings are never touched. `CEREBRO_ACTIONS=0` turns this off.
+- **Typed orders (Dec 2026):** a cast agent answers with one JSON object carrying up to 3 orders; `agent_actions.wire(brain, sim, GOOD_ES)` connects a brain to a sim (text orders, typed orders, preview, per-agent schema). The trial and score-sheet tools use it; on `main` at 2026-12-07 the stream host (`c1600/server/spectate.py`) still sets only `on_action`, the text path, until pull request 38 lands. See `docs/AGENT_ARCHITECTURE_REVIEW.md` for the architecture review and the order of work.
 - Every prompt and raw answer is appended to `logs/cerebro_journal.txt`.
 - Live runs with xAI are recorded in `docs/AGENT_SYSTEM_DESIGN.md` (§14, §23, §25, §27-29). Which other providers have been run live is not recorded.
 
-**Next step:** follow `docs/AGENT_SYSTEM_DESIGN.md` (orders from the ontology, gates in code, per-house context, deals, memory). Read it before adding any verb.
+**Next step:** `docs/WORKSTREAMS.md` §2.1 (the measured 100-turn live run, then the spend ceiling). `docs/AGENT_SYSTEM_DESIGN.md` is the design record (orders from the ontology, gates in code, per-house context, deals, memory): read it before adding any verb, and read `docs/AGENTS_AND_WORLD.md` for what is built, since the design record's header predates the build.
 
 ## Art pipeline
 - `static/characters.json` describes the sprite sheet (frame size, frames, directions, kinds). The client reads it, so art at any frame size drops in: replace `characters.png`, edit the JSON.
@@ -130,7 +133,7 @@ Starting point was El Cid's `cerebro_cid.py` v7 (`Games/el-cid-source/cerebro/`)
   - The middle stratum (30% of people) earns ~45 PoE/turn — all wages go to "poor".
   - Money leaves the loop: firm purchases from `MERCADO` (~360/turn), governor spending (~290/turn, only 25% of guards/patrols returns), overheads, bodega expansion, household purchases from `IMPORT`/`ENDOWMENT`.
   - Tried in memory, not applied: raising the three savings caps (4000/2000/2500) lifts town spending ~30% and saves 3 houses by turn 100; adding a 35% wage share to the middle stratum on top changes little. Neither fixes the leak — the sinks have to pay someone.
-- **Housing capacity** is still a stub (timber/brick chains are the fix).
+- **Housing capacity** is still a stub by default (`c1600/systems/town.py`); the timber, stone, lime and tile chains and the Governor's housing from materials now exist (pull requests 11 and 22).
 - Agents in the game UI's own city canvas are still static dots; only `/spectate` animates them.
 
 ## Good practices
