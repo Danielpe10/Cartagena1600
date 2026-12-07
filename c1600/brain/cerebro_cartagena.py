@@ -1154,6 +1154,11 @@ def _orders_phrase() -> str:
     n = _max_orders()
     return "One order per answer" if n == 1 else "Up to {} orders per answer".format(n)
 MAX_MESSAGES_PER_DECISION = 2   # must equal agent_actions.MAX_MESSAGES
+# Room for one answer from the local model. A cast decision (plan, up to three orders, letters, a forecast, speech)
+# ran to 350-690 tokens in a probe of 2026-12-07 and 4 of 19 were cut at the old 700: a cut answer is not JSON,
+# so the house held that turn (about one decision in six over five evaluation runs). The server stops at the
+# end of the answer, so the room costs nothing when it is not used.
+LOCAL_MAX_TOKENS = 1400
 SHARED_TOKENS_PER_SPEAKER = 320 # room allowed for one speaker's entry in a shared answer (plan, avoid, one order, mood, say)
 # The schema of a shared answer, per speaker, in tokens (4 characters each; tests/test_shared_orders.py holds it to this
 # with every capped list full). It is larger than one cast decision's order item because each open verb is its own form
@@ -1565,7 +1570,7 @@ def call_local(prompt: str, model: str, schema: Optional[dict] = None) -> str:
     if os.environ.get("CEREBRO_LOCAL_KEY"):
         head["Authorization"] = "Bearer " + os.environ["CEREBRO_LOCAL_KEY"]
     # A shared answer (several speakers, one entry each) needs room for every entry: cut short it is not JSON at all.
-    room = max(int(os.environ.get("CEREBRO_LOCAL_MAX_TOKENS", "700")), SHARED_TOKENS_PER_SPEAKER * shared_speakers(schema))
+    room = max(int(os.environ.get("CEREBRO_LOCAL_MAX_TOKENS", str(LOCAL_MAX_TOKENS))), SHARED_TOKENS_PER_SPEAKER * shared_speakers(schema))
     body = {"model": model or "local", "messages": [{"role": "user", "content": prompt}], "max_tokens": room}
     if os.environ.get("CEREBRO_TEMPERATURE", "").strip():
         body["temperature"] = float(os.environ["CEREBRO_TEMPERATURE"])
@@ -1584,7 +1589,8 @@ def call_local(prompt: str, model: str, schema: Optional[dict] = None) -> str:
     LAST_USAGE.clear()
     LAST_USAGE.update({"in": int(u.get("prompt_tokens", 0) or 0), "out": int(u.get("completion_tokens", 0) or 0),
                        "reasoning": 0, "model": d.get("model") or model or "local",
-                       "cached": int(((u.get("prompt_tokens_details") or {}).get("cached_tokens", 0)) or 0)})
+                       "cached": int(((u.get("prompt_tokens_details") or {}).get("cached_tokens", 0)) or 0),
+                       "cut": d["choices"][0].get("finish_reason") == "length"})
     return (d["choices"][0]["message"].get("content") or "").strip()
 
 
@@ -2289,6 +2295,8 @@ class Cerebro:
         before = self.stats["cost_usd"]
         self.stats["tokens_in"]  += t_in
         self.stats["tokens_out"] += t_out
+        if LAST_USAGE.get("cut"):                            # the answer ran out of room: say so, it is not a model fault
+            self.stats["answers_cut_short"] = self.stats.get("answers_cut_short", 0) + 1
         self.stats["tokens_reasoning"] = self.stats.get("tokens_reasoning", 0) + int(LAST_USAGE.get("reasoning", 0) or 0)
         self.stats["tokens_cached"] = self.stats.get("tokens_cached", 0) + min(t_in, int(LAST_USAGE.get("cached", 0) or 0))
         fresh = self.stats["tokens_in"] - self.stats["tokens_cached"]

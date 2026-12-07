@@ -48,7 +48,7 @@ def test_local_provider_sends_the_schema_and_reads_the_answer_and_the_usage(monk
         assert path == "/v1/chat/completions" and auth is None
         assert body["response_format"]["json_schema"]["schema"] == schema and body["temperature"] == 0.3
         assert body["messages"] == [{"role": "user", "content": "decide"}] and body["max_tokens"] > 0
-        assert c.LAST_USAGE == {"in": 11, "out": 7, "reasoning": 0, "model": "stand-in", "cached": 5}
+        assert c.LAST_USAGE == {"in": 11, "out": 7, "reasoning": 0, "model": "stand-in", "cached": 5, "cut": False}
         assert "response_format" not in (c.call_local("decide", ""), seen[-1][1])[1], "no schema asked, none sent"
     finally:
         srv.shutdown()

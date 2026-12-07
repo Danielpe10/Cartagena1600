@@ -1354,3 +1354,26 @@ def test_each_list_in_a_briefing_shows_its_cap_and_counts_the_rest():
     cab = {"candidates": ["Casa {}".format(i) for i in range(30)], "motions": [], "tasas": {}}
     line = cabildo.lines_for(cab, "Casa Aguirre", 10)[1]
     assert line.count("Casa ") == config.BRIEFING_MAX_NAMES and "and {} more".format(30 - config.BRIEFING_MAX_NAMES) in line
+
+
+def test_the_books_say_when_the_price_has_moved_the_same_way_again_and_again():
+    """Evaluations of 2026-12-07 (local model): a house cut, or raised, its price 6 to 9 decisions running.
+    The briefing states the run and what it has brought; one change the other way ends it."""
+    c = _brain()
+    m = c.HouseMemory("X")
+    for t in range(1, 3):
+        m.observe(t, "clothing", 30.0, 10, 10, 300.0, 5, 1000, 1500, 4, 20.0)
+    assert not any("price changes were all" in f for f in m.findings())
+    for t in range(3, 7):                                   # four cuts, a held turn between two of them
+        m.observe(t, "clothing", 30.0 - 2 * (t - 2), 10, 10, 300.0 - 20 * (t - 2), 5, 1000, 1500 - 50 * (t - 2), 4, 20.0)
+    m.observe(7, "clothing", 22.0, 10, 10, 220.0, 5, 1000, 1300, 4, 20.0)
+    line = next(f for f in m.findings() if "price changes were all" in f)
+    assert line.startswith("Your last 4 price changes were all cuts: 30.0 on turn 2 to 22.0 now.") and "1,500 to 1,300" in line
+    assert m.findings()[0] == line, "first, so the cap on findings never drops it"
+    os.environ["CEREBRO_STREAK"] = "0"
+    try:
+        assert not any("price changes were all" in f for f in m.findings()), "0 hides it (to measure its effect)"
+    finally:
+        del os.environ["CEREBRO_STREAK"]
+    m.observe(8, "clothing", 25.0, 10, 10, 250.0, 5, 1000, 1320, 4, 20.0)
+    assert not any("price changes were all" in f for f in m.findings())

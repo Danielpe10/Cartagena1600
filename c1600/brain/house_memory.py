@@ -20,6 +20,7 @@ Stdlib only.  Nothing here assumes how long a turn is.
 """
 from __future__ import annotations
 
+import os
 import re
 from typing import Any, Dict, List, Optional
 
@@ -143,6 +144,7 @@ class HouseMemory:
 
     # ------------------------------------------------------- rivals (facts)
     MOVE = 0.05          # a price change smaller than this is "held"
+    STREAK_SHOWN = 3     # price changes running the same way before the briefing says so (findings); CEREBRO_STREAK overrides, 0 = never
     ANSWER_WITHIN = 2    # turns in which a rival's move counts as an answer to yours
     EXPECT_HORIZON = 3   # turns after which a forecast is scored
 
@@ -413,6 +415,22 @@ class HouseMemory:
             elif b["price"] > a["price"] * 1.015:
                 rises += 1
                 rise_up += c["takings"] >= b["takings"] * 0.97
+        # The same move again and again (evaluations of 2026-12-07: a house cut, or raised, its price 6 to 9
+        # decisions running and which way it went decided the run). Said as a fact, with what it has brought.
+        run, way, start = 0, 0, None
+        for i in range(len(r) - 1, 0, -1):
+            a, b = r[i - 1], r[i]
+            step = -1 if b["price"] < a["price"] * 0.985 else 1 if b["price"] > a["price"] * 1.015 else 0
+            if step == 0:
+                continue
+            if way and step != way:
+                break
+            way, run, start = step, run + 1, a
+        shown = int(os.environ.get("CEREBRO_STREAK", self.STREAK_SHOWN))     # 0 hides the line, to measure its effect
+        if shown > 0 and run >= shown and start is not None:
+            out.append("Your last {} price changes were all {}: {:.1f} on turn {} to {:.1f} now. Takings a turn went from {:.0f} to {:.0f}; "
+                       "your worth from {:,.0f} to {:,.0f}.".format(run, "cuts" if way < 0 else "rises", start["price"], start["turn"], r[-1]["price"],
+                                                                    start["takings"], r[-1]["takings"], start["worth"], r[-1]["worth"]))
         if cuts:
             out.append("Price cuts so far: {}. Takings rose after {} of them.".format(cuts, cut_up))
         if rises:

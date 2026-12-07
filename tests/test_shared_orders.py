@@ -478,7 +478,10 @@ def test_the_local_provider_leaves_room_for_every_speakers_entry(monkeypatch):
     c._schema_refused.pop("local", None)
     c.call_local("p", "", {"properties": {"say": {}}})
     c.call_local("p", "", {"properties": {n: {} for n in "ABCD"}})
-    assert seen[0]["max_tokens"] == 700 and seen[1]["max_tokens"] == 4 * c.SHARED_TOKENS_PER_SPEAKER > 700
+    assert seen[0]["max_tokens"] == c.LOCAL_MAX_TOKENS >= 1400, "a cast decision ran to 690 tokens and was cut at 700"
+    monkeypatch.setenv("CEREBRO_LOCAL_MAX_TOKENS", "700")
+    c.call_local("p", "", {"properties": {n: {} for n in "ABCD"}})
+    assert seen[2]["max_tokens"] == 4 * c.SHARED_TOKENS_PER_SPEAKER > 700, "a shared answer keeps room for every entry"
 
 
 # ---------------------------------------------------------------------------------------------- examples are not answers
