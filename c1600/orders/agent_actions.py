@@ -710,9 +710,21 @@ def _execute(sim: Any, agent: Any, name: str, act: dict, turn: int,
     if act.get("where"):
         if act["where"] not in _OUTPUT_ATTR:
             return False, "{} no contrata brazos por orden".format(act["where"])
-        buildings = [x for x in buildings if str(getattr(x, "building_type", "")) == act["where"]]
-        if not buildings:
-            return False, "la casa no tiene {}".format(act["where"])
+        own = [x for x in buildings if str(getattr(x, "building_type", "")) in _OUTPUT_ATTR]
+        named = [x for x in own if str(getattr(x, "building_type", "")) == act["where"]]
+        kinds = sorted({str(getattr(x, "building_type", "")) for x in own})
+        if not named and len(kinds) == 1:
+            named = own               # one kind of works only: the order can mean no other (a cotton mill told
+                                      # "HIRE 2 workshop" was refused 15 turns running, live run 2026-12-07)
+        if not named:
+            return False, "la casa no tiene {}; tiene {}".format(act["where"], ", ".join(kinds) or "ninguna obra que tome brazos")
+        buildings = named
+    if act["verb"] == "HIRE":
+        standing = [x for x in buildings if str(getattr(x, "condition", "sound") or "sound") != "razed"]
+        if not standing:              # hands in a ruin make nothing: the order passed and nobody came (same run)
+            return False, "{} en ruinas: nadie puede trabajar ahí hasta levantarlo (REBUILD)".format(
+                str(getattr(buildings[0], "building_type", "taller")))
+        buildings = standing
     if act["verb"] == "HIRE":
         b = max(buildings, key=lambda x: cap(x) - int(x.workers))
         target = min(cap(b), int(b.workers) + n)

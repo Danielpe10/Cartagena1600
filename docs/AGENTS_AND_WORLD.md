@@ -386,3 +386,21 @@ All live sheets: seeds 1700 and 7, two runs each, 30 turns, temperature 0.3, cas
 ### 2026-12-02 (night) — options table faster, wake gate first step (T2)
 
 - Options table: pickled snapshot, shared "change nothing" run, optional worker processes (`CEREBRO_OPTIONS_WORKERS`); same output, about half the time per house. Wake gate: check-in 8 turns, political events wake houses and the Governor. Stub-model run: 51 → 39 calls, 43 → 19 s. Tests in `tests/test_options_and_wake.py`; 133 pass. Details: `docs/TOKEN_ECONOMY.md` §7.
+
+### 2026-12-07 — first live run from the server with a cast of eight (xAI), and what it showed
+Run `logs/runs/20261207_133533_s1700_1586` (kept on Daniel's laptop, not in git): start 1586, seed 1700, 40 turns, seven
+houses and the Governor, `grok-4.20-0309-non-reasoning`. 142 calls, none failed; 0.59 USD; 80 orders applied, 38 refused.
+- **The server's brain had the text order only.** `spectate.brain()` set `on_action` and never called
+  `agent_actions.wire`, so the run used the old path: one order a turn, no options table, no "Buildings:" line, no
+  letters. Fixed: the server wires its brain as the tools do (`spectate._wire`). Checked offline on a server for 8
+  turns; **not yet run with a model from the server.**
+- **23 of the 38 refusals were one word.** Taller Moreau (a cotton mill) and Aserradero del Río (a sawmill) asked for
+  hands in a "workshop" and were told "la casa no tiene workshop", 15 and 8 times; the sawmill's FIRE was refused the
+  same way while 419 boards lay unsold and its cash fell 1,103 -> 79. Fixed: where a house has one kind of works, the
+  order goes to it; otherwise the refusal names the kinds it has. The prompt's rule no longer says "one workshop".
+- **A ruin took orders.** Obraje de Getsemaní's only workshop was razed. It ordered HIRE 6 eight times, was told
+  "0 -> 6" each time and never had a hand; it was never told the building was a ruin. Fixed: HIRE into a ruin is
+  refused and names REBUILD.
+- Open, not changed: Compañía de Algodón set its cloth ceiling under the market 12 times and got none; Taller Moreau's
+  hands went 3 -> 21 by the house rule while each cloth lost 2 pesos and every HIRE of its own was refused; the
+  Governor's first garrison order (800) was cut to the run's top (750); English words in the voice ("timber_log").
