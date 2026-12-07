@@ -1,0 +1,193 @@
+/* Cartagena 1600 — the sound of the town between the songs: the wind, the sea, and now and then the town itself.
+
+   One thing at a time, so nothing is cluttered (Daniel 2026-12-07: "don't clutter ... use wind and wave sounds to
+   separate tracks").  While a song plays (static/music.js) the wind and the sea fall almost silent and nothing else
+   sounds.  Between songs the wind (louder with the same wind that bends the trees) and the waves breaking on the
+   wall's foot carry the gap, and now and then ONE short sound from static/sfx/: a gull, a street cry, a rooster at
+   dawn, a donkey; never two at once.  Sources and licences: static/sfx/SOURCES.md.
+   Sparse by rule (docs/FX_PLAN.md).  Every sound is scheduled on the audio clock a few seconds ahead; a timer
+   only looks whether one is due (studio log, 2026-12-02).
+
+   The page calls:
+     Ambience.start(vol)                 begin (browsers allow sound only after a click or key; OBS needs none)
+     Ambience.toggle()                   mute / unmute
+     Ambience.setMood({wind, night, dawn, music})   wind 0..1; night/dawn: true/false; music: a song is playing
+     Ambience.state()                    'off' | 'waiting' | 'on' | 'muted'
+*/
+(function () {
+  'use strict';
+  let ctx = null, master = null, seaGain = null, waveBus = null, fxBus = null, windGain = null, windBand = null, bed = null, lastWind = -1, timer = null, muted = false, volume = 0.6;
+  const mood = { night: false, dawn: false, music: false };
+
+  // One-shot sounds: files, how often (seconds between, a range), how loud, how long a piece of the file to play
+  // (null: the whole file), and when they may sound.
+  const KINDS = {
+    gull:    { files: ['gulls_laughing_1', 'gulls_laughing_2', 'gull_1', 'gull_2', 'gull_herring'], every: [20, 50], gain: 0.32, piece: [3, 7], when: m => !m.night },
+    cry:     { files: ['cry_1', 'cry_2', 'cry_3', 'cry_4', 'cry_5'], every: [40, 110], gain: 0.42, piece: null, when: m => !m.night },
+    rooster: { files: ['rooster_1', 'rooster_2'], every: [20, 50], gain: 0.22, piece: null, when: m => m.dawn },
+    donkey:  { files: ['donkey'], every: [150, 400], gain: 0.16, piece: null, when: m => !m.night },
+  };
+  const bufs = {}, nextAt = {};
+  const GAP = 8;                                             // seconds of quiet kept round each short sound
+  let quietUntil = 0;
+  const rand = (a, b) => a + Math.random() * (b - a);
+
+  function noiseBuffer(seconds, brown) {                     // white noise, or brown (deep, like surf far off)
+    const n = Math.floor(ctx.sampleRate * seconds), b = ctx.createBuffer(1, n, ctx.sampleRate), d = b.getChannelData(0);
+    let last = 0;
+    for (let i = 0; i < n; i++) {
+      const w = Math.random() * 2 - 1;
+      if (brown) { last = (last + 0.02 * w) / 1.02; d[i] = last * 3.5; } else d[i] = w;
+    }
+    const x = Math.floor(ctx.sampleRate * 0.25);              // fold the tail into the head so the loop has no click
+    for (let i = 0; i < x; i++) { const k = i / x; d[i] = d[i] * k + d[n - x + i] * (1 - k); }
+    return b;
+  }
+  let white = null;
+  function lfo(hz, depth, into) {                            // a slow wave, played by the audio clock
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.frequency.value = hz; g.gain.value = depth; o.connect(g); g.connect(into); o.start();
+  }
+
+  function build() {
+    master = ctx.createGain(); master.gain.value = muted ? 0 : volume; master.connect(ctx.destination);
+    bed = ctx.createGain(); bed.gain.value = 1; bed.connect(master);   // wind, swell and waves: almost silent while a song plays
+    // the swell: brown noise, low, rising and falling (two slow waves, never in step)
+    const sea = ctx.createBufferSource(); sea.buffer = noiseBuffer(6, true); sea.loop = true; sea.start();
+    const seaLP = ctx.createBiquadFilter(); seaLP.type = 'lowpass'; seaLP.frequency.value = 480;
+    seaGain = ctx.createGain(); seaGain.gain.value = 0.18;
+    sea.connect(seaLP); seaLP.connect(seaGain); seaGain.connect(bed);
+    lfo(0.083, 0.06, seaGain.gain); lfo(0.031, 0.04, seaGain.gain);
+    white = noiseBuffer(4, false);
+    waveBus = ctx.createGain(); waveBus.gain.value = 1; waveBus.connect(bed);
+    // the wind: white noise through a band that opens with the wind
+    const air = ctx.createBufferSource(); air.buffer = noiseBuffer(5, false); air.loop = true; air.start();
+    windBand = ctx.createBiquadFilter(); windBand.type = 'bandpass'; windBand.frequency.value = 500; windBand.Q.value = 0.9;
+    windGain = ctx.createGain(); windGain.gain.value = 0;
+    air.connect(windBand); windBand.connect(windGain); windGain.connect(bed);
+    lfo(0.21, 120, windBand.frequency);                       // a whistle that wanders a little
+    fxBus = ctx.createGain(); fxBus.gain.value = 1; fxBus.connect(master);
+    for (const k in KINDS) nextAt[k] = ctx.currentTime + rand(4, KINDS[k].every[1] * 0.6);
+    for (const k in KINDS) for (const f of KINDS[k].files) load(f);
+  }
+  async function load(name) {
+    try {
+      const r = await fetch('/static/sfx/' + name + '.mp3');
+      if (r.ok) bufs[name] = await ctx.decodeAudioData(await r.arrayBuffer());
+    } catch (e) { /* a missing sound is left out */ }
+  }
+
+  // A wave breaking: a burst of noise whose band opens and closes, the rush up the stones and the hiss back.
+  let nextWave = 0;
+  function wave(at) {
+    const s = ctx.createBufferSource(); s.buffer = white;
+    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 0.7;
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2400;
+    const g = ctx.createGain(), pan = ctx.createStereoPanner();
+    const big = rand(0.6, 1), up = rand(0.9, 1.6), back = rand(2.5, 4.5);
+    bp.frequency.setValueAtTime(260, at); bp.frequency.linearRampToValueAtTime(900 + 500 * big, at + up); bp.frequency.exponentialRampToValueAtTime(320, at + up + back);
+    g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(0.11 * big, at + up); g.gain.exponentialRampToValueAtTime(0.0001, at + up + back);
+    pan.pan.value = rand(-0.6, 0.6);
+    s.connect(bp); bp.connect(lp); lp.connect(g); g.connect(pan); pan.connect(waveBus);
+    s.start(at, rand(0, 3)); s.stop(at + up + back + 0.1);
+  }
+
+  function pick(kind) {                                       // which file, and how long a piece of it
+    const K = KINDS[kind], have = K.files.filter(f => bufs[f]);
+    if (!have.length) return null;
+    const b = bufs[have[Math.floor(Math.random() * have.length)]];
+    let off = 0, len = b.duration;
+    if (K.piece) { len = Math.min(b.duration, rand(K.piece[0], K.piece[1])); off = rand(0, b.duration - len); }
+    return { b, off, len };
+  }
+  function shot(kind, at, p) {
+    const K = KINDS[kind], b = p.b, off = p.off, len = p.len;
+    const s = ctx.createBufferSource(); s.buffer = b;
+    const g = ctx.createGain(), pan = ctx.createStereoPanner(), far = ctx.createBiquadFilter();
+    const dist = rand(0, 1);                                  // near or across the square: quieter and duller far off
+    far.type = 'lowpass'; far.frequency.value = 9000 - 6000 * dist;
+    pan.pan.value = rand(-0.8, 0.8);
+    const lvl = K.gain * (1 - 0.55 * dist);
+    const f = Math.min(0.4, len / 4);
+    g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(lvl, at + f);
+    g.gain.setValueAtTime(lvl, at + len - f); g.gain.linearRampToValueAtTime(0, at + len);
+    s.connect(far); far.connect(g); g.connect(pan); pan.connect(fxBus);
+    s.start(at, off, len);
+    return len;
+  }
+
+  // The songs' times, on this clock, straight from static/music.js: the page's own word (setMood music) comes from its
+  // drawing loop, which stops while the tab is hidden.  The bed is ducked on the audio clock for each song as it is
+  // scheduled, so it falls and comes back on time even when the page is not drawing.
+  let songKey = null;
+  function songNow(now) {
+    const w = window.Music && Music.window ? Music.window() : null;
+    if (!w) return mood.music ? { start: now - 1, end: Infinity } : null;
+    return { start: now + w.start, end: now + w.end };
+  }
+  function duck(song, now) {
+    if (!song || !isFinite(song.end)) return;
+    const key = Math.round(song.start * 10);
+    if (key === songKey) return;
+    songKey = key;
+    bed.gain.cancelScheduledValues(now);
+    bed.gain.setTargetAtTime(0.15, Math.max(now, song.start - 0.5), 1.2);   // the song alone
+    bed.gain.setTargetAtTime(1, song.end - 1, 2.5);                         // then the wind and the sea come back
+  }
+
+  function pump() {
+    if (!ctx || ctx.state !== 'running') return;
+    // a hidden tab's timers may run only once a minute: then look a minute ahead (one-hour soak, 2026-12-07)
+    const now = ctx.currentTime, ahead = now + (document.hidden ? 65 : 2);
+    const song = songNow(now);
+    duck(song, now);
+    if (nextWave < now) nextWave = now + 0.5;                 // a tab whose timers were held back starts from now
+    while (nextWave < ahead) { wave(nextWave); nextWave += rand(5, 10); }
+    for (const k in KINDS) {
+      if (nextAt[k] > ahead) continue;
+      const at = Math.max(nextAt[k], now + 0.1, quietUntil);
+      if (at > ahead) continue;                                 // another sound still has the floor: wait for it
+      const p = KINDS[k].when(mood) ? pick(k) : null;
+      // a song plays alone: nothing that would still sound when it starts, or start before it ends
+      const clear = p && (!song || at + p.len + 1 < song.start || at > song.end + 1);
+      if (clear) { shot(k, at, p); quietUntil = at + p.len + GAP; }
+      nextAt[k] = at + rand(KINDS[k].every[0], KINDS[k].every[1]);
+    }
+  }
+
+  function begin() {
+    if (ctx) return;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    ctx = new AC();
+    build();
+    timer = setInterval(pump, 250);
+    const wake = () => { if (ctx.state !== 'running') ctx.resume(); };
+    window.addEventListener('pointerdown', wake); window.addEventListener('keydown', wake);
+  }
+
+  window.Ambience = {
+    start(vol) { if (typeof vol === 'number' && vol >= 0) volume = Math.min(1, vol); begin(); if (master) master.gain.value = muted ? 0 : volume; },
+    toggle() { begin(); muted = !muted; if (master) master.gain.setTargetAtTime(muted ? 0 : volume, ctx.currentTime, 0.05); return !muted; },
+    setMood(m) {
+      if (!ctx) return;
+      if ('wind' in m) {
+        const w = Math.max(0, Math.min(1, +m.wind || 0));
+        if (Math.abs(w - lastWind) > 0.02) {                  // the page calls every frame: move the sound only when the wind has
+          lastWind = w;
+          windGain.gain.setTargetAtTime(0.012 + 0.07 * w * w, ctx.currentTime, 0.6);
+          windBand.frequency.setTargetAtTime(380 + 700 * w, ctx.currentTime, 0.8);
+        }
+      }
+      if ('night' in m) mood.night = !!m.night;
+      if ('dawn' in m) mood.dawn = !!m.dawn;
+      if ('music' in m && !!m.music !== mood.music) {
+        mood.music = !!m.music;                                 // used only without static/music.js's song times
+        if (!(window.Music && Music.window && Music.window()))
+          bed.gain.setTargetAtTime(mood.music ? 0.15 : 1, ctx.currentTime, mood.music ? 1.2 : 2.5);
+      }
+    },
+    loaded() { return Object.keys(bufs).length; },
+    state() { return !ctx ? 'off' : muted ? 'muted' : ctx.state === 'running' ? 'on' : 'waiting'; },
+  };
+})();
