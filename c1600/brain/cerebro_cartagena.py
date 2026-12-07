@@ -2132,8 +2132,13 @@ class Cerebro:
             self.memory_refused = "not a memory file"
             return []
         if world is not None:
-            if turn != int(world.get("turn") or 0):
-                self.memory_refused = "it remembers up to turn {}, the world is at turn {}".format(turn, int(world.get("turn") or 0))
+            now = int(world.get("turn") or 0)
+            try:                       # the record says which world turn the memory was written beside: on the server the
+                beside = int(state["world_turn"])        # brain thinks on its own thread and may trail it (QA re-check, N1)
+            except Exception:
+                beside = turn
+            if beside != now or turn > now:
+                self.memory_refused = "it remembers up to turn {}, the world is at turn {}".format(max(turn, beside), now)
             for key in ("seed", "scenario"):
                 if state.get(key) is not None and world.get(key) is not None and str(state[key]) != str(world[key]):
                     self.memory_refused = "its {} is {}, the world's is {}".format(key, state[key], world[key])

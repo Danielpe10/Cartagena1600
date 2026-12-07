@@ -137,3 +137,16 @@ def test_the_record_writes_memory_at_a_save_turn_with_the_world_it_belongs_to(tm
     with open(path, encoding="utf-8") as f:
         d = json.load(f)
     assert (d["turn"], d["seed"], d["scenario"]) == (2, 1700, "cartagena_1600")
+
+
+def test_a_memory_that_trails_the_world_it_was_saved_beside_still_loads():
+    """QA re-check 2026-12-07 (PR #42, N1): the brain thinks on its own thread, so at a save turn its newest row can be
+    a turn or two behind the world; the record's world_turn says which world the file belongs to."""
+    brain, _ = _memory_after(12)
+    state = dict(brain.memory_state(), seed=1700, scenario="cartagena_1600", world_turn=14)
+    fresh = c.Cerebro(provider="script", background=False, cast=["Casa Aguirre"], governor_every=0)
+    assert fresh.load_memory_state(state, {"turn": 12, "seed": 1700}) == [] and "turn 14" in fresh.memory_refused
+    assert fresh.load_memory_state(state, {"turn": 14, "seed": 1700}) == ["Casa Aguirre"]
+    ahead = dict(state, world_turn=10)                              # a memory that knows more than its world: not that world's
+    assert c.Cerebro(provider="script", background=False, cast=["Casa Aguirre"], governor_every=0).load_memory_state(
+        ahead, {"turn": 10, "seed": 1700}) == []
