@@ -768,6 +768,57 @@ def relation_lines(tl: dict, name: str) -> List[str]:
         return []
 
 
+def politics_news(tl: dict, name: str) -> List[str]:
+    """What in this turn's debts, cases, gifts and Cabildo business should wake this agent (docs/TOKEN_ECONOMY.md, T2).
+    Each line is a reason to be asked now; nothing here means nothing political needs it."""
+    turn = int(tl.get("turn", 0))
+    pol, cab = tl.get("politics") or {}, tl.get("cabildo") or {}
+    out: List[str] = []
+    if name == GOVERNOR:
+        dock = (pol.get("docket") or [])[:int(pol.get("hear", 2))]
+        cases = [d for d in dock if d.get("kind") == "case"]
+        if cases:
+            out.append("{} case(s) are before you this turn".format(len(cases)))
+        if any(m.get("status") == "passed" for m in cab.get("motions") or []):
+            out.append("the Cabildo has carried a motion that awaits your veto or consent")
+        if any(e.get("kind") == "gift" and e.get("to") == GOVERNOR for e in pol.get("events") or []):
+            out.append("you have received a gift")
+        return out
+    for l in pol.get("loans") or []:
+        if l.get("borrower") == name and l.get("due") is not None and l["due"] in (turn, turn + 1):
+            out.append("your debt #{} to {} falls due".format(l["id"], l["lender"]))
+        if l.get("lender") == name and l.get("due") is not None and turn == l["due"] + 1:
+            out.append("{} has not repaid you (#{}): it is overdue".format(l["borrower"], l["id"]))
+    for d in (pol.get("docket") or [])[:int(pol.get("hear", 2))]:
+        if d.get("kind") == "case" and name in (d.get("house"), d.get("against")):
+            out.append("a case you are party to is before the Governor this turn")
+    for e in pol.get("events") or []:
+        k = e.get("kind")
+        if k == "gift" and e.get("to") == name:
+            out.append("{} sent you a gift of {:.0f}".format(e["frm"], e["amount"]))
+        elif k in ("fined", "written_off") and e.get("borrower") == name and e.get("lender") != name:
+            out.append("the Governor has fined you" if k == "fined" else "your debts were settled in bankruptcy")
+        elif k in ("seized", "convicted", "caught") and e.get("house") == name:
+            out.append("the Crown has taken goods from you")
+        elif k in ("granted", "revoked") and e.get("house") == name:
+            out.append("the Governor {} a licence of yours".format("granted" if k == "granted" else "revoked"))
+        elif k in ("demanded", "denounced") and e.get("against") == name:
+            out.append("{} has {} you before the Governor".format(e["by"], "sued" if k == "demanded" else "denounced"))
+    if cab.get("next_election") == turn + 1 and name not in (cab.get("ballots") or {}) and cab.get("candidates"):
+        out.append("the Cabildo election is next turn and you have not voted")
+    if name in (cab.get("seats") or {}):
+        if any(m.get("status") == "open" and name not in (m.get("votes") or {}) for m in cab.get("motions") or []):
+            out.append("a motion in the Cabildo awaits your vote")
+    for e in cab.get("events") or []:
+        if e.get("kind") == "unseated" and e.get("house") == name:
+            out.append("you have lost your seat in the Cabildo")
+    seen, uniq = set(), []
+    for x in out:
+        if x not in seen:
+            seen.add(x); uniq.append(x)
+    return uniq[:4]
+
+
 def politics_lines(tl: dict, name: str) -> List[str]:
     """This house's debts, its cases before the Governor, the gifts it gave and received (politics.py). Only its own."""
     try:
@@ -1388,11 +1439,31 @@ def _http_json(url: str, headers: dict, body: Optional[dict] = None) -> dict:
         raise RuntimeError("HTTP {} from {}: {}".format(e.code, url.split("?")[0], detail))
 
 
-def call_gemini(prompt: str, model: str) -> str:
+_schema_refused: Dict[str, str] = {}     # provider -> why it would not take a schema (then we stop sending one)
+
+
+def _with_schema(provider: str, url: str, head: dict, body: dict, schema: Optional[dict], add_schema) -> dict:
+    """POST body with the answer schema attached (add_schema(body, schema) -> new body). The provider
+    then holds the answer to the schema itself. If it refuses the schema (HTTP 400/422), remember why
+    in _schema_refused, stop sending one, and ask again with JSON requested in the prompt only."""
+    if schema is not None and provider not in _schema_refused:
+        try:
+            return _http_json(url, head, add_schema(body, schema))
+        except RuntimeError as e:
+            if "HTTP 400" not in str(e) and "HTTP 422" not in str(e):
+                raise
+            _schema_refused[provider] = str(e)[:300]
+    return _http_json(url, head, body)
+
+
+def call_gemini(prompt: str, model: str, schema: Optional[dict] = None) -> str:
     key = os.environ.get("GOOGLE_API_KEY", "")
     url = "https://generativelanguage.googleapis.com/v1beta/models/{}:generateContent".format(model)
-    d = _http_json(url, {"Content-Type": "application/json", "x-goog-api-key": key},
-                   {"contents": [{"parts": [{"text": prompt}]}]})
+    # Gemini: generationConfig.responseJsonSchema takes standard JSON Schema (nullable type arrays included)
+    d = _with_schema("gemini", url, {"Content-Type": "application/json", "x-goog-api-key": key},
+                     {"contents": [{"parts": [{"text": prompt}]}]}, schema,
+                     lambda b, s: dict(b, generationConfig={"responseMimeType": "application/json",
+                                                            "responseJsonSchema": s}))
     return "".join(p.get("text", "") for p in d["candidates"][0]["content"]["parts"]).strip()
 
 
@@ -1415,9 +1486,6 @@ def _xai_default_model(key: str) -> str:
     return pick
 
 
-_schema_refused: Dict[str, str] = {}     # provider -> why it would not take a schema (then we stop sending one)
-
-
 def call_xai(prompt: str, model: str, schema: Optional[dict] = None) -> str:
     key = os.environ.get("XAI_API_KEY", "")
     model = model or _xai_default_model(key)
@@ -1428,17 +1496,8 @@ def call_xai(prompt: str, model: str, schema: Optional[dict] = None) -> str:
     # Sticky routing: xAI caches prompt prefixes per server, and only this header keeps our calls on one server.
     # Without it 19% of input was cached across 6,344 calls (docs/TOKEN_ECONOMY.md, T1).
     head["x-grok-conv-id"] = os.environ.get("CEREBRO_CACHE_ID", "cartagena-1600")
-    d = None
-    if schema is not None and "xai" not in _schema_refused:
-        try:        # the provider itself holds the answer to the schema (xAI: response_format json_schema)
-            d = _http_json(url, head, dict(body, response_format={
-                "type": "json_schema", "json_schema": {"name": "decision", "strict": True, "schema": schema}}))
-        except RuntimeError as e:
-            if "HTTP 400" not in str(e) and "HTTP 422" not in str(e):
-                raise
-            _schema_refused["xai"] = str(e)[:300]      # fall back to JSON asked for in the prompt only
-    if d is None:
-        d = _http_json(url, head, body)
+    d = _with_schema("xai", url, head, body, schema, lambda b, s: dict(b, response_format={
+        "type": "json_schema", "json_schema": {"name": "decision", "strict": True, "schema": s}}))
     u = d.get("usage") or {}
     LAST_USAGE.clear()
     # Reasoning models bill their hidden reasoning as output; count it, or the budget is understated.
@@ -1450,14 +1509,14 @@ def call_xai(prompt: str, model: str, schema: Optional[dict] = None) -> str:
     return d["choices"][0]["message"]["content"].strip()
 
 
-def call_anthropic(prompt: str, model: str) -> str:
+def call_anthropic(prompt: str, model: str, schema: Optional[dict] = None) -> str:
     key = os.environ.get("ANTHROPIC_API_KEY", "")
-    d = _http_json("https://api.anthropic.com/v1/messages",
-                   {"Content-Type": "application/json", "x-api-key": key,
-                    "anthropic-version": "2023-06-01"},
-                   {"model": model, "max_tokens": 1200,
-                    "messages": [{"role": "user", "content": prompt}]})
-    return "".join(b.get("text", "") for b in d.get("content", [])).strip()
+    # Anthropic: output_config.format json_schema (structured outputs; needs additionalProperties: false on objects)
+    d = _with_schema("anthropic", "https://api.anthropic.com/v1/messages",
+                     {"Content-Type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01"},
+                     {"model": model, "max_tokens": 1200, "messages": [{"role": "user", "content": prompt}]}, schema,
+                     lambda b, s: dict(b, output_config={"format": {"type": "json_schema", "schema": s}}))
+    return "".join(b.get("text", "") for b in d.get("content", []) if b.get("type", "text") == "text").strip()
 
 
 def call_local(prompt: str, model: str, schema: Optional[dict] = None) -> str:
@@ -1538,16 +1597,18 @@ class Cerebro:
         # Cast houses: what they ordered, what came of it, their plan and standing.
         self.mem: Dict[str, HouseMemory] = {}
         self.reflect_every = int(os.environ.get("CEREBRO_REFLECT_EVERY", "10"))
-        # A cast house is asked at least every this many turns, and sooner when
-        # something changes (HouseMemory.wake_reasons). 1 = every turn.
-        self.decide_every = int(os.environ.get("CEREBRO_DECIDE_EVERY", "3"))
+        # A cast house is asked when something touches it (HouseMemory.wake_reasons, and the
+        # letters, debts, cases and Cabildo business in politics_news), and otherwise only
+        # at a check-in this many turns after its last order. 1 = every turn.
+        # (docs/TOKEN_ECONOMY.md, T2: about 94% of decisions on the old 3-turn cadence were HOLD.)
+        self.decide_every = int(os.environ.get("CEREBRO_DECIDE_EVERY", "8"))
         self.stats = {"calls": 0, "errors": 0, "last_error": "", "last_latency_s": 0.0,
                       "turns_seen": 0, "turns_skipped": 0,
                       "actions_applied": 0, "actions_rejected": 0,
                       "tokens_in": 0, "tokens_out": 0, "cost_usd": 0.0,
                       "budget_usd": self.budget_usd, "budget_stopped": False,
                       "reflections": 0, "plans_new": 0, "plans_kept": 0,
-                      "cast_turns_rested": 0, "cast_turns_missed": 0}
+                      "cast_turns_rested": 0, "cast_turns_missed": 0, "woken_by_event": 0, "woken_by_checkin": 0}
         # One row per model call, for the run report (run_report): who, why, how long, what it cost.
         self.call_log: deque = deque(maxlen=20000)
         # Per house, over the whole run: decisions the model answered, and how many of them were HOLD.
@@ -1678,6 +1739,8 @@ class Cerebro:
                 if why:
                     sp["_why"] = why
                     batches.append([sp])
+                    only_checkin = all(w.endswith("turns since your last order") for w in why)
+                    self.stats["woken_by_checkin" if only_checkin else "woken_by_event"] += 1
                 else:
                     self.stats["cast_turns_rested"] += 1
         else:
@@ -1725,7 +1788,7 @@ class Cerebro:
             try:
                 LAST_USAGE.clear()
                 fn = PROVIDER_CALLS[self.provider]
-                # A provider that takes no schema (gemini, anthropic) is called without one: asked once,
+                # A provider whose call takes no schema (a custom one) is called without one: asked once,
                 # so the ledger has one row per call that reached the provider.
                 if schema is not None and _takes_schema(fn):
                     raw = fn(prompt, self.model, schema)
@@ -2008,7 +2071,7 @@ class Cerebro:
                            + inbox_lines(tl, name) + relation_lines(tl, name) + household_lines(tl, name) + intel_lines(tl, name)
                            + politics_lines(tl, name))
             sp["_has_rival"] = bool(rivals)
-            sp["_gremio_news"] = gremio_news(tl, name, good) + petition_news(tl, name) + inbox_news(tl, name)
+            sp["_gremio_news"] = gremio_news(tl, name, good) + petition_news(tl, name) + inbox_news(tl, name) + politics_news(tl, name)
             self._succession(tl, name, sp, m)
 
     def _seen_before(self, name: str, rows: List[str]) -> List[str]:
@@ -2093,7 +2156,7 @@ class Cerebro:
             pass
         sp["_tabs"] = L + politics_lines(tl, GOVERNOR) + inbox_lines(tl, GOVERNOR) + relation_lines(tl, GOVERNOR)
         sp["_has_rival"] = False
-        sp["_gremio_news"] = inbox_news(tl, GOVERNOR)
+        sp["_gremio_news"] = inbox_news(tl, GOVERNOR) + politics_news(tl, GOVERNOR)
         g = res.get("governor") or {}
         if g:
             sp["persona"] = "{} You are {}: {}.".format(PERSONAS["Gobernador"], g.get("name", ""), g.get("temper", ""))

@@ -1694,10 +1694,14 @@
           "put_back_by": []
         },
         "PERSISTENT_HOUSES": {
-          "kind": "read from the environment when the module loads",
+          "kind": "rebound by a function (global)",
           "put_back_by": [
             "worldstate.py on load"
           ]
+        },
+        "STATE_VERSION": {
+          "kind": "rebound by a function (global)",
+          "put_back_by": []
         },
         "_DRY": {
           "kind": "rebound by a function (global)",
