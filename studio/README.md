@@ -863,3 +863,5 @@ sides still reading as a road, no visible quay edge, one prop five times.
   nothing else sounds. Short sounds in the gaps, one at a time: gulls, rooster, donkey from Wikimedia Commons
   (public domain / CC0), five street cries made with SJinn and checked by transcription (`static/sfx/SOURCES.md`).
   Not yet heard by anyone.
+- 2026-12-07, later: Daniel watched and listened to the preview (with the 1586 ruins art): "this looks and sounds
+  really good". FX stage 1 approved. Not yet run for hours; no QA review.

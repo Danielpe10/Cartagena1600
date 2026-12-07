@@ -1,6 +1,6 @@
 # FX plan: making the stream view come alive
 
-*Status: stage 1 built on branch `fx-1` (2026-12-07), awaits Daniel. Owner: art workstream (`static/`). Written 2026-12-07.*
+*Status: stage 1 built on branch `fx-1` and approved by Daniel after watching and listening (2026-12-07: "this looks and sounds really good"); not yet on `main`. Owner: art workstream (`static/`). Written 2026-12-07.*
 
 The stream view (`static/spectate.html`) looks good when you stop and look at it, but very little moves unless
 the simulation moves it. This plan adds the small, constant motion and sound that make a town feel lived in. Each
