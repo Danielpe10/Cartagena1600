@@ -48,4 +48,4 @@ Screenshots: `tools/qa/shots.py`; long runs: `tools/qa/soak.py`.
 
 ## Talking to Daniel
 English or Spanish, results first. A command for his laptop goes in one code block starting with
-`cd C:\Users\danie\Games\Cartagena_1600`, with what it should print.
+`cd` into the project folder on his laptop, with what it should print.

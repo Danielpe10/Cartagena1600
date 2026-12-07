@@ -1788,7 +1788,7 @@ class Cerebro:
             try:
                 LAST_USAGE.clear()
                 fn = PROVIDER_CALLS[self.provider]
-                # A provider that takes no schema (gemini, anthropic) is called without one: asked once,
+                # A provider whose call takes no schema (a custom one) is called without one: asked once,
                 # so the ledger has one row per call that reached the provider.
                 if schema is not None and _takes_schema(fn):
                     raw = fn(prompt, self.model, schema)
