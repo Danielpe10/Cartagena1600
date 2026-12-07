@@ -468,6 +468,13 @@ def rule_bids(sim: Any, turn: int) -> int:
         if cost * (1.0 + lo) > a["ceiling"]:
             continue
         price = round(min(a["ceiling"], cost * (1.0 + sim.rng.uniform(lo, hi))), 0)
+        # A bid the gates must refuse is not sent: no licence (the timber camp, the clay pit and the quarry hold
+        # "farm"), or less cash than Muralla.bid asks. On seed 1700 these were 137 refused bids in 178 turns and
+        # not one accepted. The margin is drawn first, as before, so the engine's generator runs as it did.
+        if config.MURALLA_BID_LICENCE not in (getattr(h, "licenses", None) or set()):
+            continue
+        if m.contract_of(h.name) is not None or float(h.gold) < max(float(config.MURALLA_BID_MIN_CASH), float(config.MURALLA_BID_CASH_SHARE) * price):
+            continue
         ok, _ = aa.apply(sim, h.name, "BID muralla {:.0f}".format(price), turn)
         n += int(bool(ok))
     return n
