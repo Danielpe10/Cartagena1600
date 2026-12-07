@@ -927,6 +927,10 @@ sides still reading as a road, no visible quay edge, one prop five times.
 - 2026-12-07, later (branch `ceiba-centre`): the ceiba stands on the square's exact centre (it was 1.5 tiles toward the
   cathedral). The square is 24 wide, so its ground is 4 wide and a new plaza-set option `scale` keeps the tree at 1.5;
   the middle row of stalls moved one tile east. Daniel: "centre the ceiba". Checked on a screenshot of the real view.
+- 2026-12-07, later still (branch `plaza-clear`): the three stalls between the cathedral, the palace and the ceiba are gone,
+  and the governor's palace and the cabildo moved four tiles east, so the pair is centred on the square's north side
+  (the palace stood two tiles past its west edge, part hidden by the cathedral). Daniel: "remove the stalls between
+  cathedral and ceiba ... move two big houses more centered on the plaza". Checked on a screenshot of the real view.
 
 ### 2026-12-07 — FX stage 1: wind, clouds, sea and town sounds; songs spaced out (branch `fx-1`; approved by Daniel)
 - Plan for the whole effort: `docs/FX_PLAN.md` (five stages, gates). Daniel, 2026-12-06: the city should feel
