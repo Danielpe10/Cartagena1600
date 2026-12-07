@@ -5,6 +5,7 @@ Never imported by the game. Each script says how to run it in its header; run th
 | Script | For |
 |---|---|
 | `golden.py` | The golden run: check, or `--update "why"` |
+| `live_run.ps1` | A live watched run from PowerShell: provider, cast (eight by default, ruling A20), turns and spend ceiling as parameters; reads the key from `.env` |
 | `agent_trial.py`, `agent_eval.py` | A cast trial (writes `scriptoutputs/run_report_*.md`) and the score sheet over seeds |
 | `econ_ledger.py`, `works_solvency.py`, `skill_effect.py`, `politics_count.py` | Measurements of the economy |
 | `finish_run.py` | Finish a run record whose ending was cut off |
