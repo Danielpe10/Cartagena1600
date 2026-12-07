@@ -232,8 +232,10 @@ class RunRecorder:
         sim = self.sim
         print("  Guardando la partida ... no cierres la ventana hasta 'Partida guardada'.")
         self.meta.update({"turns": len(getattr(sim, "log", None) or []), "last_turn": int(getattr(sim, "turn", 0) or 0)})
-        if final:
-            self.meta.update({"ended": datetime.datetime.now().isoformat(timespec="seconds"), "reason": reason})
+        self.meta.pop("files", None)      # back only when every file is written: an ending cut off after a "Guardar log"
+        if final:                         # checkpoint no longer looks finished (QA 2026-12-04, N2)
+            self.meta.setdefault("ended", datetime.datetime.now().isoformat(timespec="seconds"))  # finish_run keeps it
+            self.meta["reason"] = reason
         if self.brain_status:
             try:
                 self.meta["brain"] = self.brain_status()

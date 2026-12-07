@@ -11,6 +11,12 @@
      Music.state()                     'off' | 'waiting' | 'on' | 'muted'
      Music.source()                    'track' (static/music/town.mp3 is playing) | 'code' (the band below)
      Music.render(seconds)             offline render -> Float32Array pair, for checking the mix (QA)
+     Music.setRest(seconds)            about how long the sea plays alone between two songs (0: one song after another)
+     Music.resting()                   true while no song plays
+
+   Why it rests: the approved clips used to be woven into one loop of about 2.4 minutes that came round some
+   25 times an hour, and Daniel asked that the music he likes not be worn out (2026-12-06, 2026-12-07).
+   Now each song plays twice through on its own, then the sea for about restS seconds, then the next song.
 */
 (function () {
   'use strict';
@@ -155,31 +161,40 @@
   }
 
   let ctx = null, master = null, player = null, timer = null, muted = false, volume = 0.7;
-  // A recorded track, if there is one: put MP3s at static/music/town.mp3, town2.mp3 ... town6.mp3 and they play instead of the code band,
-  // looped with a crossfade.  The code band then only adds the drum fill for news.  Night closes a filter over it.
-  const TRACK_URLS = ['town', 'town2', 'town3', 'town4', 'town5', 'town6'].map(n => '/static/music/' + n + '.mp3'), XFADE = 2.0;
-  let track = null, trackLP = null, trackBus = null, trackCount = 0;
-
-  // Several clips become ONE long loop: each clip twice, cross-faded into the next, the last into the first.
-  // Built once, then played by a single looping source, so nothing depends on timers.
-  function weave(bufs) {
-    const sr = ctx.sampleRate, x = Math.floor(XFADE * sr), order = [];
-    for (const b of bufs) { order.push(b); if (bufs.length > 1) order.push(b); }
-    const total = order.reduce((n, b) => n + b.length - x, 0);
-    const out = ctx.createBuffer(2, total, sr);
+  // Recorded songs, if there are any: static/music/town.mp3, town2.mp3 ... town6.mp3, played instead of the code band.
+  // One song at a time, twice through, then only the sea (static/ambience.js) for a while, then the next song.
+  // Daniel, 2026-12-07: "use [the waves] to space out the different songs so we don't use so much".
+  // Every start is scheduled on the audio clock a few seconds ahead; a timer only looks to see if one is due.
+  // (A timer that started the music itself once stacked many copies after a tab sat in the background.)
+  const TRACK_URLS = ['town', 'town2', 'town3', 'town4', 'town5', 'town6'].map(n => '/static/music/' + n + '.mp3'), XFADE = 2.0, FADE = 2.5;
+  let songs = [], trackLP = null, trackBus = null, track = null;
+  let restS = 75, nextSongAt = 0, songStart = 0, songEnd = 0, songIdx = 0;
+  // How far ahead to schedule.  A hidden tab's timers may run only once a minute (Chrome's throttling), so then the
+  // next song is put on the audio clock a minute ahead; it starts on time either way (one-hour soak, 2026-12-07).
+  const ahead = () => (document.hidden ? 65 : 3);
+  function twice(b) {                                         // the song played twice through, the join cross-faded
+    const sr = ctx.sampleRate, x = Math.floor(XFADE * sr), n = b.length, out = ctx.createBuffer(2, 2 * n - x, sr);
     for (let ch = 0; ch < 2; ch++) {
-      const dst = out.getChannelData(ch);
-      let at = 0;
-      for (const b of order) {
-        const src = b.getChannelData(Math.min(ch, b.numberOfChannels - 1)), n = b.length;
-        for (let i = 0; i < n; i++) {
-          const k = i < x ? i / x : i >= n - x ? (n - i) / x : 1;      // fade in over the first x, out over the last x
-          dst[(at + i) % total] += src[i] * k;
-        }
-        at += n - x;
+      const src = b.getChannelData(Math.min(ch, b.numberOfChannels - 1)), dst = out.getChannelData(ch);
+      for (let i = 0; i < n; i++) {
+        dst[i] += src[i] * (i >= n - x ? (n - i) / x : 1);
+        dst[n - x + i] += src[i] * (i < x ? i / x : 1);
       }
     }
     return out;
+  }
+  function songPump() {
+    if (!songs.length) return;
+    const now = ctx.currentTime;
+    if (now + ahead() < nextSongAt) return;
+    const at = Math.max(nextSongAt, now + 0.1), buf = songs[songIdx++ % songs.length];
+    const src = ctx.createBufferSource(), env = ctx.createGain();
+    src.buffer = buf; src.connect(env); env.connect(trackLP);
+    env.gain.setValueAtTime(0, at); env.gain.linearRampToValueAtTime(1, at + FADE);
+    env.gain.setValueAtTime(1, at + buf.duration - FADE); env.gain.linearRampToValueAtTime(0, at + buf.duration);
+    src.start(at); src.stop(at + buf.duration + 0.05);
+    track = src; songStart = at; songEnd = at + buf.duration;
+    nextSongAt = songEnd + restS * (0.8 + Math.random() * 0.4);   // the sea's turn: never quite the same length
   }
   async function loadTrack() {
     try {
@@ -188,18 +203,14 @@
         const r = await fetch(url, { cache: 'no-store' });
         if (!r.ok) continue;
         const b = await ctx.decodeAudioData(await r.arrayBuffer());
-        if (b.duration >= XFADE * 3) bufs.push(b);
+        if (b.duration >= XFADE * 3) bufs.push(twice(b));
       }
       if (!bufs.length) return;
       trackLP = ctx.createBiquadFilter(); trackLP.type = 'lowpass'; trackLP.frequency.value = 18000;
       trackBus = ctx.createGain(); trackBus.gain.value = 0.9;
       trackLP.connect(trackBus); trackBus.connect(master);
-      // ONE looping source, timed by the audio clock itself.  (The first version started each pass from a
-      // timer; a browser tab left in the background has its timers held back, and on catching up it started
-      // many passes at once, on top of each other.)
-      track = ctx.createBufferSource(); track.buffer = weave(bufs); track.loop = true;
-      track.connect(trackLP); track.start();
-      trackCount = bufs.length;
+      songs = bufs; songIdx = Math.floor(Math.random() * bufs.length);
+      nextSongAt = ctx.currentTime + 4;                          // a few seconds of sea, then the first song
       player.mood.fillsOnly = true;
     } catch (e) { /* no track: the code band plays */ }
   }
@@ -211,7 +222,7 @@
     ctx = new AC();
     master = ctx.createGain(); master.gain.value = volume; master.connect(ctx.destination);
     player = Player(ctx, master);
-    timer = setInterval(() => { if (ctx.state === 'running') { player.pump(ctx.currentTime + 1.5); } }, 100);   // 1.5 s ahead: survives a tab whose timers are slowed
+    timer = setInterval(() => { if (ctx.state === 'running') { player.pump(ctx.currentTime + (document.hidden ? 65 : 1.5)); songPump(); } }, 100);   // 1.5 s ahead: survives a tab whose timers are slowed
     loadTrack();
     const wake = () => { if (ctx.state !== 'running') ctx.resume(); };
     window.addEventListener('pointerdown', wake); window.addEventListener('keydown', wake);
@@ -231,10 +242,20 @@
         }
       }
     },
-    source() { return track ? 'track' : 'code'; },
-    tracks() { return trackCount; },
-    fill() { if (player) player.fill(); },
-    debug() { return ctx ? { t: ctx.currentTime, state: ctx.state, source: track ? 'track' : 'code', rate: track ? track.playbackRate.value : null, loop: track ? track.loop : null } : null; },   // for tools/qa/soak.py
+    source() { return songs.length ? 'track' : 'code'; },
+    setRest(seconds) { restS = Math.max(0, +seconds || 0); },
+    resting() { return !!songs.length && !!ctx && (ctx.currentTime < songStart || ctx.currentTime >= songEnd); },
+    // the song now playing or next due, in seconds from now (start <= 0 < end: playing); null when none is known.
+    // static/ambience.js keeps its sounds out of it without the page having to tell it (the page stops drawing when hidden)
+    window() {
+      if (!ctx || !songs.length) return null;
+      const now = ctx.currentTime;
+      if (now < songEnd) return { start: songStart - now, end: songEnd - now };
+      return { start: nextSongAt - now, end: Infinity };       // the next song is not scheduled yet: its length is unknown
+    },
+    tracks() { return songs.length; },
+    fill() { if (player && !this.resting()) player.fill(); },      // no drum fill out of nowhere while only the sea plays
+    debug() { return ctx ? { t: ctx.currentTime, state: ctx.state, source: songs.length ? 'track' : 'code', song: songIdx, resting: this.resting(), next: +nextSongAt.toFixed(1) } : null; },   // for tools/qa/soak.py
     state() { return !ctx ? 'off' : muted ? 'muted' : ctx.state === 'running' ? 'on' : 'waiting'; },
     async render(seconds, night) {                                // the same band, rendered without speakers
       const off = new OfflineAudioContext(2, Math.ceil(seconds * 44100), 44100);

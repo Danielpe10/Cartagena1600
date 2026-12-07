@@ -907,3 +907,43 @@ sides still reading as a road, no visible quay edge, one prop five times.
 - `docs/LORE_1586.md` §12 records the cost and the quarrels of the great works; `ART_ACT1_ASHES.md` §2 and `MAP_1586.md` D15 corrected.
 - Later the same night Daniel approved `catedral-1` and `obras-3`; both published (176 → 184 sprites, none removed or changed). The cathedral's works stage is `catedral_reparo`. `catedral_en_obra` (obras-3) is published and unused, as `catedral_obra` is. Not yet used: `catedral_herida` (no stage for "just hit"), `catedral_sin_torre` and `catedral_torre` (the standing cathedral is still the older `catedral_mayor`, a different drawing).
 - Daniel: go ahead. The standing cathedral on the real map is now `catedral_sin_torre` (was `catedral_mayor`, a different drawing); in 1586 it shows `catedral_herida`, from 1587 `catedral_reparo`, from 1612 it stands whole. The sheet was drawn with its front on the left-front wall and the plaza needs it on the right-front, so the plaza set turns it (`"flip": true`, as it already does for the cabildo): its light comes from the wrong side. **Lesson for the next cathedral sheet: say "the long side runs up and to the left, the front faces right" in the view line.** Stage pictures from the same sheet stand on the same base line unscaled (`spectate.py`). Checked from the pictures the server serves, side by side; not seen in a browser (Playwright does not install on this laptop's Python 3.9).
+
+### 2026-12-07 — the Plaza Mayor made bigger; burnt and rebuilding mixed (branch `plaza-1586`; approved by Daniel)
+- Daniel, on the live view: make the square bigger over the houses south of it, keep the governor's palace and
+  the arcaded Cabildo, the wounded cathedral, more stalls; and mix the burnt and the works over the whole town.
+- The plan's Plaza Mayor is `[62, 214, 24, 19]` (was 16 x 14): the blocks south and east of it are gone. Three rows of
+  stalls with goods in the east half, lanes between; the west half open. The 1586 barricades moved to the new street
+  ends; the fountain's ground (no fountain in these years) is paved by a terrain patch of the 1586 layer.
+- The palace and the Cabildo stand as the plaza set draws them from 1586 (`MAP_1586.md` D16 changed: the sources'
+  two town houses are the history, the grand buildings the picture). The cathedral shows wounded until 1590.
+- A big ceiba (drawn 1.5x) in the middle of the square, on Daniel's word. No source puts a tree on the colonial
+  Plaza Mayor; it is a picture choice.
+- `ashes_view.house_stage`: a building's works go through its houses a few at a time (`config.ASHES_WORKS_AT_ONCE`,
+  0.35): done ones stand, the crew's are en obra, the rest keep their fire stage. Seed 1700 at turn 8: 113 en obra,
+  61 chamuscada, 50 en ruinas, 35 descuidada, 179 en pie (before: about 300 en obra and 5 burnt at turn 2).
+- Reviewer (`qc.md`): FIX FIRST on the first pass (an earth patch where the fountain's ground was kept, a barrel
+  barricade left inside the square); both fixed. Open: blocks whose buildings have no works yet stay all burnt.
+- Daniel: "approved ... very good work".
+- 2026-12-07, later (branch `ceiba-centre`): the ceiba stands on the square's exact centre (it was 1.5 tiles toward the
+  cathedral). The square is 24 wide, so its ground is 4 wide and a new plaza-set option `scale` keeps the tree at 1.5;
+  the middle row of stalls moved one tile east. Daniel: "centre the ceiba". Checked on a screenshot of the real view.
+
+### 2026-12-07 — FX stage 1: wind, clouds, sea and town sounds; songs spaced out (branch `fx-1`; approved by Daniel)
+- Plan for the whole effort: `docs/FX_PLAN.md` (five stages, gates). Daniel, 2026-12-06: the city should feel
+  alive; "don't abuse the ones we have I really like" (the music); common sounds are fine.
+- One wind for the town drives the trees' lean (`palma`, `arbusto`, `ceiba`), the ships' roll, the cloud shadows,
+  the wave glints and the wind's sound. `?fx=0` turns the motion off.
+- `static/ambience.js`: sea, wind and the cathedral bell, made in code. One stroke at each turn, three with news;
+  the Angelus at dusk when a turn lasts 45 s or more. `?amb=0` off, `?amb=0..1` level. `m` mutes everything.
+- The music trace: four approved files woven into a ~2.4-minute loop that ran wall to wall (~25 times an hour).
+  Now one full pass, then a rest (`?rest=180` default, `rest=0` never rests) on the audio clock.
+- Checked in headless Chrome on the real map: no page errors, 416 trees and 40 clouds at 82 fps, rest observed
+  (pass 139 s, back after the rest). **Nobody has listened to the bed or the bell yet; not run for hours; no QA
+  review yet.**
+- 2026-12-07, after Daniel watched the preview: clouds cut to a third and half as dark; trees swing more; the bell
+  dropped; songs now play one at a time, each twice through, with ~75 s of wind and sea between them; during a song
+  nothing else sounds. Short sounds in the gaps, one at a time: gulls, rooster, donkey from Wikimedia Commons
+  (public domain / CC0), five street cries made with SJinn and checked by transcription (`static/sfx/SOURCES.md`).
+  Not yet heard by anyone.
+- 2026-12-07, later: Daniel watched and listened to the preview (with the 1586 ruins art): "this looks and sounds
+  really good". FX stage 1 approved. Not yet run for hours; no QA review.

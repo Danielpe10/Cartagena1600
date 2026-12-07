@@ -1,0 +1,18 @@
+# Sounds in static/sfx/: where each one comes from
+
+All are free to use with no attribution required (public domain or CC0), or were made for this project.
+Each file was cut, made mono and levelled (ffmpeg loudnorm, -18 LUFS) on 2026-12-07; see `docs/FX_PLAN.md`.
+
+| File | Source | Licence | By |
+|---|---|---|---|
+| `gulls_laughing_1.mp3` | [Cape May Shorebirds closer.ogg](https://commons.wikimedia.org/wiki/File:Cape_May_Shorebirds_closer.ogg) (laughing gulls, the Caribbean's gull) | Public domain | U.S. Fish and Wildlife Service |
+| `gulls_laughing_2.mp3` | [Cape May Shorebirds (distant).ogg](https://commons.wikimedia.org/wiki/File:Cape_May_Shorebirds_(distant).ogg) | Public domain | U.S. Fish and Wildlife Service |
+| `gull_1.mp3` | [Gull 1.ogg](https://commons.wikimedia.org/wiki/File:Gull_1.ogg) | Public domain | avphillips |
+| `gull_2.mp3` | [Gull 2.ogg](https://commons.wikimedia.org/wiki/File:Gull_2.ogg) | Public domain | avphillips |
+| `gull_herring.mp3` | [XC707075 - European Herring Gull - Larus argentatus.mp3](https://commons.wikimedia.org/wiki/File:XC707075_-_European_Herring_Gull_-_Larus_argentatus.mp3) | CC0 | Sonothèque ADVL |
+| `rooster_1.mp3` | [Medium rooster crowing.ogg](https://commons.wikimedia.org/wiki/File:Medium_rooster_crowing.ogg) | Public domain | alys |
+| `rooster_2.mp3` | [Small rooster crowing.ogg](https://commons.wikimedia.org/wiki/File:Small_rooster_crowing.ogg) | Public domain | alys |
+| `donkey.mp3` | [157763 felix-blume a-donkey-is-braying-in-his-enclosure-in-south-of-france.wav](https://commons.wikimedia.org/wiki/File:157763_felix-blume_a-donkey-is-braying-in-his-enclosure-in-south-of-france.wav), first 13 s | CC0 | Felix Blume |
+| `cry_1.mp3` … `cry_5.mp3` | Street cries ("¡Agua fresca, agua!", "¡Pescado fresco!", "¡Casabe, casabe!", "¡Dulces de coco!", "¡Leña, leña!"), cut from one clip made with SJinn `seed-audio-1-0` (task 631677a6), words checked by transcription | Made for this project | SJinn |
+
+The sea (swell and breaking waves) is made in code in `static/ambience.js`; it has no file.
