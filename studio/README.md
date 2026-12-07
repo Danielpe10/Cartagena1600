@@ -931,6 +931,9 @@ sides still reading as a road, no visible quay edge, one prop five times.
   and the governor's palace and the cabildo moved four tiles east, so the pair is centred on the square's north side
   (the palace stood two tiles past its west edge, part hidden by the cathedral). Daniel: "remove the stalls between
   cathedral and ceiba ... move two big houses more centered on the plaza". Checked on a screenshot of the real view.
+- 2026-12-07, last (branch `plaza-stalls`): eight more stalls and two piles of goods in the square's south-west (rows at
+  r 228 and r 231), and the 1586 barricade at plan [69, 233] removed: its rubble lay inside the square beside the stalls.
+  Two barricades remain (33 field-work pieces become 32). Daniel: "missing some stalls also remove rubble there".
 
 ### 2026-12-07 — FX stage 1: wind, clouds, sea and town sounds; songs spaced out (branch `fx-1`; approved by Daniel)
 - Plan for the whole effort: `docs/FX_PLAN.md` (five stages, gates). Daniel, 2026-12-06: the city should feel
