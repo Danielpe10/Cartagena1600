@@ -853,3 +853,18 @@ sides still reading as a road, no visible quay edge, one prop five times.
   El Boquerón blown up, the burnt galley and the rubble; `ashes_view.STAND_IN` falls away for those with no code change.
 - `ruinas-4` (mule mill, trapiche, scaffolding, materials pile) is packed and still awaits Daniel: not published.
 - Not yet seen by the QA reviewer in the live view.
+
+### 2026-12-06 — the 1586 view was half drawn: works on the approved shells; `ruinas-4` approved; two sheets ordered
+- Daniel, on the live view: scorched houses with black blobs on the roofs, black spiky shells, "only half done".
+  Cause: only `en ruinas` used the approved ruins. `en obra` (about 300 houses at turn 1, most of the town) cut its
+  own shell in code, and `chamuscada` is the code stage that cannot find a roof.
+- `en obra` now stands on the approved shell of the house's family. `ruinas-4` approved by Daniel and published
+  (164 sprites): the scaffolding (`andamio`) and the materials pile stand at every house under works
+  (`ashes.works_on`), and `molino` and `trapiche` have their ruins.
+- Ordered, spend approved by Daniel ("approved get it done"): `chamuscadas-1` (a scorched house per family:
+  two-storey, one-storey, hut, arched warehouse; `ashes.SCORCHED_OF`) and `obras-1` (the cathedral under works and
+  damaged, a large well-head, the stake-and-brushwood bank, a cleared lot; `ashes.WORKS_OF`). The view takes each
+  the moment it is published; until then code, as before.
+- `tools/qa/census.py`: the map by lettered square from its data (stage, and whether each picture is drawn, code
+  or a stand-in; overlaps; unpublished sprites), worst squares first, with the tile to point the camera at.
+- **Rule learned:** when a sheet is published, check each stage that could use it, not only the one it was drawn for.

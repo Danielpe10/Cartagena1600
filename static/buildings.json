@@ -2080,6 +2080,58 @@
       ],
       "sheet": "ruinas-3",
       "kind": "buildings"
+    },
+    "ruina_tahona": {
+      "image": "buildings/ruina_tahona.png",
+      "w": 160,
+      "h": 128,
+      "scale": 2,
+      "anchor_x": 64,
+      "footprint": [
+        2,
+        3
+      ],
+      "sheet": "ruinas-4",
+      "kind": "objects"
+    },
+    "ruina_trapiche": {
+      "image": "buildings/ruina_trapiche.png",
+      "w": 160,
+      "h": 138,
+      "scale": 2,
+      "anchor_x": 96,
+      "footprint": [
+        3,
+        2
+      ],
+      "sheet": "ruinas-4",
+      "kind": "objects"
+    },
+    "andamio": {
+      "image": "buildings/andamio.png",
+      "w": 128,
+      "h": 158,
+      "scale": 2,
+      "anchor_x": 64,
+      "footprint": [
+        2,
+        2
+      ],
+      "sheet": "ruinas-4",
+      "kind": "objects"
+    },
+    "materiales_obra": {
+      "image": "buildings/materiales_obra.png",
+      "w": 96,
+      "h": 68,
+      "scale": 2,
+      "anchor_x": 32,
+      "footprint": [
+        1,
+        2
+      ],
+      "sheet": "ruinas-4",
+      "kind": "objects"
     }
   }
 }

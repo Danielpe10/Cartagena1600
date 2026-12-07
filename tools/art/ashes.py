@@ -225,14 +225,26 @@ def rebuilding(img, sid):
 
 
 def works_on(shell):
-    """A shell under works: the approved hoist (`cabria`) set at its foot. The shell is the approved ruin
-    where a copy has it (the live view), else the one cut in code (rebuilding)."""
-    hoist = Image.open(os.path.join(SPRITES, "cabria.png")).convert("RGBA")
-    s = shell.height * 0.55 / hoist.height
-    hoist = hoist.resize((int(hoist.width * s), int(hoist.height * s)), Image.LANCZOS)
+    """A shell under works. Where this copy has them (ruinas-4), the approved scaffolding (`andamio`) stands
+    against its right-front wall and the builders' materials (`materiales_obra`) lie at its left foot; else the
+    approved hoist (`cabria`). The shell is the approved ruin where a copy has it (the live view), else the
+    one cut in code (rebuilding)."""
+    def piece(name, share_h):
+        im = Image.open(os.path.join(SPRITES, name + ".png")).convert("RGBA")
+        s = shell.height * share_h / im.height
+        return im.resize((max(1, int(im.width * s)), max(1, int(im.height * s))), Image.LANCZOS)
     out = Image.new("RGBA", shell.size, (0, 0, 0, 0))
     out.alpha_composite(shell)
-    out.alpha_composite(hoist, (int(shell.width * 0.62), shell.height - hoist.height - 4))
+    if os.path.exists(os.path.join(SPRITES, "andamio.png")):
+        scaffold = piece("andamio", 0.78)
+        out.alpha_composite(scaffold, (max(0, min(shell.width - scaffold.width, int(shell.width * 0.56))),
+                                       shell.height - scaffold.height - 2))
+        if os.path.exists(os.path.join(SPRITES, "materiales_obra.png")):
+            pile = piece("materiales_obra", 0.26)
+            out.alpha_composite(pile, (max(0, int(shell.width * 0.04)), shell.height - pile.height - 1))
+    else:
+        hoist = piece("cabria", 0.55)
+        out.alpha_composite(hoist, (int(shell.width * 0.62), shell.height - hoist.height - 4))
     return out
 
 
@@ -308,6 +320,20 @@ if __name__ == "__main__":
         print(__doc__)
 
 
+# Which approved scorched house stands in for each standing sprite (chamuscadas-1, ordered 2026-12-06): the same
+# families as the shells of ruinas-1. Until a copy publishes them the scorched stage is made in code (scorched).
+SCORCHED_OF = {
+    "chamuscada_casa_alta": ["casa_alta", "casa_balcon", "casa_esquina", "casona", "casa_tienda", "meson", "posada",
+                             "escritorio", "botica", "hospital"],
+    "chamuscada_casa_baja": ["casa_baja", "taller", "panaderia", "sastreria", "confiteria", "destileria", "ahumadero",
+                             "matadero"],
+    "chamuscada_bohio": ["bohio", "bohio_largo", "choza", "choza_larga", "choza_monte", "rancho", "pesquera"],
+    "chamuscada_bodega": ["taberna", "bodega_grande", "aduana", "aduana_real", "mercado"],
+}
+
+# A building with its own drawn works stage (obras-1, ordered 2026-12-06): shown as it is, no scaffolding added.
+WORKS_OF = {"catedral_obra": ["catedral_mayor", "catedral"]}
+
 # Which approved ruin stands in for each standing sprite (ruinas-1, approved 2026-12-03).
 # A sprite missing here has no ruin yet: see docs/ART_ACT1_ASHES.md §3a.
 RUIN_OF = {
@@ -322,7 +348,7 @@ RUIN_OF = {
     "ruina_iglesia": ["iglesia_santo_domingo", "iglesia_san_francisco", "iglesia_trinidad", "convento",
                       "convento_huerta", "hospital_lazaro"],
     "ruina_portales": ["palacio_gobernador", "casa_gobierno", "cabildo", "cabildo_mayor", "portales_a", "portales_b"],
-    # ruinas-4 (ordered 2026-12-03; until approved these two have no ruin)
+    # ruinas-4 (approved 2026-12-06)
     "ruina_tahona": ["molino"],
     "ruina_trapiche": ["trapiche"],
 }

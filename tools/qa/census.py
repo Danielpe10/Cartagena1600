@@ -36,12 +36,14 @@ CODE_OK = ("descuidada", "cimientos", "a_medio_alzar", "empalizada")
 SOURCES = ("drawn", "code ok", "code bad", "stand-in")
 
 
-def ruin_families() -> dict:
-    """Standing sprite -> the approved ruin that stands for it (tools/art/ashes.RUIN_OF)."""
+def families() -> dict:
+    """Stage -> {standing sprite: the approved art that stands for it in that stage} (tools/art/ashes)."""
     try:
         import ashes
-        return {s: r for r, of in ashes.RUIN_OF.items() for s in of}
-    except Exception:                      # numpy or pillow missing: every ruin counts as code
+        flat = lambda d: {s: k for k, of in d.items() for s in of}
+        ruin = flat(ashes.RUIN_OF)
+        return {"en_ruinas": ruin, "chamuscada": flat(ashes.SCORCHED_OF), "en_obra": dict(ruin, **flat(ashes.WORKS_OF))}
+    except Exception:                      # numpy or pillow missing: every stage counts as code
         return {}
 
 
@@ -53,7 +55,7 @@ def source(p: dict, ruin_of: dict, published: dict) -> str:
         return "drawn"
     if stage in CODE_OK:
         return "code ok"
-    if stage in ("en_ruinas", "en_obra") and ruin_of.get(p["sprite"]) in published:
+    if ruin_of.get(stage, {}).get(p["sprite"]) in published:
         return "drawn"
     return "code bad"
 
@@ -73,7 +75,7 @@ def overlaps(items: list) -> list:
 
 
 def census(m: dict, cell: int, published: dict) -> dict:
-    ruin_of = ruin_families()
+    ruin_of = families()
     pl = m.get("placements", [])
     name = lambda c, r: "{}{}".format(chr(ord("A") + c // cell) if c // cell < 26 else "Z{}".format(c // cell), r // cell + 1)
     squares: dict = defaultdict(lambda: {"n": 0, "sources": Counter(), "stages": Counter(), "bad": Counter(),
