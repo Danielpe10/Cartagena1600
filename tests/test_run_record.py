@@ -267,16 +267,19 @@ def test_an_ending_cut_off_after_a_checkpoint_is_finished_not_refused(out, monke
     sys.path.insert(0, os.path.join(ROOT, "tools"))
     import finish_run
     sim = _sim()
+    # the report's map needs matplotlib, which the pull-request check does not install: the record is under test here,
+    # not the report, so a stand-in writes the file (for this sim and for the one finish_run loads)
+    monkeypatch.setattr(type(sim), "export_html", lambda self, p: open(p, "w", encoding="utf-8").write("<html></html>"))
     rec = run_record.RunRecorder(sim, {"start": "1586"}, thoughts=lambda: [{"id": 1}], root=out)
     rec.turn(sim.run_turn())
     rec.checkpoint("Guardar log")
     rec.turn(sim.run_turn())
     def killed(self, path):
         raise SystemExit("window closed")
-    monkeypatch.setattr(type(sim), "export_txt", killed)
-    with pytest.raises(SystemExit):
-        rec.finish("server stopped")
-    monkeypatch.undo()
+    with monkeypatch.context() as m:
+        m.setattr(type(sim), "export_txt", killed)
+        with pytest.raises(SystemExit):
+            rec.finish("server stopped")
     path = lambda n: os.path.join(rec.folder, n)
     meta = json.load(open(path("run.json"), encoding="utf-8"))
     assert "files" not in meta and meta["reason"] == "server stopped"      # not finished: the files come last
