@@ -924,3 +924,23 @@ sides still reading as a road, no visible quay edge, one prop five times.
 - Reviewer (`qc.md`): FIX FIRST on the first pass (an earth patch where the fountain's ground was kept, a barrel
   barricade left inside the square); both fixed. Open: blocks whose buildings have no works yet stay all burnt.
 - Daniel: "approved ... very good work".
+
+### 2026-12-07 — FX stage 1: wind, clouds, sea and town sounds; songs spaced out (branch `fx-1`; approved by Daniel)
+- Plan for the whole effort: `docs/FX_PLAN.md` (five stages, gates). Daniel, 2026-12-06: the city should feel
+  alive; "don't abuse the ones we have I really like" (the music); common sounds are fine.
+- One wind for the town drives the trees' lean (`palma`, `arbusto`, `ceiba`), the ships' roll, the cloud shadows,
+  the wave glints and the wind's sound. `?fx=0` turns the motion off.
+- `static/ambience.js`: sea, wind and the cathedral bell, made in code. One stroke at each turn, three with news;
+  the Angelus at dusk when a turn lasts 45 s or more. `?amb=0` off, `?amb=0..1` level. `m` mutes everything.
+- The music trace: four approved files woven into a ~2.4-minute loop that ran wall to wall (~25 times an hour).
+  Now one full pass, then a rest (`?rest=180` default, `rest=0` never rests) on the audio clock.
+- Checked in headless Chrome on the real map: no page errors, 416 trees and 40 clouds at 82 fps, rest observed
+  (pass 139 s, back after the rest). **Nobody has listened to the bed or the bell yet; not run for hours; no QA
+  review yet.**
+- 2026-12-07, after Daniel watched the preview: clouds cut to a third and half as dark; trees swing more; the bell
+  dropped; songs now play one at a time, each twice through, with ~75 s of wind and sea between them; during a song
+  nothing else sounds. Short sounds in the gaps, one at a time: gulls, rooster, donkey from Wikimedia Commons
+  (public domain / CC0), five street cries made with SJinn and checked by transcription (`static/sfx/SOURCES.md`).
+  Not yet heard by anyone.
+- 2026-12-07, later: Daniel watched and listened to the preview (with the 1586 ruins art): "this looks and sounds
+  really good". FX stage 1 approved. Not yet run for hours; no QA review.
