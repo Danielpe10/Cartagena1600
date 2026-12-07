@@ -11,6 +11,12 @@
      Music.state()                     'off' | 'waiting' | 'on' | 'muted'
      Music.source()                    'track' (static/music/town.mp3 is playing) | 'code' (the band below)
      Music.render(seconds)             offline render -> Float32Array pair, for checking the mix (QA)
+     Music.setRest(seconds)            the recorded music rests this long after each full pass (0: never rests)
+     Music.resting()                   true while it rests
+
+   Why it rests: the approved clips are woven into one loop of about 2.4 minutes (each clip twice). Played
+   without a break that loop came round some 25 times an hour, and Daniel asked that the music he likes not be
+   worn out (2026-12-06). So: one full pass, a rest with only the sea, the wind and the bells, then again.
 */
 (function () {
   'use strict';
@@ -159,6 +165,20 @@
   // looped with a crossfade.  The code band then only adds the drum fill for news.  Night closes a filter over it.
   const TRACK_URLS = ['town', 'town2', 'town3', 'town4', 'town5', 'town6'].map(n => '/static/music/' + n + '.mp3'), XFADE = 2.0;
   let track = null, trackLP = null, trackBus = null, trackCount = 0;
+  // the rest between passes: a gate after the track, opened and closed by the audio clock (scheduled 2 s ahead)
+  const GATE_FADE = 6;
+  let gate = null, restS = 180, gateOpen = true, gateNext = 0;
+  function gatePump() {
+    if (!gate || !restS) return;
+    const now = ctx.currentTime;
+    if (now + 2 < gateNext) return;
+    const at = Math.max(gateNext, now + 0.05);               // a tab whose timers were held back starts from now, never in the past
+    gate.gain.cancelScheduledValues(at);
+    gate.gain.setValueAtTime(gateOpen ? 1 : 0, at);
+    gate.gain.linearRampToValueAtTime(gateOpen ? 0 : 1, at + GATE_FADE);
+    gateOpen = !gateOpen;
+    gateNext = at + (gateOpen ? track.buffer.duration - GATE_FADE : restS);
+  }
 
   // Several clips become ONE long loop: each clip twice, cross-faded into the next, the last into the first.
   // Built once, then played by a single looping source, so nothing depends on timers.
@@ -193,12 +213,14 @@
       if (!bufs.length) return;
       trackLP = ctx.createBiquadFilter(); trackLP.type = 'lowpass'; trackLP.frequency.value = 18000;
       trackBus = ctx.createGain(); trackBus.gain.value = 0.9;
-      trackLP.connect(trackBus); trackBus.connect(master);
+      gate = ctx.createGain(); gate.gain.value = 1;
+      trackLP.connect(trackBus); trackBus.connect(gate); gate.connect(master);
       // ONE looping source, timed by the audio clock itself.  (The first version started each pass from a
       // timer; a browser tab left in the background has its timers held back, and on catching up it started
       // many passes at once, on top of each other.)
       track = ctx.createBufferSource(); track.buffer = weave(bufs); track.loop = true;
       track.connect(trackLP); track.start();
+      gateOpen = true; gateNext = ctx.currentTime + track.buffer.duration - GATE_FADE;   // one full pass first
       trackCount = bufs.length;
       player.mood.fillsOnly = true;
     } catch (e) { /* no track: the code band plays */ }
@@ -211,7 +233,7 @@
     ctx = new AC();
     master = ctx.createGain(); master.gain.value = volume; master.connect(ctx.destination);
     player = Player(ctx, master);
-    timer = setInterval(() => { if (ctx.state === 'running') { player.pump(ctx.currentTime + 1.5); } }, 100);   // 1.5 s ahead: survives a tab whose timers are slowed
+    timer = setInterval(() => { if (ctx.state === 'running') { player.pump(ctx.currentTime + 1.5); gatePump(); } }, 100);   // 1.5 s ahead: survives a tab whose timers are slowed
     loadTrack();
     const wake = () => { if (ctx.state !== 'running') ctx.resume(); };
     window.addEventListener('pointerdown', wake); window.addEventListener('keydown', wake);
@@ -232,6 +254,11 @@
       }
     },
     source() { return track ? 'track' : 'code'; },
+    setRest(seconds) {
+      restS = Math.max(0, +seconds || 0);
+      if (!restS && gate) { gate.gain.cancelScheduledValues(ctx.currentTime); gate.gain.setTargetAtTime(1, ctx.currentTime, 1); gateOpen = true; }
+    },
+    resting() { return !!gate && !gateOpen; },
     tracks() { return trackCount; },
     fill() { if (player) player.fill(); },
     debug() { return ctx ? { t: ctx.currentTime, state: ctx.state, source: track ? 'track' : 'code', rate: track ? track.playbackRate.value : null, loop: track ? track.loop : null } : null; },   // for tools/qa/soak.py
