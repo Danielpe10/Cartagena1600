@@ -1663,6 +1663,8 @@ SKILL_START:             float = 2.0    # every building starts here: at this le
 SKILL_NEW_HAND:          float = 1.5    # the level of a hand just hired: hiring fast lowers the building's average (at 1.0 rule houses never gain skill)
 SKILL_OUTPUT_PER_LEVEL:  float = 0.10   # output per hand: +10% per level above SKILL_START, -10% per level below
 SKILL_WAGE_PER_LEVEL:    float = 0.06   # wage per hand: +6% per level above SKILL_START
+SKILL_OUTPUT_FLOOR:      float = 0.1    # the least output per hand against SKILL_START; with levels 1-5 it never binds (lowest 0.9)
+SKILL_WAGE_FLOOR:        float = 0.5    # the least wage per hand against SKILL_START; with levels 1-5 it never binds (lowest 0.94)
 QUALITY_PREMIUM:         float = 0.10   # what buyers give for quality: a good one level above SKILL_START may ask 10% more and rank the same
 QUALITY_FACTOR_FLOOR:    float = 0.5    # the least a price is divided by for quality; with levels 1-5 and the premium above it never binds (lowest 0.9)
 SKILL_LEARN: dict = {"farm": 0.03, "mill": 0.05, "workshop": 0.04}   # levels gained in a turn of work (a year is 4 turns)
@@ -1783,5 +1785,9 @@ AGENT_WORTH_STOCK_FACTOR:        float = 0.50
 # ── The view and the run's record (not the simulation: nothing here changes a turn) ──
 # A stretch of wall under works is drawn as a building site: a stake every this many picture tiles (ashes_view.py).
 ASHES_WORKS_STAKE_EVERY:         float = 3.0
+# A building's work goes through its houses on the map a few at a time: this share of them is under works at once,
+# those already done stand, the rest keep their fire damage until the works reach them (Daniel 2026-12-07: mix the
+# burnt and the works over the whole town, not one or the other).
+ASHES_WORKS_AT_ONCE:             float = 0.35
 # The run's record (run_record.py) saves the whole world every this many turns (0: only at the end).
 RECORD_SAVE_EVERY:               int   = 10

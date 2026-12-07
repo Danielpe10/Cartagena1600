@@ -87,6 +87,8 @@ def place(m, cfg: dict, sprites: dict) -> List[dict]:
         for k in ("landmark", "walk", "pad"):
             if it.get(k):
                 o[k] = it[k]
+        if it.get("centre"):                                 # a tree stands on the middle of its ground, not on its near corner:
+            o["w"], o["d"] = w / 2, d / 2                    # the view draws a sprite up from (c + w, r + d); its tiles stay built
         out.append(o)
         m0 = int(it.get("margin", 1))                        # keep the houses a step back from it
         for y in range(r - m0, r + d + m0):

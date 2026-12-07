@@ -13,8 +13,9 @@ with the 1586 start (config.START_1586_THIRDS) the view takes three things from 
                world loaded from a save ties the same houses to the same buildings.  A world saved before that
                list existed ties by the buildings' condition when the view first sees it.  The house shows that building's state: razed (en
                ruinas, or a cleared solar), damaged (chamuscada or descuidada), sound (en pie), and while a work
-               is open on it, en obra; the houses tied to one building come out of their works one by one as the
-               work advances, so the city does not change in blocks of eight.  A building that wears after it
+               is open on it, its houses go through the works a few at a time (config.ASHES_WORKS_AT_ONCE): those
+               done stand, the crew's are en obra, the rest keep their fire damage until the works reach them, so
+               the town shows burnt and rebuilding side by side, never in blocks of eight.  A building that wears after it
                stood sound again (obras.wear) shows descuidada, whatever its 1586 stage was (the Driver remembers which
                buildings it has seen sound; after a load it has seen none until they are sound again).  The layer's placeholder pace (burn.recovery) is not used.
   the wall     Daniel's E31: the view draws what the simulation's wall reports.  The city's wall line (the plan's
@@ -146,7 +147,14 @@ def house_stage(b: Any, stage0: str, j: int, k: int, recovered: bool = False) ->
     if w and cond != "sound":
         turns = max(1, int(w.get("turns") or 1))
         done = 1.0 - max(0, int(w.get("turns_left") or 0)) / float(turns)
-        return "en_pie" if j < int(done * k) else "en_obra"
+        first = int(done * k)                                    # houses before it stand again
+        if j < first:
+            return "en_pie"
+        if j < first + max(1, round(config.ASHES_WORKS_AT_ONCE * k)):
+            return "en_obra"                                     # the crew's houses
+        if stage0 in RAZED + DAMAGED and not recovered:
+            return stage0                                        # the fire's damage, until the works reach it
+        return "en_ruinas" if cond == "razed" else "descuidada"
     if cond == "razed":
         return stage0 if stage0 in RAZED and not recovered else "en_ruinas"
     if cond == "damaged":

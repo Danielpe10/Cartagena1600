@@ -12,10 +12,7 @@
                "Compania de Jesus (San Pedro Claver)": 1604, "Palacio de la Inquisicion": 1610}
   },
 
-  "replace": [
-    {"about": "The Cabildo's houses facing the cathedral held the council, the courts, the jail and the governor's dwelling (Borrego Pla et al. 2010, LORE_1586.md §15): two large town houses, not a palace and a hall, until the Casa del Cabildo of 1676 (CVC)", "match": {"landmark": "palace"}, "sprite": "casona", "until": 1676},
-    {"about": "The same: the second of the Cabildo's houses", "match": {"landmark": "Cabildo"}, "sprite": "casona", "until": 1676}
-  ],
+  "replace": [],
 
   "trees": ["palma", "ceiba", "arbusto"],
   "thatch_sprite": {"2x2": "bohio"},
@@ -48,7 +45,7 @@
 
   "stage": {
     "about": "Landmarks by plan name ('palace' and 'Cabildo' are the Plaza Mayor set's), or a sprite: the stage in force from each year. Before the first year listed: en_pie.",
-    "Catedral": {"1586": "en_ruinas", "1587": "en_obra", "1612": "en_pie"},
+    "Catedral": {"1586": "en_ruinas", "1590": "en_obra", "1612": "en_pie"},
     "Santo Domingo": {"1586": "en_obra", "1620": "en_pie"},
     "San Agustin": {"1586": "en_obra", "1600": "en_pie"},
     "San Francisco": {"1586": "en_pie"},
@@ -90,6 +87,7 @@
 
   "terrain": [
     {"name": "istmo de La Caleta", "about": "D6: the sand neck joining the town to Bocagrande, which the English marched along (CONFIRMED); today's plan shows water there", "poly": [[0, 266], [48, 273], [50, 284], [26, 286], [16, 281], [6, 274]], "over": ["WATER"], "to": "BEACH", "until": 1700},
+    {"name": "Plaza Mayor without its fountain", "about": "No fountain or well on the Plaza Mayor in these years (LORE_1586.md §15; fuente_mayor is never shown here): the ground the plaza set keeps for it is paved like the rest of the square", "poly": [[68, 221], [71, 221], [71, 224], [68, 224]], "over": ["BUILDING"], "to": "PLAZA"},
     {"name": "cerro de San Lazaro", "about": "The hill without its castle (finished 1657)", "from_tile": "FORT", "to": "HILL", "until": 1657}
   ],
 
@@ -108,8 +106,8 @@
     {"name": "bridge guard, city end", "sprite": "cerca", "at": [107, 195], "count": 2, "repeat": [-1, 0], "until": 1595},
     {"name": "bridge guard, Getsemani end", "sprite": "garita", "at": [143, 195], "until": 1595, "label": "guardia del puente"},
     {"name": "bridge guard, Getsemani end", "sprite": "cerca", "at": [142, 189], "count": 2, "repeat": [1, 0], "until": 1595},
-    {"name": "street barricade", "sprite": "barriles", "at": [80, 219], "until": 1587, "about": "Earth banks and barrels at the street ends round the Plaza Mayor, overrun (CONFIRMED, Bigges)"},
-    {"name": "street barricade", "sprite": "escombros", "at": [69, 230], "ground": [2, 1], "until": 1587, "label": "barricada"},
+    {"name": "street barricade", "sprite": "barriles", "at": [86, 222], "until": 1587, "about": "Earth banks and barrels at the street ends round the Plaza Mayor, overrun (CONFIRMED, Bigges)"},
+    {"name": "street barricade", "sprite": "escombros", "at": [69, 233], "ground": [2, 1], "until": 1587, "label": "barricada"},
     {"name": "street barricade", "sprite": "escombros", "at": [58, 224], "ground": [1, 2], "until": 1587, "label": "barricada"},
     {"name": "well by the wharf", "sprite": "pozo", "at": [121, 233], "label": "pozo", "about": "Water came by carriers and from wells (CONFIRMED)"},
     {"name": "Plaza de los Xagueyes", "sprite": "pozo", "at": [59, 118], "count": 3, "repeat": [3, 1], "label": "jagüeyes", "about": "The town's wells gave the Plaza de los Xagueyes (today Santo Toribio) its name (Borrego Pla et al. 2010, LORE_1586.md §15). Place approximate: north-east of San Agustin, at the edge of the 1586 town"}

@@ -312,12 +312,12 @@ class Building:
         """Output per hand against a building at SKILL_START (1.0 when skills are off)."""
         if not config.SKILLS_ENABLED:
             return 1.0
-        return max(0.1, 1.0 + config.SKILL_OUTPUT_PER_LEVEL * (self.skill - config.SKILL_START))
+        return max(config.SKILL_OUTPUT_FLOOR, 1.0 + config.SKILL_OUTPUT_PER_LEVEL * (self.skill - config.SKILL_START))
 
     def skill_wage_mult(self) -> float:
         if not config.SKILLS_ENABLED:
             return 1.0
-        return max(0.5, 1.0 + config.SKILL_WAGE_PER_LEVEL * (self.skill - config.SKILL_START))
+        return max(config.SKILL_WAGE_FLOOR, 1.0 + config.SKILL_WAGE_PER_LEVEL * (self.skill - config.SKILL_START))
 
     def skill_tick(self, worked: bool) -> None:
         """Once a turn, at production: hands hired since the last turn come in unskilled and lower the
