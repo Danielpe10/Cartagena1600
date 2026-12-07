@@ -276,7 +276,7 @@ async function loadStageImages() {
   for (const p of MAP.placements || []) if (p.stage && sprites[p.sprite]) want.add(p.sprite + '|' + p.stage);
   await Promise.all([...want].filter(k => !(k in stageImg)).map(async k => {
     const [sid, st] = k.split('|');
-    stageImg[k] = await loadImage('/api/spectate/sprite/' + encodeURIComponent(sid) + '/' + encodeURIComponent(st) + '.png').catch(() => null);
+    stageImg[k] = await loadImage('/api/spectate/sprite/' + encodeURIComponent(sid) + '/' + encodeURIComponent(st) + '.png?v=3').catch(() => null);
   }));
 }
 /* The simulation changed the map: fetch it again and redraw what depends on it.  The ground pieces already made

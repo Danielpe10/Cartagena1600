@@ -780,6 +780,12 @@ sides still reading as a road, no visible quay edge, one prop five times.
   the merlons (the drawn wall is wider on screen than its tiles). Same family as the old 'people behind towers'
   item. Rule applied, tuning stopped: next approach is to test walkers against a pixel mask of the wall as drawn.
 
+### 2026-12-02 (end of night) — handoff
+- Session state, open items and lessons are in `studio/HANDOFF_art_map.md` (also in the claude.ai Project as
+  `claude/art_map_handoff.md`). Start the next art/map session there.
+- Crew: `studio/crew/art_director.md` (the maker: sheets, map, named people, hand-off) beside `crew/qc.md` (the
+  reviewer). The procedure lives here, in the repo; the claude.ai skill `cartagena-art-map-studio` only points here.
+
 ### 2026-12-03 — Act I "Ashes": the city after Drake (proposal and code prototype; not in the view)
 - Daniel: the game starts after Drake's raid (1586): the city in ruins, walls in disrepair, everyone broke; show
   buildings at stages of neglected, burnt and destroyed, made from the standing art. Brief: `docs/ART_ACT1_ASHES.md`.
@@ -845,3 +851,59 @@ sides still reading as a road, no visible quay edge, one prop five times.
   map also redrew `cartagena_real.sketch.png` and `.view.png`; those committed pictures already differ from a fresh
   build of the plan, so redrawing them is a deliberate map pass, not a side effect.
 - **Rule learned:** a tool that reads a map never rewrites the map's committed pictures; pictures are redrawn on purpose.
+
+### 2026-12-06 — `ruinas-1`, `-2`, `-3` published on the laptop (160 sprites)
+- `pull` fetched the four ruin sheets here (the file host answered); `pack`: 16 of 16 PASS.
+- Published one sheet at a time, the three Daniel approved on 2026-12-03: 12 sprites added, none removed or
+  changed (old and new manifest compared entry by entry). The 1586 view now has its own shells, the cask trench,
+  El Boquerón blown up, the burnt galley and the rubble; `ashes_view.STAND_IN` falls away for those with no code change.
+- `ruinas-4` (mule mill, trapiche, scaffolding, materials pile) is packed and still awaits Daniel: not published.
+- Not yet seen by the QA reviewer in the live view.
+
+### 2026-12-06 — the 1586 view was half drawn: works on the approved shells; `ruinas-4` approved; two sheets ordered
+- Daniel, on the live view: scorched houses with black blobs on the roofs, black spiky shells, "only half done".
+  Cause: only `en ruinas` used the approved ruins. `en obra` (about 300 houses at turn 1, most of the town) cut its
+  own shell in code, and `chamuscada` is the code stage that cannot find a roof.
+- `en obra` now stands on the approved shell of the house's family. `ruinas-4` approved by Daniel and published
+  (164 sprites): the scaffolding (`andamio`) and the materials pile stand at every house under works
+  (`ashes.works_on`), and `molino` and `trapiche` have their ruins.
+- Ordered, spend approved by Daniel ("approved get it done"): `chamuscadas-1` (a scorched house per family:
+  two-storey, one-storey, hut, arched warehouse; `ashes.SCORCHED_OF`) and `obras-1` (the cathedral under works and
+  damaged, a large well-head, the stake-and-brushwood bank, a cleared lot; `ashes.WORKS_OF`). The view takes each
+  the moment it is published; until then code, as before.
+- `tools/qa/census.py`: the map by lettered square from its data (stage, and whether each picture is drawn, code
+  or a stand-in; overlaps; unpublished sprites), worst squares first, with the tile to point the camera at.
+- **Rule learned:** when a sheet is published, check each stage that could use it, not only the one it was drawn for.
+
+### 2026-12-06 (later) — Daniel rejects the pasted scaffolding; the works stage becomes a drawing
+- Daniel, on the scaffolding and materials set on a shell in code, and on the cathedral's code shell: "this looks
+  terrible, all images like this are terrible, rework this whole image and concept".
+- The live view now shows approved art or the neglected house, nothing else: no burn or shell cut in code, no
+  picture pasted on another. `en obra` is a drawn building (`ashes.WORKS_OF`), else the plain approved shell.
+  A building with no art for its stage shows as neglected (the census still counts it, as a stage that cannot be read).
+- `obras-2` ordered, back and packed (4 of 4 PASS): the four house families being rebuilt, scaffold drawn as part of
+  each. The lime casks came out green, not white. Awaits Daniel, with `chamuscadas-1` and `obras-1`.
+- **Rule learned:** never compose a stage by pasting one sprite on another. A stage is one drawing or it is not shown.
+
+### 2026-12-06 (night) — three sheets approved and published; the cathedral redrawn (`obras-3`, awaits Daniel)
+- Daniel approved `chamuscadas-1`, `obras-2` and `obras-1` except its cathedral ("bigger, grander, but less built").
+  Published: 176 sprites. `catedral_obra` is published and not used.
+- `obras-3` ordered and back: `catedral_en_obra` (walls a third up, columns, the great doorway, a treadwheel crane),
+  and the works stage for churches, arcaded buildings and timber buildings. 4 of 4 PASS after two fixes to `pack`:
+  - the cathedral is so large that the objects' rectangles overlap, and each sprite carried a corner of its
+    neighbour: where rectangles overlap, a sprite now keeps only its own connected pixels (`_own_masks`);
+  - the timber frame's plank pile was a fifth object and the two big rectangles were joined instead: the smallest
+    piece now joins its nearest neighbour. Checked on all 44 recorded sheets without writing: only `obras-3` changes.
+- A mistake to avoid: repacking every sheet to check a change overwrote `art_raw/_packed` (older sheets do not
+  repack byte for byte today). Restored from a copy taken first; nothing published changed. The review pictures
+  of the older sheets in `art_raw/_review` were redrawn by that run.
+- **Rule learned:** to test a change to `pack`, compare its decisions in memory; never repack an approved sheet.
+
+### 2026-12-07 — the cathedral from the source and from Daniel's picture (`catedral-1`, awaits Daniel)
+
+- Daniel supplied Isaza Londoño's article and a photograph of the cathedral as it stands, and said: make it like this. The source overturns both earlier drawings: in 1586 the church was roofed and nearly finished, without its tower, and shot open on one side. It was not a building site a third up. `obras-3`'s `catedral_en_obra` should not be used; its other three cells are unaffected.
+- `catedral-1` (150 credits, 4 of 4 PASS): the same church four times: with the tower, shot open, under repair, whole without the tower. Read against Daniel's own picture of the church, made the same night, it is the weaker drawing: cream tower instead of pink, one plain roof with no raised nave, paler walls. The damaged and repair states are the useful part.
+- Next, if Daniel agrees: his picture becomes the standing cathedral, and the other states are drawn from it as the reference image, so all four are one building. That needs the picture as a file.
+- `docs/LORE_1586.md` §12 records the cost and the quarrels of the great works; `ART_ACT1_ASHES.md` §2 and `MAP_1586.md` D15 corrected.
+- Later the same night Daniel approved `catedral-1` and `obras-3`; both published (176 → 184 sprites, none removed or changed). The cathedral's works stage is `catedral_reparo`. `catedral_en_obra` (obras-3) is published and unused, as `catedral_obra` is. Not yet used: `catedral_herida` (no stage for "just hit"), `catedral_sin_torre` and `catedral_torre` (the standing cathedral is still the older `catedral_mayor`, a different drawing).
+- Daniel: go ahead. The standing cathedral on the real map is now `catedral_sin_torre` (was `catedral_mayor`, a different drawing); in 1586 it shows `catedral_herida`, from 1587 `catedral_reparo`, from 1612 it stands whole. The sheet was drawn with its front on the left-front wall and the plaza needs it on the right-front, so the plaza set turns it (`"flip": true`, as it already does for the cabildo): its light comes from the wrong side. **Lesson for the next cathedral sheet: say "the long side runs up and to the left, the front faces right" in the view line.** Stage pictures from the same sheet stand on the same base line unscaled (`spectate.py`). Checked from the pictures the server serves, side by side; not seen in a browser (Playwright does not install on this laptop's Python 3.9).

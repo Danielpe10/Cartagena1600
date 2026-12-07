@@ -24,11 +24,13 @@ def _fingerprint(e):
             tuple(round(p, 4) for p in e.log[-1]["market"].values()))
 
 
+@pytest.mark.slow
 def test_same_seed_same_run():
     assert _fingerprint(_run(1700, 30)) == _fingerprint(_run(1700, 30))
 
 
 @pytest.mark.parametrize("seed", [1700, 1701, 1702])
+@pytest.mark.slow
 def test_smoke_60_turns(seed):
     e = _run(seed, 60)
     assert len(e.log) == 60
@@ -42,6 +44,7 @@ def test_turn_log_contract():
     assert AGENT_KEYS <= set(casa)
 
 
+@pytest.mark.slow
 def test_market_clearing_does_not_conjure_goods():
     """Units held by houses plus the town reserve may only fall during clearing
     (households consume). Before Dec 2026 merchants received export cargo that
@@ -72,6 +75,7 @@ def test_buildings_report_production():
     assert any(made), "every building snapshot has empty production_this_turn"
 
 
+@pytest.mark.slow
 def test_money_only_moves_through_named_flows():
     """Open economy: the money stock changes only by named outside flows.
     A few PoE of rounding per turn is tolerated; a new unnamed sink is not."""
@@ -96,6 +100,7 @@ def test_every_good_has_an_era():
     assert all(a["era_from"] in r.ERAS for a in houses if a["agent_type"] == "casa")
 
 
+@pytest.mark.slow
 def test_1600_scenario_has_no_later_content():
     from c1600.sim import resources as r
     e = SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")
@@ -207,6 +212,7 @@ def _memory_after(turns, every=1):
     return brain, prompts
 
 
+@pytest.mark.slow
 def test_house_memory_tabs_reach_the_prompt():
     brain, prompts = _memory_after(22)
     m = brain.mem["Casa Aguirre"]
@@ -761,6 +767,7 @@ def test_rule_houses_answer_offers_and_offers_lapse():
         aa.PERSISTENT_HOUSES = set()
 
 
+@pytest.mark.slow
 def test_cast_agents_see_their_letters_and_send_messages_in_json():
     c = _brain()
     import json as _json; from c1600.orders import agent_actions
@@ -830,6 +837,7 @@ def test_relations_record_what_passed_between_two_houses_and_the_chronicle_tells
         aa.PERSISTENT_HOUSES = set()
 
 
+@pytest.mark.slow
 @pytest.mark.parametrize("start_1586", [False, True])
 def test_a_briefing_stays_inside_its_token_budget(start_1586, monkeypatch):
     """Cost guard: what one call sends may not grow unnoticed. Raise the ceiling on purpose, or trim.
@@ -873,6 +881,7 @@ def test_the_chronicle_tells_every_world_event_in_spanish():
     assert chronicle.entries({"events": [{"name": "Earthquake", "description": "Tremors..."}]}) == [chronicle.WORLD_ES["Earthquake"]]
 
 
+@pytest.mark.slow
 def test_options_table_projects_without_touching_the_real_city():
     import json as _json; from c1600.orders import agent_actions as aa
     def run(project):
@@ -952,6 +961,7 @@ def test_lessons_are_checked_against_the_books():
     assert "[WHEN=" not in g.reflection_prompt(1, "x", "Spanish")
 
 
+@pytest.mark.slow
 def test_every_house_is_a_family_that_ages_dies_and_is_succeeded():
     a = _run(1700, 24)
     b = _run(1700, 24)
@@ -1023,6 +1033,7 @@ def test_a_new_head_brings_his_own_temper_and_inherits_the_lessons():
         c.PROVIDER_CALLS.pop("spy", None); agent_actions.PERSISTENT_HOUSES = set()
 
 
+@pytest.mark.slow
 def test_residencia_confirms_or_removes_the_governor_on_the_record():
     from c1600.systems import residencia
     a = _run(1700, 13)
@@ -1046,6 +1057,7 @@ def test_residencia_confirms_or_removes_the_governor_on_the_record():
     assert "Your residencia: the Crown audits this term in" in text and "was REMOVED" in text
 
 
+@pytest.mark.slow
 def test_rule_houses_seek_marriages_through_the_same_gates():
     married = 0
     for seed in (1700, 42):
@@ -1377,3 +1389,53 @@ def test_the_books_say_when_the_price_has_moved_the_same_way_again_and_again():
         del os.environ["CEREBRO_STREAK"]
     m.observe(8, "clothing", 25.0, 10, 10, 250.0, 5, 1000, 1320, 4, 20.0)
     assert not any("price changes were all" in f for f in m.findings())
+
+
+def test_buyers_rank_offers_by_price_for_the_quality_when_skills_are_on(monkeypatch):
+    from c1600.orders import agent_actions
+    from c1600.systems.market import Market
+    sim = SimEngine(seed=1700, verbose=False)
+    sim.run_turn()
+    a = next(x for x in sim.agents if x.name == "Casa Aguirre")
+    w = next(b for b in a.buildings if b.building_type == "workshop")
+    by_id = {x.id: x for x in sim.agents}
+
+    class Offer:
+        agent_id, resource, is_import = a.id, "clothing", False
+    w.skill = 4.0
+    assert Market.offer_quality(Offer, by_id) == 2 and Market.quality_factor(2) == 1.0          # off: every good is plain
+    monkeypatch.setattr(config, "SKILLS_ENABLED", True)
+    assert Market.offer_quality(Offer, by_id) == 4 and abs(Market.quality_factor(4) - 1.2) < 1e-9
+    Offer.is_import = True
+    assert Market.offer_quality(Offer, by_id) == 2                                              # imports are plain
+    help_ = "\\n".join(agent_actions.orders_open(sim, "Casa Aguirre", None)["help"])
+    assert "skill  quality" in help_ and "  4.0        4" in help_
+
+
+def test_the_clearing_fills_the_better_good_first_though_it_asks_more(monkeypatch):
+    """Two offers of cloth: the better one asks 15% more, under its 20% premium, so the town buys it first (QA, PR #32, 4)."""
+    from c1600.systems.market import Market, OrderEntry
+    sim = SimEngine(seed=1700, verbose=False)
+    sim.run_turn()
+    plain, fine = [x for x in sim.agents if not x.bankrupt][:2]
+    by_id = {plain.id: plain, fine.id: fine}
+    from c1600.sim.resources import BASE_PRICES
+    good, base = "clothing", BASE_PRICES["clothing"]
+
+    class Town:
+        consumer_budget, tax_collected, endowment = 0.0, 0.0, {}
+
+        def deduct_consumer_spend(self, spent):
+            pass
+
+    def clear(quality_on):
+        m = Market()
+        m._demand_ref = {good: base}
+        m.sell_orders = [OrderEntry(plain.id, good, 50.0, base), OrderEntry(fine.id, good, 50.0, base * 1.15)]
+        monkeypatch.setattr(Market, "offer_quality", staticmethod(
+            lambda o, reg: (4 if o.agent_id == fine.id else 2) if quality_on else 2))
+        recs = m._fill_consumer_demand({good: 10.0}, by_id, Town(), sim.turn)[0]
+        return [r.seller for r in recs if r.resource == good]
+
+    assert clear(False)[0] == plain.name                          # same quality: the cheaper is taken first
+    assert clear(True)[0] == fine.name                            # better quality: the dearer is taken first

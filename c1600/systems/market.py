@@ -919,6 +919,27 @@ class Market:
     # Stage 2 — consumer demand fill + sold_last_turn population
     # ------------------------------------------------------------------
 
+    @staticmethod
+    def offer_quality(offer: object, agent_by_id: Dict[int, object]) -> int:
+        """Quality (1-5) of what an offer sells: the skill level of the seller's building that makes it.
+        Imports and anything not made by the seller count as SKILL_START. Always SKILL_START when skills are off."""
+        base = int(round(config.SKILL_START))
+        if not config.SKILLS_ENABLED or getattr(offer, "is_import", False):
+            return base
+        seller = agent_by_id.get(getattr(offer, "agent_id", None))
+        for b in getattr(seller, "buildings", None) or []:
+            ch = getattr(b, "chain", None)
+            made = {"farm": getattr(ch, "raw", None), "mill": getattr(ch, "intermediate", None),
+                    "workshop": getattr(ch, "finished", None)}.get(getattr(b, "building_type", ""))
+            if made == offer.resource and hasattr(b, "skill_level"):
+                return b.skill_level()
+        return base
+
+    @staticmethod
+    def quality_factor(quality: int) -> float:
+        """What a price is divided by in the buyers' eyes: 1.0 at SKILL_START, more for better goods."""
+        return max(config.QUALITY_FACTOR_FLOOR, 1.0 + config.QUALITY_PREMIUM * (quality - config.SKILL_START))
+
     def _fill_consumer_demand(
         self,
         consumer_demand: Dict[str, float],
@@ -938,9 +959,14 @@ class Market:
         total_spent  = 0.0                    # accumulated spend across all goods
 
         for resource, demand_qty in consumer_demand.items():
+            # Buyers rank offers by price for the quality: a better good may ask more and still be taken first.
+            _registry_q = dict(agent_by_id)
+            _registry_q.update(getattr(self, "_player_registry", {}))
+            _qf = {id(o): self.quality_factor(self.offer_quality(o, _registry_q))
+                   for o in self.sell_orders if o.resource == resource}
             offers = sorted(
                 (o for o in self.sell_orders if o.resource == resource),
-                key=lambda o: o.ask_price,
+                key=lambda o: o.ask_price / _qf[id(o)],
             )
 
             remaining   = demand_qty
@@ -963,7 +989,7 @@ class Market:
                     # The city walks down its demand curve: at this offer's price it wants
                     # D(price) in all, and has already bought volume_sum from cheaper sellers.
                     _ref = getattr(self, "_demand_ref", {}).get(resource) or BASE_PRICES.get(resource, 0.0)
-                    _ask = self._clamp_price(resource, offer.ask_price)
+                    _ask = self._clamp_price(resource, offer.ask_price) / _qf[id(offer)]
                     if _ref > 0 and _ask > 0:
                         _e = getattr(config, "DEMAND_ELASTICITY_" + resource.upper(), config.DEMAND_ELASTICITY_DEFAULT) \
                             * config.DEMAND_OFFER_ELASTICITY_MULT
