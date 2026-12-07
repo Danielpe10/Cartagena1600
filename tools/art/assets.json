@@ -2510,6 +2510,59 @@
         "4:3",
         "https://edit.comfyonline.app/ac683588-3078-4d19-9062-9b56650db2e8.png"
       ]
+    },
+    "catedral-1": {
+      "what": "buildings",
+      "cols": 2,
+      "rows": 2,
+      "aspect_ratio": "4:3",
+      "each": "The four are the same cathedral at four moments, the same size and seen the same way. Each one is complete and free-standing, with both front walls visible down to the base, and each fills its cell. Any scaffolding is part of the building's drawing, standing on the ground right against its wall, not a separate object.",
+      "view": "isometric pixel-art view, exactly the same viewing angle as image 1: each object is seen from above and from one corner, showing its two front-facing walls (the left-front wall and the right-front wall) and its roof from above, with the long side of each building running up and to the right",
+      "cells": [
+        {
+          "id": "catedral_torre",
+          "footprint": [
+            11,
+            8
+          ],
+          "desc": "a grand Spanish colonial cathedral, a long basilica of three naves, by far the largest thing in its cell and filling it: walls plastered and painted a warm yellow ochre, the lowest courses, the corners and one end left in bare weathered grey-gold coral stone blocks, the short front wall carrying a monumental carved pale stone portal of two tiers: below, pairs of tall classical columns on pedestals either side of a tall round-arched doorway with dark red wooden doors, above, a smaller tier with a niche between small columns under a triangular pediment; a second smaller doorway with its own pediment and dark red door in the long side wall, a row of small round-arched and round windows high up under the eaves, the middle nave rising a little above the two side aisles, a low-pitched roof of terracotta tiles whole from end to end, and at the front corner beside the portal a very tall slender bell tower painted pale pink with cream trim, of four stacked storeys each with round-arched openings, crowned by an eight-sided lantern and a small pink dome with a spire"
+        },
+        {
+          "id": "catedral_herida",
+          "footprint": [
+            11,
+            8
+          ],
+          "desc": "a grand Spanish colonial cathedral, a long basilica of three naves, by far the largest thing in its cell and filling it: walls plastered and painted a warm yellow ochre, the lowest courses, the corners and one end left in bare weathered grey-gold coral stone blocks, the short front wall carrying a monumental carved pale stone portal of two tiers: below, pairs of tall classical columns on pedestals either side of a tall round-arched doorway with dark red wooden doors, above, a smaller tier with a niche between small columns under a triangular pediment; a second smaller doorway with its own pediment and dark red door in the long side wall, a row of small round-arched and round windows high up under the eaves, the middle nave rising a little above the two side aisles, just hit by cannon fire and with no bell tower, only the square base of one in bare stone one storey high at the front corner: the front and its portal stand whole, but the middle of the long side wall is broken open in a great ragged breach from the eaves almost to the ground, the roof above it fallen in over a third of the church leaving broken roof timbers, and through the gap the inside is seen: thick round stone columns with plain capitals carrying round arches, three columns fallen and four arches broken, a heap of stone blocks, tiles and beams on the floor and spilling outside, soot stains above the breach"
+        },
+        {
+          "id": "catedral_reparo",
+          "footprint": [
+            11,
+            8
+          ],
+          "desc": "a grand Spanish colonial cathedral, a long basilica of three naves, by far the largest thing in its cell and filling it: walls plastered and painted a warm yellow ochre, the lowest courses, the corners and one end left in bare weathered grey-gold coral stone blocks, the short front wall carrying a monumental carved pale stone portal of two tiers: below, pairs of tall classical columns on pedestals either side of a tall round-arched doorway with dark red wooden doors, above, a smaller tier with a niche between small columns under a triangular pediment; a second smaller doorway with its own pediment and dark red door in the long side wall, a row of small round-arched and round windows high up under the eaves, the middle nave rising a little above the two side aisles, being repaired after cannon fire and with no bell tower, only the square base of one in bare stone one storey high: the breach in the long side wall half filled with new pale unplastered stone, a new roof frame of fresh pale timber trusses over that part with no tiles yet, tall wooden scaffolding of lashed poles and planks against the mended wall, a wooden treadwheel crane lifting a stone block, stacks of cut stone, lime barrels and timber at the foot"
+        },
+        {
+          "id": "catedral_sin_torre",
+          "footprint": [
+            11,
+            8
+          ],
+          "desc": "a grand Spanish colonial cathedral, a long basilica of three naves, by far the largest thing in its cell and filling it: walls plastered and painted a warm yellow ochre, the lowest courses, the corners and one end left in bare weathered grey-gold coral stone blocks, the short front wall carrying a monumental carved pale stone portal of two tiers: below, pairs of tall classical columns on pedestals either side of a tall round-arched doorway with dark red wooden doors, above, a smaller tier with a niche between small columns under a triangular pediment; a second smaller doorway with its own pediment and dark red door in the long side wall, a row of small round-arched and round windows high up under the eaves, the middle nave rising a little above the two side aisles, whole and finished but with no tall bell tower: the tiled roof whole from end to end, fresh yellow ochre plaster, and at the front corner only a short square tower of bare coral stone two storeys high, capped with a small low tiled roof and holding one bell in an arched opening"
+        }
+      ],
+      "note": "2026-12-07 Act I: the cathedral as Daniel asked, like the building that stands today (his photograph: ochre plaster over coral stone, the two-tier portal, red doors, the pink tower and dome), and as Isaza Londono describes it in 1586: roofed and nearly finished in 1585, without its tower, then shot through on the Epistle side (three columns, four arches, part of the roof). Replaces obras-3's catedral_en_obra, which showed a building site a third up. The tall tower and dome are 20th-century work (Lelarge): catedral_torre is for a late year or Daniel's choice; catedral_sin_torre is the 1612 church.",
+      "task": "42e9db5a-4aaa-41db-84aa-67d090b51e5b",
+      "url": "https://edit.comfyonline.app/result/7b3efe60-38ca-433b-96d0-2c3e208c4e92.jpg",
+      "approved": null,
+      "recorded": "2026-12-07",
+      "made_with": [
+        2,
+        2,
+        "4:3",
+        "https://edit.comfyonline.app/ac683588-3078-4d19-9062-9b56650db2e8.png"
+      ]
     }
   },
   "planned_not_specified_yet": {

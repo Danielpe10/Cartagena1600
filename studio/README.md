@@ -892,3 +892,10 @@ sides still reading as a road, no visible quay edge, one prop five times.
   repack byte for byte today). Restored from a copy taken first; nothing published changed. The review pictures
   of the older sheets in `art_raw/_review` were redrawn by that run.
 - **Rule learned:** to test a change to `pack`, compare its decisions in memory; never repack an approved sheet.
+
+### 2026-12-07 — the cathedral from the source and from Daniel's picture (`catedral-1`, awaits Daniel)
+
+- Daniel supplied Isaza Londoño's article and a photograph of the cathedral as it stands, and said: make it like this. The source overturns both earlier drawings: in 1586 the church was roofed and nearly finished, without its tower, and shot open on one side. It was not a building site a third up. `obras-3`'s `catedral_en_obra` should not be used; its other three cells are unaffected.
+- `catedral-1` (150 credits, 4 of 4 PASS): the same church four times: with the tower, shot open, under repair, whole without the tower. Read against Daniel's own picture of the church, made the same night, it is the weaker drawing: cream tower instead of pink, one plain roof with no raised nave, paler walls. The damaged and repair states are the useful part.
+- Next, if Daniel agrees: his picture becomes the standing cathedral, and the other states are drawn from it as the reference image, so all four are one building. That needs the picture as a file.
+- `docs/LORE_1586.md` §12 records the cost and the quarrels of the great works; `ART_ACT1_ASHES.md` §2 and `MAP_1586.md` D15 corrected.
