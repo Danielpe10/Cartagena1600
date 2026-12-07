@@ -320,7 +320,9 @@ SCORCHED_OF = {
 # the drawing (obras-2 approved 2026-12-06; obras-3 ordered the same day). The same families as the shells of ruinas-1.
 WORKS_OF = {
     # obras-1's catedral_obra is published and not used: too small, too plain, too far built (Daniel, 2026-12-06)
-    "catedral_en_obra": ["catedral_mayor", "catedral"],
+    # catedral-1 (2026-12-07): the church was roofed in 1585 and shot open in 1586, so its works are a repair.
+    # Used once the sheet is published; obras-3's catedral_en_obra (a site a third up) contradicts the source.
+    "catedral_reparo": ["catedral_mayor", "catedral"],
     "obra_iglesia": ["iglesia_santo_domingo", "iglesia_san_francisco", "iglesia_trinidad", "convento",
                      "convento_huerta", "hospital_lazaro"],
     "obra_portales": ["palacio_gobernador", "casa_gobierno", "cabildo", "cabildo_mayor", "portales_a", "portales_b"],
