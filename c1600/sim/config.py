@@ -1772,6 +1772,7 @@ SPY_COST:               float = 40.0   # pesos, paid to the households (informan
 SPY_DETECT:             float = 0.25   # chance the target learns who asked
 SPY_COOLDOWN:           int   = 3      # turns before the same house may look at the same target again
 MSG_DEAL_MAX_CASH_FRACTION: float = 0.5   # a buyer may commit at most this share of its cash to one deal
+MSG_RULE_HONRA_STEP:    float = 0.05   # each point of the offerer's name (agent_actions._honra, at most 3 either way) eases or tightens every term a rule-driven house accepts by this share
 MSG_RULE_SELL_MIN:      float = 0.95   # a rule-driven seller accepts a price >= its ask × this
 MSG_RULE_BUY_MAX:       float = 1.05   # a rule-driven buyer accepts a price <= market × this  # an ordered spending line may reach this × the line's full-effect level
 # BUY <input> <stock>: the order may not ask for more than this many turns of

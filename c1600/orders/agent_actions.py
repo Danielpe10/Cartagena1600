@@ -2231,6 +2231,8 @@ def rule_house_answers(sim: Any, turn: int) -> int:
         if a is None or to in PERSISTENT_HOUSES or getattr(a, "is_player", False):
             continue
         t = offer["terms"]
+        # The offerer's name (Daniel, 2026-12-08): an honoured house is taken at somewhat worse terms, a dishonoured one must better them.
+        k = max(0.5, 1.0 + config.MSG_RULE_HONRA_STEP * _honra(sim, offer["from"]))
         if t["verb"] == "INTEL":                      # rule-driven houses neither buy nor sell reports
             apply(sim, to, "REJECT {}".format(offer["id"]), turn)
             n += 1
@@ -2238,10 +2240,10 @@ def rule_house_answers(sim: Any, turn: int) -> int:
         if t["verb"] in ("LOAN", "BORROW"):
             from c1600.systems import politics as _p
             if t["verb"] == "BORROW":                     # they would lend
-                yes = t["rate"] >= _p._cfg("RULE_LEND_RATE_MIN") and _loan_gate(sim, offer["from"], to, t)[0] is None \
+                yes = t["rate"] >= _p._cfg("RULE_LEND_RATE_MIN") / k and _loan_gate(sim, offer["from"], to, t)[0] is None \
                     and not _sim_politics(sim).owed_by(offer["from"])
             else:                                         # they would borrow
-                yes = float(a.gold) < _p._cfg("RULE_BORROW_CASH") and t["rate"] <= _p._cfg("RULE_BORROW_RATE_MAX")
+                yes = float(a.gold) < _p._cfg("RULE_BORROW_CASH") and t["rate"] <= _p._cfg("RULE_BORROW_RATE_MAX") * k
             apply(sim, to, "{} {}".format("ACCEPT" if yes else "REJECT", offer["id"]), turn)
             n += 1
             continue
@@ -2252,19 +2254,19 @@ def rule_house_answers(sim: Any, turn: int) -> int:
             ppl = getattr(sim, "people", None)
             their = config.MARRIAGE_FAMA_DOWRY_MULT.get(ppl.fama(offer["from"]) if ppl else "limpio", 1.0)
             # A doubted groom's house is worth less to a bride's house; a doubted bride's house must pay more.
-            yes = (t["dowry"] <= cash * config.MARRIAGE_RULE_DOWRY_MAX / their and float(getattr(other, "gold", 0.0)) >= 0.8 * cash) \
-                if mine_pays else (t["dowry"] >= cash * config.MARRIAGE_RULE_DOWRY_MIN * their)
+            yes = (t["dowry"] <= cash * config.MARRIAGE_RULE_DOWRY_MAX * k / their and float(getattr(other, "gold", 0.0)) >= 0.8 * cash) \
+                if mine_pays else (t["dowry"] >= cash * config.MARRIAGE_RULE_DOWRY_MIN * their / k)
             apply(sim, to, "{} {}".format("ACCEPT" if yes else "REJECT", offer["id"]), turn)
             n += 1
             continue
         good, yes = t["good"], False
         ask = min([b.ask_prices.get(good, 0.0) for b in a.buildings if _output_good(b) == good] or [0.0])
         if t["verb"] == "GREMIO":
-            yes = ask > 0 and t["floor"] >= ask * config.GREMIO_RULE_JOIN_MIN
+            yes = ask > 0 and t["floor"] >= ask * config.GREMIO_RULE_JOIN_MIN / k
         elif t["verb"] == "SELL":                   # they would buy
-            yes = _uses(a, good) and t["price"] <= _market_price(sim, good) * config.MSG_RULE_BUY_MAX
+            yes = _uses(a, good) and t["price"] <= _market_price(sim, good) * config.MSG_RULE_BUY_MAX * k
         elif t["verb"] == "BUY":                    # they would sell, from what is in store
-            yes = (ask > 0 and t["price"] >= ask * config.MSG_RULE_SELL_MIN
+            yes = (ask > 0 and t["price"] >= ask * config.MSG_RULE_SELL_MIN / k
                    and float(a.inventory.get(good, 0.0) or 0.0) >= t["qty"])
         apply(sim, to, "{} {}".format("ACCEPT" if yes else "REJECT", offer["id"]), turn)
         n += 1

@@ -144,3 +144,34 @@ def test_a_model_house_is_told_its_want_its_ledgers_and_a_goal_that_is_not_wealt
     prompt = c.build_unified_prompt(city, speakers, brain.memory, lang="Spanish") if hasattr(c, "build_unified_prompt") else ""
     if prompt:
         assert "Remembered: " in prompt and "as rich as you can" not in prompt and "four ledgers" in prompt
+
+
+def test_a_rule_house_weighs_the_offerers_name_when_it_answers_an_offer(world, monkeypatch):
+    """Daniel, 2026-12-08: Honra counts outside the Cabildo too. The same bid is refused from a house with no name,
+    taken from an honoured one; a bid good enough from anyone is refused from a dishonoured one."""
+    from c1600.sim import config
+    e, aa = world
+    aa.PERSISTENT_HOUSES = {A}
+    monkeypatch.setattr(config, "MSG_MAX_PER_TURN", 10)
+    e.run_turn()
+    seller, good, ask = next(
+        (a, g, min(b.ask_prices.get(g, 0.0) for b in a.buildings if aa._output_good(b) == g))
+        for a in e.agents if aa._rule_house(e, a.name) and aa._npc_buildings(a)
+        for g in [aa._main_good(a)[0]] if g and float(a.inventory.get(g, 0.0) or 0.0) >= 1
+        and min(b.ask_prices.get(g, 0.0) for b in a.buildings if aa._output_good(b) == g) > 0)
+    floor = ask * config.MSG_RULE_SELL_MIN
+    aa._find_agent(e, A).gold = 50000.0
+
+    def answer(price, deeds):
+        e.laurels.deeds[A].clear()
+        e.laurels.deeds[A].update(deeds)
+        e.messages.events = []
+        r = aa.apply_order(e, A, {"verb": "OFFER", "to": seller.name,
+                                  "terms": {"verb": "BUY", "good": good, "qty": 1, "price": round(price, 4)}}, e.turn)
+        assert r["applied"], r
+        aa.rule_house_answers(e, e.turn)
+        return [x["outcome"] for x in e.messages.events if x["kind"] == "OUTCOME"][-1]
+    assert answer(floor * 0.93, {}) == "rejected"
+    assert answer(floor * 0.93, {"marriage": 1}) == "accepted"             # Honra 20: two points, ten per cent easier
+    assert answer(floor * 1.05, {}) == "accepted"
+    assert answer(floor * 1.05, {"broke_floor": 3}) == "rejected"          # Honra -30: he must better it by 15 per cent
