@@ -66,7 +66,7 @@ class CabildoBook:
         self.tasas: Dict[str, float] = {}           # good -> cap (the market reads this)
         self._tasa_until: Dict[str, int] = {}
         self._canvassed = 0                         # the election the rule-driven houses last declared for
-        self._granted: Dict[str, int] = {}          # "TAX|" or "SPEND|line" -> the turn the grant to the city ends
+        self._granted: Dict[str, list] = {}         # "TAX|" or "SPEND|line" -> [the turn the grant to the city ends, the value granted]
         self.events: List[dict] = []
 
     def _ev(self, turn: int, kind: str, **kw: Any) -> dict:
@@ -166,17 +166,20 @@ class CabildoBook:
         m["status"] = "enacted"
         self._ev(turn, "enacted", id=m["id"], by=m["by"], text=m["text"], note=note)
 
-    def granted(self, verb: str, subject: str, turn: int) -> None:
-        """A rule-driven Governor granted the city's petition: it runs CABILDO_ASK_TURNS turns."""
-        self.__dict__.setdefault("_granted", {})["{}|{}".format(verb, subject)] = turn + int(_cfg("CABILDO_ASK_TURNS"))
+    def granted(self, verb: str, subject: str, turn: int, value: float) -> None:
+        """A rule-driven Governor granted the city's petition (the alcabala or a line of spending): it runs
+        CABILDO_ASK_TURNS turns. `value` is what he set, so the end of the term undoes that order and no later one."""
+        self.__dict__.setdefault("_granted", {})["{}|{}".format(verb, subject)] = [turn + int(_cfg("CABILDO_ASK_TURNS")), value]
 
     def grants_due(self, turn: int) -> List[tuple]:
+        """(verb, subject, value granted) of each grant whose term is over; each is forgotten here."""
         g = self.__dict__.setdefault("_granted", {})
-        due = sorted(k for k, t in g.items() if turn >= t)
-        for k in due:
-            g.pop(k)
-            self._ev(turn, "grant_ended", what=k.split("|")[0], subject=k.split("|")[1])
-        return [tuple(k.split("|")) for k in due]
+        due = sorted(k for k, v in g.items() if turn >= v[0])
+        return [tuple(k.split("|")) + (g.pop(k)[1],) for k in due]
+
+    def grant_ended(self, turn: int, verb: str, subject: str, lifted: bool) -> None:
+        """`lifted`: the Governor went back to his rule. False when a later order had already replaced the grant."""
+        self._ev(turn, "grant_ended", what=verb, subject=subject, lifted=lifted)
 
     def set_tasa(self, good: str, cap: float, turn: int) -> None:
         self.tasas[good] = round(cap, 2)
@@ -224,12 +227,12 @@ def lines_for(cab: dict, name: str, turn: int, laurels: Optional[dict] = None) -
     With `laurels` (the turn log's), a candidate and a mover are shown with their Honra: it weighs in the votes they get."""
     from c1600.sim.glossary import capped, names, more_line
     cab = cab or {}
-    hon = lambda h: "{} (Honra {:g})".format(h, laurels[h]["honra"]) if laurels and h in laurels else h
+    hon = lambda h: "{} (Honra {:g})".format(h, laurels[h]["honra"]) if laurels and (laurels.get(h) or {}).get("honra") else h   # none shown: none yet
     seats = cab.get("seats") or {}
     alc = [h for h, o in sorted(seats.items()) if o == "alcalde"]
     reg = [h for h, o in sorted(seats.items()) if o != "alcalde"]
-    L = ["Cabildo ({} seats, elected every {} turns, one vote per house; it caps prices (tasa), may break a guild and recommends "
-         "trade licences, and may ask the Governor for an order in the city's name. A house's Honra wins it votes and ayes): ".format(len(OFFICES), int(_cfg("CABILDO_TERM")))
+    L = ["Cabildo ({} seats, elected every {} turns, one vote a house; caps prices (tasa), breaks guilds, recommends "
+         "licences, petitions the Governor for the city. Honra wins votes and ayes): ".format(len(OFFICES), int(_cfg("CABILDO_TERM")))
          + ("alcaldes {}; regidores {}.".format(", ".join(alc), ", ".join(reg) or "-") if seats else "no council yet.")
          + (" You hold a seat: TASA, BREAK, NOMINATE, RESOLVE; AYE/NAY on motions." if name in seats else "")]
     cands = cab.get("candidates") or []
@@ -309,7 +312,7 @@ def chronicle_lines(events: Optional[List[dict]]) -> List[str]:
             out.append("Entra en vigor por acuerdo del Cabildo: {}.".format(e["note"] or e["text"]))
         elif k == "tasa_lapsed":
             out.append("Vence la tasa del Cabildo sobre {}.".format(e["good"]))
-        elif k == "grant_ended":
+        elif k == "grant_ended" and e.get("lifted", True):
             out.append("Cumplido el plazo de lo concedido a la ciudad, el Gobernador vuelve a su regla ({}).".format(
                 "la alcabala" if e["what"] == "TAX" else "el gasto en " + e["subject"]))
     return out

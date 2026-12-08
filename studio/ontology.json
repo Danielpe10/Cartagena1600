@@ -1332,7 +1332,7 @@
       "RESOLVE": {
         "args": "<TAX rate% | TARIFF good rate% | SPEND line amount>",
         "standing": "holds a seat; the city has no petition before the Governor",
-        "limit": "one open motion per councillor; granted, it holds CABILDO_ASK_TURNS turns under a rule-driven Governor",
+        "limit": "one open motion per councillor; a rule-driven Governor grants the alcabala or a line of spending for CABILDO_ASK_TURNS turns; a tariff stays",
         "es": "propone que la ciudad pida una orden al Gobernador"
       },
       "AYE": {

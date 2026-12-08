@@ -223,7 +223,7 @@ The alcaldes change between elections (six different houses over the 1600 run; b
 
 **What this leaves**
 
-- **Turnout is low**: the twelve candidates vote for themselves and four or five other houses lean to one of them. Two or three votes make an alcalde, and among candidates with one vote the richer sits. A cast house that stands, votes for itself and wins one other vote is level with the leaders; a gift of 20 pesos to a house with no other leaning wins its vote (`_score`: regard / 20). Whether that is too cheap is for a live run to show.
+- **Turnout is low** (true of this section's rules only; since §14 a house with no tie votes for an honoured name and 45-46 of 46 houses vote): the twelve candidates vote for themselves and four or five other houses lean to one of them. Two or three votes make an alcalde, and among candidates with one vote the richer sits. A cast house that stands, votes for itself and wins one other vote is level with the leaders; a gift of 20 pesos to a house with no other leaning wins its vote (`_score`: regard / 20). Whether that is too cheap is for a live run to show.
 - **No live run yet.** Everything above is from rule runs and tests. The first run with a model will show whether the cast stands and votes now that it is asked.
 - **The golden run.** None of its headline figures moved (the 1600 start moves no motion in 40 turns). The sizes of three turn-log keys did: `cabildo` and `relations` are smaller (the pair ledger held a record for every vote given to the richest house: about 780,000 characters over 40 turns on seed 1700, now about 253,000), `chronicle` is longer (the candidates' line). Recorded in `tests/golden/rule_city.json` with the reason.
 - **A carried tasa does move prices** where one is moved: in the 1586 run above the fish cap held for eight turns. That run is not in the golden file; its effect on the fishing houses was not measured.
@@ -239,7 +239,7 @@ The alcaldes change between elections (six different houses over the 1600 run; b
 | | Before | Now |
 |---|---|---|
 | What a model-played house is judged by | Its worth | Four ledgers, named in the GOAL rule with what earns each; a "Remembered:" line shows its Mando and Honra with rank and leader |
-| What its head wants | Nothing (the seat's tools added a want for the houses the seat started) | Every head has two traits and a want; nine of 46 want an office on seed 1700. A new head is a new man with his own want |
+| What its head wants | Nothing (the seat's tools added a want for the houses the seat started) | Every head has two traits and a want; ten of 46 want an office on seed 1700. A new head is a new man with his own want |
 | What the Cabildo pays | Mando for a turn in a seat and a motion carried, counted only at a person's desk | The same, counted for every house, plus Mando for an election won and Honra for a vote given (in an election, on a motion) |
 | Who stands, by rule | The richest | The heads who want an office, then the richest, twelve in all |
 | Whom a rule voter refuses | Nobody | The rival whose fall its head wants (`CABILDO_RULE_FOE`) |
@@ -263,7 +263,7 @@ Daniel's answers to §13's open points: Honra should help the house that propose
 | A rule voter with a tie or an interest | Votes its record and its trade | The same; a candidate's dishonour counts against him, his honour is only the tiebreak |
 | A rule voter with neither | Does not vote | Votes for an honoured name: a draw among the candidates with Honra above zero, weighted by their Honra; nobody honoured, no vote |
 | A rule councillor with no stake in a motion | AYE if its record with the mover is good | AYE if its record with the mover plus the mover's Honra is above zero: a good name carries a motion among neutrals, a bad one sinks it |
-| What a model-played house is shown | Candidates and movers by name | "Name (Honra N)" beside each, and a line saying that Honra wins votes and ayes |
+| What a model-played house is shown | Candidates and movers by name | "Name (Honra N)" beside each that has any, and a line saying that Honra wins votes and ayes |
 
 Honra is not a flat bonus on the tally. That was tried first and one house took 30 of 45 votes at every election.
 
@@ -272,7 +272,7 @@ Honra is not a flat bonus on the tally. That was tried first and one house took 
 - A councillor moves `RESOLVE TAX <rate>%`, `RESOLVE TARIFF <good> <rate>%` or `RESOLVE SPEND <line> <amount>`: the same asks a house may PETITION. One city petition or motion at a time.
 - Carried and not vetoed, it is filed in the petition book in the name of "El Cabildo" and heard **first** on the Governor's docket, ahead of any house (`politics.docket`). This is the one exception to ruling 4's order by his liking.
 - A model-played Governor answers it as any petition. A rule Governor grants what costs him nothing, and grants what costs him (a lower alcabala, more spending) only with `CABILDO_RULE_CHEST_TURNS` = 2 turns of his spending in the chest; else it lies and lapses as petitions do.
-- A grant by a rule Governor holds `CABILDO_ASK_TURNS` = 8 turns, then he goes back to his rule (chronicle: "Cumplido el plazo de lo concedido a la ciudad, el Gobernador vuelve a su regla").
+- A grant of the alcabala or of a line of spending by a rule Governor holds `CABILDO_ASK_TURNS` = 8 turns, then he goes back to his rule (chronicle: "Cumplido el plazo de lo concedido a la ciudad, el Gobernador vuelve a su regla"). The end of the term undoes only the grant's own order: if a later order has replaced it, that order stands. It answers no petition: what a house or the city asked meanwhile stays open. A granted tariff has no term, because there is no rule to return it to.
 - By rule, the most honoured councillor who does not court the Governor moves a cut of one point when the alcabala is at or above `CABILDO_RULE_TAX_TRIGGER` = 8%. A councillor whose head wants the Governor's favour votes NAY to a cut; a maker votes for a higher tariff on its good and a user for a lower one.
 - Money: nothing new is paid. The petition changes a rate the Governor already sets, through the directive he already has.
 
@@ -284,8 +284,8 @@ Honra is not a flat bonus on the tally. That was tried first and one house took 
 | Ballots cast, of 46 houses | 45-46 | not counted |
 | Largest tally, first election / later ones | 30 / 7 to 13 | not counted |
 | Tasas carried and in force | 3 (cured meat twice, fresh fish) | 3 (fresh fish) |
-| City petitions moved, carried | 4, 3 (one still open at turn 60) | 3, 3 |
-| Governor's answer | 1 denied, 1 granted for a term, 1 denied | 1 lapsed, 1 granted, 1 not yet answered |
+| City petitions moved, carried | 3, 3 | 3, 3 |
+| Governor's answer | 1 denied (he raised the alcabala instead), 1 granted for a term, 1 still open at turn 60 | 1 lapsed, 1 granted, 1 not yet filed at turn 60 |
 | Alcabala at turn 60 | 10.5% | 11% |
 
 - **The first election is a sweep.** At turn 5 only one house has any Honra, so every voter without a tie votes for it (30 votes). From the second election on the largest tally is 7 to 13.
@@ -300,4 +300,7 @@ Honra is not a flat bonus on the tally. That was tried first and one house took 
 **Open, for Daniel**
 1. ~~Honra weighs only in the Cabildo.~~ Answered the same day ("yes"): a rule house now weighs the offerer's name in every offer it answers. Each point of the name (Honra / 10, at most 3 either way) eases or tightens the term it accepts by `config.MSG_RULE_HONRA_STEP` = 5%: the price of a sale or a purchase, a guild's floor, a loan's rate, a dowry. So Honra 30 buys 15% of grace and Honra -30 costs 15%. The golden run did not move: no offer between rule houses in it turned on the name. A plain letter (`SAY`) is not answered by rule houses at all, so there is nothing for Honra to weigh there.
 2. Is eight turns the right term for a grant, and should a rule Governor ever refuse the city outright (today he grants or lets it lie)?
-3. The other motions of §13 point 3 (the local share of the alcabala, the tax for the walls, confirming a guild) are still not built.
+3. **Heard first.** The city's petition goes ahead of every house on the docket. That is an exception to ruling 4 (the docket runs by the Governor's liking) that nobody ruled on (QA, 2026-12-08). Keep it and record it in `DECISIONS.md`, or let the city wait its turn by favour like a house?
+4. The other motions of §13 point 3 (the local share of the alcabala, the tax for the walls, confirming a guild) are still not built.
+
+**After QA** (`docs/reviews/2026-12-08_c16-qa_cabildo-work.md`, RED on first review). Fixed: a slow test that the election's wake broke; the end of a term wiping a later order and closing open petitions as denied; a tariff grant given a term that never ended; tests added for the term holding, the city heard first and the rule councillor's motion. The Cabildo page was shortened. Left open: the briefing's worst case is near its budget (QA measured 8,979 of 9,000 tokens with every new line shown, before the page was shortened; the worst-case test does not seat the cast, so it does not see them); the schema is at 1,425 to 1,432 of 1,450; `laurels.POINTS` is a table in its module, not in config; the Governor's menu lists "El Cabildo" among houses and the gate refuses it for GRANT, REVOKE, FINE and SEIZE.

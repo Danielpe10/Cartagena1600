@@ -349,6 +349,8 @@ def test_the_city_asks_the_governor_through_its_cabildo_and_a_rule_governor_gran
     assert any("la ciudad pide al Gobernador" in c for tl in logs for c in tl["chronicle"])
     granted_at = e.turn
     while e.turn < granted_at + cabildo._cfg("CABILDO_ASK_TURNS") + 1:
+        if e.turn < granted_at + cabildo._cfg("CABILDO_ASK_TURNS") - 2:
+            assert e.directives.tax_rate_override == pytest.approx(want / 100)          # the grant holds through its term
         logs.append(e.run_turn())
     assert e.directives.tax_rate_override is None                                       # the term is over: his rule again
     assert any("vuelve a su regla" in c for tl in logs for c in tl["chronicle"])
@@ -363,3 +365,52 @@ def test_a_rule_governor_with_a_thin_chest_lets_the_citys_costly_petition_lie(wo
     assert aa._rule_grants_city(e, {"verb": "TAX", "want": 0.06, "base": 0.05})          # more for his chest: granted
     e.governor.treasury = 1e6
     assert aa._rule_grants_city(e, p)
+
+
+# ---- after QA's review of 2026-12-08: the term holds, ends only its own order, and the city is heard first ----
+
+def test_the_city_is_heard_before_the_house_the_governor_likes_best(world):
+    e, aa = world
+    rich = "Minas del Chocó"
+    e.politics.gift(e.turn, rich, aa.GOVERNOR, 500.0)
+    e.petitions.file(rich, "TAX", "", 0.03, 0.05, "TAX 3%", e.turn)
+    e.petitions.file(aa.CABILDO, "TAX", "", 0.04, 0.05, "TAX 4%", e.turn)
+    order = [it["house"] for it in e.politics.docket(e.turn, e.petitions.open)]
+    assert order[:2] == [aa.CABILDO, rich]
+
+
+def test_the_end_of_a_grant_undoes_its_own_order_and_no_later_one_and_answers_nobody(world):
+    e, aa = world
+    house, term = "Minas del Chocó", cabildo._cfg("CABILDO_ASK_TURNS")
+    e.directives.tax_rate_override = 0.04
+    e.cabildo.granted("TAX", "", e.turn, 0.04)
+    assert aa.city_grants_step(e, e.turn + term - 1) == 0 and e.directives.tax_rate_override == 0.04     # the term holds
+    e.directives.tax_rate_override = 0.06                              # a later order of the Governor's
+    e.petitions.file(house, "TAX", "", 0.03, 0.06, "TAX 3%", e.turn)
+    e.cabildo.events = []
+    assert aa.city_grants_step(e, e.turn + term) == 0
+    assert e.directives.tax_rate_override == 0.06 and house in e.petitions.open
+    assert [x["lifted"] for x in e.cabildo.events if x["kind"] == "grant_ended"] == [False]
+    assert not any("vuelve a su regla" in c for c in cabildo.chronicle_lines(e.cabildo.events))
+    e.cabildo.granted("TAX", "", e.turn, 0.06)                         # the grant still in force when its term ends
+    assert aa.city_grants_step(e, e.turn + term) == 1
+    assert e.directives.tax_rate_override is None and house in e.petitions.open      # his rule again; the house still waits
+    # A tariff granted to the city has no term: there is no rule to return it to.
+    e.petitions.file(aa.CABILDO, "TARIFF", "cloth", 0.1, 0.05, "TARIFF cloth 10%", e.turn)
+    aa.rule_governor(e, e.turn)
+    assert aa.CABILDO not in e.petitions.open and not e.cabildo._granted
+
+
+def test_by_rule_the_most_honoured_councillor_moves_a_cut_when_the_alcabala_is_high(world):
+    e, aa = world
+    rule = [a.name for a in e.agents if aa._rule_house(e, a.name) and aa._npc_buildings(a) and aa._want(e, a.name)[0] != "favor"]
+    e.cabildo.seats = {h: cabildo.OFFICES[i] for i, h in enumerate(rule[:4])}
+    e.laurels.deeds[rule[2]]["marriage"] = 1
+    e.governor.tax_rate = cabildo._cfg("CABILDO_RULE_TAX_TRIGGER") - 0.01
+    aa.cabildo_step(e, 6)
+    assert not [m for m in e.cabildo.open_motions() if m["kind"] == "RESOLVE"]         # below the trigger: nobody moves
+    e.cabildo.motions.clear()
+    e.governor.tax_rate = cabildo._cfg("CABILDO_RULE_TAX_TRIGGER") + 0.01
+    aa.cabildo_step(e, 6)
+    (m,) = [m for m in e.cabildo.motions.values() if m["kind"] == "RESOLVE"]
+    assert m["by"] == rule[2] and m["args"]["ask"]["rate"] == pytest.approx(e.governor.tax_rate - 0.01)

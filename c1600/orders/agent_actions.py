@@ -141,7 +141,7 @@ VERBS: Dict[str, dict] = {
     "NOMINATE": {"args": "<house>", "standing": "holds a seat; the house lacks a trade licence", "limit": "one open motion per councillor",
                   "es": "propone a una casa para licencia de comercio"},
     "RESOLVE": {"args": "<TAX rate% | TARIFF good rate% | SPEND line amount>", "standing": "holds a seat; the city has no petition before the Governor",
-                "limit": "one open motion per councillor; granted, it holds CABILDO_ASK_TURNS turns under a rule-driven Governor",
+                "limit": "one open motion per councillor; a rule-driven Governor grants the alcabala or a line of spending for CABILDO_ASK_TURNS turns; a tariff stays",
                 "es": "propone que la ciudad pida una orden al Gobernador"},
     "AYE":     {"args": "<motion id>", "standing": "holds a seat; the motion is open", "limit": "", "es": "vota sí a una moción"},
     "NAY":     {"args": "<motion id>", "standing": "holds a seat; the motion is open", "limit": "", "es": "vota no a una moción"},
@@ -2232,7 +2232,7 @@ def rule_house_answers(sim: Any, turn: int) -> int:
             continue
         t = offer["terms"]
         # The offerer's name (Daniel, 2026-12-08): an honoured house is taken at somewhat worse terms, a dishonoured one must better them.
-        k = max(0.5, 1.0 + config.MSG_RULE_HONRA_STEP * _honra(sim, offer["from"]))
+        k = 1.0 + config.MSG_RULE_HONRA_STEP * _honra(sim, offer["from"])
         if t["verb"] == "INTEL":                      # rule-driven houses neither buy nor sell reports
             apply(sim, to, "REJECT {}".format(offer["id"]), turn)
             n += 1
@@ -2976,13 +2976,20 @@ def city_grants_step(sim: Any, turn: int) -> int:
     book, n = getattr(sim, "cabildo", None), 0
     if book is None or not _rule_governor_active(sim):
         return 0
-    for verb, subject in book.grants_due(turn):
-        if verb == "TAX":
-            ok, _m = apply(sim, GOVERNOR, "TAX auto", turn)
-        elif verb == "SPEND":
-            ok, _m = apply(sim, GOVERNOR, "SPEND {} auto".format(subject), turn)
-        else:
-            ok = False
+    d, pet = sim.directives, getattr(sim, "petitions", None)
+    for verb, subject, value in book.grants_due(turn):
+        now = d.tax_rate_override if verb == "TAX" else d.spending_orders.get(subject)
+        if now is None or abs(float(now) - float(value)) > 1e-6:
+            book.grant_ended(turn, verb, subject, False)      # a later order stands in its place: not his to undo (QA, 2026-12-08)
+            continue
+        # The end of a term answers nobody: what is asked on the same matter meanwhile stays open before him.
+        held = {h: p for h, p in (pet.open if pet else {}).items() if p["verb"] == verb and p["subject"] == subject}
+        for h in held:
+            pet.open.pop(h)
+        ok, _m = apply(sim, GOVERNOR, "TAX auto" if verb == "TAX" else "SPEND {} auto".format(subject), turn)
+        if pet:
+            pet.open.update(held)
+        book.grant_ended(turn, verb, subject, ok)
         n += 1 if ok else 0
     return n
 
@@ -3009,8 +3016,10 @@ def rule_governor(sim: Any, turn: int) -> int:
                 ask.update(line=p["subject"], amount=p["want"])
             city = it["house"] == CABILDO
             ok, _m = _apply_act(sim, GOVERNOR, order_text(ask), ask, turn)
-            if ok and city and getattr(sim, "cabildo", None) is not None:
-                sim.cabildo.granted(p["verb"], p["subject"], turn)       # for a term: then he returns it to his rule
+            if ok and city and p["verb"] != "TARIFF" and getattr(sim, "cabildo", None) is not None:
+                # For a term, then he returns it to his rule. A tariff has no rule to return to: it stays.
+                sim.cabildo.granted(p["verb"], p["subject"], turn,
+                                    sim.directives.tax_rate_override if p["verb"] == "TAX" else sim.directives.spending_orders.get(p["subject"]))
             n += 1 if ok else 0
         elif it.get("case_kind") == "denounce":
             if book.favour(it["against"], turn) - it["favour"] > _p._cfg("GOV_RULE_SHELVE_MARGIN"):

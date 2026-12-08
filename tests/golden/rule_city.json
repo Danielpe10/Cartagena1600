@@ -35,7 +35,7 @@
    "log.depot.chars": 440,
    "log.events.abs": 832.63,
    "log.events.leaves": 2272,
-   "log.events.chars": 122821,
+   "log.events.chars": 122941,
    "log.exports_by_good.abs": 992.7622,
    "log.exports_by_good.leaves": 93,
    "log.exports_by_good.chars": 866,
@@ -136,7 +136,7 @@
    "log.depot.chars": 440,
    "log.events.abs": 0.0,
    "log.events.leaves": 1942,
-   "log.events.chars": 110192,
+   "log.events.chars": 110211,
    "log.exports_by_good.abs": 1082.0435,
    "log.exports_by_good.leaves": 104,
    "log.exports_by_good.chars": 968,
@@ -239,7 +239,7 @@
    "log.depot.chars": 330,
    "log.events.abs": 0.0,
    "log.events.leaves": 1666,
-   "log.events.chars": 92104,
+   "log.events.chars": 92215,
    "log.exports_by_good.abs": 720.6919,
    "log.exports_by_good.leaves": 69,
    "log.exports_by_good.chars": 645,
@@ -331,6 +331,7 @@
   "A cast house's hands are held at what they are until its agent orders a change (agent_actions.hold_cast_hands, called from expire; an empty works still takes its first crew by the rule): the building's own rule no longer hires for a cast house. Moves the scripted run only (its cast of two); the two rule-driven runs are unchanged. Live run 2026-12-07",
   "Cabildo reworked after the live runs of 2026-12-07 and 12-08 (POLITICS_DESIGN.md section 12): rule houses declare two turns before an election and twelve stand; a rule voter votes its record and its trade and otherwise does not vote, so the pair ledger no longer holds a vote for the richest house from every house; the candidates are told in the chronicle. No headline figure moved: only the sizes of the cabildo, relations and chronicle keys.",
   "Every house has a head with two traits and a want (character.py) and is counted in the ledgers of deeds (laurels.py, new key laurels); rule houses whose head wants an office stand for the Cabildo before the richest; the elected event names who voted. No headline figure moved: the people, cabildo, relations and chronicle keys changed size and laurels is new.",
-  "Honra weighs in rule votes and ayes (uncommitted voters now cast a ballot for an honoured name, so the relations record grows); the Cabildo may send the city's petition to the Governor (RESOLVE)"
+  "Honra weighs in rule votes and ayes (uncommitted voters now cast a ballot for an honoured name, so the relations record grows); the Cabildo may send the city's petition to the Governor (RESOLVE)",
+  "cabildo-work rebased on main after building-names (#54): only the events text length moves (place names in the Cabildo branch's events)"
  ]
 }
