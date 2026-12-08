@@ -445,6 +445,10 @@ houses and the Governor, `grok-4.20-0309-non-reasoning`. 142 calls, none failed;
   added for each defect found): Casa Aguirre sent "HIRE 1 workshop" on six decisions running, each refused (four for want
   of cloth, one for unsold stock, one for idle hands), with the refusal in its books each time; Taller Moreau cut its price six times with the books saying
   the price had moved one way several times. The agent is shown what happened and does not act on it.
+- **Memory, second version: designed, ruled, M0 and M1 built** (2026-12-08; `AGENT_MEMORY_DESIGN.md`, ruling A22).
+  A run's agents are scored on five measures from its saved memory (`agent_eval.py --score-run`); the orders tab
+  is one line a kind of order with the refusal's reason whole; margin per piece is kept turn by turn. Undertakings
+  and blockers (M2) and lessons by relevance (M3) are not built. Not yet seen in a live run.
 - **Open, the wall** (`docs/reviews/2026-12-08_c16-tracer_wall-never-starts.md`): a stretch is cried only when the
   treasury holds its ceiling plus `MURALLA_TREASURY_FLOOR`; the cast Governor kept tax at 3% and spent every line,
   so the treasury stood at 96 at turn 20 against 536 by the rule. Rule-only, the 1586 city first cries a stretch at
