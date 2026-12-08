@@ -204,3 +204,27 @@ def test_a_good_the_house_feeds_to_its_own_works_is_not_a_glut():
     assert agent_actions.unsold_glut(sim, a, a.name, farm) is None
     o = agent_actions.orders_open(sim, a.name, None)
     assert any('"verb":"HIRE"' in l and '"where":"farm"' in l for l in o["help"])
+
+
+def test_a_stock_that_is_not_growing_is_not_a_glut_and_the_forecast_agrees_with_the_gate(sim):
+    """QA 2026-12-08: a house was judged on the stock it started with, and the options table (a copy with two turns
+    of log) offered a HIRE the gate refused."""
+    from c1600.sim import config
+    house = _only(sim, "farm")
+    f = house.farms[0]
+    good = agent_actions._output_good(f)
+    for _ in range(4):
+        agent_actions.expire(sim, sim.turn)
+        sim.run_turn()
+    _selling(sim, house, good, 0.0)
+    row = next(a for a in sim.log[-config.AGENT_HIRE_USE_TURNS]["agents"] if a["name"] == house.name)
+    row["inventory"][good] = 300.0                                             # what the store held three turns ago
+    house.inventory[good] = 300.0                                              # the same today, none sold: not piling up
+    assert agent_actions.unsold_glut(sim, house, house.name, f) is None
+    ok, msg = agent_actions.apply(sim, house.name, "HIRE 4 farm", sim.turn)
+    assert ok, msg
+    house.inventory[good] = 800.0
+    assert agent_actions.unsold_glut(sim, house, house.name, f) is not None
+    clone = agent_actions._clone(sim, 1)
+    twin = next(a for a in clone.agents if a.name == house.name)
+    assert agent_actions.unsold_glut(clone, twin, twin.name, twin.farms[0]) is not None   # the copy keeps enough log to say so

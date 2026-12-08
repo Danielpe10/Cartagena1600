@@ -5712,6 +5712,8 @@ if __name__ == '__main__':
                    help="Roster of houses (config.SCENARIO_CONFIGS). Default: cartagena_1600 with --start 1586, "
                         "else default")
     args = p.parse_args()
+    if args.speed is not None and not (3 <= args.speed <= 600):
+        p.error("--speed: de 3 a 600 segundos por turno")
     args.scenario = scenario_for(args.start, args.scenario)
 
     # Another server already answering on this port would take the browser's requests: on Windows two servers can
