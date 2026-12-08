@@ -1499,6 +1499,7 @@
       "people.ensure",
       "people.tick",
       "people.resolve_probanzas",
+      "engine._draw_characters",
       "gremios.sweep",
       "petitions.sweep",
       "messages.sweep",
@@ -1557,6 +1558,7 @@
       "intel.snapshot",
       "relations.absorb",
       "relations.snapshot",
+      "engine._count_laurels",
       "ledger.snapshot",
       "engine._print_turn"
     ]
@@ -1715,6 +1717,10 @@
         "from": [
           "relations"
         ]
+      },
+      "laurels": {
+        "set_in": "engine.run_turn",
+        "from": []
       },
       "chronicle": {
         "set_in": "engine.run_turn",
@@ -1919,13 +1925,13 @@
       "brain -> foundations": 4,
       "brain -> orders": 1,
       "brain -> run": 1,
-      "brain -> world": 7,
+      "brain -> world": 8,
       "orders -> foundations": 6,
-      "orders -> world": 8,
+      "orders -> world": 9,
       "run -> foundations": 6,
       "run -> orders": 2,
       "run -> view": 1,
-      "run -> world": 30,
+      "run -> world": 31,
       "view -> brain": 2,
       "view -> foundations": 11,
       "view -> orders": 3,
@@ -2177,6 +2183,11 @@
           "layer": "world",
           "about": "c1600/systems/cabildo.py -- the city council: seats, elections, motions, the Governor's veto (docs/POLITICS_DESIGN.md, P3)."
         },
+        "c1600.systems.character": {
+          "file": "c1600/systems/character.py",
+          "layer": "world",
+          "about": "c1600/systems/character.py -- who the head of a house is: two traits and one want (docs/GAME_CONCEPT.md, sections 15 and 17)."
+        },
         "c1600.systems.fleet": {
           "file": "c1600/systems/fleet.py",
           "layer": "world",
@@ -2196,6 +2207,11 @@
           "file": "c1600/systems/intel.py",
           "layer": "world",
           "about": "c1600/systems/intel.py — what agents know of one another, what they sell, and whether it was true"
+        },
+        "c1600.systems.laurels": {
+          "file": "c1600/systems/laurels.py",
+          "layer": "world",
+          "about": "c1600/systems/laurels.py -- the four ledgers a house is remembered by (docs/GAME_CONCEPT.md, sections 5 and 14)."
         },
         "c1600.systems.market": {
           "file": "c1600/systems/market.py",

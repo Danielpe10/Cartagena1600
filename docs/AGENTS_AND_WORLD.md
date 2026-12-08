@@ -485,3 +485,7 @@ seven houses and the Governor, `grok-4.20-0309-non-reasoning`, 25 seconds a turn
 - **The Cabildo ran on rule houses alone**: no cast house stood, voted or moved in 40 turns; one house took 28-31
   votes at every election; the council fell from 8 seats to 6; 5 of 7 motions vanished at an election. Causes and
   the changes made are in `docs/POLITICS_DESIGN.md` §12 (branch `cabildo-work`). Not yet run with a model.
+- **Wants and ledgers, the same day and branch.** The brain's GOAL rule no longer says worth alone counts: every head has
+  two traits and a want, every house is counted in Mando, Honra and Sombra by the engine, and a model-played house is
+  shown both (`GAME_CONCEPT.md` §19, `POLITICS_DESIGN.md` §13). Answer 3 of `GAME_CONCEPT.md` §17 is thereby built
+  city-wide. Its effect on how the agents play is not measured: no live run yet.

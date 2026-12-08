@@ -54,6 +54,7 @@ from c1600.systems import gremios as _gremios
 from c1600.systems import petitions as _petitions
 from c1600.systems import messages as _messages
 from c1600.systems import relations as _relations
+from c1600.systems import laurels as _laurels
 from c1600.sim import chronicle as _chronicle
 from c1600.systems import people as _people
 from c1600.systems import intel as _intel
@@ -366,6 +367,7 @@ class SimEngine:
         self.petitions  = _petitions.PetitionBook()   # what houses ask of the Governor
         self.messages   = _messages.MessageBook()     # what agents say to one another
         self.relations  = _relations.RelationBook()   # what has passed between each pair of agents
+        self.laurels    = _laurels.Ledgers()          # the deeds each house is remembered by (laurels.py)
         self.people     = _people.PeopleBook(seed)        # the families behind the houses
         self.intel      = _intel.IntelBook(seed)          # what agents know of one another, and whether it was true
         self.politics   = _politics.PoliticsBook()        # debts, gifts, cases before the Governor, licences granted
@@ -1807,6 +1809,18 @@ class SimEngine:
     # Single turn
     # ------------------------------------------------------------------
 
+    def _draw_characters(self, t: int) -> None:
+        from c1600.orders import agent_actions as _aa      # the rivals a want may name are read in the orders layer
+        _aa.characters_step(self, t)
+
+    def _count_laurels(self, turn_log: dict, t: int) -> dict:
+        """The deeds a house is remembered by, counted from this turn's log: Mando, Honra, Sombra (laurels.py)."""
+        if not hasattr(self, "laurels"):          # a world saved before 2026-12-08
+            self.laurels = _laurels.Ledgers()
+        self.laurels.absorb(turn_log)
+        live = [a.name for a in self.agents if not a.bankrupt]
+        return self.laurels.points(live, {n: self.politics.favour(n, t) for n in live})
+
     def run_turn(self) -> dict:
         """
         Execute one complete simulation turn.
@@ -1823,6 +1837,7 @@ class SimEngine:
         self.people.tick(t, {a.name for a in self.agents if not a.bankrupt},
                          fever=any("Fever" in str(getattr(ev, "name", "")) for ev in self.active_events))
         self.people.resolve_probanzas(t)          # proofs of limpieza that are due are read (S1)
+        self._draw_characters(t)                  # each head's traits and want, drawn once per person (character.py)
         self.gremios.sweep(self.agents, t)
         self.petitions.sweep({a.name for a in self.agents if not a.bankrupt}, t)
         self.messages.sweep({a.name for a in self.agents if not a.bankrupt} | {"El Gobernador"}, t)
@@ -2806,6 +2821,7 @@ class SimEngine:
         turn_log["intel"] = self.intel.snapshot()
         self.relations.absorb(turn_log)
         turn_log["relations"] = self.relations.snapshot()
+        turn_log["laurels"] = self._count_laurels(turn_log, t)
         turn_log["chronicle"] = _chronicle.entries(turn_log, self.log[-1] if self.log else None)
         turn_log["flows"] = self.ledger.snapshot()
         turn_log["flows"]["money_stock"] = round(self.money_stock(), 2)

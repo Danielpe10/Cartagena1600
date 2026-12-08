@@ -3209,6 +3209,37 @@ def _score(sim: Any, voter: str, other: str, turn: int) -> float:
     return s
 
 
+def characters_step(sim: Any, turn: int) -> int:
+    """Each head of a house gets his two traits and his want (character.py), drawn once per person: at the start,
+    and again for an heir. Returns how many were drawn this turn. The rivals a want may name are the houses of
+    the same trade, which is why this is done here and not in the people's book."""
+    from c1600.systems import character as _ch
+    ppl = getattr(sim, "people", None)
+    if ppl is None:
+        return 0
+    chars, wants = ppl.__dict__.setdefault("characters", {}), ppl.__dict__.setdefault("wants", {})
+    n = 0
+    for a in getattr(sim, "agents", None) or []:
+        h = ppl.households.get(a.name)
+        if h is None or getattr(a, "bankrupt", False):
+            continue
+        head = ppl.head(a.name)
+        hh = {"head": {"name": head["name"]} if head else {}, "successions": h["successions"], "children": ppl._living(a.name, "child")}
+        key = _ch.person_key(a.name, hh)
+        if (chars.get(a.name) or {}).get("key") == key:
+            continue
+        rivals = [x.split(" (")[0] for x in partners(sim, a.name)["rivals"]] if getattr(a, "buildings", None) else []
+        chars[a.name] = dict(_ch.draw(getattr(sim, "seed", 0) or 0, a.name, hh, rivals, wants), key=key)
+        n += 1
+    return n
+
+
+def _want(sim: Any, name: str) -> Tuple[str, str]:
+    """(want, the rival it names) of the head of this house; ("", "") when none is drawn."""
+    c = getattr(getattr(sim, "people", None), "__dict__", {}).get("characters", {}).get(name) or {}
+    return c.get("want", ""), c.get("rival", "")
+
+
 def _trade(agent: Any) -> Tuple[set, set]:
     """(goods the house makes, goods its works take in)."""
     if agent is None:
@@ -3258,9 +3289,11 @@ def cabildo_step(sim: Any, turn: int) -> int:
             book.enacted(m, turn, _enact(sim, m, turn))
         n += 1
     if book.canvass_open(turn) and not book.canvassed(turn):
-        # The richest rule-driven houses declare ahead of the vote, so the names are public while a house may
-        # still vote for them or court them. Counted among rule houses: a cast house's wealth takes no place.
-        rich = sorted([a for a in sim.agents if _npc_buildings(a) and _rule_house(sim, a.name)], key=lambda a: (-float(a.gold), a.name))
+        # Rule-driven houses declare ahead of the vote, so the names are public while a house may still vote for
+        # them or court them: first the heads who want an office (character.py), then the richest, up to
+        # CABILDO_RULE_STAND_TOP. Counted among rule houses: a cast house's wealth takes no place.
+        rich = sorted([a for a in sim.agents if _npc_buildings(a) and _rule_house(sim, a.name)],
+                      key=lambda a: (_want(sim, a.name)[0] != "oficio", -float(a.gold), a.name))
         for a in rich[:int(_c._cfg("CABILDO_RULE_STAND_TOP"))]:
             if a.name not in book.candidates:
                 apply(sim, a.name, "STAND", turn)
@@ -3274,7 +3307,9 @@ def cabildo_step(sim: Any, turn: int) -> int:
             else:
                 # The record between them, then its trade; the richer only between two it leans to alike. A house
                 # that leans to no candidate does not vote: wealth alone wins no vote (cabildo.py; ruling P2).
-                lean = {c: _score(sim, a.name, c, turn) + _interest(sim, a.name, c) for c in book.candidates}
+                foe = _want(sim, a.name)                     # a head who wants a rival's fall does not seat him
+                lean = {c: _score(sim, a.name, c, turn) + _interest(sim, a.name, c)
+                           - (float(_c._cfg("CABILDO_RULE_FOE")) if foe == ("ruina", c) else 0.0) for c in book.candidates}
                 choice = max(book.candidates, key=lambda c: (lean[c], float(getattr(_find_agent(sim, c), "gold", 0.0)), c))
                 if lean[choice] <= 0:
                     continue

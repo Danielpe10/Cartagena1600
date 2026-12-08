@@ -11,7 +11,7 @@ The game is one importable package, `c1600/`. Imports are absolute (`from c1600.
 ```
 c1600/
   sim/        engine, config, ledger, resources, glossary, events, chronicle, worldstate
-  systems/    market, town, governor, gremios, politics, cabildo, residencia, intel, messages,
+  systems/    market, town, governor, gremios, politics, cabildo, residencia, intel, messages, character, laurels,
               petitions, relations, people, obras, muralla, fleet, world, trade_policy
   houses/     the rule-driven houses and merchants (was agents/), and player.py (a player's house is a house)
   buildings/  farm, mill, workshop, bodega, housing

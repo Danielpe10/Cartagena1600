@@ -36,8 +36,9 @@ DEFAULTS = {
     "CABILDO_MOTION_TTL": 2,           # turns a motion stays open for votes
     "CABILDO_TASA_TURNS": 8,           # turns a tasa stays in force
     "CABILDO_CANVASS_TURNS": 2,        # turns before an election on which rule-driven houses declare: the names are public
-    "CABILDO_RULE_STAND_TOP": 12,      # this many of the richest rule-driven houses stand (more than there are seats)
+    "CABILDO_RULE_STAND_TOP": 12,      # this many rule-driven houses stand (more than there are seats): the heads who want an office, then the richest
     "CABILDO_RULE_INTEREST": 1.0,      # a rule voter's leaning for each good that puts a candidate on its side of a tasa, or against
+    "CABILDO_RULE_FOE": 5.0,           # ... and against the rival whose fall its head wants (character.py)
     "CABILDO_RULE_TASA_TRIGGER": 1.30, # a rule councillor moves a tasa on its input when the market is this far over base
     "CABILDO_RULE_TASA_AT": 1.10,      # ... at this multiple of base
     "CABILDO_BRIEFING_TALLY": 3,       # candidates of the last election named with their votes in a house's Cabildo tab
@@ -107,7 +108,8 @@ class CabildoBook:
         self.seats = {h: OFFICES[i] for i, h in enumerate(order)}
         self.term_from, self.last_result = turn, dict(tally)
         self._ev(turn, "elected", seats=dict(self.seats), tally=dict(tally),
-                 new=[h for h in self.seats if h not in old], out=[h for h in old if h not in self.seats])
+                 new=[h for h in self.seats if h not in old], out=[h for h in old if h not in self.seats],
+                 voters=sorted(v for v, c in self.ballots.items() if v in alive and c in tally))
         self.candidates, self.ballots = [], {}
         for m in self.motions.values():
             if m["status"] == "open" and m["by"] not in self.seats:   # its mover is out: the motion falls, and is told
@@ -142,11 +144,11 @@ class CabildoBook:
             seated = {h: v for h, v in m["votes"].items() if h in self.seats}
             ayes, nays = sum(1 for v in seated.values() if v), sum(1 for v in seated.values() if not v)
             if n and ayes * 2 > n:
-                m["status"], m["passed"] = "passed", turn
+                m["status"], m["passed"], m["closed"] = "passed", turn, turn
                 self._ev(turn, "carried", id=m["id"], by=m["by"], text=m["text"], ayes=ayes, nays=nays)
                 carried.append(m)
             elif (n and nays * 2 >= n) or turn - m["filed"] >= int(_cfg("CABILDO_MOTION_TTL")):
-                m["status"] = "failed"
+                m["status"], m["closed"] = "failed", turn
                 self._ev(turn, "failed", id=m["id"], by=m["by"], text=m["text"], ayes=ayes, nays=nays)
         return carried
 

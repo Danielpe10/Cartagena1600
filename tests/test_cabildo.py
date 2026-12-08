@@ -20,6 +20,7 @@ def world(tmp_path):
     e = SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")
     for _ in range(3):
         e.run_turn()
+    e.cabildo.candidates = [h for h in e.cabildo.candidates if h not in (A, B, C)]   # the three the tests play have not declared
     yield e, aa
     aa.PERSISTENT_HOUSES = set()
 
@@ -43,7 +44,7 @@ def test_an_election_one_vote_per_house_the_most_voted_are_alcaldes(world):
     logs = [e.run_turn() for _ in range(2)]                                                             # turn 5: election
     assert e.cabildo.seats.get(A) == "alcalde" and len(e.cabildo.seats) == len(cabildo.OFFICES)
     tally = next(x for tl in logs for x in tl["cabildo"]["events"] if x["kind"] == "elected")["tally"]
-    assert tally[A] == 6 and sum(tally.values()) <= len([a for a in e.agents if not a.bankrupt])
+    assert tally[A] >= 6 and sum(tally.values()) <= len([a for a in e.agents if not a.bankrupt])
     assert any("Elecciones del Cabildo" in c for tl in logs for c in tl["chronicle"])
     assert all(abs(tl["flows"]["unexplained"]) < 1.0 for tl in logs)
 

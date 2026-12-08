@@ -771,6 +771,37 @@ def relation_lines(tl: dict, name: str) -> List[str]:
         return []
 
 
+def character_words(tl: dict, name: str) -> str:
+    """The head's two traits and his want, for the 'Who:' line (character.py; GAME_CONCEPT.md section 17, answer 3)."""
+    c = (((tl.get("people") or {}).get("households") or {}).get(name) or {}).get("character")
+    if not c:
+        return ""
+    try:
+        from c1600.systems.character import WANT_LEDGER
+        led = WANT_LEDGER.get(c["want"], "")
+    except Exception:
+        led = ""
+    return ("The head of this house is {} and {} ({}; {}). Above all he wants: {}{}. Weigh that want beside your worth: "
+            "a want may be worth some pesos.").format(c["traits"][0], c["traits"][1], c["trait_notes"][0], c["trait_notes"][1],
+                                                      c["want_text"], " (counted in {})".format(led) if led else "")
+
+
+def laurel_line(tl: dict, name: str) -> str:
+    """Where the house stands in the ledgers of deeds (laurels.py): Mando and Honra with rank and leader, Sombra its own only."""
+    t = tl.get("laurels") or {}
+    me = t.get(name)
+    if not me:
+        return ""
+    parts = []
+    for led, word in (("mando", "Mando"), ("honra", "Honra")):
+        first = max(sorted(t), key=lambda h: t[h][led])
+        rank = 1 + sum(1 for h in t if t[h][led] > me[led])
+        parts.append("{} {:g} (rank {} of {}{})".format(word, me[led], rank, len(t),
+                     "" if first == name or t[first][led] <= 0 else "; first {} {:g}".format(first, t[first][led])))
+    parts.append("Sombra {:g} (yours alone to know)".format(me["sombra"]))
+    return "; ".join(parts)
+
+
 def politics_news(tl: dict, name: str) -> List[str]:
     """What in this turn's debts, cases, gifts and Cabildo business should wake this agent (docs/TOKEN_ECONOMY.md, T2).
     Each line is a reason to be asked now; nothing here means nothing political needs it."""
@@ -951,6 +982,8 @@ def build_unified_prompt(city: dict, speakers: List[dict], memory: Dict[str, deq
         lines.extend(sp.get("economics") or [])
         if sp.get("_score"):
             lines.append("Standing:   {}".format(sp["_score"]))
+        if sp.get("_laurels"):
+            lines.append("Remembered: {}".format(sp["_laurels"]))
         for a in ([] if sp.get("_cast") else sp["actions"]):          # a cast house has its books; the raw log is noise
             lines.append("House log:  {}".format(a))
         lines.append("FLAGS:      {}".format(" | ".join(sp["flags"]) if sp["flags"] else "none"))
@@ -1052,9 +1085,13 @@ def build_unified_prompt(city: dict, speakers: List[dict], memory: Dict[str, deq
     lines.append("- A price cut is only worth it if total takings rise. If you cut and takings did not rise,")
     lines.append("  the city cannot absorb more: stop cutting, and make less or raise the price instead.")
     if any(sp.get("_cast") for sp in speakers):
-        lines.append("- GOAL: make your own house as rich as you can. Your worth is what counts; 'Standing' shows your")
-        lines.append("  rank among the houses for reference only. A rival's loss is not, by itself, your gain.")
-        lines.append("  Worth counts cash in full and stock at half its price: unsold goods are not riches.")
+        lines.append("- GOAL: a house is remembered by four ledgers, and yours is judged by its worth AND by what its head")
+        lines.append("  wants ('Who'). Caudal: worth ('Standing'; cash in full, stock at half its price: unsold goods are")
+        lines.append("  not riches). Mando: a seat in the Cabildo each turn you hold it, an election won, a motion you")
+        lines.append("  carried, a petition or licence granted, the Governor's favour. Honra: a marriage, a guild floor")
+        lines.append("  kept, a gift to a house, a debt paid, a vote given in an election or on a motion; lost by a broken")
+        lines.append("  floor, contraband found, an office lost. Sombra: what is done unseen. 'Remembered' shows where you")
+        lines.append("  stand. A ruined house is remembered for nothing; a rival's loss is not, by itself, your gain.")
         lines.append("- INPUTS: by its own rule the house buys a few turns of input ahead and STOPS buying while")
         lines.append("  unsold output fills the store. STOCK replaces that rule with a level you choose. Set it to")
         lines.append("  SEVERAL turns of what your hands use (see 'Input'): a level below one turn's use leaves hands")
@@ -2109,6 +2146,10 @@ class Cerebro:
             sp["_has_rival"] = bool(rivals)
             sp["_gremio_news"] = gremio_news(tl, name, good) + petition_news(tl, name) + inbox_news(tl, name) + politics_news(tl, name)
             self._succession(tl, name, sp, m)
+            who = character_words(tl, name)              # after the succession: an heir is another man, with his own want
+            if who:
+                sp["persona"] = "{} {}".format(sp.get("persona", ""), who).strip()
+            sp["_laurels"] = laurel_line(tl, name)
 
     def _seen_before(self, name: str, rows: List[str]) -> List[str]:
         try:

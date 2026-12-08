@@ -1,6 +1,6 @@
 # Politics, favour and debt — design
 
-**Status:** P1–P5 **built and committed** 2026-12-02 (night): debt book, favour and the Governor's powers, Cabildo, contraband and denunciation, the residencia's integrity count. See §9–§11. The Cabildo was reworked on 2026-12-08 after the live runs (§12), which replaces the election and voting rules of §10. Jail is for later. **Part of:** Line B, pieces B4 (Cabildo), B6 (favour, gifts, contraband), and the debt layer of B2 in `docs/AGENTS_AND_WORLD.md`. **Builds on:** the Governor as an agent, petitions, the residencia, the pair ledger, letters, intel (`docs/INTEL_AND_LIES.md`).
+**Status:** P1–P5 **built and committed** 2026-12-02 (night): debt book, favour and the Governor's powers, Cabildo, contraband and denunciation, the residencia's integrity count. See §9–§11. The Cabildo was reworked on 2026-12-08 after the live runs (§12), which replaces the election and voting rules of §10; why a house would care for a seat is §13. Jail is for later. **Part of:** Line B, pieces B4 (Cabildo), B6 (favour, gifts, contraband), and the debt layer of B2 in `docs/AGENTS_AND_WORLD.md`. **Builds on:** the Governor as an agent, petitions, the residencia, the pair ledger, letters, intel (`docs/INTEL_AND_LIES.md`).
 
 ## 1. Aim
 
@@ -229,3 +229,25 @@ The alcaldes change between elections (six different houses over the 1600 run; b
 - **A carried tasa does move prices** where one is moved: in the 1586 run above the fish cap held for eight turns. That run is not in the golden file; its effect on the fishing houses was not measured.
 - Not built, as before: the local share of the alcabala as a motion, confirming a guild, a ban on re-forming a broken guild, the two-monthly price deputies as an office.
 - Rule houses still do not canvass: they neither give gifts nor write for votes.
+
+## 13. Why a house would stand: wants and the ledgers (2026-12-08, same branch)
+
+**The review.** §12 made it possible for a model-played house to stand and vote. It gave it no reason to. What the council had done in two live runs was nothing: 15 motions moved, none carried, no tasa in force on any turn. And the brain's GOAL rule read "make your own house as rich as you can": a seat that caps a price now and then is not worth an order to a house judged by its worth alone. The game's own design already answers this (`GAME_CONCEPT.md` §5: a house is remembered by four ledgers, Mando among them; §17, answer 3: a model-played house weighs a want of its own), but both lived only in the human seat's tools.
+
+**What changed** (the detail is in `GAME_CONCEPT.md` §19)
+
+| | Before | Now |
+|---|---|---|
+| What a model-played house is judged by | Its worth | Four ledgers, named in the GOAL rule with what earns each; a "Remembered:" line shows its Mando and Honra with rank and leader |
+| What its head wants | Nothing (the seat's tools added a want for the houses the seat started) | Every head has two traits and a want; nine of 46 want an office on seed 1700. A new head is a new man with his own want |
+| What the Cabildo pays | Mando for a turn in a seat and a motion carried, counted only at a person's desk | The same, counted for every house, plus Mando for an election won and Honra for a vote given (in an election, on a motion) |
+| Who stands, by rule | The richest | The heads who want an office, then the richest, twelve in all |
+| Whom a rule voter refuses | Nobody | The rival whose fall its head wants (`CABILDO_RULE_FOE`) |
+
+**Seen in a rule run** (seed 1700, 1600 start, 40 turns): eight seats at every election; the alcaldes are seven different houses over nine elections. No figure of the economy moved (money in the houses and the treasury are to the peso those of the run before the change).
+
+**Open, for Daniel**
+1. **The points are proposals** (`laurels.POINTS`): is a vote worth Honra at all, and is 1 right against a marriage's 20?
+2. **Honra for voting is the only pay for the many** who will never hold a seat. Other pay was considered and not built because each moves the economy or a ruling: a councillor's petition heard first on the Governor's docket (ruling 4 orders the docket by his liking), a stipend for office, the alcaldes hearing debt cases in place of the Governor.
+3. **What the council can decide is still small.** The motions that would make it matter to every house are designed and not built: the local share of the alcabala and the tax for the walls (`GAME_CONCEPT.md` §6: "the tax for them is a Cabildo vote"), the city's own petition to the Governor, confirming a guild. Each moves money, and the MVP plan freezes rules that move the golden figures.
+4. **Rule houses still do not canvass** (a gift or a letter for a vote). It would make elections move between years; a gift is a transfer between houses, so it moves the golden figures a little.
