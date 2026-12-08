@@ -23,8 +23,11 @@
 | 9 | **The same purse for every house**, whatever its trade; how much is set by the measurements in step P2 (was Q3) |
 | 10 | **The lenient terms of §7 K1 stand as proposed**: 8 turns' grace, payment only from surplus, the rest forgiven at turn 40 (was Q5) |
 | 11 | **"Thrive" means**: by turn 40 at least three houses in four are worth more than at turn 1, and the median house at least 1.5 times its start. Starting targets, to revisit after P2 (was Q4) |
+| 12 | **The slow clock stops in the prologue**: no interest, ageing, births, town growth or office terms until Act I (was Q1) |
+| 13 | **Santo Domingo's fall is given by its Spanish date, 11 January 1586** (was Q6; §4) |
+| 14 | **The Church's lending waits for the Church step** of `SOCIETY_FAITH_INQUISITION.md`; the restart must work without it (was Q8) |
 
-These replace the "Start" row of `GAME_CONCEPT.md` §2 (see the note there) and are entered in `DECISIONS.md` as N1-N11. Rulings 4-11 were given the same day, after the first draft.
+These replace the "Start" row of `GAME_CONCEPT.md` §2 (see the note there) and are entered in `DECISIONS.md` as N1-N14. Rulings 4-14 were given the same day, after the first draft.
 
 ## 2. The shape
 
@@ -40,13 +43,11 @@ A house is drawn at random from those the seat can hold (merchant houses with no
 
 `UNITS_AND_TIME.md` ruled that a turn shows **one week of market** and moves the calendar **one season**. The run-up to the raid (Santo Domingo falls in January; the sails come on 19 February) is shorter than one season, so the prologue cannot use the season clock.
 
-**Proposal:** in the prologue a turn is still one week of market, and the calendar moves **half a month**. The slow layer (interest, ageing, births, town growth, office terms) runs at a sixth of its rate or is held. Everything slow that matters in the prologue is scripted news anyway.
+**Proposal:** in the prologue a turn is still one week of market, and the calendar moves **half a month**. The slow layer (interest, ageing, births, town growth, office terms) **stops** (ruling 12). Everything slow that matters in the prologue is scripted news anyway.
 
 - Ten turns, P1-P10. At about one lesson a turn that is enough, and short enough for one evening.
 - The game shows the date, not the season: "15 de noviembre de 1585".
 - Act I turn 1 is spring 1586, after Drake leaves (as `LORE_1586.md` §8 already takes it).
-
-**Open (Q1):** hold the slow layer, or run it at a sixth? Holding it is simpler and nothing in five months of history needs it.
 
 ## 4. The calendar of news
 
@@ -57,14 +58,15 @@ Dates are Spanish (Gregorian), as in `LORE_1586.md`. The English accounts give t
 | P1 | 1 Oct 1585 | Word that the King has named a new governor to replace the present one and take his *residencia* (the review of his term). In history: Pedro de Lodeña replacing Busto | Named 30 Aug 1585: CONFIRMED (`LORE_1586.md` §4). When the news reached the city: **game-placed** |
 | P4 | 15 Nov | Rumour: an English fleet has landed at Bayona and Vigo, in Galicia, and plundered churches | **New.** The fleet left Plymouth 24 Sep (English date 14 Sep) and lay at Bayona and Vigo 11-21 Oct (English 1-11 Oct): LIKELY (Library of Congress). When the news reached the Indies: **game-placed** |
 | P6 | 15 Dec | Rumour: the same fleet has burned Santiago in the Cape Verde islands. Where is it going? | **New.** At Santiago from 27 Nov (English 17 Nov, Library of Congress); Wikipedia gives 11-28 Nov, calendar not stated: LIKELY, the dates disagree. Arrival of the news: **game-placed** |
-| P8 | 15 Jan 1586 | **"Llega aviso: Santo Domingo ha caído en manos inglesas."** The light boat from Santo Domingo's governor | The fall and the warning boat: CONFIRMED (`LORE_1586.md` §3). **To check:** `LORE_1586.md` gives the fall as 1 January. If that is the English date, the Spanish date is 11 January. The boat's arrival date is game-placed either way |
-| P8-P9 | Jan-Feb | Busto musters about 450 arquebusiers, 100 pikemen, 54 horse and 100 archers; powder and lead are short; women, children, gold, silver and cloth are sent out of the city; the galley captains quarrel about where to put the galleys | CONFIRMED (`LORE_1586.md` §3) |
+| P8 | 15 Jan 1586 | Rumour: English sails seen off Hispaniola | Game-placed (Drake was at Santo Domingo from 11 January) |
+| P9 | 1 Feb | **"Llega aviso: Santo Domingo ha caído en manos inglesas."** The light boat from Santo Domingo's governor | The fall and the warning boat: CONFIRMED (`LORE_1586.md` §3). The fall on 11 January (Spanish date; ruling 13): the English accounts give New Year's Day, and England kept the old calendar, ten days behind; no source found states the calendar outright: LIKELY. The boat's arrival date is game-placed |
+| P9-P10 | Feb | Busto musters about 450 arquebusiers, 100 pikemen, 54 horse and 100 archers; powder and lead are short; women, children, gold, silver and cloth are sent out of the city; the galley captains quarrel about where to put the galleys | CONFIRMED (`LORE_1586.md` §3) |
 | P10 | 15 Feb | The eve. Fishermen report sails to the north | Game-placed |
 | scene | 19 Feb - 24 Apr | The raid (§5) | CONFIRMED (`LORE_1586.md` §3) |
 
 **Real names.** Ruling D9 (`MAP_1586.md`, approved 2026-12-04 in `ART_ACT1_ASHES.md` §8): real names in the title card and the history text, invented people in the mechanics (ruling S5). So the news, the chronicle and the raid scene name Drake, Busto, Lodeña and Antonelli. The Governor the player petitions, gifts and musters for is the game's invented stand-in (`c1600/systems/residencia.py`), and the news about Lodeña reaches the player as "the King has named his successor".
 
-**Rumours are intel.** P4 and P6 arrive as unconfirmed reports, the kind `INTEL_AND_LIES.md` already carries, so houses (and agents) can disbelieve them. The aviso of P8 is certain. The market reacts from P4: powder, lead, arms and food stores rise; a house that bought early sells dear.
+**Rumours are intel.** P4 and P6 arrive as unconfirmed reports, the kind `INTEL_AND_LIES.md` already carries, so houses (and agents) can disbelieve them. P8 is a rumour too; the aviso of P9 is certain. The market reacts from P4: powder, lead, arms and food stores rise; a house that bought early sells dear.
 
 ## 5. The lessons
 
@@ -79,9 +81,9 @@ The escribano ("Tu escribano dice", `GAME_CONCEPT.md` §17) gives one goal at a 
 | L5 | The Cabildo | Vote on the *posturas* (the prices the council fixes) | `VOTE`, `AYE`, `NAY`, `STAND` |
 | L6 | The Governor | Petition him, or win his favour. He is leaving: does that matter? | `PETITION`, `GIFT` |
 | L7 | The fleet and the news | Read a rumour; decide what to believe; stock powder or food, or not | `STOCK`, intel |
-| L8 | The muster (from P8) | Watch the city arm: the Governor's call for men and powder, women and silver sent to Turbaco, the quarrel over the galleys. Told as news, with nothing to choose (ruling 4) | none |
+| L8 | The muster (from P9) | Watch the city arm: the Governor's call for men and powder, women and silver sent to Turbaco, the quarrel over the galleys. Told as news, with nothing to choose (ruling 4) | none |
 
-**Gap: the Church.** Religion is a pillar, but no order reaches the Church today: no tithe, no *capellanía* (a chapel endowment), no *censo* (a Church loan). §7 K4 proposes the Church as the city's lender. If it is built, it becomes lesson L9: borrow from a convent.
+**Gap: the Church.** Religion is a pillar, but no order reaches the Church today: no tithe, no *capellanía* (a chapel endowment), no *censo* (a Church loan). §7 K4 proposes the Church as the city's lender; it waits for the Church step (ruling 14), and becomes lesson L9 (borrow from a convent) when that step is built.
 
 ### 5a. The reset (ruling 4)
 
@@ -148,13 +150,13 @@ Everyone burned and in debt means nobody has money to buy from anybody. Already 
 | **K1** | **The ransom is a debt to the Real Caja, with a grace period (*espera*).** Part of the silver came from the King's chest, each man signing to repay it. Lenient (ruling 7): nothing is paid for the first 8 turns (two years); after that **a house pays only from its surplus**, a capped share of its profit over its running costs, never from the cash it needs to work, and pays nothing in a turn it makes a loss. What is still owed at turn 40 (1596) is forgiven by royal order. The Cabildo can petition for a longer grace; the Governor is audited on what is collected. Terms ruled (ruling 10); the figures live in `config` | The King's chest: LIKELY (Castellanos, via Lane). The grace, the surplus rule and the forgiveness: **game rules** | Debts between houses exist (`PoliticsBook.lend`). A debt to an outside account does not. Repayments go to `CORONA` through the ledger | The debt weighs on the books and the briefing, and is a political question for the Cabildo, but it cannot bankrupt a house by itself |
 | **K2** | **The repaid ransom pays for the walls.** The Crown assigns the city's repayments to the fortifications, so the money comes back as wall contracts | **Game rule**, not history. It closes the loop the economy review asked for: "the sinks have to pay someone" | Wall contracts exist (`c1600/systems/muralla.py`, bids, a Crown purse) | Money leaves each house and returns to the houses that build |
 | **K3** | **Works as demand.** Rebuilding pays timber, brick and wages to local sellers and households; Antonelli's walls (estimate 166,000 ducats) pay contractors from the Crown | CONFIRMED (Antonelli's estimate, `LORE_1586.md` §8) | Built: `REBUILD`, `REPAIR` (`WorksBook`), `BID` (`Muralla`). To tune: the size of the Crown's purse in Act I's first years | The first money in Act I goes to builders, and through their wages to the town |
-| **K4** | **The Church lends.** Convents and the cathedral chapter lend by *censo* at the legal 7.14% a year, secured on the house's lots. A burned lot is still security | *Censos* as the colonial credit system: CONFIRMED in the literature; that Cartagena's convents lent after 1586: **to check** | Not built. `CREDIT_INTEREST_RATE` is 2% a turn, 8% a year | Credit when no house has cash to lend. A new institution and the first door into the Religion pillar (lesson L9) |
+| **K4** | **The Church lends.** Convents and the cathedral chapter lend by *censo* at the legal 7.14% a year, secured on the house's lots. A burned lot is still security | *Censos* as the colonial credit system: CONFIRMED in the literature; that Cartagena's convents lent after 1586: **to check** | Not built; **waits for the Church step** (ruling 14). `CREDIT_INTEREST_RATE` is 2% a turn, 8% a year | Credit when no house has cash to lend. A new institution and the first door into the Religion pillar (lesson L9) |
 | **K5** | **The relief fleet buys.** The summer fleet of 13 July 1586 (Act I turn 2) brings Lodeña and Antonelli. Its crews and ships buy food and stores, paid from outside | The fleet: CONFIRMED. That it provisioned in Cartagena: LIKELY, **to check** | Not built: `fleet.py` has merchant fleets and pirates, no provisioning demand | A one-time injection that comes back each fleet season |
 | **K6** | **The Cabildo sets prices** (*posturas*, ordinance of 8 Jul 1586) on food and building materials | CONFIRMED (`LORE_1586.md` §8) | The Cabildo and `TASA` exist | A brake, not a start: it keeps the spared makers from taking all the gain. Optional |
 
 **Not proposed:** grants of cash to houses after the start. The same purse at the start (§6) is the state the raid leaves, not a subsidy; after it, money comes in only through the institutions above.
 
-**Recommended package:** K1 + K3 (both mostly built; tune the numbers) first, then K4, then K5. K2 when K1 is in, if the measurements show money draining.
+**Recommended package:** K1 + K3 (both mostly built; tune the numbers) first, then K5. K2 when K1 is in, if the measurements show money draining. K4 comes with the Church step (ruling 14); the measurements must hold without it.
 
 **How we know it works** (before any tuning is called done; Bruno (`c16-bridge`) checks the money):
 - Seeds 1700 and 42, roster `cartagena_1600`, the raid with debt on, 40 turns.
@@ -177,7 +179,7 @@ Everyone burned and in debt means nobody has money to buy from anybody. Already 
 | Step | What | Size | Done when |
 |---|---|---|---|
 | **P1** | **The same start for all.** `start_1586` extended as in §6: damage by house, player buildings hit, makers keep their kilns, stock lost, the same purse, an equal ransom share on the lenient terms of K1 | Medium | The 1586 start is unchanged with the new steps off; with them on, every house is burned, holds the same purse and owes the same; the golden file is updated with the reason; Tomas (`c16-qa`) reviews |
-| **P2** | **The restart measured and tuned.** Runs as in §7; tune K3; build K4 if the runs need it | Medium | The measurements of §7 hold, "survive" and "thrive" included |
+| **P2** | **The restart measured and tuned.** Runs as in §7; tune K1 and K3; build K5 (and K2) if the runs need it | Medium | The measurements of §7 hold, "survive" and "thrive" included |
 | **P3** | **The prologue clock and news.** A 1585 scenario start; turns of half a month; the news of §4 as dated events and intel; the market reacting to the rumours; the reset at the end of P10 (§5a) | Medium | A run from P1 reaches Act I turn 1 in the same state, seed for seed, as a 1586 start, whatever was played in the prologue |
 | **P4** | **The lessons on the desk.** Goals L1-L8 for the seat; the escribano's text; the panel before and after the fire (§5a) | Small-medium | A person who has not read the code plays P1-P10 and knows what each institution is for (a playtest, `GAME_CONCEPT.md` §11) |
 | **P5** | **The scene in the view.** Cinematic mode in `static/spectate.html`; the intact 1585 city; ships, English soldiers and galleys (new art, through `studio/README.md`'s gates); the ashes layer switching mid-run; the title card | Large | The studio's reviewer, then Daniel |
@@ -188,10 +190,7 @@ P1 and P2 belong to the simulation line and come first: they are needed by every
 
 | # | Question |
 |---|---|
-| Q1 | The slow layer in the prologue: held, or at a sixth (§3)? |
-| Q6 | The date of Santo Domingo's fall: is `LORE_1586.md`'s 1 January the English date (Spanish 11 January)? |
 | Q7 | Era tags: the 1586 start has the same problem as `GAME_CONCEPT.md` §13 (era tags are 1600 / 1650 / 1780), one decade earlier |
-| Q8 | The Church's verbs (tithe, *capellanía*, *censo*): built here as K4, or with `SOCIETY_FAITH_INQUISITION.md`'s Church step? |
 
 ## Sources (new in this document)
 
