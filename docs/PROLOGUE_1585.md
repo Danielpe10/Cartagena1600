@@ -19,7 +19,11 @@
 | 6 | **Every house owes an equal share of the ransom** (was Q4) |
 | 7 | **The debt is lenient: houses must be able to survive and then thrive.** The grace period and the repayments are set so that no house fails because of the ransom, and the measurements in §7 include it (was Q5) |
 
-These replace the "Start" row of `GAME_CONCEPT.md` §2 (see the note there) and are entered in `DECISIONS.md` as N1-N7. Rulings 4-7 were given the same day, after the first draft.
+| 8 | **Model-played houses remember the prologue**, as one line in their memory with no effect on the books (was Q2) |
+| 9 | **The same purse for every house**, whatever its trade; how much is set by the measurements in step P2 (was Q3) |
+| 10 | **The lenient terms of §7 K1 stand as proposed**: 8 turns' grace, payment only from surplus, the rest forgiven at turn 40 (was Q5) |
+
+These replace the "Start" row of `GAME_CONCEPT.md` §2 (see the note there) and are entered in `DECISIONS.md` as N1-N10. Rulings 4-10 were given the same day, after the first draft.
 
 ## 2. The shape
 
@@ -95,7 +99,7 @@ The prologue is the house's good season, and the raid takes it away. Whatever th
 
 **A player may skip the prologue** and start at 1586 directly: they lose nothing they would have kept.
 
-**Open (Q2):** do model-played houses remember the prologue (a line in their memory, no effect on the books), or start Act I as fresh as the books? Proposed: one line, "lived through the fire", for the telenovela.
+**Model-played houses remember it** (ruling 8): one line in their memory, "lived through the fire", for the telenovela. It has no effect on the books.
 
 ## 6. The raid as a scene
 
@@ -122,7 +126,7 @@ The prologue is the house's good season, and the raid takes it away. Whatever th
 | Player's buildings | Skipped (`is_player_owned`) | Hit like everyone's |
 | Makers of building materials | Spared whole (`START_1586_SPARED_CHAINS`) | Their kilns and sawmills stand; their stock is lost like everyone's (ruling 5) |
 | Stock | Untouched | Lost: the plunder took it. Every house starts with none |
-| Cash | Each house's own | **The same small purse for every house**: what was carried to Turbaco and kept back from the ransom (`config`, to tune in P2) |
+| Cash | Each house's own | **The same small purse for every house**, whatever its trade (ruling 9): what was carried to Turbaco and kept back from the ransom (`config`, the amount set in P2) |
 | Ransom debt | Nothing | **An equal share for every house** (ruling 6), owed to the Real Caja on lenient terms (§7 K1, ruling 7) |
 | The record | `sim.burned_1586` for the map | The same |
 
@@ -140,7 +144,7 @@ Everyone burned and in debt means nobody has money to buy from anybody. Already 
 
 | | Mechanism | History | In the code | What it does |
 |---|---|---|---|---|
-| **K1** | **The ransom is a debt to the Real Caja, with a grace period (*espera*).** Part of the silver came from the King's chest, each man signing to repay it. Lenient (ruling 7): nothing is paid for the first 8 turns (two years); after that **a house pays only from its surplus**, a capped share of its profit over its running costs, never from the cash it needs to work, and pays nothing in a turn it makes a loss. What is still owed at turn 40 (1596) is forgiven by royal order. The Cabildo can petition for a longer grace; the Governor is audited on what is collected. All figures in `config`, proposals to tune in P2 | The King's chest: LIKELY (Castellanos, via Lane). The grace, the surplus rule and the forgiveness: **game rules** | Debts between houses exist (`PoliticsBook.lend`). A debt to an outside account does not. Repayments go to `CORONA` through the ledger | The debt weighs on the books and the briefing, and is a political question for the Cabildo, but it cannot bankrupt a house by itself |
+| **K1** | **The ransom is a debt to the Real Caja, with a grace period (*espera*).** Part of the silver came from the King's chest, each man signing to repay it. Lenient (ruling 7): nothing is paid for the first 8 turns (two years); after that **a house pays only from its surplus**, a capped share of its profit over its running costs, never from the cash it needs to work, and pays nothing in a turn it makes a loss. What is still owed at turn 40 (1596) is forgiven by royal order. The Cabildo can petition for a longer grace; the Governor is audited on what is collected. Terms ruled (ruling 10); the figures live in `config` | The King's chest: LIKELY (Castellanos, via Lane). The grace, the surplus rule and the forgiveness: **game rules** | Debts between houses exist (`PoliticsBook.lend`). A debt to an outside account does not. Repayments go to `CORONA` through the ledger | The debt weighs on the books and the briefing, and is a political question for the Cabildo, but it cannot bankrupt a house by itself |
 | **K2** | **The repaid ransom pays for the walls.** The Crown assigns the city's repayments to the fortifications, so the money comes back as wall contracts | **Game rule**, not history. It closes the loop the economy review asked for: "the sinks have to pay someone" | Wall contracts exist (`c1600/systems/muralla.py`, bids, a Crown purse) | Money leaves each house and returns to the houses that build |
 | **K3** | **Works as demand.** Rebuilding pays timber, brick and wages to local sellers and households; Antonelli's walls (estimate 166,000 ducats) pay contractors from the Crown | CONFIRMED (Antonelli's estimate, `LORE_1586.md` §8) | Built: `REBUILD`, `REPAIR` (`WorksBook`), `BID` (`Muralla`). To tune: the size of the Crown's purse in Act I's first years | The first money in Act I goes to builders, and through their wages to the town |
 | **K4** | **The Church lends.** Convents and the cathedral chapter lend by *censo* at the legal 7.14% a year, secured on the house's lots. A burned lot is still security | *Censos* as the colonial credit system: CONFIRMED in the literature; that Cartagena's convents lent after 1586: **to check** | Not built. `CREDIT_INTEREST_RATE` is 2% a turn, 8% a year | Credit when no house has cash to lend. A new institution and the first door into the Religion pillar (lesson L9) |
@@ -184,10 +188,7 @@ P1 and P2 belong to the simulation line and come first: they are needed by every
 | # | Question |
 |---|---|
 | Q1 | The slow layer in the prologue: held, or at a sixth (§3)? |
-| Q2 | Do model-played houses remember the prologue, as one line with no effect on the books (§5a)? Proposed: yes |
-| Q3 | The same purse for every house: how much, and is it the same for a hacienda as for a workshop? (§6; tuned in P2) |
 | Q4 | The "thrive" targets of §7: three houses in four worth more at turn 40, the median half as much again |
-| Q5 | The lenient terms as proposed: 8 turns' grace, payment only from surplus, the rest forgiven at turn 40 (§7 K1) |
 | Q6 | The date of Santo Domingo's fall: is `LORE_1586.md`'s 1 January the English date (Spanish 11 January)? |
 | Q7 | Era tags: the 1586 start has the same problem as `GAME_CONCEPT.md` §13 (era tags are 1600 / 1650 / 1780), one decade earlier |
 | Q8 | The Church's verbs (tithe, *capellanía*, *censo*): built here as K4, or with `SOCIETY_FAITH_INQUISITION.md`'s Church step? |
