@@ -1,12 +1,12 @@
 # Cartagena 1600 — decisions register
 
-**Status:** collected 2026-12-03 from the design documents; corrected the same day against Danilo's line-by-line check (`docs/reviews/2026-12-03_c16-definitions_decisions-register.md`); Daniel's rulings of 2026-12-03 and 2026-12-04 added; corrected after the crew's review of pull request 13 (`docs/reviews/2026-12-04_c16-qa_rulings-1204.md`, `docs/reviews/2026-12-04_c16-definitions_rulings-1204.md`). Not yet read through by Daniel as a whole · **Owner:** Daniel decides; Danilo (`c16-definitions`) keeps this file in step · **Last updated:** 2026-12-04
+**Status:** collected 2026-12-03 from the design documents; corrected the same day against Danilo's line-by-line check (`docs/reviews/2026-12-03_c16-definitions_decisions-register.md`); Daniel's rulings of 2026-12-03 and 2026-12-04 added; corrected after the crew's review of pull request 13 (`docs/reviews/2026-12-04_c16-qa_rulings-1204.md`, `docs/reviews/2026-12-04_c16-definitions_rulings-1204.md`). Not yet read through by Daniel as a whole · **Owner:** Daniel decides; Danilo (`c16-definitions`) keeps this file in step · **Last updated:** 2026-12-08 (rulings N1-N3, the prologue)
 
 One line per ruling, with its date and the place it was recorded. **The source document is the record; this file is the index.** If the two differ, the source wins and this file is wrong: say so. A new ruling is written in its design document first, then added here in the same change. A ruling Daniel gives in a session, before any design document holds it, names the session as its source; this file is then its record until a design document catches up. "Built" below is what the source document says, not a fresh check of the code, unless the cell names a review note.
 
 **"Ruled, not yet built"** means Daniel has decided and the code does not do it yet. It is work to do, not a contradiction.
 
-**About the ids.** The ids below (E, A, P, S, V, C, O) are this register's own. Other documents use the same letters for other things: phases P1-P5 in `POLITICS_DESIGN.md`, workplans S0-S6 and fixes F1-F6 in `SOCIETY_FAITH_INQUISITION.md`, pieces A1-A7 and B1-B10 in `AGENTS_AND_WORLD.md`, findings F1-F10 in `AGENT_ARCHITECTURE_REVIEW.md`. When you cite a line of this file elsewhere, write "ruling A4" or "`DECISIONS.md` A4". The ids are not renamed, because briefs and notes already cite them. When the crew's branch was merged on 2026-12-04, its rows E14 to E25 and V10 to V13 had been numbered in parallel with other rulings of the same days; they are now E22 to E33 and V11 to V14 (add 8 to an E, 1 to a V). Review notes dated before that merge cite the old numbers.
+**About the ids.** The ids below (E, A, P, N, S, V, C, O) are this register's own. Other documents use the same letters for other things: phases P1-P5 in `POLITICS_DESIGN.md`, workplans S0-S6 and fixes F1-F6 in `SOCIETY_FAITH_INQUISITION.md`, pieces A1-A7 and B1-B10 in `AGENTS_AND_WORLD.md`, findings F1-F10 in `AGENT_ARCHITECTURE_REVIEW.md`. When you cite a line of this file elsewhere, write "ruling A4" or "`DECISIONS.md` A4". The ids are not renamed, because briefs and notes already cite them. When the crew's branch was merged on 2026-12-04, its rows E14 to E25 and V10 to V13 had been numbered in parallel with other rulings of the same days; they are now E22 to E33 and V11 to V14 (add 8 to an E, 1 to a V). Review notes dated before that merge cite the old numbers.
 
 ## Rulings
 
@@ -99,6 +99,13 @@ Note on A10. This register first listed "A10: one order per decision, tried and 
 | S3 | 2026-12-02 | B9, option A: enslaved people in the economy with agency (flight, palenque, manumission). People, never inventory: no buying or selling of persons between houses, no per-person price in any table | same, decision 6; `AGENTS_AND_WORLD.md` §7 B9 | Not built (workplan S5). No test guards "no price for persons". The source says fixes F2 and F3 are built; Danilo's check of 2026-12-03 found F2 half done and F3 done in the exported report only: the game page in `c1600/server/play_server.py` still draws the "Esclavos" gauge |
 | S4 | 2026-12-02 | A house sets the upkeep of the people it holds, with flight and revolt as consequences | same, decision 6b | Not built (workplan S5) |
 | S5 | 2026-12-02 | Real people get fictional stand-ins (Benkos Biohó, the governors) | same, decision 7 | F6 built for the governors; test `test_governors_are_fictional`. One letter signed "BENKOS" is left in `c1600/server/play_server.py` (code that nothing calls today). See O19 |
+
+### The story and its acts
+| # | Date | Ruling | Source | Carried out (per the source) |
+|---|---|---|---|---|
+| N1 | 2026-12-08 | A season opens in 1585 with a prologue; the 1586 start is the state after it, and stays as the start for late joiners, tests and the stream | `PROLOGUE_1585.md` §1, ruling 1; amends the "Start" row of `GAME_CONCEPT.md` §2 | Not built (steps P1, P3) |
+| N2 | 2026-12-08 | The raid comes on the calendar, not when a player is ready; the prologue's lessons do not hold back the news | same, ruling 2 | Not built (step P3) |
+| N3 | 2026-12-08 | Every house starts Act I burned and in debt; the prologue makes no house richer; the economy needs a way to restart | same, ruling 3 | Not built (steps P1, P2). Today's 1586 start burns by thirds over the whole city, spares the player's buildings and the makers of building materials, and adds no ransom debt |
 
 ### Art and the stream
 | # | Date | Ruling | Source | Carried out (per the source) |
