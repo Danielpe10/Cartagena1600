@@ -1903,6 +1903,11 @@
           "layer": "brain",
           "about": "See c1600/__init__.py and docs/STRUCTURE.md."
         },
+        "c1600.brain.behaviour": {
+          "file": "c1600/brain/behaviour.py",
+          "layer": "brain",
+          "about": "c1600/brain/behaviour.py -- how an agent behaved, counted from its saved memory"
+        },
         "c1600.brain.cerebro_cartagena": {
           "file": "c1600/brain/cerebro_cartagena.py",
           "layer": "brain",

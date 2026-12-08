@@ -353,9 +353,10 @@ def _output_of(b: dict) -> Optional[str]:
     return keys[idx] if idx is not None and idx < len(keys) else None
 
 
-def _economics(agent: dict, tl: dict) -> Tuple[List[str], Dict[str, str]]:
+def _economics(agent: dict, tl: dict, margins: Optional[Dict[str, float]] = None) -> Tuple[List[str], Dict[str, str]]:
     """What one more unit earns this house, whether buyers took everything, and
-    who else sells the same thing.  Returns (lines, role of each good)."""
+    who else sells the same thing.  Returns (lines, role of each good).  `margins`, when given, is filled with the
+    margin per piece of each good the house makes, for its memory's rows."""
     market = tl.get("market") or {}
     inv = agent.get("inventory") or {}
     sold = agent.get("sold_last_turn") or {}
@@ -386,6 +387,8 @@ def _economics(agent: dict, tl: dict) -> Tuple[List[str], Dict[str, str]]:
             parts.append("{} {:.1f}".format(g, c))
         wage = hands * _UPKEEP / made if made > 0 else float(recipe.get("workers", 1) or 1) * _UPKEEP / per
         margin = ask - in_cost - wage
+        if margins is not None:
+            margins[out] = margin
         verdict = ("EVERY UNIT SOLD IS PROFIT: making and selling more pays" if margin > 0.15 * max(ask, 0.01)
                    else "thin: barely worth making" if margin > 0 else "LOSES MONEY on every unit at this price")
         lines.append("Margin:     one {} sells for {:.1f}; costs {}wages {:.1f} -> {:+.1f} PoE each. {}".format(
@@ -1627,6 +1630,7 @@ class Cerebro:
                       "tokens_in": 0, "tokens_out": 0, "cost_usd": 0.0,
                       "budget_usd": self.budget_usd, "budget_stopped": False,
                       "reflections": 0, "plans_new": 0, "plans_kept": 0,
+                      "memory_pages": 0, "memory_chars": 0,      # the memory page as written for a house, and its length
                       "cast_turns_rested": 0, "cast_turns_missed": 0, "woken_by_event": 0, "woken_by_checkin": 0}
         # One row per model call, for the run report (run_report): who, why, how long, what it cost.
         self.call_log: deque = deque(maxlen=20000)
@@ -2008,7 +2012,7 @@ class Cerebro:
             m = self.mem.setdefault(name, HouseMemory(name))
             if results is not None:
                 for r in results:
-                    m.record_order(city["turn"], r["text"], r["applied"], r["message"])
+                    m.record_order(city["turn"], r["text"], r["applied"], r["message"], r.get("gate", ""), r.get("lack"))
             else:
                 m.record_order(city["turn"], action, applied, result)
             self.stats["plans_" + m.set_plan(city["turn"], got.get("plan", ""))] += 1
@@ -2082,11 +2086,17 @@ class Cerebro:
             m = self.mem.setdefault(name, HouseMemory(name))
             note = shortage_note((tl.get("agent_actions") or {}).get(name, []))
             stock = float((me.get("inventory") or {}).get(good, 0.0) or 0.0) if good else 0.0
-            m.observe(city["turn"], good, price, made, sold, sp["_rev"], sp["_workers"], sp["_gold"], w, rank, rival, note, stock, rivals)
+            margins: Dict[str, float] = {}
+            _economics(me, tl, margins)
+            m.observe(city["turn"], good, price, made, sold, sp["_rev"], sp["_workers"], sp["_gold"], w, rank, rival, note, stock, rivals,
+                      margin=margins.get(good) if good else None)
             m.close_last_order()
             m.score_expectations()
             sp["_score"] = "worth {:,.0f} PoE (cash + stock), rank {} of {} houses".format(w, rank, len(ranking))
-            sp["_tabs"] = (m.tabs(city["turn"]) + gremio_lines(tl, name, good, sorted(rivals)) + petition_lines(tl, name)
+            page = m.tabs(city["turn"])
+            self.stats["memory_pages"] = self.stats.get("memory_pages", 0) + 1
+            self.stats["memory_chars"] = self.stats.get("memory_chars", 0) + sum(len(x) + 1 for x in page)
+            sp["_tabs"] = (page + gremio_lines(tl, name, good, sorted(rivals)) + petition_lines(tl, name)
                            + inbox_lines(tl, name) + relation_lines(tl, name) + household_lines(tl, name) + intel_lines(tl, name)
                            + politics_lines(tl, name))
             sp["_has_rival"] = bool(rivals)

@@ -1,6 +1,6 @@
 # Cartagena 1600 — the agent's memory, second version
 
-**Status:** proposal of 2026-12-08, ruled the same day: Daniel said yes to all six rulings of §8 (`DECISIONS.md` A22) and gave the direction recorded in §10. Nothing is built yet; M0 and M1 are the first steps. **Owner:** Daniel.
+**Status:** proposal of 2026-12-08, ruled the same day: Daniel said yes to all six rulings of §8 (`DECISIONS.md` A22) and gave the direction recorded in §10. M0 and M1 are built (2026-12-08, §7); M2 to M4 are not. **Owner:** Daniel.
 
 **Why now.** Four live runs on 2026-12-07 and 12-08 (seed 1700, start 1586, a cast of seven houses and the Governor, 40 turns each) showed agents that repeat an order the gates have just refused, cut a price many times running, and rewrite their plan at almost every decision. Each of these could be patched with one more line in the briefing. Daniel, 2026-12-08: "the agent problem on the refused orders needs to be something more holistic, i.e. memory work for an agent, not random one-liners as we find issues." This document is that work: what the memory is today, why it fails, what it should be, and how we will know it worked.
 
@@ -45,7 +45,7 @@ Five causes, each visible in the code and in the run.
 1. **Nothing lasts between decisions except prose.** What the house wants lives in the plan, a paragraph the model rewrites whenever it likes. There is no object that says "this house wants more hands and has wanted them since turn 30". So each decision starts from the books and the model arrives at the same wish again.
 2. **A refusal is a line of text, cut short.** The answer is stored as a sentence and shown to 80 characters; "primero insumo, después brazos" arrives as "pri". The memory does not know *what* was lacking, so it cannot say when that has changed, and neither can the model.
 3. **The orders tab is too short and tied to the wrong thing.** Five orders are shown and a decision gives up to three, so the tab holds less than two decisions. The outcome ("then: sold 12...") is attached to the last order of the decision whatever it was, so a price cut's result can sit under a HIRE.
-4. **Lessons are drawn from little and judged on the wrong measure.** A lesson comes from one reflection over a few turns. The engine then tests it against *worth*, which counts unsold stock at market price (noted as open in §15 of the design document on 2026-12-01). The page never shows what a piece costs to make against what it sells for. A house can cut below its cost and its lesson still looks sound.
+4. **Lessons are drawn from little and judged on the wrong measure.** A lesson comes from one reflection over a few turns. The engine then tests it against *worth*, which counts unsold stock at market price (noted as open in §15 of the design document on 2026-12-01). The briefing does show the margin on a piece each turn (its "Margin" line), but the memory kept no history of it: the trend, the orders and the test of a lesson never saw it. A house can cut below its cost and its lesson still looks sound. *(Corrected 2026-12-08: this paragraph first said the margin was never shown.)*
 5. **Everything is shown always.** All lessons, all findings, every turn. Nothing brings forward the one fact that bears on the order about to be given.
 
 The preview that checks an answer before it is carried out does catch refusals (30 answers were sent back once in this run), but it is one retry inside one decision. It leaves no trace for the next decision.
@@ -97,7 +97,7 @@ The Obraje's thirty turns in ruins become one undertaking, "the workshop rebuilt
 
 ### 5.4 The right measures
 
-- **Margin per piece** enters the books: the price asked less what the inputs and hands for one piece cost at today's prices. The trend table gains the column; a finding says when the price asked is under cost.
+- **Margin per piece** enters the memory: the figure the briefing already reckons each turn (the price asked less what the inputs and hands for one piece cost at today's prices) is kept in the memory's rows. The trend table gains the column; a finding says when the price asked is under cost.
 - Lessons are tested against cash and margin, not worth (ruling 3).
 - The findings stay computed by the engine and stay few. Those that describe a run of the same move ("five cuts running; takings fell after four") are written once, generally, for any kind of order, in place of the special cases added so far.
 
@@ -133,17 +133,21 @@ The memory part of the briefing must not grow (ruling 6). The orders tab and the
 
 ## 6. How we will know it worked
 
-The four behaviours of §2 become measures in `tools/agent_eval.py`, counted from the decisions file, so any run can be scored, live or with the local model.
+The four behaviours of §2 become measures in `tools/agent_eval.py`, counted from the run's saved memory, so any run can be scored, live or with the local model.
 
-| Measure | Fourth live run | Target |
-|---|---|---|
-| Longest run of one order refused, per house | 6 | 2 or less |
-| Orders given by a house with no works standing, other than for its rebuilding | about 18 (the Obraje) | 0 to 2 |
-| Longest run of price cuts with takings not rising | 5 | 3 or less |
-| Hire-then-dismiss within two turns | 1 | 0 |
-| Plans (undertakings) opened per ten decisions | 6 | 2 or less |
-| Memory part of the briefing, tokens | to be measured before the work starts | no more than today |
-| Cast houses' gold after 40 turns | 22,393 | not a target: recorded, since one run of a seed says little |
+Scored by `c1600/brain/behaviour.py` from a run's saved memory (`python tools/agent_eval.py --score-run <run folder>`). The figure is the worst house's.
+
+| Measure | Third live run (12-07, 16:08) | Fourth live run (12-08) | Target |
+|---|---|---|---|
+| Longest run of one order refused | 4 | 6 | 2 or less |
+| Orders given with no hands at work, other than to rebuild or repair | 18 | 21 | 2 or less |
+| Longest run of price cuts none of which was followed by higher takings | 3 | 3 | 3 or less |
+| Hire undone by dismiss (or the reverse) in the same works within two turns | 0 | 1 | 0 |
+| Plans written per ten decisions | 10 | 10 | 2 or less |
+| Memory page, characters (mean over the seven houses at turn 40) | not measured | 4,702 before M1, 4,610 after (six houses shorter, Taller Moreau 173 longer) | the mean no more than before: ruling (6) is about the cast's mean page (Daniel, 2026-12-08). The longest page grew by about 300 characters (QA: up to about 6,950 against 6,650 for the same memories). Nothing cuts a page at run time; a test keeps the longest pages it can build under 7,000 as a tripwire |
+| Cast houses' gold after 40 turns | 18,363 | 22,393 | not a target: recorded, since one run of a seed says little |
+
+The figures first written here on 2026-12-08 were counted by hand from the decisions file and differ a little (21 for 18, 4 for 5, 10 for 6): the scorer reads the memory's own orders, counts a cut only when takings did not rise after it, and takes the worst house, not the mean. A cut whose turn or next turn has no row in the memory is left out (the memories have no row for 14 of 40 turns in the third run and 7 in the fourth; counting those cuts as failures gave 7 and 4, which this table first showed).
 
 One run proves little (four runs of one seed with the local model spread over more than 100 points of worth, pull request 38). The comparison is three runs before and three after on the local model, which costs nothing, and then one live run each.
 
@@ -153,8 +157,8 @@ Each step lands by its own pull request with tests, and each is useful without t
 
 | Step | What | Moves the briefing? | Cost |
 |---|---|---|---|
-| M0 | The measures of §6 in `agent_eval.py`, and the "before" runs | No | Small |
-| M1 | Typed refusal reasons from the gates; orders grouped by kind with results over the turns they stood; margin per piece in the books | Yes: the orders tab changes shape | Medium |
+| M0 | The measures of §6 in `agent_eval.py`, and the "before" runs | No | **Built 2026-12-08**: `c1600/brain/behaviour.py`, `agent_eval.py --score-run`, the measures on every score sheet, the page's bound. The two live runs are scored (§6). The three "before" runs on the local model are not yet run |
+| M1 | Typed refusal reasons from the gates; orders grouped by kind with results over the turns they stood; margin per piece in the books | Yes: the orders tab changes shape | **Built 2026-12-08.** "Your orders of late, by kind": one line a kind, a refusal's reason whole with how many times running, what passed judged by what it is for (a price by takings, pieces sold and margin; hands by what they made, sold and left unsold; a stock order by turns without input; the Governor's, and a house's guild, letter and works orders, by the books the turn after). The memory's rows hold the house's main good and the whole house's hands and nothing finer, so a price on another good gets no figures, a run of cuts is judged from its first cut and not together with a rise before it, and the hands line says it is the whole house's. An order to hold is one short line. Four kinds are shown, a reason up to 150 characters. Margin kept in the rows and shown in the trend. Typed reasons so far from the hiring gate only (input, use, unsold stock, a ruin); the other gates still answer in words. Not yet seen in a live run |
 | M2 | Undertakings: the answer's new field, the lifecycle, measures checked by the engine, blocked and unblocked, the wake on unblocking; the plan tab retired | Yes | Large: the answer format, the parser, the offline writer and saved memory all change |
 | M3 | Reflection over ended undertakings; lessons with checkable conditions, shown by relevance, tested on cash and margin | Yes | Medium |
 | M4 | The "after" runs, the score sheet, and what to change | No | Small, plus one or two live runs (about 1 USD each at 40 turns) |
