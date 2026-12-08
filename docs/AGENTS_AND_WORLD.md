@@ -427,21 +427,22 @@ houses and the Governor, `grok-4.20-0309-non-reasoning`. 142 calls, none failed;
   the answer for it arrives. `play_server.py --speed N` opens the page at N seconds a turn and
   `tools/live_run.ps1` asks for 25 (`-Speed`). Not yet measured at 25.
 - **Fourth live run** (`20261208_095054`, same seed and cast, `main` at `b3c6d25`, 1.03 USD, 3.1 USD per 100
-  turns): 214 orders applied, 21 refused; the brain missed 6 of 40 turns at 25 seconds a turn (13 at 12); the seven
+  live turns, 2.6 per 100 turns played): 214 orders applied, 21 refused; the brain missed 6 of 40 turns at 25 seconds a turn (13 at 12); the seven
   cast houses end with 22,393 pesos (18,363 the run before). The cane estate, with no HIRE offered, dismissed hands
   (20 to 12) and ends with 3,014 pesos against 690; the sawmill 178 against -145. Taller Moreau cut its cloth
-  price eight times, cloth fell from 16 to 5.9 and its buyers kept the difference (Moreau 2,634 against 5,396,
+  price six times, cloth fell from 16 to 5.0 and its buyers kept the difference (Moreau 2,634 against 5,396,
   Casa Aguirre 10,354 against 7,096). The wall: 0 of 24, no auction opened.
-- **A rebuilding quote now says how long the materials will take.** Obraje de Getsemaní ordered its workshop in
-  stone at turn 2, was told "4 vueltas", and stood in ruins until turn 33: every stone work in the city waited for
-  the same lime. `agent_actions.materials_wait` sets what a work needs and what open works already wait for against
-  what the makers hold and make a turn; the REBUILD and REPAIR lines and the order's answer name the good and the
-  turns when that is longer than the work's own time (never reckoned past `config.AGENT_WORKS_WAIT_MAX`, 40). In
-  the 1586 city at turn 3 the lime makers hold nothing and make none while open works wait for 180 units. Not yet
-  seen in a live run.
+- **A rebuilding quote now names the line for materials.** Obraje de Getsemaní ordered its workshop in stone at
+  turn 2, was told "4 vueltas", and the work was done at turn 32: every stone work in the city waited for the same
+  lime. Where other open works already wait for more of a material than its makers hold, the REBUILD and REPAIR
+  lines and the order's answer now say so, with the two figures (`agent_actions.materials_queue`); what the house
+  holds itself is not counted as waited for. No count of turns is given. A first version reckoned turns from what
+  the makers had made of late; QA found it said "over 40" in a city that had not burned, where an idle kiln makes
+  lime as soon as it is asked and the work takes 4 turns (`docs/reviews/2026-12-08_c16-qa_rebuild-quote.md`). Not
+  yet seen in a live run.
 - **Open, for the memory work, not patched** (Daniel, 2026-12-08: memory work for the agent as a whole, not a line
-  added for each defect found): Casa Aguirre sent "HIRE 1 workshop" on six decisions running, each refused for want
-  of cloth, with the refusal in its books each time; Taller Moreau cut its price eight times with the books saying
+  added for each defect found): Casa Aguirre sent "HIRE 1 workshop" on six decisions running, each refused (four for want
+  of cloth, one for unsold stock, one for idle hands), with the refusal in its books each time; Taller Moreau cut its price six times with the books saying
   the price had moved one way several times. The agent is shown what happened and does not act on it.
 - **Open, the wall** (`docs/reviews/2026-12-08_c16-tracer_wall-never-starts.md`): a stretch is cried only when the
   treasury holds its ceiling plus `MURALLA_TREASURY_FLOOR`; the cast Governor kept tax at 3% and spent every line,

@@ -533,45 +533,40 @@ def unsold_glut(sim: Any, agent: Any, name: str, b: Any) -> Optional[Tuple[float
     return None
 
 
-def materials_wait(sim: Any, materials: Dict[str, float]) -> Optional[Tuple[int, str, float, float, float, float]]:
-    """How long the city would take to bring a work its materials: (turns, the good that takes longest, units of it
-    the work needs, units other open works still wait for, units its makers hold in store, units they made a turn
-    over the last AGENT_HIRE_USE_TURNS).  The work stands in line behind the works already open; what the makers
-    hold comes first, the rest at the pace they make it.  None where the log is too short to say.  Live run
-    2026-12-08: a workshop was quoted 4 turns in stone and stood in ruins for 31, waiting for lime with every other
-    stone work in the city."""
-    turns = int(config.AGENT_HIRE_USE_TURNS)
-    log = (getattr(sim, "log", None) or [])[-turns:]
-    if len(log) < turns:
-        return None
+def materials_queue(sim: Any, agent: Any, materials: Dict[str, float]) -> Optional[Tuple[str, float, float, float]]:
+    """The material a new work would stand in line for: (good, units the work still needs beyond the house's own
+    store, units other open works already wait for, units its makers hold).  Only where the works ahead wait for
+    more than the makers hold; the good with the longest line.  None where there is no such line.  No count of
+    turns is given: how fast an idle maker answers demand is not known beforehand (QA 2026-12-08: a first version
+    reckoned turns from what makers had made of late and said "over 40" where the work took 4).  Live run
+    2026-12-08: a workshop was quoted 4 turns in stone and stood in ruins for 30, behind every other stone work
+    waiting for lime."""
     owed: Dict[str, float] = {}
     for w in (getattr(getattr(sim, "obras", None), "works", None) or []):
+        if w.get("_owner") is agent:
+            continue
         for g, q in (w.get("needs") or {}).items():
             owed[g] = owed.get(g, 0.0) + float(q or 0.0)
-    top = int(config.AGENT_WORKS_WAIT_MAX)
-    worst: Optional[Tuple[int, str, float, float, float, float]] = None
+    worst: Optional[Tuple[str, float, float, float]] = None
     for g, q in materials.items():
-        made = sum(float((b.get("production_this_turn") or {}).get(g, 0.0) or 0.0)
-                   for tl in log for a in tl.get("agents") or [] for b in a.get("buildings") or []) / turns
-        held = sum(float(a.inventory.get(g, 0.0) or 0.0) for a in getattr(sim, "agents", [])
-                   if not getattr(a, "bankrupt", False) and any(_output_good(b) == g for b in _npc_buildings(a)))
+        need = float(q) - float(agent.inventory.get(g, 0.0) or 0.0)
         ahead = owed.get(g, 0.0)
-        short = float(q) + ahead - held
-        wait = 0 if short <= 0 else top if made <= 0 else min(top, int(-(-short // made)))
-        if worst is None or wait > worst[0]:
-            worst = (wait, g, float(q), ahead, held, made)
+        if need <= 0 or ahead <= 0:
+            continue
+        held = sum(float(a.inventory.get(g, 0.0) or 0.0) for a in getattr(sim, "agents", [])
+                   if a is not agent and not getattr(a, "bankrupt", False)
+                   and any(_output_good(b) == g for b in _npc_buildings(a)))
+        if ahead > held and (worst is None or ahead - held > worst[2] - worst[3]):
+            worst = (g, need, ahead, held)
     return worst
 
 
-def _wait_note(sim: Any, p: dict) -> str:
-    """The long wait in words, where the materials would
-    take longer than the work's own turns; "" otherwise."""
-    w = materials_wait(sim, p["materials"])
-    if w is None or w[0] <= int(p["turns"]):
+def _queue_note(sim: Any, agent: Any, p: dict) -> str:
+    """The line in words for the briefing; "" where there is none."""
+    w = materials_queue(sim, agent, p["materials"])
+    if w is None:
         return ""
-    wait, g, need, ahead, held, made = w
-    return "but {}{}t for {}: open works wait for {:.0f}, {:.0f} in store, {:.0f} made a turn".format(
-        "over " if wait >= int(config.AGENT_WORKS_WAIT_MAX) else "~", wait, g, ahead, held, made)
+    return "but {}: open works ahead of yours wait for {:.0f}, its makers hold {:.0f}".format(w[0], w[2], w[3])
 
 
 def _price_bounds(good: str) -> Tuple[float, float]:
@@ -3406,11 +3401,11 @@ def _works(sim: Any, agent: Any, name: str, buildings: List[Any], act: dict, tur
         "repara" if work == "repair" else "manda levantar", obras.KIND_ES.get(kind, kind),
         {"razed": "en ruinas", "damaged": obras.agree(kind, "dañado"), "sound": "en pie"}[obras.condition_of(b)],
         obras.MATERIAL_ES[mat], total, p["turns"], "" if p["turns"] == 1 else "s", first)
-    late = materials_wait(sim, p["materials"])
-    if late is not None and late[0] > int(p["turns"]):   # the quote above is the work's own time, materials in hand
-        msg += "; pero de {} hay {:.0f} en la ciudad, se hacen {:.0f} por vuelta y otras obras esperan {:.0f}: {}{} vueltas".format(
-            late[1], late[4], late[5], late[3], "más de " if late[0] >= int(config.AGENT_WORKS_WAIT_MAX) else "unas ", late[0])
-        act["wait"] = late[0]
+    line = materials_queue(sim, agent, p["materials"])
+    if line is not None:              # the quote above is the work's own time with its materials in hand
+        msg += "; pero de {} otras obras abiertas esperan {:.0f} y sus hacedores tienen {:.0f}: la obra esperará su turno".format(
+            line[0], line[2], line[3])
+        act["queue"] = {"good": line[0], "ahead": round(line[2], 1), "held": round(line[3], 1)}
     if not _DRY:
         book.open(agent, b, work, mat, turn)
     return True, msg
@@ -3448,7 +3443,7 @@ def _works_open(sim: Any, agent: Any, blds: List[Any], out: dict, add) -> None:
                 offered = True
                 add("REPAIR", '{{"verb":"REPAIR","where":"{}"}}'.format(kind),
                     "to sound ~{:.0f}/{}t".format(obras.cost(p, price), p["turns"])
-                + ("" if not _wait_note(sim, p) else " (" + _wait_note(sim, p) + ")"))
+                + ("" if not _queue_note(sim, agent, p) else " (" + _queue_note(sim, agent, p) + ")"))
         if cond == "damaged":
             continue                   # repaired, not rebuilt, by the rule; REBUILD stays in the grammar
         mats = [m for m in obras.MATERIALS if not (cond == "sound" and m == obras.material_of(b))]
@@ -3461,7 +3456,7 @@ def _works_open(sim: Any, agent: Any, blds: List[Any], out: dict, add) -> None:
             offered = True
             add("REBUILD", '{{"verb":"REBUILD","where":"{}","material":"{}"}}'.format(kind, costs[0][0]),
                 "; ".join("{} ~{:.0f}/{}t".format(m, obras.cost(p, price), p["turns"])
-                          + ("" if not _wait_note(sim, p) else " (" + _wait_note(sim, p) + ")") for m, p in costs))
+                          + ("" if not _queue_note(sim, agent, p) else " (" + _queue_note(sim, agent, p) + ")") for m, p in costs))
             out.setdefault("materials", [])
             out["materials"] = sorted(set(out["materials"]) | {m for m, _ in costs}, key=obras.MATERIALS.index)
         if offered and kind not in out["where"]:
