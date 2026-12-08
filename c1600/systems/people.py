@@ -55,6 +55,8 @@ class PeopleBook:
         self.events: List[dict] = []
         self.next_id = 1
         self.year = 0
+        self.characters: Dict[str, dict] = {}        # house -> its head's two traits and want (character.py); public
+        self.wants: Dict[str, list] = {}             # person key -> the want drawn for that person, once
 
     # ----------------------------------------------------------------- making people
     def _person(self, sex: str, age: int, surname: str, role: str) -> dict:
@@ -304,6 +306,7 @@ class PeopleBook:
                           "married_out": [{"name": x["name"], "into": x["married_into"]} for x in h["members"]
                                           if x["role"] == "married_out" and x["alive"]],
                           "kin": list(self.kin.get(house, [])),
+                          "character": self.__dict__.get("characters", {}).get(house),      # .get: a world saved before 2026-12-08
                           # public: what anyone may read
                           "nacion": h.get("nacion"), "fama": h.get("fama", "limpio"),
                           "probanza": None if not h.get("probanza") else {"status": "proved" if h["probanza"]["status"] == "proved"

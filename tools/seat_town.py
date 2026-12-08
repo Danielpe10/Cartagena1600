@@ -129,6 +129,8 @@ class Town:
     def character(self, house, tl):
         """Two traits and a want for the head of this house, the same every time for the same person."""
         h = ((tl.get("people") or {}).get("households") or {}).get(house) or {}
+        if h.get("character"):                           # the game draws it for every house since 2026-12-08: one person, one want
+            return h["character"]
         head = (h.get("head") or {}).get("name", "")
         r = _dice(self.seed, "char", house, head, h.get("successions", 0))
         a = r.choice(sorted(TRAITS))

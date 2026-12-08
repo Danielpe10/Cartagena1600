@@ -229,3 +229,17 @@ Tomas's re-check (`docs/reviews/2026-12-04_c16-qa_human-seat-recheck.md`) return
 **For the brain's owner:** the GOAL line in `c1600/brain/cerebro_cartagena.py` (search `GOAL`) tells every model-played house that its own wealth is what counts. Answer 3 says each should weigh a want beside it. The seat adds the want only for the houses it starts, from outside the brain; the city-wide change belongs in the brain.
 
 **Still open:** K11 (the desk writes and loads a save) is settled: ruling C12 allows it (2026-12-05); the register lines of section 17 wait for Laura on the `crew` branch; Walter has not traced the desk in a browser; Bruno has not recounted the ledgers beyond Tomas's recount of caught and convicted.
+
+## 19. Wants and ledgers for every house (2026-12-08, branch `cabildo-work`)
+
+Section 18 left this "for the brain's owner": the GOAL line told every model-played house that its worth alone counted, and the want and the four ledgers lived only in the seat's tools. The live run of 2026-12-08 showed the cost: seven model houses were offered a seat in the Cabildo for 40 turns and none stood or voted, because nothing they were judged by could be gained there (`POLITICS_DESIGN.md` §12-13).
+
+- **The head's character is the game's** (`c1600/systems/character.py`; the words and the dice are those of `tools/seat_town.py`, moved). The engine draws two traits and a want for every head once, and again for an heir (`agent_actions.characters_step`); it is in `turn_log["people"]["households"][house]["character"]`. The seat's town reads that entry, so the desk and the game show the same man.
+- **The ledgers are the game's** (`c1600/systems/laurels.py`, moved from `tools/seat_ledgers.py`, which now only passes the names on). The engine counts the deeds each turn: `turn_log["laurels"]` holds Mando, Honra and Sombra for every live house. Caudal is still reckoned by the reader from the turn log.
+- **Three deeds added, as proposals like the rest of the table:** an election won (Mando 4), a vote given in an election (Honra 1, once an election however often the vote moved), a vote given on a motion that closed (Honra 1; the mover's own aye does not count).
+- **The brain** (answer 3 of section 17, city-wide): a model-played house's "Who:" line carries its head's traits and want and the ledger that counts it; a "Remembered:" line shows its Mando and Honra with rank and the leader, and its own Sombra only (answer 4); the GOAL rule names the four ledgers and what earns each, in place of "make your own house as rich as you can". `seat_desk.give_wants` adds nothing where the brain has already said it.
+- **Rule houses act on the want in one place so far:** a head who wants an office stands for the Cabildo before the richest do, and a head who wants a rival's fall does not vote for him (`POLITICS_DESIGN.md` §13).
+
+**Since, the same day:** Honra weighs in the Cabildo's votes and ayes, and the council can send the city's petition to the Governor (`POLITICS_DESIGN.md` §14).
+
+**Not done.** The Governor has no want. A want does not yet move a rule house's prices, loans, marriages or answers to offers (the town's initiative in section 15 still acts only toward a person's seat). The points are untuned. Rulings G1-G6 are still not in `DECISIONS.md`.

@@ -469,3 +469,27 @@ houses and the Governor, `grok-4.20-0309-non-reasoning`. 142 calls, none failed;
   Governor's first garrison order (800) was cut to the run's top (750); English words in the voice ("timber_log");
   a redirected HIRE or FIRE is recorded under the kind of works asked for, not the one used; a hold outlives a
   house's place in the cast.
+
+### 2026-12-08 — fourth live run (hire-glut gate), and the Cabildo reworked from it
+Run `logs/runs/20261208_095054_s1700_1586` (Daniel's laptop, not in git): `main` at `b3c6d25`, start 1586, seed 1700, 40 turns,
+seven houses and the Governor, `grok-4.20-0309-non-reasoning`, 25 seconds a turn. 146 calls, none failed; 1.03 USD.
+- **Pace.** The brain missed 6 of 40 turns at 25 seconds a turn (13 of 40 at 12 seconds, 2026-12-07).
+- **Orders.** 214 applied, 21 refused; 19 of the refusals were HIRE at the means gate (input cover, hands under use, and
+  once the glut: "hay 115 de ropa sin vender y la casa vende 18 por vuelta"). The glut gate is now seen live.
+- **Guild.** Clothing: proposed at turn 13 by the Obraje, formed with Casa Aguirre at 14, five breaches, the Obraje
+  expelled at turn 40, dissolved. Compañía de Algodón refused the offer.
+- **Memory.** Every cast member held a plan, a creed (one house had none in the third run) and 1-3 lessons; 6 lessons
+  were refused by the books. Forecasts of the cheapest rival: 30 right of 56 over the five houses that have one.
+- **Who you deal with** was nearly empty: Casa Aguirre had one pair on its record at turn 40 and Compañía de Algodón
+  two. No SAY letter, no gift, no petition, no spying from the cast.
+- **The Cabildo ran on rule houses alone**: no cast house stood, voted or moved in 40 turns; one house took 28-31
+  votes at every election; the council fell from 8 seats to 6; 5 of 7 motions vanished at an election. Causes and
+  the changes made are in `docs/POLITICS_DESIGN.md` §12 (branch `cabildo-work`). Not yet run with a model.
+- **Wants and ledgers, the same day and branch.** The brain's GOAL rule no longer says worth alone counts: every head has
+  two traits and a want, every house is counted in Mando, Honra and Sombra by the engine, and a model-played house is
+  shown both (`GAME_CONCEPT.md` §19, `POLITICS_DESIGN.md` §13). Answer 3 of `GAME_CONCEPT.md` §17 is thereby built
+  city-wide. Its effect on how the agents play is not measured: no live run yet.
+- **Honra in the vote and the city's petition, the same day and branch.** A rule voter with no tie votes for an
+  honoured name, a mover's Honra counts toward a neutral councillor's AYE, and the Cabildo may send the city's own
+  petition to the Governor (verb `RESOLVE`, heard first; a rule Governor grants it for eight turns if his chest bears
+  it). Measured in rule runs only: `POLITICS_DESIGN.md` §14.

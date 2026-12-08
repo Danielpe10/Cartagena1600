@@ -148,8 +148,10 @@ def test_a_debt_falling_due_wakes_a_resting_cast_house(monkeypatch):
             tl = e.run_turn()
             b.submit(tl)
             if len(calls) > n:
-                woke.append(tl["turn"])
-        assert woke and all(t in (due - 1, due) for t in woke), woke
+                assert "falls due" in calls[-1] or "have declared for the Cabildo" in calls[-1], tl["turn"]    # nothing else wakes it
+                if "falls due" in calls[-1]:
+                    woke.append(tl["turn"])
+        assert woke and all(t in (due - 1, due) for t in woke), woke                 # the debt wakes it then, and only then
         assert any("falls due" in p for p in calls[1:])
     finally:
         aa.PERSISTENT_HOUSES = set()
