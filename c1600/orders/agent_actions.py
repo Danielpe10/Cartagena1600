@@ -499,6 +499,40 @@ def buildings_table(agent: Any, blds: List[Any]) -> List[dict]:
     return out
 
 
+def unsold_glut(sim: Any, agent: Any, name: str, b: Any) -> Optional[Tuple[float, float, int]]:
+    """(unsold in store, sold a turn of late, turns looked at) where a building's good is piling up: more in store
+    than config.AGENT_HIRE_GLUT_TURNS turns of what the house has sold a turn over the last AGENT_HIRE_USE_TURNS
+    (never less than one batch a turn), and more than the store held when those turns began: a stock that is not
+    growing, such as the one a house starts with, is not a glut.
+    None where there is no glut, where another works of the house takes the good as its input, or where the log is
+    too short to say.  Live run 2026-12-07: a cane estate hired 20 -> 70
+    hands with its store full and its wages above its takings, and a sawmill sawed 661 boards to sell 156."""
+    from c1600.sim.resources import RECIPES
+    good = _output_good(b)
+    turns = int(config.AGENT_HIRE_USE_TURNS)
+    log = (getattr(sim, "log", None) or [])[-turns:]
+    if not good or len(log) < turns:
+        return None
+    if any(o is not b and _input_good(o) == good for o in _npc_buildings(agent)):
+        return None                                   # the house's own mill or workshop takes it: feed, not a glut
+    sold, first = 0.0, None
+    for tl in log:
+        me = next((a for a in tl.get("agents") or [] if a.get("name") == name), None)
+        if me is None:
+            return None
+        if first is None:
+            first = float((me.get("inventory") or {}).get(good, 0.0) or 0.0)
+        sold += float((me.get("sold_last_turn") or {}).get(good, 0.0) or 0.0)
+    a_turn = sold / turns
+    batch = float((RECIPES.get(good) or {}).get("output_qty", 1) or 1)
+    stock = float(agent.inventory.get(good, 0.0) or 0.0)
+    if stock <= (first or 0.0):
+        return None                                   # not piling up: a first stock that has not grown is not judged
+    if stock > max(a_turn, batch) * int(config.AGENT_HIRE_GLUT_TURNS):
+        return stock, a_turn, turns
+    return None
+
+
 def _price_bounds(good: str) -> Tuple[float, float]:
     base = BASE_PRICES[good]
     ceil_mult = getattr(config, "PRICE_CEIL_" + good.upper(), config.PRICE_CEIL_MULT)
@@ -735,6 +769,12 @@ def _execute(sim: Any, agent: Any, name: str, act: dict, turn: int,
         crew = _crew(b)
         if 0 < target < crew:                     # fewer hands than a batch takes make nothing: a whole crew or none
             target = crew if cap(b) >= crew else int(b.workers)
+        # means: no more hands to make what is not selling
+        glut = unsold_glut(sim, agent, name, b) if target > int(b.workers) else None
+        if glut:
+            act["_gate"] = "means"
+            return False, "{}: hay {:.0f} de {} sin vender y la casa vende {:.0f} por vuelta; primero vender, después brazos".format(
+                str(getattr(b, "building_type", "taller")), glut[0], label(_output_good(b)), glut[1])
         # means: no more hands where the input on hand does not feed the hands already there
         row = next((r for r in buildings_table(agent, _npc_buildings(agent)) if r["where"] == str(getattr(b, "building_type", ""))), None)
         # ...and a first crew only where the input on hand feeds one batch (QA 2026-12-04, N1: the round-up above put
@@ -1592,6 +1632,12 @@ def orders_open(sim: Any, name: str, good_aliases: Optional[Dict[str, str]] = No
         for r in rows:
             if r["condition"] == "razed":         # the gate refuses hands into a ruin: do not offer what it refuses
                 continue
+            _b = next((x for x in blds if str(getattr(x, "building_type", "")) == r["where"]), None)
+            _glut = unsold_glut(sim, agent, name, _b) if _b is not None else None
+            if _glut:                             # ...nor hands to make what is not selling
+                H.append("  No HIRE for the {}: {:.0f} {} unsold in store against {:.0f} sold a turn. Sell first (PRICE, DUMP) or FIRE.".format(
+                    r["where"], _glut[0], r["makes"], _glut[1]))
+                continue
             add("HIRE", '{{"verb":"HIRE","n":4,"where":"{}"}}'.format(r["where"]),
                 "{} of {} hands; at most {} per order".format(r["hands"], r["room"], config.AGENT_ACTION_MAX_HEADCOUNT_STEP))
         if rows:
@@ -2176,13 +2222,16 @@ def _state_key(sim: Any, horizon: int) -> tuple:
             _fingerprint(sim))
 
 
+_CLONE_LOG_TURNS = max(2, int(config.AGENT_HIRE_USE_TURNS))   # what the gates read back: a copy with less passes a HIRE the city refuses
+
+
 def _snapshot(sim: Any, horizon: int) -> Optional[bytes]:
     """The city pickled once per state (about 4x faster than a deep copy, same results); None if it cannot be pickled."""
     import pickle
     key = _state_key(sim, horizon)
     if _PROJ["key"] != key:
         full = sim.log
-        sim.log = full[-2:]                      # the copy does not need the whole history
+        sim.log = full[-_CLONE_LOG_TURNS:]       # the copy does not need the whole history
         try:
             blob = pickle.dumps(sim, protocol=pickle.HIGHEST_PROTOCOL)
         except Exception:
@@ -2199,7 +2248,7 @@ def _clone(sim: Any, horizon: int) -> Any:
     if blob is not None:
         return pickle.loads(blob)
     full = sim.log
-    sim.log = full[-2:]
+    sim.log = full[-_CLONE_LOG_TURNS:]
     try:
         return copy.deepcopy(sim)
     finally:

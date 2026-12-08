@@ -157,3 +157,74 @@ def test_hands_into_a_ruin_are_not_offered(sim):
     for b in agent_actions._npc_buildings(house):
         b.condition = "damaged"
     assert any('"verb":"HIRE"' in line for line in agent_actions.orders_open(sim, house.name)["help"])
+
+
+def _selling(sim, house, good, a_turn):
+    """Make the last turns' log say the house sold `a_turn` of `good` each turn."""
+    for tl in sim.log[-int(agent_actions.config.AGENT_HIRE_USE_TURNS):]:
+        me = next(a for a in tl["agents"] if a["name"] == house.name)
+        me["sold_last_turn"] = {good: a_turn}
+
+
+def test_no_hands_are_hired_to_make_what_is_not_selling(sim):
+    """Live run 2026-12-07 (16:08): a cane estate hired 20 -> 70 hands with 240 cane unsold and 25 selling a turn."""
+    from c1600.sim import config
+    house = _only(sim, "farm")
+    f = house.farms[0]
+    good = agent_actions._output_good(f)
+    house.inventory[good] = 500.0
+    assert agent_actions.unsold_glut(sim, house, house.name, f) is None      # a first stock, no turns played: not judged
+    for _ in range(4):
+        agent_actions.expire(sim, sim.turn)
+        sim.run_turn()
+    f.player_worker_target = None
+    house.inventory[good] = 240.0
+    _selling(sim, house, good, 25.0)
+    ok, msg = agent_actions.apply(sim, house.name, "HIRE 4 farm", sim.turn)
+    assert not ok and "sin vender" in msg and "primero vender" in msg, msg
+    assert any("No HIRE for the farm" in line for line in agent_actions.orders_open(sim, house.name)["help"])
+    assert not any('"verb":"HIRE"' in line for line in agent_actions.orders_open(sim, house.name)["help"])
+    house.inventory[good] = 25.0 * config.AGENT_HIRE_GLUT_TURNS                # at the line, not over it
+    ok, msg = agent_actions.apply(sim, house.name, "HIRE 4 farm", sim.turn)
+    assert ok, msg
+    house.inventory[good] = 240.0
+    ok, msg = agent_actions.apply(sim, house.name, "FIRE 2 farm", sim.turn)    # dismissing is never stopped by a glut
+    assert ok, msg
+
+
+def test_a_good_the_house_feeds_to_its_own_works_is_not_a_glut():
+    """A house's cotton waits in its store for its own mill: that is feed, and the farm may still hire."""
+    from c1600.sim.engine import SimEngine
+    sim = SimEngine(seed=1700, verbose=False)
+    for _ in range(5):
+        sim.run_turn()
+    a = next(x for x in sim.agents if x.name == "Compañía de Algodón")
+    farm = next(b for b in a.buildings if b.building_type == "farm")
+    a.inventory[agent_actions._output_good(farm)] = 10_000.0
+    assert agent_actions.unsold_glut(sim, a, a.name, farm) is None
+    o = agent_actions.orders_open(sim, a.name, None)
+    assert any('"verb":"HIRE"' in l and '"where":"farm"' in l for l in o["help"])
+
+
+def test_a_stock_that_is_not_growing_is_not_a_glut_and_the_forecast_agrees_with_the_gate(sim):
+    """QA 2026-12-08: a house was judged on the stock it started with, and the options table (a copy with two turns
+    of log) offered a HIRE the gate refused."""
+    from c1600.sim import config
+    house = _only(sim, "farm")
+    f = house.farms[0]
+    good = agent_actions._output_good(f)
+    for _ in range(4):
+        agent_actions.expire(sim, sim.turn)
+        sim.run_turn()
+    _selling(sim, house, good, 0.0)
+    row = next(a for a in sim.log[-config.AGENT_HIRE_USE_TURNS]["agents"] if a["name"] == house.name)
+    row["inventory"][good] = 300.0                                             # what the store held three turns ago
+    house.inventory[good] = 300.0                                              # the same today, none sold: not piling up
+    assert agent_actions.unsold_glut(sim, house, house.name, f) is None
+    ok, msg = agent_actions.apply(sim, house.name, "HIRE 4 farm", sim.turn)
+    assert ok, msg
+    house.inventory[good] = 800.0
+    assert agent_actions.unsold_glut(sim, house, house.name, f) is not None
+    clone = agent_actions._clone(sim, 1)
+    twin = next(a for a in clone.agents if a.name == house.name)
+    assert agent_actions.unsold_glut(clone, twin, twin.name, twin.farms[0]) is not None   # the copy keeps enough log to say so

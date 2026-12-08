@@ -1670,6 +1670,7 @@ QUALITY_FACTOR_FLOOR:    float = 0.5    # the least a price is divided by for qu
 SKILL_LEARN: dict = {"farm": 0.03, "mill": 0.05, "workshop": 0.04}   # levels gained in a turn of work (a year is 4 turns)
 AGENT_HIRE_MIN_USE:              float = 0.8   # ...or where the hands already there made less than this share of what they could
 AGENT_HIRE_USE_TURNS:            int   = 3     #    over this many turns
+AGENT_HIRE_GLUT_TURNS:           int   = 4     # a HIRE is refused where the unsold stock is more than this many turns of what the house has been selling (the rule's own measure, STAFF_GLUT_TURNS, is against what the hands make and spares farms)
 AGENT_HIRE_MIN_INPUT_COVER:      float = 1.0   # a HIRE is refused where the input on hand feeds less than this share of what the present hands can make
 AGENT_ACTION_DUMP_DISCOUNT:      float = 0.85  # DUMP asks market price × this
 

@@ -5696,6 +5696,8 @@ if __name__ == '__main__':
                         "0.0.0.0; compose.yaml publishes it on the host's 127.0.0.1 only (docs/DOCKER.md)")
     p.add_argument("--turns",  type=int,   default=200,  help="Max turns before sim ends")
     p.add_argument("--seed",   type=int,   default=1700, help="Random seed")
+    p.add_argument("--speed",  type=float, default=None,
+                   help="Seconds per turn for the spectator page this opens (its ?speed=; the page's own default is 12)")
     p.add_argument("--spectate", action="store_true",
                    help="Open the stream-ready spectator view (/spectate) instead of the game UI")
     p.add_argument("--no-browser", action="store_true", help="Do not open a browser window")
@@ -5710,6 +5712,8 @@ if __name__ == '__main__':
                    help="Roster of houses (config.SCENARIO_CONFIGS). Default: cartagena_1600 with --start 1586, "
                         "else default")
     args = p.parse_args()
+    if args.speed is not None and not (3 <= args.speed <= 600):
+        p.error("--speed: de 3 a 600 segundos por turno")
     args.scenario = scenario_for(args.start, args.scenario)
 
     # Another server already answering on this port would take the browser's requests: on Windows two servers can
@@ -5773,6 +5777,8 @@ if __name__ == '__main__':
     # 127.0.0.1, not localhost: on Windows "localhost" tries IPv6 first and waits about 2 s on every request
     # before it falls back to the IPv4 address the server listens on (measured 2026-12-04).
     _open_url = f"http://127.0.0.1:{args.port}" + ("/spectate" if args.spectate else "")
+    if args.spectate and args.speed:
+        _open_url += f"?speed={args.speed:g}"
     print(f"  Abriendo {_open_url} ...")
     print(f"  Vista espectador (OBS): http://127.0.0.1:{args.port}/spectate")
     import threading, webbrowser

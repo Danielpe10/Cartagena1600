@@ -416,6 +416,21 @@ houses and the Governor, `grok-4.20-0309-non-reasoning`. 142 calls, none failed;
   pesos between them with their hands held against 19,315 with the rule hiring. A cast house whose agent never hires
   stays at its first crew. Open for Daniel: hold from the start (as built), or only after the agent's first HIRE or
   FIRE.
+- **Third live run, on the typed path** (`20261207_160801`, same seed and cast, 0.88 USD): 208 orders applied, 15
+  refused; the seven cast houses end with 18,363 pesos. Two losses were the agents' own hiring: Cañaveral de Ríos
+  took its estate from 20 to 70 hands while half its cane found no buyer, and Aserradero del Río went from 3 to 23 hands
+  and ended with 474 boards unsold. Now gated: HIRE is refused, and not offered, while the works' own good lies unsold in the
+  house's store at more than `config.AGENT_HIRE_GLUT_TURNS` (4) turns of what it sells
+  (`agent_actions.unsold_glut`). Replayed on that run's log, the gate refuses the cane hires at turns 4, 6, 9 and 14
+  and the sawmill's from turn 14. Not yet seen in a live run.
+- **Pace.** In that run the brain missed 13 of 40 turns (`run.json`): at the page's 12 seconds a turn, a turn ends before
+  the answer for it arrives. `play_server.py --speed N` opens the page at N seconds a turn and
+  `tools/live_run.ps1` asks for 25 (`-Speed`). Not yet measured at 25.
+- Open on the glut check (QA, 2026-12-08): a sale by letter and the Crown's buying of wall material are not in
+  `sold_last_turn`, so a house that sells that way counts as selling nothing; a house with several works may still
+  hire in its farm and mill while its last good piles up (the feed exemption); the rule's own check
+  (`staffing_cap`) measures stock against what the hands make and spares farms, and the player's route has none
+  (rulings A3, A4 not built).
 - Open, not changed: Compañía de Algodón set its cloth ceiling under the market 12 times and got none; the
   Governor's first garrison order (800) was cut to the run's top (750); English words in the voice ("timber_log");
   a redirected HIRE or FIRE is recorded under the kind of works asked for, not the one used; a hold outlives a
