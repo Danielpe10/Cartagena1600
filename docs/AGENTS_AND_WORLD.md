@@ -449,6 +449,12 @@ houses and the Governor, `grok-4.20-0309-non-reasoning`. 142 calls, none failed;
   A run's agents are scored on five measures from its saved memory (`agent_eval.py --score-run`); the orders tab
   is one line a kind of order with the refusal's reason whole; margin per piece is kept turn by turn. Undertakings
   and blockers (M2) and lessons by relevance (M3) are not built. Not yet seen in a live run.
+- **Buildings by their own name** (2026-12-08, ruling A23, branch `building-names`): a house's briefing, the gates'
+  answers and the order as memory keeps it say telar, trapiche, sastrería, cantera (`resources.PLACE_ES`), and an
+  order may name a building so; farm, mill and workshop are still accepted and are written back by the name. A name
+  picks the building where a house has two of one stage. A name the house does not have goes to the works of that
+  stage, or to its only works, and the answer says which. Not seen in a live run. The spectator page and the
+  player's page are not changed.
 - **Open, the wall** (`docs/reviews/2026-12-08_c16-tracer_wall-never-starts.md`): a stretch is cried only when the
   treasury holds its ceiling plus `MURALLA_TREASURY_FLOOR`; the cast Governor kept tax at 3% and spent every line,
   so the treasury stood at 96 at turn 20 against 536 by the rule. Rule-only, the 1586 city first cries a stretch at

@@ -1,0 +1,80 @@
+"""A building is called by its own name (telar, trapiche, sastrería), not by its stage (mill, workshop): what a house
+reads in its briefing, what the gates answer, and what it may write in an order (Daniel, 2026-12-08, "A with B")."""
+import copy, json, os, sys
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+import pytest
+
+from c1600.orders import agent_actions as aa
+from c1600.sim import resources
+from c1600.sim.engine import SimEngine
+from c1600.systems import obras
+
+
+@pytest.fixture()
+def sim(monkeypatch):
+    monkeypatch.setattr(aa, "DECISIONS_FILE", os.devnull)
+    e = SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")
+    for _ in range(4):
+        e.run_turn()
+    return e
+
+
+def test_every_stage_a_chain_has_carries_a_name_and_a_name_means_one_stage():
+    stages = {"farm": "raw", "mill": "intermediate", "workshop": "finished"}
+    for c in resources.CHAINS:
+        for stage, key in stages.items():
+            if getattr(c, key, None) and not (stage == "workshop" and c.finished == c.intermediate):   # two-stage chains
+                assert resources.place_es(stage, c.name), (stage, c.name)
+    by_name = {}
+    for (stage, _chain), (name, _fem) in resources.PLACE_ES.items():
+        assert by_name.setdefault(name, stage) == stage, name          # barrero is a farm in two chains: one stage
+        assert name == name.lower() and aa._place_word(name) == (stage, name)
+    assert aa._place_word("workshop") == ("workshop", None) and aa._place_word("nave") is None
+    assert aa.parse_action("HIRE 3 obraje de añil")["place"] == "obraje de añil"       # the longest name wins
+    assert aa.parse_action("HIRE 3 obraje") == {"verb": "HIRE", "n": 3, "where": "workshop"}
+    assert aa.parse_action("REBUILD molino de harina cal y canto") == {
+        "verb": "REBUILD", "material": "stone", "where": "mill", "place": "molino de harina"}
+
+
+def test_the_briefing_names_each_building_and_offers_orders_by_that_name(sim):
+    o = aa.orders_open(sim, "Compañía de Algodón")
+    assert [r["name"] for r in o["buildings"]] == ["algodonal", "telar", "sastrería"]
+    assert [r["where"] for r in o["buildings"]] == ["farm", "mill", "workshop"]          # the stage is still the key
+    text = "\n".join(o["help"])
+    assert '"where":"telar"' in text and '"where":"mill"' not in text and "telar timber" in text
+    assert {"algodonal", "telar", "sastrería", "farm", "mill", "workshop"} <= set(o["where"])   # both may be written
+
+
+def test_an_order_by_name_or_by_stage_is_one_order_and_is_answered_by_name(sim):
+    name = "Compañía de Algodón"
+    a = aa._find_agent(sim, name)
+    a.inventory["raw_cotton"] = 500.0
+    by_name = aa.apply_order(sim, name, {"verb": "FIRE", "n": 1, "where": "Algodonal"}, sim.turn)
+    by_stage = aa.apply_order(sim, name, {"verb": "FIRE", "n": 1, "where": "farm"}, sim.turn)
+    assert by_name["applied"] and by_stage["applied"]
+    assert by_name["text"] == by_stage["text"] == "FIRE 1 algodonal"            # one kind of order in the memory
+    assert "en algodonal" in by_stage["message"] and "farm" not in by_stage["message"]
+    assert aa.apply(sim, name, "HIRE 2 telar", sim.turn)[0]
+    assert aa.last_decision["order"]["where"] == "mill" and aa.last_decision["order"]["place"] == "telar"
+
+
+def test_a_name_picks_the_building_among_two_of_one_stage(sim):
+    a = aa._find_agent(sim, "Compañía de Algodón")
+    other = copy.copy(a.workshops[0])
+    other.chain = resources.IRON_CHAIN                                          # a second workshop: a herrería
+    other.workers, other.player_worker_target = 6, None
+    a.buildings.append(other)
+    assert obras.place_of(other) == "herrería"
+    r = aa.apply_order(sim, a.name, {"verb": "FIRE", "n": 2, "where": "herrería"}, sim.turn)
+    assert r["applied"] and other.player_worker_target == 4 and a.workshops[0].player_worker_target is None, r
+    # a name the house does not have goes, as a stage word does, to the only works it could mean, and the answer says which
+    lone = aa.apply_order(sim, "Casa Aguirre", {"verb": "FIRE", "n": 1, "where": "cantera"}, sim.turn)
+    assert lone["applied"] and lone["text"] == "FIRE 1 sastrería" and "en sastrería" in lone["message"], lone
+
+
+def test_the_ontology_lists_the_names():
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    with open(os.path.join(root, "studio", "ontology.json"), encoding="utf-8") as f:
+        kinds = json.load(f)["building_kinds"]["items"]
+    assert kinds["mill:textiles"]["name_es"] == "telar" and kinds["workshop:grain"]["name_es"] == "panadería"

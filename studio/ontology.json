@@ -561,6 +561,7 @@
         "building_type": "farm",
         "chain": "textiles",
         "makes": "raw_cotton",
+        "name_es": "algodonal",
         "era_from": 1600,
         "wages_go_to": "poor"
       },
@@ -568,6 +569,7 @@
         "building_type": "farm",
         "chain": "spirits",
         "makes": "sugar_cane",
+        "name_es": "cañaveral",
         "era_from": 1600,
         "wages_go_to": "poor"
       },
@@ -575,6 +577,7 @@
         "building_type": "farm",
         "chain": "tobacco",
         "makes": "tobacco_leaf",
+        "name_es": "vega",
         "era_from": 1600,
         "wages_go_to": "poor"
       },
@@ -582,6 +585,7 @@
         "building_type": "farm",
         "chain": "cacao",
         "makes": "cacao_beans",
+        "name_es": "cacaotal",
         "era_from": 1600,
         "wages_go_to": "poor"
       },
@@ -589,6 +593,7 @@
         "building_type": "farm",
         "chain": "grain",
         "makes": "grain",
+        "name_es": "labranza",
         "era_from": 1600,
         "wages_go_to": "poor"
       },
@@ -596,6 +601,7 @@
         "building_type": "farm",
         "chain": "meat",
         "makes": "livestock",
+        "name_es": "hato",
         "era_from": 1600,
         "wages_go_to": "poor"
       },
@@ -603,6 +609,7 @@
         "building_type": "farm",
         "chain": "fish",
         "makes": "fresh_fish",
+        "name_es": "pesquería",
         "era_from": 1600,
         "wages_go_to": "poor"
       },
@@ -610,6 +617,7 @@
         "building_type": "farm",
         "chain": "indigo",
         "makes": "raw_indigo",
+        "name_es": "añilar",
         "era_from": 1780,
         "wages_go_to": "poor"
       },
@@ -617,6 +625,7 @@
         "building_type": "farm",
         "chain": "quina",
         "makes": "quinine_bark",
+        "name_es": "monte de quina",
         "era_from": 1780,
         "wages_go_to": "poor"
       },
@@ -624,6 +633,7 @@
         "building_type": "farm",
         "chain": "gold",
         "makes": "gold_dust",
+        "name_es": "mina",
         "era_from": 1600,
         "wages_go_to": "poor"
       },
@@ -631,6 +641,7 @@
         "building_type": "farm",
         "chain": "iron",
         "makes": "iron_ore",
+        "name_es": "mina de hierro",
         "era_from": 1650,
         "wages_go_to": "poor"
       },
@@ -638,6 +649,7 @@
         "building_type": "farm",
         "chain": "timber",
         "makes": "timber_log",
+        "name_es": "corte de madera",
         "era_from": 1600,
         "wages_go_to": "poor"
       },
@@ -645,6 +657,7 @@
         "building_type": "farm",
         "chain": "masonry",
         "makes": "clay",
+        "name_es": "barrero",
         "era_from": 1600,
         "wages_go_to": "poor"
       },
@@ -652,6 +665,7 @@
         "building_type": "farm",
         "chain": "stone",
         "makes": "piedra",
+        "name_es": "cantera",
         "era_from": 1600,
         "wages_go_to": "poor"
       },
@@ -659,6 +673,7 @@
         "building_type": "farm",
         "chain": "tile",
         "makes": "clay",
+        "name_es": "barrero",
         "era_from": 1600,
         "wages_go_to": "poor"
       },
@@ -666,6 +681,7 @@
         "building_type": "mill",
         "chain": "textiles",
         "makes": "cloth",
+        "name_es": "telar",
         "era_from": 1600,
         "wages_go_to": "middle"
       },
@@ -673,6 +689,7 @@
         "building_type": "mill",
         "chain": "spirits",
         "makes": "molasses",
+        "name_es": "trapiche",
         "era_from": 1600,
         "wages_go_to": "middle"
       },
@@ -680,6 +697,7 @@
         "building_type": "mill",
         "chain": "tobacco",
         "makes": "cured_tobacco",
+        "name_es": "secadero",
         "era_from": 1600,
         "wages_go_to": "middle"
       },
@@ -687,6 +705,7 @@
         "building_type": "mill",
         "chain": "cacao",
         "makes": "cacao_paste",
+        "name_es": "molino de cacao",
         "era_from": 1600,
         "wages_go_to": "middle"
       },
@@ -694,6 +713,7 @@
         "building_type": "mill",
         "chain": "grain",
         "makes": "flour",
+        "name_es": "molino de harina",
         "era_from": 1600,
         "wages_go_to": "middle"
       },
@@ -701,6 +721,7 @@
         "building_type": "mill",
         "chain": "meat",
         "makes": "cured_meat",
+        "name_es": "tasajería",
         "era_from": 1600,
         "wages_go_to": "middle"
       },
@@ -708,6 +729,7 @@
         "building_type": "mill",
         "chain": "fish",
         "makes": "salted_fish",
+        "name_es": "saladero",
         "era_from": 1600,
         "wages_go_to": "middle"
       },
@@ -715,6 +737,7 @@
         "building_type": "mill",
         "chain": "indigo",
         "makes": "indigo_cake",
+        "name_es": "obraje de añil",
         "era_from": 1780,
         "wages_go_to": "middle"
       },
@@ -722,6 +745,7 @@
         "building_type": "mill",
         "chain": "quina",
         "makes": "dried_quina",
+        "name_es": "secadero de quina",
         "era_from": 1780,
         "wages_go_to": "middle"
       },
@@ -729,6 +753,7 @@
         "building_type": "mill",
         "chain": "gold",
         "makes": "gold_bar",
+        "name_es": "fundición",
         "era_from": 1600,
         "wages_go_to": "middle"
       },
@@ -736,6 +761,7 @@
         "building_type": "mill",
         "chain": "iron",
         "makes": "iron_ingots",
+        "name_es": "ferrería",
         "era_from": 1650,
         "wages_go_to": "middle"
       },
@@ -743,6 +769,7 @@
         "building_type": "mill",
         "chain": "timber",
         "makes": "cut_timber",
+        "name_es": "aserradero",
         "era_from": 1600,
         "wages_go_to": "middle"
       },
@@ -750,6 +777,7 @@
         "building_type": "mill",
         "chain": "masonry",
         "makes": "fired_brick",
+        "name_es": "ladrillar",
         "era_from": 1600,
         "wages_go_to": "middle"
       },
@@ -757,6 +785,7 @@
         "building_type": "mill",
         "chain": "stone",
         "makes": "cal",
+        "name_es": "calera",
         "era_from": 1600,
         "wages_go_to": "middle"
       },
@@ -764,6 +793,7 @@
         "building_type": "mill",
         "chain": "tile",
         "makes": "teja",
+        "name_es": "tejar",
         "era_from": 1600,
         "wages_go_to": "middle"
       },
@@ -771,6 +801,7 @@
         "building_type": "workshop",
         "chain": "textiles",
         "makes": "clothing",
+        "name_es": "sastrería",
         "era_from": 1600,
         "wages_go_to": "middle"
       },
@@ -778,6 +809,7 @@
         "building_type": "workshop",
         "chain": "spirits",
         "makes": "rum",
+        "name_es": "destilería",
         "era_from": 1650,
         "wages_go_to": "middle"
       },
@@ -785,6 +817,7 @@
         "building_type": "workshop",
         "chain": "tobacco",
         "makes": "cigars",
+        "name_es": "tabaquería",
         "era_from": 1780,
         "wages_go_to": "middle"
       },
@@ -792,6 +825,7 @@
         "building_type": "workshop",
         "chain": "cacao",
         "makes": "chocolate",
+        "name_es": "confitería",
         "era_from": 1600,
         "wages_go_to": "middle"
       },
@@ -799,6 +833,7 @@
         "building_type": "workshop",
         "chain": "grain",
         "makes": "bread",
+        "name_es": "panadería",
         "era_from": 1600,
         "wages_go_to": "middle"
       },
@@ -806,6 +841,7 @@
         "building_type": "workshop",
         "chain": "meat",
         "makes": "sausages",
+        "name_es": "chorizería",
         "era_from": 1600,
         "wages_go_to": "middle"
       },
@@ -813,6 +849,7 @@
         "building_type": "workshop",
         "chain": "fish",
         "makes": "smoked_fish",
+        "name_es": "ahumadero",
         "era_from": 1600,
         "wages_go_to": "middle"
       },
@@ -820,6 +857,7 @@
         "building_type": "workshop",
         "chain": "indigo",
         "makes": "indigo_dye",
+        "name_es": "tintorería",
         "era_from": 1780,
         "wages_go_to": "middle"
       },
@@ -827,6 +865,7 @@
         "building_type": "workshop",
         "chain": "quina",
         "makes": "quina_extract",
+        "name_es": "botica",
         "era_from": 1780,
         "wages_go_to": "middle"
       },
@@ -834,6 +873,7 @@
         "building_type": "workshop",
         "chain": "gold",
         "makes": "gold_coin",
+        "name_es": "platería",
         "era_from": 1650,
         "wages_go_to": "middle"
       },
@@ -841,6 +881,7 @@
         "building_type": "workshop",
         "chain": "iron",
         "makes": "tools",
+        "name_es": "herrería",
         "era_from": 1650,
         "wages_go_to": "middle"
       },
@@ -848,6 +889,7 @@
         "building_type": "workshop",
         "chain": "timber",
         "makes": "cut_timber",
+        "name_es": null,
         "era_from": 1600,
         "wages_go_to": "middle"
       },
@@ -855,6 +897,7 @@
         "building_type": "workshop",
         "chain": "masonry",
         "makes": "fired_brick",
+        "name_es": null,
         "era_from": 1600,
         "wages_go_to": "middle"
       },
@@ -862,6 +905,7 @@
         "building_type": "workshop",
         "chain": "stone",
         "makes": "cal",
+        "name_es": null,
         "era_from": 1600,
         "wages_go_to": "middle"
       },
@@ -869,6 +913,7 @@
         "building_type": "workshop",
         "chain": "tile",
         "makes": "teja",
+        "name_es": null,
         "era_from": 1600,
         "wages_go_to": "middle"
       },
