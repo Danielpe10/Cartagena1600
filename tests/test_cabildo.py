@@ -204,8 +204,10 @@ def test_every_seat_is_filled_with_the_live_cast_silent_and_no_house_sweeps_the_
         for r in results:
             assert len(r["seats"]) == len(cabildo.OFFICES)
             assert not set(r["seats"]) & set(CAST)                       # a cast house that gave no order holds no seat
+        for r in results[1:]:                                            # at the first, one house alone may have a name yet
             votes = sum(r["tally"].values())
             assert max(r["tally"].values()) * 2 < votes                  # nobody holds half the votes cast
+            assert sum(1 for v in r["tally"].values() if v >= 3) >= 3    # a contest: several candidates with a following
     finally:
         aa.PERSISTENT_HOUSES = set()
 
@@ -270,3 +272,94 @@ def test_a_cap_on_a_dear_staple_carries_with_councillors_who_have_no_stake(world
         assert not aa._rule_aye(e, neutral[1], m, e.turn)               # not on the poor's table
     finally:
         aa._market_price = real
+
+
+# ---- Honra weighs in votes and on motions; the city's petition to the Governor (2026-12-08) ----
+
+def test_honra_wins_votes_and_ayes_and_dishonour_loses_them(world, monkeypatch):
+    e, aa = world
+    monkeypatch.setitem(cabildo.DEFAULTS, "CABILDO_RULE_STAND_TOP", 0)      # two candidates only: no rule house declares
+    aa.PERSISTENT_HOUSES = {A, B}
+    e.cabildo.candidates = [A, B]
+    plain = [a.name for a in e.agents if aa._rule_house(e, a.name) and aa._npc_buildings(a)
+             and all(aa._score(e, a.name, c, e.turn) + aa._interest(e, a.name, c) == 0 for c in (A, B))]
+    assert len(plain) >= 5
+
+    def votes(turn):
+        e.cabildo.candidates, e.cabildo.events = [A, B], []
+        aa.cabildo_step(e, turn)
+        got = {c: 0 for c in (A, B)}
+        for x in e.cabildo.events:
+            if x["kind"] == "ballot" and x["voter"] in plain:
+                got[x["candidate"]] += 1
+        return got
+    e.laurels.deeds[A].clear()
+    e.laurels.deeds[B].clear()
+    assert votes(5) == {A: 0, B: 0}                                      # no name, no tie: nobody's vote
+    e.laurels.deeds[A]["marriage"] = 1                                    # Honra 20
+    assert aa._honra(e, A) == 2.0 and votes(9) == {A: len(plain), B: 0}  # the one honoured house has them all
+    e.laurels.deeds[B]["marriage"] = 1
+    both = votes(13)
+    assert both[A] >= 1 and both[B] >= 1 and both[A] + both[B] == len(plain)      # two names: the votes divide
+    e.laurels.deeds[B].clear()
+    e.laurels.deeds[B]["broke_floor"] = 3                                 # Honra -30
+    assert aa._honra(e, B) == -cabildo._cfg("CABILDO_RULE_HONRA_MAX")
+    kin = plain[0]
+    e.relations._pair(kin, B, e.turn)["kin"] = True                        # +5 for kin, -3 for the dishonour: still his man
+    assert aa._score(e, kin, B, e.turn) + min(0.0, aa._honra(e, B)) > 0
+    e.cabildo.seats = {h: cabildo.OFFICES[i] for i, h in enumerate([A, B, plain[1], plain[2]])}
+    m = e.cabildo.move(e.turn, A, "NOMINATE", {"house": "Minas del Chocó"}, "x")
+    m2 = e.cabildo.move(e.turn, B, "NOMINATE", {"house": "Minas del Chocó"}, "y")
+    assert aa._rule_aye(e, plain[1], m, e.turn) and not aa._rule_aye(e, plain[1], m2, e.turn)      # the mover's name carries it, or sinks it
+    tab = " ".join(cabildo.lines_for({"candidates": [A, B], "seats": {}, "motions": [dict(m, votes={})]}, kin, e.turn,
+                                     {A: {"honra": 20.0}, B: {"honra": -30.0}}))
+    assert "{} (Honra 20)".format(A) in tab and "{} (Honra -30)".format(B) in tab
+
+
+def test_the_city_asks_the_governor_through_its_cabildo_and_a_rule_governor_grants_it_for_a_term(world):
+    e, aa = world
+    from c1600.sim import config
+    _seat(e, aa, [A, B, C])
+    rate = float(e.governor.tax_rate)
+    want = round((rate - config.GOV_ORDER_TAX_STEP) * 100, 4)
+    assert "RESOLVE" in aa.orders_open(e, A)["verbs"] and "RESOLVE" not in aa.orders_open(e, "Minas del Chocó")["verbs"]
+    assert aa.apply_order(e, "Minas del Chocó", {"verb": "RESOLVE", "petition": {"verb": "TAX", "rate": want}}, e.turn)["gate"] == "standing"
+    assert aa.apply_order(e, A, {"verb": "RESOLVE", "petition": {"verb": "TAX", "rate": rate * 100}}, e.turn)["gate"] == "rate"    # already so
+    r = aa.apply_order(e, A, {"verb": "RESOLVE", "petition": {"verb": "TAX", "rate": want}}, e.turn)
+    assert r["applied"] and aa.parse_action("RESOLVE TAX {:g}%".format(want))["ask"]["verb"] == "TAX"
+    assert aa.apply_order(e, B, {"verb": "RESOLVE", "petition": {"verb": "TAX", "rate": want - 1}}, e.turn)["gate"] == "rate"      # one at a time
+    mid = e.cabildo.open_motions()[0]["id"]
+    rule = [a.name for a in e.agents if aa._rule_house(e, a.name) and aa._npc_buildings(a)]
+    courtiers = [h for h in rule if aa._want(e, h)[0] == "favor"]
+    assert all(aa._rule_aye(e, h, e.cabildo.motions[mid], e.turn) for h in rule if h not in courtiers)   # every house pays the alcabala
+    assert not any(aa._rule_aye(e, h, e.cabildo.motions[mid], e.turn) for h in courtiers)                 # but not against the Governor's purse
+    assert aa.apply(e, B, "AYE {}".format(mid), e.turn)[0]
+    e.cabildo.tally(e.turn)
+    assert e.cabildo.motions[mid]["status"] == "passed" and "VETO" in aa.orders_open(e, aa.GOVERNOR)["verbs"]
+    e.governor.treasury = 50000.0                                                       # a chest that can bear it
+    t0 = e.turn
+    logs = [e.run_turn()]                                                               # in force: filed, heard first, granted
+    assert e.cabildo.motions[mid]["status"] == "enacted"
+    told = [x for x in logs[0]["petitions"]["events"] if x["house"] == aa.CABILDO]
+    while not any(x["kind"] == "granted" for x in told) and e.turn < t0 + 4:
+        logs.append(e.run_turn())
+        told += [x for x in logs[-1]["petitions"]["events"] if x["house"] == aa.CABILDO]
+    assert [x["kind"] for x in told] == ["filed", "granted"]
+    assert e.directives.tax_rate_override == pytest.approx(want / 100)
+    assert any("la ciudad pide al Gobernador" in c for tl in logs for c in tl["chronicle"])
+    granted_at = e.turn
+    while e.turn < granted_at + cabildo._cfg("CABILDO_ASK_TURNS") + 1:
+        logs.append(e.run_turn())
+    assert e.directives.tax_rate_override is None                                       # the term is over: his rule again
+    assert any("vuelve a su regla" in c for tl in logs for c in tl["chronicle"])
+    assert all(abs(tl["flows"]["unexplained"]) < 1.0 for tl in logs)
+
+
+def test_a_rule_governor_with_a_thin_chest_lets_the_citys_costly_petition_lie(world):
+    e, aa = world
+    p = {"verb": "TAX", "want": 0.03, "base": 0.05}
+    e.governor.treasury = 0.0
+    assert not aa._rule_grants_city(e, p)
+    assert aa._rule_grants_city(e, {"verb": "TAX", "want": 0.06, "base": 0.05})          # more for his chest: granted
+    e.governor.treasury = 1e6
+    assert aa._rule_grants_city(e, p)

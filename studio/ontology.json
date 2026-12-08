@@ -1329,6 +1329,12 @@
         "limit": "one open motion per councillor",
         "es": "propone a una casa para licencia de comercio"
       },
+      "RESOLVE": {
+        "args": "<TAX rate% | TARIFF good rate% | SPEND line amount>",
+        "standing": "holds a seat; the city has no petition before the Governor",
+        "limit": "one open motion per councillor; granted, it holds CABILDO_ASK_TURNS turns under a rule-driven Governor",
+        "es": "propone que la ciudad pida una orden al Gobernador"
+      },
       "AYE": {
         "args": "<motion id>",
         "standing": "holds a seat; the motion is open",

@@ -1839,7 +1839,7 @@ class SimEngine:
         self.people.resolve_probanzas(t)          # proofs of limpieza that are due are read (S1)
         self._draw_characters(t)                  # each head's traits and want, drawn once per person (character.py)
         self.gremios.sweep(self.agents, t)
-        self.petitions.sweep({a.name for a in self.agents if not a.bankrupt}, t)
+        self.petitions.sweep({a.name for a in self.agents if not a.bankrupt} | {"El Cabildo"}, t)
         self.messages.sweep({a.name for a in self.agents if not a.bankrupt} | {"El Gobernador"}, t)
         self.intel.reveal(t)                          # news of what the books held arrives, as it did by ship
         if t % max(1, config.TURNS_PER_YEAR) == 0:

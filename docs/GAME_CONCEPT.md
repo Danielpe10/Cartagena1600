@@ -240,4 +240,6 @@ Section 18 left this "for the brain's owner": the GOAL line told every model-pla
 - **The brain** (answer 3 of section 17, city-wide): a model-played house's "Who:" line carries its head's traits and want and the ledger that counts it; a "Remembered:" line shows its Mando and Honra with rank and the leader, and its own Sombra only (answer 4); the GOAL rule names the four ledgers and what earns each, in place of "make your own house as rich as you can". `seat_desk.give_wants` adds nothing where the brain has already said it.
 - **Rule houses act on the want in one place so far:** a head who wants an office stands for the Cabildo before the richest do, and a head who wants a rival's fall does not vote for him (`POLITICS_DESIGN.md` §13).
 
+**Since, the same day:** Honra weighs in the Cabildo's votes and ayes, and the council can send the city's petition to the Governor (`POLITICS_DESIGN.md` §14).
+
 **Not done.** The Governor has no want. A want does not yet move a rule house's prices, loans, marriages or answers to offers (the town's initiative in section 15 still acts only toward a person's seat). The points are untuned. Rulings G1-G6 are still not in `DECISIONS.md`.

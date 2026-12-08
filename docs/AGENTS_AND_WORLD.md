@@ -489,3 +489,7 @@ seven houses and the Governor, `grok-4.20-0309-non-reasoning`, 25 seconds a turn
   two traits and a want, every house is counted in Mando, Honra and Sombra by the engine, and a model-played house is
   shown both (`GAME_CONCEPT.md` §19, `POLITICS_DESIGN.md` §13). Answer 3 of `GAME_CONCEPT.md` §17 is thereby built
   city-wide. Its effect on how the agents play is not measured: no live run yet.
+- **Honra in the vote and the city's petition, the same day and branch.** A rule voter with no tie votes for an
+  honoured name, a mover's Honra counts toward a neutral councillor's AYE, and the Cabildo may send the city's own
+  petition to the Governor (verb `RESOLVE`, heard first; a rule Governor grants it for eight turns if his chest bears
+  it). Measured in rule runs only: `POLITICS_DESIGN.md` §14.

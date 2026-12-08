@@ -871,7 +871,7 @@ def politics_lines(tl: dict, name: str) -> List[str]:
             return (politics.governor_lines(tl.get("politics") or {}, int(tl.get("turn", 0)))
                     + cabildo.governor_lines(tl.get("cabildo") or {}))
         return (politics.lines_for(tl.get("politics") or {}, name, int(tl.get("turn", 0)))
-                + cabildo.lines_for(tl.get("cabildo") or {}, name, int(tl.get("turn", 0))))
+                + cabildo.lines_for(tl.get("cabildo") or {}, name, int(tl.get("turn", 0)), tl.get("laurels")))
     except Exception:
         return []
 
