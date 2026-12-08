@@ -1,6 +1,6 @@
 # Cartagena 1600 — the agent's memory, second version
 
-**Status:** proposal, 2026-12-08. Nothing here is built. **Owner:** Daniel. It asks for six rulings (§8) before any code.
+**Status:** proposal of 2026-12-08, ruled the same day: Daniel said yes to all six rulings of §8 (`DECISIONS.md` A22) and gave the direction recorded in §10. Nothing is built yet; M0 and M1 are the first steps. **Owner:** Daniel.
 
 **Why now.** Four live runs on 2026-12-07 and 12-08 (seed 1700, start 1586, a cast of seven houses and the Governor, 40 turns each) showed agents that repeat an order the gates have just refused, cut a price many times running, and rewrite their plan at almost every decision. Each of these could be patched with one more line in the briefing. Daniel, 2026-12-08: "the agent problem on the refused orders needs to be something more holistic, i.e. memory work for an agent, not random one-liners as we find issues." This document is that work: what the memory is today, why it fails, what it should be, and how we will know it worked.
 
@@ -165,6 +165,8 @@ M1 alone should already shorten the repeat of refused orders, because the reason
 
 ## 8. Rulings asked of Daniel
 
+**Ruled 2026-12-08: yes to all six, as proposed.**
+
 1. **How many undertakings, and must every order belong to one?** Proposed: three open at most; an order may belong to none.
 2. **Is an order withheld while its undertaking is blocked?** Proposed: yes, as with hiring into unsold stock. The other choice is to offer it with a warning.
 3. **Lessons judged on cash and margin, no longer on worth?** Proposed: yes. This also answers the question left open on 2026-12-01 about worth counting unsold stock, for lessons only; the ranking by worth is not touched.
@@ -179,3 +181,23 @@ M1 alone should already shorten the repeat of refused orders, because the reason
 - **The vocabulary of measures is too small.** Then agents cannot say what they want and open vague undertakings. Start with the list in 5.1 and add from what the journal shows agents trying to write.
 - **Cost.** Reflection on each ended undertaking adds calls. It stays under `CEREBRO_BUDGET_USD`, and the wake on unblocking replaces wakes that today end in a repeated refusal.
 - **The local model.** A smaller model may not hold the new answer format. The format is checked by the server's schema, as typed orders are; the "before" and "after" runs include it.
+
+## 10. Direction: an agent that plays the game (Daniel, 2026-12-08)
+
+With the rulings Daniel gave the aim the memory serves: "we need to have an agent that understands both that it is a house and how to play the game, strategize", working as agents that reason, act and then evaluate do, "going for frontier agent development".
+
+Read against that aim, sections 4 to 7 build two of the three parts of such a loop and leave one open.
+
+| Part of the loop | Today | With M0 to M4 | Still open |
+|---|---|---|---|
+| **Act** | Typed orders through the gates, a preview and one retry | Unchanged | |
+| **Evaluate** | "Your last orders", five lines; lessons judged on worth | Outcomes by order over the turns it stood, on cash and margin; blockers the engine tracks; reflection over ended undertakings | |
+| **Reason** | One call writes plan, orders and speech together from the whole page | Undertakings give the reasoning something to hold between turns | The agent still decides in a single pass. It is never asked to look at a forecast, think, and then order |
+| **Knowing the game** | The briefing lists the verbs with one line each. Nothing says how a house wins or what a sound opening is | Lessons carry what one house learnt in one run | What every house should know before turn 1 |
+
+Two pieces of work follow from the open column. They are named here so they are not lost; neither is designed, and both come after M1.
+
+- **M5, a decision in steps.** The house may look before it orders: ask the books a question (what a price change, a hiring or a stock order would bring; what a rival has done; what a rebuilding would wait for), read the answer, and then give its orders. The forecasts table (`agent_actions.options`) and the gates' preview are the first two tools and exist already. Each look costs a call, so the number of looks per decision is capped and counted in the run's cost.
+- **M6, how the game is played.** A short standing text, the same for every house: what the goal is, how the chain from field to shop makes money, what the usual ways to lose are (making what does not sell, hands without input, a price under cost, waiting on a material nobody makes). It is written from what the runs show, kept under a fixed length, and placed in the unchanging head of the briefing, where the provider bills it at the cached rate. Lessons a house proves over several runs are the candidates for it.
+
+The measures of §6 score the loop whatever its shape, so M5 and M6 can be judged by the same sheet.
