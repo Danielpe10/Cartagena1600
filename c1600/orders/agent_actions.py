@@ -60,9 +60,9 @@ VERBS: Dict[str, dict] = {
               "es": "mueve su precio"},
     "DUMP":  {"args": "<good>", "standing": "sells that good",
               "limit": "asks market price x AGENT_ACTION_DUMP_DISCOUNT", "es": "liquida existencias"},
-    "HIRE":  {"args": "<n> [farm|mill|workshop]", "standing": "has a building (of that kind, if one is named)",
+    "HIRE":  {"args": "<n> [the building's name: telar, sastrería...]", "standing": "has a building (of that kind, if one is named)",
               "limit": "AGENT_ACTION_MAX_HEADCOUNT_STEP per order; building capacity; the input on hand must feed the hands already there, and a first crew one batch; a hire that would leave fewer hands than one batch takes brings a whole crew", "es": "contrata brazos"},
-    "FIRE":  {"args": "<n> [farm|mill|workshop]", "standing": "has a building (of that kind, if one is named)",
+    "FIRE":  {"args": "<n> [the building's name: telar, sastrería...]", "standing": "has a building (of that kind, if one is named)",
               "limit": "AGENT_ACTION_MAX_HEADCOUNT_STEP per order; the cut comes from a building that keeps a whole crew after it; only when none can does a building lose all its hands",
               "es": "despide brazos"},
     "STOCK": {"args": "<input good> <units to keep in store> [max <price>]",
@@ -182,18 +182,30 @@ _BUILDING_WORDS = {"farm": "farm", "hacienda": "farm", "finca": "farm", "campo":
 _PLACE_WORDS = {name: stage for (stage, _chain), (name, _fem) in PLACE_ES.items()}
 
 
+def _fold(text: Any) -> str:
+    """Lowercase, one space between words, no accents: sastreria is sastrería, obraje de anil is obraje de añil."""
+    import unicodedata
+    return "".join(c for c in unicodedata.normalize("NFD", " ".join(str(text or "").lower().split()))
+                   if unicodedata.category(c) != "Mn")
+
+
+_PLACE_FOLDED = {_fold(n): n for n in _PLACE_WORDS}
+_BUILDING_FOLDED = {_fold(w): w for w in _BUILDING_WORDS}
+
+
 def _place_word(word: Any) -> Optional[Tuple[str, Optional[str]]]:
     """(stage, own name or None) for one building word, or None."""
-    w = " ".join(str(word or "").lower().split())
-    if w in _PLACE_WORDS:
-        return _PLACE_WORDS[w], w
-    return (_BUILDING_WORDS[w], None) if w in _BUILDING_WORDS else None
+    w = _fold(word)
+    if w in _PLACE_FOLDED:
+        return _PLACE_WORDS[_PLACE_FOLDED[w]], _PLACE_FOLDED[w]
+    return (_BUILDING_WORDS[_BUILDING_FOLDED[w]], None) if w in _BUILDING_FOLDED else None
 
 
 def _place_in(text: str) -> Optional[Tuple[str, Optional[str]]]:
     """The building named somewhere in a text order, the longest name first (molino de harina before molino)."""
-    for w in sorted(set(_PLACE_WORDS) | set(_BUILDING_WORDS), key=len, reverse=True):
-        if re.search(r"(?<!\w)%s(?!\w)" % re.escape(w), text, flags=re.I):
+    folded = _fold(text)
+    for w in sorted(set(_PLACE_FOLDED) | set(_BUILDING_FOLDED), key=lambda x: (-len(x), x)):   # a fixed order, whatever the hash seed
+        if re.search(r"(?<!\w)%s(?!\w)" % re.escape(w), folded):
             return _place_word(w)
     return None
 
@@ -268,7 +280,8 @@ def _works_words(rest: str) -> List[str]:
     """The words of a REBUILD / REPAIR order, lowercased; a name of several words
     (cal y canto) counts as one word."""
     s = " {} ".format(" ".join(rest.lower().split()))
-    for name in sorted((w for w in list(_BUILDING_WORDS) + list(_PLACE_WORDS) + list(_MATERIAL_WORDS) if " " in w), key=len, reverse=True):
+    for name in sorted({w for w in list(_BUILDING_WORDS) + list(_PLACE_WORDS) + list(_PLACE_FOLDED) + list(_MATERIAL_WORDS) if " " in w},
+                       key=lambda x: (-len(x), x)):
         s = s.replace(" {} ".format(name), " {} ".format(name.replace(" ", "_")))
     return [w.replace("_", " ") for w in s.split()]
 
@@ -490,11 +503,15 @@ def hands_used(sim: Any, name: str, b: Any, turns: int = 0) -> Optional[Tuple[fl
     except Exception:
         return None
     made = could = 0.0
+    agent = _find_agent(sim, name)                           # the log lists a house's buildings in its own order:
+    same = [x for x in (getattr(agent, "buildings", None) or []) if str(getattr(x, "building_type", "")) == kind]
+    nth = next((i for i, x in enumerate(same) if x is b), None)    # this building is the nth of its stage
     for tl in log:
         me = next((a for a in tl.get("agents") or [] if a.get("name") == name), None)
-        rowb = next((x for x in (me or {}).get("buildings") or [] if x.get("building_type") == kind), None)
-        if rowb is None:
+        rows = [x for x in (me or {}).get("buildings") or [] if x.get("building_type") == kind]
+        if nth is None or nth >= len(rows):                # not in the books of that turn (a new works): not judged
             return None
+        rowb = rows[nth]
         c = (int(rowb.get("workers", 0) or 0) // max(1, int(rec.get("workers", 1) or 1))) * each
         could += c
         made += min(c, float((rowb.get("production_this_turn") or {}).get(good, 0.0) or 0.0))
@@ -826,7 +843,7 @@ def _execute(sim: Any, agent: Any, name: str, act: dict, turn: int,
         own = [x for x in buildings if str(getattr(x, "building_type", "")) in _OUTPUT_ATTR]
         named = [x for x in own if str(getattr(x, "building_type", "")) == act["where"]]
         kinds = sorted({_name(x) for x in own})
-        if not named and len(kinds) == 1:
+        if not named and len({str(getattr(x, "building_type", "")) for x in own}) == 1:
             named = own               # one kind of works only: the order can mean no other (a cotton mill told
                                       # "HIRE 2 workshop" was refused 15 turns running, live run 2026-12-07)
         if not named:
@@ -859,7 +876,9 @@ def _execute(sim: Any, agent: Any, name: str, act: dict, turn: int,
             return False, "{}: hay {:.0f} de {} sin vender y la casa vende {:.0f} por vuelta; primero vender, después brazos".format(
                 _name(b), glut[0], label(_output_good(b)), glut[1])
         # means: no more hands where the input on hand does not feed the hands already there
-        row = next((r for r in buildings_table(agent, _npc_buildings(agent)) if r["where"] == str(getattr(b, "building_type", ""))), None)
+        works = [x for x in _npc_buildings(agent) if str(getattr(x, "building_type", "")) in _OUTPUT_ATTR]
+        table = buildings_table(agent, works)                       # one row per works, in the same order
+        row = table[next(i for i, x in enumerate(works) if x is b)] if any(x is b for x in works) and len(table) == len(works) else None
         # ...and a first crew only where the input on hand feeds one batch (QA 2026-12-04, N1: the round-up above put
         # a crew of two in a mill with no cotton, since the gate below looks only at the hands already there)
         if row and row["on_hand"] is not None and int(b.workers) < crew <= target:
@@ -901,8 +920,9 @@ def _execute(sim: Any, agent: Any, name: str, act: dict, turn: int,
         return False, "no hay margen para {} brazos".format("contratar" if act["verb"] == "HIRE" else "despedir")
     b.player_worker_target = target
     _overrides[(id(b), "workers", "")] = (float(target), expires)
+    from c1600.systems import obras
     return True, "{} brazos en {}: {} → {} (la casa entera: {} → {})".format(
-        "contrata" if target > before else "despide", _name(b),
+        "contrata" if target > before else "despide", obras.place_art(b, "el"),
         before, target, house_now, house_now + target - before)
 
 
@@ -1410,7 +1430,10 @@ def order_from_json(o: Any, good_aliases: Optional[Dict[str, str]] = None) -> Tu
         err = need(num("n") is not None and num("n") >= 1, "n")
         if err:
             return None, err
-        return dict({"verb": verb, "n": int(num("n"))}, **_where(_place_word(o.get("where")))), ""
+        found = _place_word(o.get("where"))
+        if str(o.get("where") or "").strip() and not found:      # an unknown word is not "anywhere": above all for FIRE
+            return None, "no conozco el edificio '{}': nómbrelo como lo nombra su tabla".format(str(o.get("where")).strip()[:40])
+        return dict({"verb": verb, "n": int(num("n"))}, **_where(found)), ""
     if verb == "STOCK":
         err = need(good, "good") or need(auto or num("level") is not None, "level")
         return (None, err) if err else ({"verb": "STOCK", "good": good, "stock": None if auto else num("level"),

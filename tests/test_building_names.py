@@ -54,8 +54,12 @@ def test_an_order_by_name_or_by_stage_is_one_order_and_is_answered_by_name(sim):
     by_stage = aa.apply_order(sim, name, {"verb": "FIRE", "n": 1, "where": "farm"}, sim.turn)
     assert by_name["applied"] and by_stage["applied"]
     assert by_name["text"] == by_stage["text"] == "FIRE 1 algodonal"            # one kind of order in the memory
-    assert "en algodonal" in by_stage["message"] and "farm" not in by_stage["message"]
-    assert aa.apply(sim, name, "HIRE 2 telar", sim.turn)[0]
+    assert "en el algodonal" in by_stage["message"] and "farm" not in by_stage["message"]
+    ok, msg = aa.apply(sim, name, "HIRE 2 telar", sim.turn)
+    assert ok and "en el telar" in msg, msg
+    a.workshops[0].workers = 6
+    assert "en la sastrería" in aa.apply(sim, name, "FIRE 2 sastreria", sim.turn)[1]      # gender agreed; no accent needed
+    aa.apply(sim, name, "HIRE 2 telar", sim.turn)
     assert aa.last_decision["order"]["where"] == "mill" and aa.last_decision["order"]["place"] == "telar"
 
 
@@ -64,13 +68,53 @@ def test_a_name_picks_the_building_among_two_of_one_stage(sim):
     other = copy.copy(a.workshops[0])
     other.chain = resources.IRON_CHAIN                                          # a second workshop: a herrería
     other.workers, other.player_worker_target = 6, None
-    a.buildings.append(other)
+    a.workshops[0].workers = 12                                                 # the sastrería has more hands: an
+    a.buildings.append(other)                                                   # unnamed FIRE would take them there
     assert obras.place_of(other) == "herrería"
-    r = aa.apply_order(sim, a.name, {"verb": "FIRE", "n": 2, "where": "herrería"}, sim.turn)
+    r = aa.apply_order(sim, a.name, {"verb": "FIRE", "n": 2, "where": "herreria"}, sim.turn)
     assert r["applied"] and other.player_worker_target == 4 and a.workshops[0].player_worker_target is None, r
+    # ...and it is judged on its own books: a works that is not in the turns looked at is not refused for another's idle hands
+    other.workers = 0
+    a.inventory["iron"] = a.inventory.get("iron", 0.0) + 500.0
+    assert aa.hands_used(sim, a.name, other) is None and aa.hands_used(sim, a.name, a.workshops[0]) is not None
     # a name the house does not have goes, as a stage word does, to the only works it could mean, and the answer says which
     lone = aa.apply_order(sim, "Casa Aguirre", {"verb": "FIRE", "n": 1, "where": "cantera"}, sim.turn)
-    assert lone["applied"] and lone["text"] == "FIRE 1 sastrería" and "en sastrería" in lone["message"], lone
+    assert lone["applied"] and lone["text"] == "FIRE 1 sastrería" and "en la sastrería" in lone["message"], lone
+    # a word that names no building at all is refused, not taken as "anywhere"
+    bad = aa.apply_order(sim, "Casa Aguirre", {"verb": "FIRE", "n": 1, "where": "nave"}, sim.turn)
+    assert not bad["applied"] and bad["gate"] == "shape" and "no conozco el edificio" in bad["message"], bad
+
+
+def test_one_stage_under_two_names_is_still_one_kind_of_works(sim):
+    """QA 2026-12-08: a house with two mills of different chains was refused "FIRE 1 workshop", which main applied."""
+    a = next(x for x in sim.agents if not x.bankrupt and x.mills and not x.farms and not x.workshops)
+    second = copy.copy(a.mills[0])
+    second.chain = next(c for c in resources.CHAINS if c.name != a.mills[0].chain.name and resources.place_es("mill", c.name))
+    a.buildings.append(second)
+    for m in a.mills:
+        m.workers, m.player_worker_target = max(int(m.workers), 2 * aa._crew(m)), None
+    assert obras.place_of(second) != obras.place_of(a.mills[0])
+    ok, msg = aa.apply(sim, a.name, "FIRE 1 workshop", sim.turn)
+    assert ok, msg
+
+
+def test_a_text_order_reads_the_same_whatever_the_hash_seed():
+    import subprocess
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    code = ("import sys; sys.path.insert(0, '.'); from c1600.orders import agent_actions as aa; "
+            "print([aa.parse_action(t).get('place') or aa.parse_action(t)['where'] for t in "
+            "('HIRE 3 farm mill', 'HIRE 3 telar o tejar', 'HIRE 3 vega y mina', 'HIRE 2 obraje de anil')])")
+    seen = {subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, encoding="utf-8", cwd=root,
+                           env=dict(os.environ, PYTHONHASHSEED=str(seed), PYTHONUTF8="1")).stdout.strip() for seed in (0, 1, 7, 42)}
+    assert seen == {"['farm', 'tejar', 'mina', 'obraje de añil']"}, seen
+
+
+def test_a_reversal_is_counted_in_the_works_named_by_its_whole_name():
+    from c1600.brain import behaviour
+    o = lambda t, a: {"turn": t, "action": a, "applied": True}
+    two = {"rows": [], "orders": [o(1, "HIRE 4 molino de harina"), o(2, "FIRE 2 molino de cacao")]}
+    one = {"rows": [], "orders": [o(1, "HIRE 4 molino de harina"), o(2, "FIRE 2 molino de harina")]}
+    assert behaviour.score(two)["reversals"] == 0 and behaviour.score(one)["reversals"] == 1
 
 
 def test_the_ontology_lists_the_names():

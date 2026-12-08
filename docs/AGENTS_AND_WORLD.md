@@ -451,7 +451,7 @@ houses and the Governor, `grok-4.20-0309-non-reasoning`. 142 calls, none failed;
   and blockers (M2) and lessons by relevance (M3) are not built. Not yet seen in a live run.
 - **Buildings by their own name** (2026-12-08, ruling A23, branch `building-names`): a house's briefing, the gates'
   answers and the order as memory keeps it say telar, trapiche, sastrería, cantera (`resources.PLACE_ES`), and an
-  order may name a building so; farm, mill and workshop are still accepted and are written back by the name. A name
+  order may name a building so, with or without its accents; farm, mill and workshop are still accepted, and a typed order is kept under the name (a text order is kept as written). A typed order naming a building that does not exist is refused. A name
   picks the building where a house has two of one stage. A name the house does not have goes to the works of that
   stage, or to its only works, and the answer says which. Not seen in a live run. The spectator page and the
   player's page are not changed.

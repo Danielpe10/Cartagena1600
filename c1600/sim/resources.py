@@ -844,17 +844,17 @@ COMMODITY_CHAINS: dict = {c.name: c for c in CHAINS}
 # What each works is called, by its stage and chain: (name, feminine).  farm / mill / workshop name a stage of a
 # chain, not a place: a quarry was "farm" and a lime kiln "mill" to every reader (Daniel, 2026-12-08: option A with
 # B of docs/reviews/2026-12-08_c16-definitions_building-names.md).  The stage stays the key in code; this is the
-# name an agent, a player and the page read, and the name an order may use.  Period sense, c. 1586-1600, by
-# Danilo's table; (?) marks a name he could not vouch for.
+# name an agent reads and may write in an order (the player's page and the spectator page are not changed yet).
+# (?) marks a name chosen without a source (ruling A23).
 PLACE_ES: dict = {
     ("farm", "textiles"): ("algodonal", False),     ("mill", "textiles"): ("telar", False),            ("workshop", "textiles"): ("sastrería", True),
-    ("farm", "spirits"):  ("cañaveral", False),     ("mill", "spirits"):  ("trapiche", False),         ("workshop", "spirits"):  ("destilería", True),
+    ("farm", "spirits"):  ("cañaveral", False),     ("mill", "spirits"):  ("trapiche", False),         ("workshop", "spirits"):  ("alambique", False),
     ("farm", "tobacco"):  ("vega", True),           ("mill", "tobacco"):  ("secadero", False),         ("workshop", "tobacco"):  ("tabaquería", True),      # (?)
     ("farm", "cacao"):    ("cacaotal", False),      ("mill", "cacao"):    ("molino de cacao", False),  ("workshop", "cacao"):    ("confitería", True),      # (?)
     ("farm", "grain"):    ("labranza", True),       ("mill", "grain"):    ("molino de harina", False), ("workshop", "grain"):    ("panadería", True),
-    ("farm", "meat"):     ("hato", False),          ("mill", "meat"):     ("tasajería", True),         ("workshop", "meat"):     ("chorizería", True),      # (?)
+    ("farm", "meat"):     ("hato", False),          ("mill", "meat"):     ("tasajería", True),         ("workshop", "meat"):     ("chacinería", True),      # (?)
     ("farm", "fish"):     ("pesquería", True),      ("mill", "fish"):     ("saladero", False),         ("workshop", "fish"):     ("ahumadero", False),
-    ("farm", "gold"):     ("mina", True),           ("mill", "gold"):     ("fundición", True),         ("workshop", "gold"):     ("platería", True),        # (?) no mint in Cartagena
+    ("farm", "gold"):     ("mina", True),           ("mill", "gold"):     ("fundición", True),         ("workshop", "gold"):     ("ceca", True),            # (?) no mint in Cartagena
     ("farm", "iron"):     ("mina de hierro", True), ("mill", "iron"):     ("ferrería", True),          ("workshop", "iron"):     ("herrería", True),
     ("farm", "indigo"):   ("añilar", False),        ("mill", "indigo"):   ("obraje de añil", False),   ("workshop", "indigo"):   ("tintorería", True),      # (?) era 1780
     ("farm", "quina"):    ("monte de quina", False), ("mill", "quina"):   ("secadero de quina", False), ("workshop", "quina"):   ("botica", True),          # (?) era 1780

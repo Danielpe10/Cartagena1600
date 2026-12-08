@@ -809,7 +809,7 @@
         "building_type": "workshop",
         "chain": "spirits",
         "makes": "rum",
-        "name_es": "destilería",
+        "name_es": "alambique",
         "era_from": 1650,
         "wages_go_to": "middle"
       },
@@ -841,7 +841,7 @@
         "building_type": "workshop",
         "chain": "meat",
         "makes": "sausages",
-        "name_es": "chorizería",
+        "name_es": "chacinería",
         "era_from": 1600,
         "wages_go_to": "middle"
       },
@@ -873,7 +873,7 @@
         "building_type": "workshop",
         "chain": "gold",
         "makes": "gold_coin",
-        "name_es": "platería",
+        "name_es": "ceca",
         "era_from": 1650,
         "wages_go_to": "middle"
       },
@@ -1104,13 +1104,13 @@
         "es": "liquida existencias"
       },
       "HIRE": {
-        "args": "<n> [farm|mill|workshop]",
+        "args": "<n> [the building's name: telar, sastrería...]",
         "standing": "has a building (of that kind, if one is named)",
         "limit": "AGENT_ACTION_MAX_HEADCOUNT_STEP per order; building capacity; the input on hand must feed the hands already there, and a first crew one batch; a hire that would leave fewer hands than one batch takes brings a whole crew",
         "es": "contrata brazos"
       },
       "FIRE": {
-        "args": "<n> [farm|mill|workshop]",
+        "args": "<n> [the building's name: telar, sastrería...]",
         "standing": "has a building (of that kind, if one is named)",
         "limit": "AGENT_ACTION_MAX_HEADCOUNT_STEP per order; the cut comes from a building that keeps a whole crew after it; only when none can does a building lose all its hands",
         "es": "despide brazos"
