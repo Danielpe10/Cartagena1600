@@ -155,9 +155,24 @@ def test_the_working_cash_counts_a_bad_turns_inputs_not_only_wages():
     a = SimpleNamespace(name="Casa de Moneda", gold=2000.0, _last_cost=10.0, bankrupt=False, id=1,
                         gold_history=[1500.0, 1200.0, 1350.0, 1400.0])    # a fall of 300 two turns ago
     assert rescate.working_cash(a) == pytest.approx(config.RANSOM_1586_KEEP_TURNS * 300.0)
-    a.gold_history = [1500.0] + [1500.0 + i for i in range(1, config.RANSOM_1586_LOOKBACK_TURNS + 1)]
-    assert rescate.working_cash(a) == pytest.approx(                    # the fall is out of the look-back
+    n = config.RANSOM_1586_LOOKBACK_TURNS
+    a.gold_history = [1800.0, 1500.0] + [1500.0 + i for i in range(1, n + 1)]   # a fall of 300, n+1 turns ago
+    assert rescate.working_cash(a) == pytest.approx(                    # out of the look-back: not counted
         config.RANSOM_1586_KEEP_TURNS * config.RULE_WORKS_MIN_RUNNING_COST)
+    a.gold_history = [1800.0, 1500.0] + [1500.0 + i for i in range(1, n)]       # n turns ago: still counted
+    assert rescate.working_cash(a) == pytest.approx(config.RANSOM_1586_KEEP_TURNS * 300.0)
+
+
+def test_a_payment_keeps_the_cash_for_a_bad_turns_inputs():
+    """Tomas's re-check: due() itself must keep back what a bad turn cost, not only wages."""
+    book = rescate.RansomBook(["Casa de Moneda"], 300.0)
+    t = config.RANSOM_1586_GRACE_TURNS + 1
+    keep = config.RANSOM_1586_KEEP_TURNS * 300.0                         # a fall of 300 in the look-back
+    a = SimpleNamespace(name="Casa de Moneda", gold=keep + 10.0, _last_cost=10.0, bankrupt=False, id=1,
+                        gold_history=[1500.0, 1200.0, 1350.0, 1400.0])
+    assert book.due(a, 400.0, t) == pytest.approx(10.0)                 # wages alone would let it pay 100
+    a.gold = keep - 1.0
+    assert book.due(a, 400.0, t) == 0.0
 
 
 def test_a_bankrupt_house_pays_nothing_and_nothing_is_due_after_forgiveness():
