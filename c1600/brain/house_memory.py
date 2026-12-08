@@ -37,9 +37,11 @@ ORDERS_WINDOW  = 12    # turns back that an order still counts as part of what t
 ORDER_MOVES_SHOWN = 4  # orders of one kind listed on its line
 ORDER_WHY_LEN  = 150   # a refusal's reason is shown whole up to this length (it was cut at 80 and lost its last clause;
                        # the longest the hiring gates write is about 125)
-MEMORY_PAGE_CHAR_BUDGET = 6800   # the page with every cap full and four kinds of order refused at full length: 6,776
-                                # (2026-12-08; the same memory on the page before M1: 6,462).  Ruling A22 (6): the
-                                # memory part of the briefing may not grow; a longer tab makes room for itself
+MEMORY_PAGE_CHAR_BUDGET = 7000   # a tripwire, not a cap: the longest page the test can build is 6,874 (long kinds of order,
+                                # refused and passed by turns, late in a long run).  Ruling A22 (6), as Daniel read it
+                                # on 2026-12-08, is about the cast's MEAN page in a run (4,702 before M1, 4,610 after,
+                                # fourth live run), not about every page: the longest page grew by about 300.  Kind
+                                # names have no cap, so no page is "every cap full"; nothing at run time cuts a page
 
 
 def _words(text: str) -> List[str]:
@@ -170,8 +172,9 @@ class HouseMemory:
         elif verb == "STOCK":
             short = sum(1 for r in after if str(r.get("note") or "").startswith("no "))
             s = "the works stood without input on {} of {} turn{}".format(short, len(after), "" if len(after) == 1 else "s")
-        else:
-            return ""
+        else:                                                # a guild, a letter, a work: the books the turn after
+            then = str(passed[-1].get("outcome") or "")
+            return "" if not then else " After T{}: {}.".format(passed[-1]["turn"], then.split(": ", 1)[-1])
         return head + s + "."
 
     def close_last_order(self) -> None:
