@@ -1,6 +1,6 @@
 # Cartagena 1600 — decisions register
 
-**Status:** collected 2026-12-03 from the design documents; corrected the same day against Danilo's line-by-line check (`docs/reviews/2026-12-03_c16-definitions_decisions-register.md`); Daniel's rulings of 2026-12-03 and 2026-12-04 added; corrected after the crew's review of pull request 13 (`docs/reviews/2026-12-04_c16-qa_rulings-1204.md`, `docs/reviews/2026-12-04_c16-definitions_rulings-1204.md`). Not yet read through by Daniel as a whole · **Owner:** Daniel decides; Danilo (`c16-definitions`) keeps this file in step · **Last updated:** 2026-12-08 (rulings N1-N15, the prologue)
+**Status:** collected 2026-12-03 from the design documents; corrected the same day against Danilo's line-by-line check (`docs/reviews/2026-12-03_c16-definitions_decisions-register.md`); Daniel's rulings of 2026-12-03 and 2026-12-04 added; corrected after the crew's review of pull request 13 (`docs/reviews/2026-12-04_c16-qa_rulings-1204.md`, `docs/reviews/2026-12-04_c16-definitions_rulings-1204.md`). Not yet read through by Daniel as a whole · **Owner:** Daniel decides; Danilo (`c16-definitions`) keeps this file in step · **Last updated:** 2026-12-08 (rulings N1-N16, the prologue)
 
 One line per ruling, with its date and the place it was recorded. **The source document is the record; this file is the index.** If the two differ, the source wins and this file is wrong: say so. A new ruling is written in its design document first, then added here in the same change. A ruling Daniel gives in a session, before any design document holds it, names the session as its source; this file is then its record until a design document catches up. "Built" below is what the source document says, not a fresh check of the code, unless the cell names a review note.
 
@@ -122,6 +122,7 @@ Note on A10. This register first listed "A10: one order per decision, tried and 
 | N13 | 2026-12-08 | Santo Domingo's fall is given by its Spanish date, 11 January 1586 | same, ruling 13 | Written in `LORE_1586.md` §3 and §8 |
 | N14 | 2026-12-08 | The Church's lending (K4) waits for the Church step of `SOCIETY_FAITH_INQUISITION.md`; the restart must work without it | same, ruling 14 | Nothing to build here |
 | N15 | 2026-12-08 | 1585-1599 counts as the 1600 era (`resources.ERAS`); answers `GAME_CONCEPT.md` §13's question for a 1586 start too | same, ruling 15 | Not built: no scenario filters by era yet; when one does, a 1585 or 1586 start reads as 1600 |
+| N16 | 2026-12-08 | A house that trades by sea (a merchant house) holds a larger purse at the 1586 start than the others (`START_1586_SEA_PURSE`) | `PROLOGUE_1585.md` §1, ruling 16 (was Q9, option 3) | Built, off by default (branch `ransom-1586`, `rescate.purse_for`); the amount provisional until P2 |
 
 ### Art and the stream
 | # | Date | Ruling | Source | Carried out (per the source) |

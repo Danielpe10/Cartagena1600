@@ -9,16 +9,20 @@ taken from the King's chest against each man's signature. In the game every hous
 out of the raid the same (ruling N4, the reset):
 
   - its stock is gone (the plunder), its cash is the same small purse as every other
-    house's (START_1586_PURSE: what was carried to Turbaco), ruling N9;
+    house's (START_1586_PURSE: what was carried to Turbaco), ruling N9; a house that trades
+    by sea (a merchant house) holds START_1586_SEA_PURSE, because its trade needs the cash
+    for a cargo (Daniel 2026-12-08, Q9 option 3);
   - it owes the same share of the ransom (RANSOM_1586_SHARE) to the Real Caja, ruling N6.
     The Real Caja is the city's royal treasury: the Governor's treasury here, so what is
     repaid stays in the city.
 
 The debt is lenient (rulings N7 and N10): no payment in the first RANSOM_1586_GRACE_TURNS
 turns; after that a house pays at most RANSOM_1586_SURPLUS_SHARE of the cash it gained in
-the turn, nothing in a turn it gained nothing, and never below RANSOM_1586_KEEP_TURNS turns of
-its running costs; what is still owed on RANSOM_1586_FORGIVE_TURN is forgiven. A payment can
-therefore never ruin a house.
+the turn, nothing in a turn it gained nothing, and never below its working cash (working_cash:
+RANSOM_1586_KEEP_TURNS turns of what a bad turn costs it, its running costs or its worst loss
+of the last RANSOM_1586_LOOKBACK_TURNS turns, whichever is more: a house that buys its inputs
+loses more in a bad turn than its wages); what is still owed on RANSOM_1586_FORGIVE_TURN is
+forgiven.
 
 The engine makes two calls: start() at world creation, after obras.start_1586, and collect()
 each turn just before the owners draw their share of the turn's profit (a debt is paid
@@ -29,6 +33,7 @@ from __future__ import annotations
 
 from typing import Any, Dict, List, Optional
 
+from c1600.houses.merchant import Merchant
 from c1600.sim import config
 from c1600.systems.obras import running_cost
 
@@ -55,10 +60,10 @@ class RansomBook:
     def due(self, agent: Any, gain: float, turn: int) -> float:
         """What `agent` pays this turn out of `gain`, the cash it gained in the turn."""
         owed = self.owed.get(agent.name, 0.0)
-        if owed <= 0.0 or turn <= int(config.RANSOM_1586_GRACE_TURNS) or gain <= 0.0:
+        if (owed <= 0.0 or self.forgiven_turn is not None or getattr(agent, "bankrupt", False)
+                or turn <= int(config.RANSOM_1586_GRACE_TURNS) or gain <= 0.0):
             return 0.0
-        keep = float(config.RANSOM_1586_KEEP_TURNS) * running_cost(agent)
-        pay = min(owed, float(config.RANSOM_1586_SURPLUS_SHARE) * gain, float(agent.gold) - keep)
+        pay = min(owed, float(config.RANSOM_1586_SURPLUS_SHARE) * gain, float(agent.gold) - working_cash(agent))
         return round(pay, 2) if pay >= 0.01 else 0.0
 
     def snapshot(self, paid_now: float) -> dict:
@@ -71,11 +76,26 @@ class RansomBook:
         }
 
 
+def working_cash(agent: Any) -> float:
+    """The cash a house keeps and never pays the ransom from: RANSOM_1586_KEEP_TURNS turns of
+    what a bad turn costs it, the more of its running costs (obras.running_cost, wages and
+    upkeep) and its worst fall in cash over the last RANSOM_1586_LOOKBACK_TURNS turns (which
+    counts the inputs it bought; agent.gold_history holds the cash at the end of each turn)."""
+    hist = list(getattr(agent, "gold_history", None) or [])[-(int(config.RANSOM_1586_LOOKBACK_TURNS) + 1):]
+    worst = max([hist[i] - hist[i + 1] for i in range(len(hist) - 1)] or [0.0])
+    return float(config.RANSOM_1586_KEEP_TURNS) * max(running_cost(agent), worst)
+
+
+def purse_for(agent: Any) -> float:
+    """What a house holds after the raid: the same purse for all, a larger one for a house that
+    trades by sea (Q9 option 3)."""
+    return float(config.START_1586_SEA_PURSE if isinstance(agent, Merchant) else config.START_1586_PURSE)
+
+
 def start(sim: Any) -> dict:
     """The house as the raid leaves it: no stock, the same purse, an equal share of the ransom.
     At world creation, before turn 1; nothing here is a flow of a turn (the world starts so).
     Returns the counts."""
-    purse = float(config.START_1586_PURSE)
     names: List[str] = []
     taken_units = 0.0
     for a in sim.agents:
@@ -84,12 +104,14 @@ def start(sim: Any) -> dict:
             taken_units += sum(float(q) for q in inv.values())
             for g in list(inv):
                 inv[g] = 0.0
+        purse = purse_for(a)
         a.gold = purse
         if getattr(a, "gold_history", None) is not None:
             a.gold_history = [round(purse, 2)]   # the turn's cash flow is measured from the purse
         names.append(a.name)
     sim.rescate = RansomBook(names, config.RANSOM_1586_SHARE)
-    return {"houses": len(names), "purse": purse, "share": float(config.RANSOM_1586_SHARE),
+    return {"houses": len(names), "purse": float(config.START_1586_PURSE),
+            "sea_purse": float(config.START_1586_SEA_PURSE), "share": float(config.RANSOM_1586_SHARE),
             "stock_taken": round(taken_units, 1)}
 
 

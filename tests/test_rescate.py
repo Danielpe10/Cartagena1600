@@ -11,6 +11,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 from c1600.sim import config
 from c1600.sim.engine import SimEngine
+from c1600.houses.merchant import Merchant
 from c1600.systems import obras, rescate
 
 
@@ -56,8 +57,9 @@ def test_every_house_is_hit_and_the_makers_keep_their_kilns(monkeypatch, seed):
 
 def test_every_house_starts_with_the_same_purse_no_stock_and_an_equal_share(monkeypatch):
     sim = _world(monkeypatch)
-    purse, share = config.START_1586_PURSE, config.RANSOM_1586_SHARE
+    share = config.RANSOM_1586_SHARE
     for a in sim.agents:
+        purse = config.START_1586_SEA_PURSE if isinstance(a, Merchant) else config.START_1586_PURSE
         assert a.gold == purse
         assert a.gold_history == [purse]
         assert sum((a.inventory or {}).values()) == 0
@@ -136,3 +138,60 @@ def test_a_save_carries_the_debt(monkeypatch, tmp_path):
     sim2 = SimEngine.load(path)
     assert sim2.rescate.owed == sim.rescate.owed
     assert sim2.rescate.paid == sim.rescate.paid
+
+
+def test_a_house_that_trades_by_sea_holds_the_sea_purse_and_loses_its_stock(monkeypatch):
+    sim = _world(monkeypatch, same=False)
+    merchants = [a for a in sim.agents if isinstance(a, Merchant)]
+    assert merchants
+    merchants[0].inventory["cloth"] = 50.0                               # stock in the city when it burned
+    rescate.start(sim)
+    for m in merchants:
+        assert m.gold == config.START_1586_SEA_PURSE
+        assert sum(m.inventory.values()) == 0
+
+
+def test_the_working_cash_counts_a_bad_turns_inputs_not_only_wages():
+    a = SimpleNamespace(name="Casa de Moneda", gold=2000.0, _last_cost=10.0, bankrupt=False, id=1,
+                        gold_history=[1500.0, 1200.0, 1350.0, 1400.0])    # a fall of 300 two turns ago
+    assert rescate.working_cash(a) == pytest.approx(config.RANSOM_1586_KEEP_TURNS * 300.0)
+    a.gold_history = [1500.0] + [1500.0 + i for i in range(1, config.RANSOM_1586_LOOKBACK_TURNS + 1)]
+    assert rescate.working_cash(a) == pytest.approx(                    # the fall is out of the look-back
+        config.RANSOM_1586_KEEP_TURNS * config.RULE_WORKS_MIN_RUNNING_COST)
+
+
+def test_a_bankrupt_house_pays_nothing_and_nothing_is_due_after_forgiveness():
+    book = rescate.RansomBook(["Casa X"], 300.0)
+    t = config.RANSOM_1586_GRACE_TURNS + 1
+    broke = _house(5000.0)
+    broke.bankrupt = True
+    assert book.due(broke, 100.0, t) == 0.0
+    book.forgiven_turn = t
+    assert book.due(_house(5000.0), 100.0, t + 1) == 0.0
+
+
+def test_the_ransom_is_paid_before_the_owners_draw_their_profit(monkeypatch):
+    sim = _world(monkeypatch, RANSOM_1586_GRACE_TURNS=0)
+    seen = []
+    real = rescate.collect
+
+    def spy(sim_, turn, gold_at_start, turn_log):
+        seen.append(any(k.endswith(":house profits") for k in sim_.ledger.turn_home))
+        return real(sim_, turn, gold_at_start, turn_log)
+
+    monkeypatch.setattr(rescate, "collect", spy)
+    for _ in range(3):
+        sim.run_turn()
+    assert seen == [False, False, False]
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("seed", [1700, 42])
+def test_no_house_fails_because_of_the_ransom(monkeypatch, seed):
+    """Ruling N7: a house bankrupt with the ransom is bankrupt without it too (40 turns)."""
+    def broke(share):
+        sim = _world(monkeypatch, seed=seed, RANSOM_1586_SHARE=share)
+        for _ in range(40):
+            sim.run_turn()
+        return {a.name for a in sim.agents if a.bankrupt}
+    assert broke(config.RANSOM_1586_SHARE) <= broke(0.0)

@@ -27,8 +27,9 @@
 | 13 | **Santo Domingo's fall is given by its Spanish date, 11 January 1586** (was Q6; §4) |
 | 14 | **The Church's lending waits for the Church step** of `SOCIETY_FAITH_INQUISITION.md`; the restart must work without it (was Q8) |
 | 15 | **1585-1599 counts as the 1600 era**: the city of 1585 has the goods and houses tagged 1600 (`c1600/sim/resources.py`, `ERAS`). A historian may later flag anything on the 1600 list that did not yet exist (was Q7) |
+| 16 | **A house that trades by sea holds a larger purse**: the merchant houses' trade needs the cash for a cargo (was Q9, option 3) |
 
-These replace the "Start" row of `GAME_CONCEPT.md` §2 (see the note there) and are entered in `DECISIONS.md` as N1-N15. Rulings 4-15 were given the same day, after the first draft.
+These replace the "Start" row of `GAME_CONCEPT.md` §2 (see the note there) and are entered in `DECISIONS.md` as N1-N16. Rulings 4-16 were given the same day, after the first draft.
 
 ## 2. The shape
 
@@ -185,31 +186,32 @@ Everyone burned and in debt means nobody has money to buy from anybody. Already 
 | **P4** | **The lessons on the desk.** Goals L1-L8 for the seat; the escribano's text; the panel before and after the fire (§5a) | Small-medium | A person who has not read the code plays P1-P10 and knows what each institution is for (a playtest, `GAME_CONCEPT.md` §11) |
 | **P5** | **The scene in the view.** Cinematic mode in `static/spectate.html`; the intact 1585 city; ships, English soldiers and galleys (new art, through `studio/README.md`'s gates); the ashes layer switching mid-run; the title card | Large | The studio's reviewer, then Daniel |
 
-**P1, built 2026-12-08 (branch `ransom-1586`), off by default.** `config.START_1586_SAME_FOR_ALL` (read only with `START_1586_THIRDS`) turns on: the damage drawn by house (`obras._thirds_by_house`; a house of one building has it damaged, so razed buildings appear only in houses of two or more), every house's stock taken, the same purse (`START_1586_PURSE`, provisional 1,200), an equal share of the ransom (`RANSOM_1586_SHARE`, provisional 300) owed to the Real Caja (the Governor's treasury) on the terms of ruling N10 (`c1600/systems/rescate.py`). The turn log gets a `rescate` key only when it is on. Tests: `tests/test_rescate.py`. The briefing, the desk and the `--start 1586` flag do not show or switch it yet.
+**P1, built 2026-12-08 (branch `ransom-1586`), off by default.** `config.START_1586_SAME_FOR_ALL` (read only with `START_1586_THIRDS`) turns on: the damage drawn by house (`obras._thirds_by_house`; a house of one building has it damaged, so razed buildings appear only in houses of two or more), every house's stock taken, the same purse (`START_1586_PURSE`, provisional 1,200), a larger one for the merchant houses (`START_1586_SEA_PURSE`, provisional 2,400; ruling 16), an equal share of the ransom (`RANSOM_1586_SHARE`, provisional 300) owed to the Real Caja (the Governor's treasury) on the terms of ruling 10 (`c1600/systems/rescate.py`). A house never pays below its working cash: 4 turns of what a bad turn costs it, the more of its running costs and its worst fall in cash over the last 8 turns, which counts the inputs it buys. The turn log gets a `rescate` key only when it is on. Tests: `tests/test_rescate.py`. The briefing, the desk and the `--start 1586` flag do not show or switch it yet.
 
-**First measurements** (seeds 1700 and 42, `cartagena_1600`, 40 turns, rule-driven city):
+**Tomas's review (AMBER, `docs/reviews/2026-12-08_c16-qa_ransom-1586.md`)** found that the first cut's working cash counted wages and upkeep only. The mint, which loses 165-325 in a bad turn buying gold, paid between such turns and failed, and the first draft of this section wrongly said the ransom failed no house. Fixed as above, with tests for what his review found untested.
+
+**Measurements** (`cartagena_1600`, 40 turns, rule-driven city; two figures are seeds 1700 / 42):
 
 | Start | Bankrupt at turn 40 | Houses that grew | Median worth, turn 40 / turn 1 | Rebuilt |
 |---|---|---|---|---|
 | Today's 1586 start | 0 / 0 | 22 / 26 of 46 | 0.95 / 1.13 | 0.98 / 1.00 |
-| Same for all, purse 600 | 6 / 6 | 24 / 26 | 1.05 / 1.09 | 0.91 / 0.98 |
-| Same for all, purse 600, no ransom | 4 / 6 | 28 / 28 | 1.21 / 1.18 | 0.95 / 0.98 |
-| Same for all, purse 1,200 | 2 / 1 | 24 / 24 | 1.01 / 1.02 | 1.00 / 0.98 |
-| Same for all, purse 2,000 | 0 / 0 | 20 / 23 | 0.95 / 1.00 | 1.00 / 0.98 |
+| First cut: purse 600, working cash = running costs | 6 / 6 | 24 / 26 | 1.05 / 1.09 | 0.91 / 0.98 |
+| First cut: purse 1,200 | 2 / 1 | 24 / 24 | 1.01 / 1.02 | 1.00 / 0.98 |
+| **As built: purse 1,200, sea purse 2,400, working cash with the worst fall** | **0 / 0** | **27 / 28** | **1.10 / 1.12** | 1.00 / 0.98 |
 
-- **The ransom fails no house**: the houses that fail with it fail without it. A payment never takes a house below its working cash.
-- **The purse decides who survives.** Those that fail are the five merchant houses and the mint (Casa de Moneda): they need far more working cash than a farm or a workshop. One purse for all (ruling N9) and "every house survives" (ruling N7) pull against each other for them (Q9).
-- **"Thrive" (ruling N11) is met by no start, today's included**: about half the houses grow and the median house stays near its start. That is the economy's demand, the work of P2, not the purse.
+- **Survive (ruling 7) holds as built:** over 20 seeds (1700, 42, 1-18), no house is bankrupt at turn 40, with the ransom or without it. The houses repay 8,500-9,700 of the 13,800 owed; the rest is forgiven at turn 40. A slow test checks seeds 1700 and 42.
+- **In the first cut the purse decided who survived:** at 600, five or six houses failed, among them merchant houses and the mint (seed 42: all five merchant houses and the mint; seed 1700: four merchant houses, the mint and the Obraje de Getsemaní). Their trade needs far more working cash than a farm's.
+- **"Thrive" (ruling 11) is met by no start, today's included**: a little over half the houses grow and the median house about a tenth. That is the economy's demand, the work of P2, not the purse.
 
 P1 and P2 belong to the simulation line and come first: they are needed by every 1586 start, prologue or not. P5 belongs to the art line and can start as soon as P1 says what the view reads.
 
 ## 10. Open
 
-Daniel answered every question of the first draft on 2026-12-08 (rulings 4-15). From building P1:
+Daniel answered every question of the first draft on 2026-12-08 (rulings 4-15), and Q9 from building P1 (ruling 16). Open:
 
 | # | Question |
 |---|---|
-| Q9 | The merchant houses and the mint need far more working cash than one purse gives (§9, P1's measurements). Keep one purse and let them fail or be saved by credit (K5, the Church later), give them their ships' cargo at sea (they were not in the city when it burned), or a larger purse for houses whose trade is carried at sea? |
+| Q10 | Should the mint, which does not trade by sea, keep the same purse as a farm? As built it survives on the working-cash rule; it holds the farm's purse |
 
 ## Sources (new in this document)
 
