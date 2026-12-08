@@ -109,14 +109,14 @@ Note on A10. This register first listed "A10: one order per decision, tried and 
 |---|---|---|---|---|
 | N1 | 2026-12-08 | A season opens in 1585 with a prologue; the 1586 start is the state after it, and stays as the start for late joiners, tests and the stream | `PROLOGUE_1585.md` §1, ruling 1; amends the "Start" row of `GAME_CONCEPT.md` §2 | Not built (steps P1, P3) |
 | N2 | 2026-12-08 | The raid comes on the calendar, not when a player is ready; the prologue's lessons do not hold back the news | same, ruling 2 | Not built (step P3) |
-| N3 | 2026-12-08 | Every house starts Act I burned and in debt; the prologue makes no house richer; the economy needs a way to restart | same, ruling 3 | Not built (steps P1, P2). Today's 1586 start burns by thirds over the whole city, spares the player's buildings and the makers of building materials, and adds no ransom debt |
+| N3 | 2026-12-08 | Every house starts Act I burned and in debt; the prologue makes no house richer; the economy needs a way to restart | same, ruling 3 | Built, off by default (`config.START_1586_SAME_FOR_ALL`; branch `ransom-1586`, `c1600/systems/rescate.py`); the amounts provisional until P2. With it off, the 1586 start is today's |
 | N4 | 2026-12-08 | The raid is a reset: nothing built, earned or stocked in the prologue survives it, and the prologue offers no choices that carry over. Act I starts from the same point for every house | same, ruling 4 | Not built (step P3) |
-| N5 | 2026-12-08 | The makers of building materials keep their kilns and sawmills and lose their stock | same, ruling 5 | Not built (step P1) |
-| N6 | 2026-12-08 | Every house owes an equal share of the ransom | same, ruling 6 | Not built (step P1) |
+| N5 | 2026-12-08 | The makers of building materials keep their kilns and sawmills and lose their stock | same, ruling 5 | Built, off by default (`config.START_1586_SAME_FOR_ALL`; branch `ransom-1586`, `c1600/systems/rescate.py`); the amounts provisional until P2 |
+| N6 | 2026-12-08 | Every house owes an equal share of the ransom | same, ruling 6 | Built, off by default (`config.START_1586_SAME_FOR_ALL`; branch `ransom-1586`, `c1600/systems/rescate.py`); the amounts provisional until P2 |
 | N7 | 2026-12-08 | The ransom debt is lenient: houses must survive it and then thrive; measured before the tuning counts as done | same, ruling 7 | Not built (steps P1, P2) |
 | N8 | 2026-12-08 | Model-played houses remember the prologue as one line in their memory, with no effect on the books | same, ruling 8 | Not built (step P3) |
-| N9 | 2026-12-08 | The same purse for every house at the 1586 start, whatever its trade; the amount is set by measurement | same, ruling 9 | Not built (steps P1, P2) |
-| N10 | 2026-12-08 | The ransom's terms: 8 turns' grace, payment only from surplus, the rest forgiven at turn 40 | same, ruling 10; §7 K1 | Not built (step P1) |
+| N9 | 2026-12-08 | The same purse for every house at the 1586 start, whatever its trade; the amount is set by measurement | same, ruling 9 | Built, off by default (`config.START_1586_SAME_FOR_ALL`; branch `ransom-1586`, `c1600/systems/rescate.py`); the amounts provisional until P2 |
+| N10 | 2026-12-08 | The ransom's terms: 8 turns' grace, payment only from surplus, the rest forgiven at turn 40 | same, ruling 10; §7 K1 | Built, off by default (`config.START_1586_SAME_FOR_ALL`; branch `ransom-1586`, `c1600/systems/rescate.py`); the amounts provisional until P2 |
 | N11 | 2026-12-08 | "Thrive": by turn 40, three houses in four worth more than at turn 1 and the median house 1.5 times its start; starting targets, revisited after P2 | same, ruling 11; §7 | Not measured (step P2) |
 | N12 | 2026-12-08 | The slow clock (interest, ageing, births, town growth, office terms) stops in the prologue | same, ruling 12 | Not built (step P3) |
 | N13 | 2026-12-08 | Santo Domingo's fall is given by its Spanish date, 11 January 1586 | same, ruling 13 | Written in `LORE_1586.md` §3 and §8 |

@@ -1153,6 +1153,33 @@ START_1586_MATERIAL_ODDS: dict = {
     "bodega":   {"thatch": 0.0,  "timber": 0.2, "stone": 0.8},
 }
 
+# ── The same 1586 start for every house (docs/PROLOGUE_1585.md §6-§7, rulings N3-N10,
+# Daniel 2026-12-08). Read only when START_1586_THIRDS is on. OFF by default: the golden
+# run and today's --start 1586 stay as they are until the restart is measured (step P2).
+# On: the damage is drawn by house (obras._thirds_by_house), every house's stock is taken,
+# every house holds the same purse and owes the same share of the ransom (rescate.py).
+START_1586_SAME_FOR_ALL:  bool  = False
+# What every house holds after the raid: what was carried to Turbaco (ruling N9). Provisional,
+# set by measurement in P2. The cartagena_1600 roster starts between 160 and 3,724 (median
+# about 1,230) before the raid. Measured 2026-12-08 (seeds 1700 and 42, 40 turns): at 600 all
+# five merchant houses and the mint fail (they need far more working cash than a farm); at
+# 1,200 one or two of them; at 2,000 none, but every house would be richer than most were
+# before the raid. The ransom itself fails no house (none fail by it at share 0 either).
+START_1586_PURSE:         float = 1200.0
+# Each house's equal share of the ransom (ruling N6), owed to the Real Caja: the city's royal
+# treasury, which is the Governor's treasury here, so repayments stay in the city and the
+# Crown's own wall works can spend them. Provisional, set in P2.
+RANSOM_1586_SHARE:        float = 300.0
+# The lenient terms (ruling N10): nothing is paid in the first RANSOM_1586_GRACE_TURNS turns
+# (two years); after that a house pays at most RANSOM_1586_SURPLUS_SHARE of the cash it gained
+# in the turn, nothing in a turn it gains nothing, and never below RANSOM_1586_KEEP_TURNS turns
+# of its running costs (obras.running_cost); what is still owed on RANSOM_1586_FORGIVE_TURN
+# (1596) is forgiven by royal order.
+RANSOM_1586_GRACE_TURNS:  int   = 8
+RANSOM_1586_SURPLUS_SHARE: float = 0.25
+RANSOM_1586_KEEP_TURNS:   float = 4.0
+RANSOM_1586_FORGIVE_TURN: int   = 40
+
 # Per-turn maintenance overhead (in addition to worker upkeep).
 # Represents equipment wear, oil, repairs, foreman salary.
 FARM_OVERHEAD_PER_TURN:      float = 0.0     # farm overhead = worker wages only

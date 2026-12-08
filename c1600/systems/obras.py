@@ -432,6 +432,31 @@ def spared_1586(b: Any) -> bool:
             or getattr(getattr(b, "chain", None), "name", None) in config.START_1586_SPARED_CHAINS)
 
 
+def _thirds_by_house(blds: List[Any], rng: random.Random) -> Tuple[List[int], List[int]]:
+    """The same damage for every house (docs/PROLOGUE_1585.md §6, ruling N3): each house's own
+    buildings by thirds, as near as its count allows (a third razed, a third damaged, rounded
+    half up), and at least one damaged, so no house comes through untouched. Stone is likelier
+    to be razed inside the house (START_1586_RAZE_WEIGHT). A house of one building has it damaged.
+    Returns the indexes into `blds` of the razed and the damaged."""
+    by_house: Dict[int, List[int]] = {}
+    for i, (a, _b) in enumerate(blds):
+        by_house.setdefault(id(a), []).append(i)
+    razed: List[int] = []
+    damaged: List[int] = []
+    for idx in by_house.values():                     # in the order of sim.agents: seeded, repeatable
+        n = len(idx)
+        n_razed = int(n / 3.0 + 0.5)
+        n_damaged = min(int(n / 3.0 + 0.5), n - n_razed)
+        if n_razed + n_damaged == 0:
+            n_damaged = 1
+        keyed = sorted(idx, key=lambda i: -(rng.random() ** (1.0 / float(config.START_1586_RAZE_WEIGHT[material_of(blds[i][1])]))))
+        razed += keyed[:n_razed]
+        rest = keyed[n_razed:]
+        rng.shuffle(rest)
+        damaged += rest[:n_damaged]
+    return razed, damaged
+
+
 def start_1586(sim: Any) -> Dict[str, int]:
     """A seeded third of the houses' buildings razed, a third damaged, a third sound
     (docs/REBUILDING_SYSTEM.md (branch art-ashes) §3); the producers of building materials are spared
@@ -451,12 +476,15 @@ def start_1586(sim: Any) -> Dict[str, int]:
                     b.material = m
                     break
     n = len(blds)
-    third = int(round(n / 3.0))
-    # weighted draw without replacement (key u^(1/w)): the razed third
-    keyed = sorted(range(n), key=lambda i: -(rng.random() ** (1.0 / float(config.START_1586_RAZE_WEIGHT[material_of(blds[i][1])]))))
-    razed, rest = keyed[:third], keyed[third:]
-    rng.shuffle(rest)
-    damaged = rest[:third]
+    if config.START_1586_SAME_FOR_ALL:
+        razed, damaged = _thirds_by_house(blds, rng)
+    else:
+        third = int(round(n / 3.0))
+        # weighted draw without replacement (key u^(1/w)): the razed third
+        keyed = sorted(range(n), key=lambda i: -(rng.random() ** (1.0 / float(config.START_1586_RAZE_WEIGHT[material_of(blds[i][1])]))))
+        razed, rest = keyed[:third], keyed[third:]
+        rng.shuffle(rest)
+        damaged = rest[:third]
     book = sim.obras
     for i in razed:
         a, b = blds[i]

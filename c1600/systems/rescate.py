@@ -1,0 +1,136 @@
+# -*- coding: utf-8 -*-
+"""
+c1600/systems/rescate.py  --  the ransom of 1586: the same start for every house, and its debt
+============================================================================================
+docs/PROLOGUE_1585.md §6-§7; Daniel's rulings N3-N10 (2026-12-08).
+
+The English held the city until the vecinos paid about 107,000 ducats, part of it silver
+taken from the King's chest against each man's signature. In the game every house comes
+out of the raid the same (ruling N4, the reset):
+
+  - its stock is gone (the plunder), its cash is the same small purse as every other
+    house's (START_1586_PURSE: what was carried to Turbaco), ruling N9;
+  - it owes the same share of the ransom (RANSOM_1586_SHARE) to the Real Caja, ruling N6.
+    The Real Caja is the city's royal treasury: the Governor's treasury here, so what is
+    repaid stays in the city.
+
+The debt is lenient (rulings N7 and N10): no payment in the first RANSOM_1586_GRACE_TURNS
+turns; after that a house pays at most RANSOM_1586_SURPLUS_SHARE of the cash it gained in
+the turn, nothing in a turn it gained nothing, and never below RANSOM_1586_KEEP_TURNS turns of
+its running costs; what is still owed on RANSOM_1586_FORGIVE_TURN is forgiven. A payment can
+therefore never ruin a house.
+
+The engine makes two calls: start() at world creation, after obras.start_1586, and collect()
+each turn just before the owners draw their share of the turn's profit (a debt is paid
+before a dividend). Both run only when START_1586_SAME_FOR_ALL is on. The book lives on the
+engine as sim.rescate, so a save carries it.
+"""
+from __future__ import annotations
+
+from typing import Any, Dict, List, Optional
+
+from c1600.sim import config
+from c1600.systems.obras import running_cost
+
+
+class RansomBook:
+    """What each house owes the Real Caja for the ransom, and what it has paid."""
+
+    def __init__(self, names: List[str], share: float) -> None:
+        self.share = float(share)
+        self.owed: Dict[str, float] = {n: float(share) for n in names}
+        self.paid: Dict[str, float] = {n: 0.0 for n in names}
+        self.forgiven: float = 0.0
+        self.forgiven_turn: Optional[int] = None
+
+    def total_owed(self) -> float:
+        return round(sum(self.owed.values()), 2)
+
+    def total_paid(self) -> float:
+        return round(sum(self.paid.values()), 2)
+
+    def owed_by(self, name: str) -> float:
+        return round(self.owed.get(name, 0.0), 2)
+
+    def due(self, agent: Any, gain: float, turn: int) -> float:
+        """What `agent` pays this turn out of `gain`, the cash it gained in the turn."""
+        owed = self.owed.get(agent.name, 0.0)
+        if owed <= 0.0 or turn <= int(config.RANSOM_1586_GRACE_TURNS) or gain <= 0.0:
+            return 0.0
+        keep = float(config.RANSOM_1586_KEEP_TURNS) * running_cost(agent)
+        pay = min(owed, float(config.RANSOM_1586_SURPLUS_SHARE) * gain, float(agent.gold) - keep)
+        return round(pay, 2) if pay >= 0.01 else 0.0
+
+    def snapshot(self, paid_now: float) -> dict:
+        return {
+            "owed":         self.total_owed(),
+            "paid":         round(paid_now, 2),
+            "paid_total":   self.total_paid(),
+            "forgiven":     round(self.forgiven, 2),
+            "houses_owing": sum(1 for v in self.owed.values() if v > 0.0),
+        }
+
+
+def start(sim: Any) -> dict:
+    """The house as the raid leaves it: no stock, the same purse, an equal share of the ransom.
+    At world creation, before turn 1; nothing here is a flow of a turn (the world starts so).
+    Returns the counts."""
+    purse = float(config.START_1586_PURSE)
+    names: List[str] = []
+    taken_units = 0.0
+    for a in sim.agents:
+        inv = getattr(a, "inventory", None)
+        if inv:
+            taken_units += sum(float(q) for q in inv.values())
+            for g in list(inv):
+                inv[g] = 0.0
+        a.gold = purse
+        if getattr(a, "gold_history", None) is not None:
+            a.gold_history = [round(purse, 2)]   # the turn's cash flow is measured from the purse
+        names.append(a.name)
+    sim.rescate = RansomBook(names, config.RANSOM_1586_SHARE)
+    return {"houses": len(names), "purse": purse, "share": float(config.RANSOM_1586_SHARE),
+            "stock_taken": round(taken_units, 1)}
+
+
+def collect(sim: Any, turn: int, gold_at_start: Dict[int, float], turn_log: dict) -> float:
+    """The turn's repayments to the Real Caja, from each house's gain in the turn
+    (RansomBook.due); on the forgiving turn, what is left is forgiven. Writes
+    turn_log["rescate"] and its events. Returns what was paid."""
+    book: Optional[RansomBook] = getattr(sim, "rescate", None)
+    if book is None:
+        return 0.0
+    events = turn_log.setdefault("events", [])
+    paid_now = 0.0
+    if book.forgiven_turn is None and turn >= int(config.RANSOM_1586_FORGIVE_TURN):
+        left = book.total_owed()
+        if left > 0.0:
+            book.forgiven = left
+            book.owed = {n: 0.0 for n in book.owed}
+            events.append({"name": "RESCATE_PERDONADO", "kind": "rescate",
+                           "description": "Real cédula: el Rey perdona a la ciudad lo que aún se debía del rescate "
+                                          "de 1586 ({:.0f} pesos).".format(left)})
+        book.forgiven_turn = turn
+    elif turn == int(config.RANSOM_1586_GRACE_TURNS) + 1:
+        events.append({"name": "RESCATE_ESPERA", "kind": "rescate",
+                       "description": "Se acaba la espera: la Real Caja empieza a cobrar el rescate, "
+                                      "de lo que cada casa gane."})
+    if book.forgiven_turn is None:
+        for a in sim.agents:
+            if getattr(a, "bankrupt", False):
+                continue
+            gain = float(a.gold) - float(gold_at_start.get(a.id, a.gold))
+            pay = book.due(a, gain, turn)
+            if pay <= 0.0:
+                continue
+            a.gold -= pay
+            sim.governor.treasury += pay
+            book.owed[a.name] = round(book.owed[a.name] - pay, 2)
+            book.paid[a.name] = round(book.paid[a.name] + pay, 2)
+            paid_now += pay
+            if book.owed[a.name] <= 0.0:
+                book.owed[a.name] = 0.0
+                events.append({"name": "RESCATE_SALDADO", "kind": "rescate", "house": a.name,
+                               "description": "{} salda su parte del rescate con la Real Caja.".format(a.name)})
+    turn_log["rescate"] = book.snapshot(paid_now)
+    return paid_now
