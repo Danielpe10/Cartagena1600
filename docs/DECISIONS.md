@@ -1,6 +1,6 @@
 # Cartagena 1600 — decisions register
 
-**Status:** collected 2026-12-03 from the design documents; corrected the same day against Danilo's line-by-line check (`docs/reviews/2026-12-03_c16-definitions_decisions-register.md`); Daniel's rulings of 2026-12-03 and 2026-12-04 added; corrected after the crew's review of pull request 13 (`docs/reviews/2026-12-04_c16-qa_rulings-1204.md`, `docs/reviews/2026-12-04_c16-definitions_rulings-1204.md`). Not yet read through by Daniel as a whole · **Owner:** Daniel decides; Danilo (`c16-definitions`) keeps this file in step · **Last updated:** 2026-12-08 (rulings N1-N11, the prologue)
+**Status:** collected 2026-12-03 from the design documents; corrected the same day against Danilo's line-by-line check (`docs/reviews/2026-12-03_c16-definitions_decisions-register.md`); Daniel's rulings of 2026-12-03 and 2026-12-04 added; corrected after the crew's review of pull request 13 (`docs/reviews/2026-12-04_c16-qa_rulings-1204.md`, `docs/reviews/2026-12-04_c16-definitions_rulings-1204.md`). Not yet read through by Daniel as a whole · **Owner:** Daniel decides; Danilo (`c16-definitions`) keeps this file in step · **Last updated:** 2026-12-08 (rulings N1-N14, the prologue)
 
 One line per ruling, with its date and the place it was recorded. **The source document is the record; this file is the index.** If the two differ, the source wins and this file is wrong: say so. A new ruling is written in its design document first, then added here in the same change. A ruling Daniel gives in a session, before any design document holds it, names the session as its source; this file is then its record until a design document catches up. "Built" below is what the source document says, not a fresh check of the code, unless the cell names a review note.
 
@@ -118,6 +118,9 @@ Note on A10. This register first listed "A10: one order per decision, tried and 
 | N9 | 2026-12-08 | The same purse for every house at the 1586 start, whatever its trade; the amount is set by measurement | same, ruling 9 | Not built (steps P1, P2) |
 | N10 | 2026-12-08 | The ransom's terms: 8 turns' grace, payment only from surplus, the rest forgiven at turn 40 | same, ruling 10; §7 K1 | Not built (step P1) |
 | N11 | 2026-12-08 | "Thrive": by turn 40, three houses in four worth more than at turn 1 and the median house 1.5 times its start; starting targets, revisited after P2 | same, ruling 11; §7 | Not measured (step P2) |
+| N12 | 2026-12-08 | The slow clock (interest, ageing, births, town growth, office terms) stops in the prologue | same, ruling 12 | Not built (step P3) |
+| N13 | 2026-12-08 | Santo Domingo's fall is given by its Spanish date, 11 January 1586 | same, ruling 13 | Written in `LORE_1586.md` §3 and §8 |
+| N14 | 2026-12-08 | The Church's lending (K4) waits for the Church step of `SOCIETY_FAITH_INQUISITION.md`; the restart must work without it | same, ruling 14 | Nothing to build here |
 
 ### Art and the stream
 | # | Date | Ruling | Source | Carried out (per the source) |
