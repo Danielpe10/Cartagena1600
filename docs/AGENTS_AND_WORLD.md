@@ -426,6 +426,28 @@ houses and the Governor, `grok-4.20-0309-non-reasoning`. 142 calls, none failed;
 - **Pace.** In that run the brain missed 13 of 40 turns (`run.json`): at the page's 12 seconds a turn, a turn ends before
   the answer for it arrives. `play_server.py --speed N` opens the page at N seconds a turn and
   `tools/live_run.ps1` asks for 25 (`-Speed`). Not yet measured at 25.
+- **Fourth live run** (`20261208_095054`, same seed and cast, `main` at `b3c6d25`, 1.03 USD, 3.1 USD per 100
+  turns): 214 orders applied, 21 refused; the brain missed 6 of 40 turns at 25 seconds a turn (13 at 12); the seven
+  cast houses end with 22,393 pesos (18,363 the run before). The cane estate, with no HIRE offered, dismissed hands
+  (20 to 12) and ends with 3,014 pesos against 690; the sawmill 178 against -145. Taller Moreau cut its cloth
+  price eight times, cloth fell from 16 to 5.9 and its buyers kept the difference (Moreau 2,634 against 5,396,
+  Casa Aguirre 10,354 against 7,096). The wall: 0 of 24, no auction opened.
+- **A rebuilding quote now says how long the materials will take.** Obraje de Getsemaní ordered its workshop in
+  stone at turn 2, was told "4 vueltas", and stood in ruins until turn 33: every stone work in the city waited for
+  the same lime. `agent_actions.materials_wait` sets what a work needs and what open works already wait for against
+  what the makers hold and make a turn; the REBUILD and REPAIR lines and the order's answer name the good and the
+  turns when that is longer than the work's own time (never reckoned past `config.AGENT_WORKS_WAIT_MAX`, 40). In
+  the 1586 city at turn 3 the lime makers hold nothing and make none while open works wait for 180 units. Not yet
+  seen in a live run.
+- **Open, for the memory work, not patched** (Daniel, 2026-12-08: memory work for the agent as a whole, not a line
+  added for each defect found): Casa Aguirre sent "HIRE 1 workshop" on six decisions running, each refused for want
+  of cloth, with the refusal in its books each time; Taller Moreau cut its price eight times with the books saying
+  the price had moved one way several times. The agent is shown what happened and does not act on it.
+- **Open, the wall** (`docs/reviews/2026-12-08_c16-tracer_wall-never-starts.md`): a stretch is cried only when the
+  treasury holds its ceiling plus `MURALLA_TREASURY_FLOOR`; the cast Governor kept tax at 3% and spent every line,
+  so the treasury stood at 96 at turn 20 against 536 by the rule. Rule-only, the 1586 city first cries a stretch at
+  turn 53 to 58. Daniel, 2026-12-08: the wall should come through the Cabildo, not a line in the Governor's
+  briefing. Not designed.
 - Open on the glut check (QA, 2026-12-08): a sale by letter and the Crown's buying of wall material are not in
   `sold_last_turn`, so a house that sells that way counts as selling nothing; a house with several works may still
   hire in its farm and mill while its last good piles up (the feed exemption); the rule's own check
