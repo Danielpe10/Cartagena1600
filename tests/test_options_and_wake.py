@@ -43,11 +43,13 @@ def test_the_baseline_is_shared_while_the_city_is_unchanged(world, monkeypatch):
         turns["n"] += 1
         return real(self, *a, **k)
     monkeypatch.setattr(SimEngine, "run_turn", counted)
-    aa.options(e, A)
-    first = turns["n"]
+    aa.options(e, B)
+    first = turns["n"]                                            # B's table with its own "change nothing" run
+    aa._PROJ.update(key=None, blob=None, base=None)
+    aa.options(e, A)                                              # (A's table may have fewer rows: a refused HIRE runs nothing)
     turns["n"] = 0
     aa.options(e, B)
-    assert turns["n"] == first - aa.OPTIONS_HORIZON              # B reuses the "change nothing" run
+    assert turns["n"] == first - aa.OPTIONS_HORIZON              # B reuses the "change nothing" run A made
     aa.PERSISTENT_HOUSES = {A}
     v = aa.STATE_VERSION
     ok, why = aa.apply(e, A, "PRICE clothing -5%", e.turn)
