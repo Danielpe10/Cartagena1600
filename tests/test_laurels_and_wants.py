@@ -130,11 +130,11 @@ def test_a_model_house_is_told_its_want_its_ledgers_and_a_goal_that_is_not_wealt
         tl = e.run_turn()
     who = c.character_words(tl, A)
     ch = tl["people"]["households"][A]["character"]
-    assert ch["want_text"] in who and ch["traits"][0] in who and "Weigh that want beside your worth" in who
+    assert ch["want_text"] in who and ch["traits"][0] in who and "A want may be worth some pesos" in who
     tl["laurels"][A] = {"mando": 4.0, "honra": 2.0, "sombra": 5.0}
     tl["laurels"][B] = {"mando": 99.0, "honra": 0.0, "sombra": 77.0}
     line = c.laurel_line(tl, A)
-    assert "Mando 4" in line and "first {} 99".format(B) in line and "Sombra 5 (yours alone to know)" in line
+    assert "Mando 4" in line and "first {} 99".format(B) in line and "Sombra 5 (known to you alone)" in line
     assert "77" not in line                                      # another house's Sombra is never shown
     brain = c.Cerebro(provider="offline", background=False, cast=[A], governor_every=0)
     city = c.build_city_context(tl)

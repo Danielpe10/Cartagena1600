@@ -403,9 +403,12 @@ def test_the_end_of_a_grant_undoes_its_own_order_and_no_later_one_and_answers_no
 
 def test_by_rule_the_most_honoured_councillor_moves_a_cut_when_the_alcabala_is_high(world):
     e, aa = world
-    rule = [a.name for a in e.agents if aa._rule_house(e, a.name) and aa._npc_buildings(a) and aa._want(e, a.name)[0] != "favor"]
-    e.cabildo.seats = {h: cabildo.OFFICES[i] for i, h in enumerate(rule[:4])}
-    e.laurels.deeds[rule[2]]["marriage"] = 1
+    works = [a.name for a in e.agents if aa._rule_house(e, a.name) and aa._npc_buildings(a)]
+    courtier = next(h for h in works if aa._want(e, h)[0] == "favor")
+    rule = sorted(h for h in works if aa._want(e, h)[0] != "favor")[:4]
+    e.cabildo.seats = {h: cabildo.OFFICES[i] for i, h in enumerate(rule + [courtier])}
+    e.laurels.deeds[rule[2]]["marriage"] = 1                           # not the first by name: his Honra makes him the mover
+    e.laurels.deeds[courtier]["marriage"] = 2                          # more honoured still, but he courts the Governor
     e.governor.tax_rate = cabildo._cfg("CABILDO_RULE_TAX_TRIGGER") - 0.01
     aa.cabildo_step(e, 6)
     assert not [m for m in e.cabildo.open_motions() if m["kind"] == "RESOLVE"]         # below the trigger: nobody moves

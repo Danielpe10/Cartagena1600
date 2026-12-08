@@ -1281,8 +1281,10 @@ def _fill_every_list(tl: dict, cast: list, houses: list, goods: list, words: str
                                      "breaches": {h: 2 for h in houses + cast}, "fines": {h: big for h in houses + cast},
                                      "motion": {"by": houses[0], "floor": big, "agreed": houses + cast}} for g in goods},
                      "proposals": {}, "events": []}
-    tl["cabildo"] = {"seats": {h: ("alcalde" if i < 2 else "regidor") for i, h in enumerate(houses[:8])},
+    # The cast sits (QA 2026-12-08: a seated house reads the council's menu), the last election is told, Honra is shown.
+    tl["cabildo"] = {"seats": {h: ("alcalde" if i < 2 else "regidor") for i, h in enumerate(cast + houses[:8 - len(cast)])},
                      "candidates": houses + cast, "ballots": {c: houses[0] for c in cast}, "next_election": t + 4,
+                     "last_result": {h: 99 for h in houses + cast}, "term_from": t,
                      "motions": [{"id": 700 + i, "by": houses[i % len(houses)], "text": "proponer a {} para licencia de comercio".format(houses[0]), "status": ("open", "passed")[i % 2],
                                   "votes": {h: bool(j % 2) for j, h in enumerate(houses + cast)}} for i in many],
                      "tasas": {g: {"cap": big, "until": t + 99} for g in goods}}
@@ -1293,7 +1295,10 @@ def _fill_every_list(tl: dict, cast: list, houses: list, goods: list, words: str
         "spouse": {"name": "María de la Concepción", "age": 99},
         "children": [{"name": "Juan Nepomuceno de Villalobos", "sex": "m", "age": 99, "married": True} for _ in many],
         "married_out": [{"name": "María de los Dolores", "into": h} for h in houses],
-        "kin": houses, "held_by": houses[0]} for c in cast}}
+        "kin": houses, "held_by": houses[0],
+        "character": {"traits": ["codicioso", "envidioso"], "trait_notes": ["quiere saber lo que otros callan", "gana amigos con la mano abierta"],
+                      "want": "ruina", "want_text": "ver caer a {}".format(houses[0]), "rival": houses[0]}} for c in cast}}
+    tl["laurels"] = {h: {"mando": 999.5, "honra": 999.5 - i, "sombra": 999.5} for i, h in enumerate(houses + cast)}
     pet = tl.setdefault("petitions", {})
     pet["open"] = {h: {"text": "TARIFF cured_tobacco 150%", "turn": t} for h in houses + cast}       # the longest order text
     mb = tl.setdefault("messages", {})
@@ -1345,6 +1350,8 @@ def test_the_briefing_with_every_list_full_stays_inside_its_budget(monkeypatch):
             brain.submit(tl)
         worst = max(seen, key=lambda x: x[1])
         assert "...and" in worst[3] and " more" in worst[3]                    # the caps were reached
+        for line in ("You hold a seat", "Above all he wants", "Last election", "Remembered:", "(Honra 9"):       # this is the briefing with every line shown
+            assert line in worst[3], line
         assert worst[1] <= c.BRIEFING_TOKEN_BUDGET, "briefing of {} is ~{} tokens (budget {})".format(worst[0], worst[1], c.BRIEFING_TOKEN_BUDGET)
         assert max(x[2] for x in seen) <= c.SCHEMA_TOKEN_BUDGET
     finally:

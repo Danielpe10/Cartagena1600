@@ -781,9 +781,8 @@ def character_words(tl: dict, name: str) -> str:
         led = WANT_LEDGER.get(c["want"], "")
     except Exception:
         led = ""
-    return ("The head of this house is {} and {} ({}; {}). Above all he wants: {}{}. Weigh that want beside your worth: "
-            "a want may be worth some pesos.").format(c["traits"][0], c["traits"][1], c["trait_notes"][0], c["trait_notes"][1],
-                                                      c["want_text"], " (counted in {})".format(led) if led else "")
+    return "Its head is {} and {} ({}; {}). Above all he wants: {}{}. A want may be worth some pesos.".format(
+        c["traits"][0], c["traits"][1], c["trait_notes"][0], c["trait_notes"][1], c["want_text"], " ({})".format(led) if led else "")
 
 
 def laurel_line(tl: dict, name: str) -> str:
@@ -798,7 +797,7 @@ def laurel_line(tl: dict, name: str) -> str:
         rank = 1 + sum(1 for h in t if t[h][led] > me[led])
         parts.append("{} {:g} (rank {} of {}{})".format(word, me[led], rank, len(t),
                      "" if first == name or t[first][led] <= 0 else "; first {} {:g}".format(first, t[first][led])))
-    parts.append("Sombra {:g} (yours alone to know)".format(me["sombra"]))
+    parts.append("Sombra {:g} (known to you alone)".format(me["sombra"]))
     return "; ".join(parts)
 
 
@@ -1085,13 +1084,12 @@ def build_unified_prompt(city: dict, speakers: List[dict], memory: Dict[str, deq
     lines.append("- A price cut is only worth it if total takings rise. If you cut and takings did not rise,")
     lines.append("  the city cannot absorb more: stop cutting, and make less or raise the price instead.")
     if any(sp.get("_cast") for sp in speakers):
-        lines.append("- GOAL: a house is remembered by four ledgers, and yours is judged by its worth AND by what its head")
-        lines.append("  wants ('Who'). Caudal: worth ('Standing'; cash in full, stock at half its price: unsold goods are")
-        lines.append("  not riches). Mando: a seat in the Cabildo each turn you hold it, an election won, a motion you")
-        lines.append("  carried, a petition or licence granted, the Governor's favour. Honra: a marriage, a guild floor")
-        lines.append("  kept, a gift to a house, a debt paid, a vote given in an election or on a motion; lost by a broken")
-        lines.append("  floor, contraband found, an office lost. Sombra: what is done unseen. 'Remembered' shows where you")
-        lines.append("  stand. A ruined house is remembered for nothing; a rival's loss is not, by itself, your gain.")
+        lines.append("- GOAL: your house is judged by four ledgers and by what its head wants ('Who'). Caudal: worth")
+        lines.append("  (cash in full, stock at half: unsold goods are not riches). Mando: a Cabildo seat held, an election")
+        lines.append("  won, a motion carried, a petition or licence granted, the Governor's favour. Honra: a marriage, a")
+        lines.append("  guild floor kept, a gift, a debt paid, a vote given; lost by a broken floor, contraband found, an")
+        lines.append("  office lost. Sombra: what is done unseen. A ruined house is remembered for nothing; a rival's loss")
+        lines.append("  is not, by itself, your gain.")
         lines.append("- INPUTS: by its own rule the house buys a few turns of input ahead and STOPS buying while")
         lines.append("  unsold output fills the store. STOCK replaces that rule with a level you choose. Set it to")
         lines.append("  SEVERAL turns of what your hands use (see 'Input'): a level below one turn's use leaves hands")
@@ -1216,7 +1214,7 @@ def _orders_phrase() -> str:
 MAX_MESSAGES_PER_DECISION = 2   # must equal agent_actions.MAX_MESSAGES
 # Cost guard (tests/test_sim.py): the most one briefing and one answer schema may weigh, in tokens
 # (estimated at 4 characters each). A new tab must fit inside, or something else must give way.
-BRIEFING_TOKEN_BUDGET = 9000     # a bound, not a sample (QA 2026-12-04, finding 4): every list a briefing reads is capped in config (BRIEFING_MAX_OPEN_OFFERS, _DEBTS, _CASES, _RECORDS, _NAMES; the letters' 3 answers and 3 words; the partners' 4), and the worst case -- tests/test_sim.py, test_the_briefing_with_every_list_full_stays_inside_its_budget: the 1586 start with every cast building razed or damaged, a stretch of the wall cried all run, offers from 12 houses with the longest words, and every capped list filled far past its cap with the longest names -- measures 8271 on seed 1700; 9000 leaves a margin of 729 (8%). Even caps of 1 leave it at 7666: most of the bound is the letters (3 offers, 3 answers, 3 words of up to 220 characters) and the fixed sections. Was 7000 over a sample with the debts, cases and gremio lists uncapped (45 open debts measured 7439), and 6000 before that.
+BRIEFING_TOKEN_BUDGET = 9000     # a bound, not a sample (QA 2026-12-04, finding 4): every list a briefing reads is capped in config (BRIEFING_MAX_OPEN_OFFERS, _DEBTS, _CASES, _RECORDS, _NAMES; the letters' 3 answers and 3 words; the partners' 4), and the worst case -- tests/test_sim.py, test_the_briefing_with_every_list_full_stays_inside_its_budget: the 1586 start with every cast building razed or damaged, a stretch of the wall cried all run, offers from 12 houses with the longest words, and every capped list filled far past its cap with the longest names -- measured 8271 on seed 1700 when written (2026-12-04); on 2026-12-08, with the council, the head's want and the ledgers shown to a seated cast house, the test measures 8911: 1% is left, so the next tab must take its room from another. Even caps of 1 leave it at 7666: most of the bound is the letters (3 offers, 3 answers, 3 words of up to 220 characters) and the fixed sections. Was 7000 over a sample with the debts, cases and gremio lists uncapped (45 open debts measured 7439), and 6000 before that.
 SCHEMA_TOKEN_BUDGET = 1450       # 1100, +150 for the intel forms (SPY, INTEL, claims), +100 for loans, gifts and debts (politics.py), +100: the worst case above (BID fields while a stretch is cried, the capped offer refs) measures 1352; 1450 leaves 7%; cached
 
 
