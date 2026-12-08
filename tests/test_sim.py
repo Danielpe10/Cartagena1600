@@ -898,7 +898,7 @@ def test_options_table_projects_without_touching_the_real_city():
     projected, table, e = run(True)
     assert plain == projected                                         # the real simulation never notices
     text = "\n".join(table)
-    assert "change nothing" in text and "PRICE clothing -10%" in text and "HIRE 4 workshop" in text and "unsold at end" in text
+    assert "change nothing" in text and "PRICE clothing -10%" in text and "HIRE 4 sastrería" in text and "unsold at end" in text
     assert "...and rivals cut 10% too" in text and "...and rivals raise 10% too" in text
     assert len(e.log) == 9 and aa._DRY is False
     from c1600.sim import ledger
