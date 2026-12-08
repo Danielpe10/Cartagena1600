@@ -219,7 +219,7 @@ def test_house_memory_tabs_reach_the_prompt():
     assert len(m.rows) == 22 and len(m.orders) == 22
     p = prompts[-1]
     for tab in ("YOUR MEMORY", "Record:", "Earlier:", "Trend (your good: clothing)", "What the numbers show:",
-                "Your last orders:", "Lessons you have drawn:", "Your plan"):
+                "Your orders of late, by kind (newest first):", "Lessons you have drawn:", "Your plan"):
         assert tab in p, tab
     assert brain.status()["reflections"] == 2            # turns 10 and 20
     assert m.plan["set"] == 1 and m.plan["kept"] == 21     # one plan, kept

@@ -759,6 +759,7 @@ def _execute(sim: Any, agent: Any, name: str, act: dict, turn: int,
         if not standing:              # hands in a ruin make nothing: the order passed and nobody came (same run)
             from c1600.systems import obras
             w = obras.open_work(buildings[0]) if getattr(sim, "obras", None) is not None else None
+            act["_lack"] = {"what": "building", "where": str(getattr(buildings[0], "building_type", "")), "work_open": bool(w)}
             return False, "{} en ruinas: nadie puede trabajar ahí hasta {}".format(
                 str(getattr(buildings[0], "building_type", "taller")),
                 "que acabe la obra abierta ({} vueltas)".format(w["turns_left"]) if w else "levantarlo (REBUILD)")
@@ -773,6 +774,8 @@ def _execute(sim: Any, agent: Any, name: str, act: dict, turn: int,
         glut = unsold_glut(sim, agent, name, b) if target > int(b.workers) else None
         if glut:
             act["_gate"] = "means"
+            act["_lack"] = {"what": "sales", "good": _output_good(b), "have": round(glut[0], 1), "sold_a_turn": round(glut[1], 1),
+                            "where": str(getattr(b, "building_type", ""))}
             return False, "{}: hay {:.0f} de {} sin vender y la casa vende {:.0f} por vuelta; primero vender, después brazos".format(
                 str(getattr(b, "building_type", "taller")), glut[0], label(_output_good(b)), glut[1])
         # means: no more hands where the input on hand does not feed the hands already there
@@ -785,11 +788,14 @@ def _execute(sim: Any, agent: Any, name: str, act: dict, turn: int,
             per = float(((RECIPES.get(_output_good(b)) or {}).get("inputs") or {}).get(inp, 0.0) or 0.0)
             if row["on_hand"] < per:
                 act["_gate"] = "means"
+                act["_lack"] = {"what": "input", "good": inp, "need": per, "have": round(float(row["on_hand"]), 1), "where": row["where"]}
                 return False, "{}: un lote pide {:g} {} y hay {:.1f}; primero insumo, después brazos".format(
                     row["where"], per, inp, row["on_hand"])
         if row and row["enough_for"] is not None and row["can_make"] and target > int(b.workers) \
                 and row["enough_for"] < row["can_make"] * config.AGENT_HIRE_MIN_INPUT_COVER:
             act["_gate"] = "means"
+            act["_lack"] = {"what": "input", "good": _input_good(b), "need_for": row["can_make"], "have_for": row["enough_for"],
+                            "where": row["where"]}
             return False, "{}: sus {} brazos pueden hacer {} y el insumo ({}) alcanza para {}; primero insumo, después brazos".format(
                 row["where"], row["hands"], row["can_make"], row["takes"].split(" ", 1)[-1], row["enough_for"])
         # ...nor where the hands already there have stood part idle these last turns
@@ -797,6 +803,7 @@ def _execute(sim: Any, agent: Any, name: str, act: dict, turn: int,
         if row and row["enough_for"] is not None and target > int(b.workers) and used is not None \
                 and used[0] < used[1] * config.AGENT_HIRE_MIN_USE:
             act["_gate"] = "means"
+            act["_lack"] = {"what": "use", "made": round(used[0], 1), "could": round(used[1], 1), "turns": used[2], "where": row["where"]}
             return False, "{}: en las últimas {} vueltas sus brazos hicieron {:.0f} de las {:.0f} piezas que podían; primero insumo, después brazos".format(
                 row["where"], used[2], used[0], used[1])
     else:
@@ -1480,7 +1487,10 @@ def apply_order(sim: Any, name: str, order: Any, turn: int,
     ok, msg = _apply_act(sim, name, order_text(act), act, turn, good_aliases)
     text = order_text(act)                       # after the gates: names are now in their canonical form
     gate = "passed" if ok else (last_decision.get("gate", "standing") if not _DRY else "refused")
-    return {"applied": ok, "message": msg, "text": text, "gate": gate, "effect": _effect(sim, name, act, label) if ok else ""}
+    out = {"applied": ok, "message": msg, "text": text, "gate": gate, "effect": _effect(sim, name, act, label) if ok else ""}
+    if not ok and act.get("_lack"):
+        out["lack"] = act["_lack"]               # what the gate found wanting, typed (docs/AGENT_MEMORY_DESIGN.md, 5.2)
+    return out
 
 
 def apply_orders(sim: Any, name: str, orders: List[Any], turn: int,

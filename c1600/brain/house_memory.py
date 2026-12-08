@@ -23,6 +23,8 @@ from __future__ import annotations
 import re
 from typing import Any, Dict, List, Optional
 
+from c1600.brain.behaviour import order_args, order_kind
+
 TREND_ROWS     = 10    # turns shown in the Trend table
 CHAPTER_SIZE   = 10    # turns folded into one chapter line
 MAX_CHAPTERS   = 6
@@ -30,7 +32,12 @@ MAX_LESSONS    = 6
 MAX_LESSON_LEN = 320
 MAX_CREED_LEN  = 260
 MAX_PLAN_LEN   = 260
-ORDERS_SHOWN   = 5
+ORDERS_SHOWN   = 5     # kinds of order shown in "Your orders", the most recent first
+ORDERS_WINDOW  = 12    # turns back that an order still counts as part of what the house is doing now
+ORDER_MOVES_SHOWN = 4  # orders of one kind listed on its line
+ORDER_WHY_LEN  = 170   # a refusal's reason is shown whole up to this length (it was cut at 80 and lost its last clause)
+MEMORY_PAGE_CHAR_BUDGET = 6600   # the page with every cap full (measured 6,566 on 2026-12-08). Ruling A22 (6): the
+                                # memory part of the briefing may not grow; a longer tab makes room for itself
 
 
 def _words(text: str) -> List[str]:
@@ -66,7 +73,7 @@ class HouseMemory:
     def observe(self, turn: int, good: Optional[str], price: float, made: float, sold: float,
                 takings: float, hands: int, cash: float, worth: float, rank: int,
                 rival_price: Optional[float], note: str = "", stock: float = 0.0,
-                rivals: Optional[Dict[str, float]] = None) -> None:
+                rivals: Optional[Dict[str, float]] = None, margin: Optional[float] = None) -> None:
         if self.rows and self.rows[-1]["turn"] == turn:
             return
         self.rows.append({"turn": turn, "good": good, "price": round(price, 2), "made": round(made, 1),
@@ -74,10 +81,78 @@ class HouseMemory:
                           "cash": round(cash, 1), "worth": round(worth, 1), "rank": rank,
                           "rival": None if rival_price is None else round(rival_price, 2),
                           "note": note[:40], "stock": round(stock, 1),
+                          "margin": None if margin is None else round(margin, 2),
                           "rivals": {k: round(v, 2) for k, v in (rivals or {}).items()}})
 
-    def record_order(self, turn: int, action: str, applied: bool, result: str) -> None:
-        self.orders.append({"turn": turn, "action": action, "applied": applied, "result": result, "outcome": ""})
+    def record_order(self, turn: int, action: str, applied: bool, result: str,
+                     gate: str = "", lack: Optional[dict] = None) -> None:
+        """One order as the gates answered it.  `gate` is the gate that refused it and `lack` what that gate found
+        wanting, typed (agent_actions sets it; docs/AGENT_MEMORY_DESIGN.md, 5.2)."""
+        o = {"turn": turn, "action": action, "applied": applied, "result": result, "outcome": ""}
+        if gate and not applied:
+            o["gate"] = gate
+        if lack and not applied:
+            o["lack"] = dict(lack)
+        self.orders.append(o)
+
+    def orders_tab(self, turn: int) -> List[str]:
+        """The house's recent orders, one line for each kind of order (docs/AGENT_MEMORY_DESIGN.md, 5.3): what was
+        asked each time, whether the gates passed it, a refusal's reason whole, and for what passed how the books
+        moved over the turns it has stood.  Five separate lines held less than two decisions, cut the reason short
+        and put the next turn's figures under whichever order came last."""
+        recent = [o for o in self.orders if turn - int(o["turn"]) <= ORDERS_WINDOW]
+        kinds: Dict[str, List[dict]] = {}
+        for o in recent:
+            kinds.setdefault(order_kind(o["action"]), []).append(o)
+        out: List[str] = []
+        kinds.pop("HOLD", None)                              # an order to change nothing has nothing to show
+        for kind, group in sorted(kinds.items(), key=lambda kv: -int(kv[1][-1]["turn"]))[:ORDERS_SHOWN]:
+            last = group[-1]
+            if not last["applied"]:
+                run = 0
+                for o in reversed(group):
+                    if o["applied"]:
+                        break
+                    run += 1
+                first = group[-run]
+                out.append("  {}: REFUSED{}, {}. Why: {}".format(
+                    kind, "" if run == 1 else " {} times running".format(run),
+                    "T{}".format(last["turn"]) if run == 1 else "T{} to T{}".format(first["turn"], last["turn"]),
+                    str(last["result"])[:ORDER_WHY_LEN]))
+                continue
+            done = [o for o in group if o["applied"]][-ORDER_MOVES_SHOWN:]
+            asked = ", ".join("T{} {}".format(o["turn"], order_args(o["action"]) or "given") for o in done)
+            refused = sum(1 for o in group if not o["applied"])
+            out.append("  {}: {}{}.{}".format(kind, asked, "" if not refused else " ({} refused before)".format(refused),
+                                             self._since(kind.split()[0], int(done[0]["turn"]))))
+        return out
+
+    def _since(self, verb: str, start: int) -> str:
+        """How the books have run since turn `start` against the three turns before it, by what that kind of order
+        is for: a price by takings, pieces sold and margin; hands by what they made and sold; a stock order by the
+        turns the works stood without input.  "" for other orders, or before a turn has passed."""
+        after = [r for r in self.rows if int(r["turn"]) > start]
+        before = [r for r in self.rows if int(r["turn"]) <= start][-3:]
+        if not after or not before:
+            return ""
+        mean = lambda rows, key: sum(float(r.get(key) or 0.0) for r in rows) / len(rows)
+        head = " Since T{} ({} turn{}): ".format(start, len(after), "" if len(after) == 1 else "s")
+        if verb in ("PRICE", "DUMP"):
+            s = "takings {:.0f} a turn (before {:.0f}), sold {:.0f} (before {:.0f})".format(
+                mean(after, "takings"), mean(before, "takings"), mean(after, "sold"), mean(before, "sold"))
+            m0, m1 = before[-1].get("margin"), after[-1].get("margin")
+            if m0 is not None and m1 is not None:
+                s += ", margin per piece {:+.1f} -> {:+.1f}".format(m0, m1)
+        elif verb in ("HIRE", "FIRE"):
+            s = "hands {} -> {}, made {:.0f} a turn (before {:.0f}), sold {:.0f} (before {:.0f}), unsold now {:.0f}".format(
+                before[-1]["hands"], after[-1]["hands"], mean(after, "made"), mean(before, "made"),
+                mean(after, "sold"), mean(before, "sold"), float(after[-1].get("stock") or 0.0))
+        elif verb == "STOCK":
+            short = sum(1 for r in after if str(r.get("note") or "").startswith("no "))
+            s = "the works stood without input on {} of {} turn{}".format(short, len(after), "" if len(after) == 1 else "s")
+        else:
+            return ""
+        return head + s + "."
 
     def close_last_order(self) -> None:
         """Fill in what happened the turn after the most recent order."""
@@ -494,10 +569,11 @@ class HouseMemory:
         r = self.rows[-rows:]
         if not r:
             return []
-        lines = ["turn  price   made   sold  unsold  takings  hands    cash    worth  rank  rival  note"]
+        lines = ["turn  price  margin   made   sold  unsold  takings  hands    cash    worth  rank  rival  note"]
         for x in r:
-            lines.append("{:>4}  {:>5.1f}  {:>5.0f}  {:>5.0f}  {:>6.0f}  {:>7.0f}  {:>5}  {:>6.0f}  {:>7,.0f}  {:>4}  {:>5}  {}".format(
-                x["turn"], x["price"], x["made"], x["sold"], x.get("stock", 0.0), x["takings"], x["hands"], x["cash"], x["worth"], x["rank"],
+            lines.append("{:>4}  {:>5.1f}  {:>6}  {:>5.0f}  {:>5.0f}  {:>6.0f}  {:>7.0f}  {:>5}  {:>6.0f}  {:>7,.0f}  {:>4}  {:>5}  {}".format(
+                x["turn"], x["price"], "-" if x.get("margin") is None else "{:+.1f}".format(x["margin"]),
+                x["made"], x["sold"], x.get("stock", 0.0), x["takings"], x["hands"], x["cash"], x["worth"], x["rank"],
                 "-" if x["rival"] is None else "{:.1f}".format(x["rival"]), x.get("note", "")))
         return lines
 
@@ -531,11 +607,10 @@ class HouseMemory:
         if ex:
             L.extend(ex[:1])
             L.extend("  " + x for x in ex[1:])
-        if self.orders:
-            L.append("Your last orders:")
-            for o in self.orders[-ORDERS_SHOWN:]:
-                L.append("  T{} {} -> {} ({}). {}".format(o["turn"], o["action"], "done" if o["applied"] else "REFUSED",
-                                                          o["result"][:80], o["outcome"]))
+        ot = self.orders_tab(turn)
+        if ot:
+            L.append("Your orders of late, by kind (newest first):")
+            L.extend(ot)
         if self.lessons:
             L.append("Lessons you have drawn:")
             for i, l in enumerate(self.lessons):

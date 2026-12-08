@@ -1,0 +1,144 @@
+"""M0 of docs/AGENT_MEMORY_DESIGN.md: the measures a run's agents are scored by, and the bound on the memory page."""
+import os, sys
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from c1600.brain import behaviour
+from c1600.brain import house_memory
+from c1600.brain.house_memory import HouseMemory
+
+
+def _row(turn, takings=100.0, hands=5, made=5.0):
+    return {"turn": turn, "takings": takings, "hands": hands, "made": made}
+
+
+def _o(turn, action, applied=True):
+    return {"turn": turn, "action": action, "applied": applied, "result": "", "outcome": ""}
+
+
+def test_one_order_refused_again_and_again_is_one_run_whatever_number_it_asks():
+    m = {"rows": [_row(t) for t in range(1, 9)], "plans_made": 2, "orders": [
+        _o(1, "HIRE 4 workshop", False), _o(2, "PRICE clothing -5%"), _o(2, "HIRE 1 workshop", False),
+        _o(3, '{"verb": "HIRE", "n": 2, "where": "workshop", "good": null', False),     # a typed order kept as cut-off JSON
+        _o(4, "HIRE 2 mill", False), _o(5, "HIRE 3 workshop"), _o(6, "HIRE 3 workshop", False)]}
+    s = behaviour.score(m)
+    assert (s["refused_run"], s["refused_what"]) == (3, "HIRE workshop")       # the pass at turn 5 starts the count over
+    assert s["decisions"] == 6 and s["plans_per_ten"] == 3.3
+
+
+def test_orders_from_a_house_with_nothing_at_work_are_counted_but_not_its_rebuilding_nor_an_office():
+    rows = [_row(1, hands=0, made=0.0), _row(2, hands=0, made=0.0), _row(3)]
+    orders = [_o(1, "REBUILD workshop stone"), _o(1, "PRICE clothing -10%"), _o(2, "STOCK cloth 20 max 9"),
+              _o(2, "HOLD"), _o(3, "PRICE clothing +5%")]
+    assert behaviour.score({"rows": rows, "orders": orders})["idle_orders"] == 2
+    assert behaviour.score({"kind": "OfficeMemory", "rows": rows, "orders": orders})["idle_orders"] is None
+
+
+def test_a_run_of_cuts_ends_when_takings_rise_or_the_price_is_raised():
+    rows = [_row(1, 100), _row(2, 90), _row(3, 80), _row(4, 120), _row(5, 110), _row(6, 100), _row(7, 100)]
+    orders = [_o(1, "PRICE cane -10%"), _o(2, "PRICE cane -10%"), _o(3, "PRICE cane -10%"),      # takings rose after turn 3
+              _o(4, "PRICE cane -10%"), _o(5, "PRICE cane +0%"), _o(5, "PRICE cane -20%"), _o(6, "PRICE cane +10%")]
+    assert behaviour.score({"rows": rows, "orders": orders})["cut_run"] == 2
+
+
+def test_a_hiring_undone_within_two_turns_is_a_reversal_in_the_same_works_only():
+    orders = [_o(35, "HIRE 4 mill"), _o(36, "FIRE 4 mill"), _o(36, "HIRE 2 farm"), _o(40, "FIRE 2 farm"),
+              _o(41, "HIRE 2 farm", False)]
+    assert behaviour.score({"rows": [], "orders": orders})["reversals"] == 1
+
+
+def test_the_cast_sheet_names_the_worst_figure_against_its_target():
+    sheet = behaviour.score_cast({"A": {"orders": [_o(1, "HIRE 1 mill", False)] * 3, "rows": [], "plans_made": 1},
+                                  "B": {"orders": [_o(1, "HOLD")], "rows": [], "plans_made": 0}})
+    assert sheet["worst"]["refused_run"] == 3 and not sheet["met"]["refused_run"] and sheet["met"]["reversals"]
+    md = behaviour.markdown(sheet)
+    assert "| A | 1 | 3 (HIRE mill) |" in md and "| Target |" in md
+
+
+def _full_memory():
+    """A house's memory filled to every cap the page has."""
+    m = HouseMemory("Casa X")
+    for t in range(1, 61):
+        m.observe(t, "clothing", 30.0 - t * 0.1, 40.0, 30.0 + t % 7, 900.0 + t, 39, 9000.0 + 10 * t, 12000.0 + 9 * t, 2,
+                  25.6, "no cloth", 55.0, {"Obraje de Getsemaní": 25.6, "Compañía de Algodón": 27.1, "Taller Moreau": 24.0})
+        for a in ("PRICE clothing -15%", "STOCK cloth 40 max 5.5", "HIRE 1 workshop"):
+            m.record_order(t, a, a[0] != "H", "x" * 200)
+        m.close_last_order()
+    m.lessons = [{"turn": 10 * i, "text": "CUANDO " + "y" * (house_memory.MAX_LESSON_LEN - 7)} for i in range(house_memory.MAX_LESSONS)]
+    m.plan = {"set": 58, "text": "p" * house_memory.MAX_PLAN_LEN, "kept": 2}
+    m.creed, m.creed_turn = "c" * house_memory.MAX_CREED_LEN, 50
+    return m
+
+
+def test_the_memory_page_stays_within_its_bound(monkeypatch):
+    """Ruling A22 (6): the memory part of the briefing may not grow.  A page filled to every cap is the bound;
+    a change that makes the page longer has to make room for itself."""
+    page = "\n".join(_full_memory().tabs(61))
+    assert 0.6 * house_memory.MEMORY_PAGE_CHAR_BUDGET < len(page) <= house_memory.MEMORY_PAGE_CHAR_BUDGET, len(page)
+
+
+# ---------------------------------------------------------------- M1: the orders tab, typed refusals, margin
+def _house(turns=12):
+    m = HouseMemory("Casa X")
+    for t in range(1, turns + 1):
+        m.observe(t, "clothing", 30.0, 20.0 + t, 10.0 + t, 100.0 * t, 5 + t, 1000.0, 2000.0, 3, 25.0,
+                  "no cloth" if t in (9, 10) else "", 4.0, {}, margin=12.0 - t)
+    return m
+
+
+def test_a_refusal_is_one_line_with_its_reason_whole_however_often_it_was_asked():
+    m = _house()
+    why = "workshop: sus 39 brazos pueden hacer 26 y el insumo (cloth) alcanza para 12; primero insumo, después brazos"
+    for t, n in ((8, 4), (10, 1), (12, 1)):
+        m.record_order(t, "HIRE {} workshop".format(n), False, why, "means",
+                       {"what": "input", "good": "cloth", "need_for": 26, "have_for": 12, "where": "workshop"})
+    tab = m.orders_tab(12)
+    assert tab == ["  HIRE workshop: REFUSED 3 times running, T8 to T12. Why: " + why]
+    assert m.orders[-1]["gate"] == "means" and m.orders[-1]["lack"]["good"] == "cloth"
+    assert HouseMemory.from_dict(m.to_dict()).orders[-1]["lack"] == m.orders[-1]["lack"]      # it is saved with the rest
+
+
+def test_each_kind_of_order_is_judged_by_what_it_is_for():
+    m = _house()
+    m.record_order(6, "PRICE clothing -10%", True, "ok")
+    m.record_order(8, "PRICE clothing -15%", True, "ok")
+    m.record_order(8, "STOCK cloth 40 max 5.5", True, "ok")
+    m.record_order(9, "STOCK cloth auto max 9", True, "ok")
+    m.record_order(9, "HIRE 4 workshop", False, "no")
+    m.record_order(10, "HIRE 4 workshop", True, "ok")
+    m.record_order(11, "HOLD", True, "mantiene sus órdenes")
+    tab = m.orders_tab(12)
+    assert len(tab) == 3 and not any("HOLD" in l for l in tab)
+    hire, stock, price = tab                                   # newest first
+    assert hire.startswith("  HIRE workshop: T10 4 (1 refused before). Since T10 (2 turns): hands 15 -> 17, made ")
+    assert stock.startswith("  STOCK cloth: T8 40 max 5.5, T9 auto max 9. Since T8 (4 turns): the works stood without input on 2 of 4 turns.")
+    assert price.startswith("  PRICE clothing: T6 -10%, T8 -15%. Since T6 (6 turns): takings 950 a turn (before 500), sold ")
+    assert price.endswith("margin per piece +6.0 -> +0.0.")
+
+
+def test_an_order_long_past_is_no_longer_what_the_house_is_doing():
+    m = _house(30)
+    m.record_order(3, "PRICE clothing -10%", True, "ok")
+    assert m.orders_tab(30) == [] and "Your orders of late" not in "\n".join(m.tabs(30))
+
+
+def test_the_trend_shows_margin_per_piece():
+    t = _house().trend_table()
+    assert "margin" in t[0] and "+0.0" in t[-1] and "+7.0" in t[3]            # ten rows: turns 3 to 12
+    old = HouseMemory("Casa Y")
+    old.observe(1, "cloth", 8.0, 5.0, 5.0, 40.0, 3, 100.0, 200.0, 9, None)
+    assert old.trend_table()[1].split()[2] == "-"                                # a memory saved before margin was kept
+
+
+def test_the_hiring_gate_says_what_it_found_wanting():
+    from c1600.orders import agent_actions
+    from c1600.sim.engine import SimEngine
+    agent_actions.DECISIONS_FILE = os.devnull
+    sim = SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")
+    for _ in range(4):
+        sim.run_turn()
+    a = next(x for x in sim.agents if x.name == "Casa Aguirre")
+    a.inventory["cloth"] = 0.0
+    r = agent_actions.apply_order(sim, a.name, {"verb": "HIRE", "n": 4, "where": "workshop"}, sim.turn)
+    assert not r["applied"] and r["gate"] == "means" and r["lack"]["what"] in ("input", "use") and r["lack"]["where"] == "workshop"
+    ok = agent_actions.apply_order(sim, a.name, {"verb": "HOLD"}, sim.turn)
+    assert ok["applied"] and "lack" not in ok
