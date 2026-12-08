@@ -253,6 +253,7 @@ def build() -> dict:
             good = getattr(c, key)
             building_kinds[f"{btype}:{c.name}"] = {
                 "building_type": btype, "chain": c.name, "makes": good,
+                "name_es": (R.place_es(btype, c.name) or (None,))[0],      # what a house reads and may write in an order
                 "era_from": R.producer_era(good),
                 "wages_go_to": config.WAGE_STRATUM_BY_BUILDING.get(btype, "poor"),
             }

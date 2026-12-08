@@ -37,7 +37,7 @@ is module-level state (worldstate._collect_module_state needs no entry).
 from __future__ import annotations
 
 import random
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from c1600.sim import config
 from c1600.sim import ledger
@@ -57,6 +57,41 @@ def kind_es(kind: str, article: str = "") -> str:
     fem = kind in KIND_FEMININE
     art = {"el": "la" if fem else "el", "El": "La" if fem else "El", "un": "una" if fem else "un"}.get(article, "")
     return "{} {}".format(art, name) if art else name
+
+
+def place_of(b: Any) -> str:
+    """What this building is called: its own name by stage and chain (cantera, calera, panadería: resources.PLACE_ES),
+    or the stage's name where it has none (a bodega; a chain without a table entry)."""
+    from c1600.sim.resources import place_es
+    p = place_es(kind_of(b), getattr(b, "chain", None))
+    return p[0] if p else KIND_ES.get(kind_of(b), kind_of(b))
+
+
+def place_fem(b: Any) -> bool:
+    from c1600.sim.resources import place_es
+    p = place_es(kind_of(b), getattr(b, "chain", None))
+    return p[1] if p else kind_of(b) in KIND_FEMININE
+
+
+def agree_b(b: Any, masculine: str) -> str:
+    """An adjective in -o that agrees with this building's own name: la calera dañada, el tejar dañado."""
+    return masculine[:-1] + "a" if place_fem(b) and masculine.endswith("o") else masculine
+
+
+def place_art(b: Any, article: str = "") -> str:
+    """This building's own name with an article that agrees (el/El/un): la calera, El telar, una sastrería."""
+    fem = place_fem(b)
+    art = {"el": "la" if fem else "el", "El": "La" if fem else "El", "un": "una" if fem else "un"}.get(article, "")
+    return "{} {}".format(art, place_of(b)) if art else place_of(b)
+
+
+def _work_place(w: dict) -> Tuple[str, bool]:
+    """(name, feminine) of the building a work is on; the stage's name for a work with no building (the wall)."""
+    b = w.get("_building")
+    if b is not None and w.get("kind") != "public":
+        return place_of(b), place_fem(b)
+    t = w["target"]
+    return KIND_ES.get(t, t), t in KIND_FEMININE
 
 
 def agree(kind: str, masculine: str) -> str:
@@ -245,7 +280,7 @@ class WorksBook:
         self.pending_events.append(_event("work_started", w, (
             "{} {} {} en {}: {:.0f} pesos en {}.".format(
                 w["owner"], {"new": "levanta", "rebuild": "reconstruye su", "repair": "repara su", "public": "levanta para la Corona"}[work],
-                kind_es(kind, "un") if work in ("new", "public") else kind_es(kind), MATERIAL_ES[material], cost(p), turns_es(p["turns"])))))
+                kind_es(kind, "un") if work == "public" else place_art(building, "un") if work == "new" else place_of(building), MATERIAL_ES[material], cost(p), turns_es(p["turns"])))))
         return w
 
     # ---------------------------------------------------------------- each turn
@@ -311,8 +346,9 @@ class WorksBook:
             owner.open_works.remove(w)
         self.abandoned += 1
         t = w["target"]
-        what = {"new": "{} {} {}".format("la" if t in KIND_FEMININE else "el", agree(t, "nuevo"), KIND_ES.get(t, t)),
-                "rebuild": "la reconstrucción de su " + KIND_ES.get(t, t), "repair": "la reparación de su " + KIND_ES.get(t, t),
+        place, fem = _work_place(w)
+        what = {"new": "{} {} {}".format("la" if fem else "el", "nueva" if fem else "nuevo", place),
+                "rebuild": "la reconstrucción de su " + place, "repair": "la reparación de su " + place,
                 "public": kind_es(t, "el")}[w["kind"]]
         events.append(_event("work_abandoned", w, "{} abandona {} de {}: {} ({:.0f} pesos perdidos).".format(
             w["owner"], what, MATERIAL_ES[w["material"]],
@@ -332,7 +368,7 @@ class WorksBook:
             owner.open_works.remove(w)
         self.done += 1
         events.append(_event("work_done", w, "{} termina su {} de {} ({:.0f} pesos).".format(
-            w["owner"], KIND_ES.get(w["target"], w["target"]), MATERIAL_ES[w["material"]], w["paid"])))
+            w["owner"], _work_place(w)[0], MATERIAL_ES[w["material"]], w["paid"])))
 
     # ---------------------------------------------------------------- log
     def snapshot(self) -> List[dict]:
@@ -384,7 +420,7 @@ def wear(sim: Any, turn: int, turn_log: dict) -> int:
                 events.append({"name": "WORN", "kind": "worn", "house": a.name, "building": kind,
                                "material": material_of(b),
                                "description": "{} de {} ({}) se deteriora: pide reparación.".format(
-                                   kind_es(kind, "El"), a.name, MATERIAL_ES.get(material_of(b), material_of(b)))})
+                                   place_art(b, "El"), a.name, MATERIAL_ES.get(material_of(b), material_of(b)))})
     return n
 
 
@@ -428,7 +464,7 @@ def start_1586(sim: Any) -> Dict[str, int]:
         b.workers = 0
         book.pending_events.append({"name": "RAZED", "kind": "razed", "house": a.name, "building": kind_of(b),
                                     "material": material_of(b),
-                                    "description": "El incendio de 1586 dejó en ruinas {} de {}.".format(kind_es(kind_of(b), "el"), a.name)})
+                                    "description": "El incendio de 1586 dejó en ruinas {} de {}.".format(place_art(b, "el"), a.name)})
     for i in damaged:
         blds[i][1].condition = "damaged"
     # what burned and how, kept with the world (a save carries it): the 1586 map ties its houses to these

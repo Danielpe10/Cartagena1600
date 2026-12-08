@@ -44,7 +44,7 @@ import re
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from c1600.sim import config
-from c1600.sim.resources import BASE_PRICES
+from c1600.sim.resources import BASE_PRICES, PLACE_ES
 
 # (building id, kind, good) -> (value we set, turn it expires)
 _overrides: Dict[Tuple[int, str, str], Tuple[float, int]] = {}
@@ -60,9 +60,9 @@ VERBS: Dict[str, dict] = {
               "es": "mueve su precio"},
     "DUMP":  {"args": "<good>", "standing": "sells that good",
               "limit": "asks market price x AGENT_ACTION_DUMP_DISCOUNT", "es": "liquida existencias"},
-    "HIRE":  {"args": "<n> [farm|mill|workshop]", "standing": "has a building (of that kind, if one is named)",
+    "HIRE":  {"args": "<n> [the building's name: telar, sastrería...]", "standing": "has a building (of that kind, if one is named)",
               "limit": "AGENT_ACTION_MAX_HEADCOUNT_STEP per order; building capacity; the input on hand must feed the hands already there, and a first crew one batch; a hire that would leave fewer hands than one batch takes brings a whole crew", "es": "contrata brazos"},
-    "FIRE":  {"args": "<n> [farm|mill|workshop]", "standing": "has a building (of that kind, if one is named)",
+    "FIRE":  {"args": "<n> [the building's name: telar, sastrería...]", "standing": "has a building (of that kind, if one is named)",
               "limit": "AGENT_ACTION_MAX_HEADCOUNT_STEP per order; the cut comes from a building that keeps a whole crew after it; only when none can does a building lose all its hands",
               "es": "despide brazos"},
     "STOCK": {"args": "<input good> <units to keep in store> [max <price>]",
@@ -177,6 +177,66 @@ _BUILDING_WORDS = {"farm": "farm", "hacienda": "farm", "finca": "farm", "campo":
                    "mill": "mill", "molino": "mill", "telar": "mill", "hilandería": "mill",
                    "workshop": "workshop", "taller": "workshop", "obraje": "workshop",
                    "bodega": "bodega", "almacén": "bodega", "almacen": "bodega", "warehouse": "bodega"}
+# A building's own name by stage and chain (telar, trapiche, sastrería: resources.PLACE_ES) is what a house reads and
+# may write; the stage words above stay accepted.  A name says which stage, and which building of that stage.
+_PLACE_WORDS = {name: stage for (stage, _chain), (name, _fem) in PLACE_ES.items()}
+
+
+def _fold(text: Any) -> str:
+    """Lowercase, one space between words, no accents: sastreria is sastrería, obraje de anil is obraje de añil."""
+    import unicodedata
+    return "".join(c for c in unicodedata.normalize("NFD", " ".join(str(text or "").lower().split()))
+                   if unicodedata.category(c) != "Mn")
+
+
+_PLACE_FOLDED = {_fold(n): n for n in _PLACE_WORDS}
+_BUILDING_FOLDED = {_fold(w): w for w in _BUILDING_WORDS}
+
+
+def _place_word(word: Any) -> Optional[Tuple[str, Optional[str]]]:
+    """(stage, own name or None) for one building word, or None."""
+    w = re.sub(r"^(el|la|los|las|mi|su|the|my) ", "", _fold(word))        # "el telar", as the answers say it
+    for w in (w, w[:-1] if w.endswith("s") else w, w[:-2] if w.endswith("es") else w):   # telares, talleres
+        if w in _PLACE_FOLDED:
+            return _PLACE_WORDS[_PLACE_FOLDED[w]], _PLACE_FOLDED[w]
+        if w in _BUILDING_FOLDED:
+            return _BUILDING_WORDS[_BUILDING_FOLDED[w]], None
+    return None
+
+
+def _place_in(text: str) -> Optional[Tuple[str, Optional[str]]]:
+    """The building named somewhere in a text order, the longest name first (molino de harina before molino)."""
+    folded = _fold(text)
+    for w in sorted(set(_PLACE_FOLDED) | set(_BUILDING_FOLDED), key=lambda x: (-len(x), x)):   # a fixed order, whatever the hash seed
+        if re.search(r"(?<!\w)%s(?:e?s)?(?!\w)" % re.escape(w), folded):
+            return _place_word(w)
+    return None
+
+
+_HANDS_FILLER = {"de", "del", "el", "la", "los", "las", "en", "al", "a", "mi", "su", "mas", "the", "in", "at", "to", "from", "of", "my",
+                 "more", "brazos", "brazo", "oficiales", "oficial", "hands", "hand", "workers", "worker", "hombres", "peones", "men"}
+
+
+def _names_nothing(rest: str) -> bool:
+    """A HIRE / FIRE in words that names something, and nothing we know: "FIRE 2 sastreira" is not "FIRE 2 anywhere"."""
+    return any(not w.isdigit() and w not in _HANDS_FILLER for w in re.findall(r"\w+", _fold(rest)))
+
+
+def _where(found: Optional[Tuple[str, Optional[str]]]) -> dict:
+    return {} if not found else {"where": found[0]} if not found[1] else {"where": found[0], "place": found[1]}
+
+
+def _name(b: Any) -> str:
+    """What a house calls this building of its own."""
+    from c1600.systems import obras
+    return obras.place_of(b)
+
+
+def _of_place(buildings: List[Any], act: dict) -> List[Any]:
+    """Those of `buildings` that carry the own name the order gave; all of them when it gave none or none carries it."""
+    return [b for b in buildings if _name(b) == act.get("place")] or buildings
+
+
 GOVERNOR = "El Gobernador"
 BUDGET_LINES = {"guards": "guards", "guardias": "guards", "patrols": "patrols", "patrullas": "patrols",
                 "sanitation": "sanitation", "sanidad": "sanitation", "housing": "housing", "vivienda": "housing",
@@ -232,7 +292,8 @@ def _works_words(rest: str) -> List[str]:
     """The words of a REBUILD / REPAIR order, lowercased; a name of several words
     (cal y canto) counts as one word."""
     s = " {} ".format(" ".join(rest.lower().split()))
-    for name in sorted((w for w in list(_BUILDING_WORDS) + list(_MATERIAL_WORDS) if " " in w), key=len, reverse=True):
+    for name in sorted({w for w in list(_BUILDING_WORDS) + list(_PLACE_WORDS) + list(_PLACE_FOLDED) + list(_MATERIAL_WORDS) if " " in w},
+                       key=lambda x: (-len(x), x)):
         s = s.replace(" {} ".format(name), " {} ".format(name.replace(" ", "_")))
     return [w.replace("_", " ") for w in s.split()]
 
@@ -283,12 +344,12 @@ def parse_action(text: str, good_aliases: Optional[Dict[str, str]] = None) -> Op
         # Exactly: REPAIR <building>  |  REBUILD <building> <material>  (REBUILD mill stone, REPAIR taller,
         # REBUILD taller cal y canto). A leftover word, a second building or material: not an order.
         words = _works_words(rest)
+        found = _place_word(words[0]) if words else None
         if verb == "REPAIR":
-            return {"verb": "REPAIR", "where": _BUILDING_WORDS[words[0]]} \
-                if len(words) == 1 and words[0] in _BUILDING_WORDS else None
-        if len(words) != 2 or words[0] not in _BUILDING_WORDS or words[1] not in _MATERIAL_WORDS:
+            return dict({"verb": "REPAIR"}, **_where(found)) if len(words) == 1 and found else None
+        if len(words) != 2 or not found or words[1] not in _MATERIAL_WORDS:
             return None
-        return {"verb": "REBUILD", "where": _BUILDING_WORDS[words[0]], "material": _MATERIAL_WORDS[words[1]]}
+        return dict({"verb": "REBUILD", "material": _MATERIAL_WORDS[words[1]]}, **_where(found))
     if verb == "BID":
         # Exactly: BID <obra> <price>  (BID muralla 420, BID lienzo 400 pesos)
         from c1600.systems import muralla
@@ -362,8 +423,10 @@ def parse_action(text: str, good_aliases: Optional[Dict[str, str]] = None) -> Op
         n = re.search(r"\d+", rest)
         if not n:
             return None
-        where = next((kind for word, kind in _BUILDING_WORDS.items() if re.search(r"\b%s\b" % word, rest, flags=re.I)), None)
-        return {"verb": verb, "n": int(n.group()), "where": where} if where else {"verb": verb, "n": int(n.group())}
+        found = _place_in(rest)
+        if not found and _names_nothing(rest):
+            return None
+        return dict({"verb": verb, "n": int(n.group())}, **_where(found))
     pct = None
     pm = re.search(r"([+\-−]?\s*\d+(?:\.\d+)?)\s*%", rest)
     if pm:
@@ -455,11 +518,17 @@ def hands_used(sim: Any, name: str, b: Any, turns: int = 0) -> Optional[Tuple[fl
     except Exception:
         return None
     made = could = 0.0
+    agent = _find_agent(sim, name)                           # the log lists a house's buildings in its own order:
+    chain = str(getattr(getattr(b, "chain", None), "name", getattr(b, "chain", "")) or "")
+    of = lambda x: str(getattr(getattr(x, "chain", None), "name", getattr(x, "chain", "")) or "")
+    same = [x for x in (getattr(agent, "buildings", None) or []) if str(getattr(x, "building_type", "")) == kind and of(x) == chain]
+    nth = next((i for i, x in enumerate(same) if x is b), None)    # this building is the nth of its stage and chain
     for tl in log:
         me = next((a for a in tl.get("agents") or [] if a.get("name") == name), None)
-        rowb = next((x for x in (me or {}).get("buildings") or [] if x.get("building_type") == kind), None)
-        if rowb is None:
+        rows = [x for x in (me or {}).get("buildings") or [] if x.get("building_type") == kind and str(x.get("chain") or "") == chain]
+        if nth is None or nth >= len(rows):                # not in the books of that turn (a new works): not judged
             return None
+        rowb = rows[nth]
         c = (int(rowb.get("workers", 0) or 0) // max(1, int(rec.get("workers", 1) or 1))) * each
         could += c
         made += min(c, float((rowb.get("production_this_turn") or {}).get(good, 0.0) or 0.0))
@@ -492,7 +561,7 @@ def buildings_table(agent: Any, blds: List[Any]) -> List[dict]:
         each = float(rec.get("output_qty", 1) or 1) * eff                    # pieces one batch gives
         can = int((hands // max(1, int(rec.get("workers", 1) or 1))) * each) if rec else None
         on_hand = (float(agent.inventory.get(inp, 0.0) or 0.0) + (made_here.get(inp, 0.0) if kind != "farm" else 0.0)) if per else None
-        out.append({"where": kind, "hands": hands, "room": int(getattr(b, "_capacity_top", 0) or 0), "makes": good,
+        out.append({"where": kind, "name": _name(b), "hands": hands, "room": int(getattr(b, "_capacity_top", 0) or 0), "makes": good,
                     "made": float((getattr(b, "production_this_turn", None) or {}).get(good, 0.0) or 0.0) if good else None,
                     "can_make": can, "takes": "{:.3g} {}".format(per / each, inp) if per and each > 0 else "",
                     "on_hand": on_hand, "enough_for": int(int(on_hand / per) * each) if per else None,
@@ -790,25 +859,27 @@ def _execute(sim: Any, agent: Any, name: str, act: dict, turn: int,
             return False, "{} no contrata brazos por orden".format(act["where"])
         own = [x for x in buildings if str(getattr(x, "building_type", "")) in _OUTPUT_ATTR]
         named = [x for x in own if str(getattr(x, "building_type", "")) == act["where"]]
-        kinds = sorted({str(getattr(x, "building_type", "")) for x in own})
-        if not named and len(kinds) == 1:
+        kinds = sorted({_name(x) for x in own})
+        if not named and len({str(getattr(x, "building_type", "")) for x in own}) == 1:
             named = own               # one kind of works only: the order can mean no other (a cotton mill told
                                       # "HIRE 2 workshop" was refused 15 turns running, live run 2026-12-07)
         if not named:
-            return False, "la casa no tiene {}; tiene {}".format(act["where"], ", ".join(kinds) or "ninguna obra que tome brazos")
-        buildings = named
+            return False, "la casa no tiene {}; tiene {}".format(act.get("place") or act["where"], ", ".join(kinds) or "ninguna obra que tome brazos")
+        buildings = _of_place(named, act)
     if act["verb"] == "HIRE":
         standing = [x for x in buildings if str(getattr(x, "condition", "sound") or "sound") != "razed"]
         if not standing:              # hands in a ruin make nothing: the order passed and nobody came (same run)
             from c1600.systems import obras
             w = obras.open_work(buildings[0]) if getattr(sim, "obras", None) is not None else None
             act["_lack"] = {"what": "building", "where": str(getattr(buildings[0], "building_type", "")), "work_open": bool(w)}
+            act["place"] = _name(buildings[0])
             return False, "{} en ruinas: nadie puede trabajar ahí hasta {}".format(
-                str(getattr(buildings[0], "building_type", "taller")),
+                _name(buildings[0]),
                 "que acabe la obra abierta ({} vueltas)".format(w["turns_left"]) if w else "levantarlo (REBUILD)")
         buildings = standing
     if act["verb"] == "HIRE":
         b = max(buildings, key=lambda x: cap(x) - int(x.workers))
+        act["place"] = _name(b)
         target = min(cap(b), int(b.workers) + n)
         crew = _crew(b)
         if 0 < target < crew:                     # fewer hands than a batch takes make nothing: a whole crew or none
@@ -820,9 +891,11 @@ def _execute(sim: Any, agent: Any, name: str, act: dict, turn: int,
             act["_lack"] = {"what": "sales", "good": _output_good(b), "have": round(glut[0], 1), "sold_a_turn": round(glut[1], 1),
                             "where": str(getattr(b, "building_type", ""))}
             return False, "{}: hay {:.0f} de {} sin vender y la casa vende {:.0f} por vuelta; primero vender, después brazos".format(
-                str(getattr(b, "building_type", "taller")), glut[0], label(_output_good(b)), glut[1])
+                _name(b), glut[0], label(_output_good(b)), glut[1])
         # means: no more hands where the input on hand does not feed the hands already there
-        row = next((r for r in buildings_table(agent, _npc_buildings(agent)) if r["where"] == str(getattr(b, "building_type", ""))), None)
+        works = [x for x in _npc_buildings(agent) if str(getattr(x, "building_type", "")) in _OUTPUT_ATTR]
+        table = buildings_table(agent, works)                       # one row per works, in the same order
+        row = table[next(i for i, x in enumerate(works) if x is b)] if any(x is b for x in works) and len(table) == len(works) else None
         # ...and a first crew only where the input on hand feeds one batch (QA 2026-12-04, N1: the round-up above put
         # a crew of two in a mill with no cotton, since the gate below looks only at the hands already there)
         if row and row["on_hand"] is not None and int(b.workers) < crew <= target:
@@ -833,14 +906,14 @@ def _execute(sim: Any, agent: Any, name: str, act: dict, turn: int,
                 act["_gate"] = "means"
                 act["_lack"] = {"what": "input", "good": inp, "need": per, "have": round(float(row["on_hand"]), 1), "where": row["where"]}
                 return False, "{}: un lote pide {:g} {} y hay {:.1f}; primero insumo, después brazos".format(
-                    row["where"], per, inp, row["on_hand"])
+                    _name(b), per, inp, row["on_hand"])
         if row and row["enough_for"] is not None and row["can_make"] and target > int(b.workers) \
                 and row["enough_for"] < row["can_make"] * config.AGENT_HIRE_MIN_INPUT_COVER:
             act["_gate"] = "means"
             act["_lack"] = {"what": "input", "good": _input_good(b), "need_for": row["can_make"], "have_for": row["enough_for"],
                             "where": row["where"]}
             return False, "{}: sus {} brazos pueden hacer {} y el insumo ({}) alcanza para {}; primero insumo, después brazos".format(
-                row["where"], row["hands"], row["can_make"], row["takes"].split(" ", 1)[-1], row["enough_for"])
+                _name(b), row["hands"], row["can_make"], row["takes"].split(" ", 1)[-1], row["enough_for"])
         # ...nor where the hands already there have stood part idle these last turns
         used = hands_used(sim, name, b)
         if row and row["enough_for"] is not None and target > int(b.workers) and used is not None \
@@ -848,13 +921,14 @@ def _execute(sim: Any, agent: Any, name: str, act: dict, turn: int,
             act["_gate"] = "means"
             act["_lack"] = {"what": "use", "made": round(used[0], 1), "could": round(used[1], 1), "turns": used[2], "where": row["where"]}
             return False, "{}: en las últimas {} vueltas sus brazos hicieron {:.0f} de las {:.0f} piezas que podían; primero insumo, después brazos".format(
-                row["where"], used[2], used[0], used[1])
+                _name(b), used[2], used[0], used[1])
     else:
         # the cut comes from the building with most hands that keeps a whole crew after it (Daniel, 2026-12-04, D19:
         # take it from another building rather than close one); only when none can is a building cut to nothing,
         # since one hand left where a batch takes two makes nothing and costs wages
         keeps = [x for x in buildings if int(x.workers) - n >= _crew(x)]
         b = max(keeps or buildings, key=lambda x: int(x.workers))
+        act["place"] = _name(b)
         target = max(0, int(b.workers) - n)
         if 0 < target < _crew(b):
             target = 0
@@ -863,8 +937,9 @@ def _execute(sim: Any, agent: Any, name: str, act: dict, turn: int,
         return False, "no hay margen para {} brazos".format("contratar" if act["verb"] == "HIRE" else "despedir")
     b.player_worker_target = target
     _overrides[(id(b), "workers", "")] = (float(target), expires)
+    from c1600.systems import obras
     return True, "{} brazos en {}: {} → {} (la casa entera: {} → {})".format(
-        "contrata" if target > before else "despide", str(getattr(b, "building_type", "taller")),
+        "contrata" if target > before else "despide", obras.place_art(b, "el"),
         before, target, house_now, house_now + target - before)
 
 
@@ -1174,7 +1249,7 @@ def order_text(act: dict) -> str:
     if v in ("DUMP", "JOIN", "LEAVE"):
         return "{} {}".format(v, act["good"])
     if v in ("HIRE", "FIRE"):
-        return "{} {}{}".format(v, act["n"], " " + act["where"] if act.get("where") else "")
+        return "{} {}{}".format(v, act["n"], " " + (act.get("place") or act["where"]) if act.get("where") else "")
     if v == "STOCK":
         return "STOCK {} {}{}".format(act["good"], "auto" if act["stock"] is None else "{:g}".format(act["stock"]),
                                       "" if act.get("max_price") is None else " max {:g}".format(act["max_price"]))
@@ -1212,9 +1287,9 @@ def order_text(act: dict) -> str:
     if v == "SMUGGLE":
         return "SMUGGLE {} {}".format(act["good"], act["n"])
     if v == "REBUILD":
-        return "REBUILD {} {}".format(act["where"], act["material"])
+        return "REBUILD {} {}".format(act.get("place") or act["where"], act["material"])
     if v == "REPAIR":
-        return "REPAIR {}".format(act["where"])
+        return "REPAIR {}".format(act.get("place") or act["where"])
     if v == "BID":
         return "BID {} {:g}".format(act["obra"], act["price"])
     if v in ("DENOUNCE", "INQUIRE"):
@@ -1372,11 +1447,10 @@ def order_from_json(o: Any, good_aliases: Optional[Dict[str, str]] = None) -> Tu
         err = need(num("n") is not None and num("n") >= 1, "n")
         if err:
             return None, err
-        where = _BUILDING_WORDS.get(str(o.get("where") or "").lower())
-        act = {"verb": verb, "n": int(num("n"))}
-        if where:
-            act["where"] = where
-        return act, ""
+        found = _place_word(o.get("where"))
+        if str(o.get("where") or "").strip() and not found:      # an unknown word is not "anywhere": above all for FIRE
+            return None, "no conozco el edificio '{}': nómbrelo como lo nombra su tabla".format(str(o.get("where")).strip()[:40])
+        return dict({"verb": verb, "n": int(num("n"))}, **_where(found)), ""
     if verb == "STOCK":
         err = need(good, "good") or need(auto or num("level") is not None, "level")
         return (None, err) if err else ({"verb": "STOCK", "good": good, "stock": None if auto else num("level"),
@@ -1444,14 +1518,15 @@ def order_from_json(o: Any, good_aliases: Optional[Dict[str, str]] = None) -> Tu
         err = need(good, "good") or need(num("n") is not None and num("n") >= 1, "n")
         return (None, err) if err else ({"verb": "SMUGGLE", "good": good, "n": int(num("n"))}, "")
     if verb in WORKS_VERBS:
-        where = _BUILDING_WORDS.get(" ".join(str(o.get("where") or "").lower().split()))
+        found = _place_word(o.get("where"))
+        where = found[0] if found else None
         mat = _MATERIAL_WORDS.get(" ".join(str(o.get("material") or "").lower().split()))
         if verb == "REPAIR" and str(o.get("material") or "").strip():
             return None, "REPAIR no lleva material: repara en el que ya tiene (para cambiarlo, REBUILD)"
         err = need(where, "where") or (need(mat, "material") if verb == "REBUILD" else None)
         if err:
             return None, err
-        return ({"verb": "REBUILD", "where": where, "material": mat} if verb == "REBUILD" else {"verb": "REPAIR", "where": where}), ""
+        return dict({"verb": "REBUILD", "material": mat} if verb == "REBUILD" else {"verb": "REPAIR"}, **_where(found)), ""
     if verb == "BID":
         from c1600.systems import muralla
         obra = muralla.OBRA_WORDS.get(str(o.get("obra") or "").lower().strip())
@@ -1655,6 +1730,8 @@ def orders_open(sim: Any, name: str, good_aliases: Optional[Dict[str, str]] = No
                      if str(getattr(b, "condition", "sound") or "sound") != "razed" or int(getattr(b, "workers", 0) or 0) > 0}
                     & set(_OUTPUT_ATTR))
     out["where"] = usable or out["where"]
+    # ...and each by its own name, which is what the table and the examples below show
+    out["where"] = sorted(set(out["where"]) | {_name(b) for b in blds if str(getattr(b, "building_type", "")) in out["where"]})
     out["goods"] = sorted(set(sells) | set(inputs))
     main, _mb = _main_good(agent)
     for g in sells:
@@ -1676,26 +1753,26 @@ def orders_open(sim: Any, name: str, good_aliases: Optional[Dict[str, str]] = No
             H.append("  'skill' (1-5) is the hands' average: a turn of work raises it, each new hand comes in at {:g} and lowers it; +{:.0%} output and +{:.0%} wage per level.".format(
                 config.SKILL_NEW_HAND, config.SKILL_OUTPUT_PER_LEVEL, config.SKILL_WAGE_PER_LEVEL))
             H.append("  'quality' is the skill rounded: buyers rank offers by price for the quality, {:.0%} a level.".format(config.QUALITY_PREMIUM))
-        H.append("    building   hands  room  makes         made  hands can make  each takes        input on hand  enough for" + ("  skill  quality" if sk else ""))
+        H.append("    building           hands  room  makes         made  hands can make  each takes        input on hand  enough for" + ("  skill  quality" if sk else ""))
         for r in rows:
             n = lambda v: "-" if v is None else "{:.0f}".format(v)
-            H.append("    {:<9} {:>6} {:>5}  {:<12} {:>5}  {:>14}  {:<16} {:>14}  {:>10}".format(
-                r["where"], r["hands"], r["room"], r["makes"] or "-", n(r["made"]), n(r["can_make"]), r["takes"] or "-", n(r["on_hand"]), n(r["enough_for"]))
+            H.append("    {:<17} {:>6} {:>5}  {:<12} {:>5}  {:>14}  {:<16} {:>14}  {:>10}".format(
+                r["name"], r["hands"], r["room"], r["makes"] or "-", n(r["made"]), n(r["can_make"]), r["takes"] or "-", n(r["on_hand"]), n(r["enough_for"]))
                 + ("  {:>5.1f}  {:>7}".format(r["skill"], r["quality"]) if sk else ""))
         for r in rows:
             if r["condition"] == "razed":         # the gate refuses hands into a ruin: do not offer what it refuses
                 continue
-            _b = next((x for x in blds if str(getattr(x, "building_type", "")) == r["where"]), None)
+            _b = next((x for x in blds if _name(x) == r["name"]), None)
             _glut = unsold_glut(sim, agent, name, _b) if _b is not None else None
             if _glut:                             # ...nor hands to make what is not selling
                 H.append("  No HIRE for the {}: {:.0f} {} unsold in store against {:.0f} sold a turn. Sell first (PRICE, DUMP) or FIRE.".format(
-                    r["where"], _glut[0], r["makes"], _glut[1]))
+                    r["name"], _glut[0], r["makes"], _glut[1]))
                 continue
-            add("HIRE", '{{"verb":"HIRE","n":4,"where":"{}"}}'.format(r["where"]),
+            add("HIRE", '{{"verb":"HIRE","n":4,"where":"{}"}}'.format(r["name"]),
                 "{} of {} hands; at most {} per order".format(r["hands"], r["room"], config.AGENT_ACTION_MAX_HEADCOUNT_STEP))
         if rows:
             idle = max(rows, key=lambda r: (r["can_make"] or 0) - (r["enough_for"] if r["enough_for"] is not None else (r["can_make"] or 0)))
-            add("FIRE", '{{"verb":"FIRE","n":2,"where":"{}"}}'.format(idle["where"]), "any of your buildings")
+            add("FIRE", '{{"verb":"FIRE","n":2,"where":"{}"}}'.format(idle["name"]), "any of your buildings")
         _works_open(sim, agent, blds, out, add)
     for g in inputs:
         add("STOCK", '{{"verb":"STOCK","good":"{}","level":40,"max_price":9}}'.format(g),
@@ -2387,12 +2464,12 @@ def options(sim: Any, name: str, good_aliases: Optional[Dict[str, str]] = None,
     good, b = _main_good(agent)
     if not good:
         return []
-    where = str(getattr(b, "building_type", "workshop"))
+    where, stage = _name(b), str(getattr(b, "building_type", "workshop"))
     rivals = [o.name for o in _makers(sim, good) if o.name != name]
     moves = [("PRICE {} -10%".format(good), {"verb": "PRICE", "good": good, "pct": -10}),
              ("PRICE {} +10%".format(good), {"verb": "PRICE", "good": good, "pct": 10}),
-             ("HIRE 4 {}".format(where), {"verb": "HIRE", "n": 4, "where": where}),
-             ("FIRE 4 {}".format(where), {"verb": "FIRE", "n": 4, "where": where})]
+             ("HIRE 4 {}".format(where), {"verb": "HIRE", "n": 4, "where": stage, "place": where}),
+             ("FIRE 4 {}".format(where), {"verb": "FIRE", "n": 4, "where": stage, "place": where})]
     if rivals:      # a price move judged twice: the rivals hold, or they answer in kind
         moves[1:1] = [("  ...and rivals cut 10% too", {"verb": "PRICE", "good": good, "pct": -10, "_follow": True})]
         moves[3:3] = [("  ...and rivals raise 10% too", {"verb": "PRICE", "good": good, "pct": 10, "_follow": True})]
@@ -3383,29 +3460,33 @@ def _works(sim: Any, agent: Any, name: str, buildings: List[Any], act: dict, tur
     mine = [b for b in buildings if obras.kind_of(b) == kind]
     if not mine:
         act["_gate"] = "standing"
-        return False, "la casa no tiene {}".format(obras.KIND_ES.get(kind, kind))
+        return False, "la casa no tiene {}".format(act.get("place") or obras.KIND_ES.get(kind, kind))
+    mine = _of_place(mine, act)
+    ref = mine[0]
+    pn = act["place"] = obras.place_of(ref)
     if act["verb"] == "REPAIR":
         cands = [b for b in mine if obras.condition_of(b) == "damaged"]
         if not cands:
             act["_gate"] = "standing"
-            return False, "su {} no está {} (en ruinas se reconstruye: REBUILD)".format(obras.KIND_ES.get(kind, kind), obras.agree(kind, "dañado"))
+            return False, "su {} no está {} (en ruinas se reconstruye: REBUILD)".format(pn, obras.agree_b(ref, "dañado"))
     else:
         cands = [b for b in mine if not (obras.condition_of(b) == "sound" and obras.material_of(b) == act["material"])]
         if not cands:
             act["_gate"] = "legality"
-            return False, "su {} ya está en pie en {}".format(obras.KIND_ES.get(kind, kind), obras.MATERIAL_ES[act["material"]])
+            return False, "su {} ya está en pie en {}".format(pn, obras.MATERIAL_ES[act["material"]])
     free = sorted((b for b in cands if obras.open_work(b) is None), key=lambda b: _COND_ORDER.get(obras.condition_of(b), 3))
     if not free:
         act["_gate"] = "rate"
-        return False, "ya hay obra en su {}".format(obras.KIND_ES.get(kind, kind))
+        return False, "ya hay obra en su {}".format(pn)
     ready = [b for b in free if not obras.cooling_down(b, turn)]
     if not ready:                      # an abandoned work: WORKS_ABANDON_COOLDOWN_TURNS before another
         act["_gate"] = "rate"
         wait = min(obras.cooling_down(b, turn) for b in free)
         return False, "la última obra de su {} se abandonó: no se empieza otra hasta la vuelta {}".format(
-            obras.KIND_ES.get(kind, kind), int(turn) + wait)
+            pn, int(turn) + wait)
     free = ready
     b = free[0]
+    pn = act["place"] = obras.place_of(b)
     work = "repair" if act["verb"] == "REPAIR" else "rebuild"
     mat = obras.material_of(b) if work == "repair" else act["material"]
     p = obras.plan(kind, mat, work)
@@ -3416,8 +3497,8 @@ def _works(sim: Any, agent: Any, name: str, buildings: List[Any], act: dict, tur
         return False, "la primera vuelta de obra cuesta {:.0f} pesos y la caja tiene {:.0f}".format(first, float(agent.gold))
     act["cost"] = round(total, 1)
     msg = "{} su {} {} en {}: unos {:.0f} pesos a precios de hoy, {} vuelta{} ({:.0f} la primera)".format(
-        "repara" if work == "repair" else "manda levantar", obras.KIND_ES.get(kind, kind),
-        {"razed": "en ruinas", "damaged": obras.agree(kind, "dañado"), "sound": "en pie"}[obras.condition_of(b)],
+        "repara" if work == "repair" else "manda levantar", pn,
+        {"razed": "en ruinas", "damaged": obras.agree_b(b, "dañado"), "sound": "en pie"}[obras.condition_of(b)],
         obras.MATERIAL_ES[mat], total, p["turns"], "" if p["turns"] == 1 else "s", first)
     line = materials_queue(sim, agent, p["materials"])
     if line is not None:              # the quote above is the work's own time with its materials in hand
@@ -3437,12 +3518,12 @@ def _works_open(sim: Any, agent: Any, blds: List[Any], out: dict, add) -> None:
     price = lambda g: _market_price(sim, g)
     if all(obras.condition_of(b) == "sound" and obras.open_work(b) is None for b in blds):
         out["help"].append("  Buildings: all sound ({})".format("; ".join(
-            "{} {}".format(obras.kind_of(b), obras.material_of(b)) for b in blds)))
+            "{} {}".format(obras.place_of(b), obras.material_of(b)) for b in blds)))
     else:
         fabric = []
         for b in blds:
             w = obras.open_work(b)
-            fabric.append("{} {} {}{}".format(obras.kind_of(b), obras.condition_of(b), obras.material_of(b),
+            fabric.append("{} {} {}{}".format(obras.place_of(b), obras.condition_of(b), obras.material_of(b),
                                               "" if not w else " (works: {}, {} turns left)".format(w["kind"], w["turns_left"])))
         out["help"].append("  Buildings: " + "; ".join(fabric) + " (output: razed 0, damaged {:.0%})".format(
             config.REBUILD_DAMAGED_OUTPUT))
@@ -3459,7 +3540,7 @@ def _works_open(sim: Any, agent: Any, blds: List[Any], out: dict, add) -> None:
             p = obras.plan(kind, obras.material_of(b), "repair")
             if gold >= obras.first_turn_cost(p, price):
                 offered = True
-                add("REPAIR", '{{"verb":"REPAIR","where":"{}"}}'.format(kind),
+                add("REPAIR", '{{"verb":"REPAIR","where":"{}"}}'.format(obras.place_of(b)),
                     "to sound ~{:.0f}/{}t".format(obras.cost(p, price), p["turns"])
                 + ("" if not _queue_note(sim, agent, p) else " (" + _queue_note(sim, agent, p) + ")"))
         if cond == "damaged":
@@ -3472,10 +3553,10 @@ def _works_open(sim: Any, agent: Any, blds: List[Any], out: dict, add) -> None:
         costs = [(m, p) for m, p in costs if gold >= obras.first_turn_cost(p, price)]
         if costs:
             offered = True
-            add("REBUILD", '{{"verb":"REBUILD","where":"{}","material":"{}"}}'.format(kind, costs[0][0]),
+            add("REBUILD", '{{"verb":"REBUILD","where":"{}","material":"{}"}}'.format(obras.place_of(b), costs[0][0]),
                 "; ".join("{} ~{:.0f}/{}t".format(m, obras.cost(p, price), p["turns"])
                           + ("" if not _queue_note(sim, agent, p) else " (" + _queue_note(sim, agent, p) + ")") for m, p in costs))
             out.setdefault("materials", [])
             out["materials"] = sorted(set(out["materials"]) | {m for m, _ in costs}, key=obras.MATERIALS.index)
-        if offered and kind not in out["where"]:
-            out["where"] = sorted(set(out["where"]) | {kind})
+        if offered:
+            out["where"] = sorted(set(out["where"]) | {kind, obras.place_of(b)})

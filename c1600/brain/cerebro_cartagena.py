@@ -998,7 +998,7 @@ def build_unified_prompt(city: dict, speakers: List[dict], memory: Dict[str, deq
         lines.append("         PRICE and DUMP take a good listed under 'Can price'; STOCK takes one listed under 'Input',")
         lines.append("         written as shown. STOCK cloth 80 means: ALWAYS keep 80 cloth in store (the house rebuys up")
         lines.append("         to 80 every turn). It is a level, not a purchase. 'max <price>' is optional.")
-        lines.append("         HIRE and FIRE may name where: HIRE 6 workshop (or mill, farm); unnamed, the hands go where")
+        lines.append("         HIRE and FIRE may name the building by its own name (HIRE 6 telar, FIRE 2 sastrería); unnamed, the hands go where")
         lines.append("         there is most room. Price moves are capped at 30%, head-count moves at 10. It must match the PLAN.]")
     if any(sp.get("_cast") and sp.get("_has_rival") for sp in speakers):
         lines.append("EXPECT: [exactly one of CUT, HOLD or RAISE -- what your cheapest rival (named under 'Rivals')")
@@ -1080,7 +1080,7 @@ def build_unified_prompt(city: dict, speakers: List[dict], memory: Dict[str, deq
     lines.append("  to the half peso: 26.9 is 'casi veintisiete pesos', 6.80 'casi siete pesos', 23.5 'veintitrés pesos")
     lines.append("  y medio'. Do NOT turn the decimals into reales ('26 pesos y 9 reales' is wrong: 8 reales make a")
     lines.append("  peso), and do not use reales or maravedíes at all.")
-    lines.append("- HANDS: 'Labour' counts the whole house; a HIRE or FIRE order acts on one building (your farm, mill or workshop) and its answer")
+    lines.append("- HANDS: 'Labour' counts the whole house; a HIRE or FIRE order acts on one building (by the name your buildings table gives it) and its answer")
     lines.append("  shows both figures. When you speak of your oficiales, give the whole house's number. Nobody is")
     lines.append("  hired or dismissed in a working building of yours unless you order it.")
     lines.append("- Figures belong in the VOICE: prices, quantities, what the rival asks.")

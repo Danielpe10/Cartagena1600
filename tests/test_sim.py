@@ -675,7 +675,7 @@ def test_typed_orders_narrowed_schema_preview_and_gates():
     assert aa.last_decision == before                                        # and nothing recorded
     done = aa.apply_orders(e, a, orders + [{"verb": "HOLD"}], e.turn)
     assert [r["applied"] for r in done] == [True, True, False, False] and done[3]["gate"] == "rate"
-    assert done[0]["text"] == "HIRE 4 workshop" and "oficiales" in done[0]["effect"]
+    assert done[0]["text"] == "HIRE 4 sastrería" and "oficiales" in done[0]["effect"]
     aa.apply_orders(e, a, [{"verb": "GREMIO", "good": "clothing", "floor": 30}], e.turn)
     assert "JOIN" in aa.orders_open(e, b)["verbs"] and "JOIN" not in aa.orders_open(e, a)["verbs"]
     aa.apply_orders(e, a, [{"verb": "PETITION", "petition": {"verb": "TARIFF", "good": "clothing", "rate": 40}}], e.turn)
@@ -711,11 +711,11 @@ def test_cast_agent_answers_in_json_is_repaired_once_and_its_figures_are_filled_
         assert "ACTION: [exactly one order" not in first and '{"verb":"PRICE","good":"clothing","pct":-10}' in first
         assert len(calls) == 2 and "PRICE rum" in calls[1][0]                # one repair, naming the refused order
         t = brain.thoughts_since(0)[-1]
-        assert t["action"] == "PRICE clothing -10%; HIRE 3 workshop" and t["action_applied"]
+        assert t["action"] == "PRICE clothing -10%; HIRE 3 sastrería" and t["action_applied"]
         assert "{1}" not in t["voice"] and "pesos" in t["voice"] and "oficiales" in t["voice"]
         assert "turnos" not in t["voice"] and "vueltas" in t["voice"] and "existencias" in t["voice"]
         m = brain.mem["Casa Aguirre"]
-        assert [o["action"] for o in m.orders] == ["PRICE clothing -10%", "HIRE 3 workshop"]
+        assert [o["action"] for o in m.orders] == ["PRICE clothing -10%", "HIRE 3 sastrería"]
         st = brain.status()
         assert st["answers_json"] == 2 and st["repairs_taken"] == 1 and st["speech_repairs"] >= 2 and st["typed_orders"]
         assert c.MAX_ORDERS_PER_DECISION == agent_actions.MAX_ORDERS
@@ -898,7 +898,7 @@ def test_options_table_projects_without_touching_the_real_city():
     projected, table, e = run(True)
     assert plain == projected                                         # the real simulation never notices
     text = "\n".join(table)
-    assert "change nothing" in text and "PRICE clothing -10%" in text and "HIRE 4 workshop" in text and "unsold at end" in text
+    assert "change nothing" in text and "PRICE clothing -10%" in text and "HIRE 4 sastrería" in text and "unsold at end" in text
     assert "...and rivals cut 10% too" in text and "...and rivals raise 10% too" in text
     assert len(e.log) == 9 and aa._DRY is False
     from c1600.sim import ledger
@@ -1096,7 +1096,7 @@ def test_the_buildings_table_shows_where_input_is_short_and_hiring_names_each_bu
     assert w["takes"].endswith("cloth") and w["can_make"] is not None and w["enough_for"] is not None
     assert rows["farm"]["can_make"] is None and rows["farm"]["on_hand"] is None
     hire = [l for l in o["help"] if '"verb":"HIRE"' in l]
-    assert len(hire) == 3 and all('"where":"{}"'.format(k) in "".join(hire) for k in rows)
+    assert len(hire) == 3 and all('"where":"{}"'.format(r["name"]) in "".join(hire) for r in rows.values())
     a = next(x for x in sim.agents if x.name == "Compañía de Algodón")
     a.inventory["cloth"] = 0.0                       # no cloth, and the mill made none: the workshop's hands will stand idle
     for b in a.buildings:

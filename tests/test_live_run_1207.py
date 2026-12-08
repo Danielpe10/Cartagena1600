@@ -34,7 +34,7 @@ def test_hands_asked_for_the_wrong_kind_of_works_go_to_the_only_kind_the_house_h
     m = house.mills[0]
     m.workers, m.player_worker_target = max(int(m.workers), agent_actions._crew(m)), None
     ok, msg = agent_actions.apply(sim, house.name, "FIRE 1 workshop", sim.turn)
-    assert ok and "mill" in msg and m.player_worker_target is not None, msg
+    assert ok and agent_actions._name(m) in msg and "mill" not in msg and m.player_worker_target is not None, msg
 
 
 def test_a_house_with_two_kinds_is_told_which_it_has(sim):
@@ -42,7 +42,8 @@ def test_a_house_with_two_kinds_is_told_which_it_has(sim):
     house = _only(sim, "farm")
     house.buildings.append(copy.copy(_only(sim, "mill").mills[0]))     # a second kind of works, and still no workshop
     ok, msg = agent_actions.apply(sim, house.name, "FIRE 1 workshop", sim.turn)
-    assert not ok and "no tiene workshop" in msg and "farm" in msg and "mill" in msg, msg
+    own = {agent_actions._name(b) for b in agent_actions._npc_buildings(house)}
+    assert not ok and "no tiene workshop" in msg and len(own) == 2 and all(n in msg for n in own), msg      # by their own names
 
 
 def test_nobody_is_hired_into_a_ruin(sim):
@@ -186,7 +187,7 @@ def test_no_hands_are_hired_to_make_what_is_not_selling(sim):
     assert not ok and "sin vender" in msg and "primero vender" in msg, msg
     r = agent_actions.apply_order(sim, house.name, {"verb": "HIRE", "n": 4, "where": "farm"}, sim.turn)
     assert not r["applied"] and r["lack"]["what"] == "sales" and r["lack"]["good"] == good and r["lack"]["sold_a_turn"] == 25.0
-    assert any("No HIRE for the farm" in line for line in agent_actions.orders_open(sim, house.name)["help"])
+    assert any("No HIRE for the " + agent_actions._name(f) in line for line in agent_actions.orders_open(sim, house.name)["help"])
     assert not any('"verb":"HIRE"' in line for line in agent_actions.orders_open(sim, house.name)["help"])
     house.inventory[good] = 25.0 * config.AGENT_HIRE_GLUT_TURNS                # at the line, not over it
     ok, msg = agent_actions.apply(sim, house.name, "HIRE 4 farm", sim.turn)
@@ -207,7 +208,7 @@ def test_a_good_the_house_feeds_to_its_own_works_is_not_a_glut():
     a.inventory[agent_actions._output_good(farm)] = 10_000.0
     assert agent_actions.unsold_glut(sim, a, a.name, farm) is None
     o = agent_actions.orders_open(sim, a.name, None)
-    assert any('"verb":"HIRE"' in l and '"where":"farm"' in l for l in o["help"])
+    assert any('"verb":"HIRE"' in l and '"where":"algodonal"' in l for l in o["help"])
 
 
 def test_a_stock_that_is_not_growing_is_not_a_glut_and_the_forecast_agrees_with_the_gate(sim):

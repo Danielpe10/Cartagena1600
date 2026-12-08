@@ -123,7 +123,7 @@ def score(memory: Dict[str, Any]) -> Dict[str, Any]:
         v = _verb(o["action"])
         if v not in ("HIRE", "FIRE") or not o.get("applied"):
             continue
-        where = (str(o["action"]).split() + ["", "", ""])[2]
+        where = (order_kind(o["action"]).split(" ", 1) + [""])[1]    # the works by its whole name (molino de harina); "" unnamed
         prev = last.get(where)
         if prev is not None and prev[0] != v and int(o["turn"]) - prev[1] <= REVERSAL_TURNS:
             reversals += 1
