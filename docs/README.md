@@ -13,6 +13,7 @@
 | Work on politics, favour, the Cabildo, debt | `POLITICS_DESIGN.md` |
 | Work on faith, the Holy Office, bondage and resistance | `SOCIETY_FAITH_INQUISITION.md` |
 | Know what the agents cost and how to cut it | `TOKEN_ECONOMY.md` |
+| Work on what an agent remembers and how it holds a purpose | `AGENT_MEMORY_DESIGN.md` (proposal 2026-12-08, six rulings asked) |
 | Understand a number in the economy or a money flow | `ECON_REVIEW_FINDINGS_2026-12-01.md` (bugs, flows, era, wages; supersedes older balance notes in `CLAUDE.md`) |
 | Work on art, the map, the spectator view | `studio/README.md` (source of truth), `WORKSTREAM_ART.md` |
 | Make the stream view feel alive: wind, clouds, smoke, sound, music rests | `FX_PLAN.md` (stages and gates; stage 1 on branch `fx-1`) |
@@ -34,6 +35,7 @@
 | `INTEL_AND_LIES.md` | Design (B10) | Built and wired (2026-12-02) |
 | `POLITICS_DESIGN.md` | Politics, favour, Cabildo, debt: review of what exists, verbs, gates, phases, tests | P1-P5 built and committed 2026-12-02; jail and P3 follow-ups later |
 | `SOCIETY_FAITH_INQUISITION.md` | Workplans S0-S6: nación, limpieza de sangre, the Holy Office, Portuguese networks, Church and piety, bondage and resistance (settles B9) | Proposal 2026-12-02; step 1 built (S0, F1-F3, F6); S1 on branch `society-s1`, not merged; decisions in §8 |
+| `AGENT_MEMORY_DESIGN.md` | Proposal: the agent's memory, second version (undertakings, blockers, outcomes by order, lessons by relevance), with measures and steps M0-M4 | Proposal 2026-12-08; nothing built; waits for Daniel's six rulings |
 | `TOKEN_ECONOMY.md` | Audit of what the agents cost and workplan T1-T7 (cache, wake gate, model tiers, cast tiers and director) | Audit 2026-12-02; T1 built |
 | `ECON_REVIEW_FINDINGS_2026-12-01.md` | Findings, dated | Frozen record of the economy review |
 | `FOUNDATION_PLAN.md` | Review and plan: the project as a software factory, steps 0-6 | Written 2026-12-03. Steps 0 and 1 are on `main`. Step 1's corrections are on branch `foundation-step1-fixes` and step 4 (the crew) is on branch `crew`; neither is on `main` yet (2026-12-03). Steps 2, 3, 5 and 6 not started |
