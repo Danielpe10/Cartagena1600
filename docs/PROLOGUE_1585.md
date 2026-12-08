@@ -22,8 +22,9 @@
 | 8 | **Model-played houses remember the prologue**, as one line in their memory with no effect on the books (was Q2) |
 | 9 | **The same purse for every house**, whatever its trade; how much is set by the measurements in step P2 (was Q3) |
 | 10 | **The lenient terms of §7 K1 stand as proposed**: 8 turns' grace, payment only from surplus, the rest forgiven at turn 40 (was Q5) |
+| 11 | **"Thrive" means**: by turn 40 at least three houses in four are worth more than at turn 1, and the median house at least 1.5 times its start. Starting targets, to revisit after P2 (was Q4) |
 
-These replace the "Start" row of `GAME_CONCEPT.md` §2 (see the note there) and are entered in `DECISIONS.md` as N1-N10. Rulings 4-10 were given the same day, after the first draft.
+These replace the "Start" row of `GAME_CONCEPT.md` §2 (see the note there) and are entered in `DECISIONS.md` as N1-N11. Rulings 4-11 were given the same day, after the first draft.
 
 ## 2. The shape
 
@@ -158,7 +159,7 @@ Everyone burned and in debt means nobody has money to buy from anybody. Already 
 **How we know it works** (before any tuning is called done; Bruno (`c16-bridge`) checks the money):
 - Seeds 1700 and 42, roster `cartagena_1600`, the raid with debt on, 40 turns.
 - **Survive:** no house goes bankrupt by turn 40 because of a ransom payment (a payment never takes a house below its working cash), and bankrupt houses at turn 40 no more than the 1586 start without debt today.
-- **Thrive:** by turn 40 at least three houses in four are worth more than at turn 1, and the median house at least half as much again (targets proposed, for Daniel to confirm).
+- **Thrive:** by turn 40 at least three houses in four are worth more than at turn 1, and the median house at least half as much again (ruling 11).
 - The town's spending back to its pre-raid level by turn 24 (six years).
 - `rebuilt_share` at least 0.5 by turn 40.
 - With no model and no player (the rule-driven city alone), the same holds: the restart does not depend on clever play.
@@ -188,7 +189,6 @@ P1 and P2 belong to the simulation line and come first: they are needed by every
 | # | Question |
 |---|---|
 | Q1 | The slow layer in the prologue: held, or at a sixth (§3)? |
-| Q4 | The "thrive" targets of §7: three houses in four worth more at turn 40, the median half as much again |
 | Q6 | The date of Santo Domingo's fall: is `LORE_1586.md`'s 1 January the English date (Spanish 11 January)? |
 | Q7 | Era tags: the 1586 start has the same problem as `GAME_CONCEPT.md` §13 (era tags are 1600 / 1650 / 1780), one decade earlier |
 | Q8 | The Church's verbs (tithe, *capellanía*, *censo*): built here as K4, or with `SOCIETY_FAITH_INQUISITION.md`'s Church step? |
