@@ -77,12 +77,22 @@ def test_a_name_picks_the_building_among_two_of_one_stage(sim):
     other.workers = 0
     a.inventory["iron"] = a.inventory.get("iron", 0.0) + 500.0
     assert aa.hands_used(sim, a.name, other) is None and aa.hands_used(sim, a.name, a.workshops[0]) is not None
+    a.inventory["iron"], a.inventory["cloth"] = 0.0, 500.0                      # iron for none, cloth for all
+    no = aa.preview(sim, a.name, [{"verb": "HIRE", "n": 4, "where": "herrería"}], sim.turn)[0]
+    assert not no["applied"] and no["message"].startswith("herrería: un lote pide"), no      # its own row, not the sastrería's
+    del a.buildings[a.buildings.index(a.workshops[0])]                          # the other works gone: still its own turns
+    assert aa.hands_used(sim, a.name, other) is None
     # a name the house does not have goes, as a stage word does, to the only works it could mean, and the answer says which
     lone = aa.apply_order(sim, "Casa Aguirre", {"verb": "FIRE", "n": 1, "where": "cantera"}, sim.turn)
     assert lone["applied"] and lone["text"] == "FIRE 1 sastrería" and "en la sastrería" in lone["message"], lone
     # a word that names no building at all is refused, not taken as "anywhere"
     bad = aa.apply_order(sim, "Casa Aguirre", {"verb": "FIRE", "n": 1, "where": "nave"}, sim.turn)
     assert not bad["applied"] and bad["gate"] == "shape" and "no conozco el edificio" in bad["message"], bad
+    # ...in words as well: a misspelt name is not an order to cut hands somewhere else
+    assert aa.parse_action("FIRE 2 sastreira") is None and aa.parse_action("HIRE 3 nave") is None
+    assert aa.parse_action("FIRE 2 oficiales") == {"verb": "FIRE", "n": 2} and aa.parse_action("HIRE 3") == {"verb": "HIRE", "n": 3}
+    assert aa.parse_action("FIRE 2 telares")["place"] == "telar" and aa.parse_action("HIRE 2 brazos en el telar")["place"] == "telar"
+    assert aa._place_word("el telar") == ("mill", "telar") and aa._place_word("Las Sastrerías") == ("workshop", "sastrería")
 
 
 def test_one_stage_under_two_names_is_still_one_kind_of_works(sim):
@@ -115,6 +125,8 @@ def test_a_reversal_is_counted_in_the_works_named_by_its_whole_name():
     two = {"rows": [], "orders": [o(1, "HIRE 4 molino de harina"), o(2, "FIRE 2 molino de cacao")]}
     one = {"rows": [], "orders": [o(1, "HIRE 4 molino de harina"), o(2, "FIRE 2 molino de harina")]}
     assert behaviour.score(two)["reversals"] == 0 and behaviour.score(one)["reversals"] == 1
+    bare = {"rows": [], "orders": [o(1, "HIRE 4"), o(2, "FIRE 2")]}                 # unnamed orders are one place too
+    assert behaviour.score(bare)["reversals"] == 1
 
 
 def test_the_ontology_lists_the_names():

@@ -998,7 +998,7 @@ def build_unified_prompt(city: dict, speakers: List[dict], memory: Dict[str, deq
         lines.append("         PRICE and DUMP take a good listed under 'Can price'; STOCK takes one listed under 'Input',")
         lines.append("         written as shown. STOCK cloth 80 means: ALWAYS keep 80 cloth in store (the house rebuys up")
         lines.append("         to 80 every turn). It is a level, not a purchase. 'max <price>' is optional.")
-        lines.append("         HIRE and FIRE may name the building as your table names it (HIRE 6 telar); unnamed, the hands go where")
+        lines.append("         HIRE and FIRE may name the building by its own name (HIRE 6 telar, FIRE 2 sastrería); unnamed, the hands go where")
         lines.append("         there is most room. Price moves are capped at 30%, head-count moves at 10. It must match the PLAN.]")
     if any(sp.get("_cast") and sp.get("_has_rival") for sp in speakers):
         lines.append("EXPECT: [exactly one of CUT, HOLD or RAISE -- what your cheapest rival (named under 'Rivals')")

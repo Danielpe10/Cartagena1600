@@ -195,19 +195,31 @@ _BUILDING_FOLDED = {_fold(w): w for w in _BUILDING_WORDS}
 
 def _place_word(word: Any) -> Optional[Tuple[str, Optional[str]]]:
     """(stage, own name or None) for one building word, or None."""
-    w = _fold(word)
-    if w in _PLACE_FOLDED:
-        return _PLACE_WORDS[_PLACE_FOLDED[w]], _PLACE_FOLDED[w]
-    return (_BUILDING_WORDS[_BUILDING_FOLDED[w]], None) if w in _BUILDING_FOLDED else None
+    w = re.sub(r"^(el|la|los|las|mi|su|the|my) ", "", _fold(word))        # "el telar", as the answers say it
+    for w in (w, w[:-1] if w.endswith("s") else w, w[:-2] if w.endswith("es") else w):   # telares, talleres
+        if w in _PLACE_FOLDED:
+            return _PLACE_WORDS[_PLACE_FOLDED[w]], _PLACE_FOLDED[w]
+        if w in _BUILDING_FOLDED:
+            return _BUILDING_WORDS[_BUILDING_FOLDED[w]], None
+    return None
 
 
 def _place_in(text: str) -> Optional[Tuple[str, Optional[str]]]:
     """The building named somewhere in a text order, the longest name first (molino de harina before molino)."""
     folded = _fold(text)
     for w in sorted(set(_PLACE_FOLDED) | set(_BUILDING_FOLDED), key=lambda x: (-len(x), x)):   # a fixed order, whatever the hash seed
-        if re.search(r"(?<!\w)%s(?!\w)" % re.escape(w), folded):
+        if re.search(r"(?<!\w)%s(?:e?s)?(?!\w)" % re.escape(w), folded):
             return _place_word(w)
     return None
+
+
+_HANDS_FILLER = {"de", "del", "el", "la", "los", "las", "en", "al", "a", "mi", "su", "mas", "the", "in", "at", "to", "from", "of", "my",
+                 "more", "brazos", "brazo", "oficiales", "oficial", "hands", "hand", "workers", "worker", "hombres", "peones", "men"}
+
+
+def _names_nothing(rest: str) -> bool:
+    """A HIRE / FIRE in words that names something, and nothing we know: "FIRE 2 sastreira" is not "FIRE 2 anywhere"."""
+    return any(not w.isdigit() and w not in _HANDS_FILLER for w in re.findall(r"\w+", _fold(rest)))
 
 
 def _where(found: Optional[Tuple[str, Optional[str]]]) -> dict:
@@ -411,7 +423,10 @@ def parse_action(text: str, good_aliases: Optional[Dict[str, str]] = None) -> Op
         n = re.search(r"\d+", rest)
         if not n:
             return None
-        return dict({"verb": verb, "n": int(n.group())}, **_where(_place_in(rest)))
+        found = _place_in(rest)
+        if not found and _names_nothing(rest):
+            return None
+        return dict({"verb": verb, "n": int(n.group())}, **_where(found))
     pct = None
     pm = re.search(r"([+\-−]?\s*\d+(?:\.\d+)?)\s*%", rest)
     if pm:
@@ -504,11 +519,13 @@ def hands_used(sim: Any, name: str, b: Any, turns: int = 0) -> Optional[Tuple[fl
         return None
     made = could = 0.0
     agent = _find_agent(sim, name)                           # the log lists a house's buildings in its own order:
-    same = [x for x in (getattr(agent, "buildings", None) or []) if str(getattr(x, "building_type", "")) == kind]
-    nth = next((i for i, x in enumerate(same) if x is b), None)    # this building is the nth of its stage
+    chain = str(getattr(getattr(b, "chain", None), "name", getattr(b, "chain", "")) or "")
+    of = lambda x: str(getattr(getattr(x, "chain", None), "name", getattr(x, "chain", "")) or "")
+    same = [x for x in (getattr(agent, "buildings", None) or []) if str(getattr(x, "building_type", "")) == kind and of(x) == chain]
+    nth = next((i for i, x in enumerate(same) if x is b), None)    # this building is the nth of its stage and chain
     for tl in log:
         me = next((a for a in tl.get("agents") or [] if a.get("name") == name), None)
-        rows = [x for x in (me or {}).get("buildings") or [] if x.get("building_type") == kind]
+        rows = [x for x in (me or {}).get("buildings") or [] if x.get("building_type") == kind and str(x.get("chain") or "") == chain]
         if nth is None or nth >= len(rows):                # not in the books of that turn (a new works): not judged
             return None
         rowb = rows[nth]
