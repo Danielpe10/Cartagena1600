@@ -35,9 +35,10 @@ def test_a_rebuilding_quote_names_the_line_for_materials(monkeypatch, turns):
     good, need, ahead, held = agent_actions.materials_queue(city, house, p["materials"])
     assert need == p["materials"][good] and ahead > held                       # the line is longer than the makers' store
     line = _rebuild_line(city)
-    assert "stone ~" in line and "but {}: open works ahead of yours wait for".format(good) in line
+    assert "stone ~" in line and "but {}: other open works want".format(good) in line and "shared among them" in line
     ok, msg = agent_actions.apply(city, HOUSE, "REBUILD workshop stone", city.turn)
-    assert ok and "4 vueltas" in msg and "pero de {} otras obras abiertas esperan".format(good) in msg, msg
+    assert ok and "4 vueltas" in msg and "otras obras abiertas piden" in msg and "se reparte entre todas" in msg, msg
+    assert "_" not in msg                                                       # goods by their names, not their codes
     assert agent_actions.last_decision["order"]["queue"]["good"] == good
     assert "vueltas" not in msg.split("pero de")[1]                             # no count of turns is promised
 
@@ -76,6 +77,22 @@ def test_a_repair_names_the_line_too(monkeypatch):
     name = "Almacén del Barrio"                              # its bodega is damaged, in stone
     city, _ = _city(monkeypatch, 1, house=name)
     line = next(l for l in agent_actions.orders_open(city, name, None)["help"] if '"verb":"REPAIR"' in l)
-    assert "to sound ~" in line and "but piedra: open works ahead of yours wait for" in line
+    assert "to sound ~" in line and "but piedra: other open works want" in line
     ok, msg = agent_actions.apply(city, name, "REPAIR bodega", city.turn)
-    assert ok and "pero de piedra otras obras abiertas esperan" in msg, msg
+    assert ok and "pero de piedra otras obras abiertas piden" in msg, msg
+
+
+def test_the_town_reserve_counts_as_on_hand_and_the_house_own_open_works_as_need(monkeypatch):
+    """QA re-check 2026-12-08, findings 2 and 3."""
+    city, house = _city(monkeypatch, 3)
+    p = obras.plan("workshop", "stone")
+    good, need, wanted, held = agent_actions.materials_queue(city, house, p["materials"])
+    city.town.endowment[good] = city.town.endowment.get(good, 0.0) + 10.0
+    assert agent_actions.materials_queue(city, house, {good: p["materials"][good]})[3] == pytest.approx(held + 10.0)
+    city.town.endowment[good] += wanted                                         # the reserve covers what the others want
+    assert agent_actions.materials_queue(city, house, {good: p["materials"][good]}) is None
+    city.town.endowment[good] -= wanted + 10.0
+    house.inventory[good] = float(p["materials"][good])                         # enough in its own store for this work...
+    assert agent_actions.materials_queue(city, house, {good: p["materials"][good]}) is None
+    city.obras.works.append({"_owner": house, "needs": {good: 7.0}})            # ...but an earlier work of its own draws on it
+    assert agent_actions.materials_queue(city, house, {good: p["materials"][good]})[1] == pytest.approx(7.0)

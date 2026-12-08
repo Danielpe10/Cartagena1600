@@ -41,7 +41,7 @@ import os
 
 import json
 import re
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from c1600.sim import config
 from c1600.sim.resources import BASE_PRICES
@@ -534,39 +534,44 @@ def unsold_glut(sim: Any, agent: Any, name: str, b: Any) -> Optional[Tuple[float
 
 
 def materials_queue(sim: Any, agent: Any, materials: Dict[str, float]) -> Optional[Tuple[str, float, float, float]]:
-    """The material a new work would stand in line for: (good, units the work still needs beyond the house's own
-    store, units other open works already wait for, units its makers hold).  Only where the works ahead wait for
-    more than the makers hold; the good with the longest line.  None where there is no such line.  No count of
-    turns is given: how fast an idle maker answers demand is not known beforehand (QA 2026-12-08: a first version
-    reckoned turns from what makers had made of late and said "over 40" where the work took 4).  Live run
-    2026-12-08: a workshop was quoted 4 turns in stone and stood in ruins for 30, behind every other stone work
-    waiting for lime."""
-    owed: Dict[str, float] = {}
+    """The material a new work would have to share: (good, units the house still needs for this work and the works
+    it already has open, beyond its own store; units other houses' open works still want; units on hand in the
+    city: its makers' stores and the town's reserve).  Only where the other works want more than is on hand; the
+    good that is shortest.  None where there is no such want.
+
+    No count of turns is given.  How fast an idle maker answers is not known beforehand (QA 2026-12-08: a first
+    version reckoned turns from what makers had made of late and said "over 40" where the work took 4), and the
+    market does not serve works in the order they opened: equal bids share a building material in proportion to
+    what each asks (config.MARKET_TIE_SHARE_GOODS).  Live run 2026-12-08: a workshop was quoted 4 turns in stone
+    and stood in ruins for 30, sharing the city's lime with every other stone work."""
+    own: Dict[str, float] = {}
+    others: Dict[str, float] = {}
     for w in (getattr(getattr(sim, "obras", None), "works", None) or []):
-        if w.get("_owner") is agent:
-            continue
+        into = own if w.get("_owner") is agent else others
         for g, q in (w.get("needs") or {}).items():
-            owed[g] = owed.get(g, 0.0) + float(q or 0.0)
+            into[g] = into.get(g, 0.0) + float(q or 0.0)
+    reserve = getattr(getattr(sim, "town", None), "endowment", None) or {}
     worst: Optional[Tuple[str, float, float, float]] = None
     for g, q in materials.items():
-        need = float(q) - float(agent.inventory.get(g, 0.0) or 0.0)
-        ahead = owed.get(g, 0.0)
-        if need <= 0 or ahead <= 0:
+        need = float(q) + own.get(g, 0.0) - float(agent.inventory.get(g, 0.0) or 0.0)
+        wanted = others.get(g, 0.0)
+        if need <= 0 or wanted <= 0:
             continue
-        held = sum(float(a.inventory.get(g, 0.0) or 0.0) for a in getattr(sim, "agents", [])
-                   if a is not agent and not getattr(a, "bankrupt", False)
-                   and any(_output_good(b) == g for b in _npc_buildings(a)))
-        if ahead > held and (worst is None or ahead - held > worst[2] - worst[3]):
-            worst = (g, need, ahead, held)
+        held = float(reserve.get(g, 0.0) or 0.0) + sum(
+            float(a.inventory.get(g, 0.0) or 0.0) for a in getattr(sim, "agents", [])
+            if a is not agent and not getattr(a, "bankrupt", False)
+            and any(_output_good(b) == g for b in _npc_buildings(a)))
+        if wanted > held and (worst is None or wanted - held > worst[2] - worst[3]):
+            worst = (g, need, wanted, held)
     return worst
 
 
 def _queue_note(sim: Any, agent: Any, p: dict) -> str:
-    """The line in words for the briefing; "" where there is none."""
+    """The shortage in words for the briefing; "" where there is none."""
     w = materials_queue(sim, agent, p["materials"])
     if w is None:
         return ""
-    return "but {}: open works ahead of yours wait for {:.0f}, its makers hold {:.0f}".format(w[0], w[2], w[3])
+    return "but {}: other open works want {:.0f}, the city has {:.0f} on hand; it is shared among them".format(w[0], w[2], w[3])
 
 
 def _price_bounds(good: str) -> Tuple[float, float]:
@@ -743,7 +748,7 @@ def _execute(sim: Any, agent: Any, name: str, act: dict, turn: int,
         return False, "no tiene talleres ni tierras que mandar"
 
     if act["verb"] in WORKS_VERBS:
-        return _works(sim, agent, name, buildings, act, turn)
+        return _works(sim, agent, name, buildings, act, turn, label)
 
     if act["verb"] == "STOCK":
         return _buy(sim, agent, buildings, act, expires, label)
@@ -3352,7 +3357,8 @@ def _bid(sim: Any, agent: Any, name: str, act: dict, turn: int) -> Tuple[bool, s
 _COND_ORDER = {"razed": 0, "damaged": 1, "sound": 2}
 
 
-def _works(sim: Any, agent: Any, name: str, buildings: List[Any], act: dict, turn: int) -> Tuple[bool, str]:
+def _works(sim: Any, agent: Any, name: str, buildings: List[Any], act: dict, turn: int,
+           label: Callable[[str], str] = lambda g: g.replace("_", " ")) -> Tuple[bool, str]:
     """REBUILD <building> <material> | REPAIR <building>, through the gates:
     standing (owns it; REPAIR: it is damaged), legality (not already sound in that material),
     rate (one work per building), means (the first turn's share affordable)."""
@@ -3403,8 +3409,8 @@ def _works(sim: Any, agent: Any, name: str, buildings: List[Any], act: dict, tur
         obras.MATERIAL_ES[mat], total, p["turns"], "" if p["turns"] == 1 else "s", first)
     line = materials_queue(sim, agent, p["materials"])
     if line is not None:              # the quote above is the work's own time with its materials in hand
-        msg += "; pero de {} otras obras abiertas esperan {:.0f} y sus hacedores tienen {:.0f}: la obra esperará su turno".format(
-            line[0], line[2], line[3])
+        msg += "; pero de {} otras obras abiertas piden {:.0f} y en la ciudad hay {:.0f}: se reparte entre todas y la obra tardará más".format(
+            label(line[0]), line[2], line[3])
         act["queue"] = {"good": line[0], "ahead": round(line[2], 1), "held": round(line[3], 1)}
     if not _DRY:
         book.open(agent, b, work, mat, turn)
