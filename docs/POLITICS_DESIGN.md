@@ -1,6 +1,6 @@
 # Politics, favour and debt — design
 
-**Status:** P1–P5 **built and committed** 2026-12-02 (night): debt book, favour and the Governor's powers, Cabildo, contraband and denunciation, the residencia's integrity count. See §9–§11. Jail is for later. **Part of:** Line B, pieces B4 (Cabildo), B6 (favour, gifts, contraband), and the debt layer of B2 in `docs/AGENTS_AND_WORLD.md`. **Builds on:** the Governor as an agent, petitions, the residencia, the pair ledger, letters, intel (`docs/INTEL_AND_LIES.md`).
+**Status:** P1–P5 **built and committed** 2026-12-02 (night): debt book, favour and the Governor's powers, Cabildo, contraband and denunciation, the residencia's integrity count. See §9–§11. The Cabildo was reworked on 2026-12-08 after the live runs (§12), which replaces the election and voting rules of §10. Jail is for later. **Part of:** Line B, pieces B4 (Cabildo), B6 (favour, gifts, contraband), and the debt layer of B2 in `docs/AGENTS_AND_WORLD.md`. **Builds on:** the Governor as an agent, petitions, the residencia, the pair ledger, letters, intel (`docs/INTEL_AND_LIES.md`).
 
 ## 1. Aim
 
@@ -171,7 +171,7 @@ A creditor `DEMAND`s a debt that is due. The Governor hears it (limited attentio
 
 **Seen in rule runs** (seeds 1700 and 42, 40 turns): elections every year, seats lost and won, tasas moved by rule councillors and voted down; money conserved (unexplained at most 0.10).
 
-**Known weakness.** With little record between houses, voters fall back on the richest candidate, so the richest house is always alcalde. Agent houses (gifts, deals, kin) are what should change that; measure it in a live run.
+**Known weakness.** With little record between houses, voters fall back on the richest candidate, so the richest house is always alcalde. Agent houses (gifts, deals, kin) are what should change that; measure it in a live run. *(Measured 2026-12-08 and changed: §12.)*
 
 ## 11. Built: P4 contraband and denunciation, P5 the integrity count (2026-12-02, night)
 
@@ -191,3 +191,41 @@ A creditor `DEMAND`s a debt that is due. The Governor hears it (limited attentio
 **P5 integrity count.** The residencia has a seventh count: the Governor fails it if gifts received in the term exceed 300 or he did more than 2 favours for givers. A favour is a petition granted, a licence granted, a debt or denunciation against a giver dismissed, or a veto shielding a giver. Two failed counts still remove him. Rule-only runs have no gifts, so their residencias are unchanged (seeds 1700, 7 and 42, 60 turns). A test shows a rule Governor who takes three gifts of 150 and grants the petitions failing the count.
 
 **Briefing budget.** It was kept under 5,800 tokens by shortening the new menu lines and the Cabildo tab (the other thread's building table had used most of the room).
+
+## 12. The Cabildo after the live runs (2026-12-08, branch `cabildo-work`)
+
+**What the live runs showed.** Two runs from the server with a cast of seven houses and the Governor (`logs/runs/20261207_160801_s1700_1586` and `20261208_095054_s1700_1586`: seed 1700, start 1586, 40 turns). Counted from `decisions.jsonl` and `turns.jsonl` of the second:
+
+| Fault | Figure | Cause |
+|---|---|---|
+| The cast took no part | 0 Cabildo orders from the seven cast houses in 40 turns; 60 STAND and 351 VOTE, all by rule | Rule houses declared and voted inside the election's own step, so a briefing never showed a candidate (`standing: nobody`) and `VOTE` was never on a cast house's menu. The wake "the election is next turn and you have not voted" needed candidates and so never fired. `STAND` was offered with the note "for the Cabildo" and nothing on what a seat does |
+| One house swept every election | 28-31 of about 39 votes to one house in all nine elections; every other candidate had its own vote | A voter with no record of any candidate chose the richest |
+| Seats stood empty | 8 seats filled at turn 5, 6 from turn 21 | Only rule houses among the ten richest stood; cast houses took places in that ten and gave no order |
+| Motions vanished | 7 motions moved, 2 counted (both failed); 5 were moved on the eve of an election and dropped with no event and no line in the chronicle | A new council ended every open motion silently. Councillors with no stake voted by their record with the mover, which is empty, so a motion with one interested party failed 1 to 7 |
+
+**What changed**
+
+- **Candidates declare ahead.** The `CABILDO_RULE_STAND_TOP` (12) richest *rule-driven* houses stand `CABILDO_CANVASS_TURNS` (2) turns before the election; they still vote on election day. The names are in the turn log, the Cabildo tab and the chronicle ("Se presentan a la elección del Cabildo: ..."), and `VOTE` is on every house's menu for those turns. Twelve stand for eight seats, and a cast house's wealth no longer takes a place in the count.
+- **A cast house is asked once**, on the turn the names come out ("candidates have declared for the Cabildo: the election is turn N and you have not voted"), and is told when it wins or loses a seat at an election. The wake on the eve is gone: a house that does not care to vote is not asked twice a year.
+- **The tab and the menu say what a seat is.** The Cabildo tab opens with the council's size, term and powers, and shows the last election's three highest tallies and the house's own. `STAND` names the election turn and, for a house without a seat, the goods it buys with their plaza and usual price. A councillor's `TASA` example is on a good it buys, at `CABILDO_RULE_TASA_AT` times the usual price, with the plaza price and the bounds; before, the example capped the house's own product at its usual price.
+- **A rule voter votes its record, then its trade, and otherwise not at all.** `agent_actions._interest`: per good, +1 for a candidate that makes what the voter makes or buys what it buys (it would vote as the voter would on a cap), -1 for one that buys what the voter makes or makes what it buys (`CABILDO_RULE_INTEREST`). This is added to the record's leaning (kin, deals, gifts, votes given; breaches, defaults and demands against; fama). Wealth decides only between two candidates a voter leans to alike. A voter that leans to nobody does not vote: the module's rule, and ruling P2, is that wealth wins votes only through the record. Period ground: the regidores of 1586 set the posturas and "were accused of setting prices to suit themselves" (`LORE_1586.md`, the offices table).
+- **A motion outlives an election when its mover keeps a seat**; the new council votes on it. When the mover is out it falls, as an event (`lapsed`) and a line in the chronicle.
+- **The abasto.** A rule councillor with no stake in a good agrees to a cap on it when the good is on the poor's table (`STRATA_BASE_DEMAND["poor"]`), the plaza sells it above `CABILDO_RULE_TASA_TRIGGER` (1.3) times its usual price, and the cap is no lower than the usual price. Makers still vote against and users for. Period ground: from 1586 two regidores set the prices of provisions (`LORE_1586.md`, "Prices set by the Cabildo"; the water and meat tariffs).
+
+**Seen in rule runs after the change** (seed 1700, 40 turns)
+
+| Run | Seats filled | Highest tally | Votes cast | Motions |
+|---|---|---|---|---|
+| 1600 start, every house on its rules | 8 at all nine elections | 2-3 | about 16 an election (46 before) | none moved |
+| 1586 start, the seven cast houses silent | 8 at all nine elections | 2-3 | about 17 an election | the fish tasa moved at turn 9, carried 8 to 0, in force turns 11-19 |
+
+The alcaldes change between elections (six different houses over the 1600 run; before, the richest house was alcalde every time). Money unexplained: 0.00 in both.
+
+**What this leaves**
+
+- **Turnout is low**: the twelve candidates vote for themselves and four or five other houses lean to one of them. Two or three votes make an alcalde, and among candidates with one vote the richer sits. A cast house that stands, votes for itself and wins one other vote is level with the leaders; a gift of 20 pesos to a house with no other leaning wins its vote (`_score`: regard / 20). Whether that is too cheap is for a live run to show.
+- **No live run yet.** Everything above is from rule runs and tests. The first run with a model will show whether the cast stands and votes now that it is asked.
+- **The golden run.** None of its headline figures moved (the 1600 start moves no motion in 40 turns). The sizes of three turn-log keys did: `cabildo` and `relations` are smaller (the pair ledger held a record for every vote given to the richest house: about 780,000 characters over 40 turns on seed 1700, now about 253,000), `chronicle` is longer (the candidates' line). Recorded in `tests/golden/rule_city.json` with the reason.
+- **A carried tasa does move prices** where one is moved: in the 1586 run above the fish cap held for eight turns. That run is not in the golden file; its effect on the fishing houses was not measured.
+- Not built, as before: the local share of the alcabala as a motion, confirming a guild, a ban on re-forming a broken guild, the two-monthly price deputies as an office.
+- Rule houses still do not canvass: they neither give gifts nor write for votes.

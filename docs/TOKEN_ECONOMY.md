@@ -97,7 +97,7 @@ Cost per decision assumes the measured call (4,600 in, 260 out) with 40% of the 
 **Wake gate** (`cerebro_cartagena`)
 - The check-in after the last order is now 8 turns instead of 3 (`CEREBRO_DECIDE_EVERY`).
 - The business triggers already in `HouseMemory.wake_reasons` are kept (sales or output fell, a rival moved 10%, cash fell, stock piling up, an order refused).
-- New political triggers (`politics_news`). A house is woken when one of its debts falls due or is overdue, a case it is party to is heard, it receives a gift, it is fined or has goods taken, its licence is granted or revoked, it is sued or denounced, the Cabildo election is next turn and it has not voted, a motion awaits its vote, or it loses its seat. The Governor is woken by cases on his docket, a carried motion awaiting his veto, or a gift.
+- New political triggers (`politics_news`). A house is woken when one of its debts falls due or is overdue, a case it is party to is heard, it receives a gift, it is fined or has goods taken, its licence is granted or revoked, it is sued or denounced, candidates have declared for the Cabildo and it has not voted (asked once, on the turn the names come out; since 2026-12-08, before that the eve of the election, which never fired), it wins or loses a seat at an election, a motion awaits its vote, or it loses its seat. The Governor is woken by cases on his docket, a carried motion awaiting his veto, or a gift.
 - `stats` now counts `woken_by_event` and `woken_by_checkin`.
 - Result, stub model, 3 houses and the Governor, 24 turns: **51 calls → 39** and **42.7 s → 19 s**. Of 31 wakes, 3 were the check-in; 18 were "sales fell" or "a rival moved", the existing business triggers.
 

@@ -807,14 +807,21 @@ def politics_news(tl: dict, name: str) -> List[str]:
             out.append("the Governor {} a licence of yours".format("granted" if k == "granted" else "revoked"))
         elif k in ("demanded", "denounced") and e.get("against") == name:
             out.append("{} has {} you before the Governor".format(e["by"], "sued" if k == "demanded" else "denounced"))
-    if cab.get("next_election") == turn + 1 and name not in (cab.get("ballots") or {}) and cab.get("candidates"):
-        out.append("the Cabildo election is next turn and you have not voted")
+    # Candidates declare some turns before the vote (cabildo.py, CABILDO_CANVASS_TURNS). Asked once, on the turn
+    # the names are out: a house that does not care to vote is not asked again on the eve.
+    if cab.get("candidates") and name not in (cab.get("ballots") or {}) and any(
+            e.get("kind") == "stood" and e.get("house") != name for e in cab.get("events") or []):
+        out.append("candidates have declared for the Cabildo: the election is turn {} and you have not voted".format(cab.get("next_election")))
     if name in (cab.get("seats") or {}):
         if any(m.get("status") == "open" and name not in (m.get("votes") or {}) for m in cab.get("motions") or []):
             out.append("a motion in the Cabildo awaits your vote")
     for e in cab.get("events") or []:
         if e.get("kind") == "unseated" and e.get("house") == name:
             out.append("you have lost your seat in the Cabildo")
+        elif e.get("kind") == "elected" and name in (e.get("new") or []):
+            out.append("you have won a seat in the Cabildo")
+        elif e.get("kind") == "elected" and name in (e.get("out") or []):
+            out.append("you were not returned to the Cabildo")
     seen, uniq = set(), []
     for x in out:
         if x not in seen:

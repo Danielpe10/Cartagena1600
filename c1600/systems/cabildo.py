@@ -6,9 +6,16 @@ houses elect them: a house that STANDs is a candidate; every live house has one 
 two with most votes are the alcaldes. Seats are won by votes, not bought; wealth wins votes
 only through what the record shows: kin, gifts, deals.
 
+Candidates declare before the vote: rule-driven houses stand CABILDO_CANVASS_TURNS turns ahead,
+so the names are public while there is still time to vote for them or to court them. A rule
+voter with no record of a candidate votes its trade: for one on its own side of the prices the
+council sets, against one on the other side (the regidores of 1586 set the posturas and were
+accused of setting them to suit themselves: docs/LORE_1586.md, the offices table).
+
 Seated houses move motions (a tasa on a good, breaking a guild, recommending a house for a
 trade licence) and vote AYE or NAY. A motion carried by a majority of the seated waits one
-turn for the Governor, who may VETO it; otherwise it takes effect. A house loses its seat when
+turn for the Governor, who may VETO it; otherwise it takes effect. An election does not end
+a motion whose mover keeps a seat: the new council votes on it. A house loses its seat when
 it fails, when goods are seized from it to pay a debt, when the Governor fines it, or when it
 is expelled from a guild.
 
@@ -28,9 +35,12 @@ DEFAULTS = {
     "CABILDO_FIRST_ELECTION": 5,       # turn of the first election
     "CABILDO_MOTION_TTL": 2,           # turns a motion stays open for votes
     "CABILDO_TASA_TURNS": 8,           # turns a tasa stays in force
-    "CABILDO_RULE_STAND_TOP": 10,      # rule-driven houses stand if they are among this many richest
+    "CABILDO_CANVASS_TURNS": 2,        # turns before an election on which rule-driven houses declare: the names are public
+    "CABILDO_RULE_STAND_TOP": 12,      # this many of the richest rule-driven houses stand (more than there are seats)
+    "CABILDO_RULE_INTEREST": 1.0,      # a rule voter's leaning for each good that puts a candidate on its side of a tasa, or against
     "CABILDO_RULE_TASA_TRIGGER": 1.30, # a rule councillor moves a tasa on its input when the market is this far over base
     "CABILDO_RULE_TASA_AT": 1.10,      # ... at this multiple of base
+    "CABILDO_BRIEFING_TALLY": 3,       # candidates of the last election named with their votes in a house's Cabildo tab
 }
 
 
@@ -49,6 +59,7 @@ class CabildoBook:
         self.motions: Dict[int, dict] = {}
         self.tasas: Dict[str, float] = {}           # good -> cap (the market reads this)
         self._tasa_until: Dict[str, int] = {}
+        self._canvassed = 0                         # the election the rule-driven houses last declared for
         self.events: List[dict] = []
 
     def _ev(self, turn: int, kind: str, **kw: Any) -> dict:
@@ -65,6 +76,16 @@ class CabildoBook:
 
     def election_due(self, turn: int) -> bool:
         return turn == self.next_election(turn)
+
+    def canvass_open(self, turn: int) -> bool:
+        """The turns before an election on which candidates are expected to have declared."""
+        return self.next_election(turn) - turn <= int(_cfg("CABILDO_CANVASS_TURNS"))
+
+    def canvassed(self, turn: int) -> bool:
+        return getattr(self, "_canvassed", 0) == self.next_election(turn)      # getattr: a world saved before this field
+
+    def canvass_done(self, turn: int) -> None:
+        self._canvassed = self.next_election(turn)
 
     def stand(self, house: str, turn: int) -> None:
         if house not in self.candidates:
@@ -89,8 +110,9 @@ class CabildoBook:
                  new=[h for h in self.seats if h not in old], out=[h for h in old if h not in self.seats])
         self.candidates, self.ballots = [], {}
         for m in self.motions.values():
-            if m["status"] == "open":                 # a new council: motions of the old one fall
+            if m["status"] == "open" and m["by"] not in self.seats:   # its mover is out: the motion falls, and is told
                 m["status"] = "lapsed"
+                self._ev(turn, "lapsed", id=m["id"], by=m["by"], text=m["text"])
         return order
 
     def unseat(self, house: str, turn: int, why: str) -> None:
@@ -184,12 +206,20 @@ def lines_for(cab: dict, name: str, turn: int) -> List[str]:
     seats = cab.get("seats") or {}
     alc = [h for h, o in sorted(seats.items()) if o == "alcalde"]
     reg = [h for h, o in sorted(seats.items()) if o != "alcalde"]
-    L = ["Cabildo: " + ("alcaldes {}; regidores {}.".format(", ".join(alc), ", ".join(reg) or "-") if seats else "no council yet.")
+    L = ["Cabildo ({} seats, elected every {} turns, one vote per house; it caps prices (tasa), may break a guild and recommends "
+         "trade licences): ".format(len(OFFICES), int(_cfg("CABILDO_TERM")))
+         + ("alcaldes {}; regidores {}.".format(", ".join(alc), ", ".join(reg) or "-") if seats else "no council yet.")
          + (" You hold a seat: TASA, BREAK, NOMINATE; AYE/NAY on motions." if name in seats else "")]
     cands = cab.get("candidates") or []
     mine = (cab.get("ballots") or {}).get(name)
-    L.append("  Election turn {}; standing: {}.{}{}".format(cab.get("next_election", "?"), names(cands, config.BRIEFING_MAX_NAMES) or "nobody",
-             "" if name in cands else " You may STAND.", " You voted {}.".format(mine) if mine else ""))
+    L.append("  Election turn {}; standing: {}.{}{}".format(cab.get("next_election", "?"), names(cands, config.BRIEFING_MAX_NAMES) or "nobody yet",
+             " You stand." if name in cands else " You may STAND.", " You voted {}.".format(mine) if mine else ""))
+    last = cab.get("last_result") or {}
+    if last:
+        top = sorted(last.items(), key=lambda kv: (-kv[1], kv[0]))[:int(_cfg("CABILDO_BRIEFING_TALLY"))]
+        L.append("  Last election (turn {}), votes: {}{}.".format(
+            cab.get("term_from", "?"), ", ".join("{} {}".format(h, v) for h, v in top),
+            "; you {}".format(last[name]) if name in last and name not in dict(top) else ""))
     motions, motions_more = capped([m for m in cab.get("motions") or [] if m["status"] in ("open", "passed")],
                                    config.BRIEFING_MAX_RECORDS)
     for m in motions:
@@ -228,6 +258,11 @@ def relation_counts(e: dict) -> List[tuple]:
 
 def chronicle_lines(events: Optional[List[dict]]) -> List[str]:
     out: List[str] = []
+    stood = [e["house"] for e in events or [] if e.get("kind") == "stood"]
+    if stood:
+        cap = int(config.BRIEFING_MAX_NAMES)
+        out.append("Se presentan a la elección del Cabildo: {}{}.".format(
+            ", ".join(stood[:cap]), " y {} más".format(len(stood) - cap) if len(stood) > cap else ""))
     for e in events or []:
         k = e.get("kind")
         if k == "elected":
@@ -244,6 +279,8 @@ def chronicle_lines(events: Optional[List[dict]]) -> List[str]:
             out.append("El Cabildo aprueba la moción de {} ({} a {}): {}.".format(e["by"], e["ayes"], e["nays"], e["text"]))
         elif k == "failed":
             out.append("El Cabildo rechaza la moción de {}: {}.".format(e["by"], e["text"]))
+        elif k == "lapsed":
+            out.append("Con el Cabildo nuevo decae la moción de {}, que ya no tiene asiento: {}.".format(e["by"], e["text"]))
         elif k == "vetoed":
             out.append("El Gobernador veta lo que aprobó el Cabildo: {}.".format(e["text"]))
         elif k == "enacted":

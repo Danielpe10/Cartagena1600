@@ -370,7 +370,7 @@ def test_cast_house_is_asked_on_a_cadence_and_when_something_changes():
     brain, _ = _memory_after(15, every=3)
     st = brain.status()
     asked = [o["turn"] for o in brain.mem["Casa Aguirre"].orders]
-    assert asked[0] == 1 and st["cast_turns_rested"] >= 4 and len(asked) + st["cast_turns_rested"] == 15   # 5 measured (11 asked before E15, 10 after)
+    assert asked[0] == 1 and st["cast_turns_rested"] >= 3 and len(asked) + st["cast_turns_rested"] == 15   # 3 measured (11 asked before E15, 10 after; 12 since 2026-12-08: asked once when the Cabildo's candidates declare, turns 3, 7 and 11)
     assert all(b - a <= 3 for a, b in zip(asked, asked[1:]))           # never left longer than the cadence
     c = _brain()
     m = c.HouseMemory("X")

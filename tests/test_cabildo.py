@@ -37,10 +37,13 @@ def test_an_election_one_vote_per_house_the_most_voted_are_alcaldes(world):
     assert aa.apply(e, B, "VOTE " + C, e.turn)[0] is False                                            # C does not stand
     assert aa.apply(e, B, "VOTE " + A, e.turn)[0] and aa.apply(e, C, "VOTE " + A, e.turn)[0]
     assert aa.apply(e, B, "VOTE " + A, e.turn)[0] is False                                            # one vote
+    for h in sorted(a.name for a in e.agents if a.name not in (A, B, C))[:4]:                         # four more for A: beyond any tie
+        e.cabildo.vote(h, A)
+        aa.PERSISTENT_HOUSES.add(h)
     logs = [e.run_turn() for _ in range(2)]                                                             # turn 5: election
     assert e.cabildo.seats.get(A) == "alcalde" and len(e.cabildo.seats) == len(cabildo.OFFICES)
     tally = next(x for tl in logs for x in tl["cabildo"]["events"] if x["kind"] == "elected")["tally"]
-    assert tally[A] >= 2 and sum(tally.values()) <= len([a for a in e.agents if not a.bankrupt])
+    assert tally[A] == 6 and sum(tally.values()) <= len([a for a in e.agents if not a.bankrupt])
     assert any("Elecciones del Cabildo" in c for tl in logs for c in tl["chronicle"])
     assert all(abs(tl["flows"]["unexplained"]) < 1.0 for tl in logs)
 
@@ -138,7 +141,7 @@ def test_a_dry_run_leaves_no_trace(world):
     lo, _hi = aa._price_bounds("cloth")
     res = aa.preview(e, A, [{"verb": "STAND"}, {"verb": "TASA", "good": "cloth", "amount": lo + 1}], e.turn)
     assert all(r["applied"] for r in res)
-    assert not e.cabildo.candidates and not e.cabildo.motions and e.market.tasas is e.cabildo.tasas
+    assert A not in e.cabildo.candidates and not e.cabildo.motions and e.market.tasas is e.cabildo.tasas
 
 
 def test_the_prompt_offers_the_council_to_those_who_may_use_it(world):
@@ -150,3 +153,119 @@ def test_the_prompt_offers_the_council_to_those_who_may_use_it(world):
     assert "VOTE" in aa.orders_open(e, B)["verbs"]
     tab = "\n".join(cabildo.lines_for(e.cabildo.snapshot(e.turn), A, e.turn))
     assert "You hold a seat" in tab and A in tab and "You may STAND" not in tab
+
+
+# ---- candidates ahead of the vote, votes by record and trade, motions across an election (2026-12-08) ----
+
+CAST = ["Cañaveral de Ríos", "Taller Moreau", "Casa Aguirre", "Obraje de Getsemaní", "Panadería La Hogaza",
+        "Compañía de Algodón", "Aserradero del Río"]          # the live cast of 2026-12-07 and 12-08
+
+
+def _fresh(aa, tmp_path, cast=()):
+    aa.DECISIONS_FILE = str(tmp_path / "decisions.jsonl")
+    aa.PERSISTENT_HOUSES = set(cast)
+    return SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")
+
+
+def test_candidates_declare_before_the_vote_and_a_cast_house_is_told_and_may_vote(tmp_path):
+    from c1600.orders import agent_actions as aa
+    from c1600.brain import cerebro_cartagena as brain
+    try:
+        e = _fresh(aa, tmp_path, cast=[A])
+        canvass = cabildo._cfg("CABILDO_CANVASS_TURNS")
+        first = cabildo._cfg("CABILDO_FIRST_ELECTION")
+        logs = [e.run_turn() for _ in range(first - 1)]
+        before, opened = logs[first - canvass - 2], logs[first - canvass - 1]
+        assert not before["cabildo"]["candidates"] and "VOTE" not in brain.politics_news(before, A).__str__()
+        cands = opened["cabildo"]["candidates"]
+        assert len(cands) > len(cabildo.OFFICES)                      # more names than seats: a contest
+        assert any("candidates have declared" in w for w in brain.politics_news(opened, A))
+        assert any("Se presentan a la elección del Cabildo" in c for c in opened["chronicle"])
+        assert "VOTE" in aa.orders_open(e, A)["verbs"] and "the election is turn {}".format(first) in " ".join(brain.politics_news(opened, A))
+        assert aa.apply(e, A, "VOTE " + cands[0], e.turn)[0]
+        assert not brain.politics_news(logs[-1], A) or "declared" not in " ".join(brain.politics_news(logs[-1], A))   # asked once
+        tl = e.run_turn()
+        won = next(x for x in tl["cabildo"]["events"] if x["kind"] == "elected")
+        assert won["tally"][cands[0]] >= 1 and A not in won["seats"]
+    finally:
+        aa.PERSISTENT_HOUSES = set()
+
+
+def test_every_seat_is_filled_with_the_live_cast_silent_and_no_house_sweeps_the_vote(tmp_path):
+    """Live run 2026-12-08: the council shrank from 8 seats to 6 and one house took 28-31 of the votes each year."""
+    from c1600.orders import agent_actions as aa
+    try:
+        e = _fresh(aa, tmp_path, cast=CAST)
+        results = []
+        for _ in range(13):                                              # elections on turns 5, 9 and 13
+            results += [x for x in e.run_turn()["cabildo"]["events"] if x["kind"] == "elected"]
+        assert len(results) == 3
+        for r in results:
+            assert len(r["seats"]) == len(cabildo.OFFICES)
+            assert not set(r["seats"]) & set(CAST)                       # a cast house that gave no order holds no seat
+            votes = sum(r["tally"].values())
+            assert max(r["tally"].values()) * 2 < votes                  # nobody holds half the votes cast
+    finally:
+        aa.PERSISTENT_HOUSES = set()
+
+
+def test_a_rule_house_with_no_leaning_does_not_vote_and_a_gift_or_a_shared_trade_wins_one(world):
+    e, aa = world
+    aa.PERSISTENT_HOUSES = {A}
+    voter = next(a for a in e.agents if not a.bankrupt and aa._npc_buildings(a) and a.name != A
+                 and aa._interest(e, a.name, A) == 0 and aa._score(e, a.name, A, e.turn) == 0)
+    def voters(turn):
+        e.cabildo.candidates, e.cabildo.events = [A], []
+        aa.cabildo_step(e, turn)
+        return {x["voter"] for x in e.cabildo.events if x["kind"] == "ballot"}
+    assert voter.name not in voters(5)                                   # no record, no shared trade: no vote
+    aa._find_agent(e, A).gold = 5000.0
+    assert aa.apply_order(e, A, {"verb": "GIFT", "house": voter.name, "amount": 60}, 6)["applied"]
+    assert voter.name in voters(9)                                       # the gift is on the record, and the record votes
+    rival = aa._makers(e, "clothing")
+    assert aa._interest(e, rival[0].name, rival[1].name) > 0             # two makers of one good defend its price together
+    weaver = next(a for a in e.agents if aa._makes(a, "cloth") and not aa._makes(a, "clothing"))
+    tailor = next(a for a in e.agents if aa._uses(a, "cloth") and not aa._makes(a, "cloth"))
+    assert aa._interest(e, weaver.name, tailor.name) < 0                 # the buyer would cap what the seller makes
+
+
+def test_a_motion_outlives_an_election_when_its_mover_keeps_the_seat_and_its_fall_is_told(world):
+    """Live run 2026-12-08: five of seven motions were moved on the eve of an election and vanished without a line."""
+    e, aa = world
+    from c1600.sim import chronicle
+    _seat(e, aa, [A, B, C])
+    lo, _hi = aa._price_bounds("cloth")
+    assert aa.apply(e, A, "TASA cloth {}".format(lo + 1), 4)[0] and aa.apply(e, B, "NOMINATE Minas del Chocó", 4)[0]
+    kept, fell = sorted(e.cabildo.motions)
+    e.cabildo.candidates = [A, C]
+    e.cabildo.ballots = {A: A, C: C}
+    e.cabildo.events = []
+    e.cabildo.elect(5, aa._alive_names(e), {})
+    assert e.cabildo.motions[kept]["status"] == "open" and e.cabildo.motions[fell]["status"] == "lapsed"
+    lapsed = [x for x in e.cabildo.events if x["kind"] == "lapsed"]
+    assert [x["by"] for x in lapsed] == [B]
+    assert any("decae la moción de " + B in line for line in cabildo.chronicle_lines(lapsed))
+    assert aa.apply(e, C, "AYE {}".format(kept), 5)[0]                   # the new council votes on it
+    assert [m["id"] for m in e.cabildo.tally(5)] == [kept]
+
+
+def test_a_cap_on_a_dear_staple_carries_with_councillors_who_have_no_stake(world):
+    e, aa = world
+    good = "fresh_fish"
+    base = aa.BASE_PRICES[good]
+    neutral = [a.name for a in e.agents if not a.bankrupt and aa._npc_buildings(a) and not aa._makes(a, good) and not aa._uses(a, good)][:3]
+    e.cabildo.seats = {h: cabildo.OFFICES[i] for i, h in enumerate(neutral)}
+    aa.PERSISTENT_HOUSES = set()
+    m = e.cabildo.move(e.turn, neutral[0], "TASA", {"good": good, "amount": round(base * 1.1, 2)}, "tasa")
+    price = aa._market_price(e, good)
+    assert aa._rule_aye(e, neutral[1], m, e.turn) is (price > base * cabildo._cfg("CABILDO_RULE_TASA_TRIGGER"))
+    real = aa._market_price
+    try:
+        aa._market_price = lambda sim, g: base * 2.0                    # the plaza sells it at twice its usual price
+        assert aa._rule_aye(e, neutral[1], m, e.turn)
+        m["args"]["amount"] = round(base * 0.8, 2)                       # a cap under the usual price is not the abasto
+        assert not aa._rule_aye(e, neutral[1], m, e.turn)
+        m["args"] = {"good": "fine_linen", "amount": aa.BASE_PRICES.get("fine_linen", 1.0) * 1.1}
+        assert not aa._rule_aye(e, neutral[1], m, e.turn)               # not on the poor's table
+    finally:
+        aa._market_price = real

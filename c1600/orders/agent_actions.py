@@ -3209,6 +3209,33 @@ def _score(sim: Any, voter: str, other: str, turn: int) -> float:
     return s
 
 
+def _trade(agent: Any) -> Tuple[set, set]:
+    """(goods the house makes, goods its works take in)."""
+    if agent is None:
+        return set(), set()
+    return ({g for g in (_output_good(b) for b in (getattr(agent, "buildings", None) or [])) if g},
+            {g for g in (_input_good(b) for b in _npc_buildings(agent)) if g})
+
+
+def _interest(sim: Any, voter: str, other: str) -> float:
+    """How a rule-driven voter's trade leans it toward a candidate. The council caps prices: a candidate who makes
+    what the voter makes, or buys what it buys, would vote as the voter would; one who buys what the voter makes,
+    or makes what it buys, would vote against it. Counted per good; nothing here is shown to an agent."""
+    from c1600.systems import cabildo as _c
+    mk, us = _trade(_find_agent(sim, voter))
+    cmk, cus = _trade(_find_agent(sim, other))
+    return float(_c._cfg("CABILDO_RULE_INTEREST")) * (len(mk & cmk) + len(us & cus) - len(mk & cus) - len(us & cmk))
+
+
+def _abasto(sim: Any, good: str, cap: float) -> bool:
+    """A cap on a staple of the poor's table that the plaza sells dear, set no lower than its usual price: the
+    council's own business (the posturas of 1586, docs/LORE_1586.md), so a councillor with no stake in it agrees."""
+    from c1600.systems import cabildo as _c
+    base = BASE_PRICES.get(good, 0.0)
+    return bool(base and good in config.STRATA_BASE_DEMAND.get("poor", {}) and cap >= base
+                and _market_price(sim, good) > base * _c._cfg("CABILDO_RULE_TASA_TRIGGER"))
+
+
 def _rule_house(sim: Any, name: str) -> bool:
     a = _find_agent(sim, name)
     return a is not None and name not in PERSISTENT_HOUSES and not getattr(a, "is_player", False) and not getattr(a, "bankrupt", False)
@@ -3230,18 +3257,27 @@ def cabildo_step(sim: Any, turn: int) -> int:
         else:
             book.enacted(m, turn, _enact(sim, m, turn))
         n += 1
-    if book.election_due(turn):
-        rich = sorted([a for a in sim.agents if not a.bankrupt and _npc_buildings(a)], key=lambda a: -float(a.gold))
+    if book.canvass_open(turn) and not book.canvassed(turn):
+        # The richest rule-driven houses declare ahead of the vote, so the names are public while a house may
+        # still vote for them or court them. Counted among rule houses: a cast house's wealth takes no place.
+        rich = sorted([a for a in sim.agents if _npc_buildings(a) and _rule_house(sim, a.name)], key=lambda a: (-float(a.gold), a.name))
         for a in rich[:int(_c._cfg("CABILDO_RULE_STAND_TOP"))]:
-            if _rule_house(sim, a.name) and a.name not in book.candidates:
+            if a.name not in book.candidates:
                 apply(sim, a.name, "STAND", turn)
+        book.canvass_done(turn)
+    if book.election_due(turn):
         for a in sorted(sim.agents, key=lambda x: x.name):
             if not _rule_house(sim, a.name) or a.name in book.ballots or not book.candidates:
                 continue
             if a.name in book.candidates:
                 choice = a.name
             else:
-                choice = max(book.candidates, key=lambda c: (_score(sim, a.name, c, turn), float(getattr(_find_agent(sim, c), "gold", 0.0)), c))
+                # The record between them, then its trade; the richer only between two it leans to alike. A house
+                # that leans to no candidate does not vote: wealth alone wins no vote (cabildo.py; ruling P2).
+                lean = {c: _score(sim, a.name, c, turn) + _interest(sim, a.name, c) for c in book.candidates}
+                choice = max(book.candidates, key=lambda c: (lean[c], float(getattr(_find_agent(sim, c), "gold", 0.0)), c))
+                if lean[choice] <= 0:
+                    continue
             apply(sim, a.name, "VOTE {}".format(choice), turn)
         book.elect(turn, alive, {a.name: float(a.gold) for a in sim.agents})
         n += 1
@@ -3275,7 +3311,7 @@ def _rule_aye(sim: Any, voter: str, m: dict, turn: int) -> bool:
     if m["kind"] == "TASA":
         if _makes(a, args["good"]):
             return False
-        if _uses(a, args["good"]):
+        if _uses(a, args["good"]) or _abasto(sim, args["good"], float(args["amount"])):
             return True
     elif m["kind"] == "BREAK":
         g = getattr(sim, "gremios", None)
@@ -3318,8 +3354,11 @@ def _cabildo_open(sim: Any, name: str, agent: Any, out: dict, add) -> None:
     if book is None:
         return
     turn = getattr(sim, "turn", 0)
+    uses = sorted(_trade(agent)[1])
     if name not in book.candidates:
-        add("STAND", '{"verb":"STAND"}', "for the Cabildo")
+        dear = ["{} (plaza {:.1f}, usual {:.1f})".format(g, _market_price(sim, g), BASE_PRICES[g]) for g in uses if BASE_PRICES.get(g)]
+        add("STAND", '{"verb":"STAND"}', "for the Cabildo, election turn {}".format(book.next_election(turn + 1)) + (
+            "" if name in book.seats else "; a seat may move a price cap{}".format(" on what you buy: " + ", ".join(dear[:2]) if dear else "")))
     others = [c for c in book.candidates if c != book.ballots.get(name)]
     if others:
         out["houses"] = sorted(set(out["houses"]) | set(book.candidates))
@@ -3332,11 +3371,15 @@ def _cabildo_open(sim: Any, name: str, agent: Any, out: dict, add) -> None:
             add("NAY", '{{"verb":"NAY","n":{}}}'.format(m["id"]))
     if any(m["by"] == name for m in book.open_motions()):
         return
-    goods = sorted(set(out["goods"]))
+    from c1600.systems import cabildo as _c
+    goods = [g for g in uses if BASE_PRICES.get(g)] + sorted(set(out["goods"]) - set(uses))    # what it buys first
     if goods:
-        lo, hi = _price_bounds(goods[0])
-        add("TASA", '{{"verb":"TASA","good":"{}","amount":{:.1f}}}'.format(goods[0], BASE_PRICES[goods[0]]),
-            "moves a price cap on a good (any of your goods) for {} turns".format(__import__("c1600.systems.cabildo", fromlist=["x"])._cfg("CABILDO_TASA_TURNS")))
+        g = goods[0]
+        lo, hi = _price_bounds(g)
+        out["goods"] = sorted(set(out["goods"]) | {g})
+        add("TASA", '{{"verb":"TASA","good":"{}","amount":{:.1f}}}'.format(g, min(hi, max(lo, BASE_PRICES[g] * _c._cfg("CABILDO_RULE_TASA_AT")))),
+            "moves a price cap for {} turns on a good you buy or sell ({} sells at {:.1f} in the plaza; a cap between {:.1f} and {:.1f})".format(
+                _c._cfg("CABILDO_TASA_TURNS"), g, _market_price(sim, g), lo, hi))
     gg = sorted(getattr(getattr(sim, "gremios", None), "gremios", {}) or {})
     if gg:
         out["goods"] = sorted(set(out["goods"]) | set(gg))
