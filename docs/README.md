@@ -29,6 +29,7 @@
 | File | Kind | Status |
 |---|---|---|
 | `AGENTS_AND_WORLD.md` | Entry point: state, evidence, open problems, the two lines (A agent system, B world), progress log | Living; updated each session. Sections 1-8 are the state; 9 and 10 hold the dated log |
+| `PROLOGUE_1585.md` | Design: the 1585 prologue (lessons, the news of Drake's fleet), the raid as a scene and one function, how the economy restarts after it | Design 2026-12-08; rulings N1-N3; nothing built |
 | `GAME_CONCEPT.md` | The game for a person, and the human seat | Concept 2026-12-03; the seat built and landed 2026-12-06; its rulings G1-G6 are not yet in `DECISIONS.md` |
 | `AGENT_SYSTEM_DESIGN.md` | Design and run log | Long (700+ lines). Its header still says "proposal, nothing built"; much of it has since been built. **The as-built state is in `AGENTS_AND_WORLD.md`** |
 | `AGENT_ARCHITECTURE_REVIEW.md` | Review and plan | Steps 1, 2 and 4 built (typed orders, evaluation, letters) |
