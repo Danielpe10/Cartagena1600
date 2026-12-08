@@ -26,8 +26,9 @@
 | 12 | **The slow clock stops in the prologue**: no interest, ageing, births, town growth or office terms until Act I (was Q1) |
 | 13 | **Santo Domingo's fall is given by its Spanish date, 11 January 1586** (was Q6; §4) |
 | 14 | **The Church's lending waits for the Church step** of `SOCIETY_FAITH_INQUISITION.md`; the restart must work without it (was Q8) |
+| 15 | **1585-1599 counts as the 1600 era**: the city of 1585 has the goods and houses tagged 1600 (`c1600/sim/resources.py`, `ERAS`). A historian may later flag anything on the 1600 list that did not yet exist (was Q7) |
 
-These replace the "Start" row of `GAME_CONCEPT.md` §2 (see the note there) and are entered in `DECISIONS.md` as N1-N14. Rulings 4-14 were given the same day, after the first draft.
+These replace the "Start" row of `GAME_CONCEPT.md` §2 (see the note there) and are entered in `DECISIONS.md` as N1-N15. Rulings 4-15 were given the same day, after the first draft.
 
 ## 2. The shape
 
@@ -188,9 +189,7 @@ P1 and P2 belong to the simulation line and come first: they are needed by every
 
 ## 10. Open
 
-| # | Question |
-|---|---|
-| Q7 | Era tags: the 1586 start has the same problem as `GAME_CONCEPT.md` §13 (era tags are 1600 / 1650 / 1780), one decade earlier |
+Nothing is open: Daniel answered every question of the first draft on 2026-12-08 (rulings 4-15). New questions from building P1-P5 go here.
 
 ## Sources (new in this document)
 
