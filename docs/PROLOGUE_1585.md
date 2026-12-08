@@ -14,15 +14,19 @@
 | 1 | **The 1586 start is the state after the prologue.** A season opens in 1585 with the prologue. The 1586 start (`--start 1586`) stays, and is the same city the prologue leads to: the default for late joiners, tests and the stream |
 | 2 | **The raid comes on the calendar**, not when a player is ready. News comes on its date; lessons do not hold it back |
 | 3 | **Every house starts Act I burned and in debt.** The prologue does not make one house richer than another. Because the whole city starts poor, **the economy needs a way to restart** (§7) |
+| 4 | **The raid is a reset.** Nothing the house builds, earns or stocks in the prologue survives it, and the prologue offers no choices that carry over. The starting point of Act I is the same for everyone, as in the games where the hero loses everything in the opening and starts again (the impounded car). What the player keeps is what they learned |
+| 5 | **The makers of building materials keep their kilns and sawmills, and lose their stock** like everyone (was Q3) |
+| 6 | **Every house owes an equal share of the ransom** (was Q4) |
+| 7 | **The debt is lenient: houses must be able to survive and then thrive.** The grace period and the repayments are set so that no house fails because of the ransom, and the measurements in §7 include it (was Q5) |
 
-These replace the "Start" row of `GAME_CONCEPT.md` §2 (see the note there) and are entered in `DECISIONS.md` as N1-N3.
+These replace the "Start" row of `GAME_CONCEPT.md` §2 (see the note there) and are entered in `DECISIONS.md` as N1-N7. Rulings 4-7 were given the same day, after the first draft.
 
 ## 2. The shape
 
 | Part | Calendar | Turns | What the player does |
 |---|---|---|---|
 | **Prologue** | 1 Oct 1585 - 19 Feb 1586 | P1-P10, half a month each | Runs a house in an intact city; the escribano gives one lesson a turn or two; rumours of the English grow |
-| **The raid** | 19 Feb - 24 Apr 1586 | One scene between P10 and turn 1 | Watches the landing, the fire and the bargaining; makes one or two choices that go on the record, not into the books |
+| **The raid** | 19 Feb - 24 Apr 1586 | One scene between P10 and turn 1 | Watches the landing, the fire and the bargaining, and loses everything the prologue built (ruling 4) |
 | **Act I, "Ashes"** | spring 1586 - 1610 | 1-96, a season each | As `GAME_CONCEPT.md` §4 and §10 |
 
 A house is drawn at random from those the seat can hold (merchant houses with no workshop or land cannot be held yet: `GAME_CONCEPT.md` §16). Proposed: offer three to choose from, with each head's traits and want shown (`tools/seat_town.py` already makes them).
@@ -70,23 +74,28 @@ The escribano ("Tu escribano dice", `GAME_CONCEPT.md` §17) gives one goal at a 
 | L5 | The Cabildo | Vote on the *posturas* (the prices the council fixes) | `VOTE`, `AYE`, `NAY`, `STAND` |
 | L6 | The Governor | Petition him, or win his favour. He is leaving: does that matter? | `PETITION`, `GIFT` |
 | L7 | The fleet and the news | Read a rumour; decide what to believe; stock powder or food, or not | `STOCK`, intel |
-| L8 | The muster (from P8) | The Governor asks the houses for men and powder | `GIFT` and two new choices (§5a) |
+| L8 | The muster (from P8) | Watch the city arm: the Governor's call for men and powder, women and silver sent to Turbaco, the quarrel over the galleys. Told as news, with nothing to choose (ruling 4) | none |
 
 **Gap: the Church.** Religion is a pillar, but no order reaches the Church today: no tithe, no *capellanía* (a chapel endowment), no *censo* (a Church loan). §7 K4 proposes the Church as the city's lender. If it is built, it becomes lesson L9: borrow from a convent.
 
-### 5a. The raid's choices (ruling 3: on the record, not in the books)
+### 5a. The reset (ruling 4)
 
-Ruling 3 says no house comes out of the prologue richer. So the choices before and during the raid change **standing**, not cash or goods. The ledger points are proposals, to tune in play, like `GAME_CONCEPT.md` §14:
+The prologue is the house's good season, and the raid takes it away. Whatever the player built in ten turns (cash, stock, hands, a guild seat, the Governor's favour, ledger points) is gone at the title card, and Act I starts from the same point for every house. It is the old opening of many games: the hero has everything, loses it, and starts again knowing more.
 
-| When | Choice | What it costs | What it leaves |
-|---|---|---|---|
-| P8-P10 | Send men to the muster at La Caleta | Those hands do not work the last turns of the prologue | Honra; the Governor's favour; a chance one of the family is wounded or taken (Bravo de Montemayor was taken and ransomed) |
-| P8-P10 | Give powder or lead | The stock, now dear | Favour; the Governor's debt to the house (a record, not money) |
-| P9 | Send the family to Turbaco, or stay | Nothing in the books | Stay: Honra. Go: none, and no risk |
-| scene | At the bargaining, the women of the house offer jewels | Nothing in the books (the raid takes what it takes) | Honra; a line in the chronicle |
-| scene | Refuse to pay your share and say so | Nothing in the books (the share is set by rule) | A grievance with the Cabildo's houses; Sombra if hidden, Honra lost if known |
+| | Lost in the raid | Kept |
+|---|---|---|
+| The books | Cash, stock, buildings' state, hands, open orders, offers and loans | Nothing: Act I opens on the 1586 start |
+| Standing | Favour, guild seats, offices, ledger points of the prologue | Nothing |
+| The house | | Its name, its head and family, its trade; who the neighbours are |
+| The player | | What the lessons taught: how the market, the guild, the Cabildo and the Governor work |
 
-**Open (Q2):** may a house *choose* to give more than its share of the ransom, and so carry more debt into Act I for more Honra? It would break "no house starts richer" only in the player's own disfavour. Proposed: yes, capped.
+**The beat to build for.** Before the scene, the desk shows the house at its best: "Casa Aguirre, 1.240 pesos, 14 hands, alcalde's favour". After the title card, the same panel with the 1586 figures, the same for every house. The loss is the point; it is also why the ransom debt and the restart (§7) have to be kind (ruling 7).
+
+**How it is built.** The simplest reset that is exact: at the end of P10 the world is created again as the 1586 start, from the same seed and roster, and each seat keeps its house. A prologue game and a `--start 1586` game are then the same city by construction (ruling 1), and nothing played in the prologue can leak into Act I.
+
+**A player may skip the prologue** and start at 1586 directly: they lose nothing they would have kept.
+
+**Open (Q2):** do model-played houses remember the prologue (a line in their memory, no effect on the books), or start Act I as fresh as the books? Proposed: one line, "lived through the fire", for the telenovela.
 
 ## 6. The raid as a scene
 
@@ -103,51 +112,52 @@ Ruling 3 says no house comes out of the prologue richer. So the choices before a
 
 **Tone.** The sources give about 9 Spanish and 28 English dead in the fight. What ruined the city was the fire, the plunder (63 guns, the bells, six ships), the ransom, and the several hundred enslaved people and convicts the fleet carried off. The scene is built on fire, flight and bargaining, not on a massacre. It is truer, and it is what Act I has to rebuild.
 
-**In the simulation**, the scene is one call between P10 and turn 1:
+**In the simulation** the raid is two things: the 1586 start, made the same for every house, and the reset that puts a prologue game onto it.
 
-```
-raid_1586(sim, choices)   # replaces the call at world creation when the prologue is played
-```
+**The 1586 start, the same for all.** `obras.start_1586` today, extended:
 
-It does what `obras.start_1586` does today and more:
-
-| Step | Today (`start_1586`, at world creation only) | Needed |
+| Step | Today (`start_1586`, at world creation) | Needed |
 |---|---|---|
-| Buildings razed / damaged / sound | By thirds over the whole city, seeded; stone weighted (`START_1586_RAZE_WEIGHT`); the makers of building materials spared | **By house**, so that every house is hit (ruling 3). A house's own share of thirds; at least one building damaged |
+| Buildings razed / damaged / sound | By thirds over the whole city, seeded; stone weighted (`START_1586_RAZE_WEIGHT`); some houses come through untouched | **By house**: each house's buildings in the same proportions, as near as its count allows, and every house hit (ruling 3) |
 | Player's buildings | Skipped (`is_player_owned`) | Hit like everyone's |
-| Plunder | Nothing | Each house loses a share of its stock and cash, the same share for all (the plunder and the silver bars of the ransom) |
-| Ransom debt | Nothing | Each house owes its share of the rest of the ransom to the Real Caja (§7 K1) |
-| The record | `sim.burned_1586` for the map | Plus the choices of §5a as deeds |
-| When | `SimEngine.__init__` | At the end of P10, **or** at world creation for `--start 1586`. **One function for both** (ruling 1): a 1586 start is the prologue's end with nobody's choices |
+| Makers of building materials | Spared whole (`START_1586_SPARED_CHAINS`) | Their kilns and sawmills stand; their stock is lost like everyone's (ruling 5) |
+| Stock | Untouched | Lost: the plunder took it. Every house starts with none |
+| Cash | Each house's own | **The same small purse for every house**: what was carried to Turbaco and kept back from the ransom (`config`, to tune in P2) |
+| Ransom debt | Nothing | **An equal share for every house** (ruling 6), owed to the Real Caja on lenient terms (§7 K1, ruling 7) |
+| The record | `sim.burned_1586` for the map | The same |
+
+The houses still differ in their trade, their buildings and their family: the same start is the same purse, the same debt and the same damage, not the same house.
+
+**The reset.** At the end of P10 the world is created again as this 1586 start, from the same seed and roster, and each seat keeps its house (§5a). There is no second code path: a prologue game and a `--start 1586` game reach the same city by construction (ruling 1).
 
 The 1586 start must stay byte-for-byte what it is today **with the new steps off**, so the golden runs do not move by accident. With them on, the golden file is updated in the same pull request, with the reason.
-
-**The spared makers (ruling 3 tension).** Today the brick, lime, timber and tile makers are spared whole (`START_1586_SPARED_CHAINS`), so their houses start untouched. Proposed: their kilns and sawmills stand, because the city needs them, but they lose stock and cash to the plunder and owe their share like everyone. **Open (Q3).**
 
 **The map before the fire.** There is no pre-raid layer. The 1585 city is the 1586 layer with every building standing, plus what the raid destroyed: the cathedral roofed, El Boquerón whole, two galleys at anchor (new art, `galera`, `MAP_1586.md`). The raid moves the view from that state to the burned one, so the ashes layer has to switch mid-run (`spectate.py` builds it once today).
 
 ## 7. Restarting the economy (ruling 3)
 
-Everyone burned and in debt means nobody has money to buy from anybody. Already measured: on the `cartagena_1600` roster the 1586 start, **without** any ransom debt, bankrupted 2-6 houses in 146 turns (`c1600/server/play_server.py`, `scenario_for`). Adding the debt can only make that worse. The restart has to come from **money entering from outside the city and from credit**, through the institutions of the time, not a gift of cash to each house. That is also the project's rule for agent fixes: an institution, not a one-off.
+Everyone burned and in debt means nobody has money to buy from anybody. Already measured: on the `cartagena_1600` roster the 1586 start, **without** any ransom debt, bankrupted 2-6 houses in 146 turns (`c1600/server/play_server.py`, `scenario_for`). Adding the debt, the lost stock and an equal purse can only make that worse, and ruling 7 asks for the opposite: **houses survive the ransom, then thrive.** The restart has to come from **money entering from outside the city and from credit**, through the institutions of the time, not a gift of cash to each house. That is also the project's rule for agent fixes: an institution, not a one-off.
 
 | | Mechanism | History | In the code | What it does |
 |---|---|---|---|---|
-| **K1** | **The ransom is a debt to the Real Caja, with a grace period (*espera*).** Part of the silver came from the King's chest, each man signing to repay it. Repayments start after N turns, small per turn. The Cabildo can petition for a longer grace; the Governor is audited on what is collected | The King's chest: LIKELY (Castellanos, via Lane). The grace and its terms: **game rule** | Debts between houses exist (`PoliticsBook.lend`). A debt to an outside account does not. Repayments go to `CORONA` through the ledger | Sets the pressure without killing the first turns |
+| **K1** | **The ransom is a debt to the Real Caja, with a grace period (*espera*).** Part of the silver came from the King's chest, each man signing to repay it. Lenient (ruling 7): nothing is paid for the first 8 turns (two years); after that **a house pays only from its surplus**, a capped share of its profit over its running costs, never from the cash it needs to work, and pays nothing in a turn it makes a loss. What is still owed at turn 40 (1596) is forgiven by royal order. The Cabildo can petition for a longer grace; the Governor is audited on what is collected. All figures in `config`, proposals to tune in P2 | The King's chest: LIKELY (Castellanos, via Lane). The grace, the surplus rule and the forgiveness: **game rules** | Debts between houses exist (`PoliticsBook.lend`). A debt to an outside account does not. Repayments go to `CORONA` through the ledger | The debt weighs on the books and the briefing, and is a political question for the Cabildo, but it cannot bankrupt a house by itself |
 | **K2** | **The repaid ransom pays for the walls.** The Crown assigns the city's repayments to the fortifications, so the money comes back as wall contracts | **Game rule**, not history. It closes the loop the economy review asked for: "the sinks have to pay someone" | Wall contracts exist (`c1600/systems/muralla.py`, bids, a Crown purse) | Money leaves each house and returns to the houses that build |
 | **K3** | **Works as demand.** Rebuilding pays timber, brick and wages to local sellers and households; Antonelli's walls (estimate 166,000 ducats) pay contractors from the Crown | CONFIRMED (Antonelli's estimate, `LORE_1586.md` §8) | Built: `REBUILD`, `REPAIR` (`WorksBook`), `BID` (`Muralla`). To tune: the size of the Crown's purse in Act I's first years | The first money in Act I goes to builders, and through their wages to the town |
 | **K4** | **The Church lends.** Convents and the cathedral chapter lend by *censo* at the legal 7.14% a year, secured on the house's lots. A burned lot is still security | *Censos* as the colonial credit system: CONFIRMED in the literature; that Cartagena's convents lent after 1586: **to check** | Not built. `CREDIT_INTEREST_RATE` is 2% a turn, 8% a year | Credit when no house has cash to lend. A new institution and the first door into the Religion pillar (lesson L9) |
 | **K5** | **The relief fleet buys.** The summer fleet of 13 July 1586 (Act I turn 2) brings Lodeña and Antonelli. Its crews and ships buy food and stores, paid from outside | The fleet: CONFIRMED. That it provisioned in Cartagena: LIKELY, **to check** | Not built: `fleet.py` has merchant fleets and pirates, no provisioning demand | A one-time injection that comes back each fleet season |
 | **K6** | **The Cabildo sets prices** (*posturas*, ordinance of 8 Jul 1586) on food and building materials | CONFIRMED (`LORE_1586.md` §8) | The Cabildo and `TASA` exist | A brake, not a start: it keeps the spared makers from taking all the gain. Optional |
 
-**Not proposed:** a flat grant of cash to every house. It is not period-true and gives no one a choice.
+**Not proposed:** grants of cash to houses after the start. The same purse at the start (§6) is the state the raid leaves, not a subsidy; after it, money comes in only through the institutions above.
 
 **Recommended package:** K1 + K3 (both mostly built; tune the numbers) first, then K4, then K5. K2 when K1 is in, if the measurements show money draining.
 
 **How we know it works** (before any tuning is called done; Bruno (`c16-bridge`) checks the money):
 - Seeds 1700 and 42, roster `cartagena_1600`, the raid with debt on, 40 turns.
-- Bankrupt houses at turn 40 no more than the 1586 start without debt today.
+- **Survive:** no house goes bankrupt by turn 40 because of a ransom payment (a payment never takes a house below its working cash), and bankrupt houses at turn 40 no more than the 1586 start without debt today.
+- **Thrive:** by turn 40 at least three houses in four are worth more than at turn 1, and the median house at least half as much again (targets proposed, for Daniel to confirm).
 - The town's spending back to its pre-raid level by turn 24 (six years).
 - `rebuilt_share` at least 0.5 by turn 40.
+- With no model and no player (the rule-driven city alone), the same holds: the restart does not depend on clever play.
 - Money moves only through named flows (the existing test).
 
 ## 8. Many players
@@ -161,10 +171,10 @@ Everyone burned and in debt means nobody has money to buy from anybody. Already 
 
 | Step | What | Size | Done when |
 |---|---|---|---|
-| **P1** | **The raid as one function.** `raid_1586(sim, choices)` built from `start_1586`: per-house thirds, player buildings hit, plunder, the ransom debt with its grace (K1). `--start 1586` calls it at creation | Medium | The 1586 start is unchanged with the new steps off; with them on, every house is burned and owes; the golden file is updated with the reason; Tomas (`c16-qa`) reviews |
-| **P2** | **The restart measured and tuned.** Runs as in §7; tune K3; build K4 if the runs need it | Medium | The four measurements of §7 hold |
-| **P3** | **The prologue clock and news.** A 1585 scenario start; turns of half a month; the news of §4 as dated events and intel; the market reacting to the rumours; the raid called at the end of P10 | Medium | A run from P1 reaches Act I turn 1 in the same state, seed for seed, as a 1586 start with the same choices |
-| **P4** | **The lessons on the desk.** Goals L1-L8 for the seat; the escribano's text; the raid's choices (§5a) | Small-medium | A person who has not read the code plays P1-P10 and knows what each institution is for (a playtest, `GAME_CONCEPT.md` §11) |
+| **P1** | **The same start for all.** `start_1586` extended as in §6: damage by house, player buildings hit, makers keep their kilns, stock lost, the same purse, an equal ransom share on the lenient terms of K1 | Medium | The 1586 start is unchanged with the new steps off; with them on, every house is burned, holds the same purse and owes the same; the golden file is updated with the reason; Tomas (`c16-qa`) reviews |
+| **P2** | **The restart measured and tuned.** Runs as in §7; tune K3; build K4 if the runs need it | Medium | The measurements of §7 hold, "survive" and "thrive" included |
+| **P3** | **The prologue clock and news.** A 1585 scenario start; turns of half a month; the news of §4 as dated events and intel; the market reacting to the rumours; the reset at the end of P10 (§5a) | Medium | A run from P1 reaches Act I turn 1 in the same state, seed for seed, as a 1586 start, whatever was played in the prologue |
+| **P4** | **The lessons on the desk.** Goals L1-L8 for the seat; the escribano's text; the panel before and after the fire (§5a) | Small-medium | A person who has not read the code plays P1-P10 and knows what each institution is for (a playtest, `GAME_CONCEPT.md` §11) |
 | **P5** | **The scene in the view.** Cinematic mode in `static/spectate.html`; the intact 1585 city; ships, English soldiers and galleys (new art, through `studio/README.md`'s gates); the ashes layer switching mid-run; the title card | Large | The studio's reviewer, then Daniel |
 
 P1 and P2 belong to the simulation line and come first: they are needed by every 1586 start, prologue or not. P5 belongs to the art line and can start as soon as P1 says what the view reads.
@@ -174,10 +184,10 @@ P1 and P2 belong to the simulation line and come first: they are needed by every
 | # | Question |
 |---|---|
 | Q1 | The slow layer in the prologue: held, or at a sixth (§3)? |
-| Q2 | May a house choose to give more than its share of the ransom (§5a)? |
-| Q3 | The spared makers: kilns stand but they lose stock and owe (§6)? |
-| Q4 | Each house's share of the ransom: by its worth before the raid (the leading houses paid most), or equal? Proposed: by worth |
-| Q5 | The grace period (K1): how many turns, and what each turn's repayment is |
+| Q2 | Do model-played houses remember the prologue, as one line with no effect on the books (§5a)? Proposed: yes |
+| Q3 | The same purse for every house: how much, and is it the same for a hacienda as for a workshop? (§6; tuned in P2) |
+| Q4 | The "thrive" targets of §7: three houses in four worth more at turn 40, the median half as much again |
+| Q5 | The lenient terms as proposed: 8 turns' grace, payment only from surplus, the rest forgiven at turn 40 (§7 K1) |
 | Q6 | The date of Santo Domingo's fall: is `LORE_1586.md`'s 1 January the English date (Spanish 11 January)? |
 | Q7 | Era tags: the 1586 start has the same problem as `GAME_CONCEPT.md` §13 (era tags are 1600 / 1650 / 1780), one decade earlier |
 | Q8 | The Church's verbs (tithe, *capellanía*, *censo*): built here as K4, or with `SOCIETY_FAITH_INQUISITION.md`'s Church step? |

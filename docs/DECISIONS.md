@@ -1,6 +1,6 @@
 # Cartagena 1600 — decisions register
 
-**Status:** collected 2026-12-03 from the design documents; corrected the same day against Danilo's line-by-line check (`docs/reviews/2026-12-03_c16-definitions_decisions-register.md`); Daniel's rulings of 2026-12-03 and 2026-12-04 added; corrected after the crew's review of pull request 13 (`docs/reviews/2026-12-04_c16-qa_rulings-1204.md`, `docs/reviews/2026-12-04_c16-definitions_rulings-1204.md`). Not yet read through by Daniel as a whole · **Owner:** Daniel decides; Danilo (`c16-definitions`) keeps this file in step · **Last updated:** 2026-12-08 (rulings N1-N3, the prologue)
+**Status:** collected 2026-12-03 from the design documents; corrected the same day against Danilo's line-by-line check (`docs/reviews/2026-12-03_c16-definitions_decisions-register.md`); Daniel's rulings of 2026-12-03 and 2026-12-04 added; corrected after the crew's review of pull request 13 (`docs/reviews/2026-12-04_c16-qa_rulings-1204.md`, `docs/reviews/2026-12-04_c16-definitions_rulings-1204.md`). Not yet read through by Daniel as a whole · **Owner:** Daniel decides; Danilo (`c16-definitions`) keeps this file in step · **Last updated:** 2026-12-08 (rulings N1-N7, the prologue)
 
 One line per ruling, with its date and the place it was recorded. **The source document is the record; this file is the index.** If the two differ, the source wins and this file is wrong: say so. A new ruling is written in its design document first, then added here in the same change. A ruling Daniel gives in a session, before any design document holds it, names the session as its source; this file is then its record until a design document catches up. "Built" below is what the source document says, not a fresh check of the code, unless the cell names a review note.
 
@@ -110,6 +110,10 @@ Note on A10. This register first listed "A10: one order per decision, tried and 
 | N1 | 2026-12-08 | A season opens in 1585 with a prologue; the 1586 start is the state after it, and stays as the start for late joiners, tests and the stream | `PROLOGUE_1585.md` §1, ruling 1; amends the "Start" row of `GAME_CONCEPT.md` §2 | Not built (steps P1, P3) |
 | N2 | 2026-12-08 | The raid comes on the calendar, not when a player is ready; the prologue's lessons do not hold back the news | same, ruling 2 | Not built (step P3) |
 | N3 | 2026-12-08 | Every house starts Act I burned and in debt; the prologue makes no house richer; the economy needs a way to restart | same, ruling 3 | Not built (steps P1, P2). Today's 1586 start burns by thirds over the whole city, spares the player's buildings and the makers of building materials, and adds no ransom debt |
+| N4 | 2026-12-08 | The raid is a reset: nothing built, earned or stocked in the prologue survives it, and the prologue offers no choices that carry over. Act I starts from the same point for every house | same, ruling 4 | Not built (step P3) |
+| N5 | 2026-12-08 | The makers of building materials keep their kilns and sawmills and lose their stock | same, ruling 5 | Not built (step P1) |
+| N6 | 2026-12-08 | Every house owes an equal share of the ransom | same, ruling 6 | Not built (step P1) |
+| N7 | 2026-12-08 | The ransom debt is lenient: houses must survive it and then thrive; measured before the tuning counts as done | same, ruling 7; terms proposed in §7 K1 | Not built (steps P1, P2) |
 
 ### Art and the stream
 | # | Date | Ruling | Source | Carried out (per the source) |
