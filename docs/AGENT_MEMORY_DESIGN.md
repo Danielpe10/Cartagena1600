@@ -133,7 +133,7 @@ The memory part of the briefing must not grow (ruling 6). The orders tab and the
 
 ## 6. How we will know it worked
 
-The four behaviours of §2 become measures in `tools/agent_eval.py`, counted from the decisions file, so any run can be scored, live or with the local model.
+The four behaviours of §2 become measures in `tools/agent_eval.py`, counted from the run's saved memory, so any run can be scored, live or with the local model.
 
 Scored by `c1600/brain/behaviour.py` from a run's saved memory (`python tools/agent_eval.py --score-run <run folder>`). The figure is the worst house's.
 
@@ -141,13 +141,13 @@ Scored by `c1600/brain/behaviour.py` from a run's saved memory (`python tools/ag
 |---|---|---|---|
 | Longest run of one order refused | 4 | 6 | 2 or less |
 | Orders given with no hands at work, other than to rebuild or repair | 18 | 21 | 2 or less |
-| Longest run of price cuts none of which was followed by higher takings | 7 | 4 | 3 or less |
+| Longest run of price cuts none of which was followed by higher takings | 3 | 3 | 3 or less |
 | Hire undone by dismiss (or the reverse) in the same works within two turns | 0 | 1 | 0 |
 | Plans written per ten decisions | 10 | 10 | 2 or less |
-| Memory page, characters (mean over the seven houses at turn 40) | not measured | 4,702 before M1, 4,612 after | no more than before; the page with every cap full is bound at 6,600 by a test |
+| Memory page, characters (mean over the seven houses at turn 40) | not measured | 4,702 before M1, 4,610 after (six houses shorter, Taller Moreau 173 longer) | the mean no more than before. The page with every cap full grew, from 6,462 to 6,776 (four kinds of order refused, each reason at full length), and a test holds it at 6,800: **open for Daniel** whether ruling (6) is about the mean or about every page |
 | Cast houses' gold after 40 turns | 18,363 | 22,393 | not a target: recorded, since one run of a seed says little |
 
-The figures first written here on 2026-12-08 were counted by hand from the decisions file and differ a little (21 for 18, 4 for 5, 10 for 6): the scorer reads the memory's own orders, counts a cut only when takings did not rise after it, and takes the worst house, not the mean.
+The figures first written here on 2026-12-08 were counted by hand from the decisions file and differ a little (21 for 18, 4 for 5, 10 for 6): the scorer reads the memory's own orders, counts a cut only when takings did not rise after it, and takes the worst house, not the mean. A cut whose turn or next turn has no row in the memory is left out (the brain missed 7 of 40 turns in the third run and 14 in the fourth; counting those cuts as failures gave 7 and 4, which this table first showed).
 
 One run proves little (four runs of one seed with the local model spread over more than 100 points of worth, pull request 38). The comparison is three runs before and three after on the local model, which costs nothing, and then one live run each.
 
@@ -158,7 +158,7 @@ Each step lands by its own pull request with tests, and each is useful without t
 | Step | What | Moves the briefing? | Cost |
 |---|---|---|---|
 | M0 | The measures of §6 in `agent_eval.py`, and the "before" runs | No | **Built 2026-12-08**: `c1600/brain/behaviour.py`, `agent_eval.py --score-run`, the measures on every score sheet, the page's bound. The two live runs are scored (§6). The three "before" runs on the local model are not yet run |
-| M1 | Typed refusal reasons from the gates; orders grouped by kind with results over the turns they stood; margin per piece in the books | Yes: the orders tab changes shape | **Built 2026-12-08.** "Your orders of late, by kind": one line a kind, a refusal's reason whole with how many times running, what passed judged by what it is for (a price by takings, pieces sold and margin; hands by what they made, sold and left unsold; a stock order by turns without input). Margin kept in the rows and shown in the trend. Typed reasons so far from the hiring gate only (input, use, unsold stock, a ruin); the other gates still answer in words. Not yet seen in a live run |
+| M1 | Typed refusal reasons from the gates; orders grouped by kind with results over the turns they stood; margin per piece in the books | Yes: the orders tab changes shape | **Built 2026-12-08.** "Your orders of late, by kind": one line a kind, a refusal's reason whole with how many times running, what passed judged by what it is for (a price by takings, pieces sold and margin; hands by what they made, sold and left unsold; a stock order by turns without input; the Governor's by the city's books the turn after). The memory's rows hold the house's main good and the whole house's hands and nothing finer, so a price on another good gets no figures, a run of cuts is judged from its first cut and not together with a rise before it, and the hands line says it is the whole house's. An order to hold is one short line. Four kinds are shown, a reason up to 150 characters. Margin kept in the rows and shown in the trend. Typed reasons so far from the hiring gate only (input, use, unsold stock, a ruin); the other gates still answer in words. Not yet seen in a live run |
 | M2 | Undertakings: the answer's new field, the lifecycle, measures checked by the engine, blocked and unblocked, the wake on unblocking; the plan tab retired | Yes | Large: the answer format, the parser, the offline writer and saved memory all change |
 | M3 | Reflection over ended undertakings; lessons with checkable conditions, shown by relevance, tested on cash and margin | Yes | Medium |
 | M4 | The "after" runs, the score sheet, and what to change | No | Small, plus one or two live runs (about 1 USD each at 40 turns) |

@@ -22,6 +22,7 @@ def test_one_order_refused_again_and_again_is_one_run_whatever_number_it_asks():
         _o(4, "HIRE 2 mill", False), _o(5, "HIRE 3 workshop"), _o(6, "HIRE 3 workshop", False)]}
     s = behaviour.score(m)
     assert (s["refused_run"], s["refused_what"]) == (3, "HIRE workshop")       # the pass at turn 5 starts the count over
+    assert behaviour.order_kind('{"verb": "PRICE", "good": "raw_cotton", "pct": -1') == "PRICE raw_cotton"   # cut off, good kept
     assert s["decisions"] == 6 and s["plans_per_ten"] == 3.3
 
 
@@ -38,6 +39,12 @@ def test_a_run_of_cuts_ends_when_takings_rise_or_the_price_is_raised():
     orders = [_o(1, "PRICE cane -10%"), _o(2, "PRICE cane -10%"), _o(3, "PRICE cane -10%"),      # takings rose after turn 3
               _o(4, "PRICE cane -10%"), _o(5, "PRICE cane +0%"), _o(5, "PRICE cane -20%"), _o(6, "PRICE cane +10%")]
     assert behaviour.score({"rows": rows, "orders": orders})["cut_run"] == 2
+    rise = [_o(1, "PRICE cane -10%"), _o(2, "PRICE cane +10%"), _o(3, "PRICE cane -10%")]           # 100 -> 90 -> 80 -> 120
+    assert behaviour.score({"rows": rows, "orders": rise})["cut_run"] == 1                           # the rise ends the run
+    refused = [_o(1, "PRICE cane -10%"), _o(2, "PRICE cane -10%", False)]
+    assert behaviour.score({"rows": rows, "orders": refused})["cut_run"] == 1                        # a refused cut cut nothing
+    gap = [_o(1, "PRICE cane -10%"), _o(2, "PRICE cane -10%"), _o(7, "PRICE cane -10%"), _o(9, "PRICE cane -10%")]
+    assert behaviour.score({"rows": rows, "orders": gap})["cut_run"] == 2      # no row for the next turn: not judged
 
 
 def test_a_hiring_undone_within_two_turns_is_a_reversal_in_the_same_works_only():
@@ -54,14 +61,16 @@ def test_the_cast_sheet_names_the_worst_figure_against_its_target():
     assert "| A | 1 | 3 (HIRE mill) |" in md and "| Target |" in md
 
 
-def _full_memory():
-    """A house's memory filled to every cap the page has."""
+def _full_memory(refused):
+    """A house's memory filled to every cap the page has: more kinds of order than are shown, each either refused
+    with a reason longer than is shown or passed often enough to fill its line."""
     m = HouseMemory("Casa X")
     for t in range(1, 61):
         m.observe(t, "clothing", 30.0 - t * 0.1, 40.0, 30.0 + t % 7, 900.0 + t, 39, 9000.0 + 10 * t, 12000.0 + 9 * t, 2,
-                  25.6, "no cloth", 55.0, {"Obraje de Getsemaní": 25.6, "Compañía de Algodón": 27.1, "Taller Moreau": 24.0})
-        for a in ("PRICE clothing -15%", "STOCK cloth 40 max 5.5", "HIRE 1 workshop"):
-            m.record_order(t, a, a[0] != "H", "x" * 200)
+                  25.6, "no cloth", 55.0, {"Obraje de Getsemaní": 25.6, "Compañía de Algodón": 27.1, "Taller Moreau": 24.0},
+                  margin=-12.5)
+        for a in ("PRICE clothing -15%", "STOCK cloth 40 max 5.5", "HIRE 1 workshop", "DUMP clothing", "FIRE 2 mill", "HOLD"):
+            m.record_order(t, a, not refused, "x" * 200)
         m.close_last_order()
     m.lessons = [{"turn": 10 * i, "text": "CUANDO " + "y" * (house_memory.MAX_LESSON_LEN - 7)} for i in range(house_memory.MAX_LESSONS)]
     m.plan = {"set": 58, "text": "p" * house_memory.MAX_PLAN_LEN, "kept": 2}
@@ -72,8 +81,15 @@ def _full_memory():
 def test_the_memory_page_stays_within_its_bound(monkeypatch):
     """Ruling A22 (6): the memory part of the briefing may not grow.  A page filled to every cap is the bound;
     a change that makes the page longer has to make room for itself."""
-    page = "\n".join(_full_memory().tabs(61))
-    assert 0.6 * house_memory.MEMORY_PAGE_CHAR_BUDGET < len(page) <= house_memory.MEMORY_PAGE_CHAR_BUDGET, len(page)
+    budget = house_memory.MEMORY_PAGE_CHAR_BUDGET
+    sizes = {r: len("\n".join(_full_memory(r).tabs(61))) for r in (True, False)}
+    assert all(0.97 * budget < n <= budget for n in sizes.values()), sizes
+    assert len(_full_memory(True).orders_tab(61)) == house_memory.ORDERS_SHOWN
+    for cap, more in (("ORDERS_SHOWN", 1), ("ORDER_WHY_LEN", 40), ("ORDER_MOVES_SHOWN", 4)):       # every cap is felt
+        monkeypatch.setattr(house_memory, cap, getattr(house_memory, cap) + more)
+        grown = max(len("\n".join(_full_memory(r).tabs(61))) for r in (True, False))
+        assert grown > max(sizes.values()), cap
+        monkeypatch.undo()
 
 
 # ---------------------------------------------------------------- M1: the orders tab, typed refusals, margin
@@ -107,12 +123,73 @@ def test_each_kind_of_order_is_judged_by_what_it_is_for():
     m.record_order(10, "HIRE 4 workshop", True, "ok")
     m.record_order(11, "HOLD", True, "mantiene sus órdenes")
     tab = m.orders_tab(12)
-    assert len(tab) == 3 and not any("HOLD" in l for l in tab)
-    hire, stock, price = tab                                   # newest first
-    assert hire.startswith("  HIRE workshop: T10 4 (1 refused before). Since T10 (2 turns): hands 15 -> 17, made ")
+    hold, hire, stock, price = tab                             # newest first
+    assert hold == "  HOLD: 1 time, T11."
+    assert hire.startswith("  HIRE workshop: T10 4 (1 refused before). Since T10 (2 turns): the whole house's hands 15 -> 17; of clothing, made ")
     assert stock.startswith("  STOCK cloth: T8 40 max 5.5, T9 auto max 9. Since T8 (4 turns): the works stood without input on 2 of 4 turns.")
     assert price.startswith("  PRICE clothing: T6 -10%, T8 -15%. Since T6 (6 turns): takings 950 a turn (before 500), sold ")
     assert price.endswith("margin per piece +6.0 -> +0.0.")
+    m.record_order(12, "HIRE 2 workshop", False, "no hay insumo")
+    assert m.orders_tab(12)[0] == "  HIRE workshop: REFUSED, T12. Why: no hay insumo"       # a refusal after a pass is the news
+    m.record_order(12, "PRICE raw_cotton -10%", True, "ok")
+    assert "  PRICE raw_cotton: T12 -10%." in m.orders_tab(12)      # the rows are the main good's: no figures for another
+    m.record_order(10, "PRICE clothing +5%", True, "ok")
+    m.orders.sort(key=lambda o: o["turn"])
+    assert "  PRICE clothing: T6 -10%, T8 -15%, T10 +5%. Since T10 (2 turns): " in "\n".join(m.orders_tab(12))   # the rise alone
+
+
+def test_an_office_sees_what_followed_its_order():
+    from c1600.brain.house_memory import OfficeMemory
+    g = OfficeMemory("Gobernador")
+    for t in (1, 2, 3):
+        g.rows.append({"turn": t, "revenue": 100.0 * t, "treasury": 1000.0 + 50 * t, "happy": 0.70 + 0.01 * t})
+        g.close_last_order()                                   # as the brain does: the books first, then the order
+        if t == 2:
+            g.record_order(2, "SPEND guards 40", True, "ok")
+            g.record_order(2, "TAX 5", True, "ok")
+    assert sorted(g.orders_tab(3)) == ["  SPEND guards: T2 40.",       # the city's turn is shown once, not under each order
+                                       "  TAX: T2 5. After T2: tax takings 300 (before 200), treasury +50, contentment 0.72 -> 0.73."]
+
+
+def test_the_brain_hands_memory_the_gate_the_lack_and_the_margin(monkeypatch):
+    import json
+    from c1600.brain import cerebro_cartagena as c
+    from c1600.orders import agent_actions as aa
+    from c1600.sim.engine import SimEngine
+    monkeypatch.setattr(aa, "DECISIONS_FILE", os.devnull)
+    monkeypatch.setattr(aa, "PERSISTENT_HOUSES", {"Casa Aguirre"})
+    monkeypatch.setitem(c.PROVIDER_CALLS, "cap", lambda p, m, schema=None: json.dumps(
+        {"plan": "x", "avoid": "x", "orders": [{"verb": "HIRE", "n": 4, "where": "workshop"}], "messages": [],
+         "expect": None, "mood": "calculador", "say": "Más oficiales."}))
+    e = SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")
+    b = c.Cerebro(provider="cap", background=False, cast=["Casa Aguirre"], governor_every=0)
+    b.decide_every = 1
+    aa.wire(b, e, c.GOOD_ES)
+    for _ in range(3):
+        e.run_turn()
+    a = aa._find_agent(e, "Casa Aguirre")
+    for _ in range(2):
+        a.inventory["cloth"] = 0.0
+        tl = e.run_turn()
+        a.inventory["cloth"] = 0.0
+        b.submit(tl)
+    m = b.mem["Casa Aguirre"]
+    last = m.orders[-1]
+    assert not last["applied"] and last["gate"] == "means" and last["lack"]["where"] == "workshop", last
+    assert m.rows[-1]["margin"] is not None
+    st = b.status()
+    assert st["memory_pages"] == 2 and st["memory_chars"] > 2 * 300
+    assert "_lack" not in json.dumps(aa.last_decision)               # the gate's note stays out of the decisions record
+
+
+def test_a_recorded_run_is_scored_from_its_memory_file(tmp_path):
+    import json, subprocess
+    (tmp_path / "memory.json").write_text(json.dumps({"houses": {"Casa X": {
+        "orders": [_o(1, "HIRE 1 mill", False)] * 3, "rows": [_row(1)], "plans_made": 1}}}), encoding="utf-8")
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    out = subprocess.run([sys.executable, os.path.join(root, "tools", "agent_eval.py"), "--score-run", str(tmp_path)],
+                         capture_output=True, text=True, encoding="utf-8", cwd=root, env=dict(os.environ, PYTHONUTF8="1"))
+    assert out.returncode == 0 and "| Casa X | 1 | 3 (HIRE mill) |" in out.stdout, out.stdout + out.stderr
 
 
 def test_an_order_long_past_is_no_longer_what_the_house_is_doing():

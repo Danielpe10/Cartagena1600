@@ -23,7 +23,7 @@ from __future__ import annotations
 import re
 from typing import Any, Dict, List, Optional
 
-from c1600.brain.behaviour import order_args, order_kind
+from c1600.brain.behaviour import order_args, order_kind, price_move
 
 TREND_ROWS     = 10    # turns shown in the Trend table
 CHAPTER_SIZE   = 10    # turns folded into one chapter line
@@ -32,11 +32,13 @@ MAX_LESSONS    = 6
 MAX_LESSON_LEN = 320
 MAX_CREED_LEN  = 260
 MAX_PLAN_LEN   = 260
-ORDERS_SHOWN   = 5     # kinds of order shown in "Your orders", the most recent first
+ORDERS_SHOWN   = 4     # kinds of order shown in "Your orders", the most recent first
 ORDERS_WINDOW  = 12    # turns back that an order still counts as part of what the house is doing now
 ORDER_MOVES_SHOWN = 4  # orders of one kind listed on its line
-ORDER_WHY_LEN  = 170   # a refusal's reason is shown whole up to this length (it was cut at 80 and lost its last clause)
-MEMORY_PAGE_CHAR_BUDGET = 6600   # the page with every cap full (measured 6,566 on 2026-12-08). Ruling A22 (6): the
+ORDER_WHY_LEN  = 150   # a refusal's reason is shown whole up to this length (it was cut at 80 and lost its last clause;
+                       # the longest the hiring gates write is about 125)
+MEMORY_PAGE_CHAR_BUDGET = 6800   # the page with every cap full and four kinds of order refused at full length: 6,776
+                                # (2026-12-08; the same memory on the page before M1: 6,462).  Ruling A22 (6): the
                                 # memory part of the briefing may not grow; a longer tab makes room for itself
 
 
@@ -105,9 +107,12 @@ class HouseMemory:
         for o in recent:
             kinds.setdefault(order_kind(o["action"]), []).append(o)
         out: List[str] = []
-        kinds.pop("HOLD", None)                              # an order to change nothing has nothing to show
         for kind, group in sorted(kinds.items(), key=lambda kv: -int(kv[1][-1]["turn"]))[:ORDERS_SHOWN]:
             last = group[-1]
+            if kind == "HOLD":                               # an order to change nothing: how often, and no more
+                out.append("  HOLD: {} time{}, T{}{}.".format(len(group), "" if len(group) == 1 else "s", group[0]["turn"],
+                                                         "" if len(group) == 1 else " to T{}".format(last["turn"])))
+                continue
             if not last["applied"]:
                 run = 0
                 for o in reversed(group):
@@ -120,17 +125,32 @@ class HouseMemory:
                     "T{}".format(last["turn"]) if run == 1 else "T{} to T{}".format(first["turn"], last["turn"]),
                     str(last["result"])[:ORDER_WHY_LEN]))
                 continue
-            done = [o for o in group if o["applied"]][-ORDER_MOVES_SHOWN:]
+            passed = [o for o in group if o["applied"]]
+            done = passed[-ORDER_MOVES_SHOWN:]
             asked = ", ".join("T{} {}".format(o["turn"], order_args(o["action"]) or "given") for o in done)
             refused = sum(1 for o in group if not o["applied"])
             out.append("  {}: {}{}.{}".format(kind, asked, "" if not refused else " ({} refused before)".format(refused),
-                                             self._since(kind.split()[0], int(done[0]["turn"]))))
+                                             self._since(kind, passed)))
         return out
 
-    def _since(self, verb: str, start: int) -> str:
-        """How the books have run since turn `start` against the three turns before it, by what that kind of order
-        is for: a price by takings, pieces sold and margin; hands by what they made and sold; a stock order by the
-        turns the works stood without input.  "" for other orders, or before a turn has passed."""
+    def _since(self, kind: str, passed: List[dict]) -> str:
+        """How the books have run since orders of this kind began to pass, against the three turns before, by what
+        that kind of order is for: a price by takings, pieces sold and margin; hands by what they made and sold; a
+        stock order by the turns the works stood without input.  "" for other orders, or before a turn has passed.
+        The rows hold the house's main good and the whole house's hands and no more (QA 2026-12-08), so a price on
+        another good is given no figures, a run of cuts is not judged together with the rise before it, and the
+        hands are named as the whole house's."""
+        words = kind.split()
+        verb, start = words[0], int(passed[0]["turn"])
+        good = self.rows[-1].get("good") if self.rows else None
+        if verb in ("PRICE", "DUMP"):
+            if not good or words[1:2] != [good]:
+                return ""
+            way = price_move(passed[-1]["action"])
+            for o in reversed(passed):                       # the moves of one direction that end at the newest
+                if verb == "PRICE" and price_move(o["action"]) != way:
+                    break
+                start = int(o["turn"])
         after = [r for r in self.rows if int(r["turn"]) > start]
         before = [r for r in self.rows if int(r["turn"]) <= start][-3:]
         if not after or not before:
@@ -144,8 +164,8 @@ class HouseMemory:
             if m0 is not None and m1 is not None:
                 s += ", margin per piece {:+.1f} -> {:+.1f}".format(m0, m1)
         elif verb in ("HIRE", "FIRE"):
-            s = "hands {} -> {}, made {:.0f} a turn (before {:.0f}), sold {:.0f} (before {:.0f}), unsold now {:.0f}".format(
-                before[-1]["hands"], after[-1]["hands"], mean(after, "made"), mean(before, "made"),
+            s = "the whole house's hands {} -> {}; of {}, made {:.0f} a turn (before {:.0f}), sold {:.0f} (before {:.0f}), unsold now {:.0f}".format(
+                before[-1]["hands"], after[-1]["hands"], good or "its good", mean(after, "made"), mean(before, "made"),
                 mean(after, "sold"), mean(before, "sold"), float(after[-1].get("stock") or 0.0))
         elif verb == "STOCK":
             short = sum(1 for r in after if str(r.get("note") or "").startswith("no "))
@@ -765,6 +785,12 @@ class OfficeMemory(HouseMemory):
         a, b = self.rows[-2], self.rows[-1]
         self.orders[-1]["outcome"] = "then: tax takings {:.0f} (before {:.0f}), treasury {:+.0f}, contentment {:.2f} -> {:.2f}".format(
             b["revenue"], a["revenue"], b["treasury"] - a["treasury"], a["happy"], b["happy"])
+
+    def _since(self, kind: str, passed: List[dict]) -> str:
+        """An office's orders are judged by the city's books the turn after: what `close_last_order` wrote.  It is the
+        whole city's turn, so it is shown once, under the last order of that turn, not under each."""
+        then = str(passed[-1].get("outcome") or "")
+        return "" if not then else " After T{}: {}.".format(passed[-1]["turn"], then.split(": ", 1)[-1])
 
     def wake_reasons(self, turn: int, every: int = 3) -> List[str]:
         if not self.orders:

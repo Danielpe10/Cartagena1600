@@ -52,6 +52,8 @@ def test_nobody_is_hired_into_a_ruin(sim):
     for text in ("HIRE 6 workshop", "HIRE 6"):
         ok, msg = agent_actions.apply(sim, house.name, text, sim.turn)
         assert not ok and "en ruinas" in msg and "REBUILD" in msg, msg
+    r = agent_actions.apply_order(sim, house.name, {"verb": "HIRE", "n": 6, "where": "workshop"}, sim.turn)
+    assert r["lack"] == {"what": "building", "where": "workshop", "work_open": False}
     assert all(b.player_worker_target is None for b in agent_actions._npc_buildings(house))
 
 
@@ -182,6 +184,8 @@ def test_no_hands_are_hired_to_make_what_is_not_selling(sim):
     _selling(sim, house, good, 25.0)
     ok, msg = agent_actions.apply(sim, house.name, "HIRE 4 farm", sim.turn)
     assert not ok and "sin vender" in msg and "primero vender" in msg, msg
+    r = agent_actions.apply_order(sim, house.name, {"verb": "HIRE", "n": 4, "where": "farm"}, sim.turn)
+    assert not r["applied"] and r["lack"]["what"] == "sales" and r["lack"]["good"] == good and r["lack"]["sold_a_turn"] == 25.0
     assert any("No HIRE for the farm" in line for line in agent_actions.orders_open(sim, house.name)["help"])
     assert not any('"verb":"HIRE"' in line for line in agent_actions.orders_open(sim, house.name)["help"])
     house.inventory[good] = 25.0 * config.AGENT_HIRE_GLUT_TURNS                # at the line, not over it

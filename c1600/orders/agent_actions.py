@@ -209,6 +209,8 @@ def _decide(sim: Any, name: str, turn: int, text: str, order: Optional[dict],
     global STATE_VERSION
     if passed and not (order and order.get("verb") == "HOLD" and message == "mantiene sus órdenes"):
         STATE_VERSION += 1
+    if order:                                    # the gates' own notes (_lack ...) are for the caller, not the record
+        order = {k: v for k, v in order.items() if not str(k).startswith("_")}
     last_decision.clear()
     last_decision.update({"turn": turn, "house": name, "text": text, "order": order,
                           "passed": passed, "gate": gate, "message": message,

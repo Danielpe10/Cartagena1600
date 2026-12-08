@@ -8,7 +8,8 @@ nothing else, so a live run's record, a trial and a score sheet are all scored t
 
   refused_run        the longest run of one kind of order refused with none of its kind passing between
   idle_orders        orders given on a turn the house had no hands at work, other than to rebuild or repair
-  cut_run            the longest run of price cuts none of which was followed by higher takings
+  cut_run            the longest run of price cuts none of which was followed by higher takings (a cut whose turn or
+                     next turn has no row in the books is left out: it cannot be judged)
   reversals          a hiring undone by a dismissal (or the reverse) in the same works within REVERSAL_TURNS
   plans_per_ten      plans written for every ten decisions
 
@@ -42,10 +43,9 @@ def _text(action: str) -> str:
         try:
             d = json.loads(a)
             return " ".join(str(d[k]) for k in ("verb", "good", "where", "house") if d.get(k))
-        except ValueError:
-            m = re.search(r'"verb"\s*:\s*"(\w+)"', a)
-            w = re.search(r'"where"\s*:\s*"(\w+)"', a)
-            return " ".join(x.group(1) for x in (m, w) if x)
+        except ValueError:                                    # cut off: read what is whole
+            found = (re.search(r'"%s"\s*:\s*"([^"]+)"' % k, a) for k in ("verb", "good", "where", "house"))
+            return " ".join(x.group(1) for x in found if x)
     return a
 
 
@@ -66,7 +66,7 @@ def _verb(action: str) -> str:
     return (_text(action).split() or [""])[0].upper()
 
 
-def _price_move(action: str) -> Optional[int]:
+def price_move(action: str) -> Optional[int]:
     """-1 a cut, +1 a rise, 0 a price left where it was; None when the order is not a price."""
     w = str(action).split()
     if len(w) < 3 or w[0].upper() != "PRICE":
@@ -105,14 +105,16 @@ def score(memory: Dict[str, Any]) -> Dict[str, Any]:
 
     cut_run = run = 0
     for o in orders:
-        mv = _price_move(o["action"]) if o.get("applied") else None
+        mv = price_move(o["action"]) if o.get("applied") else None
         if mv is None or mv == 0:
             continue
         if mv > 0:
             run = 0
             continue
         now, nxt = rows.get(int(o["turn"])), rows.get(int(o["turn"]) + 1)
-        rose = now is not None and nxt is not None and float(nxt.get("takings") or 0) > float(now.get("takings") or 0)
+        if now is None or nxt is None:                        # the books of that turn or the next are missing (the brain
+            continue                                          # was not briefed, or the run ended): it cannot be judged
+        rose = float(nxt.get("takings") or 0) > float(now.get("takings") or 0)
         run = 0 if rose else run + 1
         cut_run = max(cut_run, run)
 
