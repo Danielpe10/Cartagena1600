@@ -1,6 +1,6 @@
 # Cartagena 1600 — decisions register
 
-**Status:** collected 2026-12-03 from the design documents; corrected the same day against Danilo's line-by-line check (`docs/reviews/2026-12-03_c16-definitions_decisions-register.md`); Daniel's rulings of 2026-12-03 and 2026-12-04 added; corrected after the crew's review of pull request 13 (`docs/reviews/2026-12-04_c16-qa_rulings-1204.md`, `docs/reviews/2026-12-04_c16-definitions_rulings-1204.md`). Not yet read through by Daniel as a whole · **Owner:** Daniel decides; Danilo (`c16-definitions`) keeps this file in step · **Last updated:** 2026-12-08 (rulings N1-N7, the prologue)
+**Status:** collected 2026-12-03 from the design documents; corrected the same day against Danilo's line-by-line check (`docs/reviews/2026-12-03_c16-definitions_decisions-register.md`); Daniel's rulings of 2026-12-03 and 2026-12-04 added; corrected after the crew's review of pull request 13 (`docs/reviews/2026-12-04_c16-qa_rulings-1204.md`, `docs/reviews/2026-12-04_c16-definitions_rulings-1204.md`). Not yet read through by Daniel as a whole · **Owner:** Daniel decides; Danilo (`c16-definitions`) keeps this file in step · **Last updated:** 2026-12-08 (rulings N1-N10, the prologue)
 
 One line per ruling, with its date and the place it was recorded. **The source document is the record; this file is the index.** If the two differ, the source wins and this file is wrong: say so. A new ruling is written in its design document first, then added here in the same change. A ruling Daniel gives in a session, before any design document holds it, names the session as its source; this file is then its record until a design document catches up. "Built" below is what the source document says, not a fresh check of the code, unless the cell names a review note.
 
@@ -113,7 +113,10 @@ Note on A10. This register first listed "A10: one order per decision, tried and 
 | N4 | 2026-12-08 | The raid is a reset: nothing built, earned or stocked in the prologue survives it, and the prologue offers no choices that carry over. Act I starts from the same point for every house | same, ruling 4 | Not built (step P3) |
 | N5 | 2026-12-08 | The makers of building materials keep their kilns and sawmills and lose their stock | same, ruling 5 | Not built (step P1) |
 | N6 | 2026-12-08 | Every house owes an equal share of the ransom | same, ruling 6 | Not built (step P1) |
-| N7 | 2026-12-08 | The ransom debt is lenient: houses must survive it and then thrive; measured before the tuning counts as done | same, ruling 7; terms proposed in §7 K1 | Not built (steps P1, P2) |
+| N7 | 2026-12-08 | The ransom debt is lenient: houses must survive it and then thrive; measured before the tuning counts as done | same, ruling 7 | Not built (steps P1, P2) |
+| N8 | 2026-12-08 | Model-played houses remember the prologue as one line in their memory, with no effect on the books | same, ruling 8 | Not built (step P3) |
+| N9 | 2026-12-08 | The same purse for every house at the 1586 start, whatever its trade; the amount is set by measurement | same, ruling 9 | Not built (steps P1, P2) |
+| N10 | 2026-12-08 | The ransom's terms: 8 turns' grace, payment only from surplus, the rest forgiven at turn 40 | same, ruling 10; §7 K1 | Not built (step P1) |
 
 ### Art and the stream
 | # | Date | Ruling | Source | Carried out (per the source) |
