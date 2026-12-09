@@ -969,7 +969,9 @@ class Market:
             classes = ["town"]
             purse = {"town": float(town.consumer_budget)}
             parts = {"town": dict(consumer_demand)}
-        unlimited = sum(purse.values()) <= 0          # as before: no budget at all is not a stop (turn 1)
+        # One pooled buyer keeps the rule before 2026-12-09: no budget at all is no stop (it made money
+        # from nothing; turn 1 has its seed gold). A class with no gold buys nothing.
+        unlimited = classes == ["town"] and sum(purse.values()) <= 0
         spent = {c: 0.0 for c in classes}
         bought = {c: {} for c in classes}             # what each class bought of each good, for itself
         vol: Dict[str, float] = {}                    # bought this turn, per good (both the good's buyers and a substitute's)
@@ -985,6 +987,13 @@ class Market:
             """Split qty units at `price` among the classes by what each still wants, each held to
             what its purse can pay; what one cannot take goes to the others."""
             got = {c: 0.0 for c in want}
+            if len(want) == 1:                          # one buyer: the arithmetic of the pooled purse, exactly
+                c = next(iter(want))
+                take = min(qty, want[c])
+                if price > 0 and not unlimited:
+                    take = min(take, (purse[c] - spent[c]) / price)
+                got[c] = max(0.0, take)
+                return got
             for _round in range(len(want) + 1):
                 live = {c: want[c] - got[c] for c in want
                         if want[c] - got[c] > 1e-9 and (price <= 0 or left(c) - got[c] * price > 1e-9)}
@@ -1005,7 +1014,7 @@ class Market:
             good's own buyers and again for households buying it as a substitute (config.SUBSTITUTES).
             Buyers who come back to a good walk on along the demand curve its own buyers walked:
             curve_qty is the whole demand the curve is drawn for, curve_done what was bought along it before."""
-            want = {c: q for c, q in want.items() if q > 1e-12}
+            want = {c: q for c, q in want.items() if q > 0}
             demand_qty = sum(want.values())
             if demand_qty <= 0:
                 return {}
@@ -1030,9 +1039,9 @@ class Market:
             for offer in offers:
                 rest = {c: want[c] - got_all[c] for c in want}
                 remaining = sum(rest.values())
-                if remaining <= 1e-12:
+                if remaining <= 0:
                     break
-                if not any(rest[c] > 1e-12 and left(c) - 0.0 > 1e-9 for c in rest):
+                if not any(rest[c] > 0 and left(c) > 0 for c in rest):
                     break                               # every class that still wants it has spent its purse
 
                 fill_qty = min(offer.quantity, remaining, _caps.get(id(offer), offer.quantity))
@@ -1054,7 +1063,7 @@ class Market:
                 price = self._clamp_price(resource, offer.ask_price)
                 took = share(fill_qty, rest, price)     # each class within its purse
                 fill_qty = sum(took.values())
-                if fill_qty <= 1e-12:
+                if fill_qty <= 0:
                     break
 
                 revenue  = fill_qty * price
@@ -1125,7 +1134,7 @@ class Market:
             # reserve (the subsistence and informal economy), bought by the classes from their
             # purses like any other good.
             rest = {c: want[c] - got_all[c] for c in want}
-            if sum(rest.values()) > 1e-12 and resource in TOWN_SUPPLIES:
+            if sum(rest.values()) > 0 and resource in TOWN_SUPPLIES:
                 avail   = town.endowment.get(resource, 0.0)
                 draw    = min(sum(rest.values()), town.for_sale(resource) if hasattr(town, "for_sale") else avail)
                 # The reserve sells at the good's price so far this turn, else last turn's.
@@ -1250,10 +1259,9 @@ class Market:
             town.deduct_consumer_spend(spent["town"])
         else:
             town.strata_spent_this_turn = {c: 0.0 for c in town.strata_gold}
-            for c in classes:
-                pay = spent[c] if unlimited else min(spent[c], town.strata_gold[c])
-                town.strata_gold[c] -= pay
-                town.strata_spent_this_turn[c] = pay
+            for c in classes:                           # spent never passes the purse (share), so nothing is refunded
+                town.strata_gold[c] -= spent[c]
+                town.strata_spent_this_turn[c] = spent[c]
 
         return records, unmet
 

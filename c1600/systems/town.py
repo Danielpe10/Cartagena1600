@@ -935,7 +935,7 @@ class Town:
         STRATA_BASE_DEMAND, each row weighed by how many people the class has (the rows are
         written for the classes at their usual size, DEMAND_SCALE_POP). A good no row names goes
         to the class config.CLASS_BUYER names, or else by headcount."""
-        base = {"poor": 0.60, "middle": 0.30, "high": 0.10}
+        base = {"poor": config.STRATA_POOR_SHARE, "middle": config.STRATA_MIDDLE_SHARE, "high": config.STRATA_HIGH_SHARE}
         out: Dict[str, Dict[str, float]] = {}
         goods = {g for r in config.STRATA_BASE_DEMAND.values() for g in r}
         for g in goods:
@@ -960,7 +960,8 @@ class Town:
             f = self._class_frac.get(g)
             if f is None:
                 shares = shares or self.class_shares()
-                f = shares.get(g, {"poor": 0.6, "middle": 0.3, "high": 0.1})
+                f = shares.get(g, {"poor": config.STRATA_POOR_SHARE, "middle": config.STRATA_MIDDLE_SHARE,
+                                   "high": config.STRATA_HIGH_SHARE})
             for c in out:
                 out[c][g] = q * f.get(c, 0.0)
         return out

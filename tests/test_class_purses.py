@@ -90,3 +90,52 @@ def test_money_balances_and_every_class_spends_from_its_own_purse_in_a_rule_run(
             assert abs(log["flows"]["unexplained"]) < 1.0
             assert all(e.town.strata_gold[c] >= -1e-6 for c in e.town.strata_gold)
         assert all(v > 0 for v in log["town"]["strata_spent"].values())
+
+
+def test_a_class_in_debt_buys_nothing_and_is_refunded_nothing():
+    with golden.clean_room():
+        e, town, seller = _world({"poor": -500.0, "middle": 1e6, "high": 1e6})
+        town._class_frac = {"bread": {"poor": 0.6, "middle": 0.3, "high": 0.1}}
+        _clear(town, seller, {"bread": 10.0}, [("bread", 100.0, BASE_PRICES["bread"])])
+        assert town.strata_gold["poor"] == -500.0 and town.strata_spent_this_turn["poor"] == 0.0
+
+
+def test_turning_away_on_price_is_each_class_s_own():
+    with golden.clean_room():
+        e, town, seller = _world({"poor": 1e6, "middle": 0.0, "high": 1e6})
+        town._class_frac = {"bread": {"poor": 0.5, "middle": 0.5, "high": 0.0}}
+        town._subst_spill = {"bread": 5.0}                      # 2.5 loaves' worth each for the poor and the middle
+        _clear(town, seller, {"bread": 0.0}, [("flour", 100.0, BASE_PRICES["flour"])])
+        meets = config.SUBSTITUTES["bread"][2]
+        assert abs(town.class_substituted["poor"].get("bread", 0.0) - 2.5 * meets) < 1e-9   # the poor bake their own part
+        assert town.class_substituted["middle"].get("bread", 0.0) == 0.0                   # the middle, with no gold, cannot
+
+
+def test_a_class_s_share_follows_its_headcount():
+    with golden.clean_room():
+        e, town, _s = _world({"poor": 0.0, "middle": 0.0, "high": 0.0})
+        town.strata_fracs = {"poor": 0.60, "middle": 0.30, "high": 0.10}
+        before = town.class_shares()["bread"]["middle"]
+        town.strata_fracs = {"poor": 0.30, "middle": 0.60, "high": 0.10}
+        assert town.class_shares()["bread"]["middle"] > before
+
+
+def test_what_a_class_buys_for_its_own_kitchen_is_its_own():
+    with golden.clean_room():
+        e = SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")
+        e.run_turn()
+        # Grain bought to grind at home is the poor's (STRATA_DIRECT_DEMAND), so their part of the
+        # town's grain is larger than their row of the basket alone would give.
+        assert e.town._class_frac["grain"]["poor"] > e.town.class_shares()["grain"]["poor"]
+
+
+def test_the_pooled_purse_when_class_purses_are_off(monkeypatch):
+    monkeypatch.setattr(config, "CLASS_PURSES", False)
+    with golden.clean_room():
+        e = SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")
+        for _ in range(3):
+            log = e.run_turn()
+            assert abs(log["flows"]["unexplained"]) < 1.0
+        assert e.town.class_bought == {}                         # contentment by the pooled reckoning (E20)
+        spent = log["town"]["strata_spent"]
+        assert all(v > 0 for v in spent.values())                # every class pays its share of one bill

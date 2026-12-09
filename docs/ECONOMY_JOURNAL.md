@@ -29,14 +29,14 @@ Each column is one scorecard. Its file is named in the header.
 |---|---|---|---|
 | Unexplained money, worst turn (< 1.0) | 0.0 | 0.0 | 0.0 |
 | Houses failed at turn 100 (≈ ≤ 4) | 0 | 0 | 0.5 |
-| Houses failed at turn 200, six seeds | 25 | 31 | 21 |
+| Houses failed at turn 200, six seeds | 25 | 31 | 18 |
 | Goods at a bound 10 turns running (≤ 3) | 0 | 0.17 | 0 |
-| Contentment from turn 50 (≥ 0.55) | 0.687 | 0.775 | 0.702 * |
-| Poor / middle / high | 0.709 / 0.679 / 0.584 | 0.803 / 0.769 / 0.624 | 0.717 / 0.694 / 0.619 * |
-| Households' spending ÷ what they asked (≥ 0.6) | 0.343 | 0.323 | 0.335 |
-| Hands at work ÷ room (≥ 0.6) | 0.460 | 0.441 | 0.476 |
+| Contentment from turn 50 (≥ 0.55) | 0.687 | 0.775 | 0.701 * |
+| Poor / middle / high | 0.709 / 0.679 / 0.584 | 0.803 / 0.769 / 0.624 | 0.716 / 0.693 / 0.619 * |
+| Households' spending ÷ what they asked (≥ 0.6) | 0.343 | 0.323 | 0.333 |
+| Hands at work ÷ room (≥ 0.6) | 0.460 | 0.441 | 0.467 |
 | Houses' share of the money | 0.940 | 0.943 | 0.931 |
-| Bread / fresh fish / flour / grain basket | 0.33 / 0.54 / 0.60 / 0.81 | 0.44 / 0.88 / 0.82 / 0.84 | 0.45 / 0.83 / 0.76 / 0.75 |
+| Bread / fresh fish / flour / grain basket | 0.33 / 0.54 / 0.60 / 0.81 | 0.44 / 0.88 / 0.82 / 0.84 | 0.46 / 0.83 / 0.75 / 0.75 |
 
 \* With class purses, contentment is what each class bought with its own purse. Before, it was the town's purchases shared among the classes by their baskets. The two are not the same measure: the class-purses figure is the stricter one, and the honest one.
 
@@ -107,20 +107,38 @@ Neither has an owner yet.
 - **Off switch.** `config.CLASS_PURSES = False` brings back the one pooled purse.
 
 **Evidence.**
-- The scoreboard above. 21 houses failed, against 25 on `main` and 31 on PR #58. That is the cure for PR #58's extra failures.
-- On the 1600 start and the other rosters (two seeds, 100 turns): failures 16 → 13 against `main` (`default` 5 → 3 and 4 → 3; `ciudad` 3 → 2 and 4 → 4; `cartagena_1600` 0 → 1 and 0 → 0). Population ends 4 to 8% lower on `cartagena_1600` and `default`. Growth there is held by housing.
+- The scoreboard above (after the QA fixes). 18 houses failed, against 25 on `main` and 31 on PR #58. That is the cure for PR #58's extra failures. The first scorecard, before the fixes, gave 21.
+- On the 1600 start and the other rosters (seeds 1700 and 42, 100 turns, before the QA fixes): failures 16 → 13 against `main` (`default` 5 → 3 and 4 → 3; `ciudad` 3 → 2 and 4 → 4; `cartagena_1600` 0 → 1 and 0 → 0). Population ends 4 to 8% lower on `cartagena_1600` and `default`. Growth there is held by housing.
 - Tests: `tests/test_class_purses.py`, five tests:
   - an empty purse buys nothing;
   - the poor do not pay for chocolate;
   - a short offer is shared within purses;
   - contentment is what each class got;
   - money balances in a rule run.
-- Two tests changed:
+- Four tests changed:
   - The E20 contentment tests now clear the classes' purchases. They test the pooled reckoning, which is still used when `CLASS_PURSES` is off.
-  - The guild test counts sales over the guild's six turns, not the last one. One turn's prices can leave a member just off the floor (±0.5%), and the class purses moved that turn's prices.
+  - The guild test now has both members ask the floor each turn, as a member keeping it does. Before, it passed with sharing removed (QA finding 1).
+  - In `tests/test_substitution.py`, the contentment test clears the class credit too, and the after-the-luxuries test gives the high class the purse and both goods.
 
 **Open.**
-- Half a house a seed now fails before turn 100 (none on `main` or PR #58). Who and why: not yet traced.
+- Half a house a seed fails before turn 100 (none on `main` or PR #58): La Casa Flamenca (turn 78 on seed 42, 80 on seed 7) and El Armador Criollo (turn 65 on seed 123), export merchants that sell nothing to the town. With purses off, Flamenca recovers. Why: not yet traced (QA, finding "early failures").
+- **The middle class's money sits unspent** (QA finding 4). With purses on, the middle purse peaks at 7,000 to 28,000 between turns 30 and 150 on every seed (about 1,300 to 2,700 with purses off); on seed 7 it holds 23,659 at turn 200, about 10% of the money. The goods it wants are short (bread: 3.7 bought of 24.3 wanted). The cure is supply (licences), and money that waits for goods is idle money.
 - The high class is the least content (0.62): its luxuries are not made in the 1586 scenario.
-- Bread's basket is 0.45 for the town, and about 0.26 to 0.30 for the poor (seeds 1700 and 42).
+- Bread's basket is 0.46 for the town, and about 0.26 to 0.30 for the poor (seeds 1700 and 42, turns 150 to 200).
 - Clothing demand swings from 9 to 61 a turn in the guild test's run, on both the pooled and the class purses. Not traced.
+
+### 2026-12-09 — QA on the class purses: AMBER, fixed (branch `class-purses`)
+
+**Review.** `reviews/2026-12-09_c16-qa_class-purses.md`. The claims held in 24 runs: four rosters, both starts, three eras, purses on and off, a player, a save and load. Unexplained money stayed 0.0 and no purse went below 0. Seven findings:
+
+| Finding | Status |
+|---|---|
+| 1. The guild test passed with sharing removed | **Fixed.** Members ask the floor each turn; the test fails with sharing removed |
+| 2. Most of the new behaviour had no test | **Fixed.** Five tests: a class in debt, price-moved demand by class, headcount, the kitchen, the pooled purse when off. Each fails with its defect put back. Not covered: the guild cap reckoned on full want |
+| 3. A negative class purse was refunded from nothing | **Fixed.** A class spends only what its purse holds and is never refunded. The old "no budget is no stop" rule now applies only to the pooled purse |
+| 4. The middle class's money sits unspent | **Open.** Recorded above |
+| 5. Hard-coded class shares | **Fixed** (`config.STRATA_*_SHARE`) |
+| 6. `CLASS_PURSES = False` drifted from 22d75db on seed 1700 | **Fixed.** One buyer now takes the pooled purse's arithmetic exactly; seeds 1700 and 42 hash identical over 200 turns |
+| 7. Journal wording | **Fixed** (this file) |
+
+**Evidence.** Scorecard re-run after the fixes (`eval_econ_class-purses.md`): 18 houses failed, against 21 before the fixes. The house-builders are 12 of the 18 (tejar 4, lime kiln 3, sawmill 3, brick kiln 2). 535 tests pass.

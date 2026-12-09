@@ -41,7 +41,7 @@
   "contentment": 0.713,
   "class_contentment": {
    "poor": 0.726,
-   "middle": 0.719,
+   "middle": 0.718,
    "high": 0.62
   },
   "spent_over_asked": 0.321,
@@ -64,30 +64,30 @@
   "failed_100": 1,
   "failed_end": 5,
   "failed_names": [
+   "Aserradero del R\u00edo",
    "Calera de la Bah\u00eda",
-   "Horno de Ladrillo",
    "La Casa Flamenca",
    "Tabaquer\u00eda Valverde",
    "Tejar de Turbaco"
   ],
   "pinned": [],
-  "contentment": 0.694,
+  "contentment": 0.689,
   "class_contentment": {
-   "poor": 0.717,
-   "middle": 0.61,
-   "high": 0.689
+   "poor": 0.709,
+   "middle": 0.612,
+   "high": 0.69
   },
-  "spent_over_asked": 0.295,
+  "spent_over_asked": 0.299,
   "basket": {
-   "grain": 0.77,
-   "flour": 0.72,
-   "bread": 0.35,
-   "fresh_fish": 0.82,
-   "salted_fish": 0.96
+   "grain": 0.76,
+   "flour": 0.64,
+   "bread": 0.45,
+   "fresh_fish": 0.8,
+   "salted_fish": 0.95
   },
-  "money": 244449,
-  "houses_share": 0.856,
-  "hands_over_room": 0.437,
+  "money": 248064,
+  "houses_share": 0.858,
+  "hands_over_room": 0.434,
   "pop": 25000,
   "houses": 41
  },
@@ -116,7 +116,7 @@
    "fresh_fish": 0.84,
    "salted_fish": 0.95
   },
-  "money": 281461,
+  "money": 281460,
   "houses_share": 0.951,
   "hands_over_room": 0.527,
   "pop": 25000,
@@ -157,34 +157,31 @@
   "seed": 123,
   "unexplained_max": 0.0,
   "failed_100": 1,
-  "failed_end": 6,
+  "failed_end": 3,
   "failed_names": [
-   "Aserradero del R\u00edo",
    "Calera de la Bah\u00eda",
    "Casa de los Genoveses",
-   "El Armador Criollo",
-   "Horno de Ladrillo",
-   "Tejar de Turbaco"
+   "El Armador Criollo"
   ],
   "pinned": [],
-  "contentment": 0.674,
+  "contentment": 0.673,
   "class_contentment": {
-   "poor": 0.658,
-   "middle": 0.727,
-   "high": 0.61
+   "poor": 0.66,
+   "middle": 0.722,
+   "high": 0.605
   },
-  "spent_over_asked": 0.351,
+  "spent_over_asked": 0.336,
   "basket": {
-   "grain": 0.76,
-   "flour": 0.51,
-   "bread": 0.71,
-   "fresh_fish": 0.83,
-   "salted_fish": 0.93
+   "grain": 0.75,
+   "flour": 0.52,
+   "bread": 0.7,
+   "fresh_fish": 0.81,
+   "salted_fish": 0.94
   },
-  "money": 221109,
-  "houses_share": 0.94,
-  "hands_over_room": 0.5,
-  "pop": 24595,
+  "money": 224001,
+  "houses_share": 0.942,
+  "hands_over_room": 0.449,
+  "pop": 25000,
   "houses": 41
  }
 ]
