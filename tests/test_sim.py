@@ -476,9 +476,9 @@ def test_gremio_forms_holds_the_floor_and_shares_the_market():
     assert aa.apply(e, a, "JOIN clothing", e.turn)[0] is False                           # cannot accept one's own
     assert aa.apply(e, b, "JOIN ropa", e.turn, {"clothing": "ropa"})[0]
     assert e.gremios.gremios["clothing"].members == [a, b]
+    sold = {}                                   # over the six turns: one turn's prices may leave a member just off the floor
     for _ in range(6):
         log = e.run_turn()
-        sold = {}
         for tr in log["trades"]:
             if tr["resource"] == "clothing" and tr["buyer"] == "TOWN" and tr["seller"] in (a, b):
                 assert tr["price"] >= 24 * 0.995                                         # the floor holds
