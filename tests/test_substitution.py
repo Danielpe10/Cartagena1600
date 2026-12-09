@@ -186,3 +186,42 @@ def test_the_staple_works_make_more_a_hand_and_buy_their_inputs_in_step(monkeypa
     monkeypatch.setattr(config, "STAPLE_LABOUR_MULT", {"bread": 2.0})
     want_2 = bakery.desired_purchase("flour")
     assert want_1 > 0 and abs(want_2 - 2 * want_1) < 1e-6          # twice the batches, twice the flour
+
+
+def test_a_substitutes_own_shortfall_is_not_hidden_by_households_turning_to_it():
+    with golden.clean_room():
+        e, town, seller = _world()
+        town._subst_spill = {}
+        demand = {"bread": 10.0, "flour": 5.0}
+        town._last_demand = dict(demand)
+        m = _market([(seller.id, "flour", 4.0, BASE_PRICES["flour"])])     # 4 flour, 5 wanted for itself
+        recs, unmet = m._fill_consumer_demand(dict(demand), {seller.id: seller}, town, 1)
+        assert abs(unmet["flour"] - 1.0) < 1e-9                              # its own buyers: 4 of 5
+        assert "bread" not in town.substituted                               # nothing left for the bakers at home
+
+
+def test_with_no_chain_nobody_turns_away_on_price(monkeypatch):
+    monkeypatch.setattr(config, "SUBST_DEPTH", 0)
+    with golden.clean_room():
+        e, town, _s = _world()
+        demand = {"bread": 100.0}
+        town._apply_food_substitution(demand, {"bread": BASE_PRICES["bread"] * 3.5, "flour": 1.0})
+        assert town._subst_spill == {} and demand["bread"] == 100.0
+
+
+def test_substitutes_after_the_luxuries_when_asked(monkeypatch):
+    def bought(after):
+        monkeypatch.setattr(config, "SUBST_AFTER_ALL", after)
+        with golden.clean_room():
+            e, town, seller = _world()
+            town._subst_spill = {}
+            town.strata_gold = {"poor": 250.0, "middle": 0.0, "high": 0.0}   # the purse: the chocolate or the fish
+            demand = {"fresh_fish": 10.0, "salted_fish": 0.0, "chocolate": 5.0}
+            town._last_demand = dict(demand)
+            m = _market([(seller.id, "salted_fish", 50.0, BASE_PRICES["salted_fish"]),
+                         (seller.id, "chocolate", 50.0, BASE_PRICES["chocolate"])])
+            recs, _u = m._fill_consumer_demand(demand, {seller.id: seller}, town, 1)
+            return {g: sum(r.quantity for r in recs if r.resource == g) for g in ("salted_fish", "chocolate")}
+    first, last = bought(False), bought(True)
+    assert first["salted_fish"] > 0 and first["chocolate"] < 5.0            # food first, the chocolate short
+    assert last["chocolate"] == 5.0 and last["salted_fish"] == 0.0           # the chocolate first, nothing left

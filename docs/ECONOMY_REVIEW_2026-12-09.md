@@ -21,7 +21,7 @@ The run review of 2026-12-08 (`RUN_REVIEW_2026-12-08.md`, on PR #57) found one b
 6. **Together**, six seeds, 200 turns:
    - contentment 0.658 → 0.732;
    - bread's basket 33% → 44%, fresh fish 54% → 88%, flour 60% → 82%;
-   - **one more house fails in each run** (25 → 31 over six seeds), mostly makers of luxuries and of sugar, tobacco and timber. Food now comes before chocolate in the one shared purse, so the sellers of luxuries sell less (§5).
+   - **six more houses fail over the six runs** (25 → 31; by seed 7→5, 3→7, 3→4, 3→4, 3→4, 6→7), mostly makers of luxuries and of sugar, tobacco and timber. Food now comes before chocolate in the one shared purse, so the sellers of luxuries sell less (§5).
 7. **Neither breaks the bakery.** A lone baker at 3.5 times base still ends 100 turns with about 67,000 pesos against about 8,000 under its rules (§6). Bread's demand is inelastic (−0.25) and nobody can open a second bakery. That needs entry (§8) and the Cabildo's price on bread.
 
 ---
@@ -30,7 +30,7 @@ The run review of 2026-12-08 (`RUN_REVIEW_2026-12-08.md`, on PR #57) found one b
 
 | Step | Where | What it does |
 |---|---|---|
-| How much | `town.consumer_demand` | Each good: base × population ÷ 5,000 × (last price ÷ base) ^ elasticity, with a floor. Staples −0.10 to −0.30; luxuries −1.0 to −1.5 (ruling E7). A good bought mostly by one class gets up to +20/30/40% when that class's purse is full (`STRATA_GOODS`). Households also buy grain, flour and fish to cook at home (`STRATA_DIRECT_DEMAND`, 30% floor) |
+| How much | `town.consumer_demand` | Each good: base × population ÷ 8,000 (`DEMAND_SCALE_POP`) × (last price ÷ base) ^ elasticity, with a floor. Staples −0.10 to −0.30; luxuries −1.0 to −1.5 (ruling E7). A good bought mostly by one class gets up to +20/30/40% when that class's purse is full (`STRATA_GOODS`). Households also buy grain, flour and fish to cook at home (`STRATA_DIRECT_DEMAND`, 30% floor) |
 | On price | `town._apply_food_substitution` | **New (§4).** Part of a dear good's demand turns to its substitute |
 | Who sells | `market._fill_consumer_demand` | One pooled purse for all classes (the sum of the three). Goods in a fixed order, staples first. Each good: cheapest offers for their quality, along the demand curve at each offer's price (E7), then the town's reserve. The purse stops buying when spent |
 | For want of sellers | same | **New (§4).** What was still wanted turns to the substitute |
@@ -124,7 +124,7 @@ With substitution off, the new code gives the same run as before on seed 1700 (b
 **On the 1600 start**, and on the other rosters (two seeds of 100 turns each, this branch against `main`):
 - **Houses failed:** the same on every run (`default` 5 / 5, 4 / 4; `ciudad` 3 / 3, 4 / 4; `cartagena_1600` 0 / 0, 0 / 0).
 - **Contentment:** rises on `cartagena_1600` (0.682 → 0.749, 0.714 → 0.764); about level on the others.
-- **Population:** ends 4 to 6% lower on `cartagena_1600` and on `default` seed 1700, 1 to 3% lower on `ciudad`, level on `default` seed 42.
+- **Population:** ends 4 to 7% lower on `cartagena_1600` and on `default` seed 1700 (−6.9%), 1 to 3% lower on `ciudad`, level on `default` seed 42.
   - Growth there is held by housing, not contentment: on `cartagena_1600` seed 1700 the treasury ended lower (1,682 → 1,272), the Governor built less housing (19,662 → 18,956), and the city was short of housing on 52 turns against 44. These are first-sweep figures, before the stocking fix.
   - Cheaper food carries less sales tax. Not traced further.
 
@@ -186,7 +186,7 @@ Daniel, in session: a licence is needed to operate each building or shop; what i
 An encomienda is not a licence to make a product. It was a grant of the **tribute of an indigenous town** (a *pueblo de indios*) to a Spanish vecino, the *encomendero*, for a set number of lives. The holder had duties in return: to protect the town and to pay for its religious teaching (the *doctrina*).
 - **Tribute was paid in kind.** `LORE_1586.md` has the towns round Cartagena (Turbaco and others) paying in maize and cassava, and the encomienda estates as what fed the city.
 - **Personal service was forbidden and went on anyway.** The bogas of Mompox are one example (`LORE_1586.md`).
-- **The towns' people died in great numbers.** There was smallpox in 1587. By the 1600s, Cartagena's encomenderos were a declining class living on rents.
+- **The towns' people died in great numbers.** `LORE_1586.md` notes many deaths in a smallpox of 1587, a LIKELY fact, not a confirmed one. Borrego Plá's study of the province's encomienda and indigenous population, 1586 to 1612, is the source to read before building.
 
 The product grants of the time were different institutions:
 - **Licencia.** The right to open a trade (ruling E38).
@@ -225,13 +225,13 @@ That is history, and it is also a choice for a model-played house to weigh, whic
 - The poor pay a share of the chocolate. When the purse runs out, the goods late in the order go unbought for everyone.
 - A class's contentment is its basket filled, averaged over goods that all weigh the same.
 
-What each class earns (seed 1700, 1586 start, a turn, the last 50 of 200 turns; each person's share is figured from 25,000 people):
+What each class earns (this branch, seed 1700, 1586 start, a turn, the last 50 of 200 turns; each person's share is figured from 25,000 people):
 
 | Class | Income | A person | Where from | Spent |
 |---|---|---|---|---|
-| Poor (60%) | 1,317 | 0.09 | wages 258, the situado 200, storage 126, crews 144, sanitation, rent; plus subsistence 407 | 1,298 |
-| Middle (30%) | 1,393 | 0.19 | wages 663, the situado 300, guards 301, building 84 | 1,372 |
-| High (10%) | 1,371 | 0.55 | house profits 1,271, the situado 100 | 1,408 |
+| Poor (60%) | 1,299 | 0.09 | wages 234, the situado 200, storage 147, crews 112, sanitation, rent; plus subsistence 410 | 1,275 |
+| Middle (30%) | 1,265 | 0.17 | wages 596, guards 310, the situado 300, building | 1,240 |
+| High (10%) | 1,096 | 0.44 | house profits 996, the situado 100 | 1,139 |
 
 Every class spends what it earns each turn and holds about one turn's income.
 
@@ -257,43 +257,43 @@ Common to all three, and missing here:
 
 ## 10. Is money circulating?
 
-Not well. Seed 1700, 1586 start, a rule run (seed 42 is the same within a few percent):
+Not well. This branch, seed 1700, 1586 start, a rule run; seed 42 ends higher (272,940 at turn 200) with the same shares:
 
 | Turn | Money in the city | Houses | Merchants | Households | Treasury | Population |
 |---|---|---|---|---|---|---|
-| 20 | 57,266 | 49,805 (87%) | 4,193 | 2,145 | 456 | 8,000 |
-| 100 | 131,063 | 120,544 (92%) | 4,720 | 3,589 | 1,717 | 16,931 |
-| 200 | 266,517 | 252,102 (95%) | 4,829 | 4,064 | 3,195 | 25,000 |
+| 20 | 56,826 | 49,568 (87%) | 4,231 | 1,912 | 416 | 8,000 |
+| 100 | 119,815 | 110,808 (92%) | 3,410 | 3,667 | 1,436 | 17,756 |
+| 200 | 221,684 | 208,952 (94%) | 3,369 | 3,655 | 3,130 | 25,000 |
 
-- **Money enters and does not leave the houses.** Net, about 1,300 a turn comes into the city from outside in the last 50 turns:
-  - in: exports 1,015, the situado 600, the Crown's gold 350, subsistence 407;
-  - out: imports 402, the countryside's reserve 363, insurance and losses about 100.
-  
-  Almost all of it ends in the houses' chests. By turn 200 the houses hold about 60 turns of what the whole town spends.
-- **The houses have nothing to spend it on.** They cannot open a building (§7.1). Their profits paid out to the high class (1,271 a turn) are less than what they gain. The idle-gold levy is off (ruling E5).
-- **Households live hand to mouth.** All three classes spend each turn what they earn. Wages are a small part of it (the poor 258 a turn, the middle 663).
+- **Money enters and does not leave the houses.** Net, about 1,000 a turn comes into the city from outside in the last 50 turns:
+  - in: exports 643 (989 on seed 42), the situado 600, the Crown's gold 350, subsistence 410;
+  - out: imports 491, the countryside's reserve 356, insurance and losses about 90.
+
+  Almost all of it ends in the houses' chests. By turn 200 the houses hold about 57 turns of what the whole town spends.
+- **The houses have nothing to spend it on.** They cannot open a building (§7.1). Their profits paid out to the high class (996 a turn) are less than what they gain. The idle-gold levy is off (ruling E5).
+- **Households live hand to mouth.** All three classes spend each turn about what they earn. Wages are a small part of it (the poor 234 a turn, the middle 596).
 - **What would make it circulate:**
   - Investment: licences and new buildings (§8). The licence fee and the building's work go to the Real Caja and to the builders' wages.
   - Owners drawing their profit when the chest is idle.
   - The Church's censo, already proposed in `PROLOGUE_1585.md` K4 (on PR #53).
 
-  Licences are the one Daniel has already ruled on, and they fix supply and circulation together.
+  Licences are the one Daniel has already ruled on, and they fix entry and circulation together.
 
 ---
 
 ## 11. The fleet
 
-Seed 1700, last 50 of 200 turns, a turn:
-- **The five merchant houses** buy about 520 a turn of local goods: clothing 189, chocolate 117, cloth 66, cacao paste 64, cured tobacco 25, cured meat 16, and small amounts of others. They sell them abroad.
-  - Exports pay the city about 1,015 a turn, its largest inflow.
-  - The merchants' own cash stays near 5,000 together from turn 20 to turn 200, between 370 and 1,500 each at the end. They neither grow nor fail.
-- **Routes** (ship-turns over 50 turns): Portobelo → Cartagena 286, Cartagena → Havana 202, Cartagena → Portobelo 145, Maracaibo both ways 47. Cargo by value: tools, clothing, chocolate, cacao paste, cloth, cured meat, bread, salted fish.
-- **What the town buys from ships** (imports sold in the market, a turn): bread 68, salted fish 35, cured meat 30, wine 11, paper 9, fine linen 9, grain 6. Bread is the largest: the fleet already covers part of the bread shortage. Grain, the root staple (§7.6), barely comes by sea.
+This branch, seed 1700, last 50 of 200 turns, a turn:
+- **The five merchant houses** buy about 300 a turn of local goods to sell abroad: clothing 96, chocolate 83, cloth 40, cacao paste 33, cured meat 10, and small amounts of others.
+  - Exports pay the city 643 a turn (989 on seed 42), with the situado its largest inflow.
+  - The merchants' own cash falls from 4,231 together at turn 20 to 3,410 at turn 100 and 3,369 at turn 200. Two end near nothing or below it (La Casa Flamenca 4, La Compañía Sevillana −156). They do not grow with the city.
+- **Routes** (ship-turns over 50 turns): Portobelo → Cartagena 276, Cartagena → Havana 169, Cartagena → Portobelo 134, a few to Havana and Maracaibo. Cargo by value: tools, clothing, chocolate, bread, cured meat, cloth, salted fish, cacao paste.
+- **What the town buys from ships** (imports sold in the market, a turn): bread 137, salted fish 36, cured meat 13, wine 10, smoked fish 9, molasses 8. Bread is the largest: the fleet already covers part of the bread shortage, and the city pays foreign bakers for it. Grain, the root staple (§7.6), barely comes by sea.
 
 What is missing:
 1. **Staples by sea.** Grain and flour from abroad when the city is short, as Cartagena drew flour from Spain and the interior. The bodega import queue answers unmet demand; grain and flour need to be in it at a price that pays.
 2. **The houses in the fleet.** Only the five merchants sail. A house could take a share in a voyage, or charter one. That is a use for idle money (§10), and a story the agents can tell.
-3. **Merchants that grow or fail** with their trade: today their cash is flat whatever happens.
+3. **Merchants that grow or fail** with their trade: today they slowly lose money while the city grows.
 4. **The fleet's season** (ruling E14) moving prices: the fleet's arrival should be when imported goods are cheap and exports are bought.
 
 ---
