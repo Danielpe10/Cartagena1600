@@ -327,7 +327,7 @@ class Workshop(Building):
         inter = self.chain.intermediate
         fin   = self.chain.finished
         recipe     = RECIPES[fin]
-        batches_w  = self.workers // max(1, recipe["workers"])
+        batches_w  = int(self.workers * config.STAPLE_LABOUR_MULT.get(fin, 1.0)) // max(1, recipe["workers"])
         inter_have = self.inventory.get(inter, 0.0)
         inter_per  = recipe["inputs"][inter]
         batches    = min(batches_w, int(inter_have / inter_per))
