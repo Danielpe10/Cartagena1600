@@ -1,6 +1,6 @@
 # Cartagena 1600 — the economy's demand side: substitution, staples, monopoly, licences
 
-**Status:** written 2026-12-09 on branch `economy-demand-review`, from `main` at `b47e923` · **For:** Daniel, and any session working on the economy · **Kind:** a review with two changes built (§4, §5) and one ruling recorded for later work (§8)
+**Status:** written 2026-12-09 on branch `economy-demand-review`, from `main` at `b47e923` · **For:** Daniel, and any session working on the economy · **Kind:** a review with two changes built (§4, §5), one ruling recorded for later work (§8), encomiendas and the other grants (§8b), and a review of demand by class, money and the fleet (§9-§11)
 
 The run review of 2026-12-08 (`RUN_REVIEW_2026-12-08.md`, on PR #57) found one baker holding 49,206 pesos after 100 turns by raising bread to its ceiling. Daniel asked for the economy to be the project's strongest part: substitution that works for every good, a full look at demand, staple works that make more, and licences to open a business (§8). All figures are rule-only runs (no model, free), seed 1700 unless six seeds are named (1700, 42, 7, 11, 99, 123), scenario `cartagena_1600`, the 1586 start unless the 1600 start is named. `python tools/staples_probe.py` reproduces §4 to §6.
 
@@ -10,11 +10,19 @@ The run review of 2026-12-08 (`RUN_REVIEW_2026-12-08.md`, on PR #57) found one b
 
 1. **Substitution never moved anything.** `town._apply_food_substitution` looked for a per-class table in the town's demand, which is `{good: qty}`. Tomas found this on 2026-12-04 (`reviews/2026-12-04_c16-qa_rulings-1204b.md`); it was still so on `main`.
 2. **The city is short of staples at every price.** Over 200 turns, households got 42% of the grain they asked for, 28% of the fresh fish, 35% of the bread, 53% of the flour. Almost every short turn is a want of sellers, not of money or of a fair price. Salted fish, cured meat and livestock were in surplus at the same time.
-3. **Supply cannot follow the city.** No house opens a building after the start (only the player can, and rebuilding restores what burned). A building tops out at 40 hands (`MAX_ABSOLUTE_WORKERS`). One bakery makes at most about 40 loaves a turn; a city of 25,000 asks for about 120.
+3. **Supply is held at the root.** Grain and fresh fish come from fields and boats that grow slowly, and everything else in the chain waits on them. A building is not the limit:
+   - The one bakery made at most 36 loaves in a turn, with 6 hands.
+   - Its ceiling is 40 hands at about 6 loaves a hand (`NPC_PRODUCTIVITY_MULT` 2.0 × 1.5 × skill and tools).
+   - The city asks for about 146 loaves a turn in the last 50 of 200 turns.
+   
+   What stops the bakery is flour, and what stops the mill is grain. No house opens a second building of any trade after the start, so a monopoly stays a monopoly (§6, §8).
 4. **Built: substitution for every good with a substitute**, on price and for want of sellers, the substitute's own buyers first, and counted toward contentment (§4).
 5. **Built: the staple works make 1.5 times a hand** (grain, fresh fish, flour, bread, salted fish; §5).
-6. Together, six seeds, 200 turns: contentment 0.658 → 0.732; bread's basket 33% → 45%, fresh fish 54% → 89%, flour 60% → 80%. No more houses fail.
-7. **Neither breaks the bakery.** A lone baker at 3.5 times base still ends 100 turns with about 65,000 pesos against about 8,000 under its rules (§6). Bread's demand is inelastic (−0.25) and nobody can open a second bakery. That needs entry (§8) and the Cabildo's price on bread.
+6. **Together**, six seeds, 200 turns:
+   - contentment 0.658 → 0.732;
+   - bread's basket 33% → 44%, fresh fish 54% → 88%, flour 60% → 82%;
+   - **one more house fails in each run** (25 → 31 over six seeds), mostly makers of luxuries and of sugar, tobacco and timber. Food now comes before chocolate in the one shared purse, so the sellers of luxuries sell less (§5).
+7. **Neither breaks the bakery.** A lone baker at 3.5 times base still ends 100 turns with about 67,000 pesos against about 8,000 under its rules (§6). Bread's demand is inelastic (−0.25) and nobody can open a second bakery. That needs entry (§8) and the Cabildo's price on bread.
 
 ---
 
@@ -49,7 +57,7 @@ The run review of 2026-12-08 (`RUN_REVIEW_2026-12-08.md`, on PR #57) found one b
 
 "Offered" counts the houses' and importers' offers; "bought" also counts the town's reserve, which is why grain bought is more than offered. The first five rows are what the city eats.
 
-What the makers made (six seeds, 200 turns, a turn's output in the first 50 turns and the last 50): grain 19 → 66, flour 15 → 70, bread 11 → 26, fresh fish 15 → 52, salted fish 16 → 84. They grow (capacity expands on sold-out turns), and in the last 50 turns grain, fresh fish and bread were still each about 100 short a turn.
+What the makers made (six seeds, 200 turns, a turn's output in the first 50 turns and the last 50): grain 19 → 66, flour 15 → 70, bread 11 → 26, fresh fish 15 → 52, salted fish 16 → 84. They grow (capacity expands on sold-out turns), and in the last 50 turns grain, fresh fish and bread were still each about 100 short a turn. The bakery is held by its flour, not its hands (§1.3).
 
 ---
 
@@ -82,31 +90,43 @@ With substitution off, the new code gives the same run as before on seed 1700 (b
 
 ## 5. The staple works make more a hand (built)
 
-`config.STAPLE_LABOUR_MULT`. In a mill or a workshop it is batches a hand, with inputs used in step (a busier bakery buys more flour). On a farm or a fishery it multiplies the harvest.
+`config.STAPLE_LABOUR_MULT`. In a mill or a workshop it is batches a hand; the building also stocks its inputs, caps its back-pressure and sizes its hiring by it, so a busier bakery buys more flour. On a farm or a fishery it multiplies the harvest.
 
-| Six seeds, 100 turns | Before | Substitution | + 1.5 a hand | + 2.0 | + 3.0 |
+| Six seeds, 100 turns | Before | 1.5 a hand only | Substitution | + 1.5 a hand | + 2.0 |
 |---|---|---|---|---|---|
-| Population | 16,254 | 17,304 | **17,777** | 17,350 | 16,593 |
-| Contentment, mean | 0.634 | 0.659 | **0.698** | 0.685 | 0.697 |
-| Houses failed | 0 | 0 | 0 | 0.17 | 0.17 |
-| Bread's basket got | 0.41 | 0.44 | 0.52 | 0.60 | 0.59 |
-| Fresh fish | 0.61 | 0.78 | 0.89 | 0.88 | 0.93 |
-| Flour | 0.46 | 0.54 | 0.68 | 0.52 | 0.56 |
-| Grain | 0.83 | 0.79 | 0.79 | 0.79 | 0.86 |
+| Population | 16,254 | 16,201 | 17,304 | **17,747** | 17,743 |
+| Contentment, mean | 0.634 | 0.651 | 0.659 | **0.700** | 0.704 |
+| Houses failed | 0 | 0 | 0 | 0 | 0.17 |
+| Bread's basket got | 0.41 | 0.47 | 0.44 | 0.54 | 0.59 |
+| Fresh fish | 0.61 | 0.69 | 0.78 | 0.89 | 0.92 |
+| Flour | 0.46 | 0.56 | 0.54 | 0.65 | 0.64 |
+| Grain | 0.83 | 0.77 | 0.79 | 0.79 | 0.82 |
 
-**1.5 is set.** Beyond it the city is fed no better (grain holds the chain) and grows less.
+**1.5 is set.** 2.0 feeds the city a little better and grows it no more, and a house failed on one seed of six. A first sweep, before the stocking and hiring were scaled (QA, `reviews/2026-12-09_c16-qa_economy-demand-review.md` finding 1), gave the same choice.
 
-| Six seeds, 200 turns | Before | Substitution | + 1.5 a hand |
+| Six seeds, 200 turns | Before | This branch | Substitutes bought after the luxuries |
 |---|---|---|---|
 | Population | 24,141 | 25,000 (the cap) | 25,000 |
-| Contentment, mean | 0.658 | 0.683 | 0.732 |
-| Houses failed | 4.2 | 4.2 | 4.3 |
-| Houses' cash | 237,638 | 246,552 | 253,189 |
-| Bread / fresh fish / flour / grain basket | 0.33 / 0.54 / 0.60 / 0.81 | 0.36 / 0.71 / 0.66 / 0.78 | 0.45 / 0.89 / 0.80 / 0.84 |
+| Contentment, mean | 0.658 | 0.732 | 0.688 |
+| Houses failed, all six seeds | 25 | 31 | 27 |
+| Houses' cash | 237,638 | 242,788 | 236,098 |
+| Bread / fresh fish / flour / grain basket | 0.33 / 0.54 / 0.60 / 0.81 | 0.44 / 0.88 / 0.82 / 0.84 | 0.36 / 0.66 / 0.71 / 0.86 |
 
-**On the 1600 start**, and on the other rosters, it is mixed. These are two seeds of 100 turns each.
-- **`cartagena_1600`:** contentment rises (0.682 → 0.737, 0.714 → 0.750) and the population ends 2 to 3% lower. Growth is held by housing, not contentment. The treasury ends lower (1,682 → 1,272 on seed 1700), the Governor builds less housing (19,662 → 18,956), and the city is short of housing on 52 turns, against 44. Cheaper food carries less sales tax; this was not traced further.
-- **`default` and `ciudad`:** one or two more houses fail on two seeds of four (`default` 5 → 7 and 4 → 4; `ciudad` 3 → 4 and 4 → 5).
+**Who fails.**
+- **On `main`:** the makers of building materials, in most seeds (the tejar in all six, the brick kiln in five). This is the construction economy's open problem, not this change.
+- **The six more on this branch:**
+  - the sawmill, twice;
+  - one each: sugar mill, trapiche, tobacco house, El Armador Criollo.
+
+  The cause, found by Tomas: the town's one shared purse now buys food substitutes before the luxuries, so households' total spending stays the same while rum, cigars and chocolate sell less (on `default`, 60 turns: rum −25%, cigars −29%, chocolate −16%).
+- **Option for Daniel.** `config.SUBST_AFTER_ALL` buys substitutes after the luxuries, from what the purse has left. It is off. The cure for both is each class buying from its own purse (§9).
+
+**On the 1600 start**, and on the other rosters (two seeds of 100 turns each, this branch against `main`):
+- **Houses failed:** the same on every run (`default` 5 / 5, 4 / 4; `ciudad` 3 / 3, 4 / 4; `cartagena_1600` 0 / 0, 0 / 0).
+- **Contentment:** rises on `cartagena_1600` (0.682 → 0.749, 0.714 → 0.764); about level on the others.
+- **Population:** ends 4 to 6% lower on `cartagena_1600` and on `default` seed 1700, 1 to 3% lower on `ciudad`, level on `default` seed 42.
+  - Growth there is held by housing, not contentment: on `cartagena_1600` seed 1700 the treasury ended lower (1,682 → 1,272), the Governor built less housing (19,662 → 18,956), and the city was short of housing on 52 turns against 44. These are first-sweep figures, before the stocking fix.
+  - Cheaper food carries less sales tax. Not traced further.
 
 ---
 
@@ -119,7 +139,7 @@ With demand at the offer price, a seller of a good whose elasticity is above −
 | Baker by its rules, before | 7,582 | 16,254 | 0.634 |
 | Baker at 3.5×, before | 74,542 | 13,136 | 0.596 |
 | Baker at 3.5×, substitution | 71,272 | 13,570 | 0.609 |
-| Baker at 3.5×, substitution + 1.5 a hand | 64,995 | 14,174 | 0.636 |
+| Baker at 3.5×, substitution + 1.5 a hand | 67,243 | 14,421 | 0.627 |
 
 Substitution and productivity shield the town somewhat. They do not make overpricing bread a mistake. A Spanish town had two answers to this, and the game needs both:
 - **Entry:** a second bakery. No house can open one today.
@@ -129,7 +149,7 @@ Substitution and productivity shield the town somewhat. They do not make overpri
 
 ## 7. Other findings
 
-1. **The supply ceiling.** Rule houses never add a building. `Casa.add_building` is called at setup and by rebuilding only; `MAX_ABSOLUTE_WORKERS` is 40. This, not the price model, is why staples run short as the city grows. See §8.
+1. **No new businesses.** Rule houses never add a building: `Casa.add_building` is called at setup and by rebuilding only. Capacity inside a building is not the limit (§1.3), but a trade with one seller stays with one seller, and idle money has nowhere to go (§10). See §8.
 2. **Goods with no seller are pushed to their ceiling.** Paper sat at its ceiling 42 of 200 turns with no seller in the scenario; molasses and cured tobacco reached it too. The price nudge raises a price on unmet demand whether or not anyone could sell. Those prices feed the agents' books and the demand curve. Proposal: hold the price of a good no one offers.
 3. **Contentment weighs every good the same.** A class short of chocolate is as unhappy as one short of bread. Proposal: weight staples (a need-based basket, as in option C of `AGENT_SYSTEM_DESIGN.md` §24).
 4. **One purse for three classes** (option C, not built). When it runs out, the goods late in the order go unbought for everyone, rich and poor alike. Clothing was short on 70 turns for want of money.
@@ -161,12 +181,128 @@ Daniel, in session: a licence is needed to operate each building or shop; what i
 - Is the estanco in the first build?
 - Does the player pay the same, or does the player's archetype carry licences (`player.py` archetypes list them)?
 
+### 8b. Encomiendas, and the other grants that go with licences (Daniel's question, 2026-12-09; nothing ruled or built)
+
+An encomienda is not a licence to make a product. It was a grant of the **tribute of an indigenous town** (a *pueblo de indios*) to a Spanish vecino, the *encomendero*, for a set number of lives. The holder had duties in return: to protect the town and to pay for its religious teaching (the *doctrina*).
+- **Tribute was paid in kind.** `LORE_1586.md` has the towns round Cartagena (Turbaco and others) paying in maize and cassava, and the encomienda estates as what fed the city.
+- **Personal service was forbidden and went on anyway.** The bogas of Mompox are one example (`LORE_1586.md`).
+- **The towns' people died in great numbers.** There was smallpox in 1587. By the 1600s, Cartagena's encomenderos were a declining class living on rents.
+
+The product grants of the time were different institutions:
+- **Licencia.** The right to open a trade (ruling E38).
+- **Obligado del abasto.** The Cabildo auctioned, for a term, the exclusive right **and the duty** to supply the city with a staple (meat above all; `LORE_1586.md` names the *obligado de la carne*) at a price it fixed. The obligado was fined when the city went short.
+- **Estanco.** A Crown monopoly on a good. The tobacco estanco belongs to a later era.
+
+**How they could enter the game:**
+
+| Grant | Who grants | What the house gets | What it owes | What it fixes |
+|---|---|---|---|---|
+| **Encomienda** of a named town | The Governor, for the Crown; for two lives (the head, then one heir; then it returns to the Crown) | Tribute in kind each turn at the Crown's *tasa*: maize and cassava as grain, some cotton cloth | The doctrinero's stipend; the town's protection; visits by the Crown's inspector | Grain, the root staple (§7.6), from a source the city historically had; the Governor's patronage |
+| **Obligado del abasto** of a staple | The Cabildo, by auction, for a term | The only right to sell the staple to the town | To keep the city supplied at the auctioned price; a fine for each short turn | The bakery (§6): a monopoly with a price and a duty, which is what a Spanish town did |
+| **Licencia** per building | The Governor (E38) | The right to open and run it | Its price, to the Real Caja | Entry and idle money (§8, §10) |
+
+**The people of the encomienda town must have agency, not be a resource.** This follows the line Daniel took for bondage (option A of B9) and the guardrails S0-S5 of `SOCIETY_FAITH_INQUISITION.md`. The town:
+- shrinks with disease;
+- can flee or petition the *protector de naturales*;
+- and a holder who takes more than the tasa, or demands personal service, gains in the short run and risks the inspector's fine, the residencia, and losing the grant.
+
+That is history, and it is also a choice for a model-played house to weigh, which suits the telenovela.
+
+**Questions for Daniel:**
+- Encomiendas in the first build, or the obligado first?
+- The tribute is grain only, or grain and cloth?
+- How visible should abuse be in the stream view?
+
 ---
 
-## 9. Next, in order
+## 9. Demand by class: what the code does, and how other games do it
 
-1. Licences and opening a business (§8). This is what lets supply follow the city.
+**What the code does.**
+- The three classes (poor 60%, middle 30%, high 10%) are three purses. They do not each buy their own basket.
+  - The town's demand is reckoned for the whole town.
+  - It is bought from one pooled purse.
+  - The bill is then drawn from the three purses in proportion to what each holds (`town.deduct_consumer_spend`).
+- The poor pay a share of the chocolate. When the purse runs out, the goods late in the order go unbought for everyone.
+- A class's contentment is its basket filled, averaged over goods that all weigh the same.
+
+What each class earns (seed 1700, 1586 start, a turn, the last 50 of 200 turns; each person's share is figured from 25,000 people):
+
+| Class | Income | A person | Where from | Spent |
+|---|---|---|---|---|
+| Poor (60%) | 1,317 | 0.09 | wages 258, the situado 200, storage 126, crews 144, sanitation, rent; plus subsistence 407 | 1,298 |
+| Middle (30%) | 1,393 | 0.19 | wages 663, the situado 300, guards 301, building 84 | 1,372 |
+| High (10%) | 1,371 | 0.55 | house profits 1,271, the situado 100 | 1,408 |
+
+Every class spends what it earns each turn and holds about one turn's income.
+
+**How other games do it.**
+- **Victoria 3** gives each pop a wealth level, and each level a set of needs with a value to spend on them. The poorest have only a few needs (simple clothing, heating, basic food, intoxicants). One need can be met by several goods: heating by wood, fabric, coal, oil or electricity. Pops gain wealth while income exceeds expenses, so consumption follows income.
+- **Patrician III** gives each class its own daily consumption per 100 citizens and its own weight for each ware: grain weighs 8 for the poor and 2 for the rich. A short ware makes that class unhappy.
+- **Anno 1800** splits needs into basic needs, which bring people in, and luxury needs, which bring happiness and taxes. Anno 117 groups needs into categories such as food and fashion.
+
+Common to all three, and missing here:
+1. Each class buys from its own purse.
+2. Needs are grouped (food, clothing, drink), and a group is met by any of its goods. Substitution belongs inside the need, not as a separate rule.
+3. Staples weigh more than luxuries for the poor.
+
+§4 is a step toward point 2 and stays useful as the goods inside a need.
+
+**Proposed** (option C of `AGENT_SYSTEM_DESIGN.md` §24, made concrete):
+- Each class buys its own basket of needs with its own purse, staples first.
+- A need is met by its goods, cheapest for the need, within the substitution table.
+- Contentment is weighted by need for each class: the poor's food counts most.
+- The order "staples first, luxuries last" then holds inside each class, not across the town.
+
+---
+
+## 10. Is money circulating?
+
+Not well. Seed 1700, 1586 start, a rule run (seed 42 is the same within a few percent):
+
+| Turn | Money in the city | Houses | Merchants | Households | Treasury | Population |
+|---|---|---|---|---|---|---|
+| 20 | 57,266 | 49,805 (87%) | 4,193 | 2,145 | 456 | 8,000 |
+| 100 | 131,063 | 120,544 (92%) | 4,720 | 3,589 | 1,717 | 16,931 |
+| 200 | 266,517 | 252,102 (95%) | 4,829 | 4,064 | 3,195 | 25,000 |
+
+- **Money enters and does not leave the houses.** Net, about 1,300 a turn comes into the city from outside in the last 50 turns:
+  - in: exports 1,015, the situado 600, the Crown's gold 350, subsistence 407;
+  - out: imports 402, the countryside's reserve 363, insurance and losses about 100.
+  
+  Almost all of it ends in the houses' chests. By turn 200 the houses hold about 60 turns of what the whole town spends.
+- **The houses have nothing to spend it on.** They cannot open a building (§7.1). Their profits paid out to the high class (1,271 a turn) are less than what they gain. The idle-gold levy is off (ruling E5).
+- **Households live hand to mouth.** All three classes spend each turn what they earn. Wages are a small part of it (the poor 258 a turn, the middle 663).
+- **What would make it circulate:**
+  - Investment: licences and new buildings (§8). The licence fee and the building's work go to the Real Caja and to the builders' wages.
+  - Owners drawing their profit when the chest is idle.
+  - The Church's censo, already proposed in `PROLOGUE_1585.md` K4 (on PR #53).
+
+  Licences are the one Daniel has already ruled on, and they fix supply and circulation together.
+
+---
+
+## 11. The fleet
+
+Seed 1700, last 50 of 200 turns, a turn:
+- **The five merchant houses** buy about 520 a turn of local goods: clothing 189, chocolate 117, cloth 66, cacao paste 64, cured tobacco 25, cured meat 16, and small amounts of others. They sell them abroad.
+  - Exports pay the city about 1,015 a turn, its largest inflow.
+  - The merchants' own cash stays near 5,000 together from turn 20 to turn 200, between 370 and 1,500 each at the end. They neither grow nor fail.
+- **Routes** (ship-turns over 50 turns): Portobelo → Cartagena 286, Cartagena → Havana 202, Cartagena → Portobelo 145, Maracaibo both ways 47. Cargo by value: tools, clothing, chocolate, cacao paste, cloth, cured meat, bread, salted fish.
+- **What the town buys from ships** (imports sold in the market, a turn): bread 68, salted fish 35, cured meat 30, wine 11, paper 9, fine linen 9, grain 6. Bread is the largest: the fleet already covers part of the bread shortage. Grain, the root staple (§7.6), barely comes by sea.
+
+What is missing:
+1. **Staples by sea.** Grain and flour from abroad when the city is short, as Cartagena drew flour from Spain and the interior. The bodega import queue answers unmet demand; grain and flour need to be in it at a price that pays.
+2. **The houses in the fleet.** Only the five merchants sail. A house could take a share in a voyage, or charter one. That is a use for idle money (§10), and a story the agents can tell.
+3. **Merchants that grow or fail** with their trade: today their cash is flat whatever happens.
+4. **The fleet's season** (ruling E14) moving prices: the fleet's arrival should be when imported goods are cheap and exports are bought.
+
+---
+
+## 12. Next, in order
+
+1. Licences and opening a business (§8). This is what breaks a one-seller trade and makes money circulate (§10). With it, or right after, the obligado del abasto for staples (§8b), which answers the bakery directly.
 2. The Cabildo's price on staples, moved by rule houses (run review §6.1).
 3. Grain (§7.6).
 4. Hold the price of goods no one sells (§7.2).
-5. Weight staples in contentment, then the three purses (§7.3, §7.4).
+5. Each class buys its own needs from its own purse, contentment weighted by need (§9; replaces §7.3 and §7.4).
+6. Staples by sea, and the houses' shares in voyages (§11).

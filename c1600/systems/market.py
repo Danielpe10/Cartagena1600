@@ -1197,6 +1197,8 @@ class Market:
             steps = chain(resource)
             if steps and (price_spill.get(resource, 0.0) > 0 or remaining > 0):
                 at = max([i] + [pos[sub] for sub, _u, _m in steps if sub in pos])
+                if config.SUBST_AFTER_ALL:                # substitutes after every good, luxuries included
+                    at = len(order) - 1
                 due.setdefault(at, []).append((resource, demand_qty, remaining))
             for args in due.pop(i, []):
                 substitute(*args)

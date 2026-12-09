@@ -896,6 +896,8 @@ class Town:
         Returns the reduced demand.
         """
         self._subst_spill = {}
+        if int(config.SUBST_DEPTH) < 1:           # no chain to buy along: nobody turns away
+            return demand
         allowed = getattr(self, "allowed_goods", None)
         for good, (sub, _units, _meets) in config.SUBSTITUTES.items():
             qty = demand.get(good, 0.0)

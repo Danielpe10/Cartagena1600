@@ -550,6 +550,7 @@ SUBST_SHIFT_RATE:       float = 0.25   # share of demand moved per unit of gap a
 SUBST_SHIFT_MAX:        float = 0.50   # at most half the demand for a good moves on price
 SUBST_AVAIL_SHARE:      float = 0.80   # of a good's unmet demand, the share that seeks the substitute
 SUBST_DEPTH:            int   = 2      # steps along the chain
+SUBST_AFTER_ALL:        bool  = False  # True: substitutes are bought after the luxuries, from what the purse has left (review §5)
 
 # ── The staple works: output a hand (docs/ECONOMY_REVIEW_2026-12-09.md §5) ──
 # A multiple of what one hand makes in a turn, for the goods that feed the city. In a mill or a

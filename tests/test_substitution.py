@@ -110,3 +110,79 @@ def test_substitution_moves_goods_in_a_rule_run(monkeypatch):
             for g, q in (e.run_turn()["town"].get("substituted") or {}).items():
                 got[g] = got.get(g, 0.0) + q
         assert got.get("fresh_fish", 0) > 0 and sum(got.values()) > 50
+
+
+def test_what_a_substitute_meets_counts_toward_the_good_and_not_toward_the_substitute():
+    with golden.clean_room():
+        e, town, seller = _world()
+        town._subst_spill = {}
+        demand = {"bread": 10.0, "flour": 5.0}
+        town._last_demand = dict(demand)
+        m = _market([(seller.id, "flour", 100.0, BASE_PRICES["flour"])])
+        recs, unmet = m._fill_consumer_demand(dict(demand), {seller.id: seller}, town, 1)
+        town.update_happiness(unmet)
+        with_credit = {s: dict(f) for s, f in town.strata_filled.items()}
+        town.substituted = {}
+        town.update_happiness(unmet)
+        for s in with_credit:
+            if "bread" in with_credit[s]:
+                assert with_credit[s]["bread"] > town.strata_filled[s]["bread"]     # the home-baked bread counts
+            if "flour" in with_credit[s]:
+                assert with_credit[s]["flour"] == town.strata_filled[s]["flour"]    # and is not counted twice
+        assert unmet["flour"] == 0.0 and abs(5.0 - (town._last_demand["flour"] - unmet["flour"])) < 1e-9
+
+
+def test_households_buying_a_substitute_move_its_price():
+    with golden.clean_room():
+        e, town, seller = _world()
+        town._subst_spill = {}
+        town._last_demand = {"bread": 10.0}
+        m = _market([(seller.id, "flour", 4.0, BASE_PRICES["flour"])])      # 4 flour for 16 wanted
+        m._fill_consumer_demand({"bread": 10.0}, {seller.id: seller}, town, 1)
+        assert abs(m._subst_want["flour"] - 16.0) < 1e-6 and abs(m._subst_got["flour"] - 4.0) < 1e-6
+        m._all_demand, m._all_filled = {}, {}
+        for g, w in m._subst_want.items():
+            m._all_demand[g] = w
+            m._all_filled[g] = m._subst_got[g]
+        before = m.last_price.get("flour", BASE_PRICES["flour"])
+        m.last_price["flour"] = before
+        m._universal_price_nudge()
+        assert m.last_price["flour"] > before                                 # short of flour: dearer
+
+
+def test_a_spent_offer_does_not_stop_the_town_buying_from_the_next():
+    with golden.clean_room():
+        e, town, seller = _world()
+        town._subst_spill = {}
+        town._last_demand = {"salted_fish": 10.0}
+        m = _market([(seller.id, "salted_fish", 20.0, BASE_PRICES["salted_fish"])])
+        m.sell_orders.insert(0, OrderEntry(seller.id, "salted_fish", 0.0, 0.5))   # sold out to a processor
+        recs, unmet = m._fill_consumer_demand({"salted_fish": 10.0}, {seller.id: seller}, town, 1)
+        assert unmet["salted_fish"] == 0.0
+
+
+def test_the_staple_works_make_more_a_hand_and_buy_their_inputs_in_step(monkeypatch):
+    def made(mult):
+        monkeypatch.setattr(config, "STAPLE_LABOUR_MULT", mult)
+        with golden.clean_room():
+            e = SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")
+            out = 0.0
+            for _ in range(15):
+                for a in e.run_turn()["agents"]:
+                    for b in a.get("buildings", []):
+                        out += (b.get("production_this_turn") or {}).get("bread", 0.0)
+            return out, e
+    out_1, _e = made({})
+    out_2, e = made({"bread": 2.0})
+    assert out_2 > out_1
+    bakery = next(b for a in e.agents for b in a.buildings
+                  if str(getattr(b, "building_type", "")) == "workshop"
+                  and getattr(getattr(b, "chain", None), "finished", None) == "bread")
+    bakery.workers = 20
+    for g in ("flour", "bread"):
+        bakery.inventory[g] = 0.0
+    monkeypatch.setattr(config, "STAPLE_LABOUR_MULT", {})
+    want_1 = bakery.desired_purchase("flour")
+    monkeypatch.setattr(config, "STAPLE_LABOUR_MULT", {"bread": 2.0})
+    want_2 = bakery.desired_purchase("flour")
+    assert want_1 > 0 and abs(want_2 - 2 * want_1) < 1e-6          # twice the batches, twice the flour

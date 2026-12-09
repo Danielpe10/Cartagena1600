@@ -40,6 +40,13 @@ def one(seed: int, turns: int, start: str, old: bool, staple: float, baker: floa
         config.STAPLE_LABOUR_MULT = {g: staple for g in STAPLES}
     from c1600.sim.engine import SimEngine
     from c1600.sim.resources import BASE_PRICES
+    sys.path.insert(0, os.path.join(ROOT, "tools"))
+    import golden                                    # clean_room: no agent cast, decisions not written to logs/
+    with golden.clean_room():
+        return _run(seed, turns, baker, SimEngine, BASE_PRICES)
+
+
+def _run(seed: int, turns: int, baker: float, SimEngine, BASE_PRICES) -> dict:
     e = SimEngine(seed=seed, verbose=False, scenario="cartagena_1600")
     bake = next((a for a in e.agents if "Hogaza" in a.name), None)
     happy, want, got = [], {g: 0.0 for g in STAPLES}, {g: 0.0 for g in STAPLES}
