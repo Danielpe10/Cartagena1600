@@ -149,6 +149,8 @@ Scored by `c1600/brain/behaviour.py` from a run's saved memory (`python tools/ag
 
 The figures first written here on 2026-12-08 were counted by hand from the decisions file and differ a little (21 for 18, 4 for 5, 10 for 6): the scorer reads the memory's own orders, counts a cut only when takings did not rise after it, and takes the worst house, not the mean. A cut whose turn or next turn has no row in the memory is left out (the memories have no row for 14 of 40 turns in the third run and 7 in the fourth; counting those cuts as failures gave 7 and 4, which this table first showed).
 
+**After M0 and M1, and the Cabildo work (two runs of 2026-12-08 on `main` at `b47e923`; the worst house's figure).** Evening run, 40 turns: 3, 61, 8, 2 and 7.2 plans per ten decisions. Full run, 100 turns: 10, 46, 5, 5 and 6.1. Plans are kept longer; nothing else is better. Two faults of the measures themselves showed: the second counts votes, candidacies and gifts as orders with no hands at work, and all five are worst-case counts, so a longer run scores worse. The review is `RUN_REVIEW_2026-12-08.md` (section 5).
+
 One run proves little (four runs of one seed with the local model spread over more than 100 points of worth, pull request 38). The comparison is three runs before and three after on the local model, which costs nothing, and then one live run each.
 
 ## 7. Order of work

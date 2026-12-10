@@ -276,8 +276,9 @@ class Building:
         from c1600.sim.resources import RECIPES
         recipe = RECIPES.get(out_good) or {}
         crew = max(1, int(recipe.get("workers", 1) or 1))
-        batches = int(self.workers) // crew
-        made = max(1, batches, int(ideal) // crew) * float(recipe.get("output_qty", 1) or 1)
+        a_hand = float(config.STAPLE_LABOUR_MULT.get(out_good, 1.0))     # the staple works make more a hand
+        batches = int(int(self.workers) * a_hand) // crew
+        made = max(1, batches, int(int(ideal) * a_hand) // crew) * float(recipe.get("output_qty", 1) or 1)
         glut = self.inventory.get(out_good, 0.0) > made * int(config.STAFF_GLUT_TURNS)
         inputs = {g: float(q) for g, q in (recipe.get("inputs") or {}).items() if float(q) > 0}
         workable = min((int(self.inventory.get(g, 0.0) // q) for g, q in inputs.items()), default=batches)
@@ -285,7 +286,7 @@ class Building:
         if glut or starved:
             ideal = min(ideal, max(int(self.workers), crew))
         if glut and starved:
-            ideal = min(ideal, max(crew, workable * crew))
+            ideal = min(ideal, max(crew, int(workable * crew / a_hand)))
         return ideal
 
     def produce(self) -> str:

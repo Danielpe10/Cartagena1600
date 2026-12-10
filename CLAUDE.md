@@ -63,6 +63,8 @@ python play_server.py --player "Don Diego" --archetype hacendado   # play
 python play_server.py --spectate                                   # watch (opens /spectate)
 python play_server.py --spectate --start 1586                      # watch the city after Drake's fire on the real map's 1586 layer (scenario cartagena_1600; --scenario to change)
 ```
+A full live run to leave alone (100 turns, the model cast, a spend ceiling): `.\tools\full_run.ps1` from PowerShell; it steps the run itself, so the browser tab need not be on screen. What the first one showed: `docs/RUN_REVIEW_2026-12-08.md`.
+
 Every run is recorded in `logs/runs/<stamp>_s<seed>_<start>/` (`c1600/server/run_record.py`): each turn's log as it ends, the world every `RECORD_SAVE_EVERY` turns (config.py, 10), and at the end (Ctrl+C or `--turns` reached) the final world, `run.txt`, `report.html`, the brain's thoughts and journal, the agents' decisions and `summary.md`. The game page's "Guardar Log" (`/end_run`) writes the same files as a checkpoint and the run goes on. `--turns N` ends the run at turn N for the game page and the spectator alike (both answer 409 after it). Stop with Ctrl+C once, not by closing the window, and wait for "Partida guardada" (a long run's run.txt and report.html take minutes; the reason, summary.md and the final world are written first). The server refuses to start if something already answers on its port.
 ```bash
 python -m c1600.brain.cerebro_cartagena --turns 5 --show-prompt   # brain only, in the console
@@ -122,6 +124,7 @@ Starting point was El Cid's `cerebro_cid.py` v7 (`Games/el-cid-source/cerebro/`)
 - Python ≤3.11: no backslashes inside f-string `{}`.
 
 ## Open problems
+- **The economy's journal is `docs/ECONOMY_JOURNAL.md`** (since 2026-12-09): read its last entries before changing the economy, and write an entry with a scorecard (`python tools/econ_scorecard.py --label <name> --write`) for every change.
 - **Balance — read `docs/ECON_REVIEW_FINDINGS_2026-12-01.md` first; it supersedes the bullets below.** Bug fixes B1-B5/B7 are applied (exports now pay sellers, runs are deterministic per seed); `python tools/econ_ledger.py` and `python -m pytest tests -q` are the instruments. Decided: open economy with named outside flows, era-tagged content, a turn is one week of market and one season of calendar (ruling E13, `docs/UNITS_AND_TIME.md`). Since session 4: every payment goes to a household stratum or a named outside account (use `ledger.household` / `ledger.outside`, never a bare `gold -=` to nobody); era tags live in `c1600/sim/resources.py` (`GOOD_ERA_FROM`, `house_era`), not yet used to filter.
 - **Balance, original diagnosis (measured Dec 2026, seed 1700, before the fixes):**
   - The city wants ~4,760 PoE of goods per turn at usual prices and can pay ~750.

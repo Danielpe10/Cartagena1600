@@ -493,3 +493,17 @@ seven houses and the Governor, `grok-4.20-0309-non-reasoning`, 25 seconds a turn
   honoured name, a mover's Honra counts toward a neutral councillor's AYE, and the Cabildo may send the city's own
   petition to the Governor (verb `RESOLVE`, heard first; a rule Governor grants it for eight turns if his chest bears
   it). Measured in rule runs only: `POLITICS_DESIGN.md` §14.
+
+### 2026-12-08 (evening) — fifth and sixth live runs: 40 turns, then the first full game of 100
+Runs `20261208_173435_s1700_1586` (40 turns, 2.92 USD) and `20261208_194433_s1700_1586` (100 turns, 6.30 USD), both on
+`main` at `b47e923` with seven houses and the Governor. The review by cause, with rule-only runs of the same seed beside
+them, is `RUN_REVIEW_2026-12-08.md`. In short:
+- **It runs.** 100 turns unattended (`tools/full_run.ps1`): 701 calls, none failed, no cast turn missed, 1,565 orders
+  carried out and 58 refused.
+- **Three markets ended on the price bounds.** Bread at its ceiling of 49 (one baker, 49,206 pesos); clothing and sawn
+  timber at their floors. Without the baker the six model houses hold half what rule houses hold on the same seed.
+- **Cost.** 115 of 498 decisions were prompted by the election reminder, 73 by that alone; 128 first answers were asked
+  again.
+- **The wall:** 2 of 24 stretches in 100 turns.
+- **Proposed, not built:** a brake on a necessity's price through the Cabildo; votes and gifts that do not each cost a
+  call; the blockers step (M2) so a house at the floor stops cutting.
