@@ -553,32 +553,79 @@ SUBST_DEPTH:            int   = 2      # steps along the chain
 SUBST_AFTER_ALL:        bool  = False  # True: substitutes are bought after the luxuries, from what the purse has left (review §5)
 
 # ── Needs satisfied by goods (ruling E40, docs/NEEDS_DESIGN.md) ──
-# Step N1: the table and the amounts only. With NEEDS_DEMAND on, the town records what the needs
-# would ask each turn (turn log, town.needs); the market still clears today's demand for goods.
+# Steps N1 and N2. With NEEDS_DEMAND on, each class asks for needs: each need's value is split
+# among its goods by how cheap each is against its base price (c1600/systems/needs.py), and the
+# market sells those goods to the class from its purse as it does today. The substitution chain
+# (SUBSTITUTES) is not used then: a dear or missing good loses its part of the need to the others.
+# Off: today's demand for goods, as before.
 NEEDS_DEMAND: bool = False
-# need: its goods and how much of the need one unit of base-price value meets (weight), and the
-# need's price elasticity. The order is the order a class buys in. A good may meet two needs.
+# need: its goods and their weights, and the need's price elasticity. The order is the order a
+# class buys in. A good may meet two needs. The elasticities are the value-weighted mean of the
+# goods' own (DEMAND_ELASTICITY_*) in today's basket (Daniel, 2026-12-10: "nearer its goods'");
+# the draft's were -0.2, -0.8, -0.3, -1.2, -0.6, -1.3, -0.8, -1.5.
+# The weights are not read when buying: a class starts from the mix it buys today (NEEDS_MIX), which
+# already holds what each good is worth to it. They are for N3 (how much of a need a good meets).
 NEEDS: dict = {
     "basic_food":      {"goods": {"grain": 1.0, "flour": 1.0, "bread": 0.9, "fresh_fish": 1.0, "salted_fish": 1.0,
-                                  "cured_meat": 0.8, "livestock": 0.8}, "elasticity": -0.2},
-    "good_food":       {"goods": {"bread": 1.0, "smoked_fish": 1.0, "sausages": 1.0, "cured_meat": 1.0}, "elasticity": -0.8},
-    "simple_clothing": {"goods": {"cloth": 1.0, "clothing": 0.8}, "elasticity": -0.3},
-    "fine_clothing":   {"goods": {"clothing": 1.0, "fine_linen": 1.0}, "elasticity": -1.2},
-    "drink":           {"goods": {"molasses": 1.0, "rum": 1.0, "wine_cask": 0.6}, "elasticity": -0.6},
-    "fine_drink":      {"goods": {"wine_cask": 1.0, "chocolate": 1.0}, "elasticity": -1.3},
-    "tobacco":         {"goods": {"cured_tobacco": 1.0, "cigars": 1.0}, "elasticity": -0.8},
-    "fine_goods":      {"goods": {"paper_bundle": 1.0, "chocolate": 0.5, "fine_linen": 0.5}, "elasticity": -1.5},
+                                  "cured_meat": 0.8, "livestock": 0.8}, "elasticity": -0.20},
+    "good_food":       {"goods": {"bread": 1.0, "smoked_fish": 1.0, "sausages": 1.0, "cured_meat": 1.0}, "elasticity": -0.65},
+    "simple_clothing": {"goods": {"cloth": 1.0, "clothing": 0.8}, "elasticity": -1.05},
+    "fine_clothing":   {"goods": {"clothing": 1.0, "fine_linen": 1.0}, "elasticity": -1.25},
+    "drink":           {"goods": {"molasses": 1.0, "rum": 1.0, "wine_cask": 0.6}, "elasticity": -0.80},
+    "fine_drink":      {"goods": {"wine_cask": 1.0, "chocolate": 1.0}, "elasticity": -1.35},
+    "tobacco":         {"goods": {"cured_tobacco": 1.0, "cigars": 1.0}, "elasticity": -0.35},
+    "fine_goods":      {"goods": {"paper_bundle": 1.0, "chocolate": 0.5, "fine_linen": 0.5}, "elasticity": -0.95},
 }
-# Goods of the table no need asks for yet (Daniel, 2026-12-10: "leave out for now").
-NEEDS_LEFT_OUT: tuple = ("paper_bundle", "livestock")
+# Goods of the table no need asks for. Empty since N2 (Daniel, 2026-12-10: paper and livestock
+# are back; both are bought today).
+NEEDS_LEFT_OUT: tuple = ()
 # class: need: value at base prices a turn, for the class at its usual size (its share of
 # DEMAND_SCALE_POP). Calibrated on what each class asks for today at base prices in the 1600 era
-# (tools/needs_calibrate.py prints this table; tests/test_needs.py holds it to 5%).
+# (tools/needs_calibrate.py prints this table and NEEDS_MIX; tests/test_needs.py holds them).
 NEEDS_AMOUNT: dict = {
-    "poor":   {"basic_food": 581.0, "simple_clothing": 558.9, "drink": 120.0, "tobacco": 49.9},
+    "poor":   {"basic_food": 601.0, "simple_clothing": 558.9, "drink": 120.0, "tobacco": 49.9},
     "middle": {"basic_food": 262.8, "good_food": 433.0, "simple_clothing": 170.3, "fine_clothing": 127.3, "drink": 72.0, "tobacco": 93.6},
-    "high":   {"basic_food": 76.7, "good_food": 194.8, "fine_clothing": 222.7, "drink": 216.0, "fine_drink": 350.0, "tobacco": 62.4, "fine_goods": 300.0},
+    "high":   {"basic_food": 76.7, "good_food": 194.8, "fine_clothing": 222.7, "drink": 216.0, "fine_drink": 350.0, "tobacco": 62.4, "fine_goods": 600.0},
 }
+# class: need: good: its share of the need's value at base prices, with every good on sale: the mix
+# the class buys today. A good of the need that the class's row does not name (a good of a later
+# era: rum, cigars) starts from the mean share of the goods it does name; a share of 0 stays 0.
+NEEDS_MIX: dict = {
+    "poor": {
+        "basic_food": {"grain": 0.078, "fresh_fish": 0.133, "livestock": 0.033, "bread": 0.556, "salted_fish": 0.144, "flour": 0.055, "cured_meat": 0.0},
+        "simple_clothing": {"cloth": 0.154, "clothing": 0.846},
+        "drink": {"wine_cask": 0.0, "molasses": 1.0},
+        "tobacco": {"cured_tobacco": 1.0},
+    },
+    "middle": {
+        "basic_food": {"grain": 0.034, "fresh_fish": 0.104, "livestock": 0.0, "bread": 0.318, "salted_fish": 0.137, "flour": 0.304, "cured_meat": 0.102},
+        "good_food": {"bread": 0.193, "cured_meat": 0.062, "sausages": 0.364, "smoked_fish": 0.381},
+        "simple_clothing": {"cloth": 0.253, "clothing": 0.747},
+        "fine_clothing": {"clothing": 1.0, "fine_linen": 0.0},
+        "drink": {"wine_cask": 0.0, "molasses": 1.0},
+        "tobacco": {"cured_tobacco": 1.0},
+    },
+    "high": {
+        "basic_food": {"grain": 0.039, "fresh_fish": 0.08, "livestock": 0.0, "bread": 0.381, "salted_fish": 0.125, "flour": 0.269, "cured_meat": 0.105},
+        "good_food": {"bread": 0.15, "cured_meat": 0.041, "sausages": 0.269, "smoked_fish": 0.539},
+        "fine_clothing": {"clothing": 0.327, "fine_linen": 0.673},
+        "drink": {"wine_cask": 0.926, "molasses": 0.074},
+        "fine_drink": {"chocolate": 0.429, "wine_cask": 0.571},
+        "tobacco": {"cured_tobacco": 1.0},
+        "fine_goods": {"chocolate": 0.25, "fine_linen": 0.25, "paper_bundle": 0.5},
+    },
+}
+# How steeply a need's split follows price: a good's share is its share of NEEDS_MIX times
+# (price / base) ** -NEEDS_SPLIT_POWER, then all shares are brought back to 1. 0: the mix never moves.
+NEEDS_SPLIT_POWER: float = 2.0
+# A good the class could not get loses part of its share the next turn: its share is also multiplied
+# by how much of what was asked of it was bought, smoothed over turns (NEEDS_AVAIL_SMOOTH of the new
+# turn's figure) and never below NEEDS_AVAIL_FLOOR, so a good that comes back is asked for again.
+NEEDS_AVAIL_SMOOTH: float = 0.5
+NEEDS_AVAIL_FLOOR:  float = 0.25
+# Of the value a class went short of in a need, the share it then asks of the need's other goods the
+# same turn (Market._fill_consumer_demand; today's SUBST_AVAIL_SHARE is the same figure).
+NEEDS_SPILL_SHARE: float = 0.80
 # The least a need asks, as a share of its amount, however dear it is (today's staples: 0.15 to 0.30).
 NEEDS_FLOOR: dict = {"basic_food": 0.30}
 

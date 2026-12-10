@@ -1,6 +1,6 @@
 """Needs, step N1 (docs/NEEDS_DESIGN.md): today's demand read as needs.
 
-  python tools/needs_calibrate.py            the table config.NEEDS_AMOUNT is calibrated on
+  python tools/needs_calibrate.py            the tables config.NEEDS_AMOUNT and NEEDS_MIX are calibrated on
   python tools/needs_calibrate.py --runs     six seeds x 200 turns: what the needs ask against
                                              what today's demand asks, turn by turn
 
@@ -16,6 +16,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from c1600.sim import config                       # noqa: E402
 from c1600.sim.engine import SimEngine             # noqa: E402
 from c1600.systems import needs                    # noqa: E402
+from c1600.sim.resources import BASE_PRICES        # noqa: E402
 
 SEEDS = (1700, 42, 7, 11, 99, 123)
 
@@ -33,6 +34,18 @@ def table():
     for c in needs.CLASSES:
         row = {n: round(today[c].get(n, 0.0), 1) for n in config.NEEDS if today[c].get(n, 0.0) > 0}
         print('    "{}": {},'.format(c, row).replace("'", '"'))
+    print("}")
+    print("NEEDS_MIX: dict = {")
+    parts = _e.town.class_parts(_e.town._last_demand)
+    allowed = _e.town.allowed_goods
+    for c in needs.CLASSES:
+        print('    "{}": {{'.format(c))
+        mine = {n: needs.goods_of(n, allowed) for n in needs.needs_of(c)}
+        for n, goods in mine.items():
+            v = {g: parts[c].get(g, 0.0) * BASE_PRICES[g] / sum(1 for m in mine.values() if g in m) for g in goods}
+            tot = sum(v.values())
+            print('        "{}": {},'.format(n, {g: round(x / tot, 3) for g, x in v.items()} if tot else {}).replace("'", '"'))
+        print("    },")
     print("}")
     for c in needs.CLASSES:
         tot = sum(today[c].values())

@@ -1234,7 +1234,10 @@ class Town:
         self.substituted = {}
         self.class_bought = {}
         self.class_substituted = {}
-        if market is not None:
+        if config.NEEDS_DEMAND:                      # E40: the classes ask for needs; no substitution chain
+            from c1600.systems import needs as _needs
+            demand, self._class_frac, self.needs_asked = _needs.demand(self, market, demand_mult, demand)
+        elif market is not None:
             demand = self._apply_food_substitution(
                 demand, {g: market.get_price(g) for g in set(demand) | {s for s, _u, _m in config.SUBSTITUTES.values()}})
 
@@ -1248,9 +1251,6 @@ class Town:
 
         # Cache for update_happiness() called later this same turn
         self._last_demand = {g: v for g, v in demand.items()}
-        if config.NEEDS_DEMAND:                      # E40, step N1: recorded, not yet bought
-            from c1600.systems import needs as _needs
-            self.needs_asked = _needs.asked(self, market, demand_mult)
 
         return demand
 
@@ -1315,6 +1315,6 @@ class Town:
             "subsistence_produced":   getattr(self, '_subsistence_this_turn', {}),
             "substituted":            dict(self.substituted),     # units of a good's need met by its substitute
             "moved_on_price":         {g: round(q, 2) for g, q in self._subst_spill.items()},   # demand that turned to the substitute
-            # E40, step N1: what the needs would ask, value at base prices; only with NEEDS_DEMAND on
+            # E40: what the needs asked, value at base prices; only with NEEDS_DEMAND on
             **({"needs": {c: dict(v) for c, v in getattr(self, "needs_asked", {}).items()}} if config.NEEDS_DEMAND else {}),
         }
