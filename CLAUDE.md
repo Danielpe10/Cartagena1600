@@ -63,6 +63,8 @@ python play_server.py --player "Don Diego" --archetype hacendado   # play
 python play_server.py --spectate                                   # watch (opens /spectate)
 python play_server.py --spectate --start 1586                      # watch the city after Drake's fire on the real map's 1586 layer (scenario cartagena_1600; --scenario to change)
 ```
+A full live run to leave alone (100 turns, the model cast, a spend ceiling): `.\tools\full_run.ps1` from PowerShell; it steps the run itself, so the browser tab need not be on screen. What the first one showed: `docs/RUN_REVIEW_2026-12-08.md`.
+
 Every run is recorded in `logs/runs/<stamp>_s<seed>_<start>/` (`c1600/server/run_record.py`): each turn's log as it ends, the world every `RECORD_SAVE_EVERY` turns (config.py, 10), and at the end (Ctrl+C or `--turns` reached) the final world, `run.txt`, `report.html`, the brain's thoughts and journal, the agents' decisions and `summary.md`. The game page's "Guardar Log" (`/end_run`) writes the same files as a checkpoint and the run goes on. `--turns N` ends the run at turn N for the game page and the spectator alike (both answer 409 after it). Stop with Ctrl+C once, not by closing the window, and wait for "Partida guardada" (a long run's run.txt and report.html take minutes; the reason, summary.md and the final world are written first). The server refuses to start if something already answers on its port.
 ```bash
 python -m c1600.brain.cerebro_cartagena --turns 5 --show-prompt   # brain only, in the console
