@@ -284,6 +284,7 @@ class Farm(Building):
             * labour_eff
             * self._rainfall
             * prod_mult
+            * config.STAPLE_LABOUR_MULT.get(raw, 1.0)   # the staple works' output a hand
             * self.skill_mult()
             * _obras.output_factor(self)      # condition: razed 0, damaged REBUILD_DAMAGED_OUTPUT
         )

@@ -521,11 +521,46 @@ ERA_STANDIN_DEMAND: dict = {
     "cigars": {"cured_tobacco": {"poor": 0.8, "middle": 3.0, "high": 6.0}},
 }
 
-# ── Cross-price substitution thresholds ──────────────────────────────────────
-BREAD_SUBST_THRESHOLD:  float = 2.5
-FLOUR_SUBST_THRESHOLD:  float = 2.0
-SUBST_SHIFT_MAX:        float = 0.30
-SUBST_SHIFT_RATE:       float = 0.08
+# ── Substitution: what households buy instead (docs/ECONOMY_REVIEW_2026-12-09.md §4) ──
+# good → (substitute, units of the substitute per unit of the good, how much of the need it meets).
+# Households turn to the substitute for two reasons, both reckoned in Market._fill_consumer_demand:
+#   price:        the good has become dear against its substitute. The test compares the two goods'
+#                 prices to their own base prices, so a bread at 3.5× base against flour at 0.7× is
+#                 a gap of 5; bread and flour both at 3× is no gap. A share of the good's demand,
+#                 SUBST_SHIFT_RATE per unit of gap above SUBST_PRICE_GAP, up to SUBST_SHIFT_MAX,
+#                 goes to the substitute.
+#   availability: the good's sellers and the reserve ran out. SUBST_AVAIL_SHARE of what was still
+#                 wanted goes to the substitute.
+# What the substitute buys counts toward the original good's basket in contentment, at the third
+# figure (home-baked bread meets 0.9 of the need for bread). A substitute that is itself short
+# passes on to its own substitute, at most SUBST_DEPTH steps (bread → flour → grain).
+# Before 2026-12-09 only bread → flour → grain existed, and it never moved anything (the QA note
+# of 2026-12-04: it read a per-class table the town's demand is not).
+SUBSTITUTES: dict = {
+    "bread":       ("flour",       2.0, 0.90),   # baked at home: 2 flour a loaf (resources.py recipe)
+    "flour":       ("grain",       1.0, 0.90),   # ground at home
+    "fresh_fish":  ("salted_fish", 1.0, 0.80),   # fish from the barrel
+    "smoked_fish": ("salted_fish", 1.0, 0.80),
+    "sausages":    ("cured_meat",  1.0, 0.80),
+    "cured_meat":  ("salted_fish", 1.0, 0.80),
+    "clothing":    ("cloth",       2.0, 0.70),   # sewn at home: 2 cloth a garment (recipe)
+}
+SUBST_PRICE_GAP:        float = 1.25   # gap at which households start to turn
+SUBST_SHIFT_RATE:       float = 0.25   # share of demand moved per unit of gap above SUBST_PRICE_GAP
+SUBST_SHIFT_MAX:        float = 0.50   # at most half the demand for a good moves on price
+SUBST_AVAIL_SHARE:      float = 0.80   # of a good's unmet demand, the share that seeks the substitute
+SUBST_DEPTH:            int   = 2      # steps along the chain
+SUBST_AFTER_ALL:        bool  = False  # True: substitutes are bought after the luxuries, from what the purse has left (review §5)
+
+# ── The staple works: output a hand (docs/ECONOMY_REVIEW_2026-12-09.md §5) ──
+# A multiple of what one hand makes in a turn, for the goods that feed the city. In a mill or a
+# workshop it is batches a hand (inputs are used in step, so a busier bakery buys more flour);
+# on a farm or a fishery it multiplies the harvest. No entry: 1.0, as before 2026-12-09.
+# 1.5 was the best of 1.5 / 2.0 / 3.0 on six seeds (review §5): more than that did not feed the
+# city better (grain stays the limit) and grew it less.
+STAPLE_LABOUR_MULT: dict = {
+    "grain": 1.5, "fresh_fish": 1.5, "flour": 1.5, "bread": 1.5, "salted_fish": 1.5,
+}
 
 # ── Governor spending ratchet constants ──────────────────────────────────────
 # The chest is measured in turns of the Governor's own spending in hand, the same yardstick

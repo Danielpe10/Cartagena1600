@@ -140,6 +140,8 @@ class Town:
 
         # Last demand dict produced by consumer_demand() — used by update_happiness().
         self._last_demand: Dict[str, float] = {}
+        self._subst_spill: Dict[str, float] = {}    # demand moved to a substitute on price, units of the good
+        self.substituted: Dict[str, float] = {}     # units of a good's need met by its substitute this turn
 
         # ── Strata consumer gold pools (Option B circular-flow model) ─────────
         # Each stratum holds a gold balance that sources from wages/profits and
@@ -850,6 +852,7 @@ class Town:
 
             for g, demanded in b.items():
                 bought = max(0.0, self._last_demand.get(g, 0.0) - unmet_demand.get(g, 0.0))
+                bought += self.substituted.get(g, 0.0)     # met by its substitute (config.SUBSTITUTES)
                 share  = min(1.0, bought / all_baskets[g]) if all_baskets[g] > 0 else 1.0
                 filled = demanded * share
                 s_demand[g] = demanded
@@ -877,40 +880,43 @@ class Town:
         self.happiness_history.append(self.happiness)
 
     # ------------------------------------------------------------------
-    # Food substitution logic (Phase A)
+    # Substitution on price (config.SUBSTITUTES; the counter's half is in Market)
     # ------------------------------------------------------------------
 
-    def _apply_food_substitution(self, strata_demand: dict, market_prices: dict) -> dict:
+    def _apply_food_substitution(self, demand: dict, market_prices: dict) -> dict:
         """
-        Shift demand upstream when processed food prices spike.
+        Move a share of a dear good's demand to its substitute (config.SUBSTITUTES).
 
-        Bread → Flour (poor stratum): if bread gets expensive, poor switch to flour
-        Flour → Grain (poor + middle strata): if flour gets expensive, switch to grain
+        `demand` is the town's demand, {good: qty}. The gap is the good's price against its base,
+        divided by the substitute's price against its base: households turn when the good has
+        become dear compared with what they would make it from, not when it is dear in itself.
+        The moved quantity leaves the good's demand and is kept in self._subst_spill, in units of
+        the good, for the market to buy as the substitute right after the good (so the substitute
+        is bought before luxuries) and to count toward the good's basket in contentment.
+        Returns the reduced demand.
         """
-        # Bread → Flour (poor stratum)
-        bread_price = market_prices.get('bread', BASE_PRICES.get('bread', 8.0))
-        bread_ratio = bread_price / max(0.01, BASE_PRICES.get('bread', 8.0))
-        if bread_ratio > config.BREAD_SUBST_THRESHOLD:
-            excess     = bread_ratio - config.BREAD_SUBST_THRESHOLD
-            shift_frac = min(config.SUBST_SHIFT_MAX, excess * config.SUBST_SHIFT_RATE)
-            poor       = strata_demand.get('poor', {})
-            shift      = poor.get('bread', 0.0) * shift_frac
-            poor['bread']  = max(0.0, poor.get('bread', 0.0) - shift)
-            poor['flour']  = poor.get('flour', 0.0) + shift * 2.0
-
-        # Flour → Grain (poor + middle strata)
-        flour_price = market_prices.get('flour', BASE_PRICES.get('flour', 5.0))
-        flour_ratio = flour_price / max(0.01, BASE_PRICES.get('flour', 5.0))
-        if flour_ratio > config.FLOUR_SUBST_THRESHOLD:
-            excess     = flour_ratio - config.FLOUR_SUBST_THRESHOLD
-            shift_frac = min(config.SUBST_SHIFT_MAX, excess * config.SUBST_SHIFT_RATE)
-            for s in ('poor', 'middle'):
-                sd    = strata_demand.get(s, {})
-                shift = sd.get('flour', 0.0) * shift_frac
-                sd['flour'] = max(0.0, sd.get('flour', 0.0) - shift)
-                sd['grain'] = sd.get('grain', 0.0) + shift * 2.0
-
-        return strata_demand
+        self._subst_spill = {}
+        if int(config.SUBST_DEPTH) < 1:           # no chain to buy along: nobody turns away
+            return demand
+        allowed = getattr(self, "allowed_goods", None)
+        for good, (sub, _units, _meets) in config.SUBSTITUTES.items():
+            qty = demand.get(good, 0.0)
+            if qty <= 0 or (allowed is not None and (sub not in allowed or good not in allowed)):
+                continue
+            b_good = BASE_PRICES.get(good, 0.0)
+            b_sub = BASE_PRICES.get(sub, 0.0)
+            p_good = market_prices.get(good, b_good)
+            p_sub = market_prices.get(sub, b_sub)
+            if b_good <= 0 or b_sub <= 0 or p_sub <= 0:
+                continue
+            gap = (p_good / b_good) / (p_sub / b_sub)
+            if gap <= config.SUBST_PRICE_GAP:
+                continue
+            frac = min(config.SUBST_SHIFT_MAX, (gap - config.SUBST_PRICE_GAP) * config.SUBST_SHIFT_RATE)
+            moved = qty * frac
+            demand[good] = qty - moved
+            self._subst_spill[good] = moved
+        return demand
 
     # ------------------------------------------------------------------
     # Consumer demand — price-elastic
@@ -1157,11 +1163,14 @@ class Town:
                     qty = base_qty
                 demand[good] = demand.get(good, 0.0) + qty
 
-        # ── Cross-price substitution cascade ─────────────────────────────
-        # When bread is too expensive, poor shift demand to flour (home baking).
-        # When flour is too expensive, households shift demand to grain (grinding).
+        # ── Substitution on price (config.SUBSTITUTES) ───────────────────
+        # A good grown dear against its substitute loses a share of its demand to it; the
+        # market buys that share as the substitute right after the good.
+        self._subst_spill = {}
+        self.substituted = {}
         if market is not None:
-            demand = self._apply_food_substitution(demand, market.last_price)
+            demand = self._apply_food_substitution(
+                demand, {g: market.get_price(g) for g in set(demand) | {s for s, _u, _m in config.SUBSTITUTES.values()}})
 
         for good, qty in demand.items():
             self.demand_history.setdefault(good, []).append(round(qty, 2))
@@ -1235,4 +1244,6 @@ class Town:
             "strata_spent":           {k: round(v, 2) for k, v in self.strata_spent_this_turn.items()},
             "consumer_budget":        round(self.consumer_budget, 2),
             "subsistence_produced":   getattr(self, '_subsistence_this_turn', {}),
+            "substituted":            dict(self.substituted),     # units of a good's need met by its substitute
+            "moved_on_price":         {g: round(q, 2) for g, q in self._subst_spill.items()},   # demand that turned to the substitute
         }

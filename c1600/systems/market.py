@@ -638,6 +638,11 @@ class Market:
         for good, unmet in unmet_demand.items():
             filled = consumer_demand.get(good, 0.0) - unmet
             self._all_filled[good] = max(0.0, filled)
+        # Households buying a good as a substitute (config.SUBSTITUTES) are buyers of it too:
+        # flour wanted for home baking and not found raises the price of flour.
+        for good, want in (getattr(self, "_subst_want", None) or {}).items():
+            self._all_demand[good] = self._all_demand.get(good, 0.0) + want
+            self._all_filled[good] = self._all_filled.get(good, 0.0) + self._subst_got.get(good, 0.0)
         # Apply universal price nudge to all goods
         self._universal_price_nudge()
 
@@ -956,16 +961,27 @@ class Market:
         # A budget of 0 (e.g. very first turn before any income) still allows
         # minimal seed spending because STRATA_GOLD_SEED covers turn 1.
         total_budget = town.consumer_budget   # sum of all strata pools pre-income
-        total_spent  = 0.0                    # accumulated spend across all goods
+        spent = {"total": 0.0}                # accumulated spend across all goods
+        vol: Dict[str, float] = {}            # bought this turn, per good (both the good's buyers and a substitute's)
+        pxv: Dict[str, float] = {}
 
-        for resource, demand_qty in consumer_demand.items():
+        _registry = dict(agent_by_id)
+        _registry.update(getattr(self, "_player_registry", {}))
+
+        def fill(resource: str, demand_qty: float, curve_qty: float = 0.0, curve_done: float = 0.0) -> float:
+            """Buy up to demand_qty of `resource` from the cheapest offers for their quality, then the
+            town's reserve. Returns what is still wanted. Called once for each good's own buyers and
+            again for households buying it as a substitute (config.SUBSTITUTES). Buyers who come back to
+            a good walk on along the demand curve its own buyers walked: curve_qty is the whole demand
+            the curve is drawn for, curve_done what was bought along it before."""
+            curve_qty = curve_qty or demand_qty
+            if demand_qty <= 0:
+                return 0.0
             # Buyers rank offers by price for the quality: a better good may ask more and still be taken first.
-            _registry_q = dict(agent_by_id)
-            _registry_q.update(getattr(self, "_player_registry", {}))
-            _qf = {id(o): self.quality_factor(self.offer_quality(o, _registry_q))
+            _qf = {id(o): self.quality_factor(self.offer_quality(o, _registry))
                    for o in self.sell_orders if o.resource == resource}
             offers = sorted(
-                (o for o in self.sell_orders if o.resource == resource),
+                (o for o in self.sell_orders if o.resource == resource and o.quantity > 1e-9),
                 key=lambda o: o.ask_price / _qf[id(o)],
             )
 
@@ -981,7 +997,7 @@ class Market:
                     break
 
                 # Hard-stop when budget exhausted
-                if total_budget > 0 and total_spent >= total_budget:
+                if total_budget > 0 and spent["total"] >= total_budget:
                     break
 
                 fill_qty = min(offer.quantity, remaining, _caps.get(id(offer), offer.quantity))
@@ -993,17 +1009,17 @@ class Market:
                     if _ref > 0 and _ask > 0:
                         _e = getattr(config, "DEMAND_ELASTICITY_" + resource.upper(), config.DEMAND_ELASTICITY_DEFAULT) \
                             * config.DEMAND_OFFER_ELASTICITY_MULT
-                        _wanted = demand_qty * (_ask / _ref) ** _e
-                        if _wanted - volume_sum <= 0:
+                        _wanted = curve_qty * (_ask / _ref) ** _e
+                        if _wanted - curve_done - volume_sum <= 0:
                             break                       # every later offer is dearer still
-                        fill_qty = min(fill_qty, _wanted - volume_sum)
+                        fill_qty = min(fill_qty, _wanted - curve_done - volume_sum)
                 if fill_qty <= 0 and id(offer) in _caps:
                     continue
 
                 # Trim fill_qty if it would exceed remaining budget
                 price = self._clamp_price(resource, offer.ask_price)
                 if total_budget > 0 and price > 0:
-                    affordable = (total_budget - total_spent) / price
+                    affordable = (total_budget - spent["total"]) / price
                     fill_qty   = min(fill_qty, affordable)
 
                 if fill_qty <= 0:
@@ -1011,9 +1027,7 @@ class Market:
 
                 revenue  = fill_qty * price
                 # Look up seller in agents + player registry (player can sell here too)
-                _seller_registry = dict(agent_by_id)
-                _seller_registry.update(getattr(self, "_player_registry", {}))
-                seller   = _seller_registry.get(offer.agent_id)
+                seller   = _registry.get(offer.agent_id)
 
                 # Alcabala on the sale — per-product rate first, then agent type (Feature 12.1)
                 tax_rate = _alcabala_rate(seller, resource) if seller is not None else (
@@ -1062,7 +1076,7 @@ class Market:
                 volume_sum         += fill_qty
                 price_x_vol        += fill_qty * price
                 remaining          -= fill_qty
-                total_spent        += revenue   # track against budget
+                spent["total"]     += revenue   # track against budget
 
                 records.append(TradeRecord(
                     turn     = turn,
@@ -1077,9 +1091,6 @@ class Market:
                     tax_paid = tax,
                 ))
 
-            if volume_sum > 0:
-                self.last_price[resource] = price_x_vol / volume_sum
-
             # ── Endowment fallback for raw / intermediate food goods ───────────
             # If agent sell orders didn't cover all demand and the resource is
             # in TOWN_SUPPLIES (e.g. grain, flour, livestock, fresh_fish …),
@@ -1092,23 +1103,22 @@ class Market:
             if remaining > 0 and resource in TOWN_SUPPLIES:
                 avail   = town.endowment.get(resource, 0.0)
                 draw    = min(remaining, town.for_sale(resource) if hasattr(town, "for_sale") else avail)
+                # The reserve sells at the good's price so far this turn, else last turn's.
+                _so_far = (pxv.get(resource, 0.0) + price_x_vol) / (vol.get(resource, 0.0) + volume_sum) \
+                    if vol.get(resource, 0.0) + volume_sum > 0 else self.last_price.get(resource, BASE_PRICES.get(resource, 0.0))
+                price_e = self._clamp_price(resource, _so_far)
                 # Apply remaining budget cap to endowment draw too
-                if total_budget > 0 and draw > 0:
-                    price_e = self._clamp_price(resource, self.last_price.get(resource, BASE_PRICES.get(resource, 0.0)))
-                    if price_e > 0:
-                        affordable_e = max(0.0, total_budget - total_spent) / price_e
-                        draw = min(draw, affordable_e)
+                if total_budget > 0 and draw > 0 and price_e > 0:
+                    affordable_e = max(0.0, total_budget - spent["total"]) / price_e
+                    draw = min(draw, affordable_e)
                 if draw > 0:
-                    price_e = self._clamp_price(resource, self.last_price.get(resource, BASE_PRICES.get(resource, 0.0)))
                     campo_e = town.sell_reserve(resource, draw, price_e)   # the treasury's units: the Crown's sale
                     town.endowment[resource] = avail - draw
                     # No tax on subsistence endowment draw (informal economy)
                     volume_sum  += draw
                     price_x_vol += draw * price_e
-                    if volume_sum > 0:
-                        self.last_price[resource] = price_x_vol / volume_sum
                     remaining   -= draw
-                    total_spent += draw * price_e   # count against budget
+                    spent["total"] += draw * price_e   # count against budget
                     ledger.outside(ledger.CAMPO, -campo_e, "reserve stock bought by households")
                     records.append(TradeRecord(
                         turn     = turn,
@@ -1120,10 +1130,84 @@ class Market:
                         tax_paid = 0.0,
                     ))
 
-            unmet[resource] = max(0.0, remaining)
+            if volume_sum > 0:
+                vol[resource] = vol.get(resource, 0.0) + volume_sum
+                pxv[resource] = pxv.get(resource, 0.0) + price_x_vol
+                self.last_price[resource] = pxv[resource] / vol[resource]
+            return max(0.0, remaining)
+
+        # ── Each good, in the order of the demand (staples first) ─────────
+        # What a good's buyers turned away from it (on price: town._subst_spill; for want of
+        # sellers: SUBST_AVAIL_SHARE of its unmet demand) is bought as its substitute once the good
+        # and every substitute down its chain have served their own buyers: a substitute's own
+        # buyers come first, and the substitute for a staple is still bought before the luxuries
+        # further down the list.
+        price_spill = getattr(town, "_subst_spill", {}) or {}
+        allowed = getattr(town, "allowed_goods", None)
+        substituted: Dict[str, float] = {}
+        subst_want: Dict[str, float] = {}    # households buying a good as a substitute: wanted ...
+        subst_got:  Dict[str, float] = {}    # ... and got (they move its price, see clear())
+        order = list(consumer_demand)
+        pos = {g: i for i, g in enumerate(order)}
+
+        def chain(good: str) -> List[tuple]:
+            steps, g = [], good
+            for _step in range(max(0, int(config.SUBST_DEPTH))):
+                if g not in config.SUBSTITUTES:
+                    break
+                sub, units, m = config.SUBSTITUTES[g]
+                if allowed is not None and sub not in allowed:
+                    break
+                steps.append((sub, units, m))
+                g = sub
+            return steps
+
+        def substitute(resource: str, demand_qty: float, remaining: float) -> None:
+            moved = price_spill.get(resource, 0.0)
+            need = moved + remaining * config.SUBST_AVAIL_SHARE   # in units of `resource`
+            need0, got = need, 0.0                        # got: units of `resource` the chain stood in for
+            per_unit, meets = 1.0, 1.0                    # per_unit: units of `resource` one unit of the step's good stands for
+            for sub, units, m in chain(resource):
+                if need <= 1e-6:
+                    break
+                want_sub = need * units
+                left_sub = fill(sub, want_sub)
+                subst_want[sub] = subst_want.get(sub, 0.0) + want_sub
+                subst_got[sub] = subst_got.get(sub, 0.0) + want_sub - left_sub
+                meets *= m
+                got += (want_sub - left_sub) / units * per_unit
+                substituted[resource] = substituted.get(resource, 0.0) \
+                    + (want_sub - left_sub) / units * per_unit * meets
+                need = left_sub * config.SUBST_AVAIL_SHARE
+                per_unit /= units
+            # Those who turned away on price and found no substitute come back and pay the price.
+            if moved > 0 and need0 > 0:
+                back = max(0.0, need0 - got) * moved / need0
+                if back > 1e-6:
+                    left = fill(resource, back, curve_qty=demand_qty + back, curve_done=demand_qty - remaining)
+                    town._last_demand[resource] = town._last_demand.get(resource, demand_qty) + back
+                    consumer_demand[resource] = demand_qty + back          # an existing key: safe while iterating
+                    unmet[resource] = remaining + left
+
+        due: Dict[int, List[tuple]] = {}
+        for i, resource in enumerate(order):
+            demand_qty = consumer_demand[resource]
+            remaining = fill(resource, demand_qty)
+            unmet[resource] = remaining
+            steps = chain(resource)
+            if steps and (price_spill.get(resource, 0.0) > 0 or remaining > 0):
+                at = max([i] + [pos[sub] for sub, _u, _m in steps if sub in pos])
+                if config.SUBST_AFTER_ALL:                # substitutes after every good, luxuries included
+                    at = len(order) - 1
+                due.setdefault(at, []).append((resource, demand_qty, remaining))
+            for args in due.pop(i, []):
+                substitute(*args)
+
+        town.substituted = {g: round(q, 2) for g, q in substituted.items() if q > 0}
+        self._subst_want, self._subst_got = subst_want, subst_got
 
         # ── Option B: deduct total consumer spend from strata gold pools ──
-        town.deduct_consumer_spend(total_spent)
+        town.deduct_consumer_spend(spent["total"])
 
         return records, unmet
 

@@ -132,7 +132,7 @@ class Mill(Building):
         inter  = self.chain.intermediate
         recipe = RECIPES[inter]
         max_w  = self._capacity_top
-        batches  = min(self.workers, max_w) // max(1, recipe["workers"])
+        batches  = int(min(self.workers, max_w) * config.STAPLE_LABOUR_MULT.get(inter, 1.0)) // max(1, recipe["workers"])
         per_turn = max(recipe["inputs"][raw], batches * recipe["inputs"][raw])
         held     = self.inventory.get(raw, 0.0)
         desired  = per_turn * config.MILL_DESIRED_INVENTORY_TURNS
@@ -312,7 +312,7 @@ class Mill(Building):
         raw   = self.chain.raw
         inter = self.chain.intermediate
         recipe    = RECIPES[inter]
-        batches_w = self.workers // max(1, recipe["workers"])
+        batches_w = int(self.workers * config.STAPLE_LABOUR_MULT.get(inter, 1.0)) // max(1, recipe["workers"])
         rc_have   = self.inventory.get(raw, 0.0)
         rc_per    = recipe["inputs"][raw]
         batches   = min(batches_w, int(rc_have / rc_per))
