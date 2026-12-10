@@ -17,7 +17,7 @@
 
 | | |
 |---|---|
-| Start | 1586, after the English raid and the ransom. The city is burned in part, and its houses are poor and owed money |
+| Start | 1586, after the English raid and the ransom. The city is burned in part, and its houses are poor and owed money. **Since 2026-12-08 (rulings N1-N17, `PROLOGUE_1585.md`):** a season opens in late 1585 with a prologue in the intact city, the raid comes on its date, and it is a reset: every house reaches this 1586 start burned, with the same purse (a larger one for the merchant houses) and an equal, lenient share of the ransom. Late joiners start here |
 | End | 1697, the French sack. Everyone knows it is coming |
 | Length | 111 years. At 4 turns a year (`config.TURNS_PER_YEAR`), 444 turns |
 | A season | One real month for the whole century: one turn about every 97 minutes |

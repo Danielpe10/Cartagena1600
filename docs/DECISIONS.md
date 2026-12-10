@@ -6,7 +6,7 @@ One line per ruling, with its date and the place it was recorded. **The source d
 
 **"Ruled, not yet built"** means Daniel has decided and the code does not do it yet. It is work to do, not a contradiction.
 
-**About the ids.** The ids below (E, A, P, S, V, C, O) are this register's own. Other documents use the same letters for other things: phases P1-P5 in `POLITICS_DESIGN.md`, workplans S0-S6 and fixes F1-F6 in `SOCIETY_FAITH_INQUISITION.md`, pieces A1-A7 and B1-B10 in `AGENTS_AND_WORLD.md`, findings F1-F10 in `AGENT_ARCHITECTURE_REVIEW.md`. When you cite a line of this file elsewhere, write "ruling A4" or "`DECISIONS.md` A4". The ids are not renamed, because briefs and notes already cite them. When the crew's branch was merged on 2026-12-04, its rows E14 to E25 and V10 to V13 had been numbered in parallel with other rulings of the same days; they are now E22 to E33 and V11 to V14 (add 8 to an E, 1 to a V). Review notes dated before that merge cite the old numbers.
+**About the ids.** The ids below (E, A, P, N, S, V, C, O) are this register's own. Other documents use the same letters for other things: phases P1-P5 in `POLITICS_DESIGN.md`, workplans S0-S6 and fixes F1-F6 in `SOCIETY_FAITH_INQUISITION.md`, pieces A1-A7 and B1-B10 in `AGENTS_AND_WORLD.md`, findings F1-F10 in `AGENT_ARCHITECTURE_REVIEW.md`. When you cite a line of this file elsewhere, write "ruling A4" or "`DECISIONS.md` A4". The ids are not renamed, because briefs and notes already cite them. When the crew's branch was merged on 2026-12-04, its rows E14 to E25 and V10 to V13 had been numbered in parallel with other rulings of the same days; they are now E22 to E33 and V11 to V14 (add 8 to an E, 1 to a V). Review notes dated before that merge cite the old numbers.
 
 ## Rulings
 
@@ -107,6 +107,27 @@ Note on A10. This register first listed "A10: one order per decision, tried and 
 | S3 | 2026-12-02 | B9, option A: enslaved people in the economy with agency (flight, palenque, manumission). People, never inventory: no buying or selling of persons between houses, no per-person price in any table | same, decision 6; `AGENTS_AND_WORLD.md` §7 B9 | Not built (workplan S5). No test guards "no price for persons". The source says fixes F2 and F3 are built; Danilo's check of 2026-12-03 found F2 half done and F3 done in the exported report only: the game page in `c1600/server/play_server.py` still draws the "Esclavos" gauge |
 | S4 | 2026-12-02 | A house sets the upkeep of the people it holds, with flight and revolt as consequences | same, decision 6b | Not built (workplan S5) |
 | S5 | 2026-12-02 | Real people get fictional stand-ins (Benkos Biohó, the governors) | same, decision 7 | F6 built for the governors; test `test_governors_are_fictional`. One letter signed "BENKOS" is left in `c1600/server/play_server.py` (code that nothing calls today). See O19 |
+
+### The story and its acts
+| # | Date | Ruling | Source | Carried out (per the source) |
+|---|---|---|---|---|
+| N1 | 2026-12-08 | A season opens in 1585 with a prologue; the 1586 start is the state after it, and stays as the start for late joiners, tests and the stream | `PROLOGUE_1585.md` §1, ruling 1; amends the "Start" row of `GAME_CONCEPT.md` §2 | Not built (steps P1, P3) |
+| N2 | 2026-12-08 | The raid comes on the calendar, not when a player is ready; the prologue's lessons do not hold back the news | same, ruling 2 | Not built (step P3) |
+| N3 | 2026-12-08 | Every house starts Act I burned and in debt; the prologue makes no house richer; the economy needs a way to restart | same, ruling 3 | Built, off by default (`config.START_1586_SAME_FOR_ALL`; branch `ransom-1586`, `c1600/systems/rescate.py`); the amounts provisional until P2. With it off, the 1586 start is today's |
+| N4 | 2026-12-08 | The raid is a reset: nothing built, earned or stocked in the prologue survives it, and the prologue offers no choices that carry over. Act I starts from the same point for every house | same, ruling 4 | Not built (step P3) |
+| N5 | 2026-12-08 | The makers of building materials keep their kilns and sawmills and lose their stock | same, ruling 5 | Built, off by default (`config.START_1586_SAME_FOR_ALL`; branch `ransom-1586`, `c1600/systems/rescate.py`); the amounts provisional until P2 |
+| N6 | 2026-12-08 | Every house owes an equal share of the ransom | same, ruling 6 | Built, off by default (`config.START_1586_SAME_FOR_ALL`; branch `ransom-1586`, `c1600/systems/rescate.py`); the amounts provisional until P2 |
+| N7 | 2026-12-08 | The ransom debt is lenient: houses must survive it and then thrive; measured before the tuning counts as done | same, ruling 7 | "Survive" built in P1 and measured on `cartagena_1600` (no house fails because of the ransom; `rescate.working_cash`, the sea purse); "thrive" (N11) waits for P2 |
+| N8 | 2026-12-08 | Model-played houses remember the prologue as one line in their memory, with no effect on the books | same, ruling 8 | Not built (step P3) |
+| N9 | 2026-12-08 | The same purse for every house at the 1586 start, whatever its trade; the amount is set by measurement | same, ruling 9 | Built, off by default (`config.START_1586_SAME_FOR_ALL`; branch `ransom-1586`, `c1600/systems/rescate.py`); the amounts provisional until P2 |
+| N10 | 2026-12-08 | The ransom's terms: 8 turns' grace, payment only from surplus, the rest forgiven at turn 40 | same, ruling 10; §7 K1 | Built, off by default (`config.START_1586_SAME_FOR_ALL`; branch `ransom-1586`, `c1600/systems/rescate.py`); the amounts provisional until P2 |
+| N11 | 2026-12-08 | "Thrive": by turn 40, three houses in four worth more than at turn 1 and the median house 1.5 times its start; starting targets, revisited after P2 | same, ruling 11; §7 | Not measured (step P2) |
+| N12 | 2026-12-08 | The slow clock (interest, ageing, births, town growth, office terms) stops in the prologue | same, ruling 12 | Not built (step P3) |
+| N13 | 2026-12-08 | Santo Domingo's fall is given by its Spanish date, 11 January 1586 | same, ruling 13 | Written in `LORE_1586.md` §3 and §8 |
+| N14 | 2026-12-08 | The Church's lending (K4) waits for the Church step of `SOCIETY_FAITH_INQUISITION.md`; the restart must work without it | same, ruling 14 | Nothing to build here |
+| N15 | 2026-12-08 | 1585-1599 counts as the 1600 era (`resources.ERAS`); answers `GAME_CONCEPT.md` §13's question for a 1586 start too | same, ruling 15 | Not built: no scenario filters by era yet; when one does, a 1585 or 1586 start reads as 1600 |
+| N16 | 2026-12-08 | A house that trades by sea (a merchant house) holds a larger purse at the 1586 start than the others (`START_1586_SEA_PURSE`) | `PROLOGUE_1585.md` §1, ruling 16 (was Q9, option 3) | Built, off by default (branch `ransom-1586`, `rescate.purse_for`); the amount provisional until P2 |
+| N17 | 2026-12-08 | The mint, which does not trade by sea, keeps the ordinary purse | `PROLOGUE_1585.md` §1, ruling 17 (was Q10) | Built as is: nothing to change |
 
 ### Art and the stream
 | # | Date | Ruling | Source | Carried out (per the source) |

@@ -1937,13 +1937,13 @@
       "run -> foundations": 6,
       "run -> orders": 2,
       "run -> view": 1,
-      "run -> world": 31,
+      "run -> world": 32,
       "view -> brain": 2,
       "view -> foundations": 11,
       "view -> orders": 3,
       "view -> run": 2,
       "view -> world": 3,
-      "world -> foundations": 55,
+      "world -> foundations": 56,
       "world -> orders": 2
     },
     "packages": {
@@ -2258,6 +2258,11 @@
           "file": "c1600/systems/relations.py",
           "layer": "world",
           "about": "c1600/systems/relations.py — what has passed between each pair of agents (docs/AGENTS_AND_WORLD.md, A1)."
+        },
+        "c1600.systems.rescate": {
+          "file": "c1600/systems/rescate.py",
+          "layer": "world",
+          "about": "c1600/systems/rescate.py  --  the ransom of 1586: the same start for every house, and its debt"
         },
         "c1600.systems.residencia": {
           "file": "c1600/systems/residencia.py",

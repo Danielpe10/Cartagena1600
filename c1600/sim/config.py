@@ -1199,6 +1199,41 @@ START_1586_MATERIAL_ODDS: dict = {
     "bodega":   {"thatch": 0.0,  "timber": 0.2, "stone": 0.8},
 }
 
+# ── The same 1586 start for every house (docs/PROLOGUE_1585.md §6-§7, rulings N3-N10,
+# Daniel 2026-12-08). Read only when START_1586_THIRDS is on. OFF by default: the golden
+# run and today's --start 1586 stay as they are until the restart is measured (step P2).
+# On: the damage is drawn by house (obras._thirds_by_house), every house's stock is taken,
+# every house holds the same purse and owes the same share of the ransom (rescate.py).
+START_1586_SAME_FOR_ALL:  bool  = False
+# What every house holds after the raid: what was carried to Turbaco (ruling N9). Provisional,
+# set by measurement in P2. Before the raid the cartagena_1600 roster holds from 160 to about
+# 3,400-3,700 (median about 1,230). Measured 2026-12-08 (seeds 1700 and 42, 40 turns, before
+# the sea purse): at 600 five or six houses fail, the merchant houses and the mint among them
+# (a cargo or a mint's gold needs far more working cash than a farm); at 1,200 one or two.
+START_1586_PURSE:         float = 1200.0
+# A house that trades by sea (a merchant house, rescate.purse_for) holds this instead: its
+# trade needs the cash for a cargo (Daniel 2026-12-08, Q9 option 3). The five merchant houses
+# start between about 1,050 and 2,260 before the raid. Provisional, set in P2.
+START_1586_SEA_PURSE:     float = 2400.0
+# Each house's equal share of the ransom (ruling N6), owed to the Real Caja: the city's royal
+# treasury, which is the Governor's treasury here, so repayments stay in the city and the
+# Crown's own wall works can spend them. Provisional, set in P2.
+RANSOM_1586_SHARE:        float = 300.0
+# The lenient terms (ruling N10): nothing is paid in the first RANSOM_1586_GRACE_TURNS turns
+# (two years); after that a house pays at most RANSOM_1586_SURPLUS_SHARE of the cash it gained
+# in the turn, nothing in a turn it gains nothing, and never below its working cash
+# (rescate.working_cash): RANSOM_1586_KEEP_TURNS turns of what a bad turn costs it, the more of
+# its running costs (obras.running_cost) and its worst fall in cash over the last
+# RANSOM_1586_LOOKBACK_TURNS turns. The fall counts the inputs it buys, which running costs do
+# not (Tomas's review, 2026-12-08: with running costs alone the mint, which loses 165-325 in a
+# bad turn, paid between them and failed). What is still owed on RANSOM_1586_FORGIVE_TURN
+# (1596) is forgiven by royal order.
+RANSOM_1586_GRACE_TURNS:  int   = 8
+RANSOM_1586_SURPLUS_SHARE: float = 0.25
+RANSOM_1586_KEEP_TURNS:   float = 4.0
+RANSOM_1586_LOOKBACK_TURNS: int = 8
+RANSOM_1586_FORGIVE_TURN: int   = 40
+
 # Per-turn maintenance overhead (in addition to worker upkeep).
 # Represents equipment wear, oil, repairs, foreman salary.
 FARM_OVERHEAD_PER_TURN:      float = 0.0     # farm overhead = worker wages only

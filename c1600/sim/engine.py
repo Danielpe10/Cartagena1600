@@ -63,6 +63,7 @@ from c1600.systems import cabildo as _cabildo
 from c1600.systems import residencia as _residencia
 from c1600.systems import obras as _obras
 from c1600.systems import muralla as _muralla
+from c1600.systems import rescate as _rescate
 from c1600.sim.resources import BASE_PRICES, RECIPES, TEXTILES_CHAIN, SPIRITS_CHAIN, TOBACCO_CHAIN, CACAO_CHAIN, GRAIN_CHAIN, MEAT_CHAIN, FISH_CHAIN, INDIGO_CHAIN, QUINA_CHAIN, GOLD_CHAIN, IRON_CHAIN, TIMBER_CHAIN, BRICK_CHAIN, STONE_CHAIN, TILE_CHAIN, building_inputs
 from c1600.sim.events import draw_event, calendar_events, aggregate_mods, apply_penalties, tick_durations, handle_import_arrival
 from c1600.systems.town import Town
@@ -721,9 +722,13 @@ class SimEngine:
         # directly via engine.player = PlayerCasa(...) before run_turn().
         self.player: Optional[PlayerCasa] = None
 
-        # ── The 1586 start (obras.py): a third razed, a third damaged, a third sound
+        # ── The 1586 start (obras.py): a third razed, a third damaged, a third sound;
+        # with START_1586_SAME_FOR_ALL, the same for every house and the ransom owed (rescate.py)
+        self.rescate: Optional[_rescate.RansomBook] = None
         if config.START_1586_THIRDS:
             _obras.start_1586(self)
+            if config.START_1586_SAME_FOR_ALL:
+                _rescate.start(self)
         self._agent_id_high: int = Agent._id_counter      # this world's own house-ID counter (see _use_counters)
 
     def _use_counters(self) -> None:
@@ -2583,6 +2588,9 @@ class SimEngine:
             getattr(self.governor, "guards_spend",  0.0)
             + getattr(self.governor, "patrols_spend", 0.0)
         )
+        # The ransom of 1586 (rescate.py): a debt is paid from the turn's gain before a dividend.
+        if getattr(self, "rescate", None) is not None:
+            _rescate.collect(self, t, _gold_at_start, turn_log)
         # Owner households draw their share of each profitable house's profit
         # from that house (it used to be credited without being debited).
         for _a in solvent_agents:
