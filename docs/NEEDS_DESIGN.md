@@ -1,6 +1,6 @@
 # Cartagena 1600 — needs satisfied by goods: the scope
 
-**Status:** scope, written 2026-12-09 on branch `needs-scope`, on top of `class-purses` (PR #59). Nothing here is built. Daniel answered the five questions of §7 on 2026-12-10; three points of the draft are still open (§7b). · **Ruling:** E40 (Daniel, 2026-12-09): "this goes with the Victoria 3 rework — I want needs satisfied by goods, not goods". · **Read with:** `ECONOMY_JOURNAL.md`, `ECONOMY_REVIEW_2026-12-09.md` §4 and §9, `DECISIONS.md` E7, E20, E37, E39
+**Status:** scope, written 2026-12-09 on branch `needs-scope`, on top of `class-purses` (PR #59). Nothing here is built. Daniel answered the five questions of §7 and the three points of §7b on 2026-12-10: N0 is done. · **Ruling:** E40 (Daniel, 2026-12-09): "this goes with the Victoria 3 rework — I want needs satisfied by goods, not goods". · **Read with:** `ECONOMY_JOURNAL.md`, `ECONOMY_REVIEW_2026-12-09.md` §4 and §9, `DECISIONS.md` E7, E20, E37, E39
 
 Today each class asks for goods: so many loaves, so much fish, so much rum. Substitution is a patch on top (`config.SUBSTITUTES`), and contentment weighs chocolate like bread. The rework makes each class ask for **needs**: food, clothing, drink. Each need is met by any of several goods, and its own buyers choose among them by price and by what is for sale. A good is worth what it does for a need. This is how Victoria 3 works (§1), and it replaces four tables we keep by hand today with one.
 
@@ -36,18 +36,18 @@ Sources are at the end. What Victoria 3 has and this game does not: wealth level
 
 ## 3. A first needs table (draft, for Daniel to change)
 
-Goods are those of the 1600 era. Later eras add goods to a need without changing the need. Weights are how much of the need one unit meets, in base-price value: grain at base 1.0 meets 1.0 of food value, bread at base 14 meets 14 × its weight. The figures are drafts to be measured (§5, N1), not proposals of balance.
+Goods are those of the 1600 era. Later eras add goods to a need without changing the need. Weights are how much of the need one unit meets, in base-price value: grain at base 1.0 meets 1.0 of food value, bread at base 14 meets 14 × its weight. The figures are drafts to be measured (§5, N1), not proposals of balance. Each class's shares do not reach 100% (poor 85%, middle 75%, high 70%): the rest is rent (Daniel, 2026-12-10). Paper and livestock are left out for now (Daniel, 2026-12-10): no class asks for them today, so they would be new demand.
 
 | Need | Classes (share of their spending, draft) | Goods (weight) | Elasticity (E7) |
 |---|---|---|---|
-| **Basic food** | poor 55%, middle 30%, high 10% | grain 1.0, flour 1.0, bread 0.9, fresh fish 1.0, salted fish 1.0, cured meat 0.8, livestock 0.8 | −0.2 |
+| **Basic food** | poor 55%, middle 30%, high 10% | grain 1.0, flour 1.0, bread 0.9, fresh fish 1.0, salted fish 1.0, cured meat 0.8, ~~livestock 0.8~~ (left out for now) | −0.2 |
 | **Good food** | middle 15%, high 15% | bread 1.0, smoked fish 1.0, sausages 1.0, cured meat 1.0 | −0.8 |
 | **Simple clothing** | poor 15%, middle 10% | cloth 1.0, clothing 0.8 | −0.3 |
 | **Fine clothing** | middle 5%, high 15% | clothing 1.0, fine linen 1.0 | −1.2 |
 | **Drink** | poor 10%, middle 10%, high 5% | molasses (as guarapo) 1.0, rum 1.0 (from 1650), wine 0.6 | −0.6 |
 | **Fine drink** | high 10% | wine 1.0, chocolate 1.0 | −1.3 |
 | **Tobacco** | poor 5%, middle 5%, high 5% | cured tobacco 1.0, cigars 1.0 (from 1780) | −0.8 |
-| **Letters and fine goods** | high 10% | paper 1.0, chocolate 0.5, fine linen 0.5 | −1.5 |
+| **Letters and fine goods** | high 10% | ~~paper 1.0~~ (left out for now), chocolate 0.5, fine linen 0.5 | −1.5 |
 | *(Housing)* | all | rent, as today (E18) | — |
 | *(Faith)* | all | later: the Church's tithe and alms (`SOCIETY_FAITH_INQUISITION.md`) | — |
 
@@ -58,7 +58,7 @@ Bread counts in both food needs, as meat does in Victoria 3. Flour and grain car
 ## 4. How it would work, turn by turn
 
 1. **The need's amount.** Each class's need = its amount per 8,000 people × the class's headcount ÷ 8,000. For needs other than basic food, it is scaled by the class's purse against its usual spending (a class with money asks for more; Victoria 3's wealth drift, in the simplest form). Then it is scaled by the need's elasticity against the need's price index: the weighted price of its goods against their base prices.
-2. **The buying.** Each class buys its needs in order: basic food first, then clothing, drink, the rest. Inside a need, each offer of any of its goods is ranked by price per unit of need met (price ÷ (base × weight)), adjusted for quality. The class buys the cheapest first along the need's demand curve, within its purse, as the class purses do today. The reserve sells raw food at the end of the food need's offers.
+2. **The buying.** Each class buys its needs in order: basic food first, then clothing, drink, the rest. Inside a need, each offer of any of its goods is ranked by price per unit of need met (price ÷ (base × weight)), adjusted for quality. The class splits the need across its goods by how cheap each is, so a dearer good still sells, less of it; it does not give the whole need to the cheapest (Daniel, 2026-12-10, §7b: with cheapest first, grain at weight 1.0 would always be bought before bread at 0.9). How steeply the split follows price is a figure to set and measure at N2. The buying stays along the need's demand curve and within the class's purse, as the class purses do today. The reserve sells raw food at the end of the food need's offers.
 3. **What it met.** Each need's value met, in base-price units, per class. That is the whole substitution: no chain, no spill, no "back" path.
 4. **Contentment.** Each class: the needs met, weighted (basic food most), against the needs asked at usual prices. A basic food shortage is weighted by the share each good carried last turn, as Victoria 3's 1.8 does.
 5. **Growth and leaving.** Growth needs basic food and simple clothing met over a threshold, and housing. People leave on a long basic food shortage. Luxuries feed contentment and, through it, the Cabildo's and the Governor's standing: not growth.
@@ -72,7 +72,7 @@ Each step on its own branch, with a QA review, a journal entry and a before-and-
 
 | Step | What | Done when |
 |---|---|---|
-| **N0** | Daniel's rulings on §3 and §7 | The table and the open questions answered. **Done in part, 2026-12-10:** the five questions of §7 are answered; §7b is open |
+| **N0** | Daniel's rulings on §3 and §7 | The table and the open questions answered. **Done, 2026-12-10:** §7 and §7b are answered |
 | **N1** | `config.NEEDS`, and the need amounts per class, calibrated so the town spends what it spends today, need by need, at base prices | With the switch on, total asked value within 5% of today's on six seeds; nothing else changes yet |
 | **N2** | Buying by need: ranked by price per unit of need, within each class's purse | Unexplained money 0; houses failed no worse than `class-purses`; tests for weights, mixing, purses and the era |
 | **N3** | Contentment and growth by need; the basic food shortage weighted by mix | Scorecard: basic food met by class; growth by basic needs |
@@ -108,11 +108,11 @@ Each step on its own branch, with a QA review, a journal entry and a before-and-
 4. **Starvation:** what does a long basic food shortage do (people leave, die, unrest, a petition to the Governor)? **Answer: people leave, as they do today, and the Cabildo petitions the Governor.** Deaths can come later.
 5. **Bread in two needs:** bread meets basic food for all and good food for the middle and high. Keep that? **Answer: keep it** (the recommendation, returned by Daniel without a change).
 
-### 7b. Open before N1 (found in the review of 2026-12-10; not yet answered)
+### 7b. Three points found in the review of 2026-12-10, and Daniel's answers (the same day, in session)
 
-1. **"Cheapest first" (§4, step 2) could leave the bakeries without buyers.** Bread weighs 0.9 and grain 1.0, so at base prices grain always ranks ahead of bread, and the poor would buy bread only when grain and fish run out. Today the poor ask for 40 bread against 30 grain (`STRATA_BASE_DEMAND`). Clothing against cloth (0.8 against 1.0) is the same. Proposed: a class splits a need across its goods by how cheap each is, as §1 says Victoria 3 does, and does not give the whole need to the cheapest.
-2. **The shares of §3 do not reach 100%.** The poor's needs sum to 85%, the middle's to 75%, the high's to 70%. The table does not say whether the rest is rent or money not spent.
-3. **Paper and livestock are new demand.** They are in §3 and in no class's basket today, so N1 ("the town spends what it spends today") cannot hold for them without a choice: leave them out until N6, or let N1 differ by them.
+1. **"Cheapest first" (§4, step 2) could leave the bakeries without buyers.** Bread weighs 0.9 and grain 1.0, so at base prices grain always ranks ahead of bread, and the poor would buy bread only when grain and fish run out. Today the poor ask for 40 bread against 30 grain (`STRATA_BASE_DEMAND`). Clothing against cloth (0.8 against 1.0) is the same. Proposed: a class splits a need across its goods by how cheap each is, as §1 says Victoria 3 does, and does not give the whole need to the cheapest. **Answer: ok.** §4 step 2 is changed.
+2. **The shares of §3 do not reach 100%.** The poor's needs sum to 85%, the middle's to 75%, the high's to 70%. The table does not say whether the rest is rent or money not spent. **Answer: rent.**
+3. **Paper and livestock are new demand.** They are in §3 and in no class's basket today, so N1 ("the town spends what it spends today") cannot hold for them without a choice: leave them out until N6, or let N1 differ by them. **Answer: leave them out for now.**
 
 ---
 
