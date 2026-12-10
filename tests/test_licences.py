@@ -316,3 +316,15 @@ def test_an_abandoned_founded_work_loses_its_licence_fee_and_nothing_is_returned
     ev = events[-1]
     assert ev["licence_fee"] == fee and "{:.0f} pesos perdidos".format(w["paid"] + fee) in ev["description"]
 
+
+def test_an_abandoned_work_without_a_licence_reports_as_before():
+    e = _engine()
+    a = _house(e, without=("workshop", "bread"))
+    _in_favour(e, a)
+    assert aa.apply(e, a.name, "FOUND panadería", e.turn)[0]
+    w = [x for x in e.obras.works if x["_owner"] is a and x["kind"] == "new"][-1]
+    w["_building"].licence = None                       # as a work that never had one
+    events = []
+    e.obras._abandon(w, events, "stalled", e.turn)
+    assert "licence_fee" not in events[-1] and "{:.0f} pesos perdidos".format(w["paid"]) in events[-1]["description"]
+

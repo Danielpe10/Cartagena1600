@@ -584,7 +584,7 @@ RULE_FOUND_ON:         bool  = False
 RULE_FOUND_PRICE_MULT: float = 1.5
 RULE_FOUND_TURNS:      int   = 6
 RULE_FOUND_COOLDOWN:   int   = 12
-RULE_FOUND_GIFT_MARGIN: float = 1.0   # pesos a rule house gives above what the favour still asks
+RULE_FOUND_GIFT_MARGIN: float = 1.0   # pesos a rule house gives above what the favour still asks; keep at 0.5 or more (the gift is rounded to whole pesos)
 
 # ── The staple works: output a hand (docs/ECONOMY_REVIEW_2026-12-09.md §5) ──
 # A multiple of what one hand makes in a turn, for the goods that feed the city. In a mill or a
