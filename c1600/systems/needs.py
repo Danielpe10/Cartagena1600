@@ -50,10 +50,11 @@ def headcount_ratio(town: Any, cls: str) -> float:
 
 def availability(town: Any, market: Any) -> Dict[str, float]:
     """{good: 0..1} how much of what was asked of a good was bought, smoothed over turns
-    (town.needs_avail). Read at the start of a turn from last turn's demand and unmet demand."""
+    (town.needs_avail). Read at the start of a turn from last turn's demand and what was sold out
+    (Market.needs_short): a good left on sale that a class could not pay for is not short."""
     avail = dict(getattr(town, "needs_avail", None) or {})
     last = getattr(town, "_last_demand", None) or {}
-    unmet = getattr(market, "unmet_demand", None) or {}
+    unmet = getattr(market, "needs_short", None) or {}       # sold out, not merely unpaid for
     a = float(config.NEEDS_AVAIL_SMOOTH)
     for g, q in last.items():
         if q > 1e-9:
@@ -121,6 +122,32 @@ def asked(town: Any, market: Any = None, demand_mult: float = 1.0,
             if mixes is not None:
                 mixes.setdefault(c, {})[n] = shares
     return out
+
+
+def spill(need_parts: Dict[str, float], asked_c: Dict[str, float], rem_c: Dict[str, float], on_sale: set) -> tuple:
+    """The second pass within a need, for one class: ({good it went short of: value at base},
+    {good still on sale: extra quantity to ask}). need_parts is what the class asked of each good
+    for this need, asked_c what it asked of each good in all, rem_c what it still wants. A good is
+    short when it is sold out; NEEDS_SPILL_SHARE of the short value goes to the need's goods the
+    class was served in full and that are still on sale, in the shares it asked for them."""
+    short = {g: rem_c.get(g, 0.0) * q / asked_c[g] * BASE_PRICES[g] for g, q in need_parts.items()
+             if asked_c.get(g, 0.0) > 0 and rem_c.get(g, 0.0) > 1e-9 and g not in on_sale}
+    value = sum(short.values()) * float(config.NEEDS_SPILL_SHARE)
+    served = {g: q * BASE_PRICES[g] for g, q in need_parts.items()
+              if q > 0 and g in on_sale and rem_c.get(g, 0.0) <= 1e-9}
+    tot = sum(served.values())
+    if value <= 1e-6 or tot <= 0:
+        return short, {}
+    return short, {g: value * v / tot / BASE_PRICES[g] for g, v in served.items()}
+
+
+def stood_in(short: Dict[str, float], good: str, got: float) -> Dict[str, float]:
+    """{short good: units of it} that `got` units of `good` stand in for: the value bought, at
+    base prices, shared among the short goods by the value each was short of."""
+    tot = sum(short.values())
+    if got <= 0 or tot <= 0:
+        return {}
+    return {gs: got * BASE_PRICES[good] * v / tot / BASE_PRICES[gs] for gs, v in short.items()}
 
 
 def demand(town: Any, market: Any, demand_mult: float, today: Dict[str, float]) -> tuple:

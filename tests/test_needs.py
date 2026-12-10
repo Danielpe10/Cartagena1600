@@ -188,6 +188,8 @@ def test_a_good_of_a_later_era_takes_a_share_and_one_not_in_the_era_takes_none()
     assert "rum" not in needs.mix("poor", "drink", None, {"molasses", "wine_cask"})
     later = needs.mix("poor", "drink", None, {"molasses", "rum"})
     assert later["rum"] == pytest.approx(0.5) == later["molasses"]
+    high = needs.mix("high", "drink", None, {"molasses", "rum", "wine_cask"})    # rum starts at the mean of the named shares
+    assert high["rum"] == pytest.approx(0.5 / 1.5) and high["wine_cask"] == pytest.approx(0.926 / 1.5)
 
 
 def test_a_good_the_class_could_not_get_loses_share_next_turn_and_never_all_of_it(monkeypatch):
@@ -198,12 +200,14 @@ def test_a_good_the_class_could_not_get_loses_share_next_turn_and_never_all_of_i
     assert none["bread"] == pytest.approx(base["bread"] * 0.25 / (1 - base["bread"] + base["bread"] * 0.25), rel=1e-3)
 
     class M(_Prices):
-        unmet_demand = {}
+        unmet_demand, needs_short = {}, {}
     m = M(1.0)
-    e.town.consumer_demand(market=m)
-    m.unmet_demand = {"bread": e.town._last_demand["bread"]}     # no bread was sold
-    e.town.consumer_demand(market=m)
+    full = dict(e.town.consumer_demand(market=m))
+    m.unmet_demand = {"bread": e.town._last_demand["bread"], "grain": e.town._last_demand["grain"]}
+    m.needs_short = {"bread": e.town._last_demand["bread"]}      # bread sold out; grain was on sale, not paid for
+    now = e.town.consumer_demand(market=m)
     assert e.town.needs_avail["bread"] == pytest.approx(0.5) and e.town.needs_avail["grain"] == pytest.approx(1.0)
+    assert now["bread"] < 0.8 * full["bread"] and now["grain"] > full["grain"]      # the town's demand follows it
     before = dict(e.town.needs_avail)
     e.town.consumer_demand()                                     # the Governor's reckoning, without a market
     assert e.town.needs_avail == before
@@ -231,16 +235,50 @@ def test_each_class_buys_from_its_own_purse_and_money_keeps_its_names(monkeypatc
     assert e.town.needs_asked["poor"]["basic_food"] > 0 and e.town.needs_parts["poor"]["basic_food"]
 
 
-def test_short_of_one_good_a_class_buys_the_needs_other_goods_the_same_turn(monkeypatch):
-    def run(spill):
-        monkeypatch.setattr(config, "NEEDS_DEMAND", True)
-        monkeypatch.setattr(config, "NEEDS_SPILL_SHARE", spill)
-        e = _engine()
-        for _ in range(12):
-            e.run_turn()
-        return e
-    with_, without = run(0.8), run(0.0)
-    assert sum(with_.town.substituted.values()) > 0 and not without.town.substituted
+def test_short_of_a_sold_out_good_a_class_asks_the_needs_goods_still_on_sale():
+    B = BASE_PRICES
+    need = {"bread": 10.0, "grain": 20.0, "flour": 4.0, "fresh_fish": 6.0}       # asked for this need
+    asked_c = dict(need, bread=20.0)                                             # half the bread was for another need
+    rem = {"bread": 8.0, "flour": 1.0, "fresh_fish": 2.0}
+    short, extras = needs.spill(need, asked_c, rem, on_sale={"grain", "fresh_fish"})
+    # bread and flour are sold out; fish is on sale and unpaid for, so it is not short; only grain was served in full
+    assert short == pytest.approx({"bread": 8.0 * 0.5 * B["bread"], "flour": 1.0 * B["flour"]})
+    assert extras == pytest.approx({"grain": 0.8 * sum(short.values()) / B["grain"]})
+    assert needs.spill(need, asked_c, rem, on_sale={"fresh_fish"}) == (short, {})  # nothing served and on sale
+    assert needs.spill(need, asked_c, {}, on_sale={"grain"})[1] == {}             # short of nothing
+    got = needs.stood_in(short, "grain", 10.0)
+    assert sum(u * B[g] for g, u in got.items()) == pytest.approx(10.0 * B["grain"])   # counted once, at its value
+    assert got["bread"] * B["bread"] / (got["flour"] * B["flour"]) == pytest.approx(short["bread"] / short["flour"])
+    assert needs.stood_in(short, "grain", 0.0) == {}
+
+
+def test_in_a_run_what_stands_in_is_not_also_counted_as_bought(monkeypatch):
+    monkeypatch.setattr(config, "NEEDS_DEMAND", True)
+    e = _engine()
+    seen = 0.0
+    for _ in range(40):
+        e.run_turn()
+        seen += sum(e.town.substituted.values())
+        for c, goods in e.town.class_bought.items():
+            for g, q in goods.items():
+                assert q <= e.town.class_parts(e.town._last_demand)[c].get(g, 0.0) + 1e-6, (c, g)
+        assert set(e.market.needs_short) <= {g for g, q in e.market.unmet_demand.items() if q > 0}
+    assert seen > 0
+    monkeypatch.setattr(config, "NEEDS_SPILL_SHARE", 0.0)
+    e = _engine()
+    for _ in range(40):
+        e.run_turn()
+        assert not e.town.substituted
+
+
+def test_the_towns_demand_turns_from_a_dear_good_to_the_needs_others(monkeypatch):
+    e = _on(monkeypatch)
+    base = dict(e.town.consumer_demand(market=_Prices(1.0)))
+    dear = e.town.consumer_demand(market=_Prices(1.0, bread=2.0))
+    assert dear["bread"] < 0.5 * base["bread"] and dear["grain"] > 1.2 * base["grain"]
+    # a good the class does not buy for the need does not move the need's price: wine is not the poor's drink
+    assert needs.asked(e.town, _Prices(1.0, wine_cask=10.0))["poor"]["drink"] == pytest.approx(needs.asked(e.town, None)["poor"]["drink"])
+    assert needs.price_index("drink", _Prices(1.0, wine_cask=10.0), None, {"molasses": 1.0}) == pytest.approx(1.0)
 
 
 def test_a_save_carries_the_needs_and_the_run_goes_on_the_same(monkeypatch, tmp_path):

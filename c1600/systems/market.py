@@ -1249,31 +1249,30 @@ class Market:
                 substitute(*args)
 
         # ── Needs (E40): what a class could not get of a need's goods, it asks of the others ──
-        # Once every good has served its buyers, each class turns NEEDS_SPILL_SHARE of the value it
-        # went short of in a need to the goods of that need it was served in full, in the shares it
-        # asked for them. The good it went short of keeps its unmet demand (the houses' signal);
-        # what stood in for it is counted as today's substitutes are (town.substituted).
+        # Once every good has served its buyers, a class that still has money turns part of the
+        # value it went short of, in goods that are sold out, to the goods of that need still on
+        # sale (needs.spill). The good it went short of keeps its unmet demand (the houses' signal);
+        # what stood in for it is counted once, as a substitute (town.substituted), not as bought.
         _np_all = getattr(town, "needs_parts", None) if config.NEEDS_DEMAND and classes != ["town"] else None
+        if config.NEEDS_DEMAND:
+            from c1600.systems import needs as _needs
+            _on_sale = {g for g in {o.resource for o in self.sell_orders if o.quantity > 1e-9}}
+            _on_sale |= {g for g in TOWN_SUPPLIES if (town.for_sale(g) if hasattr(town, "for_sale") else town.endowment.get(g, 0.0)) > 1e-9}
+            # sold out: asked for, not all got, and none left on sale. Availability reads this, so a
+            # good a class could not pay for is not taken for one it could not get.
+            self.needs_short = {g: q for g, q in unmet.items() if q > 1e-9 and g not in _on_sale}
         for n in (config.NEEDS if _np_all else ()):
             for c in classes:
-                np_ = _np_all.get(c, {}).get(n, {})
-                short = {g: rem_all[g][c] * q / parts[c][g] * BASE_PRICES[g] for g, q in np_.items()
-                         if parts[c].get(g, 0.0) > 0 and rem_all.get(g, {}).get(c, 0.0) > 1e-9}
-                value = sum(short.values()) * config.NEEDS_SPILL_SHARE
-                served = {g: q * BASE_PRICES[g] for g, q in np_.items() if g not in short and q > 0}
-                if value <= 1e-6 or not served:
-                    continue
-                tot = sum(served.values())
-                for g, v in served.items():
-                    extra = value * v / tot / BASE_PRICES[g]
+                if left(c) <= 1e-6:
+                    continue                            # a spent purse asks for nothing more
+                short, extras = _needs.spill(_np_all.get(c, {}).get(n, {}), parts[c],
+                                             {g: r.get(c, 0.0) for g, r in rem_all.items()}, _on_sale)
+                for g, extra in extras.items():
                     got = extra - fill(g, {c: extra}).get(c, 0.0)
                     subst_want[g] = subst_want.get(g, 0.0) + extra
                     subst_got[g] = subst_got.get(g, 0.0) + got
-                    if got <= 0:
-                        continue
-                    bought[c][g] = bought[c].get(g, 0.0) + got
-                    for gs, vs in short.items():
-                        substituted[c][gs] = substituted[c].get(gs, 0.0) + got * BASE_PRICES[g] * vs / sum(short.values()) / BASE_PRICES[gs]
+                    for gs, units in _needs.stood_in(short, g, got).items():
+                        substituted[c][gs] = substituted[c].get(gs, 0.0) + units
 
         town.substituted = {g: round(sum(substituted[c].get(g, 0.0) for c in classes), 2)
                             for g in {g for c in classes for g in substituted[c]}}
