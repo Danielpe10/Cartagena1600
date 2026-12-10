@@ -1315,13 +1315,16 @@ def _fill_every_list(tl: dict, cast: list, houses: list, goods: list, words: str
         for i in many for c in cast + [gov]]
 
 
-def test_the_briefing_with_every_list_full_stays_inside_its_budget(monkeypatch):
+@pytest.mark.parametrize("found", [False, True])
+def test_the_briefing_with_every_list_full_stays_inside_its_budget(monkeypatch, found):
     """QA 2026-12-04, finding 4: the budget's 'bound' was a sample; the debts, the cases and the
     gremio lists had no cap (45 open debts took a briefing to 7,439). Every list a briefing
     reads is now capped in config (BRIEFING_MAX_*). The worst case here fills every one of
     them far past its cap, every turn, on top of the 1586 start with the cast's buildings
     razed or damaged, a stretch of the wall cried all run and twelve houses each sending every
-    cast member an offer with the longest words: the briefing and the schema stay in budget."""
+    cast member an offer with the longest words: the briefing and the schema stay in budget.
+    found: the cast's houses are also rich and in the Governor's favour, so their briefings carry
+    the FOUND lines (QA 2026-12-10, finding 1: 9,022 tokens with three such lines)."""
     monkeypatch.setattr(config, "START_1586_THIRDS", True)
     monkeypatch.setattr(config, "MURALLA_TREASURY_FLOOR", -1e9)
     monkeypatch.setattr(config, "MURALLA_AUCTION_TURNS", 1000)
@@ -1351,6 +1354,9 @@ def test_the_briefing_with_every_list_full_stays_inside_its_budget(monkeypatch):
             for to in cast:
                 for frm in senders:
                     e.messages.post(e.turn, "OFFER", frm, to, {"verb": "SELL", "good": "cut_timber", "qty": 99999, "price": 99999.5}, words)
+            for a in [x for x in e.agents if found and x.name in cast]:
+                a.gold = 60000.0
+                e.politics.gift(e.turn, a.name, "El Gobernador", 500.0)
             tl = e.run_turn()
             _fill_every_list(tl, [x for x in cast if x != "El Gobernador"], houses, sorted(tl["market"]), words)
             brain.submit(tl)
@@ -1358,6 +1364,7 @@ def test_the_briefing_with_every_list_full_stays_inside_its_budget(monkeypatch):
         assert "...and" in worst[3] and " more" in worst[3]                    # the caps were reached
         for line in ("You hold a seat", "Above all he wants", "Last election", "Remembered:", "(Honra 9"):       # this is the briefing with every line shown
             assert line in worst[3], line
+        assert not found or sum('"verb":"FOUND"' in x[3] for x in seen) > 0 and worst[3].count('"verb":"FOUND"') == config.FOUND_OFFER_MAX
         assert worst[1] <= c.BRIEFING_TOKEN_BUDGET, "briefing of {} is ~{} tokens (budget {})".format(worst[0], worst[1], c.BRIEFING_TOKEN_BUDGET)
         assert max(x[2] for x in seen) <= c.SCHEMA_TOKEN_BUDGET
     finally:

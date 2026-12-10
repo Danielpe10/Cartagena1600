@@ -572,17 +572,19 @@ CLASS_BUYER: dict = {
 LICENCES_ON:      bool  = True    # False: FOUND is refused, as before 2026-12-10 (no house could open a business)
 LICENCE_FEE_MULT: float = 1.0     # "the same as building the business" (Daniel, 2026-12-09)
 FOUND_MAX_OPEN:   int   = 1       # new buildings a house may have under way at once
-FOUND_OFFER_MAX:  int   = 3       # FOUND lines a house's briefing lists at most
+FOUND_OFFER_MAX:  int   = 2       # FOUND lines a house's briefing lists at most (the briefing's budget: QA 2026-12-10, finding 1)
 # Rule-driven houses found too (ruling A3: every verb an agent has, the house rule has), through the same
 # gates (agent_actions.rule_house_founds). A good is "dear" when its price has averaged RULE_FOUND_PRICE_MULT x
 # its base over RULE_FOUND_TURNS turns. One house a turn, the richest that can carry it (the licence, the work
 # and RULE_WORKS_CASH_TURNS turns of its running costs), gives the Governor what his favour asks and founds the
-# works that make the dearest such good; no second founding of a trade within RULE_FOUND_COOLDOWN turns.
+# works that make the dearest such good; no second founding of a trade within RULE_FOUND_COOLDOWN turns, nor
+# while a new works of that trade is still being built anywhere in the city (QA 2026-12-10, finding 3).
 # Off: measured in docs/ECONOMY_JOURNAL.md (2026-12-10), waiting for Daniel's ruling.
 RULE_FOUND_ON:         bool  = False
 RULE_FOUND_PRICE_MULT: float = 1.5
 RULE_FOUND_TURNS:      int   = 6
 RULE_FOUND_COOLDOWN:   int   = 12
+RULE_FOUND_GIFT_MARGIN: float = 1.0   # pesos a rule house gives above what the favour still asks
 
 # ── The staple works: output a hand (docs/ECONOMY_REVIEW_2026-12-09.md §5) ──
 # A multiple of what one hand makes in a turn, for the goods that feed the city. In a mill or a

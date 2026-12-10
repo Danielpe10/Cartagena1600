@@ -3755,6 +3755,8 @@ def _found(sim: Any, agent: Any, name: str, act: dict, turn: int) -> Tuple[bool,
         agent.gold -= fee
         sim.governor.treasury += fee                  # to the Real Caja: the money stays in the city, no outside flow
         agent.licenses.add("farm" if kind == "farm" else "industry")
+        if hasattr(agent, "_agent_type_from_licenses"):      # the alcabala tier follows the licences: a hacendado who opens
+            agent.agent_type = agent._agent_type_from_licenses()   # a workshop is no longer exempt (QA 2026-12-10, finding 5)
         pol.grant(turn, name, "negocio: " + pn, why="licencia de {:.0f} pesos".format(fee))
         book.open(agent, new, "new", mat, turn)
     return True, "funda {} de {}: licencia de {:.0f} pesos a la Real Caja, y la obra unos {:.0f} a precios de hoy en {} vuelta{}".format(
@@ -3793,11 +3795,11 @@ def _found_open(sim: Any, name: str, agent: Any, blds: List[Any], out: dict, add
         return
     need_f, has_f = float(_p._cfg("GOV_RULE_FAVOUR_LICENCE")), pol.favour(name, turn)
     if has_f < need_f:
-        out["help"].append("  A new business (FOUND) needs the Governor's favour: yours is {:.0f}, he asks {:.0f} (GIFT to El Gobernador).".format(has_f, need_f))
+        out["help"].append("  FOUND (a new business) needs the Governor's favour: yours {:.0f}, he asks {:.0f} (GIFT).".format(has_f, need_f))
         return
     for _own, _d, place, kind, p, good, dear in sorted(cands)[:int(config.FOUND_OFFER_MAX)]:
         add("FOUND", '{{"verb":"FOUND","where":"{}"}}'.format(place),
-            "a new {} making {} (now {:.1f}x its base price): licence {:.0f} to the Real Caja + the work ~{:.0f}/{}t".format(
+            "new {}, makes {} ({:.1f}x base): licence {:.0f} + work ~{:.0f}/{}t".format(
                 kind, good.replace("_", " "), dear, licence_fee(kind, mat), obras.cost(p, price), p["turns"]))
         out["where"] = sorted(set(out["where"]) | {place})
 
@@ -3815,12 +3817,13 @@ def rule_house_founds(sim: Any, turn: int) -> int:
         return 0
     n_t = int(config.RULE_FOUND_TURNS)
     recent = {g["what"] for g in pol.grants if not g["revoked"] and turn - g["turn"] < int(config.RULE_FOUND_COOLDOWN)}
+    rising = {(w["target"], w["chain"]) for w in book.works if w["kind"] == "new"}     # being built: prices cannot see them yet
     dear = []
     for place in sorted(_PLACE_CHAIN):
         what = _found_what(sim, place)
         hist = (market.price_history.get(what[2]) or [])[-n_t:] if what else []
         base = float(BASE_PRICES.get(what[2], 0.0) or 0.0) if what else 0.0
-        if len(hist) < n_t or base <= 0 or "negocio: " + place in recent:
+        if len(hist) < n_t or base <= 0 or "negocio: " + place in recent or (what[0], what[1].name) in rising:
             continue
         ratio = sum(hist) / len(hist) / base
         if ratio >= float(config.RULE_FOUND_PRICE_MULT):
@@ -3838,7 +3841,7 @@ def rule_house_founds(sim: Any, turn: int) -> int:
                     or any((obras.kind_of(b), getattr(getattr(b, "chain", None), "name", None)) == (kind, chain_name) for b in a.buildings):
                 continue
             gift = max(0.0, need_f - pol.favour(a.name, turn))
-            gift = gift + 1.0 if gift > 0 else 0.0
+            gift = gift + float(config.RULE_FOUND_GIFT_MARGIN) if gift > 0 else 0.0
             if gift > float(a.gold) * float(_p._cfg("GIFT_MAX_SHARE")) \
                     or float(a.gold) < cost + gift + obras.running_cost(a) * int(config.RULE_WORKS_CASH_TURNS):
                 continue

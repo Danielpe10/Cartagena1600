@@ -136,6 +136,39 @@ def test_a_trade_outside_the_era_is_refused():
     assert not ok and "época" in msg
 
 
+def test_only_a_house_that_runs_buildings_of_its_own_may_found():
+    """The standing gate (QA 2026-12-10, finding 4): a merchant house, a house with no building, and a house whose
+    only buildings are a player's are refused, and nothing is paid."""
+    from c1600.houses.merchant import Merchant
+    e = _engine()
+    m = next(a for a in e.agents if isinstance(a, Merchant) and not a.bankrupt)
+    bare = _house(e)
+    for a in (m, bare):
+        _in_favour(e, a)
+    kept, bare.buildings[:] = list(bare.buildings), []
+    try:
+        for a in (m, bare):
+            gold = a.gold
+            res = aa.apply_order(e, a.name, {"verb": "FOUND", "where": "panadería"}, e.turn)
+            assert not res["applied"] and res["gate"] == "standing" and a.gold == gold, (a.name, res)
+    finally:
+        bare.buildings[:] = kept
+    for b in bare.buildings:
+        b.is_player_owned = True
+    res = aa.apply_order(e, bare.name, {"verb": "FOUND", "where": "panadería"}, e.turn)
+    assert not res["applied"] and res["gate"] == "standing"
+
+
+def test_a_hacendado_who_founds_a_workshop_pays_alcabala_like_any_workshop():
+    """QA 2026-12-10, finding 5: the tax tier is derived from the licences, and FOUND adds one."""
+    e = _engine()
+    a = next(x for x in e.agents if isinstance(x, Casa) and not x.bankrupt and x.buildings and x.licenses == {"farm"})
+    assert a.agent_type == "farmer"
+    _in_favour(e, a)
+    assert aa.apply(e, a.name, "FOUND panadería", e.turn)[0]
+    assert a.licenses == {"farm", "industry"} and a.agent_type == "resident"
+
+
 # --------------------------------------------------------------------------- the building
 def test_the_founded_building_comes_into_service_works_and_money_keeps_its_names():
     e = _engine()
@@ -227,6 +260,30 @@ def test_rule_houses_found_nothing_that_is_not_dear_or_that_they_cannot_carry(mo
     _dear(e, "bread")
     assert aa.rule_house_founds(e, e.turn) == 0             # a dear good, nobody who can carry the licence and the work
     assert not any(w["kind"] == "new" for w in e.obras.works)
+
+
+def test_the_rule_passes_over_a_house_that_runs_those_works_and_a_trade_still_being_built(monkeypatch):
+    """QA 2026-12-10: the baker founds no second bakery (finding 4); and nobody founds a trade while a new works of
+    it is being built anywhere, however long the cooldown (finding 3)."""
+    monkeypatch.setattr(config, "RULE_FOUND_ON", True)
+    e = _engine()
+    for g in e.market.price_history:
+        e.market.price_history[g] = [0.0] * config.RULE_FOUND_TURNS
+    _dear(e, "bread")
+    baker = next(a for a in e.agents if isinstance(a, Casa) and not a.bankrupt
+                 and any((obras.kind_of(b), b.chain.name) == ("workshop", "grain") for b in a.buildings))
+    for a in e.agents:
+        a.gold = 300.0
+    baker.gold = 50000.0                                    # the only house that could carry it already bakes
+    assert aa.rule_house_founds(e, e.turn) == 0
+    other = _house(e)
+    other.gold = 50000.0
+    assert aa.rule_house_founds(e, e.turn) == 1 and e.obras.pending_new(other)
+    monkeypatch.setattr(config, "RULE_FOUND_COOLDOWN", 0)   # the cooldown over, the bakery still rising
+    third = next(a for a in e.agents if isinstance(a, Casa) and not a.bankrupt and a.buildings and a not in (baker, other)
+                 and all((obras.kind_of(b), b.chain.name) != ("workshop", "grain") for b in a.buildings))
+    third.gold = 50000.0
+    assert aa.rule_house_founds(e, e.turn) == 0
 
 
 def test_the_rule_is_off_by_default():
