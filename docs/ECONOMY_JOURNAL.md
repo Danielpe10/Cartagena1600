@@ -147,3 +147,102 @@ Neither has an owner yet.
 
 - **E38.** The Governor can revoke a licence; the building passes to the Crown. The player pays the same as a house. Still open: the estanco in the first build.
 - **E40.** Demand is to be rebuilt as needs satisfied by goods (Victoria 3). Scoped in `NEEDS_DESIGN.md`, not built. The first step (N1) must hold today's spending within 5% before anything moves.
+
+### 2026-12-10 — Licences to open a business: the order FOUND (E38, branch `licences-e38`)
+
+**Question.** Ruling E38: a house needs a licence for each new building, paid to the Governor's treasury at the cost of building it, and given only to a house in his favour. Daniel, 2026-12-10: build it without the estanco. Until now no house could open a business at all, so a lone seller of a staple had no rival (review §6).
+
+**Change** (commits b93fbd7 and, after QA, 827c3a9).
+- **The order.** `FOUND <the building's own name> [thatch|timber|stone]`, for example `FOUND panadería`. It is in `agent_actions.VERBS` (46 verbs) and the ontology, is read from words and from a typed order, and passes the same gates for every house.
+- **The gates.**
+  - Legality: licences are on, the trade belongs to the era, and the house's favour with the Governor is at least `GOV_RULE_FAVOUR_LICENCE` (60, from gifts).
+  - Standing: a live house that runs buildings of its own.
+  - Rate: `FOUND_MAX_OPEN` (1) new building under way per house.
+  - Means: cash for the licence and the first turn of the work.
+- **The money.** The licence costs `LICENCE_FEE_MULT` (1.0) × the building's work at base prices, the figure a player's new building is charged for its work. It goes at once from the house to the Real Caja (the Governor's treasury), inside the city, and is not returned if the work is abandoned.
+- **The tax.** A founding sets the house's alcabala tier from its licences: a hacendado who founds a mill or a workshop stops being exempt. Only a founding does this. The Governor's `GRANT` and `REVOKE` and the Cabildo's trade licence change the licences and leave the tier as it was, as they did before this change (QA re-check, finding 2).
+- **The building.** It is a work of the works book (`obras.py`, kind "new"): the house buys its materials and pays its labour, and it serves when the work is done. It carries its own licence (`building.licence`). The buildings a world starts with hold theirs.
+- **The briefing.** A house that could pass the gates is offered at most `FOUND_OFFER_MAX` (2) trades, its own chains first and then the dearest goods. A house with the cash and not the favour gets one line saying what the Governor asks.
+- **Rule houses** (ruling A3) found through the same gates: `agent_actions.rule_house_founds`, called from `obras.rule_turn`. When a good has averaged `RULE_FOUND_PRICE_MULT` (1.5) × its base over `RULE_FOUND_TURNS` (6) turns, the richest house that can carry it gives the Governor what his favour asks and founds the works that make it; one founding a turn, no second founding of a trade within `RULE_FOUND_COOLDOWN` (12) turns, and none while a new works of that trade is still being built anywhere in the city. **It is off** (`config.RULE_FOUND_ON = False`): see the evidence.
+- **Off switches.** `config.LICENCES_ON = False` refuses every licence. With `RULE_FOUND_ON` off, a rule-only run is the run of `main` b4cedcf: the golden run is unchanged.
+
+**Evidence.** All runs: `cartagena_1600`, 1586 start, seeds 1700, 42, 7, 11, 99 and 123, rule-only.
+
+1. *Entry works, in the test case of review §6.* `python tools/staples_probe.py --baker 3.5 --turns 100`, then the same with `--found 10`. With `--found`, at turn 10 the richest house that bakes no bread gives the Governor what his favour asks and orders `FOUND panadería`, from its own cash and through the gates. Means over the six seeds; the second column is a run of 616597c (the first run, on b93fbd7, was before the tax fix: every entrant here is a farm-only house, which now pays alcabala on its bread, and bread ended at 9.35 then):
+
+| The one baker asks 3.5× base, 100 turns | No entry | A second bakery by licence at turn 10 |
+|---|---|---|
+| The baker's cash at the end | 40,784 | 7,055 |
+| Bread's price at the end | 43.74 | 12.15 |
+| Bread's basket got | 0.52 | 0.69 |
+| Flour's basket got / flour's price | 0.45 / 2.82 | 0.17 / 3.18 |
+| Population at the end | 11,844 | 14,690 |
+| Contentment | 0.581 | 0.611 |
+| Houses failed, a seed | 0.83 | 0.17 |
+
+   The second bakery came into service between turns 17 and 24 (the work is two turns; the rest is waiting for materials). It baked 2,785 to 4,828 loaves, and no founder failed: they ended with 16,548 to 36,003 pesos. Flour is now the limit: the two bakeries bid for the same mill's flour.
+
+2. *With the rule off, nothing moves.* `python tools/econ_scorecard.py --label licences-found --write` (`scriptoutputs/eval_econ_licences-found.md`) is the class-purses scorecard figure for figure: 18 houses failed, contentment 0.701, unexplained money 0.
+
+3. *The rule houses' founding makes the city worse.* `python tools/econ_scorecard.py --set RULE_FOUND_ON=True --label licences-rule-found-on --write` (`scriptoutputs/eval_econ_licences-rule-found-on.md`, on 827c3a9):
+
+| Six seeds × 200 turns | Rule off | Rule on |
+|---|---|---|
+| Houses failed at the end | 18 | 39 |
+| Houses failed at turn 100 | 3 | 7 |
+| Contentment from turn 50 | 0.701 | 0.707 |
+| Hands at work ÷ room | 0.467 | 0.365 |
+| Houses' share of the city's money | 0.931 | 0.854 |
+| Population at the end, mean | 25,000 | 22,937 |
+| Bread / flour basket | 0.46 / 0.75 | 0.63 / 0.61 |
+| Unexplained money | 0 | 0 |
+
+   Before the QA fix (b93fbd7, the rule blind to works being built) 42 houses failed. More patient settings on b93fbd7, same six seeds: 24 turns dear with a 48-turn cooldown, 35 failed; 2.5× base, 33; 24 turns, 48 cooldown and 2.0× base, 24. None beats the rule off (18), and population ends lower in all of them (21,498 to 22,556 on average).
+
+   **Why, traced on seeds 123 and 1700 (b93fbd7, 1586 start, 200 turns):**
+   - *The foundings bunch after the fire.* Seed 123: 14 foundings, 13 of them between turns 7 and 37. Seed 1700: 10, all between turns 7 and 36. Prices are dear then because the city is burned.
+   - *The same trade is entered again and again.* Seed 123: three bakeries, three smithies, three salting works. Seed 1700: smokehouses at turns 12, 24 and 36, the second founded before the first served (a founded works took 13 to 21 turns to serve; QA, finding 3 and the re-check). Buildings in the city go from 43 to 53.
+   - *Staples are made in plenty and their prices fall.* Seed 123: bread baked 12,145 → 18,707, fresh fish 9,968 → 19,666; bread ends at 7.5 against 10.1, salted fish at 3.2 against 6.0. On seed 1700 smoked fish falls from 45 to 6 or 7, against 10 or 11 with the rule off (QA).
+   - *Households then spend less in all.* Seed 123, 200 turns: the middle class spends 186,417 against 240,105, the poor 184,440 against 198,896, the high 178,081 against 200,832: about 91,000 less, 14%. The middle's income hardly moves (241,202 against 246,817) and its purse ends at 47,109 against 1,287. Cheaper food is not replaced by other buying: this is the idle money of the class-purses entry, much larger.
+   - *More buildings share less revenue.* Seed 123: the houses hold 153,850 at the end against 214,623, and profits paid to owners fall by 24,591.
+   - *Who fails.* Mostly houses that founded nothing: 9 of 13 on seed 123, 6 of 7 on seed 1700, among them the makers already in the trades entered (Tahona Espinoza, Molino del Río, Ahumadero El Humo, which ends with 13,256 when the rule is off) and the makers of building materials. Founders: 4 of 11 on seed 123, 1 of 9 on seed 1700.
+   - *Not the cause:* the founders' cash (above); the fees and gifts (seed 1700: 4,150 and 574, against a fall of about 40,000 in the houses' gold; QA); hands drawn away (live buildings that were not founded are at 0.493 of room with the rule on and 0.492 off; the measure falls because failed houses and new buildings count as empty room; QA).
+   - *A note on tools:* no house in this city makes tools, so their price always reads dear, and the smithies founded made little (463 and 705 tools in 170 turns; QA).
+
+4. *Tests.* `tests/test_licences.py`, 20 tests (one slow): the order's shape in words and typed; no licence without favour, and nothing paid; the threshold is the rule Governor's; the fee equals the work's cost and reaches the Real Caja with no money made or lost; means and rate; a dry run changes nothing; the off switch; a trade outside the era; the founded bakery comes into service and bakes, with no unexplained money over 25 turns; a save carries the licence and the work; the briefing offers only what would pass; the rule founds what is dear, gives first, respects the cooldown, founds nothing it cannot carry, passes over a house that already runs those works and a trade still being built, and is off by default; the standing gate; the tax tier after a founding; an abandoned founded work counts its fee as lost, and a work without a licence reports as before. The worst-case briefing test now also runs with a cast that is rich and in favour: 8,961 tokens of 9,000 with its two FOUND lines (9,022 with three longer ones, before the fix). Full suite: 574 passed. Ruff clean. Ontology check clean.
+
+**Review.** Re-check, `reviews/2026-12-10_c16-qa_licences-e38_recheck.md`: AMBER on 616597c. Fixes 1, 4, 5, 6a and 6b hold and 3 holds in part; with the rule off six turn-log hashes equal `main`; his new findings were this entry's stale figures (corrected here) and the three items marked "re-check" under Open. First review, `reviews/2026-12-10_c16-qa_licences-e38.md`: AMBER on 7ba036f. The off switch (five turn-log hashes equal to `main`), money, save and load, the gates and every figure above held. Findings:
+
+| Finding | Status |
+|---|---|
+| 1. A briefing with three FOUND lines passed its budget (9,022 of 9,000) | **Fixed.** Two shorter lines; the worst-case test covers it |
+| 2. This entry joined a 1600-start run to the 1586 runs | **Fixed** (evidence 3, rewritten from traced runs) |
+| 3. The rule founds a trade again before the first works serves | **Fixed in part.** The rule now waits while one is being built; the rule still fails houses and stays off |
+| 4. No test for the standing gate or for "already runs those works" | **Fixed.** Not covered: a fee taken on a dry run, which `preview` undoes |
+| 5. A farm-only house that founds a workshop sold free of alcabala | **Fixed.** The tier follows the licences |
+| 6a. The gift's margin written in the code | **Fixed** (`RULE_FOUND_GIFT_MARGIN`) |
+| 6b. An abandoned founded work says "0 pesos perdidos" and keeps its grant | **Fixed** after Daniel's ruling (below): the notice counts the fee as lost. The grant stays on the book, as a record of what was paid for |
+| 6c. FOUND's trade names join the `where` list other orders read | **Open** |
+
+**Decision.** Daniel, 2026-12-10, in session, answering the three questions of pull request 61:
+- **An abandoned founded work: no return.** The fee stays in the Real Caja. The notice of the abandoned work now counts it with what the house lost (`obras._abandon`).
+- **The tax tier: good.** A hacendado who founds a workshop pays alcabala like any workshop.
+- **A gift that reaches favour 60 also earns the old trade licence from a rule Governor: accepted.** Nothing is changed.
+
+The rule houses' founding stays off.
+
+**Open.**
+- **Rule houses' founding fails houses** (evidence 3): entry into staples lowers what households spend in all. Slower entry helps and does not cure it. The cure is on the demand side: something else to buy with what is saved on food (the needs work, E40) and the goods the middle class lacks.
+- **Not traced:** why population ends lower with the rule on though food is cheaper (seed 123: housing works paid to the poor fall from 9,900 to 2,500); why the city's money stock falls by about 26,000 on seed 1700 (QA).
+- **The rule founds a trade again the turn after the first works serves** (re-check, finding 3; seed 1700: the smithy serves at turn 24 and is founded again at 25). The six-turn price average has not yet seen the new maker. The rule is off.
+- **The alcabala tier after a `GRANT` or `REVOKE`** (re-check, finding 2): a hacendado given a trade licence stays exempt; a founder whose industry licence is revoked keeps paying. For Daniel: should the tier follow every licence change, or only a founding?
+- **`RULE_FOUND_GIFT_MARGIN` below about 0.5** makes rule houses give and then be refused, because the gift is rounded to whole pesos (re-check, finding 5). The config line says so.
+- **Tools** have no maker in this city: the rule should leave a good out while nobody makes it, or the roster needs a smith.
+- **A model Governor has no say yet.** The favour threshold decides, whoever plays the Governor. His own grant or refusal needs a request on his docket.
+- **Revocation.** The Governor's `REVOKE` still takes only the three old licences (trade, industry, farm). A building's licence revoked, and the building passing to the Crown, is not built.
+- **The player** opens a building as before, without a licence or the favour; ruling E38 says the player pays the same.
+- **A gift for a licence also earns the old trade licence** (accepted by Daniel, above). A rule Governor gives a trade licence to any house at favour 60 (`rule_governor`), so a house that gives for a FOUND receives one too.
+- **The old three licences** (`Casa.licenses`) are now only categories: a founded building adds its category to the house.
+- **An abandoned founded work** keeps its grant on the politics book and its category among the house's licences. Daniel ruled on the fee (no return), not on the grant.
+- **The `where` list** of a typed order now carries the trades a house could found, so HIRE or REPAIR may name a building the house does not own; the gates' old fallback then acts on another of its buildings (QA 6c; the fallback is older than this change).
+- **The schema** of a decision is at 1,442 of its 1,450 tokens (QA).

@@ -1371,6 +1371,12 @@
         "standing": "a live house holding the MURALLA_BID_LICENCE licence; no stretch of the wall already in its charge",
         "limit": "a stretch is cried; at most its ceiling, at least MURALLA_BID_FLOOR_SHARE of it; cash MURALLA_BID_MIN_CASH and MURALLA_BID_CASH_SHARE of the bid; a second bid only lower; the lowest bid wins when the auction closes",
         "es": "puja en el remate de una obra pública"
+      },
+      "FOUND": {
+        "args": "<the new building's own name: panadería, telar, labranza...> [thatch|timber|stone]",
+        "standing": "a live house with buildings of its own; a trade of this era",
+        "limit": "the Governor's favour at GOV_RULE_FAVOUR_LICENCE or more (gifts); the licence costs LICENCE_FEE_MULT x the building's work at base prices, paid at once to the Real Caja and not returned; cash for the licence and the work's first turn; FOUND_MAX_OPEN new building under way per house; the building is a work and serves when it is done",
+        "es": "funda un negocio nuevo con licencia del Gobernador"
       }
     }
   },
@@ -1933,7 +1939,7 @@
       "brain -> run": 1,
       "brain -> world": 8,
       "orders -> foundations": 6,
-      "orders -> world": 9,
+      "orders -> world": 13,
       "run -> foundations": 6,
       "run -> orders": 2,
       "run -> view": 1,

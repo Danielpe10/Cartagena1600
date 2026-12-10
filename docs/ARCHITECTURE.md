@@ -10,7 +10,7 @@ Since 2026-12-05 the layers are folders of the `c1600` package (`STRUCTURE.md`):
 flowchart TD
     UI["UI and API<br/>play_server.py · spectate.py · static/"]
     BRAIN["Agent brain<br/>cerebro/cerebro_cartagena.py · cerebro/house_memory.py"]
-    GATES["Gates<br/>agent_actions.py (45 verbs) · player_gates.py (A4)"]
+    GATES["Gates<br/>agent_actions.py (46 verbs) · player_gates.py (A4)"]
     ENGINE["Turn orchestrator<br/>engine.py (run_turn)"]
     SYSTEMS["Systems<br/>market · town · governor · gremios · politics · cabildo · residencia · intel · messages · petitions · relations · people · obras · chronicle · events · fleet · world"]
     MODEL["Domain model<br/>houses/ · buildings/ · player.py · resources.py"]

@@ -1,0 +1,209 @@
+[
+ {
+  "seed": 1700,
+  "unexplained_max": 0.0,
+  "failed_100": 1,
+  "failed_end": 7,
+  "failed_names": [
+   "Calera de la Bah\u00eda",
+   "Ca\u00f1averal de R\u00edos",
+   "Horno de Ladrillo",
+   "La Casa Flamenca",
+   "Madereros del R\u00edo",
+   "Minas del Choc\u00f3",
+   "Tejar de Turbaco"
+  ],
+  "pinned": [],
+  "contentment": 0.741,
+  "class_contentment": {
+   "poor": 0.749,
+   "middle": 0.751,
+   "high": 0.691
+  },
+  "spent_over_asked": 0.332,
+  "basket": {
+   "grain": 0.89,
+   "flour": 0.8,
+   "bread": 0.56,
+   "fresh_fish": 0.86,
+   "salted_fish": 0.97
+  },
+  "money": 258293,
+  "houses_share": 0.952,
+  "hands_over_room": 0.396,
+  "pop": 25000,
+  "houses": 41
+ },
+ {
+  "seed": 42,
+  "unexplained_max": 0.0,
+  "failed_100": 0,
+  "failed_end": 3,
+  "failed_names": [
+   "Aserradero del R\u00edo",
+   "Horno de Ladrillo",
+   "Tejar de Turbaco"
+  ],
+  "pinned": [],
+  "contentment": 0.675,
+  "class_contentment": {
+   "poor": 0.684,
+   "middle": 0.653,
+   "high": 0.666
+  },
+  "spent_over_asked": 0.357,
+  "basket": {
+   "grain": 0.79,
+   "flour": 0.16,
+   "bread": 0.66,
+   "fresh_fish": 0.9,
+   "salted_fish": 0.84
+  },
+  "money": 280687,
+  "houses_share": 0.833,
+  "hands_over_room": 0.365,
+  "pop": 21486,
+  "houses": 41
+ },
+ {
+  "seed": 7,
+  "unexplained_max": 0.0,
+  "failed_100": 2,
+  "failed_end": 8,
+  "failed_names": [
+   "Aserradero del R\u00edo",
+   "Calera de la Bah\u00eda",
+   "Charcuter\u00eda La Salchicha",
+   "Compa\u00f1\u00eda de Algod\u00f3n",
+   "Horno de Ladrillo",
+   "Ingenio Balboa",
+   "Madereros del R\u00edo",
+   "Tejar de Turbaco"
+  ],
+  "pinned": [],
+  "contentment": 0.654,
+  "class_contentment": {
+   "poor": 0.643,
+   "middle": 0.678,
+   "high": 0.663
+  },
+  "spent_over_asked": 0.349,
+  "basket": {
+   "grain": 0.7,
+   "flour": 0.46,
+   "bread": 0.75,
+   "fresh_fish": 0.84,
+   "salted_fish": 0.88
+  },
+  "money": 246031,
+  "houses_share": 0.756,
+  "hands_over_room": 0.324,
+  "pop": 20324,
+  "houses": 41
+ },
+ {
+  "seed": 11,
+  "unexplained_max": 0.0,
+  "failed_100": 0,
+  "failed_end": 5,
+  "failed_names": [
+   "Calera de la Bah\u00eda",
+   "Compa\u00f1\u00eda de Algod\u00f3n",
+   "Hacienda San Marcos",
+   "Horno de Ladrillo",
+   "Tejar de Turbaco"
+  ],
+  "pinned": [],
+  "contentment": 0.71,
+  "class_contentment": {
+   "poor": 0.729,
+   "middle": 0.636,
+   "high": 0.708
+  },
+  "spent_over_asked": 0.334,
+  "basket": {
+   "grain": 0.74,
+   "flour": 0.73,
+   "bread": 0.5,
+   "fresh_fish": 0.89,
+   "salted_fish": 0.93
+  },
+  "money": 301526,
+  "houses_share": 0.821,
+  "hands_over_room": 0.377,
+  "pop": 25000,
+  "houses": 41
+ },
+ {
+  "seed": 99,
+  "unexplained_max": 0.0,
+  "failed_100": 0,
+  "failed_end": 4,
+  "failed_names": [
+   "Ahumadero El Humo",
+   "Calera de la Bah\u00eda",
+   "Horno de Ladrillo",
+   "Vega de Torquemada"
+  ],
+  "pinned": [],
+  "contentment": 0.777,
+  "class_contentment": {
+   "poor": 0.771,
+   "middle": 0.812,
+   "high": 0.736
+  },
+  "spent_over_asked": 0.369,
+  "basket": {
+   "grain": 0.86,
+   "flour": 0.86,
+   "bread": 0.58,
+   "fresh_fish": 0.94,
+   "salted_fish": 0.99
+  },
+  "money": 265932,
+  "houses_share": 0.942,
+  "hands_over_room": 0.415,
+  "pop": 25000,
+  "houses": 41
+ },
+ {
+  "seed": 123,
+  "unexplained_max": 0.0,
+  "failed_100": 4,
+  "failed_end": 12,
+  "failed_names": [
+   "Arcillares del Pueblo",
+   "Calera de la Bah\u00eda",
+   "Chacra Narv\u00e1ez",
+   "Compa\u00f1\u00eda de Algod\u00f3n",
+   "Dulcer\u00eda de Ibarra",
+   "El Armador Criollo",
+   "El Contrabandista",
+   "Horno de Ladrillo",
+   "La Compa\u00f1\u00eda Sevillana",
+   "Molino del R\u00edo",
+   "Tahona Espinoza",
+   "Vega de Torquemada"
+  ],
+  "pinned": [],
+  "contentment": 0.684,
+  "class_contentment": {
+   "poor": 0.678,
+   "middle": 0.692,
+   "high": 0.693
+  },
+  "spent_over_asked": 0.323,
+  "basket": {
+   "grain": 0.77,
+   "flour": 0.66,
+   "bread": 0.73,
+   "fresh_fish": 0.91,
+   "salted_fish": 0.78
+  },
+  "money": 214208,
+  "houses_share": 0.819,
+  "hands_over_room": 0.313,
+  "pop": 20814,
+  "houses": 41
+ }
+]
