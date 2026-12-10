@@ -122,7 +122,7 @@ def test_what_a_substitute_meets_counts_toward_the_good_and_not_toward_the_subst
         recs, unmet = m._fill_consumer_demand(dict(demand), {seller.id: seller}, town, 1)
         town.update_happiness(unmet)
         with_credit = {s: dict(f) for s, f in town.strata_filled.items()}
-        town.substituted = {}
+        town.substituted, town.class_substituted = {}, {}
         town.update_happiness(unmet)
         for s in with_credit:
             if "bread" in with_credit[s]:
@@ -215,7 +215,9 @@ def test_substitutes_after_the_luxuries_when_asked(monkeypatch):
         with golden.clean_room():
             e, town, seller = _world()
             town._subst_spill = {}
-            town.strata_gold = {"poor": 250.0, "middle": 0.0, "high": 0.0}   # the purse: the chocolate or the fish
+            town.strata_gold = {"poor": 0.0, "middle": 0.0, "high": 250.0}   # the high's purse: the chocolate or the fish
+            town._class_frac = {"fresh_fish": {"poor": 0.0, "middle": 0.0, "high": 1.0},
+                                "chocolate": {"poor": 0.0, "middle": 0.0, "high": 1.0}}
             demand = {"fresh_fish": 10.0, "salted_fish": 0.0, "chocolate": 5.0}
             town._last_demand = dict(demand)
             m = _market([(seller.id, "salted_fish", 50.0, BASE_PRICES["salted_fish"]),

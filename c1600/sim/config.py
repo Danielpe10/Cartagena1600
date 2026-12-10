@@ -552,6 +552,17 @@ SUBST_AVAIL_SHARE:      float = 0.80   # of a good's unmet demand, the share tha
 SUBST_DEPTH:            int   = 2      # steps along the chain
 SUBST_AFTER_ALL:        bool  = False  # True: substitutes are bought after the luxuries, from what the purse has left (review §5)
 
+# ── Each class buys from its own purse (ruling E39, review §9) ──
+CLASS_PURSES: bool = True   # False: one pooled purse for the town, as before 2026-12-09
+# The goods no row of STRATA_BASE_DEMAND names, and the class that buys them. Any other good
+# no class names is shared by headcount.
+CLASS_BUYER: dict = {
+    "livestock": "poor",        # home slaughter
+    "paper_bundle": "high",
+    "indigo_dye": "middle",     # dyers and tailors
+    "quina_extract": "high",
+}
+
 # ── The staple works: output a hand (docs/ECONOMY_REVIEW_2026-12-09.md §5) ──
 # A multiple of what one hand makes in a turn, for the goods that feed the city. In a mill or a
 # workshop it is batches a hand (inputs are used in step, so a busier bakery buys more flour);

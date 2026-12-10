@@ -247,6 +247,8 @@ Common to all three, and missing here:
 
 §4 is a step toward point 2 and stays useful as the goods inside a need.
 
+**Ruled and built (E39, 2026-12-09, branch `class-purses`):** each class buys its own part of each good from its own purse, and is content by what it got. Weighting staples in contentment is not yet built. The evidence is in `ECONOMY_JOURNAL.md`.
+
 **Proposed** (option C of `AGENT_SYSTEM_DESIGN.md` §24, made concrete):
 - Each class buys its own basket of needs with its own purse, staples first.
 - A need is met by its goods, cheapest for the need, within the substitution table.

@@ -141,6 +141,9 @@ class Town:
         # Last demand dict produced by consumer_demand() — used by update_happiness().
         self._last_demand: Dict[str, float] = {}
         self._subst_spill: Dict[str, float] = {}    # demand moved to a substitute on price, units of the good
+        self._class_frac: Dict[str, Dict[str, float]] = {}   # each class's share of each good's demand this turn
+        self.class_bought: Dict[str, Dict[str, float]] = {}  # what each class bought of each good, for itself
+        self.class_substituted: Dict[str, Dict[str, float]] = {}   # each class's need of a good met by its substitute
         self.substituted: Dict[str, float] = {}     # units of a good's need met by its substitute this turn
 
         # ── Strata consumer gold pools (Option B circular-flow model) ─────────
@@ -851,10 +854,15 @@ class Town:
             s_filled:      Dict[str, float]   = {}
 
             for g, demanded in b.items():
-                bought = max(0.0, self._last_demand.get(g, 0.0) - unmet_demand.get(g, 0.0))
-                bought += self.substituted.get(g, 0.0)     # met by its substitute (config.SUBSTITUTES)
-                share  = min(1.0, bought / all_baskets[g]) if all_baskets[g] > 0 else 1.0
-                filled = demanded * share
+                if self.class_bought:
+                    # What this class bought with its own purse, and what its substitutes met (E39).
+                    filled = min(demanded, self.class_bought.get(stratum, {}).get(g, 0.0)
+                                 + self.class_substituted.get(stratum, {}).get(g, 0.0))
+                else:
+                    bought = max(0.0, self._last_demand.get(g, 0.0) - unmet_demand.get(g, 0.0))
+                    bought += self.substituted.get(g, 0.0)     # met by its substitute (config.SUBSTITUTES)
+                    share  = min(1.0, bought / all_baskets[g]) if all_baskets[g] > 0 else 1.0
+                    filled = demanded * share
                 s_demand[g] = demanded
                 s_filled[g] = round(filled, 2)
 
@@ -917,6 +925,46 @@ class Town:
             demand[good] = qty - moved
             self._subst_spill[good] = moved
         return demand
+
+    # ------------------------------------------------------------------
+    # Who buys what (ruling E39: each class buys from its own purse)
+    # ------------------------------------------------------------------
+
+    def class_shares(self) -> Dict[str, Dict[str, float]]:
+        """{good: {class: share}} of the town's demand for a good, from the classes' rows of
+        STRATA_BASE_DEMAND, each row weighed by how many people the class has (the rows are
+        written for the classes at their usual size, DEMAND_SCALE_POP). A good no row names goes
+        to the class config.CLASS_BUYER names, or else by headcount."""
+        base = {"poor": config.STRATA_POOR_SHARE, "middle": config.STRATA_MIDDLE_SHARE, "high": config.STRATA_HIGH_SHARE}
+        out: Dict[str, Dict[str, float]] = {}
+        goods = {g for r in config.STRATA_BASE_DEMAND.values() for g in r}
+        for g in goods:
+            w = {c: config.STRATA_BASE_DEMAND.get(c, {}).get(g, 0.0)
+                 * self.strata_fracs.get(c, 0.0) / max(1e-9, base[c]) for c in base}
+            t = sum(w.values())
+            if t > 0:
+                out[g] = {c: v / t for c, v in w.items()}
+        for g, c in config.CLASS_BUYER.items():
+            out.setdefault(g, {k: (1.0 if k == c else 0.0) for k in base})
+        for g in set(BASE_PRICES) - set(out):
+            t = sum(self.strata_fracs.get(c, 0.0) for c in base)
+            out[g] = {c: self.strata_fracs.get(c, 0.0) / t for c in base} if t > 0 else dict(base)
+        return out
+
+    def class_parts(self, demand: Dict[str, float]) -> Dict[str, Dict[str, float]]:
+        """{class: {good: qty}}: the demand split among the classes as this turn reckoned it
+        (self._class_frac), or by class_shares for a good it did not reckon."""
+        shares = None
+        out: Dict[str, Dict[str, float]] = {"poor": {}, "middle": {}, "high": {}}
+        for g, q in demand.items():
+            f = self._class_frac.get(g)
+            if f is None:
+                shares = shares or self.class_shares()
+                f = shares.get(g, {"poor": config.STRATA_POOR_SHARE, "middle": config.STRATA_MIDDLE_SHARE,
+                                   "high": config.STRATA_HIGH_SHARE})
+            for c in out:
+                out[c][g] = q * f.get(c, 0.0)
+        return out
 
     # ------------------------------------------------------------------
     # Consumer demand — price-elastic
@@ -1143,6 +1191,7 @@ class Town:
         # These add to the demand already computed above (additive, not replacing).
         # Uses self.strata_fracs (mutable — updated by promotion system).
         _direct = {s: dict(g) for s, g in config.STRATA_DIRECT_DEMAND.items()}
+        direct_by: Dict[str, Dict[str, float]] = {"poor": {}, "middle": {}, "high": {}}
         for _s, _goods in getattr(self, "standin_demand", {}).items():   # era stand-ins
             for _g, _q in _goods.items():
                 _direct.setdefault(_s, {})[_g] = _direct.get(_s, {}).get(_g, 0.0) + _q
@@ -1162,12 +1211,29 @@ class Town:
                 else:
                     qty = base_qty
                 demand[good] = demand.get(good, 0.0) + qty
+                direct_by[stratum][good] = direct_by[stratum].get(good, 0.0) + qty
+
+        # ── Who buys it: each class's part of each good (ruling E39) ─────
+        # What a class buys for its own kitchen (STRATA_DIRECT_DEMAND) is its own; the rest of a
+        # good is shared among the classes by their rows of STRATA_BASE_DEMAND (class_shares).
+        shares = self.class_shares()
+        self._class_frac = {}
+        for good, qty in demand.items():
+            if qty <= 0:
+                continue
+            own = {c: direct_by[c].get(good, 0.0) for c in direct_by}
+            rest = max(0.0, qty - sum(own.values()))
+            parts = {c: own.get(c, 0.0) + rest * shares.get(good, {}).get(c, 0.0) for c in ("poor", "middle", "high")}
+            total = sum(parts.values())
+            self._class_frac[good] = {c: q / total for c, q in parts.items()} if total > 0 else dict(shares.get(good, {}))
 
         # ── Substitution on price (config.SUBSTITUTES) ───────────────────
         # A good grown dear against its substitute loses a share of its demand to it; the
         # market buys that share as the substitute right after the good.
         self._subst_spill = {}
         self.substituted = {}
+        self.class_bought = {}
+        self.class_substituted = {}
         if market is not None:
             demand = self._apply_food_substitution(
                 demand, {g: market.get_price(g) for g in set(demand) | {s for s, _u, _m in config.SUBSTITUTES.values()}})

@@ -19,8 +19,13 @@ from c1600.sim.engine import SimEngine
 
 
 def _town():
+    """The town after one turn, with the classes' own purchases cleared: these tests hold E20's
+    pooled reckoning, which update_happiness still uses when no class bought for itself
+    (config.CLASS_PURSES off). With the classes' purses on, a class is content by what it got
+    (E39; tests/test_class_purses.py)."""
     e = SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")
     e.run_turn()
+    e.town.class_bought, e.town.class_substituted = {}, {}
     return e.town
 
 
