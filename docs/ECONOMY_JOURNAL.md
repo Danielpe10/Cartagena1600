@@ -142,3 +142,8 @@ Neither has an owner yet.
 | 7. Journal wording | **Fixed** (this file) |
 
 **Evidence.** Scorecard re-run after the fixes (`eval_econ_class-purses.md`): 18 houses failed, against 21 before the fixes. The house-builders are 12 of the 18 (tejar 4, lime kiln 3, sawmill 3, brick kiln 2). 535 tests pass.
+
+### 2026-12-09 — Rulings: licences revoked to the Crown, the player pays the same; needs on Victoria 3's model (E38, E40)
+
+- **E38.** The Governor can revoke a licence; the building passes to the Crown. The player pays the same as a house. Still open: the estanco in the first build.
+- **E40.** Demand is to be rebuilt as needs satisfied by goods (Victoria 3). Scoped in `NEEDS_DESIGN.md`, not built. The first step (N1) must hold today's spending within 5% before anything moves.
