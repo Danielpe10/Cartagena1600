@@ -1,6 +1,6 @@
 # Cartagena 1600 — needs satisfied by goods: the scope
 
-**Status:** scope, written 2026-12-09 on branch `needs-scope`, on top of `class-purses` (PR #59). Nothing here is built. · **Ruling:** E40 (Daniel, 2026-12-09): "this goes with the Victoria 3 rework — I want needs satisfied by goods, not goods". · **Read with:** `ECONOMY_JOURNAL.md`, `ECONOMY_REVIEW_2026-12-09.md` §4 and §9, `DECISIONS.md` E7, E20, E37, E39
+**Status:** scope, written 2026-12-09 on branch `needs-scope`, on top of `class-purses` (PR #59). Nothing here is built. Daniel answered the five questions of §7 on 2026-12-10; three points of the draft are still open (§7b). · **Ruling:** E40 (Daniel, 2026-12-09): "this goes with the Victoria 3 rework — I want needs satisfied by goods, not goods". · **Read with:** `ECONOMY_JOURNAL.md`, `ECONOMY_REVIEW_2026-12-09.md` §4 and §9, `DECISIONS.md` E7, E20, E37, E39
 
 Today each class asks for goods: so many loaves, so much fish, so much rum. Substitution is a patch on top (`config.SUBSTITUTES`), and contentment weighs chocolate like bread. The rework makes each class ask for **needs**: food, clothing, drink. Each need is met by any of several goods, and its own buyers choose among them by price and by what is for sale. A good is worth what it does for a need. This is how Victoria 3 works (§1), and it replaces four tables we keep by hand today with one.
 
@@ -72,7 +72,7 @@ Each step on its own branch, with a QA review, a journal entry and a before-and-
 
 | Step | What | Done when |
 |---|---|---|
-| **N0** | Daniel's rulings on §3 and §7 | The table and the open questions answered |
+| **N0** | Daniel's rulings on §3 and §7 | The table and the open questions answered. **Done in part, 2026-12-10:** the five questions of §7 are answered; §7b is open |
 | **N1** | `config.NEEDS`, and the need amounts per class, calibrated so the town spends what it spends today, need by need, at base prices | With the switch on, total asked value within 5% of today's on six seeds; nothing else changes yet |
 | **N2** | Buying by need: ranked by price per unit of need, within each class's purse | Unexplained money 0; houses failed no worse than `class-purses`; tests for weights, mixing, purses and the era |
 | **N3** | Contentment and growth by need; the basic food shortage weighted by mix | Scorecard: basic food met by class; growth by basic needs |
@@ -100,13 +100,19 @@ Each step on its own branch, with a QA review, a journal entry and a before-and-
 
 ---
 
-## 7. Questions for Daniel
+## 7. Questions for Daniel, and his answers (2026-12-10, in session)
 
-1. **The needs and their goods (§3):** are these the needs of a 1600 Caribbean port? Is anything missing (candles and oil for light, soap, medicine, faith)?
-2. **Wealth:** keep three classes with purses, or move toward Victoria 3's wealth levels within each class?
-3. **Growth:** do basic food and simple clothing alone decide growth, with luxuries feeding contentment and politics only?
-4. **Starvation:** what does a long basic food shortage do (people leave, die, unrest, a petition to the Governor)?
-5. **Bread in two needs:** bread meets basic food for all and good food for the middle and high. Keep that?
+1. **The needs and their goods (§3):** are these the needs of a 1600 Caribbean port? Is anything missing (candles and oil for light, soap, medicine, faith)? **Answer: keep the eight.** A need is added only when a good exists to meet it; faith waits for the Church work.
+2. **Wealth:** keep three classes with purses, or move toward Victoria 3's wealth levels within each class? **Answer: keep three classes.** Step N4 lets a class with money ask for more.
+3. **Growth:** do basic food and simple clothing alone decide growth, with luxuries feeding contentment and politics only? **Answer: yes,** with housing.
+4. **Starvation:** what does a long basic food shortage do (people leave, die, unrest, a petition to the Governor)? **Answer: people leave, as they do today, and the Cabildo petitions the Governor.** Deaths can come later.
+5. **Bread in two needs:** bread meets basic food for all and good food for the middle and high. Keep that? **Answer: keep it** (the recommendation, returned by Daniel without a change).
+
+### 7b. Open before N1 (found in the review of 2026-12-10; not yet answered)
+
+1. **"Cheapest first" (§4, step 2) could leave the bakeries without buyers.** Bread weighs 0.9 and grain 1.0, so at base prices grain always ranks ahead of bread, and the poor would buy bread only when grain and fish run out. Today the poor ask for 40 bread against 30 grain (`STRATA_BASE_DEMAND`). Clothing against cloth (0.8 against 1.0) is the same. Proposed: a class splits a need across its goods by how cheap each is, as §1 says Victoria 3 does, and does not give the whole need to the cheapest.
+2. **The shares of §3 do not reach 100%.** The poor's needs sum to 85%, the middle's to 75%, the high's to 70%. The table does not say whether the rest is rent or money not spent.
+3. **Paper and livestock are new demand.** They are in §3 and in no class's basket today, so N1 ("the town spends what it spends today") cannot hold for them without a choice: leave them out until N6, or let N1 differ by them.
 
 ---
 
