@@ -221,10 +221,15 @@ Neither has an owner yet.
 | 4. No test for the standing gate or for "already runs those works" | **Fixed.** Not covered: a fee taken on a dry run, which `preview` undoes |
 | 5. A farm-only house that founds a workshop sold free of alcabala | **Fixed.** The tier follows the licences |
 | 6a. The gift's margin written in the code | **Fixed** (`RULE_FOUND_GIFT_MARGIN`) |
-| 6b. An abandoned founded work says "0 pesos perdidos" and keeps its grant | **Open** |
+| 6b. An abandoned founded work says "0 pesos perdidos" and keeps its grant | **Fixed** after Daniel's ruling (below): the notice counts the fee as lost. The grant stays on the book, as a record of what was paid for |
 | 6c. FOUND's trade names join the `where` list other orders read | **Open** |
 
-**Decision.** For Daniel: the rule stays off. Should the licence be returned, or the grant withdrawn, when a founded work is abandoned (QA's question)? And the tax tier: this change makes a hacendado who founds a workshop pay alcabala like any workshop (QA's other question, answered in code by the rule the code already had: the tier is derived from the licences); say if the exemption was meant to stay.
+**Decision.** Daniel, 2026-12-10, in session, answering the three questions of pull request 61:
+- **An abandoned founded work: no return.** The fee stays in the Real Caja. The notice of the abandoned work now counts it with what the house lost (`obras._abandon`).
+- **The tax tier: good.** A hacendado who founds a workshop pays alcabala like any workshop.
+- **A gift that reaches favour 60 also earns the old trade licence from a rule Governor: accepted.** Nothing is changed.
+
+The rule houses' founding stays off.
 
 **Open.**
 - **Rule houses' founding fails houses** (evidence 3): entry into staples lowers what households spend in all. Slower entry helps and does not cure it. The cure is on the demand side: something else to buy with what is saved on food (the needs work, E40) and the goods the middle class lacks.
@@ -233,8 +238,8 @@ Neither has an owner yet.
 - **A model Governor has no say yet.** The favour threshold decides, whoever plays the Governor. His own grant or refusal needs a request on his docket.
 - **Revocation.** The Governor's `REVOKE` still takes only the three old licences (trade, industry, farm). A building's licence revoked, and the building passing to the Crown, is not built.
 - **The player** opens a building as before, without a licence or the favour; ruling E38 says the player pays the same.
-- **A gift for a licence also earns the old trade licence.** A rule Governor gives a trade licence to any house at favour 60 (`rule_governor`), so a house that gives for a FOUND receives one too.
+- **A gift for a licence also earns the old trade licence** (accepted by Daniel, above). A rule Governor gives a trade licence to any house at favour 60 (`rule_governor`), so a house that gives for a FOUND receives one too.
 - **The old three licences** (`Casa.licenses`) are now only categories: a founded building adds its category to the house.
-- **An abandoned founded work** reports nothing lost though the licence is, and its grant stays on the politics book (QA 6b).
+- **An abandoned founded work** keeps its grant on the politics book and its category among the house's licences. Daniel ruled on the fee (no return), not on the grant.
 - **The `where` list** of a typed order now carries the trades a house could found, so HIRE or REPAIR may name a building the house does not own; the gates' old fallback then acts on another of its buildings (QA 6c; the fallback is older than this change).
 - **The schema** of a decision is at 1,443 of its 1,450 tokens (QA).

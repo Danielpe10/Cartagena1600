@@ -299,3 +299,20 @@ def test_money_keeps_its_names_with_rule_houses_founding(monkeypatch):
         worst = max(worst, abs(e.run_turn()["flows"]["unexplained"]))
     assert worst < 0.01
     assert any(g["what"].startswith("negocio") for g in e.politics.grants)
+
+
+def test_an_abandoned_founded_work_loses_its_licence_fee_and_nothing_is_returned():
+    """Daniel, 2026-12-10: no return. The fee stays in the Real Caja and the notice counts it."""
+    e = _engine()
+    a = _house(e, without=("workshop", "bread"))
+    _in_favour(e, a)
+    ok, msg = aa.apply(e, a.name, "FOUND panadería", e.turn)
+    assert ok, msg
+    w = [x for x in e.obras.works if x["_owner"] is a and x["kind"] == "new"][-1]
+    fee = w["_building"].licence["fee"]
+    gold, chest, events = a.gold, e.governor.treasury, []
+    e.obras._abandon(w, events, "stalled", e.turn)
+    assert (a.gold, e.governor.treasury) == (gold, chest) and fee > 0
+    ev = events[-1]
+    assert ev["licence_fee"] == fee and "{:.0f} pesos perdidos".format(w["paid"] + fee) in ev["description"]
+

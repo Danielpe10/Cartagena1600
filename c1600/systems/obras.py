@@ -350,10 +350,13 @@ class WorksBook:
         what = {"new": "{} {} {}".format("la" if fem else "el", "nueva" if fem else "nuevo", place),
                 "rebuild": "la reconstrucción de su " + place, "repair": "la reparación de su " + place,
                 "public": kind_es(t, "el")}[w["kind"]]
+        # A founded building's licence is not returned (Daniel, 2026-12-10): the fee stays in the
+        # Real Caja and is counted with what the house lost.
+        fee = float((getattr(b, "licence", None) or {}).get("fee", 0.0)) if w["kind"] == "new" else 0.0
         events.append(_event("work_abandoned", w, "{} abandona {} de {}: {} ({:.0f} pesos perdidos).".format(
             w["owner"], what, MATERIAL_ES[w["material"]],
             {"bankrupt": "la casa quebró", "late": "pasó el plazo del remate"}.get(why, "{} sin avanzar".format(turns_es(config.WORKS_STALL_TURNS))),
-            w["paid"])) | {"why": why})
+            w["paid"] + fee)) | {"why": why} | ({"licence_fee": fee} if fee else {}))
 
     def _finish(self, w: dict, events: List[dict]) -> None:
         owner, b = w["_owner"], w["_building"]
