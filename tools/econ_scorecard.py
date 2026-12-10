@@ -5,6 +5,7 @@ the economy is judged by (docs/ECONOMY_JOURNAL.md; targets from WORKSTREAM_ECONO
     python tools/econ_scorecard.py                              # six seeds, 200 turns, 1586 start, cartagena_1600
     python tools/econ_scorecard.py --label pr58 --write         # also write scriptoutputs/eval_econ_<label>.md (kept in git)
     python tools/econ_scorecard.py --seeds 1700,42 --turns 100 --start 1600 --scenario default
+    python tools/econ_scorecard.py --set RULE_FOUND_ON=True --label found-on --write   # a switch of config.py set for the runs
 
 Rule-only runs (no model, free), each seed in its own process, in golden.clean_room (no agent cast,
 nothing written to logs/). For each seed and on average:
@@ -32,11 +33,16 @@ STAPLES = ("grain", "flour", "bread", "fresh_fish", "salted_fish")
 CLASSES = ("poor", "middle", "high")
 
 
-def one(seed: int, turns: int, start: str, scenario: str) -> dict:
+def one(seed: int, turns: int, start: str, scenario: str, sets: str = "") -> dict:
     sys.path.insert(0, os.path.join(ROOT, "tools"))
+    import ast
     import golden
     from c1600.sim import config
     config.START_1586_THIRDS = start == "1586"
+    for kv in [x for x in sets.split(",") if x]:        # NAME=value, a Python literal; the name must exist in config.py
+        k, v = kv.split("=", 1)
+        assert hasattr(config, k), k
+        setattr(config, k, ast.literal_eval(v))
     from c1600.sim.engine import SimEngine
     with golden.clean_room():
         e = SimEngine(seed=seed, verbose=False, scenario=scenario)
@@ -124,22 +130,25 @@ def main() -> None:
     ap.add_argument("--start", choices=("1586", "1600"), default="1586")
     ap.add_argument("--scenario", default="cartagena_1600")
     ap.add_argument("--label", default="")
+    ap.add_argument("--set", default="", dest="sets", help="config switches for the runs: NAME=value[,NAME=value]")
     ap.add_argument("--write", action="store_true", help="write scriptoutputs/eval_econ_<label>.md (kept in git)")
     ap.add_argument("--one", type=int, help=argparse.SUPPRESS)
     a = ap.parse_args()
     if a.one is not None:
-        print(json.dumps(one(a.one, a.turns, a.start, a.scenario)))
+        print(json.dumps(one(a.one, a.turns, a.start, a.scenario, a.sets)))
         return
     try:
         a.commit = subprocess.run(["git", "-C", ROOT, "rev-parse", "--short", "HEAD"], capture_output=True,
                                   text=True).stdout.strip() or "?"
     except OSError:
         a.commit = "?"
-    args = [sys.executable, os.path.abspath(__file__), "--turns", str(a.turns), "--start", a.start, "--scenario", a.scenario]
+    args = [sys.executable, os.path.abspath(__file__), "--turns", str(a.turns), "--start", a.start, "--scenario", a.scenario, "--set", a.sets]
     procs = [subprocess.Popen(args + ["--one", s], stdout=subprocess.PIPE, text=True) for s in a.seeds.split(",")]
     rows = [json.loads(p.communicate()[0].strip().splitlines()[-1]) for p in procs]
     md = table(rows, a.label or a.commit, a)
-    print(md)
+    if a.sets:
+        md += "\n**Set for these runs:** `{}`\n".format(a.sets)
+    sys.stdout.buffer.write((md + "\n").encode("utf-8", "replace"))    # a Windows console's code page has no ≤
     if a.write:
         out = os.path.join(ROOT, "scriptoutputs", "eval_econ_{}.md".format(a.label or a.commit))
         os.makedirs(os.path.dirname(out), exist_ok=True)

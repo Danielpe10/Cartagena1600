@@ -563,6 +563,27 @@ CLASS_BUYER: dict = {
     "quina_extract": "high",
 }
 
+# ── Licences to open a business (ruling E38; docs/ECONOMY_REVIEW_2026-12-09.md §8) ──
+# A house opens a new building with the order FOUND (orders/agent_actions.py). Each new building needs its
+# own licence from the Governor: he gives it only to a house in his favour (gifts; the threshold is
+# politics' GOV_RULE_FAVOUR_LICENCE), and it costs LICENCE_FEE_MULT x the building's work at base prices,
+# paid at once to the Real Caja (the Governor's treasury). The buildings a world starts with hold theirs.
+# No estanco (exclusive licence) in this build.
+LICENCES_ON:      bool  = True    # False: FOUND is refused, as before 2026-12-10 (no house could open a business)
+LICENCE_FEE_MULT: float = 1.0     # "the same as building the business" (Daniel, 2026-12-09)
+FOUND_MAX_OPEN:   int   = 1       # new buildings a house may have under way at once
+FOUND_OFFER_MAX:  int   = 3       # FOUND lines a house's briefing lists at most
+# Rule-driven houses found too (ruling A3: every verb an agent has, the house rule has), through the same
+# gates (agent_actions.rule_house_founds). A good is "dear" when its price has averaged RULE_FOUND_PRICE_MULT x
+# its base over RULE_FOUND_TURNS turns. One house a turn, the richest that can carry it (the licence, the work
+# and RULE_WORKS_CASH_TURNS turns of its running costs), gives the Governor what his favour asks and founds the
+# works that make the dearest such good; no second founding of a trade within RULE_FOUND_COOLDOWN turns.
+# Off: measured in docs/ECONOMY_JOURNAL.md (2026-12-10), waiting for Daniel's ruling.
+RULE_FOUND_ON:         bool  = False
+RULE_FOUND_PRICE_MULT: float = 1.5
+RULE_FOUND_TURNS:      int   = 6
+RULE_FOUND_COOLDOWN:   int   = 12
+
 # ── The staple works: output a hand (docs/ECONOMY_REVIEW_2026-12-09.md §5) ──
 # A multiple of what one hand makes in a turn, for the goods that feed the city. In a mill or a
 # workshop it is batches a hand (inputs are used in step, so a busier bakery buys more flour);

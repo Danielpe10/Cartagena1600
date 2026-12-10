@@ -162,6 +162,14 @@ VERBS: Dict[str, dict] = {
                 "limit": "a stretch is cried; at most its ceiling, at least MURALLA_BID_FLOOR_SHARE of it; cash MURALLA_BID_MIN_CASH "
                          "and MURALLA_BID_CASH_SHARE of the bid; a second bid only lower; the lowest bid wins when the auction closes",
                 "es": "puja en el remate de una obra pública"},
+    # A new business, by licence (ruling E38; docs/ECONOMY_REVIEW_2026-12-09.md §8). Same gate for every house.
+    "FOUND":   {"args": "<the new building's own name: panadería, telar, labranza...> [thatch|timber|stone]",
+                "standing": "a live house with buildings of its own; a trade of this era",
+                "limit": "the Governor's favour at GOV_RULE_FAVOUR_LICENCE or more (gifts); the licence costs LICENCE_FEE_MULT x the "
+                         "building's work at base prices, paid at once to the Real Caja and not returned; cash for the licence and "
+                         "the work's first turn; FOUND_MAX_OPEN new building under way per house; the building is a work and "
+                         "serves when it is done",
+                "es": "funda un negocio nuevo con licencia del Gobernador"},
 }
 WORKS_VERBS = ("REBUILD", "REPAIR")
 _MATERIAL_WORDS = {"thatch": "thatch", "paja": "thatch", "bahareque": "thatch",
@@ -194,6 +202,10 @@ def _fold(text: Any) -> str:
 
 
 _PLACE_FOLDED = {_fold(n): n for n in _PLACE_WORDS}
+# FOUND names the trade as well as the stage: the first chain of a name (barrero is the brickmaker's before the tiler's).
+_PLACE_CHAIN: Dict[str, Tuple[str, str]] = {}
+for (_stage, _chain), (_n, _fem) in PLACE_ES.items():
+    _PLACE_CHAIN.setdefault(_n, (_stage, _chain))
 _BUILDING_FOLDED = {_fold(w): w for w in _BUILDING_WORDS}
 
 
@@ -354,6 +366,13 @@ def parse_action(text: str, good_aliases: Optional[Dict[str, str]] = None) -> Op
         if len(words) != 2 or not found or words[1] not in _MATERIAL_WORDS:
             return None
         return dict({"verb": "REBUILD", "material": _MATERIAL_WORDS[words[1]]}, **_where(found))
+    if verb == "FOUND":
+        # Exactly: FOUND <building's own name> [material]  (FOUND panadería, FOUND telar stone, FOUND molino de harina timber)
+        words = _works_words(rest)
+        found = _place_word(words[0]) if words else None
+        if not found or not found[1] or len(words) > 2 or (len(words) == 2 and words[1] not in _MATERIAL_WORDS):
+            return None
+        return {"verb": "FOUND", "place": found[1], "material": _MATERIAL_WORDS[words[1]] if len(words) == 2 else None}
     if verb == "BID":
         # Exactly: BID <obra> <price>  (BID muralla 420, BID lienzo 400 pesos)
         from c1600.systems import muralla
@@ -818,6 +837,9 @@ def _execute(sim: Any, agent: Any, name: str, act: dict, turn: int,
 
     if act["verb"] == "BID":            # a contract, not an order to a building: a player's building house may bid too
         return _bid(sim, agent, name, act, turn)
+
+    if act["verb"] == "FOUND":
+        return _found(sim, agent, name, act, turn)
 
     if not buildings:
         return False, "no tiene talleres ni tierras que mandar"
@@ -1294,6 +1316,8 @@ def order_text(act: dict) -> str:
         return "REBUILD {} {}".format(act.get("place") or act["where"], act["material"])
     if v == "REPAIR":
         return "REPAIR {}".format(act.get("place") or act["where"])
+    if v == "FOUND":
+        return "FOUND {}{}".format(act["place"], " " + act["material"] if act.get("material") else "")
     if v == "BID":
         return "BID {} {:g}".format(act["obra"], act["price"])
     if v in ("DENOUNCE", "INQUIRE"):
@@ -1531,6 +1555,14 @@ def order_from_json(o: Any, good_aliases: Optional[Dict[str, str]] = None) -> Tu
         if err:
             return None, err
         return dict({"verb": "REBUILD", "material": mat} if verb == "REBUILD" else {"verb": "REPAIR"}, **_where(found)), ""
+    if verb == "FOUND":
+        found = _place_word(o.get("where"))
+        raw_mat = " ".join(str(o.get("material") or "").lower().split())
+        if not found or not found[1]:
+            return None, "FOUND necesita where: el nombre propio del negocio nuevo (panadería, telar, labranza...)"
+        if raw_mat and raw_mat not in _MATERIAL_WORDS:
+            return None, "FOUND material: thatch, timber o stone (o nada)"
+        return {"verb": "FOUND", "place": found[1], "material": _MATERIAL_WORDS[raw_mat] if raw_mat else None}, ""
     if verb == "BID":
         from c1600.systems import muralla
         obra = muralla.OBRA_WORDS.get(str(o.get("obra") or "").lower().strip())
@@ -1592,6 +1624,8 @@ def _effect(sim: Any, name: str, act: dict, label) -> str:
         return "la regla de la Hacienda" if act["amount"] is None else "{:.0f} pesos por vuelta".format(act["amount"])
     if v in WORKS_VERBS and act.get("cost") is not None:
         return "{:.0f} pesos".format(act["cost"])
+    if v == "FOUND" and act.get("fee") is not None:
+        return "{:.0f} pesos de licencia".format(act["fee"])
     if v == "BID":
         return "{:.0f} pesos".format(act["price"])
     return ""
@@ -1778,6 +1812,7 @@ def orders_open(sim: Any, name: str, good_aliases: Optional[Dict[str, str]] = No
             idle = max(rows, key=lambda r: (r["can_make"] or 0) - (r["enough_for"] if r["enough_for"] is not None else (r["can_make"] or 0)))
             add("FIRE", '{{"verb":"FIRE","n":2,"where":"{}"}}'.format(idle["name"]), "any of your buildings")
         _works_open(sim, agent, blds, out, add)
+        _found_open(sim, name, agent, blds, out, add)
     for g in inputs:
         add("STOCK", '{{"verb":"STOCK","good":"{}","level":40,"max_price":9}}'.format(g),
             "level ALWAYS kept in store (not a purchase); now {:.0f}; \"auto\":true = house rule".format(
@@ -3648,6 +3683,178 @@ def _bid(sim: Any, agent: Any, name: str, act: dict, turn: int) -> Tuple[bool, s
 
 
 # ---------------------------------------------------------------------------
+# A new business by licence: FOUND (ruling E38; docs/ECONOMY_REVIEW_2026-12-09.md §8; docs/ECONOMY_JOURNAL.md)
+# ---------------------------------------------------------------------------
+
+def _found_what(sim: Any, place: str) -> Optional[Tuple[str, Any, str]]:
+    """(kind, chain, the good it makes) for a building's own name, or None: no such trade, or not of this era."""
+    from c1600.sim.resources import COMMODITY_CHAINS
+    stage, chain_name = _PLACE_CHAIN.get(place, (None, None))
+    chain = COMMODITY_CHAINS.get(chain_name) if chain_name else None
+    if chain is None or stage not in _OUTPUT_ATTR:
+        return None
+    good = getattr(chain, _OUTPUT_ATTR[stage], None)
+    allowed = getattr(sim, "goods_allowed", None)
+    if not good or (allowed is not None and good not in allowed):
+        return None
+    return stage, chain, good
+
+
+def licence_fee(kind: str, material: str) -> float:
+    """What the licence for a new building costs: LICENCE_FEE_MULT x its work at base prices (ruling E38:
+    "the same as building the business"), the figure a player's new building is charged for its work."""
+    from c1600.systems import obras
+    return round(float(config.LICENCE_FEE_MULT) * obras.cost(obras.plan(kind, material, "new")), 2)
+
+
+def _found(sim: Any, agent: Any, name: str, act: dict, turn: int) -> Tuple[bool, str]:
+    """FOUND <building> [material], through the gates: legality (licences are on; the trade is of this era;
+    the Governor's favour), standing (a house that runs buildings), rate (FOUND_MAX_OPEN new buildings under
+    way), means (the licence and the work's first turn). The licence is paid at once to the Real Caja (the
+    Governor's treasury: the money stays in the city) and is not returned if the work is abandoned. The
+    building is a work (obras.py): it serves when its materials are bought and its turns are done."""
+    from c1600.systems import obras, politics as _p
+    book, pol = getattr(sim, "obras", None), _sim_politics(sim)
+    if not config.LICENCES_ON or book is None or pol is None:
+        act["_gate"] = "legality"
+        return False, "no se conceden licencias de negocio nuevo en esta partida"
+    what = _found_what(sim, act["place"])
+    if what is None:
+        act["_gate"] = "legality"
+        return False, "no hay tal negocio en esta época: {}".format(act["place"])
+    kind, chain, good = what
+    if not isinstance(getattr(agent, "licenses", None), set) or not hasattr(agent, "add_building") or not _npc_buildings(agent):
+        act["_gate"] = "standing"
+        return False, "solo una casa con obrajes o tierras propias funda un negocio"
+    if len(book.pending_new(agent)) >= int(config.FOUND_MAX_OPEN):
+        act["_gate"] = "rate"
+        return False, "ya levanta un negocio nuevo: uno a la vez"
+    need_f, has_f = float(_p._cfg("GOV_RULE_FAVOUR_LICENCE")), pol.favour(name, turn)
+    if has_f < need_f:
+        act["_gate"] = "legality"
+        return False, "el Gobernador no da licencia a quien no tiene en su gracia: su favor es {:.0f} y pide {:.0f} (regalos: GIFT)".format(has_f, need_f)
+    mat = act.get("material") or config.BUILD_NEW_MATERIAL
+    p = obras.plan(kind, mat, "new")
+    fee = licence_fee(kind, mat)
+    price = lambda g: _market_price(sim, g)
+    total, first = obras.cost(p, price), obras.first_turn_cost(p, price)
+    if float(agent.gold) < fee + first:
+        act["_gate"] = "means"
+        return False, "la licencia cuesta {:.0f} pesos y la primera vuelta de obra {:.0f}: la caja tiene {:.0f}".format(fee, first, float(agent.gold))
+    act["material"], act["fee"], act["cost"] = mat, fee, round(total, 1)
+    pn = act["place"]
+    if not _DRY:
+        from c1600.buildings.farm import Farm
+        from c1600.buildings.mill import Mill
+        from c1600.buildings.workshop import Workshop
+        if kind == "farm":
+            new = Farm(chain=chain, land=sim.rng.randint(config.FARMER_LAND_MIN, config.FARMER_LAND_MAX), rng=sim.rng)
+        else:
+            new = (Mill if kind == "mill" else Workshop)(chain=chain)
+        new.licence = {"turn": int(turn), "fee": fee, "house": name}     # the building's own licence (E38)
+        agent.gold -= fee
+        sim.governor.treasury += fee                  # to the Real Caja: the money stays in the city, no outside flow
+        agent.licenses.add("farm" if kind == "farm" else "industry")
+        pol.grant(turn, name, "negocio: " + pn, why="licencia de {:.0f} pesos".format(fee))
+        book.open(agent, new, "new", mat, turn)
+    return True, "funda {} de {}: licencia de {:.0f} pesos a la Real Caja, y la obra unos {:.0f} a precios de hoy en {} vuelta{}".format(
+        ("una " if PLACE_ES[(kind, chain.name)][1] else "un ") + pn, obras.MATERIAL_ES[mat], fee, total, p["turns"], "" if p["turns"] == 1 else "s")
+
+
+def _found_open(sim: Any, name: str, agent: Any, blds: List[Any], out: dict, add) -> None:
+    """The FOUND order, offered to a house that could pass its gates now: the trades of the house's own chains it
+    does not yet run and the dearest goods in the city against their base price, FOUND_OFFER_MAX in all. A house
+    with the cash and not the favour is told in one line what the Governor asks."""
+    from c1600.systems import obras, politics as _p
+    book, pol = getattr(sim, "obras", None), _sim_politics(sim)
+    if not config.LICENCES_ON or book is None or pol is None or not isinstance(getattr(agent, "licenses", None), set) \
+            or len(book.pending_new(agent)) >= int(config.FOUND_MAX_OPEN):
+        return
+    turn = int(getattr(sim, "turn", 0) or 0)
+    mat = config.BUILD_NEW_MATERIAL
+    price = lambda g: _market_price(sim, g)
+    gold = float(agent.gold)
+    keep = obras.running_cost(agent) * int(config.RULE_WORKS_CASH_TURNS)
+    have = {(obras.kind_of(b), getattr(getattr(b, "chain", None), "name", None)) for b in blds}
+    mine = {c for _k, c in have}
+    cands = []
+    for place in sorted(_PLACE_CHAIN):
+        kind, chain_name = _PLACE_CHAIN[place]
+        what = _found_what(sim, place)
+        if what is None or (kind, chain_name) in have:
+            continue
+        p = obras.plan(kind, mat, "new")
+        if gold < licence_fee(kind, mat) + obras.cost(p, price) + keep:
+            continue
+        base = float(BASE_PRICES.get(what[2], 0.0) or 0.0)
+        dear = price(what[2]) / base if base > 0 else 0.0
+        cands.append((chain_name not in mine, -dear, place, kind, p, what[2], dear))
+    if not cands:
+        return
+    need_f, has_f = float(_p._cfg("GOV_RULE_FAVOUR_LICENCE")), pol.favour(name, turn)
+    if has_f < need_f:
+        out["help"].append("  A new business (FOUND) needs the Governor's favour: yours is {:.0f}, he asks {:.0f} (GIFT to El Gobernador).".format(has_f, need_f))
+        return
+    for _own, _d, place, kind, p, good, dear in sorted(cands)[:int(config.FOUND_OFFER_MAX)]:
+        add("FOUND", '{{"verb":"FOUND","where":"{}"}}'.format(place),
+            "a new {} making {} (now {:.1f}x its base price): licence {:.0f} to the Real Caja + the work ~{:.0f}/{}t".format(
+                kind, good.replace("_", " "), dear, licence_fee(kind, mat), obras.cost(p, price), p["turns"]))
+        out["where"] = sorted(set(out["where"]) | {place})
+
+
+def rule_house_founds(sim: Any, turn: int) -> int:
+    """Rule-driven houses found a new business through the same gates as agents (ruling A3; config.RULE_FOUND_ON).
+    The dearest good that has stayed dear (RULE_FOUND_PRICE_MULT x base on average over RULE_FOUND_TURNS turns) and
+    whose works nobody has founded in RULE_FOUND_COOLDOWN turns; the richest house that does not run those works and
+    can carry the licence, the work at today's prices, the gift the Governor's favour still asks and
+    RULE_WORKS_CASH_TURNS turns of its running costs. It gives (GIFT) and founds (FOUND). One founding a turn."""
+    from c1600.systems import obras, politics as _p
+    from c1600.houses.casa import Casa
+    book, pol, market = getattr(sim, "obras", None), _sim_politics(sim), getattr(sim, "market", None)
+    if book is None or pol is None or market is None:
+        return 0
+    n_t = int(config.RULE_FOUND_TURNS)
+    recent = {g["what"] for g in pol.grants if not g["revoked"] and turn - g["turn"] < int(config.RULE_FOUND_COOLDOWN)}
+    dear = []
+    for place in sorted(_PLACE_CHAIN):
+        what = _found_what(sim, place)
+        hist = (market.price_history.get(what[2]) or [])[-n_t:] if what else []
+        base = float(BASE_PRICES.get(what[2], 0.0) or 0.0) if what else 0.0
+        if len(hist) < n_t or base <= 0 or "negocio: " + place in recent:
+            continue
+        ratio = sum(hist) / len(hist) / base
+        if ratio >= float(config.RULE_FOUND_PRICE_MULT):
+            dear.append((-ratio, place, what[0], what[1].name))
+    mat = config.BUILD_NEW_MATERIAL
+    price = lambda g: _market_price(sim, g)
+    need_f = float(_p._cfg("GOV_RULE_FAVOUR_LICENCE"))
+    for _r, place, kind, chain_name in sorted(dear):
+        cost = licence_fee(kind, mat) + obras.cost(obras.plan(kind, mat, "new"), price)
+        best = None
+        for a in getattr(sim, "agents", None) or []:
+            if not isinstance(a, Casa) or getattr(a, "bankrupt", False) or a.name in PERSISTENT_HOUSES \
+                    or not a.buildings or any(getattr(b, "is_player_owned", False) for b in a.buildings) \
+                    or getattr(a, "open_works", None) or book.pending_new(a) \
+                    or any((obras.kind_of(b), getattr(getattr(b, "chain", None), "name", None)) == (kind, chain_name) for b in a.buildings):
+                continue
+            gift = max(0.0, need_f - pol.favour(a.name, turn))
+            gift = gift + 1.0 if gift > 0 else 0.0
+            if gift > float(a.gold) * float(_p._cfg("GIFT_MAX_SHARE")) \
+                    or float(a.gold) < cost + gift + obras.running_cost(a) * int(config.RULE_WORKS_CASH_TURNS):
+                continue
+            if best is None or float(a.gold) > float(best[0].gold):
+                best = (a, gift)
+        if best is None:
+            continue
+        a, gift = best
+        if gift > 0 and not apply(sim, a.name, "GIFT {} {:.0f}".format(GOVERNOR, gift), turn)[0]:
+            continue
+        ok, _m = apply(sim, a.name, "FOUND {}".format(place), turn)
+        if ok:
+            return 1
+    return 0
+
+
 # Works: REBUILD and REPAIR (obras.py; docs/REBUILDING_SYSTEM.md (branch art-ashes) §5)
 # ---------------------------------------------------------------------------
 

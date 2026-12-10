@@ -504,10 +504,16 @@ def start_1586(sim: Any) -> Dict[str, int]:
 # --------------------------------------------------------------------------- the engine's two calls
 def rule_turn(sim: Any, turn: int) -> int:
     """Engine, before the turn's log: the book of works (a world saved before it gets one),
-    then the rule-driven houses' REPAIR / REBUILD orders (rule_houses)."""
+    then the rule-driven houses' REPAIR / REBUILD orders (rule_houses), and, with
+    config.RULE_FOUND_ON, the founding of a new business where a good has stayed dear
+    (agent_actions.rule_house_founds; ruling E38)."""
     if getattr(sim, "obras", None) is None:
         sim.obras = WorksBook()
-    return rule_houses(sim, turn)
+    n = rule_houses(sim, turn)
+    if config.RULE_FOUND_ON and config.LICENCES_ON:
+        from c1600.orders import agent_actions as aa
+        n += aa.rule_house_founds(sim, turn)
+    return n
 
 
 def step(sim: Any, turn: int, turn_log: dict) -> None:
