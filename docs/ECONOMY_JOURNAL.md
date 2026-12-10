@@ -25,20 +25,22 @@ The scorecard measures the targets of `WORKSTREAM_ECONOMY_REVIEW.md` §5 on the 
 
 Each column is one scorecard. Its file is named in the header.
 
-| Measure (target) | `main` b47e923 (`eval_econ_main-b47e923.md`) | PR #58 22d75db (`eval_econ_pr58-22d75db.md`) | Class purses (`eval_econ_class-purses.md`) |
-|---|---|---|---|
-| Unexplained money, worst turn (< 1.0) | 0.0 | 0.0 | 0.0 |
-| Houses failed at turn 100 (≈ ≤ 4) | 0 | 0 | 0.5 |
-| Houses failed at turn 200, six seeds | 25 | 31 | 18 |
-| Goods at a bound 10 turns running (≤ 3) | 0 | 0.17 | 0 |
-| Contentment from turn 50 (≥ 0.55) | 0.687 | 0.775 | 0.701 * |
-| Poor / middle / high | 0.709 / 0.679 / 0.584 | 0.803 / 0.769 / 0.624 | 0.716 / 0.693 / 0.619 * |
-| Households' spending ÷ what they asked (≥ 0.6) | 0.343 | 0.323 | 0.333 |
-| Hands at work ÷ room (≥ 0.6) | 0.460 | 0.441 | 0.467 |
-| Houses' share of the money | 0.940 | 0.943 | 0.931 |
-| Bread / fresh fish / flour / grain basket | 0.33 / 0.54 / 0.60 / 0.81 | 0.44 / 0.88 / 0.82 / 0.84 | 0.46 / 0.83 / 0.75 / 0.75 |
+| Measure (target) | `main` b47e923 (`eval_econ_main-b47e923.md`) | PR #58 22d75db (`eval_econ_pr58-22d75db.md`) | Class purses (`eval_econ_class-purses.md`) | Needs buying, switch on (`eval_econ_needs-n2.md`) |
+|---|---|---|---|---|
+| Unexplained money, worst turn (< 1.0) | 0.0 | 0.0 | 0.0 | 0.0 |
+| Houses failed at turn 100 (≈ ≤ 4) | 0 | 0 | 0.5 | 0.5 |
+| Houses failed at turn 200, six seeds | 25 | 31 | 18 | 17 |
+| Goods at a bound 10 turns running (≤ 3) | 0 | 0.17 | 0 | 0.17 |
+| Contentment from turn 50 (≥ 0.55) | 0.687 | 0.775 | 0.701 * | 0.669 † |
+| Poor / middle / high | 0.709 / 0.679 / 0.584 | 0.803 / 0.769 / 0.624 | 0.716 / 0.693 / 0.619 * | 0.699 / 0.636 / 0.572 † |
+| Households' spending ÷ what they asked (≥ 0.6) | 0.343 | 0.323 | 0.333 | 0.320 |
+| Hands at work ÷ room (≥ 0.6) | 0.460 | 0.441 | 0.467 | 0.457 |
+| Houses' share of the money | 0.940 | 0.943 | 0.931 | 0.915 |
+| Bread / fresh fish / flour / grain basket | 0.33 / 0.54 / 0.60 / 0.81 | 0.44 / 0.88 / 0.82 / 0.84 | 0.46 / 0.83 / 0.75 / 0.75 | 0.42 / 0.56 / 0.82 / 0.68 |
 
 \* With class purses, contentment is what each class bought with its own purse. Before, it was the town's purchases shared among the classes by their baskets. The two are not the same measure: the class-purses figure is the stricter one, and the honest one.
+
+† With the needs buying, contentment is still reckoned good by good against each class's old basket (step N3 changes it), so a class that moved from one good of a need to another reads as less content. The switch is off on `main`: this column is not what the game runs.
 
 **Failing on every build:**
 - **Households' spending against what they ask: about a third, against a target of 0.6.** The city asks for more than it can pay for. This was measured on 2026-12-01 and is still so.
@@ -333,3 +335,59 @@ The rule houses' founding stays off.
 - **The price index** is a plain mean (N1), over every good of the era whether it is on sale or not. At N2 it should be the mix the class bought, so a need with one cheap good and one dear good is priced by what is bought.
 - **The high's cloth** (10.8 a turn at base) has no need.
 - **The amounts are calibrated on the 1600 era**, where molasses stands in for rum and cured tobacco for cigars. Later eras are not measured.
+
+### 2026-12-10 — Needs, step N2: each class buys its needs (E40, branch `needs-n2`)
+
+**Question.** Step N2 of `NEEDS_DESIGN.md`: the classes buy by need. Daniel, 2026-12-10, in session, on the four questions of pull request 63: paper and livestock go back in their needs; each need's elasticity is set nearer its goods'; the table holding for other rosters is left to the last step; a need's amount is plain value at base prices.
+
+**Change.** With `config.NEEDS_DEMAND` on, and it is **off**:
+- **The town's demand for goods comes from the needs** (`needs.demand`, called from `Town.consumer_demand`). Each class's need is valued for the turn. Its value is split among the need's goods, and each good's part becomes a quantity at its base price.
+- **The split** (`needs.mix`) starts from the mix the class buys today at base prices (`config.NEEDS_MIX`, printed by `tools/needs_calibrate.py`). A good's share is multiplied by (price ÷ base) to the power −`NEEDS_SPLIT_POWER` (2.0), and all shares are brought back to 1. A dear good loses part of its share, not all (Daniel, §7b). A good the class does not buy today stays at 0.
+- **A good the class could not get** loses share the next turn: its share is also multiplied by the part of what was asked of it that was bought, smoothed over turns (`NEEDS_AVAIL_SMOOTH` 0.5), never under `NEEDS_AVAIL_FLOOR` (0.25).
+- **The same turn**, once every good has served its buyers, a class asks `NEEDS_SPILL_SHARE` (0.80) of the value it went short of in a need of that need's goods it was served in full (`Market._fill_consumer_demand`). What stood in is counted as today's substitutes are (`town.substituted`).
+- **The market sells as it does today:** each class from its own purse, cheapest offer for its quality first, the demand curve at the offer's price, the countryside's reserve, the guilds. The substitution chain (`SUBSTITUTES`) is not used with the switch on.
+- **What a class asks for today that none of its needs lists** (the high's cloth; dyes and quina in other rosters) is asked for as today.
+- **The need's price index** is the price against base of the mix the class buys, no longer a plain mean.
+- **The elasticities** are the value-weighted mean of each need's goods' own in today's basket: basic food −0.20, good food −0.65, simple clothing −1.05, fine clothing −1.25, drink −0.80, fine drink −1.35, tobacco −0.35, fine goods −0.95.
+- **Paper and livestock** are in fine goods and basic food. `NEEDS_AMOUNT` is calibrated again: the high's fine goods 600.0 (300.0 before), the poor's basic food 601.0 (581.0).
+- **The weights of `config.NEEDS` are not read when buying.** A class starts from today's mix, which already holds what each good is worth to it. They wait for N3.
+- **Not in this step:** contentment and growth by need (N3); amounts that follow the purse (N4); the briefing (N5).
+
+**Evidence.** `cartagena_1600`, 1586 start, six seeds × 200 turns, rule-only.
+
+1. *The scorecard with the needs buying.* `python tools/econ_scorecard.py --set NEEDS_DEMAND=True --label needs-n2 --write` (`scriptoutputs/eval_econ_needs-n2.md`, on b32dcdb), against today's demand (`eval_econ_licences-found.md`, the same figures as class purses):
+
+| | Today's demand | The needs buying |
+|---|---|---|
+| Unexplained money, worst turn | 0 | 0 |
+| Houses failed at the end, six seeds | 18 | 17 |
+| Houses failed at turn 100, a seed | 0.5 | 0.5 |
+| Goods at a bound 10 turns running, a seed | 0 | 0.17 (livestock, seed 99) |
+| Contentment from turn 50 | 0.701 | 0.669 |
+| Poor / middle / high | 0.716 / 0.693 / 0.619 | 0.699 / 0.636 / 0.572 |
+| Households' spending ÷ what they asked | 0.333 | 0.320 |
+| Hands at work ÷ room | 0.467 | 0.457 |
+| Houses' share of the city's money | 0.931 | 0.915 |
+| Population at the end, mean | 25,000 | 23,916 |
+| Bread / fresh fish / flour / grain / salted fish basket | 0.46 / 0.83 / 0.75 / 0.75 / 0.95 | 0.42 / 0.56 / 0.82 / 0.68 / 0.89 |
+
+   The step's test holds: unexplained money 0, and houses failed no worse than class purses. **The city is not better for it yet:** population ends lower on four of six seeds, contentment is lower, and fresh fish's basket falls from 0.83 to 0.56. Contentment and the baskets are still reckoned good by good against the old baskets (N3), so part of this is the measure: a class that moved from fish to bread reads as short of fish. How much is the measure and how much is real is not measured. The lower population is not traced.
+
+2. *The second pass within a need is what holds the houses up.* Without it (the first build, the same six seeds, not kept as a file) 35 houses failed, population ended at 20,569 and the houses held 0.748 of the money: what a class could not get of one good was simply not spent that turn.
+
+3. *At base prices the needs ask for the goods the town asks for today:* each good within 5%, the whole within 1% (`tests/test_needs.py`).
+
+4. *With the switch off nothing moves.* The golden run is unchanged. Full suite: 593 passed. `tests/test_needs.py`, 19 tests; the eight new ones: at base prices the needs ask for today's goods in today's order; the mix is today's at base, and a dear good loses part of its share, not all; a good of a later era takes a share and one not in the era takes none; a good the class could not get loses share the next turn and never all of it, and the Governor's reckoning without a market moves nothing; what no need lists is asked for as today; each class buys from its own purse and no money goes unexplained over 30 turns; short of one good a class buys the need's other goods the same turn; a save carries the needs and the run goes on the same.
+
+**Review.** Not yet reviewed by QA.
+
+**Decision.** For Daniel: the switch stays off until N3, when contentment and growth read needs and the measure is fair to it.
+
+**Open.**
+- **Population ends lower with the needs buying** (23,916 against 25,000): not traced.
+- **Fresh fish** is asked for and not got more than today (basket 0.56).
+- **The golden run** does not move: the switch is off. It moves when the switch goes on.
+- **The split's steepness** (`NEEDS_SPLIT_POWER` 2.0), the smoothing and the floor are first figures, not tuned.
+- **Other rosters** (`default`, `ciudad`, `frontier`): the tables are calibrated on `cartagena_1600` only (left to N6 by Daniel).
+- **A class never turns to a good it does not buy today** (the poor to wine, the middle to fine linen): a share of 0 stays 0.
+- **The comparison tool's `--runs`** still reads today's demand against `needs.asked`; with the switch off its figures are N1's.
