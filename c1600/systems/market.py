@@ -1186,7 +1186,7 @@ class Market:
 
         def chain(good: str) -> List[tuple]:
             steps, g = [], good
-            for _step in range(max(0, int(config.SUBST_DEPTH))):
+            for _step in range(0 if config.NEEDS_DEMAND else max(0, int(config.SUBST_DEPTH))):   # needs: no chain (E40)
                 if g not in config.SUBSTITUTES:
                     break
                 sub, units, m = config.SUBSTITUTES[g]
@@ -1228,6 +1228,7 @@ class Market:
                 unmet[resource] = rem_before + sum(still.values())
 
         due: Dict[int, List[tuple]] = {}
+        rem_all: Dict[str, Dict[str, float]] = {}     # what each class still wants of each good (E40)
         for i, resource in enumerate(order):
             demand_qty = consumer_demand[resource]
             want = {c: parts[c].get(resource, 0.0) for c in classes}
@@ -1236,6 +1237,7 @@ class Market:
                 if q > 0:
                     bought[c][resource] = bought[c].get(resource, 0.0) + q - rem.get(c, 0.0)
             remaining = {c: rem.get(c, 0.0) for c in classes}
+            rem_all[resource] = remaining
             unmet[resource] = sum(remaining.values()) + max(0.0, demand_qty - sum(want.values()))
             steps = chain(resource)
             if steps and (price_spill.get(resource, 0.0) > 0 or unmet[resource] > 0):
@@ -1245,6 +1247,33 @@ class Market:
                 due.setdefault(at, []).append((resource, demand_qty, remaining))
             for args in due.pop(i, []):
                 substitute(*args)
+
+        # ── Needs (E40): what a class could not get of a need's goods, it asks of the others ──
+        # Once every good has served its buyers, each class turns NEEDS_SPILL_SHARE of the value it
+        # went short of in a need to the goods of that need it was served in full, in the shares it
+        # asked for them. The good it went short of keeps its unmet demand (the houses' signal);
+        # what stood in for it is counted as today's substitutes are (town.substituted).
+        _np_all = getattr(town, "needs_parts", None) if config.NEEDS_DEMAND and classes != ["town"] else None
+        for n in (config.NEEDS if _np_all else ()):
+            for c in classes:
+                np_ = _np_all.get(c, {}).get(n, {})
+                short = {g: rem_all[g][c] * q / parts[c][g] * BASE_PRICES[g] for g, q in np_.items()
+                         if parts[c].get(g, 0.0) > 0 and rem_all.get(g, {}).get(c, 0.0) > 1e-9}
+                value = sum(short.values()) * config.NEEDS_SPILL_SHARE
+                served = {g: q * BASE_PRICES[g] for g, q in np_.items() if g not in short and q > 0}
+                if value <= 1e-6 or not served:
+                    continue
+                tot = sum(served.values())
+                for g, v in served.items():
+                    extra = value * v / tot / BASE_PRICES[g]
+                    got = extra - fill(g, {c: extra}).get(c, 0.0)
+                    subst_want[g] = subst_want.get(g, 0.0) + extra
+                    subst_got[g] = subst_got.get(g, 0.0) + got
+                    if got <= 0:
+                        continue
+                    bought[c][g] = bought[c].get(g, 0.0) + got
+                    for gs, vs in short.items():
+                        substituted[c][gs] = substituted[c].get(gs, 0.0) + got * BASE_PRICES[g] * vs / sum(short.values()) / BASE_PRICES[gs]
 
         town.substituted = {g: round(sum(substituted[c].get(g, 0.0) for c in classes), 2)
                             for g in {g for c in classes for g in substituted[c]}}
