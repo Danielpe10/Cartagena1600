@@ -579,7 +579,7 @@ NEEDS_AMOUNT: dict = {
     "middle": {"basic_food": 262.8, "good_food": 433.0, "simple_clothing": 170.3, "fine_clothing": 127.3, "drink": 72.0, "tobacco": 93.6},
     "high":   {"basic_food": 76.7, "good_food": 194.8, "fine_clothing": 222.7, "drink": 216.0, "fine_drink": 350.0, "tobacco": 62.4, "fine_goods": 300.0},
 }
-# The least a need asks, as a share of its amount, however dear it is (today's staples: 0.30).
+# The least a need asks, as a share of its amount, however dear it is (today's staples: 0.15 to 0.30).
 NEEDS_FLOOR: dict = {"basic_food": 0.30}
 
 # ── Each class buys from its own purse (ruling E39, review §9) ──

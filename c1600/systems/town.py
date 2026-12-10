@@ -1250,7 +1250,7 @@ class Town:
         self._last_demand = {g: v for g, v in demand.items()}
         if config.NEEDS_DEMAND:                      # E40, step N1: recorded, not yet bought
             from c1600.systems import needs as _needs
-            self.needs_asked = _needs.asked(self, market)
+            self.needs_asked = _needs.asked(self, market, demand_mult)
 
         return demand
 

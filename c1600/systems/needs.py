@@ -55,14 +55,15 @@ def price_index(need: str, market: Any, allowed: Optional[set] = None) -> float:
     return sum(ratios) / len(ratios) if ratios else 1.0
 
 
-def asked(town: Any, market: Any = None) -> Dict[str, Dict[str, float]]:
+def asked(town: Any, market: Any = None, demand_mult: float = 1.0) -> Dict[str, Dict[str, float]]:
     """{class: {need: value at base prices}} the needs ask this turn: the class's amount, by
-    its headcount, by the need's elasticity against its price index. A need with no good in
-    the era asks nothing. Basic needs keep a floor (NEEDS_FLOOR), as today's staples do."""
+    its headcount, by the turn's events (demand_mult, as today's demand: Holy Week, the fleet),
+    by the need's elasticity against its price index. A need with no good in
+    the era asks nothing. Basic food keeps a floor (NEEDS_FLOOR; today's staples keep 0.15 to 0.30 of their base)."""
     allowed = getattr(town, "allowed_goods", None)
     out: Dict[str, Dict[str, float]] = {c: {} for c in CLASSES}
     for c in CLASSES:
-        k = headcount_ratio(town, c)
+        k = headcount_ratio(town, c) * demand_mult
         for n in needs_of(c):
             if not goods_of(n, allowed):
                 continue

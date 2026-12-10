@@ -36,7 +36,7 @@ Sources are at the end. What Victoria 3 has and this game does not: wealth level
 
 ## 3. A first needs table (draft, for Daniel to change)
 
-Goods are those of the 1600 era. Later eras add goods to a need without changing the need. Weights are how much of the need one unit meets, in base-price value: grain at base 1.0 meets 1.0 of food value, bread at base 14 meets 14 × its weight. The figures are drafts to be measured (§5, N1), not proposals of balance. Each class's shares do not reach 100% (poor 85%, middle 75%, high 70%): the rest is rent (Daniel, 2026-12-10). Paper and livestock are left out for now (Daniel, 2026-12-10): no class asks for them today, so they would be new demand.
+Goods are those of the 1600 era. Later eras add goods to a need without changing the need. Weights are how much of the need one unit meets, in base-price value: grain at base 1.0 meets 1.0 of food value, bread at base 14 meets 14 × its weight. The figures are drafts to be measured (§5, N1), not proposals of balance. Each class's shares do not reach 100% (poor 85%, middle 75%, high 70%): the rest is rent (Daniel, 2026-12-10). Paper and livestock are left out for now (Daniel, 2026-12-10). The reason given to him then, that no class asks for them today, was wrong: the town asks for both (`ECONOMY_JOURNAL.md`, 2026-12-10, N1, evidence 2), and the question is back with him.
 
 | Need | Classes (share of their spending, draft) | Goods (weight) | Elasticity (E7) |
 |---|---|---|---|
@@ -73,7 +73,7 @@ Each step on its own branch, with a QA review, a journal entry and a before-and-
 | Step | What | Done when |
 |---|---|---|
 | **N0** | Daniel's rulings on §3 and §7 | The table and the open questions answered. **Done, 2026-12-10:** §7 and §7b are answered |
-| **N1** | `config.NEEDS`, and the need amounts per class, calibrated so the town spends what it spends today, need by need, at base prices | With the switch on, total asked value within 5% of today's on six seeds; nothing else changes yet. **Built 2026-12-10 (branch `needs-n1`, `ECONOMY_JOURNAL.md`):** at base prices every need is within 5% of today's. Along six 200-turn runs the needs ask 0.77 of today's, because prices sit far from base and a need's elasticity is not its goods': the 5% does not hold there |
+| **N1** | `config.NEEDS`, and the need amounts per class, calibrated so the town spends what it spends today, need by need, at base prices | With the switch on, total asked value within 5% of today's on six seeds; nothing else changes yet. **Built 2026-12-10 (branch `needs-n1`, `ECONOMY_JOURNAL.md`):** at base prices, in the `cartagena_1600` scenario, every need is within 5% of today's (other rosters: 0.72 to 0.91 in all, QA). Along six 200-turn runs the needs ask 0.77 of today's, because prices sit far from base and a need's elasticity is not its goods': the 5% does not hold there |
 | **N2** | Buying by need: ranked by price per unit of need, within each class's purse | Unexplained money 0; houses failed no worse than `class-purses`; tests for weights, mixing, purses and the era |
 | **N3** | Contentment and growth by need; the basic food shortage weighted by mix | Scorecard: basic food met by class; growth by basic needs |
 | **N4** | Need amounts that follow each class's purse (wealth drift) | The middle class's idle money (QA finding 4 of 9 Dec) is spent when goods exist |
@@ -112,7 +112,7 @@ Each step on its own branch, with a QA review, a journal entry and a before-and-
 
 1. **"Cheapest first" (§4, step 2) could leave the bakeries without buyers.** Bread weighs 0.9 and grain 1.0, so at base prices grain always ranks ahead of bread, and the poor would buy bread only when grain and fish run out. Today the poor ask for 40 bread against 30 grain (`STRATA_BASE_DEMAND`). Clothing against cloth (0.8 against 1.0) is the same. Proposed: a class splits a need across its goods by how cheap each is, as §1 says Victoria 3 does, and does not give the whole need to the cheapest. **Answer: ok.** §4 step 2 is changed.
 2. **The shares of §3 do not reach 100%.** The poor's needs sum to 85%, the middle's to 75%, the high's to 70%. The table does not say whether the rest is rent or money not spent. **Answer: rent.**
-3. **Paper and livestock are new demand.** They are in §3 and in no class's basket today, so N1 ("the town spends what it spends today") cannot hold for them without a choice: leave them out until N6, or let N1 differ by them. **Answer: leave them out for now.**
+3. **Paper and livestock are new demand.** They are in §3 and in no class's basket today, so N1 ("the town spends what it spends today") cannot hold for them without a choice: leave them out until N6, or let N1 differ by them. **Answer: leave them out for now.** *Correction, the same day:* the statement above is wrong. No row of `STRATA_BASE_DEMAND` names them, but the town asks for both through `BASE_PAPER_BUNDLE_DEMAND`, `BASE_LIVESTOCK_DEMAND` and `CLASS_BUYER`. The question is back with Daniel.
 
 ---
 

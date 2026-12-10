@@ -48,7 +48,7 @@ def runs(turns):
         for _ in range(turns):
             e.run_turn()
             today = needs.today_as_needs(e.town, e.town._last_demand)
-            ask = needs.asked(e.town, e.market)
+            ask = needs.asked(e.town, e.market)        # end-of-turn prices, no events' demand_mult (QA, findings 2 and 7)
             for c in needs.CLASSES:
                 for n in set(today[c]) | set(ask[c]):
                     s = sums.setdefault((c, n), [0.0, 0.0])
