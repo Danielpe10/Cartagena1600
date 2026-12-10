@@ -73,7 +73,7 @@ Each step on its own branch, with a QA review, a journal entry and a before-and-
 | Step | What | Done when |
 |---|---|---|
 | **N0** | Daniel's rulings on §3 and §7 | The table and the open questions answered. **Done, 2026-12-10:** §7 and §7b are answered |
-| **N1** | `config.NEEDS`, and the need amounts per class, calibrated so the town spends what it spends today, need by need, at base prices | With the switch on, total asked value within 5% of today's on six seeds; nothing else changes yet |
+| **N1** | `config.NEEDS`, and the need amounts per class, calibrated so the town spends what it spends today, need by need, at base prices | With the switch on, total asked value within 5% of today's on six seeds; nothing else changes yet. **Built 2026-12-10 (branch `needs-n1`, `ECONOMY_JOURNAL.md`):** at base prices every need is within 5% of today's. Along six 200-turn runs the needs ask 0.77 of today's, because prices sit far from base and a need's elasticity is not its goods': the 5% does not hold there |
 | **N2** | Buying by need: ranked by price per unit of need, within each class's purse | Unexplained money 0; houses failed no worse than `class-purses`; tests for weights, mixing, purses and the era |
 | **N3** | Contentment and growth by need; the basic food shortage weighted by mix | Scorecard: basic food met by class; growth by basic needs |
 | **N4** | Need amounts that follow each class's purse (wealth drift) | The middle class's idle money (QA finding 4 of 9 Dec) is spent when goods exist |

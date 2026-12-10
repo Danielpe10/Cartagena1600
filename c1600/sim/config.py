@@ -552,6 +552,36 @@ SUBST_AVAIL_SHARE:      float = 0.80   # of a good's unmet demand, the share tha
 SUBST_DEPTH:            int   = 2      # steps along the chain
 SUBST_AFTER_ALL:        bool  = False  # True: substitutes are bought after the luxuries, from what the purse has left (review §5)
 
+# ── Needs satisfied by goods (ruling E40, docs/NEEDS_DESIGN.md) ──
+# Step N1: the table and the amounts only. With NEEDS_DEMAND on, the town records what the needs
+# would ask each turn (turn log, town.needs); the market still clears today's demand for goods.
+NEEDS_DEMAND: bool = False
+# need: its goods and how much of the need one unit of base-price value meets (weight), and the
+# need's price elasticity. The order is the order a class buys in. A good may meet two needs.
+NEEDS: dict = {
+    "basic_food":      {"goods": {"grain": 1.0, "flour": 1.0, "bread": 0.9, "fresh_fish": 1.0, "salted_fish": 1.0,
+                                  "cured_meat": 0.8, "livestock": 0.8}, "elasticity": -0.2},
+    "good_food":       {"goods": {"bread": 1.0, "smoked_fish": 1.0, "sausages": 1.0, "cured_meat": 1.0}, "elasticity": -0.8},
+    "simple_clothing": {"goods": {"cloth": 1.0, "clothing": 0.8}, "elasticity": -0.3},
+    "fine_clothing":   {"goods": {"clothing": 1.0, "fine_linen": 1.0}, "elasticity": -1.2},
+    "drink":           {"goods": {"molasses": 1.0, "rum": 1.0, "wine_cask": 0.6}, "elasticity": -0.6},
+    "fine_drink":      {"goods": {"wine_cask": 1.0, "chocolate": 1.0}, "elasticity": -1.3},
+    "tobacco":         {"goods": {"cured_tobacco": 1.0, "cigars": 1.0}, "elasticity": -0.8},
+    "fine_goods":      {"goods": {"paper_bundle": 1.0, "chocolate": 0.5, "fine_linen": 0.5}, "elasticity": -1.5},
+}
+# Goods of the table no need asks for yet (Daniel, 2026-12-10: "leave out for now").
+NEEDS_LEFT_OUT: tuple = ("paper_bundle", "livestock")
+# class: need: value at base prices a turn, for the class at its usual size (its share of
+# DEMAND_SCALE_POP). Calibrated on what each class asks for today at base prices in the 1600 era
+# (tools/needs_calibrate.py prints this table; tests/test_needs.py holds it to 5%).
+NEEDS_AMOUNT: dict = {
+    "poor":   {"basic_food": 581.0, "simple_clothing": 558.9, "drink": 120.0, "tobacco": 49.9},
+    "middle": {"basic_food": 262.8, "good_food": 433.0, "simple_clothing": 170.3, "fine_clothing": 127.3, "drink": 72.0, "tobacco": 93.6},
+    "high":   {"basic_food": 76.7, "good_food": 194.8, "fine_clothing": 222.7, "drink": 216.0, "fine_drink": 350.0, "tobacco": 62.4, "fine_goods": 300.0},
+}
+# The least a need asks, as a share of its amount, however dear it is (today's staples: 0.30).
+NEEDS_FLOOR: dict = {"basic_food": 0.30}
+
 # ── Each class buys from its own purse (ruling E39, review §9) ──
 CLASS_PURSES: bool = True   # False: one pooled purse for the town, as before 2026-12-09
 # The goods no row of STRATA_BASE_DEMAND names, and the class that buys them. Any other good

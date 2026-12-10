@@ -246,3 +246,76 @@ The rule houses' founding stays off.
 - **An abandoned founded work** keeps its grant on the politics book and its category among the house's licences. Daniel ruled on the fee (no return), not on the grant.
 - **The `where` list** of a typed order now carries the trades a house could found, so HIRE or REPAIR may name a building the house does not own; the gates' old fallback then acts on another of its buildings (QA 6c; the fallback is older than this change).
 - **The schema** of a decision is at 1,442 of its 1,450 tokens (QA).
+
+### 2026-12-10 — Needs, step N1: the table and the amounts (E40, branch `needs-n1`)
+
+**Question.** Ruling E40 (needs satisfied by goods), step N1 of `NEEDS_DESIGN.md`: write the needs table and calibrate each class's amounts so that the needs ask what the town asks today, need by need, at base prices. Daniel's answers of 2026-12-10 (`NEEDS_DESIGN.md` §7, §7b) are the brief.
+
+**Change.** Nothing is bought by need yet. The market clears today's demand for goods, as on `main`.
+- **`config.NEEDS`**: the eight needs of `NEEDS_DESIGN.md` §3, each with its goods, their weights and the need's elasticity.
+- **`config.NEEDS_AMOUNT`**: each class's amount of each need, in value at base prices a turn, for the class at its usual size.
+- **`config.NEEDS_LEFT_OUT`**: paper and livestock (Daniel: "leave out for now").
+- **`c1600/systems/needs.py`**: what each class asks of each need this turn (`asked`): its amount, by headcount, by the need's elasticity against the need's price index. Basic food keeps a floor of 0.30 of its amount, as today's staples do.
+- **`config.NEEDS_DEMAND`** is **off**. On, the turn log gains `town.needs` (what the needs would ask) and nothing else changes: a test holds prices, population and every house's money equal to the run with it off.
+- **Two simplifications of N1**, to be replaced at N2:
+  - A need's price index is the plain mean of its goods' price against base.
+  - A good that meets two needs of a class (bread, cured meat, clothing, wine, chocolate, fine linen) is shared equally between them when today's demand is read as needs.
+
+**Evidence.**
+
+1. *At base prices the needs ask what the town asks today.* `python tools/needs_calibrate.py` (a new 1586-start city, seed 1700, 8,000 people, no prices applied) prints the table `NEEDS_AMOUNT` holds. Value at base prices a turn:
+
+| Need | Poor | Middle | High |
+|---|---|---|---|
+| Basic food | 581.0 | 262.8 | 76.7 |
+| Good food | | 433.0 | 194.8 |
+| Simple clothing | 558.9 | 170.3 | |
+| Fine clothing | | 127.3 | 222.7 |
+| Drink | 120.0 | 72.0 | 216.0 |
+| Fine drink | | | 350.0 |
+| Tobacco | 49.9 | 93.6 | 62.4 |
+| Fine goods | | | 300.0 |
+| Asked today for goods of no need | 20.0 | 0.0 | 310.8 |
+| The class's total today | 1,329.8 | 1,159.0 | 1,733.4 |
+
+   The shares are not the draft's. The poor's basic food is 44% of what they ask (the draft said 55%) and their simple clothing 42% (15%): today's basket gives the poor 13 garments at a base price of 40.
+
+2. *Paper and livestock are in today's demand.* The review of `NEEDS_DESIGN.md` on 2026-12-10 said no class's basket holds them. That was wrong: they are in no row of `STRATA_BASE_DEMAND`, but the town asks for them through `BASE_PAPER_BUNDLE_DEMAND`, `BASE_LIVESTOCK_DEMAND` and `CLASS_BUYER` (paper to the high, livestock to the poor). At base prices the high ask for 300.0 of paper a turn, 17% of all they ask, and the poor for 20.0 of livestock. Daniel's "leave out for now" was given on the wrong statement. The 10.8 of cloth the high ask for has no need either: the draft gives them no simple clothing.
+
+3. *Along a run the needs ask less than today's demand.* `python tools/needs_calibrate.py --runs`: six seeds × 200 turns of today's economy; each turn, today's demand valued at base prices against `needs.asked` at that turn's prices. Means a turn:
+
+| Class | Need | Today asks | The needs ask | Needs ÷ today |
+|---|---|---|---|---|
+| Poor | Basic food | 1,389.2 | 1,298.1 | 0.93 |
+| Poor | Simple clothing | 2,407.8 | 1,459.6 | 0.61 |
+| Poor | Drink | 279.8 | 228.3 | 0.82 |
+| Poor | Tobacco | 129.6 | 159.5 | 1.23 |
+| Middle | Basic food | 642.1 | 587.2 | 0.91 |
+| Middle | Good food | 1,113.1 | 1,032.9 | 0.93 |
+| Middle | Simple clothing | 723.9 | 444.7 | 0.61 |
+| Middle | Fine clothing | 560.0 | 244.8 | 0.44 |
+| Middle | Drink | 167.9 | 137.0 | 0.82 |
+| Middle | Tobacco | 243.0 | 299.2 | 1.23 |
+| High | Basic food | 188.8 | 171.4 | 0.91 |
+| High | Good food | 512.0 | 464.7 | 0.91 |
+| High | Fine clothing | 487.3 | 428.2 | 0.88 |
+| High | Drink | 274.6 | 410.9 | 1.50 |
+| High | Fine drink | 1,085.2 | 659.9 | 0.61 |
+| High | Tobacco | 162.0 | 199.4 | 1.23 |
+| High | Fine goods | 1,015.3 | 576.2 | 0.57 |
+| All | All needs | 11,381.8 | 8,801.9 | 0.773 |
+
+   Paper and livestock, outside the needs, are another 643.0 a turn, 5.3% of today's asked value. **The step's own test, "within 5% on six seeds", does not hold along a run; it holds at base prices.** One cause is measured, on seed 1700 over 200 turns: prices sit far from base (clothing 0.59 of base, cloth 0.58, chocolate 0.54, cured tobacco 0.64; wine 1.71, fine linen 1.64, grain 1.37), and a need's elasticity is not its goods'. Clothing at −1.10 and cloth at −0.80 today make cheap clothing asked for much more; simple clothing at −0.30 does not. Fine drink averages cheap chocolate with dear wine, so its index is near base and it asks little more. Not measured: how much of the gap is the purses' boost on today's demand (mean fullness of the purses on that seed: poor 0.06, middle 0.23, high 0.07; the boost touches bread, fish, clothing, tobacco and chocolate), which the needs do not have until N4.
+
+4. *Nothing moves with the switch off.* The golden run is unchanged. Full suite: 581 passed. `tests/test_needs.py`, 7 tests: the table names real goods; the amounts are today's at base prices within 5%, need by need and in all; what no need asks for is only the goods left out and the high's cloth; a good of two needs is shared and one left out meets none; a need follows headcount and its price, and basic food keeps its floor; a need with no good in the era asks nothing; the switch on records and changes nothing in the run.
+
+**Review.** Not yet reviewed by QA.
+
+**Decision.** For Daniel:
+- **Paper and livestock.** They are asked for today (evidence 2). Left out, the high stop asking for paper when the needs buy (N2), and the paper mill loses its buyers. Keep them out, or put paper back in fine goods and livestock in basic food?
+- **The elasticities of §3** are the draft's. With them the town asks for less clothing and fewer luxuries than today when those are cheap (evidence 3). Keep the draft's, or set each need's elasticity nearer its goods' at N2?
+
+**Open.**
+- **The price index** is a plain mean (N1). At N2 it should be the mix the class bought, so a need with one cheap good and one dear good is priced by what is bought.
+- **The high's cloth** (10.8 a turn at base) has no need.
+- **The amounts are calibrated on the 1600 era**, where molasses stands in for rum and cured tobacco for cigars. Later eras are not measured.
