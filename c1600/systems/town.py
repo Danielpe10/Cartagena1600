@@ -1249,6 +1249,11 @@ class Town:
         if _allowed is not None:
             demand = {g: q for g, q in demand.items() if g in _allowed}
 
+        # The prologue's hoarding (prologo.step): on a news turn households want more food that keeps.
+        for good, mult in (getattr(self, "hoard", None) or {}).items():
+            if good in demand:
+                demand[good] *= float(mult)
+
         # Cache for update_happiness() called later this same turn
         self._last_demand = {g: v for g, v in demand.items()}
 
