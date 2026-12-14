@@ -32,19 +32,36 @@ from c1600.sim.engine import SimEngine
 from c1600.systems import prologo
 
 
+def _need_the_flags() -> None:
+    if not (config.START_1586_THIRDS and config.START_1586_SAME_FOR_ALL):
+        raise ValueError("a prologue leads to the same 1586 start for every house: set "
+                         "config.START_1586_THIRDS and config.START_1586_SAME_FOR_ALL for the run")
+
+
 class Prologue:
     """One prologue: a world of 1585 and, at its end, the 1586 world that replaces it."""
 
     def __init__(self, seed: Optional[int] = config.DEFAULT_SEED, scenario: str = "cartagena_1600",
                  **engine_kwargs: Any) -> None:
-        if not (config.START_1586_THIRDS and config.START_1586_SAME_FOR_ALL):
-            raise ValueError("a prologue leads to the same 1586 start for every house: set "
-                             "config.START_1586_THIRDS and config.START_1586_SAME_FOR_ALL for the run")
+        _need_the_flags()
         self.seed = seed
         self.scenario = scenario
         self.engine_kwargs = dict(engine_kwargs)
         self.sim: SimEngine = SimEngine(seed=seed, scenario=scenario, prologue=True, **self.engine_kwargs)
         self.after: Optional[SimEngine] = None      # the 1586 world, once finish() has run
+
+    @classmethod
+    def adopt(cls, sim: SimEngine, **engine_kwargs: Any) -> "Prologue":
+        """Wrap a prologue world that already exists, such as one loaded from a save
+        (SimEngine.load). engine_kwargs are those it was built with besides seed and scenario
+        (n_agents, n_merchants, ...), so that finish() builds the matching 1586 world."""
+        if not getattr(sim, "prologue", False):
+            raise ValueError("not a prologue world: it was not built with SimEngine(prologue=True)")
+        _need_the_flags()
+        p = cls.__new__(cls)
+        p.seed, p.scenario, p.engine_kwargs = sim.seed, sim.scenario, dict(engine_kwargs)
+        p.sim, p.after = sim, None
+        return p
 
     @property
     def turn(self) -> int:

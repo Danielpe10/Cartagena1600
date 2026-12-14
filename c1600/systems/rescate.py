@@ -24,6 +24,15 @@ of the last RANSOM_1586_LOOKBACK_TURNS turns, whichever is more: a house that bu
 loses more in a bad turn than its wages); what is still owed on RANSOM_1586_FORGIVE_TURN is
 forgiven.
 
+A merchant house also gets the Seville cargo (Daniel 2026-12-13, Q12 option 2): after the fire
+the burned city has little to spare for export, so a house that trades by sea has nothing to
+ship. Its correspondents in Seville send it config.SEVILLA_1586_CARGO on credit. The goods
+arrive as an import consigned to the house (engine._pending_imports, on
+SEVILLA_1586_ARRIVE_TURN), are sold in Cartagena to whoever buys, and the house owes Seville what
+they cost there (sevilla_cost). That debt is a second RansomBook, sim.sevilla, repaid on the same
+lenient terms after the turn's ransom payment, to the outside account EXTERIOR (ledger.outside);
+what is still owed on RANSOM_1586_FORGIVE_TURN is written off.
+
 The engine makes two calls: start() at world creation, after obras.start_1586, and collect()
 each turn just before the owners draw their share of the turn's profit (a debt is paid
 before a dividend). Both run only when START_1586_SAME_FOR_ALL is on. The book lives on the
@@ -34,7 +43,7 @@ from __future__ import annotations
 from typing import Any, Dict, List, Optional
 
 from c1600.houses.merchant import Merchant
-from c1600.sim import config
+from c1600.sim import config, ledger
 from c1600.systems.obras import running_cost
 
 
@@ -92,6 +101,13 @@ def purse_for(agent: Any) -> float:
     return float(config.START_1586_SEA_PURSE if isinstance(agent, Merchant) else config.START_1586_PURSE)
 
 
+def sevilla_cost() -> float:
+    """What one merchant house's Seville cargo cost in Seville, and so what it owes for it: each good's
+    FOB price times MERCHANT_IMPORT_COST_FACTOR (what any import costs a house), times the units."""
+    return round(sum(float(config.FOB_PRICES[g]) * float(config.MERCHANT_IMPORT_COST_FACTOR) * float(q)
+                     for g, q in config.SEVILLA_1586_CARGO.items()), 2)
+
+
 def start(sim: Any) -> dict:
     """The house as the raid leaves it: no stock, the same purse, an equal share of the ransom.
     At world creation, before turn 1; nothing here is a flow of a turn (the world starts so).
@@ -110,6 +126,16 @@ def start(sim: Any) -> dict:
             a.gold_history = [round(purse, 2)]   # the turn's cash flow is measured from the purse
         names.append(a.name)
     sim.rescate = RansomBook(names, config.RANSOM_1586_SHARE)
+    sea = sorted((a for a in sim.agents if isinstance(a, Merchant)), key=lambda a: a.id)
+    sim.sevilla = RansomBook([a.name for a in sea], sevilla_cost()) if sea and config.SEVILLA_1586_CARGO else None
+    for a in sea if sim.sevilla is not None else ():
+        for good, qty in sorted(config.SEVILLA_1586_CARGO.items()):
+            tariff = float(sim.directives.trade_policy.import_tariff(good))
+            sim._pending_imports.append({
+                "good": good, "qty": float(qty), "tariff_rate": tariff,
+                "sell_price": float(config.FOB_PRICES[good]) * float(config.IMPORT_MARKUP_FACTOR) * (1.0 + tariff),
+                "arrive_turn": int(config.SEVILLA_1586_ARRIVE_TURN), "importer_id": a.id,
+                "upfront_cost": 0.0, "sevilla": True})
     return {"houses": len(names), "purse": float(config.START_1586_PURSE),
             "sea_purse": float(config.START_1586_SEA_PURSE), "share": float(config.RANSOM_1586_SHARE),
             "stock_taken": round(taken_units, 1)}
@@ -155,4 +181,47 @@ def collect(sim: Any, turn: int, gold_at_start: Dict[int, float], turn_log: dict
                 events.append({"name": "RESCATE_SALDADO", "kind": "rescate", "house": a.name,
                                "description": "{} salda su parte del rescate con la Real Caja.".format(a.name)})
     turn_log["rescate"] = book.snapshot(paid_now)
+    _collect_sevilla(sim, turn, gold_at_start, turn_log)
+    return paid_now
+
+
+def _collect_sevilla(sim: Any, turn: int, gold_at_start: Dict[int, float], turn_log: dict) -> float:
+    """The turn's repayments to Seville for the cargo on credit, after the ransom's: the same lenient
+    terms (RansomBook.due, on the cash gained in the turn net of the ransom paid), to EXTERIOR. On the
+    forgiving turn what is left is written off. Writes turn_log["sevilla"]. Returns what was paid."""
+    book: Optional[RansomBook] = getattr(sim, "sevilla", None)
+    if book is None:
+        return 0.0
+    events = turn_log.setdefault("events", [])
+    paid_now = 0.0
+    if turn == int(config.SEVILLA_1586_ARRIVE_TURN):
+        events.append({"name": "SEVILLA_FIADO", "kind": "rescate",
+                       "description": "Llega mercancía de Sevilla fiada a las casas de comercio: paños, ropa, "
+                                      "vino y harina, que pagarán de lo que vendan."})
+    if book.forgiven_turn is None and turn >= int(config.RANSOM_1586_FORGIVE_TURN):
+        left = book.total_owed()
+        if left > 0.0:
+            book.forgiven = left
+            book.owed = {n: 0.0 for n in book.owed}
+            events.append({"name": "SEVILLA_INCOBRABLE", "kind": "rescate",
+                           "description": "Los cargadores de Sevilla dan por perdido lo que aún se les debía de "
+                                          "la mercancía fiada en 1586 ({:.0f} pesos).".format(left)})
+        book.forgiven_turn = turn
+    if book.forgiven_turn is None:
+        for a in sim.agents:
+            if a.name not in book.owed or getattr(a, "bankrupt", False):
+                continue
+            pay = book.due(a, float(a.gold) - float(gold_at_start.get(a.id, a.gold)), turn)
+            if pay <= 0.0:
+                continue
+            a.gold -= pay
+            ledger.outside(ledger.EXTERIOR, -pay, "Seville credit repaid")
+            book.owed[a.name] = round(book.owed[a.name] - pay, 2)
+            book.paid[a.name] = round(book.paid[a.name] + pay, 2)
+            paid_now += pay
+            if book.owed[a.name] <= 0.0:
+                book.owed[a.name] = 0.0
+                events.append({"name": "SEVILLA_SALDADO", "kind": "rescate", "house": a.name,
+                               "description": "{} salda con Sevilla la mercancía fiada.".format(a.name)})
+    turn_log["sevilla"] = book.snapshot(paid_now)
     return paid_now

@@ -13,8 +13,14 @@ SimEngine.prologue is set).
 
 The news comes on its date (ruling N2), whatever the houses are doing. A rumour (Vigo,
 Cape Verde, sails off Hispaniola) is uncertain and is marked so; the warning boat from
-Santo Domingo is certain. From the first rumour the city lays in food that keeps, so its
-price rises (config.PROLOGUE_STORES, config.PROLOGUE_PRICE_RISE).
+Santo Domingo is certain. From the first rumour the households lay in food that keeps: on a
+news turn they want more of it (config.PROLOGUE_STORES, config.PROLOGUE_HOARD; town.hoard,
+read by town.consumer_demand), and pay the sellers for it, so the price rises only where the
+stores run short (Daniel 2026-12-13, Q13).
+
+The Cabildo holds one election in the prologue, on 1 January 1586 (config.PROLOGUE_ELECTION_TURN;
+Q11): start() moves the book's first election there, so the turn log's next_election is true
+on every turn. A prologue world runs config.PROLOGUE_TURNS turns and no more (check_turn).
 
 Real names (ruling D9): the news names Drake ("el Draque"); the Governor of the mechanics
 is the game's invented stand-in, so the news of his successor names nobody.
@@ -76,27 +82,37 @@ def news_of(turn: int) -> List[dict]:
             for t, name, certain, text in NEWS if t == turn]
 
 
+def start(sim: Any) -> None:
+    """At world creation, in a prologue world: the Cabildo's one election of the prologue falls on
+    PROLOGUE_ELECTION_TURN (Q11). The book's later elections follow every CABILDO_TERM turns."""
+    book = getattr(sim, "cabildo", None)
+    if book is not None:
+        book.first_election = int(config.PROLOGUE_ELECTION_TURN)
+
+
+def check_turn(sim: Any) -> None:
+    """Before a turn of a prologue world: the prologue ends on its eve. Past it the world is to be
+    finished (sim/prologue.Prologue.finish), not run on with no date and the slow clock held."""
+    if getattr(sim, "prologue", False) and int(sim.turn) >= turns():
+        raise RuntimeError("the prologue ended at P{}: finish it (Prologue.finish) to reach 1586".format(turns()))
+
+
 def step(sim: Any, turn: int, turn_log: dict) -> Dict[str, Any]:
-    """The engine's call on a prologue turn, before the market: the turn's news into the log,
-    and the price of food that keeps raised when the turn brings a rumour or the warning
-    (config.PROLOGUE_PRICE_RISE). Writes turn_log["prologue"]. Returns it."""
+    """The engine's call on a prologue turn, before the market: the turn's news into the log, and
+    the households' hoarding of food that keeps on a turn that brings a rumour or the warning
+    (config.PROLOGUE_HOARD, set on town.hoard for this turn's demand). Writes turn_log["prologue"],
+    whose "stores" are the demand multipliers of the turn. Returns it."""
     events = turn_log.setdefault("events", [])
     news = news_of(turn)
     events.extend(news)
-    rise = float(config.PROLOGUE_PRICE_RISE.get(turn, 1.0))
-    raised: Dict[str, float] = {}
-    if rise != 1.0:
-        market = sim.market
-        for good in config.PROLOGUE_STORES:
-            if good in market.last_price:
-                new = market._clamp_price(good, market.last_price[good] * rise)
-                market.last_price[good] = new
-                raised[good] = round(new, 2)
-        if raised:
-            events.append({"name": "ACOPIO", "kind": "prologo", "certain": True,
-                           "description": "Los vecinos acopian bastimentos que se guardan: suben el pescado "
-                                          "salado, la cecina, el grano y la harina."})
+    mult = float(config.PROLOGUE_HOARD.get(turn, 1.0))
+    hoard = {g: mult for g in config.PROLOGUE_STORES} if mult != 1.0 else {}
+    sim.town.hoard = hoard
+    if hoard:
+        events.append({"name": "ACOPIO", "kind": "prologo", "certain": True,
+                       "description": "Los vecinos acopian bastimentos que se guardan: piden más pescado "
+                                      "salado, cecina, grano y harina."})
     out = {"turn": turn, "of": turns(), "date": date_label(turn), "news": [n["name"] for n in news],
-           "stores": raised}
+           "stores": dict(hoard)}
     turn_log["prologue"] = out
     return out

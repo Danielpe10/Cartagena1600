@@ -77,6 +77,7 @@ class CabildoBook:
     # ---- elections
     def next_election(self, turn: int) -> int:
         first, term = int(_cfg("CABILDO_FIRST_ELECTION")), int(_cfg("CABILDO_TERM"))
+        first = int(getattr(self, "first_election", None) or first)   # a prologue world moves it (prologo.start)
         if turn <= first:
             return first
         return first + ((turn - first + term - 1) // term) * term

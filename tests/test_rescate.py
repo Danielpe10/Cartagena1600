@@ -95,7 +95,7 @@ def test_a_house_pays_only_from_its_gain_and_keeps_its_working_cash():
 
 def test_a_payment_goes_to_the_real_caja_and_moves_no_money_out_of_the_city(monkeypatch):
     sim = _world(monkeypatch)
-    a = sim.agents[0]
+    a = next(x for x in sim.agents if not isinstance(x, Merchant))     # owes no Seville cargo
     start = {x.id: x.gold for x in sim.agents}
     a.gold += 400.0                                                      # a good turn
     before, treasury = sim.money_stock(), sim.governor.treasury
@@ -210,3 +210,63 @@ def test_no_house_fails_because_of_the_ransom(monkeypatch, seed):
             sim.run_turn()
         return {a.name for a in sim.agents if a.bankrupt}
     assert broke(config.RANSOM_1586_SHARE) <= broke(0.0)
+
+
+def test_each_house_that_trades_by_sea_gets_the_seville_cargo_on_credit(monkeypatch):
+    """Q12 option 2 (Daniel 2026-12-13): goods from Seville, consigned to the house, owed at their cost there."""
+    sim = _world(monkeypatch)
+    merchants = sorted(a.name for a in sim.agents if isinstance(a, Merchant))
+    assert merchants and sorted(sim.sevilla.owed) == merchants
+    cost = sum(config.FOB_PRICES[g] * config.MERCHANT_IMPORT_COST_FACTOR * q for g, q in config.SEVILLA_1586_CARGO.items())
+    assert all(v == pytest.approx(cost) for v in sim.sevilla.owed.values())
+    lots = [i for i in sim._pending_imports if i.get("sevilla")]
+    assert len(lots) == len(merchants) * len(config.SEVILLA_1586_CARGO)
+    by_id = {a.id: a for a in sim.agents}
+    assert all(isinstance(by_id[i["importer_id"]], Merchant) and i["upfront_cost"] == 0.0 for i in lots)
+    assert all(i["arrive_turn"] == config.SEVILLA_1586_ARRIVE_TURN for i in lots)
+    assert all(a.gold == rescate.purse_for(a) for a in sim.agents)     # nothing was paid for it
+
+
+def test_the_seville_cargo_is_sold_in_the_city_to_its_house(monkeypatch):
+    sim = _world(monkeypatch)
+    merchants = [a for a in sim.agents if isinstance(a, Merchant)]
+    for _ in range(config.SEVILLA_1586_ARRIVE_TURN):
+        sim.run_turn()
+    assert not [i for i in sim._pending_imports if i.get("sevilla")]  # all arrived
+    sold = sum(m.sold_last_turn.get(g, 0.0) for m in merchants for g in config.SEVILLA_1586_CARGO)
+    held = sum(m.inventory.get(g, 0.0) for m in merchants for g in config.SEVILLA_1586_CARGO)
+    assert sold + held > 0                                              # sold to the city, or in the stockroom
+
+
+def test_a_seville_repayment_leaves_the_city_after_the_ransom(monkeypatch):
+    sim = _world(monkeypatch)
+    m = next(a for a in sim.agents if isinstance(a, Merchant))
+    m.gold_history = [m.gold]                                           # no bad turn behind it
+    start = {x.id: x.gold for x in sim.agents}
+    m.gold += 1000.0
+    before, treasury = sim.money_stock(), sim.governor.treasury
+    log = {"events": []}
+    turn = config.RANSOM_1586_GRACE_TURNS + 1
+    ransom = rescate.collect(sim, turn, start, log)
+    to_seville = log["sevilla"]["paid"]
+    share = config.RANSOM_1586_SURPLUS_SHARE
+    assert ransom == pytest.approx(min(config.RANSOM_1586_SHARE, share * 1000.0))
+    assert to_seville == pytest.approx(share * (1000.0 - ransom))       # from what is left of the gain
+    assert sim.governor.treasury == pytest.approx(treasury + ransom)    # the ransom stays in the city
+    assert sim.money_stock() == pytest.approx(before - to_seville)      # Seville's share leaves it
+    assert sim.sevilla.owed_by(m.name) == pytest.approx(rescate.sevilla_cost() - to_seville)
+
+
+def test_what_seville_is_still_owed_is_written_off_on_the_forgiving_turn(monkeypatch):
+    sim = _world(monkeypatch, RANSOM_1586_GRACE_TURNS=1, RANSOM_1586_FORGIVE_TURN=4)
+    for _ in range(4):
+        log = sim.run_turn()
+    assert sim.sevilla.total_owed() == 0.0 and sim.sevilla.forgiven_turn == 4
+    n = len(sim.sevilla.paid)
+    assert sim.sevilla.forgiven + sim.sevilla.total_paid() == pytest.approx(rescate.sevilla_cost() * n, abs=0.1)
+    assert sim.run_turn()["sevilla"]["paid"] == 0.0
+
+
+def test_no_seville_cargo_off_the_same_start(monkeypatch):
+    sim = _world(monkeypatch, same=False)
+    assert sim.sevilla is None and not [i for i in sim._pending_imports if i.get("sevilla")]

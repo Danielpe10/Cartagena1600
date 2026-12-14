@@ -18,7 +18,6 @@
 | 5 | **The makers of building materials keep their kilns and sawmills, and lose their stock** like everyone (was Q3) |
 | 6 | **Every house owes an equal share of the ransom** (was Q4) |
 | 7 | **The debt is lenient: houses must be able to survive and then thrive.** The grace period and the repayments are set so that no house fails because of the ransom, and the measurements in §7 include it (was Q5) |
-
 | 8 | **Model-played houses remember the prologue**, as one line in their memory with no effect on the books (was Q2) |
 | 9 | **The same purse for every house**, whatever its trade; how much is set by the measurements in step P2 (was Q3) |
 | 10 | **The lenient terms of §7 K1 stand as proposed**: 8 turns' grace, payment only from surplus, the rest forgiven at turn 40 (was Q5) |
@@ -29,8 +28,11 @@
 | 15 | **1585-1599 counts as the 1600 era**: the city of 1585 has the goods and houses tagged 1600 (`c1600/sim/resources.py`, `ERAS`). A historian may later flag anything on the 1600 list that did not yet exist (was Q7) |
 | 16 | **A house that trades by sea holds a larger purse**: the merchant houses' trade needs the cash for a cargo (was Q9, option 3) |
 | 17 | **The mint keeps the ordinary purse** (was Q10) |
+| 18 | **One Cabildo election in the prologue, on 1 January 1586 (P7)** (2026-12-13, was Q11) |
+| 19 | **The city comes out of the fire poorer than it went in: a lower purse.** A merchant house that then has nothing to trade gets **a cargo on credit from Seville** (2026-12-13, was Q12, option 2) |
+| 20 | **The rumours make real demand**: households lay in food that keeps and pay for it, rather than the price being pushed (2026-12-13, was Q13) |
 
-These replace the "Start" row of `GAME_CONCEPT.md` §2 (see the note there) and are entered in `DECISIONS.md` as N1-N17. Rulings 4-17 were given the same day, after the first draft.
+These replace the "Start" row of `GAME_CONCEPT.md` §2 (see the note there) and are entered in `DECISIONS.md` as N1-N20. Rulings 4-17 were given the same day, after the first draft; 18-20 after P3 was built.
 
 ## 2. The shape
 
@@ -206,17 +208,32 @@ Everyone burned and in debt means nobody has money to buy from anybody. Already 
 
 **P3, built 2026-12-13 (branch `prologue-p3`).** Daniel chose to build P3 before P2, which waits for the needs rework (E40) that sets the city's demand.
 - **The prologue world:** `SimEngine(prologue=True)` is the city before the fire. No 1586 start is applied, so every building stands and every house keeps its own cash.
-- **The news and the dates** (`c1600/systems/prologo.py`): ten turns from 1 October 1585 to 15 February 1586, the news of §4 on its date (rumours marked uncertain, the warning from Santo Domingo certain), and food that keeps (`PROLOGUE_STORES`) dearer on news turns (`PROLOGUE_PRICE_RISE`). The turn log gets a `prologue` key (date, news, stores raised) only in a prologue.
-- **The slow clock is held** (ruling 12, `SimEngine.slow_clock_held`): ageing, deaths and births, the yearly marriages and proofs, loan interest, the city's growth, Holy Week and the fleet.
+- **The news and the dates** (`c1600/systems/prologo.py`): ten turns from 1 October 1585 to 15 February 1586, the news of §4 on its date (rumours marked uncertain, the warning from Santo Domingo certain), and households wanting more food that keeps (`PROLOGUE_STORES`) on news turns (`PROLOGUE_HOARD`, ×1.3 to ×2.0; ruling 20), bought and paid to the sellers like any demand (`town.hoard`, read by `town.consumer_demand`). The turn log gets a `prologue` key (date, news, the turn's hoarding multipliers) only in a prologue. On seed 1700 the households ask for half again to twice as much, but little more is sold: the city's stores were short before the rumours (flour sold almost none in any turn), so the hoarding shows as want, not sales.
+- **One Cabildo election** (ruling 18): a prologue world's Cabildo book has its first election on P7 (`PROLOGUE_ELECTION_TURN`; `prologo.start`), so the turn log's `next_election` names P7 until the vote and then a turn after the raid. Act I is a new world on the ordinary calendar.
+- **The eve is the end:** any prologue world, however it was made or loaded, refuses a turn past P10 (`prologo.check_turn`), and `Prologue.adopt` wraps a loaded prologue world so it can be finished.
+- **The slow clock is held** (ruling 12, `SimEngine.slow_clock_held`): ageing, deaths and births, the yearly marriages and proofs, loan interest, the city's growth, Holy Week and the fleet. Two terms still count, the Governor's residencia and the Cabildo's grants with a term; the reset wipes both, so neither reaches 1586.
 - **The reset** (`c1600/sim/prologue.py`, `Prologue.finish`) builds a new world from the same seed and roster, as a 1586 start is built. A test checks it on seeds 1700 and 42: after a prologue in which every house was given 5,000 pesos, the turn logs after the reset are identical to a direct 1586 start's. A player may finish early (skip). The houses that lived through the fire are left on the new world for the brain (ruling 8).
 - **The console:** `python tools/prologue_run.py` plays the prologue, the reset and a few turns of Act I with the rule-driven city. Tests: `tests/test_prologue.py`.
-- **Not yet:** no host opens with a prologue: the game page, the seat and the stream view (P4, P5). The brain does not yet read `lived_through_fire`. Rumours are events in the turn log, not reports in the intel book. Q11-Q13 below.
+- **Not yet:** no host opens with a prologue: the game page, the seat and the stream view (P4, P5). The brain does not yet read `lived_through_fire`. Rumours are events in the turn log, not reports in the intel book.
+
+**The poorer start and the Seville cargo (rulings 19 and 20, built 2026-12-13 on `prologue-p3`).** The purse is now 800 (`START_1586_PURSE`; the sea purse stays 2,400). On seed 1700 the houses hold 58,747 in the prologue's last turn and 44,800 after the fire (76%). Lowering the purse alone brought failures back, nearly all in the two merchant houses with no buildings (El Contrabandista, La Casa Flamenca) and the mint: after the fire the burned city has little to spare for export, so a merchant has nothing to ship and bleeds its upkeep, whatever its purse. Each merchant house now gets `SEVILLA_1586_CARGO` (10 clothing, 10 cloth, 3 casks of wine, 15 flour) on credit. The goods arrive on turn 2 as an import consigned to it, are sold in Cartagena, and it owes Seville their cost there (589 pesos each, `rescate.sevilla_cost`). It repays on the ransom's lenient terms, after the ransom's payment of the turn, to the outside account `EXTERIOR`. What is still owed at turn 40 is written off (`sim.sevilla`, `turn_log["sevilla"]`).
+
+Measured 2026-12-13 with `cartagena_1600`, ransom on, 40 turns, seeds 1700, 42 and 1-10; "grew" is over all seeds and the median is each seed's median house's worth at turn 40 against turn 1:
+
+| Purse (sea purse) | Houses' cash after the fire (before it: 58,747) | Bankrupt (12 seeds) | Houses that grew | Median house |
+|---|---|---|---|---|
+| 1,200 (2,400), before | 61,200 (104%) | 0 | 59-67% | ×1.07-1.24 |
+| 1,000 (2,000) | 51,000 (87%) | 2 | 54-70% | ×1.08-1.29 |
+| 800 (2,400), no Seville cargo | 44,800 (76%) | 4 | 61-70% | ×1.07-1.37 |
+| **800 (2,400) with the Seville cargo, as built** | **44,800 (76%)** | **0** | **63-72%** | **×1.15-1.48** |
+
+The count of failures below 1,200 does not fall steadily with the purse (900 gave 4 to 14, 1,100 gave 9): which of a few weak houses tips over is chance. With the cargo none did. "Thrive" (ruling 11) is closer and still not met: about two houses in three grow, not three in four, and the median house reaches ×1.5 on no seed.
 
 P1 and P2 belong to the simulation line and come first: they are needed by every 1586 start, prologue or not. P5 belongs to the art line and can start as soon as P1 says what the view reads.
 
 ## 10. Open
 
-Daniel answered every question of the first draft on 2026-12-08 (rulings 4-15), and Q9 and Q10 from building P1 (rulings 16 and 17). From building P3:
+Daniel answered every question of the first draft on 2026-12-08 (rulings 4-15), and Q9 and Q10 from building P1 (rulings 16 and 17). From building P3, Q11-Q13, answered 2026-12-13 (rulings 18-20):
 
 | # | Question |
 |---|---|

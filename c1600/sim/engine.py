@@ -727,6 +727,7 @@ class SimEngine:
         # ── The 1586 start (obras.py): a third razed, a third damaged, a third sound;
         # with START_1586_SAME_FOR_ALL, the same for every house and the ransom owed (rescate.py)
         self.rescate: Optional[_rescate.RansomBook] = None
+        self.sevilla: Optional[_rescate.RansomBook] = None   # merchant houses' cargo on credit from Seville
         # ── The prologue of 1585 (prologo.py, sim/prologue.py): the city before the fire, so no
         # 1586 start; while it lasts the slow clock is held (ruling N12; see slow_clock_held).
         self.prologue: bool = bool(prologue)
@@ -734,7 +735,15 @@ class SimEngine:
             _obras.start_1586(self)
             if config.START_1586_SAME_FOR_ALL:
                 _rescate.start(self)
+        if self.prologue:
+            _prologo.start(self)          # the Cabildo's one election of the prologue (Q11)
         self._agent_id_high: int = Agent._id_counter      # this world's own house-ID counter (see _use_counters)
+
+    def _next_turn(self) -> int:
+        """The turn about to run; a prologue world refuses a turn past its eve (prologo.check_turn)."""
+        _prologo.check_turn(self)
+        self.turn += 1
+        return self.turn
 
     @property
     def slow_clock_held(self) -> bool:
@@ -1849,8 +1858,7 @@ class SimEngine:
         Execute one complete simulation turn.
         Returns the turn log dict (also appended to self.log).
         """
-        self.turn += 1
-        t = self.turn
+        t = self._next_turn()
         ledger.use(self.ledger)
         self._use_counters()
         self.ledger.begin_turn()

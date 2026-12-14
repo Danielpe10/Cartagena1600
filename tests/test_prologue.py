@@ -12,7 +12,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 from c1600.sim import config
 from c1600.sim.engine import SimEngine
 from c1600.sim.prologue import Prologue
-from c1600.systems import obras, prologo
+from c1600.systems import cabildo, obras, prologo
 
 
 @pytest.fixture
@@ -70,20 +70,44 @@ def test_the_news_comes_on_its_date(season):
     assert not any(n.startswith("RUMOR") or n.startswith("AVISO") for t in (2, 3, 5, 7) for n in got[t])
 
 
-def test_a_rumour_raises_the_food_that_keeps(season):
+def test_a_rumour_makes_the_households_want_food_that_keeps(season):
+    """Q13 (Daniel 2026-12-13): the hoarding is demand the households pay for, not a price shock."""
     p = Prologue(seed=1700, verbose=False)
-    m = p.sim.market
-    for g in config.PROLOGUE_STORES:
-        m.last_price[g] = 5.0
+    town, market = p.sim.town, p.sim.market
+    prices = dict(market.last_price)
     log = {"events": []}
     out = prologo.step(p.sim, 9, log)
-    for g in config.PROLOGUE_STORES:
-        assert m.last_price[g] == pytest.approx(m._clamp_price(g, 5.0 * config.PROLOGUE_PRICE_RISE[9]))
-        assert out["stores"][g] == pytest.approx(m.last_price[g], abs=0.01)
+    mult = config.PROLOGUE_HOARD[9]
+    assert town.hoard == {g: mult for g in config.PROLOGUE_STORES}
+    assert out["stores"] == town.hoard                                  # the log says what was done: demand
+    assert market.last_price == prices                                  # and no price was touched
     assert any(e["name"] == "ACOPIO" for e in log["events"])
-    before = dict(m.last_price)
-    prologo.step(p.sim, 2, {"events": []})                              # a quiet turn moves nothing
-    assert m.last_price == before
+    hoarded = town.consumer_demand(market=market)
+    town.hoard = {}
+    plain = town.consumer_demand(market=market)
+    for g in config.PROLOGUE_STORES:
+        if plain.get(g, 0.0) > 0:
+            assert hoarded[g] == pytest.approx(plain[g] * mult)
+    assert all(hoarded[g] == pytest.approx(plain[g]) for g in plain if g not in config.PROLOGUE_STORES)
+    prologo.step(p.sim, 2, {"events": []})                              # a quiet turn: no hoarding
+    assert town.hoard == {}
+
+
+def test_the_prologue_holds_one_election_on_1_january(season):
+    """Q11 (Daniel 2026-12-13): one election, at P7; the turn log's next election is true every turn."""
+    p = Prologue(seed=1700, verbose=False)
+    due, said = [], {}
+    real = p.sim.cabildo.election_due
+    p.sim.cabildo.election_due = lambda t: (due.append(t) if real(t) else None) or real(t)
+    while not p.done:
+        log = p.run_turn()
+        said[p.turn] = (log.get("cabildo") or {}).get("next_election")
+    assert sorted(set(due)) == [config.PROLOGUE_ELECTION_TURN]
+    e = config.PROLOGUE_ELECTION_TURN                                   # the log is written at the turn's end:
+    assert all(said[t] == e for t in range(1, e))                       # before the vote it names P7,
+    assert all(said[t] > prologo.turns() for t in range(e, prologo.turns() + 1))   # after it, none before the raid
+    after = p.finish()
+    assert after.cabildo.next_election(1) == int(cabildo._cfg("CABILDO_FIRST_ELECTION"))   # Act I: the ordinary calendar
 
 
 def test_the_slow_clock_is_held(season):
@@ -98,6 +122,48 @@ def test_the_slow_clock_is_held(season):
             for i, m in enumerate(hh["members"]) if (h, i) in ages} == ages
     assert "Holy Week" not in names and "Spanish Treasure Fleet" not in names
     assert "GROWTH" not in names
+
+
+def test_no_yearly_marriages_or_proofs_in_the_prologue(season, monkeypatch):
+    """N12: the yearly matches and proofs of rule-driven houses wait for Act I (Tomas, 2026-12-13)."""
+    from c1600.orders import agent_actions
+    calls = []
+    monkeypatch.setattr(agent_actions, "rule_house_probanzas", lambda sim, t: calls.append(("probanza", t)))
+    monkeypatch.setattr(agent_actions, "rule_house_marriages", lambda sim, t: calls.append(("boda", t)))
+    p = Prologue(seed=1700, verbose=False)
+    while not p.done:
+        p.run_turn()
+    assert calls == []
+    sim = SimEngine(seed=1700, verbose=False)                           # a normal world does hold them
+    for _ in range(config.TURNS_PER_YEAR):
+        sim.run_turn()
+    assert ("boda", config.TURNS_PER_YEAR) in calls
+
+
+def test_a_prologue_world_stops_at_the_eve(season):
+    """However it was made, a prologue world runs no turn past P10 (Tomas, 2026-12-13)."""
+    sim = SimEngine(seed=1700, scenario="cartagena_1600", prologue=True, verbose=False)
+    for _ in range(prologo.turns()):
+        sim.run_turn()
+    with pytest.raises(RuntimeError):
+        sim.run_turn()
+    assert sim.turn == prologo.turns()
+
+
+def test_a_loaded_prologue_can_be_finished(season, tmp_path):
+    p = Prologue(seed=1700, verbose=False)
+    for _ in range(4):
+        p.run_turn()
+    path = str(tmp_path / "p.sav")
+    p.sim.save(path)
+    q = Prologue.adopt(SimEngine.load(path))
+    assert q.turn == 4 and not q.done
+    while not q.done:
+        q.run_turn()
+    direct = SimEngine(seed=1700, scenario="cartagena_1600", verbose=False)
+    assert _dump(q.finish().run_turn()) == _dump(direct.run_turn())
+    with pytest.raises(ValueError):
+        Prologue.adopt(direct)                                          # a 1586 world is not a prologue
 
 
 def test_no_interest_runs_in_the_prologue(season):

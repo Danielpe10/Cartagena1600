@@ -40,7 +40,9 @@ def main(argv=None) -> int:
         log = p.run_turn()
         pro = log["prologue"]
         stores = "  ".join("{} {:.2f}".format(g, log["market"].get(g, 0.0)) for g in config.PROLOGUE_STORES)
-        print("P{:<2} {:<24} {}".format(pro["turn"], pro["date"], stores))
+        hoard = max(pro["stores"].values()) if pro["stores"] else None
+        print("P{:<2} {:<24} {}{}".format(pro["turn"], pro["date"], stores,
+                                          "  (hoarding x{:g})".format(hoard) if hoard else ""))
         for e in log["events"]:
             if e.get("kind") == "prologo":
                 print("      {} {}".format("·" if e.get("certain") else "?", e["description"]))
