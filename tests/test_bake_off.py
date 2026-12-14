@@ -97,7 +97,7 @@ def test_each_contestant_runs_with_its_own_settings_and_a_ceiling_it_can_finish_
     monkeypatch.setenv("CEREBRO_THINKING", "adaptive")           # left over from the caller: must not leak
     env = bake_off.env_for(by["haiku"])
     assert env["CEREBRO_THINKING"] == "off" and env["CEREBRO_PRICE_IN"] == "0.1"
-    assert "CEREBRO_THINKING" not in bake_off.env_for(by["grok-fast"])
+    assert "CEREBRO_THINKING" not in bake_off.env_for(by["grok-4.20"])
     args = SimpleNamespace(budget=None, turns=30)
     opus = bake_off.budget_for(by["opus-low"], args, book)
     assert opus >= 2.5 * bake_off.estimate(by["opus-low"], book["estimate"], 1) - 0.01
@@ -254,3 +254,66 @@ def test_a_kept_sheet_keeps_the_ceiling_it_was_played_under(run_args, monkeypatc
     assert bake_off.cmd_run(run_args) == 0
     kept = json.loads((tmp_path / "plan.json").read_text(encoding="utf-8"))["budget_usd_per_run"]
     assert kept == {"a": 9.0, "b": 1.0}
+
+
+def test_a_path_on_another_drive_is_left_alone_and_loses_no_run(tmp_path, monkeypatch):
+    """os.path.relpath raises between drives (or to a share): the sheet must still be written (QA re-check, A)."""
+    import agent_eval
+
+    def other_drive(path, start=None):
+        raise ValueError("path is on mount 'Z:', start on mount 'C:'")
+
+    monkeypatch.setattr(os.path, "relpath", other_drive)
+    assert bake_off.in_repo(str(tmp_path / "haiku")) == str(tmp_path / "haiku")
+    stem = str(tmp_path / "script")
+    for k in [k for k in os.environ if k.startswith("CEREBRO_")] + ["CEREBRO_MODEL", "CEREBRO_MAX_ORDERS", "CEREBRO_OPTIONS",
+                                                                 "CEREBRO_TEMPERATURE", "CEREBRO_PRICE_IN", "CEREBRO_PRICE_OUT"]:
+        monkeypatch.setenv(k, os.environ.get(k, ""))           # main() sets them: monkeypatch puts back what was here
+        if not os.environ[k]:
+            monkeypatch.delenv(k)
+    monkeypatch.setattr(sys, "argv", ["agent_eval.py", "--provider", "script", "--seeds", "1700", "--turns", "1", "--out", stem])
+    agent_eval.main()
+    sheet = json.loads((tmp_path / "script.json").read_text(encoding="utf-8"))
+    assert sheet["args"]["out"] == stem and (tmp_path / "script.md").exists()
+
+
+def test_a_lower_case_setting_in_dotenv_is_caught(tmp_path):
+    env = tmp_path / ".env"
+    env.write_text("cerebro_thinking=off\n", encoding="utf-8")
+    assert bake_off.dotenv_settings(str(env)) == ["cerebro_thinking"], "Windows reads it as CEREBRO_THINKING"
+
+
+def test_list_follows_the_turns(capsys):
+    def total(turns):
+        bake_off.cmd_list(SimpleNamespace(seeds="1700", repeats=1, turns=turns))
+        line = [x for x in capsys.readouterr().out.splitlines() if "core set" in x][0]
+        return float(line.split("about ")[1].split(" USD")[0])
+    assert total(60) == pytest.approx(2 * total(30), rel=0.01)
+
+
+def _sheet(folder, name, calls, errors):
+    sheet = json.loads(open(os.path.join(ROOT, "scriptoutputs", "bakeoff_20261214", "haiku.json"), encoding="utf-8").read())
+    sheet["summary"]["model"].update(calls=calls, errors=errors)
+    (folder / (name + ".json")).write_text(json.dumps(sheet), encoding="utf-8")
+
+
+def test_a_kept_sheet_that_is_not_a_models_play_fails_on_resume(tmp_path):
+    claude = {"name": "haiku", "provider": "anthropic", "model": "claude-haiku-5-5", "prices": [0.1, 0.01, 0.5], "env": {}}
+    said = []
+    for calls, errors, ok in ((0, 30, False), (5, 85, False), (85, 5, True)):
+        _sheet(tmp_path, "haiku", calls, errors)
+        assert bake_off.run_one(claude, None, str(tmp_path), said.append, 0.25) is ok, (calls, errors)
+
+
+def test_the_comparison_names_contestants_that_did_not_play(tmp_path):
+    claude = {"provider": "anthropic", "model": "claude-haiku-5-5", "prices": [0.1, 0.01, 0.5], "set": "core", "env": {}}
+    plan = {"seeds": "1700", "repeats": 1, "turns": 30, "cast": bake_off.CAST, "budget_usd_per_run": {},
+            "contestants": [dict(claude, name=n) for n in ("silent", "mostly", "fine", "crashed")]}
+    (tmp_path / "plan.json").write_text(json.dumps(plan), encoding="utf-8")
+    _sheet(tmp_path, "silent", 0, 30)
+    _sheet(tmp_path, "mostly", 5, 85)
+    _sheet(tmp_path, "fine", 85, 5)
+    report = open(bake_off.write_report(str(tmp_path)), encoding="utf-8").read()
+    assert "**No model call was answered for silent**" in report
+    assert "**More calls failed than were answered for mostly**" in report
+    assert "**No sheet yet for crashed**" in report and "fine" not in report.split("No sheet yet")[1]

@@ -1,6 +1,6 @@
 # Bake-off: bakeoff_20261214
 
-Seeds 1700,7,42 × 1 repeats · 30 turns · cast Casa Aguirre,Compania de Algodon,El Gobernador · written 2026-12-14 11:45
+Seeds 1700,7,42 × 1 repeats · 30 turns · cast Casa Aguirre,Compania de Algodon,El Gobernador · written 2026-12-14 12:30
 
 Code version ec5fa82e16
 
@@ -20,9 +20,9 @@ Worth is the house's worth at the end against the same house on its rules, same 
 | Contestant | Model that answered | Calls | Typed % | Text fallbacks | Repairs | Errors | Cut off | Refused | Schema refused |
 |---|---|---|---|---|---|---|---|---|---|
 | local-llama-8b | llama-3.1-8b | 312 | 89.4 | 6 | 96 | 0 | 6 | 0 | - |
-| haiku | claude-haiku-5-5 | 161 | 83.2 | 0 | 4 | 0 | 0 | 0 | HTTP 400 from https://api.anthropic.com/v1/messages: {"type"… |
-| haiku-thinking | claude-haiku-5-5 | 163 | 83.4 | 0 | 2 | 0 | 0 | 0 | HTTP 400 from https://api.anthropic.com/v1/messages: {"type"… |
-| sonnet-thinking | claude-sonnet-5-5 | 173 | 72.8 | 20 | 1 | 0 | 0 | 0 | HTTP 400 from https://api.anthropic.com/v1/messages: {"type"… |
+| haiku | claude-haiku-5-5 | 161 | 83.2 | 0 | 4 | 0 | 0 | 0 | output_config.format.schema: Invalid schema: Enum value 'cloth' does not match declared type '['string', 'null… |
+| haiku-thinking | claude-haiku-5-5 | 163 | 83.4 | 0 | 2 | 0 | 0 | 0 | output_config.format.schema: Invalid schema: Enum value 'cloth' does not match declared type '['string', 'null… |
+| sonnet-thinking | claude-sonnet-5-5 | 173 | 72.8 | 20 | 1 | 0 | 0 | 0 | output_config.format.schema: Invalid schema: Enum value 'cloth' does not match declared type '['string', 'null… |
 
 ## Cost and speed
 
@@ -32,5 +32,7 @@ Worth is the house's worth at the end against the same house on its rules, same 
 | haiku | 0.142 | 0.15 | 0.00109 | 0.158 | 2.9 | 7,467 / 271 | 0.0 | 0 | 6.1 |
 | haiku-thinking | 0.280 | 0.15 | 0.00209 | 0.311 | 15.0 | 7,701 / 1,891 | 0.0 | 0 | 26.6 |
 | sonnet-thinking | 3.148 | 1.15 | 0.02498 | 3.498 | 4.6 | 7,655 / 289 | 0.0 | 0 | 9.5 |
+
+Schema refused: the first HTTP 400 or 422 of the run, after which no schema is sent. The brain files any such answer there, whatever its cause (a bad thinking or effort setting too); read the sheet's own line.
 
 A run that reached its ceiling finished on the free offline writer, so its play is not all the model's. Each contestant's own sheet, with every seed, is in this folder (<name>.md); its console output is <name>.log.

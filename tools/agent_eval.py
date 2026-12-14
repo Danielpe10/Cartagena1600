@@ -328,7 +328,10 @@ def main() -> None:
     kept = dict(vars(args))
     for k in ("out", "compare"):                          # sheets are committed: no machine's folders in them
         if kept.get(k) and os.path.isabs(kept[k]):
-            rel = os.path.relpath(kept[k], ROOT)
+            try:
+                rel = os.path.relpath(kept[k], ROOT)
+            except ValueError:                            # another drive or a share: outside the repository anyway
+                continue
             kept[k] = kept[k] if rel.startswith("..") else rel.replace(os.sep, "/")
     sheet = {"code_version": code_version(), "when": time.strftime("%Y-%m-%d %H:%M"), "args": kept,
              "cast": cast, "seconds": round(time.time() - t0), "runs": runs, "summary": summary(runs, cast)}
@@ -344,7 +347,7 @@ def main() -> None:
         with open(path, "w", encoding="utf-8") as f:
             f.write(md)
     print("\n" + md)
-    print("score sheet saved: {}.md (and .json; scriptoutputs/latest_eval.md is the newest)".format(stem))
+    print("score sheet saved: {}.md (and .json{})".format(stem, "" if args.out else "; scriptoutputs/latest_eval.md is the newest"))
 
 
 def agent_trial_names(cast_in: List[str], table: dict) -> List[str]:

@@ -9,7 +9,7 @@ score sheets land in one folder, and one comparison is written beside them (docs
     python tools/bake_off.py check                        # keys, local server and model ids; free, spends nothing
     python tools/bake_off.py run --smoke                  # 4 turns, one seed, one run each: does every setting answer?
     python tools/bake_off.py run                          # the core set: seeds 1700,7,42 x 2 repeats x 30 turns
-    python tools/bake_off.py run --only haiku,grok-fast --dir scriptoutputs/bakeoff_<time>   # add to, or resume, a folder
+    python tools/bake_off.py run --only haiku,grok-4.20 --dir scriptoutputs/bakeoff_<time>   # add to, or resume, a folder
     python tools/bake_off.py report scriptoutputs/bakeoff_<time>
 
 Keys come from the .env file in the project root, never from the command line, and are never printed.
@@ -133,7 +133,7 @@ def dotenv_settings(path=None):
         return []
     with open(path, encoding="utf-8") as f:
         names = [line.split("=", 1)[0].strip() for line in f if "=" in line and not line.strip().startswith("#")]
-    return [n for n in names if n.startswith("CEREBRO_")]
+    return [n for n in names if n.upper().startswith("CEREBRO_")]          # Windows names ignore case
 
 
 def env_for(c):
@@ -172,9 +172,28 @@ def command_for(c, args, stem, budget):
             "--budget", str(budget), "--label", "bake-off {}".format(c["name"]), "--out", in_repo(stem)]
 
 
+def unanswered(c, stem):
+    """Why the sheet at stem is not a model's play, or None: no call answered, or more calls failed than were
+    answered (QA, 2026-12-14). The scripted and offline players call no model."""
+    if c.get("provider") in ("script", "offline"):
+        return None
+    with open(stem + ".json", encoding="utf-8") as f:
+        m = (json.load(f).get("summary") or {}).get("model") or {}
+    calls, errors = m.get("calls") or 0, m.get("errors") or 0
+    if not calls:
+        return "no model call was answered ({} errors), so its play is the offline writer's".format(errors)
+    if errors > calls:
+        return "{} calls failed and {} were answered, so most of its play is the offline writer's".format(errors, calls)
+    return None
+
+
 def run_one(c, args, folder, say, budget):
     stem = os.path.join(folder, c["name"])
     if os.path.exists(stem + ".json"):
+        why = unanswered(c, stem)
+        if why:
+            say("{}: FAILED: the sheet already here is not a model's play: {}. Delete {}.json to run it again".format(c["name"], why, c["name"]))
+            return False
         say("{}: sheet already here, not run again".format(c["name"]))
         return True
     t0 = time.time()
@@ -183,11 +202,9 @@ def run_one(c, args, folder, say, budget):
         code = subprocess.call(command_for(c, args, stem, budget), cwd=ROOT, env=env_for(c), stdout=log, stderr=subprocess.STDOUT)
     mins = (time.time() - t0) / 60
     if code == 0 and os.path.exists(stem + ".json"):
-        with open(stem + ".json", encoding="utf-8") as f:
-            m = json.load(f)["summary"]["model"]
-        if c["provider"] not in ("script", "offline") and not m.get("calls"):
-            say("{}: FAILED: no model call was answered ({} errors), so its play is the offline writer's; see {}.log. "
-                "Delete {}.json before running it again".format(c["name"], m.get("errors", 0), stem, c["name"]))
+        why = unanswered(c, stem)
+        if why:
+            say("{}: FAILED: {}; see {}.log. Delete {}.json before running it again".format(c["name"], why, stem, c["name"]))
             return False
         say("{}: done in {:.1f} min".format(c["name"], mins))
         return True
@@ -369,6 +386,13 @@ def write_report(folder):
     silent = [r["name"] for r in rows if not r["calls"] and r["errors"]]
     if silent:
         L += ["", "**No model call was answered for {}**: their play above is the offline writer's, not a model's.".format(", ".join(silent))]
+    mostly = [r["name"] for r in rows if r["calls"] and r["errors"] > r["calls"]]
+    if mostly:
+        L += ["", "**More calls failed than were answered for {}**: most of their play above is the offline writer's.".format(", ".join(mostly))]
+    have = {r["name"] for r in rows}
+    missing = [c["name"] for c in plan.get("contestants") or [] if c["name"] not in have]
+    if missing:
+        L += ["", "**No sheet yet for {}**: not run, or failed (see their .log).".format(", ".join(missing))]
     L += ["", "Schema refused: the first HTTP 400 or 422 of the run, after which no schema is sent. The brain files any such "
               "answer there, whatever its cause (a bad thinking or effort setting too); read the sheet's own line.",
           "", "A run that reached its ceiling finished on the free offline writer, so its play is not all the model's. "

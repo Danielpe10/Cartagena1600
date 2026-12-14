@@ -16,12 +16,6 @@
    "prices": [0, 0, 0], "env": {"CEREBRO_LOCAL_MAX_TOKENS": "1400"},
    "note": "Llama 3.2 3B. The server holds one model: restart it with the 3B before this one."},
 
-  {"name": "grok-fast", "set": "core", "provider": "xai", "model": "grok-4-1-fast-non-reasoning", "reasoning": false,
-   "prices": [0.20, 0.05, 0.50], "env": {},
-   "note": "The cheap tier chosen on 2026-12-02 (TOKEN_ECONOMY.md, decision 1)."},
-  {"name": "grok-fast-reasoning", "set": "core", "provider": "xai", "model": "grok-4-1-fast-reasoning", "reasoning": true,
-   "prices": [0.20, 0.05, 0.50], "env": {"CEREBRO_TIMEOUT": "300"},
-   "note": "The same model thinking first; reasoning tokens are billed as output."},
   {"name": "grok-4.20", "set": "core", "provider": "xai", "model": "grok-4.20-0309-non-reasoning", "reasoning": false,
    "prices": [1.25, 0.20, 2.50], "env": {},
    "note": "The strong model the live runs used."},
@@ -31,7 +25,7 @@
 
   {"name": "haiku", "set": "core", "provider": "anthropic", "model": "claude-haiku-5-5", "reasoning": false,
    "prices": [0.10, 0.01, 0.50], "env": {"CEREBRO_THINKING": "off"},
-   "note": "Candidate fallback for the cheap tier (TOKEN_ECONOMY.md, decision 1b). Thinking off, like grok-fast."},
+   "note": "Candidate fallback for the cheap tier (TOKEN_ECONOMY.md, decision 1b). Thinking off."},
   {"name": "haiku-thinking", "set": "core", "provider": "anthropic", "model": "claude-haiku-5-5", "reasoning": true,
    "prices": [0.10, 0.01, 0.50], "env": {"CEREBRO_THINKING": "adaptive", "CEREBRO_EFFORT": "medium", "CEREBRO_TIMEOUT": "300"},
    "note": "Haiku 5.5 as it runs by default: adaptive thinking at medium effort."},
