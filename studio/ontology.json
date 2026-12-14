@@ -1509,7 +1509,7 @@
       "ledger.begin_turn",
       "engine.money_stock",
       "people.ensure",
-      "people.tick",
+      "engine._age_the_people",
       "people.resolve_probanzas",
       "engine._draw_characters",
       "gremios.sweep",
@@ -1940,16 +1940,16 @@
       "brain -> world": 8,
       "orders -> foundations": 6,
       "orders -> world": 13,
-      "run -> foundations": 6,
+      "run -> foundations": 7,
       "run -> orders": 2,
       "run -> view": 1,
-      "run -> world": 32,
+      "run -> world": 34,
       "view -> brain": 2,
       "view -> foundations": 11,
       "view -> orders": 3,
       "view -> run": 2,
       "view -> world": 3,
-      "world -> foundations": 58,
+      "world -> foundations": 59,
       "world -> orders": 2
     },
     "packages": {
@@ -2173,6 +2173,11 @@
           "layer": "foundations",
           "about": "c1600/sim/ledger.py  --  Cartagena | Named money flows"
         },
+        "c1600.sim.prologue": {
+          "file": "c1600/sim/prologue.py",
+          "layer": "run",
+          "about": "c1600/sim/prologue.py  --  a season's opening: the prologue of 1585, then the reset to 1586"
+        },
         "c1600.sim.resources": {
           "file": "c1600/sim/resources.py",
           "layer": "foundations",
@@ -2264,6 +2269,11 @@
           "file": "c1600/systems/politics.py",
           "layer": "world",
           "about": "c1600/systems/politics.py -- debts, gifts, cases before the Governor, and what he grants (docs/POLITICS_DESIGN.md)."
+        },
+        "c1600.systems.prologo": {
+          "file": "c1600/systems/prologo.py",
+          "layer": "world",
+          "about": "c1600/systems/prologo.py  --  the prologue of 1585: its calendar and its news"
         },
         "c1600.systems.relations": {
           "file": "c1600/systems/relations.py",

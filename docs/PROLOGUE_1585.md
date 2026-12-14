@@ -204,11 +204,25 @@ Everyone burned and in debt means nobody has money to buy from anybody. Already 
 - **In the first cut the purse decided who survived:** at 600, five or six houses failed, among them merchant houses and the mint (seed 42: all five merchant houses and the mint; seed 1700: four merchant houses, the mint and the Obraje de Getsemaní). Their trade needs far more working cash than a farm's.
 - **"Thrive" (ruling 11) is met by no start, today's included**: a little over half the houses grow and the median house about a tenth. That is the economy's demand, the work of P2, not the purse.
 
+**P3, built 2026-12-13 (branch `prologue-p3`).** Daniel chose to build P3 before P2, which waits for the needs rework (E40) that sets the city's demand.
+- **The prologue world:** `SimEngine(prologue=True)` is the city before the fire. No 1586 start is applied, so every building stands and every house keeps its own cash.
+- **The news and the dates** (`c1600/systems/prologo.py`): ten turns from 1 October 1585 to 15 February 1586, the news of §4 on its date (rumours marked uncertain, the warning from Santo Domingo certain), and food that keeps (`PROLOGUE_STORES`) dearer on news turns (`PROLOGUE_PRICE_RISE`). The turn log gets a `prologue` key (date, news, stores raised) only in a prologue.
+- **The slow clock is held** (ruling 12, `SimEngine.slow_clock_held`): ageing, deaths and births, the yearly marriages and proofs, loan interest, the city's growth, Holy Week and the fleet.
+- **The reset** (`c1600/sim/prologue.py`, `Prologue.finish`) builds a new world from the same seed and roster, as a 1586 start is built. A test checks it on seeds 1700 and 42: after a prologue in which every house was given 5,000 pesos, the turn logs after the reset are identical to a direct 1586 start's. A player may finish early (skip). The houses that lived through the fire are left on the new world for the brain (ruling 8).
+- **The console:** `python tools/prologue_run.py` plays the prologue, the reset and a few turns of Act I with the rule-driven city. Tests: `tests/test_prologue.py`.
+- **Not yet:** no host opens with a prologue: the game page, the seat and the stream view (P4, P5). The brain does not yet read `lived_through_fire`. Rumours are events in the turn log, not reports in the intel book. Q11-Q13 below.
+
 P1 and P2 belong to the simulation line and come first: they are needed by every 1586 start, prologue or not. P5 belongs to the art line and can start as soon as P1 says what the view reads.
 
 ## 10. Open
 
-Nothing is open. Daniel answered every question of the first draft on 2026-12-08 (rulings 4-15), and Q9 and Q10 from building P1 (rulings 16 and 17). New questions from P2-P5 go here.
+Daniel answered every question of the first draft on 2026-12-08 (rulings 4-15), and Q9 and Q10 from building P1 (rulings 16 and 17). From building P3:
+
+| # | Question |
+|---|---|
+| Q11 | **Cabildo elections in the prologue.** The Cabildo elects every 4 turns from turn 5, so the prologue holds two elections, at P5 and P9, in five months. Ruling 12 stops office terms. Holding them needs a change in `cabildo.py` or `agent_actions.cabildo_step`, which another session is editing (December 2026). Proposed: one election, on 1 January (P7), when the cabildos of the Indies elected their alcaldes. To build with P4, whose Cabildo lesson needs a council |
+| Q12 | **The houses hold more cash after the fire than before.** Seed 1700: 58,937 pesos in the prologue's last turn, 61,200 at the 1586 start (purses of 1,200, and 2,400 for the merchants). The plunder takes stock, not cash. The story wants a poorer city; the purse is provisional and is set in P2 |
+| Q13 | **The rumours barely show in prices.** The rises (×1.05 to ×1.25) are smaller than the market's own swings: salted fish moved from 6.7 to 10.7 at P3 with no news. To tune in play (`PROLOGUE_PRICE_RISE`), or to make the hoarding a demand for the stores rather than a price shock |
 
 ## Sources (new in this document)
 

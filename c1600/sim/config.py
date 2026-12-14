@@ -1334,6 +1334,20 @@ RANSOM_1586_KEEP_TURNS:   float = 4.0
 RANSOM_1586_LOOKBACK_TURNS: int = 8
 RANSOM_1586_FORGIVE_TURN: int   = 40
 
+# ── The prologue of 1585 (docs/PROLOGUE_1585.md §2-§4, rulings N1, N2, N12; prologo.py and
+# sim/prologue.py). A world made with SimEngine(prologue=True) is the city before the fire:
+# PROLOGUE_TURNS turns of half a month (1 Oct 1585 to 15 Feb 1586) with the slow clock held,
+# then the reset to the 1586 start. Only such a world reads these.
+PROLOGUE_TURNS:       int   = 10
+# Food that keeps, which the city lays in when the rumours come (§4: "powder, lead, arms and
+# food stores rise"; the game has no powder or arms, so food).
+PROLOGUE_STORES:      tuple = ("salted_fish", "cured_meat", "grain", "flour")
+# Prologue turn: what the price of each of PROLOGUE_STORES is multiplied by when that turn's
+# news arrives (the market's clamp still applies). The rumours of Vigo (P4), Cape Verde (P6) and
+# sails off Hispaniola (P8) a little; the warning that Santo Domingo has fallen (P9) most; the
+# eve (P10) a little more. Proposed, to tune in play.
+PROLOGUE_PRICE_RISE:  dict  = {4: 1.05, 6: 1.08, 8: 1.08, 9: 1.25, 10: 1.10}
+
 # Per-turn maintenance overhead (in addition to worker upkeep).
 # Represents equipment wear, oil, repairs, foreman salary.
 FARM_OVERHEAD_PER_TURN:      float = 0.0     # farm overhead = worker wages only
