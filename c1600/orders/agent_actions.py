@@ -3171,6 +3171,9 @@ def _cabildo(sim: Any, agent: Any, name: str, act: dict, turn: int, label) -> Tu
         act["_gate"] = "legality"
         return False, "no hay Cabildo en esta partida"
     if v == "STAND":
+        if not book.holds(book.next_election(turn)):
+            act["_gate"] = "legality"
+            return False, "no hay elección del Cabildo por delante"
         if name in book.candidates:
             act["_gate"] = "rate"
             return False, "ya se presenta a la elección"
@@ -3549,7 +3552,7 @@ def _cabildo_open(sim: Any, name: str, agent: Any, out: dict, add) -> None:
         return
     turn = getattr(sim, "turn", 0)
     uses = sorted(_trade(agent)[1])
-    if name not in book.candidates:
+    if name not in book.candidates and book.holds(book.next_election(turn + 1)):
         dear = ["{} (plaza {:.1f}, usual {:.1f})".format(g, _market_price(sim, g), BASE_PRICES[g]) for g in uses if BASE_PRICES.get(g)]
         add("STAND", '{"verb":"STAND"}', "for the Cabildo, election turn {}".format(book.next_election(turn + 1)) + (
             "" if name in book.seats else "; a seat may move a price cap{}".format(" on what you buy: " + ", ".join(dear[:2]) if dear else "")))

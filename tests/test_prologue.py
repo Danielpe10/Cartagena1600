@@ -12,6 +12,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 from c1600.sim import config
 from c1600.sim.engine import SimEngine
 from c1600.sim.prologue import Prologue
+from c1600.orders import agent_actions
 from c1600.systems import cabildo, obras, prologo
 
 
@@ -89,23 +90,30 @@ def test_a_rumour_makes_the_households_want_food_that_keeps(season):
         if plain.get(g, 0.0) > 0:
             assert hoarded[g] == pytest.approx(plain[g] * mult)
     assert all(hoarded[g] == pytest.approx(plain[g]) for g in plain if g not in config.PROLOGUE_STORES)
-    prologo.step(p.sim, 2, {"events": []})                              # a quiet turn: no hoarding
+    town.hoard = dict(out["stores"])                                    # as the news turn left it
+    prologo.step(p.sim, 2, {"events": []})                              # a quiet turn clears it: no hoarding
     assert town.hoard == {}
 
 
 def test_the_prologue_holds_one_election_on_1_january(season):
-    """Q11 (Daniel 2026-12-13): one election, at P7; the turn log's next election is true every turn."""
+    """Q11 (Daniel 2026-12-13): one election, at P7. The turn log names it until it is held and no
+    election after it; nobody stands for one after it, and STAND is refused."""
     p = Prologue(seed=1700, verbose=False)
-    due, said = [], {}
+    due, said, stood = [], {}, []
     real = p.sim.cabildo.election_due
     p.sim.cabildo.election_due = lambda t: (due.append(t) if real(t) else None) or real(t)
     while not p.done:
         log = p.run_turn()
         said[p.turn] = (log.get("cabildo") or {}).get("next_election")
-    assert sorted(set(due)) == [config.PROLOGUE_ELECTION_TURN]
-    e = config.PROLOGUE_ELECTION_TURN                                   # the log is written at the turn's end:
-    assert all(said[t] == e for t in range(1, e))                       # before the vote it names P7,
-    assert all(said[t] > prologo.turns() for t in range(e, prologo.turns() + 1))   # after it, none before the raid
+        stood += [(p.turn, ev["house"]) for ev in (log.get("cabildo") or {}).get("events") or [] if ev.get("kind") == "stood"]
+    e = config.PROLOGUE_ELECTION_TURN
+    assert sorted(set(due)) == [e]
+    assert stood and all(t < e for t, _ in stood)                       # houses stood for P7, and for nothing after
+    assert all(said[t] == e for t in range(1, e))                       # the log is written at the turn's end:
+    assert all(said[t] is None for t in range(e, prologo.turns() + 1))  # from P7 on, no election to come
+    house = p.sim.agents[0].name
+    ok, why = agent_actions._cabildo(p.sim, p.sim.agents[0], house, {"verb": "STAND"}, p.turn, None)
+    assert not ok and house not in p.sim.cabildo.candidates
     after = p.finish()
     assert after.cabildo.next_election(1) == int(cabildo._cfg("CABILDO_FIRST_ELECTION"))   # Act I: the ordinary calendar
 
@@ -164,6 +172,23 @@ def test_a_loaded_prologue_can_be_finished(season, tmp_path):
     assert _dump(q.finish().run_turn()) == _dump(direct.run_turn())
     with pytest.raises(ValueError):
         Prologue.adopt(direct)                                          # a 1586 world is not a prologue
+
+
+def test_a_loaded_prologue_keeps_its_roster(season, tmp_path):
+    """A prologue built with other engine arguments carries them in its save, so adopt() rebuilds the
+    same roster; other arguments are refused, and finish() refuses houses that never lived the prologue."""
+    p = Prologue(seed=99, verbose=False, n_merchants=3)
+    p.run_turn()
+    path = str(tmp_path / "p.sav")
+    p.sim.save(path)
+    q = Prologue.adopt(SimEngine.load(path))
+    assert q.engine_kwargs == {"verbose": False, "n_merchants": 3}
+    assert sorted(a.name for a in q.finish().agents) == sorted(a.name for a in p.finish().agents)
+    with pytest.raises(ValueError):
+        Prologue.adopt(SimEngine.load(path), verbose=False, n_merchants=5)
+    bare = SimEngine(seed=99, scenario="cartagena_1600", prologue=True, verbose=False, n_merchants=3)
+    with pytest.raises(ValueError):
+        Prologue.adopt(bare).finish()                                   # no arguments kept, none given: other houses
 
 
 def test_no_interest_runs_in_the_prologue(season):

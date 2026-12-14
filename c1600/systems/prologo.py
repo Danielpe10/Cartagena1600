@@ -19,8 +19,8 @@ read by town.consumer_demand), and pay the sellers for it, so the price rises on
 stores run short (Daniel 2026-12-13, Q13).
 
 The Cabildo holds one election in the prologue, on 1 January 1586 (config.PROLOGUE_ELECTION_TURN;
-Q11): start() moves the book's first election there, so the turn log's next_election is true
-on every turn. A prologue world runs config.PROLOGUE_TURNS turns and no more (check_turn).
+Q11): start() makes it the book's first and last election, so the turn log names it until it is
+held and no election after it, and no house stands for one. A prologue world runs config.PROLOGUE_TURNS turns and no more (check_turn).
 
 Real names (ruling D9): the news names Drake ("el Draque"); the Governor of the mechanics
 is the game's invented stand-in, so the news of his successor names nobody.
@@ -87,7 +87,7 @@ def start(sim: Any) -> None:
     PROLOGUE_ELECTION_TURN (Q11). The book's later elections follow every CABILDO_TERM turns."""
     book = getattr(sim, "cabildo", None)
     if book is not None:
-        book.first_election = int(config.PROLOGUE_ELECTION_TURN)
+        book.first_election = book.last_election = int(config.PROLOGUE_ELECTION_TURN)
 
 
 def check_turn(sim: Any) -> None:

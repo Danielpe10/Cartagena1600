@@ -132,6 +132,8 @@ Note on A10. This register first listed "A10: one order per decision, tried and 
 | N18 | 2026-12-13 | The prologue holds one Cabildo election, on 1 January 1586 (P7) | `PROLOGUE_1585.md` §1, ruling 18 (was Q11) | Built on `prologue-p3` (`PROLOGUE_ELECTION_TURN`, `prologo.start`; the book's `first_election`) |
 | N19 | 2026-12-13 | The city comes out of the fire poorer than it went in: a lower purse; a merchant house gets a cargo on credit from Seville so it has something to trade | `PROLOGUE_1585.md` §1, ruling 19 (was Q12, option 2) | Built on `prologue-p3`: purse 800, sea purse 2,400, `SEVILLA_1586_CARGO` (`rescate.py`, `sim.sevilla`); measured in §9: 0 bankrupt over 12 seeds |
 | N20 | 2026-12-13 | The prologue's rumours make real household demand for food that keeps, not a price shock | `PROLOGUE_1585.md` §1, ruling 20 (was Q13) | Built on `prologue-p3` (`PROLOGUE_HOARD`, `town.hoard`) |
+| N21 | 2026-12-13 | The Seville cargo may be a gift in practice: what the merchant houses have not repaid by turn 40 stays written off | `PROLOGUE_1585.md` §1, ruling 21 (Tomas's re-check) | Built on `prologue-p3` (`sim.sevilla`, `RANSOM_1586_FORGIVE_TURN`) |
+| N22 | 2026-12-13 | A merchant house may ship the Seville goods back out (re-export) | `PROLOGUE_1585.md` §1, ruling 22 (Tomas's re-check) | Nothing to build: the ordinary export path, money named |
 
 ### Art and the stream
 | # | Date | Ruling | Source | Carried out (per the source) |

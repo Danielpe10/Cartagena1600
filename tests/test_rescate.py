@@ -257,6 +257,19 @@ def test_a_seville_repayment_leaves_the_city_after_the_ransom(monkeypatch):
     assert sim.sevilla.owed_by(m.name) == pytest.approx(rescate.sevilla_cost() - to_seville)
 
 
+def test_a_seville_repayment_is_a_named_flow(monkeypatch):
+    """Every piece of eight repaid to Seville is booked to the outside (EXTERIOR): no money moves unnamed."""
+    sim = _world(monkeypatch, seed=6)
+    paid = 0.0
+    for _ in range(20):
+        log = sim.run_turn()
+        assert abs(log["flows"]["unexplained"]) < 1.0
+        paid += log["sevilla"]["paid"]
+        if log["sevilla"]["paid"] > 1.0:
+            break
+    assert paid > 1.0                                                   # a repayment was made and seen
+
+
 def test_what_seville_is_still_owed_is_written_off_on_the_forgiving_turn(monkeypatch):
     sim = _world(monkeypatch, RANSOM_1586_GRACE_TURNS=1, RANSOM_1586_FORGIVE_TURN=4)
     for _ in range(4):

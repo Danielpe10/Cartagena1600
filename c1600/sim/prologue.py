@@ -48,18 +48,27 @@ class Prologue:
         self.scenario = scenario
         self.engine_kwargs = dict(engine_kwargs)
         self.sim: SimEngine = SimEngine(seed=seed, scenario=scenario, prologue=True, **self.engine_kwargs)
+        self.sim.prologue_kwargs = dict(self.engine_kwargs)     # kept on the world, so a save carries them (adopt)
         self.after: Optional[SimEngine] = None      # the 1586 world, once finish() has run
 
     @classmethod
     def adopt(cls, sim: SimEngine, **engine_kwargs: Any) -> "Prologue":
         """Wrap a prologue world that already exists, such as one loaded from a save
-        (SimEngine.load). engine_kwargs are those it was built with besides seed and scenario
-        (n_agents, n_merchants, ...), so that finish() builds the matching 1586 world."""
+        (SimEngine.load). The engine arguments it was built with besides seed and scenario
+        (n_agents, n_merchants, ...) come from the world itself when a Prologue built it; for a world
+        built by SimEngine(prologue=True) directly, pass them here. Arguments that differ from those
+        the world carries are refused, and finish() refuses a 1586 world with a house the prologue
+        did not have."""
         if not getattr(sim, "prologue", False):
             raise ValueError("not a prologue world: it was not built with SimEngine(prologue=True)")
         _need_the_flags()
+        kept = getattr(sim, "prologue_kwargs", None)
+        if kept is not None and engine_kwargs and dict(engine_kwargs) != kept:
+            raise ValueError("this prologue was built with {}, not {}".format(kept, dict(engine_kwargs)))
         p = cls.__new__(cls)
-        p.seed, p.scenario, p.engine_kwargs = sim.seed, sim.scenario, dict(engine_kwargs)
+        p.seed, p.scenario = sim.seed, sim.scenario
+        p.engine_kwargs = dict(kept if kept is not None else engine_kwargs)
+        sim.prologue_kwargs = dict(p.engine_kwargs)
         p.sim, p.after = sim, None
         return p
 
@@ -89,7 +98,12 @@ class Prologue:
         if self.after is None:
             houses: List[str] = sorted(a.name for a in self.sim.agents)
             played = self.turn
-            self.after = SimEngine(seed=self.seed, scenario=self.scenario, **self.engine_kwargs)
+            after = SimEngine(seed=self.seed, scenario=self.scenario, **self.engine_kwargs)
+            strangers = sorted(a.name for a in after.agents if a.name not in set(houses))
+            if strangers:      # the roster differs: built with other engine arguments than the prologue's
+                raise ValueError("the 1586 world would have houses that never lived the prologue ({}): "
+                                 "build it with the prologue's engine arguments".format(", ".join(strangers)))
+            self.after = after
             self.after.lived_through_fire = sorted(a.name for a in self.after.agents if a.name in set(houses))
             self.after.prologue_played = played
         return self.after

@@ -82,12 +82,19 @@ class CabildoBook:
             return first
         return first + ((turn - first + term - 1) // term) * term
 
+    def holds(self, election: int) -> bool:
+        """Whether the world will hold this election: a prologue world holds none after its one
+        (last_election, set by prologo.start); every other world holds them all."""
+        last = getattr(self, "last_election", None)
+        return last is None or election <= int(last)
+
     def election_due(self, turn: int) -> bool:
-        return turn == self.next_election(turn)
+        return turn == self.next_election(turn) and self.holds(turn)
 
     def canvass_open(self, turn: int) -> bool:
         """The turns before an election on which candidates are expected to have declared."""
-        return self.next_election(turn) - turn <= int(_cfg("CABILDO_CANVASS_TURNS"))
+        n = self.next_election(turn)
+        return self.holds(n) and n - turn <= int(_cfg("CABILDO_CANVASS_TURNS"))
 
     def canvassed(self, turn: int) -> bool:
         return getattr(self, "_canvassed", 0) == self.next_election(turn)      # getattr: a world saved before this field
@@ -210,7 +217,7 @@ class CabildoBook:
 
     def snapshot(self, turn: int) -> dict:
         ev, self.events = self.events, []
-        return {"seats": dict(self.seats), "term_from": self.term_from, "next_election": self.next_election(turn + 1),
+        return {"seats": dict(self.seats), "term_from": self.term_from, "next_election": self.next_election(turn + 1) if self.holds(self.next_election(turn + 1)) else None,
                 "candidates": list(self.candidates), "ballots": dict(self.ballots), "last_result": dict(self.last_result),
                 "motions": [dict(m, votes=dict(m["votes"])) for m in self.motions.values()
                             if m["status"] in ("open", "passed") or turn - m.get("passed", m["filed"]) < 4],
@@ -238,7 +245,7 @@ def lines_for(cab: dict, name: str, turn: int, laurels: Optional[dict] = None) -
          + (" You hold a seat: TASA, BREAK, NOMINATE, RESOLVE; AYE/NAY on motions." if name in seats else "")]
     cands = cab.get("candidates") or []
     mine = (cab.get("ballots") or {}).get(name)
-    L.append("  Election turn {}; standing: {}.{}{}".format(cab.get("next_election", "?"), names([hon(c) for c in cands], config.BRIEFING_MAX_NAMES) or "nobody yet",
+    L.append("  Election turn {}; standing: {}.{}{}".format(cab.get("next_election") or "none to come", names([hon(c) for c in cands], config.BRIEFING_MAX_NAMES) or "nobody yet",
              " You stand." if name in cands else " You may STAND.", " You voted {}.".format(mine) if mine else ""))
     last = cab.get("last_result") or {}
     if last:
