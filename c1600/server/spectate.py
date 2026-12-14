@@ -321,7 +321,7 @@ def _ashes_state() -> dict:
     if v is None:
         return {}
     return {"year": v["year"], "map_rev": v["rev"], "wall": {"built": v["built"], "total": v["stretches"]},
-            "houses_stage": v["houses"]}
+            "houses_stage": v["houses"], "works_busy": v.get("busy", [])}
 
 
 # Smoke (docs/FX_PLAN.md, stage 2): what is made with a fire, and what the fire looks like.  "dark" is a forge, a

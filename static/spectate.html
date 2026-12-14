@@ -1120,7 +1120,7 @@ function buildPlaced() {
     }
   }
   placedBack = placed.slice().sort((a, b) => a.depth - b.depth);
-  if (state) setSmoke(state);                                  // the map changed: the plumes move to the new roofs
+  if (state) { setSmoke(state); setWorks(state); }            // the map changed: the plumes and the crews move to the new houses
 }
 function buildOutside() {                                     // ships at sea, farms and trees on the land round the city
   if (!OUT) return;
@@ -1378,7 +1378,7 @@ function applyState(s, first) {
     const g = makeActor('El Gobernador', 'gobernador', vis(s.palace, 1), ACTOR_PX);
     g.wander = 8; actors.set('El Gobernador', g);
   }
-  setSmoke(s);
+  setSmoke(s); setWorks(s);
   renderHud(s);
   takeThoughts(s.thoughts);
 }
@@ -1718,6 +1718,98 @@ function drawSmoke(dt, t, vx0, vx1, vy0, vy1) {
   }
   ctx.globalAlpha = 1;
 }
+/* ───────────────────────── work at building sites (docs/FX_PLAN.md, stage 2) ─────────────────────────
+   A house drawn en obra whose work went forward this turn (the server's works_busy: obras.py, a turn of work paid
+   and its materials in hand) shows its crew at it by day: dust kicked up at its foot, and now and then a hammer's
+   blow on the frame, a glint and a few pale chips flying.  A site whose work is waiting (no materials, no money)
+   is quiet.  Only the sites in view work, and only from near enough to see it (zoom 0.35 and in: from further off
+   the dust read as texture and cost frames for nothing, QA 2026-12-13 W4).  Each site's dust and chips are drawn
+   in the depth order, just after its own house, so a tree or a house standing in front covers them (QA W2). */
+const WORK_DUST_MAX = 320, WORK_CHIP_MAX = 300, WORK_NEAR = 0.35;
+const DUST = puffSprite('226,212,182');                     // paler than the earth it rises from, or it is not seen
+const SPARK = (() => {                                       // the hammer's blow: a small soft flash, no rays (a star read as a sparkle icon, QA W3)
+  const cv = document.createElement('canvas'); cv.width = cv.height = 16;
+  const g = cv.getContext('2d'), gr = g.createRadialGradient(8, 8, 0, 8, 8, 8);
+  gr.addColorStop(0, 'rgba(255,253,240,1)'); gr.addColorStop(0.35, 'rgba(255,240,200,.8)'); gr.addColorStop(1, 'rgba(255,225,160,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 16, 16);
+  return cv;
+})();
+const CHIP_COL = ['#f3e2b4', '#e6c98e', '#fff3d0'];          // fresh-cut wood is pale: brown chips vanished against the timber (QA W3)
+let workSites = [], nDust = 0, nChips = 0;
+function setWorks(s) {
+  for (const w of workSites) { nDust -= w.dusts.length; nChips -= w.chips.length; }
+  workSites = [];
+  if (!FX || !s || !placed.length || !(s.works_busy || []).length) return;
+  const want = new Set(s.works_busy.map(([c, r, w, d]) => (c + w) + ',' + (r + d)));
+  for (const b of placed) {
+    if (b.stage !== 'en_obra' || !want.has(b.c1 + ',' + b.r1)) continue;
+    // where the blows fall: the top of the timber frame, found from the picture in three columns, and a little below it
+    const frame = [0.3, 0.5, 0.7].map(fx => roofAt(b, fx));
+    workSites.push({ b, frame, dust: rnd(b.c1, b.r1, 3), blow: 0.5 + 2.5 * rnd(b.c1, b.r1, 4), dusts: [], chips: [], seen: false });
+  }
+}
+function updateWorks(dt, p, vx0, vx1, vy0, vy1) {          // emit and move; the drawing is done site by site in the depth order
+  const day = p > 0.08 && p < 0.82, near = cam.z >= WORK_NEAR, drift = 6 + 20 * WIND;
+  for (const w of workSites) {
+    const b = w.b;
+    w.seen = near && b.x + b.w > vx0 && b.x < vx1 && b.y + b.h > vy0 && b.y < vy1;
+    if (day && w.seen) {
+      w.dust += dt * 2.6;
+      while (w.dust >= 1 && nDust < WORK_DUST_MAX) {
+        w.dust -= 1; nDust++;
+        w.dusts.push({ x: b.x + b.w * (0.2 + 0.6 * Math.random()), y: b.y + b.h * (0.86 + 0.08 * Math.random()), age: 0,
+                       life: 2.5 + 2 * Math.random(), r0: 6, r1: 18 + 12 * Math.random(), vx: (Math.random() - 0.5) * 16 });
+      }
+      if (w.dust > 1) w.dust = 1;
+      w.blow -= dt;
+      if (w.blow <= 0 && nChips < WORK_CHIP_MAX - 8) {         // a blow of the hammer somewhere on the frame
+        w.blow = 0.8 + 1.2 * Math.random();
+        const [fx, fy] = w.frame[Math.floor(Math.random() * w.frame.length)];
+        const x = fx + (Math.random() - 0.5) * b.w * 0.08, y = fy + b.h * (0.03 + 0.12 * Math.random());
+        w.chips.push({ x, y, vx: 0, vy: 0, age: 0, life: 0.15, flash: true });
+        const n = 4 + Math.floor(3 * Math.random());
+        for (let k = 0; k < n; k++)
+          w.chips.push({ x, y, vx: (Math.random() - 0.5) * 80, vy: -40 - 50 * Math.random(), age: 0, life: 0.9 + 0.4 * Math.random(),
+                         col: CHIP_COL[k % CHIP_COL.length] });
+        nChips += n + 1;
+      }
+    }
+    for (let i = w.dusts.length - 1; i >= 0; i--) {
+      const q = w.dusts[i];
+      q.age += dt;
+      const k = q.age / q.life;
+      if (k >= 1) { w.dusts[i] = w.dusts[w.dusts.length - 1]; w.dusts.pop(); nDust--; continue; }
+      q.y -= dt * 5 * (1 - k);
+      q.x += dt * (drift * k + q.vx * (1 - k));
+    }
+    for (let i = w.chips.length - 1; i >= 0; i--) {
+      const q = w.chips[i];
+      q.age += dt;
+      if (q.age >= q.life) { w.chips[i] = w.chips[w.chips.length - 1]; w.chips.pop(); nChips--; continue; }
+      if (!q.flash) { q.vy += dt * 140; q.x += dt * q.vx; q.y += dt * q.vy; }
+    }
+  }
+}
+function drawSiteWork(w) {                                   // one site's dust and chips, just after its house
+  const zs = Math.max(1, Math.min(2.4, 0.8 / cam.z)), px = Math.max(4, 3 / cam.z);
+  for (const q of w.dusts) {
+    const k = q.age / q.life, r = (q.r0 + (q.r1 - q.r0) * Math.sqrt(k)) * zs;
+    ctx.globalAlpha = 0.7 * (k < 0.15 ? k / 0.15 : 1 - (k - 0.15) / 0.85);
+    ctx.drawImage(DUST, q.x - r, q.y - r * 0.7, 2 * r, 1.4 * r);
+  }
+  for (const q of w.chips) {
+    const k = q.age / q.life;
+    if (q.flash) {                                             // the blow: a bright glint on the timber, swelling as it fades
+      ctx.globalAlpha = 1 - k;
+      const r = 1.6 * px;                                       // about the size of two chips
+      ctx.drawImage(SPARK, q.x - r, q.y - r, 2 * r, 2 * r);
+      continue;
+    }
+    ctx.globalAlpha = 1 - 0.6 * k;
+    ctx.fillStyle = q.col; ctx.fillRect(q.x - px / 2, q.y - px / 2, px, px);
+  }
+  ctx.globalAlpha = 1;
+}
 function drawShip(c, r, t, u) {
   const x = isoX(c, r), y = isoY(c, r) + Math.sin(t / 700 + c) * 2;
   ctx.fillStyle = '#5a3a22'; ctx.fillRect(x - u * 5, y, u * 10, u * 2);
@@ -1779,8 +1871,9 @@ function frame(t) {
   const seen = a => { const x = isoX(a.x, a.y), y = isoY(a.x, a.y); return x > vx0 && x < vx1 && y > vy0 && y < vy1 && !veiled[Math.round(a.y) * COLS + Math.round(a.x)]; };
   for (const a of crowd) if (seen(a)) list.push([actorDepth(a, shown), 1, a]);
   for (const a of actors.values()) if (seen(a)) list.push([actorDepth(a, shown), 1, a]);
+  if (FX) { updateWorks(dt, p, vx0, vx1, vy0, vy1); for (const w of workSites) if (w.seen || w.dusts.length || w.chips.length) list.push([w.b.depth + 0.001, 2, w]); }
   list.sort((u, v) => u[0] - v[0]);
-  for (const it of list) { if (it[1]) drawActor(it[2], t); else { ctx.imageSmoothingEnabled = smooth; drawPlaced(it[2], t); } }
+  for (const it of list) { if (it[1] === 1) drawActor(it[2], t); else if (it[1] === 2) drawSiteWork(it[2]); else { ctx.imageSmoothingEnabled = smooth; drawPlaced(it[2], t); } }
   ctx.imageSmoothingEnabled = smooth;
   if (FX) drawSmoke(dt, t, vx0, vx1, vy0, vy1);
   if (FX) drawClouds(dt, p, vx0, vx1, vy0, vy1);
