@@ -44,3 +44,5 @@ With few seeds an interval is wide, and "within noise" then means "not shown", n
 Schema refused: the first HTTP 400 or 422 of the run, after which no schema is sent. The brain files any such answer there, whatever its cause (a bad thinking or effort setting too); read the sheet's own line.
 
 A run that reached its ceiling finished on the free offline writer, so its play is not all the model's. Each contestant's own sheet, with every seed, is in this folder (<name>.md); its console output is <name>.log.
+
+**Note added after the run (2026-12-14): balance.** This run began before ruling A28 (DECISIONS.md) was committed, and its sheet counted balance as the lowest place over all four ledgers, Sombra included; the balance column above is that rule's. By A28, the lowest place on Caudal, Mando and Honra, recomputed from the places the sheet stored, Qwen4's balance against the rules is -44.5 [-90.4, +1.5]: within noise. A rebuild of this file keeps the stored figures. See docs/TOKEN_ECONOMY.md section 8.
