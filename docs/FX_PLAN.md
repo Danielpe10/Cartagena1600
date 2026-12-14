@@ -94,6 +94,33 @@ rest. Daniel listened and approved (2026-12-07).
   Seed 1700 on the 1586 map: 2-3 plumes at turn 2, about 10 by turn 10, as the town comes back. A house with no
   building near its home (the brick and tile kilns out in the fields) makes no smoke until there is a kiln sprite
   (stage 5). `fx=0` turns it off with the rest.
+  *Studio QA, 2026-12-13 (three rounds, fresh reviewer each time, `studio/crew/qc.md` plus a smoke section).*
+  - Round 1: SHIP WITH FIXES.
+    - The bakery's plume started in mid-air: it was being rebuilt, and the chimney spot measured on the finished
+      picture did not fit its roof frame.
+    - The smouldering was too dark to see.
+    - Plumes were single straight bands.
+  - Fixed:
+    - A building being rebuilt makes no smoke.
+    - Chimney spots apply only to finished pictures; other roofs are found from the picture.
+    - Each puff has its own drift and is seen from the roof up.
+    - The ash is mid grey, thicker and low, with an ember glow.
+    - Large ruins (the cathedral) always smoulder, from up to three places.
+  - Round 3 still found:
+    - Plumes drawn as balls on the whole-city view, fixed by keeping the far-view enlargement at 2.4×.
+    - The dark plume's foot reading as a smear, fixed by making dark smoke thinner.
+    - The last two fixes were checked by eye, not by a fourth reviewer.
+  - Dark smoke was checked by placing one plume by hand: no forge, kiln or smokehouse stood under a roof in seed 1700.
+  - Cost:
+    - Out of view a ruin puffs nothing.
+    - The ruins share 280 puffs, a third of that on wide views.
+    - Drawing the smoke, timed in the page with every ruin smouldering: about 1 ms a frame at worst (5-6.5% of a
+      frame on the cathedral and whole-city views).
+    - Page errors: none.
+  - Not this change, found on the way:
+    - Raw good ids in the ticker (`fired_brick`, `cut_timber`).
+    - Farm buildings standing on crop rows.
+    - The "city" view (zoom 0.15) takes about 360 ms a frame with or without smoke.
 - **Work at building sites** (`obras`): dust, a hammer's spark, a pile that grows. Hammering is heard only when
   the camera is near.
 - **Crowds follow the city**: the market is full when trade is high and the streets empty when contentment is low;

@@ -1591,7 +1591,7 @@ function drawClouds(dt, p, vx0, vx1, vy0, vy1) {
    the roof nearest that house's home, the bakery for bread, the still for rum and so on when one stands close by.
    After the 1586 fire the scorched and ruined blocks smoulder for the first few turns (ART_ACT1_ASHES.md).  Every
    puff drifts with the same wind as the trees, more the higher it rises. */
-const SMOKE_MAX = 900, SMOULDER_TURNS = 4, SMOKE_NEAR = 14;
+const SMOKE_MAX = 900, SMOKE_ASH = 280, SMOULDER_TURNS = 4, SMOKE_NEAR = 14;
 const SMOKE_SPRITE = {                                       // a building of the right trade, if one is near the house
   bread: ['panaderia'], molasses: ['trapiche'], rum: ['destileria'], quina_extract: ['botica'],
   smoked_fish: ['ahumadero', 'saladero', 'pesquera'], cured_meat: ['ahumadero', 'matadero'], sausages: ['ahumadero', 'matadero'],
@@ -1608,13 +1608,23 @@ function puffSprite(rgb) {                                   // one soft puff, d
   gr.addColorStop(0, 'rgba(' + rgb + ',.9)'); gr.addColorStop(0.55, 'rgba(' + rgb + ',.45)'); gr.addColorStop(1, 'rgba(' + rgb + ',0)');
   g.fillStyle = gr; g.fillRect(0, 0, 32, 32); return cv;
 }
-const PUFF = { dark: puffSprite('76,70,68'), pale: puffSprite('190,186,182'), ash: puffSprite('58,54,54') };
+// the ash of the 1586 fire is a mid grey: a near-black one vanished against the burnt roofs (QA 2026-12-13, S4)
+const PUFF = { dark: puffSprite('76,70,68'), pale: puffSprite('184,186,192'), ash: puffSprite('128,122,118') };
+const EMBER = (() => {                                      // the glow of embers under a smouldering ruin
+  const cv = document.createElement('canvas'); cv.width = cv.height = 32;
+  const g = cv.getContext('2d'), gr = g.createRadialGradient(16, 16, 0, 16, 16, 16);
+  gr.addColorStop(0, 'rgba(255,170,70,.95)'); gr.addColorStop(0.4, 'rgba(230,90,30,.5)'); gr.addColorStop(1, 'rgba(200,50,20,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 32, 32); return cv;
+})();
 let smokeSrc = [], puffs = [];
 function roofTop(b) {                                        // the top of the roof over a column of the sprite: the chimney
   if (b.roof) return b.roof;
   const ch = CHIMNEY[b.sid];
-  if (ch) return (b.roof = [b.x + b.w * (b.flip ? 1 - ch[0] : ch[0]), b.y + b.h * ch[1]]);
-  const fx = 0.35 + 0.3 * rnd(b.c1, b.r1, 5);
+  // the chimney was measured on the finished picture; a house at another stage has another picture, so its roof is found
+  if (ch && (!b.stage || b.stage === 'descuidada')) return (b.roof = [b.x + b.w * (b.flip ? 1 - ch[0] : ch[0]), b.y + b.h * ch[1]]);
+  return (b.roof = roofAt(b, 0.35 + 0.3 * rnd(b.c1, b.r1, 5)));
+}
+function roofAt(b, fx) {                                     // the first solid pixel from the top, in one column of the picture
   let fy = 0.15;
   try {
     const W = Math.min(b.img.width, 256), H = Math.max(1, Math.round(b.img.height * W / b.img.width));
@@ -1623,14 +1633,14 @@ function roofTop(b) {                                        // the top of the r
     const d = g.getImageData(Math.round(fx * (W - 1)), 0, 1, H).data;
     for (let i = 0; i < H; i++) if (d[i * 4 + 3] > 160) { fy = i / H; break; }
   } catch (e) { /* the guess above */ }
-  return (b.roof = [b.x + b.w * (b.flip ? 1 - fx : fx), b.y + b.h * fy]);
+  return [b.x + b.w * (b.flip ? 1 - fx : fx), b.y + b.h * fy];
 }
 function chimneyNear(c, r, good, taken) {
   const want = SMOKE_SPRITE[good] || [];
   let best = null, bs = 1e9;
   for (const b of placed) {
     if (b.ship || b.sway || b.wall || !b.sid || taken.has(b)) continue;
-    if (b.stage && b.stage !== 'descuidada' && b.stage !== 'en_obra') continue;   // no fire in a ruin or a shell
+    if (b.stage && b.stage !== 'descuidada') continue;        // no fire in a ruin, a shell or a frame still being raised (no roof to smoke from)
     const d = Math.abs(b.c1 - c) + Math.abs(b.r1 - r);
     const fits = want.includes(b.sid);
     if (d > SMOKE_NEAR * (fits ? 3 : 2)) continue;                 // a bakery a street further off still wins over a house next door
@@ -1657,21 +1667,40 @@ function setSmoke(s) {
   if (left > 0) {
     let k = 0;
     for (const b of placed) {
-      if ((b.stage !== 'chamuscada' && b.stage !== 'en_ruinas') || rnd(b.c1, b.r1, 13) > 0.45 || k++ >= 90) continue;
-      const [x, y] = roofTop(b);
-      smokeSrc.push({ x, y: y + b.h * 0.12, n: 0.2 + 0.35 * left, tone: 'ash', acc: rnd(x, y, 9), smoulder: true });
+      if (b.stage !== 'chamuscada' && b.stage !== 'en_ruinas') continue;
+      const big = b.w >= 200;                                  // a church or a great house: it always smokes, from several places
+      if ((!big && rnd(b.c1, b.r1, 13) > 0.45) || k >= 110) continue;
+      const m = big ? Math.min(3, 1 + Math.floor(b.w / 160)) : 1;
+      for (let j = 0; j < m; j++, k++) {
+        const [x, y] = m > 1 ? roofAt(b, 0.25 + 0.5 * j / (m - 1)) : roofTop(b);
+        smokeSrc.push({ x, y: y + b.h * 0.12, n: 0.35 + 0.4 * left, tone: 'ash', acc: rnd(x, y, 9), smoulder: true, glow: left });
+      }
     }
   }
 }
 function drawSmoke(dt, t, vx0, vx1, vy0, vy1) {
-  const drift = 8 + 34 * WIND, zs = Math.max(1, Math.min(2.4, 0.8 / cam.z));   // seen from far off a plume is drawn a little bigger
+  const drift = 8 + 34 * WIND, zs = Math.max(1, Math.min(2.4, 0.8 / cam.z));   // seen from far off a plume is drawn a little bigger; more and it reads as a ball (QA S5)
+  const far = cam.z < 0.25;                                   // the whole town: embers too small to see, the ash thinner
+  if (!far) {                                                 // embers under the ash, flickering; one blend change for them all
+    ctx.globalCompositeOperation = 'lighter';
+    const r = 20 * Math.min(zs, 2.4);
+    for (const s of smokeSrc) {
+      if (!s.glow || s.x < vx0 || s.x > vx1 || s.y < vy0 || s.y > vy1) continue;
+      ctx.globalAlpha = Math.min(1, 0.95 * s.glow) * (0.6 + 0.4 * Math.sin(t / 180 + s.y * 0.37) * Math.sin(t / 470 + s.x));
+      ctx.drawImage(EMBER, s.x - r, s.y - r * 0.6, 2 * r, 1.2 * r);
+    }
+    ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+  }
   for (const s of smokeSrc) {
-    s.acc += dt * (s.smoulder ? 0.4 + 0.8 * s.n : 0.7 + 2.6 * s.n);
-    while (s.acc >= 1 && puffs.length < SMOKE_MAX) {
+    s.acc += dt * (s.smoulder ? (far ? 0.5 : 1) * (2 + 2.5 * s.n) : 1.2 + 3 * s.n);   // ash comes thick and low: a ruin smokes all over, a chimney in a line
+    // a ruin out of sight puffs nothing, and the ruins together keep to SMOKE_ASH puffs, leaving the rest for the chimneys
+    const room = s.smoulder ? (s.x < vx0 - 300 || s.x > vx1 + 300 || s.y < vy0 || s.y > vy1 + 300 ? 0 : far ? SMOKE_ASH / 3 : SMOKE_ASH) : SMOKE_MAX;   // from far off a few puffs read the same and cost a third
+    while (s.acc >= 1 && puffs.length < room) {
       s.acc -= 1;
-      puffs.push({ x: s.x + (Math.random() - 0.5) * 3, y: s.y, age: 0, life: (s.smoulder ? 5 : 7) + 5 * s.n + Math.random() * 2,
-                   r0: 3 + 2 * s.n, r1: (s.smoulder ? 12 : 16) + 20 * s.n, a: s.smoulder ? 0.4 : 0.4 + 0.4 * s.n,
-                   img: PUFF[s.tone] || PUFF.dark, wob: Math.random() * 6.28 });
+      // each puff has its own small drift and rise, so a plume billows instead of lying as one straight band (QA S3)
+      puffs.push({ x: s.x + (Math.random() - 0.5) * 3, y: s.y, age: 0, life: (s.smoulder ? 6 : 7) + 5 * s.n + Math.random() * 2,
+                   r0: 3.5 + 2 * s.n, r1: ((s.smoulder ? 18 : 20) + (s.smoulder ? 22 : 26) * s.n) * (0.8 + 0.4 * Math.random()), a: s.smoulder ? 0.6 : s.tone === 'dark' ? 0.35 + 0.3 * s.n : 0.5 + 0.4 * s.n,   // dark smoke thinner: at full strength its foot read as a smear (QA S3)
+                   img: PUFF[s.tone] || PUFF.dark, wob: Math.random() * 6.28, vx: (Math.random() - 0.5) * (s.smoulder ? 16 : 14), rise: s.smoulder ? 7 + 5 * Math.random() : 13 + 6 * Math.random() });
     }
     if (s.acc > 1) s.acc = 1;
   }
@@ -1680,11 +1709,11 @@ function drawSmoke(dt, t, vx0, vx1, vy0, vy1) {
     q.age += dt;
     const k = q.age / q.life;
     if (k >= 1) { puffs[i] = puffs[puffs.length - 1]; puffs.pop(); continue; }
-    q.y -= dt * (16 - 8 * k);                                 // it rises, slower as it cools
-    q.x += dt * drift * (0.25 + k) + Math.sin(t / 700 + q.wob) * dt * 3;
+    q.y -= dt * q.rise * (1 - 0.5 * k);                        // it rises, slower as it cools
+    q.x += dt * (drift * (0.25 + k) + q.vx * k) + Math.sin(t / 700 + q.wob) * dt * 5;
     if (q.x < vx0 || q.x > vx1 || q.y < vy0 - 200 || q.y > vy1) continue;
     const r = (q.r0 + (q.r1 - q.r0) * Math.sqrt(k)) * zs;
-    ctx.globalAlpha = q.a * (k < 0.12 ? k / 0.12 : 1 - (k - 0.12) / 0.88);
+    ctx.globalAlpha = q.a * (k < 0.04 ? 0.5 + 0.5 * k / 0.04 : 1 - (k - 0.04) / 0.96);   // seen from the roof up: a slow fade-in made it start in mid-air (QA S1)
     ctx.drawImage(q.img, q.x - r, q.y - r, 2 * r, 2 * r);
   }
   ctx.globalAlpha = 1;
