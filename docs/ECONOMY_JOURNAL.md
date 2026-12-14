@@ -481,3 +481,17 @@ The fixes have not had a re-check.
 - Grain, flour and fish have no brake. Their ceiling is 2.2 times the usual price, so one seller can do less with them than with bread (3.5).
 - The obligado del abasto (`ECONOMY_REVIEW_2026-12-09.md` §8b) is the period's fuller answer and is not built.
 - Not tried live: a model baker may court the Governor for a veto. That is intended play, and it is not measured.
+
+### 2026-12-14 — A low cap on bread only past the council's trigger (A27, branch `low-cap-gate`)
+
+**Question.** QA's fourth pass on the bread brake (`reviews/2026-12-14_c16-qa_abasto-brake-fourth-pass.md`): one cast councillor who makes no bread can hold it at its usual price, 14.00, for 38 or 39 turns of 40 by refiling a cap, the neutral councillors agreeing while bread is quoted at 20, under the council's trigger of 28. Daniel, 2026-12-14: a cap lower than the council's own only past the trigger.
+
+**Change.** At the TASA gate, for a good in `CABILDO_ABASTO_GOODS` (bread): a cap under 0.95 of the council's own (under 17.29) is refused unless the plaza quotes the good above `CABILDO_ABASTO_TRIGGER` times its usual price (28.00). No new constant. Off with the brake: `CABILDO_ABASTO_GOODS = ()`.
+
+**Evidence.** The golden run is unchanged on Python 3.12: no rule house moves such a cap, so the rule-driven city and its scorecard (`eval_econ_bread-brake.md`) do not move. `tests/test_cabildo.py::test_a_cap_on_bread_under_the_councils_own_is_moved_only_past_the_trigger`: refused when bread is dear and under the trigger; the council's own range stays open; allowed past the trigger; cloth is not touched.
+
+**Review.** REVIEW_LINE
+
+**Decision.** Daniel's, as above.
+
+**Open.** Past the trigger a cast councillor can still move a cap at the usual price, and once in force it cannot be raised for its eight turns. Not measured live.
