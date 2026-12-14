@@ -1,0 +1,50 @@
+{
+ "when": "2026-12-14 13:34",
+ "seeds": "1700",
+ "repeats": 1,
+ "turns": 4,
+ "cast": "Casa Aguirre,Compania de Algodon,El Gobernador",
+ "budget_usd_per_run": {
+  "local-qwen4-35b": 0.25,
+  "local-qwen4-35b-thinking": 0.25
+ },
+ "contestants": [
+  {
+   "name": "local-qwen4-35b",
+   "set": "optional",
+   "provider": "local",
+   "model": "qwen4-35b-a3b",
+   "reasoning": false,
+   "prices": [
+    0,
+    0,
+    0
+   ],
+   "env": {
+    "CEREBRO_LOCAL_MAX_TOKENS": "1400",
+    "CEREBRO_LOCAL_THINKING": "off",
+    "CEREBRO_TIMEOUT": "600"
+   },
+   "note": "Qwen4-35B-A3B UD-IQ4_XS (unsloth GGUF), MoE experts in system RAM (llama.cpp b13267 or later, --fit). Thinking off."
+  },
+  {
+   "name": "local-qwen4-35b-thinking",
+   "set": "optional",
+   "provider": "local",
+   "model": "qwen4-35b-a3b",
+   "reasoning": true,
+   "prices": [
+    0,
+    0,
+    0
+   ],
+   "env": {
+    "CEREBRO_LOCAL_MAX_TOKENS": "8000",
+    "CEREBRO_LOCAL_THINKING": "on",
+    "CEREBRO_LOCAL_EFFORT": "low",
+    "CEREBRO_TIMEOUT": "900"
+   },
+   "note": "The same Qwen4 thinking first, at low effort; the server caps the thinking (--reasoning-budget 3000)."
+  }
+ ]
+}

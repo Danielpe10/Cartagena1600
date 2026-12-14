@@ -1634,6 +1634,19 @@ def call_local(prompt: str, model: str, schema: Optional[dict] = None) -> str:
             "max_tokens": int(os.environ.get("CEREBRO_LOCAL_MAX_TOKENS", "700"))}
     if os.environ.get("CEREBRO_TEMPERATURE", "").strip():
         body["temperature"] = float(os.environ["CEREBRO_TEMPERATURE"])
+    # CEREBRO_LOCAL_THINKING=on/off switches a thinking model (Qwen 3.5) through its chat template; llama.cpp's
+    # server keeps the thinking apart from the answer (reasoning_content), so only the answer is read below.
+    # CEREBRO_LOCAL_EFFORT (low, high...) goes to templates that take a thinking effort (Qwen4); Qwen4's refuses
+    # thinking off with any effort but off, so the effort is sent per call, not set on the server.
+    think = os.environ.get("CEREBRO_LOCAL_THINKING", "").strip().lower()
+    effort = os.environ.get("CEREBRO_LOCAL_EFFORT", "").strip().lower()
+    kwargs = {}
+    if think in ("on", "off"):
+        kwargs["enable_thinking"] = think == "on"
+    if effort:
+        kwargs["reasoning_effort"] = effort
+    if kwargs:
+        body["chat_template_kwargs"] = kwargs
     url, d = base + "/chat/completions", None
     if schema is not None and "local" not in _schema_refused:
         try:

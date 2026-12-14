@@ -1,0 +1,5 @@
+1 contestant(s), 3 runs each of 30 turns; about 0.00 USD in all, at most 0.75 (the ceilings). Folder: scriptoutputs\bakeoff_qwen4_full_20261214
+[14:05:09] local-qwen4-35b: started (local qwen4-35b-a3b)
+[15:55:09] local-qwen4-35b: done in 110.0 min
+
+comparison: scriptoutputs\bakeoff_qwen4_full_20261214\comparison.md

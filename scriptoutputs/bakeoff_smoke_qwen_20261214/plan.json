@@ -1,0 +1,48 @@
+{
+ "when": "2026-12-14 11:47",
+ "seeds": "1700",
+ "repeats": 1,
+ "turns": 4,
+ "cast": "Casa Aguirre,Compania de Algodon,El Gobernador",
+ "budget_usd_per_run": {
+  "local-qwen35-9b": 0.25,
+  "local-qwen35-9b-thinking": 0.25
+ },
+ "contestants": [
+  {
+   "name": "local-qwen35-9b",
+   "set": "optional",
+   "provider": "local",
+   "model": "qwen3.5-9b",
+   "reasoning": false,
+   "prices": [
+    0,
+    0,
+    0
+   ],
+   "env": {
+    "CEREBRO_LOCAL_MAX_TOKENS": "1400",
+    "CEREBRO_LOCAL_THINKING": "off"
+   },
+   "note": "Qwen 3.5 9B Q4_K_M (unsloth GGUF) on the laptop's GPU, thinking off. The server holds one model: restart it with Qwen before this one."
+  },
+  {
+   "name": "local-qwen35-9b-thinking",
+   "set": "optional",
+   "provider": "local",
+   "model": "qwen3.5-9b",
+   "reasoning": true,
+   "prices": [
+    0,
+    0,
+    0
+   ],
+   "env": {
+    "CEREBRO_LOCAL_MAX_TOKENS": "8000",
+    "CEREBRO_LOCAL_THINKING": "on",
+    "CEREBRO_TIMEOUT": "600"
+   },
+   "note": "The same Qwen thinking first; the thinking counts against max_tokens, so it gets room."
+  }
+ ]
+}

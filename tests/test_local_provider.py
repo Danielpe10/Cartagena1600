@@ -69,6 +69,25 @@ def test_a_server_that_refuses_the_schema_is_asked_without_it_from_then_on(monke
         srv.shutdown()
 
 
+def test_the_thinking_switch_goes_to_the_chat_template_and_is_sent_only_when_set(monkeypatch):
+    srv, seen = _server()
+    try:
+        monkeypatch.setenv("CEREBRO_LOCAL_URL", "http://127.0.0.1:{}/v1".format(srv.server_port))
+        monkeypatch.delenv("CEREBRO_LOCAL_THINKING", raising=False)
+        monkeypatch.delenv("CEREBRO_LOCAL_EFFORT", raising=False)
+        c.call_local("decide", "")
+        assert "chat_template_kwargs" not in seen[-1][1], "unset: the server's own default"
+        for value, on in (("off", False), ("ON", True)):
+            monkeypatch.setenv("CEREBRO_LOCAL_THINKING", value)
+            c.call_local("decide", "")
+            assert seen[-1][1]["chat_template_kwargs"] == {"enable_thinking": on}
+        monkeypatch.setenv("CEREBRO_LOCAL_EFFORT", "Low")
+        c.call_local("decide", "")
+        assert seen[-1][1]["chat_template_kwargs"] == {"enable_thinking": True, "reasoning_effort": "low"}
+    finally:
+        srv.shutdown()
+
+
 def test_local_is_free_and_is_never_picked_unasked(monkeypatch):
     for k in ("CEREBRO_PROVIDER", "GOOGLE_API_KEY", "XAI_API_KEY", "ANTHROPIC_API_KEY",
               "CEREBRO_PRICE_IN", "CEREBRO_PRICE_OUT", "CEREBRO_PRICE_CACHED"):
