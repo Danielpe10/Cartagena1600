@@ -1092,3 +1092,11 @@ def import_only_goods(era=None) -> list:
     if era is None:
         return []
     return [g for g, until in IMPORT_ONLY_BEFORE.items() if good_era(g) <= era < until]
+
+
+def price_bounds(good: str):
+    """(floor, ceiling) of a good's price in the plaza: base x PRICE_FLOOR_MULT, base x its PRICE_CEIL_<GOOD> or the
+    default. The market, the gates and a house's memory all read it here."""
+    from c1600.sim import config
+    base = BASE_PRICES[good]
+    return base * config.PRICE_FLOOR_MULT, base * getattr(config, "PRICE_CEIL_" + good.upper(), config.PRICE_CEIL_MULT)

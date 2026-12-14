@@ -669,9 +669,8 @@ def _queue_note(sim: Any, agent: Any, p: dict) -> str:
 
 
 def _price_bounds(good: str) -> Tuple[float, float]:
-    base = BASE_PRICES[good]
-    ceil_mult = getattr(config, "PRICE_CEIL_" + good.upper(), config.PRICE_CEIL_MULT)
-    return base * config.PRICE_FLOOR_MULT, base * ceil_mult
+    from c1600.sim.resources import price_bounds
+    return price_bounds(good)
 
 
 def _market_price(sim: Any, good: str) -> float:
@@ -867,6 +866,17 @@ def _execute(sim: Any, agent: Any, name: str, act: dict, turn: int,
         else:
             new = _market_price(sim, good) * config.AGENT_ACTION_DUMP_DISCOUNT
         new = round(max(lo, min(hi, new)), 2)
+        if act["verb"] == "PRICE" and abs(new - current) < 0.005 and abs(act["pct"]) >= 0.5 and (
+                current <= lo + 0.005 or current >= hi - 0.005):
+            # Until 2026-12-13 this passed as "baja ropa: 12.00 -> 12.00": three clothiers cut at the floor for ten
+            # turns of the live game of 2026-12-08 and their lessons went on saying "cut" (RUN_REVIEW, section 6, 3).
+            act["_gate"] = "rate"
+            at_floor = current <= lo + 0.005
+            act["_lack"] = {"what": "price_bound", "bound": "floor" if at_floor else "ceiling", "good": good,
+                            "at": round(lo if at_floor else hi, 2)}
+            return False, ("{} ya está en el precio más bajo que admite la plaza ({:.2f}): no puede bajar más" if at_floor
+                           else "{} ya está en el precio más alto que admite la plaza ({:.2f}): no puede subir más").format(
+                               label(good), lo if at_floor else hi)
         b.player_price_targets[good] = new
         _overrides[(id(b), "price", good)] = (new, expires)
         verb = "liquida" if act["verb"] == "DUMP" else ("sube" if new > current else "baja")

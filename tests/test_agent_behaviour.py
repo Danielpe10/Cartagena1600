@@ -227,3 +227,42 @@ def test_the_hiring_gate_says_what_it_found_wanting():
     assert not r["applied"] and r["gate"] == "means" and r["lack"]["what"] in ("input", "use") and r["lack"]["where"] == "workshop"
     ok = agent_actions.apply_order(sim, a.name, {"verb": "HOLD"}, sim.turn)
     assert ok["applied"] and "lack" not in ok
+
+
+def test_a_price_on_the_plazas_bound_is_refused_by_name_and_the_memory_says_so(monkeypatch):
+    """Ruling A27, third item (run review of 2026-12-08): three clothiers stood at the floor of 12.0 for ten turns,
+    their cuts answered "baja ropa: 12.00 -> 12.00", and their lessons went on saying "cut the price"."""
+    from c1600.brain.house_memory import HouseMemory
+    from c1600.orders import agent_actions as aa
+    from c1600.sim.engine import SimEngine
+    from c1600.sim.resources import price_bounds
+    monkeypatch.setattr(aa, "DECISIONS_FILE", os.devnull)
+    monkeypatch.setattr(aa, "PERSISTENT_HOUSES", {"Casa Aguirre"})
+    lo, hi = price_bounds("clothing")
+    assert (lo, hi) == aa._price_bounds("clothing") and lo < hi
+    e = SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")
+    e.run_turn()
+    a = aa._find_agent(e, "Casa Aguirre")
+    b = next(x for x in a.buildings if aa._output_good(x) == "clothing")
+
+    b.player_price_targets["clothing"] = round(lo * 1.04, 2)           # a cut that still moves the price passes
+    ok, msg = aa.apply(e, "Casa Aguirre", "PRICE clothing -10%", e.turn)
+    assert ok and b.player_price_targets["clothing"] == round(lo, 2)
+    ok, msg = aa.apply(e, "Casa Aguirre", "PRICE clothing -10%", e.turn)       # at the floor: refused, the floor named
+    assert not ok and "{:.2f}".format(lo) in msg and "no puede bajar" in msg
+    assert aa.last_decision["gate"] == "rate" and b.player_price_targets["clothing"] == round(lo, 2)
+    assert aa.apply(e, "Casa Aguirre", "PRICE clothing +10%", e.turn)[0]       # the way up is open
+    b.player_price_targets["clothing"] = round(hi, 2)
+    ok, msg = aa.apply(e, "Casa Aguirre", "PRICE clothing +10%", e.turn)
+    assert not ok and "no puede subir" in msg
+
+    m = HouseMemory("Casa Aguirre")
+    for t in range(1, 7):
+        m.observe(t, "clothing", lo, 10.0, 2.0, 24.0, 8, 900.0, 1200.0, 5, lo, stock=10.0 * t)
+    assert m.price_bound() == ("floor", lo)
+    assert m.findings()[0].startswith("Your price is at the lowest the plaza allows ({:.1f})".format(lo))
+    assert m.lesson_support({"when": "GLUT", "do": "CUT_PRICE"}).startswith("CANNOT BE DONE NOW")
+    assert not m.lesson_support({"when": "GLUT", "do": "FIRE"}).startswith("CANNOT")
+    m.observe(7, "clothing", lo * 1.5, 10.0, 2.0, 24.0, 8, 900.0, 1200.0, 5, lo)
+    assert m.price_bound() is None and "plaza allows" not in " ".join(m.findings())
+    assert not m.lesson_support({"when": "GLUT", "do": "CUT_PRICE"}).startswith("CANNOT")

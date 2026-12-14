@@ -454,6 +454,10 @@ class HouseMemory:
         return out
 
     def lesson_support(self, l: dict) -> str:
+        at = self.price_bound()
+        if at and l.get("do") == {"floor": "CUT_PRICE", "ceiling": "RAISE_PRICE"}[at[0]]:
+            return "CANNOT BE DONE NOW: your price is at the {} the plaza allows ({:.1f})".format(
+                "lowest" if at[0] == "floor" else "highest", at[1])
         t = self.test_lesson(l.get("when", ""), l.get("do", "")) if l.get("when") else None
         if t is None:
             return "UNTESTED: it carries no test the books can check"
@@ -560,7 +564,28 @@ class HouseMemory:
         if last["rival"] is not None and last["price"] > 0:
             gap = 100.0 * (last["price"] - last["rival"]) / last["rival"] if last["rival"] else 0.0
             out.append("Your price is {:+.0f}% against your cheapest rival ({:.1f}).".format(gap, last["rival"]))
+        at = self.price_bound()
+        if at:
+            # A blocker, stated as a fact (docs/AGENT_MEMORY_DESIGN.md, 5.2): first in the list, so the cut to nine keeps it.
+            out.insert(0, "Your price is at the {} the plaza allows ({:.1f}): it cannot be {} further.".format(
+                "lowest" if at[0] == "floor" else "highest", at[1], "cut" if at[0] == "floor" else "raised"))
         return out[:9]
+
+    def price_bound(self) -> Optional[tuple]:
+        """("floor" | "ceiling", the bound) when the house's own price stands on one of the plaza's bounds; else None."""
+        last = self.rows[-1] if self.rows else None
+        if not last or not last.get("good") or not last.get("price"):
+            return None
+        try:
+            from c1600.sim.resources import price_bounds
+            lo, hi = price_bounds(last["good"])
+        except KeyError:
+            return None
+        if last["price"] <= lo * 1.005:
+            return ("floor", lo)
+        if last["price"] >= hi * 0.995:
+            return ("ceiling", hi)
+        return None
 
     def chapters(self) -> List[str]:
         """Turns older than the Trend table, one line per block."""
