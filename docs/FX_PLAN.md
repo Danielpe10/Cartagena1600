@@ -256,13 +256,20 @@ rest. Daniel listened and approved (2026-12-07).
 
 ### Stage 3: sound with places and events
 *Harbour sounds built on branch `fx-sound` (2026-12-14), on top of `fx-foam`. The test browser plays no sound, so
-only the scheduling was checked by probe; Daniel listened and approved (2026-12-14). The one-hour soak (gate 5) is
-still to run.*
+only the scheduling was checked by probe. Daniel listened (2026-12-14) and heard neither the creak nor the salute;
+they were remade the same day (below). The one-hour soak (gate 5) is still to run on the remade sounds.*
 - **Where the camera is:** the page tells the ambience how near the middle of the view is to the harbour (the
   `dock` landmark) and to the market (the middle of the plaza's stalls), each 0..1. The scale is the width of the
   view, scaled down from high up.
   - In seed 1700's 1586 map: close over the docks reads harbour 1.0 and market 0.0; over the plaza, the other way;
     inland, both about 0; the whole-city view about 0.3 of each.
+- **Left or right by place** (2026-12-14; Daniel could not tell where the sounds came from, and every one-shot had
+  a random side): a gull, a cry, a creak or a salute is placed on the side its place lies in the picture (the page's
+  `harbourPan` / `marketPan`, -1..1), spread a little; at its place it is also nearer (brighter, louder). The
+  rooster and the donkey, which have no place, still come from anywhere.
+- **The sound map**, `?sounds=1` or key `n`: each short sound is named on the picture at its place while it plays
+  (at the edge if the place is off the picture; rooster and donkey at the foot), the harbour and the market are
+  ringed, and a corner shows how near the view is to each and on which side it is heard. For judging by ear.
 - **The sea by place:** the swell and the waves on the stones are louder over the water (swell 0.7 to 1.45 times,
   waves 0.6 to 1.4) and quieter inland.
 - **One-shots by place**, still one at a time with 8 s of quiet round each, and never over a song:
@@ -270,12 +277,17 @@ still to run.*
   - Near its place a kind comes up to twice as often and a little louder; far off, half as often and quieter.
   - The rooster and the donkey are as before.
 - **Rigging creak**, made in code like the sea: two or three slow groans of timber (a stick-slip saw tone through a
-  woody band). Heard only when the camera is near the harbour (above 0.35), every 18-45 s there.
+  woody band). Heard only when the camera is near the harbour (above 0.25), every 18-45 s there.
+  - First version too faint to hear under the louder sea there; raised about 7 dB (offline render, laptop band above
+    250 Hz: loudest 300 ms -34 to -27 dB, a street cry is -28.5) and the band lowered to 450-900 Hz.
 - **A salute when a ship comes in:**
-  - The ship that sails in when fleets come home fires three guns, 2.6 s apart. Each is made in code: a low
-    thump, a rumble dying over 3 s, and an echo off the walls.
-  - It is heard in the next quiet, louder near the harbour. It is never played over a song; if a song is on, there
-    is no salute.
+  - The ship that sails in when fleets come home fires three guns, 2.6 s apart. Each is made in code: a sharp
+    crack (the first version had none and read as surf on a laptop), a low thump, a rumble dying over 3 s, and an
+    echo off the walls.
+  - It waits for the next quiet clear of songs (up to 3 minutes) and then has first claim on it; louder near the
+    harbour. At most one salute every 2.5 minutes: a ship comes in most turns, and the first version dropped two
+    salutes in three for songs and took the quiet from the gulls.
+  - To judge them by ear: `Ambience.hear('salute')` or `Ambience.hear('creak')` in the browser console.
 - Not built: the market's murmur (a crowd's babble made in code sounds like wind; it wants a recording), carts, a
   dog, the town crier, music cues and the volume mixer.
 - Volume by camera: the harbour (surf, gulls, rigging) is louder near the water, the market's murmur louder near the market.

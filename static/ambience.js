@@ -29,13 +29,17 @@
   const KINDS = {
     gull:    { files: ['gulls_laughing_1', 'gulls_laughing_2', 'gull_1', 'gull_2', 'gull_herring'], every: [20, 50], gain: 0.32, piece: [3, 7], when: m => !m.night, near: 'harbour' },
     cry:     { files: ['cry_1', 'cry_2', 'cry_3', 'cry_4', 'cry_5'], every: [40, 110], gain: 0.42, piece: null, when: m => !m.night, near: 'market' },
-    creak:   { files: [], synth: creak, every: [18, 45], gain: 0.5, piece: null, when: m => m.harbour > 0.35, near: 'harbour' },
+    creak:   { files: [], synth: creak, every: [18, 45], gain: 0.5, piece: null, when: m => m.harbour > 0.25, near: 'harbour' },
     rooster: { files: ['rooster_1', 'rooster_2'], every: [20, 50], gain: 0.22, piece: null, when: m => m.dawn },
     donkey:  { files: ['donkey'], every: [150, 400], gain: 0.16, piece: null, when: m => !m.night },
   };
   const bufs = {}, nextAt = {};
   const GAP = 8;                                             // seconds of quiet kept round each short sound
   let quietUntil = 0;
+  // A salute waits for a quiet clear of songs (up to SALUTE_WAIT s) rather than being dropped, and comes at most once
+  // every SALUTE_EVERY s, so a ship coming in most turns does not take every quiet from the gulls (Daniel, 2026-12-14).
+  const SALUTE_WAIT = 180, SALUTE_EVERY = 150, SALUTE_LEN = 3 * 2.6 + 3.4;
+  let saluteAsk = -1, lastSalute = -1e9;
   const rand = (a, b) => a + Math.random() * (b - a);
 
   function noiseBuffer(seconds, brown) {                     // white noise, or brown (deep, like surf far off)
@@ -114,8 +118,8 @@
       o.type = 'sawtooth';
       const f0 = rand(55, 95);
       o.frequency.setValueAtTime(f0, t); o.frequency.linearRampToValueAtTime(f0 * rand(1.3, 1.9), t + len * 0.6); o.frequency.linearRampToValueAtTime(f0 * 1.1, t + len);
-      bp.type = 'bandpass'; bp.frequency.value = rand(700, 1300); bp.Q.value = 3.5;
-      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(lvl * 0.35, t + 0.06); g.gain.setValueAtTime(lvl * 0.35, t + len - 0.1); g.gain.linearRampToValueAtTime(0, t + len);
+      bp.type = 'bandpass'; bp.frequency.value = rand(450, 900); bp.Q.value = 5;
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(lvl, t + 0.06); g.gain.setValueAtTime(lvl, t + len - 0.1); g.gain.linearRampToValueAtTime(0, t + len);
       o.connect(bp); bp.connect(g); g.connect(out);
       o.start(t); o.stop(t + len + 0.05);
       t += len + rand(0.25, 0.9);
@@ -125,8 +129,13 @@
   // A gun fired from a ship's side, a mile off: a low thump, a burst of rumbling noise that dies over seconds, and its
   // echo off the walls.  A salute is three, a few seconds apart.
   function boom(at, lvl, out) {
+    // the report: a short, bright crack, the part a laptop's speaker can play (the rumble alone read as surf)
+    const c = ctx.createBufferSource(); c.buffer = white;
+    const cb = ctx.createBiquadFilter(); cb.type = 'bandpass'; cb.frequency.value = rand(900, 1400); cb.Q.value = 0.6;
+    const cg = ctx.createGain(); cg.gain.setValueAtTime(0.0001, at); cg.gain.exponentialRampToValueAtTime(lvl * 1.6, at + 0.005); cg.gain.exponentialRampToValueAtTime(0.0001, at + 0.25);
+    c.connect(cb); cb.connect(cg); cg.connect(out); c.start(at, rand(0, 2)); c.stop(at + 0.3);
     const s = ctx.createBufferSource(); s.buffer = white;
-    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.setValueAtTime(900, at); lp.frequency.exponentialRampToValueAtTime(120, at + 1.5);
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.setValueAtTime(2500, at); lp.frequency.exponentialRampToValueAtTime(150, at + 1.5);
     const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(lvl, at + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, at + 3.2);
     s.connect(lp); lp.connect(g); g.connect(out); s.start(at, rand(0, 2)); s.stop(at + 3.3);
     const o = ctx.createOscillator(), og = ctx.createGain();
@@ -134,11 +143,17 @@
     og.gain.setValueAtTime(0.0001, at); og.gain.exponentialRampToValueAtTime(lvl * 1.2, at + 0.015); og.gain.exponentialRampToValueAtTime(0.0001, at + 0.9);
     o.connect(og); og.connect(out); o.start(at); o.stop(at + 1);
     const d = ctx.createDelay(2); d.delayTime.value = rand(0.7, 1.1);           // the echo off the walls
-    const dg = ctx.createGain(); dg.gain.value = 0.25; const dl = ctx.createBiquadFilter(); dl.type = 'lowpass'; dl.frequency.value = 400;
-    g.connect(d); d.connect(dl); dl.connect(dg); dg.connect(out);
+    const dg = ctx.createGain(); dg.gain.value = 0.3; const dl = ctx.createBiquadFilter(); dl.type = 'lowpass'; dl.frequency.value = 900;
+    g.connect(d); cg.connect(d); d.connect(dl); dl.connect(dg); dg.connect(out);
     return 3.4;
   }
   function nearness(K) { return K.near ? mood[K.near] || 0 : 0.5; }
+  // Left or right: a sound with a place comes from the side its place is on in the picture (the page's harbourPan /
+  // marketPan, -1 left .. 1 right), spread a little; one without (rooster, donkey) from anywhere.  Then the page is told,
+  // for its sound map (?sounds=1).
+  const clampPan = x => Math.max(-0.9, Math.min(0.9, x));
+  function panOf(K, spread) { return K.near ? clampPan(0.85 * (mood[K.near + 'Pan'] || 0) + rand(-0.15, 0.15)) : rand(-spread, spread); }
+  function told(kind, at, len, place) { const f = window.Ambience && Ambience.onSound; if (f) try { f(kind, at - ctx.currentTime, len, place || null); } catch (e) { /* the page's map only */ } }
   function pick(kind) {                                       // which file, and how long a piece of it
     const K = KINDS[kind];
     if (K.synth) return { synth: K.synth, len: 3 };
@@ -152,21 +167,24 @@
   function shot(kind, at, p) {
     const K = KINDS[kind];
     if (p.synth) {                                            // made in code: its own level, near or far by the camera
-      const pan = ctx.createStereoPanner(); pan.pan.value = rand(-0.6, 0.6); pan.connect(fxBus);
-      return p.synth(at, K.gain * (0.4 + 0.6 * nearness(K)), pan);
+      const pan = ctx.createStereoPanner(); pan.pan.value = panOf(K, 0.6); pan.connect(fxBus);
+      const len = p.synth(at, K.gain * (0.4 + 0.6 * nearness(K)), pan);
+      told(kind, at, len, K.near);
+      return len;
     }
     const b = p.b, off = p.off, len = p.len;
     const s = ctx.createBufferSource(); s.buffer = b;
     const g = ctx.createGain(), pan = ctx.createStereoPanner(), far = ctx.createBiquadFilter();
-    const dist = rand(0, 1);                                  // near or across the square: quieter and duller far off
+    const dist = rand(0, 1) * (1 - 0.7 * nearness(K));        // near or across the square: quieter and duller far off; close by at its place
     far.type = 'lowpass'; far.frequency.value = 9000 - 6000 * dist;
-    pan.pan.value = rand(-0.8, 0.8);
+    pan.pan.value = panOf(K, 0.8);
     const lvl = K.gain * (1 - 0.55 * dist) * (0.7 + 0.5 * nearness(K));   // a little louder near its place
     const f = Math.min(0.4, len / 4);
     g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(lvl, at + f);
     g.gain.setValueAtTime(lvl, at + len - f); g.gain.linearRampToValueAtTime(0, at + len);
     s.connect(far); far.connect(g); g.connect(pan); pan.connect(fxBus);
     s.start(at, off, len);
+    told(kind, at, len, K.near);
     return len;
   }
 
@@ -189,12 +207,25 @@
     bed.gain.setTargetAtTime(1, song.end - 1, 2.5);                         // then the wind and the sea come back
   }
 
+  function guns(at) {                                         // a salute: three guns 2.6 s apart; then quiet
+    const pan = ctx.createStereoPanner(); pan.pan.value = clampPan(0.85 * (mood.harbourPan || 0)); pan.connect(fxBus);   // from the bay
+    const lvl = 0.55 * (0.5 + 0.5 * mood.harbour);
+    told('salute', at, SALUTE_LEN, 'harbour');
+    for (let k = 0; k < 3; k++) boom(at + k * 2.6, lvl, pan);
+    quietUntil = at + SALUTE_LEN + GAP; lastSalute = at;
+  }
+
   function pump() {
     if (!ctx || ctx.state !== 'running') return;
     // a hidden tab's timers may run only once a minute: then look a minute ahead (one-hour soak, 2026-12-07)
     const now = ctx.currentTime, ahead = now + (document.hidden ? 65 : 2);
     const song = songNow(now);
     duck(song, now);
+    if (saluteAsk >= 0) {                                     // a salute asked for: first claim on the next clear quiet
+      const at = Math.max(now + 0.3, quietUntil);
+      if (now - saluteAsk > SALUTE_WAIT) saluteAsk = -1;
+      else if (at <= ahead && (!song || at + SALUTE_LEN + 1 < song.start || at > song.end + 1)) { guns(at); saluteAsk = -1; }
+    }
     if (nextWave < now) nextWave = now + 0.5;                 // a tab whose timers were held back starts from now
     while (nextWave < ahead) { wave(nextWave); nextWave += rand(5, 10); }
     for (const k in KINDS) {
@@ -237,6 +268,7 @@
         const r = Math.max(0, Math.min(1, +m.rain || 0));
         if (Math.abs(r - lastRain) > 0.02 || (r === 0 && lastRain > 0)) { lastRain = r; rainGain.gain.setTargetAtTime(0.11 * r, ctx.currentTime, 0.8); }
       }
+      for (const k of ['harbourPan', 'marketPan']) if (k in m) mood[k] = Math.max(-1, Math.min(1, +m[k] || 0));
       for (const k of ['harbour', 'market']) if (k in m) {
         const v = Math.max(0, Math.min(1, +m[k] || 0));
         if (Math.abs(v - mood[k]) > 0.03) {
@@ -255,18 +287,23 @@
           bed.gain.setTargetAtTime(mood.music ? 0.15 : 1, ctx.currentTime, mood.music ? 1.2 : 2.5);
       }
     },
-    salute() {                                                 // three guns, in the next quiet, never over a song
+    salute() {                                                 // three guns, in the next clear quiet (pump), never over a song
       if (!ctx || ctx.state !== 'running' || !white) return false;
-      const now = ctx.currentTime, at = Math.max(now + 0.3, quietUntil), song = songNow(now), len = 3 * 2.6 + 3.4;
-      if (song && !(at + len + 1 < song.start || at > song.end + 1)) return false;   // a song plays alone
-      const pan = ctx.createStereoPanner(); pan.pan.value = rand(-0.4, 0.4); pan.connect(fxBus);
-      const lvl = 0.55 * (0.5 + 0.5 * mood.harbour);
-      for (let k = 0; k < 3; k++) boom(at + k * 2.6, lvl, pan);
-      quietUntil = at + len + GAP;
+      const now = ctx.currentTime;
+      if (saluteAsk >= 0 || now - lastSalute < SALUTE_EVERY) return false;
+      saluteAsk = now;
+      return true;
+    },
+    hear(kind) {                                               // to judge a made-in-code sound now: Ambience.hear('salute' | 'creak')
+      if (!ctx) return false;
+      const at = ctx.currentTime + 0.2;
+      if (kind === 'salute') guns(at);
+      else if (kind === 'creak') { const pan = ctx.createStereoPanner(); pan.pan.value = panOf(KINDS.creak, 0.6); pan.connect(fxBus); told('creak', at, creak(at, KINDS.creak.gain, pan), 'harbour'); }
+      else return false;
       return true;
     },
     loaded() { return Object.keys(bufs).length; },
-    look() { return ctx && { mood: Object.assign({}, mood), next: Object.fromEntries(Object.keys(nextAt).map(k => [k, +(nextAt[k] - ctx.currentTime).toFixed(1)])), quiet: +(quietUntil - ctx.currentTime).toFixed(1) }; },   // for the page's checks
+    look() { return ctx && { mood: Object.assign({}, mood), next: Object.fromEntries(Object.keys(nextAt).map(k => [k, +(nextAt[k] - ctx.currentTime).toFixed(1)])), quiet: +(quietUntil - ctx.currentTime).toFixed(1), salute: { waiting: saluteAsk >= 0, last: +(lastSalute - ctx.currentTime).toFixed(1) } }; },   // for the page's checks
     state() { return !ctx ? 'off' : muted ? 'muted' : ctx.state === 'running' ? 'on' : 'waiting'; },
   };
 })();
