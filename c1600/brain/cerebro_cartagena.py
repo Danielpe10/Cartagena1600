@@ -1876,13 +1876,23 @@ class Cerebro:
         told = self.__dict__.setdefault("_election_told", {})
         kept = self.__dict__.setdefault("_news_kept", {})
         el = election_notice(tl, name) if (m and m.orders) else None
-        if el and told.get(name) != el["election"]:
-            if not why and el["eve"] and not self._standing_vote(name, m, el, turn):
-                why = [el["line"]]
-            elif why:
-                why.append(el["line"])
+        if el:
+            from c1600.systems import cabildo as _cabildo
+            opened = el["election"] - int(_cabildo._cfg("CABILDO_CANVASS_TURNS"))     # the log on which the field is out
+            was = told.get(name) or {}
+            # Told for good only once the canvass is open: a house told of one early candidate has not seen the field.
+            done = was.get("election") == el["election"] and was.get("turn", -1) >= opened
+            has_vote = any(o.get("applied") and str(o.get("action", "")).startswith("VOTE ") for o in m.orders)
             if why:
-                told[name] = el["election"]
+                if not done or not set(el["candidates"]) <= set(was.get("candidates") or []):
+                    why.append(el["line"])
+            elif not done and turn >= opened:
+                # A house with a vote to stand waits for the eve, when the brain casts it with no call. One with
+                # none is asked when the names come out, as before, so its answer has a turn to spare.
+                if (not has_vote and not el["eve"]) or (el["eve"] and not self._standing_vote(name, m, el, turn)):
+                    why = [el["line"]]
+            if why and why[-1] == el["line"]:
+                told[name] = {"election": el["election"], "turn": turn, "candidates": list(el["candidates"])}
         if why:
             for w in kept.pop(name, []) + riding:
                 if w not in why:
@@ -1907,7 +1917,13 @@ class Cerebro:
         r = results[0] if results else None
         if not r or not r.get("applied"):
             return False
-        m.record_order(turn, r["text"], True, r["message"] + " (su voto de la elección pasada, mantenido)")
+        m.record_order(turn, r["text"], True, r["message"] + " (su voto de la elección pasada, mantenido)", standing=True)
+        try:
+            with open(JOURNAL_FILE, "a", encoding="utf-8") as f:
+                f.write("\n[STANDING VOTE] TURN {} | no call: {} keeps its vote for {} (election of turn {})\n".format(
+                    turn, name, last, el["election"]))
+        except OSError:
+            pass
         self.stats["actions_applied"] += 1
         self.stats["votes_standing"] = self.stats.get("votes_standing", 0) + 1
         return True
@@ -2389,6 +2405,7 @@ class Cerebro:
         for e in res.get("events") or []:
             if e.get("kind") == "removed":          # a new man in the seat: his predecessor's creed and plan go with him
                 m.creed, m.creed_turn, m.plan = "", 0, None
+                self.__dict__.get("_news_kept", {}).pop(GOVERNOR, None)      # a gift to the man removed is not news to this one
                 for l in m.lessons:
                     if not l["text"].startswith("(de su antecesor) "):
                         l["text"] = "(de su antecesor) " + l["text"]
