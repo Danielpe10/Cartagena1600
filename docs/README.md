@@ -14,6 +14,7 @@
 | Work on faith, the Holy Office, bondage and resistance | `SOCIETY_FAITH_INQUISITION.md` |
 | Know what the agents cost and how to cut it | `TOKEN_ECONOMY.md` |
 | Work on what an agent remembers and how it holds a purpose | `AGENT_MEMORY_DESIGN.md` (steps M0 and M1 built 2026-12-08; M2 to M4 not) |
+| Know which pull requests are open, what waits for Daniel and where the MVP stands | `STATUS_2026-12-13.md` |
 | Know what a full live game looks like today and where the MVP stands | `RUN_REVIEW_2026-12-08.md` (two live runs reviewed by cause against rule-only runs; the nine boxes) |
 | Understand a number in the economy or a money flow | `ECON_REVIEW_FINDINGS_2026-12-01.md` (bugs, flows, era, wages; supersedes older balance notes in `CLAUDE.md`) |
 | Change the economy, or judge a change to it | `ECONOMY_JOURNAL.md` (how to write an entry, the scorecard, the scoreboard) |
@@ -41,6 +42,7 @@
 | `SOCIETY_FAITH_INQUISITION.md` | Workplans S0-S6: nación, limpieza de sangre, the Holy Office, Portuguese networks, Church and piety, bondage and resistance (settles B9) | Proposal 2026-12-02; step 1 built (S0, F1-F3, F6); S1 on branch `society-s1`, not merged; decisions in §8 |
 | `AGENT_MEMORY_DESIGN.md` | Proposal: the agent's memory, second version (undertakings, blockers, outcomes by order, lessons by relevance), with measures and steps M0-M4 | Design 2026-12-08, ruled (A22). M0 (the measures) and M1 (orders and outcomes on the page) are built; M2 blockers, M3 undertakings and M4 are not |
 | `RUN_REVIEW_2026-12-08.md` | Review of the two live runs of 2026-12-08 (40 and 100 turns, cast of eight) by cause, with rule-only controls; what it points to; the MVP's nine boxes | A dated review; not kept current |
+| `STATUS_2026-12-13.md` | Pull requests #45 to #68 consolidated: what merged, what is open and in what order to merge it, stale branches; ruling A27's three items; the MVP's nine boxes on 2026-12-13 | A dated status page; not kept current |
 | `TOKEN_ECONOMY.md` | Audit of what the agents cost and workplan T1-T7 (cache, wake gate, model tiers, cast tiers and director) | Audit 2026-12-02; T1 built |
 | `ECON_REVIEW_FINDINGS_2026-12-01.md` | Findings, dated | Frozen record of the economy review |
 | `HANDOFF_2026-12-10_economy.md` | Handoff of the economy work of 9–10 Dec: the PR stack and merge order, rulings, standing, next work, open items | Dated record, 2026-12-10 |
