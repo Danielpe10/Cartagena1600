@@ -490,7 +490,7 @@ The fixes have not had a re-check.
 
 **Evidence.** The golden run is unchanged on Python 3.12: no rule house moves such a cap, so the rule-driven city and its scorecard (`eval_econ_bread-brake.md`) do not move. `tests/test_cabildo.py::test_a_cap_on_bread_under_the_councils_own_is_moved_only_past_the_trigger`: refused when bread is dear and under the trigger; the council's own range stays open; allowed past the trigger; cloth is not touched.
 
-**Review.** REVIEW_LINE
+**Review.** `reviews/2026-12-14_c16-qa_low-cap-gate.md`: AMBER. The gate does what the ruling says in every case tried; the council's renewals and the rule city are untouched (no refusal fired in four rule runs). His earlier probe, one cast councillor refiling 14.00, held bread under 17.29 for 26 and 11 turns of 40 on `main` (seeds 1700 and 42) and for none on the branch. His one finding, three mutants of the gate that passed the test, is **fixed**: the test now pins the floor, the trigger's edge and that today's quote is read.
 
 **Decision.** Daniel's, as above.
 

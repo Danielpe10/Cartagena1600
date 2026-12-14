@@ -673,6 +673,11 @@ def test_a_cap_on_bread_under_the_councils_own_is_moved_only_past_the_trigger(wo
     e.log[-1]["market"]["bread"] = base * (at + brake) / 2                   # dear, not past the trigger
     ok, msg = aa.apply(e, A, "TASA bread {:.2f}".format(base), e.turn)
     assert not ok and "{:.2f}".format(base * brake) in msg and aa.last_decision["gate"] == "rate"
+    assert not aa.apply(e, A, "TASA bread {:.2f}".format(base * at * binds - 0.1), e.turn)[0]    # ten cents under the council's range
+    e.log[-1]["market"]["bread"] = base * brake                              # at the trigger is not past it
+    assert not aa.apply(e, A, "TASA bread {:.2f}".format(base), e.turn)[0]
+    e.log[-2]["market"]["bread"], e.log[-1]["market"]["bread"] = base * brake * 1.5, base * (at + brake) / 2
+    assert not aa.apply(e, A, "TASA bread {:.2f}".format(base), e.turn)[0]   # today's quote, not the term's dearest
     assert aa.apply(e, A, "TASA bread {:.2f}".format(base * at * binds), e.turn)[0]      # the council's own range is open
     e.log[-1]["market"]["bread"] = base * brake * 1.1                        # past it: a lower cap may be moved
     assert aa.apply(e, B, "TASA bread {:.2f}".format(base), e.turn)[0]
