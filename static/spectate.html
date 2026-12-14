@@ -312,6 +312,7 @@ async function refreshMap(rev) {
     for (const a of [...actors.values(), ...crowd]) {          // named people, their followers and the townsfolk: nobody left inside a new wall or house
       const p = snapWalk([Math.round(a.x), Math.round(a.y)]);
       if (p) { a.x = p[0]; a.y = p[1]; a.path = []; }
+      if (a.rank !== undefined) a.home = snapWalk(a.home);      // a townsman's door is not under a new house
     }
   } catch (e) { /* the next turn tries again */ }
   mapRefreshing = false;
@@ -1258,7 +1259,8 @@ function updateActor(a, dt, now) {
       a.dwellNext = next.dwell || 0;
       sendTo(a, next.to, next.speed);
     } else if (!a.plan.length && a.wander && now >= a.idleAt) {
-      sendTo(a, randomWalkable(a.home, a.wander), 2.6 + Math.random() * 1.6);
+      const pool = a.pool;                                   // a townsman at the market or the wharf strolls over its ground
+      sendTo(a, pool ? pool[(Math.random() * pool.length) | 0] : randomWalkable(a.home, a.wander), 2.6 + Math.random() * 1.6);
       a.idleAt = now + 2500 + Math.random() * 6000;
     }
     return;
@@ -1345,8 +1347,85 @@ function spawnCrowd() {
   for (let i = 0; i < n; i++) {
     const a = makeActor('vecino' + i, 'vecino', randomWalkable(null, 0), CROWD_PX);
     a.wander = 16; a.idleAt = performance.now() + Math.random() * 5000;
+    a.rank = Math.random(); a.pull = Math.random(); a.alpha = 1; a.inside = false; a.spot = null;   // who stays in first; who the market or the wharf draws first
     crowd.push(a);
   }
+}
+
+/* Crowds follow the city (docs/FX_PLAN.md, stage 2).  The server reads the turn (spectate.py _crowd): the market's
+   pull is this turn's trade against the city's usual, the wharf's is the fleets home this turn, and the city's
+   contentment.  Fewer people are out at night and when the city is unhappy: the rest walk home and go in.  Of those
+   out, some are drawn to the market's stalls and some to the wharf's piers; the rest stroll near home, as before.
+   Each person keeps one place in the order (rank), so the same people stay in, and the change comes over the dusk,
+   not at once.  Going in is a few steps to the nearest door; she is home by the morning (no walk across the town at
+   dusk: at the stream's 12 s a turn the night is over before she would get there, and each such walk is a path search). */
+const CROWD_NIGHT = 0.25;                  // share of the townsfolk out at night
+const CROWD_GLOOM = 0.45;                  // share out when the city is at its unhappiest...
+const CROWD_SAD = 0.35, CROWD_GLAD = 0.75; // ...at this contentment or below; everyone at this or above
+const CROWD_MARKET = 0.40;                 // share of those out at the market when its pull is full
+const CROWD_WHARF = 0.22, CROWD_WHARF_BASE = 0.03;   // at the wharf when the fleets come home; a few always
+const CROWD_SPOT_R = 2;                    // the ground round a stall, a pier or a shed that its crowd mills over
+const CROWD_SHIP_R = 3;                    // ground this near a moored ship counts twice: people go to meet it
+const CROWD_TRIPS = 1;                     // walks to the market or the wharf set out per frame: each is a path search across the town
+const CROWD_MARKET_SPRITES = /^(puesto|mercado)/, CROWD_WHARF_SPRITES = /^(muelle|tinglado|grua)/;   // where each crowd gathers
+let crowdPull = { market: 0.5, wharf: 0, content: 1 }, crowdSpots = null, crowdInit = false;
+function setCrowd(s) {
+  if (s.crowd) crowdPull = s.crowd;
+  if (crowdSpots && crowdSpots.rev === MAP.rev) return;
+  // each crowd's ground: every walkable tile round its stalls (or piers, sheds, cranes); a person picks a new tile
+  // of it at each stroll, so the crowd spreads over the whole of it (one point each stood them in rows: QA, 2026-12-14)
+  const lm = MAP.landmarks || {};
+  const round = (p, r, list) => { for (let j = -r; j < (p.d || 1) + r; j++) for (let i = -r; i < (p.w || 1) + r; i++) {
+    const c = p.c + i, rr = p.r + j, k = rr * COLS + c;
+    if (c >= 0 && rr >= 0 && c < COLS && rr < ROWS && walk[k]) list.push([c, rr]);   // ground two pieces share counts twice
+  } };
+  crowdSpots = { rev: MAP.rev, market: [], wharf: [] };
+  const wharfs = (MAP.placements || []).filter(p => CROWD_WHARF_SPRITES.test(p.sprite));
+  for (const p of MAP.placements || []) {
+    if (CROWD_MARKET_SPRITES.test(p.sprite)) round(p, CROWD_SPOT_R, crowdSpots.market);
+    else if (CROWD_WHARF_SPRITES.test(p.sprite)) round(p, CROWD_SPOT_R, crowdSpots.wharf);
+    else if (p.ship && wharfs.some(q => Math.abs(q.c - p.c) < 8 && Math.abs(q.r - p.r) < 8)) round(p, CROWD_SHIP_R, crowdSpots.wharf);   // moored at a pier
+  }
+  if (!crowdSpots.market.length && lm.market) round({ c: lm.market[0] * VS - 2, r: lm.market[1] * VS - 2, w: 5, d: 5 }, 0, crowdSpots.market);   // a map with no stalls
+  if (!crowdSpots.wharf.length && lm.dock) round({ c: lm.dock[0] * VS - 2, r: lm.dock[1] * VS - 2, w: 5, d: 5 }, 0, crowdSpots.wharf);
+}
+function crowdOut(p) {                      // the share out of doors at this hour of the turn's day
+  const day = p < 0.08 ? CROWD_NIGHT + (1 - CROWD_NIGHT) * p / 0.08 : p < 0.66 ? 1          // with the sky: dusk is 0.68-0.84
+            : p < 0.84 ? 1 - (1 - CROWD_NIGHT) * (p - 0.66) / 0.18 : CROWD_NIGHT;
+  const c = Math.max(0, Math.min(1, (crowdPull.content - CROWD_SAD) / (CROWD_GLAD - CROWD_SAD)));
+  return day * (CROWD_GLOOM + (1 - CROWD_GLOOM) * c);
+}
+function updateCrowd(dt, now, p) {
+  const out = crowdOut(p), open = p > 0.08 && p < 0.72;      // the stalls and the wharf draw by day; at night the few out stroll
+  const w = open && crowdSpots && crowdSpots.wharf.length ? CROWD_WHARF_BASE + CROWD_WHARF * crowdPull.wharf : 0;
+  const m = open && crowdSpots && crowdSpots.market.length ? CROWD_MARKET * crowdPull.market : 0;
+  let trips = CROWD_TRIPS;
+  for (const a of crowd) {
+    const want = a.rank < out;
+    if (!crowdInit) { a.inside = !want; a.alpha = want ? 1 : 0; if (a.inside) { a.x = a.home[0]; a.y = a.home[1]; a.path = []; } }
+    a.alpha += ((a.inside ? 0 : 1) - a.alpha) * Math.min(1, dt * 3);
+    if (!want) {
+      if (a.inside) continue;
+      if (a.goingIn) { if (!a.path.length) { a.inside = true; a.goingIn = false; } continue; }
+      a.goingIn = true; a.spot = null; a.pool = null; a.plan = [];
+      sendTo(a, randomWalkable([Math.round(a.x), Math.round(a.y)], 3), 2.8 + Math.random() * 1.2);   // the nearest door
+      continue;
+    }
+    if (a.inside) {                            // steps out of her own door, where she slept
+      if (a.alpha > 0.02) { a.inside = false; a.goingIn = false; }               // still at the door she went in by: out again
+      else { a.inside = false; a.x = a.home[0]; a.y = a.home[1]; a.path = []; a.spot = null; a.pool = null; a.wander = 16; }
+      a.idleAt = now + Math.random() * 1500;
+    }
+    a.goingIn = false;
+    const spot = a.pull < w ? 'wharf' : a.pull < w + m ? 'market' : null;
+    if (spot !== a.spot && trips > 0) {        // drawn somewhere new: set out now, and mill round it on arrival
+      a.spot = spot; trips--;
+      a.pool = spot ? crowdSpots[spot] : null; a.wander = 16;
+      sendTo(a, a.pool ? a.pool[(Math.random() * a.pool.length) | 0] : randomWalkable(a.home, 16), 2.6 + Math.random() * 1.6);
+      a.idleAt = now + 2500 + Math.random() * 6000;
+    }
+  }
+  crowdInit = true;
 }
 
 /* ───────────────────────── applying a turn ───────────────────────── */
@@ -1378,7 +1457,7 @@ function applyState(s, first) {
     const g = makeActor('El Gobernador', 'gobernador', vis(s.palace, 1), ACTOR_PX);
     g.wander = 8; actors.set('El Gobernador', g);
   }
-  setSmoke(s); setWorks(s);
+  setSmoke(s); setWorks(s); setCrowd(s);
   renderHud(s);
   takeThoughts(s.thoughts);
 }
@@ -1501,8 +1580,8 @@ function actorDepth(a, shown) {
   return k;
 }
 function drawActor(a, t) {
-  const [cx, by] = actorXY(a), size = a.px;
-  ctx.fillStyle = 'rgba(0,0,0,.30)';
+  const [cx, by] = actorXY(a), size = a.px, al = a.alpha === undefined ? 1 : a.alpha;   // townsfolk fade at their door
+  ctx.fillStyle = 'rgba(0,0,0,' + (0.30 * al).toFixed(3) + ')';
   ctx.beginPath(); ctx.ellipse(cx, by, size * 0.30, size * 0.12, 0, 0, Math.PI * 2); ctx.fill();
   const k = charMeta ? charMeta.kinds.indexOf(a.kind) : -1;
   const ps = personSprite(a);
@@ -1514,7 +1593,7 @@ function drawActor(a, t) {
     const sp = sprites[back || ps], img = spriteImg[back || ps], z = size / ACTOR_PX * PERSON_SCALE;
     const w = sp.w * z, h = sp.h * z, hop = a.moving ? Math.abs(Math.sin(t / 105 + a.salt)) * 2.5 * z : 0;
     const ax = (flip ? sp.w - sp.anchor_x : sp.anchor_x) * z;
-    if (a.bankrupt) ctx.globalAlpha = 0.55;
+    ctx.globalAlpha = (a.bankrupt ? 0.55 : 1) * al;
     ctx.save(); ctx.translate(Math.round(cx - ax), Math.round(by - h + 3 - hop));
     if (flip) { ctx.translate(w, 0); ctx.scale(-1, 1); }
     ctx.drawImage(img, 0, 0, w, h); ctx.restore();
@@ -1523,7 +1602,7 @@ function drawActor(a, t) {
     const fw = charMeta.frame_w, fh = charMeta.frame_h;
     const f = a.moving ? Math.floor(t / 130 + a.salt) % charMeta.frames : 0;
     const h = size * (fh / fw);
-    if (a.bankrupt) ctx.globalAlpha = 0.55;
+    ctx.globalAlpha = (a.bankrupt ? 0.55 : 1) * al;
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(chars, f * fw, (k * charMeta.directions.length + a.dir) * fh, fw, fh,
                   Math.round(cx - size / 2), Math.round(by - h + 3), size, h);
@@ -1845,7 +1924,8 @@ function frame(t) {
   if (!paused && p >= 1 && !stepping) step();
   $('turnbar').style.width = (paused ? 0 : p * 100) + '%';
 
-  for (const a of crowd) updateActor(a, dt, t);
+  if (FX) updateCrowd(dt, t, p);
+  for (const a of crowd) if (!a.inside) updateActor(a, dt, t);
   updateNotables(t);
   for (const a of actors.values()) updateActor(a, dt, t);
 
@@ -1881,7 +1961,7 @@ function frame(t) {
   for (const b of placed) if ((!baked || b.ship) && b.x < vx1 && b.x + b.w > vx0 && b.y < vy1 && b.y + b.h > vy0) { list.push([b.depth, 0, b]); if (!b.ship && groundL < 1) shown.push(b); }
   // someone walking through a gateway behind the wall is inside the gate: not drawn on top of the wall
   const seen = a => { const x = isoX(a.x, a.y), y = isoY(a.x, a.y); return x > vx0 && x < vx1 && y > vy0 && y < vy1 && !veiled[Math.round(a.y) * COLS + Math.round(a.x)]; };
-  for (const a of crowd) if (seen(a)) list.push([actorDepth(a, shown), 1, a]);
+  for (const a of crowd) if ((!a.inside || a.alpha > 0.02) && seen(a)) list.push([actorDepth(a, shown), 1, a]);
   for (const a of actors.values()) if (seen(a)) list.push([actorDepth(a, shown), 1, a]);
   if (FX) { updateWorks(dt, p, vx0, vx1, vy0, vy1); for (const w of workSites) if (w.seen || w.dusts.length || w.chips.length) list.push([w.b.depth + 0.001, 2, w]); }
   list.sort((u, v) => u[0] - v[0]);

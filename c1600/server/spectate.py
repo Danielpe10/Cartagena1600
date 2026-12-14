@@ -359,6 +359,28 @@ def _smoke(agents: List[dict], market: dict) -> List[dict]:
     return out
 
 
+def _trade_value(tl: dict) -> float:
+    return sum(float(t.get("qty") or 0) * float(t.get("price") or 0) for t in tl.get("trades") or [])
+
+
+def _crowd(tl: dict, log: List[dict]) -> dict:
+    """What draws the townsfolk out, for the stream view: the market's pull (this turn's trade against the city's
+    usual), the wharf's (fleets home this turn) and the city's contentment.  Read from the turn logs alone, so a
+    second look at the same turn gives the same answer."""
+    turn = tl.get("turn", 0)
+    past = [e for e in log[-(cfg.CROWD_TRADE_MEMORY + 1):] if e.get("turn", 0) < turn][-cfg.CROWD_TRADE_MEMORY:]
+    now = _trade_value(tl)
+    usual = sum(_trade_value(e) for e in past) / len(past) if past else now
+    market = min(1.0, 0.5 * now / usual) if usual > 0 else 0.5
+    home = 0
+    if past:                                     # a fleet bound here that is gone from the log has come in
+        here = {str(f.get("id")) for f in tl.get("fleets") or []}
+        home = sum(1 for f in past[-1].get("fleets") or []
+                   if f.get("destination") == "cartagena" and str(f.get("id")) not in here)
+    return {"market": round(market, 3), "wharf": round(min(1.0, home / cfg.CROWD_FLEETS_FULL), 3),
+            "fleets_home": home, "content": round(float((tl.get("town") or {}).get("happiness") or 0), 3)}
+
+
 def _build_state(tl: dict, since: int) -> dict:
     agents = tl.get("agents") or []
     _assign_homes(agents)
@@ -424,6 +446,7 @@ def _build_state(tl: dict, since: int) -> dict:
                    "attacked": sum(1 for f in fleets if f.get("attack_log"))},
         "palace": list(city_map.PALACE_COORD),
         "smoke": _smoke(agents, market),
+        "crowd": _crowd(tl, getattr(_get_sim(), "log", None) or [tl]),
         **_ashes_state(),
         "thoughts": brain().thoughts_since(since),
         "brain": brain().status(),

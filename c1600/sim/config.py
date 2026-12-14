@@ -1931,5 +1931,10 @@ ASHES_WORKS_AT_ONCE:             float = 0.35
 SMOKE_STRENGTH_FLOOR:            float = 0.15
 SMOKE_FULL_PLUME_POE:            float = 1000.0
 SMOKE_UNPRICED_POE:              float = 1.0
+# The stream view's townsfolk follow the city (spectate.py _crowd, FX plan stage 2).  The market fills against the
+# city's usual trade: the mean value of the last CROWD_TRADE_MEMORY turns' trades; a turn at the usual reads 0.5,
+# twice the usual or more reads 1.  CROWD_FLEETS_FULL fleets home in one turn fill the wharf.
+CROWD_TRADE_MEMORY:              int   = 8
+CROWD_FLEETS_FULL:               float = 8.0
 # The run's record (run_record.py) saves the whole world every this many turns (0: only at the end).
 RECORD_SAVE_EVERY:               int   = 10

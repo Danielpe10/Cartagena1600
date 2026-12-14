@@ -83,7 +83,7 @@ rest. Daniel listened and approved (2026-12-07).
   background, listening.
 
 ### Stage 2: life tied to the simulation
-*Smoke built on branch `fx-2` (2026-12-07). Daniel approved it after watching, 2026-12-13 ("looking good"). Work at building sites built on `fx-2` (2026-12-13); Daniel approved it after watching, 2026-12-14 ("looking good on my end"). Crowds, foam and wakes not started.*
+*Smoke built on branch `fx-2` (2026-12-07). Daniel approved it after watching, 2026-12-13 ("looking good"). Work at building sites built on `fx-2` (2026-12-13); Daniel approved it after watching, 2026-12-14 ("looking good on my end"). Crowds built on `fx-crowds` (2026-12-14). Foam and wakes not started.*
 - **Smoke** from chimneys of buildings that produced something this turn (workshop, bakery oven, lime kiln, tile
   kiln); smouldering blocks after the 1586 fire (`ART_ACT1_ASHES.md`). Drifts with the wind.
   *Built:* the server lists, each turn, the houses whose mill or workshop made a good over a fire
@@ -156,6 +156,42 @@ rest. Daniel listened and approved (2026-12-07).
       is belongs to stage 3.
 - **Crowds follow the city**: the market is full when trade is high and the streets empty when contentment is low;
   a crowd on the wharf when the fleet comes in; fewer people out at night.
+  *Built on branch `fx-crowds` (2026-12-14).*
+  - The server reads each turn (`spectate.py _crowd`, from the turn logs alone, so a second look gives the same
+    answer) and sends three figures. The market's pull: this turn's trade against the mean of the last
+    `CROWD_TRADE_MEMORY` turns (8; 0.5 at the usual, 1 at twice the usual or more). The wharf's pull: fleets bound
+    for Cartagena that left the log this turn, over `CROWD_FLEETS_FULL` (8). The town's contentment. In seed 1700
+    trade runs 2,500-8,700 a turn, fleets come home in about half the turns (up to 13 at once), and contentment
+    runs 0.41-0.83, so all three move.
+  - The page keeps the share out of doors: everyone by day, a quarter at night, ramping over dawn and over dusk
+    (0.66-0.84 of the turn, with the sky). In an
+    unhappy city it falls to 45% (contentment 0.35 or below; everyone out at 0.75). Each person keeps a place in the
+    order, so the same people stay in. Going in is a few steps to the nearest door and a fade; she steps out of her
+    own door next morning.
+  - By day, of those out, up to 40% gather at the market stalls (`puesto_*`, the market building) and up to 22% at
+    the piers, sheds and cranes (3% always). Each crowd strolls over all the walkable ground within 2 tiles of
+    its pieces, picking a new tile at each stroll. Ground within 3 tiles of a ship moored at a pier counts twice.
+    The rest, and at night everyone out, stroll near home as before. These are named constants at
+    the top of the crowd block in `static/spectate.html`; the sprite prefixes that mark a market or a wharf are
+    there too, and a map without them falls back to the `market` and `dock` landmarks.
+  - A walk to the market or the wharf is a path search across the town, so one is set out per frame. Cost:
+    0.2-0.3 ms a frame normally, about 2-2.7 ms a frame for the few seconds of the morning rush, 7 ms at most.
+  - `fx=0` leaves the crowd as before: everyone out, strolling near home.
+  - Studio QA, 2026-12-14, round 1: SHIP WITH FIXES.
+    - Passed: the market fuller on a busy turn, fewer people at night, thinner streets when gloomy, nobody on
+      water or roofs.
+    - Fixed: the wharf crowd stood in rows at one shed (each person had one point, and many points snapped to
+      the same tiles; now each crowd strolls over the ground round its pieces). Dusk could not be told from day
+      (the ramp now follows the sky). A knot stayed at the waterfront stall at night (the stalls and the wharf
+      draw only by day).
+    - Not this branch: the ticker's raw import line ("spread 62%").
+  - Studio QA, 2026-12-14, round 2 (fresh reviewer): SHIP WITH FIXES, one minor finding.
+    - Passed: market busy against gloomy, dusk visibly between day and night, gloomy thinner but not empty,
+      the wharf crowd spread among the sheds and cargo and reading as a landing.
+    - Open: nobody walks out on the piers to the moored ships, and the open quay north of the sheds is no busier.
+      The piers are not walkable ground in the map, so the crowd cannot reach them yet.
+    - Observations, not this effect: on an ordinary turn the market looks about as quiet as on a gloomy one
+      (busy turns may be rare in real runs); the night tint is light.
 - **Shoreline foam** along beaches and at the wall's foot; a wake behind a moving ship.
 
 ### Stage 3: sound with places and events
