@@ -255,6 +255,29 @@ rest. Daniel listened and approved (2026-12-07).
       - the small white "speaking" boxes over people (the older mood marks).
 
 ### Stage 3: sound with places and events
+*Harbour sounds built on branch `fx-sound` (2026-12-14), on top of `fx-foam`. The test browser plays no sound, so
+only the scheduling was checked by probe; Daniel listened and approved (2026-12-14). The one-hour soak (gate 5) is
+still to run.*
+- **Where the camera is:** the page tells the ambience how near the middle of the view is to the harbour (the
+  `dock` landmark) and to the market (the middle of the plaza's stalls), each 0..1. The scale is the width of the
+  view, scaled down from high up.
+  - In seed 1700's 1586 map: close over the docks reads harbour 1.0 and market 0.0; over the plaza, the other way;
+    inland, both about 0; the whole-city view about 0.3 of each.
+- **The sea by place:** the swell and the waves on the stones are louder over the water (swell 0.7 to 1.45 times,
+  waves 0.6 to 1.4) and quieter inland.
+- **One-shots by place**, still one at a time with 8 s of quiet round each, and never over a song:
+  - Each kind belongs to a place: gulls to the harbour, street cries to the market.
+  - Near its place a kind comes up to twice as often and a little louder; far off, half as often and quieter.
+  - The rooster and the donkey are as before.
+- **Rigging creak**, made in code like the sea: two or three slow groans of timber (a stick-slip saw tone through a
+  woody band). Heard only when the camera is near the harbour (above 0.35), every 18-45 s there.
+- **A salute when a ship comes in:**
+  - The ship that sails in when fleets come home fires three guns, 2.6 s apart. Each is made in code: a low
+    thump, a rumble dying over 3 s, and an echo off the walls.
+  - It is heard in the next quiet, louder near the harbour. It is never played over a song; if a song is on, there
+    is no salute.
+- Not built: the market's murmur (a crowd's babble made in code sounds like wind; it wants a recording), carts, a
+  dog, the town crier, music cues and the volume mixer.
 - Volume by camera: the harbour (surf, gulls, rigging) is louder near the water, the market's murmur louder near the market.
 - Event sounds from the turn log: a cannon salute when the fleet arrives, hammers at works, carts, a dog.
 - Street cries in Spanish, short and rare: "¡Agua fresca!" (an *aguador*), "¡Pescado!", the town crier for news.
