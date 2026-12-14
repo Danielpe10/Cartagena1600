@@ -77,6 +77,9 @@ def test_a_place_in_the_city_counts_ties_at_their_middle():
              "C": {"worth": 5, "mando": 0, "honra": 1, "sombra": 0}}
     s = agent_eval.standing(table, "A")
     assert s == {"caudal": 100, "mando": 100, "honra": 0, "sombra": 50, "balance": 0}, "balance is the weakest ledger"
+    first = agent_eval.standing({"A": {"worth": 9, "mando": 9, "honra": 9, "sombra": 0}, "B": {"worth": 1, "mando": 0, "honra": 0, "sombra": 0},
+                                 "C": {"worth": 2, "mando": 1, "honra": 1, "sombra": 0}}, "A")
+    assert first["sombra"] == 50 and first["balance"] == 100, "Sombra is beside balance, not in it: a tie nobody scored caps nothing"
     assert "balance" not in agent_eval.standing({"A": {"worth": 1}, "B": {"worth": 2}}, "A"), "older tables: Caudal alone"
 
 
@@ -93,7 +96,7 @@ def test_a_scored_run_carries_the_four_ledgers_against_the_rules(tmp_path, monke
     for k in ("mando", "honra", "sombra"):
         assert a[k + "_vs_rules"] == pytest.approx(a[k] - a[k + "_rules"])
     assert set(a["standing"]) == {"caudal", "mando", "honra", "sombra", "balance"} and a["balance"] == min(
-        v for k, v in a["standing"].items() if k != "balance")
+        a["standing"][k] for k in ("caudal", "mando", "honra"))
     assert isinstance(a["deeds_rules"], dict)
     s = sheet["summary"]["agents"]["Casa Aguirre"]
     assert "balance_vs_rules_mean" in s and "place_honra_rules_mean" in s

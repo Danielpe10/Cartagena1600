@@ -79,6 +79,7 @@ brain_mod.PROVIDER_CALLS["script"] = scripted
 
 # --------------------------------------------------------------------------- scoring
 LEDGERS = ("mando", "honra", "sombra")      # with Caudal (worth), the four ledgers a house is judged by (GAME_CONCEPT.md section 5)
+BALANCE = ("caudal", "mando", "honra")      # the ledgers balance is the weakest of; Sombra is reported beside it (Daniel, 2026-12-14)
 
 
 def _rank_pct(values, mine):
@@ -92,7 +93,10 @@ def _rank_pct(values, mine):
 
 def standing(table: dict, name: str) -> dict:
     """The house's place in the city on each ledger, 0 (last) to 100 (first), and its balance: the lowest of
-    the four, since a house holds all four in balance only as far as its weakest (GAME_CONCEPT.md section 5).
+    Caudal, Mando and Honra, since a house holds its ledgers in balance only as far as its weakest (GAME_CONCEPT.md
+    section 5). Sombra is placed and reported beside it, not in it (Daniel, 2026-12-14): it is the hidden ledger,
+    and while nobody in the city scores on it every house ties at its middle, which would cap balance at 50 and
+    make a single smuggling or spying deed worth more than leading the other three.
     Places, not points, so that ledgers counted in pesos and in deeds can be set side by side."""
     if name not in table:
         return {}
@@ -100,8 +104,8 @@ def standing(table: dict, name: str) -> dict:
     for k in LEDGERS:
         if all(k in r for r in table.values()):
             out[k] = _rank_pct([r[k] for r in table.values()], table[name][k])
-    if len(out) == 4 and all(v is not None for v in out.values()):
-        out["balance"] = min(out.values())
+    if all(out.get(k) is not None for k in BALANCE):
+        out["balance"] = min(out[k] for k in BALANCE)
     return out
 
 
@@ -298,7 +302,7 @@ def markdown(sheet: dict, before: dict = None) -> str:
         L += ["", "## The four ledgers", "",
               "Caudal is worth, above. Mando, Honra and Sombra are the engine's points for deeds (laurels.py), against the same "
               "house on its rules. Place is where the house stands in the city on each ledger, 0 last to 100 first; "
-              "balance is its lowest place of the four.", "",
+              "balance is its lowest place of Caudal, Mando and Honra (Sombra, the hidden ledger, is shown beside it).", "",
               "| Agent | Mando vs rules | Honra vs rules | Sombra vs rules | Place: Caudal / Mando / Honra / Sombra (rules) | Balance (rules) | Deeds |",
               "|---|---|---|---|---|---|---|"]
         sg = lambda v: "-" if v is None else "{:+g}".format(v)

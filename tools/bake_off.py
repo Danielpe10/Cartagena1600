@@ -329,8 +329,9 @@ def statistics(rows, sheets, reference=None):
          "mean over seeds against the same house on its rules, with its 95% interval in brackets; a run's figure is the mean "
          "over the houses the model played, and the repeats of a seed are averaged into one figure. Caudal is worth, in %. "
          "Mando, Honra and Sombra are the engine's points for deeds (laurels.py); a house ruined by the end is remembered "
-         "for nothing, 0 on all three. Balance is the house's lowest place in the city across the four ledgers "
-         "(0 last, 100 first). An interval that holds 0 does not tell the contestant from the rules.", "",
+         "for nothing, 0 on all three. Balance is the house's lowest place in the city on Caudal, Mando and Honra "
+         "(0 last, 100 first); Sombra, the hidden ledger, is shown beside it and not counted in it. Caudal decides "
+         "the bake-off; the other columns are reported beside it. An interval that holds 0 does not tell the contestant from the rules.", "",
          "| Contestant | Seeds | " + " | ".join(h for h, _ in LEDGER_FIELDS) + " |", "|---|---|" + "---|" * len(LEDGER_FIELDS)]
     old = []
     for r in played:
