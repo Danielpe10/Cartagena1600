@@ -144,3 +144,18 @@ Cost per decision assumes the measured call (4,600 in, 260 out) with 40% of the 
 - **Adaptive thinking is not always thinking:** Sonnet at medium wrote fewer tokens with it than without; Haiku wrote six times more.
 - **The estimate was high:** about 6-8 calls in 4 turns (perhaps 45-60 in 30, not 90), and Claude's prompts measure about 7,400 tokens (its tokenizer, and the JSON instructions that stand in for the schema). Scaled from these calls, the Claude core set is about 28 USD for six runs each (Opus about 14) and the whole core set about 38, not 73. The first full runs will tell.
 - **xAI cannot be reached from the corporate laptop** (`api.x.ai` fails the TLS handshake, `api.anthropic.com` connects): its contestants run from another machine, into the same folder (`run --dir scriptoutputs/bakeoff_smoke_20261214`, which refuses a run played otherwise), and the folder is committed so both machines fill one comparison.
+
+**Full run, local against Claude, 2026-12-14** (`scriptoutputs/bakeoff_20261214/`: seeds 1700, 7, 42, one run each, 30 turns; Claude held to Daniel's 5 USD of credit, so three runs rather than six and no Opus; xAI to follow from the second laptop into the same folder, with `--repeats 1`).
+
+| Contestant | Worth vs rules, mean of the two houses | Spread (sd), Aguirre / Algodón | Cost, 3 runs | Per 100 turns | p95 s | Text fallbacks | Longest same move |
+|---|---|---|---|---|---|---|---|
+| Haiku 5.5, adaptive thinking | **+43.5%** | 16 / 25 | 0.28 USD | 0.31 USD | 15.0 | 0 | 8 |
+| Sonnet 5.5, adaptive thinking | +38.6% | 44 / 13 | 3.15 USD | 3.50 USD | 4.6 | 20 | 6 |
+| Local Llama 3.1 8B | +3.6% | 85 / 59 | 0 | 0 | 29.1 | 6 (and 6 cut off, 96 repairs) | 25 |
+| Haiku 5.5, thinking off | -2.5% | 45 / 19 | 0.14 USD | 0.16 USD | 2.9 | 0 | 8 |
+
+- **Thinking is what pays**, not the bigger model: Haiku with thinking beats Haiku without by more than either spread; Sonnet with thinking is no better than Haiku with thinking (the gap is inside the spread) at eleven times the cost, and it fell back to text 20 times without the schema.
+- **The local 8B is a coin toss:** its mean is near the rules, but its spread is the widest (85 points on Aguirre), it repeated one move 25 decisions running, needed 96 repairs and was cut off 6 times.
+- Three runs a contestant: the spreads are wide, and only the differences larger than them stand (thinking against none; Claude with thinking against the local 8B).
+- "Typed %" on the sheet counts every call, reflections included; the text-fallback column is the measure of answers lost.
+- The local sheet was first stamped with another code version: an uncommitted edit (a Qwen local contestant) was saved to the brain while the run was going. The run imported the brain before it; the sheet carries a `code_version_note` with the proof.
