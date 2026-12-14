@@ -157,7 +157,7 @@ Only two stages need a model: deciding, and reflecting. Everything around them i
 | Late, low guilds: cartels form after the price war, not instead of it | Agents do not see what the war is costing them until too late |
 | Over-hiring recurs: in 14 of 16 house-runs the repeated move was HIRE, into buildings with no input | Showing it (options table, buildings table) did not stop it. A gate now refuses the hire (session 28); not yet run live |
 | Lessons are checked only by a blunt test (worth three turns on); the Governor's are not checked | A wrong lesson can still steer an agent |
-| Memory is lost when the server restarts; module-level state | Blocks a long-running, multiplayer world |
+| Memory now saves (`memory.json` beside the world save) and loads (`--memory FILE`, `Cerebro.load_memory`: only beside the same world at the same turn, refused otherwise, so with a new world it loads nothing until a resume flag exists); the session's module-level state (`_overrides`, `PERSISTENT_HOUSES`) still does not, and no flag resumes the world itself | One simulation per process still blocks a multiplayer world |
 | Agents keep a record of each other (A1) but it holds only offers, deals, guilds, petitions and kin. They cannot yet spy, sell information or lie (B10); no run shows whether they use the record to refuse a known cheat | Trust, grudges and scandal need more than deals |
 | Only clothing has a real contest (three makers); rule-driven houses never propose a marriage | The rest of the city is quiet |
 | Households are one purse | Rich and poor cannot pull the market in different directions |
@@ -207,7 +207,7 @@ The two lines meet in one place: an agent's memory of others. That is what makes
 5. **A2 Options table** and **A3 Lesson verification**. *Built (sessions 24, 25).*
 6. **B1 People** and **B2 Family relationships**. *Built (session 26).*
 7. **B5 Residencia**, then **B4 Cabildo**, then **B6 Favour and contraband**. *Not built.*
-8. **A4 Role profiles**, **A6 Persistence**, **A7 Verb registry** as the cast grows. *Not built.* (A6, added 2026-12-03: the world saves and loads since 2026-12-03, `c1600/sim/worldstate.py`; the brain's memory does not.)
+8. **A4 Role profiles**, **A6 Persistence**, **A7 Verb registry** as the cast grows. *Not built.* (A6, added 2026-12-03: the world saves and loads since 2026-12-03, `c1600/sim/worldstate.py`; the brain's memory saves and loads since 2026-12-06: `HouseMemory.from_dict`, `Cerebro.save_memory/load_memory`, `memory.json` in the run folder, `play_server.py --memory FILE` (refused unless turn, seed and scenario match the world: QA 2026-12-07). Replay without the model is still not built.)
 9. **B10 Intel and lies** — added 2026-12-02 (evening): the cheapest high-impact step after the letters, since it needs only what exists (letters, ledger, chronicle) and costs no tokens. *Built and wired (2026-12-02); decisions for Daniel in §6 of the intel doc.*
 
 Git: the work through session 26 is committed (last at the time of writing: `e24a656`). `c1600/systems/intel.py`, `tests/test_intel.py` and `docs/INTEL_AND_LIES.md` are new and not yet committed.
@@ -378,5 +378,132 @@ All live sheets: seeds 1700 and 7, two runs each, 30 turns, temperature 0.3, cas
 - **Hire gate.** A HIRE is refused where the input on hand does not feed the hands already there (`AGENT_HIRE_MIN_INPUT_COVER`). Run live it almost never fired: houses stock first, so the store looks full on the turn they hire. It now also reads three turns of books: hands that made under 80% of what they could get no company (`AGENT_HIRE_MIN_USE`, `AGENT_HIRE_USE_TURNS`). **Not yet run live** (the xAI weekly limit was reached).
 - **Intel:** no house spied, made a claim or sold a report in 12 live runs.
 - **Skill of the hands** (Daniel: "CK3 meets Virtonomics"; quality of goods 1-5 to follow). Built behind `SKILLS_ENABLED = False`: one skill 1-5 per building, start 2, a new hand comes in at 1.5, output +10% and wage +6% per level, learning per turn farm 0.03 / mill 0.05 / workshop 0.04. `tools/skill_effect.py` measures the city with it off and on (rules only, four seeds, 40 turns): workshop output -1.7%, farm +4.5%, skill ends 2.2 / 2.6 / 2.5, wage bill +3.8%, money -2.9% (more imports), contentment +4 points, no failed house. With a new hand at 1.0 rule houses never gained skill and workshop output fell 7%.
-- **Still to do on skills:** a skill column in the buildings table; quality 1-5 on goods that buyers pay for; a named maestro per building, tied to the families. Switching skills on is Daniel's decision.
+- **Still to do on skills:** a named maestro per building, tied to the families. (The skill column in the buildings table and quality 1-5 on goods that buyers pay for were built since: see below.) Switching skills on is Daniel's decision.
 - **Housekeeping:** the brain's journal is set aside at 40 MB (three kept), so it no longer grows without limit.
+- **Quality of goods (built, same switch).** A good's quality (1-5) is the skill level of the building that makes it; imports are plain (2). Buyers rank offers by price for the quality, 10% a level (`QUALITY_PREMIUM`), and the demand walk-down uses the same figure; the price paid is the price asked. With it, money in the city ends 1.7% lower than with skills off (2.9% without quality): better local goods take sales from plain imports. The buildings table shows `skill` and `quality` when skills are on.
+- **Tests split.** `python -m pytest -m "not slow"` runs 113 tests in about a minute; the 14 long simulations are marked `slow` (`pytest.ini`). The whole suite takes about six minutes.
+
+### 2026-12-02 (night) — options table faster, wake gate first step (T2)
+
+- Options table: pickled snapshot, shared "change nothing" run, optional worker processes (`CEREBRO_OPTIONS_WORKERS`); same output, about half the time per house. Wake gate: check-in 8 turns, political events wake houses and the Governor. Stub-model run: 51 → 39 calls, 43 → 19 s. Tests in `tests/test_options_and_wake.py`; 133 pass. Details: `docs/TOKEN_ECONOMY.md` §7.
+
+### 2026-12-07 — first live run from the server with a cast of eight (xAI), and what it showed
+Run `logs/runs/20261207_133533_s1700_1586` (kept on Daniel's laptop, not in git): start 1586, seed 1700, 40 turns, seven
+houses and the Governor, `grok-4.20-0309-non-reasoning`. 142 calls, none failed; 0.59 USD; 80 orders applied, 38 refused.
+- **The server's brain had the text order only.** `spectate.brain()` set `on_action` and never called
+  `agent_actions.wire`, so the run used the old path: one order a turn, no options table, no "Buildings:" line, no
+  letters. Fixed: the server wires its brain as the tools do (`spectate._wire`). Checked offline on a server for 8
+  turns; **not yet run with a model from the server.**
+- **24 of the 38 refusals were one word.** Taller Moreau (a cotton mill) and Aserradero del Río (a sawmill) asked for
+  hands in a "workshop" and were told "la casa no tiene workshop", 15 and 8 times; the sawmill's one FIRE was refused the
+  same way while 419 boards lay unsold and its cash fell 1,103 -> 79. Fixed: where a house has one kind of works, the
+  order goes to it; otherwise the refusal names the kinds it has. The prompt's rule no longer says "one workshop".
+- **A ruin took orders.** Obraje de Getsemaní's only workshop was razed. It ordered HIRE 6 eight times, was told
+  "0 -> 6" each time and never had a hand; it was never told the building was a ruin. Fixed: HIRE into a ruin is
+  refused and names REBUILD.
+- **Control run, and a second live run** (`20261207_142358`, same seed and cast, 0.63 USD, 51 refusals of which 34 were
+  the same word). The same city played 40 turns with no model and no agent orders: the seven cast houses end with
+  17,316 pesos between them on rules alone and 17,464 with agents. Casa Aguirre is 5,250 up on its rule-run self and
+  the other six about 5,100 down. The largest cause is that the rules repair and rebuild for a rule house and stand
+  aside for a cast house (`obras.py`), and on the text path the agent was not told its building's condition: four of
+  the seven repaired or rebuilt in the control run, none in the live run. The city bought about 150 boards in 40
+  turns and half the cane found no buyer in either run.
+- **A cast house's hands are now its agent's.** The building's own rule hired for a cast house until an order of its
+  own passed (a bakery 3 -> 21 hands with no hire order, the control run kept 6). `agent_actions.hold_cast_hands`,
+  called from `expire`, holds each of a cast house's works at the hands it has; an empty works still takes its first
+  crew by the rule. Daniel, 2026-12-07: "fix the rule hiring". Pricing stays the rule's until the agent orders a price.
+- **What the hold costs** (QA's probe, 2026-12-07; the seven cast houses, 40 turns, no orders given at all): 10,037
+  pesos between them with their hands held against 19,315 with the rule hiring. A cast house whose agent never hires
+  stays at its first crew. Open for Daniel: hold from the start (as built), or only after the agent's first HIRE or
+  FIRE.
+- **Third live run, on the typed path** (`20261207_160801`, same seed and cast, 0.88 USD): 208 orders applied, 15
+  refused; the seven cast houses end with 18,363 pesos. Two losses were the agents' own hiring: Cañaveral de Ríos
+  took its estate from 20 to 70 hands while half its cane found no buyer, and Aserradero del Río went from 3 to 23 hands
+  and ended with 474 boards unsold. Now gated: HIRE is refused, and not offered, while the works' own good lies unsold in the
+  house's store at more than `config.AGENT_HIRE_GLUT_TURNS` (4) turns of what it sells
+  (`agent_actions.unsold_glut`). Replayed on that run's log, the gate refuses the cane hires at turns 4, 6, 9 and 14
+  and the sawmill's from turn 14. Not yet seen in a live run.
+- **Pace.** In that run the brain missed 13 of 40 turns (`run.json`): at the page's 12 seconds a turn, a turn ends before
+  the answer for it arrives. `play_server.py --speed N` opens the page at N seconds a turn and
+  `tools/live_run.ps1` asks for 25 (`-Speed`). Not yet measured at 25.
+- **Fourth live run** (`20261208_095054`, same seed and cast, `main` at `b3c6d25`, 1.03 USD, 3.1 USD per 100
+  live turns, 2.6 per 100 turns played): 214 orders applied, 21 refused; the brain missed 6 of 40 turns at 25 seconds a turn (13 at 12); the seven
+  cast houses end with 22,393 pesos (18,363 the run before). The cane estate, with no HIRE offered, dismissed hands
+  (20 to 12) and ends with 3,014 pesos against 690; the sawmill 178 against -145. Taller Moreau cut its cloth
+  price six times, cloth fell from 16 to 5.0 and its buyers kept the difference (Moreau 2,634 against 5,396,
+  Casa Aguirre 10,354 against 7,096). The wall: 0 of 24, no auction opened.
+- **A rebuilding quote now names the material that is short.** Obraje de Getsemaní ordered its workshop in stone
+  at turn 2, was told "4 vueltas", and the work was done at turn 32: every stone work in the city shared the same
+  lime. Where other houses' open works want more of a material than the city has on hand (its makers' stores and
+  the town's reserve), the REBUILD and REPAIR lines and the order's answer now say so, with the two figures
+  (`agent_actions.materials_queue`). The house's own store is taken off its need and its own open works added to
+  it. No count of turns is given, and no place in a line: the market shares building materials among equal bids.
+  A first version reckoned turns from what the makers had made of late; QA found it said "over 40" in a city that
+  had not burned, where an idle kiln makes lime as soon as it is asked and the work takes 4 turns
+  (`docs/reviews/2026-12-08_c16-qa_rebuild-quote.md` and its re-check). Not yet seen in a live run.
+- **Open, for the memory work, not patched** (Daniel, 2026-12-08: memory work for the agent as a whole, not a line
+  added for each defect found): Casa Aguirre sent "HIRE 1 workshop" on six decisions running, each refused (four for want
+  of cloth, one for unsold stock, one for idle hands), with the refusal in its books each time; Taller Moreau cut its price six times with the books saying
+  the price had moved one way several times. The agent is shown what happened and does not act on it.
+- **Memory, second version: designed, ruled, M0 and M1 built** (2026-12-08; `AGENT_MEMORY_DESIGN.md`, ruling A22).
+  A run's agents are scored on five measures from its saved memory (`agent_eval.py --score-run`); the orders tab
+  is one line a kind of order with the refusal's reason whole; margin per piece is kept turn by turn. Undertakings
+  and blockers (M2) and lessons by relevance (M3) are not built. Not yet seen in a live run.
+- **Buildings by their own name** (2026-12-08, ruling A23, branch `building-names`): a house's briefing, the gates'
+  answers and the order as memory keeps it say telar, trapiche, sastrería, cantera (`resources.PLACE_ES`), and an
+  order may name a building so, with or without its accents; farm, mill and workshop are still accepted, and a typed order is kept under the name (a text order is kept as written). A typed order naming a building that does not exist is refused. A name
+  picks the building where a house has two of one stage. A name the house does not have goes to the works of that
+  stage, or to its only works, and the answer says which. Not seen in a live run. The spectator page and the
+  player's page are not changed.
+- **Open, the wall** (`docs/reviews/2026-12-08_c16-tracer_wall-never-starts.md`): a stretch is cried only when the
+  treasury holds its ceiling plus `MURALLA_TREASURY_FLOOR`; the cast Governor kept tax at 3% and spent every line,
+  so the treasury stood at 96 at turn 20 against 536 by the rule. Rule-only, the 1586 city first cries a stretch at
+  turn 53 to 58. Daniel, 2026-12-08: the wall should come through the Cabildo, not a line in the Governor's
+  briefing. Not designed.
+- Open on the glut check (QA, 2026-12-08): a sale by letter and the Crown's buying of wall material are not in
+  `sold_last_turn`, so a house that sells that way counts as selling nothing; a house with several works may still
+  hire in its farm and mill while its last good piles up (the feed exemption); the rule's own check
+  (`staffing_cap`) measures stock against what the hands make and spares farms, and the player's route has none
+  (rulings A3, A4 not built).
+- Open, not changed: Compañía de Algodón set its cloth ceiling under the market 12 times and got none; the
+  Governor's first garrison order (800) was cut to the run's top (750); English words in the voice ("timber_log");
+  a redirected HIRE or FIRE is recorded under the kind of works asked for, not the one used; a hold outlives a
+  house's place in the cast.
+
+### 2026-12-08 — fourth live run (hire-glut gate), and the Cabildo reworked from it
+Run `logs/runs/20261208_095054_s1700_1586` (Daniel's laptop, not in git): `main` at `b3c6d25`, start 1586, seed 1700, 40 turns,
+seven houses and the Governor, `grok-4.20-0309-non-reasoning`, 25 seconds a turn. 146 calls, none failed; 1.03 USD.
+- **Pace.** The brain missed 6 of 40 turns at 25 seconds a turn (13 of 40 at 12 seconds, 2026-12-07).
+- **Orders.** 214 applied, 21 refused; 19 of the refusals were HIRE at the means gate (input cover, hands under use, and
+  once the glut: "hay 115 de ropa sin vender y la casa vende 18 por vuelta"). The glut gate is now seen live.
+- **Guild.** Clothing: proposed at turn 13 by the Obraje, formed with Casa Aguirre at 14, five breaches, the Obraje
+  expelled at turn 40, dissolved. Compañía de Algodón refused the offer.
+- **Memory.** Every cast member held a plan, a creed (one house had none in the third run) and 1-3 lessons; 6 lessons
+  were refused by the books. Forecasts of the cheapest rival: 30 right of 56 over the five houses that have one.
+- **Who you deal with** was nearly empty: Casa Aguirre had one pair on its record at turn 40 and Compañía de Algodón
+  two. No SAY letter, no gift, no petition, no spying from the cast.
+- **The Cabildo ran on rule houses alone**: no cast house stood, voted or moved in 40 turns; one house took 28-31
+  votes at every election; the council fell from 8 seats to 6; 5 of 7 motions vanished at an election. Causes and
+  the changes made are in `docs/POLITICS_DESIGN.md` §12 (branch `cabildo-work`). Not yet run with a model.
+- **Wants and ledgers, the same day and branch.** The brain's GOAL rule no longer says worth alone counts: every head has
+  two traits and a want, every house is counted in Mando, Honra and Sombra by the engine, and a model-played house is
+  shown both (`GAME_CONCEPT.md` §19, `POLITICS_DESIGN.md` §13). Answer 3 of `GAME_CONCEPT.md` §17 is thereby built
+  city-wide. Its effect on how the agents play is not measured: no live run yet.
+- **Honra in the vote and the city's petition, the same day and branch.** A rule voter with no tie votes for an
+  honoured name, a mover's Honra counts toward a neutral councillor's AYE, and the Cabildo may send the city's own
+  petition to the Governor (verb `RESOLVE`, heard first; a rule Governor grants it for eight turns if his chest bears
+  it). Measured in rule runs only: `POLITICS_DESIGN.md` §14.
+
+### 2026-12-08 (evening) — fifth and sixth live runs: 40 turns, then the first full game of 100
+Runs `20261208_173435_s1700_1586` (40 turns, 2.92 USD) and `20261208_194433_s1700_1586` (100 turns, 6.30 USD), both on
+`main` at `b47e923` with seven houses and the Governor. The review by cause, with rule-only runs of the same seed beside
+them, is `RUN_REVIEW_2026-12-08.md`. In short:
+- **It runs.** 100 turns unattended (`tools/full_run.ps1`): 701 calls, none failed, no cast turn missed, 1,565 orders
+  carried out and 58 refused.
+- **Three markets ended on the price bounds.** Bread at its ceiling of 49 (one baker, 49,206 pesos); clothing and sawn
+  timber at their floors. Without the baker the six model houses hold half what rule houses hold on the same seed.
+- **Cost.** 115 of 498 decisions were prompted by the election reminder, 73 by that alone; 128 first answers were asked
+  again.
+- **The wall:** 2 of 24 stretches in 100 turns.
+- **Proposed, not built:** a brake on a necessity's price through the Cabildo; votes and gifts that do not each cost a
+  call; the blockers step (M2) so a house at the floor stops cutting.

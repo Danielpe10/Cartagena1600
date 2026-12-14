@@ -521,11 +521,110 @@ ERA_STANDIN_DEMAND: dict = {
     "cigars": {"cured_tobacco": {"poor": 0.8, "middle": 3.0, "high": 6.0}},
 }
 
-# ── Cross-price substitution thresholds ──────────────────────────────────────
-BREAD_SUBST_THRESHOLD:  float = 2.5
-FLOUR_SUBST_THRESHOLD:  float = 2.0
-SUBST_SHIFT_MAX:        float = 0.30
-SUBST_SHIFT_RATE:       float = 0.08
+# ── Substitution: what households buy instead (docs/ECONOMY_REVIEW_2026-12-09.md §4) ──
+# good → (substitute, units of the substitute per unit of the good, how much of the need it meets).
+# Households turn to the substitute for two reasons, both reckoned in Market._fill_consumer_demand:
+#   price:        the good has become dear against its substitute. The test compares the two goods'
+#                 prices to their own base prices, so a bread at 3.5× base against flour at 0.7× is
+#                 a gap of 5; bread and flour both at 3× is no gap. A share of the good's demand,
+#                 SUBST_SHIFT_RATE per unit of gap above SUBST_PRICE_GAP, up to SUBST_SHIFT_MAX,
+#                 goes to the substitute.
+#   availability: the good's sellers and the reserve ran out. SUBST_AVAIL_SHARE of what was still
+#                 wanted goes to the substitute.
+# What the substitute buys counts toward the original good's basket in contentment, at the third
+# figure (home-baked bread meets 0.9 of the need for bread). A substitute that is itself short
+# passes on to its own substitute, at most SUBST_DEPTH steps (bread → flour → grain).
+# Before 2026-12-09 only bread → flour → grain existed, and it never moved anything (the QA note
+# of 2026-12-04: it read a per-class table the town's demand is not).
+SUBSTITUTES: dict = {
+    "bread":       ("flour",       2.0, 0.90),   # baked at home: 2 flour a loaf (resources.py recipe)
+    "flour":       ("grain",       1.0, 0.90),   # ground at home
+    "fresh_fish":  ("salted_fish", 1.0, 0.80),   # fish from the barrel
+    "smoked_fish": ("salted_fish", 1.0, 0.80),
+    "sausages":    ("cured_meat",  1.0, 0.80),
+    "cured_meat":  ("salted_fish", 1.0, 0.80),
+    "clothing":    ("cloth",       2.0, 0.70),   # sewn at home: 2 cloth a garment (recipe)
+}
+SUBST_PRICE_GAP:        float = 1.25   # gap at which households start to turn
+SUBST_SHIFT_RATE:       float = 0.25   # share of demand moved per unit of gap above SUBST_PRICE_GAP
+SUBST_SHIFT_MAX:        float = 0.50   # at most half the demand for a good moves on price
+SUBST_AVAIL_SHARE:      float = 0.80   # of a good's unmet demand, the share that seeks the substitute
+SUBST_DEPTH:            int   = 2      # steps along the chain
+SUBST_AFTER_ALL:        bool  = False  # True: substitutes are bought after the luxuries, from what the purse has left (review §5)
+
+# ── Needs satisfied by goods (ruling E40, docs/NEEDS_DESIGN.md) ──
+# Step N1: the table and the amounts only. With NEEDS_DEMAND on, the town records what the needs
+# would ask each turn (turn log, town.needs); the market still clears today's demand for goods.
+NEEDS_DEMAND: bool = False
+# need: its goods and how much of the need one unit of base-price value meets (weight), and the
+# need's price elasticity. The order is the order a class buys in. A good may meet two needs.
+NEEDS: dict = {
+    "basic_food":      {"goods": {"grain": 1.0, "flour": 1.0, "bread": 0.9, "fresh_fish": 1.0, "salted_fish": 1.0,
+                                  "cured_meat": 0.8, "livestock": 0.8}, "elasticity": -0.2},
+    "good_food":       {"goods": {"bread": 1.0, "smoked_fish": 1.0, "sausages": 1.0, "cured_meat": 1.0}, "elasticity": -0.8},
+    "simple_clothing": {"goods": {"cloth": 1.0, "clothing": 0.8}, "elasticity": -0.3},
+    "fine_clothing":   {"goods": {"clothing": 1.0, "fine_linen": 1.0}, "elasticity": -1.2},
+    "drink":           {"goods": {"molasses": 1.0, "rum": 1.0, "wine_cask": 0.6}, "elasticity": -0.6},
+    "fine_drink":      {"goods": {"wine_cask": 1.0, "chocolate": 1.0}, "elasticity": -1.3},
+    "tobacco":         {"goods": {"cured_tobacco": 1.0, "cigars": 1.0}, "elasticity": -0.8},
+    "fine_goods":      {"goods": {"paper_bundle": 1.0, "chocolate": 0.5, "fine_linen": 0.5}, "elasticity": -1.5},
+}
+# Goods of the table no need asks for yet (Daniel, 2026-12-10: "leave out for now").
+NEEDS_LEFT_OUT: tuple = ("paper_bundle", "livestock")
+# class: need: value at base prices a turn, for the class at its usual size (its share of
+# DEMAND_SCALE_POP). Calibrated on what each class asks for today at base prices in the 1600 era
+# (tools/needs_calibrate.py prints this table; tests/test_needs.py holds it to 5%).
+NEEDS_AMOUNT: dict = {
+    "poor":   {"basic_food": 581.0, "simple_clothing": 558.9, "drink": 120.0, "tobacco": 49.9},
+    "middle": {"basic_food": 262.8, "good_food": 433.0, "simple_clothing": 170.3, "fine_clothing": 127.3, "drink": 72.0, "tobacco": 93.6},
+    "high":   {"basic_food": 76.7, "good_food": 194.8, "fine_clothing": 222.7, "drink": 216.0, "fine_drink": 350.0, "tobacco": 62.4, "fine_goods": 300.0},
+}
+# The least a need asks, as a share of its amount, however dear it is (today's staples: 0.15 to 0.30).
+NEEDS_FLOOR: dict = {"basic_food": 0.30}
+
+# ── Each class buys from its own purse (ruling E39, review §9) ──
+CLASS_PURSES: bool = True   # False: one pooled purse for the town, as before 2026-12-09
+# The goods no row of STRATA_BASE_DEMAND names, and the class that buys them. Any other good
+# no class names is shared by headcount.
+CLASS_BUYER: dict = {
+    "livestock": "poor",        # home slaughter
+    "paper_bundle": "high",
+    "indigo_dye": "middle",     # dyers and tailors
+    "quina_extract": "high",
+}
+
+# ── Licences to open a business (ruling E38; docs/ECONOMY_REVIEW_2026-12-09.md §8) ──
+# A house opens a new building with the order FOUND (orders/agent_actions.py). Each new building needs its
+# own licence from the Governor: he gives it only to a house in his favour (gifts; the threshold is
+# politics' GOV_RULE_FAVOUR_LICENCE), and it costs LICENCE_FEE_MULT x the building's work at base prices,
+# paid at once to the Real Caja (the Governor's treasury). The buildings a world starts with hold theirs.
+# No estanco (exclusive licence) in this build.
+LICENCES_ON:      bool  = True    # False: FOUND is refused, as before 2026-12-10 (no house could open a business)
+LICENCE_FEE_MULT: float = 1.0     # "the same as building the business" (Daniel, 2026-12-09)
+FOUND_MAX_OPEN:   int   = 1       # new buildings a house may have under way at once
+FOUND_OFFER_MAX:  int   = 2       # FOUND lines a house's briefing lists at most (the briefing's budget: QA 2026-12-10, finding 1)
+# Rule-driven houses found too (ruling A3: every verb an agent has, the house rule has), through the same
+# gates (agent_actions.rule_house_founds). A good is "dear" when its price has averaged RULE_FOUND_PRICE_MULT x
+# its base over RULE_FOUND_TURNS turns. One house a turn, the richest that can carry it (the licence, the work
+# and RULE_WORKS_CASH_TURNS turns of its running costs), gives the Governor what his favour asks and founds the
+# works that make the dearest such good; no second founding of a trade within RULE_FOUND_COOLDOWN turns, nor
+# while a new works of that trade is still being built anywhere in the city (QA 2026-12-10, finding 3).
+# Off: measured in docs/ECONOMY_JOURNAL.md (2026-12-10), waiting for Daniel's ruling.
+RULE_FOUND_ON:         bool  = False
+RULE_FOUND_PRICE_MULT: float = 1.5
+RULE_FOUND_TURNS:      int   = 6
+RULE_FOUND_COOLDOWN:   int   = 12
+RULE_FOUND_GIFT_MARGIN: float = 1.0   # pesos a rule house gives above what the favour still asks; keep at 0.5 or more (the gift is rounded to whole pesos)
+
+# ── The staple works: output a hand (docs/ECONOMY_REVIEW_2026-12-09.md §5) ──
+# A multiple of what one hand makes in a turn, for the goods that feed the city. In a mill or a
+# workshop it is batches a hand (inputs are used in step, so a busier bakery buys more flour);
+# on a farm or a fishery it multiplies the harvest. No entry: 1.0, as before 2026-12-09.
+# 1.5 was the best of 1.5 / 2.0 / 3.0 on six seeds (review §5): more than that did not feed the
+# city better (grain stays the limit) and grew it less.
+STAPLE_LABOUR_MULT: dict = {
+    "grain": 1.5, "fresh_fish": 1.5, "flour": 1.5, "bread": 1.5, "salted_fish": 1.5,
+}
 
 # ── Governor spending ratchet constants ──────────────────────────────────────
 # The chest is measured in turns of the Governor's own spending in hand, the same yardstick
@@ -1153,6 +1252,41 @@ START_1586_MATERIAL_ODDS: dict = {
     "bodega":   {"thatch": 0.0,  "timber": 0.2, "stone": 0.8},
 }
 
+# ── The same 1586 start for every house (docs/PROLOGUE_1585.md §6-§7, rulings N3-N10,
+# Daniel 2026-12-08). Read only when START_1586_THIRDS is on. OFF by default: the golden
+# run and today's --start 1586 stay as they are until the restart is measured (step P2).
+# On: the damage is drawn by house (obras._thirds_by_house), every house's stock is taken,
+# every house holds the same purse and owes the same share of the ransom (rescate.py).
+START_1586_SAME_FOR_ALL:  bool  = False
+# What every house holds after the raid: what was carried to Turbaco (ruling N9). Provisional,
+# set by measurement in P2. Before the raid the cartagena_1600 roster holds from 160 to about
+# 3,400-3,700 (median about 1,230). Measured 2026-12-08 (seeds 1700 and 42, 40 turns, before
+# the sea purse): at 600 five or six houses fail, the merchant houses and the mint among them
+# (a cargo or a mint's gold needs far more working cash than a farm); at 1,200 one or two.
+START_1586_PURSE:         float = 1200.0
+# A house that trades by sea (a merchant house, rescate.purse_for) holds this instead: its
+# trade needs the cash for a cargo (Daniel 2026-12-08, Q9 option 3). The five merchant houses
+# start between about 1,050 and 2,260 before the raid. Provisional, set in P2.
+START_1586_SEA_PURSE:     float = 2400.0
+# Each house's equal share of the ransom (ruling N6), owed to the Real Caja: the city's royal
+# treasury, which is the Governor's treasury here, so repayments stay in the city and the
+# Crown's own wall works can spend them. Provisional, set in P2.
+RANSOM_1586_SHARE:        float = 300.0
+# The lenient terms (ruling N10): nothing is paid in the first RANSOM_1586_GRACE_TURNS turns
+# (two years); after that a house pays at most RANSOM_1586_SURPLUS_SHARE of the cash it gained
+# in the turn, nothing in a turn it gains nothing, and never below its working cash
+# (rescate.working_cash): RANSOM_1586_KEEP_TURNS turns of what a bad turn costs it, the more of
+# its running costs (obras.running_cost) and its worst fall in cash over the last
+# RANSOM_1586_LOOKBACK_TURNS turns. The fall counts the inputs it buys, which running costs do
+# not (Tomas's review, 2026-12-08: with running costs alone the mint, which loses 165-325 in a
+# bad turn, paid between them and failed). What is still owed on RANSOM_1586_FORGIVE_TURN
+# (1596) is forgiven by royal order.
+RANSOM_1586_GRACE_TURNS:  int   = 8
+RANSOM_1586_SURPLUS_SHARE: float = 0.25
+RANSOM_1586_KEEP_TURNS:   float = 4.0
+RANSOM_1586_LOOKBACK_TURNS: int = 8
+RANSOM_1586_FORGIVE_TURN: int   = 40
+
 # Per-turn maintenance overhead (in addition to worker upkeep).
 # Represents equipment wear, oil, repairs, foreman salary.
 FARM_OVERHEAD_PER_TURN:      float = 0.0     # farm overhead = worker wages only
@@ -1663,9 +1797,14 @@ SKILL_START:             float = 2.0    # every building starts here: at this le
 SKILL_NEW_HAND:          float = 1.5    # the level of a hand just hired: hiring fast lowers the building's average (at 1.0 rule houses never gain skill)
 SKILL_OUTPUT_PER_LEVEL:  float = 0.10   # output per hand: +10% per level above SKILL_START, -10% per level below
 SKILL_WAGE_PER_LEVEL:    float = 0.06   # wage per hand: +6% per level above SKILL_START
+SKILL_OUTPUT_FLOOR:      float = 0.1    # the least output per hand against SKILL_START; with levels 1-5 it never binds (lowest 0.9)
+SKILL_WAGE_FLOOR:        float = 0.5    # the least wage per hand against SKILL_START; with levels 1-5 it never binds (lowest 0.94)
+QUALITY_PREMIUM:         float = 0.10   # what buyers give for quality: a good one level above SKILL_START may ask 10% more and rank the same
+QUALITY_FACTOR_FLOOR:    float = 0.5    # the least a price is divided by for quality; with levels 1-5 and the premium above it never binds (lowest 0.9)
 SKILL_LEARN: dict = {"farm": 0.03, "mill": 0.05, "workshop": 0.04}   # levels gained in a turn of work (a year is 4 turns)
 AGENT_HIRE_MIN_USE:              float = 0.8   # ...or where the hands already there made less than this share of what they could
 AGENT_HIRE_USE_TURNS:            int   = 3     #    over this many turns
+AGENT_HIRE_GLUT_TURNS:           int   = 4     # a HIRE is refused where the unsold stock is more than this many turns of what the house has been selling (the rule's own measure, STAFF_GLUT_TURNS, is against what the hands make and spares farms)
 AGENT_HIRE_MIN_INPUT_COVER:      float = 1.0   # a HIRE is refused where the input on hand feeds less than this share of what the present hands can make
 AGENT_ACTION_DUMP_DISCOUNT:      float = 0.85  # DUMP asks market price × this
 
@@ -1767,6 +1906,7 @@ SPY_COST:               float = 40.0   # pesos, paid to the households (informan
 SPY_DETECT:             float = 0.25   # chance the target learns who asked
 SPY_COOLDOWN:           int   = 3      # turns before the same house may look at the same target again
 MSG_DEAL_MAX_CASH_FRACTION: float = 0.5   # a buyer may commit at most this share of its cash to one deal
+MSG_RULE_HONRA_STEP:    float = 0.05   # each point of the offerer's name (agent_actions._honra, at most 3 either way) eases or tightens every term a rule-driven house accepts by this share
 MSG_RULE_SELL_MIN:      float = 0.95   # a rule-driven seller accepts a price >= its ask × this
 MSG_RULE_BUY_MAX:       float = 1.05   # a rule-driven buyer accepts a price <= market × this  # an ordered spending line may reach this × the line's full-effect level
 # BUY <input> <stock>: the order may not ask for more than this many turns of
@@ -1781,5 +1921,9 @@ AGENT_WORTH_STOCK_FACTOR:        float = 0.50
 # ── The view and the run's record (not the simulation: nothing here changes a turn) ──
 # A stretch of wall under works is drawn as a building site: a stake every this many picture tiles (ashes_view.py).
 ASHES_WORKS_STAKE_EVERY:         float = 3.0
+# A building's work goes through its houses on the map a few at a time: this share of them is under works at once,
+# those already done stand, the rest keep their fire damage until the works reach them (Daniel 2026-12-07: mix the
+# burnt and the works over the whole town, not one or the other).
+ASHES_WORKS_AT_ONCE:             float = 0.35
 # The run's record (run_record.py) saves the whole world every this many turns (0: only at the end).
 RECORD_SAVE_EVERY:               int   = 10

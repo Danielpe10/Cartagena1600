@@ -128,7 +128,7 @@ class Workshop(Building):
         fin      = self.chain.finished
         recipe   = RECIPES[fin]
         max_w    = self._capacity_top
-        batches  = min(self.workers, max_w) // max(1, recipe["workers"])
+        batches  = int(min(self.workers, max_w) * config.STAPLE_LABOUR_MULT.get(fin, 1.0)) // max(1, recipe["workers"])
         per_turn = max(recipe["inputs"][inter], batches * recipe["inputs"][inter])
         held     = self.inventory.get(inter, 0.0)
         desired  = per_turn * config.BAKER_DESIRED_INVENTORY_TURNS
@@ -327,7 +327,7 @@ class Workshop(Building):
         inter = self.chain.intermediate
         fin   = self.chain.finished
         recipe     = RECIPES[fin]
-        batches_w  = self.workers // max(1, recipe["workers"])
+        batches_w  = int(self.workers * config.STAPLE_LABOUR_MULT.get(fin, 1.0)) // max(1, recipe["workers"])
         inter_have = self.inventory.get(inter, 0.0)
         inter_per  = recipe["inputs"][inter]
         batches    = min(batches_w, int(inter_have / inter_per))

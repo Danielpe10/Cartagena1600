@@ -109,7 +109,7 @@ def give_wants(brain, cast, town):
     def _brief_cast(tl, city, speakers):
         plain(tl, city, speakers)
         for sp in speakers:
-            if sp.get("name") in cast and not sp.get("_governor"):
+            if sp.get("name") in cast and not sp.get("_governor") and "Above all he wants" not in sp.get("persona", ""):   # the brain says it itself since 2026-12-08
                 c = town.character(sp["name"], tl)
                 sp["persona"] = "{} The head of this house is {} and {} ({}; {}). Above all he wants {} ('{}'). Weigh that want beside your worth: a want may be worth some pesos.".format(
                     sp.get("persona", ""), c["traits"][0], c["traits"][1], c["trait_notes"][0], c["trait_notes"][1], c["want"], c["want_text"]).strip()

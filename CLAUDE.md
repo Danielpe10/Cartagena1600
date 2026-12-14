@@ -48,6 +48,7 @@ Two briefs, meant to be worked in parallel on separate branches. Read the one yo
 | `c1600/sim/resources.py` | Goods, chains, `BASE_PRICES` |
 | `c1600/systems/gremios.py` | Guilds of one trade: floor price, shared market, fined breaches (design doc §21) |
 | `c1600/systems/petitions.py` | What houses ask of the Governor; scored against the order he gives (design doc §22) |
+| `c1600/systems/character.py` / `c1600/systems/laurels.py` | Each head's two traits and want; the ledgers of deeds (Mando, Honra, Sombra) counted for every house into `turn_log["laurels"]` (`docs/GAME_CONCEPT.md` §19) |
 | `c1600/systems/messages.py` | Letters between agents: offers (guild, sale, purchase), answers, words (architecture review §8) |
 | `tools/agent_eval.py` | Score sheet over several seeds against the rule-driven city → `scriptoutputs/latest_eval.md` |
 | `c1600/systems/fleet.py` | Fleets on the Caribbean map, pirate risk |
@@ -62,11 +63,15 @@ python play_server.py --player "Don Diego" --archetype hacendado   # play
 python play_server.py --spectate                                   # watch (opens /spectate)
 python play_server.py --spectate --start 1586                      # watch the city after Drake's fire on the real map's 1586 layer (scenario cartagena_1600; --scenario to change)
 ```
+A full live run to leave alone (100 turns, the model cast, a spend ceiling): `.\tools\full_run.ps1` from PowerShell; it steps the run itself, so the browser tab need not be on screen. What the first one showed: `docs/RUN_REVIEW_2026-12-08.md`.
+
 Every run is recorded in `logs/runs/<stamp>_s<seed>_<start>/` (`c1600/server/run_record.py`): each turn's log as it ends, the world every `RECORD_SAVE_EVERY` turns (config.py, 10), and at the end (Ctrl+C or `--turns` reached) the final world, `run.txt`, `report.html`, the brain's thoughts and journal, the agents' decisions and `summary.md`. The game page's "Guardar Log" (`/end_run`) writes the same files as a checkpoint and the run goes on. `--turns N` ends the run at turn N for the game page and the spectator alike (both answer 409 after it). Stop with Ctrl+C once, not by closing the window, and wait for "Partida guardada" (a long run's run.txt and report.html take minutes; the reason, summary.md and the final world are written first). The server refuses to start if something already answers on its port.
 ```bash
 python -m c1600.brain.cerebro_cartagena --turns 5 --show-prompt   # brain only, in the console
 ```
 See `requirements.txt`: `flask` and `flask-cors` for the server, `pillow` and `numpy` for the art tools and asset builders, `matplotlib` for the Caribbean map. The simulation, the brain and the tests need only `pytest`.
+
+**Tests:** `python -m pytest -m "not slow"` (about a minute); `python -m pytest` runs the long simulations too (about six).
 
 **Streaming:** add `http://localhost:5000/spectate?speed=12` as an OBS browser source at 1920×1080.
 URL params: `speed` (seconds per turn), `auto=0` (start paused), `panel=0`, `crowd=N`. Keys: space, →, +/−.
@@ -80,8 +85,8 @@ Starting point was El Cid's `cerebro_cid.py` v7 (`Games/el-cid-source/cerebro/`)
 - Provider is chosen by `CEREBRO_PROVIDER` or the first key found: `GOOGLE_API_KEY` (gemini), `XAI_API_KEY` (xai), `ANTHROPIC_API_KEY` (anthropic). No key → `offline` (rule-written Spanish lines, free). `CEREBRO_PROVIDER=local` (or `--provider local`) uses a model served on this machine through the OpenAI chat format, at `CEREBRO_LOCAL_URL` (default `http://127.0.0.1:8090/v1`): no key, no cost, never picked unasked. First run 2026-12-04 with llama.cpp's server and Llama 3.1 8B: typed answers, schema held by the server.
 - Keys can live in a `.env` file in the project root (git-ignored).
 - One model call per turn covers `CEREBRO_SPEAKERS` houses (default 4); the Governor speaks every 4th turn.
-- Output per speaker: `PLAN / AVOID / ACTION / EXPECT / MOOD / VOICE` (`EXPECT` = cast houses' CUT/HOLD/RAISE forecast of their cheapest rival, scored after 3 turns).
-- `ACTION` is real: `c1600/orders/agent_actions.py` validates it (`HOLD | PRICE <good> ±N% | DUMP <good> | HIRE n | FIRE n | STOCK <input> <units to keep> [max <price>] | GREMIO <good> <floor> | JOIN <good> | LEAVE <good> | PETITION <order>`; the Governor, when in the cast: `TAX | TARIFF | SPEND | DENY`. These are examples: the full table has 40 verbs (2026-12-03), defined once in `agent_actions.VERBS` and listed in `studio/ontology.json` under `order_verbs`) and applies it through the player override hooks (`player_price_targets`, `player_worker_target`). Overrides lift after `config.AGENT_ACTION_TTL` turns. Player-owned buildings are never touched. `CEREBRO_ACTIONS=0` turns this off.
+- Output per speaker: `PLAN / AVOID / ACTION / EXPECT / MOOD / VOICE` (`EXPECT` = cast houses' CUT/HOLD/RAISE forecast of their cheapest rival, scored after 3 turns). A cast house is judged by four ledgers and by its head's want, not by worth alone (since 2026-12-08).
+- `ACTION` is real: `c1600/orders/agent_actions.py` validates it (`HOLD | PRICE <good> ±N% | DUMP <good> | HIRE n | FIRE n | STOCK <input> <units to keep> [max <price>] | GREMIO <good> <floor> | JOIN <good> | LEAVE <good> | PETITION <order>`; the Governor, when in the cast: `TAX | TARIFF | SPEND | DENY`. These are examples: the full table has 46 verbs (2026-12-10: `FOUND`, a new business by licence, ruling E38), defined once in `agent_actions.VERBS` and listed in `studio/ontology.json` under `order_verbs`) and applies it through the player override hooks (`player_price_targets`, `player_worker_target`). Overrides lift after `config.AGENT_ACTION_TTL` turns. Player-owned buildings are never touched. `CEREBRO_ACTIONS=0` turns this off.
 - **Typed orders (Dec 2026):** a cast agent answers with one JSON object carrying up to 3 orders; `agent_actions.wire(brain, sim, GOOD_ES)` connects a brain to a sim (text orders, typed orders, preview, per-agent schema). See `docs/AGENT_ARCHITECTURE_REVIEW.md` for the architecture review and the order of work.
 - Every prompt and raw answer is appended to `logs/cerebro_journal.txt`.
 - Live runs with xAI are recorded in `docs/AGENT_SYSTEM_DESIGN.md` (§14, §23, §25, §27-29). Which other providers have been run live is not recorded.
@@ -119,6 +124,7 @@ Starting point was El Cid's `cerebro_cid.py` v7 (`Games/el-cid-source/cerebro/`)
 - Python ≤3.11: no backslashes inside f-string `{}`.
 
 ## Open problems
+- **The economy's journal is `docs/ECONOMY_JOURNAL.md`** (since 2026-12-09): read its last entries before changing the economy, and write an entry with a scorecard (`python tools/econ_scorecard.py --label <name> --write`) for every change.
 - **Balance — read `docs/ECON_REVIEW_FINDINGS_2026-12-01.md` first; it supersedes the bullets below.** Bug fixes B1-B5/B7 are applied (exports now pay sellers, runs are deterministic per seed); `python tools/econ_ledger.py` and `python -m pytest tests -q` are the instruments. Decided: open economy with named outside flows, era-tagged content, a turn is one week of market and one season of calendar (ruling E13, `docs/UNITS_AND_TIME.md`). Since session 4: every payment goes to a household stratum or a named outside account (use `ledger.household` / `ledger.outside`, never a bare `gold -=` to nobody); era tags live in `c1600/sim/resources.py` (`GOOD_ERA_FROM`, `house_era`), not yet used to filter.
 - **Balance, original diagnosis (measured Dec 2026, seed 1700, before the fixes):**
   - The city wants ~4,760 PoE of goods per turn at usual prices and can pay ~750.

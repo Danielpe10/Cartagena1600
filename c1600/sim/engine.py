@@ -54,6 +54,7 @@ from c1600.systems import gremios as _gremios
 from c1600.systems import petitions as _petitions
 from c1600.systems import messages as _messages
 from c1600.systems import relations as _relations
+from c1600.systems import laurels as _laurels
 from c1600.sim import chronicle as _chronicle
 from c1600.systems import people as _people
 from c1600.systems import intel as _intel
@@ -62,6 +63,7 @@ from c1600.systems import cabildo as _cabildo
 from c1600.systems import residencia as _residencia
 from c1600.systems import obras as _obras
 from c1600.systems import muralla as _muralla
+from c1600.systems import rescate as _rescate
 from c1600.sim.resources import BASE_PRICES, RECIPES, TEXTILES_CHAIN, SPIRITS_CHAIN, TOBACCO_CHAIN, CACAO_CHAIN, GRAIN_CHAIN, MEAT_CHAIN, FISH_CHAIN, INDIGO_CHAIN, QUINA_CHAIN, GOLD_CHAIN, IRON_CHAIN, TIMBER_CHAIN, BRICK_CHAIN, STONE_CHAIN, TILE_CHAIN, building_inputs
 from c1600.sim.events import draw_event, calendar_events, aggregate_mods, apply_penalties, tick_durations, handle_import_arrival
 from c1600.systems.town import Town
@@ -366,6 +368,7 @@ class SimEngine:
         self.petitions  = _petitions.PetitionBook()   # what houses ask of the Governor
         self.messages   = _messages.MessageBook()     # what agents say to one another
         self.relations  = _relations.RelationBook()   # what has passed between each pair of agents
+        self.laurels    = _laurels.Ledgers()          # the deeds each house is remembered by (laurels.py)
         self.people     = _people.PeopleBook(seed)        # the families behind the houses
         self.intel      = _intel.IntelBook(seed)          # what agents know of one another, and whether it was true
         self.politics   = _politics.PoliticsBook()        # debts, gifts, cases before the Governor, licences granted
@@ -719,9 +722,13 @@ class SimEngine:
         # directly via engine.player = PlayerCasa(...) before run_turn().
         self.player: Optional[PlayerCasa] = None
 
-        # ── The 1586 start (obras.py): a third razed, a third damaged, a third sound
+        # ── The 1586 start (obras.py): a third razed, a third damaged, a third sound;
+        # with START_1586_SAME_FOR_ALL, the same for every house and the ransom owed (rescate.py)
+        self.rescate: Optional[_rescate.RansomBook] = None
         if config.START_1586_THIRDS:
             _obras.start_1586(self)
+            if config.START_1586_SAME_FOR_ALL:
+                _rescate.start(self)
         self._agent_id_high: int = Agent._id_counter      # this world's own house-ID counter (see _use_counters)
 
     def _use_counters(self) -> None:
@@ -1807,6 +1814,18 @@ class SimEngine:
     # Single turn
     # ------------------------------------------------------------------
 
+    def _draw_characters(self, t: int) -> None:
+        from c1600.orders import agent_actions as _aa      # the rivals a want may name are read in the orders layer
+        _aa.characters_step(self, t)
+
+    def _count_laurels(self, turn_log: dict, t: int) -> dict:
+        """The deeds a house is remembered by, counted from this turn's log: Mando, Honra, Sombra (laurels.py)."""
+        if not hasattr(self, "laurels"):          # a world saved before 2026-12-08
+            self.laurels = _laurels.Ledgers()
+        self.laurels.absorb(turn_log)
+        live = [a.name for a in self.agents if not a.bankrupt]
+        return self.laurels.points(live, {n: self.politics.favour(n, t) for n in live})
+
     def run_turn(self) -> dict:
         """
         Execute one complete simulation turn.
@@ -1823,8 +1842,9 @@ class SimEngine:
         self.people.tick(t, {a.name for a in self.agents if not a.bankrupt},
                          fever=any("Fever" in str(getattr(ev, "name", "")) for ev in self.active_events))
         self.people.resolve_probanzas(t)          # proofs of limpieza that are due are read (S1)
+        self._draw_characters(t)                  # each head's traits and want, drawn once per person (character.py)
         self.gremios.sweep(self.agents, t)
-        self.petitions.sweep({a.name for a in self.agents if not a.bankrupt}, t)
+        self.petitions.sweep({a.name for a in self.agents if not a.bankrupt} | {"El Cabildo"}, t)
         self.messages.sweep({a.name for a in self.agents if not a.bankrupt} | {"El Gobernador"}, t)
         self.intel.reveal(t)                          # news of what the books held arrives, as it did by ship
         if t % max(1, config.TURNS_PER_YEAR) == 0:
@@ -2568,6 +2588,9 @@ class SimEngine:
             getattr(self.governor, "guards_spend",  0.0)
             + getattr(self.governor, "patrols_spend", 0.0)
         )
+        # The ransom of 1586 (rescate.py): a debt is paid from the turn's gain before a dividend.
+        if getattr(self, "rescate", None) is not None:
+            _rescate.collect(self, t, _gold_at_start, turn_log)
         # Owner households draw their share of each profitable house's profit
         # from that house (it used to be credited without being debited).
         for _a in solvent_agents:
@@ -2806,6 +2829,7 @@ class SimEngine:
         turn_log["intel"] = self.intel.snapshot()
         self.relations.absorb(turn_log)
         turn_log["relations"] = self.relations.snapshot()
+        turn_log["laurels"] = self._count_laurels(turn_log, t)
         turn_log["chronicle"] = _chronicle.entries(turn_log, self.log[-1] if self.log else None)
         turn_log["flows"] = self.ledger.snapshot()
         turn_log["flows"]["money_stock"] = round(self.money_stock(), 2)

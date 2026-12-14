@@ -200,7 +200,8 @@ class PoliticsBook:
                   for h, p in (petitions_open or {}).items()]
         for it in items:
             it["favour"] = round(self.favour(it["house"], turn), 2)
-        items.sort(key=lambda it: (-it["favour"], it["filed"], it["house"], it.get("id", 0)))
+        # The city's own petition, carried in its Cabildo, is heard before any house's (cabildo.py, RESOLVE).
+        items.sort(key=lambda it: (it["house"] != "El Cabildo", -it["favour"], it["filed"], it["house"], it.get("id", 0)))
         return items
 
     def heard(self, turn: int, petitions_open: Optional[dict] = None) -> List[dict]:

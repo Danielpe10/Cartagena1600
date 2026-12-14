@@ -6,6 +6,7 @@ and writes one score sheet (Markdown + JSON) to scriptoutputs/.
   python tools/agent_eval.py                                   # scripted opponent, free: checks the harness and the plumbing
   python tools/agent_eval.py --provider xai --seeds 1700,7,42 --turns 30 --budget 0.75 --label "messages on"
   python tools/agent_eval.py --provider xai --compare scriptoutputs/eval_20261202_130000.json
+  python tools/agent_eval.py --score-run logs/runs/<stamp>_s<seed>_<start>     # how the cast behaved in a recorded run; runs nothing
 
 Score per agent: cash and worth against the rules on the same seed, orders given and the share
 that passed the gates, verbs used, forecasts right, plans made. Per run: model calls, cost, typed
@@ -25,6 +26,7 @@ for p in (ROOT, os.path.join(ROOT, "cerebro"), os.path.join(ROOT, "tools")):
 
 import agent_trial                                    # noqa: E402
 from c1600.brain import cerebro_cartagena as brain_mod                 # noqa: E402
+from c1600.brain import behaviour, house_memory                        # noqa: E402
 
 VERSIONED = ["c1600/brain/cerebro_cartagena.py", "c1600/brain/house_memory.py", "c1600/orders/agent_actions.py", "c1600/systems/gremios.py",
              "c1600/systems/petitions.py", "c1600/systems/messages.py", "c1600/sim/config.py", "c1600/systems/market.py", "c1600/systems/governor.py"]
@@ -129,6 +131,8 @@ def score_run(seed, base, trial, orders, status, memory, cast) -> dict:
         agents[h] = row
     st = status or {}
     return {"seed": seed, "agents": agents, "world": st.get("world", {}),
+            "behaviour": behaviour.score_cast({h: memory.get(h) or {} for h in cast}),
+            "memory_page_chars": round(st["memory_chars"] / st["memory_pages"]) if st.get("memory_pages") else None,
             "model": {k: st.get(k) for k in ("model_used", "calls", "errors", "cost_usd", "tokens_in", "tokens_out",
                                              "tokens_reasoning", "tokens_cached", "answers_json", "answers_text_fallback", "repairs_asked",
                                              "repairs_taken", "speech_repairs", "messages_sent", "messages_refused",
@@ -252,6 +256,11 @@ def markdown(sheet: dict, before: dict = None) -> str:
         for h, x in r["agents"].items():
             L.append("| {} | {} | {} ({}) | {}/{} | {} |".format(r["seed"], h, x.get("worth", "-"), x.get("worth_rules", "-"),
                                                                 x.get("orders_passed"), x.get("orders"), ge))
+    for r in sheet["runs"]:                               # docs/AGENT_MEMORY_DESIGN.md, section 6
+        if r.get("behaviour"):
+            L += ["", behaviour.markdown(r["behaviour"], "How the cast behaved, seed {}".format(r["seed"])).rstrip(),
+                  "", "Memory page, mean length: {} characters (bound {})".format(
+                      r.get("memory_page_chars", "-"), house_memory.MEMORY_PAGE_CHAR_BUDGET)]
     return "\n".join(L) + "\n"
 
 
@@ -271,7 +280,14 @@ def main() -> None:
     ap.add_argument("--no-options", action="store_true", help="hide the projected options table (to measure its effect)")
     ap.add_argument("--max-orders", type=int, default=None, help="orders one decision may carry (1-3; default 3), to measure its effect")
     ap.add_argument("--compare", default=None, help="an earlier eval_*.json to compare with")
+    ap.add_argument("--score-run", default=None, metavar="FOLDER",
+                    help="score how the cast behaved in a recorded run (logs/runs/<stamp>...: its memory.json) and stop; nothing is run")
     args = ap.parse_args()
+    if args.score_run:
+        with open(os.path.join(args.score_run, "memory.json"), encoding="utf-8") as f:
+            houses = json.load(f).get("houses") or {}
+        print(behaviour.markdown(behaviour.score_cast(houses), "How the cast behaved: " + os.path.basename(os.path.normpath(args.score_run))))
+        return
     if args.model:
         os.environ["CEREBRO_MODEL"] = args.model
     if args.max_orders:

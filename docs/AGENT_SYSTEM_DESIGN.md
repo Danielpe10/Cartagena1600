@@ -380,7 +380,7 @@ Gold 6,399, 15 hands at the end, 80 garments unsold, 0.23 USD, ~22 minutes. Good
 
 ## 17. Cadence, and more than one model-driven house (built 2026-12-01)
 
-**Asked less often.** A cast house is asked for an order only when `HouseMemory.wake_reasons` returns something: at least every `CEREBRO_DECIDE_EVERY` turns (default 3; `--every` in the trial tool), or sooner when its last order was refused, sales or output fell by 40% against the last three turns, hands went idle for want of input, unsold stock passed three turns of sales, its cheapest rival moved 10% since its last order, or cash fell 10% in a turn. The reasons are shown to the agent ("You are being asked now because: ...") and saved with each order. Facts still go into memory every turn; reflection keeps its own schedule.
+**Asked less often.** A cast house is asked for an order only when `HouseMemory.wake_reasons` returns something: at least every `CEREBRO_DECIDE_EVERY` turns (default 3 when this was written, 8 since 2026-12-03; `tools/agent_trial.py` and `tools/agent_eval.py` keep `--every 3` so their sheets compare with the older ones: Daniel, 2026-12-07), or sooner when its last order was refused, sales or output fell by 40% against the last three turns, hands went idle for want of input, unsold stock passed three turns of sales, its cheapest rival moved 10% since its last order, or cash fell 10% in a turn. The reasons are shown to the agent ("You are being asked now because: ...") and saved with each order. Facts still go into memory every turn; reflection keeps its own schedule.
 
 Measured with a scripted policy, 30 turns: asked every turn = 33 calls; every 3 = 21 calls (12 turns rested); two houses, every 3 = 36 calls for both. About a third fewer calls, not more.
 

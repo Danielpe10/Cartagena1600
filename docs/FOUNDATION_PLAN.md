@@ -111,7 +111,7 @@ Art sheets are large and reviewed by eye, not by the tests. They can keep going 
 
 **Still open in step 1:**
 
-- The agent brain's memory is not in the save (`HouseMemory` has `to_dict`; the brain's own state does not), so a live agent run cannot yet be resumed.
+- The agent brain's memory is not in the world's save. Since 2026-12-07 it is written beside it (`memory.json` in the run folder, at every save turn and at the end) and `Cerebro.load_memory` puts it back, refusing one from another turn, seed or scenario. No flag yet resumes world and memory together, so a live agent run still cannot be resumed from the server.
 - The whole turn log is in every save: about 90 KB a turn in `cartagena_1600` (36 MB at turn 400) and 125 KB with the default roster of 56 houses.
 - The cast, the order table, the alcabala rates and the ledger in use live in modules and are shared by every world in the process, as is the player ID counter. `worldstate._collect_module_state` saves the order table, the cast, the player ID counter and the alcabala rates; the ledger, the shipment counter and the house-ID counter belong to the engine, which puts them in use each turn. Two worlds with different casts cannot run side by side. Step 2 moves this state into the engine.
 
@@ -122,7 +122,7 @@ The first plan, for reference:
 - **A golden run.** The rule-driven city on two seeds for 40 turns, with a short list of figures (money stock, failed houses, employment, contentment, treasury) kept in a file. A test compares within a tolerance. It costs no tokens and takes seconds, so it runs in the gate.
 - A change that moves the figures on purpose updates the file in the same pull request, with a line saying why. That line is the record of every balance change.
 
-This closes the world half of A6: a rule-driven world survives a restart. The agent half stays open until the brain's memory is saved. It is the base for replay.
+This closes the world half of A6: a rule-driven world survives a restart. The agent half: the brain's memory is saved and loads (2026-12-07); a server flag that resumes world and memory together is not built. It is the base for replay.
 
 ### Step 2 — a system registry
 

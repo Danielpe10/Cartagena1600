@@ -221,7 +221,11 @@
    ],
    "El Matadero": [
     "matadero",
-    1.0
+    1.0,
+    [
+     168,
+     187
+    ]
    ],
    "Hospital": [
     "hospital",
@@ -528,7 +532,7 @@
    ]
   },
   "plaza_set": {
-   "about": "2026-12-02 the Plaza Mayor composed by hand (Daniel: 'this was the beating heart'). Plan coordinates. Only the west (low c) and north (low r) sides can show a front to the square in this view, so the grand buildings stand there: the cathedral (front +c, as drawn) and an arcaded row on the west; the governor's palace (front +r) and the cabildo (turned to face +r) on the north, either side of the Calle Real. 'ground' is [along c, along r] as it stands.",
+   "about": "2026-12-02 the Plaza Mayor composed by hand (Daniel: 'this was the beating heart'). Plan coordinates. Only the west (low c) and north (low r) sides can show a front to the square in this view, so the grand buildings stand there: the cathedral (front +c, as drawn) and an arcaded row on the west; the governor's palace (front +r) and the cabildo (turned to face +r) on the north, either side of the Calle Real. 'ground' is [along c, along r] as it stands. 2026-12-07: the square made bigger over the blocks south and east of it (plan [62, 214, 24, 19]), with three rows of stalls (Daniel: 'make plaza bigger ... add more market stalls').",
    "items": [
     {
      "sprite": "catedral_sin_torre|catedral_mayor|catedral",
@@ -559,7 +563,7 @@
     {
      "sprite": "casa_gobierno|palacio_gobernador",
      "at": [
-      60,
+      64,
       210
      ],
      "ground": [
@@ -572,7 +576,7 @@
     {
      "sprite": "cabildo_mayor|cabildo",
      "at": [
-      72,
+      76,
       210
      ],
      "ground": [
@@ -599,9 +603,10 @@
     {
      "sprite": "rollo|cruz",
      "at": [
-      76,
-      220
+      106,
+      185
      ],
+     "note": "The pillar of justice stood on the Plaza de la Yerba or del Puente (today Plaza de los Coches), not the Plaza Mayor (Borrego Pla et al. 2010, LORE_1586.md §15)",
      "ground": [
       1,
       1
@@ -613,7 +618,7 @@
      "sprite": "farol",
      "at": [
       62,
-      227
+      232
      ],
      "ground": [
       1,
@@ -624,8 +629,8 @@
     {
      "sprite": "farol",
      "at": [
-      77,
-      227
+      85,
+      232
      ],
      "ground": [
       1,
@@ -634,52 +639,19 @@
      "margin": 0
     },
     {
-     "sprite": "puesto_portal",
-     "at": [
-      63,
-      216
-     ],
-     "ground": [
-      2,
-      2
-     ],
-     "margin": 0
-    },
-    {
-     "sprite": "puesto_portal",
-     "at": [
-      66,
-      216
-     ],
-     "ground": [
-      2,
-      2
-     ],
-     "margin": 0
-    },
-    {
-     "sprite": "puesto_portal",
-     "at": [
-      62,
-      214
-     ],
-     "ground": [
-      2,
-      2
-     ],
-     "margin": 0
-    },
-    {
      "sprite": "ceiba",
      "at": [
-      64,
-      223
+      72,
+      222
      ],
      "ground": [
-      2,
-      2
+      4,
+      3
      ],
-     "margin": 0
+     "margin": 0,
+     "note": "A big ceiba in the middle of the square, drawn half as big again (Daniel 2026-12-07). A picture choice: no source puts a tree on the colonial Plaza Mayor, which was kept open for the market and processions. 2026-12-07, later: on the square's centre line (the square is 24 wide, so the ground is 4 wide and 'scale' keeps the tree at 1.5); the middle row of stalls moved one tile east to clear it (Daniel: 'centre the ceiba')",
+     "centre": true,
+     "scale": 1.5
     },
     {
      "sprite": "portales_b|casa_balcon",
@@ -723,6 +695,246 @@
      "at": [
       104,
       184
+     ],
+     "ground": [
+      1,
+      1
+     ],
+     "margin": 0
+    },
+    {
+     "sprite": "puesto_portal",
+     "at": [
+      74,
+      218
+     ],
+     "ground": [
+      2,
+      2
+     ],
+     "margin": 0
+    },
+    {
+     "sprite": "puesto_fruta",
+     "at": [
+      77,
+      218
+     ],
+     "ground": [
+      1,
+      1
+     ],
+     "margin": 0
+    },
+    {
+     "sprite": "puesto_pan",
+     "at": [
+      79,
+      218
+     ],
+     "ground": [
+      1,
+      1
+     ],
+     "margin": 0
+    },
+    {
+     "sprite": "puesto_tela",
+     "at": [
+      81,
+      218
+     ],
+     "ground": [
+      1,
+      1
+     ],
+     "margin": 0
+    },
+    {
+     "sprite": "puesto_portal",
+     "at": [
+      83,
+      218
+     ],
+     "ground": [
+      2,
+      2
+     ],
+     "margin": 0
+    },
+    {
+     "sprite": "puesto_portal",
+     "at": [
+      77,
+      223
+     ],
+     "ground": [
+      2,
+      2
+     ],
+     "margin": 0
+    },
+    {
+     "sprite": "puesto_fruta",
+     "at": [
+      80,
+      223
+     ],
+     "ground": [
+      1,
+      1
+     ],
+     "margin": 0
+    },
+    {
+     "sprite": "puesto_pan",
+     "at": [
+      82,
+      223
+     ],
+     "ground": [
+      1,
+      1
+     ],
+     "margin": 0
+    },
+    {
+     "sprite": "puesto_fruta",
+     "at": [
+      84,
+      223
+     ],
+     "ground": [
+      1,
+      1
+     ],
+     "margin": 0
+    },
+    {
+     "sprite": "puesto_portal",
+     "at": [
+      74,
+      228
+     ],
+     "ground": [
+      2,
+      2
+     ],
+     "margin": 0
+    },
+    {
+     "sprite": "puesto_tela",
+     "at": [
+      77,
+      228
+     ],
+     "ground": [
+      1,
+      1
+     ],
+     "margin": 0
+    },
+    {
+     "sprite": "puesto_fruta",
+     "at": [
+      79,
+      228
+     ],
+     "ground": [
+      1,
+      1
+     ],
+     "margin": 0
+    },
+    {
+     "sprite": "puesto_portal",
+     "at": [
+      82,
+      228
+     ],
+     "ground": [
+      2,
+      2
+     ],
+     "margin": 0
+    },
+    {
+     "sprite": "sacos",
+     "at": [
+      78,
+      220
+     ],
+     "ground": [
+      1,
+      1
+     ],
+     "margin": 0
+    },
+    {
+     "sprite": "barriles",
+     "at": [
+      85,
+      219
+     ],
+     "ground": [
+      1,
+      1
+     ],
+     "margin": 0
+    },
+    {
+     "sprite": "cajas",
+     "at": [
+      75,
+      226
+     ],
+     "ground": [
+      1,
+      1
+     ],
+     "margin": 0
+    },
+    {
+     "sprite": "fardos",
+     "at": [
+      80,
+      230
+     ],
+     "ground": [
+      1,
+      1
+     ],
+     "margin": 0
+    },
+    {
+     "sprite": "cajas",
+     "at": [
+      84,
+      225
+     ],
+     "ground": [
+      1,
+      1
+     ],
+     "margin": 0
+    },
+    {
+     "sprite": "puesto_fruta",
+     "at": [
+      74,
+      231
+     ],
+     "ground": [
+      1,
+      1
+     ],
+     "margin": 0
+    },
+    {
+     "sprite": "puesto_pan",
+     "at": [
+      76,
+      231
      ],
      "ground": [
       1,

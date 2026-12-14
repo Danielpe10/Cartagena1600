@@ -129,6 +129,8 @@ def test_load_restores_each_piece_of_module_state(tmp_path, _clean_room):
     market.set_alcabala_rate(0.07); market.set_alcabala_rates({"cloth": 0.02})
     PlayerCasa._id_counter = 9005
     ships, houses = e.shipment_ids.next, e._agent_id_high
+    standing = sorted((k[1], k[2]) for k in aa._overrides)         # the price order, and the cast house's hands held
+    assert ("price", "clothing") in standing and ("workers", "") in standing     # (hold_cast_hands, 2026-12-07)
     e.save(path)
 
     aa.PERSISTENT_HOUSES = set(); aa._overrides.clear()
@@ -138,8 +140,8 @@ def test_load_restores_each_piece_of_module_state(tmp_path, _clean_room):
     try:
         got = SimEngine.load(path)
         assert aa.PERSISTENT_HOUSES == {"Casa Aguirre"}
-        assert aa.active_count() == 1 and next(iter(aa._overrides))[0] in {id(b) for a in got.agents
-                                                                          for b in getattr(a, "buildings", [])}
+        assert sorted((k[1], k[2]) for k in aa._overrides) == standing
+        assert {k[0] for k in aa._overrides} <= {id(b) for a in got.agents for b in getattr(a, "buildings", [])}
         assert market._effective_alcabala_ordinaria == 0.07 and market._player_alcabala_rates == {"cloth": 0.02}
         assert PlayerCasa._id_counter == 9005
         assert ledger.CURRENT is got.ledger

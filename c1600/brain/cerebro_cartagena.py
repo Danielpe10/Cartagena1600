@@ -53,7 +53,7 @@ import urllib.request
 from collections import deque
 from typing import Any, Dict, List, Optional, Tuple
 
-from c1600.brain.house_memory import HouseMemory, OfficeMemory
+from c1600.brain.house_memory import HouseMemory, OfficeMemory, memory_from_dict
 
 # Errors the brain survives (a failed call, a refused schema, a dead thread) are logged here as well as counted
 # in stats. The first few of a run are warnings; the rest go to debug, so a provider limit does not flood the console.
@@ -353,9 +353,10 @@ def _output_of(b: dict) -> Optional[str]:
     return keys[idx] if idx is not None and idx < len(keys) else None
 
 
-def _economics(agent: dict, tl: dict) -> Tuple[List[str], Dict[str, str]]:
+def _economics(agent: dict, tl: dict, margins: Optional[Dict[str, float]] = None) -> Tuple[List[str], Dict[str, str]]:
     """What one more unit earns this house, whether buyers took everything, and
-    who else sells the same thing.  Returns (lines, role of each good)."""
+    who else sells the same thing.  Returns (lines, role of each good).  `margins`, when given, is filled with the
+    margin per piece of each good the house makes, for its memory's rows."""
     market = tl.get("market") or {}
     inv = agent.get("inventory") or {}
     sold = agent.get("sold_last_turn") or {}
@@ -386,6 +387,8 @@ def _economics(agent: dict, tl: dict) -> Tuple[List[str], Dict[str, str]]:
             parts.append("{} {:.1f}".format(g, c))
         wage = hands * _UPKEEP / made if made > 0 else float(recipe.get("workers", 1) or 1) * _UPKEEP / per
         margin = ask - in_cost - wage
+        if margins is not None:
+            margins[out] = margin
         verdict = ("EVERY UNIT SOLD IS PROFIT: making and selling more pays" if margin > 0.15 * max(ask, 0.01)
                    else "thin: barely worth making" if margin > 0 else "LOSES MONEY on every unit at this price")
         lines.append("Margin:     one {} sells for {:.1f}; costs {}wages {:.1f} -> {:+.1f} PoE each. {}".format(
@@ -768,6 +771,94 @@ def relation_lines(tl: dict, name: str) -> List[str]:
         return []
 
 
+def character_words(tl: dict, name: str) -> str:
+    """The head's two traits and his want, for the 'Who:' line (character.py; GAME_CONCEPT.md section 17, answer 3)."""
+    c = (((tl.get("people") or {}).get("households") or {}).get(name) or {}).get("character")
+    if not c:
+        return ""
+    try:
+        from c1600.systems.character import WANT_LEDGER
+        led = WANT_LEDGER.get(c["want"], "")
+    except Exception:
+        led = ""
+    return "Its head is {} and {} ({}; {}). Above all he wants: {}{}. A want may be worth some pesos.".format(
+        c["traits"][0], c["traits"][1], c["trait_notes"][0], c["trait_notes"][1], c["want_text"], " ({})".format(led) if led else "")
+
+
+def laurel_line(tl: dict, name: str) -> str:
+    """Where the house stands in the ledgers of deeds (laurels.py): Mando and Honra with rank and leader, Sombra its own only."""
+    t = tl.get("laurels") or {}
+    me = t.get(name)
+    if not me:
+        return ""
+    parts = []
+    for led, word in (("mando", "Mando"), ("honra", "Honra")):
+        first = max(sorted(t), key=lambda h: t[h][led])
+        rank = 1 + sum(1 for h in t if t[h][led] > me[led])
+        parts.append("{} {:g} (rank {} of {}{})".format(word, me[led], rank, len(t),
+                     "" if first == name or t[first][led] <= 0 else "; first {} {:g}".format(first, t[first][led])))
+    parts.append("Sombra {:g} (known to you alone)".format(me["sombra"]))
+    return "; ".join(parts)
+
+
+def politics_news(tl: dict, name: str) -> List[str]:
+    """What in this turn's debts, cases, gifts and Cabildo business should wake this agent (docs/TOKEN_ECONOMY.md, T2).
+    Each line is a reason to be asked now; nothing here means nothing political needs it."""
+    turn = int(tl.get("turn", 0))
+    pol, cab = tl.get("politics") or {}, tl.get("cabildo") or {}
+    out: List[str] = []
+    if name == GOVERNOR:
+        dock = (pol.get("docket") or [])[:int(pol.get("hear", 2))]
+        cases = [d for d in dock if d.get("kind") == "case"]
+        if cases:
+            out.append("{} case(s) are before you this turn".format(len(cases)))
+        if any(m.get("status") == "passed" for m in cab.get("motions") or []):
+            out.append("the Cabildo has carried a motion that awaits your veto or consent")
+        if any(e.get("kind") == "gift" and e.get("to") == GOVERNOR for e in pol.get("events") or []):
+            out.append("you have received a gift")
+        return out
+    for l in pol.get("loans") or []:
+        if l.get("borrower") == name and l.get("due") is not None and l["due"] in (turn, turn + 1):
+            out.append("your debt #{} to {} falls due".format(l["id"], l["lender"]))
+        if l.get("lender") == name and l.get("due") is not None and turn == l["due"] + 1:
+            out.append("{} has not repaid you (#{}): it is overdue".format(l["borrower"], l["id"]))
+    for d in (pol.get("docket") or [])[:int(pol.get("hear", 2))]:
+        if d.get("kind") == "case" and name in (d.get("house"), d.get("against")):
+            out.append("a case you are party to is before the Governor this turn")
+    for e in pol.get("events") or []:
+        k = e.get("kind")
+        if k == "gift" and e.get("to") == name:
+            out.append("{} sent you a gift of {:.0f}".format(e["frm"], e["amount"]))
+        elif k in ("fined", "written_off") and e.get("borrower") == name and e.get("lender") != name:
+            out.append("the Governor has fined you" if k == "fined" else "your debts were settled in bankruptcy")
+        elif k in ("seized", "convicted", "caught") and e.get("house") == name:
+            out.append("the Crown has taken goods from you")
+        elif k in ("granted", "revoked") and e.get("house") == name:
+            out.append("the Governor {} a licence of yours".format("granted" if k == "granted" else "revoked"))
+        elif k in ("demanded", "denounced") and e.get("against") == name:
+            out.append("{} has {} you before the Governor".format(e["by"], "sued" if k == "demanded" else "denounced"))
+    # Candidates declare some turns before the vote (cabildo.py, CABILDO_CANVASS_TURNS). Asked once, on the turn
+    # the names are out: a house that does not care to vote is not asked again on the eve.
+    if cab.get("candidates") and name not in (cab.get("ballots") or {}) and any(
+            e.get("kind") == "stood" and e.get("house") != name for e in cab.get("events") or []):
+        out.append("candidates have declared for the Cabildo: the election is turn {} and you have not voted".format(cab.get("next_election")))
+    if name in (cab.get("seats") or {}):
+        if any(m.get("status") == "open" and name not in (m.get("votes") or {}) for m in cab.get("motions") or []):
+            out.append("a motion in the Cabildo awaits your vote")
+    for e in cab.get("events") or []:
+        if e.get("kind") == "unseated" and e.get("house") == name:
+            out.append("you have lost your seat in the Cabildo")
+        elif e.get("kind") == "elected" and name in (e.get("new") or []):
+            out.append("you have won a seat in the Cabildo")
+        elif e.get("kind") == "elected" and name in (e.get("out") or []):
+            out.append("you were not returned to the Cabildo")
+    seen, uniq = set(), []
+    for x in out:
+        if x not in seen:
+            seen.add(x); uniq.append(x)
+    return uniq[:4]
+
+
 def politics_lines(tl: dict, name: str) -> List[str]:
     """This house's debts, its cases before the Governor, the gifts it gave and received (politics.py). Only its own."""
     try:
@@ -779,7 +870,7 @@ def politics_lines(tl: dict, name: str) -> List[str]:
             return (politics.governor_lines(tl.get("politics") or {}, int(tl.get("turn", 0)))
                     + cabildo.governor_lines(tl.get("cabildo") or {}))
         return (politics.lines_for(tl.get("politics") or {}, name, int(tl.get("turn", 0)))
-                + cabildo.lines_for(tl.get("cabildo") or {}, name, int(tl.get("turn", 0))))
+                + cabildo.lines_for(tl.get("cabildo") or {}, name, int(tl.get("turn", 0)), tl.get("laurels")))
     except Exception:
         return []
 
@@ -890,6 +981,8 @@ def build_unified_prompt(city: dict, speakers: List[dict], memory: Dict[str, deq
         lines.extend(sp.get("economics") or [])
         if sp.get("_score"):
             lines.append("Standing:   {}".format(sp["_score"]))
+        if sp.get("_laurels"):
+            lines.append("Remembered: {}".format(sp["_laurels"]))
         for a in ([] if sp.get("_cast") else sp["actions"]):          # a cast house has its books; the raw log is noise
             lines.append("House log:  {}".format(a))
         lines.append("FLAGS:      {}".format(" | ".join(sp["flags"]) if sp["flags"] else "none"))
@@ -944,7 +1037,7 @@ def build_unified_prompt(city: dict, speakers: List[dict], memory: Dict[str, deq
         lines.append("         PRICE and DUMP take a good listed under 'Can price'; STOCK takes one listed under 'Input',")
         lines.append("         written as shown. STOCK cloth 80 means: ALWAYS keep 80 cloth in store (the house rebuys up")
         lines.append("         to 80 every turn). It is a level, not a purchase. 'max <price>' is optional.")
-        lines.append("         HIRE and FIRE may name where: HIRE 6 workshop (or mill, farm); unnamed, the hands go where")
+        lines.append("         HIRE and FIRE may name the building by its own name (HIRE 6 telar, FIRE 2 sastrería); unnamed, the hands go where")
         lines.append("         there is most room. Price moves are capped at 30%, head-count moves at 10. It must match the PLAN.]")
     if any(sp.get("_cast") and sp.get("_has_rival") for sp in speakers):
         lines.append("EXPECT: [exactly one of CUT, HOLD or RAISE -- what your cheapest rival (named under 'Rivals')")
@@ -991,9 +1084,12 @@ def build_unified_prompt(city: dict, speakers: List[dict], memory: Dict[str, deq
     lines.append("- A price cut is only worth it if total takings rise. If you cut and takings did not rise,")
     lines.append("  the city cannot absorb more: stop cutting, and make less or raise the price instead.")
     if any(sp.get("_cast") for sp in speakers):
-        lines.append("- GOAL: make your own house as rich as you can. Your worth is what counts; 'Standing' shows your")
-        lines.append("  rank among the houses for reference only. A rival's loss is not, by itself, your gain.")
-        lines.append("  Worth counts cash in full and stock at half its price: unsold goods are not riches.")
+        lines.append("- GOAL: your house is judged by four ledgers and by what its head wants ('Who'). Caudal: worth")
+        lines.append("  (cash in full, stock at half: unsold goods are not riches). Mando: a Cabildo seat held, an election")
+        lines.append("  won, a motion carried, a petition or licence granted, the Governor's favour. Honra: a marriage, a")
+        lines.append("  guild floor kept, a gift, a debt paid, a vote given; lost by a broken floor, contraband found, an")
+        lines.append("  office lost. Sombra: what is done unseen. A ruined house is remembered for nothing; a rival's loss")
+        lines.append("  is not, by itself, your gain.")
         lines.append("- INPUTS: by its own rule the house buys a few turns of input ahead and STOPS buying while")
         lines.append("  unsold output fills the store. STOCK replaces that rule with a level you choose. Set it to")
         lines.append("  SEVERAL turns of what your hands use (see 'Input'): a level below one turn's use leaves hands")
@@ -1026,8 +1122,9 @@ def build_unified_prompt(city: dict, speakers: List[dict], memory: Dict[str, deq
     lines.append("  to the half peso: 26.9 is 'casi veintisiete pesos', 6.80 'casi siete pesos', 23.5 'veintitrés pesos")
     lines.append("  y medio'. Do NOT turn the decimals into reales ('26 pesos y 9 reales' is wrong: 8 reales make a")
     lines.append("  peso), and do not use reales or maravedíes at all.")
-    lines.append("- HANDS: 'Labour' counts the whole house; a HIRE or FIRE order acts on one workshop and its answer")
-    lines.append("  shows both figures. When you speak of your oficiales, give the whole house's number.")
+    lines.append("- HANDS: 'Labour' counts the whole house; a HIRE or FIRE order acts on one building (by the name your buildings table gives it) and its answer")
+    lines.append("  shows both figures. When you speak of your oficiales, give the whole house's number. Nobody is")
+    lines.append("  hired or dismissed in a working building of yours unless you order it.")
     lines.append("- Figures belong in the VOICE: prices, quantities, what the rival asks.")
     lines.append("- This briefing is in English; your {} must not borrow its words. Say: lo cobrado or las ventas".format(lang))
     lines.append("  (takings), oficiales or brazos (hands), existencias (stock, unsold), ganancia por pieza (margin),")
@@ -1117,7 +1214,7 @@ def _orders_phrase() -> str:
 MAX_MESSAGES_PER_DECISION = 2   # must equal agent_actions.MAX_MESSAGES
 # Cost guard (tests/test_sim.py): the most one briefing and one answer schema may weigh, in tokens
 # (estimated at 4 characters each). A new tab must fit inside, or something else must give way.
-BRIEFING_TOKEN_BUDGET = 9000     # a bound, not a sample (QA 2026-12-04, finding 4): every list a briefing reads is capped in config (BRIEFING_MAX_OPEN_OFFERS, _DEBTS, _CASES, _RECORDS, _NAMES; the letters' 3 answers and 3 words; the partners' 4), and the worst case -- tests/test_sim.py, test_the_briefing_with_every_list_full_stays_inside_its_budget: the 1586 start with every cast building razed or damaged, a stretch of the wall cried all run, offers from 12 houses with the longest words, and every capped list filled far past its cap with the longest names -- measures 8271 on seed 1700; 9000 leaves a margin of 729 (8%). Even caps of 1 leave it at 7666: most of the bound is the letters (3 offers, 3 answers, 3 words of up to 220 characters) and the fixed sections. Was 7000 over a sample with the debts, cases and gremio lists uncapped (45 open debts measured 7439), and 6000 before that.
+BRIEFING_TOKEN_BUDGET = 9000     # a bound, not a sample (QA 2026-12-04, finding 4): every list a briefing reads is capped in config (BRIEFING_MAX_OPEN_OFFERS, _DEBTS, _CASES, _RECORDS, _NAMES; the letters' 3 answers and 3 words; the partners' 4), and the worst case -- tests/test_sim.py, test_the_briefing_with_every_list_full_stays_inside_its_budget: the 1586 start with every cast building razed or damaged, a stretch of the wall cried all run, offers from 12 houses with the longest words, and every capped list filled far past its cap with the longest names -- measured 8271 on seed 1700 when written (2026-12-04); on 2026-12-08, with the council, the head's want and the ledgers shown to a seated cast house, the test measures 8911: 1% is left, so the next tab must take its room from another. Even caps of 1 leave it at 7666: most of the bound is the letters (3 offers, 3 answers, 3 words of up to 220 characters) and the fixed sections. Was 7000 over a sample with the debts, cases and gremio lists uncapped (45 open debts measured 7439), and 6000 before that.
 SCHEMA_TOKEN_BUDGET = 1450       # 1100, +150 for the intel forms (SPY, INTEL, claims), +100 for loans, gifts and debts (politics.py), +100: the worst case above (BID fields while a stretch is cried, the capped offer refs) measures 1352; 1450 leaves 7%; cached
 
 
@@ -1388,11 +1485,31 @@ def _http_json(url: str, headers: dict, body: Optional[dict] = None) -> dict:
         raise RuntimeError("HTTP {} from {}: {}".format(e.code, url.split("?")[0], detail))
 
 
-def call_gemini(prompt: str, model: str) -> str:
+_schema_refused: Dict[str, str] = {}     # provider -> why it would not take a schema (then we stop sending one)
+
+
+def _with_schema(provider: str, url: str, head: dict, body: dict, schema: Optional[dict], add_schema) -> dict:
+    """POST body with the answer schema attached (add_schema(body, schema) -> new body). The provider
+    then holds the answer to the schema itself. If it refuses the schema (HTTP 400/422), remember why
+    in _schema_refused, stop sending one, and ask again with JSON requested in the prompt only."""
+    if schema is not None and provider not in _schema_refused:
+        try:
+            return _http_json(url, head, add_schema(body, schema))
+        except RuntimeError as e:
+            if "HTTP 400" not in str(e) and "HTTP 422" not in str(e):
+                raise
+            _schema_refused[provider] = str(e)[:300]
+    return _http_json(url, head, body)
+
+
+def call_gemini(prompt: str, model: str, schema: Optional[dict] = None) -> str:
     key = os.environ.get("GOOGLE_API_KEY", "")
     url = "https://generativelanguage.googleapis.com/v1beta/models/{}:generateContent".format(model)
-    d = _http_json(url, {"Content-Type": "application/json", "x-goog-api-key": key},
-                   {"contents": [{"parts": [{"text": prompt}]}]})
+    # Gemini: generationConfig.responseJsonSchema takes standard JSON Schema (nullable type arrays included)
+    d = _with_schema("gemini", url, {"Content-Type": "application/json", "x-goog-api-key": key},
+                     {"contents": [{"parts": [{"text": prompt}]}]}, schema,
+                     lambda b, s: dict(b, generationConfig={"responseMimeType": "application/json",
+                                                            "responseJsonSchema": s}))
     return "".join(p.get("text", "") for p in d["candidates"][0]["content"]["parts"]).strip()
 
 
@@ -1415,9 +1532,6 @@ def _xai_default_model(key: str) -> str:
     return pick
 
 
-_schema_refused: Dict[str, str] = {}     # provider -> why it would not take a schema (then we stop sending one)
-
-
 def call_xai(prompt: str, model: str, schema: Optional[dict] = None) -> str:
     key = os.environ.get("XAI_API_KEY", "")
     model = model or _xai_default_model(key)
@@ -1428,17 +1542,8 @@ def call_xai(prompt: str, model: str, schema: Optional[dict] = None) -> str:
     # Sticky routing: xAI caches prompt prefixes per server, and only this header keeps our calls on one server.
     # Without it 19% of input was cached across 6,344 calls (docs/TOKEN_ECONOMY.md, T1).
     head["x-grok-conv-id"] = os.environ.get("CEREBRO_CACHE_ID", "cartagena-1600")
-    d = None
-    if schema is not None and "xai" not in _schema_refused:
-        try:        # the provider itself holds the answer to the schema (xAI: response_format json_schema)
-            d = _http_json(url, head, dict(body, response_format={
-                "type": "json_schema", "json_schema": {"name": "decision", "strict": True, "schema": schema}}))
-        except RuntimeError as e:
-            if "HTTP 400" not in str(e) and "HTTP 422" not in str(e):
-                raise
-            _schema_refused["xai"] = str(e)[:300]      # fall back to JSON asked for in the prompt only
-    if d is None:
-        d = _http_json(url, head, body)
+    d = _with_schema("xai", url, head, body, schema, lambda b, s: dict(b, response_format={
+        "type": "json_schema", "json_schema": {"name": "decision", "strict": True, "schema": s}}))
     u = d.get("usage") or {}
     LAST_USAGE.clear()
     # Reasoning models bill their hidden reasoning as output; count it, or the budget is understated.
@@ -1450,14 +1555,14 @@ def call_xai(prompt: str, model: str, schema: Optional[dict] = None) -> str:
     return d["choices"][0]["message"]["content"].strip()
 
 
-def call_anthropic(prompt: str, model: str) -> str:
+def call_anthropic(prompt: str, model: str, schema: Optional[dict] = None) -> str:
     key = os.environ.get("ANTHROPIC_API_KEY", "")
-    d = _http_json("https://api.anthropic.com/v1/messages",
-                   {"Content-Type": "application/json", "x-api-key": key,
-                    "anthropic-version": "2023-06-01"},
-                   {"model": model, "max_tokens": 1200,
-                    "messages": [{"role": "user", "content": prompt}]})
-    return "".join(b.get("text", "") for b in d.get("content", [])).strip()
+    # Anthropic: output_config.format json_schema (structured outputs; needs additionalProperties: false on objects)
+    d = _with_schema("anthropic", "https://api.anthropic.com/v1/messages",
+                     {"Content-Type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01"},
+                     {"model": model, "max_tokens": 1200, "messages": [{"role": "user", "content": prompt}]}, schema,
+                     lambda b, s: dict(b, output_config={"format": {"type": "json_schema", "schema": s}}))
+    return "".join(b.get("text", "") for b in d.get("content", []) if b.get("type", "text") == "text").strip()
 
 
 def call_local(prompt: str, model: str, schema: Optional[dict] = None) -> str:
@@ -1499,6 +1604,24 @@ PROVIDER_CALLS = {"gemini": call_gemini, "xai": call_xai, "anthropic": call_anth
 # SECTION 11 -- CEREBRO CLASS
 # =============================================================================
 
+def _memory_turn(d: dict) -> int:
+    """The last turn a saved memory saw (its newest row)."""
+    return max([int(x["turn"]) for x in (d.get("rows") or [])] or [0])
+
+
+def _check_memory_entry(d: dict) -> None:
+    """Raise unless a saved memory has the shape the briefing reads: a wrong one would load and then fail every
+    turn, leaving the whole cast silent (QA 2026-12-07, PR #42, finding 3)."""
+    need = {"rows": ("turn",), "orders": ("turn", "outcome"), "lessons": ("turn", "text"), "expectations": ("turn",)}
+    if not isinstance(d, dict):
+        raise ValueError("not an object")
+    for key, fields in need.items():
+        for x in d.get(key) or []:
+            if not isinstance(x, dict) or any(f not in x for f in fields):
+                raise ValueError("{}: an entry lacks {}".format(key, fields))
+            int(x["turn"])
+
+
 class Cerebro:
     """
     Feed it turn logs with submit(); read what the city is thinking with
@@ -1538,16 +1661,19 @@ class Cerebro:
         # Cast houses: what they ordered, what came of it, their plan and standing.
         self.mem: Dict[str, HouseMemory] = {}
         self.reflect_every = int(os.environ.get("CEREBRO_REFLECT_EVERY", "10"))
-        # A cast house is asked at least every this many turns, and sooner when
-        # something changes (HouseMemory.wake_reasons). 1 = every turn.
-        self.decide_every = int(os.environ.get("CEREBRO_DECIDE_EVERY", "3"))
+        # A cast house is asked when something touches it (HouseMemory.wake_reasons, and the
+        # letters, debts, cases and Cabildo business in politics_news), and otherwise only
+        # at a check-in this many turns after its last order. 1 = every turn.
+        # (docs/TOKEN_ECONOMY.md, T2: about 94% of decisions on the old 3-turn cadence were HOLD.)
+        self.decide_every = int(os.environ.get("CEREBRO_DECIDE_EVERY", "8"))
         self.stats = {"calls": 0, "errors": 0, "last_error": "", "last_latency_s": 0.0,
                       "turns_seen": 0, "turns_skipped": 0,
                       "actions_applied": 0, "actions_rejected": 0,
                       "tokens_in": 0, "tokens_out": 0, "cost_usd": 0.0,
                       "budget_usd": self.budget_usd, "budget_stopped": False,
                       "reflections": 0, "plans_new": 0, "plans_kept": 0,
-                      "cast_turns_rested": 0, "cast_turns_missed": 0}
+                      "memory_pages": 0, "memory_chars": 0,      # the memory page as written for a house, and its length
+                      "cast_turns_rested": 0, "cast_turns_missed": 0, "woken_by_event": 0, "woken_by_checkin": 0}
         # One row per model call, for the run report (run_report): who, why, how long, what it cost.
         self.call_log: deque = deque(maxlen=20000)
         # Per house, over the whole run: decisions the model answered, and how many of them were HOLD.
@@ -1678,6 +1804,8 @@ class Cerebro:
                 if why:
                     sp["_why"] = why
                     batches.append([sp])
+                    only_checkin = all(w.endswith("turns since your last order") for w in why)
+                    self.stats["woken_by_checkin" if only_checkin else "woken_by_event"] += 1
                 else:
                     self.stats["cast_turns_rested"] += 1
         else:
@@ -1725,7 +1853,7 @@ class Cerebro:
             try:
                 LAST_USAGE.clear()
                 fn = PROVIDER_CALLS[self.provider]
-                # A provider that takes no schema (gemini, anthropic) is called without one: asked once,
+                # A provider whose call takes no schema (a custom one) is called without one: asked once,
                 # so the ledger has one row per call that reached the provider.
                 if schema is not None and _takes_schema(fn):
                     raw = fn(prompt, self.model, schema)
@@ -1926,7 +2054,7 @@ class Cerebro:
             m = self.mem.setdefault(name, HouseMemory(name))
             if results is not None:
                 for r in results:
-                    m.record_order(city["turn"], r["text"], r["applied"], r["message"])
+                    m.record_order(city["turn"], r["text"], r["applied"], r["message"], r.get("gate", ""), r.get("lack"))
             else:
                 m.record_order(city["turn"], action, applied, result)
             self.stats["plans_" + m.set_plan(city["turn"], got.get("plan", ""))] += 1
@@ -2000,22 +2128,114 @@ class Cerebro:
             m = self.mem.setdefault(name, HouseMemory(name))
             note = shortage_note((tl.get("agent_actions") or {}).get(name, []))
             stock = float((me.get("inventory") or {}).get(good, 0.0) or 0.0) if good else 0.0
-            m.observe(city["turn"], good, price, made, sold, sp["_rev"], sp["_workers"], sp["_gold"], w, rank, rival, note, stock, rivals)
+            margins: Dict[str, float] = {}
+            _economics(me, tl, margins)
+            m.observe(city["turn"], good, price, made, sold, sp["_rev"], sp["_workers"], sp["_gold"], w, rank, rival, note, stock, rivals,
+                      margin=margins.get(good) if good else None)
             m.close_last_order()
             m.score_expectations()
             sp["_score"] = "worth {:,.0f} PoE (cash + stock), rank {} of {} houses".format(w, rank, len(ranking))
-            sp["_tabs"] = (m.tabs(city["turn"]) + gremio_lines(tl, name, good, sorted(rivals)) + petition_lines(tl, name)
+            page = m.tabs(city["turn"])
+            self.stats["memory_pages"] = self.stats.get("memory_pages", 0) + 1
+            self.stats["memory_chars"] = self.stats.get("memory_chars", 0) + sum(len(x) + 1 for x in page)
+            sp["_tabs"] = (page + gremio_lines(tl, name, good, sorted(rivals)) + petition_lines(tl, name)
                            + inbox_lines(tl, name) + relation_lines(tl, name) + household_lines(tl, name) + intel_lines(tl, name)
                            + politics_lines(tl, name))
             sp["_has_rival"] = bool(rivals)
-            sp["_gremio_news"] = gremio_news(tl, name, good) + petition_news(tl, name) + inbox_news(tl, name)
+            sp["_gremio_news"] = gremio_news(tl, name, good) + petition_news(tl, name) + inbox_news(tl, name) + politics_news(tl, name)
             self._succession(tl, name, sp, m)
+            who = character_words(tl, name)              # after the succession: an heir is another man, with his own want
+            if who:
+                sp["persona"] = "{} {}".format(sp.get("persona", ""), who).strip()
+            sp["_laurels"] = laurel_line(tl, name)
 
     def _seen_before(self, name: str, rows: List[str]) -> List[str]:
         try:
             return seen_before(rows, self.mem[name].followed()) if name in self.mem else rows
         except Exception:
             return rows
+
+    # -- memory that outlives the process (architecture review F6) -------------------------------------
+    MEMORY_FILE_VERSION = 1
+
+    def memory_state(self) -> dict:
+        """Every house's memory, as plain data, with what tells one run's memory from another's: the last turn
+        any house saw, the cast, each seat's present head (a succession) and the lines not to say again.  A copy:
+        nothing in it is shared with the live memories."""
+        with self._lock:
+            state = {"version": self.MEMORY_FILE_VERSION,
+                     "turn": max([_memory_turn(m.to_dict()) for m in self.mem.values()] or [0]),
+                     "cast": list(self.cast or []),
+                     "tempers": dict(self.__dict__.get("_tempers") or {}),
+                     "voices": {n: list(v) for n, v in self.memory.items()},
+                     "houses": {n: m.to_dict() for n, m in self.mem.items()}}
+            return json.loads(json.dumps(state, ensure_ascii=False, default=str))
+
+    def load_memory_state(self, state: dict, world: Optional[dict] = None) -> List[str]:
+        """Put saved memories back. Returns the names loaded; `self.memory_refused` says why none were.
+        `world` is the world they are loaded beside ({"turn", "seed", "scenario"}): a memory from another turn,
+        seed or scenario is refused whole, because a house that remembers turn 40 in a world at turn 0 is never
+        woken and then reads two runs' books as one (QA 2026-12-07, PR #42).  A newer file version, a file of the
+        wrong shape or an entry that will not parse is skipped and never stops the run: memory is an enhancement,
+        not a dependency."""
+        self.memory_refused = ""
+        try:
+            if int(state.get("version") or 0) > self.MEMORY_FILE_VERSION:
+                self.memory_refused = "written by a newer version"
+                return []
+            houses = dict(state.get("houses") or {})
+            turn = int(state["turn"]) if "turn" in state else max([_memory_turn(d) for d in houses.values()] or [0])
+        except Exception:
+            self.memory_refused = "not a memory file"
+            return []
+        if world is not None:
+            now = int(world.get("turn") or 0)
+            try:                       # the record says which world turn the memory was written beside: on the server the
+                beside = int(state["world_turn"])        # brain thinks on its own thread and may trail it (QA re-check, N1)
+            except Exception:
+                beside = turn
+            if beside != now or turn > now:
+                self.memory_refused = "it remembers up to turn {}, the world is at turn {}".format(max(turn, beside), now)
+            for key in ("seed", "scenario"):
+                if state.get(key) is not None and world.get(key) is not None and str(state[key]) != str(world[key]):
+                    self.memory_refused = "its {} is {}, the world's is {}".format(key, state[key], world[key])
+            if self.memory_refused:
+                return []
+        loaded = []
+        for name, d in houses.items():
+            try:
+                _check_memory_entry(d)
+                m = OfficeMemory.from_dict(d) if name == GOVERNOR else memory_from_dict(d)
+                m.name = name
+            except Exception:
+                continue
+            with self._lock:
+                self.mem[name] = m
+            loaded.append(name)
+        tempers, voices = state.get("tempers"), state.get("voices")
+        if isinstance(tempers, dict):
+            self.__dict__.setdefault("_tempers", {}).update(
+                {str(n): str(t) for n, t in tempers.items() if n in loaded and t in PERSONAS})
+        if isinstance(voices, dict):
+            for n, lines in voices.items():
+                if isinstance(lines, list):
+                    self.memory[str(n)] = deque([str(x) for x in lines], maxlen=5)
+        return loaded
+
+    def save_memory(self, path: str, world: Optional[dict] = None) -> None:
+        tmp = path + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(dict(self.memory_state(), **(world or {})), f, ensure_ascii=False, indent=1)
+        os.replace(tmp, path)                    # never leave half a file where a good one was
+
+    def load_memory(self, path: str, world: Optional[dict] = None) -> List[str]:
+        try:
+            with open(path, encoding="utf-8") as f:
+                state = json.load(f)
+        except (OSError, ValueError):
+            self.memory_refused = "the file is missing or is not JSON"
+            return []
+        return self.load_memory_state(state, world)
 
     def _succession(self, tl: dict, name: str, sp: dict, m: HouseMemory) -> None:
         """A new head takes the seat: his own temperament, a blank creed, his father's lessons as inherited."""
@@ -2093,7 +2313,7 @@ class Cerebro:
             pass
         sp["_tabs"] = L + politics_lines(tl, GOVERNOR) + inbox_lines(tl, GOVERNOR) + relation_lines(tl, GOVERNOR)
         sp["_has_rival"] = False
-        sp["_gremio_news"] = inbox_news(tl, GOVERNOR)
+        sp["_gremio_news"] = inbox_news(tl, GOVERNOR) + politics_news(tl, GOVERNOR)
         g = res.get("governor") or {}
         if g:
             sp["persona"] = "{} You are {}: {}.".format(PERSONAS["Gobernador"], g.get("name", ""), g.get("temper", ""))

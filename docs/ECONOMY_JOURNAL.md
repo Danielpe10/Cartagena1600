@@ -1,0 +1,335 @@
+# Cartagena 1600 — economy journal
+
+**Status:** living; started 2026-12-09 · **Owner:** Daniel decides; every session that changes the economy writes here · **Read first:** this file's last three entries, then `ECONOMY_REVIEW_2026-12-09.md`
+
+The simulation is the base of the game. Every change to it is judged by evidence, and the evidence is kept here. One entry per change or finding, newest last. Rulings are indexed in `DECISIONS.md`, and longer analysis goes in a dated review.
+
+## How to write an entry
+
+- **Question.** What was asked or found, and by whom.
+- **Change.** What the code now does: the branch, the commit, and the setting that turns it off.
+- **Evidence.**
+  - The command that reproduces it, with seeds, turns, start and scenario.
+  - The scorecard before and after (`python tools/econ_scorecard.py --label <name> --write`). It writes `scriptoutputs/eval_econ_<name>.md`, which is kept in git.
+  - Any probe of the one thing changed.
+  - Every figure must come from a run, never from memory.
+- **Review.** The QA note (`docs/reviews/`) and what it found.
+- **Decision.** Daniel's ruling, or what waits for him.
+- **Open.** What the evidence shows that is not yet fixed.
+
+The scorecard measures the targets of `WORKSTREAM_ECONOMY_REVIEW.md` §5 on the `cartagena_1600` scenario, from the 1586 start, over 200 turns, on seeds 1700, 42, 7, 11, 99 and 123. Two cautions about the numbers:
+- Rule-only runs: free, no model.
+- One seed is one story; read the six together.
+
+## Scoreboard
+
+Each column is one scorecard. Its file is named in the header.
+
+| Measure (target) | `main` b47e923 (`eval_econ_main-b47e923.md`) | PR #58 22d75db (`eval_econ_pr58-22d75db.md`) | Class purses (`eval_econ_class-purses.md`) |
+|---|---|---|---|
+| Unexplained money, worst turn (< 1.0) | 0.0 | 0.0 | 0.0 |
+| Houses failed at turn 100 (≈ ≤ 4) | 0 | 0 | 0.5 |
+| Houses failed at turn 200, six seeds | 25 | 31 | 18 |
+| Goods at a bound 10 turns running (≤ 3) | 0 | 0.17 | 0 |
+| Contentment from turn 50 (≥ 0.55) | 0.687 | 0.775 | 0.701 * |
+| Poor / middle / high | 0.709 / 0.679 / 0.584 | 0.803 / 0.769 / 0.624 | 0.716 / 0.693 / 0.619 * |
+| Households' spending ÷ what they asked (≥ 0.6) | 0.343 | 0.323 | 0.333 |
+| Hands at work ÷ room (≥ 0.6) | 0.460 | 0.441 | 0.467 |
+| Houses' share of the money | 0.940 | 0.943 | 0.931 |
+| Bread / fresh fish / flour / grain basket | 0.33 / 0.54 / 0.60 / 0.81 | 0.44 / 0.88 / 0.82 / 0.84 | 0.46 / 0.83 / 0.75 / 0.75 |
+
+\* With class purses, contentment is what each class bought with its own purse. Before, it was the town's purchases shared among the classes by their baskets. The two are not the same measure: the class-purses figure is the stricter one, and the honest one.
+
+**Failing on every build:**
+- **Households' spending against what they ask: about a third, against a target of 0.6.** The city asks for more than it can pay for. This was measured on 2026-12-01 and is still so.
+- **Hands at work against room for them: under half, against 0.6.**
+
+Neither has an owner yet.
+
+---
+
+## Entries
+
+### 2026-12-09 — Substitution never worked; rebuilt (E37, PR #58)
+
+**Question.** The run review of 2026-12-08 found one baker with 49,206 pesos. Daniel asked for substitution that works for every good and for the economy to be the game's strongest part.
+
+**Found.** `town._apply_food_substitution` never moved anything. It read a per-class table the town's demand is not. Tomas had found this on 2026-12-04; it stayed on `main`.
+
+**Change.** On branch `economy-demand-review`:
+- `config.SUBSTITUTES`: households turn to a substitute on price and when sellers run out. They buy only what is for sale, after the substitute's own buyers, and it counts toward contentment.
+- `SUBST_DEPTH = 0` turns it off.
+
+**Evidence.**
+- `python tools/staples_probe.py`. Six seeds, 100 turns: population 16,254 → 17,304; contentment 0.634 → 0.659; fresh fish basket 0.61 → 0.78.
+- With it off, the turn log is identical to `main` (QA).
+
+**Review.** `reviews/2026-12-09_c16-qa_economy-demand-review.md` was AMBER: six findings, all fixed. The re-check (`…-recheck.md`) was AMBER again: the review's §9-§11 figures had been measured on an earlier commit, and two switches had no tests. These were fixed in 22d75db.
+
+**Open.** A lone baker at 3.5× base still makes about 67,000 in 100 turns, against about 8,000 under its rules. Bread is inelastic, so substitution cannot break it.
+
+### 2026-12-09 — The staple works make 1.5 a hand (E37, PR #58)
+
+**Question.** Daniel: substitution is not enough if the substitutes are not there; make the staple works more productive.
+
+**Change.** `config.STAPLE_LABOUR_MULT`: grain, fresh fish, flour, bread and salted fish make 1.5 a hand. It reaches output, input stocking, back-pressure and hiring.
+
+**Evidence.**
+- Six seeds, 100 turns:
+
+  | Setting | Population | Contentment | Failures |
+  |---|---|---|---|
+  | 1.0 (substitution only) | 17,304 | 0.659 | 0 |
+  | 1.5 | 17,747 | 0.700 | 0 |
+  | 2.0 | 17,743 | 0.704 | 0.17 |
+
+- 1.5 was chosen. Grain limits the chain beyond it.
+- One bakery is held by flour, not by hands: at most 36 loaves in a turn with 6 hands, about 6 a hand, against about 146 asked.
+
+**Open.**
+- Grain is the root staple. Its basket barely moves with any setting.
+- PR #58's 200-turn scorecard has 31 houses failing against 25 on `main`. The one shared purse bought food substitutes before luxuries.
+
+### 2026-12-09 — Daniel's rulings: class purses, licence first, relation is gifts (E38, E39)
+
+- **E39.** Each class buys from its own purse ("approved cure").
+- **E38 completed.**
+  - Of the three grants, the licence comes first (before the obligado del abasto and the encomienda).
+  - The "good relation with the Governor" a licence needs is gifts: the favour the politics book counts (`politics.favour`, gifts halving in 8 turns).
+
+### 2026-12-09 — Each class buys from its own purse (E39, branch `class-purses`)
+
+**Change.**
+- **Demand by class.** `town.class_shares` and `town.class_parts` split each good's demand among the poor, the middle and the high. What a class buys for its own kitchen is its own; the rest is shared by the classes' rows of `STRATA_BASE_DEMAND`, weighed by headcount. Goods no row names go by `config.CLASS_BUYER`.
+- **Buying.** `market._fill_consumer_demand` buys each class's part with its own gold. A short offer is shared by what each class still wants, each class within its purse. Substitution works class by class.
+- **Contentment.** Each class's contentment is what it bought, plus what its substitutes met.
+- **Gremios.** A guild's members share what the classes can pay for.
+- **Off switch.** `config.CLASS_PURSES = False` brings back the one pooled purse.
+
+**Evidence.**
+- The scoreboard above (after the QA fixes). 18 houses failed, against 25 on `main` and 31 on PR #58. That is the cure for PR #58's extra failures. The first scorecard, before the fixes, gave 21.
+- On the 1600 start and the other rosters (seeds 1700 and 42, 100 turns, before the QA fixes): failures 16 → 13 against `main` (`default` 5 → 3 and 4 → 3; `ciudad` 3 → 2 and 4 → 4; `cartagena_1600` 0 → 1 and 0 → 0). Population ends 4 to 8% lower on `cartagena_1600` and `default`. Growth there is held by housing.
+- Tests: `tests/test_class_purses.py`, five tests:
+  - an empty purse buys nothing;
+  - the poor do not pay for chocolate;
+  - a short offer is shared within purses;
+  - contentment is what each class got;
+  - money balances in a rule run.
+- Four tests changed:
+  - The E20 contentment tests now clear the classes' purchases. They test the pooled reckoning, which is still used when `CLASS_PURSES` is off.
+  - The guild test now has both members ask the floor each turn, as a member keeping it does. Before, it passed with sharing removed (QA finding 1).
+  - In `tests/test_substitution.py`, the contentment test clears the class credit too, and the after-the-luxuries test gives the high class the purse and both goods.
+
+**Open.**
+- Half a house a seed fails before turn 100 (none on `main` or PR #58): La Casa Flamenca (turn 78 on seed 42, 80 on seed 7) and El Armador Criollo (turn 65 on seed 123), export merchants that sell nothing to the town. With purses off, Flamenca recovers. Why: not yet traced (QA, finding "early failures").
+- **The middle class's money sits unspent** (QA finding 4). With purses on, the middle purse peaks at 7,000 to 28,000 between turns 30 and 150 on every seed (about 1,300 to 2,700 with purses off); on seed 7 it holds 23,659 at turn 200, about 10% of the money. The goods it wants are short (bread: 3.7 bought of 24.3 wanted). The cure is supply (licences), and money that waits for goods is idle money.
+- The high class is the least content (0.62): its luxuries are not made in the 1586 scenario.
+- Bread's basket is 0.46 for the town, and about 0.26 to 0.30 for the poor (seeds 1700 and 42, turns 150 to 200).
+- Clothing demand swings from 9 to 61 a turn in the guild test's run, on both the pooled and the class purses. Not traced.
+
+### 2026-12-09 — QA on the class purses: AMBER, fixed (branch `class-purses`)
+
+**Review.** `reviews/2026-12-09_c16-qa_class-purses.md`. The claims held in 24 runs: four rosters, both starts, three eras, purses on and off, a player, a save and load. Unexplained money stayed 0.0 and no purse went below 0. Seven findings:
+
+| Finding | Status |
+|---|---|
+| 1. The guild test passed with sharing removed | **Fixed.** Members ask the floor each turn; the test fails with sharing removed |
+| 2. Most of the new behaviour had no test | **Fixed.** Five tests: a class in debt, price-moved demand by class, headcount, the kitchen, the pooled purse when off. Each fails with its defect put back. Not covered: the guild cap reckoned on full want |
+| 3. A negative class purse was refunded from nothing | **Fixed.** A class spends only what its purse holds and is never refunded. The old "no budget is no stop" rule now applies only to the pooled purse |
+| 4. The middle class's money sits unspent | **Open.** Recorded above |
+| 5. Hard-coded class shares | **Fixed** (`config.STRATA_*_SHARE`) |
+| 6. `CLASS_PURSES = False` drifted from 22d75db on seed 1700 | **Fixed.** One buyer now takes the pooled purse's arithmetic exactly; seeds 1700 and 42 hash identical over 200 turns |
+| 7. Journal wording | **Fixed** (this file) |
+
+**Evidence.** Scorecard re-run after the fixes (`eval_econ_class-purses.md`): 18 houses failed, against 21 before the fixes. The house-builders are 12 of the 18 (tejar 4, lime kiln 3, sawmill 3, brick kiln 2). 535 tests pass.
+
+### 2026-12-09 — Rulings: licences revoked to the Crown, the player pays the same; needs on Victoria 3's model (E38, E40)
+
+- **E38.** The Governor can revoke a licence; the building passes to the Crown. The player pays the same as a house. Still open: the estanco in the first build.
+- **E40.** Demand is to be rebuilt as needs satisfied by goods (Victoria 3). Scoped in `NEEDS_DESIGN.md`, not built. The first step (N1) must hold today's spending within 5% before anything moves.
+
+### 2026-12-10 — Licences to open a business: the order FOUND (E38, branch `licences-e38`)
+
+**Question.** Ruling E38: a house needs a licence for each new building, paid to the Governor's treasury at the cost of building it, and given only to a house in his favour. Daniel, 2026-12-10: build it without the estanco. Until now no house could open a business at all, so a lone seller of a staple had no rival (review §6).
+
+**Change** (commits b93fbd7 and, after QA, 827c3a9).
+- **The order.** `FOUND <the building's own name> [thatch|timber|stone]`, for example `FOUND panadería`. It is in `agent_actions.VERBS` (46 verbs) and the ontology, is read from words and from a typed order, and passes the same gates for every house.
+- **The gates.**
+  - Legality: licences are on, the trade belongs to the era, and the house's favour with the Governor is at least `GOV_RULE_FAVOUR_LICENCE` (60, from gifts).
+  - Standing: a live house that runs buildings of its own.
+  - Rate: `FOUND_MAX_OPEN` (1) new building under way per house.
+  - Means: cash for the licence and the first turn of the work.
+- **The money.** The licence costs `LICENCE_FEE_MULT` (1.0) × the building's work at base prices, the figure a player's new building is charged for its work. It goes at once from the house to the Real Caja (the Governor's treasury), inside the city, and is not returned if the work is abandoned.
+- **The tax.** A founding sets the house's alcabala tier from its licences: a hacendado who founds a mill or a workshop stops being exempt. Only a founding does this. The Governor's `GRANT` and `REVOKE` and the Cabildo's trade licence change the licences and leave the tier as it was, as they did before this change (QA re-check, finding 2).
+- **The building.** It is a work of the works book (`obras.py`, kind "new"): the house buys its materials and pays its labour, and it serves when the work is done. It carries its own licence (`building.licence`). The buildings a world starts with hold theirs.
+- **The briefing.** A house that could pass the gates is offered at most `FOUND_OFFER_MAX` (2) trades, its own chains first and then the dearest goods. A house with the cash and not the favour gets one line saying what the Governor asks.
+- **Rule houses** (ruling A3) found through the same gates: `agent_actions.rule_house_founds`, called from `obras.rule_turn`. When a good has averaged `RULE_FOUND_PRICE_MULT` (1.5) × its base over `RULE_FOUND_TURNS` (6) turns, the richest house that can carry it gives the Governor what his favour asks and founds the works that make it; one founding a turn, no second founding of a trade within `RULE_FOUND_COOLDOWN` (12) turns, and none while a new works of that trade is still being built anywhere in the city. **It is off** (`config.RULE_FOUND_ON = False`): see the evidence.
+- **Off switches.** `config.LICENCES_ON = False` refuses every licence. With `RULE_FOUND_ON` off, a rule-only run is the run of `main` b4cedcf: the golden run is unchanged.
+
+**Evidence.** All runs: `cartagena_1600`, 1586 start, seeds 1700, 42, 7, 11, 99 and 123, rule-only.
+
+1. *Entry works, in the test case of review §6.* `python tools/staples_probe.py --baker 3.5 --turns 100`, then the same with `--found 10`. With `--found`, at turn 10 the richest house that bakes no bread gives the Governor what his favour asks and orders `FOUND panadería`, from its own cash and through the gates. Means over the six seeds; the second column is a run of 616597c (the first run, on b93fbd7, was before the tax fix: every entrant here is a farm-only house, which now pays alcabala on its bread, and bread ended at 9.35 then):
+
+| The one baker asks 3.5× base, 100 turns | No entry | A second bakery by licence at turn 10 |
+|---|---|---|
+| The baker's cash at the end | 40,784 | 7,055 |
+| Bread's price at the end | 43.74 | 12.15 |
+| Bread's basket got | 0.52 | 0.69 |
+| Flour's basket got / flour's price | 0.45 / 2.82 | 0.17 / 3.18 |
+| Population at the end | 11,844 | 14,690 |
+| Contentment | 0.581 | 0.611 |
+| Houses failed, a seed | 0.83 | 0.17 |
+
+   The second bakery came into service between turns 17 and 24 (the work is two turns; the rest is waiting for materials). It baked 2,785 to 4,828 loaves, and no founder failed: they ended with 16,548 to 36,003 pesos. Flour is now the limit: the two bakeries bid for the same mill's flour.
+
+2. *With the rule off, nothing moves.* `python tools/econ_scorecard.py --label licences-found --write` (`scriptoutputs/eval_econ_licences-found.md`) is the class-purses scorecard figure for figure: 18 houses failed, contentment 0.701, unexplained money 0.
+
+3. *The rule houses' founding makes the city worse.* `python tools/econ_scorecard.py --set RULE_FOUND_ON=True --label licences-rule-found-on --write` (`scriptoutputs/eval_econ_licences-rule-found-on.md`, on 827c3a9):
+
+| Six seeds × 200 turns | Rule off | Rule on |
+|---|---|---|
+| Houses failed at the end | 18 | 39 |
+| Houses failed at turn 100 | 3 | 7 |
+| Contentment from turn 50 | 0.701 | 0.707 |
+| Hands at work ÷ room | 0.467 | 0.365 |
+| Houses' share of the city's money | 0.931 | 0.854 |
+| Population at the end, mean | 25,000 | 22,937 |
+| Bread / flour basket | 0.46 / 0.75 | 0.63 / 0.61 |
+| Unexplained money | 0 | 0 |
+
+   Before the QA fix (b93fbd7, the rule blind to works being built) 42 houses failed. More patient settings on b93fbd7, same six seeds: 24 turns dear with a 48-turn cooldown, 35 failed; 2.5× base, 33; 24 turns, 48 cooldown and 2.0× base, 24. None beats the rule off (18), and population ends lower in all of them (21,498 to 22,556 on average).
+
+   **Why, traced on seeds 123 and 1700 (b93fbd7, 1586 start, 200 turns):**
+   - *The foundings bunch after the fire.* Seed 123: 14 foundings, 13 of them between turns 7 and 37. Seed 1700: 10, all between turns 7 and 36. Prices are dear then because the city is burned.
+   - *The same trade is entered again and again.* Seed 123: three bakeries, three smithies, three salting works. Seed 1700: smokehouses at turns 12, 24 and 36, the second founded before the first served (a founded works took 13 to 21 turns to serve; QA, finding 3 and the re-check). Buildings in the city go from 43 to 53.
+   - *Staples are made in plenty and their prices fall.* Seed 123: bread baked 12,145 → 18,707, fresh fish 9,968 → 19,666; bread ends at 7.5 against 10.1, salted fish at 3.2 against 6.0. On seed 1700 smoked fish falls from 45 to 6 or 7, against 10 or 11 with the rule off (QA).
+   - *Households then spend less in all.* Seed 123, 200 turns: the middle class spends 186,417 against 240,105, the poor 184,440 against 198,896, the high 178,081 against 200,832: about 91,000 less, 14%. The middle's income hardly moves (241,202 against 246,817) and its purse ends at 47,109 against 1,287. Cheaper food is not replaced by other buying: this is the idle money of the class-purses entry, much larger.
+   - *More buildings share less revenue.* Seed 123: the houses hold 153,850 at the end against 214,623, and profits paid to owners fall by 24,591.
+   - *Who fails.* Mostly houses that founded nothing: 9 of 13 on seed 123, 6 of 7 on seed 1700, among them the makers already in the trades entered (Tahona Espinoza, Molino del Río, Ahumadero El Humo, which ends with 13,256 when the rule is off) and the makers of building materials. Founders: 4 of 11 on seed 123, 1 of 9 on seed 1700.
+   - *Not the cause:* the founders' cash (above); the fees and gifts (seed 1700: 4,150 and 574, against a fall of about 40,000 in the houses' gold; QA); hands drawn away (live buildings that were not founded are at 0.493 of room with the rule on and 0.492 off; the measure falls because failed houses and new buildings count as empty room; QA).
+   - *A note on tools:* no house in this city makes tools, so their price always reads dear, and the smithies founded made little (463 and 705 tools in 170 turns; QA).
+
+4. *Tests.* `tests/test_licences.py`, 20 tests (one slow): the order's shape in words and typed; no licence without favour, and nothing paid; the threshold is the rule Governor's; the fee equals the work's cost and reaches the Real Caja with no money made or lost; means and rate; a dry run changes nothing; the off switch; a trade outside the era; the founded bakery comes into service and bakes, with no unexplained money over 25 turns; a save carries the licence and the work; the briefing offers only what would pass; the rule founds what is dear, gives first, respects the cooldown, founds nothing it cannot carry, passes over a house that already runs those works and a trade still being built, and is off by default; the standing gate; the tax tier after a founding; an abandoned founded work counts its fee as lost, and a work without a licence reports as before. The worst-case briefing test now also runs with a cast that is rich and in favour: 8,961 tokens of 9,000 with its two FOUND lines (9,022 with three longer ones, before the fix). Full suite: 574 passed. Ruff clean. Ontology check clean.
+
+**Review.** Re-check, `reviews/2026-12-10_c16-qa_licences-e38_recheck.md`: AMBER on 616597c. Fixes 1, 4, 5, 6a and 6b hold and 3 holds in part; with the rule off six turn-log hashes equal `main`; his new findings were this entry's stale figures (corrected here) and the three items marked "re-check" under Open. First review, `reviews/2026-12-10_c16-qa_licences-e38.md`: AMBER on 7ba036f. The off switch (five turn-log hashes equal to `main`), money, save and load, the gates and every figure above held. Findings:
+
+| Finding | Status |
+|---|---|
+| 1. A briefing with three FOUND lines passed its budget (9,022 of 9,000) | **Fixed.** Two shorter lines; the worst-case test covers it |
+| 2. This entry joined a 1600-start run to the 1586 runs | **Fixed** (evidence 3, rewritten from traced runs) |
+| 3. The rule founds a trade again before the first works serves | **Fixed in part.** The rule now waits while one is being built; the rule still fails houses and stays off |
+| 4. No test for the standing gate or for "already runs those works" | **Fixed.** Not covered: a fee taken on a dry run, which `preview` undoes |
+| 5. A farm-only house that founds a workshop sold free of alcabala | **Fixed.** The tier follows the licences |
+| 6a. The gift's margin written in the code | **Fixed** (`RULE_FOUND_GIFT_MARGIN`) |
+| 6b. An abandoned founded work says "0 pesos perdidos" and keeps its grant | **Fixed** after Daniel's ruling (below): the notice counts the fee as lost. The grant stays on the book, as a record of what was paid for |
+| 6c. FOUND's trade names join the `where` list other orders read | **Open** |
+
+**Decision.** Daniel, 2026-12-10, in session, answering the three questions of pull request 61:
+- **An abandoned founded work: no return.** The fee stays in the Real Caja. The notice of the abandoned work now counts it with what the house lost (`obras._abandon`).
+- **The tax tier: good.** A hacendado who founds a workshop pays alcabala like any workshop.
+- **A gift that reaches favour 60 also earns the old trade licence from a rule Governor: accepted.** Nothing is changed.
+
+The rule houses' founding stays off.
+
+**Open.**
+- **Rule houses' founding fails houses** (evidence 3): entry into staples lowers what households spend in all. Slower entry helps and does not cure it. The cure is on the demand side: something else to buy with what is saved on food (the needs work, E40) and the goods the middle class lacks.
+- **Not traced:** why population ends lower with the rule on though food is cheaper (seed 123: housing works paid to the poor fall from 9,900 to 2,500); why the city's money stock falls by about 26,000 on seed 1700 (QA).
+- **The rule founds a trade again the turn after the first works serves** (re-check, finding 3; seed 1700: the smithy serves at turn 24 and is founded again at 25). The six-turn price average has not yet seen the new maker. The rule is off.
+- **The alcabala tier after a `GRANT` or `REVOKE`** (re-check, finding 2): a hacendado given a trade licence stays exempt; a founder whose industry licence is revoked keeps paying. For Daniel: should the tier follow every licence change, or only a founding?
+- **`RULE_FOUND_GIFT_MARGIN` below about 0.5** makes rule houses give and then be refused, because the gift is rounded to whole pesos (re-check, finding 5). The config line says so.
+- **Tools** have no maker in this city: the rule should leave a good out while nobody makes it, or the roster needs a smith.
+- **A model Governor has no say yet.** The favour threshold decides, whoever plays the Governor. His own grant or refusal needs a request on his docket.
+- **Revocation.** The Governor's `REVOKE` still takes only the three old licences (trade, industry, farm). A building's licence revoked, and the building passing to the Crown, is not built.
+- **The player** opens a building as before, without a licence or the favour; ruling E38 says the player pays the same.
+- **A gift for a licence also earns the old trade licence** (accepted by Daniel, above). A rule Governor gives a trade licence to any house at favour 60 (`rule_governor`), so a house that gives for a FOUND receives one too.
+- **The old three licences** (`Casa.licenses`) are now only categories: a founded building adds its category to the house.
+- **An abandoned founded work** keeps its grant on the politics book and its category among the house's licences. Daniel ruled on the fee (no return), not on the grant.
+- **The `where` list** of a typed order now carries the trades a house could found, so HIRE or REPAIR may name a building the house does not own; the gates' old fallback then acts on another of its buildings (QA 6c; the fallback is older than this change).
+- **The schema** of a decision is at 1,442 of its 1,450 tokens (QA).
+
+### 2026-12-10 — Needs, step N1: the table and the amounts (E40, branch `needs-n1`)
+
+**Question.** Ruling E40 (needs satisfied by goods), step N1 of `NEEDS_DESIGN.md`: write the needs table and calibrate each class's amounts so that the needs ask what the town asks today, need by need, at base prices. Daniel's answers of 2026-12-10 (`NEEDS_DESIGN.md` §7, §7b) are the brief.
+
+**Change.** Nothing is bought by need yet. The market clears today's demand for goods, as on `main`.
+- **`config.NEEDS`**: the eight needs of `NEEDS_DESIGN.md` §3, each with its goods, their weights and the need's elasticity.
+- **`config.NEEDS_AMOUNT`**: each class's amount of each need, in value at base prices a turn, for the class at its usual size.
+- **`config.NEEDS_LEFT_OUT`**: paper and livestock (Daniel: "leave out for now").
+- **`c1600/systems/needs.py`**: what each class asks of each need this turn (`asked`): its amount, by headcount, by the turn's events (`demand_mult`: Holy Week, the fleet), by the need's elasticity against the need's price index. Basic food keeps a floor of 0.30 of its amount (today's staples keep 0.15 to 0.30).
+- **The weights of `config.NEEDS` are read by no code yet.** The amounts are plain value at base prices; N2 uses the weights when it buys.
+- **`config.NEEDS_DEMAND`** is **off**. On, the turn log gains `town.needs` (what the needs would ask) and nothing else changes: a test holds prices, population and every house's money equal to the run with it off.
+- **Two simplifications of N1**, to be replaced at N2:
+  - A need's price index is the plain mean of its goods' price against base.
+  - A good that meets two needs of a class (bread, cured meat, clothing, wine, chocolate, fine linen) is shared equally between them when today's demand is read as needs.
+
+**Evidence.**
+
+1. *At base prices the needs ask what the town asks today, in the `cartagena_1600` scenario.* `python tools/needs_calibrate.py` (a new 1586-start city, seed 1700, 8,000 people, no prices applied) prints the table `NEEDS_AMOUNT` holds. Value at base prices a turn:
+
+| Need | Poor | Middle | High |
+|---|---|---|---|
+| Basic food | 581.0 | 262.8 | 76.7 |
+| Good food | | 433.0 | 194.8 |
+| Simple clothing | 558.9 | 170.3 | |
+| Fine clothing | | 127.3 | 222.7 |
+| Drink | 120.0 | 72.0 | 216.0 |
+| Fine drink | | | 350.0 |
+| Tobacco | 49.9 | 93.6 | 62.4 |
+| Fine goods | | | 300.0 |
+| Asked today for goods of no need | 20.0 | 0.0 | 310.8 |
+| The class's total today | 1,329.8 | 1,159.0 | 1,733.4 |
+
+   In other rosters the table does not hold (QA, finding 1): at base prices the needs ask 0.908 of today's demand in `default` (what the server runs for `--start 1600`) and `ciudad`, and 0.715 in `frontier`. There the poor and middle are asked for tobacco that today's demand does not ask for, and `indigo_dye` and `quina_extract` are in no need.
+
+   The shares are not the draft's. The poor's basic food is 44% of what they ask (the draft said 55%) and their simple clothing 42% (15%): their part of today's demand is 11.8 garments at a base price of 40.
+
+2. *Paper and livestock are in today's demand.* The review of `NEEDS_DESIGN.md` on 2026-12-10 said no class's basket holds them. That was wrong: they are in no row of `STRATA_BASE_DEMAND`, but the town asks for them through `BASE_PAPER_BUNDLE_DEMAND`, `BASE_LIVESTOCK_DEMAND` and `CLASS_BUYER` (paper to the high, livestock to the poor). At base prices the high ask for 300.0 of paper a turn, 17% of all they ask, and the poor for 20.0 of livestock. Daniel's "leave out for now" was given on the wrong statement. The 10.8 of cloth the high ask for has no need either: the draft gives them no simple clothing.
+
+3. *Along a run the needs ask less than today's demand.* `python tools/needs_calibrate.py --runs`: six seeds × 200 turns of today's economy; each turn, today's demand valued at base prices against `needs.asked` at that turn's prices. Means a turn:
+
+| Class | Need | Today asks | The needs ask | Needs ÷ today |
+|---|---|---|---|---|
+| Poor | Basic food | 1,389.2 | 1,298.1 | 0.93 |
+| Poor | Simple clothing | 2,407.8 | 1,459.6 | 0.61 |
+| Poor | Drink | 279.8 | 228.3 | 0.82 |
+| Poor | Tobacco | 129.6 | 159.5 | 1.23 |
+| Middle | Basic food | 642.1 | 587.2 | 0.91 |
+| Middle | Good food | 1,113.1 | 1,032.9 | 0.93 |
+| Middle | Simple clothing | 723.9 | 444.7 | 0.61 |
+| Middle | Fine clothing | 560.0 | 244.8 | 0.44 |
+| Middle | Drink | 167.9 | 137.0 | 0.82 |
+| Middle | Tobacco | 243.0 | 299.2 | 1.23 |
+| High | Basic food | 188.8 | 171.4 | 0.91 |
+| High | Good food | 512.0 | 464.7 | 0.91 |
+| High | Fine clothing | 487.3 | 428.2 | 0.88 |
+| High | Drink | 274.6 | 410.9 | 1.50 |
+| High | Fine drink | 1,085.2 | 659.9 | 0.61 |
+| High | Tobacco | 162.0 | 199.4 | 1.23 |
+| High | Fine goods | 1,015.3 | 576.2 | 0.57 |
+| All | All needs | 11,381.8 | 8,801.9 | 0.773 |
+
+   Paper and livestock, outside the needs, are another 643.0 a turn, 5.3% of today's asked value. **The step's own test, "within 5% on six seeds", does not hold along a run; it holds at base prices.** One cause is measured, on seed 1700 over 200 turns: prices sit far from base (clothing 0.59 of base, cloth 0.58, chocolate 0.54, cured tobacco 0.64; wine 1.71, fine linen 1.64, grain 1.37), and a need's elasticity is not its goods'. Clothing at −1.10 and cloth at −0.80 today make cheap clothing asked for much more; simple clothing at −0.30 does not. Fine drink averages cheap chocolate with dear wine, so its index is near base and it asks little more. QA took the gap apart at the same prices (`reviews/2026-12-10_c16-qa_needs-n1.md`, finding 2): about 72% is prices against the needs' elasticities, about 18% the events' `demand_mult` that `needs.asked` did not read when this table was run, and about 10% the purses' boost on today's demand (×1.025; it touches bread, fish, sausages, clothing, tobacco and chocolate), which the needs do not have until N4. With no boost and no events the needs match today's demand exactly. `asked` now takes `demand_mult` and the town passes it; the tool's table above is as run, without it.
+
+4. *Nothing moves with the switch off.* The golden run is unchanged. Full suite: 585 passed. `tests/test_needs.py`, 11 tests (four added after QA: what is recorded is this turn's needs at this turn's prices and events; each class counted by its own people; the price index reads only goods of the era and only basic food has a floor; the order of the needs): the table names real goods; the amounts are today's at base prices within 5%, need by need and in all; what no need asks for is only the goods left out and the high's cloth; a good of two needs is shared and one left out meets none; a need follows headcount and its price, and basic food keeps its floor; a need with no good in the era asks nothing; the switch on records and changes nothing in the run.
+
+**Review.** `reviews/2026-12-10_c16-qa_needs-n1.md`: AMBER on 44feca9. Held: the switch on against off (whole turn-log hashes without `town.needs`, on four runs and three scenarios, across saves), the golden run, every figure above. Findings and what was done:
+
+| Finding | Status |
+|---|---|
+| 1. The calibration holds on `cartagena_1600` only | **Stated** (evidence 1). Open, for Daniel |
+| 2. The explanation of the 0.773 left out the events and the boost | **Fixed:** his split is in evidence 3; `asked` now follows `demand_mult` |
+| 3. The weights are read by no code; the amounts are unweighted value | **Stated** (Change). Open, for Daniel |
+| 4. Six defects passed the tests | **Fixed:** four tests added, and the switch-on test compares the whole of the town's record |
+| 5. `NEEDS_DESIGN.md` still said no class asks for paper or livestock | **Fixed** |
+| 6. Wording: 13 garments, the floor "as today's staples", sausages | **Fixed** |
+| 7. The tool compares demand at clearing prices with needs at end-of-turn prices (0.777 at the same prices) | **Open**, noted in the tool |
+
+**Decision.** For Daniel:
+- **Paper and livestock.** They are asked for today (evidence 2). Left out, the high stop asking for paper when the needs buy (N2), and the paper mill loses its buyers. Keep them out, or put paper back in fine goods and livestock in basic food?
+- **The elasticities of §3** are the draft's. With them the town asks for less clothing and fewer luxuries than today when those are cheap (evidence 3). Keep the draft's, or set each need's elasticity nearer its goods' at N2?
+
+**Open.**
+- **For Daniel (QA):** should the table also hold for the `default` roster, with its own amounts, or is that left to N6? And is a need's amount plain value at base prices, as built, or value × weight, as §3 reads? Counted with weights, today's basket meets 0.50 of the high's fine goods, 0.63 of their drink and 0.83 of the poor's simple clothing.
+- **The price index** is a plain mean (N1), over every good of the era whether it is on sale or not. At N2 it should be the mix the class bought, so a need with one cheap good and one dear good is priced by what is bought.
+- **The high's cloth** (10.8 a turn at base) has no need.
+- **The amounts are calibrated on the 1600 era**, where molasses stands in for rum and cured tobacco for cigars. Later eras are not measured.

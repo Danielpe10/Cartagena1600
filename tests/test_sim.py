@@ -24,11 +24,13 @@ def _fingerprint(e):
             tuple(round(p, 4) for p in e.log[-1]["market"].values()))
 
 
+@pytest.mark.slow
 def test_same_seed_same_run():
     assert _fingerprint(_run(1700, 30)) == _fingerprint(_run(1700, 30))
 
 
 @pytest.mark.parametrize("seed", [1700, 1701, 1702])
+@pytest.mark.slow
 def test_smoke_60_turns(seed):
     e = _run(seed, 60)
     assert len(e.log) == 60
@@ -42,6 +44,7 @@ def test_turn_log_contract():
     assert AGENT_KEYS <= set(casa)
 
 
+@pytest.mark.slow
 def test_market_clearing_does_not_conjure_goods():
     """Units held by houses plus the town reserve may only fall during clearing
     (households consume). Before Dec 2026 merchants received export cargo that
@@ -72,6 +75,7 @@ def test_buildings_report_production():
     assert any(made), "every building snapshot has empty production_this_turn"
 
 
+@pytest.mark.slow
 def test_money_only_moves_through_named_flows():
     """Open economy: the money stock changes only by named outside flows.
     A few PoE of rounding per turn is tolerated; a new unnamed sink is not."""
@@ -96,6 +100,7 @@ def test_every_good_has_an_era():
     assert all(a["era_from"] in r.ERAS for a in houses if a["agent_type"] == "casa")
 
 
+@pytest.mark.slow
 def test_1600_scenario_has_no_later_content():
     from c1600.sim import resources as r
     e = SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")
@@ -207,13 +212,14 @@ def _memory_after(turns, every=1):
     return brain, prompts
 
 
+@pytest.mark.slow
 def test_house_memory_tabs_reach_the_prompt():
     brain, prompts = _memory_after(22)
     m = brain.mem["Casa Aguirre"]
     assert len(m.rows) == 22 and len(m.orders) == 22
     p = prompts[-1]
     for tab in ("YOUR MEMORY", "Record:", "Earlier:", "Trend (your good: clothing)", "What the numbers show:",
-                "Your last orders:", "Lessons you have drawn:", "Your plan"):
+                "Your orders of late, by kind (newest first):", "Lessons you have drawn:", "Your plan"):
         assert tab in p, tab
     assert brain.status()["reflections"] == 2            # turns 10 and 20
     assert m.plan["set"] == 1 and m.plan["kept"] == 21     # one plan, kept
@@ -364,7 +370,7 @@ def test_cast_house_is_asked_on_a_cadence_and_when_something_changes():
     brain, _ = _memory_after(15, every=3)
     st = brain.status()
     asked = [o["turn"] for o in brain.mem["Casa Aguirre"].orders]
-    assert asked[0] == 1 and st["cast_turns_rested"] >= 4 and len(asked) + st["cast_turns_rested"] == 15   # 5 measured (11 asked before E15, 10 after)
+    assert asked[0] == 1 and st["cast_turns_rested"] >= 3 and len(asked) + st["cast_turns_rested"] == 15   # 3 measured (11 asked before E15, 10 after; 12 since 2026-12-08: asked once when the Cabildo's candidates declare, turns 3, 7 and 11)
     assert all(b - a <= 3 for a, b in zip(asked, asked[1:]))           # never left longer than the cadence
     c = _brain()
     m = c.HouseMemory("X")
@@ -470,7 +476,13 @@ def test_gremio_forms_holds_the_floor_and_shares_the_market():
     assert aa.apply(e, a, "JOIN clothing", e.turn)[0] is False                           # cannot accept one's own
     assert aa.apply(e, b, "JOIN ropa", e.turn, {"clothing": "ropa"})[0]
     assert e.gremios.gremios["clothing"].members == [a, b]
+    sold = {}
     for _ in range(6):
+        for ag in e.agents:                     # both members ask the floor, as a member keeping it does
+            if ag.name in (a, b):
+                for bld in ag.buildings:
+                    if "clothing" in getattr(bld, "ask_prices", {}):
+                        bld.player_price_targets["clothing"] = 24.0
         log = e.run_turn()
         sold = {}
         for tr in log["trades"]:
@@ -669,7 +681,7 @@ def test_typed_orders_narrowed_schema_preview_and_gates():
     assert aa.last_decision == before                                        # and nothing recorded
     done = aa.apply_orders(e, a, orders + [{"verb": "HOLD"}], e.turn)
     assert [r["applied"] for r in done] == [True, True, False, False] and done[3]["gate"] == "rate"
-    assert done[0]["text"] == "HIRE 4 workshop" and "oficiales" in done[0]["effect"]
+    assert done[0]["text"] == "HIRE 4 sastrería" and "oficiales" in done[0]["effect"]
     aa.apply_orders(e, a, [{"verb": "GREMIO", "good": "clothing", "floor": 30}], e.turn)
     assert "JOIN" in aa.orders_open(e, b)["verbs"] and "JOIN" not in aa.orders_open(e, a)["verbs"]
     aa.apply_orders(e, a, [{"verb": "PETITION", "petition": {"verb": "TARIFF", "good": "clothing", "rate": 40}}], e.turn)
@@ -705,11 +717,11 @@ def test_cast_agent_answers_in_json_is_repaired_once_and_its_figures_are_filled_
         assert "ACTION: [exactly one order" not in first and '{"verb":"PRICE","good":"clothing","pct":-10}' in first
         assert len(calls) == 2 and "PRICE rum" in calls[1][0]                # one repair, naming the refused order
         t = brain.thoughts_since(0)[-1]
-        assert t["action"] == "PRICE clothing -10%; HIRE 3 workshop" and t["action_applied"]
+        assert t["action"] == "PRICE clothing -10%; HIRE 3 sastrería" and t["action_applied"]
         assert "{1}" not in t["voice"] and "pesos" in t["voice"] and "oficiales" in t["voice"]
         assert "turnos" not in t["voice"] and "vueltas" in t["voice"] and "existencias" in t["voice"]
         m = brain.mem["Casa Aguirre"]
-        assert [o["action"] for o in m.orders] == ["PRICE clothing -10%", "HIRE 3 workshop"]
+        assert [o["action"] for o in m.orders] == ["PRICE clothing -10%", "HIRE 3 sastrería"]
         st = brain.status()
         assert st["answers_json"] == 2 and st["repairs_taken"] == 1 and st["speech_repairs"] >= 2 and st["typed_orders"]
         assert c.MAX_ORDERS_PER_DECISION == agent_actions.MAX_ORDERS
@@ -761,6 +773,7 @@ def test_rule_houses_answer_offers_and_offers_lapse():
         aa.PERSISTENT_HOUSES = set()
 
 
+@pytest.mark.slow
 def test_cast_agents_see_their_letters_and_send_messages_in_json():
     c = _brain()
     import json as _json; from c1600.orders import agent_actions
@@ -830,6 +843,7 @@ def test_relations_record_what_passed_between_two_houses_and_the_chronicle_tells
         aa.PERSISTENT_HOUSES = set()
 
 
+@pytest.mark.slow
 @pytest.mark.parametrize("start_1586", [False, True])
 def test_a_briefing_stays_inside_its_token_budget(start_1586, monkeypatch):
     """Cost guard: what one call sends may not grow unnoticed. Raise the ceiling on purpose, or trim.
@@ -873,6 +887,7 @@ def test_the_chronicle_tells_every_world_event_in_spanish():
     assert chronicle.entries({"events": [{"name": "Earthquake", "description": "Tremors..."}]}) == [chronicle.WORLD_ES["Earthquake"]]
 
 
+@pytest.mark.slow
 def test_options_table_projects_without_touching_the_real_city():
     import json as _json; from c1600.orders import agent_actions as aa
     def run(project):
@@ -889,7 +904,7 @@ def test_options_table_projects_without_touching_the_real_city():
     projected, table, e = run(True)
     assert plain == projected                                         # the real simulation never notices
     text = "\n".join(table)
-    assert "change nothing" in text and "PRICE clothing -10%" in text and "HIRE 4 workshop" in text and "unsold at end" in text
+    assert "change nothing" in text and "PRICE clothing -10%" in text and "HIRE 4 sastrería" in text and "unsold at end" in text
     assert "...and rivals cut 10% too" in text and "...and rivals raise 10% too" in text
     assert len(e.log) == 9 and aa._DRY is False
     from c1600.sim import ledger
@@ -952,6 +967,7 @@ def test_lessons_are_checked_against_the_books():
     assert "[WHEN=" not in g.reflection_prompt(1, "x", "Spanish")
 
 
+@pytest.mark.slow
 def test_every_house_is_a_family_that_ages_dies_and_is_succeeded():
     a = _run(1700, 24)
     b = _run(1700, 24)
@@ -1023,6 +1039,7 @@ def test_a_new_head_brings_his_own_temper_and_inherits_the_lessons():
         c.PROVIDER_CALLS.pop("spy", None); agent_actions.PERSISTENT_HOUSES = set()
 
 
+@pytest.mark.slow
 def test_residencia_confirms_or_removes_the_governor_on_the_record():
     from c1600.systems import residencia
     a = _run(1700, 13)
@@ -1046,6 +1063,7 @@ def test_residencia_confirms_or_removes_the_governor_on_the_record():
     assert "Your residencia: the Crown audits this term in" in text and "was REMOVED" in text
 
 
+@pytest.mark.slow
 def test_rule_houses_seek_marriages_through_the_same_gates():
     married = 0
     for seed in (1700, 42):
@@ -1084,7 +1102,7 @@ def test_the_buildings_table_shows_where_input_is_short_and_hiring_names_each_bu
     assert w["takes"].endswith("cloth") and w["can_make"] is not None and w["enough_for"] is not None
     assert rows["farm"]["can_make"] is None and rows["farm"]["on_hand"] is None
     hire = [l for l in o["help"] if '"verb":"HIRE"' in l]
-    assert len(hire) == 3 and all('"where":"{}"'.format(k) in "".join(hire) for k in rows)
+    assert len(hire) == 3 and all('"where":"{}"'.format(r["name"]) in "".join(hire) for r in rows.values())
     a = next(x for x in sim.agents if x.name == "Compañía de Algodón")
     a.inventory["cloth"] = 0.0                       # no cloth, and the mill made none: the workshop's hands will stand idle
     for b in a.buildings:
@@ -1269,8 +1287,10 @@ def _fill_every_list(tl: dict, cast: list, houses: list, goods: list, words: str
                                      "breaches": {h: 2 for h in houses + cast}, "fines": {h: big for h in houses + cast},
                                      "motion": {"by": houses[0], "floor": big, "agreed": houses + cast}} for g in goods},
                      "proposals": {}, "events": []}
-    tl["cabildo"] = {"seats": {h: ("alcalde" if i < 2 else "regidor") for i, h in enumerate(houses[:8])},
+    # The cast sits (QA 2026-12-08: a seated house reads the council's menu), the last election is told, Honra is shown.
+    tl["cabildo"] = {"seats": {h: ("alcalde" if i < 2 else "regidor") for i, h in enumerate(cast + houses[:8 - len(cast)])},
                      "candidates": houses + cast, "ballots": {c: houses[0] for c in cast}, "next_election": t + 4,
+                     "last_result": {h: 99 for h in houses + cast}, "term_from": t,
                      "motions": [{"id": 700 + i, "by": houses[i % len(houses)], "text": "proponer a {} para licencia de comercio".format(houses[0]), "status": ("open", "passed")[i % 2],
                                   "votes": {h: bool(j % 2) for j, h in enumerate(houses + cast)}} for i in many],
                      "tasas": {g: {"cap": big, "until": t + 99} for g in goods}}
@@ -1281,7 +1301,10 @@ def _fill_every_list(tl: dict, cast: list, houses: list, goods: list, words: str
         "spouse": {"name": "María de la Concepción", "age": 99},
         "children": [{"name": "Juan Nepomuceno de Villalobos", "sex": "m", "age": 99, "married": True} for _ in many],
         "married_out": [{"name": "María de los Dolores", "into": h} for h in houses],
-        "kin": houses, "held_by": houses[0]} for c in cast}}
+        "kin": houses, "held_by": houses[0],
+        "character": {"traits": ["codicioso", "envidioso"], "trait_notes": ["quiere saber lo que otros callan", "gana amigos con la mano abierta"],
+                      "want": "ruina", "want_text": "ver caer a {}".format(houses[0]), "rival": houses[0]}} for c in cast}}
+    tl["laurels"] = {h: {"mando": 999.5, "honra": 999.5 - i, "sombra": 999.5} for i, h in enumerate(houses + cast)}
     pet = tl.setdefault("petitions", {})
     pet["open"] = {h: {"text": "TARIFF cured_tobacco 150%", "turn": t} for h in houses + cast}       # the longest order text
     mb = tl.setdefault("messages", {})
@@ -1292,13 +1315,16 @@ def _fill_every_list(tl: dict, cast: list, houses: list, goods: list, words: str
         for i in many for c in cast + [gov]]
 
 
-def test_the_briefing_with_every_list_full_stays_inside_its_budget(monkeypatch):
+@pytest.mark.parametrize("found", [False, True])
+def test_the_briefing_with_every_list_full_stays_inside_its_budget(monkeypatch, found):
     """QA 2026-12-04, finding 4: the budget's 'bound' was a sample; the debts, the cases and the
     gremio lists had no cap (45 open debts took a briefing to 7,439). Every list a briefing
     reads is now capped in config (BRIEFING_MAX_*). The worst case here fills every one of
     them far past its cap, every turn, on top of the 1586 start with the cast's buildings
     razed or damaged, a stretch of the wall cried all run and twelve houses each sending every
-    cast member an offer with the longest words: the briefing and the schema stay in budget."""
+    cast member an offer with the longest words: the briefing and the schema stay in budget.
+    found: the cast's houses are also rich and in the Governor's favour, so their briefings carry
+    the FOUND lines (QA 2026-12-10, finding 1: 9,022 tokens with three such lines)."""
     monkeypatch.setattr(config, "START_1586_THIRDS", True)
     monkeypatch.setattr(config, "MURALLA_TREASURY_FLOOR", -1e9)
     monkeypatch.setattr(config, "MURALLA_AUCTION_TURNS", 1000)
@@ -1328,11 +1354,17 @@ def test_the_briefing_with_every_list_full_stays_inside_its_budget(monkeypatch):
             for to in cast:
                 for frm in senders:
                     e.messages.post(e.turn, "OFFER", frm, to, {"verb": "SELL", "good": "cut_timber", "qty": 99999, "price": 99999.5}, words)
+            for a in [x for x in e.agents if found and x.name in cast]:
+                a.gold = 60000.0
+                e.politics.gift(e.turn, a.name, "El Gobernador", 500.0)
             tl = e.run_turn()
             _fill_every_list(tl, [x for x in cast if x != "El Gobernador"], houses, sorted(tl["market"]), words)
             brain.submit(tl)
         worst = max(seen, key=lambda x: x[1])
         assert "...and" in worst[3] and " more" in worst[3]                    # the caps were reached
+        for line in ("You hold a seat", "Above all he wants", "Last election", "Remembered:", "(Honra 9"):       # this is the briefing with every line shown
+            assert line in worst[3], line
+        assert not found or sum('"verb":"FOUND"' in x[3] for x in seen) > 0 and worst[3].count('"verb":"FOUND"') == config.FOUND_OFFER_MAX
         assert worst[1] <= c.BRIEFING_TOKEN_BUDGET, "briefing of {} is ~{} tokens (budget {})".format(worst[0], worst[1], c.BRIEFING_TOKEN_BUDGET)
         assert max(x[2] for x in seen) <= c.SCHEMA_TOKEN_BUDGET
     finally:
@@ -1354,3 +1386,53 @@ def test_each_list_in_a_briefing_shows_its_cap_and_counts_the_rest():
     cab = {"candidates": ["Casa {}".format(i) for i in range(30)], "motions": [], "tasas": {}}
     line = cabildo.lines_for(cab, "Casa Aguirre", 10)[1]
     assert line.count("Casa ") == config.BRIEFING_MAX_NAMES and "and {} more".format(30 - config.BRIEFING_MAX_NAMES) in line
+
+
+def test_buyers_rank_offers_by_price_for_the_quality_when_skills_are_on(monkeypatch):
+    from c1600.orders import agent_actions
+    from c1600.systems.market import Market
+    sim = SimEngine(seed=1700, verbose=False)
+    sim.run_turn()
+    a = next(x for x in sim.agents if x.name == "Casa Aguirre")
+    w = next(b for b in a.buildings if b.building_type == "workshop")
+    by_id = {x.id: x for x in sim.agents}
+
+    class Offer:
+        agent_id, resource, is_import = a.id, "clothing", False
+    w.skill = 4.0
+    assert Market.offer_quality(Offer, by_id) == 2 and Market.quality_factor(2) == 1.0          # off: every good is plain
+    monkeypatch.setattr(config, "SKILLS_ENABLED", True)
+    assert Market.offer_quality(Offer, by_id) == 4 and abs(Market.quality_factor(4) - 1.2) < 1e-9
+    Offer.is_import = True
+    assert Market.offer_quality(Offer, by_id) == 2                                              # imports are plain
+    help_ = "\\n".join(agent_actions.orders_open(sim, "Casa Aguirre", None)["help"])
+    assert "skill  quality" in help_ and "  4.0        4" in help_
+
+
+def test_the_clearing_fills_the_better_good_first_though_it_asks_more(monkeypatch):
+    """Two offers of cloth: the better one asks 15% more, under its 20% premium, so the town buys it first (QA, PR #32, 4)."""
+    from c1600.systems.market import Market, OrderEntry
+    sim = SimEngine(seed=1700, verbose=False)
+    sim.run_turn()
+    plain, fine = [x for x in sim.agents if not x.bankrupt][:2]
+    by_id = {plain.id: plain, fine.id: fine}
+    from c1600.sim.resources import BASE_PRICES
+    good, base = "clothing", BASE_PRICES["clothing"]
+
+    class Town:
+        consumer_budget, tax_collected, endowment = 0.0, 0.0, {}
+
+        def deduct_consumer_spend(self, spent):
+            pass
+
+    def clear(quality_on):
+        m = Market()
+        m._demand_ref = {good: base}
+        m.sell_orders = [OrderEntry(plain.id, good, 50.0, base), OrderEntry(fine.id, good, 50.0, base * 1.15)]
+        monkeypatch.setattr(Market, "offer_quality", staticmethod(
+            lambda o, reg: (4 if o.agent_id == fine.id else 2) if quality_on else 2))
+        recs = m._fill_consumer_demand({good: 10.0}, by_id, Town(), sim.turn)[0]
+        return [r.seller for r in recs if r.resource == good]
+
+    assert clear(False)[0] == plain.name                          # same quality: the cheaper is taken first
+    assert clear(True)[0] == fine.name                            # better quality: the dearer is taken first
