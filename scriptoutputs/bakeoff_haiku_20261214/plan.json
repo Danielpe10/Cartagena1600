@@ -1,0 +1,48 @@
+{
+ "when": "2026-12-14 15:48",
+ "seeds": "1701,1702,1703",
+ "repeats": 1,
+ "turns": 30,
+ "cast": "Casa Aguirre,Compania de Algodon,El Gobernador",
+ "budget_usd_per_run": {
+  "haiku": 0.25,
+  "haiku-thinking": 0.36
+ },
+ "contestants": [
+  {
+   "name": "haiku",
+   "set": "core",
+   "provider": "anthropic",
+   "model": "claude-haiku-5-5",
+   "reasoning": false,
+   "prices": [
+    0.1,
+    0.01,
+    0.5
+   ],
+   "env": {
+    "CEREBRO_THINKING": "off"
+   },
+   "note": "Candidate fallback for the cheap tier (TOKEN_ECONOMY.md, decision 1b). Thinking off."
+  },
+  {
+   "name": "haiku-thinking",
+   "set": "core",
+   "provider": "anthropic",
+   "model": "claude-haiku-5-5",
+   "reasoning": true,
+   "prices": [
+    0.1,
+    0.01,
+    0.5
+   ],
+   "env": {
+    "CEREBRO_THINKING": "adaptive",
+    "CEREBRO_EFFORT": "medium",
+    "CEREBRO_TIMEOUT": "300"
+   },
+   "note": "Haiku 5.5 as it runs by default: adaptive thinking at medium effort."
+  }
+ ],
+ "reference": "haiku"
+}
