@@ -64,6 +64,7 @@ from c1600.systems import residencia as _residencia
 from c1600.systems import obras as _obras
 from c1600.systems import muralla as _muralla
 from c1600.systems import rescate as _rescate
+from c1600.systems import prologo as _prologo
 from c1600.sim.resources import BASE_PRICES, RECIPES, TEXTILES_CHAIN, SPIRITS_CHAIN, TOBACCO_CHAIN, CACAO_CHAIN, GRAIN_CHAIN, MEAT_CHAIN, FISH_CHAIN, INDIGO_CHAIN, QUINA_CHAIN, GOLD_CHAIN, IRON_CHAIN, TIMBER_CHAIN, BRICK_CHAIN, STONE_CHAIN, TILE_CHAIN, building_inputs
 from c1600.sim.events import draw_event, calendar_events, aggregate_mods, apply_penalties, tick_durations, handle_import_arrival
 from c1600.systems.town import Town
@@ -340,6 +341,7 @@ class SimEngine:
         active_cities: Optional[list]  = None,
         n_merchants:   int             = 0,
         scenario:      str             = "default",
+        prologue:      bool            = False,
     ) -> None:
         self.rng      = random.Random(seed)
         self.seed     = seed          # stored so play_server can log it
@@ -725,11 +727,36 @@ class SimEngine:
         # ── The 1586 start (obras.py): a third razed, a third damaged, a third sound;
         # with START_1586_SAME_FOR_ALL, the same for every house and the ransom owed (rescate.py)
         self.rescate: Optional[_rescate.RansomBook] = None
-        if config.START_1586_THIRDS:
+        self.sevilla: Optional[_rescate.RansomBook] = None   # merchant houses' cargo on credit from Seville
+        # ── The prologue of 1585 (prologo.py, sim/prologue.py): the city before the fire, so no
+        # 1586 start; while it lasts the slow clock is held (ruling N12; see slow_clock_held).
+        self.prologue: bool = bool(prologue)
+        if config.START_1586_THIRDS and not self.prologue:
             _obras.start_1586(self)
             if config.START_1586_SAME_FOR_ALL:
                 _rescate.start(self)
+        if self.prologue:
+            _prologo.start(self)          # the Cabildo's one election of the prologue (Q11)
         self._agent_id_high: int = Agent._id_counter      # this world's own house-ID counter (see _use_counters)
+
+    def _next_turn(self) -> int:
+        """The turn about to run; a prologue world refuses a turn past its eve (prologo.check_turn)."""
+        _prologo.check_turn(self)
+        self.turn += 1
+        return self.turn
+
+    @property
+    def slow_clock_held(self) -> bool:
+        """True while a prologue runs (ruling N12): ageing, deaths and births, the yearly marriages and
+        proofs, interest, the city's growth and the yearly calendar (Holy Week, the fleet) wait for Act I.
+        A world saved before the prologue existed has no flag: it is not a prologue."""
+        return bool(getattr(self, "prologue", False))
+
+    def _age_the_people(self, t: int) -> None:
+        """The people module's yearly tick (people.People.tick), except while the slow clock is held."""
+        if not self.slow_clock_held:
+            self.people.tick(t, {a.name for a in self.agents if not a.bankrupt},
+                             fever=any("Fever" in str(getattr(ev, "name", "")) for ev in self.active_events))
 
     def _use_counters(self) -> None:
         """Put this world's counters in use. Shipment IDs and house IDs are drawn from
@@ -1436,7 +1463,7 @@ class SimEngine:
             agent = by_name.get(loan["borrower"])
             if agent is None or getattr(agent, "bankrupt", False):
                 continue                                   # interest stops on a broken house
-            interest = book.accrue(loan) if loan["kind"] != "fine" else 0.0
+            interest = book.accrue(loan) if (loan["kind"] != "fine" and not self.slow_clock_held) else 0.0
             balance = loan["balance"]
             if loan["kind"] == "rule":
                 due_now = agent.gold > 20.0
@@ -1831,23 +1858,21 @@ class SimEngine:
         Execute one complete simulation turn.
         Returns the turn log dict (also appended to self.log).
         """
-        self.turn += 1
-        t = self.turn
+        t = self._next_turn()
         ledger.use(self.ledger)
         self._use_counters()
         self.ledger.begin_turn()
         _money_before = self.money_stock()
         _gold_at_start = {a.id: a.gold for a in self.agents}
         self.people.ensure(self.agents, t)
-        self.people.tick(t, {a.name for a in self.agents if not a.bankrupt},
-                         fever=any("Fever" in str(getattr(ev, "name", "")) for ev in self.active_events))
+        self._age_the_people(t)                   # once a year: ageing, deaths, births; held in a prologue (N12)
         self.people.resolve_probanzas(t)          # proofs of limpieza that are due are read (S1)
         self._draw_characters(t)                  # each head's traits and want, drawn once per person (character.py)
         self.gremios.sweep(self.agents, t)
         self.petitions.sweep({a.name for a in self.agents if not a.bankrupt} | {"El Cabildo"}, t)
         self.messages.sweep({a.name for a in self.agents if not a.bankrupt} | {"El Gobernador"}, t)
         self.intel.reveal(t)                          # news of what the books held arrives, as it did by ship
-        if t % max(1, config.TURNS_PER_YEAR) == 0:
+        if t % max(1, config.TURNS_PER_YEAR) == 0 and not self.slow_clock_held:
             from c1600.orders import agent_actions            # once a year rule-driven houses may seek a match for a son
             agent_actions.rule_house_probanzas(self, t)     # a doubted house of clean blood has it proved
             agent_actions.rule_house_marriages(self, t)
@@ -1959,9 +1984,10 @@ class SimEngine:
             ledger.outside(ledger.EXTERIOR, sum(a.gold for a in self.agents) - _gold_pre, "event losses")
             for pl in penalty_log:
                 turn_log["events"].append({"name": "PENALTY", "description": pl})
-        for cal_event in calendar_events(t, self.rng):          # Holy Week, the fleet: by the year
+        for cal_event in ([] if self.slow_clock_held else calendar_events(t, self.rng)):   # Holy Week, the fleet: by the year
             self.active_events.append(cal_event)
             turn_log["events"].append({"name": cal_event.name, "description": cal_event.description})
+        if self.prologue: _prologo.step(self, t, turn_log)      # the prologue's news on its date, and the stores it moves
 
         import_event = handle_import_arrival(
             self.market,
@@ -2720,7 +2746,7 @@ class SimEngine:
                 self.governor.treasury += levy
 
         # ── 13b. City growth check ─────────────────────────────────────
-        growth_msg = self._city_growth_check()
+        growth_msg = "" if self.slow_clock_held else self._city_growth_check()
         if growth_msg:
             turn_log["events"].append({"name": "GROWTH", "description": growth_msg})
 
