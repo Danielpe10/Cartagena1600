@@ -395,7 +395,7 @@ def main() -> None:
     for seed in [s for s in seeds for _ in range(max(1, args.repeats))]:
         print("seed {}: rules ...".format(seed), flush=True)
         with contextlib.redirect_stdout(io.StringIO()):
-            base, _, _, _ = agent_trial.run(seed, args.scenario, args.turns)
+            base, _, base_status, _ = agent_trial.run(seed, args.scenario, args.turns, watch=cast_in)
         print("seed {}: cast on {} ...".format(seed, args.provider), flush=True)
         with contextlib.redirect_stdout(io.StringIO()):
             trial, orders, status, memory = agent_trial.run(seed, args.scenario, args.turns, cast_in, args.provider,
@@ -403,7 +403,9 @@ def main() -> None:
         cast = list(memory.keys()) or cast_in
         cast = [h for h in agent_trial_names(cast_in, trial) if h]
         # The houses' own plans, lessons and expectations: the only record of why they played as they did.
-        runs.append(dict(score_run(seed, base, trial, orders, status, memory, cast), memory=memory))
+        # ...and both plays turn by turn, the model's and the rules', for the houses of the cast.
+        runs.append(dict(score_run(seed, base, trial, orders, status, memory, cast), memory=memory,
+                         timeline={"model": status.get("timeline") or [], "rules": base_status.get("timeline") or []}))
         r = runs[-1]
         print("   " + "; ".join("{} {}%".format(h, x.get("worth_vs_rules_pct", "-")) for h, x in r["agents"].items())
               + "; cost {} USD".format(r["model"].get("cost_usd")), flush=True)

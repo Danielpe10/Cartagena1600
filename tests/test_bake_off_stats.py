@@ -101,6 +101,14 @@ def test_a_scored_run_carries_the_four_ledgers_against_the_rules(tmp_path, monke
     s = sheet["summary"]["agents"]["Casa Aguirre"]
     assert "balance_vs_rules_mean" in s and "place_honra_rules_mean" in s
     assert "## The four ledgers" in (tmp_path / "script.md").read_text(encoding="utf-8")
+    tl = sheet["runs"][0]["timeline"]
+    for play, end in (("model", a["worth"]), ("rules", a["worth_rules"])):
+        rows = [x for x in tl[play] if x["house"] == "Casa Aguirre"]
+        assert [x["turn"] for x in rows] == [1, 2, 3, 4, 5, 6], play + ": one row a turn for each house of the cast"
+        assert rows[-1]["worth"] == pytest.approx(end, abs=0.11), play + ": the last turn is the worth the run was scored on"
+        assert {"cash", "hands", "stock", "mando", "honra", "sombra"} <= set(rows[0])
+    assert {x["house"] for x in tl["rules"]} == {x["house"] for x in tl["model"]} == {"Casa Aguirre", "Compañía de Algodón"}, \
+        "the rules' play watches the houses of the cast (the Governor is not a house)"
 
 
 def test_the_comparison_says_what_stands_and_what_is_noise(tmp_path):

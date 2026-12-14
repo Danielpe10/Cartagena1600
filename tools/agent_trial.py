@@ -27,8 +27,10 @@ def worth(agent, base_prices):
     return agent.gold + config.AGENT_WORTH_STOCK_FACTOR * sum(q * base_prices.get(g, 0.0) for g, q in agent.inventory.items())
 
 
-def run(seed, scenario, turns, houses=None, provider="offline", budget=1.0, quiet=False, every=3):
-    """houses: list of model-driven houses (the cast), or None for rules only."""
+def run(seed, scenario, turns, houses=None, provider="offline", budget=1.0, quiet=False, every=3, watch=None):
+    """houses: list of model-driven houses (the cast), or None for rules only. watch: the houses whose state is kept
+    turn by turn in status["timeline"] (default: the cast); give the cast here for a rules-only play, so that the
+    two plays of a seed can be set side by side over the game, not only at its end."""
     import importlib
     from c1600.orders import agent_actions; from c1600.sim import resources
     importlib.reload(agent_actions)                      # fresh override table per run
@@ -46,6 +48,9 @@ def run(seed, scenario, turns, houses=None, provider="offline", budget=1.0, quie
     by_plain = {plain(n): n for n in names}
     houses = [by_plain.get(plain(h), h) for h in houses]
     houses = [agent_actions.GOVERNOR if plain(h) in ("el gobernador", "gobernador", "governor") else h for h in houses]
+    watch = [by_plain.get(plain(h), h) for h in (houses if watch is None else watch)]
+    watch = [h for h in watch if h in names]
+    timeline = []
     for h in houses:
         if h not in names and h != agent_actions.GOVERNOR:
             raise SystemExit("No house called {!r} in scenario {}. Houses: {}".format(h, scenario, ", ".join(names)))
@@ -82,6 +87,17 @@ def run(seed, scenario, turns, houses=None, provider="offline", budget=1.0, quie
             world["chronicle"].append("T{:02d}  {}".format(tl["turn"], line))
             if brain is not None and not quiet:
                 print("   ~ crónica: {}".format(line))
+        if watch:                  # the watched houses at the end of this turn: worth as scored, hands, stock, ledgers
+            px = dict(resources.BASE_PRICES); px.update(sim.market.last_price)
+            led = tl.get("laurels") or {}
+            for a in sim.agents:
+                if a.name in watch:
+                    p = led.get(a.name) or {}
+                    timeline.append({"turn": int(tl["turn"]), "house": a.name, "worth": round(worth(a, px), 1),
+                                     "cash": round(a.gold, 1), "hands": int(getattr(a, "workers", 0) or 0),
+                                     "stock": round(sum(a.inventory.values()), 1), "bankrupt": bool(a.bankrupt),
+                                     "mando": float(p.get("mando") or 0.0), "honra": float(p.get("honra") or 0.0),
+                                     "sombra": float(p.get("sombra") or 0.0)})
         if brain is None:
             continue
         agent_actions.expire(sim, sim.turn)
@@ -124,6 +140,7 @@ def run(seed, scenario, turns, houses=None, provider="offline", budget=1.0, quie
     if brain:
         status["report"] = brain.run_report(turns=turns)
     status["world"] = world
+    status["timeline"] = timeline
     return table, orders, status, memory
 
 
