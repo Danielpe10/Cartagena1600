@@ -1,6 +1,6 @@
 # Bake-off: bakeoff_smoke_20261214
 
-Seeds 1700 × 1 repeats · 4 turns · cast Casa Aguirre,Compania de Algodon,El Gobernador · written 2026-12-14 14:19
+Seeds 1700 × 1 repeats · 4 turns · cast Casa Aguirre,Compania de Algodon,El Gobernador · written 2026-12-14 16:59
 
 Code version ec5fa82e16
 
@@ -60,7 +60,7 @@ A house is judged by four ledgers (GAME_CONCEPT.md section 5), and the brief tel
 | grok-4.20 | 1 | +5.3 (one run) | - | - | - | - |
 | grok-4.20-reasoning | 1 | +22.4 (one run) | - | - | - | - |
 
-Mando, Honra, Sombra and balance were not recorded for local-llama-8b, haiku, haiku-thinking, sonnet, sonnet-thinking, opus-low, grok-4.20, grok-4.20-reasoning (sheets from before 2026-12-14): only a new run gives them.
+Mando, Honra, Sombra and balance were not recorded for local-llama-8b, haiku, haiku-thinking, sonnet, sonnet-thinking, opus-low, grok-4.20, grok-4.20-reasoning (sheets written before the bake-off recorded them): only a new run gives them.
 
 ## Is the difference real?
 

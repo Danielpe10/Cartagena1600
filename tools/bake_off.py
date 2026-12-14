@@ -343,7 +343,7 @@ def statistics(rows, sheets, reference=None):
             old.append(r["name"])
         L.append("| {} | {} | {} |".format(r["name"], len(st.run_values(sheets[r["name"]])), " | ".join(cells)))
     if old:
-        L += ["", "Mando, Honra, Sombra and balance were not recorded for {} (sheets from before 2026-12-14): "
+        L += ["", "Mando, Honra, Sombra and balance were not recorded for {} (sheets written before the bake-off recorded them): "
                   "only a new run gives them.".format(", ".join(old))]
     rep = [r["name"] for r in played if st.repeats(sheets[r["name"]]) > 1]
     if rep:
@@ -360,9 +360,9 @@ def statistics(rows, sheets, reference=None):
     L += ["", "## Is the difference real?", "",
           "Each contestant against {} ({}), seed by seed on the same seeds: the mean difference in points of worth vs "
           "rules, its interval, and how many seeds (one run each) would show that difference 80% of the time if it is "
-          "real. Pairing cancels each seed's own luck. With {} comparisons each interval is {:g}% (Bonferroni), so "
+          "real. Pairing cancels each seed's own luck. With {} comparison{} each interval is {:g}% (Bonferroni), so "
           "that a false \"stands\" anywhere in the table stays near one time in twenty.".format(
-              leader, how, len(others), round(100 * level, 2)), "",
+              leader, how, len(others), "" if len(others) == 1 else "s", round(100 * level, 2)), "",
           "| Contestant | Pairs | Difference from {} | Verdict | Seeds needed |".format(leader), "|---|---|---|---|---|"]
     for r in others:
         iv = st.paired(worth[r["name"]], worth[leader], level)

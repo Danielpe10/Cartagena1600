@@ -1,6 +1,6 @@
 # Bake-off: bakeoff_haiku_20261214
 
-Seeds 1701,1702,1703 × 1 repeats · 30 turns · cast Casa Aguirre,Compania de Algodon,El Gobernador · written 2026-12-14 16:19
+Seeds 1701,1702,1703 × 1 repeats · 30 turns · cast Casa Aguirre,Compania de Algodon,El Gobernador · written 2026-12-14 16:59
 
 Code version ec5fa82e16
 
@@ -38,7 +38,7 @@ A house is judged by four ledgers (GAME_CONCEPT.md section 5), and the brief tel
 
 ## Is the difference real?
 
-Each contestant against haiku (named in the plan before the runs), seed by seed on the same seeds: the mean difference in points of worth vs rules, its interval, and how many seeds (one run each) would show that difference 80% of the time if it is real. Pairing cancels each seed's own luck. With 1 comparisons each interval is 95% (Bonferroni), so that a false "stands" anywhere in the table stays near one time in twenty.
+Each contestant against haiku (named in the plan before the runs), seed by seed on the same seeds: the mean difference in points of worth vs rules, its interval, and how many seeds (one run each) would show that difference 80% of the time if it is real. Pairing cancels each seed's own luck. With 1 comparison each interval is 95% (Bonferroni), so that a false "stands" anywhere in the table stays near one time in twenty.
 
 | Contestant | Pairs | Difference from haiku | Verdict | Seeds needed |
 |---|---|---|---|---|
