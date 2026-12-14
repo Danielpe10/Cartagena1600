@@ -11,12 +11,12 @@
    The page calls:
      Ambience.start(vol)                 begin (browsers allow sound only after a click or key; OBS needs none)
      Ambience.toggle()                   mute / unmute
-     Ambience.setMood({wind, night, dawn, music})   wind 0..1; night/dawn: true/false; music: a song is playing
+     Ambience.setMood({wind, rain, night, dawn, music})   wind, rain 0..1; night/dawn: true/false; music: a song is playing
      Ambience.state()                    'off' | 'waiting' | 'on' | 'muted'
 */
 (function () {
   'use strict';
-  let ctx = null, master = null, seaGain = null, waveBus = null, fxBus = null, windGain = null, windBand = null, bed = null, lastWind = -1, timer = null, muted = false, volume = 0.6;
+  let ctx = null, master = null, seaGain = null, waveBus = null, fxBus = null, windGain = null, windBand = null, rainGain = null, bed = null, lastWind = -1, lastRain = 0, timer = null, muted = false, volume = 0.6;
   const mood = { night: false, dawn: false, music: false };
 
   // One-shot sounds: files, how often (seconds between, a range), how loud, how long a piece of the file to play
@@ -66,6 +66,12 @@
     windGain = ctx.createGain(); windGain.gain.value = 0;
     air.connect(windBand); windBand.connect(windGain); windGain.connect(bed);
     lfo(0.21, 120, windBand.frequency);                       // a whistle that wanders a little
+    // the rain: white noise, high and soft, a hiss on the roofs and the stones; silent until a squall (FX plan stage 4)
+    const wet = ctx.createBufferSource(); wet.buffer = noiseBuffer(5, false); wet.loop = true; wet.start();
+    const wetHP = ctx.createBiquadFilter(); wetHP.type = 'highpass'; wetHP.frequency.value = 1400;
+    const wetLP = ctx.createBiquadFilter(); wetLP.type = 'lowpass'; wetLP.frequency.value = 7000;
+    rainGain = ctx.createGain(); rainGain.gain.value = 0;
+    wet.connect(wetHP); wetHP.connect(wetLP); wetLP.connect(rainGain); rainGain.connect(bed);
     fxBus = ctx.createGain(); fxBus.gain.value = 1; fxBus.connect(master);
     for (const k in KINDS) nextAt[k] = ctx.currentTime + rand(4, KINDS[k].every[1] * 0.6);
     for (const k in KINDS) for (const f of KINDS[k].files) load(f);
@@ -178,6 +184,10 @@
           windGain.gain.setTargetAtTime(0.012 + 0.07 * w * w, ctx.currentTime, 0.6);
           windBand.frequency.setTargetAtTime(380 + 700 * w, ctx.currentTime, 0.8);
         }
+      }
+      if ('rain' in m) {
+        const r = Math.max(0, Math.min(1, +m.rain || 0));
+        if (Math.abs(r - lastRain) > 0.02 || (r === 0 && lastRain > 0)) { lastRain = r; rainGain.gain.setTargetAtTime(0.11 * r, ctx.currentTime, 0.8); }
       }
       if ('night' in m) mood.night = !!m.night;
       if ('dawn' in m) mood.dawn = !!m.dawn;

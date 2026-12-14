@@ -83,7 +83,7 @@ rest. Daniel listened and approved (2026-12-07).
   background, listening.
 
 ### Stage 2: life tied to the simulation
-*Smoke built on branch `fx-2` (2026-12-07). Daniel approved it after watching, 2026-12-13 ("looking good"). Work at building sites built on `fx-2` (2026-12-13); Daniel approved it after watching, 2026-12-14 ("looking good on my end"). Crowds built on `fx-crowds` (2026-12-14). Foam and wakes not started.*
+*Smoke built on branch `fx-2` (2026-12-07). Daniel approved it after watching, 2026-12-13 ("looking good"). Work at building sites built on `fx-2` (2026-12-13); Daniel approved it after watching, 2026-12-14 ("looking good on my end"). Crowds built on `fx-crowds` (2026-12-14). Foam and wakes not started. Stage 4's night and rain built on `fx-night`.*
 - **Smoke** from chimneys of buildings that produced something this turn (workshop, bakery oven, lime kiln, tile
   kiln); smouldering blocks after the 1586 fire (`ART_ACT1_ASHES.md`). Drifts with the wind.
   *Built:* the server lists, each turn, the houses whose mill or workshop made a good over a fire
@@ -207,6 +207,56 @@ rest. Daniel listened and approved (2026-12-07).
   flat tint. Long shadows at sunset.
 - **Rain by season**: the wet season brings squalls (streaks, a darker sky, people hurrying, rain on the
   sound bed). A turn is a season on the calendar (`UNITS_AND_TIME.md`).
+
+*Night and rain built on branch `fx-night` (2026-12-14), on top of `fx-crowds`.*
+- **Night:**
+  - A blue veil over the picture (`NIGHT_DARK` 0.66). It grows over 0.80-0.90 of the turn's day, after the
+    orange of dusk, and lifts over the first 0.08 of the next. It replaces the flat tint. `fx=0` keeps the old
+    flat tint.
+  - Lights cut soft holes in the veil, and a warm glow is added on top:
+    - a window in half the houses, lit at a time of its own during dusk; 40% of them go out late in the night;
+    - inns and taverns all night;
+    - torches at the lanterns, the piers, the sentry boxes and, once any of the wall stands, the town's gates,
+      flickering.
+  - Ruins, burnt houses and building sites have no light. On the 1586 map that leaves about 130 lights in the
+    first turns; the number grows as the town is rebuilt.
+  - No light where a big building (160 px wide or more) stands nearer: lights are drawn over everything, so a hut
+    behind the ruined cathedral lit its roof.
+  - The veil is drawn at a quarter of the screen's size. Half size cost 4-5 ms a frame in the same session;
+    a quarter costs about 1.1 ms.
+  - Not built: long shadows at sunset. People's shadows already fade at dusk.
+- **Rain:**
+  - The server gives each turn its season and squalls (`spectate.py _weather`). They are drawn from the seed and
+    the turn, so every viewer and every reload see the same sky.
+  - The chance of a squall in a turn's day follows Cartagena's climate (`RAIN_ODDS_BY_SEASON` in config):
+    5% January-March (dry), 35% April-June, 55% July-September, 75% October-December (wettest). These are first
+    guesses. Sometimes there are two squalls in a day.
+  - A squall:
+    - greys the sky;
+    - sends streaks across the screen, slanted by the wind, with splashes;
+    - adds a rain hiss to the sound bed (`ambience.js`; it ducks under songs like the wind);
+    - sends 70% of the townsfolk in, and the rest walk faster (seed 1700, midday: 263-266 out dry, 77-99 in a
+      squall);
+    - stops the building crews.
+  - Cost: about 0.3-0.8 ms a frame.
+  - The first version's streaks were too faint to see on a stream (checked by eye). They were made longer and
+    brighter, with more of them and a darker grey sky.
+- Studio QA, 2026-12-14, round 1: SHIP WITH FIXES.
+  - Passed:
+    - night reads as night;
+    - soft warm pools with no seams;
+    - the dusk step;
+    - the streaks;
+    - rain at night.
+  - Fixed, checked by eye in new shots:
+    - a torch for an unbuilt gate glowed on an empty lot by the wharf;
+    - lights behind the ruined cathedral showed on it;
+    - the crowd was not visibly smaller in the rain (the shots had also been taken in the wrong order);
+    - the squall's day sky was too light.
+  - Not this stage:
+    - María Mulata's "el sol aprieta" line is heard at night (the notables' lines take no notice of the hour);
+    - chimney smoke is the brightest thing on the night ground in the whole-city view;
+    - roofs do not darken in the wet.
 
 ### Stage 5: animals and trades (needs art)
 Pelicans and gulls over the harbour, vultures over the slaughterhouse and the market, dogs, chickens in the yards,
