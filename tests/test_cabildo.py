@@ -583,20 +583,31 @@ def test_the_council_moves_a_cap_on_dear_bread_and_renews_it_while_it_binds(worl
         x["status"] = "enacted"
     e.cabildo.set_tasa("bread", round(base * at, 2), e.turn)
     e.log[-1]["market"]["bread"] = base * at
+    for x in e.cabildo.motions.values():
+        x["filed"] = e.turn - cabildo._cfg("CABILDO_TERM")           # the first motion is a term old
     aa.cabildo_step(e, e.turn)
     assert len(bread()) == 1                                         # eight turns left: nothing to renew
+    # a cap in force is lowered or left to lapse, never raised: not at the gate, and not if carried beside the council's
+    aa.PERSISTENT_HOUSES = {baker}
+    ok, msg = aa.apply(e, baker, "TASA bread {:.2f}".format(aa._price_bounds("bread")[1] - 0.01), e.turn)
+    assert not ok and "no se sube" in msg
+    sham = {"id": 992, "by": baker, "kind": "TASA", "args": {"good": "bread", "amount": 48.99}, "text": "x"}
+    until = e.cabildo._tasa_until["bread"]
+    assert "sin efecto" in aa._enact(e, sham, e.turn + 1)
+    assert e.cabildo.tasas["bread"] == round(base * at, 2) and e.cabildo._tasa_until["bread"] == until
+    aa.PERSISTENT_HOUSES = set()
     # while the cap binds a councillor with no stake keeps it, and does not agree to a higher one that would lift it
     assert aa._abasto(e, "bread", round(base * at, 2)) and aa._abasto(e, "bread", base)
     assert not aa._abasto(e, "bread", aa._price_bounds("bread")[1])
     lift = {"kind": "TASA", "by": A, "args": {"good": "bread", "amount": aa._price_bounds("bread")[1]}}
     assert not any(aa._rule_aye(e, h, lift, e.turn) for h in others)
     e.cabildo._tasa_until["bread"] = e.turn + 2
-    for x in e.cabildo.motions.values():
-        x["filed"] = e.turn - cabildo._cfg("CABILDO_TERM")           # the first motion is a term old
     e.log[-1]["market"]["bread"] = base * 0.9
+    assert not aa._abasto(e, "bread", round(base * at, 2))
     aa.cabildo_step(e, e.turn)
     assert len(bread()) == 1                                         # the cap no longer binds: let it lapse
     e.log[-2]["market"]["bread"] = base * at                         # judged over the term, not by one turn's dip
+    assert aa._abasto(e, "bread", round(base * at, 2))
     aa.cabildo_step(e, e.turn)
     assert len(bread()) == 2 and bread()[-1]["status"] == "open" and bread()[-1]["args"]["amount"] == round(base * at, 2)
 
@@ -614,6 +625,12 @@ def test_the_council_moves_a_cap_on_dear_bread_and_renews_it_while_it_binds(worl
     for l in e.log[-4:]:
         l["market"]["bread"] = hi
     assert not aa._abasto(e, "bread", hi) and aa._abasto(e, "bread", round(base * at, 2))
+    for l in e.log[-4:]:
+        l["market"]["bread"] = base * brake * 1.1                    # dear, though far under the sham cap: a lower cap is agreed
+    assert aa._abasto(e, "bread", round(base * at, 2))
+    del e.cabildo.tasas["bread"]                                     # no cap held: only a cap under the plaza's price
+    assert aa._abasto(e, "bread", base * brake) and not aa._abasto(e, "bread", base * brake * 1.2)
+    e.cabildo.tasas["bread"] = hi
     aa.cabildo_step(e, e.turn)
     assert len(bread()) == 3 and bread()[-1]["args"]["amount"] == round(base * at, 2) and bread()[-1]["by"] in others
     for x in bread():

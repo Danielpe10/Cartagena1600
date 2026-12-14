@@ -3228,6 +3228,10 @@ def _cabildo(sim: Any, agent: Any, name: str, act: dict, turn: int, label) -> Tu
         if not lo <= act["amount"] <= hi:
             act["_gate"] = "rate"
             return False, "la tasa debe estar entre {:.1f} y {:.1f}".format(lo, hi)
+        held = book.tasas.get(good)
+        if held is not None and act["amount"] > held + 0.005:
+            act["_gate"] = "rate"
+            return False, "ya rige una tasa de {} a {:g}: una tasa en vigor se baja o se deja vencer, no se sube".format(label(good), held)
         args = {"good": good, "amount": round(act["amount"], 2)}
     elif v == "BREAK":
         if act["good"] not in getattr(getattr(sim, "gremios", None), "gremios", {}):
@@ -3283,6 +3287,11 @@ def _veto(sim: Any, act: dict, turn: int) -> Tuple[bool, str]:
 def _enact(sim: Any, m: dict, turn: int) -> str:
     book, a = sim.cabildo, m["args"]
     if m["kind"] == "TASA":
+        held = book.tasas.get(a["good"])
+        if held is not None and a["amount"] > held + 0.005:
+            # A cap in force is lowered or left to lapse, never raised (QA, 2026-12-14): two caps on one good can be
+            # carried the same turn, and the dearer one, enacted last, would undo the council's.
+            return "sin efecto: rige una tasa más baja de {} ({:g}), que sigue hasta su término".format(a["good"], held)
         book.set_tasa(a["good"], a["amount"], turn)
         return "tasa de {} a {:g} la pieza".format(a["good"], a["amount"])
     if m["kind"] == "BREAK":
