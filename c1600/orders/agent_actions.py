@@ -3482,7 +3482,19 @@ def cabildo_step(sim: Any, turn: int) -> int:
                     break
             if book.open_motions():
                 break                                     # one rule motion at a time
+    pet = getattr(sim, "petitions", None)
+    rate = float(sim.governor.tax_rate)
+    if not book.open_motions() and pet is not None and rate >= float(_c._cfg("CABILDO_RULE_TAX_TRIGGER")):
+        for h in sorted(book.seats, key=lambda x: (-_honra(sim, x), x)):       # the most honoured councillor speaks for the city
+            if not _rule_house(sim, h) or _want(sim, h)[0] == "favor":
+                continue
+            asked = any(m["kind"] == "RESOLVE" and turn - m["filed"] < int(_c._cfg("CABILDO_TERM")) for m in book.motions.values())
+            if not asked:
+                ok, _m = apply(sim, h, "RESOLVE TAX {:g}%".format((rate - config.GOV_ORDER_TAX_STEP) * 100), turn)
+                n += 1 if ok else 0
+            break
     if not book.open_motions():
+        # Last, when the council has nothing else before it (a request to the Governor comes first).
         # The abasto: a staple of the poor's table sold dear is the council's own business, whoever's trade it is.
         # Until 2026-12-13 a councillor moved a tasa only on his own input, so nobody moved one on bread: in the
         # live game of 2026-12-08 the one baker held it at its ceiling for twenty turns (RUN_REVIEW_2026-12-08.md).
@@ -3501,17 +3513,6 @@ def cabildo_step(sim: Any, turn: int) -> int:
                 ok, _m = apply(sim, h, "TASA {} {:.2f}".format(good, BASE_PRICES[good] * _c._cfg("CABILDO_RULE_TASA_AT")), turn)
                 n += 1 if ok else 0
                 break
-    pet = getattr(sim, "petitions", None)
-    rate = float(sim.governor.tax_rate)
-    if not book.open_motions() and pet is not None and rate >= float(_c._cfg("CABILDO_RULE_TAX_TRIGGER")):
-        for h in sorted(book.seats, key=lambda x: (-_honra(sim, x), x)):       # the most honoured councillor speaks for the city
-            if not _rule_house(sim, h) or _want(sim, h)[0] == "favor":
-                continue
-            asked = any(m["kind"] == "RESOLVE" and turn - m["filed"] < int(_c._cfg("CABILDO_TERM")) for m in book.motions.values())
-            if not asked:
-                ok, _m = apply(sim, h, "RESOLVE TAX {:g}%".format((rate - config.GOV_ORDER_TAX_STEP) * 100), turn)
-                n += 1 if ok else 0
-            break
     book.tally(turn)
     return n
 
