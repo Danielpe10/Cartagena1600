@@ -251,6 +251,7 @@ def test_a_price_on_the_plazas_bound_is_refused_by_name_and_the_memory_says_so(m
     ok, msg = aa.apply(e, "Casa Aguirre", "PRICE clothing -10%", e.turn)       # at the floor: refused, the floor named
     assert not ok and "{:.2f}".format(lo) in msg and "no puede bajar" in msg
     assert aa.last_decision["gate"] == "rate" and b.player_price_targets["clothing"] == round(lo, 2)
+    assert not aa.apply(e, "Casa Aguirre", "PRICE clothing -0.4%", e.turn)[0]  # however small the cut
     assert aa.apply(e, "Casa Aguirre", "PRICE clothing +10%", e.turn)[0]       # the way up is open
     b.player_price_targets["clothing"] = round(hi, 2)
     ok, msg = aa.apply(e, "Casa Aguirre", "PRICE clothing +10%", e.turn)
@@ -259,8 +260,14 @@ def test_a_price_on_the_plazas_bound_is_refused_by_name_and_the_memory_says_so(m
     m = HouseMemory("Casa Aguirre")
     for t in range(1, 7):
         m.observe(t, "clothing", lo, 10.0, 2.0, 24.0, 8, 900.0, 1200.0, 5, lo, stock=10.0 * t)
-    assert m.price_bound() == ("floor", lo)
-    assert m.findings()[0].startswith("Your price is at the lowest the plaza allows ({:.1f})".format(lo))
+    assert m.price_bound() == ("floor", lo, "clothing")
+    assert m.findings()[0].startswith("Your price of clothing is at the lowest the plaza allows ({:.1f})".format(lo))
+    # the refusal at the bound is no reason to ask the house again the next turn; another refusal is (QA, 2026-12-13)
+    m.record_order(6, "PRICE clothing -10%", False, "no puede bajar más", "rate", aa.last_decision.get("lack") or {"what": "price_bound"})
+    assert "your last order was refused" not in m.wake_reasons(7, 99)
+    m.record_order(6, "HIRE 3", False, "no", "rate", {"what": "sales"})
+    assert "your last order was refused" in m.wake_reasons(7, 99)
+    m.orders.pop()
     assert m.lesson_support({"when": "GLUT", "do": "CUT_PRICE"}).startswith("CANNOT BE DONE NOW")
     assert not m.lesson_support({"when": "GLUT", "do": "FIRE"}).startswith("CANNOT")
     m.observe(7, "clothing", lo * 1.5, 10.0, 2.0, 24.0, 8, 900.0, 1200.0, 5, lo)

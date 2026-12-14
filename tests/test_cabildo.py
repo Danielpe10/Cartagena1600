@@ -557,16 +557,23 @@ def test_the_council_moves_a_cap_on_dear_bread_and_renews_it_while_it_binds(worl
     e, aa = world
     baker, others = "Panadería La Hogaza", ["Rancho del Norte", "Tejar de Turbaco"]
     e.cabildo.seats = {h: cabildo.OFFICES[i] for i, h in enumerate([baker] + others)}
-    base, at = BASE_PRICES["bread"], cabildo._cfg("CABILDO_RULE_TASA_AT")
+    base, at, brake = BASE_PRICES["bread"], cabildo._cfg("CABILDO_ABASTO_AT"), cabildo._cfg("CABILDO_ABASTO_TRIGGER")
+    assert at < brake
     bread = lambda: [m for m in e.cabildo.motions.values() if m["kind"] == "TASA" and m["args"]["good"] == "bread"]
 
-    e.log[-1]["market"]["bread"] = base * 1.2                       # dear, not past the trigger: nobody moves
+    e.log[-1]["market"]["bread"] = base * (at + brake) / 2          # dear, not past the brake: nobody moves
     e.log[-1]["market"]["cloth"] = BASE_PRICES["cloth"] * 2.0       # cloth is the trades' business, not the abasto's
     aa.cabildo_step(e, e.turn)
     assert not bread() and not any(m["args"].get("good") == "cloth" and m["by"] in others for m in e.cabildo.motions.values())
 
-    e.log[-1]["market"]["bread"] = base * 2.0
+    # a cast councillor's own failed motion on bread does not stay the council (QA, 2026-12-13)
+    aa.PERSISTENT_HOUSES = {A}
+    e.cabildo.motions[990] = {"id": 990, "by": A, "kind": "TASA", "args": {"good": "bread", "amount": base}, "filed": e.turn,
+                              "status": "failed", "votes": {}}
+    e.log[-1]["market"]["bread"] = base * brake * 1.1
     aa.cabildo_step(e, e.turn)
+    del e.cabildo.motions[990]
+    aa.PERSISTENT_HOUSES = set()
     (m,) = bread()
     assert m["by"] in others and m["args"]["amount"] == round(base * at, 2)      # never the baker himself
     assert m["votes"].get(baker) is not True
@@ -578,6 +585,11 @@ def test_the_council_moves_a_cap_on_dear_bread_and_renews_it_while_it_binds(worl
     e.log[-1]["market"]["bread"] = base * at
     aa.cabildo_step(e, e.turn)
     assert len(bread()) == 1                                         # eight turns left: nothing to renew
+    # while the cap binds a councillor with no stake keeps it, and does not agree to a higher one that would lift it
+    assert aa._abasto(e, "bread", round(base * at, 2)) and aa._abasto(e, "bread", base)
+    assert not aa._abasto(e, "bread", aa._price_bounds("bread")[1])
+    lift = {"kind": "TASA", "by": A, "args": {"good": "bread", "amount": aa._price_bounds("bread")[1]}}
+    assert not any(aa._rule_aye(e, h, lift, e.turn) for h in others)
     e.cabildo._tasa_until["bread"] = e.turn + 2
     for x in e.cabildo.motions.values():
         x["filed"] = e.turn - cabildo._cfg("CABILDO_TERM")           # the first motion is a term old
@@ -587,3 +599,14 @@ def test_the_council_moves_a_cap_on_dear_bread_and_renews_it_while_it_binds(worl
     e.log[-1]["market"]["bread"] = base * at
     aa.cabildo_step(e, e.turn)
     assert len(bread()) == 2 and bread()[-1]["status"] == "open"
+
+
+def test_a_cap_carried_again_at_the_same_price_asks_the_governor_for_no_decision():
+    from c1600.brain import cerebro_cartagena as brain
+    m = {"id": 3, "kind": "TASA", "status": "passed", "args": {"good": "bread", "amount": 18.2}}
+    tl = lambda tasas, mo: {"turn": 9, "politics": {}, "cabildo": {"motions": [mo], "tasas": tasas}}
+    woke = lambda t: any("carried a motion" in w for w in brain.politics_news(t, brain.GOVERNOR))
+    assert woke(tl({}, m))                                                    # a new cap: his to veto or let stand
+    assert not woke(tl({"bread": {"cap": 18.2, "until": 11}}, m))             # the same cap again
+    assert woke(tl({"bread": {"cap": 18.2, "until": 11}}, dict(m, args={"good": "bread", "amount": 49.0})))
+    assert woke(tl({"bread": {"cap": 18.2, "until": 11}}, dict(m, kind="BREAK")))

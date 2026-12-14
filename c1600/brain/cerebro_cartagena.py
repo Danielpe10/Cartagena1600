@@ -830,7 +830,12 @@ def politics_news(tl: dict, name: str) -> List[str]:
         cases = [d for d in dock if d.get("kind") == "case"]
         if cases:
             out.append("{} case(s) are before you this turn".format(len(cases)))
-        if any(m.get("status") == "passed" for m in cab.get("motions") or []):
+        # A cap already in force, carried again at the same price, changes nothing he has not already let stand:
+        # it asks for no decision of its own (QA, 2026-12-13) and takes effect unless he vetoes it when next asked.
+        held = {g: (t or {}).get("cap") for g, t in (cab.get("tasas") or {}).items()}
+        renewal = lambda m: (m.get("kind") == "TASA" and (m.get("args") or {}).get("good") in held
+                             and abs(float(m["args"].get("amount", 0)) - float(held[m["args"]["good"]] or 0)) < 0.005)
+        if any(m.get("status") == "passed" and not renewal(m) for m in cab.get("motions") or []):
             out.append("the Cabildo has carried a motion that awaits your veto or consent")
         if any(e.get("kind") == "gift" and e.get("to") == GOVERNOR for e in pol.get("events") or []):
             out.append("you have received a gift")
