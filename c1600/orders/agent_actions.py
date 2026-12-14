@@ -3235,6 +3235,16 @@ def _cabildo(sim: Any, agent: Any, name: str, act: dict, turn: int, label) -> Tu
         if held is not None and act["amount"] > held + 0.005:
             act["_gate"] = "rate"
             return False, "ya rige una tasa de {} a {:g}: una tasa en vigor se baja o se deja vencer, no se sube".format(label(good), held)
+        if good in _c._cfg("CABILDO_ABASTO_GOODS"):
+            # A staple the council itself brakes (Daniel, 2026-12-14): a cap under the council's own is moved only
+            # while the plaza sells it past the council's trigger. One councillor refiling a cap at the usual price
+            # held bread there for a whole run, the neutral councillors agreeing because bread was merely dear.
+            own = BASE_PRICES[good] * _c._cfg("CABILDO_ABASTO_AT") * _c._cfg("CABILDO_ABASTO_BINDS")
+            trigger = BASE_PRICES[good] * _c._cfg("CABILDO_ABASTO_TRIGGER")
+            if act["amount"] < own - 0.005 and _market_price(sim, good) <= trigger:
+                act["_gate"] = "rate"
+                return False, "el Cabildo no tasa {} por debajo de {:.2f} mientras la plaza no lo venda a más de {:.2f}".format(
+                    label(good), own, trigger)
         args = {"good": good, "amount": round(act["amount"], 2)}
     elif v == "BREAK":
         if act["good"] not in getattr(getattr(sim, "gremios", None), "gremios", {}):

@@ -662,3 +662,19 @@ def test_a_cap_carried_again_at_the_same_price_asks_the_governor_for_no_decision
     assert not woke(tl({"bread": {"cap": 18.2, "until": 11}}, m))             # the same cap again
     assert woke(tl({"bread": {"cap": 18.2, "until": 11}}, dict(m, args={"good": "bread", "amount": 49.0})))
     assert woke(tl({"bread": {"cap": 18.2, "until": 11}}, dict(m, kind="BREAK")))
+
+
+def test_a_cap_on_bread_under_the_councils_own_is_moved_only_past_the_trigger(world):
+    """Daniel, 2026-12-14: one councillor who refiled a cap at bread's usual price held it there for a whole run."""
+    from c1600.sim.resources import BASE_PRICES
+    e, aa = world
+    _seat(e, aa, [A, B, C])
+    base, at, brake, binds = (BASE_PRICES["bread"],) + tuple(cabildo._cfg(k) for k in ("CABILDO_ABASTO_AT", "CABILDO_ABASTO_TRIGGER", "CABILDO_ABASTO_BINDS"))
+    e.log[-1]["market"]["bread"] = base * (at + brake) / 2                   # dear, not past the trigger
+    ok, msg = aa.apply(e, A, "TASA bread {:.2f}".format(base), e.turn)
+    assert not ok and "{:.2f}".format(base * brake) in msg and aa.last_decision["gate"] == "rate"
+    assert aa.apply(e, A, "TASA bread {:.2f}".format(base * at * binds), e.turn)[0]      # the council's own range is open
+    e.log[-1]["market"]["bread"] = base * brake * 1.1                        # past it: a lower cap may be moved
+    assert aa.apply(e, B, "TASA bread {:.2f}".format(base), e.turn)[0]
+    e.log[-1]["market"]["cloth"] = BASE_PRICES["cloth"]                      # no such rule for a good the council does not brake
+    assert aa.apply(e, C, "TASA cloth {:.2f}".format(BASE_PRICES["cloth"] * 0.9), e.turn)[0]
