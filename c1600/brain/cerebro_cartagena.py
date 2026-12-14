@@ -1865,9 +1865,9 @@ class Cerebro:
         decisions were bought by an election or a gift alone).
 
         - News in RIDING_NEWS is kept and told at the house's next decision; it asks for none.
-        - An election is told when the house next decides for another reason. If the eve comes and it has not been
-          told, the vote it cast at the last election stands, when that candidate stands again: the brain casts it
-          through the gates and the house rests. Only a house with no such vote is asked on the eve.
+        - An election is told when the house next decides for another reason. If the names come out and it has not
+          been told, the vote it cast at the last election stands, when that candidate stands again: the brain casts
+          it through the gates and the house rests. Only a house with no such vote is asked, then, not on the eve.
         """
         name, turn = sp["name"], int(tl.get("turn", 0))
         news = list(sp.get("_gremio_news") or []) if (m and m.orders) else []
@@ -1875,6 +1875,7 @@ class Cerebro:
         why = list(why) + [w for w in news if w not in RIDING_NEWS and not w.startswith(ELECTION_NEWS)]
         told = self.__dict__.setdefault("_election_told", {})
         kept = self.__dict__.setdefault("_news_kept", {})
+        stood = self.__dict__.setdefault("_election_stood", {})
         el = election_notice(tl, name) if (m and m.orders) else None
         if el:
             from c1600.systems import cabildo as _cabildo
@@ -1886,10 +1887,12 @@ class Cerebro:
             if why:
                 if not done or not set(el["candidates"]) <= set(was.get("candidates") or []):
                     why.append(el["line"])
-            elif not done and turn >= opened:
-                # A house with a vote to stand waits for the eve, when the brain casts it with no call. One with
-                # none is asked when the names come out, as before, so its answer has a turn to spare.
-                if (not has_vote and not el["eve"]) or (el["eve"] and not self._standing_vote(name, m, el, turn)):
+            elif not done and stood.get(name) != el["election"] and turn >= opened:
+                # Decided when the names come out, so an answer has a turn to spare: the vote of the last election
+                # stands if that candidate stands again (cast with no call); any other house is asked.
+                if has_vote and self._standing_vote(name, m, el, turn):
+                    stood[name] = el["election"]
+                else:
                     why = [el["line"]]
             if why and why[-1] == el["line"]:
                 told[name] = {"election": el["election"], "turn": turn, "candidates": list(el["candidates"])}

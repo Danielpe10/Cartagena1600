@@ -440,10 +440,11 @@ def test_an_election_or_a_gift_alone_buys_no_decision_and_a_vote_stands(tmp_path
         note = brain.election_notice(opened, A)
         assert note and note["election"] == first and not note["eve"]
 
-        # the names are out. A house that has voted before waits for the eve; one that never has is asked now.
+        # the names are out. A house whose man does not stand is asked now, with a turn to spare, as one that never voted.
         voted = HouseMemory(A)
         voted.record_order(1, "VOTE Nadie de Aquí", True, "vota")
-        assert b._news_that_wakes(sp(opened), voted, opened, []) == []
+        assert len(b._news_that_wakes(sp(opened), voted, opened, [])) == 1
+        b._election_told.clear()
         assert [w[:len(brain.ELECTION_NEWS)] for w in b._news_that_wakes(sp(opened), m, opened, [])] == [brain.ELECTION_NEWS]
         eve = e.run_turn()
         assert brain.election_notice(eve, A)["eve"]
@@ -453,7 +454,7 @@ def test_an_election_or_a_gift_alone_buys_no_decision_and_a_vote_stands(tmp_path
         told = b._news_that_wakes(sp(eve), m, eve, ["sales fell to 0 from about 3"])
         assert told[0].startswith("sales fell") and told[-1].startswith(brain.ELECTION_NEWS)
         assert b._news_that_wakes(sp(eve), m, eve, ["sales fell to 0 from about 3"]) == ["sales fell to 0 from about 3"]
-        # its man does not stand: asked on the eve. Told of one early name before the canvass opened is not told.
+        # its man does not stand and it was not asked before: asked on the eve. Told of one early name before the canvass opened is not told.
         b._election_told.clear()
         assert len(b._news_that_wakes(sp(eve), voted, eve, [])) == 1
         b._election_told[A] = {"election": first, "turn": first - canvass - 1, "candidates": [B]}
@@ -478,7 +479,10 @@ def test_an_election_or_a_gift_alone_buys_no_decision_and_a_vote_stands(tmp_path
 
         # his man does not stand this time: the house is asked
         e.cabildo.ballots.pop(A)
+        assert b._news_that_wakes(sp(eve2), m, eve2, []) == []            # the standing vote is cast once an election
+        assert A not in e.cabildo.ballots and b.stats["votes_standing"] == 1
         b._election_told.clear()
+        b._election_stood.clear()
         m.record_order(e.turn, "VOTE Nadie de Aquí", True, "vota")
         assert len(b._news_that_wakes(sp(eve2), m, eve2, [])) == 1
 
