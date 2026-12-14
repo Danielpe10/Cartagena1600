@@ -83,7 +83,7 @@ rest. Daniel listened and approved (2026-12-07).
   background, listening.
 
 ### Stage 2: life tied to the simulation
-*Smoke built on branch `fx-2` (2026-12-07). Daniel approved it after watching, 2026-12-13 ("looking good"). Work at building sites built on `fx-2` (2026-12-13), not yet shown to him. Crowds, foam and wakes not started.*
+*Smoke built on branch `fx-2` (2026-12-07). Daniel approved it after watching, 2026-12-13 ("looking good"). Work at building sites built on `fx-2` (2026-12-13); Daniel approved it after watching, 2026-12-14 ("looking good on my end"). Crowds, foam and wakes not started.*
 - **Smoke** from chimneys of buildings that produced something this turn (workshop, bakery oven, lime kiln, tile
   kiln); smouldering blocks after the 1586 fire (`ART_ACT1_ASHES.md`). Drifts with the wind.
   *Built:* the server lists, each turn, the houses whose mill or workshop made a good over a fire
@@ -125,8 +125,10 @@ rest. Daniel listened and approved (2026-12-07).
   the camera is near.
   *Built (2026-12-13):*
   - The server lists, each turn, the houses drawn en obra whose work went forward in that turn (`ashes_view.view`
-    "busy", sent as `works_busy`). A work goes forward when its materials keep pace and its owner pays the labour
-    (`obras.advance`, `last_progress`).
+    "busy", sent as `works_busy`). A work goes forward when its materials keep pace and its owner pays a turn of
+    labour (`obras.advance`). The view sees it as the work's `turns_left` falling since the turn before.
+    `last_progress` is no sign: a work opens with it set, and materials coming in alone set it (code review,
+    2026-12-14; `tests/test_ashes_view.py`).
   - Only those sites work. A site whose work is waiting is quiet.
   - The crews work from dawn to dusk:
     - pale dust rises at the house's foot and drifts with the wind;

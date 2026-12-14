@@ -229,6 +229,10 @@ class Driver:
         #                                   for a world saved without burned_1586 (else kept on the world: _seen_sound)
         self._cache_key = None
         self._cache: Optional[dict] = None
+        # turns_left of every open work, by the turn it was read: a site works in a turn when its turns_left fell
+        # since the turn before, which happens only when a turn of labour is paid (obras.advance).  last_progress is
+        # no sign: a work opens with it set, and taking in materials alone sets it.
+        self._left: Dict[int, Dict[int, int]] = {}
 
     def _tie(self, items: List[dict]) -> None:
         start = getattr(self.sim, "burned_1586", None)           # [(building, condition in 1586)], saved with the world
@@ -291,6 +295,12 @@ class Driver:
         out: List[dict] = []
         stages: Dict[str, int] = {}
         busy: List[List[int]] = []          # the houses en obra whose work went forward this turn (docs/FX_PLAN.md stage 2)
+        works_book = getattr(getattr(self.sim, "obras", None), "works", None) or []
+        self._left[int(turn)] = {int(w["id"]): int(w.get("turns_left") or 0) for w in works_book if "id" in w}
+        before = [t for t in self._left if t < int(turn)]
+        left_before = self._left[max(before)] if before else {}
+        for t in sorted(self._left)[:-3]:                  # keep the last few turns only
+            del self._left[t]
         for it in res["items"]:
             i = it["i"]
             stage = it["stage"]
@@ -303,7 +313,8 @@ class Driver:
                     seen.add(key)
                 stage = house_stage(b, it.get("stage0", "en_pie"), j, k, key in seen)
                 w = obras.open_work(b)
-                working = stage == "en_obra" and bool(w) and int(w.get("last_progress", -1)) == int(turn)
+                working = (stage == "en_obra" and bool(w) and "id" in w and int(w["id"]) in left_before
+                           and int(w.get("turns_left") or 0) < left_before[int(w["id"])])
             if it["kind"] == "wall" and it.get("town") == "city" and city_poly is not None:
                 o = placements[i]
                 s = stretch_at(arc_of(city_poly, (o["c"] + o["w"] / 2.0, o["r"] + o["d"] / 2.0)), n)

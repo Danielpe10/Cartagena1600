@@ -35,6 +35,7 @@ from flask import Blueprint, abort, jsonify, request, send_file, send_from_direc
 
 from c1600.orders import agent_actions
 from c1600.map import city_map
+from c1600.sim import config as cfg
 
 from c1600 import ROOT as _ROOT
 from c1600.brain import cerebro_cartagena as cerebro  # noqa: E402
@@ -335,7 +336,7 @@ _FIRE_GOODS = {
 
 def _smoke(agents: List[dict], market: dict) -> List[dict]:
     """The houses whose mill or workshop made something over a fire this turn: one entry each, with the good, the
-    kind of smoke and how much (0..1, from the value made: about 10 PoE a faint thread, 1,000 PoE a full plume)."""
+    kind of smoke and how much (0..1, from the value made: about 10 PoE a faint thread, config.SMOKE_FULL_PLUME_POE a full plume)."""
     out = []
     for a in agents:
         if a.get("bankrupt"):
@@ -348,12 +349,13 @@ def _smoke(agents: List[dict], market: dict) -> List[dict]:
                 t = _FIRE_GOODS.get(good)
                 if not t:
                     continue
-                v = float(qty or 0) * float(cerebro._price_of(market, good) or cerebro._BASE.get(good) or 1.0)
+                v = float(qty or 0) * float(cerebro._price_of(market, good) or cerebro._BASE.get(good) or cfg.SMOKE_UNPRICED_POE)
                 if v > value:
                     best, tone, value = good, t, v
         if best and value > 0:
             out.append({"name": a.get("name"), "good": best, "tone": tone,
-                        "n": round(max(0.15, min(1.0, math.log10(1.0 + value) / 3.0)), 2)})
+                        "n": round(max(cfg.SMOKE_STRENGTH_FLOOR,
+                                       min(1.0, math.log10(1.0 + value) / math.log10(cfg.SMOKE_FULL_PLUME_POE))), 2)})
     return out
 
 

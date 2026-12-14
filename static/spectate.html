@@ -1625,6 +1625,11 @@ function roofTop(b) {                                        // the top of the r
   return (b.roof = roofAt(b, 0.35 + 0.3 * rnd(b.c1, b.r1, 5)));
 }
 function roofAt(b, fx) {                                     // the first solid pixel from the top, in one column of the picture
+  // kept on the picture itself: a canvas and a pixel read per call cost a hitch at each turn, when every house
+  // is placed again (code review 2026-12-14)
+  const memo = b.img && (b.img.__roofAt || (b.img.__roofAt = {}));
+  const key = fx.toFixed(3);
+  if (memo && memo[key] !== undefined) return [b.x + b.w * (b.flip ? 1 - fx : fx), b.y + b.h * memo[key]];
   let fy = 0.15;
   try {
     const W = Math.min(b.img.width, 256), H = Math.max(1, Math.round(b.img.height * W / b.img.width));
@@ -1633,6 +1638,7 @@ function roofAt(b, fx) {                                     // the first solid 
     const d = g.getImageData(Math.round(fx * (W - 1)), 0, 1, H).data;
     for (let i = 0; i < H; i++) if (d[i * 4 + 3] > 160) { fy = i / H; break; }
   } catch (e) { /* the guess above */ }
+  if (memo && b.img.complete && b.img.naturalWidth) memo[key] = fy;   // not before the picture has loaded
   return [b.x + b.w * (b.flip ? 1 - fx : fx), b.y + b.h * fy];
 }
 function chimneyNear(c, r, good, taken) {
@@ -1737,23 +1743,29 @@ const SPARK = (() => {                                       // the hammer's blo
 const CHIP_COL = ['#f3e2b4', '#e6c98e', '#fff3d0'];          // fresh-cut wood is pale: brown chips vanished against the timber (QA W3)
 let workSites = [], nDust = 0, nChips = 0;
 function setWorks(s) {
-  for (const w of workSites) { nDust -= w.dusts.length; nChips -= w.chips.length; }
+  // a site still at work keeps its dust and chips from one turn to the next, and a site that stopped lets them
+  // finish: rebuilt from nothing, they all vanished at every turn (code review 2026-12-14)
+  const old = new Map(workSites.map(w => [w.b.c1 + ',' + w.b.r1, w]));
   workSites = [];
-  if (!FX || !s || !placed.length || !(s.works_busy || []).length) return;
-  const want = new Set(s.works_busy.map(([c, r, w, d]) => (c + w) + ',' + (r + d)));
-  for (const b of placed) {
-    if (b.stage !== 'en_obra' || !want.has(b.c1 + ',' + b.r1)) continue;
+  const want = new Set(FX && s ? (s.works_busy || []).map(([c, r, w, d]) => (c + w) + ',' + (r + d)) : []);
+  if (placed.length) for (const b of placed) {
+    const key = b.c1 + ',' + b.r1;
+    if (b.stage !== 'en_obra' || !want.has(key)) continue;
+    const prev = old.get(key);
+    old.delete(key);
     // where the blows fall: the top of the timber frame, found from the picture in three columns, and a little below it
     const frame = [0.3, 0.5, 0.7].map(fx => roofAt(b, fx));
-    workSites.push({ b, frame, dust: rnd(b.c1, b.r1, 3), blow: 0.5 + 2.5 * rnd(b.c1, b.r1, 4), dusts: [], chips: [], seen: false });
+    workSites.push(prev ? Object.assign(prev, { b, frame, busy: true })
+                        : { b, frame, busy: true, dust: rnd(b.c1, b.r1, 3), blow: 0.5 + 2.5 * rnd(b.c1, b.r1, 4), dusts: [], chips: [], seen: false });
   }
+  for (const w of old.values()) if (w.dusts.length || w.chips.length) { w.busy = false; workSites.push(w); }   // stopped: its dust settles
 }
 function updateWorks(dt, p, vx0, vx1, vy0, vy1) {          // emit and move; the drawing is done site by site in the depth order
   const day = p > 0.08 && p < 0.82, near = cam.z >= WORK_NEAR, drift = 6 + 20 * WIND;
   for (const w of workSites) {
     const b = w.b;
     w.seen = near && b.x + b.w > vx0 && b.x < vx1 && b.y + b.h > vy0 && b.y < vy1;
-    if (day && w.seen) {
+    if (day && w.seen && w.busy) {
       w.dust += dt * 2.6;
       while (w.dust >= 1 && nDust < WORK_DUST_MAX) {
         w.dust -= 1; nDust++;
