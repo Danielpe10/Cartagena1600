@@ -1,0 +1,118 @@
+{
+ "when": "2026-12-14 10:02",
+ "seeds": "1700",
+ "repeats": 1,
+ "turns": 4,
+ "cast": "Casa Aguirre,Compania de Algodon,El Gobernador",
+ "budget_usd_per_run": {
+  "local-llama-8b": 0.25,
+  "haiku": 0.25,
+  "haiku-thinking": 0.25,
+  "sonnet": 0.51,
+  "sonnet-thinking": 0.96,
+  "opus-low": 1.93
+ },
+ "contestants": [
+  {
+   "name": "local-llama-8b",
+   "set": "core",
+   "provider": "local",
+   "model": "llama-3.1-8b",
+   "reasoning": false,
+   "prices": [
+    0,
+    0,
+    0
+   ],
+   "env": {
+    "CEREBRO_LOCAL_MAX_TOKENS": "1400"
+   },
+   "note": "Llama 3.1 8B Instruct Q4_K_M on the laptop's GPU (llama.cpp, port 8090). The free baseline."
+  },
+  {
+   "name": "haiku",
+   "set": "core",
+   "provider": "anthropic",
+   "model": "claude-haiku-5-5",
+   "reasoning": false,
+   "prices": [
+    0.1,
+    0.01,
+    0.5
+   ],
+   "env": {
+    "CEREBRO_THINKING": "off"
+   },
+   "note": "Candidate fallback for the cheap tier (TOKEN_ECONOMY.md, decision 1b). Thinking off, like grok-fast."
+  },
+  {
+   "name": "haiku-thinking",
+   "set": "core",
+   "provider": "anthropic",
+   "model": "claude-haiku-5-5",
+   "reasoning": true,
+   "prices": [
+    0.1,
+    0.01,
+    0.5
+   ],
+   "env": {
+    "CEREBRO_THINKING": "adaptive",
+    "CEREBRO_EFFORT": "medium",
+    "CEREBRO_TIMEOUT": "300"
+   },
+   "note": "Haiku 5.5 as it runs by default: adaptive thinking at medium effort."
+  },
+  {
+   "name": "sonnet",
+   "set": "core",
+   "provider": "anthropic",
+   "model": "claude-sonnet-5-5",
+   "reasoning": false,
+   "prices": [
+    2.0,
+    0.1,
+    10.0
+   ],
+   "env": {
+    "CEREBRO_THINKING": "off"
+   },
+   "note": "Thinking off (sent as between_tools, which Sonnet 5.5 requires)."
+  },
+  {
+   "name": "sonnet-thinking",
+   "set": "core",
+   "provider": "anthropic",
+   "model": "claude-sonnet-5-5",
+   "reasoning": true,
+   "prices": [
+    2.0,
+    0.1,
+    10.0
+   ],
+   "env": {
+    "CEREBRO_THINKING": "adaptive",
+    "CEREBRO_EFFORT": "medium",
+    "CEREBRO_TIMEOUT": "300"
+   },
+   "note": "Adaptive thinking at medium effort."
+  },
+  {
+   "name": "opus-low",
+   "set": "core",
+   "provider": "anthropic",
+   "model": "claude-opus-5-5",
+   "reasoning": true,
+   "prices": [
+    4.0,
+    0.2,
+    20.0
+   ],
+   "env": {
+    "CEREBRO_EFFORT": "low",
+    "CEREBRO_TIMEOUT": "300"
+   },
+   "note": "Opus 5.5 always thinks; low effort keeps it short."
+  }
+ ]
+}

@@ -1,0 +1,42 @@
+# Bake-off: bakeoff_smoke_20261214
+
+Seeds 1700 × 1 repeats · 4 turns · cast Casa Aguirre,Compania de Algodon,El Gobernador · written 2026-12-14 10:06
+
+Code version ec5fa82e16
+
+Worth is the house's worth at the end against the same house on its rules, same seed (agent_eval.py). Spread (sd) is between runs: a difference smaller than the spread is not a difference.
+
+## Play
+
+| Contestant | Thinks | Runs | Casa Aguirre worth vs rules % (sd) | Compañía de Algodón worth vs rules % (sd) | Mean | Orders passed % | Forecasts right % | Longest same move |
+|---|---|---|---|---|---|---|---|---|
+| local-llama-8b | no | 1 | 7.2 (-) | 5.8 (-) | 6.5 | 96.3 | 0.0 | 4 |
+| haiku | no | 1 | 7.5 (-) | 1.0 (-) | 4.2 | 100.0 | 0.0 | 1 |
+| haiku-thinking | yes | 1 | 17.0 (-) | 9.9 (-) | 13.4 | 100.0 | 50.0 | 2 |
+| sonnet | no | 1 | 14.2 (-) | 4.3 (-) | 9.2 | 100.0 | 0.0 | 1 |
+| sonnet-thinking | yes | 1 | 15.9 (-) | 8.8 (-) | 12.4 | 100.0 | 0.0 | 1 |
+| opus-low | yes | 1 | 10.9 (-) | 10.1 (-) | 10.5 | 100.0 | 0.0 | 2 |
+
+## Answers
+
+| Contestant | Model that answered | Calls | Typed % | Text fallbacks | Repairs | Errors | Cut off | Refused | Schema refused |
+|---|---|---|---|---|---|---|---|---|---|
+| local-llama-8b | llama-3.1-8b | 12 | 100.0 | 0 | 4 | 0 | 0 | 0 | - |
+| haiku | claude-haiku-5-5 | 8 | 100.0 | 0 | 2 | 0 | 0 | 0 | HTTP 400 from https://api.anthropic.com/v1/messages: {"type"… |
+| haiku-thinking | claude-haiku-5-5 | 6 | 100.0 | 0 | 0 | 0 | 0 | 0 | HTTP 400 from https://api.anthropic.com/v1/messages: {"type"… |
+| sonnet | claude-sonnet-5-5 | 8 | 62.5 | 3 | 0 | 0 | 0 | 0 | HTTP 400 from https://api.anthropic.com/v1/messages: {"type"… |
+| sonnet-thinking | claude-sonnet-5-5 | 7 | 85.7 | 1 | 0 | 0 | 0 | 0 | HTTP 400 from https://api.anthropic.com/v1/messages: {"type"… |
+| opus-low | claude-opus-5-5 | 6 | 100.0 | 0 | 0 | 0 | 0 | 0 | HTTP 400 from https://api.anthropic.com/v1/messages: {"type"… |
+
+## Cost and speed
+
+| Contestant | Cost USD | Ceiling a run | Per decision USD | Per 100 turns USD | p95 s | Tokens in / out a call | Cached % | Budget stops | Minutes |
+|---|---|---|---|---|---|---|---|---|---|
+| local-llama-8b | 0.000 | 0.25 | 0.00000 | 0.000 | 17.3 | 5,803 / 515 | 61.0 | 0 | 2.9 |
+| haiku | 0.007 | 0.25 | 0.00120 | 0.180 | 3.4 | 7,455 / 315 | 0.0 | 0 | 0.3 |
+| haiku-thinking | 0.010 | 0.25 | 0.00175 | 0.262 | 14.2 | 7,262 / 2,043 | 0.0 | 0 | 1.1 |
+| sonnet | 0.156 | 0.51 | 0.03112 | 3.890 | 6.0 | 7,558 / 434 | 0.0 | 0 | 0.6 |
+| sonnet-thinking | 0.131 | 0.96 | 0.02176 | 3.263 | 4.6 | 7,599 / 345 | 0.0 | 0 | 0.5 |
+| opus-low | 0.259 | 1.93 | 0.04317 | 6.476 | 8.6 | 7,270 / 704 | 0.0 | 0 | 0.8 |
+
+A run that reached its ceiling finished on the free offline writer, so its play is not all the model's. Each contestant's own sheet, with every seed, is in this folder (<name>.md); its console output is <name>.log.

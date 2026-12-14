@@ -1,22 +1,22 @@
 {
- "code_version": "ce5deba9a6",
- "when": "2026-12-14 09:42",
+ "code_version": "ec5fa82e16",
+ "when": "2026-12-14 10:03",
  "args": {
-  "provider": "local",
-  "model": "llama-3.1-8b",
+  "provider": "anthropic",
+  "model": "claude-haiku-5-5",
   "house": "Casa Aguirre,Compania de Algodon,El Gobernador",
   "seeds": "1700",
   "turns": 4,
   "scenario": "cartagena_1600",
   "budget": 0.25,
   "every": 3,
-  "label": "bake-off local-llama-8b",
+  "label": "bake-off haiku-thinking",
   "repeats": 1,
   "temperature": null,
   "no_options": false,
   "max_orders": null,
   "compare": null,
-  "out": "scriptoutputs/bakeoff_smoke_20261214_093843/local-llama-8b",
+  "out": "scriptoutputs\\bakeoff_smoke_20261214\\haiku-thinking",
   "score_run": null
  },
  "cast": [
@@ -24,95 +24,86 @@
   "Compañía de Algodón",
   "El Gobernador"
  ],
- "seconds": 211,
+ "seconds": 65,
  "runs": [
   {
    "seed": 1700,
    "agents": {
     "Casa Aguirre": {
-     "same_move_streak": 4,
-     "same_move": "PRICE+",
-     "orders_per_decision": 3.75,
+     "same_move_streak": 1,
+     "same_move": "PRICE-",
+     "orders_per_decision": 2.0,
      "stock_end": 0.0,
      "idle_turns": 0,
      "glut_turns": 0,
-     "price_end": 49.62,
-     "price_min": 37.28,
-     "decisions": 4,
-     "orders": 15,
-     "orders_passed": 13,
+     "price_end": 33.55,
+     "price_min": 33.55,
+     "decisions": 2,
+     "orders": 4,
+     "orders_passed": 4,
      "verbs": {
-      "PRICE": 4,
-      "HIRE": 1,
-      "STOCK": 3,
-      "SAY": 2,
-      "OFFER": 2,
-      "HOLD": 2,
-      "SPY": 1
+      "PRICE": 1,
+      "STOCK": 2,
+      "STAND": 1
      },
-     "plans_made": 1,
+     "plans_made": 2,
      "forecasts": [
-      0,
+      1,
       1
      ],
-     "cash": 932.4,
+     "cash": 1068.5,
      "cash_rules": 893.0,
-     "worth": 1155.8,
+     "worth": 1311.6,
      "worth_rules": 1121.4,
-     "worth_vs_rules_pct": 3.1,
+     "worth_vs_rules_pct": 17.0,
      "workers": 3,
      "bankrupt": false
     },
     "Compañía de Algodón": {
-     "same_move_streak": 3,
-     "same_move": "PRICE+",
-     "orders_per_decision": 4.33,
+     "same_move_streak": 2,
+     "same_move": "PRICE-",
+     "orders_per_decision": 2.0,
      "stock_end": 0.0,
      "idle_turns": 0,
      "glut_turns": 0,
-     "price_end": 47.06,
-     "price_min": 35.35,
-     "decisions": 3,
-     "orders": 13,
-     "orders_passed": 12,
+     "price_end": 31.82,
+     "price_min": 31.82,
+     "decisions": 2,
+     "orders": 4,
+     "orders_passed": 4,
      "verbs": {
-      "PRICE": 4,
-      "HIRE": 3,
-      "HOLD": 1,
-      "OFFER": 2,
-      "SPY": 1,
-      "SAY": 2
+      "PRICE": 2,
+      "HIRE": 2
      },
-     "plans_made": 1,
+     "plans_made": 2,
      "forecasts": [
       0,
       1
      ],
-     "cash": 1696.7,
+     "cash": 1693.0,
      "cash_rules": 1528.0,
-     "worth": 1745.8,
+     "worth": 1778.4,
      "worth_rules": 1618.5,
-     "worth_vs_rules_pct": 7.9,
+     "worth_vs_rules_pct": 9.9,
      "workers": 21,
      "bankrupt": false
     },
     "El Gobernador": {
      "same_move_streak": 0,
      "same_move": null,
-     "orders_per_decision": 5.0,
+     "orders_per_decision": 3.0,
      "stock_end": null,
      "idle_turns": null,
      "glut_turns": null,
      "price_end": null,
      "price_min": null,
      "decisions": 2,
-     "orders": 10,
-     "orders_passed": 10,
+     "orders": 6,
+     "orders_passed": 6,
      "verbs": {
-      "TAX": 2,
-      "SPEND": 2,
-      "HOLD": 2,
-      "SAY": 4
+      "SPEND": 4,
+      "TAX": 1,
+      "TARIFF": 1
      },
      "plans_made": 2,
      "forecasts": [
@@ -124,21 +115,18 @@
    "world": {
     "gremio_events": [],
     "messages": {
-     "SAY": 5,
-     "offer_gremio": 2,
      "offer_marry": 1,
      "offer_accepted": 1
     },
     "petitions": {},
     "unexplained_max": 0.0,
     "chronicle": [
-     "T02  Compañía de Algodón propone a Casa Aguirre un gremio de ropa con postura de 35.35 pesos.",
      "T02  Corre el rumor de guerra con Inglaterra; los navíos no se atreven a salir.",
      "T02  Semana Santa: la ciudad deja el trabajo y llena las iglesias.",
-     "T03  Casa Aguirre propone a Compañía de Algodón un gremio de ropa con postura de 35.35 pesos.",
      "T03  Se presentan a la elección del Cabildo: Cacao del Orinoco, Saladero El Ancla, Secadero Bermúdez, Trapiche Hernández, Charcutería La Salchicha, Tejar de Turbaco y 6 más.",
      "T03  Fondea la Flota de Tierra Firme; la plaza se llena de compradores y de plata.",
      "T04  Tabaquería Valverde pide para su hijo la mano de una hija de Granja de Trigo, con dote de 60 pesos.",
+     "T04  Se presentan a la elección del Cabildo: Casa Aguirre.",
      "T04  Nace Jerónima Villalobos en la casa Charcutería La Salchicha.",
      "T04  Muere Pedro Ibarra, hijo de Dulcería de Ibarra.",
      "T04  Muere don Cristóbal de Alcántara; su hijo Alonso tiene 15 años y el mayordomo guarda la casa hasta su mayoría.",
@@ -146,41 +134,40 @@
      "T04  Nace Felipe Vergara en la casa La Compañía Sevillana.",
      "T04  Hacienda San Marcos manda hacer probanza de limpieza de sangre.",
      "T04  Plantación Morcillo manda hacer probanza de limpieza de sangre.",
-     "T04  Gaspar Valverde, de Tabaquería Valverde, casa con doña Leonor Sotomayor, de Granja de Trigo; dote de 60 pesos.",
-     "T04  Una plaga arruina la cosecha de algodón al norte de la ciudad."
+     "T04  Gaspar Valverde, de Tabaquería Valverde, casa con doña Leonor Sotomayor, de Granja de Trigo; dote de 60 pesos."
     ],
     "bankrupt": 0,
     "workers": 222,
     "contentment": 0.463,
-    "treasury": 282.9,
+    "treasury": 160.8,
     "tax_rate": 0.04,
     "gremios_at_end": {}
    },
    "behaviour": {
     "houses": {
      "Casa Aguirre": {
-      "decisions": 4,
-      "orders": 15,
-      "refused_run": 1,
-      "refused_what": "HIRE sastrería",
+      "decisions": 2,
+      "orders": 4,
+      "refused_run": 0,
+      "refused_what": "",
       "idle_orders": 0,
       "cut_run": 0,
       "reversals": 0,
-      "plans_per_ten": 2.5
+      "plans_per_ten": 10.0
      },
      "Compañía de Algodón": {
-      "decisions": 3,
-      "orders": 13,
-      "refused_run": 1,
-      "refused_what": "OFFER Casa Aguirre: GREMIO clothing postura",
+      "decisions": 2,
+      "orders": 4,
+      "refused_run": 0,
+      "refused_what": "",
       "idle_orders": 0,
       "cut_run": 0,
       "reversals": 0,
-      "plans_per_ten": 3.3
+      "plans_per_ten": 10.0
      },
      "El Gobernador": {
       "decisions": 2,
-      "orders": 10,
+      "orders": 6,
       "refused_run": 0,
       "refused_what": "",
       "idle_orders": null,
@@ -190,7 +177,7 @@
      }
     },
     "worst": {
-     "refused_run": 1,
+     "refused_run": 0,
      "idle_orders": 0,
      "cut_run": 0,
      "reversals": 0,
@@ -204,92 +191,87 @@
      "plans_per_ten": false
     }
    },
-   "memory_page_chars": 1590,
+   "memory_page_chars": 1638,
    "model": {
-    "model_used": "llama-3.1-8b",
-    "calls": 14,
+    "model_used": "claude-haiku-5-5",
+    "calls": 6,
     "errors": 0,
-    "cost_usd": 0.0,
-    "tokens_in": 77627,
-    "tokens_out": 7530,
+    "cost_usd": 0.01049,
+    "tokens_in": 43574,
+    "tokens_out": 12257,
     "tokens_reasoning": 0,
-    "tokens_cached": 44491,
-    "answers_json": 14,
+    "tokens_cached": 0,
+    "answers_json": 6,
     "answers_text_fallback": null,
-    "repairs_asked": 5,
-    "repairs_taken": 5,
+    "repairs_asked": null,
+    "repairs_taken": null,
     "speech_repairs": 1,
-    "messages_sent": 12,
-    "messages_refused": 2,
+    "messages_sent": null,
+    "messages_refused": null,
     "cast_turns_missed": 0,
-    "schema_refused": "",
+    "schema_refused": "HTTP 400 from https://api.anthropic.com/v1/messages: {\"type\":\"error\",\"error\":{\"type\":\"invalid_request_error\",\"message\":\"output_config.format.schema: Invalid schema: Enum value 'cloth' does not match declared type '['string', 'null']'\"},\"request_id\":\"req_011Ci1pYHXnpk5jrWYZoFnhY\"}",
     "budget_stopped_turn": null,
     "truncated": null,
     "refused": null
    },
    "report": {
-    "provider": "local",
-    "model": "llama-3.1-8b",
+    "provider": "anthropic",
+    "model": "claude-haiku-5-5",
     "turns": 4,
     "turns_live": 4,
-    "calls": 14,
-    "calls_answered": 14,
+    "calls": 6,
+    "calls_answered": 6,
     "errors": 0,
     "error_share": 0.0,
     "latency_s": {
-     "p50": 14.226,
-     "p95": 17.37,
-     "max": 32.13
+     "p50": 9.219,
+     "p95": 14.2,
+     "max": 14.2
     },
-    "tokens_in": 77627,
-    "tokens_cached": 44491,
-    "tokens_out": 7530,
-    "cached_share": 0.573,
-    "cost_usd": 0.0,
+    "tokens_in": 43574,
+    "tokens_cached": 0,
+    "tokens_out": 12257,
+    "cached_share": 0.0,
+    "cost_usd": 0.01049,
     "budget_usd": 0.25,
     "budget_stopped": false,
-    "decisions": 9,
-    "cost_per_decision_usd": 0.0,
-    "cost_per_100_turns_usd": 0.0,
+    "decisions": 6,
+    "cost_per_decision_usd": 0.001748,
+    "cost_per_100_turns_usd": 0.2622,
     "by_kind": {
      "decide": {
-      "calls": 9,
+      "calls": 6,
       "errors": 0,
-      "cost_usd": 0.0
-     },
-     "repair": {
-      "calls": 5,
-      "errors": 0,
-      "cost_usd": 0.0
+      "cost_usd": 0.01049
      }
     },
     "agents": {
      "Casa Aguirre": {
-      "calls": 7,
+      "calls": 2,
       "errors": 0,
-      "cost_usd": 0.0,
-      "decisions": 4,
-      "holds": 0,
-      "hold_share": 0.0,
-      "cost_per_decision_usd": 0.0
-     },
-     "Compañía de Algodón": {
-      "calls": 4,
-      "errors": 0,
-      "cost_usd": 0.0,
-      "decisions": 3,
-      "holds": 0,
-      "hold_share": 0.0,
-      "cost_per_decision_usd": 0.0
-     },
-     "El Gobernador": {
-      "calls": 3,
-      "errors": 0,
-      "cost_usd": 0.0,
+      "cost_usd": 0.00338,
       "decisions": 2,
       "holds": 0,
       "hold_share": 0.0,
-      "cost_per_decision_usd": 0.0
+      "cost_per_decision_usd": 0.00169
+     },
+     "Compañía de Algodón": {
+      "calls": 2,
+      "errors": 0,
+      "cost_usd": 0.00402,
+      "decisions": 2,
+      "holds": 0,
+      "hold_share": 0.0,
+      "cost_per_decision_usd": 0.00201
+     },
+     "El Gobernador": {
+      "calls": 2,
+      "errors": 0,
+      "cost_usd": 0.00309,
+      "decisions": 2,
+      "holds": 0,
+      "hold_share": 0.0,
+      "cost_per_decision_usd": 0.001545
      }
     }
    }
@@ -299,53 +281,45 @@
   "agents": {
    "Casa Aguirre": {
     "worth_vs_rules_pct_sd": null,
-    "worth_vs_rules_pct_max": 3.1,
-    "worth_vs_rules_pct_mean": 3.1,
-    "worth_vs_rules_pct_min": 3.1,
-    "cash_mean": 932.4,
+    "worth_vs_rules_pct_max": 17.0,
+    "worth_vs_rules_pct_mean": 17.0,
+    "worth_vs_rules_pct_min": 17.0,
+    "cash_mean": 1068.5,
     "cash_rules_mean": 893.0,
-    "orders_passed_pct": 86.7,
-    "forecasts_right_pct": 0.0,
-    "same_move_streak_mean": 4.0,
-    "same_move_streak_max": 4,
-    "orders_per_decision_mean": 3.75,
+    "orders_passed_pct": 100.0,
+    "forecasts_right_pct": 100.0,
+    "same_move_streak_mean": 1.0,
+    "same_move_streak_max": 1,
+    "orders_per_decision_mean": 2.0,
     "stock_end_mean": 0.0,
     "idle_turns_mean": 0.0,
     "glut_turns_mean": 0.0,
-    "price_end_mean": 49.6,
+    "price_end_mean": 33.5,
     "verbs": {
-     "PRICE": 4,
-     "HIRE": 1,
-     "STOCK": 3,
-     "SAY": 2,
-     "OFFER": 2,
-     "HOLD": 2,
-     "SPY": 1
+     "PRICE": 1,
+     "STOCK": 2,
+     "STAND": 1
     }
    },
    "Compañía de Algodón": {
     "worth_vs_rules_pct_sd": null,
-    "worth_vs_rules_pct_max": 7.9,
-    "worth_vs_rules_pct_mean": 7.9,
-    "worth_vs_rules_pct_min": 7.9,
-    "cash_mean": 1696.7,
+    "worth_vs_rules_pct_max": 9.9,
+    "worth_vs_rules_pct_mean": 9.9,
+    "worth_vs_rules_pct_min": 9.9,
+    "cash_mean": 1693.0,
     "cash_rules_mean": 1528.0,
-    "orders_passed_pct": 92.3,
+    "orders_passed_pct": 100.0,
     "forecasts_right_pct": 0.0,
-    "same_move_streak_mean": 3.0,
-    "same_move_streak_max": 3,
-    "orders_per_decision_mean": 4.33,
+    "same_move_streak_mean": 2.0,
+    "same_move_streak_max": 2,
+    "orders_per_decision_mean": 2.0,
     "stock_end_mean": 0.0,
     "idle_turns_mean": 0.0,
     "glut_turns_mean": 0.0,
-    "price_end_mean": 47.1,
+    "price_end_mean": 31.8,
     "verbs": {
-     "PRICE": 4,
-     "HIRE": 3,
-     "HOLD": 1,
-     "OFFER": 2,
-     "SPY": 1,
-     "SAY": 2
+     "PRICE": 2,
+     "HIRE": 2
     }
    },
    "El Gobernador": {
@@ -359,16 +333,15 @@
     "forecasts_right_pct": null,
     "same_move_streak_mean": 0.0,
     "same_move_streak_max": 0,
-    "orders_per_decision_mean": 5.0,
+    "orders_per_decision_mean": 3.0,
     "stock_end_mean": null,
     "idle_turns_mean": null,
     "glut_turns_mean": null,
     "price_end_mean": null,
     "verbs": {
-     "TAX": 2,
-     "SPEND": 2,
-     "HOLD": 2,
-     "SAY": 4
+     "SPEND": 4,
+     "TAX": 1,
+     "TARIFF": 1
     }
    }
   },
@@ -376,39 +349,37 @@
    "bankrupt_mean": 0.0,
    "workers_mean": 222.0,
    "contentment_mean": 46.3,
-   "treasury_mean": 282.9,
+   "treasury_mean": 160.8,
    "unexplained_max": 0.0,
    "guild_turns_mean": 0.0,
    "breaches_mean": 0.0,
    "runs_with_a_gremio": 0,
    "messages": {
-    "SAY": 5,
-    "offer_gremio": 2,
     "offer_marry": 1,
     "offer_accepted": 1
    }
   },
   "model": {
-   "calls": 14,
-   "cost_usd": 0,
-   "answers_json": 14,
+   "calls": 6,
+   "cost_usd": 0.01,
+   "answers_json": 6,
    "answers_text_fallback": 0,
-   "repairs": 5,
+   "repairs": 0,
    "errors": 0,
    "budget_stops": [
     null
    ],
-   "tokens_in": 77627,
-   "tokens_cached": 44491,
-   "tokens_out": 7530,
+   "tokens_in": 43574,
+   "tokens_cached": 0,
+   "tokens_out": 12257,
    "tokens_reasoning": 0,
    "truncated": 0,
    "refused": 0,
-   "schema_refused": "",
-   "decisions": 9,
-   "cost_per_decision_usd": 0.0,
-   "cost_per_100_turns_usd_mean": 0.0,
-   "latency_p95_s_max": 17.37
+   "schema_refused": "HTTP 400 from https://api.anthropic.com/v1/messages: {\"type\":\"error\",\"error\":{\"type\":\"invalid_request_error\",\"message\":\"output_config.format.schema: Invalid schema: Enum value 'cloth' does not match declared type '['string', 'null']'\"},\"request_id\":\"req_011Ci1pYHXnpk5jrWYZoFnhY\"}",
+   "decisions": 6,
+   "cost_per_decision_usd": 0.001748,
+   "cost_per_100_turns_usd_mean": 0.2622,
+   "latency_p95_s_max": 14.2
   }
  }
 }

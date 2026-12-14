@@ -113,7 +113,7 @@ Cost per decision assumes the measured call (4,600 in, 260 out) with 40% of the 
 2. ~~How many protagonists?~~ **Decided 2026-12-02: three** on the strong model at once.
 3. **A spend ceiling** per 100-turn run (today `CEREBRO_BUDGET_USD`, default 2 USD per brain).
 
-## 8. The bake-off (built 2026-12-14, branch `bake-off`; smoke-run on the local 8B only)
+## 8. The bake-off (built 2026-12-14, branch `bake-off`; smoke-run on the local 8B and Claude, xAI to come)
 
 `tools/bake_off.py` plays the same cast (Casa Aguirre, Compañía de Algodón, El Gobernador), seeds (1700, 7, 42), repeats (2) and turns (30) with every contestant in `tools/bake_off_contestants.json`, each through `agent_eval.py` in its own process with its own model, thinking setting and prices, and writes one `comparison.md` beside the sheets: play (worth against the rules with its spread, orders passed, forecasts, the longest run of one move), answers (typed, fallbacks, repairs, errors, cut off, refused, schema refused, the model that actually answered) and cost and speed (per decision, per 100 turns, p95 seconds, tokens a call, cached share, budget stops).
 
@@ -129,4 +129,18 @@ Cost per decision assumes the measured call (4,600 in, 260 out) with 40% of the 
 
 **Order.** `check` (free) → `run --smoke` (about 1.6 USD for the core set, most of it Opus and Sonnet; measures tokens, including reasoning) → `run --only` the cheap tiers and the local model → the strong tiers once the smoke figures confirm the estimate.
 
-**First results, 2026-12-14.** The local 8B's smoke run (seed 1700, 4 turns) went through end to end: 14 calls, all typed answers, none cut off, 5 repairs, p95 17.4 s, 5,545 tokens in and 538 out a call (57% of input cached by the server), free. `check` found the four Anthropic models on the account. From the laptop the xAI contestants cannot run: `api.x.ai` fails the TLS handshake on the corporate network while `api.anthropic.com` connects, so they run from another machine, with their sheets copied into the same folder (`report` warns if the code versions differ).
+**Smoke run, 2026-12-14** (`scriptoutputs/bakeoff_smoke_20261214/`: seed 1700, 4 turns, one run each; one run proves nothing about play, it checks that every setting answers and measures its tokens). The local 8B and the five Claude settings went through; Claude's part cost about 0.60 USD in all, including two runs thrown away while the schema below was found.
+
+| Contestant | Calls | Typed | Cost a call USD | Out tokens a call | p95 s |
+|---|---|---|---|---|---|
+| local 8B | 12 | 100% | 0 | 515 | 17.3 |
+| Haiku, thinking off | 8 | 100% | 0.0009 | 315 | 3.4 |
+| Haiku, adaptive (medium) | 6 | 100% | 0.0017 | 2,043 | 14.2 |
+| Sonnet, thinking off | 8 | 62.5% (3 text) | 0.0195 | 434 | 6.0 |
+| Sonnet, adaptive (medium) | 7 | 85.7% (1 text) | 0.0187 | 345 | 4.6 |
+| Opus, low effort | 6 | 100% | 0.043 | 704 | 8.6 |
+
+- **Anthropic refuses the decision schema**, so Claude answers with JSON asked for in the prompt, while xAI and the local server are held to the schema. First refusal: a type list beside an enum (`{"type": ["string", "null"], "enum": [...]}`). Rewritten as `anyOf`, it is refused again: 35 nullable or union-typed fields, more than Anthropic compiles. A schema Claude takes needs another shape (optional fields instead of required-and-nullable, fewer of them), which is a change to the order format: worth doing only if Claude wins. The score sheet shows the refusal in its own column; Sonnet's text fallbacks above are its cost.
+- **Adaptive thinking is not always thinking:** Sonnet at medium wrote fewer tokens with it than without; Haiku wrote six times more.
+- **The estimate was high:** about 6-8 calls in 4 turns (perhaps 45-60 in 30, not 90), and Claude's prompts measure about 7,400 tokens (its tokenizer, and the JSON instructions that stand in for the schema). Scaled from these calls, the Claude core set is about 28 USD for six runs each (Opus about 14) and the whole core set about 38, not 73. The first full runs will tell.
+- **xAI cannot be reached from the corporate laptop** (`api.x.ai` fails the TLS handshake, `api.anthropic.com` connects): its contestants run from another machine, into the same folder (`run --dir scriptoutputs/bakeoff_smoke_20261214`, which refuses a run played otherwise), and the folder is committed so both machines fill one comparison.
