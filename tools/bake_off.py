@@ -144,10 +144,17 @@ def budget_for(c, args, book):
     return round(max(0.25, 2.5 * estimate(c, book["estimate"], 1) * args.turns / 30.0), 2)
 
 
+def in_repo(path):
+    """The path as seen from the repository root when it lies inside it: sheets are committed, and the
+    repository is public, so they must not carry this machine's folders."""
+    rel = os.path.relpath(os.path.abspath(path), ROOT)
+    return path if rel.startswith("..") or os.path.isabs(rel) else rel
+
+
 def command_for(c, args, stem, budget):
     return [sys.executable, os.path.join(ROOT, "tools", "agent_eval.py"), "--provider", c["provider"], "--model", c["model"],
             "--house", args.house, "--seeds", args.seeds, "--repeats", str(args.repeats), "--turns", str(args.turns),
-            "--budget", str(budget), "--label", "bake-off {}".format(c["name"]), "--out", stem]
+            "--budget", str(budget), "--label", "bake-off {}".format(c["name"]), "--out", in_repo(stem)]
 
 
 def run_one(c, args, folder, say, budget):
@@ -175,10 +182,25 @@ def cmd_run(args):
     folder = args.dir or os.path.join(ROOT, "scriptoutputs", "bakeoff_{}{}".format("smoke_" if args.smoke else "",
                                                                                   time.strftime("%Y%m%d_%H%M%S")))
     os.makedirs(folder, exist_ok=True)
-    with open(os.path.join(folder, "plan.json"), "w", encoding="utf-8") as f:
-        json.dump({"when": time.strftime("%Y-%m-%d %H:%M"), "seeds": args.seeds, "repeats": args.repeats, "turns": args.turns,
-                   "budget_usd_per_run": {c["name"]: budget_for(c, args, book) for c in chosen},
-                   "cast": args.house, "contestants": chosen}, f, ensure_ascii=False, indent=1)
+    plan = {"when": time.strftime("%Y-%m-%d %H:%M"), "seeds": args.seeds, "repeats": args.repeats, "turns": args.turns,
+            "cast": args.house, "budget_usd_per_run": {c["name"]: budget_for(c, args, book) for c in chosen},
+            "contestants": chosen}
+    plan_path = os.path.join(folder, "plan.json")
+    if os.path.exists(plan_path):
+        # A folder may be filled in several sittings (or on two machines): what it holds must have been played alike.
+        with open(plan_path, encoding="utf-8") as f:
+            old = json.load(f)
+        differ = [k for k in ("seeds", "repeats", "turns", "cast") if str(old.get(k)) != str(plan[k])]
+        if differ:
+            raise SystemExit("{} was played with {}; this run asks for {}: the sheets would not compare. Use another --dir.".format(
+                folder, ", ".join("{} {}".format(k, old.get(k)) for k in differ),
+                ", ".join("{} {}".format(k, plan[k]) for k in differ)))
+        names = {c["name"] for c in chosen}
+        plan["when"] = old.get("when") or plan["when"]
+        plan["contestants"] = [c for c in old.get("contestants") or [] if c["name"] not in names] + chosen
+        plan["budget_usd_per_run"] = dict(old.get("budget_usd_per_run") or {}, **plan["budget_usd_per_run"])
+    with open(plan_path, "w", encoding="utf-8") as f:
+        json.dump(plan, f, ensure_ascii=False, indent=1)
     if not args.no_check:
         missing = [(c["name"], what) for c in chosen for ok, what in [check_one(c)] if not ok]
         if missing:

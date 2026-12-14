@@ -325,7 +325,12 @@ def main() -> None:
         r = runs[-1]
         print("   " + "; ".join("{} {}%".format(h, x.get("worth_vs_rules_pct", "-")) for h, x in r["agents"].items())
               + "; cost {} USD".format(r["model"].get("cost_usd")), flush=True)
-    sheet = {"code_version": code_version(), "when": time.strftime("%Y-%m-%d %H:%M"), "args": vars(args),
+    kept = dict(vars(args))
+    for k in ("out", "compare"):                          # sheets are committed: no machine's folders in them
+        if kept.get(k) and os.path.isabs(kept[k]):
+            rel = os.path.relpath(kept[k], ROOT)
+            kept[k] = kept[k] if rel.startswith("..") else rel.replace(os.sep, "/")
+    sheet = {"code_version": code_version(), "when": time.strftime("%Y-%m-%d %H:%M"), "args": kept,
              "cast": cast, "seconds": round(time.time() - t0), "runs": runs, "summary": summary(runs, cast)}
     before = json.load(open(args.compare, encoding="utf-8")) if args.compare else None
     out_dir = os.path.join(ROOT, "scriptoutputs")

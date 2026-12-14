@@ -123,3 +123,15 @@ def test_a_bake_off_runs_end_to_end_on_the_scripted_opponent(tmp_path):
     assert "| script-a |" in report and "| script-b |" in report and "Casa Aguirre" in report
     again = subprocess.run(cmd, cwd=ROOT, env=env, capture_output=True, text=True, encoding="utf-8", timeout=600)
     assert again.returncode == 0 and again.stdout.count("not run again") == 2, "a folder resumes: done sheets are kept"
+    plan = json.loads((folder / "plan.json").read_text(encoding="utf-8"))
+    assert [x["name"] for x in plan["contestants"]] == ["script-a", "script-b"] and set(plan["budget_usd_per_run"]) == {"script-a", "script-b"}
+    other = subprocess.run(cmd[:cmd.index("--turns") + 1] + ["4"] + cmd[cmd.index("--turns") + 2:] + ["--only", "script-a"],
+                           cwd=ROOT, env=env, capture_output=True, text=True, encoding="utf-8", timeout=600)
+    assert other.returncode != 0 and "would not compare" in other.stdout + other.stderr, "a folder holds one way of playing"
+
+
+def test_a_sheet_carries_no_folder_of_this_machine(tmp_path):
+    """Sheets are committed to a public repository."""
+    inside = os.path.join(ROOT, "scriptoutputs", "bakeoff_x", "haiku")
+    assert bake_off.in_repo(inside) == os.path.join("scriptoutputs", "bakeoff_x", "haiku")
+    assert bake_off.in_repo(str(tmp_path / "haiku")) == str(tmp_path / "haiku"), "outside the repository it is left alone"

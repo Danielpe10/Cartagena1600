@@ -13,6 +13,8 @@ qa_out/
 scriptoutputs/*
 !scriptoutputs/eval_*.json
 !scriptoutputs/eval_*.md
+!scriptoutputs/bakeoff_*/
+scriptoutputs/bakeoff_*/*.log
 static/music/_to_delete/
 studio/maps/*.grid.json
 static/_to_delete/
