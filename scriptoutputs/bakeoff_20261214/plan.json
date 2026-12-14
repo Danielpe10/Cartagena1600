@@ -8,7 +8,9 @@
   "local-llama-8b": 0.25,
   "haiku": 0.15,
   "haiku-thinking": 0.15,
-  "sonnet-thinking": 1.15
+  "sonnet-thinking": 1.15,
+  "grok-4.20": 1.39,
+  "grok-4.20-reasoning": 3.0
  },
  "contestants": [
   {
@@ -78,6 +80,36 @@
     "CEREBRO_TIMEOUT": "300"
    },
    "note": "Adaptive thinking at medium effort."
+  },
+  {
+   "name": "grok-4.20",
+   "set": "core",
+   "provider": "xai",
+   "model": "grok-4.20-0309-non-reasoning",
+   "reasoning": false,
+   "prices": [
+    1.25,
+    0.2,
+    2.5
+   ],
+   "env": {},
+   "note": "The strong model the live runs used."
+  },
+  {
+   "name": "grok-4.20-reasoning",
+   "set": "core",
+   "provider": "xai",
+   "model": "grok-4.20-0309-reasoning",
+   "reasoning": true,
+   "prices": [
+    1.25,
+    0.2,
+    2.5
+   ],
+   "env": {
+    "CEREBRO_TIMEOUT": "300"
+   },
+   "note": "The strong model thinking first."
   }
  ]
 }
