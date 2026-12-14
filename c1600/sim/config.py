@@ -1310,7 +1310,11 @@ START_1586_SAME_FOR_ALL:  bool  = False
 # 3,400-3,700 (median about 1,230). Measured 2026-12-08 (seeds 1700 and 42, 40 turns, before
 # the sea purse): at 600 five or six houses fail, the merchant houses and the mint among them
 # (a cargo or a mint's gold needs far more working cash than a farm); at 1,200 one or two.
-START_1586_PURSE:         float = 1200.0
+# Lowered to 800 (Daniel 2026-12-13, Q12): the city must come out of the fire poorer than it went
+# in. Houses' cash on seed 1700 is 58,747 before the fire; after it 41 x 800 + 5 x 2,400 = 44,800
+# (76%). At this purse a merchant house with no buildings can fail for want of goods to trade,
+# whatever its purse; the Seville cargo (SEVILLA_1586_CARGO) answers that.
+START_1586_PURSE:         float = 800.0
 # A house that trades by sea (a merchant house, rescate.purse_for) holds this instead: its
 # trade needs the cash for a cargo (Daniel 2026-12-08, Q9 option 3). The five merchant houses
 # start between about 1,050 and 2,260 before the raid. Provisional, set in P2.
@@ -1333,6 +1337,36 @@ RANSOM_1586_SURPLUS_SHARE: float = 0.25
 RANSOM_1586_KEEP_TURNS:   float = 4.0
 RANSOM_1586_LOOKBACK_TURNS: int = 8
 RANSOM_1586_FORGIVE_TURN: int   = 40
+
+# ── The prologue of 1585 (docs/PROLOGUE_1585.md §2-§4, rulings N1, N2, N12; prologo.py and
+# sim/prologue.py). A world made with SimEngine(prologue=True) is the city before the fire:
+# PROLOGUE_TURNS turns of half a month (1 Oct 1585 to 15 Feb 1586) with the slow clock held,
+# then the reset to the 1586 start. Only such a world reads these.
+PROLOGUE_TURNS:       int   = 10
+# Food that keeps, which the city lays in when the rumours come (§4: "powder, lead, arms and
+# food stores rise"; the game has no powder or arms, so food).
+PROLOGUE_STORES:      tuple = ("salted_fish", "cured_meat", "grain", "flour")
+# Prologue turn: what the households' demand for each of PROLOGUE_STORES is multiplied by when that
+# turn's news arrives (town.consumer_demand reads town.hoard; Daniel 2026-12-13, Q13: real demand,
+# paid to the sellers, so the price rises only if the stores run short). The rumours of Vigo (P4),
+# Cape Verde (P6) and sails off Hispaniola (P8) some; the warning that Santo Domingo has fallen
+# (P9) most; the eve (P10) less, as the money has gone to Turbaco. Proposed, to tune in play.
+PROLOGUE_HOARD:       dict  = {4: 1.3, 6: 1.5, 8: 1.5, 9: 2.0, 10: 1.6}
+# The one Cabildo election of the prologue: P7, 1 January 1586, the day the council was chosen
+# (Daniel 2026-12-13, Q11). The book's later elections follow every CABILDO_TERM turns from it,
+# so none falls before the raid; Act I is a new world on the ordinary calendar.
+PROLOGUE_ELECTION_TURN: int = 7
+
+# ── The Seville cargo (Daniel 2026-12-13, Q12 option 2). After the fire the burned city has little
+# to spare for export, so a merchant house (rescate.purse_for) has nothing to ship and bleeds its
+# upkeep. Its correspondents in Seville send it a cargo on credit: these goods per merchant house,
+# arriving in Cartagena on SEVILLA_1586_ARRIVE_TURN, sold there consigned to the house as any import
+# (engine._deliver_pending_imports; unsold units go to its stockroom). It owes Seville what the goods
+# cost there (FOB_PRICES x MERCHANT_IMPORT_COST_FACTOR), repaid on the ransom's lenient terms (after
+# the ransom's payment of the turn) to the outside account EXTERIOR; what is still owed on
+# RANSOM_1586_FORGIVE_TURN is written off. Castilian goods: cloth and clothing, wine, flour.
+SEVILLA_1586_CARGO:   dict  = {"clothing": 10, "cloth": 10, "wine_cask": 3, "flour": 15}
+SEVILLA_1586_ARRIVE_TURN: int = 2
 
 # Per-turn maintenance overhead (in addition to worker upkeep).
 # Represents equipment wear, oil, repairs, foreman salary.
