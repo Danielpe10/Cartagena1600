@@ -78,6 +78,33 @@ brain_mod.PROVIDER_CALLS["script"] = scripted
 
 
 # --------------------------------------------------------------------------- scoring
+LEDGERS = ("mando", "honra", "sombra")      # with Caudal (worth), the four ledgers a house is judged by (GAME_CONCEPT.md section 5)
+
+
+def _rank_pct(values, mine):
+    """Where `mine` stands among `values` (every house of the city, itself included): 0 last, 100 first, a tie
+    at the middle of the places it shares. None for a city of one."""
+    if len(values) < 2:
+        return None
+    below, same = sum(1 for v in values if v < mine), sum(1 for v in values if v == mine)
+    return round(100.0 * (below + (same - 1) / 2.0) / (len(values) - 1), 1)
+
+
+def standing(table: dict, name: str) -> dict:
+    """The house's place in the city on each ledger, 0 (last) to 100 (first), and its balance: the lowest of
+    the four, since a house holds all four in balance only as far as its weakest (GAME_CONCEPT.md section 5).
+    Places, not points, so that ledgers counted in pesos and in deeds can be set side by side."""
+    if name not in table:
+        return {}
+    out = {"caudal": _rank_pct([r["worth"] for r in table.values()], table[name]["worth"])}
+    for k in LEDGERS:
+        if all(k in r for r in table.values()):
+            out[k] = _rank_pct([r[k] for r in table.values()], table[name][k])
+    if len(out) == 4 and all(v is not None for v in out.values()):
+        out["balance"] = min(out.values())
+    return out
+
+
 def score_run(seed, base, trial, orders, status, memory, cast) -> dict:
     agents = {}
     for h in cast:
@@ -128,6 +155,14 @@ def score_run(seed, base, trial, orders, status, memory, cast) -> dict:
             row.update({"cash": t["gold"], "cash_rules": b["gold"], "worth": t["worth"], "worth_rules": b["worth"],
                         "worth_vs_rules_pct": round(100.0 * (t["worth"] - b["worth"]) / max(1.0, abs(b["worth"])), 1),
                         "workers": t["workers"], "bankrupt": t["bankrupt"]})
+            if all(k in t and k in b for k in LEDGERS):           # sheets from before 2026-12-14 have Caudal alone
+                for k in LEDGERS:                                 # points, not %: the rules' play often has none
+                    row.update({k: t[k], k + "_rules": b[k], k + "_vs_rules": round(t[k] - b[k], 1)})
+                row.update({"deeds": t.get("deeds") or {}, "deeds_rules": b.get("deeds") or {},
+                            "standing": standing(trial, h), "standing_rules": standing(base, h)})
+                if row["standing"].get("balance") is not None and row["standing_rules"].get("balance") is not None:
+                    row.update({"balance": row["standing"]["balance"], "balance_rules": row["standing_rules"]["balance"],
+                                "balance_vs_rules": round(row["standing"]["balance"] - row["standing_rules"]["balance"], 1)})
         agents[h] = row
     st = status or {}
     return {"seed": seed, "agents": agents, "world": st.get("world", {}),
@@ -144,6 +179,22 @@ def score_run(seed, base, trial, orders, status, memory, cast) -> dict:
 def _mean(xs):
     xs = [x for x in xs if isinstance(x, (int, float))]
     return round(sum(xs) / len(xs), 1) if xs else None
+
+
+def _sd(xs):
+    xs = [x for x in xs if isinstance(x, (int, float))]
+    if len(xs) < 2:
+        return None
+    m = sum(xs) / len(xs)
+    return round((sum((x - m) ** 2 for x in xs) / (len(xs) - 1)) ** 0.5, 1)
+
+
+def _count(dicts):
+    out: Dict[str, int] = {}
+    for d in dicts:
+        for k, v in (d or {}).items():
+            out[k] = out.get(k, 0) + v
+    return out
 
 
 def summary(runs: List[dict], cast: List[str]) -> dict:
@@ -173,6 +224,16 @@ def summary(runs: List[dict], cast: List[str]) -> dict:
                             "glut_turns_mean": _mean([r.get("glut_turns") for r in rows]),
                             "price_end_mean": _mean([r.get("price_end") for r in rows]),
                             "verbs": verbs}
+        if any("balance" in r or "honra" in r for r in rows):      # the other three ledgers, where recorded
+            for k in [x + "_vs_rules" for x in LEDGERS] + list(LEDGERS) + [x + "_rules" for x in LEDGERS] + \
+                     ["balance", "balance_rules", "balance_vs_rules"]:
+                out["agents"][h][k + "_mean"] = _mean([r.get(k) for r in rows])
+                out["agents"][h][k + "_sd"] = _sd([r.get(k) for r in rows])
+            for led in ("caudal",) + LEDGERS:
+                out["agents"][h]["place_" + led + "_mean"] = _mean([(r.get("standing") or {}).get(led) for r in rows])
+                out["agents"][h]["place_" + led + "_rules_mean"] = _mean([(r.get("standing_rules") or {}).get(led) for r in rows])
+            out["agents"][h]["deeds"] = _count(r.get("deeds") for r in rows)
+            out["agents"][h]["deeds_rules"] = _count(r.get("deeds_rules") for r in rows)
     W = [r["world"] for r in runs]
     msgs: Dict[str, int] = {}
     for w in W:
@@ -232,6 +293,22 @@ def markdown(sheet: dict, before: dict = None) -> str:
             pc(r["worth_vs_rules_pct_min"]), pc(r.get("worth_vs_rules_pct_max")), nn(r["cash_mean"]),
             nn(r["cash_rules_mean"]), pc(r["orders_passed_pct"]), pc(r["forecasts_right_pct"]),
             ", ".join("{} {}".format(k, v) for k, v in sorted(r["verbs"].items(), key=lambda kv: -kv[1]))))
+    led = {h: r for h, r in S["agents"].items() if r.get("honra_vs_rules_mean") is not None}
+    if led:
+        L += ["", "## The four ledgers", "",
+              "Caudal is worth, above. Mando, Honra and Sombra are the engine's points for deeds (laurels.py), against the same "
+              "house on its rules. Place is where the house stands in the city on each ledger, 0 last to 100 first; "
+              "balance is its lowest place of the four.", "",
+              "| Agent | Mando vs rules | Honra vs rules | Sombra vs rules | Place: Caudal / Mando / Honra / Sombra (rules) | Balance (rules) | Deeds |",
+              "|---|---|---|---|---|---|---|"]
+        sg = lambda v: "-" if v is None else "{:+g}".format(v)
+        for h, r in led.items():
+            places = " / ".join("{} ({})".format(r.get("place_" + k + "_mean", "-"), r.get("place_" + k + "_rules_mean", "-"))
+                                for k in ("caudal",) + LEDGERS)
+            L.append("| {} | {} | {} | {} | {} | {} ({}) | {} |".format(
+                h, sg(r.get("mando_vs_rules_mean")), sg(r.get("honra_vs_rules_mean")), sg(r.get("sombra_vs_rules_mean")), places,
+                r.get("balance_mean", "-"), r.get("balance_rules_mean", "-"),
+                ", ".join("{} {}".format(k, v) for k, v in sorted(r["deeds"].items(), key=lambda kv: -kv[1])) or "none"))
     w, m = S["world"], S["model"]
     L += ["", "## City and politics", "",
           "Failed houses {} · workers {} · contentment {} · treasury {} · largest unexplained money in a turn {}".format(
@@ -321,7 +398,8 @@ def main() -> None:
                                                             args.budget, quiet=True, every=args.every)
         cast = list(memory.keys()) or cast_in
         cast = [h for h in agent_trial_names(cast_in, trial) if h]
-        runs.append(score_run(seed, base, trial, orders, status, memory, cast))
+        # The houses' own plans, lessons and expectations: the only record of why they played as they did.
+        runs.append(dict(score_run(seed, base, trial, orders, status, memory, cast), memory=memory))
         r = runs[-1]
         print("   " + "; ".join("{} {}%".format(h, x.get("worth_vs_rules_pct", "-")) for h, x in r["agents"].items())
               + "; cost {} USD".format(r["model"].get("cost_usd")), flush=True)

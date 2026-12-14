@@ -294,6 +294,69 @@ def _f(x, fmt="{:.1f}", dash="-"):
     return dash if x is None else fmt.format(x)
 
 
+def _ci(iv, unit=""):
+    """'+43.5 [+10.2, +76.8]' for an interval (bake_off_stats.interval), the mean alone for one run."""
+    if not iv:
+        return "-"
+    if iv["low"] is None:
+        return "{:+.1f}{} (one run)".format(iv["mean"], unit)
+    return "{:+.1f}{} [{:+.1f}, {:+.1f}]".format(iv["mean"], unit, iv["low"], iv["high"])
+
+
+LEDGER_FIELDS = [("Caudal: worth vs rules %", "worth_vs_rules_pct"), ("Mando vs rules, points", "mando_vs_rules"),
+                 ("Honra vs rules, points", "honra_vs_rules"), ("Sombra vs rules, points", "sombra_vs_rules"),
+                 ("Balance vs rules, places", "balance_vs_rules")]
+
+
+def statistics(rows, sheets):
+    """The report's two statistical sections: each contestant's four ledgers against the rules with their 95%
+    intervals, and each contestant against the leader run by run (bake_off_stats.py says how)."""
+    import bake_off_stats as st
+    played = [r for r in rows if r["name"] in sheets]
+    if not played:
+        return []
+    L = ["", "## The four ledgers, against the rules", "",
+         "A house is judged by four ledgers (GAME_CONCEPT.md section 5), and the brief tells the model so. Each cell is the "
+         "mean over runs against the same house on its rules, with its 95% interval in brackets; a run's figure is the mean "
+         "over the houses the model played. Caudal is worth, in %. Mando, Honra and Sombra are the engine's points for deeds "
+         "(laurels.py). Balance is the house's lowest place in the city across the four ledgers (0 last, 100 first). "
+         "An interval that holds 0 does not tell the contestant from the rules.", "",
+         "| Contestant | Runs | " + " | ".join(h for h, _ in LEDGER_FIELDS) + " |", "|---|---|" + "---|" * len(LEDGER_FIELDS)]
+    old = []
+    for r in played:
+        cells = []
+        for _, f in LEDGER_FIELDS:
+            vals = st.run_values(sheets[r["name"]], f)
+            cells.append(_ci(st.interval(vals.values())) if vals else "-")
+        if cells[1] == "-":
+            old.append(r["name"])
+        L.append("| {} | {} | {} |".format(r["name"], r["runs"], " | ".join(cells)))
+    if old:
+        L += ["", "Mando, Honra, Sombra and balance were not recorded for {} (sheets from before 2026-12-14): "
+                  "only a new run gives them.".format(", ".join(old))]
+    worth = {r["name"]: st.run_values(sheets[r["name"]]) for r in played}
+    leader = max(played, key=lambda r: r["worth_mean"] if r["worth_mean"] is not None else -1e9)["name"]
+    L += ["", "## Is the difference real?", "",
+          "Each contestant against the leader on worth ({}), run by run on the same seeds: the mean difference in points "
+          "of worth vs rules, its 95% interval, and how many runs (one per seed) would find that difference 80% of the "
+          "time if it is real. Pairing cancels each seed's own luck.".format(leader), "",
+          "| Contestant | Pairs | Difference from {} | Verdict | Runs needed |".format(leader), "|---|---|---|---|---|"]
+    for r in played:
+        if r["name"] == leader:
+            continue
+        iv = st.paired(worth[r["name"]], worth[leader])
+        if not iv:
+            L.append("| {} | 0 | - | no seeds in common | - |".format(r["name"]))
+            continue
+        v = st.verdict(iv)
+        word = {"below": "behind, and it stands", "above": "ahead, and it stands", "within noise": "within noise"}.get(v, v)
+        need = st.runs_needed(iv["sd"], iv["mean"]) if iv["sd"] else None
+        L.append("| {} | {} | {} | {} | {} |".format(r["name"], iv["n"], _ci(iv), word, need or "-"))
+    L += ["", "With few runs an interval is wide, and \"within noise\" then means \"not shown\", not \"the same\". "
+              "Runs needed assumes the difference and its spread seen here; it is a guide to the next sitting, not a promise."]
+    return L
+
+
 def why_refused(text):
     """The provider's own message out of an 'HTTP 400 from <url>: {json}' line, else the line."""
     import re
@@ -337,7 +400,7 @@ def write_report(folder):
             plan = json.load(f)
     by = {c["name"]: c for c in load()["contestants"]}
     by.update({c["name"]: c for c in plan.get("contestants") or []})
-    rows = []
+    rows, sheets = [], {}
     for fn in sorted(os.listdir(folder)):
         if fn.endswith(".json") and fn != "plan.json":
             with open(os.path.join(folder, fn), encoding="utf-8") as f:
@@ -345,6 +408,7 @@ def write_report(folder):
             if "summary" in sheet:
                 name = fn[:-5]
                 rows.append(row_of(name, sheet, by.get(name, {})))
+                sheets[name] = sheet
     order = [c["name"] for c in plan.get("contestants") or []]
     rows.sort(key=lambda r: order.index(r["name"]) if r["name"] in order else len(order))
     houses = []
@@ -383,6 +447,7 @@ def write_report(folder):
         L.append("| {} | {} | {} | {} | {} | {} | {} / {} | {} | {} | {} |".format(
             r["name"], _f(r["cost"], "{:.3f}"), _f(caps.get(r["name"]), "{:.2f}"), _f(r["per_decision"], "{:.5f}"), _f(r["per_100"], "{:.3f}"), _f(r["p95"]),
             _f(r["in_call"], "{:,.0f}"), _f(r["out_call"], "{:,.0f}"), _f(r["cached_pct"]), r["budget_stops"], _f(r["minutes"])))
+    L += statistics(rows, sheets)
     silent = [r["name"] for r in rows if not r["calls"] and r["errors"]]
     if silent:
         L += ["", "**No model call was answered for {}**: their play above is the offline writer's, not a model's.".format(", ".join(silent))]

@@ -275,6 +275,7 @@ def test_a_path_on_another_drive_is_left_alone_and_loses_no_run(tmp_path, monkey
     agent_eval.main()
     sheet = json.loads((tmp_path / "script.json").read_text(encoding="utf-8"))
     assert sheet["args"]["out"] == stem and (tmp_path / "script.md").exists()
+    assert set(sheet["runs"][0]["memory"]) >= {"Casa Aguirre"}, "a sheet keeps each house's memory (its plans and lessons)"
 
 
 def test_a_lower_case_setting_in_dotenv_is_caught(tmp_path):

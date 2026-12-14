@@ -1,6 +1,6 @@
 # Bake-off: bakeoff_smoke_20261214
 
-Seeds 1700 × 1 repeats · 4 turns · cast Casa Aguirre,Compania de Algodon,El Gobernador · written 2026-12-14 12:30
+Seeds 1700 × 1 repeats · 4 turns · cast Casa Aguirre,Compania de Algodon,El Gobernador · written 2026-12-14 13:22
 
 Code version ec5fa82e16
 
@@ -44,6 +44,39 @@ Worth is the house's worth at the end against the same house on its rules, same 
 | opus-low | 0.259 | 1.93 | 0.04317 | 6.476 | 8.6 | 7,270 / 704 | 0.0 | 0 | 0.8 |
 | grok-4.20 | 0.092 | 0.25 | 0.01148 | 2.296 | 4.5 | 6,702 / 422 | 33.6 | 0 | 0.9 |
 | grok-4.20-reasoning | 0.258 | 0.30 | 0.02870 | 6.457 | 102.4 | 6,653 / 6,618 | 19.8 | 0 | 11.8 |
+
+## The four ledgers, against the rules
+
+A house is judged by four ledgers (GAME_CONCEPT.md section 5), and the brief tells the model so. Each cell is the mean over runs against the same house on its rules, with its 95% interval in brackets; a run's figure is the mean over the houses the model played. Caudal is worth, in %. Mando, Honra and Sombra are the engine's points for deeds (laurels.py). Balance is the house's lowest place in the city across the four ledgers (0 last, 100 first). An interval that holds 0 does not tell the contestant from the rules.
+
+| Contestant | Runs | Caudal: worth vs rules % | Mando vs rules, points | Honra vs rules, points | Sombra vs rules, points | Balance vs rules, places |
+|---|---|---|---|---|---|---|
+| local-llama-8b | 1 | +6.5 (one run) | - | - | - | - |
+| haiku | 1 | +4.2 (one run) | - | - | - | - |
+| haiku-thinking | 1 | +13.4 (one run) | - | - | - | - |
+| sonnet | 1 | +9.2 (one run) | - | - | - | - |
+| sonnet-thinking | 1 | +12.4 (one run) | - | - | - | - |
+| opus-low | 1 | +10.5 (one run) | - | - | - | - |
+| grok-4.20 | 1 | +5.3 (one run) | - | - | - | - |
+| grok-4.20-reasoning | 1 | +22.4 (one run) | - | - | - | - |
+
+Mando, Honra, Sombra and balance were not recorded for local-llama-8b, haiku, haiku-thinking, sonnet, sonnet-thinking, opus-low, grok-4.20, grok-4.20-reasoning (sheets from before 2026-12-14): only a new run gives them.
+
+## Is the difference real?
+
+Each contestant against the leader on worth (grok-4.20-reasoning), run by run on the same seeds: the mean difference in points of worth vs rules, its 95% interval, and how many runs (one per seed) would find that difference 80% of the time if it is real. Pairing cancels each seed's own luck.
+
+| Contestant | Pairs | Difference from grok-4.20-reasoning | Verdict | Runs needed |
+|---|---|---|---|---|
+| local-llama-8b | 1 | -15.9 (one run) | one run: no interval | - |
+| haiku | 1 | -18.1 (one run) | one run: no interval | - |
+| haiku-thinking | 1 | -8.9 (one run) | one run: no interval | - |
+| sonnet | 1 | -13.1 (one run) | one run: no interval | - |
+| sonnet-thinking | 1 | -10.0 (one run) | one run: no interval | - |
+| opus-low | 1 | -11.9 (one run) | one run: no interval | - |
+| grok-4.20 | 1 | -17.1 (one run) | one run: no interval | - |
+
+With few runs an interval is wide, and "within noise" then means "not shown", not "the same". Runs needed assumes the difference and its spread seen here; it is a guide to the next sitting, not a promise.
 
 Schema refused: the first HTTP 400 or 422 of the run, after which no schema is sent. The brain files any such answer there, whatever its cause (a bad thinking or effort setting too); read the sheet's own line.
 
