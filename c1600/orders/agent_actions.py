@@ -3367,11 +3367,15 @@ def _interest(sim: Any, voter: str, other: str) -> float:
 
 def _abasto(sim: Any, good: str, cap: float) -> bool:
     """A cap on a staple of the poor's table that the plaza sells dear, set no lower than its usual price: the
-    council's own business (the posturas of 1586, docs/LORE_1586.md), so a councillor with no stake in it agrees."""
+    council's own business (the posturas of 1586, docs/LORE_1586.md), so a councillor with no stake in it agrees.
+    A staple already under a tasa counts as dear while the plaza sells it at the cap: the cap is what holds it."""
     from c1600.systems import cabildo as _c
     base = BASE_PRICES.get(good, 0.0)
-    return bool(base and good in config.STRATA_BASE_DEMAND.get("poor", {}) and cap >= base
-                and _market_price(sim, good) > base * _c._cfg("CABILDO_RULE_TASA_TRIGGER"))
+    if not (base and good in config.STRATA_BASE_DEMAND.get("poor", {}) and cap >= base):
+        return False
+    held = (getattr(getattr(sim, "cabildo", None), "tasas", None) or {}).get(good)
+    price = _market_price(sim, good)
+    return bool(price > base * _c._cfg("CABILDO_RULE_TASA_TRIGGER") or (held is not None and price >= held))
 
 
 def _honra(sim: Any, name: str) -> float:
@@ -3468,6 +3472,25 @@ def cabildo_step(sim: Any, turn: int) -> int:
                     break
             if book.open_motions():
                 break                                     # one rule motion at a time
+    if not book.open_motions():
+        # The abasto: a staple of the poor's table sold dear is the council's own business, whoever's trade it is.
+        # Until 2026-12-13 a councillor moved a tasa only on his own input, so nobody moved one on bread: in the
+        # live game of 2026-12-08 the one baker held it at its ceiling for twenty turns (RUN_REVIEW_2026-12-08.md).
+        # The dearest such staple against its usual price, moved by the most honoured councillor who does not make it.
+        # A tasa about to lapse that still binds is moved again in time to be in force when the old one ends.
+        ending = lambda g: book._tasa_until.get(g, turn) - turn <= int(_c._cfg("CABILDO_MOTION_TTL")) + 1
+        dear = sorted(((_market_price(sim, g) / BASE_PRICES[g], g) for g in _c._cfg("CABILDO_ABASTO_GOODS")
+                       if BASE_PRICES.get(g) and (g not in book.tasas or ending(g))
+                       and _abasto(sim, g, BASE_PRICES[g] * _c._cfg("CABILDO_RULE_TASA_AT"))), reverse=True)
+        for _ratio, good in dear[:1]:
+            tried = any(m["kind"] == "TASA" and m["args"]["good"] == good and turn - m["filed"] < int(_c._cfg("CABILDO_TERM"))
+                        for m in book.motions.values())
+            for h in sorted(book.seats, key=lambda x: (-_honra(sim, x), x)):
+                if tried or not _rule_house(sim, h) or _makes(_find_agent(sim, h), good):
+                    continue
+                ok, _m = apply(sim, h, "TASA {} {:.2f}".format(good, BASE_PRICES[good] * _c._cfg("CABILDO_RULE_TASA_AT")), turn)
+                n += 1 if ok else 0
+                break
     pet = getattr(sim, "petitions", None)
     rate = float(sim.governor.tax_rate)
     if not book.open_motions() and pet is not None and rate >= float(_c._cfg("CABILDO_RULE_TAX_TRIGGER")):

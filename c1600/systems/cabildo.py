@@ -41,6 +41,11 @@ DEFAULTS = {
     "CABILDO_RULE_FOE": 5.0,           # ... and against the rival whose fall its head wants (character.py)
     "CABILDO_RULE_TASA_TRIGGER": 1.30, # a rule councillor moves a tasa on its input when the market is this far over base
     "CABILDO_RULE_TASA_AT": 1.10,      # ... at this multiple of base
+    # The abasto: the food of the poor's table. When the plaza sells one of these over the trigger, a rule councillor
+    # who does not make it moves a tasa on it, whoever's trade it is, and moves it again before it lapses while it
+    # still binds (Daniel, 2026-12-13, ruling A27). Cloth, clothing and rum are on that table too and are left to
+    # the trades: a councillor still agrees to a cap on them, he does not move one unasked.
+    "CABILDO_ABASTO_GOODS": ("grain", "flour", "bread", "fresh_fish", "salted_fish"),
     "CABILDO_RULE_HONRA_PER": 10.0,    # points of Honra (laurels.py) worth one point of a rule voter's or councillor's leaning
     "CABILDO_RULE_HONRA_MAX": 3.0,     # ... and the most Honra can weigh, for or against
     "CABILDO_ASK_TURNS": 8,            # turns a rule-driven Governor keeps what he granted the city, before his own rule returns

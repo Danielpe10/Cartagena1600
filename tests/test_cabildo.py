@@ -548,3 +548,42 @@ def test_through_the_brain_two_elections_cost_one_call_and_both_votes_count(tmp_
         assert sum(1 for o in b.mem[A].orders if o.get("standing")) == 1
     finally:
         aa.PERSISTENT_HOUSES = set()
+
+
+def test_the_council_moves_a_cap_on_dear_bread_and_renews_it_while_it_binds(world):
+    """Ruling A27 (run review of 2026-12-08): the one baker held bread at its ceiling for twenty turns and no
+    councillor moved a tasa, because a rule councillor moved one only on his own input."""
+    from c1600.sim.resources import BASE_PRICES
+    e, aa = world
+    baker, others = "Panadería La Hogaza", ["Rancho del Norte", "Tejar de Turbaco"]
+    e.cabildo.seats = {h: cabildo.OFFICES[i] for i, h in enumerate([baker] + others)}
+    base, at = BASE_PRICES["bread"], cabildo._cfg("CABILDO_RULE_TASA_AT")
+    bread = lambda: [m for m in e.cabildo.motions.values() if m["kind"] == "TASA" and m["args"]["good"] == "bread"]
+
+    e.log[-1]["market"]["bread"] = base * 1.2                       # dear, not past the trigger: nobody moves
+    e.log[-1]["market"]["cloth"] = BASE_PRICES["cloth"] * 2.0       # cloth is the trades' business, not the abasto's
+    aa.cabildo_step(e, e.turn)
+    assert not bread() and not any(m["args"].get("good") == "cloth" and m["by"] in others for m in e.cabildo.motions.values())
+
+    e.log[-1]["market"]["bread"] = base * 2.0
+    aa.cabildo_step(e, e.turn)
+    (m,) = bread()
+    assert m["by"] in others and m["args"]["amount"] == round(base * at, 2)      # never the baker himself
+    assert m["votes"].get(baker) is not True
+
+    # in force and binding, three turns from its end: moved again; not when the plaza sells under the cap
+    for x in list(e.cabildo.motions.values()):
+        x["status"] = "enacted"
+    e.cabildo.set_tasa("bread", round(base * at, 2), e.turn)
+    e.log[-1]["market"]["bread"] = base * at
+    aa.cabildo_step(e, e.turn)
+    assert len(bread()) == 1                                         # eight turns left: nothing to renew
+    e.cabildo._tasa_until["bread"] = e.turn + 2
+    for x in e.cabildo.motions.values():
+        x["filed"] = e.turn - cabildo._cfg("CABILDO_TERM")           # the first motion is a term old
+    e.log[-1]["market"]["bread"] = base * 0.9
+    aa.cabildo_step(e, e.turn)
+    assert len(bread()) == 1                                         # the cap no longer binds: let it lapse
+    e.log[-1]["market"]["bread"] = base * at
+    aa.cabildo_step(e, e.turn)
+    assert len(bread()) == 2 and bread()[-1]["status"] == "open"
