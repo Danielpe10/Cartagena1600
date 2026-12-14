@@ -1,6 +1,6 @@
 # FX plan: making the stream view come alive
 
-*Status: stage 1 built on branch `fx-1` and approved by Daniel after watching and listening (2026-12-07: "this looks and sounds really good"); not yet on `main`. Owner: art workstream (`static/`). Written 2026-12-07.*
+*Status: stage 1 on `main`, approved by Daniel after watching and listening (2026-12-07: "this looks and sounds really good"). Stage 2: smoke built on branch `fx-2`, the rest not started. Stages 3-5 not started. Owner: art workstream (`static/`). Written 2026-12-07.*
 
 The stream view (`static/spectate.html`) looks good when you stop and look at it, but very little moves unless
 the simulation moves it. This plan adds the small, constant motion and sound that make a town feel lived in. Each
@@ -41,7 +41,7 @@ tracks", "don't clutter".
 
 ## Stages
 
-### Stage 1: wind, clouds, water, the bell (built on `fx-1`)
+### Stage 1: wind, clouds, water, the bell (on `main`)
 Code only, no new art.
 - **One wind** for the whole town (`windAt(t)`: slow waves plus gusts, 0..1, blowing towards screen right).
 - **Trees swing and lean with it** (the swing made larger on 2026-12-07 so it shows from the whole-city view): `palma` most, `arbusto` less, `ceiba` least (`SWAY` table). The foot stays put and the
