@@ -275,9 +275,12 @@ they were remade the same day (below). The one-hour soak (gate 5) is still to ru
 - **One-shots by place**, still one at a time with 8 s of quiet round each, and never over a song:
   - Each kind belongs to a place: gulls to the harbour, street cries to the market.
   - Near its place a kind comes up to twice as often and a little louder; far off, half as often and quieter.
-  - The rooster and the donkey are as before.
+  - The rooster and the donkey, which have no place, are as before: same interval, same level, any side. So are
+    the gulls and the cries with `fx=0`, when the page gives no places (QA 2026-12-14 found both changed; fixed).
 - **Rigging creak**, made in code like the sea: two or three slow groans of timber (a stick-slip saw tone through a
-  woody band). Heard only when the camera is near the harbour (above 0.25), every 18-45 s there.
+  woody band). Heard only when the camera is near the harbour (above 0.25): every 9-51 s by nearness, 9-22 s right over the docks.
+  Its length is drawn before it is scheduled, so its quiet and the songs are kept (QA 2026-12-14: planned as 3 s,
+  it could run 4.25 s).
   - First version too faint to hear under the louder sea there; raised about 7 dB (offline render, laptop band above
     250 Hz: loudest 300 ms -34 to -27 dB, a street cry is -28.5) and the band lowered to 450-900 Hz.
 - **A salute when a ship comes in:**

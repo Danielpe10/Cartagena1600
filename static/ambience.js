@@ -11,10 +11,14 @@
    The page calls:
      Ambience.start(vol)                 begin (browsers allow sound only after a click or key; OBS needs none)
      Ambience.toggle()                   mute / unmute
-     Ambience.setMood({wind, rain, night, dawn, music, harbour, market})   wind, rain 0..1; night/dawn: true/false;
-                                         music: a song is playing; harbour, market: how near the camera is to each, 0..1
+     Ambience.setMood({wind, rain, night, dawn, music, harbour, market, harbourPan, marketPan})
+                                         wind, rain 0..1; night/dawn: true/false; music: a song is playing;
+                                         harbour, market: how near the camera is to each, 0..1 (left out with fx=0);
+                                         harbourPan, marketPan: on which side of the picture each lies, -1..1
      Ambience.salute()                   a ship come home fires its guns (in the next quiet, never over a song)
+     Ambience.onSound = fn(kind, inSeconds, length, place)   set by the page: told of each short sound (its sound map)
      Ambience.state()                    'off' | 'waiting' | 'on' | 'muted'
+   For checks: Ambience.hear('salute' | 'creak') plays one now; Ambience.look() shows the mood and what is due.
 */
 (function () {
   'use strict';
@@ -29,7 +33,7 @@
   const KINDS = {
     gull:    { files: ['gulls_laughing_1', 'gulls_laughing_2', 'gull_1', 'gull_2', 'gull_herring'], every: [20, 50], gain: 0.32, piece: [3, 7], when: m => !m.night, near: 'harbour' },
     cry:     { files: ['cry_1', 'cry_2', 'cry_3', 'cry_4', 'cry_5'], every: [40, 110], gain: 0.42, piece: null, when: m => !m.night, near: 'market' },
-    creak:   { files: [], synth: creak, every: [18, 45], gain: 0.5, piece: null, when: m => m.harbour > 0.25, near: 'harbour' },
+    creak:   { files: [], synth: creak, plan: creakPlan, every: [18, 45], gain: 0.5, piece: null, when: m => m.harbour > 0.25, near: 'harbour' },
     rooster: { files: ['rooster_1', 'rooster_2'], every: [20, 50], gain: 0.22, piece: null, when: m => m.dawn },
     donkey:  { files: ['donkey'], every: [150, 400], gain: 0.16, piece: null, when: m => !m.night },
   };
@@ -110,11 +114,23 @@
 
   // Rigging and timbers creaking: a slow stick-slip, a train of short ticks whose rate bends up and down, through a
   // woody band.  Two or three groans, then quiet.
-  function creak(at, lvl, out) {
-    let t = at;
-    const n = 2 + Math.floor(rand(0, 2));
-    for (let k = 0; k < n; k++) {
-      const len = rand(0.35, 0.8), o = ctx.createOscillator(), am = ctx.createGain(), bp = ctx.createBiquadFilter(), g = ctx.createGain();
+  // The plan is drawn first, so the scheduler knows the creak's true length (QA 2026-12-14: planned as 3 s, it ran to
+  // 4.25 s and could reach into a song).
+  function creakPlan() {
+    const parts = [];
+    let t = 0;
+    for (let k = 0, n = 2 + Math.floor(rand(0, 2)); k < n; k++) {
+      const len = rand(0.35, 0.8);
+      parts.push([t, len]);
+      t += len + rand(0.25, 0.9);
+    }
+    const last = parts[parts.length - 1];
+    return { parts, len: last[0] + last[1] + 0.05 };
+  }
+  function creak(at, lvl, out, plan) {
+    plan = plan || creakPlan();
+    for (const [off, len] of plan.parts) {
+      const t = at + off, o = ctx.createOscillator(), bp = ctx.createBiquadFilter(), g = ctx.createGain();
       o.type = 'sawtooth';
       const f0 = rand(55, 95);
       o.frequency.setValueAtTime(f0, t); o.frequency.linearRampToValueAtTime(f0 * rand(1.3, 1.9), t + len * 0.6); o.frequency.linearRampToValueAtTime(f0 * 1.1, t + len);
@@ -122,9 +138,8 @@
       g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(lvl, t + 0.06); g.gain.setValueAtTime(lvl, t + len - 0.1); g.gain.linearRampToValueAtTime(0, t + len);
       o.connect(bp); bp.connect(g); g.connect(out);
       o.start(t); o.stop(t + len + 0.05);
-      t += len + rand(0.25, 0.9);
     }
-    return t - at;
+    return plan.len;
   }
   // A gun fired from a ship's side, a mile off: a low thump, a burst of rumbling noise that dies over seconds, and its
   // echo off the walls.  A salute is three, a few seconds apart.
@@ -147,16 +162,19 @@
     g.connect(d); cg.connect(d); d.connect(dl); dl.connect(dg); dg.connect(out);
     return 3.4;
   }
-  function nearness(K) { return K.near ? mood[K.near] || 0 : 0.5; }
+  // How near the camera is to a sound's place, 0..1; null when the sound has no place (rooster, donkey) or the page
+  // gives none (fx=0): then the sound is exactly as before places (QA 2026-12-14): its own interval and level, any side.
+  let placed = false;
+  function nearness(K) { return K.near && placed ? mood[K.near] || 0 : null; }
   // Left or right: a sound with a place comes from the side its place is on in the picture (the page's harbourPan /
-  // marketPan, -1 left .. 1 right), spread a little; one without (rooster, donkey) from anywhere.  Then the page is told,
-  // for its sound map (?sounds=1).
+  // marketPan, -1 left .. 1 right), spread a little; one without from anywhere.  Then the page is told, for its sound
+  // map (?sounds=1).
   const clampPan = x => Math.max(-0.9, Math.min(0.9, x));
-  function panOf(K, spread) { return K.near ? clampPan(0.85 * (mood[K.near + 'Pan'] || 0) + rand(-0.15, 0.15)) : rand(-spread, spread); }
+  function panOf(K, spread) { return nearness(K) !== null ? clampPan(0.85 * (mood[K.near + 'Pan'] || 0) + rand(-0.15, 0.15)) : rand(-spread, spread); }
   function told(kind, at, len, place) { const f = window.Ambience && Ambience.onSound; if (f) try { f(kind, at - ctx.currentTime, len, place || null); } catch (e) { /* the page's map only */ } }
   function pick(kind) {                                       // which file, and how long a piece of it
     const K = KINDS[kind];
-    if (K.synth) return { synth: K.synth, len: 3 };
+    if (K.synth) { const plan = K.plan(); return { synth: K.synth, len: plan.len, plan }; }
     const have = K.files.filter(f => bufs[f]);
     if (!have.length) return null;
     const b = bufs[have[Math.floor(Math.random() * have.length)]];
@@ -165,20 +183,20 @@
     return { b, off, len };
   }
   function shot(kind, at, p) {
-    const K = KINDS[kind];
+    const K = KINDS[kind], nr = nearness(K);
     if (p.synth) {                                            // made in code: its own level, near or far by the camera
       const pan = ctx.createStereoPanner(); pan.pan.value = panOf(K, 0.6); pan.connect(fxBus);
-      const len = p.synth(at, K.gain * (0.4 + 0.6 * nearness(K)), pan);
+      const len = p.synth(at, K.gain * (nr === null ? 1 : 0.4 + 0.6 * nr), pan, p.plan);
       told(kind, at, len, K.near);
       return len;
     }
     const b = p.b, off = p.off, len = p.len;
     const s = ctx.createBufferSource(); s.buffer = b;
     const g = ctx.createGain(), pan = ctx.createStereoPanner(), far = ctx.createBiquadFilter();
-    const dist = rand(0, 1) * (1 - 0.7 * nearness(K));        // near or across the square: quieter and duller far off; close by at its place
+    const dist = rand(0, 1) * (nr === null ? 1 : 1 - 0.7 * nr);   // near or across the square: quieter and duller far off; close by at its place
     far.type = 'lowpass'; far.frequency.value = 9000 - 6000 * dist;
     pan.pan.value = panOf(K, 0.8);
-    const lvl = K.gain * (1 - 0.55 * dist) * (0.7 + 0.5 * nearness(K));   // a little louder near its place
+    const lvl = K.gain * (1 - 0.55 * dist) * (nr === null ? 1 : 0.7 + 0.5 * nr);   // a little louder near its place
     const f = Math.min(0.4, len / 4);
     g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(lvl, at + f);
     g.gain.setValueAtTime(lvl, at + len - f); g.gain.linearRampToValueAtTime(0, at + len);
@@ -207,11 +225,12 @@
     bed.gain.setTargetAtTime(1, song.end - 1, 2.5);                         // then the wind and the sea come back
   }
 
-  function guns(at) {                                         // a salute: three guns 2.6 s apart; then quiet
+  function guns(at, trial) {                                  // a salute: three guns 2.6 s apart; then quiet
     const pan = ctx.createStereoPanner(); pan.pan.value = clampPan(0.85 * (mood.harbourPan || 0)); pan.connect(fxBus);   // from the bay
     const lvl = 0.55 * (0.5 + 0.5 * mood.harbour);
     told('salute', at, SALUTE_LEN, 'harbour');
     for (let k = 0; k < 3; k++) boom(at + k * 2.6, lvl, pan);
+    if (trial) return;                                        // Ambience.hear: heard now, the real salutes' timing untouched
     quietUntil = at + SALUTE_LEN + GAP; lastSalute = at;
   }
 
@@ -222,9 +241,10 @@
     const song = songNow(now);
     duck(song, now);
     if (saluteAsk >= 0) {                                     // a salute asked for: first claim on the next clear quiet
-      const at = Math.max(now + 0.3, quietUntil);
+      let at = Math.max(now + 0.3, quietUntil);
+      if (song && !(at + SALUTE_LEN + 1 < song.start)) at = Math.max(at, song.end + 1.01);   // a song on or close: just after it (QA: else a gull slipped in first)
       if (now - saluteAsk > SALUTE_WAIT) saluteAsk = -1;
-      else if (at <= ahead && (!song || at + SALUTE_LEN + 1 < song.start || at > song.end + 1)) { guns(at); saluteAsk = -1; }
+      else if (at <= ahead) { guns(at); saluteAsk = -1; }
     }
     if (nextWave < now) nextWave = now + 0.5;                 // a tab whose timers were held back starts from now
     while (nextWave < ahead) { wave(nextWave); nextWave += rand(5, 10); }
@@ -236,7 +256,8 @@
       // a song plays alone: nothing that would still sound when it starts, or start before it ends
       const clear = p && (!song || at + p.len + 1 < song.start || at > song.end + 1);
       if (clear) { shot(k, at, p); quietUntil = at + p.len + GAP; }
-      nextAt[k] = at + rand(KINDS[k].every[0], KINDS[k].every[1]) / (0.5 + 1.5 * nearness(KINDS[k]));   // twice as often near its place, half far off
+      const nr = nearness(KINDS[k]);
+      nextAt[k] = at + rand(KINDS[k].every[0], KINDS[k].every[1]) / (nr === null ? 1 : 0.5 + 1.5 * nr);   // twice as often near its place, half far off
     }
   }
 
@@ -269,9 +290,11 @@
         if (Math.abs(r - lastRain) > 0.02 || (r === 0 && lastRain > 0)) { lastRain = r; rainGain.gain.setTargetAtTime(0.11 * r, ctx.currentTime, 0.8); }
       }
       for (const k of ['harbourPan', 'marketPan']) if (k in m) mood[k] = Math.max(-1, Math.min(1, +m[k] || 0));
+      const first = !placed && ('harbour' in m || 'market' in m);
+      if (first) placed = true;                                // from now on the one-shots follow the places
       for (const k of ['harbour', 'market']) if (k in m) {
         const v = Math.max(0, Math.min(1, +m[k] || 0));
-        if (Math.abs(v - mood[k]) > 0.03) {
+        if (first || Math.abs(v - mood[k]) > 0.03) {         // the first word always sets the sea (QA: inland, it kept the build level)
           mood[k] = v;
           if (k === 'harbour') {                              // the swell and the waves on the stones: louder over the water
             seaGain.gain.setTargetAtTime(0.18 * (0.7 + 0.75 * v), ctx.currentTime, 1.5);   // never below the swell's own swing
@@ -297,7 +320,7 @@
     hear(kind) {                                               // to judge a made-in-code sound now: Ambience.hear('salute' | 'creak')
       if (!ctx) return false;
       const at = ctx.currentTime + 0.2;
-      if (kind === 'salute') guns(at);
+      if (kind === 'salute') guns(at, true);
       else if (kind === 'creak') { const pan = ctx.createStereoPanner(); pan.pan.value = panOf(KINDS.creak, 0.6); pan.connect(fxBus); told('creak', at, creak(at, KINDS.creak.gain, pan), 'harbour'); }
       else return false;
       return true;
