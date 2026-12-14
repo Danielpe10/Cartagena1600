@@ -215,6 +215,19 @@ rest. Daniel listened and approved (2026-12-07).
       - It anchors in the bay off the docks, a second one further out, and fades after 20 s.
       - At most two at once.
     - The pictures face down-right; mirrored, down-left. A boat faces the side of the screen it is heading to.
+  - **Boats at night and in the rain** (added 2026-12-14, Daniel's choice from the follow-ups):
+    - Each small boat has a mooring of its own just outside the pier basin, picked at random from the open water
+      there. Taken in scan order, they stood in a column.
+    - From 0.76 of the turn's day, and whenever a squall is heavier than 0.35, a boat goes back to its mooring and
+      waits there. It goes out again in the morning (from 0.08), one by one, or when the rain eases.
+    - Every boat, the arriving ship too, carries a lantern that the night veil lights.
+    - Seed 1700: all four were moored 25 s after dusk began, and again 25 s into a squall.
+  - **Rain on the water:** in a squall, drops ring the sea: small rings that open and fade in 0.7 s, only on water
+    and only from zoom 0.25 in. Up to 140 a second in a full squall, at most 260 at once. Cost: about 0.1 ms a
+    frame.
+  - Not built from the same list:
+    - rougher surf in strong wind or a squall;
+    - stage 3's harbour sounds.
   - **Wakes:** anything moving leaves a V of foam off its stern, with a line down the middle, spreading and
     fading (larger behind a ship). It starts at the stern; further back, it floated loose. At most 700 flecks. Cost: about 0.4 ms a frame; the boats' movement under
     0.1 ms.

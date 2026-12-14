@@ -1649,6 +1649,10 @@ const BOAT_SPEED = 1.1, BOAT_RANGE = 26, BOAT_WAIT = [4000, 14000];   // tiles a
 const BOAT_CLEAR = 6, BOAT_GAP = 3, SHIP_DEEP = 6;     // tiles a boat keeps off the docks and off another boat; a ship keeps this far off land
 const SHIP_SPEED = 2.2, SHIP_FROM = 70, SHIP_MAX = 2, SHIP_STAY = 20000;   // the fleet's ship: tiles a second, tiles out it appears, at once, ms moored
 const WAKE_MAX = 700;
+// at dusk, and in a squall, the small boats go back to a mooring of their own off the docks and wait there till
+// morning (or the rain's end), each with a lantern the night lights; on the water, a squall's drops ring the sea
+const BOAT_HOME_AT = 0.76, BOAT_OUT_AT = 0.08, BOAT_RAIN_HOME = 0.35;   // parts of the turn's day; the rain that sends them in
+const RINGS_MAX = 260, RINGS_RATE = 140, RINGS_NEAR = 0.25;          // rain rings at once, made a second in a full squall, from this zoom
 let lastShipTurn = null, shipSea = null, shipTree = null, surf = [], sea = null, surfRev = null, harbour = null, homeTree = null;
 const boats = [], wakes = [];
 function buildSea() {                                   // once a map: the surf's tiles, the water boats may cross, the harbour
@@ -1688,9 +1692,16 @@ function buildSea() {                                   // once a map: the surf'
   for (let i = 0; i < sea.length; i++) shipSea[i] = sea[i] && shore[i] >= SHIP_DEEP ? 1 : 0;
   const anchorage = seaSearch(harbour, null, 60000, 40, shipSea);
   shipTree = anchorage ? Object.assign(seaTree(anchorage, shipSea), { root: anchorage }) : null;
+  const moorings = [], spots = [];                       // one mooring each, just outside the pier basin, apart
+  for (let j = -18; j <= 18; j++) for (let k = -18; k <= 18; k++) {
+    const c = harbour[0] + k, r = harbour[1] + j, i = r * COLS + c;
+    if (c >= 0 && r >= 0 && c < COLS && r < ROWS && sea[i] && homeTree.d[i] >= BOAT_CLEAR && homeTree.d[i] <= BOAT_CLEAR + 7) spots.push([c, r]);
+  }
+  spots.sort((a, b) => rnd(a[0], a[1], 12) - rnd(b[0], b[1], 12));   // a fixed shuffle: taken in scan order they stood in a column
+  for (const [c, r] of spots) if (moorings.length < BOAT_KINDS.length && moorings.every(m => Math.hypot(m[0] - c, m[1] - r) >= BOAT_GAP + 1)) moorings.push([c, r]);
   for (let k = 0; k < BOAT_KINDS.length; k++) {
     const at = seaNear(harbour, BOAT_RANGE);
-    if (at) { const b = newBoat(BOAT_KINDS[k], at, BOAT_SPEED); b.to = at; boats.push(b); }
+    if (at) { const b = newBoat(BOAT_KINDS[k], at, BOAT_SPEED); b.to = at; b.home = moorings[k] || null; boats.push(b); }
   }
 }
 function seaNear(p, R, self) {                          // a random open-water tile within R of p, reachable, off the docks and clear of other boats
@@ -1770,13 +1781,23 @@ function shipComes(home) {                              // a fleet home this tur
   b.path = straighten([b.x, b.y], b.path, shipSea);
   boats.push(b);
 }
-function updateBoats(dt, now) {
+function updateBoats(dt, now, p) {
+  const resting = p > BOAT_HOME_AT || p < BOAT_OUT_AT || RAIN > BOAT_RAIN_HOME;
   for (let i = boats.length - 1; i >= 0; i--) {
     const b = boats[i];
+    if (!b.ship && b.home) {
+      const home = b.to === b.home;
+      if (resting && (!home || (!b.path.length && Math.hypot(b.x - b.home[0], b.y - b.home[1]) > 0.5))) {   // dusk or a squall: back to the mooring (again, if held up)
+        const from = [Math.round(b.x), Math.round(b.y)];
+        b.path = straighten(from, seaSearch(from, b.home, 30000) || [], sea); b.to = b.home; b.wait = now;
+      } else if (!resting && home && !b.path.length && !b.out) { b.out = true; b.wait = now + Math.random() * BOAT_WAIT[1]; }   // morning: out again, one by one
+      if (!resting && !home) b.out = false;
+      if (resting) b.out = false;
+    }
     if (b.ship) {
       b.alpha = b.path.length ? Math.min(1, b.alpha + dt / 2) : b.alpha;
       if (!b.path.length) { if (!b.moored) b.moored = now; if (now - b.moored > SHIP_STAY) { b.alpha -= dt / 3; if (b.alpha <= 0) { boats.splice(i, 1); continue; } } }
-    } else if (!b.path.length && now >= b.wait) {
+    } else if (!b.path.length && now >= b.wait && !(resting && b.home)) {
       const to = seaNear(harbour, BOAT_RANGE, b);
       if (to) { const from = [Math.round(b.x), Math.round(b.y)]; b.path = straighten(from, seaSearch(from, to, 30000) || [], sea); if (b.path.length) b.to = to; }
       b.wait = now + BOAT_WAIT[0] + Math.random() * (BOAT_WAIT[1] - BOAT_WAIT[0]);
@@ -1844,6 +1865,38 @@ function drawWakes(dt) {
     ctx.fillRect(w.x - r, w.y - r * 0.35, r * 2, Math.max(1.2, r * 0.7));
   }
   ctx.globalAlpha = 1;
+}
+const rings = [];
+function drawRings(dt, vx0, vx1, vy0, vy1) {             // a squall's drops ring the sea: small rings that open and fade
+  if (RAIN > 0.05 && cam.z >= RINGS_NEAR) {
+    let n = RAIN * RINGS_RATE * dt; n = Math.floor(n) + (Math.random() < n % 1 ? 1 : 0);
+    for (let k = 0; k < n * 4 && n > 0 && rings.length < RINGS_MAX; k++) {   // a few tries each: only those that land on water
+      const x = vx0 + 260 + Math.random() * (vx1 - vx0 - 520), y = vy0 + 60 + Math.random() * (vy1 - vy0 - 320);
+      const u = (x - OX) / HW, v = (y - TOP - PADY) / HH, c = Math.floor((u + v) / 2), r = Math.floor((v - u) / 2), i = r * COLS + c;
+      if (c < 0 || r < 0 || c >= COLS || r >= ROWS || MAP.tiles[i] !== T.WATER) continue;
+      rings.push({ x, y, k: 0 }); n--;
+    }
+  }
+  if (!rings.length) return;
+  ctx.strokeStyle = 'rgba(230,244,250,.55)'; ctx.lineWidth = Math.max(1.2, 1 / cam.z);
+  const path = new Path2D();
+  for (let i = rings.length - 1; i >= 0; i--) {
+    const q = rings[i]; q.k += dt / 0.7;
+    if (q.k >= 1) { rings[i] = rings[rings.length - 1]; rings.pop(); continue; }
+    const rr = 2 + 9 * q.k;
+    path.moveTo(q.x + rr, q.y); path.ellipse(q.x, q.y, rr, rr * 0.45, 0, 0, Math.PI * 2);
+  }
+  ctx.globalAlpha = 1; ctx.stroke(path); ctx.lineWidth = 1;
+}
+function boatLights() {                                  // a lantern on every boat for the night: at the stern, at the height of a man
+  const out = [];
+  for (const b of boats) {
+    const sp = sprites[b.kind];
+    if (!sp || b.alpha <= 0) continue;
+    const [x, y] = boatWater(b);
+    out.push({ x, y: y - Math.min(40, sp.h * 0.3), r: b.ship ? 70 : 45, torch: true, on: 0, off: 2, salt: b.bob * 50 });
+  }
+  return out;
 }
 function drawSurf(t, vx0, vx1, vy0, vy1) {
   if (cam.z < SURF_NEAR || !surf.length) return;
@@ -2225,7 +2278,7 @@ function drawNight(t, p) {
   g.fillStyle = 'rgba(' + NIGHT_RGB + ',' + dark.toFixed(3) + ')'; g.fillRect(0, 0, W, H);
   g.globalCompositeOperation = 'destination-out';
   const lit = [];
-  for (const L of lights) {
+  for (const L of sea ? lights.concat(boatLights()) : lights) {
     if (!(p > L.on ? p < L.off : p < NIGHT_DAWN && L.off > 1)) continue;
     const sx = ox + L.x * z, sy = oy + L.y * z, rr = Math.max(2, L.r * z);
     if (sx < -rr || sy < -rr || sx > W + rr || sy > H + rr) continue;
@@ -2322,7 +2375,7 @@ function frame(t) {
   if (!PLAN && !placed.some(b => b.ship)) drawShip(4 * VS, 40 * VS, t, 9);            // code-drawn stand-in until ship art exists
   // what is on screen, in world pixels (with slack for tall sprites)
   const vx0 = cam.x - vw / 2 - 260, vx1 = cam.x + vw / 2 + 260, vy0 = cam.y - vh / 2 - 60, vy1 = cam.y + vh / 2 + 260;
-  if (FX && sea) { drawSurf(t, vx0, vx1, vy0, vy1); updateBoats(dt, t); drawWakes(dt); }   // on the water, under everything standing
+  if (FX && sea) { drawSurf(t, vx0, vx1, vy0, vy1); updateBoats(dt, t, p); drawWakes(dt); drawRings(dt, vx0, vx1, vy0, vy1); }   // on the water, under everything standing
 
   // everything standing on the ground, back to front
   const list = [], shown = [];
