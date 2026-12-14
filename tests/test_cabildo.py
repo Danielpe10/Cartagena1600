@@ -417,3 +417,69 @@ def test_by_rule_the_most_honoured_councillor_moves_a_cut_when_the_alcabala_is_h
     aa.cabildo_step(e, 6)
     (m,) = [m for m in e.cabildo.motions.values() if m["kind"] == "RESOLVE"]
     assert m["by"] == rule[2] and m["args"]["ask"]["rate"] == pytest.approx(e.governor.tax_rate - 0.01)
+
+
+def test_an_election_or_a_gift_alone_buys_no_decision_and_a_vote_stands(tmp_path):
+    """Run review of 2026-12-08, section 6, item 2: 90 of 498 model decisions were asked for by an election or a
+    gift and nothing else. The news rides with the next decision; on the eve the last vote stands if its man does."""
+    from c1600.orders import agent_actions as aa
+    from c1600.brain import cerebro_cartagena as brain
+    from c1600.brain.house_memory import HouseMemory
+    try:
+        e = _fresh(aa, tmp_path, cast=[A])
+        b = brain.Cerebro(provider="offline", background=False, cast=[A], governor_every=0)
+        aa.wire(b, e, brain.GOOD_ES)
+        canvass, first, term = (cabildo._cfg(k) for k in ("CABILDO_CANVASS_TURNS", "CABILDO_FIRST_ELECTION", "CABILDO_TERM"))
+        logs = [e.run_turn() for _ in range(first - canvass)]
+        opened = logs[-1]
+        m = HouseMemory(A)
+        m.record_order(1, "HOLD", True, "")
+        sp = lambda tl: {"name": A, "_gremio_news": brain.politics_news(tl, A)}
+        assert any(w.startswith(brain.ELECTION_NEWS) for w in sp(opened)["_gremio_news"])
+        note = brain.election_notice(opened, A)
+        assert note and note["election"] == first and not note["eve"]
+
+        # the names are out: by itself that asks for nothing; with another reason the house is told, once
+        assert b._news_that_wakes(sp(opened), m, opened, []) == []
+        eve = e.run_turn()
+        assert brain.election_notice(eve, A)["eve"]
+        told = b._news_that_wakes(sp(eve), m, eve, ["sales fell to 0 from about 3"])
+        assert told[0].startswith("sales fell") and told[-1].startswith(brain.ELECTION_NEWS)
+        assert b._news_that_wakes(sp(eve), m, eve, []) == []                       # told: not asked again on the eve
+
+        # a house never told, with no vote of its own to stand: asked on the eve, as before
+        b._election_told.clear()
+        assert [w[:len(brain.ELECTION_NEWS)] for w in b._news_that_wakes(sp(eve), m, eve, [])] == [brain.ELECTION_NEWS]
+        assert A not in e.cabildo.ballots and b.stats.get("votes_standing", 0) == 0
+
+        # next election: the vote it gave last time stands, cast through the gates with no call
+        while e.turn < first + term - 1:
+            eve2 = e.run_turn()
+        note = brain.election_notice(eve2, A)
+        assert note and note["eve"] and note["election"] == first + term
+        man = note["candidates"][0]
+        m.record_order(first - 1, "VOTE " + man, True, "vota")
+        calls = b.stats["calls"]
+        assert b._news_that_wakes(sp(eve2), m, eve2, []) == []
+        assert e.cabildo.ballots.get(A) == man and b.stats["votes_standing"] == 1 and b.stats["calls"] == calls
+        assert m.orders[-1]["action"] == "VOTE " + man and m.orders[-1]["applied"] and "mantenido" in m.orders[-1]["result"]
+
+        # his man does not stand this time: the house is asked
+        e.cabildo.ballots.pop(A)
+        b._election_told.clear()
+        m.record_order(e.turn, "VOTE Nadie de Aquí", True, "vota")
+        assert len(b._news_that_wakes(sp(eve2), m, eve2, [])) == 1
+
+        # the Governor's gift rides to his next decision and is told once
+        gov = HouseMemory(brain.GOVERNOR)
+        gov.record_order(1, "HOLD", True, "")
+        gift = {"turn": 9, "cabildo": {}, "politics": {"events": [{"kind": "gift", "frm": A, "to": brain.GOVERNOR, "amount": 30.0}]}}
+        gsp = {"name": brain.GOVERNOR, "_gremio_news": brain.politics_news(gift, brain.GOVERNOR)}
+        assert gsp["_gremio_news"] == [brain.GIFT_NEWS]
+        assert b._news_that_wakes(gsp, gov, gift, []) == []
+        quiet = {"turn": 10, "cabildo": {}, "politics": {}}
+        assert b._news_that_wakes({"name": brain.GOVERNOR}, gov, quiet, ["the treasury fell 90 PoE in one turn"]) == [
+            "the treasury fell 90 PoE in one turn", brain.GIFT_NEWS]
+        assert b._news_that_wakes({"name": brain.GOVERNOR}, gov, quiet, ["x"]) == ["x"]
+    finally:
+        aa.PERSISTENT_HOUSES = set()

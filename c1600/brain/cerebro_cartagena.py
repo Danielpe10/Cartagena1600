@@ -801,6 +801,24 @@ def laurel_line(tl: dict, name: str) -> str:
     return "; ".join(parts)
 
 
+ELECTION_NEWS = "candidates have declared for the Cabildo"   # how politics_news begins its line on an election
+GIFT_NEWS = "you have received a gift"                        # the Governor's line on a gift
+RIDING_NEWS = (GIFT_NEWS,)     # news that is told at the house's next decision and does not ask for one by itself
+
+
+def election_notice(tl: dict, name: str) -> Optional[dict]:
+    """The election this house may still vote in, or None: {"election": its turn, "eve": the vote is next turn,
+    "candidates": who stands, "line": the reason as the briefing gives it}. Read from the Cabildo's state, not from
+    the turn's events, so it holds on every turn of the canvass (docs/RUN_REVIEW_2026-12-08.md, section 6, item 2)."""
+    cab = tl.get("cabildo") or {}
+    cands = [c for c in cab.get("candidates") or [] if c != name]
+    if name == GOVERNOR or not cands or name in (cab.get("ballots") or {}) or cab.get("next_election") is None:
+        return None
+    when = int(cab["next_election"])
+    return {"election": when, "eve": when - int(tl.get("turn", 0)) <= 1, "candidates": cands,
+            "line": "{}: the election is turn {} and you have not voted".format(ELECTION_NEWS, when)}
+
+
 def politics_news(tl: dict, name: str) -> List[str]:
     """What in this turn's debts, cases, gifts and Cabildo business should wake this agent (docs/TOKEN_ECONOMY.md, T2).
     Each line is a reason to be asked now; nothing here means nothing political needs it."""
@@ -1799,8 +1817,7 @@ class Cerebro:
                 if m and isinstance(m, HouseMemory) and not isinstance(m, OfficeMemory):
                     m.note_calendar(city["turn"], _calendar)
                 why = m.wake_reasons(city["turn"], self.decide_every) if m else ["first turn"]
-                if m and m.orders:
-                    why = why + (sp.get("_gremio_news") or [])
+                why = self._news_that_wakes(sp, m, tl, why)
                 if why:
                     sp["_why"] = why
                     batches.append([sp])
@@ -1842,6 +1859,58 @@ class Cerebro:
                 t["id"] = self._next_id
                 self._next_id += 1
                 self.thoughts.append(t)
+
+    def _news_that_wakes(self, sp: dict, m, tl: dict, why: List[str]) -> List[str]:
+        """The reasons this house is asked now, with the turn's news weighed (run review of 2026-12-08: 90 of 498
+        decisions were bought by an election or a gift alone).
+
+        - News in RIDING_NEWS is kept and told at the house's next decision; it asks for none.
+        - An election is told when the house next decides for another reason. If the eve comes and it has not been
+          told, the vote it cast at the last election stands, when that candidate stands again: the brain casts it
+          through the gates and the house rests. Only a house with no such vote is asked on the eve.
+        """
+        name, turn = sp["name"], int(tl.get("turn", 0))
+        news = list(sp.get("_gremio_news") or []) if (m and m.orders) else []
+        riding = [w for w in news if w in RIDING_NEWS]
+        why = list(why) + [w for w in news if w not in RIDING_NEWS and not w.startswith(ELECTION_NEWS)]
+        told = self.__dict__.setdefault("_election_told", {})
+        kept = self.__dict__.setdefault("_news_kept", {})
+        el = election_notice(tl, name) if (m and m.orders) else None
+        if el and told.get(name) != el["election"]:
+            if not why and el["eve"] and not self._standing_vote(name, m, el, turn):
+                why = [el["line"]]
+            elif why:
+                why.append(el["line"])
+            if why:
+                told[name] = el["election"]
+        if why:
+            for w in kept.pop(name, []) + riding:
+                if w not in why:
+                    why.append(w)
+        elif riding:
+            kept[name] = [w for w in dict.fromkeys(kept.get(name, []) + riding)]
+        return why
+
+    def _standing_vote(self, name: str, m, el: dict, turn: int) -> bool:
+        """Cast again the vote the house gave at the last election, if that candidate stands. True when it was cast."""
+        if not (self.actions_enabled and self.on_orders):
+            return False
+        last = next((o["action"][5:].strip() for o in reversed(m.orders)
+                     if o.get("applied") and str(o.get("action", "")).startswith("VOTE ")), None)
+        if not last or last not in el["candidates"]:
+            return False
+        try:
+            results = self.on_orders(name, [{"verb": "VOTE", "house": last}], turn)
+        except Exception as e:
+            self.stats["last_error"] = "standing vote: {}".format(e)[:300]
+            return False
+        r = results[0] if results else None
+        if not r or not r.get("applied"):
+            return False
+        m.record_order(turn, r["text"], True, r["message"] + " (su voto de la elección pasada, mantenido)")
+        self.stats["actions_applied"] += 1
+        self.stats["votes_standing"] = self.stats.get("votes_standing", 0) + 1
+        return True
 
     def _ask(self, prompt: str, names: List[str], schema: Optional[dict] = None,
              kind: str = "decide") -> Tuple[str, Dict[str, dict], str]:
