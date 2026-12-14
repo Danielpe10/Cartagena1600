@@ -109,6 +109,24 @@ Cost per decision assumes the measured call (4,600 in, 260 out) with 40% of the 
 ## 6. Decisions for Daniel
 
 1. ~~The cheap tier?~~ **Decided 2026-12-02: grok-4-1-fast** (non-reasoning), with other tiers compared (table above).
-   1b. **Open:** the fallback provider when xAI's limit is hit: Haiku 5.5 or Gemini Flash-Lite (both already wired), DeepSeek Flash, or local. Proposed: whichever wins the bake-off.
+   1b. **Open:** the fallback provider when xAI's limit is hit: Haiku 5.5 or Gemini Flash-Lite (both already wired), DeepSeek Flash, or local. Proposed: whichever wins the bake-off (§8, built 2026-12-14, not yet run).
 2. ~~How many protagonists?~~ **Decided 2026-12-02: three** on the strong model at once.
 3. **A spend ceiling** per 100-turn run (today `CEREBRO_BUDGET_USD`, default 2 USD per brain).
+
+## 8. The bake-off (built 2026-12-14, branch `bake-off`; smoke-run on the local 8B only)
+
+`tools/bake_off.py` plays the same cast (Casa Aguirre, Compañía de Algodón, El Gobernador), seeds (1700, 7, 42), repeats (2) and turns (30) with every contestant in `tools/bake_off_contestants.json`, each through `agent_eval.py` in its own process with its own model, thinking setting and prices, and writes one `comparison.md` beside the sheets: play (worth against the rules with its spread, orders passed, forecasts, the longest run of one move), answers (typed, fallbacks, repairs, errors, cut off, refused, schema refused, the model that actually answered) and cost and speed (per decision, per 100 turns, p95 seconds, tokens a call, cached share, budget stops).
+
+**Contestants.** Core: the local 8B; grok-4-1-fast and grok-4.20, each with and without reasoning; Haiku 5.5 and Sonnet 5.5, each with thinking off and adaptive; Opus 5.5 at low effort (it cannot turn thinking off). Optional: the local 3B, Opus 5.5 at medium, Fable 5.2. The estimate (`bake_off.py list`) for the core set is about 73 USD for six runs each, two thirds of it Opus and Sonnet with thinking; the cheap tiers are under 1 USD each. The reasoning figure in the estimate is a guess until the smoke run measures it.
+
+**What had to change first** (the comparison would have been unfair without it):
+- `call_anthropic` now reports its usage (input with cache reads and writes, cached, output) and why it stopped; before, the ledger guessed four characters a token at grok-4.20's prices.
+- Thinking on Anthropic models is set by `CEREBRO_THINKING` (off | adaptive) and `CEREBRO_EFFORT`; unset is the model's own default, which on Haiku 5.5 is to think. Thinking is billed as output and counts against `max_tokens`, so a model that may think now gets 16,000 tokens of room (1,200 with thinking off; `CEREBRO_MAX_TOKENS` to change).
+- Every provider reports why an answer ended; answers cut off at the token limit and refusals are counted on the score sheet.
+- Each run's spend ceiling is 2.5 times that contestant's estimate, so a dear model is not stopped half way and finished by the offline writer (`--budget` sets one ceiling for all).
+
+**Not done, on purpose.** No refusal fallback to another model: it would mix two models in one contestant; refusals are counted instead. No prompt caching on Anthropic calls: the briefing is one block, so there is no stable prefix to mark; splitting it is lever T1 for Anthropic, worth doing only if Claude wins.
+
+**Order.** `check` (free) → `run --smoke` (about 1.6 USD for the core set, most of it Opus and Sonnet; measures tokens, including reasoning) → `run --only` the cheap tiers and the local model → the strong tiers once the smoke figures confirm the estimate.
+
+**First results, 2026-12-14.** The local 8B's smoke run (seed 1700, 4 turns) went through end to end: 14 calls, all typed answers, none cut off, 5 repairs, p95 17.4 s, 5,545 tokens in and 538 out a call (57% of input cached by the server), free. `check` found the four Anthropic models on the account. From the laptop the xAI contestants cannot run: `api.x.ai` fails the TLS handshake on the corporate network while `api.anthropic.com` connects, so they run from another machine, with their sheets copied into the same folder (`report` warns if the code versions differ).

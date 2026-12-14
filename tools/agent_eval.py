@@ -136,7 +136,8 @@ def score_run(seed, base, trial, orders, status, memory, cast) -> dict:
             "model": {k: st.get(k) for k in ("model_used", "calls", "errors", "cost_usd", "tokens_in", "tokens_out",
                                              "tokens_reasoning", "tokens_cached", "answers_json", "answers_text_fallback", "repairs_asked",
                                              "repairs_taken", "speech_repairs", "messages_sent", "messages_refused",
-                                             "cast_turns_missed", "schema_refused", "budget_stopped_turn")},
+                                             "cast_turns_missed", "schema_refused", "budget_stopped_turn",
+                                             "truncated", "refused")},
             "report": st.get("report") or {}}
 
 
@@ -192,7 +193,10 @@ def summary(runs: List[dict], cast: List[str]) -> dict:
                     "repairs": sum(m.get("repairs_asked") or 0 for m in M), "errors": sum(m.get("errors") or 0 for m in M),
                     "budget_stops": [m.get("budget_stopped_turn") for m in M],
                     "tokens_in": sum(m.get("tokens_in") or 0 for m in M), "tokens_cached": sum(m.get("tokens_cached") or 0 for m in M),
-                    "tokens_out": sum(m.get("tokens_out") or 0 for m in M)}
+                    "tokens_out": sum(m.get("tokens_out") or 0 for m in M),
+                    "tokens_reasoning": sum(m.get("tokens_reasoning") or 0 for m in M),
+                    "truncated": sum(m.get("truncated") or 0 for m in M), "refused": sum(m.get("refused") or 0 for m in M),
+                    "schema_refused": next((m.get("schema_refused") for m in M if m.get("schema_refused")), "")}
     R = [r.get("report") or {} for r in runs if r.get("report")]
     if R:
         lat95 = [x["latency_s"]["p95"] for x in R if (x.get("latency_s") or {}).get("p95") is not None]
@@ -243,9 +247,12 @@ def markdown(sheet: dict, before: dict = None) -> str:
           "", "## Model", "",
           "Calls {} · cost {} USD · typed answers {} · text fallbacks {} · repairs {} · errors {}".format(
               m["calls"], m["cost_usd"], m["answers_json"], m["answers_text_fallback"], m["repairs"], m["errors"]),
-          "", "Tokens in {:,} (of which cached {:,}) · out {:,} · per call {:,} in".format(
-              m.get("tokens_in", 0), m.get("tokens_cached", 0), m.get("tokens_out", 0),
+          "", "Tokens in {:,} (of which cached {:,}) · out {:,} (of which reasoning, where reported, {:,}) · per call {:,} in".format(
+              m.get("tokens_in", 0), m.get("tokens_cached", 0), m.get("tokens_out", 0), m.get("tokens_reasoning", 0),
               round(m.get("tokens_in", 0) / max(1, m["calls"]))),
+          "", "Answers cut off at the token limit {} · refused {}{}".format(
+              m.get("truncated", 0), m.get("refused", 0),
+              " · schema refused: {}".format(m["schema_refused"][:160]) if m.get("schema_refused") else ""),
           "", "Decisions {} · cost per decision {} USD · cost per 100 turns (mean per run) {} USD · slowest p95 latency {} s".format(
               m.get("decisions", "-"), m.get("cost_per_decision_usd", "-"), m.get("cost_per_100_turns_usd_mean", "-"),
               m.get("latency_p95_s_max", "-")),
@@ -280,6 +287,8 @@ def main() -> None:
     ap.add_argument("--no-options", action="store_true", help="hide the projected options table (to measure its effect)")
     ap.add_argument("--max-orders", type=int, default=None, help="orders one decision may carry (1-3; default 3), to measure its effect")
     ap.add_argument("--compare", default=None, help="an earlier eval_*.json to compare with")
+    ap.add_argument("--out", default=None, metavar="STEM",
+                    help="write the sheet to STEM.json and STEM.md instead of scriptoutputs/eval_<time> (tools/bake_off.py uses it)")
     ap.add_argument("--score-run", default=None, metavar="FOLDER",
                     help="score how the cast behaved in a recorded run (logs/runs/<stamp>...: its memory.json) and stop; nothing is run")
     args = ap.parse_args()
@@ -321,7 +330,8 @@ def main() -> None:
     before = json.load(open(args.compare, encoding="utf-8")) if args.compare else None
     out_dir = os.path.join(ROOT, "scriptoutputs")
     os.makedirs(out_dir, exist_ok=True)
-    stem = os.path.join(out_dir, "eval_{}".format(time.strftime("%Y%m%d_%H%M%S")))
+    stem = args.out or os.path.join(out_dir, "eval_{}".format(time.strftime("%Y%m%d_%H%M%S")))
+    os.makedirs(os.path.dirname(os.path.abspath(stem)), exist_ok=True)
     with open(stem + ".json", "w", encoding="utf-8") as f:
         json.dump(sheet, f, ensure_ascii=False, indent=1)
     md = markdown(sheet, before)

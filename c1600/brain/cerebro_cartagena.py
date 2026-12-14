@@ -28,9 +28,12 @@ What is new for Cartagena:
     player uses.  Set CEREBRO_ACTIONS=0 for commentary only.
 
 Environment (or a .env file in the project root):
-  CEREBRO_PROVIDER   gemini | xai | anthropic | offline   (default: first key found)
+  CEREBRO_PROVIDER   gemini | xai | anthropic | local | offline   (default: first key found; local only when asked)
   GOOGLE_API_KEY / XAI_API_KEY / ANTHROPIC_API_KEY
   CEREBRO_MODEL      model id override
+  CEREBRO_THINKING   anthropic: off | adaptive (unset: the model's default); CEREBRO_EFFORT low..max
+  CEREBRO_MAX_TOKENS anthropic answer room (default 1200 with thinking off, 16000 otherwise)
+  CEREBRO_PRICE_IN / _CACHED / _OUT   USD per 1M tokens for the spend ledger (default: grok-4.20's)
   CEREBRO_SPEAKERS   speakers per turn (default 4)
   CEREBRO_LANG       language of the VOICE line (default "Spanish")
 
@@ -1533,8 +1536,9 @@ def call_gemini(prompt: str, model: str, schema: Optional[dict] = None) -> str:
 
 _xai_model_cache: List[str] = []
 
-# Tokens of the most recent model call: {"in": n, "out": n, "model": id}. Filled by
-# providers that report usage (xai today); read by Cerebro for the spend ledger.
+# Tokens of the most recent model call: {"in": n, "out": n, "reasoning": n, "cached": n, "model": id, "stop": why}.
+# Filled by the providers that report usage (xai, anthropic, local); read by Cerebro for the spend ledger.
+# "stop" is the provider's own word for why the answer ended ("length" / "max_tokens": cut off; "refusal").
 LAST_USAGE: Dict[str, Any] = {}
 
 
@@ -1569,17 +1573,51 @@ def call_xai(prompt: str, model: str, schema: Optional[dict] = None) -> str:
     LAST_USAGE.update({"in": int(u.get("prompt_tokens", 0) or 0),
                        "out": int(u.get("completion_tokens", 0) or 0) + reasoning,
                        "reasoning": reasoning, "model": model,
-                       "cached": int(((u.get("prompt_tokens_details") or {}).get("cached_tokens", 0)) or 0)})
+                       "cached": int(((u.get("prompt_tokens_details") or {}).get("cached_tokens", 0)) or 0),
+                       "stop": d["choices"][0].get("finish_reason") or ""})
     return d["choices"][0]["message"]["content"].strip()
+
+
+def _anthropic_thinking(model: str) -> dict:
+    """CEREBRO_THINKING and CEREBRO_EFFORT as the Messages API takes them; nothing set leaves the model's own default.
+
+    CEREBRO_THINKING: off | adaptive.  Off is "disabled", except on Sonnet 5.5, which refuses that and turns
+    thinking off with "between_tools". Opus 5.5 and Fable cannot turn thinking off at all: give them a low effort.
+    CEREBRO_EFFORT: low | medium | high | xhigh | max (output_config.effort).  Off on Haiku 5.5 and Sonnet 5.5
+    holds only at effort high or below."""
+    mode = (os.environ.get("CEREBRO_THINKING") or "").strip().lower()
+    effort = (os.environ.get("CEREBRO_EFFORT") or "").strip().lower()
+    out: Dict[str, Any] = {}
+    if mode == "off":
+        out["thinking"] = {"type": "between_tools" if "sonnet-5-5" in model else "disabled"}
+    elif mode == "adaptive":
+        out["thinking"] = {"type": "adaptive"}
+    if effort:
+        out["output_config"] = {"effort": effort}
+    return out
 
 
 def call_anthropic(prompt: str, model: str, schema: Optional[dict] = None) -> str:
     key = os.environ.get("ANTHROPIC_API_KEY", "")
+    extra = _anthropic_thinking(model)
+    # Thinking is billed as output and counts against max_tokens: a thinking model gets room, or its answer is cut off.
+    off = (extra.get("thinking") or {}).get("type") in ("disabled", "between_tools")
+    room = int(os.environ.get("CEREBRO_MAX_TOKENS") or (1200 if off else 16000))
+    body = dict({"model": model, "max_tokens": room, "messages": [{"role": "user", "content": prompt}]}, **extra)
     # Anthropic: output_config.format json_schema (structured outputs; needs additionalProperties: false on objects)
     d = _with_schema("anthropic", "https://api.anthropic.com/v1/messages",
                      {"Content-Type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01"},
-                     {"model": model, "max_tokens": 1200, "messages": [{"role": "user", "content": prompt}]}, schema,
-                     lambda b, s: dict(b, output_config={"format": {"type": "json_schema", "schema": s}}))
+                     body, schema,
+                     lambda b, s: dict(b, output_config=dict(b.get("output_config") or {},
+                                                             format={"type": "json_schema", "schema": s})))
+    u = d.get("usage") or {}
+    read, wrote = int(u.get("cache_read_input_tokens") or 0), int(u.get("cache_creation_input_tokens") or 0)
+    LAST_USAGE.clear()
+    # input_tokens counts only what was neither read from nor written to the cache. output_tokens already
+    # holds the thinking, which the usage does not report apart (so "reasoning" stays 0 here).
+    LAST_USAGE.update({"in": int(u.get("input_tokens") or 0) + read + wrote, "out": int(u.get("output_tokens") or 0),
+                       "reasoning": 0, "model": d.get("model") or model, "cached": read,
+                       "stop": d.get("stop_reason") or ""})
     return "".join(b.get("text", "") for b in d.get("content", []) if b.get("type", "text") == "text").strip()
 
 
@@ -1611,7 +1649,8 @@ def call_local(prompt: str, model: str, schema: Optional[dict] = None) -> str:
     LAST_USAGE.clear()
     LAST_USAGE.update({"in": int(u.get("prompt_tokens", 0) or 0), "out": int(u.get("completion_tokens", 0) or 0),
                        "reasoning": 0, "model": d.get("model") or model or "local",
-                       "cached": int(((u.get("prompt_tokens_details") or {}).get("cached_tokens", 0)) or 0)})
+                       "cached": int(((u.get("prompt_tokens_details") or {}).get("cached_tokens", 0)) or 0),
+                       "stop": d["choices"][0].get("finish_reason") or ""})
     return (d["choices"][0]["message"].get("content") or "").strip()
 
 
@@ -2463,7 +2502,12 @@ class Cerebro:
         self.stats["tokens_out"] += t_out
         self.stats["tokens_reasoning"] = self.stats.get("tokens_reasoning", 0) + int(LAST_USAGE.get("reasoning", 0) or 0)
         self.stats["tokens_cached"] = self.stats.get("tokens_cached", 0) + min(t_in, int(LAST_USAGE.get("cached", 0) or 0))
-        fresh = self.stats["tokens_in"] - self.stats["tokens_cached"]
+        stop = LAST_USAGE.get("stop") or ""
+        if stop in ("length", "max_tokens"):              # the answer was cut off at the token limit
+            self.stats["truncated"] = self.stats.get("truncated", 0) + 1
+        elif stop == "refusal":
+            self.stats["refused"] = self.stats.get("refused", 0) + 1
+        fresh =self.stats["tokens_in"] - self.stats["tokens_cached"]
         self.stats["cost_usd"] = round(fresh * self.price_in / 1e6 + self.stats["tokens_cached"] * self.price_cached / 1e6
                                        + self.stats["tokens_out"] * self.price_out / 1e6, 5)
         if self.stats["cost_usd"] >= self.budget_usd:

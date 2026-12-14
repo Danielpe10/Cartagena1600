@@ -1,0 +1,125 @@
+"""The bake-off (tools/bake_off.py) and what it needs from the brain: Claude's usage and thinking settings,
+and answers cut off at the token limit counted for every provider. No model and no key are needed."""
+import json
+import os
+import subprocess
+import sys
+from types import SimpleNamespace
+
+import pytest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+sys.path.insert(0, os.path.join(ROOT, "tools"))
+
+from c1600.brain import cerebro_cartagena as c   # noqa: E402
+import bake_off                                  # noqa: E402
+
+ANSWER = {"model": "claude-haiku-5-5", "stop_reason": "end_turn",
+          "content": [{"type": "thinking", "thinking": ""}, {"type": "text", "text": ' {"say": "hola"} '}],
+          "usage": {"input_tokens": 100, "cache_read_input_tokens": 400, "cache_creation_input_tokens": 50, "output_tokens": 30}}
+
+
+@pytest.fixture
+def sent(monkeypatch):
+    """Every request call_anthropic makes, answered with ANSWER (or what the test puts in sent.answer)."""
+    log = SimpleNamespace(bodies=[], answer=dict(ANSWER))
+
+    def fake(url, head, body=None):
+        assert url == "https://api.anthropic.com/v1/messages" and head["anthropic-version"]
+        log.bodies.append(body)
+        return log.answer
+
+    monkeypatch.setattr(c, "_http_json", fake)
+    for k in ("CEREBRO_THINKING", "CEREBRO_EFFORT", "CEREBRO_MAX_TOKENS"):
+        monkeypatch.delenv(k, raising=False)
+    c._schema_refused.pop("anthropic", None)
+    return log
+
+
+def test_claude_reports_its_usage_and_why_it_stopped(sent):
+    assert c.call_anthropic("decide", "claude-haiku-5-5") == '{"say": "hola"}', "thinking blocks carry no answer"
+    assert c.LAST_USAGE == {"in": 550, "out": 30, "reasoning": 0, "model": "claude-haiku-5-5", "cached": 400, "stop": "end_turn"}
+    body = sent.bodies[-1]
+    assert "thinking" not in body and "output_config" not in body, "nothing set: the model's own default"
+    assert body["max_tokens"] == 16000, "a model that may think gets room to think and still answer"
+
+
+def test_thinking_off_is_disabled_on_haiku_and_between_tools_on_sonnet(sent, monkeypatch):
+    monkeypatch.setenv("CEREBRO_THINKING", "off")
+    schema = {"type": "object", "properties": {"say": {"type": "string"}}, "additionalProperties": False}
+    c.call_anthropic("decide", "claude-haiku-5-5", schema)
+    body = sent.bodies[-1]
+    assert body["thinking"] == {"type": "disabled"} and body["max_tokens"] == 1200
+    assert body["output_config"] == {"format": {"type": "json_schema", "schema": schema}}
+    c.call_anthropic("decide", "claude-sonnet-5-5", schema)
+    assert sent.bodies[-1]["thinking"] == {"type": "between_tools"}
+
+
+def test_effort_and_the_schema_share_output_config(sent, monkeypatch):
+    monkeypatch.setenv("CEREBRO_THINKING", "adaptive")
+    monkeypatch.setenv("CEREBRO_EFFORT", "medium")
+    monkeypatch.setenv("CEREBRO_MAX_TOKENS", "8000")
+    c.call_anthropic("decide", "claude-opus-5-5", {"type": "object"})
+    body = sent.bodies[-1]
+    assert body["thinking"] == {"type": "adaptive"} and body["max_tokens"] == 8000
+    assert body["output_config"] == {"effort": "medium", "format": {"type": "json_schema", "schema": {"type": "object"}}}
+
+
+def test_cut_off_and_refused_answers_are_counted(monkeypatch):
+    monkeypatch.setenv("CEREBRO_PRICE_IN", "1")
+    b = c.Cerebro(provider="anthropic", background=False, cast=[], budget_usd=100)
+    for stop in ("max_tokens", "length", "refusal", "end_turn", "stop"):
+        c.LAST_USAGE.clear()
+        c.LAST_USAGE.update({"in": 10, "out": 5, "stop": stop})
+        b._account("prompt", "answer")
+    assert b.stats["truncated"] == 2 and b.stats["refused"] == 1
+    assert b.status()["truncated"] == 2, "the evaluation reads the counts from status()"
+
+
+def test_the_contestants_file_is_sound():
+    book = bake_off.load()
+    names = [x["name"] for x in book["contestants"]]
+    assert len(names) == len(set(names))
+    for x in book["contestants"]:
+        assert x["provider"] in ("local", "xai", "anthropic", "gemini") and x["model"]
+        assert len(x["prices"]) == 3 and all(p >= 0 for p in x["prices"]) and x["set"] in ("core", "optional")
+        assert all(k.startswith("CEREBRO_") for k in x.get("env") or {})
+        if x["provider"] == "anthropic" and x["model"] in ("claude-opus-5-5", "claude-fable-5-2"):
+            assert (x.get("env") or {}).get("CEREBRO_THINKING") != "off", "these models cannot turn thinking off"
+    core = {x["provider"] for x in bake_off.pick(book)}
+    assert {"local", "xai", "anthropic"} <= core
+
+
+def test_each_contestant_runs_with_its_own_settings_and_a_ceiling_it_can_finish_under(monkeypatch):
+    book = bake_off.load()
+    by = {x["name"]: x for x in book["contestants"]}
+    monkeypatch.setenv("CEREBRO_THINKING", "adaptive")           # left over from the caller: must not leak
+    env = bake_off.env_for(by["haiku"])
+    assert env["CEREBRO_THINKING"] == "off" and env["CEREBRO_PRICE_IN"] == "0.1"
+    assert "CEREBRO_THINKING" not in bake_off.env_for(by["grok-fast"])
+    args = SimpleNamespace(budget=None, turns=30)
+    opus = bake_off.budget_for(by["opus-low"], args, book)
+    assert opus >= 2.5 * bake_off.estimate(by["opus-low"], book["estimate"], 1) - 0.01
+    assert bake_off.budget_for(by["local-llama-8b"], args, book) == 0.25
+    assert bake_off.budget_for(by["opus-low"], SimpleNamespace(budget=1.0, turns=30), book) == 1.0
+
+
+def test_a_bake_off_runs_end_to_end_on_the_scripted_opponent(tmp_path):
+    book = {"estimate": bake_off.load()["estimate"], "contestants": [
+        {"name": "script-a", "set": "core", "provider": "script", "model": "fixed", "prices": [0, 0, 0], "env": {}},
+        {"name": "script-b", "set": "core", "provider": "script", "model": "fixed", "prices": [0, 0, 0],
+         "env": {"CEREBRO_MAX_ORDERS": "1"}}]}
+    path = tmp_path / "contestants.json"
+    path.write_text(json.dumps(book), encoding="utf-8")
+    env = dict(os.environ, BAKE_OFF_CONTESTANTS=str(path), PYTHONIOENCODING="utf-8")
+    folder = tmp_path / "out"
+    cmd = [sys.executable, os.path.join(ROOT, "tools", "bake_off.py"), "run", "--turns", "3", "--seeds", "1700",
+           "--repeats", "1", "--dir", str(folder)]
+    out = subprocess.run(cmd, cwd=ROOT, env=env, capture_output=True, text=True, encoding="utf-8", timeout=600)
+    assert out.returncode == 0, out.stdout + out.stderr
+    assert (folder / "script-a.json").exists() and (folder / "script-b.json").exists()
+    report = (folder / "comparison.md").read_text(encoding="utf-8")
+    assert "| script-a |" in report and "| script-b |" in report and "Casa Aguirre" in report
+    again = subprocess.run(cmd, cwd=ROOT, env=env, capture_output=True, text=True, encoding="utf-8", timeout=600)
+    assert again.returncode == 0 and again.stdout.count("not run again") == 2, "a folder resumes: done sheets are kept"
