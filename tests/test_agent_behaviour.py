@@ -1,5 +1,6 @@
 """M0 of docs/AGENT_MEMORY_DESIGN.md: the measures a run's agents are scored by, and the bound on the memory page."""
 import os, sys
+import pytest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from c1600.brain import behaviour
@@ -242,6 +243,10 @@ def test_a_price_on_the_plazas_bound_is_refused_by_name_and_the_memory_says_so(m
     assert (lo, hi) == aa._price_bounds("clothing") and lo < hi
     e = SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")
     e.run_turn()
+    from c1600.sim.resources import BASE_PRICES
+    for g in BASE_PRICES:                        # the market keeps its own table of the bounds: the two agree
+        glo, ghi = price_bounds(g)
+        assert (e.market._clamp_price(g, 0.0), e.market._clamp_price(g, 1e9)) == pytest.approx((glo, ghi)), g
     a = aa._find_agent(e, "Casa Aguirre")
     b = next(x for x in a.buildings if aa._output_good(x) == "clothing")
 

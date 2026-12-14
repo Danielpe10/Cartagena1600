@@ -596,9 +596,34 @@ def test_the_council_moves_a_cap_on_dear_bread_and_renews_it_while_it_binds(worl
     e.log[-1]["market"]["bread"] = base * 0.9
     aa.cabildo_step(e, e.turn)
     assert len(bread()) == 1                                         # the cap no longer binds: let it lapse
-    e.log[-1]["market"]["bread"] = base * at
+    e.log[-2]["market"]["bread"] = base * at                         # judged over the term, not by one turn's dip
     aa.cabildo_step(e, e.turn)
-    assert len(bread()) == 2 and bread()[-1]["status"] == "open"
+    assert len(bread()) == 2 and bread()[-1]["status"] == "open" and bread()[-1]["args"]["amount"] == round(base * at, 2)
+
+    # The council keeps its own cap and no other (QA, 2026-12-14). A cap at the ceiling is no brake: with bread past
+    # the trigger the council moves its own. A cap under its own is left to its mover. A motion that fell with its
+    # mover's seat does not count as tried, and a cast councillor's open motion does not make the council wait.
+    hi = aa._price_bounds("bread")[1]
+    for x in e.cabildo.motions.values():
+        x["status"], x["filed"] = "lapsed", e.turn
+    aa.PERSISTENT_HOUSES = {A}
+    e.cabildo.motions[991] = {"id": 991, "by": A, "kind": "BREAK", "args": {"good": "cloth"}, "filed": e.turn, "status": "open",
+                              "votes": {h: False for h in e.cabildo.seats}, "text": "x"}
+    e.cabildo.set_tasa("bread", hi, e.turn)
+    e.cabildo._tasa_until["bread"] = e.turn + 2
+    for l in e.log[-4:]:
+        l["market"]["bread"] = hi
+    assert not aa._abasto(e, "bread", hi) and aa._abasto(e, "bread", round(base * at, 2))
+    aa.cabildo_step(e, e.turn)
+    assert len(bread()) == 3 and bread()[-1]["args"]["amount"] == round(base * at, 2) and bread()[-1]["by"] in others
+    for x in bread():
+        x["status"], x["filed"] = "enacted", e.turn - cabildo._cfg("CABILDO_TERM")
+    e.cabildo.set_tasa("bread", base, e.turn)
+    e.cabildo._tasa_until["bread"] = e.turn + 2
+    aa.cabildo_step(e, e.turn)
+    assert len(bread()) == 3
+    del e.cabildo.motions[991]
+    aa.PERSISTENT_HOUSES = set()
 
 
 def test_a_cap_carried_again_at_the_same_price_asks_the_governor_for_no_decision():

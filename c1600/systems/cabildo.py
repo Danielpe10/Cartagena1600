@@ -49,10 +49,9 @@ DEFAULTS = {
     # ... when the plaza sells it above this many times its usual price. A brake against a house that corners a
     # staple, not the city's usual price: in the rule-driven city grain and fish sit near 1.3 for most of a run, and a
     # cap moved there held them for 90 of 100 turns and cost their makers a fifth of their cash (QA, 2026-12-13).
-    # The cap is the usual price x CABILDO_RULE_TASA_TRIGGER, the price above which the council counts a staple dear.
     "CABILDO_ABASTO_TRIGGER": 2.0,
-    "CABILDO_ABASTO_AT": 1.3,
-    "CABILDO_ABASTO_BINDS": 0.95,      # a cap still binds while the plaza sells at this part of it or more
+    "CABILDO_ABASTO_AT": 1.3,          # the council's cap, in times the usual price
+    "CABILDO_ABASTO_BINDS": 0.95,      # its cap still binds while the plaza quoted this part of it or more in the last term
     "CABILDO_RULE_HONRA_PER": 10.0,    # points of Honra (laurels.py) worth one point of a rule voter's or councillor's leaning
     "CABILDO_RULE_HONRA_MAX": 3.0,     # ... and the most Honra can weigh, for or against
     "CABILDO_ASK_TURNS": 8,            # turns a rule-driven Governor keeps what he granted the city, before his own rule returns

@@ -340,10 +340,10 @@ The rule houses' founding stays off.
 
 **Change.** Branch `abasto-brake`. Off switch: `CABILDO_ABASTO_GOODS = ()`.
 - **The council moves a cap on bread.** When the plaza sells bread above `CABILDO_ABASTO_TRIGGER` (2.0) times its usual price and no motion is open, the most honoured rule councillor who does not make bread moves `TASA bread` at `CABILDO_ABASTO_AT` (1.3) times the usual price: 18.20. It is the council's last business of the turn, after a request to the Governor.
-- **The cap is renewed while it binds.** Three turns before it lapses it is moved again at the same price, if the plaza sold at 0.95 of the cap or more (`CABILDO_ABASTO_BINDS`) in any of the last four turns.
-- **A cap that binds is not voted away.** A councillor with no stake agrees to a cap on a staple under a tasa only if it is no higher than the cap in force.
-- **A cast councillor's failed motion does not stay the council.** Only rule houses' own motions count as "already tried this term".
-- **A cap carried again at the same price does not wake a model Governor.** It takes effect unless he vetoes it when he next decides.
+- **The cap is renewed while it binds.** Three turns before it lapses it is moved again at the same price, if the plaza quoted 0.95 of the cap or more (`CABILDO_ABASTO_BINDS`) in any of the last four turns. The council keeps its own cap and no other: a tasa in force above 18.20 counts as none (a baker could move one at the ceiling), and one under it is left to whoever moved it.
+- **A cap that binds is not voted away.** A councillor with no stake agrees to a cap on a staple only if it is under the plaza's price, and no higher than the cap in force.
+- **A cast councillor does not stay the council.** Only rule houses' own motions count as "already tried this term" (one that fell with its mover's seat does not), and only a rule house's open motion makes the brake wait.
+- **A cap carried again at the same price does not wake a model Governor.** It takes effect the next turn; he can veto it only if he is deciding that turn for another reason. His veto was the first cap's.
 - **The price bounds** (the third item of A27; agents, not the economy): a `PRICE` that cannot move a price standing on the plaza's floor or ceiling is refused with the bound named; the memory states it first and names the good; the refusal does not wake the house the next turn.
 
 **Evidence.** All on Python 3.12 (the Docker image), `cartagena_1600`, the 1586 start.
@@ -372,13 +372,13 @@ The rule houses' founding stays off.
 | Bread basket got | 0.46 | 0.51 |
 | People at the end, mean | 25,000 | 24,390 |
 
-   Read together: no measure moves beyond what one seed's story moves it. Seed 1700 is untouched (bread never passes twice its usual price there). In the rule city bread does pass it on other seeds without any house cornering it: with the brake off it peaks at 46.9, 47.6 and 49.0 on seeds 42, 7 and 123 within 100 turns.
+   Read together: no measure moves beyond what one seed's story moves it. With the 1586 start, seed 1700 is untouched (bread never passes twice its usual price there). In the rule city bread does pass it on other seeds without any house cornering it: with the brake off it peaks at 46.9, 47.6 and 49.0 on seeds 42, 7 and 123 within 100 turns.
 
 3. *The first version was wrong, and QA showed it.* As first built the council capped any of five food staples (grain, flour, bread, fresh fish, salted fish) at 1.1 times the usual price once it passed 1.3. Tomas measured, on 100-turn rule runs: grain capped 92 and 89 turns of 100 (seeds 1700 and 42), fresh fish 74 and 46; grain makers with 17% to 28% less cash and two to three fewer hands; a model Governor's calls up from 38 to 55; `tests/test_rescate.py::test_no_house_fails_because_of_the_ransom[1700]` failing. In the rule city those staples sit near or above 1.3 for most of a run from scarcity after the fire, not from one seller's price. Raising the trigger to 2.0 for all five still capped grain 58 turns of 100 on seed 1700. So the brake is on bread alone, as ruled, and at twice the usual price.
 
 4. *The cap level.* The same scorecard with the cap at 2.0 instead of 1.3 (`eval_econ_bread-brake-2.0.md`): 18 houses failed, contentment 0.700, spending ÷ asked 0.349, hands ÷ room 0.491, bread basket 0.46. In the baker trial bread averages 28.8 and the baker ends with 15,120. The rule city does not tell the two apart; the baker trial does, so 1.3 is kept.
 
-5. *Tests.* The golden run was updated on Python 3.12 (seed 42 moves; seed 1700 does not). `tests/test_cabildo.py`: the council moves the cap past the brake and not under it, never the baker, renews it only while it binds, does not agree to lift it, is not stayed by a cast councillor's failed motion; a renewal does not wake the Governor. `tests/test_agent_behaviour.py`: the refusal at a bound, the memory's line, no wake the next turn. Full suite with the slow tests: 589 passed, 1 skipped.
+5. *Tests.* The golden run was updated on Python 3.12. It is not the 1586 start: there seed 1700 moves (workers at turn 40, 327 to 344) and seed 42 does not. `tests/test_cabildo.py`: the council moves the cap past the brake and not under it, never the baker, renews it only while it binds, does not agree to lift it, is not stayed by a cast councillor's failed motion; a renewal does not wake the Governor. `tests/test_agent_behaviour.py`: the refusal at a bound, the memory's line, no wake the next turn. Full suite with the slow tests: 589 passed, 1 skipped.
 
 **Review.** `reviews/2026-12-13_c16-qa_abasto-brake-and-recheck.md`: RED on the first version (2a79bd7).
 
@@ -394,7 +394,7 @@ The rule houses' founding stays off.
 | 8. `PRICE -0.4%` at the floor passed; `DUMP` at the floor is not refused | **Fixed** for PRICE. DUMP is left: on `main` too it can raise a price, which needs its own trace |
 | 9. A docstring said the market reads `price_bounds` | **Fixed** (the docstring). The market keeps its own table of the same bounds |
 
-The rework after the RED has not been re-checked by QA.
+**Re-check** (`reviews/2026-12-14_c16-qa_abasto-brake-recheck.md`): RED again, on one new finding: the council renewed whatever cap was in force, so a baker on the council who moved a cap at the ceiling had it renewed, and the real brake was never moved. Fixed: the council keeps its own cap and no other. Also fixed from it: a cast councillor's open motion no longer makes the brake wait; a motion that fell at an election no longer counts as tried; tests for the four-turn judgment and for the market's bounds against `price_bounds`; the golden-run sentence, which was reversed. Stated, not changed: a model Governor is not woken by a renewal and so can seldom veto one. Measured by QA in 100-turn rule runs from the 1586 start: bread capped 0, 45, 43 and 30 turns on seeds 1700, 42, 7 and 123; bankruptcies equal or one fewer than on `main`; no cap renewed without end. The fixes after this re-check have not been re-checked.
 
 **Decision.** Daniel ruled the brake (A27). For him:
 - **The level.** Trigger at twice the usual price, cap at 1.3 times. A cap at 2.0 is gentler on the baker and brakes half as much (evidence 4).

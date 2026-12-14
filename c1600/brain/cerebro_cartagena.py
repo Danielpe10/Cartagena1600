@@ -831,7 +831,8 @@ def politics_news(tl: dict, name: str) -> List[str]:
         if cases:
             out.append("{} case(s) are before you this turn".format(len(cases)))
         # A cap already in force, carried again at the same price, changes nothing he has not already let stand:
-        # it asks for no decision of its own (QA, 2026-12-13) and takes effect unless he vetoes it when next asked.
+        # it asks for no decision of its own (QA, 2026-12-13). It takes effect the next turn, so he can veto it only
+        # if something else has him deciding this turn; his veto was the first cap's.
         held = {g: (t or {}).get("cap") for g, t in (cab.get("tasas") or {}).items()}
         renewal = lambda m: (m.get("kind") == "TASA" and (m.get("args") or {}).get("good") in held
                              and abs(float(m["args"].get("amount", 0)) - float(held[m["args"]["good"]] or 0)) < 0.005)

@@ -3377,8 +3377,9 @@ def _interest(sim: Any, voter: str, other: str) -> float:
 
 
 def _peak_price(sim: Any, good: str) -> float:
-    """The dearest the plaza sold a good in the last CABILDO_TERM turns. A cap is judged by it, not by one turn's
-    quote: the quote of a capped good dips under the cap now and then while its seller still asks far more."""
+    """The dearest the plaza quoted a good in the last CABILDO_TERM turns (the quote, not a sale: a capped good
+    trades at its cap while its quote may read more). A cap is judged by it, not by one turn's quote: the quote of
+    a capped good dips under the cap now and then while its seller still asks far more."""
     from c1600.systems import cabildo as _c
     logs = (getattr(sim, "log", None) or [])[-int(_c._cfg("CABILDO_TERM")):]
     seen = [float(p) for p in ((l.get("market") or {}).get(good) for l in logs) if isinstance(p, (int, float))]
@@ -3392,13 +3393,14 @@ def _abasto(sim: Any, good: str, cap: float) -> bool:
     one in force: he agrees to keep what holds the price, never to lift it."""
     from c1600.systems import cabildo as _c
     base = BASE_PRICES.get(good, 0.0)
-    if not (base and good in config.STRATA_BASE_DEMAND.get("poor", {}) and cap >= base):
-        return False
+    if not (base and good in config.STRATA_BASE_DEMAND.get("poor", {}) and base <= cap < _price_bounds(good)[1] - 0.005):
+        return False                                  # under the usual price, or at the plaza's own ceiling: no cap at all
     held = (getattr(getattr(sim, "cabildo", None), "tasas", None) or {}).get(good)
     price = _market_price(sim, good)
+    dear = price > base * _c._cfg("CABILDO_RULE_TASA_TRIGGER")
     if held is not None:
-        return bool(cap <= held + 0.005 and _peak_price(sim, good) >= held * _c._cfg("CABILDO_ABASTO_BINDS"))
-    return bool(price > base * _c._cfg("CABILDO_RULE_TASA_TRIGGER"))
+        return bool(cap <= held + 0.005 and (dear or _peak_price(sim, good) >= held * _c._cfg("CABILDO_ABASTO_BINDS")))
+    return bool(dear and cap < price)                 # a cap above what the plaza asks caps nothing
 
 
 def _honra(sim: Any, name: str) -> float:
@@ -3506,25 +3508,31 @@ def cabildo_step(sim: Any, turn: int) -> int:
                 ok, _m = apply(sim, h, "RESOLVE TAX {:g}%".format((rate - config.GOV_ORDER_TAX_STEP) * 100), turn)
                 n += 1 if ok else 0
             break
-    if not book.open_motions():
-        # Last, when the council has nothing else before it (a request to the Governor comes first).
+    if not any(_rule_house(sim, m["by"]) for m in book.open_motions()):
+        # Last, when the rule councillors have nothing else before the council (a request to the Governor comes
+        # first). A cast councillor's open motion does not stay it: he could keep one open every turn.
         # The abasto: a staple of the poor's table sold dear is the council's own business, whoever's trade it is.
         # Until 2026-12-13 a councillor moved a tasa only on his own input, so nobody moved one on bread: in the
         # live game of 2026-12-08 the one baker held it at its ceiling for twenty turns (RUN_REVIEW_2026-12-08.md).
         # It is a brake, not the city's usual price: moved only when a staple sells at CABILDO_ABASTO_TRIGGER times
-        # its usual price, which the rule-driven city seldom reaches, and it caps it at the price the council counts
-        # as dear (CABILDO_RULE_TASA_TRIGGER). The dearest such staple, moved by the most honoured councillor who
-        # does not make it. A tasa about to lapse that still binds (the plaza sells at the cap) is moved again, at
-        # the same cap, in time to be in force when the old one ends.
+        # its usual price, and it caps it at CABILDO_ABASTO_AT times that price. The dearest such staple, moved by
+        # the most honoured councillor who does not make it. The council keeps its own cap and no other: a tasa in
+        # force above its cap is no brake (a baker could move one at the ceiling) and counts as none; one under it
+        # is left to whoever moved it. Its own cap, about to lapse and still binding (the plaza quoted the cap or
+        # near it in the last term), is moved again in time to be in force when the old one ends.
+        brake = lambda g: round(BASE_PRICES[g] * _c._cfg("CABILDO_ABASTO_AT"), 2)
+        own = lambda g: g in book.tasas and abs(book.tasas[g] - brake(g)) < 0.005
         ending = lambda g: book._tasa_until.get(g, turn) - turn <= int(_c._cfg("CABILDO_MOTION_TTL")) + 1
-        gouged = lambda g: (_peak_price(sim, g) >= book.tasas[g] * _c._cfg("CABILDO_ABASTO_BINDS") if g in book.tasas
-                            else _market_price(sim, g) > BASE_PRICES[g] * _c._cfg("CABILDO_ABASTO_TRIGGER"))
+        gouged = lambda g: (ending(g) and _peak_price(sim, g) >= brake(g) * _c._cfg("CABILDO_ABASTO_BINDS") if own(g)
+                            else (g not in book.tasas or book.tasas[g] > brake(g))
+                            and _market_price(sim, g) > BASE_PRICES[g] * _c._cfg("CABILDO_ABASTO_TRIGGER"))
         dear = sorted(((_market_price(sim, g) / BASE_PRICES[g], g) for g in _c._cfg("CABILDO_ABASTO_GOODS")
-                       if BASE_PRICES.get(g) and (g not in book.tasas or ending(g)) and gouged(g)), reverse=True)
+                       if BASE_PRICES.get(g) and gouged(g)), reverse=True)
         for _ratio, good in dear[:1]:
-            cap = book.tasas.get(good, BASE_PRICES[good] * _c._cfg("CABILDO_ABASTO_AT"))
-            # Only the rule houses' own motions count as tried: a cast councillor's failed motion does not stay the council.
-            tried = any(m["kind"] == "TASA" and m["args"]["good"] == good and _rule_house(sim, m["by"])
+            cap = brake(good)
+            # Tried this term: a rule house's own motion that was put to the council. A cast councillor's does not
+            # stay the council, nor does one that fell with its mover's seat at an election.
+            tried = any(m["kind"] == "TASA" and m["args"]["good"] == good and _rule_house(sim, m["by"]) and m["status"] != "lapsed"
                         and turn - m["filed"] < int(_c._cfg("CABILDO_TERM")) for m in book.motions.values())
             for h in sorted(book.seats, key=lambda x: (-_honra(sim, x), x)):
                 if tried or not _rule_house(sim, h) or _makes(_find_agent(sim, h), good):
