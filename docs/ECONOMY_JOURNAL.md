@@ -378,7 +378,7 @@ The rule houses' founding stays off.
 
 4. *The cap level.* The same scorecard with the cap at 2.0 instead of 1.3 (`eval_econ_bread-brake-2.0.md`): 18 houses failed, contentment 0.700, spending ÷ asked 0.349, hands ÷ room 0.491, bread basket 0.46. In the baker trial bread averages 28.8 and the baker ends with 15,120. The rule city does not tell the two apart; the baker trial does, so 1.3 is kept.
 
-5. *Tests.* The golden run was updated on Python 3.12 (seed 42 moves; seed 1700 does not). `tests/test_cabildo.py`: the council moves the cap past the brake and not under it, never the baker, renews it only while it binds, does not agree to lift it, is not stayed by a cast councillor's failed motion; a renewal does not wake the Governor. `tests/test_agent_behaviour.py`: the refusal at a bound, the memory's line, no wake the next turn. Full suite with the slow tests: FULL_SUITE.
+5. *Tests.* The golden run was updated on Python 3.12 (seed 42 moves; seed 1700 does not). `tests/test_cabildo.py`: the council moves the cap past the brake and not under it, never the baker, renews it only while it binds, does not agree to lift it, is not stayed by a cast councillor's failed motion; a renewal does not wake the Governor. `tests/test_agent_behaviour.py`: the refusal at a bound, the memory's line, no wake the next turn. Full suite with the slow tests: 589 passed, 1 skipped.
 
 **Review.** `reviews/2026-12-13_c16-qa_abasto-brake-and-recheck.md`: RED on the first version (2a79bd7).
 
