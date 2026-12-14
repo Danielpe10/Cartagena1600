@@ -103,13 +103,18 @@ def run(seed, scenario, turns, houses=None, provider="offline", budget=1.0, quie
     table = {a.name: {"rank": i + 1, "gold": round(a.gold, 1), "worth": round(worth(a, prices), 1),
                       "workers": getattr(a, "workers", 0), "bankrupt": bool(a.bankrupt)}
              for i, a in enumerate(ranked)}
-    # The other three ledgers (laurels.py): the points the engine counted from each house's deeds, and the deeds.
-    led = (tl.get("laurels") or {}) if turns else {}
-    deeds = getattr(getattr(sim, "laurels", None), "deeds", None) or {}
-    for name, row in table.items():
-        pts = led.get(name) or {}
-        row.update({k: float(pts.get(k) or 0.0) for k in ("mando", "honra", "sombra")})
-        row["deeds"] = dict(deeds.get(name) or {})
+    # The other three ledgers (laurels.py): the points the engine counts from each house's deeds (with the Governor's
+    # favour on Mando), and the deeds. A house ruined by the end is remembered for nothing (the brief says so, and the
+    # engine's turn log leaves it out), so its three ledgers are 0; its deeds are kept, to show what it lost.
+    laurels = getattr(sim, "laurels", None)
+    pts = {}
+    if laurels is not None and turns:
+        names_ = [a.name for a in sim.agents]
+        pts = laurels.points(names_, {n: sim.politics.favour(n, sim.turn) for n in names_})
+    for a in sim.agents:
+        row, p = table[a.name], ({} if a.bankrupt else pts.get(a.name) or {})
+        row.update({k: float(p.get(k) or 0.0) for k in ("mando", "honra", "sombra")})
+        row["deeds"] = dict((laurels.deeds.get(a.name) or {}) if laurels is not None else {})
     memory = {h: brain.mem[h].to_dict() for h in houses if brain and h in brain.mem}
     town, gov = tl.get("town") or {}, tl.get("governor") or {}
     world.update({"bankrupt": sum(1 for a in sim.agents if a.bankrupt), "workers": sum(getattr(a, "workers", 0) for a in sim.agents),

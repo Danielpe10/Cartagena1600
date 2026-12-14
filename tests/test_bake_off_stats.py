@@ -36,18 +36,37 @@ def _sheet(runs):
                      for s, a in runs]}
 
 
-def test_a_run_is_the_mean_of_its_houses_and_repeats_meet_their_own_repeat():
+def test_a_run_is_the_mean_of_its_houses_and_the_repeats_of_a_seed_are_one_seed():
     a = _sheet([(7, {"A": 10, "B": 30}), (7, {"A": 0, "B": 0}), (42, {"A": 4, "B": 6})])
-    assert st.run_values(a) == {("7", 0): 20, ("7", 1): 0, ("42", 0): 5}, "the Governor, unscored, is left out"
+    assert st.run_values(a) == {"7": 10, "42": 5}, "the Governor, unscored, is left out; a seed's repeats are averaged"
+    assert st.repeats(a) == 2 and st.repeats(_sheet([(7, {"A": 1})])) == 1
     b = _sheet([(7, {"A": 0, "B": 0}), (42, {"A": 0, "B": 0}), (1700, {"A": 9, "B": 9})])
     iv = st.paired(st.run_values(a), st.run_values(b))
-    assert iv["n"] == 2 and iv["mean"] == pytest.approx(12.5), "only the runs both played are paired"
+    assert iv["n"] == 2 and iv["mean"] == pytest.approx(7.5), "only the seeds both played are paired"
+
+
+def test_one_seed_played_three_times_is_one_seed_not_three():
+    once = _sheet([(7, {"A": 10}), (7, {"A": 14}), (7, {"A": 12})])
+    assert st.interval(st.run_values(once).values())["low"] is None, "three replays of one world give no interval"
+
+
+def test_t_quantiles_and_wider_levels():
+    for df, v in st.T975.items():
+        assert st.t_quantile(0.975, df) == pytest.approx(v, abs=1e-3)
+    assert st.t_quantile(0.995, 2) == pytest.approx(9.925, abs=1e-3)
+    assert st.t_cdf(0.0, 5) == pytest.approx(0.5) and st.t_cdf(-2.571, 5) == pytest.approx(0.025, abs=1e-4)
+    wide, narrow = st.interval([1, 2, 3], 0.99), st.interval([1, 2, 3])
+    assert wide["high"] - wide["mean"] == pytest.approx(9.925 / math.sqrt(3), abs=1e-3) and wide["high"] > narrow["high"]
 
 
 def test_runs_needed_follows_the_spread_and_the_difference():
-    assert st.runs_needed(10, 10) == 10                    # (2.80 x 1)^2 + 1.92 = 9.77
+    assert st.runs_needed(10, 10) == 10
     assert st.runs_needed(20, 10) > st.runs_needed(10, 10) > st.runs_needed(10, 20)
     assert st.runs_needed(0, 5) is None and st.runs_needed(5, 0) is None
+    for sd, d in [(30, 46), (10, 25), (10, 10)]:            # the smallest number of seeds whose power reaches 80%, also at two to five
+        n = st.runs_needed(sd, d)
+        assert st.power(n, sd, d) >= 0.8 and (n == 2 or st.power(n - 1, sd, d) < 0.8)
+    assert st.runs_needed(10, 10, 0.99) > st.runs_needed(10, 10), "a stricter level needs more seeds"
 
 
 def test_a_place_in_the_city_counts_ties_at_their_middle():
@@ -99,3 +118,44 @@ def test_the_comparison_says_what_stands_and_what_is_noise(tmp_path):
     assert "| near | 4 | -2.0 [" in text and "within noise" in text
     assert "not recorded for old" in text, "a sheet from before the ledgers says so"
     assert "| lead | 4 | +40.0 [" in text
+    assert "98.33% (Bonferroni)" in text and "picked from these same runs" in text, "three comparisons; leader chosen afterwards"
+    named = "\n".join(bake_off.statistics(rows, sheets, "near"))
+    assert "Each contestant against near (named in the plan" in named and "| lead | 4 | +2.0 [" in named
+
+
+def test_the_trial_table_carries_the_engines_points_and_deeds():
+    """A rules play where houses have points: the table must hold the engine's count, rebuilt here from the deeds,
+    so that reading no ledgers or recording no deeds fails (seed 1700, 6 turns: Casa Aguirre holds a seat)."""
+    import agent_trial
+    from c1600.systems.laurels import POINTS
+    table = agent_trial.run(1700, "cartagena_1600", 6, quiet=True)[0]
+    scored = 0
+    for name, row in table.items():
+        rebuilt = {"mando": 0.0, "honra": 0.0, "sombra": 0.0}
+        for deed, times in row["deeds"].items():
+            rebuilt[POINTS[deed][0]] += POINTS[deed][1] * times
+        if row["bankrupt"]:
+            assert (row["mando"], row["honra"], row["sombra"]) == (0, 0, 0), "a ruined house is remembered for nothing"
+            continue
+        assert row["honra"] == pytest.approx(rebuilt["honra"]) and row["sombra"] == pytest.approx(rebuilt["sombra"]), name
+        assert abs(row["mando"] - rebuilt["mando"]) < 1.0, name + ": Mando is the deeds plus a tenth of the Governor's favour"
+        scored += any(row[k] for k in ("mando", "honra", "sombra"))
+    assert scored and table["Casa Aguirre"]["mando"] > 0 and table["Casa Aguirre"]["deeds"]
+
+
+def test_the_ledgers_are_the_models_against_the_rules_with_the_right_sign():
+    def table(mando, honra):
+        return {"Casa Aguirre": {"worth": 100.0, "gold": 1.0, "workers": 0, "bankrupt": False, "mando": mando, "honra": honra,
+                                 "sombra": 0.0, "deeds": {"regidor_turn": 1} if mando else {}},
+                "Otra Casa": {"worth": 50.0, "gold": 1.0, "workers": 0, "bankrupt": False, "mando": 4.0, "honra": 1.0,
+                              "sombra": 0.0, "deeds": {}}}
+    model, rules = table(9.0, 3.0), table(0.0, 1.0)
+    run = agent_eval.score_run(1700, rules, model, [], {}, {}, ["Casa Aguirre"])
+    a = run["agents"]["Casa Aguirre"]
+    assert (a["mando"], a["mando_rules"], a["mando_vs_rules"]) == (9.0, 0.0, 9.0), "the model's play first, the rules' second"
+    assert (a["honra"], a["honra_rules"], a["honra_vs_rules"]) == (3.0, 1.0, 2.0)
+    assert a["deeds"] == {"regidor_turn": 1} and a["deeds_rules"] == {}
+    assert a["standing"]["mando"] == 100 and a["standing_rules"]["mando"] == 0, "places are read from each play's own city"
+    s = agent_eval.summary([run], ["Casa Aguirre"])["agents"]["Casa Aguirre"]
+    assert (s["mando_mean"], s["mando_rules_mean"], s["mando_vs_rules_mean"]) == (9.0, 0.0, 9.0)
+    assert s["place_mando_mean"] == 100 and s["place_mando_rules_mean"] == 0 and s["deeds"] == {"regidor_turn": 1}

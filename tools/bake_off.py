@@ -225,9 +225,12 @@ def cmd_run(args):
         raise SystemExit("the .env file sets {}: it would reach every contestant that does not set it itself. "
                          "Take it out of .env for the bake-off (contestants carry their settings in {}).".format(
                              ", ".join(env_set), os.path.basename(CONTESTANTS)))
+    ref = getattr(args, "reference", None)
+    if ref and ref not in {c["name"] for c in book["contestants"]}:
+        raise SystemExit("--reference {}: no such contestant in {}".format(ref, os.path.basename(CONTESTANTS)))
     plan = {"when": time.strftime("%Y-%m-%d %H:%M"), "seeds": args.seeds, "repeats": args.repeats, "turns": args.turns,
             "cast": args.house, "budget_usd_per_run": {c["name"]: budget_for(c, args, book) for c in chosen},
-            "contestants": chosen}
+            "contestants": chosen, "reference": ref}
     plan_path = os.path.join(folder, "plan.json")
     if os.path.exists(plan_path):
         # A folder may be filled in several sittings (or on two machines): what it holds must have been played alike.
@@ -243,6 +246,10 @@ def cmd_run(args):
         for n in names:                                  # a sheet already here was played under its old ceiling
             if n in kept and os.path.exists(os.path.join(folder, n + ".json")):
                 plan["budget_usd_per_run"][n] = kept[n]
+        if old.get("reference") and ref and ref != old["reference"]:
+            raise SystemExit("{} names {} as the reference, before its runs; naming {} now would pick it after them. "
+                             "Use another --dir.".format(folder, old["reference"], ref))
+        plan["reference"] = old.get("reference") or ref
         plan["when"] = old.get("when") or plan["when"]
         plan["contestants"] = [c for c in old.get("contestants") or [] if c["name"] not in names] + chosen
         plan["budget_usd_per_run"] = dict(old.get("budget_usd_per_run") or {}, **plan["budget_usd_per_run"])
@@ -308,20 +315,23 @@ LEDGER_FIELDS = [("Caudal: worth vs rules %", "worth_vs_rules_pct"), ("Mando vs 
                  ("Balance vs rules, places", "balance_vs_rules")]
 
 
-def statistics(rows, sheets):
+def statistics(rows, sheets, reference=None):
     """The report's two statistical sections: each contestant's four ledgers against the rules with their 95%
-    intervals, and each contestant against the leader run by run (bake_off_stats.py says how)."""
+    intervals, and each contestant against a reference seed by seed (bake_off_stats.py says how). The reference
+    is the one named in the plan before the runs; failing that, the leader on worth, which is picked from the same
+    runs and so is flattered by them: the report says which."""
     import bake_off_stats as st
     played = [r for r in rows if r["name"] in sheets]
     if not played:
         return []
     L = ["", "## The four ledgers, against the rules", "",
          "A house is judged by four ledgers (GAME_CONCEPT.md section 5), and the brief tells the model so. Each cell is the "
-         "mean over runs against the same house on its rules, with its 95% interval in brackets; a run's figure is the mean "
-         "over the houses the model played. Caudal is worth, in %. Mando, Honra and Sombra are the engine's points for deeds "
-         "(laurels.py). Balance is the house's lowest place in the city across the four ledgers (0 last, 100 first). "
-         "An interval that holds 0 does not tell the contestant from the rules.", "",
-         "| Contestant | Runs | " + " | ".join(h for h, _ in LEDGER_FIELDS) + " |", "|---|---|" + "---|" * len(LEDGER_FIELDS)]
+         "mean over seeds against the same house on its rules, with its 95% interval in brackets; a run's figure is the mean "
+         "over the houses the model played, and the repeats of a seed are averaged into one figure. Caudal is worth, in %. "
+         "Mando, Honra and Sombra are the engine's points for deeds (laurels.py); a house ruined by the end is remembered "
+         "for nothing, 0 on all three. Balance is the house's lowest place in the city across the four ledgers "
+         "(0 last, 100 first). An interval that holds 0 does not tell the contestant from the rules.", "",
+         "| Contestant | Seeds | " + " | ".join(h for h, _ in LEDGER_FIELDS) + " |", "|---|---|" + "---|" * len(LEDGER_FIELDS)]
     old = []
     for r in played:
         cells = []
@@ -330,30 +340,40 @@ def statistics(rows, sheets):
             cells.append(_ci(st.interval(vals.values())) if vals else "-")
         if cells[1] == "-":
             old.append(r["name"])
-        L.append("| {} | {} | {} |".format(r["name"], r["runs"], " | ".join(cells)))
+        L.append("| {} | {} | {} |".format(r["name"], len(st.run_values(sheets[r["name"]])), " | ".join(cells)))
     if old:
         L += ["", "Mando, Honra, Sombra and balance were not recorded for {} (sheets from before 2026-12-14): "
                   "only a new run gives them.".format(", ".join(old))]
+    rep = [r["name"] for r in played if st.repeats(sheets[r["name"]]) > 1]
+    if rep:
+        L += ["", "Seeds were played more than once for {}: the repeats of a seed are averaged into one figure, so the "
+                  "intervals count seeds, not runs.".format(", ".join(rep))]
     worth = {r["name"]: st.run_values(sheets[r["name"]]) for r in played}
-    leader = max(played, key=lambda r: r["worth_mean"] if r["worth_mean"] is not None else -1e9)["name"]
+    named = reference in worth
+    leader = reference if named else max(played, key=lambda r: r["worth_mean"] if r["worth_mean"] is not None else -1e9)["name"]
+    others = [r for r in played if r["name"] != leader]
+    level = 1.0 - 0.05 / max(1, len(others))          # Bonferroni: the chance of any false "stands" stays near 5%
+    how = ("named in the plan before the runs" if named else
+           "the leader on worth, picked from these same runs: that flatters it, so read a narrow \"stands\" with care, "
+           "and name the reference in the plan (`--reference`) for the next sitting")
     L += ["", "## Is the difference real?", "",
-          "Each contestant against the leader on worth ({}), run by run on the same seeds: the mean difference in points "
-          "of worth vs rules, its 95% interval, and how many runs (one per seed) would find that difference 80% of the "
-          "time if it is real. Pairing cancels each seed's own luck.".format(leader), "",
-          "| Contestant | Pairs | Difference from {} | Verdict | Runs needed |".format(leader), "|---|---|---|---|---|"]
-    for r in played:
-        if r["name"] == leader:
-            continue
-        iv = st.paired(worth[r["name"]], worth[leader])
+          "Each contestant against {} ({}), seed by seed on the same seeds: the mean difference in points of worth vs "
+          "rules, its interval, and how many seeds (one run each) would show that difference 80% of the time if it is "
+          "real. Pairing cancels each seed's own luck. With {} comparisons each interval is {:g}% (Bonferroni), so "
+          "that a false \"stands\" anywhere in the table stays near one time in twenty.".format(
+              leader, how, len(others), round(100 * level, 2)), "",
+          "| Contestant | Pairs | Difference from {} | Verdict | Seeds needed |".format(leader), "|---|---|---|---|---|"]
+    for r in others:
+        iv = st.paired(worth[r["name"]], worth[leader], level)
         if not iv:
             L.append("| {} | 0 | - | no seeds in common | - |".format(r["name"]))
             continue
         v = st.verdict(iv)
         word = {"below": "behind, and it stands", "above": "ahead, and it stands", "within noise": "within noise"}.get(v, v)
-        need = st.runs_needed(iv["sd"], iv["mean"]) if iv["sd"] else None
+        need = st.runs_needed(iv["sd"], iv["mean"], level) if iv["sd"] else None
         L.append("| {} | {} | {} | {} | {} |".format(r["name"], iv["n"], _ci(iv), word, need or "-"))
-    L += ["", "With few runs an interval is wide, and \"within noise\" then means \"not shown\", not \"the same\". "
-              "Runs needed assumes the difference and its spread seen here; it is a guide to the next sitting, not a promise."]
+    L += ["", "With few seeds an interval is wide, and \"within noise\" then means \"not shown\", not \"the same\". "
+              "Seeds needed assumes the difference and its spread seen here; it is a guide to the next sitting, not a promise."]
     return L
 
 
@@ -447,7 +467,7 @@ def write_report(folder):
         L.append("| {} | {} | {} | {} | {} | {} | {} / {} | {} | {} | {} |".format(
             r["name"], _f(r["cost"], "{:.3f}"), _f(caps.get(r["name"]), "{:.2f}"), _f(r["per_decision"], "{:.5f}"), _f(r["per_100"], "{:.3f}"), _f(r["p95"]),
             _f(r["in_call"], "{:,.0f}"), _f(r["out_call"], "{:,.0f}"), _f(r["cached_pct"]), r["budget_stops"], _f(r["minutes"])))
-    L += statistics(rows, sheets)
+    L += statistics(rows, sheets, plan.get("reference"))
     silent = [r["name"] for r in rows if not r["calls"] and r["errors"]]
     if silent:
         L += ["", "**No model call was answered for {}**: their play above is the offline writer's, not a model's.".format(", ".join(silent))]
@@ -496,6 +516,8 @@ def main():
     p.add_argument("--smoke", action="store_true", help="4 turns, seed 1700, one run: checks every setting answers and measures its tokens (core set about 1.6 USD)")
     p.add_argument("--serial", action="store_true", help="one contestant at a time (default: one lane per provider)")
     p.add_argument("--no-check", action="store_true", help="skip the free readiness check")
+    p.add_argument("--reference", default=None,
+                   help="the contestant the others are compared with, named before the runs (default: the leader, picked afterwards)")
     p = sub.add_parser("report"); p.add_argument("folder"); p.set_defaults(fn=cmd_report)
     args = ap.parse_args()
     sys.exit(args.fn(args) or 0)
