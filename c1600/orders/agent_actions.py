@@ -3530,15 +3530,16 @@ def cabildo_step(sim: Any, turn: int) -> int:
         # is left to whoever moved it. Its own cap, about to lapse and still binding (the plaza quoted the cap or
         # near it in the last term), is moved again in time to be in force when the old one ends.
         brake = lambda g: round(BASE_PRICES[g] * _c._cfg("CABILDO_ABASTO_AT"), 2)
-        own = lambda g: g in book.tasas and abs(book.tasas[g] - brake(g)) < 0.005
+        # Its own: a cap at its price or a shade under it (a baker who moves one a cent lower has not made it his).
+        own = lambda g: g in book.tasas and brake(g) * _c._cfg("CABILDO_ABASTO_BINDS") <= book.tasas[g] <= brake(g) + 0.005
         ending = lambda g: book._tasa_until.get(g, turn) - turn <= int(_c._cfg("CABILDO_MOTION_TTL")) + 1
-        gouged = lambda g: (ending(g) and _peak_price(sim, g) >= brake(g) * _c._cfg("CABILDO_ABASTO_BINDS") if own(g)
+        gouged = lambda g: (ending(g) and _peak_price(sim, g) >= book.tasas[g] * _c._cfg("CABILDO_ABASTO_BINDS") if own(g)
                             else (g not in book.tasas or book.tasas[g] > brake(g))
                             and _market_price(sim, g) > BASE_PRICES[g] * _c._cfg("CABILDO_ABASTO_TRIGGER"))
         dear = sorted(((_market_price(sim, g) / BASE_PRICES[g], g) for g in _c._cfg("CABILDO_ABASTO_GOODS")
                        if BASE_PRICES.get(g) and gouged(g)), reverse=True)
         for _ratio, good in dear[:1]:
-            cap = brake(good)
+            cap = book.tasas[good] if own(good) else brake(good)      # a cap in force is never raised: renewed as held
             # Tried this term: a rule house's own motion that was put to the council. A cast councillor's does not
             # stay the council, nor does one that fell with its mover's seat at an election.
             tried = any(m["kind"] == "TASA" and m["args"]["good"] == good and _rule_house(sim, m["by"]) and m["status"] != "lapsed"

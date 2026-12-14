@@ -610,6 +610,16 @@ def test_the_council_moves_a_cap_on_dear_bread_and_renews_it_while_it_binds(worl
     assert aa._abasto(e, "bread", round(base * at, 2))
     aa.cabildo_step(e, e.turn)
     assert len(bread()) == 2 and bread()[-1]["status"] == "open" and bread()[-1]["args"]["amount"] == round(base * at, 2)
+    aa._enact(e, bread()[-1], e.turn)                                # carried again at the same price: the term runs anew
+    assert e.cabildo.tasas["bread"] == round(base * at, 2) and e.cabildo._tasa_until["bread"] == e.turn + cabildo._cfg("CABILDO_TASA_TURNS")
+    # a cap a cent under the council's is still the council's to renew, as held; it is not left to lapse (QA, fourth pass)
+    for x in bread():
+        x["status"], x["filed"] = "enacted", e.turn - cabildo._cfg("CABILDO_TERM")
+    e.cabildo.set_tasa("bread", round(base * at, 2) - 0.01, e.turn)
+    e.cabildo._tasa_until["bread"] = e.turn + 2
+    aa.cabildo_step(e, e.turn)
+    assert len(bread()) == 3 and bread()[-1]["args"]["amount"] == round(base * at - 0.01, 2)
+    del e.cabildo.motions[bread()[-1]["id"]]
 
     # The council keeps its own cap and no other (QA, 2026-12-14). A cap at the ceiling is no brake: with bread past
     # the trigger the council moves its own. A cap under its own is left to its mover. A motion that fell with its
