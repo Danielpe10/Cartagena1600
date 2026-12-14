@@ -10,7 +10,9 @@
   "haiku-thinking": 0.25,
   "sonnet": 0.51,
   "sonnet-thinking": 0.96,
-  "opus-low": 1.93
+  "opus-low": 1.93,
+  "grok-4.20": 0.25,
+  "grok-4.20-reasoning": 0.3
  },
  "contestants": [
   {
@@ -113,6 +115,36 @@
     "CEREBRO_TIMEOUT": "300"
    },
    "note": "Opus 5.5 always thinks; low effort keeps it short."
+  },
+  {
+   "name": "grok-4.20",
+   "set": "core",
+   "provider": "xai",
+   "model": "grok-4.20-0309-non-reasoning",
+   "reasoning": false,
+   "prices": [
+    1.25,
+    0.2,
+    2.5
+   ],
+   "env": {},
+   "note": "The strong model the live runs used."
+  },
+  {
+   "name": "grok-4.20-reasoning",
+   "set": "core",
+   "provider": "xai",
+   "model": "grok-4.20-0309-reasoning",
+   "reasoning": true,
+   "prices": [
+    1.25,
+    0.2,
+    2.5
+   ],
+   "env": {
+    "CEREBRO_TIMEOUT": "300"
+   },
+   "note": "The strong model thinking first."
   }
  ]
 }

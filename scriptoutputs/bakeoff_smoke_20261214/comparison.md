@@ -1,6 +1,6 @@
 # Bake-off: bakeoff_smoke_20261214
 
-Seeds 1700 × 1 repeats · 4 turns · cast Casa Aguirre,Compania de Algodon,El Gobernador · written 2026-12-14 10:06
+Seeds 1700 × 1 repeats · 4 turns · cast Casa Aguirre,Compania de Algodon,El Gobernador · written 2026-12-14 11:11
 
 Code version ec5fa82e16
 
@@ -16,6 +16,8 @@ Worth is the house's worth at the end against the same house on its rules, same 
 | sonnet | no | 1 | 14.2 (-) | 4.3 (-) | 9.2 | 100.0 | 0.0 | 1 |
 | sonnet-thinking | yes | 1 | 15.9 (-) | 8.8 (-) | 12.4 | 100.0 | 0.0 | 1 |
 | opus-low | yes | 1 | 10.9 (-) | 10.1 (-) | 10.5 | 100.0 | 0.0 | 2 |
+| grok-4.20 | no | 1 | -1.0 (-) | 11.6 (-) | 5.3 | 92.9 | 100.0 | 4 |
+| grok-4.20-reasoning | yes | 1 | 29.8 (-) | 14.9 (-) | 22.4 | 93.9 | 50.0 | 4 |
 
 ## Answers
 
@@ -27,6 +29,8 @@ Worth is the house's worth at the end against the same house on its rules, same 
 | sonnet | claude-sonnet-5-5 | 8 | 62.5 | 3 | 0 | 0 | 0 | 0 | HTTP 400 from https://api.anthropic.com/v1/messages: {"type"… |
 | sonnet-thinking | claude-sonnet-5-5 | 7 | 85.7 | 1 | 0 | 0 | 0 | 0 | HTTP 400 from https://api.anthropic.com/v1/messages: {"type"… |
 | opus-low | claude-opus-5-5 | 6 | 100.0 | 0 | 0 | 0 | 0 | 0 | HTTP 400 from https://api.anthropic.com/v1/messages: {"type"… |
+| grok-4.20 | grok-4.20-0309-non-reasoning | 13 | 100.0 | 0 | 5 | 0 | 0 | 0 | - |
+| grok-4.20-reasoning | grok-4.20-0309-reasoning | 11 | 100.0 | 0 | 2 | 0 | 0 | 0 | - |
 
 ## Cost and speed
 
@@ -38,5 +42,7 @@ Worth is the house's worth at the end against the same house on its rules, same 
 | sonnet | 0.156 | 0.51 | 0.03112 | 3.890 | 6.0 | 7,558 / 434 | 0.0 | 0 | 0.6 |
 | sonnet-thinking | 0.131 | 0.96 | 0.02176 | 3.263 | 4.6 | 7,599 / 345 | 0.0 | 0 | 0.5 |
 | opus-low | 0.259 | 1.93 | 0.04317 | 6.476 | 8.6 | 7,270 / 704 | 0.0 | 0 | 0.8 |
+| grok-4.20 | 0.092 | 0.25 | 0.01148 | 2.296 | 4.5 | 6,702 / 422 | 33.6 | 0 | 0.9 |
+| grok-4.20-reasoning | 0.258 | 0.30 | 0.02870 | 6.457 | 102.4 | 6,653 / 6,618 | 19.8 | 0 | 11.8 |
 
 A run that reached its ceiling finished on the free offline writer, so its play is not all the model's. Each contestant's own sheet, with every seed, is in this folder (<name>.md); its console output is <name>.log.
