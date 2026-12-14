@@ -41,6 +41,17 @@ DEFAULTS = {
     "CABILDO_RULE_FOE": 5.0,           # ... and against the rival whose fall its head wants (character.py)
     "CABILDO_RULE_TASA_TRIGGER": 1.30, # a rule councillor moves a tasa on its input when the market is this far over base
     "CABILDO_RULE_TASA_AT": 1.10,      # ... at this multiple of base
+    # The abasto: the food of the poor's table. When the plaza sells one of these over the trigger, a rule councillor
+    # who does not make it moves a tasa on it, whoever's trade it is, and moves it again before it lapses while it
+    # still binds (Daniel, 2026-12-13, ruling A27). Cloth, clothing and rum are on that table too and are left to
+    # the trades: a councillor still agrees to a cap on them, he does not move one unasked.
+    "CABILDO_ABASTO_GOODS": ("bread",),
+    # ... when the plaza sells it above this many times its usual price. A brake against a house that corners a
+    # staple, not the city's usual price: in the rule-driven city grain and fish sit near 1.3 for most of a run, and a
+    # cap moved there held them for 90 of 100 turns and cost their makers a fifth of their cash (QA, 2026-12-13).
+    "CABILDO_ABASTO_TRIGGER": 2.0,
+    "CABILDO_ABASTO_AT": 1.3,          # the council's cap, in times the usual price
+    "CABILDO_ABASTO_BINDS": 0.95,      # its cap still binds while the plaza quoted this part of it or more in the last term
     "CABILDO_RULE_HONRA_PER": 10.0,    # points of Honra (laurels.py) worth one point of a rule voter's or councillor's leaning
     "CABILDO_RULE_HONRA_MAX": 3.0,     # ... and the most Honra can weigh, for or against
     "CABILDO_ASK_TURNS": 8,            # turns a rule-driven Governor keeps what he granted the city, before his own rule returns

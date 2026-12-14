@@ -669,9 +669,8 @@ def _queue_note(sim: Any, agent: Any, p: dict) -> str:
 
 
 def _price_bounds(good: str) -> Tuple[float, float]:
-    base = BASE_PRICES[good]
-    ceil_mult = getattr(config, "PRICE_CEIL_" + good.upper(), config.PRICE_CEIL_MULT)
-    return base * config.PRICE_FLOOR_MULT, base * ceil_mult
+    from c1600.sim.resources import price_bounds
+    return price_bounds(good)
 
 
 def _market_price(sim: Any, good: str) -> float:
@@ -867,6 +866,18 @@ def _execute(sim: Any, agent: Any, name: str, act: dict, turn: int,
         else:
             new = _market_price(sim, good) * config.AGENT_ACTION_DUMP_DISCOUNT
         new = round(max(lo, min(hi, new)), 2)
+        if act["verb"] == "PRICE" and abs(new - current) < 0.005 and act["pct"] and (
+                (act["pct"] < 0) == (current <= lo + 0.005)) and (
+                current <= lo + 0.005 or current >= hi - 0.005):
+            # Until 2026-12-13 this passed as "baja ropa: 12.00 -> 12.00": three clothiers cut at the floor for ten
+            # turns of the live game of 2026-12-08 and their lessons went on saying "cut" (RUN_REVIEW, section 6, 3).
+            act["_gate"] = "rate"
+            at_floor = current <= lo + 0.005
+            act["_lack"] = {"what": "price_bound", "bound": "floor" if at_floor else "ceiling", "good": good,
+                            "at": round(lo if at_floor else hi, 2)}
+            return False, ("{} ya está en el precio más bajo que admite la plaza ({:.2f}): no puede bajar más" if at_floor
+                           else "{} ya está en el precio más alto que admite la plaza ({:.2f}): no puede subir más").format(
+                               label(good), lo if at_floor else hi)
         b.player_price_targets[good] = new
         _overrides[(id(b), "price", good)] = (new, expires)
         verb = "liquida" if act["verb"] == "DUMP" else ("sube" if new > current else "baja")
@@ -3217,6 +3228,10 @@ def _cabildo(sim: Any, agent: Any, name: str, act: dict, turn: int, label) -> Tu
         if not lo <= act["amount"] <= hi:
             act["_gate"] = "rate"
             return False, "la tasa debe estar entre {:.1f} y {:.1f}".format(lo, hi)
+        held = book.tasas.get(good)
+        if held is not None and act["amount"] > held + 0.005:
+            act["_gate"] = "rate"
+            return False, "ya rige una tasa de {} a {:g}: una tasa en vigor se baja o se deja vencer, no se sube".format(label(good), held)
         args = {"good": good, "amount": round(act["amount"], 2)}
     elif v == "BREAK":
         if act["good"] not in getattr(getattr(sim, "gremios", None), "gremios", {}):
@@ -3272,6 +3287,11 @@ def _veto(sim: Any, act: dict, turn: int) -> Tuple[bool, str]:
 def _enact(sim: Any, m: dict, turn: int) -> str:
     book, a = sim.cabildo, m["args"]
     if m["kind"] == "TASA":
+        held = book.tasas.get(a["good"])
+        if held is not None and a["amount"] > held + 0.005:
+            # A cap in force is lowered or left to lapse, never raised (QA, 2026-12-14): two caps on one good can be
+            # carried the same turn, and the dearer one, enacted last, would undo the council's.
+            return "sin efecto: rige una tasa más baja de {} ({:g}), que sigue hasta su término".format(a["good"], held)
         book.set_tasa(a["good"], a["amount"], turn)
         return "tasa de {} a {:g} la pieza".format(a["good"], a["amount"])
     if m["kind"] == "BREAK":
@@ -3365,13 +3385,31 @@ def _interest(sim: Any, voter: str, other: str) -> float:
     return float(_c._cfg("CABILDO_RULE_INTEREST")) * (len(mk & cmk) + len(us & cus) - len(mk & cus) - len(us & cmk))
 
 
+def _peak_price(sim: Any, good: str) -> float:
+    """The dearest the plaza quoted a good in the last CABILDO_TERM turns (the quote, not a sale: a capped good
+    trades at its cap while its quote may read more). A cap is judged by it, not by one turn's quote: the quote of
+    a capped good dips under the cap now and then while its seller still asks far more."""
+    from c1600.systems import cabildo as _c
+    logs = (getattr(sim, "log", None) or [])[-int(_c._cfg("CABILDO_TERM")):]
+    seen = [float(p) for p in ((l.get("market") or {}).get(good) for l in logs) if isinstance(p, (int, float))]
+    return max(seen) if seen else BASE_PRICES[good]
+
+
 def _abasto(sim: Any, good: str, cap: float) -> bool:
     """A cap on a staple of the poor's table that the plaza sells dear, set no lower than its usual price: the
-    council's own business (the posturas of 1586, docs/LORE_1586.md), so a councillor with no stake in it agrees."""
+    council's own business (the posturas of 1586, docs/LORE_1586.md), so a councillor with no stake in it agrees.
+    A staple already under a tasa counts as dear while the plaza sells it at the cap, for a cap no higher than the
+    one in force: he agrees to keep what holds the price, never to lift it."""
     from c1600.systems import cabildo as _c
     base = BASE_PRICES.get(good, 0.0)
-    return bool(base and good in config.STRATA_BASE_DEMAND.get("poor", {}) and cap >= base
-                and _market_price(sim, good) > base * _c._cfg("CABILDO_RULE_TASA_TRIGGER"))
+    if not (base and good in config.STRATA_BASE_DEMAND.get("poor", {}) and base <= cap < _price_bounds(good)[1] - 0.005):
+        return False                                  # under the usual price, or at the plaza's own ceiling: no cap at all
+    held = (getattr(getattr(sim, "cabildo", None), "tasas", None) or {}).get(good)
+    price = _market_price(sim, good)
+    dear = price > base * _c._cfg("CABILDO_RULE_TASA_TRIGGER")
+    if held is not None:
+        return bool(cap <= held + 0.005 and (dear or _peak_price(sim, good) >= held * _c._cfg("CABILDO_ABASTO_BINDS")))
+    return bool(dear and cap < price)                 # a cap above what the plaza asks caps nothing
 
 
 def _honra(sim: Any, name: str) -> float:
@@ -3479,6 +3517,39 @@ def cabildo_step(sim: Any, turn: int) -> int:
                 ok, _m = apply(sim, h, "RESOLVE TAX {:g}%".format((rate - config.GOV_ORDER_TAX_STEP) * 100), turn)
                 n += 1 if ok else 0
             break
+    if not any(_rule_house(sim, m["by"]) for m in book.open_motions()):
+        # Last, when the rule councillors have nothing else before the council (a request to the Governor comes
+        # first). A cast councillor's open motion does not stay it: he could keep one open every turn.
+        # The abasto: a staple of the poor's table sold dear is the council's own business, whoever's trade it is.
+        # Until 2026-12-13 a councillor moved a tasa only on his own input, so nobody moved one on bread: in the
+        # live game of 2026-12-08 the one baker held it at its ceiling for twenty turns (RUN_REVIEW_2026-12-08.md).
+        # It is a brake, not the city's usual price: moved only when a staple sells at CABILDO_ABASTO_TRIGGER times
+        # its usual price, and it caps it at CABILDO_ABASTO_AT times that price. The dearest such staple, moved by
+        # the most honoured councillor who does not make it. The council keeps its own cap and no other: a tasa in
+        # force above its cap is no brake (a baker could move one at the ceiling) and counts as none; one under it
+        # is left to whoever moved it. Its own cap, about to lapse and still binding (the plaza quoted the cap or
+        # near it in the last term), is moved again in time to be in force when the old one ends.
+        brake = lambda g: round(BASE_PRICES[g] * _c._cfg("CABILDO_ABASTO_AT"), 2)
+        # Its own: a cap at its price or a shade under it (a baker who moves one a cent lower has not made it his).
+        own = lambda g: g in book.tasas and brake(g) * _c._cfg("CABILDO_ABASTO_BINDS") <= book.tasas[g] <= brake(g) + 0.005
+        ending = lambda g: book._tasa_until.get(g, turn) - turn <= int(_c._cfg("CABILDO_MOTION_TTL")) + 1
+        gouged = lambda g: (ending(g) and _peak_price(sim, g) >= book.tasas[g] * _c._cfg("CABILDO_ABASTO_BINDS") if own(g)
+                            else (g not in book.tasas or book.tasas[g] > brake(g))
+                            and _market_price(sim, g) > BASE_PRICES[g] * _c._cfg("CABILDO_ABASTO_TRIGGER"))
+        dear = sorted(((_market_price(sim, g) / BASE_PRICES[g], g) for g in _c._cfg("CABILDO_ABASTO_GOODS")
+                       if BASE_PRICES.get(g) and gouged(g)), reverse=True)
+        for _ratio, good in dear[:1]:
+            cap = book.tasas[good] if own(good) else brake(good)      # a cap in force is never raised: renewed as held
+            # Tried this term: a rule house's own motion that was put to the council. A cast councillor's does not
+            # stay the council, nor does one that fell with its mover's seat at an election.
+            tried = any(m["kind"] == "TASA" and m["args"]["good"] == good and _rule_house(sim, m["by"]) and m["status"] != "lapsed"
+                        and turn - m["filed"] < int(_c._cfg("CABILDO_TERM")) for m in book.motions.values())
+            for h in sorted(book.seats, key=lambda x: (-_honra(sim, x), x)):
+                if tried or not _rule_house(sim, h) or _makes(_find_agent(sim, h), good):
+                    continue
+                ok, _m = apply(sim, h, "TASA {} {:.2f}".format(good, cap), turn)
+                n += 1 if ok else 0
+                break
     book.tally(turn)
     return n
 
