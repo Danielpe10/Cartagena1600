@@ -60,7 +60,7 @@ def cmd_list(args):
     print("{:<22} {:<5} {:<10} {:<30} {:<9} {:>10}".format("contestant", "set", "provider", "model", "thinks", "~USD/{}runs".format(runs)))
     total = 0.0
     for c in book["contestants"]:
-        usd = estimate(c, book["estimate"], runs)
+        usd = estimate(c, book["estimate"], runs) * args.turns / 30.0
         if c.get("set") == "core":
             total += usd
         print("{:<22} {:<5} {:<10} {:<30} {:<9} {:>10.2f}".format(c["name"], c.get("set", ""), c["provider"], c["model"],
@@ -124,6 +124,18 @@ def cmd_check(args):
 
 
 # --------------------------------------------------------------------------- run
+def dotenv_settings(path=None):
+    """Names of the CEREBRO_* settings in the .env file (values are not read). The brain loads .env in each
+    contestant's process without overriding what is set, so such a setting would reach every contestant that
+    does not set it itself (QA, 2026-12-14): the bake-off refuses to run while there are any."""
+    path = path or os.path.join(ROOT, ".env")
+    if not os.path.exists(path):
+        return []
+    with open(path, encoding="utf-8") as f:
+        names = [line.split("=", 1)[0].strip() for line in f if "=" in line and not line.strip().startswith("#")]
+    return [n for n in names if n.startswith("CEREBRO_")]
+
+
 def env_for(c):
     """The environment of one contestant's process: the caller's, without another contestant's settings, plus its own."""
     env = {k: v for k, v in os.environ.items() if not k.startswith("CEREBRO_")}
@@ -147,8 +159,11 @@ def budget_for(c, args, book):
 def in_repo(path):
     """The path as seen from the repository root when it lies inside it: sheets are committed, and the
     repository is public, so they must not carry this machine's folders."""
-    rel = os.path.relpath(os.path.abspath(path), ROOT)
-    return path if rel.startswith("..") or os.path.isabs(rel) else rel
+    try:
+        rel = os.path.relpath(os.path.abspath(path), ROOT)
+    except ValueError:                                   # another drive or a network share
+        return path
+    return path if rel.startswith("..") or os.path.isabs(rel) else rel.replace(os.sep, "/")
 
 
 def command_for(c, args, stem, budget):
@@ -168,6 +183,12 @@ def run_one(c, args, folder, say, budget):
         code = subprocess.call(command_for(c, args, stem, budget), cwd=ROOT, env=env_for(c), stdout=log, stderr=subprocess.STDOUT)
     mins = (time.time() - t0) / 60
     if code == 0 and os.path.exists(stem + ".json"):
+        with open(stem + ".json", encoding="utf-8") as f:
+            m = json.load(f)["summary"]["model"]
+        if c["provider"] not in ("script", "offline") and not m.get("calls"):
+            say("{}: FAILED: no model call was answered ({} errors), so its play is the offline writer's; see {}.log. "
+                "Delete {}.json before running it again".format(c["name"], m.get("errors", 0), stem, c["name"]))
+            return False
         say("{}: done in {:.1f} min".format(c["name"], mins))
         return True
     say("{}: FAILED (exit {}) after {:.1f} min; see {}.log".format(c["name"], code, mins, stem))
@@ -182,6 +203,11 @@ def cmd_run(args):
     folder = args.dir or os.path.join(ROOT, "scriptoutputs", "bakeoff_{}{}".format("smoke_" if args.smoke else "",
                                                                                   time.strftime("%Y%m%d_%H%M%S")))
     os.makedirs(folder, exist_ok=True)
+    env_set = dotenv_settings()
+    if env_set:
+        raise SystemExit("the .env file sets {}: it would reach every contestant that does not set it itself. "
+                         "Take it out of .env for the bake-off (contestants carry their settings in {}).".format(
+                             ", ".join(env_set), os.path.basename(CONTESTANTS)))
     plan = {"when": time.strftime("%Y-%m-%d %H:%M"), "seeds": args.seeds, "repeats": args.repeats, "turns": args.turns,
             "cast": args.house, "budget_usd_per_run": {c["name"]: budget_for(c, args, book) for c in chosen},
             "contestants": chosen}
@@ -196,17 +222,21 @@ def cmd_run(args):
                 folder, ", ".join("{} {}".format(k, old.get(k)) for k in differ),
                 ", ".join("{} {}".format(k, plan[k]) for k in differ)))
         names = {c["name"] for c in chosen}
+        kept = old.get("budget_usd_per_run") or {}
+        for n in names:                                  # a sheet already here was played under its old ceiling
+            if n in kept and os.path.exists(os.path.join(folder, n + ".json")):
+                plan["budget_usd_per_run"][n] = kept[n]
         plan["when"] = old.get("when") or plan["when"]
         plan["contestants"] = [c for c in old.get("contestants") or [] if c["name"] not in names] + chosen
         plan["budget_usd_per_run"] = dict(old.get("budget_usd_per_run") or {}, **plan["budget_usd_per_run"])
-    with open(plan_path, "w", encoding="utf-8") as f:
-        json.dump(plan, f, ensure_ascii=False, indent=1)
     if not args.no_check:
         missing = [(c["name"], what) for c in chosen for ok, what in [check_one(c)] if not ok]
         if missing:
             for n, what in missing:
                 print("NOT READY {}: {}".format(n, what))
             raise SystemExit("nothing run; fix the above, or leave them out with --only, or pass --no-check")
+    with open(plan_path, "w", encoding="utf-8") as f:           # after the check: a refused run leaves no trace
+        json.dump(plan, f, ensure_ascii=False, indent=1)
     runs = len(args.seeds.split(",")) * args.repeats
     est = sum(estimate(c, book["estimate"], runs) * args.turns / 30.0 for c in chosen)
     cap = sum(budget_for(c, args, book) * runs for c in chosen)
@@ -225,7 +255,11 @@ def cmd_run(args):
 
     def lane(cs):
         for c in cs:
-            results[c["name"]] = run_one(c, args, folder, say, budget_for(c, args, book))
+            try:
+                results[c["name"]] = run_one(c, args, folder, say, plan["budget_usd_per_run"].get(c["name"], budget_for(c, args, book)))
+            except Exception as e:                       # the lane goes on to its next contestant
+                say("{}: FAILED ({}: {})".format(c["name"], type(e).__name__, str(e)[:200]))
+                results[c["name"]] = False
 
     threads = [threading.Thread(target=lane, args=(cs,)) for cs in lanes.values()]
     for t in threads:
@@ -241,6 +275,13 @@ def cmd_run(args):
 # --------------------------------------------------------------------------- report
 def _f(x, fmt="{:.1f}", dash="-"):
     return dash if x is None else fmt.format(x)
+
+
+def why_refused(text):
+    """The provider's own message out of an 'HTTP 400 from <url>: {json}' line, else the line."""
+    import re
+    found = re.search(r'"message"\s*:\s*"([^"]*)', text or "")
+    return found.group(1) if found else (text or "")
 
 
 def row_of(name, sheet, contestant):
@@ -316,7 +357,7 @@ def write_report(folder):
     for r in rows:
         L.append("| {} | {} | {} | {} | {} | {} | {} | {} | {} | {} |".format(
             r["name"], r["used"], r["calls"], _f(r["typed_pct"]), r["fallbacks"], r["repairs"], r["errors"],
-            r["truncated"], r["refused"], (r["schema_refused"][:60] + "…") if r["schema_refused"] else "-"))
+            r["truncated"], r["refused"], (why_refused(r["schema_refused"])[:110].replace("|", "/") + "…") if r["schema_refused"] else "-"))
     L += ["", "## Cost and speed", "",
           "| Contestant | Cost USD | Ceiling a run | Per decision USD | Per 100 turns USD | p95 s | Tokens in / out a call | Cached % | Budget stops | Minutes |",
           "|---|---|---|---|---|---|---|---|---|---|"]
@@ -325,7 +366,12 @@ def write_report(folder):
         L.append("| {} | {} | {} | {} | {} | {} | {} / {} | {} | {} | {} |".format(
             r["name"], _f(r["cost"], "{:.3f}"), _f(caps.get(r["name"]), "{:.2f}"), _f(r["per_decision"], "{:.5f}"), _f(r["per_100"], "{:.3f}"), _f(r["p95"]),
             _f(r["in_call"], "{:,.0f}"), _f(r["out_call"], "{:,.0f}"), _f(r["cached_pct"]), r["budget_stops"], _f(r["minutes"])))
-    L += ["", "A run that reached its ceiling finished on the free offline writer, so its play is not all the model's. "
+    silent = [r["name"] for r in rows if not r["calls"] and r["errors"]]
+    if silent:
+        L += ["", "**No model call was answered for {}**: their play above is the offline writer's, not a model's.".format(", ".join(silent))]
+    L += ["", "Schema refused: the first HTTP 400 or 422 of the run, after which no schema is sent. The brain files any such "
+              "answer there, whatever its cause (a bad thinking or effort setting too); read the sheet's own line.",
+          "", "A run that reached its ceiling finished on the free offline writer, so its play is not all the model's. "
               "Each contestant's own sheet, with every seed, is in this folder (<name>.md); its console output is <name>.log.", ""]
     path = os.path.join(folder, "comparison.md")
     with open(path, "w", encoding="utf-8") as f:

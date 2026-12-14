@@ -288,7 +288,7 @@ def main() -> None:
     ap.add_argument("--max-orders", type=int, default=None, help="orders one decision may carry (1-3; default 3), to measure its effect")
     ap.add_argument("--compare", default=None, help="an earlier eval_*.json to compare with")
     ap.add_argument("--out", default=None, metavar="STEM",
-                    help="write the sheet to STEM.json and STEM.md instead of scriptoutputs/eval_<time> (tools/bake_off.py uses it)")
+                    help="write the sheet to <stem>.json and <stem>.md instead of scriptoutputs/eval_<time>, and leave latest_eval.md alone (tools/bake_off.py uses it)")
     ap.add_argument("--score-run", default=None, metavar="FOLDER",
                     help="score how the cast behaved in a recorded run (logs/runs/<stamp>...: its memory.json) and stop; nothing is run")
     args = ap.parse_args()
@@ -340,7 +340,7 @@ def main() -> None:
     with open(stem + ".json", "w", encoding="utf-8") as f:
         json.dump(sheet, f, ensure_ascii=False, indent=1)
     md = markdown(sheet, before)
-    for path in (stem + ".md", os.path.join(out_dir, "latest_eval.md")):
+    for path in (stem + ".md",) + (() if args.out else (os.path.join(out_dir, "latest_eval.md"),)):
         with open(path, "w", encoding="utf-8") as f:
             f.write(md)
     print("\n" + md)

@@ -133,5 +133,124 @@ def test_a_bake_off_runs_end_to_end_on_the_scripted_opponent(tmp_path):
 def test_a_sheet_carries_no_folder_of_this_machine(tmp_path):
     """Sheets are committed to a public repository."""
     inside = os.path.join(ROOT, "scriptoutputs", "bakeoff_x", "haiku")
-    assert bake_off.in_repo(inside) == os.path.join("scriptoutputs", "bakeoff_x", "haiku")
+    assert bake_off.in_repo(inside) == "scriptoutputs/bakeoff_x/haiku", "the same on every machine"
     assert bake_off.in_repo(str(tmp_path / "haiku")) == str(tmp_path / "haiku"), "outside the repository it is left alone"
+    args = SimpleNamespace(house=bake_off.CAST, seeds="1700", repeats=1, turns=4)
+    cmd = bake_off.command_for({"provider": "script", "model": "fixed", "name": "haiku"}, args, inside, 0.25)
+    assert cmd[cmd.index("--out") + 1] == "scriptoutputs/bakeoff_x/haiku"
+
+
+def _openai_answer(stop):
+    return {"model": "m", "choices": [{"finish_reason": stop, "message": {"content": ' {"say": "x"} '}}],
+            "usage": {"prompt_tokens": 10, "completion_tokens": 4}}
+
+
+@pytest.mark.parametrize("call", ["call_xai", "call_local"])
+def test_xai_and_local_report_why_they_stopped(monkeypatch, call):
+    monkeypatch.setattr(c, "_http_json", lambda url, head, body=None: _openai_answer("length"))
+    assert getattr(c, call)("decide", "m") == '{"say": "x"}'
+    assert c.LAST_USAGE["stop"] == "length", "an answer cut off at the limit must be countable"
+    monkeypatch.setattr(c, "_http_json", lambda url, head, body=None: {"choices": [{"message": {"content": "{}"}}]})
+    getattr(c, call)("decide", "m")
+    assert c.LAST_USAGE["stop"] == "", "a server that does not say is not a cut-off"
+
+
+def test_the_ceiling_and_the_cost_follow_the_turns():
+    book = bake_off.load()
+    opus = {x["name"]: x for x in book["contestants"]}["opus-low"]
+    at30 = bake_off.budget_for(opus, SimpleNamespace(budget=None, turns=30), book)
+    at60 = bake_off.budget_for(opus, SimpleNamespace(budget=None, turns=60), book)
+    assert at60 == pytest.approx(2 * at30, abs=0.02)
+
+
+def test_the_provider_message_is_shown_for_a_refused_schema():
+    line = 'HTTP 400 from https://api.anthropic.com/v1/messages: {"type":"error","error":{"message":"Enum value \'cloth\' does not match"}}'
+    assert bake_off.why_refused(line) == "Enum value 'cloth' does not match"
+    assert bake_off.why_refused("timed out") == "timed out" and bake_off.why_refused(None) == ""
+
+
+def test_dotenv_settings_names_only_the_brain_settings(tmp_path):
+    env = tmp_path / ".env"
+    env.write_text("XAI_API_KEY=secret\n# CEREBRO_OLD=1\nCEREBRO_THINKING=adaptive\n\nCEREBRO_EFFORT = low\n", encoding="utf-8")
+    assert bake_off.dotenv_settings(str(env)) == ["CEREBRO_THINKING", "CEREBRO_EFFORT"]
+    assert bake_off.dotenv_settings(str(tmp_path / "none")) == []
+
+
+ESTIMATE = bake_off.load()["estimate"]
+SCRIPT = [{"name": n, "set": "core", "provider": "script", "model": "fixed", "prices": [0, 0, 0], "env": {}} for n in ("a", "b")]
+
+
+@pytest.fixture
+def run_args(tmp_path, monkeypatch):
+    """cmd_run on two scripted contestants in tmp_path, with no .env setting and no subprocess."""
+    monkeypatch.setattr(bake_off, "load", lambda path=None: {"estimate": ESTIMATE, "contestants": SCRIPT})
+    monkeypatch.setattr(bake_off, "dotenv_settings", lambda path=None: [])
+    monkeypatch.setattr(bake_off, "write_report", lambda folder: os.path.join(folder, "comparison.md"))
+    return SimpleNamespace(smoke=False, only=None, seeds="1700", repeats=1, turns=3, budget=None, house=bake_off.CAST,
+                           dir=str(tmp_path), serial=False, no_check=True)
+
+
+
+def test_a_crash_in_one_contestant_is_a_failure_and_the_lane_goes_on(run_args, monkeypatch):
+    ran = []
+
+    def fake(c, args, folder, say, budget):
+        ran.append(c["name"])
+        if c["name"] == "a":
+            raise ValueError("boom")
+        return True
+
+    monkeypatch.setattr(bake_off, "run_one", fake)
+    assert bake_off.cmd_run(run_args) == 1, "a crash must not pass as success"
+    assert ran == ["a", "b"], "the lane goes on to its next contestant"
+
+
+def test_a_contestant_none_of_whose_calls_was_answered_has_failed(tmp_path, monkeypatch):
+    def fake_call(cmd, **kw):
+        sheet = {"summary": {"model": {"calls": 0, "errors": 12}, "agents": {}}}
+        (tmp_path / "haiku.json").write_text(json.dumps(sheet), encoding="utf-8")
+        return 0
+
+    monkeypatch.setattr(bake_off.subprocess, "call", fake_call)
+    args = SimpleNamespace(house=bake_off.CAST, seeds="1700", repeats=1, turns=3)
+    said = []
+    claude = {"name": "haiku", "provider": "anthropic", "model": "claude-haiku-5-5", "prices": [0.1, 0.01, 0.5], "env": {}}
+    assert bake_off.run_one(claude, args, str(tmp_path), said.append, 0.25) is False
+    assert "no model call was answered" in said[-1]
+
+
+def test_a_setting_in_dotenv_stops_the_run_before_anything_is_written(run_args, monkeypatch, tmp_path):
+    monkeypatch.setattr(bake_off, "dotenv_settings", lambda path=None: ["CEREBRO_THINKING"])
+    with pytest.raises(SystemExit, match="CEREBRO_THINKING"):
+        bake_off.cmd_run(run_args)
+    assert not (tmp_path / "plan.json").exists()
+
+
+def test_a_contestant_not_ready_leaves_no_plan(run_args, monkeypatch, tmp_path):
+    monkeypatch.setattr(bake_off, "check_one", lambda c: (False, "no key"))
+    run_args.no_check = False
+    with pytest.raises(SystemExit, match="nothing run"):
+        bake_off.cmd_run(run_args)
+    assert not (tmp_path / "plan.json").exists(), "the plan records what ran, not what was asked"
+
+
+@pytest.mark.parametrize("key,value", [("seeds", "7"), ("repeats", 2), ("cast", "Casa Aguirre")])
+def test_a_folder_played_another_way_is_refused(run_args, monkeypatch, tmp_path, key, value):
+    plan = {"seeds": "1700", "repeats": 1, "turns": 3, "cast": bake_off.CAST, "contestants": [], "budget_usd_per_run": {}}
+    plan[key] = value
+    (tmp_path / "plan.json").write_text(json.dumps(plan), encoding="utf-8")
+    monkeypatch.setattr(bake_off, "run_one", lambda *a: pytest.fail("nothing may run"))
+    with pytest.raises(SystemExit, match="would not compare"):
+        bake_off.cmd_run(run_args)
+
+
+def test_a_kept_sheet_keeps_the_ceiling_it_was_played_under(run_args, monkeypatch, tmp_path):
+    plan = {"seeds": "1700", "repeats": 1, "turns": 3, "cast": bake_off.CAST, "contestants": SCRIPT,
+            "budget_usd_per_run": {"a": 9.0, "b": 9.0}}
+    (tmp_path / "plan.json").write_text(json.dumps(plan), encoding="utf-8")
+    (tmp_path / "a.json").write_text("{}", encoding="utf-8")            # a was played; b was not
+    monkeypatch.setattr(bake_off, "run_one", lambda *a: True)
+    run_args.budget = 1.0
+    assert bake_off.cmd_run(run_args) == 0
+    kept = json.loads((tmp_path / "plan.json").read_text(encoding="utf-8"))["budget_usd_per_run"]
+    assert kept == {"a": 9.0, "b": 1.0}

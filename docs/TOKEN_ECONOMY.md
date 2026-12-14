@@ -113,7 +113,7 @@ Cost per decision assumes the measured call (4,600 in, 260 out) with 40% of the 
 2. ~~How many protagonists?~~ **Decided 2026-12-02: three** on the strong model at once.
 3. **A spend ceiling** per 100-turn run (today `CEREBRO_BUDGET_USD`, default 2 USD per brain).
 
-## 8. The bake-off (built 2026-12-14, branch `bake-off`; smoke-run on the local 8B and Claude, xAI to come)
+## 8. The bake-off (built 2026-12-14, branch `bake-off`; smoke-run on all three providers, full-run on the local 8B and Claude, xAI's full run to come)
 
 `tools/bake_off.py` plays the same cast (Casa Aguirre, Compañía de Algodón, El Gobernador), seeds (1700, 7, 42), repeats (2) and turns (30) with every contestant in `tools/bake_off_contestants.json`, each through `agent_eval.py` in its own process with its own model, thinking setting and prices, and writes one `comparison.md` beside the sheets: play (worth against the rules with its spread, orders passed, forecasts, the longest run of one move), answers (typed, fallbacks, repairs, errors, cut off, refused, schema refused, the model that actually answered) and cost and speed (per decision, per 100 turns, p95 seconds, tokens a call, cached share, budget stops).
 
@@ -122,14 +122,14 @@ Cost per decision assumes the measured call (4,600 in, 260 out) with 40% of the 
 **What had to change first** (the comparison would have been unfair without it):
 - `call_anthropic` now reports its usage (input with cache reads and writes, cached, output) and why it stopped; before, the ledger guessed four characters a token at grok-4.20's prices.
 - Thinking on Anthropic models is set by `CEREBRO_THINKING` (off | adaptive) and `CEREBRO_EFFORT`; unset is the model's own default, which on Haiku 5.5 is to think. Thinking is billed as output and counts against `max_tokens`, so a model that may think now gets 16,000 tokens of room (1,200 with thinking off; `CEREBRO_MAX_TOKENS` to change).
-- Every provider reports why an answer ended; answers cut off at the token limit and refusals are counted on the score sheet.
+- xAI, Claude and the local server report why an answer ended (Gemini does not yet); answers cut off at the token limit and refusals are counted on the score sheet.
 - Each run's spend ceiling is 2.5 times that contestant's estimate, so a dear model is not stopped half way and finished by the offline writer (`--budget` sets one ceiling for all).
 
 **Not done, on purpose.** No refusal fallback to another model: it would mix two models in one contestant; refusals are counted instead. No prompt caching on Anthropic calls: the briefing is one block, so there is no stable prefix to mark; splitting it is lever T1 for Anthropic, worth doing only if Claude wins.
 
 **Order.** `check` (free) → `run --smoke` (about 1.6 USD for the core set, most of it Opus and Sonnet; measures tokens, including reasoning) → `run --only` the cheap tiers and the local model → the strong tiers once the smoke figures confirm the estimate.
 
-**Smoke run, 2026-12-14** (`scriptoutputs/bakeoff_smoke_20261214/`: seed 1700, 4 turns, one run each; one run proves nothing about play, it checks that every setting answers and measures its tokens). The local 8B and the five Claude settings went through; Claude's part cost about 0.60 USD in all, including two runs thrown away while the schema below was found.
+**Smoke run, 2026-12-14** (`scriptoutputs/bakeoff_smoke_20261214/`: seed 1700, 4 turns, one run each; one run proves nothing about play, it checks that every setting answers and measures its tokens). The local 8B and the five Claude settings went through on this laptop, grok-4.20 with and without reasoning on the second; Claude's part cost about 0.60 USD in all, including two runs thrown away while the schema below was found.
 
 | Contestant | Calls | Typed | Cost a call USD | Out tokens a call | p95 s |
 |---|---|---|---|---|---|
@@ -139,10 +139,13 @@ Cost per decision assumes the measured call (4,600 in, 260 out) with 40% of the 
 | Sonnet, thinking off | 8 | 62.5% (3 text) | 0.0195 | 434 | 6.0 |
 | Sonnet, adaptive (medium) | 7 | 85.7% (1 text) | 0.0187 | 345 | 4.6 |
 | Opus, low effort | 6 | 100% | 0.043 | 704 | 8.6 |
+| grok-4.20 | 13 | 100% | 0.0071 | 422 | 4.5 |
+| grok-4.20, reasoning | 11 | 100% | 0.0235 | 6,618 | 102.4 |
 
 - **Anthropic refuses the decision schema**, so Claude answers with JSON asked for in the prompt, while xAI and the local server are held to the schema. First refusal: a type list beside an enum (`{"type": ["string", "null"], "enum": [...]}`). Rewritten as `anyOf`, it is refused again: 35 nullable or union-typed fields, more than Anthropic compiles. A schema Claude takes needs another shape (optional fields instead of required-and-nullable, fewer of them), which is a change to the order format: worth doing only if Claude wins. The score sheet shows the refusal in its own column; Sonnet's text fallbacks above are its cost.
 - **Adaptive thinking is not always thinking:** Sonnet at medium wrote fewer tokens with it than without; Haiku wrote six times more.
-- **The estimate was high:** about 6-8 calls in 4 turns (perhaps 45-60 in 30, not 90), and Claude's prompts measure about 7,400 tokens (its tokenizer, and the JSON instructions that stand in for the schema). Scaled from these calls, the Claude core set is about 28 USD for six runs each (Opus about 14) and the whole core set about 38, not 73. The first full runs will tell.
+- **The estimate was high:** about 6-8 calls in 4 turns (perhaps 45-60 in 30, not 90), and Claude's prompts measure about 7,400 tokens (its tokenizer, and the JSON instructions that stand in for the schema). Scaled from these calls, the Claude core set is about 28 USD for six runs each (Opus about 14) and the whole core set about 45, not 73, of which grok-4.20 with reasoning is about 12. The first full runs will tell.
+- **grok-4.20 with reasoning writes about 6,100 reasoning tokens a call**, four times the estimate's guess: its smoke run spent 0.258 USD against a 0.30 ceiling, and a 30-turn run comes to about 1.9 USD against a ceiling of about 2.2. Run it alone with an explicit ceiling, `run --only grok-4.20-reasoning --budget 3`, so a long run is not stopped half way and finished by the offline writer. Its p95 is about 100 seconds a call: a 30-turn run takes about an hour and a half.
 - **xAI cannot be reached from the corporate laptop** (`api.x.ai` fails the TLS handshake, `api.anthropic.com` connects): its contestants run from another machine, into the same folder (`run --dir scriptoutputs/bakeoff_smoke_20261214`, which refuses a run played otherwise), and the folder is committed so both machines fill one comparison.
 
 **Full run, local against Claude, 2026-12-14** (`scriptoutputs/bakeoff_20261214/`: seeds 1700, 7, 42, one run each, 30 turns; Claude held to Daniel's 5 USD of credit, so three runs rather than six and no Opus; xAI to follow from the second laptop into the same folder, with `--repeats 1`).
@@ -159,3 +162,7 @@ Cost per decision assumes the measured call (4,600 in, 260 out) with 40% of the 
 - Three runs a contestant: the spreads are wide, and only the differences larger than them stand (thinking against none; Claude with thinking against the local 8B).
 - "Typed %" on the sheet counts every call, reflections included; the text-fallback column is the measure of answers lost.
 - The local sheet was first stamped with another code version: an uncommitted edit (a Qwen local contestant) was saved to the brain while the run was going. The run imported the brain before it; the sheet carries a `code_version_note` with the proof.
+
+**QA review, 2026-12-14** (`docs/reviews/2026-12-14_c16-qa_bake-off.md`, RED). Fixed on the branch: the eval's help text that broke a guardrail test; a contestant that crashed, or none of whose calls was answered, is now a failure (exit 1), not "done"; a `CEREBRO_*` setting in `.env` stops the run (the brain loads `.env` into every contestant that leaves the setting unset); `plan.json` is written only after the readiness check, and a sheet already in the folder keeps the ceiling it was played under; `list` follows `--turns`; sheet paths use `/` on every machine; `--out` leaves `latest_eval.md` alone; the comparison shows the provider's own message for a refused schema. Two findings wait, with reasons:
+- *Any HTTP 400 or 422 is filed as "schema refused"* by the brain (`_with_schema`), whatever its cause, such as a bad thinking or effort setting. The fix belongs in `cerebro_cartagena.py`, which holds another session's uncommitted work (the Qwen contestant); it waits until that work is committed. Until then the comparison says so beside the column, and shows the provider's message.
+- *The code-version stamp hashes the files as checked out* (so CRLF and LF checkouts of one commit differ) *and leaves out the engine and economy files.* Changing the stamp now would give the second laptop's xAI sheets another stamp than this laptop's sheets in the same folder, and the comparison would flag them all as different code. It changes after the bake-off.
