@@ -175,6 +175,22 @@ Like `tools/art/art.py`, the gates are in code, and nothing moves to the next st
 | 4. Finish | Landmarks from their own specs (cathedral, palace, customs house, bastions), the people redone from approved art (Q2), sea and smoke in 3D, the stream overlay | Soak test passed; Daniel approves it for a stream | `static/`, `studio/` |
 | 5. Play | The human seat in 3D: walk your own head of house, give orders at your own desk | A seat game is played through in 3D | `tools/seat_play.py`'s page |
 
+**Stage 2, the order of work** (begun 2026-12-15, branch `vista-3d-stage2`):
+
+| Step | What | State |
+|---|---|---|
+| 2.1 | The ordinary house kit as data (`kit` in `studio/voxels.json`): wall palettes by kind of house, four doors, framed windows, short and long balconies on brackets, a lower wing on a share of houses, chimneys on workshops, roof courses in two tones. The real map carries no zones, so until now every house there took the one default white | First cut built 2026-12-15; pictures in `docs/shots/vista3d/2026-12-15/` (`10_`, `11_`). Colours are placeholders. Not yet through QA; not yet seen by Daniel |
+| 2.2 | The contact sheet: a page mode that stands one of every kind in a row, and `tools/voxel/voxel.py check` (every sprite id has a spec; every colour is in the palette; heights in range) | Not started |
+| 2.3 | Specs for what is still a plain box: landmarks (cathedral, palace, customs house, convents), the wall and bastions, quays, wells, crosses, the pillory | Not started; landmarks have no approved concept picture (Q10) |
+| 2.4 | The open stage-1 faults that the kit can answer: fused roofs (A1), the plaza's centre (D2), the tree against its neighbour (D3) | Not started |
+| 2.5 | The follow camera (`c`), bubbles in the follow view, day light from the turn's season | Not started |
+| 2.6 | The concept's palette into the data (Q9); contact sheet to QA, then to Daniel | Not started |
+
+**A departure from section 5, proposed, for Daniel to rule on:** the plan has a Python generator write one block model
+a sprite id into `static/voxels/`. Step 2.1 keeps the shaping in the browser, from the specs, as stage 1 did: a house's
+shape depends on its plot (its size, its wing, its colour by place), not only on its sprite id, so one model an id
+would lose the variety. The gate then checks the specs and the contact sheet's picture, not model files.
+
 **Against the MVP calendar.** The feature freeze is 2026-12-24 and the release candidate 2026-12-29
 (`RUN_REVIEW_2026-12-08.md`). Stages 0 and 1 change no rule and no golden figure, so they can run beside the
 release work behind their own URL. Stage 2 onwards is after the release candidate unless Daniel says otherwise (Q3). **He said otherwise on 2026-12-15,

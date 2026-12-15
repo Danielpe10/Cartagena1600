@@ -309,6 +309,33 @@
       null
     ]
   },
+  "kit": {
+    "about": "Stage 2 of docs/VISTA_3D_PLAN.md: the building kit. An ordinary house (a 'lime' body in kinds.rules) takes its looks from the first entry of 'houses' whose prefix matches its sprite id: 'walls' names a palette, 'door' a door, 'windows' how many beside the door on each side at most, 'balcony' none, short or long (two-storey houses only), 'wing' the share of such houses built with a lower wing at one end, 'chimney' a stack. The choice among a palette's colours, and whether a house has its wing, comes from a hash of its sprite and place: varied along a street, the same every run. Colours are placeholders until Daniel approves the contact sheet; the concept picture (approved for buildings and light) asks for ochre, pale blue, rose and beige on the larger houses, dark wooden balconies on brackets, tall dark doors and roof courses in two tones.",
+    "palettes": {
+      "town": ["#f1ead8", "#f1ead8", "#ead9b0", "#e8c77a", "#f1ead8", "#e6d3b8"],
+      "grand": ["#e8c77a", "#d9a35f", "#9cc3d5", "#e3a99a", "#f1ead8", "#dcc7a0"],
+      "trade": ["#f1ead8", "#e8c77a", "#dcc7a0", "#cdbb98"],
+      "work": ["#d8c9a8", "#cdbb98", "#c2a982"]
+    },
+    "wood": { "door": "#4a3320", "balcony": "#5b3a22", "rail": "#6b4a2a", "frame": "#e9dfc8", "opening": "#3a2a1c", "chimney": "#8d7f6a" },
+    "cloth": ["#b8794a", "#a8503a", "#c9b27a", "#7d8f6a"],
+    "doors": {
+      "plain": { "w": 2, "h": 3 },
+      "arched": { "w": 2, "h": 3.5, "frame": true },
+      "great": { "w": 3, "h": 4.5, "frame": true },
+      "wide": { "w": 4, "h": 3, "awning": true }
+    },
+    "houses": [
+      { "prefix": ["casona", "hacienda", "casa_balcon"], "walls": "grand", "door": "great", "windows": 2, "balcony": "long", "wing": 0.3 },
+      { "prefix": ["casa_alta", "casa_esquina", "escritorio"], "walls": "grand", "door": "arched", "windows": 1, "balcony": "short", "wing": 0.25 },
+      { "prefix": ["casa_tienda", "confiteria", "sastreria", "botica"], "walls": "trade", "door": "wide", "windows": 1, "balcony": "short" },
+      { "prefix": ["taberna", "meson", "posada"], "walls": "trade", "door": "arched", "windows": 2, "balcony": "long", "wing": 0.4 },
+      { "prefix": ["taller", "panaderia", "ahumadero"], "walls": "work", "door": "wide", "windows": 1, "chimney": true, "wing": 0.3 },
+      { "prefix": ["granero", "bodega"], "walls": "work", "door": "great", "windows": 0 },
+      { "prefix": ["casa_baja"], "walls": "town", "door": "plain", "windows": 1, "wing": 0.4 },
+      { "prefix": [""], "walls": "town", "door": "plain", "windows": 1 }
+    ]
+  },
   "light": {
     "sky": "#9cc9e6",
     "fog": "#cfe3ee",

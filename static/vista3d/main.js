@@ -205,26 +205,65 @@ function buildHouse(p, sp, rule, H) {
     if (wall) for (let x = x0; x < x1 - 0.01; x += 2 * B) box(x, H + B * 0.5, z1 - B, Math.min(x1, x + B), H + B * 1.25, z1, VOX.roofs.stone, jit);
     return;
   }
-  const roofCol = VOX.roofs[rule.roof] || VOX.roofs.tile;
-  const steps = Math.max(1, Math.round(H * VOX.scale.roof_share / B));
-  const Hb = snapB(H - steps * B);
-  box(x0, 0, z0, x1, Hb, z1, body, jit);
-  const alongX = (x1 - x0) >= (z1 - z0), o = rule.roof === 'thatch' ? B : B * 0.5;
-  const half = (alongX ? (z1 - z0) : (x1 - x0)) / 2 + o, cut = half / (steps + 0.6);
-  for (let i = 0; i < steps; i++) {                                // a stepped gable along the long side
-    const y0 = Hb + i * B, y1 = y0 + B, k = i * cut;
-    if (alongX) box(x0 - o, y0, z0 - o + k, x1 + o, y1, z1 + o - k, roofCol, jit - i * 0.02);
-    else box(x0 - o + k, y0, z0 - o, x1 + o - k, y1, z1 + o, roofCol, jit - i * 0.02);
+  const K = VOX.kit || {}, spec = kitFor(p.sprite), h = hash(p.sprite + ':' + p.c + ',' + p.r);
+  const walls = rule.body === 'lime' && spec.walls && (K.palettes || {})[spec.walls];
+  const wallCol = walls ? walls[h % walls.length] : body;
+  const alongX = (x1 - x0) >= (z1 - z0), long = alongX ? x1 - x0 : z1 - z0;
+  // a lower wing at one end of the long side (kit: 'wing' is the share of such houses that have one)
+  let mx0 = x0, mx1 = x1, mz0 = z0, mz1 = z1;
+  if (spec.wing && long >= 1.5 && (h >>> 8) % 100 < spec.wing * 100) {
+    const cut = snapB(long * 0.36), far = (h >>> 16) & 1, Hw = snapB(H * 0.68);
+    let wx0 = x0, wx1 = x1, wz0 = z0, wz1 = z1;
+    if (alongX) { if (far) { mx1 = x1 - cut; wx0 = mx1; } else { mx0 = x0 + cut; wx1 = mx0; } }
+    else if (far) { mz0 = z0 + cut; wz1 = mz0; } else { mz1 = z1 - cut; wz0 = mz1; }
+    roofed(wx0, wz0, wx1, wz1, Hw, rule.roof, wallCol, jit - 0.02);
   }
-  if (rule.body === 'lime' || rule.body === 'stone') {             // a door on the street face the camera sees
-    const cx = (x0 + x1) / 2;
-    box(cx - B, 0, z1, cx + B, Math.min(Hb * 0.7, 3 * B), z1 + 0.03, '#4a3320');
-    if (rule.body === 'lime' && Hb >= 1.4) {                       // two storeys: Cartagena's wooden balcony
-      const y = snapB(Hb * 0.55);
-      box(x0 + (x1 - x0) * 0.18, y, z1, x1 - (x1 - x0) * 0.18, y + B * 0.4, z1 + B * 0.8, '#5b3a22');
-      box(x0 + (x1 - x0) * 0.18, y + B * 0.4, z1 + B * 0.7, x1 - (x1 - x0) * 0.18, y + B * 1.6, z1 + B * 0.8, '#6b4a2a');
+  const Hb = roofed(mx0, mz0, mx1, mz1, H, rule.roof, wallCol, jit);
+  if (rule.body !== 'lime' && rule.body !== 'stone') return;       // huts and stalls: no door, window or balcony
+  const W = K.wood || {}, cx = (mx0 + mx1) / 2, wide = mx1 - mx0, two = Hb >= 1.4;
+  const front = (xa, ya, xb, yb, col, out) => box(xa, ya, mz1, xb, yb, mz1 + out, col);   // on the street face the camera sees
+  // the door: plain, arched (a pale frame), great (tall and wide, framed) or wide (a shop's opening under an awning)
+  const lime = rule.body === 'lime';                               // a stone landmark keeps a great door and nothing else until it has its own spec
+  const D = (K.doors || {})[lime ? spec.door : 'great'] || { w: 2, h: 3 };
+  const dw = Math.min(D.w * B, wide - 2 * B) / 2, dh = Math.min(D.h * B, snapB(Hb * (two ? 0.5 : 0.75)));
+  if (D.frame) front(cx - dw - B * 0.5, 0, cx + dw + B * 0.5, dh + B * 0.5, W.frame || '#e9dfc8', 0.02);
+  front(cx - dw, 0, cx + dw, dh, W.door || '#4a3320', 0.04);
+  if (D.awning) box(cx - dw - B, dh + B * 0.5, mz1, cx + dw + B, dh + B, mz1 + 3 * B, (K.cloth || ['#b8794a'])[h % (K.cloth || [0]).length]);
+  // windows: a dark opening in a pale frame, beside the door and, on two storeys, above
+  const win = (x, y) => { front(x - B * 0.75, y - B * 0.25, x + B * 0.75, y + B * 1.75, W.frame || '#e9dfc8', 0.02); front(x - B * 0.5, y, x + B * 0.5, y + B * 1.5, W.opening || '#3a2a1c', 0.04); };
+  if (!lime) return;
+  const n = Math.max(0, Math.min(spec.windows == null ? 1 : spec.windows, Math.floor((wide / 2 - dw - B) / (2 * B))));
+  for (let k = 1; k <= n; k++) { const off = dw + k * 2 * B - B * 0.25; win(cx - off, B * 1.5); win(cx + off, B * 1.5); }
+  if (two) {
+    const yb = snapB(Hb * 0.55), bal = spec.balcony || 'none';
+    const up = Math.max(1, Math.min(3, Math.floor(wide / (3 * B)) - 1));
+    for (let k = 0; k < up; k++) win(mx0 + wide * (k + 1) / (up + 1), yb + B * 0.5);
+    if (bal !== 'none' && wide >= 5 * B) {                                           // Cartagena's wooden balcony: a floor on brackets, a rail
+      const inset = bal === 'long' ? B * 0.5 : wide * 0.22, bx0 = mx0 + inset, bx1 = mx1 - inset;
+      box(bx0, yb, mz1, bx1, yb + B * 0.4, mz1 + B, W.balcony || '#5b3a22');
+      box(bx0, yb + B * 0.4, mz1 + B * 0.85, bx1, yb + B * 1.5, mz1 + B, W.rail || '#6b4a2a');
+      for (const x of [bx0, bx1 - B * 0.4]) box(x, yb - B, mz1, x + B * 0.4, yb, mz1 + B * 0.6, W.balcony || '#5b3a22');
     }
   }
+  if (spec.chimney) { const x = mx0 + wide * 0.25, z = (mz0 + mz1) / 2; box(x, Hb, z, x + B, H + B * 1.5, z + B, W.chimney || '#8d7f6a'); }
+}
+function kitFor(id) {
+  for (const k of ((VOX.kit || {}).houses) || []) if (k.prefix.some(pre => id.startsWith(pre))) return k;
+  return {};
+}
+// a body with a stepped gable along its long side, the courses in two tones; gives back the height of the walls
+function roofed(x0, z0, x1, z1, H, roof, wallCol, jit) {
+  const roofCol = VOX.roofs[roof] || VOX.roofs.tile;
+  const steps = Math.max(1, Math.round(H * VOX.scale.roof_share / B)), Hb = snapB(H - steps * B);
+  box(x0, 0, z0, x1, Hb, z1, wallCol, jit);
+  const alongX = (x1 - x0) >= (z1 - z0), o = roof === 'thatch' ? B : B * 0.5;
+  const half = (alongX ? (z1 - z0) : (x1 - x0)) / 2 + o, cut = half / (steps + 0.6);
+  for (let i = 0; i < steps; i++) {
+    const y0 = Hb + i * B, y1 = y0 + B, k = i * cut, tone = jit - (i % 2 ? 0.045 : 0) - i * 0.008;
+    if (alongX) box(x0 - o, y0, z0 - o + k, x1 + o, y1, z1 + o - k, roofCol, tone);
+    else box(x0 - o + k, y0, z0 - o, x1 + o - k, y1, z1 + o, roofCol, tone);
+  }
+  return Hb;
 }
 function buildShip(p, H) {
   const S = VOX.ships, alongX = p.w >= p.d;
