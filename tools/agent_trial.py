@@ -27,10 +27,11 @@ def worth(agent, base_prices):
     return agent.gold + config.AGENT_WORTH_STOCK_FACTOR * sum(q * base_prices.get(g, 0.0) for g, q in agent.inventory.items())
 
 
-def run(seed, scenario, turns, houses=None, provider="offline", budget=1.0, quiet=False, every=3, watch=None):
+def run(seed, scenario, turns, houses=None, provider="offline", budget=1.0, quiet=False, every=3, watch=None, record=None):
     """houses: list of model-driven houses (the cast), or None for rules only. watch: the houses whose state is kept
     turn by turn in status["timeline"] (default: the cast); give the cast here for a rules-only play, so that the
-    two plays of a seed can be set side by side over the game, not only at its end."""
+    two plays of a seed can be set side by side over the game, not only at its end. record: a folder for the
+    play's record (c1600/brain/run_log.py): every call, order, message and turn of the world; it changes no play."""
     import importlib
     from c1600.orders import agent_actions; from c1600.sim import resources
     importlib.reload(agent_actions)                      # fresh override table per run
@@ -61,6 +62,12 @@ def run(seed, scenario, turns, houses=None, provider="offline", budget=1.0, quie
                                   governor_every=0, budget_usd=budget, seed=seed)
         brain.decide_every = every
         agent_actions.wire(brain, sim, brain_mod.GOOD_ES)
+    rec, minds = None, {}
+    if record:
+        from c1600.brain import run_log
+        rec = run_log.RunLog(record)
+        if brain is not None:
+            brain.recorder = rec
     orders, seen = [], 0
     world = {"gremio_events": [], "messages": {}, "petitions": {}, "unexplained_max": 0.0}
     def note(tl):
@@ -98,10 +105,25 @@ def run(seed, scenario, turns, houses=None, provider="offline", budget=1.0, quie
                                      "stock": round(sum(a.inventory.values()), 1), "bankrupt": bool(a.bankrupt),
                                      "mando": float(p.get("mando") or 0.0), "honra": float(p.get("honra") or 0.0),
                                      "sombra": float(p.get("sombra") or 0.0)})
+        if rec is not None:
+            try:
+                rec.write("turns", run_log.world_row(sim, tl, worth))
+            except Exception:
+                rec.failed += 1
         if brain is None:
             continue
         agent_actions.expire(sim, sim.turn)
         brain.submit(tl)
+        if rec is not None:        # a house's plan, creed and lessons, each time they change
+            try:
+                for h, m in brain.mem.items():
+                    now = {"plan": (getattr(m, "plan", None) or {}).get("text"), "creed": getattr(m, "creed", ""),
+                           "lessons": [l.get("text") for l in getattr(m, "lessons", None) or []]}
+                    if now != minds.get(h):
+                        minds[h] = now
+                        rec.write("memory", dict({"turn": int(tl["turn"]), "house": h}, **now))
+            except Exception:
+                rec.failed += 1
         for t in brain.thoughts_since(seen):
             seen = t["id"]
             orders.append({k: t.get(k) for k in ("turn", "name", "action", "action_applied", "action_result",
@@ -141,6 +163,12 @@ def run(seed, scenario, turns, houses=None, provider="offline", budget=1.0, quie
         status["report"] = brain.run_report(turns=turns)
     status["world"] = world
     status["timeline"] = timeline
+    if rec is not None:
+        try:
+            rec.finish({"seed": seed, "turns": turns, "cast": houses, "provider": provider if houses else "rules",
+                        "budget_stopped_turn": status.get("budget_stopped_turn")})
+        except Exception:
+            pass
     return table, orders, status, memory
 
 

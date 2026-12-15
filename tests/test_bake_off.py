@@ -31,7 +31,7 @@ def sent(monkeypatch):
         return log.answer
 
     monkeypatch.setattr(c, "_http_json", fake)
-    for k in ("CEREBRO_THINKING", "CEREBRO_EFFORT", "CEREBRO_MAX_TOKENS"):
+    for k in ("CEREBRO_THINKING", "CEREBRO_EFFORT", "CEREBRO_MAX_TOKENS", "CEREBRO_THINKING_DISPLAY"):
         monkeypatch.delenv(k, raising=False)
     c._schema_refused.pop("anthropic", None)
     return log
@@ -39,7 +39,8 @@ def sent(monkeypatch):
 
 def test_claude_reports_its_usage_and_why_it_stopped(sent):
     assert c.call_anthropic("decide", "claude-haiku-5-5") == '{"say": "hola"}', "thinking blocks carry no answer"
-    assert c.LAST_USAGE == {"in": 550, "out": 30, "reasoning": 0, "model": "claude-haiku-5-5", "cached": 400, "stop": "end_turn"}
+    assert c.LAST_USAGE == {"in": 550, "out": 30, "reasoning": 0, "model": "claude-haiku-5-5", "cached": 400, "stop": "end_turn",
+                            "cache_written": 50, "thinking": ""}
     body = sent.bodies[-1]
     assert "thinking" not in body and "output_config" not in body, "nothing set: the model's own default"
     assert body["max_tokens"] == 16000, "a model that may think gets room to think and still answer"
@@ -232,6 +233,31 @@ def test_a_contestant_not_ready_leaves_no_plan(run_args, monkeypatch, tmp_path):
     with pytest.raises(SystemExit, match="nothing run"):
         bake_off.cmd_run(run_args)
     assert not (tmp_path / "plan.json").exists(), "the plan records what ran, not what was asked"
+
+
+@pytest.mark.parametrize("change", [{"code_version": "0000000000"}, {"git": {"commit": "000000000000", "state": "clean"}},
+                                    {"git": {"commit": None, "state": "ffffffffff"}}])
+def test_a_folder_played_on_other_code_is_refused(run_args, monkeypatch, tmp_path, change):
+    import agent_eval
+    git = agent_eval.git_state()
+    plan = {"seeds": "1700", "repeats": 1, "turns": 3, "cast": bake_off.CAST, "contestants": [], "budget_usd_per_run": {},
+            "code_version": agent_eval.code_version(), "git": git}
+    plan.update({k: (dict(git, **{x: y for x, y in v.items() if y is not None}) if k == "git" else v) for k, v in change.items()})
+    (tmp_path / "plan.json").write_text(json.dumps(plan), encoding="utf-8")
+    monkeypatch.setattr(bake_off, "run_one", lambda *a: pytest.fail("nothing may run"))
+    with pytest.raises(SystemExit, match="would not compare"):
+        bake_off.cmd_run(run_args)
+
+
+def test_a_new_attempt_sets_the_failed_ones_record_aside(tmp_path, monkeypatch):
+    old = tmp_path / "a_record" / "seed1" / "model"
+    old.mkdir(parents=True)
+    (old / "calls.jsonl").write_text("{}\n", encoding="utf-8")
+    monkeypatch.setattr(bake_off.subprocess, "call", lambda *a, **k: 1)
+    said = []
+    assert bake_off.run_one(SCRIPT[0], SimpleNamespace(house=bake_off.CAST, seeds="1", repeats=1, turns=1), str(tmp_path), said.append, 0.1) is False
+    aside = [p for p in os.listdir(tmp_path) if p.startswith("a_record_failed_")]
+    assert len(aside) == 1 and not (tmp_path / "a_record").exists() and any("earlier attempt" in s for s in said)
 
 
 @pytest.mark.parametrize("key,value", [("seeds", "7"), ("repeats", 2), ("cast", "Casa Aguirre")])

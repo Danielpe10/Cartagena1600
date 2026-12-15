@@ -15,6 +15,10 @@ scriptoutputs/*
 !scriptoutputs/eval_*.md
 !scriptoutputs/bakeoff_*/
 scriptoutputs/bakeoff_*/*.log
+# the run records: prompts, answers and the world each turn are large, and the machine record names programs
+scriptoutputs/bakeoff_*/*_record*/**/journal.jsonl.gz
+scriptoutputs/bakeoff_*/*_record*/**/turns.jsonl.gz
+scriptoutputs/bakeoff_*/*_record*/machine.jsonl
 static/music/_to_delete/
 studio/maps/*.grid.json
 static/_to_delete/

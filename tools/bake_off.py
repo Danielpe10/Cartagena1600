@@ -187,6 +187,66 @@ def unanswered(c, stem):
     return None
 
 
+def no_folders(text):
+    """The text with every path cut to its last part ("-m C:/x/y/model.gguf" -> "-m model.gguf"): the operator
+    pastes launch flags here, and plans are committed."""
+    import re
+    last = lambda m: re.split(r"[\\/]", m.group(0))[-1]
+    # a quoted path first (it may hold spaces), then a bare one
+    text = re.sub(r"(?<=[\"'])(?:[A-Za-z]:)?(?:[\\/][^\\/\"']+)+(?=[\"'])", last, text or "")
+    return re.sub(r"(?:[A-Za-z]:)?(?:[\\/][^\\/\s\"']+)+", last, text)
+
+
+def server_props(c):
+    """What a local server says of itself (llama.cpp's /props), for the plan: the context, the slots, the model's
+    file name and its sampling defaults. The file's folder is dropped: plans are committed. C16_LOCAL_SERVER_NOTE
+    carries what the server does not tell (its launch flags), as the operator types them."""
+    url = (c.get("env") or {}).get("CEREBRO_LOCAL_URL") or os.environ.get("CEREBRO_LOCAL_URL", "http://127.0.0.1:8090/v1")
+    out = {"note": no_folders(os.environ.get("C16_LOCAL_SERVER_NOTE", ""))}
+    try:
+        p = _get(url.rstrip("/").rsplit("/v1", 1)[0] + "/props", {}, 5)
+        d = p.get("default_generation_settings") or {}
+        out.update({"model_file": os.path.basename(str(p.get("model_path") or "").replace("\\", "/")),
+                    "total_slots": p.get("total_slots"), "n_ctx": d.get("n_ctx"), "build": p.get("build_info"),
+                    "params": {k: v for k, v in (d.get("params") or {}).items()
+                               if isinstance(v, (int, float, bool)) or k in ("reasoning_format", "chat_format")}})
+    except Exception as e:
+        out["props_error"] = "{}: {}".format(type(e).__name__, str(e)[:120])
+    return out
+
+
+SLOW_WRITE = 15.0        # tokens a second: under this for three calls running, a local run is flagged
+
+
+def slow_stretches(record_dir):
+    """Stretches of three or more calls in a row a local model wrote under SLOW_WRITE tokens a second, from the
+    plays' call records: [{"play", "from", "to", "calls", "tokens_per_second"}]. The machine's own record
+    (machine.jsonl, beside them) says what it was doing then."""
+    from c1600.brain import run_log
+    found = []
+    for root, _dirs, files in os.walk(record_dir):
+        if "calls.jsonl" not in files:
+            continue
+        run, rows = [], run_log.read(root, "calls") + [None]
+        for r in rows:
+            speed = ((r or {}).get("timings") or {}).get("predicted_per_second")
+            if r is not None and speed is not None and speed < SLOW_WRITE:
+                run.append(r)
+                continue
+            if len(run) >= 3:
+                found.append({"play": in_repo(root), "from": run[0]["started"], "to": run[-1]["started"], "calls": len(run),
+                              "tokens_per_second": round(sum(x["timings"]["predicted_per_second"] for x in run) / len(run), 1)})
+            run = []
+    return found
+
+
+def code_of(plan):
+    """The code a plan was played on, as one line: the stamp of the nine versioned files, the commit, and the
+    state of the files that play (agent_eval.git_state): all three must match for two sittings to share a folder."""
+    g = plan.get("git") or {}
+    return "{} (commit {}, {})".format(plan.get("code_version"), g.get("commit") or "?", g.get("state") or "?")
+
+
 def run_one(c, args, folder, say, budget):
     stem = os.path.join(folder, c["name"])
     if os.path.exists(stem + ".json"):
@@ -198,9 +258,37 @@ def run_one(c, args, folder, say, budget):
         return True
     t0 = time.time()
     say("{}: started ({} {})".format(c["name"], c["provider"], c["model"]))
-    with open(stem + ".log", "w", encoding="utf-8") as log:
-        code = subprocess.call(command_for(c, args, stem, budget), cwd=ROOT, env=env_for(c), stdout=log, stderr=subprocess.STDOUT)
+    # Every play's record (calls, prompts and answers, orders, messages, the world each turn) goes beside the sheet;
+    # a local model's run also gets the machine's own record, to explain a slow stretch.
+    record = stem + "_record"
+    if os.path.exists(record):                   # no sheet, yet a record: an attempt that failed. Its record is set
+        aside = "{}_failed_{}".format(record, time.strftime("%Y%m%d_%H%M%S"))     # aside, not written over or into
+        os.rename(record, aside)
+        say("{}: an earlier attempt's record is kept as {}".format(c["name"], os.path.basename(aside)))
+    env = dict(env_for(c), C16_RECORD_DIR=in_repo(record))
+    sampler = None
+    if c["provider"] == "local":
+        os.makedirs(record, exist_ok=True)
+        sampler = subprocess.Popen([sys.executable, os.path.join(ROOT, "tools", "machine_sampler.py"),
+                                    os.path.join(record, "machine.jsonl"), "--parent", str(os.getpid())], cwd=ROOT,
+                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        with open(stem + ".log", "w", encoding="utf-8") as log:
+            code = subprocess.call(command_for(c, args, stem, budget), cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT)
+    finally:
+        if sampler is not None:
+            sampler.terminate()
     mins = (time.time() - t0) / 60
+    if c["provider"] == "local":
+        try:
+            slow = slow_stretches(record)
+            with open(os.path.join(record, "slow_stretches.json"), "w", encoding="utf-8") as f:
+                json.dump(slow, f, ensure_ascii=False, indent=1)
+            for s in slow:
+                say("{}: SLOW: {} calls in a row at {} tokens a second, {} to {} ({}); see machine.jsonl".format(
+                    c["name"], s["calls"], s["tokens_per_second"], s["from"], s["to"], s["play"]))
+        except Exception as e:
+            say("{}: the slow-stretch check failed ({}: {})".format(c["name"], type(e).__name__, str(e)[:120]))
     if code == 0 and os.path.exists(stem + ".json"):
         why = unanswered(c, stem)
         if why:
@@ -231,11 +319,24 @@ def cmd_run(args):
     plan = {"when": time.strftime("%Y-%m-%d %H:%M"), "seeds": args.seeds, "repeats": args.repeats, "turns": args.turns,
             "cast": args.house, "budget_usd_per_run": {c["name"]: budget_for(c, args, book) for c in chosen},
             "contestants": chosen, "reference": ref}
+    import agent_eval
+    # The code this sitting runs on, and where: a folder is filled from one code only (below). C16_MACHINE is a
+    # label the operator gives the machine ("laptop-a"); the machine's own name is not read, plans are committed.
+    plan.update({"code_version": agent_eval.code_version(), "git": agent_eval.git_state(), "scoring": agent_eval.SCORING,
+                 "machines": {c["name"]: os.environ.get("C16_MACHINE", "unnamed") for c in chosen},
+                 "local_server": {c["name"]: server_props(c) for c in chosen if c["provider"] == "local"}})
     plan_path = os.path.join(folder, "plan.json")
     if os.path.exists(plan_path):
         # A folder may be filled in several sittings (or on two machines): what it holds must have been played alike.
         with open(plan_path, encoding="utf-8") as f:
             old = json.load(f)
+        was, now = code_of(old), code_of(plan)
+        if old.get("code_version") and was != now:
+            raise SystemExit("{} was played on code {}; this checkout is {}: the sheets would not compare. "
+                             "Check out the same commit with the same changes, or use another --dir.".format(folder, was, now))
+        here = {c["name"] for c in chosen if not os.path.exists(os.path.join(folder, c["name"] + ".json"))}
+        for k in ("machines", "local_server"):           # what was noted for the sheets already here is kept
+            plan[k] = dict({n: v for n, v in plan[k].items() if n in here}, **{n: v for n, v in (old.get(k) or {}).items() if n not in here})
         differ = [k for k in ("seeds", "repeats", "turns", "cast") if str(old.get(k)) != str(plan[k])]
         if differ:
             raise SystemExit("{} was played with {}; this run asks for {}: the sheets would not compare. Use another --dir.".format(
@@ -266,6 +367,10 @@ def cmd_run(args):
     cap = sum(budget_for(c, args, book) * runs for c in chosen)
     print("{} contestant(s), {} runs each of {} turns; about {:.2f} USD in all, at most {:.2f} (the ceilings). Folder: {}".format(
         len(chosen), runs, args.turns, est, cap, folder), flush=True)
+    print("code: {}".format(code_of(plan)), flush=True)
+    if (plan.get("git") or {}).get("state") not in (None, "clean"):
+        print("NOT COMMITTED: {} file(s) that play differ from the commit; another machine cannot check out this code.".format(
+            len(plan["git"].get("changed_files") or []) + len(plan["git"].get("new_files") or [])), flush=True)
     lock = threading.Lock()
 
     def say(msg):
@@ -411,7 +516,9 @@ def row_of(name, sheet, contestant):
             "out_call": (m.get("tokens_out") or 0) / calls if calls else None,
             "cached_pct": 100.0 * (m.get("tokens_cached") or 0) / m["tokens_in"] if m.get("tokens_in") else None,
             "budget_stops": sum(1 for t in m.get("budget_stops") or [] if t is not None),
-            "minutes": (sheet.get("seconds") or 0) / 60, "code": sheet.get("code_version")}
+            "minutes": (sheet.get("seconds") or 0) / 60,
+            # the nine-file stamp, and from 2026-12-15 the commit and the state of the files that play with it
+            "code": code_of(sheet) if sheet.get("git") else sheet.get("code_version")}
 
 
 def write_report(folder):

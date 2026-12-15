@@ -33,14 +33,46 @@ VERSIONED = ["c1600/brain/cerebro_cartagena.py", "c1600/brain/house_memory.py", 
 
 
 def code_version() -> str:
+    """Ten hex digits over the versioned files, the same on every checkout of one commit: line endings are read as
+    LF (since 2026-12-15; before, one commit gave a different stamp on a CRLF checkout, so older sheets' stamps
+    are not comparable with these)."""
     h = hashlib.sha1()
     for f in VERSIONED:
         try:
             with open(os.path.join(ROOT, f), "rb") as fh:
-                h.update(fh.read())
+                h.update(fh.read().replace(b"\r\n", b"\n"))
         except OSError:
             pass
     return h.hexdigest()[:10]
+
+
+SCORING = "A28"          # balance = the lowest place on Caudal, Mando and Honra; Sombra beside it (DECISIONS.md)
+
+
+def git_state() -> dict:
+    """The commit the code was run from and whether the working tree differed from it; empty outside a checkout."""
+    import subprocess
+    try:
+        run = lambda *a: subprocess.run(["git"] + list(a), cwd=ROOT, capture_output=True, text=True, timeout=30,
+                                        encoding="utf-8", errors="replace").stdout
+        # What differs from the commit in the code that plays (c1600, tools): tracked files changed, and files git
+        # does not know yet. "state" is one hash over all of it, line endings read as LF: two checkouts play the
+        # same code when their commit and state are equal (code_version alone covers nine files).
+        lines = [l for l in run("status", "--porcelain", "--untracked-files=all", "--", "c1600", "tools").splitlines() if l.strip()]
+        changed = sorted(l[3:].strip().strip('"') for l in lines if not l.startswith("??"))
+        new = sorted(l[3:].strip().strip('"') for l in lines if l.startswith("??"))
+        h = hashlib.sha1()
+        for f in changed + new:
+            h.update(f.encode("utf-8"))
+            try:
+                with open(os.path.join(ROOT, f), "rb") as fh:
+                    h.update(fh.read().replace(b"\r\n", b"\n"))
+            except OSError:
+                h.update(b"(gone)")
+        return {"commit": run("rev-parse", "HEAD").strip()[:12], "changed_files": changed, "new_files": new,
+                "state": h.hexdigest()[:10] if changed or new else "clean"}
+    except Exception:
+        return {}
 
 
 # --------------------------------------------------------------------------- scripted opponent
@@ -392,14 +424,24 @@ def main() -> None:
     cast_in = [h.strip() for h in args.house.split(",") if h.strip()]
     runs, cast = [], None
     t0 = time.time()
+    # C16_RECORD_DIR: a folder for the plays' records (run_log.py), one subfolder a play: seed<seed>[_r<n>]/rules
+    # and .../model. Relative to the repository root when not absolute. Unset, nothing more is written.
+    record_dir = os.environ.get("C16_RECORD_DIR", "").strip()
+    if record_dir and not os.path.isabs(record_dir):
+        record_dir = os.path.join(ROOT, record_dir)
+    played = {}
     for seed in [s for s in seeds for _ in range(max(1, args.repeats))]:
+        played[seed] = played.get(seed, 0) + 1
+        rec = os.path.join(record_dir, "seed{}{}".format(seed, "" if args.repeats <= 1 else "_r{}".format(played[seed]))) if record_dir else None
         print("seed {}: rules ...".format(seed), flush=True)
         with contextlib.redirect_stdout(io.StringIO()):
-            base, _, base_status, _ = agent_trial.run(seed, args.scenario, args.turns, watch=cast_in)
+            base, _, base_status, _ = agent_trial.run(seed, args.scenario, args.turns, watch=cast_in,
+                                                      record=rec and os.path.join(rec, "rules"))
         print("seed {}: cast on {} ...".format(seed, args.provider), flush=True)
         with contextlib.redirect_stdout(io.StringIO()):
             trial, orders, status, memory = agent_trial.run(seed, args.scenario, args.turns, cast_in, args.provider,
-                                                            args.budget, quiet=True, every=args.every)
+                                                            args.budget, quiet=True, every=args.every,
+                                                            record=rec and os.path.join(rec, "model"))
         cast = list(memory.keys()) or cast_in
         cast = [h for h in agent_trial_names(cast_in, trial) if h]
         # The houses' own plans, lessons and expectations: the only record of why they played as they did.
@@ -417,7 +459,8 @@ def main() -> None:
             except ValueError:                            # another drive or a share: outside the repository anyway
                 continue
             kept[k] = kept[k] if rel.startswith("..") else rel.replace(os.sep, "/")
-    sheet = {"code_version": code_version(), "when": time.strftime("%Y-%m-%d %H:%M"), "args": kept,
+    sheet = {"code_version": code_version(), "git": git_state(), "scoring": SCORING,
+             "when": time.strftime("%Y-%m-%d %H:%M"), "args": kept,
              "cast": cast, "seconds": round(time.time() - t0), "runs": runs, "summary": summary(runs, cast)}
     before = json.load(open(args.compare, encoding="utf-8")) if args.compare else None
     out_dir = os.path.join(ROOT, "scriptoutputs")

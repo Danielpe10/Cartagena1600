@@ -1545,6 +1545,8 @@ _xai_model_cache: List[str] = []
 # Tokens of the most recent model call: {"in": n, "out": n, "reasoning": n, "cached": n, "model": id, "stop": why}.
 # Filled by the providers that report usage (xai, anthropic, local); read by Cerebro for the spend ledger.
 # "stop" is the provider's own word for why the answer ended ("length" / "max_tokens": cut off; "refusal").
+# "thinking" is the thinking text when the provider returns it (kept for the run's record only: it is never
+# read back into play), and "timings" a local server's own speeds.
 LAST_USAGE: Dict[str, Any] = {}
 
 
@@ -1580,7 +1582,8 @@ def call_xai(prompt: str, model: str, schema: Optional[dict] = None) -> str:
                        "out": int(u.get("completion_tokens", 0) or 0) + reasoning,
                        "reasoning": reasoning, "model": model,
                        "cached": int(((u.get("prompt_tokens_details") or {}).get("cached_tokens", 0)) or 0),
-                       "stop": d["choices"][0].get("finish_reason") or ""})
+                       "stop": d["choices"][0].get("finish_reason") or "",
+                       "thinking": str(d["choices"][0]["message"].get("reasoning_content") or "")})
     return d["choices"][0]["message"]["content"].strip()
 
 
@@ -1598,6 +1601,11 @@ def _anthropic_thinking(model: str) -> dict:
         out["thinking"] = {"type": "between_tools" if "sonnet-5-5" in model else "disabled"}
     elif mode == "adaptive":
         out["thinking"] = {"type": "adaptive"}
+        # CEREBRO_THINKING_DISPLAY=summarized asks for a summary of the thinking with the answer (billed the same);
+        # unset, the request is as it always was and the thinking comes back empty.
+        show = (os.environ.get("CEREBRO_THINKING_DISPLAY") or "").strip().lower()
+        if show:
+            out["thinking"]["display"] = show
     if effort:
         out["output_config"] = {"effort": effort}
     return out
@@ -1622,8 +1630,10 @@ def call_anthropic(prompt: str, model: str, schema: Optional[dict] = None) -> st
     # input_tokens counts only what was neither read from nor written to the cache. output_tokens already
     # holds the thinking, which the usage does not report apart (so "reasoning" stays 0 here).
     LAST_USAGE.update({"in": int(u.get("input_tokens") or 0) + read + wrote, "out": int(u.get("output_tokens") or 0),
-                       "reasoning": 0, "model": d.get("model") or model, "cached": read,
-                       "stop": d.get("stop_reason") or ""})
+                       "reasoning": 0, "model": d.get("model") or model, "cached": read, "cache_written": wrote,
+                       "stop": d.get("stop_reason") or "",
+                       "thinking": "\n".join(str(b.get("thinking") or "") for b in d.get("content", [])
+                                             if b.get("type") == "thinking").strip()})
     return "".join(b.get("text", "") for b in d.get("content", []) if b.get("type", "text") == "text").strip()
 
 
@@ -1669,7 +1679,10 @@ def call_local(prompt: str, model: str, schema: Optional[dict] = None) -> str:
     LAST_USAGE.update({"in": int(u.get("prompt_tokens", 0) or 0), "out": int(u.get("completion_tokens", 0) or 0),
                        "reasoning": 0, "model": d.get("model") or model or "local",
                        "cached": int(((u.get("prompt_tokens_details") or {}).get("cached_tokens", 0)) or 0),
-                       "stop": d["choices"][0].get("finish_reason") or ""})
+                       "stop": d["choices"][0].get("finish_reason") or "",
+                       "thinking": str(d["choices"][0]["message"].get("reasoning_content") or ""),
+                       "timings": {k: v for k, v in (d.get("timings") or {}).items()
+                                   if k in ("cache_n", "prompt_n", "prompt_per_second", "predicted_n", "predicted_per_second")}})
     return (d["choices"][0]["message"].get("content") or "").strip()
 
 
@@ -1752,6 +1765,10 @@ class Cerebro:
                       "cast_turns_rested": 0, "cast_turns_missed": 0, "woken_by_event": 0, "woken_by_checkin": 0}
         # One row per model call, for the run report (run_report): who, why, how long, what it cost.
         self.call_log: deque = deque(maxlen=20000)
+        # The run's record (run_log.RunLog), set by a runner that wants every call, order and message on disk.
+        # None, the brain writes nothing more than it always did. It never reads the record back.
+        self.recorder = None
+        self._page_sizes: Dict[str, Dict[str, int]] = {}     # per house: characters of each part of its last brief
         # Per house, over the whole run: decisions the model answered, and how many of them were HOLD.
         self.decided: Dict[str, Dict[str, int]] = {}
         self._warned_errors = 0
@@ -1979,6 +1996,12 @@ class Cerebro:
         if not r or not r.get("applied"):
             return False
         m.record_order(turn, r["text"], True, r["message"] + " (su voto de la elección pasada, mantenido)", standing=True)
+        if self.recorder is not None:
+            try:
+                self.recorder.write("orders", {"turn": turn, "house": name, "why": ["standing vote, no call"], "first_answer": None,
+                                               "repaired": False, "orders_written": [{"verb": "VOTE", "house": last}], "results": results})
+            except Exception:
+                pass
         try:
             with open(JOURNAL_FILE, "a", encoding="utf-8") as f:
                 f.write("\n[STANDING VOTE] TURN {} | no call: {} keeps its vote for {} (election of turn {})\n".format(
@@ -2008,7 +2031,7 @@ class Cerebro:
                 self.stats["calls"] += 1
                 acct = self._account(prompt, raw)
                 self.stats["last_latency_s"] = round(time.time() - t0, 2)
-                self._record(kind, names, t0, acct)
+                self._record(kind, names, t0, acct, prompt=prompt, raw=raw)
                 typed = parse_json_decision(raw) if schema is not None and len(names) == 1 else None
                 if typed is not None:
                     parsed = {names[0]: typed}
@@ -2021,20 +2044,45 @@ class Cerebro:
             except Exception as e:
                 self.stats["errors"] += 1
                 self.stats["last_error"] = str(e)[:300]
-                self._record(kind, names, t0, None, e)
+                self._record(kind, names, t0, None, e, prompt=prompt)
                 self._log_error(kind, e)
         return raw, parsed, source
 
     def _record(self, kind: str, names: List[str], t0: float, acct: Optional[dict],
-                error: Optional[BaseException] = None) -> None:
+                error: Optional[BaseException] = None, prompt: str = "", raw: str = "") -> None:
         """One row of the call ledger. A call that failed costs nothing and carries its error."""
         a = acct or {}
-        self.call_log.append({"turn": self.stats.get("turns_seen", 0), "kind": kind, "names": list(names),
-                              "latency_s": round(time.time() - t0, 3), "ok": error is None,
-                              "error": "" if error is None else "{}: {}".format(type(error).__name__, str(error)[:160]),
-                              "tokens_in": a.get("in", 0), "tokens_cached": a.get("cached", 0),
-                              "tokens_out": a.get("out", 0), "cost_usd": a.get("cost_usd", 0.0),
-                              "model": a.get("model") or self.model or self.provider})
+        row = {"turn": self.stats.get("turns_seen", 0), "kind": kind, "names": list(names),
+               "latency_s": round(time.time() - t0, 3), "ok": error is None,
+               "error": "" if error is None else "{}: {}".format(type(error).__name__, str(error)[:160]),
+               "tokens_in": a.get("in", 0), "tokens_cached": a.get("cached", 0),
+               "tokens_out": a.get("out", 0), "cost_usd": a.get("cost_usd", 0.0),
+               "model": a.get("model") or self.model or self.provider}
+        self.call_log.append(row)
+        if self.recorder is not None:
+            self._record_call(row, t0, error, prompt, raw)
+
+    def _record_call(self, row: dict, t0: float, error: Optional[BaseException], prompt: str, raw: str) -> None:
+        """The same row to the run's record, with what the ledger leaves out: when, why it stopped, the sizes of
+        the brief's parts, the thinking; and the prompt and answer themselves to the journal."""
+        try:
+            u = dict(LAST_USAGE)          # cleared before each call, so what is here is this call's, failed or not
+            thinking = str(u.get("thinking") or "")
+            n = self.call_log and len(self.call_log) or 0
+            more = {"n": n, "started": time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(t0)),
+                    "provider": self.provider, "stop": u.get("stop") or "",
+                    "reported_in": int(u.get("in", 0) or 0), "reported_out": int(u.get("out", 0) or 0),
+                    "tokens_reasoning": int(u.get("reasoning", 0) or 0), "tokens_cache_written": int(u.get("cache_written", 0) or 0),
+                    "prompt_chars": len(prompt), "answer_chars": len(raw), "thinking_chars": len(thinking),
+                    "timings": u.get("timings") or {},
+                    "brief_chars": {name: self._page_sizes.get(name) or {} for name in row["names"]},
+                    "schema_refused": _schema_refused.get(self.provider, "")[:160]}
+            self.recorder.write("calls", dict(row, **more))
+            self.recorder.write("journal", {"n": n, "turn": row["turn"], "kind": row["kind"], "names": row["names"],
+                                            "prompt": prompt, "answer": raw, "thinking": thinking,
+                                            "error": row["error"]})
+        except Exception:                                 # the record never stops the play
+            pass
 
     def _log_error(self, where: str, e: BaseException) -> None:
         self._warned_errors += 1
@@ -2104,6 +2152,7 @@ class Cerebro:
     def _typed_orders(self, sp: dict, got: dict, city: dict, prompt: Optional[str], schema: Optional[dict]) -> Tuple[dict, List[dict]]:
         """Preview, one repair if the gates would refuse something, then commit. Returns (answer used, results)."""
         name, turn = sp["name"], city["turn"]
+        first = got                                        # the answer before any repair, for the run's record
         orders = got.get("orders") or []
         msgs = got.get("messages") or []
         if self.on_preview and prompt and (orders or msgs):
@@ -2153,6 +2202,17 @@ class Cerebro:
                 self.stats["messages_sent" if r["applied"] else "messages_refused"] = \
                     self.stats.get("messages_sent" if r["applied"] else "messages_refused", 0) + 1
             results = results + sent
+        if self.recorder is not None:
+            try:
+                self.recorder.write("orders", {"turn": turn, "house": name, "why": list(sp.get("_why") or []),
+                                               "first_answer": first, "repaired": got is not first,
+                                               "orders_written": got.get("orders") or [],
+                                               "results": [r for r in results if not r.get("message_")]})
+                for raw_m, r in zip(got.get("messages") or [], [r for r in results if r.get("message_")]):
+                    self.recorder.write("messages", {"turn": turn, "from": name, "written": raw_m, "applied": r.get("applied"),
+                                                     "text": r.get("text"), "result": r.get("message"), "effect": r.get("effect")})
+            except Exception:
+                pass
         return got, results
 
     def _take(self, sp: dict, parsed: Dict[str, dict], source: str, city: dict,
@@ -2219,13 +2279,19 @@ class Cerebro:
             d = self.decided.setdefault(name, {"decisions": 0, "holds": 0})
             d["decisions"] += 1
             d["holds"] += 1 if str(action or "").strip().upper().startswith("HOLD") else 0
-        return {
+        made = {
             "turn": city["turn"], "name": name, "kind": sp["kind"],
             "archetype": sp["archetype"], "plan": got["plan"], "avoid": got["avoid"],
             "action": action, "action_applied": applied, "action_result": result,
             "mood": got["mood"], "voice": got["voice"], "source": src,
             "why": sp.get("_why", []), "expect": "" if sp.get("_governor") else got.get("expect", ""),
         }
+        if self.recorder is not None:                      # every decision, whichever way it was answered
+            try:
+                self.recorder.write("decisions", made)
+            except Exception:
+                pass
+        return made
 
     def _brief_cast(self, tl: dict, city: dict, speakers: List[dict]) -> None:
         """Write this turn's facts into each cast house's memory and attach its tabs."""
@@ -2284,9 +2350,12 @@ class Cerebro:
             page = m.tabs(city["turn"])
             self.stats["memory_pages"] = self.stats.get("memory_pages", 0) + 1
             self.stats["memory_chars"] = self.stats.get("memory_chars", 0) + sum(len(x) + 1 for x in page)
-            sp["_tabs"] = (page + gremio_lines(tl, name, good, sorted(rivals)) + petition_lines(tl, name)
-                           + inbox_lines(tl, name) + relation_lines(tl, name) + household_lines(tl, name) + intel_lines(tl, name)
-                           + politics_lines(tl, name))
+            parts = [("memory", page), ("gremios", gremio_lines(tl, name, good, sorted(rivals))),
+                     ("petitions", petition_lines(tl, name)), ("letters", inbox_lines(tl, name)),
+                     ("relations", relation_lines(tl, name)), ("household", household_lines(tl, name)),
+                     ("intel", intel_lines(tl, name)), ("politics", politics_lines(tl, name))]
+            self._page_sizes[name] = {k: sum(len(x) + 1 for x in v) for k, v in parts}
+            sp["_tabs"] = [x for _k, v in parts for x in v]
             sp["_has_rival"] = bool(rivals)
             sp["_gremio_news"] = gremio_news(tl, name, good) + petition_news(tl, name) + inbox_news(tl, name) + politics_news(tl, name)
             self._succession(tl, name, sp, m)
@@ -2490,12 +2559,12 @@ class Cerebro:
                 raw = PROVIDER_CALLS[self.provider](prompt, self.model)
                 self.stats["calls"] += 1
                 acct = self._account(prompt, raw)
-                self._record("reflect", [m.name], t0, acct)
+                self._record("reflect", [m.name], t0, acct, prompt=prompt, raw=raw)
                 source = self.provider
             except Exception as e:
                 self.stats["errors"] += 1
                 self.stats["last_error"] = "reflect: {}".format(str(e)[:200])
-                self._record("reflect", [m.name], t0, None, e)
+                self._record("reflect", [m.name], t0, None, e, prompt=prompt)
                 self._log_error("reflect", e)
         if "CREED:" not in raw.upper() and "LESSON:" not in raw.upper():
             raw, source = m.offline_reflection(turn), "offline"
