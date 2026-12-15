@@ -20,6 +20,8 @@
 | Change the economy, or judge a change to it | `ECONOMY_JOURNAL.md` (how to write an entry, the scorecard, the scoreboard) |
 | Understand what households buy, substitutes, or why the staples run short | `ECONOMY_REVIEW_2026-12-09.md` |
 | Work on art, the map, the spectator view | `studio/README.md` (source of truth), `WORKSTREAM_ART.md` |
+| Build block shapes for the 3D view, or make it draw faster | `studio/guides/GUIDE_block_shapes_that_read.md`, `studio/guides/GUIDE_fast_city_and_crowd.md` (drafts; the 3D view itself is on branch `vista-3d`) |
+| Borrow a practice for the brain's model calls, or for how the studio, the crew and the game's agents are run | `GUIDE_model_patterns_for_us.md`, `GUIDE_running_our_agents.md` (drafts; ranked proposals, none built) |
 | Make the stream view feel alive: wind, clouds, smoke, sound, music rests | `FX_PLAN.md` (stages and gates; stage 1 on branch `fx-1`) |
 | Pick up the economy workstream's session log | `WORKSTREAM_ECONOMY_REVIEW.md` |
 | Know what groundwork comes before the next systems (gate, saved state, system registry) | `FOUNDATION_PLAN.md` |
@@ -54,6 +56,8 @@
 | `WORKSTREAM_ART.md` | Brief (Workstream B) | Open |
 | `FX_PLAN.md` | Plan: motion, weather and sound in the stream view, five stages with gates | Written 2026-12-07; stage 1 on branch `fx-1`, approved by Daniel 2026-12-07, not yet on `main` |
 | `studio/README.md`, `studio/crew/qc.md` | Art studio rules and QA | Source of truth for visual work |
+| `studio/guides/GUIDE_block_shapes_that_read.md`, `studio/guides/GUIDE_fast_city_and_crowd.md` | Working guides for the 3D view, restated in our own words from three books: shapes built from boxes that read at a distance; what to measure and what to try for frame rate and the crowd | Drafts written 2026-12-15; not approved by Daniel; nothing in them was measured or built. They name files that are on branch `vista-3d` and not yet on `main` |
+| `GUIDE_model_patterns_for_us.md`, `GUIDE_running_our_agents.md` | Working guides from two books: patterns for model calls against what the brain does; how the studio, the crew and the game's agents are run, with ranked proposals | Drafts written 2026-12-15; not approved by Daniel; statuses judged from reading the code, nothing run |
 | `CREW.md` | Who the seven review agents are and when to call each | Written 2026-12-03 |
 | `DECISIONS.md` | Index of Daniel's rulings and open questions, each with its source | Collected and corrected 2026-12-03; Daniel's rulings of that day added; not yet read through by Daniel as a whole |
 | `docs/reviews/` | The crew's notes, one file per review, named `YYYY-MM-DD_<agent>_<topic>.md` (one older note, `QA_2026-12-03_steps_0_1.md`, predates the pattern) | One note per review; a later note corrects an earlier one |
