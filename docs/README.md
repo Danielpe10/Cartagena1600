@@ -21,6 +21,7 @@
 | Understand what households buy, substitutes, or why the staples run short | `ECONOMY_REVIEW_2026-12-09.md` |
 | Work on art, the map, the spectator view | `studio/README.md` (source of truth), `WORKSTREAM_ART.md` |
 | Make the stream view feel alive: wind, clouds, smoke, sound, music rests | `FX_PLAN.md` (stages and gates; stage 1 on branch `fx-1`) |
+| Work on the 3D view of the city (blocks, box people, going down into a house) | `VISTA_3D_PLAN.md` (plan 2026-12-14, ruling V18; stage 1 built) |
 | Pick up the economy workstream's session log | `WORKSTREAM_ECONOMY_REVIEW.md` |
 | Know what groundwork comes before the next systems (gate, saved state, system registry) | `FOUNDATION_PLAN.md` |
 | Know which review agent to call (QA, versions, bridge, tracer, librarian, definitions, security) | `CREW.md`; their notes are in `docs/reviews/`; their rules in `crew/GUIDE.md` |
@@ -53,6 +54,7 @@
 | `WORKSTREAM_ECONOMY_REVIEW.md` | Brief and session log (Workstream A) | Open |
 | `WORKSTREAM_ART.md` | Brief (Workstream B) | Open |
 | `FX_PLAN.md` | Plan: motion, weather and sound in the stream view, five stages with gates | Written 2026-12-07; stage 1 on branch `fx-1`, approved by Daniel 2026-12-07, not yet on `main` |
+| `VISTA_3D_PLAN.md` | Plan: a second view of the city in 3D blocks, in the browser; four levels down to the inside of a house; stages 0-5 with gates; who does what (Claude, SJinn, Gemini, the local model, Grok) | Written 2026-12-14 on branch `vista-3d`; stage 1 built (`/vista3d`); Q1 to confirm |
 | `studio/README.md`, `studio/crew/qc.md` | Art studio rules and QA | Source of truth for visual work |
 | `CREW.md` | Who the seven review agents are and when to call each | Written 2026-12-03 |
 | `DECISIONS.md` | Index of Daniel's rulings and open questions, each with its source | Collected and corrected 2026-12-03; Daniel's rulings of that day added; not yet read through by Daniel as a whole |

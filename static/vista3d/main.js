@@ -1,0 +1,491 @@
+/* Cartagena 1600, the city in blocks: stage 1 of docs/VISTA_3D_PLAN.md.
+
+   A second view of the same simulation. It reads /api/spectate/map (tiles and the placed buildings),
+   /api/spectate/state (the houses and their errands), /api/spectate/thoughts, and its look from
+   /api/spectate/voxels (studio/voxels.json). It changes nothing in the game except by asking for the next
+   turn, as /spectate does (studio hard rule: the view only reads the simulation).
+
+   One picture tile is one unit: x = picture column, z = picture row, y up. The camera sits where the
+   isometric view's eye is (high column, high row), so the two views face the city the same way.
+
+   Stage 1 draws plain boxes: every building is a block body and a stepped roof, its height read from its own
+   2D sprite, so the skyline follows the approved art without new drawing. People are box figures drawn in
+   code (ruling V18). Everything static is one instanced mesh: one draw call for the whole city. */
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+const Q = new URLSearchParams(location.search);
+let SPEED = Math.max(3, parseFloat(Q.get('speed') || '12'));     // seconds a turn, as /spectate
+const SHOT = Q.get('shot');                                        // tools/qa/shots3d.py: fixed view, no turns
+let paused = Q.get('auto') === '0' || !!SHOT;
+const PANEL = Q.get('panel') !== '0';
+const CROWD = parseInt(Q.get('crowd') || '60', 10);
+const SHOW_FPS = Q.get('fps') === '1' || !!SHOT;
+
+const WALKABLE = new Set([1, 4, 5, 6, 7, 11, 14, 15, 16, 17]);   // as /spectate
+const T = { WATER: 0, STREET: 1, BUILDING: 2, WALL: 3 };
+const DIRS4 = [[1, 0], [0, 1], [-1, 0], [0, -1]];
+
+let MAP = null, VOX = null, SPR = {}, SIM_COLS = 80, SIM_ROWS = 48, VS = 1, COLS = 80, ROWS = 48, PLAN = false;
+let B = 0.25;                                                      // one block, in picture tiles
+let walk = null, walkList = [], state = null, lastThoughtId = 0, stepping = false, ended = null, turnStart = 0;
+let cityMesh = null, mapRev = null;
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+function hash(str) { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const rand = rng(1600);                                            // the crowd is the same every load
+async function getJSON(url, opt) { const r = await fetch(url, opt); if (!r.ok) throw new Error(url + ' ' + r.status); return r.json(); }
+const snapB = v => Math.max(B, Math.round(v / B) * B);             // a height in whole blocks
+
+/* ---------------------------------------------------------------- the scene */
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: !!SHOT });
+renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+$('stage').appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(35, 1, 0.3, 3000);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.maxPolarAngle = Math.PI * 0.46;                           // never under the ground
+controls.minDistance = 3; controls.maxDistance = 420;
+const sun = new THREE.DirectionalLight(0xffffff, 2.2);
+const hemi = new THREE.HemisphereLight(0xffffff, 0x8a7350, 1.1);
+scene.add(sun, sun.target, hemi);
+
+function resize() {
+  const w = window.innerWidth, h = window.innerHeight;
+  renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', resize);
+
+/* ---------------------------------------------------------------- the map */
+function tileAt(c, r) {                                            // tile code of a picture tile (as /spectate)
+  const sc = (c / VS) | 0, sr = (r / VS) | 0;
+  let t = MAP.tiles[sr * SIM_COLS + sc];
+  for (const w of MAP.sea || []) if (sc >= w.c && sc < w.c + w.w && sr >= w.r && sr < w.r + w.h) t = T.WATER;
+  if (!PLAN && t === T.WALL && !(sc === 0 || sr === 0 || sc === SIM_COLS - 1 || sr === SIM_ROWS - 1)) return T.STREET;
+  return t;
+}
+function zoneAt(c, r) {
+  const sc = Math.min(SIM_COLS - 1, Math.max(0, (c / VS) | 0)), sr = Math.min(SIM_ROWS - 1, Math.max(0, (r / VS) | 0));
+  return (MAP.zones || [])[sr * SIM_COLS + sc] || 'default';
+}
+function computeWalk() {
+  walk = new Uint8Array(COLS * ROWS);
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) walk[r * COLS + c] = WALKABLE.has(tileAt(c, r)) ? 1 : 0;
+  for (const p of MAP.placements || []) {                          // a building on a walkable tile blocks it
+    if (p.walk) continue;
+    for (let j = 0; j < p.d; j++) for (let i = 0; i < p.w; i++) {
+      const c = p.c + i, r = p.r + j;
+      if (c >= 0 && r >= 0 && c < COLS && r < ROWS) walk[r * COLS + c] = 0;
+    }
+  }
+  walkList = [];
+  for (let i = 0; i < walk.length; i++) if (walk[i]) walkList.push(i);
+}
+function snapWalk(p) {
+  if (p[0] >= 0 && p[1] >= 0 && p[0] < COLS && p[1] < ROWS && walk[p[1] * COLS + p[0]]) return p;
+  for (let rad = 1; rad <= 16; rad++) for (let j = -rad; j <= rad; j++) for (let i = -rad; i <= rad; i++) {
+    if (Math.max(Math.abs(i), Math.abs(j)) !== rad) continue;
+    const c = p[0] + i, r = p[1] + j;
+    if (c >= 0 && r >= 0 && c < COLS && r < ROWS && walk[r * COLS + c]) return [c, r];
+  }
+  return p;
+}
+function vis(p, salt) { return snapWalk([p[0] * VS + (salt % VS), p[1] * VS + ((salt >> 3) % VS)]); }
+let fpPrev = null, fpQ = null, fpMark = null, fpGen = 0;
+function findPath(from, to, salt) {                                // breadth-first over the picture grid, as /spectate
+  from = snapWalk(from); to = snapWalk(to);
+  const s = from[1] * COLS + from[0], g = to[1] * COLS + to[0];
+  if (s === g) return [to];
+  if (!walk[s] || !walk[g]) return [];
+  const N = COLS * ROWS;
+  if (!fpPrev || fpPrev.length !== N) { fpPrev = new Int32Array(N); fpQ = new Int32Array(N); fpMark = new Uint32Array(N); fpGen = 0; }
+  const prev = fpPrev, q = fpQ, mark = fpMark, gen = ++fpGen; let qh = 0, qt = 0;
+  q[qt++] = s; prev[s] = s; mark[s] = gen;
+  const rot = (salt || 0) % 4;
+  while (qh < qt) {
+    const cur = q[qh++];
+    if (cur === g) break;
+    const cc = cur % COLS, cr = (cur / COLS) | 0;
+    for (let k = 0; k < 4; k++) {
+      const d = DIRS4[(k + rot) % 4], nc = cc + d[0], nr = cr + d[1];
+      if (nc < 0 || nr < 0 || nc >= COLS || nr >= ROWS) continue;
+      const n = nr * COLS + nc;
+      if (!walk[n] || mark[n] === gen) continue;
+      mark[n] = gen; prev[n] = cur; q[qt++] = n;
+    }
+  }
+  if (mark[g] !== gen) return [];
+  const path = [];
+  for (let cur = g; cur !== s; cur = prev[cur]) path.push([cur % COLS, (cur / COLS) | 0]);
+  return path.reverse();
+}
+
+/* ---------------------------------------------------------------- the city as boxes */
+const boxes = [];                                                  // [x0, y0, z0, x1, y1, z1, colour, jitter]
+const box = (x0, y0, z0, x1, y1, z1, col, jit = 0) => boxes.push([x0, y0, z0, x1, y1, z1, col, jit]);
+
+function ruleFor(id) {
+  for (const rule of (VOX.kinds && VOX.kinds.rules) || []) if (rule.prefix.some(pre => id.startsWith(pre))) return rule;
+  return { roof: 'tile', body: 'lime' };
+}
+function bodyColour(rule, p) {
+  if (rule.body === 'stone') return VOX.stone;
+  if (rule.body !== 'lime') return rule.body;
+  const pal = VOX.walls[zoneAt(p.c + p.w / 2, p.r + p.d / 2)] || VOX.walls.default;
+  return pal[hash(p.c + ',' + p.r) % pal.length];
+}
+function heightOf(p, sp) {                                         // read from the 2D sprite (voxels.json 'scale')
+  const S = VOX.scale, fp = sp.footprint || [p.w, p.d];
+  const px = sp.h - (fp[0] + fp[1]) * 16;
+  return snapB(Math.max(S.min_height, px / S.px_per_unit) * (p.scale || 1));
+}
+
+function buildGround() {
+  const G = VOX.ground;
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+    const t = tileAt(c, r), g = G[String(t)] || ['#8f8f8f', 0];
+    let top = g[1] * B;
+    if (t === T.WALL && !MAP.wall_art) top = 6 * B;               // no wall art: the simulation's wall as raised stone
+    box(c, -0.5, r, c + 1, top, r + 1, g[0], ((hash(c + ':' + r) % 7) - 3) * 0.012);
+  }
+}
+
+function buildHouse(p, sp, rule, H) {
+  const wall = !!p.wall, e = wall ? 0 : 0.08;
+  const x0 = p.c + e, x1 = p.c + p.w - e, z0 = p.r + e, z1 = p.r + p.d - e;
+  const body = bodyColour(rule, p), jit = ((hash(p.sprite + p.c) % 5) - 2) * 0.015;
+  if (rule.roof === 'none') {                                       // ruins and works: broken walls, no roof
+    box(x0, 0, z0, x1, snapB(H * 0.35), z1, body, jit);
+    box(x0, 0, z0, x0 + (x1 - x0) * 0.4, snapB(H * 0.7), z0 + (z1 - z0) * 0.35, body, jit - 0.03);
+    return;
+  }
+  if (rule.roof === 'flat') {                                       // walls, forts, quays: a body and a parapet
+    box(x0, 0, z0, x1, H, z1, body, jit);
+    box(x0 - 0.04, H, z0 - 0.04, x1 + 0.04, H + B * 0.5, z1 + 0.04, VOX.roofs.stone, jit);
+    if (wall) for (let x = x0; x < x1 - 0.01; x += 2 * B) box(x, H + B * 0.5, z1 - B, Math.min(x1, x + B), H + B * 1.25, z1, VOX.roofs.stone, jit);
+    return;
+  }
+  const roofCol = VOX.roofs[rule.roof] || VOX.roofs.tile;
+  const steps = Math.max(1, Math.round(H * VOX.scale.roof_share / B));
+  const Hb = snapB(H - steps * B);
+  box(x0, 0, z0, x1, Hb, z1, body, jit);
+  const alongX = (x1 - x0) >= (z1 - z0), o = rule.roof === 'thatch' ? B : B * 0.5;
+  const half = (alongX ? (z1 - z0) : (x1 - x0)) / 2 + o, cut = half / (steps + 0.6);
+  for (let i = 0; i < steps; i++) {                                // a stepped gable along the long side
+    const y0 = Hb + i * B, y1 = y0 + B, k = i * cut;
+    if (alongX) box(x0 - o, y0, z0 - o + k, x1 + o, y1, z1 + o - k, roofCol, jit - i * 0.02);
+    else box(x0 - o + k, y0, z0 - o, x1 + o - k, y1, z1 + o, roofCol, jit - i * 0.02);
+  }
+  if (rule.body === 'lime' || rule.body === 'stone') {             // a door on the street face the camera sees
+    const cx = (x0 + x1) / 2;
+    box(cx - B, 0, z1, cx + B, Math.min(Hb * 0.7, 3 * B), z1 + 0.03, '#4a3320');
+    if (rule.body === 'lime' && Hb >= 1.4) {                       // two storeys: Cartagena's wooden balcony
+      const y = snapB(Hb * 0.55);
+      box(x0 + (x1 - x0) * 0.18, y, z1, x1 - (x1 - x0) * 0.18, y + B * 0.4, z1 + B * 0.8, '#5b3a22');
+      box(x0 + (x1 - x0) * 0.18, y + B * 0.4, z1 + B * 0.7, x1 - (x1 - x0) * 0.18, y + B * 1.6, z1 + B * 0.8, '#6b4a2a');
+    }
+  }
+}
+function buildShip(p, H) {
+  const S = VOX.ships, alongX = p.w >= p.d;
+  const x0 = p.c + 0.1, x1 = p.c + p.w - 0.1, z0 = p.r + 0.1, z1 = p.r + p.d - 0.1, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+  if (alongX) { box(x0, -0.3, cz - 0.45, x1, 0.25, cz + 0.45, S.hull); box(x0 + 0.2, 0.25, cz - 0.35, x1 - 0.2, 0.32, cz + 0.35, S.deck); }
+  else { box(cx - 0.45, -0.3, z0, cx + 0.45, 0.25, z1, S.hull); box(cx - 0.35, 0.25, z0 + 0.2, cx + 0.35, 0.32, z1 - 0.2, S.deck); }
+  const mh = Math.max(1, H * 0.85);
+  box(cx - 0.06, 0.3, cz - 0.06, cx + 0.06, mh, cz + 0.06, S.mast);
+  if (alongX) box(cx - 0.05, mh * 0.35, cz - 0.6, cx + 0.05, mh * 0.85, cz + 0.6, S.sail);
+  else box(cx - 0.6, mh * 0.35, cz - 0.05, cx + 0.6, mh * 0.85, cz + 0.05, S.sail);
+}
+function buildProp(p, sp, H) {
+  const cx = p.c + p.w / 2, cz = p.r + p.d / 2, id = p.sprite, Tr = VOX.trees;
+  if (id === 'palma' || id === 'ceiba') {
+    box(cx - 0.08, 0, cz - 0.08, cx + 0.08, H * 0.75, cz + 0.08, Tr.trunk);
+    const w = id === 'ceiba' ? 0.9 : 0.55;
+    box(cx - w, H * 0.65, cz - w, cx + w, H * 0.65 + (id === 'ceiba' ? 0.7 : 0.3), cz + w, Tr.leaves, 0.02);
+    return;
+  }
+  if (id === 'arbusto') { box(cx - 0.3, 0, cz - 0.3, cx + 0.3, 0.5, cz + 0.3, Tr.leaves); return; }
+  const w = Math.min(0.35, p.w / 2 - 0.1), d = Math.min(0.35, p.d / 2 - 0.1);
+  box(cx - w, 0, cz - d, cx + w, Math.min(H, 0.6), cz + d, '#8a6a44', ((hash(id) % 5) - 2) * 0.03);
+}
+function buildPlacements() {
+  for (const p of MAP.placements || []) {
+    const sp = SPR[p.sprite];
+    if (!sp || sp.kind === 'people') continue;
+    const H = heightOf(p, sp);
+    if (p.ship || sp.kind === 'ships') buildShip(p, H);
+    else if (/objects/.test(sp.kind || '') && !/^(andamio|boqueron|galera|trinchera|escombros|solar|pozo_grande|catedral_obra|empalizada)/.test(p.sprite)) buildProp(p, sp, H);
+    else buildHouse(p, sp, ruleFor(p.sprite), H);
+  }
+}
+function buildCity() {
+  boxes.length = 0;
+  buildGround();
+  buildPlacements();
+  if (cityMesh) { scene.remove(cityMesh); cityMesh.geometry.dispose(); cityMesh.material.dispose(); }
+  const geo = new THREE.BoxGeometry(1, 1, 1);
+  const mat = new THREE.MeshLambertMaterial({ vertexColors: false });
+  cityMesh = new THREE.InstancedMesh(geo, mat, boxes.length);
+  const m = new THREE.Matrix4(), col = new THREE.Color();
+  boxes.forEach((b, i) => {
+    const [x0, y0, z0, x1, y1, z1, c, jit] = b;
+    m.makeScale(Math.max(1e-3, x1 - x0), Math.max(1e-3, y1 - y0), Math.max(1e-3, z1 - z0));
+    m.setPosition((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
+    cityMesh.setMatrixAt(i, m);
+    col.set(c); if (jit) col.offsetHSL(0, 0, jit);
+    cityMesh.setColorAt(i, col);
+  });
+  cityMesh.castShadow = true; cityMesh.receiveShadow = true;
+  scene.add(cityMesh);
+  // the sea beyond the map, a block under the street
+  if (!scene.getObjectByName('sea')) {
+    const sea = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000), new THREE.MeshLambertMaterial({ color: (VOX.ground['0'] || ['#2f7fa8'])[0] }));
+    sea.name = 'sea'; sea.rotation.x = -Math.PI / 2; sea.position.set(COLS / 2, -B - 0.01, ROWS / 2); sea.receiveShadow = true;
+    scene.add(sea);
+  }
+  const span = Math.max(COLS, ROWS);
+  sun.position.set(COLS / 2 + span * 0.35, span * 0.9, ROWS / 2 + span * 0.6);
+  sun.target.position.set(COLS / 2, 0, ROWS / 2);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(4096, 4096);
+  const sc = sun.shadow.camera; sc.left = -span * 0.75; sc.right = span * 0.75; sc.top = span * 0.75; sc.bottom = -span * 0.75;
+  sc.near = 1; sc.far = span * 3; sc.updateProjectionMatrix();
+  sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03;
+}
+
+/* ---------------------------------------------------------------- box people (ruling V18) */
+const geoCache = new Map(), matCache = new Map();
+function geo(w, h, d) { const k = w + ',' + h + ',' + d; if (!geoCache.has(k)) { const g = new THREE.BoxGeometry(w, h, d); g.translate(0, -h / 2, 0); geoCache.set(k, g); } return geoCache.get(k); }
+function mat(c) { if (!matCache.has(c)) matCache.set(c, new THREE.MeshLambertMaterial({ color: c })); return matCache.get(c); }
+function part(w, h, d, c, y) { const m = new THREE.Mesh(geo(w, h, d), mat(c)); m.position.y = y; m.castShadow = true; return m; }
+
+function makePerson(kind, name) {
+  const P = VOX.people, cols = P[kind] || P.default, skin = P.skin[hash(name) % P.skin.length];
+  const h = VOX.scale.person_height, g = new THREE.Group();
+  const legH = 0.40 * h, bodyH = 0.36 * h, headH = 0.20 * h;
+  // pivots: a limb hangs from its joint, so a swing turns it about the hip or the shoulder
+  const hipL = new THREE.Group(), hipR = new THREE.Group(), shL = new THREE.Group(), shR = new THREE.Group();
+  hipL.position.set(-0.075 * h, legH, 0); hipR.position.set(0.075 * h, legH, 0);
+  hipL.add(part(0.12 * h, legH, 0.13 * h, cols[1], 0)); hipR.add(part(0.12 * h, legH, 0.13 * h, cols[1], 0));
+  const top = legH + bodyH;
+  shL.position.set(-0.2 * h, top - 0.02 * h, 0); shR.position.set(0.2 * h, top - 0.02 * h, 0);
+  shL.add(part(0.1 * h, 0.34 * h, 0.11 * h, cols[0], 0)); shR.add(part(0.1 * h, 0.34 * h, 0.11 * h, cols[0], 0));
+  g.add(hipL, hipR, shL, shR, part(0.3 * h, bodyH, 0.17 * h, cols[0], top));
+  g.add(part(0.2 * h, headH, 0.19 * h, skin, top + headH));
+  if (cols[2]) { g.add(part(0.34 * h, 0.03 * h, 0.32 * h, cols[2], top + headH + 0.03 * h)); g.add(part(0.2 * h, 0.08 * h, 0.19 * h, cols[2], top + headH + 0.11 * h)); }
+  g.userData = { hipL, hipR, shL, shR, top: top + headH + 0.12 * h };
+  return g;
+}
+
+const actors = new Map();                                          // name -> actor
+function makeActor(name, kind, at, house) {
+  const g = makePerson(kind, name);
+  const a = { name, kind, g, x: at[0] + 0.5, z: at[1] + 0.5, path: [], plan: [], wait: 0, salt: hash(name), house,
+              speed: house ? 2.2 : 1.1, moving: 0, tag: null, bubble: null, bubbleUntil: 0 };
+  g.position.set(a.x, 0, a.z);
+  scene.add(g);
+  if (house) {
+    a.tag = document.createElement('div'); a.tag.className = 'tag'; a.tag.textContent = name; $('labels').appendChild(a.tag);
+  }
+  actors.set(name, a);
+  return a;
+}
+function spawnCrowd() {
+  for (let i = 0; i < CROWD && walkList.length; i++) {
+    const kinds = ['vecino', 'campesino', 'artesano', 'vecino', 'mercader'];
+    const idx = walkList[(rand() * walkList.length) | 0];
+    makeActor('·' + i, kinds[i % kinds.length], [idx % COLS, (idx / COLS) | 0], false);
+  }
+}
+function wander(a, now) {                                          // the crowd: a short walk to somewhere near
+  for (let k = 0; k < 12; k++) {
+    const idx = walkList[(rand() * walkList.length) | 0], c = idx % COLS, r = (idx / COLS) | 0;
+    if (Math.abs(c - a.x) + Math.abs(r - a.z) > 24) continue;
+    a.path = findPath([Math.floor(a.x), Math.floor(a.z)], [c, r], a.salt);
+    break;
+  }
+  a.wait = now + 2000 + rand() * 6000;
+}
+
+function applyState(s, first) {
+  state = s;
+  if (s.map_rev && s.map_rev !== mapRev) { reloadMap(); }
+  const now = performance.now();
+  for (const ag of s.agents || []) {
+    let a = actors.get(ag.name);
+    const home = vis(ag.home, hash(ag.name)), target = vis(ag.target, hash(ag.name + s.turn));
+    if (!a) a = makeActor(ag.name, ag.kind, home, true);
+    a.home = home; a.errand = ag.errand; a.doing = ag.doing; a.plan = [];
+    if (first) continue;
+    if (ag.errand !== 'work' && ag.errand !== 'home') {
+      a.plan.push({ to: target, dwell: SPEED * 180 + rand() * 1500 });
+      a.plan.push({ to: home, dwell: 0 });
+      a.wait = now + rand() * SPEED * 120;
+    } else a.plan.push({ to: home, dwell: 0 });
+  }
+  if (!actors.has('El Gobernador') && s.palace) makeActor('El Gobernador', 'gobernador', vis(s.palace, 1), true);
+  renderHud();
+  takeThoughts(s.thoughts);
+}
+function takeThoughts(list) {
+  for (const t of list || []) {
+    if (t.id <= lastThoughtId) continue;
+    lastThoughtId = t.id;
+    const a = actors.get(t.name);
+    if (!a || !t.voice) continue;
+    if (!a.bubble) { a.bubble = document.createElement('div'); a.bubble.className = 'bubble'; $('labels').appendChild(a.bubble); }
+    a.bubble.textContent = '«' + t.voice + '»';
+    a.bubbleUntil = performance.now() + 9000;
+  }
+}
+
+function moveActor(a, dt, now, t) {
+  if (!a.path.length && now >= a.wait) {
+    if (a.plan.length) {
+      const next = a.plan.shift();
+      a.path = findPath([Math.floor(a.x), Math.floor(a.z)], next.to, a.salt);
+      a.arriveDwell = next.dwell;
+    } else if (!a.house) wander(a, now);
+  }
+  let moving = false;
+  if (a.path.length) {
+    const [c, r] = a.path[0], tx = c + 0.5, tz = r + 0.5, dx = tx - a.x, dz = tz - a.z, dist = Math.hypot(dx, dz);
+    const step = a.speed * dt;
+    if (dist <= step) {
+      a.x = tx; a.z = tz; a.path.shift();
+      if (!a.path.length && a.arriveDwell) { a.wait = now + a.arriveDwell; a.arriveDwell = 0; }
+    } else { a.x += dx / dist * step; a.z += dz / dist * step; }
+    if (dist > 1e-4) a.g.rotation.y = Math.atan2(dx, dz);
+    moving = true;
+  }
+  a.moving += ((moving ? 1 : 0) - a.moving) * Math.min(1, dt * 8);
+  const sw = Math.sin(t * 0.009 * a.speed * 3 + a.salt) * 0.7 * a.moving, U = a.g.userData;
+  U.hipL.rotation.x = sw; U.hipR.rotation.x = -sw; U.shL.rotation.x = -sw * 0.8; U.shR.rotation.x = sw * 0.8;
+  a.g.position.set(a.x, Math.abs(sw) * 0.03, a.z);
+}
+
+/* ---------------------------------------------------------------- labels, HUD */
+const v3 = new THREE.Vector3();
+function place(el, a, lift) {
+  v3.set(a.x, a.g.userData.top + lift, a.z).project(camera);
+  if (v3.z > 1 || Math.abs(v3.x) > 1.1 || Math.abs(v3.y) > 1.1) { el.classList.add('hide'); return; }
+  el.classList.remove('hide');
+  el.style.left = ((v3.x + 1) / 2 * window.innerWidth) + 'px';
+  el.style.top = ((1 - v3.y) / 2 * window.innerHeight) + 'px';
+}
+function renderLabels(now) {
+  const near = camera.position.distanceTo(controls.target) < 90;
+  for (const a of actors.values()) {                               // a name shows only near the eye: no tags through walls
+    const close = near && Math.hypot(a.x - camera.position.x, a.z - camera.position.z) < 28;
+    if (a.tag) { if (close) place(a.tag, a, 0.15); else a.tag.classList.add('hide'); }
+    if (a.bubble) { if (now < a.bubbleUntil) place(a.bubble, a, 0.45); else a.bubble.classList.add('hide'); }
+  }
+}
+let fps = 0;
+function renderHud() {
+  if (!PANEL) { $('hud').classList.add('hide'); $('help').classList.add('hide'); return; }
+  const s = state || {}, c = s.city || {};
+  $('hud').innerHTML = 'Cartagena ' + esc(s.year || 1600) + ' · <b>Turno ' + esc(s.turn || 0) + '</b> · ' +
+    'población ' + esc(c.population || 0) + ' · casas ' + esc(c.houses || 0) +
+    (paused ? ' · <b>pausa</b>' : '') + (ended ? ' · ' + esc(ended) : '') + (SHOW_FPS ? ' · ' + fps + ' fps' : '');
+}
+
+/* ---------------------------------------------------------------- turns */
+async function step() {
+  if (stepping || ended) return;
+  stepping = true;
+  try {
+    const s = await getJSON('/api/spectate/step?since=' + lastThoughtId, { method: 'POST' });
+    if (s.ended) { ended = s.error || 'partida terminada'; paused = true; }
+    else if (!s.error) applyState(s, false);
+  } catch (e) { /* the server is away; try again next turn */ }
+  stepping = false;
+  turnStart = performance.now();
+}
+async function pollThoughts() {
+  try { const d = await getJSON('/api/spectate/thoughts?since=' + lastThoughtId); takeThoughts(d.thoughts); } catch (e) { /* away */ }
+}
+
+/* ---------------------------------------------------------------- camera */
+const VIEW_DIR = new THREE.Vector3(1, 1.15, 1).normalize();        // the isometric eye: high column, high row
+function look(c, r, dist) {
+  controls.target.set(c, 0, r);
+  camera.position.copy(controls.target).addScaledVector(VIEW_DIR, dist);
+  controls.update();
+}
+function fitAll() { look(COLS / 2, ROWS / 2 + ROWS * 0.06, Math.max(COLS, ROWS) * 1.5); }
+function goPlaza() {
+  const pm = MAP.plaza_mayor, lm = (MAP.landmarks || {}).plaza || [SIM_COLS / 2, SIM_ROWS / 2];
+  if (pm) look((pm[0] + pm[2] / 2) * VS, (pm[1] + pm[3] / 2) * VS, 34);
+  else look(lm[0] * VS, lm[1] * VS, 34);
+}
+const SHOTS = {                                                     // fixed views for tools/qa/shots3d.py
+  all: () => fitAll(),
+  plaza: () => goPlaza(),
+  close: () => { goPlaza(); look(controls.target.x, controls.target.z, 12); },
+  harbour: () => { const d = (MAP.landmarks || {}).dock || [9, 38]; look(d[0] * VS, d[1] * VS, 30); },
+  street: () => { goPlaza(); controls.target.y = 0; camera.position.set(controls.target.x + 7, 2.2, controls.target.z + 9); controls.update(); },
+};
+
+window.addEventListener('keydown', e => {
+  if (e.key === ' ') { paused = !paused; renderHud(); e.preventDefault(); }
+  else if (e.key === 'ArrowRight') step();
+  else if (e.key === 'f') fitAll();
+  else if (e.key === '0') goPlaza();
+  else if (e.key === '+' || e.key === '=') SPEED = Math.max(3, SPEED - 1);
+  else if (e.key === '-') SPEED = Math.min(60, SPEED + 1);
+});
+
+/* ---------------------------------------------------------------- boot */
+async function loadMap() {
+  MAP = await getJSON('/api/spectate/map');
+  PLAN = MAP.kind === 'plan';
+  SIM_COLS = MAP.cols; SIM_ROWS = MAP.rows; VS = MAP.vs || 1;
+  COLS = SIM_COLS * VS; ROWS = SIM_ROWS * VS;
+  mapRev = MAP.rev || null;
+  computeWalk();
+  buildCity();
+}
+let reloading = false;
+async function reloadMap() {                                       // the 1586 layer changed the town
+  if (reloading) return;
+  reloading = true;
+  try { await loadMap(); } finally { reloading = false; }
+}
+
+async function boot() {
+  resize();
+  const [vox, bmeta] = await Promise.all([getJSON('/api/spectate/voxels'), getJSON('/static/buildings.json')]);
+  VOX = vox; B = VOX.scale.block; SPR = (bmeta && bmeta.sprites) || {};
+  const L = VOX.light;
+  scene.background = new THREE.Color(L.sky);
+  scene.fog = new THREE.Fog(L.fog, 260, 900);
+  sun.color.set(L.sun); hemi.color.set(L.sky); hemi.groundColor.set(L.ambient);
+  await loadMap();
+  (SHOTS[SHOT] || goPlaza)();
+  spawnCrowd();
+  state = await getJSON('/api/spectate/state?since=0');
+  applyState(state, true);
+  if (!state.turn) await step();                                    // as /spectate: the first turn, so the houses stand
+  turnStart = performance.now();
+  if (!SHOT) setInterval(pollThoughts, 2000);
+  let last = performance.now(), frames = 0, fpsAt = last;
+  renderer.setAnimationLoop(() => {
+    const now = performance.now(), dt = Math.min(0.1, (now - last) / 1000);
+    last = now; frames++;
+    if (now - fpsAt > 1000) { fps = Math.round(frames * 1000 / (now - fpsAt)); frames = 0; fpsAt = now; document.body.dataset.fps = fps; if (SHOW_FPS) renderHud(); }
+    if (!paused && !stepping && now - turnStart > SPEED * 1000) step();
+    for (const a of actors.values()) moveActor(a, dt, now, now);
+    controls.update();
+    renderer.render(scene, camera);
+    renderLabels(now);
+  });
+  document.body.dataset.ready = '1';
+  document.body.dataset.boxes = String(boxes.length);
+}
+boot().catch(e => { $('hud').textContent = 'Error: ' + e.message; console.error(e); });
