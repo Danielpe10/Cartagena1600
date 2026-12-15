@@ -213,12 +213,37 @@ function buildProp(p, sp, H) {
   const w = Math.min(0.35, p.w / 2 - 0.1), d = Math.min(0.35, p.d / 2 - 0.1);
   box(cx - w, 0, cz - d, cx + w, Math.min(H, 0.6), cz + d, '#8a6a44', ((hash(id) % 5) - 2) * 0.03);
 }
+function buildFountain(p, H) {                                      // a stone basin of water, a pillar, an upper bowl
+  const F = VOX.props.fountain, e = F.inset * B;
+  const x0 = p.c + e, x1 = p.c + p.w - e, z0 = p.r + e, z1 = p.r + p.d - e, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+  const rim = F.rim_blocks * B, t = B;
+  box(x0 - B * 0.5, 0, z0 - B * 0.5, x1 + B * 0.5, B * 0.5, z1 + B * 0.5, F.step);          // the step round it
+  box(x0, 0, z0, x1, rim, z0 + t, F.stone); box(x0, 0, z1 - t, x1, rim, z1, F.stone);        // the basin's four walls
+  box(x0, 0, z0 + t, x0 + t, rim, z1 - t, F.stone, -0.02); box(x1 - t, 0, z0 + t, x1, rim, z1 - t, F.stone, -0.02);
+  box(x0 + t, 0, z0 + t, x1 - t, rim - B * 0.5, z1 - t, F.water);                             // the water, below the rim
+  const top = snapB(Math.min(Math.max(H, F.min_blocks * B), F.max_blocks * B));
+  box(cx - B, 0, cz - B, cx + B, top - B, cz + B, F.stone, 0.02);                             // the pillar
+  box(cx - 2 * B, top - B, cz - 2 * B, cx + 2 * B, top, cz + 2 * B, F.stone, -0.03);          // the upper bowl
+  box(cx - 1.5 * B, top, cz - 1.5 * B, cx + 1.5 * B, top + B * 0.25, cz + 1.5 * B, F.water);
+  box(cx - B * 0.5, top, cz - B * 0.5, cx + B * 0.5, top + B, cz + B * 0.5, F.stone, 0.04);   // the finial
+}
+function buildLantern(p, H) {                                       // a post, a lamp, a cap
+  const L = VOX.props.lantern, cx = p.c + p.w / 2, cz = p.r + p.d / 2, hw = L.post_width * B / 2;
+  const top = snapB(Math.min(Math.max(H, L.min_blocks * B), L.max_blocks * B));
+  box(cx - hw * 2, 0, cz - hw * 2, cx + hw * 2, B * 0.5, cz + hw * 2, L.post);                // the foot
+  box(cx - hw, 0, cz - hw, cx + hw, top - B, cz + hw, L.post);
+  box(cx - B * 0.5, top - B, cz - B * 0.5, cx + B * 0.5, top, cz + B * 0.5, L.lamp);
+  box(cx - B * 0.7, top, cz - B * 0.7, cx + B * 0.7, top + B * 0.3, cz + B * 0.7, L.post);
+}
+const SHAPES = { fountain: buildFountain, lantern: buildLantern };  // voxels.json kinds.rules -> 'shape'
 function buildPlacements() {
   for (const p of MAP.placements || []) {
     const sp = SPR[p.sprite];
     if (!sp || sp.kind === 'people') continue;
     const H = heightOf(p, sp);
-    if (p.ship || sp.kind === 'ships') buildShip(p, H);
+    const shape = SHAPES[ruleFor(p.sprite).shape];
+    if (shape) shape(p, H);
+    else if (p.ship || sp.kind === 'ships') buildShip(p, H);
     else if (/objects/.test(sp.kind || '') && !/^(andamio|boqueron|galera|trinchera|escombros|solar|pozo_grande|catedral_obra|empalizada)/.test(p.sprite)) buildProp(p, sp, H);
     else buildHouse(p, sp, ruleFor(p.sprite), H);
   }

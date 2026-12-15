@@ -128,8 +128,20 @@
   },
   "stone": "#bfae8a",
   "kinds": {
-    "about": "How a sprite id is built in stage 1. 'roof' picks the roof; 'body' is the wall material when it is not a lime-washed house. First match wins; ids are matched by prefix.",
+    "about": "How a sprite id is built in stage 1. 'roof' picks the roof; 'body' is the wall material when it is not a lime-washed house. First match wins; ids are matched by prefix. A rule with 'shape' is not a house: it is built by its own shape (fountain, lantern), with its sizes and colours under 'props'.",
     "rules": [
+      {
+        "prefix": [
+          "fuente"
+        ],
+        "shape": "fountain"
+      },
+      {
+        "prefix": [
+          "farol"
+        ],
+        "shape": "lantern"
+      },
       {
         "prefix": [
           "bohio",
@@ -222,6 +234,25 @@
   "trees": {
     "trunk": "#6b4a2a",
     "leaves": "#3f7a35"
+  },
+  "props": {
+    "about": "Things on a square that are not houses (kinds.rules -> shape). Sizes in blocks. The height comes from the 2D sprite, held between min_blocks and max_blocks. Placeholder colours, like the rest.",
+    "fountain": {
+      "stone": "#bfae8a",
+      "step": "#a8987a",
+      "water": "#3f8fb8",
+      "inset": 1,
+      "rim_blocks": 2,
+      "min_blocks": 5,
+      "max_blocks": 8
+    },
+    "lantern": {
+      "post": "#3d2a1a",
+      "lamp": "#f2c66b",
+      "post_width": 0.5,
+      "min_blocks": 5,
+      "max_blocks": 7
+    }
   },
   "people": {
     "about": "Box people (ruling V18, Daniel 2026-12-14: code-drawn for the first 3D look). Kind -> [shirt, trousers, hat or null]. Skin tones are drawn from 'skin' by a hash of the name.",
