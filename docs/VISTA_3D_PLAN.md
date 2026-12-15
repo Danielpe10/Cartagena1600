@@ -74,8 +74,8 @@ way the isometric page does, and no other way.
 | `static/vista3d/*.js` | City, blocks, people, camera, levels, overlay (speech bubbles and panels stay HTML on top of the 3D canvas) | Stage 1, as one file, `main.js`: city, people, camera, name tags and bubbles. No levels yet |
 | `static/vendor/three/` | A pinned copy of Three.js (MIT), so the stream does not depend on a CDN. Listed in `CREDITS.md` | Stage 1 (0.187.0) |
 | `studio/voxels.json` | The 3D look as data, like `world.json` is the 2D look: block size, palette, each building kind's spec, people's colours by kind | Stage 1: scale, ground, walls, roofs, rules by sprite name, props, people, light and shadows, the concept picture. No per-building specs yet |
-| `tools/voxel/build_voxels.py` | The generator: building spec in, block model out (`static/voxels/<id>.json`), one per sprite id | **No: stage 2.** Today `main.js` shapes each building in the browser from the rules in `voxels.json` |
-| `tools/voxel/voxel.py` | The gate: checks each model (section 8) and writes a contact sheet for Daniel | **No: stage 2** |
+| `tools/voxel/build_voxels.py` | The generator: building spec in, block model out (`static/voxels/<id>.json`), one per sprite id | **Not to be built** (Daniel, 2026-12-15, section 9): `main.js` shapes each building in the browser from the specs in `voxels.json` |
+| `tools/voxel/voxel.py` | The gate: checks the specs (`check`) and takes the contact sheet for Daniel (`sheet`) | 2026-12-15 |
 | `tools/qa/shots3d.py` | Fixed 3D views for QA, comparable run to run | Stage 1 |
 | `tools/qa/fps3d.mjs` | Frame time on the machine's graphics chip, one cost switched off at a time (section 13). Needs Node | 2026-12-15 |
 | `tools/voxel/concept.py` | The stage-0 concept picture: compiles the request from `studio/voxels.json`, records the result and its spend, approves or rejects | 2026-12-14. Its `approve` step fails on Python 3.9 (`write_text(newline=...)` needs 3.10); the approval of 2026-12-15 was written with the same fields by hand |
@@ -180,16 +180,19 @@ Like `tools/art/art.py`, the gates are in code, and nothing moves to the next st
 | Step | What | State |
 |---|---|---|
 | 2.1 | The ordinary house kit as data (`kit` in `studio/voxels.json`): wall palettes by kind of house, four doors, framed windows, short and long balconies on brackets, a lower wing on a share of houses, chimneys on workshops, roof courses in two tones. The real map carries no zones, so until now every house there took the one default white | First cut built 2026-12-15; pictures in `docs/shots/vista3d/2026-12-15/` (`10_`, `11_`). Colours are placeholders. Not yet through QA; not yet seen by Daniel |
-| 2.2 | The contact sheet: a page mode that stands one of every kind in a row, and `tools/voxel/voxel.py check` (every sprite id has a spec; every colour is in the palette; heights in range) | Not started |
+| 2.2 | The contact sheet: a page mode that stands one of every kind in a row, and `tools/voxel/voxel.py check` (the specs can be built as written: colours, palettes, doors, balconies, shares, shapes, prefixes, heights) | **Built 2026-12-15.** `/vista3d?sheet=N` (ten pages; an ordinary house stands three times, since its colour and wing go by its place); `python tools/voxel/voxel.py sheet` takes every page; `check` passes and is run by `tests/test_voxel_kit.py`. First sheet: `docs/shots/vista3d/2026-12-15/12_contact_sheet_*.jpg`. Not yet through QA; not yet seen by Daniel |
 | 2.3 | Specs for what is still a plain box: landmarks (cathedral, palace, customs house, convents), the wall and bastions, quays, wells, crosses, the pillory | Not started; landmarks have no approved concept picture (Q10) |
 | 2.4 | The open stage-1 faults that the kit can answer: fused roofs (A1), the plaza's centre (D2), the tree against its neighbour (D3) | Not started |
 | 2.5 | The follow camera (`c`), bubbles in the follow view, day light from the turn's season | Not started |
 | 2.6 | The concept's palette into the data (Q9); contact sheet to QA, then to Daniel | Not started |
 
-**A departure from section 5, proposed, for Daniel to rule on:** the plan has a Python generator write one block model
-a sprite id into `static/voxels/`. Step 2.1 keeps the shaping in the browser, from the specs, as stage 1 did: a house's
-shape depends on its plot (its size, its wing, its colour by place), not only on its sprite id, so one model an id
-would lose the variety. The gate then checks the specs and the contact sheet's picture, not model files.
+**A departure from section 5, ruled by Daniel on 2026-12-15 ("go with the mix"):** the plan had a Python generator
+write one block model a sprite id into `static/voxels/`. Instead the shaping stays in the browser, from the specs, as
+in stage 1: a house's shape depends on its plot (its size, its wing, its colour by place), not only on its sprite
+id, so one model an id would lose the variety. Landmarks get specs of their own (step 2.3); if a landmark built from
+a spec never looks right, that one may become a hand-shaped model file (section 11, `VOXLoader`). The gate checks
+the specs (`voxel.py check`) and the contact sheet's picture, not model files. So `tools/voxel/build_voxels.py` of
+section 5 is not built and `tools/voxel/voxel.py` is this gate.
 
 **Against the MVP calendar.** The feature freeze is 2026-12-24 and the release candidate 2026-12-29
 (`RUN_REVIEW_2026-12-08.md`). Stages 0 and 1 change no rule and no golden figure, so they can run beside the

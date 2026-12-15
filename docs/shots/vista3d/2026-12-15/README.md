@@ -25,6 +25,7 @@ Stage 2 began the same evening (branch `vista-3d-stage2`):
 |---|---|---|
 | `10_kit_first_cut_plaza.jpg`, `_all`, `_street` | The first cut of the building kit: wall colours by kind of house, framed doors, windows, balconies on brackets, lower wings, roof courses in two tones. Compare with `08_evening_*`. Colours are placeholders, not approved | `tools/qa/shots3d.py` |
 | `11_kit_first_cut_houses_enlarged.jpg` | The houses at the top right of the plaza view, enlarged three times | A crop |
+| `12_contact_sheet_01.jpg` to `_10.jpg` | The first contact sheet: every kind of building, prop and ship under its sprite id, an ordinary house three times. It shows plainly what is still a bare box (landmarks, walls, wells, crosses, carts, cannon) | `python tools/voxel/voxel.py sheet` |
 | `fps3d_quick_kit_first_cut.json` | Frame time with the kit in: the plaza stays where it was | `tools/qa/fps3d.mjs ... quick` |
 
 ## The figures

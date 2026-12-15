@@ -21,6 +21,9 @@ let paused = Q.get('auto') === '0' || !!SHOT;
 const PANEL = Q.get('panel') !== '0';
 const CROWD = parseInt(Q.get('crowd') || '60', 10);
 const SHOW_FPS = Q.get('fps') === '1' || !!SHOT;
+// The contact sheet (plan, stage 2.2): sheet=N, or shot=sheetN for tools/voxel/voxel.py, stands one of every kind in
+// rows on a bare floor instead of the city, each under its sprite id. No turns are played and nothing is asked of the game.
+const SHEET = parseInt(Q.get('sheet') || (/^sheet\d+$/.test(SHOT || '') ? SHOT.slice(5) : '0'), 10) || 0;
 // Measuring only (tools/qa/fps3d.mjs, plan section 13); never set on a stream. perf=1 fills window.__perf;
 // shadows=frame|once|off, px=<pixel ratio>, labels=0, move=0 and view=<a SHOTS name> each switch one cost off.
 const PERF = Q.get('perf') === '1' ? (window.__perf = { gaps: [], move: 0, draw: 0, tags: 0, n: 0 }) : null;
@@ -561,6 +564,39 @@ async function pollThoughts() {
 
 /* ---------------------------------------------------------------- camera */
 const VIEW_DIR = new THREE.Vector3(1, 1.15, 1).normalize();        // the isometric eye: high column, high row
+/* The contact sheet's own small map: every sprite id that is not a person, in the order of kinds.rules so like stands
+   by like; an ordinary house three times, since its colour and its wing go by its place. Pages of SHEET_W by SHEET_D tiles. */
+const SHEET_W = 46, SHEET_D = 30, sheetTags = [];
+function sheetMap(page) {
+  const rules = (VOX.kinds && VOX.kinds.rules) || [], order = id => { const k = rules.indexOf(ruleFor(id)); return k < 0 ? rules.length : k; };
+  const ids = Object.keys(SPR).filter(id => SPR[id].kind !== 'people').sort((a, b) => order(a) - order(b) || (a < b ? -1 : 1));
+  const pages = [[]];
+  let x = 2, z = 2, rowD = 0;
+  for (const id of ids) {
+    const fp = SPR[id].footprint || [1, 1], w = Math.max(1, fp[0]), d = Math.max(1, fp[1]);
+    const house = ruleFor(id).body === 'lime' && SPR[id].kind === 'buildings', n = house ? 3 : 1, span = n * (w + 1) + 1;
+    if (x + span > SHEET_W - 1) { x = 2; z += rowD + 4; rowD = 0; }
+    if (z + d > SHEET_D - 2) { pages.push([]); x = 2; z = 2; rowD = 0; }
+    for (let k = 0; k < n; k++) pages[pages.length - 1].push({ sprite: id, c: x + k * (w + 1), r: z, w, d, tag: k === 0 ? id : '' });
+    x += span + 2; rowD = Math.max(rowD, d);
+  }
+  const mine = pages[Math.min(pages.length, Math.max(1, page)) - 1];
+  document.body.dataset.sheetPages = String(pages.length);
+  for (const t of sheetTags) t.el.remove();
+  sheetTags.length = 0;
+  for (const p of mine) if (p.tag) {
+    const el = document.createElement('div'); el.className = 'tag'; el.textContent = p.tag; $('labels').appendChild(el);
+    sheetTags.push({ el, x: p.c + (ruleFor(p.sprite).body === 'lime' && SPR[p.sprite].kind === 'buildings' ? 1.5 * (p.w + 1) - 0.5 : p.w / 2) + 1, z: p.r + p.d + 1 });
+  }
+  $('hud').innerHTML = 'Vista 3D · <b>hoja de contacto ' + Math.min(pages.length, Math.max(1, page)) + ' de ' + pages.length + '</b> · ' + mine.filter(p => p.tag).length + ' piezas';
+  return { kind: 'plan', cols: SHEET_W, rows: SHEET_D, vs: 1, tiles: new Array(SHEET_W * SHEET_D).fill(T.STREET), placements: mine };
+}
+function renderSheetTags() {
+  for (const t of sheetTags) {
+    v3.set(t.x, 0, t.z).project(camera);
+    t.el.style.left = ((v3.x + 1) / 2 * window.innerWidth) + 'px'; t.el.style.top = ((1 - v3.y) / 2 * window.innerHeight + 14) + 'px';
+  }
+}
 function look(c, r, dist) {
   controls.target.set(c, 0, r);
   camera.position.copy(controls.target).addScaledVector(VIEW_DIR, dist);
@@ -617,6 +653,14 @@ async function boot() {
   scene.background = new THREE.Color(L.sky);
   scene.fog = new THREE.Fog(L.fog, 260, 900);
   sun.color.set(L.sun); hemi.color.set(L.sky); hemi.groundColor.set(L.ambient);
+  if (SHEET) {                                                       // the contact sheet: no city, no people, no turns
+    MAP = sheetMap(SHEET); PLAN = true; SIM_COLS = COLS = SHEET_W; SIM_ROWS = ROWS = SHEET_D; VS = 1;
+    buildCity();
+    look(SHEET_W / 2, SHEET_D / 2, SHEET_W * 1.28);
+    renderer.setAnimationLoop(() => { controls.update(); renderer.render(scene, camera); renderSheetTags(); });
+    document.body.dataset.ready = '1'; document.body.dataset.boxes = String(boxes.length);
+    return;
+  }
   await loadMap();
   (SHOTS[SHOT] || SHOTS[Q.get('view')] || goPlaza)();
   spawnCrowd();
