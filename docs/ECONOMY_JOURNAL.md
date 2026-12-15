@@ -25,20 +25,22 @@ The scorecard measures the targets of `WORKSTREAM_ECONOMY_REVIEW.md` §5 on the 
 
 Each column is one scorecard. Its file is named in the header.
 
-| Measure (target) | `main` b47e923 (`eval_econ_main-b47e923.md`) | PR #58 22d75db (`eval_econ_pr58-22d75db.md`) | Class purses (`eval_econ_class-purses.md`) |
-|---|---|---|---|
-| Unexplained money, worst turn (< 1.0) | 0.0 | 0.0 | 0.0 |
-| Houses failed at turn 100 (≈ ≤ 4) | 0 | 0 | 0.5 |
-| Houses failed at turn 200, six seeds | 25 | 31 | 18 |
-| Goods at a bound 10 turns running (≤ 3) | 0 | 0.17 | 0 |
-| Contentment from turn 50 (≥ 0.55) | 0.687 | 0.775 | 0.701 * |
-| Poor / middle / high | 0.709 / 0.679 / 0.584 | 0.803 / 0.769 / 0.624 | 0.716 / 0.693 / 0.619 * |
-| Households' spending ÷ what they asked (≥ 0.6) | 0.343 | 0.323 | 0.333 |
-| Hands at work ÷ room (≥ 0.6) | 0.460 | 0.441 | 0.467 |
-| Houses' share of the money | 0.940 | 0.943 | 0.931 |
-| Bread / fresh fish / flour / grain basket | 0.33 / 0.54 / 0.60 / 0.81 | 0.44 / 0.88 / 0.82 / 0.84 | 0.46 / 0.83 / 0.75 / 0.75 |
+| Measure (target) | `main` b47e923 (`eval_econ_main-b47e923.md`) | PR #58 22d75db (`eval_econ_pr58-22d75db.md`) | Class purses (`eval_econ_class-purses.md`) | Needs buying, switch on (`eval_econ_needs-n2.md`) | Bread brake (`eval_econ_bread-brake.md`; `main` d768dd9 beside it: `eval_econ_main-d768dd9.md`) |
+|---|---|---|---|---|---|
+| Unexplained money, worst turn (< 1.0) | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 |
+| Houses failed at turn 100 (≈ ≤ 4) | 0 | 0 | 0.5 | 0.17 | 0.33 |
+| Houses failed at turn 200, six seeds | 25 | 31 | 18 | 13 | 19 |
+| Goods at a bound 10 turns running (≤ 3) | 0 | 0.17 | 0 | 0 | 0 |
+| Contentment from turn 50 (≥ 0.55) | 0.687 | 0.775 | 0.701 * | 0.668 † | 0.695 |
+| Poor / middle / high | 0.709 / 0.679 / 0.584 | 0.803 / 0.769 / 0.624 | 0.716 / 0.693 / 0.619 * | 0.699 / 0.627 / 0.580 † | 0.702 / 0.704 / 0.623 |
+| Households' spending ÷ what they asked (≥ 0.6) | 0.343 | 0.323 | 0.333 | 0.349 | 0.343 |
+| Hands at work ÷ room (≥ 0.6) | 0.460 | 0.441 | 0.467 | 0.506 | 0.476 |
+| Houses' share of the money | 0.940 | 0.943 | 0.931 | 0.908 | 0.931 |
+| Bread / fresh fish / flour / grain basket | 0.33 / 0.54 / 0.60 / 0.81 | 0.44 / 0.88 / 0.82 / 0.84 | 0.46 / 0.83 / 0.75 / 0.75 | 0.44 / 0.48 / 0.85 / 0.61 | 0.51 / 0.83 / 0.72 / 0.75 |
 
 \* With class purses, contentment is what each class bought with its own purse. Before, it was the town's purchases shared among the classes by their baskets. The two are not the same measure: the class-purses figure is the stricter one, and the honest one.
+
+† With the needs buying, contentment is still reckoned good by good against each class's old basket (step N3 changes it), so a class that moved from one good of a need to another reads as less content. The switch is off on `main`: this column is not what the game runs.
 
 **Failing on every build:**
 - **Households' spending against what they ask: about a third, against a target of 0.6.** The city asks for more than it can pay for. This was measured on 2026-12-01 and is still so.
@@ -333,3 +335,163 @@ The rule houses' founding stays off.
 - **The price index** is a plain mean (N1), over every good of the era whether it is on sale or not. At N2 it should be the mix the class bought, so a need with one cheap good and one dear good is priced by what is bought.
 - **The high's cloth** (10.8 a turn at base) has no need.
 - **The amounts are calibrated on the 1600 era**, where molasses stands in for rum and cured tobacco for cigars. Later eras are not measured.
+
+### 2026-12-10 — Needs, step N2: each class buys its needs (E40, branch `needs-n2`)
+
+**Question.** Step N2 of `NEEDS_DESIGN.md`: the classes buy by need. Daniel, 2026-12-10, in session, on the four questions of pull request 63: paper and livestock go back in their needs; each need's elasticity is set nearer its goods'; the table holding for other rosters is left to the last step; a need's amount is plain value at base prices.
+
+**Change.** With `config.NEEDS_DEMAND` on, and it is **off**:
+- **The town's demand for goods comes from the needs** (`needs.demand`, called from `Town.consumer_demand`). Each class's need is valued for the turn. Its value is split among the need's goods, and each good's part becomes a quantity at its base price.
+- **The split** (`needs.mix`) starts from the mix the class buys today at base prices (`config.NEEDS_MIX`, printed by `tools/needs_calibrate.py`). A good's share is multiplied by (price ÷ base) to the power −`NEEDS_SPLIT_POWER` (2.0), and all shares are brought back to 1. A dear good loses part of its share, not all (Daniel, §7b). A good the class does not buy today stays at 0.
+- **A good the class could not get** loses share the next turn: its share is also multiplied by the part of what was asked of it that was not short because it sold out (`Market.needs_short`; a good left on sale that a class could not pay for is not short), smoothed over turns (`NEEDS_AVAIL_SMOOTH` 0.5), never under `NEEDS_AVAIL_FLOOR` (0.25).
+- **The same turn**, once every good has served its buyers, a class that still has money asks `NEEDS_SPILL_SHARE` (0.80) of the value it went short of, in goods of a need that sold out, of that need's goods still on sale that it was served in full (`needs.spill`, called from `Market._fill_consumer_demand`). What stood in is counted once, as a substitute (`town.substituted`), and not as bought.
+- **The market sells as it does today:** each class from its own purse, cheapest offer for its quality first, the demand curve at the offer's price, the countryside's reserve, the guilds. The substitution chain (`SUBSTITUTES`) is not used with the switch on.
+- **What a class asks for today that none of its needs lists** (the high's cloth; dyes and quina in other rosters) is asked for as today.
+- **The need's price index** is the price against base of the mix the class buys, no longer a plain mean.
+- **The elasticities** are the value-weighted mean of each need's goods' own in today's basket: basic food −0.20, good food −0.65, simple clothing −1.05, fine clothing −1.25, drink −0.80, fine drink −1.35, tobacco −0.35, fine goods −0.95.
+- **Paper and livestock** are in fine goods and basic food. `NEEDS_AMOUNT` is calibrated again: the high's fine goods 600.0 (300.0 before), the poor's basic food 601.0 (581.0).
+- **The weights of `config.NEEDS` are not read when buying.** A class starts from today's mix, which already holds what each good is worth to it. They wait for N3.
+- **Not in this step:** contentment and growth by need (N3); amounts that follow the purse (N4); the briefing (N5).
+
+**Evidence.** `cartagena_1600`, 1586 start, six seeds × 200 turns, rule-only.
+
+1. *The scorecard with the needs buying.* `python tools/econ_scorecard.py --set NEEDS_DEMAND=True --label needs-n2 --write` (`scriptoutputs/eval_econ_needs-n2.md`, on 22086e1, after the QA fixes), against today's demand (`eval_econ_licences-found.md`, the same figures as class purses):
+
+| | Today's demand | The needs buying |
+|---|---|---|
+| Unexplained money, worst turn | 0 | 0 |
+| Houses failed at the end, six seeds | 18 | 13 |
+| Houses failed at turn 100, a seed | 0.5 | 0.17 |
+| Goods at a bound 10 turns running, a seed | 0 | 0 |
+| Contentment from turn 50 | 0.701 | 0.668 |
+| Poor / middle / high | 0.716 / 0.693 / 0.619 | 0.699 / 0.627 / 0.580 |
+| Households' spending ÷ what they asked | 0.333 | 0.349 |
+| Hands at work ÷ room | 0.467 | 0.506 |
+| Houses' share of the city's money | 0.931 | 0.908 |
+| Population at the end, mean | 25,000 | 24,255 |
+| Bread / fresh fish / flour / grain / salted fish basket | 0.46 / 0.83 / 0.75 / 0.75 / 0.95 | 0.44 / 0.48 / 0.85 / 0.61 / 0.90 |
+
+   The step's test holds: unexplained money 0, and houses failed no worse than class purses. **The houses failed are not evidence of better:** on the build before the fixes (b32dcdb, 17 against 18 here) QA found 41 against 38 on eight more seeds and 21 against 20 from the 1600 start, and 14 to 23 on changing one setting of the needs. The fixed build has not been run on other seeds.
+
+   **Contentment and population are lower, and QA traced it to the measure** (b32dcdb): no run had a turn of emigration; growth stalls on more turns because contentment, still reckoned good by good against the old baskets, stays under 0.65. Read by value per need, the classes are as well or better served in basic food and simple clothing, and worse in drink, tobacco and luxuries. **Fresh fish is not shorter:** with the needs it is asked for less (51.8 a turn against 92.3) and bought slightly more (31.5 against 30.7); its basket falls because today's chain credits salted fish against the fresh-fish basket and the needs do not (QA, finding 3).
+
+   **Other rosters do worse with the switch on** (QA, b32dcdb, six seeds, 1600 start): in `default` 94 houses failed against 82 and population ended at 17,080 against 21,249; population also ends lower in `ciudad` and `frontier`. The tables are calibrated on `cartagena_1600` only. The switch is one setting for every roster, the server's too.
+
+2. *The second pass within a need is what holds the houses up.* Without any second pass (the first build, the same six seeds; QA reproduced it) 35 houses failed, population ended at 20,569 and the houses held 0.748 of the money: what a class could not get of one good was simply not spent that turn. The second pass as first built (b32dcdb) asked mostly with an empty purse: about 92% of what it asked went unfilled for lack of money and still pushed prices up (QA, finding 1); it now asks only with money left, and only for goods that sold out.
+
+3. *At base prices the needs ask for the goods the town asks for today:* each good within 5%, the whole within 1% (`tests/test_needs.py`).
+
+4. *With the switch off nothing moves.* The golden run is unchanged. Full suite: 595 passed. `tests/test_needs.py`, 21 tests; the ten new ones: at base prices the needs ask for today's goods in today's order; the mix is today's at base, and a dear good loses part of its share, not all; a good of a later era takes a share and one not in the era takes none; a good the class could not get loses share the next turn and never all of it, and the Governor's reckoning without a market moves nothing; what no need lists is asked for as today; each class buys from its own purse and no money goes unexplained over 30 turns; the second pass, exactly (which goods are short, how much is asked of which, and that what stands in is counted once at its value); in a run nothing is counted both as bought and as standing in; the town's demand turns from a dear good to the need's others, and a good the class does not buy does not move the need's price; a save carries the needs and the run goes on the same.
+
+**Review.** `reviews/2026-12-10_c16-qa_needs-n2.md`: AMBER on b0dfe77; not to be switched on yet. Held: with the switch off every turn log equals `main` in 14 runs; with it on, 76 runs with no unexplained money, no purse under zero, saves resuming the same. Findings:
+
+| Finding | Status |
+|---|---|
+| 1. The second pass asked with an empty purse and pushed prices up; availability took "could not pay" for "could not get" | **Fixed** (22086e1): spent classes ask nothing; only sold-out goods are short |
+| 2. A unit of the second pass was counted as bought and as standing in | **Fixed:** counted once, as standing in |
+| 3. This entry's fresh-fish item was false | **Fixed** (evidence 1) |
+| 4. The `default` roster does worse with the switch on | **Stated** (evidence 1). Open |
+| 5. Five planted defects passed the tests | **Fixed:** tests added for each |
+| 6. `NEEDS_DESIGN.md` contradicted itself on paper and livestock, labelled a switch-on figure "switch off", and said "no spill"; the tool's footer | **Fixed** |
+| 7. The mix swings turn to turn; price swing up 4% over all goods (livestock much more, on b32dcdb) | **Open**; not measured again after the fixes |
+| 8. The Governor's reckoning without a market is never called | **Open** (dead code, older than this change) |
+
+The fixes have not had a re-check.
+
+**Decision.** For Daniel: the switch stays off until N3, when contentment and growth read needs and the measure is fair to it.
+
+**Open.**
+- **Contentment and growth still read goods, not needs** (N3): that is why population ends lower with the switch on.
+- **The switch is one setting for every roster.** It needs a table for `default`, or a setting by scenario, before it goes on.
+- **The golden run** does not move: the switch is off. It moves when the switch goes on.
+- **The split's steepness** (`NEEDS_SPLIT_POWER` 2.0), the smoothing and the floor are first figures, not tuned.
+- **Other rosters** (`default`, `ciudad`, `frontier`): the tables are calibrated on `cartagena_1600` only (left to N6 by Daniel).
+- **A class never turns to a good it does not buy today** (the poor to wine, the middle to fine linen): a share of 0 stays 0.
+- **The comparison tool's `--runs`** gives 1.004 of today's demand on b32dcdb (QA), against 0.773 at N1: the elasticities and the price index changed.
+
+### 2026-12-13 — The Cabildo's brake on the price of bread (A27, branch `abasto-brake`)
+
+**Question.** In the first full live game (`RUN_REVIEW_2026-12-08.md`, seed 1700, 100 turns) the one baker, a model house, held bread at its ceiling of 49 for most of the run and ended with 49,206 pesos; under rules the same house ends near 8,400. No councillor moved a cap, because a rule councillor moved a tasa only on his own input. Daniel, 2026-12-13 (ruling A27): build a brake on a necessity's price through the Cabildo.
+
+**Change.** Branch `abasto-brake`. Off switch: `CABILDO_ABASTO_GOODS = ()`.
+- **The council moves a cap on bread.** When the plaza sells bread above `CABILDO_ABASTO_TRIGGER` (2.0) times its usual price and no rule councillor's motion is open, the most honoured rule councillor who does not make bread moves `TASA bread` at `CABILDO_ABASTO_AT` (1.3) times the usual price: 18.20. It is the council's last business of the turn, after a request to the Governor.
+- **The cap is renewed while it binds.** Three turns before it lapses it is moved again at the same price, if the plaza quoted 0.95 of the cap or more (`CABILDO_ABASTO_BINDS`) in any of the last four turns. The council keeps its own cap and no other: a tasa in force above 18.20 counts as none (a baker could move one at the ceiling), and one under it is left to whoever moved it.
+- **A cap in force is lowered or left to lapse, never raised.** The gate refuses a motion for a higher cap, and a higher cap carried beside a lower one has no effect. This holds for every good. As the council's business, a councillor with no stake agrees to a cap on a staple sold dear: one under the plaza's price when no cap is in force, and one no higher than the cap in force when there is one; otherwise he votes by the mover's name and record, as on any motion.
+- **A cast councillor does not stay the council.** Only rule houses' own motions count as "already tried this term" (one that fell with its mover's seat does not), and only a rule house's open motion makes the brake wait.
+- **A cap carried again at the same price does not wake a model Governor.** It takes effect the next turn; he can veto it only if he is deciding that turn for another reason. His veto was the first cap's.
+- **The price bounds** (the third item of A27; agents, not the economy): a `PRICE` that cannot move a price standing on the plaza's floor or ceiling is refused with the bound named; the memory states it first and names the good; the refusal does not wake the house the next turn.
+
+**Evidence.** All on Python 3.12 (the Docker image), `cartagena_1600`, the 1586 start.
+
+1. *The case it was built for.* Seed 1700, 60 turns, the baker as the only cast house, raising bread 10% every turn from turn 6 (the live baker's habit; script in the session, not in the repository):
+
+| | Bread, mean from turn 20 | Bread, dearest | Turns capped | Baker's cash at 60 | People at 60 |
+|---|---|---|---|---|---|
+| Brake off | 44.0 | 49.0 | 0 | 22,674 | 8,120 |
+| Brake on | 19.4 | 33.0 | 45 | 9,780 | 8,489 |
+
+   The cap takes four to five turns from the trigger to being in force (moved, voted, carried, enacted), so bread still reaches 33 once.
+
+2. *The rule-driven city.* `python tools/econ_scorecard.py --label bread-brake --write`, six seeds × 200 turns, against `main` d768dd9 run the same day (`eval_econ_main-d768dd9.md`):
+
+| Measure | `main` | Brake on |
+|---|---|---|
+| Unexplained money, worst turn | 0.0 | 0.0 |
+| Houses failed at turn 100, mean | 0.50 | 0.33 |
+| Houses failed at turn 200, six seeds | 18 | 19 |
+| Contentment from turn 50 | 0.701 | 0.695 |
+| Poor / middle / high | 0.716 / 0.693 / 0.619 | 0.702 / 0.704 / 0.623 |
+| Spending ÷ asked | 0.333 | 0.343 |
+| Hands ÷ room | 0.467 | 0.476 |
+| Houses' share of the money | 0.931 | 0.931 |
+| Bread basket got | 0.46 | 0.51 |
+| People at the end, mean | 25,000 | 24,390 |
+
+   Read together: no measure moves beyond what one seed's story moves it. With the 1586 start, seed 1700 is untouched (bread never passes twice its usual price there). In the rule city bread does pass it on other seeds without any house cornering it: with the brake off it peaks at 46.9, 47.6 and 49.0 on seeds 42, 7 and 123 within 100 turns.
+
+3. *The first version was wrong, and QA showed it.* As first built the council capped any of five food staples (grain, flour, bread, fresh fish, salted fish) at 1.1 times the usual price once it passed 1.3. Tomas measured, on 100-turn rule runs: grain capped 92 and 89 turns of 100 (seeds 1700 and 42), fresh fish 74 and 46; grain makers with 17% to 28% less cash and two to three fewer hands; a model Governor's calls up from 38 to 55; `tests/test_rescate.py::test_no_house_fails_because_of_the_ransom[1700]` failing. In the rule city those staples sit near or above 1.3 for most of a run from scarcity after the fire, not from one seller's price. Raising the trigger to 2.0 for all five still capped grain 58 turns of 100 on seed 1700. So the brake is on bread alone, as ruled, and at twice the usual price.
+
+4. *The cap level.* The same scorecard with the cap at 2.0 instead of 1.3 (`eval_econ_bread-brake-2.0.md`): 18 houses failed, contentment 0.700, spending ÷ asked 0.349, hands ÷ room 0.491, bread basket 0.46. In the baker trial bread averages 28.8 and the baker ends with 15,120. The rule city does not tell the two apart; the baker trial does, so 1.3 is kept.
+
+5. *Tests.* The golden run was updated on Python 3.12. It is not the 1586 start: there seed 1700 moves (workers at turn 40, 327 to 344) and seed 42 does not. `tests/test_cabildo.py`: the council moves the cap past the brake and not under it, never the baker, renews it only while it binds, does not agree to lift it, is not stayed by a cast councillor's failed motion; a renewal does not wake the Governor. `tests/test_agent_behaviour.py`: the refusal at a bound, the memory's line, no wake the next turn. Full suite with the slow tests: 589 passed, 1 skipped.
+
+**Review.** `reviews/2026-12-13_c16-qa_abasto-brake-and-recheck.md`: RED on the first version (2a79bd7).
+
+| Finding | Status |
+|---|---|
+| 1. The slow ransom test fails (La Casa Flamenca) | **Fixed** by the narrowing: the test passes. Why that merchant's path moved under a grain cap was not traced |
+| 2. A binding cap makes neutral councillors vote to lift it | **Fixed**, with a test |
+| 3. A cast councillor's failing motion blocks the council's cap | **Fixed**, with a test |
+| 4. A refused cut at the floor buys a model call the next turn | **Fixed**, with a test. The repair call in the same turn remains |
+| 5. Each cap motion wakes a model Governor | **Fixed** for renewals, with a test. A new cap still wakes him: it is his to veto |
+| 6. The cap never ends where it cannot bring the quote down | **Narrowed**: bread only. Still true for bread while demand is unmet at the cap. For Daniel, below |
+| 7. The memory's floor line covers one good and did not name it | **Partly**: the line names the good. The memory still follows one good a house |
+| 8. `PRICE -0.4%` at the floor passed; `DUMP` at the floor is not refused | **Fixed** for PRICE. DUMP is left: on `main` too it can raise a price, which needs its own trace |
+| 9. A docstring said the market reads `price_bounds` | **Fixed** (the docstring). The market keeps its own table of the same bounds |
+
+**Re-check** (`reviews/2026-12-14_c16-qa_abasto-brake-recheck.md`): RED again, on one new finding: the council renewed whatever cap was in force, so a baker on the council who moved a cap at the ceiling had it renewed, and the real brake was never moved. Fixed: the council keeps its own cap and no other. Also fixed from it: a cast councillor's open motion no longer makes the brake wait; a motion that fell at an election no longer counts as tried; tests for the four-turn judgment and for the market's bounds against `price_bounds`; the golden-run sentence, which was reversed. Stated, not changed: a model Governor is not woken by a renewal and so can seldom veto one. Measured by QA in 100-turn rule runs from the 1586 start: bread capped 0, 45, 43 and 30 turns on seeds 1700, 42, 7 and 123; bankruptcies equal or one fewer than on `main`; no cap renewed without end. **Third pass** (`reviews/2026-12-14_c16-qa_abasto-brake-third-pass.md`): RED once more: a baker on the council who filed a cap of 48.99 while the council's motion was open had both carried, and his, enacted last, stood for 38 turns of 40. Fixed at the root: a cap in force is never raised. Four of his mutants that passed the tests are now caught by new assertions. **Fourth pass** (`reviews/2026-12-14_c16-qa_abasto-brake-fourth-pass.md`): AMBER; the third pass's RED is fixed (the council's 18.20 in force 38 turns of 40 against a baker refiling 48.99). From it: a test now enacts a renewal; a cap a shade under the council's (a baker's 18.19) is renewed by the council as held, not left to lapse; two sentences corrected. Left for Daniel: one cast councillor who makes no bread can hold bread at a low cap (14.00) by refiling it, while neutrals agree because bread is dear.
+
+**Decision.** Daniel ruled the brake (A27), and on 2026-12-14, in session:
+- **The level:** the cap stays at 1.3 times the usual price (trigger at twice).
+- **The cap is renewed for as long as it binds.**
+- Still his to say: whether a cast councillor may move a cap on bread at all while the council's stands. Today he may move a lower one, never a higher.
+
+**Open.**
+- The plaza's quote of a capped good reads above its cap while trades are at the cap (QA: grain traded at 1.10, quoted 1.19 to 1.31). A briefing shows the quote.
+- Grain, flour and fish have no brake. Their ceiling is 2.2 times the usual price, so one seller can do less with them than with bread (3.5).
+- The obligado del abasto (`ECONOMY_REVIEW_2026-12-09.md` §8b) is the period's fuller answer and is not built.
+- Not tried live: a model baker may court the Governor for a veto. That is intended play, and it is not measured.
+
+### 2026-12-14 — A low cap on bread only past the council's trigger (A27, branch `low-cap-gate`)
+
+**Question.** QA's fourth pass on the bread brake (`reviews/2026-12-14_c16-qa_abasto-brake-fourth-pass.md`): one cast councillor who makes no bread can hold it at its usual price, 14.00, for 38 or 39 turns of 40 by refiling a cap, the neutral councillors agreeing while bread is quoted at 20, under the council's trigger of 28. Daniel, 2026-12-14: a cap lower than the council's own only past the trigger.
+
+**Change.** At the TASA gate, for a good in `CABILDO_ABASTO_GOODS` (bread): a cap under 0.95 of the council's own (under 17.29) is refused unless the plaza quotes the good above `CABILDO_ABASTO_TRIGGER` times its usual price (28.00). No new constant. Off with the brake: `CABILDO_ABASTO_GOODS = ()`.
+
+**Evidence.** The golden run is unchanged on Python 3.12: no rule house moves such a cap, so the rule-driven city and its scorecard (`eval_econ_bread-brake.md`) do not move. `tests/test_cabildo.py::test_a_cap_on_bread_under_the_councils_own_is_moved_only_past_the_trigger`: refused when bread is dear and under the trigger; the council's own range stays open; allowed past the trigger; cloth is not touched.
+
+**Review.** `reviews/2026-12-14_c16-qa_low-cap-gate.md`: AMBER. The gate does what the ruling says in every case tried; the council's renewals and the rule city are untouched (no refusal fired in four rule runs). His earlier probe, one cast councillor refiling 14.00, held bread under 17.29 for 26 and 11 turns of 40 on `main` (seeds 1700 and 42) and for none on the branch. His one finding, three mutants of the gate that passed the test, is **fixed**: the test now pins the floor, the trigger's edge and that today's quote is read.
+
+**Decision.** Daniel's, as above.
+
+**Open.** Past the trigger a cast councillor can still move a cap at the usual price, and once in force it cannot be raised for its eight turns. Not measured live.

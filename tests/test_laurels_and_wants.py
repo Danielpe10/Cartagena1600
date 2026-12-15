@@ -110,6 +110,7 @@ def test_a_councillor_who_votes_on_a_motion_is_counted_once_when_it_closes(world
         e.run_turn()
     seats = sorted(e.cabildo.seats)
     aa.PERSISTENT_HOUSES = set(seats)
+    e.cabildo.motions.clear()        # the council's own business of these turns (a cap on a dear staple, since A27) is not this test's
     lo, _hi = aa._price_bounds("cloth")
     assert aa.apply(e, seats[0], "TASA cloth {}".format(lo + 1), e.turn)[0]
     mid = e.cabildo.open_motions()[0]["id"]

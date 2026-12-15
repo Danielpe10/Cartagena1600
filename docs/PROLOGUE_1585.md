@@ -18,7 +18,6 @@
 | 5 | **The makers of building materials keep their kilns and sawmills, and lose their stock** like everyone (was Q3) |
 | 6 | **Every house owes an equal share of the ransom** (was Q4) |
 | 7 | **The debt is lenient: houses must be able to survive and then thrive.** The grace period and the repayments are set so that no house fails because of the ransom, and the measurements in §7 include it (was Q5) |
-
 | 8 | **Model-played houses remember the prologue**, as one line in their memory with no effect on the books (was Q2) |
 | 9 | **The same purse for every house**, whatever its trade; how much is set by the measurements in step P2 (was Q3) |
 | 10 | **The lenient terms of §7 K1 stand as proposed**: 8 turns' grace, payment only from surplus, the rest forgiven at turn 40 (was Q5) |
@@ -29,8 +28,13 @@
 | 15 | **1585-1599 counts as the 1600 era**: the city of 1585 has the goods and houses tagged 1600 (`c1600/sim/resources.py`, `ERAS`). A historian may later flag anything on the 1600 list that did not yet exist (was Q7) |
 | 16 | **A house that trades by sea holds a larger purse**: the merchant houses' trade needs the cash for a cargo (was Q9, option 3) |
 | 17 | **The mint keeps the ordinary purse** (was Q10) |
+| 18 | **One Cabildo election in the prologue, on 1 January 1586 (P7)** (2026-12-13, was Q11) |
+| 19 | **The city comes out of the fire poorer than it went in: a lower purse.** A merchant house that then has nothing to trade gets **a cargo on credit from Seville** (2026-12-13, was Q12, option 2) |
+| 20 | **The rumours make real demand**: households lay in food that keeps and pay for it, rather than the price being pushed (2026-12-13, was Q13) |
+| 21 | **The Seville cargo may be a gift in practice**: the houses repaid 0.5-14% of it in 40 turns over 12 seeds; the rest stays written off at turn 40 (2026-12-13) |
+| 22 | **The Seville goods may be re-exported** by the house that holds them (2026-12-13) |
 
-These replace the "Start" row of `GAME_CONCEPT.md` §2 (see the note there) and are entered in `DECISIONS.md` as N1-N17. Rulings 4-17 were given the same day, after the first draft.
+These replace the "Start" row of `GAME_CONCEPT.md` §2 (see the note there) and are entered in `DECISIONS.md` as N1-N22. Rulings 4-17 were given the same day, after the first draft; 18-22 after P3 was built.
 
 ## 2. The shape
 
@@ -187,7 +191,7 @@ Everyone burned and in debt means nobody has money to buy from anybody. Already 
 | **P4** | **The lessons on the desk.** Goals L1-L8 for the seat; the escribano's text; the panel before and after the fire (§5a) | Small-medium | A person who has not read the code plays P1-P10 and knows what each institution is for (a playtest, `GAME_CONCEPT.md` §11) |
 | **P5** | **The scene in the view.** Cinematic mode in `static/spectate.html`; the intact 1585 city; ships, English soldiers and galleys (new art, through `studio/README.md`'s gates); the ashes layer switching mid-run; the title card | Large | The studio's reviewer, then Daniel |
 
-**P1, built 2026-12-08 (branch `ransom-1586`), off by default.** `config.START_1586_SAME_FOR_ALL` (read only with `START_1586_THIRDS`) turns on: the damage drawn by house (`obras._thirds_by_house`; a house of one building has it damaged, so razed buildings appear only in houses of two or more), every house's stock taken, the same purse (`START_1586_PURSE`, provisional 1,200), a larger one for the merchant houses (`START_1586_SEA_PURSE`, provisional 2,400; ruling 16), an equal share of the ransom (`RANSOM_1586_SHARE`, provisional 300) owed to the Real Caja (the Governor's treasury) on the terms of ruling 10 (`c1600/systems/rescate.py`). A house never pays below its working cash: 4 turns of what a bad turn costs it, the more of its running costs and its worst fall in cash over the last 8 turns, which counts the inputs it buys. The turn log gets a `rescate` key only when it is on. Tests: `tests/test_rescate.py`. The briefing, the desk and the `--start 1586` flag do not show or switch it yet.
+**P1, built 2026-12-08 (branch `ransom-1586`), off by default.** `config.START_1586_SAME_FOR_ALL` (read only with `START_1586_THIRDS`) turns on: the damage drawn by house (`obras._thirds_by_house`; a house of one building has it damaged, so razed buildings appear only in houses of two or more), every house's stock taken, the same purse (`START_1586_PURSE`: provisional 1,200 when P1 was built, 800 since ruling N19), a larger one for the merchant houses (`START_1586_SEA_PURSE`, provisional 2,400; ruling 16), an equal share of the ransom (`RANSOM_1586_SHARE`, provisional 300) owed to the Real Caja (the Governor's treasury) on the terms of ruling 10 (`c1600/systems/rescate.py`). A house never pays below its working cash: 4 turns of what a bad turn costs it, the more of its running costs and its worst fall in cash over the last 8 turns, which counts the inputs it buys. The turn log gets a `rescate` key only when it is on. Tests: `tests/test_rescate.py`. The briefing, the desk and the `--start 1586` flag do not show or switch it yet.
 
 **Tomas's review (AMBER, `docs/reviews/2026-12-08_c16-qa_ransom-1586.md`)** found that the first cut's working cash counted wages and upkeep only. The mint, which loses 165-325 in a bad turn buying gold, paid between such turns and failed, and the first draft of this section wrongly said the ransom failed no house. Fixed as above, with tests for what his review found untested. His re-check (`docs/reviews/2026-12-08_c16-qa_ransom-1586-recheck.md`) confirmed the fix and found that no test caught the old working cash in `due()` itself; a test now does (it fails with the old rule put back), and the look-back window is tested on both sides.
 
@@ -204,11 +208,40 @@ Everyone burned and in debt means nobody has money to buy from anybody. Already 
 - **In the first cut the purse decided who survived:** at 600, five or six houses failed, among them merchant houses and the mint (seed 42: all five merchant houses and the mint; seed 1700: four merchant houses, the mint and the Obraje de Getsemaní). Their trade needs far more working cash than a farm's.
 - **"Thrive" (ruling 11) is met by no start, today's included**: a little over half the houses grow and the median house about a tenth. That is the economy's demand, the work of P2, not the purse.
 
+**P3, built 2026-12-13 (branch `prologue-p3`).** Daniel chose to build P3 before P2, which waits for the needs rework (E40) that sets the city's demand.
+- **The prologue world:** `SimEngine(prologue=True)` is the city before the fire. No 1586 start is applied, so every building stands and every house keeps its own cash.
+- **The news and the dates** (`c1600/systems/prologo.py`): ten turns from 1 October 1585 to 15 February 1586, the news of §4 on its date (rumours marked uncertain, the warning from Santo Domingo certain), and households wanting more food that keeps (`PROLOGUE_STORES`) on news turns (`PROLOGUE_HOARD`, ×1.3 to ×2.0; ruling 20), bought and paid to the sellers like any demand (`town.hoard`, read by `town.consumer_demand`). The turn log gets a `prologue` key (date, news, the turn's hoarding multipliers) only in a prologue. On seed 1700 the households ask for half again to twice as much, but little more is sold: the city's stores were short before the rumours (flour sold almost none in any turn), so the hoarding shows as want, not sales.
+- **One Cabildo election** (ruling 18): a prologue world's Cabildo book has its first election on P7 (`PROLOGUE_ELECTION_TURN`; `prologo.start`), and its last (`Cabildo.holds`): the turn log's `next_election` names P7 until the vote and is empty after it, no house stands after P7, and `STAND` is refused. Act I is a new world on the ordinary calendar.
+- **The eve is the end:** any prologue world, however it was made or loaded, refuses a turn past P10 (`prologo.check_turn`), and `Prologue.adopt` wraps a loaded prologue world so it can be finished. A `Prologue` keeps its engine arguments (`n_merchants`, ...) on the world, so a save carries them, and `finish()` refuses a 1586 world with a house the prologue did not have.
+- **The slow clock is held** (ruling 12, `SimEngine.slow_clock_held`): ageing, deaths and births, the yearly marriages and proofs, loan interest, the city's growth, Holy Week and the fleet. Two terms still count, the Governor's residencia and the Cabildo's grants with a term; the reset wipes both, so neither reaches 1586.
+- **The reset** (`c1600/sim/prologue.py`, `Prologue.finish`) builds a new world from the same seed and roster, as a 1586 start is built. A test checks it on seeds 1700 and 42: after a prologue in which every house was given 5,000 pesos, the turn logs after the reset are identical to a direct 1586 start's. A player may finish early (skip). The houses that lived through the fire are left on the new world for the brain (ruling 8).
+- **The console:** `python tools/prologue_run.py` plays the prologue, the reset and a few turns of Act I with the rule-driven city. Tests: `tests/test_prologue.py`.
+- **Not yet:** no host opens with a prologue: the game page, the seat and the stream view (P4, P5). The brain does not yet read `lived_through_fire`. Rumours are events in the turn log, not reports in the intel book. With the needs on (`NEEDS_DEMAND`, N2), the hoarding still raises what households buy: it multiplies the goods' demand after the needs have split it (checked on seed 1700, P9: about twice the stored foods). The record of what the needs asked (`needs.asked`) does not show it.
+
+**The poorer start and the Seville cargo (rulings 19 and 20, built 2026-12-13 on `prologue-p3`).** The purse is now 800 (`START_1586_PURSE`; the sea purse stays 2,400). On seed 1700 the houses hold 58,747 in the prologue's last turn and 44,800 after the fire (76%). Lowering the purse alone brought failures back, nearly all in the two merchant houses with no buildings (El Contrabandista, La Casa Flamenca) and the mint: after the fire the burned city has little to spare for export, so a merchant has nothing to ship and bleeds its upkeep, whatever its purse. Each merchant house now gets `SEVILLA_1586_CARGO` (10 clothing, 10 cloth, 3 casks of wine, 15 flour) on credit. The goods arrive on turn 2 as an import consigned to it, are sold in Cartagena, and it owes Seville their cost there (589 pesos each, `rescate.sevilla_cost`). It repays on the ransom's lenient terms, after the ransom's payment of the turn, to the outside account `EXTERIOR`. What is still owed at turn 40 is written off (`sim.sevilla`, `turn_log["sevilla"]`).
+
+Measured 2026-12-13 with `cartagena_1600`, ransom on, 40 turns, seeds 1700, 42 and 1-10; "grew" is over all seeds and the median is each seed's median house's worth at turn 40 against turn 1:
+
+| Purse (sea purse) | Houses' cash after the fire (before it: 58,747) | Bankrupt (12 seeds) | Houses that grew | Median house |
+|---|---|---|---|---|
+| 1,200 (2,400), before | 61,200 (104%) | 0 | 59-67% | ×1.07-1.24 |
+| 1,000 (2,000) | 51,000 (87%) | 2 | 54-70% | ×1.08-1.29 |
+| 800 (2,400), no Seville cargo | 44,800 (76%) | 4 | 61-70% | ×1.07-1.37 |
+| **800 (2,400) with the Seville cargo, as built** | **44,800 (76%)** | **0** | **63-72%** | **×1.15-1.48** |
+
+The count of failures below 1,200 does not fall steadily with the purse (900 gave 4 to 14, 1,100 gave 9): which of a few weak houses tips over is chance. With the cargo none did. "Thrive" (ruling 11) is closer and still not met: about two houses in three grow, not three in four, and the median house reaches ×1.5 on no seed.
+
 P1 and P2 belong to the simulation line and come first: they are needed by every 1586 start, prologue or not. P5 belongs to the art line and can start as soon as P1 says what the view reads.
 
 ## 10. Open
 
-Nothing is open. Daniel answered every question of the first draft on 2026-12-08 (rulings 4-15), and Q9 and Q10 from building P1 (rulings 16 and 17). New questions from P2-P5 go here.
+Daniel answered every question of the first draft on 2026-12-08 (rulings 4-15), and Q9 and Q10 from building P1 (rulings 16 and 17). From building P3, Q11-Q13, answered 2026-12-13 (rulings 18-20); and from its re-check, the two questions on the Seville cargo (rulings 21 and 22, §1):
+
+| # | Question |
+|---|---|
+| Q11 | **Cabildo elections in the prologue.** The Cabildo elects every 4 turns from turn 5, so the prologue holds two elections, at P5 and P9, in five months. Ruling 12 stops office terms. Holding them needs a change in `cabildo.py` or `agent_actions.cabildo_step`, which another session is editing (December 2026). Proposed: one election, on 1 January (P7), when the cabildos of the Indies elected their alcaldes. To build with P4, whose Cabildo lesson needs a council |
+| Q12 | **The houses hold more cash after the fire than before.** Seed 1700: 58,937 pesos in the prologue's last turn, 61,200 at the 1586 start (purses of 1,200, and 2,400 for the merchants). The plunder takes stock, not cash. The story wants a poorer city; the purse is provisional and is set in P2 |
+| Q13 | **The rumours barely show in prices.** The rises (×1.05 to ×1.25) are smaller than the market's own swings: salted fish moved from 6.7 to 10.7 at P3 with no news. To tune in play (`PROLOGUE_PRICE_RISE`), or to make the hoarding a demand for the stores rather than a price shock |
 
 ## Sources (new in this document)
 

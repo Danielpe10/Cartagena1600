@@ -1,6 +1,6 @@
 # Cartagena 1600: a full live run that can be left alone.
 #
-#   .\tools\full_run.ps1                       # xAI, cast of 8, 100 turns, at most 12 USD
+#   .\tools\full_run.ps1                       # xAI, cast of 8, 100 turns, at most 10 USD (ruling A27)
 #   .\tools\full_run.ps1 -Turns 200 -Budget 25
 #   .\tools\full_run.ps1 -Provider offline     # no model, no cost: a dry run of the same thing
 #
@@ -9,7 +9,7 @@
 # server's window, then close both. To stop early: Ctrl+C once in the SERVER's window, and wait for the same words.
 param(
     [int]$Turns = 100,
-    [double]$Budget = 12,
+    [double]$Budget = 10,
     [string]$Provider = "xai",
     [int]$Seed = 1700,
     [int]$Port = 5000
