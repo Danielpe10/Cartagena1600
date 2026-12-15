@@ -80,7 +80,7 @@ def price_move(action: str) -> Optional[int]:
 
 def score(memory: Dict[str, Any]) -> Dict[str, Any]:
     """The five measures for one house, from its memory's orders and rows."""
-    orders: List[dict] = list(memory.get("orders") or [])
+    orders: List[dict] = [o for o in memory.get("orders") or [] if not o.get("standing")]   # a vote the brain kept is no decision
     rows = {int(r["turn"]): r for r in memory.get("rows") or [] if "turn" in r}
     decisions = len({int(o["turn"]) for o in orders})
 
