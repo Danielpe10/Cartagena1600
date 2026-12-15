@@ -157,7 +157,11 @@ Like `tools/art/art.py`, the gates are in code, and nothing moves to the next st
 4. **Second eye:** the studio's QA (`studio/crew/qc.md`), and Gemini in its chat through Daniel (section 6), compare
    the views with the approved concept picture; the notes go in `docs/reviews/`.
 5. **Daniel approves** the contact sheet and the views.
-6. **Long runs:** before 3D goes on a stream, a soak test of hours (`tools/qa/soak.py`'s pattern), or the note says it
+6. **A record is kept** (Daniel, 2026-12-15: "make sure we leave trace of our evidence of the building of this game,
+   ie screenshots"). Each day of work on the view leaves a dated folder in `docs/shots/vista3d/` with the fixed views
+   before and after, Daniel's own screenshots where he sent them, the measuring tool's result files, and a `README.md`
+   saying what each file shows and how it was taken. The first is `docs/shots/vista3d/2026-12-15/`.
+7. **Long runs:** before 3D goes on a stream, a soak test of hours (`tools/qa/soak.py`'s pattern), or the note says it
    was not run (`FX_PLAN.md` rule 5).
 
 ## 9. Stages
@@ -173,7 +177,9 @@ Like `tools/art/art.py`, the gates are in code, and nothing moves to the next st
 
 **Against the MVP calendar.** The feature freeze is 2026-12-24 and the release candidate 2026-12-29
 (`RUN_REVIEW_2026-12-08.md`). Stages 0 and 1 change no rule and no golden figure, so they can run beside the
-release work behind their own URL. Stage 2 onwards is after the release candidate unless Daniel says otherwise (Q3).
+release work behind their own URL. Stage 2 onwards is after the release candidate unless Daniel says otherwise (Q3). **He said otherwise on 2026-12-15,
+in session: stage 2 begins now, while stage 1's QA finishes** ("let's get working on stage 2 while stage 1 qa
+finishes"). Stage 2 still touches only `static/`, `studio/` and `tools/voxel/`, so no rule or golden figure moves.
 
 ## 10. Questions for Daniel
 
@@ -181,7 +187,7 @@ release work behind their own URL. Stage 2 onwards is after the release candidat
 |---|---|---|---|
 | Q1 | After stage 1: is the 3D view a second view or the future stream view? | Second view until stage 4 passes; the isometric view stays the stream | "Yes": read as the proposal, **to confirm** |
 | Q2 | Box people in 3D are drawn in code, not from character sheets (a departure from V1, for the 3D view only) | Yes | Yes, for the first look; redone from approved art before a stream |
-| Q3 | Stages 0 and 1 before the freeze, the rest after the release candidate? | Yes | Yes |
+| Q3 | Stages 0 and 1 before the freeze, the rest after the release candidate? | Yes | Yes. **Changed 2026-12-15: stage 2 begins now** |
 | Q4 | A Gemini API key for the studio's reviewer? | Yes, with a ceiling | **No keys; chat only** |
 | Q5 | Landmarks hand-shaped in MagicaVoxel or generated from specs like every other building? | Specs first | By specs, like the others |
 
@@ -354,6 +360,10 @@ every box of every person is drawn in one call. Draw calls with the whole city i
 no shadows: 17.9 ms down to 14.3; whole city with shadows: 22.1 down to 20.7; plaza: 13.5 down to 10.7 and 14.3 in
 two rows of one run, so no clear change there. Three people in the harbour screenshot look the same before and
 after (compared by Claude). What is left in the whole-city view is mostly reading the soft shadow (about 6 ms).
+
+**In Daniel's own browser, the same afternoon: 60 frames a second** at turn 28, plaza view, in the top bar of his
+screenshot (`docs/shots/vista3d/2026-12-15/09_owner_browser_1355_turn28_60fps.jpg`), against 18 in the morning
+(`01_...18fps.jpg`). The whole day's pictures and figures are in that folder.
 
 **Not done:** no measurement on the standard map, in Edge, or on any other machine; no profile of where the
 browser's own time goes; no check with the page visible. The first run of the day (before the change, a cooler
