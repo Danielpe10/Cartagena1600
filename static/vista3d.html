@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Cartagena 1600 · vista 3D</title>
+<!-- The city in blocks (docs/VISTA_3D_PLAN.md, stage 1). A second view: it reads /api/spectate/map and
+     /api/spectate/state like /spectate does, and asks for the next turn the same way. Nothing else. -->
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #9cc9e6; font: 14px/1.35 Georgia, serif; }
+  #stage { position: fixed; inset: 0; }
+  #hud { position: fixed; top: 12px; left: 12px; padding: 8px 12px; background: rgba(30, 22, 14, .78); color: #f4ead2;
+         border-radius: 6px; pointer-events: none; }
+  #hud b { color: #f2c14e; }
+  #help { position: fixed; bottom: 10px; left: 12px; color: #1e160e; background: rgba(244, 234, 210, .75);
+          padding: 4px 8px; border-radius: 4px; font-size: 12px; pointer-events: none; }
+  #labels { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+  .tag { position: absolute; transform: translate(-50%, -100%); white-space: nowrap; color: #fff;
+         text-shadow: 0 1px 2px #000, 0 0 3px #000; font-size: 12px; }
+  .bubble { position: absolute; transform: translate(-50%, -100%); max-width: 260px; white-space: normal;
+            background: #fffdf4; color: #1e160e; border: 2px solid #1e160e; border-radius: 6px; padding: 4px 7px;
+            font-size: 12px; }
+  .hide { display: none; }
+</style>
+<script type="importmap">
+{ "imports": {
+    "three": "/static/vendor/three/three.module.js",
+    "three/addons/controls/OrbitControls.js": "/static/vendor/three/OrbitControls.js"
+} }
+</script>
+</head>
+<body>
+<div id="stage"></div>
+<div id="labels"></div>
+<div id="hud">Cartagena 1600 · cargando…</div>
+<div id="help">arrastrar: girar · rueda: acercar · clic derecho: mover · espacio: pausa · →: turno · f: toda la ciudad</div>
+<script type="module" src="/static/vista3d/main.js"></script>
+</body>
+</html>

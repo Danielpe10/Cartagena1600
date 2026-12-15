@@ -15,6 +15,6 @@ Never imported by the game. Each script says how to run it in its header; run th
 | `build_ontology.py` | Rebuild `studio/ontology.json` (`--check` in CI) |
 | `art/` | The art pipeline (`art.py`; read `studio/README.md`); `tools/art/build_characters.py` and `tools/art/build_tileset.py`, the placeholder sprite and tile builders |
 | `maps/` | Map builders and previews |
-| `qa/` | Screenshots and soak runs (needs Playwright) |
+| `qa/` | Screenshots and soak runs (needs Playwright); `qa/shots3d.py`, the 3D view's fixed screenshots, uses the Chrome or Edge on the machine instead; `qa/fps3d.mjs` measures the 3D view's frame time on the graphics chip (needs Node 22 or later, nothing else) |
 
 Output goes to `scriptoutputs/` or `logs/`, never into the tree.
