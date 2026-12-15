@@ -320,10 +320,14 @@ const blobM = new THREE.Matrix4();
 function updateBlobs() {
   if (!SHADOW_ONCE) return;
   if (!blobs || blobs.instanceMatrix.count < actors.size) {
-    const S = (VOX.light.shadows || {}).blob || {}, r = (S.size || 0.55) * VOX.scale.person_height / 2;
-    if (blobs) { scene.remove(blobs); blobs.geometry.dispose(); blobs.material.dispose(); }
-    const g = new THREE.CircleGeometry(r, 16); g.rotateX(-Math.PI / 2);
-    blobs = new THREE.InstancedMesh(g, new THREE.MeshBasicMaterial({ color: S.color || '#1a1410', transparent: true, opacity: S.opacity == null ? 0.3 : S.opacity, depthWrite: false }), Math.max(256, actors.size * 2));
+    const S = (VOX.light.shadows || {}).blob || {}, r = (S.size || 0.8) * VOX.scale.person_height / 2;
+    if (blobs) { scene.remove(blobs); blobs.geometry.dispose(); blobs.material.map.dispose(); blobs.material.dispose(); }
+    const g = new THREE.PlaneGeometry(2 * r, 2 * r); g.rotateX(-Math.PI / 2);
+    const cv = document.createElement('canvas'); cv.width = cv.height = 64;      // a round patch that fades to nothing at its edge
+    const cx = cv.getContext('2d'), fade = cx.createRadialGradient(32, 32, 32 * (S.core == null ? 0.35 : S.core), 32, 32, 32);
+    fade.addColorStop(0, 'rgba(255,255,255,1)'); fade.addColorStop(1, 'rgba(255,255,255,0)');
+    cx.fillStyle = fade; cx.fillRect(0, 0, 64, 64);
+    blobs = new THREE.InstancedMesh(g, new THREE.MeshBasicMaterial({ color: S.color || '#22323c', map: new THREE.CanvasTexture(cv), transparent: true, opacity: S.opacity == null ? 0.4 : S.opacity, depthWrite: false }), Math.max(256, actors.size * 2));
     blobs.frustumCulled = false; blobs.renderOrder = 1;
     scene.add(blobs);
   }

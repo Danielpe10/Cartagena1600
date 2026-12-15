@@ -256,11 +256,15 @@ next turn on its own clock, so two open pages play turns twice as fast.
 
 **Not yet, or not checked**
 - **Frame rate is below the target** (section 13). Open with `fps=1` to see it.
-- **The studio QA's fixes are open** (`reviews/2026-12-15_studio-qa_vista3d-stage1.md`): A1 buildings against the
-  wall, B3 the dark ground patch in the plaza, C1 stone sections of the wall that do not line up, D2 the plaza's
-  centre (the fountain is now drawn; the centre is still not open), D3 the tree canopies as flat slabs, E4 name tags
+- **The studio QA's fixes are open** (`reviews/2026-12-15_studio-qa_vista3d-stage1.md`): A1 roofs whose steps run
+  in different directions fused into each other, and a building hard against a landmark's front, B3 the dark ground patch in the plaza, C1 stone sections of the wall that do not line up, D2 the plaza's
+  centre (the fountain is now drawn; the centre is still not open), D3 the plaza tree's canopy not clear of what stands beside it (now the fountain's basin), E4 name tags
   cut by the screen edge, and people who cannot be told apart at city zoom. G2 (the `fps` readout) shows only with
-  `fps=1`. B5 waits for Q7. The view has not been through QA again since the fountain and the shadow change.
+  `fps=1`. B5 waits for Q7. **Re-check the same day** (`reviews/2026-12-15_studio-qa_vista3d-shadow-recheck.md`), after
+  the fountain and the shadow change: still ship with fixes, as a preview only; the city's shadows lost nothing; D2
+  partly fixed, the rest open. It found the first disc hard-edged and warm grey against soft blue-grey shadows: the
+  disc now fades at its edge in the shadows' colour (two enlarged screenshots compared by Claude; not back through
+  QA). Its largest remark stands: the view's shadows are blurred and blue-teal, the approved concept's crisp and warm.
 - Landmarks (cathedral, palace, customs house) are plain large boxes until stage 2 gives them specs.
 - The wall is a low stone rim; ships are small.
 - Names show through walls when the camera is near.
@@ -296,8 +300,8 @@ so each stands on a dark disc.
 | Plaza at 1366 by 768 | 28.5 | 18.0 | 188 | 25 |
 
 About a third off the average, and the long stutters of 200 to 300 ms are gone. The look in the close view is the
-same but for the disc under the one person in frame (two screenshots compared by Claude; not yet seen by Daniel, Q8,
-and not yet by the studio QA).
+same but for the disc under the one person in frame. Daniel watched it in the browser on 2026-12-15 with the first,
+hard-edged disc ("3d looking good"); Q8 stays open for the soft one.
 
 **What still costs, after the change** (plaza, one run of the `causes` set; baseline 24 to 27 ms):
 
