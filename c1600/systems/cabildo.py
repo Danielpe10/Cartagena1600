@@ -41,6 +41,17 @@ DEFAULTS = {
     "CABILDO_RULE_FOE": 5.0,           # ... and against the rival whose fall its head wants (character.py)
     "CABILDO_RULE_TASA_TRIGGER": 1.30, # a rule councillor moves a tasa on its input when the market is this far over base
     "CABILDO_RULE_TASA_AT": 1.10,      # ... at this multiple of base
+    # The abasto: the food of the poor's table. When the plaza sells one of these over the trigger, a rule councillor
+    # who does not make it moves a tasa on it, whoever's trade it is, and moves it again before it lapses while it
+    # still binds (Daniel, 2026-12-13, ruling A27). Cloth, clothing and rum are on that table too and are left to
+    # the trades: a councillor still agrees to a cap on them, he does not move one unasked.
+    "CABILDO_ABASTO_GOODS": ("bread",),
+    # ... when the plaza sells it above this many times its usual price. A brake against a house that corners a
+    # staple, not the city's usual price: in the rule-driven city grain and fish sit near 1.3 for most of a run, and a
+    # cap moved there held them for 90 of 100 turns and cost their makers a fifth of their cash (QA, 2026-12-13).
+    "CABILDO_ABASTO_TRIGGER": 2.0,
+    "CABILDO_ABASTO_AT": 1.3,          # the council's cap, in times the usual price
+    "CABILDO_ABASTO_BINDS": 0.95,      # its cap still binds while the plaza quoted this part of it or more in the last term
     "CABILDO_RULE_HONRA_PER": 10.0,    # points of Honra (laurels.py) worth one point of a rule voter's or councillor's leaning
     "CABILDO_RULE_HONRA_MAX": 3.0,     # ... and the most Honra can weigh, for or against
     "CABILDO_ASK_TURNS": 8,            # turns a rule-driven Governor keeps what he granted the city, before his own rule returns
@@ -77,16 +88,24 @@ class CabildoBook:
     # ---- elections
     def next_election(self, turn: int) -> int:
         first, term = int(_cfg("CABILDO_FIRST_ELECTION")), int(_cfg("CABILDO_TERM"))
+        first = int(getattr(self, "first_election", None) or first)   # a prologue world moves it (prologo.start)
         if turn <= first:
             return first
         return first + ((turn - first + term - 1) // term) * term
 
+    def holds(self, election: int) -> bool:
+        """Whether the world will hold this election: a prologue world holds none after its one
+        (last_election, set by prologo.start); every other world holds them all."""
+        last = getattr(self, "last_election", None)
+        return last is None or election <= int(last)
+
     def election_due(self, turn: int) -> bool:
-        return turn == self.next_election(turn)
+        return turn == self.next_election(turn) and self.holds(turn)
 
     def canvass_open(self, turn: int) -> bool:
         """The turns before an election on which candidates are expected to have declared."""
-        return self.next_election(turn) - turn <= int(_cfg("CABILDO_CANVASS_TURNS"))
+        n = self.next_election(turn)
+        return self.holds(n) and n - turn <= int(_cfg("CABILDO_CANVASS_TURNS"))
 
     def canvassed(self, turn: int) -> bool:
         return getattr(self, "_canvassed", 0) == self.next_election(turn)      # getattr: a world saved before this field
@@ -209,7 +228,7 @@ class CabildoBook:
 
     def snapshot(self, turn: int) -> dict:
         ev, self.events = self.events, []
-        return {"seats": dict(self.seats), "term_from": self.term_from, "next_election": self.next_election(turn + 1),
+        return {"seats": dict(self.seats), "term_from": self.term_from, "next_election": self.next_election(turn + 1) if self.holds(self.next_election(turn + 1)) else None,
                 "candidates": list(self.candidates), "ballots": dict(self.ballots), "last_result": dict(self.last_result),
                 "motions": [dict(m, votes=dict(m["votes"])) for m in self.motions.values()
                             if m["status"] in ("open", "passed") or turn - m.get("passed", m["filed"]) < 4],
@@ -237,7 +256,7 @@ def lines_for(cab: dict, name: str, turn: int, laurels: Optional[dict] = None) -
          + (" You hold a seat: TASA, BREAK, NOMINATE, RESOLVE; AYE/NAY on motions." if name in seats else "")]
     cands = cab.get("candidates") or []
     mine = (cab.get("ballots") or {}).get(name)
-    L.append("  Election turn {}; standing: {}.{}{}".format(cab.get("next_election", "?"), names([hon(c) for c in cands], config.BRIEFING_MAX_NAMES) or "nobody yet",
+    L.append("  Election turn {}; standing: {}.{}{}".format(cab.get("next_election") or "none to come", names([hon(c) for c in cands], config.BRIEFING_MAX_NAMES) or "nobody yet",
              " You stand." if name in cands else " You may STAND.", " You voted {}.".format(mine) if mine else ""))
     last = cab.get("last_result") or {}
     if last:

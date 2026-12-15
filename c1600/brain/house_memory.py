@@ -89,15 +89,24 @@ class HouseMemory:
                           "rivals": {k: round(v, 2) for k, v in (rivals or {}).items()}})
 
     def record_order(self, turn: int, action: str, applied: bool, result: str,
-                     gate: str = "", lack: Optional[dict] = None) -> None:
+                     gate: str = "", lack: Optional[dict] = None, standing: bool = False) -> None:
         """One order as the gates answered it.  `gate` is the gate that refused it and `lack` what that gate found
-        wanting, typed (agent_actions sets it; docs/AGENT_MEMORY_DESIGN.md, 5.2)."""
+        wanting, typed (agent_actions sets it; docs/AGENT_MEMORY_DESIGN.md, 5.2).  `standing`: the brain cast it
+        for the house with no decision asked (its vote of the last election, standing). It is shown on the page, and
+        it is not the house's last order: the check-in, the rival's move and the outcome are counted from the order
+        the house itself last gave."""
         o = {"turn": turn, "action": action, "applied": applied, "result": result, "outcome": ""}
+        if standing:
+            o["standing"] = True
         if gate and not applied:
             o["gate"] = gate
         if lack and not applied:
             o["lack"] = dict(lack)
         self.orders.append(o)
+
+    def _own_last(self) -> Optional[dict]:
+        """The last order the house itself gave (not a vote the brain cast for it as standing)."""
+        return next((o for o in reversed(self.orders) if not o.get("standing")), None)
 
     def orders_tab(self, turn: int) -> List[str]:
         """The house's recent orders, one line for each kind of order (docs/AGENT_MEMORY_DESIGN.md, 5.3): what was
@@ -179,10 +188,10 @@ class HouseMemory:
 
     def close_last_order(self) -> None:
         """Fill in what happened the turn after the most recent order."""
-        if not self.orders or self.orders[-1]["outcome"] or len(self.rows) < 2:
+        if not self._own_last() or self._own_last()["outcome"] or len(self.rows) < 2:
             return
         before, after = self.rows[-2], self.rows[-1]
-        self.orders[-1]["outcome"] = "then: sold {:.0f} for {:.0f} PoE (before {:.0f}), cash {:+.0f}, hands {} -> {}".format(
+        self._own_last()["outcome"] = "then: sold {:.0f} for {:.0f} PoE (before {:.0f}), cash {:+.0f}, hands {} -> {}".format(
             after["sold"], after["takings"], before["takings"], after["cash"] - before["cash"],
             before["hands"], after["hands"])
 
@@ -206,14 +215,15 @@ class HouseMemory:
         orders run. Asked on a fixed cadence and whenever the books change."""
         r = self.rows
         expected = turn in self.calendar_quiet      # a calendar event this house already knows
-        if not self.orders:
+        if not self._own_last():
             return ["you have given no order yet"]
-        last = self.orders[-1]
+        last = self._own_last()
         since = turn - last["turn"]
         why: List[str] = []
         if since >= max(1, every):
             why.append("{} turns since your last order".format(since))
-        if since >= 1 and not last["applied"]:
+        if since >= 1 and not last["applied"] and (last.get("lack") or {}).get("what") != "price_bound":
+            # A price already on the plaza's bound is no news the next turn: the finding says so at its next decision.
             why.append("your last order was refused")
         if len(r) >= 3 and since >= 1:
             now, prev = r[-1], r[-2]
@@ -445,6 +455,10 @@ class HouseMemory:
         return out
 
     def lesson_support(self, l: dict) -> str:
+        at = self.price_bound()
+        if at and l.get("do") == {"floor": "CUT_PRICE", "ceiling": "RAISE_PRICE"}[at[0]]:
+            return "CANNOT BE DONE NOW: your price of {} is at the {} the plaza allows ({:.1f})".format(
+                at[2], "lowest" if at[0] == "floor" else "highest", at[1])
         t = self.test_lesson(l.get("when", ""), l.get("do", "")) if l.get("when") else None
         if t is None:
             return "UNTESTED: it carries no test the books can check"
@@ -551,7 +565,30 @@ class HouseMemory:
         if last["rival"] is not None and last["price"] > 0:
             gap = 100.0 * (last["price"] - last["rival"]) / last["rival"] if last["rival"] else 0.0
             out.append("Your price is {:+.0f}% against your cheapest rival ({:.1f}).".format(gap, last["rival"]))
+        at = self.price_bound()
+        if at:
+            # A blocker, stated as a fact (docs/AGENT_MEMORY_DESIGN.md, 5.2): first in the list, so the cut to nine keeps it.
+            out.insert(0, "Your price of {} is at the {} the plaza allows ({:.1f}): it cannot be {} further.".format(
+                at[2], "lowest" if at[0] == "floor" else "highest", at[1], "cut" if at[0] == "floor" else "raised"))
         return out[:9]
+
+    def price_bound(self) -> Optional[tuple]:
+        """("floor" | "ceiling", the bound, the good) when the price of the good the memory follows (the house's main
+        one) stands on one of the plaza's bounds; else None. Its other goods are not followed here: the gate names
+        them when it refuses."""
+        last = self.rows[-1] if self.rows else None
+        if not last or not last.get("good") or not last.get("price"):
+            return None
+        try:
+            from c1600.sim.resources import price_bounds
+            lo, hi = price_bounds(last["good"])
+        except KeyError:
+            return None
+        if last["price"] <= lo * 1.005:
+            return ("floor", lo, last["good"])
+        if last["price"] >= hi * 0.995:
+            return ("ceiling", hi, last["good"])
+        return None
 
     def chapters(self) -> List[str]:
         """Turns older than the Trend table, one line per block."""
@@ -783,10 +820,10 @@ class OfficeMemory(HouseMemory):
                           "petitions": petitions})
 
     def close_last_order(self) -> None:
-        if not self.orders or self.orders[-1]["outcome"] or len(self.rows) < 2:
+        if not self._own_last() or self._own_last()["outcome"] or len(self.rows) < 2:
             return
         a, b = self.rows[-2], self.rows[-1]
-        self.orders[-1]["outcome"] = "then: tax takings {:.0f} (before {:.0f}), treasury {:+.0f}, contentment {:.2f} -> {:.2f}".format(
+        self._own_last()["outcome"] = "then: tax takings {:.0f} (before {:.0f}), treasury {:+.0f}, contentment {:.2f} -> {:.2f}".format(
             b["revenue"], a["revenue"], b["treasury"] - a["treasury"], a["happy"], b["happy"])
 
     def _since(self, kind: str, passed: List[dict]) -> str:
@@ -798,12 +835,13 @@ class OfficeMemory(HouseMemory):
     def wake_reasons(self, turn: int, every: int = 3) -> List[str]:
         if not self.orders:
             return ["you have given no order yet"]
-        last, r = self.orders[-1], self.rows
+        last, r = self._own_last(), self.rows
         since = turn - last["turn"]
         why: List[str] = []
         if since >= max(1, every):
             why.append("{} turns since your last order".format(since))
-        if since >= 1 and not last["applied"]:
+        if since >= 1 and not last["applied"] and (last.get("lack") or {}).get("what") != "price_bound":
+            # A price already on the plaza's bound is no news the next turn: the finding says so at its next decision.
             why.append("your last order was refused")
         if len(r) >= 2 and since >= 1:
             now, prev = r[-1], r[-2]
