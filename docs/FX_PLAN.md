@@ -83,7 +83,7 @@ rest. Daniel listened and approved (2026-12-07).
   background, listening.
 
 ### Stage 2: life tied to the simulation
-*Smoke built on branch `fx-2` (2026-12-07). Daniel approved it after watching, 2026-12-13 ("looking good"). Work at building sites built on `fx-2` (2026-12-13); Daniel approved it after watching, 2026-12-14 ("looking good on my end"). Crowds built on `fx-crowds` (2026-12-14). Foam and wakes not started. Stage 4's night and rain built on `fx-night`.*
+*Smoke built on branch `fx-2` (2026-12-07). Daniel approved it after watching, 2026-12-13 ("looking good"). Work at building sites built on `fx-2` (2026-12-13); Daniel approved it after watching, 2026-12-14 ("looking good on my end"). Crowds built on `fx-crowds` (2026-12-14). Surf, boats and wakes built on `fx-foam` (2026-12-14). Stage 4's night and rain built on `fx-night`.*
 - **Smoke** from chimneys of buildings that produced something this turn (workshop, bakery oven, lime kiln, tile
   kiln); smouldering blocks after the 1586 fire (`ART_ACT1_ASHES.md`). Drifts with the wind.
   *Built:* the server lists, each turn, the houses whose mill or workshop made a good over a fire
@@ -193,6 +193,66 @@ rest. Daniel listened and approved (2026-12-07).
     - Observations, not this effect: on an ordinary turn the market looks about as quiet as on a gloomy one
       (busy turns may be rare in real runs); the night tint is light.
 - **Shoreline foam** along beaches and at the wall's foot; a wake behind a moving ship.
+  *Built on branch `fx-foam` (2026-12-14), on top of `fx-night`. Only on a plan map: the standard map has no shore
+  distances.*
+  - **Surf:**
+    - On every sea tile that touches land (beach, quay, the wall's foot; about 2,850 tiles on the 1586 map), a crest
+      runs in towards the land over about 5 s (quicker in wind) and fades on it, each tile in its own time.
+    - It is drawn from zoom 0.2 in; further off, the ground's painted foam line carries the shore.
+    - The first crests came out across the shore like ticks: a right angle on the screen is not one on the grid,
+      so the direction along the shore is now taken on the grid.
+    - Cost: 0.3-0.5 ms a frame.
+  - **Boats:** there were none: every ship was an anchored picture.
+    - Four small boats (canoes, a fishing boat, a rowing boat) cross the bay within 26 tiles of the harbour,
+      waiting 4-14 s between trips.
+    - They keep three tiles off land (two drew a canoe on the sand), four off the bridge, and six steps out of
+      the pier basin. They steer round piers and moored ships.
+    - They keep three tiles apart: a boat close ahead of another makes it wait, and after 3 s it picks other
+      water.
+    - On a turn when fleets come home (the crowds' signal), a ship sails in from up to 70 tiles out, at 2.2 tiles
+      a second: a patache, or a galleon for four fleets or more.
+      - It keeps to water six tiles off land (closer, a galleon's long picture ran its bow onto the beach).
+      - It anchors in the bay off the docks, a second one further out, and fades after 20 s.
+      - At most two at once.
+    - The pictures face down-right; mirrored, down-left. A boat faces the side of the screen it is heading to.
+  - **Boats at night and in the rain** (added 2026-12-14, Daniel's choice from the follow-ups):
+    - Each small boat has a mooring of its own just outside the pier basin, picked at random from the open water
+      there. Taken in scan order, they stood in a column.
+    - From 0.76 of the turn's day, and whenever a squall is heavier than 0.35, a boat goes back to its mooring and
+      waits there. It goes out again in the morning (from 0.08), one by one, or when the rain eases.
+    - Every boat, the arriving ship too, carries a lantern that the night veil lights.
+    - Seed 1700: all four were moored 25 s after dusk began, and again 25 s into a squall.
+  - **Rain on the water:** in a squall, drops ring the sea: small rings that open and fade in 0.7 s, only on water
+    and only from zoom 0.25 in. Up to 140 a second in a full squall, at most 260 at once. Cost: about 0.1 ms a
+    frame.
+  - Not built from the same list:
+    - rougher surf in strong wind or a squall;
+    - stage 3's harbour sounds.
+  - **Wakes:** anything moving leaves a V of foam off its stern, with a line down the middle, spreading and
+    fading (larger behind a ship). It starts at the stern; further back, it floated loose. At most 700 flecks. Cost: about 0.4 ms a frame; the boats' movement under
+    0.1 ms.
+  - Studio QA, 2026-12-14, round 1: SHIP WITH FIXES.
+    - Passed: the surf reads as surf along the waterline, the wakes sit under the boats, no boat backwards.
+    - Fixed:
+      - the fishing boat's mast drawn over the bridge deck;
+      - boats touching each other and the galleon;
+      - galleons beached bow-first;
+      - wakes detached from the stern;
+      - the pier basin crowded.
+  - Studio QA, 2026-12-14, round 2 (fresh reviewer): SHIP WITH FIXES.
+    - Passed: surf, boats clear of sand, piers, bridge and each other, the anchored galleon in open water.
+    - Fixed, checked in a probe and by eye, not by a third reviewer: the galleon sailed in stern first. Its
+      course was the grid's staircase of steps, so its picture flipped at every step while its wake showed the
+      true course.
+      - Courses are now straightened: corners are cut wherever a straight line stays on open water.
+      - The heading is smoothed over about a second.
+      - Straight up or down the screen, a boat keeps its side.
+      - In the probe the galleon's picture flipped 7 times on the way in before the fix, 0 after.
+    - Also from round 2: the surf crests are shorter and thicker (long thin ones crossed the coast's steps like
+      scribbles).
+    - Not this branch:
+      - a canoe moored against the sloop at the first pier (both are placed map art);
+      - the small white "speaking" boxes over people (the older mood marks).
 
 ### Stage 3: sound with places and events
 - Volume by camera: the harbour (surf, gulls, rigging) is louder near the water, the market's murmur louder near the market.

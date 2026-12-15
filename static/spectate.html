@@ -1459,6 +1459,7 @@ function applyState(s, first) {
     g.wander = 8; actors.set('El Gobernador', g);
   }
   setSmoke(s); setWorks(s); setCrowd(s); setWeather(s);
+  if (FX && sea && s.crowd && s.crowd.fleets_home && s.turn !== lastShipTurn) { lastShipTurn = s.turn; shipComes(s.crowd.fleets_home); }
   renderHud(s);
   takeThoughts(s.thoughts);
 }
@@ -1630,6 +1631,291 @@ function drawWater(t, shown) {
     const w = (waterClock / 2200 + ph) % 1;
     if (w < 0.4) ctx.fillRect(x - 14 + w * 40, y + 10 + dy, 12, 2);
   }
+}
+/* ───────────────────────── surf, boats and wakes (docs/FX_PLAN.md, stage 2) ─────────────────────────
+   Surf: on every sea tile that touches land (the strand, the quays, the wall's foot) a crest runs in towards the
+   land and fades on it, each tile in its own time, quicker in a stronger wind.  Drawn only from zoom SURF_NEAR in;
+   further off the ground's own painted foam line carries the shore.
+   Boats: a few small boats cross the bay near the town, from one patch of water to another, and wait between.  On a
+   turn when fleets come home (spectate.py _crowd) a ship sails in from the open sea to the harbour and, moored,
+   fades among the ships already there.  The pictures face down-right; mirrored they face down-left, so a boat
+   faces the side of the screen it is heading to.
+   Wakes: anything moving leaves a V of foam that spreads and fades.  Only on a plan map (the standard map has no
+   shore distances). */
+const SURF_NEAR = 0.2, SURF_MAX = 2500;               // zoom from which surf is drawn; most crests drawn a frame
+const SURF_PERIOD = 5200;                              // ms a crest takes to run in, at no wind (a strong wind halves it)
+const BOAT_KINDS = ['canoa', 'barca_pesca', 'bote', 'canoa'];   // the bay's small boats
+const BOAT_SPEED = 1.1, BOAT_RANGE = 26, BOAT_WAIT = [4000, 14000];   // tiles a second; how far from the harbour they go; ms they wait
+const BOAT_CLEAR = 6, BOAT_GAP = 3, SHIP_DEEP = 6;     // tiles a boat keeps off the docks and off another boat; a ship keeps this far off land
+const SHIP_SPEED = 2.2, SHIP_FROM = 70, SHIP_MAX = 2, SHIP_STAY = 20000;   // the fleet's ship: tiles a second, tiles out it appears, at once, ms moored
+const WAKE_MAX = 700;
+// at dusk, and in a squall, the small boats go back to a mooring of their own off the docks and wait there till
+// morning (or the rain's end), each with a lantern the night lights; on the water, a squall's drops ring the sea
+const BOAT_HOME_AT = 0.76, BOAT_OUT_AT = 0.08, BOAT_RAIN_HOME = 0.35;   // parts of the turn's day; the rain that sends them in
+const RINGS_MAX = 260, RINGS_RATE = 140, RINGS_NEAR = 0.25;          // rain rings at once, made a second in a full squall, from this zoom
+let lastShipTurn = null, shipSea = null, shipTree = null, surf = [], sea = null, surfRev = null, harbour = null, homeTree = null;
+const boats = [], wakes = [];
+function buildSea() {                                   // once a map: the surf's tiles, the water boats may cross, the harbour
+  surf = []; boats.length = 0; wakes.length = 0; sea = null; harbour = null; homeTree = null; shipSea = null; shipTree = null;
+  surfRev = MAP.ground_rev + '|' + MAP.rev;
+  if (!PLAN || !shore) return;
+  for (let r = 1; r < ROWS - 1; r++) for (let c = 1; c < COLS - 1; c++) {
+    const i = r * COLS + c;
+    if (MAP.tiles[i] !== T.WATER || shore[i] !== 1) continue;
+    let dc = 0, dr = 0;
+    for (const [a, b] of DIRS8) if (shore[(r + b) * COLS + c + a] === 0) { dc += a; dr += b; }
+    // towards the land, and along the shore: both taken on the grid, then put on the screen (a right angle on the
+    // screen is not one on the grid: the crests came out across the shore, like ticks)
+    const sx = (dc - dr) * HW, sy = (dc + dr) * HH, l = Math.hypot(sx, sy);
+    const ax = (-dr - dc) * HW, ay = (-dr + dc) * HH, m = Math.hypot(ax, ay);
+    if (!l || !m) continue;
+    surf.push({ x: isoX(c, r), y: isoY(c, r) + HH, ux: sx / l, uy: sy / l, px: ax / m, py: ay / m, ph: rnd(c, r, 9), c, r });
+  }
+  sea = new Uint8Array(COLS * ROWS);                     // open water, three tiles off any land (two drew a canoe on the sand), nothing built on it
+  for (let i = 0; i < sea.length; i++) sea[i] = MAP.tiles[i] === T.WATER && shore[i] >= 3 ? 1 : 0;
+  for (const p of MAP.placements || []) for (let j = -1; j <= (p.d || 1); j++) for (let k = -1; k <= (p.w || 1); k++) {
+    const c = p.c + k, r = p.r + j;
+    if (c >= 0 && r >= 0 && c < COLS && r < ROWS) sea[r * COLS + c] = 0;   // piers, moored ships: steer round them
+  }
+  // a bridge counts as water in the shore distances: keep off it by four tiles (a mast drawn over its deck read as a boat on it)
+  for (let i = 0; i < shore.length; i++) if (MAP.tiles[i] === T.BRIDGE) {
+    const c0 = i % COLS, r0 = (i / COLS) | 0;
+    for (let j = -4; j <= 4; j++) for (let k = -4; k <= 4; k++) { const c = c0 + k, r = r0 + j; if (c >= 0 && r >= 0 && c < COLS && r < ROWS) sea[r * COLS + c] = 0; }
+  }
+  const lm = (MAP.landmarks || {}).dock;
+  if (!lm) return;
+  harbour = seaSearch([lm[0] * VS, lm[1] * VS], null, 60000, 14);   // the open water nearest the docks
+  if (!harbour) return;
+  homeTree = seaTree(harbour);
+  // a ship's own water: deep enough that its long picture stays off the sand (galleons ran their bows onto the beach)
+  shipSea = new Uint8Array(sea.length);
+  for (let i = 0; i < sea.length; i++) shipSea[i] = sea[i] && shore[i] >= SHIP_DEEP ? 1 : 0;
+  const anchorage = seaSearch(harbour, null, 60000, 40, shipSea);
+  shipTree = anchorage ? Object.assign(seaTree(anchorage, shipSea), { root: anchorage }) : null;
+  const moorings = [], spots = [];                       // one mooring each, just outside the pier basin, apart
+  for (let j = -18; j <= 18; j++) for (let k = -18; k <= 18; k++) {
+    const c = harbour[0] + k, r = harbour[1] + j, i = r * COLS + c;
+    if (c >= 0 && r >= 0 && c < COLS && r < ROWS && sea[i] && homeTree.d[i] >= BOAT_CLEAR && homeTree.d[i] <= BOAT_CLEAR + 7) spots.push([c, r]);
+  }
+  spots.sort((a, b) => rnd(a[0], a[1], 12) - rnd(b[0], b[1], 12));   // a fixed shuffle: taken in scan order they stood in a column
+  for (const [c, r] of spots) if (moorings.length < BOAT_KINDS.length && moorings.every(m => Math.hypot(m[0] - c, m[1] - r) >= BOAT_GAP + 1)) moorings.push([c, r]);
+  for (let k = 0; k < BOAT_KINDS.length; k++) {
+    const at = seaNear(harbour, BOAT_RANGE);
+    if (at) { const b = newBoat(BOAT_KINDS[k], at, BOAT_SPEED); b.to = at; b.home = moorings[k] || null; boats.push(b); }
+  }
+}
+function seaNear(p, R, self) {                          // a random open-water tile within R of p, reachable, off the docks and clear of other boats
+  for (let k = 0; k < 60; k++) {
+    const c = p[0] + Math.round((Math.random() * 2 - 1) * R), r = p[1] + Math.round((Math.random() * 2 - 1) * R), i = r * COLS + c;
+    if (c < 0 || r < 0 || c >= COLS || r >= ROWS || !sea[i] || homeTree.d[i] < BOAT_CLEAR) continue;   // the pier basin crowded with boats
+    if (boats.some(b => b !== self && Math.hypot((b.to || [b.x, b.y])[0] - c, (b.to || [b.x, b.y])[1] - r) < BOAT_GAP * 2)) continue;
+    return [c, r];
+  }
+  return null;
+}
+function seaSearch(from, to, cap, near, grid) {         // breadth-first over open water: the path to `to`, or (near) the first open tile of grid
+  const N = COLS * ROWS, prev = new Int32Array(N).fill(-1), q = new Int32Array(Math.min(N, cap + 8));
+  const s = from[1] * COLS + from[0], g = to ? to[1] * COLS + to[0] : -1;
+  let qh = 0, qt = 0; q[qt++] = s; prev[s] = s;
+  while (qh < qt && qt < cap) {
+    const cur = q[qh++], cc = cur % COLS, cr = (cur / COLS) | 0;
+    if (near && (grid || sea)[cur]) return [cc, cr];
+    if (cur === g) break;
+    for (const [dc, dr] of DIRS4) {
+      const nc = cc + dc, nr = cr + dr, n = nr * COLS + nc;
+      if (nc < 0 || nr < 0 || nc >= COLS || nr >= ROWS || prev[n] >= 0) continue;
+      if (!near && !sea[n]) continue;
+      if (near && Math.abs(nc - from[0]) + Math.abs(nr - from[1]) > near * 2) continue;
+      prev[n] = cur; q[qt++] = n;
+    }
+  }
+  if (near || prev[g] < 0) return null;
+  const path = [];
+  for (let cur = g; cur !== s; cur = prev[cur]) path.push([cur % COLS, (cur / COLS) | 0]);
+  return path.reverse();
+}
+function straighten(from, path, grid) {                 // cut the grid's corners wherever a straight line stays on open water
+  if (path.length < 3) return path;
+  const clear = (a, b) => { const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) * 2);
+    for (let k = 1; k < n; k++) { const c = Math.round(a[0] + (b[0] - a[0]) * k / n), r = Math.round(a[1] + (b[1] - a[1]) * k / n); if (!grid[r * COLS + c]) return false; }
+    return true; };
+  const out = []; let at = from, i = 0;
+  while (i < path.length) {
+    let j = Math.min(path.length - 1, i + 40);
+    while (j > i && !clear(at, path[j])) j--;
+    out.push(path[j]); at = path[j]; i = j + 1;
+  }
+  return out;
+}
+function seaTree(root, grid) {                          // every open tile's step towards the root, and its distance (once a map)
+  grid = grid || sea;
+  const N = COLS * ROWS, next = new Int32Array(N).fill(-1), d = new Int32Array(N).fill(-1), q = new Int32Array(N);
+  const s = root[1] * COLS + root[0]; let qh = 0, qt = 0; q[qt++] = s; next[s] = s; d[s] = 0;
+  while (qh < qt) {
+    const cur = q[qh++], cc = cur % COLS, cr = (cur / COLS) | 0;
+    for (const [dc, dr] of DIRS4) {
+      const nc = cc + dc, nr = cr + dr, n = nr * COLS + nc;
+      if (nc < 0 || nr < 0 || nc >= COLS || nr >= ROWS || d[n] >= 0 || !grid[n]) continue;
+      next[n] = cur; d[n] = d[cur] + 1; q[qt++] = n;
+    }
+  }
+  return { next, d };
+}
+function newBoat(kind, at, speed) {
+  return { kind, x: at[0], y: at[1], path: [], speed, wait: performance.now() + Math.random() * BOAT_WAIT[1],
+           flip: Math.random() < 0.5, bob: Math.random() * 6.28, emit: 0, alpha: 1, ship: false };
+}
+function shipComes(home) {                              // a fleet home this turn: a ship sails in from the open sea
+  const homeTree = shipTree, inBay = boats.filter(b => b.ship).length;
+  if (!homeTree || inBay >= SHIP_MAX) return;
+  let best = -1, bd = -1;                               // the open tile furthest out within SHIP_FROM steps, the deepest of those
+  for (let i = 0; i < homeTree.d.length; i++) {
+    const d = homeTree.d[i], v = d + shore[i] / 1000;
+    if (d >= 0 && d <= SHIP_FROM && v > bd) { bd = v; best = i; }
+  }
+  if (best < 0) return;
+  const b = newBoat(home >= 4 ? 'galeon' : 'patache', [best % COLS, (best / COLS) | 0], SHIP_SPEED);
+  b.ship = true; b.wait = 0; b.alpha = 0;
+  for (let cur = best; cur !== homeTree.next[cur]; cur = homeTree.next[cur]) { const n = homeTree.next[cur]; b.path.push([n % COLS, (n / COLS) | 0]); }
+  b.path.splice(-(1 + inBay * 8));                       // anchors in the bay off the docks; a second one further out
+  b.path = straighten([b.x, b.y], b.path, shipSea);
+  boats.push(b);
+}
+function updateBoats(dt, now, p) {
+  const resting = p > BOAT_HOME_AT || p < BOAT_OUT_AT || RAIN > BOAT_RAIN_HOME;
+  for (let i = boats.length - 1; i >= 0; i--) {
+    const b = boats[i];
+    if (!b.ship && b.home) {
+      const home = b.to === b.home;
+      if (resting && (!home || (!b.path.length && Math.hypot(b.x - b.home[0], b.y - b.home[1]) > 0.5))) {   // dusk or a squall: back to the mooring (again, if held up)
+        const from = [Math.round(b.x), Math.round(b.y)];
+        b.path = straighten(from, seaSearch(from, b.home, 30000) || [], sea); b.to = b.home; b.wait = now;
+      } else if (!resting && home && !b.path.length && !b.out) { b.out = true; b.wait = now + Math.random() * BOAT_WAIT[1]; }   // morning: out again, one by one
+      if (!resting && !home) b.out = false;
+      if (resting) b.out = false;
+    }
+    if (b.ship) {
+      b.alpha = b.path.length ? Math.min(1, b.alpha + dt / 2) : b.alpha;
+      if (!b.path.length) { if (!b.moored) b.moored = now; if (now - b.moored > SHIP_STAY) { b.alpha -= dt / 3; if (b.alpha <= 0) { boats.splice(i, 1); continue; } } }
+    } else if (!b.path.length && now >= b.wait && !(resting && b.home)) {
+      const to = seaNear(harbour, BOAT_RANGE, b);
+      if (to) { const from = [Math.round(b.x), Math.round(b.y)]; b.path = straighten(from, seaSearch(from, to, 30000) || [], sea); if (b.path.length) b.to = to; }
+      b.wait = now + BOAT_WAIT[0] + Math.random() * (BOAT_WAIT[1] - BOAT_WAIT[0]);
+    }
+    let budget = b.speed * dt * (b.ship ? 1 : 1 + 0.3 * WIND), mx = 0, my = 0;
+    if (!b.ship && b.path.length) {                       // another boat close ahead: hold until it has passed
+      const [tx, ty] = b.path[0];
+      const me = boats.indexOf(b);                        // the earlier boat in the list has the way, so two never wait on each other
+      if (boats.some((o, k) => o !== b && o.alpha > 0 && (o.ship || k < me) && Math.hypot(o.x - b.x, o.y - b.y) < (o.ship ? BOAT_GAP * 2 : BOAT_GAP)
+                         && (o.x - b.x) * (tx - b.x) + (o.y - b.y) * (ty - b.y) > 0)) {
+        budget = 0; b.held = (b.held || 0) + dt;
+        if (b.held > 3) { b.held = 0; b.path = []; b.wait = now; }   // still in the way: choose another patch of water
+      } else b.held = 0;
+    }
+    while (budget > 0 && b.path.length) {
+      const [tx, ty] = b.path[0], dx = tx - b.x, dy = ty - b.y, d = Math.hypot(dx, dy);
+      if (d <= budget) { b.x = tx; b.y = ty; b.path.shift(); budget -= d; mx += dx; my += dy; }
+      else { b.x += dx / d * budget; b.y += dy / d * budget; mx += dx / d * budget; my += dy / d * budget; budget = 0; }
+    }
+    b.moving = mx !== 0 || my !== 0;
+    if (b.moving) {
+      // the course is a staircase of grid steps: steer by the heading smoothed over about a second, or a ship going
+      // up the screen flipped at every step and sailed stern first behind its own wake (QA 2026-12-14)
+      const sx = (mx - my) * HW, sy = (mx + my) * HH, l0 = Math.hypot(sx, sy) || 1, e = Math.min(1, dt * 1.2);
+      b.sx = (b.sx || 0) * (1 - e) + sx / l0 * e; b.sy = (b.sy || 0) * (1 - e) + sy / l0 * e;
+      const l = Math.hypot(b.sx, b.sy) || 1; b.hx = b.sx / l; b.hy = b.sy / l;
+      if (Math.abs(b.hx) > 0.3) b.flip = b.hx < 0;          // faces the side of the screen it is heading to; straight up or down, it keeps its side
+      b.emit += dt;
+      const [wx, wy] = boatWater(b), sp = sprites[b.kind], half = sp ? sp.w * 0.2 : 20;   // at the stern (further back, the wake floated loose)
+      while (b.emit > 0.07 && wakes.length < WAKE_MAX) {  // the V: two arms off the stern, spreading; and a line down the middle
+        b.emit -= 0.07;
+        const px = wx - b.hx * half, py = wy - b.hy * half * 0.6, nx = -b.hy, ny = b.hx, v = b.ship ? 24 : 15;
+        for (const side of [-1, 1]) wakes.push({ x: px, y: py, vx: nx * side * v - b.hx * 3, vy: (ny * side * v - b.hy * 3) * 0.5, k: 0, life: b.ship ? 3.2 : 2.4, s: b.ship ? 1.6 : 1 });
+        wakes.push({ x: px, y: py, vx: -b.hx * 2, vy: -b.hy, k: 0, life: 1.6, s: b.ship ? 1.4 : 0.8 });
+      }
+      if (b.emit > 0.07) b.emit = 0;
+    }
+  }
+}
+function boatWater(b) {                                 // the point on the water under the boat's middle, in world pixels
+  const sp = sprites[b.kind], fw = sp && sp.footprint ? sp.footprint[0] : 1, fd = sp && sp.footprint ? sp.footprint[1] : 1;
+  return [isoX(b.x + fw / 2, b.y + fd / 2), isoY(b.x + fw / 2, b.y + fd / 2) + HH];
+}
+function drawBoat(b, t) {
+  const sp = sprites[b.kind], img = spriteImg[b.kind];
+  if (!sp || !img || b.alpha <= 0) return;
+  const fw = sp.footprint ? sp.footprint[0] : 1, fd = sp.footprint ? sp.footprint[1] : 1;
+  const nx = isoX(b.x + fw, b.y + fd), ny = isoY(b.x + fw, b.y + fd), ax = b.flip ? sp.w - sp.anchor_x : sp.anchor_x;
+  const dy = Math.sin(t / 900 + b.bob) * 2, x = nx - ax, y = ny - sp.h + dy;
+  ctx.globalAlpha = b.alpha;
+  ctx.fillStyle = 'rgba(10,40,55,.3)';
+  ctx.beginPath(); ctx.ellipse(x + sp.w / 2, ny - 6, sp.w * 0.4, sp.w * 0.12, 0, 0, Math.PI * 2); ctx.fill();
+  if (b.flip) { ctx.save(); ctx.translate(x + sp.w, y); ctx.scale(-1, 1); ctx.drawImage(img, 0, 0, sp.w, sp.h); ctx.restore(); }
+  else ctx.drawImage(img, x, y, sp.w, sp.h);
+  ctx.globalAlpha = 1;
+}
+function drawWakes(dt) {
+  ctx.fillStyle = 'rgb(236,248,250)';
+  for (let i = wakes.length - 1; i >= 0; i--) {
+    const w = wakes[i]; w.k += dt / w.life;
+    if (w.k >= 1) { wakes[i] = wakes[wakes.length - 1]; wakes.pop(); continue; }
+    w.x += w.vx * dt; w.y += w.vy * dt; w.vx *= 1 - dt * 0.6; w.vy *= 1 - dt * 0.6;
+    const r = w.s * (2 + 5 * w.k);
+    ctx.globalAlpha = 0.55 * (1 - w.k);
+    ctx.fillRect(w.x - r, w.y - r * 0.35, r * 2, Math.max(1.2, r * 0.7));
+  }
+  ctx.globalAlpha = 1;
+}
+const rings = [];
+function drawRings(dt, vx0, vx1, vy0, vy1) {             // a squall's drops ring the sea: small rings that open and fade
+  if (RAIN > 0.05 && cam.z >= RINGS_NEAR) {
+    let n = RAIN * RINGS_RATE * dt; n = Math.floor(n) + (Math.random() < n % 1 ? 1 : 0);
+    for (let k = 0; k < n * 4 && n > 0 && rings.length < RINGS_MAX; k++) {   // a few tries each: only those that land on water
+      const x = vx0 + 260 + Math.random() * (vx1 - vx0 - 520), y = vy0 + 60 + Math.random() * (vy1 - vy0 - 320);
+      const u = (x - OX) / HW, v = (y - TOP - PADY) / HH, c = Math.floor((u + v) / 2), r = Math.floor((v - u) / 2), i = r * COLS + c;
+      if (c < 0 || r < 0 || c >= COLS || r >= ROWS || MAP.tiles[i] !== T.WATER) continue;
+      rings.push({ x, y, k: 0 }); n--;
+    }
+  }
+  if (!rings.length) return;
+  ctx.strokeStyle = 'rgba(230,244,250,.55)'; ctx.lineWidth = Math.max(1.2, 1 / cam.z);
+  const path = new Path2D();
+  for (let i = rings.length - 1; i >= 0; i--) {
+    const q = rings[i]; q.k += dt / 0.7;
+    if (q.k >= 1) { rings[i] = rings[rings.length - 1]; rings.pop(); continue; }
+    const rr = 2 + 9 * q.k;
+    path.moveTo(q.x + rr, q.y); path.ellipse(q.x, q.y, rr, rr * 0.45, 0, 0, Math.PI * 2);
+  }
+  ctx.globalAlpha = 1; ctx.stroke(path); ctx.lineWidth = 1;
+}
+function boatLights() {                                  // a lantern on every boat for the night: at the stern, at the height of a man
+  const out = [];
+  for (const b of boats) {
+    const sp = sprites[b.kind];
+    if (!sp || b.alpha <= 0) continue;
+    const [x, y] = boatWater(b);
+    out.push({ x, y: y - Math.min(40, sp.h * 0.3), r: b.ship ? 70 : 45, torch: true, on: 0, off: 2, salt: b.bob * 50 });
+  }
+  return out;
+}
+function drawSurf(t, vx0, vx1, vy0, vy1) {
+  if (cam.z < SURF_NEAR || !surf.length) return;
+  const period = SURF_PERIOD / (1 + WIND), BUCKETS = 4, paths = [];
+  for (let k = 0; k < BUCKETS; k++) paths.push(new Path2D());
+  let n = 0;
+  for (const f of surf) {
+    if (f.x < vx0 || f.x > vx1 || f.y < vy0 || f.y > vy1) continue;
+    if (++n > SURF_MAX) break;
+    const k = (waterClock / period + f.ph) % 1;          // runs in over the cycle, brightest midway, gone on the sand
+    const a = k < 0.55 ? k / 0.55 : (1 - k) / 0.45, off = (k - 0.45) * HW * 0.9, half = HW * (0.32 + 0.18 * k);   // short crests: long ones crossed the coast's steps like scribbles
+    const cx = f.x + f.ux * off, cy = f.y + f.uy * off, px = f.px, py = f.py;
+    const pth = paths[Math.min(BUCKETS - 1, (a * BUCKETS) | 0)];
+    pth.moveTo(cx - px * half, cy - py * half);
+    pth.quadraticCurveTo(cx + f.ux * 3, cy + f.uy * 3, cx + px * half, cy + py * half);   // a crest bows towards the land
+  }
+  ctx.lineWidth = Math.max(3.4, 1.9 / cam.z); ctx.lineCap = 'round';
+  for (let k = 0; k < BUCKETS; k++) { ctx.strokeStyle = 'rgba(242,251,253,' + (0.15 + 0.62 * (k + 0.5) / BUCKETS).toFixed(3) + ')'; ctx.stroke(paths[k]); }
+  ctx.lineCap = 'butt'; ctx.lineWidth = 1;
 }
 /* Cloud shadows: soft dark patches drifting over land, roofs and sea alike, flattened to lie on the ground.
    Each cloud is drawn once into a small canvas and then only moved.  There are few, so most of the town is in sun. */
@@ -1992,7 +2278,7 @@ function drawNight(t, p) {
   g.fillStyle = 'rgba(' + NIGHT_RGB + ',' + dark.toFixed(3) + ')'; g.fillRect(0, 0, W, H);
   g.globalCompositeOperation = 'destination-out';
   const lit = [];
-  for (const L of lights) {
+  for (const L of sea ? lights.concat(boatLights()) : lights) {
     if (!(p > L.on ? p < L.off : p < NIGHT_DAWN && L.off > 1)) continue;
     const sx = ox + L.x * z, sy = oy + L.y * z, rr = Math.max(2, L.r * z);
     if (sx < -rr || sy < -rr || sx > W + rr || sy > H + rr) continue;
@@ -2082,12 +2368,14 @@ function frame(t) {
   const groundNow = visibleChunks(vw, vh, t);
   for (const ch of groundNow) ctx.drawImage(ch.cv, ch.x0, ch.y0, ch.size, ch.size);
   drawWater(t, groundNow);
+  if (FX && PLAN && shore && surfRev !== MAP.ground_rev + '|' + MAP.rev) buildSea();
   if (PLAN && MAP.wall_drawn && groundL === 0) {            // the ground pieces are half size: close up the wall has pieces of its own, full size
     for (const w of visibleWallPieces(vw, vh, t)) ctx.drawImage(w.cv, w.x0, w.y0, w.w, w.h);
   }
   if (!PLAN && !placed.some(b => b.ship)) drawShip(4 * VS, 40 * VS, t, 9);            // code-drawn stand-in until ship art exists
   // what is on screen, in world pixels (with slack for tall sprites)
   const vx0 = cam.x - vw / 2 - 260, vx1 = cam.x + vw / 2 + 260, vy0 = cam.y - vh / 2 - 60, vy1 = cam.y + vh / 2 + 260;
+  if (FX && sea) { drawSurf(t, vx0, vx1, vy0, vy1); updateBoats(dt, t, p); drawWakes(dt); drawRings(dt, vx0, vx1, vy0, vy1); }   // on the water, under everything standing
 
   // everything standing on the ground, back to front
   const list = [], shown = [];
@@ -2097,9 +2385,10 @@ function frame(t) {
   const seen = a => { const x = isoX(a.x, a.y), y = isoY(a.x, a.y); return x > vx0 && x < vx1 && y > vy0 && y < vy1 && !veiled[Math.round(a.y) * COLS + Math.round(a.x)]; };
   for (const a of crowd) if ((!a.inside || a.alpha > 0.02) && seen(a)) list.push([actorDepth(a, shown), 1, a]);
   for (const a of actors.values()) if (seen(a)) list.push([actorDepth(a, shown), 1, a]);
+  if (FX && sea) for (const b of boats) { const [x, y] = boatWater(b); if (x > vx0 && x < vx1 && y > vy0 && y < vy1) { const f = (sprites[b.kind] || {}).footprint || [1, 1]; list.push([b.x + b.y + f[0] + f[1] - 1.6, 3, b]); } }
   if (FX) { updateWorks(dt, p, vx0, vx1, vy0, vy1); for (const w of workSites) if (w.seen || w.dusts.length || w.chips.length) list.push([w.b.depth + 0.001, 2, w]); }
   list.sort((u, v) => u[0] - v[0]);
-  for (const it of list) { if (it[1] === 1) drawActor(it[2], t); else if (it[1] === 2) drawSiteWork(it[2]); else { ctx.imageSmoothingEnabled = smooth; drawPlaced(it[2], t); } }
+  for (const it of list) { if (it[1] === 1) drawActor(it[2], t); else if (it[1] === 2) drawSiteWork(it[2]); else if (it[1] === 3) drawBoat(it[2], t); else { ctx.imageSmoothingEnabled = smooth; drawPlaced(it[2], t); } }
   ctx.imageSmoothingEnabled = smooth;
   if (FX) drawSmoke(dt, t, vx0, vx1, vy0, vy1);
   if (FX) drawClouds(dt, p, vx0, vx1, vy0, vy1);
