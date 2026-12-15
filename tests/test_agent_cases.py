@@ -73,6 +73,11 @@ def test_an_alias_of_a_good_does_not_escape_a_rule():
         order = agent_cases.as_the_gates_read({"verb": "price", "good": spelt, "pct": 5}, brain_mod.GOOD_ES)
         assert (order["verb"], order["good"]) == ("PRICE", "sugar_cane"), spelt
         assert agent_cases.judge([order], _seen(True), rule), spelt
+    hire = agent_cases.as_the_gates_read({"verb": "HIRE", "n": 2, "where": "la Sastreria"}, brain_mod.GOOD_ES)
+    assert (hire["where"], hire["place"]) == ("workshop", "sastrería")
+    for named in ("workshop", "sastrería", "Sastreria"):       # a rule may name the kind of building or its own name
+        assert agent_cases.judge([hire], _seen(True), [{"rule": "forbid", "verb": "HIRE", "where": named}]), named
+    assert agent_cases.judge([hire], _seen(True), [{"rule": "forbid", "verb": "HIRE", "where": "mill"}]) == []
     odd = {"verb": "DANCE", "good": "caña"}
     assert agent_cases.as_the_gates_read(odd, brain_mod.GOOD_ES) == odd, "what the gates cannot read is left as written"
 
@@ -113,7 +118,7 @@ def test_a_recipe_case_is_asked_and_judged_and_the_city_is_left_as_it_was(tmp_pa
             "rules": [{"rule": "no_refused"}, {"rule": "forbid", "verb": "PRICE", "good": "clothing"}]}
     answers = iter([
         {"orders": [{"verb": "HIRE", "n": 4, "where": "sastrería"}]},
-        {"orders": [{"verb": "PRICE", "good": "clothing", "pct": -10}]},
+        {"orders": [{"verb": "price", "good": "ropa", "pct": -10}]},       # spelt its own way: the rule must still see it (QA F3)
         {"orders": []},
         "no decision here",
     ])

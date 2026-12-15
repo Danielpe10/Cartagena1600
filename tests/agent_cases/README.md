@@ -27,7 +27,7 @@ python tools/agent_cases.py --provider local --asks 20   # a model served on thi
 | `{"rule": "forbid", "verb": …}` | One of its orders fits the pattern |
 | `{"rule": "require", "verb": …}` | None of its orders fits the pattern |
 
-A pattern names a `verb` and may narrow it by `where`, `good`, `house`, and `pct` (`"cut"` or `"rise"`). Only the keys the pattern names are compared.
+A pattern names a `verb` and may narrow it by `where`, `good`, `house`, and `pct` (`"cut"` or `"rise"`). Only the keys the pattern names are compared. Verb, good and building are compared as the gates read them, so "caña" is `sugar_cane` and "el taller" is the workshop; `where` may name a kind of building (`workshop`) or a building's own name (`sastrería`).
 
 ## What a case is for, and what it is not
 

@@ -22,7 +22,7 @@ The table is printed and written to scriptoutputs/agent_cases_<stamp>.md.
 """
 from __future__ import annotations
 
-import argparse, contextlib, io, json, os, sys, time
+import argparse, contextlib, io, json, os, sys, time, unicodedata
 from typing import Any, Dict, List, Optional, Tuple
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -33,6 +33,7 @@ CASES_FILE = os.path.join(ROOT, "tests", "agent_cases", "cases.json")
 RUNS_DIR = os.environ.get("C1600_RUNS_DIR") or os.path.join(ROOT, "logs", "runs")
 RULES = ("no_refused", "forbid", "require")
 ORDER_KEYS = ("verb", "where", "good", "house", "pct")
+SHOWN_KEYS = ("verb", "place", "where", "good", "house", "pct")
 
 
 class Skip(Exception):
@@ -73,17 +74,25 @@ def check_case(c: dict) -> str:
 
 
 # --------------------------------------------------------------------------- judging one answer
+def _fold(x: Any) -> str:
+    """Lower case, no accents: 'Sastrería' and 'sastreria' are one word."""
+    return "".join(c for c in unicodedata.normalize("NFD", str(x or "").strip().casefold()) if not unicodedata.combining(c))
+
+
 def _same(a: Any, b: Any) -> bool:
-    return str(a or "").strip().casefold() == str(b or "").strip().casefold()
+    return _fold(a) == _fold(b)
 
 
 def order_matches(order: dict, rule: dict) -> bool:
     """Does this order fit the rule's pattern?  Only the keys the rule names are compared."""
     if not _same(order.get("verb"), rule.get("verb")):
         return False
-    for key in ("where", "good", "house"):
+    for key in ("good", "house"):
         if rule.get(key) and not _same(order.get(key), rule[key]):
             return False
+    # A building is named by its kind ("workshop") or by its own name ("sastrería"); a rule may use either.
+    if rule.get("where") and not (_same(order.get("where"), rule["where"]) or _same(order.get("place"), rule["where"])):
+        return False
     if rule.get("pct"):
         try:
             pct = float(order.get("pct") or 0)
@@ -114,8 +123,10 @@ def judge(orders: List[dict], seen: List[dict], rules: List[dict]) -> List[str]:
 
 
 def as_the_gates_read(order: dict, good_aliases: Optional[Dict[str, str]] = None) -> dict:
-    """The order with its verb and good as the gates resolve them ("caña" and "sugar cane" are sugar_cane), so a
-    rule cannot be escaped by spelling (QA 2026-12-15, F3).  An order the gates cannot read is left as written."""
+    """The order with its verb, good and building as the gates resolve them ("caña" and "sugar cane" are
+    sugar_cane; "el taller" is the workshop), so a rule cannot be escaped by spelling (QA 2026-12-15, F3).  A
+    building gets its kind in 'where' and its own name, when it was named by one, in 'place'.  An order the gates
+    cannot read is left as written."""
     from c1600.orders import agent_actions
     try:
         act, _why = agent_actions.order_from_json(order, good_aliases or {})
@@ -126,11 +137,14 @@ def as_the_gates_read(order: dict, good_aliases: Optional[Dict[str, str]] = None
     out = dict(order, verb=act["verb"])
     if act.get("good"):
         out["good"] = act["good"]
+    if act.get("where"):
+        out["where"], out["place"] = act["where"], act.get("place")
     return out
 
 
 def _brief_order(o: dict) -> str:
-    return " ".join(str(o[k]) for k in ORDER_KEYS if o.get(k) not in (None, ""))
+    keys = [k for k in SHOWN_KEYS if not (k == "where" and o.get("place"))]     # a building by its own name when it has one
+    return " ".join(str(o[k]) for k in keys if o.get(k) not in (None, ""))
 
 
 # --------------------------------------------------------------------------- building the moment
