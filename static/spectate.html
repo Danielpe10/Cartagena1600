@@ -116,6 +116,7 @@
    Mouse: drag to move, wheel to zoom.
    Keys: space pause · right arrow step now · + / - speed
          c camera follows speakers on/off · f whole city · 0 back to the plaza
+         n sound map (also ?sounds=1): each sound named at its place while it plays
 
    The map is the simulation's 80x48 square grid, drawn isometric:
    tile (c, r) -> screen ((c - r) * 32, (c + r) * 16).  Art comes from
@@ -1780,6 +1781,7 @@ function shipComes(home) {                              // a fleet home this tur
   b.path.splice(-(1 + inBay * 8));                       // anchors in the bay off the docks; a second one further out
   b.path = straighten([b.x, b.y], b.path, shipSea);
   boats.push(b);
+  if (AMB && FX) Ambience.salute();                       // she fires her guns as she comes in (FX plan stage 3)
 }
 function updateBoats(dt, now, p) {
   const resting = p > BOAT_HOME_AT || p < BOAT_OUT_AT || RAIN > BOAT_RAIN_HOME;
@@ -2196,6 +2198,74 @@ function drawShip(c, r, t, u) {
   ctx.fillStyle = '#f3ead2'; ctx.fillRect(x - u * 3.5, y - u * 7, u * 3, u * 5.5); ctx.fillRect(x + u * 0.5, y - u * 7.5, u * 3.4, u * 6.2);
   ctx.fillStyle = '#b3202a'; ctx.fillRect(x, y - u * 9, u * 2.2, u);
 }
+/* Where the camera is, for the sound (FX plan stage 3): how near the middle of the view is to the harbour and to
+   the market, 0..1, against the width of the view and scaled down from high up, so a whole-city view hears a little
+   of each and a close one over the docks hears the docks. */
+let placeAt = null;
+function placeNear(vw) {
+  if (!placeAt || placeAt.rev !== MAP.rev || placeAt.spots !== crowdSpots) {   // the stalls are rebuilt a little after a new map
+    const lm = MAP.landmarks || {}, at = k => lm[k] ? [isoX(lm[k][0] * VS, lm[k][1] * VS), isoY(lm[k][0] * VS, lm[k][1] * VS)] : null;
+    const stalls = (crowdSpots && crowdSpots.market.length) ? crowdSpots.market : null;
+    const mid = stalls ? stalls.reduce((s, t) => [s[0] + t[0] / stalls.length, s[1] + t[1] / stalls.length], [0, 0]) : null;
+    placeAt = { rev: MAP.rev, spots: crowdSpots, harbour: at('dock'), market: mid ? [isoX(mid[0], mid[1]), isoY(mid[0], mid[1])] : at('market') };
+  }
+  const zf = Math.max(0.3, Math.min(1, (cam.z - 0.1) / 0.5));   // seen from high up, a place is heard faintly (the whole city read as 'at the docks')
+  const near = q => q ? zf * Math.max(0, Math.min(1, 1.25 - Math.hypot(q[0] - cam.x, q[1] - cam.y) / (vw * 0.55))) : 0;
+  const side = q => q ? Math.max(-1, Math.min(1, (q[0] - cam.x) / (vw * 0.5))) : 0;   // left or right of the picture's middle
+  return { harbour: near(placeAt.harbour), market: near(placeAt.market), harbourPan: side(placeAt.harbour), marketPan: side(placeAt.market) };
+}
+/* The sound map (?sounds=1, key n): each short sound is named on the picture at its place while it plays, so a
+   listener can tell what is heard and where from. A sound with no place (rooster, donkey) is named at the foot of the
+   picture. In a corner, how near the view is to each place and on which side it lies (the sound comes from there). */
+let SOUNDMAP = Q.get('sounds') === '1';
+const soundsNow = [];
+const SOUND_NAME = { gull: 'gulls', cry: 'street cry', creak: 'rigging creak', rooster: 'rooster', donkey: 'donkey', salute: 'gun salute' };
+if (AMB) Ambience.onSound = (kind, inS, len, place) => {
+  const from = performance.now() + inS * 1000;
+  soundsNow.push({ kind, place, from, to: from + len * 1000 });
+  if (soundsNow.length > 12) soundsNow.shift();
+};
+function drawSoundMap(t, vw) {
+  if (!SOUNDMAP || !AMB || !placeAt) return;
+  const W = stage.width, H = stage.height, scr = q => [W / 2 + (q[0] - cam.x) * cam.z, H / 2 + (q[1] - cam.y) * cam.z];
+  const pn = placeNear(vw), sideWord = v => v < -0.25 ? 'left' : v > 0.25 ? 'right' : 'middle';
+  ctx.save();
+  ctx.font = 'bold 16px monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+  const lines = ['SOUND MAP (n hides)', 'harbour ' + pn.harbour.toFixed(2) + '  heard ' + sideWord(pn.harbourPan),
+                 'market  ' + pn.market.toFixed(2) + '  heard ' + sideWord(pn.marketPan)];
+  ctx.fillStyle = 'rgba(12,10,16,0.72)'; ctx.fillRect(12, H - 24 - lines.length * 22, 360, lines.length * 22 + 12);
+  lines.forEach((l, i) => { ctx.fillStyle = i ? '#f3ead2' : '#e8b04a'; ctx.fillText(l, 22, H - 12 - (lines.length - i) * 22 + 4); });
+  for (const k of ['harbour', 'market']) {                 // the two places, marked even when quiet
+    const q = placeAt[k]; if (!q) continue;
+    const [x, y] = scr(q);
+    if (x < -20 || x > W + 20 || y < -20 || y > H + 20) continue;
+    ctx.strokeStyle = 'rgba(232,176,74,0.55)'; ctx.lineWidth = 2; ctx.setLineDash([6, 6]);
+    ctx.beginPath(); ctx.arc(x, y, 26, 0, 2 * Math.PI); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = 'rgba(232,176,74,0.8)'; ctx.textAlign = 'center'; ctx.fillText(k, x, y + 40);
+  }
+  let foot = 0; const stack = {};
+  for (let i = soundsNow.length - 1; i >= 0; i--) {
+    const s = soundsNow[i];
+    if (t > s.to + 600) { soundsNow.splice(i, 1); continue; }
+    if (t < s.from) continue;
+    const a = Math.min(1, (s.to + 600 - t) / 600), ph = ((t - s.from) % 900) / 900;
+    let x, y, ry;
+    if (s.place && placeAt[s.place]) {
+      const [px, py] = scr(placeAt[s.place]);
+      x = Math.max(110, Math.min(W - 110, px)); ry = Math.max(30, Math.min(H - 30, py));   // off the picture: at its edge
+      y = Math.max(30, ry - 56) - 34 * (stack[s.place] = (stack[s.place] || 0) + 1) + 34;   // two at one place: one above the other
+    } else { x = W / 2; y = H - 40 - 34 * foot++; ry = y; }
+    ctx.globalAlpha = a * (1 - ph);
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, ry, 30 + 14 * ph, 0, 2 * Math.PI); ctx.stroke();
+    ctx.globalAlpha = a;
+    const label = '♪ ' + SOUND_NAME[s.kind];
+    ctx.font = 'bold 20px monospace'; ctx.textAlign = 'center';
+    const w = ctx.measureText(label).width + 20;
+    ctx.fillStyle = 'rgba(12,10,16,0.8)'; ctx.fillRect(x - w / 2, y - 15, w, 30);
+    ctx.fillStyle = s.kind === 'salute' ? '#ff9a6a' : '#ffffff'; ctx.fillText(label, x, y);
+  }
+  ctx.restore();
+}
 function dayTint(p) {                                      // the warm light of dawn and dusk; the night itself is drawNight's
   if (p < NIGHT_DAWN) return null;
   if (p < NIGHT_DAWN + 0.08) return 'rgba(255,170,90,' + (0.16 * (1 - (p - NIGHT_DAWN) / 0.08)).toFixed(3) + ')';
@@ -2416,11 +2486,12 @@ function frame(t) {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   // night changes the music only when a turn is long enough to hear it; at a few seconds a turn it would wobble
   if (MUSIC) Music.setMood({ night: SPEED >= 45 && p > 0.84, busy: Math.min(1, ((state && state.trades) || []).length / 6) });
-  if (AMB) Ambience.setMood({ wind: WIND, rain: RAIN, night: p > 0.86, dawn: p < 0.12, music: MUSIC && Music.state() === 'on' && !Music.resting() });
+  if (AMB) Ambience.setMood({ wind: WIND, rain: RAIN, ...(FX ? placeNear(vw) : {}), night: p > 0.86, dawn: p < 0.12, music: MUSIC && Music.state() === 'on' && !Music.resting() });
   const tint = dayTint(p);
   if (tint) { ctx.fillStyle = tint; ctx.fillRect(0, 0, stage.width, stage.height); }
   if (FX) { drawNight(t, p); drawRain(dt); }
   else if (p > 0.84) { ctx.fillStyle = 'rgba(14,18,60,' + (0.12 + 0.30 * (p - 0.84) / 0.16).toFixed(3) + ')'; ctx.fillRect(0, 0, stage.width, stage.height); }   // fx=0: the old flat night
+  drawSoundMap(t, vw);
 
   updateBubble(t, fa);
   requestAnimationFrame(frame);
@@ -2473,6 +2544,7 @@ window.addEventListener('keydown', e => {
   else if (e.key === '+' || e.key === '=') SPEED = Math.max(3, SPEED - 1);
   else if (e.key === '-') SPEED = Math.min(60, SPEED + 1);
   else if (e.key === 'c') director = !director;
+  else if (e.key === 'n') SOUNDMAP = !SOUNDMAP;                // the sound map: what is heard and where from
   else if (e.key === 'm' && (MUSIC || AMB)) {                 // all sound on / off together
     const on = MUSIC ? Music.toggle() : Ambience.toggle();
     if (MUSIC && AMB && (Ambience.state() === 'muted') === on) Ambience.toggle();

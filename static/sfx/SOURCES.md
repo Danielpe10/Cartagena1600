@@ -15,4 +15,4 @@ Each file was cut, made mono and levelled (ffmpeg loudnorm, -18 LUFS) on 2026-12
 | `donkey.mp3` | [157763 felix-blume a-donkey-is-braying-in-his-enclosure-in-south-of-france.wav](https://commons.wikimedia.org/wiki/File:157763_felix-blume_a-donkey-is-braying-in-his-enclosure-in-south-of-france.wav), first 13 s | CC0 | Felix Blume |
 | `cry_1.mp3` … `cry_5.mp3` | Street cries ("¡Agua fresca, agua!", "¡Pescado fresco!", "¡Casabe, casabe!", "¡Dulces de coco!", "¡Leña, leña!"), cut from one clip made with SJinn `seed-audio-1-0` (task 631677a6), words checked by transcription | Made for this project | SJinn |
 
-The sea (swell and breaking waves) is made in code in `static/ambience.js`; it has no file.
+The sea (swell and breaking waves), the rain's hiss, the rigging's creak and the guns of a ship's salute are made in code in `static/ambience.js`; they have no file.
