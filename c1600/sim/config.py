@@ -2017,5 +2017,13 @@ SMOKE_UNPRICED_POE:              float = 1.0
 # twice the usual or more reads 1.  CROWD_FLEETS_FULL fleets home in one turn fill the wharf.
 CROWD_TRADE_MEMORY:              int   = 8
 CROWD_FLEETS_FULL:               float = 8.0
+# The stream view's weather (spectate.py _weather, FX plan stage 4): picture only, the simulation never reads it.
+# A turn is a season (ruling E13), season 1 being January-March. Cartagena is dry from December to April and wet
+# from May to November, wettest in October-November, with a drier spell (veranillo) about July. First guesses from
+# that pattern: the odds that a turn's day has a squall, by season, then how long a squall lasts as a share of the
+# turn's day.
+RAIN_ODDS_BY_SEASON:             tuple = (0.05, 0.35, 0.55, 0.75)
+RAIN_SQUALL_LENGTH:              tuple = (0.10, 0.30)
+RAIN_SECOND_SQUALL_ODDS:         float = 0.3
 # The run's record (run_record.py) saves the whole world every this many turns (0: only at the end).
 RECORD_SAVE_EVERY:               int   = 10

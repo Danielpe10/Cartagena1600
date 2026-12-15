@@ -1121,6 +1121,7 @@ function buildPlaced() {
     }
   }
   placedBack = placed.slice().sort((a, b) => a.depth - b.depth);
+  setLights();
   if (state) { setSmoke(state); setWorks(state); }            // the map changed: the plumes and the crews move to the new houses
 }
 function buildOutside() {                                     // ships at sea, farms and trees on the land round the city
@@ -1266,7 +1267,7 @@ function updateActor(a, dt, now) {
     return;
   }
   a.moving = true;
-  let budget = a.speed * dt;
+  let budget = a.speed * dt * HURRY;                         // in the rain everyone hurries
   while (budget > 0 && a.path.length) {
     const [tx, ty] = a.path[0], dx = tx - a.x, dy = ty - a.y, dist = Math.hypot(dx, dy);
     // grid +c runs down-right on screen, +r runs down-left: pick the sprite row that faces that way
@@ -1393,7 +1394,7 @@ function crowdOut(p) {                      // the share out of doors at this ho
   const day = p < 0.08 ? CROWD_NIGHT + (1 - CROWD_NIGHT) * p / 0.08 : p < 0.66 ? 1          // with the sky: dusk is 0.68-0.84
             : p < 0.84 ? 1 - (1 - CROWD_NIGHT) * (p - 0.66) / 0.18 : CROWD_NIGHT;
   const c = Math.max(0, Math.min(1, (crowdPull.content - CROWD_SAD) / (CROWD_GLAD - CROWD_SAD)));
-  return day * (CROWD_GLOOM + (1 - CROWD_GLOOM) * c);
+  return day * (CROWD_GLOOM + (1 - CROWD_GLOOM) * c) * (1 - RAIN_IN * RAIN);
 }
 function updateCrowd(dt, now, p) {
   const out = crowdOut(p), open = p > 0.08 && p < 0.72;      // the stalls and the wharf draw by day; at night the few out stroll
@@ -1457,7 +1458,7 @@ function applyState(s, first) {
     const g = makeActor('El Gobernador', 'gobernador', vis(s.palace, 1), ACTOR_PX);
     g.wander = 8; actors.set('El Gobernador', g);
   }
-  setSmoke(s); setWorks(s); setCrowd(s);
+  setSmoke(s); setWorks(s); setCrowd(s); setWeather(s);
   renderHud(s);
   takeThoughts(s.thoughts);
 }
@@ -1840,7 +1841,7 @@ function setWorks(s) {
   for (const w of old.values()) if (w.dusts.length || w.chips.length) { w.busy = false; workSites.push(w); }   // stopped: its dust settles
 }
 function updateWorks(dt, p, vx0, vx1, vy0, vy1) {          // emit and move; the drawing is done site by site in the depth order
-  const day = p > 0.08 && p < 0.82, near = cam.z >= WORK_NEAR, drift = 6 + 20 * WIND;
+  const day = p > 0.08 && p < 0.82 && RAIN < 0.35, near = cam.z >= WORK_NEAR, drift = 6 + 20 * WIND;   // crews stop for a squall
   for (const w of workSites) {
     const b = w.b;
     w.seen = near && b.x + b.w > vx0 && b.x < vx1 && b.y + b.h > vy0 && b.y < vy1;
@@ -1909,11 +1910,143 @@ function drawShip(c, r, t, u) {
   ctx.fillStyle = '#f3ead2'; ctx.fillRect(x - u * 3.5, y - u * 7, u * 3, u * 5.5); ctx.fillRect(x + u * 0.5, y - u * 7.5, u * 3.4, u * 6.2);
   ctx.fillStyle = '#b3202a'; ctx.fillRect(x, y - u * 9, u * 2.2, u);
 }
-function dayTint(p) {
-  if (p < 0.10) return 'rgba(255,170,90,' + (0.16 * (1 - p / 0.10)).toFixed(3) + ')';
+function dayTint(p) {                                      // the warm light of dawn and dusk; the night itself is drawNight's
+  if (p < NIGHT_DAWN) return null;
+  if (p < NIGHT_DAWN + 0.08) return 'rgba(255,170,90,' + (0.16 * (1 - (p - NIGHT_DAWN) / 0.08)).toFixed(3) + ')';
   if (p < 0.68) return null;
   if (p < 0.84) return 'rgba(255,120,50,' + (0.20 * (p - 0.68) / 0.16).toFixed(3) + ')';
-  return 'rgba(14,18,60,' + (0.12 + 0.30 * (p - 0.84) / 0.16).toFixed(3) + ')';
+  if (p < 0.90) return 'rgba(255,120,50,' + (0.20 * (1 - (p - 0.84) / 0.06)).toFixed(3) + ')';
+  return null;
+}
+
+/* ───────────────────────── night and rain (docs/FX_PLAN.md, stage 4) ─────────────────────────
+   Night: the town goes dark (a blue veil over the picture) and lights come on through it at dusk: a window in about
+   half the houses, every inn and tavern all night, torches at the gates, the lanterns and the piers.  Some windows
+   go out late in the night.  The veil is drawn at half size, with a soft hole cut at each light, and a warm glow added
+   on top.
+   Rain: the server gives each turn its season and squalls (spectate.py _weather, odds by season in config).  A squall
+   greys the sky, streaks fall slanted by the wind, drops splash, the wind's sound gets a rain hiss, people hurry and
+   most go in, and the building crews stop. */
+const NIGHT_DARK = 0.66, NIGHT_RGB = '10,14,44';      // the veil at full night
+const NIGHT_FALL = 0.80, NIGHT_FULL = 0.90;           // the veil grows over this part of the turn's day...
+const NIGHT_SCALE = 0.25;                             // the veil is drawn at a quarter of the screen: it is soft; half size cost 4-5 ms a frame
+const NIGHT_DAWN = 0.08;                              // ...and lifts over the first part of the next
+const LIGHT_HOUSES = /^(casa|casona|bohio|taberna|posada|meson|panaderia|taller|sastreria|botica|confiteria|escritorio|hacienda|convento|cabildo|aduana|hospital|portales|bodega)/;
+const LIGHT_ALL_NIGHT = /^(taberna|posada|meson)/;   // an inn keeps its light
+const TORCH_SPRITES = /^(farol|muelle|garita)/;       // lanterns, piers and sentry boxes have a torch
+const LIGHT_SHARE = 0.5, LIGHT_LATE_OUT = 0.4;        // houses with a lit window; of those, the share that goes out late
+const RAIN_DROPS = 1400, RAIN_IN = 0.7, RAIN_HURRY = 0.6;   // streaks on screen at a full squall; share of the townsfolk who go in; walking faster
+let lights = [], RAIN = 0, HURRY = 1, weather = { season: 1, rain: [] };
+const HOLE = (() => {                                   // a soft hole: cut out of the night veil where a light falls
+  const cv = document.createElement('canvas'); cv.width = cv.height = 64;
+  const g = cv.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(0.4, 'rgba(0,0,0,.6)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return cv;
+})();
+const WARM = (() => {                                   // the light's own colour, added on top
+  const cv = document.createElement('canvas'); cv.width = cv.height = 64;
+  const g = cv.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0, 'rgba(255,196,110,.95)'); gr.addColorStop(0.18, 'rgba(255,150,60,.55)'); gr.addColorStop(1, 'rgba(255,120,40,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return cv;
+})();
+function setLights() {                                  // from the placed pieces: called when the map is (re)built
+  lights = [];
+  for (const b of placed) {
+    if (b.ship || (b.stage && b.stage !== 'descuidada')) continue;   // a ruin, a burnt house or a site has no one home
+    const torch = TORCH_SPRITES.test(b.sid), inn = LIGHT_ALL_NIGHT.test(b.sid);
+    if (!torch && !LIGHT_HOUSES.test(b.sid)) continue;
+    const h1 = rnd(b.c1, b.r1), h2 = rnd(b.r1 + 7, b.c1 + 3);
+    if (!torch && !inn && h1 > LIGHT_SHARE) continue;
+    lights.push({
+      x: b.x + b.w * (torch ? 0.5 : 0.3 + 0.4 * h2), y: b.y + b.h * (torch ? 0.45 : 0.7),
+      r: torch ? 70 : Math.max(40, b.w * 0.42), torch, sid: b.sid, depth: b.depth,
+      on: 0.72 + 0.1 * h2, off: torch || inn || h2 > LIGHT_LATE_OUT ? 2 : 0.93 + 0.05 * h1, salt: h1 * 100,
+    });
+  }
+  // a light drawn on top of everything shows through what stands in front: none where a big building is nearer
+  // (a hut behind the ruined cathedral lit its roof: QA 2026-12-14)
+  const big = placed.filter(b => !b.ship && b.w >= 160);
+  lights = lights.filter(L => !big.some(b => b.depth > L.depth && L.x > b.x && L.x < b.x + b.w && L.y > b.y && L.y < b.y + b.h));
+  // the town's gates: a torch each, once the wall stands (the 1586 layer begins with none: its gates are empty ground)
+  const standing = !MAP.wall_runs || MAP.wall_runs.some(r => r && r.length);
+  for (const g of standing ? MAP.gates || [] : []) {
+    const c = g[0] * VS, r = g[1] * VS;
+    lights.push({ x: isoX(c, r), y: isoY(c, r) - 30, r: 90, torch: true, on: 0.72, off: 2, salt: c + r, sid: 'gate' });
+  }
+}
+function nightDark(p) {
+  if (p < NIGHT_DAWN) return NIGHT_DARK * (1 - p / NIGHT_DAWN);
+  if (p < NIGHT_FALL) return 0;
+  return NIGHT_DARK * Math.min(1, (p - NIGHT_FALL) / (NIGHT_FULL - NIGHT_FALL));
+}
+let nightCv = null, nightG = null;
+function drawNight(t, p) {
+  const dark = nightDark(p);
+  if (dark <= 0.005) return;
+  const S = NIGHT_SCALE, W = Math.ceil(stage.width * S), H = Math.ceil(stage.height * S);
+  if (!nightCv || nightCv.width !== W || nightCv.height !== H) {
+    nightCv = document.createElement('canvas'); nightCv.width = W; nightCv.height = H; nightG = nightCv.getContext('2d');
+  }
+  const g = nightG, z = cam.z * S, ox = W / 2 - cam.x * z, oy = H / 2 - cam.y * z;
+  g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; g.clearRect(0, 0, W, H);
+  g.fillStyle = 'rgba(' + NIGHT_RGB + ',' + dark.toFixed(3) + ')'; g.fillRect(0, 0, W, H);
+  g.globalCompositeOperation = 'destination-out';
+  const lit = [];
+  for (const L of lights) {
+    if (!(p > L.on ? p < L.off : p < NIGHT_DAWN && L.off > 1)) continue;
+    const sx = ox + L.x * z, sy = oy + L.y * z, rr = Math.max(2, L.r * z);
+    if (sx < -rr || sy < -rr || sx > W + rr || sy > H + rr) continue;
+    const f = L.torch ? 0.8 + 0.2 * Math.sin(t / 90 + L.salt) * Math.sin(t / 37 + L.salt * 2) : 0.95;   // a torch flickers
+    g.globalAlpha = f; g.drawImage(HOLE, sx - rr, sy - rr, rr * 2, rr * 2);
+    lit.push([sx / S, sy / S, rr / S, f]);
+  }
+  g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
+  ctx.drawImage(nightCv, 0, 0, stage.width, stage.height);
+  ctx.globalCompositeOperation = 'lighter';
+  const k = dark / NIGHT_DARK;
+  for (const [x, y, r, f] of lit) { ctx.globalAlpha = 0.55 * k * f; ctx.drawImage(WARM, x - r * 0.55, y - r * 0.55, r * 1.1, r * 1.1); }
+  ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+}
+function setWeather(s) { if (s.weather) weather = s.weather; }
+function rainAt(p) {                                    // how hard it rains now, 0..1: each squall builds and dies over a few hundredths of the day
+  let r = 0;
+  for (const [a, b, k] of weather.rain || []) {
+    const ramp = Math.min(1, (p - a + 0.03) / 0.03, (b + 0.03 - p) / 0.03);
+    if (ramp > 0) r = Math.max(r, k * ramp);
+  }
+  return r;
+}
+const drops = [], splashes = [];
+function drawRain(dt) {
+  if (RAIN <= 0.01 && !splashes.length) { drops.length = 0; return; }
+  const W = stage.width, H = stage.height, want = Math.round(RAIN_DROPS * RAIN);
+  const vx = 120 + 420 * WIND, vy = 1100;                       // slanted by the wind
+  while (drops.length < want) drops.push({ x: Math.random() * (W + 200) - 200, y: Math.random() * H, l: 18 + Math.random() * 18, w: Math.random() < 0.3 ? 2 : 1 });
+  if (drops.length > want) drops.length = want;
+  ctx.fillStyle = 'rgba(52,60,76,' + (0.48 * RAIN).toFixed(3) + ')'; ctx.fillRect(0, 0, W, H);   // the squall's grey sky (a lighter one read as sun: QA 2026-12-14)
+  const ux = vx / Math.hypot(vx, vy), uy = vy / Math.hypot(vx, vy);
+  for (const lw of [1, 2]) {                                    // thin streaks, and a few heavier near the eye
+    ctx.strokeStyle = 'rgba(215,225,240,' + ((lw === 1 ? 0.38 : 0.28) + 0.25 * RAIN).toFixed(3) + ')'; ctx.lineWidth = lw;
+    ctx.beginPath();
+    for (const d of drops) {
+      if (d.w !== lw) continue;
+      d.x += vx * dt; d.y += vy * dt;
+      if (d.y > H) {                                            // it lands: now and then a splash where it fell
+        if (splashes.length < 200 && Math.random() < 0.3) splashes.push({ x: d.x, y: H * (0.15 + 0.85 * Math.random()), k: 0 });
+        d.y -= H + 40; d.x = Math.random() * (W + 200) - 200;
+      }
+      ctx.moveTo(d.x, d.y); ctx.lineTo(d.x - ux * d.l, d.y - uy * d.l);
+    }
+    ctx.stroke();
+  }
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = 'rgba(215,225,238,.5)';
+  for (let i = splashes.length - 1; i >= 0; i--) {
+    const q = splashes[i]; q.k += dt * 4;
+    if (q.k >= 1) { splashes.splice(i, 1); continue; }
+    ctx.globalAlpha = 1 - q.k; ctx.beginPath(); ctx.ellipse(q.x, q.y, 1 + 4 * q.k, 0.5 + 1.6 * q.k, 0, 0, Math.PI * 2); ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
 }
 
 let lastT = performance.now();
@@ -1922,6 +2055,7 @@ function frame(t) {
   WIND = windAt(t);
   const p = paused ? 0.4 : Math.min(1, (t - turnStart) / (SPEED * 1000));
   if (!paused && p >= 1 && !stepping) step();
+  RAIN = FX ? rainAt(p) : 0; HURRY = 1 + RAIN_HURRY * RAIN;
   $('turnbar').style.width = (paused ? 0 : p * 100) + '%';
 
   if (FX) updateCrowd(dt, t, p);
@@ -1993,9 +2127,11 @@ function frame(t) {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   // night changes the music only when a turn is long enough to hear it; at a few seconds a turn it would wobble
   if (MUSIC) Music.setMood({ night: SPEED >= 45 && p > 0.84, busy: Math.min(1, ((state && state.trades) || []).length / 6) });
-  if (AMB) Ambience.setMood({ wind: WIND, night: p > 0.86, dawn: p < 0.12, music: MUSIC && Music.state() === 'on' && !Music.resting() });
+  if (AMB) Ambience.setMood({ wind: WIND, rain: RAIN, night: p > 0.86, dawn: p < 0.12, music: MUSIC && Music.state() === 'on' && !Music.resting() });
   const tint = dayTint(p);
   if (tint) { ctx.fillStyle = tint; ctx.fillRect(0, 0, stage.width, stage.height); }
+  if (FX) { drawNight(t, p); drawRain(dt); }
+  else if (p > 0.84) { ctx.fillStyle = 'rgba(14,18,60,' + (0.12 + 0.30 * (p - 0.84) / 0.16).toFixed(3) + ')'; ctx.fillRect(0, 0, stage.width, stage.height); }   // fx=0: the old flat night
 
   updateBubble(t, fa);
   requestAnimationFrame(frame);

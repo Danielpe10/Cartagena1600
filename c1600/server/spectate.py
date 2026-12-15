@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import math
 import os
+import random
 import sys
 import threading
 import zlib
@@ -381,6 +382,23 @@ def _crowd(tl: dict, log: List[dict]) -> dict:
             "fleets_home": home, "content": round(float((tl.get("town") or {}).get("happiness") or 0), 3)}
 
 
+def _weather(turn: int, seed: Any) -> dict:
+    """The sky of a turn's day, for the stream view: the season and its squalls, each [start, end, strength] as
+    shares of the day.  Drawn from the seed and the turn alone, so every viewer and every second look agree; the
+    simulation never reads it."""
+    from c1600.sim.events import season_of
+    season = season_of(turn)
+    odds = cfg.RAIN_ODDS_BY_SEASON
+    rng = random.Random(zlib.crc32(("%s:%s:rain" % (seed, turn)).encode()))
+    rain: List[List[float]] = []
+    if turn > 0 and rng.random() < odds[min(season, len(odds)) - 1]:
+        for _ in range(2 if rng.random() < cfg.RAIN_SECOND_SQUALL_ODDS else 1):
+            start = rng.uniform(0.05, 0.8)
+            end = min(0.98, start + rng.uniform(*cfg.RAIN_SQUALL_LENGTH))
+            rain.append([round(start, 3), round(end, 3), round(rng.uniform(0.5, 1.0), 2)])
+    return {"season": season, "rain": sorted(rain)}
+
+
 def _build_state(tl: dict, since: int) -> dict:
     agents = tl.get("agents") or []
     _assign_homes(agents)
@@ -447,6 +465,7 @@ def _build_state(tl: dict, since: int) -> dict:
         "palace": list(city_map.PALACE_COORD),
         "smoke": _smoke(agents, market),
         "crowd": _crowd(tl, getattr(_get_sim(), "log", None) or [tl]),
+        "weather": _weather(int(tl.get("turn", 0) or 0), getattr(_get_sim(), "seed", None)),
         **_ashes_state(),
         "thoughts": brain().thoughts_since(since),
         "brain": brain().status(),
