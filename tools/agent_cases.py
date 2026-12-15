@@ -13,8 +13,9 @@ Nothing is committed to the city.  docs/AGENT_LITERATURE_REVIEW.md, section 2.1.
     python tools/agent_cases.py --case aguirre-hire-refused --show-briefing
 
 The cases are in tests/agent_cases/cases.json.  A case's moment comes from one of two places:
-  "run":    a recorded run's folder under logs/runs (its world_final.sav and memory.json).  Those folders are
-            not in git, so such a case is skipped on a machine that does not hold the run.
+  "run":    a recorded run's folder under logs/runs (its world_final.sav, or world_latest.sav when the run was
+            cut off, and its memory.json).  Those folders are not in git, so such a case is skipped on a machine
+            that does not hold the run.
   "recipe": a seed, a start and a number of turns played with the house holding.  Rebuilt each time, anywhere.
 Rules a case may carry (tests/agent_cases/README.md): no_refused, forbid, require.
 The table is printed and written to scriptoutputs/agent_cases_<stamp>.md.
@@ -112,6 +113,22 @@ def judge(orders: List[dict], seen: List[dict], rules: List[dict]) -> List[str]:
     return broke
 
 
+def as_the_gates_read(order: dict, good_aliases: Optional[Dict[str, str]] = None) -> dict:
+    """The order with its verb and good as the gates resolve them ("caña" and "sugar cane" are sugar_cane), so a
+    rule cannot be escaped by spelling (QA 2026-12-15, F3).  An order the gates cannot read is left as written."""
+    from c1600.orders import agent_actions
+    try:
+        act, _why = agent_actions.order_from_json(order, good_aliases or {})
+    except Exception:
+        act = None
+    if not act:
+        return order
+    out = dict(order, verb=act["verb"])
+    if act.get("good"):
+        out["good"] = act["good"]
+    return out
+
+
 def _brief_order(o: dict) -> str:
     return " ".join(str(o[k]) for k in ORDER_KEYS if o.get(k) not in (None, ""))
 
@@ -125,14 +142,21 @@ def build(case: dict, provider: str, runs_dir: str = RUNS_DIR, budget: float = 1
     note = ""
     if case.get("run"):
         folder = os.path.join(runs_dir, case["run"])
-        world, memory = os.path.join(folder, "world_final.sav"), os.path.join(folder, "memory.json")
-        if not (os.path.isfile(world) and os.path.isfile(memory)):
+        memory = os.path.join(folder, "memory.json")
+        if not os.path.isdir(folder):
             raise Skip("the run {} is not on this machine".format(case["run"]))
+        # A run that ended cleanly has world_final.sav; one that was cut off has only its last ten-turn save.
+        world = next((w for w in (os.path.join(folder, n) for n in ("world_final.sav", "world_latest.sav"))
+                      if os.path.isfile(w)), None)
+        if world is None or not os.path.isfile(memory):
+            raise Skip("the run {} holds no saved world with its memory".format(case["run"]))
+        if world.endswith("world_latest.sav"):
+            note = "the run did not end cleanly: its last ten-turn save is used"
         try:
             sim = SimEngine.load(world)
         except ValueError:
             sim = SimEngine.load(world, force=True)      # an older code version or other config values: say so
-            note = "world saved by other code or config, loaded with force"
+            note = (note + "; " if note else "") + "world saved by other code or config, loaded with force"
         from c1600.orders import agent_actions
         from c1600.brain import cerebro_cartagena as brain_mod
         with open(memory, encoding="utf-8") as f:
@@ -151,12 +175,19 @@ def build(case: dict, provider: str, runs_dir: str = RUNS_DIR, budget: float = 1
     try:
         sim, brain, brain_mod, agent_actions, name = seat_desk.setup(
             case["house"], int(rec["seed"]), rec.get("scenario", "cartagena_1600"))
-        brain.provider, brain.budget_usd = provider, budget
+        # setup's brain is an offline one. The case's brain is built for the provider asked, so it carries that
+        # provider's model and prices (QA 2026-12-15, F1: a provider swapped in afterwards kept the offline brain's).
+        brain = brain_mod.Cerebro(provider=provider, background=False, cast=[name], governor_every=0,
+                                  seed=int(rec["seed"]), budget_usd=budget)
+        agent_actions.wire(brain, sim, brain_mod.GOOD_ES)
         tl: dict = {}
-        for _ in range(int(rec["turns"])):               # the house holds: its memory fills with the turns it lived
+        turns = int(rec["turns"])
+        for i in range(turns):                           # the house holds: its memory fills with the turns it lived
             with contextlib.redirect_stdout(io.StringIO()):
                 tl = sim.run_turn()
             agent_actions.expire(sim, sim.turn)
+            if i == turns - 1:
+                break                                    # the case's own turn is the one asked: it is not answered here (F2)
             sp, city, _text, schema = seat_desk.brief(brain, brain_mod, tl, name)
             if sp is None:
                 raise Skip("{} failed before the case's turn".format(name))
@@ -187,6 +218,9 @@ def run_case(case: dict, provider: str, asks: int, runs_dir: str = RUNS_DIR, bud
     except Skip as why:
         out["skipped"] = str(why)
         return out
+    except (SystemExit, ValueError, OSError, KeyError) as why:      # an unknown house, a damaged save, a memory that is not JSON
+        out["skipped"] = "cannot be built: {}".format(" ".join(str(why).split())[:200])
+        return out
     sp, city, text, schema = seat_desk.brief(brain, brain_mod, tl, name)
     if sp is None:
         out["skipped"] = "{} has failed at the case's turn".format(name)
@@ -212,6 +246,7 @@ def run_case(case: dict, provider: str, asks: int, runs_dir: str = RUNS_DIR, bud
             continue
         orders = got["orders"]
         seen = brain.on_preview(name, orders, city["turn"], []) if orders else []
+        orders = [as_the_gates_read(o, brain_mod.GOOD_ES) for o in orders]
         broke = judge(orders, seen, case["rules"])
         out["broke" if broke else "passed"] += 1
         out["answers"].append({"verdict": "broke" if broke else "passed", "why": broke,

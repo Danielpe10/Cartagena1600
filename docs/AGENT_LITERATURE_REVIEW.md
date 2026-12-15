@@ -52,9 +52,11 @@ A case is three things: a saved world and memory, the house to ask, and a rule t
 **Why the world is frozen and not the briefing.** A saved briefing is a fixed text, so it can compare two models or two providers, and nothing else. A change to the memory or the briefing produces a *different* text from the same moment; only a saved world and memory can show that. The cases here serve M2 to M4. A set of saved briefings (pull request 77, P1) serves the provider bake-off; both are worth having.
 
 **Limits found while building.**
-- A run keeps one world, the last (`world_latest.sav` is overwritten every ten turns, `memory.json` with it). So a recorded run gives one moment, its end. Earlier moments need the replay below, or a run stopped at the turn wanted (`--turns N`).
+- A run keeps one world, the last: `world_latest.sav` is overwritten every ten turns and `memory.json` with it, and a clean end writes `world_final.sav`. The tool reads the final world, or the last ten-turn save when the run was cut off. So a recorded run gives one moment, its end. Earlier moments need the replay below, or a run stopped at the turn wanted (`--turns N`).
 - The count is of the first answer. The game asks once more when the preview refuses; the tool does not, so it is stricter than play.
 - A recipe case costs about 3 seconds a turn to build, most of it the options table.
+
+**QA, 2026-12-15** (`docs/reviews/2026-12-15_c16-qa_agent-cases.md`): AMBER, six findings, all closed the same day. The recipe's brain is now built for the provider asked (it had kept the offline brain's model and prices); the recipe no longer answers the turn it asks about; a rule is judged on the good as the gates read it, so an alias cannot escape it; a case that cannot be built is skipped and the table goes on; and tests now hold that an ask commits nothing, that the budget stops the asking, and that the city stands at the case's turn.
 
 **Replay, not built.** Every prompt and raw answer is already in the journal. A provider that returns those recorded answers would play a past run again exactly, so a change to the engine or the gates can be judged with the model's choices held fixed, and a case could be cut at any turn. This is the "replay without the model" that A6 lists as not built.
 
