@@ -148,14 +148,46 @@ function heightOf(p, sp) {                                         // read from 
   return snapB(Math.max(S.min_height, px / S.px_per_unit) * (p.scale || 1));
 }
 
+/* The ground is most of the city's blocks (173,250 of about 186,000 on the real map), and of each only the top can be
+   seen, and a side where the next tile is lower. So it is one mesh of those faces alone, not a box a tile
+   (docs/VISTA_3D_PLAN.md, section 13: the whole boxes were about 20 ms of a 24 ms frame). */
+let groundMesh = null;
+const GROUND_FLOOR = -0.5;                                         // how far down the map's own edge goes
 function buildGround() {
-  const G = VOX.ground;
+  const G = VOX.ground, tops = new Float32Array(COLS * ROWS), cols = new Array(COLS * ROWS);
   for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
     const t = tileAt(c, r), g = G[String(t)] || ['#8f8f8f', 0];
-    let top = g[1] * B;
-    if (t === T.WALL && !MAP.wall_art) top = 6 * B;               // no wall art: the simulation's wall as raised stone
-    box(c, -0.5, r, c + 1, top, r + 1, g[0], ((hash(c + ':' + r) % 7) - 3) * 0.012);
+    tops[r * COLS + c] = (t === T.WALL && !MAP.wall_art) ? 6 * B : g[1] * B;   // no wall art: the simulation's wall as raised stone
+    cols[r * COLS + c] = g[0];
   }
+  const topAt = (c, r) => (c < 0 || r < 0 || c >= COLS || r >= ROWS) ? GROUND_FLOOR : tops[r * COLS + c];
+  const pos = [], nor = [], rgb = [], idx = [], col = new THREE.Color();
+  let R = 0, Gc = 0, Bc = 0;
+  const quad = (ax, ay, az, bx, by, bz, cx, cy, cz, dx, dy, dz, nx, ny, nz) => {   // corners anticlockwise, seen from outside
+    const n = pos.length / 3;
+    pos.push(ax, ay, az, bx, by, bz, cx, cy, cz, dx, dy, dz);
+    for (let k = 0; k < 4; k++) { nor.push(nx, ny, nz); rgb.push(R, Gc, Bc); }
+    idx.push(n, n + 1, n + 2, n, n + 2, n + 3);
+  };
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+    const y = tops[r * COLS + c];
+    col.set(cols[r * COLS + c]).offsetHSL(0, 0, ((hash(c + ':' + r) % 7) - 3) * 0.012);
+    R = Math.round(col.r * 255); Gc = Math.round(col.g * 255); Bc = Math.round(col.b * 255);
+    quad(c, y, r, c, y, r + 1, c + 1, y, r + 1, c + 1, y, r, 0, 127, 0);
+    let n = topAt(c + 1, r); if (n < y) quad(c + 1, y, r, c + 1, y, r + 1, c + 1, n, r + 1, c + 1, n, r, 127, 0, 0);
+    n = topAt(c - 1, r); if (n < y) quad(c, y, r + 1, c, y, r, c, n, r, c, n, r + 1, -127, 0, 0);
+    n = topAt(c, r + 1); if (n < y) quad(c + 1, y, r + 1, c, y, r + 1, c, n, r + 1, c + 1, n, r + 1, 0, 0, 127);
+    n = topAt(c, r - 1); if (n < y) quad(c, y, r, c + 1, y, r, c + 1, n, r, c, n, r, 0, 0, -127);
+  }
+  if (groundMesh) { scene.remove(groundMesh); groundMesh.geometry.dispose(); groundMesh.material.dispose(); }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3));
+  g.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(nor), 3, true));
+  g.setAttribute('color', new THREE.BufferAttribute(new Uint8Array(rgb), 3, true));
+  g.setIndex(new THREE.BufferAttribute(new Uint32Array(idx), 1));
+  groundMesh = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true }));
+  groundMesh.castShadow = true; groundMesh.receiveShadow = true;
+  scene.add(groundMesh);
 }
 
 function buildHouse(p, sp, rule, H) {

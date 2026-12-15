@@ -95,8 +95,8 @@ way the isometric page does, and no other way.
 - **How it is drawn:** the city is cut into chunks; each chunk is one mesh, with the faces between touching blocks
   removed (the method of the Three.js manual's "Voxel Geometry" page). People are instanced. Target: 60 frames a
   second at 1920 by 1080 on the laptop, with every house and a crowd of 100.
-- **As built, this is not yet so.** The city is one instanced mesh of whole boxes, hidden faces included: about
-  186,000 boxes and 2.2 million triangles on the real map. There are no chunks. Each person is six to eight separate
+- **As built, this is partly so.** The ground is one mesh of visible faces (since 2026-12-15); the buildings are one
+  instanced mesh of whole boxes, about 13,000 on the real map. There are no chunks. Each person is six to eight separate
   meshes, not instanced. Section 13 has what each of these costs and the order to fix them in.
 
 ### 5.2 The people
@@ -243,6 +243,7 @@ next turn on its own clock, so two open pages play turns twice as fast.
   Wells, crosses and the pillory are still plain boxes.
 - The city's shadow is drawn once, and again when the map changes; each person stands on a dark disc, all the discs
   one draw call (2026-12-15, section 13). `light.shadows` in `voxels.json` holds the switch and the disc's look.
+- The ground is one mesh of the faces that can be seen, not a box a tile (2026-12-15, section 13).
 - The houses from `/api/spectate/state` walk home and to their errands by the same path search as `/spectate`; a
   crowd wanders; names show over people near the camera; a house's spoken line shows as a bubble for nine seconds.
 - Both maps: the standard 80 by 48 city and the real plan (`--map cartagena_real`), islands, bridges and all.
@@ -326,6 +327,26 @@ With every person in view (whole city) the people are 870 more draw calls and ab
    edge by eye. In an earlier run, before the change, neither moved the frame time.
 3. **People instanced by body part**, as section 5.1 asks. It matters for the whole-city view and for large crowds.
 4. **The pixel ratio** only if the first three are not enough.
+
+**Done since, 2026-12-15 (branch `vista-3d-stage1-fixes`): the ground as faces.** The ground was 173,250 of the
+real map's 186,000 boxes, twelve triangles each, though only a tile's top can be seen, and a side where the next
+tile is lower. It is now one mesh of those faces alone; buildings are still whole boxes. Triangles drawn: 2.23
+million down to 0.51 million. The harbour screenshot is the same before and after (compared by Claude).
+
+| Row (one run of `causes`, after) | ms a frame | Before, from the table above |
+|---|---|---|
+| Plaza | 13.7, 13.4 | 24.3, 27.1 |
+| Plaza, no shadows | 8.7 | 19.1 |
+| Plaza, half the pixels each way | 7.6 | 16.4 |
+| Plaza, crowd 0 / crowd 300 | 12.4 / 13.2 | 26.4 / 27.9 |
+| Whole city | 22.1 | 38.1 |
+| Whole city, no shadows | 17.9 | 24.3 |
+| Turns arriving every 3 s | 15.1, worst frame 99 | 29.9, worst 82 |
+
+So item 1 of the order above is largely done for the ground. What is left, by size: the people's draw calls in the
+whole-city view (about 9 ms: 17.9 against 8.7 with shadows off in both), reading the soft shadow (about 5 ms), and
+the pixels (about 6 ms at the plaza). In the hidden test browser the plaza is now above 60 frames a second on this
+laptop and the whole city about 45; a visible browser will be slower, and Daniel has not yet read the figure in his.
 
 **Not done:** no measurement on the standard map, in Edge, or on any other machine; no profile of where the
 browser's own time goes; no check with the page visible. The first run of the day (before the change, a cooler
