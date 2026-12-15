@@ -1,6 +1,6 @@
 # Vista 3D: the city in blocks, in the browser
 
-*Status: stage 1 built on branch `vista-3d` and watched by Daniel on the real map (2026-12-14: "looking really good"); stage 0: one concept picture made, waiting for Daniel's verdict (`studio/voxels.json` → `concept`). Handoff: `HANDOFF_2026-12-14_vista_3d.md`. Written 2026-12-14. Owner: art workstream (`static/`, `studio/`). Daniel's rulings of 2026-12-14 are in section 2 and in `DECISIONS.md` V18.*
+*Status: stage 1 built on branch `vista-3d` and watched by Daniel on the real map (2026-12-14: "looking really good"); stage 0: the concept picture approved by Daniel on 2026-12-15 for buildings and light only (`studio/voxels.json` → `concept.approved_for`); its palette is not yet taken into the data. Studio QA of stage 1 and the picture: `reviews/2026-12-15_studio-qa_vista3d-stage1.md` (ship with fixes, as a preview only). Frame rate on Daniel's laptop: 17 to 27 a second, against the target of 60. Handoff: `HANDOFF_2026-12-14_vista_3d.md`. Written 2026-12-14. Owner: art workstream (`static/`, `studio/`). Daniel's rulings of 2026-12-14 are in section 2 and in `DECISIONS.md` V18.*
 
 The stream view today is isometric pixel art (`static/spectate.html`, ruling V2). This plan adds a second view of the
 same city in 3D, made of boxes: buildings of blocks, people with box heads and swinging limbs. The camera can go
@@ -234,6 +234,6 @@ next turn on its own clock, so two open pages play turns twice as fast.
 - The wall is a low stone rim; ships are small.
 - Names show through walls when the camera is near.
 - When the 1586 layer changes the town, the whole city is rebuilt at once (a short pause).
-- No concept picture is approved yet (stage 0), so every colour in `studio/voxels.json` is a placeholder.
+- The concept picture is approved for buildings and light only (2026-12-15), and its palette is not yet taken, so every colour in `studio/voxels.json` is still a placeholder. Landmarks, the wall and harbour, poor housing and people have no approved picture.
 - The people are Claude's stand-in (Q2).
 - No soak test.

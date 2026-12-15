@@ -1,6 +1,6 @@
 {
-  "about": "The 3D view's look as data (docs/VISTA_3D_PLAN.md). static/vista3d/main.js reads it through /api/spectate/voxels. Change the look here, not in code. Stage 1: plain boxes, colours by zone and kind; no concept picture approved yet, so every colour here is a placeholder until stage 0 is approved.",
-  "approved": null,
+  "about": "The 3D view's look as data (docs/VISTA_3D_PLAN.md). static/vista3d/main.js reads it through /api/spectate/voxels. Change the look here, not in code. Stage 1: plain boxes, colours by zone and kind; the concept picture was approved on 2026-12-15 for buildings and light only (see concept.approved_for), and its palette has not been taken yet, so every colour here is still a placeholder.",
+  "approved": "2026-12-15",
   "stage": 1,
   "scale": {
     "block": 0.25,
@@ -307,7 +307,8 @@
     "task": "bfce8590-591a-4536-a78a-7844fa42842c",
     "url": "https://edit.comfyonline.app/result/daf7fda0-1763-4a46-b737-d6c8e2b1bdf1.jpg",
     "recorded": "2026-12-14",
-    "approved": null,
+    "approved": "2026-12-15",
+    "approved_for": "Buildings and light only (Daniel, 2026-12-15): house colours, the balcony-and-door house, roofs, light and ground tone. Not a target for landmarks, the wall and harbour, poor housing or people: each needs its own picture (docs/reviews/2026-12-15_studio-qa_vista3d-stage1.md).",
     "rejected": []
   }
 }
