@@ -22,20 +22,21 @@
 */
 (function () {
   'use strict';
-  let ctx = null, master = null, seaGain = null, waveBus = null, fxBus = null, windGain = null, windBand = null, rainGain = null, bed = null, lastWind = -1, lastRain = 0, timer = null, muted = false, volume = 0.6;
+  let ctx = null, master = null, seaGain = null, waveBus = null, fxBus = null, windGain = null, windBand = null, rainGain = null, bed = null, dip = null, lastWind = -1, lastRain = 0, timer = null, muted = false, volume = 0.6;
   const mood = { night: false, dawn: false, music: false, harbour: 0, market: 0 };
 
+  // Levels raised about 5 dB on 2026-12-15: measured live in the laptop band they sat 5-12 dB under the songs.
   // One-shot sounds: files, how often (seconds between, a range), how loud, how long a piece of the file to play
   // (null: the whole file), and when they may sound.
   // Sound by place (FX plan stage 3): `near` says which place a sound belongs to.  Near it, the sound comes up to
   // twice as often and a little louder; away from it, half as often and quieter.  The rigging's creak is heard only
   // near the harbour, and is made in code (`synth`), like the sea.
   const KINDS = {
-    gull:    { files: ['gulls_laughing_1', 'gulls_laughing_2', 'gull_1', 'gull_2', 'gull_herring'], every: [20, 50], gain: 0.32, piece: [3, 7], when: m => !m.night, near: 'harbour' },
-    cry:     { files: ['cry_1', 'cry_2', 'cry_3', 'cry_4', 'cry_5'], every: [40, 110], gain: 0.42, piece: null, when: m => !m.night, near: 'market' },
-    creak:   { files: [], synth: creak, plan: creakPlan, every: [18, 45], gain: 0.5, piece: null, when: m => m.harbour > 0.25, near: 'harbour' },
-    rooster: { files: ['rooster_1', 'rooster_2'], every: [20, 50], gain: 0.22, piece: null, when: m => m.dawn },
-    donkey:  { files: ['donkey'], every: [150, 400], gain: 0.16, piece: null, when: m => !m.night },
+    gull:    { files: ['gulls_laughing_1', 'gulls_laughing_2', 'gull_1', 'gull_2', 'gull_herring'], every: [20, 50], gain: 0.58, piece: [3, 7], when: m => !m.night, near: 'harbour' },
+    cry:     { files: ['cry_1', 'cry_2', 'cry_3', 'cry_4', 'cry_5'], every: [40, 110], gain: 0.75, piece: null, when: m => !m.night, near: 'market' },
+    creak:   { files: [], synth: creak, plan: creakPlan, every: [18, 45], gain: 0.9, piece: null, when: m => m.harbour > 0.25, near: 'harbour' },
+    rooster: { files: ['rooster_1', 'rooster_2'], every: [20, 50], gain: 0.4, piece: null, when: m => m.dawn },
+    donkey:  { files: ['donkey'], every: [150, 400], gain: 0.29, piece: null, when: m => !m.night },
   };
   const bufs = {}, nextAt = {};
   const GAP = 8;                                             // seconds of quiet kept round each short sound
@@ -65,7 +66,8 @@
 
   function build() {
     master = ctx.createGain(); master.gain.value = muted ? 0 : volume; master.connect(ctx.destination);
-    bed = ctx.createGain(); bed.gain.value = 1; bed.connect(master);   // wind, swell and waves: almost silent while a song plays
+    bed = ctx.createGain(); bed.gain.value = 1;                        // wind, swell and waves: almost silent while a song plays
+    dip = ctx.createGain(); dip.gain.value = 1; bed.connect(dip); dip.connect(master);   // and lower under each short sound (hush)
     // the swell: brown noise, low, rising and falling (two slow waves, never in step)
     const sea = ctx.createBufferSource(); sea.buffer = noiseBuffer(6, true); sea.loop = true; sea.start();
     const seaLP = ctx.createBiquadFilter(); seaLP.type = 'lowpass'; seaLP.frequency.value = 480;
@@ -155,13 +157,18 @@
     s.connect(lp); lp.connect(g); g.connect(out); s.start(at, rand(0, 2)); s.stop(at + 3.3);
     const o = ctx.createOscillator(), og = ctx.createGain();
     o.frequency.setValueAtTime(70, at); o.frequency.exponentialRampToValueAtTime(32, at + 0.6);
-    og.gain.setValueAtTime(0.0001, at); og.gain.exponentialRampToValueAtTime(lvl * 1.2, at + 0.015); og.gain.exponentialRampToValueAtTime(0.0001, at + 0.9);
+    og.gain.setValueAtTime(0.0001, at); og.gain.exponentialRampToValueAtTime(lvl * 0.6, at + 0.015); og.gain.exponentialRampToValueAtTime(0.0001, at + 0.9);
     o.connect(og); og.connect(out); o.start(at); o.stop(at + 1);
     const d = ctx.createDelay(2); d.delayTime.value = rand(0.7, 1.1);           // the echo off the walls
     const dg = ctx.createGain(); dg.gain.value = 0.3; const dl = ctx.createBiquadFilter(); dl.type = 'lowpass'; dl.frequency.value = 900;
     g.connect(d); cg.connect(d); d.connect(dl); dl.connect(dg); dg.connect(out);
     return 3.4;
   }
+  // The sea and the wind step back under each short sound, so it is heard: a live recording (2026-12-15, laptop band)
+  // found the gulls and the creaks no louder than the waves under them, and Daniel heard none.  On its own gain, so
+  // the songs' ducking (duck) is untouched.
+  const DIP = 0.3;                                           // about 10 dB
+  function hush(at, len) { dip.gain.setTargetAtTime(DIP, Math.max(ctx.currentTime, at - 0.4), 0.12); dip.gain.setTargetAtTime(1, at + len, 0.8); }
   // How near the camera is to a sound's place, 0..1; null when the sound has no place (rooster, donkey) or the page
   // gives none (fx=0): then the sound is exactly as before places (QA 2026-12-14): its own interval and level, any side.
   let placed = false;
@@ -187,7 +194,7 @@
     if (p.synth) {                                            // made in code: its own level, near or far by the camera
       const pan = ctx.createStereoPanner(); pan.pan.value = panOf(K, 0.6); pan.connect(fxBus);
       const len = p.synth(at, K.gain * (nr === null ? 1 : 0.4 + 0.6 * nr), pan, p.plan);
-      told(kind, at, len, K.near);
+      hush(at, len); told(kind, at, len, K.near);
       return len;
     }
     const b = p.b, off = p.off, len = p.len;
@@ -202,7 +209,7 @@
     g.gain.setValueAtTime(lvl, at + len - f); g.gain.linearRampToValueAtTime(0, at + len);
     s.connect(far); far.connect(g); g.connect(pan); pan.connect(fxBus);
     s.start(at, off, len);
-    told(kind, at, len, K.near);
+    hush(at, len); told(kind, at, len, K.near);
     return len;
   }
 
@@ -227,8 +234,8 @@
 
   function guns(at, trial) {                                  // a salute: three guns 2.6 s apart; then quiet
     const pan = ctx.createStereoPanner(); pan.pan.value = clampPan(0.85 * (mood.harbourPan || 0)); pan.connect(fxBus);   // from the bay
-    const lvl = 0.55 * (0.5 + 0.5 * mood.harbour);
-    told('salute', at, SALUTE_LEN, 'harbour');
+    const lvl = 0.9 * (0.5 + 0.5 * mood.harbour);
+    hush(at, SALUTE_LEN); told('salute', at, SALUTE_LEN, 'harbour');
     for (let k = 0; k < 3; k++) boom(at + k * 2.6, lvl, pan);
     if (trial) return;                                        // Ambience.hear: heard now, the real salutes' timing untouched
     quietUntil = at + SALUTE_LEN + GAP; lastSalute = at;
@@ -321,7 +328,7 @@
       if (!ctx) return false;
       const at = ctx.currentTime + 0.2;
       if (kind === 'salute') guns(at, true);
-      else if (kind === 'creak') { const pan = ctx.createStereoPanner(); pan.pan.value = panOf(KINDS.creak, 0.6); pan.connect(fxBus); told('creak', at, creak(at, KINDS.creak.gain, pan), 'harbour'); }
+      else if (kind === 'creak') { const pan = ctx.createStereoPanner(); pan.pan.value = panOf(KINDS.creak, 0.6); pan.connect(fxBus); const len = creak(at, KINDS.creak.gain, pan); hush(at, len); told('creak', at, len, 'harbour'); }
       else return false;
       return true;
     },

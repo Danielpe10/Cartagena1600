@@ -284,6 +284,11 @@ they were remade the same day (below). The one-hour soak (gate 5) is still to ru
   it could run 4.25 s).
   - First version too faint to hear under the louder sea there; raised about 7 dB (offline render, laptop band above
     250 Hz: loudest 300 ms -34 to -27 dB, a street cry is -28.5) and the band lowered to 450-900 Hz.
+- **Heard over the sea (2026-12-15):** Daniel still heard no gull, creak or salute. A recording of the live page's
+  own output (laptop band) found each short sound no louder than the waves and wind under it, and 5-12 dB under the
+  songs. Now the sea and the wind dip about 10 dB under each short sound (their own gain, apart from the songs'
+  ducking), the short sounds are about 5 dB louder, and the gun's low thump is halved so a salute peaks at 0.8, not 1.1.
+  Re-recorded: 12 sounds in 8 minutes, nearly all 8-31 dB clear of the sea, nothing clipped. Daniel hears them.
 - **A salute when a ship comes in:**
   - The ship that sails in when fleets come home fires three guns, 2.6 s apart. Each is made in code: a sharp
     crack (the first version had none and read as surf on a laptop), a low thump, a rumble dying over 3 s, and an
