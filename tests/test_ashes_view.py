@@ -310,3 +310,34 @@ def test_a_repair_seen_before_a_save_is_still_known_after_the_load(city, sim, ou
     at = {(pl[i]["c"], pl[i]["r"]) for i in mine}
     stages = [p.get("stage", "en_pie") for p in v["placements"] if (p["c"], p["r"]) in at and not p.get("added")]
     assert stages and "chamuscada" not in stages and "descuidada" in stages
+
+
+def test_a_site_works_only_in_a_turn_its_work_went_forward(city, sim):
+    """FX stage 2 (docs/FX_PLAN.md): the view's "busy" houses are the en obra houses of a work whose turns_left fell
+    since the turn before, i.e. a turn of labour was paid.  A work just opened, or waiting for materials or money,
+    is quiet, though obras stamps last_progress when it opens and when materials alone come in."""
+    m, world, pl = city
+    d, v = _view(city, sim, turn=1)
+    assert v["busy"] == []
+    b = next(t[0] for _, t in sorted(d.ties.items()) if obras.condition_of(t[0]) == "razed")
+    owner = next(a for a in sim.agents if b in getattr(a, "buildings", []))
+    w = sim.obras.open(owner, b, "rebuild", "timber", turn=2)
+    b.work = w
+    w["turns"] = w["turns_left"] = 4
+    mine = {(pl[i]["c"], pl[i]["r"]) for i, t in d.ties.items() if t[0] is b}
+
+    def busy_and_obra(turn):
+        v = d.view(pl, m.plan, world, m.snapshot()["walls"], turn)
+        obra = {(p["c"], p["r"]) for p in v["placements"] if p.get("stage") == "en_obra" and (p["c"], p["r"]) in mine}
+        return {(c, r) for c, r, _w, _d in v["busy"]}, obra
+
+    busy, obra = busy_and_obra(2)                      # opened this turn, nothing done: quiet
+    assert obra and not busy
+    busy, _ = busy_and_obra(3)                         # waiting: turns_left as before
+    assert not busy
+    w["last_progress"] = 4                             # materials came in, no labour paid: still quiet
+    busy, _ = busy_and_obra(4)
+    assert not busy
+    w["turns_left"] -= 1                               # a turn of work done
+    busy, obra = busy_and_obra(5)
+    assert busy and busy == obra

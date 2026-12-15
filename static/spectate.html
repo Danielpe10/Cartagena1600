@@ -1107,6 +1107,7 @@ function buildPlaced() {
     const nx = isoX(p.c + p.w, p.r + p.d), ny = isoY(p.c + p.w, p.r + p.d);   // near corner of the footprint
     placed.push({ img, flip: p.flip, x: Math.round(nx - ax), y: Math.round(ny - sp.h * k), w: sp.w * k, h: sp.h * k,
                   ship: !!p.ship, bob: rnd(p.c, p.r) * 6.28, sway: SWAY[p.sprite] || 0, c1: p.c + p.w, r1: p.r + p.d,
+                  sid: p.sprite, stage: p.stage || '', wall: !!p.wall,
                   depth: (p.c + p.w - 1) + (p.r + p.d - 1) + (p.walk ? -0.6 : 0.4) });
     // a building stands where it stands: nobody walks through it (matters for farm buildings set in the fields)
     const pad = p.pad || 0;                                    // a fountain's steps, a column's plinth: kept clear round the ground too
@@ -1119,6 +1120,7 @@ function buildPlaced() {
     }
   }
   placedBack = placed.slice().sort((a, b) => a.depth - b.depth);
+  if (state) { setSmoke(state); setWorks(state); }            // the map changed: the plumes and the crews move to the new houses
 }
 function buildOutside() {                                     // ships at sea, farms and trees on the land round the city
   if (!OUT) return;
@@ -1376,6 +1378,7 @@ function applyState(s, first) {
     const g = makeActor('El Gobernador', 'gobernador', vis(s.palace, 1), ACTOR_PX);
     g.wander = 8; actors.set('El Gobernador', g);
   }
+  setSmoke(s); setWorks(s);
   renderHud(s);
   takeThoughts(s.thoughts);
 }
@@ -1582,6 +1585,243 @@ function drawClouds(dt, p, vx0, vx1, vy0, vy1) {
   }
   ctx.globalAlpha = 1;
 }
+/* ───────────────────────── smoke (docs/FX_PLAN.md, stage 2) ─────────────────────────
+   Smoke rises where the simulation lit a fire this turn.  The server lists the houses whose mill or workshop made
+   something over a fire (spectate.py _smoke: the good, dark or pale smoke, and how much); each plume comes out of
+   the roof nearest that house's home, the bakery for bread, the still for rum and so on when one stands close by.
+   After the 1586 fire the scorched and ruined blocks smoulder for the first few turns (ART_ACT1_ASHES.md).  Every
+   puff drifts with the same wind as the trees, more the higher it rises. */
+const SMOKE_MAX = 900, SMOKE_ASH = 280, SMOULDER_TURNS = 4, SMOKE_NEAR = 14;
+const SMOKE_SPRITE = {                                       // a building of the right trade, if one is near the house
+  bread: ['panaderia'], molasses: ['trapiche'], rum: ['destileria'], quina_extract: ['botica'],
+  smoked_fish: ['ahumadero', 'saladero', 'pesquera'], cured_meat: ['ahumadero', 'matadero'], sausages: ['ahumadero', 'matadero'],
+  iron_ingots: ['fundicion'], tools: ['fundicion', 'taller'], gold_bar: ['fundicion', 'casa_moneda'], gold_coin: ['casa_moneda', 'fundicion'],
+};
+// where the fire shows in the trade's own sprite (fractions of the sprite, measured from its picture): the chimney of
+// the bakery's oven, the foundry and the smokehouse; the open copper of the sugar mill; the still in the distillery's arch
+const CHIMNEY = { panaderia: [0.80, 0.03], fundicion: [0.78, 0.03], ahumadero: [0.68, 0.03], trapiche: [0.80, 0.48], destileria: [0.69, 0.45] };
+// no chimney: the wall and its works, churches, fountains, stalls, piles, quays, the great houses of the Crown
+const NO_CHIMNEY = /^(muralla|baluarte|puerta|garita|torreon|castillo|iglesia|catedral|convento|fuente|pozo|cruz|rollo|puesto|barriles|cajas|fardos|sacos|ancla|canon|bateria|grua|cabria|muelle|farol|cerca|empalizada|solar|escombros|materiales|piedras|andamio|ruina|obra|boca|trinchera|tinas|secadero|horca|carreta|palma|arbusto|ceiba|cuartel|hospital|aduana|cabildo|palacio|casa_gobierno|mercado|tinglado|galeon|galera|balandra|bote|canoa|patache|barca|barco)/;
+function puffSprite(rgb) {                                   // one soft puff, drawn once, then only moved
+  const cv = document.createElement('canvas'); cv.width = cv.height = 32;
+  const g = cv.getContext('2d'), gr = g.createRadialGradient(16, 16, 0, 16, 16, 16);
+  gr.addColorStop(0, 'rgba(' + rgb + ',.9)'); gr.addColorStop(0.55, 'rgba(' + rgb + ',.45)'); gr.addColorStop(1, 'rgba(' + rgb + ',0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 32, 32); return cv;
+}
+// the ash of the 1586 fire is a mid grey: a near-black one vanished against the burnt roofs (QA 2026-12-13, S4)
+const PUFF = { dark: puffSprite('76,70,68'), pale: puffSprite('184,186,192'), ash: puffSprite('128,122,118') };
+const EMBER = (() => {                                      // the glow of embers under a smouldering ruin
+  const cv = document.createElement('canvas'); cv.width = cv.height = 32;
+  const g = cv.getContext('2d'), gr = g.createRadialGradient(16, 16, 0, 16, 16, 16);
+  gr.addColorStop(0, 'rgba(255,170,70,.95)'); gr.addColorStop(0.4, 'rgba(230,90,30,.5)'); gr.addColorStop(1, 'rgba(200,50,20,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 32, 32); return cv;
+})();
+let smokeSrc = [], puffs = [];
+function roofTop(b) {                                        // the top of the roof over a column of the sprite: the chimney
+  if (b.roof) return b.roof;
+  const ch = CHIMNEY[b.sid];
+  // the chimney was measured on the finished picture; a house at another stage has another picture, so its roof is found
+  if (ch && (!b.stage || b.stage === 'descuidada')) return (b.roof = [b.x + b.w * (b.flip ? 1 - ch[0] : ch[0]), b.y + b.h * ch[1]]);
+  return (b.roof = roofAt(b, 0.35 + 0.3 * rnd(b.c1, b.r1, 5)));
+}
+function roofAt(b, fx) {                                     // the first solid pixel from the top, in one column of the picture
+  // kept on the picture itself: a canvas and a pixel read per call cost a hitch at each turn, when every house
+  // is placed again (code review 2026-12-14)
+  const memo = b.img && (b.img.__roofAt || (b.img.__roofAt = {}));
+  const key = fx.toFixed(3);
+  if (memo && memo[key] !== undefined) return [b.x + b.w * (b.flip ? 1 - fx : fx), b.y + b.h * memo[key]];
+  let fy = 0.15;
+  try {
+    const W = Math.min(b.img.width, 256), H = Math.max(1, Math.round(b.img.height * W / b.img.width));
+    const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    const g = cv.getContext('2d'); g.drawImage(b.img, 0, 0, W, H);
+    const d = g.getImageData(Math.round(fx * (W - 1)), 0, 1, H).data;
+    for (let i = 0; i < H; i++) if (d[i * 4 + 3] > 160) { fy = i / H; break; }
+  } catch (e) { /* the guess above */ }
+  if (memo && b.img.complete && b.img.naturalWidth) memo[key] = fy;   // not before the picture has loaded
+  return [b.x + b.w * (b.flip ? 1 - fx : fx), b.y + b.h * fy];
+}
+function chimneyNear(c, r, good, taken) {
+  const want = SMOKE_SPRITE[good] || [];
+  let best = null, bs = 1e9;
+  for (const b of placed) {
+    if (b.ship || b.sway || b.wall || !b.sid || taken.has(b)) continue;
+    if (b.stage && b.stage !== 'descuidada') continue;        // no fire in a ruin, a shell or a frame still being raised (no roof to smoke from)
+    const d = Math.abs(b.c1 - c) + Math.abs(b.r1 - r);
+    const fits = want.includes(b.sid);
+    if (d > SMOKE_NEAR * (fits ? 3 : 2)) continue;                 // a bakery a street further off still wins over a house next door
+    if (!fits && NO_CHIMNEY.test(b.sid)) continue;
+    const score = d - (fits ? SMOKE_NEAR : 0);
+    if (score < bs) { bs = score; best = b; }
+  }
+  return best;
+}
+function setSmoke(s) {
+  smokeSrc = [];
+  if (!FX || !s || !placed.length) return;
+  const taken = new Set();
+  for (const sm of s.smoke || []) {
+    const a = actors.get(sm.name);
+    if (!a || !a.home) continue;
+    const b = chimneyNear(a.home[0], a.home[1], sm.good, taken);
+    if (!b) continue;                                          // no roof near (a kiln out in the fields): no kiln sprite yet, so no smoke from bare ground
+    taken.add(b);
+    const [x, y] = roofTop(b);
+    smokeSrc.push({ x, y, n: sm.n, tone: sm.tone, acc: rnd(sm.name, 0, 9), name: sm.name, good: sm.good, sid: b.sid });
+  }
+  const left = s.year ? Math.max(0, 1 - (Math.max(1, s.turn || 0) - 1) / SMOULDER_TURNS) : 0;   // the 1586 fire, dying down
+  if (left > 0) {
+    let k = 0;
+    for (const b of placed) {
+      if (b.stage !== 'chamuscada' && b.stage !== 'en_ruinas') continue;
+      const big = b.w >= 200;                                  // a church or a great house: it always smokes, from several places
+      if ((!big && rnd(b.c1, b.r1, 13) > 0.45) || k >= 110) continue;
+      const m = big ? Math.min(3, 1 + Math.floor(b.w / 160)) : 1;
+      for (let j = 0; j < m; j++, k++) {
+        const [x, y] = m > 1 ? roofAt(b, 0.25 + 0.5 * j / (m - 1)) : roofTop(b);
+        smokeSrc.push({ x, y: y + b.h * 0.12, n: 0.35 + 0.4 * left, tone: 'ash', acc: rnd(x, y, 9), smoulder: true, glow: left });
+      }
+    }
+  }
+}
+function drawSmoke(dt, t, vx0, vx1, vy0, vy1) {
+  const drift = 8 + 34 * WIND, zs = Math.max(1, Math.min(2.4, 0.8 / cam.z));   // seen from far off a plume is drawn a little bigger; more and it reads as a ball (QA S5)
+  const far = cam.z < 0.25;                                   // the whole town: embers too small to see, the ash thinner
+  if (!far) {                                                 // embers under the ash, flickering; one blend change for them all
+    ctx.globalCompositeOperation = 'lighter';
+    const r = 20 * Math.min(zs, 2.4);
+    for (const s of smokeSrc) {
+      if (!s.glow || s.x < vx0 || s.x > vx1 || s.y < vy0 || s.y > vy1) continue;
+      ctx.globalAlpha = Math.min(1, 0.95 * s.glow) * (0.6 + 0.4 * Math.sin(t / 180 + s.y * 0.37) * Math.sin(t / 470 + s.x));
+      ctx.drawImage(EMBER, s.x - r, s.y - r * 0.6, 2 * r, 1.2 * r);
+    }
+    ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+  }
+  for (const s of smokeSrc) {
+    s.acc += dt * (s.smoulder ? (far ? 0.5 : 1) * (2 + 2.5 * s.n) : 1.2 + 3 * s.n);   // ash comes thick and low: a ruin smokes all over, a chimney in a line
+    // a ruin out of sight puffs nothing, and the ruins together keep to SMOKE_ASH puffs, leaving the rest for the chimneys
+    const room = s.smoulder ? (s.x < vx0 - 300 || s.x > vx1 + 300 || s.y < vy0 || s.y > vy1 + 300 ? 0 : far ? SMOKE_ASH / 3 : SMOKE_ASH) : SMOKE_MAX;   // from far off a few puffs read the same and cost a third
+    while (s.acc >= 1 && puffs.length < room) {
+      s.acc -= 1;
+      // each puff has its own small drift and rise, so a plume billows instead of lying as one straight band (QA S3)
+      puffs.push({ x: s.x + (Math.random() - 0.5) * 3, y: s.y, age: 0, life: (s.smoulder ? 6 : 7) + 5 * s.n + Math.random() * 2,
+                   r0: 3.5 + 2 * s.n, r1: ((s.smoulder ? 18 : 20) + (s.smoulder ? 22 : 26) * s.n) * (0.8 + 0.4 * Math.random()), a: s.smoulder ? 0.6 : s.tone === 'dark' ? 0.35 + 0.3 * s.n : 0.5 + 0.4 * s.n,   // dark smoke thinner: at full strength its foot read as a smear (QA S3)
+                   img: PUFF[s.tone] || PUFF.dark, wob: Math.random() * 6.28, vx: (Math.random() - 0.5) * (s.smoulder ? 16 : 14), rise: s.smoulder ? 7 + 5 * Math.random() : 13 + 6 * Math.random() });
+    }
+    if (s.acc > 1) s.acc = 1;
+  }
+  for (let i = puffs.length - 1; i >= 0; i--) {
+    const q = puffs[i];
+    q.age += dt;
+    const k = q.age / q.life;
+    if (k >= 1) { puffs[i] = puffs[puffs.length - 1]; puffs.pop(); continue; }
+    q.y -= dt * q.rise * (1 - 0.5 * k);                        // it rises, slower as it cools
+    q.x += dt * (drift * (0.25 + k) + q.vx * k) + Math.sin(t / 700 + q.wob) * dt * 5;
+    if (q.x < vx0 || q.x > vx1 || q.y < vy0 - 200 || q.y > vy1) continue;
+    const r = (q.r0 + (q.r1 - q.r0) * Math.sqrt(k)) * zs;
+    ctx.globalAlpha = q.a * (k < 0.04 ? 0.5 + 0.5 * k / 0.04 : 1 - (k - 0.04) / 0.96);   // seen from the roof up: a slow fade-in made it start in mid-air (QA S1)
+    ctx.drawImage(q.img, q.x - r, q.y - r, 2 * r, 2 * r);
+  }
+  ctx.globalAlpha = 1;
+}
+/* ───────────────────────── work at building sites (docs/FX_PLAN.md, stage 2) ─────────────────────────
+   A house drawn en obra whose work went forward this turn (the server's works_busy: obras.py, a turn of work paid
+   and its materials in hand) shows its crew at it by day: dust kicked up at its foot, and now and then a hammer's
+   blow on the frame, a glint and a few pale chips flying.  A site whose work is waiting (no materials, no money)
+   is quiet.  Only the sites in view work, and only from near enough to see it (zoom 0.35 and in: from further off
+   the dust read as texture and cost frames for nothing, QA 2026-12-13 W4).  Each site's dust and chips are drawn
+   in the depth order, just after its own house, so a tree or a house standing in front covers them (QA W2). */
+const WORK_DUST_MAX = 320, WORK_CHIP_MAX = 300, WORK_NEAR = 0.35;
+const DUST = puffSprite('226,212,182');                     // paler than the earth it rises from, or it is not seen
+const SPARK = (() => {                                       // the hammer's blow: a small soft flash, no rays (a star read as a sparkle icon, QA W3)
+  const cv = document.createElement('canvas'); cv.width = cv.height = 16;
+  const g = cv.getContext('2d'), gr = g.createRadialGradient(8, 8, 0, 8, 8, 8);
+  gr.addColorStop(0, 'rgba(255,253,240,1)'); gr.addColorStop(0.35, 'rgba(255,240,200,.8)'); gr.addColorStop(1, 'rgba(255,225,160,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 16, 16);
+  return cv;
+})();
+const CHIP_COL = ['#f3e2b4', '#e6c98e', '#fff3d0'];          // fresh-cut wood is pale: brown chips vanished against the timber (QA W3)
+let workSites = [], nDust = 0, nChips = 0;
+function setWorks(s) {
+  // a site still at work keeps its dust and chips from one turn to the next, and a site that stopped lets them
+  // finish: rebuilt from nothing, they all vanished at every turn (code review 2026-12-14)
+  const old = new Map(workSites.map(w => [w.b.c1 + ',' + w.b.r1, w]));
+  workSites = [];
+  const want = new Set(FX && s ? (s.works_busy || []).map(([c, r, w, d]) => (c + w) + ',' + (r + d)) : []);
+  if (placed.length) for (const b of placed) {
+    const key = b.c1 + ',' + b.r1;
+    if (b.stage !== 'en_obra' || !want.has(key)) continue;
+    const prev = old.get(key);
+    old.delete(key);
+    // where the blows fall: the top of the timber frame, found from the picture in three columns, and a little below it
+    const frame = [0.3, 0.5, 0.7].map(fx => roofAt(b, fx));
+    workSites.push(prev ? Object.assign(prev, { b, frame, busy: true })
+                        : { b, frame, busy: true, dust: rnd(b.c1, b.r1, 3), blow: 0.5 + 2.5 * rnd(b.c1, b.r1, 4), dusts: [], chips: [], seen: false });
+  }
+  for (const w of old.values()) if (w.dusts.length || w.chips.length) { w.busy = false; workSites.push(w); }   // stopped: its dust settles
+}
+function updateWorks(dt, p, vx0, vx1, vy0, vy1) {          // emit and move; the drawing is done site by site in the depth order
+  const day = p > 0.08 && p < 0.82, near = cam.z >= WORK_NEAR, drift = 6 + 20 * WIND;
+  for (const w of workSites) {
+    const b = w.b;
+    w.seen = near && b.x + b.w > vx0 && b.x < vx1 && b.y + b.h > vy0 && b.y < vy1;
+    if (day && w.seen && w.busy) {
+      w.dust += dt * 2.6;
+      while (w.dust >= 1 && nDust < WORK_DUST_MAX) {
+        w.dust -= 1; nDust++;
+        w.dusts.push({ x: b.x + b.w * (0.2 + 0.6 * Math.random()), y: b.y + b.h * (0.86 + 0.08 * Math.random()), age: 0,
+                       life: 2.5 + 2 * Math.random(), r0: 6, r1: 18 + 12 * Math.random(), vx: (Math.random() - 0.5) * 16 });
+      }
+      if (w.dust > 1) w.dust = 1;
+      w.blow -= dt;
+      if (w.blow <= 0 && nChips < WORK_CHIP_MAX - 8) {         // a blow of the hammer somewhere on the frame
+        w.blow = 0.8 + 1.2 * Math.random();
+        const [fx, fy] = w.frame[Math.floor(Math.random() * w.frame.length)];
+        const x = fx + (Math.random() - 0.5) * b.w * 0.08, y = fy + b.h * (0.03 + 0.12 * Math.random());
+        w.chips.push({ x, y, vx: 0, vy: 0, age: 0, life: 0.15, flash: true });
+        const n = 4 + Math.floor(3 * Math.random());
+        for (let k = 0; k < n; k++)
+          w.chips.push({ x, y, vx: (Math.random() - 0.5) * 80, vy: -40 - 50 * Math.random(), age: 0, life: 0.9 + 0.4 * Math.random(),
+                         col: CHIP_COL[k % CHIP_COL.length] });
+        nChips += n + 1;
+      }
+    }
+    for (let i = w.dusts.length - 1; i >= 0; i--) {
+      const q = w.dusts[i];
+      q.age += dt;
+      const k = q.age / q.life;
+      if (k >= 1) { w.dusts[i] = w.dusts[w.dusts.length - 1]; w.dusts.pop(); nDust--; continue; }
+      q.y -= dt * 5 * (1 - k);
+      q.x += dt * (drift * k + q.vx * (1 - k));
+    }
+    for (let i = w.chips.length - 1; i >= 0; i--) {
+      const q = w.chips[i];
+      q.age += dt;
+      if (q.age >= q.life) { w.chips[i] = w.chips[w.chips.length - 1]; w.chips.pop(); nChips--; continue; }
+      if (!q.flash) { q.vy += dt * 140; q.x += dt * q.vx; q.y += dt * q.vy; }
+    }
+  }
+}
+function drawSiteWork(w) {                                   // one site's dust and chips, just after its house
+  const zs = Math.max(1, Math.min(2.4, 0.8 / cam.z)), px = Math.max(4, 3 / cam.z);
+  for (const q of w.dusts) {
+    const k = q.age / q.life, r = (q.r0 + (q.r1 - q.r0) * Math.sqrt(k)) * zs;
+    ctx.globalAlpha = 0.7 * (k < 0.15 ? k / 0.15 : 1 - (k - 0.15) / 0.85);
+    ctx.drawImage(DUST, q.x - r, q.y - r * 0.7, 2 * r, 1.4 * r);
+  }
+  for (const q of w.chips) {
+    const k = q.age / q.life;
+    if (q.flash) {                                             // the blow: a bright glint on the timber, swelling as it fades
+      ctx.globalAlpha = 1 - k;
+      const r = 1.6 * px;                                       // about the size of two chips
+      ctx.drawImage(SPARK, q.x - r, q.y - r, 2 * r, 2 * r);
+      continue;
+    }
+    ctx.globalAlpha = 1 - 0.6 * k;
+    ctx.fillStyle = q.col; ctx.fillRect(q.x - px / 2, q.y - px / 2, px, px);
+  }
+  ctx.globalAlpha = 1;
+}
 function drawShip(c, r, t, u) {
   const x = isoX(c, r), y = isoY(c, r) + Math.sin(t / 700 + c) * 2;
   ctx.fillStyle = '#5a3a22'; ctx.fillRect(x - u * 5, y, u * 10, u * 2);
@@ -1643,9 +1883,11 @@ function frame(t) {
   const seen = a => { const x = isoX(a.x, a.y), y = isoY(a.x, a.y); return x > vx0 && x < vx1 && y > vy0 && y < vy1 && !veiled[Math.round(a.y) * COLS + Math.round(a.x)]; };
   for (const a of crowd) if (seen(a)) list.push([actorDepth(a, shown), 1, a]);
   for (const a of actors.values()) if (seen(a)) list.push([actorDepth(a, shown), 1, a]);
+  if (FX) { updateWorks(dt, p, vx0, vx1, vy0, vy1); for (const w of workSites) if (w.seen || w.dusts.length || w.chips.length) list.push([w.b.depth + 0.001, 2, w]); }
   list.sort((u, v) => u[0] - v[0]);
-  for (const it of list) { if (it[1]) drawActor(it[2], t); else { ctx.imageSmoothingEnabled = smooth; drawPlaced(it[2], t); } }
+  for (const it of list) { if (it[1] === 1) drawActor(it[2], t); else if (it[1] === 2) drawSiteWork(it[2]); else { ctx.imageSmoothingEnabled = smooth; drawPlaced(it[2], t); } }
   ctx.imageSmoothingEnabled = smooth;
+  if (FX) drawSmoke(dt, t, vx0, vx1, vy0, vy1);
   if (FX) drawClouds(dt, p, vx0, vx1, vy0, vy1);
 
   if (fa) {

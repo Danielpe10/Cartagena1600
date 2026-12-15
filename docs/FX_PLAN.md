@@ -1,6 +1,6 @@
 # FX plan: making the stream view come alive
 
-*Status: stage 1 built on branch `fx-1` and approved by Daniel after watching and listening (2026-12-07: "this looks and sounds really good"); not yet on `main`. Owner: art workstream (`static/`). Written 2026-12-07.*
+*Status: stage 1 on `main`, approved by Daniel after watching and listening (2026-12-07: "this looks and sounds really good"). Stage 2: smoke built on branch `fx-2`, the rest not started. Stages 3-5 not started. Owner: art workstream (`static/`). Written 2026-12-07.*
 
 The stream view (`static/spectate.html`) looks good when you stop and look at it, but very little moves unless
 the simulation moves it. This plan adds the small, constant motion and sound that make a town feel lived in. Each
@@ -41,7 +41,7 @@ tracks", "don't clutter".
 
 ## Stages
 
-### Stage 1: wind, clouds, water, the bell (built on `fx-1`)
+### Stage 1: wind, clouds, water, the bell (on `main`)
 Code only, no new art.
 - **One wind** for the whole town (`windAt(t)`: slow waves plus gusts, 0..1, blowing towards screen right).
 - **Trees swing and lean with it** (the swing made larger on 2026-12-07 so it shows from the whole-city view): `palma` most, `arbusto` less, `ceiba` least (`SWAY` table). The foot stays put and the
@@ -83,10 +83,77 @@ rest. Daniel listened and approved (2026-12-07).
   background, listening.
 
 ### Stage 2: life tied to the simulation
+*Smoke built on branch `fx-2` (2026-12-07). Daniel approved it after watching, 2026-12-13 ("looking good"). Work at building sites built on `fx-2` (2026-12-13); Daniel approved it after watching, 2026-12-14 ("looking good on my end"). Crowds, foam and wakes not started.*
 - **Smoke** from chimneys of buildings that produced something this turn (workshop, bakery oven, lime kiln, tile
   kiln); smouldering blocks after the 1586 fire (`ART_ACT1_ASHES.md`). Drifts with the wind.
+  *Built:* the server lists, each turn, the houses whose mill or workshop made a good over a fire
+  (`spectate.py` `_FIRE_GOODS`: sugar, rum, quina and cacao boilings and bread give pale smoke; forges, kilns,
+  smokehouses and the mint dark), with a strength from the value made. The page puts each plume on the roof nearest
+  the house's home, preferring the building of its trade (bakery, sugar mill, still, foundry, smokehouse) whose
+  fire is placed from its picture (`CHIMNEY`). Scorched and ruined blocks smoulder for the first 4 turns, fading.
+  Seed 1700 on the 1586 map: 2-3 plumes at turn 2, about 10 by turn 10, as the town comes back. A house with no
+  building near its home (the brick and tile kilns out in the fields) makes no smoke until there is a kiln sprite
+  (stage 5). `fx=0` turns it off with the rest.
+  *Studio QA, 2026-12-13 (three rounds, fresh reviewer each time, `studio/crew/qc.md` plus a smoke section).*
+  - Round 1: SHIP WITH FIXES.
+    - The bakery's plume started in mid-air: it was being rebuilt, and the chimney spot measured on the finished
+      picture did not fit its roof frame.
+    - The smouldering was too dark to see.
+    - Plumes were single straight bands.
+  - Fixed:
+    - A building being rebuilt makes no smoke.
+    - Chimney spots apply only to finished pictures; other roofs are found from the picture.
+    - Each puff has its own drift and is seen from the roof up.
+    - The ash is mid grey, thicker and low, with an ember glow.
+    - Large ruins (the cathedral) always smoulder, from up to three places.
+  - Round 3 still found:
+    - Plumes drawn as balls on the whole-city view, fixed by keeping the far-view enlargement at 2.4×.
+    - The dark plume's foot reading as a smear, fixed by making dark smoke thinner.
+    - The last two fixes were checked by eye, not by a fourth reviewer.
+  - Dark smoke was checked by placing one plume by hand: no forge, kiln or smokehouse stood under a roof in seed 1700.
+  - Cost:
+    - Out of view a ruin puffs nothing.
+    - The ruins share 280 puffs, a third of that on wide views.
+    - Drawing the smoke, timed in the page with every ruin smouldering: about 1 ms a frame at worst (5-6.5% of a
+      frame on the cathedral and whole-city views).
+    - Page errors: none.
+  - Not this change, found on the way:
+    - Raw good ids in the ticker (`fired_brick`, `cut_timber`).
+    - Farm buildings standing on crop rows.
+    - The "city" view (zoom 0.15) takes about 360 ms a frame with or without smoke.
 - **Work at building sites** (`obras`): dust, a hammer's spark, a pile that grows. Hammering is heard only when
   the camera is near.
+  *Built (2026-12-13):*
+  - The server lists, each turn, the houses drawn en obra whose work went forward in that turn (`ashes_view.view`
+    "busy", sent as `works_busy`). A work goes forward when its materials keep pace and its owner pays a turn of
+    labour (`obras.advance`). The view sees it as the work's `turns_left` falling since the turn before.
+    `last_progress` is no sign: a work opens with it set, and materials coming in alone set it (code review,
+    2026-12-14; `tests/test_ashes_view.py`).
+  - Only those sites work. A site whose work is waiting is quiet.
+  - The crews work from dawn to dusk:
+    - pale dust rises at the house's foot and drifts with the wind;
+    - every second or two a hammer blow on the roof timbers (found from the house's picture): a small brief flash
+      and a few pale wood chips. Brown chips vanished against the timber, and a four-pointed star read as a
+      "sparkle" icon (studio QA, 2026-12-13).
+  - Each site's dust and chips are drawn in the depth order, just after its own house, so whatever stands in front
+    covers them (studio QA, 2026-12-13: drawn last, the dust veiled the trees and houses before the site).
+  - Only the sites in view work, and only at zoom 0.35 and closer. From further off the dust read as texture and
+    cost frames for nothing (same review), so there the scaffolding and the smoke carry the picture.
+  - Capped at 320 dust puffs and 300 chips. Timed at up to 0.7 ms a frame at the widest zoom it shows, 0.1-0.3 ms
+    closer in.
+  - In seed 1700 nearly every open work goes forward every turn (32-34 works, about 80-106 houses), so here it
+    reads as "the town is rebuilding". A stalled site would go quiet.
+  - Only on the 1586 map: the standing city of 1600 draws no works yet.
+  - Studio QA, 2026-12-13, two rounds:
+    - Passed: dust only at working sites, reads as dust, hides nothing, none at night, none on wide views, the
+      town reads as rebuilding.
+    - Fixed after the second round, checked by eye in a burst of frames, not by a third reviewer: the glint.
+    - Not shown in a still: a tree or house in front of a working site covering its dust. A person walking in
+      front was seen drawn over it.
+  - Not built:
+    - The growing pile: the stages of the works art already show it.
+    - Hammering heard near the camera: there is no hammer sound yet, and sound that depends on where the camera
+      is belongs to stage 3.
 - **Crowds follow the city**: the market is full when trade is high and the streets empty when contentment is low;
   a crowd on the wharf when the fleet comes in; fewer people out at night.
 - **Shoreline foam** along beaches and at the wall's foot; a wake behind a moving ship.

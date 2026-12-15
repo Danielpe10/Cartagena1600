@@ -2006,5 +2006,11 @@ ASHES_WORKS_STAKE_EVERY:         float = 3.0
 # those already done stand, the rest keep their fire damage until the works reach them (Daniel 2026-12-07: mix the
 # burnt and the works over the whole town, not one or the other).
 ASHES_WORKS_AT_ONCE:             float = 0.35
+# Chimney smoke in the stream view (spectate.py _smoke, docs/FX_PLAN.md stage 2): a plume's strength runs from the
+# floor to 1 on the log of the value made over a fire, full at this many PoE; a good with neither price nor base
+# price is counted at the last figure.
+SMOKE_STRENGTH_FLOOR:            float = 0.15
+SMOKE_FULL_PLUME_POE:            float = 1000.0
+SMOKE_UNPRICED_POE:              float = 1.0
 # The run's record (run_record.py) saves the whole world every this many turns (0: only at the end).
 RECORD_SAVE_EVERY:               int   = 10

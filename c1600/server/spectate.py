@@ -23,6 +23,7 @@ The browser does the walking (path-finding and animation).
 
 from __future__ import annotations
 
+import math
 import os
 import sys
 import threading
@@ -34,6 +35,7 @@ from flask import Blueprint, abort, jsonify, request, send_file, send_from_direc
 
 from c1600.orders import agent_actions
 from c1600.map import city_map
+from c1600.sim import config as cfg
 
 from c1600 import ROOT as _ROOT
 from c1600.brain import cerebro_cartagena as cerebro  # noqa: E402
@@ -320,7 +322,41 @@ def _ashes_state() -> dict:
     if v is None:
         return {}
     return {"year": v["year"], "map_rev": v["rev"], "wall": {"built": v["built"], "total": v["stretches"]},
-            "houses_stage": v["houses"]}
+            "houses_stage": v["houses"], "works_busy": v.get("busy", [])}
+
+
+# Smoke (docs/FX_PLAN.md, stage 2): what is made with a fire, and what the fire looks like.  "dark" is a forge, a
+# kiln or a smokehouse; "pale" is a copper boiling (sugar, rum, quina) or an oven.  A good not here makes no smoke.
+_FIRE_GOODS = {
+    "molasses": "pale", "rum": "pale", "quina_extract": "pale", "bread": "pale", "cacao_paste": "pale",
+    "cured_meat": "dark", "sausages": "dark", "smoked_fish": "dark", "gold_bar": "dark", "gold_coin": "dark",
+    "iron_ingots": "dark", "tools": "dark", "fired_brick": "dark", "cal": "dark", "teja": "dark",
+}
+
+
+def _smoke(agents: List[dict], market: dict) -> List[dict]:
+    """The houses whose mill or workshop made something over a fire this turn: one entry each, with the good, the
+    kind of smoke and how much (0..1, from the value made: about 10 PoE a faint thread, config.SMOKE_FULL_PLUME_POE a full plume)."""
+    out = []
+    for a in agents:
+        if a.get("bankrupt"):
+            continue
+        best, tone, value = None, None, 0.0
+        for b in a.get("buildings") or []:
+            if b.get("building_type") in ("farm", "bodega", "housing"):
+                continue
+            for good, qty in (b.get("production_this_turn") or {}).items():
+                t = _FIRE_GOODS.get(good)
+                if not t:
+                    continue
+                v = float(qty or 0) * float(cerebro._price_of(market, good) or cerebro._BASE.get(good) or cfg.SMOKE_UNPRICED_POE)
+                if v > value:
+                    best, tone, value = good, t, v
+        if best and value > 0:
+            out.append({"name": a.get("name"), "good": best, "tone": tone,
+                        "n": round(max(cfg.SMOKE_STRENGTH_FLOOR,
+                                       min(1.0, math.log10(1.0 + value) / math.log10(cfg.SMOKE_FULL_PLUME_POE))), 2)})
+    return out
 
 
 def _build_state(tl: dict, since: int) -> dict:
@@ -387,6 +423,7 @@ def _build_state(tl: dict, since: int) -> dict:
                    "docked": sum(1 for f in fleets if f.get("state") != "sailing"),
                    "attacked": sum(1 for f in fleets if f.get("attack_log"))},
         "palace": list(city_map.PALACE_COORD),
+        "smoke": _smoke(agents, market),
         **_ashes_state(),
         "thoughts": brain().thoughts_since(since),
         "brain": brain().status(),
