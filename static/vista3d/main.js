@@ -320,14 +320,39 @@ function buildCity() {
 }
 
 /* ---------------------------------------------------------------- box people (ruling V18) */
-const geoCache = new Map(), matCache = new Map();
-function geo(w, h, d) { const k = w + ',' + h + ',' + d; if (!geoCache.has(k)) { const g = new THREE.BoxGeometry(w, h, d); g.translate(0, -h / 2, 0); geoCache.set(k, g); } return geoCache.get(k); }
-function mat(c) { if (!matCache.has(c)) matCache.set(c, new THREE.MeshLambertMaterial({ color: c })); return matCache.get(c); }
-function part(w, h, d, c, y) { const m = new THREE.Mesh(geo(w, h, d), mat(c)); m.position.y = y; m.castShadow = !SHADOW_ONCE; return m; }
+/* A person is a small tree of joints, kept out of the scene; the boxes hanging from it are all drawn as one instanced
+   mesh, one draw call for everybody (plan section 13: one mesh a box was about 900 draw calls with the city in view). */
+let partsOut = null, peopleMesh = null, peopleDirty = true;
+const pMat = new THREE.Matrix4(), pCol = new THREE.Color();
+function part(w, h, d, c, y) {
+  const o = new THREE.Object3D(); o.position.y = y; o.userData = { size: new THREE.Vector3(w, h, d), colour: c };
+  partsOut.push(o); return o;
+}
+function updatePeople() {
+  if (peopleDirty) {                                               // somebody new: count the boxes and colour them
+    let n = 0; for (const a of actors.values()) n += a.g.userData.parts.length;
+    if (!peopleMesh || peopleMesh.instanceMatrix.count < n) {
+      if (peopleMesh) { scene.remove(peopleMesh); peopleMesh.geometry.dispose(); peopleMesh.material.dispose(); }
+      const g = new THREE.BoxGeometry(1, 1, 1); g.translate(0, -0.5, 0);   // a box hangs from its top, as a limb from its joint
+      peopleMesh = new THREE.InstancedMesh(g, new THREE.MeshLambertMaterial(), Math.max(1024, n * 2));
+      peopleMesh.frustumCulled = false; peopleMesh.castShadow = !SHADOW_ONCE;
+      scene.add(peopleMesh);
+    }
+    let i = 0; for (const a of actors.values()) for (const p of a.g.userData.parts) peopleMesh.setColorAt(i++, pCol.set(p.userData.colour));
+    peopleMesh.count = n; if (peopleMesh.instanceColor) peopleMesh.instanceColor.needsUpdate = true;
+    peopleDirty = false;
+  }
+  let i = 0;
+  for (const a of actors.values()) {
+    a.g.updateMatrixWorld(true);
+    for (const p of a.g.userData.parts) peopleMesh.setMatrixAt(i++, pMat.copy(p.matrixWorld).scale(p.userData.size));
+  }
+  peopleMesh.instanceMatrix.needsUpdate = true;
+}
 
 function makePerson(kind, name) {
   const P = VOX.people, cols = P[kind] || P.default, skin = P.skin[hash(name) % P.skin.length];
-  const h = VOX.scale.person_height, g = new THREE.Group();
+  const h = VOX.scale.person_height, g = new THREE.Group(), parts = partsOut = [];
   const legH = 0.40 * h, bodyH = 0.36 * h, headH = 0.20 * h;
   // pivots: a limb hangs from its joint, so a swing turns it about the hip or the shoulder
   const hipL = new THREE.Group(), hipR = new THREE.Group(), shL = new THREE.Group(), shR = new THREE.Group();
@@ -339,7 +364,7 @@ function makePerson(kind, name) {
   g.add(hipL, hipR, shL, shR, part(0.3 * h, bodyH, 0.17 * h, cols[0], top));
   g.add(part(0.2 * h, headH, 0.19 * h, skin, top + headH));
   if (cols[2]) { g.add(part(0.34 * h, 0.03 * h, 0.32 * h, cols[2], top + headH + 0.03 * h)); g.add(part(0.2 * h, 0.08 * h, 0.19 * h, cols[2], top + headH + 0.11 * h)); }
-  g.userData = { hipL, hipR, shL, shR, top: top + headH + 0.12 * h };
+  g.userData = { hipL, hipR, shL, shR, parts, top: top + headH + 0.12 * h };
   return g;
 }
 
@@ -372,7 +397,7 @@ function makeActor(name, kind, at, house) {
   const a = { name, kind, g, x: at[0] + 0.5, z: at[1] + 0.5, path: [], plan: [], wait: 0, salt: hash(name), house,
               speed: house ? 2.2 : 1.1, moving: 0, tag: null, bubble: null, bubbleUntil: 0 };
   g.position.set(a.x, 0, a.z);
-  scene.add(g);
+  peopleDirty = true;
   if (house) {
     a.tag = document.createElement('div'); a.tag.className = 'tag'; a.tag.textContent = name; $('labels').appendChild(a.tag);
   }
@@ -574,7 +599,7 @@ async function boot() {
     if (now - fpsAt > 1000) { fps = Math.round(frames * 1000 / (now - fpsAt)); frames = 0; fpsAt = now; document.body.dataset.fps = fps; if (SHOW_FPS) renderHud(); }
     if (!paused && !stepping && now - turnStart > SPEED * 1000) step();
     if (MOVE) for (const a of actors.values()) moveActor(a, dt, now, now);
-    updateBlobs();
+    updatePeople(); updateBlobs();
     const t1 = PERF ? performance.now() : 0;
     controls.update();
     renderer.render(scene, camera);

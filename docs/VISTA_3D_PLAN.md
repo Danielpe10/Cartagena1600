@@ -96,8 +96,8 @@ way the isometric page does, and no other way.
   removed (the method of the Three.js manual's "Voxel Geometry" page). People are instanced. Target: 60 frames a
   second at 1920 by 1080 on the laptop, with every house and a crowd of 100.
 - **As built, this is partly so.** The ground is one mesh of visible faces (since 2026-12-15); the buildings are one
-  instanced mesh of whole boxes, about 13,000 on the real map. There are no chunks. Each person is six to eight separate
-  meshes, not instanced. Section 13 has what each of these costs and the order to fix them in.
+  instanced mesh of whole boxes, about 13,000 on the real map. There are no chunks. The people are one instanced mesh (since
+  2026-12-15). Section 13 has what each of these costs and the order to fix them in.
 
 ### 5.2 The people
 
@@ -243,7 +243,8 @@ next turn on its own clock, so two open pages play turns twice as fast.
   Wells, crosses and the pillory are still plain boxes.
 - The city's shadow is drawn once, and again when the map changes; each person stands on a dark disc, all the discs
   one draw call (2026-12-15, section 13). `light.shadows` in `voxels.json` holds the switch and the disc's look.
-- The ground is one mesh of the faces that can be seen, not a box a tile (2026-12-15, section 13).
+- The ground is one mesh of the faces that can be seen, not a box a tile, and all the people are one instanced mesh
+  (2026-12-15, section 13).
 - The houses from `/api/spectate/state` walk home and to their errands by the same path search as `/spectate`; a
   crowd wanders; names show over people near the camera; a house's spoken line shows as a bubble for nine seconds.
 - Both maps: the standard 80 by 48 city and the real plan (`--map cartagena_real`), islands, bridges and all.
@@ -347,6 +348,12 @@ So item 1 of the order above is largely done for the ground. What is left, by si
 whole-city view (about 9 ms: 17.9 against 8.7 with shadows off in both), reading the soft shadow (about 5 ms), and
 the pixels (about 6 ms at the plaza). In the hidden test browser the plaza is now above 60 frames a second on this
 laptop and the whole city about 45; a visible browser will be slower, and Daniel has not yet read the figure in his.
+
+**Done since, the same day: the people as one instanced mesh.** A person's joints are kept out of the scene and
+every box of every person is drawn in one call. Draw calls with the whole city in view: 900 down to 5. Whole city,
+no shadows: 17.9 ms down to 14.3; whole city with shadows: 22.1 down to 20.7; plaza: 13.5 down to 10.7 and 14.3 in
+two rows of one run, so no clear change there. Three people in the harbour screenshot look the same before and
+after (compared by Claude). What is left in the whole-city view is mostly reading the soft shadow (about 6 ms).
 
 **Not done:** no measurement on the standard map, in Edge, or on any other machine; no profile of where the
 browser's own time goes; no check with the page visible. The first run of the day (before the change, a cooler
