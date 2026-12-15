@@ -1,6 +1,6 @@
 # Cartagena 1600 — two books on agents, read against the game
 
-**Status:** review of 2026-12-15. §2.1 is built (`tools/agent_cases.py`, six cases); the rest is neither built nor ruled. **Owner:** Daniel. **Part of:** Line A (the agent system) in `AGENTS_AND_WORLD.md`.
+**Status:** review of 2026-12-15. §2.1 is built (`tools/agent_cases.py`, six cases); nothing else is built. Daniel's four rulings of the same day are in §7. **Owner:** Daniel. **Part of:** Line A (the agent system) in `AGENTS_AND_WORLD.md`.
 
 **What this is.** Daniel asked what the game can take from two books. This page says what is worth taking, what the game already does, and what does not apply, with each idea tied to a place in the code or the documents.
 
@@ -157,9 +157,13 @@ What is lost today, from `c1600/brain/house_memory.py` and `c1600/systems/relati
 5. **§2.3 the judge**, and **§2.4's cooperation measures**, on the score sheet.
 6. Section 3 after the release.
 
-## 7. Questions for Daniel
+## 7. Rulings (Daniel, 2026-12-15)
 
-1. ~~Is §2.1 worth doing before the 100-turn cost run of 2026-12-21, or after?~~ Daniel, 2026-12-15: start now. Built the same day.
-2. Does a house's card (§2.4) show only what the engine knows to be true, or may a house write part of it, and so mislead?
-3. Shared books (§2.4): which bodies get one first: guild, family or Cabildo?
-4. Memorable events (§2.5): does the engine alone choose them, as proposed, or may an agent mark one?
+All four questions asked here are answered. They are not yet in the index `DECISIONS.md`: pull request 75 already takes the next number there (A28), so the index line is added once that lands.
+
+| # | Question | Ruling |
+|---|---|---|
+| 1 | Frozen situations (§2.1) before the 100-turn cost run of 2026-12-21, or after? | Start now. Built the same day |
+| 2 | A house's card (§2.4): only what the engine knows to be true, or may a house write part of it and so mislead? | Two parts. The engine writes what the house makes and holds, which cannot be false. The house writes one line on what it seeks, which may be. Lying is legal and the record is kept, as in `INTEL_AND_LIES.md` |
+| 3 | Shared books (§2.4): which body first? | The guild. Then the Cabildo and the family |
+| 4 | Memorable events (§2.5): who chooses them? | The engine alone, as with every fact tab. A house's own view of an event belongs in its creed or its lessons |
