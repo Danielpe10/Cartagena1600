@@ -277,6 +277,7 @@ they were remade the same day (below). The one-hour soak (gate 5) is still to ru
   - Near its place a kind comes up to twice as often and a little louder; far off, half as often and quieter.
   - The rooster and the donkey, which have no place, are as before: same interval, same level, any side. So are
     the gulls and the cries with `fx=0`, when the page gives no places (QA 2026-12-14 found both changed; fixed).
+    Daniel, 2026-12-14: `fx=0` keeps the one-shots exactly as before places.
 - **Rigging creak**, made in code like the sea: two or three slow groans of timber (a stick-slip saw tone through a
   woody band). Heard only when the camera is near the harbour (above 0.25): every 9-51 s by nearness, 9-22 s right over the docks.
   Its length is drawn before it is scheduled, so its quiet and the songs are kept (QA 2026-12-14: planned as 3 s,
