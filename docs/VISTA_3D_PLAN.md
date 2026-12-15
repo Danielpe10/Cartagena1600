@@ -1,6 +1,6 @@
 # Vista 3D: the city in blocks, in the browser
 
-*Status: stage 1 built on branch `vista-3d` and watched by Daniel on the real map (2026-12-14: "looking really good"); stage 0: the concept picture approved by Daniel on 2026-12-15 for buildings and light only (`studio/voxels.json` → `concept.approved_for`); its palette is not yet taken into the data. Studio QA of stage 1 and the picture: `reviews/2026-12-15_studio-qa_vista3d-stage1.md` (ship with fixes, as a preview only). Frame rate on Daniel's laptop: 17 to 27 a second, against the target of 60. Handoff: `HANDOFF_2026-12-14_vista_3d.md`. Written 2026-12-14. Owner: art workstream (`static/`, `studio/`). Daniel's rulings of 2026-12-14 are in section 2 and in `DECISIONS.md` V18.*
+*Status, 2026-12-15: stage 1 is built on branch `vista-3d` and was watched by Daniel on the real map (2026-12-14: "looking really good"). Stage 0: the concept picture is approved by Daniel for buildings and light only (`studio/voxels.json` → `concept.approved_for`); its palette is not yet taken into the data. Studio QA of stage 1 and the picture: `reviews/2026-12-15_studio-qa_vista3d-stage1.md` (ship with fixes, as a preview only; the open fixes are in section 12). Frame rate is measured (section 13): Daniel saw 17 to 27 frames a second on his laptop; the city's shadow is now drawn once, which takes a third off the frame time and removes the long stutters, and the target of 60 is not met. What is built and what is only planned is marked in section 5. Handoff: `HANDOFF_2026-12-14_vista_3d.md`. Written 2026-12-14. Owner: art workstream (`static/`, `studio/`). Daniel's rulings of 2026-12-14 are in section 2 and in `DECISIONS.md` V18.*
 
 The stream view today is isometric pixel art (`static/spectate.html`, ruling V2). This plan adds a second view of the
 same city in 3D, made of boxes: buildings of blocks, people with box heads and swinging limbs. The camera can go
@@ -60,7 +60,7 @@ full of sacks; a house near ruin has an empty chest.
 | `studio/world.json` and `c1600/server/spectate.py` `_placements()`: every building's sprite id, picture tile and footprint, on both maps and the 1586 layer | Where each block building stands. The 3D view never lays out the city itself |
 | `/api/spectate/state`: each agent's kind, home, errand, target, gold; prices, events, trades, fleets | Who walks where, and what they are doing |
 | `static/buildings.json`: each sprite id's footprint | The footprint each block model must fill |
-| `tools/qa/shots.py`: fixed-view screenshots in headless Chrome (Playwright) | The model for `tools/qa/shots3d.py` |
+| `tools/qa/shots.py`: fixed-view screenshots in headless Chrome (Playwright) | The model for `tools/qa/shots3d.py`, which needs no Playwright: it starts the Chrome or Edge on the machine itself |
 | The human seat in the browser (`tools/seat_play.py`) | Stage 5: playing one house in 3D |
 
 **The rule stays:** the view only reads the simulation (studio hard rule). The 3D page asks for the next turn the same
@@ -68,22 +68,25 @@ way the isometric page does, and no other way.
 
 ## 5. What gets built
 
-| File | What it is |
-|---|---|
-| `static/vista3d.html` | The page, served at `/vista3d`, with the same URL options as `/spectate` (`speed`, `auto`, `panel`, `crowd`) |
-| `static/vista3d/*.js` | City, blocks, people, camera, levels, overlay (speech bubbles and panels stay HTML on top of the 3D canvas) |
-| `static/vendor/three/` | A pinned copy of Three.js (MIT), so the stream does not depend on a CDN. Listed in `CREDITS.md` |
-| `studio/voxels.json` | The 3D look as data, like `world.json` is the 2D look: block size, palette, each building kind's spec, people's colours by kind |
-| `tools/voxel/build_voxels.py` | The generator: building spec in, block model out (`static/voxels/<id>.json`), one per sprite id |
-| `tools/voxel/voxel.py` | The gate: checks each model (section 8) and writes a contact sheet for Daniel |
-| `tools/qa/shots3d.py` | Fixed 3D views for QA, comparable run to run |
-| `tools/voxel/concept.py` | The stage-0 concept picture: compiles the request from `studio/voxels.json`, records the result and its spend, approves or rejects (built 2026-12-14) |
-| `c1600/server/spectate.py` | Two routes: `/vista3d` and `/api/spectate/house/<id>`. Nothing else in the server changes |
+| File | What it is | Built |
+|---|---|---|
+| `static/vista3d.html` | The page, served at `/vista3d`, with the same URL options as `/spectate` (`speed`, `auto`, `panel`, `crowd`) | Stage 1 |
+| `static/vista3d/*.js` | City, blocks, people, camera, levels, overlay (speech bubbles and panels stay HTML on top of the 3D canvas) | Stage 1, as one file, `main.js`: city, people, camera, name tags and bubbles. No levels yet |
+| `static/vendor/three/` | A pinned copy of Three.js (MIT), so the stream does not depend on a CDN. Listed in `CREDITS.md` | Stage 1 (0.187.0) |
+| `studio/voxels.json` | The 3D look as data, like `world.json` is the 2D look: block size, palette, each building kind's spec, people's colours by kind | Stage 1: scale, ground, walls, roofs, rules by sprite name, props, people, light and shadows, the concept picture. No per-building specs yet |
+| `tools/voxel/build_voxels.py` | The generator: building spec in, block model out (`static/voxels/<id>.json`), one per sprite id | **No: stage 2.** Today `main.js` shapes each building in the browser from the rules in `voxels.json` |
+| `tools/voxel/voxel.py` | The gate: checks each model (section 8) and writes a contact sheet for Daniel | **No: stage 2** |
+| `tools/qa/shots3d.py` | Fixed 3D views for QA, comparable run to run | Stage 1 |
+| `tools/qa/fps3d.mjs` | Frame time on the machine's graphics chip, one cost switched off at a time (section 13). Needs Node | 2026-12-15 |
+| `tools/voxel/concept.py` | The stage-0 concept picture: compiles the request from `studio/voxels.json`, records the result and its spend, approves or rejects | 2026-12-14. Its `approve` step fails on Python 3.9 (`write_text(newline=...)` needs 3.10); the approval of 2026-12-15 was written with the same fields by hand |
+| `c1600/server/spectate.py` | Routes: `/vista3d`, `/api/spectate/voxels` (serves `studio/voxels.json`) and `/api/spectate/house/<id>`. Nothing else in the server changes | The first two, stage 1. The house route: **no, stage 3** |
 
 ### 5.1 The blocks
 
 - **Scale (starting values, tuned in stage 1):** one picture tile is 4 by 4 blocks; a storey is 6 blocks high; a
-  person is 4 blocks tall. All three are numbers in `studio/voxels.json`, never in code.
+  person is 4 blocks tall. All three are numbers in `studio/voxels.json`, never in code. **As built:** a block is
+  0.25 of a picture tile, a person is 0.9 of a tile tall, and there is no storey height: each building's height is
+  read from its approved 2D sprite and rounded to whole blocks (`scale` in `voxels.json`).
 - **A building spec is a handful of fields:** footprint, storeys, wall material, wall colour, roof (clay tile, palm
   thatch, flat), balcony (none, wooden, long), door (plain, arched, great door), yard, chimney. Thatched huts, merchant
   houses, the cathedral and the bastions are all specs.
@@ -92,6 +95,9 @@ way the isometric page does, and no other way.
 - **How it is drawn:** the city is cut into chunks; each chunk is one mesh, with the faces between touching blocks
   removed (the method of the Three.js manual's "Voxel Geometry" page). People are instanced. Target: 60 frames a
   second at 1920 by 1080 on the laptop, with every house and a crowd of 100.
+- **As built, this is not yet so.** The city is one instanced mesh of whole boxes, hidden faces included: about
+  186,000 boxes and 2.2 million triangles on the real map. There are no chunks. Each person is six to eight separate
+  meshes, not instanced. Section 13 has what each of these costs and the order to fix them in.
 
 ### 5.2 The people
 
@@ -146,6 +152,8 @@ Like `tools/art/art.py`, the gates are in code, and nothing moves to the next st
 2. **Model check** (`voxel.py check`): each block model fills its sprite's footprint from `buildings.json`; colours are
    all in the palette; no floating blocks; height within its kind's range.
 3. **Screenshots** (`shots3d.py`): the fixed views render with no page errors, at or above the frame-rate floor.
+   **As built:** `shots3d.py` renders in software, where frame rate means nothing, so it checks the pictures only.
+   Frame time is measured apart, by `tools/qa/fps3d.mjs` on the graphics chip. **The floor itself is not set:** Q6.
 4. **Second eye:** the studio's QA (`studio/crew/qc.md`), and Gemini in its chat through Daniel (section 6), compare
    the views with the approved concept picture; the notes go in `docs/reviews/`.
 5. **Daniel approves** the contact sheet and the views.
@@ -157,7 +165,7 @@ Like `tools/art/art.py`, the gates are in code, and nothing moves to the next st
 | Stage | What | Done when | Touches |
 |---|---|---|---|
 | 0. Style | One concept picture: "Cartagena de Indias, 1600, built of blocks", made on SJinn (or riffed first in Gemini chat by Daniel); palette taken from it | Daniel approves the picture | `studio/voxels.json` |
-| 1. City spike | Ground from the tile map; each placement as a plain block box of its footprint and storeys, coloured by zone; box people walking home and to their errands; orbit camera; `/vista3d`. **Built 2026-12-14** (section 12) | It runs on both maps at the frame-rate floor; Daniel watches it | `static/`, two lines in `spectate.py` |
+| 1. City spike | Ground from the tile map; each placement as a plain block box of its footprint and storeys, coloured by zone; box people walking home and to their errands; orbit camera; `/vista3d`. **Built 2026-12-14** (section 12) | It runs on both maps at the frame-rate floor; Daniel watches it. **Watched 2026-12-14; the floor is not set (Q6) and 60 is not reached (section 13)** | `static/`, two lines in `spectate.py` |
 | 2. Street | The generator and the building kit (walls, roofs, balconies, doors); the follow camera (`c` key, as today); speech bubbles; day light from the turn's season | Contact sheet of all kinds approved; QA note | `static/`, `studio/`, `tools/voxel/` |
 | 3. Inside | Click a building to go down; one room per kind (bodega, workshop, mill, the Cabildo, the Governor's hall); stock as crates and sacks counted from the house's inventory, cash as a chest | The room's contents match the turn log, checked by a test | The new read-only route, `static/` |
 | 4. Finish | Landmarks from their own specs (cathedral, palace, customs house, bastions), the people redone from approved art (Q2), sea and smoke in 3D, the stream overlay | Soak test passed; Daniel approves it for a stream | `static/`, `studio/` |
@@ -177,6 +185,16 @@ release work behind their own URL. Stage 2 onwards is after the release candidat
 | Q4 | A Gemini API key for the studio's reviewer? | Yes, with a ceiling | **No keys; chat only** |
 | Q5 | Landmarks hand-shaped in MagicaVoxel or generated from specs like every other building? | Specs first | By specs, like the others |
 
+**Open since 2026-12-15, not yet put to Daniel as rulings:**
+
+| # | Question | Proposed |
+|---|---|---|
+| Q6 | What is the frame-rate floor of gate 3, and on which machine? The plan says 60 at 1920 by 1080 "on the laptop", but that laptop has an integrated graphics chip and a 1366 by 768 screen (section 13) | A floor of 30 on this laptop at its own screen size for stages 1 and 2; 60 at 1920 by 1080 on the machine that will stream, measured there before stage 4 passes |
+| Q7 | The real map's north-west shore is one straight line (QA note, B5). Is the plan's straight wall line exempt? | Daniel decides |
+| Q8 | People now stand on a dark disc instead of casting a real shadow (section 13). Is that look accepted? | Yes for stages 1 and 2; looked at again when the people are redone from approved art |
+| Q9 | Should the concept picture's palette be taken into `studio/voxels.json` now, for buildings and light, or with stage 2's kit? | With stage 2's kit, so the colours and the shapes are approved together |
+| Q10 | More concept pictures for what the first does not settle: landmarks, the wall and harbour, poor housing, people | One picture each, asked for when its stage begins; Daniel starts paid runs himself |
+
 ## 11. References (found 2026-12-14)
 
 **Drawing blocks in the browser**
@@ -193,6 +211,10 @@ release work behind their own URL. Stage 2 onwards is after the release candidat
 **Models and blocks**
 - WorldBench: Evaluating LLMs on Three.js Voxel World Generation (arXiv 2610.10622): judge rendered frames, not code. <https://arxiv.org/pdf/2610.10622>
 - VoxelCodeBench (arXiv 2604.02580): models writing code that places blocks. <https://arxiv.org/abs/2604.02580>
+
+**Working guides, drafted 2026-12-15** (on branch `guides-from-books`, pull request #77; drafts, not approved)
+- `studio/guides/GUIDE_block_shapes_that_read.md`: rules for shapes built from boxes that read at a distance, and proposed additions to the studio's QA checklist. From *Low Poly 3D Modeling in Blender* (Sullins, Packt, 2024). Read before stage 2's kit.
+- `studio/guides/GUIDE_fast_city_and_crowd.md`: the order of measurements that section 13 followed, then what to try. From *Data Structures and Algorithms for Game Programming in C++* (Li and Yeh, Packt) and *Mastering C++ Game Animation Programming* (Dunsky, Packt, 2025).
 
 **Placeholder art, if ever needed** (CC0, credit optional): Kenney's block and building kits. <https://kenney.nl/assets/voxel-pack>
 
@@ -215,7 +237,12 @@ next turn on its own clock, so two open pages play turns twice as fast.
   flat), a door and, on two-storey houses, a wooden balcony on the face the camera sees. Ruins and works stand
   roofless. Ships, palms, ceibas and props have their own simple shapes. **Each height is read from the building's
   approved 2D sprite**, so the skyline follows the art; no new drawing was made.
-- All of it is one instanced mesh: one draw call for the whole city (17,426 boxes on the standard map, counted 2026-12-14).
+- All of it is one instanced mesh: one draw call for the whole city (17,426 boxes on the standard map, counted
+  2026-12-14; about 186,000 on the real map, from its 2.2 million triangles, 2026-12-15).
+- The plaza's fountain and the lanterns have their own shapes (2026-12-15): the fountain had been drawn as a house.
+  Wells, crosses and the pillory are still plain boxes.
+- The city's shadow is drawn once, and again when the map changes; each person stands on a dark disc, all the discs
+  one draw call (2026-12-15, section 13). `light.shadows` in `voxels.json` holds the switch and the disc's look.
 - The houses from `/api/spectate/state` walk home and to their errands by the same path search as `/spectate`; a
   crowd wanders; names show over people near the camera; a house's spoken line shows as a bubble for nine seconds.
 - Both maps: the standard 80 by 48 city and the real plan (`--map cartagena_real`), islands, bridges and all.
@@ -228,8 +255,12 @@ next turn on its own clock, so two open pages play turns twice as fast.
 `/api/spectate/voxels`. Screenshots of both maps were looked at by Claude.
 
 **Not yet, or not checked**
-- **Frame rate on Daniel's laptop GPU is not measured.** The screenshots render in software, where frame rate means
-  nothing. Open with `fps=1` to see it.
+- **Frame rate is below the target** (section 13). Open with `fps=1` to see it.
+- **The studio QA's fixes are open** (`reviews/2026-12-15_studio-qa_vista3d-stage1.md`): A1 buildings against the
+  wall, B3 the dark ground patch in the plaza, C1 stone sections of the wall that do not line up, D2 the plaza's
+  centre (the fountain is now drawn; the centre is still not open), D3 the tree canopies as flat slabs, E4 name tags
+  cut by the screen edge, and people who cannot be told apart at city zoom. G2 (the `fps` readout) shows only with
+  `fps=1`. B5 waits for Q7. The view has not been through QA again since the fountain and the shadow change.
 - Landmarks (cathedral, palace, customs house) are plain large boxes until stage 2 gives them specs.
 - The wall is a low stone rim; ships are small.
 - Names show through walls when the camera is near.
@@ -237,3 +268,62 @@ next turn on its own clock, so two open pages play turns twice as fast.
 - The concept picture is approved for buildings and light only (2026-12-15), and its palette is not yet taken, so every colour in `studio/voxels.json` is still a placeholder. Landmarks, the wall and harbour, poor housing and people have no approved picture.
 - The people are Claude's stand-in (Q2).
 - No soak test.
+
+## 13. Frame rate, as measured (2026-12-15)
+
+**The machine.** Daniel's laptop: an integrated AMD Radeon Vega 8, screen 1366 by 768. He saw 17 to 27 frames a
+second in his own browser, at turn 6 on the real map. So that reading was not at 1920 by 1080, and this laptop is
+not the machine the target of 60 was written for (Q6).
+
+**How.** `node tools/qa/fps3d.mjs http://127.0.0.1:5001 compare` (and `causes`), against a server on the real map
+with the brain offline. The tool opens `/vista3d` in a hidden Chrome on the graphics chip with the frame cap off,
+paused, at 1920 by 1080 unless said, and changes one switch per row. **Read rows against each other, never alone:**
+a hidden browser with no cap is faster than Daniel's visible one, and the same row moved by up to a third between
+runs. One case (no crowd, no shadows) measured 5 ms in the morning and 21 ms in the afternoon on the same code; why
+is not known (heat, or other work on the machine). The figures below are each from one run.
+
+**What was changed.** The whole city was being drawn into the shadow map every frame, though neither the sun nor a
+building moves. It is now drawn once (`light.shadows.redraw` = `once`). People cannot cast into a shadow drawn once,
+so each stands on a dark disc.
+
+| View | Every frame: ms a frame | Once: ms a frame | Every frame: slowest 5% | Once: slowest 5% |
+|---|---|---|---|---|
+| Plaza | 37.8 | 23.6 | 273 | 29 |
+| Whole city | 48.3 | 40.2 | 107 | 52 |
+| Close | 38.1 | 26.2 | 255 | 30 |
+| Street | 52.5 | 42.3 | 325 | 45 |
+| Plaza, crowd of 300 | 42.2 | 25.3 | 71 | 31 |
+| Plaza at 1366 by 768 | 28.5 | 18.0 | 188 | 25 |
+
+About a third off the average, and the long stutters of 200 to 300 ms are gone. The look in the close view is the
+same but for the disc under the one person in frame (two screenshots compared by Claude; not yet seen by Daniel, Q8,
+and not yet by the studio QA).
+
+**What still costs, after the change** (plaza, one run of the `causes` set; baseline 24 to 27 ms):
+
+| Switched off | ms a frame | Reading |
+|---|---|---|
+| Nothing (baseline) | 24.3, 27.1 | |
+| Shadows altogether | 19.1 | Reading the soft shadow costs about 5 ms; in the whole-city view about 14 (38.1 against 24.3) |
+| Half the pixels each way | 16.4 | About 8 ms is per pixel. A pixel ratio below 1 would buy it, at the cost of a soft picture |
+| The crowd (0 people beyond the houses) | 26.4 | No gain at the plaza: within the noise |
+| Crowd raised to 300 | 27.9 | The same |
+| Name tags and bubbles | 23.9 | No gain |
+| Moving the people | 23.5 | No gain |
+| Crowd and shadows both | 20.6 | So about 20 ms is the city itself: 2.2 million triangles, most of them faces nobody can see |
+| Turns arriving every 3 s | 29.9, worst frame 82 | No hitch found when a turn arrives |
+
+With every person in view (whole city) the people are 870 more draw calls and about 5 ms.
+
+**The order of work this gives, for stage 2:**
+1. **Fewer triangles in the city:** the chunks with hidden faces removed that section 5.1 already asks for. It is
+   the largest cost left and it is the same in every view.
+2. **A cheaper shadow read:** try the plain filter and a smaller map now that the map is drawn once, and judge the
+   edge by eye. In an earlier run, before the change, neither moved the frame time.
+3. **People instanced by body part**, as section 5.1 asks. It matters for the whole-city view and for large crowds.
+4. **The pixel ratio** only if the first three are not enough.
+
+**Not done:** no measurement on the standard map, in Edge, or on any other machine; no profile of where the
+browser's own time goes; no check with the page visible. The first run of the day (before the change, a cooler
+machine) had the old plaza frame at 20 to 22 ms and "no shadows" at 6.7; those figures are not comparable with the
+tables above and are kept only in this sentence.

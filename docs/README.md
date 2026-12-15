@@ -54,8 +54,8 @@
 | `WORKSTREAM_ECONOMY_REVIEW.md` | Brief and session log (Workstream A) | Open |
 | `WORKSTREAM_ART.md` | Brief (Workstream B) | Open |
 | `FX_PLAN.md` | Plan: motion, weather and sound in the stream view, five stages with gates | Written 2026-12-07; stage 1 on branch `fx-1`, approved by Daniel 2026-12-07, not yet on `main` |
-| `HANDOFF_2026-12-14_vista_3d.md` | Handoff of the 3D view to the other laptop: how it works, where it stands, the concept picture's state, next steps, traps | Dated record, 2026-12-14 |
-| `VISTA_3D_PLAN.md` | Plan: a second view of the city in 3D blocks, in the browser; four levels down to the inside of a house; stages 0-5 with gates; who does what (Claude, SJinn, Gemini, the local model, Grok) | Written 2026-12-14 on branch `vista-3d`; stage 1 built (`/vista3d`); Q1 to confirm |
+| `HANDOFF_2026-12-14_vista_3d.md` | Handoff of the 3D view to the other laptop: how it works, where it stands, the concept picture's state, next steps, traps | Dated record, 2026-12-14; where it and the plan differ, the plan is the later word |
+| `VISTA_3D_PLAN.md` | Plan: a second view of the city in 3D blocks, in the browser; four levels down to the inside of a house; stages 0-5 with gates; who does what (Claude, SJinn, Gemini, the local model, Grok) | Written 2026-12-14 on branch `vista-3d`; updated 2026-12-15. Stage 1 built (`/vista3d`); the concept picture approved for buildings and light only; studio QA: ship with fixes, as a preview; frame rate measured and below the target (§13); Q1 to confirm, Q6 to Q10 open |
 | `studio/README.md`, `studio/crew/qc.md` | Art studio rules and QA | Source of truth for visual work |
 | `CREW.md` | Who the seven review agents are and when to call each | Written 2026-12-03 |
 | `DECISIONS.md` | Index of Daniel's rulings and open questions, each with its source | Collected and corrected 2026-12-03; Daniel's rulings of that day added; not yet read through by Daniel as a whole |

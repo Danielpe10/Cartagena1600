@@ -21,6 +21,9 @@ let paused = Q.get('auto') === '0' || !!SHOT;
 const PANEL = Q.get('panel') !== '0';
 const CROWD = parseInt(Q.get('crowd') || '60', 10);
 const SHOW_FPS = Q.get('fps') === '1' || !!SHOT;
+// Measuring only (tools/qa/fps3d.mjs, plan section 13); never set on a stream. perf=1 fills window.__perf;
+// shadows=frame|once|off, px=<pixel ratio>, labels=0, move=0 and view=<a SHOTS name> each switch one cost off.
+const PERF = Q.get('perf') === '1' ? (window.__perf = { gaps: [], move: 0, draw: 0, tags: 0, n: 0 }) : null;
 
 const WALKABLE = new Set([1, 4, 5, 6, 7, 11, 14, 15, 16, 17]);   // as /spectate
 const T = { WATER: 0, STREET: 1, BUILDING: 2, WALL: 3 };
@@ -41,7 +44,7 @@ const snapB = v => Math.max(B, Math.round(v / B) * B);             // a height i
 
 /* ---------------------------------------------------------------- the scene */
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: !!SHOT });
-renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+renderer.setPixelRatio(parseFloat(Q.get('px')) || Math.min(2, window.devicePixelRatio || 1));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 $('stage').appendChild(renderer.domElement);
@@ -276,18 +279,19 @@ function buildCity() {
   const span = Math.max(COLS, ROWS);
   sun.position.set(COLS / 2 + span * 0.35, span * 0.9, ROWS / 2 + span * 0.6);
   sun.target.position.set(COLS / 2, 0, ROWS / 2);
-  sun.castShadow = true;
+  sun.castShadow = SHADOW_MODE !== 'off';
   sun.shadow.mapSize.set(4096, 4096);
   const sc = sun.shadow.camera; sc.left = -span * 0.75; sc.right = span * 0.75; sc.top = span * 0.75; sc.bottom = -span * 0.75;
   sc.near = 1; sc.far = span * 3; sc.updateProjectionMatrix();
   sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03;
+  renderer.shadowMap.needsUpdate = true;                           // with 'redraw: once', the only time the city's shadow is drawn
 }
 
 /* ---------------------------------------------------------------- box people (ruling V18) */
 const geoCache = new Map(), matCache = new Map();
 function geo(w, h, d) { const k = w + ',' + h + ',' + d; if (!geoCache.has(k)) { const g = new THREE.BoxGeometry(w, h, d); g.translate(0, -h / 2, 0); geoCache.set(k, g); } return geoCache.get(k); }
 function mat(c) { if (!matCache.has(c)) matCache.set(c, new THREE.MeshLambertMaterial({ color: c })); return matCache.get(c); }
-function part(w, h, d, c, y) { const m = new THREE.Mesh(geo(w, h, d), mat(c)); m.position.y = y; m.castShadow = true; return m; }
+function part(w, h, d, c, y) { const m = new THREE.Mesh(geo(w, h, d), mat(c)); m.position.y = y; m.castShadow = !SHADOW_ONCE; return m; }
 
 function makePerson(kind, name) {
   const P = VOX.people, cols = P[kind] || P.default, skin = P.skin[hash(name) % P.skin.length];
@@ -308,6 +312,25 @@ function makePerson(kind, name) {
 }
 
 const actors = new Map();                                          // name -> actor
+
+/* The city's shadow is drawn once (studio/voxels.json, light.shadows), so a person casts none: each gets a dark disc
+   under the feet instead, all of them one instanced mesh and one draw call. */
+let SHADOW_MODE = 'once', SHADOW_ONCE = true, blobs = null;
+const blobM = new THREE.Matrix4();
+function updateBlobs() {
+  if (!SHADOW_ONCE) return;
+  if (!blobs || blobs.instanceMatrix.count < actors.size) {
+    const S = (VOX.light.shadows || {}).blob || {}, r = (S.size || 0.55) * VOX.scale.person_height / 2;
+    if (blobs) { scene.remove(blobs); blobs.geometry.dispose(); blobs.material.dispose(); }
+    const g = new THREE.CircleGeometry(r, 16); g.rotateX(-Math.PI / 2);
+    blobs = new THREE.InstancedMesh(g, new THREE.MeshBasicMaterial({ color: S.color || '#1a1410', transparent: true, opacity: S.opacity == null ? 0.3 : S.opacity, depthWrite: false }), Math.max(256, actors.size * 2));
+    blobs.frustumCulled = false; blobs.renderOrder = 1;
+    scene.add(blobs);
+  }
+  let i = 0;
+  for (const a of actors.values()) { blobM.makeTranslation(a.x, 0.02, a.z); blobs.setMatrixAt(i++, blobM); }
+  blobs.count = i; blobs.instanceMatrix.needsUpdate = true;
+}
 function makeActor(name, kind, at, house) {
   const g = makePerson(kind, name);
   const a = { name, kind, g, x: at[0] + 0.5, z: at[1] + 0.5, path: [], plan: [], wait: 0, salt: hash(name), house,
@@ -487,28 +510,44 @@ async function boot() {
   resize();
   const [vox, bmeta] = await Promise.all([getJSON('/api/spectate/voxels'), getJSON('/static/buildings.json')]);
   VOX = vox; B = VOX.scale.block; SPR = (bmeta && bmeta.sprites) || {};
+  SHADOW_MODE = Q.get('shadows') || (VOX.light.shadows || {}).redraw || 'once';
+  SHADOW_ONCE = SHADOW_MODE !== 'frame';
+  renderer.shadowMap.autoUpdate = !SHADOW_ONCE;
   const L = VOX.light;
   scene.background = new THREE.Color(L.sky);
   scene.fog = new THREE.Fog(L.fog, 260, 900);
   sun.color.set(L.sun); hemi.color.set(L.sky); hemi.groundColor.set(L.ambient);
   await loadMap();
-  (SHOTS[SHOT] || goPlaza)();
+  (SHOTS[SHOT] || SHOTS[Q.get('view')] || goPlaza)();
   spawnCrowd();
   state = await getJSON('/api/spectate/state?since=0');
   applyState(state, true);
   if (!state.turn) await step();                                    // as /spectate: the first turn, so the houses stand
   turnStart = performance.now();
   if (!SHOT) setInterval(pollThoughts, 2000);
+  const MOVE = Q.get('move') !== '0', LABELS = Q.get('labels') !== '0';
+  if (PERF) {
+    const gl = renderer.getContext(), ext = gl.getExtension('WEBGL_debug_renderer_info');
+    PERF.gpu = ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : 'unknown';
+    PERF.canvas = [renderer.domElement.width, renderer.domElement.height]; PERF.people = actors.size; PERF.shadows = SHADOW_MODE;
+  }
   let last = performance.now(), frames = 0, fpsAt = last;
   renderer.setAnimationLoop(() => {
-    const now = performance.now(), dt = Math.min(0.1, (now - last) / 1000);
+    const now = performance.now(), gap = now - last, dt = Math.min(0.1, gap / 1000);
     last = now; frames++;
     if (now - fpsAt > 1000) { fps = Math.round(frames * 1000 / (now - fpsAt)); frames = 0; fpsAt = now; document.body.dataset.fps = fps; if (SHOW_FPS) renderHud(); }
     if (!paused && !stepping && now - turnStart > SPEED * 1000) step();
-    for (const a of actors.values()) moveActor(a, dt, now, now);
+    if (MOVE) for (const a of actors.values()) moveActor(a, dt, now, now);
+    updateBlobs();
+    const t1 = PERF ? performance.now() : 0;
     controls.update();
     renderer.render(scene, camera);
-    renderLabels(now);
+    const t2 = PERF ? performance.now() : 0;
+    if (LABELS) renderLabels(now);
+    if (PERF) {
+      PERF.gaps.push(gap); PERF.move += t1 - now; PERF.draw += t2 - t1; PERF.tags += performance.now() - t2; PERF.n++;
+      PERF.calls = renderer.info.render.calls; PERF.triangles = renderer.info.render.triangles;
+    }
   });
   document.body.dataset.ready = '1';
   document.body.dataset.boxes = String(boxes.length);

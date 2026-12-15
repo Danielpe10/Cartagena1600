@@ -1,5 +1,7 @@
 # Handoff: the 3D view (Vista 3D), 2026-12-14
 
+*A dated record. Since it was written (2026-12-15): Daniel approved the concept picture for buildings and light only, the studio QA reviewed stage 1, the fountain and lanterns got shapes, and the frame rate was measured and the shadow changed. `VISTA_3D_PLAN.md` has all of it (status line, sections 12 and 13).*
+
 **For:** the next session, on Daniel's other laptop · **From:** the session on the work laptop, branch `vista-3d` ·
 **Read with:** `docs/VISTA_3D_PLAN.md` (the plan, Daniel's rulings, stage 1 as built) and `studio/README.md`.
 

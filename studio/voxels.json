@@ -313,7 +313,12 @@
     "sky": "#9cc9e6",
     "fog": "#cfe3ee",
     "sun": "#fff2d6",
-    "ambient": "#8fa6b8"
+    "ambient": "#8fa6b8",
+    "shadows": {
+      "about": "The sun and the buildings do not move, so the city's shadow is drawn once and again only when the map changes ('redraw': 'once'). Measured 2026-12-15 on an integrated graphics chip (docs/VISTA_3D_PLAN.md, section 13): redrawing it every frame took about a third of the frame time and caused stutters of 200 to 300 ms. People then cast no real shadow; each gets a soft dark disc under the feet. 'redraw': 'frame' gives the old behaviour (real shadows for people, every frame).",
+      "redraw": "once",
+      "blob": { "color": "#1a1410", "opacity": 0.3, "size": 0.55 }
+    }
   },
   "concept": {
     "about": "Stage 0 of docs/VISTA_3D_PLAN.md: one concept picture that sets the 3D look (palette, materials, dress). Compiled by tools/voxel/concept.py emit from the fields below; never written by hand (studio hard rule). Image 1 is our own stage-1 city (art_raw/reference/vista3d_reference.png, cropped from Daniel's screenshot of 2026-12-14, turn 89, real map), so the model keeps our camera and our layout.",
