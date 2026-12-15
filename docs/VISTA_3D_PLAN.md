@@ -375,7 +375,10 @@ laptop and the whole city about 45; a visible browser will be slower, and Daniel
 every box of every person is drawn in one call. Draw calls with the whole city in view: 900 down to 5. Whole city,
 no shadows: 17.9 ms down to 14.3; whole city with shadows: 22.1 down to 20.7; plaza: 13.5 down to 10.7 and 14.3 in
 two rows of one run, so no clear change there. Three people in the harbour screenshot look the same before and
-after (compared by Claude). What is left in the whole-city view is mostly reading the soft shadow (about 6 ms).
+after (compared by Claude). **The studio QA's evening note** (`reviews/2026-12-15_studio-qa_vista3d-evening.md`): ship
+with fixes, as a preview only; the three changes can stay; the ground lost a dark hairline at tile edges; the soft
+patch now sits with the city's shadows; one commoner's face is lighter after instancing, cause not known; new fault
+G3, the speech bubble has no pointer; A1, B3, C1, D3, E4 and people at city zoom still open. What is left in the whole-city view is mostly reading the soft shadow (about 6 ms).
 
 **In Daniel's own browser, the same afternoon: 60 frames a second** at turn 28, plaza view, in the top bar of his
 screenshot (`docs/shots/vista3d/2026-12-15/09_owner_browser_1355_turn28_60fps.jpg`), against 18 in the morning
