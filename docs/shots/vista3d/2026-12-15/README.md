@@ -14,8 +14,8 @@ screen 1366 by 768.*
 | `03_fountain_and_lanterns_plaza.jpg`, `_close` | After the fountain and the lanterns got their own shapes | The same tool |
 | `04_shadow_every_frame_close.jpg`, `04_shadow_once_close.jpg` | The same moment and camera with the city's shadow drawn every frame, then once. The city's shadows are the same; the one person stands on a disc | The measuring harness, on the graphics chip |
 | `05_disc_hard_then_soft_enlarged.jpg` | The Governor's feet, enlarged: left, the first disc (hard-edged, warm grey), which the QA's re-check faulted; right, the disc that fades at its edge in the shadows' colour | Crops of two screenshots, enlarged four times |
-| `06_harbour_ground_as_boxes.jpg`, `06_harbour_ground_as_faces.jpg` | Before and after the ground became one mesh of visible faces. The picture does not change (the turn and so the people's places differ) | `tools/qa/shots3d.py` |
-| `07_people_separate_then_instanced.jpg` | Three people at the quay: left, one mesh a box; right, all people one instanced mesh. No difference | Crops of two screenshots |
+| `06_harbour_ground_as_boxes.jpg`, `06_harbour_ground_as_faces.jpg` | Before and after the ground became one mesh of visible faces. The QA's evening note found it changes slightly, for the better: a thin dark hairline at every tile edge is gone, and the whole-city view is a touch lighter. The two pictures also differ in the patch under people (hard, then soft) and in the turn | `tools/qa/shots3d.py` |
+| `07_people_separate_then_instanced.jpg` | Three people at the quay: left, one mesh a box; right, all people one instanced mesh. No difference in these three. The QA's evening note found one elsewhere: a straw-hatted commoner's face is lighter after (plaza view, lower centre); the cause is not known | Crops of two screenshots |
 | `08_evening_all.jpg`, `_plaza`, `_close`, `_harbour`, `_street` | The five fixed views at the end of the day, with every change in | `tools/qa/shots3d.py` |
 | `09_owner_browser_1355_turn28_60fps.jpg` | The same view in Daniel's browser in the afternoon: **60 fps** in the top bar, at turn 28, with a spoken line showing | Daniel's own screenshot |
 
@@ -57,5 +57,5 @@ The morning's own result files were overwritten by later runs and are not kept: 
 ## What this record does not show
 
 - No picture or figure from the standard map, from Edge, or from another machine.
-- The studio's QA has not reviewed the evening views (items 4 and 5 above).
+- The studio's QA reviewed the evening views afterwards: `docs/reviews/2026-12-15_studio-qa_vista3d-evening.md` (ship with fixes, as a preview only; all three changes can stay). It could not judge motion, so walking limbs under instancing are unchecked by QA.
 - The open faults of stage 1 are still there in the evening views: see the plan's section 12.
