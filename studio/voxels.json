@@ -2,7 +2,6 @@
   "about": "The 3D view's look as data (docs/VISTA_3D_PLAN.md). static/vista3d/main.js reads it through /api/spectate/voxels. Change the look here, not in code. Stage 1: plain boxes, colours by zone and kind; no concept picture approved yet, so every colour here is a placeholder until stage 0 is approved.",
   "approved": null,
   "stage": 1,
-
   "scale": {
     "block": 0.25,
     "block_note": "One block, in picture tiles. 0.25 = four blocks to a picture tile (plan section 5.1). Every height is rounded to whole blocks, so the city steps like blocks.",
@@ -13,75 +12,302 @@
     "person_height": 0.9,
     "person_note": "A box person's height in picture tiles; about two to a one-storey house, so a stream can read them."
   },
-
   "ground": {
     "about": "Tile code -> [colour, height in blocks]. Codes from c1600/map/city_map.py and real_map.py. Water sits a block below the street.",
-    "0":  ["#2f7fa8", -1],
-    "1":  ["#b9a789", 0],
-    "2":  ["#8f7a5c", 0],
-    "3":  ["#c9b48f", 0],
-    "4":  ["#7a5a3a", 0],
-    "5":  ["#7f9a4a", 0],
-    "6":  ["#d6c8a6", 0],
-    "7":  ["#cdb88e", 0],
-    "8":  ["#e6d6a2", 0],
-    "9":  ["#6f9a45", 0],
-    "10": ["#3f6b3a", 0],
-    "11": ["#7a5a3a", 0],
-    "12": ["#a39274", 0],
-    "13": ["#7b8a4e", 1],
-    "14": ["#b9a789", 0],
-    "15": ["#c4b393", 0],
-    "16": ["#5f8f3f", 0],
-    "17": ["#a8916b", 0]
+    "0": [
+      "#2f7fa8",
+      -1
+    ],
+    "1": [
+      "#b9a789",
+      0
+    ],
+    "2": [
+      "#8f7a5c",
+      0
+    ],
+    "3": [
+      "#c9b48f",
+      0
+    ],
+    "4": [
+      "#7a5a3a",
+      0
+    ],
+    "5": [
+      "#7f9a4a",
+      0
+    ],
+    "6": [
+      "#d6c8a6",
+      0
+    ],
+    "7": [
+      "#cdb88e",
+      0
+    ],
+    "8": [
+      "#e6d6a2",
+      0
+    ],
+    "9": [
+      "#6f9a45",
+      0
+    ],
+    "10": [
+      "#3f6b3a",
+      0
+    ],
+    "11": [
+      "#7a5a3a",
+      0
+    ],
+    "12": [
+      "#a39274",
+      0
+    ],
+    "13": [
+      "#7b8a4e",
+      1
+    ],
+    "14": [
+      "#b9a789",
+      0
+    ],
+    "15": [
+      "#c4b393",
+      0
+    ],
+    "16": [
+      "#5f8f3f",
+      0
+    ],
+    "17": [
+      "#a8916b",
+      0
+    ]
   },
-
   "walls": {
     "about": "Wall colours by zone: lime wash in white, ochre, blue and rose, after Cartagena's houses (plan section 11). A building takes one by a hash of its place, so a street is varied but the same every run.",
-    "INTERIOR":       ["#f1ead8", "#e8c77a", "#d9a35f", "#9cc3d5", "#e3a99a", "#f1ead8"],
-    "PLAZA_MAYOR":    ["#f1ead8", "#e8c77a", "#f1ead8", "#d9a35f"],
-    "PUERTO":         ["#cdbb98", "#b9a27a", "#e8c77a"],
-    "BARRIO_ESCLAVO": ["#a68a5f", "#93774f"],
-    "HACIENDAS":      ["#e8dcc0", "#cdb48a"],
-    "default":        ["#e8dcc0"]
+    "INTERIOR": [
+      "#f1ead8",
+      "#e8c77a",
+      "#d9a35f",
+      "#9cc3d5",
+      "#e3a99a",
+      "#f1ead8"
+    ],
+    "PLAZA_MAYOR": [
+      "#f1ead8",
+      "#e8c77a",
+      "#f1ead8",
+      "#d9a35f"
+    ],
+    "PUERTO": [
+      "#cdbb98",
+      "#b9a27a",
+      "#e8c77a"
+    ],
+    "BARRIO_ESCLAVO": [
+      "#a68a5f",
+      "#93774f"
+    ],
+    "HACIENDAS": [
+      "#e8dcc0",
+      "#cdb48a"
+    ],
+    "default": [
+      "#e8dcc0"
+    ]
   },
   "roofs": {
-    "tile":   "#b5532f",
+    "tile": "#b5532f",
     "thatch": "#c9a24f",
-    "flat":   "#d9cdb0",
-    "stone":  "#a39274"
+    "flat": "#d9cdb0",
+    "stone": "#a39274"
   },
   "stone": "#bfae8a",
-
   "kinds": {
     "about": "How a sprite id is built in stage 1. 'roof' picks the roof; 'body' is the wall material when it is not a lime-washed house. First match wins; ids are matched by prefix.",
     "rules": [
-      {"prefix": ["bohio", "choza", "rancho", "chamuscada_bohio", "obra_bohio", "ruina_bohio"], "roof": "thatch", "body": "#a68a5f"},
-      {"prefix": ["muralla", "baluarte", "castillo", "bateria", "garita", "torreon", "puerta", "boca_puente"], "roof": "flat", "body": "stone"},
-      {"prefix": ["catedral", "iglesia", "convento", "palacio", "casa_gobierno", "cabildo", "aduana", "casa_moneda", "hospital"], "roof": "tile", "body": "stone"},
-      {"prefix": ["muelle", "astillero", "tinglado", "grua", "cabria"], "roof": "flat", "body": "#7a5a3a"},
-      {"prefix": ["puesto"], "roof": "thatch", "body": "#8a6a44"},
-      {"prefix": ["ruina", "escombros", "boqueron", "galera_quemada", "trinchera", "solar", "piedras", "materiales", "andamio"], "roof": "none", "body": "#6f6558"},
-      {"prefix": [""], "roof": "tile", "body": "lime"}
+      {
+        "prefix": [
+          "bohio",
+          "choza",
+          "rancho",
+          "chamuscada_bohio",
+          "obra_bohio",
+          "ruina_bohio"
+        ],
+        "roof": "thatch",
+        "body": "#a68a5f"
+      },
+      {
+        "prefix": [
+          "muralla",
+          "baluarte",
+          "castillo",
+          "bateria",
+          "garita",
+          "torreon",
+          "puerta",
+          "boca_puente"
+        ],
+        "roof": "flat",
+        "body": "stone"
+      },
+      {
+        "prefix": [
+          "catedral",
+          "iglesia",
+          "convento",
+          "palacio",
+          "casa_gobierno",
+          "cabildo",
+          "aduana",
+          "casa_moneda",
+          "hospital"
+        ],
+        "roof": "tile",
+        "body": "stone"
+      },
+      {
+        "prefix": [
+          "muelle",
+          "astillero",
+          "tinglado",
+          "grua",
+          "cabria"
+        ],
+        "roof": "flat",
+        "body": "#7a5a3a"
+      },
+      {
+        "prefix": [
+          "puesto"
+        ],
+        "roof": "thatch",
+        "body": "#8a6a44"
+      },
+      {
+        "prefix": [
+          "ruina",
+          "escombros",
+          "boqueron",
+          "galera_quemada",
+          "trinchera",
+          "solar",
+          "piedras",
+          "materiales",
+          "andamio"
+        ],
+        "roof": "none",
+        "body": "#6f6558"
+      },
+      {
+        "prefix": [
+          ""
+        ],
+        "roof": "tile",
+        "body": "lime"
+      }
     ]
   },
-
-  "ships": {"hull": "#5b3a22", "deck": "#8a6a44", "sail": "#efe6cf", "mast": "#3d2a1a"},
-  "trees": {"trunk": "#6b4a2a", "leaves": "#3f7a35"},
-
+  "ships": {
+    "hull": "#5b3a22",
+    "deck": "#8a6a44",
+    "sail": "#efe6cf",
+    "mast": "#3d2a1a"
+  },
+  "trees": {
+    "trunk": "#6b4a2a",
+    "leaves": "#3f7a35"
+  },
   "people": {
     "about": "Box people (ruling V18, Daniel 2026-12-14: code-drawn for the first 3D look). Kind -> [shirt, trousers, hat or null]. Skin tones are drawn from 'skin' by a hash of the name.",
-    "skin": ["#f1c9a0", "#d9a77a", "#b07a4f", "#8a5a36", "#5e3b22"],
-    "hacendado":      ["#f4f0e6", "#3b3b3b", "#2b2b2b"],
-    "campesino":      ["#e8dcc0", "#8a7350", "#c9a24f"],
-    "artesano":       ["#9c6b3f", "#4a3b2a", null],
-    "mercader":       ["#2f4f7f", "#3b3b3b", "#1f1f1f"],
-    "monopolista":    ["#7a1f2b", "#2b2b2b", "#1f1f1f"],
-    "contrabandista": ["#4a5a3a", "#2b2b2b", "#5b3a22"],
-    "gobernador":     ["#1f2f5f", "#1f1f1f", "#1f1f1f"],
-    "vecino":         ["#c9b48f", "#6b5a3f", null],
-    "default":        ["#c9b48f", "#6b5a3f", null]
+    "skin": [
+      "#f1c9a0",
+      "#d9a77a",
+      "#b07a4f",
+      "#8a5a36",
+      "#5e3b22"
+    ],
+    "hacendado": [
+      "#f4f0e6",
+      "#3b3b3b",
+      "#2b2b2b"
+    ],
+    "campesino": [
+      "#e8dcc0",
+      "#8a7350",
+      "#c9a24f"
+    ],
+    "artesano": [
+      "#9c6b3f",
+      "#4a3b2a",
+      null
+    ],
+    "mercader": [
+      "#2f4f7f",
+      "#3b3b3b",
+      "#1f1f1f"
+    ],
+    "monopolista": [
+      "#7a1f2b",
+      "#2b2b2b",
+      "#1f1f1f"
+    ],
+    "contrabandista": [
+      "#4a5a3a",
+      "#2b2b2b",
+      "#5b3a22"
+    ],
+    "gobernador": [
+      "#1f2f5f",
+      "#1f1f1f",
+      "#1f1f1f"
+    ],
+    "vecino": [
+      "#c9b48f",
+      "#6b5a3f",
+      null
+    ],
+    "default": [
+      "#c9b48f",
+      "#6b5a3f",
+      null
+    ]
   },
-
-  "light": {"sky": "#9cc9e6", "fog": "#cfe3ee", "sun": "#fff2d6", "ambient": "#8fa6b8"}
+  "light": {
+    "sky": "#9cc9e6",
+    "fog": "#cfe3ee",
+    "sun": "#fff2d6",
+    "ambient": "#8fa6b8"
+  },
+  "concept": {
+    "about": "Stage 0 of docs/VISTA_3D_PLAN.md: one concept picture that sets the 3D look (palette, materials, dress). Compiled by tools/voxel/concept.py emit from the fields below; never written by hand (studio hard rule). Image 1 is our own stage-1 city (art_raw/reference/vista3d_reference.png, cropped from Daniel's screenshot of 2026-12-14, turn 89, real map), so the model keeps our camera and our layout.",
+    "model": "nano-banana-pro",
+    "resolution": "2K",
+    "aspect_ratio": "16:9",
+    "credits": 150,
+    "reference": {
+      "file": "art_raw/reference/vista3d_reference.png",
+      "url": "https://edit.comfyonline.app/883c3ebc-fb06-49fd-8d70-8deb3fc766a4.png"
+    },
+    "lines": [
+      "Image 1 is a city from our game, built of plain blocks.",
+      "Repaint the same view, with the same camera angle and the same layout of streets, plaza, market and houses, as a finished picture of Cartagena de Indias in the year 1600, built entirely of cube blocks like a voxel diorama.",
+      "Houses of lime-washed and coral-stone blocks in white, ochre, pale blue and rose, with stepped roofs of terracotta clay-tile blocks, dark wooden balconies and great wooden doors; poorer houses of wattle blocks with palm-thatch roofs.",
+      "The plaza is paved in sand-coloured blocks, with market stalls under thatch, crates and sacks; palm trees and ceiba trees are made of blocks.",
+      "Townspeople fill the streets as small box figures with square heads, dressed for Spanish colonial Cartagena around 1600: merchants in dark doublets and hats, women in long skirts and headscarves, labourers in white cotton, soldiers in steel helmets.",
+      "Warm Caribbean afternoon light from the left, soft shadows, clear sky colours. Every shape is a cube or a stack of cubes.",
+      "No text or lettering anywhere."
+    ],
+    "lines_note": "Say what the picture is and stop: naming a thing makes this model draw it (studio log, 2026-12-01). The one negative line is the studio's own (tools/art/style.json).",
+    "task": "bfce8590-591a-4536-a78a-7844fa42842c",
+    "url": "https://edit.comfyonline.app/result/daf7fda0-1763-4a46-b737-d6c8e2b1bdf1.jpg",
+    "recorded": "2026-12-14",
+    "approved": null,
+    "rejected": []
+  }
 }

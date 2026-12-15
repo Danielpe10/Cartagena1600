@@ -1,6 +1,6 @@
 # Vista 3D: the city in blocks, in the browser
 
-*Status: stage 1 built on branch `vista-3d` and watched by Daniel on the real map (2026-12-14: "looking really good"); stage 0 not started. Written 2026-12-14. Owner: art workstream (`static/`, `studio/`). Daniel's rulings of 2026-12-14 are in section 2 and in `DECISIONS.md` V18.*
+*Status: stage 1 built on branch `vista-3d` and watched by Daniel on the real map (2026-12-14: "looking really good"); stage 0: one concept picture made, waiting for Daniel's verdict (`studio/voxels.json` → `concept`). Handoff: `HANDOFF_2026-12-14_vista_3d.md`. Written 2026-12-14. Owner: art workstream (`static/`, `studio/`). Daniel's rulings of 2026-12-14 are in section 2 and in `DECISIONS.md` V18.*
 
 The stream view today is isometric pixel art (`static/spectate.html`, ruling V2). This plan adds a second view of the
 same city in 3D, made of boxes: buildings of blocks, people with box heads and swinging limbs. The camera can go
@@ -77,6 +77,7 @@ way the isometric page does, and no other way.
 | `tools/voxel/build_voxels.py` | The generator: building spec in, block model out (`static/voxels/<id>.json`), one per sprite id |
 | `tools/voxel/voxel.py` | The gate: checks each model (section 8) and writes a contact sheet for Daniel |
 | `tools/qa/shots3d.py` | Fixed 3D views for QA, comparable run to run |
+| `tools/voxel/concept.py` | The stage-0 concept picture: compiles the request from `studio/voxels.json`, records the result and its spend, approves or rejects (built 2026-12-14) |
 | `c1600/server/spectate.py` | Two routes: `/vista3d` and `/api/spectate/house/<id>`. Nothing else in the server changes |
 
 ### 5.1 The blocks
