@@ -1,0 +1,110 @@
+# -*- coding: utf-8 -*-
+"""tools/test_fast.py -- the test suite on Python 3.12, across several processors, in a throwaway container.
+
+Why: the suite uses one processor, and on a slow machine the quick suite takes 14 to 23 minutes in the game's
+Docker image with the worktree bind-mounted.  Measured 2026-12-15 on the laptop: the same suite, copied into the
+container and run across 6 processes, took under 5 minutes and passed the same tests.
+
+    python tools/test_fast.py                       # the quick suite (not slow), this worktree as it is on disk
+    python tools/test_fast.py --all                 # the slow tests too: what GitHub's check runs
+    python tools/test_fast.py tests/test_cabildo.py -k vote
+    python tools/test_fast.py --workers 4
+
+What it does: packs the files git knows of in this worktree (tracked, and untracked ones that are not ignored;
+so work not yet committed is tested, and logs/ and scriptoutputs/ are left out), streams them into a new
+container of the image `cartagena-game:latest` (docs/DOCKER.md), unpacks them on the container's own disk and
+runs pytest there with pytest-xdist.  The container is removed at the end.  Nothing is written to the worktree,
+so two of these can run at once, on one worktree or several.
+
+It needs Docker running and the image built.  The launching Python may be any version from 3.8: it only packs
+files and starts Docker.  If the image has no pytest-xdist (it is in requirements.txt since 2026-12-15; images
+built before are without it), the container fetches it for this one run, which needs the network.
+
+A test that fails here and passes alone has met another test's leftovers: say so, do not rerun until it passes.
+`--workers 1` runs the suite in one process, in the same container, to tell the two apart.
+"""
+from __future__ import annotations
+
+import argparse, os, subprocess, sys, tarfile, tempfile, time, uuid
+from typing import List, Optional
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+IMAGE = "cartagena-game:latest"
+XDIST = "pytest-xdist==3.9.0"            # the pin in requirements.txt; fetched only when the image lacks it
+WORK = "/tmp/src"                        # on the container's own disk: a bind mount is slower and can be written to
+
+
+def files_to_pack(root: str = ROOT) -> List[str]:
+    """The files git knows of in this worktree, as they are on disk: tracked, plus untracked and not ignored."""
+    out = subprocess.run(["git", "-C", root, "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
+                         check=True, stdout=subprocess.PIPE).stdout
+    names = [n for n in out.decode("utf-8").split("\0") if n]
+    return [n for n in names if os.path.isfile(os.path.join(root, n))]      # a tracked file deleted on disk is left out
+
+
+def pack(root: str, names: List[str], path: str) -> None:
+    with tarfile.open(path, "w") as tar:
+        for n in names:
+            tar.add(os.path.join(root, n), arcname=n, recursive=False)
+
+
+def workers_default() -> int:
+    """Leave two processors for the machine; never fewer than 2 processes, never more than 6."""
+    return max(2, min(6, (os.cpu_count() or 4) - 2))
+
+
+def container_script(pytest_args: List[str], workers: int, slow: bool) -> str:
+    """The shell line the container runs.  Arguments are passed as "$@", so none of them is read by the shell."""
+    marker = "" if slow else " -m 'not slow'"
+    spread = " -n {}".format(workers) if workers > 1 else ""
+    fetch = ("(python -c 'import xdist' 2>/dev/null || pip install -q --user --disable-pip-version-check {} ) && "
+             .format(XDIST)) if workers > 1 else ""
+    return ("mkdir -p {w} && tar -x -C {w} && cd {w} && {fetch}"
+            "exec python -m pytest \"$@\" -q -p no:cacheprovider{marker}{spread}").format(
+                w=WORK, fetch=fetch, marker=marker, spread=spread)
+
+
+def docker_command(name: str, image: str, script: str, pytest_args: List[str]) -> List[str]:
+    return ["docker", "run", "--rm", "-i", "--name", name, "-e", "PYTHONUTF8=1", "-e", "PYTHONDONTWRITEBYTECODE=1",
+            "--entrypoint", "sh", image, "-c", script, "sh"] + list(pytest_args)
+
+
+def main(argv: Optional[List[str]] = None) -> int:
+    ap = argparse.ArgumentParser(description="Run the tests across several processors in a throwaway container.")
+    ap.add_argument("--workers", type=int, default=workers_default(), help="processes (default: processors less two, 2 to 6)")
+    ap.add_argument("--all", action="store_true", help="the slow tests too (GitHub's check runs them)")
+    ap.add_argument("--image", default=IMAGE)
+    args, pytest_args = ap.parse_known_args(argv)
+    if not any(os.path.exists(os.path.join(ROOT, a.split("::")[0])) for a in pytest_args if not a.startswith("-")):
+        pytest_args = ["tests"] + pytest_args             # no file or folder named: the whole suite
+    names = files_to_pack(ROOT)
+    name = "c1600-tests-{}".format(uuid.uuid4().hex[:8])
+    env = dict(os.environ, MSYS_NO_PATHCONV="1")          # Git Bash must not rewrite the paths in the command
+    fd, tar_path = tempfile.mkstemp(suffix=".tar", prefix="c1600_src_")
+    os.close(fd)
+    t0 = time.time()
+    try:
+        pack(ROOT, names, tar_path)
+        print("{} files packed in {:.0f} s; container {}; {} process(es); {}".format(
+            len(names), time.time() - t0, name, args.workers, "every test" if args.all else "the quick suite"), flush=True)
+        with open(tar_path, "rb") as src:
+            code = subprocess.run(docker_command(name, args.image, container_script(pytest_args, args.workers, args.all),
+                                                 pytest_args), stdin=src, env=env).returncode
+    except FileNotFoundError:
+        print("Docker was not found. Start Docker Desktop, or run the tests with your own Python 3.12.")
+        return 2
+    except KeyboardInterrupt:
+        subprocess.run(["docker", "rm", "-f", name], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=env)
+        print("Stopped; container {} removed.".format(name))
+        return 130
+    finally:
+        try:
+            os.remove(tar_path)
+        except OSError:
+            pass
+    print("Finished in {:.0f} s, exit code {}.".format(time.time() - t0, code))
+    return code
+
+
+if __name__ == "__main__":
+    sys.exit(main())
