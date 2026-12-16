@@ -291,3 +291,20 @@ turn's four lines is followed; bubbles are not kept apart from each other and sh
 seen; tags and plain bubbles are small for a stream; right-drag springs back while following. For Daniel to
 rule on: the four season lights, whether the light should change every turn, one voice a turn or all four,
 glide or cut, follow distance and height, bubble size. Not re-checked by QA.
+
+### After Daniel's rulings on step 2.5 (2026-12-16)
+
+- **Two lights, not four: dry and rainy** ("this is the Caribbean"), and very different from each other.
+  `26_step25_dry_and_rainy.jpg`: the plaza in each. Dry is the light approved with the buildings; rainy is a
+  grey sky with a weak sun and is a placeholder until Daniel approves it. The calendar's seasons 1 and 2 show
+  dry, 3 and 4 rainy (`light.rainy_from`), so the light changes every second turn. `?season=dry|rainy` shows one.
+  The four-season pictures `23_` above are of the lights this replaces.
+- **Glide, not cut**, however far. The eye rises over the city on a long move and comes down at the next one
+  (`camera.glide_*`); the stay and the line's time count from when it arrives. Only the first one is a cut.
+- **One voice a turn** stays as built. Bubble and tag size are left alone: they are for developers.
+
+Checked, 60 s on the 1586 layer at 6 s a turn, offline brain, positions read about ten times a second: six
+people followed; moves of up to about 200 tiles took at most 6 s with the eye up to 56 tiles high; fastest
+55 tiles a second, at that height; the eye never inside a building. An earlier try with a rise of only 10
+tiles and 4 s was a rush along the street (83 tiles a second) and was dropped. Judged from timed frames and
+positions, not by a person watching. Not re-checked by QA. The frame time was not read again.

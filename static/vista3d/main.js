@@ -1378,8 +1378,9 @@ function applyState(s, first) {
     } else a.plan.push({ to: home, dwell: 0 });
   }
   if (!actors.has('El Gobernador') && s.palace) makeActor('El Gobernador', 'gobernador', vis(s.palace, 1), true);
-  const season = +Q.get('season') || (s.weather || {}).season || 0;   // ?season=N: look at a season's light without waiting for it
-  if (season && season !== seasonNow) setSeason(season, first);
+  const forced = Q.get('season'), W = s.weather || {};                // two lights, dry and rainy (Daniel, 2026-12-16: this is the Caribbean, not four seasons): rainy from the calendar's season light.rainy_from on. ?season=dry|rainy to look at one
+  const season = forced === 'dry' || forced === 'rainy' ? forced : ((W.season || 1) >= (VOX.light.rainy_from || 3) ? 'rainy' : 'dry');
+  if (season !== seasonNow) setSeason(season, first);
   renderHud();
   takeThoughts(s.thoughts);
 }
@@ -1387,9 +1388,10 @@ function applyState(s, first) {
    house: whoever spoke last, once the one it is with has had the time in camera.dwell_s; with nobody speaking, a head
    of house who is out on an errand. It moves the eye and what it looks at by the same step, so turning and zooming by
    hand still work while it follows. */
+let glide = null;
 let follow = false, followed = null, followedSpoke = false, followSince = 0, speaker = null, speakerAt = 0;
 function setFollow(on) {
-  follow = on; followed = null;
+  follow = on; followed = null; glide = null;
   document.body.classList.toggle('following', on);
   if (!on) renderHud();
 }
@@ -1406,13 +1408,19 @@ function pickFollowed(now) {
   if (next && next !== followed) {
     followedSpoke = spoke;
     if (spoke && SHOT !== 'follow') next.bubbleUntil = now + (C.bubble_s || 9) * 1000;   // the line stays up for its whole time from when the eye arrives
-    const first = !followed, far = followed && Math.hypot(next.x - followed.x, next.z - followed.z) > (C.cut_beyond || 30);
+    const first = !followed;
     followed = next; followSince = now;
-    if (first || far) {                                             // a cut, not a flight across the city
-      const d = first ? null : camera.position.clone().sub(controls.target);
+    if (first) {                                                    // the first one is a cut: the eye comes down to the street
       controls.target.set(next.x, 0.6, next.z);
-      if (d) camera.position.copy(controls.target).add(d);
-      else camera.position.copy(controls.target).addScaledVector(new THREE.Vector3(1, C.height || 0.7, 1).normalize(), C.distance || 11);
+      camera.position.copy(controls.target).addScaledVector(new THREE.Vector3(1, C.height || 0.7, 1).normalize(), C.distance || 11);
+      glide = null;
+    } else {                                                        // after that the eye glides to the next one, however far (Daniel, 2026-12-16), rising over the roofs on the way
+      const dist = Math.hypot(next.x - controls.target.x, next.z - controls.target.z);
+      glide = { x: controls.target.x, z: controls.target.z, t0: now, lift: 0,
+                dur: Math.max(C.glide_min_s || 1.2, Math.min(C.glide_max_s || 6, dist / (C.glide_speed || 30))) * 1000,
+                arc: Math.min(C.glide_lift_max || 60, dist * (C.glide_lift || 0.3)) };
+      followSince = now + glide.dur;                               // the stay, and the line's time, count from when the eye arrives
+      if (spoke && SHOT !== 'follow') next.bubbleUntil = followSince + (C.bubble_s || 9) * 1000;
     }
     renderHud();
   }
@@ -1420,14 +1428,22 @@ function pickFollowed(now) {
 function updateFollow(dt, now) {
   pickFollowed(now);
   if (!followed) return;
-  const ramp = Math.min(1, (now - followSince) / (((VOX.camera || {}).ease_in_s || 1.2) * 1000));   // a glide starts slowly and ends slowly
-  const k = (1 - Math.exp(-dt * ((VOX.camera || {}).ease || 3))) * ramp * ramp, dx = (followed.x - controls.target.x) * k, dz = (followed.z - controls.target.z) * k;
+  let dx, dz;
+  if (glide) {                                                      // a glide starts slowly and ends slowly, in a time set by its length
+    const u = Math.min(1, (now - glide.t0) / glide.dur), e = u * u * (3 - 2 * u), lift = glide.arc * Math.sin(Math.PI * u);
+    dx = glide.x + (followed.x - glide.x) * e - controls.target.x; dz = glide.z + (followed.z - glide.z) * e - controls.target.z;
+    camera.position.y += lift - glide.lift; glide.lift = lift;
+    if (u >= 1) glide = null;
+  } else {
+    const k = 1 - Math.exp(-dt * ((VOX.camera || {}).ease || 3));
+    dx = (followed.x - controls.target.x) * k; dz = (followed.z - controls.target.z) * k;
+  }
   controls.target.x += dx; controls.target.z += dz; camera.position.x += dx; camera.position.z += dz;
 }
 /* Day light from the turn's season (plan step 2.5): light.seasons in studio/voxels.json gives each season its sky, haze,
    sun and strengths; the light eases to them. The sun does not move, so the city's shadow is not drawn again. */
 const lightGoal = { sky: new THREE.Color(), fog: new THREE.Color(), sun: new THREE.Color(), ambient: new THREE.Color(), sunPower: 2.2, skyPower: 1.1, on: false };
-let seasonNow = 0;
+let seasonNow = '';
 function setSeason(n, at_once) {
   const L = VOX.light, S = ((L.seasons || {})[String(n)]) || {};
   seasonNow = n;
