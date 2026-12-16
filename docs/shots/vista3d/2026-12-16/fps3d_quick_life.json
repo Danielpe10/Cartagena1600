@@ -1,0 +1,70 @@
+{
+ "when": "2026-12-16T23:23:17.856Z",
+ "server": "http://127.0.0.1:5000",
+ "set": "quick",
+ "rows": [
+  {
+   "name": "once, plaza",
+   "query": "perf=1&auto=0",
+   "frames": 810,
+   "avg_ms": 9.9,
+   "fps": 100.8,
+   "p95_ms": 15.2,
+   "worst_ms": 47.3,
+   "move_ms": 3.48,
+   "draw_ms": 4.42,
+   "labels_ms": 0.25,
+   "calls": 7,
+   "triangles": 522188,
+   "people": 107,
+   "shadows": "once",
+   "canvas": [
+    1920,
+    1080
+   ],
+   "gpu": "ANGLE (AMD, AMD Radeon(TM) Vega 8 Graphics (0x000015D8) Direct3D11 vs_5_0 ps_5_0, D3D11)"
+  },
+  {
+   "name": "every frame, plaza",
+   "query": "perf=1&auto=0&shadows=frame",
+   "frames": 671,
+   "avg_ms": 12.2,
+   "fps": 81.8,
+   "p95_ms": 18.5,
+   "worst_ms": 76,
+   "move_ms": 3.4,
+   "draw_ms": 6.64,
+   "labels_ms": 0.18,
+   "calls": 10,
+   "triangles": 1035546,
+   "people": 107,
+   "shadows": "frame",
+   "canvas": [
+    1920,
+    1080
+   ],
+   "gpu": "ANGLE (AMD, AMD Radeon(TM) Vega 8 Graphics (0x000015D8) Direct3D11 vs_5_0 ps_5_0, D3D11)"
+  },
+  {
+   "name": "no shadows, plaza",
+   "query": "perf=1&auto=0&shadows=off",
+   "frames": 967,
+   "avg_ms": 8.3,
+   "fps": 120.8,
+   "p95_ms": 14.2,
+   "worst_ms": 27.1,
+   "move_ms": 3.47,
+   "draw_ms": 2.32,
+   "labels_ms": 0.2,
+   "calls": 7,
+   "triangles": 522188,
+   "people": 107,
+   "shadows": "off",
+   "canvas": [
+    1920,
+    1080
+   ],
+   "gpu": "ANGLE (AMD, AMD Radeon(TM) Vega 8 Graphics (0x000015D8) Direct3D11 vs_5_0 ps_5_0, D3D11)"
+  }
+ ]
+}
