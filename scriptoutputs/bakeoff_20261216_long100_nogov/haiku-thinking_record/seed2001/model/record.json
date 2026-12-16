@@ -1,0 +1,21 @@
+{
+ "streams": {
+  "turns": 100,
+  "calls": 121,
+  "journal": 121,
+  "orders": 113,
+  "decisions": 98,
+  "memory": 64,
+  "messages": 4
+ },
+ "writes_failed": 0,
+ "finished": "2026-12-16 18:38:50",
+ "seed": 2001,
+ "turns": 100,
+ "cast": [
+  "Casa Aguirre",
+  "Compañía de Algodón"
+ ],
+ "provider": "anthropic",
+ "budget_stopped_turn": null
+}
