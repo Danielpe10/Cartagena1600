@@ -219,9 +219,9 @@ function buildHouse(p, sp, rule, H) {
     let wx0 = x0, wx1 = x1, wz0 = z0, wz1 = z1;
     if (alongX) { if (far) { mx1 = x1 - cut; wx0 = mx1; } else { mx0 = x0 + cut; wx1 = mx0; } }
     else if (far) { mz0 = z0 + cut; wz1 = mz0; } else { mz1 = z1 - cut; wz0 = mz1; }
-    roofed(wx0, wz0, wx1, wz1, Hw, rule.roof, wallCol, jit - 0.02);
+    roofed(wx0, wz0, wx1, wz1, Hw, rule.roof, wallCol, jit - 0.02, spec.scorched);
   }
-  const Hb = roofed(mx0, mz0, mx1, mz1, H, rule.roof, wallCol, jit);
+  const Hb = roofed(mx0, mz0, mx1, mz1, H, rule.roof, wallCol, jit, spec.scorched);
   if (rule.body !== 'lime' && rule.body !== 'stone') return;       // huts and stalls: no door, window or balcony
   const W = K.wood || {}, cx = (mx0 + mx1) / 2, wide = mx1 - mx0, two = Hb >= 1.4;
   const front = (xa, ya, xb, yb, col, out) => box(xa, ya, mz1, xb, yb, mz1 + out, col);   // on the street face the camera sees
@@ -254,14 +254,18 @@ function kitFor(id) {
   for (const k of ((VOX.kit || {}).houses) || []) if (k.prefix.some(pre => id.startsWith(pre))) return k;
   return {};
 }
-// a body with a stepped gable along its long side, the courses in two tones; gives back the height of the walls
-function roofed(x0, z0, x1, z1, H, roof, wallCol, jit) {
-  const roofCol = VOX.roofs[roof] || VOX.roofs.tile;
+// a body with a stepped gable along its long side, the courses in two tones; gives back the height of the walls.
+// A scorched house (1586) keeps its walls: its roof is charred and the upper courses have fallen in.
+function roofed(x0, z0, x1, z1, H, roof, wallCol, jit, scorched) {
+  const S = scorched ? ((VOX.kit || {}).scorched || {}) : null;
+  const roofCol = S ? (S.roof || '#4a3328') : (VOX.roofs[roof] || VOX.roofs.tile);
   const steps = Math.max(1, Math.round(H * VOX.scale.roof_share / B)), Hb = snapB(H - steps * B);
   box(x0, 0, z0, x1, Hb, z1, wallCol, jit);
   const alongX = (x1 - x0) >= (z1 - z0), o = roof === 'thatch' ? B : B * 0.5;
   const half = (alongX ? (z1 - z0) : (x1 - x0)) / 2 + o, cut = half / (steps + 0.6);
-  for (let i = 0; i < steps; i++) {
+  const kept = S ? Math.max(1, Math.ceil(steps * (S.roof_left == null ? 0.5 : S.roof_left))) : steps;
+  if (S) box(x0 + B, Hb, z0 + B, x1 - B, Hb + 0.02, z1 - B, S.inside || '#2a211c');          // the burnt-out inside, seen through the hole
+  for (let i = 0; i < kept; i++) {
     const y0 = Hb + i * B, y1 = y0 + B, k = i * cut, tone = jit - (i % 2 ? 0.045 : 0) - i * 0.008;
     if (alongX) box(x0 - o, y0, z0 - o + k, x1 + o, y1, z1 + o - k, roofCol, tone);
     else box(x0 - o + k, y0, z0 - o, x1 + o - k, y1, z1 + o, roofCol, tone);
