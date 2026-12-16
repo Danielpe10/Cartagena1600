@@ -161,7 +161,7 @@ What is lost today, from `c1600/brain/house_memory.py` and `c1600/systems/relati
 
 ## 7. Rulings (Daniel, 2026-12-15)
 
-All four questions asked here are answered. They are not yet in the index `DECISIONS.md`: pull request 75 already takes the next number there (A28), so the index line is added once that lands.
+All four questions asked here are answered. They are in the index `DECISIONS.md` as A29 (A28 is left to pull request 75, open when this was written).
 
 | # | Question | Ruling |
 |---|---|---|
