@@ -57,6 +57,7 @@ One line per ruling, with its date and the place it was recorded. **The source d
 | E42 | 2026-12-16 | The fleet brings people, not a flat demand multiplier: 4,000 to start, against a town of 8,000 | Daniel, 2026-12-16, in session; `PLAN_FLEET_WATER_ABASTO_CENSOS.md` §6 ("4000+ok") | In progress on branch `fleet-people` (plan step 1) |
 | E43 | 2026-12-16 | Water is a traded good (cisterns, a dry season), not a city gauge | Daniel, 2026-12-16, in session; `PLAN_FLEET_WATER_ABASTO_CENSOS.md` §6 ("good") | Ruled, not yet built (plan step 2) |
 | E44 | 2026-12-16 | The abasto starts with meat, and its machinery serves any staple ("we need to scope to be for more goods") | Daniel, 2026-12-16, in session; `PLAN_FLEET_WATER_ABASTO_CENSOS.md` §6 | Ruled, not yet built (plan step 3; builds on the obligado, `ECONOMY_REVIEW_2026-12-09.md` §8b) |
+| E45 | 2026-12-16 | A class is promoted on its money per head, not on the size of its pool, and the promoted take their share of the money with them | Daniel, 2026-12-16, in session ("fix promotion per head first, then qa"); `ECONOMY_JOURNAL.md` 2026-12-16 | Built on branch `fleet-people` (`Town.allocate_strata_income`); the per-head mark is the builder's reading: the cap over the class's usual share of `DEMAND_SCALE_POP` |
 
 ### Agents
 | # | Date | Ruling | Source | Carried out (per the source) |

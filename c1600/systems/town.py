@@ -217,19 +217,30 @@ class Town:
         """The fleet's people who sleep ashore and so need a roof (FLEET_LODGED_SHARE)."""
         return self.fleet_ashore * config.FLEET_LODGED_SHARE
 
+    def fleet_buying(self, cls: str) -> float:
+        """The fleet's people of class `cls` who still buy: those whose class's stake is not spent.
+        Once it is, they stay ashore (and lodge) but buy nothing more (QA 2026-12-16, F2)."""
+        people = (getattr(self, "fleet_people", None) or {}).get(cls, 0.0)
+        stake = (getattr(self, "fleet_stake", None) or {}).get(cls, 0.0)
+        return people if stake > 1e-9 else 0.0
+
     def consumers(self, cls: str) -> float:
-        """People who buy as class `cls` this turn: its residents and the fleet's visitors of the class."""
-        return (self.population * self.strata_fracs.get(cls, 0.0)
-                + (getattr(self, "fleet_people", None) or {}).get(cls, 0.0))
+        """People who buy as class `cls` this turn: its residents and the fleet's visitors still buying."""
+        return self.population * self.strata_fracs.get(cls, 0.0) + self.fleet_buying(cls)
+
+    def residents_share(self, cls: str) -> float:
+        """The residents' share of what class `cls` buys (1.0 with no visitor buying)."""
+        n = self.consumers(cls)
+        return self.population * self.strata_fracs.get(cls, 0.0) / n if n > 0 else 1.0
 
     @property
     def consumer_population(self) -> float:
-        """Everyone who buys in the plaza this turn: residents and the fleet's people."""
-        return self.population + self.fleet_ashore
+        """Everyone who buys in the plaza this turn: residents and the fleet's people still buying."""
+        return self.population + sum(self.fleet_buying(c) for c in self.strata_fracs)
 
     def consumer_fracs(self) -> Dict[str, float]:
-        """Each class's share of the buyers. With the fleet away it is strata_fracs itself."""
-        if self.fleet_ashore <= 0:
+        """Each class's share of the buyers. With no visitor buying it is strata_fracs itself."""
+        if self.consumer_population <= self.population:
             return self.strata_fracs
         tot = max(1e-9, self.consumer_population)
         return {c: self.consumers(c) / tot for c in self.strata_fracs}
@@ -262,7 +273,8 @@ class Town:
         their stake. The class's purse is one purse; this only keeps count of what they still hold."""
         self._fleet_books()
         spent = getattr(self, "strata_spent_this_turn", None) or {}
-        for c, n in self.fleet_people.items():
+        for c in self.fleet_people:
+            n = self.fleet_buying(c)
             if n <= 0:
                 continue
             share = n / max(1e-9, self.consumers(c))
@@ -950,8 +962,9 @@ class Town:
             for g, demanded in b.items():
                 if self.class_bought:
                     # What this class bought with its own purse, and what its substitutes met (E39).
-                    filled = min(demanded, self.class_bought.get(stratum, {}).get(g, 0.0)
-                                 + self.class_substituted.get(stratum, {}).get(g, 0.0))
+                    # Only the residents' share: the fleet's people buy as the class but are not its contentment.
+                    filled = min(demanded, (self.class_bought.get(stratum, {}).get(g, 0.0)
+                                 + self.class_substituted.get(stratum, {}).get(g, 0.0)) * self.residents_share(stratum))
                 else:
                     bought = max(0.0, self._last_demand.get(g, 0.0) - unmet_demand.get(g, 0.0))
                     bought += self.substituted.get(g, 0.0)     # met by its substitute (config.SUBSTITUTES)
@@ -1102,7 +1115,8 @@ class Town:
         }
         # fullness[s] ∈ [0, 1] — fraction of cap the pool currently holds
         fullness = {
-            s: min(1.0, self.strata_gold[s] / max(1.0, caps[s]))
+            s: min(1.0, max(0.0, self.strata_gold[s] - (getattr(self, "fleet_stake", None) or {}).get(s, 0.0))
+                   / max(1.0, caps[s]))                  # the residents' money: the fleet's stake left out, as in promotion
             for s in ("poor", "middle", "high")
         }
         # good_boost[good] = multiplier to apply to that good's demand

@@ -1858,6 +1858,9 @@ class SimEngine:
         gone they sail with what they did not spend (town.fleet_sail). Their money comes from abroad
         and goes back there, through the ledger. A landing may bring yellow fever (events.fleet_fever)."""
         from c1600.sim import events as _events
+        for ev in self.active_events:                            # a world saved before E42 holds the fleet at 1.8
+            if getattr(ev, "name", None) == _events.TREASURE_FLEET.name:
+                ev.demand_mult = _events.TREASURE_FLEET.demand_mult
         if _events.fleet_in_port(self.active_events):
             brought = self.town.fleet_land(_events.TREASURE_FLEET.duration)
             if brought > 0:

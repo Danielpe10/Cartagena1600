@@ -183,3 +183,75 @@ def test_the_fleets_stake_does_not_count_toward_promotion(monkeypatch):
     t = _promotion_town(8000, own + 10000.0, stake=10000.0)
     _turn_end(t, monkeypatch)
     assert t.strata_fracs["middle"] == config.STRATA_MIDDLE_SHARE
+
+
+# ── QA 2026-12-16 (docs/reviews/2026-12-16_c16-qa_fleet-people.md) ──────────────────────────
+from c1600.systems import needs
+
+
+def test_f1_what_the_visitors_buy_is_not_the_residents_contentment():
+    t = _town()
+    t.fleet_land(2)
+    share = t.residents_share("poor")
+    assert 0 < share < 1
+    t.class_bought = {"poor": {"bread": 1e6}, "middle": {}, "high": {}}
+    t.class_substituted = {"poor": {}, "middle": {}, "high": {}}
+    t.update_happiness({})
+    basket = t.strata_demand["poor"]["bread"]
+    t.class_bought = {"poor": {"bread": basket}, "middle": {}, "high": {}}
+    t.update_happiness({})
+    assert abs(t.strata_filled["poor"]["bread"] - round(basket * share, 2)) < 0.02
+
+
+def test_f2_once_their_stake_is_spent_they_stop_buying_but_still_lodge():
+    t = _town()
+    t.housing_capacity = t.population
+    t.fleet_land(2)
+    rent = t.rent_per_turn
+    t.fleet_stake["poor"] = 0.0
+    assert t.fleet_buying("poor") == 0.0 and t.fleet_buying("middle") > 0
+    assert t.consumers("poor") == t.population * t.strata_fracs["poor"]
+    assert round(t.fleet_ashore) == config.FLEET_PEOPLE and t.rent_per_turn == rent
+    for c in t.fleet_stake:
+        t.fleet_stake[c] = 0.0
+    assert t.consumer_population == t.population and t.consumer_fracs() is t.strata_fracs
+
+
+def test_f3_the_visitors_change_who_buys_each_good():
+    t = _town()
+    before = t.class_shares()
+    t.fleet_land(2)
+    after = t.class_shares()
+    good = next(g for g, s in before.items() if 0 < s.get("poor", 0) < 1)
+    assert after[good]["poor"] > before[good]["poor"]       # 80% of the visitors buy as the poor
+
+
+def test_f3_the_needs_count_the_visitors():
+    t = _town()
+    before = needs.headcount_ratio(t, "poor")
+    t.fleet_land(2)
+    n = config.FLEET_PEOPLE * config.FLEET_PEOPLE_SHARE["poor"]
+    assert abs(needs.headcount_ratio(t, "poor") - before * (1 + n / (t.population * t.strata_fracs["poor"]))) < 1e-9
+
+
+def test_f3_a_fever_the_landing_brings_runs_in_the_city(monkeypatch):
+    monkeypatch.setattr(config, "FLEET_FEVER_CHANCE", 1.0)
+    with golden.clean_room():
+        e = SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")
+        for _ in range(12):
+            log = e.run_turn()
+            if any(x["name"] == events.YELLOW_FEVER.name and "fleet" in x["description"] for x in log["events"]):
+                assert any(getattr(ev, "name", None) == events.YELLOW_FEVER.name for ev in e.active_events)
+                return
+    raise AssertionError("no landing brought the fever in 12 turns")
+
+
+def test_f4_a_fleet_saved_before_e42_loses_its_old_multiplier():
+    with golden.clean_room():
+        e = SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")
+        old = copy.deepcopy(events.TREASURE_FLEET)
+        old.demand_mult = 1.8
+        e.active_events.append(old)
+        e._fleet_people(e.turn, {"events": []})
+        assert old.demand_mult == events.TREASURE_FLEET.demand_mult
+        assert round(e.town.fleet_ashore) == config.FLEET_PEOPLE

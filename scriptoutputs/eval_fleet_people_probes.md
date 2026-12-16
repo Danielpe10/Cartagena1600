@@ -206,3 +206,48 @@ with golden.clean_room():
     for v, g in rows:
         print("%-14s asked %7.0f got %7.0f  short value %8.0f" % (g, want[g], got.get(g, 0), v))
 ```
+
+## After QA (2026-12-16), run in the image `cartagena-game` (Python 3.12)
+
+The probes above ran on the laptop's Python 3.9; QA found the image gives slightly different figures from turn 75 on (finding F5). These are the branch after the QA fixes, in the image.
+
+### where.py 1700
+
+```
+25 money 68880 houses 51472 purses {'poor': 3036, 'middle': 8240, 'high': 659} treasury 399 housefund 374 pending 159 fleet net 4173 bankrupt 0
+50 money 91102 houses 68426 purses {'poor': 1396, 'middle': 15750, 'high': 1199} treasury 553 housefund 584 pending 201 fleet net 13402 bankrupt 0
+75 money 122016 houses 91125 purses {'poor': 845, 'middle': 22481, 'high': 1749} treasury 1624 housefund 175 pending 201 fleet net 20955 bankrupt 0
+100 money 153174 houses 111037 purses {'poor': 1094, 'middle': 31311, 'high': 1075} treasury 1892 housefund 90 pending 228 fleet net 24856 bankrupt 0
+125 money 185047 houses 137950 purses {'poor': 1602, 'middle': 37172, 'high': 1050} treasury 1814 housefund 62 pending 196 fleet net 27276 bankrupt 0
+150 money 220741 houses 161825 purses {'poor': 1103, 'middle': 47476, 'high': 1337} treasury 2217 housefund 1112 pending 222 fleet net 32423 bankrupt 2
+175 money 262491 houses 191727 purses {'poor': 1109, 'middle': 56237, 'high': 1786} treasury 2246 housefund 2100 pending 720 fleet net 39840 bankrupt 2
+200 money 307575 houses 230047 purses {'poor': 1158, 'middle': 64530, 'high': 1618} treasury 2502 housefund 2100 pending 325 fleet net 43457 bankrupt 3
+```
+
+### short.py
+
+```
+smoked_fish    asked     969 got     215  short value     8297
+bread          asked    1052 got     427  short value     7662
+sausages       asked     992 got     545  short value     4778
+clothing       asked     561 got     483  short value     1625
+cured_meat     asked     678 got     420  short value     1445
+fresh_fish     asked     645 got     435  short value      810
+cloth          asked     271 got     189  short value      745
+grain          asked     793 got     309  short value      658
+```
+
+### mid.py (to turn 200)
+
+```
+20 mid gold 6899 inc 788.29 spent 627.95 fracs {'poor': 0.6, 'middle': 0.3, 'high': 0.1} ashore 4000 asked 81.2 filled 37.9
+40 mid gold 13172 inc 927.05 spent 618.53 fracs {'poor': 0.6, 'middle': 0.277, 'high': 0.123} ashore 4000 asked 84.9 filled 49.6
+60 mid gold 17723 inc 1220.64 spent 871.61 fracs {'poor': 0.6, 'middle': 0.24, 'high': 0.16} ashore 0 asked 101.5 filled 76.0
+80 mid gold 24228 inc 1454.51 spent 919.54 fracs {'poor': 0.6, 'middle': 0.213, 'high': 0.187} ashore 0 asked 128.7 filled 89.1
+100 mid gold 31311 inc 1491.82 spent 1267.59 fracs {'poor': 0.6, 'middle': 0.185, 'high': 0.215} ashore 4000 asked 161.3 filled 106.4
+120 mid gold 35576 inc 1382.59 spent 1001.38 fracs {'poor': 0.6, 'middle': 0.161, 'high': 0.239} ashore 0 asked 181.8 filled 98.0
+140 mid gold 42875 inc 1586.29 spent 1493.27 fracs {'poor': 0.6, 'middle': 0.15, 'high': 0.25} ashore 4000 asked 213.1 filled 113.5
+160 mid gold 50794 inc 1532.14 spent 1978.38 fracs {'poor': 0.6, 'middle': 0.15, 'high': 0.25} ashore 4000 asked 234.4 filled 147.6
+180 mid gold 57843 inc 1518.96 spent 1481.87 fracs {'poor': 0.6, 'middle': 0.15, 'high': 0.25} ashore 4000 asked 249.8 filled 103.6
+200 mid gold 64530 inc 1583.6 spent 1410.63 fracs {'poor': 0.6, 'middle': 0.15, 'high': 0.25} ashore 4000 asked 253.9 filled 101.2
+```

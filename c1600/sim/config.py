@@ -1621,7 +1621,7 @@ STRATA_DEMAND_BOOST_HIGH:   float = 0.40
 # population graduates to the next stratum up, and takes its share of the money with it.
 # Per head since 2026-12-16 (Daniel): a pool read whole made a shrinking class look ever
 # richer and promoted it again (ECONOMY_JOURNAL.md, 2026-12-16). The fleet's stake is not counted.
-STRATA_PROMOTE_FULLNESS:    float = 0.90   # pool must be ≥ 90 % full to trigger
+STRATA_PROMOTE_FULLNESS:    float = 0.90   # money per head must be ≥ 90 % of the cap's money per head to trigger
 STRATA_PROMOTE_STREAK:      int   = 3      # consecutive turns needed before promoting
 STRATA_PROMOTE_RATE:        float = 0.02   # fraction of stratum that promotes per event
 STRATA_PROMOTE_MIN_FRAC:    float = 0.05   # minimum fraction any stratum may shrink to

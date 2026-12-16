@@ -522,3 +522,16 @@ The fixes have not had a re-check.
   - Tests: `tests/test_fleet_people.py` (promotion: a class rich per head is promoted and its money moves with it, conserving the total; a full pool over many people is not promoted; the fleet's stake does not count).
 - **Review.** c16-qa next.
 - **Open.** The staples' supply: the middle class's idle money is unmet demand for bread, sausages and fish. This is the abasto's ground (plan step 3) and E37's ("make more productive staple works").
+
+### 2026-12-16 — QA on the fleet's people: AMBER, fixed (branch `fleet-people`)
+
+- **Review.** `docs/reviews/2026-12-16_c16-qa_fleet-people.md` (Tomás, AMBER). Fixed:
+  - F1: a class's contentment counted what the visitors bought. Now its residents' share only (`Town.residents_share`).
+  - F2: visitors kept buying from their class's purse once their stake was spent. Now they stop buying (`Town.fleet_buying`) and stay ashore, lodging, until the fleet sails. **The builder's default; Daniel to confirm.**
+  - F3: tests for the visitors in `class_shares`, in the needs' headcount, and for a fever the landing brings reaching the city.
+  - F4: a fleet event from a world saved before E42 keeps 1.8; the engine now resets it.
+  - F5: the probes ran on the laptop's Python 3.9; the image's figures are appended to `eval_fleet_people_probes.md`. Every figure below is from the image.
+  - F6: the config comment, the plan's briefing line, ruling E45 in `DECISIONS.md`, and the middle class's contentment (below).
+  - F7: the demand's wealth boost leaves the fleet's stake out, as promotion does.
+- **Evidence.** Scorecard `eval_econ_fleet-people-qa1.md` against `main` 1bf8a60: houses failed at the end 3.17 → 3.67 (19 → 22; by seed 0/2/6/3/3/5 → 3/2/6/4/3/4); at turn 100 0.33 → 0.17. Spending ÷ asked 0.343 → 0.389. Contentment 0.695 → 0.686; **by class: poor 0.702 → 0.704, middle 0.704 → 0.552, high 0.623 → 0.724**. Hands ÷ room 0.476 → 0.460. Houses' share of the money 0.931 → 0.762. No unexplained money. The middle's contentment falls because it gets less of the staples (turns 41-100: smoked fish 215 of 969, bread 427 of 1,052) and the high class grows to its cap of 25%; its purse ends at 64,530 on seed 1700.
+- **Open.** The staples' supply (plan step 3, E37). Daniel: F2's default.

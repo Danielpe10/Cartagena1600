@@ -20,11 +20,12 @@ Order: **1 → 2 → 3 → 4.** The fleet makes the demand water and meat must m
 The city of c. 1600 had 4,000-6,000 settled people and swelled to 10,000-15,000 while the galleons were in. The game's town is 8,000; the fleet brings **4,000** (E42).
 
 - **Who.** `config.FLEET_PEOPLE` = 4,000, split by `FLEET_PEOPLE_SHARE` into the three classes (mostly poor: sailors and soldiers; some middle: officers and passengers; a few high: fleet merchants). They are not `town.population`: they are not born, do not die, do not work and do not vote. They stay while the fleet's event lasts.
-- **What they buy.** They count as consumers of their class: the class's headcount in demand (`needs.headcount_ratio`, `Town.consumer_demand`) is its residents plus its visitors. This replaces the flat 1.8 on everyone.
+- **What they buy.** While their class's stake lasts (once it is spent they stay ashore but buy nothing; QA 2026-12-16, F2), they count as consumers of their class: the class's headcount in demand (`needs.headcount_ratio`, `Town.consumer_demand`) is its residents plus its visitors. This replaces the flat 1.8 on everyone.
 - **Their money.** On landing each class's visitors bring a stake from abroad into the class's purse (`ledger.outside(EXTERIOR, …)`). Each turn their share of the class's spending is taken from the stake. When the fleet sails, what is left of the stake leaves with it, through the same outside account. No peso is made or lost.
+- **Contentment.** Theirs is not counted: a class's contentment is its residents' share of what the class bought (QA 2026-12-16, F1).
 - **Lodging.** A share of them sleep ashore (`FLEET_LODGED_SHARE`); they press on housing, so rents rise (`rent_pressure`) and the slum index with them.
 - **Fever.** While the fleet is in, a yellow-fever outbreak may start (`FLEET_FEVER_CHANCE`, more with crowding). Later, with `character.py`: a newcomer head (*chapetón*) dies of it more often than one born here.
-- **Agents.** The calendar line of the briefing says how many come, for how long, and what follows (rents up, then the fall when they sail). Houses already are not woken by the fall they have lived through (E15).
+- **Agents.** The calendar line of the briefing says when the fleet comes, how many land, and what follows: more buyers and dearer rents while it stays, and that they sail with it. Houses already are not woken by the fall they have lived through (E15).
 - **Stream.** The turn log's town section carries the visitors; `/spectate` can thicken the waterfront crowd from it (art workstream).
 
 ## 3. Step 2 — water and cisterns (*aljibes*)
