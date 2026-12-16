@@ -13,8 +13,8 @@ container and run across 6 processes, took under 5 minutes and passed the same t
 What it does: packs the files git knows of in this worktree (tracked, and untracked ones that are not ignored;
 so work not yet committed is tested, and logs/ and scriptoutputs/ are left out), streams them into a new
 container of the image `cartagena-game:latest` (docs/DOCKER.md), unpacks them on the container's own disk and
-runs pytest there with pytest-xdist.  The container is removed at the end.  Nothing is written to the worktree,
-so two of these can run at once, on one worktree or several.
+runs pytest there with pytest-xdist.  The container is removed at the end.  Nothing is written on this machine,
+in the worktree or outside it, so two of these can run at once, on one worktree or several.
 
 It needs Docker running and the image built.  The launching Python may be any version from 3.8: it only packs
 files and starts Docker.  If the image has no pytest-xdist (it is in requirements.txt since 2026-12-15; images
@@ -25,7 +25,7 @@ A test that fails here and passes alone has met another test's leftovers: say so
 """
 from __future__ import annotations
 
-import argparse, os, subprocess, sys, tarfile, tempfile, time, uuid
+import argparse, os, subprocess, sys, tarfile, time, uuid
 from typing import List, Optional
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -42,8 +42,10 @@ def files_to_pack(root: str = ROOT) -> List[str]:
     return [n for n in names if os.path.isfile(os.path.join(root, n))]      # a tracked file deleted on disk is left out
 
 
-def pack(root: str, names: List[str], path: str) -> None:
-    with tarfile.open(path, "w") as tar:
+def pack(root: str, names: List[str], out) -> None:
+    """Write the files as one tar stream to `out` (a path, or a file object such as the container's input)."""
+    opened = tarfile.open(out, "w") if isinstance(out, str) else tarfile.open(fileobj=out, mode="w|")
+    with opened as tar:
         for n in names:
             tar.add(os.path.join(root, n), arcname=n, recursive=False)
 
@@ -80,16 +82,23 @@ def main(argv: Optional[List[str]] = None) -> int:
     names = files_to_pack(ROOT)
     name = "c1600-tests-{}".format(uuid.uuid4().hex[:8])
     env = dict(os.environ, MSYS_NO_PATHCONV="1")          # Git Bash must not rewrite the paths in the command
-    fd, tar_path = tempfile.mkstemp(suffix=".tar", prefix="c1600_src_")
-    os.close(fd)
     t0 = time.time()
+    print("{} files; container {}; {} process(es); {}".format(
+        len(names), name, args.workers, "every test" if args.all else "the quick suite"), flush=True)
     try:
-        pack(ROOT, names, tar_path)
-        print("{} files packed in {:.0f} s; container {}; {} process(es); {}".format(
-            len(names), time.time() - t0, name, args.workers, "every test" if args.all else "the quick suite"), flush=True)
-        with open(tar_path, "rb") as src:
-            code = subprocess.run(docker_command(name, args.image, container_script(pytest_args, args.workers, args.all),
-                                                 pytest_args), stdin=src, env=env).returncode
+        # The pack goes straight into the container: no file is written on this machine, inside the tree or out of it.
+        proc = subprocess.Popen(docker_command(name, args.image, container_script(pytest_args, args.workers, args.all),
+                                               pytest_args), stdin=subprocess.PIPE, env=env)
+        try:
+            pack(ROOT, names, proc.stdin)
+        except (BrokenPipeError, OSError):
+            pass                                          # the container ended early; its own output says why
+        finally:
+            try:
+                proc.stdin.close()
+            except OSError:
+                pass
+        code = proc.wait()
     except FileNotFoundError:
         print("Docker was not found. Start Docker Desktop, or run the tests with your own Python 3.12.")
         return 2
@@ -97,11 +106,6 @@ def main(argv: Optional[List[str]] = None) -> int:
         subprocess.run(["docker", "rm", "-f", name], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=env)
         print("Stopped; container {} removed.".format(name))
         return 130
-    finally:
-        try:
-            os.remove(tar_path)
-        except OSError:
-            pass
     print("Finished in {:.0f} s, exit code {}.".format(time.time() - t0, code))
     return code
 

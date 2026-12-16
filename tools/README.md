@@ -5,6 +5,7 @@ Never imported by the game. Each script says how to run it in its header; run th
 | Script | For |
 |---|---|
 | `golden.py` | The golden run: check, or `--update "why"` |
+| `review_rounds.py` | Counts the review rounds on each topic from the notes in `docs/reviews/`, how each ended, and marks a topic at its third round (`docs/DECISIONS.md` C15) |
 | `test_fast.py` | The test suite on Python 3.12 across several processors, in a throwaway container of the game's Docker image; tests the worktree as it is on disk and writes nothing to it. For a machine where the suite is slow |
 | `live_run.ps1` | A live watched run from PowerShell: provider, cast (eight by default, ruling A20), turns, spend ceiling and seconds a turn (`-Speed`, 25) as parameters; reads the key from `.env` |
 | `full_run.ps1`, `full_run_drive.py` | A full live run that can be left alone: opens the server through `live_run.ps1` in a second window and steps the run itself to the last turn (100 by default, spend ceiling 10 USD, ruling A27), whether or not the browser tab is on screen; one line a turn; asks Windows not to sleep |
