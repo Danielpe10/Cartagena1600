@@ -40,6 +40,7 @@ from typing import List, Optional
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 IMAGE = "cartagena-game:latest"
 XDIST = "pytest-xdist==3.9.0"            # the pin in requirements.txt; fetched only when the image lacks it
+ENDED_WITHIN = 5                         # seconds given to Docker to end, before a failed pack is called our own fault
 SETUP_FAILED = 90                        # the container could not unpack or fetch the plug-in: no test ran
 WORK = "/tmp/src"                        # on the container's own disk: a bind mount is slower and can be written to
 
@@ -119,7 +120,11 @@ def main(argv: Optional[List[str]] = None) -> int:
         try:
             pack(ROOT, names, proc.stdin)
         except Exception as e:
-            if proc.poll() is None:                       # the container still waits for the tree: the fault is here.
+            try:                                          # a pipe that broke because Docker gave up (no such image)
+                early = proc.wait(timeout=ENDED_WITHIN)   # shows here a moment before Docker's own exit does
+            except subprocess.TimeoutExpired:
+                early = None
+            if early is None:                             # the container still waits for the tree: the fault is here.
                 remove(name, env)                         # It must not go on with the part it was sent.
                 proc.wait()
                 print("Could not pack the tree ({}: {}). No test was run.".format(type(e).__name__, e))

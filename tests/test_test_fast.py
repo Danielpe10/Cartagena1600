@@ -79,10 +79,9 @@ class _Container:
         import io
         self.stdin, self.code, self.ended, self.cmd = io.BytesIO(), code, ended, None
 
-    def poll(self):
-        return self.code if self.ended else None
-
-    def wait(self):
+    def wait(self, timeout=None):
+        if timeout is not None and not self.ended:
+            raise test_fast.subprocess.TimeoutExpired("docker", timeout)
         return self.code
 
 
@@ -130,6 +129,39 @@ def test_stopping_removes_the_container(monkeypatch, tmp_path):
     def stopped(root, names, out):
         raise KeyboardInterrupt()
     box = _Container(0)
-    box.poll = lambda: 0                                   # whatever the container did, an interrupt is an interrupt
     got, removed = _run_main(monkeypatch, tmp_path, box, pack=stopped)
     assert got == 130 and len(removed) == 1
+
+
+def _sh_and_tar():
+    import shutil
+    return os.name != "nt" and shutil.which("sh") and shutil.which("tar")
+
+
+@pytest.mark.skipif(not _sh_and_tar(), reason="the container's shell line needs sh and tar")
+def test_the_containers_shell_line_unpacks_runs_in_the_tree_and_passes_the_exit_code(tmp_path, monkeypatch):
+    """The line is run, not read: a pytest started by it sits in the unpacked tree, and a bad pack is exit 90."""
+    import subprocess, tarfile
+    src, work = tmp_path / "src", tmp_path / "work"
+    (src / "tests").mkdir(parents=True)
+    (src / "tests" / "test_here.py").write_text(
+        "import os\ndef test_here():\n    assert os.path.samefile(os.getcwd(), {!r})\n"
+        "def test_asked_to_fail():\n    assert not os.environ.get('C1600_FAIL')\n".format(str(work)), encoding="utf-8")
+    with tarfile.open(str(tmp_path / "s.tar"), "w") as tar:
+        tar.add(str(src / "tests" / "test_here.py"), arcname="tests/test_here.py")
+    monkeypatch.setattr(test_fast, "WORK", str(work))
+    script = test_fast.container_script(["tests/test_here.py"], 1, slow=False)
+    env = dict(os.environ, PATH=os.path.dirname(sys.executable) + os.pathsep + os.environ.get("PATH", ""))
+    if not os.path.exists(os.path.join(os.path.dirname(sys.executable), "python")):
+        pytest.skip("this interpreter is not named python")
+
+    def run(stdin_path, **more):
+        with open(stdin_path, "rb") as f:
+            return subprocess.run(["sh", "-c", script, "sh", "tests/test_here.py"], stdin=f, env=dict(env, **more),
+                                  stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    ok = run(str(tmp_path / "s.tar"))
+    assert ok.returncode == 0, ok.stdout.decode("utf-8", "replace")
+    assert run(str(tmp_path / "s.tar"), C1600_FAIL="1").returncode == 1
+    (tmp_path / "bad.tar").write_bytes(b"this is not a tar file" * 100)
+    bad = run(str(tmp_path / "bad.tar"))
+    assert bad.returncode == test_fast.SETUP_FAILED and b"no test ran" in bad.stdout
