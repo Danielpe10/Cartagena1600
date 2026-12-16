@@ -262,3 +262,32 @@ To hold against it:
 - No rain is drawn, and there is no dawn, dusk or night: the season changes the day's light and nothing else.
 - The four seasons' colours are first guesses. Not through QA. Approval of the light is Daniel's.
 
+
+### After studio QA of step 2.5 (`docs/reviews/2026-12-16_studio-qa_vista3d-step25.md`: ship with fixes)
+
+QA drove the view with keys and timed frames, which the builder had not. Fixed here:
+
+- **Who is followed.** Never one of the nameless crowd: with nobody speaking it is a head of house out walking,
+  else any head of house. A line just said takes the eye at once from one who said nothing, and the line stays
+  up for its whole time from when the eye arrives (it could arrive with under two seconds left).
+- **Old lines at page load.** Only the latest turn's lines get a bubble; a page just opened showed every house
+  that had ever spoken (`25_step25_qa_follow_on_load.jpg`: one bubble, on the one followed).
+- **Bubbles at the picture's edge** are kept whole inside it.
+- **The glide** gathers speed over `camera.ease_in_s` (1.2 s) and no longer starts at full speed.
+- **`tools/qa/shots3d.py`** asks for season 2's light, so two runs compare whatever the server's turn.
+- Capital `C` works; the help says `c` again leaves the follow.
+
+Corrections to the account above: the light takes about three seconds to settle, not "a second or two"; the
+season changes every turn, so a year of light passes in four turns; QA's readings were 8.8 ms (1586) and
+13.0 ms (1600) a frame, one each, against the 16.1 ms recorded here.
+
+Checked after the fix, 80 s on the 1586 layer at 6 s a turn with the offline brain: nine people followed, each
+the one who had just spoken, none of the crowd; the eye never inside a building. All eight changes were cuts,
+so the new glide was not seen in that run. The line from the eye to the head was cut by a building or tree in
+43 of 659 samples.
+
+Not done: the speaker can still be hidden behind a building or tree (no line-of-sight check); only one of a
+turn's four lines is followed; bubbles are not kept apart from each other and show for speakers who cannot be
+seen; tags and plain bubbles are small for a stream; right-drag springs back while following. For Daniel to
+rule on: the four season lights, whether the light should change every turn, one voice a turn or all four,
+glide or cut, follow distance and height, bubble size. Not re-checked by QA.

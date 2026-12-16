@@ -1387,7 +1387,7 @@ function applyState(s, first) {
    house: whoever spoke last, once the one it is with has had the time in camera.dwell_s; with nobody speaking, a head
    of house who is out on an errand. It moves the eye and what it looks at by the same step, so turning and zooming by
    hand still work while it follows. */
-let follow = false, followed = null, followSince = 0, speaker = null, speakerAt = 0;
+let follow = false, followed = null, followedSpoke = false, followSince = 0, speaker = null, speakerAt = 0;
 function setFollow(on) {
   follow = on; followed = null;
   document.body.classList.toggle('following', on);
@@ -1395,14 +1395,17 @@ function setFollow(on) {
 }
 function pickFollowed(now) {
   const C = VOX.camera || {}, dwell = (C.dwell_s || 8) * 1000;
-  if (followed && now - followSince < dwell) return;
-  let next = null;
-  if (speaker && speaker !== followed && now - speakerAt < 30000) next = speaker;
-  else if (!followed || (!followed.path.length && now - followSince > 3 * dwell)) {   // nobody new has spoken: someone who is out walking
-    const out = [...actors.values()].filter(a => a.house && a.path.length);
-    next = out.length ? out[Math.floor(now / dwell) % out.length] : (followed || actors.values().next().value || null);
+  const fresh = speaker && speaker !== followed && now - speakerAt < 30000;
+  if (followed && now - followSince < dwell && !(fresh && !followedSpoke)) return;   // a line just said takes the eye at once from one who said nothing; one who spoke keeps the stay
+  let next = null, spoke = false;
+  if (fresh) { next = speaker; spoke = true; }
+  else if (!followed || (!followed.path.length && now - followSince > 3 * dwell)) {   // nobody new has spoken: a head of house who is out walking, else any head of house; never one of the nameless crowd
+    const heads = [...actors.values()].filter(a => a.house), out = heads.filter(a => a.path.length);
+    next = out.length ? out[Math.floor(now / dwell) % out.length] : (followed || heads[0] || null);
   }
   if (next && next !== followed) {
+    followedSpoke = spoke;
+    if (spoke && SHOT !== 'follow') next.bubbleUntil = now + (C.bubble_s || 9) * 1000;   // the line stays up for its whole time from when the eye arrives
     const first = !followed, far = followed && Math.hypot(next.x - followed.x, next.z - followed.z) > (C.cut_beyond || 30);
     followed = next; followSince = now;
     if (first || far) {                                             // a cut, not a flight across the city
@@ -1417,7 +1420,8 @@ function pickFollowed(now) {
 function updateFollow(dt, now) {
   pickFollowed(now);
   if (!followed) return;
-  const k = 1 - Math.exp(-dt * ((VOX.camera || {}).ease || 3)), dx = (followed.x - controls.target.x) * k, dz = (followed.z - controls.target.z) * k;
+  const ramp = Math.min(1, (now - followSince) / (((VOX.camera || {}).ease_in_s || 1.2) * 1000));   // a glide starts slowly and ends slowly
+  const k = (1 - Math.exp(-dt * ((VOX.camera || {}).ease || 3))) * ramp * ramp, dx = (followed.x - controls.target.x) * k, dz = (followed.z - controls.target.z) * k;
   controls.target.x += dx; controls.target.z += dz; camera.position.x += dx; camera.position.z += dz;
 }
 /* Day light from the turn's season (plan step 2.5): light.seasons in studio/voxels.json gives each season its sky, haze,
@@ -1438,11 +1442,12 @@ function easeLight(k) {
   sun.intensity += (lightGoal.sunPower - sun.intensity) * k; hemi.intensity += (lightGoal.skyPower - hemi.intensity) * k;
 }
 function takeThoughts(list) {
+  const latest = Math.max(0, ...(list || []).map(t => t.turn || 0));
   for (const t of list || []) {
     if (t.id <= lastThoughtId) continue;
     lastThoughtId = t.id;
     const a = actors.get(t.name);
-    if (!a || !t.voice) continue;
+    if (!a || !t.voice || (t.turn || 0) < latest) continue;        // only the latest turn's lines: the server keeps old ones, and a page just opened must not show them all at once
     if (!a.bubble) { a.bubble = document.createElement('div'); a.bubble.className = 'bubble'; $('labels').appendChild(a.bubble); }
     a.bubble.innerHTML = '<b>' + esc(t.name) + '</b>«' + esc(t.voice) + '»';
     a.bubbleUntil = SHOT === 'follow' ? Infinity : performance.now() + ((VOX.camera || {}).bubble_s || 9) * 1000;   // a still picture of the follow view keeps the last line up
@@ -1477,11 +1482,12 @@ function moveActor(a, dt, now, t) {
 
 /* ---------------------------------------------------------------- labels, HUD */
 const v3 = new THREE.Vector3();
-function place(el, a, lift) {
+function place(el, a, lift, keep) {
   v3.set(a.x, a.g.userData.top + lift, a.z).project(camera);
   if (v3.z > 1 || Math.abs(v3.x) > 1.1 || Math.abs(v3.y) > 1.1) { el.classList.add('hide'); return; }
   el.classList.remove('hide');
-  el.style.left = ((v3.x + 1) / 2 * window.innerWidth) + 'px';
+  const W = window.innerWidth, x = (v3.x + 1) / 2 * W;
+  el.style.left = (keep ? Math.max(keep, Math.min(W - keep, x)) : x) + 'px';   // a bubble is kept whole inside the picture
   el.style.top = ((1 - v3.y) / 2 * window.innerHeight) + 'px';
 }
 function renderLabels(now) {
@@ -1489,7 +1495,7 @@ function renderLabels(now) {
   for (const a of actors.values()) {                               // a name shows only near the eye: no tags through walls
     const close = near && Math.hypot(a.x - camera.position.x, a.z - camera.position.z) < 28, mine = follow && a === followed, said = a.bubble && now < a.bubbleUntil;
     if (a.tag) { if ((close || mine) && !said) place(a.tag, a, 0.15); else a.tag.classList.add('hide'); }   // the bubble carries the name while it shows
-    if (a.bubble) { a.bubble.classList.toggle('main', mine); if (said && (!follow || mine || close)) place(a.bubble, a, 0.3); else a.bubble.classList.add('hide'); }
+    if (a.bubble) { a.bubble.classList.toggle('main', mine); if (said && (!follow || mine || close)) place(a.bubble, a, 0.3, mine ? 190 : 140); else a.bubble.classList.add('hide'); }
   }
 }
 let fps = 0;
@@ -1580,7 +1586,7 @@ const SHOTS = {                                                     // fixed vie
 window.addEventListener('keydown', e => {
   if (e.key === ' ') { paused = !paused; renderHud(); e.preventDefault(); }
   else if (e.key === 'ArrowRight') step();
-  else if (e.key === 'c') setFollow(!follow);
+  else if (e.key === 'c' || e.key === 'C') setFollow(!follow);
   else if (e.key === 'f') { setFollow(false); fitAll(); }
   else if (e.key === '0') { setFollow(false); goPlaza(); }
   else if (e.key === '+' || e.key === '=') SPEED = Math.max(3, SPEED - 1);

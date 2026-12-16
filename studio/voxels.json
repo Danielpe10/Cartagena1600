@@ -1540,12 +1540,13 @@
     "rejected": []
   },
   "camera": {
-    "about": "The follow camera (plan step 2.5; key c, or ?follow=1). 'distance' is how far the eye stands from the one it follows, in picture tiles; 'height' how high it looks from (0 is level, 1.15 is the city view's angle); 'dwell_s' how long it stays with one speaker before it may go to the next; 'cut_beyond' the distance past which it cuts to the next one and does not fly; 'ease' how quickly it keeps up; 'bubble_s' how long a spoken line stays up.",
+    "about": "The follow camera (plan step 2.5; key c, or ?follow=1). 'distance' is how far the eye stands from the one it follows, in picture tiles; 'height' how high it looks from (0 is level, 1.15 is the city view's angle); 'dwell_s' how long it stays with one speaker before it may go to the next; 'cut_beyond' the distance past which it cuts to the next one and does not fly; 'ease' how quickly it keeps up; 'bubble_s' how long a spoken line stays up. 'ease_in_s' is how long a glide takes to gather speed, so that it does not start at full speed.",
     "distance": 11,
     "height": 0.7,
     "dwell_s": 8,
     "cut_beyond": 30,
     "ease": 3,
-    "bubble_s": 9
+    "bubble_s": 9,
+    "ease_in_s": 1.2
   }
 }
