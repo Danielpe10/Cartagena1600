@@ -245,34 +245,53 @@
         "prefix": [
           "castillo"
         ],
-        "shape": "bastion",
-        "keep": true
+        "shape": "castle"
       },
       {
         "prefix": [
-          "baluarte",
-          "bateria",
-          "boca_puente"
+          "bateria"
+        ],
+        "shape": "battery"
+      },
+      {
+        "prefix": [
+          "baluarte_alto"
+        ],
+        "shape": "bastion",
+        "garita": true
+      },
+      {
+        "prefix": [
+          "baluarte"
         ],
         "shape": "bastion"
       },
       {
         "prefix": [
-          "garita"
+          "boca_puente"
         ],
-        "shape": "garita"
+        "shape": "gate",
+        "scaffold": true
       },
       {
         "prefix": [
-          "torreon"
+          "puerta_alta"
         ],
-        "shape": "tower"
+        "shape": "gate",
+        "towers": true
       },
       {
         "prefix": [
           "puerta"
         ],
         "shape": "gate"
+      },
+      {
+        "prefix": [
+          "muralla_alta"
+        ],
+        "shape": "rampart",
+        "walk": true
       },
       {
         "prefix": [
@@ -323,10 +342,113 @@
       },
       {
         "prefix": [
-          "catedral"
+          "catedral_torre"
         ],
         "shape": "cathedral",
         "tower": "dome"
+      },
+      {
+        "prefix": [
+          "catedral"
+        ],
+        "shape": "cathedral",
+        "tower": "merlon",
+        "cross": true,
+        "bare": true,
+        "plain": true
+      },
+      {
+        "prefix": [
+          "iglesia_santo_domingo"
+        ],
+        "shape": "cathedral",
+        "tower": "cap",
+        "towerWalls": "plaster",
+        "back": true,
+        "rose": true
+      },
+      {
+        "prefix": [
+          "iglesia_trinidad"
+        ],
+        "shape": "cathedral",
+        "tower": "cap",
+        "walls": "white",
+        "base": "plaster",
+        "plain": true,
+        "piers": false
+      },
+      {
+        "prefix": [
+          "iglesia_san_francisco"
+        ],
+        "shape": "convent",
+        "garden": true
+      },
+      {
+        "prefix": [
+          "iglesia_compania",
+          "iglesia_jesuitas"
+        ],
+        "shape": "church",
+        "towers": 2,
+        "walls": "pink"
+      },
+      {
+        "prefix": [
+          "iglesia"
+        ],
+        "shape": "church",
+        "towers": 1
+      },
+      {
+        "prefix": [
+          "convento_huerta"
+        ],
+        "shape": "convent",
+        "huerta": true
+      },
+      {
+        "prefix": [
+          "convento"
+        ],
+        "shape": "convent",
+        "garden": true
+      },
+      {
+        "prefix": [
+          "hospital_lazaro"
+        ],
+        "shape": "lazaret"
+      },
+      {
+        "prefix": [
+          "hospital"
+        ],
+        "shape": "civic",
+        "arcade": true,
+        "hip": true,
+        "belfry": true
+      },
+      {
+        "prefix": [
+          "tinglado"
+        ],
+        "shape": "shed",
+        "roof": "tile",
+        "goods": true
+      },
+      {
+        "prefix": [
+          "garita"
+        ],
+        "shape": "garita"
+      },
+      {
+        "prefix": [
+          "torreon"
+        ],
+        "shape": "tower"
       },
       {
         "prefix": [
@@ -423,51 +545,6 @@
       },
       {
         "prefix": [
-          "iglesia_compania"
-        ],
-        "shape": "church",
-        "towers": 1,
-        "dome": true
-      },
-      {
-        "prefix": [
-          "iglesia_jesuitas"
-        ],
-        "shape": "church",
-        "towers": 2
-      },
-      {
-        "prefix": [
-          "iglesia_trinidad",
-          "iglesia_san_francisco"
-        ],
-        "shape": "church",
-        "towers": 0,
-        "gable": true
-      },
-      {
-        "prefix": [
-          "iglesia"
-        ],
-        "shape": "church",
-        "towers": 1
-      },
-      {
-        "prefix": [
-          "convento_huerta"
-        ],
-        "shape": "convent",
-        "garden": true
-      },
-      {
-        "prefix": [
-          "convento",
-          "hospital"
-        ],
-        "shape": "convent"
-      },
-      {
-        "prefix": [
           "muelle"
         ],
         "shape": "quay"
@@ -490,13 +567,6 @@
           "astillero"
         ],
         "shape": "shipyard"
-      },
-      {
-        "prefix": [
-          "tinglado"
-        ],
-        "shape": "shed",
-        "roof": "thatch"
       },
       {
         "prefix": [
@@ -686,7 +756,16 @@
       "flag": "#b3262b",
       "rise": 0.6,
       "min_blocks": 4,
-      "max_blocks": 12
+      "max_blocks": 12,
+      "earth": "#b08a4a",
+      "battery": "#9a9a94",
+      "white": "#efe8d6"
+    },
+    "castle": {
+      "about": "The castle, by its sprite: a mound, a square of curtain wall, a bastion at each corner with its gun and sentry box, the flag in the yard, a ramp to the gate. Colours are the bastion's."
+    },
+    "battery": {
+      "about": "The low battery, by its sprite: a ring of grey stone with cut corners, guns, a guardhouse under tile. Colours are the bastion's ('battery', 'white')."
     },
     "garita": {
       "about": "The sentry box alone. Colours are the bastion's."
@@ -701,7 +780,7 @@
       "about": "A length of the wall. Colours and height are the bastion's."
     },
     "church": {
-      "about": "Churches (first cut; the cathedral has its own shape since the same day): a nave under tile with buttresses, a stepped front with a great door, and what the rule says: 'towers' (0, 1 or 2), 'gable' (a bell gable), 'dome', 'stump' (the tower broken), 'scaffold'. 'nave' is the share of the sprite's height the nave takes; a tower takes all of it.",
+      "about": "Churches with a front between two towers (the Jesuits' and the Company's, in pink stone: 'walls'), and any church with no rule of its own: a nave under tile with buttresses, a stepped front with a great door, towers as the rule says.",
       "wall": "#e4dac2",
       "stone": "#c2b391",
       "door": "#4a2f1c",
@@ -709,10 +788,11 @@
       "cap": "#b5532f",
       "dome": "#c9a27a",
       "cross": "#3d2a1a",
-      "nave": 0.6
+      "nave": 0.6,
+      "pink": "#e0a98c"
     },
     "cathedral": {
-      "about": "The cathedral, second cut (Daniel, 2026-12-16: closer to the 2D picture), read off static/buildings/catedral_*.png: ochre plaster between grey stone piers on a red base course, a pale carved portal in three tiers, a tile gable, and a tower standing beside the front. The rule says which: 'tower' (dome: finished, cream, under a dome; open: one stage of bells and no top; stub: a stump; merlon; balustrade), 'roof' (broken: the front half open to the sky; rafters: still in frame), 'bare' (stone not yet plastered), 'scaffold', 'basilica' (the great church in stone: a high nave between two aisles, a rose window, three doors, steps), 'works' (walls going up, columns standing).",
+      "about": "The cathedral, second cut (Daniel, 2026-12-16: closer to the 2D picture), read off static/buildings/catedral_*.png: ochre plaster between grey stone piers on a red base course, a pale carved portal in three tiers, a tile gable, and a tower standing beside the front. The rule says which: 'tower' (dome: finished, cream, under a dome; open: one stage of bells and no top; stub: a stump; merlon; balustrade), 'roof' (broken: the front half open to the sky; rafters: still in frame), 'bare' (stone not yet plastered), 'scaffold', 'basilica' (the great church in stone: a high nave between two aisles, a rose window, three doors, steps), 'works' (walls going up, columns standing). Since the check against the sprites the same day it also carries the parish churches that are built like it: 'walls' and 'base' name the plaster, 'plain' gives a plain door under a cross, 'rose' a smaller portal under a round window, 'piers': false leaves the piers off, 'back' puts the tower at the far end, tower 'cap' is a parish tower under four slopes of tile ('towerWalls' its colour), 'cross' a great cross on a merlon tower.",
       "plaster": "#d9a85c",
       "base": "#b86f3f",
       "stone": "#a9a08c",
@@ -724,7 +804,9 @@
       "bell": "#b08a3a",
       "wood": "#a8825a",
       "inside": "#5c5348",
-      "paving": "#c9bfa6"
+      "paving": "#c9bfa6",
+      "white": "#f1ebdc",
+      "pink": "#e0a98c"
     },
     "civic": {
       "about": "Houses of government and of the Crown, second cut (Daniel, 2026-12-16: the first looked sloppy), each read off its sprite in static/buildings/. Two floors under tile. The rule says what it has: 'walls' (white, cream or stone_wall), 'arcade' (a hollow walk behind arches on pillars; 'pillars' names their colour), 'loggia' (arches on the upper floor too; 'rail' for a wooden rail in them), 'gallery' (a wooden gallery on posts over the arcade), 'hip' (a hip roof, else a gable), 'balconies' (boxes: two closed wooden ones under tile; each: one to a window), 'portal' (the door in a stone frame), 'bars', 'arms', 'flag', 'dormer', 'bellgable', 'belfry'.",
@@ -742,7 +824,7 @@
       "flag_cross": "#b3262b"
     },
     "convent": {
-      "about": "Convents and the hospital (first cut): four wings round a cloister yard (with 'garden', a kitchen garden), a bell gable at the front. A plot too small for a yard is built as a plain palace.",
+      "about": "Convents: four wings round a cloister yard (with 'garden', a planted one) and a bell gable at the front; with 'huerta', a long house with a wooden gallery beside a walled kitchen garden. A plot too small for a yard is built as a plain house of government.",
       "wall": "#e8dfc8",
       "stone": "#c2b391",
       "door": "#4a2f1c",
@@ -750,7 +832,12 @@
       "yard": "#c9b88f",
       "garden": "#7d9a54",
       "plants": "#4f7a3a",
-      "rise": 0.6
+      "rise": 0.6,
+      "earth": "#8a6a44",
+      "wood": "#5b3a22"
+    },
+    "lazaret": {
+      "about": "The lepers' hospital, by its sprite: one long low house with a porch on posts, a bell over one end, a fenced yard with its well. Colours are the convent's."
     },
     "quay": {
       "plank": "#8a6a44",
