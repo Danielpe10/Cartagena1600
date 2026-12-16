@@ -380,7 +380,87 @@ function buildShed(p, H, rule) {                                    // a roof on
   const P = VOX.props.shed, e = 0.1;
   roofed(p.c + e, p.r + e, p.c + p.w - e, p.r + p.d - e, H, rule.roof || 'tile', P.post, 0, false, { open: true });
 }
-const SHAPES = { fountain: buildFountain, lantern: buildLantern, column: buildColumn, well: buildWell, cross: buildCross, fence: buildFence, vats: buildVats, shed: buildShed };  // voxels.json kinds.rules -> 'shape'
+/* Ruins and works (Daniel, 2026-12-16: they looked the same, a low grey block with a cube on it). They are opposites:
+   a ruin is what is left, uneven, sooty and strewn; a works is new, level and tidy, with its scaffold and its stacks. */
+function ring(x0, z0, x1, z1, t, seg, each) {                       // walk a wall round a plot in pieces; each(k, side, a, b) gives a piece its height (0: a gap)
+  let k = 0;
+  const side = (s, a0, a1, put) => { const n = Math.max(1, Math.round((a1 - a0) / seg)); for (let i = 0; i < n; i++, k++) { const a = a0 + (a1 - a0) * i / n, b = a0 + (a1 - a0) * (i + 1) / n, h = each(k, s, i, n); if (h > 0) put(a, b, h, k); } };
+  return {
+    run(col, jitOf) {
+      side(0, x0, x1, (a, b, h, q) => box(a, 0, z1 - t, b, h, z1, col, jitOf(q, h)));        // the street face
+      side(1, z0, z1 - t, (a, b, h, q) => box(x1 - t, 0, a, x1, h, b, col, jitOf(q, h)));
+      side(2, x0, x1 - t, (a, b, h, q) => box(a, 0, z0, b, h, z0 + t, col, jitOf(q, h)));
+      side(3, z0 + t, z1 - t, (a, b, h, q) => box(x0, 0, a, x0 + t, h, b, col, jitOf(q, h)));
+    },
+  };
+}
+function strew(x0, z0, x1, z1, n, cols, key) {                      // fallen stones: small blocks of three sizes, placed by the plot's own hash
+  for (let k = 0; k < n; k++) {
+    const h = hash(key + ':' + k), s = B * (0.5 + (h % 3) * 0.25), x = x0 + ((h >>> 4) % 97) / 97 * Math.max(0.01, x1 - x0 - s), z = z0 + ((h >>> 12) % 89) / 89 * Math.max(0.01, z1 - z0 - s);
+    box(x, 0, z, x + s, s * (0.6 + ((h >>> 20) % 3) * 0.3), z + s, cols[h % cols.length], (((h >>> 8) % 5) - 2) * 0.02);
+  }
+}
+function buildRuin(p, H, rule) {
+  const P = VOX.props.ruin, e = 0.1, x0 = p.c + e, x1 = p.c + p.w - e, z0 = p.r + e, z1 = p.r + p.d - e, t = (P.wall_blocks || 1) * B;
+  const key = p.sprite + ':' + p.c + ',' + p.r, top = snapB(H * 0.8), col = rule.body || '#8f8676';
+  box(x0, 0, z0, x1, B * 0.25, z1, P.floor);                        // the burnt floor
+  const tall = hash(key) % 4;                                       // the one corner that still stands to its height
+  ring(x0, z0, x1, z1, t, 2 * B, (k, s, i, n) => {
+    const h = hash(key + '#' + k) % 8, corner = (i === 0 || i === n - 1);
+    if (s === 0 && i === (n >> 1)) return 0;                        // where the door was
+    if (s === tall && i === 0) return top;
+    if (h === 0) return 0;                                          // fallen away
+    return snapB(top * (corner ? 0.7 : [0.15, 0.25, 0.25, 0.4, 0.4, 0.55, 0.7, 0.3][h]));
+  }).run(col, (q, h) => ((hash(key + 'j' + q) % 5) - 2) * 0.02 - (h >= top * 0.55 ? 0.05 : 0));
+  // soot on the tallest corner, a fallen beam, and stones inside and at the foot
+  const cxs = [x0, x1 - t, x0, x0][tall], czs = [z1 - t, z0, z0, z0 + t][tall];
+  box(cxs, top, czs, cxs + t, top + B * 0.5, czs + t, P.soot);
+  if (x1 - x0 > 6 * B) box(x0 + 2 * B, B * 0.25, (z0 + z1) / 2, x1 - 2 * B, B * 0.75, (z0 + z1) / 2 + B * 0.5, P.beam);
+  strew(x0 + t, z0 + t, x1 - t, z1 - t, Math.round(p.w * p.d * 2.5), P.rubble, key);
+  strew(p.c, z1, p.c + p.w, p.r + p.d, Math.round(p.w * 1.5), P.rubble, key + 'f');
+}
+function scaffold(x0, z0, x1, z1, top, P) {                         // poles at the corners and along the long side, a plank deck every three blocks
+  const pw = B * 0.5, alongX = (x1 - x0) >= (z1 - z0), n = Math.max(1, Math.round((alongX ? x1 - x0 : z1 - z0) / (3 * B)));
+  for (let i = 0; i <= n; i++) for (const far of [0, 1]) {
+    const a = i / n, x = alongX ? x0 + (x1 - x0 - pw) * a : (far ? x1 - pw : x0), z = alongX ? (far ? z1 - pw : z0) : z0 + (z1 - z0 - pw) * a;
+    box(x, 0, z, x + pw, top + B, z + pw, P.pole, (i % 2) * 0.03);
+  }
+  for (let y = 3 * B; y <= top + 1e-6; y += 3 * B) box(x0, y, z0, x1, y + B * 0.25, z1, P.plank, ((y / B) % 2) * 0.03);
+}
+function buildScaffold(p, H) {
+  const P = VOX.props.scaffold, e = 0.15;
+  scaffold(p.c + e, p.r + e, p.c + p.w - e, p.r + p.d - e, clampH(H, P), P);
+}
+function stack(x0, z0, x1, z1, P, timber) {                         // stone in a stepped pile, or timber laid in courses crossing each other
+  if (timber) { for (let y = 0; y < 3; y++) { const m = y * B * 0.25; box(x0 + m, y * B * 0.5, z0 + m, x1 - m, (y + 1) * B * 0.5, z1 - m, P.timber, (y % 2) * 0.05 - 0.02); } return; }
+  for (let y = 0; y < 3; y++) { const m = y * B * 0.75; if (x1 - x0 - 2 * m < B || z1 - z0 - 2 * m < B) break; box(x0 + m, y * B, z0 + m, x1 - m, (y + 1) * B, z1 - m, P.stone, (y % 2) * 0.04 - 0.02); }
+}
+function buildStack(p) {
+  const P = VOX.props.stack, e = 0.15, alongX = p.w >= p.d, x0 = p.c + e, x1 = p.c + p.w - e, z0 = p.r + e, z1 = p.r + p.d - e;
+  const mx = (x0 + x1) / 2, mz = (z0 + z1) / 2, g = B * 0.5;
+  if (alongX) { stack(x0, z0, mx - g, z1, P, false); stack(mx + g, z0, x1, z1, P, true); } else { stack(x0, z0, x1, mz - g, P, false); stack(x0, mz + g, x1, z1, P, true); }
+}
+function buildRubble(p) {
+  const P = VOX.props.rubble, e = 0.08, solar = p.sprite.startsWith('solar');
+  box(p.c + e, 0, p.r + e, p.c + p.w - e, B * 0.25, p.r + p.d - e, P.ground);
+  strew(p.c + e, p.r + e, p.c + p.w - e, p.r + p.d - e, Math.round(p.w * p.d * (solar ? 1.5 : 7)), P.stone, p.sprite + p.c + ',' + p.r);
+}
+function buildWorks(p, H, rule) {
+  const P = VOX.props.works, e = 0.1, alongX = p.w >= p.d, t = (P.wall_blocks || 1) * B, col = rule.body || '#d8ccb0';
+  box(p.c + e, 0, p.r + e, p.c + p.w - e, B * 0.25, p.r + p.d - e, P.ground);   // the trodden plot
+  // the walls stand back on one side to leave room for the scaffold, and at the back for the stacks
+  const sc = 2 * B, x0 = p.c + e + (alongX ? 0 : sc), x1 = p.c + p.w - e, z0 = p.r + e + (alongX ? sc : 0), z1 = p.r + p.d - e - 3 * B;
+  const top = Math.max(3 * B, snapB(H * (P.rise || 0.55)));
+  ring(x0, z0, x1, z1, t, 2 * B, (k, s, i, n) => {
+    if (s === 0 && i === (n >> 1)) return 0;                        // the doorway
+    return s >= 2 ? top : top - B;                                  // the back two walls are one course ahead of the front
+  }).run(col, q => (q % 2) * 0.015);
+  if (alongX) scaffold(x0, p.r + e, x1, z0, top, P); else scaffold(p.c + e, z0, x0, z1, top, P);
+  const w = Math.min(4 * B, (x1 - (p.c + e)) / 2 - B * 0.5);        // stone and timber on the street side
+  stack(p.c + e, z1 + B * 0.75, p.c + e + w, p.r + p.d - e, P, false);
+  stack(x1 - w, z1 + B * 0.75, x1, p.r + p.d - e, P, true);
+}
+const SHAPES = { fountain: buildFountain, lantern: buildLantern, column: buildColumn, well: buildWell, cross: buildCross, fence: buildFence, vats: buildVats, shed: buildShed, ruin: buildRuin, works: buildWorks, rubble: buildRubble, stack: buildStack, scaffold: buildScaffold };  // voxels.json kinds.rules -> 'shape'
 function buildPlacements() {
   for (const p of MAP.placements || []) {
     const sp = SPR[p.sprite];

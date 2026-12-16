@@ -128,7 +128,7 @@
   },
   "stone": "#bfae8a",
   "kinds": {
-    "about": "How a sprite id is built in stage 1. 'roof' picks the roof; 'body' is the wall material when it is not a lime-washed house. First match wins; ids are matched by prefix. A rule with 'shape' is not a house: it is built by its own shape (fountain, lantern), with its sizes and colours under 'props'. Since 2026-12-15 (studio QA of the kit): the pillory, wells, crosses, palisades, vats and open sheds have shapes of their own, and every building under construction ('obra') stands as unroofed walls.",
+    "about": "How a sprite id is built in stage 1. 'roof' picks the roof; 'body' is the wall material when it is not a lime-washed house. First match wins; ids are matched by prefix. A rule with 'shape' is not a house: it is built by its own shape (fountain, lantern), with its sizes and colours under 'props'. Since 2026-12-15 (studio QA of the kit): the pillory, wells, crosses, palisades, vats and open sheds have shapes of their own, and every building under construction ('obra') stands as unroofed walls. Since 2026-12-16 (Daniel: ruins and works looked the same): a ruin is broken, sooty walls of uneven height with fallen stones; a works is clean walls of one height with a scaffold and stacked materials; cleared plots, stacked materials and scaffolds have shapes too.",
     "rules": [
       {
         "prefix": [
@@ -190,18 +190,63 @@
       },
       {
         "prefix": [
-          "obra"
+          "obra_bohio",
+          "obra_madera"
         ],
-        "roof": "none",
-        "body": "#cdbf9f"
+        "shape": "works",
+        "body": "#a8875a"
+      },
+      {
+        "prefix": [
+          "obra",
+          "catedral_obra"
+        ],
+        "shape": "works",
+        "body": "#d8ccb0"
+      },
+      {
+        "prefix": [
+          "ruina_bohio",
+          "ruina_madera",
+          "galera_quemada"
+        ],
+        "shape": "ruin",
+        "body": "#6a5646"
+      },
+      {
+        "prefix": [
+          "ruina",
+          "boqueron"
+        ],
+        "shape": "ruin",
+        "body": "#8f8676"
+      },
+      {
+        "prefix": [
+          "escombros",
+          "solar"
+        ],
+        "shape": "rubble"
+      },
+      {
+        "prefix": [
+          "piedras",
+          "materiales"
+        ],
+        "shape": "stack"
+      },
+      {
+        "prefix": [
+          "andamio"
+        ],
+        "shape": "scaffold"
       },
       {
         "prefix": [
           "bohio",
           "choza",
           "rancho",
-          "chamuscada_bohio",
-          "ruina_bohio"
+          "chamuscada_bohio"
         ],
         "roof": "thatch",
         "body": "#a68a5f"
@@ -255,15 +300,7 @@
       },
       {
         "prefix": [
-          "ruina",
-          "escombros",
-          "boqueron",
-          "galera_quemada",
-          "trinchera",
-          "solar",
-          "piedras",
-          "materiales",
-          "andamio"
+          "trinchera"
         ],
         "roof": "none",
         "body": "#6f6558"
@@ -343,6 +380,48 @@
     },
     "shed": {
       "post": "#6b4a2a"
+    },
+    "ruin": {
+      "about": "A ruin: what is left of the walls, at uneven heights with gaps, soot at the broken tops, a burnt floor and fallen stones inside and at the foot. The wall colour is the rule's 'body' (stone or charred wood).",
+      "soot": "#3a332c",
+      "floor": "#5c5348",
+      "rubble": [
+        "#8f8676",
+        "#6f6558",
+        "#a0947e"
+      ],
+      "beam": "#2e2620",
+      "wall_blocks": 1
+    },
+    "works": {
+      "about": "A building going up: new, clean walls of one even height (the back a course ahead of the front) with the doorway left open, a scaffold of poles and planks along one side, and stone and timber stacked on the plot. The wall colour is the rule's 'body'. 'rise' is the share of the finished height the walls have reached.",
+      "pole": "#8a6a44",
+      "plank": "#b89868",
+      "stone": "#cfc4a8",
+      "timber": "#9a7448",
+      "ground": "#bda77c",
+      "rise": 0.55,
+      "wall_blocks": 1
+    },
+    "rubble": {
+      "about": "A cleared or fallen plot: bare earth and scattered stones.",
+      "ground": "#7d7263",
+      "stone": [
+        "#8f8676",
+        "#6f6558",
+        "#a0947e"
+      ]
+    },
+    "stack": {
+      "about": "Building materials laid by: cut stone in a stepped pile, timber in a neat stack.",
+      "stone": "#cfc4a8",
+      "timber": "#9a7448"
+    },
+    "scaffold": {
+      "pole": "#8a6a44",
+      "plank": "#b89868",
+      "min_blocks": 6,
+      "max_blocks": 10
     }
   },
   "people": {
