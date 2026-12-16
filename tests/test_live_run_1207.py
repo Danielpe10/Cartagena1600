@@ -102,6 +102,8 @@ def test_a_cast_houses_hands_move_only_by_its_own_order(sim, monkeypatch):
     assert any(a.workers != rule[a.name] for a in sim.agents if a is not house)                # ...and its rule still hires
     m = house.mills[0]
     house.inventory[m.chain.raw] = 500.0
+    for b in agent_actions._npc_buildings(house):                  # nothing unsold: the sales gate is not what this tests
+        house.inventory[agent_actions._output_good(b)] = 0.0
     ok, msg = agent_actions.apply(sim, house.name, "HIRE 2 mill", sim.turn)
     assert ok, msg
     agent_actions.expire(sim, sim.turn)

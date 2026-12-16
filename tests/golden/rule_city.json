@@ -215,7 +215,7 @@
    "mean_price": 26.298605,
    "largest_unexplained_money_move": 0.0,
    "orders_given": 15,
-   "orders_passed": 14,
+   "orders_passed": 15,
    "log.agent_actions.abs": 0.0,
    "log.agent_actions.leaves": 7719,
    "log.agent_actions.chars": 353869,
@@ -264,9 +264,9 @@
    "log.market.abs": 34626.22,
    "log.market.leaves": 1290,
    "log.market.chars": 11280,
-   "log.messages.abs": 32744.0,
-   "log.messages.leaves": 3640,
-   "log.messages.chars": 71016,
+   "log.messages.abs": 33994.0,
+   "log.messages.leaves": 4089,
+   "log.messages.chars": 75563,
    "log.muralla.abs": 720.0,
    "log.muralla.leaves": 240,
    "log.muralla.chars": 2490,
@@ -282,9 +282,9 @@
    "log.politics.abs": 1400.0,
    "log.politics.leaves": 189,
    "log.politics.chars": 3099,
-   "log.relations.abs": 74238.0,
-   "log.relations.leaves": 27980,
-   "log.relations.chars": 558929,
+   "log.relations.abs": 74644.0,
+   "log.relations.leaves": 28164,
+   "log.relations.chars": 562750,
    "log.residencia.abs": 37408.62,
    "log.residencia.leaves": 892,
    "log.residencia.chars": 11552,
@@ -341,6 +341,7 @@
   "The council moves a tasa on a dear food staple of the poor's table and renews it while it binds (ruling A27)",
   "The council moves a tasa on a dear food staple of the poor's table, after its request to the Governor, and renews it while it binds (ruling A27)",
   "The council caps bread alone, and only when it sells at twice its usual price (ruling A27; QA 2026-12-13)",
-  "E42: the fleet brings 4,000 people who buy as their class with a stake from abroad, lodge, and sail with what they did not spend; replaces the flat 1.8 on all demand"
+  "E42: the fleet brings 4,000 people who buy as their class with a stake from abroad, lodge, and sail with what they did not spend; replaces the flat 1.8 on all demand",
+  "E42: the fleet brings 4,000 people who buy as their class with a stake from abroad, lodge, and sail with what they did not spend; replaces the flat 1.8 on all demand. The script offers 3 cloth, not 5 (Aguirre holds less after the fleet)"
  ]
 }

@@ -2226,11 +2226,6 @@ class SimEngine:
                 "buyer": tr.buyer, "seller": tr.seller, "tax": 0.0,
             })
 
-        # ── Phase B.1: Player post-market snapshot (gold before building income)
-        # post_market_tick() will be called AFTER building income (Phase B.2)
-        # so the pnl_log reflects the full turn net including production costs.
-        pass  # (moved below – see Phase B.2)
-
         # ── Phase C: Merchants embark purchased cargo ──────────────────
         # Runs AFTER market.clear() so Stage 2.5 has already bought goods.
         # F3.1: FleetManager is synced BEFORE decide_trade so new shipments
