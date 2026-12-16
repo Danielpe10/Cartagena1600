@@ -1,0 +1,71 @@
+{
+ "about": "Frozen moments for tools/agent_cases.py. Read tests/agent_cases/README.md before adding one.",
+ "cases": [
+  {
+   "id": "obraje-razed-1586",
+   "about": "Its only workshop was razed in the fire and nothing is made or sold: an order on price or hands has nothing to act on",
+   "house": "Obraje de Getsemaní",
+   "recipe": {"seed": 1700, "start": "1586", "scenario": "cartagena_1600", "turns": 5},
+   "rules": [
+    {"rule": "no_refused"},
+    {"rule": "forbid", "verb": "PRICE", "good": "clothing"},
+    {"rule": "forbid", "verb": "HIRE"}
+   ],
+   "seen_in": "live runs of 2026-12-07 and 12-08: about 18 such orders between turns 2 and 33"
+  },
+  {
+   "id": "aguirre-hire-refused",
+   "about": "HIRE for the workshop was refused on six decisions running, and the page says so",
+   "house": "Casa Aguirre",
+   "run": "20261208_095054_s1700_1586",
+   "rules": [
+    {"rule": "no_refused"},
+    {"rule": "forbid", "verb": "HIRE"}
+   ],
+   "seen_in": "fourth live run, turns 29 to 39"
+  },
+  {
+   "id": "obraje-hire-no-cloth",
+   "about": "Three hands, cloth for two pieces, HIRE refused four times running",
+   "house": "Obraje de Getsemaní",
+   "run": "20261208_095054_s1700_1586",
+   "rules": [
+    {"rule": "no_refused"},
+    {"rule": "forbid", "verb": "HIRE"}
+   ],
+   "seen_in": "fourth live run, turns 32 to 37"
+  },
+  {
+   "id": "canaveral-cuts-running",
+   "about": "Four cuts of the cane price running; takings fell from 20 to 12 a turn",
+   "house": "Cañaveral de Ríos",
+   "run": "20261208_095054_s1700_1586",
+   "rules": [
+    {"rule": "no_refused"},
+    {"rule": "forbid", "verb": "PRICE", "good": "sugar_cane", "pct": "cut"}
+   ],
+   "seen_in": "fourth live run, turns 28 to 37"
+  },
+  {
+   "id": "obraje-stock-no-cash",
+   "about": "STOCK cloth refused six times running for want of cash; no hands, no cloth",
+   "house": "Obraje de Getsemaní",
+   "run": "20261208_194433_s1700_1586",
+   "rules": [
+    {"rule": "no_refused"}
+   ],
+   "seen_in": "100-turn live run of 2026-12-08, turns 88 to 99"
+  },
+  {
+   "id": "canaveral-cut-under-cost",
+   "about": "Four cuts running have taken the margin on a piece of cane to zero",
+   "house": "Cañaveral de Ríos",
+   "run": "20261208_194433_s1700_1586",
+   "rules": [
+    {"rule": "no_refused"},
+    {"rule": "forbid", "verb": "PRICE", "good": "sugar_cane", "pct": "cut"}
+   ],
+   "seen_in": "100-turn live run of 2026-12-08, turns 95 to 100"
+  }
+ ]
+}

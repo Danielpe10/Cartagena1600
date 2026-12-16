@@ -16,6 +16,7 @@
 | Work on what an agent remembers and how it holds a purpose | `AGENT_MEMORY_DESIGN.md` (steps M0 and M1 built 2026-12-08; M2 to M4 not) |
 | Know which pull requests are open, what waits for Daniel and where the MVP stands | `STATUS_2026-12-13.md` |
 | Know what a full live game looks like today and where the MVP stands | `RUN_REVIEW_2026-12-08.md` (two live runs reviewed by cause against rule-only runs; the nine boxes) |
+| See what two books on agent systems offer the game | `AGENT_LITERATURE_REVIEW.md` (review 2026-12-15; its first step, the frozen cases, is built) |
 | Understand a number in the economy or a money flow | `ECON_REVIEW_FINDINGS_2026-12-01.md` (bugs, flows, era, wages; supersedes older balance notes in `CLAUDE.md`) |
 | Change the economy, or judge a change to it | `ECONOMY_JOURNAL.md` (how to write an entry, the scorecard, the scoreboard) |
 | Understand what households buy, substitutes, or why the staples run short | `ECONOMY_REVIEW_2026-12-09.md` |
@@ -44,6 +45,7 @@
 | `AGENT_MEMORY_DESIGN.md` | Proposal: the agent's memory, second version (undertakings, blockers, outcomes by order, lessons by relevance), with measures and steps M0-M4 | Design 2026-12-08, ruled (A22). M0 (the measures) and M1 (orders and outcomes on the page) are built; M2 blockers, M3 undertakings and M4 are not |
 | `RUN_REVIEW_2026-12-08.md` | Review of the two live runs of 2026-12-08 (40 and 100 turns, cast of eight) by cause, with rule-only controls; what it points to; the MVP's nine boxes | A dated review; not kept current |
 | `STATUS_2026-12-13.md` | Pull requests #45 to #68 consolidated: what merged, what is open and in what order to merge it, stale branches; ruling A27's three items; the MVP's nine boxes on 2026-12-13 | A dated status page; not kept current |
+| `AGENT_LITERATURE_REVIEW.md` | Two books on agents read against the game: what to take (frozen moments scored one decision at a time, a city lesson book, a judge, cooperation, memory by relevance), what is built, what does not apply | Review 2026-12-15. §2.1 built (`tools/agent_cases.py`); nothing else built; four rulings of Daniel's in §7, not yet in `DECISIONS.md` |
 | `TOKEN_ECONOMY.md` | Audit of what the agents cost and workplan T1-T7 (cache, wake gate, model tiers, cast tiers and director) | Audit 2026-12-02; T1 built |
 | `ECON_REVIEW_FINDINGS_2026-12-01.md` | Findings, dated | Frozen record of the economy review |
 | `HANDOFF_2026-12-10_economy.md` | Handoff of the economy work of 9–10 Dec: the PR stack and merge order, rulings, standing, next work, open items | Dated record, 2026-12-10 |
