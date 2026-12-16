@@ -1,6 +1,6 @@
 # Cartagena 1600 — the fleet's people, water, the abasto and censos: a plan
 
-**Status:** plan, 2026-12-16. Daniel's answers of the same day are rulings E41-E44 (§6). **Step 1 in progress** on branch `fleet-people`. Steps 2-4 not started. · **Owner:** Workstream A (simulation) · **Read with:** `ECONOMY_REVIEW_2026-12-09.md` §8b (the obligado), `SOCIETY_FAITH_INQUISITION.md` S4 (censos, capellanías), `NEEDS_DESIGN.md` (needs satisfied by goods), `UNITS_AND_TIME.md` (a turn is a week of market and a season of calendar, E13).
+**Status:** plan, 2026-12-16. Daniel's answers of the same day are rulings E41-E44 (§6). **Step 1 built** on branch `fleet-people`, not merged: it works and moves no unexplained money, but it sets off a runaway in class promotion on the 1586 start (`ECONOMY_JOURNAL.md`, 2026-12-16); waiting for Daniel. Steps 2-4 not started. · **Owner:** Workstream A (simulation) · **Read with:** `ECONOMY_REVIEW_2026-12-09.md` §8b (the obligado), `SOCIETY_FAITH_INQUISITION.md` S4 (censos, capellanías), `NEEDS_DESIGN.md` (needs satisfied by goods), `UNITS_AND_TIME.md` (a turn is a week of market and a season of calendar, E13).
 
 **Where it came from.** A review of a world-building bible for Cartagena c. 1600 (2026-12-16, in session). Of its ideas Daniel chose four: the convents as the city's bank (*censos*), the city that doubles when the galleons are in (*tiempo de galeones*), the meat supply and its price-fixing (*abasto*), and water from cisterns (*aljibes*).
 

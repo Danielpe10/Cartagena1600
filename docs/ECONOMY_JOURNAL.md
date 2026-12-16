@@ -495,3 +495,19 @@ The fixes have not had a re-check.
 **Decision.** Daniel's, as above.
 
 **Open.** Past the trigger a cast councillor can still move a cap at the usual price, and once in force it cannot be raised for its eight turns. Not measured live.
+
+### 2026-12-16 — The fleet brings people (E42, branch `fleet-people`)
+
+- **Question.** Daniel chose four ideas from a world-building review (`PLAN_FLEET_WATER_ABASTO_CENSOS.md`, rulings E41-E44). Step 1: the fleet was a flat 1.8 on everyone's demand for two turns, with no one behind it and no money to pay for it.
+- **Change.** While the fleet is in, `FLEET_PEOPLE` (4,000) are ashore by `FLEET_PEOPLE_SHARE` (80% poor, 15% middle, 5% high). They buy as their class (`town.consumers`, `consumer_fracs`, the needs' headcount), with a stake from abroad of `FLEET_PURSE_PER_HEAD` a turn put into the class's purse (`EXTERIOR:fleet people land`). Their share of the class's spending, by headcount, comes out of the stake; the rest sails with them (`EXTERIOR:fleet people sail`). Half sleep ashore (`FLEET_LODGED_SHARE`), so rents and the slum index rise. A landing may bring yellow fever (`FLEET_FEVER_CHANCE` × (1 + slum)). The fleet's own multiplier is now 1.0. Off: `FLEET_PEOPLE = 0`.
+- **Evidence.**
+  - Money: no unexplained peso on any turn (`tests/test_fleet_people.py`; both scorecards 0.0).
+  - From the 1600 start, seeds 1700 and 42, 100 turns: money at the end 156,969 → 166,997 and 160,048 → 169,500; bankrupt 1 → 1 and 0 → 0; the first failure on seed 1700 at turn 67 → 93.
+  - Scorecards (1586 start, six seeds, 200 turns): `eval_econ_main-1bf8a60.md` against `eval_econ_fleet-people.md`. Houses failed at the end 3.17 → 3.83 (19 → 23; seed 1700 0 → 5, seed 7 6 → 3); at turn 100 0.33 → 0.67. Contentment from turn 50 0.695 → 0.688. Spending ÷ asked 0.343 → 0.371. Hands ÷ room 0.476 → 0.454. **Houses' share of the money 0.931 → 0.728.**
+  - Where the houses' share went (`scriptoutputs/eval_fleet_people_probes.md`, seed 1700): to the middle class's purse, which on `main` peaks near 8,600 and drains to about 1,300 by turn 100, and with the fleet climbs to 67,192 at turn 200. Two causes, shown by the probes:
+    1. While the fleet is in, the middle's residents buy less (spending on turn 24: 547 on `main`, 293 with the fleet): the goods are short in the 1586 rebuilding and the visitors take a share. The income they cannot spend stays in the purse.
+    2. Once the purse passes 90% of its cap (9,000) for three turns, 2% of the middle is promoted to high each turn (`STRATA_PROMOTE_*`). A smaller middle asks for less, saves more and is promoted again. The middle's share falls 0.30 → 0.16 by turn 120; on `main` it never moves.
+  - With promotion off (`STRATA_PROMOTE_FULLNESS=99`) the middle still builds up, to 21,908 at turn 100, then drains to 1,597 by turn 200 as on `main`; houses end with 271,786, the most of any run. `main` with the middle's cap at 9,000 does not run away. Seed 1700's failures move with any change (0 on `main`, 4 on `main` with the cap at 9,000, 5 with the fleet with or without promotion): one seed is one story.
+- **Review.** Not yet: c16-qa before the pull request.
+- **Decision.** Waits for Daniel: whether to fix promotion (it reads the size of a class's pool, not its money per head, so a class that cannot find goods to buy is promoted and the loop does not stop) before this lands, or to land the fleet as it is.
+- **Open.** Promotion's runaway; the middle's unmet demand in the 1586 rebuilding, which the fleet makes worse.
