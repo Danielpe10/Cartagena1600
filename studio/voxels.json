@@ -128,7 +128,7 @@
   },
   "stone": "#bfae8a",
   "kinds": {
-    "about": "How a sprite id is built in stage 1. 'roof' picks the roof; 'body' is the wall material when it is not a lime-washed house. First match wins; ids are matched by prefix. A rule with 'shape' is not a house: it is built by its own shape (fountain, lantern), with its sizes and colours under 'props'.",
+    "about": "How a sprite id is built in stage 1. 'roof' picks the roof; 'body' is the wall material when it is not a lime-washed house. First match wins; ids are matched by prefix. A rule with 'shape' is not a house: it is built by its own shape (fountain, lantern), with its sizes and colours under 'props'. Since 2026-12-15 (studio QA of the kit): the pillory, wells, crosses, palisades, vats and open sheds have shapes of their own, and every building under construction ('obra') stands as unroofed walls.",
     "rules": [
       {
         "prefix": [
@@ -144,11 +144,63 @@
       },
       {
         "prefix": [
+          "rollo"
+        ],
+        "shape": "column"
+      },
+      {
+        "prefix": [
+          "pozo"
+        ],
+        "shape": "well"
+      },
+      {
+        "prefix": [
+          "cruz"
+        ],
+        "shape": "cross"
+      },
+      {
+        "prefix": [
+          "empalizada",
+          "cerca"
+        ],
+        "shape": "fence"
+      },
+      {
+        "prefix": [
+          "tinas"
+        ],
+        "shape": "vats"
+      },
+      {
+        "prefix": [
+          "secadero"
+        ],
+        "shape": "shed",
+        "roof": "thatch"
+      },
+      {
+        "prefix": [
+          "portales",
+          "mercado"
+        ],
+        "shape": "shed",
+        "roof": "tile"
+      },
+      {
+        "prefix": [
+          "obra"
+        ],
+        "roof": "none",
+        "body": "#cdbf9f"
+      },
+      {
+        "prefix": [
           "bohio",
           "choza",
           "rancho",
           "chamuscada_bohio",
-          "obra_bohio",
           "ruina_bohio"
         ],
         "roof": "thatch",
@@ -252,6 +304,45 @@
       "post_width": 0.5,
       "min_blocks": 5,
       "max_blocks": 7
+    },
+    "column": {
+      "stone": "#bfae8a",
+      "step": "#a8987a",
+      "min_blocks": 7,
+      "max_blocks": 10
+    },
+    "well": {
+      "stone": "#bfae8a",
+      "water": "#3f8fb8",
+      "wood": "#5b3a22",
+      "rim_blocks": 2,
+      "min_blocks": 5,
+      "max_blocks": 7
+    },
+    "cross": {
+      "wood": "#5b3a22",
+      "step": "#a8987a",
+      "min_blocks": 6,
+      "max_blocks": 9
+    },
+    "fence": {
+      "wood": "#7a5a3a",
+      "min_blocks": 4,
+      "max_blocks": 6
+    },
+    "vats": {
+      "wood": "#6b4a2a",
+      "liquid": [
+        "#5a3a6a",
+        "#7a2f2f",
+        "#2f5a7a",
+        "#8a7a4a"
+      ],
+      "size_blocks": 3,
+      "height_blocks": 2
+    },
+    "shed": {
+      "post": "#6b4a2a"
     }
   },
   "people": {
@@ -310,33 +401,179 @@
     ]
   },
   "kit": {
-    "about": "Stage 2 of docs/VISTA_3D_PLAN.md: the building kit. An ordinary house (a 'lime' body in kinds.rules) takes its looks from the first entry of 'houses' whose prefix matches its sprite id: 'walls' names a palette, 'door' a door, 'windows' how many beside the door on each side at most, 'balcony' none, short or long (two-storey houses only), 'wing' the share of such houses built with a lower wing at one end, 'chimney' a stack. The choice among a palette's colours, and whether a house has its wing, comes from a hash of its sprite and place: varied along a street, the same every run. Colours are placeholders until Daniel approves the contact sheet; the concept picture (approved for buildings and light) asks for ochre, pale blue, rose and beige on the larger houses, dark wooden balconies on brackets, tall dark doors and roof courses in two tones.",
+    "about": "Stage 2 of docs/VISTA_3D_PLAN.md: the building kit. An ordinary house (a 'lime' body in kinds.rules) takes its looks from the first entry of 'houses' whose prefix matches its sprite id: 'walls' names a palette, 'door' a door, 'windows' how many beside the door on each side at most, 'balcony' none, short or long (two-storey houses only), 'wing' the share of such houses built with a lower wing at one end, 'chimney' a stack. The choice among a palette's colours, and whether a house has its wing, comes from a hash of its sprite and place: varied along a street, the same every run. Colours are placeholders until Daniel approves the contact sheet; the concept picture (approved for buildings and light) asks for ochre, pale blue, rose and beige on the larger houses, dark wooden balconies on brackets, tall dark doors and roof courses in two tones. Pale blue and rose walls stay (Daniel, 2026-12-15, after the studio QA doubted them for 1600).",
     "palettes": {
-      "town": ["#f1ead8", "#f1ead8", "#ead9b0", "#e8c77a", "#f1ead8", "#e6d3b8"],
-      "grand": ["#e8c77a", "#d9a35f", "#9cc3d5", "#e3a99a", "#f1ead8", "#dcc7a0"],
-      "trade": ["#f1ead8", "#e8c77a", "#dcc7a0", "#cdbb98"],
-      "work": ["#d8c9a8", "#cdbb98", "#c2a982"],
-      "scorched": ["#8f8576", "#7d7265", "#9a8f7d", "#6f655a"]
+      "town": [
+        "#f1ead8",
+        "#f1ead8",
+        "#ead9b0",
+        "#e8c77a",
+        "#f1ead8",
+        "#e6d3b8"
+      ],
+      "grand": [
+        "#e8c77a",
+        "#d9a35f",
+        "#9cc3d5",
+        "#e3a99a",
+        "#f1ead8",
+        "#dcc7a0"
+      ],
+      "trade": [
+        "#f1ead8",
+        "#e8c77a",
+        "#dcc7a0",
+        "#cdbb98"
+      ],
+      "work": [
+        "#d8c9a8",
+        "#cdbb98",
+        "#c2a982"
+      ],
+      "scorched": [
+        "#8f8576",
+        "#7d7265",
+        "#9a8f7d",
+        "#6f655a"
+      ]
     },
-    "scorched": { "about": "A house burnt in 1586 (the chamuscada sprites): sooty walls from the palette of that name, a charred roof of which only the lower share of courses is left ('roof_left'), and the dark inside showing through. Daniel, 2026-12-15, on the first contact sheet: they looked like three small sound houses.", "roof": "#7a5544", "inside": "#5a4c42", "roof_left": 0.6 },
-    "wood": { "door": "#4a3320", "balcony": "#5b3a22", "rail": "#6b4a2a", "frame": "#e9dfc8", "opening": "#3a2a1c", "chimney": "#8d7f6a" },
-    "cloth": ["#b8794a", "#a8503a", "#c9b27a", "#7d8f6a"],
+    "scorched": {
+      "about": "A house burnt in 1586 (the chamuscada sprites): sooty walls from the palette of that name, a charred roof of which only the lower share of courses is left ('roof_left'), and the dark inside showing through. Daniel, 2026-12-15, on the first contact sheet: they looked like three small sound houses.",
+      "roof": "#7a5544",
+      "inside": "#5a4c42",
+      "roof_left": 0.6,
+      "frame": "#5a5148"
+    },
+    "wood": {
+      "door": "#4a3320",
+      "balcony": "#5b3a22",
+      "rail": "#6b4a2a",
+      "frame": "#e9dfc8",
+      "opening": "#3a2a1c",
+      "chimney": "#8d7f6a"
+    },
+    "cloth": [
+      "#b8794a",
+      "#a8503a",
+      "#c9b27a",
+      "#7d8f6a"
+    ],
     "doors": {
-      "plain": { "w": 2, "h": 3 },
-      "arched": { "w": 2, "h": 3.5, "frame": true },
-      "great": { "w": 3, "h": 4.5, "frame": true },
-      "wide": { "w": 4, "h": 3, "awning": true }
+      "plain": {
+        "w": 2,
+        "h": 3
+      },
+      "arched": {
+        "w": 2,
+        "h": 3.5,
+        "frame": true
+      },
+      "great": {
+        "w": 3,
+        "h": 4.5,
+        "frame": true
+      },
+      "wide": {
+        "w": 4,
+        "h": 3,
+        "awning": true
+      }
     },
     "houses": [
-      { "prefix": ["chamuscada"], "walls": "scorched", "door": "plain", "windows": 1, "scorched": true },
-      { "prefix": ["casona", "hacienda", "casa_balcon"], "walls": "grand", "door": "great", "windows": 2, "balcony": "long", "wing": 0.3 },
-      { "prefix": ["casa_alta", "casa_esquina", "escritorio"], "walls": "grand", "door": "arched", "windows": 1, "balcony": "short", "wing": 0.25 },
-      { "prefix": ["casa_tienda", "confiteria", "sastreria", "botica"], "walls": "trade", "door": "wide", "windows": 1, "balcony": "short" },
-      { "prefix": ["taberna", "meson", "posada"], "walls": "trade", "door": "arched", "windows": 2, "balcony": "long", "wing": 0.4 },
-      { "prefix": ["taller", "panaderia", "ahumadero"], "walls": "work", "door": "wide", "windows": 1, "chimney": true, "wing": 0.3 },
-      { "prefix": ["granero", "bodega"], "walls": "work", "door": "great", "windows": 0 },
-      { "prefix": ["casa_baja"], "walls": "town", "door": "plain", "windows": 1, "wing": 0.4 },
-      { "prefix": [""], "walls": "town", "door": "plain", "windows": 1 }
+      {
+        "prefix": [
+          "chamuscada"
+        ],
+        "walls": "scorched",
+        "door": "plain",
+        "windows": 1,
+        "scorched": true
+      },
+      {
+        "prefix": [
+          "casona",
+          "hacienda",
+          "casa_balcon"
+        ],
+        "walls": "grand",
+        "door": "great",
+        "windows": 2,
+        "balcony": "long",
+        "wing": 0.3
+      },
+      {
+        "prefix": [
+          "casa_alta",
+          "casa_esquina",
+          "escritorio"
+        ],
+        "walls": "grand",
+        "door": "arched",
+        "windows": 1,
+        "balcony": "short",
+        "wing": 0.25
+      },
+      {
+        "prefix": [
+          "casa_tienda",
+          "confiteria",
+          "sastreria",
+          "botica"
+        ],
+        "walls": "trade",
+        "door": "wide",
+        "windows": 1
+      },
+      {
+        "prefix": [
+          "taberna",
+          "meson",
+          "posada"
+        ],
+        "walls": "trade",
+        "door": "arched",
+        "windows": 2,
+        "balcony": "long",
+        "wing": 0.4
+      },
+      {
+        "prefix": [
+          "taller",
+          "panaderia",
+          "ahumadero"
+        ],
+        "walls": "work",
+        "door": "wide",
+        "windows": 1,
+        "chimney": true,
+        "wing": 0.3
+      },
+      {
+        "prefix": [
+          "granero",
+          "bodega"
+        ],
+        "walls": "work",
+        "door": "great",
+        "windows": 0
+      },
+      {
+        "prefix": [
+          "casa_baja"
+        ],
+        "walls": "town",
+        "door": "plain",
+        "windows": 1,
+        "wing": 0.4
+      },
+      {
+        "prefix": [
+          ""
+        ],
+        "walls": "town",
+        "door": "plain",
+        "windows": 1
+      }
     ]
   },
   "light": {
@@ -347,7 +584,12 @@
     "shadows": {
       "about": "The sun and the buildings do not move, so the city's shadow is drawn once and again only when the map changes ('redraw': 'once'). Measured 2026-12-15 on an integrated graphics chip (docs/VISTA_3D_PLAN.md, section 13): redrawing it every frame took about a third of the frame time and caused stutters of 200 to 300 ms. People then cast no real shadow; each gets a dark patch under the feet: 'size' is its width as a share of a person's height, 'core' the share of its radius that is fully dark before it fades to nothing at the edge, and 'color' is the blue-grey of the city's own shadows (studio QA, 2026-12-15: the first disc was hard-edged and warm grey, unlike every other shadow). 'redraw': 'frame' gives the old behaviour (real shadows for people, every frame).",
       "redraw": "once",
-      "blob": { "color": "#22323c", "opacity": 0.4, "size": 0.8, "core": 0.35 }
+      "blob": {
+        "color": "#22323c",
+        "opacity": 0.4,
+        "size": 0.8,
+        "core": 0.35
+      }
     }
   },
   "concept": {

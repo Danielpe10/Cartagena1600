@@ -28,6 +28,9 @@ Stage 2 began the same evening (branch `vista-3d-stage2`):
 | `12_contact_sheet_01.jpg` to `_10.jpg` | The first contact sheet: every kind of building, prop and ship under its sprite id, an ordinary house three times. It shows plainly what is still a bare box (landmarks, walls, wells, crosses, carts, cannon) | `python tools/voxel/voxel.py sheet` |
 | `13_owner_browser_sheet_scorched_look_sound.jpg`, `13_owner_browser_sheet_page.jpg` | The sheet in Daniel's browser. His one note: the scorched houses (`chamuscada_*`) look like three small sound houses | Daniel's own screenshots, the second cropped to the view |
 | `14_contact_sheet_07_scorched_fixed.jpg` | The same page after: a scorched house has sooty walls, a charred roof with its upper courses fallen in, and the burnt inside showing. Compare with `12_contact_sheet_07.jpg` | `tools/qa/shots3d.py ... sheet7` |
+| `15_contact_sheet_second_01.jpg` to `_10.jpg` | The second sheet, after the studio QA's note on the kit (`docs/reviews/2026-12-15_studio-qa_vista3d-kit.md`): the balcony as a box with posts and a rail, its doors to either side of the house door; a wing's roof stopping at the house wall; the pillory, wells, crosses, palisades, vats and open sheds with shapes of their own; buildings under construction unroofed. Compare page for page with `12_` | `python tools/voxel/voxel.py sheet` |
+| `16_kit_second_cut_plaza.jpg`, `_close`, `_street` | The same fixes in the city | `tools/qa/shots3d.py` |
+| `fps3d_quick_kit_second_cut.json` | Frame time with the second cut in | `tools/qa/fps3d.mjs ... quick` |
 | `fps3d_quick_kit_first_cut.json` | Frame time with the kit in: the plaza stays where it was | `tools/qa/fps3d.mjs ... quick` |
 
 ## The figures
