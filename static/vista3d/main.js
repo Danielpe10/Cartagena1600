@@ -135,6 +135,44 @@ function findPath(from, to, salt) {                                // breadth-fi
 /* ---------------------------------------------------------------- the city as boxes */
 const boxes = [];                                                  // [x0, y0, z0, x1, y1, z1, colour, jitter]
 const box = (x0, y0, z0, x1, y1, z1, col, jit = 0) => boxes.push([x0, y0, z0, x1, y1, z1, col, jit]);
+/* Cloud shadows (the 2D view's, docs/FX_PLAN.md stage 1): a few soft clouds cross the town with the wind and darken
+   what lies under them. Every material that takes the light is given the same small piece of shader, which looks up
+   one drifting map by the place in the world, so ground, buildings, trees and people darken together. */
+const cloudU = { uCloudMap: { value: null }, uCloudOff: { value: new THREE.Vector2() }, uCloudK: { value: 0 }, uCloudScale: { value: 1 / 220 } };
+function clouded(mat) {
+  mat.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, cloudU);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vCloudXZ;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\n{ vec4 cw = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\ncw = instanceMatrix * cw;\n#endif\ncw = modelMatrix * cw; vCloudXZ = cw.xz; }');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uCloudMap; uniform vec2 uCloudOff; uniform float uCloudK; uniform float uCloudScale; varying vec2 vCloudXZ;')
+      .replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.rgb *= 1.0 - uCloudK * texture2D(uCloudMap, vCloudXZ * uCloudScale + uCloudOff).r;');
+  };
+  return mat;
+}
+function cloudMap() {                                               // a few heaps of soft puffs on black, made to repeat at its edges; few, so most of the town is in sun (Daniel, 2026-12-07: "clouds are too much")
+  const Cl = (VOX.weather || {}).clouds || {}, n = 256, cv = document.createElement('canvas'); cv.width = cv.height = n;
+  const g = cv.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, n, n);
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < (Cl.count || 4); i++) {
+    const cx = rnd() * n, cy = rnd() * n;
+    for (let j = 0; j < 6; j++) {
+      const px = cx + (rnd() - 0.5) * 60, py = cy + (rnd() - 0.5) * 30, r = 18 + rnd() * 20;
+      for (const ox of [-n, 0, n]) for (const oy of [-n, 0, n]) {
+        const gr = g.createRadialGradient(px + ox, py + oy, 0, px + ox, py + oy, r);
+        gr.addColorStop(0, 'rgba(255,255,255,.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+        g.fillStyle = gr; g.fillRect(px + ox - r, py + oy - r, 2 * r, 2 * r);
+      }
+    }
+  }
+  const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
+}
+function updateClouds(dt) {
+  const Cl = (VOX.weather || {}).clouds || {};
+  if (!cloudU.uCloudMap.value) { cloudU.uCloudMap.value = cloudMap(); cloudU.uCloudScale.value = 1 / (Cl.span || 220); }
+  const on = SHOT ? Q.get('clouds') === '1' : Q.get('clouds') !== '0';   // a fixed shot has none unless asked, so pictures compare
+  cloudU.uCloudK.value = on ? (Cl.strength == null ? 0.3 : Cl.strength) * (1 - RAIN) * (1 - 0.7 * NIGHT) : 0;   // under a squall the whole sky is grey: no cloud stands out
+  if (!SHOT) cloudU.uCloudOff.value.x -= dt * ((Cl.speed == null ? 1.2 : Cl.speed) + (Cl.speed_wind == null ? 4 : Cl.speed_wind) * WIND) / (Cl.span || 220);
+}
 const dynBoxes = [], movers = [];                                    // what moves: the boxes of ships and trees, and for each thing its run of boxes [kind, first, count, salt, top]
 const lamps = [];                                                  // what glows at night: [x0, y0, z0, x1, y1, z1, salt, torch]; filled as the city is built
 const lamp = (x0, y0, z0, x1, y1, z1, salt, torch) => lamps.push([x0, y0, z0, x1, y1, z1, salt, torch ? 1 : 0]);
@@ -233,7 +271,7 @@ function buildGround() {
   g.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(nor), 3, true));
   g.setAttribute('color', new THREE.BufferAttribute(new Uint8Array(rgb), 3, true));
   g.setIndex(new THREE.BufferAttribute(new Uint32Array(idx), 1));
-  groundMesh = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true }));
+  groundMesh = new THREE.Mesh(g, clouded(new THREE.MeshLambertMaterial({ vertexColors: true })));
   groundMesh.castShadow = true; groundMesh.receiveShadow = true;
   scene.add(groundMesh);
 }
@@ -1224,12 +1262,18 @@ function mover(kind, n0, p) {                                       // what was 
   for (const b of mine) dynBoxes.push(b);
 }
 function buildPlacements() {
+  if (!MAP.wall_runs || MAP.wall_runs.some(r => r && r.length)) for (const g of MAP.gates || []) { const x = g[0] * VS + 0.5, z = g[1] * VS + 0.5; lamp(x - 0.1, 1.3, z - 0.1, x + 0.1, 1.55, z + 0.1, (g[0] * 31 + g[1]) % 1000, true); }   // a torch at each gate, once the wall stands
   for (const p of MAP.placements || []) {
     const sp = SPR[p.sprite];
     if (!sp || sp.kind === 'people') continue;
     const H = heightOf(p, sp);
     const shape = SHAPES[ruleFor(p.sprite).shape];
-    if (shape) shape(p, H, ruleFor(p.sprite));
+    if (shape) {
+      shape(p, H, ruleFor(p.sprite));
+      const NL = (VOX.weather || {}).night || {}, salt = hash(p.sprite + ':' + p.c + ',' + p.r) % 1000, cx = p.c + p.w / 2, z1 = p.r + p.d;
+      if (!p.stage && new RegExp(NL.door_lights || '^(taberna|posada|meson|cabildo|aduana|hospital|convento|portales|bodega)').test(p.sprite)) lamp(cx - 0.08, 0.62, z1 - 0.02, cx + 0.08, 0.8, z1 + 0.1, salt, true);   // a lantern hung by the door
+      else if (new RegExp(NL.torches || '^(muelle|garita)').test(p.sprite)) lamp(cx - 0.08, 0.5, z1 - 0.3, cx + 0.08, 0.68, z1 - 0.14, salt, true);   // a torch at the pier's end, at the sentry box
+    }
     else if (p.ship || sp.kind === 'ships') { const n0 = boxes.length; buildShip(p, H); mover('ship', n0, p); }
     else if (/objects/.test(sp.kind || '') && !/^(andamio|boqueron|galera|trinchera|escombros|solar|pozo_grande|catedral_obra|empalizada)/.test(p.sprite)) { const n0 = boxes.length; buildProp(p, sp, H); if (p.sprite === 'ceiba' || p.sprite === 'palma') mover('tree', n0, p); }
     else buildHouse(p, sp, ruleFor(p.sprite), H);
@@ -1241,7 +1285,7 @@ function buildCity() {
   buildPlacements();
   if (cityMesh) { scene.remove(cityMesh); cityMesh.geometry.dispose(); cityMesh.material.dispose(); }
   const geo = new THREE.BoxGeometry(1, 1, 1);
-  const mat = new THREE.MeshLambertMaterial({ vertexColors: false });
+  const mat = clouded(new THREE.MeshLambertMaterial({ vertexColors: false }));
   cityMesh = new THREE.InstancedMesh(geo, mat, boxes.length);
   const m = new THREE.Matrix4(), col = new THREE.Color();
   boxes.forEach((b, i) => {
@@ -1255,13 +1299,13 @@ function buildCity() {
   cityMesh.castShadow = true; cityMesh.receiveShadow = true;
   scene.add(cityMesh);
   if (moverMesh) { scene.remove(moverMesh); moverMesh.geometry.dispose(); moverMesh.material.dispose(); }
-  moverMesh = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ vertexColors: false }), Math.max(1, dynBoxes.length));
+  moverMesh = new THREE.InstancedMesh(geo, clouded(new THREE.MeshLambertMaterial({ vertexColors: false })), Math.max(1, dynBoxes.length));
   dynBoxes.forEach((b, i) => { col.set(b[6]); if (b[7]) col.offsetHSL(0, 0, b[7]); moverMesh.setColorAt(i, col); });
   moverMesh.count = dynBoxes.length; moverMesh.castShadow = true; moverMesh.receiveShadow = true; moverMesh.frustumCulled = false;
   scene.add(moverMesh); updateMovers(0, true);
   // the sea beyond the map, a block under the street
   if (!scene.getObjectByName('sea')) {
-    const sea = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000), new THREE.MeshLambertMaterial({ color: (VOX.ground['0'] || ['#2f7fa8'])[0] }));
+    const sea = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000), clouded(new THREE.MeshLambertMaterial({ color: (VOX.ground['0'] || ['#2f7fa8'])[0] })));
     sea.name = 'sea'; sea.rotation.x = -Math.PI / 2; sea.position.set(COLS / 2, -B - 0.01, ROWS / 2); sea.receiveShadow = true;
     scene.add(sea);
   }
@@ -1291,7 +1335,7 @@ function updatePeople() {
     if (!peopleMesh || peopleMesh.instanceMatrix.count < n) {
       if (peopleMesh) { scene.remove(peopleMesh); peopleMesh.geometry.dispose(); peopleMesh.material.dispose(); }
       const g = new THREE.BoxGeometry(1, 1, 1); g.translate(0, -0.5, 0);   // a box hangs from its top, as a limb from its joint
-      peopleMesh = new THREE.InstancedMesh(g, new THREE.MeshLambertMaterial(), Math.max(1024, n * 2));
+      peopleMesh = new THREE.InstancedMesh(g, clouded(new THREE.MeshLambertMaterial()), Math.max(1024, n * 2));
       peopleMesh.frustumCulled = false; peopleMesh.castShadow = !SHADOW_ONCE;
       scene.add(peopleMesh);
     }
@@ -1553,6 +1597,16 @@ function easeLight(k) {                                             // the day's
 /* Night (the 2D view's, docs/FX_PLAN.md stage 4): over the last part of the turn's day the light goes to a blue
    moonlight, and lights come on: a window in the houses where someone is home, and the lanterns, which flicker.
    They go out at dawn, in the first part of the next day. ?day=0..1 holds a moment of the day, to look at it. */
+function placeNear() {                                              // for the sound (the 2D view's rule): how near what the eye looks at is to the harbour and to the market, 0..1, fainter from high up, and on which side of the picture each lies
+  const lm = MAP.landmarks || {}, dist = camera.position.distanceTo(controls.target), vw = Math.max(12, dist * 1.2), zf = Math.max(0.3, Math.min(1, 1 - (dist - 30) / 220)), out = {};
+  for (const [k, key] of [['harbour', 'dock'], ['market', 'market']]) {
+    const q = lm[key]; if (!q) { out[k] = 0; out[k + 'Pan'] = 0; continue; }
+    const x = q[0] * VS, z = q[1] * VS;
+    out[k] = zf * Math.max(0, Math.min(1, 1.25 - Math.hypot(x - controls.target.x, z - controls.target.z) / (vw * 0.55)));
+    out[k + 'Pan'] = Math.max(-1, Math.min(1, v3.set(x, 0, z).project(camera).x));
+  }
+  return out;
+}
 const DAY_FORCED = Q.get('day');
 let moverMesh = null, splashMesh = null, splashes = [];
 function updateMovers(now, still) {                                 // ships ride the swell; trees lean with the wind, the crown more than the trunk (the 2D view's, FX plan stage 1)
@@ -1829,8 +1883,8 @@ async function boot() {
     if (!paused && !stepping && now - turnStart > SPEED * 1000) step();
     if (MOVE) for (const a of actors.values()) moveActor(a, dt, now, now);
     if (follow) updateFollow(dt, now);
-    updateWeather(dt, now); updateNight(now); updateMovers(now, !!SHOT && Q.get('wind') !== '1'); updateSplashes(now);   // a fixed shot holds ships and trees still, so two pictures can be compared (?wind=1 to see them moved)
-    if (AMB) Ambience.setMood({ wind: WIND, rain: RAIN, night: DAYP > 0.86, dawn: DAYP < 0.12 });
+    updateWeather(dt, now); updateNight(now); updateClouds(dt); updateMovers(now, !!SHOT && Q.get('wind') !== '1'); updateSplashes(now);   // a fixed shot holds ships and trees still, so two pictures can be compared (?wind=1 to see them moved)
+    if (AMB) Ambience.setMood({ wind: WIND, rain: RAIN, night: DAYP > 0.86, dawn: DAYP < 0.12, ...placeNear() });
     easeLight(Math.min(1, dt * 0.8));
     updatePeople(); updateBlobs();
     const t1 = PERF ? performance.now() : 0;

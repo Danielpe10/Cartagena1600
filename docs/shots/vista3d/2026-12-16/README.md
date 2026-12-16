@@ -375,3 +375,28 @@ door. Gate passes; 7 tests passed. Not reviewed by QA.
 Still not brought over from the 2D view: cloud shadows, building crews stopping and boats coming home in a
 squall (this view has neither crews nor boats yet), sounds tied to places and events, lights at inns, gates
 and piers.
+
+## Cloud shadows, more lights, and the sound of places (branch `vista-3d-clouds`)
+
+A fourth batch of the 2D view's effects (`docs/FX_PLAN.md`, stages 1, 3 and 4):
+
+- **Cloud shadows.** A few soft clouds cross with the wind and darken ground, buildings, trees, people and
+  sea together; few, so most of the town is in sun (Daniel, 2026-12-07, of the 2D view: "clouds are too
+  much"). None under a squall, fainter at night. `30_clouds_city.jpg`, `30_clouds_plaza.jpg` (`?clouds=1`;
+  a fixed shot has none unless asked, and a live page has them unless `?clouds=0`).
+- **More lights at night.** A lantern by the door of the inns, taverns and public buildings, a torch at the
+  piers, the sentry boxes and each gate once the wall stands. `30_night_plaza_door_lantern.jpg`,
+  `30_night_harbour_pier_torch.jpg`.
+- **The sound of places.** The sea and the market are louder as what the eye looks at nears the harbour or
+  the market, fainter from high up, and come from the side they lie on (the 2D view's rule).
+- Numbers are data (`studio/voxels.json`, `weather.clouds`, `weather.night`), placeholders until Daniel
+  approves the look.
+
+Measured: 10.8 ms a frame (93 fps), 524,708 triangles, plaza, shadow once, one reading, taken without clouds
+(`fps3d_quick_clouds.json`); no reading with clouds on. Seen in still pictures only: the clouds were not
+watched moving, and the sound was not heard. A live page logged no error. The door lantern sits at the middle
+of a building's south face whatever its door; a pier's torch throws its square on the water under the pier.
+Gate passes; 7 tests passed. Not reviewed by QA.
+
+Still not brought over from the 2D view: building crews stopping and boats coming home in a squall (this
+view has neither), the gun salute and the other sounds tied to events, lights that go out late in the night.
