@@ -1536,5 +1536,30 @@
     "glide_max_s": 6,
     "glide_lift": 0.3,
     "glide_lift_max": 60
+  },
+  "weather": {
+    "about": "Rain and waves in the 3D view, after the 2D stream view's effects (docs/FX_PLAN.md stages 1 and 4): the same wind and the same squalls from the state's weather. 'rain': 'streaks' is how many fall at a full squall; 'color' and 'opacity' their look; 'length' a streak's length and 'fall' how many times a second one falls the height of the rain, both as shares of that height; 'slant' how far they lean in still air and 'slant_wind' how much more in a full wind; 'box_max' the widest the rain is drawn round what the eye looks at, in tiles; 'grey_from' the strength from which a squall brings the rainy light; 'hurry' how much faster people walk in a full squall. 'waves': 'glints' is how many glints lie on the water round what the eye looks at, in a square of between 'box_min' and 'box_max' tiles by how far the eye stands; 'color', 'opacity', 'width' their look; 'period_s' how long one lasts; 'drift' how far it travels downwind in that time, in tiles. Placeholders until Daniel approves them.",
+    "rain": {
+      "streaks": 1800,
+      "color": "#dfe8f2",
+      "opacity": 0.5,
+      "length": 0.04,
+      "fall": 1.7,
+      "slant": 0.15,
+      "slant_wind": 0.45,
+      "box_max": 180,
+      "grey_from": 0.2,
+      "hurry": 0.6
+    },
+    "waves": {
+      "glints": 700,
+      "color": "#cfe6f2",
+      "opacity": 0.55,
+      "width": 0.12,
+      "period_s": 2.6,
+      "drift": 0.5,
+      "box_min": 40,
+      "box_max": 260
+    }
   }
 }
