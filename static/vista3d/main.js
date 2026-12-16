@@ -20,6 +20,7 @@ const SHOT = Q.get('shot');                                        // tools/qa/s
 let paused = Q.get('auto') === '0' || !!SHOT;
 const PANEL = Q.get('panel') !== '0';
 const CROWD = parseInt(Q.get('crowd') || '60', 10);
+const AMB = Q.get('amb') !== '0' && !SHOT && Q.get('perf') !== '1' && !!window.Ambience;   // the wind, the rain, the sea (static/ambience.js, as /spectate; no music here); key m mutes; it waits for a click
 const SHOW_FPS = Q.get('fps') === '1' || !!SHOT;
 // The contact sheet (plan, stage 2.2): sheet=N, or shot=sheetN for tools/voxel/voxel.py, stands one of every kind in
 // rows on a bare floor instead of the city, each under its sprite id. No turns are played and nothing is asked of the game.
@@ -134,6 +135,8 @@ function findPath(from, to, salt) {                                // breadth-fi
 /* ---------------------------------------------------------------- the city as boxes */
 const boxes = [];                                                  // [x0, y0, z0, x1, y1, z1, colour, jitter]
 const box = (x0, y0, z0, x1, y1, z1, col, jit = 0) => boxes.push([x0, y0, z0, x1, y1, z1, col, jit]);
+const lamps = [];                                                  // what glows at night: [x0, y0, z0, x1, y1, z1, salt, torch]; filled as the city is built
+const lamp = (x0, y0, z0, x1, y1, z1, salt, torch) => lamps.push([x0, y0, z0, x1, y1, z1, salt, torch ? 1 : 0]);
 
 function ruleFor(id) {
   for (const rule of (VOX.kinds && VOX.kinds.rules) || []) if (rule.prefix.some(pre => id.startsWith(pre))) return rule;
@@ -277,7 +280,9 @@ function buildHouse(p, sp, rule, H) {
   if (D.awning) box(cx - dw - B, dh + B * 0.5, mz1, cx + dw + B, dh + B, mz1 + 3 * B, (K.cloth || ['#b8794a'])[h % (K.cloth || [0]).length]);
   // windows: a dark opening in a pale frame, beside the door and, on two storeys, above
   const frameCol = spec.scorched ? ((K.scorched || {}).frame || '#5a5148') : (W.frame || '#e9dfc8');
-  const win = (x, y) => { front(x - B * 0.75, y - B * 0.25, x + B * 0.75, y + B * 1.75, frameCol, 0.02); front(x - B * 0.5, y, x + B * 0.5, y + B * 1.5, W.opening || '#3a2a1c', 0.04); };
+  const NL = (VOX.weather || {}).night || {}, lit = !spec.scorched && (!p.stage || p.stage === 'descuidada') && (h >>> 3) % 100 < (NL.lit_share == null ? 0.5 : NL.lit_share) * 100;   // someone is home in about half the houses; nobody in a ruin, a burnt house or a site
+  const win = (x, y) => { front(x - B * 0.75, y - B * 0.25, x + B * 0.75, y + B * 1.75, frameCol, 0.02); front(x - B * 0.5, y, x + B * 0.5, y + B * 1.5, W.opening || '#3a2a1c', 0.04);
+    if (lit) lamp(x - B * 0.5, y, mz1 + 0.04, x + B * 0.5, y + B * 1.5, mz1 + 0.05, h % 1000); };
   if (!lime) return;
   const n = Math.max(0, Math.min(spec.windows == null ? 1 : spec.windows, Math.floor((wide / 2 - dw - B) / (2 * B))));
   for (let k = 1; k <= n; k++) { const off = dw + k * 2 * B - B * 0.25; win(cx - off, B * 1.5); win(cx + off, B * 1.5); }
@@ -428,6 +433,7 @@ function buildLantern(p, H) {                                       // a post, a
   box(cx - hw * 2, 0, cz - hw * 2, cx + hw * 2, B * 0.5, cz + hw * 2, L.post);                // the foot
   box(cx - hw, 0, cz - hw, cx + hw, top - B, cz + hw, L.post);
   box(cx - B * 0.5, top - B, cz - B * 0.5, cx + B * 0.5, top, cz + B * 0.5, L.lamp);
+  lamp(cx - B * 0.52, top - B, cz - B * 0.52, cx + B * 0.52, top, cz + B * 0.52, hash(p.c + ':' + p.r) % 1000, true);
   box(cx - B * 0.7, top, cz - B * 0.7, cx + B * 0.7, top + B * 0.3, cz + B * 0.7, L.post);
 }
 /* Things that are not houses (studio QA, 2026-12-15: the pillory, the wells, the palisade, the vats, the sheds and the
@@ -1224,7 +1230,7 @@ function buildPlacements() {
   }
 }
 function buildCity() {
-  boxes.length = 0;
+  boxes.length = 0; lamps.length = 0; lampsDirty = true;
   buildGround();
   buildPlacements();
   if (cityMesh) { scene.remove(cityMesh); cityMesh.geometry.dispose(); cityMesh.material.dispose(); }
@@ -1483,7 +1489,7 @@ function updateWeather(dt, now) {
   if (!rainMesh) initWeather();
   const Wd = VOX.weather || {}, R = Wd.rain || {}, V = Wd.waves || {};
   WIND = windAt(now);
-  const p = paused ? 0.4 : Math.min(1, (now - turnStart) / (SPEED * 1000));
+  const p = DAYP = DAY_FORCED != null ? Math.max(0, Math.min(1, +DAY_FORCED || 0)) : (paused ? 0.4 : Math.min(1, (now - turnStart) / (SPEED * 1000)));
   RAIN = RAIN_FORCED != null ? Math.max(0, Math.min(1, +RAIN_FORCED || 0)) : (SHOT ? 0 : rainAt(p));
   pickLight(false);
   rainMesh.visible = RAIN > 0.01;
@@ -1509,6 +1515,7 @@ function updateWeather(dt, now) {
     glintMesh.setMatrixAt(i, m4.compose(vP, q0, vS));
   }
   glintMesh.instanceMatrix.needsUpdate = true;
+  glintMesh.material.opacity = (V.opacity == null ? 0.55 : V.opacity) * (1 - 0.6 * NIGHT);
 }
 function setSeason(n, at_once) {
   const L = VOX.light, S = ((L.seasons || {})[String(n)]) || {};
@@ -1517,11 +1524,51 @@ function setSeason(n, at_once) {
   lightGoal.sunPower = S.sun_power == null ? 2.2 : S.sun_power; lightGoal.skyPower = S.sky_power == null ? 1.1 : S.sky_power; lightGoal.on = true;
   if (at_once) easeLight(1);
 }
-function easeLight(k) {
+const dayNow = { sky: new THREE.Color(), fog: new THREE.Color(), sun: new THREE.Color(), ambient: new THREE.Color(), sunPower: 2.2, skyPower: 1.1, on: false };
+const nightCol = { sky: new THREE.Color(), fog: new THREE.Color(), sun: new THREE.Color(), ambient: new THREE.Color() };
+function easeLight(k) {                                             // the day's light eases to the season's; the night is laid over it by how dark it is (NIGHT, 0..1)
   if (!lightGoal.on) return;
-  scene.background.lerp(lightGoal.sky, k); if (scene.fog) scene.fog.color.lerp(lightGoal.fog, k);
-  sun.color.lerp(lightGoal.sun, k); hemi.color.lerp(lightGoal.sky, k); hemi.groundColor.lerp(lightGoal.ambient, k);
-  sun.intensity += (lightGoal.sunPower - sun.intensity) * k; hemi.intensity += (lightGoal.skyPower - hemi.intensity) * k;
+  if (!dayNow.on) { k = 1; dayNow.on = true; }
+  dayNow.sky.lerp(lightGoal.sky, k); dayNow.fog.lerp(lightGoal.fog, k); dayNow.sun.lerp(lightGoal.sun, k); dayNow.ambient.lerp(lightGoal.ambient, k);
+  dayNow.sunPower += (lightGoal.sunPower - dayNow.sunPower) * k; dayNow.skyPower += (lightGoal.skyPower - dayNow.skyPower) * k;
+  const N = (VOX.weather || {}).night || {}, n = NIGHT;
+  nightCol.sky.set(N.sky || '#0b1030'); nightCol.fog.set(N.fog || '#0d1330'); nightCol.sun.set(N.moon || '#8fa4d8'); nightCol.ambient.set(N.ambient || '#1a2038');
+  scene.background.copy(dayNow.sky).lerp(nightCol.sky, n); if (scene.fog) scene.fog.color.copy(dayNow.fog).lerp(nightCol.fog, n);
+  sun.color.copy(dayNow.sun).lerp(nightCol.sun, n); hemi.color.copy(dayNow.sky).lerp(nightCol.sun, n); hemi.groundColor.copy(dayNow.ambient).lerp(nightCol.ambient, n);
+  sun.intensity = dayNow.sunPower + ((N.moon_power == null ? 0.45 : N.moon_power) - dayNow.sunPower) * n;
+  hemi.intensity = dayNow.skyPower + ((N.sky_power == null ? 0.5 : N.sky_power) - dayNow.skyPower) * n;
+}
+/* Night (the 2D view's, docs/FX_PLAN.md stage 4): over the last part of the turn's day the light goes to a blue
+   moonlight, and lights come on: a window in the houses where someone is home, and the lanterns, which flicker.
+   They go out at dawn, in the first part of the next day. ?day=0..1 holds a moment of the day, to look at it. */
+const DAY_FORCED = Q.get('day');
+let NIGHT = 0, DAYP = 0.4, lampsDirty = true, lampMesh = null, poolMesh = null;
+function nightAt(p) {
+  const N = (VOX.weather || {}).night || {}, dawn = N.dawn || 0.08, fall = N.fall || 0.80, full = N.full || 0.90;
+  return p < dawn ? 1 - p / dawn : p < fall ? 0 : Math.min(1, (p - fall) / (full - fall));
+}
+function updateNight(now) {
+  const N = (VOX.weather || {}).night || {};
+  NIGHT = nightAt(DAYP);
+  if (lampsDirty) {
+    if (lampMesh) { scene.remove(lampMesh); lampMesh.geometry.dispose(); lampMesh.material.dispose(); }
+    lampMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: N.lamp || '#ffc46e', transparent: true, opacity: 0, fog: false }), Math.max(1, lamps.length));
+    lampMesh.frustumCulled = false; scene.add(lampMesh);
+    lamps.forEach((L, i) => { vP.set((L[0] + L[3]) / 2, (L[1] + L[4]) / 2, (L[2] + L[5]) / 2); vS.set(L[3] - L[0], L[4] - L[1], L[5] - L[2]); lampMesh.setMatrixAt(i, m4.compose(vP, q0, vS)); });
+    lampMesh.count = lamps.length; lampMesh.instanceMatrix.needsUpdate = true; lampsDirty = false;
+    // the pool of light each one throws on the ground before it: two warm squares, a small bright one in a wide faint one
+    if (poolMesh) { scene.remove(poolMesh); poolMesh.geometry.dispose(); poolMesh.material.dispose(); }
+    poolMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.01, 1), new THREE.MeshBasicMaterial({ color: N.lamp || '#ffc46e', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }), Math.max(1, lamps.length * 2));
+    poolMesh.frustumCulled = false; scene.add(poolMesh);
+    lamps.forEach((L, i) => {
+      const torch = L[7], cx = (L[0] + L[3]) / 2, cz = torch ? (L[2] + L[5]) / 2 : L[5] + 0.55, r = (torch ? N.pool_lantern : N.pool_window) || (torch ? 2.2 : 1.1);
+      for (let k = 0; k < 2; k++) { vP.set(cx, 0.02 + k * 0.004, cz); vS.set(r * (k ? 0.5 : 1), 1, r * (k ? 0.5 : 1)); poolMesh.setMatrixAt(i * 2 + k, m4.compose(vP, q0, vS)); }
+    });
+    poolMesh.count = lamps.length * 2; poolMesh.instanceMatrix.needsUpdate = true;
+  }
+  lampMesh.visible = poolMesh.visible = NIGHT > 0.02 && lamps.length > 0;
+  if (poolMesh.visible) poolMesh.material.opacity = (N.pool == null ? 0.16 : N.pool) * NIGHT;
+  if (lampMesh.visible) lampMesh.material.opacity = Math.min(1, NIGHT * 1.6) * (0.93 + 0.07 * Math.sin(now / 90) * Math.sin(now / 37));   // the lights come on at dusk, before it is dark; they waver a little
 }
 function takeThoughts(list) {
   const latest = Math.max(0, ...(list || []).map(t => t.turn || 0));
@@ -1669,6 +1716,7 @@ window.addEventListener('keydown', e => {
   if (e.key === ' ') { paused = !paused; renderHud(); e.preventDefault(); }
   else if (e.key === 'ArrowRight') step();
   else if (e.key === 'c' || e.key === 'C') setFollow(!follow);
+  else if ((e.key === 'm' || e.key === 'M') && AMB) Ambience.toggle();
   else if (e.key === 'f') { setFollow(false); fitAll(); }
   else if (e.key === '0') { setFollow(false); goPlaza(); }
   else if (e.key === '+' || e.key === '=') SPEED = Math.max(3, SPEED - 1);
@@ -1736,7 +1784,8 @@ async function boot() {
     if (!paused && !stepping && now - turnStart > SPEED * 1000) step();
     if (MOVE) for (const a of actors.values()) moveActor(a, dt, now, now);
     if (follow) updateFollow(dt, now);
-    updateWeather(dt, now);
+    updateWeather(dt, now); updateNight(now);
+    if (AMB) Ambience.setMood({ wind: WIND, rain: RAIN, night: DAYP > 0.86, dawn: DAYP < 0.12 });
     easeLight(Math.min(1, dt * 0.8));
     updatePeople(); updateBlobs();
     const t1 = PERF ? performance.now() : 0;
@@ -1749,6 +1798,7 @@ async function boot() {
       PERF.calls = renderer.info.render.calls; PERF.triangles = renderer.info.render.triangles;
     }
   });
+  if (AMB) Ambience.start(Q.get('amb') === null ? undefined : parseFloat(Q.get('amb')));
   document.body.dataset.ready = '1';
   document.body.dataset.boxes = String(boxes.length);
 }
