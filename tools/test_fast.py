@@ -3,12 +3,16 @@
 
 Why: the suite uses one processor, and on a slow machine the quick suite takes 14 to 23 minutes in the game's
 Docker image with the worktree bind-mounted.  Measured 2026-12-15 on the laptop: the same suite, copied into the
-container and run across 6 processes, took under 5 minutes and passed the same tests.
+container and run across 6 processes, took 5 to 6 minutes and passed the same tests.
+
+It runs the tests only.  The gate is also `ruff check .` and `python tools/build_ontology.py --check`, and the
+slow tests, which this runs only with --all.
 
     python tools/test_fast.py                       # the quick suite (not slow), this worktree as it is on disk
     python tools/test_fast.py --all                 # the slow tests too: what GitHub's check runs
     python tools/test_fast.py tests/test_cabildo.py -k vote
     python tools/test_fast.py --workers 4
+    python tools/test_fast.py tests/test_licences.py -m slow     # your own -m replaces "not slow"
 
 What it does: packs the files git knows of in this worktree (tracked, and untracked ones that are not ignored;
 so work not yet committed is tested, and logs/ and scriptoutputs/ are left out), streams them into a new
@@ -20,8 +24,13 @@ It needs Docker running and the image built.  The launching Python may be any ve
 files and starts Docker.  If the image has no pytest-xdist (it is in requirements.txt since 2026-12-15; images
 built before are without it), the container fetches it for this one run, which needs the network.
 
+The tests of one file stay in one process, in their order (`--dist loadfile`): several files keep a folder of
+their own for all their tests (tests/test_seat.py), and two processes in it read each other's saves.
 A test that fails here and passes alone has met another test's leftovers: say so, do not rerun until it passes.
 `--workers 1` runs the suite in one process, in the same container, to tell the two apart.
+
+Exit code: pytest's own.  2: Docker was not found, or a file could not be packed (no test is run on part of a
+tree).  90: the container could not unpack the tree or fetch the plug-in, and no test ran.  130: stopped.
 """
 from __future__ import annotations
 
@@ -31,6 +40,7 @@ from typing import List, Optional
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 IMAGE = "cartagena-game:latest"
 XDIST = "pytest-xdist==3.9.0"            # the pin in requirements.txt; fetched only when the image lacks it
+SETUP_FAILED = 90                        # the container could not unpack or fetch the plug-in: no test ran
 WORK = "/tmp/src"                        # on the container's own disk: a bind mount is slower and can be written to
 
 
@@ -57,18 +67,36 @@ def workers_default() -> int:
 
 def container_script(pytest_args: List[str], workers: int, slow: bool) -> str:
     """The shell line the container runs.  Arguments are passed as "$@", so none of them is read by the shell."""
-    marker = "" if slow else " -m 'not slow'"
-    spread = " -n {}".format(workers) if workers > 1 else ""
-    fetch = ("(python -c 'import xdist' 2>/dev/null || pip install -q --user --disable-pip-version-check {} ) && "
+    marker = "" if slow else " -m 'not slow'"            # before "$@": pytest keeps the last -m, so the caller's wins
+    spread = " -n {} --dist loadfile".format(workers) if workers > 1 else ""
+    fetch = (" && (python -c 'import xdist' 2>/dev/null || pip install -q --user --disable-pip-version-check {})"
              .format(XDIST)) if workers > 1 else ""
-    return ("mkdir -p {w} && tar -x -C {w} && cd {w} && {fetch}"
-            "exec python -m pytest \"$@\" -q -p no:cacheprovider{marker}{spread}").format(
-                w=WORK, fetch=fetch, marker=marker, spread=spread)
+    return ("{{ mkdir -p {w} && tar -x -C {w} && cd {w}{fetch}; }} || "
+            "{{ echo 'test_fast: the tree could not be set up in the container; no test ran' >&2; exit {bad}; }}; "
+            "exec python -m pytest -q -p no:cacheprovider{marker}{spread} \"$@\"").format(
+                w=WORK, fetch=fetch, marker=marker, spread=spread, bad=SETUP_FAILED)
 
 
 def docker_command(name: str, image: str, script: str, pytest_args: List[str]) -> List[str]:
     return ["docker", "run", "--rm", "-i", "--name", name, "-e", "PYTHONUTF8=1", "-e", "PYTHONDONTWRITEBYTECODE=1",
             "--entrypoint", "sh", image, "-c", script, "sh"] + list(pytest_args)
+
+
+def with_paths(pytest_args: List[str], root: str = ROOT) -> List[str]:
+    """Paths as the container reads them (a\\b typed on Windows becomes a/b); `tests` when no file or folder is named."""
+    out, named = [], False
+    for a in pytest_args:
+        if not a.startswith("-"):
+            path, sep, rest = a.partition("::")
+            path = path.replace("\\", "/")
+            if os.path.exists(os.path.join(root, path)):
+                a, named = path + sep + rest, True
+        out.append(a)
+    return out if named else ["tests"] + out
+
+
+def remove(name: str, env: dict) -> None:
+    subprocess.run(["docker", "rm", "-f", name], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=env)
 
 
 def main(argv: Optional[List[str]] = None) -> int:
@@ -77,8 +105,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--all", action="store_true", help="the slow tests too (GitHub's check runs them)")
     ap.add_argument("--image", default=IMAGE)
     args, pytest_args = ap.parse_known_args(argv)
-    if not any(os.path.exists(os.path.join(ROOT, a.split("::")[0])) for a in pytest_args if not a.startswith("-")):
-        pytest_args = ["tests"] + pytest_args             # no file or folder named: the whole suite
+    pytest_args = with_paths(pytest_args)
     names = files_to_pack(ROOT)
     name = "c1600-tests-{}".format(uuid.uuid4().hex[:8])
     env = dict(os.environ, MSYS_NO_PATHCONV="1")          # Git Bash must not rewrite the paths in the command
@@ -91,8 +118,13 @@ def main(argv: Optional[List[str]] = None) -> int:
                                                pytest_args), stdin=subprocess.PIPE, env=env)
         try:
             pack(ROOT, names, proc.stdin)
-        except (BrokenPipeError, OSError):
-            pass                                          # the container ended early; its own output says why
+        except Exception as e:
+            if proc.poll() is None:                       # the container still waits for the tree: the fault is here.
+                remove(name, env)                         # It must not go on with the part it was sent.
+                proc.wait()
+                print("Could not pack the tree ({}: {}). No test was run.".format(type(e).__name__, e))
+                return 2
+            # else the container ended first and closed the pipe; its own output and exit code say why
         finally:
             try:
                 proc.stdin.close()
@@ -103,10 +135,11 @@ def main(argv: Optional[List[str]] = None) -> int:
         print("Docker was not found. Start Docker Desktop, or run the tests with your own Python 3.12.")
         return 2
     except KeyboardInterrupt:
-        subprocess.run(["docker", "rm", "-f", name], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=env)
+        remove(name, env)
         print("Stopped; container {} removed.".format(name))
         return 130
-    print("Finished in {:.0f} s, exit code {}.".format(time.time() - t0, code))
+    print("Finished in {:.0f} s, exit code {}{}.".format(
+        time.time() - t0, code, " (set-up failed in the container; no test ran)" if code == SETUP_FAILED else ""))
     return code
 
 
