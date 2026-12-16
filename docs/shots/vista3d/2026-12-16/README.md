@@ -329,3 +329,25 @@ a squall, boats coming home, and all sound. The sea's surface itself does not mo
 Measured: 11.1 ms a frame (90 fps), 522,188 triangles, plaza, shadow once, no rain falling, one reading
 (`fps3d_quick_weather.json`); no reading was taken with rain falling. Seen in still pictures only: nobody
 has watched the rain fall or the glints move. Gate passes; 7 tests passed. Not reviewed by QA.
+
+## Night, lit windows and sound in the 3D view (branch `vista-3d-night`)
+
+More of the 2D view's effects (`docs/FX_PLAN.md`, stages 3 and 4), after rain and waves:
+
+- **Night.** Over the last part of the turn's day the light goes to a blue moonlight and lifts at the next
+  dawn, at the same moments as `/spectate`. `28_dusk_plaza.jpg`, `28_night_plaza.jpg`, `28_night_street.jpg`,
+  `28_night_city.jpg` (`?day=0.85` and `?day=0.95`, which hold a moment of the day).
+- **Lights.** A window glows in about six houses in ten (none in a ruin, a burnt house or a site), the
+  lanterns glow, and each throws a warm square on the ground before it.
+- **Sound.** The 2D view's wind, rain hiss and sea (`static/ambience.js`), fed the same wind and rain; no
+  music. It waits for a click, as there; key `m` mutes; `?amb=0` turns it off.
+- Numbers are data (`studio/voxels.json`, `weather.night`), placeholders until Daniel approves the look.
+
+Not done: only plain houses and lanterns have lights (no light at the inns, the cabildo, the portales, the
+gates, the piers or on boats); lights do not go out late in the night; the city's shadow is still the day
+sun's. Still not brought over: cloud shadows, trees leaning, ships riding the swell, rings and splashes,
+townsfolk going in and crews stopping in a squall, boats coming home, sounds tied to places and events.
+
+Seen in still pictures only. The sound was not heard: the test browser has no ears; a 20 s run with it
+loaded, in rain and following, logged no error. No frame reading at night. Gate passes; 7 tests passed.
+Not reviewed by QA.
