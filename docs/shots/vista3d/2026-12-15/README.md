@@ -19,6 +19,17 @@ screen 1366 by 768.*
 | `08_evening_all.jpg`, `_plaza`, `_close`, `_harbour`, `_street` | The five fixed views at the end of the day, with every change in | `tools/qa/shots3d.py` |
 | `09_owner_browser_1355_turn28_60fps.jpg` | The same view in Daniel's browser in the afternoon: **60 fps** in the top bar, at turn 28, with a spoken line showing | Daniel's own screenshot |
 
+Stage 2 began the same evening (branch `vista-3d-stage2`):
+
+| File | What it shows | How it was taken |
+|---|---|---|
+| `10_kit_first_cut_plaza.jpg`, `_all`, `_street` | The first cut of the building kit: wall colours by kind of house, framed doors, windows, balconies on brackets, lower wings, roof courses in two tones. Compare with `08_evening_*`. Colours are placeholders, not approved | `tools/qa/shots3d.py` |
+| `11_kit_first_cut_houses_enlarged.jpg` | The houses at the top right of the plaza view, enlarged three times | A crop |
+| `12_contact_sheet_01.jpg` to `_10.jpg` | The first contact sheet: every kind of building, prop and ship under its sprite id, an ordinary house three times. It shows plainly what is still a bare box (landmarks, walls, wells, crosses, carts, cannon) | `python tools/voxel/voxel.py sheet` |
+| `13_owner_browser_sheet_scorched_look_sound.jpg`, `13_owner_browser_sheet_page.jpg` | The sheet in Daniel's browser. His one note: the scorched houses (`chamuscada_*`) look like three small sound houses | Daniel's own screenshots, the second cropped to the view |
+| `14_contact_sheet_07_scorched_fixed.jpg` | The same page after: a scorched house has sooty walls, a charred roof with its upper courses fallen in, and the burnt inside showing. Compare with `12_contact_sheet_07.jpg` | `tools/qa/shots3d.py ... sheet7` |
+| `fps3d_quick_kit_first_cut.json` | Frame time with the kit in: the plaza stays where it was | `tools/qa/fps3d.mjs ... quick` |
+
 ## The figures
 
 Frame time in milliseconds, from `tools/qa/fps3d.mjs` (a hidden Chrome on the graphics chip, frame cap off, paused,

@@ -59,8 +59,9 @@ def shoot(exe: str, base: str, view: str, out_dir: str, wait_s: int = 240) -> bo
 def main() -> int:
     args = sys.argv[1:]
     base = args.pop(0).rstrip("/") if args and args[0].startswith("http") else "http://127.0.0.1:5000"
-    out_dir = args.pop(0) if args and not args[0] in VIEWS else os.path.join(ROOT, "logs", "vista3d_shots")
-    views = [v for v in args if v in VIEWS] or VIEWS
+    known = lambda v: v in VIEWS or (v.startswith("sheet") and v[5:].isdigit())      # sheetN: a page of the contact sheet
+    out_dir = args.pop(0) if args and not known(args[0]) else os.path.join(ROOT, "logs", "vista3d_shots")
+    views = [v for v in args if known(v)] or VIEWS
     out_dir = os.path.abspath(out_dir)                         # the browser hangs on a relative profile or screenshot path
     os.makedirs(out_dir, exist_ok=True)
     exe = browser()
