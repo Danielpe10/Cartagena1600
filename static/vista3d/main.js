@@ -790,7 +790,7 @@ function buildCivic(p, H, rule) {
   for (const fy of [0, 1]) for (const fv of [0.3, 0.7]) { const v = f * fv, y = fy ? yb + B * 0.5 : yb * 0.35; L.put(L.L, v - B * 0.5, L.L + 0.02, v + B * 0.5, y, y + 1.5 * B, P.dark); }   // the end wall's windows
   const top = roofOn(L, 0, 0, L.L, L.W, Hb, { hip: rule.hip, wall, jit });
   if (rule.dormer) { L.put(m - B, L.W - 3.5 * B, m + B, L.W - 1.5 * B, Hb + B, Hb + 2.5 * B, wall); L.put(m - B * 0.4, L.W - 1.5 * B, m + B * 0.4, L.W - 1.5 * B + 0.02, Hb + 1.4 * B, Hb + 2.2 * B, P.dark); L.put(m - 1.25 * B, L.W - 3.75 * B, m + 1.25 * B, L.W - 1.25 * B, Hb + 2.5 * B, Hb + 3 * B, VOX.roofs.tile, -0.03); }
-  if (rule.flag) { const u = m + (rule.dormer ? 0 : L.L * 0.2), v = L.W / 2; L.put(u - B * 0.12, v - B * 0.12, u + B * 0.12, v + B * 0.12, top - B, top + 4 * B, P.door); L.put(u + B * 0.12, v - 0.03, u + 2.4 * B, v + 0.03, top + 2.2 * B, top + 4 * B, P.flag); L.put(u + B * 1.1, v - 0.05, u + B * 1.4, v + 0.05, top + 2.2 * B, top + 4 * B, P.flag_cross); L.put(u + B * 0.12, v - 0.05, u + 2.4 * B, v + 0.05, top + 2.95 * B, top + 3.25 * B, P.flag_cross); }
+  if (rule.flag) { const u = m + (rule.dormer ? 0 : L.L * 0.2), v = L.W / 2; L.put(u - B * 0.12, v - B * 0.12, u + B * 0.12, v + B * 0.12, top - B, top + 4 * B, P.door); L.put(u + B * 0.12, v - 0.03, u + 2.4 * B, v + 0.03, top + 2.2 * B, top + 4 * B, P.flag); for (let i = 0; i < 5; i++) { const a = u + B * (0.2 + i * 0.44), h = B * 0.36; L.put(a, v - 0.05, a + B * 0.44, v + 0.05, top + 2.2 * B + i * h, top + 2.2 * B + (i + 1) * h, P.flag_cross); L.put(a, v - 0.05, a + B * 0.44, v + 0.05, top + 4 * B - (i + 1) * h, top + 4 * B - i * h, P.flag_cross); } }
   if (rule.bellgable) {                                             // the Cabildo's bell: a stone gable on the front eaves, a cross on it
     L.put(m - 1.5 * B, L.W - B * 0.75, m + 1.5 * B, L.W, Hb, Hb + 3.5 * B, P.stone_wall); L.put(m - B, L.W - B * 0.75, m + B, L.W, Hb + 3.5 * B, Hb + 4.25 * B, P.stone_wall, -0.03);
     L.put(m - B * 0.7, L.W, m + B * 0.7, L.W + 0.02, Hb + B, Hb + 3 * B, P.dark); L.put(m - B * 0.35, L.W + 0.02, m + B * 0.35, L.W + 0.04, Hb + 1.4 * B, Hb + 2.4 * B, P.bell);
@@ -948,7 +948,7 @@ function buildCastle(p, H) {                                        // the castl
   }
   const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, F = VOX.props.civic;
   box(cx - B * 0.15, y, cz - B * 0.15, cx + B * 0.15, y + 7 * B, cz + B * 0.15, P.pole); box(cx + B * 0.15, y + 5 * B, cz - 0.03, cx + 2.75 * B, y + 7 * B, cz + 0.03, F.flag);
-  box(cx + B * 1.3, y + 5 * B, cz - 0.05, cx + B * 1.6, y + 7 * B, cz + 0.05, F.flag_cross); box(cx + B * 0.15, y + 5.85 * B, cz - 0.05, cx + 2.75 * B, y + 6.15 * B, cz + 0.05, F.flag_cross);
+  for (let i = 0; i < 5; i++) { const a = cx + B * (0.15 + i * 0.52), h = B * 0.4; box(a, y + 5 * B + i * h, cz - 0.05, a + B * 0.52, y + 5 * B + (i + 1) * h, cz + 0.05, F.flag_cross); box(a, y + 7 * B - (i + 1) * h, cz - 0.05, a + B * 0.52, y + 7 * B - i * h, cz + 0.05, F.flag_cross); }
   box(cx - 1.25 * B, h, z1 - g, cx + 1.25 * B, snapB(top * 0.6), z1 - g + 0.03, P.dark); box(cx - 1.75 * B, snapB(top * 0.6), z1 - g, cx + 1.75 * B, snapB(top * 0.6) + B * 0.5, z1 - g + B * 0.25, P.cordon);
   for (let i = 0; i < 3; i++) box(cx - 1.5 * B, 0, z1 - g + i * B, cx + 1.5 * B, h + (2 - i) * B * 0.3, z1 - g + (i + 1) * B, P.cordon, -0.03 * i);   // the ramp
 }

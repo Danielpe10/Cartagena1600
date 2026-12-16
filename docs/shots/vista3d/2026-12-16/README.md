@@ -80,5 +80,14 @@ side. No frame reading was taken.
 - A ruin does not yet take after the building it was: `ruina_iglesia` is a larger ruin, not a church's ruin.
   A works does not either, and small works are small (`obra_casa_alta` is four blocks high).
 - On page 2 the last ruin's label (`ruina_tahona`) falls off the bottom of the picture.
-- `trinchera_pipas` and `boca_puente_obra` are still plain blocks.
+- `trinchera_pipas` and `boca_puente_obra` were plain blocks when the ruins were done; both were given shapes later the same day (above).
 - Not yet through the studio's QA.
+
+## The studio QA's note on the day's shapes
+
+`docs/reviews/2026-12-16_studio-qa_vista3d-landmarks.md`: ship with fixes. About twenty-five pieces follow their
+sprite; the defences fail as a group (too low, square, the sentry box white under red tile), and so do the ruins and
+works (one shape each, whatever the building was). It found what the lists above leave out: the flag was an upright
+red cross, where the sprites fly the Cross of Burgundy (fixed the same hour: `17_flag_saltire_plaza.jpg`); the three
+weak cathedrals (`catedral`, `catedral_en_obra`, `catedral_obra`); `iglesia_san_francisco` built with no church;
+and eight pairs or groups that cannot be told apart. Nothing else in the note is fixed yet.

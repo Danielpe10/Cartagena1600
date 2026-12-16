@@ -745,7 +745,7 @@
       "post": "#6b4a2a"
     },
     "bastion": {
-      "about": "Defences (first cut, 2026-12-16; no concept picture approved): bastions, batteries, the castle ('keep'), the wall, gates, the tower and the sentry box. A leaning wall in three courses, a cordon, a gun platform with merlons and guns. 'rise' is the share of the sprite's height the wall takes.",
+      "about": "Defences (first cut, 2026-12-16; no concept picture approved): bastions, the wall, gates, the tower and the sentry box. A leaning wall in three courses, a cordon, a gun platform with merlons and guns. 'rise' is the share of the sprite's height the wall takes.",
       "stone": "#b9aa88",
       "cordon": "#cdbf9d",
       "floor": "#a89878",
