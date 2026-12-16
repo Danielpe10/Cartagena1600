@@ -120,10 +120,54 @@ class RelationBook:
                 for k, p in self.pairs.items()}
 
 
-def lines_for(relations: dict, name: str, limit: int = 4) -> List[str]:
-    """The 'Who you deal with' tab for one agent: its most recent counterparts, in plain counts."""
+def in_play(tl: dict, name: str, rivals: Optional[List[str]] = None) -> List[str]:
+    """Those this agent has business with this very turn, the most pressing first: whoever has an offer waiting
+    for its answer, or holds one of its own; the fellows of its guilds; its kin; the rivals the caller names (the
+    cheapest first); and, when an election is to come or a motion is open, the candidates and the movers.
+    Read from the turn log alone. The dealings tab shows these before the merely recent (lines_for)."""
+    tl, out = tl or {}, []
+
+    def add(n: Any) -> None:
+        if n and n != name and n not in out:
+            out.append(n)
+    for m in (tl.get("messages") or {}).get("open") or []:
+        if m.get("to") == name:
+            add(m.get("from"))
+    for m in (tl.get("messages") or {}).get("open") or []:
+        if m.get("from") == name:
+            add(m.get("to"))
+    for _good, g in sorted(((tl.get("gremios") or {}).get("gremios") or {}).items()):
+        members = list(g.get("members") or [])
+        if name in members:
+            for n in members:
+                add(n)
+    for p in (tl.get("relations") or {}).values():
+        if p.get("kin") and name in (p["a"], p["b"]):
+            add(p["b"] if p["a"] == name else p["a"])
+    for n in rivals or []:
+        add(n)
+    cab = tl.get("cabildo") or {}
+    if cab.get("next_election"):
+        for n in cab.get("candidates") or []:
+            add(n)
+    if name in (cab.get("seats") or {}):
+        for m in cab.get("motions") or []:
+            if m.get("status") == "open":
+                add(m.get("by"))
+    return out
+
+
+def lines_for(relations: dict, name: str, limit: int = 4, first: Optional[List[str]] = None) -> List[str]:
+    """The 'Who you deal with' tab for one agent, in plain counts. Those named in `first` (in_play) come before
+    the rest, in that order; the most recent counterparts fill what room is left. So a house that broke the floor
+    long ago is on the page the turn it matters again, however many others have dealt with this agent since."""
     mine = [p for p in (relations or {}).values() if name in (p["a"], p["b"])]
     mine.sort(key=lambda p: -(p["events"][-1]["turn"] if p["events"] else p["since"]))
+    if first:
+        place = {n: i for i, n in enumerate(first)}
+        other_of = lambda p: p["b"] if p["a"] == name else p["a"]
+        mine = (sorted((p for p in mine if other_of(p) in place), key=lambda p: place[other_of(p)])
+                + [p for p in mine if other_of(p) not in place])
     out: List[str] = []
     for p in mine[:limit]:
         other = p["b"] if p["a"] == name else p["a"]

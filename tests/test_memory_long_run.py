@@ -1,0 +1,137 @@
+# -*- coding: utf-8 -*-
+"""Memory as a run grows long (docs/AGENT_LITERATURE_REVIEW.md §2.5, items 1, 3 and 4).
+
+The dealings tab shows first whoever the house has business with this turn, not only the most recent; and the
+turns under "Earlier" fold into longer spans when they are old, where before they fell off the page."""
+import os, sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+
+from c1600.brain import cerebro_cartagena as cc                              # noqa: E402
+from c1600.brain import house_memory as hm                                   # noqa: E402
+from c1600.systems import relations                                          # noqa: E402
+
+ME, OLD = "Casa Aguirre", "Taller Moreau"
+OTHERS = ["Casa {}".format(i) for i in range(1, 7)]
+
+
+def _book_with_an_old_breach():
+    """Moreau broke the guild's floor against us at turn 12; six other houses have written to us since."""
+    b = relations.RelationBook()
+    b.absorb({"turn": 11, "gremios": {"gremios": {"clothing": {"members": [ME, OLD]}}, "events": []}})
+    b.absorb({"turn": 12, "gremios": {"gremios": {"clothing": {"members": [ME, OLD]}},
+                                      "events": [{"kind": "breach", "good": "clothing", "by": OLD}]}})
+    for i, other in enumerate(OTHERS):
+        b.absorb({"turn": 100 + i, "messages": {"events": [
+            {"kind": "OFFER", "from": other, "to": ME, "terms": {"verb": "SELL"}, "terms_text": "SELL 5 cloth"}]}})
+    return b.snapshot()
+
+
+def test_by_recency_alone_the_old_breach_is_off_the_page():
+    """What was so before: the four most recent, and nothing of turn 12."""
+    page = "\n".join(relations.lines_for(_book_with_an_old_breach(), ME))
+    assert OLD not in page and OTHERS[-1] in page
+
+
+def test_the_breach_of_turn_12_is_on_the_page_when_its_maker_offers_a_guild_at_turn_120():
+    """The recall test of §2.5 item 4."""
+    rel = _book_with_an_old_breach()
+    tl = {"turn": 120, "relations": rel, "messages": {"open": [
+        {"id": 9, "turn": 120, "kind": "OFFER", "from": OLD, "to": ME, "terms": {"verb": "GREMIO"}}]}}
+    assert relations.in_play(tl, ME) == [OLD]
+    lines = cc.relation_lines(tl, ME)
+    assert lines[1].startswith("  {}:".format(OLD)), "who awaits our answer comes first"
+    assert "floor broken by you 0 times, by it 1" in lines[1] and "Last (turn 12)" in lines[1]
+    assert len(lines) == 1 + 4, "the page is no longer than before"
+    assert OTHERS[-1] in "\n".join(lines) and OTHERS[0] not in "\n".join(lines), "the most recent fill what room is left"
+
+
+def test_who_is_in_play_and_in_what_order():
+    rel = {"k": {"a": ME, "b": "Casa Kin", "kin": True, "since": 1, "guild_turns": 0, "deals": 0, "by": {}, "events": []}}
+    tl = {"relations": rel,
+          "messages": {"open": [{"from": ME, "to": "Casa Asked"}, {"from": "Casa Asks", "to": ME}, {"from": "X", "to": "Y"}]},
+          "gremios": {"gremios": {"sugar": {"members": [ME, "Casa Fellow"]}, "rum": {"members": ["Casa Elsewhere", "Z"]}}},
+          "cabildo": {"next_election": 130, "candidates": ["Casa Stands", ME], "seats": {ME: "regidor"},
+                      "motions": [{"by": "Casa Mover", "status": "open"}, {"by": "Casa Done", "status": "passed"}]}}
+    assert relations.in_play(tl, ME, ["Casa Rival"]) == [
+        "Casa Asks", "Casa Asked", "Casa Fellow", "Casa Kin", "Casa Rival", "Casa Stands", "Casa Mover"]
+    quiet = dict(tl, cabildo={"next_election": None, "candidates": ["Casa Stands"], "seats": {},
+                              "motions": [{"by": "Casa Mover", "status": "open"}]})
+    got = relations.in_play(quiet, ME)
+    assert "Casa Stands" not in got and "Casa Mover" not in got, "no election to come and no seat: neither is in play"
+    assert relations.in_play({}, ME) == [] and relations.in_play(None, ME) == []
+
+
+def test_the_cheapest_rival_is_the_one_put_first():
+    b = relations.RelationBook()
+    for i, other in enumerate(["Casa Dear", "Casa Cheap"] + OTHERS):
+        b.absorb({"turn": 1 + i, "messages": {"events": [
+            {"kind": "OFFER", "from": other, "to": ME, "terms": {"verb": "SELL"}, "terms_text": "SELL"}]}})
+    lines = cc.relation_lines({"relations": b.snapshot()}, ME, {"Casa Dear": 9.0, "Casa Cheap": 4.0})
+    assert lines[1].startswith("  Casa Cheap:") and "Casa Dear" not in "\n".join(lines)
+
+
+def test_with_nobody_in_play_the_tab_is_as_it_was():
+    rel = _book_with_an_old_breach()
+    assert cc.relation_lines({"relations": rel}, ME) == relations.lines_for(rel, ME)
+    assert relations.lines_for(rel, ME, first=[]) == relations.lines_for(rel, ME)
+    assert relations.lines_for(rel, ME, first=["a house never dealt with"]) == relations.lines_for(rel, ME)
+
+
+# ---------------------------------------------------------------- folding
+
+def _house(turns):
+    m = hm.HouseMemory(ME)
+    for t in range(1, turns + 1):
+        m.observe(t, "clothing", 10.0 + t, 5, 5, 50.0, 3, 100.0 + t, 1000.0 + t, 2, None)
+    return m
+
+
+def _covered(lines):
+    out = []
+    for line in lines:
+        a, b = line.split(":")[0].replace("Turns ", "").split("-")
+        out.append((int(a), int(b)))
+    return out
+
+
+def test_a_short_run_reads_as_before():
+    spans = _covered(_house(70).chapters())                                  # 60 turns older than the trend: six chapters
+    assert spans == [(1, 10), (11, 20), (21, 30), (31, 40), (41, 50), (51, 60)]
+    assert _house(8).chapters() == []
+
+
+def test_no_turn_falls_off_the_page_and_the_page_does_not_grow():
+    for turns in (71, 80, 95, 120, 200, 300, 1000):
+        spans = _covered(_house(turns).chapters())
+        assert len(spans) <= hm.MAX_CHAPTERS, turns
+        assert spans[0][0] == 1 and spans[-1][1] == turns - hm.TREND_ROWS, (turns, spans)
+        assert all(b + 1 == a2 for (_a, b), (a2, _b2) in zip(spans, spans[1:])), (turns, spans)   # no gap, no overlap
+        assert [b - a + 1 for a, b in spans[-(hm.MAX_CHAPTERS - 2):]] == [hm.CHAPTER_SIZE] * (hm.MAX_CHAPTERS - 3) + [
+            (turns - hm.TREND_ROWS - 1) % hm.CHAPTER_SIZE + 1], "the newest spans are still chapters of ten"
+
+
+def test_old_turns_fold_into_an_era_and_then_into_all_that_came_before():
+    assert _covered(_house(120).chapters()) == [(1, 50), (51, 70), (71, 80), (81, 90), (91, 100), (101, 110)]
+    assert _covered(_house(300).chapters()) == [(1, 200), (201, 250), (251, 260), (261, 270), (271, 280), (281, 290)]
+    assert _covered(_house(80).chapters()) == [(1, 30), (31, 40), (41, 50), (51, 60), (61, 70)], "one fold line while the past is one era"
+
+
+def test_a_folded_line_counts_the_orders_of_its_whole_span():
+    m = _house(120)
+    for t in (3, 27, 44):
+        m.record_order(t, "PRICE clothing -5", True, "done")
+    m.record_order(60, "HIRE 2", True, "done")
+    first, second = m.chapters()[:2]
+    assert first.startswith("Turns 1-50:") and "Orders: 3 PRICE." in first
+    assert second.startswith("Turns 51-70:") and "Orders: 1 HIRE." in second
+    assert "price 11.0 -> 60.0" in first, "a span opens at its first turn's figure and closes at its last"
+
+
+def test_the_governors_page_folds_the_same_way():
+    g = hm.OfficeMemory("El Gobernador")
+    for t in range(1, 131):
+        g.rows.append({"turn": t, "tax": 0.1, "treasury": 1000.0 + t, "happy": 0.5, "bankrupt": 0, "idle": 0})
+    spans = _covered(g.chapters())
+    assert len(spans) == hm.MAX_CHAPTERS and spans[0] == (1, 50) and spans[-1] == (111, 120)

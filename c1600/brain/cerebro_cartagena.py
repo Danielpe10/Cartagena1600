@@ -760,13 +760,15 @@ def household_lines(tl: dict, name: str) -> List[str]:
         return []
 
 
-def relation_lines(tl: dict, name: str) -> List[str]:
-    """The record between this agent and those it has dealt with (relations.py). Only its own pairs."""
+def relation_lines(tl: dict, name: str, rivals: Optional[Dict[str, float]] = None) -> List[str]:
+    """The record between this agent and those it has dealt with (relations.py). Only its own pairs.
+    Those it has business with this turn come first (relations.in_play); `rivals` is name -> price, the cheapest first."""
     try:
         if ROOT not in sys.path:
             sys.path.insert(0, ROOT)
         from c1600.systems import relations
-        return relations.lines_for(tl.get("relations") or {}, name)
+        cheapest = sorted(rivals or {}, key=lambda n: (rivals[n], n))[:1]
+        return relations.lines_for(tl.get("relations") or {}, name, first=relations.in_play(tl, name, cheapest))
     except Exception:
         return []
 
@@ -2233,7 +2235,7 @@ class Cerebro:
             self.stats["memory_pages"] = self.stats.get("memory_pages", 0) + 1
             self.stats["memory_chars"] = self.stats.get("memory_chars", 0) + sum(len(x) + 1 for x in page)
             sp["_tabs"] = (page + gremio_lines(tl, name, good, sorted(rivals)) + petition_lines(tl, name)
-                           + inbox_lines(tl, name) + relation_lines(tl, name) + household_lines(tl, name) + intel_lines(tl, name)
+                           + inbox_lines(tl, name) + relation_lines(tl, name, rivals) + household_lines(tl, name) + intel_lines(tl, name)
                            + politics_lines(tl, name))
             sp["_has_rival"] = bool(rivals)
             sp["_gremio_news"] = gremio_news(tl, name, good) + petition_news(tl, name) + inbox_news(tl, name) + politics_news(tl, name)
