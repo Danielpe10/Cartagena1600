@@ -13,7 +13,7 @@
     "person_note": "A box person's height in picture tiles; about two to a one-storey house, so a stream can read them."
   },
   "ground": {
-    "about": "Tile code -> [colour, height in blocks]. Codes from c1600/map/city_map.py and real_map.py. Water sits a block below the street. 'open_shapes': a thing of one of these shapes, two tiles a side or less, takes the ground of the tiles around it and not a building's plot colour ('prop' is a tree, a bush or any other plain object).",
+    "about": "Tile code -> [colour, height in blocks]. Codes from c1600/map/city_map.py and real_map.py. Water sits a block below the street. 'open_shapes': a thing of one of these shapes, two tiles a side or less, takes the ground of the open tiles around it ('open_tiles': street, dock, plaza, market) and not a building's plot colour, but only where most of the tiles round it are open: a tree in a block's yard keeps the block's ground ('prop' is a tree, a bush or any other plain object). A patch of bare plot of up to 'open_island' tiles with nothing built on it and open tiles all round is open ground as well.",
     "0": [
       "#2f7fa8",
       -1
@@ -101,7 +101,14 @@
       "anchor",
       "stack",
       "prop"
-    ]
+    ],
+    "open_tiles": [
+      1,
+      4,
+      6,
+      7
+    ],
+    "open_island": 16
   },
   "walls": {
     "about": "Wall colours by zone: lime wash in white, ochre, blue and rose, after Cartagena's houses (plan section 11). A building takes one by a hash of its place, so a street is varied but the same every run.",

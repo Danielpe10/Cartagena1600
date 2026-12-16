@@ -163,21 +163,45 @@ function buildGround() {
     tops[r * COLS + c] = (t === T.WALL && !MAP.wall_art) ? 6 * B : g[1] * B;   // no wall art: the simulation's wall as raised stone
     cols[r * COLS + c] = g[0];
   }
+  const openTile = t => (G.open_tiles || [1, 4, 6, 7]).includes(t);   // street, dock, plaza, market
   const covered = new Uint8Array(COLS * ROWS), isOpen = p => { const sp = SPR[p.sprite], sh = sp && ruleFor(p.sprite).shape; return !!sp && sp.kind !== 'people' && p.w <= 2 && p.d <= 2 && (G.open_shapes || []).includes(sh || (/objects/.test(sp.kind || '') ? 'prop' : '')); };
   const over = (p, fn) => { for (let r = Math.max(0, Math.floor(p.r)); r < Math.min(ROWS, Math.ceil(p.r + p.d)); r++) for (let c = Math.max(0, Math.floor(p.c)); c < Math.min(COLS, Math.ceil(p.c + p.w)); c++) fn(c, r); };
   for (const p of MAP.placements || []) if (!isOpen(p)) over(p, (c, r) => { covered[r * COLS + c] = 1; });
   for (const p of MAP.placements || []) {                           // a small thing in the open (a stall, a tree, a heap of sacks) stands on the ground around it, not on a building's dark plot; so does the bare plot beside it, a few tiles out
     if (!isOpen(p)) continue;
+    let ring = 0, free = 0;                                         // only where it stands in the open: most of the ground round it is street or square. A tree in a block's yard keeps the block's ground (studio QA, 2026-12-16: the first rule bit notches out of every block)
+    for (let r = Math.floor(p.r) - 1; r <= Math.ceil(p.r + p.d); r++) for (let c = Math.floor(p.c) - 1; c <= Math.ceil(p.c + p.w); c++) {
+      if (c >= Math.floor(p.c) && c < Math.ceil(p.c + p.w) && r >= Math.floor(p.r) && r < Math.ceil(p.r + p.d)) continue;
+      if (c < 0 || r < 0 || c >= COLS || r >= ROWS) continue;
+      ring++; if (openTile(tileAt(c, r))) free++;
+    }
+    if (free * 2 <= ring) continue;
     const todo = [], seen = new Set(); over(p, (c, r) => { todo.push([c, r]); seen.add(r * COLS + c); });
-    for (let k = 0; k < todo.length && k < 14; k++) {
+    for (let k = 0; k < todo.length && k < 10; k++) {
       const [c, r] = todo[k]; if (tileAt(c, r) !== T.BUILDING) continue;
       let found = null;
       for (let d = 1; d <= 5 && !found; d++) for (const [dc, dr] of [[-d, 0], [d, 0], [0, -d], [0, d], [-d, -d], [d, d], [-d, d], [d, -d]]) {
         const cc = c + dc, rr = r + dr; if (cc < 0 || rr < 0 || cc >= COLS || rr >= ROWS) continue;
-        const t = tileAt(cc, rr); if (t !== T.BUILDING && t !== T.WATER && t !== T.WALL) { found = G[String(t)]; break; }
+        const t = tileAt(cc, rr); if (openTile(t)) { found = G[String(t)]; break; }
       }
       if (found) cols[r * COLS + c] = found[0];
       for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const cc = c + dc, rr = r + dr, i = rr * COLS + cc; if (cc >= 0 && rr >= 0 && cc < COLS && rr < ROWS && !seen.has(i) && !covered[i] && tileAt(cc, rr) === T.BUILDING) { seen.add(i); todo.push([cc, rr]); } }
+    }
+  }
+  {                                                                 // an island of bare plot in the open (a patch of a few tiles with nothing built on it and street or square all round) is open ground too
+    const done = new Uint8Array(COLS * ROWS), N4 = [[1, 0], [-1, 0], [0, 1], [0, -1]], max = G.open_island || 8;
+    for (let r0 = 0; r0 < ROWS; r0++) for (let c0 = 0; c0 < COLS; c0++) {
+      const i0 = r0 * COLS + c0; if (done[i0] || covered[i0] || tileAt(c0, r0) !== T.BUILDING) continue;
+      const comp = [[c0, r0]]; done[i0] = 1; let island = true, found = null;
+      for (let k = 0; k < comp.length; k++) for (const [dc, dr] of N4) {
+        const cc = comp[k][0] + dc, rr = comp[k][1] + dr, i = rr * COLS + cc;
+        if (cc < 0 || rr < 0 || cc >= COLS || rr >= ROWS) { island = false; continue; }
+        const t = tileAt(cc, rr);
+        if (t === T.BUILDING && !covered[i]) { if (!done[i]) { done[i] = 1; comp.push([cc, rr]); } }
+        else if (openTile(t)) found = found || G[String(t)];
+        else island = false;
+      }
+      if (island && found && comp.length <= max) for (const [c, r] of comp) cols[r * COLS + c] = found[0];
     }
   }
   const topAt = (c, r) => (c < 0 || r < 0 || c >= COLS || r >= ROWS) ? GROUND_FLOOR : tops[r * COLS + c];
