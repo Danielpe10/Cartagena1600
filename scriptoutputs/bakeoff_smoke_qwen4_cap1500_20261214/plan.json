@@ -1,0 +1,32 @@
+{
+ "when": "2026-12-14 20:09",
+ "seeds": "1700",
+ "repeats": 1,
+ "turns": 4,
+ "cast": "Casa Aguirre,Compania de Algodon,El Gobernador",
+ "budget_usd_per_run": {
+  "local-qwen4-35b-thinking": 0.25
+ },
+ "contestants": [
+  {
+   "name": "local-qwen4-35b-thinking",
+   "set": "optional",
+   "provider": "local",
+   "model": "qwen4-35b-a3b",
+   "reasoning": true,
+   "prices": [
+    0,
+    0,
+    0
+   ],
+   "env": {
+    "CEREBRO_LOCAL_MAX_TOKENS": "8000",
+    "CEREBRO_LOCAL_THINKING": "on",
+    "CEREBRO_LOCAL_EFFORT": "low",
+    "CEREBRO_TIMEOUT": "900"
+   },
+   "note": "The same Qwen4 thinking first, at low effort; the server caps the thinking (--reasoning-budget 3000)."
+  }
+ ],
+ "reference": null
+}

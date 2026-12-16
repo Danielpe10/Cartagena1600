@@ -1,0 +1,12 @@
+{
+ "streams": {
+  "turns": 30
+ },
+ "writes_failed": 0,
+ "finished": "2026-12-15 14:05:42",
+ "seed": 2001,
+ "turns": 30,
+ "cast": [],
+ "provider": "rules",
+ "budget_stopped_turn": null
+}

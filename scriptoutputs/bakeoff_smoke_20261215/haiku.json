@@ -1,0 +1,1132 @@
+{
+ "code_version": "7a0fcd89a7",
+ "git": {
+  "commit": "df5bbab66f51",
+  "changed_files": [],
+  "new_files": [],
+  "state": "clean"
+ },
+ "scoring": "A28",
+ "when": "2026-12-15 09:45",
+ "args": {
+  "provider": "anthropic",
+  "model": "claude-haiku-5-5",
+  "house": "Casa Aguirre,Compania de Algodon,El Gobernador",
+  "seeds": "1700",
+  "turns": 4,
+  "scenario": "cartagena_1600",
+  "budget": 0.25,
+  "every": 3,
+  "label": "bake-off haiku",
+  "repeats": 1,
+  "temperature": null,
+  "no_options": false,
+  "max_orders": null,
+  "compare": null,
+  "out": "scriptoutputs/bakeoff_smoke_20261215/haiku",
+  "score_run": null
+ },
+ "cast": [
+  "Casa Aguirre",
+  "Compañía de Algodón",
+  "El Gobernador"
+ ],
+ "seconds": 19,
+ "runs": [
+  {
+   "seed": 1700,
+   "agents": {
+    "Casa Aguirre": {
+     "same_move_streak": 1,
+     "same_move": "PRICE-",
+     "orders_per_decision": 1.5,
+     "stock_end": 0.0,
+     "idle_turns": 0,
+     "glut_turns": 0,
+     "price_end": 33.55,
+     "price_min": 33.55,
+     "decisions": 2,
+     "orders": 3,
+     "orders_passed": 3,
+     "verbs": {
+      "STOCK": 2,
+      "PRICE": 1
+     },
+     "plans_made": 1,
+     "forecasts": [
+      0,
+      1
+     ],
+     "cash": 975.7,
+     "cash_rules": 893.0,
+     "worth": 1267.5,
+     "worth_rules": 1121.4,
+     "worth_vs_rules_pct": 13.0,
+     "workers": 3,
+     "bankrupt": false,
+     "mando": 0.0,
+     "mando_rules": 0.0,
+     "mando_vs_rules": 0.0,
+     "honra": 0.0,
+     "honra_rules": 0.0,
+     "honra_vs_rules": 0.0,
+     "sombra": 0.0,
+     "sombra_rules": 0.0,
+     "sombra_vs_rules": 0.0,
+     "deeds": {},
+     "deeds_rules": {},
+     "standing": {
+      "caudal": 46.7,
+      "mando": 50.0,
+      "honra": 47.8,
+      "sombra": 50.0,
+      "balance": 46.7
+     },
+     "standing_rules": {
+      "caudal": 40.0,
+      "mando": 50.0,
+      "honra": 47.8,
+      "sombra": 50.0,
+      "balance": 40.0
+     },
+     "balance": 46.7,
+     "balance_rules": 40.0,
+     "balance_vs_rules": 6.7
+    },
+    "Compañía de Algodón": {
+     "same_move_streak": 1,
+     "same_move": "PRICE-",
+     "orders_per_decision": 1.33,
+     "stock_end": 4.0,
+     "idle_turns": 0,
+     "glut_turns": 0,
+     "price_end": 26.99,
+     "price_min": 22.7,
+     "decisions": 3,
+     "orders": 4,
+     "orders_passed": 4,
+     "verbs": {
+      "HIRE": 2,
+      "STOCK": 1,
+      "PRICE": 1
+     },
+     "plans_made": 2,
+     "forecasts": [
+      0,
+      1
+     ],
+     "cash": 1526.6,
+     "cash_rules": 1528.0,
+     "worth": 1642.6,
+     "worth_rules": 1618.5,
+     "worth_vs_rules_pct": 1.5,
+     "workers": 21,
+     "bankrupt": false,
+     "mando": 0.0,
+     "mando_rules": 0.0,
+     "mando_vs_rules": 0.0,
+     "honra": 0.0,
+     "honra_rules": 0.0,
+     "honra_vs_rules": 0.0,
+     "sombra": 0.0,
+     "sombra_rules": 0.0,
+     "sombra_vs_rules": 0.0,
+     "deeds": {},
+     "deeds_rules": {},
+     "standing": {
+      "caudal": 82.2,
+      "mando": 50.0,
+      "honra": 47.8,
+      "sombra": 50.0,
+      "balance": 47.8
+     },
+     "standing_rules": {
+      "caudal": 82.2,
+      "mando": 50.0,
+      "honra": 47.8,
+      "sombra": 50.0,
+      "balance": 47.8
+     },
+     "balance": 47.8,
+     "balance_rules": 47.8,
+     "balance_vs_rules": 0.0
+    },
+    "El Gobernador": {
+     "same_move_streak": 0,
+     "same_move": null,
+     "orders_per_decision": 2.0,
+     "stock_end": null,
+     "idle_turns": null,
+     "glut_turns": null,
+     "price_end": null,
+     "price_min": null,
+     "decisions": 2,
+     "orders": 4,
+     "orders_passed": 4,
+     "verbs": {
+      "TAX": 1,
+      "SPEND": 3
+     },
+     "plans_made": 1,
+     "forecasts": [
+      0,
+      0
+     ]
+    }
+   },
+   "world": {
+    "gremio_events": [],
+    "messages": {
+     "offer_marry": 1,
+     "offer_accepted": 1
+    },
+    "petitions": {},
+    "unexplained_max": 0.0,
+    "chronicle": [
+     "T02  La alcabala pasa del 4 al 5 por ciento.",
+     "T02  Corre el rumor de guerra con Inglaterra; los navíos no se atreven a salir.",
+     "T02  Semana Santa: la ciudad deja el trabajo y llena las iglesias.",
+     "T03  Se presentan a la elección del Cabildo: Cacao del Orinoco, Saladero El Ancla, Secadero Bermúdez, Trapiche Hernández, Charcutería La Salchicha, Tejar de Turbaco y 6 más.",
+     "T03  Fondea la Flota de Tierra Firme; la plaza se llena de compradores y de plata.",
+     "T04  Tabaquería Valverde pide para su hijo la mano de una hija de Granja de Trigo, con dote de 60 pesos.",
+     "T04  Nace Jerónima Villalobos en la casa Charcutería La Salchicha.",
+     "T04  Muere Pedro Ibarra, hijo de Dulcería de Ibarra.",
+     "T04  Muere don Cristóbal de Alcántara; su hijo Alonso tiene 15 años y el mayordomo guarda la casa hasta su mayoría.",
+     "T04  Muere don Alonso de Urbina sin herederos; llega de Castilla su sobrino Gaspar a tomar la casa.",
+     "T04  Nace Felipe Vergara en la casa La Compañía Sevillana.",
+     "T04  Hacienda San Marcos manda hacer probanza de limpieza de sangre.",
+     "T04  Plantación Morcillo manda hacer probanza de limpieza de sangre.",
+     "T04  Gaspar Valverde, de Tabaquería Valverde, casa con doña Leonor Sotomayor, de Granja de Trigo; dote de 60 pesos.",
+     "T04  Una plaga arruina la cosecha de algodón al norte de la ciudad."
+    ],
+    "bankrupt": 0,
+    "workers": 222,
+    "contentment": 0.458,
+    "treasury": 276.4,
+    "tax_rate": 0.05,
+    "gremios_at_end": {}
+   },
+   "behaviour": {
+    "houses": {
+     "Casa Aguirre": {
+      "decisions": 2,
+      "orders": 3,
+      "refused_run": 0,
+      "refused_what": "",
+      "idle_orders": 0,
+      "cut_run": 0,
+      "reversals": 0,
+      "plans_per_ten": 5.0
+     },
+     "Compañía de Algodón": {
+      "decisions": 3,
+      "orders": 4,
+      "refused_run": 0,
+      "refused_what": "",
+      "idle_orders": 0,
+      "cut_run": 0,
+      "reversals": 0,
+      "plans_per_ten": 6.7
+     },
+     "El Gobernador": {
+      "decisions": 2,
+      "orders": 4,
+      "refused_run": 0,
+      "refused_what": "",
+      "idle_orders": null,
+      "cut_run": 0,
+      "reversals": 0,
+      "plans_per_ten": 5.0
+     }
+    },
+    "worst": {
+     "refused_run": 0,
+     "idle_orders": 0,
+     "cut_run": 0,
+     "reversals": 0,
+     "plans_per_ten": 6.7
+    },
+    "met": {
+     "refused_run": true,
+     "idle_orders": true,
+     "cut_run": true,
+     "reversals": true,
+     "plans_per_ten": false
+    }
+   },
+   "memory_page_chars": 1656,
+   "model": {
+    "model_used": "claude-haiku-5-5",
+    "calls": 8,
+    "errors": 0,
+    "cost_usd": 0.00742,
+    "tokens_in": 61911,
+    "tokens_out": 2455,
+    "tokens_reasoning": 0,
+    "tokens_cached": 0,
+    "answers_json": 8,
+    "answers_text_fallback": null,
+    "repairs_asked": 1,
+    "repairs_taken": 1,
+    "speech_repairs": 0,
+    "messages_sent": null,
+    "messages_refused": null,
+    "cast_turns_missed": 0,
+    "schema_refused": "HTTP 400 from https://api.anthropic.com/v1/messages: {\"type\":\"error\",\"error\":{\"type\":\"invalid_request_error\",\"message\":\"output_config.format.schema: Invalid schema: Enum value 'cloth' does not match declared type '['string', 'null']'\"},\"request_id\":\"req_011Ci3h2ttPwiTQByVShCUX1\"}",
+    "budget_stopped_turn": null,
+    "truncated": null,
+    "refused": null
+   },
+   "report": {
+    "provider": "anthropic",
+    "model": "claude-haiku-5-5",
+    "turns": 4,
+    "turns_live": 4,
+    "calls": 8,
+    "calls_answered": 8,
+    "errors": 0,
+    "error_share": 0.0,
+    "latency_s": {
+     "p50": 2.331,
+     "p95": 2.94,
+     "max": 2.94
+    },
+    "tokens_in": 61911,
+    "tokens_cached": 0,
+    "tokens_out": 2455,
+    "cached_share": 0.0,
+    "cost_usd": 0.00742,
+    "budget_usd": 0.25,
+    "budget_stopped": false,
+    "decisions": 7,
+    "cost_per_decision_usd": 0.00106,
+    "cost_per_100_turns_usd": 0.1855,
+    "by_kind": {
+     "decide": {
+      "calls": 7,
+      "errors": 0,
+      "cost_usd": 0.00643
+     },
+     "repair": {
+      "calls": 1,
+      "errors": 0,
+      "cost_usd": 0.00099
+     }
+    },
+    "agents": {
+     "Casa Aguirre": {
+      "calls": 3,
+      "errors": 0,
+      "cost_usd": 0.00294,
+      "decisions": 2,
+      "holds": 0,
+      "hold_share": 0.0,
+      "cost_per_decision_usd": 0.00147
+     },
+     "Compañía de Algodón": {
+      "calls": 3,
+      "errors": 0,
+      "cost_usd": 0.00321,
+      "decisions": 3,
+      "holds": 0,
+      "hold_share": 0.0,
+      "cost_per_decision_usd": 0.00107
+     },
+     "El Gobernador": {
+      "calls": 2,
+      "errors": 0,
+      "cost_usd": 0.00127,
+      "decisions": 2,
+      "holds": 0,
+      "hold_share": 0.0,
+      "cost_per_decision_usd": 0.000635
+     }
+    }
+   },
+   "memory": {
+    "Casa Aguirre": {
+     "kind": "HouseMemory",
+     "name": "Casa Aguirre",
+     "rows": [
+      {
+       "turn": 1,
+       "good": "clothing",
+       "price": 37.28,
+       "made": 0.0,
+       "sold": 0.0,
+       "takings": 0.0,
+       "hands": 3,
+       "cash": 874.7,
+       "worth": 1200.6,
+       "rank": 28,
+       "rival": 33.78,
+       "note": "no cloth",
+       "stock": 6.0,
+       "margin": 24.55,
+       "rivals": {
+        "Obraje de Getsemaní": 33.78,
+        "Compañía de Algodón": 35.35
+       }
+      },
+      {
+       "turn": 2,
+       "good": "clothing",
+       "price": 33.55,
+       "made": 0.0,
+       "sold": 6.0,
+       "takings": 135.9,
+       "hands": 3,
+       "cash": 906.8,
+       "worth": 1139.4,
+       "rank": 27,
+       "rival": 22.7,
+       "note": "no cloth",
+       "stock": 0.0,
+       "margin": 20.36,
+       "rivals": {
+        "Obraje de Getsemaní": 23.13,
+        "Compañía de Algodón": 22.7
+       }
+      },
+      {
+       "turn": 3,
+       "good": "clothing",
+       "price": 33.55,
+       "made": 4.0,
+       "sold": 4.0,
+       "takings": 134.2,
+       "hands": 3,
+       "cash": 945.9,
+       "worth": 1205.1,
+       "rank": 26,
+       "rival": 23.8,
+       "note": "",
+       "stock": 0.0,
+       "margin": 27.68,
+       "rivals": {
+        "Obraje de Getsemaní": 23.8,
+        "Compañía de Algodón": 25.2
+       }
+      },
+      {
+       "turn": 4,
+       "good": "clothing",
+       "price": 33.55,
+       "made": 4.0,
+       "sold": 4.0,
+       "takings": 134.2,
+       "hands": 3,
+       "cash": 975.7,
+       "worth": 1266.9,
+       "rank": 25,
+       "rival": 25.73,
+       "note": "",
+       "stock": 0.0,
+       "margin": 27.58,
+       "rivals": {
+        "Obraje de Getsemaní": 25.73,
+        "Compañía de Algodón": 26.99
+       }
+      }
+     ],
+     "orders": [
+      {
+       "turn": 1,
+       "action": "STOCK cloth 36 max 9",
+       "applied": true,
+       "result": "manda tener siempre 36 de tela en almacén (hay 0), pagando hasta 9.00 [recortado a 36: 6 vueltas de uso]",
+       "outcome": ""
+      },
+      {
+       "turn": 1,
+       "action": "PRICE clothing -10%",
+       "applied": true,
+       "result": "baja ropa: 37.28 → 33.55 PoE",
+       "outcome": "then: sold 6 for 136 PoE (before 0), cash +32, hands 3 -> 3"
+      },
+      {
+       "turn": 3,
+       "action": "STOCK cloth 40 max 10.5",
+       "applied": true,
+       "result": "manda tener siempre 40 de tela en almacén (hay 17), pagando hasta 10.50",
+       "outcome": "then: sold 4 for 134 PoE (before 134), cash +30, hands 3 -> 3"
+      }
+     ],
+     "plan": {
+      "set": 1,
+      "text": "Ampliar la sastrería: primero asegurar paño en el almacén y luego contratar oficiales, pues cada pieza vendida deja ganancia de 24 pesos. HASTA QUE el paño llegue a existencias suficientes para dos turnos de trabajo y el precio de la ropa se mantenga sobre 30 ",
+      "kept": 1
+     },
+     "plans_made": 1,
+     "lessons": [],
+     "creed": "",
+     "creed_turn": 0,
+     "expectations": [
+      {
+       "turn": 1,
+       "rival": "Obraje de Getsemaní",
+       "call": "HOLD",
+       "price": 33.78,
+       "said": "HOLD Obraje y Compañía tienen precios altos y no parecen dispuestos a bajar mientras el paño sea barato.",
+       "did": "CUT",
+       "right": false,
+       "then": 25.73
+      },
+      {
+       "turn": 3,
+       "rival": "Obraje de Getsemaní",
+       "call": "CUT",
+       "price": 23.8,
+       "said": "CUT Obraje de Getsemaní y la Compañía de Algodón ya bajaron su precio y suelen seguir bajando tras mis rebajas.",
+       "did": null,
+       "right": null
+      }
+     ],
+     "lessons_refused": [],
+     "reflections": 0,
+     "calendar_seen": {
+      "Spanish Treasure Fleet": 1
+     },
+     "calendar_quiet": []
+    },
+    "Compañía de Algodón": {
+     "kind": "HouseMemory",
+     "name": "Compañía de Algodón",
+     "rows": [
+      {
+       "turn": 1,
+       "good": "clothing",
+       "price": 35.35,
+       "made": 2.0,
+       "sold": 0.0,
+       "takings": 239.0,
+       "hands": 13,
+       "cash": 1236.3,
+       "worth": 1623.3,
+       "rank": 10,
+       "rival": 33.78,
+       "note": "",
+       "stock": 16.0,
+       "margin": 24.87,
+       "rivals": {
+        "Casa Aguirre": 37.28,
+        "Obraje de Getsemaní": 33.78
+       }
+      },
+      {
+       "turn": 2,
+       "good": "clothing",
+       "price": 22.7,
+       "made": 2.0,
+       "sold": 14.0,
+       "takings": 376.5,
+       "hands": 21,
+       "cash": 1462.8,
+       "worth": 1530.8,
+       "rank": 13,
+       "rival": 23.13,
+       "note": "",
+       "stock": 4.0,
+       "margin": 11.76,
+       "rivals": {
+        "Casa Aguirre": 33.55,
+        "Obraje de Getsemaní": 23.13
+       }
+      },
+      {
+       "turn": 3,
+       "good": "clothing",
+       "price": 25.2,
+       "made": 2.0,
+       "sold": 2.0,
+       "takings": 83.4,
+       "hands": 21,
+       "cash": 1495.5,
+       "worth": 1596.4,
+       "rank": 10,
+       "rival": 23.8,
+       "note": "",
+       "stock": 4.0,
+       "margin": 13.47,
+       "rivals": {
+        "Casa Aguirre": 33.55,
+        "Obraje de Getsemaní": 23.8
+       }
+      },
+      {
+       "turn": 4,
+       "good": "clothing",
+       "price": 26.99,
+       "made": 2.0,
+       "sold": 2.0,
+       "takings": 86.8,
+       "hands": 21,
+       "cash": 1526.6,
+       "worth": 1643.1,
+       "rank": 9,
+       "rival": 25.73,
+       "note": "",
+       "stock": 4.0,
+       "margin": 15.06,
+       "rivals": {
+        "Casa Aguirre": 33.55,
+        "Obraje de Getsemaní": 25.73
+       }
+      }
+     ],
+     "orders": [
+      {
+       "turn": 1,
+       "action": "HIRE 4 algodonal",
+       "applied": true,
+       "result": "contrata brazos en el algodonal: 7 → 11 (la casa entera: 13 → 17)",
+       "outcome": ""
+      },
+      {
+       "turn": 1,
+       "action": "HIRE 4 telar",
+       "applied": true,
+       "result": "contrata brazos en el telar: 3 → 7 (la casa entera: 13 → 17)",
+       "outcome": "then: sold 14 for 376 PoE (before 239), cash +226, hands 13 -> 21"
+      },
+      {
+       "turn": 3,
+       "action": "STOCK raw_cotton 40 max 9",
+       "applied": true,
+       "result": "manda tener siempre 40 de algodón en almacén (hay 24), pagando hasta 9.00",
+       "outcome": "then: sold 2 for 87 PoE (before 83), cash +31, hands 21 -> 21"
+      },
+      {
+       "turn": 4,
+       "action": "PRICE clothing -10%",
+       "applied": true,
+       "result": "baja ropa: 26.99 → 24.29 PoE",
+       "outcome": ""
+      }
+     ],
+     "plan": {
+      "set": 3,
+      "text": "NUEVO: Mantener el precio del paño y la ropa en su nivel actual y comprar algodón en almacén para sostener el telar; HASTA QUE las ventas de ropa superen las 8 piezas por vuelta o el algodón en existencia baje de 20.",
+      "kept": 1
+     },
+     "plans_made": 2,
+     "lessons": [],
+     "creed": "",
+     "creed_turn": 0,
+     "expectations": [
+      {
+       "turn": 1,
+       "rival": "Obraje de Getsemaní",
+       "call": "HOLD",
+       "price": 33.78,
+       "said": "HOLD las otras casas de algodón venden a 2 pesos y no tienen motivo para bajar mientras el mercado absorbe la producción",
+       "did": "CUT",
+       "right": false,
+       "then": 25.73
+      },
+      {
+       "turn": 3,
+       "rival": "Obraje de Getsemaní",
+       "call": "HOLD",
+       "price": 23.8,
+       "said": "HOLD Obraje de Getsemaní ha bajado su precio un 30 por ciento y sigue en su trayectoria; no se espera nueva baja inmedia",
+       "did": null,
+       "right": null
+      },
+      {
+       "turn": 4,
+       "rival": "Obraje de Getsemaní",
+       "call": "HOLD",
+       "price": 25.73,
+       "said": "HOLD Obraje de Getsemaní y Casa Aguirre ya han subido o mantenido precio y no hay señal de guerra de precios; esperan a ",
+       "did": null,
+       "right": null
+      }
+     ],
+     "lessons_refused": [],
+     "reflections": 0,
+     "calendar_seen": {
+      "Spanish Treasure Fleet": 1
+     },
+     "calendar_quiet": []
+    },
+    "El Gobernador": {
+     "kind": "OfficeMemory",
+     "name": "El Gobernador",
+     "rows": [
+      {
+       "turn": 1,
+       "good": null,
+       "tax": 0.04,
+       "revenue": 162.2,
+       "customs": 0.0,
+       "spend": 669.8,
+       "treasury": 282.4,
+       "happy": 0.517,
+       "pop": 8000,
+       "idle": 2838,
+       "bankrupt": 0,
+       "petitions": 0
+      },
+      {
+       "turn": 2,
+       "good": null,
+       "tax": 0.05,
+       "revenue": 130.1,
+       "customs": 0.0,
+       "spend": 695.0,
+       "treasury": 309.3,
+       "happy": 0.486,
+       "pop": 8000,
+       "idle": 862,
+       "bankrupt": 0,
+       "petitions": 0
+      },
+      {
+       "turn": 3,
+       "good": null,
+       "tax": 0.05,
+       "revenue": 98.7,
+       "customs": 0.0,
+       "spend": 695.0,
+       "treasury": 305.7,
+       "happy": 0.485,
+       "pop": 8000,
+       "idle": 2544,
+       "bankrupt": 0,
+       "petitions": 0
+      },
+      {
+       "turn": 4,
+       "good": null,
+       "tax": 0.05,
+       "revenue": 74.6,
+       "customs": 0.0,
+       "spend": 695.0,
+       "treasury": 276.4,
+       "happy": 0.458,
+       "pop": 8000,
+       "idle": 2550,
+       "bankrupt": 0,
+       "petitions": 0
+      }
+     ],
+     "orders": [
+      {
+       "turn": 1,
+       "action": "TAX 5%",
+       "applied": true,
+       "result": "alcabala: 4.0% → 5.0%",
+       "outcome": ""
+      },
+      {
+       "turn": 1,
+       "action": "SPEND escolta 40",
+       "applied": true,
+       "result": "gasto en escolta real: 15 → 40 pesos por vuelta",
+       "outcome": "then: tax takings 130 (before 162), treasury +27, contentment 0.52 -> 0.49"
+      },
+      {
+       "turn": 4,
+       "action": "SPEND sanitation 20",
+       "applied": true,
+       "result": "gasto en sanidad: 10 → 20 pesos por vuelta",
+       "outcome": ""
+      },
+      {
+       "turn": 4,
+       "action": "SPEND guards 25",
+       "applied": true,
+       "result": "gasto en guardias: 15 → 25 pesos por vuelta",
+       "outcome": ""
+      }
+     ],
+     "plan": {
+      "set": 1,
+      "text": "Restablecer la guarnición y la paz de la ciudad mientras se recupera el tesoro: mantener el situado íntegro, elevar la alcabala al 5 por ciento y reforzar la escolta antes de la flota, hasta que el tesoro supere los 500 PoE y el contento de la ciudad llegue al",
+      "kept": 1
+     },
+     "plans_made": 1,
+     "lessons": [],
+     "creed": "",
+     "creed_turn": 0,
+     "expectations": [],
+     "lessons_refused": [],
+     "reflections": 0,
+     "calendar_seen": {},
+     "calendar_quiet": []
+    }
+   },
+   "timeline": {
+    "model": [
+     {
+      "turn": 1,
+      "house": "Casa Aguirre",
+      "worth": 1200.5,
+      "cash": 874.7,
+      "hands": 3,
+      "stock": 12.0,
+      "bankrupt": false,
+      "mando": 0.0,
+      "honra": 0.0,
+      "sombra": 0.0
+     },
+     {
+      "turn": 1,
+      "house": "Compañía de Algodón",
+      "worth": 1623.1,
+      "cash": 1236.3,
+      "hands": 13,
+      "stock": 20.8,
+      "bankrupt": false,
+      "mando": 0.0,
+      "honra": 0.0,
+      "sombra": 0.0
+     },
+     {
+      "turn": 2,
+      "house": "Casa Aguirre",
+      "worth": 1138.5,
+      "cash": 906.8,
+      "hands": 3,
+      "stock": 17.0,
+      "bankrupt": false,
+      "mando": 0.0,
+      "honra": 0.0,
+      "sombra": 0.0
+     },
+     {
+      "turn": 2,
+      "house": "Compañía de Algodón",
+      "worth": 1530.6,
+      "cash": 1462.8,
+      "hands": 21,
+      "stock": 18.7,
+      "bankrupt": false,
+      "mando": 0.0,
+      "honra": 0.0,
+      "sombra": 0.0
+     },
+     {
+      "turn": 3,
+      "house": "Casa Aguirre",
+      "worth": 1206.2,
+      "cash": 945.9,
+      "hands": 3,
+      "stock": 22.8,
+      "bankrupt": false,
+      "mando": 0.0,
+      "honra": 0.0,
+      "sombra": 0.0
+     },
+     {
+      "turn": 3,
+      "house": "Compañía de Algodón",
+      "worth": 1595.9,
+      "cash": 1495.4,
+      "hands": 21,
+      "stock": 29.9,
+      "bankrupt": false,
+      "mando": 0.0,
+      "honra": 0.0,
+      "sombra": 0.0
+     },
+     {
+      "turn": 4,
+      "house": "Casa Aguirre",
+      "worth": 1267.5,
+      "cash": 975.7,
+      "hands": 3,
+      "stock": 29.7,
+      "bankrupt": false,
+      "mando": 0.0,
+      "honra": 0.0,
+      "sombra": 0.0
+     },
+     {
+      "turn": 4,
+      "house": "Compañía de Algodón",
+      "worth": 1642.6,
+      "cash": 1526.6,
+      "hands": 21,
+      "stock": 45.9,
+      "bankrupt": false,
+      "mando": 0.0,
+      "honra": 0.0,
+      "sombra": 0.0
+     }
+    ],
+    "rules": [
+     {
+      "turn": 1,
+      "house": "Casa Aguirre",
+      "worth": 1200.5,
+      "cash": 874.7,
+      "hands": 3,
+      "stock": 12.0,
+      "bankrupt": false,
+      "mando": 0.0,
+      "honra": 0.0,
+      "sombra": 0.0
+     },
+     {
+      "turn": 1,
+      "house": "Compañía de Algodón",
+      "worth": 1623.1,
+      "cash": 1236.3,
+      "hands": 13,
+      "stock": 20.8,
+      "bankrupt": false,
+      "mando": 0.0,
+      "honra": 0.0,
+      "sombra": 0.0
+     },
+     {
+      "turn": 2,
+      "house": "Casa Aguirre",
+      "worth": 1143.6,
+      "cash": 937.2,
+      "hands": 3,
+      "stock": 8.0,
+      "bankrupt": false,
+      "mando": 0.0,
+      "honra": 0.0,
+      "sombra": 0.0
+     },
+     {
+      "turn": 2,
+      "house": "Compañía de Algodón",
+      "worth": 1531.8,
+      "cash": 1480.7,
+      "hands": 13,
+      "stock": 7.3,
+      "bankrupt": false,
+      "mando": 0.0,
+      "honra": 0.0,
+      "sombra": 0.0
+     },
+     {
+      "turn": 3,
+      "house": "Casa Aguirre",
+      "worth": 1123.6,
+      "cash": 896.1,
+      "hands": 3,
+      "stock": 13.4,
+      "bankrupt": false,
+      "mando": 0.0,
+      "honra": 0.0,
+      "sombra": 0.0
+     },
+     {
+      "turn": 3,
+      "house": "Compañía de Algodón",
+      "worth": 1570.5,
+      "cash": 1501.4,
+      "hands": 13,
+      "stock": 21.3,
+      "bankrupt": false,
+      "mando": 0.0,
+      "honra": 0.0,
+      "sombra": 0.0
+     },
+     {
+      "turn": 4,
+      "house": "Casa Aguirre",
+      "worth": 1121.4,
+      "cash": 893.0,
+      "hands": 3,
+      "stock": 12.3,
+      "bankrupt": false,
+      "mando": 0.0,
+      "honra": 0.0,
+      "sombra": 0.0
+     },
+     {
+      "turn": 4,
+      "house": "Compañía de Algodón",
+      "worth": 1618.5,
+      "cash": 1528.0,
+      "hands": 13,
+      "stock": 38.3,
+      "bankrupt": false,
+      "mando": 0.0,
+      "honra": 0.0,
+      "sombra": 0.0
+     }
+    ]
+   }
+  }
+ ],
+ "summary": {
+  "agents": {
+   "Casa Aguirre": {
+    "worth_vs_rules_pct_sd": null,
+    "worth_vs_rules_pct_max": 13.0,
+    "worth_vs_rules_pct_mean": 13.0,
+    "worth_vs_rules_pct_min": 13.0,
+    "cash_mean": 975.7,
+    "cash_rules_mean": 893.0,
+    "orders_passed_pct": 100.0,
+    "forecasts_right_pct": 0.0,
+    "same_move_streak_mean": 1.0,
+    "same_move_streak_max": 1,
+    "orders_per_decision_mean": 1.5,
+    "stock_end_mean": 0.0,
+    "idle_turns_mean": 0.0,
+    "glut_turns_mean": 0.0,
+    "price_end_mean": 33.5,
+    "verbs": {
+     "STOCK": 2,
+     "PRICE": 1
+    },
+    "mando_vs_rules_mean": 0.0,
+    "mando_vs_rules_sd": null,
+    "honra_vs_rules_mean": 0.0,
+    "honra_vs_rules_sd": null,
+    "sombra_vs_rules_mean": 0.0,
+    "sombra_vs_rules_sd": null,
+    "mando_mean": 0.0,
+    "mando_sd": null,
+    "honra_mean": 0.0,
+    "honra_sd": null,
+    "sombra_mean": 0.0,
+    "sombra_sd": null,
+    "mando_rules_mean": 0.0,
+    "mando_rules_sd": null,
+    "honra_rules_mean": 0.0,
+    "honra_rules_sd": null,
+    "sombra_rules_mean": 0.0,
+    "sombra_rules_sd": null,
+    "balance_mean": 46.7,
+    "balance_sd": null,
+    "balance_rules_mean": 40.0,
+    "balance_rules_sd": null,
+    "balance_vs_rules_mean": 6.7,
+    "balance_vs_rules_sd": null,
+    "place_caudal_mean": 46.7,
+    "place_caudal_rules_mean": 40.0,
+    "place_mando_mean": 50.0,
+    "place_mando_rules_mean": 50.0,
+    "place_honra_mean": 47.8,
+    "place_honra_rules_mean": 47.8,
+    "place_sombra_mean": 50.0,
+    "place_sombra_rules_mean": 50.0,
+    "deeds": {},
+    "deeds_rules": {}
+   },
+   "Compañía de Algodón": {
+    "worth_vs_rules_pct_sd": null,
+    "worth_vs_rules_pct_max": 1.5,
+    "worth_vs_rules_pct_mean": 1.5,
+    "worth_vs_rules_pct_min": 1.5,
+    "cash_mean": 1526.6,
+    "cash_rules_mean": 1528.0,
+    "orders_passed_pct": 100.0,
+    "forecasts_right_pct": 0.0,
+    "same_move_streak_mean": 1.0,
+    "same_move_streak_max": 1,
+    "orders_per_decision_mean": 1.33,
+    "stock_end_mean": 4.0,
+    "idle_turns_mean": 0.0,
+    "glut_turns_mean": 0.0,
+    "price_end_mean": 27.0,
+    "verbs": {
+     "HIRE": 2,
+     "STOCK": 1,
+     "PRICE": 1
+    },
+    "mando_vs_rules_mean": 0.0,
+    "mando_vs_rules_sd": null,
+    "honra_vs_rules_mean": 0.0,
+    "honra_vs_rules_sd": null,
+    "sombra_vs_rules_mean": 0.0,
+    "sombra_vs_rules_sd": null,
+    "mando_mean": 0.0,
+    "mando_sd": null,
+    "honra_mean": 0.0,
+    "honra_sd": null,
+    "sombra_mean": 0.0,
+    "sombra_sd": null,
+    "mando_rules_mean": 0.0,
+    "mando_rules_sd": null,
+    "honra_rules_mean": 0.0,
+    "honra_rules_sd": null,
+    "sombra_rules_mean": 0.0,
+    "sombra_rules_sd": null,
+    "balance_mean": 47.8,
+    "balance_sd": null,
+    "balance_rules_mean": 47.8,
+    "balance_rules_sd": null,
+    "balance_vs_rules_mean": 0.0,
+    "balance_vs_rules_sd": null,
+    "place_caudal_mean": 82.2,
+    "place_caudal_rules_mean": 82.2,
+    "place_mando_mean": 50.0,
+    "place_mando_rules_mean": 50.0,
+    "place_honra_mean": 47.8,
+    "place_honra_rules_mean": 47.8,
+    "place_sombra_mean": 50.0,
+    "place_sombra_rules_mean": 50.0,
+    "deeds": {},
+    "deeds_rules": {}
+   },
+   "El Gobernador": {
+    "worth_vs_rules_pct_sd": null,
+    "worth_vs_rules_pct_max": null,
+    "worth_vs_rules_pct_mean": null,
+    "worth_vs_rules_pct_min": null,
+    "cash_mean": null,
+    "cash_rules_mean": null,
+    "orders_passed_pct": 100.0,
+    "forecasts_right_pct": null,
+    "same_move_streak_mean": 0.0,
+    "same_move_streak_max": 0,
+    "orders_per_decision_mean": 2.0,
+    "stock_end_mean": null,
+    "idle_turns_mean": null,
+    "glut_turns_mean": null,
+    "price_end_mean": null,
+    "verbs": {
+     "TAX": 1,
+     "SPEND": 3
+    }
+   }
+  },
+  "world": {
+   "bankrupt_mean": 0.0,
+   "workers_mean": 222.0,
+   "contentment_mean": 45.8,
+   "treasury_mean": 276.4,
+   "unexplained_max": 0.0,
+   "guild_turns_mean": 0.0,
+   "breaches_mean": 0.0,
+   "runs_with_a_gremio": 0,
+   "messages": {
+    "offer_marry": 1,
+    "offer_accepted": 1
+   }
+  },
+  "model": {
+   "calls": 8,
+   "cost_usd": 0.007,
+   "answers_json": 8,
+   "answers_text_fallback": 0,
+   "repairs": 1,
+   "errors": 0,
+   "budget_stops": [
+    null
+   ],
+   "tokens_in": 61911,
+   "tokens_cached": 0,
+   "tokens_out": 2455,
+   "tokens_reasoning": 0,
+   "truncated": 0,
+   "refused": 0,
+   "schema_refused": "HTTP 400 from https://api.anthropic.com/v1/messages: {\"type\":\"error\",\"error\":{\"type\":\"invalid_request_error\",\"message\":\"output_config.format.schema: Invalid schema: Enum value 'cloth' does not match declared type '['string', 'null']'\"},\"request_id\":\"req_011Ci3h2ttPwiTQByVShCUX1\"}",
+   "decisions": 7,
+   "cost_per_decision_usd": 0.00106,
+   "cost_per_100_turns_usd_mean": 0.1855,
+   "latency_p95_s_max": 2.94
+  }
+ }
+}

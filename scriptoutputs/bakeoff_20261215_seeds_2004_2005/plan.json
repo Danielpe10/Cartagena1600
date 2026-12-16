@@ -1,0 +1,217 @@
+{
+ "when": "2026-12-15 13:02",
+ "seeds": "2004,2005",
+ "repeats": 1,
+ "turns": 30,
+ "cast": "Casa Aguirre,Compania de Algodon,El Gobernador",
+ "budget_usd_per_run": {
+  "haiku": 0.25,
+  "haiku-thinking": 0.36,
+  "haiku-thinking-high": 0.36,
+  "local-qwen4-35b": 0.25,
+  "local-qwen35-9b": 0.25
+ },
+ "contestants": [
+  {
+   "name": "haiku",
+   "set": "core",
+   "provider": "anthropic",
+   "model": "claude-haiku-5-5",
+   "reasoning": false,
+   "prices": [
+    0.1,
+    0.01,
+    0.5
+   ],
+   "env": {
+    "CEREBRO_THINKING": "off"
+   },
+   "note": "Candidate fallback for the cheap tier (TOKEN_ECONOMY.md, decision 1b). Thinking off."
+  },
+  {
+   "name": "haiku-thinking",
+   "set": "core",
+   "provider": "anthropic",
+   "model": "claude-haiku-5-5",
+   "reasoning": true,
+   "prices": [
+    0.1,
+    0.01,
+    0.5
+   ],
+   "env": {
+    "CEREBRO_THINKING": "adaptive",
+    "CEREBRO_EFFORT": "medium",
+    "CEREBRO_TIMEOUT": "300",
+    "CEREBRO_THINKING_DISPLAY": "summarized"
+   },
+   "note": "Haiku 5.5 as it runs by default: adaptive thinking at medium effort. Since 2026-12-15 a summary of the thinking is asked for (billed the same) and kept in the run's record."
+  },
+  {
+   "name": "haiku-thinking-high",
+   "set": "optional",
+   "provider": "anthropic",
+   "model": "claude-haiku-5-5",
+   "reasoning": true,
+   "prices": [
+    0.1,
+    0.01,
+    0.5
+   ],
+   "env": {
+    "CEREBRO_THINKING": "adaptive",
+    "CEREBRO_EFFORT": "high",
+    "CEREBRO_TIMEOUT": "300",
+    "CEREBRO_THINKING_DISPLAY": "summarized"
+   },
+   "note": "The same at high effort: does more thinking keep paying? Added 2026-12-15; its cost is not yet measured."
+  },
+  {
+   "name": "local-qwen4-35b",
+   "set": "optional",
+   "provider": "local",
+   "model": "qwen4-35b-a3b",
+   "reasoning": false,
+   "prices": [
+    0,
+    0,
+    0
+   ],
+   "env": {
+    "CEREBRO_LOCAL_MAX_TOKENS": "1400",
+    "CEREBRO_LOCAL_THINKING": "off",
+    "CEREBRO_TIMEOUT": "600"
+   },
+   "note": "Qwen4-35B-A3B UD-IQ4_XS (unsloth GGUF), MoE experts in system RAM (llama.cpp b13267 or later, --fit). Thinking off."
+  },
+  {
+   "name": "local-qwen35-9b",
+   "set": "optional",
+   "provider": "local",
+   "model": "qwen3.5-9b",
+   "reasoning": false,
+   "prices": [
+    0,
+    0,
+    0
+   ],
+   "env": {
+    "CEREBRO_LOCAL_MAX_TOKENS": "1400",
+    "CEREBRO_LOCAL_THINKING": "off"
+   },
+   "note": "Qwen 3.5 9B Q4_K_M (unsloth GGUF) on the laptop's GPU, thinking off. The server holds one model: restart it with Qwen before this one."
+  }
+ ],
+ "reference": "haiku-thinking",
+ "code_version": "7a0fcd89a7",
+ "git": {
+  "commit": "df5bbab66f51",
+  "changed_files": [],
+  "new_files": [],
+  "state": "clean"
+ },
+ "scoring": "A28",
+ "machines": {
+  "local-qwen35-9b": "laptop-a",
+  "local-qwen4-35b": "laptop-a",
+  "haiku": "laptop-a",
+  "haiku-thinking": "laptop-a",
+  "haiku-thinking-high": "laptop-a"
+ },
+ "local_server": {
+  "local-qwen35-9b": {
+   "note": "llama.cpp b13267; --n-cpu-moe 31 -ub 2048 -b 2048 --load-mode none --threads 16 --ctx-size 32768 kv q4_0 --reasoning-budget 3000",
+   "model_file": "Qwen3.5-9B-Q4_K_M.gguf",
+   "total_slots": 4,
+   "n_ctx": 32768,
+   "build": "b13267-fe1563f36",
+   "params": {
+    "seed": 4294967295,
+    "temperature": 0.800000011920929,
+    "dynatemp_range": 0.0,
+    "dynatemp_exponent": 1.0,
+    "top_k": 40,
+    "top_p": 0.949999988079071,
+    "min_p": 0.05000000074505806,
+    "top_n_sigma": -1.0,
+    "xtc_probability": 0.0,
+    "xtc_threshold": 0.10000000149011612,
+    "typical_p": 1.0,
+    "repeat_last_n": 64,
+    "repeat_penalty": 1.0,
+    "presence_penalty": 0.0,
+    "frequency_penalty": 0.0,
+    "dry_multiplier": 0.0,
+    "dry_base": 1.75,
+    "dry_allowed_length": 2,
+    "dry_penalty_last_n": 64,
+    "mirostat": 0,
+    "mirostat_tau": 5.0,
+    "mirostat_eta": 0.10000000149011612,
+    "adaptive_target": -1.0,
+    "adaptive_decay": 0.8999999761581421,
+    "max_tokens": -1,
+    "n_predict": -1,
+    "n_keep": 0,
+    "n_discard": 0,
+    "ignore_eos": false,
+    "stream": false,
+    "n_probs": 0,
+    "min_keep": 0,
+    "chat_format": "Content-only",
+    "reasoning_format": "none",
+    "reasoning_in_content": false,
+    "timings_per_token": false,
+    "post_sampling_probs": false,
+    "backend_sampling": false
+   }
+  },
+  "local-qwen4-35b": {
+   "note": "llama.cpp b13267; --cpu-moe -ub 4096 -b 4096 --load-mode none --threads 16 --ctx-size 32768 kv q4_0 --reasoning-budget 3000",
+   "model_file": "Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf",
+   "total_slots": 4,
+   "n_ctx": 32768,
+   "build": "b13267-fe1563f36",
+   "params": {
+    "seed": 4294967295,
+    "temperature": 1.0,
+    "dynatemp_range": 0.0,
+    "dynatemp_exponent": 1.0,
+    "top_k": 20,
+    "top_p": 0.949999988079071,
+    "min_p": 0.05000000074505806,
+    "top_n_sigma": -1.0,
+    "xtc_probability": 0.0,
+    "xtc_threshold": 0.10000000149011612,
+    "typical_p": 1.0,
+    "repeat_last_n": 64,
+    "repeat_penalty": 1.0,
+    "presence_penalty": 0.0,
+    "frequency_penalty": 0.0,
+    "dry_multiplier": 0.0,
+    "dry_base": 1.75,
+    "dry_allowed_length": 2,
+    "dry_penalty_last_n": 64,
+    "mirostat": 0,
+    "mirostat_tau": 5.0,
+    "mirostat_eta": 0.10000000149011612,
+    "adaptive_target": -1.0,
+    "adaptive_decay": 0.8999999761581421,
+    "max_tokens": -1,
+    "n_predict": -1,
+    "n_keep": 0,
+    "n_discard": 0,
+    "ignore_eos": false,
+    "stream": false,
+    "n_probs": 0,
+    "min_keep": 0,
+    "chat_format": "Content-only",
+    "reasoning_format": "none",
+    "reasoning_in_content": false,
+    "timings_per_token": false,
+    "post_sampling_probs": false,
+    "backend_sampling": false
+   }
+  }
+ }
+}

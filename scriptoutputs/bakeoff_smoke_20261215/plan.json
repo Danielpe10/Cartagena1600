@@ -1,0 +1,83 @@
+{
+ "when": "2026-12-15 09:44",
+ "seeds": "1700",
+ "repeats": 1,
+ "turns": 4,
+ "cast": "Casa Aguirre,Compania de Algodon,El Gobernador",
+ "budget_usd_per_run": {
+  "haiku": 0.25,
+  "haiku-thinking": 0.25,
+  "haiku-thinking-high": 0.25
+ },
+ "contestants": [
+  {
+   "name": "haiku",
+   "set": "core",
+   "provider": "anthropic",
+   "model": "claude-haiku-5-5",
+   "reasoning": false,
+   "prices": [
+    0.1,
+    0.01,
+    0.5
+   ],
+   "env": {
+    "CEREBRO_THINKING": "off"
+   },
+   "note": "Candidate fallback for the cheap tier (TOKEN_ECONOMY.md, decision 1b). Thinking off."
+  },
+  {
+   "name": "haiku-thinking",
+   "set": "core",
+   "provider": "anthropic",
+   "model": "claude-haiku-5-5",
+   "reasoning": true,
+   "prices": [
+    0.1,
+    0.01,
+    0.5
+   ],
+   "env": {
+    "CEREBRO_THINKING": "adaptive",
+    "CEREBRO_EFFORT": "medium",
+    "CEREBRO_TIMEOUT": "300",
+    "CEREBRO_THINKING_DISPLAY": "summarized"
+   },
+   "note": "Haiku 5.5 as it runs by default: adaptive thinking at medium effort. Since 2026-12-15 a summary of the thinking is asked for (billed the same) and kept in the run's record."
+  },
+  {
+   "name": "haiku-thinking-high",
+   "set": "optional",
+   "provider": "anthropic",
+   "model": "claude-haiku-5-5",
+   "reasoning": true,
+   "prices": [
+    0.1,
+    0.01,
+    0.5
+   ],
+   "env": {
+    "CEREBRO_THINKING": "adaptive",
+    "CEREBRO_EFFORT": "high",
+    "CEREBRO_TIMEOUT": "300",
+    "CEREBRO_THINKING_DISPLAY": "summarized"
+   },
+   "note": "The same at high effort: does more thinking keep paying? Added 2026-12-15; its cost is not yet measured."
+  }
+ ],
+ "reference": null,
+ "code_version": "7a0fcd89a7",
+ "git": {
+  "commit": "df5bbab66f51",
+  "changed_files": [],
+  "new_files": [],
+  "state": "clean"
+ },
+ "scoring": "A28",
+ "machines": {
+  "haiku": "laptop-a",
+  "haiku-thinking": "laptop-a",
+  "haiku-thinking-high": "laptop-a"
+ },
+ "local_server": {}
+}

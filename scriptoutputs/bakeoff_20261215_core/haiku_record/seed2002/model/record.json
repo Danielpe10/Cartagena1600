@@ -1,0 +1,22 @@
+{
+ "streams": {
+  "turns": 30,
+  "calls": 54,
+  "journal": 54,
+  "orders": 43,
+  "decisions": 43,
+  "messages": 2,
+  "memory": 18
+ },
+ "writes_failed": 0,
+ "finished": "2026-12-15 10:58:48",
+ "seed": 2002,
+ "turns": 30,
+ "cast": [
+  "Casa Aguirre",
+  "Compañía de Algodón",
+  "El Gobernador"
+ ],
+ "provider": "anthropic",
+ "budget_stopped_turn": null
+}
