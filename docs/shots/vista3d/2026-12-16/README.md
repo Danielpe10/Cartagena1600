@@ -308,3 +308,24 @@ people followed; moves of up to about 200 tiles took at most 6 s with the eye up
 55 tiles a second, at that height; the eye never inside a building. An earlier try with a rise of only 10
 tiles and 4 s was a rush along the street (83 tiles a second) and was dropped. Judged from timed frames and
 positions, not by a person watching. Not re-checked by QA. The frame time was not read again.
+
+## Rain and waves in the 3D view (branch `vista-3d-weather`)
+
+Daniel asked for the 2D stream view's effects (`docs/FX_PLAN.md`) to be looked over and brought here where
+they can be: rain and waves. Brought over:
+
+- **Rain.** The same squalls as `/spectate` (the state's weather) and the same wind, so both views rain at
+  the same moment. A squall brings the rainy light, slanted streaks round what the eye looks at, and people
+  who walk faster. `27_weather_plaza_rain.jpg`, `27_weather_harbour_rain.jpg` (`?rain=0.9`).
+- **Waves.** Glints on the water that grow, drift downwind and die, gathered round what the eye looks at.
+  `27_weather_harbour_glints.jpg`.
+- The numbers are data (`studio/voxels.json`, `weather`), placeholders until Daniel approves the look.
+  `?rain=0..1` holds a strength; a fixed shot has no rain unless asked, so pictures stay comparable.
+
+Not brought over from the 2D view: night and lit windows, cloud shadows, trees leaning with the wind, ships
+riding the swell, drops ringing the sea and splashes, townsfolk going indoors and building crews stopping in
+a squall, boats coming home, and all sound. The sea's surface itself does not move.
+
+Measured: 11.1 ms a frame (90 fps), 522,188 triangles, plaza, shadow once, no rain falling, one reading
+(`fps3d_quick_weather.json`); no reading was taken with rain falling. Seen in still pictures only: nobody
+has watched the rain fall or the glints move. Gate passes; 7 tests passed. Not reviewed by QA.

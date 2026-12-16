@@ -1379,8 +1379,9 @@ function applyState(s, first) {
   }
   if (!actors.has('El Gobernador') && s.palace) makeActor('El Gobernador', 'gobernador', vis(s.palace, 1), true);
   const forced = Q.get('season'), W = s.weather || {};                // two lights, dry and rainy (Daniel, 2026-12-16: this is the Caribbean, not four seasons): rainy from the calendar's season light.rainy_from on. ?season=dry|rainy to look at one
-  const season = forced === 'dry' || forced === 'rainy' ? forced : ((W.season || 1) >= (VOX.light.rainy_from || 3) ? 'rainy' : 'dry');
-  if (season !== seasonNow) setSeason(season, first);
+  seasonForced = forced === 'dry' || forced === 'rainy' ? forced : '';
+  seasonRainy = (W.season || 1) >= (VOX.light.rainy_from || 3); squalls = W.rain || [];
+  pickLight(first);
   renderHud();
   takeThoughts(s.thoughts);
 }
@@ -1443,7 +1444,72 @@ function updateFollow(dt, now) {
 /* Day light from the turn's season (plan step 2.5): light.seasons in studio/voxels.json gives each season its sky, haze,
    sun and strengths; the light eases to them. The sun does not move, so the city's shadow is not drawn again. */
 const lightGoal = { sky: new THREE.Color(), fog: new THREE.Color(), sun: new THREE.Color(), ambient: new THREE.Color(), sunPower: 2.2, skyPower: 1.1, on: false };
-let seasonNow = '';
+let seasonNow = '', seasonForced = '', seasonRainy = false, squalls = [];
+function pickLight(at_once) {                                      // the rainy light in the rainy season, and under a squall in any season
+  const key = seasonForced || (seasonRainy || RAIN > ((VOX.weather || {}).rain || {}).grey_from ? 'rainy' : 'dry');
+  if (key !== seasonNow) setSeason(key, at_once);
+}
+/* Rain, wind and waves (the 2D stream view's effects, docs/FX_PLAN.md stages 1 and 4, in this view): the same wind
+   (windAt) and the same squalls (the state's weather, [start, end, strength] as shares of the turn's day) as
+   /spectate, so the two views rain at the same moment. A squall brings the rainy light, slanted streaks round what
+   the eye looks at, and people who hurry; on the sea, glints come and go and drift with the wind. Numbers are in
+   studio/voxels.json under 'weather'. ?rain=0..1 holds a strength, to look at it; a fixed shot has no rain unless asked. */
+const RAIN_FORCED = Q.get('rain');
+let RAIN = 0, WIND = 0.5, rainMesh = null, rainSeed = null, glintMesh = null, glints = [];
+const m4 = new THREE.Matrix4(), q0 = new THREE.Quaternion(), vP = new THREE.Vector3(), vS = new THREE.Vector3();
+function windAt(t) {
+  const base = 0.5 + 0.2 * Math.sin(t / 41000) + 0.12 * Math.sin(t / 13300 + 1.7);
+  const gust = Math.pow(Math.max(0, Math.sin(t / 5300 + 0.4 * Math.sin(t / 17000))), 6) * 0.3;
+  return Math.max(0, Math.min(1, base + gust));
+}
+function rainAt(p) {                                                // how hard it rains now, 0..1: each squall builds and dies over a few hundredths of the day
+  let r = 0;
+  for (const [a, b, k] of squalls) { const ramp = Math.min(1, (p - a + 0.03) / 0.03, (b + 0.03 - p) / 0.03); if (ramp > 0) r = Math.max(r, k * ramp); }
+  return r;
+}
+function initWeather() {
+  const Wd = VOX.weather || {}, R = Wd.rain || {}, V = Wd.waves || {};
+  const n = R.streaks || 1800, g = new THREE.BufferGeometry();
+  rainSeed = new Float32Array(n * 3); for (let i = 0; i < n * 3; i++) rainSeed[i] = Math.random();
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 6), 3).setUsage(THREE.DynamicDrawUsage));
+  rainMesh = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: R.color || '#dfe8f2', transparent: true, opacity: 0, depthWrite: false, fog: false }));
+  rainMesh.frustumCulled = false; rainMesh.visible = false; scene.add(rainMesh);
+  const want = V.glints || 900; glints = [];
+  for (let k = 0; k < want; k++) glints.push({ x: Math.random(), z: Math.random(), ph: Math.random(), len: 0.5 + Math.random() * 0.9, sp: 0.7 + Math.random() * 0.6 });
+  glintMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.02, 1), new THREE.MeshBasicMaterial({ color: V.color || '#cfe6f2', transparent: true, opacity: V.opacity == null ? 0.55 : V.opacity, depthWrite: false }), Math.max(1, glints.length));
+  glintMesh.frustumCulled = false; scene.add(glintMesh);
+}
+function updateWeather(dt, now) {
+  if (!rainMesh) initWeather();
+  const Wd = VOX.weather || {}, R = Wd.rain || {}, V = Wd.waves || {};
+  WIND = windAt(now);
+  const p = paused ? 0.4 : Math.min(1, (now - turnStart) / (SPEED * 1000));
+  RAIN = RAIN_FORCED != null ? Math.max(0, Math.min(1, +RAIN_FORCED || 0)) : (SHOT ? 0 : rainAt(p));
+  pickLight(false);
+  rainMesh.visible = RAIN > 0.01;
+  if (rainMesh.visible) {                                           // streaks in a box round what the eye looks at, sized by how far the eye stands
+    const n = rainSeed.length / 3, show = Math.max(1, Math.floor(n * RAIN)), a = rainMesh.geometry.attributes.position, P = a.array;
+    const dist = camera.position.distanceTo(controls.target), S = Math.max(14, Math.min(R.box_max || 180, dist * 1.3)), Hh = S * 0.75, len = Hh * (R.length || 0.04);
+    const slant = (R.slant || 0.15) + (R.slant_wind || 0.45) * WIND, fall = now / 1000 * (R.fall || 1.7), cx = controls.target.x, cz = controls.target.z;
+    for (let i = 0; i < show; i++) {
+      const f = 1 - ((rainSeed[i * 3 + 1] + fall * (0.8 + 0.4 * rainSeed[i * 3 + 2])) % 1), y = f * Hh;
+      const x = cx + (rainSeed[i * 3] - 0.5) * S - slant * y, z = cz + (rainSeed[i * 3 + 2] - 0.5) * S, o = i * 6;
+      P[o] = x; P[o + 1] = y; P[o + 2] = z; P[o + 3] = x - slant * len; P[o + 4] = y + len; P[o + 5] = z;
+    }
+    a.needsUpdate = true; rainMesh.geometry.setDrawRange(0, show * 2);
+    rainMesh.material.opacity = (R.opacity || 0.5) * (0.5 + 0.5 * RAIN);
+  }
+  const per = (V.period_s || 2.6) * 1000, drift = (V.drift || 0.5) * (0.3 + WIND), y = (VOX.ground['0'] || [0, -1])[1] * B + 0.012, wide = V.width || 0.12;
+  const gd = camera.position.distanceTo(controls.target), GS = Math.max(V.box_min || 40, Math.min(V.box_max || 260, gd * 1.8)), gx = controls.target.x, gz = controls.target.z, big = Math.max(1, GS / 90);
+  for (let i = 0; i < glints.length; i++) {                         // a glint grows, drifts downwind and dies, then comes again; they lie on the water round what the eye looks at, each at a place of its own that does not move with the eye
+    const G = glints[i], u = ((now / per) * G.sp + G.ph) % 1;
+    const x = gx + ((G.x * GS - gx) % GS + GS) % GS - GS / 2, z = gz + ((G.z * GS - gz) % GS + GS) % GS - GS / 2;
+    const wet = x < 0 || z < 0 || x >= COLS || z >= ROWS || tileAt(Math.floor(x), Math.floor(z)) === T.WATER, k = wet ? Math.sin(Math.PI * u) : 0;
+    vP.set(x + drift * u, y, z); vS.set(Math.max(0.001, G.len * k * big), 1, Math.max(0.001, wide * k * big));
+    glintMesh.setMatrixAt(i, m4.compose(vP, q0, vS));
+  }
+  glintMesh.instanceMatrix.needsUpdate = true;
+}
 function setSeason(n, at_once) {
   const L = VOX.light, S = ((L.seasons || {})[String(n)]) || {};
   seasonNow = n;
@@ -1482,7 +1548,7 @@ function moveActor(a, dt, now, t) {
   let moving = false;
   if (a.path.length) {
     const [c, r] = a.path[0], tx = c + 0.5, tz = r + 0.5, dx = tx - a.x, dz = tz - a.z, dist = Math.hypot(dx, dz);
-    const step = a.speed * dt;
+    const step = a.speed * dt * (1 + (((VOX.weather || {}).rain || {}).hurry || 0) * RAIN);   // in the rain everyone hurries
     if (dist <= step) {
       a.x = tx; a.z = tz; a.path.shift();
       if (!a.path.length && a.arriveDwell) { a.wait = now + a.arriveDwell; a.arriveDwell = 0; }
@@ -1670,6 +1736,7 @@ async function boot() {
     if (!paused && !stepping && now - turnStart > SPEED * 1000) step();
     if (MOVE) for (const a of actors.values()) moveActor(a, dt, now, now);
     if (follow) updateFollow(dt, now);
+    updateWeather(dt, now);
     easeLight(Math.min(1, dt * 0.8));
     updatePeople(); updateBlobs();
     const t1 = PERF ? performance.now() : 0;
