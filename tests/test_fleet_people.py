@@ -134,3 +134,52 @@ def test_in_the_city_they_land_stay_two_turns_and_sail_and_no_money_is_made_or_l
     i = ashore.index(config.FLEET_PEOPLE)
     assert ashore[i:i + 3] == [config.FLEET_PEOPLE, config.FLEET_PEOPLE, 0]
     assert landed > 0 and sailed < 0 and -sailed < landed     # they leave some of their silver behind
+
+
+# ── Promotion reads money per head (Daniel, 2026-12-16) ──────────────────────────────────────
+# A pool read whole made a class that shrank by promotion look ever richer, and promoted it again
+# (ECONOMY_JOURNAL.md, 2026-12-16). Now it is the residents' money per head against the cap's money
+# per head at the town's usual size, and the promoted take their share of the money with them.
+import copy
+
+
+def _promotion_town(population, middle_gold, stake=0.0):
+    t = Town(population=population)
+    t.strata_gold = {"poor": 100.0, "middle": middle_gold, "high": 100.0}
+    t.fleet_stake["middle"] = stake
+    t._strata_at_cap_turns = {"poor": 0, "middle": config.STRATA_PROMOTE_STREAK - 1, "high": 0}
+    return t
+
+
+def _turn_end(t, monkeypatch, promote=True):
+    monkeypatch.setattr(config, "STRATA_PROMOTE_FULLNESS", 0.90 if promote else 99.0)
+    t.allocate_strata_income(employed=0, paid={"poor": 0.0, "middle": 0.0, "high": 0.0})
+    return t
+
+
+def test_a_class_rich_per_head_is_promoted_and_takes_its_money_with_it(monkeypatch):
+    mark = config.STRATA_SAVINGS_CAP_MIDDLE / (config.STRATA_MIDDLE_SHARE * config.DEMAND_SCALE_POP)
+    t = _promotion_town(8000, 8000 * config.STRATA_MIDDLE_SHARE * mark * 1.2)
+    twin = _turn_end(copy.deepcopy(t), monkeypatch, promote=False)
+    t = _turn_end(t, monkeypatch)
+    assert t.strata_fracs["middle"] < twin.strata_fracs["middle"]
+    moved = twin.strata_gold["middle"] * config.STRATA_PROMOTE_RATE
+    assert abs((twin.strata_gold["middle"] - t.strata_gold["middle"]) - moved) < 1e-6
+    assert abs((t.strata_gold["high"] - twin.strata_gold["high"]) - moved) < 1e-6
+    assert abs(sum(t.strata_gold.values()) - sum(twin.strata_gold.values())) < 1e-6
+
+
+def test_a_full_pool_spread_over_many_people_is_not_promoted(monkeypatch):
+    # 12,000 is past 90% of the middle's cap of 10,000 (the old rule promoted), but over 9,000 middle people
+    t = _promotion_town(30000, 12000.0)
+    for _ in range(config.STRATA_PROMOTE_STREAK + 2):
+        _turn_end(t, monkeypatch)
+    assert t.strata_fracs["middle"] == config.STRATA_MIDDLE_SHARE
+
+
+def test_the_fleets_stake_does_not_count_toward_promotion(monkeypatch):
+    mark = config.STRATA_SAVINGS_CAP_MIDDLE / (config.STRATA_MIDDLE_SHARE * config.DEMAND_SCALE_POP)
+    own = 8000 * config.STRATA_MIDDLE_SHARE * mark * 0.5             # the residents' money: half the mark
+    t = _promotion_town(8000, own + 10000.0, stake=10000.0)
+    _turn_end(t, monkeypatch)
+    assert t.strata_fracs["middle"] == config.STRATA_MIDDLE_SHARE

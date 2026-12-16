@@ -511,3 +511,14 @@ The fixes have not had a re-check.
 - **Review.** Not yet: c16-qa before the pull request.
 - **Decision.** Waits for Daniel: whether to fix promotion (it reads the size of a class's pool, not its money per head, so a class that cannot find goods to buy is promoted and the loop does not stop) before this lands, or to land the fleet as it is.
 - **Open.** Promotion's runaway; the middle's unmet demand in the 1586 rebuilding, which the fleet makes worse.
+
+### 2026-12-16 — Promotion reads money per head (branch `fleet-people`)
+
+- **Question.** Daniel, on the entry above: "fix promotion per head first, then qa".
+- **Change.** A class is promoted when its residents' money per head (the fleet's stake left out) is at least `STRATA_PROMOTE_FULLNESS` of its cap's money per head at the town's usual size (the cap over its share of `DEMAND_SCALE_POP`), for `STRATA_PROMOTE_STREAK` turns. The promoted take their share of the class's money with them, inside the town. Before, the pool was read whole and the money stayed behind, so a shrinking class looked ever richer.
+- **Evidence.**
+  - Scorecard `eval_econ_fleet-people-perhead.md` (1586 start, six seeds, 200 turns), against `main` 1bf8a60 and the fleet with the old rule: houses failed at the end 3.17 / 3.83 / **3.33** (19 / 23 / **20**; seed 1700 0 / 5 / 2); at turn 100 0.33 / 0.67 / 0.33. Spending ÷ asked 0.343 / 0.371 / **0.382**. Contentment 0.695 / 0.688 / 0.691. Hands ÷ room 0.476 / 0.454 / 0.467. Houses' share of the money 0.931 / 0.728 / **0.770**. No unexplained money.
+  - It does not stop the middle's purse growing (seed 1700: 59,941 at turn 200; `eval_fleet_people_probes.md`). Per head the middle really is rich: it cannot find food to buy. Over turns 41-100 it got 441 of the 1,080 bread it asked for, and with the fleet in, 160 of 995 smoked fish (696 on `main`); fresh fish and grain fall too. The sailors eat the city's staples. Promotion still runs the high class up to its cap of 25%, by turn 140.
+  - Tests: `tests/test_fleet_people.py` (promotion: a class rich per head is promoted and its money moves with it, conserving the total; a full pool over many people is not promoted; the fleet's stake does not count).
+- **Review.** c16-qa next.
+- **Open.** The staples' supply: the middle class's idle money is unmet demand for bread, sausages and fish. This is the abasto's ground (plan step 3) and E37's ("make more productive staple works").

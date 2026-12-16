@@ -1615,11 +1615,12 @@ STRATA_DEMAND_BOOST_MIDDLE: float = 0.30
 STRATA_DEMAND_BOOST_HIGH:   float = 0.40
 
 # ── Stratum promotion thresholds ────────────────────────────────────────────
-# When a stratum's savings pool is at least STRATA_PROMOTE_FULLNESS × its cap
-# for STRATA_PROMOTE_STREAK consecutive turns, STRATA_PROMOTE_RATE of that
-# stratum's share of population graduates to the next stratum up.
-# (Pool fullness is the right signal: caps are set per total pool, not per capita,
-#  so per-capita gold would require impossibly large pools to reach.)
+# When a stratum's money per head is at least STRATA_PROMOTE_FULLNESS × its cap's money
+# per head at the town's usual size (the cap over its share of DEMAND_SCALE_POP), for
+# STRATA_PROMOTE_STREAK consecutive turns, STRATA_PROMOTE_RATE of that stratum's share of
+# population graduates to the next stratum up, and takes its share of the money with it.
+# Per head since 2026-12-16 (Daniel): a pool read whole made a shrinking class look ever
+# richer and promoted it again (ECONOMY_JOURNAL.md, 2026-12-16). The fleet's stake is not counted.
 STRATA_PROMOTE_FULLNESS:    float = 0.90   # pool must be ≥ 90 % full to trigger
 STRATA_PROMOTE_STREAK:      int   = 3      # consecutive turns needed before promoting
 STRATA_PROMOTE_RATE:        float = 0.02   # fraction of stratum that promotes per event

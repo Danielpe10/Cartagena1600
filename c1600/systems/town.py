@@ -444,15 +444,21 @@ class Town:
         # that stratum "graduates" to the next tier up.  This shifts
         # self.strata_fracs, which changes the composition of demand, the labour
         # pool, and the happiness composite — all in historically accurate ways.
-        # Pool fullness is used (not gold per capita) because caps are set on
-        # total pool size, not individual holdings.
+        # Fullness is money per head (Daniel, 2026-12-16): the residents' money (not what the fleet's
+        # people hold) over their number, against the cap's money per head at the town's usual size
+        # (the cap over the class's share of DEMAND_SCALE_POP). A pool read whole made a shrinking class
+        # look ever richer, and promoted it again (ECONOMY_JOURNAL.md, 2026-12-16).
         promotions: List[str] = []
+        usual = {"poor": config.STRATA_POOR_SHARE, "middle": config.STRATA_MIDDLE_SHARE, "high": config.STRATA_HIGH_SHARE}
+        stake = getattr(self, "fleet_stake", None) or {}
         for from_s, to_s in (("poor", "middle"), ("middle", "high")):
             frac_from = self.strata_fracs[from_s]
             pop_from  = self.population * frac_from
             if pop_from < 1:
                 continue
-            pool_fullness = self.strata_gold[from_s] / max(1.0, caps[from_s])
+            own = max(0.0, self.strata_gold[from_s] - stake.get(from_s, 0.0))
+            mark = max(1.0, caps[from_s]) / max(1.0, usual[from_s] * config.DEMAND_SCALE_POP)
+            pool_fullness = (own / pop_from) / mark
             if pool_fullness >= config.STRATA_PROMOTE_FULLNESS:
                 self._strata_at_cap_turns[from_s] += 1
             else:
@@ -482,6 +488,10 @@ class Town:
                     for s in self.strata_fracs:
                         self.strata_fracs[s] = round(self.strata_fracs[s] / total, 4)
                     self._strata_at_cap_turns[from_s] = 0
+                    # The promoted take their share of the class's money with them (inside the town).
+                    moved = own * min(1.0, promote_frac / frac_from)
+                    self.strata_gold[from_s] -= moved
+                    self.strata_gold[to_s]   += moved
                     n_promoted = int(self.population * promote_frac)
                     promotions.append(
                         f"{n_promoted} personas ({from_s}→{to_s}, "

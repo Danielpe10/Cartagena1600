@@ -148,3 +148,61 @@ with golden.clean_room():
                   "fracs", {k: round(v,3) for k,v in e.town.strata_fracs.items()}, "ashore", sum(tw.get("fleet_people", {}).values()),
                   "asked", round(sum(dm.values()),1), "filled", round(sum(fm.values()),1), flush=True)
 ```
+
+## where_fleet_perhead.txt (the branch with promotion per head)
+
+```
+25 money 68878 houses 51473 purses {'poor': 3036, 'middle': 8237, 'high': 659} treasury 398 housefund 374 pending 159 fleet net 4174 bankrupt 0
+50 money 91768 houses 69221 purses {'poor': 1601, 'middle': 15528, 'high': 1253} treasury 609 housefund 379 pending 198 fleet net 13303 bankrupt 0
+75 money 126642 houses 95291 purses {'poor': 1075, 'middle': 22218, 'high': 2005} treasury 1586 housefund 59 pending 241 fleet net 25251 bankrupt 0
+100 money 159550 houses 121176 purses {'poor': 925, 'middle': 29956, 'high': 1135} treasury 1745 housefund 193 pending 226 fleet net 34564 bankrupt 0
+125 money 191152 houses 147595 purses {'poor': 1179, 'middle': 35865, 'high': 1492} treasury 2039 housefund 31 pending 216 fleet net 38027 bankrupt 0
+150 money 231793 houses 176150 purses {'poor': 1058, 'middle': 44838, 'high': 1359} treasury 1525 housefund 169 pending 1019 fleet net 44670 bankrupt 1
+175 money 273941 houses 207608 purses {'poor': 1085, 'middle': 53731, 'high': 1651} treasury 2159 housefund 1163 pending 1014 fleet net 51087 bankrupt 1
+200 money 320501 houses 246411 purses {'poor': 1568, 'middle': 59941, 'high': 1289} treasury 2228 housefund 2100 pending 491 fleet net 57912 bankrupt 1
+```
+
+## short_base.txt / short_fleet.txt (the middle class, turns 41-100: what it asked, got, and the value short)
+
+```
+MAIN
+bread          asked    1072 got     495  short value     9090
+sausages       asked    1010 got     493  short value     8265
+smoked_fish    asked     987 got     696  short value     3186
+cured_meat     asked     691 got     543  short value     1884
+clothing       asked     571 got     513  short value     1497
+cloth          asked     276 got     186  short value      860
+grain          asked     808 got     467  short value      483
+fresh_fish     asked     657 got     562  short value      292
+FLEET (promotion per head)
+smoked_fish    asked     995 got     160  short value     9000
+bread          asked    1080 got     441  short value     6894
+sausages       asked    1018 got     694  short value     2850
+clothing       asked     576 got     505  short value     1524
+cured_meat     asked     696 got     522  short value      921
+fresh_fish     asked     662 got     425  short value      778
+cloth          asked     278 got     184  short value      716
+grain          asked     814 got     312  short value      659
+```
+
+## short.py
+
+```python
+import sys
+sys.path.insert(0, '.'); sys.path.insert(0, 'tools')
+import golden
+from c1600.sim import config
+config.START_1586_THIRDS = True
+from c1600.sim.engine import SimEngine
+with golden.clean_room():
+    e = SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")
+    want, got = {}, {}
+    for t in range(1, 101):
+        tw = e.run_turn()["town"]
+        if t > 40:
+            for g, q in tw["strata_demand"]["middle"].items(): want[g] = want.get(g, 0) + q
+            for g, q in tw["strata_filled"]["middle"].items(): got[g] = got.get(g, 0) + q
+    rows = sorted(((want[g] - got.get(g, 0)) * e.market.get_price(g), g) for g in want)[::-1][:8]
+    for v, g in rows:
+        print("%-14s asked %7.0f got %7.0f  short value %8.0f" % (g, want[g], got.get(g, 0), v))
+```
