@@ -182,55 +182,228 @@
       },
       {
         "prefix": [
-          "portales",
           "mercado"
         ],
         "shape": "shed",
-        "roof": "tile"
+        "roof": "tile",
+        "post": "#ece6d6",
+        "goods": true
       },
       {
         "prefix": [
-          "obra_bohio",
+          "portales_a"
+        ],
+        "shape": "row",
+        "row": [
+          "#f1ebdc",
+          "#ead98a",
+          "#f1ebdc"
+        ]
+      },
+      {
+        "prefix": [
+          "portales"
+        ],
+        "shape": "row",
+        "row": [
+          "#e2b77a",
+          "#f1ebdc",
+          "#b9c6dc"
+        ]
+      },
+      {
+        "prefix": [
+          "tinglado"
+        ],
+        "shape": "shed",
+        "hip": true,
+        "goods": true
+      },
+      {
+        "prefix": [
+          "obra_bohio"
+        ],
+        "shape": "works",
+        "frame": true,
+        "thatch": true,
+        "body": "#b89a5e"
+      },
+      {
+        "prefix": [
           "obra_madera"
         ],
         "shape": "works",
-        "body": "#a8875a"
+        "frame": true,
+        "body": "#8a6a44"
       },
       {
         "prefix": [
-          "obra",
-          "catedral_obra"
+          "obra_casa_alta"
+        ],
+        "shape": "works",
+        "body": "#e8e0cc",
+        "half": true
+      },
+      {
+        "prefix": [
+          "obra_casa_baja"
+        ],
+        "shape": "works",
+        "body": "#d9a85c"
+      },
+      {
+        "prefix": [
+          "obra_bodega"
+        ],
+        "shape": "works",
+        "body": "#d9a85c",
+        "arches": true
+      },
+      {
+        "prefix": [
+          "obra_iglesia"
+        ],
+        "shape": "works",
+        "body": "#e8e0cc",
+        "bell": true
+      },
+      {
+        "prefix": [
+          "obra_portales"
+        ],
+        "shape": "works",
+        "body": "#e6dcc4",
+        "arches": true
+      },
+      {
+        "prefix": [
+          "obra"
         ],
         "shape": "works",
         "body": "#d8ccb0"
       },
       {
         "prefix": [
-          "ruina_bohio",
-          "ruina_madera",
+          "boqueron"
+        ],
+        "shape": "ruintower"
+      },
+      {
+        "prefix": [
           "galera_quemada"
+        ],
+        "shape": "wreck"
+      },
+      {
+        "prefix": [
+          "ruina_trapiche"
+        ],
+        "shape": "burntshed"
+      },
+      {
+        "prefix": [
+          "ruina_bohio",
+          "ruina_madera"
         ],
         "shape": "ruin",
         "body": "#6a5646"
       },
       {
         "prefix": [
-          "ruina",
-          "boqueron"
+          "ruina_casa_alta"
+        ],
+        "shape": "ruin",
+        "body": "#e8e0cc",
+        "tall": true
+      },
+      {
+        "prefix": [
+          "ruina_casa_baja"
+        ],
+        "shape": "ruin",
+        "body": "#d9a85c"
+      },
+      {
+        "prefix": [
+          "ruina_bodega"
+        ],
+        "shape": "ruin",
+        "body": "#d9a85c",
+        "has": [
+          "arches"
+        ]
+      },
+      {
+        "prefix": [
+          "ruina_iglesia"
+        ],
+        "shape": "ruin",
+        "body": "#e8e0cc",
+        "has": [
+          "front"
+        ]
+      },
+      {
+        "prefix": [
+          "ruina_portales"
+        ],
+        "shape": "ruin",
+        "body": "#e6dcc4",
+        "tall": true,
+        "has": [
+          "arches"
+        ]
+      },
+      {
+        "prefix": [
+          "ruina_molino"
+        ],
+        "shape": "ruin",
+        "body": "#a89c86",
+        "has": [
+          "wheel",
+          "millstone"
+        ]
+      },
+      {
+        "prefix": [
+          "ruina_tahona"
+        ],
+        "shape": "ruin",
+        "body": "#a89c86",
+        "has": [
+          "millstone"
+        ]
+      },
+      {
+        "prefix": [
+          "ruina"
         ],
         "shape": "ruin",
         "body": "#8f8676"
       },
       {
         "prefix": [
-          "escombros",
+          "escombros"
+        ],
+        "shape": "rubble",
+        "heap": true
+      },
+      {
+        "prefix": [
           "solar"
         ],
         "shape": "rubble"
       },
       {
         "prefix": [
-          "piedras",
+          "piedras"
+        ],
+        "shape": "stack",
+        "sledge": true
+      },
+      {
+        "prefix": [
           "materiales"
         ],
         "shape": "stack"
@@ -271,7 +444,8 @@
           "boca_puente"
         ],
         "shape": "gate",
-        "scaffold": true
+        "scaffold": true,
+        "unfinished": true
       },
       {
         "prefix": [
@@ -298,6 +472,16 @@
           "muralla"
         ],
         "shape": "rampart"
+      },
+      {
+        "prefix": [
+          "catedral_obra"
+        ],
+        "shape": "cathedral",
+        "tower": "stub",
+        "roof": "rafters",
+        "rose": true,
+        "scaffold": true
       },
       {
         "prefix": [
@@ -353,6 +537,7 @@
         ],
         "shape": "cathedral",
         "tower": "merlon",
+        "tall": 3.0,
         "cross": true,
         "bare": true,
         "plain": true
@@ -382,17 +567,28 @@
         "prefix": [
           "iglesia_san_francisco"
         ],
-        "shape": "convent",
-        "garden": true
+        "shape": "friary"
       },
       {
         "prefix": [
-          "iglesia_compania",
+          "iglesia_compania"
+        ],
+        "shape": "church",
+        "towers": 2,
+        "walls": "pink",
+        "pediment": true,
+        "house": true
+      },
+      {
+        "prefix": [
           "iglesia_jesuitas"
         ],
         "shape": "church",
         "towers": 2,
-        "walls": "pink"
+        "walls": "pink",
+        "pediment": true,
+        "spires": true,
+        "chapels": true
       },
       {
         "prefix": [
@@ -429,14 +625,6 @@
         "arcade": true,
         "hip": true,
         "belfry": true
-      },
-      {
-        "prefix": [
-          "tinglado"
-        ],
-        "shape": "shed",
-        "roof": "tile",
-        "goods": true
       },
       {
         "prefix": [
@@ -532,7 +720,7 @@
         ],
         "shape": "civic",
         "walls": "stone_wall",
-        "bars": true
+        "single": true
       },
       {
         "prefix": [
@@ -541,7 +729,8 @@
         "shape": "civic",
         "walls": "stone_wall",
         "pillars": "stone_wall",
-        "arcade": true
+        "arcade": true,
+        "high": true
       },
       {
         "prefix": [
@@ -742,24 +931,29 @@
       "height_blocks": 2
     },
     "shed": {
-      "post": "#6b4a2a"
+      "post": "#6b4a2a",
+      "about": "A roof on posts. 'post' on the rule colours the posts (the market's white pillars); 'hip' gives four slopes of tile (the quay shed); 'goods' sets wares under it."
+    },
+    "row": {
+      "about": "The portales: a row of houses over one arcade; the rule's 'row' lists each house's wall colour. Built as houses of government in a row."
     },
     "bastion": {
-      "about": "Defences (first cut, 2026-12-16; no concept picture approved): bastions, batteries, the castle ('keep'), the wall, gates, the tower and the sentry box. A leaning wall in three courses, a cordon, a gun platform with merlons and guns. 'rise' is the share of the sprite's height the wall takes.",
+      "about": "Defences, by their sprites: a bastion is tall leaning walls that come to a point toward the eye, a gun platform, merlons, guns; the sentry box is stone under a stone cap. 'rise' is the share of the sprite's height the wall takes. The castle, the battery, gates, the wall and the tower take their colours from here.",
       "stone": "#b9aa88",
       "cordon": "#cdbf9d",
       "floor": "#a89878",
-      "garita": "#d6cbb0",
-      "cap": "#b5532f",
+      "garita": "#c4b693",
+      "cap": "#a89878",
       "dark": "#2e2620",
       "pole": "#3d2a1a",
       "flag": "#b3262b",
-      "rise": 0.6,
+      "rise": 0.85,
       "min_blocks": 4,
-      "max_blocks": 12,
+      "max_blocks": 16,
       "earth": "#b08a4a",
       "battery": "#9a9a94",
-      "white": "#efe8d6"
+      "white": "#efe8d6",
+      "brick": "#b07a4a"
     },
     "castle": {
       "about": "The castle, by its sprite: a mound, a square of curtain wall, a bastion at each corner with its gun and sentry box, the flag in the yard, a ramp to the gate. Colours are the bastion's."
@@ -806,7 +1000,8 @@
       "inside": "#5c5348",
       "paving": "#c9bfa6",
       "white": "#f1ebdc",
-      "pink": "#e0a98c"
+      "pink": "#e0a98c",
+      "sooty": "#8a7a62"
     },
     "civic": {
       "about": "Houses of government and of the Crown, second cut (Daniel, 2026-12-16: the first looked sloppy), each read off its sprite in static/buildings/. Two floors under tile. The rule says what it has: 'walls' (white, cream or stone_wall), 'arcade' (a hollow walk behind arches on pillars; 'pillars' names their colour), 'loggia' (arches on the upper floor too; 'rail' for a wooden rail in them), 'gallery' (a wooden gallery on posts over the arcade), 'hip' (a hip roof, else a gable), 'balconies' (boxes: two closed wooden ones under tile; each: one to a window), 'portal' (the door in a stone frame), 'bars', 'arms', 'flag', 'dormer', 'bellgable', 'belfry'.",
@@ -836,6 +1031,9 @@
       "earth": "#8a6a44",
       "wood": "#5b3a22"
     },
+    "friary": {
+      "about": "San Francisco: a white church with a three-bell gable, and a cloister beside it. Colours are the cathedral's and the convent's."
+    },
     "lazaret": {
       "about": "The lepers' hospital, by its sprite: one long low house with a porch on posts, a bell over one end, a fenced yard with its well. Colours are the convent's."
     },
@@ -856,7 +1054,8 @@
     "shipyard": {
       "slip": "#b7a37a",
       "wood": "#6b4a2a",
-      "rib": "#a8825a"
+      "rib": "#a8825a",
+      "plank": "#8a6a44"
     },
     "cannon": {
       "carriage": "#6b3f2a",
@@ -870,7 +1069,8 @@
     },
     "crates": {
       "wood": "#a8825a",
-      "band": "#5b3a22"
+      "band": "#5b3a22",
+      "sack": "#c9b88f"
     },
     "barrels": {
       "wood": "#8a5f3a",
@@ -879,13 +1079,14 @@
     },
     "anchor": {
       "iron": "#2f2f33",
-      "wood": "#6b4a2a"
+      "wood": "#6b4a2a",
+      "rope": "#c9b27a"
     },
     "barricade": {
       "about": "The trench of pipes: casks in a row, filled with earth. Colours are the barrels'."
     },
     "ruin": {
-      "about": "A ruin: what is left of the walls, at uneven heights with gaps, soot at the broken tops, a burnt floor and fallen stones inside and at the foot. The wall colour is the rule's 'body' (stone or charred wood).",
+      "about": "A ruin, by what it was (studio QA, 2026-12-16): the walls in the building's own colour (the rule's 'body'), broken to uneven heights, soot at the tops, a burnt floor, fallen stones. 'tall' for two floors; 'has' adds what the sprite still shows: front (a church's front and bell gable whole), arches, millstone, wheel.",
       "soot": "#3a332c",
       "floor": "#5c5348",
       "rubble": [
@@ -894,10 +1095,24 @@
         "#a0947e"
       ],
       "beam": "#2e2620",
-      "wall_blocks": 1
+      "wall_blocks": 1,
+      "millstone": "#b8b0a0",
+      "sand": "#b08a4a",
+      "hull": "#3a2c22",
+      "iron": "#2b2b2e",
+      "copper": "#b0683a"
+    },
+    "ruintower": {
+      "about": "The boqueron: a squat fort tower, whole but burnt and breached. Colours are the bastion's and the ruin's."
+    },
+    "wreck": {
+      "about": "The burnt galley on the sand. Colours are the ruin's ('hull', 'sand')."
+    },
+    "burntshed": {
+      "about": "The burnt sugar press: charred posts, the rollers, the pan on its hearth. Colours are the ruin's."
     },
     "works": {
-      "about": "A building going up: new, clean walls of one even height (the back a course ahead of the front) with the doorway left open, a scaffold of poles and planks along one side, and stone and timber stacked on the plot. The wall colour is the rule's 'body'. 'rise' is the share of the finished height the walls have reached.",
+      "about": "A building going up, by what it will be (studio QA, 2026-12-16): walls in the building's colour (the rule's 'body') at their height, the roof in bare rafters, a scaffold with decks, cut stone and tiles by. 'half': tiles on at one end; 'arches'; 'bell': a bell gable; 'frame': a house of poles ('thatch': thatch begun).",
       "pole": "#8a6a44",
       "plank": "#b89868",
       "stone": "#cfc4a8",
@@ -907,7 +1122,7 @@
       "wall_blocks": 1
     },
     "rubble": {
-      "about": "A cleared or fallen plot: bare earth and scattered stones.",
+      "about": "With 'heap' on the rule, what fell: a pile of stone with charred beams and tiles. Without, a cleared plot staked out with a cord.",
       "ground": "#7d7263",
       "stone": [
         "#8f8676",
@@ -916,7 +1131,7 @@
       ]
     },
     "stack": {
-      "about": "Building materials laid by: cut stone in a stepped pile, timber in a neat stack.",
+      "about": "With 'sledge', cut stone on its sledge. Without, a builder's store: stone, timber, a barrel of lime, tiles.",
       "stone": "#cfc4a8",
       "timber": "#9a7448"
     },

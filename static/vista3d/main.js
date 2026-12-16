@@ -376,10 +376,32 @@ function buildVats(p) {                                             // open tubs
     box(x + B * 0.5, h, z + B * 0.5, x + s - B * 0.5, h + 0.02, z + s - B * 0.5, P.liquid[hash(z + ':' + x) % P.liquid.length]);
   }
 }
-function buildShed(p, H, rule) {                                    // a roof on posts: the drying shed, the arcades, the market hall
-  const P = VOX.props.shed, e = 0.1;
-  roofed(p.c + e, p.r + e, p.c + p.w - e, p.r + p.d - e, H, rule.roof || 'tile', P.post, 0, false, { open: true });
-  if (rule.goods) { cratesAt(p.c + p.w * 0.25, p.r + p.d * 0.35, 0, VOX.props.crates); cratesAt(p.c + p.w * 0.6, p.r + p.d * 0.45, 0, VOX.props.crates); barrelAt(p.c + p.w * 0.45, p.r + p.d * 0.3, 0, VOX.props.barrels); }   // goods under the roof
+function buildShed(p, H, rule) {                                    // a roof on posts: the drying shed; the market hall on white pillars; with 'hip', the quay shed under four slopes of tile. 'goods' sets wares under it
+  const P = VOX.props.shed, e = 0.1, post = rule.post || P.post;
+  if (rule.hip) {
+    const L = lay(p, e), Hp = Math.max(3 * B, snapB(H * 0.45)), n = Math.max(2, Math.round(L.L / (4 * B))), t = B * 0.6;
+    for (let k = 0; k <= n; k++) for (const v of [0, L.W - t]) { const u = (L.L - t) * k / n; L.put(u, v, u + t, v + t, 0, Hp, post); }
+    roofOn(L, 0, 0, L.L, L.W, Hp, { hip: true });
+  } else roofed(p.c + e, p.r + e, p.c + p.w - e, p.r + p.d - e, H, rule.roof || 'tile', post, 0, false, { open: true });
+  if (rule.goods) {                                                 // along the two sides that are seen, where the roof does not hide them
+    const C = VOX.props.crates, K = VOX.props.barrels, x1 = p.c + p.w - 3.5 * B, z1 = p.r + p.d - 2.5 * B;
+    cratesAt(p.c + p.w * 0.15, z1, 0, C); cratesAt(p.c + p.w * 0.55, z1, 0, C); barrelAt(p.c + p.w * 0.4, z1 + B * 0.5, 0, K); barrelAt(x1 + 1.5 * B, p.r + p.d * 0.3, 0, K, 0.03); cratesAt(x1, p.r + p.d * 0.55, 0, C);
+    box(p.c + p.w * 0.75, 0, z1 + B * 0.3, p.c + p.w * 0.75 + 1.5 * B, B * 0.7, z1 + 1.5 * B, C.sack); box(p.c + p.w * 0.75 + B * 0.2, B * 0.7, z1 + B * 0.5, p.c + p.w * 0.75 + 1.3 * B, B * 1.3, z1 + 1.3 * B, C.sack, 0.04);
+  }
+}
+function buildRow(p, H, rule) {                                     // the portales: a row of merchants' houses over one arcade, each its own colour, a balcony to every upper window
+  const alongX = p.w >= p.d, n = rule.row.length, len = alongX ? p.w : p.d;
+  for (let k = 0; k < n; k++) {
+    const a = len * k / n, q = alongX ? { ...p, c: p.c + a, w: len / n } : { ...p, r: p.r + a, d: len / n };
+    q.along = alongX; q.e = 0.03; buildCivic(q, H * (1 - 0.07 * (k % 2)), { arcade: true, balconies: 'each', wallHex: rule.row[k] });
+  }
+}
+function buildFriary(p, H) {                                        // San Francisco: a white church with a three-bell gable over its front, and its cloister beside it
+  const alongX = p.w >= p.d, cw = (alongX ? p.w : p.d) * 0.4;
+  const ch = alongX ? { ...p, w: cw, along: false } : { ...p, d: cw, along: true };
+  buildCathedral(ch, H, { walls: 'white', base: 'white', plain: true, piers: false, espadana: true, noflip: true });
+  const cl = alongX ? { ...p, c: p.c + cw, w: p.w - cw, r: p.r + p.d * 0.25, d: p.d * 0.75 } : { ...p, r: p.r + cw, d: p.d - cw, c: p.c + p.w * 0.25, w: p.w * 0.75 };
+  buildConvent(cl, H * 0.7, { garden: true, nobell: true });
 }
 /* Ruins and works (Daniel, 2026-12-16: they looked the same, a low grey block with a cube on it). They are opposites:
    a ruin is what is left, uneven, sooty and strewn; a works is new, level and tidy, with its scaffold and its stacks. */
@@ -401,24 +423,73 @@ function strew(x0, z0, x1, z1, n, cols, key) {                      // fallen st
     box(x, 0, z, x + s, s * (0.6 + ((h >>> 20) % 3) * 0.3), z + s, cols[h % cols.length], (((h >>> 8) % 5) - 2) * 0.02);
   }
 }
-function buildRuin(p, H, rule) {
-  const P = VOX.props.ruin, e = 0.1, x0 = p.c + e, x1 = p.c + p.w - e, z0 = p.r + e, z1 = p.r + p.d - e, t = (P.wall_blocks || 1) * B;
-  const key = p.sprite + ':' + p.c + ',' + p.r, top = snapB(H * 0.8), col = rule.body || '#8f8676';
+function buildRuin(p, H, rule) {                                    // what is left of a building: its own walls in its own colour, broken; rule.has adds what its picture still shows
+  const P = VOX.props.ruin, e = 0.1, x0 = p.c + e, x1 = p.c + p.w - e, z0 = p.r + e, z1 = p.r + p.d - e, t = (P.wall_blocks || 1) * B, has = rule.has || [];
+  const key = p.sprite + ':' + p.c + ',' + p.r, top = snapB(H * (rule.tall ? 0.95 : 0.8)), col = rule.body || '#8f8676', cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
   box(x0, 0, z0, x1, B * 0.25, z1, P.floor);                        // the burnt floor
-  const tall = hash(key) % 4;                                       // the one corner that still stands to its height
+  const tall = hash(key) % 4, front = has.includes('front');        // the one corner that still stands to its height
   ring(x0, z0, x1, z1, t, 2 * B, (k, s, i, n) => {
     const h = hash(key + '#' + k) % 8, corner = (i === 0 || i === n - 1);
+    if (front && s === 0) return top;                               // a church's front stands whole
     if (s === 0 && i === (n >> 1)) return 0;                        // where the door was
     if (s === tall && i === 0) return top;
     if (h === 0) return 0;                                          // fallen away
     return snapB(top * (corner ? 0.7 : [0.15, 0.25, 0.25, 0.4, 0.4, 0.55, 0.7, 0.3][h]));
   }).run(col, (q, h) => ((hash(key + 'j' + q) % 5) - 2) * 0.02 - (h >= top * 0.55 ? 0.05 : 0));
-  // soot on the tallest corner, a fallen beam, and stones inside and at the foot
   const cxs = [x0, x1 - t, x0, x0][tall], czs = [z1 - t, z0, z0, z0 + t][tall];
-  box(cxs, top, czs, cxs + t, top + B * 0.5, czs + t, P.soot);
-  if (x1 - x0 > 6 * B) box(x0 + 2 * B, B * 0.25, (z0 + z1) / 2, x1 - 2 * B, B * 0.75, (z0 + z1) / 2 + B * 0.5, P.beam);
+  if (!front) box(cxs, top, czs, cxs + t, top + B * 0.5, czs + t, P.soot);
+  if (x1 - x0 > 6 * B) box(x0 + 2 * B, B * 0.25, cz, x1 - 2 * B, B * 0.75, cz + B * 0.5, P.beam);
+  if (front) {                                                      // the bell gable over the front, the door, a round window, soot over the door
+    box(cx - 2 * B, top, z1 - t, cx + 2 * B, top + 2.5 * B, z1, col, 0.02); box(cx - B, top + 2.5 * B, z1 - t, cx + B, top + 3.5 * B, z1, col, 0.02);
+    for (const d of [-1, 1]) box(cx + d * B - B * 0.4, top + B * 0.5, z1, cx + d * B + B * 0.4, top + 2 * B, z1 + 0.02, P.soot);
+    box(cx - B * 0.75, 0, z1, cx + B * 0.75, Math.min(3.5 * B, top * 0.5), z1 + 0.02, P.beam); box(cx - B * 0.5, top * 0.62, z1, cx + B * 0.5, top * 0.62 + B, z1 + 0.02, P.beam);
+    box(cx - B, Math.min(3.5 * B, top * 0.5), z1, cx + B, Math.min(3.5 * B, top * 0.5) + B * 1.2, z1 + 0.03, P.soot);
+    box(cx - B * 0.2, top + 3.5 * B, z1 - t * 0.7, cx + B * 0.2, top + 5.5 * B, z1 - t * 0.3, P.beam); box(cx - B * 0.8, top + 4.5 * B, z1 - t * 0.7, cx + B * 0.8, top + 4.9 * B, z1 - t * 0.3, P.beam);
+  }
+  if (has.includes('arches')) for (let k = 0, n = Math.max(2, Math.round((z1 - z0) / (3.5 * B))); k < n; k++) {   // arches still standing along the side that is seen
+    const a = z0 + (z1 - z0) * k / n, b = z0 + (z1 - z0) * (k + 1) / n, ah = snapB(top * (rule.tall ? 0.45 : 0.7));
+    box(x1 - t, 0, a, x1, ah, a + B * 0.75, col, 0.02); box(x1 - t, 0, b - B * 0.75, x1, ah, b, col, 0.02); if (hash(key + 'a' + k) % 3) box(x1 - t, ah, a, x1, ah + B, b, col, -0.03);
+  }
+  if (has.includes('millstone')) {                                  // the stone still on its bed, the beam that turned it
+    const r = Math.min(1.5 * B, (x1 - x0) / 4);
+    box(cx - r, B * 0.25, cz - r * 0.6, cx + r, B * 0.9, cz + r * 0.6, P.millstone); box(cx - r * 0.6, B * 0.25, cz - r, cx + r * 0.6, B * 0.9, cz + r, P.millstone);
+    box(cx - B * 0.2, B * 0.9, cz - B * 0.2, cx + B * 0.2, 2.5 * B, cz + B * 0.2, P.beam); box(cx - 2.5 * B, 2.1 * B, cz - B * 0.15, cx + 2 * B, 2.4 * B, cz + B * 0.15, P.beam);
+  }
+  if (has.includes('wheel')) {                                      // the water wheel against the wall that is seen
+    const r = Math.min(2 * B, top * 0.45), wx = x1 - 2.5 * B, wz = z1 - B * 0.1;
+    box(wx - r * 0.5, 0, wz, wx + r * 0.5, 2 * r, wz + B * 0.5, P.beam, 0.06); box(wx - r, r * 0.5, wz, wx + r, r * 1.5, wz + B * 0.5, P.beam, 0.06); box(wx - r * 0.8, r * 0.2, wz, wx + r * 0.8, r * 1.8, wz + B * 0.5, P.beam, 0.09);
+    box(wx - B * 0.25, r - B * 0.25, wz + B * 0.5, wx + B * 0.25, r + B * 0.25, wz + B * 0.6, P.soot);
+  }
   strew(x0 + t, z0 + t, x1 - t, z1 - t, Math.round(p.w * p.d * 2.5), P.rubble, key);
   strew(p.c, z1, p.c + p.w, p.r + p.d, Math.round(p.w * 1.5), P.rubble, key + 'f');
+}
+function buildRuinTower(p, H) {                                     // the boquerón: a squat fort tower, whole but burnt and breached, a gun still on it
+  const P = VOX.props.bastion, S = VOX.props.ruin, e = 0.1, x0 = p.c + e, x1 = p.c + p.w - e, z0 = p.r + e, z1 = p.r + p.d - e, top = Math.max(6 * B, snapB(H * 0.7)), m = B * 0.5, y = top + B * 0.5, cx = (x0 + x1) / 2;
+  box(x0, 0, z0, x1, snapB(top * 0.3), z1, P.brick); box(x0 + m, 0, z0 + m, x1 - m, top, z1 - m, P.stone); box(x0 + m * 0.5, top, z0 + m * 0.5, x1 - m * 0.5, y, z1 - m * 0.5, P.cordon);
+  crenels(x0 + m, z0 + m, x1 - m, z1 - m, y, B * 1.25, P.stone); cannonAt(cx, (z0 + z1) / 2, y, false, VOX.props.cannon);
+  for (const f of [0.22, 0.78]) { box(x0 + (x1 - x0) * f - B * 0.6, top * 0.45, z1 - m, x0 + (x1 - x0) * f + B * 0.6, top * 0.92, z1 - m + 0.03, S.soot); box(x1 - m, top * 0.5, z0 + (z1 - z0) * f - B * 0.5, x1 - m + 0.03, top * 0.92, z0 + (z1 - z0) * f + B * 0.5, S.soot); }
+  box(cx - B, snapB(top * 0.3), z1 - m, cx + B, top * 0.75, z1 - m + 0.04, P.dark); box(cx - B * 0.5, top * 0.75, z1 - m, cx + B * 0.6, top * 0.9, z1 - m + 0.04, P.dark);   // the breach
+  strew(cx - 2 * B, z1 - m, cx + 2 * B, z1 + B * 0.2, 8, S.rubble, p.sprite);
+}
+function buildWreck(p) {                                            // the burnt galley on the sand: a charred hull narrowing to bow and stern, its rail, a mast stump, oars
+  const P = VOX.props.ruin, L = lay(p, 0.1), c = L.W / 2, hw = Math.min(L.W * 0.36, 3 * B);
+  L.put(0, 0, L.L, L.W, 0, B * 0.15, P.sand);
+  for (let i = 0; i < 5; i++) {
+    const u0 = L.L * (0.04 + i * 0.184), u1 = u0 + L.L * 0.184 + 0.01, w = hw * [0.5, 0.9, 1, 0.9, 0.55][i], h = B * [2.8, 1.8, 1.6, 1.8, 2.4][i];
+    L.put(u0, c - w, u1, c + w, B * 0.15, h, P.hull, (i % 2) * 0.03); L.put(u0, c - w + B * 0.3, u1, c + w - B * 0.3, h, h + 0.02, P.beam, i === 2 ? -0.05 : 0.02);
+    L.put(u0, c + w - B * 0.2, u1, c + w, h, h + B * 0.5, P.hull, -0.03); L.put(u0, c - w, u1, c - w + B * 0.2, h, h + B * 0.5, P.hull, -0.03);
+  }
+  L.put(L.L * 0.45 - B * 0.2, c - B * 0.2, L.L * 0.45 + B * 0.2, c + B * 0.2, 1.5 * B, 4.5 * B, P.beam);
+  for (let u = L.L * 0.25; u < L.L * 0.8; u += B * 1.25) L.put(u, c + hw, u + B * 0.2, c + hw + 1.75 * B, B * 0.5, B * 0.7, P.hull, 0.08);
+}
+function buildBurntShed(p, H) {                                     // the burnt sugar press: charred posts and what beams are left, the rollers on their bed, the pan on its hearth
+  const P = VOX.props.ruin, L = lay(p, 0.15), top = Math.max(5 * B, snapB(H * 0.8)), t = B * 0.4;
+  L.put(0, 0, L.L, L.W, 0, B * 0.15, P.floor);
+  for (const [u, v, f] of [[0, 0, 1], [L.L * 0.62, 0, 1], [0, L.W - t, 0.9], [L.L * 0.62, L.W - t, 0.55]]) L.put(u, v, u + t, v + t, 0, top * f, P.beam);
+  L.put(0, 0, L.L * 0.62 + t, t, top - t, top, P.beam, 0.03); L.put(0, 0, t, L.W, top * 0.9 - t, top * 0.9, P.beam, 0.03); L.put(L.L * 0.1, L.W * 0.75, L.L * 0.6, L.W * 0.75 + t, B * 0.15, B * 0.15 + t, P.beam, 0.05);
+  L.put(L.L * 0.15, L.W * 0.3, L.L * 0.55, L.W * 0.65, B * 0.15, 1.5 * B, P.hull);
+  for (let k = 0; k < 3; k++) { const u = L.L * (0.19 + k * 0.12); L.put(u, L.W * 0.38, u + B * 0.8, L.W * 0.38 + B * 0.8, 1.5 * B, 3.25 * B, P.iron, k % 2 * 0.04); }
+  L.put(L.L * 0.7, L.W * 0.5, L.L * 0.95, L.W * 0.9, B * 0.15, 1.5 * B, VOX.props.bastion.brick); L.put(L.L * 0.72, L.W * 0.54, L.L * 0.93, L.W * 0.86, 1.5 * B, 1.9 * B, P.copper);
 }
 function scaffold(x0, z0, x1, z1, top, P) {                         // poles at the corners and along the long side, a plank deck every three blocks
   const pw = B * 0.5, alongX = (x1 - x0) >= (z1 - z0), n = Math.max(1, Math.round((alongX ? x1 - x0 : z1 - z0) / (3 * B)));
@@ -436,38 +507,69 @@ function stack(x0, z0, x1, z1, P, timber) {                         // stone in 
   if (timber) { for (let y = 0; y < 3; y++) { const m = y * B * 0.25; box(x0 + m, y * B * 0.5, z0 + m, x1 - m, (y + 1) * B * 0.5, z1 - m, P.timber, (y % 2) * 0.05 - 0.02); } return; }
   for (let y = 0; y < 3; y++) { const m = y * B * 0.75; if (x1 - x0 - 2 * m < B || z1 - z0 - 2 * m < B) break; box(x0 + m, y * B, z0 + m, x1 - m, (y + 1) * B, z1 - m, P.stone, (y % 2) * 0.04 - 0.02); }
 }
-function buildStack(p) {
-  const P = VOX.props.stack, e = 0.15, alongX = p.w >= p.d, x0 = p.c + e, x1 = p.c + p.w - e, z0 = p.r + e, z1 = p.r + p.d - e;
-  const mx = (x0 + x1) / 2, mz = (z0 + z1) / 2, g = B * 0.5;
-  if (alongX) { stack(x0, z0, mx - g, z1, P, false); stack(mx + g, z0, x1, z1, P, true); } else { stack(x0, z0, x1, mz - g, P, false); stack(x0, mz + g, x1, z1, P, true); }
+function buildStack(p, H, rule = {}) {                              // with 'sledge', cut stone on the sledge it came on. Without, a builder's store: stone, timber, a barrel of lime, tiles
+  const P = VOX.props.stack, e = 0.15, alongX = p.w >= p.d, x0 = p.c + e, x1 = p.c + p.w - e, z0 = p.r + e, z1 = p.r + p.d - e, mx = (x0 + x1) / 2, mz = (z0 + z1) / 2, g = B * 0.4;
+  if (rule.sledge) {
+    const a0 = alongX ? x0 : z0, a1 = alongX ? x1 : z1, put = (u0, v0, u1, v1, y0, y1, c, j) => alongX ? box(u0, y0, mz + v0, u1, y1, mz + v1, c, j) : box(mx + v0, y0, u0, mx + v1, y1, u1, c, j);
+    for (const d of [-1, 1]) put(a0, d * B - B * 0.15, a1, d * B + B * 0.15, 0, B * 0.35, P.timber, -0.05);
+    for (let u = a0 + B * 0.4; u < a1 - B * 0.5; u += B * 1.2) put(u, -1.25 * B, u + B * 0.4, 1.25 * B, B * 0.35, B * 0.5, P.timber);
+    for (let k = 0; k < 2; k++) for (let i = 0; i < 2; i++) for (const d of [-1, 0]) put(a0 + B * (0.8 + k * 1.3) + i * B * 0.3, d * B * 1.1 + B * 0.05, a0 + B * (2 + k * 1.3) - i * B * 0.2, d * B * 1.1 + B * 1.05, B * 0.5 + i * B, B * 0.5 + (i + 1) * B - 0.03, P.stone, ((k + i + d) % 2) * 0.05);
+    return;
+  }
+  const B4 = VOX.props.barrels;
+  if (alongX) { stack(x0, z0, mx - g, z1 - B, P, false); stack(mx + g, z0, x1, mz, P, true); barrelAt(mx + g, mz + g, 0, B4); for (let i = 0; i < 2; i++) box(x0 + i * B * 0.2, i * B * 0.5, z1 - B * 0.8, mx - g - i * B * 0.2, (i + 1) * B * 0.5, z1, VOX.roofs.tile, -0.04 * i); }
+  else { stack(x0, z0, x1, mz - g - B, P, false); stack(x0, mz + g, mx, z1, P, true); barrelAt(mx + g * 0.5, mz + g, 0, B4); for (let i = 0; i < 2; i++) box(x0 + i * B * 0.2, i * B * 0.5, mz - g - B * 0.8, x1 - i * B * 0.2, (i + 1) * B * 0.5, mz - g, VOX.roofs.tile, -0.04 * i); }
 }
-function buildRubble(p) {
-  const P = VOX.props.rubble, e = 0.08, solar = p.sprite.startsWith('solar');
-  box(p.c + e, 0, p.r + e, p.c + p.w - e, B * 0.25, p.r + p.d - e, P.ground);
-  strew(p.c + e, p.r + e, p.c + p.w - e, p.r + p.d - e, Math.round(p.w * p.d * (solar ? 1.5 : 7)), P.stone, p.sprite + p.c + ',' + p.r);
+function buildRubble(p, H, rule = {}) {                             // with 'heap', what fell: a pile as high as it is wide, charred beams across it, tiles at its foot. Without, a cleared plot staked out
+  const P = VOX.props.rubble, e = 0.08, x0 = p.c + e, x1 = p.c + p.w - e, z0 = p.r + e, z1 = p.r + p.d - e, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, key = p.sprite + p.c + ',' + p.r;
+  box(x0, 0, z0, x1, B * 0.25, z1, P.ground);
+  if (rule.heap) {
+    const r = Math.min(x1 - x0, z1 - z0) / 2 - B * 0.5, R = VOX.props.ruin;
+    for (let i = 0; i < 5; i++) { const q = r * (1 - i * 0.2), dx = ((hash(key + i) % 5) - 2) * 0.03; box(cx - q + dx, B * 0.25 + i * B * 0.7, cz - q * 0.85, cx + q + dx, B * 0.25 + (i + 1) * B * 0.7, cz + q * 0.85, P.stone[i % P.stone.length], (i % 2) * 0.05); }
+    box(cx - r * 1.1, B * 2, cz - B * 0.2, cx + r * 0.9, B * 2.4, cz + B * 0.2, R.beam); box(cx - B * 0.2, B * 1.4, cz - r, cx + B * 0.2, B * 1.8, cz + r * 1.05, R.beam, 0.04); box(cx + r * 0.2, B * 0.25, cz + r * 0.3, cx + r * 0.2 + B * 0.4, B * 3.6, cz + r * 0.3 + B * 0.4, R.beam, 0.02);
+    for (let k = 0; k < 5; k++) { const h = hash(key + 't' + k), x = x0 + B * 0.3 + (h % 83) / 83 * (x1 - x0 - B), z = z1 - B * (0.6 + (h >>> 8) % 3 * 0.5); box(x, B * 0.25, z, x + B * 0.6, B * 0.5, z + B * 0.45, VOX.roofs.tile, ((h >>> 4) % 3 - 1) * 0.04); }
+    strew(x0, z0, x1, z1, Math.round(p.w * p.d * 6), P.stone, key);
+  } else {
+    for (const [x, z] of [[x0, z0], [x1 - B * 0.3, z0], [x0, z1 - B * 0.3], [x1 - B * 0.3, z1 - B * 0.3]]) box(x, 0, z, x + B * 0.3, B * 1.5, z + B * 0.3, VOX.props.fence.wood);   // the plot staked out, a cord between the stakes
+    box(x0, B * 1.1, z1 - B * 0.2, x1, B * 1.2, z1 - B * 0.1, VOX.props.crane.rope); box(x1 - B * 0.2, B * 1.1, z0, x1 - B * 0.1, B * 1.2, z1, VOX.props.crane.rope);
+    strew(x0, z0, x1, z1, Math.round(p.w * p.d * 1.2), P.stone, key);
+  }
 }
-function buildWorks(p, H, rule) {
+function buildWorks(p, H, rule) {                                   // a building going up: its walls in its own colour at their full height, the roof in bare rafters, a scaffold with its decks, materials by
   const P = VOX.props.works, e = 0.1, alongX = p.w >= p.d, t = (P.wall_blocks || 1) * B, col = rule.body || '#d8ccb0';
-  box(p.c + e, 0, p.r + e, p.c + p.w - e, B * 0.25, p.r + p.d - e, P.ground);   // the trodden plot
-  // the walls stand back on one side to leave room for the scaffold, and at the back for the stacks
-  const sc = 2 * B, x0 = p.c + e + (alongX ? 0 : sc), x1 = p.c + p.w - e, z0 = p.r + e + (alongX ? sc : 0), z1 = p.r + p.d - e - 3 * B;
-  const top = Math.max(3 * B, snapB(H * (P.rise || 0.55)));
-  ring(x0, z0, x1, z1, t, 2 * B, (k, s, i, n) => {
-    if (s === 0 && i === (n >> 1)) return 0;                        // the doorway
-    return s >= 2 ? top : top - B;                                  // the back two walls are one course ahead of the front
-  }).run(col, q => (q % 2) * 0.015);
+  box(p.c + e, 0, p.r + e, p.c + p.w - e, B * 0.25, p.r + p.d - e, P.ground);
+  const sc = 2 * B, x0 = p.c + e + (alongX ? 0 : sc), x1 = p.c + p.w - e, z0 = p.r + e + (alongX ? sc : 0), z1 = p.r + p.d - e - 2.5 * B, cx = (x0 + x1) / 2;
+  const top = Math.max(4 * B, snapB(H * 0.6)), F = lay({ c: x0, r: z0, w: x1 - x0, d: z1 - z0 }, 0), rw = { wood: P.timber };
+  if (rule.frame) {                                                 // a house of poles: posts, plates, rafters, cane walls half up, thatch begun at one end
+    const n = Math.max(1, Math.round(F.L / (3 * B))), pw = B * 0.4;
+    for (let k = 0; k <= n; k++) for (const v of [0, F.W - pw]) { const u = (F.L - pw) * k / n; F.put(u, v, u + pw, v + pw, 0, top, P.pole); }
+    F.put(0, 0, F.L, pw, top - pw, top, P.pole, -0.04); F.put(0, F.W - pw, F.L, F.W, top - pw, top, P.pole, -0.04);
+    F.put(0, 0, F.L * 0.5, B * 0.3, 0, top * 0.55, col); F.put(0, 0, B * 0.3, F.W, 0, top * 0.55, col, 0.02); F.put(0, F.W - B * 0.3, F.L * 0.35, F.W, 0, top * 0.55, col);
+    raftersOn(F, 0, 0, F.L, F.W, top, rw, null);
+    if (rule.thatch) roofOn(F, 0, 0, F.L * 0.45, F.W, top, { col: VOX.roofs.thatch });
+    stack(p.c + e, z1 + B * 0.5, p.c + e + 3 * B, p.r + p.d - e, P, true);
+    return;
+  }
+  ring(x0, z0, x1, z1, t, 2 * B, (k, s, i, n) => (s === 0 && i === (n >> 1)) ? 0 : (s === 1 && i === 0 ? Math.max(B, top - 2 * B) : top)).run(col, q => (q % 2) * 0.015);   // the doorway open; one corner a course short
+  const dk = VOX.props.cathedral.dark;
+  for (const d of [-1, 1]) if (x1 - x0 > 7 * B) box(cx + d * (x1 - x0) * 0.3 - B * 0.4, top * 0.4, z1, cx + d * (x1 - x0) * 0.3 + B * 0.4, top * 0.4 + 1.5 * B, z1 + 0.02, dk);
+  if (rule.arches) for (let k = 0, n = Math.max(2, Math.round((z1 - z0) / (3 * B))); k < n; k++) { const a = z0 + (z1 - z0) * (k + 0.2) / n, b = z0 + (z1 - z0) * (k + 0.8) / n; box(x1, 0, a, x1 + 0.02, top * 0.55, b, dk); box(x1, top * 0.55, a + B * 0.3, x1 + 0.02, top * 0.55 + B * 0.4, b - B * 0.3, dk); }
+  raftersOn(F, 0, 0, F.L, F.W, top, rw, col);
+  if (rule.half) roofOn(F, 0, 0, F.L * 0.45, F.W, top, {});          // the tilers have begun at one end
+  if (rule.bell) { box(cx - 1.5 * B, top, z1 - t, cx + 1.5 * B, top + 3 * B, z1, col, 0.02); box(cx - B * 0.8, top + 3 * B, z1 - t, cx + B * 0.8, top + 3.75 * B, z1, col, 0.02); box(cx - B * 0.45, top + B, z1, cx + B * 0.45, top + 2.4 * B, z1 + 0.02, dk); }
   if (alongX) scaffold(x0, p.r + e, x1, z0, top, P); else scaffold(p.c + e, z0, x0, z1, top, P);
-  const w = Math.min(4 * B, (x1 - (p.c + e)) / 2 - B * 0.5);        // stone and timber on the street side
-  stack(p.c + e, z1 + B * 0.75, p.c + e + w, p.r + p.d - e, P, false);
-  stack(x1 - w, z1 + B * 0.75, x1, p.r + p.d - e, P, true);
+  const w = Math.min(3 * B, (x1 - (p.c + e)) / 2 - B * 0.5);         // cut stone, and tiles waiting, on the street side
+  stack(p.c + e, z1 + B * 0.5, p.c + e + w, p.r + p.d - e, P, false);
+  for (let i = 0; i < 2; i++) box(x1 - w + i * B * 0.3, i * B * 0.6, z1 + B * 0.6, x1 - i * B * 0.3, (i + 1) * B * 0.6, p.r + p.d - e - B * 0.2, VOX.roofs.tile, -0.04 * i);
 }
 /* First cuts of the landmarks, the defences and the harbour (plan step 2.3; Daniel, 2026-12-16: "sheet 3 looks like
    just boxes and 6 are all basically the same"). No concept picture is approved for these: they go by the 2D sprite's
    size and by what each kind of building is known for. Which sprite takes which shape, and with what (towers, a bell
    gable, an arcade), is in kinds.rules; sizes and colours under props. */
-function lay(p, e) {                                                // a plot seen along its long side: u runs along it, v across. v = W is a face the camera sees, and so is u = L
-  const alongX = p.w >= p.d, x0 = p.c + e, z0 = p.r + e, L = (alongX ? p.w : p.d) - 2 * e, W = (alongX ? p.d : p.w) - 2 * e;
-  const w = (u0, v0, u1, v1) => alongX ? [x0 + u0, z0 + v0, x0 + u1, z0 + v1] : [x0 + v0, z0 + u0, x0 + v1, z0 + u1];
+function lay(p, e, flip) {                                          // a plot seen along its long side: u runs along it, v across. v = W is a face the camera sees, and so is u = L. p.along and p.e override; flip mirrors v
+  if (p.e != null) e = p.e;
+  const alongX = p.along != null ? p.along : p.w >= p.d, x0 = p.c + e, z0 = p.r + e, L = (alongX ? p.w : p.d) - 2 * e, W = (alongX ? p.d : p.w) - 2 * e;
+  const w = (u0, v0, u1, v1) => { const a = flip ? W - v1 : v0, b = flip ? W - v0 : v1; return alongX ? [x0 + u0, z0 + a, x0 + u1, z0 + b] : [x0 + a, z0 + u0, x0 + b, z0 + u1]; };
   return { alongX, L, W, w, put(u0, v0, u1, v1, y0, y1, col, jit) { const q = w(u0, v0, u1, v1); box(q[0], y0, q[1], q[2], y1, q[3], col, jit); } };
 }
 function crenels(x0, z0, x1, z1, y, h, col, t = B) {                // merlons round a top, one block in two
@@ -493,25 +595,24 @@ function cannonAt(cx, cz, y, alongX, P) {                           // a carriag
   put(-B * 0.25, -B * 0.75, B * 0.5, -B * 0.5, 0, B * 0.75, P.wheel); put(-B * 0.25, B * 0.5, B * 0.5, B * 0.75, 0, B * 0.75, P.wheel);
   put(-B * 0.75, -B * 0.25, B * 1.75, B * 0.25, B * 0.75, B * 1.25, P.barrel);
 }
-function buildBastion(p, H, rule) {                                 // bastions, batteries and the castle: leaning walls, a gun platform, merlons, sentry boxes
-  const P = VOX.props.bastion, e = 0.05, x0 = p.c + e, x1 = p.c + p.w - e, z0 = p.r + e, z1 = p.r + p.d - e, top = clampH(H * (P.rise || 0.6), P);
-  const [a0, c0, a1, c1] = battered(x0, z0, x1, z1, top, P), y = top + B * 0.5;
-  box(a0 + B, y - B * 0.25, c0 + B, a1 - B, y, c1 - B, P.floor);                                 // the platform
-  crenels(a0, c0, a1, c1, y, B * 1.5, P.stone);
-  box(a0, y, c0, a1, y + B * 0.5, c0 + B, P.stone, -0.02); box(a0, y, c1 - B, a1, y + B * 0.5, c1, P.stone, -0.02);
-  box(a0, y, c0, a0 + B, y + B * 0.5, c1, P.stone, -0.02); box(a1 - B, y, c0, a1, y + B * 0.5, c1, P.stone, -0.02);
-  const G = VOX.props.cannon, n = Math.max(1, Math.floor((a1 - a0) / (6 * B))), nz = Math.max(1, Math.floor((c1 - c0) / (6 * B)));
-  for (let k = 0; k < n; k++) cannonAt(a0 + (a1 - a0) * (k + 0.5) / n, c1 - 3 * B, y, false, G);   // guns to the two faces the camera sees
-  for (let k = 0; k < nz; k++) cannonAt(a1 - 3 * B, c0 + (c1 - c0) * (k + 0.5) / nz, y, true, G);
-  if (rule.garita) garitaAt(a1 - B, c1 - B, y + B * 0.5, P);
-  if (rule.keep) {                                                  // the castle: sentry boxes at every corner, a gate, and a keep with its flag
-    garitaAt(a0 + B, c1 - B, y + B * 0.5, P); garitaAt(a1 - B, c0 + B, y + B * 0.5, P); garitaAt(a0 + B, c0 + B, y + B * 0.5, P);
-    const cx = (a0 + a1) / 2, cz = (c0 + c1) / 2, kw = Math.min(a1 - a0, c1 - c0) * 0.22, kh = snapB(top * 0.7);
-    box(cx - kw, y, cz - kw, cx + kw, y + kh, cz + kw, P.stone, 0.03); crenels(cx - kw, cz - kw, cx + kw, cz + kw, y + kh, B, P.stone);
-    box(cx - B * 0.75, y, cz + kw, cx + B * 0.75, y + 2.5 * B, cz + kw + 0.02, P.dark);
-    box(cx - B * 0.2, y + kh, cz - B * 0.2, cx + B * 0.2, y + kh + 5 * B, cz + B * 0.2, P.pole); box(cx + B * 0.2, y + kh + 3 * B, cz - B * 0.1, cx + B * 2.5, y + kh + 5 * B, cz + B * 0.1, P.flag);
-    const gx = (x0 + x1) / 2, gh = snapB(top * 0.55); box(gx - 1.5 * B, 0, z1, gx + 1.5 * B, gh, z1 + 0.03, P.dark); box(gx - 2 * B, gh, z1, gx + 2 * B, gh + B * 0.5, z1 + B * 0.25, P.cordon);
+function buildBastion(p, H, rule) {                                 // a bastion: tall leaning walls that come to a point toward the eye, a gun platform, merlons
+  const P = VOX.props.bastion, e = 0.05, x0 = p.c + e, x1 = p.c + p.w - e, z0 = p.r + e, z1 = p.r + p.d - e, top = clampH(H * (P.rise || 0.85), P);
+  const n = 3, t = Math.min(x1 - x0, z1 - z0) * 0.14, y = top + B * 0.5, m = B * 0.5, ph = B * 1.25;
+  const S = i => [x0 + i * t, z0 + i * t, x1 - (n - 1 - i) * t, z1 - (n - 1 - i) * t];   // three squares stepping toward the near corner: the point
+  for (let i = 0; i < n; i++) {
+    const q = S(i);
+    box(q[0], 0, q[1], q[2], snapB(top * 0.4), q[3], P.stone, -0.04); box(q[0] + m, 0, q[1] + m, q[2] - m, top, q[3] - m, P.stone); box(q[0] + m * 0.5, top, q[1] + m * 0.5, q[2] - m * 0.5, y, q[3] - m * 0.5, P.cordon);
+    box(q[0] + m + B, y, q[1] + m + B, q[2] - m - B, y + 0.02, q[3] - m - B, P.floor);
   }
+  const a = S(0), b = S(n - 1);                                     // merlons on the far faces, on the point's two faces, and one at each step
+  for (let x = a[0] + m; x < a[2] - m - 1e-6; x += 2 * B) box(x, y, a[1] + m, Math.min(a[2] - m, x + B), y + ph, a[1] + m + B, P.stone);
+  for (let z = a[1] + m; z < a[3] - m - 1e-6; z += 2 * B) box(a[0] + m, y, z, a[0] + m + B, y + ph, Math.min(a[3] - m, z + B), P.stone);
+  for (let x = b[0] + m; x < b[2] - m - 1e-6; x += 2 * B) box(x, y, b[3] - m - B, Math.min(b[2] - m, x + B), y + ph, b[3] - m, P.stone);
+  for (let z = b[1] + m; z < b[3] - m - 1e-6; z += 2 * B) box(b[2] - m - B, y, z, b[2] - m, y + ph, Math.min(b[3] - m, z + B), P.stone);
+  for (let i = 0; i < n - 1; i++) { const q = S(i); box(q[2] - m - B, y, q[1] + m, q[2] - m, y + ph, q[1] + m + B, P.stone); box(q[0] + m, y, q[3] - m - B, q[0] + m + B, y + ph, q[3] - m, P.stone); }
+  const G = VOX.props.cannon;
+  cannonAt((b[0] + b[2]) / 2, b[3] - m - 3 * B, y, false, G); cannonAt(b[2] - m - 3 * B, (b[1] + b[3]) / 2, y, true, G);
+  if (rule.garita) garitaAt(b[2] - m - B * 0.5, b[3] - m - B * 0.5, y + B * 0.5, P);
 }
 function buildGarita(p, H) {                                        // a sentry box standing alone, on a stub of wall
   const P = VOX.props.bastion, cx = p.c + p.w / 2, cz = p.r + p.d / 2, y = Math.max(2 * B, snapB(H * 0.35));
@@ -524,19 +625,26 @@ function buildTower(p, H) {                                         // the torre
   for (const yy of [0.45, 0.7]) { box((x0 + x1) / 2 - B * 0.25, top * yy, z1 - m, (x0 + x1) / 2 + B * 0.25, top * yy + 1.5 * B, z1 - m + 0.02, P.dark); box(x1 - m, top * yy, (z0 + z1) / 2 - B * 0.25, x1 - m + 0.02, top * yy + 1.5 * B, (z0 + z1) / 2 + B * 0.25, P.dark); }
   box(x0, top, z0, x1, top + B, z1, P.cordon); crenels(x0, z0, x1, z1, top + B, B, P.stone);
 }
-function buildGate(p, H, rule = {}) {                                          // a city gate: the wall, an arched way through it, a crowned front
-  const P = VOX.props.bastion, L = lay(p, 0.02), top = snapB(H * 0.6), m = L.L / 2, aw = Math.min(2 * B, L.L / 4), ah = snapB(top * 0.6);
+function buildGate(p, H, rule = {}) {                               // a city gate: the wall, a round-headed way through it with its doors, merlons; a tower either side and a bell between, if the rule says
+  const P = VOX.props.bastion, L = lay(p, 0.02), top = snapB(H * 0.6), m = L.L / 2, aw = Math.min(2 * B, L.L / 4), ah = snapB(top * 0.62);
   L.put(0, B * 0.5, L.L, L.W - B * 0.5, 0, top, P.stone); L.put(0, 0, L.L, L.W, 0, B, P.stone, -0.04);
-  for (const [v0, v1] of [[L.W - B * 0.5, L.W - B * 0.5 + 0.03], [B * 0.5 - 0.03, B * 0.5]]) { L.put(m - aw, v0, m + aw, v1, 0, ah, P.dark); L.put(m - aw + B * 0.5, v0, m + aw - B * 0.5, v1, ah, ah + B * 0.5, P.dark); }
-  L.put(m - aw - B, L.W - B * 0.5, m - aw, L.W, 0, ah + B, P.cordon); L.put(m + aw, L.W - B * 0.5, m + aw + B, L.W, 0, ah + B, P.cordon);   // the two pilasters
-  L.put(m - aw - 1.5 * B, L.W - B * 0.5, m + aw + 1.5 * B, L.W + B * 0.25, ah + B, ah + 1.5 * B, P.cordon);
-  L.put(0, B * 0.5, L.L, L.W - B * 0.5, top, top + B * 0.5, P.cordon); const q = L.w(0, B * 0.5, L.L, L.W - B * 0.5); crenels(q[0], q[1], q[2], q[3], top + B * 0.5, B, P.stone);
-  L.put(m - aw - B, L.W / 2 - B, m + aw + B, L.W / 2 + B, top, top + 2 * B, P.stone, 0.03); L.put(m - aw, L.W / 2 - B, m + aw, L.W / 2 + B, top + 2 * B, top + 3 * B, P.stone, 0.03);   // the crown
-  L.put(m - B * 0.5, L.W / 2 + B, m + B * 0.5, L.W / 2 + B + 0.03, top + B * 0.5, top + 1.75 * B, P.flag);               // the arms
-  if (rule.towers) for (const a of [0, L.L - 3 * B]) {              // a tower either side of the way through
-    L.put(a, 0, a + 3 * B, L.W, 0, top + 3 * B, P.stone, 0.02); L.put(a - B * 0.25, -B * 0.25, a + 3.25 * B, L.W + B * 0.25, top + 3 * B, top + 3.5 * B, P.cordon);
-    const t = L.w(a, 0, a + 3 * B, L.W); crenels(t[0], t[1], t[2], t[3], top + 3.5 * B, B, P.stone); L.put(a + 1.25 * B, L.W, a + 1.75 * B, L.W + 0.02, top + B * 0.5, top + 2 * B, P.dark);
+  for (const [v0, v1] of [[L.W - B * 0.5, L.W - B * 0.5 + 0.03], [B * 0.5 - 0.03, B * 0.5]]) {   // the arch: the opening narrows in three steps to its crown
+    L.put(m - aw, v0, m + aw, v1, 0, ah - B, P.dark); L.put(m - aw + B * 0.25, v0, m + aw - B * 0.25, v1, ah - B, ah - B * 0.5, P.dark);
+    L.put(m - aw + B * 0.6, v0, m + aw - B * 0.6, v1, ah - B * 0.5, ah, P.dark); L.put(m - aw + B * 1.1, v0, m + aw - B * 1.1, v1, ah, ah + B * 0.3, P.dark);
   }
+  L.put(m - aw + B * 0.15, L.W - B * 0.5 + 0.03, m - B * 0.1, L.W - B * 0.5 + 0.05, 0, ah - B * 1.25, VOX.props.cathedral.door); L.put(m + B * 0.1, L.W - B * 0.5 + 0.03, m + aw - B * 0.15, L.W - B * 0.5 + 0.05, 0, ah - B * 1.25, VOX.props.cathedral.door);   // the two leaves of the door
+  L.put(m - aw - B, L.W - B * 0.5, m - aw, L.W, 0, ah + B, P.cordon); L.put(m + aw, L.W - B * 0.5, m + aw + B, L.W, 0, ah + B, P.cordon);
+  L.put(m - aw - 1.5 * B, L.W - B * 0.5, m + aw + 1.5 * B, L.W + B * 0.25, ah + B, ah + 1.5 * B, P.cordon);
+  if (rule.unfinished) { for (let k = 0, n = Math.max(3, Math.round(L.L / (2 * B))); k < n; k++) L.put(L.L * k / n, B * 0.5, L.L * (k + 1) / n, L.W - B * 0.5, top, top + 0.02 + B * (hash(p.sprite + k) % 3) * 0.5, P.stone, 0.02); }
+  else { L.put(0, B * 0.5, L.L, L.W - B * 0.5, top, top + B * 0.5, P.cordon); const q = L.w(0, B * 0.5, L.L, L.W - B * 0.5); crenels(q[0], q[1], q[2], q[3], top + B * 0.5, B, P.stone); }
+  if (rule.towers) {
+    const tw = Math.min(3 * B, L.L * 0.3), th = top + 3 * B;
+    for (const a of [0, L.L - tw]) {
+      L.put(a, 0, a + tw, L.W, 0, th, P.stone, 0.02); L.put(a - B * 0.25, -B * 0.25, a + tw + B * 0.25, L.W + B * 0.25, th, th + B * 0.5, P.cordon);
+      const t = L.w(a, 0, a + tw, L.W); crenels(t[0], t[1], t[2], t[3], th + B * 0.5, B, P.stone); L.put(a + tw / 2 - B * 0.25, L.W, a + tw / 2 + B * 0.25, L.W + 0.02, top + B * 0.5, top + 2 * B, P.dark);
+    }
+    L.put(m - B, L.W - B, m + B, L.W - B * 0.5, top, top + 3 * B, P.stone, 0.03); L.put(m - B * 0.4, L.W - B * 0.5, m + B * 0.4, L.W - B * 0.5 + 0.02, top + B, top + 2.4 * B, P.dark);   // the bell gable between them
+  } else if (!rule.unfinished) { L.put(m - aw - B, L.W / 2 - B, m + aw + B, L.W / 2 + B, top, top + 2 * B, P.stone, 0.03); L.put(m - aw, L.W / 2 - B, m + aw, L.W / 2 + B, top + 2 * B, top + 3 * B, P.stone, 0.03); }
   if (rule.scaffold) for (const a of [0, L.L - 3 * B]) { const t = L.w(a, L.W - B * 0.25, a + 3 * B, L.W + 1.25 * B); scaffold(t[0], t[1], t[2], t[3], top, VOX.props.scaffold); }
 }
 function buildRampart(p, H, rule = {}) {                                       // a length of wall: a leaning foot, a walk, merlons on both edges
@@ -546,7 +654,7 @@ function buildRampart(p, H, rule = {}) {                                       /
   if (rule.walk) { if (alongX) box(x0, top, z0 + m + B, x1, top + B * 0.15, z1 - m - B, VOX.props.quay.plank); else box(x0 + m + B, top, z0, x1 - m - B, top + B * 0.15, z1, VOX.props.quay.plank); }   // the wooden walk
 }
 function crossAt(L, u, v, y, col) { L.put(u - B * 0.2, v - B * 0.2, u + B * 0.2, v + B * 0.2, y, y + 2.5 * B, col); L.put(u - B * 0.2, v - B * 0.9, u + B * 0.2, v + B * 0.9, y + 1.25 * B, y + 1.75 * B, col); }
-function buildChurch(p, H, rule) {                                  // a nave under tile with buttresses; at the front a great door, and a bell tower, two, or a bell gable
+function buildChurchCore(p, H, rule) {                                  // a nave under tile with buttresses; at the front a great door, and a bell tower, two, or a bell gable
   const P = Object.assign({}, VOX.props.church, rule.walls ? { wall: VOX.props.church[rule.walls] } : {}), L = lay(p, 0.1), n = rule.towers == null ? 1 : rule.towers, a = B, jit = ((hash(p.sprite) % 5) - 2) * 0.012;
   const tw = snapB(Math.min(Math.max(L.W * 0.3, 3 * B), 10 * B)), Hn = snapB(H * (P.nave || 0.6)), q = L.w(0, a, L.L - B, L.W - a);
   const Hb = roofed(q[0], q[1], q[2], q[3], Hn, 'tile', P.wall, jit, false, { along: L.alongX });
@@ -623,7 +731,7 @@ function cathedralTower(L, u0, v0, u1, v1, kind, He, P, o = {}) {           // d
   const col = kind === 'dome' ? P.tower : kind === 'cap' ? P[o.towerWalls || 'white'] : P.stone, m = B * 0.25, cu = (u0 + u1) / 2, cv = (v0 + v1) / 2, w = (u1 - u0) / 2;
   const band = y => L.put(u0 - m, v0 - m, u1 + m, v1 + m, y, y + B * 0.5, col, -0.05);
   const rim = y => { L.put(u0, v0, u1, v0 + B * 0.5, y, y + B * 0.75, col); L.put(u0, v1 - B * 0.5, u1, v1, y, y + B * 0.75, col); L.put(u0, v0, u0 + B * 0.5, v1, y, y + B * 0.75, col); L.put(u1 - B * 0.5, v0, u1, v1, y, y + B * 0.75, col); L.put(u0 + B * 0.5, v0 + B * 0.5, u1 - B * 0.5, v1 - B * 0.5, y, y + 0.03, P.dark); };
-  const sh = snapB(He * ({ stub: 0.85, merlon: 0.8, dome: 1.25, balustrade: 1.5, cap: 1.1 }[kind] || 1.0));
+  const sh = snapB(He * ({ stub: 0.85, merlon: 0.8, dome: 1.25, balustrade: 1.5, cap: 1.1 }[kind] || 1.0) * (o.tall || 1));
   L.put(u0, v0, u1, v1, 0, sh, col); L.put(u0 - 0.03, v0 - 0.03, u1 + 0.03, v1 + 0.03, 0, 1.5 * B, col, -0.06);
   for (const f of sh > 10 * B ? [0.4, 0.72] : [0.55]) L.put(u1, cv - B * 0.3, u1 + 0.02, cv + B * 0.3, sh * f, sh * f + 1.5 * B, P.dark);
   if (kind === 'stub') return rim(sh);
@@ -652,7 +760,7 @@ function raftersOn(L, u0, v0, u1, v1, y, P, wall) {                 // a roof st
   const mid = (v0 + v1) / 2, hy = y + Math.floor(steps / 2) * B;
   L.put(u0, mid - t / 2, u1, mid + t / 2, y + steps * B - t, y + steps * B, P.wood, -0.05);
   L.put(u0, v0 + half * 0.5 - t / 2, u1, v0 + half * 0.5 + t / 2, hy, hy + t, P.wood, -0.05); L.put(u0, v1 - half * 0.5 - t / 2, u1, v1 - half * 0.5 + t / 2, hy, hy + t, P.wood, -0.05);
-  for (let i = 0; i < steps; i++) { const a = v0 + i * c + c * 0.5, b = v1 - i * c - c * 0.5; if (b > a) { L.put(u1 - B, a, u1, b, y + i * B, y + (i + 1) * B, wall); L.put(u0, a, u0 + B, b, y + i * B, y + (i + 1) * B, wall); } }
+  if (wall) for (let i = 0; i < steps; i++) { const a = v0 + i * c + c * 0.5, b = v1 - i * c - c * 0.5; if (b > a) { L.put(u1 - B, a, u1, b, y + i * B, y + (i + 1) * B, wall); L.put(u0, a, u0 + B, b, y + i * B, y + (i + 1) * B, wall); } }
 }
 function basilicaOn(L, u1, v0, v1, He, P) {                         // the great church in stone: a high nave between two lower aisles, a rose window, three doors, steps
   const Wn = v1 - v0, aw = snapB(Wn * 0.27), n0 = v0 + aw, n1 = v1 - aw, Ha = snapB(He * 0.62), Hn = snapB(He * 1.15), st = P.stone, mid = (v0 + v1) / 2, e = B * 0.5;
@@ -678,15 +786,15 @@ function basilicaOn(L, u1, v0, v1, He, P) {                         // the great
   door(mid, 1.25 * B, 4.25 * B); door((v0 + n0) / 2, B * 0.75, 3.25 * B); door((n1 + v1) / 2, B * 0.75, 3.25 * B);
   for (let i = 0; i < 3; i++) L.put(u1, v0 - B * 0.5, u1 + (3 - i) * B, v1 + B * 0.5, i * B * 0.4, (i + 1) * B * 0.4, P.paving, -0.025 * i);   // the steps
 }
-function cathedralWorks(L, u1, v0, v1, He, tw, P, key) {            // the cathedral going up: a platform, walls at every height, columns standing, a portal arch, a tower begun
-  const y0 = B * 0.5, hi = snapB(He * 0.6), t = B, st = P.stone, mid = (v0 + v1) / 2, n = Math.max(4, Math.round(u1 / (2.5 * B)));
+function cathedralWorks(L, u1, v0, v1, He, tw, P, key, tv = 0) {            // the cathedral going up: a platform, walls at every height, columns standing, a portal arch, a tower begun
+  const y0 = B * 0.5, hi = snapB(He * 1.0), t = B, st = P.stone, mid = (v0 + v1) / 2, n = Math.max(4, Math.round(u1 / (2.5 * B)));
   L.put(0, 0, L.L, L.W, 0, y0, P.paving);
   for (let k = 0; k < n; k++) {
     const a = u1 * k / n, b = u1 * (k + 1) / n, f = (k + 0.5) / n;
-    L.put(a, v0, b, v0 + t, y0, y0 + snapB(hi * (0.45 + 0.55 * f)), st, (k % 2) * 0.02);
-    if (f < 0.35 || f > 0.6) L.put(a, v1 - t, b, v1, y0, y0 + snapB(hi * (f < 0.35 ? 0.5 - f * 0.8 : 0.25 + 0.6 * (f - 0.6))), st, (k % 2) * 0.02);   // a breach left for the carts
+    L.put(a, v0, b, v0 + t, y0, y0 + snapB(hi * (0.7 + 0.3 * f)), st, (k % 2) * 0.02);
+    if (f < 0.35 || f > 0.6) L.put(a, v1 - t, b, v1, y0, y0 + snapB(hi * (f < 0.35 ? 0.85 - f : 0.5 + 0.9 * (f - 0.6))), st, (k % 2) * 0.02);   // a breach left for the carts
   }
-  for (let k = 0; k < 4; k++) L.put(0, v0 + (v1 - v0) * k / 4, t, v0 + (v1 - v0) * (k + 1) / 4, y0, y0 + snapB(hi * (0.5 - 0.08 * k)), st, (k % 2) * 0.02);
+  for (let k = 0; k < 4; k++) L.put(0, v0 + (v1 - v0) * k / 4, t, v0 + (v1 - v0) * (k + 1) / 4, y0, y0 + snapB(hi * (0.85 - 0.08 * k)), st, (k % 2) * 0.02);
   L.put(u1 - t, v0, u1, mid - 2 * B, y0, y0 + hi, st); L.put(u1 - t, mid + 2 * B, u1, v1, y0, y0 + snapB(hi * 0.7), st);
   L.put(u1 - t, mid - 2.5 * B, u1 + B * 0.25, mid - 2 * B, y0, y0 + hi * 0.8, P.portal); L.put(u1 - t, mid + 2 * B, u1 + B * 0.25, mid + 2.5 * B, y0, y0 + hi * 0.8, P.portal);
   L.put(u1 - t, mid - 2.5 * B, u1 + B * 0.25, mid + 2.5 * B, y0 + hi * 0.8, y0 + hi * 0.8 + B, P.portal, -0.03);
@@ -694,59 +802,65 @@ function cathedralWorks(L, u1, v0, v1, He, tw, P, key) {            // the cathe
     const full = hash(key + u + ':' + v) % 3 > 0, h = full ? hi * 0.9 : hi * 0.35;
     L.put(u - B * 0.4, v - B * 0.4, u + B * 0.4, v + B * 0.4, y0, y0 + h, P.portal, 0.02); if (full) L.put(u - B * 0.6, v - B * 0.6, u + B * 0.6, v + B * 0.6, y0 + h, y0 + h + B * 0.4, P.portal, -0.03);
   }
-  if (tw) cathedralTower(L, u1 - tw, 0, u1, tw, 'merlon', He * 0.75, P);
+  if (tw) cathedralTower(L, u1 - tw, tv, u1, tv + tw, 'merlon', He * 0.75, P);
   const s = L.w(u1 + B * 0.5, mid + 3 * B, Math.min(L.L, u1 + 3 * B), v1); scaffold(s[0], s[1], s[2], s[3], hi, VOX.props.scaffold);
   const q = L.w(u1 + B * 0.5, v0 + B, Math.min(L.L, u1 + 3 * B), v0 + 5 * B); stack(q[0], q[1], q[2], q[3], VOX.props.stack, false);
 }
 function buildCathedral(p, H, rule) {
   const P = VOX.props.cathedral, L = lay(p, 0.1), kind = rule.tower || 'none', broken = rule.roof === 'broken';
   const tw = kind === 'none' ? 0 : snapB(Math.min(Math.max(L.W * 0.26, 4 * B), 8 * B)), side = rule.scaffold ? 2.5 * B : B * 0.75;
-  const u1 = L.L - (rule.basilica || rule.works ? 3.5 * B : 1.25 * B), v0 = tw ? tw + B * 0.5 : B * 0.75, v1 = L.W - side, Wn = v1 - v0, mid = (v0 + v1) / 2;
+  const u1 = L.L - (rule.basilica || rule.works ? 3.5 * B : 1.25 * B), near = !!tw && L.alongX && !rule.noflip, tv = near ? L.W - tw : 0;   // the tower stands to the left of the front as the eye sees it
+  const v0 = tw && !near ? tw + B * 0.5 : B * 0.75, v1 = near ? L.W - tw - B * 0.5 : L.W - side, Wn = v1 - v0, mid = (v0 + v1) / 2;
   const He = snapB(Math.min(Wn * 0.6, Math.max(H * 0.55, 8 * B)));
-  if (rule.works) return cathedralWorks(L, u1, v0, v1, He, tw, P, p.sprite);
-  if (tw) { const t0 = rule.back ? 0 : u1 - tw; cathedralTower(L, t0, 0, t0 + tw, tw, kind, He, P, rule); }
+  if (rule.works) return cathedralWorks(L, u1, v0, v1, He, tw, P, p.sprite, tv);
+  if (tw) { const t0 = rule.back ? 0 : u1 - tw; cathedralTower(L, t0, tv, t0 + tw, tv + tw, kind, He, P, rule); }
   if (rule.basilica) return basilicaOn(L, u1, v0, v1, He, P);
-  const wallC = rule.bare ? P.stone : P[rule.walls || 'plaster'], cut = broken ? snapB(u1 * 0.5) : u1, e = B * 0.5;
-  L.put(0, v0, cut, v1, 0, He, wallC); L.put(-0.03, v0 - 0.03, cut + 0.03, v1 + 0.03, 0, 1.5 * B, rule.bare ? P.stone : P[rule.base || 'base'], rule.bare ? -0.06 : 0);
-  if (broken) {                                                     // the front half open to the sky: the far wall and the front stand, the near wall is down, columns inside
-    L.put(cut, v0, u1, v0 + B, 0, He, wallC); L.put(u1 - B, v0, u1, v1, 0, He, wallC, 0.01); L.put(cut, v0 + B, u1 - B, v1, 0, B * 0.25, P.inside);
-    const n = Math.max(3, Math.round((u1 - B - cut) / (2 * B)));
-    for (let k = 0; k < n; k++) { const t = Math.abs((k + 0.5) / n - 0.45) * 2; L.put(cut + (u1 - B - cut) * k / n, v1 - B, cut + (u1 - B - cut) * (k + 1) / n, v1, 0, snapB(He * (0.15 + 0.8 * t * t)), wallC, -0.02 * (k % 2)); }
-    for (const f of [0.3, 0.65]) { const u = cut + (u1 - cut) * f; L.put(u - B * 0.4, mid - B * 0.4, u + B * 0.4, mid + B * 0.4, B * 0.25, He * 0.6, P.portal); }
-    L.put(cut + (u1 - cut) * 0.4, v1 - 3 * B, cut + (u1 - cut) * 0.4 + 3 * B, v1 - 2.2 * B, B * 0.25, B, P.portal, -0.04);
-    const s = L.w(cut + B, mid, u1 - B, v1 - B); strew(s[0], s[1], s[2], s[3], 16, VOX.props.ruin.rubble, p.sprite);
+  const wallC = rule.bare ? P.stone : P[rule.walls || 'plaster'], e = B * 0.5, ca = broken ? snapB(u1 * 0.34) : u1, cb = broken ? snapB(u1 * 0.72) : u1;
+  L.put(0, v0, ca, v1, 0, He, wallC); L.put(-0.03, v0 - 0.03, u1 + 0.03, v1 + 0.03, 0, 1.5 * B, rule.bare ? P.stone : P[rule.base || 'base'], rule.bare ? -0.06 : 0);
+  if (broken) {                                                     // the wound: a stretch of the wall the eye sees is down and the roof over it gone; the front and its roof stand
+    L.put(cb, v0, u1, v1, 0, He, wallC); L.put(ca, v0, cb, v0 + B, 0, He, wallC); L.put(ca, v0 + B, cb, v1, 1.5 * B, 1.5 * B + 0.03, P.inside);
+    L.put(ca, v0 + B, ca + 0.04, v1, 1.5 * B, He, P.sooty); L.put(cb - 0.04, v0 + B, cb, v1, 1.5 * B, He, P.sooty); L.put(ca, v0 + B, cb, v0 + B + 0.04, 1.5 * B, He, P.sooty, -0.04);
+    const n = Math.max(3, Math.round((cb - ca) / (2 * B)));
+    for (let k = 0; k < n; k++) { const t = Math.abs((k + 0.5) / n - 0.5) * 2; L.put(ca + (cb - ca) * k / n, v1 - B, ca + (cb - ca) * (k + 1) / n, v1, 0, snapB(He * (0.2 + 0.75 * t * t)), wallC, -0.02 * (k % 2)); }
+    for (const f of [0.3, 0.7]) { const u = ca + (cb - ca) * f; L.put(u - B * 0.4, mid - B * 0.4, u + B * 0.4, mid + B * 0.4, 1.5 * B, He * 0.75, P.portal); }
+    const s = L.w(ca + B, mid, cb - B, v1 - B); strew(s[0], s[1], s[2], s[3], 14, VOX.props.ruin.rubble, p.sprite);
+    const o = L.w(ca, v1, cb, v1 + 2.5 * B); strew(o[0], o[1], o[2], o[3], 22, VOX.props.ruin.rubble, p.sprite + 'o');   // what fell lies outside
   }
   const np = Math.max(2, Math.round(u1 / (7 * B)));
   for (let k = 0; k <= np; k++) {                                   // grey stone piers down both sides, a window between each pair
     const u = (u1 - 1.5 * B) * k / np, uc = u + (u1 - 1.5 * B) / np / 2 + B * 0.75;
-    if (rule.piers !== false && !(broken && u > cut && k < np)) { L.put(u, v1, u + 1.5 * B, v1 + e, 0, He, P.stone, -0.02); L.put(u, v0 - e, u + 1.5 * B, v0, 0, He, P.stone, -0.02); }
-    if (k < np && !(broken && uc > cut - B)) { L.put(uc - B * 0.6, v1, uc + B * 0.6, v1 + 0.02, He * 0.5, He * 0.5 + 2 * B, P.dark); L.put(uc - B * 0.85, v1, uc + B * 0.85, v1 + B * 0.15, He * 0.5 - B * 0.3, He * 0.5, P.stone); }
+    if (rule.piers !== false && !(broken && u > ca && u < cb - B)) { L.put(u, v1, u + 1.5 * B, v1 + e, 0, He, P.stone, -0.02); L.put(u, v0 - e, u + 1.5 * B, v0, 0, He, P.stone, -0.02); }
+    if (k < np && !(broken && uc > ca - B && uc < cb + B)) { if (uc < u1 - tw - B && !rule.back) L.put(uc - B * 0.6, v0 - 0.02, uc + B * 0.6, v0, He * 0.5, He * 0.5 + 2 * B, P.dark); L.put(uc - B * 0.6, v1, uc + B * 0.6, v1 + 0.02, He * 0.5, He * 0.5 + 2 * B, P.dark); L.put(uc - B * 0.85, v1, uc + B * 0.85, v1 + B * 0.15, He * 0.5 - B * 0.3, He * 0.5, P.stone); }
   }
   if (rule.piers !== false) { L.put(u1, v0 - e, u1 + e, v0 + B, 0, He, P.stone, -0.02); L.put(u1, v1 - B, u1 + e, v1 + e, 0, He, P.stone, -0.02); }
   if (rule.roof === 'rafters') raftersOn(L, 0, v0, u1, v1, He, P, wallC);
   else if (broken) {
-    roofOn(L, 0, v0, cut, v1, He, { wall: wallC });
+    roofOn(L, 0, v0, ca, v1, He, { wall: wallC }); roofOn(L, cb, v0, u1, v1, He, { wall: wallC });
     const half = Wn / 2 + e, steps = Math.max(2, Math.round(half * 0.65 / B)), c = half / (steps + 0.3);
-    for (let i = 0; i < steps; i++) {
-      L.put(cut, v0 - e + i * c, u1, Math.min(mid, v0 - e + (i + 2.2) * c), He + i * B, He + (i + 1) * B, VOX.roofs.tile, -(i % 2 ? 0.045 : 0));   // the far slope still up
-      const a = v0 - e + i * c + c * 0.9, b = v1 + e - i * c - c * 0.9; if (b > a) L.put(u1 - B, a, u1, b, He + i * B, He + (i + 1) * B, wallC, 0.01);
-    }
+    for (let i = 0; i < steps; i++) L.put(ca, v0 - e + i * c, cb, Math.min(mid, v0 - e + (i + 2.2) * c), He + i * B, He + (i + 1) * B, VOX.roofs.tile, -(i % 2 ? 0.045 : 0));   // the far slope still up
   } else roofOn(L, 0, v0, u1, v1, He, { wall: wallC });
   if (rule.plain) {                                                 // a parish door: wide, plain, under a wooden lintel, a cross above it
     const dw = Math.min(1.75 * B, Wn * 0.2), dh = Math.min(He * 0.5, 4.5 * B);
-    L.put(u1, mid - dw, u1 + 0.03, mid + dw, 0, dh, P.door); L.put(u1, mid - dw - B * 0.4, u1 + B * 0.2, mid + dw + B * 0.4, dh, dh + B * 0.4, P.door, -0.05);
+    L.put(u1, mid - dw, u1 + 0.03, mid + dw, 0, dh, P.door); L.put(u1, mid - dw - B * 0.15, u1 + B * 0.1, mid + dw + B * 0.15, dh, dh + B * 0.3, P.wood);
     L.put(u1, mid - B * 0.2, u1 + B * 0.15, mid + B * 0.2, dh + B, Math.min(He - B * 0.25, dh + 3.5 * B), P.door); L.put(u1, mid - B * 0.9, u1 + B * 0.15, mid + B * 0.9, dh + 2.1 * B, dh + 2.5 * B, P.door);
   } else if (rule.rose) {                                           // a smaller portal under a round window
     portalAt(L, u1, mid, Wn * 0.34, He * 0.6, P);
     L.put(u1, mid - 1.25 * B, u1 + B * 0.2, mid + 1.25 * B, He * 0.72, He * 0.72 + 2.5 * B, P.stone, -0.03); L.put(u1 + B * 0.2, mid - B * 0.8, u1 + B * 0.22, mid + B * 0.8, He * 0.72 + B * 0.45, He * 0.72 + 2.05 * B, P.dark);
   } else portalAt(L, u1, mid, Wn * 0.42, He * 0.98, P);
-  if (rule.scaffold) { const s = L.w(u1 * 0.3, v1 + B * 0.6, u1 * 0.8, v1 + B * 2.25); scaffold(s[0], s[1], s[2], s[3], He, VOX.props.scaffold); }
+  if (rule.scaffold) { const s = L.w(u1 * 0.3, v1 + B * 0.6, Math.min(u1 * 0.8, near ? u1 - tw - B : u1), v1 + B * 2.25); scaffold(s[0], s[1], s[2], s[3], He, VOX.props.scaffold); }
+  if (rule.bare && !rule.plain) { L.put(u1, mid - Wn * 0.3, u1 + 0.03, mid + Wn * 0.3, 0, He, P.plaster); const q = L.w(u1 + B * 0.15, v1 - 3.5 * B, L.L, v1 - B * 0.5); stack(q[0], q[1], q[2], q[3], VOX.props.stack, false); }   // plaster still round the portal; cut stone waiting at the corner
+  if (rule.espadana) {                                              // a wall of three bells over the front
+    const hs = Math.max(2, Math.round((Wn / 2 + e) * 0.65 / B)) * B, w = Wn * 0.42, y = He + hs - B;
+    L.put(u1 - B, v0, u1, v1, He, y, wallC, 0.02); L.put(u1 - B, mid - w, u1, mid + w, y, y + 3 * B, wallC, 0.02); L.put(u1 - B, mid - w * 0.5, u1, mid + w * 0.5, y + 3 * B, y + 5 * B, wallC, 0.02);
+    for (const d of [-1, 1]) L.put(u1, mid + d * w * 0.5 - B * 0.4, u1 + 0.02, mid + d * w * 0.5 + B * 0.4, y + B * 0.6, y + 2.4 * B, P.dark);
+    L.put(u1, mid - B * 0.4, u1 + 0.02, mid + B * 0.4, y + 3.4 * B, y + 4.6 * B, P.dark); crossAt(L, u1 - B * 0.5, mid, y + 5 * B, P.door);
+  }
 }
 function buildCivic(p, H, rule) {
-  const P = VOX.props.civic, L = lay(p, 0.1), jit = ((hash(p.sprite) % 3) - 1) * 0.008, wall = P[rule.walls || 'white'], pil = P[rule.pillars || 'pillar'], wood = P.wood;
-  const Hb = snapB(Math.max(6 * B, Math.min(H * 0.6, 12 * B))), yb = snapB(Hb / 2), ad = rule.arcade ? (L.W < 14 * B ? 2 * B : 3 * B) : 0, f = L.W - ad, m = L.L / 2;
+  const P = VOX.props.civic, L = lay(p, 0.1), jit = ((hash(p.sprite) % 3) - 1) * 0.008, wall = rule.wallHex || P[rule.walls || 'white'], pil = P[rule.pillars || 'pillar'], wood = P.wood;
+  const Hb = snapB(Math.max(6 * B, Math.min(H * 0.6, 12 * B))), yb = snapB(Hb * (rule.high ? 0.62 : 0.5)), ad = rule.arcade ? (L.W < 14 * B ? 2 * B : 3 * B) : 0, f = L.W - ad, m = L.L / 2;
   const open = rule.loggia || rule.gallery, F = rule.arcade && open ? f : L.W;   // the upper floor's front wall
-  const n = Math.max(2, Math.round(L.L / (4 * B))), bw = L.L / n, pw = B;
+  const n = Math.max(2, Math.round(L.L / ((rule.high ? 5 : 4) * B))), bw = L.L / n, pw = rule.high ? 1.5 * B : B;
   L.put(0, 0, L.L, f, 0, Hb, wall, jit); L.put(-0.03, -0.03, L.L + 0.03, f + 0.03, 0, B * 0.5, P.stone_wall, -0.04);
   const arches = (y0, y1, c, head) => {                             // a row of arches from y0 to y1: pillars, capitals, a head over them, a haunch each side of every opening
     for (let k = 0; k <= n; k++) {
@@ -771,6 +885,10 @@ function buildCivic(p, H, rule) {
   for (let k = 0; k < n; k++) {                                     // the upper floor: a door or window to every bay
     const c = (k + 0.5) * bw, mid = Math.abs(c - m) < bw * 0.6;
     if (rule.arms && mid && n % 2) continue;
+    if (rule.single) {                                              // one tall floor: a barred window high in each bay, none over the door
+      if (!mid) { L.put(c - B * 0.6, F, c + B * 0.6, F + 0.02, Hb * 0.45, Hb * 0.45 + 2 * B, P.dark); for (const d of [-0.3, 0, 0.3]) L.put(c + d * B - 0.02, F + 0.02, c + d * B + 0.02, F + 0.04, Hb * 0.45, Hb * 0.45 + 2 * B, P.pillar); }
+      continue;
+    }
     L.put(c - B * 0.5, F, c + B * 0.5, F + 0.02, yb + B * 0.5, Math.min(Hb - B, yb + 2.75 * B), P.dark);
     if (rule.balconies === 'each') { L.put(c - B, F, c + B, F + B * 0.6, yb + B * 0.25, yb + B * 0.45, wood); L.put(c - B, F + B * 0.45, c + B, F + B * 0.6, yb + B * 0.45, yb + B * 1.2, wood, 0.03); }
     if (!rule.arcade && !mid) { L.put(c - B * 0.5, F, c + B * 0.5, F + 0.02, yb * 0.35, yb * 0.35 + 1.5 * B, P.dark); if (rule.bars) for (const d of [-0.25, 0.25]) L.put(c + d * B - 0.02, F + 0.02, c + d * B + 0.02, F + 0.04, yb * 0.35, yb * 0.35 + 1.5 * B, P.stone_wall); }
@@ -779,6 +897,7 @@ function buildCivic(p, H, rule) {
     const dw = rule.portal ? B * 1.1 : B * 0.9, dh = Math.min(yb - B * 0.5, 3.5 * B);
     if (rule.portal) { L.put(m - dw - B * 0.5, F, m + dw + B * 0.5, F + B * 0.3, 0, dh + B * 0.75, P.arms, -0.03); L.put(m - dw - B * 0.75, F, m + dw + B * 0.75, F + B * 0.4, dh + B * 0.75, dh + B, P.arms, -0.06); }
     L.put(m - dw, F + (rule.portal ? B * 0.3 : 0), m + dw, F + (rule.portal ? B * 0.3 : 0) + 0.02, 0, dh, P.door);
+    if (rule.single) { L.put(m - dw - B * 0.3, F, m + dw + B * 0.3, F + B * 0.15, dh, dh + B * 0.4, P.pillar, -0.05); for (const a of [-0.5, 0.5]) for (const y of [0.25, 0.5, 0.75]) L.put(m + a * dw - 0.03, F + 0.02, m + a * dw + 0.03, F + 0.05, dh * y - 0.03, dh * y + 0.03, P.pillar); }   // a studded door under a stone lintel
   }
   if (rule.balconies === 'boxes') for (const d of [-1, 1]) {        // two closed wooden balconies, each under its own strip of tile, either side of the arms
     const a = d < 0 ? B : m + 1.5 * B, b = d < 0 ? m - 1.5 * B : L.L - B, o = F + B;
@@ -790,7 +909,7 @@ function buildCivic(p, H, rule) {
   for (const fy of [0, 1]) for (const fv of [0.3, 0.7]) { const v = f * fv, y = fy ? yb + B * 0.5 : yb * 0.35; L.put(L.L, v - B * 0.5, L.L + 0.02, v + B * 0.5, y, y + 1.5 * B, P.dark); }   // the end wall's windows
   const top = roofOn(L, 0, 0, L.L, L.W, Hb, { hip: rule.hip, wall, jit });
   if (rule.dormer) { L.put(m - B, L.W - 3.5 * B, m + B, L.W - 1.5 * B, Hb + B, Hb + 2.5 * B, wall); L.put(m - B * 0.4, L.W - 1.5 * B, m + B * 0.4, L.W - 1.5 * B + 0.02, Hb + 1.4 * B, Hb + 2.2 * B, P.dark); L.put(m - 1.25 * B, L.W - 3.75 * B, m + 1.25 * B, L.W - 1.25 * B, Hb + 2.5 * B, Hb + 3 * B, VOX.roofs.tile, -0.03); }
-  if (rule.flag) { const u = m + (rule.dormer ? 0 : L.L * 0.2), v = L.W / 2; L.put(u - B * 0.12, v - B * 0.12, u + B * 0.12, v + B * 0.12, top - B, top + 4 * B, P.door); L.put(u + B * 0.12, v - 0.03, u + 2.4 * B, v + 0.03, top + 2.2 * B, top + 4 * B, P.flag); L.put(u + B * 1.1, v - 0.05, u + B * 1.4, v + 0.05, top + 2.2 * B, top + 4 * B, P.flag_cross); L.put(u + B * 0.12, v - 0.05, u + 2.4 * B, v + 0.05, top + 2.95 * B, top + 3.25 * B, P.flag_cross); }
+  if (rule.flag) { const u = m + (rule.dormer ? 0 : L.L * 0.2), v = L.W / 2; L.put(u - B * 0.12, v - B * 0.12, u + B * 0.12, v + B * 0.12, top - B, top + 4 * B, P.door); L.put(u + B * 0.12, v - 0.03, u + 2.4 * B, v + 0.03, top + 2.2 * B, top + 4 * B, P.flag); for (let i = 0; i < 5; i++) { const a = u + B * (0.2 + i * 0.44), h = B * 0.36; L.put(a, v - 0.05, a + B * 0.44, v + 0.05, top + 2.2 * B + i * h, top + 2.2 * B + (i + 1) * h, P.flag_cross); L.put(a, v - 0.05, a + B * 0.44, v + 0.05, top + 4 * B - (i + 1) * h, top + 4 * B - i * h, P.flag_cross); } }
   if (rule.bellgable) {                                             // the Cabildo's bell: a stone gable on the front eaves, a cross on it
     L.put(m - 1.5 * B, L.W - B * 0.75, m + 1.5 * B, L.W, Hb, Hb + 3.5 * B, P.stone_wall); L.put(m - B, L.W - B * 0.75, m + B, L.W, Hb + 3.5 * B, Hb + 4.25 * B, P.stone_wall, -0.03);
     L.put(m - B * 0.7, L.W, m + B * 0.7, L.W + 0.02, Hb + B, Hb + 3 * B, P.dark); L.put(m - B * 0.35, L.W + 0.02, m + B * 0.35, L.W + 0.04, Hb + 1.4 * B, Hb + 2.4 * B, P.bell);
@@ -801,6 +920,25 @@ function buildCivic(p, H, rule) {
     L.put(m - B * 0.2, v + B + 0.02, m + B * 0.2, v + B + 0.04, y + 1.6 * B, y + 2.3 * B, P.bell);
     L.put(m - 1.4 * B, v - 1.4 * B, m + 1.4 * B, v + 1.4 * B, y + 3 * B, y + 3.5 * B, VOX.roofs.tile); L.put(m - B * 0.9, v - B * 0.9, m + B * 0.9, v + B * 0.9, y + 3.5 * B, y + 4 * B, VOX.roofs.tile, -0.045); L.put(m - B * 0.4, v - B * 0.4, m + B * 0.4, v + B * 0.4, y + 4 * B, y + 4.5 * B, VOX.roofs.tile);
   }
+}
+function buildChurch(p, H, rule) {                                  // with 'house', the Company's: the church keeps the far part of the plot and a white house with balconies stands against its near side
+  if (!rule.house) { buildChurchCore(p, H, rule); return churchExtras(p, H, rule); }
+  const alongX = p.w >= p.d, k = 0.62;
+  const ch = alongX ? { ...p, d: p.d * k, along: true } : { ...p, w: p.w * k, along: false };
+  buildChurchCore(ch, H, rule); churchExtras(ch, H, rule);
+  const ho = alongX ? { ...p, r: p.r + p.d * k, d: p.d * (1 - k), w: p.w * 0.72, along: true, e: 0.05 } : { ...p, c: p.c + p.w * k, w: p.w * (1 - k), d: p.d * 0.72, along: false, e: 0.05 };
+  buildCivic(ho, H * 0.5, { balconies: 'each' });
+}
+function churchExtras(p, H, rule) {                                 // what tells one two-tower church from another: a pediment on columns, spires, little tiled roofs over the side chapels
+  const P = Object.assign({}, VOX.props.church, rule.walls ? { wall: VOX.props.church[rule.walls] } : {}), L = lay(p, 0.1);
+  const tw = snapB(Math.min(Math.max(L.W * 0.3, 3 * B), 10 * B)), Hn = snapB(H * (P.nave || 0.6)), f0 = tw, f1 = L.W - tw, fm = (f0 + f1) / 2, top = Hn + B;
+  if (rule.pediment) {
+    for (let i = 0; i < 3; i++) L.put(L.L - B, f0 + (fm - f0) * i / 3 - (i ? 0 : B * 0.25), L.L + B * 0.3, f1 - (f1 - fm) * i / 3 + (i ? 0 : B * 0.25), top + i * B * 0.75, top + (i + 1) * B * 0.75, P.wall, -0.03 * (i + 1));
+    for (const d of [-1, 1]) L.put(L.L, fm + d * (f1 - fm) * 0.65 - B * 0.25, L.L + B * 0.3, fm + d * (f1 - fm) * 0.65 + B * 0.25, 0, top, P.wall, -0.05);
+  }
+  if (rule.spires) { const Ht = Math.max(snapB(H), Hn + 5 * B); let y = Ht + B * 0.5; for (let w = tw / 2 - B * 0.25; w > B * 0.4; w -= B * 0.75) y += B;
+    for (const v of [L.W - tw / 2, tw / 2]) { L.put(L.L - tw / 2 - B * 0.3, v - B * 0.3, L.L - tw / 2 + B * 0.3, v + B * 0.3, y, y + 2 * B, P.cap, -0.04); L.put(L.L - tw / 2 - B * 0.15, v - B * 0.15, L.L - tw / 2 + B * 0.15, v + B * 0.15, y + 2 * B, y + 3.5 * B, P.cap, -0.07); } }
+  if (rule.chapels) for (let u = 2 * B; u < L.L - tw - 2 * B; u += 4 * B) { L.put(u + B, L.W - B, u + 4 * B, L.W + B * 0.75, Hn * 0.38, Hn * 0.38 + B * 0.5, VOX.roofs.tile); L.put(u + B, L.W - B, u + 4 * B, L.W + B * 0.2, Hn * 0.38 + B * 0.5, Hn * 0.38 + B, VOX.roofs.tile, -0.045); L.put(u + B, L.W - B * 0.5, u + 4 * B, L.W + B * 0.5, 0, Hn * 0.38, P.wall, -0.02); }
 }
 function buildConvent(p, H, rule) {                                 // four wings round a cloister yard, a chapel's bell gable at one corner of the front
   if (rule.huerta) return buildHuerta(p, H, rule);
@@ -817,6 +955,7 @@ function buildConvent(p, H, rule) {                                 // four wing
   for (let u = wd + B; u < L.L - wd - B; u += 2 * B) { L.put(u, L.W - wd - B * 0.25, u + B * 0.5, L.W - wd, 0, snapB(Hb * 0.6), P.stone); L.put(u, wd, u + B * 0.5, wd + B * 0.25, 0, snapB(Hb * 0.6), P.stone); }   // the cloister's posts
   for (let u = 2 * B; u < L.L - 2 * B; u += 3 * B) L.put(u, L.W, u + B * 0.75, L.W + 0.02, Hb * 0.5, Hb * 0.5 + 1.25 * B, P.dark);   // small high windows on the street
   L.put(L.L / 2 - B, L.W, L.L / 2 + B, L.W + 0.02, 0, Math.min(4 * B, Hb * 0.7), P.door);
+  if (rule.nobell) return;
   const g0 = L.W - wd, top = Hc + 3 * B;                             // the bell gable, on the end the camera sees
   L.put(L.L - B * 0.5, g0, L.L, L.W, 0, top, P.wall, jit + 0.03); L.put(L.L - B * 0.5, g0 + B, L.L, L.W - B, top, top + B, P.wall, jit + 0.03);
   L.put(L.L, (g0 + L.W) / 2 - B * 0.5, L.L + 0.02, (g0 + L.W) / 2 + B * 0.5, top - 2 * B, top - B * 0.5, P.dark);
@@ -828,9 +967,11 @@ function cratesAt(x, z, y, P) {                                     // three cra
   box(x + B * 0.75, y + 1.5 * B, z + B * 0.25, x + 2 * B, y + 2.5 * B, z + 1.25 * B, P.wood, 0.05);
   box(x, y + B * 0.9, z + 1.5 * B, x + 1.5 * B, y + B * 1.1, z + 1.5 * B + 0.02, P.band); box(x + B * 0.75, y + B * 1.9, z + 1.25 * B, x + 2 * B, y + B * 2.1, z + 1.25 * B + 0.02, P.band);
 }
-function barrelAt(x, z, y, P, j = 0) {                              // a cask on end: staves, two hoops, a lid
-  box(x, y, z, x + B * 1.25, y + B * 1.75, z + B * 1.25, P.wood, j);
-  for (const h of [0.35, 1.2]) box(x - 0.01, y + B * h, z - 0.01, x + B * 1.25 + 0.01, y + B * (h + 0.2), z + B * 1.25 + 0.01, P.hoop);
+function barrelAt(x, z, y, P, j = 0) {                              // a cask on end: round as blocks allow (its corners cut), two hoops, a lid
+  const s = B * 1.25, c = B * 0.28, h = B * 2;
+  box(x + c, y, z, x + s - c, y + h, z + s, P.wood, j); box(x, y, z + c, x + s, y + h, z + s - c, P.wood, j);
+  for (const f of [0.2, 0.7]) { box(x + c - 0.01, y + h * f, z - 0.01, x + s - c + 0.01, y + h * f + B * 0.2, z + s + 0.01, P.hoop); box(x - 0.01, y + h * f, z + c - 0.01, x + s + 0.01, y + h * f + B * 0.2, z + s - c + 0.01, P.hoop); }
+  box(x + c, y + h, z + c, x + s - c, y + h + 0.02, z + s - c, P.wood, j + 0.1);
 }
 function buildQuay(p) {                                             // a plank deck on piles, bollards along one edge, a few crates
   const P = VOX.props.quay, x0 = p.c + 0.05, x1 = p.c + p.w - 0.05, z0 = p.r + 0.05, z1 = p.r + p.d - 0.05, y = (P.deck_blocks || 2) * B, alongX = p.w >= p.d;
@@ -839,22 +980,22 @@ function buildQuay(p) {                                             // a plank d
   for (let k = 0; k <= n; k++) for (const z of [z0, z1 - B * 0.5]) { const x = x0 + (x1 - x0 - B * 0.5) * k / n; box(x, -0.5, z, x + B * 0.5, y + (z === z0 ? 0 : B * 0.75), z + B * 0.5, P.pile); }
   cratesAt(alongX ? x0 + (x1 - x0) * 0.3 : (x0 + x1) / 2 - 1.5 * B, alongX ? (z0 + z1) / 2 - B : z0 + (z1 - z0) * 0.3, y, VOX.props.crates);
 }
-function buildCrane(p, H, rule) {                                   // the treadwheel crane: a post, a wheel, a jib, a load on the rope. The cabria is two legs and a rope
-  const P = VOX.props.crane, cx = p.c + p.w / 2, cz = p.r + p.d / 2, top = clampH(H, P), t = B * 0.5;
+function buildCrane(p, H, rule) {                                   // the treadwheel crane: a timber frame, the great wheel on it, the jib, a load on the rope. With 'legs', the cabria: three legs meeting over the load
+  const P = VOX.props.crane, cx = p.c + p.w / 2, cz = p.r + p.d / 2, top = clampH(H, P), t = B * 0.5, crate = VOX.props.crates.wood;
   if (rule.legs) {
-    for (let i = 0; i < 4; i++) { const z = cz - (1.5 * B - i * B * 0.4); box(cx - t / 2, top * i / 4, z - t / 2, cx + t / 2, top * (i + 1) / 4, z + t / 2, P.wood, (i % 2) * 0.03 - 0.03); }   // the third leg
-    for (const d of [-1, 1]) for (let i = 0; i < 4; i++) { const x = cx + d * (1.5 * B - i * B * 0.4); box(x - t / 2, top * i / 4, cz - t / 2, x + t / 2, top * (i + 1) / 4, cz + t / 2, P.wood, (i % 2) * 0.03); }
-    box(cx - B * 0.5, top, cz - t / 2, cx + B * 0.5, top + t, cz + t / 2, P.wood, -0.04); box(cx - 0.03, B * 1.5, cz - 0.03, cx + 0.03, top, cz + 0.03, P.rope);
-    box(cx - B * 0.6, B * 0.25, cz - B * 0.6, cx + B * 0.6, B * 1.5, cz + B * 0.6, VOX.props.crates.wood); box(cx - 2 * B, 0, cz - B, cx + 2 * B, B * 0.25, cz + B, P.base);
+    for (const [dx, dz] of [[-1, 0.6], [1, 0.6], [0, -1]]) for (let i = 0; i < 5; i++) { const f = 1 - i / 5, x = cx + dx * 1.75 * B * f, z = cz + dz * 1.75 * B * f; box(x - t / 2, top * i / 5, z - t / 2, x + t / 2, top * (i + 1) / 5 + 0.02, z + t / 2, P.wood, (i % 2) * 0.03 - (dz < 0 ? 0.05 : 0)); }
+    box(cx - t, top, cz - t, cx + t, top + t, cz + t, P.rope, -0.1); box(cx - 0.03, B * 1.75, cz + B * 0.3, cx + 0.03, top, cz + B * 0.36, P.rope); box(cx - B * 0.6, B * 0.5, cz - B * 0.3, cx + B * 0.6, B * 1.75, cz + B * 0.9, crate, 0.04);
     return;
   }
-  box(cx - 1.75 * B, 0, cz - 1.75 * B, cx + 1.75 * B, B * 0.5, cz + 1.75 * B, P.base);
-  box(cx - t, B * 0.5, cz - t, cx + t, top, cz + t, P.wood);
-  box(cx - 1.5 * B, B * 0.5, cz - t - B * 0.75, cx + 1.5 * B, 3.5 * B, cz - t, P.wheel);                // the treadwheel
-  for (let i = 0; i < 4; i++) box(cx + i * B * 0.9, top - B * 1.5 + i * B * 0.5, cz - t / 2, cx + (i + 1) * B * 0.9 + 0.05, top - B + i * B * 0.5, cz + t / 2, P.wood, -0.03);   // the jib, rising outwards
-  const jx = cx + 3.4 * B;
-  box(jx - 0.03, B * 2, cz - 0.03, jx + 0.03, top, cz + 0.03, P.rope); box(jx - B * 0.6, B * 0.75, cz - B * 0.6, jx + B * 0.6, B * 2, cz + B * 0.6, VOX.props.crates.wood, 0.03);
-  box(cx - B * 0.75, top, cz - B * 0.75, cx + B * 0.75, top + B * 0.5, cz + B * 0.75, VOX.roofs.thatch);
+  const fh = 3 * B, s = 1.4 * B, wy = fh + B * 0.4, r = Math.min(1.75 * B, (top - wy) / 2), z0 = cz + s - B * 0.2, z1 = cz + s + B * 0.4;
+  for (const a of [-1, 1]) for (const b of [-1, 1]) box(cx + a * s - t / 2, 0, cz + b * s - t / 2, cx + a * s + t / 2, fh, cz + b * s + t / 2, P.wood);
+  box(cx - s - t, fh, cz - s - t, cx + s + t, wy, cz + s + t, P.wheel, -0.04);
+  for (const b of [-1, 1]) box(cx - s, fh * 0.45, cz + b * s - 0.05, cx + s, fh * 0.6, cz + b * s + 0.05, P.wood, -0.05);
+  box(cx - r * 0.45, wy, z0, cx + r * 0.45, wy + 2 * r, z1, P.wheel); box(cx - r, wy + r * 0.55, z0, cx + r, wy + r * 1.45, z1, P.wheel); box(cx - r * 0.8, wy + r * 0.2, z0, cx + r * 0.8, wy + r * 1.8, z1, P.wheel, 0.03);   // the wheel, on edge toward the eye
+  box(cx - r * 0.9, wy + r - B * 0.12, z1, cx + r * 0.9, wy + r + B * 0.12, z1 + 0.02, P.wood, -0.06); box(cx - B * 0.12, wy + r * 0.1, z1, cx + B * 0.12, wy + r * 1.9, z1 + 0.02, P.wood, -0.06); box(cx - B * 0.3, wy + r - B * 0.3, z1, cx + B * 0.3, wy + r + B * 0.3, z1 + 0.05, P.wood, -0.1);
+  for (let i = 0; i < 5; i++) box(cx + s * 0.5 + i * B * 0.75, wy + B * 0.5 + i * B * 0.55, cz - t / 2, cx + s * 0.5 + (i + 1) * B * 0.75 + 0.05, wy + B + i * B * 0.55, cz + t / 2, P.wood, -0.03);   // the jib
+  const jx = cx + s * 0.5 + 4.6 * B * 0.75, jy = wy + B * 0.5 + 4 * B * 0.55;
+  box(jx - 0.03, B * 2, cz - 0.03, jx + 0.03, jy, cz + 0.03, P.rope); box(jx - B * 0.6, B * 0.75, cz - B * 0.6, jx + B * 0.6, B * 2, cz + B * 0.6, crate, 0.03);
 }
 function buildShipyard(p, H) {                                      // a hull on the stocks: keel, stem and stern posts, ribs, the lower planks on, props, timber by
   const P = VOX.props.shipyard, L = lay(p, 0.15), c = L.W * 0.45, hw = Math.min(L.W * 0.3, 2.5 * B), u0 = B, u1 = L.L - B, top = Math.min(snapB(H * 0.6), 5 * B);
@@ -865,6 +1006,8 @@ function buildShipyard(p, H) {                                      // a hull on
     const s = Math.min(1, Math.min(u - u0, u1 - u) / (2.5 * B)), w = hw * (0.55 + 0.45 * s);
     for (const d of [-1, 1]) { L.put(u, c + d * w - B * 0.15, u + B * 0.3, c + d * w + B * 0.15, B, top, P.rib); L.put(u, Math.min(c, c + d * w), u + B * 0.3, Math.max(c, c + d * w), B * 0.75, B, P.rib); }
   }
+  for (let i = 0; i < 2; i++) L.put(u0 + B * (1.5 + i), c + hw - B * 0.05, u1 - B * (1.5 + i * 1.5), c + hw + B * 0.2, B + i * B * 0.7, B + (i + 1) * B * 0.7, P.plank, (i % 2) * 0.05);   // the lower strakes on, on the side that is seen
+  L.put(u1, c - B * 0.25, u1 + B * 0.5, c + B * 0.25, top * 0.6, top + 1.5 * B, P.wood, -0.03);   // the stem, raking forward
   for (let u = u0 + 2 * B; u < u1 - B; u += 4 * B) L.put(u, c + hw + B * 0.2, u + B * 0.3, c + hw + B * 1.2, B * 0.25, 2 * B, P.wood);     // props
   if (L.W - c - hw > 3.5 * B) { const s = L.w(B, L.W - 2.5 * B, Math.min(L.L - B, 6 * B), L.W - B * 0.5); stack(s[0], s[1], s[2], s[3], VOX.props.stack, true); }
 }
@@ -880,11 +1023,19 @@ function buildCart(p) {                                             // a bed wit
   box(cx - B, B * 1.25, cz - B * 0.6, cx + B * 0.4, B * 1.8, cz + B * 0.6, P.load);
 }
 function buildCrates(p) { cratesAt(p.c + p.w / 2 - 1.5 * B, p.r + p.d / 2 - B * 0.75, 0, VOX.props.crates); }
-function buildBarrels(p) { const P = VOX.props.barrels, x = p.c + p.w / 2, z = p.r + p.d / 2; barrelAt(x - 1.4 * B, z - 1.3 * B, 0, P); barrelAt(x + B * 0.1, z - B, 0, P, 0.03); barrelAt(x - B * 0.7, z + B * 0.2, 0, P, -0.03); }
-function buildAnchor(p) {                                           // an anchor laid on the ground: shank, wooden stock, two arms
-  const P = VOX.props.anchor, x = p.c + p.w / 2, z = p.r + p.d / 2, t = B * 0.3;
-  box(x - 1.5 * B, 0, z - t / 2, x + 1.5 * B, t, z + t / 2, P.iron); box(x + 1.1 * B, 0, z - B, x + 1.1 * B + t, t, z + B, P.wood);
-  box(x - 1.5 * B, 0, z - 1.1 * B, x - 1.5 * B + t, t, z + 1.1 * B, P.iron); for (const d of [-1, 1]) box(x - 1.5 * B, 0, z + d * 1.1 * B - t / 2, x - B * 0.7, t * 1.6, z + d * 1.1 * B + t / 2, P.iron, 0.04);
+function buildBarrels(p) {                                          // two casks on end and one on its side
+  const P = VOX.props.barrels, x = p.c + p.w / 2, z = p.r + p.d / 2, c = B * 0.28, s = B * 1.25;
+  barrelAt(x - 1.5 * B, z - 1.4 * B, 0, P); barrelAt(x + B * 0.1, z - 1.5 * B, 0, P, 0.03);
+  box(x - 1.2 * B, c, z + B * 0.2, x + B * 0.9, s - c, z + B * 0.2 + s, P.wood, -0.03); box(x - 1.2 * B, 0, z + B * 0.2 + c, x + B * 0.9, s, z + B * 0.2 + s - c, P.wood, -0.03);
+  for (const f of [0.2, 0.75]) box(x - 1.2 * B + 2.1 * B * f, -0.01, z + B * 0.2 + c - 0.01, x - 1.2 * B + 2.1 * B * f + B * 0.2, s + 0.01, z + B * 0.2 + s - c + 0.01, P.hoop);
+}
+function buildAnchor(p) {                                           // an anchor stood up in the sand: shank, wooden stock under the ring, arms curving up to their flukes, a coil of rope
+  const P = VOX.props.anchor, x = p.c + p.w / 2, z = p.r + p.d / 2, t = B * 0.3, h = 3.5 * B;
+  box(x - t / 2, B * 0.3, z - t / 2, x + t / 2, h, z + t / 2, P.iron); box(x - B * 0.3, h, z - t / 2, x + B * 0.3, h + B * 0.5, z + t / 2, P.iron, 0.05);
+  box(x - 1.25 * B, h - B * 0.6, z - t * 0.6, x + 1.25 * B, h - B * 0.3, z + t * 0.6, P.wood);
+  box(x - 1.1 * B, B * 0.3, z - t / 2, x + 1.1 * B, B * 0.6, z + t / 2, P.iron);
+  for (const d of [-1, 1]) { box(x + d * 1.1 * B - t / 2, B * 0.3, z - t / 2, x + d * 1.1 * B + t / 2, B * 1.1, z + t / 2, P.iron); box(x + d * 1.4 * B - t / 2, B * 0.9, z - t * 0.8, x + d * 1.4 * B + t / 2, B * 1.6, z + t * 0.8, P.iron, 0.05); box(x + d * 1.25 * B - t / 2, B * 0.9, z - t / 2, x + d * 1.4 * B, B * 1.1, z + t / 2, P.iron); }
+  box(x - B * 0.2, 0, z + B * 0.6, x + 1.4 * B, B * 0.3, z + 1.5 * B, P.rope); box(x + B * 0.1, 0, z + B * 0.4, x + 1.1 * B, B * 0.3, z + 1.7 * B, P.rope); box(x + B * 0.3, B * 0.3, z + B * 0.75, x + B * 0.9, B * 0.5, z + 1.35 * B, P.rope, -0.05);
 }
 function buildBarricade(p) {                                        // the trench of pipes: wine casks stood in a row and filled with earth
   const P = VOX.props.barrels, alongX = p.w >= p.d, len = alongX ? p.w : p.d, n = Math.max(2, Math.floor(len / (1.5 * B)));
@@ -937,18 +1088,18 @@ function buildLazaret(p) {                                          // the leper
 function buildCastle(p, H) {                                        // the castle as its picture has it: a mound, a square of curtain wall, a bastion pushed out at each corner with its gun and sentry box, the flag in the yard, a ramp to the gate
   const P = VOX.props.bastion, x0 = p.c + 0.05, x1 = p.c + p.w - 0.05, z0 = p.r + 0.05, z1 = p.r + p.d - 0.05, top = clampH(H * (P.rise || 0.6), P);
   const g = 3 * B, bs = Math.max(5 * B, Math.min(x1 - x0, z1 - z0) * 0.3), h = B * 0.5;
-  box(x0, 0, z0, x1, h, z1, P.earth);
+  box(x0, 0, z0, x1, h, z1, P.earth); box(x0 + B, h, z0 + B, x1 - B, 2 * h, z1 - B, P.earth, -0.05); box(x0 + 2 * B, 2 * h, z0 + 2 * B, x1 - 2 * B, 3 * h, z1 - 2 * B, P.earth, -0.09);   // the mound, in three steps
   const [a0, c0, a1, c1] = battered(x0 + g, z0 + g, x1 - g, z1 - g, top, P), y = top + B * 0.5;
-  box(a0 + B, y - B * 0.25, c0 + B, a1 - B, y, c1 - B, P.floor); crenels(a0, c0, a1, c1, y, B, P.stone);
+  box(a0 + B, y, c0 + B, a1 - B, y + 0.02, c1 - B, P.floor); crenels(a0, c0, a1, c1, y, B, P.stone);
   for (const [bx, bz, sx, sz] of [[x0 + h, z0 + h, 1, 1], [x1 - h - bs, z0 + h, -1, 1], [x0 + h, z1 - h - bs, 1, -1], [x1 - h - bs, z1 - h - bs, -1, -1]]) {
     const q = battered(bx, bz, bx + bs, bz + bs, top, P);
-    box(q[0] + B, y - B * 0.25, q[1] + B, q[2] - B, y, q[3] - B, P.floor); crenels(q[0], q[1], q[2], q[3], y, B, P.stone);
+    box(q[0] + B, y, q[1] + B, q[2] - B, y + 0.02, q[3] - B, P.floor); crenels(q[0], q[1], q[2], q[3], y, B, P.stone);
     garitaAt(sx > 0 ? q[0] + B : q[2] - B, sz > 0 ? q[1] + B : q[3] - B, y + B * 0.5, P);
     cannonAt((q[0] + q[2]) / 2, (q[1] + q[3]) / 2, y, sz > 0, VOX.props.cannon);
   }
   const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, F = VOX.props.civic;
   box(cx - B * 0.15, y, cz - B * 0.15, cx + B * 0.15, y + 7 * B, cz + B * 0.15, P.pole); box(cx + B * 0.15, y + 5 * B, cz - 0.03, cx + 2.75 * B, y + 7 * B, cz + 0.03, F.flag);
-  box(cx + B * 1.3, y + 5 * B, cz - 0.05, cx + B * 1.6, y + 7 * B, cz + 0.05, F.flag_cross); box(cx + B * 0.15, y + 5.85 * B, cz - 0.05, cx + 2.75 * B, y + 6.15 * B, cz + 0.05, F.flag_cross);
+  for (let i = 0; i < 5; i++) { const a = cx + B * (0.15 + i * 0.52), h = B * 0.4; box(a, y + 5 * B + i * h, cz - 0.05, a + B * 0.52, y + 5 * B + (i + 1) * h, cz + 0.05, F.flag_cross); box(a, y + 7 * B - (i + 1) * h, cz - 0.05, a + B * 0.52, y + 7 * B - i * h, cz + 0.05, F.flag_cross); }
   box(cx - 1.25 * B, h, z1 - g, cx + 1.25 * B, snapB(top * 0.6), z1 - g + 0.03, P.dark); box(cx - 1.75 * B, snapB(top * 0.6), z1 - g, cx + 1.75 * B, snapB(top * 0.6) + B * 0.5, z1 - g + B * 0.25, P.cordon);
   for (let i = 0; i < 3; i++) box(cx - 1.5 * B, 0, z1 - g + i * B, cx + 1.5 * B, h + (2 - i) * B * 0.3, z1 - g + (i + 1) * B, P.cordon, -0.03 * i);   // the ramp
 }
@@ -965,7 +1116,7 @@ function buildBattery(p) {                                          // the low b
   cannonAt(x0 + (x1 - x0) * 0.3, z1 - 2.75 * B, h, false, G); cannonAt(x0 + (x1 - x0) * 0.7, z1 - 2.75 * B, h, false, G); cannonAt(x1 - 2.75 * B, z0 + (z1 - z0) * 0.6, h, true, G);
   for (const [a, b, y] of [[0, 0, 0], [0.4, 0, 0], [0.2, 0.35, 0], [0.2, 0.15, 0.3]]) box(gx + B * (2.2 + a), h + y * B, gz + B * b, gx + B * (2.5 + a), h + (y + 0.3) * B, gz + B * (0.3 + b), G.barrel);
 }
-const SHAPES = { castle: buildCastle, battery: buildBattery, lazaret: buildLazaret, bastion: buildBastion, garita: buildGarita, tower: buildTower, gate: buildGate, rampart: buildRampart, church: buildChurch, cathedral: buildCathedral, civic: buildCivic, convent: buildConvent,
+const SHAPES = { ruintower: buildRuinTower, wreck: buildWreck, burntshed: buildBurntShed, row: buildRow, friary: buildFriary, castle: buildCastle, battery: buildBattery, lazaret: buildLazaret, bastion: buildBastion, garita: buildGarita, tower: buildTower, gate: buildGate, rampart: buildRampart, church: buildChurch, cathedral: buildCathedral, civic: buildCivic, convent: buildConvent,
   quay: buildQuay, crane: buildCrane, shipyard: buildShipyard, cannon: buildCannon, cart: buildCart, crates: buildCrates, barrels: buildBarrels, anchor: buildAnchor, barricade: buildBarricade,
   fountain: buildFountain, lantern: buildLantern, column: buildColumn, well: buildWell, cross: buildCross, fence: buildFence, vats: buildVats, shed: buildShed, ruin: buildRuin, works: buildWorks, rubble: buildRubble, stack: buildStack, scaffold: buildScaffold };  // voxels.json kinds.rules -> 'shape'
 function buildPlacements() {
@@ -1221,19 +1372,23 @@ async function pollThoughts() {
 const VIEW_DIR = new THREE.Vector3(1, 1.15, 1).normalize();        // the isometric eye: high column, high row
 /* The contact sheet's own small map: every sprite id that is not a person, in the order of kinds.rules so like stands
    by like; an ordinary house three times, since its colour and its wing go by its place. Pages of SHEET_W by SHEET_D tiles. */
-const SHEET_W = 46, SHEET_D = 30, sheetTags = [];
+const SHEET_W = 32, SHEET_D = 26, sheetTags = [];
 function sheetMap(page) {
   const rules = (VOX.kinds && VOX.kinds.rules) || [], order = id => { const k = rules.indexOf(ruleFor(id)); return k < 0 ? rules.length : k; };
-  const ids = Object.keys(SPR).filter(id => SPR[id].kind !== 'people').sort((a, b) => order(a) - order(b) || (a < b ? -1 : 1));
+  const small = id => { const fp = SPR[id].footprint || [1, 1]; return fp[0] <= 2 && fp[1] <= 2 ? 1 : 0; };   // small things go last, on pages of their own
+  const ids = Object.keys(SPR).filter(id => SPR[id].kind !== 'people').sort((a, b) => small(a) - small(b) || order(a) - order(b) || (a < b ? -1 : 1));
   const pages = [[]];
   let x = 2, z = 2, rowD = 0;
   for (const id of ids) {
     const fp = SPR[id].footprint || [1, 1], w = Math.max(1, fp[0]), d = Math.max(1, fp[1]);
     const house = ruleFor(id).body === 'lime' && SPR[id].kind === 'buildings', n = house ? 3 : 1, span = n * (w + 1) + 1;
-    if (x + span > SHEET_W - 1) { x = 2; z += rowD + 4; rowD = 0; }
-    if (z + d > SHEET_D - 2) { pages.push([]); x = 2; z = 2; rowD = 0; }
+    const size = w >= 9 || d >= 9 ? 2 : w <= 2 && d <= 2 ? 0 : 1, last = pages[pages.length - 1];   // a great piece has a page to itself; small things share small pages, so the eye can come near
+    if ((size === 2 || last.size !== size) && last.length) { pages.push([]); x = 2; z = 2; rowD = 0; }
+    pages[pages.length - 1].size = size;
+    if (x + span > (size ? SHEET_W : 20) - 1) { x = 2; z += rowD + (size ? 5 : 3); rowD = 0; }
+    if (z + d > (size ? SHEET_D - 6 : 16)) { pages.push([]); pages[pages.length - 1].size = size; x = 2; z = 2; rowD = 0; }   // nothing near the page's foot, where a label would fall off it
     for (let k = 0; k < n; k++) pages[pages.length - 1].push({ sprite: id, c: x + k * (w + 1), r: z, w, d, tag: k === 0 ? id : '' });
-    x += span + 2; rowD = Math.max(rowD, d);
+    x += span + (w > 5 ? 5 : size ? 3 : 2); rowD = Math.max(rowD, d);
   }
   const mine = pages[Math.min(pages.length, Math.max(1, page)) - 1];
   document.body.dataset.sheetPages = String(pages.length);
@@ -1311,7 +1466,9 @@ async function boot() {
   if (SHEET) {                                                       // the contact sheet: no city, no people, no turns
     MAP = sheetMap(SHEET); PLAN = true; SIM_COLS = COLS = SHEET_W; SIM_ROWS = ROWS = SHEET_D; VS = 1;
     buildCity();
-    look(SHEET_W / 2, SHEET_D / 2, SHEET_W * 1.28);
+    { let a = 1e9, b = 1e9, c = -1e9, d = -1e9;                       // the eye goes as near as the page's pieces allow, so small things are not specks
+      for (const q of MAP.placements) { a = Math.min(a, q.c); b = Math.min(b, q.r); c = Math.max(c, q.c + q.w); d = Math.max(d, q.r + q.d); }
+      look((a + c) / 2, (b + d) / 2 + 1, Math.max(MAP.placements.size ? 18 : 12, (c - a) * 1.5 + 3, (d - b + 5) * 1.5) * 1.28); }
     renderer.setAnimationLoop(() => { controls.update(); renderer.render(scene, camera); renderSheetTags(); });
     document.body.dataset.ready = '1'; document.body.dataset.boxes = String(boxes.length);
     return;

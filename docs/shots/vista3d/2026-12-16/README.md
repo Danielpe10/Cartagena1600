@@ -80,5 +80,66 @@ side. No frame reading was taken.
 - A ruin does not yet take after the building it was: `ruina_iglesia` is a larger ruin, not a church's ruin.
   A works does not either, and small works are small (`obra_casa_alta` is four blocks high).
 - On page 2 the last ruin's label (`ruina_tahona`) falls off the bottom of the picture.
-- `trinchera_pipas` and `boca_puente_obra` are still plain blocks.
+- `trinchera_pipas` and `boca_puente_obra` were plain blocks when the ruins were done; both were given shapes later the same day (above).
 - Not yet through the studio's QA.
+
+## The studio QA's note on the day's shapes
+
+`docs/reviews/2026-12-16_studio-qa_vista3d-landmarks.md`: ship with fixes. About twenty-five pieces follow their
+sprite; the defences fail as a group (too low, square, the sentry box white under red tile), and so do the ruins and
+works (one shape each, whatever the building was). It found what the lists above leave out: the flag was an upright
+red cross, where the sprites fly the Cross of Burgundy (fixed the same hour: `17_flag_saltire_plaza.jpg`); the three
+weak cathedrals (`catedral`, `catedral_en_obra`, `catedral_obra`); `iglesia_san_francisco` built with no church;
+and eight pairs or groups that cannot be told apart. The fixes are in the next section.
+
+## The fixes for the studio QA's note (branch `vista-3d-qa-landmarks`)
+
+Pictures: `18_qa_fixes_sheet_overview_1.jpg` to `_4.jpg` (the whole sheet, nine pages a picture, pages 1-9, 10-18,
+19-27, 23-31), `18_qa_fixes_sheet_p01.jpg` to `p16.jpg` (pages 1 to 16 at full size), `19_qa_fixes_city_plaza.jpg`,
+`_harbour.jpg`, `_all.jpg`. Frame reading: `fps3d_quick_qa_fixes.json`.
+
+Done, in the note's order:
+
+- **The sheet.** Pages are 32 by 26 tiles and the eye goes as near as the page's pieces allow; a piece nine tiles
+  or more a side has a page to itself; things two tiles a side or less go last on pages of their own; nothing is
+  laid near a page's foot, so no label falls off. 31 pages (was 10).
+- **Defences.** A bastion is taller (0.85 of the sprite's height, to 16 blocks) and comes to a point toward the eye
+  in three steps; the castle stands on a stepped mound; the sentry box is stone under a stone cap; gates have a
+  stepped arch with two door leaves and no red fleck; `puerta_alta` has a bell gable between equal towers;
+  `boca_puente_obra` has an unfinished wall head; floors are lifted off the cordon, so no stripes.
+- **Pairs.** `iglesia_san_francisco` is a white church with a three-bell gable beside its cloister;
+  `iglesia_compania` has a pediment and a white house with balconies against it; `iglesia_jesuitas` a pediment,
+  spires and tiled side chapels; `escombros` is a heap with charred beams, `solar` a staked plot; `piedras_obra`
+  is stone on a sledge, `materiales_obra` stone, timber, a barrel and tiles; `casa_moneda` is one tall floor of
+  stone with barred windows and a studded door, `aduana` a high arcade; `tinglado` has a hip roof on posts,
+  `mercado` white pillars, `portales_a` and `_b` are rows of three houses in their own colours over an arcade;
+  barrels are round with one lying, so they no longer look like `cajas`.
+- **Cathedrals.** The tower stands to the left of the front as the eye sees it on east-west plots too (the city's
+  cathedral is one); `catedral`'s tower is about twice the nave; the plain door has a thin wooden lintel;
+  `catedral_en_obra`'s walls and columns stand to the nave's height; `catedral_obra` is built as a cathedral
+  (tower stump, round window, roof in frame, scaffold); `catedral_herida` keeps its front and roof and is
+  breached in the side wall, rubble outside; `catedral_reparo` has plaster round the portal and stone at the corner.
+- **Ruins and works by what they were.** Walls in the building's colour; `ruina_iglesia` keeps its front and bell
+  gable; arches on `ruina_bodega` and `ruina_portales`; wheel and millstone on `ruina_molino`, millstone and beam
+  on `ruina_tahona`; `boqueron_ruina` is a squat tower with a gun, soot and a breach; `galera_quemada` a burnt
+  hull with oars; `ruina_trapiche` charred posts over rollers and a copper pan. Works have walls to height,
+  rafters, a scaffold, stone and tiles by; `obra_iglesia` a bell gable; `obra_bohio` and `obra_madera` are pole
+  frames, the first half thatched.
+- **Harbour.** The crane has a frame, a treadwheel and a jib with a load; the cabria's legs part; the anchor has
+  a stock, arms, flukes and rope; the shipyard hull has two strakes on and a raking stem.
+
+Measured: 9.3 ms a frame (108 fps), 683,480 triangles, plaza, shadow drawn once, 1920x1080, hidden Chrome, one
+reading. The gate (`tools/voxel/voxel.py check`) passes; `tests/test_voxel_kit.py` and `tests/test_structure.py`: 7 passed.
+
+Not done, or done weakly:
+
+- `catedral` has no lower aisle; `catedral_torre`'s tower has no second stage; `catedral_mayor` is still cool grey;
+  `catedral_reparo` has no treadwheel crane.
+- The arches on `ruina_bodega` hardly show; `ruina_casa_alta` is a thin stump; the bastion's point reads as steps,
+  not a leaning prow; the wall walk is as thin as before; `trinchera_pipas` and the cannon's wheels are untouched.
+- Cannon, anchor, crates and barrels are about twice their old size on the sheet and still small.
+- The city matters (arcade roof against the cathedral's tower, the battery's sand square, no wall between
+  bastions, plain brown cubes in the plaza, people at city zoom) are untouched.
+- Far sides were not looked at. Only the plaza, harbour and whole-city views were looked at in the city.
+- Not re-checked by the studio's QA. Colours remain placeholders; approval is Daniel's.
+
