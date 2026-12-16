@@ -34,6 +34,25 @@ and harbour views. An arcade is painted on the wall, not hollow. Every palace is
 and so is every church of one kind. The small ship and boats, and a few plain brown boxes on the plaza, are untouched.
 The two frame readings of the day were taken an hour apart, so only the triangle counts compare.
 
+## The cathedral and the houses of government, second cut
+
+*Daniel on the first cuts: "dont like cathedral, can you make sure it's closer to the 2d image ... also government
+buildings look sloppy check references". The first cuts are `05_` and `07_` above. The references are the game's own
+2D sprites in `static/buildings/`, set side by side here.*
+
+| File | What it shows | How it was taken |
+|---|---|---|
+| `12_reference_cathedral_2d.jpg` | The 2D cathedral: the great stone church, with its tower, without it, wounded, under repair, being built | the sprites, pasted side by side |
+| `12_second_cut_cathedral.jpg` | The same seven in blocks: ochre plaster between grey stone piers on a red base course, a pale carved portal in three tiers, a tile gable, the tower beside the front (finished under a dome, one stage of bells, a stump); the wounded one open to the sky with columns inside; the one under repair in bare stone with its roof in frame and a scaffold; the great church with a high nave, two aisles, a rose window, three doors and steps; the one being built as walls, columns and a portal arch | `python tools/qa/shots3d.py sheet4` |
+| `13_reference_government_2d.jpg` | The 2D houses of government | the sprites, pasted side by side |
+| `13_second_cut_government.jpg` | In blocks, each by its sprite: a hollow arcade on pillars; closed wooden balconies under tile and a flag (casa de gobierno); arches on both floors with a stone bell gable (cabildo mayor) or a bell turret (cabildo); a wooden gallery over the arcade under a hip roof (governor's palace, with dormer and flag; royal customs; palace); a plain block with a stone portal and a balcony to each window (Inquisition); stone with barred windows (mint); stone over arches (customs) | `python tools/qa/shots3d.py sheet5` |
+| `14_second_cut_city_plaza.jpg` | The plaza on the real map with the cathedral, the casa de gobierno and the cabildo mayor in their second cut. Compare `09_` | `python tools/qa/shots3d.py plaza` |
+
+What to hold against the second cuts: no frame reading was taken after them. On an east-west plot the cathedral's
+tower stands on the far side of the front, where the 2D picture has it on the near side. Carving is three plain tiers;
+arches are square-headed with a haunch; the arms are a plain stone panel. The other churches, the convents and the
+defences are still first cuts and were not checked against their sprites. One piece falls off the bottom of sheet 5.
+
 ## What to hold against these
 
 - The frame figure is one reading. Yesterday's last reading was 17.5 ms with almost the same triangle count (650,240),

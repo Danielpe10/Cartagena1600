@@ -282,31 +282,147 @@
       },
       {
         "prefix": [
-          "catedral_sin_torre"
+          "catedral_mayor"
         ],
-        "shape": "church",
-        "towers": 0
+        "shape": "cathedral",
+        "basilica": true,
+        "tower": "balustrade"
+      },
+      {
+        "prefix": [
+          "catedral_en_obra"
+        ],
+        "shape": "cathedral",
+        "works": true,
+        "tower": "merlon"
+      },
+      {
+        "prefix": [
+          "catedral_reparo"
+        ],
+        "shape": "cathedral",
+        "tower": "stub",
+        "bare": true,
+        "roof": "rafters",
+        "scaffold": true
       },
       {
         "prefix": [
           "catedral_herida"
         ],
-        "shape": "church",
-        "towers": 1,
-        "stump": true
+        "shape": "cathedral",
+        "tower": "stub",
+        "roof": "broken"
       },
       {
         "prefix": [
-          "catedral_en_obra",
-          "catedral_reparo"
+          "catedral_sin_torre"
         ],
-        "shape": "church",
-        "towers": 1,
-        "scaffold": true
+        "shape": "cathedral",
+        "tower": "open"
       },
       {
         "prefix": [
-          "catedral_mayor",
+          "catedral"
+        ],
+        "shape": "cathedral",
+        "tower": "dome"
+      },
+      {
+        "prefix": [
+          "casa_gobierno"
+        ],
+        "shape": "civic",
+        "arcade": true,
+        "hip": true,
+        "balconies": "boxes",
+        "arms": true,
+        "flag": true
+      },
+      {
+        "prefix": [
+          "cabildo_mayor"
+        ],
+        "shape": "civic",
+        "arcade": true,
+        "loggia": true,
+        "pillars": "stone_wall",
+        "bellgable": true,
+        "arms": true
+      },
+      {
+        "prefix": [
+          "cabildo"
+        ],
+        "shape": "civic",
+        "arcade": true,
+        "loggia": true,
+        "rail": true,
+        "pillars": "white",
+        "belfry": true
+      },
+      {
+        "prefix": [
+          "palacio_gobernador"
+        ],
+        "shape": "civic",
+        "walls": "cream",
+        "arcade": true,
+        "gallery": true,
+        "hip": true,
+        "dormer": true,
+        "flag": true,
+        "arms": true
+      },
+      {
+        "prefix": [
+          "aduana_real"
+        ],
+        "shape": "civic",
+        "walls": "cream",
+        "arcade": true,
+        "gallery": true,
+        "hip": true,
+        "arms": true
+      },
+      {
+        "prefix": [
+          "palacio_inquisicion"
+        ],
+        "shape": "civic",
+        "hip": true,
+        "balconies": "each",
+        "portal": true,
+        "arms": true,
+        "bars": true
+      },
+      {
+        "prefix": [
+          "palacio"
+        ],
+        "shape": "civic",
+        "arcade": true,
+        "gallery": true
+      },
+      {
+        "prefix": [
+          "casa_moneda"
+        ],
+        "shape": "civic",
+        "walls": "stone_wall",
+        "bars": true
+      },
+      {
+        "prefix": [
+          "aduana"
+        ],
+        "shape": "civic",
+        "walls": "stone_wall",
+        "pillars": "stone_wall",
+        "arcade": true
+      },
+      {
+        "prefix": [
           "iglesia_compania"
         ],
         "shape": "church",
@@ -331,7 +447,6 @@
       },
       {
         "prefix": [
-          "catedral",
           "iglesia"
         ],
         "shape": "church",
@@ -350,30 +465,6 @@
           "hospital"
         ],
         "shape": "convent"
-      },
-      {
-        "prefix": [
-          "cabildo"
-        ],
-        "shape": "palace",
-        "arcade": true,
-        "turret": true
-      },
-      {
-        "prefix": [
-          "casa_gobierno",
-          "palacio_gobernador",
-          "aduana"
-        ],
-        "shape": "palace",
-        "arcade": true
-      },
-      {
-        "prefix": [
-          "palacio",
-          "casa_moneda"
-        ],
-        "shape": "palace"
       },
       {
         "prefix": [
@@ -610,7 +701,7 @@
       "about": "A length of the wall. Colours and height are the bastion's."
     },
     "church": {
-      "about": "Churches and the cathedral (first cut): a nave under tile with buttresses, a stepped front with a great door, and what the rule says: 'towers' (0, 1 or 2), 'gable' (a bell gable), 'dome', 'stump' (the tower broken), 'scaffold'. 'nave' is the share of the sprite's height the nave takes; a tower takes all of it.",
+      "about": "Churches (first cut; the cathedral has its own shape since the same day): a nave under tile with buttresses, a stepped front with a great door, and what the rule says: 'towers' (0, 1 or 2), 'gable' (a bell gable), 'dome', 'stump' (the tower broken), 'scaffold'. 'nave' is the share of the sprite's height the nave takes; a tower takes all of it.",
       "wall": "#e4dac2",
       "stone": "#c2b391",
       "door": "#4a2f1c",
@@ -620,13 +711,35 @@
       "cross": "#3d2a1a",
       "nave": 0.6
     },
-    "palace": {
-      "about": "Houses of government and of the Crown (first cut): two floors, a stone plinth, a great door under the arms, one long balcony ('balcony': 0 for none); with 'arcade' an arch to every bay of the ground floor, with 'turret' the Cabildo's clock turret.",
-      "wall": "#ece3cc",
-      "stone": "#c2b391",
+    "cathedral": {
+      "about": "The cathedral, second cut (Daniel, 2026-12-16: closer to the 2D picture), read off static/buildings/catedral_*.png: ochre plaster between grey stone piers on a red base course, a pale carved portal in three tiers, a tile gable, and a tower standing beside the front. The rule says which: 'tower' (dome: finished, cream, under a dome; open: one stage of bells and no top; stub: a stump; merlon; balustrade), 'roof' (broken: the front half open to the sky; rafters: still in frame), 'bare' (stone not yet plastered), 'scaffold', 'basilica' (the great church in stone: a high nave between two aisles, a rose window, three doors, steps), 'works' (walls going up, columns standing).",
+      "plaster": "#d9a85c",
+      "base": "#b86f3f",
+      "stone": "#a9a08c",
+      "portal": "#e6dcc0",
+      "tower": "#e9e0c8",
+      "dome": "#ddd2b6",
       "door": "#4a2f1c",
       "dark": "#2e2620",
-      "arms": "#b3262b"
+      "bell": "#b08a3a",
+      "wood": "#a8825a",
+      "inside": "#5c5348",
+      "paving": "#c9bfa6"
+    },
+    "civic": {
+      "about": "Houses of government and of the Crown, second cut (Daniel, 2026-12-16: the first looked sloppy), each read off its sprite in static/buildings/. Two floors under tile. The rule says what it has: 'walls' (white, cream or stone_wall), 'arcade' (a hollow walk behind arches on pillars; 'pillars' names their colour), 'loggia' (arches on the upper floor too; 'rail' for a wooden rail in them), 'gallery' (a wooden gallery on posts over the arcade), 'hip' (a hip roof, else a gable), 'balconies' (boxes: two closed wooden ones under tile; each: one to a window), 'portal' (the door in a stone frame), 'bars', 'arms', 'flag', 'dormer', 'bellgable', 'belfry'.",
+      "white": "#f1ebdc",
+      "cream": "#e6dcc4",
+      "stone_wall": "#a9a08c",
+      "pillar": "#cbbf9f",
+      "wood": "#5b3a22",
+      "door": "#4a2f1c",
+      "dark": "#2e2620",
+      "arms": "#c9b88f",
+      "paving": "#d1c4a0",
+      "bell": "#b08a3a",
+      "flag": "#f3efe4",
+      "flag_cross": "#b3262b"
     },
     "convent": {
       "about": "Convents and the hospital (first cut): four wings round a cloister yard (with 'garden', a kitchen garden), a bell gable at the front. A plot too small for a yard is built as a plain palace.",
