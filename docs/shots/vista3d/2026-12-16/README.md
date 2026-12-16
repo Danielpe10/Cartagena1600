@@ -182,3 +182,54 @@ Not done, or still weak:
   plain brown cubes in the plaza) are untouched.
 - Only sheet pages 2 to 10 and 25 and three city views were looked at after these fixes. Not re-checked by QA.
 
+## Step 2.4: the city faults the kit can answer (branch `vista-3d-city-faults`)
+
+Pictures, all on the 1586 layer: `22_step24_plaza_before.jpg` (the plaza as merged in #88) and
+`22_step24_plaza_after.jpg`; `22_step24_street_after.jpg`, `_harbour_after.jpg`, `_all_after.jpg`;
+`22_step24_close_after_before_ground_fix.jpg` (stalls and the tree close, taken before the ground fix, so the dark
+patch still shows in it). Frame reading: `fps3d_quick_step24.json`.
+
+- **The plaza's centre (D2).** A stall is an awning of cloth on four posts, open all round, with a counter and
+  wares by its kind (`puesto_fruta`, `_pan`, `_tela`, `_portal`); it was a closed thatched box. Sacks, bales and
+  the hay rick have shapes; they were plain brown cubes.
+- **The dark rectangle (B3).** A small thing in the open (a stall, a tree, a heap of sacks) takes the ground of
+  the tiles around it, and so does the bare plot beside it, up to 14 tiles; it stood on a building's plot colour.
+  The list of such shapes is data (`ground.open_shapes`).
+- **The tree (D3).** The ceiba has a thick trunk and a crown in tiers kept inside its own plot (it was a slab 1.8
+  tiles wide on a 2 by 1.5 plot); the palm has a leaning trunk and drooping fronds.
+- **Fused roofs (A1).** A house stands 0.18 of a tile in from its plot (was 0.14; huts 0.08), eaves are shorter,
+  and each roof takes one of three shades by its place's hash (`kit.inset`, `kit.roof_tones`). The portales stop
+  0.3 of a tile short of what stands at either end, so the row no longer runs into the cathedral.
+
+### After studio QA of step 2.4 (`docs/reviews/2026-12-16_studio-qa_vista3d-step24.md`: ship with fixes)
+
+Fixed here, one fault of the list:
+
+- **Blocks bitten all over town (new, from the ground rule above).** The rule repainted block ground beside
+  every tree and bush. Now a small thing takes open ground only where more than half the tiles round it are
+  open (street, dock, plaza, market: `ground.open_tiles`), and a patch of bare plot becomes open ground only
+  when it is an island of up to 16 tiles with open tiles all round (`ground.open_island`). A tree in a
+  block's yard keeps the block's ground.
+- `22_step24_street_after.jpg` and `22_step24_plaza_after.jpg` were taken again after this fix (the street
+  picture QA saw was from before the first ground fix). `24_step24_qa_all_1600.jpg` is the 1600 layer after it.
+
+Not done from QA's list: houses still stand against the cathedral's long sides; roofs still meet at the
+plaza's lower left and on the 1600 layer; the roof shades are faint; the new small pieces do not yet match
+their sprites (awning as one sloping striped cloth, colour by kind, `puesto_maria` as a trestle table, sacks,
+bales, hay rick, ceiba, palm, bush). Looked at after the fix: plaza and street on the 1586 layer, plaza and
+whole city on the 1600 layer; no frame reading was taken after it and QA has not re-checked it.
+
+Measured: 17.2 ms a frame (58 fps), 507,344 triangles, plaza, shadow once, 1586 layer; the reading before this
+step on the same layer was 16.8 ms at 482,972. One reading each. Gate passes; 7 tests passed.
+
+To hold against it:
+
+- The 1586 layer has no fountain on the plaza, so the tree against the fountain (D3 as the QA wrote it) was not
+  seen; the 1600 layer was not rendered after this step.
+- Roofs of neighbours with ridges at right angles are now told apart by a gap and a shade; they still stand
+  close, and whether the QA passes A1 is not known.
+- Stalls stand where the map puts them: about sixteen on the square. The centre is open to the eye, not empty.
+- Houses are a little smaller on their plots everywhere in the city; that is a change to every street.
+- C1, E4, people at city zoom, the battery's sand square and the missing wall between bastions are untouched.
+- Not through QA. Colours are placeholders; approval is Daniel's.
+
