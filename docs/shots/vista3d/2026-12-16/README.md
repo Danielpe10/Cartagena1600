@@ -12,6 +12,28 @@ stood as a low grey block with a cube on it. The pictures of that are yesterday'
 | `03_sheet_page3_rubble_stacks_scaffold.jpg` | Page 3: `escombros` and `solar` (bare earth and stones), `materiales_obra` and `piedras_obra` (a stone pile and a timber stack), `andamio` (poles and plank decks) | the same |
 | `fps3d_quick_ruins_and_works.json` | Frame time at the plaza on the real map, hidden browser, frame cap off, 1920 by 1080: **12 ms (83 fps)** with the shadow drawn once; 650,276 triangles, 5 draw calls | `node tools/qa/fps3d.mjs http://127.0.0.1:5000 quick` |
 
+## Later the same day: first cuts of the defences, the landmarks and the harbour
+
+*Daniel on the sheet: "sheet 3 also looks like just boxes and 6 are all basically the same". Plan step 2.3. The
+pictures of before are `../2026-12-15/15_contact_sheet_second_*.jpg` and files `01_` to `03_` above (page 3 there
+still has the plain forts). No concept picture is approved for any of these: they go by the 2D sprite's size and by
+what each kind of building is known for, and are there to be judged and changed.*
+
+| File | What it shows | How it was taken |
+|---|---|---|
+| `04_first_cuts_sheet3_defences.jpg` | The castle (keep, flag, four sentry boxes, a gate), bastions and the battery (leaning walls, merlons, guns, one sentry box), the tower, two gates, two lengths of wall, the sentry box alone | `python tools/voxel/voxel.py sheet` |
+| `05_first_cuts_sheet4_cathedrals.jpg` | The cathedral's states: without its tower, tower broken, tower with a scaffold, with a dome | the same |
+| `06_first_cuts_sheet5_churches_convents.jpg` | Churches with one tower, two, or a bell gable; convents as four wings round a yard | the same |
+| `07_first_cuts_sheet6_palaces_quays_cranes.jpg` | Palaces, the Cabildo (clock turret), customs and mint: two floors, arches or windows below, one long balcony; the hospital as a small cloister; quays on piles; the treadwheel crane and the cabria | the same |
+| `08_first_cuts_sheet7_shipyard_small_things.jpg` | The shipyard (a hull in frame on the stocks), the open quay shed, cannon, cart, crates, barrels, anchor, the barricade of casks | the same |
+| `09_first_cuts_city_plaza.jpg`, `10_first_cuts_city_harbour.jpg`, `11_first_cuts_city_all.jpg` | The same shapes in the city on the real map | `python tools/qa/shots3d.py` |
+| `fps3d_quick_first_cuts.json` | Frame time at the plaza, same method: **13.3 ms (75 fps)**, 674,912 triangles (24,636 more than before the first cuts), 5 draw calls | `node tools/qa/fps3d.mjs http://127.0.0.1:5000 quick` |
+
+What to hold against the first cuts: I looked at sheet pages 3 and 6 at full size, the rest small, and at the plaza
+and harbour views. An arcade is painted on the wall, not hollow. Every palace is the same building at another size,
+and so is every church of one kind. The small ship and boats, and a few plain brown boxes on the plaza, are untouched.
+The two frame readings of the day were taken an hour apart, so only the triangle counts compare.
+
 ## What to hold against these
 
 - The frame figure is one reading. Yesterday's last reading was 17.5 ms with almost the same triangle count (650,240),

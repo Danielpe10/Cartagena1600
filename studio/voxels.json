@@ -128,7 +128,7 @@
   },
   "stone": "#bfae8a",
   "kinds": {
-    "about": "How a sprite id is built in stage 1. 'roof' picks the roof; 'body' is the wall material when it is not a lime-washed house. First match wins; ids are matched by prefix. A rule with 'shape' is not a house: it is built by its own shape (fountain, lantern), with its sizes and colours under 'props'. Since 2026-12-15 (studio QA of the kit): the pillory, wells, crosses, palisades, vats and open sheds have shapes of their own, and every building under construction ('obra') stands as unroofed walls. Since 2026-12-16 (Daniel: ruins and works looked the same): a ruin is broken, sooty walls of uneven height with fallen stones; a works is clean walls of one height with a scaffold and stacked materials; cleared plots, stacked materials and scaffolds have shapes too.",
+    "about": "How a sprite id is built in stage 1. 'roof' picks the roof; 'body' is the wall material when it is not a lime-washed house. First match wins; ids are matched by prefix. A rule with 'shape' is not a house: it is built by its own shape (fountain, lantern), with its sizes and colours under 'props'. Since 2026-12-15 (studio QA of the kit): the pillory, wells, crosses, palisades, vats and open sheds have shapes of their own, and every building under construction ('obra') stands as unroofed walls. Since 2026-12-16 (Daniel: ruins and works looked the same): a ruin is broken, sooty walls of uneven height with fallen stones; a works is clean walls of one height with a scaffold and stacked materials; cleared plots, stacked materials and scaffolds have shapes too. Also 2026-12-16, first cuts with no concept picture approved: defences, churches, palaces, convents, quays, cranes, the shipyard and the small things of a quay have shapes; a rule may carry what its shape reads (towers, gable, dome, stump, scaffold, arcade, turret, balcony, garden, keep, legs). The older rules for those ids further down are no longer reached.",
     "rules": [
       {
         "prefix": [
@@ -240,6 +240,208 @@
           "andamio"
         ],
         "shape": "scaffold"
+      },
+      {
+        "prefix": [
+          "castillo"
+        ],
+        "shape": "bastion",
+        "keep": true
+      },
+      {
+        "prefix": [
+          "baluarte",
+          "bateria",
+          "boca_puente"
+        ],
+        "shape": "bastion"
+      },
+      {
+        "prefix": [
+          "garita"
+        ],
+        "shape": "garita"
+      },
+      {
+        "prefix": [
+          "torreon"
+        ],
+        "shape": "tower"
+      },
+      {
+        "prefix": [
+          "puerta"
+        ],
+        "shape": "gate"
+      },
+      {
+        "prefix": [
+          "muralla"
+        ],
+        "shape": "rampart"
+      },
+      {
+        "prefix": [
+          "catedral_sin_torre"
+        ],
+        "shape": "church",
+        "towers": 0
+      },
+      {
+        "prefix": [
+          "catedral_herida"
+        ],
+        "shape": "church",
+        "towers": 1,
+        "stump": true
+      },
+      {
+        "prefix": [
+          "catedral_en_obra",
+          "catedral_reparo"
+        ],
+        "shape": "church",
+        "towers": 1,
+        "scaffold": true
+      },
+      {
+        "prefix": [
+          "catedral_mayor",
+          "iglesia_compania"
+        ],
+        "shape": "church",
+        "towers": 1,
+        "dome": true
+      },
+      {
+        "prefix": [
+          "iglesia_jesuitas"
+        ],
+        "shape": "church",
+        "towers": 2
+      },
+      {
+        "prefix": [
+          "iglesia_trinidad",
+          "iglesia_san_francisco"
+        ],
+        "shape": "church",
+        "towers": 0,
+        "gable": true
+      },
+      {
+        "prefix": [
+          "catedral",
+          "iglesia"
+        ],
+        "shape": "church",
+        "towers": 1
+      },
+      {
+        "prefix": [
+          "convento_huerta"
+        ],
+        "shape": "convent",
+        "garden": true
+      },
+      {
+        "prefix": [
+          "convento",
+          "hospital"
+        ],
+        "shape": "convent"
+      },
+      {
+        "prefix": [
+          "cabildo"
+        ],
+        "shape": "palace",
+        "arcade": true,
+        "turret": true
+      },
+      {
+        "prefix": [
+          "casa_gobierno",
+          "palacio_gobernador",
+          "aduana"
+        ],
+        "shape": "palace",
+        "arcade": true
+      },
+      {
+        "prefix": [
+          "palacio",
+          "casa_moneda"
+        ],
+        "shape": "palace"
+      },
+      {
+        "prefix": [
+          "muelle"
+        ],
+        "shape": "quay"
+      },
+      {
+        "prefix": [
+          "grua"
+        ],
+        "shape": "crane"
+      },
+      {
+        "prefix": [
+          "cabria"
+        ],
+        "shape": "crane",
+        "legs": true
+      },
+      {
+        "prefix": [
+          "astillero"
+        ],
+        "shape": "shipyard"
+      },
+      {
+        "prefix": [
+          "tinglado"
+        ],
+        "shape": "shed",
+        "roof": "thatch"
+      },
+      {
+        "prefix": [
+          "canon"
+        ],
+        "shape": "cannon"
+      },
+      {
+        "prefix": [
+          "carreta"
+        ],
+        "shape": "cart"
+      },
+      {
+        "prefix": [
+          "cajas"
+        ],
+        "shape": "crates"
+      },
+      {
+        "prefix": [
+          "barriles"
+        ],
+        "shape": "barrels"
+      },
+      {
+        "prefix": [
+          "ancla"
+        ],
+        "shape": "anchor"
+      },
+      {
+        "prefix": [
+          "trinchera"
+        ],
+        "shape": "barricade"
       },
       {
         "prefix": [
@@ -380,6 +582,107 @@
     },
     "shed": {
       "post": "#6b4a2a"
+    },
+    "bastion": {
+      "about": "Defences (first cut, 2026-12-16; no concept picture approved): bastions, batteries, the castle ('keep'), the wall, gates, the tower and the sentry box. A leaning wall in three courses, a cordon, a gun platform with merlons and guns. 'rise' is the share of the sprite's height the wall takes.",
+      "stone": "#b9aa88",
+      "cordon": "#cdbf9d",
+      "floor": "#a89878",
+      "garita": "#d6cbb0",
+      "cap": "#b5532f",
+      "dark": "#2e2620",
+      "pole": "#3d2a1a",
+      "flag": "#b3262b",
+      "rise": 0.6,
+      "min_blocks": 4,
+      "max_blocks": 12
+    },
+    "garita": {
+      "about": "The sentry box alone. Colours are the bastion's."
+    },
+    "tower": {
+      "about": "The torreon. Colours are the bastion's."
+    },
+    "gate": {
+      "about": "A city gate. Colours are the bastion's."
+    },
+    "rampart": {
+      "about": "A length of the wall. Colours and height are the bastion's."
+    },
+    "church": {
+      "about": "Churches and the cathedral (first cut): a nave under tile with buttresses, a stepped front with a great door, and what the rule says: 'towers' (0, 1 or 2), 'gable' (a bell gable), 'dome', 'stump' (the tower broken), 'scaffold'. 'nave' is the share of the sprite's height the nave takes; a tower takes all of it.",
+      "wall": "#e4dac2",
+      "stone": "#c2b391",
+      "door": "#4a2f1c",
+      "dark": "#2e2620",
+      "cap": "#b5532f",
+      "dome": "#c9a27a",
+      "cross": "#3d2a1a",
+      "nave": 0.6
+    },
+    "palace": {
+      "about": "Houses of government and of the Crown (first cut): two floors, a stone plinth, a great door under the arms, one long balcony ('balcony': 0 for none); with 'arcade' an arch to every bay of the ground floor, with 'turret' the Cabildo's clock turret.",
+      "wall": "#ece3cc",
+      "stone": "#c2b391",
+      "door": "#4a2f1c",
+      "dark": "#2e2620",
+      "arms": "#b3262b"
+    },
+    "convent": {
+      "about": "Convents and the hospital (first cut): four wings round a cloister yard (with 'garden', a kitchen garden), a bell gable at the front. A plot too small for a yard is built as a plain palace.",
+      "wall": "#e8dfc8",
+      "stone": "#c2b391",
+      "door": "#4a2f1c",
+      "dark": "#2e2620",
+      "yard": "#c9b88f",
+      "garden": "#7d9a54",
+      "plants": "#4f7a3a",
+      "rise": 0.6
+    },
+    "quay": {
+      "plank": "#8a6a44",
+      "pile": "#4f3a26",
+      "deck_blocks": 2
+    },
+    "crane": {
+      "about": "The treadwheel crane; with 'legs' on the rule, the cabria (two legs and a rope).",
+      "wood": "#6b4a2a",
+      "wheel": "#8a6a44",
+      "rope": "#d8c9a0",
+      "base": "#a8987a",
+      "min_blocks": 7,
+      "max_blocks": 11
+    },
+    "shipyard": {
+      "slip": "#b7a37a",
+      "wood": "#6b4a2a",
+      "rib": "#a8825a"
+    },
+    "cannon": {
+      "carriage": "#6b3f2a",
+      "wheel": "#3d2a1a",
+      "barrel": "#2f2f33"
+    },
+    "cart": {
+      "wood": "#8a6a44",
+      "wheel": "#3d2a1a",
+      "load": "#c9b27a"
+    },
+    "crates": {
+      "wood": "#a8825a",
+      "band": "#5b3a22"
+    },
+    "barrels": {
+      "wood": "#8a5f3a",
+      "hoop": "#3d2a1a",
+      "earth": "#7d6a4f"
+    },
+    "anchor": {
+      "iron": "#2f2f33",
+      "wood": "#6b4a2a"
+    },
+    "barricade": {
+      "about": "The trench of pipes: casks in a row, filled with earth. Colours are the barrels'."
     },
     "ruin": {
       "about": "A ruin: what is left of the walls, at uneven heights with gaps, soot at the broken tops, a burnt floor and fallen stones inside and at the foot. The wall colour is the rule's 'body' (stone or charred wood).",
