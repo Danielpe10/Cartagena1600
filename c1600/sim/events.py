@@ -90,6 +90,16 @@ class WorldEvent:
 #   - Inquisition tribunal records (fines, confiscations)
 #   - Dutch smuggling routes through Curaçao (dye, manufactured goods)
 
+YELLOW_FEVER = WorldEvent(
+    name="Yellow Fever Outbreak",
+    description=(
+        "La fiebre amarilla strikes the lower barrio — "
+        "workers scarce, production slows."
+    ),
+    labour_mult=0.5,
+    duration=3,
+)
+
 EVENT_TABLE: List[Tuple[float, WorldEvent]] = [
 
     # ── Shocks that hit supply ─────────────────────────────────────────────
@@ -133,15 +143,7 @@ EVENT_TABLE: List[Tuple[float, WorldEvent]] = [
     )),
 
     # ── Shocks that hit labour ────────────────────────────────────────────
-    (0.05, WorldEvent(
-        name="Yellow Fever Outbreak",
-        description=(
-            "La fiebre amarilla strikes the lower barrio — "
-            "workers scarce, production slows."
-        ),
-        labour_mult=0.5,
-        duration=3,
-    )),
+    (0.05, YELLOW_FEVER),
     (0.03, WorldEvent(
         name="Earthquake",
         description=(
@@ -244,12 +246,28 @@ HOLY_WEEK = WorldEvent(
 TREASURE_FLEET = WorldEvent(
     name="Spanish Treasure Fleet",
     description=(
-        "The flota arrives from Sevilla — "
-        "demand for fine cloth surges across the city."
+        "The flota arrives from Sevilla — sailors, soldiers and passengers "
+        "come ashore with silver to spend; rents climb."
     ),
-    demand_mult=1.8,
+    demand_mult=1.0,      # was 1.8 on everyone: the fleet's people now buy as their class (E42, town.fleet_land)
     duration=2,
 )
+
+
+def fleet_in_port(active_events: list) -> bool:
+    """Whether the fleet is in this turn: its calendar event is among the active ones."""
+    return any(getattr(ev, "name", None) == TREASURE_FLEET.name for ev in active_events)
+
+
+def fleet_fever(rng: random.Random, slum_index: float, active_events: list) -> Optional[WorldEvent]:
+    """The fleet's landing may bring yellow fever (FLEET_FEVER_CHANCE, more with crowding), unless an
+    outbreak is already running. One draw a landing. Returns the outbreak or None."""
+    from c1600.sim import config as _cfg
+    if any(getattr(ev, "name", None) == YELLOW_FEVER.name for ev in active_events):
+        return None
+    if rng.random() < _cfg.FLEET_FEVER_CHANCE * (1.0 + max(0.0, slum_index)):
+        return copy.deepcopy(YELLOW_FEVER)
+    return None
 
 
 # The turns, counted from the turn an event begins, on which its mark on a house's books is
@@ -294,8 +312,10 @@ def calendar_outlook(turn: int) -> List[str]:
         n = (_season(configured) - season_of(turn)) % year              # 0 = it was this turn
         return "was this turn" if n == 0 else "next turn" if n == 1 else "in {} turns".format(n)
     return ["Calendar:         season {} of {}. Holy Week {} (trade nearly stops); the fleet, "
-            "two years in three, {} (more buyers).".format(
-                season_of(turn), year, when(_cfg.CALENDAR_HOLY_WEEK_SEASON), when(_cfg.CALENDAR_FLEET_SEASON))]
+            "two years in three, {} (about {:,} people ashore while it stays: more buyers, dearer rents; "
+            "they sail with it).".format(
+                season_of(turn), year, when(_cfg.CALENDAR_HOLY_WEEK_SEASON), when(_cfg.CALENDAR_FLEET_SEASON),
+                _cfg.FLEET_PEOPLE)]
 
 
 # ---------------------------------------------------------------------------

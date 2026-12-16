@@ -155,6 +155,11 @@ class Town:
             "middle": config.STRATA_GOLD_SEED_MIDDLE,
             "high":   config.STRATA_GOLD_SEED_HIGH,
         }
+        # The fleet's people (E42, PLAN_FLEET_WATER_ABASTO_CENSOS.md §2): sailors, soldiers, passengers and
+        # fleet merchants ashore while the fleet is in. Not population: they buy, lodge and leave.
+        # fleet_stake is what each class's visitors brought from abroad and have not yet spent.
+        self.fleet_people: Dict[str, float] = {"poor": 0.0, "middle": 0.0, "high": 0.0}
+        self.fleet_stake:  Dict[str, float] = {"poor": 0.0, "middle": 0.0, "high": 0.0}
         # Rent that changed hands this turn, poor and middle to high (set by allocate_strata_income)
         self.rent_paid_this_turn: float = 0.0
         # Per-turn income breakdown for display (set by allocate_strata_income)
@@ -196,8 +201,87 @@ class Town:
         0.0 = everyone housed; 1.0 = entire population homeless.
         Drives happiness penalties, disease risk, and worker penalties.
         """
-        overflow = max(0, self.population - self.housing_capacity)
-        return overflow / max(1, self.population)
+        lodged = self.population + self.fleet_lodged
+        overflow = max(0, lodged - self.housing_capacity)
+        return overflow / max(1, lodged)
+
+    # ── The fleet's people (E42) ─────────────────────────────────────────────
+
+    @property
+    def fleet_ashore(self) -> float:
+        """How many of the fleet's people are in the city (0 when the fleet is away)."""
+        return sum((getattr(self, "fleet_people", None) or {}).values())   # getattr: a world saved before E42
+
+    @property
+    def fleet_lodged(self) -> float:
+        """The fleet's people who sleep ashore and so need a roof (FLEET_LODGED_SHARE)."""
+        return self.fleet_ashore * config.FLEET_LODGED_SHARE
+
+    def consumers(self, cls: str) -> float:
+        """People who buy as class `cls` this turn: its residents and the fleet's visitors of the class."""
+        return (self.population * self.strata_fracs.get(cls, 0.0)
+                + (getattr(self, "fleet_people", None) or {}).get(cls, 0.0))
+
+    @property
+    def consumer_population(self) -> float:
+        """Everyone who buys in the plaza this turn: residents and the fleet's people."""
+        return self.population + self.fleet_ashore
+
+    def consumer_fracs(self) -> Dict[str, float]:
+        """Each class's share of the buyers. With the fleet away it is strata_fracs itself."""
+        if self.fleet_ashore <= 0:
+            return self.strata_fracs
+        tot = max(1e-9, self.consumer_population)
+        return {c: self.consumers(c) / tot for c in self.strata_fracs}
+
+    def _fleet_books(self) -> None:
+        """A world saved before E42 has no fleet books: open them empty."""
+        if not hasattr(self, "fleet_people"):
+            self.fleet_people = {"poor": 0.0, "middle": 0.0, "high": 0.0}
+            self.fleet_stake = {"poor": 0.0, "middle": 0.0, "high": 0.0}
+
+    def fleet_land(self, stay_turns: int) -> float:
+        """The fleet's people come ashore: FLEET_PEOPLE by FLEET_PEOPLE_SHARE, each class with a stake
+        for the stay (FLEET_PURSE_PER_HEAD a turn) put into its purse. Returns the money brought; the
+        caller records it as coming from abroad."""
+        self._fleet_books()
+        if self.fleet_ashore > 0:
+            return 0.0
+        brought = 0.0
+        for c, share in config.FLEET_PEOPLE_SHARE.items():
+            n = config.FLEET_PEOPLE * share
+            stake = n * config.FLEET_PURSE_PER_HEAD[c] * max(1, int(stay_turns))
+            self.fleet_people[c] = n
+            self.fleet_stake[c] = stake
+            self.strata_gold[c] += stake
+            brought += stake
+        return brought
+
+    def fleet_spent(self) -> None:
+        """After the market: the visitors' share of each class's spending (by headcount) comes out of
+        their stake. The class's purse is one purse; this only keeps count of what they still hold."""
+        self._fleet_books()
+        spent = getattr(self, "strata_spent_this_turn", None) or {}
+        for c, n in self.fleet_people.items():
+            if n <= 0:
+                continue
+            share = n / max(1e-9, self.consumers(c))
+            self.fleet_stake[c] = max(0.0, self.fleet_stake[c] - spent.get(c, 0.0) * share)
+
+    def fleet_sail(self) -> float:
+        """The fleet sails and its people with it, taking what is left of their stake (never more
+        than the class's purse holds). Returns the money taken; the caller records it as leaving."""
+        self._fleet_books()
+        if self.fleet_ashore <= 0:
+            return 0.0
+        taken = 0.0
+        for c in self.fleet_people:
+            out = min(max(0.0, self.fleet_stake[c]), max(0.0, self.strata_gold[c]))
+            self.strata_gold[c] -= out
+            taken += out
+            self.fleet_people[c] = 0.0
+            self.fleet_stake[c] = 0.0
+        return taken
 
     @property
     def rent_pressure(self) -> float:
@@ -207,7 +291,7 @@ class Town:
         < 1.0 = surplus housing (rents stable / falling).
         > 1.0 = housing shortage (rents rising, slums forming).
         """
-        return self.population / max(1, self.housing_capacity)
+        return (self.population + self.fleet_lodged) / max(1, self.housing_capacity)
 
     @property
     def rent_per_turn(self) -> float:
@@ -936,19 +1020,20 @@ class Town:
         written for the classes at their usual size, DEMAND_SCALE_POP). A good no row names goes
         to the class config.CLASS_BUYER names, or else by headcount."""
         base = {"poor": config.STRATA_POOR_SHARE, "middle": config.STRATA_MIDDLE_SHARE, "high": config.STRATA_HIGH_SHARE}
+        fracs = self.consumer_fracs()                # the buyers: residents and the fleet's people (E42)
         out: Dict[str, Dict[str, float]] = {}
         goods = {g for r in config.STRATA_BASE_DEMAND.values() for g in r}
         for g in goods:
             w = {c: config.STRATA_BASE_DEMAND.get(c, {}).get(g, 0.0)
-                 * self.strata_fracs.get(c, 0.0) / max(1e-9, base[c]) for c in base}
+                 * fracs.get(c, 0.0) / max(1e-9, base[c]) for c in base}
             t = sum(w.values())
             if t > 0:
                 out[g] = {c: v / t for c, v in w.items()}
         for g, c in config.CLASS_BUYER.items():
             out.setdefault(g, {k: (1.0 if k == c else 0.0) for k in base})
         for g in set(BASE_PRICES) - set(out):
-            t = sum(self.strata_fracs.get(c, 0.0) for c in base)
-            out[g] = {c: self.strata_fracs.get(c, 0.0) / t for c in base} if t > 0 else dict(base)
+            t = sum(fracs.get(c, 0.0) for c in base)
+            out[g] = {c: fracs.get(c, 0.0) / t for c in base} if t > 0 else dict(base)
         return out
 
     def class_parts(self, demand: Dict[str, float]) -> Dict[str, Dict[str, float]]:
@@ -992,7 +1077,7 @@ class Town:
         """
         # Base scale — population-proportional, no wealth multiplier at this level.
         # Stratum-specific boosts are applied per-good below.
-        scale = (self.population / config.DEMAND_SCALE_POP) * demand_mult
+        scale = (self.consumer_population / config.DEMAND_SCALE_POP) * demand_mult   # residents and the fleet's people (E42)
 
         # ── Per-stratum savings fullness ────────────────────────────────
         caps = {
@@ -1196,7 +1281,7 @@ class Town:
             for _g, _q in _goods.items():
                 _direct.setdefault(_s, {})[_g] = _direct.get(_s, {}).get(_g, 0.0) + _q
         for stratum, goods_dict in _direct.items():
-            stratum_pop = self.population * self.strata_fracs.get(stratum, 0.0)
+            stratum_pop = self.consumers(stratum)
             for good, qty_per_1000 in goods_dict.items():
                 base_qty = qty_per_1000 * stratum_pop / 1000.0
                 if market is not None:
@@ -1309,6 +1394,9 @@ class Town:
             "rent_pressure":      round(self.rent_pressure, 3),
             "rent_per_turn":      round(self.rent_per_turn, 3),
             "rent_paid":          round(self.rent_paid_this_turn, 2),
+            # ── E42: the fleet's people ashore and what they still hold ───
+            "fleet_people":       {k: round(v) for k, v in (getattr(self, "fleet_people", None) or {}).items()},
+            "fleet_stake":        {k: round(v, 2) for k, v in (getattr(self, "fleet_stake", None) or {}).items()},
             # ── F2.3: disease state ───────────────────────────────────────
             "disease_outbreak_turns": self.disease_outbreak_turns,
             "disease_penalty":        round(self.disease_penalty, 3),
