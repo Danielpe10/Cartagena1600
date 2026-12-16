@@ -483,6 +483,24 @@ def spectate_page():
     return resp
 
 
+@bp.route("/vista3d")
+def vista3d_page():
+    """The city in blocks (docs/VISTA_3D_PLAN.md): a second view that reads the same routes as /spectate."""
+    resp = send_from_directory(os.path.join(_ROOT, "static"), "vista3d.html")
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
+@bp.route("/api/spectate/voxels")
+def spectate_voxels():
+    """studio/voxels.json, the 3D view's look, read on every call so an edit shows on reload."""
+    import json
+    with open(os.path.join(_ROOT, "studio", "voxels.json"), encoding="utf-8") as f:
+        resp = jsonify(json.load(f))
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
 # ---------------------------------------------------------------------------
 # Buildings as objects: fill every BUILDING block of the map with sprites
 # ---------------------------------------------------------------------------

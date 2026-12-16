@@ -15,7 +15,7 @@ What this fixes:
   of two servers sharing the port.
 - **You know which worktree is running.** It is the folder you set in `CARTAGENA_TREE` (default: the folder you run
   `docker compose` from). To check: `docker inspect cartagena-game --format "{{range .Mounts}}{{.Source}}{{end}}"`.
-- **No Windows venv.** Python 3.12 and the packages in `requirements.txt` are in the image.
+- **No Windows venv.** Python 3.12 and the packages in `requirements.txt` are in the image (as of the day it was built: an image built before 2026-12-15 has no `pytest-xdist`, and `tools/test_fast.py` fetches it for the run until the image is rebuilt).
 
 The code is not in the image: the worktree is mounted at `/app` when the container starts. Edits to the code are
 picked up on the next start, without a rebuild. Rebuild (`--build`) only when `requirements.txt` changes.
