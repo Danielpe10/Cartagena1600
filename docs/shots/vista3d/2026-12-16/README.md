@@ -53,6 +53,25 @@ tower stands on the far side of the front, where the 2D picture has it on the ne
 arches are square-headed with a haunch; the arms are a plain stone panel. The other churches, the convents and the
 defences are still first cuts and were not checked against their sprites. One piece falls off the bottom of sheet 5.
 
+## The remaining first cuts, checked against their sprites
+
+*Daniel: "check the remaining first cuts". Each was set beside its 2D sprite and changed where it did not follow it.*
+
+| File | What it shows | How it was taken |
+|---|---|---|
+| `15_reference_defences_2d.jpg`, `15_reference_churches_convents_hospitals_2d.jpg`, `15_reference_harbour_2d.jpg` | The 2D sprites | pasted side by side |
+| `15_checked_sheet3_defences.jpg` | The castle is now a mound, a square of curtain wall and a bastion at each corner, the flag in the yard, a ramp to the gate (it had a keep, which the sprite has not). The battery is a low grey ring with cut corners and a guardhouse under tile. The tall gate has a tower either side; the bridgehead being built has scaffolds; the tall wall has a wooden walk; only the tall bastion keeps a sentry box | `python tools/qa/shots3d.py sheet3` |
+| `15_checked_sheet4_cathedral.jpg` | The small cathedral in bare stone with a merlon tower and a great cross, as its sprite | `sheet4` |
+| `15_checked_sheet5_churches_convents_hospitals.jpg` | Santo Domingo ochre with piers, a round window and a tile-capped tower at the far end; the Trinidad white on an ochre base with a plain door, a cross and a tile-capped tower; the Jesuits' and the Company's in pink stone between two towers; San Francisco as a cloister with a garden; the convent's huerta as a long house with a gallery beside a walled kitchen garden; the hospital as a two-floor house over an arcade; the lazaret as a long low house with a porch, a bell and a fenced yard | `sheet5` |
+| `15_checked_sheet6_government_harbour.jpg` | The quay shed under tile with goods beneath; the cabria on three legs; the cannon with its shot; the barricade with earth and stakes | `sheet6` |
+| `16_checked_city_plaza.jpg`, `16_checked_city_harbour.jpg`, `16_checked_city_all.jpg` | The city on the real map after the check | `python tools/qa/shots3d.py plaza harbour all` |
+
+What to hold against the check: I looked at the four sheet pages together at reduced size, not each building enlarged.
+Known departures left in: the castle's bastions are square, not pointed; the bastions do not push a point out; San
+Francisco's chapel front and the Company's attached house are not built; the convent has one floor of cloister, not
+two; the crane has no timber frame under its wheel; the cathedral's tower on an east-west plot is still on the far
+side. No frame reading was taken.
+
 ## What to hold against these
 
 - The frame figure is one reading. Yesterday's last reading was 17.5 ms with almost the same triangle count (650,240),
