@@ -1468,6 +1468,41 @@
         "size": 0.8,
         "core": 0.35
       }
+    },
+    "seasons_about": "Day light by the turn's season (plan step 2.5; the season comes from the state's weather, 1 to 4: Cartagena's dry months first, then the rains, wettest last, as config.RAIN_ODDS_BY_SEASON has them). Each may give sky, fog, sun, ambient, sun_power (2.2 when left out) and sky_power (1.1). Placeholders until Daniel approves the light.",
+    "seasons": {
+      "1": {
+        "sky": "#8fc4ea",
+        "fog": "#d6e8f2",
+        "sun": "#fff4dc",
+        "ambient": "#8fa6b8",
+        "sun_power": 2.4,
+        "sky_power": 1.05
+      },
+      "2": {
+        "sky": "#9cc9e6",
+        "fog": "#cfe3ee",
+        "sun": "#fff0cf",
+        "ambient": "#8fa6b8",
+        "sun_power": 2.2,
+        "sky_power": 1.1
+      },
+      "3": {
+        "sky": "#a9c6d6",
+        "fog": "#cbdbe2",
+        "sun": "#f6ead2",
+        "ambient": "#8a9ea8",
+        "sun_power": 1.9,
+        "sky_power": 1.2
+      },
+      "4": {
+        "sky": "#a7b8c2",
+        "fog": "#c2ced3",
+        "sun": "#e9e2d2",
+        "ambient": "#84949c",
+        "sun_power": 1.55,
+        "sky_power": 1.3
+      }
     }
   },
   "concept": {
@@ -1496,5 +1531,14 @@
     "approved": "2026-12-15",
     "approved_for": "Buildings and light only (Daniel, 2026-12-15): house colours, the balcony-and-door house, roofs, light and ground tone. Not a target for landmarks, the wall and harbour, poor housing or people: each needs its own picture (docs/reviews/2026-12-15_studio-qa_vista3d-stage1.md).",
     "rejected": []
+  },
+  "camera": {
+    "about": "The follow camera (plan step 2.5; key c, or ?follow=1). 'distance' is how far the eye stands from the one it follows, in picture tiles; 'height' how high it looks from (0 is level, 1.15 is the city view's angle); 'dwell_s' how long it stays with one speaker before it may go to the next; 'cut_beyond' the distance past which it cuts to the next one and does not fly; 'ease' how quickly it keeps up; 'bubble_s' how long a spoken line stays up.",
+    "distance": 11,
+    "height": 0.7,
+    "dwell_s": 8,
+    "cut_beyond": 30,
+    "ease": 3,
+    "bubble_s": 9
   }
 }

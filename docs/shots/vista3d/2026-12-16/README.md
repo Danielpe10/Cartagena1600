@@ -215,3 +215,32 @@ To hold against it:
 - C1, E4, people at city zoom, the battery's sand square and the missing wall between bastions are untouched.
 - Not through QA. Colours are placeholders; approval is Daniel's.
 
+## Step 2.5: the follow camera, bubbles, day light by season (branch `vista-3d-follow`, on top of step 2.4)
+
+Pictures, 1586 layer: `23_step25_follow_view.jpg` (`/vista3d?shot=follow`), `23_step25_plaza_season1.jpg` and
+`23_step25_plaza_season4.jpg` (`?season=1` and `?season=4`). Frame reading: `fps3d_quick_step25.json`.
+
+- **The follow camera.** Key `c`, or `?follow=1` for a stream: the eye goes down to the street and keeps with one
+  head of house: whoever spoke last, once the one it is with has had eight seconds; with nobody speaking, one who
+  is out on an errand. It cuts when the next one is more than 30 tiles away and glides otherwise. Turning and
+  zooming by hand still work while it follows. `f` and `0` leave it. The top line says who is followed. Distances
+  and times are data (`camera` in `studio/voxels.json`).
+- **Bubbles.** A bubble carries the speaker's name, has a pointer down to the speaker (the QA's G3), and the one
+  followed has a larger bubble. In the follow view only the followed one's line and those near the eye show.
+- **Day light by season.** The state's season (1 dry to 4 wettest) picks sky, haze, sun and their strengths from
+  `light.seasons`; the light eases over a second or two. The sun does not move, so the shadow is not redrawn.
+  `?season=N` shows a season without waiting for it.
+- `tools/qa/shots3d.py` knows the view `follow`.
+
+Measured: 16.1 ms a frame (62 fps), 507,344 triangles, plaza, shadow once, 1586 layer, follow off. One reading.
+Gate passes; 7 tests passed.
+
+To hold against it:
+
+- Seen in still pictures only. Nobody has watched the camera move, cut or ease, or pressed the keys, in a browser.
+- In the still of the follow view every line spoken so far is kept up, so bubbles crowd at the back; in a run a
+  line stays nine seconds. Bubbles are not kept from overlapping each other.
+- In the 1586 city most heads of house stand at their farms, so the follow view shows fields more than streets.
+- No rain is drawn, and there is no dawn, dusk or night: the season changes the day's light and nothing else.
+- The four seasons' colours are first guesses. Not through QA. Approval of the light is Daniel's.
+

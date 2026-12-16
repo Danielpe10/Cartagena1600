@@ -1354,8 +1354,64 @@ function applyState(s, first) {
     } else a.plan.push({ to: home, dwell: 0 });
   }
   if (!actors.has('El Gobernador') && s.palace) makeActor('El Gobernador', 'gobernador', vis(s.palace, 1), true);
+  const season = +Q.get('season') || (s.weather || {}).season || 0;   // ?season=N: look at a season's light without waiting for it
+  if (season && season !== seasonNow) setSeason(season, first);
   renderHud();
   takeThoughts(s.thoughts);
+}
+/* The follow camera (plan step 2.5; key c, or ?follow=1): the eye goes down to the street and keeps with one head of
+   house: whoever spoke last, once the one it is with has had the time in camera.dwell_s; with nobody speaking, a head
+   of house who is out on an errand. It moves the eye and what it looks at by the same step, so turning and zooming by
+   hand still work while it follows. */
+let follow = false, followed = null, followSince = 0, speaker = null, speakerAt = 0;
+function setFollow(on) {
+  follow = on; followed = null;
+  document.body.classList.toggle('following', on);
+  if (!on) renderHud();
+}
+function pickFollowed(now) {
+  const C = VOX.camera || {}, dwell = (C.dwell_s || 8) * 1000;
+  if (followed && now - followSince < dwell) return;
+  let next = null;
+  if (speaker && speaker !== followed && now - speakerAt < 30000) next = speaker;
+  else if (!followed || (!followed.path.length && now - followSince > 3 * dwell)) {   // nobody new has spoken: someone who is out walking
+    const out = [...actors.values()].filter(a => a.house && a.path.length);
+    next = out.length ? out[Math.floor(now / dwell) % out.length] : (followed || actors.values().next().value || null);
+  }
+  if (next && next !== followed) {
+    const first = !followed, far = followed && Math.hypot(next.x - followed.x, next.z - followed.z) > (C.cut_beyond || 30);
+    followed = next; followSince = now;
+    if (first || far) {                                             // a cut, not a flight across the city
+      const d = first ? null : camera.position.clone().sub(controls.target);
+      controls.target.set(next.x, 0.6, next.z);
+      if (d) camera.position.copy(controls.target).add(d);
+      else camera.position.copy(controls.target).addScaledVector(new THREE.Vector3(1, C.height || 0.7, 1).normalize(), C.distance || 11);
+    }
+    renderHud();
+  }
+}
+function updateFollow(dt, now) {
+  pickFollowed(now);
+  if (!followed) return;
+  const k = 1 - Math.exp(-dt * ((VOX.camera || {}).ease || 3)), dx = (followed.x - controls.target.x) * k, dz = (followed.z - controls.target.z) * k;
+  controls.target.x += dx; controls.target.z += dz; camera.position.x += dx; camera.position.z += dz;
+}
+/* Day light from the turn's season (plan step 2.5): light.seasons in studio/voxels.json gives each season its sky, haze,
+   sun and strengths; the light eases to them. The sun does not move, so the city's shadow is not drawn again. */
+const lightGoal = { sky: new THREE.Color(), fog: new THREE.Color(), sun: new THREE.Color(), ambient: new THREE.Color(), sunPower: 2.2, skyPower: 1.1, on: false };
+let seasonNow = 0;
+function setSeason(n, at_once) {
+  const L = VOX.light, S = ((L.seasons || {})[String(n)]) || {};
+  seasonNow = n;
+  lightGoal.sky.set(S.sky || L.sky); lightGoal.fog.set(S.fog || L.fog); lightGoal.sun.set(S.sun || L.sun); lightGoal.ambient.set(S.ambient || L.ambient);
+  lightGoal.sunPower = S.sun_power == null ? 2.2 : S.sun_power; lightGoal.skyPower = S.sky_power == null ? 1.1 : S.sky_power; lightGoal.on = true;
+  if (at_once) easeLight(1);
+}
+function easeLight(k) {
+  if (!lightGoal.on) return;
+  scene.background.lerp(lightGoal.sky, k); if (scene.fog) scene.fog.color.lerp(lightGoal.fog, k);
+  sun.color.lerp(lightGoal.sun, k); hemi.color.lerp(lightGoal.sky, k); hemi.groundColor.lerp(lightGoal.ambient, k);
+  sun.intensity += (lightGoal.sunPower - sun.intensity) * k; hemi.intensity += (lightGoal.skyPower - hemi.intensity) * k;
 }
 function takeThoughts(list) {
   for (const t of list || []) {
@@ -1364,8 +1420,9 @@ function takeThoughts(list) {
     const a = actors.get(t.name);
     if (!a || !t.voice) continue;
     if (!a.bubble) { a.bubble = document.createElement('div'); a.bubble.className = 'bubble'; $('labels').appendChild(a.bubble); }
-    a.bubble.textContent = '«' + t.voice + '»';
-    a.bubbleUntil = performance.now() + 9000;
+    a.bubble.innerHTML = '<b>' + esc(t.name) + '</b>«' + esc(t.voice) + '»';
+    a.bubbleUntil = SHOT === 'follow' ? Infinity : performance.now() + ((VOX.camera || {}).bubble_s || 9) * 1000;   // a still picture of the follow view keeps the last line up
+    speaker = a; speakerAt = performance.now();
   }
 }
 
@@ -1406,9 +1463,9 @@ function place(el, a, lift) {
 function renderLabels(now) {
   const near = camera.position.distanceTo(controls.target) < 90;
   for (const a of actors.values()) {                               // a name shows only near the eye: no tags through walls
-    const close = near && Math.hypot(a.x - camera.position.x, a.z - camera.position.z) < 28;
-    if (a.tag) { if (close) place(a.tag, a, 0.15); else a.tag.classList.add('hide'); }
-    if (a.bubble) { if (now < a.bubbleUntil) place(a.bubble, a, 0.45); else a.bubble.classList.add('hide'); }
+    const close = near && Math.hypot(a.x - camera.position.x, a.z - camera.position.z) < 28, mine = follow && a === followed, said = a.bubble && now < a.bubbleUntil;
+    if (a.tag) { if ((close || mine) && !said) place(a.tag, a, 0.15); else a.tag.classList.add('hide'); }   // the bubble carries the name while it shows
+    if (a.bubble) { a.bubble.classList.toggle('main', mine); if (said && (!follow || mine || close)) place(a.bubble, a, 0.3); else a.bubble.classList.add('hide'); }
   }
 }
 let fps = 0;
@@ -1417,7 +1474,7 @@ function renderHud() {
   const s = state || {}, c = s.city || {};
   $('hud').innerHTML = 'Cartagena ' + esc(s.year || 1600) + ' · <b>Turno ' + esc(s.turn || 0) + '</b> · ' +
     'población ' + esc(c.population || 0) + ' · casas ' + esc(c.houses || 0) +
-    (paused ? ' · <b>pausa</b>' : '') + (ended ? ' · ' + esc(ended) : '') + (SHOW_FPS ? ' · ' + fps + ' fps' : '');
+    (follow && followed ? ' · siguiendo a <b>' + esc(followed.name) + '</b>' : '') + (paused ? ' · <b>pausa</b>' : '') + (ended ? ' · ' + esc(ended) : '') + (SHOW_FPS ? ' · ' + fps + ' fps' : '');
 }
 
 /* ---------------------------------------------------------------- turns */
@@ -1492,14 +1549,16 @@ const SHOTS = {                                                     // fixed vie
   plaza: () => goPlaza(),
   close: () => { goPlaza(); look(controls.target.x, controls.target.z, 12); },
   harbour: () => { const d = (MAP.landmarks || {}).dock || [9, 38]; look(d[0] * VS, d[1] * VS, 30); },
+  follow: () => { goPlaza(); setFollow(true); },
   street: () => { goPlaza(); controls.target.y = 0; camera.position.set(controls.target.x + 7, 2.2, controls.target.z + 9); controls.update(); },
 };
 
 window.addEventListener('keydown', e => {
   if (e.key === ' ') { paused = !paused; renderHud(); e.preventDefault(); }
   else if (e.key === 'ArrowRight') step();
-  else if (e.key === 'f') fitAll();
-  else if (e.key === '0') goPlaza();
+  else if (e.key === 'c') setFollow(!follow);
+  else if (e.key === 'f') { setFollow(false); fitAll(); }
+  else if (e.key === '0') { setFollow(false); goPlaza(); }
   else if (e.key === '+' || e.key === '=') SPEED = Math.max(3, SPEED - 1);
   else if (e.key === '-') SPEED = Math.min(60, SPEED + 1);
 });
@@ -1544,6 +1603,7 @@ async function boot() {
   }
   await loadMap();
   (SHOTS[SHOT] || SHOTS[Q.get('view')] || goPlaza)();
+  if (Q.get('follow') === '1') setFollow(true);
   spawnCrowd();
   state = await getJSON('/api/spectate/state?since=0');
   applyState(state, true);
@@ -1563,6 +1623,8 @@ async function boot() {
     if (now - fpsAt > 1000) { fps = Math.round(frames * 1000 / (now - fpsAt)); frames = 0; fpsAt = now; document.body.dataset.fps = fps; if (SHOW_FPS) renderHud(); }
     if (!paused && !stepping && now - turnStart > SPEED * 1000) step();
     if (MOVE) for (const a of actors.values()) moveActor(a, dt, now, now);
+    if (follow) updateFollow(dt, now);
+    easeLight(Math.min(1, dt * 0.8));
     updatePeople(); updateBlobs();
     const t1 = PERF ? performance.now() : 0;
     controls.update();

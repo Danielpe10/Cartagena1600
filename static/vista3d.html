@@ -19,6 +19,11 @@
   .bubble { position: absolute; transform: translate(-50%, -100%); max-width: 260px; white-space: normal;
             background: #fffdf4; color: #1e160e; border: 2px solid #1e160e; border-radius: 6px; padding: 4px 7px;
             font-size: 12px; }
+  .bubble b { display: block; font-size: 10px; letter-spacing: .04em; text-transform: uppercase; color: #7a4a22; }
+  .bubble::after { content: ''; position: absolute; left: 50%; bottom: -9px; margin-left: -7px; border: 7px solid transparent;
+                   border-top-color: #1e160e; border-bottom: 0; }   /* the pointer down to the one who speaks */
+  .bubble.main { max-width: 360px; font-size: 16px; padding: 7px 11px; z-index: 2; }
+  .bubble.main b { font-size: 12px; }
   .hide { display: none; }
 </style>
 <script type="importmap">
@@ -32,7 +37,7 @@
 <div id="stage"></div>
 <div id="labels"></div>
 <div id="hud">Cartagena 1600 · cargando…</div>
-<div id="help">arrastrar: girar · rueda: acercar · clic derecho: mover · espacio: pausa · →: turno · f: toda la ciudad</div>
+<div id="help">arrastrar: girar · rueda: acercar · clic derecho: mover · espacio: pausa · →: turno · c: seguir a quien habla · f: toda la ciudad · 0: la plaza</div>
 <script type="module" src="/static/vista3d/main.js"></script>
 </body>
 </html>
