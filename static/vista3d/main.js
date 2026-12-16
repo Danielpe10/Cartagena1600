@@ -135,6 +135,7 @@ function findPath(from, to, salt) {                                // breadth-fi
 /* ---------------------------------------------------------------- the city as boxes */
 const boxes = [];                                                  // [x0, y0, z0, x1, y1, z1, colour, jitter]
 const box = (x0, y0, z0, x1, y1, z1, col, jit = 0) => boxes.push([x0, y0, z0, x1, y1, z1, col, jit]);
+const dynBoxes = [], movers = [];                                    // what moves: the boxes of ships and trees, and for each thing its run of boxes [kind, first, count, salt, top]
 const lamps = [];                                                  // what glows at night: [x0, y0, z0, x1, y1, z1, salt, torch]; filled as the city is built
 const lamp = (x0, y0, z0, x1, y1, z1, salt, torch) => lamps.push([x0, y0, z0, x1, y1, z1, salt, torch ? 1 : 0]);
 
@@ -1217,6 +1218,11 @@ function buildBattery(p) {                                          // the low b
 const SHAPES = { ruintower: buildRuinTower, wreck: buildWreck, burntshed: buildBurntShed, row: buildRow, friary: buildFriary, castle: buildCastle, battery: buildBattery, lazaret: buildLazaret, bastion: buildBastion, garita: buildGarita, tower: buildTower, gate: buildGate, rampart: buildRampart, church: buildChurch, cathedral: buildCathedral, civic: buildCivic, convent: buildConvent,
   quay: buildQuay, crane: buildCrane, shipyard: buildShipyard, cannon: buildCannon, cart: buildCart, crates: buildCrates, barrels: buildBarrels, anchor: buildAnchor, barricade: buildBarricade,
   stall: buildStall, sacks: buildSacks, fountain: buildFountain, lantern: buildLantern, column: buildColumn, well: buildWell, cross: buildCross, fence: buildFence, vats: buildVats, shed: buildShed, ruin: buildRuin, works: buildWorks, rubble: buildRubble, stack: buildStack, scaffold: buildScaffold };  // voxels.json kinds.rules -> 'shape'
+function mover(kind, n0, p) {                                       // what was just built moves: its boxes leave the still city for the moving mesh
+  const mine = boxes.splice(n0); if (!mine.length) return;
+  movers.push([kind, dynBoxes.length, mine.length, hash(p.sprite + ':' + p.c + ',' + p.r) % 6283 / 1000, Math.max(...mine.map(b => b[4]))]);
+  for (const b of mine) dynBoxes.push(b);
+}
 function buildPlacements() {
   for (const p of MAP.placements || []) {
     const sp = SPR[p.sprite];
@@ -1224,13 +1230,13 @@ function buildPlacements() {
     const H = heightOf(p, sp);
     const shape = SHAPES[ruleFor(p.sprite).shape];
     if (shape) shape(p, H, ruleFor(p.sprite));
-    else if (p.ship || sp.kind === 'ships') buildShip(p, H);
-    else if (/objects/.test(sp.kind || '') && !/^(andamio|boqueron|galera|trinchera|escombros|solar|pozo_grande|catedral_obra|empalizada)/.test(p.sprite)) buildProp(p, sp, H);
+    else if (p.ship || sp.kind === 'ships') { const n0 = boxes.length; buildShip(p, H); mover('ship', n0, p); }
+    else if (/objects/.test(sp.kind || '') && !/^(andamio|boqueron|galera|trinchera|escombros|solar|pozo_grande|catedral_obra|empalizada)/.test(p.sprite)) { const n0 = boxes.length; buildProp(p, sp, H); if (p.sprite === 'ceiba' || p.sprite === 'palma') mover('tree', n0, p); }
     else buildHouse(p, sp, ruleFor(p.sprite), H);
   }
 }
 function buildCity() {
-  boxes.length = 0; lamps.length = 0; lampsDirty = true;
+  boxes.length = 0; lamps.length = 0; lampsDirty = true; dynBoxes.length = 0; movers.length = 0;
   buildGround();
   buildPlacements();
   if (cityMesh) { scene.remove(cityMesh); cityMesh.geometry.dispose(); cityMesh.material.dispose(); }
@@ -1248,6 +1254,11 @@ function buildCity() {
   });
   cityMesh.castShadow = true; cityMesh.receiveShadow = true;
   scene.add(cityMesh);
+  if (moverMesh) { scene.remove(moverMesh); moverMesh.geometry.dispose(); moverMesh.material.dispose(); }
+  moverMesh = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ vertexColors: false }), Math.max(1, dynBoxes.length));
+  dynBoxes.forEach((b, i) => { col.set(b[6]); if (b[7]) col.offsetHSL(0, 0, b[7]); moverMesh.setColorAt(i, col); });
+  moverMesh.count = dynBoxes.length; moverMesh.castShadow = true; moverMesh.receiveShadow = true; moverMesh.frustumCulled = false;
+  scene.add(moverMesh); updateMovers(0, true);
   // the sea beyond the map, a block under the street
   if (!scene.getObjectByName('sea')) {
     const sea = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000), new THREE.MeshLambertMaterial({ color: (VOX.ground['0'] || ['#2f7fa8'])[0] }));
@@ -1288,10 +1299,11 @@ function updatePeople() {
     peopleMesh.count = n; if (peopleMesh.instanceColor) peopleMesh.instanceColor.needsUpdate = true;
     peopleDirty = false;
   }
-  let i = 0;
+  let i = 0; const goIn = (((VOX.weather || {}).rain || {}).go_in || 0) * RAIN;
   for (const a of actors.values()) {
     a.g.updateMatrixWorld(true);
-    for (const p of a.g.userData.parts) peopleMesh.setMatrixAt(i++, pMat.copy(p.matrixWorld).scale(p.userData.size));
+    const inside = a.in = !a.house && (a.salt % 100) / 100 < goIn;   // in a squall most of the townsfolk go in (the 2D view's rule); heads of house keep to their errands
+    for (const p of a.g.userData.parts) { pMat.copy(p.matrixWorld).scale(p.userData.size); if (inside) pMat.makeScale(0, 0, 0); peopleMesh.setMatrixAt(i++, pMat); }
   }
   peopleMesh.instanceMatrix.needsUpdate = true;
 }
@@ -1335,7 +1347,7 @@ function updateBlobs() {
     scene.add(blobs);
   }
   let i = 0;
-  for (const a of actors.values()) { blobM.makeTranslation(a.x, 0.02, a.z); blobs.setMatrixAt(i++, blobM); }
+  for (const a of actors.values()) { blobM.makeTranslation(a.x, a.in ? -50 : 0.02, a.z); blobs.setMatrixAt(i++, blobM); }
   blobs.count = i; blobs.instanceMatrix.needsUpdate = true;
 }
 function makeActor(name, kind, at, house) {
@@ -1542,6 +1554,38 @@ function easeLight(k) {                                             // the day's
    moonlight, and lights come on: a window in the houses where someone is home, and the lanterns, which flicker.
    They go out at dawn, in the first part of the next day. ?day=0..1 holds a moment of the day, to look at it. */
 const DAY_FORCED = Q.get('day');
+let moverMesh = null, splashMesh = null, splashes = [];
+function updateMovers(now, still) {                                 // ships ride the swell; trees lean with the wind, the crown more than the trunk (the 2D view's, FX plan stage 1)
+  if (!moverMesh) return;
+  const Mv = (VOX.weather || {}).movers || {}, bob = still ? 0 : (Mv.bob == null ? 0.05 : Mv.bob), lean = still ? 0 : (Mv.lean == null ? 0.05 : Mv.lean) + (Mv.lean_wind == null ? 0.16 : Mv.lean_wind) * WIND;
+  for (const [kind, i0, n, salt, top] of movers) {
+    const dy = kind === 'ship' ? Math.sin(now / 900 + salt) * bob : 0, sway = kind === 'tree' ? lean * (0.75 + 0.25 * Math.sin(now / 700 + salt)) : 0;
+    for (let i = i0; i < i0 + n; i++) {
+      const b = dynBoxes[i], yc = (b[1] + b[4]) / 2, f = top > 0 ? Math.max(0, yc / top) : 0;
+      vP.set((b[0] + b[3]) / 2 + sway * f * f * top, yc + dy, (b[2] + b[5]) / 2); vS.set(Math.max(1e-3, b[3] - b[0]), Math.max(1e-3, b[4] - b[1]), Math.max(1e-3, b[5] - b[2]));
+      moverMesh.setMatrixAt(i, m4.compose(vP, q0, vS));
+    }
+  }
+  moverMesh.instanceMatrix.needsUpdate = true;
+}
+function updateSplashes(now) {                                      // where the rain lands: a small pale square that opens and is gone, on the ground and on the sea
+  const R = (VOX.weather || {}).rain || {}, want = R.splashes == null ? 500 : R.splashes;
+  if (!splashMesh) {
+    for (let k = 0; k < want; k++) splashes.push([Math.random(), Math.random(), Math.random(), 0.7 + Math.random() * 0.6]);
+    splashMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.01, 1), new THREE.MeshBasicMaterial({ color: R.color || '#dfe8f2', transparent: true, opacity: 0.45, depthWrite: false }), Math.max(1, want));
+    splashMesh.frustumCulled = false; scene.add(splashMesh);
+  }
+  splashMesh.visible = RAIN > 0.05;
+  if (!splashMesh.visible) return;
+  const show = Math.max(1, Math.floor(splashes.length * RAIN)), dist = camera.position.distanceTo(controls.target), S = Math.max(10, Math.min(90, dist * 1.1)), gx = controls.target.x, gz = controls.target.z;
+  const sea = (VOX.ground['0'] || [0, -1])[1] * B + 0.014, size = (R.splash == null ? 0.16 : R.splash) * Math.max(1, S / 40);
+  for (let i = 0; i < show; i++) {
+    const P = splashes[i], u = ((now / 420) * P[3] + P[2]) % 1, x = gx + ((P[0] * S - gx) % S + S) % S - S / 2, z = gz + ((P[1] * S - gz) % S + S) % S - S / 2;
+    const wet = x < 0 || z < 0 || x >= COLS || z >= ROWS || tileAt(Math.floor(x), Math.floor(z)) === T.WATER, k = Math.max(0.001, size * u * (1 - u) * 4);
+    vP.set(x, wet ? sea : 0.03, z); vS.set(k, 1, k); splashMesh.setMatrixAt(i, m4.compose(vP, q0, vS));
+  }
+  splashMesh.count = show; splashMesh.instanceMatrix.needsUpdate = true;
+}
 let NIGHT = 0, DAYP = 0.4, lampsDirty = true, lampMesh = null, poolMesh = null;
 function nightAt(p) {
   const N = (VOX.weather || {}).night || {}, dawn = N.dawn || 0.08, fall = N.fall || 0.80, full = N.full || 0.90;
@@ -1623,6 +1667,7 @@ function renderLabels(now) {
   const near = camera.position.distanceTo(controls.target) < 90;
   for (const a of actors.values()) {                               // a name shows only near the eye: no tags through walls
     const close = near && Math.hypot(a.x - camera.position.x, a.z - camera.position.z) < 28, mine = follow && a === followed, said = a.bubble && now < a.bubbleUntil;
+    if (a.in) { if (a.tag) a.tag.classList.add('hide'); if (a.bubble) a.bubble.classList.add('hide'); continue; }
     if (a.tag) { if ((close || mine) && !said) place(a.tag, a, 0.15); else a.tag.classList.add('hide'); }   // the bubble carries the name while it shows
     if (a.bubble) { a.bubble.classList.toggle('main', mine); if (said && (!follow || mine || close)) place(a.bubble, a, 0.3, mine ? 190 : 140); else a.bubble.classList.add('hide'); }
   }
@@ -1784,7 +1829,7 @@ async function boot() {
     if (!paused && !stepping && now - turnStart > SPEED * 1000) step();
     if (MOVE) for (const a of actors.values()) moveActor(a, dt, now, now);
     if (follow) updateFollow(dt, now);
-    updateWeather(dt, now); updateNight(now);
+    updateWeather(dt, now); updateNight(now); updateMovers(now, !!SHOT && Q.get('wind') !== '1'); updateSplashes(now);   // a fixed shot holds ships and trees still, so two pictures can be compared (?wind=1 to see them moved)
     if (AMB) Ambience.setMood({ wind: WIND, rain: RAIN, night: DAYP > 0.86, dawn: DAYP < 0.12 });
     easeLight(Math.min(1, dt * 0.8));
     updatePeople(); updateBlobs();

@@ -351,3 +351,27 @@ townsfolk going in and crews stopping in a squall, boats coming home, sounds tie
 Seen in still pictures only. The sound was not heard: the test browser has no ears; a 20 s run with it
 loaded, in rain and following, logged no error. No frame reading at night. Gate passes; 7 tests passed.
 Not reviewed by QA.
+
+## Ships, trees, splashes and the squall's empty streets (branch `vista-3d-life`)
+
+A third batch of the 2D view's effects (`docs/FX_PLAN.md`, stages 1 and 4):
+
+- **Ships ride the swell** and **trees lean with the wind**, the crown more than the trunk. Their boxes are
+  taken out of the still city into a small mesh of their own, so only they are moved each frame.
+  `29_life_tree_in_wind.jpg`.
+- **Splashes** where the rain lands, on the ground and on the sea. `29_life_plaza_rain_splashes.jpg`,
+  `29_life_harbour_rain.jpg`.
+- **In a squall most of the townsfolk go in** (seven in ten at a full one, the 2D view's share); heads of
+  house keep to their errands.
+- Numbers are data (`studio/voxels.json`, `weather.movers` and `weather.rain`), placeholders until Daniel
+  approves the look. A fixed shot holds ships and trees still so pictures compare (`?wind=1` moves them).
+
+Measured: 9.9 ms a frame (101 fps), 522,188 triangles, plaza, shadow once, one reading
+(`fps3d_quick_life.json`). Three live frames of the harbour 0.45 s and 1.35 s apart differed in 22,473 and
+13,423 pixels, so things do move; what the motion looks like was not watched. The shadows of ships and
+trees stay where they were drawn. Townsfolk vanish and come back where they stand; they do not walk to a
+door. Gate passes; 7 tests passed. Not reviewed by QA.
+
+Still not brought over from the 2D view: cloud shadows, building crews stopping and boats coming home in a
+squall (this view has neither crews nor boats yet), sounds tied to places and events, lights at inns, gates
+and piers.
