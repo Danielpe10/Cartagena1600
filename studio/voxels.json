@@ -489,7 +489,8 @@
         ],
         "shape": "cathedral",
         "basilica": true,
-        "tower": "balustrade"
+        "tower": "balustrade",
+        "right": true
       },
       {
         "prefix": [

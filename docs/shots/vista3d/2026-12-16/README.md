@@ -143,3 +143,42 @@ Not done, or done weakly:
 - Far sides were not looked at. Only the plaza, harbour and whole-city views were looked at in the city.
 - Not re-checked by the studio's QA. Colours remain placeholders; approval is Daniel's.
 
+## The studio QA's re-check, and the fixes for it (branch `vista-3d-qa-recheck`)
+
+`docs/reviews/2026-12-16_studio-qa_vista3d-landmarks-recheck.md`: ship with fixes again. Of the first list's 34
+items it judged 26 fixed, 4 partly, 4 not fixed, none worse; it found one piece broken that had passed
+(`catedral_mayor`, its tower put on the wrong side) and several new faults.
+
+Pictures after the fixes: `20_recheck_fixes_sheet_p02.jpg` to `p10.jpg` and `p25.jpg` (sheet pages), and
+`21_city_1586_plaza.jpg`, `_harbour.jpg`, `_all.jpg` (the city on the 1586 layer, the first pictures of that layer
+in this record). Frame reading: `fps3d_quick_recheck_fixes.json`.
+
+Changed:
+
+- `catedral_mayor`'s tower is on the right of the front (rule option `right`); the others stay on the left.
+- The plain church door stands clear of the base course, so it is no longer speckled at its foot.
+- Works are no longer split by a slot: the doorway is a dark door on the front, the inside is dark under the
+  rafters; `obra_iglesia`'s bell gable is a stepped wall with two openings. `catedral_obra` and `catedral_reparo`
+  show a dark inside under their rafters, not a deck.
+- The bastion is an arrowhead on a grid of eight: shoulders, a narrow gorge behind, the corner toward the eye,
+  leaning in two steps. The castle stands on a mound of four steps wider than its walls.
+- Tall ruins keep more wall; a ruin's arcade stands before the wall, so `ruina_bodega` and `ruina_portales` show arches.
+- `boca_puente_obra`'s wall head is plainly uneven; the shipyard hull has four strakes; `casa_moneda`'s end wall
+  has one row of windows.
+- A sheet page's board is only as large as its pieces.
+
+Measured on the 1586 layer, which is a different and smaller city than the earlier readings: 16.8 ms a frame
+(59.7 fps, which looks like the screen's cap and not the view's limit), 482,972 triangles, plaza, shadow once.
+One reading; not comparable with the 1600 readings above. Gate passes; 7 tests passed.
+
+Not done, or still weak:
+
+- With square blocks the bastion's point toward the eye is a square corner; it does not read as a sharp prow.
+  The castle's corner bastions are still plain squares.
+- `boca_puente_obra` has no crane; `catedral_reparo` has no crane; `astillero` is still mostly ribs.
+- `ruina_casa_alta` is still a small stump.
+- Labels lying on pieces on the last pages were not looked at again.
+- The city matters (the arcade row against the cathedral, the battery's sand square, no wall between bastions,
+  plain brown cubes in the plaza) are untouched.
+- Only sheet pages 2 to 10 and 25 and three city views were looked at after these fixes. Not re-checked by QA.
+
