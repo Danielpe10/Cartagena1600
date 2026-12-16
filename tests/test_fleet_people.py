@@ -255,3 +255,19 @@ def test_f4_a_fleet_saved_before_e42_loses_its_old_multiplier():
         e._fleet_people(e.turn, {"events": []})
         assert old.demand_mult == events.TREASURE_FLEET.demand_mult
         assert round(e.town.fleet_ashore) == config.FLEET_PEOPLE
+
+
+def test_r1_on_the_turn_a_stake_runs_out_contentment_uses_the_share_the_market_saw():
+    t = _town()
+    t.fleet_land(2)
+    share = t.residents_share("poor")
+    t.strata_spent_this_turn = {"poor": 1e6, "middle": 0.0, "high": 0.0}   # the stake runs out this turn
+    t.fleet_spent()
+    assert t.fleet_buying("poor") == 0.0 and t.residents_share("poor") == 1.0
+    t.class_substituted = {"poor": {}, "middle": {}, "high": {}}
+    t.class_bought = {"poor": {"bread": 1e6}, "middle": {}, "high": {}}
+    t.update_happiness({})
+    basket = t.strata_demand["poor"]["bread"]
+    t.class_bought = {"poor": {"bread": basket}, "middle": {}, "high": {}}
+    t.update_happiness({})
+    assert abs(t.strata_filled["poor"]["bread"] - round(basket * share, 2)) < 0.02

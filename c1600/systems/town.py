@@ -272,6 +272,9 @@ class Town:
         """After the market: the visitors' share of each class's spending (by headcount) comes out of
         their stake. The class's purse is one purse; this only keeps count of what they still hold."""
         self._fleet_books()
+        # The residents' share as the market saw it, before a stake spent this turn stops its visitors
+        # buying: this turn's contentment reads it (QA 2026-12-16, R1).
+        self.market_resident_share = {c: self.residents_share(c) for c in self.strata_fracs}
         spent = getattr(self, "strata_spent_this_turn", None) or {}
         for c in self.fleet_people:
             n = self.fleet_buying(c)
@@ -955,6 +958,7 @@ class Town:
                 all_baskets[g] = all_baskets.get(g, 0.0) + baskets[s][g]
 
         for stratum, b in baskets.items():
+            resident_share = (getattr(self, "market_resident_share", None) or {}).get(stratum, self.residents_share(stratum))
             fill_rates:    List[float]        = []
             s_demand:      Dict[str, float]   = {}
             s_filled:      Dict[str, float]   = {}
@@ -964,7 +968,7 @@ class Town:
                     # What this class bought with its own purse, and what its substitutes met (E39).
                     # Only the residents' share: the fleet's people buy as the class but are not its contentment.
                     filled = min(demanded, (self.class_bought.get(stratum, {}).get(g, 0.0)
-                                 + self.class_substituted.get(stratum, {}).get(g, 0.0)) * self.residents_share(stratum))
+                                 + self.class_substituted.get(stratum, {}).get(g, 0.0)) * resident_share)
                 else:
                     bought = max(0.0, self._last_demand.get(g, 0.0) - unmet_demand.get(g, 0.0))
                     bought += self.substituted.get(g, 0.0)     # met by its substitute (config.SUBSTITUTES)
