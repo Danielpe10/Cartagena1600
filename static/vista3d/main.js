@@ -1732,7 +1732,7 @@ function renderHud() {
   const s = state || {}, c = s.city || {};
   $('hud').innerHTML = 'Cartagena ' + esc(s.year || 1600) + ' · <b>Turno ' + esc(s.turn || 0) + '</b> · ' +
     'población ' + esc(c.population || 0) + ' · casas ' + esc(c.houses || 0) +
-    (follow && followed ? ' · siguiendo a <b>' + esc(followed.name) + '</b>' : '') + (paused ? ' · <b>pausa</b>' : '') + (ended ? ' · ' + esc(ended) : '') + (SHOW_FPS ? ' · ' + fps + ' fps' : '');
+    (follow && followed ? ' · siguiendo a <b>' + esc(followed.name) + '</b>' : '') + (paused ? ' · <b>pausa</b>' : '') + (ended ? ' · ' + esc(ended) : '') + (AMB ? ({ waiting: ' · ♪ clic para oír', muted: ' · ♪ en silencio' }[Ambience.state()] || '') : '') + (SHOW_FPS ? ' · ' + fps + ' fps' : '');
 }
 
 /* ---------------------------------------------------------------- turns */
@@ -1815,7 +1815,7 @@ window.addEventListener('keydown', e => {
   if (e.key === ' ') { paused = !paused; renderHud(); e.preventDefault(); }
   else if (e.key === 'ArrowRight') step();
   else if (e.key === 'c' || e.key === 'C') setFollow(!follow);
-  else if ((e.key === 'm' || e.key === 'M') && AMB) Ambience.toggle();
+  else if ((e.key === 'm' || e.key === 'M') && AMB) { Ambience.toggle(); renderHud(); }
   else if (e.key === 'f') { setFollow(false); fitAll(); }
   else if (e.key === '0') { setFollow(false); goPlaza(); }
   else if (e.key === '+' || e.key === '=') SPEED = Math.max(3, SPEED - 1);
@@ -1897,7 +1897,7 @@ async function boot() {
       PERF.calls = renderer.info.render.calls; PERF.triangles = renderer.info.render.triangles;
     }
   });
-  if (AMB) Ambience.start(Q.get('amb') === null ? undefined : parseFloat(Q.get('amb')));
+  if (AMB) { Ambience.start(Q.get('amb') === null ? undefined : parseFloat(Q.get('amb'))); let was = ''; setInterval(() => { const st = Ambience.state(); if (st !== was) { was = st; renderHud(); } }, 500); }   // the top line says when the sound waits for a click
   document.body.dataset.ready = '1';
   document.body.dataset.boxes = String(boxes.length);
 }

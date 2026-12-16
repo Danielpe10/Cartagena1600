@@ -276,7 +276,7 @@
     build();
     timer = setInterval(pump, 250);
     const wake = () => { if (ctx.state !== 'running') ctx.resume(); };
-    window.addEventListener('pointerdown', wake); window.addEventListener('keydown', wake);
+    for (const ev of ['pointerdown', 'pointerup', 'mousedown', 'click', 'touchend', 'keydown']) window.addEventListener(ev, wake, true);   // any of the browser's own signs of a person at the page; caught before the page's own handlers (the 3D view's camera took the press and the sound never woke)
   }
 
   window.Ambience = {

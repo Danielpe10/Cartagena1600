@@ -400,3 +400,13 @@ Gate passes; 7 tests passed. Not reviewed by QA.
 
 Still not brought over from the 2D view: building crews stopping and boats coming home in a squall (this
 view has neither), the gun salute and the other sounds tied to events, lights that go out late in the night.
+
+### The sound did not start on a click (Daniel, 2026-12-16: "I'm hearing no sounds yet")
+
+Found by test: in the 3D page a mouse press left the sound waiting; only a key press woke it. The sound
+module listened for the press on the window after the page's own handlers, and the camera's handler took it.
+It now listens for any of the browser's signs of a person (press, release, click, touch, key) before the
+page's handlers, and the 3D view's top line says "♪ clic para oír" while the sound waits and "♪ en silencio"
+when muted, as the 2D view does. Tested in a hidden browser: waiting before a click, on after it, in the 3D
+page; the 2D page still goes from waiting to on. The sound itself was still not heard by anyone: the test
+reads the audio engine's state, not the speakers.
