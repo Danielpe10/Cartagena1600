@@ -95,9 +95,9 @@ way the isometric page does, and no other way.
 - **How it is drawn:** the city is cut into chunks; each chunk is one mesh, with the faces between touching blocks
   removed (the method of the Three.js manual's "Voxel Geometry" page). People are instanced. Target: 60 frames a
   second at 1920 by 1080 on the laptop, with every house and a crowd of 100.
-- **As built, this is not yet so.** The city is one instanced mesh of whole boxes, hidden faces included: about
-  186,000 boxes and 2.2 million triangles on the real map. There are no chunks. Each person is six to eight separate
-  meshes, not instanced. Section 13 has what each of these costs and the order to fix them in.
+- **As built, this is partly so.** The ground is one mesh of visible faces (since 2026-12-15); the buildings are one
+  instanced mesh of whole boxes, about 13,000 on the real map. There are no chunks. The people are one instanced mesh (since
+  2026-12-15). Section 13 has what each of these costs and the order to fix them in.
 
 ### 5.2 The people
 
@@ -157,7 +157,11 @@ Like `tools/art/art.py`, the gates are in code, and nothing moves to the next st
 4. **Second eye:** the studio's QA (`studio/crew/qc.md`), and Gemini in its chat through Daniel (section 6), compare
    the views with the approved concept picture; the notes go in `docs/reviews/`.
 5. **Daniel approves** the contact sheet and the views.
-6. **Long runs:** before 3D goes on a stream, a soak test of hours (`tools/qa/soak.py`'s pattern), or the note says it
+6. **A record is kept** (Daniel, 2026-12-15: "make sure we leave trace of our evidence of the building of this game,
+   ie screenshots"). Each day of work on the view leaves a dated folder in `docs/shots/vista3d/` with the fixed views
+   before and after, Daniel's own screenshots where he sent them, the measuring tool's result files, and a `README.md`
+   saying what each file shows and how it was taken. The first is `docs/shots/vista3d/2026-12-15/`.
+7. **Long runs:** before 3D goes on a stream, a soak test of hours (`tools/qa/soak.py`'s pattern), or the note says it
    was not run (`FX_PLAN.md` rule 5).
 
 ## 9. Stages
@@ -173,7 +177,9 @@ Like `tools/art/art.py`, the gates are in code, and nothing moves to the next st
 
 **Against the MVP calendar.** The feature freeze is 2026-12-24 and the release candidate 2026-12-29
 (`RUN_REVIEW_2026-12-08.md`). Stages 0 and 1 change no rule and no golden figure, so they can run beside the
-release work behind their own URL. Stage 2 onwards is after the release candidate unless Daniel says otherwise (Q3).
+release work behind their own URL. Stage 2 onwards is after the release candidate unless Daniel says otherwise (Q3). **He said otherwise on 2026-12-15,
+in session: stage 2 begins now, while stage 1's QA finishes** ("let's get working on stage 2 while stage 1 qa
+finishes"). Stage 2 still touches only `static/`, `studio/` and `tools/voxel/`, so no rule or golden figure moves.
 
 ## 10. Questions for Daniel
 
@@ -181,7 +187,7 @@ release work behind their own URL. Stage 2 onwards is after the release candidat
 |---|---|---|---|
 | Q1 | After stage 1: is the 3D view a second view or the future stream view? | Second view until stage 4 passes; the isometric view stays the stream | "Yes": read as the proposal, **to confirm** |
 | Q2 | Box people in 3D are drawn in code, not from character sheets (a departure from V1, for the 3D view only) | Yes | Yes, for the first look; redone from approved art before a stream |
-| Q3 | Stages 0 and 1 before the freeze, the rest after the release candidate? | Yes | Yes |
+| Q3 | Stages 0 and 1 before the freeze, the rest after the release candidate? | Yes | Yes. **Changed 2026-12-15: stage 2 begins now** |
 | Q4 | A Gemini API key for the studio's reviewer? | Yes, with a ceiling | **No keys; chat only** |
 | Q5 | Landmarks hand-shaped in MagicaVoxel or generated from specs like every other building? | Specs first | By specs, like the others |
 
@@ -243,6 +249,8 @@ next turn on its own clock, so two open pages play turns twice as fast.
   Wells, crosses and the pillory are still plain boxes.
 - The city's shadow is drawn once, and again when the map changes; each person stands on a dark disc, all the discs
   one draw call (2026-12-15, section 13). `light.shadows` in `voxels.json` holds the switch and the disc's look.
+- The ground is one mesh of the faces that can be seen, not a box a tile, and all the people are one instanced mesh
+  (2026-12-15, section 13).
 - The houses from `/api/spectate/state` walk home and to their errands by the same path search as `/spectate`; a
   crowd wanders; names show over people near the camera; a house's spoken line shows as a bubble for nine seconds.
 - Both maps: the standard 80 by 48 city and the real plan (`--map cartagena_real`), islands, bridges and all.
@@ -326,6 +334,39 @@ With every person in view (whole city) the people are 870 more draw calls and ab
    edge by eye. In an earlier run, before the change, neither moved the frame time.
 3. **People instanced by body part**, as section 5.1 asks. It matters for the whole-city view and for large crowds.
 4. **The pixel ratio** only if the first three are not enough.
+
+**Done since, 2026-12-15 (branch `vista-3d-stage1-fixes`): the ground as faces.** The ground was 173,250 of the
+real map's 186,000 boxes, twelve triangles each, though only a tile's top can be seen, and a side where the next
+tile is lower. It is now one mesh of those faces alone; buildings are still whole boxes. Triangles drawn: 2.23
+million down to 0.51 million. The harbour screenshot is the same before and after (compared by Claude).
+
+| Row (one run of `causes`, after) | ms a frame | Before, from the table above |
+|---|---|---|
+| Plaza | 13.7, 13.4 | 24.3, 27.1 |
+| Plaza, no shadows | 8.7 | 19.1 |
+| Plaza, half the pixels each way | 7.6 | 16.4 |
+| Plaza, crowd 0 / crowd 300 | 12.4 / 13.2 | 26.4 / 27.9 |
+| Whole city | 22.1 | 38.1 |
+| Whole city, no shadows | 17.9 | 24.3 |
+| Turns arriving every 3 s | 15.1, worst frame 99 | 29.9, worst 82 |
+
+So item 1 of the order above is largely done for the ground. What is left, by size: the people's draw calls in the
+whole-city view (about 9 ms: 17.9 against 8.7 with shadows off in both), reading the soft shadow (about 5 ms), and
+the pixels (about 6 ms at the plaza). In the hidden test browser the plaza is now above 60 frames a second on this
+laptop and the whole city about 45; a visible browser will be slower, and Daniel has not yet read the figure in his.
+
+**Done since, the same day: the people as one instanced mesh.** A person's joints are kept out of the scene and
+every box of every person is drawn in one call. Draw calls with the whole city in view: 900 down to 5. Whole city,
+no shadows: 17.9 ms down to 14.3; whole city with shadows: 22.1 down to 20.7; plaza: 13.5 down to 10.7 and 14.3 in
+two rows of one run, so no clear change there. Three people in the harbour screenshot look the same before and
+after (compared by Claude). **The studio QA's evening note** (`reviews/2026-12-15_studio-qa_vista3d-evening.md`): ship
+with fixes, as a preview only; the three changes can stay; the ground lost a dark hairline at tile edges; the soft
+patch now sits with the city's shadows; one commoner's face is lighter after instancing, cause not known; new fault
+G3, the speech bubble has no pointer; A1, B3, C1, D3, E4 and people at city zoom still open. What is left in the whole-city view is mostly reading the soft shadow (about 6 ms).
+
+**In Daniel's own browser, the same afternoon: 60 frames a second** at turn 28, plaza view, in the top bar of his
+screenshot (`docs/shots/vista3d/2026-12-15/09_owner_browser_1355_turn28_60fps.jpg`), against 18 in the morning
+(`01_...18fps.jpg`). The whole day's pictures and figures are in that folder.
 
 **Not done:** no measurement on the standard map, in Edge, or on any other machine; no profile of where the
 browser's own time goes; no check with the page visible. The first run of the day (before the change, a cooler
