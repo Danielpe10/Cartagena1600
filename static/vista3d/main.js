@@ -163,6 +163,23 @@ function buildGround() {
     tops[r * COLS + c] = (t === T.WALL && !MAP.wall_art) ? 6 * B : g[1] * B;   // no wall art: the simulation's wall as raised stone
     cols[r * COLS + c] = g[0];
   }
+  const covered = new Uint8Array(COLS * ROWS), isOpen = p => { const sp = SPR[p.sprite], sh = sp && ruleFor(p.sprite).shape; return !!sp && sp.kind !== 'people' && p.w <= 2 && p.d <= 2 && (G.open_shapes || []).includes(sh || (/objects/.test(sp.kind || '') ? 'prop' : '')); };
+  const over = (p, fn) => { for (let r = Math.max(0, Math.floor(p.r)); r < Math.min(ROWS, Math.ceil(p.r + p.d)); r++) for (let c = Math.max(0, Math.floor(p.c)); c < Math.min(COLS, Math.ceil(p.c + p.w)); c++) fn(c, r); };
+  for (const p of MAP.placements || []) if (!isOpen(p)) over(p, (c, r) => { covered[r * COLS + c] = 1; });
+  for (const p of MAP.placements || []) {                           // a small thing in the open (a stall, a tree, a heap of sacks) stands on the ground around it, not on a building's dark plot; so does the bare plot beside it, a few tiles out
+    if (!isOpen(p)) continue;
+    const todo = [], seen = new Set(); over(p, (c, r) => { todo.push([c, r]); seen.add(r * COLS + c); });
+    for (let k = 0; k < todo.length && k < 14; k++) {
+      const [c, r] = todo[k]; if (tileAt(c, r) !== T.BUILDING) continue;
+      let found = null;
+      for (let d = 1; d <= 5 && !found; d++) for (const [dc, dr] of [[-d, 0], [d, 0], [0, -d], [0, d], [-d, -d], [d, d], [-d, d], [d, -d]]) {
+        const cc = c + dc, rr = r + dr; if (cc < 0 || rr < 0 || cc >= COLS || rr >= ROWS) continue;
+        const t = tileAt(cc, rr); if (t !== T.BUILDING && t !== T.WATER && t !== T.WALL) { found = G[String(t)]; break; }
+      }
+      if (found) cols[r * COLS + c] = found[0];
+      for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const cc = c + dc, rr = r + dr, i = rr * COLS + cc; if (cc >= 0 && rr >= 0 && cc < COLS && rr < ROWS && !seen.has(i) && !covered[i] && tileAt(cc, rr) === T.BUILDING) { seen.add(i); todo.push([cc, rr]); } }
+    }
+  }
   const topAt = (c, r) => (c < 0 || r < 0 || c >= COLS || r >= ROWS) ? GROUND_FLOOR : tops[r * COLS + c];
   const pos = [], nor = [], rgb = [], idx = [], col = new THREE.Color();
   let R = 0, Gc = 0, Bc = 0;
@@ -194,7 +211,7 @@ function buildGround() {
 }
 
 function buildHouse(p, sp, rule, H) {
-  const wall = !!p.wall, e = wall ? 0 : rule.body === 'lime' ? 0.14 : 0.08;   // a house stands in from its plot, so its eaves stay on it
+  const K0 = VOX.kit || {}, wall = !!p.wall, e = wall ? 0 : (K0.inset == null ? 0.18 : K0.inset);   // a house stands in from its plot, so its eaves stay on it
   const x0 = p.c + e, x1 = p.c + p.w - e, z0 = p.r + e, z1 = p.r + p.d - e;
   const body = bodyColour(rule, p), jit = ((hash(p.sprite + p.c) % 5) - 2) * 0.015;
   if (rule.roof === 'none') {                                       // ruins and works: broken walls, no roof
@@ -212,6 +229,7 @@ function buildHouse(p, sp, rule, H) {
   const walls = rule.body === 'lime' && spec.walls && (K.palettes || {})[spec.walls];
   const wallCol = walls ? walls[h % walls.length] : body;
   const alongX = (x1 - x0) >= (z1 - z0), long = alongX ? x1 - x0 : z1 - z0;
+  const tones = K0.roof_tones || [0], tone = tones[(h >>> 4) % tones.length];   // each roof a shade of its own, so a street of roofs does not read as one
   // a lower wing at one end of the long side (kit: 'wing' is the share of such houses that have one)
   let mx0 = x0, mx1 = x1, mz0 = z0, mz1 = z1;
   if (spec.wing && long >= 1.5 && (h >>> 8) % 100 < spec.wing * 100) {
@@ -220,9 +238,9 @@ function buildHouse(p, sp, rule, H) {
     if (alongX) { if (far) { mx1 = x1 - cut; wx0 = mx1; } else { mx0 = x0 + cut; wx1 = mx0; } }
     else if (far) { mz0 = z0 + cut; wz1 = mz0; } else { mz1 = z1 - cut; wz0 = mz1; }
     // the wing's ridge runs with the house's, and its roof stops at the house wall
-    roofed(wx0, wz0, wx1, wz1, Hw, rule.roof, wallCol, jit - 0.02, spec.scorched, { along: alongX, flush: alongX ? (far ? 'x0' : 'x1') : (far ? 'z1' : 'z0') });
+    roofed(wx0, wz0, wx1, wz1, Hw, rule.roof, wallCol, jit - 0.02, spec.scorched, { along: alongX, flush: alongX ? (far ? 'x0' : 'x1') : (far ? 'z1' : 'z0'), tone });
   }
-  const Hb = roofed(mx0, mz0, mx1, mz1, H, rule.roof, wallCol, jit, spec.scorched, { along: alongX });
+  const Hb = roofed(mx0, mz0, mx1, mz1, H, rule.roof, wallCol, jit, spec.scorched, { along: alongX, tone });
   if (rule.body !== 'lime' && rule.body !== 'stone') return;       // huts and stalls: no door, window or balcony
   const W = K.wood || {}, cx = (mx0 + mx1) / 2, wide = mx1 - mx0, two = Hb >= 1.4;
   const front = (xa, ya, xb, yb, col, out) => box(xa, ya, mz1, xb, yb, mz1 + out, col);   // on the street face the camera sees
@@ -275,7 +293,7 @@ function roofed(x0, z0, x1, z1, H, roof, wallCol, jit, scorched, opt = {}) {
   const S = scorched ? ((VOX.kit || {}).scorched || {}) : null;
   const roofCol = S ? (S.roof || '#4a3328') : (VOX.roofs[roof] || VOX.roofs.tile);
   const steps = Math.max(1, Math.round(H * VOX.scale.roof_share / B)), Hb = snapB(H - steps * B);
-  const alongX = opt.along == null ? (x1 - x0) >= (z1 - z0) : opt.along, o = roof === 'thatch' ? B : B * 0.5;
+  const alongX = opt.along == null ? (x1 - x0) >= (z1 - z0) : opt.along, o = roof === 'thatch' ? B * 0.6 : B * 0.4;
   if (opt.open) {                                                   // a shed: posts down both long sides, no walls
     const n = Math.max(2, Math.round((alongX ? x1 - x0 : z1 - z0)) + 1), t = B * 0.75;
     for (let k = 0; k < n; k++) for (const far of [0, 1]) {
@@ -288,7 +306,7 @@ function roofed(x0, z0, x1, z1, H, roof, wallCol, jit, scorched, opt = {}) {
   const kept = S ? Math.max(1, Math.ceil(steps * (S.roof_left == null ? 0.5 : S.roof_left))) : steps;
   if (S) box(x0 + B, Hb, z0 + B, x1 - B, Hb + 0.02, z1 - B, S.inside || '#2a211c');          // the burnt-out inside, seen through the hole
   for (let i = 0; i < kept; i++) {
-    const y0 = Hb + i * B, y1 = y0 + B, k = i * cut, tone = jit - (i % 2 ? 0.045 : 0) - i * 0.008;
+    const y0 = Hb + i * B, y1 = y0 + B, k = i * cut, tone = (opt.tone || 0) + jit - (i % 2 ? 0.045 : 0) - i * 0.008;
     if (alongX) box(x0 - ox0, y0, z0 - o + k, x1 + ox1, y1, z1 + o - k, roofCol, tone);
     else box(x0 - o + k, y0, z0 - oz0, x1 + o - k, y1, z1 + oz1, roofCol, tone);
   }
@@ -306,15 +324,65 @@ function buildShip(p, H) {
 }
 function buildProp(p, sp, H) {
   const cx = p.c + p.w / 2, cz = p.r + p.d / 2, id = p.sprite, Tr = VOX.trees;
-  if (id === 'palma' || id === 'ceiba') {
-    box(cx - 0.08, 0, cz - 0.08, cx + 0.08, H * 0.75, cz + 0.08, Tr.trunk);
-    const w = id === 'ceiba' ? 0.9 : 0.55;
-    box(cx - w, H * 0.65, cz - w, cx + w, H * 0.65 + (id === 'ceiba' ? 0.7 : 0.3), cz + w, Tr.leaves, 0.02);
+  if (id === 'ceiba') {                                             // a great tree: a thick trunk, the crown in three tiers, kept inside its own plot
+    const r = Math.min(0.75, Math.min(p.w, p.d) / 2 - 0.05), y = Math.max(5 * B, snapB(H * 0.5));
+    box(cx - 0.11, 0, cz - 0.11, cx + 0.11, y + B, cz + 0.11, Tr.trunk); box(cx - 0.17, 0, cz - 0.17, cx + 0.17, B, cz + 0.17, Tr.trunk, -0.04);
+    box(cx - r * 0.8, y, cz - r * 0.8, cx + r * 0.8, y + B, cz + r * 0.8, Tr.leaves, -0.05); box(cx - r, y + B, cz - r, cx + r, y + 3 * B, cz + r, Tr.leaves, 0.02);
+    box(cx - r * 0.7, y + 3 * B, cz - r * 0.7, cx + r * 0.7, y + 4 * B, cz + r * 0.7, Tr.leaves, 0.06); box(cx - r * 0.35, y + 4 * B, cz - r * 0.35, cx + r * 0.35, y + 4.75 * B, cz + r * 0.35, Tr.leaves, 0.09);
+    return;
+  }
+  if (id === 'palma') {                                             // a palm: a thin leaning trunk, fronds in a cross that droop at their ends
+    const y = snapB(H * 0.8), t = 0.06;
+    for (let i = 0; i < 4; i++) box(cx - t + i * 0.03, y * i / 4, cz - t, cx + t + i * 0.03, y * (i + 1) / 4 + 0.01, cz + t, Tr.trunk, (i % 2) * 0.04);
+    const px = cx + 0.09;
+    box(px - 0.45, y, cz - 0.09, px + 0.45, y + B * 0.5, cz + 0.09, Tr.leaves, 0.03); box(px - 0.09, y, cz - 0.45, px + 0.09, y + B * 0.5, cz + 0.45, Tr.leaves, 0.03);
+    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) box(px + dx * 0.45 - (dx ? 0.1 : 0.09), y - B * 0.6, cz + dz * 0.45 - (dz ? 0.1 : 0.09), px + dx * 0.45 + (dx ? 0.1 : 0.09), y + B * 0.1, cz + dz * 0.45 + (dz ? 0.1 : 0.09), Tr.leaves, -0.04);
+    box(px - 0.14, y + B * 0.5, cz - 0.14, px + 0.14, y + B, cz + 0.14, Tr.leaves, 0.07);
     return;
   }
   if (id === 'arbusto') { box(cx - 0.3, 0, cz - 0.3, cx + 0.3, 0.5, cz + 0.3, Tr.leaves); return; }
   const w = Math.min(0.35, p.w / 2 - 0.1), d = Math.min(0.35, p.d / 2 - 0.1);
   box(cx - w, 0, cz - d, cx + w, Math.min(H, 0.6), cz + d, '#8a6a44', ((hash(id) % 5) - 2) * 0.03);
+}
+function buildStall(p, H, rule) {                                   // a market stall: an awning of cloth on four posts, open all round, a counter with its wares on the sides the eye sees
+  const P = VOX.props.stall, e = 0.12, x0 = p.c + e, x1 = p.c + p.w - e, z0 = p.r + e, z1 = p.r + p.d - e, t = B * 0.3, big = p.w >= 2 && p.d >= 2;
+  const key = p.sprite + ':' + p.c + ',' + p.r, h = hash(key), Hp = big ? 5 * B : 4 * B, cloth = (VOX.kit.cloth || [P.cloth])[h % (VOX.kit.cloth || [P.cloth]).length];
+  const kind = (/puesto_([a-z]+)/.exec(p.sprite) || [])[1], goods = P.goods[kind] || P.goods.other;
+  for (const [x, z, up] of [[x0, z0, B], [x1 - t, z0, B], [x0, z1 - t, 0], [x1 - t, z1 - t, 0]]) box(x, 0, z, x + t, Hp + up, z + t, P.post);
+  const mz = (z0 + z1) / 2;                                         // the awning falls toward the street in two strips; a valance hangs from its edge
+  box(x0 - B * 0.3, Hp + B, z0 - B * 0.3, x1 + B * 0.3, Hp + B * 1.3, mz, cloth, 0.03); box(x0 - B * 0.3, Hp + B * 0.4, mz, x1 + B * 0.3, Hp + B * 0.7, z1 + B * 0.5, cloth, -0.03);
+  box(x0 - B * 0.3, Hp, z1 + B * 0.4, x1 + B * 0.3, Hp + B * 0.4, z1 + B * 0.5, cloth, -0.08);
+  const ch = B * 1.4, put = (ax0, az0, ax1, az1) => {                // a counter, and wares on it by the hash of the place
+    box(ax0, 0, az0, ax1, ch, az1, P.counter); box(ax0 - 0.02, ch, az0 - 0.02, ax1 + 0.02, ch + B * 0.15, az1 + 0.02, P.counter, 0.06);
+    const alongX = ax1 - ax0 >= az1 - az0, n = Math.max(2, Math.round((alongX ? ax1 - ax0 : az1 - az0) / (B * 0.9)));
+    for (let k = 0; k < n; k++) {
+      const g = goods[(h + k * 7) % goods.length], f0 = (k + 0.12) / n, f1 = (k + 0.88) / n, gh = B * (0.35 + ((h >>> k) % 3) * 0.15);
+      if (alongX) box(ax0 + (ax1 - ax0) * f0, ch + B * 0.15, az0 + 0.03, ax0 + (ax1 - ax0) * f1, ch + B * 0.15 + gh, az1 - 0.03, g, (k % 2) * 0.04);
+      else box(ax0 + 0.03, ch + B * 0.15, az0 + (az1 - az0) * f0, ax1 - 0.03, ch + B * 0.15 + gh, az0 + (az1 - az0) * f1, g, (k % 2) * 0.04);
+    }
+  };
+  put(x0 + t, z1 - t - B * 1.1, x1 - t, z1 - t);
+  if (big) { put(x1 - t - B * 1.1, z0 + t, x1 - t, z1 - t - B * 1.3); box(x0 + B, 0, z0 + B, x0 + 2.2 * B, B, z0 + 2.2 * B, P.basket); box(x0 + B * 1.1, B, z0 + B * 1.1, x0 + 2.1 * B, B * 1.3, z0 + 2.1 * B, goods[h % goods.length]); }
+}
+function buildSacks(p, H, rule) {                                   // sacks in a heap; with 'bales', bales of cloth bound with cord; with 'hay', a rick on its pole
+  const P = VOX.props.sacks, cx = p.c + p.w / 2, cz = p.r + p.d / 2, s = B;
+  if (rule.hay) {
+    box(cx - 0.04, 0, cz - 0.04, cx + 0.04, Math.max(5 * B, H), cz + 0.04, P.wood);
+    for (let i = 0; i < 4; i++) { const r = B * (1.6 - i * 0.35); box(cx - r, i * B, cz - r, cx + r, (i + 1) * B, cz + r, P.hay, (i % 2) * 0.05); }
+    return;
+  }
+  if (rule.bales) {
+    for (const [dx, dz, y] of [[-1.05, -0.5, 0], [0.05, -0.5, 0], [-0.5, -0.4, 1]]) {
+      const x = cx + dx * s, z = cz + dz * s, y0 = y * s * 0.9;
+      box(x, y0, z, x + s, y0 + s * 0.9, z + s * 1.3, P.bale, y * 0.05 + dx * 0.02); box(x - 0.01, y0 + s * 0.4, z - 0.01, x + s + 0.01, y0 + s * 0.5, z + s * 1.3 + 0.01, P.cord); box(x + s * 0.45, y0 - 0.0, z - 0.01, x + s * 0.55, y0 + s * 0.9 + 0.01, z + s * 1.3 + 0.01, P.cord);
+    }
+    return;
+  }
+  for (const [dx, dz, y, r] of [[-1.1, -0.6, 0, 0], [0, -0.7, 0, 1], [-0.6, 0.35, 0, 1], [-0.55, -0.35, 1, 0]]) {   // sacks: plump, lying this way and that, one on top, each tied at the neck
+    const x = cx + dx * s, z = cz + dz * s, y0 = y * s * 0.6, w = r ? s * 0.8 : s * 1.2, d = r ? s * 1.2 : s * 0.8;
+    box(x + 0.02, y0, z, x + w - 0.02, y0 + s * 0.6, z + d, P.sack, y * 0.06 - dx * 0.02); box(x, y0 + s * 0.08, z + 0.02, x + w, y0 + s * 0.52, z + d - 0.02, P.sack, y * 0.06 - dx * 0.02);
+    if (r) box(x + w * 0.35, y0 + s * 0.2, z + d, x + w * 0.65, y0 + s * 0.45, z + d + 0.04, P.cord); else box(x + w, y0 + s * 0.2, z + d * 0.35, x + w + 0.04, y0 + s * 0.45, z + d * 0.65, P.cord);
+  }
 }
 function buildFountain(p, H) {                                      // a stone basin of water, a pillar, an upper bowl
   const F = VOX.props.fountain, e = F.inset * B;
@@ -392,7 +460,7 @@ function buildShed(p, H, rule) {                                    // a roof on
 function buildRow(p, H, rule) {                                     // the portales: a row of merchants' houses over one arcade, each its own colour, a balcony to every upper window
   const alongX = p.w >= p.d, n = rule.row.length, len = alongX ? p.w : p.d;
   for (let k = 0; k < n; k++) {
-    const a = len * k / n, q = alongX ? { ...p, c: p.c + a, w: len / n } : { ...p, r: p.r + a, d: len / n };
+    const g = 0.3, a = g + (len - 2 * g) * k / n, q = alongX ? { ...p, c: p.c + a, w: (len - 2 * g) / n } : { ...p, r: p.r + a, d: (len - 2 * g) / n };   // the row stops short of what stands at either end
     q.along = alongX; q.e = 0.03; buildCivic(q, H * (1 - 0.07 * (k % 2)), { arcade: true, balconies: 'each', wallHex: rule.row[k] });
   }
 }
@@ -1118,7 +1186,7 @@ function buildBattery(p) {                                          // the low b
 }
 const SHAPES = { ruintower: buildRuinTower, wreck: buildWreck, burntshed: buildBurntShed, row: buildRow, friary: buildFriary, castle: buildCastle, battery: buildBattery, lazaret: buildLazaret, bastion: buildBastion, garita: buildGarita, tower: buildTower, gate: buildGate, rampart: buildRampart, church: buildChurch, cathedral: buildCathedral, civic: buildCivic, convent: buildConvent,
   quay: buildQuay, crane: buildCrane, shipyard: buildShipyard, cannon: buildCannon, cart: buildCart, crates: buildCrates, barrels: buildBarrels, anchor: buildAnchor, barricade: buildBarricade,
-  fountain: buildFountain, lantern: buildLantern, column: buildColumn, well: buildWell, cross: buildCross, fence: buildFence, vats: buildVats, shed: buildShed, ruin: buildRuin, works: buildWorks, rubble: buildRubble, stack: buildStack, scaffold: buildScaffold };  // voxels.json kinds.rules -> 'shape'
+  stall: buildStall, sacks: buildSacks, fountain: buildFountain, lantern: buildLantern, column: buildColumn, well: buildWell, cross: buildCross, fence: buildFence, vats: buildVats, shed: buildShed, ruin: buildRuin, works: buildWorks, rubble: buildRubble, stack: buildStack, scaffold: buildScaffold };  // voxels.json kinds.rules -> 'shape'
 function buildPlacements() {
   for (const p of MAP.placements || []) {
     const sp = SPR[p.sprite];

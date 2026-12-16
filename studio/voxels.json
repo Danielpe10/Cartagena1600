@@ -13,7 +13,7 @@
     "person_note": "A box person's height in picture tiles; about two to a one-storey house, so a stream can read them."
   },
   "ground": {
-    "about": "Tile code -> [colour, height in blocks]. Codes from c1600/map/city_map.py and real_map.py. Water sits a block below the street.",
+    "about": "Tile code -> [colour, height in blocks]. Codes from c1600/map/city_map.py and real_map.py. Water sits a block below the street. 'open_shapes': a thing of one of these shapes, two tiles a side or less, takes the ground of the tiles around it and not a building's plot colour ('prop' is a tree, a bush or any other plain object).",
     "0": [
       "#2f7fa8",
       -1
@@ -85,6 +85,22 @@
     "17": [
       "#a8916b",
       0
+    ],
+    "open_shapes": [
+      "stall",
+      "sacks",
+      "crates",
+      "barrels",
+      "fountain",
+      "lantern",
+      "column",
+      "well",
+      "cross",
+      "cannon",
+      "cart",
+      "anchor",
+      "stack",
+      "prop"
     ]
   },
   "walls": {
@@ -848,8 +864,27 @@
         "prefix": [
           "puesto"
         ],
-        "roof": "thatch",
-        "body": "#8a6a44"
+        "shape": "stall"
+      },
+      {
+        "prefix": [
+          "sacos"
+        ],
+        "shape": "sacks"
+      },
+      {
+        "prefix": [
+          "fardos"
+        ],
+        "shape": "sacks",
+        "bales": true
+      },
+      {
+        "prefix": [
+          "horca_heno"
+        ],
+        "shape": "sacks",
+        "hay": true
       },
       {
         "prefix": [
@@ -1141,6 +1176,45 @@
       "plank": "#b89868",
       "min_blocks": 6,
       "max_blocks": 10
+    },
+    "stall": {
+      "about": "A market stall (plan step 2.4: the plaza's centre must read as open): an awning of cloth on four posts, open all round, a counter with wares. The cloth is one of kit.cloth by the place's hash; 'goods' lists the wares' colours by the stall's kind (the word after puesto_).",
+      "post": "#6b4a2a",
+      "counter": "#8a6a44",
+      "basket": "#b8935a",
+      "cloth": "#c9b27a",
+      "goods": {
+        "fruta": [
+          "#d98a2b",
+          "#c9c244",
+          "#7da04a",
+          "#b5432e"
+        ],
+        "pan": [
+          "#c99a5a",
+          "#dab57a",
+          "#b07f45"
+        ],
+        "tela": [
+          "#a8503a",
+          "#3f6f9a",
+          "#c9b27a",
+          "#7d8f6a"
+        ],
+        "other": [
+          "#c9b88f",
+          "#8a6a44",
+          "#b5432e"
+        ]
+      }
+    },
+    "sacks": {
+      "about": "Loose goods that stood as plain cubes: sacks in a heap; with 'bales' on the rule, bound bales; with 'hay', a rick on its pole.",
+      "sack": "#c9b88f",
+      "bale": "#b8a070",
+      "cord": "#6b5a3a",
+      "wood": "#6b4a2a",
+      "hay": "#c2a24e"
     }
   },
   "people": {
@@ -1199,7 +1273,7 @@
     ]
   },
   "kit": {
-    "about": "Stage 2 of docs/VISTA_3D_PLAN.md: the building kit. An ordinary house (a 'lime' body in kinds.rules) takes its looks from the first entry of 'houses' whose prefix matches its sprite id: 'walls' names a palette, 'door' a door, 'windows' how many beside the door on each side at most, 'balcony' none, short or long (two-storey houses only), 'wing' the share of such houses built with a lower wing at one end, 'chimney' a stack. The choice among a palette's colours, and whether a house has its wing, comes from a hash of its sprite and place: varied along a street, the same every run. Colours are placeholders until Daniel approves the contact sheet; the concept picture (approved for buildings and light) asks for ochre, pale blue, rose and beige on the larger houses, dark wooden balconies on brackets, tall dark doors and roof courses in two tones. Pale blue and rose walls stay (Daniel, 2026-12-15, after the studio QA doubted them for 1600).",
+    "about": "Stage 2 of docs/VISTA_3D_PLAN.md: the building kit. An ordinary house (a 'lime' body in kinds.rules) takes its looks from the first entry of 'houses' whose prefix matches its sprite id: 'walls' names a palette, 'door' a door, 'windows' how many beside the door on each side at most, 'balcony' none, short or long (two-storey houses only), 'wing' the share of such houses built with a lower wing at one end, 'chimney' a stack. The choice among a palette's colours, and whether a house has its wing, comes from a hash of its sprite and place: varied along a street, the same every run. Colours are placeholders until Daniel approves the contact sheet; the concept picture (approved for buildings and light) asks for ochre, pale blue, rose and beige on the larger houses, dark wooden balconies on brackets, tall dark doors and roof courses in two tones. Pale blue and rose walls stay (Daniel, 2026-12-15, after the studio QA doubted them for 1600). 'inset' is how far a house stands in from its plot, in picture tiles; 'roof_tones' are the shades a roof may take, chosen by the same hash, so neighbours' roofs are told apart.",
     "palettes": {
       "town": [
         "#f1ead8",
@@ -1372,6 +1446,12 @@
         "door": "plain",
         "windows": 1
       }
+    ],
+    "inset": 0.18,
+    "roof_tones": [
+      -0.05,
+      0,
+      0.04
     ]
   },
   "light": {
