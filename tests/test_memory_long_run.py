@@ -54,13 +54,28 @@ def test_who_is_in_play_and_in_what_order():
           "gremios": {"gremios": {"sugar": {"members": [ME, "Casa Fellow"]}, "rum": {"members": ["Casa Elsewhere", "Z"]}}},
           "cabildo": {"next_election": 130, "candidates": ["Casa Stands", ME], "seats": {ME: "regidor"},
                       "motions": [{"by": "Casa Mover", "status": "open"}, {"by": "Casa Done", "status": "passed"}]}}
-    assert relations.in_play(tl, ME, ["Casa Rival"]) == [
-        "Casa Asks", "Casa Asked", "Casa Fellow", "Casa Kin", "Casa Rival", "Casa Stands", "Casa Mover"]
+    assert relations.in_play(tl, ME, ["Casa Rival"]) == ["Casa Asks", "Casa Asked", "Casa Fellow", "Casa Kin", "Casa Rival"]
+    assert relations.in_the_public_eye(tl, ME) == ["Casa Stands", "Casa Mover"]
     quiet = dict(tl, cabildo={"next_election": None, "candidates": ["Casa Stands"], "seats": {},
                               "motions": [{"by": "Casa Mover", "status": "open"}]})
-    got = relations.in_play(quiet, ME)
-    assert "Casa Stands" not in got and "Casa Mover" not in got, "no election to come and no seat: neither is in play"
-    assert relations.in_play({}, ME) == [] and relations.in_play(None, ME) == []
+    assert relations.in_the_public_eye(quiet, ME) == [], "no election to come and no seat: nobody to judge"
+    assert relations.in_play({}, ME) == [] and relations.in_play(None, ME) == [] and relations.in_the_public_eye(None, ME) == []
+    ruin = dict(tl, agents=[{"name": "Casa Kin", "bankrupt": True}, {"name": "Casa Stands", "bankrupt": True}, {"name": "Casa Asks"}])
+    assert "Casa Kin" not in relations.in_play(ruin, ME) and "Casa Asks" in relations.in_play(ruin, ME), "a ruined house is in nobody's play"
+    assert relations.in_the_public_eye(ruin, ME) == ["Casa Mover"]
+
+
+def test_a_dozen_candidates_take_one_line_and_the_recent_keep_the_rest():
+    """QA 2026-12-16, finding 3: in a live run of 155 turns every name brought forward was a candidate's."""
+    b = relations.RelationBook()
+    houses = ["Casa {}".format(i) for i in range(1, 13)]
+    for i, other in enumerate(houses):
+        b.absorb({"turn": 1 + i, "messages": {"events": [
+            {"kind": "OFFER", "from": other, "to": ME, "terms": {"verb": "SELL"}, "terms_text": "SELL"}]}})
+    tl = {"relations": b.snapshot(), "cabildo": {"next_election": 20, "candidates": houses[:8], "seats": {}}}
+    got = [l.split(":")[0].strip() for l in cc.relation_lines(tl, ME)[1:]]
+    assert got == ["Casa 8", "Casa 12", "Casa 11", "Casa 10"], "the candidate last dealt with, then the most recent"
+    assert relations.PUBLIC_ROOM == 1
 
 
 def test_the_cheapest_rival_is_the_one_put_first():
@@ -116,6 +131,58 @@ def test_old_turns_fold_into_an_era_and_then_into_all_that_came_before():
     assert _covered(_house(120).chapters()) == [(1, 50), (51, 70), (71, 80), (81, 90), (91, 100), (101, 110)]
     assert _covered(_house(300).chapters()) == [(1, 200), (201, 250), (251, 260), (261, 270), (271, 280), (281, 290)]
     assert _covered(_house(80).chapters()) == [(1, 30), (31, 40), (41, 50), (51, 60), (61, 70)], "one fold line while the past is one era"
+
+
+def test_a_span_in_which_the_house_changed_its_good_names_both():                 # QA 2026-12-16, finding 6
+    m = _house(120)
+    for r in m.rows[40:]:
+        r["good"] = "rum"
+    first, second = m.chapters()[:2]
+    assert "price 11.0 (clothing) -> 60.0 (rum)" in first
+    assert "price 61.0 -> 80.0" in second and "(rum)" not in second, "one good: as before"
+
+
+def _spied_briefing(monkeypatch, governor):
+    """One turn of the real city, briefed for a cast house or for the Governor; what relation_lines was asked."""
+    from c1600.sim.engine import SimEngine
+    asked = []
+    real = cc.relation_lines
+    monkeypatch.setattr(cc, "relation_lines", lambda tl, name, *a, **k: asked.append((name, a, k)) or real(tl, name, *a, **k))
+    e = SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")
+    brain = cc.Cerebro(provider="offline", background=False, cast=["Casa Aguirre", cc.GOVERNOR], governor_every=1)
+    tl = e.run_turn()
+    brain.submit(tl)
+    city = cc.build_city_context(tl)
+    if governor:
+        brain._brief_governor(tl, city, {"name": cc.GOVERNOR, "_governor": True})
+    else:
+        brain._brief_cast(tl, city, [s for s in brain._select_speakers(tl, city) if s["name"] == "Casa Aguirre"]
+                          or [{"name": "Casa Aguirre"}])
+    return asked, brain
+
+
+def test_a_cast_house_is_briefed_with_its_rivals_and_the_governor_by_recency(monkeypatch):
+    """QA 2026-12-16, findings 1 and 2: the two links from the briefing to the tab."""
+    asked, brain = _spied_briefing(monkeypatch, governor=False)
+    name, args, kw = [a for a in asked if a[0] == "Casa Aguirre"][-1]            # the brain briefs on submit too
+    rivals = args[0] if args else kw.get("rivals")
+    assert rivals and rivals == brain.mem["Casa Aguirre"].rows[-1]["rivals"], "the house's rivals, name -> price, reach the tab"
+    assert not kw.get("by_recency")
+    asked, _ = _spied_briefing(monkeypatch, governor=True)
+    calls = [a for a in asked if a[0] == cc.GOVERNOR]
+    assert calls and all(kw.get("by_recency") is True for _n, _a, kw in calls)
+    name, args, kw = calls[-1]
+    assert kw.get("by_recency") is True
+
+
+def test_the_governors_tab_is_by_recency_whoever_writes_or_stands():
+    b = relations.RelationBook()
+    for i in range(1, 7):
+        b.absorb({"turn": i, "petitions": {"events": [{"kind": "filed", "house": "Casa {}".format(i), "text": "x"}]}})
+    tl = {"relations": b.snapshot(), "cabildo": {"next_election": 9, "candidates": ["Casa 1"], "seats": {}},
+          "messages": {"open": [{"from": "Casa 2", "to": relations.GOVERNOR}]}}
+    got = [l.split(":")[0].strip() for l in cc.relation_lines(tl, relations.GOVERNOR, by_recency=True)[1:]]
+    assert got == ["Casa 6", "Casa 5", "Casa 4", "Casa 3"]
 
 
 def test_a_folded_line_counts_the_orders_of_its_whole_span():

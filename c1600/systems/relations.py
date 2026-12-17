@@ -16,6 +16,7 @@ from c1600.systems import cabildo as _cabildo
 
 GOVERNOR = "El Gobernador"
 KEEP_EVENTS = 6
+PUBLIC_ROOM = 1          # lines of the dealings tab that those in the public eye (candidates, movers) may take from the recent
 
 
 def _key(a: str, b: str) -> str:
@@ -120,15 +121,19 @@ class RelationBook:
                 for k, p in self.pairs.items()}
 
 
+def _ruined(tl: dict) -> set:
+    return {a.get("name") for a in (tl or {}).get("agents") or [] if isinstance(a, dict) and a.get("bankrupt")}
+
+
 def in_play(tl: dict, name: str, rivals: Optional[List[str]] = None) -> List[str]:
-    """Those this agent has business with this very turn, the most pressing first: whoever has an offer waiting
-    for its answer, or holds one of its own; the fellows of its guilds; its kin; the rivals the caller names (the
-    cheapest first); and, when an election is to come or a motion is open, the candidates and the movers.
-    Read from the turn log alone. The dealings tab shows these before the merely recent (lines_for)."""
-    tl, out = tl or {}, []
+    """Those this agent has business of its own with this very turn, the most pressing first: whoever has an offer
+    waiting for its answer, or holds one of its own; the fellows of its guilds; its kin; the rivals the caller
+    names (the cheapest first). A ruined house is in nobody's play. Read from the turn log alone.
+    The dealings tab shows these before the merely recent (lines_for)."""
+    tl, out, gone = tl or {}, [], _ruined(tl)
 
     def add(n: Any) -> None:
-        if n and n != name and n not in out:
+        if n and n != name and n not in out and n not in gone:
             out.append(n)
     for m in (tl.get("messages") or {}).get("open") or []:
         if m.get("to") == name:
@@ -146,6 +151,18 @@ def in_play(tl: dict, name: str, rivals: Optional[List[str]] = None) -> List[str
             add(p["b"] if p["a"] == name else p["a"])
     for n in rivals or []:
         add(n)
+    return out
+
+
+def in_the_public_eye(tl: dict, name: str) -> List[str]:
+    """Those every house is asked to judge this turn, whether or not it has dealt with them: the candidates when
+    an election is to come, and the movers of open motions when this agent holds a seat. They are many (a dozen
+    may stand), so the dealings tab gives them PUBLIC_ROOM lines and no more: the Cabildo tab already names them all."""
+    tl, out, gone = tl or {}, [], _ruined(tl)
+
+    def add(n: Any) -> None:
+        if n and n != name and n not in out and n not in gone:
+            out.append(n)
     cab = tl.get("cabildo") or {}
     if cab.get("next_election"):
         for n in cab.get("candidates") or []:
@@ -157,17 +174,20 @@ def in_play(tl: dict, name: str, rivals: Optional[List[str]] = None) -> List[str
     return out
 
 
-def lines_for(relations: dict, name: str, limit: int = 4, first: Optional[List[str]] = None) -> List[str]:
+def lines_for(relations: dict, name: str, limit: int = 4, first: Optional[List[str]] = None,
+              public: Optional[List[str]] = None) -> List[str]:
     """The 'Who you deal with' tab for one agent, in plain counts. Those named in `first` (in_play) come before
-    the rest, in that order; the most recent counterparts fill what room is left. So a house that broke the floor
-    long ago is on the page the turn it matters again, however many others have dealt with this agent since."""
+    the rest, in that order; then the most recent of those in `public` (in_the_public_eye), PUBLIC_ROOM of them
+    at most; the most recent counterparts fill what room is left. So a house that broke the floor long ago is on
+    the page the turn it matters again, however many others have dealt with this agent since."""
     mine = [p for p in (relations or {}).values() if name in (p["a"], p["b"])]
     mine.sort(key=lambda p: -(p["events"][-1]["turn"] if p["events"] else p["since"]))
-    if first:
-        place = {n: i for i, n in enumerate(first)}
+    if first or public:
+        place = {n: i for i, n in enumerate(first or [])}
         other_of = lambda p: p["b"] if p["a"] == name else p["a"]
-        mine = (sorted((p for p in mine if other_of(p) in place), key=lambda p: place[other_of(p)])
-                + [p for p in mine if other_of(p) not in place])
+        head = sorted((p for p in mine if other_of(p) in place), key=lambda p: place[other_of(p)])
+        seen = [p for p in mine if other_of(p) in set(public or []) and other_of(p) not in place][:PUBLIC_ROOM]
+        mine = head + seen + [p for p in mine if p not in head and p not in seen]
     out: List[str] = []
     for p in mine[:limit]:
         other = p["b"] if p["a"] == name else p["a"]

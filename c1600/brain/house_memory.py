@@ -611,8 +611,11 @@ class HouseMemory:
         a, b = blk[0], blk[-1]
         acts = [o["action"].split()[0] for o in self.orders if a["turn"] <= o["turn"] <= b["turn"] and o["applied"]]
         did = ", ".join("{} {}".format(acts.count(v), v) for v in ("HIRE", "FIRE", "PRICE", "DUMP") if acts.count(v)) or "held"
-        return "Turns {}-{}: hands {} -> {}, price {:.1f} -> {:.1f}, takings {:.0f} -> {:.0f}, worth {:,.0f} -> {:,.0f}, rank {} -> {}. Orders: {}.".format(
-            a["turn"], b["turn"], a["hands"], b["hands"], a["price"], b["price"], a["takings"], b["takings"],
+        same = a.get("good") == b.get("good")                 # a span may see the house change its good: two prices of
+        price = ("price {:.1f} -> {:.1f}".format(a["price"], b["price"]) if same else     # two goods are not one price moving
+                 "price {:.1f} ({}) -> {:.1f} ({})".format(a["price"], a.get("good") or "?", b["price"], b.get("good") or "?"))
+        return "Turns {}-{}: hands {} -> {}, {}, takings {:.0f} -> {:.0f}, worth {:,.0f} -> {:,.0f}, rank {} -> {}. Orders: {}.".format(
+            a["turn"], b["turn"], a["hands"], b["hands"], price, a["takings"], b["takings"],
             a["worth"], b["worth"], a["rank"], b["rank"], did)
 
     def chapters(self) -> List[str]:
