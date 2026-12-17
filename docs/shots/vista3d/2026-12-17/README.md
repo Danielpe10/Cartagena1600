@@ -79,11 +79,47 @@ What to know:
   did. The plot's own colour still waits on Daniel (QA's ruling 2).
 - The market (7) and ground 15 keep tones of their own, a little apart from the cream.
 
+## The rainy light (Daniel, 2026-12-17: "go to the rainy light")
+
+**Standing: approved by Daniel, 2026-12-17, in session** ("rainy light approved"), from these pictures. There is no concept picture for the rainy season, so nothing
+here is measured against one. Not through studio QA. Branch `vista-3d-rainy-light`.
+
+What was wrong with the placeholder (`08_rainy_before_plaza.jpg`, `10_rainy_before_city.jpg`): the light the sky
+throws down took the sky's own blue-grey, which turned the cream ground olive (plaza `#7c7a69`); shadows were
+as plain as on a dull dry day (shade 0.70 as bright as the ground beside it); and the whole city from afar looked
+much like the dry season's, under a blue sky and on a bright sea.
+
+What the proposal is, all in `light.seasons.rainy` of `studio/voxels.json`:
+
+| | was | is |
+|---|---|---|
+| `sky`, `fog` | `#8b979d`, `#a9b3b7` | `#7f8b93`, `#9ea8ad` |
+| `sun`, `sun_power` | `#d6d3ca`, 1.05 | `#dcd8d0`, 0.7 |
+| `sky_light` (new here), `sky_power` | the sky's colour, 1.55 | `#c6c9cf`, 1.2 |
+| `ambient` | `#76838a` | `#8b8a86` |
+| `fog_near`, `fog_far` (new) | 260, 900 (fixed in the code) | 190, 800 |
+
+- **An overcast sky**: a weak sun and a neutral grey light from above. The plaza is `#857f6e`, a warm grey, and a
+  shadow is faint (`#6e6a5d`, 0.83 as bright as the ground beside it). One patch each, one run.
+- **A nearer haze**: the town from afar stands in a grey veil (`11_rainy_after_city.jpg`). This needed code: a
+  season may now give `fog_near` and `fog_far` (`static/vista3d/main.js`, `setSeason` and `easeLight`); the dry
+  light gives neither and keeps 260 and 900. A first try at 150 and 680 washed the town out and was pulled back.
+- `12_rainy_after_squall.jpg` (`rain=0.9`), `13_rainy_after_street.jpg`, `14_rainy_after_night.jpg` (`day=0.95`).
+- **The dry light did not change**: the dry plaza taken after the code change differs from `05_street_after.jpg`
+  in 0.25% of its pixels (by more than 6 levels), which is people who moved between turn 0 and turn 1.
+
+Taken with the same browser call as `tools/qa/shots3d.py` and `season=rainy` added (that tool always asks for
+the dry light). Real map, 1600 layer, offline brain, turn 1, software render, shadow map 4096.
+
+Not done for the rainy light: the sea keeps its dry blue up close (its colour is not a matter of the season in
+the data); wet ground is not shown; shadows keep their sharp edge, only fainter; the haze was not looked at from
+the follow camera, in motion, or on a real graphics chip; the ease from dry to rainy was not watched.
+
 ## Not done
 
 - Plot, ochre and rose walls, white and blue walls: each waits on a ruling of Daniel's (the QA note,
   "For Daniel to rule on", 2 and 5). The landmarks' own roof shades were not moved.
 - The market ground and ground 15 were not measured in a render, before or after.
-- Rainy light, dusk, night and the contact sheet were not looked at with the new colours.
+- Dusk and the contact sheet were not looked at with the new colours; the rainy light and one night picture were, in the section above.
 - Every picture is a software render; nothing was looked at on a real graphics chip or in motion.
 - Not through studio QA. `python tools/voxel/voxel.py check` passes; the 7 view tests pass (`tests/test_voxel_kit.py`, `tests/test_structure.py`).

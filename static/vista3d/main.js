@@ -1584,7 +1584,7 @@ function updateFollow(dt, now) {
 }
 /* Day light from the turn's season (plan step 2.5): light.seasons in studio/voxels.json gives each season its sky, haze,
    sun and strengths; the light eases to them. The sun does not move, so the city's shadow is not drawn again. */
-const lightGoal = { skyLight: new THREE.Color(), sky: new THREE.Color(), fog: new THREE.Color(), sun: new THREE.Color(), ambient: new THREE.Color(), sunPower: 2.2, skyPower: 1.1, on: false };
+const lightGoal = { skyLight: new THREE.Color(), sky: new THREE.Color(), fog: new THREE.Color(), sun: new THREE.Color(), ambient: new THREE.Color(), sunPower: 2.2, skyPower: 1.1, fogNear: 260, fogFar: 900, on: false };
 let seasonNow = '', seasonForced = '', seasonRainy = false, squalls = [];
 function pickLight(at_once) {                                      // the rainy light in the rainy season, and under a squall in any season
   const key = seasonForced || (seasonRainy || RAIN > ((VOX.weather || {}).rain || {}).grey_from ? 'rainy' : 'dry');
@@ -1658,16 +1658,20 @@ function setSeason(n, at_once) {
   const L = VOX.light, S = ((L.seasons || {})[String(n)]) || {};
   seasonNow = n;
   lightGoal.sky.set(S.sky || L.sky); lightGoal.skyLight.set(S.sky_light || S.sky || L.sky); lightGoal.fog.set(S.fog || L.fog); lightGoal.sun.set(S.sun || L.sun); lightGoal.ambient.set(S.ambient || L.ambient);
-  lightGoal.sunPower = S.sun_power == null ? 2.2 : S.sun_power; lightGoal.skyPower = S.sky_power == null ? 1.1 : S.sky_power; lightGoal.on = true;
+  lightGoal.sunPower = S.sun_power == null ? 2.2 : S.sun_power; lightGoal.skyPower = S.sky_power == null ? 1.1 : S.sky_power;
+  lightGoal.fogNear = S.fog_near == null ? 260 : S.fog_near; lightGoal.fogFar = S.fog_far == null ? 900 : S.fog_far;   // where the haze starts and where it hides everything, in tiles from the eye: nearer under a rainy sky
+  lightGoal.on = true;
   if (at_once) easeLight(1);
 }
-const dayNow = { skyLight: new THREE.Color(), sky: new THREE.Color(), fog: new THREE.Color(), sun: new THREE.Color(), ambient: new THREE.Color(), sunPower: 2.2, skyPower: 1.1, on: false };
+const dayNow = { skyLight: new THREE.Color(), sky: new THREE.Color(), fog: new THREE.Color(), sun: new THREE.Color(), ambient: new THREE.Color(), sunPower: 2.2, skyPower: 1.1, fogNear: 260, fogFar: 900, on: false };
 const nightCol = { sky: new THREE.Color(), fog: new THREE.Color(), sun: new THREE.Color(), ambient: new THREE.Color() };
 function easeLight(k) {                                             // the day's light eases to the season's; the night is laid over it by how dark it is (NIGHT, 0..1)
   if (!lightGoal.on) return;
   if (!dayNow.on) { k = 1; dayNow.on = true; }
   dayNow.sky.lerp(lightGoal.sky, k); dayNow.skyLight.lerp(lightGoal.skyLight, k); dayNow.fog.lerp(lightGoal.fog, k); dayNow.sun.lerp(lightGoal.sun, k); dayNow.ambient.lerp(lightGoal.ambient, k);
   dayNow.sunPower += (lightGoal.sunPower - dayNow.sunPower) * k; dayNow.skyPower += (lightGoal.skyPower - dayNow.skyPower) * k;
+  dayNow.fogNear += (lightGoal.fogNear - dayNow.fogNear) * k; dayNow.fogFar += (lightGoal.fogFar - dayNow.fogFar) * k;
+  if (scene.fog) { scene.fog.near = dayNow.fogNear; scene.fog.far = dayNow.fogFar; }
   const N = (VOX.weather || {}).night || {}, n = NIGHT;
   nightCol.sky.set(N.sky || '#0b1030'); nightCol.fog.set(N.fog || '#0d1330'); nightCol.sun.set(N.moon || '#8fa4d8'); nightCol.ambient.set(N.ambient || '#1a2038');
   scene.background.copy(dayNow.sky).lerp(nightCol.sky, n); if (scene.fog) scene.fog.color.copy(dayNow.fog).lerp(nightCol.fog, n);
