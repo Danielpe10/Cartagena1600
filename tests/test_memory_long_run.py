@@ -72,6 +72,15 @@ def test_a_side_that_made_no_offer_is_not_spelt_out():
     assert "offers: it made 1 (you accepted 0, refused 0)" in line and "you made 0" not in line
 
 
+def test_when_both_sides_made_offers_both_are_spelt_out():                         # QA 2026-12-17, finding 2
+    b = relations.RelationBook()
+    for turn, (frm, to) in enumerate([(ME, OLD), (OLD, ME), (OLD, ME)], start=1):
+        b.absorb({"turn": turn, "messages": {"events": [
+            {"kind": "OFFER", "from": frm, "to": to, "terms": {"verb": "SELL"}, "terms_text": "SELL 5 cloth"}]}})
+    line = relations.lines_for(b.snapshot(), ME)[1]
+    assert "offers: you made 1 (it accepted 0, refused 0); it made 2 (you accepted 0, refused 0)" in line
+
+
 def test_a_dozen_candidates_take_one_line_and_the_recent_keep_the_rest():
     """QA 2026-12-16, finding 3: in a live run of 155 turns every name brought forward was a candidate's."""
     b = relations.RelationBook()
