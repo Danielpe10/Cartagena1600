@@ -22,6 +22,8 @@
 | Understand what households buy, substitutes, or why the staples run short | `ECONOMY_REVIEW_2026-12-09.md` |
 | Work on the fleet's people, water, the abasto or censos | `PLAN_FLEET_WATER_ABASTO_CENSOS.md` (plan 2026-12-16, rulings E41-E44; step 1 in progress) |
 | Work on art, the map, the spectator view | `studio/README.md` (source of truth), `WORKSTREAM_ART.md` |
+| Build block shapes for the 3D view, or make it draw faster | `studio/guides/GUIDE_block_shapes_that_read.md`, `studio/guides/GUIDE_fast_city_and_crowd.md` (drafts; the 3D view itself is on branch `vista-3d`) |
+| Borrow a practice for the brain's model calls, or for how the studio, the crew and the game's agents are run | `GUIDE_model_patterns_for_us.md`, `GUIDE_running_our_agents.md` (drafts; ranked proposals, none built) |
 | Make the stream view feel alive: wind, clouds, smoke, sound, music rests | `FX_PLAN.md` (stages and gates; stage 1 on branch `fx-1`) |
 | Work on the 3D view of the city (blocks, box people, going down into a house) | `VISTA_3D_PLAN.md` (plan 2026-12-14, ruling V18; stage 1 built) |
 | Pick up the economy workstream's session log | `WORKSTREAM_ECONOMY_REVIEW.md` |
@@ -64,6 +66,8 @@
 | `shots/vista3d/<date>/` | The 3D view's record, one folder a day of work: fixed views before and after, Daniel's own screenshots, the frame-time result files, and a `README.md` saying what each shows | Kept since 2026-12-15 by Daniel's word (plan, gate 6) |
 | `VISTA_3D_PLAN.md` | Plan: a second view of the city in 3D blocks, in the browser; four levels down to the inside of a house; stages 0-5 with gates; who does what (Claude, SJinn, Gemini, the local model, Grok) | Written 2026-12-14 on branch `vista-3d`; updated 2026-12-15. Stage 1 built (`/vista3d`); the concept picture approved for buildings and light only; studio QA, twice: ship with fixes, as a preview; frame rate measured and below the target (§13); Q1 to confirm, Q6 to Q10 open |
 | `studio/README.md`, `studio/crew/qc.md` | Art studio rules and QA | Source of truth for visual work |
+| `studio/guides/GUIDE_block_shapes_that_read.md`, `studio/guides/GUIDE_fast_city_and_crowd.md` | Working guides for the 3D view, restated in our own words from three books: shapes built from boxes that read at a distance; what to measure and what to try for frame rate and the crowd | Drafts written 2026-12-15; not approved by Daniel; nothing in them was measured or built. They name files that are on branch `vista-3d` and not yet on `main` |
+| `GUIDE_model_patterns_for_us.md`, `GUIDE_running_our_agents.md` | Working guides from two books: patterns for model calls against what the brain does; how the studio, the crew and the game's agents are run, with ranked proposals | Drafts written 2026-12-15; not approved by Daniel; statuses judged from reading the code, nothing run |
 | `CREW.md` | Who the seven review agents are and when to call each | Written 2026-12-03 |
 | `DECISIONS.md` | Index of Daniel's rulings and open questions, each with its source | Collected and corrected 2026-12-03; Daniel's rulings of that day added; not yet read through by Daniel as a whole |
 | `docs/reviews/` | The crew's notes, one file per review, named `YYYY-MM-DD_<agent>_<topic>.md` (one older note, `QA_2026-12-03_steps_0_1.md`, predates the pattern) | One note per review; a later note corrects an earlier one |
