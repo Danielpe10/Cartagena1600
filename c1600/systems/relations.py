@@ -10,13 +10,13 @@ from __future__ import annotations
 
 from typing import Any, Dict, List, Optional
 
+from c1600.sim import config
 from c1600.systems import intel as _intel
 from c1600.systems import politics as _politics
 from c1600.systems import cabildo as _cabildo
 
 GOVERNOR = "El Gobernador"
 KEEP_EVENTS = 6
-PUBLIC_ROOM = 1          # lines of the dealings tab that those in the public eye (candidates, movers) may take from the recent
 
 
 def _key(a: str, b: str) -> str:
@@ -122,7 +122,11 @@ class RelationBook:
 
 
 def _ruined(tl: dict) -> set:
-    return {a.get("name") for a in (tl or {}).get("agents") or [] if isinstance(a, dict) and a.get("bankrupt")}
+    """Names with no house left standing. A name is shared when a chain is founded anew after a ruin
+    ("Nueva ..."): while one house of the name stands, the name is not ruined."""
+    agents = [a for a in (tl or {}).get("agents") or [] if isinstance(a, dict)]
+    standing = {a.get("name") for a in agents if not a.get("bankrupt")}
+    return {a.get("name") for a in agents if a.get("bankrupt")} - standing
 
 
 def in_play(tl: dict, name: str, rivals: Optional[List[str]] = None) -> List[str]:
@@ -157,7 +161,7 @@ def in_play(tl: dict, name: str, rivals: Optional[List[str]] = None) -> List[str
 def in_the_public_eye(tl: dict, name: str) -> List[str]:
     """Those every house is asked to judge this turn, whether or not it has dealt with them: the candidates when
     an election is to come, and the movers of open motions when this agent holds a seat. They are many (a dozen
-    may stand), so the dealings tab gives them PUBLIC_ROOM lines and no more: the Cabildo tab already names them all."""
+    may stand), so the dealings tab gives them config.BRIEFING_DEALINGS_PUBLIC lines and no more: the Cabildo tab already names them all."""
     tl, out, gone = tl or {}, [], _ruined(tl)
 
     def add(n: Any) -> None:
@@ -177,8 +181,8 @@ def in_the_public_eye(tl: dict, name: str) -> List[str]:
 def lines_for(relations: dict, name: str, limit: int = 4, first: Optional[List[str]] = None,
               public: Optional[List[str]] = None) -> List[str]:
     """The 'Who you deal with' tab for one agent, in plain counts. Those named in `first` (in_play) come before
-    the rest, in that order; then the most recent of those in `public` (in_the_public_eye), PUBLIC_ROOM of them
-    at most; the most recent counterparts fill what room is left. So a house that broke the floor long ago is on
+    the rest, in that order; then the most recent of those in `public` (in_the_public_eye), a set number of them
+    at most (config.BRIEFING_DEALINGS_PUBLIC); the most recent counterparts fill what room is left. So a house that broke the floor long ago is on
     the page the turn it matters again, however many others have dealt with this agent since."""
     mine = [p for p in (relations or {}).values() if name in (p["a"], p["b"])]
     mine.sort(key=lambda p: -(p["events"][-1]["turn"] if p["events"] else p["since"]))
@@ -186,7 +190,7 @@ def lines_for(relations: dict, name: str, limit: int = 4, first: Optional[List[s
         place = {n: i for i, n in enumerate(first or [])}
         other_of = lambda p: p["b"] if p["a"] == name else p["a"]
         head = sorted((p for p in mine if other_of(p) in place), key=lambda p: place[other_of(p)])
-        seen = [p for p in mine if other_of(p) in set(public or []) and other_of(p) not in place][:PUBLIC_ROOM]
+        seen = [p for p in mine if other_of(p) in set(public or []) and other_of(p) not in place][:int(config.BRIEFING_DEALINGS_PUBLIC)]
         mine = head + seen + [p for p in mine if p not in head and p not in seen]
     out: List[str] = []
     for p in mine[:limit]:
@@ -196,9 +200,14 @@ def lines_for(relations: dict, name: str, limit: int = 4, first: Optional[List[s
         def offers(d):
             return int(sum(v for k, v in d.items() if k.startswith("offered_")))
         if offers(me) or offers(them):
-            parts.append("offers: you made {} (it accepted {}, refused {}); it made {} (you accepted {}, refused {})".format(
-                offers(me), int(them.get("accepted", 0)), int(them.get("rejected", 0)),
-                offers(them), int(me.get("accepted", 0)), int(me.get("rejected", 0))))
+            sides = []                                    # a side that made no offer is not spelt out as three zeros
+            if offers(me):
+                sides.append("you made {} (it accepted {}, refused {})".format(
+                    offers(me), int(them.get("accepted", 0)), int(them.get("rejected", 0))))
+            if offers(them):
+                sides.append("it made {} (you accepted {}, refused {})".format(
+                    offers(them), int(me.get("accepted", 0)), int(me.get("rejected", 0))))
+            parts.append("offers: " + "; ".join(sides))
         if p.get("kin"):
             parts.append("KIN by marriage")
         parts.extend(_intel.intel_summary(them, me))

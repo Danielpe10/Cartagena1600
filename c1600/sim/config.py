@@ -1987,6 +1987,7 @@ BRIEFING_MAX_CASES:   int = 2   # cases before the Governor that name the house
 BRIEFING_MAX_RECORDS: int = 3   # other lines of one kind: contraband landings, licences granted or revoked,
                                 # Cabildo motions and tasas, goods held by the Crown, inquiries after its books,
                                 # daughters married out; the Governor's goods held, by house
+BRIEFING_DEALINGS_PUBLIC: int = 1   # lines of "Who you deal with" that candidates and movers may take from the recent (relations.lines_for)
 BRIEFING_MAX_NAMES:   int = 6   # names in one line: gremio members, breaches, a motion's supporters,
                                 # Cabildo candidates, ayes and nays, kin, children; the Governor's donors and waiting list
 

@@ -63,6 +63,13 @@ def test_who_is_in_play_and_in_what_order():
     ruin = dict(tl, agents=[{"name": "Casa Kin", "bankrupt": True}, {"name": "Casa Stands", "bankrupt": True}, {"name": "Casa Asks"}])
     assert "Casa Kin" not in relations.in_play(ruin, ME) and "Casa Asks" in relations.in_play(ruin, ME), "a ruined house is in nobody's play"
     assert relations.in_the_public_eye(ruin, ME) == ["Casa Mover"]
+    again = dict(ruin, agents=ruin["agents"] + [{"name": "Casa Kin", "bankrupt": False}])      # founded anew under the old name
+    assert "Casa Kin" in relations.in_play(again, ME), "a name is ruined only when no house of it stands"
+
+
+def test_a_side_that_made_no_offer_is_not_spelt_out():
+    line = relations.lines_for(_book_with_an_old_breach(), ME)[1]
+    assert "offers: it made 1 (you accepted 0, refused 0)" in line and "you made 0" not in line
 
 
 def test_a_dozen_candidates_take_one_line_and_the_recent_keep_the_rest():
@@ -75,7 +82,8 @@ def test_a_dozen_candidates_take_one_line_and_the_recent_keep_the_rest():
     tl = {"relations": b.snapshot(), "cabildo": {"next_election": 20, "candidates": houses[:8], "seats": {}}}
     got = [l.split(":")[0].strip() for l in cc.relation_lines(tl, ME)[1:]]
     assert got == ["Casa 8", "Casa 12", "Casa 11", "Casa 10"], "the candidate last dealt with, then the most recent"
-    assert relations.PUBLIC_ROOM == 1
+    from c1600.sim import config
+    assert config.BRIEFING_DEALINGS_PUBLIC == 1
 
 
 def test_the_cheapest_rival_is_the_one_put_first():
