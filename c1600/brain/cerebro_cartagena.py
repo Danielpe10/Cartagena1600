@@ -32,6 +32,7 @@ Environment (or a .env file in the project root):
   GOOGLE_API_KEY / XAI_API_KEY / ANTHROPIC_API_KEY
   CEREBRO_MODEL      model id override
   CEREBRO_THINKING   anthropic: off | adaptive (unset: the model's default); CEREBRO_EFFORT low..max
+  CEREBRO_PERSONA    plain: every house is told one neutral "Who:" line in place of its archetype's (a test setting)
   CEREBRO_MAX_TOKENS anthropic answer room (default 1200 with thinking off, 16000 otherwise)
   CEREBRO_PRICE_IN / _CACHED / _OUT   USD per 1M tokens for the spend ledger (default: grok-4.20's)
   CEREBRO_SPEAKERS   speakers per turn (default 4)
@@ -199,6 +200,26 @@ PERSONAS = {
 }
 
 DEFAULT_PERSONA = "Trader of Cartagena de Indias. Practical, guarded, reckons everything in pesos."
+PLAIN_LABEL = "Trader"
+
+
+def plain_persona() -> bool:
+    """CEREBRO_PERSONA=plain: every trading house is told the same neutral line in place of its archetype's, so a
+    run can tell what the model does from what its role asks of it. The Governor's line and the head's own
+    character (traits and want) are left as they are."""
+    return (os.environ.get("CEREBRO_PERSONA") or "").strip().lower() == "plain"
+
+
+def persona_for(archetype: str) -> str:
+    """The "Who:" words for a house of this archetype."""
+    if plain_persona() and archetype != "Gobernador":
+        return DEFAULT_PERSONA
+    return PERSONAS.get(archetype, DEFAULT_PERSONA)
+
+
+def who_label(archetype: str) -> str:
+    """The archetype's name as the house is shown it."""
+    return PLAIN_LABEL if plain_persona() and archetype != "Gobernador" else archetype
 
 # Sprite the spectate view should use for each archetype.
 SPRITE_KIND = {
@@ -563,7 +584,7 @@ def build_agent_context(agent: dict, tl: dict) -> Dict[str, Any]:
         "archetype": archetype,
         "kind": "mercader" if agent.get("agent_type") == "merchant" and archetype not in SPRITE_KIND
                 else SPRITE_KIND.get(archetype, "mercader"),
-        "persona": PERSONAS.get(archetype, DEFAULT_PERSONA),
+        "persona": persona_for(archetype),
         "trade": "; ".join(trade_parts) or ("ship-owning merchant" if agent.get("agent_type") == "merchant" else "trader"),
         "treasury": _treasury_desc(gold, cost, bankrupt),
         "flow": _flow_desc(flow, rev),
@@ -994,7 +1015,7 @@ def build_unified_prompt(city: dict, speakers: List[dict], memory: Dict[str, deq
     lines.append("=" * 80)
     for sp in speakers:
         lines.append("### {}".format(sp["name"]))
-        lines.append("Who:        {} -- {}".format(sp["archetype"], sp["persona"]))
+        lines.append("Who:        {} -- {}".format(who_label(sp["archetype"]), sp["persona"]))
         lines.append("Business:   {}".format(sp["trade"]))
         lines.append("Money:      {}".format(sp["treasury"]))
         lines.append("This turn:  {}".format(sp["flow"]))
@@ -2467,7 +2488,7 @@ class Cerebro:
                 sp.setdefault("_why", [])
                 sp["_news_succession"] = "the old head has died: {}".format(e.get("text", ""))
         if heads.get(name) in PERSONAS:
-            sp["persona"], sp["archetype"] = PERSONAS[heads[name]], heads[name]
+            sp["persona"], sp["archetype"] = persona_for(heads[name]), heads[name]
         if sp.get("_news_succession"):
             sp["_gremio_news"] = [sp["_news_succession"]] + (sp.get("_gremio_news") or [])
 
