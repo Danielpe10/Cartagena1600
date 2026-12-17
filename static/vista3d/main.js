@@ -19,7 +19,15 @@ let SPEED = Math.max(3, parseFloat(Q.get('speed') || '12'));     // seconds a tu
 const SHOT = Q.get('shot');                                        // tools/qa/shots3d.py: fixed view, no turns
 let paused = Q.get('auto') === '0' || !!SHOT;
 const PANEL = Q.get('panel') !== '0';
-const CROWD = parseInt(Q.get('crowd') || '60', 10);
+// One switch for every effect (docs/VISTA_PLAN.md, A7; the isometric page's fx=0): ?fx=0 shows the bare city under
+// its light. Off with it: the darkened corners, the sea's edge, clouds, rain, wind in the trees and ships, smoke and
+// crews, boats and the salute, the crowd that follows the city (everyone out, near home), and the short sounds' places
+// (they play as before places, Daniel 2026-12-14). Kept: the light, day and night, shadows, the waves, the people,
+// the notables, the screen, the music and the sound bed (they have their own switches). With fx=0 one effect can be
+// had back by its own switch set to 1 (fx=0&boats=1), for a before-and-after picture.
+const FX = Q.get('fx') !== '0';
+const fxOn = k => FX ? Q.get(k) !== '0' : Q.get(k) === '1';
+const CROWD =parseInt(Q.get('crowd') || '60', 10);
 const MUSIC = Q.get('music') !== '0' && !SHOT && Q.get('perf') !== '1' && !!window.Music;   // the town's music, as /spectate plays it, with its rests (static/music.js); ?music=0 for none (Daniel, 2026-12-16)
 const AMB = Q.get('amb') !== '0' && !SHOT && Q.get('perf') !== '1' && !!window.Ambience;   // the wind, the rain, the sea (static/ambience.js, as /spectate); key m mutes; it waits for a click
 const SHOW_FPS = Q.get('fps') === '1' || !!SHOT;
@@ -183,7 +191,7 @@ function cloudMap() {                                               // a few hea
 function updateClouds(dt) {
   const Cl = (VOX.weather || {}).clouds || {};
   if (!cloudU.uCloudMap.value) { cloudU.uCloudMap.value = cloudMap(); cloudU.uCloudScale.value = 1 / (Cl.span || 220); }
-  const on = SHOT ? Q.get('clouds') === '1' : Q.get('clouds') !== '0';   // a fixed shot has none unless asked, so pictures compare
+  const on = SHOT ? Q.get('clouds') === '1' : fxOn('clouds');   // a fixed shot has none unless asked, so pictures compare
   cloudU.uCloudK.value = on ? (Cl.strength == null ? 0.3 : Cl.strength) * (1 - RAIN) * (1 - 0.7 * NIGHT) : 0;   // under a squall the whole sky is grey: no cloud stands out
   if (!SHOT) cloudU.uCloudOff.value.x -= dt * ((Cl.speed == null ? 1.2 : Cl.speed) + (Cl.speed_wind == null ? 4 : Cl.speed_wind) * WIND) / (Cl.span || 220);
 }
@@ -217,7 +225,7 @@ const GROUND_FLOOR = -0.5;                                         // how far do
    picture on the screen, which costs a pass a frame: the ground looks up one small map of where things stand, drawn
    once and blurred, and a wall darkens toward its own foot by its height above the ground. Strengths and sizes are
    light.corners in studio/voxels.json; ?corners=0 turns it off. */
-const CORN = Q.get('corners') !== '0';
+const CORN = fxOn('corners');
 const cornU = { uCornMap: { value: null }, uCornInv: { value: new THREE.Vector2(1, 1) }, uCornH: { value: 0.6 } }, cornMats = [];
 function cornered(mat, part) {                                      // part: 'ground' (looks up the map) or 'wall' (darkens toward its foot)
   if (!CORN) return mat;
@@ -252,7 +260,7 @@ function buildCornerMap() {                                         // where thi
    it the water takes the shallows' colour, tile by tile; right against it a line of foam, block by block, comes and
    goes; and over all the water slow bands of lighter and darker tiles travel. Colours, sizes and speeds are
    weather.sea in studio/voxels.json; ?sea=0 turns it off. A fixed shot holds the time still, so pictures compare. */
-const SEA = Q.get('sea') !== '0';
+const SEA = fxOn('sea');
 const seaU = { uSeaMap: { value: null }, uSeaInv: { value: new THREE.Vector2(1, 1) }, uSeaT: { value: 0 }, uSeaShallow: { value: new THREE.Vector3(1, 1, 1) }, uSeaFoam: { value: new THREE.Vector4(1, 1, 1, 0) },
   uSeaBand: { value: new THREE.Vector3(0.4, 0.05, 0.9) }, uSeaSwell: { value: new THREE.Vector4(1, 0, 0, 0) }, uSeaBlock: { value: 4 } };
 function seaed(mat, flat) {                                         // flat: the plain sea beyond the map, which has no sides
@@ -1669,7 +1677,7 @@ function crowdTile(a) { return a.pool && a.pool.length ? a.pool[(rand() * a.pool
 function updateCrowd(now) {
   if (!MAP || SHEET) return;
   if (!crowdSpots || crowdSpots.rev !== MAP.rev) crowdGround();
-  const K = (VOX.weather || {}).crowd || {}, p = DAYP, out = crowdOut(p), open = p > 0.08 && p < 0.72;   // the stalls and the wharf draw by day; at night the few out stroll
+  const K = (VOX.weather || {}).crowd || {}, p = DAYP, out = FX ? crowdOut(p) : 1, open = FX && p > 0.08 && p < 0.72;   // the stalls and the wharf draw by day; at night the few out stroll. fx=0: everyone out, near home (before A4)
   const w = open && crowdSpots.wharf.length ? (K.wharf_base == null ? 0.03 : K.wharf_base) + (K.wharf == null ? 0.22 : K.wharf) * crowdPull.wharf : 0;
   const m = open && crowdSpots.market.length ? (K.market == null ? 0.4 : K.market) * crowdPull.market : 0;
   let trips = crowdInit ? (K.trips || 1) : 1e9;                      // a walk across town is a path search: one set out a frame
@@ -1845,7 +1853,7 @@ function updateWeather(dt, now) {
   const Wd = VOX.weather || {}, R = Wd.rain || {}, V = Wd.waves || {};
   WIND = SHOT ? 0.5 : windAt(now);                                  // a fixed shot has a fixed wind
   const p = DAYP = DAY_FORCED != null ? Math.max(0, Math.min(1, +DAY_FORCED || 0)) : (SHOT ? 0.4 : paused ? DAYP : Math.min(1, (now - turnStart) / (SPEED * 1000)));   // a pause keeps the hour it was (it flashed to midday: studio QA)
-  const rainGoal = RAIN_FORCED != null ? Math.max(0, Math.min(1, +RAIN_FORCED || 0)) : (SHOT ? 0 : rainAt(p));
+  const rainGoal = RAIN_FORCED != null ? Math.max(0, Math.min(1, +RAIN_FORCED || 0)) : (SHOT || !FX ? 0 : rainAt(p));   // fx=0: no rain unless forced
   RAIN = RAIN_FORCED != null || SHOT ? rainGoal : RAIN + (rainGoal - RAIN) * Math.min(1, dt / (R.build_s || 2.5));   // a squall builds and dies over a few seconds, so the streets empty one by one (it came in a third of a second: studio QA, 2026-12-16)
   pickLight(false);
   rainMesh.visible = RAIN > 0.01;
@@ -1951,7 +1959,7 @@ function updateMovers(now, still) {                                 // ships rid
    and then a hammer's blow on the frame, a flash and a few pale chips; by day only, and not in a squall. All of it
    is small blocks, like the rest of the town: a puff grows as it rises and shrinks away at the end. ?smoke=0: none.
    Numbers and colours in voxels.json, weather.smoke. */
-const FXS = Q.get('smoke') !== '0';
+const FXS = fxOn('smoke');
 const SMOKE_BY = {                                       // a building of the right trade, if one is near the house
   bread: ['panaderia'], molasses: ['trapiche'], rum: ['destileria'], quina_extract: ['botica'],
   smoked_fish: ['ahumadero', 'saladero', 'pesquera'], cured_meat: ['ahumadero', 'matadero'], sausages: ['ahumadero', 'matadero'],
@@ -2146,7 +2154,7 @@ function updateSplashes(now) {                                      // where the
    the ships moored there, four off a bridge, and off another boat; a ship keeps six off the land and the course in
    and the berths are kept clear of the small boats' moorings. Only on a plan map. ?boats=0: none; ?ship=1 (or 2): a
    ship comes in now (in a fixed shot, already at her berth). Numbers in voxels.json weather.boats, colours in ships. */
-const BOATS_ON = Q.get('boats') !== '0';
+const BOATS_ON = fxOn('boats');
 const boatRand = rng(1586);                                          // its own run of numbers: the boats start in the same places every load
 let saluteShip = null, saluteAsked = 0;
 const gunsDue = [];
@@ -2776,8 +2784,8 @@ function drawSoundMap(t) {
   const pn = placeNear(), sideWord = v => v < -0.25 ? 'left' : v > 0.25 ? 'right' : 'middle';
   g.save();
   g.font = 'bold 16px monospace'; g.textAlign = 'left'; g.textBaseline = 'middle';
-  const lines = ['SOUND MAP (n hides)'].concat(AMB ? ['harbour ' + pn.harbour.toFixed(2) + '  heard ' + sideWord(pn.harbourPan), 'market  ' + pn.market.toFixed(2) + '  heard ' + sideWord(pn.marketPan)]
-    .concat(pn.salutePan !== null ? ['ship    ' + pn.salute.toFixed(2) + '  heard ' + sideWord(pn.salutePan)] : []) : ['no sound on this page (amb=0)']);
+  const lines = ['SOUND MAP (n hides)'].concat(!AMB ? ['no sound on this page (amb=0)'] : !FX ? ['no places (fx=0): heard as before'] : ['harbour ' + pn.harbour.toFixed(2) + '  heard ' + sideWord(pn.harbourPan), 'market  ' + pn.market.toFixed(2) + '  heard ' + sideWord(pn.marketPan)]
+    .concat(pn.salutePan !== null ? ['ship    ' + pn.salute.toFixed(2) + '  heard ' + sideWord(pn.salutePan)] : []));
   const foot0 = H - 44;                                              // above the help line
   g.fillStyle = 'rgba(12,10,16,0.72)'; g.fillRect(12, foot0 - 24 - lines.length * 22, 360, lines.length * 22 + 12);
   lines.forEach((l, i) => { g.fillStyle = i ? '#f3ead2' : '#e8b04a'; g.fillText(l, 22, foot0 - 12 - (lines.length - i) * 22 + 4); });
@@ -3076,9 +3084,9 @@ async function boot() {
     if (!paused && !stepping && now - turnStart > SPEED * 1000) step();
     if (MOVE) { updateCrowd(now); updateNotables(now); for (const a of actors.values()) moveActor(a, dt, now, now); }
     if (follow) updateFollow(dt, now);
-    updateWeather(dt, now); updateNight(now); updateClouds(dt); if (!SHOT) seaU.uSeaT.value = now / 1000; updateMovers(now, !!SHOT && Q.get('wind') !== '1'); updateSplashes(now); updateFx(dt, now); updateBoats(dt, now); updateSalute(now);   // a fixed shot holds ships and trees still, so two pictures can be compared (?wind=1 to see them moved)
+    updateWeather(dt, now); updateNight(now); updateClouds(dt); if (!SHOT) seaU.uSeaT.value = now / 1000; updateMovers(now, (!!SHOT || !FX) && Q.get('wind') !== '1'); updateSplashes(now); updateFx(dt, now); updateBoats(dt, now); updateSalute(now);   // a fixed shot holds ships and trees still, so two pictures can be compared (?wind=1 to see them moved)
     if (MUSIC) Music.setMood({ night: SPEED >= 45 && DAYP > 0.84, busy: Math.min(1, ((state && state.trades) || []).length / 6) });
-    if (AMB) Ambience.setMood({ wind: WIND, rain: RAIN, night: DAYP > 0.86, dawn: DAYP < 0.12, ...(window.__sound.near = placeNear()), music:MUSIC && Music.state() === 'on' && !Music.resting() });
+    if (AMB) Ambience.setMood({ wind: WIND, rain: RAIN, night: DAYP > 0.86, dawn: DAYP < 0.12, ...(FX ? (window.__sound.near = placeNear()) : {}), music:MUSIC && Music.state() === 'on' && !Music.resting() });
     easeLight(Math.min(1, dt * 0.8));
     updatePeople(); updateBlobs();
     const t1 = PERF ? performance.now() : 0;
