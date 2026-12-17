@@ -151,8 +151,8 @@ const sum = {
   salutes: salutes.map(x => ({ min: +((x.wall - (samples[0] || {}).wall) / 60000).toFixed(2), place: x.place, side: x.side })),
   salute_gaps_s: gaps.map(g => +g.toFixed(1)),
   checks: {
-    every_salute_asked_was_fired: last.salute ? last.salute.asked === last.salute.fired : null,
-    three_guns_each: last.salute ? last.salute.guns === 3 * salutes.filter(x => x.place === 'ship').length : null,
+    every_salute_asked_was_fired: last.salute ? last.salute.asked === last.salute.fired + (last.salute.seen || 0) + (last.salute.withdrawn || 0) : null,   // seen: fired with no sound to hear it; withdrawn: she turned to go out first
+    three_guns_each: last.salute ? last.salute.guns === 3 * (salutes.filter(x => x.place === 'ship').length + (last.salute.seen || 0)) : null,
     salutes_kept_apart: gaps.every(g => g >= SALUTE_GAP - 1),
     nothing_over_a_salute: inside.length === 0,
     one_sound_at_a_time: overlaps === 0, min_gap_between_sounds_s: Number.isFinite(minGap) ? +(minGap / 1000).toFixed(1) : null,

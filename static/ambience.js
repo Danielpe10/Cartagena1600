@@ -17,7 +17,8 @@
                                          harbourPan, marketPan: on which side of the picture each lies, -1..1;
                                          salute, salutePan: the same for the ship that fires the salute (the 3D
                                          page's, 2026-12-17); null or left out: the salute is the harbour's
-     Ambience.salute()                   a ship come home fires its guns (in the next quiet, never over a song)
+     Ambience.salute()                   a ship come home fires its guns (in the next quiet, never over a song; no short
+                                         sound starts while it waits); Ambience.salute(false) withdraws one not yet fired
      Ambience.onSound = fn(kind, inSeconds, length, place)   set by the page: told of each short sound (its sound map)
      Ambience.state()                    'off' | 'waiting' | 'on' | 'muted'
    For checks: Ambience.hear('salute' | 'creak') plays one now; Ambience.look() shows the mood and what is due.
@@ -259,7 +260,7 @@
     if (nextWave < now) nextWave = now + 0.5;                 // a tab whose timers were held back starts from now
     while (nextWave < ahead) { wave(nextWave); nextWave += rand(5, 10); }
     for (const k in KINDS) {
-      if (nextAt[k] > ahead) continue;
+      if (nextAt[k] > ahead || saluteAsk >= 0) continue;        // a salute asked for has the next quiet: no short sound starts ahead of it (studio QA, 2026-12-17)
       const at = Math.max(nextAt[k], now + 0.1, quietUntil);
       if (at > ahead) continue;                                 // another sound still has the floor: wait for it
       const p = KINDS[k].when(mood) ? pick(k) : null;
@@ -322,7 +323,8 @@
           bed.gain.setTargetAtTime(mood.music ? 0.15 : 1, ctx.currentTime, mood.music ? 1.2 : 2.5);
       }
     },
-    salute() {                                                 // three guns, in the next clear quiet (pump), never over a song
+    salute(go) {                                               // three guns, in the next clear quiet (pump), never over a song; salute(false): an ask not yet fired is withdrawn (her ship is going out)
+      if (go === false) { const was = saluteAsk >= 0; saluteAsk = -1; return was; }
       if (!ctx || ctx.state !== 'running' || !white) return false;
       const now = ctx.currentTime;
       if (saluteAsk >= 0 || now - lastSalute < SALUTE_EVERY) return false;

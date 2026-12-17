@@ -1883,8 +1883,8 @@
       },
       "hull_pad": 0.15,
       "salute": {
-        "about": "A ship sailing in fires a salute of three guns (docs/VISTA_PLAN.md, A6) once she is within 'at' tiles of her berth; the sound is static/ambience.js's, placed at her. Each gun: a flash and 'puffs' blocks of powder smoke from her side that faces the eye, 'port_y' over the sea, thrown out at up to 'burst' tiles a second and slowed by 'drag', growing to 'size', lasting about 'life' seconds, then going with the wind. Colour: weather.smoke.colours.gun.",
-        "at": 16,
+        "about": "A ship sailing in fires a salute of three guns (docs/VISTA_PLAN.md, A6). She asks for it when she is 'ask_s' seconds of sailing from her berth, so the guns, which wait for the ambience's next clear quiet, go off as she comes in (studio QA, 2026-12-17: asked at 16 tiles, most went off after she had berthed); the sound is static/ambience.js's, placed at her. Each gun: a flash and 'puffs' blocks of powder smoke from her side that faces the eye, 'port_y' over the sea, thrown out at up to 'burst' tiles a second and slowed by 'drag', growing to 'size', lasting about 'life' seconds, then going with the wind. Colour: weather.smoke.colours.gun.",
+        "ask_s": 15,
         "puffs": 16,
         "port_y": 0.3,
         "burst": 2.8,

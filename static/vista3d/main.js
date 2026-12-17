@@ -2080,7 +2080,7 @@ function stepFx(dt, now) {
   }
 }
 function updateFx(dt, now) {
-  if (!FXS || SHEET) return;
+  if (SHEET || (!FXS && !bits.length && !(fxMesh && fxMesh.count))) return;   // with smoke=0 the chimneys and crews have no sources (setFx), but a salute's gun smoke still draws (studio QA, 2026-12-17)
   const K = (VOX.weather || {}).smoke || {}, cap = (K.max || 900) + (K.ash_max || 700) + ((K.works || {}).max || 620);
   if (!fxMesh) {
     fxMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ transparent: true, opacity: K.opacity == null ? 0.62 : K.opacity, depthWrite: false }), cap);
@@ -2148,7 +2148,7 @@ function updateSplashes(now) {                                      // where the
    ship comes in now (in a fixed shot, already at her berth). Numbers in voxels.json weather.boats, colours in ships. */
 const BOATS_ON = Q.get('boats') !== '0';
 const boatRand = rng(1586);                                          // its own run of numbers: the boats start in the same places every load
-let saluteShip = null, saluteAsked = 0;
+let saluteShip = null, salutePending = null, saluteAsked = 0;   // the ship the salute is from; the one whose ask waits on the ambience
 const gunsDue = [];
 let bay = null, lastShipTurn = null, boatMesh = null, wakeMesh = null, boatLampMesh = null, boatPoolMesh = null, ringMesh = null, boatCheckAt = 0;
 const boats = [], wakes = [];
@@ -2713,20 +2713,22 @@ function moveActor(a, dt, now, t) {
 }
 
 /* Sound by place and event (docs/VISTA_PLAN.md, A6; the isometric page's rules, docs/FX_PLAN.md stage 3).
-   A ship that sails in owes the harbour a salute. She asks for it once she is within 'salute.at' tiles of her berth;
-   the ambience fires it in its next clear quiet (never over a song, at most once every two and a half minutes), and
-   from her side of the picture. Each gun throws a flash and a burst of powder smoke from her side that faces the eye,
-   in time with its report, so the eye can find the sound. With no sound (?amb=0) she fires all the same, seen only.
+   A ship that sails in owes the harbour a salute. She asks for it when she is 'salute.ask_s' seconds of sailing from
+   her berth; the ambience fires it in its next clear quiet, starting no short sound while it waits (never over a song,
+   at most once every two and a half minutes), and from her side of the picture. If she turns to go out before it is
+   fired, the ask is withdrawn. Each gun throws a flash and a burst of powder smoke from her side that faces the eye,
+   in time with its report, so the eye can find the sound. With no sound (?amb=0), or sound still waiting for a click,
+   she fires all the same, seen only. The gun smoke is the salute's: smoke=0 does not take it away.
    The sound map (?sounds=1, key n): each short sound named on the picture at its place while it plays (at the edge
    if its place is off the picture; rooster and donkey at the foot), the harbour and the market ringed, and a corner
    saying how near the view is to each and on which side it is heard. Numbers in voxels.json, weather.boats.salute. */
-const SALUTE = { asked: 0, fired: 0, guns: 0 }, soundsNow = [], soundLog = [];
+const SALUTE = { asked: 0, fired: 0, guns: 0, seen: 0, withdrawn: 0 }, soundsNow = [], soundLog = [];
 const SOUND_NAME = { gull: 'gulls', cry: 'street cry', creak: 'rigging creak', rooster: 'rooster', donkey: 'donkey', salute: 'gun salute' };
 let SOUNDMAP = Q.get('sounds') === '1', smCv = null;
 window.__sound = { salute: SALUTE, log: soundLog };
 if (AMB) Ambience.onSound = (kind, inS, len, place) => {
-  const from = performance.now() + inS * 1000, ship = kind === 'salute' ? saluteShip : null;
-  if (kind === 'salute') { SALUTE.fired++; place = ship ? 'ship' : 'harbour'; if (ship) for (let k = 0; k < 3; k++) gunsDue.push({ at: from + k * 2600, b: ship }); }
+  const from = performance.now() + inS * 1000, ship = kind === 'salute' ? salutePending || saluteShip : null;
+  if (kind === 'salute') { SALUTE.fired++; salutePending = null; place = ship ? 'ship' : 'harbour'; if (ship) for (let k = 0; k < 3; k++) gunsDue.push({ at: from + k * 2600, b: ship }); }
   soundsNow.push({ kind, place, from, to: from + len * 1000, ship });
   if (soundsNow.length > 12) soundsNow.shift();
   const nr = window.__sound.near || {}, side = place === 'ship' ? nr.salutePan : place === 'market' ? nr.marketPan : place === 'harbour' ? nr.harbourPan : null;
@@ -2738,20 +2740,31 @@ function updateSalute(now) {
   for (let i = gunsDue.length - 1; i >= 0; i--) if (now >= gunsDue[i].at) { const g = gunsDue.splice(i, 1)[0]; if (boats.includes(g.b)) fireGun(g.b); }
   if (now < saluteAsked + 500) return;                               // asked twice a second at most
   saluteAsked = now;
-  const at = (BK().salute || {}).at || 24;
+  if (salutePending && (salutePending.leaving || !boats.includes(salutePending))) {   // asked, not yet fired, and she is going out: withdrawn, never fired from a ship sailing away (studio QA, 2026-12-17)
+    if (AMB) Ambience.salute(false);
+    if (saluteShip === salutePending) saluteShip = null;
+    salutePending = null; SALUTE.withdrawn++;
+  }
+  const askS = (BK().salute || {}).ask_s == null ? 15 : BK().salute.ask_s;
   for (const b of boats) {
     if (!b.salute) continue;
-    if (b.leaving) { b.salute = false; continue; }                   // never heard (no click, or a salute too lately): she goes without
-    const z = b.route[b.route.length - 1];
-    if (Math.hypot(b.x - z[0], b.y - z[1]) > at) continue;           // she fires coming into the harbour, not out at sea
-    if (AMB) { if (Ambience.state() === 'off' || !Ambience.salute()) continue; }
-    else for (let k = 0; k < 3; k++) gunsDue.push({ at: now + 1500 + k * 2600, b });
+    if (b.leaving) { b.salute = false; continue; }                   // the salute limit kept her quiet all the way in: she goes without
+    if (sailLeft(b) > askS * b.speed) continue;                      // she asks when 'ask_s' seconds of sailing from her berth, so the guns, which wait for a quiet, go off as she comes in
+    if (AMB && Ambience.state() !== 'off' && Ambience.state() !== 'waiting') {   // heard (or muted): in the ambience's next clear quiet, which tells the page when (onSound)
+      if (!Ambience.salute()) continue;
+      salutePending = b;
+    } else { for (let k = 0; k < 3; k++) gunsDue.push({ at: now + 1500 + k * 2600, b }); SALUTE.seen++; }   // no sound, or the sound still waits for a click: seen only (it showed nothing: studio QA)
     saluteShip = b; b.salute = false; SALUTE.asked++;
   }
 }
+function sailLeft(b) {                                               // tiles she still has to sail to her berth
+  let d = 0, x = b.x, y = b.y;
+  for (const p of b.path) { d += Math.hypot(p[0] - x, p[1] - y); x = p[0]; y = p[1]; }
+  return d;
+}
 function fireGun(b) {                                                // one gun: a flash at her side and a burst of smoke that hangs and goes with the wind
   SALUTE.guns++;
-  if (!FXS || SHEET) return;
+  if (SHEET) return;                                                 // the guns' smoke is the salute's, not the chimneys': smoke=0 keeps it
   const G = BK().salute || {}, K = (VOX.weather || {}).smoke || {}, c = Math.cos(b.hd), s = Math.sin(b.hd), px = b.x + 0.5, pz = b.y + 0.5;
   let nx = -s, nz = c;
   if ((camera.position.x - px) * nx + (camera.position.z - pz) * nz < 0) { nx = -nx; nz = -nz; }   // the side the eye sees
@@ -2778,8 +2791,8 @@ function drawSoundMap(t) {
   g.font = 'bold 16px monospace'; g.textAlign = 'left'; g.textBaseline = 'middle';
   const lines = ['SOUND MAP (n hides)'].concat(AMB ? ['harbour ' + pn.harbour.toFixed(2) + '  heard ' + sideWord(pn.harbourPan), 'market  ' + pn.market.toFixed(2) + '  heard ' + sideWord(pn.marketPan)]
     .concat(pn.salutePan !== null ? ['ship    ' + pn.salute.toFixed(2) + '  heard ' + sideWord(pn.salutePan)] : []) : ['no sound on this page (amb=0)']);
-  const foot0 = H - 44;                                              // above the help line
-  g.fillStyle = 'rgba(12,10,16,0.72)'; g.fillRect(12, foot0 - 24 - lines.length * 22, 360, lines.length * 22 + 12);
+  const foot0 = H - 44, panelTop = foot0 - 24 - lines.length * 22, panelR = 12 + 360;   // above the help line
+  g.fillStyle = 'rgba(12,10,16,0.72)'; g.fillRect(12, panelTop, 360, lines.length * 22 + 12);
   lines.forEach((l, i) => { g.fillStyle = i ? '#f3ead2' : '#e8b04a'; g.fillText(l, 22, foot0 - 12 - (lines.length - i) * 22 + 4); });
   const marks = [['harbour', placeAt('harbour')], ['market', placeAt('market')]].concat(saluteShip ? [['ship', placeAt('ship')]] : []);
   for (const [k, q] of marks) {                                      // the places, marked even when quiet
@@ -2803,12 +2816,16 @@ function drawSoundMap(t) {
       x = Math.max(110, Math.min(W - 110, px)); ry = Math.max(30, Math.min(H - 30, py));   // off the picture: at its edge
       y = Math.max(30, ry - 56) - 34 * (stack[s.place] = (stack[s.place] || 0) + 1) + 34;   // two at one place: one above the other
     } else { x = W / 2; y = H - 80 - 34 * foot++; ry = y; }
-    g.globalAlpha = a * (1 - ph);
-    g.strokeStyle = '#ffffff'; g.lineWidth = 3; g.beginPath(); g.arc(x, ry, 30 + 14 * ph, 0, 2 * Math.PI); g.stroke();
-    g.globalAlpha = a;
     const label = '♪ ' + SOUND_NAME[s.kind];
     g.font = 'bold 20px monospace'; g.textAlign = 'center';
     const w = g.measureText(label).width + 20;
+    if (x - Math.max(w / 2, 44) < panelR + 8) {                       // never over the corner panel: lifted above it (studio QA, 2026-12-17)
+      if (ry + 44 > panelTop - 8) ry = panelTop - 52;
+      if (y + 15 > panelTop - 8) y = Math.min(ry - 56, panelTop - 23);
+    }
+    g.globalAlpha = a * (1 - ph);
+    g.strokeStyle = '#ffffff'; g.lineWidth = 3; g.beginPath(); g.arc(x, ry, 30 + 14 * ph, 0, 2 * Math.PI); g.stroke();
+    g.globalAlpha = a;
     g.fillStyle = 'rgba(12,10,16,0.8)'; g.fillRect(x - w / 2, y - 15, w, 30);
     g.fillStyle = s.kind === 'salute' ? '#ff9a6a' : '#ffffff'; g.fillText(label, x, y);
   }
