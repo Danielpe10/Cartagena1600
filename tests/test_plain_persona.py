@@ -54,3 +54,37 @@ def test_plain_leaves_the_governor_his_line(monkeypatch):
     monkeypatch.setenv("CEREBRO_PERSONA", "plain")
     assert c.persona_for("Gobernador") == c.PERSONAS["Gobernador"] and c.who_label("Gobernador") == "Gobernador"
     assert c.persona_for("Smuggler") == c.DEFAULT_PERSONA and c.who_label("Smuggler") == c.PLAIN_LABEL
+
+
+def test_plain_an_heir_and_the_reflection_are_told_the_neutral_line_too(monkeypatch):
+    """QA 2026-12-16, finding 1: the succession path and the reflection prompt had no test under plain."""
+    monkeypatch.setenv("CEREBRO_PERSONA", "plain")
+    monkeypatch.setenv("CEREBRO_REFLECT_EVERY", "2")
+    from c1600.orders import agent_actions
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tools"))
+    import agent_eval
+    seen = []
+    def spy(prompt, model, schema=None):
+        seen.append(prompt)
+        return agent_eval.scripted(prompt, model, schema)
+    c.PROVIDER_CALLS["spy"] = spy
+    try:
+        e = SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")
+        agent_actions.PERSISTENT_HOUSES = {A}
+        brain = c.Cerebro(provider="spy", background=False, cast=[A], governor_every=0)
+        agent_actions.wire(brain, e, c.GOOD_ES)
+        brain.submit(e.run_turn())
+        H = e.people.households[A]
+        H["members"] = [p for p in H["members"] if p["role"] != "child"] + [dict(e.people._person("m", 25, H["surname"], "child"), temper="Smuggler")]
+        e.people._succeed(A, e.turn)
+        brain.submit(e.run_turn())
+        heir = seen[-1]
+        assert "the old head has died" in heir and brain._tempers[A] == "Smuggler"
+        assert "Who:        {} -- {}".format(c.PLAIN_LABEL, c.DEFAULT_PERSONA) in heir
+        for _ in range(4):
+            brain.submit(e.run_turn())
+        reflections = [p for p in seen if "Character: " in p]
+        assert reflections and all("Character: {}".format(c.DEFAULT_PERSONA) in p for p in reflections)
+        assert all(text not in p for p in seen for text in c.PERSONAS.values())
+    finally:
+        c.PROVIDER_CALLS.pop("spy", None); agent_actions.PERSISTENT_HOUSES = set()
