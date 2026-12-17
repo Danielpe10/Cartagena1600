@@ -720,6 +720,8 @@ def test_about_two_thirds_of_the_razed_are_stone_and_farms_and_producers_keep_th
             for b, b0 in zip(mine, was):
                 if obras.spared_1586(b):
                     assert obras.material_of(b) == obras.material_of(b0)          # the producers keep theirs
+                elif obras.kind_of(b) == "farm" and getattr(b, "fixed_material", False):
+                    assert obras.material_of(b) == "stone"                        # a cistern is stone (E50)
                 elif obras.kind_of(b) == "farm":
                     assert obras.material_of(b) != "stone"                        # farms stay thatch and timber
                 if obras.condition_of(b) == "razed":

@@ -405,3 +405,39 @@ def test_with_the_needs_on_the_needs_log_shows_waters_own_amount(monkeypatch):
             e.run_turn()
             logged = sum(v.get(W, 0.0) for v in e.town.needs_asked.values())
             assert logged == pytest.approx(e.town._last_demand[W], abs=0.05)
+
+
+# ---------------------------------------------------------------------------- Daniel, 2026-12-17 (E50): stone
+def test_every_cistern_is_stone_however_it_is_built(monkeypatch):
+    """The roster's cisterns, the 1586 start's random materials, FOUND and the player's catalogue all give stone."""
+    from c1600.houses.player import building_prices, new_building_work_cost
+    from c1600.orders import agent_actions as aa
+    from c1600.systems import obras
+    from c1600.systems import politics as P
+    from c1600.houses.casa import Casa
+    assert Aljibe(chain=WATER_CHAIN, land=4).material == config.ALJIBE_MATERIAL == "stone"
+    monkeypatch.setattr(config, "START_1586_THIRDS", True)
+    with golden.clean_room():
+        e = SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")
+        cs = agua.cisterns(e)
+        assert cs and all(obras.material_of(c) == "stone" for c in cs)
+        for _ in range(3):
+            e.run_turn()
+        a = next(x for x in e.agents if isinstance(x, Casa) and not x.bankrupt and x.buildings and x not in _owners(e))
+        a.gold += 20000.0
+        e.politics.gift(e.turn, a.name, P.GOVERNOR, 200.0)
+        ok, msg = aa.apply(e, a.name, "FOUND aljibe madera", e.turn)
+        assert ok, msg
+        w = e.obras.pending_new(a)[0]
+        assert w["material"] == "stone" and isinstance(w["_building"], Aljibe)
+    assert building_prices()["farm:water"]["work"] == new_building_work_cost("farm", "stone")
+
+
+def test_water_is_untaxed_whoever_sells_it(world):
+    """E50: no alcabala on water, also from a cistern whose house is not a farmer."""
+    e = world
+    house = _owners(e)[0]
+    house.agent_type = "casa"                       # not a farmer: other goods it sold would be taxed
+    for _ in range(4):
+        tl = e.run_turn()
+        assert all(t["tax"] == 0.0 for t in tl["trades"] if t["resource"] == W)

@@ -856,7 +856,7 @@ class SimEngine:
                 f"Valid player stages: primary (alias: farm), processor, finisher. "
                 f"Note: 'integrated' is reserved for NPC-only roster entries."
             )
-        material = material or config.BUILD_NEW_MATERIAL
+        material = config.ALJIBE_MATERIAL if chain_name == "water" else (material or config.BUILD_NEW_MATERIAL)   # E50
         if material not in _obras.MATERIALS:
             raise ValueError(f"Unknown material '{material}'. Valid: {list(_obras.MATERIALS)}.")
 

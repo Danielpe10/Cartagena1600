@@ -632,7 +632,7 @@ The fixes have not had a re-check.
   - **The governor's austerity turns** in `test_governor_chest`'s own run: 19 off, 27 on. Ten seeds give 16-30 with water off (seed 42: 30), so `main`'s bound of < 24 held for one seed only. Now ≤ 30.
   - **Golden run, updated with this reason.** The Crown's chest at its end: seed 1700 1,452 → 1,062, seed 42 1,549 → 960.
 - **Tests.**
-  - `tests/test_agua.py`: 34 tests.
+  - `tests/test_agua.py`: 36 tests (with E50).
   - Fourteen tests elsewhere were changed, each with its reason in the test. They follow the new need, roster and one-stage chain, or one seed's path: a wear event now falls on turn 1; the repair line names roof tile (*teja*); a dear bread quote falls earlier in the council's term.
   - `run_turn` is held to its 1,016 lines.
 - **Open, for Daniel:**
@@ -648,3 +648,27 @@ The fixes have not had a re-check.
   - The plan's readings (§3): the two houses and their names, the rationing by season, the carriers' share and price, the demand of 40, the growth and the owner's draw.
   - Not built: the ships' water (*aguada*), water as the abasto's second row, an inspection.
 - **Decision.** Daniel, 2026-12-17 (E49): accepted as built: the one more house failing by turn 200, the lighter chest (both causes not known), the middle class's 0.547, and the briefing budget of 9,350. Open: QA's three asks and the builder's two defaults (one cistern a house; a player's cistern keeps the 25% draw).
+- **Daniel's answers to QA's three asks** (2026-12-17, E50: "no bodega, untaxed, stone"):
+  - **No bodega:** as built since QA F1.
+  - **Untaxed:** the market now takes no sales tax on water from any seller. Before, a cistern founded by a house that is not a farmer paid it.
+  - **Stone:** every cistern is stone (`ALJIBE_MATERIAL`): the roster's, the 1586 start's (its random materials leave a cistern alone), FOUND's whatever material is named, and the player's, priced in stone. Before, cisterns were thatch, like a field, and wore out like a roof.
+  - Tests: `test_every_cistern_is_stone_however_it_is_built`, `test_water_is_untaxed_whoever_sells_it`. The second fails with the tax put back.
+  - Two tests elsewhere follow stone. `test_obras` holds every farm but a cistern to "not stone". `test_live_run_1208`'s repair line now damages the Almacén's stone bodega itself: no bodega comes through 1586 damaged any more, because cisterns no longer take a random material draw.
+- **Evidence with stone cisterns.** Scorecard `eval_econ_water-aljibes.md` (rewritten) against water off, six seeds, 1586 start, 200 turns:
+
+  | Measure | Water off | Water on, thatch | Water on, stone |
+  |---|---|---|---|
+  | Houses failed at turn 100 | 0.17 | 1.17 | 0.67 |
+  | Houses failed at the end | 3.33 | 4.33 | 4.50 |
+  | Contentment, turn 50 on | 0.684 | 0.688 | 0.704 |
+  | Poor / middle / high | 0.699 / 0.556 / 0.724 | 0.708 / 0.547 / 0.728 | 0.716 / **0.597** / 0.726 |
+  | Spending ÷ asked | 0.387 | 0.375 | 0.400 |
+  | Hands ÷ room | 0.457 | 0.446 | 0.468 |
+  | Unexplained money | 0.0 | 0.0 | 0.0 |
+
+  - **Twelve more seeds:** houses failed at the end 3.75 off, 4.75 with thatch cisterns, **3.42** with stone ones; middle class 0.553 off, 0.577 with stone.
+  - **Over all 18 seeds, about 3.8 houses fail with water and 3.6 without.** The "one more house" accepted in E49 was mostly the thatch cisterns and the six seeds' luck.
+  - **The middle class's contentment is now 0.597**, over the 0.55 target.
+  - **Water itself** (`eval_water_probes.md`): dry season 1.22, wet season 0.91, carriers 3.9%, unmet 2.0% (1586 start, 200 turns). At the 1600 start over 100 turns: 1.19, 0.88, 3.0% and 1.4%.
+  - **Golden run** updated with this reason. The Crown's chest at its end: seed 1700 1,452 → 1,061, seed 42 1,549 → 960; still lighter, cause not known (E49).
+

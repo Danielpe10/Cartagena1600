@@ -3871,7 +3871,7 @@ def _found(sim: Any, agent: Any, name: str, act: dict, turn: int) -> Tuple[bool,
     if has_f < need_f:
         act["_gate"] = "legality"
         return False, "el Gobernador no da licencia a quien no tiene en su gracia: su favor es {:.0f} y pide {:.0f} (regalos: GIFT)".format(has_f, need_f)
-    mat = act.get("material") or config.BUILD_NEW_MATERIAL
+    mat = config.ALJIBE_MATERIAL if good == "water" else (act.get("material") or config.BUILD_NEW_MATERIAL)   # E50
     p = obras.plan(kind, mat, "new")
     fee = licence_fee(kind, mat)
     price = lambda g: _market_price(sim, g)

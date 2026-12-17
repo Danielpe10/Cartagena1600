@@ -2,68 +2,67 @@
  {
   "seed": 1700,
   "unexplained_max": 0.0,
-  "failed_100": 4,
-  "failed_end": 9,
+  "failed_100": 1,
+  "failed_end": 8,
   "failed_names": [
-   "Aserradero del R\u00edo",
-   "Casa de los Genoveses",
-   "El Armador Criollo",
+   "Calera de la Bah\u00eda",
    "Horno de Ladrillo",
+   "Ingenio Balboa",
    "La Casa Flamenca",
    "La Compa\u00f1\u00eda Sevillana",
-   "Madereros del R\u00edo",
    "Minas del Choc\u00f3",
+   "Tahona Espinoza",
    "Tejar de Turbaco"
   ],
   "pinned": [],
-  "contentment": 0.684,
+  "contentment": 0.697,
   "class_contentment": {
-   "poor": 0.715,
-   "middle": 0.519,
-   "high": 0.706
+   "poor": 0.707,
+   "middle": 0.586,
+   "high": 0.735
   },
-  "spent_over_asked": 0.354,
+  "spent_over_asked": 0.372,
   "basket": {
-   "grain": 0.72,
-   "flour": 0.72,
-   "bread": 0.39,
-   "fresh_fish": 0.73,
-   "salted_fish": 0.92
+   "grain": 0.63,
+   "flour": 0.7,
+   "bread": 0.37,
+   "fresh_fish": 0.78,
+   "salted_fish": 0.94
   },
-  "money": 229446,
-  "houses_share": 0.751,
-  "hands_over_room": 0.409,
-  "pop": 22357,
+  "money": 268602,
+  "houses_share": 0.792,
+  "hands_over_room": 0.452,
+  "pop": 25000,
   "houses": 43
  },
  {
   "seed": 42,
   "unexplained_max": 0.0,
-  "failed_100": 1,
+  "failed_100": 0,
   "failed_end": 3,
   "failed_names": [
    "Aserradero del R\u00edo",
-   "La Casa Flamenca",
+   "Horno de Ladrillo",
    "Tejar de Turbaco"
   ],
   "pinned": [],
-  "contentment": 0.674,
+  "contentment": 0.7,
   "class_contentment": {
-   "poor": 0.679,
-   "middle": 0.557,
-   "high": 0.74
+   "poor": 0.722,
+   "middle": 0.568,
+   "high": 0.725
   },
-  "spent_over_asked": 0.388,
+  "spent_over_asked": 0.405,
   "basket": {
-   "grain": 0.74,
-   "flour": 0.41,
-   "bread": 0.62,
-   "fresh_fish": 0.77,
-   "salted_fish": 0.88
+   "grain": 0.7,
+   "flour": 0.71,
+   "bread": 0.4,
+   "fresh_fish": 0.8,
+   "salted_fish": 0.86
   },
-  "money": 295789,
-  "houses_share": 0.794,
-  "hands_over_room": 0.455,
+  "money": 312108,
+  "houses_share": 0.805,
+  "hands_over_room": 0.475,
   "pop": 25000,
   "houses": 43
  },
@@ -79,56 +78,54 @@
    "Tejar de Turbaco"
   ],
   "pinned": [],
-  "contentment": 0.701,
+  "contentment": 0.716,
   "class_contentment": {
-   "poor": 0.715,
-   "middle": 0.567,
-   "high": 0.75
+   "poor": 0.741,
+   "middle": 0.55,
+   "high": 0.765
   },
-  "spent_over_asked": 0.38,
+  "spent_over_asked": 0.402,
   "basket": {
-   "grain": 0.69,
-   "flour": 0.75,
-   "bread": 0.45,
+   "grain": 0.72,
+   "flour": 0.69,
+   "bread": 0.35,
    "fresh_fish": 0.78,
-   "salted_fish": 0.9
+   "salted_fish": 0.93
   },
-  "money": 320590,
-  "houses_share": 0.786,
-  "hands_over_room": 0.458,
+  "money": 330958,
+  "houses_share": 0.734,
+  "hands_over_room": 0.467,
   "pop": 25000,
   "houses": 43
  },
  {
   "seed": 11,
   "unexplained_max": 0.0,
-  "failed_100": 0,
-  "failed_end": 5,
+  "failed_100": 1,
+  "failed_end": 3,
   "failed_names": [
-   "Confiter\u00eda Porras",
-   "Horno de Ladrillo",
-   "La Compa\u00f1\u00eda Sevillana",
-   "Molino Cacao P\u00e9rez",
+   "Calera de la Bah\u00eda",
+   "La Casa Flamenca",
    "Tejar de Turbaco"
   ],
   "pinned": [],
-  "contentment": 0.696,
+  "contentment": 0.701,
   "class_contentment": {
-   "poor": 0.722,
-   "middle": 0.539,
-   "high": 0.722
+   "poor": 0.713,
+   "middle": 0.563,
+   "high": 0.754
   },
-  "spent_over_asked": 0.357,
+  "spent_over_asked": 0.392,
   "basket": {
-   "grain": 0.74,
-   "flour": 0.77,
-   "bread": 0.37,
-   "fresh_fish": 0.84,
-   "salted_fish": 0.86
+   "grain": 0.73,
+   "flour": 0.69,
+   "bread": 0.43,
+   "fresh_fish": 0.8,
+   "salted_fish": 0.88
   },
-  "money": 272340,
-  "houses_share": 0.837,
-  "hands_over_room": 0.444,
+  "money": 294658,
+  "houses_share": 0.791,
+  "hands_over_room": 0.452,
   "pop": 25000,
   "houses": 43
  },
@@ -136,26 +133,31 @@
   "seed": 99,
   "unexplained_max": 0.0,
   "failed_100": 0,
-  "failed_end": 0,
-  "failed_names": [],
+  "failed_end": 4,
+  "failed_names": [
+   "Aserradero del R\u00edo",
+   "Calera de la Bah\u00eda",
+   "Horno de Ladrillo",
+   "Tejar de Turbaco"
+  ],
   "pinned": [],
-  "contentment": 0.685,
+  "contentment": 0.733,
   "class_contentment": {
-   "poor": 0.709,
-   "middle": 0.543,
-   "high": 0.722
+   "poor": 0.731,
+   "middle": 0.761,
+   "high": 0.656
   },
-  "spent_over_asked": 0.401,
+  "spent_over_asked": 0.438,
   "basket": {
-   "grain": 0.74,
-   "flour": 0.63,
-   "bread": 0.43,
-   "fresh_fish": 0.73,
-   "salted_fish": 0.83
+   "grain": 0.63,
+   "flour": 0.84,
+   "bread": 0.4,
+   "fresh_fish": 0.84,
+   "salted_fish": 0.95
   },
-  "money": 315577,
-  "houses_share": 0.805,
-  "hands_over_room": 0.477,
+  "money": 297609,
+  "houses_share": 0.943,
+  "hands_over_room": 0.502,
   "pop": 25000,
   "houses": 43
  },
@@ -165,31 +167,31 @@
   "failed_100": 2,
   "failed_end": 5,
   "failed_names": [
-   "Calera de la Bah\u00eda",
-   "Confiter\u00eda Porras",
-   "Horno de Ladrillo",
+   "El Armador Criollo",
+   "El Contrabandista",
+   "La Casa Flamenca",
    "La Compa\u00f1\u00eda Sevillana",
    "Tejar de Turbaco"
   ],
   "pinned": [],
-  "contentment": 0.689,
+  "contentment": 0.674,
   "class_contentment": {
-   "poor": 0.705,
-   "middle": 0.557,
-   "high": 0.726
+   "poor": 0.683,
+   "middle": 0.555,
+   "high": 0.723
   },
-  "spent_over_asked": 0.371,
+  "spent_over_asked": 0.389,
   "basket": {
-   "grain": 0.6,
-   "flour": 0.79,
-   "bread": 0.43,
-   "fresh_fish": 0.79,
-   "salted_fish": 0.86
+   "grain": 0.73,
+   "flour": 0.42,
+   "bread": 0.63,
+   "fresh_fish": 0.74,
+   "salted_fish": 0.84
   },
-  "money": 266318,
-  "houses_share": 0.762,
-  "hands_over_room": 0.434,
-  "pop": 25000,
+  "money": 239622,
+  "houses_share": 0.798,
+  "hands_over_room": 0.459,
+  "pop": 21830,
   "houses": 43
  }
 ]

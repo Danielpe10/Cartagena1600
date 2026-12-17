@@ -1983,6 +1983,7 @@ ALJIBE_ROSTER_SIZE:     int   = 4
 # more cistern. False: the cisterns keep the size they were founded with.
 ALJIBE_GROWS:           bool  = True
 ALJIBE_GROW_COST:       float = 80.0   # one unit of size: as LAND_COST_PER_FIELD, but paid in the city
+ALJIBE_MATERIAL:        str   = "stone"   # a cistern is a stone tank, whoever builds it (Daniel, 2026-12-17, E50)
 ALJIBE_GROW_BELOW:      float = 0.5    # ...and only while the cistern holds less than this share of its size
 # A year's rain under WATER_DRY_YEAR of the usual is a dry year, over WATER_WET_YEAR a wet one (the briefing's words).
 WATER_DRY_YEAR:         float = 0.8

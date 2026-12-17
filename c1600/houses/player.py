@@ -132,7 +132,8 @@ def new_building_work_cost(stage: str, material: Optional[str] = None) -> float:
 def building_prices() -> Dict[str, dict]:
     """{catalogue key: {"label", "work"}}: what the Construir page shows for each building,
     the work's cost the engine charges (new_building_work_cost)."""
-    return {k: {"label": v["label"], "work": new_building_work_cost(k.split(":", 1)[0])}
+    return {k: {"label": v["label"], "work": new_building_work_cost(
+                    k.split(":", 1)[0], config.ALJIBE_MATERIAL if k.endswith(":water") else None)}   # a cistern is stone (E50)
             for k, v in BUILDING_CATALOGUE.items()}
 
 

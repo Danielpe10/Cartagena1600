@@ -471,7 +471,7 @@ def start_1586(sim: Any) -> Dict[str, int]:
             if not getattr(b, "is_player_owned", False) and not spared_1586(b)]
     for _a, b in blds:
         odds = config.START_1586_MATERIAL_ODDS.get(kind_of(b))
-        if odds:
+        if odds and not getattr(b, "fixed_material", False):       # a cistern stays stone (E50)
             r, acc = rng.random(), 0.0
             for m in MATERIALS:
                 acc += float(odds.get(m, 0.0))

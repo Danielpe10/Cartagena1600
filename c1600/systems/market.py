@@ -1089,7 +1089,7 @@ class Market:
                     config.PRODUCT_ALCABALA.get(resource, config.ALCABALA_ORDINARIA)
                     * (_effective_alcabala_ordinaria / config.ALCABALA_ORDINARIA)
                 )
-                tax      = 0.0 if _paid_to else revenue * tax_rate   # the water-carriers: informal, untaxed
+                tax      = 0.0 if (_paid_to or offer.resource == "water") else revenue * tax_rate   # water is untaxed, whoever sells it (E50)
 
                 # Import cargo: the Crown's customs share is inside the price.
                 customs = 0.0

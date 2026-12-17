@@ -47,6 +47,9 @@ class Aljibe(Farm):
         self.year_rain: float = 1.0
         self.caught: float = 0.0           # what the rains put in this turn
         self.spilled: float = 0.0          # what ran off a full cistern this turn
+        # A stone tank, not a thatched field (E50): the 1586 start's random materials and FOUND's default leave it.
+        self.material: str = config.ALJIBE_MATERIAL
+        self.fixed_material: bool = True
 
     # ------------------------------------------------------------------ sizes
     @property
