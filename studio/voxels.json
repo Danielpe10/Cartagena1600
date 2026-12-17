@@ -1765,6 +1765,19 @@
         "max": 620,
         "dust_rate": 2.6
       }
+    },
+    "crowd": {
+      "about": "Crowds that follow the city in the 3D view (docs/VISTA_PLAN.md, A4), the isometric view's rules (docs/FX_PLAN.md, stage 2). From the turn's state.crowd: 'market' is the share of those out drawn to the stalls when the market's pull is full; 'wharf' the share drawn to the piers when the fleets come home, 'wharf_base' a few always there by day. 'night' is the share of the crowd out at night; 'gloom' the share out when the city is at its unhappiest, at contentment 'sad' or below, and everyone out at 'glad' or above. 'spot_r' is how far round a stall, pier, shed or crane its crowd mills, 'ship_r' round a ship moored at a pier, in tiles. 'trips' is how many walks across town set out a frame. Rain sends people in by weather.rain.go_in. Placeholders until Daniel approves them.",
+      "night": 0.25,
+      "gloom": 0.45,
+      "sad": 0.35,
+      "glad": 0.75,
+      "market": 0.4,
+      "wharf": 0.22,
+      "wharf_base": 0.03,
+      "spot_r": 2,
+      "ship_r": 3,
+      "trips": 1
     }
   }
 }

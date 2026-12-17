@@ -1567,7 +1567,7 @@ function updatePeople() {
   let i = 0; const goIn = (((VOX.weather || {}).rain || {}).go_in || 0) * RAIN;
   for (const a of actors.values()) {
     a.g.updateMatrixWorld(true);
-    const inside = a.in = !a.house && (a.salt % 100) / 100 < goIn;   // in a squall most of the townsfolk go in (the 2D view's rule); heads of house keep to their errands
+    const inside = a.in = !a.house && (a.home3 || (a.salt % 100) / 100 < goIn);   // in a squall most of the townsfolk go in (the 2D view's rule); heads of house keep to their errands
     for (const p of a.g.userData.parts) { pMat.copy(p.matrixWorld).scale(p.userData.size); if (inside) pMat.makeScale(0, 0, 0); peopleMesh.setMatrixAt(i++, pMat); }
   }
   peopleMesh.instanceMatrix.needsUpdate = true;
@@ -1631,13 +1631,89 @@ function spawnCrowd() {
   for (let i = 0; i < CROWD && walkList.length; i++) {
     const kinds = ['vecino', 'campesino', 'artesano', 'vecino', 'mercader'];
     const idx = walkList[(rand() * walkList.length) | 0];
-    makeActor('·' + i, kinds[i % kinds.length], [idx % COLS, (idx / COLS) | 0], false);
+    const a = makeActor('·' + i, kinds[i % kinds.length], [idx % COLS, (idx / COLS) | 0], false);
+    a.nest = [idx % COLS, (idx / COLS) | 0];                         // her door: where she goes in at night or when the town is gloomy, and comes out again
+    a.rank = (hash(a.name + 'rank') % 1000) / 1000; a.pull = (hash(a.name + 'pull') % 1000) / 1000;
   }
 }
+/* Crowds that follow the city (docs/VISTA_PLAN.md, A4; the isometric page's rules, docs/FX_PLAN.md stage 2). The
+   server sends three figures each turn (state.crowd): the market's pull (this turn's trade against the usual), the
+   wharf's (fleets come home) and the city's contentment. Of the nameless crowd, a share is out of doors: all by
+   day, fewer at dusk and at night, fewer again when the town is unhappy; the rest go in at their own door. Of
+   those out, some are drawn to the stalls and some to the piers, by the pulls, and mill there; the others stroll
+   near home. Rain sends people in by its own rule, as before. Only walkable tiles are used: nobody on water or a
+   roof. Numbers in voxels.json, weather.crowd. ?crowd=N sets how many there are. */
+const CROWD_MARKET_SPRITES = /^(puesto|mercado)/, CROWD_WHARF_SPRITES = /^(muelle|tinglado|grua)/;
+let crowdPull = { market: 0.5, wharf: 0, content: 1 }, crowdSpots = null, crowdInit = false;
+function crowdGround() {                                            // each crowd's ground: every walkable tile round its stalls (or piers, sheds, cranes, ships at a pier)
+  const K = (VOX.weather || {}).crowd || {}, R = K.spot_r == null ? 2 : K.spot_r, RS = K.ship_r == null ? 3 : K.ship_r;
+  const round = (p, r, list) => { for (let j = -r; j < (p.d || 1) + r; j++) for (let i = -r; i < (p.w || 1) + r; i++) {
+    const c = p.c + i, rr = p.r + j;
+    if (c >= 0 && rr >= 0 && c < COLS && rr < ROWS && walk[rr * COLS + c]) list.push([c, rr]);   // ground two pieces share counts twice
+  } };
+  crowdSpots = { rev: MAP.rev, market: [], wharf: [] };
+  const P = MAP.placements || [], wharfs = P.filter(p => CROWD_WHARF_SPRITES.test(p.sprite)), lm = MAP.landmarks || {};
+  for (const p of P) {
+    if (CROWD_MARKET_SPRITES.test(p.sprite)) round(p, R, crowdSpots.market);
+    else if (CROWD_WHARF_SPRITES.test(p.sprite)) round(p, R, crowdSpots.wharf);
+    else if (p.ship && wharfs.some(q => Math.abs(q.c - p.c) < 8 && Math.abs(q.r - p.r) < 8)) round(p, RS, crowdSpots.wharf);   // moored at a pier: people go to meet it
+  }
+  if (!crowdSpots.market.length && lm.market) round({ c: lm.market[0] * VS - 2, r: lm.market[1] * VS - 2, w: 5, d: 5 }, 0, crowdSpots.market);   // a map with no stalls
+  if (!crowdSpots.wharf.length && lm.dock) round({ c: lm.dock[0] * VS - 2, r: lm.dock[1] * VS - 2, w: 5, d: 5 }, 0, crowdSpots.wharf);
+}
+function crowdOut(p) {                                               // the share of the crowd out of doors at this hour of the turn's day, and in this mood
+  const K = (VOX.weather || {}).crowd || {}, night = K.night == null ? 0.25 : K.night, gloom = K.gloom == null ? 0.45 : K.gloom;
+  const sad = K.sad == null ? 0.35 : K.sad, glad = K.glad == null ? 0.75 : K.glad;
+  const day = p < 0.08 ? night + (1 - night) * p / 0.08 : p < 0.66 ? 1 : p < 0.84 ? 1 - (1 - night) * (p - 0.66) / 0.18 : night;   // with the sky: dusk is 0.68-0.84
+  const c = Math.max(0, Math.min(1, (crowdPull.content - sad) / (glad - sad)));
+  return day * (gloom + (1 - gloom) * c);
+}
+function crowdTile(a) { return a.pool && a.pool.length ? a.pool[(rand() * a.pool.length) | 0] : null; }
+function updateCrowd(now) {
+  if (!MAP || SHEET) return;
+  if (!crowdSpots || crowdSpots.rev !== MAP.rev) crowdGround();
+  const K = (VOX.weather || {}).crowd || {}, p = DAYP, out = crowdOut(p), open = p > 0.08 && p < 0.72;   // the stalls and the wharf draw by day; at night the few out stroll
+  const w = open && crowdSpots.wharf.length ? (K.wharf_base == null ? 0.03 : K.wharf_base) + (K.wharf == null ? 0.22 : K.wharf) * crowdPull.wharf : 0;
+  const m = open && crowdSpots.market.length ? (K.market == null ? 0.4 : K.market) * crowdPull.market : 0;
+  let trips = crowdInit ? (K.trips || 1) : 1e9;                      // a walk across town is a path search: one set out a frame
+  for (const a of actors.values()) {
+    if (a.house || !a.nest) continue;
+    const want = a.rank < out;
+    if (!want) {
+      if (a.home3) continue;                                         // in already
+      if (!crowdInit) { a.home3 = true; a.x = a.nest[0] + 0.5; a.z = a.nest[1] + 0.5; a.path = []; continue; }
+      if (!a.goingIn) { if (trips-- <= 0) continue; a.goingIn = true; a.spot = undefined; a.pool = null; a.path = findPath([Math.floor(a.x), Math.floor(a.z)], a.nest, a.salt); a.wait = now; }
+      if (!a.path.length) { a.home3 = true; a.goingIn = false; }     // at her door: in
+      continue;
+    }
+    if (a.home3) { a.home3 = false; a.x = a.nest[0] + 0.5; a.z = a.nest[1] + 0.5; a.path = []; a.wait = now + rand() * 1500; }   // out of her own door
+    a.goingIn = false;
+    const spot = a.pull < w ? 'wharf' : a.pull < w + m ? 'market' : null;
+    if (spot !== a.spot && trips > 0) {                              // drawn somewhere new: set out now, and mill round it on arrival
+      trips--; a.spot = spot; a.pool = spot ? crowdSpots[spot] : null;
+      const to = crowdTile(a);
+      if (!crowdInit && to) { a.x = to[0] + 0.5; a.z = to[1] + 0.5; a.path = []; }   // a page just opened (or a still picture) finds the crowd already there
+      else a.path = to ? findPath([Math.floor(a.x), Math.floor(a.z)], to, a.salt) : [];
+      a.wait = now + 2500 + rand() * 6000;
+    }
+  }
+  crowdInit = true;
+  let nOut = 0, nM = 0, nW = 0, nAll = 0;                            // for tools and QA: how many of the crowd are out, at the stalls, at the piers
+  for (const a of actors.values()) if (!a.house && a.nest) { nAll++; if (!a.home3) { nOut++; if (a.spot === 'market') nM++; else if (a.spot === 'wharf') nW++; } }
+  const tag = nOut + '/' + nAll + ' market ' + nM + ' wharf ' + nW;
+  if (document.body.dataset.crowd !== tag) document.body.dataset.crowd = tag;
+}
 function wander(a, now) {                                          // the crowd: a short walk to somewhere near
+  if (a.home3 || a.goingIn) return;
+  if (a.pool && a.pool.length) {                                     // drawn to the stalls or the piers: mill round them
+    const near = []; for (let k = 0; k < 10; k++) { const q = crowdTile(a); if (Math.abs(q[0] - a.x) + Math.abs(q[1] - a.z) < 14) near.push(q); }
+    const q = near[0] || crowdTile(a);
+    a.path = findPath([Math.floor(a.x), Math.floor(a.z)], q, a.salt); a.wait = now + 2500 + rand() * 6000; return;
+  }
+  const from = a.nest || [a.x, a.z];                                 // otherwise a stroll near her own door, so the town does not drain towards the middle
   for (let k = 0; k < 12; k++) {
     const idx = walkList[(rand() * walkList.length) | 0], c = idx % COLS, r = (idx / COLS) | 0;
-    if (Math.abs(c - a.x) + Math.abs(r - a.z) > 24) continue;
+    if (Math.abs(c - from[0]) + Math.abs(r - from[1]) > 24) continue;
     a.path = findPath([Math.floor(a.x), Math.floor(a.z)], [c, r], a.salt);
     break;
   }
@@ -1660,6 +1736,8 @@ function applyState(s, first) {
       a.wait = now + rand() * SPEED * 120;
     } else a.plan.push({ to: home, dwell: 0 });
   }
+  if (s.crowd) crowdPull = s.crowd;
+  if (Q.get('pull')) { const [mk, wf, ct] = Q.get('pull').split(',').map(Number); crowdPull = { market: isFinite(mk) ? mk : crowdPull.market, wharf: isFinite(wf) ? wf : crowdPull.wharf, content: isFinite(ct) ? ct : crowdPull.content }; }   // ?pull=market,wharf,content: the three figures forced, to look at one
   if (!actors.has('El Gobernador') && s.palace) makeActor('El Gobernador', 'gobernador', vis(s.palace, 1), true);
   const forced = Q.get('season'), W = s.weather || {};                // two lights, dry and rainy (Daniel, 2026-12-16: this is the Caribbean, not four seasons): rainy from the calendar's season light.rainy_from on. ?season=dry|rainy to look at one
   seasonForced = forced === 'dry' || forced === 'rainy' ? forced : '';
@@ -2367,7 +2445,7 @@ async function boot() {
     last = now; frames++;
     if (now - fpsAt > 1000) { fps = Math.round(frames * 1000 / (now - fpsAt)); frames = 0; fpsAt = now; document.body.dataset.fps = fps; if (SHOW_FPS) renderHud(); }
     if (!paused && !stepping && now - turnStart > SPEED * 1000) step();
-    if (MOVE) for (const a of actors.values()) moveActor(a, dt, now, now);
+    if (MOVE) { updateCrowd(now); for (const a of actors.values()) moveActor(a, dt, now, now); }
     if (follow) updateFollow(dt, now);
     updateWeather(dt, now); updateNight(now); updateClouds(dt); if (!SHOT) seaU.uSeaT.value = now / 1000; updateMovers(now, !!SHOT && Q.get('wind') !== '1'); updateSplashes(now); updateFx(dt, now);   // a fixed shot holds ships and trees still, so two pictures can be compared (?wind=1 to see them moved)
     if (MUSIC) Music.setMood({ night: SPEED >= 45 && DAYP > 0.84, busy: Math.min(1, ((state && state.trades) || []).length / 6) });

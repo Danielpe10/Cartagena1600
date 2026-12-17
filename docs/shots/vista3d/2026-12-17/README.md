@@ -358,6 +358,33 @@ Not done: no frame-time figures (a ruin is fewer blocks than a house, a works mo
 not take after its own building beyond its family, height and plot; the wall's own stages were not looked at;
 where people may walk was not changed, so nobody walks into a ruin. Not through studio QA.
 
+## Crowds that follow the city (plan A4, `docs/VISTA_PLAN.md`)
+
+Approved by Daniel, 2026-12-17 ("approve commit"). The nameless crowd now follows the three figures the server sends each turn (market,
+wharf, contentment), by the isometric page's rules (`docs/FX_PLAN.md`, stage 2). A share is out of doors: all by
+day, fewer at dusk and a quarter at night, fewer again when the town is unhappy; the rest walk to their own door
+and go in, and come out of it again. Of those out, some are drawn to the stalls when trade is high and some to
+the piers when fleets come home, and mill there; the rest stroll near home rather than drifting across town.
+Rain still sends people in by its own rule. Crowd ground is only walkable tiles round the stalls, piers, sheds,
+cranes and ships at a pier, so nobody stands on water or a roof. The heads of house are not part of it: they
+keep their errands, so the plaza at night still has a few named figures walking home. Numbers:
+`weather.crowd` in `studio/voxels.json`. `?pull=market,wharf,content` forces the three figures, for pictures;
+the page reports its counts in `document.body.dataset.crowd`.
+
+`50_crowd_busy_quiet_gloomy_night.jpg`: the plaza on Daniel's running game with the figures forced, top left
+market full, top right market quiet, bottom left the town gloomy, bottom right night.
+`51_crowd_wharf_no_fleet_and_fleet_home.jpg`: the harbour with no fleet home, then with the wharf's pull full.
+Software renders, paused.
+
+Live, on a test server started with `--start 1586` (contentment 0.50, market pull 0.50), a turn every six
+seconds, read from the page: 37 to 40 of 60 out by day, 16 to 18 at night; 5 to 9 at the stalls by day, none
+at night; 2 at the piers, 10 on the turn a fleet came home. No page errors. The hidden browser ran 40 to 47
+frames a second at the plaza, once 28 at a turn change.
+
+Not done: no frame-time run against the old crowd (there is no switch back to it); the crowd is 60 here against
+90 on the isometric page; people go in by vanishing at their door, not by a door opening; the night count was
+read, the picture taken, but the heads of house walking at night were left as they are. Not through studio QA.
+
 ## Not done
 
 - Plot, ochre and rose walls, white and blue walls: each waits on a ruling of Daniel's (the QA note,
