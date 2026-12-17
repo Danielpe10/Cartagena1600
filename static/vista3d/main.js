@@ -20,7 +20,8 @@ const SHOT = Q.get('shot');                                        // tools/qa/s
 let paused = Q.get('auto') === '0' || !!SHOT;
 const PANEL = Q.get('panel') !== '0';
 const CROWD = parseInt(Q.get('crowd') || '60', 10);
-const AMB = Q.get('amb') !== '0' && !SHOT && Q.get('perf') !== '1' && !!window.Ambience;   // the wind, the rain, the sea (static/ambience.js, as /spectate; no music here); key m mutes; it waits for a click
+const MUSIC = Q.get('music') !== '0' && !SHOT && Q.get('perf') !== '1' && !!window.Music;   // the town's music, as /spectate plays it, with its rests (static/music.js); ?music=0 for none (Daniel, 2026-12-16)
+const AMB = Q.get('amb') !== '0' && !SHOT && Q.get('perf') !== '1' && !!window.Ambience;   // the wind, the rain, the sea (static/ambience.js, as /spectate); key m mutes; it waits for a click
 const SHOW_FPS = Q.get('fps') === '1' || !!SHOT;
 // The contact sheet (plan, stage 2.2): sheet=N, or shot=sheetN for tools/voxel/voxel.py, stands one of every kind in
 // rows on a bare floor instead of the city, each under its sprite id. No turns are played and nothing is asked of the game.
@@ -183,7 +184,7 @@ function updateClouds(dt) {
 }
 const dynBoxes = [], movers = [];                                    // what moves: the boxes of ships and trees, and for each thing its run of boxes [kind, first, count, salt, top]
 const lamps = [];                                                  // what glows at night: [x0, y0, z0, x1, y1, z1, salt, torch]; filled as the city is built
-const lamp = (x0, y0, z0, x1, y1, z1, salt, torch) => lamps.push([x0, y0, z0, x1, y1, z1, salt, torch ? 1 : 0]);
+const lamp = (x0, y0, z0, x1, y1, z1, salt, torch, face) => lamps.push([x0, y0, z0, x1, y1, z1, salt, torch ? 1 : 0, face || 0]);   // face: the wall a window is in (0 the street front, 'z0' the back, 'x0', 'x1' the ends), so its light falls outside it
 
 function ruleFor(id) {
   for (const rule of (VOX.kinds && VOX.kinds.rules) || []) if (rule.prefix.some(pre => id.startsWith(pre))) return rule;
@@ -204,7 +205,7 @@ function heightOf(p, sp) {                                         // read from 
 /* The ground is most of the city's blocks (173,250 of about 186,000 on the real map), and of each only the top can be
    seen, and a side where the next tile is lower. So it is one mesh of those faces alone, not a box a tile
    (docs/VISTA_3D_PLAN.md, section 13: the whole boxes were about 20 ms of a 24 ms frame). */
-let groundMesh = null;
+let groundMesh = null, groundPrev = null;                         // what the ground was last built from: each tile's height and colour, and where its faces lie in the mesh
 const GROUND_FLOOR = -0.5;                                         // how far down the map's own edge goes
 function buildGround() {
   const G = VOX.ground, tops = new Float32Array(COLS * ROWS), cols = new Array(COLS * ROWS);
@@ -255,10 +256,34 @@ function buildGround() {
     }
   }
   const topAt = (c, r) => (c < 0 || r < 0 || c >= COLS || r >= ROWS) ? GROUND_FLOOR : tops[r * COLS + c];
+  const col = new THREE.Color(), shades = new Map();
+  const shadeOf = i => {                                            // a colour and its shade are worked out once, not once a tile (a redraw of the map froze the picture for half a second: studio QA, 2026-12-16)
+    const jt = groundJit && groundJit.length === COLS * ROWS ? groundJit[i] : (hash((i % COLS) + ':' + ((i / COLS) | 0)) % 7) - 3, ck = cols[i] + jt;
+    let sh = shades.get(ck);
+    if (!sh) { col.set(cols[i]).offsetHSL(0, 0, jt * 0.012); sh = [Math.round(col.r * 255), Math.round(col.g * 255), Math.round(col.b * 255)]; shades.set(ck, sh); }
+    return sh;
+  };
+  const P = groundPrev;
+  if (groundMesh && P && P.cols === COLS && P.rows === ROWS && !Q.has('fullground')) {   // a redraw of the same map: only the tiles that changed are written again (Daniel, 2026-12-16). No tile's height changed: their colours go into the mesh that is there. Otherwise the mesh is built anew
+    let same = true; for (let i = 0; i < tops.length; i++) if (tops[i] !== P.tops[i]) { same = false; break; }
+    if (same) {
+      const a = groundMesh.geometry.attributes.color, rgb = a.array; let changed = 0;
+      for (let i = 0; i < cols.length; i++) {
+        if (cols[i] === P.tint[i]) continue;
+        const sh = shadeOf(i); changed++;
+        for (let o = P.at[i] * 12, e = P.at[i + 1] * 12; o < e; o += 3) { rgb[o] = sh[0]; rgb[o + 1] = sh[1]; rgb[o + 2] = sh[2]; }
+      }
+      if (changed) a.needsUpdate = true;
+      P.tint = cols; window.__rebuild = Object.assign(window.__rebuild || {}, { tiles: changed });
+      return;
+    }
+  }
+  const at = new Uint32Array(COLS * ROWS + 1);
   let quads = 0;                                                    // counted first, so the mesh is written straight into buffers of the right size
-  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) { const y = tops[r * COLS + c]; quads += 1 + (topAt(c + 1, r) < y) + (topAt(c - 1, r) < y) + (topAt(c, r + 1) < y) + (topAt(c, r - 1) < y); }
-  const pos = new Float32Array(quads * 12), nor = new Int8Array(quads * 12), rgb = new Uint8Array(quads * 12), idx = new Uint32Array(quads * 6), col = new THREE.Color();
-  let R = 0, Gc = 0, Bc = 0, q = 0; const shades = new Map();
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) { const y = tops[r * COLS + c]; at[r * COLS + c] = quads; quads += 1 + (topAt(c + 1, r) < y) + (topAt(c - 1, r) < y) + (topAt(c, r + 1) < y) + (topAt(c, r - 1) < y); }
+  at[COLS * ROWS] = quads;
+  const pos = new Float32Array(quads * 12), nor = new Int8Array(quads * 12), rgb = new Uint8Array(quads * 12), idx = new Uint32Array(quads * 6);
+  let R = 0, Gc = 0, Bc = 0, q = 0;
   const quad = (ax, ay, az, bx, by, bz, cx, cy, cz, dx, dy, dz, nx, ny, nz) => {   // corners anticlockwise, seen from outside
     const o = q * 12, n = q * 4, i = q * 6; q++;
     pos[o] = ax; pos[o + 1] = ay; pos[o + 2] = az; pos[o + 3] = bx; pos[o + 4] = by; pos[o + 5] = bz; pos[o + 6] = cx; pos[o + 7] = cy; pos[o + 8] = cz; pos[o + 9] = dx; pos[o + 10] = dy; pos[o + 11] = dz;
@@ -267,9 +292,7 @@ function buildGround() {
   };
   for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
     const y = tops[r * COLS + c];
-    const jt = groundJit && groundJit.length === COLS * ROWS ? groundJit[r * COLS + c] : (hash(c + ':' + r) % 7) - 3, ck = cols[r * COLS + c] + jt;
-    let sh = shades.get(ck);                                        // a colour and its shade are worked out once, not once a tile (a redraw of the map froze the picture for half a second: studio QA, 2026-12-16)
-    if (!sh) { col.set(cols[r * COLS + c]).offsetHSL(0, 0, jt * 0.012); sh = [Math.round(col.r * 255), Math.round(col.g * 255), Math.round(col.b * 255)]; shades.set(ck, sh); }
+    const sh = shadeOf(r * COLS + c);
     R = sh[0]; Gc = sh[1]; Bc = sh[2];
     quad(c, y, r, c, y, r + 1, c + 1, y, r + 1, c + 1, y, r, 0, 127, 0);
     let n = topAt(c + 1, r); if (n < y) quad(c + 1, y, r, c + 1, y, r + 1, c + 1, n, r + 1, c + 1, n, r, 127, 0, 0);
@@ -286,6 +309,8 @@ function buildGround() {
   groundMesh = new THREE.Mesh(g, clouded(new THREE.MeshLambertMaterial({ vertexColors: true })));
   groundMesh.castShadow = true; groundMesh.receiveShadow = true;
   scene.add(groundMesh);
+  groundPrev = { cols: COLS, rows: ROWS, tops, tint: cols, at };
+  window.__rebuild = Object.assign(window.__rebuild || {}, { tiles: -1 });   // -1: the whole ground was built
 }
 
 function buildHouse(p, sp, rule, H) {
@@ -309,9 +334,9 @@ function buildHouse(p, sp, rule, H) {
   const alongX = (x1 - x0) >= (z1 - z0), long = alongX ? x1 - x0 : z1 - z0;
   const tones = K0.roof_tones || [0], tone = tones[(h >>> 4) % tones.length];   // each roof a shade of its own, so a street of roofs does not read as one
   // a lower wing at one end of the long side (kit: 'wing' is the share of such houses that have one)
-  let mx0 = x0, mx1 = x1, mz0 = z0, mz1 = z1;
+  let mx0 = x0, mx1 = x1, mz0 = z0, mz1 = z1, wingAt = '';
   if (spec.wing && long >= 1.5 && (h >>> 8) % 100 < spec.wing * 100) {
-    const cut = snapB(long * 0.36), far = (h >>> 16) & 1, Hw = snapB(H * 0.68);
+    const cut = snapB(long * 0.36), far = (h >>> 16) & 1, Hw = snapB(H * 0.68); wingAt = alongX ? (far ? 'x1' : 'x0') : (far ? 'z0' : 'z1');
     let wx0 = x0, wx1 = x1, wz0 = z0, wz1 = z1;
     if (alongX) { if (far) { mx1 = x1 - cut; wx0 = mx1; } else { mx0 = x0 + cut; wx1 = mx0; } }
     else if (far) { mz0 = z0 + cut; wz1 = mz0; } else { mz1 = z1 - cut; wz0 = mz1; }
@@ -360,6 +385,22 @@ function buildHouse(p, sp, rule, H) {
       box(bx0, yb + B * 1.5, mz1 + out - t, bx1, yb + B * 1.9, mz1 + out, rail);
       box(bx0, yb + B * 1.5, mz1, bx0 + t, yb + B * 1.9, mz1 + out, rail); box(bx1 - t, yb + B * 1.5, mz1, bx1, yb + B * 1.9, mz1 + out, rail);
     }
+  }
+  {                                                                 // the other three walls have windows too: the eye goes round a house (Daniel, 2026-12-16: "houses have bare backs"). None on a wall the wing stands against
+    const deep = mz1 - mz0, O = W.opening || '#3a2a1c';
+    const other = (face, a, y, k) => {
+      const put = (a0, y0, a1, y1, col, out) => face === 'z0' ? box(a0, y0, mz0 - out, a1, y1, mz0, col) : face === 'x0' ? box(mx0 - out, y0, a0, mx0, y1, a1, col) : box(mx1, y0, a0, mx1 + out, y1, a1, col);
+      put(a - B * 0.75, y - B * 0.25, a + B * 0.75, y + B * 1.75, frameCol, 0.02); put(a - B * 0.5, y, a + B * 0.5, y + B * 1.5, O, 0.04);
+      if (lit && ((h >>> (5 + k)) & 1)) {                           // where someone is home, about half of these are lit
+        if (face === 'z0') lamp(a - B * 0.5, y, mz0 - 0.05, a + B * 0.5, y + B * 1.5, mz0 - 0.04, h % 1000, false, face);
+        else if (face === 'x0') lamp(mx0 - 0.05, y, a - B * 0.5, mx0 - 0.04, y + B * 1.5, a + B * 0.5, h % 1000, false, face);
+        else lamp(mx1 + 0.04, y, a - B * 0.5, mx1 + 0.05, y + B * 1.5, a + B * 0.5, h % 1000, false, face);
+      }
+    };
+    const rows = two ? [B * 1.5, yb + B * 0.5] : [B * 1.5]; let k = 0;
+    if (wingAt !== 'z0') { const nb = Math.max(1, Math.min(3, Math.floor(wide / (3 * B)) - 1)); for (const y of rows) for (let i = 0; i < nb; i++) other('z0', mx0 + wide * (i + 1) / (nb + 1), y, k++); }
+    const ns = deep >= 6 * B ? 2 : deep >= 2.5 * B ? 1 : 0;
+    for (const face of ['x0', 'x1']) if (wingAt !== face) for (const y of rows) for (let i = 0; i < ns; i++) other(face, mz0 + deep * (i + 1) / (ns + 1), y, k++);
   }
   if (spec.chimney) { const x = mx0 + wide * 0.25, z = (mz0 + mz1) / 2; box(x, Hb, z, x + B, H + B * 1.5, z + B, W.chimney || '#8d7f6a'); }
 }
@@ -1640,9 +1681,9 @@ const DAY_FORCED = Q.get('day');
 let moverMesh = null, splashMesh = null, splashes = [];
 function updateMovers(now, still) {                                 // ships ride the swell; trees lean with the wind, the crown more than the trunk (the 2D view's, FX plan stage 1)
   if (!moverMesh) return;
-  const Mv = (VOX.weather || {}).movers || {}, bob = still ? 0 : (Mv.bob == null ? 0.05 : Mv.bob), lean = still ? 0 : (Mv.lean == null ? 0.05 : Mv.lean) + (Mv.lean_wind == null ? 0.16 : Mv.lean_wind) * WIND;
+  const Mv = (VOX.weather || {}).movers || {}, bob = still ? 0 : (Mv.bob == null ? 0.05 : Mv.bob), lean = still ? 0 : (Mv.lean == null ? 0.05 : Mv.lean) + (Mv.lean_wind == null ? 0.16 : Mv.lean_wind) * WIND, swing = still ? 0 : (Mv.sway == null ? 0.025 : Mv.sway) + (Mv.sway_wind == null ? 0.06 : Mv.sway_wind) * WIND;
   for (const [kind, i0, n, salt, top] of movers) {
-    const dy = kind === 'ship' ? Math.sin(now / 900 + salt) * bob : 0, sway = kind === 'tree' ? lean * (0.75 + 0.25 * Math.sin(now / 700 + salt)) : 0;
+    const dy = kind === 'ship' ? Math.sin(now / 900 + salt) * bob : 0, sway = kind === 'tree' ? lean + swing * (0.6 * Math.sin(now / 800 + salt) + 0.4 * Math.sin(now / 330 + salt * 2.3)) : 0;   // a lean with the wind, and a swing about it that the eye can see (Daniel, 2026-12-16: "I do not yet see trees moving")
     for (let i = i0; i < i0 + n; i++) {
       const b = dynBoxes[i], yc = (b[1] + b[4]) / 2, f = top > 0 ? Math.max(0, yc / top) : 0;
       vP.set((b[0] + b[3]) / 2 + sway * f * f * top, yc + dy, (b[2] + b[5]) / 2); vS.set(Math.max(1e-3, b[3] - b[0]), Math.max(1e-3, b[4] - b[1]), Math.max(1e-3, b[5] - b[2]));
@@ -1688,7 +1729,7 @@ function updateNight(now) {
     poolMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.01, 1), new THREE.MeshBasicMaterial({ color: N.lamp || '#ffc46e', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }), Math.max(1, lamps.length * 2));
     poolMesh.frustumCulled = false; scene.add(poolMesh);
     lamps.forEach((L, i) => {
-      const torch = L[7], cx = (L[0] + L[3]) / 2, cz = torch ? (L[2] + L[5]) / 2 : L[5] + 0.55, r = (torch ? N.pool_lantern : N.pool_window) || (torch ? 2.2 : 1.1);
+      const torch = L[7], fc = L[8], cx = fc === 'x0' ? L[0] - 0.55 : fc === 'x1' ? L[3] + 0.55 : (L[0] + L[3]) / 2, cz = torch || fc === 'x0' || fc === 'x1' ? (L[2] + L[5]) / 2 : fc === 'z0' ? L[2] - 0.55 : L[5] + 0.55, r = (torch ? N.pool_lantern : N.pool_window) || (torch ? 2.2 : 1.1);
       for (let k = 0; k < 2; k++) { vP.set(cx, 0.02 + k * 0.004, cz); vS.set(r * (k ? 0.5 : 1), 1, r * (k ? 0.5 : 1)); poolMesh.setMatrixAt(i * 2 + k, m4.compose(vP, q0, vS)); }
     });
     poolMesh.count = lamps.length * 2; poolMesh.instanceMatrix.needsUpdate = true;
@@ -1761,7 +1802,7 @@ function renderHud() {
   const s = state || {}, c = s.city || {};
   $('hud').innerHTML = 'Cartagena ' + esc(s.year || 1600) + ' · <b>Turno ' + esc(s.turn || 0) + '</b> · ' +
     'población ' + esc(c.population || 0) + ' · casas ' + esc(c.houses || 0) +
-    (follow && followed ? ' · siguiendo a <b>' + esc(followed.name) + '</b>' : '') + (paused ? ' · <b>pausa</b>' : '') + (ended ? ' · ' + esc(ended) : '') + (AMB ? ({ waiting: ' · ♪ clic para oír', muted: ' · ♪ en silencio' }[Ambience.state()] || '') : '') + (SHOW_FPS ? ' · ' + fps + ' fps' : '');
+    (follow && followed ? ' · siguiendo a <b>' + esc(followed.name) + '</b>' : '') + (paused ? ' · <b>pausa</b>' : '') + (ended ? ' · ' + esc(ended) : '') + ((AMB || MUSIC) ? ({ waiting: ' · ♪ clic para oír', muted: ' · ♪ en silencio' }[(MUSIC ? Music : Ambience).state()] || '') : '') + (SHOW_FPS ? ' · ' + fps + ' fps' : '');
 }
 
 /* ---------------------------------------------------------------- turns */
@@ -1837,6 +1878,7 @@ const SHOTS = {                                                     // fixed vie
   close: () => { goPlaza(); look(controls.target.x, controls.target.z, 12); },
   harbour: () => { const d = (MAP.landmarks || {}).dock || [9, 38]; look(d[0] * VS, d[1] * VS, 30); },
   follow: () => { goPlaza(); setFollow(true); },
+  back: () => { goPlaza(); camera.position.set(controls.target.x - VIEW_DIR.x * 22, VIEW_DIR.y * 22, controls.target.z - VIEW_DIR.z * 22); controls.update(); },   // the town from behind: the walls the usual view never shows
   street: () => { goPlaza(); controls.target.y = 0; camera.position.set(controls.target.x + 7, 2.2, controls.target.z + 9); controls.update(); },
 };
 
@@ -1844,7 +1886,11 @@ window.addEventListener('keydown', e => {
   if (e.key === ' ') { paused = !paused; renderHud(); e.preventDefault(); }
   else if (e.key === 'ArrowRight') step();
   else if (e.key === 'c' || e.key === 'C') setFollow(!follow);
-  else if ((e.key === 'm' || e.key === 'M') && AMB) { Ambience.toggle(); renderHud(); }
+  else if ((e.key === 'm' || e.key === 'M') && (AMB || MUSIC)) {     // all sound on or off together, as /spectate
+    const on = MUSIC ? Music.toggle() : Ambience.toggle();
+    if (MUSIC && AMB && (Ambience.state() === 'muted') === on) Ambience.toggle();
+    renderHud();
+  }
   else if (e.key === 'f') { setFollow(false); fitAll(); }
   else if (e.key === '0') { setFollow(false); goPlaza(); }
   else if (e.key === '+' || e.key === '=') SPEED = Math.max(3, SPEED - 1);
@@ -1922,7 +1968,8 @@ async function boot() {
     if (MOVE) for (const a of actors.values()) moveActor(a, dt, now, now);
     if (follow) updateFollow(dt, now);
     updateWeather(dt, now); updateNight(now); updateClouds(dt); updateMovers(now, !!SHOT && Q.get('wind') !== '1'); updateSplashes(now);   // a fixed shot holds ships and trees still, so two pictures can be compared (?wind=1 to see them moved)
-    if (AMB) Ambience.setMood({ wind: WIND, rain: RAIN, night: DAYP > 0.86, dawn: DAYP < 0.12, ...placeNear() });
+    if (MUSIC) Music.setMood({ night: SPEED >= 45 && DAYP > 0.84, busy: Math.min(1, ((state && state.trades) || []).length / 6) });
+    if (AMB) Ambience.setMood({ wind: WIND, rain: RAIN, night: DAYP > 0.86, dawn: DAYP < 0.12, ...placeNear(), music: MUSIC && Music.state() === 'on' && !Music.resting() });
     easeLight(Math.min(1, dt * 0.8));
     updatePeople(); updateBlobs();
     const t1 = PERF ? performance.now() : 0;
@@ -1935,7 +1982,8 @@ async function boot() {
       PERF.calls = renderer.info.render.calls; PERF.triangles = renderer.info.render.triangles;
     }
   });
-  if (AMB) { Ambience.start(Q.get('amb') === null ? ((VOX.weather || {}).sound || {}).volume : parseFloat(Q.get('amb'))); let was = ''; setInterval(() => { const st = Ambience.state(); if (st !== was) { was = st; renderHud(); } }, 500); }   // the top line says when the sound waits for a click
+  if (MUSIC) { Music.start(Q.get('vol') === null ? undefined : parseFloat(Q.get('vol'))); if (Q.get('rest') !== null) Music.setRest(parseFloat(Q.get('rest'))); }
+  if (AMB) { Ambience.start(Q.get('amb') === null ? ((VOX.weather || {}).sound || {}).volume : parseFloat(Q.get('amb'))); let was = ''; setInterval(() => { const st = (MUSIC ? Music : Ambience).state(); if (st !== was) { was = st; renderHud(); } }, 500); }   // the top line says when the sound waits for a click
   document.body.dataset.ready = '1';
   document.body.dataset.boxes = String(boxes.length);
 }

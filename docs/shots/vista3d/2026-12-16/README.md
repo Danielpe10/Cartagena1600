@@ -463,3 +463,33 @@ and drawing the city's shadow again.
 Whether the weather work caused the freeze: no. The ground build was the cost, and it dates from step 2.1.
 The picture after the change was looked at (plaza, harbour, whole city) and is as before. Readings are from
 a hidden browser on a machine that was busy; they moved by a factor of two between runs.
+
+### After Daniel watched a live run (2026-12-16): changed tiles only, trees, the backs of houses, music
+
+Daniel, watching the 1586 layer: "rebuild only the tiles that changed"; "I do not yet see trees moving";
+"houses have bare backs ie no windows or nothing look weird"; "no spanish music"; the sounds of animals,
+waves and wind are good and the lighting "seems ok".
+
+- **Changed tiles only.** A redraw of the same map now works out each tile's height and colour, compares
+  them with the last build, and writes only the tiles whose colour changed into the mesh that is there. If
+  any tile's height changed the mesh is built anew, as before (`?fullground=1` forces that). Measured as
+  above, eight redraws in a row: the ground step takes 26 to 44 ms (it was 140 to 360) and the longest gap
+  between two frames is 45 to 97 ms (it was 210 to 470), with one reading of 190. Checked in the page:
+  with every tile marked as changed, and then one tile in 97, the colours written are byte for byte those
+  of a full build (2,149,968 bytes, none differ). The redraws timed had no changed tile, because the map
+  had not changed between them; a redraw with changed tiles was not timed in a live run.
+- **Trees.** They leaned with the wind but swung by a quarter of a small lean, which nobody could see. They
+  now swing about the lean: `weather.movers.sway` and `sway_wind`. Not seen moving by anyone but in the
+  code's own figures: a ceiba's crown moves about a tenth of a tile each way in a light wind.
+- **The backs of houses.** An ordinary house had its door, windows and balcony on the street front only.
+  The back and the two ends now have framed windows, on both floors of a two-storey house; none on a wall
+  its wing stands against. Where someone is home about half of them are lit at night, and their light falls
+  outside that wall. `32_backs_day.jpg`, `33_backs_night.jpg` (new fixed view `back`: the plaza from behind).
+  The city's boxes go from 11,627 to 21,423 on this map.
+- **Music.** The 3D page now plays the town's music as the 2D page does (`static/music.js`, with its rests;
+  `?music=0` for none; `m` mutes all sound). The music's own wake on a click had the fault the ambience had
+  and has the same repair. Read from Daniel's words as "there is no music here"; if he meant he wants none,
+  `MUSIC` is one line. Nobody has listened to it in the 3D page yet.
+
+Frame time with the added windows (`fps3d_quick_backs.json`, one reading, plaza, shadow drawn once):
+11.2 ms, against 10.8 before.

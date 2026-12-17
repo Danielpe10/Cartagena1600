@@ -16,7 +16,7 @@ import subprocess
 import sys
 import time
 
-VIEWS = ["all", "plaza", "close", "harbour", "street", "follow"]       # the cameras in static/vista3d/main.js, SHOTS
+VIEWS = ["all", "plaza", "close", "harbour", "street", "follow", "back"]       # the cameras in static/vista3d/main.js, SHOTS
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 CANDIDATES = [

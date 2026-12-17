@@ -1587,7 +1587,9 @@
     "movers": {
       "bob": 0.05,
       "lean": 0.02,
-      "lean_wind": 0.05
+      "lean_wind": 0.05,
+      "sway": 0.025,
+      "sway_wind": 0.06
     },
     "clouds": {
       "count": 4,
