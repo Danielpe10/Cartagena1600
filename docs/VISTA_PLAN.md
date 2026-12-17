@@ -136,7 +136,7 @@ This is the list the ruling of 2026-12-17 turns into work. "In 3D" was read from
 | Wakes behind anything that moves; rings where rain lands on the sea | stage 2 | No wakes. Splashes on the ground, not on the sea | A5 |
 | Surf: crests running in to the land | stage 2 | Replaced by the foam line of 2026-12-17; not rougher in wind | done, see A5 |
 | A salute of three guns when a ship comes in; the rigging's creak near the harbour | stage 3 | The sounds exist in `ambience.js`; nothing in 3D fires the salute, as no ship sails in | A5, A6 |
-| Short sounds placed left or right by where their place lies in the picture | stage 3 | Nearness to harbour and market is given; left and right is not | A6 |
+| Short sounds placed left or right by where their place lies in the picture | stage 3 | Nearness to harbour and market is given; left and right is not (found given as well, 2026-12-17: the page sends `harbourPan` and `marketPan`) | A6 |
 | The sound map (`?sounds=1`, key `n`) | stage 3 | No | A6 |
 | One switch for every effect (`fx=0`) | rule 6 | Separate switches (`corners`, `sea`, `clouds`, `rain`, `shadows`, `music`, `amb`); no single one | A7 |
 | A fixed camera from the URL (`cam`) | the page | `view=`, `shot=`, `follow=1` | done |
@@ -255,11 +255,11 @@ as long as building heights are read from them (question 5).
 python play_server.py --spectate --no-browser --map cartagena_real --start 1586
 ```
 Then `http://localhost:5000/vista3d?follow=1`. Open one page, not two: each asks for the next turn on its own
-clock. Keys: `c` follow, `m` sound, `f` whole city, `0` plaza, space pause, right arrow one turn.
+clock. Keys: `c` follow, `m` sound, `n` sound map, `f` whole city, `0` plaza, space pause, right arrow one turn.
 
 Switches: `view=` or `shot=<all|plaza|close|harbour|street|follow|back>` (a shot is paused and holds the sea,
 ships and trees still), `season=dry|rainy`, `rain=0..1`, `day=0..1` (0.95 is night), `corners=0`, `sea=0`,
-`clouds=0|1`, `shadows=off|frame`, `music=0`, `amb=0`, `panel=0`, `perf=1`, `fps=1`, `sheet=N`, `smap=4096`,
+`clouds=0|1`, `shadows=off|frame`, `music=0`, `amb=0`, `sounds=1` (the sound map), `panel=0`, `perf=1`, `fps=1`, `sheet=N`, `smap=4096`,
 `sfit=0`, `soft=1`, `sun=x,y,z`, `fullground=1`, `crowd=N`, `speed=`, `auto=0`, `smoke=0`, `stages=0` (every
 house whole on the 1586 layer), `at=column,row,distance` (the eye on any spot), `pull=market,wharf,content`
 (the crowd's figures forced), `notables=0`, `boats=0`, `ship=1|2` (a ship comes in now; in a fixed shot, at her berth).

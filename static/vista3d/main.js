@@ -1907,14 +1907,25 @@ function stallsMid() {
   if (stallsRev !== MAP.rev) { const S = (MAP.placements || []).filter(p => /^puesto/.test(p.sprite)); stallsRev = MAP.rev; stallsAt = S.length ? [S.reduce((a, p) => a + p.c + p.w / 2, 0) / S.length, S.reduce((a, p) => a + p.r + p.d / 2, 0) / S.length] : null; }
   return stallsAt;
 }
+function sideOf(x, z) {                                             // on which side of the picture a spot lies, -1 left .. 1 right; behind the eye, the other way round
+  v3.set(x, 0, z).project(camera);
+  return Math.max(-1, Math.min(1, v3.z > 1 ? -v3.x : v3.x));
+}
+function placeAt(k) {                                                // where a sound's place is, in the world: the dock, the stalls' middle, the ship that salutes
+  if (k === 'ship' && saluteShip) return [saluteShip.x + 0.5, saluteShip.y + 0.5];
+  if (k === 'market') { const st = stallsMid(); if (st) return st; }
+  const q = (MAP.landmarks || {})[k === 'market' ? 'market' : 'dock'];
+  return q ? [q[0] * VS, q[1] * VS] : null;
+}
 function placeNear() {                                              // for the sound (the 2D view's rule): how near what the eye looks at is to the harbour and to the market, 0..1, fainter from high up, and on which side of the picture each lies
-  const lm = MAP.landmarks || {}, dist = camera.position.distanceTo(controls.target), vw = Math.max(12, dist * 1.2), zf = Math.max(0.3, Math.min(1, 1 - (dist - 30) / 220)), out = {};
-  for (const [k, key] of [['harbour', 'dock'], ['market', 'market']]) {
-    const st = k === 'market' ? stallsMid() : null, q = lm[key]; if (!q && !st) { out[k] = 0; out[k + 'Pan'] = 0; continue; }
-    const x = st ? st[0] : q[0] * VS, z = st ? st[1] : q[1] * VS;   // the market is where the stalls stand (the 2D view's rule), else the map's mark
-    out[k] = zf * Math.max(0, Math.min(1, 1.25 - Math.hypot(x - controls.target.x, z - controls.target.z) / (vw * 0.55)));
-    out[k + 'Pan'] = Math.max(-1, Math.min(1, v3.set(x, 0, z).project(camera).x));
+  const dist = camera.position.distanceTo(controls.target), vw = Math.max(12, dist * 1.2), zf = Math.max(0.3, Math.min(1, 1 - (dist - 30) / 220)), out = {};
+  const near = q => zf * Math.max(0, Math.min(1, 1.25 - Math.hypot(q[0] - controls.target.x, q[1] - controls.target.z) / (vw * 0.55)));
+  for (const k of ['harbour', 'market']) {
+    const q = placeAt(k);                                            // the market is where the stalls stand (the 2D view's rule), else the map's mark
+    out[k] = q ? near(q) : 0; out[k + 'Pan'] = q ? sideOf(q[0], q[1]) : 0;
   }
+  const s = saluteShip ? placeAt('ship') : null;                     // the salute comes from the ship that fires it (A6)
+  out.salute = s ? near(s) : null; out.salutePan = s ? sideOf(s[0], s[1]) : null;
   return out;
 }
 const DAY_FORCED = Q.get('day');
@@ -2064,6 +2075,7 @@ function stepFx(dt, now) {
   for (let i = bits.length - 1; i >= 0; i--) {
     const q = bits[i]; q.age += dt;
     if (q.age >= q.life) { bits[i] = bits[bits.length - 1]; bits.pop(); continue; }
+    if (q.drag) { const f = Math.exp(-q.drag * dt); q.vx = q.wx + (q.vx - q.wx) * f; q.vz = q.wz + (q.vz - q.wz) * f; }   // a gun's smoke bursts out, then hangs and goes with the wind
     q.vy -= q.g * dt; q.x += q.vx * dt; q.y = Math.max(0.03, q.y + q.vy * dt); q.z += q.vz * dt;
   }
 }
@@ -2078,7 +2090,7 @@ function updateFx(dt, now) {
   }
   if (!SHOT) stepFx(dt, now);
   else if (!fxWarm && smokeSrc.length + workSites.length) { fxWarm = true; for (let i = 0; i < 160; i++) stepFx(0.1, i * 100); }   // a fixed picture is paused: the plumes are grown once, then held
-  const C = K.colours || {}, col = { dark: C.dark || '#4c4644', pale: C.pale || '#b8babf', ash: C.ash || '#807a76', dust: C.dust || '#e2d4b6', flash: C.flash || '#fffdf0', chip0: '#f3e2b4', chip1: '#e6c98e', chip2: '#fff3d0' };
+  const C = K.colours || {}, col = { dark: C.dark || '#4c4644', pale: C.pale || '#b8babf', ash: C.ash || '#807a76', dust: C.dust || '#e2d4b6', flash: C.flash || '#fffdf0', chip0: '#f3e2b4', chip1: '#e6c98e', chip2: '#fff3d0', gun: C.gun || '#ecebe5' };
   let n = 0;
   for (const q of puffs) {
     if (n >= cap) break;
@@ -2087,7 +2099,7 @@ function updateFx(dt, now) {
   }
   for (const q of bits) {
     if (n >= cap) break;
-    const k = q.age / q.life, sz = Math.max(0.001, (q.r0 + (q.r1 - q.r0) * Math.sqrt(k)) * (q.tone === 'dust' && k > 0.5 ? (1 - k) / 0.5 : 1));
+    const k = q.age / q.life, sz = Math.max(0.001, (q.r0 + (q.r1 - q.r0) * Math.sqrt(k)) * ((q.tone === 'dust' || q.tone === 'gun') && k > 0.5 ? (1 - k) / 0.5 : 1));
     vP.set(q.x, q.y + sz / 2, q.z); vS.set(sz, sz, sz); fxMesh.setMatrixAt(n, m4.compose(vP, q0, vS)); fxMesh.setColorAt(n++, fxCol.set(col[q.tone] || col.dust));
   }
   fxMesh.count = n; fxMesh.instanceMatrix.needsUpdate = true; if (fxMesh.instanceColor) fxMesh.instanceColor.needsUpdate = true;
@@ -2136,6 +2148,8 @@ function updateSplashes(now) {                                      // where the
    ship comes in now (in a fixed shot, already at her berth). Numbers in voxels.json weather.boats, colours in ships. */
 const BOATS_ON = Q.get('boats') !== '0';
 const boatRand = rng(1586);                                          // its own run of numbers: the boats start in the same places every load
+let saluteShip = null, saluteAsked = 0;
+const gunsDue = [];
 let bay = null, lastShipTurn = null, boatMesh = null, wakeMesh = null, boatLampMesh = null, boatPoolMesh = null, ringMesh = null, boatCheckAt = 0;
 const boats = [], wakes = [];
 const bq = new THREE.Quaternion(), bE = new THREE.Euler(), bV = new THREE.Vector3(), boatCol = new THREE.Color();
@@ -2408,7 +2422,7 @@ function shipComes(home, now, docked) {                              // a fleet 
   if (k < 0) return;
   const back = ships.filter(o => o.path.length).length * 10, from = [bay.outside[0] + bay.nrm[0] * back, bay.outside[1] + bay.nrm[1] * back];   // one already coming in: this one starts further out, behind her
   const route = bay.routes[k], b = newBoat(home >= 4 ? 'galeon' : 'patache', docked ? bay.berths[k] : from, now);
-  b.berth = k; b.route = route; b.wait = 0;
+  b.berth = k; b.route = route; b.wait = 0; b.salute = !docked;       // she owes the harbour a salute as she comes in (A6)
   if (docked) { const a = route[route.length - 2] || bay.outside, z = route[route.length - 1]; b.hd = Math.atan2(z[1] - a[1], z[0] - a[0]); b.moored = now; }
   else { b.path = route.map(p => p.slice()); b.hd = Math.atan2(route[0][1] - b.y, route[0][0] - b.x); }
   boats.push(b);
@@ -2698,6 +2712,108 @@ function moveActor(a, dt, now, t) {
   a.g.position.set(a.x, Math.abs(sw) * 0.03, a.z);
 }
 
+/* Sound by place and event (docs/VISTA_PLAN.md, A6; the isometric page's rules, docs/FX_PLAN.md stage 3).
+   A ship that sails in owes the harbour a salute. She asks for it once she is within 'salute.at' tiles of her berth;
+   the ambience fires it in its next clear quiet (never over a song, at most once every two and a half minutes), and
+   from her side of the picture. Each gun throws a flash and a burst of powder smoke from her side that faces the eye,
+   in time with its report, so the eye can find the sound. With no sound (?amb=0) she fires all the same, seen only.
+   The sound map (?sounds=1, key n): each short sound named on the picture at its place while it plays (at the edge
+   if its place is off the picture; rooster and donkey at the foot), the harbour and the market ringed, and a corner
+   saying how near the view is to each and on which side it is heard. Numbers in voxels.json, weather.boats.salute. */
+const SALUTE = { asked: 0, fired: 0, guns: 0 }, soundsNow = [], soundLog = [];
+const SOUND_NAME = { gull: 'gulls', cry: 'street cry', creak: 'rigging creak', rooster: 'rooster', donkey: 'donkey', salute: 'gun salute' };
+let SOUNDMAP = Q.get('sounds') === '1', smCv = null;
+window.__sound = { salute: SALUTE, log: soundLog };
+if (AMB) Ambience.onSound = (kind, inS, len, place) => {
+  const from = performance.now() + inS * 1000, ship = kind === 'salute' ? saluteShip : null;
+  if (kind === 'salute') { SALUTE.fired++; place = ship ? 'ship' : 'harbour'; if (ship) for (let k = 0; k < 3; k++) gunsDue.push({ at: from + k * 2600, b: ship }); }
+  soundsNow.push({ kind, place, from, to: from + len * 1000, ship });
+  if (soundsNow.length > 12) soundsNow.shift();
+  soundLog.push([kind, Math.round(from), Math.round(len * 1000), place || null]);
+  if (soundLog.length > 600) soundLog.shift();
+};
+function updateSalute(now) {
+  if (saluteShip && !boats.includes(saluteShip) && !gunsDue.length) saluteShip = null;
+  for (let i = gunsDue.length - 1; i >= 0; i--) if (now >= gunsDue[i].at) { const g = gunsDue.splice(i, 1)[0]; if (boats.includes(g.b)) fireGun(g.b); }
+  if (now < saluteAsked + 500) return;                               // asked twice a second at most
+  saluteAsked = now;
+  const at = (BK().salute || {}).at || 24;
+  for (const b of boats) {
+    if (!b.salute) continue;
+    if (b.leaving) { b.salute = false; continue; }                   // never heard (no click, or a salute too lately): she goes without
+    const z = b.route[b.route.length - 1];
+    if (Math.hypot(b.x - z[0], b.y - z[1]) > at) continue;           // she fires coming into the harbour, not out at sea
+    if (AMB) { if (Ambience.state() === 'off' || !Ambience.salute()) continue; }
+    else for (let k = 0; k < 3; k++) gunsDue.push({ at: now + 1500 + k * 2600, b });
+    saluteShip = b; b.salute = false; SALUTE.asked++;
+  }
+}
+function fireGun(b) {                                                // one gun: a flash at her side and a burst of smoke that hangs and goes with the wind
+  SALUTE.guns++;
+  if (!FXS || SHEET) return;
+  const G = BK().salute || {}, K = (VOX.weather || {}).smoke || {}, c = Math.cos(b.hd), s = Math.sin(b.hd), px = b.x + 0.5, pz = b.y + 0.5;
+  let nx = -s, nz = c;
+  if ((camera.position.x - px) * nx + (camera.position.z - pz) * nz < 0) { nx = -nx; nz = -nz; }   // the side the eye sees
+  const along = (fxRand() - 0.5) * b.M.L * 0.45, hw = b.M.W / 2 + 0.04, y = -B + (G.port_y == null ? 0.3 : G.port_y);
+  const x = px + c * along + nx * hw, z = pz + s * along + nz * hw;
+  const drift = ((K.drift == null ? 0.25 : K.drift) + (K.drift_wind == null ? 0.9 : K.drift_wind) * WIND) * 0.6;
+  bits.push({ x, y, z, vx: 0, vy: 0, vz: 0, g: 0, age: 0, life: 0.14, r0: 0.3, r1: 0.3, tone: 'flash' });
+  for (let j = 0, n = G.puffs || 10; j < n; j++) {
+    const out = (G.burst || 2.2) * (0.5 + 0.7 * fxRand()), sx = (fxRand() - 0.5) * 0.9;
+    bits.push({ x, y, z, vx: nx * out + c * sx, vy: 0.1 + 0.25 * fxRand(), vz: nz * out + s * sx, wx: drift, wz: drift * 0.4, drag: G.drag || 1.6, g: 0,
+      age: 0, life: (G.life || 4) * (0.7 + 0.6 * fxRand()), r0: 0.12, r1: (G.size || 0.6) * (0.7 + 0.6 * fxRand()), tone: 'gun' });
+  }
+}
+function drawSoundMap(t) {
+  if (!SOUNDMAP) { if (smCv) smCv.style.display = 'none'; return; }
+  if (!smCv) { smCv = document.createElement('canvas'); smCv.id = 'soundmap'; smCv.style.cssText = 'position:absolute;left:0;top:0;pointer-events:none;z-index:4'; $('stageWrap').appendChild(smCv); }
+  smCv.style.display = '';
+  if (smCv.width !== SW || smCv.height !== SH) { smCv.width = SW; smCv.height = SH; }
+  const W = SW, H = SH, g = smCv.getContext('2d');
+  g.clearRect(0, 0, W, H);
+  const scr = q => { v3.set(q[0], 0, q[1]).project(camera); return v3.z > 1 ? [(1 - v3.x) / 2 * W, H + 60] : [(v3.x + 1) / 2 * W, (1 - v3.y) / 2 * H]; };   // behind the eye: below the picture
+  const pn = placeNear(), sideWord = v => v < -0.25 ? 'left' : v > 0.25 ? 'right' : 'middle';
+  g.save();
+  g.font = 'bold 16px monospace'; g.textAlign = 'left'; g.textBaseline = 'middle';
+  const lines = ['SOUND MAP (n hides)'].concat(AMB ? ['harbour ' + pn.harbour.toFixed(2) + '  heard ' + sideWord(pn.harbourPan), 'market  ' + pn.market.toFixed(2) + '  heard ' + sideWord(pn.marketPan)]
+    .concat(pn.salutePan !== null ? ['ship    ' + pn.salute.toFixed(2) + '  heard ' + sideWord(pn.salutePan)] : []) : ['no sound on this page (amb=0)']);
+  const foot0 = H - 44;                                              // above the help line
+  g.fillStyle = 'rgba(12,10,16,0.72)'; g.fillRect(12, foot0 - 24 - lines.length * 22, 360, lines.length * 22 + 12);
+  lines.forEach((l, i) => { g.fillStyle = i ? '#f3ead2' : '#e8b04a'; g.fillText(l, 22, foot0 - 12 - (lines.length - i) * 22 + 4); });
+  const marks = [['harbour', placeAt('harbour')], ['market', placeAt('market')]].concat(saluteShip ? [['ship', placeAt('ship')]] : []);
+  for (const [k, q] of marks) {                                      // the places, marked even when quiet
+    if (!q) continue;
+    const [x, y] = scr(q);
+    if (x < -20 || x > W + 20 || y < -20 || y > H + 20) continue;
+    g.strokeStyle = k === 'ship' ? 'rgba(255,154,106,0.7)' : 'rgba(232,176,74,0.55)'; g.lineWidth = 2; g.setLineDash([6, 6]);
+    g.beginPath(); g.arc(x, y, 26, 0, 2 * Math.PI); g.stroke(); g.setLineDash([]);
+    g.fillStyle = k === 'ship' ? 'rgba(255,154,106,0.9)' : 'rgba(232,176,74,0.8)'; g.textAlign = 'center'; g.fillText(k, x, y + 40);
+  }
+  let foot = 0; const stack = {};
+  for (let i = soundsNow.length - 1; i >= 0; i--) {
+    const s = soundsNow[i];
+    if (t > s.to + 600) { soundsNow.splice(i, 1); continue; }
+    if (t < s.from) continue;
+    const a = Math.min(1, (s.to + 600 - t) / 600), ph = ((t - s.from) % 900) / 900;
+    const q = s.place === 'ship' && s.ship && boats.includes(s.ship) ? [s.ship.x + 0.5, s.ship.y + 0.5] : s.place ? placeAt(s.place === 'ship' ? 'harbour' : s.place) : null;
+    let x, y, ry;
+    if (q) {
+      const [px, py] = scr(q);
+      x = Math.max(110, Math.min(W - 110, px)); ry = Math.max(30, Math.min(H - 30, py));   // off the picture: at its edge
+      y = Math.max(30, ry - 56) - 34 * (stack[s.place] = (stack[s.place] || 0) + 1) + 34;   // two at one place: one above the other
+    } else { x = W / 2; y = H - 80 - 34 * foot++; ry = y; }
+    g.globalAlpha = a * (1 - ph);
+    g.strokeStyle = '#ffffff'; g.lineWidth = 3; g.beginPath(); g.arc(x, ry, 30 + 14 * ph, 0, 2 * Math.PI); g.stroke();
+    g.globalAlpha = a;
+    const label = '♪ ' + SOUND_NAME[s.kind];
+    g.font = 'bold 20px monospace'; g.textAlign = 'center';
+    const w = g.measureText(label).width + 20;
+    g.fillStyle = 'rgba(12,10,16,0.8)'; g.fillRect(x - w / 2, y - 15, w, 30);
+    g.fillStyle = s.kind === 'salute' ? '#ff9a6a' : '#ffffff'; g.fillText(label, x, y);
+  }
+  g.restore();
+}
+
 /* ---------------------------------------------------------------- labels, HUD */
 const v3 = new THREE.Vector3();
 function place(el, a, lift, keep) {
@@ -2878,6 +2994,7 @@ window.addEventListener('keydown', e => {
     renderHud();
   }
   else if (e.key === 'f') { setFollow(false); fitAll(); }
+  else if (e.key === 'n' || e.key === 'N') SOUNDMAP = !SOUNDMAP;    // the sound map: what is heard and where from (A6)
   else if (e.key === '0') { setFollow(false); goPlaza(); }
   else if (e.key === '+' || e.key === '=') SPEED = Math.max(3, SPEED - 1);
   else if (e.key === '-') SPEED = Math.min(60, SPEED + 1);
@@ -2958,7 +3075,7 @@ async function boot() {
     if (!paused && !stepping && now - turnStart > SPEED * 1000) step();
     if (MOVE) { updateCrowd(now); updateNotables(now); for (const a of actors.values()) moveActor(a, dt, now, now); }
     if (follow) updateFollow(dt, now);
-    updateWeather(dt, now); updateNight(now); updateClouds(dt); if (!SHOT) seaU.uSeaT.value = now / 1000; updateMovers(now, !!SHOT && Q.get('wind') !== '1'); updateSplashes(now); updateFx(dt, now); updateBoats(dt, now);   // a fixed shot holds ships and trees still, so two pictures can be compared (?wind=1 to see them moved)
+    updateWeather(dt, now); updateNight(now); updateClouds(dt); if (!SHOT) seaU.uSeaT.value = now / 1000; updateMovers(now, !!SHOT && Q.get('wind') !== '1'); updateSplashes(now); updateFx(dt, now); updateBoats(dt, now); updateSalute(now);   // a fixed shot holds ships and trees still, so two pictures can be compared (?wind=1 to see them moved)
     if (MUSIC) Music.setMood({ night: SPEED >= 45 && DAYP > 0.84, busy: Math.min(1, ((state && state.trades) || []).length / 6) });
     if (AMB) Ambience.setMood({ wind: WIND, rain: RAIN, night: DAYP > 0.86, dawn: DAYP < 0.12, ...placeNear(), music: MUSIC && Music.state() === 'on' && !Music.resting() });
     easeLight(Math.min(1, dt * 0.8));
@@ -2968,6 +3085,7 @@ async function boot() {
     renderer.render(scene, camera);
     const t2 = PERF ? performance.now() : 0;
     if (LABELS) { renderLabels(now); renderCoins(dt); }
+    drawSoundMap(now);
     if (!BARE) turnbar.style.width = (paused ? 0 : DAYP * 100) + '%';
     if (PERF) {
       PERF.gaps.push(gap); PERF.move += t1 - now; PERF.draw += t2 - t1; PERF.tags += performance.now() - t2; PERF.n++;
