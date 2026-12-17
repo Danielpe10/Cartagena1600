@@ -7,7 +7,7 @@
 | Pull request | Branch | What | QA | State |
 |---|---|---|---|---|
 | 95 | `fleet-people` | Plan step 1: the fleet brings 4,000 people with a stake from abroad (E42); a class is promoted on its money per head (E45) | AMBER twice; fixed, or accepted by Daniel (E46, E47) | Merged (00b070f) |
-| _this one_ | `abasto-obligado` | Plan step 3: the obligado del abasto, meat first (E44, E48); this handoff | AMBER, fixed; round 2 in `docs/reviews/2026-12-17_c16-qa_abasto-obligado-r2.md` | Open; Daniel merges |
+| _this one_ | `abasto-obligado` | Plan step 3: the obligado del abasto, meat first (E44, E48); this handoff | AMBER twice (`docs/reviews/2026-12-17_c16-qa_abasto-obligado*.md`); every finding fixed except F7 (left for c16-definitions) | Open; Daniel merges |
 
 The plan's order was 1 → 2 → 3 → 4. Daniel asked for step 3 before step 2, so **steps 2 (water) and 4 (censos) are still to do.**
 
