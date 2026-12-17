@@ -51,7 +51,7 @@ const snapB = v => Math.max(B, Math.round(v / B) * B);             // a height i
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: !!SHOT });
 renderer.setPixelRatio(parseFloat(Q.get('px')) || Math.min(2, window.devicePixelRatio || 1));
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.type = Q.get('soft') === '1' ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;   // a sharp edge, softened by light.shadows.radius alone (?soft=1: the old blur)
 $('stage').appendChild(renderer.domElement);
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(35, 1, 0.3, 3000);
@@ -1372,13 +1372,29 @@ function buildCity(groundDone) {
     scene.add(sea);
   }
   const span = Math.max(COLS, ROWS);
-  sun.position.set(COLS / 2 + span * 0.35, span * 0.9, ROWS / 2 + span * 0.6);
+  const sd = (Q.get('sun') || '').split(',').map(Number).filter(x => !isNaN(x)), SD = new THREE.Vector3(...(sd.length === 3 ? sd : VOX.light.sun_dir || [0.35, 0.9, 0.6])).normalize().multiplyScalar(span * 1.14);   // where the sun stands (light.sun_dir; ?sun=x,y,z to try another)
+  sun.position.set(COLS / 2 + SD.x, SD.y, ROWS / 2 + SD.z);
   sun.target.position.set(COLS / 2, 0, ROWS / 2);
   sun.castShadow = SHADOW_MODE !== 'off';
-  sun.shadow.mapSize.set(4096, 4096);
-  const sc = sun.shadow.camera; sc.left = -span * 0.75; sc.right = span * 0.75; sc.top = span * 0.75; sc.bottom = -span * 0.75;
-  sc.near = 1; sc.far = span * 3; sc.updateProjectionMatrix();
-  sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03;
+  /* Crisp shadows (Daniel, 2026-12-16; the approved concept's are sharp, ours were a blur): the shadow's picture is
+     spent on the built town alone, not on the whole map and its sea, and it is as large as the machine and the data
+     allow. It is drawn once, so its size costs memory, not time. */
+  const SH = VOX.light.shadows || {}, size = Math.min(parseInt(Q.get('smap') || '0') || SH.map || 4096, renderer.capabilities.maxTextureSize || 4096);
+  if (sun.shadow.mapSize.x !== size) { sun.shadow.mapSize.set(size, size); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
+  sun.shadow.radius = SH.radius == null ? 1 : SH.radius;
+  const sc = sun.shadow.camera;
+  let bx0 = Infinity, bx1 = -Infinity, bz0 = Infinity, bz1 = -Infinity;
+  for (const p of MAP.placements || []) { if (!SPR[p.sprite] || SPR[p.sprite].kind === 'people') continue; bx0 = Math.min(bx0, p.c); bx1 = Math.max(bx1, p.c + p.w); bz0 = Math.min(bz0, p.r); bz1 = Math.max(bz1, p.r + p.d); }
+  if (SH.fit === false || Q.get('sfit') === '0' || !(bx1 > bx0)) { sc.left = -span * 0.75; sc.right = span * 0.75; sc.top = span * 0.75; sc.bottom = -span * 0.75; sc.near = 1; sc.far = span * 3; }
+  else {
+    const pad = SH.pad == null ? 8 : SH.pad, view = new THREE.Matrix4().lookAt(sun.position, sun.target.position, new THREE.Vector3(0, 1, 0)).setPosition(sun.position).invert(), q = new THREE.Vector3();
+    let l = Infinity, r = -Infinity, b = Infinity, t = -Infinity, n = Infinity, f = -Infinity;
+    for (const x of [bx0 - pad, bx1 + pad]) for (const z of [bz0 - pad, bz1 + pad]) for (const y of [-1, 16]) { q.set(x, y, z).applyMatrix4(view); l = Math.min(l, q.x); r = Math.max(r, q.x); b = Math.min(b, q.y); t = Math.max(t, q.y); n = Math.min(n, -q.z); f = Math.max(f, -q.z); }
+    sc.left = l; sc.right = r; sc.bottom = b; sc.top = t; sc.near = Math.max(1, n - 5); sc.far = f + 5;
+    window.__shadow = { size, texel: [+( (r - l) / size).toFixed(3), +((t - b) / size).toFixed(3)] };   // tiles a texel, across and up (read by tests)
+  }
+  sc.updateProjectionMatrix();
+  sun.shadow.bias = SH.bias == null ? -0.0004 : SH.bias; sun.shadow.normalBias = SH.normal_bias == null ? 0.03 : SH.normal_bias;
   renderer.shadowMap.needsUpdate = true;                           // with 'redraw: once', the only time the city's shadow is drawn
   window.__rebuild = Object.assign(window.__rebuild || {}, { ground: groundDone ? (window.__rebuild || {}).ground : Math.round(tb1 - tb0), places: Math.round(tb2 - tb1), mesh: Math.round(performance.now() - tb2), boxes: boxes.length });   // what a redraw of the map costs, in ms (read by tests)
 }
@@ -1568,7 +1584,7 @@ function updateFollow(dt, now) {
 }
 /* Day light from the turn's season (plan step 2.5): light.seasons in studio/voxels.json gives each season its sky, haze,
    sun and strengths; the light eases to them. The sun does not move, so the city's shadow is not drawn again. */
-const lightGoal = { sky: new THREE.Color(), fog: new THREE.Color(), sun: new THREE.Color(), ambient: new THREE.Color(), sunPower: 2.2, skyPower: 1.1, on: false };
+const lightGoal = { skyLight: new THREE.Color(), sky: new THREE.Color(), fog: new THREE.Color(), sun: new THREE.Color(), ambient: new THREE.Color(), sunPower: 2.2, skyPower: 1.1, on: false };
 let seasonNow = '', seasonForced = '', seasonRainy = false, squalls = [];
 function pickLight(at_once) {                                      // the rainy light in the rainy season, and under a squall in any season
   const key = seasonForced || (seasonRainy || RAIN > ((VOX.weather || {}).rain || {}).grey_from ? 'rainy' : 'dry');
@@ -1641,21 +1657,22 @@ function updateWeather(dt, now) {
 function setSeason(n, at_once) {
   const L = VOX.light, S = ((L.seasons || {})[String(n)]) || {};
   seasonNow = n;
-  lightGoal.sky.set(S.sky || L.sky); lightGoal.fog.set(S.fog || L.fog); lightGoal.sun.set(S.sun || L.sun); lightGoal.ambient.set(S.ambient || L.ambient);
+  lightGoal.sky.set(S.sky || L.sky); lightGoal.skyLight.set(S.sky_light || S.sky || L.sky); lightGoal.fog.set(S.fog || L.fog); lightGoal.sun.set(S.sun || L.sun); lightGoal.ambient.set(S.ambient || L.ambient);
   lightGoal.sunPower = S.sun_power == null ? 2.2 : S.sun_power; lightGoal.skyPower = S.sky_power == null ? 1.1 : S.sky_power; lightGoal.on = true;
   if (at_once) easeLight(1);
 }
-const dayNow = { sky: new THREE.Color(), fog: new THREE.Color(), sun: new THREE.Color(), ambient: new THREE.Color(), sunPower: 2.2, skyPower: 1.1, on: false };
+const dayNow = { skyLight: new THREE.Color(), sky: new THREE.Color(), fog: new THREE.Color(), sun: new THREE.Color(), ambient: new THREE.Color(), sunPower: 2.2, skyPower: 1.1, on: false };
 const nightCol = { sky: new THREE.Color(), fog: new THREE.Color(), sun: new THREE.Color(), ambient: new THREE.Color() };
 function easeLight(k) {                                             // the day's light eases to the season's; the night is laid over it by how dark it is (NIGHT, 0..1)
   if (!lightGoal.on) return;
   if (!dayNow.on) { k = 1; dayNow.on = true; }
-  dayNow.sky.lerp(lightGoal.sky, k); dayNow.fog.lerp(lightGoal.fog, k); dayNow.sun.lerp(lightGoal.sun, k); dayNow.ambient.lerp(lightGoal.ambient, k);
+  dayNow.sky.lerp(lightGoal.sky, k); dayNow.skyLight.lerp(lightGoal.skyLight, k); dayNow.fog.lerp(lightGoal.fog, k); dayNow.sun.lerp(lightGoal.sun, k); dayNow.ambient.lerp(lightGoal.ambient, k);
   dayNow.sunPower += (lightGoal.sunPower - dayNow.sunPower) * k; dayNow.skyPower += (lightGoal.skyPower - dayNow.skyPower) * k;
   const N = (VOX.weather || {}).night || {}, n = NIGHT;
   nightCol.sky.set(N.sky || '#0b1030'); nightCol.fog.set(N.fog || '#0d1330'); nightCol.sun.set(N.moon || '#8fa4d8'); nightCol.ambient.set(N.ambient || '#1a2038');
   scene.background.copy(dayNow.sky).lerp(nightCol.sky, n); if (scene.fog) scene.fog.color.copy(dayNow.fog).lerp(nightCol.fog, n);
-  sun.color.copy(dayNow.sun).lerp(nightCol.sun, n); hemi.color.copy(dayNow.sky).lerp(nightCol.sun, n); hemi.groundColor.copy(dayNow.ambient).lerp(nightCol.ambient, n);
+  sun.color.copy(dayNow.sun).lerp(nightCol.sun, n); hemi.color.copy(dayNow.skyLight).lerp(nightCol.sun, n);   // 'sky_light': what the sky throws down, which is the colour of every shadow on the ground; the sky's own blue made them green-grey (studio QA, 2026-12-16)
+  hemi.groundColor.copy(dayNow.ambient).lerp(nightCol.ambient, n);
   sun.intensity = dayNow.sunPower + ((N.moon_power == null ? 0.45 : N.moon_power) - dayNow.sunPower) * n;
   hemi.intensity = dayNow.skyPower + ((N.sky_power == null ? 0.5 : N.sky_power) - dayNow.skyPower) * n;
 }

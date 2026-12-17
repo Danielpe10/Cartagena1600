@@ -515,3 +515,47 @@ wood, stone, landmarks, the wall, the harbour and people were not moved. `34_pal
 Not done: the contact sheet was not rendered again; studio QA has not seen this; the rainy light and the
 night were not looked at with the new colours; the ochre and rose walls were moved by eye from two rough
 samples, not by a measured ratio. The colours are approved only on Daniel's word.
+
+### Warm crisp shadows (Daniel, 2026-12-16: "start on warm crisp shadows"); the palette and step 2.4 approved
+
+Daniel approved the palette and step 2.4 in session the same day. Studio QA's note on the palette, which came
+after: `docs/reviews/2026-12-16_studio-qa_vista3d-palette.md` (ship with fixes; advice for follow-up). Its
+largest finding is that the shade, not the palette, is what most separates the view from the concept: our
+shadow on the plaza was a green grey, the concept's a warm grey.
+
+What was wrong, as found:
+- **The shadows could not be seen.** The sun stood behind the eye, so each shadow fell behind the thing that
+  cast it. `light.sun_dir` now puts the sun behind the town and to the right: shadows fall toward the eye and
+  to its left, as in the concept. The street fronts, with their doors and balconies, are now on the shaded
+  side, as the concept's are.
+- **They were a blur.** The shadow's picture was 4096 texels across the whole map and its sea, softened. It is
+  now 8192 (`light.shadows.map`; the machine's limit caps it), spent on the built town alone (`fit`, `pad`),
+  with a sharp edge (`radius`).
+- **They were green-grey.** The light the sky throws down took the sky's own blue. It has a colour of its own
+  now, `sky_light`, a warm grey in the dry season. The patch under a person's feet is a warm brown to match.
+- The dry light is a stronger sun and a weaker sky: `sun_power` 2.2 to 2.9, `sky_power` 1.1 to 0.88.
+
+Measured on the plaza picture (one patch of shadow under the tree, one of lit ground beside it):
+
+| | shadow | lit ground | shadow as a share of lit (r, g, b) |
+|---|---|---|---|
+| concept (QA's figures) | `#69675b` | `#c8b48c` | about 0.56 |
+| ours, sun moved, sky still blue | `#4a5549` | `#cfb889` | 0.36, 0.46, 0.53 |
+| ours, as committed | `#695b44` | `#d2b482` | 0.50, 0.51, 0.52 |
+
+`37_shadows_before.jpg`, `38_shadows_after.jpg`; `39_shadows_views.jpg` is the whole city, close, the street,
+from behind, a squall and the night with the new light. Frame time, one reading on an integrated chip while
+the machine was busy with other renders (`fps3d_quick_shadows.json`): 13.0 ms with the shadow drawn once,
+12.3 ms with no shadows.
+
+Not done, and what to know:
+- Nobody has seen the 8192 shadow on a real graphics chip: every picture here is drawn in software, and the
+  shot tool now asks for 4096 (`smap=4096`) because 8192 was too slow to draw that way, so a shot's edges are a
+  little softer than the live view's. `?smap=4096` and `?sfit=0` give the old size and spread, `?soft=1` the
+  old blur, `?sun=x,y,z` another sun.
+- The lit plaza is a little brighter and yellower than the concept's (`#d2b482` against `#c8b48c`); QA's other
+  palette findings (the street darker than the concept's, the plot greyer, plaza against beach sand, leaves
+  against garden ground, white walls cooler) are not acted on.
+- The rainy light keeps the sky's own colour for its shade; the night was looked at in one picture.
+- The contact sheet was not rendered again with the new light. Not through QA.
+- The changed dry light is approved only on Daniel's word; he asked for it and has not seen it.
