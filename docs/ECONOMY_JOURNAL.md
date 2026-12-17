@@ -569,3 +569,6 @@ The fixes have not had a re-check.
   - F6: switched off, a running contract ends and the turn log has no `abasto` key, as on `main`.
   - Left: F7 (the ontology's generator does not list lazy books such as `sim.abasto`, as already for `muralla`; for Danilo). Also left: the abasto against a meat guild's floor. No meat guild can form in 1600; noted in the review.
   - The golden run is unchanged by these fixes (one maker of meat).
+- **QA round 2** (`docs/reviews/2026-12-17_c16-qa_abasto-obligado-r2.md`, AMBER): F1-F3, F5 and F6 fixed, each with a test that fails when undone.
+  - R1, fixed: the duty's excuse took off every sale priced under his cap, including the city's reserve and rivals that filled his gap after he ran out. An agent could have bid the ceiling, brought little and gone unfined. Now only what the town bought from offers ranked ahead of his first offer counts (recorded by `offers` with the market's key); with no offer of his, nothing does. In the rule city the old excuse had only ever counted the reserve's sales and changed no event.
+  - R2, fixed: a test that the market's quality key decides the order.

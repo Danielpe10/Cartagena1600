@@ -187,6 +187,7 @@ class AbastoBook:
     def prepare(self, sell_orders: list, agent_by_id: Dict[Any, Any]) -> None:
         """Before clearing: the obligado asks no more than his contract price for his staple (the postura is a
         cap: pinned to it, he sold dearer than he would have asked and the town went short, 2026-12-17 probe)."""
+        self._ahead = {}                             # this turn's offers ranked ahead of his (offers, settle)
         for o in sell_orders:
             c = self.contracts.get(o.resource)
             if c is not None and not getattr(o, "is_import", False) \
@@ -203,7 +204,23 @@ class AbastoBook:
             return offers
         mine = lambda o: not getattr(o, "is_import", False) and getattr(agent_by_id.get(o.agent_id), "name", None) == c["holder"]
         key = key or (lambda o: float(o.ask_price))
-        return sorted(offers, key=lambda o: (round(float(key(o)), 6), 0 if mine(o) else 1))
+        ranked = sorted(offers, key=lambda o: (round(float(key(o)), 6), 0 if mine(o) else 1))
+        # What the town could buy ahead of his first offer: only that is off his duty (settle). With no offer of
+        # his, nothing is ahead of him; the city's reserve is never in this list (it sells after every offer).
+        ahead: Dict[str, float] = {}
+        if any(mine(o) for o in ranked):
+            for o in ranked:
+                if mine(o):
+                    break
+                n = "IMPORT" if getattr(o, "is_import", False) else getattr(agent_by_id.get(o.agent_id), "name", None)
+                ahead[n] = ahead.get(n, 0.0) + float(o.quantity)
+        book = getattr(self, "_ahead", None)
+        if book is None:
+            book = self._ahead = {}
+        prev = book.setdefault(resource, {})
+        for n, q in ahead.items():                   # a second pass over the same offers: the larger reading
+            prev[n] = max(prev.get(n, 0.0), q)
+        return ranked
 
     # ------------------------------------------------------------------ each turn, after the market
     def settle(self, sim: Any, trades: list, unmet: Dict[str, float], turn: int, turn_log: dict) -> None:
@@ -226,8 +243,10 @@ class AbastoBook:
         for good, c in list(self.contracts.items()):
             to_town = [tr for tr in trades if tr.resource == good and tr.buyer == "TOWN"]
             sold = sum(tr.quantity for tr in to_town if tr.seller == c["holder"])
-            # What rivals sold the town for less than his price was theirs to sell first: it is off his duty.
-            cheaper = sum(tr.quantity for tr in to_town if tr.seller != c["holder"] and tr.price < c["price"] - 1e-6)
+            # What the town bought from offers ranked ahead of his (E48) is off his duty; not what filled his gap
+            # after he ran out, nor the city's reserve (QA 2026-12-17, R1).
+            ahead = (getattr(self, "_ahead", None) or {}).get(good, {})
+            cheaper = sum(min(ahead[n], sum(tr.quantity for tr in to_town if tr.seller == n)) for n in ahead)
             wanted = sum(tr.quantity for tr in to_town) + float(unmet.get(good, 0.0)) - cheaper
             due = min(duty(sim, good), wanted)
             # A running balance: a turn's shortfall may be made up the next (a butcher kills in batches); more

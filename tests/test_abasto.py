@@ -209,17 +209,52 @@ def test_the_duty_runs_on_a_balance_and_a_short_turn_is_fined_into_the_treasury(
     assert log["abasto"]["contracts"][MEAT]["short_turns"] == 1
 
 
-def test_what_a_cheaper_rival_sold_the_town_is_off_his_duty(monkeypatch):
+def _contract(holder="Obligado", price=7.35):
+    return {"holder": holder, "price": price, "since": 1, "until": 99, "short_turns": 0,
+            "fines": 0.0, "behind": 0.0, "last": None}
+
+
+def test_only_what_sold_ahead_of_him_is_off_his_duty(monkeypatch):
+    """E48: a rival cheaper than his ask sells first, and that is off his duty. QA R1: not what filled his
+    gap after he ran out, and never the city's reserve."""
     monkeypatch.setattr(abasto, "duty", lambda sim, good: 4.0)
-    sim, house = _fake_sim()
+    reg = {1: SimpleNamespace(name="Obligado"), 2: SimpleNamespace(name="Rival")}
+    key = lambda o: o.ask_price
+
+    def turns(offers, trades, unmet=0.0, n=4):
+        sim, house = _fake_sim()
+        b = abasto.AbastoBook()
+        b.contracts[MEAT] = _contract()
+        for t in range(1, n + 1):
+            b.prepare(offers, reg)
+            b.offers(MEAT, offers, reg, key=key)
+            b.settle(sim, trades, {MEAT: unmet}, t, {})
+        return b.contracts.get(MEAT), house
+
+    # a rival under his ask sold 6 ahead of him; he sold nothing: excused
+    c, house = turns([OrderEntry(2, MEAT, 6, 5.0), OrderEntry(1, MEAT, 1, 6.0)],
+                     [TradeRecord(1, MEAT, "TOWN", "Rival", 6.0, 5.0, 0.0)])
+    assert c is not None and c["short_turns"] == 0 and house.gold == 500.0
+    # he asked 5.00 and sold 1; a rival at 6.00, under his cap but after him, filled the rest: not excused
+    c, house = turns([OrderEntry(1, MEAT, 1, 5.0), OrderEntry(2, MEAT, 5, 6.0)],
+                     [TradeRecord(1, MEAT, "TOWN", "Obligado", 1.0, 5.0, 0.0),
+                      TradeRecord(1, MEAT, "TOWN", "Rival", 5.0, 6.0, 0.0)])
+    assert c is None or c["short_turns"] > 0
+    assert house.gold < 500.0
+    # he had nothing; the city's reserve sold 6 under his cap: not excused
+    c, house = turns([], [TradeRecord(1, MEAT, "TOWN", "ENDOWMENT", 6.0, 7.0, 0.0)])
+    assert c is None or c["short_turns"] > 0
+
+
+def test_the_markets_quality_key_decides_the_order():
+    """QA R2: the order follows the key the market passes, not the bare ask."""
     b = abasto.AbastoBook()
-    b.contracts[MEAT] = {"holder": "Obligado", "price": 6.0, "since": 1, "until": 9, "short_turns": 0,
-                         "fines": 0.0, "behind": 0.0, "last": None}
-    cheap = [TradeRecord(1, MEAT, "TOWN", "Rival", 6.0, 5.0, 0.0)]
-    for t in range(1, 4):                                  # the town wanted 6; the rival sold all 6 for less
-        b.settle(sim, cheap, {}, t, {})
-    c = b.contracts[MEAT]
-    assert c["behind"] == 0.0 and c["short_turns"] == 0 and house.gold == 500.0
+    b.contracts[MEAT] = _contract(price=6.0)
+    reg = {1: SimpleNamespace(name="Obligado"), 2: SimpleNamespace(name="Rival")}
+    his, rival = OrderEntry(1, MEAT, 3, 6.0), OrderEntry(2, MEAT, 3, 5.0)
+    better = {id(his): 2.0, id(rival): 1.0}            # his meat is twice as good: 3.0 a unit of quality
+    assert b.offers(MEAT, [rival, his], reg, key=lambda o: o.ask_price / better[id(o)]) == [his, rival]
+    assert b.offers(MEAT, [rival, his], reg) == [rival, his]
 
 
 def test_a_bankrupt_holders_contract_ends_and_is_cried_again(world):
