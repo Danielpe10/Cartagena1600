@@ -1,0 +1,284 @@
+"""The obligado del abasto (ruling E44: meat first, the machinery for any staple;
+docs/PLAN_FLEET_WATER_ABASTO_CENSOS.md §4).
+
+The Cabildo cries a staple's supply for a term; the houses that make it bid with BID through the same gates
+as every order; the lowest bid wins. Under contract the obligado asks no more than his price and the town buys
+from him first; he owes a share of the town's usual demand on a running balance, is fined for a short turn,
+and forfeits the contract at ABASTO_STRIKES."""
+import os
+import sys
+from types import SimpleNamespace
+
+import pytest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+sys.path.insert(0, os.path.join(ROOT, "tools"))
+
+import golden
+from c1600.houses.casa import Casa
+from c1600.orders import agent_actions as aa
+from c1600.sim import config
+from c1600.sim.engine import SimEngine
+from c1600.systems import abasto
+from c1600.systems.market import OrderEntry, TradeRecord
+
+MEAT = "cured_meat"
+
+
+@pytest.fixture()
+def world():
+    with golden.clean_room():
+        yield SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")
+
+
+def _butcher(e):
+    return next(a for a in e.agents if isinstance(a, Casa) and not a.bankrupt and aa._makes(a, MEAT))
+
+
+def _not_butcher(e):
+    return next(a for a in e.agents if isinstance(a, Casa) and not a.bankrupt and not aa._makes(a, MEAT)
+                and aa._npc_buildings(a))
+
+
+def _cry(e):
+    """An open auction for meat, with no rule house's bid in it."""
+    b = abasto.book(e)
+    b._cry(e, MEAT, e.turn, [])
+    return b, b.auctions[MEAT]
+
+
+# ---------------------------------------------------------------------------- the order
+@pytest.mark.parametrize("text,want", [
+    ("BID carne 7",          {"verb": "BID", "obra": MEAT, "price": 7.0}),
+    ("BID cured_meat 6.5",   {"verb": "BID", "obra": MEAT, "price": 6.5}),
+    ("BID tasajo 6",         {"verb": "BID", "obra": MEAT, "price": 6.0}),
+    ("BID muralla 400",      {"verb": "BID", "obra": "muralla", "price": 400.0}),
+    ("BID pan 3",            None),
+])
+def test_bid_names_a_staple_or_the_wall(text, want):
+    assert aa.parse_action(text) == want
+
+
+def test_bid_json_takes_a_staple():
+    assert aa.order_from_json({"verb": "BID", "obra": "carne", "price": 7})[0] == {"verb": "BID", "obra": MEAT, "price": 7.0}
+    assert aa.order_from_json({"verb": "BID", "obra": "pan", "price": 3})[0] is None
+
+
+def test_the_bounds_are_the_rows_shares_of_the_usual_price():
+    floor, ceiling = abasto.bounds(MEAT)
+    base = __import__("c1600.sim.resources", fromlist=["x"]).BASE_PRICES[MEAT]
+    assert floor == round(base * config.ABASTO_GOODS[MEAT]["floor"], 2)
+    assert ceiling == round(base * config.ABASTO_GOODS[MEAT]["ceiling"], 2)
+
+
+def test_switched_off_there_is_no_abasto(world, monkeypatch):
+    monkeypatch.setattr(config, "ABASTO_ON", False)
+    assert abasto.table(world) == {}
+    b = abasto.book(world)
+    b.step(world, 10, [])
+    assert not b.auctions and not b.contracts
+
+
+# ---------------------------------------------------------------------------- the gates
+def test_bid_gates(world):
+    e = world
+    butcher, other = _butcher(e), _not_butcher(e)
+    bid = lambda name, p: aa.apply_order(e, name, {"verb": "BID", "obra": MEAT, "price": p}, e.turn)
+    r = bid(butcher.name, 7.0)
+    assert not r["applied"] and r["gate"] == "legality"           # nothing cried
+    b, a = _cry(e)
+    r = bid(other.name, a["floor"] + 0.1)
+    assert not r["applied"] and r["gate"] == "standing"           # does not make meat
+    r = bid(butcher.name, a["ceiling"] + 0.5)
+    assert not r["applied"] and r["gate"] == "legality"           # over the postura
+    r = bid(butcher.name, a["floor"] - 0.5)
+    assert not r["applied"] and r["gate"] == "legality"           # puja temeraria
+    r = bid(butcher.name, a["ceiling"])
+    assert r["applied"] and a["bids"][butcher.name]["price"] == a["ceiling"]
+    r = bid(butcher.name, a["ceiling"])
+    assert not r["applied"] and r["gate"] == "rate"               # only lower
+    r = bid(butcher.name, a["floor"])
+    assert r["applied"] and a["bids"][butcher.name]["price"] == a["floor"]
+    b.barred["{}|{}".format(MEAT, butcher.name)] = e.turn + 5
+    r = bid(butcher.name, a["floor"])
+    assert not r["applied"] and r["gate"] == "standing"           # barred after a forfeit
+
+
+def test_the_lowest_bid_wins_and_the_first_of_equal_bids():
+    b = abasto.AbastoBook()
+    b.auctions[MEAT] = {"opened": 1, "closes": 3, "floor": 5.0, "ceiling": 8.0,
+                        "bids": {"A": {"price": 7.0, "turn": 1, "seq": 1},
+                                 "B": {"price": 6.0, "turn": 2, "seq": 3},
+                                 "C": {"price": 6.0, "turn": 1, "seq": 2}}}
+    ev = []
+    b._close(MEAT, 3, {"A", "B", "C"}, ev)
+    c = b.contracts[MEAT]
+    assert c["holder"] == "C" and c["price"] == 6.0 and c["until"] == 3 + config.ABASTO_TERM
+    assert ev[-1]["name"] == "ABASTO_AWARDED"
+
+
+def test_no_bid_leaves_the_plaza_free_until_the_next_pregon():
+    b = abasto.AbastoBook()
+    b.auctions[MEAT] = {"opened": 1, "closes": 3, "floor": 5.0, "ceiling": 8.0, "bids": {}}
+    ev = []
+    b._close(MEAT, 3, set(), ev)
+    assert MEAT not in b.contracts and ev[-1]["name"] == "ABASTO_DESERTED"
+    assert b.next_cry[MEAT] == 3 + config.ABASTO_CRY_TURNS
+
+
+def test_a_contract_ends_at_its_term_and_the_next_is_cried_before(world):
+    e = world
+    b = abasto.book(e)
+    holder = _butcher(e).name
+    b.contracts[MEAT] = {"holder": holder, "price": 6.5, "since": 10, "until": 14, "short_turns": 0,
+                         "fines": 0.0, "behind": 0.0, "last": None}
+    b.step(e, 11, [])
+    assert MEAT not in b.auctions
+    b.step(e, 14 - config.ABASTO_CRY_TURNS, [])
+    assert b.auctions[MEAT]["closes"] == 14
+    ev = []
+    b.step(e, 14, ev)
+    assert "ABASTO_ENDED" in [x["name"] for x in ev]
+
+
+# ---------------------------------------------------------------------------- the market
+def test_the_obligado_asks_no_more_than_his_price_and_the_town_buys_his_first():
+    b = abasto.AbastoBook()
+    b.contracts[MEAT] = {"holder": "Obligado", "price": 6.0, "since": 1, "until": 5, "short_turns": 0,
+                         "fines": 0.0, "behind": 0.0, "last": None}
+    reg = {1: SimpleNamespace(name="Obligado"), 2: SimpleNamespace(name="Rival")}
+    dear, cheap = OrderEntry(1, MEAT, 3, 7.5), OrderEntry(1, MEAT, 2, 5.0)
+    rival, imp = OrderEntry(2, MEAT, 4, 5.5), OrderEntry(0, MEAT, 4, 9.0, is_import=True)
+    b.prepare([dear, cheap, rival, imp], reg)
+    assert dear.ask_price == 6.0 and cheap.ask_price == 5.0          # a cap, not a price
+    assert rival.ask_price == 5.5 and imp.ask_price == 9.0
+    order = b.offers(MEAT, [cheap, rival, dear, imp], reg)
+    assert order == [cheap, dear, rival, imp]                        # his first, then the rest as they came
+    assert b.offers("flour", [rival, imp], reg) == [rival, imp]      # not a staple under contract
+
+
+# ---------------------------------------------------------------------------- the duty
+def _fake_sim(gold=500.0):
+    house = SimpleNamespace(name="Obligado", gold=gold, bankrupt=False)
+    return SimpleNamespace(agents=[house], governor=SimpleNamespace(treasury=0.0), goods_allowed=None), house
+
+
+def _sold(q, seller="Obligado"):
+    return [TradeRecord(1, MEAT, "TOWN", seller, q, 6.0, 0.0)] if q else []
+
+
+def test_the_duty_runs_on_a_balance_and_a_short_turn_is_fined_into_the_treasury(monkeypatch):
+    monkeypatch.setattr(abasto, "duty", lambda sim, good: 4.0)
+    sim, house = _fake_sim()
+    b = abasto.AbastoBook()
+    b.contracts[MEAT] = {"holder": "Obligado", "price": 6.0, "since": 1, "until": 9, "short_turns": 0,
+                         "fines": 0.0, "behind": 0.0, "last": None}
+    unmet = {MEAT: 10.0}
+    log = {}
+    b.settle(sim, _sold(0), unmet, 1, log)                 # a turn behind: made up later, not fined
+    c = b.contracts[MEAT]
+    assert c["behind"] == 4.0 and c["short_turns"] == 0 and house.gold == 500.0
+    b.settle(sim, _sold(8), unmet, 2, log)                 # made up
+    assert c["behind"] == 0.0 and c["short_turns"] == 0
+    b.settle(sim, _sold(0), unmet, 3, log)
+    b.settle(sim, _sold(0), unmet, 4, log)                 # 8 behind: 4 short
+    fine = 4.0 * 6.0 * config.ABASTO_GOODS[MEAT]["fine"]
+    assert c["short_turns"] == 1 and abs(house.gold - (500.0 - fine)) < 1e-9
+    assert abs(sim.governor.treasury - fine) < 1e-9        # the money stays in the city
+    assert c["behind"] == 4.0                              # the excess is written off
+    assert any(x["name"] == "ABASTO_SHORT" for x in log["events"])
+    assert log["abasto"]["contracts"][MEAT]["short_turns"] == 1
+
+
+def test_owed_is_never_more_than_the_town_wanted(monkeypatch):
+    monkeypatch.setattr(abasto, "duty", lambda sim, good: 4.0)
+    sim, house = _fake_sim()
+    b = abasto.AbastoBook()
+    b.contracts[MEAT] = {"holder": "Obligado", "price": 6.0, "since": 1, "until": 9, "short_turns": 0,
+                         "fines": 0.0, "behind": 0.0, "last": None}
+    for t in range(1, 6):                                  # the town wanted nothing: nothing owed
+        b.settle(sim, [], {}, t, {})
+    assert b.contracts[MEAT]["behind"] == 0.0 and b.contracts[MEAT]["short_turns"] == 0
+
+
+def test_strikes_forfeit_the_contract_and_bar_the_holder(monkeypatch):
+    monkeypatch.setattr(abasto, "duty", lambda sim, good: 4.0)
+    sim, house = _fake_sim(gold=10.0)
+    b = abasto.AbastoBook()
+    b.contracts[MEAT] = {"holder": "Obligado", "price": 6.0, "since": 1, "until": 20, "short_turns": 0,
+                         "fines": 0.0, "behind": 0.0, "last": None}
+    log = {}
+    for t in range(1, 2 + config.ABASTO_STRIKES):
+        b.settle(sim, [], {MEAT: 10.0}, t, log)
+    assert MEAT not in b.contracts
+    t = 1 + config.ABASTO_STRIKES
+    assert b.barred["{}|Obligado".format(MEAT)] == t + config.ABASTO_BAR_TURNS
+    assert b.next_cry[MEAT] == t + 1
+    assert house.gold == 0.0                               # fined no more than he has
+    assert any(x["name"] == "ABASTO_FORFEITED" for x in log["events"])
+
+
+def test_what_each_house_sells_the_town_is_recorded(monkeypatch):
+    sim, _house = _fake_sim()
+    b = abasto.AbastoBook()
+    b.settle(sim, _sold(8) + _sold(2, "Rival"), {}, 1, {})
+    assert b.supplied_by(MEAT, "Obligado") == 8.0 and b.supplied_by(MEAT, "Rival") == 2.0
+    b.settle(sim, _sold(0), {}, 2, {})
+    a = config.ABASTO_SUPPLY_SMOOTH
+    assert abs(b.supplied_by(MEAT, "Obligado") - (1 - a) * 8.0) < 1e-3
+    assert b.supplied_by(MEAT, "Nobody") == 0.0
+
+
+# ---------------------------------------------------------------------------- the rule houses
+def test_a_rule_maker_bids_only_if_it_supplies_the_duty_and_the_plaza_is_under_the_ceiling(world, monkeypatch):
+    e = world
+    butcher = _butcher(e)
+    b, a = _cry(e)
+    monkeypatch.setattr(e.market, "recent_avg_price", lambda good, n: a["ceiling"])
+    b.supplied = {MEAT: {butcher.name: 0.0}}
+    aa.abasto_turn(e, e.turn, {"events": []})
+    assert butcher.name not in a["bids"]                   # does not supply the duty
+    b.supplied = {MEAT: {butcher.name: abasto.duty(e, MEAT) + 1}}
+    monkeypatch.setattr(e.market, "recent_avg_price", lambda good, n: a["ceiling"] * 2)
+    aa.abasto_turn(e, e.turn, {"events": []})
+    assert butcher.name not in a["bids"]                   # the plaza pays more than the postura
+    monkeypatch.setattr(e.market, "recent_avg_price", lambda good, n: a["ceiling"])
+    aa.abasto_turn(e, e.turn, {"events": []})
+    want = round(max(a["floor"], a["ceiling"] * (1 - config.ABASTO_RULE_UNDERCUT)), 2)
+    assert a["bids"][butcher.name]["price"] == want
+
+
+def test_the_briefing_offers_the_bid_only_to_a_maker_while_cried(world):
+    e = world
+    butcher, other = _butcher(e), _not_butcher(e)
+    assert abasto.bid_lines(e, butcher.name, lambda g: aa._makes(butcher, g)) == []
+    _cry(e)
+    lines = abasto.bid_lines(e, butcher.name, lambda g: aa._makes(butcher, g))
+    assert lines and '"obra":"cured_meat"' in lines[0][0]
+    assert abasto.bid_lines(e, other.name, lambda g: aa._makes(other, g)) == []
+
+
+# ---------------------------------------------------------------------------- a run
+def test_a_run_awards_the_abasto_and_keeps_every_peso(world):
+    e = world
+    names = []
+    for _ in range(16):
+        m0 = e.money_stock()
+        tl = e.run_turn()
+        assert abs(e.money_stock() - m0 - e.ledger.net_outside) < 1e-6
+        names += [x.get("name") for x in tl["events"] if str(x.get("name", "")).startswith("ABASTO")]
+        assert "abasto" in tl
+    assert "ABASTO_CRIED" in names and "ABASTO_AWARDED" in names
+
+
+def test_a_world_saved_before_the_abasto_gets_a_book(world):
+    e = world
+    if hasattr(e, "abasto"):
+        del e.abasto
+    b = abasto.AbastoBook()
+    del b.supplied                                          # a book saved before the record of supply
+    b.settle(e, [], {}, 1, {})
+    assert b.supplied_by(MEAT, "x") == 0.0
+    tl = e.run_turn()
+    assert isinstance(e.abasto, abasto.AbastoBook) and "abasto" in tl

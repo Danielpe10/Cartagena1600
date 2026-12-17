@@ -1368,9 +1368,9 @@
       },
       "BID": {
         "args": "<obra> <price>",
-        "standing": "a live house holding the MURALLA_BID_LICENCE licence; no stretch of the wall already in its charge",
-        "limit": "a stretch is cried; at most its ceiling, at least MURALLA_BID_FLOOR_SHARE of it; cash MURALLA_BID_MIN_CASH and MURALLA_BID_CASH_SHARE of the bid; a second bid only lower; the lowest bid wins when the auction closes",
-        "es": "puja en el remate de una obra pública"
+        "standing": "the wall: a live house holding the MURALLA_BID_LICENCE licence, no stretch already in its charge; an abasto: a house that makes the staple, not barred for having failed its duty",
+        "limit": "the wall: a stretch is cried; at most its ceiling, at least MURALLA_BID_FLOOR_SHARE of it; cash MURALLA_BID_MIN_CASH and MURALLA_BID_CASH_SHARE of the bid. An abasto: its auction is cried; between its floor and ceiling (ABASTO_GOODS). A second bid only lower; the lowest bid wins when the auction closes",
+        "es": "puja en el remate de una obra pública o del abasto de la ciudad"
       },
       "FOUND": {
         "args": "<the new building's own name: panadería, telar, labranza...> [thatch|timber|stone]",
@@ -1942,17 +1942,17 @@
       "brain -> run": 1,
       "brain -> world": 8,
       "orders -> foundations": 6,
-      "orders -> world": 13,
+      "orders -> world": 14,
       "run -> foundations": 7,
       "run -> orders": 2,
       "run -> view": 1,
-      "run -> world": 34,
+      "run -> world": 35,
       "view -> brain": 2,
       "view -> foundations": 12,
       "view -> orders": 3,
       "view -> run": 2,
       "view -> world": 4,
-      "world -> foundations": 60,
+      "world -> foundations": 62,
       "world -> orders": 2
     },
     "packages": {
@@ -2197,6 +2197,11 @@
           "file": "c1600/systems/__init__.py",
           "layer": "world",
           "about": "See c1600/__init__.py and docs/STRUCTURE.md."
+        },
+        "c1600.systems.abasto": {
+          "file": "c1600/systems/abasto.py",
+          "layer": "world",
+          "about": "c1600/systems/abasto.py -- the obligado del abasto: the Cabildo auctions, for a term, the first right and the"
         },
         "c1600.systems.cabildo": {
           "file": "c1600/systems/cabildo.py",

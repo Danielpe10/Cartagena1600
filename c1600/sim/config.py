@@ -1907,6 +1907,36 @@ GOV_ORDER_TARIFF_MAX:   float = 1.50
 GOV_PETITION_TTL:       int   = 8      # turns an unanswered petition stays open
 GOV_ORDER_SPEND_MAX_MULT: float = 3.0   # an order's floor of limits; a full chest raises it to the rule's cap (A14)
 
+# ── The obligado del abasto (abasto.py; PLAN_FLEET_WATER_ABASTO_CENSOS.md §4; ECONOMY_REVIEW_2026-12-09.md §8b) ──
+# The Cabildo auctions, for a term, the only right and the duty to sell a staple to the town at the price bid.
+# The lowest bid at or under the council's ceiling wins; only a house that makes the good may bid (BID <good> <price>).
+# Under contract the obligado's offers go to the town first, at his price; other houses', imports and the city's
+# reserve only after his stock is gone. Each turn he owes the
+# duty (a share of the town's usual demand for the good, by its buyers, the fleet's people too), on a running
+# balance (a shortfall may be made up the next turn); more than a turn's duty behind is a short turn,
+# fined (to the Governor's treasury: the money stays in the city), and ABASTO_STRIKES short turns in a term forfeit it.
+# One row per staple (Daniel, 2026-12-16, E44: meat first, the machinery for any staple). First guesses.
+ABASTO_ON:             bool  = True
+ABASTO_GOODS:          dict  = {
+    # words: what BID accepts for it; ceiling/floor: the bids allowed, in times its usual price; duty: the share
+    # of the town's usual demand (BASE_<GOOD>_DEMAND by buyers) owed each turn; fine: the fine per unit short, in
+    # times the contract price.
+    # ceiling 1.05: the council's postura is the usual price, so the contract is a brake (at 1.20 the lone bidder
+    # fixed meat dearer than the free plaza, 2026-12-17 probe)
+    "cured_meat": {"name": "carne", "words": ("carne", "meat", "cured_meat", "tasajo"), "ceiling": 1.05, "floor": 0.75,
+                   "duty": 0.40, "fine": 1.00},   # 0.40: the one butcher of 1600 sells the town ~7 a turn (2026-12-17 probe)
+}
+ABASTO_TERM:           int   = 4      # turns a contract runs (a year, E13)
+ABASTO_CRY_TURNS:      int   = 2      # an auction is open this many turns; while a contract runs it closes the turn it ends
+ABASTO_FIRST_CRY:      int   = 2      # the turn the first auction opens
+ABASTO_STRIKES:        int   = 3      # short turns in one term that forfeit the contract
+ABASTO_BAR_TURNS:      int   = 8      # a forfeited obligado may not bid for that staple for this many turns
+ABASTO_RULE_UNDERCUT:  float = 0.05   # a rule-driven maker bids its good's recent price less this share, inside the bounds
+# What a house has lately sold the town of a staple, smoothed (the share of this turn in the running figure).
+# A rule-driven maker bids only if that covers the duty, and only while the plaza is under the ceiling: one that
+# cannot supply took the contract, was fined for empty stalls and lost the gold for his livestock (2026-12-17 probe).
+ABASTO_SUPPLY_SMOOTH: float = 0.25
+
 # ── People and families (people.py; docs/AGENTS_AND_WORLD.md section 10) ─────────────────────
 # The calendar's clock (ruling E13). Read by the people module, the Cabildo, the residencia, the yearly
 # marriage round in the engine and the calendar's events.
