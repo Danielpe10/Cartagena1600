@@ -46,12 +46,28 @@ class GremioBook:
         self.proposals: Dict[str, dict] = {}     # good -> {"floor", "by", "turn", "declined": [names]}
         self.banned: Dict[tuple, int] = {}       # (good, name) -> turn the ban ends
         self.events: List[dict] = []             # since the last snapshot
+        self.books: Dict[str, Dict[str, dict]] = {}   # good -> house -> what the guild's book holds on it (book_of)
         self._breach_now: Dict[tuple, bool] = {} # (good, name) seen under the floor this turn
 
     # ------------------------------------------------------------- orders
     def _event(self, turn: int, good: str, kind: str, by: str, text: str) -> str:
         self.events.append({"turn": turn, "good": good, "kind": kind, "by": by, "text": text})
+        if by and kind in ("breach", "expelled", "left"):
+            e = self.book_of(good).setdefault(by, {"breaches": 0, "fines": 0.0})
+            if kind == "breach":
+                e["breaches"] += 1
+            else:
+                e[kind] = turn
         return text
+
+    def book_of(self, good: str) -> Dict[str, dict]:
+        """The guild's book for one trade: per house, its breaches and fines, and the turn it left or was
+        expelled. One entry per house, so it is bounded; it outlives the member's going and the guild's own
+        dissolving, and a guild formed anew in the trade inherits it. Only members are shown it (ruling A29:
+        the guild is the first body with a book of its own)."""
+        if not hasattr(self, "books"):           # a world saved before the book was kept
+            self.books = {}
+        return self.books.setdefault(good, {})
 
     def propose(self, name: str, good: str, floor: float, turn: int) -> str:
         g = self.gremios.get(good)
@@ -122,6 +138,8 @@ class GremioBook:
     def snapshot(self) -> dict:
         ev, self.events = self.events, []
         return {"gremios": {k: g.to_dict() for k, g in self.gremios.items()},
+                "books": {good: {n: dict(e, fines=round(e["fines"], 1)) for n, e in b.items()}
+                          for good, b in getattr(self, "books", {}).items() if b},
                 "proposals": {k: dict(p, declined=list(p["declined"])) for k, p in self.proposals.items()},
                 "events": ev}
 
@@ -185,6 +203,7 @@ class GremioBook:
                 governor.treasury += fine          # stays inside the city: no outside flow
             g.breaches[name] = g.breaches.get(name, 0) + 1
             g.fines[name] = g.fines.get(name, 0.0) + fine
+            self.book_of(good).setdefault(name, {"breaches": 0, "fines": 0.0})["fines"] += fine
             self._event(turn, good, "breach", name,
                         "vendió bajo la postura ({:.0f} PoE); multa de {:.0f} PoE".format(under, fine))
             if g.breaches[name] >= config.GREMIO_MAX_BREACHES:

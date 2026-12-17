@@ -73,6 +73,7 @@ class HouseMemory:
         self.calendar_seen: Dict[str, int] = {}  # calendar event -> times this house has lived through it
         self.calendar_quiet: List[int] = []      # turns on which a known event explains a fall in the books
         self.expectations: List[dict] = []   # forecasts of the cheapest rival, scored by the books
+        self.deeds: List[dict] = []          # the gravest deed of each CHAPTER_SIZE turns, chosen by the engine (remember)
 
     # ------------------------------------------------------------------ facts
     def observe(self, turn: int, good: Optional[str], price: float, made: float, sold: float,
@@ -88,6 +89,18 @@ class HouseMemory:
                           "note": note[:40], "stock": round(stock, 1),
                           "margin": None if margin is None else round(margin, 2),
                           "rivals": {k: round(v, 2) for k, v in (rivals or {}).items()}})
+
+    def remember(self, turn: int, gravity: int, text: str) -> None:
+        """File a deed the engine marked as memorable (relations.MEMORABLE; the lower the gravity, the graver).
+        One is kept for each CHAPTER_SIZE turns, the gravest, so the list grows by a line in ten turns; the
+        line of a span under "Earlier" carries the gravest of its turns."""
+        d = {"turn": turn, "gravity": int(gravity), "text": text[:120]}
+        for i, old in enumerate(self.deeds):
+            if (old["turn"] - 1) // CHAPTER_SIZE == (turn - 1) // CHAPTER_SIZE:
+                if d["gravity"] < old["gravity"]:
+                    self.deeds[i] = d
+                return
+        self.deeds.append(d)
 
     def record_order(self, turn: int, action: str, applied: bool, result: str,
                      gate: str = "", lack: Optional[dict] = None, standing: bool = False) -> None:
@@ -614,9 +627,12 @@ class HouseMemory:
         same = a.get("good") == b.get("good")                 # a span may see the house change its good: two prices of
         price = ("price {:.1f} -> {:.1f}".format(a["price"], b["price"]) if same else     # two goods are not one price moving
                  "price {:.1f} ({}) -> {:.1f} ({})".format(a["price"], a.get("good") or "?", b["price"], b.get("good") or "?"))
-        return "Turns {}-{}: hands {} -> {}, {}, takings {:.0f} -> {:.0f}, worth {:,.0f} -> {:,.0f}, rank {} -> {}. Orders: {}.".format(
+        deed = min((d for d in self.deeds if a["turn"] <= d["turn"] <= b["turn"]),
+                   key=lambda d: (d["gravity"], d["turn"]), default=None)
+        return "Turns {}-{}: hands {} -> {}, {}, takings {:.0f} -> {:.0f}, worth {:,.0f} -> {:,.0f}, rank {} -> {}. Orders: {}.{}".format(
             a["turn"], b["turn"], a["hands"], b["hands"], price, a["takings"], b["takings"],
-            a["worth"], b["worth"], a["rank"], b["rank"], did)
+            a["worth"], b["worth"], a["rank"], b["rank"], did,
+            "" if deed is None else " Of note (turn {}): {}.".format(deed["turn"], deed["text"]))
 
     def chapters(self) -> List[str]:
         """Turns older than the Trend table: one line per span, the older spans longer (_spans)."""
@@ -792,14 +808,14 @@ class HouseMemory:
                 "plan": self.plan, "plans_made": self.plans_made, "lessons": self.lessons, "creed": self.creed,
                 "creed_turn": self.creed_turn, "expectations": self.expectations,
                 "lessons_refused": self.lessons_refused, "reflections": self.reflections,
-                "calendar_seen": self.calendar_seen, "calendar_quiet": self.calendar_quiet}
+                "calendar_seen": self.calendar_seen, "calendar_quiet": self.calendar_quiet, "deeds": self.deeds}
 
     @classmethod
     def from_dict(cls, d: dict) -> "HouseMemory":
         """The inverse of to_dict. Unknown or missing keys keep their defaults, so a file written by an older
         version still loads; the lists are copied, not shared with the dict."""
         m = cls(str(d.get("name", "")))
-        for key in ("rows", "orders", "lessons", "expectations", "lessons_refused", "calendar_quiet"):
+        for key in ("rows", "orders", "lessons", "expectations", "lessons_refused", "calendar_quiet", "deeds"):
             v = d.get(key)
             if isinstance(v, list):
                 setattr(m, key, [dict(x) if isinstance(x, dict) else x for x in v])

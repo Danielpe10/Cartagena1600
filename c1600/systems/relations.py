@@ -17,6 +17,16 @@ from c1600.systems import cabildo as _cabildo
 
 GOVERNOR = "El Gobernador"
 KEEP_EVENTS = 6
+# Deeds kept for good, the gravest first (ruling A29: the engine alone chooses what is memorable). The pair's
+# last events age out (KEEP_EVENTS); a mark does not: who, what, on what subject, first and last turn, how often.
+# Those before HARM_END are harms done to the other party: one of them, not the latest letter, closes the line.
+MEMORABLE = ("was_expelled", "broke_floor", "defaulted", "accused_falsely", "denounced", "failed_to_keep", "told_false",
+             "forgave", "married_into", "left_guild")
+HARM_END = MEMORABLE.index("forgave")
+
+
+def gravity(what: str) -> int:
+    return MEMORABLE.index(what)
 
 
 def _key(a: str, b: str) -> str:
@@ -35,12 +45,17 @@ class RelationBook:
                              "deals": 0, "deal_value": 0.0, "by": {a: {}, b: {}}, "events": []}
         return self.pairs[k]
 
-    def _count(self, actor: str, other: str, what: str, turn: int, text: str = "", n: float = 1) -> None:
+    def _count(self, actor: str, other: str, what: str, turn: int, text: str = "", n: float = 1, subject: str = "") -> None:
         if not actor or not other or actor == other:
             return
         p = self._pair(actor, other, turn)
         p["by"].setdefault(actor, {})
         p["by"][actor][what] = p["by"][actor].get(what, 0) + n
+        if what in MEMORABLE:                    # one mark per doer, deed and subject: bounded, and never dropped
+            m = p.setdefault("marks", {}).setdefault("{}|{}|{}".format(actor, what, subject), {
+                "by": actor, "what": what, "subject": subject, "first": turn, "n": 0})
+            m["n"] += 1
+            m["last"], m["text"] = turn, text
         if text:
             p["events"] = (p["events"] + [{"turn": turn, "by": actor, "text": text}])[-KEEP_EVENTS:]
 
@@ -83,13 +98,13 @@ class RelationBook:
             others = [m for m in members if m != by]
             if kind == "breach":
                 for o in others:
-                    self._count(by, o, "broke_floor", turn, "vendió bajo la postura del gremio de {}".format(good))
+                    self._count(by, o, "broke_floor", turn, "vendió bajo la postura del gremio de {}".format(good), subject=good)
             elif kind == "left":
                 for o in others:
-                    self._count(by, o, "left_guild", turn, "salió del gremio de {}".format(good))
+                    self._count(by, o, "left_guild", turn, "salió del gremio de {}".format(good), subject=good)
             elif kind == "expelled":
                 for o in others:
-                    self._count(by, o, "was_expelled", turn, "fue expulsado del gremio de {}".format(good))
+                    self._count(by, o, "was_expelled", turn, "fue expulsado del gremio de {}".format(good), subject=good)
             elif kind in ("formed", "joined"):
                 for o in others:
                     self._count(by, o, "joined_guild", turn, "entró en gremio de {} con {}".format(good, o))
@@ -117,7 +132,8 @@ class RelationBook:
 
     def snapshot(self) -> dict:
         return {k: {"a": p["a"], "b": p["b"], "since": p["since"], "guild_turns": p["guild_turns"], "deals": p["deals"], "kin": bool(p.get("kin")),
-                    "by": {n: dict(v) for n, v in p["by"].items()}, "events": list(p["events"])}
+                    "by": {n: dict(v) for n, v in p["by"].items()}, "events": list(p["events"]),
+                    "marks": [dict(m) for m in (p.get("marks") or {}).values()]}
                 for k, p in self.pairs.items()}
 
 
@@ -145,6 +161,12 @@ def in_play(tl: dict, name: str, rivals: Optional[List[str]] = None) -> List[str
     for m in (tl.get("messages") or {}).get("open") or []:
         if m.get("from") == name:
             add(m.get("to"))
+    up = _guild_goods_up(tl, name)                      # a guild is on the table: who marked that trade with this house
+    for p in (tl.get("relations") or {}).values():
+        if name in (p["a"], p["b"]):
+            for m in sorted(p.get("marks") or [], key=lambda m: gravity(m["what"])):
+                if m.get("subject") in up:
+                    add(m["by"])
     for _good, g in sorted(((tl.get("gremios") or {}).get("gremios") or {}).items()):
         members = list(g.get("members") or [])
         if name in members:
@@ -155,6 +177,30 @@ def in_play(tl: dict, name: str, rivals: Optional[List[str]] = None) -> List[str
             add(p["b"] if p["a"] == name else p["a"])
     for n in rivals or []:
         add(n)
+    return out
+
+
+def _guild_goods_up(tl: dict, name: str) -> set:
+    """The goods on which a guild is being made or its floor moved this turn, as far as it touches this agent:
+    a proposal standing in the trade, a motion before a guild it sits in, a letter offering it a guild."""
+    book = tl.get("gremios") or {}
+    up = set(book.get("proposals") or {})
+    up |= {good for good, g in (book.get("gremios") or {}).items() if g.get("motion") and name in (g.get("members") or [])}
+    up |= {(m.get("terms") or {}).get("good") for m in (tl.get("messages") or {}).get("open") or []
+           if m.get("to") == name and str((m.get("terms") or {}).get("verb", "")).upper() == "GREMIO"}
+    return up - {None}
+
+
+def deeds_at(tl: dict, name: str) -> List[dict]:
+    """The marks set or renewed this turn on a pair this agent is in, the gravest first; each says who did it
+    (`by`), to or beside whom (`other`), what and on what subject. For the house's own page (its chapters)."""
+    turn, out = int((tl or {}).get("turn", 0)), []
+    for p in ((tl or {}).get("relations") or {}).values():
+        if name in (p["a"], p["b"]):
+            for m in p.get("marks") or []:
+                if m.get("last") == turn:
+                    out.append(dict(m, other=p["b"] if p["a"] == name else p["a"]))
+    out.sort(key=lambda m: (gravity(m["what"]), m["by"], m["other"]))
     return out
 
 
@@ -234,6 +280,12 @@ def lines_for(relations: dict, name: str, limit: int = 4, first: Optional[List[s
                 parts.append("{}: you {}, it {}".format(word, int(me.get(key, 0)), int(them.get(key, 0))))
         last = p["events"][-1] if p["events"] else None
         tail = "" if not last else " Last (turn {}): {} {}.".format(last["turn"], "you" if last["by"] == name else other, last["text"])
+        harms = [m for m in p.get("marks") or [] if gravity(m["what"]) < HARM_END]
+        if harms:                                # the gravest harm between the two closes the line, however old;
+            m = min(harms, key=lambda m: (gravity(m["what"]), -m["last"]))    # it takes the place of the latest event
+            tail = " Of note ({}): {} {}.".format(
+                "turn {}".format(m["last"]) if m["n"] == 1 else "turns {}-{}, {} times".format(m["first"], m["last"], int(m["n"])),
+                "you" if m["by"] == name else other, m["text"])
         if parts or tail:
             out.append("  {}: {}.{}".format(other, "; ".join(parts) if parts else "no dealings counted yet", tail))
     return ["Who you deal with (the record between you; judge it yourself):"] + out if out else []

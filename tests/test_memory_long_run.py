@@ -42,7 +42,7 @@ def test_the_breach_of_turn_12_is_on_the_page_when_its_maker_offers_a_guild_at_t
     assert relations.in_play(tl, ME) == [OLD]
     lines = cc.relation_lines(tl, ME)
     assert lines[1].startswith("  {}:".format(OLD)), "who awaits our answer comes first"
-    assert "floor broken by you 0 times, by it 1" in lines[1] and "Last (turn 12)" in lines[1]
+    assert "floor broken by you 0 times, by it 1" in lines[1] and "(turn 12)" in lines[1]
     assert len(lines) == 1 + 4, "the page is no longer than before"
     assert OTHERS[-1] in "\n".join(lines) and OTHERS[0] not in "\n".join(lines), "the most recent fill what room is left"
 

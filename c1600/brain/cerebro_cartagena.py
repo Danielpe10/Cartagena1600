@@ -685,7 +685,15 @@ def gremio_lines(tl: dict, name: str, good: Optional[str], rivals: List[str]) ->
             g["since"], g["floor"], _names(g["members"]), "a member" if mine else "NOT a member"))
         L.append("  Rule: members who keep the floor share the city's buying equally. A member's own PRICE order "
                  "under the floor sells first but is a breach: fined, and expelled at the third.")
-        if g["breaches"]:
+        kept = (book.get("books") or {}).get(good) or {}
+        if mine and kept:                        # the guild's book: its members read it, and it remembers those gone
+            rows = sorted(kept.items(), key=lambda kv: (not kv[1].get("expelled"), -kv[1].get("breaches", 0), kv[0]))
+            L.append("  The guild's book, breaches (members only): " + _names(["{} {} (fined {:.0f} PoE{})".format(
+                k, v.get("breaches", 0), v.get("fines", 0.0),
+                ", expelled turn {}".format(v["expelled"]) if v.get("expelled") else
+                ", left turn {}".format(v["left"]) if v.get("left") and k not in g["members"] else "")
+                for k, v in rows], sep="; ") + ".")
+        elif g["breaches"]:
             worst = sorted(g["breaches"].items(), key=lambda kv: (-kv[1], kv[0]))
             L.append("  Breaches so far: " + _names(["{} {} (fined {:.0f} PoE)".format(
                 k, v, (g.get("fines") or {}).get(k, 0.0)) for k, v in worst], sep="; ") + ".")
@@ -2233,6 +2241,11 @@ class Cerebro:
             _economics(me, tl, margins)
             m.observe(city["turn"], good, price, made, sold, sp["_rev"], sp["_workers"], sp["_gold"], w, rank, rival, note, stock, rivals,
                       margin=margins.get(good) if good else None)
+            from c1600.systems import relations as _rel
+            for d in _rel.deeds_at(tl, name)[:1]:               # the gravest deed of the turn goes on the house's own page
+                m.remember(city["turn"], _rel.gravity(d["what"]), "{} {}{}".format(
+                    "you" if d["by"] == name else d["by"], d["text"],
+                    "" if d["subject"] or d["by"] != name else " ({})".format(d["other"])))
             m.close_last_order()
             m.score_expectations()
             sp["_score"] = "worth {:,.0f} PoE (cash + stock), rank {} of {} houses".format(w, rank, len(ranking))

@@ -1286,7 +1286,14 @@ def _fill_every_list(tl: dict, cast: list, houses: list, goods: list, words: str
     tl["gremios"] = {"gremios": {g: {"good": g, "floor": big, "members": houses + cast, "since": t,
                                      "breaches": {h: 2 for h in houses + cast}, "fines": {h: big for h in houses + cast},
                                      "motion": {"by": houses[0], "floor": big, "agreed": houses + cast}} for g in goods},
+                     "books": {g: {h: {"breaches": 99, "fines": big, "expelled": t, "left": t} for h in houses + cast} for g in goods},
                      "proposals": {}, "events": []}
+    longest = max(goods, key=len)                # every pair of the cast bears a harm done many times, in the longest trade:
+    for p in (tl.get("relations") or {}).values():      # it closes the pair's line and is the deed of every span of turns
+        for c in [c for c in cast if c in (p["a"], p["b"])]:
+            other = p["b"] if p["a"] == c else p["a"]
+            p["marks"] = [{"by": other, "what": "broke_floor", "subject": longest, "first": 1, "last": t, "n": 99,
+                           "text": "vendió bajo la postura del gremio de {}".format(longest)}]
     # The cast sits (QA 2026-12-08: a seated house reads the council's menu), the last election is told, Honra is shown.
     tl["cabildo"] = {"seats": {h: ("alcalde" if i < 2 else "regidor") for i, h in enumerate(cast + houses[:8 - len(cast)])},
                      "candidates": houses + cast, "ballots": {c: houses[0] for c in cast}, "next_election": t + 4,
@@ -1362,7 +1369,7 @@ def test_the_briefing_with_every_list_full_stays_inside_its_budget(monkeypatch, 
             brain.submit(tl)
         worst = max(seen, key=lambda x: x[1])
         assert "...and" in worst[3] and " more" in worst[3]                    # the caps were reached
-        for line in ("You hold a seat", "Above all he wants", "Last election", "Remembered:", "(Honra 9"):       # this is the briefing with every line shown
+        for line in ("You hold a seat", "Above all he wants", "Last election", "Remembered:", "(Honra 9", "The guild's book", "Of note (turns"):       # this is the briefing with every line shown
             assert line in worst[3], line
         assert not found or sum('"verb":"FOUND"' in x[3] for x in seen) > 0 and worst[3].count('"verb":"FOUND"') == config.FOUND_OFFER_MAX
         assert worst[1] <= c.BRIEFING_TOKEN_BUDGET, "briefing of {} is ~{} tokens (budget {})".format(worst[0], worst[1], c.BRIEFING_TOKEN_BUDGET)

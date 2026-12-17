@@ -70,6 +70,7 @@ def _full_memory():
     m.calendar_seen = m.calendar_seen or {"flota": 4}
     m.lessons = m.lessons or [{"turn": 6, "text": "vender antes de la flota"}]
     m.expectations = m.expectations or [{"turn": 7, "rival": "X", "call": "CUT", "right": None}]
+    m.remember(7, 1, "Taller Moreau vendió bajo la postura del gremio de cloth")
     m.creed, m.creed_turn = m.creed or "cuentas claras", m.creed_turn or 8
     d = m.to_dict()
     empty = [k for k, v in d.items() if v in ([], {}, "", 0, None)]
