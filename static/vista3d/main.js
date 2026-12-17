@@ -145,7 +145,7 @@ function clouded(mat) {
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vCloudXZ;')
       .replace('#include <project_vertex>', '#include <project_vertex>\n{ vec4 cw = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\ncw = instanceMatrix * cw;\n#endif\ncw = modelMatrix * cw; vCloudXZ = cw.xz; }');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uCloudMap; uniform vec2 uCloudOff; uniform float uCloudK; uniform float uCloudScale; varying vec2 vCloudXZ;')
-      .replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.rgb *= 1.0 - uCloudK * texture2D(uCloudMap, vCloudXZ * uCloudScale + uCloudOff).r;');
+      .replace('#include <fog_fragment>', 'gl_FragColor.rgb *= 1.0 - uCloudK * texture2D(uCloudMap, vCloudXZ * uCloudScale + uCloudOff).r;\n#include <fog_fragment>');   // before the haze, so far shadows fade into it
   };
   return mat;
 }
@@ -1276,7 +1276,13 @@ function buildPlacements() {
     }
     else if (p.ship || sp.kind === 'ships') { const n0 = boxes.length; buildShip(p, H); mover('ship', n0, p); }
     else if (/objects/.test(sp.kind || '') && !/^(andamio|boqueron|galera|trinchera|escombros|solar|pozo_grande|catedral_obra|empalizada)/.test(p.sprite)) { const n0 = boxes.length; buildProp(p, sp, H); if (p.sprite === 'ceiba' || p.sprite === 'palma') mover('tree', n0, p); }
-    else buildHouse(p, sp, ruleFor(p.sprite), H);
+    else {
+      const n0 = lamps.length, NL = (VOX.weather || {}).night || {}, h = hash(p.sprite + ':' + p.c + ',' + p.r), home = !p.stage || p.stage === 'descuidada';
+      buildHouse(p, sp, ruleFor(p.sprite), H);
+      const inn = home && new RegExp(NL.door_lights || '^(taberna|posada|meson|cabildo|aduana|hospital|convento|portales|bodega)').test(p.sprite);
+      const lit = home && /^(lime|stone)$/.test(ruleFor(p.sprite).body || 'lime') && (h >>> 3) % 100 < (NL.lit_share == null ? 0.5 : NL.lit_share) * 100;
+      if (inn || (lit && lamps.length === n0)) { const K0 = VOX.kit || {}, e = K0.inset == null ? 0.18 : K0.inset, cx = p.c + p.w / 2 + 0.3, z1 = p.r + p.d - e; lamp(cx - 0.07, 0.6, z1 + 0.02, cx + 0.07, 0.76, z1 + 0.14, h % 1000, true); }   // an inn keeps a lantern by its door; so does a house with someone home and no window on the street
+    }
   }
 }
 function buildCity() {
@@ -1537,34 +1543,36 @@ function initWeather() {
   rainMesh = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: R.color || '#dfe8f2', transparent: true, opacity: 0, depthWrite: false, fog: false }));
   rainMesh.frustumCulled = false; rainMesh.visible = false; scene.add(rainMesh);
   const want = V.glints || 900; glints = [];
-  for (let k = 0; k < want; k++) glints.push({ x: Math.random(), z: Math.random(), ph: Math.random(), len: 0.5 + Math.random() * 0.9, sp: 0.7 + Math.random() * 0.6 });
+  let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;   // the same places on every load, so two pictures of the water compare
+  for (let k = 0; k < want; k++) glints.push({ x: rnd(), z: rnd(), ph: rnd(), len: 0.5 + rnd() * 0.9, sp: 0.7 + rnd() * 0.6 });
   glintMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.02, 1), new THREE.MeshBasicMaterial({ color: V.color || '#cfe6f2', transparent: true, opacity: V.opacity == null ? 0.55 : V.opacity, depthWrite: false }), Math.max(1, glints.length));
   glintMesh.frustumCulled = false; scene.add(glintMesh);
 }
 function updateWeather(dt, now) {
   if (!rainMesh) initWeather();
   const Wd = VOX.weather || {}, R = Wd.rain || {}, V = Wd.waves || {};
-  WIND = windAt(now);
-  const p = DAYP = DAY_FORCED != null ? Math.max(0, Math.min(1, +DAY_FORCED || 0)) : (paused ? 0.4 : Math.min(1, (now - turnStart) / (SPEED * 1000)));
-  RAIN = RAIN_FORCED != null ? Math.max(0, Math.min(1, +RAIN_FORCED || 0)) : (SHOT ? 0 : rainAt(p));
+  WIND = SHOT ? 0.5 : windAt(now);                                  // a fixed shot has a fixed wind
+  const p = DAYP = DAY_FORCED != null ? Math.max(0, Math.min(1, +DAY_FORCED || 0)) : (SHOT ? 0.4 : paused ? DAYP : Math.min(1, (now - turnStart) / (SPEED * 1000)));   // a pause keeps the hour it was (it flashed to midday: studio QA)
+  const rainGoal = RAIN_FORCED != null ? Math.max(0, Math.min(1, +RAIN_FORCED || 0)) : (SHOT ? 0 : rainAt(p));
+  RAIN = RAIN_FORCED != null || SHOT ? rainGoal : RAIN + (rainGoal - RAIN) * Math.min(1, dt / (R.build_s || 2.5));   // a squall builds and dies over a few seconds, so the streets empty one by one (it came in a third of a second: studio QA, 2026-12-16)
   pickLight(false);
   rainMesh.visible = RAIN > 0.01;
   if (rainMesh.visible) {                                           // streaks in a box round what the eye looks at, sized by how far the eye stands
     const n = rainSeed.length / 3, show = Math.max(1, Math.floor(n * RAIN)), a = rainMesh.geometry.attributes.position, P = a.array;
-    const dist = camera.position.distanceTo(controls.target), S = Math.max(14, Math.min(R.box_max || 180, dist * 1.3)), Hh = S * 0.75, len = Hh * (R.length || 0.04);
+    const dist = camera.position.distanceTo(controls.target), S = Math.max(14, Math.min(R.box_max || 700, dist * 1.5)), Hh = Math.min(S * 0.75, R.height_max || 40), len = Math.max(Hh, S * 0.5) * (R.length || 0.04);   // wide enough to cover the picture from high up, never a tall leaning column (studio QA, 2026-12-16)
     const slant = (R.slant || 0.15) + (R.slant_wind || 0.45) * WIND, fall = now / 1000 * (R.fall || 1.7), cx = controls.target.x, cz = controls.target.z;
     for (let i = 0; i < show; i++) {
       const f = 1 - ((rainSeed[i * 3 + 1] + fall * (0.8 + 0.4 * rainSeed[i * 3 + 2])) % 1), y = f * Hh;
-      const x = cx + (rainSeed[i * 3] - 0.5) * S - slant * y, z = cz + (rainSeed[i * 3 + 2] - 0.5) * S, o = i * 6;
+      const x = cx + (rainSeed[i * 3] - 0.5) * S - slant * (y - Hh / 2), z = cz + (rainSeed[i * 3 + 2] - 0.5) * S, o = i * 6;
       P[o] = x; P[o + 1] = y; P[o + 2] = z; P[o + 3] = x - slant * len; P[o + 4] = y + len; P[o + 5] = z;
     }
     a.needsUpdate = true; rainMesh.geometry.setDrawRange(0, show * 2);
-    rainMesh.material.opacity = (R.opacity || 0.5) * (0.5 + 0.5 * RAIN);
+    rainMesh.material.opacity = (R.opacity || 0.5) * (0.5 + 0.5 * RAIN) * (1 - 0.5 * NIGHT);
   }
   const per = (V.period_s || 2.6) * 1000, drift = (V.drift || 0.5) * (0.3 + WIND), y = (VOX.ground['0'] || [0, -1])[1] * B + 0.012, wide = V.width || 0.12;
   const gd = camera.position.distanceTo(controls.target), GS = Math.max(V.box_min || 40, Math.min(V.box_max || 260, gd * 1.8)), gx = controls.target.x, gz = controls.target.z, big = Math.max(1, GS / 90);
   for (let i = 0; i < glints.length; i++) {                         // a glint grows, drifts downwind and dies, then comes again; they lie on the water round what the eye looks at, each at a place of its own that does not move with the eye
-    const G = glints[i], u = ((now / per) * G.sp + G.ph) % 1;
+    const G = glints[i], u = (((SHOT ? 0 : now) / per) * G.sp + G.ph) % 1;   // a fixed shot holds them, so two pictures of the water compare
     const x = gx + ((G.x * GS - gx) % GS + GS) % GS - GS / 2, z = gz + ((G.z * GS - gz) % GS + GS) % GS - GS / 2;
     const wet = x < 0 || z < 0 || x >= COLS || z >= ROWS || tileAt(Math.floor(x), Math.floor(z)) === T.WATER, k = wet ? Math.sin(Math.PI * u) : 0;
     vP.set(x + drift * u, y, z); vS.set(Math.max(0.001, G.len * k * big), 1, Math.max(0.001, wide * k * big));
@@ -1597,11 +1605,16 @@ function easeLight(k) {                                             // the day's
 /* Night (the 2D view's, docs/FX_PLAN.md stage 4): over the last part of the turn's day the light goes to a blue
    moonlight, and lights come on: a window in the houses where someone is home, and the lanterns, which flicker.
    They go out at dawn, in the first part of the next day. ?day=0..1 holds a moment of the day, to look at it. */
+let stallsAt = null, stallsRev = null;
+function stallsMid() {
+  if (stallsRev !== MAP.rev) { const S = (MAP.placements || []).filter(p => /^puesto/.test(p.sprite)); stallsRev = MAP.rev; stallsAt = S.length ? [S.reduce((a, p) => a + p.c + p.w / 2, 0) / S.length, S.reduce((a, p) => a + p.r + p.d / 2, 0) / S.length] : null; }
+  return stallsAt;
+}
 function placeNear() {                                              // for the sound (the 2D view's rule): how near what the eye looks at is to the harbour and to the market, 0..1, fainter from high up, and on which side of the picture each lies
   const lm = MAP.landmarks || {}, dist = camera.position.distanceTo(controls.target), vw = Math.max(12, dist * 1.2), zf = Math.max(0.3, Math.min(1, 1 - (dist - 30) / 220)), out = {};
   for (const [k, key] of [['harbour', 'dock'], ['market', 'market']]) {
-    const q = lm[key]; if (!q) { out[k] = 0; out[k + 'Pan'] = 0; continue; }
-    const x = q[0] * VS, z = q[1] * VS;
+    const st = k === 'market' ? stallsMid() : null, q = lm[key]; if (!q && !st) { out[k] = 0; out[k + 'Pan'] = 0; continue; }
+    const x = st ? st[0] : q[0] * VS, z = st ? st[1] : q[1] * VS;   // the market is where the stalls stand (the 2D view's rule), else the map's mark
     out[k] = zf * Math.max(0, Math.min(1, 1.25 - Math.hypot(x - controls.target.x, z - controls.target.z) / (vw * 0.55)));
     out[k + 'Pan'] = Math.max(-1, Math.min(1, v3.set(x, 0, z).project(camera).x));
   }
@@ -1629,7 +1642,7 @@ function updateSplashes(now) {                                      // where the
     splashMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.01, 1), new THREE.MeshBasicMaterial({ color: R.color || '#dfe8f2', transparent: true, opacity: 0.45, depthWrite: false }), Math.max(1, want));
     splashMesh.frustumCulled = false; scene.add(splashMesh);
   }
-  splashMesh.visible = RAIN > 0.05;
+  splashMesh.visible = RAIN > 0.05; splashMesh.material.opacity = 0.45 * (1 - 0.75 * NIGHT);
   if (!splashMesh.visible) return;
   const show = Math.max(1, Math.floor(splashes.length * RAIN)), dist = camera.position.distanceTo(controls.target), S = Math.max(10, Math.min(90, dist * 1.1)), gx = controls.target.x, gz = controls.target.z;
   const sea = (VOX.ground['0'] || [0, -1])[1] * B + 0.014, size = (R.splash == null ? 0.16 : R.splash) * Math.max(1, S / 40);
@@ -1897,7 +1910,7 @@ async function boot() {
       PERF.calls = renderer.info.render.calls; PERF.triangles = renderer.info.render.triangles;
     }
   });
-  if (AMB) { Ambience.start(Q.get('amb') === null ? undefined : parseFloat(Q.get('amb'))); let was = ''; setInterval(() => { const st = Ambience.state(); if (st !== was) { was = st; renderHud(); } }, 500); }   // the top line says when the sound waits for a click
+  if (AMB) { Ambience.start(Q.get('amb') === null ? ((VOX.weather || {}).sound || {}).volume : parseFloat(Q.get('amb'))); let was = ''; setInterval(() => { const st = Ambience.state(); if (st !== was) { was = st; renderHud(); } }, 500); }   // the top line says when the sound waits for a click
   document.body.dataset.ready = '1';
   document.body.dataset.boxes = String(boxes.length);
 }

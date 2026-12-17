@@ -410,3 +410,37 @@ page's handlers, and the 3D view's top line says "♪ clic para oír" while the 
 when muted, as the 2D view does. Tested in a hidden browser: waiting before a click, on after it, in the 3D
 page; the 2D page still goes from waiting to on. The sound itself was still not heard by anyone: the test
 reads the audio engine's state, not the speakers.
+
+### After studio QA of the four weather batches (`docs/reviews/2026-12-16_studio-qa_vista3d-weather.md`: ship with fixes)
+
+QA drove the view and read values out of the page. It confirmed that rain and night fall at the same moments
+as the 2D view (no difference at 27 moments of the day), that heavy rain costs about 1 ms a frame, and found
+no regression. Fixed here:
+
+- **Inns, taverns and warehouses had no door lantern** (they are drawn as plain houses, and the lantern was
+  only given to buildings with a shape of their own). They have one now.
+- **Lit houses were 27%, not six in ten**: a house with someone home and no window on the street (a narrow
+  or balconied front) showed nothing. It now shows a lantern by its door. `31_qa_night_plaza_more_lights.jpg`,
+  `31_qa_night_city.jpg`.
+- **From high up the rain was a leaning column over part of the town.** It now covers the picture at any
+  height and is never taller than 40 tiles. `31_qa_rain_whole_city.jpg`.
+- **A squall started in a third of a second.** It builds and dies over about 2.5 s in the view, so the
+  streets empty one by one.
+- **Splashes glowed white at night**: dimmed, and the streaks with them.
+- **Cloud shadows showed through the haze on the far sea**: they are laid under the haze now.
+- **Trees broke up in a gust**: the lean is a third of what it was.
+- **A pause at night flashed to midday**: a pause keeps its hour.
+- **Sound, faint**: the level is 1.0 here (0.6 in the 2D view, which has music over it), and the market is
+  where the stalls stand, so the plaza hears it.
+- **Two fixed shots of the water differed**: glints keep the same places on every load and a fixed shot has
+  a fixed wind. Two harbour shots differed in 328 pixels before the wind was fixed (37,623 before); not
+  compared again after it.
+
+Correction: the frame reading recorded above as "taken without clouds" had clouds on at low strength.
+
+Not done: the 1586 layer still freezes for about half a second on a turn that redraws the map (not known
+whether this work caused it); townsfolk still vanish where they stand; light pools are hard-edged squares;
+the cloud picture repeats every 320 tiles. For Daniel to rule on: the night lasting about 3.4 s of a 12 s
+turn, how many windows light, splash size and glint count, how dark the clouds are, the rainy light barely
+changing sea and fields from afar, the sound's level. Nobody has yet listened to the sound or watched a
+visible window. These fixes were not re-checked by QA, and no frame reading was taken after them.
