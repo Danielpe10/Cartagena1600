@@ -19,7 +19,7 @@
       -1
     ],
     "1": [
-      "#caad83",
+      "#e0d5ba",
       0
     ],
     "2": [
@@ -39,11 +39,11 @@
       0
     ],
     "6": [
-      "#e9cf9f",
+      "#e0d5ba",
       0
     ],
     "7": [
-      "#dfbe88",
+      "#d6c3a0",
       0
     ],
     "8": [
@@ -71,11 +71,11 @@
       1
     ],
     "14": [
-      "#caad83",
+      "#e0d5ba",
       0
     ],
     "15": [
-      "#d6b98d",
+      "#cebea5",
       0
     ],
     "16": [
@@ -144,7 +144,7 @@
     ]
   },
   "roofs": {
-    "tile": "#c9612f",
+    "tile": "#be6236",
     "thatch": "#c9a24f",
     "flat": "#d9cdb0",
     "stone": "#a39274"
@@ -1022,7 +1022,7 @@
       "stone": "#c2b391",
       "door": "#4a2f1c",
       "dark": "#2e2620",
-      "cap": "#c9612f",
+      "cap": "#be6236",
       "dome": "#c9a27a",
       "cross": "#3d2a1a",
       "nave": 0.6,
@@ -1483,7 +1483,7 @@
       "normal_bias": 0.03,
       "crisp_about": "Daniel, 2026-12-16: warm crisp shadows, as the approved concept has them. 'map' is the side of the shadow's picture in texels (the machine's limit caps it); 'fit' spends it on the built town alone ('pad' tiles round it) and not on the whole map; 'radius' softens the edge (1: about one texel)."
     },
-    "seasons_about": "Two lights, dry and rainy (Daniel, 2026-12-16: the Caribbean has a dry season and a rainy one, not four, and the two must look very different). The state's weather gives the calendar's season, 1 to 4, driest first (config.RAIN_ODDS_BY_SEASON); the view shows 'dry' below 'rainy_from' and 'rainy' from it on, so the light changes every second turn; ?season=dry or ?season=rainy shows one. Each may give sky, fog, sun, ambient, sun_power (2.2 when left out) and sky_power (1.1). 'dry' is the light approved with the buildings; 'rainy' is a placeholder until Daniel approves it. 'sky_light' is the colour of the light the sky throws down, which is the colour of every shadow on the ground (left out: the sky's own colour, which made them green-grey). The dry light was changed on 2026-12-16 for warm crisp shadows at Daniel's word: a sun behind the town (sun_dir), a stronger sun and a weaker sky; he has not yet seen it.",
+    "seasons_about": "Two lights, dry and rainy (Daniel, 2026-12-16: the Caribbean has a dry season and a rainy one, not four, and the two must look very different). The state's weather gives the calendar's season, 1 to 4, driest first (config.RAIN_ODDS_BY_SEASON); the view shows 'dry' below 'rainy_from' and 'rainy' from it on, so the light changes every second turn; ?season=dry or ?season=rainy shows one. Each may give sky, fog, sun, ambient, sun_power (2.2 when left out) and sky_power (1.1). 'dry' is the light approved with the buildings; 'rainy' is a placeholder until Daniel approves it. 'sky_light' is the colour of the light the sky throws down, which is the colour of every shadow on the ground (left out: the sky's own colour, which made them green-grey). The dry light was changed on 2026-12-16 for warm crisp shadows at Daniel's word: a sun behind the town (sun_dir), a stronger sun and a weaker sky; he approved it on 2026-12-17 after a live run (\"shadows approved\").",
     "seasons": {
       "dry": {
         "sky": "#9cc9e6",
@@ -1580,6 +1580,36 @@
         ]
       },
       "kept": "White and blue walls, thatch, the sea, wood, stone, every landmark, the wall, the harbour and people: the picture is approved for buildings, light and ground tone only, and where the two already agreed nothing was moved."
+    },
+    "palette_refit": {
+      "date": "2026-12-17",
+      "status": "Approved by Daniel, 2026-12-17, in session (\"colours approved\"): the tile, plaza, market and ground 15. The street was moved after that, on his ruling the same day (\"street one cream with the plaza\"); he approved the street the same day (\"street approved\").",
+      "why": "Studio QA, 2026-12-16, finding 2: the palette was fitted under the dry light as it was before the shadow work (sun 2.2, sky 1.1). Under the dry light Daniel approved with the shadows on 2026-12-17 (sun 2.9, sky 0.88, sky_light) the plaza rendered brighter and yellower than the concept's and the tile more saturated.",
+      "how": "The same method as palette_taken, under the dry light of 2026-12-17: the plaza view (tools/qa/shots3d.py, software render, season=dry) against the concept, small flat patches; each colour moved by the ratio between the two, taken in linear light. Market and ground 15 take the plaza's ratio (no clean patch of either).",
+      "moved": {
+        "roofs.tile and the church cap": [
+          "#c9612f",
+          "#be6236"
+        ],
+        "ground 6 (plaza)": [
+          "#e9cf9f",
+          "#e0d5ba"
+        ],
+        "ground 7 (market)": [
+          "#dfbe88",
+          "#d6c3a0"
+        ],
+        "ground 15": [
+          "#d6b98d",
+          "#cebea5"
+        ],
+        "ground 1, 14 (street)": [
+          "#caad83",
+          "#e0d5ba"
+        ]
+      },
+      "kept": "Leaves (top face within dE 3.3 of the concept's under the new light). Plot, ochre and rose walls: each waits on a ruling of Daniel's (docs/reviews/2026-12-16_studio-qa_vista3d-palette.md, 'For Daniel to rule on', 2 and 5).",
+      "street": "Daniel, 2026-12-17: one cream for street and plaza, as the concept has it (studio QA's ruling 1). The street takes the plaza's own colour, so the two render alike."
     }
   },
   "camera": {

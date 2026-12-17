@@ -1,0 +1,89 @@
+# Vista 3D, 2026-12-17: the palette measured again under the approved dry light
+
+*What this folder is: the pictures and figures behind one change to the 3D view's colours (`docs/VISTA_3D_PLAN.md`,
+row 2.6). Daniel, 2026-12-17, after a live run: "shadows approved, go to the palette re-measurement". The reason
+for measuring again is studio QA's finding 2 (`docs/reviews/2026-12-16_studio-qa_vista3d-palette.md`): the palette
+was fitted under the dry light as it was before the shadow work, and the light has since changed (sun 2.2 to 2.9,
+sky 1.1 to 0.88, a warm `sky_light`).*
+
+**Standing:** the four colours under "What was moved" were **approved by Daniel, 2026-12-17, in session** ("colours approved"). The street was moved after that on his ruling ("street one cream with the plaza"); he approved the street the same day ("street approved"). Not through studio QA.
+
+| File | What it shows | How it was taken |
+|---|---|---|
+| `01_refit_before.jpg` | The plaza under the approved dry light, colours as merged in pull request #98 | `python tools/qa/shots3d.py http://127.0.0.1:5077 <dir> plaza` (software render, `season=dry`, shadow map 4096), real map, 1600 layer, offline brain, turn 0 |
+| `02_refit_after.jpg` | The same view with the four colours below moved | the same, turn 1 |
+| `03_refit_before_city.jpg`, `04_refit_after_city.jpg` | The whole city, before and after | the same, view `all` |
+
+## What was measured
+
+One run of each picture. "Concept" is studio QA's patch figure for the approved concept picture; I took my own
+patches on `art_raw/vista3d/concept_v1_view.jpg` and got the same to within a few levels (plaza `#c8b384` and
+`#c7b791`, leaf tops `#538937`, lit tile `#9c4924` and `#a44e24`). "Ours" is the median of a lit region or of a
+13 by 13 patch on the plaza picture. Distance is the plain Lab distance (dE 1976): under about 3 is hard to see,
+over 10 is plain.
+
+| surface | concept | ours before | dE | ours after | dE |
+|---|---|---|---|---|---|
+| plaza, lit (region by the fountain) | `#c8b48c` | `#d0ae76` | 11.0 | `#c7b48c` | 0.4 |
+| plaza, lit (region at the foot of the square) | `#c8b48c` | `#d0b079` | 9.9 | `#c8b58e` | 0.8 |
+| tile roof, lit (patch, cabildo) | `#9c4b23` | `#a54a1e` | 5.8 | `#9b4a23` | 0.6 |
+| tile roof, lit (patch, house at left) | `#9c4b23` | `#a44a1e` | 5.4 | `#994a22` | 1.1 |
+| shadow on the plaza under the tree | `#69675b` | `#695a42` | 10.7 | `#645d50` | 4.4 |
+| leaves, top face of the tree | `#528739` | `#598835` | 3.3 | not moved | |
+| street (two patches) | `#c8b48c` | `#b08f60`, `#b59363` | 15.1, 14.2 | moved later, see below | |
+| ochre wall in sun (cathedral's side) | `#ca9438` | `#a87a39` | 16.4 | not moved | |
+
+So QA's finding 2 holds for the plaza (too yellow: saturation 44% against the concept's 30%) and, less, for the
+tile. It does not hold for the leaves under the light as committed (QA measured them while the sun stood at 3.0;
+it is 2.9): they are within dE 3.3 and were left.
+
+## What was moved
+
+In `studio/voxels.json`, recorded in `concept.palette_refit`. Each colour was multiplied by the ratio between the
+concept's figure and ours, taken in linear light; the market and ground 15 take the plaza's ratio, as no clean
+patch of either was found.
+
+| colour | was | is |
+|---|---|---|
+| `roofs.tile`, and the church cap of the same colour | `#c9612f` | `#be6236` |
+| ground 6 (plaza) | `#e9cf9f` | `#e0d5ba` |
+| ground 7 (market) | `#dfbe88` | `#d6c3a0` |
+| ground 15 | `#d6b98d` | `#cebea5` |
+
+## What follows from it
+
+- **Plaza against beach sand (QA's finding 5).** In the data the two were dE 4.7 apart and are 13.1 apart now: the
+  plaza is a paler, greyer cream and the sand keeps its yellow. I did not find a clean sand patch in the city
+  picture, so this is from the data, not a reading.
+- **Plaza against street.** The street was not moved in this step, so it now reads warmer and darker beside the plaza than it
+  did (rendered dE 12.1 before, 15.3 after). Whether street and plaza are one cream or two tones is Daniel's to
+  rule on (QA's ruling 1); this change leans it further toward two.
+- **The shade** on the plaza is nearer the concept's warm grey, because the ground under it is less yellow.
+
+## The street, one cream with the plaza (Daniel's ruling, 2026-12-17)
+
+Studio QA's ruling 1. Ground 1 and 14 (street) take the plaza's own colour, `#caad83` to `#e0d5ba`, so the two
+render alike. `05_street_after.jpg` (plaza view; before is `02_refit_after.jpg`), `06_street_after_city.jpg`
+(before is `04_refit_after_city.jpg`), `07_street_before_street.jpg` and `07_street_after_street.jpg` (view
+`street`). Same tool, turn 0, one run.
+
+| surface (patch, plaza view) | concept | before | dE | after | dE |
+|---|---|---|---|---|---|
+| street, right of the square | `#c8b48c` | `#b59363` | 14.2 | `#c8b58e` | 0.8 |
+| street, lower left | `#c8b48c` | `#b08f60` | 15.1 | `#c6b28a` | 1.2 |
+
+What to know:
+- The square no longer reads apart from the streets by its ground: only its size and what stands on it mark it
+  (QA's checklist D2 was the reason for two tones). This is what the ruling asks for and what the concept shows.
+- The brown squares beside the cream are bare plots (ground 2, `#957956` rendered); they stand out more than they
+  did. The plot's own colour still waits on Daniel (QA's ruling 2).
+- The market (7) and ground 15 keep tones of their own, a little apart from the cream.
+
+## Not done
+
+- Plot, ochre and rose walls, white and blue walls: each waits on a ruling of Daniel's (the QA note,
+  "For Daniel to rule on", 2 and 5). The landmarks' own roof shades were not moved.
+- The market ground and ground 15 were not measured in a render, before or after.
+- Rainy light, dusk, night and the contact sheet were not looked at with the new colours.
+- Every picture is a software render; nothing was looked at on a real graphics chip or in motion.
+- Not through studio QA. `python tools/voxel/voxel.py check` passes; the 7 view tests pass (`tests/test_voxel_kit.py`, `tests/test_structure.py`).
