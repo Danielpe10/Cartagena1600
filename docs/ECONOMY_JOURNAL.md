@@ -540,3 +540,35 @@ The fixes have not had a re-check.
   - R2, left as built: on that turn the visitors still buy as the market sizes them, so they can spend more than their stake, and the rest is paid by the residents' money (60 turns: 946 on `default` 1700, 1,450 on `default` 7, 3,983 on `ciudad` 3, against stakes of 17,920 to 22,400). They stop buying from the next turn. Capping their buying within the turn would need the market to know the visitors apart. **Daniel to confirm F2's rule: "they stop the next turn" (as built) or "never past their stake" (a change to the market).**
   - R3: the middle class's contentment from turn 50 is 0.552 against the 0.55 threshold (0.704 on `main`); the cause is above.
 - **Decision.** Daniel, 2026-12-16: F2/R2 as built, "stop next turn is fine" (E46); the middle's contentment of 0.552 accepted (E47); merge.
+
+### 2026-12-17 — The obligado del abasto, meat first (E44, branch `abasto-obligado`)
+
+- **Built.** `c1600/systems/abasto.py`; table `config.ABASTO_GOODS` (meat its one row). The Cabildo cries each staple's supply for 4 turns; houses that make it bid with `BID carne <price>`, through the same gates as the wall's bids. The lowest bid wins. Under contract:
+  - The obligado asks no more than his price, and the town buys his meat first.
+  - He owes 40% of the town's usual demand, on a running balance. A turn more than one duty behind is fined into the treasury.
+  - Three short turns forfeit the contract and bar him for 8 turns.
+  - Rule-driven makers bid only if they already sell the town the duty, and while the plaza is under the ceiling.
+  - Not built: the Fiel Ejecutor and `INSPECT`.
+- **What the probes changed** (`scriptoutputs/eval_abasto_probes.md`):
+  - With his ask pinned to the contract price, the town went short: on the 1586 start, unmet meat was 0.048 on `main` and 0.09 to 0.17 under the contract. So the price is a cap.
+  - Even capped, a butcher that could not supply took the contracts, and the fines took the gold he needed for livestock (seed 42). Hence the two gates on rule bids.
+- **Evidence.** Six seeds, 1586 start:
+  - Meat unmet: 0.193 on `main`, 0.189 on the branch.
+  - Mean price: 7.59 on `main`, 7.56 on the branch.
+  - Four seeds at the 1600 start: unmet 0.136 → 0.150, price 7.23 → 7.14. Drift 0.0 in every run.
+  - Scorecard `eval_econ_abasto-obligado.md` against the same code switched off (`-off`): houses failed 3.83 → 3.33, contentment 0.683 → 0.684, spending ÷ asked 0.390 → 0.387. Level.
+- **Reading.** For the rule city the abasto is neutral: 1600 has one maker of meat. It gives the agents a contract to play for, and it is the machinery for the next staple.
+- **Open, for Daniel:** the builder's readings in `PLAN_FLEET_WATER_ABASTO_CENSOS.md` §4:
+  - one `BID` verb for every auction;
+  - only makers bid;
+  - the duty's 40% and the bounds 0.75 to 1.05.
+- **QA** (`docs/reviews/2026-12-17_c16-qa_abasto-obligado.md`, Tomás, AMBER; every claim held). Fixed:
+  - F1, F2: tests for the market's hook (removing it now fails a test) and for a bankrupt holder.
+  - F3, F4: the obligado is first only among equal prices. Put first even when dearer, he sold dear while a cheaper rival sold nothing, and the clearing stopped before the cheaper offers. What a cheaper rival sells the town is off his duty. **Ruled E48** (Daniel, 2026-12-17: "first among equals is fine").
+  - F5: the test checks that no bid is tried over the ceiling.
+  - F6: switched off, a running contract ends and the turn log has no `abasto` key, as on `main`.
+  - Left: F7 (the ontology's generator does not list lazy books such as `sim.abasto`, as already for `muralla`; for Danilo). Also left: the abasto against a meat guild's floor. No meat guild can form in 1600; noted in the review.
+  - The golden run is unchanged by these fixes (one maker of meat).
+- **QA round 2** (`docs/reviews/2026-12-17_c16-qa_abasto-obligado-r2.md`, AMBER): F1-F3, F5 and F6 fixed, each with a test that fails when undone.
+  - R1, fixed: the duty's excuse took off every sale priced under his cap, including the city's reserve and rivals that filled his gap after he ran out. An agent could have bid the ceiling, brought little and gone unfined. Now only what the town bought from offers ranked ahead of his first offer counts (recorded by `offers` with the market's key); with no offer of his, nothing does. In the rule city the old excuse had only ever counted the reserve's sales and changed no event.
+  - R2, fixed: a test that the market's quality key decides the order.

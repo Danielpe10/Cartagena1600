@@ -465,6 +465,9 @@ class Market:
         }
         if getattr(self, "gremios", None) is not None:
             self.gremios.prepare(self.sell_orders, agent_by_id, turn)
+        _abasto = getattr(self, "abasto", None)
+        if _abasto is not None:                      # the obligado del abasto sells his staple at his price (abasto.py)
+            _abasto.prepare(self.sell_orders, agent_by_id)
         _tasas = getattr(self, "tasas", None)
         if _tasas:                                   # the Cabildo's tasa: no one asks more than the cap in the plaza
             for o in self.sell_orders:
@@ -1027,6 +1030,8 @@ class Market:
                 (o for o in self.sell_orders if o.resource == resource and o.quantity > 1e-9),
                 key=lambda o: o.ask_price / _qf[id(o)],
             )
+            if getattr(self, "abasto", None) is not None:    # a staple under contract: the obligado first among equals
+                offers = self.abasto.offers(resource, offers, _registry, key=lambda o: o.ask_price / _qf[id(o)])
             volume_sum  = 0.0
             price_x_vol = 0.0
             # A gremio's members share the city's buying while they keep the floor.

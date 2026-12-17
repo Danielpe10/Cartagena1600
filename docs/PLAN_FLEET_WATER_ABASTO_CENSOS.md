@@ -1,6 +1,6 @@
 # Cartagena 1600 — the fleet's people, water, the abasto and censos: a plan
 
-**Status:** plan, 2026-12-16. Daniel's answers of the same day are rulings E41-E44 (§6). **Step 1 built** on branch `fleet-people`, with promotion per head (Daniel, 2026-12-16); evidence in `ECONOMY_JOURNAL.md` 2026-12-16; in QA. Steps 2-4 not started. · **Owner:** Workstream A (simulation) · **Read with:** `ECONOMY_REVIEW_2026-12-09.md` §8b (the obligado), `SOCIETY_FAITH_INQUISITION.md` S4 (censos, capellanías), `NEEDS_DESIGN.md` (needs satisfied by goods), `UNITS_AND_TIME.md` (a turn is a week of market and a season of calendar, E13).
+**Status:** plan, 2026-12-16. Daniel's answers of the same day are rulings E41-E44 (§6). **Step 1 merged** (pull request 95, with promotion per head, E45-E47). **Step 3 built** on branch `abasto-obligado` (Daniel asked for it before step 2, 2026-12-17; it did not need water's inspection, since the Fiel Ejecutor is not built yet); E48. Steps 2 and 4 not started; handoff in `HANDOFF_2026-12-17_abasto.md`. · **Owner:** Workstream A (simulation) · **Read with:** `ECONOMY_REVIEW_2026-12-09.md` §8b (the obligado), `SOCIETY_FAITH_INQUISITION.md` S4 (censos, capellanías), `NEEDS_DESIGN.md` (needs satisfied by goods), `UNITS_AND_TIME.md` (a turn is a week of market and a season of calendar, E13).
 
 **Where it came from.** A review of a world-building bible for Cartagena c. 1600 (2026-12-16, in session). Of its ideas Daniel chose four: the convents as the city's bank (*censos*), the city that doubles when the galleons are in (*tiempo de galeones*), the meat supply and its price-fixing (*abasto*), and water from cisterns (*aljibes*).
 
@@ -43,6 +43,14 @@ Built on the obligado of `ECONOMY_REVIEW_2026-12-09.md` §8b, which comes after 
 - **The conflict of interest.** A seated councillor who owns the herds votes on the tasa and on the auction; holding cattle back before an auction is open to any house and shows in its books.
 - **The Fiel Ejecutor.** An office that rotates among the seated houses. Each turn it inspects one seller of a listed good; a sale above the contract or the tasa is fined. Catching a breach earns Honra; a gift that buys a blind eye earns Sombra (gifts and favour as in `politics`).
 - **Verbs.** `BID_ABASTO <good> <price>`; for the officer, `INSPECT <house>`.
+
+**Built (branch `abasto-obligado`, 2026-12-17): the auction, the contract and the duty; the Fiel Ejecutor and `INSPECT` are not built yet.** `c1600/systems/abasto.py`; the table is `config.ABASTO_GOODS`, with meat its one row. The builder's readings, for Daniel to confirm:
+- **The verb is `BID`, not `BID_ABASTO`.** The wall's verb takes a staple's name in place of `muralla` (`BID carne 7`). One verb for every auction.
+- **Only a house that makes the good may bid.**
+- **The contract price is a cap, not a fixed price, and the obligado is first among equals, not alone.** He asks no more than his bid; the town buys his meat before any offer at the same price. A rival cheaper than his cap sells first, and what it sells is off his duty (QA 2026-12-17, F3/F4: put first even when dearer, he sold dear while a cheaper rival sold nothing, and the clearing stopped before the cheaper offers). **Ruled E48 (Daniel, 2026-12-17): "first among equals is fine".** Pinned to his price and alone in the plaza, the 1600 butcher (the town's only maker of meat) sold dearer than the free plaza and left the town short (probes in the journal, 2026-12-17).
+- **The duty.** It is 40% of the town's usual demand for meat, counted on a running balance: a short turn is one more than a turn's duty behind. The fine goes to the Governor's treasury, as a guild's fine does. Three short turns forfeit the contract and bar the house for 8 turns.
+- **Rule-driven makers bid only if they already sell the town the duty, and only while the plaza's price is under the ceiling.** Without these two gates the butcher took contracts he could not fill, and the fines took the gold he needed for livestock.
+- **The ceiling is 1.05 of the usual price and the floor 0.75.**
 
 ## 5. Step 4 — censos, the convent as lender
 

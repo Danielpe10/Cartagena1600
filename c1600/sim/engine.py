@@ -63,6 +63,7 @@ from c1600.systems import cabildo as _cabildo
 from c1600.systems import residencia as _residencia
 from c1600.systems import obras as _obras
 from c1600.systems import muralla as _muralla
+from c1600.systems import abasto as _abasto
 from c1600.systems import rescate as _rescate
 from c1600.systems import prologo as _prologo
 from c1600.sim.resources import BASE_PRICES, RECIPES, TEXTILES_CHAIN, SPIRITS_CHAIN, TOBACCO_CHAIN, CACAO_CHAIN, GRAIN_CHAIN, MEAT_CHAIN, FISH_CHAIN, INDIGO_CHAIN, QUINA_CHAIN, GOLD_CHAIN, IRON_CHAIN, TIMBER_CHAIN, BRICK_CHAIN, STONE_CHAIN, TILE_CHAIN, building_inputs
@@ -1923,6 +1924,7 @@ class SimEngine:
             "governor":       {},
             "agents":         [],
         }
+        agent_actions.abasto_turn(self, t, turn_log)   # the abasto's auctions close and are cried; rule makers bid (abasto.py)
 
         # ── 0b. The royal depot buys construction materials for the Crown's
         # reserve from the treasury: one budget a turn, never a house's own
@@ -2220,6 +2222,7 @@ class SimEngine:
         ]
 
         self.town.fleet_spent()                                  # the fleet's people pay from their stake (E42)
+        _abasto.book(self).settle(self, trades, self.market.unmet_demand, t, turn_log)   # the obligado's duty
         self.gremios.settle(trades, self.agents, self.governor, t)
 
         # ── The Crown buys gold (market.crown_purchases) ────────────────

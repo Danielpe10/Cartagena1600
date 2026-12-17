@@ -157,11 +157,14 @@ VERBS: Dict[str, dict] = {
                 "es": "repara un edificio dañado"},
     # Public works by auction (muralla.py; docs/CONSTRUCTION_ECONOMY_REVIEW.md (branch art-ashes) §5a, remate). Same gates for
     # agents, rule-driven houses and a player's building house; the Governor cries, he does not bid.
+    # The same verb bids for the Cabildo's abasto of a staple (abasto.py; ruling E44): <obra> is the staple, <price> a unit.
     "BID":     {"args": "<obra> <price>",
-                "standing": "a live house holding the MURALLA_BID_LICENCE licence; no stretch of the wall already in its charge",
-                "limit": "a stretch is cried; at most its ceiling, at least MURALLA_BID_FLOOR_SHARE of it; cash MURALLA_BID_MIN_CASH "
-                         "and MURALLA_BID_CASH_SHARE of the bid; a second bid only lower; the lowest bid wins when the auction closes",
-                "es": "puja en el remate de una obra pública"},
+                "standing": "the wall: a live house holding the MURALLA_BID_LICENCE licence, no stretch already in its charge; "
+                            "an abasto: a house that makes the staple, not barred for having failed its duty",
+                "limit": "the wall: a stretch is cried; at most its ceiling, at least MURALLA_BID_FLOOR_SHARE of it; cash MURALLA_BID_MIN_CASH "
+                         "and MURALLA_BID_CASH_SHARE of the bid. An abasto: its auction is cried; between its floor and ceiling "
+                         "(ABASTO_GOODS). A second bid only lower; the lowest bid wins when the auction closes",
+                "es": "puja en el remate de una obra pública o del abasto de la ciudad"},
     # A new business, by licence (ruling E38; docs/ECONOMY_REVIEW_2026-12-09.md §8). Same gate for every house.
     "FOUND":   {"args": "<the new building's own name: panadería, telar, labranza...> [thatch|timber|stone]",
                 "standing": "a live house with buildings of its own; a trade of this era",
@@ -376,8 +379,9 @@ def parse_action(text: str, good_aliases: Optional[Dict[str, str]] = None) -> Op
     if verb == "BID":
         # Exactly: BID <obra> <price>  (BID muralla 420, BID lienzo 400 pesos)
         from c1600.systems import muralla
+        from c1600.systems import abasto
         bm = re.match(r"^(\S+)\s+(\d+(?:\.\d+)?)\s*(?:PoE|pesos)?$", rest, flags=re.I)
-        obra = muralla.OBRA_WORDS.get(bm.group(1).lower()) if bm else None
+        obra = (muralla.OBRA_WORDS.get(bm.group(1).lower()) or abasto.word(bm.group(1))) if bm else None
         return {"verb": "BID", "obra": obra, "price": float(bm.group(2))} if obra and float(bm.group(2)) > 0 else None
     if verb == "PROBANZA":
         # Exactly: PROBANZA  |  PROBANZA <pesos to the witnesses> [pesos]. A sign, a second number or another word:
@@ -1576,7 +1580,8 @@ def order_from_json(o: Any, good_aliases: Optional[Dict[str, str]] = None) -> Tu
         return {"verb": "FOUND", "place": found[1], "material": _MATERIAL_WORDS[raw_mat] if raw_mat else None}, ""
     if verb == "BID":
         from c1600.systems import muralla
-        obra = muralla.OBRA_WORDS.get(str(o.get("obra") or "").lower().strip())
+        from c1600.systems import abasto
+        obra = muralla.OBRA_WORDS.get(str(o.get("obra") or "").lower().strip()) or abasto.word(o.get("obra"))
         err = need(obra, "obra") or need(num("price") is not None and num("price") > 0, "price")
         return (None, err) if err else ({"verb": "BID", "obra": obra, "price": num("price")}, "")
     if verb in ("DENOUNCE", "INQUIRE"):
@@ -1638,7 +1643,7 @@ def _effect(sim: Any, name: str, act: dict, label) -> str:
     if v == "FOUND" and act.get("fee") is not None:
         return "{:.0f} pesos de licencia".format(act["fee"])
     if v == "BID":
-        return "{:.0f} pesos".format(act["price"])
+        return "{:g} pesos".format(round(act["price"], 2))
     return ""
 
 
@@ -1846,8 +1851,15 @@ def orders_open(sim: Any, name: str, good_aliases: Optional[Dict[str, str]] = No
     _cabildo_open(sim, name, agent, out, add)
     from c1600.systems import muralla
     bid = muralla.bid_line(sim, agent, name)
+    out["obras"] = []
     if bid:
         add("BID", *bid)
+        out["obras"].append("muralla")
+    from c1600.systems import abasto
+    for example, note in abasto.bid_lines(sim, name, lambda g: _makes(agent, g)):
+        add("BID", example, note)
+        out["obras"].append(json.loads(example)["obra"])
+    H.extend(abasto.contract_lines(sim, name))
     pet = getattr(sim, "petitions", None)
     if pet is not None and name not in pet.open:
         out["lines"] = list(_SPEND_ATTR)
@@ -1971,8 +1983,8 @@ def decision_schema(sim: Any, name: str, moods: List[str], good_aliases: Optiona
                             "material": enum(o.get("materials") or [])},
              "required": ["verb", "good", "pct", "n", "where", "level", "max_price", "floor", "rate", "line", "amount",
                           "house", "auto", "petition", "material"]}
-    if "BID" in o["verbs"]:                     # only while a stretch of the wall is cried
-        order["properties"]["obra"] = enum(["muralla"])
+    if "BID" in o["verbs"]:                     # only while a stretch of the wall or an abasto is cried
+        order["properties"]["obra"] = enum(o.get("obras") or ["muralla"])
         order["properties"]["price"] = opt("number")
         order["required"] += ["obra", "price"]
     if name == GOVERNOR and any(v in o["verbs"] for v in ("GRANT", "REVOKE")):
@@ -3567,6 +3579,36 @@ def cabildo_step(sim: Any, turn: int) -> int:
     return n
 
 
+def abasto_turn(sim: Any, turn: int, turn_log: dict) -> int:
+    """Each turn, before the market: the abasto's contracts end, its auctions close and are cried (abasto.py),
+    and the rule-driven makers of a cried staple bid, through the same verb and gates, once an auction: the
+    good's recent price less ABASTO_RULE_UNDERCUT, not under the floor. A rule maker bids only if it already
+    sells the town the duty, and none bids while that price is over the ceiling."""
+    from c1600.systems import abasto
+    from c1600.houses.casa import Casa
+    book = abasto.book(sim)
+    sim.market.abasto = book
+    book.step(sim, turn, turn_log.setdefault("events", []))
+    n = 0
+    for good, a in sorted(book.auctions.items()):
+        recent = float(sim.market.recent_avg_price(good, int(config.ABASTO_CRY_TURNS) * 2) or BASE_PRICES[good])
+        bid = recent * (1.0 - float(config.ABASTO_RULE_UNDERCUT))
+        if bid > a["ceiling"]:                       # the plaza pays more than the postura: no rule house binds itself
+            continue
+        price = round(max(a["floor"], bid), 2)
+        owed = abasto.duty(sim, good)
+        for h in sorted(sim.agents, key=lambda x: x.name):
+            if not isinstance(h, Casa) or h.bankrupt or not _rule_house(sim, h.name) or h.name in a["bids"]:
+                continue
+            if not _npc_buildings(h) or not _makes(h, good) or book.barred_for(good, h.name, turn) is not None:
+                continue
+            if book.supplied_by(good, h.name) < owed:   # it does not sell the town the duty now: it would be fined
+                continue
+            ok, _m = apply(sim, h.name, "BID {} {:.2f}".format(good, price), turn)
+            n += int(bool(ok))
+    return n
+
+
 def _rule_aye(sim: Any, voter: str, m: dict, turn: int) -> bool:
     a, args = _find_agent(sim, voter), m["args"]
     if m["kind"] == "TASA":
@@ -3758,7 +3800,11 @@ def _smuggle(sim: Any, agent: Any, name: str, act: dict, turn: int, label) -> Tu
 # ---------------------------------------------------------------------------
 
 def _bid(sim: Any, agent: Any, name: str, act: dict, turn: int) -> Tuple[bool, str]:
-    """BID <obra> <price> through the gates (muralla.Muralla.bid): standing, legality, means, rate."""
+    """BID <obra> <price> through the gates (muralla.Muralla.bid, or abasto.AbastoBook.bid for a staple):
+    standing, legality, means, rate."""
+    from c1600.systems import abasto
+    if act["obra"] in abasto.table(sim):
+        return abasto.book(sim).bid(sim, agent, name, act, turn, _DRY, _makes(agent, act["obra"]))
     m = getattr(sim, "muralla", None)
     if m is None or not config.MURALLA_ENABLED:
         act["_gate"] = "legality"
