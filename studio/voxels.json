@@ -1699,6 +1699,22 @@
     },
     "sound": {
       "volume": 1.0
+    },
+    "sea": {
+      "about": "The sea's edge: shallows, foam and a swell. 'shallow' is the water's colour against the shore and 'shallow_reach' how far out it fades to the sea's own (ground 0), in tiles; 'foam' and 'foam_opacity' are the line of foam against the shore, which comes and goes between the shore and 'foam_width' tiles out, 'foam_beat' times a second (in radians, so 0.9 is a wave every seven seconds); 'swell' is how much lighter and darker the travelling bands are (0.06: six parts in a hundred), 'swell_length' their length in tiles, 'swell_speed' their speed in tiles a second and 'swell_dir' the way they travel (x: high column, z: high row). ?sea=0 shows the water without them. Approved by Daniel, 2026-12-17, in session, after watching it live (\"sea's edge approved\").",
+      "shallow": "#4fa3b5",
+      "shallow_reach": 4,
+      "foam": "#eef6f4",
+      "foam_opacity": 0.8,
+      "foam_width": 0.6,
+      "foam_beat": 0.9,
+      "swell": 0.045,
+      "swell_length": 14,
+      "swell_speed": 0.6,
+      "swell_dir": [
+        1,
+        0.4
+      ]
     }
   }
 }

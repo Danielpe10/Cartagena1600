@@ -242,6 +242,59 @@ function buildCornerMap() {                                         // where thi
   cornU.uCornMap.value = tx; cornU.uCornInv.value.set(1 / COLS, 1 / ROWS); cornU.uCornH.value = C.wall_height == null ? 0.6 : C.wall_height;
   for (const [own, part] of cornMats) { own.uCornGround.value = part === 'ground' ? (C.ground == null ? 0.3 : C.ground) : 0; own.uCornWall.value = part === 'wall' ? (C.wall == null ? 0.25 : C.wall) : 0; }
 }
+/* The sea's edge (plan, after the light): shallows, foam and a swell, all in the water's own shading. One small map
+   of where the land lies, drawn when the ground is built and blurred, tells the water how near the shore it is. Near
+   it the water takes the shallows' colour, tile by tile; right against it a line of foam, block by block, comes and
+   goes; and over all the water slow bands of lighter and darker tiles travel. Colours, sizes and speeds are
+   weather.sea in studio/voxels.json; ?sea=0 turns it off. A fixed shot holds the time still, so pictures compare. */
+const SEA = Q.get('sea') !== '0';
+const seaU = { uSeaMap: { value: null }, uSeaInv: { value: new THREE.Vector2(1, 1) }, uSeaT: { value: 0 }, uSeaShallow: { value: new THREE.Vector3(1, 1, 1) }, uSeaFoam: { value: new THREE.Vector4(1, 1, 1, 0) },
+  uSeaBand: { value: new THREE.Vector3(0.4, 0.05, 0.9) }, uSeaSwell: { value: new THREE.Vector4(1, 0, 0, 0) }, uSeaBlock: { value: 4 } };
+function seaed(mat, flat) {                                         // flat: the plain sea beyond the map, which has no sides
+  if (!SEA) return mat;
+  const before = mat.onBeforeCompile, own = { uSeaFlat: { value: flat ? 1 : 0 } };
+  mat.onBeforeCompile = sh => {
+    if (before) before(sh);
+    Object.assign(sh.uniforms, seaU, own);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSea; varying float vSeaN;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\n{ vec4 sw = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\nsw = instanceMatrix * sw;\n#endif\nsw = modelMatrix * sw; vSea = sw.xyz; vSeaN = objectNormal.y; }');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uSeaMap; uniform vec2 uSeaInv; uniform float uSeaT; uniform vec3 uSeaShallow; uniform vec4 uSeaFoam; uniform vec3 uSeaBand; uniform vec4 uSeaSwell; uniform float uSeaBlock; uniform float uSeaFlat; varying vec3 vSea; varying float vSeaN;')
+      .replace('#include <fog_fragment>', `if (vSea.y < -0.1 && max(uSeaFlat, vSeaN) > 0.5) {
+  vec2 tile = floor(vSea.xz), blk = floor(vSea.xz * uSeaBlock) / uSeaBlock;
+  float near = texture2D(uSeaMap, (tile + 0.5) * uSeaInv).r;                       // how near the shore, by the tile
+  vec3 deep = gl_FragColor.rgb;
+  gl_FragColor.rgb *= mix(vec3(1.0), uSeaShallow, smoothstep(0.0, 0.4, near));
+  gl_FragColor.rgb *= 1.0 + uSeaSwell.w * (0.65 * sin(dot(tile, uSeaSwell.xy) - uSeaT * uSeaSwell.z) + 0.35 * sin(dot(tile, vec2(-uSeaSwell.y, uSeaSwell.x) * 1.7 + uSeaSwell.xy * 0.6) - uSeaT * uSeaSwell.z * 1.3));   // two trains of bands across each other, so the sea is not ruled in stripes
+  float nb = texture2D(uSeaMap, (blk + 0.5 / uSeaBlock) * uSeaInv).r;              // and by the block, for the foam
+  float edge = uSeaBand.x + uSeaBand.y * sin(uSeaT * uSeaBand.z + dot(tile, vec2(0.37, 0.29)) + 0.8 * fract(sin(dot(tile, vec2(12.9898, 78.233))) * 43758.5453));   // a wave that runs along the shore, each tile a little out of step
+  gl_FragColor.rgb = mix(gl_FragColor.rgb, min(vec3(1.0), deep * uSeaFoam.rgb), uSeaFoam.a * step(edge, nb));
+}
+#include <fog_fragment>`);
+  };
+  return mat;
+}
+function buildSeaMap(tops) {                                        // the land white on black, blurred: its grey is how near the shore a piece of water is
+  if (!SEA) return;
+  const S = (VOX.weather || {}).sea || {}, px = 2, reach = S.shallow_reach == null ? 4 : S.shallow_reach, sig = reach / 2;
+  const cv = document.createElement('canvas'); cv.width = COLS * px; cv.height = ROWS * px;
+  const g = cv.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, cv.width, cv.height); g.fillStyle = '#fff';
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) if (tops[r * COLS + c] >= 0) g.fillRect(c * px, r * px, px, px);
+  let out = cv;
+  if ('filter' in g) { out = document.createElement('canvas'); out.width = cv.width; out.height = cv.height; const o = out.getContext('2d'); o.filter = `blur(${(sig * px).toFixed(2)}px)`; o.drawImage(cv, 0, 0); }
+  if (seaU.uSeaMap.value) seaU.uSeaMap.value.dispose();
+  const tx = new THREE.CanvasTexture(out); tx.flipY = false; tx.minFilter = tx.magFilter = THREE.LinearFilter; tx.generateMipmaps = false;
+  seaU.uSeaMap.value = tx; seaU.uSeaInv.value.set(1 / COLS, 1 / ROWS); seaU.uSeaBlock.value = 1 / B;
+  const rgb = h => { const n = parseInt(h.slice(1), 16); return [(n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255]; };   // as written, not made linear: the picture is already in the screen's own values where the water is tinted
+  const deep = rgb((VOX.ground['0'] || ['#2f7fa8'])[0]), ratio = h => rgb(h).map((v, i) => v / Math.max(0.02, deep[i]));
+  seaU.uSeaShallow.value.set(...ratio(S.shallow || '#4fa3b5'));
+  seaU.uSeaFoam.value.set(...ratio(S.foam || '#eef6f4'), S.foam_opacity == null ? 0.8 : S.foam_opacity);
+  const erfc = x => { const t = 1 / (1 + 0.3275911 * x); return t * (0.254829592 + t * (-0.284496736 + t * (1.421413741 + t * (-1.453152027 + t * 1.061405429)))) * Math.exp(-x * x); };
+  const nearAt = d => 0.5 * erfc(d / (sig * Math.SQRT2));           // the map's grey at d tiles from a straight shore
+  const hi = nearAt(0.05), lo = nearAt(S.foam_width == null ? 0.75 : S.foam_width);
+  seaU.uSeaBand.value.set((hi + lo) / 2, (hi - lo) / 2, S.foam_beat == null ? 0.9 : S.foam_beat);   // the foam's edge swings between the shore and foam_width out, foam_beat times a second (in radians)
+  const sd = S.swell_dir || [1, 0.4], sl = Math.hypot(sd[0], sd[1]) || 1, k = 6.2832 / (S.swell_length || 9);
+  seaU.uSeaSwell.value.set(sd[0] / sl * k, sd[1] / sl * k, (S.swell_speed == null ? 0.6 : S.swell_speed) * k, S.swell == null ? 0.06 : S.swell);
+}
 function buildGround() {
   const G = VOX.ground, tops = new Float32Array(COLS * ROWS), cols = new Array(COLS * ROWS);
   for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
@@ -341,9 +394,10 @@ function buildGround() {
   g.setAttribute('normal', new THREE.BufferAttribute(nor, 3, true));
   g.setAttribute('color', new THREE.BufferAttribute(rgb, 3, true));
   g.setIndex(new THREE.BufferAttribute(idx, 1));
-  groundMesh = new THREE.Mesh(g, cornered(clouded(new THREE.MeshLambertMaterial({ vertexColors: true })), 'ground'));
+  groundMesh = new THREE.Mesh(g, seaed(cornered(clouded(new THREE.MeshLambertMaterial({ vertexColors: true })), 'ground')));
   groundMesh.castShadow = true; groundMesh.receiveShadow = true;
   scene.add(groundMesh);
+  buildSeaMap(tops);
   groundPrev = { cols: COLS, rows: ROWS, tops, tint: cols, at };
   window.__rebuild = Object.assign(window.__rebuild || {}, { tiles: -1 });   // -1: the whole ground was built
 }
@@ -1403,7 +1457,7 @@ function buildCity(groundDone) {
   scene.add(moverMesh); updateMovers(0, true);
   // the sea beyond the map, a block under the street
   if (!scene.getObjectByName('sea')) {
-    const sea = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000), clouded(new THREE.MeshLambertMaterial({ color: (VOX.ground['0'] || ['#2f7fa8'])[0] })));
+    const sea = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000), seaed(clouded(new THREE.MeshLambertMaterial({ color: (VOX.ground['0'] || ['#2f7fa8'])[0] })), true));
     sea.name = 'sea'; sea.rotation.x = -Math.PI / 2; sea.position.set(COLS / 2, -B - 0.01, ROWS / 2); sea.receiveShadow = true;
     scene.add(sea);
   }
@@ -2024,7 +2078,7 @@ async function boot() {
     if (!paused && !stepping && now - turnStart > SPEED * 1000) step();
     if (MOVE) for (const a of actors.values()) moveActor(a, dt, now, now);
     if (follow) updateFollow(dt, now);
-    updateWeather(dt, now); updateNight(now); updateClouds(dt); updateMovers(now, !!SHOT && Q.get('wind') !== '1'); updateSplashes(now);   // a fixed shot holds ships and trees still, so two pictures can be compared (?wind=1 to see them moved)
+    updateWeather(dt, now); updateNight(now); updateClouds(dt); if (!SHOT) seaU.uSeaT.value = now / 1000; updateMovers(now, !!SHOT && Q.get('wind') !== '1'); updateSplashes(now);   // a fixed shot holds ships and trees still, so two pictures can be compared (?wind=1 to see them moved)
     if (MUSIC) Music.setMood({ night: SPEED >= 45 && DAYP > 0.84, busy: Math.min(1, ((state && state.trades) || []).length / 6) });
     if (AMB) Ambience.setMood({ wind: WIND, rain: RAIN, night: DAYP > 0.86, dawn: DAYP < 0.12, ...placeNear(), music: MUSIC && Music.state() === 'on' && !Music.resting() });
     easeLight(Math.min(1, dt * 0.8));

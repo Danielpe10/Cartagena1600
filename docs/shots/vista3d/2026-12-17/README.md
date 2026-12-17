@@ -164,6 +164,49 @@ are not darkened, only where a wall meets the ground; the map is not blurred in 
 (Chrome and OBS have them); the map is drawn again on every redraw of the city and that time was not read; not
 looked at in motion or on a real graphics chip beyond the frame readings.
 
+## The sea's edge (Daniel, 2026-12-17: "go to the sea's edge")
+
+**Standing: approved by Daniel, 2026-12-17, in session** ("sea's edge approved"), after he was given live links to watch it move. The concept picture is not approved for the sea, so nothing here
+is measured against it. Not through studio QA. Branch `vista-3d-sea-edge`.
+
+The water was one blue up to the land (`22_sea_before_harbour.jpg`, `24_sea_before_city.jpg`). Three things are
+added, all in the water's own shading, from one small blurred map of where the land lies (drawn when the ground
+is built, 2 dots a tile):
+
+- **Shallows.** Near the shore the water takes a paler, greener blue (`shallow`, `#4fa3b5`), tile by tile, fading
+  to the sea's own colour about four tiles out.
+- **Foam.** Right against the shore a pale line, block by block, comes and goes between the shore and 0.6 tiles
+  out, as a wave that runs along the shore (one about every seven seconds).
+- **A swell.** Two trains of slow bands, lighter and darker by up to 4.5 parts in a hundred, travel over all the
+  water, the plain sea beyond the map too.
+
+Settings: `weather.sea` in `studio/voxels.json`. `?sea=0` shows the water without them. Code: `seaed` and
+`buildSeaMap` in `static/vista3d/main.js`. A fixed shot holds the sea's time still, so pictures compare.
+
+`23_sea_after_harbour.jpg`, `25_sea_after_city.jpg`, `26_sea_after_rainy.jpg`, `27_sea_after_night.jpg` (harbour
+view). Same tool and settings as the pictures above. A first cut is not kept: its foam came out cream (it was
+tinted twice), stood in separate squares (each tile kept its own time), and the swell ruled the whole sea in
+stripes from afar; the foam's colour and rhythm were corrected and the swell made weaker, longer and of two trains.
+
+**What it costs**, `node tools/qa/fps3d.mjs http://127.0.0.1:5077 sea`, same machine and settings as the corners'
+readings, two runs, mean frame time in ms (`fps3d_sea_run1.json`, `fps3d_sea_run2.json`):
+
+| view | run 1 with | run 1 without | run 2 with | run 2 without |
+|---|---|---|---|---|
+| harbour | 11.8 | 10.8 | 12.8 | 11.2 |
+| whole city | 32.6 | 33.2 | 36.8 | 31.4 |
+| plaza | 14.0 | 14.7 | 13.7 | 14.3 |
+| harbour again | 12.4 | 10.1 | 11.4 | 11.5 |
+
+At the harbour, where water fills the picture, with was slower in three pairs of four, by 1 to 2 ms. At the plaza
+there is no cost to be seen. The whole city gave one pair each way, so nothing can be said from it.
+
+Not done for the sea: the builder did not see it move (every picture here is one still moment); Daniel watched
+it live before approving. The foam and swell do not follow the wind or the squalls. Ships
+leave no wake. The shallows show under the jetties as well. The rainy season's sea is the same blue as the dry
+one's, only under the rainy light. Without canvas filters in the browser there are no shallows (Chrome and OBS
+have them).
+
 ## Not done
 
 - Plot, ochre and rose walls, white and blue walls: each waits on a ruling of Daniel's (the QA note,
