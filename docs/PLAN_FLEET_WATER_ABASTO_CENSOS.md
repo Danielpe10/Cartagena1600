@@ -44,6 +44,14 @@ Built on the obligado of `ECONOMY_REVIEW_2026-12-09.md` §8b, which comes after 
 - **The Fiel Ejecutor.** An office that rotates among the seated houses. Each turn it inspects one seller of a listed good; a sale above the contract or the tasa is fined. Catching a breach earns Honra; a gift that buys a blind eye earns Sombra (gifts and favour as in `politics`).
 - **Verbs.** `BID_ABASTO <good> <price>`; for the officer, `INSPECT <house>`.
 
+**Built (branch `abasto-obligado`, 2026-12-17): the auction, the contract and the duty; the Fiel Ejecutor and `INSPECT` are not built yet.** `c1600/systems/abasto.py`; the table is `config.ABASTO_GOODS`, with meat its one row. The builder's readings, for Daniel to confirm:
+- **The verb is `BID`, not `BID_ABASTO`.** The wall's verb takes a staple's name in place of `muralla` (`BID carne 7`). One verb for every auction.
+- **Only a house that makes the good may bid.**
+- **The contract price is a cap, not a fixed price, and the obligado is first, not alone.** The town buys his meat first, and he asks no more than his bid. Other houses, imports and the city's reserve sell to the town once his stock is gone. Pinned to his price and alone in the plaza, the 1600 butcher (the town's only maker of meat) sold dearer than the free plaza and left the town short (probes in the journal, 2026-12-17).
+- **The duty.** It is 40% of the town's usual demand for meat, counted on a running balance: a short turn is one more than a turn's duty behind. The fine goes to the Governor's treasury, as a guild's fine does. Three short turns forfeit the contract and bar the house for 8 turns.
+- **Rule-driven makers bid only if they already sell the town the duty, and only while the plaza's price is under the ceiling.** Without these two gates the butcher took contracts he could not fill, and the fines took the gold he needed for livestock.
+- **The ceiling is 1.05 of the usual price and the floor 0.75.**
+
 ## 5. Step 4 — censos, the convent as lender
 
 Built **now, before S4 and the tribunal** (E41), with a lender of 1600: a convent (the tribunal comes in 1610). S4's capellanías later feed the same fund.
