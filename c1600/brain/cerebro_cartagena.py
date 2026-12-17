@@ -158,6 +158,7 @@ GOOD_ES = {
     "fired_brick": "ladrillo", "piedra": "piedra", "cal": "cal", "teja": "teja",
     "fine_linen": "lino fino", "wine_cask": "vino",
     "paper_bundle": "papel",
+    "water": "agua",
 }
 
 # Engine archetype label -> who this person is.  Kept short: persona is
@@ -467,6 +468,7 @@ def build_city_context(tl: dict) -> Dict[str, Any]:
     attacked = sum(1 for f in fleets if f.get("attack_log"))
 
     return {
+        "agua": tl.get("agua"),                 # the cisterns and the water-carriers (agua.py), if the world has water
         "turn": tl.get("turn", 0),
         "population": int(_num(town, "population")),
         "tier": town.get("tier_name", "city"),
@@ -971,6 +973,7 @@ def build_unified_prompt(city: dict, speakers: List[dict], memory: Dict[str, deq
     lines.append("=" * 80)
     lines.append("City:             {} of {:,} souls".format(city["tier"], city["population"]))
     lines.extend(_calendar_outlook(city["turn"]))
+    lines.extend(_water_line(city.get("agua")))
     lines.append("Contentment of the city: {}".format(city["happiness"]))
     lines.append("Free to hire:     {:,} (living on their own account, on no house's payroll)".format(city["idle_workers"]))
     lines.append("Crown:            sales tax {}, treasury {}".format(city["tax"], city["treasury"]))
@@ -1238,7 +1241,7 @@ def _orders_phrase() -> str:
 MAX_MESSAGES_PER_DECISION = 2   # must equal agent_actions.MAX_MESSAGES
 # Cost guard (tests/test_sim.py): the most one briefing and one answer schema may weigh, in tokens
 # (estimated at 4 characters each). A new tab must fit inside, or something else must give way.
-BRIEFING_TOKEN_BUDGET = 9000     # a bound, not a sample (QA 2026-12-04, finding 4): every list a briefing reads is capped in config (BRIEFING_MAX_OPEN_OFFERS, _DEBTS, _CASES, _RECORDS, _NAMES; the letters' 3 answers and 3 words; the partners' 4), and the worst case -- tests/test_sim.py, test_the_briefing_with_every_list_full_stays_inside_its_budget: the 1586 start with every cast building razed or damaged, a stretch of the wall cried all run, offers from 12 houses with the longest words, and every capped list filled far past its cap with the longest names -- measured 8271 on seed 1700 when written (2026-12-04); on 2026-12-08, with the council, the head's want and the ledgers shown to a seated cast house, the test measures 8911: 1% is left, so the next tab must take its room from another. Even caps of 1 leave it at 7666: most of the bound is the letters (3 offers, 3 answers, 3 words of up to 220 characters) and the fixed sections. Was 7000 over a sample with the debts, cases and gremio lists uncapped (45 open debts measured 7439), and 6000 before that.
+BRIEFING_TOKEN_BUDGET = 9350     # 2026-12-17 (water, agua.py; QA F5): 9000 -> 9350. The worst case's news was a sample (1 to 3 of the 6 a briefing keeps); the test now fills it to the cap, and measures 9209 without water (so 9000 was not a bound on main either) and 9240 with it (the water line, ~20 tokens): 1% is left. A bound, not a sample (QA 2026-12-04, finding 4): every list a briefing reads is capped in config (BRIEFING_MAX_OPEN_OFFERS, _DEBTS, _CASES, _RECORDS, _NAMES; the letters' 3 answers and 3 words; the partners' 4), and the worst case -- tests/test_sim.py, test_the_briefing_with_every_list_full_stays_inside_its_budget: the 1586 start with every cast building razed or damaged, a stretch of the wall cried all run, offers from 12 houses with the longest words, and every capped list filled far past its cap with the longest names -- measured 8271 on seed 1700 when written (2026-12-04); on 2026-12-08, with the council, the head's want and the ledgers shown to a seated cast house, the test measures 8911: 1% is left, so the next tab must take its room from another. Even caps of 1 leave it at 7666: most of the bound is the letters (3 offers, 3 answers, 3 words of up to 220 characters) and the fixed sections. Was 7000 over a sample with the debts, cases and gremio lists uncapped (45 open debts measured 7439), and 6000 before that.
 SCHEMA_TOKEN_BUDGET = 1450       # 1100, +150 for the intel forms (SPY, INTEL, claims), +100 for loans, gifts and debts (politics.py), +100: the worst case above (BID fields while a stretch is cried, the capped offer refs) measures 1352; 1450 leaves 7%; cached
 
 
@@ -1319,6 +1322,15 @@ def _glossary():
         sys.path.insert(0, ROOT)
     from c1600.sim import glossary
     return glossary
+
+
+def _water_line(rec) -> List[str]:
+    """How full the cisterns are and how long to the rains (agua.py; plan step 2), for every house."""
+    try:
+        from c1600.systems import agua
+        return agua.briefing_line(rec)
+    except Exception:
+        return []
 
 
 def _calendar_outlook(turn: int) -> List[str]:

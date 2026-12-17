@@ -352,15 +352,20 @@ def test_the_briefing_offers_the_bid_only_to_a_maker_while_cried(world):
 
 
 # ---------------------------------------------------------------------------- a run
-def test_a_run_awards_the_abasto_and_keeps_every_peso(world):
-    e = world
-    names = []
-    for _ in range(16):
-        m0 = e.money_stock()
-        tl = e.run_turn()
-        assert abs(e.money_stock() - m0 - e.ledger.net_outside) < 1e-6
-        names += [x.get("name") for x in tl["events"] if str(x.get("name", "")).startswith("ABASTO")]
-        assert "abasto" in tl
+@pytest.mark.parametrize("water,turns", [(False, 16), (True, 40)])
+def test_a_run_awards_the_abasto_and_keeps_every_peso(monkeypatch, water, turns):
+    # With water on (agua.py, 2026-12-17) seed 1700's one butcher sells the town less meat early and reaches the
+    # duty later than without it: the run is given more turns (QA 2026-12-17, F11).
+    monkeypatch.setattr(config, "WATER_ON", water)
+    with golden.clean_room():
+        e = SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")
+        names = []
+        for _ in range(turns):
+            m0 = e.money_stock()
+            tl = e.run_turn()
+            assert abs(e.money_stock() - m0 - e.ledger.net_outside) < 1e-6
+            names += [x.get("name") for x in tl["events"] if str(x.get("name", "")).startswith("ABASTO")]
+            assert "abasto" in tl
     assert "ABASTO_CRIED" in names and "ABASTO_AWARDED" in names
 
 

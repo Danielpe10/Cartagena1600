@@ -59,6 +59,7 @@ class Agent:
         self.ask_prices: Dict[str, float] = {
             good: BASE_PRICES[good]
             for good in BASE_PRICES
+            if good != "water" or config.WATER_ON      # agua.py: no water in a world without it
         }
 
         # ── Turn accounting ───────────────────────────────────────────

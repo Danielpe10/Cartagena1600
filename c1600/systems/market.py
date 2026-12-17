@@ -19,7 +19,7 @@ from __future__ import annotations
 import copy
 import math
 from dataclasses import dataclass
-from typing import Dict, List, TYPE_CHECKING
+from typing import Dict, List, Optional, TYPE_CHECKING
 
 from c1600.sim import config
 from c1600.sim import ledger
@@ -43,6 +43,8 @@ class OrderEntry:
     # Import orders are tagged so tariff revenue can be collected at fill time.
     is_import:  bool  = False
     tariff_rate: float = 0.0   # fraction of ask_price that belongs to the Crown
+    # Sold by no house: the price is paid to this household stratum (agua.py: the water-carriers, "poor").
+    paid_to:    Optional[str] = None
 
 
 @dataclass
@@ -321,6 +323,8 @@ class Market:
     # Defined once here so _clamp_price() is a simple dict lookup rather than a
     # long if/elif chain that must be extended every time a new chain is added.
     _PRICE_CEIL_MULT: Dict[str, float] = {
+        # ── Water (agua.py) ──────────────────────────────────────────────
+        "water":         config.PRICE_CEIL_WATER,         # 2.20 × 1.00  =  2.20
         # ── Textiles chain ───────────────────────────────────────────────
         "raw_cotton":    config.PRICE_CEIL_RAW_COTTON,    # 2.00 × 2.00  =  4.00
         "cloth":         config.PRICE_CEIL_CLOTH,         # 2.20 × 14.0  = 30.8 → 3.50 × 14 = 49.0
@@ -510,6 +514,11 @@ class Market:
             records.extend(self._fill_raw_buys(agent, town, turn))
 
         # ── Stage 2: Town buys finished goods ─────────────────────────
+        # The water-carriers offer the town water (agua.py), after the tasas: posted here, where only
+        # households buy, so no house's buy order can take it.
+        _agua = getattr(self, "agua", None)
+        if _agua is not None:
+            _agua.post_carriers(self, town, _tasas)
         # Pass self (market) to consumer_demand so elasticity uses
         # current prices rather than base prices.
         self._demand_ref = {g: self.get_price(g) for g in BASE_PRICES}   # the prices that demand was reckoned at
@@ -1072,14 +1081,15 @@ class Market:
                     break
 
                 revenue  = fill_qty * price
-                seller   = _registry.get(offer.agent_id)
+                _paid_to = getattr(offer, "paid_to", None)
+                seller   = None if _paid_to else _registry.get(offer.agent_id)
 
                 # Alcabala on the sale — per-product rate first, then agent type (Feature 12.1)
                 tax_rate = _alcabala_rate(seller, resource) if seller is not None else (
                     config.PRODUCT_ALCABALA.get(resource, config.ALCABALA_ORDINARIA)
                     * (_effective_alcabala_ordinaria / config.ALCABALA_ORDINARIA)
                 )
-                tax      = revenue * tax_rate
+                tax      = 0.0 if _paid_to else revenue * tax_rate   # the water-carriers: informal, untaxed
 
                 # Import cargo: the Crown's customs share is inside the price.
                 customs = 0.0
@@ -1108,6 +1118,11 @@ class Market:
                         seller.sold_last_turn[resource] = (   # type: ignore
                             seller.sold_last_turn.get(resource, 0.0) + fill_qty  # type: ignore
                         )
+                elif _paid_to:
+                    # Sold by people of the city on no house's books (agua.py): their pay goes to their stratum.
+                    ledger.household(_paid_to, revenue, "water-carriers")
+                    if getattr(self, "agua", None) is not None:
+                        self.agua.carriers_sold(fill_qty, revenue)
                 else:
                     # seller is None → import order (foreign merchant).
                     # A foreign merchant sold it: the rest of the price leaves the city.
@@ -1128,7 +1143,7 @@ class Market:
                     # Tag import orders as "IMPORT" regardless of whether a real
                     # consignee agent was found — this ensures the JS can distinguish
                     # locally-produced goods from chartered/abstract imports.
-                    seller   = "IMPORT" if offer.is_import else (seller.name if seller else "UNKNOWN"),  # type: ignore
+                    seller   = "IMPORT" if offer.is_import else (seller.name if seller else ("AGUADORES" if _paid_to else "UNKNOWN")),  # type: ignore
                     quantity = fill_qty,
                     price    = price,
                     tax_paid = tax,
@@ -1372,6 +1387,7 @@ class Market:
         return {
             r: round(self.last_price.get(r, BASE_PRICES.get(r, 0.0)), 2)
             for r in RESOURCES
+            if r != "water" or config.WATER_ON         # agua.py: no water in a world without it
         }
 
     def recent_avg_price(self, resource: str, window: int = 5) -> float:

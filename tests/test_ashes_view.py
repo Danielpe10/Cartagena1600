@@ -58,7 +58,7 @@ def test_every_house_standing_in_1586_follows_a_building_of_its_own_third(city, 
             assert V._third(it["stage0"]) == third[obras.condition_of(b)]
     # every burned building drives some houses, about eight each
     driven = {id(t[0]) for t in d.ties.values()}
-    assert len(driven) == len(V.burned_buildings(sim)) == 60
+    assert len(driven) == len(V.burned_buildings(sim)) == 62        # 60, and the two cisterns (agua.py)
 
 
 def test_a_house_shows_its_buildings_condition_and_works(city, sim):

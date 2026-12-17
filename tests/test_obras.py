@@ -731,9 +731,13 @@ def test_about_two_thirds_of_the_razed_are_stone_and_farms_and_producers_keep_th
 def test_the_start_is_off_by_default_and_moves_nothing():
     assert config.START_1586_THIRDS is False
     e = SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")
+    assert obras.rebuilt_share(e.agents) == 1.0                     # nothing razed or damaged at the start
     log = e.run_turn()
-    assert log["city"]["rebuilt_share"] == 1.0 and log["works"] == []
-    b = next(x for a in log["agents"] for x in a.get("buildings") or [])
+    # Ordinary wear may still land on turn 1 (a thatch roof, WORN): only a worn building may be other than sound.
+    worn = {ev.get("house") for ev in log.get("events") or [] if ev.get("kind") == "worn"}
+    assert log["works"] == [] and all(a["name"] in worn or all(x["condition"] == "sound" for x in a.get("buildings") or [])
+                                      for a in log["agents"])
+    b = next(x for a in log["agents"] if a["name"] not in worn for x in a.get("buildings") or [])
     assert b["condition"] == "sound" and b["material"] in obras.MATERIALS and b["works"] is None
 
 

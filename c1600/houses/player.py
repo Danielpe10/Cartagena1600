@@ -103,6 +103,7 @@ BUILDING_CATALOGUE: Dict[str, dict] = {
     "farm:fish":       {"label": "Pesquera",         "deed_price": 120, "budget": 100, "archetype": "Pequeño Agricultor"},
     "farm:meat":       {"label": "Rancho",           "deed_price": 180, "budget": 130, "archetype": "Pequeño Agricultor"},
     "farm:spirits":    {"label": "Cañaveral",        "deed_price": 280, "budget": 180, "archetype": "Grande Hacienda"},
+    "farm:water":      {"label": "Aljibe",           "deed_price": 250, "budget": 100, "archetype": "Cautious Merchant"},   # agua.py; refused while WATER_ON is off
     "processor:grain": {"label": "Molino de Harina", "deed_price": 250, "budget": 180, "archetype": "Efficient Producer"},
     "processor:textiles":{"label":"Taller de Tejer", "deed_price": 300, "budget": 200, "archetype": "Efficient Producer"},
     "processor:fish":  {"label": "Saladero",         "deed_price": 150, "budget": 120, "archetype": "Efficient Producer"},

@@ -62,6 +62,7 @@ GOOD_NAMES = {
     "gold_dust":"Polvo de oro","gold_bar":"Barra de oro","gold_coin":"Moneda de oro",
     "iron_ore":"Mineral de hierro","iron_ingots":"Lingotes de hierro","tools":"Herramientas",
     "fine_linen":"Lino fino","wine_cask":"Tonel de vino","paper_bundle":"Resma de papel",
+    "water":"Agua",
     "timber_log":"Troncos","cut_timber":"Madera serrada",
     "clay":"Arcilla","fired_brick":"Ladrillo cocido",
     "piedra":"Piedra coralina","cal":"Cal","teja":"Teja",

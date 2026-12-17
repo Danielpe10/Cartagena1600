@@ -597,7 +597,7 @@ def build_html(log: list, agents: list, market, town, governor) -> str:
         "iron_ore":"Mineral hierro","iron_ingots":"Lingotes hierro","tools":"Herramientas",
         "fine_linen":"Lino fino","wine_cask":"Tonel de vino","paper_bundle":"Resma papel",
         "timber_log":"Troncos","cut_timber":"Madera serrada","clay":"Arcilla","fired_brick":"Ladrillo cocido",
-        "piedra":"Piedra coralina","cal":"Cal","teja":"Teja",
+        "piedra":"Piedra coralina","cal":"Cal","teja":"Teja","water":"Agua",
     }
     _tariff_inputs_html_parts = []
     for _chain_lbl, _chain_goods in _CHAIN_GROUPS_EXPORT:

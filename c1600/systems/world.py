@@ -30,7 +30,7 @@ from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Tuple
 import random
 
-from c1600.sim.resources import BASE_PRICES
+from c1600.sim.resources import BASE_PRICES, LOCAL_ONLY_GOODS
 from c1600.sim.config import SAILING_TURNS as _SAIL
 
 
@@ -298,6 +298,7 @@ class World:
             self._prices[city] = {
                 r: city_price(BASE_PRICES[r], r, city)
                 for r in BASE_PRICES
+                if r not in LOCAL_ONLY_GOODS          # water is not quoted abroad (resources.LOCAL_ONLY_GOODS)
             }
         # Tracks cumulative units delivered to each city this turn.
         # Used by nudge_external_prices() to model market saturation:

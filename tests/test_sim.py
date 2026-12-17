@@ -115,8 +115,8 @@ def test_1600_scenario_has_no_later_content():
 
 
 def test_blended_scenario_keeps_every_house():
-    # 57 roster houses (engine._DEFAULT_ROSTER, all spawned) + 2 bodegas + 5 merchants
-    assert len(SimEngine(seed=1700, verbose=False).agents) == 64
+    # 57 roster houses (engine._DEFAULT_ROSTER, all spawned) + 2 bodegas + 5 merchants + 2 cisterns (engine._WATER_ROSTER)
+    assert len(SimEngine(seed=1700, verbose=False).agents) == 66
 
 
 def test_1600_households_buy_molasses_and_cured_tobacco():
@@ -1307,6 +1307,9 @@ def _fill_every_list(tl: dict, cast: list, houses: list, goods: list, words: str
     tl["laurels"] = {h: {"mando": 999.5, "honra": 999.5 - i, "sombra": 999.5} for i, h in enumerate(houses + cast)}
     pet = tl.setdefault("petitions", {})
     pet["open"] = {h: {"text": "TARIFF cured_tobacco 150%", "turn": t} for h in houses + cast}       # the longest order text
+    # The city's news, past the briefing's cap of 6 with the longest descriptions it keeps (160 characters): the
+    # sample drew 1 to 3 (QA 2026-12-17, water F5).
+    tl["events"] = [{"name": "Yellow Fever Outbreak", "description": words} for _ in range(8)] + list(tl.get("events") or [])
     mb = tl.setdefault("messages", {})
     mb["recent"] = list(mb.get("recent") or []) + [
         {"id": 6000 + i, "from": c, "to": houses[i % len(houses)], "kind": "OFFER", "terms_text": "SELL cut_timber 99999 a 99999.5 la pieza", "outcome": "rejected", "note": words}

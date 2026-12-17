@@ -128,6 +128,8 @@ RESOURCES: list = [
     "cal",            # Stage-2: lime burned from coral stone — Calera output; mortar
     # ── Construction Materials chain (Tile) ─────────────────────────────────
     "teja",           # Stage-2: fired roof tile from clay — Tejar output; roofs
+    # ── City water (plan step 2, ruling E43) ──────────────────────────────
+    "water",          # Stage-1 only: rain caught in a cistern (aljibe) — Aljibe → Town
     # ── Imports ────────────────────────────────────────────────────────────
     "fine_linen",     # European luxury good
     "wine_cask",      # Spanish wine, elite consumption
@@ -139,6 +141,10 @@ RESOURCES: list = [
 # ---------------------------------------------------------------------------
 
 BASE_PRICES: dict = {
+    # ── City water (aljibe.py; plan step 2) ─────────────────────────────────
+    # A unit is a week's drinking and cooking water of about 200 people (40 a turn for 8,000). First guess:
+    # cheap while the cisterns are full; the water-carriers sell at AGUADOR_PRICE_MULT of it.
+    "water":       1.0,
     # ── Textiles chain ──────────────────────────────────────────────────────
     "raw_cotton":  2.0,   # cheap at field — processing adds value
     "cloth":      14.0,   # vara of woven cloth (Mill output)
@@ -514,6 +520,8 @@ RETAIL_GOODS: list = [
     "grain", "livestock", "fresh_fish",
     # ── Imported goods ───────────────────────────────────────────────────
     "fine_linen", "wine_cask", "paper_bundle",
+    # ── City water (bought first: config.WATER_ON) ───────────────────────
+    "water",
 ]
 
 # Goods that trade on the wholesale market (Finisher buys from Processor)
@@ -527,6 +535,7 @@ FARM_OUTPUTS: list = [
     "iron_ore",
     "timber_log", "clay",    # construction raw materials
     "piedra",                # coral stone (quarry)
+    "water",                 # rain caught in a cistern (aljibe)
 ]
 
 # ── TRADEABLE_GOODS ──────────────────────────────────────────────────────────
@@ -812,6 +821,25 @@ STONE_CHAIN = CommodityChain(
     price_ceil_mult  = 2.50,
 )
 
+# City water (plan step 2, ruling E43): one stage. The aljibe (c1600/buildings/aljibe.py, a farm by stage)
+# keeps what the rains of seasons 3-4 put in it and sells it through the dry season; the town buys it
+# directly. No mill or workshop: intermediate and finished name the same good, as the 2-stage chains do.
+WATER_CHAIN = CommodityChain(
+    name             = "water",
+    label            = "Agua",
+    raw              = "water",
+    intermediate     = "water",
+    finished         = "water",            # 1-stage: the town drinks it as it comes
+    conversion_s2    = 1,                  # unused
+    workers_s2       = 0,
+    conversion_s3    = 1,                  # unused
+    workers_s3       = 0,
+    slave_intensity  = 0.30,               # carrying and drawing water: much of it by enslaved people
+    faction_primary  = "hacendados",
+    yield_per_field  = 1.0,                # not read: an aljibe fills by ALJIBE_* (config)
+    price_ceil_mult  = 2.20,               # = config.PRICE_CEIL_WATER: a dry year; the carriers ask 2.0
+)
+
 TILE_CHAIN = CommodityChain(
     name             = "tile",
     label            = "Tejar",
@@ -836,6 +864,7 @@ CHAINS: list = [
     IRON_CHAIN,
     TIMBER_CHAIN, BRICK_CHAIN,
     STONE_CHAIN, TILE_CHAIN,
+    WATER_CHAIN,
 ]
 
 # Dict lookup by chain.name — used by engine.add_player_building()
@@ -862,6 +891,7 @@ PLACE_ES: dict = {
     ("farm", "masonry"):  ("barrero", False),       ("mill", "masonry"):  ("ladrillar", False),
     ("farm", "stone"):    ("cantera", True),        ("mill", "stone"):    ("calera", True),
     ("farm", "tile"):     ("barrero", False),       ("mill", "tile"):     ("tejar", False),
+    ("farm", "water"):    ("aljibe", False),
 }
 
 
@@ -886,6 +916,7 @@ RESOURCE_DECAY_RATES: dict = {
     "grain":         0.010,  # susceptible to mold and pests
     "livestock":     0.005,  # animals can die from disease/predators
     "fresh_fish":    0.080,  # extremely perishable without preservation
+    "water":         0.010,  # a covered cistern loses little (evaporation, seepage)
     # ── Stage-2 intermediates ───────────────────────────────────────────────
     "molasses":      0.004,  # crystallises/ferments in open barrels
     "cured_tobacco": 0.004,  # processed, more stable than leaf
@@ -941,6 +972,7 @@ RESOURCE_STORAGE_VALUE_RATE: dict = {
     "cloth":         0.010,
     "flour":         0.012,
     "cured_meat":    0.015,
+    "water":         0.002,  # the cistern is the store: almost nothing to keep it
     "salted_fish":   0.012,
     "rum":           0.010,  # barrels, standard stacking
     "cigars":        0.015,  # humidity-sensitive luxury
@@ -1002,6 +1034,7 @@ GOOD_ERA_FROM: dict = {
     # provisions
     "grain": 1600, "flour": 1600, "bread": 1600,
     "livestock": 1600, "cured_meat": 1600, "sausages": 1600,
+    "water": 1600,
     "fresh_fish": 1600, "salted_fish": 1600, "smoked_fish": 1600,
     # textiles, cane, cacao, tobacco leaf
     "raw_cotton": 1600, "cloth": 1600, "clothing": 1600,
@@ -1025,6 +1058,10 @@ GOOD_ERA_FROM: dict = {
 
 # Goods that exist in an era only as imports (no local production yet).
 IMPORT_ONLY_BEFORE: dict = {"iron_ingots": 1650, "tools": 1650}
+
+# Goods that never leave the city: no other port quotes them (world.World) and no merchant ships them.
+# Water: what a ship takes before sailing (the aguada) is a later step (PLAN_FLEET_WATER_ABASTO_CENSOS.md §3).
+LOCAL_ONLY_GOODS: tuple = ("water",)
 
 PORT_ERA_FROM: dict = {
     "portobelo": 1600, "havana": 1600, "maracaibo": 1600,

@@ -1,0 +1,354 @@
+"""The city's water (plan step 2, docs/PLAN_FLEET_WATER_ABASTO_CENSOS.md §3; ruling E43: water is a good).
+
+Cisterns (aljibes) catch the rains of the wet season (seasons 3-4) and are sold down through the dry one
+(seasons 1-2); water-carriers bring dearer water and are paid as poor households; every class buys water
+first, at almost any price. Off (config.WATER_ON = False): the world before water."""
+import os
+import sys
+from types import SimpleNamespace
+
+import pytest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+sys.path.insert(0, os.path.join(ROOT, "tools"))
+
+import golden
+from c1600.buildings.aljibe import Aljibe, make_farm
+from c1600.buildings.farm import Farm
+from c1600.sim import config, ledger
+from c1600.sim.engine import SimEngine
+from c1600.sim.resources import BASE_PRICES, WATER_CHAIN, GRAIN_CHAIN
+from c1600.systems import agua
+from c1600.systems.market import Market, OrderEntry
+
+W = "water"
+
+
+@pytest.fixture()
+def world():
+    with golden.clean_room():
+        yield SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")
+
+
+def _cistern(size=4, stock=0.0, season=1, rain=1.0, workers=2):
+    owner = SimpleNamespace(name="Dueño", id=99, gold=500.0, bankrupt=False, inventory={W: stock}, sold_last_turn={},
+                            profile=SimpleNamespace(beta=0.5))
+    c = Aljibe(chain=WATER_CHAIN, land=size)
+    c.owner = owner
+    c.workers, c.season, c.year_rain = workers, season, rain
+    return c
+
+
+def _owners(e):
+    return [a for a in e.agents if any(isinstance(b, Aljibe) for b in getattr(a, "buildings", []))]
+
+
+# ---------------------------------------------------------------------------- the switch
+def test_switched_off_there_is_no_water(monkeypatch):
+    monkeypatch.setattr(config, "WATER_ON", False)
+    with golden.clean_room():
+        e = SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")
+        assert not _owners(e)
+        tl = e.run_turn()
+    assert "agua" not in tl and W not in tl["market"]
+    assert W not in (e.town._last_demand or {})
+    assert all(W not in a["inventory"] or not a["inventory"][W] for a in tl["agents"])
+    assert all(t.resource != W for t in e.market.trade_log)
+
+
+def test_switched_on_the_city_has_two_cisterns_and_buys_water_first(world):
+    e = world
+    owners = _owners(e)
+    assert sorted(a.name for a in owners) == ["Aljibe de Santo Domingo", "Aljibe de los Portales"]
+    for a in owners:
+        c = next(b for b in a.buildings if isinstance(b, Aljibe))
+        assert c.capacity == config.ALJIBE_ROSTER_SIZE * config.ALJIBE_UNITS_PER_SIZE
+        assert a.inventory[W] == pytest.approx(c.capacity * config.ALJIBE_START_FULL)
+    tl = e.run_turn()
+    assert next(iter(e.town._last_demand)) == W                    # first in the town's buying order
+    assert "agua" in tl and tl["agua"]["capacity"] > 0
+
+
+def test_frontier_has_no_cistern_houses():
+    with golden.clean_room():
+        e = SimEngine(seed=1700, verbose=False, scenario="frontier")
+    assert not _owners(e)
+
+
+# ---------------------------------------------------------------------------- the cistern
+def test_the_rains_fill_by_season_and_year_and_the_excess_runs_off_after_the_market():
+    c = _cistern(size=4, stock=30.0, season=3, rain=0.5)
+    want = 4 * config.ALJIBE_CATCH_PER_SIZE * config.ALJIBE_FILL_BY_SEASON[2] * 0.5
+    c.produce()
+    assert c.caught == pytest.approx(want)
+    assert c.stock == pytest.approx(30.0 + want)                    # above its size until the market
+    assert c.run_off() == pytest.approx(max(0.0, 30.0 + want - c.capacity))
+    assert c.stock == pytest.approx(min(c.capacity, 30.0 + want))
+    d = _cistern(season=1)
+    d.produce()
+    assert d.caught == 0.0                                          # the dry season: no rain
+
+
+def test_a_rule_owner_keeps_water_for_the_dry_season_and_sells_the_overflow():
+    for season in (1, 2, 3, 4):
+        c = _cistern(size=4, stock=40.0, season=season)
+        assert c.sell_quantity() == pytest.approx(max(0.0, 40.0 - 40.0 * config.ALJIBE_KEEP_BY_SEASON[season - 1]))
+    over = _cistern(size=4, stock=70.0, season=4)                   # 30 above its size: offered with the rest
+    assert over.sell_quantity() == pytest.approx(70.0 - 40.0 * config.ALJIBE_KEEP_BY_SEASON[3])
+    assert _cistern(stock=40.0, season=2, workers=0).sell_quantity() == 0.0   # no hand to draw it
+
+
+def test_in_the_dry_season_the_ask_rises_as_the_cistern_empties_and_overflow_is_cheaper():
+    m = SimpleNamespace(get_price=lambda g: BASE_PRICES[g])
+    full, low = _cistern(stock=40.0, season=1), _cistern(stock=8.0, season=1)
+    full.decide_pricing(m, []); low.decide_pricing(m, [])
+    assert low.ask_prices[W] > full.ask_prices[W]
+    wet_full, wet_over = _cistern(stock=40.0, season=3), _cistern(stock=80.0, season=3)
+    wet_full.decide_pricing(m, []); wet_over.decide_pricing(m, [])
+    assert wet_over.ask_prices[W] < wet_full.ask_prices[W]
+    assert wet_full.ask_prices[W] == pytest.approx(BASE_PRICES[W])  # wet and not overflowing: the usual price
+
+
+def test_an_agent_price_offers_the_whole_cistern():
+    c = _cistern(stock=40.0, season=4)
+    c.player_price_targets[W] = 3.0
+    assert c.sell_quantity() == pytest.approx(40.0)
+
+
+def test_a_new_stage_one_building_of_water_is_a_cistern():
+    assert isinstance(make_farm(WATER_CHAIN, 3), Aljibe)
+    assert type(make_farm(GRAIN_CHAIN, 3)) is Farm
+
+
+# ---------------------------------------------------------------------------- the year and the season
+def test_the_years_rain_is_drawn_once_a_year_within_its_bounds_and_reaches_every_cistern(world):
+    e = world
+    b = agua.book(e)
+    seen = {}
+    for _ in range(12):
+        t = e.run_turn()["turn"]
+        seen[t] = b.year_rain
+        assert config.WATER_YEAR_RAIN_MIN <= b.year_rain <= config.WATER_YEAR_RAIN_MAX
+        for c in agua.cisterns(e):
+            assert c.year_rain == b.year_rain and c.season == agua.season_of(t)
+    rolls = [t for t in sorted(seen)[1:] if seen[t] != seen[t - 1]]
+    assert rolls and all(agua.season_of(t) == config.WATER_RAIN_ROLL_SEASON for t in rolls)
+    assert b.rain_year is not None and agua.season_of(b.rain_year) == config.WATER_RAIN_ROLL_SEASON
+
+
+@pytest.mark.parametrize("turn,want", [(1, 2), (2, 1), (3, 0), (4, 0), (5, 2)])
+def test_turns_to_the_rains(turn, want):
+    assert agua.turns_to_rains(turn) == want
+
+
+# ---------------------------------------------------------------------------- the water-carriers
+def _town(pop=8000.0, allowed=None):
+    return SimpleNamespace(consumer_population=pop, population=pop, allowed_goods=allowed)
+
+
+def test_the_carriers_offer_a_share_of_the_demand_at_their_price_unless_a_tasa_is_under_it():
+    m, b = Market(), agua.WaterBook()
+    b.post_carriers(m, _town(), None)
+    (o,) = [o for o in m.sell_orders if o.resource == W]
+    assert o.paid_to == "poor" and not o.is_import
+    assert o.ask_price == pytest.approx(BASE_PRICES[W] * config.AGUADOR_PRICE_MULT)
+    assert o.quantity == pytest.approx(config.AGUADOR_SHARE * config.BASE_WATER_DEMAND)
+    m2, b2 = Market(), agua.WaterBook()
+    b2.post_carriers(m2, _town(), {W: agua.carriers_price() - 0.01})
+    assert b2.away and not m2.sell_orders                           # a cap without supply makes a shortage
+    m3, b3 = Market(), agua.WaterBook()
+    b3.post_carriers(m3, _town(), {W: agua.carriers_price()})
+    assert not b3.away and len(m3.sell_orders) == 1
+
+
+def test_the_carriers_are_paid_as_poor_households_untaxed_and_every_peso_is_kept(world):
+    e = world
+    for _ in range(4):                                              # a dry-season turn or two empties the cisterns
+        e.run_turn()
+    for c in agua.cisterns(e):                                      # no cistern water: the town must buy from them
+        c.owner.inventory[W] = 0.0
+    m0 = e.money_stock()
+    tl = e.run_turn()
+    assert abs(e.money_stock() - m0 - e.ledger.net_outside) < 1e-6
+    sold = [t for t in tl["trades"] if t["seller"] == agua.CARRIERS]
+    car = tl["agua"]["carriers"]
+    assert car["sold"] > 0 and sold
+    assert sum(t["qty"] for t in sold) == pytest.approx(car["sold"], abs=0.05)
+    assert all(t["buyer"] == "TOWN" and t["tax"] == 0 for t in sold)
+    assert tl["flows"]["households"]["poor:water-carriers"] == pytest.approx(car["paid"], abs=0.05)
+
+
+# ---------------------------------------------------------------------------- demand
+def test_water_demand_follows_the_bodies_not_the_turns_events(world):
+    e = world
+    a = e.town.consumer_demand(demand_mult=1.0, market=e.market)[W]
+    b = e.town.consumer_demand(demand_mult=0.3, market=e.market)[W]     # Holy Week: trade stops, not thirst
+    assert a == pytest.approx(b)
+    e.market.last_price[W] = BASE_PRICES[W] * 4.0
+    dear = e.town.consumer_demand(demand_mult=1.0, market=e.market)[W]
+    assert config.BASE_WATER_DEMAND * config.WATER_DEMAND_FLOOR * e.town.consumer_population / config.DEMAND_SCALE_POP \
+        <= dear < a                                                  # hardly given up, never under the floor
+
+
+def test_every_class_counts_water_in_its_contentment(world):
+    e = world
+    e.run_turn()
+    for s in ("poor", "middle", "high"):
+        assert W in e.town.strata_demand[s]
+
+
+def test_no_other_port_quotes_water(world):
+    assert all(W not in prices for prices in world.world._prices.values())
+
+
+# ---------------------------------------------------------------------------- the briefing
+def test_the_briefing_says_how_full_the_cisterns_are_and_when_the_rains_come(world):
+    from c1600.brain import cerebro_cartagena as cb
+    e = world
+    tl = e.run_turn()                                               # season 1: two turns to the rains
+    line = " ".join(agua.briefing_line(tl["agua"]))
+    assert "cisterns " in line and "rains in 2 turns" in line and "year" in line and "carriers" in line
+    assert "Water:" in "\n".join(cb._water_line(cb.build_city_context(tl).get("agua")))
+    assert agua.briefing_line(None) == []
+
+
+# ---------------------------------------------------------------------------- a run
+def test_a_run_keeps_every_peso_and_water_is_dearer_in_the_dry_season(world):
+    e = world
+    dry, wet = [], []
+    for _ in range(24):
+        m0 = e.money_stock()
+        tl = e.run_turn()
+        assert abs(e.money_stock() - m0 - e.ledger.net_outside) < 1e-6
+        (dry if tl["agua"]["dry"] else wet).append(float(tl["market"][W]))
+        for c in agua.cisterns(e):
+            assert c.stock <= c.capacity + 1e-9                     # nothing above its size after the market
+    assert sum(dry) / len(dry) > sum(wet) / len(wet)
+
+
+def test_a_world_saved_before_water_gets_a_book(world):
+    e = world
+    if hasattr(e, "agua"):
+        del e.agua
+    tl = e.run_turn()
+    assert isinstance(e.agua, agua.WaterBook) and "agua" in tl
+
+
+# ---------------------------------------------------------------------------- growth and the owner's draw
+class _Quote:
+    def __init__(self, price):
+        self.price = price
+
+    def get_price(self, good):
+        return self.price
+
+
+def test_a_cistern_grows_while_water_is_dear_and_it_runs_low_paid_to_the_masons(monkeypatch):
+    dear = _Quote(BASE_PRICES[W] * config.LAND_INVEST_THRESHOLD)
+    c = _cistern(size=4, stock=0.0)
+    c.owner.cost_this_turn = 0.0
+    book = ledger.Ledger()
+    monkeypatch.setattr(ledger, "CURRENT", book)
+    assert "enlarged to 5" in c.decide_planting(dear)
+    assert c.land == 5 and c.owner.gold == 500.0 - config.ALJIBE_GROW_COST
+    assert book.pending[config.PAY_STRATUM["construction"]] == pytest.approx(config.ALJIBE_GROW_COST)   # paid in the city
+    for _ in range(config.FARMER_COMMIT_TURNS):                     # then it waits, as a farm does
+        assert c.decide_planting(dear) == "" and c.land == 5
+    assert "enlarged" in c.decide_planting(dear)
+    assert _cistern(stock=0.0).decide_planting(_Quote(BASE_PRICES[W])) == ""                 # not dear
+    assert _cistern(stock=30.0).decide_planting(dear) == ""                                  # dear, but over half full
+    monkeypatch.setattr(config, "ALJIBE_GROWS", False)
+    assert _cistern(stock=0.0).decide_planting(dear) == ""
+
+
+def test_a_house_of_cisterns_only_hands_its_profit_to_its_owner(world, monkeypatch):
+    e = world
+    house = _owners(e)[0]
+    other = next(a for a in e.agents if getattr(a, "buildings", None) and a not in _owners(e))
+    assert agua.profit_draw_frac(house) == config.ALJIBE_PROFIT_DRAW > config.AGENT_PROFIT_HIGH_FRAC
+    assert agua.profit_draw_frac(other) == config.AGENT_PROFIT_HIGH_FRAC
+    assert agua.profit_draw_frac(SimpleNamespace(buildings=list(house.buildings) + list(other.buildings))) == \
+        config.AGENT_PROFIT_HIGH_FRAC                                   # a house with a farm or a mill as well: the usual share
+    monkeypatch.setattr(config, "WATER_ON", False)
+    assert agua.profit_draw_frac(house) == config.AGENT_PROFIT_HIGH_FRAC
+
+
+# ---------------------------------------------------------------------------- QA 2026-12-17 (docs/reviews/2026-12-17_c16-qa_water-aljibes.md)
+def _in_bodegas(e):
+    return sum(float((b.tenant_inventory.get(a.id) or {}).get(W, 0.0)) for b in e.bodegas for a in e.agents)
+
+
+def test_a_cisterns_water_leaves_it_only_by_sale_or_run_off(world):
+    """F1: the bodegas took everything above three turns of a farm's yield; for a cistern that was its water."""
+    e = world
+    for a in _owners(e):
+        assert W not in e._bodega_thresholds(a, config.BODEGA_DEPOSIT_EXCESS_TURNS)
+    for _ in range(12):
+        tl = e.run_turn()
+        assert _in_bodegas(e) == 0.0
+        held = sum(float(a.inventory.get(W, 0.0)) for a in _owners(e))
+        assert tl["agua"]["held"] == pytest.approx(held, abs=0.06)          # the record rounds to 0.1
+        assert held <= tl["agua"]["capacity"] + 1e-6                 # what is above the cisterns' size ran off
+
+
+def test_a_world_saved_before_water_runs_its_next_turn(world):
+    """F2: a market built before water had no water row."""
+    e = world
+    del e.market.price_history[W], e.market.last_price[W]
+    if hasattr(e, "agua"):
+        del e.agua
+    tl = e.run_turn()
+    assert "agua" in tl and W in tl["market"] and e.market.price_history[W]
+
+
+def test_switched_off_no_cistern_can_be_founded_or_bought(monkeypatch):
+    """F3: FOUND and the player's BUILD checked the era, not the switch."""
+    from c1600.orders import agent_actions as aa, player_gates
+    monkeypatch.setattr(config, "WATER_ON", False)
+    with golden.clean_room():
+        e = SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")
+        assert aa._found_what(e, "aljibe") is None
+        ok = player_gates.building(e, SimpleNamespace(name="Jugador", gold=1e6), "farm:water", 100)
+        assert not ok[0] if isinstance(ok, tuple) else not getattr(ok, "ok", ok)
+    monkeypatch.setattr(config, "WATER_ON", True)
+    with golden.clean_room():
+        e = SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")
+        assert aa._found_what(e, "aljibe")[2] == W
+
+
+def test_a_founded_aljibe_is_a_cistern():
+    """F11: FOUND reaches make_farm; nothing tested that what it builds is a cistern."""
+    from c1600.orders import agent_actions as aa
+    from c1600.houses.casa import Casa
+    from c1600.systems import politics as P
+    with golden.clean_room():
+        e = SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")
+        for _ in range(3):
+            e.run_turn()
+        a = next(x for x in e.agents if isinstance(x, Casa) and not x.bankrupt and x.buildings and x not in _owners(e))
+        a.gold += 6000.0
+        e.politics.gift(e.turn, a.name, P.GOVERNOR, 200.0)
+        ok, msg = aa.apply(e, a.name, "FOUND aljibe", e.turn)
+        assert ok, msg
+        assert isinstance(e.obras.pending_new(a)[0]["_building"], Aljibe)
+
+
+def test_with_the_needs_on_water_keeps_its_headcount_and_floor(monkeypatch):
+    """F4: the needs' demand applied the turn's events to water (Holy Week cut it to 12 of 40)."""
+    monkeypatch.setattr(config, "NEEDS_DEMAND", True)
+    with golden.clean_room():
+        e = SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")
+        heads = e.town.consumer_population / config.DEMAND_SCALE_POP
+        for _ in range(3):
+            e.run_turn()
+            water = (e.town._last_demand or {}).get(W, 0.0)
+            assert next(iter(e.town._last_demand)) == W
+            assert water >= config.BASE_WATER_DEMAND * config.WATER_DEMAND_FLOOR * heads * 0.95
+
+
+def test_water_has_one_price_ceiling():
+    """F12: the chain's ceiling is written beside config's; the market's table and the agents' bounds read config."""
+    from c1600.orders import agent_actions as aa
+    assert WATER_CHAIN.price_ceil_mult == config.PRICE_CEIL_WATER == Market._PRICE_CEIL_MULT[W]
+    assert aa._price_bounds(W)[1] == pytest.approx(BASE_PRICES[W] * config.PRICE_CEIL_WATER)

@@ -3827,6 +3827,9 @@ def _found_what(sim: Any, place: str) -> Optional[Tuple[str, Any, str]]:
     allowed = getattr(sim, "goods_allowed", None)
     if not good or (allowed is not None and good not in allowed):
         return None
+    from c1600.systems import agua as _agua
+    if not _agua.good_on(good):                       # water while WATER_ON is off: no cistern (QA 2026-12-17, F3)
+        return None
     return stage, chain, good
 
 
@@ -3878,7 +3881,8 @@ def _found(sim: Any, agent: Any, name: str, act: dict, turn: int) -> Tuple[bool,
         from c1600.buildings.mill import Mill
         from c1600.buildings.workshop import Workshop
         if kind == "farm":
-            new = Farm(chain=chain, land=sim.rng.randint(config.FARMER_LAND_MIN, config.FARMER_LAND_MAX), rng=sim.rng)
+            from c1600.buildings.aljibe import make_farm
+            new = make_farm(chain, sim.rng.randint(config.FARMER_LAND_MIN, config.FARMER_LAND_MAX), rng=sim.rng)
         else:
             new = (Mill if kind == "mill" else Workshop)(chain=chain)
         new.licence = {"turn": int(turn), "fee": fee, "house": name}     # the building's own licence (E38)

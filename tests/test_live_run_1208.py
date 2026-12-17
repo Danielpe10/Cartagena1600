@@ -3,6 +3,8 @@
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+import re
+
 import pytest
 from c1600.orders import agent_actions
 from c1600.systems import obras
@@ -77,9 +79,10 @@ def test_a_repair_names_the_line_too(monkeypatch):
     name = "Almacén del Barrio"                              # its bodega is damaged, in stone
     city, _ = _city(monkeypatch, 1, house=name)
     line = next(l for l in agent_actions.orders_open(city, name, None)["help"] if '"verb":"REPAIR"' in l)
-    assert "to sound ~" in line and "but piedra: other open works want" in line
+    # The material short first depends on the seed's path (piedra before water, teja with it): any one is named.
+    assert "to sound ~" in line and re.search(r"but \w+: other open works want", line), line
     ok, msg = agent_actions.apply(city, name, "REPAIR bodega", city.turn)
-    assert ok and "pero de piedra otras obras abiertas piden" in msg, msg
+    assert ok and re.search(r"pero de \w+ otras obras abiertas piden", msg), msg
 
 
 def test_the_town_reserve_counts_as_on_hand_and_the_house_own_open_works_as_need(monkeypatch):

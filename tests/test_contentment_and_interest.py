@@ -32,7 +32,7 @@ def _town():
 def test_a_good_nobody_bought_fills_nothing_and_a_good_bought_in_full_fills_the_basket():
     with golden.clean_room():
         town = _town()
-        goods = sorted({g for gs in town._STRATA_GOODS.values() for g in gs
+        goods = sorted({g for gs in town.strata_goods().values() for g in gs
                         if town.allowed_goods is None or g in town.allowed_goods})
         half = len(goods) // 2
         unsold, sold = goods[:half], goods[half:]
@@ -50,7 +50,7 @@ def test_a_good_nobody_bought_fills_nothing_and_a_good_bought_in_full_fills_the_
 def test_what_was_bought_is_shared_among_the_classes_by_their_baskets():
     with golden.clean_room():
         town = _town()
-        shared = [g for g in town._STRATA_GOODS["poor"] if g in town._STRATA_GOODS["middle"]
+        shared = [g for g in town.strata_goods()["poor"] if g in town.strata_goods()["middle"]
                   and (town.allowed_goods is None or g in town.allowed_goods)]
         assert shared
         g = shared[0]
@@ -94,7 +94,7 @@ def test_a_town_that_gets_its_base_demand_of_every_good_is_fully_content():
     with golden.clean_room():
         town = _town()
         scale = town.population / config.DEMAND_SCALE_POP
-        goods = {g for gs in town._STRATA_GOODS.values() for g in gs
+        goods = {g for gs in town.strata_goods().values() for g in gs
                  if town.allowed_goods is None or g in town.allowed_goods}
         town._last_demand = {g: getattr(config, "BASE_{}_DEMAND".format(g.upper())) * scale + 0.05 for g in goods}
         town.update_happiness({})

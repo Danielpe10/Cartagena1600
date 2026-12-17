@@ -572,3 +572,71 @@ The fixes have not had a re-check.
 - **QA round 2** (`docs/reviews/2026-12-17_c16-qa_abasto-obligado-r2.md`, AMBER): F1-F3, F5 and F6 fixed, each with a test that fails when undone.
   - R1, fixed: the duty's excuse took off every sale priced under his cap, including the city's reserve and rivals that filled his gap after he ran out. An agent could have bid the ceiling, brought little and gone unfined. Now only what the town bought from offers ranked ahead of his first offer counts (recorded by `offers` with the market's key); with no offer of his, nothing does. In the rule city the old excuse had only ever counted the reserve's sales and changed no event.
   - R2, fixed: a test that the market's quality key decides the order.
+
+### 2026-12-17 — Water: cisterns, the rains and the water-carriers (E43, branch `water-aljibes`)
+
+- **Question.** Plan step 2 (`PLAN_FLEET_WATER_ABASTO_CENSOS.md` §3): water is a good that every class needs and will pay for almost whatever it costs. Cisterns fill in the rains and are drawn down in the dry season; water-carriers sell dearer. A tasa with no supply behind it makes a shortage. No new verb is added; the briefing gets one line.
+- **Change.**
+  - New modules: `c1600/systems/agua.py` and `c1600/buildings/aljibe.py`.
+  - Two cistern houses, *Aljibe de Santo Domingo* and *Aljibe de los Portales*.
+  - The cisterns catch the year's rain mostly in seasons 3-4, plus 10% in season 2 (`ALJIBE_FILL_BY_SEASON`: 0 / 10 / 40 / 50%). They sell through seasons 1-2, rationed by season and dearer as they empty.
+  - A cistern's water leaves it only by sale or run-off; it never goes to a bodega.
+  - The water-carriers are paid to the poor stratum.
+  - Nobody pays sales tax on water: the carriers are untaxed, and the cistern owners are farmers, who are exempt.
+  - The town buys water before any other good. Water counts in every class's contentment.
+  - Switch: `config.WATER_ON`. With it off, the golden run is unchanged against `main`'s own golden file. QA found the full turn log byte-identical to `main` in 15 rule worlds.
+  - The builder's readings are in the plan, §3.
+- **What the probes changed** (`scriptoutputs/eval_water_probes.md`, `tools/water_probe.py`):
+  - **Wet-season shortage while the cisterns spilled.** The catch was capped at the cistern's size before the market. Now the overflow can be sold that turn at a lower price, and what is still left runs off after the market.
+  - **Holy Week cut the town's water to a third.** Water now follows the headcount, not the turn's events. With the needs switch on as well (QA F4).
+  - **Two cisterns did not grow with the city.** Wet-season water stayed at 1.46 against a usual price of 1.0. Owners now enlarge a cistern while water is dear and the cistern is under half full, paying masons in the city (`ALJIBE_GROWS`).
+  - **The cistern houses hoarded** 3,000 to 4,900 each. A house that owns only cisterns now pays 85% of each turn's profit to its owner household (`ALJIBE_PROFIT_DRAW`).
+  - **Two ceilings.** The market capped water at 2.2 times its usual price, while the cistern and the agents' bounds used 4.0. There is now one ceiling, `PRICE_CEIL_WATER` = 2.2, and a test holds all of them equal.
+- **QA** (`docs/reviews/2026-12-17_c16-qa_water-aljibes.md`, Tomás, **RED**). Fixed:
+  - **F1 (RED): the cisterns' water leaked into the bodegas.** `engine._bodega_thresholds` treated a cistern as a farm and moved everything above three turns of "yield" to a bodega before the market. Bodegas held 700-2,300 units of water from turn 80-180 on; there it never ran off, and the briefing did not count it. With the owner's season-1 ration reading only the small stock left in the cistern, the cisterns sold nothing while the town went short. The journal's first figures included this leak. Cisterns now get no bodega threshold, and a test holds that a cistern's water leaves it only by sale or run-off.
+  - **F2:** a world saved before water crashed on its first turn (no water row in the market). The market now gets one.
+  - **F3:** with water off, FOUND *aljibe* and the player's BUILD `farm:water` were accepted. Both now refuse.
+  - **F4:** with the needs on, water followed the turn's events and lost its floor. Fixed.
+  - **F5:** the briefing's worst case drew only 1 to 3 of the 6 news lines a briefing keeps. The test now fills them. It measures 9,209 tokens without water, so the old 9,000 was not a bound on `main` either, and 9,240 with water. Budget: 9,350.
+  - **F6-F10, F13:** false statements in this entry, the test comment and the docstrings, now corrected here and in the code. The cisterns fill in season 2 too. Seed 1700's austerity count is 27, not 24. The cisterns pay no tax either. The two causes this entry gave (see Open) were not borne out. The dry season is named one way: seasons 1-2, January to June.
+  - **F11:** the player's catalogue has `farm:water`. There is a test that a FOUND *aljibe* is a cistern, and the abasto's run test also runs with water on (awarded within 40 turns).
+  - **F12:** the bare numbers moved to config (`ALJIBE_GROW_BELOW`, `WATER_DRY_YEAR`, `WATER_WET_YEAR`). The three unread per-class water elasticities are removed.
+- **Evidence after the fixes.** Scorecard `eval_econ_water-aljibes.md` against the same code with water off (`eval_econ_water-aljibes-off.md`, identical to `main` 9fea20f). Six seeds, 1586 start, 200 turns:
+
+  | Measure | Water off | Water on |
+  |---|---|---|
+  | Houses failed at turn 100 | 0.17 | 1.17 |
+  | Houses failed at the end | 3.33 | 4.33 |
+  | Contentment, turn 50 on | 0.684 | 0.688 |
+  | Poor / middle / high | 0.699 / 0.556 / 0.724 | 0.708 / **0.547** / 0.728 |
+  | Spending ÷ asked | 0.387 | 0.375 |
+  | Hands ÷ room | 0.457 | 0.446 |
+  | Houses' share of the money | 0.754 | 0.789 |
+  | Population at the end | 24,343 | 24,560 |
+  | Unexplained money | 0.0 | 0.0 |
+
+  - **Water itself:**
+    - 1586 start, 200 turns: dry season 1.21, wet season 0.93, the carriers sell 4.3% of the town's water, 1.9% goes unmet.
+    - 1600 start, 100 turns: 1.20, 0.89, 3.5% and 1.7%; no house failed.
+    - The cistern houses end with 76 to 1,143.
+  - **Twelve more seeds** (1-14 without 7 and 11):
+    - houses failed at the end: 3.75 off, 4.75 on;
+    - at turn 100: 0.50 off, 0.67 on;
+    - middle class: 0.553 off, 0.566 on.
+  - **The governor's austerity turns** in `test_governor_chest`'s own run: 19 off, 27 on. Ten seeds give 16-30 with water off (seed 42: 30), so `main`'s bound of < 24 held for one seed only. Now ≤ 30.
+  - **Golden run, updated with this reason.** The Crown's chest at its end: seed 1700 1,452 → 1,062, seed 42 1,549 → 960.
+- **Tests.**
+  - `tests/test_agua.py`: 30 tests.
+  - Fourteen tests elsewhere were changed, each with its reason in the test. They follow the new need, roster and one-stage chain, or one seed's path: a wear event now falls on turn 1; the repair line names roof tile (*teja*); a dear bread quote falls earlier in the council's term.
+  - `run_turn` is held to its 1,016 lines.
+- **Open, for Daniel:**
+  - **About one more house fails by turn 200** (3.33 → 4.33 on six seeds, 3.75 → 4.75 on twelve), mostly merchants. The cause is **not known**. The first reading, that water takes what households would spend on imports, did not hold: with no water bought at all (`BASE_WATER_DEMAND=0`), most of the extra failures remained (QA F10). Accept it, or ask for the cause to be traced (Bruno, Walter).
+  - **The Crown's chest is lighter, cause not known.** The carriers' untaxed sales come to about 4 pesos of tax in 40 turns, against falls of 566 to 1,491 (QA F9). Taxing water would recover little.
+  - **The middle class's contentment is 0.547 on the six seeds** (0.55 target; 0.556 with water off). On the twelve other seeds it is 0.566.
+  - **The briefing budget of 9,350** (9,209 on `main`'s own code once the news is filled): accept it, or name what gives way.
+  - **QA's asks:**
+    - May water be kept in a bodega? As built, no: it stays in the cistern, and what is above the cistern's size runs off.
+    - Should water pay the sales tax? As built, neither the carriers nor the cisterns pay it.
+    - Should cisterns be stone rather than thatch? As built they wear like a thatch roof.
+  - The plan's readings (§3): the two houses and their names, the rationing by season, the carriers' share and price, the demand of 40, the growth and the owner's draw.
+  - Not built: the ships' water (*aguada*), water as the abasto's second row, an inspection.
