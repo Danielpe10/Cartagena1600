@@ -561,11 +561,10 @@ The fixes have not had a re-check.
 - **Open, for Daniel:** the builder's readings in `PLAN_FLEET_WATER_ABASTO_CENSOS.md` §4:
   - one `BID` verb for every auction;
   - only makers bid;
-  - the obligado is first among equal prices, not alone, and his price is a cap (QA F4);
   - the duty's 40% and the bounds 0.75 to 1.05.
 - **QA** (`docs/reviews/2026-12-17_c16-qa_abasto-obligado.md`, Tomás, AMBER; every claim held). Fixed:
   - F1, F2: tests for the market's hook (removing it now fails a test) and for a bankrupt holder.
-  - F3, F4: the obligado is first only among equal prices. Put first even when dearer, he sold dear while a cheaper rival sold nothing, and the clearing stopped before the cheaper offers. What a cheaper rival sells the town is off his duty. **The builder's choice; Daniel to confirm** (other choices: first even when dearer, which needs a change to the clearing; or no precedence).
+  - F3, F4: the obligado is first only among equal prices. Put first even when dearer, he sold dear while a cheaper rival sold nothing, and the clearing stopped before the cheaper offers. What a cheaper rival sells the town is off his duty. **Ruled E48** (Daniel, 2026-12-17: "first among equals is fine").
   - F5: the test checks that no bid is tried over the ceiling.
   - F6: switched off, a running contract ends and the turn log has no `abasto` key, as on `main`.
   - Left: F7 (the ontology's generator does not list lazy books such as `sim.abasto`, as already for `muralla`; for Danilo). Also left: the abasto against a meat guild's floor. No meat guild can form in 1600; noted in the review.
