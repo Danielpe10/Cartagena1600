@@ -26,6 +26,9 @@ const SHOW_FPS = Q.get('fps') === '1' || !!SHOT;
 // The contact sheet (plan, stage 2.2): sheet=N, or shot=sheetN for tools/voxel/voxel.py, stands one of every kind in
 // rows on a bare floor instead of the city, each under its sprite id. No turns are played and nothing is asked of the game.
 const SHEET = parseInt(Q.get('sheet') || (/^sheet\d+$/.test(SHOT || '') ? SHOT.slice(5) : '0'), 10) || 0;
+const BARE = !PANEL || !!SHEET;                                     // the picture alone: ?panel=0 (for OBS) and the contact sheet. Otherwise the screen: bar, voices, deals, ticker (docs/VISTA_PLAN.md, A1)
+if (BARE) document.body.classList.add('bare');
+if (SHEET) document.getElementById('hud').classList.remove('hide');   // the sheet's own line says which page it is
 // Measuring only (tools/qa/fps3d.mjs, plan section 13); never set on a stream. perf=1 fills window.__perf;
 // shadows=frame|once|off, px=<pixel ratio>, labels=0, move=0 and view=<a SHOTS name> each switch one cost off.
 const PERF = Q.get('perf') === '1' ? (window.__perf = { gaps: [], move: 0, draw: 0, tags: 0, n: 0 }) : null;
@@ -63,8 +66,9 @@ const sun = new THREE.DirectionalLight(0xffffff, 2.2);
 const hemi = new THREE.HemisphereLight(0xffffff, 0x8a7350, 1.1);
 scene.add(sun, sun.target, hemi);
 
+let SW = window.innerWidth, SH = window.innerHeight;
 function resize() {
-  const w = window.innerWidth, h = window.innerHeight;
+  const w = SW = $('stageWrap').clientWidth || window.innerWidth, h = SH = $('stageWrap').clientHeight || window.innerHeight;   // the picture's own box, not the window: the bar, the panel and the ticker take their share
   renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix();
 }
 window.addEventListener('resize', resize);
@@ -1605,7 +1609,7 @@ function applyState(s, first) {
     a.home = home; a.errand = ag.errand; a.doing = ag.doing; a.plan = [];
     if (first) continue;
     if (ag.errand !== 'work' && ag.errand !== 'home') {
-      a.plan.push({ to: target, dwell: SPEED * 180 + rand() * 1500 });
+      a.plan.push({ to: target, dwell: SPEED * 180 + rand() * 1500, coin: ag.errand === 'market' ? ag.flow : 0 });
       a.plan.push({ to: home, dwell: 0 });
       a.wait = now + rand() * SPEED * 120;
     } else a.plan.push({ to: home, dwell: 0 });
@@ -1615,7 +1619,7 @@ function applyState(s, first) {
   seasonForced = forced === 'dry' || forced === 'rainy' ? forced : '';
   seasonRainy = (W.season || 1) >= (VOX.light.rainy_from || 3); squalls = W.rain || [];
   pickLight(first);
-  renderHud();
+  online = true; renderHud(); renderTurn(s);
   takeThoughts(s.thoughts);
 }
 /* The follow camera (plan step 2.5; key c, or ?follow=1): the eye goes down to the street and keeps with one head of
@@ -1856,6 +1860,7 @@ function takeThoughts(list) {
   for (const t of list || []) {
     if (t.id <= lastThoughtId) continue;
     lastThoughtId = t.id;
+    addCard(t);
     const a = actors.get(t.name);
     if (!a || !t.voice || (t.turn || 0) < latest) continue;        // only the latest turn's lines: the server keeps old ones, and a page just opened must not show them all at once
     if (!a.bubble) { a.bubble = document.createElement('div'); a.bubble.className = 'bubble'; $('labels').appendChild(a.bubble); }
@@ -1870,7 +1875,7 @@ function moveActor(a, dt, now, t) {
     if (a.plan.length) {
       const next = a.plan.shift();
       a.path = findPath([Math.floor(a.x), Math.floor(a.z)], next.to, a.salt);
-      a.arriveDwell = next.dwell;
+      a.arriveDwell = next.dwell; a.arriveCoin = next.coin || 0;
     } else if (!a.house) wander(a, now);
   }
   let moving = false;
@@ -1879,6 +1884,7 @@ function moveActor(a, dt, now, t) {
     const step = a.speed * dt * (1 + (((VOX.weather || {}).rain || {}).hurry || 0) * RAIN);   // in the rain everyone hurries
     if (dist <= step) {
       a.x = tx; a.z = tz; a.path.shift();
+      if (!a.path.length && a.arriveCoin) { coin(a, a.arriveCoin); a.arriveCoin = 0; }
       if (!a.path.length && a.arriveDwell) { a.wait = now + a.arriveDwell; a.arriveDwell = 0; }
     } else { a.x += dx / dist * step; a.z += dz / dist * step; }
     if (dist > 1e-4) a.g.rotation.y = Math.atan2(dx, dz);
@@ -1896,9 +1902,9 @@ function place(el, a, lift, keep) {
   v3.set(a.x, a.g.userData.top + lift, a.z).project(camera);
   if (v3.z > 1 || Math.abs(v3.x) > 1.1 || Math.abs(v3.y) > 1.1) { el.classList.add('hide'); return; }
   el.classList.remove('hide');
-  const W = window.innerWidth, x = (v3.x + 1) / 2 * W;
+  const W = SW, x = (v3.x + 1) / 2 * W;
   el.style.left = (keep ? Math.max(keep, Math.min(W - keep, x)) : x) + 'px';   // a bubble is kept whole inside the picture
-  el.style.top = ((1 - v3.y) / 2 * window.innerHeight) + 'px';
+  el.style.top = ((1 - v3.y) / 2 * SH) + 'px';
 }
 function renderLabels(now) {
   const near = camera.position.distanceTo(controls.target) < 90;
@@ -1910,12 +1916,75 @@ function renderLabels(now) {
   }
 }
 let fps = 0;
+/* The screen (docs/VISTA_PLAN.md, A1): what the isometric page told the viewer, told here. All of it is read from
+   the turn's state; nothing is worked out in the page but the week of the year. Spanish, and names, never ids. */
+const fmt = n => Math.round(n || 0).toLocaleString('es-CO');
+let online = true;
 function renderHud() {
-  if (!PANEL) { $('hud').classList.add('hide'); $('help').classList.add('hide'); return; }
-  const s = state || {}, c = s.city || {};
-  $('hud').innerHTML = 'Cartagena ' + esc(s.year || 1600) + ' · <b>Turno ' + esc(s.turn || 0) + '</b> · ' +
-    'población ' + esc(c.population || 0) + ' · casas ' + esc(c.houses || 0) +
-    (follow && followed ? ' · siguiendo a <b>' + esc(followed.name) + '</b>' : '') + (paused ? ' · <b>pausa</b>' : '') + (ended ? ' · ' + esc(ended) : '') + ((AMB || MUSIC) ? ({ waiting: ' · ♪ clic para oír', muted: ' · ♪ en silencio' }[(MUSIC ? Music : Ambience).state()] || '') : '') + (SHOW_FPS ? ' · ' + fps + ' fps' : '');
+  if (BARE) { $('help').classList.add('hide'); return; }
+  const s = state || {}, c = s.city;
+  if (c && s.turn) {
+    if (s.year) $('week').textContent = 'Anno Domini ' + s.year + ' · turno ' + s.turn + (s.wall ? ' · muralla ' + s.wall.built + '/' + s.wall.total + ' lienzos' : '');   // the 1586 start: the simulation's own year
+    else $('week').textContent = 'Anno Domini ' + (1600 + Math.floor((s.turn - 1) / 52)) + ' · semana ' + (((s.turn - 1) % 52) + 1) + ' · turno ' + s.turn;
+    $('cPop').textContent = fmt(c.population);
+    const hap = c.happiness || 0, hapEl = $('cHap');
+    hapEl.textContent = Math.round(hap * 100) + '%';
+    hapEl.style.color = hap >= 0.55 ? 'var(--good)' : hap >= 0.4 ? 'var(--warn)' : 'var(--bad)';
+    $('cTre').textContent = fmt(c.treasury) + ' PoE';
+    $('cTax').textContent = ((c.tax || 0) * 100).toFixed(1) + '%';
+    const f = s.fleets || {};
+    $('cSea').textContent = (f.sailing || 0) + (f.attacked ? ' (' + f.attacked + ' atacadas)' : '');
+    $('cBk').textContent = (c.bankrupt || 0) + ' / ' + (c.houses || 0);
+  }
+  const sound = (AMB || MUSIC) ? ({ waiting: ' · ♪ clic para oír', muted: ' · ♪ en silencio' }[(MUSIC ? Music : Ambience).state()] || '') : '';
+  $('statusText').textContent = !online ? 'sin conexión con el servidor'
+    : (ended ? ended : paused ? 'en pausa' : 'en vivo') + (follow && followed ? ' · siguiendo a ' + followed.name : '') + sound + (SHOW_FPS ? ' · ' + fps + ' fps' : '');
+  document.body.classList.toggle('paused', paused || !online);
+}
+let tickerWas = '';
+function renderTurn(s) {                                             // once a turn: the ticker and the deals. Not from renderHud, which a key or the frame counter also calls: writing the ticker again would start its run over
+  if (BARE) return;
+  const parts = [];
+  for (const p of s.prices || []) {
+    const cls = p.pct > 0 ? 'up' : p.pct < 0 ? 'down' : '';
+    parts.push('<span>' + esc(p.name) + ' <b>' + (+p.price).toFixed(2) + '</b> <i class="' + cls + '">' + (p.pct > 0 ? '▲' : p.pct < 0 ? '▼' : '') + Math.abs(p.pct) + '%</i></span>');
+  }
+  for (const e of s.events || []) parts.push('<span class="ev">✦ ' + esc(e) + '</span>');
+  const html = parts.join('');
+  if (html !== tickerWas) { tickerWas = html; const tk = $('ticker'); tk.innerHTML = html; tk.style.animationDuration = Math.max(40, parts.length * 6) + 's'; }
+  $('dealList').innerHTML = (s.trades || []).map(t =>
+    '<div><b>' + esc(t.seller) + '</b> → ' + esc(t.buyer) + ': ' + esc(t.qty) + ' ' + esc(t.good) + ' a ' + (+t.price).toFixed(2) + '</div>').join('') || '—';
+}
+function addCard(t) {                                                // a thought in the side panel: who, in what mood, what they say, what they mean to do, and whether their order was taken
+  if (BARE || !t.voice) return;
+  const feed = $('feed'), el = document.createElement('div');
+  el.className = 'card ' + String(t.mood || '').replace(/[^a-záéíóúñ]/gi, '');
+  el.innerHTML = '<div class="head"><span class="name">' + esc(t.name) + '</span><span>' + esc(t.mood) + ' · T' + esc(t.turn) + '</span></div>' +
+    '<div class="voice">«' + esc(t.voice) + '»</div>' + (t.plan ? '<div class="plan"><b>Plan:</b> ' + esc(t.plan) + '</div>' : '') +
+    (t.action_result ? '<div class="plan order ' + (t.action_applied ? 'ok' : 'no') + '">' + (t.action_applied ? '⚑ Orden: ' : '✗ Orden rechazada: ') + esc(t.action_result) + '</div>' : '');
+  feed.prepend(el);
+  while (feed.children.length > 6 || (feed.children.length > 1 && feed.scrollHeight > feed.clientHeight)) feed.lastChild.remove();   // only whole cards: the oldest goes when it no longer fits
+}
+/* Money numbers: when a house reaches the market, what the turn brought it or cost it rises over its head and fades.
+   Never more than three close together, each starting above the last. */
+const coins = [];
+function coin(a, flow) {
+  if (BARE || Q.get('labels') === '0' || a.in) return;
+  let near = 0;
+  for (const q of coins) if (Math.abs(q.a.x - a.x) + Math.abs(q.a.z - a.z) < 4) near++;
+  if (near >= 3) return;
+  const el = document.createElement('div');
+  el.className = 'coin hide'; el.textContent = (flow > 0 ? '+' : '') + fmt(flow); el.style.color = flow >= 0 ? '#f2c14e' : '#ff6b6b';
+  $('labels').appendChild(el);
+  coins.push({ a, el, life: 1.8, lift: 26 + near * 18 });
+}
+function renderCoins(dt) {
+  for (let i = coins.length - 1; i >= 0; i--) {
+    const q = coins[i]; q.life -= dt; q.lift += 26 * dt;
+    if (q.life <= 0) { q.el.remove(); coins.splice(i, 1); continue; }
+    place(q.el, q.a, 0.3);
+    q.el.style.top = (parseFloat(q.el.style.top) - q.lift) + 'px'; q.el.style.opacity = Math.min(1, q.life);
+  }
 }
 
 /* ---------------------------------------------------------------- turns */
@@ -1926,7 +1995,9 @@ async function step() {
     const s = await getJSON('/api/spectate/step?since=' + lastThoughtId, { method: 'POST' });
     if (s.ended) { ended = s.error || 'partida terminada'; paused = true; }
     else if (!s.error) applyState(s, false);
-  } catch (e) { /* the server is away; try again next turn */ }
+    online = true;
+  } catch (e) { online = false; }                                    // the server is away; try again next turn
+  renderHud();
   stepping = false;
   turnStart = performance.now();
 }
@@ -1971,7 +2042,7 @@ function sheetMap(page) {
 function renderSheetTags() {
   for (const t of sheetTags) {
     v3.set(t.x, 0, t.z).project(camera);
-    t.el.style.left = ((v3.x + 1) / 2 * window.innerWidth) + 'px'; t.el.style.top = ((1 - v3.y) / 2 * window.innerHeight + 14) + 'px';
+    t.el.style.left = ((v3.x + 1) / 2 * SW) + 'px'; t.el.style.top = ((1 - v3.y) / 2 * SH + 14) + 'px';
   }
 }
 function look(c, r, dist) {
@@ -2073,6 +2144,7 @@ async function boot() {
     PERF.canvas = [renderer.domElement.width, renderer.domElement.height]; PERF.people = actors.size; PERF.shadows = SHADOW_MODE;
   }
   let last = performance.now(), frames = 0, fpsAt = last;
+  const turnbar = $('turnbar');
   renderer.setAnimationLoop(() => {
     const now = performance.now(), gap = now - last, dt = Math.min(0.1, gap / 1000);
     last = now; frames++;
@@ -2089,7 +2161,8 @@ async function boot() {
     controls.update();
     renderer.render(scene, camera);
     const t2 = PERF ? performance.now() : 0;
-    if (LABELS) renderLabels(now);
+    if (LABELS) { renderLabels(now); renderCoins(dt); }
+    if (!BARE) turnbar.style.width = (paused ? 0 : DAYP * 100) + '%';
     if (PERF) {
       PERF.gaps.push(gap); PERF.move += t1 - now; PERF.draw += t2 - t1; PERF.tags += performance.now() - t2; PERF.n++;
       PERF.calls = renderer.info.render.calls; PERF.triangles = renderer.info.render.triangles;
@@ -2100,4 +2173,4 @@ async function boot() {
   document.body.dataset.ready = '1';
   document.body.dataset.boxes = String(boxes.length);
 }
-boot().catch(e => { $('hud').textContent = 'Error: ' + e.message; console.error(e); });
+boot().catch(e => { $('statusText').textContent = 'error: ' + e.message; $('hud').classList.remove('hide'); $('hud').textContent = 'Error: ' + e.message; console.error(e); });

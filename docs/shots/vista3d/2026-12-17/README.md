@@ -248,6 +248,36 @@ Not done: the ground is the same flat tiles as before, only another colour (no r
 country road (ground 17, `#a8916b`) was not moved and is a little darker than the town's streets; the market
 (7) keeps its own tone; the standard map and the contact sheet were not looked at with it.
 
+## The screen (plan A1, `docs/VISTA_PLAN.md`)
+
+Approved by Daniel, 2026-12-17. The 3D page now carries what the isometric page told the viewer: the top bar (year, week
+or turn, the wall, population, contentment, the royal treasury, the alcabala, ships at sea, houses bankrupt, and
+whether the game is live, paused or out of reach), the side panel (the city's voices as cards: who, mood, what
+they say, their plan, whether their order was taken; and the week's deals), the price and news ticker along the
+bottom, the gold bar that fills as the turn passes, and money numbers that rise over a house when it reaches the
+market. The layout, type and colours are the isometric page's, not new ones. `?panel=0` leaves the picture alone
+for OBS; the contact sheet has no screen either. The picture is now drawn in its own box (1560 by 996 of 1920 by
+1080), so every view is framed a little narrower than before.
+
+`33_screen_plaza.jpg` (fixed view, Daniel's running game, turn 146), `34_screen_off_plaza.jpg` (the same with
+`panel=0`), `35_screen_harbour.jpg`: software renders, paused. `36_screen_live_turn41.jpg` and
+`37_screen_live_money.jpg`: a hidden browser on the real graphics chip, a test server playing a turn every three
+seconds, 41 turns.
+
+Checked in that live run: turns arrive and every figure moves with them; 4 to 6 cards, never one cut off; 6
+deals; 17 to 22 ticker items; up to 13 money numbers at once at that speed; no page errors. With the server
+stopping a turn, the bar says "sin conexión con el servidor". The contact sheet and the follow view were looked
+at after the change.
+
+Two faults were found and mended on the way: money numbers threw an error on every arrival (found by the live
+run, not by the still pictures), and the contact sheet came up blank.
+
+Not done: no frame-time figures were taken for it; the old isometric page was not put beside it picture for
+picture; money numbers can sit under a speech bubble; a long deal is cut with "…" before its price, as on the
+isometric page; the ticker repeats the simulation's own news lines, and some of those carry a raw good id
+(`cut_timber`), which is the server's text, not the page's; nothing was tried at 1366 by 768, where the top bar
+may not fit; the help line still lies over the picture. Not through studio QA.
+
 ## Not done
 
 - Plot, ochre and rose walls, white and blue walls: each waits on a ruling of Daniel's (the QA note,
