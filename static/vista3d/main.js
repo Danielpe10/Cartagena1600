@@ -2122,9 +2122,10 @@ function updateFx(dt, now) {
   if (camera.position.distanceTo(controls.target) < (K.ember_far || 170)) for (const s of smokeSrc) {   // embers under the ash, flickering; from far off too small to see
     if (!s.glow || e >= 130) continue;
     const f = Math.max(0.05, s.glow * (0.6 + 0.4 * Math.sin(now / 180 + s.z * 3.7) * Math.sin(now / 470 + s.x))), sz = (K.ember_size || 0.22) * f;
-    vP.set(s.x, s.y + sz * 0.3, s.z); vS.set(sz * 1.6, sz * 0.6, sz * 1.6);   // lying on what it burns emberMesh.setMatrixAt(e++, m4.compose(vP, q0, vS));
+    vP.set(s.x, s.y + sz * 0.3, s.z); vS.set(sz * 1.6, sz * 0.6, sz * 1.6); emberMesh.setMatrixAt(e++, m4.compose(vP, q0, vS));   // lying on what it burns (the call had slipped into this comment: no ember was ever drawn, studio QA 2026-12-17)
   }
   emberMesh.count = e; emberMesh.instanceMatrix.needsUpdate = true;
+  window.__fx = { puffs: n, embers: e, smouldering: smokeSrc.filter(q => q.glow).length };   // for tools and QA; changes nothing
 }
 function updateSplashes(now) {                                      // where the rain lands: on the ground a small pale square that opens and is gone; on the sea a ring that opens and fades (A5)
   const R = (VOX.weather || {}).rain || {}, want = R.splashes == null ? 500 : R.splashes;
@@ -2670,7 +2671,8 @@ function updateNotables(now) {
     }
     const still = !a.path.length && !a.plan.length;
     if (a.bubble && now < a.bubbleUntil && a.bubbleUntil !== Infinity && !dayHour()) a.bubbleUntil = now;   // night has fallen: a daytime line is not left hanging
-    const room = (DUSK - DAYP) * SPEED * 1000, half = ((VOX.camera || {}).bubble_s || 9) * 500;
+    const daylight = (DUSK - 0.08) * SPEED * 1000, room = DAY_FORCED != null ? Infinity : (DUSK - DAYP) * SPEED * 1000;   // a forced hour never comes to dusk
+    const half = Math.min(((VOX.camera || {}).bubble_s || 9) * 500, daylight * 0.55);   // half her line must fit before dusk, but never more than about half the daylight: below 6.5 s a turn nobody spoke at all (studio QA, 2026-12-17); unchanged from about 12 s a turn up
     if (now >= a.nextLine && (!still || !dayHour() || room < half)) a.nextLine = now + 2500;      // she speaks standing still, by day, and only when at least half her line fits before dusk
     else if (now >= a.nextLine && (n.lines || []).length + ((day[a.leg] || {}).lines || []).length) {
       const st = day[Math.max(0, a.leg)] || {}, pool = st.lines && st.lines.length ? st.lines : n.lines;

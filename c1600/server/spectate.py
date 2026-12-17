@@ -274,10 +274,36 @@ def _errands(tl: dict) -> Dict[str, Tuple[str, Coord, str]]:
 # ---------------------------------------------------------------------------
 
 # Engine pseudo-parties, as the audience should read them
-_PARTY = {"TOWN": "la ciudad", "MERCADO": "el mercado", "ENDOWMENT": "la subsistencia", "CROWN": "la Corona"}
+_PARTY = {"TOWN": "la ciudad", "MERCADO": "el mercado", "ENDOWMENT": "la subsistencia", "CROWN": "la Corona",
+          "CORONA": "la Corona", "EXTERIOR": "el exterior", "CAMPO": "el campo"}   # the ledger's outside accounts (studio QA, 2026-12-17: "CORONA" reached the deals)
+_GOOD_RE = None
+
+
+def _goods_es(text):
+    """Raw good ids left in a line for viewers (molasses, cut_timber) put in Spanish, and the log's "@" as "a".
+    The ticker and the cards' refused orders carried them (studio QA, 2026-12-17)."""
+    global _GOOD_RE
+    if not isinstance(text, str) or not text:
+        return text
+    import re
+    if _GOOD_RE is None:
+        keys = sorted(cerebro.GOOD_ES, key=len, reverse=True)
+        _GOOD_RE = re.compile(r"\b(" + "|".join(map(re.escape, keys)) + r")\b")
+    text = _GOOD_RE.sub(lambda m: cerebro.GOOD_ES[m.group(1)], text)
+    return re.sub(r"\s@\s", " a ", text)
+
+
+def _thoughts_es(ts):
+    """The thoughts as the cards show them: a refused order's reason with its goods in Spanish."""
+    return [dict(t, action_result=_goods_es(t.get("action_result"))) if isinstance(t, dict) else t for t in ts]
 
 
 def _event_line(e: dict) -> str:
+    """One ticker line for a world event, in Spanish, with no raw good id left in it."""
+    return _goods_es(_event_line_raw(e))
+
+
+def _event_line_raw(e: dict) -> str:
     """One ticker line for a world event, in Spanish.  The simulation writes its events in English and with raw
     ids; the wording for viewers lives in studio/world.json ('events'), and what is not there is cleaned up."""
     import re
@@ -294,7 +320,7 @@ def _event_line(e: dict) -> str:
     if re.fullmatch(r"[A-Z][A-Z0-9_]+", name):                # a raw event id: the description speaks for itself
         name = ""
     desc = re.sub(r"\s*\[[^\]]*\]", "", desc)                 # developer figures in square brackets
-    desc = re.sub(r"\s*\((?:stock=|llega )[^)]*\)", "", desc)
+    desc = re.sub(r"\s*\((?:stock=|llega |costo )[^)]*\)", "", desc)   # bookkeeping: "(costo ..., llega vuelta ..., spread 36%)" reached the ticker (studio QA)
     grew = re.match(r"Population grew \+?(-?\d+) to ([\d,.]+)", desc)
     if grew:                                                   # the simulation's own English lines
         return "La ciudad crece: ya son {} vecinos.".format(grew.group(2).replace(",", "."))
@@ -467,7 +493,7 @@ def _build_state(tl: dict, since: int) -> dict:
         "crowd": _crowd(tl, getattr(_get_sim(), "log", None) or [tl]),
         "weather": _weather(int(tl.get("turn", 0) or 0), getattr(_get_sim(), "seed", None)),
         **_ashes_state(),
-        "thoughts": brain().thoughts_since(since),
+        "thoughts": _thoughts_es(brain().thoughts_since(since)),
         "brain": brain().status(),
     }
 
@@ -1086,7 +1112,7 @@ def spectate_state():
 @bp.route("/api/spectate/thoughts")
 def spectate_thoughts():
     since = request.args.get("since", 0, type=int)
-    return jsonify({"thoughts": brain().thoughts_since(since), "brain": brain().status()})
+    return jsonify({"thoughts": _thoughts_es(brain().thoughts_since(since)), "brain": brain().status()})
 
 
 @bp.route("/api/spectate/step", methods=["POST"])
