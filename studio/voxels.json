@@ -1129,7 +1129,7 @@
       "about": "The trench of pipes: casks in a row, filled with earth. Colours are the barrels'."
     },
     "ruin": {
-      "about": "A ruin, by what it was (studio QA, 2026-12-16): the walls in the building's own colour (the rule's 'body'), broken to uneven heights, soot at the tops, a burnt floor, fallen stones. 'tall' for two floors; 'has' adds what the sprite still shows: front (a church's front and bell gable whole), arches, millstone, wheel.",
+      "about": "A ruin, by what it was (studio QA, 2026-12-16): the walls in the building's own colour (the rule's 'body'), broken to uneven heights, soot at the tops, a burnt floor, fallen stones. 'tall' for two floors; 'has' adds what the sprite still shows: front (a church's front and bell gable whole), arches, millstone, wheel. Rebuilt 2026-12-17 (Daniel: 'just like stacks', then 'too clean to be ruins'): the wall is one broken line, and it is burnt. 'burn' says how far towards 'soot' the wall's own colour goes: 'grime' everywhere, 'patch' in stained patches, 'smoked' on the upper part, 'charred' along the broken top; over each window hole the fire's mark runs up the wall, and charred timbers lie on the floor.",
       "soot": "#3a332c",
       "floor": "#5c5348",
       "rubble": [
@@ -1143,7 +1143,13 @@
       "sand": "#b08a4a",
       "hull": "#3a2c22",
       "iron": "#2b2b2e",
-      "copper": "#b0683a"
+      "copper": "#b0683a",
+      "burn": {
+        "grime": 0.16,
+        "patch": 0.38,
+        "smoked": 0.48,
+        "charred": 0.85
+      }
     },
     "ruintower": {
       "about": "The boqueron: a squat fort tower, whole but burnt and breached. Colours are the bastion's and the ruin's."
@@ -1731,6 +1737,34 @@
         1,
         0.4
       ]
+    },
+    "smoke": {
+      "about": "Smoke and building crews in the 3D view (docs/VISTA_PLAN.md, A3), after the isometric view's (docs/FX_PLAN.md, stage 2); which houses smoke and which works are busy comes from the turn's state, never from here. A puff is a block that grows from the roof as it rises and shrinks away at the end. 'max' is the most chimney puffs at once and 'ash_max' the most from smouldering ruins; 'near' how far, in tiles, a roof may be from the house whose fire it shows; 'rise' how fast a puff climbs, tiles a second; 'drift' how fast it goes downwind in still air and 'drift_wind' how much more in a full wind; 'size' scales every puff; 'opacity' is the whole smoke's. 'colours': 'dark' a forge, a kiln or a smokehouse, 'pale' an oven or a boiling copper, 'ash' a ruin, 'dust' and 'flash' the crews'. The 1586 fire smoulders for 'smoulder_turns' turns, from 'smoulder_share' of the small burnt houses and every great one, at most 'smoulder_max' places; 'ember' and 'ember_size' are the glow under the ash, drawn while the eye is within 'ember_far' tiles. 'works': 'max' is the most dust and chips at once, 'dust_rate' the puffs of dust a second at one busy works. Placeholders until Daniel approves them.",
+      "max": 900,
+      "ash_max": 700,
+      "near": 14,
+      "rise": 0.8,
+      "drift": 0.25,
+      "drift_wind": 0.9,
+      "size": 1,
+      "opacity": 0.62,
+      "colours": {
+        "dark": "#4c4644",
+        "pale": "#b8babf",
+        "ash": "#807a76",
+        "dust": "#e2d4b6",
+        "flash": "#fffdf0"
+      },
+      "smoulder_turns": 4,
+      "smoulder_share": 0.45,
+      "smoulder_max": 110,
+      "ember": "#ff8a3a",
+      "ember_size": 0.22,
+      "ember_far": 170,
+      "works": {
+        "max": 620,
+        "dust_rate": 2.6
+      }
     }
   }
 }

@@ -37,6 +37,7 @@ const WALKABLE = new Set([1, 4, 5, 6, 7, 11, 14, 15, 16, 17]);   // as /spectate
 const T = { WATER: 0, STREET: 1, BUILDING: 2, WALL: 3 };
 const DIRS4 = [[1, 0], [0, 1], [-1, 0], [0, -1]];
 
+let STAGES = {};                                                   // /api/spectate/stages: stage -> building -> the family it is drawn as
 let MAP = null, VOX = null, SPR = {}, SIM_COLS = 80, SIM_ROWS = 48, VS = 1, COLS = 80, ROWS = 48, PLAN = false;
 let B = 0.25;                                                      // one block, in picture tiles
 let walk = null, walkList = [], state = null, lastThoughtId = 0, stepping = false, ended = null, turnStart = 0;
@@ -708,22 +709,63 @@ function strew(x0, z0, x1, z1, n, cols, key) {                      // fallen st
     box(x, 0, z, x + s, s * (0.6 + ((h >>> 20) % 3) * 0.3), z + s, cols[h % cols.length], (((h >>> 8) % 5) - 2) * 0.02);
   }
 }
+const sootMemo = new Map(), sootA = new THREE.Color(), sootB = new THREE.Color();
+function sooted(col, k) {                                            // a colour gone part of the way to soot
+  const key = col + '|' + k; let v = sootMemo.get(key);
+  if (!v) { v = '#' + sootA.set(col).lerp(sootB.set(VOX.props.ruin.soot || '#3a332c'), k).getHexString(); sootMemo.set(key, v); }
+  return v;
+}
 function buildRuin(p, H, rule) {                                    // what is left of a building: its own walls in its own colour, broken; rule.has adds what its picture still shows
   const P = VOX.props.ruin, e = 0.1, x0 = p.c + e, x1 = p.c + p.w - e, z0 = p.r + e, z1 = p.r + p.d - e, t = (P.wall_blocks || 1) * B, has = rule.has || [];
   const key = p.sprite + ':' + p.c + ',' + p.r, top = snapB(H * (rule.tall ? 0.95 : 0.8)), col = rule.body || '#8f8676', cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
   box(x0, 0, z0, x1, B * 0.25, z1, P.floor);                        // the burnt floor
-  const tall = hash(key) % 4, front = has.includes('front');        // the one corner that still stands to its height
-  ring(x0, z0, x1, z1, t, 2 * B, (k, s, i, n) => {
-    const h = hash(key + '#' + k) % 8, corner = (i === 0 || i === n - 1);
-    if (front && s === 0) return top;                               // a church's front stands whole
-    if (s === 0 && i === (n >> 1)) return 0;                        // where the door was
-    if (s === tall && i === 0) return top;
-    if (h === 0) return 0;                                          // fallen away
-    return snapB(top * (corner ? 0.75 : (rule.tall ? [0.3, 0.4, 0.5, 0.55, 0.6, 0.7, 0.85, 0.45] : [0.15, 0.25, 0.25, 0.4, 0.4, 0.55, 0.7, 0.3])[h]));
-  }).run(col, (q, h) => ((hash(key + 'j' + q) % 5) - 2) * 0.02 - (h >= top * 0.55 ? 0.05 : 0));
-  const cxs = [x0, x1 - t, x0, x0][tall], czs = [z1 - t, z0, z0, z0 + t][tall];
-  if (!front) box(cxs, top, czs, cxs + t, top + B * 0.5, czs + t, P.soot);
+  const front = has.includes('front');
+  /* The walls (Daniel, 2026-12-17: "ruins look way too weird just like stacks"). They were pieces half a tile wide,
+     each of a height of its own, so a ruin read as a clump of pillars. Now a wall is one broken line: block by
+     block its top rises and falls a little at a time, higher at the corners (which stand longest), up to the full
+     height at one back corner and down from it like a stair; one breach, the door, soot along the top, window
+     holes where the wall is still high enough to have them. Inside: a beam on the floor, a heap where the wall
+     came down. (A patch of roof left on the high corner was tried and read as a hat on a post.) */
+  const lo = rule.tall ? 0.3 : 0.24, hi = rule.tall ? 0.6 : 0.52, G = P.burn || {};
+  const noise = (sd, u) => { const a = Math.floor(u), f = u - a, v0 = hash(key + 'n' + sd + ':' + a) % 100 / 100, v1 = hash(key + 'n' + sd + ':' + (a + 1)) % 100 / 100; return v0 + (v1 - v0) * f * f * (3 - 2 * f); };
+  const kc = hash(key) % 3, tallAt = [[[1, 0], [2, 1]], [[2, 0], [3, 0]], [[0, 0], [3, 1]]][kc];   // the back corner that stands: for each wall that meets it, which end
+  const bs = 1 + hash(key + 'b') % 3, bu = 0.3 + (hash(key + 'u') % 40) / 100;                       // the breach: never the street face, which has the door
+  const sides = [[x0, x1, z1 - t, z1, 1], [z0, z1 - t, x1 - t, x1, 0], [x0, x1 - t, z0, z0 + t, 1], [z0 + t, z1 - t, x0, x0 + t, 0]];   // [from, to, across from, across to, runs along x]
+  let heap = null;
+  sides.forEach(([a0, a1, c0, c1, ax], sd) => {
+    const len = a1 - a0, n = Math.max(1, Math.round(len / B)), end = (tallAt.find(q => q[0] === sd) || [0, -1])[1];
+    for (let i = 0; i < n; i++) {
+      const u = (i + 0.5) / n, a = a0 + len * i / n, b = a0 + len * (i + 1) / n, de = Math.min(u, 1 - u) * len;
+      let h = top * (lo + (hi - lo) * noise(sd, u * len) + 0.16 * Math.max(0, 1 - de / 0.6));
+      if (end >= 0) h = Math.max(h, top * 0.9 - Math.abs(u - end) * len * 0.45);                       // down from the standing corner a little at a time: a slope of broken wall, not a spike
+      if (front && sd === 0) h = top;                                                               // a church's front stands whole
+      else if (sd === 0 && Math.abs(u - 0.5) * len < B) h = 0;                                      // where the door was
+      else if (sd === bs && Math.abs(u - bu) * len < 1.6 * B && !(end >= 0 && Math.abs(u - end) * len < 3 * B)) { h = 0; heap = heap || (ax ? [a0 + len * bu, (c0 + c1) / 2] : [(c0 + c1) / 2, a0 + len * bu]); }
+      h = Math.min(top, snapB(h));
+      if (h < B) continue;
+      // Burnt, not only broken (Daniel, 2026-12-17: "look too clean to be ruins"): the whole wall is grimed, in
+      // patches more; the upper part is smoked darker, and the broken top is charred.
+      const jit = ((hash(key + 'j' + sd + ':' + (i >> 1)) % 5) - 2) * 0.012, cap = h > 2 * B ? B * 0.5 : 0, patch = hash(key + 'p' + sd + ':' + (i >> 2)) % 4 === 0;
+      const put = (y0, y1, j, col2) => { if (y1 > y0) { if (ax) box(a, y0, c0, b, y1, c1, col2, j); else box(c0, y0, a, c1, y1, b, col2, j); } };
+      const grime = G.grime == null ? 0.16 : G.grime, mid = cap ? Math.max(B, snapB((h - cap) * (0.45 + 0.2 * noise(sd + 7, u * len)))) : h;
+      put(0, mid, jit, sooted(col, patch ? (G.patch == null ? 0.38 : G.patch) : grime));
+      put(mid, h - cap, jit, sooted(col, G.smoked == null ? 0.48 : G.smoked));
+      if (cap) put(h - cap, h, jit, sooted(col, G.charred == null ? 0.85 : G.charred));
+      if (sd < 2 && i % 4 === 2 && i < n - 1 && h >= 4.5 * B && !(front && sd === 0)) for (let y = 2 * B; y + 2.5 * B <= h; y += 4 * B) {   // a window hole, on the two faces the eye sees
+        if (ax) box(a + B * 0.1, y, c1, b - B * 0.1, y + 1.5 * B, c1 + 0.02, P.soot); else box(c1, y, a + B * 0.1, c1 + 0.02, y + 1.5 * B, b - B * 0.1, P.soot);
+        const lick = Math.min(h - cap, y + 3 * B);                                                // where the fire came out of the window and up the wall
+        if (lick > y + 1.5 * B) { if (ax) box(a - B * 0.1, y + 1.5 * B, c1, b + B * 0.1, lick, c1 + 0.015, sooted(col, 0.8)); else box(c1, y + 1.5 * B, a - B * 0.1, c1 + 0.015, lick, b + B * 0.1, sooted(col, 0.8)); }
+      }
+    }
+  });
+  if (heap) { const r = 1.5 * B; box(heap[0] - r, 0, heap[1] - r, heap[0] + r, B * 0.75, heap[1] + r, P.rubble[0], -0.03); box(heap[0] - r * 0.55, B * 0.75, heap[1] - r * 0.55, heap[0] + r * 0.55, B * 1.25, heap[1] + r * 0.55, P.rubble[2], 0.02); }   // the wall that came down
   if (x1 - x0 > 6 * B) box(x0 + 2 * B, B * 0.25, cz, x1 - 2 * B, B * 0.75, cz + B * 0.5, P.beam);
+  for (let k = 0, n = Math.max(2, Math.round(p.w * p.d * 0.75)); k < n; k++) {                      // charred timbers where the roof came down, lying both ways
+    const hk = hash(key + 'c' + k), L = B * (2 + hk % 3), wx = x1 - x0 - 2 * t - L, wz = z1 - z0 - 2 * t - L;
+    if (wx <= 0 || wz <= 0) continue;
+    const bx = x0 + t + ((hk >>> 4) % 97) / 97 * wx, bz = z0 + t + ((hk >>> 12) % 89) / 89 * wz, y = B * 0.25 + ((hk >>> 20) % 2) * B * 0.3;
+    if (hk & 1) box(bx, y, bz, bx + L, y + B * 0.35, bz + B * 0.35, P.beam, ((hk >>> 8) % 3) * 0.03); else box(bx, y, bz, bx + B * 0.35, y + B * 0.35, bz + L, P.beam, ((hk >>> 8) % 3) * 0.03);
+  }
   if (front) {                                                      // the bell gable over the front, the door, a round window, soot over the door
     box(cx - 2 * B, top, z1 - t, cx + 2 * B, top + 2.5 * B, z1, col, 0.02); box(cx - B, top + 2.5 * B, z1 - t, cx + B, top + 3.5 * B, z1, col, 0.02);
     for (const d of [-1, 1]) box(cx + d * B - B * 0.4, top + B * 0.5, z1, cx + d * B + B * 0.4, top + 2 * B, z1 + 0.02, P.soot);
@@ -1411,10 +1453,14 @@ function mover(kind, n0, p) {                                       // what was 
 }
 function buildPlacements() {
   if (!MAP.wall_runs || MAP.wall_runs.some(r => r && r.length)) for (const g of MAP.gates || []) { const x = g[0] * VS + 0.5, z = g[1] * VS + 0.5; lamp(x - 0.1, 1.3, z - 0.1, x + 0.1, 1.55, z + 0.1, (g[0] * 31 + g[1]) % 1000, true); }   // a torch at each gate, once the wall stands
-  for (const p of MAP.placements || []) {
-    const sp = SPR[p.sprite];
+  for (const p0 of MAP.placements || []) {
+    const sp = SPR[p0.sprite];
     if (!sp || sp.kind === 'people') continue;
-    const H = heightOf(p, sp);
+    const H = heightOf(p0, sp);
+    // The 1586 layer: a building that is burnt, in ruins or going up is built as the burnt house, the ruin or the
+    // works of its own family (the server's table, the one the isometric page's stage pictures come from), on its
+    // own plot and at its own height. Before, only a sprite named so was; an ordinary house was built whole.
+    const fam = p0.stage && (STAGES[p0.stage] || {})[p0.sprite], p = fam ? Object.assign({}, p0, { sprite: fam }) : p0;
     const shape = SHAPES[ruleFor(p.sprite).shape];
     if (shape) {
       shape(p, H, ruleFor(p.sprite));
@@ -1619,6 +1665,7 @@ function applyState(s, first) {
   seasonForced = forced === 'dry' || forced === 'rainy' ? forced : '';
   seasonRainy = (W.season || 1) >= (VOX.light.rainy_from || 3); squalls = W.rain || [];
   pickLight(first);
+  setFx(s);
   online = true; renderHud(); renderTurn(s);
   takeThoughts(s.thoughts);
 }
@@ -1808,6 +1855,174 @@ function updateMovers(now, still) {                                 // ships rid
     }
   }
   moverMesh.instanceMatrix.needsUpdate = true;
+}
+/* Smoke and crews (docs/VISTA_PLAN.md, A3; the rules are those of the isometric page, docs/FX_PLAN.md stage 2).
+   Smoke rises from the houses the server lists each turn as having made something over a fire: from the roof of a
+   building of that trade if one stands near the house, else of the nearest roofed building; never from a ruin, a
+   shell or a works. On the 1586 layer the burnt town smoulders for its first turns, with embers under the ash. At
+   a works the server lists as busy (a turn of work paid, its materials in hand) there is dust at its foot and now
+   and then a hammer's blow on the frame, a flash and a few pale chips; by day only, and not in a squall. All of it
+   is small blocks, like the rest of the town: a puff grows as it rises and shrinks away at the end. ?smoke=0: none.
+   Numbers and colours in voxels.json, weather.smoke. */
+const FXS = Q.get('smoke') !== '0';
+const SMOKE_BY = {                                       // a building of the right trade, if one is near the house
+  bread: ['panaderia'], molasses: ['trapiche'], rum: ['destileria'], quina_extract: ['botica'],
+  smoked_fish: ['ahumadero', 'saladero', 'pesquera'], cured_meat: ['ahumadero', 'matadero'], sausages: ['ahumadero', 'matadero'],
+  iron_ingots: ['fundicion'], tools: ['fundicion', 'taller'], gold_bar: ['fundicion', 'casa_moneda'], gold_coin: ['casa_moneda', 'fundicion'],
+};
+const NO_CHIMNEY = /^(muralla|baluarte|puerta|garita|torreon|castillo|iglesia|catedral|convento|fuente|pozo|cruz|rollo|puesto|barriles|cajas|fardos|sacos|ancla|canon|bateria|grua|cabria|muelle|farol|cerca|empalizada|solar|escombros|materiales|piedras|andamio|ruina|obra|boca|trinchera|tinas|secadero|horca|carreta|palma|arbusto|ceiba|cuartel|hospital|aduana|cabildo|palacio|casa_gobierno|mercado|tinglado|galeon|galera|balandra|bote|canoa|patache|barca|barco)/;
+let fxMesh = null, emberMesh = null, smokeSrc = [], workSites = [], fxWarm = false, fxSeed = 12345;
+const puffs = [], bits = [], fxCol = new THREE.Color();
+const fxRand = () => (fxSeed = (fxSeed * 1664525 + 1013904223) >>> 0) / 4294967296;   // its own run of numbers, so a fixed picture comes out the same each time
+function topOf(p) {                                                  // the highest block standing on a building's plot: where its smoke leaves it, where the frame is being raised
+  if (p.fxTop) return p.fxTop;
+  let best = null;
+  for (const b of boxes) {
+    const x = (b[0] + b[3]) / 2, z = (b[2] + b[5]) / 2;
+    if (x < p.c || x > p.c + p.w || z < p.r || z > p.r + p.d) continue;
+    if (!best || b[4] > best[1]) best = [x, b[4], z];
+  }
+  return (p.fxTop = best || [p.c + p.w / 2, 1, p.r + p.d / 2]);
+}
+function standsAt(x, z) {                                            // the top of whatever is built over one spot (the ground if nothing is): ash and embers sit on something, never in the air (Daniel, 2026-12-17: "cathedral has embers floating")
+  let y = 0;
+  for (const b of boxes) if (x >= b[0] && x <= b[3] && z >= b[2] && z <= b[5] && b[4] > y) y = b[4];
+  return y;
+}
+function chimneyFor(c, r, good, taken) {
+  const want = SMOKE_BY[good] || [], near = ((VOX.weather || {}).smoke || {}).near || 14;
+  let best = null, bs = 1e9;
+  for (const p of MAP.placements || []) {
+    const sp = SPR[p.sprite];
+    if (!sp || sp.kind === 'people' || p.ship || sp.kind === 'ships' || taken.has(p)) continue;
+    if (p.stage && p.stage !== 'descuidada') continue;               // no fire in a ruin, a shell or a frame still being raised
+    const d = Math.abs(p.c + p.w - c) + Math.abs(p.r + p.d - r), fits = want.some(w => p.sprite.startsWith(w));
+    if (d > near * (fits ? 3 : 2)) continue;                         // a bakery a street further off still wins over a house next door
+    if (!fits && NO_CHIMNEY.test(p.sprite)) continue;
+    const score = d - (fits ? near : 0);
+    if (score < bs) { bs = score; best = p; }
+  }
+  return best;
+}
+function setFx(s) {
+  const K = (VOX.weather || {}).smoke || {};
+  const old = new Map(workSites.map(w => [w.key, w])), had = new Map(smokeSrc.map(q => [q.key, q.acc]));
+  smokeSrc = []; workSites = [];
+  if (!FXS || SHEET || !MAP || !s) return;
+  const taken = new Set();
+  for (const sm of s.smoke || []) {
+    const a = actors.get(sm.name);
+    if (!a || !a.home) continue;
+    const p = chimneyFor(a.home[0], a.home[1], sm.good, taken);
+    if (!p) continue;                                                // no roof near (a kiln out in the fields): no smoke from bare ground
+    taken.add(p);
+    const t = topOf(p), key = 'c' + p.c + ',' + p.r;
+    smokeSrc.push({ key, x: t[0], y: t[1], z: t[2], n: sm.n || 0.5, tone: sm.tone === 'pale' ? 'pale' : 'dark', acc: had.has(key) ? had.get(key) : fxRand() });
+  }
+  const left = s.year ? Math.max(0, 1 - (Math.max(1, s.turn || 0) - 1) / (K.smoulder_turns || 4)) : 0;   // the 1586 fire, dying down
+  if (left > 0) {
+    let k = 0;
+    for (const p of MAP.placements || []) {
+      if (p.stage !== 'chamuscada' && p.stage !== 'en_ruinas') continue;
+      const big = p.w * p.d >= 20;                                   // a church or a great house: it always smokes, from several places
+      if ((!big && (hash('ash' + p.c + ',' + p.r) % 100) >= (K.smoulder_share == null ? 45 : K.smoulder_share * 100)) || k >= (K.smoulder_max || 110)) continue;
+      const m = big ? Math.min(3, 1 + Math.floor(p.w * p.d / 30)) : 1, t = topOf(p);
+      for (let j = 0; j < m; j++, k++) {
+        const f = m > 1 ? 0.25 + 0.5 * j / (m - 1) : 0.5, key = 'a' + p.c + ',' + p.r + ',' + j;
+        const sx = m > 1 ? p.c + p.w * f : t[0], sz = m > 1 ? p.r + p.d * (1 - f) : t[2];
+        smokeSrc.push({ key, x: sx, y: m > 1 ? standsAt(sx, sz) : t[1], z: sz, n: 0.35 + 0.4 * left, tone: 'ash', smoulder: true, glow: left, acc: had.has(key) ? had.get(key) : fxRand() });
+      }
+    }
+  }
+  const want = new Set((s.works_busy || []).map(([c, r, w, d]) => (c + w) + ',' + (r + d)));
+  for (const p of MAP.placements || []) {                            // a site still at work keeps its count from one turn to the next
+    const key = (p.c + p.w) + ',' + (p.r + p.d);
+    if (p.stage !== 'en_obra' || !want.has(key)) continue;
+    const prev = old.get(key);
+    workSites.push(prev ? Object.assign(prev, { p, top: topOf(p) }) : { key, p, top: topOf(p), dust: fxRand(), blow: 0.5 + 2.5 * fxRand() });
+  }
+}
+function stepFx(dt, now) {
+  const K = (VOX.weather || {}).smoke || {}, max = K.max || 900, ashMax = K.ash_max || 700, drift = (K.drift == null ? 0.25 : K.drift) + (K.drift_wind == null ? 0.9 : K.drift_wind) * WIND;
+  const size = K.size == null ? 1 : K.size, rise = K.rise == null ? 0.8 : K.rise;
+  const reach = Math.max(45, camera.position.distanceTo(controls.target) * 1.1), tx = controls.target.x, tz = controls.target.z;
+  for (const s of smokeSrc) {
+    if (s.smoulder && Math.abs(s.x - tx) + Math.abs(s.z - tz) > reach * 1.4) continue;   // a ruin far from what the eye looks at puffs nothing, so those in view have their share
+    s.acc += dt * (s.smoulder ? 2 + 2.5 * s.n : 1.2 + 3 * s.n);      // ash comes thick and low: a ruin smokes all over, a chimney in a line
+    while (s.acc >= 1 && puffs.length < (s.smoulder ? ashMax : max + ashMax)) {
+      s.acc -= 1;
+      puffs.push({ x: s.x + (fxRand() - 0.5) * 0.08, y: s.y, z: s.z + (fxRand() - 0.5) * 0.08, age: 0, life: (s.smoulder ? 6 : 7) + 5 * s.n + fxRand() * 2,
+        r0: (0.08 + 0.04 * s.n) * size, r1: ((s.smoulder ? 0.22 : 0.26) + (s.smoulder ? 0.22 : 0.28) * s.n) * (0.8 + 0.4 * fxRand()) * size, tone: s.tone,
+        vx: (fxRand() - 0.5) * 0.25, vz: (fxRand() - 0.5) * 0.25, rise: rise * (s.smoulder ? 0.55 + 0.4 * fxRand() : 1 + 0.45 * fxRand()), wob: fxRand() * 6.28 });
+    }
+    if (s.acc > 1) s.acc = 1;
+  }
+  for (let i = puffs.length - 1; i >= 0; i--) {
+    const q = puffs[i]; q.age += dt;
+    const k = q.age / q.life;
+    if (k >= 1) { puffs[i] = puffs[puffs.length - 1]; puffs.pop(); continue; }
+    q.y += dt * q.rise * (1 - 0.5 * k);                              // it rises, slower as it cools
+    q.x += dt * (drift * (0.25 + k) + q.vx * k) + Math.sin(now / 700 + q.wob) * dt * 0.08; q.z += dt * (drift * 0.4 * (0.25 + k) + q.vz * k);
+  }
+  const day = DAYP > 0.08 && DAYP < 0.82 && RAIN < 0.35, W = K.works || {}, cap = W.max || 620;   // crews stop at dusk and for a squall
+  for (const w of workSites) {
+    if (!day) continue;
+    const p = w.p;
+    w.dust += dt * (W.dust_rate == null ? 2.6 : W.dust_rate);
+    while (w.dust >= 1 && bits.length < cap) {
+      w.dust -= 1;
+      const front = fxRand() < p.w / (p.w + p.d), u = 0.1 + 0.8 * fxRand();   // at its foot, on the two sides the eye sees
+      bits.push({ x: front ? p.c + p.w * u : p.c + p.w + 0.05, y: 0.06, z: front ? p.r + p.d + 0.05 : p.r + p.d * u, vx: (fxRand() - 0.5) * 0.25 + drift * 0.5, vy: 0.1 + 0.08 * fxRand(), vz: (fxRand() - 0.5) * 0.25, g: 0,
+        age: 0, life: 2.5 + 2 * fxRand(), r0: 0.08, r1: 0.24 + 0.16 * fxRand(), tone: 'dust' });
+    }
+    if (w.dust > 1) w.dust = 1;
+    w.blow -= dt;
+    if (w.blow <= 0 && bits.length < cap - 8) {                      // a blow of the hammer somewhere on the frame
+      w.blow = 0.8 + 1.2 * fxRand();
+      const x = p.c + p.w * (0.15 + 0.7 * fxRand()), z = p.r + p.d * (0.15 + 0.7 * fxRand()), y = w.top[1] * (0.6 + 0.4 * fxRand());
+      bits.push({ x, y, z, vx: 0, vy: 0, vz: 0, g: 0, age: 0, life: 0.15, r0: 0.2, r1: 0.2, tone: 'flash' });
+      for (let n = 4 + Math.floor(3 * fxRand()), j = 0; j < n; j++)
+        bits.push({ x, y, z, vx: (fxRand() - 0.5) * 1.3, vy: 0.7 + 0.9 * fxRand(), vz: (fxRand() - 0.5) * 1.3, g: 3.2, age: 0, life: 0.9 + 0.4 * fxRand(), r0: 0.06, r1: 0.06, tone: 'chip' + (j % 3) });
+    }
+  }
+  for (let i = bits.length - 1; i >= 0; i--) {
+    const q = bits[i]; q.age += dt;
+    if (q.age >= q.life) { bits[i] = bits[bits.length - 1]; bits.pop(); continue; }
+    q.vy -= q.g * dt; q.x += q.vx * dt; q.y = Math.max(0.03, q.y + q.vy * dt); q.z += q.vz * dt;
+  }
+}
+function updateFx(dt, now) {
+  if (!FXS || SHEET) return;
+  const K = (VOX.weather || {}).smoke || {}, cap = (K.max || 900) + (K.ash_max || 700) + ((K.works || {}).max || 620);
+  if (!fxMesh) {
+    fxMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ transparent: true, opacity: K.opacity == null ? 0.62 : K.opacity, depthWrite: false }), cap);
+    fxMesh.frustumCulled = false; fxMesh.setColorAt(0, fxCol.set('#ffffff')); fxMesh.count = 0; scene.add(fxMesh);   // the colours are made before the first frame, or the shader is built without them and every block is white
+    emberMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: K.ember || '#ff8a3a', fog: false }), 130);
+    emberMesh.frustumCulled = false; emberMesh.count = 0; scene.add(emberMesh);
+  }
+  if (!SHOT) stepFx(dt, now);
+  else if (!fxWarm && smokeSrc.length + workSites.length) { fxWarm = true; for (let i = 0; i < 160; i++) stepFx(0.1, i * 100); }   // a fixed picture is paused: the plumes are grown once, then held
+  const C = K.colours || {}, col = { dark: C.dark || '#4c4644', pale: C.pale || '#b8babf', ash: C.ash || '#807a76', dust: C.dust || '#e2d4b6', flash: C.flash || '#fffdf0', chip0: '#f3e2b4', chip1: '#e6c98e', chip2: '#fff3d0' };
+  let n = 0;
+  for (const q of puffs) {
+    if (n >= cap) break;
+    const k = q.age / q.life, sz = Math.max(0.001, (q.r0 + (q.r1 - q.r0) * Math.sqrt(k)) * (k > 0.6 ? (1 - k) / 0.4 : 1));   // no fading by block: it shrinks away
+    vP.set(q.x, q.y + sz / 2, q.z); vS.set(sz, sz, sz); fxMesh.setMatrixAt(n, m4.compose(vP, q0, vS)); fxMesh.setColorAt(n++, fxCol.set(col[q.tone]));
+  }
+  for (const q of bits) {
+    if (n >= cap) break;
+    const k = q.age / q.life, sz = Math.max(0.001, (q.r0 + (q.r1 - q.r0) * Math.sqrt(k)) * (q.tone === 'dust' && k > 0.5 ? (1 - k) / 0.5 : 1));
+    vP.set(q.x, q.y + sz / 2, q.z); vS.set(sz, sz, sz); fxMesh.setMatrixAt(n, m4.compose(vP, q0, vS)); fxMesh.setColorAt(n++, fxCol.set(col[q.tone] || col.dust));
+  }
+  fxMesh.count = n; fxMesh.instanceMatrix.needsUpdate = true; if (fxMesh.instanceColor) fxMesh.instanceColor.needsUpdate = true;
+  fxMesh.material.color.setScalar(1 - 0.6 * NIGHT);                  // unlit, so the night has to be told to it
+  let e = 0;
+  if (camera.position.distanceTo(controls.target) < (K.ember_far || 170)) for (const s of smokeSrc) {   // embers under the ash, flickering; from far off too small to see
+    if (!s.glow || e >= 130) continue;
+    const f = Math.max(0.05, s.glow * (0.6 + 0.4 * Math.sin(now / 180 + s.z * 3.7) * Math.sin(now / 470 + s.x))), sz = (K.ember_size || 0.22) * f;
+    vP.set(s.x, s.y + sz * 0.3, s.z); vS.set(sz * 1.6, sz * 0.6, sz * 1.6);   // lying on what it burns emberMesh.setMatrixAt(e++, m4.compose(vP, q0, vS));
+  }
+  emberMesh.count = e; emberMesh.instanceMatrix.needsUpdate = true;
 }
 function updateSplashes(now) {                                      // where the rain lands: a small pale square that opens and is gone, on the ground and on the sea
   const R = (VOX.weather || {}).rain || {}, want = R.splashes == null ? 500 : R.splashes;
@@ -2104,12 +2319,13 @@ let reloading = false;
 async function reloadMap() {                                       // the 1586 layer changed the town
   if (reloading) return;
   reloading = true;
-  try { await loadMap(); } finally { reloading = false; }
+  try { await loadMap(); if (state) setFx(state); } finally { reloading = false; }   // the plumes and the crews move to the new houses
 }
 
 async function boot() {
   resize();
-  const [vox, bmeta] = await Promise.all([getJSON('/api/spectate/voxels'), getJSON('/static/buildings.json')]);
+  const [vox, bmeta, stg] = await Promise.all([getJSON('/api/spectate/voxels'), getJSON('/static/buildings.json'), getJSON('/api/spectate/stages').catch(() => ({}))]);
+  STAGES = Q.get('stages') === '0' ? {} : (stg || {});               // ?stages=0: every house whole, as before
   VOX = vox; B = VOX.scale.block; SPR = (bmeta && bmeta.sprites) || {};
   SHADOW_MODE = Q.get('shadows') || (VOX.light.shadows || {}).redraw || 'once';
   SHADOW_ONCE = SHADOW_MODE !== 'frame';
@@ -2130,6 +2346,7 @@ async function boot() {
   }
   await loadMap();
   (SHOTS[SHOT] || SHOTS[Q.get('view')] || goPlaza)();
+  if (Q.get('at')) { const [c, r, d] = Q.get('at').split(',').map(Number); if (isFinite(c) && isFinite(r)) look(c, r, d || 40); }   // ?at=column,row,distance: the eye on any spot of the map, for a picture of one house
   if (Q.get('follow') === '1') setFollow(true);
   spawnCrowd();
   state = await getJSON('/api/spectate/state?since=0');
@@ -2152,7 +2369,7 @@ async function boot() {
     if (!paused && !stepping && now - turnStart > SPEED * 1000) step();
     if (MOVE) for (const a of actors.values()) moveActor(a, dt, now, now);
     if (follow) updateFollow(dt, now);
-    updateWeather(dt, now); updateNight(now); updateClouds(dt); if (!SHOT) seaU.uSeaT.value = now / 1000; updateMovers(now, !!SHOT && Q.get('wind') !== '1'); updateSplashes(now);   // a fixed shot holds ships and trees still, so two pictures can be compared (?wind=1 to see them moved)
+    updateWeather(dt, now); updateNight(now); updateClouds(dt); if (!SHOT) seaU.uSeaT.value = now / 1000; updateMovers(now, !!SHOT && Q.get('wind') !== '1'); updateSplashes(now); updateFx(dt, now);   // a fixed shot holds ships and trees still, so two pictures can be compared (?wind=1 to see them moved)
     if (MUSIC) Music.setMood({ night: SPEED >= 45 && DAYP > 0.84, busy: Math.min(1, ((state && state.trades) || []).length / 6) });
     if (AMB) Ambience.setMood({ wind: WIND, rain: RAIN, night: DAYP > 0.86, dawn: DAYP < 0.12, ...placeNear(), music: MUSIC && Music.state() === 'on' && !Music.resting() });
     easeLight(Math.min(1, dt * 0.8));

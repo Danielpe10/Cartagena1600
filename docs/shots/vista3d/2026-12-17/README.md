@@ -278,6 +278,86 @@ isometric page; the ticker repeats the simulation's own news lines, and some of 
 (`cut_timber`), which is the server's text, not the page's; nothing was tried at 1366 by 768, where the top bar
 may not fit; the help line still lies over the picture. Not through studio QA.
 
+## Smoke and crews (plan A3, `docs/VISTA_PLAN.md`)
+
+Committed at Daniel's word, 2026-12-17 ("much better commit and continue", said of the burnt ruins; the puffs'
+look was not ruled on by itself). The rules are the isometric page's (`docs/FX_PLAN.md`, stage 2); the look is new, since
+this view is made of blocks: a puff is a block that grows as it rises and shrinks away at the end.
+
+- Smoke from the houses the server lists each turn as having made something over a fire, pale or dark as the
+  server says: from the top of a building of that trade if one stands near the house, else of the nearest
+  roofed building; never from a ruin, a shell or a works.
+- On the 1586 layer the burnt town smoulders for its first four turns, less each turn, with an ember under the
+  ash; a great building from several places.
+- At a works the server lists as busy: dust at its foot on the two sides the eye sees, and now and then a
+  hammer's blow, a flash and a few pale chips. By day only, and not in a squall.
+- `?smoke=0` turns all of it off. `?at=column,row,distance` is new too: it puts the eye on any spot of the map,
+  which is how these pictures were taken. Numbers and colours: `weather.smoke` in `studio/voxels.json`.
+
+`38_smoke_before_after_chimneys.jpg` (Daniel's running game, turn 146, the bakery's pale plume and a dark one;
+before on the left), `39_smoke_dark_chimney.jpg`, `40_smoke_night.jpg`, and from a test server started with
+`--start 1586`, turn 4: `41_smoke_1586_cathedral_turn4.jpg`, `42_crews_1586_turn4.jpg`. Software renders, paused;
+the plumes are grown for sixteen seconds and then held.
+
+Measured in `41`: ash over a roof reads `#7c6f68` to `#7e7671`, a mid grey. Frame time, `fps3d_smoke_run1.json`
+(`node tools/qa/fps3d.mjs <server> smoke`, AMD Radeon 610M, one run): with and without smoke, plaza 10.0 and
+9.8 ms, then 10.3 and 11.2; among the ruins 9.9 and 10.6; whole city 24.6 and 23.9. No cost that one run can
+tell from the noise. A live run of 15 turns at a works, a turn every four seconds: no page errors.
+
+Not done, and known:
+- The houses drawn whole on the 1586 layer, found here, are mended in the next section.
+- Crews at night and in a squall were checked in the code only: no works was busy when the night picture was
+  taken.
+- A kiln out in the fields with no roof near still makes no smoke, as on the isometric page.
+- One frame-time run, not two. Nothing seen in motion by me beyond the error count; the pictures are stills.
+- The numbers reach a running server only when it is started again; the page's own defaults are the same.
+- Not through studio QA.
+
+## Burnt, ruined and unfinished houses on the 1586 layer
+
+Approved by Daniel, 2026-12-17 ("much better", after the ruins were rebuilt and burnt and the embers seated).
+Daniel, 2026-12-17: "we need to fix this and show ruined and building houses on 3d".
+Until now this view built a ruin, a works or a burnt house only where the sprite's own name said so; the 1586
+layer says it another way (an ordinary house with a state: burnt, in ruins, going up), so the whole burnt town
+stood sound. Now a building in one of those states is built as the burnt house, the ruin or the works of its own
+family, on its own plot and at its own height. The families are the art pipeline's own tables
+(`tools/art/ashes.py`), the ones the isometric page's pictures come from, read through a new read-only route,
+`/api/spectate/stages`; nothing was added to the kit. A neglected house stays a whole house, as on the
+isometric page. `?stages=0` builds every house whole again. A server already running must be started again to
+have the route; without it the page builds as before.
+
+`43_stages_before_after_houses.jpg`, `44_stages_before_after_cathedral.jpg` (before on the left; a test server
+started with `--start 1586`, turn 3; the cathedral shot open, a church going up behind it, ash and embers),
+`45_stages_works_and_crews.jpg`, `46_stages_whole_town.jpg`. Software renders, paused.
+
+**The ruin itself was rebuilt the same day.** Daniel, on the first live look: "houses under construction look
+okey but ruins look way too weird just like stacks". A ruin's wall was pieces half a tile wide, each of a height
+of its own, so it read as a clump of pillars. Now the wall is one broken line: its top rises and falls a block
+at a time, higher at the corners, up to nearly the full height at one back corner and down from it in a slope;
+one breach with its heap, the door, soot along the top, window holes where the wall is still high enough. A
+patch of roof on the high corner and a fallen rafter were tried and taken out: they read as a hat on a post.
+`43` and `44` show the new ruin; `47_ruin_first_try_and_now_close.jpg` has the roof-patch try on the left and
+what stands now on the right. The pillar ruin Daniel saw is not kept as a picture. This is every ruin's shape,
+so the ruin sprites of the contact sheet changed with it; one page of the sheet was opened and built, the rest
+were not looked at.
+
+**Then burnt, and the embers seated.** Daniel on the second look: "look too clean to be ruins", and "cathedral
+has embers floating". The ruin's walls now go part of the way to soot (`props.ruin.burn` in
+`studio/voxels.json`): grimed all over, stained in patches, smoked on the upper part, charred along the broken
+top; the fire's mark runs up the wall over each window hole, and charred timbers lie on the floor.
+`48_ruin_clean_and_burnt_close.jpg`: clean on the left, burnt on the right. The embers floated because a great
+building's ash was set at fixed places over its plot, in the air where the roof is gone; each is now seated on
+whatever block stands under it, or on the ground (`49_cathedral_embers_seated.jpg`). In that picture no ember
+shows: those inside the nave are hidden by the walls from this side, which was not looked at from another.
+
+Checked: a new test (`tests/test_ashes_view.py`) holds the route to the art tables and proves the kit can build
+every family the route names; that file, the kit's and the structure's pass, 26 tests. A live run of 15 turns
+among the ruins, a turn every four seconds: no page errors.
+
+Not done: no frame-time figures (a ruin is fewer blocks than a house, a works more); a ruin or works still does
+not take after its own building beyond its family, height and plot; the wall's own stages were not looked at;
+where people may walk was not changed, so nobody walks into a ruin. Not through studio QA.
+
 ## Not done
 
 - Plot, ochre and rose walls, white and blue walls: each waits on a ruling of Daniel's (the QA note,

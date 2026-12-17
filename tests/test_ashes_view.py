@@ -341,3 +341,30 @@ def test_a_site_works_only_in_a_turn_its_work_went_forward(city, sim):
     w["turns_left"] -= 1                               # a turn of work done
     busy, obra = busy_and_obra(5)
     assert busy and busy == obra
+
+
+def test_the_3d_view_is_told_each_buildings_family_in_every_stage():
+    """/api/spectate/stages: the 3D view builds a burnt house, a ruin or a works from the same tables as the stage
+    pictures of /spectate, and has a way to build every family named (a rule of the kit, or a burnt house)."""
+    for mod in ("flask", "PIL", "numpy"):                    # the server and the art pipeline; CI installs pytest only
+        pytest.importorskip(mod)
+    from flask import Flask
+    from c1600.server import spectate
+    sys.path.insert(0, os.path.join(ROOT, "tools", "art"))
+    import ashes
+    app = Flask(__name__)
+    app.register_blueprint(spectate.bp)
+    t = app.test_client().get("/api/spectate/stages").get_json()
+    assert set(t) == {"chamuscada", "en_ruinas", "en_obra"}
+    assert t["chamuscada"]["casa_balcon"] == "chamuscada_casa_alta"
+    assert t["en_ruinas"]["casa_balcon"] == "ruina_casa_alta"
+    assert t["en_obra"]["casa_balcon"] == "obra_casa_alta"
+    for family, of in ashes.WORKS_OF.items():                  # the drawn works first, the plain shell only where there is none
+        assert all(t["en_obra"][sid] == family for sid in of)
+    with open(os.path.join(ROOT, "studio", "voxels.json"), encoding="utf-8") as f:
+        vox = json.load(f)
+    rules = [pre for r in vox["kinds"]["rules"] if r.get("shape") for pre in r["prefix"]]
+    burnt = [pre for k in vox["kit"]["houses"] if k.get("scorched") for pre in k["prefix"]]
+    for stage, table in t.items():
+        for family in set(table.values()):
+            assert any(family.startswith(pre) for pre in (burnt if stage == "chamuscada" else rules)), (stage, family)

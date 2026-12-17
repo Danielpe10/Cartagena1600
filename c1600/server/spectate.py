@@ -501,6 +501,31 @@ def spectate_voxels():
     return resp
 
 
+@bp.route("/api/spectate/stages")
+def spectate_stages():
+    """For the 3D view: which drawn family a building takes in each stage of the 1586 layer, as the stage pictures
+    of /spectate do (spectate_stage_sprite): burnt -> the scorched house of its family, in ruins -> the ruin of its
+    family, going up -> its drawn works, else its plain shell. A building with no family is not listed and stays
+    as it is. Read-only; the tables are tools/art/ashes.py's, so the two views cannot drift apart."""
+    try:
+        art = os.path.join(_ROOT, "tools", "art")
+        if art not in sys.path:
+            sys.path.insert(0, art)
+        import ashes
+
+        def table(*families):
+            out = {}
+            for fam in families:                              # the first table that names a building wins
+                for family, of in fam.items():
+                    for sid in of:
+                        out.setdefault(sid, family)
+            return out
+        return jsonify({"chamuscada": table(ashes.SCORCHED_OF), "en_ruinas": table(ashes.RUIN_OF),
+                        "en_obra": table(ashes.WORKS_OF, ashes.RUIN_OF)})
+    except Exception:                                         # no art pipeline in this copy: the view draws as before
+        return jsonify({})
+
+
 # ---------------------------------------------------------------------------
 # Buildings as objects: fill every BUILDING block of the map with sprites
 # ---------------------------------------------------------------------------
