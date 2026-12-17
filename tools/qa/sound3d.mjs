@@ -16,7 +16,8 @@
 // sound with its place and side), sound3d_summary.json and the pictures into out_dir (default logs/vista3d_sound).
 //
 // What the summary checks: every salute asked was fired; three guns each from a ship that was still there; no two
-// salutes closer than the ambience's own limit (150 s); no short sound starting inside a salute; the two audio
+// salutes closer than the ambience's own limit (150 s); no short sound starting inside a salute; one sound at a
+// time; no sound over a song (static/ambience.js waits for the music's rests); the two audio
 // clocks within a second of the wall clock over the run (the music's clock fell 8 minutes behind in an hour once,
 // docs/VISTA_PLAN.md C4); no page errors; the page's memory not climbing without end.
 import { spawn } from 'node:child_process';
@@ -77,10 +78,10 @@ const SAMPLE = `(async () => {
   return { wall: Date.now(), page: performance.now(), visible: document.visibilityState, fps: n / ((performance.now() - n0) / 1000),
     heap: performance.memory ? performance.memory.usedJSHeapSize : null, amb_state: window.Ambience ? Ambience.state() : null,
     amb: A, music: window.Music && Music.debug ? Music.debug() : null, near: S.near || null, salute: S.salute || null,
-    log: (S.log || []).slice(-80), turn: document.body.dataset.turn || null, boats: window.__boats ? { under_way: window.__boats.under_way, land: window.__boats.land, touch: window.__boats.touch } : null };
+    log: (S.log || []).slice(-80), songs: (window.__songs || []).slice(-6), turn: document.body.dataset.turn || null, boats: window.__boats ? { under_way: window.__boats.under_way, land: window.__boats.land, touch: window.__boats.touch } : null };
 })()`;
 
-const samples = [], sounds = new Map(), shots = [];
+const samples = [], sounds = new Map(), shots = [], songs = [];   // songs: [start, end] on the wall clock
 let failed = false;
 try {
   await connect();
@@ -98,6 +99,8 @@ try {
   let ready = false;
   for (let i = 0; i < 240 && !ready; i++) { await sleep(500); try { ready = await ev("!!document.body && document.body.dataset.ready === '1'"); } catch (e) { /* loading */ } }
   if (!ready) throw new Error('the page did not become ready');
+  // The songs' windows, as the ambience reads them (Music.window: when the song now on the audio clock starts and ends), on the page's clock.
+  await ev(`(() => { window.__songs = []; setInterval(() => { const w = window.Music && Music.window && Music.window(); if (!w || !isFinite(w.end)) return; const p = performance.now(), s = Math.round(p + w.start * 1000), e = Math.round(p + w.end * 1000), L = window.__songs, last = L[L.length - 1]; if (!last || Math.abs(last[0] - s) > 3000) L.push([s, e]); else last[1] = e; }, 500); return 1; })()`);
   for (const type of ['mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, x: 760, y: 1000, button: 'left', clickCount: 1 }, SESSION);   // the click a browser wants before it plays sound
   console.log(`server: ${BASE}  ${MINUTES} min  ${VISIBLE ? 'visible' : 'headless'}${HEAR ? ', heard' : ', muted'}  browser: ${path.basename(exe)}  out: ${OUT}`);
   const t0 = Date.now(), end = t0 + MINUTES * 60000, behindFrom = t0 + MINUTES * 60000 / 3, behindTo = t0 + MINUTES * 60000 / 2;
@@ -109,6 +112,7 @@ try {
     if (other && now >= behindTo) { await send('Target.activateTarget', { targetId }); await send('Target.closeTarget', { targetId: other }); other = null; console.log('tab brought back'); }
     let s;
     try { s = await ev(SAMPLE); } catch (e) { errors.push({ at: now, text: 'sample: ' + e.message }); await sleep(5000); continue; }
+    for (const [a, b] of s.songs) { const w = [s.wall - (s.page - a), s.wall - (s.page - b)], same = songs.find(x => Math.abs(x[0] - w[0]) < 3000); if (same) same[1] = w[1]; else songs.push(w); }
     for (const l of s.log) { const k = l[0] + '@' + l[1]; if (!sounds.has(k)) sounds.set(k, { kind: l[0], at_ms: l[1], len_ms: l[2], place: l[3], side: l[4], wall: s.wall - (s.page - l[1]) }); }
     const row = { min: +((now - t0) / 60000).toFixed(2), wall: s.wall, visible: s.visible, fps: +s.fps.toFixed(1), heap_mb: s.heap && +(s.heap / 1048576).toFixed(1),
       amb_state: s.amb_state, amb_t: s.amb && s.amb.t, music_t: s.music && +s.music.t.toFixed(2), music_state: s.music && s.music.state, song: s.music && s.music.song,
@@ -129,6 +133,9 @@ fs.writeFileSync(path.join(OUT, 'sound3d_sounds.json'), JSON.stringify(list, nul
 const salutes = list.filter(x => x.kind === 'salute'), short = list.filter(x => x.kind !== 'salute');
 const gaps = salutes.slice(1).map((x, i) => (x.at_ms - salutes[i].at_ms) / 1000);
 const inside = short.filter(x => salutes.some(s => x.at_ms > s.at_ms && x.at_ms < s.at_ms + SALUTE_LEN * 1000));
+let overlaps = 0, minGap = Infinity;                                 // one sound at a time: each starts after the one before has ended
+for (let i = 1; i < list.length; i++) { const g = list[i].at_ms - (list[i - 1].at_ms + list[i - 1].len_ms); minGap = Math.min(minGap, g); if (g < 0) overlaps++; }
+const overSong = list.filter(x => songs.some(([a, b]) => x.wall < b && x.wall + x.len_ms > a)).map(x => ({ kind: x.kind, wall: x.wall }));
 const clock = key => {                                                // how far an audio clock moved against the wall clock, first sample to last
   const r = samples.filter(x => typeof x[key] === 'number'); if (r.length < 2) return null;
   const a = r[0], b = r[r.length - 1];
@@ -148,12 +155,14 @@ const sum = {
     three_guns_each: last.salute ? last.salute.guns === 3 * salutes.filter(x => x.place === 'ship').length : null,
     salutes_kept_apart: gaps.every(g => g >= SALUTE_GAP - 1),
     nothing_over_a_salute: inside.length === 0,
+    one_sound_at_a_time: overlaps === 0, min_gap_between_sounds_s: Number.isFinite(minGap) ? +(minGap / 1000).toFixed(1) : null,
+    songs_seen: songs.length, no_sound_over_a_song: overSong.length === 0,
     ambience_clock: clock('amb_t'), music_clock: clock('music_t'),
     clocks_within_a_second: ['amb_t', 'music_t'].every(k => { const c = clock(k); return !c || Math.abs(c.behind_s) <= 1; }),
     heap_mb_first_third: +mean(heaps.slice(0, third)).toFixed(1), heap_mb_last_third: +mean(heaps.slice(-third)).toFixed(1),
     no_page_errors: errors.length === 0,
   },
-  short_sounds_over_a_salute: inside, errors: errors.slice(0, 20), pictures: shots,
+  short_sounds_over_a_salute: inside, sounds_over_a_song: overSong, songs: songs.map(([a, b]) => ({ min: +((a - ((samples[0] || {}).wall || a)) / 60000).toFixed(2), secs: +((b - a) / 1000).toFixed(0) })), errors: errors.slice(0, 20), pictures: shots,
 };
 fs.writeFileSync(path.join(OUT, 'sound3d_summary.json'), JSON.stringify(sum, null, 1));
 console.log(JSON.stringify(sum.checks, null, 1));
