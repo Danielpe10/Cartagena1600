@@ -375,3 +375,91 @@ door. Gate passes; 7 tests passed. Not reviewed by QA.
 Still not brought over from the 2D view: cloud shadows, building crews stopping and boats coming home in a
 squall (this view has neither crews nor boats yet), sounds tied to places and events, lights at inns, gates
 and piers.
+
+## Cloud shadows, more lights, and the sound of places (branch `vista-3d-clouds`)
+
+A fourth batch of the 2D view's effects (`docs/FX_PLAN.md`, stages 1, 3 and 4):
+
+- **Cloud shadows.** A few soft clouds cross with the wind and darken ground, buildings, trees, people and
+  sea together; few, so most of the town is in sun (Daniel, 2026-12-07, of the 2D view: "clouds are too
+  much"). None under a squall, fainter at night. `30_clouds_city.jpg`, `30_clouds_plaza.jpg` (`?clouds=1`;
+  a fixed shot has none unless asked, and a live page has them unless `?clouds=0`).
+- **More lights at night.** A lantern by the door of the inns, taverns and public buildings, a torch at the
+  piers, the sentry boxes and each gate once the wall stands. `30_night_plaza_door_lantern.jpg`,
+  `30_night_harbour_pier_torch.jpg`.
+- **The sound of places.** The sea and the market are louder as what the eye looks at nears the harbour or
+  the market, fainter from high up, and come from the side they lie on (the 2D view's rule).
+- Numbers are data (`studio/voxels.json`, `weather.clouds`, `weather.night`), placeholders until Daniel
+  approves the look.
+
+Measured: 10.8 ms a frame (93 fps), 524,708 triangles, plaza, shadow once, one reading, taken without clouds
+(`fps3d_quick_clouds.json`); no reading with clouds on. Seen in still pictures only: the clouds were not
+watched moving, and the sound was not heard. A live page logged no error. The door lantern sits at the middle
+of a building's south face whatever its door; a pier's torch throws its square on the water under the pier.
+Gate passes; 7 tests passed. Not reviewed by QA.
+
+Still not brought over from the 2D view: building crews stopping and boats coming home in a squall (this
+view has neither), the gun salute and the other sounds tied to events, lights that go out late in the night.
+
+### The sound did not start on a click (Daniel, 2026-12-16: "I'm hearing no sounds yet")
+
+Found by test: in the 3D page a mouse press left the sound waiting; only a key press woke it. The sound
+module listened for the press on the window after the page's own handlers, and the camera's handler took it.
+It now listens for any of the browser's signs of a person (press, release, click, touch, key) before the
+page's handlers, and the 3D view's top line says "♪ clic para oír" while the sound waits and "♪ en silencio"
+when muted, as the 2D view does. Tested in a hidden browser: waiting before a click, on after it, in the 3D
+page; the 2D page still goes from waiting to on. The sound itself was still not heard by anyone: the test
+reads the audio engine's state, not the speakers.
+
+### After studio QA of the four weather batches (`docs/reviews/2026-12-16_studio-qa_vista3d-weather.md`: ship with fixes)
+
+QA drove the view and read values out of the page. It confirmed that rain and night fall at the same moments
+as the 2D view (no difference at 27 moments of the day), that heavy rain costs about 1 ms a frame, and found
+no regression. Fixed here:
+
+- **Inns, taverns and warehouses had no door lantern** (they are drawn as plain houses, and the lantern was
+  only given to buildings with a shape of their own). They have one now.
+- **Lit houses were 27%, not six in ten**: a house with someone home and no window on the street (a narrow
+  or balconied front) showed nothing. It now shows a lantern by its door. `31_qa_night_plaza_more_lights.jpg`,
+  `31_qa_night_city.jpg`.
+- **From high up the rain was a leaning column over part of the town.** It now covers the picture at any
+  height and is never taller than 40 tiles. `31_qa_rain_whole_city.jpg`.
+- **A squall started in a third of a second.** It builds and dies over about 2.5 s in the view, so the
+  streets empty one by one.
+- **Splashes glowed white at night**: dimmed, and the streaks with them.
+- **Cloud shadows showed through the haze on the far sea**: they are laid under the haze now.
+- **Trees broke up in a gust**: the lean is a third of what it was.
+- **A pause at night flashed to midday**: a pause keeps its hour.
+- **Sound, faint**: the level is 1.0 here (0.6 in the 2D view, which has music over it), and the market is
+  where the stalls stand, so the plaza hears it.
+- **Two fixed shots of the water differed**: glints keep the same places on every load and a fixed shot has
+  a fixed wind. Two harbour shots differed in 328 pixels before the wind was fixed (37,623 before); not
+  compared again after it.
+
+Correction: the frame reading recorded above as "taken without clouds" had clouds on at low strength.
+
+Not done: the 1586 layer still freezes for about half a second on a turn that redraws the map (not known
+whether this work caused it); townsfolk still vanish where they stand; light pools are hard-edged squares;
+the cloud picture repeats every 320 tiles. For Daniel to rule on: the night lasting about 3.4 s of a 12 s
+turn, how many windows light, splash size and glint count, how dark the clouds are, the rainy light barely
+changing sea and fields from afar, the sound's level. Nobody has yet listened to the sound or watched a
+visible window. These fixes were not re-checked by QA, and no frame reading was taken after them.
+
+### The freeze when the map is redrawn (Daniel, 2026-12-16: "very material, review")
+
+Measured in a live page on the 1586 layer by redrawing the map on demand and timing each part and the
+longest gap between two frames. Before: the redraw took about 650 ms, of which the ground was 500 to 620 ms
+and the buildings under 100; the longest gap was 730 to 920 ms. The ground is one mesh of 173,250 tiles and
+was rebuilt slowly: each tile's code was worked out again several times, each tile's colour was parsed and
+shaded anew, and the mesh was gathered in growing lists.
+
+Changed: the tile codes are worked out once a map; a colour and its shade are worked out once, not once a
+tile; the mesh is written straight into buffers of the right size; and the work is spread over three frames
+(tiles and paths, then the ground, then the buildings). After: the ground takes 140 to 360 ms and the longest
+gap is 210 to 470 ms, the lower figures once the page has run a while (eight redraws in a row, three times).
+The freeze is about a third to a half of what it was; it is not gone. What is left is the ground mesh itself
+and drawing the city's shadow again.
+
+Whether the weather work caused the freeze: no. The ground build was the cost, and it dates from step 2.1.
+The picture after the change was looked at (plaza, harbour, whole city) and is as before. Readings are from
+a hidden browser on a machine that was busy; they moved by a factor of two between runs.
