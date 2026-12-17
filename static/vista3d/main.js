@@ -207,6 +207,41 @@ function heightOf(p, sp) {                                         // read from 
    (docs/VISTA_3D_PLAN.md, section 13: the whole boxes were about 20 ms of a 24 ms frame). */
 let groundMesh = null, groundPrev = null;                         // what the ground was last built from: each tile's height and colour, and where its faces lie in the mesh
 const GROUND_FLOOR = -0.5;                                         // how far down the map's own edge goes
+/* Darkened corners (the approved concept has them; plan, the rest of the light): where a wall meets the ground the
+   light is shut in, so the foot of the wall and the ground beside it are a little darker. Not worked out from the
+   picture on the screen, which costs a pass a frame: the ground looks up one small map of where things stand, drawn
+   once and blurred, and a wall darkens toward its own foot by its height above the ground. Strengths and sizes are
+   light.corners in studio/voxels.json; ?corners=0 turns it off. */
+const CORN = Q.get('corners') !== '0';
+const cornU = { uCornMap: { value: null }, uCornInv: { value: new THREE.Vector2(1, 1) }, uCornH: { value: 0.6 } }, cornMats = [];
+function cornered(mat, part) {                                      // part: 'ground' (looks up the map) or 'wall' (darkens toward its foot)
+  if (!CORN) return mat;
+  const before = mat.onBeforeCompile, own = { uCornGround: { value: 0 }, uCornWall: { value: 0 } };
+  for (let i = cornMats.length - 1; i >= 0; i--) if (cornMats[i][1] === part) cornMats.splice(i, 1);   // one material a part: a rebuilt mesh's takes the old one's place
+  cornMats.push([own, part]);
+  mat.onBeforeCompile = sh => {
+    if (before) before(sh);
+    Object.assign(sh.uniforms, cornU, own);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vCorn; varying float vCornN;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\n{ vec4 kw = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\nkw = instanceMatrix * kw;\n#endif\nkw = modelMatrix * kw; vCorn = kw.xyz; vCornN = objectNormal.y; }');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uCornMap; uniform vec2 uCornInv; uniform float uCornH; uniform float uCornGround; uniform float uCornWall; varying vec3 vCorn; varying float vCornN;')
+      .replace('#include <fog_fragment>', '{ float cg = step(0.5, vCornN) * step(vCorn.y, 0.3) * uCornGround * smoothstep(0.0, 0.7, texture2D(uCornMap, vCorn.xz * uCornInv).r);\n  float cw = (1.0 - step(0.5, abs(vCornN))) * step(-0.01, vCorn.y) * uCornWall * (1.0 - smoothstep(0.0, uCornH, vCorn.y));\n  gl_FragColor.rgb *= 1.0 - max(cg, cw); }\n#include <fog_fragment>');
+  };
+  return mat;
+}
+function buildCornerMap() {                                         // where things stand on the ground, white on black, blurred: its grey edge is the dark the ground takes beside a wall
+  if (!CORN) return;
+  const C = (VOX.light || {}).corners || {}, px = C.px || 4, reach = C.reach == null ? 0.6 : C.reach;
+  const cv = document.createElement('canvas'); cv.width = COLS * px; cv.height = ROWS * px;
+  const g = cv.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, cv.width, cv.height); g.fillStyle = '#fff';
+  for (const b of boxes.concat(dynBoxes)) if (b[1] >= -0.01 && b[1] <= B / 2 && b[4] - b[1] >= B * 0.99) g.fillRect(b[0] * px, b[2] * px, (b[3] - b[0]) * px, (b[5] - b[2]) * px);   // what stands on the ground and is at least a block high (a tree's trunk too; a ship floats lower and is left out)
+  let out = cv;
+  if ('filter' in g) { out = document.createElement('canvas'); out.width = cv.width; out.height = cv.height; const o = out.getContext('2d'); o.filter = `blur(${(reach * px / 2).toFixed(2)}px)`; o.drawImage(cv, 0, 0); }
+  if (cornU.uCornMap.value) cornU.uCornMap.value.dispose();
+  const tx = new THREE.CanvasTexture(out); tx.flipY = false; tx.minFilter = tx.magFilter = THREE.LinearFilter; tx.generateMipmaps = false;
+  cornU.uCornMap.value = tx; cornU.uCornInv.value.set(1 / COLS, 1 / ROWS); cornU.uCornH.value = C.wall_height == null ? 0.6 : C.wall_height;
+  for (const [own, part] of cornMats) { own.uCornGround.value = part === 'ground' ? (C.ground == null ? 0.3 : C.ground) : 0; own.uCornWall.value = part === 'wall' ? (C.wall == null ? 0.25 : C.wall) : 0; }
+}
 function buildGround() {
   const G = VOX.ground, tops = new Float32Array(COLS * ROWS), cols = new Array(COLS * ROWS);
   for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
@@ -306,7 +341,7 @@ function buildGround() {
   g.setAttribute('normal', new THREE.BufferAttribute(nor, 3, true));
   g.setAttribute('color', new THREE.BufferAttribute(rgb, 3, true));
   g.setIndex(new THREE.BufferAttribute(idx, 1));
-  groundMesh = new THREE.Mesh(g, clouded(new THREE.MeshLambertMaterial({ vertexColors: true })));
+  groundMesh = new THREE.Mesh(g, cornered(clouded(new THREE.MeshLambertMaterial({ vertexColors: true })), 'ground'));
   groundMesh.castShadow = true; groundMesh.receiveShadow = true;
   scene.add(groundMesh);
   groundPrev = { cols: COLS, rows: ROWS, tops, tint: cols, at };
@@ -1347,7 +1382,7 @@ function buildCity(groundDone) {
   const tb2 = performance.now();
   if (cityMesh) { scene.remove(cityMesh); cityMesh.geometry.dispose(); cityMesh.material.dispose(); }
   const geo = new THREE.BoxGeometry(1, 1, 1);
-  const mat = clouded(new THREE.MeshLambertMaterial({ vertexColors: false }));
+  const mat = cornered(clouded(new THREE.MeshLambertMaterial({ vertexColors: false })), 'wall');
   cityMesh = new THREE.InstancedMesh(geo, mat, boxes.length);
   const m = new THREE.Matrix4(), col = new THREE.Color();
   boxes.forEach((b, i) => {
@@ -1358,6 +1393,7 @@ function buildCity(groundDone) {
     col.set(c); if (jit) col.offsetHSL(0, 0, jit);
     cityMesh.setColorAt(i, col);
   });
+  buildCornerMap();
   cityMesh.castShadow = true; cityMesh.receiveShadow = true;
   scene.add(cityMesh);
   if (moverMesh) { scene.remove(moverMesh); moverMesh.geometry.dispose(); moverMesh.material.dispose(); }

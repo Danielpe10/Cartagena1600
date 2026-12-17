@@ -1512,7 +1512,15 @@
       0.8,
       -0.75
     ],
-    "sun_dir_about": "Where the sun stands, as a direction from the town (x: high column, y: up, z: high row). The eye looks from high column and high row, so a sun at low row throws every shadow toward the eye and to its left, where it is seen, as in the approved concept; the first sun stood behind the eye ([0.35, 0.9, 0.6]) and hid each shadow behind the thing that cast it."
+    "sun_dir_about": "Where the sun stands, as a direction from the town (x: high column, y: up, z: high row). The eye looks from high column and high row, so a sun at low row throws every shadow toward the eye and to its left, where it is seen, as in the approved concept; the first sun stood behind the eye ([0.35, 0.9, 0.6]) and hid each shadow behind the thing that cast it.",
+    "corners": {
+      "about": "Darkened corners, as the approved concept has them: where a wall meets the ground both are a little darker. 'ground' is how much darker the ground is right beside a wall (0 to 1) and 'reach' how far out that fades, in tiles; 'wall' is how much darker a wall is at its foot and 'wall_height' the height at which that is gone, in tiles; 'px' is how finely the map of where things stand is drawn, in dots a tile. ?corners=0 shows the view without them. Approved by Daniel, 2026-12-17, in session (\"corners approved\").",
+      "ground": 0.3,
+      "reach": 0.6,
+      "wall": 0.25,
+      "wall_height": 0.6,
+      "px": 4
+    }
   },
   "concept": {
     "about": "Stage 0 of docs/VISTA_3D_PLAN.md: one concept picture that sets the 3D look (palette, materials, dress). Compiled by tools/voxel/concept.py emit from the fields below; never written by hand (studio hard rule). Image 1 is our own stage-1 city (art_raw/reference/vista3d_reference.png, cropped from Daniel's screenshot of 2026-12-14, turn 89, real map), so the model keeps our camera and our layout.",

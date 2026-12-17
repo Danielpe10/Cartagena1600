@@ -115,6 +115,55 @@ Not done for the rainy light: the sea keeps its dry blue up close (its colour is
 the data); wet ground is not shown; shadows keep their sharp edge, only fainter; the haze was not looked at from
 the follow camera, in motion, or on a real graphics chip; the ease from dry to rainy was not watched.
 
+## Darkened corners (Daniel, 2026-12-17: "go to the darkened corners")
+
+**Standing: approved by Daniel, 2026-12-17, in session** ("corners approved"), at the strengths below. Not through studio QA. Branch `vista-3d-corners`.
+
+The approved concept has a soft dark where a wall meets the ground; ours had none, so buildings and stalls looked
+laid on the ground. Two parts, both in the page's own shading and neither a pass over the finished picture:
+
+- **The ground beside a wall.** A small map of where things stand (every still box that stands on the ground and
+  is at least a block high, and tree trunks), drawn once when the city is built, at 4 dots a tile, and blurred.
+  The ground looks it up and is darker by its grey edge.
+- **The foot of a wall.** An upright face is darker toward the ground and back to its own colour at
+  `wall_height`.
+
+The strengths and sizes are `light.corners` in `studio/voxels.json`: ground 0.3, reach 0.6 tiles, wall 0.25,
+wall height 0.6 tiles. `?corners=0` shows the view without them. Code: `cornered` and `buildCornerMap` in
+`static/vista3d/main.js`.
+
+| File | What it shows |
+|---|---|
+| `15_corners_before_after_plaza_left.jpg`, `16_corners_before_after_plaza_right.jpg` | The two halves of the plaza view, without (left) and with (right) |
+| `17_corners_before_after_close.jpg` | The left half of the close view, without and with |
+| `18_corners_before_after_street.jpg` | The middle of the street view, without and with (turn 0 and turn 1) |
+| `19_corners_city.jpg`, `20_corners_rainy.jpg`, `21_corners_night.jpg` | With corners: the whole city, the rainy light, the night |
+| `fps3d_corners_run1.json`, `fps3d_corners_run2.json` | Frame time with and without, two runs |
+
+Taken as the pictures above (software render, dry light unless named, real map, 1600 layer, offline brain).
+Checked on the plaza view: 6.9% of the picture is darker by more than 9 levels and none of it is lighter; a map
+of the difference shows only wall feet and the ground round what stands on it.
+
+**What it costs**, `node tools/qa/fps3d.mjs http://127.0.0.1:5077 corners`, hidden browser on this machine's
+integrated chip (AMD Radeon 610M), frame cap off, 1920 by 1080, two runs, mean frame time in ms:
+
+| view | run 1 with | run 1 without | run 2 with | run 2 without |
+|---|---|---|---|---|
+| plaza | 14.3 | 12.9 | 15.6 | 13.7 |
+| close | 11.3 | 10.0 | 14.0 | 12.3 |
+| whole city | 35.4 | 34.4 | 35.6 | 32.3 |
+| plaza again | 16.2 | 15.7 | 16.4 | 14.8 |
+
+With corners was the slower of every pair, by 0.5 to 3.3 ms; at the plaza by about a tenth. These figures move
+by a third between runs on this machine (the handoff's first trap), so the size of the cost is rough; that there
+is one is not in doubt. The frame tool has a new set, `corners`, for this.
+
+Not done for the corners: people and ships take no part (people have their patch under the feet); a tree's trunk
+darkens the ground but not its own foot; corners where two walls meet each other, or under eaves and balconies,
+are not darkened, only where a wall meets the ground; the map is not blurred in a browser without canvas filters
+(Chrome and OBS have them); the map is drawn again on every redraw of the city and that time was not read; not
+looked at in motion or on a real graphics chip beyond the frame readings.
+
 ## Not done
 
 - Plot, ochre and rose walls, white and blue walls: each waits on a ruling of Daniel's (the QA note,
