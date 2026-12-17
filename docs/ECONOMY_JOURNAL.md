@@ -647,3 +647,4 @@ The fixes have not had a re-check.
     - Should cisterns be stone rather than thatch? As built they wear like a thatch roof.
   - The plan's readings (§3): the two houses and their names, the rationing by season, the carriers' share and price, the demand of 40, the growth and the owner's draw.
   - Not built: the ships' water (*aguada*), water as the abasto's second row, an inspection.
+- **Decision.** Daniel, 2026-12-17 (E49): accepted as built: the one more house failing by turn 200, the lighter chest (both causes not known), the middle class's 0.547, and the briefing budget of 9,350. Open: QA's three asks and the builder's two defaults (one cistern a house; a player's cistern keeps the 25% draw).
