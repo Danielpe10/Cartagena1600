@@ -1853,6 +1853,28 @@ class SimEngine:
         live = [a.name for a in self.agents if not a.bankrupt]
         return self.laurels.points(live, {n: self.politics.favour(n, t) for n in live})
 
+    def _fleet_people(self, t: int, turn_log: dict) -> None:
+        """While the fleet's event is active its people are ashore (town.fleet_land); the turn it is
+        gone they sail with what they did not spend (town.fleet_sail). Their money comes from abroad
+        and goes back there, through the ledger. A landing may bring yellow fever (events.fleet_fever)."""
+        from c1600.sim import events as _events
+        for ev in self.active_events:                            # a world saved before E42 holds the fleet at 1.8
+            if getattr(ev, "name", None) == _events.TREASURE_FLEET.name:
+                ev.demand_mult = _events.TREASURE_FLEET.demand_mult
+        if _events.fleet_in_port(self.active_events):
+            brought = self.town.fleet_land(_events.TREASURE_FLEET.duration)
+            if brought > 0:
+                ledger.outside(ledger.EXTERIOR, brought, "fleet people land")
+                fever = _events.fleet_fever(self.rng, self.town.slum_index, self.active_events)
+                if fever:
+                    self.active_events.append(fever)
+                    turn_log["events"].append({"name": fever.name,
+                                               "description": fever.description + " It came with the fleet."})
+        else:
+            taken = self.town.fleet_sail()
+            if taken > 0:
+                ledger.outside(ledger.EXTERIOR, -taken, "fleet people sail")
+
     def run_turn(self) -> dict:
         """
         Execute one complete simulation turn.
@@ -1987,6 +2009,7 @@ class SimEngine:
         for cal_event in ([] if self.slow_clock_held else calendar_events(t, self.rng)):   # Holy Week, the fleet: by the year
             self.active_events.append(cal_event)
             turn_log["events"].append({"name": cal_event.name, "description": cal_event.description})
+        self._fleet_people(t, turn_log)                          # the fleet's people land or sail (E42)
         if self.prologue: _prologo.step(self, t, turn_log)      # the prologue's news on its date, and the stores it moves
 
         import_event = handle_import_arrival(
@@ -2196,6 +2219,7 @@ class SimEngine:
             for tr in trades
         ]
 
+        self.town.fleet_spent()                                  # the fleet's people pay from their stake (E42)
         self.gremios.settle(trades, self.agents, self.governor, t)
 
         # ── The Crown buys gold (market.crown_purchases) ────────────────
@@ -2204,11 +2228,6 @@ class SimEngine:
                 "resource": tr.resource, "qty": round(tr.quantity, 1), "price": round(tr.price, 2),
                 "buyer": tr.buyer, "seller": tr.seller, "tax": 0.0,
             })
-
-        # ── Phase B.1: Player post-market snapshot (gold before building income)
-        # post_market_tick() will be called AFTER building income (Phase B.2)
-        # so the pnl_log reflects the full turn net including production costs.
-        pass  # (moved below – see Phase B.2)
 
         # ── Phase C: Merchants embark purchased cargo ──────────────────
         # Runs AFTER market.clear() so Stage 2.5 has already bought goods.

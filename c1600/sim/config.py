@@ -1615,12 +1615,13 @@ STRATA_DEMAND_BOOST_MIDDLE: float = 0.30
 STRATA_DEMAND_BOOST_HIGH:   float = 0.40
 
 # ── Stratum promotion thresholds ────────────────────────────────────────────
-# When a stratum's savings pool is at least STRATA_PROMOTE_FULLNESS × its cap
-# for STRATA_PROMOTE_STREAK consecutive turns, STRATA_PROMOTE_RATE of that
-# stratum's share of population graduates to the next stratum up.
-# (Pool fullness is the right signal: caps are set per total pool, not per capita,
-#  so per-capita gold would require impossibly large pools to reach.)
-STRATA_PROMOTE_FULLNESS:    float = 0.90   # pool must be ≥ 90 % full to trigger
+# When a stratum's money per head is at least STRATA_PROMOTE_FULLNESS × its cap's money
+# per head at the town's usual size (the cap over its share of DEMAND_SCALE_POP), for
+# STRATA_PROMOTE_STREAK consecutive turns, STRATA_PROMOTE_RATE of that stratum's share of
+# population graduates to the next stratum up, and takes its share of the money with it.
+# Per head since 2026-12-16 (Daniel): a pool read whole made a shrinking class look ever
+# richer and promoted it again (ECONOMY_JOURNAL.md, 2026-12-16). The fleet's stake is not counted.
+STRATA_PROMOTE_FULLNESS:    float = 0.90   # money per head must be ≥ 90 % of the cap's money per head to trigger
 STRATA_PROMOTE_STREAK:      int   = 3      # consecutive turns needed before promoting
 STRATA_PROMOTE_RATE:        float = 0.02   # fraction of stratum that promotes per event
 STRATA_PROMOTE_MIN_FRAC:    float = 0.05   # minimum fraction any stratum may shrink to
@@ -1918,6 +1919,17 @@ CALENDAR_FLEET_SEASON:     int   = 3      # left Spain mostly April-May, about s
                                           # in port in summer (sources note, S19 p. 21-22). It was 4 until the review of
                                           # 2026-12-04: that rested on a summary nobody had read. Daniel may move it
 CALENDAR_FLEET_ODDS:       float = 0.65   # the Tierra Firme fleet made 64 round trips in the 98 years 1550-1647
+# ── The fleet's people (E42; town.py, events.py; PLAN_FLEET_WATER_ABASTO_CENSOS.md §2) ──
+# While the fleet is in, its sailors, soldiers, passengers and merchants are ashore: they buy as their
+# class, lodge, and sail with what they did not spend. The city of c. 1600 had 4,000-6,000 settled people
+# and 10,000-15,000 with the galleons in; the game's town is 8,000 and the fleet brings 4,000 (Daniel, 2026-12-16).
+FLEET_PEOPLE:          int   = 4_000
+FLEET_PEOPLE_SHARE:    dict  = {"poor": 0.80, "middle": 0.15, "high": 0.05}   # sailors and soldiers; officers and passengers; fleet merchants. First guess
+# Money each visitor brings for each turn of the stay, by class. First guess, from a rule run (seed 1700,
+# 40 turns, 2026-12-16): a resident spends about 0.15 a turn if poor, 0.25-0.35 if middle, 0.9 if high.
+FLEET_PURSE_PER_HEAD:  dict  = {"poor": 0.20, "middle": 0.40, "high": 1.20}
+FLEET_LODGED_SHARE:    float = 0.50   # the share who sleep ashore (the rest aboard): they press on housing and rents
+FLEET_FEVER_CHANCE:    float = 0.15   # chance the fleet's landing starts a yellow-fever outbreak, times (1 + slum index). First guess
 MAJORITY_AGE:            int   = 20     # a son may head the house
 MARRIAGE_AGE_MEN:        int   = 18
 MARRIAGE_AGE_WOMEN:      int   = 15

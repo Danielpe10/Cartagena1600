@@ -45,6 +45,8 @@ def headcount_ratio(town: Any, cls: str) -> float:
     """The class's people against its usual size (its share of DEMAND_SCALE_POP)."""
     usual = {"poor": config.STRATA_POOR_SHARE, "middle": config.STRATA_MIDDLE_SHARE,
              "high": config.STRATA_HIGH_SHARE}[cls] * config.DEMAND_SCALE_POP
+    if hasattr(town, "consumers"):               # residents and the fleet's people (E42)
+        return town.consumers(cls) / max(1e-9, usual)
     return town.population * town.strata_fracs.get(cls, 0.0) / max(1e-9, usual)
 
 

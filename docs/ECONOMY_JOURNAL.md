@@ -495,3 +495,48 @@ The fixes have not had a re-check.
 **Decision.** Daniel's, as above.
 
 **Open.** Past the trigger a cast councillor can still move a cap at the usual price, and once in force it cannot be raised for its eight turns. Not measured live.
+
+### 2026-12-16 — The fleet brings people (E42, branch `fleet-people`)
+
+- **Question.** Daniel chose four ideas from a world-building review (`PLAN_FLEET_WATER_ABASTO_CENSOS.md`, rulings E41-E44). Step 1: the fleet was a flat 1.8 on everyone's demand for two turns, with no one behind it and no money to pay for it.
+- **Change.** While the fleet is in, `FLEET_PEOPLE` (4,000) are ashore by `FLEET_PEOPLE_SHARE` (80% poor, 15% middle, 5% high). They buy as their class (`town.consumers`, `consumer_fracs`, the needs' headcount), with a stake from abroad of `FLEET_PURSE_PER_HEAD` a turn put into the class's purse (`EXTERIOR:fleet people land`). Their share of the class's spending, by headcount, comes out of the stake; the rest sails with them (`EXTERIOR:fleet people sail`). Half sleep ashore (`FLEET_LODGED_SHARE`), so rents and the slum index rise. A landing may bring yellow fever (`FLEET_FEVER_CHANCE` × (1 + slum)). The fleet's own multiplier is now 1.0. Off: `FLEET_PEOPLE = 0`.
+- **Evidence.**
+  - Money: no unexplained peso on any turn (`tests/test_fleet_people.py`; both scorecards 0.0).
+  - From the 1600 start, seeds 1700 and 42, 100 turns: money at the end 156,969 → 166,997 and 160,048 → 169,500; bankrupt 1 → 1 and 0 → 0; the first failure on seed 1700 at turn 67 → 93.
+  - Scorecards (1586 start, six seeds, 200 turns): `eval_econ_main-1bf8a60.md` against `eval_econ_fleet-people.md`. Houses failed at the end 3.17 → 3.83 (19 → 23; seed 1700 0 → 5, seed 7 6 → 3); at turn 100 0.33 → 0.67. Contentment from turn 50 0.695 → 0.688. Spending ÷ asked 0.343 → 0.371. Hands ÷ room 0.476 → 0.454. **Houses' share of the money 0.931 → 0.728.**
+  - Where the houses' share went (`scriptoutputs/eval_fleet_people_probes.md`, seed 1700): to the middle class's purse, which on `main` peaks near 8,600 and drains to about 1,300 by turn 100, and with the fleet climbs to 67,192 at turn 200. Two causes, shown by the probes:
+    1. While the fleet is in, the middle's residents buy less (spending on turn 24: 547 on `main`, 293 with the fleet): the goods are short in the 1586 rebuilding and the visitors take a share. The income they cannot spend stays in the purse.
+    2. Once the purse passes 90% of its cap (9,000) for three turns, 2% of the middle is promoted to high each turn (`STRATA_PROMOTE_*`). A smaller middle asks for less, saves more and is promoted again. The middle's share falls 0.30 → 0.16 by turn 120; on `main` it never moves.
+  - With promotion off (`STRATA_PROMOTE_FULLNESS=99`) the middle still builds up, to 21,908 at turn 100, then drains to 1,597 by turn 200 as on `main`; houses end with 271,786, the most of any run. `main` with the middle's cap at 9,000 does not run away. Seed 1700's failures move with any change (0 on `main`, 4 on `main` with the cap at 9,000, 5 with the fleet with or without promotion): one seed is one story.
+- **Review.** Not yet: c16-qa before the pull request.
+- **Decision.** Waits for Daniel: whether to fix promotion (it reads the size of a class's pool, not its money per head, so a class that cannot find goods to buy is promoted and the loop does not stop) before this lands, or to land the fleet as it is.
+- **Open.** Promotion's runaway; the middle's unmet demand in the 1586 rebuilding, which the fleet makes worse.
+
+### 2026-12-16 — Promotion reads money per head (branch `fleet-people`)
+
+- **Question.** Daniel, on the entry above: "fix promotion per head first, then qa".
+- **Change.** A class is promoted when its residents' money per head (the fleet's stake left out) is at least `STRATA_PROMOTE_FULLNESS` of its cap's money per head at the town's usual size (the cap over its share of `DEMAND_SCALE_POP`), for `STRATA_PROMOTE_STREAK` turns. The promoted take their share of the class's money with them, inside the town. Before, the pool was read whole and the money stayed behind, so a shrinking class looked ever richer.
+- **Evidence.**
+  - Scorecard `eval_econ_fleet-people-perhead.md` (1586 start, six seeds, 200 turns), against `main` 1bf8a60 and the fleet with the old rule: houses failed at the end 3.17 / 3.83 / **3.33** (19 / 23 / **20**; seed 1700 0 / 5 / 2); at turn 100 0.33 / 0.67 / 0.33. Spending ÷ asked 0.343 / 0.371 / **0.382**. Contentment 0.695 / 0.688 / 0.691. Hands ÷ room 0.476 / 0.454 / 0.467. Houses' share of the money 0.931 / 0.728 / **0.770**. No unexplained money.
+  - It does not stop the middle's purse growing (seed 1700: 59,941 at turn 200; `eval_fleet_people_probes.md`). Per head the middle really is rich: it cannot find food to buy. Over turns 41-100 it got 441 of the 1,080 bread it asked for, and with the fleet in, 160 of 995 smoked fish (696 on `main`); fresh fish and grain fall too. The sailors eat the city's staples. Promotion still runs the high class up to its cap of 25%, by turn 140.
+  - Tests: `tests/test_fleet_people.py` (promotion: a class rich per head is promoted and its money moves with it, conserving the total; a full pool over many people is not promoted; the fleet's stake does not count).
+- **Review.** c16-qa next.
+- **Open.** The staples' supply: the middle class's idle money is unmet demand for bread, sausages and fish. This is the abasto's ground (plan step 3) and E37's ("make more productive staple works").
+
+### 2026-12-16 — QA on the fleet's people: AMBER, fixed (branch `fleet-people`)
+
+- **Review.** `docs/reviews/2026-12-16_c16-qa_fleet-people.md` (Tomás, AMBER). Fixed:
+  - F1: a class's contentment counted what the visitors bought. Now its residents' share only (`Town.residents_share`).
+  - F2: visitors kept buying from their class's purse once their stake was spent. Now they stop buying (`Town.fleet_buying`) and stay ashore, lodging, until the fleet sails. **The builder's default; Daniel to confirm.**
+  - F3: tests for the visitors in `class_shares`, in the needs' headcount, and for a fever the landing brings reaching the city.
+  - F4: a fleet event from a world saved before E42 keeps 1.8; the engine now resets it.
+  - F5: the probes ran on the laptop's Python 3.9; the image's figures are appended to `eval_fleet_people_probes.md`. Every figure below is from the image.
+  - F6: the config comment, the plan's briefing line, ruling E45 in `DECISIONS.md`, and the middle class's contentment (below).
+  - F7: the demand's wealth boost leaves the fleet's stake out, as promotion does.
+- **Evidence.** Scorecard `eval_econ_fleet-people-qa1.md` against `main` 1bf8a60: houses failed at the end 3.17 → 3.67 (19 → 22; by seed 0/2/6/3/3/5 → 3/2/6/4/3/4); at turn 100 0.33 → 0.17. Spending ÷ asked 0.343 → 0.389. Contentment 0.695 → 0.686; **by class: poor 0.702 → 0.704, middle 0.704 → 0.552, high 0.623 → 0.724**. Hands ÷ room 0.476 → 0.460. Houses' share of the money 0.931 → 0.762. No unexplained money. The middle's contentment falls because it gets less of the staples (turns 41-100: smoked fish 215 of 969, bread 427 of 1,052) and the high class grows to its cap of 25%; its purse ends at 64,530 on seed 1700.
+- **Open.** The staples' supply (plan step 3, E37). Daniel: F2's default.
+- **QA round 2** (`docs/reviews/2026-12-16_c16-qa_fleet-people-r2.md`, AMBER): F3-F7 fixed; F1 and F2 open on one turn, the turn a class's stake runs out.
+  - R1, fixed: that turn's contentment counted what the visitors bought, because the stake is cleared after the market. `fleet_spent` now records the residents' share the market saw (`market_resident_share`), and contentment reads it.
+  - R2, left as built: on that turn the visitors still buy as the market sizes them, so they can spend more than their stake, and the rest is paid by the residents' money (60 turns: 946 on `default` 1700, 1,450 on `default` 7, 3,983 on `ciudad` 3, against stakes of 17,920 to 22,400). They stop buying from the next turn. Capping their buying within the turn would need the market to know the visitors apart. **Daniel to confirm F2's rule: "they stop the next turn" (as built) or "never past their stake" (a change to the market).**
+  - R3: the middle class's contentment from turn 50 is 0.552 against the 0.55 threshold (0.704 on `main`); the cause is above.
+- **Decision.** Daniel, 2026-12-16: F2/R2 as built, "stop next turn is fine" (E46); the middle's contentment of 0.552 accepted (E47); merge.

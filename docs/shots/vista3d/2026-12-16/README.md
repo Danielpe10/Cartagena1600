@@ -233,3 +233,233 @@ To hold against it:
 - C1, E4, people at city zoom, the battery's sand square and the missing wall between bastions are untouched.
 - Not through QA. Colours are placeholders; approval is Daniel's.
 
+## Step 2.5: the follow camera, bubbles, day light by season (branch `vista-3d-follow`, on top of step 2.4)
+
+Pictures, 1586 layer: `23_step25_follow_view.jpg` (`/vista3d?shot=follow`), `23_step25_plaza_season1.jpg` and
+`23_step25_plaza_season4.jpg` (`?season=1` and `?season=4`). Frame reading: `fps3d_quick_step25.json`.
+
+- **The follow camera.** Key `c`, or `?follow=1` for a stream: the eye goes down to the street and keeps with one
+  head of house: whoever spoke last, once the one it is with has had eight seconds; with nobody speaking, one who
+  is out on an errand. It cuts when the next one is more than 30 tiles away and glides otherwise. Turning and
+  zooming by hand still work while it follows. `f` and `0` leave it. The top line says who is followed. Distances
+  and times are data (`camera` in `studio/voxels.json`).
+- **Bubbles.** A bubble carries the speaker's name, has a pointer down to the speaker (the QA's G3), and the one
+  followed has a larger bubble. In the follow view only the followed one's line and those near the eye show.
+- **Day light by season.** The state's season (1 dry to 4 wettest) picks sky, haze, sun and their strengths from
+  `light.seasons`; the light eases over a second or two. The sun does not move, so the shadow is not redrawn.
+  `?season=N` shows a season without waiting for it.
+- `tools/qa/shots3d.py` knows the view `follow`.
+
+Measured: 16.1 ms a frame (62 fps), 507,344 triangles, plaza, shadow once, 1586 layer, follow off. One reading.
+Gate passes; 7 tests passed.
+
+To hold against it:
+
+- Seen in still pictures only. Nobody has watched the camera move, cut or ease, or pressed the keys, in a browser.
+- In the still of the follow view every line spoken so far is kept up, so bubbles crowd at the back; in a run a
+  line stays nine seconds. Bubbles are not kept from overlapping each other.
+- In the 1586 city most heads of house stand at their farms, so the follow view shows fields more than streets.
+- No rain is drawn, and there is no dawn, dusk or night: the season changes the day's light and nothing else.
+- The four seasons' colours are first guesses. Not through QA. Approval of the light is Daniel's.
+
+
+### After studio QA of step 2.5 (`docs/reviews/2026-12-16_studio-qa_vista3d-step25.md`: ship with fixes)
+
+QA drove the view with keys and timed frames, which the builder had not. Fixed here:
+
+- **Who is followed.** Never one of the nameless crowd: with nobody speaking it is a head of house out walking,
+  else any head of house. A line just said takes the eye at once from one who said nothing, and the line stays
+  up for its whole time from when the eye arrives (it could arrive with under two seconds left).
+- **Old lines at page load.** Only the latest turn's lines get a bubble; a page just opened showed every house
+  that had ever spoken (`25_step25_qa_follow_on_load.jpg`: one bubble, on the one followed).
+- **Bubbles at the picture's edge** are kept whole inside it.
+- **The glide** gathers speed over `camera.ease_in_s` (1.2 s) and no longer starts at full speed.
+- **`tools/qa/shots3d.py`** asks for season 2's light, so two runs compare whatever the server's turn.
+- Capital `C` works; the help says `c` again leaves the follow.
+
+Corrections to the account above: the light takes about three seconds to settle, not "a second or two"; the
+season changes every turn, so a year of light passes in four turns; QA's readings were 8.8 ms (1586) and
+13.0 ms (1600) a frame, one each, against the 16.1 ms recorded here.
+
+Checked after the fix, 80 s on the 1586 layer at 6 s a turn with the offline brain: nine people followed, each
+the one who had just spoken, none of the crowd; the eye never inside a building. All eight changes were cuts,
+so the new glide was not seen in that run. The line from the eye to the head was cut by a building or tree in
+43 of 659 samples.
+
+Not done: the speaker can still be hidden behind a building or tree (no line-of-sight check); only one of a
+turn's four lines is followed; bubbles are not kept apart from each other and show for speakers who cannot be
+seen; tags and plain bubbles are small for a stream; right-drag springs back while following. For Daniel to
+rule on: the four season lights, whether the light should change every turn, one voice a turn or all four,
+glide or cut, follow distance and height, bubble size. Not re-checked by QA.
+
+### After Daniel's rulings on step 2.5 (2026-12-16)
+
+- **Two lights, not four: dry and rainy** ("this is the Caribbean"), and very different from each other.
+  `26_step25_dry_and_rainy.jpg`: the plaza in each. Dry is the light approved with the buildings; rainy is a
+  grey sky with a weak sun and is a placeholder until Daniel approves it. The calendar's seasons 1 and 2 show
+  dry, 3 and 4 rainy (`light.rainy_from`), so the light changes every second turn. `?season=dry|rainy` shows one.
+  The four-season pictures `23_` above are of the lights this replaces.
+- **Glide, not cut**, however far. The eye rises over the city on a long move and comes down at the next one
+  (`camera.glide_*`); the stay and the line's time count from when it arrives. Only the first one is a cut.
+- **One voice a turn** stays as built. Bubble and tag size are left alone: they are for developers.
+
+Checked, 60 s on the 1586 layer at 6 s a turn, offline brain, positions read about ten times a second: six
+people followed; moves of up to about 200 tiles took at most 6 s with the eye up to 56 tiles high; fastest
+55 tiles a second, at that height; the eye never inside a building. An earlier try with a rise of only 10
+tiles and 4 s was a rush along the street (83 tiles a second) and was dropped. Judged from timed frames and
+positions, not by a person watching. Not re-checked by QA. The frame time was not read again.
+
+## Rain and waves in the 3D view (branch `vista-3d-weather`)
+
+Daniel asked for the 2D stream view's effects (`docs/FX_PLAN.md`) to be looked over and brought here where
+they can be: rain and waves. Brought over:
+
+- **Rain.** The same squalls as `/spectate` (the state's weather) and the same wind, so both views rain at
+  the same moment. A squall brings the rainy light, slanted streaks round what the eye looks at, and people
+  who walk faster. `27_weather_plaza_rain.jpg`, `27_weather_harbour_rain.jpg` (`?rain=0.9`).
+- **Waves.** Glints on the water that grow, drift downwind and die, gathered round what the eye looks at.
+  `27_weather_harbour_glints.jpg`.
+- The numbers are data (`studio/voxels.json`, `weather`), placeholders until Daniel approves the look.
+  `?rain=0..1` holds a strength; a fixed shot has no rain unless asked, so pictures stay comparable.
+
+Not brought over from the 2D view: night and lit windows, cloud shadows, trees leaning with the wind, ships
+riding the swell, drops ringing the sea and splashes, townsfolk going indoors and building crews stopping in
+a squall, boats coming home, and all sound. The sea's surface itself does not move.
+
+Measured: 11.1 ms a frame (90 fps), 522,188 triangles, plaza, shadow once, no rain falling, one reading
+(`fps3d_quick_weather.json`); no reading was taken with rain falling. Seen in still pictures only: nobody
+has watched the rain fall or the glints move. Gate passes; 7 tests passed. Not reviewed by QA.
+
+## Night, lit windows and sound in the 3D view (branch `vista-3d-night`)
+
+More of the 2D view's effects (`docs/FX_PLAN.md`, stages 3 and 4), after rain and waves:
+
+- **Night.** Over the last part of the turn's day the light goes to a blue moonlight and lifts at the next
+  dawn, at the same moments as `/spectate`. `28_dusk_plaza.jpg`, `28_night_plaza.jpg`, `28_night_street.jpg`,
+  `28_night_city.jpg` (`?day=0.85` and `?day=0.95`, which hold a moment of the day).
+- **Lights.** A window glows in about six houses in ten (none in a ruin, a burnt house or a site), the
+  lanterns glow, and each throws a warm square on the ground before it.
+- **Sound.** The 2D view's wind, rain hiss and sea (`static/ambience.js`), fed the same wind and rain; no
+  music. It waits for a click, as there; key `m` mutes; `?amb=0` turns it off.
+- Numbers are data (`studio/voxels.json`, `weather.night`), placeholders until Daniel approves the look.
+
+Not done: only plain houses and lanterns have lights (no light at the inns, the cabildo, the portales, the
+gates, the piers or on boats); lights do not go out late in the night; the city's shadow is still the day
+sun's. Still not brought over: cloud shadows, trees leaning, ships riding the swell, rings and splashes,
+townsfolk going in and crews stopping in a squall, boats coming home, sounds tied to places and events.
+
+Seen in still pictures only. The sound was not heard: the test browser has no ears; a 20 s run with it
+loaded, in rain and following, logged no error. No frame reading at night. Gate passes; 7 tests passed.
+Not reviewed by QA.
+
+## Ships, trees, splashes and the squall's empty streets (branch `vista-3d-life`)
+
+A third batch of the 2D view's effects (`docs/FX_PLAN.md`, stages 1 and 4):
+
+- **Ships ride the swell** and **trees lean with the wind**, the crown more than the trunk. Their boxes are
+  taken out of the still city into a small mesh of their own, so only they are moved each frame.
+  `29_life_tree_in_wind.jpg`.
+- **Splashes** where the rain lands, on the ground and on the sea. `29_life_plaza_rain_splashes.jpg`,
+  `29_life_harbour_rain.jpg`.
+- **In a squall most of the townsfolk go in** (seven in ten at a full one, the 2D view's share); heads of
+  house keep to their errands.
+- Numbers are data (`studio/voxels.json`, `weather.movers` and `weather.rain`), placeholders until Daniel
+  approves the look. A fixed shot holds ships and trees still so pictures compare (`?wind=1` moves them).
+
+Measured: 9.9 ms a frame (101 fps), 522,188 triangles, plaza, shadow once, one reading
+(`fps3d_quick_life.json`). Three live frames of the harbour 0.45 s and 1.35 s apart differed in 22,473 and
+13,423 pixels, so things do move; what the motion looks like was not watched. The shadows of ships and
+trees stay where they were drawn. Townsfolk vanish and come back where they stand; they do not walk to a
+door. Gate passes; 7 tests passed. Not reviewed by QA.
+
+Still not brought over from the 2D view: cloud shadows, building crews stopping and boats coming home in a
+squall (this view has neither crews nor boats yet), sounds tied to places and events, lights at inns, gates
+and piers.
+
+## Cloud shadows, more lights, and the sound of places (branch `vista-3d-clouds`)
+
+A fourth batch of the 2D view's effects (`docs/FX_PLAN.md`, stages 1, 3 and 4):
+
+- **Cloud shadows.** A few soft clouds cross with the wind and darken ground, buildings, trees, people and
+  sea together; few, so most of the town is in sun (Daniel, 2026-12-07, of the 2D view: "clouds are too
+  much"). None under a squall, fainter at night. `30_clouds_city.jpg`, `30_clouds_plaza.jpg` (`?clouds=1`;
+  a fixed shot has none unless asked, and a live page has them unless `?clouds=0`).
+- **More lights at night.** A lantern by the door of the inns, taverns and public buildings, a torch at the
+  piers, the sentry boxes and each gate once the wall stands. `30_night_plaza_door_lantern.jpg`,
+  `30_night_harbour_pier_torch.jpg`.
+- **The sound of places.** The sea and the market are louder as what the eye looks at nears the harbour or
+  the market, fainter from high up, and come from the side they lie on (the 2D view's rule).
+- Numbers are data (`studio/voxels.json`, `weather.clouds`, `weather.night`), placeholders until Daniel
+  approves the look.
+
+Measured: 10.8 ms a frame (93 fps), 524,708 triangles, plaza, shadow once, one reading, taken without clouds
+(`fps3d_quick_clouds.json`); no reading with clouds on. Seen in still pictures only: the clouds were not
+watched moving, and the sound was not heard. A live page logged no error. The door lantern sits at the middle
+of a building's south face whatever its door; a pier's torch throws its square on the water under the pier.
+Gate passes; 7 tests passed. Not reviewed by QA.
+
+Still not brought over from the 2D view: building crews stopping and boats coming home in a squall (this
+view has neither), the gun salute and the other sounds tied to events, lights that go out late in the night.
+
+### The sound did not start on a click (Daniel, 2026-12-16: "I'm hearing no sounds yet")
+
+Found by test: in the 3D page a mouse press left the sound waiting; only a key press woke it. The sound
+module listened for the press on the window after the page's own handlers, and the camera's handler took it.
+It now listens for any of the browser's signs of a person (press, release, click, touch, key) before the
+page's handlers, and the 3D view's top line says "♪ clic para oír" while the sound waits and "♪ en silencio"
+when muted, as the 2D view does. Tested in a hidden browser: waiting before a click, on after it, in the 3D
+page; the 2D page still goes from waiting to on. The sound itself was still not heard by anyone: the test
+reads the audio engine's state, not the speakers.
+
+### After studio QA of the four weather batches (`docs/reviews/2026-12-16_studio-qa_vista3d-weather.md`: ship with fixes)
+
+QA drove the view and read values out of the page. It confirmed that rain and night fall at the same moments
+as the 2D view (no difference at 27 moments of the day), that heavy rain costs about 1 ms a frame, and found
+no regression. Fixed here:
+
+- **Inns, taverns and warehouses had no door lantern** (they are drawn as plain houses, and the lantern was
+  only given to buildings with a shape of their own). They have one now.
+- **Lit houses were 27%, not six in ten**: a house with someone home and no window on the street (a narrow
+  or balconied front) showed nothing. It now shows a lantern by its door. `31_qa_night_plaza_more_lights.jpg`,
+  `31_qa_night_city.jpg`.
+- **From high up the rain was a leaning column over part of the town.** It now covers the picture at any
+  height and is never taller than 40 tiles. `31_qa_rain_whole_city.jpg`.
+- **A squall started in a third of a second.** It builds and dies over about 2.5 s in the view, so the
+  streets empty one by one.
+- **Splashes glowed white at night**: dimmed, and the streaks with them.
+- **Cloud shadows showed through the haze on the far sea**: they are laid under the haze now.
+- **Trees broke up in a gust**: the lean is a third of what it was.
+- **A pause at night flashed to midday**: a pause keeps its hour.
+- **Sound, faint**: the level is 1.0 here (0.6 in the 2D view, which has music over it), and the market is
+  where the stalls stand, so the plaza hears it.
+- **Two fixed shots of the water differed**: glints keep the same places on every load and a fixed shot has
+  a fixed wind. Two harbour shots differed in 328 pixels before the wind was fixed (37,623 before); not
+  compared again after it.
+
+Correction: the frame reading recorded above as "taken without clouds" had clouds on at low strength.
+
+Not done: the 1586 layer still freezes for about half a second on a turn that redraws the map (not known
+whether this work caused it); townsfolk still vanish where they stand; light pools are hard-edged squares;
+the cloud picture repeats every 320 tiles. For Daniel to rule on: the night lasting about 3.4 s of a 12 s
+turn, how many windows light, splash size and glint count, how dark the clouds are, the rainy light barely
+changing sea and fields from afar, the sound's level. Nobody has yet listened to the sound or watched a
+visible window. These fixes were not re-checked by QA, and no frame reading was taken after them.
+
+### The freeze when the map is redrawn (Daniel, 2026-12-16: "very material, review")
+
+Measured in a live page on the 1586 layer by redrawing the map on demand and timing each part and the
+longest gap between two frames. Before: the redraw took about 650 ms, of which the ground was 500 to 620 ms
+and the buildings under 100; the longest gap was 730 to 920 ms. The ground is one mesh of 173,250 tiles and
+was rebuilt slowly: each tile's code was worked out again several times, each tile's colour was parsed and
+shaded anew, and the mesh was gathered in growing lists.
+
+Changed: the tile codes are worked out once a map; a colour and its shade are worked out once, not once a
+tile; the mesh is written straight into buffers of the right size; and the work is spread over three frames
+(tiles and paths, then the ground, then the buildings). After: the ground takes 140 to 360 ms and the longest
+gap is 210 to 470 ms, the lower figures once the page has run a while (eight redraws in a row, three times).
+The freeze is about a third to a half of what it was; it is not gone. What is left is the ground mesh itself
+and drawing the city's shadow again.
+
+Whether the weather work caused the freeze: no. The ground build was the cost, and it dates from step 2.1.
+The picture after the change was looked at (plaza, harbour, whole city) and is as before. Readings are from
+a hidden browser on a machine that was busy; they moved by a factor of two between runs.
