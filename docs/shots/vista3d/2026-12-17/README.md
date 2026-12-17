@@ -385,6 +385,31 @@ Not done: no frame-time run against the old crowd (there is no switch back to it
 90 on the isometric page; people go in by vanishing at their door, not by a door opening; the night count was
 read, the picture taken, but the heads of house walking at night were left as they are. Not through studio QA.
 
+## The notables (plan A2, `docs/VISTA_PLAN.md`)
+
+Approved by Daniel 2026-12-17 ("notables approved"). The four named people of the view (Doña Dhyna Luna with her pupils Isabelita and
+Juanita, María Mulata, Maese Andrés and Gaspar the stonemasons) now live in the 3D page, from the map's own data
+(`MAP.notables`, as on the isometric page): each keeps her day, stop after stop with a dwell at each, round and
+round; the pupils keep close in town and wait at the school when she goes home; standing still, a notable now and
+then says a line of the stop she is at, else one of her own. **A line takes notice of the hour:** one begins only
+by day and only if at least half of it fits before dusk, and it is down by dusk. The isometric page had María
+Mulata's "el sol aprieta" heard at night. Their colours are their stand-in's (vecino, artesano), as the isometric
+page does when a sprite is missing: their own look waits on the people's art (B1). The follow camera goes to a
+notable when she speaks, and never to a pupil when nobody does. `?notables=0`: without them.
+
+`52_notables_stonemasons_live.jpg` and `53_notables_dhyna_luna_school_live.jpg`: a hidden browser on the real
+graphics chip, a test server on the real map, a turn every twelve seconds.
+
+Checked live, read from the page every 0.2 s: near the stonemasons and María Mulata, five minutes, 8 lines,
+María Mulata's "el sol aprieta" among them at 0.15 of the day, and no notable line up in any of 403 night
+samples; at the school, Doña Dhyna Luna arrived from her farm after about two and a half minutes, the pupils came
+to her side, and she said a school line at 0.12 of the day. No page errors. A first five-minute run had a line
+still up at the very edge of nightfall twice; the rule was tightened and run again.
+
+Not done: at a turn every twelve seconds the day is short, so lines come mostly in the morning; nobody is kept
+off the tile a notable stands on (the isometric page holds it); a notable's round does not follow the turn's day
+(she keeps her own clock, as on the isometric page); not seen at another speed. Not through studio QA.
+
 ## Not done
 
 - Plot, ochre and rose walls, white and blue walls: each waits on a ruling of Daniel's (the QA note,

@@ -1765,7 +1765,7 @@ function pickFollowed(now) {
   let next = null, spoke = false;
   if (fresh) { next = speaker; spoke = true; }
   else if (!followed || (!followed.path.length && now - followSince > 3 * dwell)) {   // nobody new has spoken: a head of house who is out walking, else any head of house; never one of the nameless crowd
-    const heads = [...actors.values()].filter(a => a.house), out = heads.filter(a => a.path.length);
+    const heads = [...actors.values()].filter(a => a.house && !a.leader), out = heads.filter(a => a.path.length);
     next = out.length ? out[Math.floor(now / dwell) % out.length] : (followed || heads[0] || null);
   }
   if (next && next !== followed) {
@@ -2148,6 +2148,68 @@ function updateNight(now) {
   if (poolMesh.visible) poolMesh.material.opacity = (N.pool == null ? 0.16 : N.pool) * NIGHT;
   if (lampMesh.visible) lampMesh.material.opacity = Math.min(1, NIGHT * 1.6) * (0.93 + 0.07 * Math.sin(now / 90) * Math.sin(now / 37));   // the lights come on at dusk, before it is dark; they waver a little
 }
+function say(a, html) {                                              // a line over someone's head, for bubble_s seconds; the follow camera turns to whoever spoke last
+  if (!a.bubble) { a.bubble = document.createElement('div'); a.bubble.className = 'bubble'; $('labels').appendChild(a.bubble); }
+  a.bubble.innerHTML = html;
+  a.bubbleUntil = SHOT === 'follow' ? Infinity : performance.now() + ((VOX.camera || {}).bubble_s || 9) * 1000;   // a still picture of the follow view keeps the last line up
+  speaker = a; speakerAt = performance.now();
+}
+/* The notables (docs/VISTA_PLAN.md, A2; the isometric page's): named people of the view, not of the simulation, from
+   the map's world file (MAP.notables). Each keeps a day of her own, stop after stop with a dwell at each, round and
+   round; her pupils keep close in town and wait at the school when she goes home; and now and then, standing
+   still, she says one of the lines of the stop she is at (else one of her own). A line takes notice of the hour:
+   none is begun after dusk, and one still up when night falls is taken down, so no daytime line is heard at night
+   (the isometric page had María Mulata's "el sol aprieta" at night). Their colours are their own kind's where the
+   look data has one, else their stand-in's, as on the isometric page: their own look waits on the people's art. */
+const notables = [];
+function spawnNotables() {
+  const P = VOX.people || {}, kindOf = n => P[n.sprite] ? n.sprite : (n.stand_in || 'vecino');
+  for (const n of MAP.notables || []) {
+    if (actors.has(n.name)) continue;
+    const home = snapWalk((n.home || [0, 0]).map(v => Math.round(v)));
+    const a = makeActor(n.name, kindOf(n), home, true);
+    a.notable = n; a.leg = -1; a.nextLine = performance.now() + 20000 + rand() * 30000;
+    a.followers = (n.followers || []).map((f, i) => {
+      const b = makeActor(f.name || (n.name + ' ' + i), kindOf(f), snapWalk((f.home || n.home).map(v => Math.round(v))), true);
+      b.leader = a; b.base = snapWalk((f.home || n.home).map(v => Math.round(v))); b.lag = 1.2 + i * 1.1; b.side = i;
+      if (f.scale && f.scale !== 1) b.g.scale.setScalar(f.scale);
+      return b;
+    });
+    notables.push(a);
+  }
+}
+const DUSK = 0.78;                                                   // a line is down by here: night falls from 0.80 (weather.night.fall)
+function dayHour() { return DAYP > 0.08 && DAYP < DUSK; }
+function updateNotables(now) {
+  for (const a of notables) {
+    const n = a.notable, day = n.day || [];
+    a.house = true;                                                  // never one of the wandering crowd
+    if (!a.path.length && !a.plan.length && now >= a.wait && day.length) {   // on to the next stop of her day
+      a.leg = (a.leg + 1) % day.length;
+      const st = day[a.leg];
+      a.plan.push({ to: snapWalk(st.at.map(v => Math.round(v))), dwell: (st.dwell || 20) * 1000 * (0.8 + rand() * 0.4) });
+      a.speed = (st.speed || 3.2) * 0.7; a.inTown = !!st.town;
+    }
+    const still = !a.path.length && !a.plan.length;
+    if (a.bubble && now < a.bubbleUntil && a.bubbleUntil !== Infinity && !dayHour()) a.bubbleUntil = now;   // night has fallen: a daytime line is not left hanging
+    const room = (DUSK - DAYP) * SPEED * 1000, half = ((VOX.camera || {}).bubble_s || 9) * 500;
+    if (now >= a.nextLine && (!still || !dayHour() || room < half)) a.nextLine = now + 2500;      // she speaks standing still, by day, and only when at least half her line fits before dusk
+    else if (now >= a.nextLine && (n.lines || []).length + ((day[a.leg] || {}).lines || []).length) {
+      const st = day[Math.max(0, a.leg)] || {}, pool = st.lines && st.lines.length ? st.lines : n.lines;
+      say(a, '<b>' + esc(a.name) + '</b>«' + esc(pool[(rand() * pool.length) | 0]) + '»');
+      a.bubbleUntil = Math.min(a.bubbleUntil, now + room);           // down by dusk
+      a.nextLine = now + (n.every || 75) * 1000 * (0.7 + rand() * 0.6);
+    }
+    for (const b of a.followers) {                                   // her pupils keep close in town, and wait at the school when she goes home
+      b.house = true;
+      if (b.path.length || now < b.wait) continue;
+      const goal = a.inTown ? (a.path.length ? [a.x - b.lag, a.z - b.lag * 0.4] : [a.x + (b.side ? 0.4 : 1.6), a.z + (b.side ? 1.6 : 0.4)]) : null;
+      if (goal) { const g = snapWalk(goal.map(v => Math.floor(v))); if (Math.abs(b.x - g[0] - 0.5) + Math.abs(b.z - g[1] - 0.5) > 0.9) { b.path = findPath([Math.floor(b.x), Math.floor(b.z)], g, b.salt); b.speed = Math.max(2.2, a.speed * 1.1); } b.wait = now + 400; }
+      else if (Math.abs(b.x - b.base[0]) + Math.abs(b.z - b.base[1]) > 3) { b.path = findPath([Math.floor(b.x), Math.floor(b.z)], b.base, b.salt); b.speed = 2.2; b.wait = now + 4000; }
+      else { const q = snapWalk([b.base[0] + ((rand() * 7) | 0) - 3, b.base[1] + ((rand() * 7) | 0) - 3]); b.path = findPath([Math.floor(b.x), Math.floor(b.z)], q, b.salt); b.speed = 1.6; b.wait = now + 5000 + rand() * 6000; }
+    }
+  }
+}
 function takeThoughts(list) {
   const latest = Math.max(0, ...(list || []).map(t => t.turn || 0));
   for (const t of list || []) {
@@ -2156,10 +2218,7 @@ function takeThoughts(list) {
     addCard(t);
     const a = actors.get(t.name);
     if (!a || !t.voice || (t.turn || 0) < latest) continue;        // only the latest turn's lines: the server keeps old ones, and a page just opened must not show them all at once
-    if (!a.bubble) { a.bubble = document.createElement('div'); a.bubble.className = 'bubble'; $('labels').appendChild(a.bubble); }
-    a.bubble.innerHTML = '<b>' + esc(t.name) + '</b>«' + esc(t.voice) + '»';
-    a.bubbleUntil = SHOT === 'follow' ? Infinity : performance.now() + ((VOX.camera || {}).bubble_s || 9) * 1000;   // a still picture of the follow view keeps the last line up
-    speaker = a; speakerAt = performance.now();
+    say(a, '<b>' + esc(t.name) + '</b>«' + esc(t.voice) + '»');
   }
 }
 
@@ -2426,7 +2485,7 @@ async function boot() {
   (SHOTS[SHOT] || SHOTS[Q.get('view')] || goPlaza)();
   if (Q.get('at')) { const [c, r, d] = Q.get('at').split(',').map(Number); if (isFinite(c) && isFinite(r)) look(c, r, d || 40); }   // ?at=column,row,distance: the eye on any spot of the map, for a picture of one house
   if (Q.get('follow') === '1') setFollow(true);
-  spawnCrowd();
+  spawnCrowd(); if (Q.get('notables') !== '0') spawnNotables();     // ?notables=0: without them
   state = await getJSON('/api/spectate/state?since=0');
   applyState(state, true);
   if (!state.turn) await step();                                    // as /spectate: the first turn, so the houses stand
@@ -2445,7 +2504,7 @@ async function boot() {
     last = now; frames++;
     if (now - fpsAt > 1000) { fps = Math.round(frames * 1000 / (now - fpsAt)); frames = 0; fpsAt = now; document.body.dataset.fps = fps; if (SHOW_FPS) renderHud(); }
     if (!paused && !stepping && now - turnStart > SPEED * 1000) step();
-    if (MOVE) { updateCrowd(now); for (const a of actors.values()) moveActor(a, dt, now, now); }
+    if (MOVE) { updateCrowd(now); updateNotables(now); for (const a of actors.values()) moveActor(a, dt, now, now); }
     if (follow) updateFollow(dt, now);
     updateWeather(dt, now); updateNight(now); updateClouds(dt); if (!SHOT) seaU.uSeaT.value = now / 1000; updateMovers(now, !!SHOT && Q.get('wind') !== '1'); updateSplashes(now); updateFx(dt, now);   // a fixed shot holds ships and trees still, so two pictures can be compared (?wind=1 to see them moved)
     if (MUSIC) Music.setMood({ night: SPEED >= 45 && DAYP > 0.84, busy: Math.min(1, ((state && state.trades) || []).length / 6) });
