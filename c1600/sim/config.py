@@ -576,7 +576,7 @@ NEEDS_DEMAND: bool = False
 # The weights are not read when buying: a class starts from the mix it buys today (NEEDS_MIX), which
 # already holds what each good is worth to it. They are for N3 (how much of a need a good meets).
 NEEDS: dict = {
-    "water":           {"goods": {"water": 1.0}, "elasticity": -0.05},   # first: people must drink (agua.py, WATER_ON)
+    "water":           {"goods": {"water": 1.0}, "elasticity": DEMAND_ELASTICITY_WATER},   # first: people must drink (agua.py)
     "basic_food":      {"goods": {"grain": 1.0, "flour": 1.0, "bread": 0.9, "fresh_fish": 1.0, "salted_fish": 1.0,
                                   "cured_meat": 0.8, "livestock": 0.8}, "elasticity": -0.20},
     "good_food":       {"goods": {"bread": 1.0, "smoked_fish": 1.0, "sausages": 1.0, "cured_meat": 1.0}, "elasticity": -0.65},
@@ -641,7 +641,7 @@ NEEDS_AVAIL_FLOOR:  float = 0.25
 # same turn (Market._fill_consumer_demand; today's SUBST_AVAIL_SHARE is the same figure).
 NEEDS_SPILL_SHARE: float = 0.80
 # The least a need asks, as a share of its amount, however dear it is (today's staples: 0.15 to 0.30).
-NEEDS_FLOOR: dict = {"basic_food": 0.30, "water": 0.60}
+NEEDS_FLOOR: dict = {"basic_food": 0.30, "water": WATER_DEMAND_FLOOR}
 
 # ── Each class buys from its own purse (ruling E39, review §9) ──
 CLASS_PURSES: bool = True   # False: one pooled purse for the town, as before 2026-12-09
@@ -1976,7 +1976,7 @@ ALJIBE_START_FULL:      float = 0.80      # how full a founded cistern starts (t
 ALJIBE_KEEP_BY_SEASON:  tuple = (0.45, 0.0, 0.30, 0.85)
 ALJIBE_DRY_MARKUP:      float = 1.0       # in the dry season its ask rises by this share as the cistern empties
 ALJIBE_GLUT_CUT:        float = 0.40      # rain that will run off unsold is offered up to this share cheaper
-# The houses of the 1600 city that own a cistern (engine._WATER_ROSTER), each of this size.
+# The houses of the 1600 city that own a cistern (agua.ROSTER), each of this size.
 ALJIBE_ROSTER_SIZE:     int   = 4
 # While water is dear (LAND_INVEST_THRESHOLD) and the cistern under half full, its owner enlarges it by one unit of size,
 # paid to the masons (construction), at most LAND_MAX_FIELDS, then waits FARMER_COMMIT_TURNS: a city that grows needs

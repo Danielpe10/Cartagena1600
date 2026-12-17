@@ -115,7 +115,7 @@ def test_1600_scenario_has_no_later_content():
 
 
 def test_blended_scenario_keeps_every_house():
-    # 57 roster houses (engine._DEFAULT_ROSTER, all spawned) + 2 bodegas + 5 merchants + 2 cisterns (engine._WATER_ROSTER)
+    # 57 roster houses (engine._DEFAULT_ROSTER, all spawned) + 2 bodegas + 5 merchants + 2 cisterns (agua.ROSTER)
     assert len(SimEngine(seed=1700, verbose=False).agents) == 66
 
 

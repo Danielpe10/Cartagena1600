@@ -123,14 +123,7 @@ _IRC = IRON_CHAIN
 # A grain farm and bakery keep workers fed without external imports.
 # This is just enough to bootstrap the textile chain from scratch.
 
-# The city's cisterns (agua.py; plan step 2, E43). Founded only while config.WATER_ON, after the merchants, so a
-# world with water off is the world before it. Convents and some high houses held the town's aljibes (plan §3);
-# the names are the builder's (?) (ruling A23): no source names an aljibe's owner in 1600.
-_WATER_ROSTER = [
-    # (name, archetype)
-    ("Aljibe de Santo Domingo", "Cautious Merchant"),   # (?) the Dominicans' convent, in the city since the 1550s
-    ("Aljibe de los Portales",  "Efficient Producer"),  # (?) a high house's cistern by the plaza
-]
+_WATER_ROSTER = _agua.ROSTER                 # the city's cisterns: agua.ROSTER (plan step 2, E43)
 
 _FRONTIER_ROSTER = [
     # (name, archetype, stage, chain)
@@ -618,15 +611,7 @@ class SimEngine:
 
             # The cisterns (agua.py): a house each, of size ALJIBE_ROSTER_SIZE, ALJIBE_START_FULL of it held.
             if config.WATER_ON and sc.get("roster") != "frontier":
-                for w_name, w_arch in _WATER_ROSTER:
-                    w_prof = make_preset(w_arch, w_name)
-                    casa = Casa(profile=w_prof,
-                                starting_gold=self.rng.uniform(config.FARMER_GOLD_MIN, config.FARMER_GOLD_MAX),
-                                licenses={"farm"})
-                    cistern = make_farm(WATER_CHAIN, int(config.ALJIBE_ROSTER_SIZE), rng=self.rng)
-                    casa.add_building(cistern, pay_construction=False)
-                    casa.inventory["water"] = round(cistern.capacity * float(config.ALJIBE_START_FULL), 1)
-                    built.append(casa)
+                built.extend(_agua.found_cisterns(self.rng, _WATER_ROSTER))
 
             self.agents = built
 

@@ -822,7 +822,7 @@ STONE_CHAIN = CommodityChain(
 )
 
 # City water (plan step 2, ruling E43): one stage. The aljibe (c1600/buildings/aljibe.py, a farm by stage)
-# keeps what the rains of seasons 3-4 put in it and sells it through the dry season; the town buys it
+# keeps what the rains put in it (seasons 2-4: ALJIBE_FILL_BY_SEASON) and sells it through the dry season; the town buys it
 # directly. No mill or workshop: intermediate and finished name the same good, as the 2-stage chains do.
 WATER_CHAIN = CommodityChain(
     name             = "water",

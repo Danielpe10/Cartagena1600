@@ -152,9 +152,63 @@ def profit_draw_frac(house: Any) -> float:
     """
     from c1600.buildings.aljibe import Aljibe
     blds = list(getattr(house, "buildings", None) or [])
-    if config.WATER_ON and blds and all(isinstance(b, Aljibe) for b in blds):
+    # A player's cistern keeps the usual share: the draw is for the rule city's cistern houses (QA round 2, F15).
+    if config.WATER_ON and blds and all(isinstance(b, Aljibe) and not getattr(b, "is_player_owned", False) for b in blds):
         return max(config.AGENT_PROFIT_HIGH_FRAC, config.ALJIBE_PROFIT_DRAW)
     return config.AGENT_PROFIT_HIGH_FRAC
+
+
+# The city's cisterns (agua.py; plan step 2, E43). The engine founds them only while config.WATER_ON, after the merchants, so a
+# world with water off is the world before it. Convents and some high houses held the town's aljibes (plan §3);
+# the names are the builder's (?) (ruling A23): no source names an aljibe's owner in 1600.
+ROSTER = [
+    # (name, archetype)
+    ("Aljibe de Santo Domingo", "Cautious Merchant"),   # (?) the Dominicans' convent, in the city since the 1550s
+    ("Aljibe de los Portales",  "Efficient Producer"),  # (?) a high house's cistern by the plaza
+]
+
+
+def found_cisterns(rng: Any, roster: List[tuple]) -> List[Any]:
+    """The roster's cistern houses (ROSTER): a house each, of size ALJIBE_ROSTER_SIZE, ALJIBE_START_FULL
+    of it held, with FARMER_GOLD_MIN..MAX in hand. The engine founds them at the start; `adopt` founds them in a
+    world saved before water."""
+    from c1600.buildings.aljibe import make_farm
+    from c1600.houses.profile import make_preset
+    from c1600.houses.casa import Casa
+    from c1600.sim.resources import WATER_CHAIN
+    out = []
+    for w_name, w_arch in roster:
+        casa = Casa(profile=make_preset(w_arch, w_name),
+                    starting_gold=rng.uniform(config.FARMER_GOLD_MIN, config.FARMER_GOLD_MAX), licenses={"farm"})
+        cistern = make_farm(WATER_CHAIN, int(config.ALJIBE_ROSTER_SIZE), rng=rng)
+        casa.add_building(cistern, pay_construction=False)
+        casa.inventory[GOOD] = round(cistern.capacity * float(config.ALJIBE_START_FULL), 1)
+        out.append(casa)
+    return out
+
+
+def adopt(sim: Any) -> None:
+    """A world saved before water, loaded with water on (QA 2026-12-17, F2, round 2): its market has no water row,
+    its era's goods leave water out, and it has no cisterns. It gets all three, once; the founded houses' cash comes
+    in from outside the city (ledger CAMPO), so no peso is unexplained. A world built with water has its row: nothing."""
+    market = getattr(sim, "market", None)
+    if not getattr(config, "WATER_ON", False) or market is None or GOOD in market.price_history:
+        return
+    market.price_history[GOOD] = []
+    market.last_price.setdefault(GOOD, BASE_PRICES[GOOD])
+    from c1600.sim.resources import goods_in_era
+    era = getattr(sim, "era", None)
+    if era is not None and GOOD in goods_in_era(era):
+        for allowed in {id(x): x for x in (getattr(sim, "goods_allowed", None),
+                                           getattr(getattr(sim, "town", None), "allowed_goods", None))
+                        if isinstance(x, set)}.values():
+            allowed.add(GOOD)
+    sc = config.SCENARIO_CONFIGS.get(getattr(sim, "scenario", None) or "default", config.SCENARIO_CONFIGS["default"])
+    if on(sim) and not cisterns(sim) and sc.get("roster") != "frontier":
+        sim._use_counters()
+        houses = found_cisterns(sim.rng, ROSTER)
+        sim.agents.extend(houses)
+        ledger.outside(ledger.CAMPO, sum(h.gold for h in houses), "cisterns founded in an older world")
 
 
 def book(sim: Any) -> WaterBook:
@@ -166,13 +220,11 @@ def book(sim: Any) -> WaterBook:
 
 def turn(sim: Any, t: int) -> None:
     """Before the houses decide: the year's rain and the season reach every cistern; the market learns the book."""
+    adopt(sim)
     if not on(sim):
         return
     b = book(sim)
     sim.market.agua = b
-    # A world saved before water has a market with no water row (QA 2026-12-17, F2).
-    sim.market.price_history.setdefault(GOOD, [])
-    sim.market.last_price.setdefault(GOOD, BASE_PRICES[GOOD])
     b.step(sim, t)
 
 

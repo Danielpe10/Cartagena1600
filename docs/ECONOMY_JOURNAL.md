@@ -582,7 +582,7 @@ The fixes have not had a re-check.
   - The cisterns catch the year's rain mostly in seasons 3-4, plus 10% in season 2 (`ALJIBE_FILL_BY_SEASON`: 0 / 10 / 40 / 50%). They sell through seasons 1-2, rationed by season and dearer as they empty.
   - A cistern's water leaves it only by sale or run-off; it never goes to a bodega.
   - The water-carriers are paid to the poor stratum.
-  - Nobody pays sales tax on water: the carriers are untaxed, and the cistern owners are farmers, who are exempt.
+  - The carriers pay no sales tax, and neither do the roster's cistern houses: they are farmers, who are exempt. A cistern founded by another house pays as that house does.
   - The town buys water before any other good. Water counts in every class's contentment.
   - Switch: `config.WATER_ON`. With it off, the golden run is unchanged against `main`'s own golden file. QA found the full turn log byte-identical to `main` in 15 rule worlds.
   - The builder's readings are in the plan, §3.
@@ -601,6 +601,12 @@ The fixes have not had a re-check.
   - **F6-F10, F13:** false statements in this entry, the test comment and the docstrings, now corrected here and in the code. The cisterns fill in season 2 too. Seed 1700's austerity count is 27, not 24. The cisterns pay no tax either. The two causes this entry gave (see Open) were not borne out. The dry season is named one way: seasons 1-2, January to June.
   - **F11:** the player's catalogue has `farm:water`. There is a test that a FOUND *aljibe* is a cistern, and the abasto's run test also runs with water on (awarded within 40 turns).
   - **F12:** the bare numbers moved to config (`ALJIBE_GROW_BELOW`, `WATER_DRY_YEAR`, `WATER_WET_YEAR`). The three unread per-class water elasticities are removed.
+- **QA round 2** (`docs/reviews/2026-12-17_c16-qa_water-aljibes-r2.md`, AMBER: F1 fixed, no RED left; every committed figure reproduced). Fixed:
+  - **F2, still open in round 2:** a real save from `main` crashed: its era's goods left water out, so the water step stopped before giving the market its row. Now such a world gets, on its first turn with water on, the row, water among its goods, and the two cistern houses, whose cash comes in from outside (`agua.adopt`). Tested on saves made with `main`'s code (`cartagena_1600` and `default`; money exact) and with a test that rebuilds such a world.
+  - **F14:** FOUND accepted a second *aljibe* in one house; its stock was capped at one cistern's size and counted twice. Now one cistern a house.
+  - **F15:** a player's cistern paid the 85% draw (18.5 gained in 40 turns, against 209.5). It now keeps the usual 25%. **The builder's default; Daniel to confirm.**
+  - **F16:** with the needs on, the needs' log still cut water by the turn's events; and two constants gave water's rule twice. Both fixed.
+  - **F17:** statements corrected: the briefing budget in the plan, who pays sales tax, the Construir page (it does not list water; open), "seasons 3-4" in two comments. The scorecard's header named `main`'s commit; it is re-run on the branch's commit.
 - **Evidence after the fixes.** Scorecard `eval_econ_water-aljibes.md` against the same code with water off (`eval_econ_water-aljibes-off.md`, identical to `main` 9fea20f). Six seeds, 1586 start, 200 turns:
 
   | Measure | Water off | Water on |
@@ -626,7 +632,7 @@ The fixes have not had a re-check.
   - **The governor's austerity turns** in `test_governor_chest`'s own run: 19 off, 27 on. Ten seeds give 16-30 with water off (seed 42: 30), so `main`'s bound of < 24 held for one seed only. Now ≤ 30.
   - **Golden run, updated with this reason.** The Crown's chest at its end: seed 1700 1,452 → 1,062, seed 42 1,549 → 960.
 - **Tests.**
-  - `tests/test_agua.py`: 30 tests.
+  - `tests/test_agua.py`: 34 tests.
   - Fourteen tests elsewhere were changed, each with its reason in the test. They follow the new need, roster and one-stage chain, or one seed's path: a wear event now falls on turn 1; the repair line names roof tile (*teja*); a dear bread quote falls earlier in the council's term.
   - `run_turn` is held to its 1,016 lines.
 - **Open, for Daniel:**
@@ -634,6 +640,7 @@ The fixes have not had a re-check.
   - **The Crown's chest is lighter, cause not known.** The carriers' untaxed sales come to about 4 pesos of tax in 40 turns, against falls of 566 to 1,491 (QA F9). Taxing water would recover little.
   - **The middle class's contentment is 0.547 on the six seeds** (0.55 target; 0.556 with water off). On the twelve other seeds it is 0.566.
   - **The briefing budget of 9,350** (9,209 on `main`'s own code once the news is filled): accept it, or name what gives way.
+  - **A player's cistern keeps the usual 25% draw** (round 2, F15), and **one cistern a house** (F14): the builder's defaults.
   - **QA's asks:**
     - May water be kept in a bodega? As built, no: it stays in the cistern, and what is above the cistern's size runs off.
     - Should water pay the sales tax? As built, neither the carriers nor the cisterns pay it.

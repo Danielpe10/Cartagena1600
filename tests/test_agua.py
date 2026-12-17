@@ -1,7 +1,7 @@
 """The city's water (plan step 2, docs/PLAN_FLEET_WATER_ABASTO_CENSOS.md §3; ruling E43: water is a good).
 
-Cisterns (aljibes) catch the rains of the wet season (seasons 3-4) and are sold down through the dry one
-(seasons 1-2); water-carriers bring dearer water and are paid as poor households; every class buys water
+Cisterns (aljibes) catch the rains, mostly in seasons 3-4 and a little in season 2, and are sold down through the
+dry season (seasons 1-2); water-carriers bring dearer water and are paid as poor households; every class buys water
 first, at almost any price. Off (config.WATER_ON = False): the world before water."""
 import os
 import sys
@@ -292,14 +292,33 @@ def test_a_cisterns_water_leaves_it_only_by_sale_or_run_off(world):
         assert held <= tl["agua"]["capacity"] + 1e-6                 # what is above the cisterns' size ran off
 
 
-def test_a_world_saved_before_water_runs_its_next_turn(world):
-    """F2: a market built before water had no water row."""
+def test_a_world_saved_before_water_gets_water_and_its_cisterns(monkeypatch):
+    """F2, rounds 1 and 2: a world built before water (main's save: no cisterns, its era's goods and its market without
+    water) crashed on its first turn with water on. Now it gets the row, the good and the two houses, and every peso
+    is explained (the houses' cash comes from outside)."""
+    monkeypatch.setattr(config, "WATER_ON", False)
+    with golden.clean_room():
+        e = SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")
+        for _ in range(3):
+            e.run_turn()
+        e.goods_allowed.discard(W)                                 # main's era list has no water
+        del e.market.price_history[W], e.market.last_price[W]
+        assert not _owners(e)
+        monkeypatch.setattr(config, "WATER_ON", True)
+        for _ in range(3):
+            m0 = e.money_stock()
+            tl = e.run_turn()
+            assert abs(e.money_stock() - m0 - e.ledger.net_outside) < 1e-6
+        assert W in e.goods_allowed and W in tl["market"] and "agua" in tl
+        assert sorted(a.name for a in _owners(e)) == ["Aljibe de Santo Domingo", "Aljibe de los Portales"]
+        assert len({a.id for a in e.agents}) == len(e.agents)        # new houses, new ids
+
+
+def test_a_world_built_with_water_founds_nothing_more(world):
     e = world
-    del e.market.price_history[W], e.market.last_price[W]
-    if hasattr(e, "agua"):
-        del e.agua
-    tl = e.run_turn()
-    assert "agua" in tl and W in tl["market"] and e.market.price_history[W]
+    n = len(e.agents)
+    agua.adopt(e)
+    assert len(e.agents) == n
 
 
 def test_switched_off_no_cistern_can_be_founded_or_bought(monkeypatch):
@@ -352,3 +371,37 @@ def test_water_has_one_price_ceiling():
     from c1600.orders import agent_actions as aa
     assert WATER_CHAIN.price_ceil_mult == config.PRICE_CEIL_WATER == Market._PRICE_CEIL_MULT[W]
     assert aa._price_bounds(W)[1] == pytest.approx(BASE_PRICES[W] * config.PRICE_CEIL_WATER)
+
+
+def test_one_cistern_a_house(world):
+    """Round 2, F14: a second aljibe in one house held one stock against two sizes and was counted twice."""
+    from c1600.orders import agent_actions as aa
+    from c1600.systems import politics as P
+    e = world
+    for _ in range(3):
+        e.run_turn()
+    a = _owners(e)[0]
+    a.gold += 6000.0
+    e.politics.gift(e.turn, a.name, P.GOVERNOR, 200.0)
+    ok, msg = aa.apply(e, a.name, "FOUND aljibe", e.turn)
+    assert not ok and "un aljibe" in msg
+
+
+def test_a_players_cistern_keeps_the_usual_share_of_its_profit(world):
+    """Round 2, F15: the 85% draw is for the rule city's cistern houses, not for a building the player paid for."""
+    e = world
+    house = _owners(e)[0]
+    c = next(b for b in house.buildings if isinstance(b, Aljibe))
+    c.is_player_owned = True
+    assert agua.profit_draw_frac(house) == config.AGENT_PROFIT_HIGH_FRAC
+
+
+def test_with_the_needs_on_the_needs_log_shows_waters_own_amount(monkeypatch):
+    """Round 2, F16: the logged needs still cut water by the turn's events."""
+    monkeypatch.setattr(config, "NEEDS_DEMAND", True)
+    with golden.clean_room():
+        e = SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")
+        for _ in range(3):
+            e.run_turn()
+            logged = sum(v.get(W, 0.0) for v in e.town.needs_asked.values())
+            assert logged == pytest.approx(e.town._last_demand[W], abs=0.05)

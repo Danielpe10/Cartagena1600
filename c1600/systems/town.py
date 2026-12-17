@@ -1372,6 +1372,10 @@ class Town:
             demand, self._class_frac, self.needs_asked = _needs.demand(self, market, demand_mult, demand)
             if _water is not None:       # water keeps its own rule: the headcount and its floor, not the turn's events (F4)
                 demand = {"water": _water, **{g: q for g, q in demand.items() if g != "water"}}
+                logged = sum(float((v or {}).get("water", 0.0)) for v in (self.needs_asked or {}).values())
+                for v in (self.needs_asked or {}).values():          # ...and the needs' log says so (QA round 2, F16)
+                    if v and "water" in v:
+                        v["water"] = round(v["water"] * _water / logged, 2) if logged > 0 else 0.0
         elif market is not None:
             demand = self._apply_food_substitution(
                 demand, {g: market.get_price(g) for g in set(demand) | {s for s, _u, _m in config.SUBSTITUTES.values()}})

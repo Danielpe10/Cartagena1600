@@ -118,7 +118,12 @@ def test_what_is_recorded_is_this_turns_needs_at_this_turns_prices_and_events(mo
     e.town.consumer_demand(demand_mult=1.0, market=_Prices(1.0))
     first = {c: dict(v) for c, v in e.town.needs_asked.items()}
     e.town.consumer_demand(demand_mult=0.5, market=_Prices(2.0))
-    assert e.town.needs_asked == needs.asked(e.town, _Prices(2.0), 0.5, e.town.needs_avail) != first
+    want = needs.asked(e.town, _Prices(2.0), 0.5, e.town.needs_avail)
+    if config.WATER_ON:       # water keeps its own amount, not the turn's events (agua.py; QA round 2, F16)
+        assert sum(v.get("water", 0.0) for v in e.town.needs_asked.values()) == pytest.approx(e.town._last_demand["water"], abs=0.05)
+        want = {c: {n: q for n, q in v.items() if n != "water"} for c, v in want.items()}
+    got = {c: {n: q for n, q in v.items() if n != "water" or not config.WATER_ON} for c, v in e.town.needs_asked.items()}
+    assert got == want != first
     assert e.town.needs_asked["high"]["fine_goods"] == pytest.approx(
         first["high"]["fine_goods"] * 0.5 * 2 ** config.NEEDS["fine_goods"]["elasticity"], rel=1e-3)
 

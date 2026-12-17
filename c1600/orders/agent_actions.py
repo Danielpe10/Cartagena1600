@@ -3856,6 +3856,11 @@ def _found(sim: Any, agent: Any, name: str, act: dict, turn: int) -> Tuple[bool,
         act["_gate"] = "legality"
         return False, "no hay tal negocio en esta época: {}".format(act["place"])
     kind, chain, good = what
+    from c1600.buildings.aljibe import Aljibe
+    if good == "water" and any(isinstance(b, Aljibe) for b in list(getattr(agent, "buildings", []) or [])
+                               + [w.get("_building") for w in book.pending_new(agent)]):
+        act["_gate"] = "rate"                         # one cistern a house: it holds one stock (QA round 2, F14)
+        return False, "ya tiene un aljibe: uno por casa; agrándelo vendiendo el agua cara"
     if not isinstance(getattr(agent, "licenses", None), set) or not hasattr(agent, "add_building") or not _npc_buildings(agent):
         act["_gate"] = "standing"
         return False, "solo una casa con obrajes o tierras propias funda un negocio"
