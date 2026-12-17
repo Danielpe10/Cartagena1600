@@ -2729,7 +2729,8 @@ if (AMB) Ambience.onSound = (kind, inS, len, place) => {
   if (kind === 'salute') { SALUTE.fired++; place = ship ? 'ship' : 'harbour'; if (ship) for (let k = 0; k < 3; k++) gunsDue.push({ at: from + k * 2600, b: ship }); }
   soundsNow.push({ kind, place, from, to: from + len * 1000, ship });
   if (soundsNow.length > 12) soundsNow.shift();
-  soundLog.push([kind, Math.round(from), Math.round(len * 1000), place || null]);
+  const nr = window.__sound.near || {}, side = place === 'ship' ? nr.salutePan : place === 'market' ? nr.marketPan : place === 'harbour' ? nr.harbourPan : null;
+  soundLog.push([kind, Math.round(from), Math.round(len * 1000), place || null, side == null ? null : +side.toFixed(2)]);   // the side it was heard on, -1..1 (tools/qa/sound3d.mjs)
   if (soundLog.length > 600) soundLog.shift();
 };
 function updateSalute(now) {
@@ -3077,7 +3078,7 @@ async function boot() {
     if (follow) updateFollow(dt, now);
     updateWeather(dt, now); updateNight(now); updateClouds(dt); if (!SHOT) seaU.uSeaT.value = now / 1000; updateMovers(now, !!SHOT && Q.get('wind') !== '1'); updateSplashes(now); updateFx(dt, now); updateBoats(dt, now); updateSalute(now);   // a fixed shot holds ships and trees still, so two pictures can be compared (?wind=1 to see them moved)
     if (MUSIC) Music.setMood({ night: SPEED >= 45 && DAYP > 0.84, busy: Math.min(1, ((state && state.trades) || []).length / 6) });
-    if (AMB) Ambience.setMood({ wind: WIND, rain: RAIN, night: DAYP > 0.86, dawn: DAYP < 0.12, ...placeNear(), music: MUSIC && Music.state() === 'on' && !Music.resting() });
+    if (AMB) Ambience.setMood({ wind: WIND, rain: RAIN, night: DAYP > 0.86, dawn: DAYP < 0.12, ...(window.__sound.near = placeNear()), music:MUSIC && Music.state() === 'on' && !Music.resting() });
     easeLight(Math.min(1, dt * 0.8));
     updatePeople(); updateBlobs();
     const t1 = PERF ? performance.now() : 0;
