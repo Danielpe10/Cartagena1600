@@ -20,7 +20,8 @@ const SHOT = Q.get('shot');                                        // tools/qa/s
 let paused = Q.get('auto') === '0' || !!SHOT;
 const PANEL = Q.get('panel') !== '0';
 const CROWD = parseInt(Q.get('crowd') || '60', 10);
-const AMB = Q.get('amb') !== '0' && !SHOT && Q.get('perf') !== '1' && !!window.Ambience;   // the wind, the rain, the sea (static/ambience.js, as /spectate; no music here); key m mutes; it waits for a click
+const MUSIC = Q.get('music') !== '0' && !SHOT && Q.get('perf') !== '1' && !!window.Music;   // the town's music, as /spectate plays it, with its rests (static/music.js); ?music=0 for none (Daniel, 2026-12-16)
+const AMB = Q.get('amb') !== '0' && !SHOT && Q.get('perf') !== '1' && !!window.Ambience;   // the wind, the rain, the sea (static/ambience.js, as /spectate); key m mutes; it waits for a click
 const SHOW_FPS = Q.get('fps') === '1' || !!SHOT;
 // The contact sheet (plan, stage 2.2): sheet=N, or shot=sheetN for tools/voxel/voxel.py, stands one of every kind in
 // rows on a bare floor instead of the city, each under its sprite id. No turns are played and nothing is asked of the game.
@@ -50,7 +51,7 @@ const snapB = v => Math.max(B, Math.round(v / B) * B);             // a height i
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: !!SHOT });
 renderer.setPixelRatio(parseFloat(Q.get('px')) || Math.min(2, window.devicePixelRatio || 1));
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.type = Q.get('soft') === '1' ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;   // a sharp edge, softened by light.shadows.radius alone (?soft=1: the old blur)
 $('stage').appendChild(renderer.domElement);
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(35, 1, 0.3, 3000);
@@ -69,7 +70,15 @@ function resize() {
 window.addEventListener('resize', resize);
 
 /* ---------------------------------------------------------------- the map */
-function tileAt(c, r) {                                            // tile code of a picture tile (as /spectate)
+let TG = null, groundJit = null;                                   // the tile code of every picture tile, worked out once a map (the ground asks for each many times); each tile's own small change of shade
+function tileAt(c, r) { return TG && c >= 0 && r >= 0 && c < COLS && r < ROWS ? TG[(r | 0) * COLS + (c | 0)] : tileSlow(c, r); }
+function tileGrid() {
+  TG = null; const g = new Uint8Array(COLS * ROWS);
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) g[r * COLS + c] = tileSlow(c, r);
+  TG = g;
+  if (!groundJit || groundJit.length !== COLS * ROWS) { groundJit = new Int8Array(COLS * ROWS); for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) groundJit[r * COLS + c] = (hash(c + ':' + r) % 7) - 3; }
+}
+function tileSlow(c, r) {                                          // tile code of a picture tile (as /spectate)
   const sc = (c / VS) | 0, sr = (r / VS) | 0;
   let t = MAP.tiles[sr * SIM_COLS + sc];
   for (const w of MAP.sea || []) if (sc >= w.c && sc < w.c + w.w && sr >= w.r && sr < w.r + w.h) t = T.WATER;
@@ -135,9 +144,47 @@ function findPath(from, to, salt) {                                // breadth-fi
 /* ---------------------------------------------------------------- the city as boxes */
 const boxes = [];                                                  // [x0, y0, z0, x1, y1, z1, colour, jitter]
 const box = (x0, y0, z0, x1, y1, z1, col, jit = 0) => boxes.push([x0, y0, z0, x1, y1, z1, col, jit]);
+/* Cloud shadows (the 2D view's, docs/FX_PLAN.md stage 1): a few soft clouds cross the town with the wind and darken
+   what lies under them. Every material that takes the light is given the same small piece of shader, which looks up
+   one drifting map by the place in the world, so ground, buildings, trees and people darken together. */
+const cloudU = { uCloudMap: { value: null }, uCloudOff: { value: new THREE.Vector2() }, uCloudK: { value: 0 }, uCloudScale: { value: 1 / 220 } };
+function clouded(mat) {
+  mat.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, cloudU);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vCloudXZ;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\n{ vec4 cw = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\ncw = instanceMatrix * cw;\n#endif\ncw = modelMatrix * cw; vCloudXZ = cw.xz; }');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uCloudMap; uniform vec2 uCloudOff; uniform float uCloudK; uniform float uCloudScale; varying vec2 vCloudXZ;')
+      .replace('#include <fog_fragment>', 'gl_FragColor.rgb *= 1.0 - uCloudK * texture2D(uCloudMap, vCloudXZ * uCloudScale + uCloudOff).r;\n#include <fog_fragment>');   // before the haze, so far shadows fade into it
+  };
+  return mat;
+}
+function cloudMap() {                                               // a few heaps of soft puffs on black, made to repeat at its edges; few, so most of the town is in sun (Daniel, 2026-12-07: "clouds are too much")
+  const Cl = (VOX.weather || {}).clouds || {}, n = 256, cv = document.createElement('canvas'); cv.width = cv.height = n;
+  const g = cv.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, n, n);
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < (Cl.count || 4); i++) {
+    const cx = rnd() * n, cy = rnd() * n;
+    for (let j = 0; j < 6; j++) {
+      const px = cx + (rnd() - 0.5) * 60, py = cy + (rnd() - 0.5) * 30, r = 18 + rnd() * 20;
+      for (const ox of [-n, 0, n]) for (const oy of [-n, 0, n]) {
+        const gr = g.createRadialGradient(px + ox, py + oy, 0, px + ox, py + oy, r);
+        gr.addColorStop(0, 'rgba(255,255,255,.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+        g.fillStyle = gr; g.fillRect(px + ox - r, py + oy - r, 2 * r, 2 * r);
+      }
+    }
+  }
+  const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
+}
+function updateClouds(dt) {
+  const Cl = (VOX.weather || {}).clouds || {};
+  if (!cloudU.uCloudMap.value) { cloudU.uCloudMap.value = cloudMap(); cloudU.uCloudScale.value = 1 / (Cl.span || 220); }
+  const on = SHOT ? Q.get('clouds') === '1' : Q.get('clouds') !== '0';   // a fixed shot has none unless asked, so pictures compare
+  cloudU.uCloudK.value = on ? (Cl.strength == null ? 0.3 : Cl.strength) * (1 - RAIN) * (1 - 0.7 * NIGHT) : 0;   // under a squall the whole sky is grey: no cloud stands out
+  if (!SHOT) cloudU.uCloudOff.value.x -= dt * ((Cl.speed == null ? 1.2 : Cl.speed) + (Cl.speed_wind == null ? 4 : Cl.speed_wind) * WIND) / (Cl.span || 220);
+}
 const dynBoxes = [], movers = [];                                    // what moves: the boxes of ships and trees, and for each thing its run of boxes [kind, first, count, salt, top]
 const lamps = [];                                                  // what glows at night: [x0, y0, z0, x1, y1, z1, salt, torch]; filled as the city is built
-const lamp = (x0, y0, z0, x1, y1, z1, salt, torch) => lamps.push([x0, y0, z0, x1, y1, z1, salt, torch ? 1 : 0]);
+const lamp = (x0, y0, z0, x1, y1, z1, salt, torch, face) => lamps.push([x0, y0, z0, x1, y1, z1, salt, torch ? 1 : 0, face || 0]);   // face: the wall a window is in (0 the street front, 'z0' the back, 'x0', 'x1' the ends), so its light falls outside it
 
 function ruleFor(id) {
   for (const rule of (VOX.kinds && VOX.kinds.rules) || []) if (rule.prefix.some(pre => id.startsWith(pre))) return rule;
@@ -158,7 +205,7 @@ function heightOf(p, sp) {                                         // read from 
 /* The ground is most of the city's blocks (173,250 of about 186,000 on the real map), and of each only the top can be
    seen, and a side where the next tile is lower. So it is one mesh of those faces alone, not a box a tile
    (docs/VISTA_3D_PLAN.md, section 13: the whole boxes were about 20 ms of a 24 ms frame). */
-let groundMesh = null;
+let groundMesh = null, groundPrev = null;                         // what the ground was last built from: each tile's height and colour, and where its faces lie in the mesh
 const GROUND_FLOOR = -0.5;                                         // how far down the map's own edge goes
 function buildGround() {
   const G = VOX.ground, tops = new Float32Array(COLS * ROWS), cols = new Array(COLS * ROWS);
@@ -209,18 +256,44 @@ function buildGround() {
     }
   }
   const topAt = (c, r) => (c < 0 || r < 0 || c >= COLS || r >= ROWS) ? GROUND_FLOOR : tops[r * COLS + c];
-  const pos = [], nor = [], rgb = [], idx = [], col = new THREE.Color();
-  let R = 0, Gc = 0, Bc = 0;
+  const col = new THREE.Color(), shades = new Map();
+  const shadeOf = i => {                                            // a colour and its shade are worked out once, not once a tile (a redraw of the map froze the picture for half a second: studio QA, 2026-12-16)
+    const jt = groundJit && groundJit.length === COLS * ROWS ? groundJit[i] : (hash((i % COLS) + ':' + ((i / COLS) | 0)) % 7) - 3, ck = cols[i] + jt;
+    let sh = shades.get(ck);
+    if (!sh) { col.set(cols[i]).offsetHSL(0, 0, jt * 0.012); sh = [Math.round(col.r * 255), Math.round(col.g * 255), Math.round(col.b * 255)]; shades.set(ck, sh); }
+    return sh;
+  };
+  const P = groundPrev;
+  if (groundMesh && P && P.cols === COLS && P.rows === ROWS && !Q.has('fullground')) {   // a redraw of the same map: only the tiles that changed are written again (Daniel, 2026-12-16). No tile's height changed: their colours go into the mesh that is there. Otherwise the mesh is built anew
+    let same = true; for (let i = 0; i < tops.length; i++) if (tops[i] !== P.tops[i]) { same = false; break; }
+    if (same) {
+      const a = groundMesh.geometry.attributes.color, rgb = a.array; let changed = 0;
+      for (let i = 0; i < cols.length; i++) {
+        if (cols[i] === P.tint[i]) continue;
+        const sh = shadeOf(i); changed++;
+        for (let o = P.at[i] * 12, e = P.at[i + 1] * 12; o < e; o += 3) { rgb[o] = sh[0]; rgb[o + 1] = sh[1]; rgb[o + 2] = sh[2]; }
+      }
+      if (changed) a.needsUpdate = true;
+      P.tint = cols; window.__rebuild = Object.assign(window.__rebuild || {}, { tiles: changed });
+      return;
+    }
+  }
+  const at = new Uint32Array(COLS * ROWS + 1);
+  let quads = 0;                                                    // counted first, so the mesh is written straight into buffers of the right size
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) { const y = tops[r * COLS + c]; at[r * COLS + c] = quads; quads += 1 + (topAt(c + 1, r) < y) + (topAt(c - 1, r) < y) + (topAt(c, r + 1) < y) + (topAt(c, r - 1) < y); }
+  at[COLS * ROWS] = quads;
+  const pos = new Float32Array(quads * 12), nor = new Int8Array(quads * 12), rgb = new Uint8Array(quads * 12), idx = new Uint32Array(quads * 6);
+  let R = 0, Gc = 0, Bc = 0, q = 0;
   const quad = (ax, ay, az, bx, by, bz, cx, cy, cz, dx, dy, dz, nx, ny, nz) => {   // corners anticlockwise, seen from outside
-    const n = pos.length / 3;
-    pos.push(ax, ay, az, bx, by, bz, cx, cy, cz, dx, dy, dz);
-    for (let k = 0; k < 4; k++) { nor.push(nx, ny, nz); rgb.push(R, Gc, Bc); }
-    idx.push(n, n + 1, n + 2, n, n + 2, n + 3);
+    const o = q * 12, n = q * 4, i = q * 6; q++;
+    pos[o] = ax; pos[o + 1] = ay; pos[o + 2] = az; pos[o + 3] = bx; pos[o + 4] = by; pos[o + 5] = bz; pos[o + 6] = cx; pos[o + 7] = cy; pos[o + 8] = cz; pos[o + 9] = dx; pos[o + 10] = dy; pos[o + 11] = dz;
+    for (let k = 0; k < 12; k += 3) { nor[o + k] = nx; nor[o + k + 1] = ny; nor[o + k + 2] = nz; rgb[o + k] = R; rgb[o + k + 1] = Gc; rgb[o + k + 2] = Bc; }
+    idx[i] = n; idx[i + 1] = n + 1; idx[i + 2] = n + 2; idx[i + 3] = n; idx[i + 4] = n + 2; idx[i + 5] = n + 3;
   };
   for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
     const y = tops[r * COLS + c];
-    col.set(cols[r * COLS + c]).offsetHSL(0, 0, ((hash(c + ':' + r) % 7) - 3) * 0.012);
-    R = Math.round(col.r * 255); Gc = Math.round(col.g * 255); Bc = Math.round(col.b * 255);
+    const sh = shadeOf(r * COLS + c);
+    R = sh[0]; Gc = sh[1]; Bc = sh[2];
     quad(c, y, r, c, y, r + 1, c + 1, y, r + 1, c + 1, y, r, 0, 127, 0);
     let n = topAt(c + 1, r); if (n < y) quad(c + 1, y, r, c + 1, y, r + 1, c + 1, n, r + 1, c + 1, n, r, 127, 0, 0);
     n = topAt(c - 1, r); if (n < y) quad(c, y, r + 1, c, y, r, c, n, r, c, n, r + 1, -127, 0, 0);
@@ -229,13 +302,15 @@ function buildGround() {
   }
   if (groundMesh) { scene.remove(groundMesh); groundMesh.geometry.dispose(); groundMesh.material.dispose(); }
   const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3));
-  g.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(nor), 3, true));
-  g.setAttribute('color', new THREE.BufferAttribute(new Uint8Array(rgb), 3, true));
-  g.setIndex(new THREE.BufferAttribute(new Uint32Array(idx), 1));
-  groundMesh = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true }));
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.BufferAttribute(nor, 3, true));
+  g.setAttribute('color', new THREE.BufferAttribute(rgb, 3, true));
+  g.setIndex(new THREE.BufferAttribute(idx, 1));
+  groundMesh = new THREE.Mesh(g, clouded(new THREE.MeshLambertMaterial({ vertexColors: true })));
   groundMesh.castShadow = true; groundMesh.receiveShadow = true;
   scene.add(groundMesh);
+  groundPrev = { cols: COLS, rows: ROWS, tops, tint: cols, at };
+  window.__rebuild = Object.assign(window.__rebuild || {}, { tiles: -1 });   // -1: the whole ground was built
 }
 
 function buildHouse(p, sp, rule, H) {
@@ -259,9 +334,9 @@ function buildHouse(p, sp, rule, H) {
   const alongX = (x1 - x0) >= (z1 - z0), long = alongX ? x1 - x0 : z1 - z0;
   const tones = K0.roof_tones || [0], tone = tones[(h >>> 4) % tones.length];   // each roof a shade of its own, so a street of roofs does not read as one
   // a lower wing at one end of the long side (kit: 'wing' is the share of such houses that have one)
-  let mx0 = x0, mx1 = x1, mz0 = z0, mz1 = z1;
+  let mx0 = x0, mx1 = x1, mz0 = z0, mz1 = z1, wingAt = '';
   if (spec.wing && long >= 1.5 && (h >>> 8) % 100 < spec.wing * 100) {
-    const cut = snapB(long * 0.36), far = (h >>> 16) & 1, Hw = snapB(H * 0.68);
+    const cut = snapB(long * 0.36), far = (h >>> 16) & 1, Hw = snapB(H * 0.68); wingAt = alongX ? (far ? 'x1' : 'x0') : (far ? 'z0' : 'z1');
     let wx0 = x0, wx1 = x1, wz0 = z0, wz1 = z1;
     if (alongX) { if (far) { mx1 = x1 - cut; wx0 = mx1; } else { mx0 = x0 + cut; wx1 = mx0; } }
     else if (far) { mz0 = z0 + cut; wz1 = mz0; } else { mz1 = z1 - cut; wz0 = mz1; }
@@ -310,6 +385,22 @@ function buildHouse(p, sp, rule, H) {
       box(bx0, yb + B * 1.5, mz1 + out - t, bx1, yb + B * 1.9, mz1 + out, rail);
       box(bx0, yb + B * 1.5, mz1, bx0 + t, yb + B * 1.9, mz1 + out, rail); box(bx1 - t, yb + B * 1.5, mz1, bx1, yb + B * 1.9, mz1 + out, rail);
     }
+  }
+  {                                                                 // the other three walls have windows too: the eye goes round a house (Daniel, 2026-12-16: "houses have bare backs"). None on a wall the wing stands against
+    const deep = mz1 - mz0, O = W.opening || '#3a2a1c';
+    const other = (face, a, y, k) => {
+      const put = (a0, y0, a1, y1, col, out) => face === 'z0' ? box(a0, y0, mz0 - out, a1, y1, mz0, col) : face === 'x0' ? box(mx0 - out, y0, a0, mx0, y1, a1, col) : box(mx1, y0, a0, mx1 + out, y1, a1, col);
+      put(a - B * 0.75, y - B * 0.25, a + B * 0.75, y + B * 1.75, frameCol, 0.02); put(a - B * 0.5, y, a + B * 0.5, y + B * 1.5, O, 0.04);
+      if (lit && ((h >>> (5 + k)) & 1)) {                           // where someone is home, about half of these are lit
+        if (face === 'z0') lamp(a - B * 0.5, y, mz0 - 0.05, a + B * 0.5, y + B * 1.5, mz0 - 0.04, h % 1000, false, face);
+        else if (face === 'x0') lamp(mx0 - 0.05, y, a - B * 0.5, mx0 - 0.04, y + B * 1.5, a + B * 0.5, h % 1000, false, face);
+        else lamp(mx1 + 0.04, y, a - B * 0.5, mx1 + 0.05, y + B * 1.5, a + B * 0.5, h % 1000, false, face);
+      }
+    };
+    const rows = two ? [B * 1.5, yb + B * 0.5] : [B * 1.5]; let k = 0;
+    if (wingAt !== 'z0') { const nb = Math.max(1, Math.min(3, Math.floor(wide / (3 * B)) - 1)); for (const y of rows) for (let i = 0; i < nb; i++) other('z0', mx0 + wide * (i + 1) / (nb + 1), y, k++); }
+    const ns = deep >= 6 * B ? 2 : deep >= 2.5 * B ? 1 : 0;
+    for (const face of ['x0', 'x1']) if (wingAt !== face) for (const y of rows) for (let i = 0; i < ns; i++) other(face, mz0 + deep * (i + 1) / (ns + 1), y, k++);
   }
   if (spec.chimney) { const x = mx0 + wide * 0.25, z = (mz0 + mz1) / 2; box(x, Hb, z, x + B, H + B * 1.5, z + B, W.chimney || '#8d7f6a'); }
 }
@@ -1224,24 +1315,39 @@ function mover(kind, n0, p) {                                       // what was 
   for (const b of mine) dynBoxes.push(b);
 }
 function buildPlacements() {
+  if (!MAP.wall_runs || MAP.wall_runs.some(r => r && r.length)) for (const g of MAP.gates || []) { const x = g[0] * VS + 0.5, z = g[1] * VS + 0.5; lamp(x - 0.1, 1.3, z - 0.1, x + 0.1, 1.55, z + 0.1, (g[0] * 31 + g[1]) % 1000, true); }   // a torch at each gate, once the wall stands
   for (const p of MAP.placements || []) {
     const sp = SPR[p.sprite];
     if (!sp || sp.kind === 'people') continue;
     const H = heightOf(p, sp);
     const shape = SHAPES[ruleFor(p.sprite).shape];
-    if (shape) shape(p, H, ruleFor(p.sprite));
+    if (shape) {
+      shape(p, H, ruleFor(p.sprite));
+      const NL = (VOX.weather || {}).night || {}, salt = hash(p.sprite + ':' + p.c + ',' + p.r) % 1000, cx = p.c + p.w / 2, z1 = p.r + p.d;
+      if (!p.stage && new RegExp(NL.door_lights || '^(taberna|posada|meson|cabildo|aduana|hospital|convento|portales|bodega)').test(p.sprite)) lamp(cx - 0.08, 0.62, z1 - 0.02, cx + 0.08, 0.8, z1 + 0.1, salt, true);   // a lantern hung by the door
+      else if (new RegExp(NL.torches || '^(muelle|garita)').test(p.sprite)) lamp(cx - 0.08, 0.5, z1 - 0.3, cx + 0.08, 0.68, z1 - 0.14, salt, true);   // a torch at the pier's end, at the sentry box
+    }
     else if (p.ship || sp.kind === 'ships') { const n0 = boxes.length; buildShip(p, H); mover('ship', n0, p); }
     else if (/objects/.test(sp.kind || '') && !/^(andamio|boqueron|galera|trinchera|escombros|solar|pozo_grande|catedral_obra|empalizada)/.test(p.sprite)) { const n0 = boxes.length; buildProp(p, sp, H); if (p.sprite === 'ceiba' || p.sprite === 'palma') mover('tree', n0, p); }
-    else buildHouse(p, sp, ruleFor(p.sprite), H);
+    else {
+      const n0 = lamps.length, NL = (VOX.weather || {}).night || {}, h = hash(p.sprite + ':' + p.c + ',' + p.r), home = !p.stage || p.stage === 'descuidada';
+      buildHouse(p, sp, ruleFor(p.sprite), H);
+      const inn = home && new RegExp(NL.door_lights || '^(taberna|posada|meson|cabildo|aduana|hospital|convento|portales|bodega)').test(p.sprite);
+      const lit = home && /^(lime|stone)$/.test(ruleFor(p.sprite).body || 'lime') && (h >>> 3) % 100 < (NL.lit_share == null ? 0.5 : NL.lit_share) * 100;
+      if (inn || (lit && lamps.length === n0)) { const K0 = VOX.kit || {}, e = K0.inset == null ? 0.18 : K0.inset, cx = p.c + p.w / 2 + 0.3, z1 = p.r + p.d - e; lamp(cx - 0.07, 0.6, z1 + 0.02, cx + 0.07, 0.76, z1 + 0.14, h % 1000, true); }   // an inn keeps a lantern by its door; so does a house with someone home and no window on the street
+    }
   }
 }
-function buildCity() {
+function buildCity(groundDone) {
   boxes.length = 0; lamps.length = 0; lampsDirty = true; dynBoxes.length = 0; movers.length = 0;
-  buildGround();
+  const tb0 = performance.now();
+  if (!groundDone) buildGround();
+  const tb1 = performance.now();
   buildPlacements();
+  const tb2 = performance.now();
   if (cityMesh) { scene.remove(cityMesh); cityMesh.geometry.dispose(); cityMesh.material.dispose(); }
   const geo = new THREE.BoxGeometry(1, 1, 1);
-  const mat = new THREE.MeshLambertMaterial({ vertexColors: false });
+  const mat = clouded(new THREE.MeshLambertMaterial({ vertexColors: false }));
   cityMesh = new THREE.InstancedMesh(geo, mat, boxes.length);
   const m = new THREE.Matrix4(), col = new THREE.Color();
   boxes.forEach((b, i) => {
@@ -1255,25 +1361,42 @@ function buildCity() {
   cityMesh.castShadow = true; cityMesh.receiveShadow = true;
   scene.add(cityMesh);
   if (moverMesh) { scene.remove(moverMesh); moverMesh.geometry.dispose(); moverMesh.material.dispose(); }
-  moverMesh = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ vertexColors: false }), Math.max(1, dynBoxes.length));
+  moverMesh = new THREE.InstancedMesh(geo, clouded(new THREE.MeshLambertMaterial({ vertexColors: false })), Math.max(1, dynBoxes.length));
   dynBoxes.forEach((b, i) => { col.set(b[6]); if (b[7]) col.offsetHSL(0, 0, b[7]); moverMesh.setColorAt(i, col); });
   moverMesh.count = dynBoxes.length; moverMesh.castShadow = true; moverMesh.receiveShadow = true; moverMesh.frustumCulled = false;
   scene.add(moverMesh); updateMovers(0, true);
   // the sea beyond the map, a block under the street
   if (!scene.getObjectByName('sea')) {
-    const sea = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000), new THREE.MeshLambertMaterial({ color: (VOX.ground['0'] || ['#2f7fa8'])[0] }));
+    const sea = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000), clouded(new THREE.MeshLambertMaterial({ color: (VOX.ground['0'] || ['#2f7fa8'])[0] })));
     sea.name = 'sea'; sea.rotation.x = -Math.PI / 2; sea.position.set(COLS / 2, -B - 0.01, ROWS / 2); sea.receiveShadow = true;
     scene.add(sea);
   }
   const span = Math.max(COLS, ROWS);
-  sun.position.set(COLS / 2 + span * 0.35, span * 0.9, ROWS / 2 + span * 0.6);
+  const sd = (Q.get('sun') || '').split(',').map(Number).filter(x => !isNaN(x)), SD = new THREE.Vector3(...(sd.length === 3 ? sd : VOX.light.sun_dir || [0.35, 0.9, 0.6])).normalize().multiplyScalar(span * 1.14);   // where the sun stands (light.sun_dir; ?sun=x,y,z to try another)
+  sun.position.set(COLS / 2 + SD.x, SD.y, ROWS / 2 + SD.z);
   sun.target.position.set(COLS / 2, 0, ROWS / 2);
   sun.castShadow = SHADOW_MODE !== 'off';
-  sun.shadow.mapSize.set(4096, 4096);
-  const sc = sun.shadow.camera; sc.left = -span * 0.75; sc.right = span * 0.75; sc.top = span * 0.75; sc.bottom = -span * 0.75;
-  sc.near = 1; sc.far = span * 3; sc.updateProjectionMatrix();
-  sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03;
+  /* Crisp shadows (Daniel, 2026-12-16; the approved concept's are sharp, ours were a blur): the shadow's picture is
+     spent on the built town alone, not on the whole map and its sea, and it is as large as the machine and the data
+     allow. It is drawn once, so its size costs memory, not time. */
+  const SH = VOX.light.shadows || {}, size = Math.min(parseInt(Q.get('smap') || '0') || SH.map || 4096, renderer.capabilities.maxTextureSize || 4096);
+  if (sun.shadow.mapSize.x !== size) { sun.shadow.mapSize.set(size, size); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
+  sun.shadow.radius = SH.radius == null ? 1 : SH.radius;
+  const sc = sun.shadow.camera;
+  let bx0 = Infinity, bx1 = -Infinity, bz0 = Infinity, bz1 = -Infinity;
+  for (const p of MAP.placements || []) { if (!SPR[p.sprite] || SPR[p.sprite].kind === 'people') continue; bx0 = Math.min(bx0, p.c); bx1 = Math.max(bx1, p.c + p.w); bz0 = Math.min(bz0, p.r); bz1 = Math.max(bz1, p.r + p.d); }
+  if (SH.fit === false || Q.get('sfit') === '0' || !(bx1 > bx0)) { sc.left = -span * 0.75; sc.right = span * 0.75; sc.top = span * 0.75; sc.bottom = -span * 0.75; sc.near = 1; sc.far = span * 3; }
+  else {
+    const pad = SH.pad == null ? 8 : SH.pad, view = new THREE.Matrix4().lookAt(sun.position, sun.target.position, new THREE.Vector3(0, 1, 0)).setPosition(sun.position).invert(), q = new THREE.Vector3();
+    let l = Infinity, r = -Infinity, b = Infinity, t = -Infinity, n = Infinity, f = -Infinity;
+    for (const x of [bx0 - pad, bx1 + pad]) for (const z of [bz0 - pad, bz1 + pad]) for (const y of [-1, 16]) { q.set(x, y, z).applyMatrix4(view); l = Math.min(l, q.x); r = Math.max(r, q.x); b = Math.min(b, q.y); t = Math.max(t, q.y); n = Math.min(n, -q.z); f = Math.max(f, -q.z); }
+    sc.left = l; sc.right = r; sc.bottom = b; sc.top = t; sc.near = Math.max(1, n - 5); sc.far = f + 5;
+    window.__shadow = { size, texel: [+( (r - l) / size).toFixed(3), +((t - b) / size).toFixed(3)] };   // tiles a texel, across and up (read by tests)
+  }
+  sc.updateProjectionMatrix();
+  sun.shadow.bias = SH.bias == null ? -0.0004 : SH.bias; sun.shadow.normalBias = SH.normal_bias == null ? 0.03 : SH.normal_bias;
   renderer.shadowMap.needsUpdate = true;                           // with 'redraw: once', the only time the city's shadow is drawn
+  window.__rebuild = Object.assign(window.__rebuild || {}, { ground: groundDone ? (window.__rebuild || {}).ground : Math.round(tb1 - tb0), places: Math.round(tb2 - tb1), mesh: Math.round(performance.now() - tb2), boxes: boxes.length });   // what a redraw of the map costs, in ms (read by tests)
 }
 
 /* ---------------------------------------------------------------- box people (ruling V18) */
@@ -1291,7 +1414,7 @@ function updatePeople() {
     if (!peopleMesh || peopleMesh.instanceMatrix.count < n) {
       if (peopleMesh) { scene.remove(peopleMesh); peopleMesh.geometry.dispose(); peopleMesh.material.dispose(); }
       const g = new THREE.BoxGeometry(1, 1, 1); g.translate(0, -0.5, 0);   // a box hangs from its top, as a limb from its joint
-      peopleMesh = new THREE.InstancedMesh(g, new THREE.MeshLambertMaterial(), Math.max(1024, n * 2));
+      peopleMesh = new THREE.InstancedMesh(g, clouded(new THREE.MeshLambertMaterial()), Math.max(1024, n * 2));
       peopleMesh.frustumCulled = false; peopleMesh.castShadow = !SHADOW_ONCE;
       scene.add(peopleMesh);
     }
@@ -1461,7 +1584,7 @@ function updateFollow(dt, now) {
 }
 /* Day light from the turn's season (plan step 2.5): light.seasons in studio/voxels.json gives each season its sky, haze,
    sun and strengths; the light eases to them. The sun does not move, so the city's shadow is not drawn again. */
-const lightGoal = { sky: new THREE.Color(), fog: new THREE.Color(), sun: new THREE.Color(), ambient: new THREE.Color(), sunPower: 2.2, skyPower: 1.1, on: false };
+const lightGoal = { skyLight: new THREE.Color(), sky: new THREE.Color(), fog: new THREE.Color(), sun: new THREE.Color(), ambient: new THREE.Color(), sunPower: 2.2, skyPower: 1.1, on: false };
 let seasonNow = '', seasonForced = '', seasonRainy = false, squalls = [];
 function pickLight(at_once) {                                      // the rainy light in the rainy season, and under a squall in any season
   const key = seasonForced || (seasonRainy || RAIN > ((VOX.weather || {}).rain || {}).grey_from ? 'rainy' : 'dry');
@@ -1493,34 +1616,36 @@ function initWeather() {
   rainMesh = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: R.color || '#dfe8f2', transparent: true, opacity: 0, depthWrite: false, fog: false }));
   rainMesh.frustumCulled = false; rainMesh.visible = false; scene.add(rainMesh);
   const want = V.glints || 900; glints = [];
-  for (let k = 0; k < want; k++) glints.push({ x: Math.random(), z: Math.random(), ph: Math.random(), len: 0.5 + Math.random() * 0.9, sp: 0.7 + Math.random() * 0.6 });
+  let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;   // the same places on every load, so two pictures of the water compare
+  for (let k = 0; k < want; k++) glints.push({ x: rnd(), z: rnd(), ph: rnd(), len: 0.5 + rnd() * 0.9, sp: 0.7 + rnd() * 0.6 });
   glintMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.02, 1), new THREE.MeshBasicMaterial({ color: V.color || '#cfe6f2', transparent: true, opacity: V.opacity == null ? 0.55 : V.opacity, depthWrite: false }), Math.max(1, glints.length));
   glintMesh.frustumCulled = false; scene.add(glintMesh);
 }
 function updateWeather(dt, now) {
   if (!rainMesh) initWeather();
   const Wd = VOX.weather || {}, R = Wd.rain || {}, V = Wd.waves || {};
-  WIND = windAt(now);
-  const p = DAYP = DAY_FORCED != null ? Math.max(0, Math.min(1, +DAY_FORCED || 0)) : (paused ? 0.4 : Math.min(1, (now - turnStart) / (SPEED * 1000)));
-  RAIN = RAIN_FORCED != null ? Math.max(0, Math.min(1, +RAIN_FORCED || 0)) : (SHOT ? 0 : rainAt(p));
+  WIND = SHOT ? 0.5 : windAt(now);                                  // a fixed shot has a fixed wind
+  const p = DAYP = DAY_FORCED != null ? Math.max(0, Math.min(1, +DAY_FORCED || 0)) : (SHOT ? 0.4 : paused ? DAYP : Math.min(1, (now - turnStart) / (SPEED * 1000)));   // a pause keeps the hour it was (it flashed to midday: studio QA)
+  const rainGoal = RAIN_FORCED != null ? Math.max(0, Math.min(1, +RAIN_FORCED || 0)) : (SHOT ? 0 : rainAt(p));
+  RAIN = RAIN_FORCED != null || SHOT ? rainGoal : RAIN + (rainGoal - RAIN) * Math.min(1, dt / (R.build_s || 2.5));   // a squall builds and dies over a few seconds, so the streets empty one by one (it came in a third of a second: studio QA, 2026-12-16)
   pickLight(false);
   rainMesh.visible = RAIN > 0.01;
   if (rainMesh.visible) {                                           // streaks in a box round what the eye looks at, sized by how far the eye stands
     const n = rainSeed.length / 3, show = Math.max(1, Math.floor(n * RAIN)), a = rainMesh.geometry.attributes.position, P = a.array;
-    const dist = camera.position.distanceTo(controls.target), S = Math.max(14, Math.min(R.box_max || 180, dist * 1.3)), Hh = S * 0.75, len = Hh * (R.length || 0.04);
+    const dist = camera.position.distanceTo(controls.target), S = Math.max(14, Math.min(R.box_max || 700, dist * 1.5)), Hh = Math.min(S * 0.75, R.height_max || 40), len = Math.max(Hh, S * 0.5) * (R.length || 0.04);   // wide enough to cover the picture from high up, never a tall leaning column (studio QA, 2026-12-16)
     const slant = (R.slant || 0.15) + (R.slant_wind || 0.45) * WIND, fall = now / 1000 * (R.fall || 1.7), cx = controls.target.x, cz = controls.target.z;
     for (let i = 0; i < show; i++) {
       const f = 1 - ((rainSeed[i * 3 + 1] + fall * (0.8 + 0.4 * rainSeed[i * 3 + 2])) % 1), y = f * Hh;
-      const x = cx + (rainSeed[i * 3] - 0.5) * S - slant * y, z = cz + (rainSeed[i * 3 + 2] - 0.5) * S, o = i * 6;
+      const x = cx + (rainSeed[i * 3] - 0.5) * S - slant * (y - Hh / 2), z = cz + (rainSeed[i * 3 + 2] - 0.5) * S, o = i * 6;
       P[o] = x; P[o + 1] = y; P[o + 2] = z; P[o + 3] = x - slant * len; P[o + 4] = y + len; P[o + 5] = z;
     }
     a.needsUpdate = true; rainMesh.geometry.setDrawRange(0, show * 2);
-    rainMesh.material.opacity = (R.opacity || 0.5) * (0.5 + 0.5 * RAIN);
+    rainMesh.material.opacity = (R.opacity || 0.5) * (0.5 + 0.5 * RAIN) * (1 - 0.5 * NIGHT);
   }
   const per = (V.period_s || 2.6) * 1000, drift = (V.drift || 0.5) * (0.3 + WIND), y = (VOX.ground['0'] || [0, -1])[1] * B + 0.012, wide = V.width || 0.12;
   const gd = camera.position.distanceTo(controls.target), GS = Math.max(V.box_min || 40, Math.min(V.box_max || 260, gd * 1.8)), gx = controls.target.x, gz = controls.target.z, big = Math.max(1, GS / 90);
   for (let i = 0; i < glints.length; i++) {                         // a glint grows, drifts downwind and dies, then comes again; they lie on the water round what the eye looks at, each at a place of its own that does not move with the eye
-    const G = glints[i], u = ((now / per) * G.sp + G.ph) % 1;
+    const G = glints[i], u = (((SHOT ? 0 : now) / per) * G.sp + G.ph) % 1;   // a fixed shot holds them, so two pictures of the water compare
     const x = gx + ((G.x * GS - gx) % GS + GS) % GS - GS / 2, z = gz + ((G.z * GS - gz) % GS + GS) % GS - GS / 2;
     const wet = x < 0 || z < 0 || x >= COLS || z >= ROWS || tileAt(Math.floor(x), Math.floor(z)) === T.WATER, k = wet ? Math.sin(Math.PI * u) : 0;
     vP.set(x + drift * u, y, z); vS.set(Math.max(0.001, G.len * k * big), 1, Math.max(0.001, wide * k * big));
@@ -1532,34 +1657,50 @@ function updateWeather(dt, now) {
 function setSeason(n, at_once) {
   const L = VOX.light, S = ((L.seasons || {})[String(n)]) || {};
   seasonNow = n;
-  lightGoal.sky.set(S.sky || L.sky); lightGoal.fog.set(S.fog || L.fog); lightGoal.sun.set(S.sun || L.sun); lightGoal.ambient.set(S.ambient || L.ambient);
+  lightGoal.sky.set(S.sky || L.sky); lightGoal.skyLight.set(S.sky_light || S.sky || L.sky); lightGoal.fog.set(S.fog || L.fog); lightGoal.sun.set(S.sun || L.sun); lightGoal.ambient.set(S.ambient || L.ambient);
   lightGoal.sunPower = S.sun_power == null ? 2.2 : S.sun_power; lightGoal.skyPower = S.sky_power == null ? 1.1 : S.sky_power; lightGoal.on = true;
   if (at_once) easeLight(1);
 }
-const dayNow = { sky: new THREE.Color(), fog: new THREE.Color(), sun: new THREE.Color(), ambient: new THREE.Color(), sunPower: 2.2, skyPower: 1.1, on: false };
+const dayNow = { skyLight: new THREE.Color(), sky: new THREE.Color(), fog: new THREE.Color(), sun: new THREE.Color(), ambient: new THREE.Color(), sunPower: 2.2, skyPower: 1.1, on: false };
 const nightCol = { sky: new THREE.Color(), fog: new THREE.Color(), sun: new THREE.Color(), ambient: new THREE.Color() };
 function easeLight(k) {                                             // the day's light eases to the season's; the night is laid over it by how dark it is (NIGHT, 0..1)
   if (!lightGoal.on) return;
   if (!dayNow.on) { k = 1; dayNow.on = true; }
-  dayNow.sky.lerp(lightGoal.sky, k); dayNow.fog.lerp(lightGoal.fog, k); dayNow.sun.lerp(lightGoal.sun, k); dayNow.ambient.lerp(lightGoal.ambient, k);
+  dayNow.sky.lerp(lightGoal.sky, k); dayNow.skyLight.lerp(lightGoal.skyLight, k); dayNow.fog.lerp(lightGoal.fog, k); dayNow.sun.lerp(lightGoal.sun, k); dayNow.ambient.lerp(lightGoal.ambient, k);
   dayNow.sunPower += (lightGoal.sunPower - dayNow.sunPower) * k; dayNow.skyPower += (lightGoal.skyPower - dayNow.skyPower) * k;
   const N = (VOX.weather || {}).night || {}, n = NIGHT;
   nightCol.sky.set(N.sky || '#0b1030'); nightCol.fog.set(N.fog || '#0d1330'); nightCol.sun.set(N.moon || '#8fa4d8'); nightCol.ambient.set(N.ambient || '#1a2038');
   scene.background.copy(dayNow.sky).lerp(nightCol.sky, n); if (scene.fog) scene.fog.color.copy(dayNow.fog).lerp(nightCol.fog, n);
-  sun.color.copy(dayNow.sun).lerp(nightCol.sun, n); hemi.color.copy(dayNow.sky).lerp(nightCol.sun, n); hemi.groundColor.copy(dayNow.ambient).lerp(nightCol.ambient, n);
+  sun.color.copy(dayNow.sun).lerp(nightCol.sun, n); hemi.color.copy(dayNow.skyLight).lerp(nightCol.sun, n);   // 'sky_light': what the sky throws down, which is the colour of every shadow on the ground; the sky's own blue made them green-grey (studio QA, 2026-12-16)
+  hemi.groundColor.copy(dayNow.ambient).lerp(nightCol.ambient, n);
   sun.intensity = dayNow.sunPower + ((N.moon_power == null ? 0.45 : N.moon_power) - dayNow.sunPower) * n;
   hemi.intensity = dayNow.skyPower + ((N.sky_power == null ? 0.5 : N.sky_power) - dayNow.skyPower) * n;
 }
 /* Night (the 2D view's, docs/FX_PLAN.md stage 4): over the last part of the turn's day the light goes to a blue
    moonlight, and lights come on: a window in the houses where someone is home, and the lanterns, which flicker.
    They go out at dawn, in the first part of the next day. ?day=0..1 holds a moment of the day, to look at it. */
+let stallsAt = null, stallsRev = null;
+function stallsMid() {
+  if (stallsRev !== MAP.rev) { const S = (MAP.placements || []).filter(p => /^puesto/.test(p.sprite)); stallsRev = MAP.rev; stallsAt = S.length ? [S.reduce((a, p) => a + p.c + p.w / 2, 0) / S.length, S.reduce((a, p) => a + p.r + p.d / 2, 0) / S.length] : null; }
+  return stallsAt;
+}
+function placeNear() {                                              // for the sound (the 2D view's rule): how near what the eye looks at is to the harbour and to the market, 0..1, fainter from high up, and on which side of the picture each lies
+  const lm = MAP.landmarks || {}, dist = camera.position.distanceTo(controls.target), vw = Math.max(12, dist * 1.2), zf = Math.max(0.3, Math.min(1, 1 - (dist - 30) / 220)), out = {};
+  for (const [k, key] of [['harbour', 'dock'], ['market', 'market']]) {
+    const st = k === 'market' ? stallsMid() : null, q = lm[key]; if (!q && !st) { out[k] = 0; out[k + 'Pan'] = 0; continue; }
+    const x = st ? st[0] : q[0] * VS, z = st ? st[1] : q[1] * VS;   // the market is where the stalls stand (the 2D view's rule), else the map's mark
+    out[k] = zf * Math.max(0, Math.min(1, 1.25 - Math.hypot(x - controls.target.x, z - controls.target.z) / (vw * 0.55)));
+    out[k + 'Pan'] = Math.max(-1, Math.min(1, v3.set(x, 0, z).project(camera).x));
+  }
+  return out;
+}
 const DAY_FORCED = Q.get('day');
 let moverMesh = null, splashMesh = null, splashes = [];
 function updateMovers(now, still) {                                 // ships ride the swell; trees lean with the wind, the crown more than the trunk (the 2D view's, FX plan stage 1)
   if (!moverMesh) return;
-  const Mv = (VOX.weather || {}).movers || {}, bob = still ? 0 : (Mv.bob == null ? 0.05 : Mv.bob), lean = still ? 0 : (Mv.lean == null ? 0.05 : Mv.lean) + (Mv.lean_wind == null ? 0.16 : Mv.lean_wind) * WIND;
+  const Mv = (VOX.weather || {}).movers || {}, bob = still ? 0 : (Mv.bob == null ? 0.05 : Mv.bob), lean = still ? 0 : (Mv.lean == null ? 0.05 : Mv.lean) + (Mv.lean_wind == null ? 0.16 : Mv.lean_wind) * WIND, swing = still ? 0 : (Mv.sway == null ? 0.025 : Mv.sway) + (Mv.sway_wind == null ? 0.06 : Mv.sway_wind) * WIND;
   for (const [kind, i0, n, salt, top] of movers) {
-    const dy = kind === 'ship' ? Math.sin(now / 900 + salt) * bob : 0, sway = kind === 'tree' ? lean * (0.75 + 0.25 * Math.sin(now / 700 + salt)) : 0;
+    const dy = kind === 'ship' ? Math.sin(now / 900 + salt) * bob : 0, sway = kind === 'tree' ? lean + swing * (0.6 * Math.sin(now / 800 + salt) + 0.4 * Math.sin(now / 330 + salt * 2.3)) : 0;   // a lean with the wind, and a swing about it that the eye can see (Daniel, 2026-12-16: "I do not yet see trees moving")
     for (let i = i0; i < i0 + n; i++) {
       const b = dynBoxes[i], yc = (b[1] + b[4]) / 2, f = top > 0 ? Math.max(0, yc / top) : 0;
       vP.set((b[0] + b[3]) / 2 + sway * f * f * top, yc + dy, (b[2] + b[5]) / 2); vS.set(Math.max(1e-3, b[3] - b[0]), Math.max(1e-3, b[4] - b[1]), Math.max(1e-3, b[5] - b[2]));
@@ -1575,7 +1716,7 @@ function updateSplashes(now) {                                      // where the
     splashMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.01, 1), new THREE.MeshBasicMaterial({ color: R.color || '#dfe8f2', transparent: true, opacity: 0.45, depthWrite: false }), Math.max(1, want));
     splashMesh.frustumCulled = false; scene.add(splashMesh);
   }
-  splashMesh.visible = RAIN > 0.05;
+  splashMesh.visible = RAIN > 0.05; splashMesh.material.opacity = 0.45 * (1 - 0.75 * NIGHT);
   if (!splashMesh.visible) return;
   const show = Math.max(1, Math.floor(splashes.length * RAIN)), dist = camera.position.distanceTo(controls.target), S = Math.max(10, Math.min(90, dist * 1.1)), gx = controls.target.x, gz = controls.target.z;
   const sea = (VOX.ground['0'] || [0, -1])[1] * B + 0.014, size = (R.splash == null ? 0.16 : R.splash) * Math.max(1, S / 40);
@@ -1605,7 +1746,7 @@ function updateNight(now) {
     poolMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.01, 1), new THREE.MeshBasicMaterial({ color: N.lamp || '#ffc46e', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }), Math.max(1, lamps.length * 2));
     poolMesh.frustumCulled = false; scene.add(poolMesh);
     lamps.forEach((L, i) => {
-      const torch = L[7], cx = (L[0] + L[3]) / 2, cz = torch ? (L[2] + L[5]) / 2 : L[5] + 0.55, r = (torch ? N.pool_lantern : N.pool_window) || (torch ? 2.2 : 1.1);
+      const torch = L[7], fc = L[8], cx = fc === 'x0' ? L[0] - 0.55 : fc === 'x1' ? L[3] + 0.55 : (L[0] + L[3]) / 2, cz = torch || fc === 'x0' || fc === 'x1' ? (L[2] + L[5]) / 2 : fc === 'z0' ? L[2] - 0.55 : L[5] + 0.55, r = (torch ? N.pool_lantern : N.pool_window) || (torch ? 2.2 : 1.1);
       for (let k = 0; k < 2; k++) { vP.set(cx, 0.02 + k * 0.004, cz); vS.set(r * (k ? 0.5 : 1), 1, r * (k ? 0.5 : 1)); poolMesh.setMatrixAt(i * 2 + k, m4.compose(vP, q0, vS)); }
     });
     poolMesh.count = lamps.length * 2; poolMesh.instanceMatrix.needsUpdate = true;
@@ -1678,7 +1819,7 @@ function renderHud() {
   const s = state || {}, c = s.city || {};
   $('hud').innerHTML = 'Cartagena ' + esc(s.year || 1600) + ' · <b>Turno ' + esc(s.turn || 0) + '</b> · ' +
     'población ' + esc(c.population || 0) + ' · casas ' + esc(c.houses || 0) +
-    (follow && followed ? ' · siguiendo a <b>' + esc(followed.name) + '</b>' : '') + (paused ? ' · <b>pausa</b>' : '') + (ended ? ' · ' + esc(ended) : '') + (SHOW_FPS ? ' · ' + fps + ' fps' : '');
+    (follow && followed ? ' · siguiendo a <b>' + esc(followed.name) + '</b>' : '') + (paused ? ' · <b>pausa</b>' : '') + (ended ? ' · ' + esc(ended) : '') + ((AMB || MUSIC) ? ({ waiting: ' · ♪ clic para oír', muted: ' · ♪ en silencio' }[(MUSIC ? Music : Ambience).state()] || '') : '') + (SHOW_FPS ? ' · ' + fps + ' fps' : '');
 }
 
 /* ---------------------------------------------------------------- turns */
@@ -1754,6 +1895,7 @@ const SHOTS = {                                                     // fixed vie
   close: () => { goPlaza(); look(controls.target.x, controls.target.z, 12); },
   harbour: () => { const d = (MAP.landmarks || {}).dock || [9, 38]; look(d[0] * VS, d[1] * VS, 30); },
   follow: () => { goPlaza(); setFollow(true); },
+  back: () => { goPlaza(); camera.position.set(controls.target.x - VIEW_DIR.x * 22, VIEW_DIR.y * 22, controls.target.z - VIEW_DIR.z * 22); controls.update(); },   // the town from behind: the walls the usual view never shows
   street: () => { goPlaza(); controls.target.y = 0; camera.position.set(controls.target.x + 7, 2.2, controls.target.z + 9); controls.update(); },
 };
 
@@ -1761,7 +1903,11 @@ window.addEventListener('keydown', e => {
   if (e.key === ' ') { paused = !paused; renderHud(); e.preventDefault(); }
   else if (e.key === 'ArrowRight') step();
   else if (e.key === 'c' || e.key === 'C') setFollow(!follow);
-  else if ((e.key === 'm' || e.key === 'M') && AMB) Ambience.toggle();
+  else if ((e.key === 'm' || e.key === 'M') && (AMB || MUSIC)) {     // all sound on or off together, as /spectate
+    const on = MUSIC ? Music.toggle() : Ambience.toggle();
+    if (MUSIC && AMB && (Ambience.state() === 'muted') === on) Ambience.toggle();
+    renderHud();
+  }
   else if (e.key === 'f') { setFollow(false); fitAll(); }
   else if (e.key === '0') { setFollow(false); goPlaza(); }
   else if (e.key === '+' || e.key === '=') SPEED = Math.max(3, SPEED - 1);
@@ -1770,13 +1916,22 @@ window.addEventListener('keydown', e => {
 
 /* ---------------------------------------------------------------- boot */
 async function loadMap() {
+  const tj = performance.now();
   MAP = await getJSON('/api/spectate/map');
+  const fetched = Math.round(performance.now() - tj);
   PLAN = MAP.kind === 'plan';
   SIM_COLS = MAP.cols; SIM_ROWS = MAP.rows; VS = MAP.vs || 1;
   COLS = SIM_COLS * VS; ROWS = SIM_ROWS * VS;
   mapRev = MAP.rev || null;
+  const tw = performance.now(), frame = () => SHOT ? null : new Promise(r => { requestAnimationFrame(r); setTimeout(r, 60); });   // the work is spread over three frames, so no one frame waits for all of it (a redraw froze the picture for half a second: studio QA, 2026-12-16)
+  tileGrid();
   computeWalk();
-  buildCity();
+  window.__rebuild = { walk: Math.round(performance.now() - tw) };
+  await frame();
+  const tg = performance.now(); buildGround(); window.__rebuild.ground = Math.round(performance.now() - tg);
+  await frame();
+  buildCity(true);
+  window.__rebuild.total = Math.round(performance.now() - tw); window.__rebuild.fetch = fetched;
 }
 let reloading = false;
 async function reloadMap() {                                       // the 1586 layer changed the town
@@ -1797,7 +1952,7 @@ async function boot() {
   scene.fog = new THREE.Fog(L.fog, 260, 900);
   sun.color.set(L.sun); hemi.color.set(L.sky); hemi.groundColor.set(L.ambient);
   if (SHEET) {                                                       // the contact sheet: no city, no people, no turns
-    MAP = sheetMap(SHEET); PLAN = true; SIM_COLS = COLS = MAP.cols; SIM_ROWS = ROWS = MAP.rows; VS = 1;
+    TG = null; MAP = sheetMap(SHEET); PLAN = true; SIM_COLS = COLS = MAP.cols; SIM_ROWS = ROWS = MAP.rows; VS = 1;
     buildCity();
     { let a = 1e9, b = 1e9, c = -1e9, d = -1e9;                       // the eye goes as near as the page's pieces allow, so small things are not specks
       for (const q of MAP.placements) { a = Math.min(a, q.c); b = Math.min(b, q.r); c = Math.max(c, q.c + q.w); d = Math.max(d, q.r + q.d); }
@@ -1829,8 +1984,9 @@ async function boot() {
     if (!paused && !stepping && now - turnStart > SPEED * 1000) step();
     if (MOVE) for (const a of actors.values()) moveActor(a, dt, now, now);
     if (follow) updateFollow(dt, now);
-    updateWeather(dt, now); updateNight(now); updateMovers(now, !!SHOT && Q.get('wind') !== '1'); updateSplashes(now);   // a fixed shot holds ships and trees still, so two pictures can be compared (?wind=1 to see them moved)
-    if (AMB) Ambience.setMood({ wind: WIND, rain: RAIN, night: DAYP > 0.86, dawn: DAYP < 0.12 });
+    updateWeather(dt, now); updateNight(now); updateClouds(dt); updateMovers(now, !!SHOT && Q.get('wind') !== '1'); updateSplashes(now);   // a fixed shot holds ships and trees still, so two pictures can be compared (?wind=1 to see them moved)
+    if (MUSIC) Music.setMood({ night: SPEED >= 45 && DAYP > 0.84, busy: Math.min(1, ((state && state.trades) || []).length / 6) });
+    if (AMB) Ambience.setMood({ wind: WIND, rain: RAIN, night: DAYP > 0.86, dawn: DAYP < 0.12, ...placeNear(), music: MUSIC && Music.state() === 'on' && !Music.resting() });
     easeLight(Math.min(1, dt * 0.8));
     updatePeople(); updateBlobs();
     const t1 = PERF ? performance.now() : 0;
@@ -1843,7 +1999,8 @@ async function boot() {
       PERF.calls = renderer.info.render.calls; PERF.triangles = renderer.info.render.triangles;
     }
   });
-  if (AMB) Ambience.start(Q.get('amb') === null ? undefined : parseFloat(Q.get('amb')));
+  if (MUSIC) { Music.start(Q.get('vol') === null ? undefined : parseFloat(Q.get('vol'))); if (Q.get('rest') !== null) Music.setRest(parseFloat(Q.get('rest'))); }
+  if (AMB) { Ambience.start(Q.get('amb') === null ? ((VOX.weather || {}).sound || {}).volume : parseFloat(Q.get('amb'))); let was = ''; setInterval(() => { const st = (MUSIC ? Music : Ambience).state(); if (st !== was) { was = st; renderHud(); } }, 500); }   // the top line says when the sound waits for a click
   document.body.dataset.ready = '1';
   document.body.dataset.boxes = String(boxes.length);
 }
