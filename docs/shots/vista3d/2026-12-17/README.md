@@ -207,6 +207,24 @@ leave no wake. The shallows show under the jetties as well. The rainy season's s
 one's, only under the rainy light. Without canvas filters in the browser there are no shallows (Chrome and OBS
 have them).
 
+## Studio QA's note on the day, and the one fix made for it
+
+`docs/reviews/2026-12-17_studio-qa_vista3d-light-corners-sea.md`: ship with fixes; advice for follow-up, as Daniel
+had approved each change. Filed as returned.
+
+- **Fixed (its fault 1).** Where land reaches the map's edge, the plain sea beyond the map turned to foam: on the
+  other map (`--map standard`) and on the contact sheet, not on the real map. The water now takes no shallows and
+  no foam beyond the map (`seaed` in `static/vista3d/main.js`). Checked, one run each: on the standard map's whole
+  view the sea with and without the sea's edge now differs only by the swell and the harbour's shallows (6.0% of
+  the picture lighter by more than 9 levels, where QA found 73.4%); on sheet page 5, 8.5% where QA found 67.7%; on
+  the real map the harbour and whole-city pictures differ from the ones approved in 0.02% and 0.17% of their pixels.
+- **Not acted on, Daniel's to rule on:** the avenues (ground 15) were left a darker tone than the one cream of
+  street and plaza; the sea stays a strong blue under the rainy light; foam never leaves the inside corners of
+  the shore; the wooden bridge gets shallows and foam like a shore; the swell shows as a faint regular pattern on
+  open sea from afar; the rainy haze halves the far town's contrast.
+- QA did not reproduce the corners' "6.9% darker" above (it read 4.0%); the two readings are from different
+  pictures and neither was taken twice.
+
 ## Not done
 
 - Plot, ochre and rose walls, white and blue walls: each waits on a ruling of Daniel's (the QA note,

@@ -261,11 +261,13 @@ function seaed(mat, flat) {                                         // flat: the
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uSeaMap; uniform vec2 uSeaInv; uniform float uSeaT; uniform vec3 uSeaShallow; uniform vec4 uSeaFoam; uniform vec3 uSeaBand; uniform vec4 uSeaSwell; uniform float uSeaBlock; uniform float uSeaFlat; varying vec3 vSea; varying float vSeaN;')
       .replace('#include <fog_fragment>', `if (vSea.y < -0.1 && max(uSeaFlat, vSeaN) > 0.5) {
   vec2 tile = floor(vSea.xz), blk = floor(vSea.xz * uSeaBlock) / uSeaBlock;
-  float near = texture2D(uSeaMap, (tile + 0.5) * uSeaInv).r;                       // how near the shore, by the tile
+  vec2 st = (tile + 0.5) * uSeaInv;
+  float inMap = step(0.0, st.x) * step(st.x, 1.0) * step(0.0, st.y) * step(st.y, 1.0);   // beyond the map there is no shore: without this the map's last row is read again and again, and where land reaches the map's edge the whole sea beyond it turned to foam (studio QA, 2026-12-17)
+  float near = inMap * texture2D(uSeaMap, st).r;                       // how near the shore, by the tile
   vec3 deep = gl_FragColor.rgb;
   gl_FragColor.rgb *= mix(vec3(1.0), uSeaShallow, smoothstep(0.0, 0.4, near));
   gl_FragColor.rgb *= 1.0 + uSeaSwell.w * (0.65 * sin(dot(tile, uSeaSwell.xy) - uSeaT * uSeaSwell.z) + 0.35 * sin(dot(tile, vec2(-uSeaSwell.y, uSeaSwell.x) * 1.7 + uSeaSwell.xy * 0.6) - uSeaT * uSeaSwell.z * 1.3));   // two trains of bands across each other, so the sea is not ruled in stripes
-  float nb = texture2D(uSeaMap, (blk + 0.5 / uSeaBlock) * uSeaInv).r;              // and by the block, for the foam
+  float nb = inMap * texture2D(uSeaMap, (blk + 0.5 / uSeaBlock) * uSeaInv).r;              // and by the block, for the foam
   float edge = uSeaBand.x + uSeaBand.y * sin(uSeaT * uSeaBand.z + dot(tile, vec2(0.37, 0.29)) + 0.8 * fract(sin(dot(tile, vec2(12.9898, 78.233))) * 43758.5453));   // a wave that runs along the shore, each tile a little out of step
   gl_FragColor.rgb = mix(gl_FragColor.rgb, min(vec3(1.0), deep * uSeaFoam.rgb), uSeaFoam.a * step(edge, nb));
 }
