@@ -19,7 +19,7 @@
       -1
     ],
     "1": [
-      "#e0d5ba",
+      "#c2a074",
       0
     ],
     "2": [
@@ -71,11 +71,11 @@
       1
     ],
     "14": [
-      "#e0d5ba",
+      "#c2a074",
       0
     ],
     "15": [
-      "#cebea5",
+      "#c2a074",
       0
     ],
     "16": [
@@ -1620,7 +1620,23 @@
         ]
       },
       "kept": "Leaves (top face within dE 3.3 of the concept's under the new light). Plot, ochre and rose walls: each waits on a ruling of Daniel's (docs/reviews/2026-12-16_studio-qa_vista3d-palette.md, 'For Daniel to rule on', 2 and 5).",
-      "street": "Daniel, 2026-12-17: one cream for street and plaza, as the concept has it (studio QA's ruling 1). The street takes the plaza's own colour, so the two render alike."
+      "street": "Daniel, 2026-12-17: one cream for street and plaza, as the concept has it (studio QA's ruling 1). The street takes the plaza's own colour, so the two render alike. Overruled by Daniel later the same day (\"streets should be more like dirt roads\"): street, gate and avenue (ground 1, 14, 15) are one packed-earth tone, #c2a074, approved by him the same day; the plaza keeps the cream. See concept.dirt_streets."
+    },
+    "dirt_streets": {
+      "date": "2026-12-17",
+      "status": "Approved by Daniel, 2026-12-17, in session, after a live look (\"dirt streets approved\").",
+      "why": "Daniel, 2026-12-17, on studio QA's point that the avenues were left out of the one cream: \"avenues same cream as the street ACTUALLY streets should be more like dirt roads\". This departs from the concept picture, whose streets are the plaza's cream, on his word.",
+      "moved": {
+        "ground 1, 14 (street, gate)": [
+          "#e0d5ba",
+          "#c2a074"
+        ],
+        "ground 15 (avenue)": [
+          "#cebea5",
+          "#c2a074"
+        ]
+      },
+      "how": "Chosen by eye, not measured against a picture: a sun-baked earth lighter and warmer than a block's bare plot (#a48c70) so street and plot stay apart, and darker and more saturated than the plaza's cream so the paved square stands out. The country road (ground 17, #a8916b) was not moved."
     }
   },
   "camera": {

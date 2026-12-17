@@ -225,6 +225,29 @@ had approved each change. Filed as returned.
 - QA did not reproduce the corners' "6.9% darker" above (it read 4.0%); the two readings are from different
   pictures and neither was taken twice.
 
+## Streets as dirt roads (Daniel, 2026-12-17: "streets should be more like dirt roads")
+
+**Standing: approved by Daniel, 2026-12-17, in session** ("dirt streets approved"), after he was given live links. Not through studio QA. Branch `vista-3d-dirt-streets`.
+
+This overrules "street one cream with the plaza" of the same morning, and departs from the concept picture, whose
+streets are the plaza's cream, on Daniel's word. Street, gate and avenue (ground 1, 14 and 15) are one
+packed-earth tone, `#c2a074`; the plaza keeps the cream. It answers studio QA's fault 2 as well: the avenues are
+no longer a tone of their own. The colour was chosen by eye, not measured against a picture: lighter and warmer
+than a block's bare plot, darker and more saturated than the plaza. Recorded in `concept.dirt_streets`.
+
+`28_dirt_before_after_plaza_left.jpg`, `29_dirt_before_after_plaza_right.jpg`, `30_dirt_before_after_city.jpg`
+(each: before on the left, after on the right), `31_dirt_street.jpg`, `32_dirt_rainy.jpg`. Same tool and settings
+as above, one run.
+
+Rendered in the plaza view (13 by 13 patches): street `#a88455` and `#ad8858`, plaza `#c7b48c`, bare plot
+`#957956`. Street against plaza: dE 19.4, plain; the square reads as a square by its ground again. Street
+against plot: dE 8.9, which can be seen but is not strong; the two are both earth now, and the plot's own colour
+still waits on Daniel.
+
+Not done: the ground is the same flat tiles as before, only another colour (no ruts, stones or uneven edge); the
+country road (ground 17, `#a8916b`) was not moved and is a little darker than the town's streets; the market
+(7) keeps its own tone; the standard map and the contact sheet were not looked at with it.
+
 ## Not done
 
 - Plot, ochre and rose walls, white and blue walls: each waits on a ruling of Daniel's (the QA note,
