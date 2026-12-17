@@ -632,7 +632,7 @@ The fixes have not had a re-check.
   - **The governor's austerity turns** in `test_governor_chest`'s own run: 19 off, 27 on. Ten seeds give 16-30 with water off (seed 42: 30), so `main`'s bound of < 24 held for one seed only. Now ≤ 30.
   - **Golden run, updated with this reason.** The Crown's chest at its end: seed 1700 1,452 → 1,062, seed 42 1,549 → 960.
 - **Tests.**
-  - `tests/test_agua.py`: 36 tests (with E50); 43 with E51.
+  - `tests/test_agua.py`: 36 tests (with E50); 43 with E51; 45 after QA round 4.
   - Fourteen tests elsewhere were changed, each with its reason in the test. They follow the new need, roster and one-stage chain, or one seed's path: a wear event now falls on turn 1; the repair line names roof tile (*teja*); a dear bread quote falls earlier in the council's term.
   - `run_turn` is held to its 1,016 lines.
 - **Open, for Daniel:**
@@ -682,7 +682,7 @@ The fixes have not had a re-check.
   - **One rule.** `agua.py` holds the cistern's rules: `material` (a new building of water is stone, whatever is named), `rebuild_material` and `materials_for` (a cistern is rebuilt only in stone), `taxed` (no alcabala on water), `keeps_its_stock` (never to a bodega), `spared_1586`. FOUND, its offer in the briefing, the rule's founding, REBUILD and its offer, the rule's rebuilds, the player's BUILD, the Construir page's price, the market, the private sale and the bodegas ask it. The works book asks it too when it opens a work, so a cistern's work is stone by any path. The `fixed_material` marker is gone.
   - **The 1586 start spares the cisterns:** a stone tank under a house does not burn. The raid then draws every other building exactly as in the world without water (tested on three seeds). The 1586 map has 60 burned buildings again, as on `main`.
   - **R4:** a world saved before water gets the market's water row whatever the switch says; the good and the cisterns only with water on. Main's saves (`cartagena_1600`, `default`) run 8 turns with water on and with it off, money exact.
-  - **Tests:** seven new in `test_agua.py` (R1 three ways, a sound stone cistern refused thatch, R2 quote against charge, R3, R5 with the price the player pays, the 1586 sparing against water off, R4). Each defect put back fails a test, with one exception: with the rule's own rebuild left choosing timber, REBUILD still turns it to stone, so nothing changes; that line only makes the rule's written order name stone. `test_obras` (the spared list now includes the cisterns) and `test_ashes_view` (60 burned buildings, as on `main`) follow.
+  - **Tests:** seven new in `test_agua.py` (R1 three ways, a sound stone cistern refused thatch, R2 quote against charge, R3, R5 with the price the player pays, the 1586 sparing against water off, R4). Each defect put back fails a test, with three exceptions. Two are safety nets: with the rule's own rebuild left choosing timber, REBUILD still turns it to stone, so that line only makes the rule's written order name stone; and the works book's own correction to stone. The third was the rule's founding of an *aljibe*, untested until QA round 4 (S1, below). `test_obras` (the spared list now includes the cisterns) and `test_ashes_view` (60 burned buildings, as on `main`) follow.
 - **Evidence under E51.** Scorecard `eval_econ_water-aljibes.md` (rewritten) against water off, six seeds, 1586 start, 200 turns:
 
   | Measure | Water off | Thatch | Stone, razed in 1586 (E50) | Stone, spared (E51) |
@@ -696,9 +696,15 @@ The fixes have not had a re-check.
   | Unexplained money | 0.0 | 0.0 | 0.0 | 0.0 |
 
   - **Twelve more seeds:** houses failed at the end 3.75 off, **4.17** on (3.42 under E50 was luck); middle class 0.553 off, 0.549 on.
-  - **Over all 18 seeds, about 4.1 houses fail with water and 3.6 without: half a house more.** With the 1586 draws now the same as with water off, that half house is water's own cost, cause not known; E49 accepted one house.
+  - **Over all 18 seeds, about 4.1 houses fail with water and 3.6 without: half a house more.** It is within the seeds' spread: paired by seed, +0.50 with a standard error of 0.41 (QA round 4, S3). The 1586 draws are now the same as with water off, but the rest of the run is not, because the cistern houses and the year's rain draw from the engine's own generator; so the half house is not shown to be water's effect. E49 accepted one house.
   - **The middle class** is 0.590 on the six seeds and 0.549 on the twelve (0.55 target; 0.556 and 0.553 with water off).
   - **Water itself** (`eval_water_probes.md`, rewritten): 1586 start, 200 turns: dry season 1.17, wet season 0.86, carriers 2.8%, unmet 1.4%. The 1600 start (no raid) is unchanged: 1.19, 0.88, 3.0%, 1.4%.
   - **Golden run unchanged** (it runs without the 1586 start); with water off the turn logs are still identical to `main`.
+- **QA round 4** (`docs/reviews/2026-12-17_c16-qa_water-aljibes-r4.md`, AMBER, no RED). E51 held on every path tried: rule founding on 12 seeds, contracts, the abasto, the player's orders; the 1586 sparing on 105 worlds; every figure reproduced. Fixed:
+  - **S1:** the rule's founding of an *aljibe* had no test. Now `test_the_rule_founds_a_cistern_only_for_a_house_that_can_carry_it_in_stone`: a house that can carry timber and not stone founds nothing; one that can carry stone founds a stone cistern and pays the stone licence. It fails with the timber price put back.
+  - **S2:** since R4 the market's water row is added with the switch off, so a world that had run with water off took the row for "adopted" and never got its cisterns when water was switched on: its town bought from the carriers at twice the price. Now the world's own flag decides (`water_founded`, set by the engine when it founds the cisterns, and by `agua.adopt` once): such a world gets its two cistern houses on its first turn with water on, and houses that later fail are not founded again. Test: `test_a_world_run_with_water_off_gets_its_cisterns_once_when_water_is_switched_on`, which fails with either half put back.
+  - **S3:** the half house is within the seeds' spread, not shown to be water's (above; `eval_water_probes.md` corrected).
+  - **S4:** the PR's description is refreshed.
+  - **S5,** older than this branch: the player's BUILD gate says "ok" to some building types the engine refuses (no money moves). Left for its own change.
 - **Open, for Daniel:** half a house more fails by turn 200 with water (above); the builder's defaults (one cistern a house; a player's cistern keeps the 25% draw); the Construir page does not list the cistern; not built: the *aguada*, water as the abasto's second row, an inspection.
 

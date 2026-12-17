@@ -615,6 +615,7 @@ class SimEngine:
 
             self.agents = built
 
+        self.water_founded = bool(config.WATER_ON)   # the cisterns are founded (or none, frontier) once a world (agua.adopt)
         # ── Era filter (scenario key "era"; None = blended, nothing dropped) ──
         from c1600.sim.resources import goods_in_era, house_era, import_only_goods
         self.era = sc.get("era")

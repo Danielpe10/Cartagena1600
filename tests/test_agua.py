@@ -582,3 +582,62 @@ def test_a_world_saved_before_water_runs_with_water_off(monkeypatch):
             e.run_turn()
             assert abs(e.money_stock() - m0 - e.ledger.net_outside) < 1e-6
     assert W in e.market.price_history and not agua.cisterns(e) and W not in e.goods_allowed
+
+
+def test_a_world_run_with_water_off_gets_its_cisterns_once_when_water_is_switched_on(monkeypatch):
+    """QA round 4, S2: since the market's water row is added with the switch off (R4), a world that had run with
+    water off took the row for "adopted" and never got its cisterns. The world's own flag decides; houses that
+    later fail are not founded again."""
+    monkeypatch.setattr(config, "WATER_ON", False)
+    with golden.clean_room():
+        e = SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")
+        for _ in range(3):
+            e.run_turn()
+        assert W in e.market.price_history and not _owners(e) and not e.water_founded
+        monkeypatch.setattr(config, "WATER_ON", True)
+        for _ in range(2):
+            m0 = e.money_stock()
+            e.run_turn()
+            assert abs(e.money_stock() - m0 - e.ledger.net_outside) < 1e-6
+        names = sorted(a.name for a in _owners(e))
+        assert names == ["Aljibe de Santo Domingo", "Aljibe de los Portales"] and e.water_founded
+        for a in _owners(e):
+            a.bankrupt = True
+        for _ in range(2):
+            e.run_turn()
+        assert sorted(a.name for a in e.agents if a.name.startswith("Aljibe de")) == names   # none founded again
+
+
+def test_the_rule_founds_a_cistern_only_for_a_house_that_can_carry_it_in_stone(world, monkeypatch):
+    """QA round 4, S1: rule_house_founds priced an aljibe in timber; a house that could carry timber and not stone
+    paid the stone licence and could not finish the work."""
+    from c1600.houses.casa import Casa
+    from c1600.orders import agent_actions as aa
+    from c1600.systems import obras
+    from c1600.systems import politics as P
+    monkeypatch.setattr(config, "RULE_FOUND_ON", True)
+    e = world
+    for _ in range(3):
+        e.run_turn()
+    for g in list(e.market.price_history):                     # water alone stays dear
+        e.market.price_history[g] = [BASE_PRICES.get(g, 1.0)] * int(config.RULE_FOUND_TURNS)
+    e.market.price_history[W] = [BASE_PRICES[W] * 2.0] * int(config.RULE_FOUND_TURNS)
+    price = lambda g: aa._market_price(e, g)
+    full = {m: aa.licence_fee("farm", m) + obras.cost(obras.plan("farm", m, "new"), price) for m in ("timber", "stone")}
+    a = next(x for x in e.agents if isinstance(x, Casa) and not x.bankrupt and x.buildings and x not in _owners(e)
+             and x.name not in aa.PERSISTENT_HOUSES and not getattr(x, "open_works", None)
+             and not any(getattr(b, "is_player_owned", False) for b in x.buildings))
+    for x in e.agents:
+        if isinstance(x, Casa) and x is not a:
+            x.gold = 1.0                                        # only `a` could found
+    e.politics.gift(e.turn, a.name, P.GOVERNOR, 200.0)          # no gift needed
+    keep = obras.running_cost(a) * int(config.RULE_WORKS_CASH_TURNS)
+    assert full["timber"] < full["stone"]
+    a.gold = (full["timber"] + full["stone"]) / 2.0 + keep      # timber, yes; stone, no
+    assert aa.rule_house_founds(e, e.turn) == 0 and not e.obras.pending_new(a)
+    a.gold = full["stone"] + keep + 50.0
+    treasury = e.governor.treasury
+    assert aa.rule_house_founds(e, e.turn) == 1
+    w = e.obras.pending_new(a)[0]
+    assert agua.is_cistern(w["_building"]) and w["material"] == "stone"
+    assert e.governor.treasury - treasury == pytest.approx(aa.licence_fee("farm", "stone"))

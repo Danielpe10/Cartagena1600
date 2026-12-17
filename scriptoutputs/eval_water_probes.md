@@ -41,4 +41,4 @@
 | Houses' share of the money | 0.807 | 0.796 |
 | Unexplained money | 0.0 | 0.0 |
 
-The same twelve seeds gave 4.75 houses failed with thatch cisterns, and 3.42 with stone cisterns that the 1586 start still razed (E50, before E51). With the cisterns spared, the 1586 start draws every other building as with water off, so what is left is water's own effect.
+The same twelve seeds gave 4.75 houses failed with thatch cisterns, and 3.42 with stone cisterns that the 1586 start still razed (E50, before E51). With the cisterns spared, the 1586 start draws every other building as with water off. The rest of the run still differs (the cistern houses and the year's rain draw from the engine's own generator), and the difference, +0.50 paired by seed over 18 seeds with a standard error of 0.41, is within the seeds' spread (QA round 4, S3).

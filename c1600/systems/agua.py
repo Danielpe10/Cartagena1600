@@ -231,17 +231,18 @@ def found_cisterns(rng: Any, roster: List[tuple]) -> List[Any]:
 
 
 def adopt(sim: Any) -> None:
-    """A world saved before water (QA 2026-12-17, F2, round 2): its market has no water row, its era's goods leave
-    water out, and it has no cisterns. It gets the row whatever the switch says (round 3, R4), and with water on
-    the other two, once; the founded houses' cash comes
-    in from outside the city (ledger CAMPO), so no peso is unexplained. A world built with water has its row: nothing."""
+    """A world that has not had water: a save from before water (QA 2026-12-17, F2, round 2), or one that has run
+    with the switch off. Its market gets the water row whatever the switch says, since the market loops over every
+    good (round 3, R4). On its first turn with water on, once: water among its era's goods, and the cistern houses,
+    whose cash comes in from outside the city (ledger CAMPO), so no peso is unexplained.
+    Whether that has happened is the world's own flag, `water_founded`, set by the engine when it founds the cisterns
+    at the start; not the market's row, which a world run with water off has too (round 4, S2). A world whose
+    cistern houses later fail keeps its flag and gets no new ones."""
     market = getattr(sim, "market", None)
-    if market is None or GOOD in market.price_history:
-        return
-    # The market's row whatever the switch says: the market loops over every good, water too (QA round 3, R4).
-    market.price_history[GOOD] = []
-    market.last_price.setdefault(GOOD, BASE_PRICES[GOOD])
-    if not getattr(config, "WATER_ON", False):
+    if market is not None and GOOD not in market.price_history:
+        market.price_history[GOOD] = []
+        market.last_price.setdefault(GOOD, BASE_PRICES[GOOD])
+    if not getattr(config, "WATER_ON", False) or getattr(sim, "water_founded", False):
         return
     from c1600.sim.resources import goods_in_era
     era = getattr(sim, "era", None)
@@ -251,11 +252,14 @@ def adopt(sim: Any) -> None:
                         if isinstance(x, set)}.values():
             allowed.add(GOOD)
     sc = config.SCENARIO_CONFIGS.get(getattr(sim, "scenario", None) or "default", config.SCENARIO_CONFIGS["default"])
-    if on(sim) and not cisterns(sim) and sc.get("roster") != "frontier":
+    agents = getattr(sim, "agents", None) or []
+    had = any(is_cistern(b) for a in agents for b in getattr(a, "buildings", None) or [])   # built with water, before the flag
+    if on(sim) and not had and sc.get("roster") != "frontier":
         sim._use_counters()
         houses = found_cisterns(sim.rng, ROSTER)
         sim.agents.extend(houses)
         ledger.outside(ledger.CAMPO, sum(h.gold for h in houses), "cisterns founded in an older world")
+    sim.water_founded = True
 
 
 def book(sim: Any) -> WaterBook:
