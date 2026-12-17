@@ -69,7 +69,15 @@ function resize() {
 window.addEventListener('resize', resize);
 
 /* ---------------------------------------------------------------- the map */
-function tileAt(c, r) {                                            // tile code of a picture tile (as /spectate)
+let TG = null, groundJit = null;                                   // the tile code of every picture tile, worked out once a map (the ground asks for each many times); each tile's own small change of shade
+function tileAt(c, r) { return TG && c >= 0 && r >= 0 && c < COLS && r < ROWS ? TG[(r | 0) * COLS + (c | 0)] : tileSlow(c, r); }
+function tileGrid() {
+  TG = null; const g = new Uint8Array(COLS * ROWS);
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) g[r * COLS + c] = tileSlow(c, r);
+  TG = g;
+  if (!groundJit || groundJit.length !== COLS * ROWS) { groundJit = new Int8Array(COLS * ROWS); for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) groundJit[r * COLS + c] = (hash(c + ':' + r) % 7) - 3; }
+}
+function tileSlow(c, r) {                                          // tile code of a picture tile (as /spectate)
   const sc = (c / VS) | 0, sr = (r / VS) | 0;
   let t = MAP.tiles[sr * SIM_COLS + sc];
   for (const w of MAP.sea || []) if (sc >= w.c && sc < w.c + w.w && sr >= w.r && sr < w.r + w.h) t = T.WATER;
@@ -247,18 +255,22 @@ function buildGround() {
     }
   }
   const topAt = (c, r) => (c < 0 || r < 0 || c >= COLS || r >= ROWS) ? GROUND_FLOOR : tops[r * COLS + c];
-  const pos = [], nor = [], rgb = [], idx = [], col = new THREE.Color();
-  let R = 0, Gc = 0, Bc = 0;
+  let quads = 0;                                                    // counted first, so the mesh is written straight into buffers of the right size
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) { const y = tops[r * COLS + c]; quads += 1 + (topAt(c + 1, r) < y) + (topAt(c - 1, r) < y) + (topAt(c, r + 1) < y) + (topAt(c, r - 1) < y); }
+  const pos = new Float32Array(quads * 12), nor = new Int8Array(quads * 12), rgb = new Uint8Array(quads * 12), idx = new Uint32Array(quads * 6), col = new THREE.Color();
+  let R = 0, Gc = 0, Bc = 0, q = 0; const shades = new Map();
   const quad = (ax, ay, az, bx, by, bz, cx, cy, cz, dx, dy, dz, nx, ny, nz) => {   // corners anticlockwise, seen from outside
-    const n = pos.length / 3;
-    pos.push(ax, ay, az, bx, by, bz, cx, cy, cz, dx, dy, dz);
-    for (let k = 0; k < 4; k++) { nor.push(nx, ny, nz); rgb.push(R, Gc, Bc); }
-    idx.push(n, n + 1, n + 2, n, n + 2, n + 3);
+    const o = q * 12, n = q * 4, i = q * 6; q++;
+    pos[o] = ax; pos[o + 1] = ay; pos[o + 2] = az; pos[o + 3] = bx; pos[o + 4] = by; pos[o + 5] = bz; pos[o + 6] = cx; pos[o + 7] = cy; pos[o + 8] = cz; pos[o + 9] = dx; pos[o + 10] = dy; pos[o + 11] = dz;
+    for (let k = 0; k < 12; k += 3) { nor[o + k] = nx; nor[o + k + 1] = ny; nor[o + k + 2] = nz; rgb[o + k] = R; rgb[o + k + 1] = Gc; rgb[o + k + 2] = Bc; }
+    idx[i] = n; idx[i + 1] = n + 1; idx[i + 2] = n + 2; idx[i + 3] = n; idx[i + 4] = n + 2; idx[i + 5] = n + 3;
   };
   for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
     const y = tops[r * COLS + c];
-    col.set(cols[r * COLS + c]).offsetHSL(0, 0, ((hash(c + ':' + r) % 7) - 3) * 0.012);
-    R = Math.round(col.r * 255); Gc = Math.round(col.g * 255); Bc = Math.round(col.b * 255);
+    const jt = groundJit && groundJit.length === COLS * ROWS ? groundJit[r * COLS + c] : (hash(c + ':' + r) % 7) - 3, ck = cols[r * COLS + c] + jt;
+    let sh = shades.get(ck);                                        // a colour and its shade are worked out once, not once a tile (a redraw of the map froze the picture for half a second: studio QA, 2026-12-16)
+    if (!sh) { col.set(cols[r * COLS + c]).offsetHSL(0, 0, jt * 0.012); sh = [Math.round(col.r * 255), Math.round(col.g * 255), Math.round(col.b * 255)]; shades.set(ck, sh); }
+    R = sh[0]; Gc = sh[1]; Bc = sh[2];
     quad(c, y, r, c, y, r + 1, c + 1, y, r + 1, c + 1, y, r, 0, 127, 0);
     let n = topAt(c + 1, r); if (n < y) quad(c + 1, y, r, c + 1, y, r + 1, c + 1, n, r + 1, c + 1, n, r, 127, 0, 0);
     n = topAt(c - 1, r); if (n < y) quad(c, y, r + 1, c, y, r, c, n, r, c, n, r + 1, -127, 0, 0);
@@ -267,10 +279,10 @@ function buildGround() {
   }
   if (groundMesh) { scene.remove(groundMesh); groundMesh.geometry.dispose(); groundMesh.material.dispose(); }
   const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3));
-  g.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(nor), 3, true));
-  g.setAttribute('color', new THREE.BufferAttribute(new Uint8Array(rgb), 3, true));
-  g.setIndex(new THREE.BufferAttribute(new Uint32Array(idx), 1));
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.BufferAttribute(nor, 3, true));
+  g.setAttribute('color', new THREE.BufferAttribute(rgb, 3, true));
+  g.setIndex(new THREE.BufferAttribute(idx, 1));
   groundMesh = new THREE.Mesh(g, clouded(new THREE.MeshLambertMaterial({ vertexColors: true })));
   groundMesh.castShadow = true; groundMesh.receiveShadow = true;
   scene.add(groundMesh);
@@ -1285,10 +1297,13 @@ function buildPlacements() {
     }
   }
 }
-function buildCity() {
+function buildCity(groundDone) {
   boxes.length = 0; lamps.length = 0; lampsDirty = true; dynBoxes.length = 0; movers.length = 0;
-  buildGround();
+  const tb0 = performance.now();
+  if (!groundDone) buildGround();
+  const tb1 = performance.now();
   buildPlacements();
+  const tb2 = performance.now();
   if (cityMesh) { scene.remove(cityMesh); cityMesh.geometry.dispose(); cityMesh.material.dispose(); }
   const geo = new THREE.BoxGeometry(1, 1, 1);
   const mat = clouded(new THREE.MeshLambertMaterial({ vertexColors: false }));
@@ -1324,6 +1339,7 @@ function buildCity() {
   sc.near = 1; sc.far = span * 3; sc.updateProjectionMatrix();
   sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03;
   renderer.shadowMap.needsUpdate = true;                           // with 'redraw: once', the only time the city's shadow is drawn
+  window.__rebuild = Object.assign(window.__rebuild || {}, { ground: groundDone ? (window.__rebuild || {}).ground : Math.round(tb1 - tb0), places: Math.round(tb2 - tb1), mesh: Math.round(performance.now() - tb2), boxes: boxes.length });   // what a redraw of the map costs, in ms (read by tests)
 }
 
 /* ---------------------------------------------------------------- box people (ruling V18) */
@@ -1837,13 +1853,22 @@ window.addEventListener('keydown', e => {
 
 /* ---------------------------------------------------------------- boot */
 async function loadMap() {
+  const tj = performance.now();
   MAP = await getJSON('/api/spectate/map');
+  const fetched = Math.round(performance.now() - tj);
   PLAN = MAP.kind === 'plan';
   SIM_COLS = MAP.cols; SIM_ROWS = MAP.rows; VS = MAP.vs || 1;
   COLS = SIM_COLS * VS; ROWS = SIM_ROWS * VS;
   mapRev = MAP.rev || null;
+  const tw = performance.now(), frame = () => SHOT ? null : new Promise(r => { requestAnimationFrame(r); setTimeout(r, 60); });   // the work is spread over three frames, so no one frame waits for all of it (a redraw froze the picture for half a second: studio QA, 2026-12-16)
+  tileGrid();
   computeWalk();
-  buildCity();
+  window.__rebuild = { walk: Math.round(performance.now() - tw) };
+  await frame();
+  const tg = performance.now(); buildGround(); window.__rebuild.ground = Math.round(performance.now() - tg);
+  await frame();
+  buildCity(true);
+  window.__rebuild.total = Math.round(performance.now() - tw); window.__rebuild.fetch = fetched;
 }
 let reloading = false;
 async function reloadMap() {                                       // the 1586 layer changed the town
@@ -1864,7 +1889,7 @@ async function boot() {
   scene.fog = new THREE.Fog(L.fog, 260, 900);
   sun.color.set(L.sun); hemi.color.set(L.sky); hemi.groundColor.set(L.ambient);
   if (SHEET) {                                                       // the contact sheet: no city, no people, no turns
-    MAP = sheetMap(SHEET); PLAN = true; SIM_COLS = COLS = MAP.cols; SIM_ROWS = ROWS = MAP.rows; VS = 1;
+    TG = null; MAP = sheetMap(SHEET); PLAN = true; SIM_COLS = COLS = MAP.cols; SIM_ROWS = ROWS = MAP.rows; VS = 1;
     buildCity();
     { let a = 1e9, b = 1e9, c = -1e9, d = -1e9;                       // the eye goes as near as the page's pieces allow, so small things are not specks
       for (const q of MAP.placements) { a = Math.min(a, q.c); b = Math.min(b, q.r); c = Math.max(c, q.c + q.w); d = Math.max(d, q.r + q.d); }

@@ -444,3 +444,22 @@ the cloud picture repeats every 320 tiles. For Daniel to rule on: the night last
 turn, how many windows light, splash size and glint count, how dark the clouds are, the rainy light barely
 changing sea and fields from afar, the sound's level. Nobody has yet listened to the sound or watched a
 visible window. These fixes were not re-checked by QA, and no frame reading was taken after them.
+
+### The freeze when the map is redrawn (Daniel, 2026-12-16: "very material, review")
+
+Measured in a live page on the 1586 layer by redrawing the map on demand and timing each part and the
+longest gap between two frames. Before: the redraw took about 650 ms, of which the ground was 500 to 620 ms
+and the buildings under 100; the longest gap was 730 to 920 ms. The ground is one mesh of 173,250 tiles and
+was rebuilt slowly: each tile's code was worked out again several times, each tile's colour was parsed and
+shaded anew, and the mesh was gathered in growing lists.
+
+Changed: the tile codes are worked out once a map; a colour and its shade are worked out once, not once a
+tile; the mesh is written straight into buffers of the right size; and the work is spread over three frames
+(tiles and paths, then the ground, then the buildings). After: the ground takes 140 to 360 ms and the longest
+gap is 210 to 470 ms, the lower figures once the page has run a while (eight redraws in a row, three times).
+The freeze is about a third to a half of what it was; it is not gone. What is left is the ground mesh itself
+and drawing the city's shadow again.
+
+Whether the weather work caused the freeze: no. The ground build was the cost, and it dates from step 2.1.
+The picture after the change was looked at (plaza, harbour, whole city) and is as before. Readings are from
+a hidden browser on a machine that was busy; they moved by a factor of two between runs.
