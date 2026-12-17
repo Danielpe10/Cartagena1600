@@ -11,8 +11,8 @@ on 2026-12-17 and were not tested again for this plan. Owner: art workstream (`s
 **Ruled the same day** (section 9, questions 1 to 4; Daniel: "assumptions are right"): the isometric view stays
 in the repository, keeps working and keeps streaming until the 3D view passes A, B1 and C1 to C4 of section 7,
 and is retired only then, on his word; the Caribbean fleet map stays 2D; the game page for a human seat is not
-part of this plan until stage F; the screen, smoke and crews, and the crowds (A1, A3, A4) come before the freeze
-of 2026-12-24, the rest after the release candidate.
+part of this plan until stage F. The freeze of 2026-12-24 no longer holds this plan back (Daniel, 2026-12-17:
+"forget about the dec freeze gotta keep moving"): the work goes on in the order of section 7.
 
 ---
 
@@ -155,6 +155,10 @@ its "done when" holds and the day's folder in `docs/shots/vista3d/` has its pict
 
 ### A. The 3D view does what the isometric view does
 
+Done and approved 2026-12-17: A1 (`vista-3d-screen`), A3 with the 1586 layer's burnt, ruined and unfinished
+houses (`vista-3d-smoke-crews`), A4 (`vista-3d-crowds`). Pictures and figures: `docs/shots/vista3d/2026-12-17/`.
+None of the three has been through studio QA.
+
 | # | What | Done when |
 |---|---|---|
 | A1 | **The screen.** The city's figures, the turn and the week; the thought feed; deals; the ticker; money numbers. In Spanish, no raw ids, readable at 1920 by 1080 (checklist F and G) | A viewer learns from the 3D page everything the isometric page told them; `panel=0` still clears it for OBS |
@@ -236,7 +240,7 @@ as long as building heights are read from them (question 5).
 | 1 | "The only view": is the isometric view retired once the 3D view passes section 7's list, or sooner? Until then, which one does a stream use? | Retired after A, B1 and C1 to C4; the isometric view streams until then. **Daniel, 2026-12-17: yes ("assumptions are right")** |
 | 2 | The Caribbean fleet map: stays 2D, or is it to be in blocks too? | Stays 2D. **Daniel, 2026-12-17: yes ("assumptions are right")** |
 | 3 | The game page a human plays on: does "the only view" reach it before stage F? | No. **Daniel, 2026-12-17: yes ("assumptions are right")** |
-| 4 | The feature freeze is 2026-12-24 and the release candidate 2026-12-29 (`RUN_REVIEW_2026-12-08.md`). Which of A to C come before the freeze? | A1, A3 and A4 before; the rest after the release candidate. **Daniel, 2026-12-17: yes ("assumptions are right")** |
+| 4 | The feature freeze is 2026-12-24 and the release candidate 2026-12-29 (`RUN_REVIEW_2026-12-08.md`). Which of A to C come before the freeze? | A1, A3 and A4 before; the rest after the release candidate. **Daniel, 2026-12-17: yes ("assumptions are right")** **Overruled the same day: "forget about the dec freeze gotta keep moving".** |
 | 5 | Building heights are read from the 2D sprites. Keep the sprite sheets as the source, or write the heights into `studio/voxels.json` so the 3D view stands alone? | Write them into the data when the isometric view is retired |
 | 6 | Concept pictures for the people, the landmarks, the wall and harbour, and poor housing: one paid run each, started by Daniel | People first |
 | 7 | The frame-rate floor, and on which machine | 30 on the laptop at its own screen size; 60 at 1920 by 1080 on the machine that streams, read there |
@@ -256,7 +260,9 @@ clock. Keys: `c` follow, `m` sound, `f` whole city, `0` plaza, space pause, righ
 Switches: `view=` or `shot=<all|plaza|close|harbour|street|follow|back>` (a shot is paused and holds the sea,
 ships and trees still), `season=dry|rainy`, `rain=0..1`, `day=0..1` (0.95 is night), `corners=0`, `sea=0`,
 `clouds=0|1`, `shadows=off|frame`, `music=0`, `amb=0`, `panel=0`, `perf=1`, `fps=1`, `sheet=N`, `smap=4096`,
-`sfit=0`, `soft=1`, `sun=x,y,z`, `fullground=1`, `crowd=N`, `speed=`, `auto=0`.
+`sfit=0`, `soft=1`, `sun=x,y,z`, `fullground=1`, `crowd=N`, `speed=`, `auto=0`, `smoke=0`, `stages=0` (every
+house whole on the 1586 layer), `at=column,row,distance` (the eye on any spot), `pull=market,wharf,content`
+(the crowd's figures forced).
 
 Checks: `python tools/voxel/voxel.py check`; `python -m pytest tests/test_voxel_kit.py tests/test_structure.py
 -q`; `python tools/qa/shots3d.py <base> <out_dir> [views]`; `node tools/qa/fps3d.mjs <base> <set> <out_dir>`.
