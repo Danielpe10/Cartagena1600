@@ -1,0 +1,66 @@
+{
+ "when": "2026-12-16 20:13",
+ "seeds": "2001",
+ "repeats": 1,
+ "turns": 100,
+ "cast": "Casa Aguirre,Compania de Algodon",
+ "budget_usd_per_run": {
+  "haiku-thinking": 1.2,
+  "haiku-thinking-plain": 1.2
+ },
+ "contestants": [
+  {
+   "name": "haiku-thinking",
+   "set": "core",
+   "provider": "anthropic",
+   "model": "claude-haiku-5-5",
+   "reasoning": true,
+   "prices": [
+    0.1,
+    0.01,
+    0.5
+   ],
+   "env": {
+    "CEREBRO_THINKING": "adaptive",
+    "CEREBRO_EFFORT": "medium",
+    "CEREBRO_TIMEOUT": "300",
+    "CEREBRO_THINKING_DISPLAY": "summarized"
+   },
+   "note": "Haiku 5.5 as it runs by default: adaptive thinking at medium effort. Since 2026-12-15 a summary of the thinking is asked for (billed the same) and kept in the run's record."
+  },
+  {
+   "name": "haiku-thinking-plain",
+   "set": "optional",
+   "provider": "anthropic",
+   "model": "claude-haiku-5-5",
+   "reasoning": true,
+   "prices": [
+    0.1,
+    0.01,
+    0.5
+   ],
+   "env": {
+    "CEREBRO_THINKING": "adaptive",
+    "CEREBRO_EFFORT": "medium",
+    "CEREBRO_TIMEOUT": "300",
+    "CEREBRO_THINKING_DISPLAY": "summarized",
+    "CEREBRO_PERSONA": "plain"
+   },
+   "note": "haiku-thinking with the same neutral character line."
+  }
+ ],
+ "reference": "haiku-thinking",
+ "code_version": "e95d207d86",
+ "git": {
+  "commit": "52a59e4cf08e",
+  "changed_files": [],
+  "new_files": [],
+  "state": "clean"
+ },
+ "scoring": "A28",
+ "machines": {
+  "haiku-thinking": "laptop-a",
+  "haiku-thinking-plain": "laptop-a"
+ },
+ "local_server": {}
+}
