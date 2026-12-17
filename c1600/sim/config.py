@@ -1910,8 +1910,8 @@ GOV_ORDER_SPEND_MAX_MULT: float = 3.0   # an order's floor of limits; a full che
 # ── The obligado del abasto (abasto.py; PLAN_FLEET_WATER_ABASTO_CENSOS.md §4; ECONOMY_REVIEW_2026-12-09.md §8b) ──
 # The Cabildo auctions, for a term, the only right and the duty to sell a staple to the town at the price bid.
 # The lowest bid at or under the council's ceiling wins; only a house that makes the good may bid (BID <good> <price>).
-# Under contract the obligado's offers go to the town first, at his price; other houses', imports and the city's
-# reserve only after his stock is gone. Each turn he owes the
+# Under contract the obligado asks no more than his price and the town buys his before any offer at the same
+# price; a rival cheaper than his cap sells first, and what it sells is off his duty. Each turn he owes the
 # duty (a share of the town's usual demand for the good, by its buyers, the fleet's people too), on a running
 # balance (a shortfall may be made up the next turn); more than a turn's duty behind is a short turn,
 # fined (to the Governor's treasury: the money stays in the city), and ABASTO_STRIKES short turns in a term forfeit it.

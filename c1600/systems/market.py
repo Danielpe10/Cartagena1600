@@ -1030,8 +1030,8 @@ class Market:
                 (o for o in self.sell_orders if o.resource == resource and o.quantity > 1e-9),
                 key=lambda o: o.ask_price / _qf[id(o)],
             )
-            if getattr(self, "abasto", None) is not None:    # a staple under contract: the obligado first, then imports
-                offers = self.abasto.offers(resource, offers, _registry)
+            if getattr(self, "abasto", None) is not None:    # a staple under contract: the obligado first among equals
+                offers = self.abasto.offers(resource, offers, _registry, key=lambda o: o.ask_price / _qf[id(o)])
             volume_sum  = 0.0
             price_x_vol = 0.0
             # A gremio's members share the city's buying while they keep the floor.

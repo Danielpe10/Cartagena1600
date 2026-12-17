@@ -10,9 +10,9 @@ One row of config.ABASTO_GOODS per staple. For each:
 - When the auction closes the lowest bid wins (the first given, between equal bids): the obligado holds the
   contract for ABASTO_TERM turns. No bid: no contract, and the plaza is free until the next pregón.
 - Under contract, in the market (prepare, offers): the obligado asks no more than his price (a cap: pinned to it
-  he sold dearer than he would have, and the town went short), and his offers go to the town first; other
-  houses, imports and the city's reserve sell to the town after his stock is gone. (In 1600 he is the only
-  maker of meat, so the order changes little; it matters once there are rivals.)
+  he sold dearer than he would have, and the town went short), and the town buys his first among equal prices;
+  a rival cheaper than his cap sells first, and what it sells is off his duty. (In 1600 he is the only maker
+  of meat, so this changes little; it matters once there are rivals.)
 - After the market (settle): he owes the duty, the row's share of the town's usual demand for the good, scaled
   by its buyers (the fleet's people too), or what the town wanted if less, on a running balance: a shortfall
   may be made up the next turn; more than one turn's duty behind is a short turn, fined on the excess (the units
@@ -131,6 +131,10 @@ class AbastoBook:
 
     # ------------------------------------------------------------------ each turn, before the market
     def step(self, sim: Any, turn: int, events: List[dict]) -> None:
+        if not table(sim):                           # the abasto switched off (or no staple of this era): none runs
+            self.contracts.clear()
+            self.auctions.clear()
+            return
         live = {a.name for a in (getattr(sim, "agents", None) or []) if not getattr(a, "bankrupt", False)}
         for good in table(sim):
             c = self.contracts.get(good)
@@ -189,20 +193,24 @@ class AbastoBook:
                     and getattr(agent_by_id.get(o.agent_id), "name", None) == c["holder"]:
                 o.ask_price = min(float(o.ask_price), float(c["price"]))
 
-    def offers(self, resource: str, offers: list, agent_by_id: Dict[Any, Any]) -> list:
-        """The offers of a staple the town may buy, in the order it buys them: the obligado's first; the others,
-        houses' and imports, cheapest first, only after his are gone (the city's reserve comes after every offer,
-        in the market). Shutting the others out left the town short whenever he ran out (2026-12-17 probe)."""
+    def offers(self, resource: str, offers: list, agent_by_id: Dict[Any, Any], key=None) -> list:
+        """The offers of a staple in the order the town buys them: by price (`key`, the market's), and the
+        obligado's first among equal prices. Put first even when dearer, he sold the town dear while a cheaper
+        rival sold nothing, and the market's clearing, which stops at the first offer too dear, cut the cheaper
+        ones off (QA 2026-12-17, F3/F4). A rival cheaper than his cap sells first; his duty is then less."""
         c = self.contracts.get(resource)
         if c is None:
             return offers
         mine = lambda o: not getattr(o, "is_import", False) and getattr(agent_by_id.get(o.agent_id), "name", None) == c["holder"]
-        return [o for o in offers if mine(o)] + [o for o in offers if not mine(o)]
+        key = key or (lambda o: float(o.ask_price))
+        return sorted(offers, key=lambda o: (round(float(key(o)), 6), 0 if mine(o) else 1))
 
     # ------------------------------------------------------------------ each turn, after the market
     def settle(self, sim: Any, trades: list, unmet: Dict[str, float], turn: int, turn_log: dict) -> None:
         """The duty: what the obligado sold the town against what he owed; a short turn is fined. Writes the
         book into the turn's log."""
+        if not table(sim) and not self.contracts:   # switched off: nothing written, as before the abasto
+            return
         events = turn_log.setdefault("events", [])
         if not hasattr(self, "supplied"):            # a book saved before the record of supply
             self.supplied = {}
@@ -218,7 +226,9 @@ class AbastoBook:
         for good, c in list(self.contracts.items()):
             to_town = [tr for tr in trades if tr.resource == good and tr.buyer == "TOWN"]
             sold = sum(tr.quantity for tr in to_town if tr.seller == c["holder"])
-            wanted = sum(tr.quantity for tr in to_town) + float(unmet.get(good, 0.0))
+            # What rivals sold the town for less than his price was theirs to sell first: it is off his duty.
+            cheaper = sum(tr.quantity for tr in to_town if tr.seller != c["holder"] and tr.price < c["price"] - 1e-6)
+            wanted = sum(tr.quantity for tr in to_town) + float(unmet.get(good, 0.0)) - cheaper
             due = min(duty(sim, good), wanted)
             # A running balance: a turn's shortfall may be made up the next (a butcher kills in batches); more
             # sold than owed pays the balance down, never below nothing. Only more than one turn's duty behind is
@@ -289,7 +299,7 @@ def bid_lines(sim: Any, name: str, makes) -> List[Tuple[str, str]]:
         if price < a["floor"] or (mine is not None and price >= mine["price"]):
             continue
         out.append(('{{"verb":"BID","obra":"{}","price":{:.2f}}}'.format(good, price),
-                    "the Cabildo's abasto of {}: the town buys yours first, and you ask it no more than your bid, for {} turns; "
+                    "the Cabildo's abasto of {}: the town buys yours before any offer at the same price, and you ask it no more than your bid, for {} turns; "
                     "you owe ~{:.0f} a turn or a fine; ceiling {:.2f}, floor {:.2f}; {}; closes turn {}".format(
                         good, int(config.ABASTO_TERM), duty(sim, good), a["ceiling"], a["floor"],
                         "lowest bid {:.2f}{}".format(low[1]["price"], " (yours)" if low[0] == name else "") if low else "no bid yet",
@@ -307,7 +317,7 @@ def contract_lines(sim: Any, name: str) -> List[str]:
         if c["holder"] != name:
             continue
         last = c.get("last") or {}
-        out.append("  You hold the abasto of {}: the town buys yours first, and you ask no more than {:.2f}, until turn {}; you owe ~{:.0f} a turn; "
+        out.append("  You hold the abasto of {}: the town buys yours before any offer at the same price, and you ask no more than {:.2f}, until turn {}; you owe ~{:.0f} a turn; "
                    "{} short turn{} of {} ({:.0f} pesos in fines){}.".format(
                        good, c["price"], c["until"], duty(sim, good), c["short_turns"],
                        "" if c["short_turns"] == 1 else "s", int(config.ABASTO_STRIKES), c["fines"],
