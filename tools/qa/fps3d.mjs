@@ -7,7 +7,7 @@
 // profile, on the real graphics chip, with the frame cap off, so the gap between frames is the cost of a frame.
 // Each row opens /vista3d with perf=1 and one switch changed (static/vista3d/main.js reads them), waits three
 // seconds, then samples eight. Sets: "compare" (shadow drawn once against every frame, each view), "causes" (one
-// cost switched off at a time), "quick", "corners" (the darkened corners on and off), "sea" (the sea's edge on and off), "smoke" (smoke and crews on and off; the "ruins" rows want a server started with --start 1586 in its first four turns). Writes fps3d_<set>.json into out_dir (default logs/vista3d_fps, ignored).
+// cost switched off at a time), "quick", "corners" (the darkened corners on and off), "sea" (the sea's edge on and off), "smoke" (smoke and crews on and off; the "ruins" rows want a server started with --start 1586 in its first four turns), "boats" (the bay's boats and two ships on and off; wants the real map). Writes fps3d_<set>.json into out_dir (default logs/vista3d_fps, ignored).
 //
 // Read the rows against each other, never alone: a hidden browser with no frame cap is faster than a visible one,
 // and the same row can move by a third between runs as the machine warms up. All pages are paused (auto=0) except
@@ -26,6 +26,7 @@ const PORT = 9347;
 const SMALL = { w: 1366, h: 768 };
 
 const SETS = {
+  boats: [['boats and two ships, harbour', 'at=180,290,34&ship=2'], ['no boats, harbour', 'boats=0&at=180,290,34'], ['boats, whole city', 'view=all'], ['no boats, whole city', 'boats=0&view=all'], ['boats and two ships, harbour again', 'at=180,290,34&ship=2'], ['no boats, harbour again', 'boats=0&at=180,290,34']],
   smoke: [['smoke, plaza', ''], ['no smoke, plaza', 'smoke=0'], ['smoke, ruins', 'at=84,270,30'], ['no smoke, ruins', 'smoke=0&at=84,270,30'], ['smoke, whole city', 'view=all'], ['no smoke, whole city', 'smoke=0&view=all'], ['smoke, plaza again', ''], ['no smoke, plaza again', 'smoke=0']],
   sea: [['sea edge, harbour', 'view=harbour'], ['no sea edge, harbour', 'sea=0&view=harbour'], ['sea edge, whole city', 'view=all'], ['no sea edge, whole city', 'sea=0&view=all'], ['sea edge, plaza', ''], ['no sea edge, plaza', 'sea=0'], ['sea edge, harbour again', 'view=harbour'], ['no sea edge, harbour again', 'sea=0&view=harbour']],   // shallows, foam and swell on and off (weather.sea)
   corners: [['corners, plaza', ''], ['no corners, plaza', 'corners=0'], ['corners, close', 'view=close'], ['no corners, close', 'corners=0&view=close'], ['corners, whole city', 'view=all'], ['no corners, whole city', 'corners=0&view=all'], ['corners, plaza again', ''], ['no corners, plaza again', 'corners=0']],   // the darkened corners on and off (light.corners)

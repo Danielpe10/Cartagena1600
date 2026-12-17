@@ -410,6 +410,98 @@ Not done: at a turn every twelve seconds the day is short, so lines come mostly 
 off the tile a notable stands on (the isometric page holds it); a notable's round does not follow the turn's day
 (she keeps her own clock, as on the isometric page); not seen at another speed. Not through studio QA.
 
+## The boats (plan A5, `docs/VISTA_PLAN.md`)
+
+Approved by Daniel 2026-12-17 ("approved", on the second cut of the models). The isometric page's boats, ported to the 3D page and drawn in blocks (FX plan stage 2):
+- **The bay's small boats:** two canoes, a fishing boat and a rowing boat. Each crosses the bay near the town from
+  one patch of open water to another and waits between. At dusk and in a squall each goes back to a mooring of its
+  own off the docks and lies there till morning or the rain's end, a lantern lit at its stern by night.
+- **A ship when fleets come home:** on such a turn (the server's `crowd.fleets_home`, as on the isometric page) a
+  galleon for a big fleet, a patache for a small one, sails in from beyond the map's south edge (Bocachica's side),
+  bow first. She berths off the docks, or at a second berth further out in the bay if the first is taken; a
+  minute later she sails out the way she came. At most two at once; none comes in while one is going out.
+- **Wakes:** behind anything moving, a V that spreads and fades, laid by distance sailed.
+- **Rain on the sea:** where the rain lands on water, a ring opens and fades, in place of the square it leaves on
+  the ground.
+
+**The models (second cut).** Daniel, on the first cut: "boats look too small compared to previous ones need lots
+of work". The first moving boats had sizes of their own, about half those of the ships placed on the map, and were
+plainer than the art. Now every ship and boat, placed or under way, is built by one model per kind (`boatModel`),
+so the two always match. Each is sized from its own sprite as every building is: length and beam from
+`ships.kinds`, masts as tall as the sprite. Each follows the approved art (`static/ships/*.png`):
+- **Galleon:** a two-tier sterncastle with grey rails, windows, a stern gallery and a door to the waist; the wale,
+  a red band forward and gunports; hatches; a forecastle; a rising bowsprit with its spritsail; three masts with
+  tops, square sails bellied forward and a lateen mizzen; the flag of Spain.
+- **Anchored galleon:** the same ship, her sails furled on their yards.
+- **Patache:** an ochre band, a low sterncastle, a lateen aft, a square sail and a jib forward. The sloop
+  (balandra) has one tall mast, a lateen and a jib.
+- **Fishing boat:** open, with seats, a tall bare mast, the net in a heap and the fisherman at the bow.
+- **Canoe:** an open dugout, pointed at both ends, with paddles over each side.
+- **Rowing boat:** open, with three seats and the oars out over one side.
+
+Under way the small boats carry a man. Moored, as in the art, the canoe and rowing boat are empty. The ships
+already placed on the map use the same models, so they changed too: they were one hull, one mast and one sail.
+
+Kept apart:
+- A small boat keeps to open water three tiles off the land, two off a pier or a moored ship, four off a bridge.
+- A ship keeps six tiles off the land and two off anything placed, on water that joins the open sea.
+- The small boats' moorings and errands keep off the ships' course in and their berths.
+- Before every step a boat tries her new place against the other hulls, with a margin, and waits if they would meet.
+  A boat lying in a ship's way is asked to move off.
+- A boat turns before she goes, so she always moves bow first.
+
+Switches: `?boats=0` none; `?ship=1` (or 2) a ship comes in now, and in a fixed shot she is already at her berth.
+Numbers in `weather.boats`, colours added to `ships`, the rings in `weather.rain` (`ring`, `ring_opacity`).
+
+Pictures (a hidden browser on the real graphics chip, a test server on the real map, a turn every twelve seconds):
+- `54_boats_galleon_sails_in_live.jpg`: a galleon coming in, with the fishing boat and a canoe out on the bay.
+  `55_boats_off_harbour_day_live.jpg` is the same view with `boats=0`.
+- `56_boats_dusk_going_home_live.jpg`: dusk, a boat going home with her lantern lit.
+- `57_boats_moored_night_live.jpg`: night (`day=0.9`), all four at their moorings, lanterns lit.
+  `58_boats_off_night_live.jpg` is the same view with `boats=0`.
+- `59_boats_rain_rings_live.jpg`: a squall (`rain=0.8`), the boats moored, rings on the sea.
+  `60_boats_off_rain_live.jpg` is the same view with `boats=0`.
+- `61_boats_galleon_at_berth_shot.jpg` and `62_boats_off_harbour_shot.jpg`: the fixed harbour shot with `ship=2`, and
+  with `boats=0` (software render). The placed ships in 62 are the new models too.
+- `63_boats_close_small_boats_live.jpg`: close, the canoe with its paddler, the rowing boat and the fishing boat.
+- All are of the second cut; the first cut's pictures were replaced.
+
+**Checked live.** The page tries every hull four times a second against the land, the bridges, the placed things
+and the other hulls, and every boat under way against her heading (`window.__boats`, body `data-boats`):
+- **On the second cut's models:** two runs of two and a half minutes at 45 s a turn with two ships (1,159
+  checks), and the picture runs. No hull on land, on a pier or a placed ship, or on another hull; no boat moving stern first; no page
+  errors.
+- **On the first cut's models:** the final run and the picture runs, 976 checks; before that, five runs of two
+  minutes on the same hull rule, 2,610 checks. The same result.
+- **On Daniel's server, read only:** `auto=0`, so no turn was asked for. The same bay, the same berths, a galleon
+  and a patache coming in, nothing touching, no errors.
+- **Earlier runs found five things, each fixed and run again:**
+  - boats touching each other (a check by distance only; now hull on hull);
+  - a ship's water shut in by the piers (now only water that joins the open sea);
+  - a second ship held behind the first (her course now keeps off the first berth);
+  - two ships starting at one spot;
+  - wakes and lantern light on the water too bright.
+
+Frame time (real chip): no measurable cost. With the second cut, `fps3d_boats_run3.json` and `run4`: at the
+harbour 22.2 and 21.5 ms with boats against 21.2 and 22.7 without; whole city 46.2 and 43.8 against 49.7 and 47.4.
+The machine was slower that hour for both rows alike. An A/B in one sitting of the new ship models against the
+old one-mast ones, both with `boats=0`, through a switch made for it and then taken out (`fps3d_ship_models_ab.json`):
+harbour 21.6 and 22.9 ms new against 22.7 and 21.7 old; city 48.4 against 49.0. The first cut
+(`fps3d_boats_run1.json`, `fps3d_boats_run2.json`):
+- Harbour with two ships: 16.9 ms against 16.8 ms without boats; on the second run 10.8 ms against 12.5 ms.
+- Whole city: 38.9 ms against 39.4 ms; on the second run 31.2 ms both.
+- Run 1 had one frame of 1.3 s in the whole-city row with boats. Run 2 had none (its worst frame was 40 ms).
+
+Not done:
+- **Nights are short at a turn every 12 seconds** (night is about a third of a turn), so the boats are mostly on
+  their way home when day comes again. At 45 s a turn, 3 of 4 were at their moorings by the end of the night. The
+  isometric page has the same rule.
+- **The ship's way in is long:** from the map's edge to the docks takes about a minute (five turns at 12 s).
+- **No salute:** the three guns as she comes in are left to A6, with the sound by place.
+- **Oars and paddles do not move.**
+- **No boat's shadow:** the city's shadow is drawn once.
+- Not through studio QA.
+
 ## Not done
 
 - Plot, ochre and rose walls, white and blue walls: each waits on a ruling of Daniel's (the QA note,

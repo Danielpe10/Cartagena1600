@@ -913,7 +913,57 @@
     "hull": "#5b3a22",
     "deck": "#8a6a44",
     "sail": "#efe6cf",
-    "mast": "#3d2a1a"
+    "mast": "#3d2a1a",
+    "dark": "#3a2616",
+    "boat": "#6e4d30",
+    "canoe": "#7b5a3a",
+    "stripe": "#c9b48a",
+    "net": "#a89a74",
+    "skin": "#8a5a3c",
+    "cloth": "#e8e0cc",
+    "flag": "#b23a2a",
+    "inside": "#7a5634",
+    "grate": "#5d5a55",
+    "rail": "#9a968c",
+    "red": "#8e2f22",
+    "gold": "#c08f45",
+    "glass": "#2b2420",
+    "sail_tan": "#cdb38e",
+    "sail_dark": "#3a3532",
+    "flag2": "#e0b52a",
+    "kinds": {
+      "galeon": {
+        "length": 3.9,
+        "beam": 1.35,
+        "freeboard": 0.55
+      },
+      "patache": {
+        "length": 2.85,
+        "beam": 0.85,
+        "freeboard": 0.42
+      },
+      "balandra": {
+        "length": 2.85,
+        "beam": 0.85,
+        "freeboard": 0.42
+      },
+      "barca_pesca": {
+        "length": 1.9,
+        "beam": 0.75,
+        "freeboard": 0.26
+      },
+      "canoa": {
+        "length": 1.9,
+        "beam": 0.6,
+        "freeboard": 0.22
+      },
+      "bote": {
+        "length": 1.0,
+        "beam": 0.62,
+        "freeboard": 0.22
+      }
+    },
+    "about": "The ships and boats, placed or under way, one model a kind (main.js boatModel), drawn after the approved art (static/ships/*.png). 'kinds': each kind's length and beam in tiles and how high her side stands out of the water; her masts are as tall as her sprite (scale.px_per_unit). The colours: hull, deck, sails (sail, sail_tan; sail_dark for a pirate), masts and spars, the wale (dark), a galleon's red band and grey rails, a patache's ochre band, windows (glass), hatches (grate), the flag (flag, flag2), the small boats' wood (boat, canoe, inside), the fishing boat's net, and the people aboard (skin, cloth)."
   },
   "trees": {
     "trunk": "#6b4a2a",
@@ -1675,7 +1725,9 @@
       "splashes": 500,
       "splash": 0.16,
       "height_max": 40,
-      "build_s": 2.5
+      "build_s": 2.5,
+      "ring": 0.15,
+      "ring_opacity": 0.45
     },
     "waves": {
       "glints": 700,
@@ -1778,6 +1830,57 @@
       "spot_r": 2,
       "ship_r": 3,
       "trips": 1
+    },
+    "boats": {
+      "about": "The bay's boats (docs/VISTA_PLAN.md, A5; the isometric page's numbers, docs/FX_PLAN.md stage 2). 'kinds' are the small boats; each crosses the bay at 'speed' tiles a second (a third more in a full wind) to open water within 'range' tiles of the harbour, at least 'clear' steps from it and 'shore' tiles off the land, and waits 'wait' seconds between; 'gap' tiles apart, and never closer than 'hull_pad' tiles hull to hull; 'clear_placed' tiles off a pier or a moored ship. From 'home_at' of the turn's day to 'out_at', and when the rain is over 'rain_home', each lies at its own mooring. A ship (a fleet home) sails in from 'lead_in' tiles beyond the map's edge at 'ship_speed', turning at most 'ship_turn' radians a second, keeping 'ship_deep' tiles off the land and 'ship_clear_placed' off what is placed; at most 'ship_max' at once; she stays 'ship_stay_s' seconds at her berth, then sails out. The small boats' moorings and errands keep 'lane_clear' tiles off her course in and 'berth_clear' off a berth; a second berth lies 'berth_apart' off the course. 'wake': pieces every 'every' tiles sailed (a ship 'every_ship'), spreading at 'spread' (a ship 'spread_ship') tiles a second, 'strength' how bright (a small boat's 'small' times that), 'life' (a ship 'life_ship') the seconds a piece lasts. 'lantern': the light a boat's lantern throws on the water by night, 'pool' tiles across (a ship 'pool_ship'), 'glow' how bright. Colours of the boats in 'ships'. ?boats=0: none; ?ship=1|2: a ship comes in now.",
+      "kinds": [
+        "canoa",
+        "barca_pesca",
+        "bote",
+        "canoa"
+      ],
+      "speed": 1.1,
+      "range": 26,
+      "wait": [
+        4,
+        14
+      ],
+      "shore": 3,
+      "clear": 6,
+      "gap": 3,
+      "clear_placed": 2,
+      "turn": 2,
+      "home_at": 0.76,
+      "out_at": 0.08,
+      "rain_home": 0.35,
+      "ship_speed": 3.2,
+      "ship_turn": 0.5,
+      "ship_deep": 6,
+      "ship_clear_placed": 2,
+      "ship_max": 2,
+      "ship_stay_s": 60,
+      "lead_in": 25,
+      "lane_clear": 3,
+      "berth_clear": 5,
+      "berth_apart": 8,
+      "wake": {
+        "max": 700,
+        "every": 0.16,
+        "every_ship": 0.4,
+        "life": 1.8,
+        "life_ship": 2.2,
+        "spread": 0.3,
+        "spread_ship": 0.45,
+        "strength": 0.16,
+        "color": "#eef6f4",
+        "small": 0.5
+      },
+      "lantern": {
+        "pool": 0.7,
+        "pool_ship": 1.0,
+        "glow": 0.1
+      },
+      "hull_pad": 0.15
     }
   }
 }

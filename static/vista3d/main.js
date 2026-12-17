@@ -529,15 +529,12 @@ function roofed(x0, z0, x1, z1, H, roof, wallCol, jit, scorched, opt = {}) {
   }
   return Hb;
 }
-function buildShip(p, H) {
-  const S = VOX.ships, alongX = p.w >= p.d;
-  const x0 = p.c + 0.1, x1 = p.c + p.w - 0.1, z0 = p.r + 0.1, z1 = p.r + p.d - 0.1, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
-  if (alongX) { box(x0, -0.3, cz - 0.45, x1, 0.25, cz + 0.45, S.hull); box(x0 + 0.2, 0.25, cz - 0.35, x1 - 0.2, 0.32, cz + 0.35, S.deck); }
-  else { box(cx - 0.45, -0.3, z0, cx + 0.45, 0.25, z1, S.hull); box(cx - 0.35, 0.25, z0 + 0.2, cx + 0.35, 0.32, z1 - 0.2, S.deck); }
-  const mh = Math.max(1, H * 0.85);
-  box(cx - 0.06, 0.3, cz - 0.06, cx + 0.06, mh, cz + 0.06, S.mast);
-  if (alongX) box(cx - 0.05, mh * 0.35, cz - 0.6, cx + 0.05, mh * 0.85, cz + 0.6, S.sail);
-  else box(cx - 0.6, mh * 0.35, cz - 0.05, cx + 0.6, mh * 0.85, cz + 0.05, S.sail);
+function buildShip(p, H) {                                           // a ship placed on the map: her kind's model (boatModel, the same as one that sails), along her plot, the bow down-right as in the art
+  const M = boatModel(p.sprite), alongX = p.w >= p.d, cx = p.c + p.w / 2, cz = p.r + p.d / 2, y = -B;
+  for (const b of M.boxes) {
+    if (alongX) box(cx + b[0], y + b[1], cz + b[2], cx + b[3], y + b[4], cz + b[5], b[6], b[7]);
+    else box(cx - b[5], y + b[1], cz + b[0], cx - b[2], y + b[4], cz + b[3], b[6], b[7]);
+  }
 }
 function buildProp(p, sp, H) {
   const cx = p.c + p.w / 2, cz = p.r + p.d / 2, id = p.sprite, Tr = VOX.trees;
@@ -1737,6 +1734,7 @@ function applyState(s, first) {
     } else a.plan.push({ to: home, dwell: 0 });
   }
   if (s.crowd) crowdPull = s.crowd;
+  if (bay && s.crowd && s.crowd.fleets_home && s.turn !== lastShipTurn) { lastShipTurn = s.turn; shipComes(s.crowd.fleets_home, now); }   // a fleet home this turn: a ship sails in (A5, the isometric page's rule)
   if (Q.get('pull')) { const [mk, wf, ct] = Q.get('pull').split(',').map(Number); crowdPull = { market: isFinite(mk) ? mk : crowdPull.market, wharf: isFinite(wf) ? wf : crowdPull.wharf, content: isFinite(ct) ? ct : crowdPull.content }; }   // ?pull=market,wharf,content: the three figures forced, to look at one
   if (!actors.has('El Gobernador') && s.palace) makeActor('El Gobernador', 'gobernador', vis(s.palace, 1), true);
   const forced = Q.get('season'), W = s.weather || {};                // two lights, dry and rainy (Daniel, 2026-12-16: this is the Caribbean, not four seasons): rainy from the calendar's season light.rainy_from on. ?season=dry|rainy to look at one
@@ -2102,24 +2100,476 @@ function updateFx(dt, now) {
   }
   emberMesh.count = e; emberMesh.instanceMatrix.needsUpdate = true;
 }
-function updateSplashes(now) {                                      // where the rain lands: a small pale square that opens and is gone, on the ground and on the sea
+function updateSplashes(now) {                                      // where the rain lands: on the ground a small pale square that opens and is gone; on the sea a ring that opens and fades (A5)
   const R = (VOX.weather || {}).rain || {}, want = R.splashes == null ? 500 : R.splashes;
   if (!splashMesh) {
     for (let k = 0; k < want; k++) splashes.push([Math.random(), Math.random(), Math.random(), 0.7 + Math.random() * 0.6]);
     splashMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.01, 1), new THREE.MeshBasicMaterial({ color: R.color || '#dfe8f2', transparent: true, opacity: 0.45, depthWrite: false }), Math.max(1, want));
     splashMesh.frustumCulled = false; scene.add(splashMesh);
+    ringMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.01, 1), new THREE.MeshBasicMaterial({ color: R.color || '#dfe8f2', transparent: true, opacity: 0.45, depthWrite: false }), Math.max(1, want * 4));
+    ringMesh.frustumCulled = false; scene.add(ringMesh);
   }
-  splashMesh.visible = RAIN > 0.05; splashMesh.material.opacity = 0.45 * (1 - 0.75 * NIGHT);
+  splashMesh.visible = ringMesh.visible = RAIN > 0.05; splashMesh.material.opacity = 0.45 * (1 - 0.75 * NIGHT); ringMesh.material.opacity = (R.ring_opacity == null ? 0.55 : R.ring_opacity) * (1 - 0.75 * NIGHT);
   if (!splashMesh.visible) return;
   const show = Math.max(1, Math.floor(splashes.length * RAIN)), dist = camera.position.distanceTo(controls.target), S = Math.max(10, Math.min(90, dist * 1.1)), gx = controls.target.x, gz = controls.target.z;
-  const sea = (VOX.ground['0'] || [0, -1])[1] * B + 0.014, size = (R.splash == null ? 0.16 : R.splash) * Math.max(1, S / 40);
+  const sea = (VOX.ground['0'] || [0, -1])[1] * B + 0.014, size = (R.splash == null ? 0.16 : R.splash) * Math.max(1, S / 40), ring = (R.ring == null ? 0.3 : R.ring) * Math.max(1, S / 40);
+  let n = 0, m = 0;
   for (let i = 0; i < show; i++) {
     const P = splashes[i], u = ((now / 420) * P[3] + P[2]) % 1, x = gx + ((P[0] * S - gx) % S + S) % S - S / 2, z = gz + ((P[1] * S - gz) % S + S) % S - S / 2;
-    const wet = x < 0 || z < 0 || x >= COLS || z >= ROWS || tileAt(Math.floor(x), Math.floor(z)) === T.WATER, k = Math.max(0.001, size * u * (1 - u) * 4);
-    vP.set(x, wet ? sea : 0.03, z); vS.set(k, 1, k); splashMesh.setMatrixAt(i, m4.compose(vP, q0, vS));
+    const wet = x < 0 || z < 0 || x >= COLS || z >= ROWS || tileAt(Math.floor(x), Math.floor(z)) === T.WATER;
+    if (wet) {                                                       // a ring of four thin bars, opening, thinning as it goes
+      const h = ring * (0.15 + 0.85 * u), w = Math.max(0.004, ring * 0.16 * (1 - u));
+      for (const [ox, oz, sx, sz] of [[0, -h, 2 * h + w, w], [0, h, 2 * h + w, w], [-h, 0, w, 2 * h], [h, 0, w, 2 * h]]) { vP.set(x + ox, sea, z + oz); vS.set(sx, 1, sz); ringMesh.setMatrixAt(m++, m4.compose(vP, q0, vS)); }
+    } else { const k = Math.max(0.001, size * u * (1 - u) * 4); vP.set(x, 0.03, z); vS.set(k, 1, k); splashMesh.setMatrixAt(n++, m4.compose(vP, q0, vS)); }
   }
-  splashMesh.count = show; splashMesh.instanceMatrix.needsUpdate = true;
+  splashMesh.count = n; splashMesh.instanceMatrix.needsUpdate = true; ringMesh.count = m; ringMesh.instanceMatrix.needsUpdate = true;
 }
+/* Boats (docs/VISTA_PLAN.md, A5; the isometric page's rules, docs/FX_PLAN.md stage 2). A few small boats (two canoes,
+   a fishing boat, a rowing boat) cross the bay near the town from one patch of open water to another and wait
+   between; at dusk and in a squall each goes back to a mooring of its own off the docks and waits there till morning
+   or the rain's end, a lantern lit at its stern by night. On a turn when fleets come home (spectate.py _crowd) a ship
+   sails in from the open sea beyond the map's edge, bow first, to a berth off the docks, a galleon for a big fleet and
+   a patache for a small one; a while later she sails out the way she came. Anything moving leaves a wake that spreads
+   and fades; a squall's drops ring the sea. A boat keeps to open water three tiles off the land, off the piers and
+   the ships moored there, four off a bridge, and off another boat; a ship keeps six off the land and the course in
+   and the berths are kept clear of the small boats' moorings. Only on a plan map. ?boats=0: none; ?ship=1 (or 2): a
+   ship comes in now (in a fixed shot, already at her berth). Numbers in voxels.json weather.boats, colours in ships. */
+const BOATS_ON = Q.get('boats') !== '0';
+const boatRand = rng(1586);                                          // its own run of numbers: the boats start in the same places every load
+let bay = null, lastShipTurn = null, boatMesh = null, wakeMesh = null, boatLampMesh = null, boatPoolMesh = null, ringMesh = null, boatCheckAt = 0;
+const boats = [], wakes = [];
+const bq = new THREE.Quaternion(), bE = new THREE.Euler(), bV = new THREE.Vector3(), boatCol = new THREE.Color();
+const BK = () => (VOX.weather || {}).boats || {};
+function boatModel(kind, crew) {                                     // boxes in the boat's own frame: x along her length, the bow at +x; y up from the water; z across
+  // One model per kind, for a ship placed on the map and for one that sails, so the two always match (Daniel, 2026-12-17:
+  // "boats look too small compared to previous ones need lots of work"). Sized from the kind's own sprite, as every
+  // building is: its length and beam from ships.kinds (else its footprint), its masts as tall as its sprite.
+  // The look follows the approved art (static/ships/*.png). crew: a man aboard the small boats that are under way.
+  const S = VOX.ships, base = kind === 'galeon_anclado' || kind === 'barco_pirata' ? 'galeon' : kind, sp = SPR[kind] || SPR[base] || {}, fp = sp.footprint || [2, 1];
+  const D = ((S.kinds || {})[base]) || {}, L = D.length || fp[0] * 0.95, W = D.beam || Math.min(1.4, fp[1] * 0.7), fb = D.freeboard || 0.3, dr = 0.18;
+  const top = Math.max(fb + 0.6, sp.h ? heightOf({ scale: 1 }, sp) : 2), h = L / 2, o = [], put = (x0, y0, z0, x1, y1, z1, c, t) => o.push([x0, y0, z0, x1, y1, z1, c, t || 0]);
+  const sides = (x0, x1, y0, y1, w, c, t) => { put(x0, y0, -w, x1, y1, -w + 0.05, c, t); put(x0, y0, w - 0.05, x1, y1, w, c, t); };   // a pair of thin walls along both sides
+  const solid = (c) => {                                             // a ship's hull: fuller above the water, narrowing to the bow in steps, a flat transom
+    put(-h + L * 0.1, -dr, -W * 0.42, h - L * 0.2, fb * 0.45, W * 0.42, c, -0.04);
+    put(-h + L * 0.04, fb * 0.45, -W / 2, h - L * 0.2, fb, W / 2, c);
+    put(h - L * 0.2, -dr * 0.6, -W * 0.36, h - L * 0.1, fb, W * 0.36, c, 0.02);
+    put(h - L * 0.1, 0, -W * 0.18, h, fb * 1.1, W * 0.18, c, 0.04);
+    put(-h, fb * 0.1, -W * 0.45, -h + L * 0.04, fb, W * 0.45, c, -0.02);
+  };
+  const open = (c, pointed) => {                                     // an open boat: a floor, two sides, closed ends (pointed at both for a canoe), the seats across
+    const e = pointed ? L * 0.16 : L * 0.12, t = 0.05;
+    put(-h + e, -dr * 0.6, -W * 0.4, h - e, fb * 0.35, W * 0.4, c, -0.05);
+    put(-h + e, fb * 0.3, -W / 2 + t, h - e, fb * 0.36, W / 2 - t, S.inside || c, 0.02);
+    sides(-h + e, h - e, fb * 0.3, fb, W / 2, c);
+    put(h - e, -dr * 0.4, -W * 0.3, h - e * 0.45, fb, W * 0.3, c, 0.03); put(h - e * 0.45, 0, -W * 0.12, h, fb * 1.15, W * 0.12, c, 0.05);
+    if (pointed) { put(-h + e * 0.45, -dr * 0.4, -W * 0.3, -h + e, fb, W * 0.3, c, 0.03); put(-h, 0, -W * 0.12, -h + e * 0.45, fb * 1.15, W * 0.12, c, 0.05); }
+    else put(-h, 0, -W * 0.36, -h + e, fb, W * 0.36, c, -0.02);
+    put(-h + e, fb - 0.02, -W / 2 - 0.01, h - e, fb + 0.02, -W / 2 + 0.06, c, -0.08); put(-h + e, fb - 0.02, W / 2 - 0.06, h - e, fb + 0.02, W / 2 + 0.01, c, -0.08);   // the gunwale, darker
+  };
+  const seat = (x) => put(x - 0.05, fb * 0.55, -W / 2 + 0.05, x + 0.05, fb * 0.7, W / 2 - 0.05, S.deck, 0.04);
+  const mast = (x, y0, y1, w) => { w = w || 0.045; put(x - w, y0, -w, x + w, y1, w, S.mast); };
+  const yard = (x, y, w) => put(x - 0.025, y, -w, x + 0.025, y + 0.045, w, S.mast, 0.05);
+  const square = (x, y0, y1, w, c) => {                              // a square sail across her, bellied forward, its yard above
+    put(x + 0.04, y0, -w, x + 0.07, y1, w, c || S.sail); put(x + 0.07, y0 + (y1 - y0) * 0.15, -w * 0.7, x + 0.12, y1 - (y1 - y0) * 0.15, w * 0.7, c || S.sail, -0.03);
+    yard(x, y1, w + 0.1);
+  };
+  const furled = (x, y, w) => { put(x - 0.05, y - 0.07, -w, x + 0.05, y, w, S.sail, -0.06); yard(x, y, w + 0.1); };   // a sail rolled up on its yard
+  const lateen = (x0, x1, y0, y1, c) => { const n = 4; for (let k = 0; k < n; k++) { const a = k / n, b = (k + 1) / n; put(x0 + (x1 - x0) * a * 0.55, y0 + (y1 - y0) * a, -0.025, x1 - (x1 - x0) * a * 0.25, y0 + (y1 - y0) * b, 0.025, c || S.sail, -k * 0.015); } };   // a triangle, in steps
+  const person = (x, y, c) => { put(x - 0.07, y, -0.08, x + 0.07, y + 0.2, 0.08, c || S.cloth); put(x - 0.055, y + 0.2, -0.055, x + 0.055, y + 0.3, 0.055, S.skin); };
+  const post = (x, y) => { put(x - 0.02, y, -0.02, x + 0.02, y + 0.3, 0.02, S.mast); return [x, y + 0.35, 0]; };   // a short post, its lantern on top
+  let lamp, ship = false;
+  if (base === 'galeon') {
+    ship = true; const furl = kind === 'galeon_anclado', sail = kind === 'barco_pirata' ? (S.sail_dark || '#3a3532') : S.sail;
+    solid(S.hull);
+    put(-h + L * 0.1, fb * 0.5, -W / 2 - 0.012, h - L * 0.2, fb * 0.6, W / 2 + 0.012, S.dark);                          // the wale
+    put(-0.3, fb * 0.72, -W / 2 - 0.014, h - L * 0.2, fb, W / 2 + 0.014, S.red);                                        // the red band forward, as in the art
+    for (let k = 0; k < 5; k++) { const x = -h + L * 0.3 + k * L * 0.12; put(x, fb * 0.25, -W / 2 - 0.02, x + 0.1, fb * 0.38, W / 2 + 0.02, S.dark, -0.05); }   // gunports
+    put(-h + L * 0.04, fb, -W / 2 + 0.05, h - L * 0.18, fb + 0.03, W / 2 - 0.05, S.deck);
+    sides(-h + L * 0.3, h - L * 0.2, fb, fb + 0.12, W / 2, S.hull, 0.03);
+    put(0.35, fb + 0.03, -0.18, 0.7, fb + 0.06, 0.18, S.grate); put(-0.45, fb + 0.03, -0.15, -0.15, fb + 0.06, 0.15, S.grate);   // hatches
+    const c1 = L * 0.3, c2 = L * 0.16, t1 = 0.4, t2 = 0.3;                // the sterncastle in two tiers, grey rails round each
+    put(-h, fb, -W * 0.48, -h + c1, fb + t1, W * 0.48, S.hull, 0.04); put(-h, fb + t1, -W * 0.45, -h + c2, fb + t1 + t2, W * 0.45, S.hull, 0.07);
+    put(-h + c1 - 0.02, fb + 0.02, -0.12, -h + c1 + 0.01, fb + 0.26, 0.12, S.glass);                                         // the door to the waist
+    sides(-h + c2, -h + c1, fb + t1, fb + t1 + 0.1, W * 0.48, S.rail); put(-h + c1 - 0.04, fb + t1, -W * 0.48, -h + c1, fb + t1 + 0.1, W * 0.48, S.rail);
+    sides(-h, -h + c2, fb + t1 + t2, fb + t1 + t2 + 0.1, W * 0.45, S.rail); put(-h, fb + t1 + t2, -W * 0.45, -h + 0.04, fb + t1 + t2 + 0.1, W * 0.45, S.rail);
+    for (const x of [-h + c1 * 0.35, -h + c1 * 0.7]) for (const z of [-1, 1]) put(x - 0.06, fb + 0.12, z * (W * 0.48 + 0.012) - 0.01, x + 0.06, fb + 0.28, z * (W * 0.48 + 0.012) + 0.01, S.glass);   // windows on her sides
+    for (const z of [-0.22, 0.22]) put(-h - 0.012, fb + 0.16, z - 0.07, -h, fb + 0.32, z + 0.07, S.glass);                   // and astern
+    put(-h - 0.14, fb + 0.06, -W * 0.38, -h, fb + 0.09, W * 0.38, S.deck); put(-h - 0.14, fb + 0.09, -W * 0.38, -h - 0.11, fb + 0.18, W * 0.38, S.rail);   // the stern gallery
+    put(h - L * 0.3, fb, -W * 0.4, h - L * 0.12, fb + 0.25, W * 0.4, S.hull, 0.05); put(h - L * 0.3, fb + 0.25, -W * 0.4, h - L * 0.27, fb + 0.33, W * 0.4, S.rail);   // the forecastle
+    put(h - 0.1, fb + 0.05, -0.035, h + 0.45, fb + 0.12, 0.035, S.mast); put(h + 0.4, fb + 0.12, -0.03, h + 0.85, fb + 0.2, 0.03, S.mast);   // the bowsprit, rising
+    const xm = -0.05, xf = h - L * 0.24, xz = -h + c2 * 0.55;
+    mast(xm, fb, top, 0.06); mast(xf, fb, top * 0.86, 0.05); mast(xz, fb + t1 + t2, top * 0.72, 0.04);
+    put(xm - 0.13, top * 0.6, -0.13, xm + 0.13, top * 0.6 + 0.1, 0.13, S.mast, 0.06); put(xf - 0.11, top * 0.52, -0.11, xf + 0.11, top * 0.52 + 0.09, 0.11, S.mast, 0.06);   // the tops
+    if (furl) { furled(xm, top * 0.55, W * 0.62); furled(xm, top * 0.85, W * 0.45); furled(xf, top * 0.48, W * 0.55); furled(xf, top * 0.76, W * 0.4); put(xz - 0.5, top * 0.45, -0.03, xz + 0.3, top * 0.5, 0.03, S.sail, -0.06); put(h + 0.55, fb + 0.06, -0.25, h + 0.62, fb + 0.12, 0.25, S.sail, -0.06); }
+    else {
+      square(xm, fb + 0.55, top * 0.57, W * 0.62, sail); square(xm, top * 0.64, top * 0.87, W * 0.45, sail);
+      square(xf, fb + 0.5, top * 0.5, W * 0.55, sail); square(xf, top * 0.57, top * 0.77, W * 0.38, sail);
+      lateen(xz - 0.6, xz + 0.35, fb + t1 + t2 + 0.15, top * 0.7, sail);
+      put(h + 0.5, fb - 0.15, -W * 0.3, h + 0.54, fb + 0.2, W * 0.3, sail); yard(h + 0.52, fb + 0.2, W * 0.34);   // the spritsail under the bowsprit
+    }
+    put(xm - 0.01, top, -0.01, xm + 0.01, top + 0.1, 0.01, S.mast); const fy = top + 0.08;   // the flag of Spain: red, yellow, red
+    put(xm + 0.01, fy - 0.08, -0.012, xm + 0.5, fy, 0.012, S.flag); put(xm + 0.01, fy - 0.24, -0.012, xm + 0.5, fy - 0.08, 0.012, S.flag2); put(xm + 0.01, fy - 0.32, -0.012, xm + 0.5, fy - 0.24, 0.012, S.flag);
+    lamp = [-h - 0.08, fb + t1 + t2 + 0.25, 0]; put(-h - 0.1, fb + t1 + t2, -0.02, -h - 0.06, fb + t1 + t2 + 0.2, 0.02, S.mast);
+  } else if (base === 'patache' || base === 'balandra') {
+    ship = true; const one = base === 'balandra';
+    solid(S.hull);
+    put(-h + L * 0.04, fb * 0.7, -W / 2 - 0.012, h - L * 0.2, fb, W / 2 + 0.012, S.gold);                              // her ochre band
+    put(-h + L * 0.04, fb, -W / 2 + 0.05, h - L * 0.18, fb + 0.03, W / 2 - 0.05, S.deck);
+    sides(-h + L * 0.25, h - L * 0.2, fb, fb + 0.1, W / 2, S.hull, 0.03);
+    put(-h, fb, -W * 0.47, -h + L * 0.25, fb + 0.28, W * 0.47, S.gold, -0.04); sides(-h, -h + L * 0.25, fb + 0.28, fb + 0.36, W * 0.47, S.hull, 0.03);   // a low sterncastle
+    for (const z of [-1, 1]) put(-h + 0.15, fb + 0.08, z * (W * 0.47 + 0.012) - 0.01, -h + 0.27, fb + 0.2, z * (W * 0.47 + 0.012) + 0.01, S.glass);
+    put(h - 0.1, fb + 0.04, -0.03, h + 0.55, fb + 0.12, 0.03, S.mast);
+    if (one) { mast(0.15, fb, top, 0.05); lateen(-h + 0.25, 0.12, fb + 0.25, top * 0.85, S.sail_tan); lateen(0.2, h + 0.5, fb + 0.15, top * 0.7, S.sail_tan); }
+    else {
+      const xa = -0.35, xf = 0.55;
+      mast(xa, fb, top * 0.95, 0.045); lateen(xa - 0.75, xa + 0.15, fb + 0.3, top * 0.92, S.sail_tan);
+      mast(xf, fb, top, 0.05); put(xf - 0.1, top * 0.74, -0.1, xf + 0.1, top * 0.74 + 0.08, 0.1, S.mast, 0.06);
+      square(xf, fb + 0.35, top * 0.7, W * 0.6, S.sail_tan); lateen(xf + 0.2, h + 0.5, fb + 0.1, top * 0.62, S.sail_tan);   // a square sail, and a jib to the bowsprit
+    }
+    lamp = [-h - 0.04, fb + 0.6, 0]; put(-h - 0.06, fb + 0.28, -0.02, -h - 0.02, fb + 0.55, 0.02, S.mast);
+  } else if (base === 'barca_pesca') {
+    open(S.boat); seat(-0.1); seat(0.35);
+    mast(0.3, fb * 0.35, top, 0.035);                                // a bare mast, the sail down
+    put(-h + L * 0.13, fb * 0.36, -W * 0.32, -h + L * 0.4, fb * 0.36 + 0.14, W * 0.32, S.net); put(-h + L * 0.17, fb * 0.36 + 0.14, -W * 0.22, -h + L * 0.34, fb * 0.36 + 0.22, W * 0.22, S.net, 0.05);   // the net in a heap
+    person(h - L * 0.26, fb * 0.36);
+    lamp = post(-h + L * 0.1, fb);
+  } else if (base === 'bote') {
+    open(S.boat); seat(-0.22); seat(0.05); seat(0.3);
+    for (const x of [-0.05, 0.18]) { put(x - 0.02, fb + 0.01, 0, x + 0.02, fb + 0.04, W / 2 + 0.45, S.mast); put(x - 0.05, fb - 0.04, W / 2 + 0.3, x + 0.05, fb, W / 2 + 0.47, S.mast, 0.04); }   // the oars out over one side, as in the art
+    if (crew) person(0.05, fb * 0.36, S.cloth);
+    lamp = post(-h + 0.12, fb);
+  } else {
+    open(S.canoe, true); seat(-0.35); seat(0.35);
+    put(-0.15, fb + 0.01, -0.02, -0.11, fb + 0.04, W / 2 + 0.45, S.mast); put(-0.19, fb - 0.04, W / 2 + 0.3, -0.07, fb, W / 2 + 0.5, S.mast, 0.04);   // a paddle over each side
+    put(0.15, fb + 0.01, -W / 2 - 0.45, 0.19, fb + 0.04, 0.02, S.mast); put(0.11, fb - 0.04, -W / 2 - 0.5, 0.23, fb, -W / 2 - 0.3, S.mast, 0.04);
+    if (crew) person(-0.1, fb * 0.36, S.skin);
+    lamp = post(-h + L * 0.18, fb * 0.36);
+  }
+  return { kind, L, W, boxes: o, lamp, ship };
+}
+function bayGrid(N) { return new Uint8Array(N); }
+function seaSearch(from, to, grid, near) {                            // breadth-first over open water: the path to `to`, or (near) the first open tile of grid
+  const N = COLS * ROWS, prev = new Int32Array(N).fill(-1), q = new Int32Array(N);
+  const s = from[1] * COLS + from[0], g = to ? to[1] * COLS + to[0] : -1;
+  let qh = 0, qt = 0; q[qt++] = s; prev[s] = s;
+  while (qh < qt) {
+    const cur = q[qh++], cc = cur % COLS, cr = (cur / COLS) | 0;
+    if (near && grid[cur]) return [cc, cr];
+    if (cur === g) break;
+    for (const [dc, dr] of DIRS4) {
+      const nc = cc + dc, nr = cr + dr, n = nr * COLS + nc;
+      if (nc < 0 || nr < 0 || nc >= COLS || nr >= ROWS || prev[n] >= 0) continue;
+      if (!near && !grid[n]) continue;
+      if (near && Math.abs(nc - from[0]) + Math.abs(nr - from[1]) > near * 2) continue;
+      prev[n] = cur; q[qt++] = n;
+    }
+  }
+  if (near || g < 0 || prev[g] < 0) return null;
+  const path = [];
+  for (let cur = g; cur !== s; cur = prev[cur]) path.push([cur % COLS, (cur / COLS) | 0]);
+  return path.reverse();
+}
+function straighten(from, path, grid) {                              // cut the grid's corners wherever a straight line stays on open water
+  if (path.length < 3) return path;
+  const clear = (a, b) => { const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) * 2);
+    for (let k = 1; k < n; k++) { const c = Math.round(a[0] + (b[0] - a[0]) * k / n), r = Math.round(a[1] + (b[1] - a[1]) * k / n); if (c < 0 || r < 0 || c >= COLS || r >= ROWS || !grid[r * COLS + c]) return false; }
+    return true; };
+  const out = []; let at = from, i = 0;
+  while (i < path.length) {
+    let j = Math.min(path.length - 1, i + 40);
+    while (j > i && !clear(at, path[j])) j--;
+    out.push(path[j]); at = path[j]; i = j + 1;
+  }
+  return out;
+}
+function seaTree(root, grid) {                                       // every open tile's step towards the root, and its distance
+  const N = COLS * ROWS, next = new Int32Array(N).fill(-1), d = new Int32Array(N).fill(-1), q = new Int32Array(N);
+  const s = root[1] * COLS + root[0]; let qh = 0, qt = 0; q[qt++] = s; next[s] = s; d[s] = 0;
+  while (qh < qt) {
+    const cur = q[qh++], cc = cur % COLS, cr = (cur / COLS) | 0;
+    for (const [dc, dr] of DIRS4) {
+      const nc = cc + dc, nr = cr + dr, n = nr * COLS + nc;
+      if (nc < 0 || nr < 0 || nc >= COLS || nr >= ROWS || d[n] >= 0 || !grid[n]) continue;
+      next[n] = cur; d[n] = d[cur] + 1; q[qt++] = n;
+    }
+  }
+  return { next, d };
+}
+function treePath(tree, from) { const out = []; for (let cur = from; cur !== tree.next[cur]; cur = tree.next[cur]) { const n = tree.next[cur]; out.push([n % COLS, (n / COLS) | 0]); } return out; }
+function buildBay() {                                                // once a map: the water the boats may cross, the harbour, the course in, the berths, the moorings
+  boats.length = 0; wakes.length = 0; bay = null;
+  if (!BOATS_ON || !PLAN || SHEET) return;
+  const K = BK(), N = COLS * ROWS, shore = new Uint8Array(N).fill(255), BRIDGE = 11;
+  let q = [];
+  for (let i = 0; i < N; i++) if (TG[i] !== T.WATER && TG[i] !== BRIDGE) { shore[i] = 0; q.push(i); }
+  const D8 = DIRS4.concat([[1, 1], [1, -1], [-1, 1], [-1, -1]]);
+  for (let d = 1; d <= 46 && q.length; d++) {                         // steps from the nearest land, by turns 4 and 8 ways (as the isometric page)
+    const nx = [];
+    for (const i of q) { const c = i % COLS, r = (i / COLS) | 0; for (const [dc, dr] of (d % 2 ? DIRS4 : D8)) { const cc = c + dc, rr = r + dr, n = rr * COLS + cc; if (cc < 0 || rr < 0 || cc >= COLS || rr >= ROWS || shore[n] !== 255) continue; shore[n] = d; nx.push(n); } }
+    q = nx;
+  }
+  const sea = bayGrid(N), shipSea = bayGrid(N), occ = bayGrid(N), deep = K.ship_deep || 6;
+  for (let i = 0; i < N; i++) { sea[i] = TG[i] === T.WATER && shore[i] >= (K.shore || 3) ? 1 : 0; shipSea[i] = sea[i] && shore[i] >= deep ? 1 : 0; }
+  const block = (grid, c0, r0, c1, r1) => { for (let r = Math.max(0, r0); r <= Math.min(ROWS - 1, r1); r++) for (let c = Math.max(0, c0); c <= Math.min(COLS - 1, c1); c++) grid[r * COLS + c] = 0; };
+  const mClear = K.clear_placed == null ? 2 : K.clear_placed, mShip = K.ship_clear_placed == null ? 3 : K.ship_clear_placed;
+  for (const p of MAP.placements || []) {                             // piers, moored ships: steer round them (a boat is drawn at its true length here, so a tile more than the isometric page keeps)
+    const sp = SPR[p.sprite]; if (!sp || sp.kind === 'people') continue;
+    const c0 = Math.floor(p.c), r0 = Math.floor(p.r), c1 = Math.ceil(p.c + (p.w || 1)) - 1, r1 = Math.ceil(p.r + (p.d || 1)) - 1;
+    for (let r = Math.max(0, r0); r <= Math.min(ROWS - 1, r1); r++) for (let c = Math.max(0, c0); c <= Math.min(COLS - 1, c1); c++) occ[r * COLS + c] = 1;
+    block(sea, c0 - mClear, r0 - mClear, c1 + mClear, r1 + mClear); block(shipSea, c0 - mShip, r0 - mShip, c1 + mShip, r1 + mShip);
+  }
+  for (let i = 0; i < N; i++) if (TG[i] === BRIDGE) { const c = i % COLS, r = (i / COLS) | 0; block(sea, c - 4, r - 4, c + 4, r + 4); block(shipSea, c - 6, r - 6, c + 6, r + 6); }
+  { const open = bayGrid(N), q2 = new Int32Array(N); let qh = 0, qt = 0;   // a ship's water is only what joins the open sea at the map's edge (a deep pool shut in by the piers is not)
+    for (let i = 0; i < N; i++) { const c = i % COLS, r = (i / COLS) | 0; if (shipSea[i] && (c === 0 || r === 0 || c === COLS - 1 || r === ROWS - 1)) { open[i] = 1; q2[qt++] = i; } }
+    while (qh < qt) { const cur = q2[qh++], cc = cur % COLS, cr = (cur / COLS) | 0; for (const [dc, dr] of DIRS4) { const nc = cc + dc, nr = cr + dr, n = nr * COLS + nc; if (nc < 0 || nr < 0 || nc >= COLS || nr >= ROWS || open[n] || !shipSea[n]) continue; open[n] = 1; q2[qt++] = n; } }
+    shipSea.set(open); }
+  const lm = (MAP.landmarks || {}).dock;
+  if (!lm) return;
+  const dock = [Math.round(lm[0] * VS), Math.round(lm[1] * VS)];
+  bay = { shore, sea, shipSea, occ, harbour: null, berths: [], routes: [], avoid: bayGrid(N), moorings: [] };
+  const anchorage = seaSearch(dock, null, shipSea, 60);              // the deep water nearest the docks that joins the open sea
+  if (anchorage) {                                                   // the course in: from the open sea's nearest edge of the map to the anchorage off the docks
+    const t0 = seaTree(anchorage, shipSea);
+    let e = -1;
+    for (let i = 0; i < N; i++) { const c = i % COLS, r = (i / COLS) | 0; if (t0.d[i] >= 0 && (c === 0 || r === 0 || c === COLS - 1 || r === ROWS - 1) && (e < 0 || t0.d[i] < t0.d[e])) e = i; }
+    if (e >= 0) {
+      const ec = e % COLS, er = (e / COLS) | 0, lead = K.lead_in || 25;
+      const nrm = er === ROWS - 1 ? [0, 1] : er === 0 ? [0, -1] : ec === 0 ? [-1, 0] : [1, 0];
+      bay.entry = [ec, er]; bay.nrm = nrm; bay.outside = [ec + nrm[0] * lead, er + nrm[1] * lead];
+      const lane = [[ec, er]].concat(straighten([ec, er], treePath(t0, e), shipSea));
+      bay.berths.push(anchorage); bay.routes.push(lane);
+      const mark = (pts, R) => { for (let k = 1; k < pts.length; k++) { const a = pts[k - 1], b = pts[k], n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) * 2) + 1; for (let s = 0; s <= n; s++) { const x = Math.round(a[0] + (b[0] - a[0]) * s / n), y = Math.round(a[1] + (b[1] - a[1]) * s / n); for (let j = -R; j <= R; j++) for (let i2 = -R; i2 <= R; i2++) { const c = x + i2, r = y + j; if (c >= 0 && r >= 0 && c < COLS && r < ROWS) bay.avoid[r * COLS + c] = 1; } } } };
+      mark(lane, K.lane_clear || 4);
+      const sep = K.berth_apart || 8;                                // a second berth, off the course in, so a ship leaving does not sail through one moored
+      // its course keeps off a ship lying at the first berth: the water round that berth is taken out, and the second berth
+      // is chosen among what the open sea still reaches
+      const g1 = shipSea.slice(), rr = Math.ceil(boatModel('galeon').L) + 1;
+      for (let j = -rr; j <= rr; j++) for (let i2 = -rr; i2 <= rr; i2++) { const c = anchorage[0] + i2, r = anchorage[1] + j; if (c >= 0 && r >= 0 && c < COLS && r < ROWS && Math.hypot(i2, j) <= rr) g1[r * COLS + c] = 0; }
+      const tE = g1[e] ? seaTree([ec, er], g1) : null;
+      let b1 = -1;
+      for (let i = 0; tE && i < N; i++) {
+        if (tE.d[i] < 0 || t0.d[i] < sep || t0.d[i] > 40 || (b1 >= 0 && t0.d[i] >= t0.d[b1])) continue;
+        const c = i % COLS, r = (i / COLS) | 0;
+        let far = true; for (let k = 1; k < lane.length && far; k++) { const a = lane[k - 1], b = lane[k], vx = b[0] - a[0], vy = b[1] - a[1], l2 = vx * vx + vy * vy || 1, u = Math.max(0, Math.min(1, ((c - a[0]) * vx + (r - a[1]) * vy) / l2)); if (Math.hypot(a[0] + vx * u - c, a[1] + vy * u - r) < sep) far = false; }
+        if (far) b1 = i;
+      }
+      if (b1 >= 0) {
+        const B1 = [b1 % COLS, (b1 / COLS) | 0], way = treePath(tE, b1).reverse().slice(1).concat([B1]);
+        const route = [[ec, er]].concat(straighten([ec, er], way, g1));
+        bay.berths.push(B1); bay.routes.push(route); mark(route.slice(-3), K.lane_clear || 4);
+      }
+      for (const B0 of bay.berths) mark([B0, B0], K.berth_clear || 6);
+      for (const B0 of bay.berths) block(sea, B0[0] - 3, B0[1] - 3, B0[0] + 3, B0[1] + 3);   // a small boat never crosses a berth: a ship may lie there
+    }
+  }
+  const harbour = bay.harbour = seaSearch(dock, null, sea, 14);      // the open water nearest the docks, for the small boats
+  if (!harbour) { bay = null; return; }
+  bay.homeTree = seaTree(harbour, sea);
+  const kinds = K.kinds || ['canoa', 'barca_pesca', 'bote', 'canoa'], clear = K.clear || 6, gap = K.gap || 3, spots = [];
+  for (let j = -18; j <= 18; j++) for (let k = -18; k <= 18; k++) {   // one mooring each, just outside the pier basin, apart, off the course in
+    const c = harbour[0] + k, r = harbour[1] + j, i = r * COLS + c;
+    if (c >= 0 && r >= 0 && c < COLS && r < ROWS && sea[i] && !bay.avoid[i] && bay.homeTree.d[i] >= clear && bay.homeTree.d[i] <= clear + 10) spots.push([c, r]);
+  }
+  spots.sort((a, b) => hash(a[0] + ':' + a[1] + ':12') - hash(b[0] + ':' + b[1] + ':12'));
+  for (const s of spots) if (bay.moorings.length < kinds.length && bay.moorings.every(m => Math.hypot(m[0] - s[0], m[1] - s[1]) >= gap + 1)) bay.moorings.push(s);
+  const now = performance.now(), resting = boatsResting();
+  for (let k = 0; k < kinds.length; k++) {
+    const home = bay.moorings[k] || null, at = resting && home ? home : seaNear(harbour, K.range || 26) || home;
+    if (at) boats.push(newBoat(kinds[k], at, now, home));
+  }
+  window.__bay = { harbour, entry: bay.entry, berths: bay.berths, moorings: bay.moorings };
+  makeBoatMeshes();
+}
+function boatsResting() {                                           // dusk to dawn, or a squall (a forced hour or rain counts from the first frame, so a still picture of the night shows them moored)
+  const K = BK(), p = DAY_FORCED != null ? +DAY_FORCED || 0 : DAYP, rain = RAIN_FORCED != null ? +RAIN_FORCED || 0 : RAIN;
+  return p > (K.home_at || 0.76) || p < (K.out_at || 0.08) || rain > (K.rain_home || 0.35);
+}
+function seaNear(p, R, self) {                                       // a random open-water tile within R of p, reachable, off the docks, off the course in and clear of other boats
+  const K = BK(), clear = K.clear || 6, gap = K.gap || 3;
+  for (let k = 0; k < 60; k++) {
+    const c = p[0] + Math.round((boatRand() * 2 - 1) * R), r = p[1] + Math.round((boatRand() * 2 - 1) * R), i = r * COLS + c;
+    if (c < 0 || r < 0 || c >= COLS || r >= ROWS || !bay.sea[i] || bay.avoid[i] || bay.homeTree.d[i] < clear) continue;
+    if (boats.some(b => b !== self && [b.to || [b.x, b.y], [b.x, b.y], b.home].some(q => q && Math.hypot(q[0] - c, q[1] - r) < gap * 2))) continue;   // clear of where each other boat is, is going and lies at night
+    return [c, r];
+  }
+  if (window.__boats) window.__boats.nowhere = (window.__boats.nowhere || 0) + 1;   // no open water found this time (the check counts it)
+  return null;
+}
+function newBoat(kind, at, now, home) {
+  const K = BK(), M = boatModel(kind, true);
+  return { kind, M, x: at[0], y: at[1], path: [], speed: M.ship ? (K.ship_speed || 3.2) : (K.speed || 1.1), wait: now + boatRand() * ((K.wait || [4, 14])[1] * 1000),
+           hd: boatRand() * Math.PI * 2, bob: boatRand() * 6.28, emit: 0, ship: M.ship, home: home || null, to: at, mx: 0, my: 0 };
+}
+function shipComes(home, now, docked) {                              // a fleet home this turn: a ship sails in from the open sea to a free berth
+  if (!bay || !bay.berths.length) return;
+  const ships = boats.filter(b => b.ship), K = BK();
+  if (ships.length >= Math.min(K.ship_max || 2, bay.berths.length) || ships.some(b => b.leaving)) return;   // the bay is full, or one is on her way out along the same course
+  const k = bay.berths.findIndex((B0, i) => !ships.some(b => b.berth === i));
+  if (k < 0) return;
+  const back = ships.filter(o => o.path.length).length * 10, from = [bay.outside[0] + bay.nrm[0] * back, bay.outside[1] + bay.nrm[1] * back];   // one already coming in: this one starts further out, behind her
+  const route = bay.routes[k], b = newBoat(home >= 4 ? 'galeon' : 'patache', docked ? bay.berths[k] : from, now);
+  b.berth = k; b.route = route; b.wait = 0;
+  if (docked) { const a = route[route.length - 2] || bay.outside, z = route[route.length - 1]; b.hd = Math.atan2(z[1] - a[1], z[0] - a[0]); b.moored = now; }
+  else { b.path = route.map(p => p.slice()); b.hd = Math.atan2(route[0][1] - b.y, route[0][0] - b.x); }
+  boats.push(b);
+  return b;
+}
+function makeBoatMeshes() {
+  const kinds = (BK().kinds || ['canoa', 'barca_pesca', 'bote', 'canoa']), cap = kinds.reduce((a, k) => a + boatModel(k, true).boxes.length, 0) + 2 * boatModel('galeon').boxes.length + 24;
+  const geo = new THREE.BoxGeometry(1, 1, 1);
+  if (!boatMesh || boatMesh.instanceMatrix.count < cap) {
+    if (boatMesh) { scene.remove(boatMesh); boatMesh.material.dispose(); }
+    boatMesh = new THREE.InstancedMesh(geo, clouded(new THREE.MeshLambertMaterial({ vertexColors: false })), cap);
+    boatMesh.frustumCulled = false; boatMesh.receiveShadow = true; boatMesh.count = 0; scene.add(boatMesh);
+  }
+  const N = (VOX.weather || {}).night || {}, WK = BK().wake || {};
+  if (!wakeMesh) {
+    wakeMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.01, 1), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }), WK.max || 700);
+    wakeMesh.frustumCulled = false; wakeMesh.count = 0; scene.add(wakeMesh);
+    boatLampMesh = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ color: N.lamp || '#ffc46e', transparent: true, opacity: 0, fog: false }), 12);
+    boatLampMesh.frustumCulled = false; boatLampMesh.count = 0; scene.add(boatLampMesh);
+    boatPoolMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.01, 1), new THREE.MeshBasicMaterial({ color: N.lamp || '#ffc46e', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }), 24);
+    boatPoolMesh.frustumCulled = false; boatPoolMesh.count = 0; scene.add(boatPoolMesh);
+  }
+}
+function updateBoats(dt, now) {
+  if (!bay || !boatMesh) return;
+  const K = BK(), still = !!SHOT, resting = boatsResting(), gap = K.gap || 3, W0 = K.wait || [4, 14];
+  if (!still) for (let i = boats.length - 1; i >= 0; i--) {
+    const b = boats[i];
+    if (!b.ship && b.home && !(b.dodging > now)) {                  // dusk or a squall: back to the mooring (again, if held up); morning: out again, one by one
+      const home = b.to === b.home;
+      if (resting && (!home || (!b.path.length && Math.hypot(b.x - b.home[0], b.y - b.home[1]) > 0.5))) {
+        const from = [Math.round(b.x), Math.round(b.y)];
+        b.path = straighten(from, seaSearch(from, b.home, bay.sea) || [], bay.sea); b.to = b.home; b.wait = now;
+      } else if (!resting && home && !b.path.length && !b.out) { b.out = true; b.wait = now + boatRand() * W0[1] * 1000; }
+      if (!resting && !home) b.out = false;
+      if (resting) b.out = false;
+    }
+    if (b.ship) {
+      if (!b.path.length && !b.leaving) {                            // at her berth a while; then out the way she came, unless another is coming in
+        if (!b.moored) b.moored = now;
+        if (now - b.moored > (K.ship_stay_s || 60) * 1000 && !boats.some(o => o.ship && o !== b && o.path.length && !o.leaving)) { b.leaving = true; b.path = b.route.slice(0, -1).reverse().concat([bay.outside]).map(p => p.slice()); }
+      } else if (!b.path.length && b.leaving) { boats.splice(i, 1); continue; }
+    } else if (!b.path.length && now >= b.wait && !(resting && b.home)) {
+      const to = seaNear(bay.harbour, K.range || 26, b);
+      if (to) { const from = [Math.round(b.x), Math.round(b.y)]; b.path = straighten(from, seaSearch(from, to, bay.sea) || [], bay.sea); if (b.path.length) b.to = to; }
+      b.wait = now + (W0[0] + boatRand() * (W0[1] - W0[0])) * 1000;
+    }
+    let mx = 0, my = 0;
+    if (b.path.length) {
+      const [tx, ty] = b.path[0], dir = Math.atan2(ty - b.y, tx - b.x), turn = (b.ship ? (K.ship_turn || 0.5) : (K.turn || 2)) * dt;
+      const d0 = Math.atan2(Math.sin(dir - b.hd), Math.cos(dir - b.hd)), hd = b.hd + Math.max(-turn, Math.min(turn, d0)), df = Math.atan2(Math.sin(dir - hd), Math.cos(dir - hd));
+      let go = Math.abs(df) > 0.9 ? 0 : Math.cos(df);                // she turns before she goes: always bow first
+      const ux = Math.cos(hd), uy = Math.sin(hd), me = boats.indexOf(b);
+      let hold = false;
+      for (let k = 0; k < boats.length && !hold; k++) {              // something close ahead: hold until it has passed (the earlier in the list has the way; a ship has it over a boat; one lying still is always gone round)
+        const o = boats[k]; if (o === b) continue;
+        const dx = o.x - b.x, dy = o.y - b.y, ahead = dx * ux + dy * uy, side = Math.abs(dx * uy - dy * ux);
+        if (b.ship) { if (ahead > 0 && ahead < b.M.L / 2 + o.M.L / 2 + 0.8 && side < b.M.W / 2 + o.M.L / 2 + 0.5) { hold = true; if (!o.ship && !o.path.length && !(o.dodging > now)) o.nudged = now; } }   // a boat lying in her way is asked to move off
+        else if ((o.ship || k < me || !o.path.length) && Math.hypot(dx, dy) < (o.ship ? gap * 2 + o.M.L / 2 : gap) && (dx * (tx - b.x) + dy * (ty - b.y)) > 0) hold = true;
+      }
+      let budget = hold ? 0 : b.speed * dt * go * (b.ship ? 1 : 1 + 0.3 * WIND), nx = b.x, ny = b.y, reached = false;
+      if (budget > 0) { const dx = tx - nx, dy = ty - ny, d = Math.hypot(dx, dy); if (d <= budget) { nx = tx; ny = ty; reached = true; } else { nx += dx / d * budget; ny += dy / d * budget; } }   // at a turn of the course she stops for the frame, to turn her bow to the next leg
+      // Last, the hulls themselves: she takes the step (and the turn) only if her hull, a little larger, then meets no other boat's;
+      // a step that only draws two already touching apart is let through. Else she turns alone if that is clear, or waits.
+      const PAD = K.hull_pad == null ? 0.15 : K.hull_pad, clearAt = (x, y, h) => boats.every(o => o === b || !hullsMeet(hullBox(b, x, y, h, PAD), hullBox(o, o.x, o.y, o.hd, 0)) || (hullsMeet(hullBox(b, b.x, b.y, b.hd, PAD), hullBox(o, o.x, o.y, o.hd, 0)) && Math.hypot(o.x - x, o.y - y) > Math.hypot(o.x - b.x, o.y - b.y)));
+      if (clearAt(nx, ny, hd)) { mx = nx - b.x; my = ny - b.y; b.x = nx; b.y = ny; b.hd = hd; if (reached) b.path.shift(); }
+      else { hold = true; if (clearAt(b.x, b.y, hd)) b.hd = hd; }
+      if (hold) { b.held = (b.held || 0) + dt; if (!b.ship && b.held > 3) { b.held = 0; b.path = []; b.wait = now; } if (b.ship && b.held > 8) for (const o of boats) if (!o.ship && !o.path.length && !(o.dodging > now) && Math.hypot(o.x - b.x, o.y - b.y) < b.M.L + 2) o.nudged = now; } else b.held = 0;   // a ship held long asks the boats lying near her to move off
+    }
+    if (!b.ship && b.nudged && !b.path.length && now - b.nudged < 500) {   // a ship needs the water this boat lies on: it moves off a little, even at night
+      const to = seaNear([Math.round(b.x), Math.round(b.y)], 15, b);
+      if (to) { const from = [Math.round(b.x), Math.round(b.y)]; b.path = straighten(from, seaSearch(from, to, bay.sea) || [], bay.sea); b.to = to; b.dodging = now + 15000; b.wait = now + 15000; }
+      b.nudged = 0;
+    }
+    b.mx = mx; b.my = my;
+    if (mx || my) {                                                  // the wake: two arms off the stern, spreading, and a line down the middle
+      const WK = K.wake || {}, every = b.ship ? (WK.every_ship || 0.4) : (WK.every || 0.16), ux = Math.cos(b.hd), uy = Math.sin(b.hd), sx = b.x + 0.5 - ux * b.M.L * 0.48, sy = b.y + 0.5 - uy * b.M.L * 0.48, v = b.ship ? (WK.spread_ship || 0.5) : (WK.spread || 0.3);
+      b.emit += Math.hypot(mx, my);                                  // a piece every so many tiles sailed, so a fast ship does not lay them on top of each other
+      while (b.emit > every && wakes.length < (WK.max || 700)) {
+        b.emit -= every;
+        const life = b.ship ? (WK.life_ship || 2.2) : (WK.life || 1.8);
+        const f = b.ship ? 1 : (WK.small == null ? 0.5 : WK.small);   // a small boat's wake is fainter than a ship's
+        for (const sd of [-1, 1]) wakes.push({ x: sx, z: sy, vx: -uy * sd * v - ux * 0.1, vz: ux * sd * v - uy * 0.1, k: 0, life, s: b.ship ? 1.5 : 1, f });
+        wakes.push({ x: sx, z: sy, vx: -ux * 0.06, vz: -uy * 0.06, k: 0, life: life * 0.6, s: b.ship ? 1.2 : 0.8, f });
+      }
+      if (b.emit > every) b.emit = 0;
+    }
+  }
+  drawBoats(dt, now, still);
+  if (now - boatCheckAt > 250) { boatCheckAt = now; checkBoats(); }
+}
+function boatPose(b, now, still) {                                   // where she is and how she lies: on the water, turned to her heading, riding the swell
+  const Mv = (VOX.weather || {}).movers || {}, bob = still ? 0 : (Mv.bob == null ? 0.05 : Mv.bob) * (b.ship ? 0.8 : 1), roll = still ? 0 : Math.sin(now / 1100 + b.bob) * (0.03 + 0.04 * WIND) * (b.ship ? 0.5 : 1), pitch = still ? 0 : Math.sin(now / 700 + b.bob * 2) * 0.02;
+  bE.set(roll, -b.hd, pitch, 'YXZ'); bq.setFromEuler(bE);
+  return [b.x + 0.5, -B + Math.sin(now / 900 + b.bob) * bob, b.y + 0.5];
+}
+function drawBoats(dt, now, still) {
+  const N = (VOX.weather || {}).night || {}, WK = BK().wake || {};
+  let n = 0, l = 0;
+  for (const b of boats) {
+    const [px, py, pz] = boatPose(b, now, still);
+    for (const bx of b.M.boxes) {
+      bV.set((bx[0] + bx[3]) / 2, (bx[1] + bx[4]) / 2, (bx[2] + bx[5]) / 2).applyQuaternion(bq);
+      vP.set(px + bV.x, py + bV.y, pz + bV.z); vS.set(bx[3] - bx[0], bx[4] - bx[1], bx[5] - bx[2]);
+      boatMesh.setMatrixAt(n, m4.compose(vP, bq, vS));
+      boatCol.set(bx[6]); if (bx[7]) boatCol.offsetHSL(0, 0, bx[7]); boatMesh.setColorAt(n, boatCol); n++;
+    }
+    if (NIGHT > 0.02 && l < 12) {                                    // a lantern at her stern, and its light on the water
+      bV.set(...b.M.lamp).applyQuaternion(bq); const BL = BK().lantern || {}, s = b.ship ? 0.12 : 0.08, r = b.ship ? (BL.pool_ship || 1) : (BL.pool || 0.7);
+      vP.set(px + bV.x, py + bV.y, pz + bV.z); vS.set(s, s, s); boatLampMesh.setMatrixAt(l, m4.compose(vP, q0, vS));
+      for (let k = 0; k < 2; k++) { vP.set(px + bV.x, -B + 0.015 + k * 0.004, pz + bV.z); vS.set(r * (k ? 0.5 : 1), 1, r * (k ? 0.5 : 1)); boatPoolMesh.setMatrixAt(l * 2 + k, m4.compose(vP, q0, vS)); }
+      l++;
+    }
+  }
+  boatMesh.count = n; boatMesh.instanceMatrix.needsUpdate = true; if (boatMesh.instanceColor) boatMesh.instanceColor.needsUpdate = true;
+  boatLampMesh.count = l; boatPoolMesh.count = l * 2; boatLampMesh.instanceMatrix.needsUpdate = boatPoolMesh.instanceMatrix.needsUpdate = true;
+  boatLampMesh.visible = boatPoolMesh.visible = l > 0;
+  if (l) { boatLampMesh.material.opacity = Math.min(1, NIGHT * 1.6) * (0.93 + 0.07 * Math.sin(now / 90) * Math.sin(now / 37)); boatPoolMesh.material.opacity = ((BK().lantern || {}).glow == null ? 0.1 : BK().lantern.glow) * NIGHT; }
+  const foam = boatCol.set(WK.color || '#eef6f4'), strength = (WK.strength == null ? 0.22 : WK.strength) * (1 - 0.85 * NIGHT), y = -B + 0.013;
+  let w = 0;
+  for (let i = wakes.length - 1; i >= 0; i--) {                      // a wake's piece grows, drifts out and fades
+    const p = wakes[i]; if (!still) p.k += dt / p.life;
+    if (p.k >= 1) { wakes[i] = wakes[wakes.length - 1]; wakes.pop(); continue; }
+    if (!still) { p.x += p.vx * dt; p.z += p.vz * dt; p.vx *= 1 - dt * 0.6; p.vz *= 1 - dt * 0.6; }
+    const s = p.s * (0.1 + 0.35 * p.k);
+    vP.set(p.x, y, p.z); vS.set(s, 1, s); wakeMesh.setMatrixAt(w, m4.compose(vP, q0, vS));
+    fxCol.copy(foam).multiplyScalar(strength * p.f * (1 - p.k)); wakeMesh.setColorAt(w, fxCol); w++;
+  }
+  wakeMesh.count = w; wakeMesh.instanceMatrix.needsUpdate = true; if (wakeMesh.instanceColor) wakeMesh.instanceColor.needsUpdate = true;
+}
+/* The check (A5's "done when"): four times a second, every boat's hull is tried against the land, the bridges, the
+   placed things (piers, moored ships) and the other boats, and every boat under way against her own heading. The
+   counts are in window.__boats and the body's data-boats, for tools that watch the page; they change nothing. */
+function hullBox(b, x, y, hd, pad) { return { cx: x + 0.5, cy: y + 0.5, ux: Math.cos(hd), uy: Math.sin(hd), h: b.M.L * 0.46 + pad, w: b.M.W / 2 + pad }; }   // a hull's outline on the water, seen from above
+function hullsMeet(r, o) {                                           // two hulls overlap: no axis of either separates them
+  const dx = o.cx - r.cx, dy = o.cy - r.cy, pr = (t, ax, ay) => t.h * Math.abs(t.ux * ax + t.uy * ay) + t.w * Math.abs(-t.uy * ax + t.ux * ay);
+  return ![[r.ux, r.uy], [-r.uy, r.ux], [o.ux, o.uy], [-o.uy, o.ux]].some(([ax, ay]) => Math.abs(dx * ax + dy * ay) > pr(r, ax, ay) + pr(o, ax, ay));
+}
+function checkBoats() {
+  const C = window.__boats || (window.__boats = { checks: 0, land: 0, placed: 0, touch: 0, astern: 0, under_way: 0, seen: [] });
+  C.checks++;
+  const R = boats.map(b => hullBox(b, b.x, b.y, b.hd, 0)), note = (what, b) => { if (C.seen.length < 12) C.seen.push([what, b.kind, +b.x.toFixed(1), +b.y.toFixed(1), Math.round(performance.now())]); };
+  boats.forEach((b, i) => {
+    const r = R[i]; let land = false, placed = false;
+    for (const [a, s] of [[1, 0], [-1, 0], [0, 1], [0, -1], [0.8, 1], [0.8, -1], [-0.8, 1], [-0.8, -1]]) {
+      const x = r.cx + r.ux * r.h * a - r.uy * r.w * s, y = r.cy + r.uy * r.h * a + r.ux * r.w * s, c = Math.floor(x), q = Math.floor(y);
+      if (c < 0 || q < 0 || c >= COLS || q >= ROWS) continue;          // beyond the map is open sea
+      if (TG[q * COLS + c] !== T.WATER) land = true;
+      if (bay.occ[q * COLS + c]) placed = true;
+    }
+    if (land) { C.land++; note('land', b); }
+    if (placed) { C.placed++; note('placed', b); }
+    if (b.mx || b.my) { C.under_way++; const l = Math.hypot(b.mx, b.my); if ((b.mx * r.ux + b.my * r.uy) / l < 0.5) { C.astern++; note('astern', b); } }
+    for (let j = i + 1; j < boats.length; j++) if (hullsMeet(r, R[j])) { C.touch++; note('touch ' + boats[j].kind, b); }
+  });
+  const ships = boats.filter(b => b.ship);
+  C.ships = ships.length; C.small = boats.length - ships.length; C.moored = boats.filter(b => !b.ship && b.home && !b.path.length && Math.hypot(b.x - b.home[0], b.y - b.home[1]) < 0.6).length;
+  C.ship_at = ships.map(b => [b.kind, +b.x.toFixed(1), +b.y.toFixed(1), b.leaving ? 'out' : b.path.length ? 'in' : 'berth']);
+  document.body.dataset.boats = `small ${C.small} moored ${C.moored} ships ${C.ships} land ${C.land} placed ${C.placed} touch ${C.touch} astern ${C.astern}`;
+}
+
 let NIGHT = 0, DAYP = 0.4, lampsDirty = true, lampMesh = null, poolMesh = null;
 function nightAt(p) {
   const N = (VOX.weather || {}).night || {}, dawn = N.dawn || 0.08, fall = N.fall || 0.80, full = N.full || 0.90;
@@ -2450,6 +2900,7 @@ async function loadMap() {
   const tg = performance.now(); buildGround(); window.__rebuild.ground = Math.round(performance.now() - tg);
   await frame();
   buildCity(true);
+  buildBay();                                                        // the boats' water, the course in, the berths and moorings (A5)
   window.__rebuild.total = Math.round(performance.now() - tw); window.__rebuild.fetch = fetched;
 }
 let reloading = false;
@@ -2486,6 +2937,7 @@ async function boot() {
   if (Q.get('at')) { const [c, r, d] = Q.get('at').split(',').map(Number); if (isFinite(c) && isFinite(r)) look(c, r, d || 40); }   // ?at=column,row,distance: the eye on any spot of the map, for a picture of one house
   if (Q.get('follow') === '1') setFollow(true);
   spawnCrowd(); if (Q.get('notables') !== '0') spawnNotables();     // ?notables=0: without them
+  if (bay && Q.get('ship')) for (let k = 0; k < Math.min(2, parseInt(Q.get('ship'), 10) || 0); k++) shipComes(k ? 1 : 4, performance.now(), !!SHOT);   // ?ship=1: a galleon comes in now (?ship=2: and a patache); in a fixed shot, at her berth
   state = await getJSON('/api/spectate/state?since=0');
   applyState(state, true);
   if (!state.turn) await step();                                    // as /spectate: the first turn, so the houses stand
@@ -2506,7 +2958,7 @@ async function boot() {
     if (!paused && !stepping && now - turnStart > SPEED * 1000) step();
     if (MOVE) { updateCrowd(now); updateNotables(now); for (const a of actors.values()) moveActor(a, dt, now, now); }
     if (follow) updateFollow(dt, now);
-    updateWeather(dt, now); updateNight(now); updateClouds(dt); if (!SHOT) seaU.uSeaT.value = now / 1000; updateMovers(now, !!SHOT && Q.get('wind') !== '1'); updateSplashes(now); updateFx(dt, now);   // a fixed shot holds ships and trees still, so two pictures can be compared (?wind=1 to see them moved)
+    updateWeather(dt, now); updateNight(now); updateClouds(dt); if (!SHOT) seaU.uSeaT.value = now / 1000; updateMovers(now, !!SHOT && Q.get('wind') !== '1'); updateSplashes(now); updateFx(dt, now); updateBoats(dt, now);   // a fixed shot holds ships and trees still, so two pictures can be compared (?wind=1 to see them moved)
     if (MUSIC) Music.setMood({ night: SPEED >= 45 && DAYP > 0.84, busy: Math.min(1, ((state && state.trades) || []).length / 6) });
     if (AMB) Ambience.setMood({ wind: WIND, rain: RAIN, night: DAYP > 0.86, dawn: DAYP < 0.12, ...placeNear(), music: MUSIC && Music.state() === 'on' && !Music.resting() });
     easeLight(Math.min(1, dt * 0.8));

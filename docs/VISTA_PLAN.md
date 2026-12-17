@@ -156,8 +156,8 @@ its "done when" holds and the day's folder in `docs/shots/vista3d/` has its pict
 ### A. The 3D view does what the isometric view does
 
 Done and approved 2026-12-17: A1 (`vista-3d-screen`), A3 with the 1586 layer's burnt, ruined and unfinished
-houses (`vista-3d-smoke-crews`), A4 (`vista-3d-crowds`), A2 (`vista-3d-notables`). Pictures and figures:
-`docs/shots/vista3d/2026-12-17/`. None of the four has been through studio QA.
+houses (`vista-3d-smoke-crews`), A4 (`vista-3d-crowds`), A2 (`vista-3d-notables`), A5 (`vista-3d-boats`). Pictures and figures:
+`docs/shots/vista3d/2026-12-17/`. None of the five has been through studio QA.
 
 | # | What | Done when |
 |---|---|---|
@@ -262,7 +262,7 @@ ships and trees still), `season=dry|rainy`, `rain=0..1`, `day=0..1` (0.95 is nig
 `clouds=0|1`, `shadows=off|frame`, `music=0`, `amb=0`, `panel=0`, `perf=1`, `fps=1`, `sheet=N`, `smap=4096`,
 `sfit=0`, `soft=1`, `sun=x,y,z`, `fullground=1`, `crowd=N`, `speed=`, `auto=0`, `smoke=0`, `stages=0` (every
 house whole on the 1586 layer), `at=column,row,distance` (the eye on any spot), `pull=market,wharf,content`
-(the crowd's figures forced), `notables=0`.
+(the crowd's figures forced), `notables=0`, `boats=0`, `ship=1|2` (a ship comes in now; in a fixed shot, at her berth).
 
 Checks: `python tools/voxel/voxel.py check`; `python -m pytest tests/test_voxel_kit.py tests/test_structure.py
 -q`; `python tools/qa/shots3d.py <base> <out_dir> [views]`; `node tools/qa/fps3d.mjs <base> <set> <out_dir>`.
