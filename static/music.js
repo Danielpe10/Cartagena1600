@@ -225,7 +225,7 @@
     timer = setInterval(() => { if (ctx.state === 'running') { player.pump(ctx.currentTime + (document.hidden ? 65 : 1.5)); songPump(); } }, 100);   // 1.5 s ahead: survives a tab whose timers are slowed
     loadTrack();
     const wake = () => { if (ctx.state !== 'running') ctx.resume(); };
-    window.addEventListener('pointerdown', wake); window.addEventListener('keydown', wake);
+    for (const ev of ['pointerdown', 'pointerup', 'mousedown', 'click', 'touchend', 'keydown']) window.addEventListener(ev, wake, true);   // as static/ambience.js: caught before the page's own handlers, which in the 3D view keep a click from getting here
   }
 
   window.Music = {
