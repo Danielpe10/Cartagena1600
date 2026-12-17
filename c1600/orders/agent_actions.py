@@ -2205,7 +2205,8 @@ def _execute_terms(sim: Any, offer: dict, turn: int, label) -> Tuple[bool, str]:
     cost = qty * price
     if cost > max(0.0, buyer.gold) * config.MSG_DEAL_MAX_CASH_FRACTION:
         return False, "{} no tiene caja para {:.0f} pesos".format(buyer.name, cost)
-    tax = round(cost * float(getattr(sim.governor, "tax_rate", 0.0)), 2)      # the alcabala on a private sale
+    from c1600.systems import agua as _agua
+    tax = round(cost * float(getattr(sim.governor, "tax_rate", 0.0)), 2) if _agua.taxed(good) else 0.0   # the alcabala on a private sale; none on water (E50)
     seller.inventory[good] = have - qty
     buyer.inventory[good] = float(buyer.inventory.get(good, 0.0) or 0.0) + qty
     buyer.gold -= cost
@@ -3846,7 +3847,7 @@ def _found(sim: Any, agent: Any, name: str, act: dict, turn: int) -> Tuple[bool,
     way), means (the licence and the work's first turn). The licence is paid at once to the Real Caja (the
     Governor's treasury: the money stays in the city) and is not returned if the work is abandoned. The
     building is a work (obras.py): it serves when its materials are bought and its turns are done."""
-    from c1600.systems import obras, politics as _p
+    from c1600.systems import agua as _agua, obras, politics as _p
     book, pol = getattr(sim, "obras", None), _sim_politics(sim)
     if not config.LICENCES_ON or book is None or pol is None:
         act["_gate"] = "legality"
@@ -3856,9 +3857,8 @@ def _found(sim: Any, agent: Any, name: str, act: dict, turn: int) -> Tuple[bool,
         act["_gate"] = "legality"
         return False, "no hay tal negocio en esta época: {}".format(act["place"])
     kind, chain, good = what
-    from c1600.buildings.aljibe import Aljibe
-    if good == "water" and any(isinstance(b, Aljibe) for b in list(getattr(agent, "buildings", []) or [])
-                               + [w.get("_building") for w in book.pending_new(agent)]):
+    if good == _agua.GOOD and any(_agua.is_cistern(b) for b in list(getattr(agent, "buildings", []) or [])
+                                  + [w.get("_building") for w in book.pending_new(agent)]):
         act["_gate"] = "rate"                         # one cistern a house: it holds one stock (QA round 2, F14)
         return False, "ya tiene un aljibe: uno por casa; agrándelo vendiendo el agua cara"
     if not isinstance(getattr(agent, "licenses", None), set) or not hasattr(agent, "add_building") or not _npc_buildings(agent):
@@ -3871,7 +3871,7 @@ def _found(sim: Any, agent: Any, name: str, act: dict, turn: int) -> Tuple[bool,
     if has_f < need_f:
         act["_gate"] = "legality"
         return False, "el Gobernador no da licencia a quien no tiene en su gracia: su favor es {:.0f} y pide {:.0f} (regalos: GIFT)".format(has_f, need_f)
-    mat = config.ALJIBE_MATERIAL if good == "water" else (act.get("material") or config.BUILD_NEW_MATERIAL)   # E50
+    mat = _agua.material(good, act.get("material"))          # a cistern in stone (E50)
     p = obras.plan(kind, mat, "new")
     fee = licence_fee(kind, mat)
     price = lambda g: _market_price(sim, g)
@@ -3911,8 +3911,8 @@ def _found_open(sim: Any, name: str, agent: Any, blds: List[Any], out: dict, add
     if not config.LICENCES_ON or book is None or pol is None or not isinstance(getattr(agent, "licenses", None), set) \
             or len(book.pending_new(agent)) >= int(config.FOUND_MAX_OPEN):
         return
+    from c1600.systems import agua as _agua
     turn = int(getattr(sim, "turn", 0) or 0)
-    mat = config.BUILD_NEW_MATERIAL
     price = lambda g: _market_price(sim, g)
     gold = float(agent.gold)
     keep = obras.running_cost(agent) * int(config.RULE_WORKS_CASH_TURNS)
@@ -3924,19 +3924,20 @@ def _found_open(sim: Any, name: str, agent: Any, blds: List[Any], out: dict, add
         what = _found_what(sim, place)
         if what is None or (kind, chain_name) in have:
             continue
+        mat = _agua.material(what[2])                      # what FOUND will charge: a cistern in stone (E50)
         p = obras.plan(kind, mat, "new")
         if gold < licence_fee(kind, mat) + obras.cost(p, price) + keep:
             continue
         base = float(BASE_PRICES.get(what[2], 0.0) or 0.0)
         dear = price(what[2]) / base if base > 0 else 0.0
-        cands.append((chain_name not in mine, -dear, place, kind, p, what[2], dear))
+        cands.append((chain_name not in mine, -dear, place, kind, p, what[2], dear, mat))
     if not cands:
         return
     need_f, has_f = float(_p._cfg("GOV_RULE_FAVOUR_LICENCE")), pol.favour(name, turn)
     if has_f < need_f:
         out["help"].append("  FOUND (a new business) needs the Governor's favour: yours {:.0f}, he asks {:.0f} (GIFT).".format(has_f, need_f))
         return
-    for _own, _d, place, kind, p, good, dear in sorted(cands)[:int(config.FOUND_OFFER_MAX)]:
+    for _own, _d, place, kind, p, good, dear, mat in sorted(cands)[:int(config.FOUND_OFFER_MAX)]:
         add("FOUND", '{{"verb":"FOUND","where":"{}"}}'.format(place),
             "new {}, makes {} ({:.1f}x base): licence {:.0f} + work ~{:.0f}/{}t".format(
                 kind, good.replace("_", " "), dear, licence_fee(kind, mat), obras.cost(p, price), p["turns"]))
@@ -3966,11 +3967,12 @@ def rule_house_founds(sim: Any, turn: int) -> int:
             continue
         ratio = sum(hist) / len(hist) / base
         if ratio >= float(config.RULE_FOUND_PRICE_MULT):
-            dear.append((-ratio, place, what[0], what[1].name))
-    mat = config.BUILD_NEW_MATERIAL
+            dear.append((-ratio, place, what[0], what[1].name, what[2]))
+    from c1600.systems import agua as _agua
     price = lambda g: _market_price(sim, g)
     need_f = float(_p._cfg("GOV_RULE_FAVOUR_LICENCE"))
-    for _r, place, kind, chain_name in sorted(dear):
+    for _r, place, kind, chain_name, good in sorted(dear):
+        mat = _agua.material(good)                          # what FOUND will charge: a cistern in stone (E50)
         cost = licence_fee(kind, mat) + obras.cost(obras.plan(kind, mat, "new"), price)
         best = None
         for a in getattr(sim, "agents", None) or []:
@@ -4027,10 +4029,12 @@ def _works(sim: Any, agent: Any, name: str, buildings: List[Any], act: dict, tur
             act["_gate"] = "standing"
             return False, "su {} no está {} (en ruinas se reconstruye: REBUILD)".format(pn, obras.agree_b(ref, "dañado"))
     else:
-        cands = [b for b in mine if not (obras.condition_of(b) == "sound" and obras.material_of(b) == act["material"])]
+        from c1600.systems import agua as _agua           # a cistern is rebuilt in stone, whatever is named (E51)
+        cands = [b for b in mine if not (obras.condition_of(b) == "sound"
+                                         and obras.material_of(b) == _agua.rebuild_material(b, act["material"]))]
         if not cands:
             act["_gate"] = "legality"
-            return False, "su {} ya está en pie en {}".format(pn, obras.MATERIAL_ES[act["material"]])
+            return False, "su {} ya está en pie en {}".format(pn, obras.MATERIAL_ES[_agua.rebuild_material(ref, act["material"])])
     free = sorted((b for b in cands if obras.open_work(b) is None), key=lambda b: _COND_ORDER.get(obras.condition_of(b), 3))
     if not free:
         act["_gate"] = "rate"
@@ -4045,6 +4049,9 @@ def _works(sim: Any, agent: Any, name: str, buildings: List[Any], act: dict, tur
     b = free[0]
     pn = act["place"] = obras.place_of(b)
     work = "repair" if act["verb"] == "REPAIR" else "rebuild"
+    if work == "rebuild":
+        from c1600.systems import agua as _agua
+        act["material"] = _agua.rebuild_material(b, act["material"])
     mat = obras.material_of(b) if work == "repair" else act["material"]
     p = obras.plan(kind, mat, work)
     price = lambda g: _market_price(sim, g)
@@ -4069,7 +4076,7 @@ def _works(sim: Any, agent: Any, name: str, buildings: List[Any], act: dict, tur
 
 def _works_open(sim: Any, agent: Any, blds: List[Any], out: dict, add) -> None:
     """The fabric of the house in one line, and the REPAIR / REBUILD orders open, with costs at today's prices."""
-    from c1600.systems import obras
+    from c1600.systems import agua as _agua, obras
     if getattr(sim, "obras", None) is None or not blds:
         return
     price = lambda g: _market_price(sim, g)
@@ -4102,7 +4109,7 @@ def _works_open(sim: Any, agent: Any, blds: List[Any], out: dict, add) -> None:
                 + ("" if not _queue_note(sim, agent, p) else " (" + _queue_note(sim, agent, p) + ")"))
         if cond == "damaged":
             continue                   # repaired, not rebuilt, by the rule; REBUILD stays in the grammar
-        mats = [m for m in obras.MATERIALS if not (cond == "sound" and m == obras.material_of(b))]
+        mats = [m for m in _agua.materials_for(b) if not (cond == "sound" and m == obras.material_of(b))]   # a cistern: stone (E51)
         if cond == "sound":            # an upgrade: offered only to a house that can carry it
             mats = [m for m in mats if obras.MATERIALS.index(m) > obras.MATERIALS.index(obras.material_of(b))
                     and gold >= obras.cost(obras.plan(kind, m), price) + keep]

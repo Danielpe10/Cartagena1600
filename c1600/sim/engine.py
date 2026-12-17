@@ -82,7 +82,7 @@ from c1600.buildings.farm import Farm
 from c1600.buildings.mill import Mill
 from c1600.buildings.workshop import Workshop
 from c1600.buildings.bodega import Bodega
-from c1600.buildings.aljibe import Aljibe, make_farm
+from c1600.buildings.aljibe import make_farm
 from c1600.systems.world import World, CITY_PROFILES, TRADE_ROUTES
 from c1600.sim.resources import TEXTILES_CHAIN, SPIRITS_CHAIN  # kept for backwards-compat
 from c1600.systems.fleet import FleetManager  # F3.1 — fleet registry + F3.2 pirate system
@@ -856,7 +856,7 @@ class SimEngine:
                 f"Valid player stages: primary (alias: farm), processor, finisher. "
                 f"Note: 'integrated' is reserved for NPC-only roster entries."
             )
-        material = config.ALJIBE_MATERIAL if chain_name == "water" else (material or config.BUILD_NEW_MATERIAL)   # E50
+        material = _agua.material(chain_name, material)          # a cistern in stone (E50)
         if material not in _obras.MATERIALS:
             raise ValueError(f"Unknown material '{material}'. Valid: {list(_obras.MATERIALS)}.")
 
@@ -2946,7 +2946,7 @@ class SimEngine:
         deposits and withdrawals alike, so two buildings of one good never move stock out and back (QA 2026-12-04, F2)."""
         out: Dict[str, float] = {}
         for farm in agent.farms:
-            if isinstance(farm, Aljibe):          # a cistern's water stays in it: sold, or run off (agua.py; QA 2026-12-17, F1)
+            if _agua.keeps_its_stock(farm):       # a cistern's water stays in it: sold, or run off (agua.py; QA 2026-12-17, F1)
                 continue
             g = farm.chain.raw
             out[g] = out.get(g, 0.0) + farm.land * farm._yield_per_field * excess_turns

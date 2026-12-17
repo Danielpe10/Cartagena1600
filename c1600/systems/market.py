@@ -24,6 +24,7 @@ from typing import Dict, List, Optional, TYPE_CHECKING
 from c1600.sim import config
 from c1600.sim import ledger
 from c1600.sim.resources import RESOURCES, BASE_PRICES, RAW_MATERIALS, RETAIL_GOODS, TOWN_SUPPLIES
+from c1600.systems import agua as _water          # the cistern's rules (agua.taxed)
 
 if TYPE_CHECKING:
     from c1600.systems.town import Town
@@ -1089,7 +1090,7 @@ class Market:
                     config.PRODUCT_ALCABALA.get(resource, config.ALCABALA_ORDINARIA)
                     * (_effective_alcabala_ordinaria / config.ALCABALA_ORDINARIA)
                 )
-                tax      = 0.0 if (_paid_to or offer.resource == "water") else revenue * tax_rate   # water is untaxed, whoever sells it (E50)
+                tax      = 0.0 if (_paid_to or not _water.taxed(offer.resource)) else revenue * tax_rate   # water is untaxed (agua.taxed, E50)
 
                 # Import cargo: the Crown's customs share is inside the price.
                 customs = 0.0

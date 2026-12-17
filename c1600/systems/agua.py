@@ -51,6 +51,51 @@ def good_on(good: str) -> bool:
     return good != GOOD or bool(getattr(config, "WATER_ON", False))
 
 
+# --------------------------------------------------------------------------- the cistern's rules, in one place
+# Daniel's rulings E50 and E51. Every path that builds, prices, rebuilds, stores or sells a cistern or its water
+# asks these, never the good's name or the building's class on its own (QA 2026-12-17, round 3: each round found
+# another path around a rule written at one site).
+def is_cistern(b: Any) -> bool:
+    from c1600.buildings.aljibe import Aljibe
+    return isinstance(b, Aljibe)
+
+
+def material(good: str, named: Optional[str] = None) -> str:
+    """What a new building that makes `good` (a good or a chain's name) is built in: a cistern in stone whatever
+    its builder names (E50); anything else in what is named, else BUILD_NEW_MATERIAL. FOUND, its offer in the
+    briefing, the rule's founding, the player's BUILD and the Construir page's price all ask this."""
+    if good == GOOD:
+        return config.ALJIBE_MATERIAL
+    return named or config.BUILD_NEW_MATERIAL
+
+
+def materials_for(b: Any) -> tuple:
+    """The materials a standing building may be rebuilt in: a cistern only in stone (E51)."""
+    from c1600.systems import obras
+    return (config.ALJIBE_MATERIAL,) if is_cistern(b) else tuple(obras.MATERIALS)
+
+
+def rebuild_material(b: Any, named: str) -> str:
+    """A REBUILD of `b` in `named`: a cistern is rebuilt in stone whatever is named (E51), as FOUND does."""
+    return config.ALJIBE_MATERIAL if is_cistern(b) else named
+
+
+def taxed(good: str) -> bool:
+    """Whether a sale of `good` pays the alcabala: water does not, whoever sells it and however (E50)."""
+    return good != GOOD
+
+
+def keeps_its_stock(b: Any) -> bool:
+    """A building whose stock never goes to a bodega: a cistern's water leaves it only by sale or run-off (E50)."""
+    return is_cistern(b)
+
+
+def spared_1586(b: Any) -> bool:
+    """A cistern comes through the 1586 start sound: a stone tank under a house does not burn, and the raid's
+    draws for every other building are then the same as with water off (E51)."""
+    return is_cistern(b)
+
+
 def turns_to_rains(turn: int) -> int:
     """Turns from this one to the first season of the rains (0 in the wet season)."""
     s, year = season_of(turn), max(1, int(config.TURNS_PER_YEAR))
@@ -61,12 +106,11 @@ def turns_to_rains(turn: int) -> int:
 
 def cisterns(sim: Any) -> List[Any]:
     """Every aljibe of a live house."""
-    from c1600.buildings.aljibe import Aljibe
     out = []
     for a in getattr(sim, "agents", None) or []:
         if getattr(a, "bankrupt", False):
             continue
-        out.extend(b for b in getattr(a, "buildings", []) or [] if isinstance(b, Aljibe))
+        out.extend(b for b in getattr(a, "buildings", []) or [] if is_cistern(b))
     return out
 
 
@@ -150,10 +194,9 @@ def profit_draw_frac(house: Any) -> float:
     notable, lives off the water (ALJIBE_PROFIT_DRAW). Kept in the house, that money left circulation and the
     merchants who sell to the households missed it. Every other house draws AGENT_PROFIT_HIGH_FRAC.
     """
-    from c1600.buildings.aljibe import Aljibe
     blds = list(getattr(house, "buildings", None) or [])
     # A player's cistern keeps the usual share: the draw is for the rule city's cistern houses (QA round 2, F15).
-    if config.WATER_ON and blds and all(isinstance(b, Aljibe) and not getattr(b, "is_player_owned", False) for b in blds):
+    if config.WATER_ON and blds and all(is_cistern(b) and not getattr(b, "is_player_owned", False) for b in blds):
         return max(config.AGENT_PROFIT_HIGH_FRAC, config.ALJIBE_PROFIT_DRAW)
     return config.AGENT_PROFIT_HIGH_FRAC
 
@@ -188,14 +231,18 @@ def found_cisterns(rng: Any, roster: List[tuple]) -> List[Any]:
 
 
 def adopt(sim: Any) -> None:
-    """A world saved before water, loaded with water on (QA 2026-12-17, F2, round 2): its market has no water row,
-    its era's goods leave water out, and it has no cisterns. It gets all three, once; the founded houses' cash comes
+    """A world saved before water (QA 2026-12-17, F2, round 2): its market has no water row, its era's goods leave
+    water out, and it has no cisterns. It gets the row whatever the switch says (round 3, R4), and with water on
+    the other two, once; the founded houses' cash comes
     in from outside the city (ledger CAMPO), so no peso is unexplained. A world built with water has its row: nothing."""
     market = getattr(sim, "market", None)
-    if not getattr(config, "WATER_ON", False) or market is None or GOOD in market.price_history:
+    if market is None or GOOD in market.price_history:
         return
+    # The market's row whatever the switch says: the market loops over every good, water too (QA round 3, R4).
     market.price_history[GOOD] = []
     market.last_price.setdefault(GOOD, BASE_PRICES[GOOD])
+    if not getattr(config, "WATER_ON", False):
+        return
     from c1600.sim.resources import goods_in_era
     era = getattr(sim, "era", None)
     if era is not None and GOOD in goods_in_era(era):

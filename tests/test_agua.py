@@ -441,3 +441,144 @@ def test_water_is_untaxed_whoever_sells_it(world):
     for _ in range(4):
         tl = e.run_turn()
         assert all(t["tax"] == 0.0 for t in tl["trades"] if t["resource"] == W)
+
+
+# ---------------------------------------------------------------------------- the cistern's rules in one place (E51)
+def _razed_cistern(e, gold):
+    from c1600.houses.casa import Casa
+    house = next(a for a in _owners(e) if isinstance(a, Casa))
+    c = next(b for b in house.buildings if agua.is_cistern(b))
+    c.condition, c.workers = "razed", 0
+    house.gold = gold
+    return house, c
+
+
+def test_a_razed_cistern_is_rebuilt_only_in_stone_by_an_order_by_the_rule_and_in_the_briefing(world):
+    """QA round 3, R1: REBUILD named thatch, the rule-driven house that cannot pay for stone, and the briefing's
+    offer all gave a cistern another material."""
+    from c1600.orders import agent_actions as aa
+    from c1600.systems import obras
+    e = world
+    for _ in range(3):
+        e.run_turn()
+    house, c = _razed_cistern(e, 20000.0)
+    offers = []
+    aa._works_open(e, house, house.buildings, {"help": [], "where": []}, lambda verb, js, text: offers.append((verb, js, text)))
+    rebuilds = [o for o in offers if o[0] == "REBUILD"]
+    assert rebuilds and all('"material":"stone"' in js and "thatch" not in text and "timber" not in text
+                            for _v, js, text in rebuilds), rebuilds
+    ok, msg = aa.apply(e, house.name, "REBUILD farm thatch", e.turn)
+    assert ok, msg
+    assert obras.open_work(c)["material"] == "stone" and "piedra" in msg
+    # The rule-driven house that can pay for the first turn of stone but not the whole of it: stone or nothing.
+    with golden.clean_room():
+        e2 = SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")
+        for _ in range(3):
+            e2.run_turn()
+        p = obras.plan("farm", "stone", "rebuild")
+        house2, c2 = _razed_cistern(e2, obras.first_turn_cost(p, lambda g: aa._market_price(e2, g)) + 5.0)
+        assert obras.rule_material(house2, "farm", lambda g: aa._market_price(e2, g)) != "stone"
+        obras.rule_houses(e2, e2.turn)
+        assert obras.open_work(c2) is not None and obras.open_work(c2)["material"] == "stone"
+
+
+def test_a_sound_stone_cistern_is_not_rebuilt_in_thatch(world):
+    from c1600.orders import agent_actions as aa
+    from c1600.systems import obras
+    e = world
+    house = _owners(e)[0]
+    house.gold += 20000.0
+    c = next(b for b in house.buildings if agua.is_cistern(b))
+    ok, msg = aa.apply(e, house.name, "REBUILD farm thatch", e.turn)
+    assert not ok and "piedra" in msg and obras.material_of(c) == "stone" and obras.open_work(c) is None
+
+
+def test_the_briefing_prices_a_new_cistern_as_found_charges_it(world, monkeypatch):
+    """QA round 3, R2: the FOUND offer quoted an aljibe in timber; the order charged stone."""
+    from c1600.houses.casa import Casa
+    from c1600.orders import agent_actions as aa
+    from c1600.systems import obras
+    from c1600.systems import politics as P
+    monkeypatch.setattr(config, "FOUND_OFFER_MAX", 99)
+    e = world
+    for _ in range(3):
+        e.run_turn()
+    a = next(x for x in e.agents if isinstance(x, Casa) and not x.bankrupt and x.buildings and x not in _owners(e))
+    a.gold += 20000.0
+    e.politics.gift(e.turn, a.name, P.GOVERNOR, 200.0)
+    offers = []
+    aa._found_open(e, a.name, a, a.buildings, {"help": [], "where": []}, lambda verb, js, text: offers.append((verb, js, text)))
+    quote = next(text for _v, js, text in offers if '"aljibe"' in js)
+    p = obras.plan("farm", "stone", "new")
+    work = obras.cost(p, lambda g: aa._market_price(e, g))
+    assert "licence {:.0f} + work ~{:.0f}/{}t".format(aa.licence_fee("farm", "stone"), work, p["turns"]) in quote, quote
+    gold = a.gold
+    ok, msg = aa.apply(e, a.name, "FOUND aljibe", e.turn)
+    assert ok, msg
+    assert gold - a.gold == pytest.approx(aa.licence_fee("farm", "stone"))
+    assert e.obras.pending_new(a)[0]["material"] == "stone"
+
+
+def test_a_private_sale_of_water_pays_no_alcabala(world):
+    """QA round 3, R3: SELL between two houses taxed water at the Governor's rate."""
+    from c1600.orders import agent_actions as aa
+    e = world
+    seller = _owners(e)[0]
+    buyer = next(a for a in e.agents if a is not seller and float(getattr(a, "gold", 0.0) or 0.0) > 100 and hasattr(a, "inventory"))
+    assert e.governor.tax_rate > 0
+    seller.inventory[W] = max(20.0, float(seller.inventory.get(W, 0.0)))
+    treasury, s_gold, money = e.governor.treasury, seller.gold, e.money_stock()
+    ok, msg = aa._execute_terms(e, {"from": seller.name, "to": buyer.name,
+                                    "terms": {"verb": "SELL", "good": W, "qty": 10, "price": 1.0}}, e.turn, lambda g: g)
+    assert ok, msg
+    assert e.governor.treasury == treasury and seller.gold == pytest.approx(s_gold + 10.0)
+    assert e.money_stock() == pytest.approx(money)
+
+
+def test_a_players_cistern_is_stone_whatever_material_is_named(world):
+    """QA round 3, R5: nothing tested the stone line in add_player_building."""
+    from c1600.systems import obras
+    e = world
+    e.add_player("Don Diego", "comerciante")
+    e.player.gold = 50000.0
+    pb = e.add_player_building("water", "farm", operating_budget=100, material="thatch")
+    assert pb.agent.gold == pytest.approx(obras.cost(obras.plan("farm", "stone", "new")) + 100)   # charged for stone
+    works = e.obras.pending_new(pb.agent)
+    assert works and works[0]["material"] == "stone" and agua.is_cistern(works[0]["_building"])
+    assert obras.material_of(works[0]["_building"]) == "stone"
+
+
+def test_the_1586_start_spares_the_cisterns_and_draws_every_other_building_as_with_water_off(monkeypatch):
+    """E51: a cistern comes through 1586 sound and stone, and the raid's draws for every other building are the
+    same as in the world without water."""
+    from c1600.systems import obras
+    monkeypatch.setattr(config, "START_1586_THIRDS", True)
+
+    def fabric(e):
+        return [(a.name, obras.kind_of(b), getattr(getattr(b, "chain", None), "name", None),
+                 obras.condition_of(b), obras.material_of(b))
+                for a in e.agents for b in getattr(a, "buildings", None) or [] if not agua.is_cistern(b)]
+    for seed in (1700, 42, 11):
+        with golden.clean_room():
+            on_ = SimEngine(seed=seed, verbose=False, scenario="cartagena_1600")
+        cs = agua.cisterns(on_)
+        assert cs and all(obras.condition_of(c) == "sound" and obras.material_of(c) == "stone" for c in cs)
+        monkeypatch.setattr(config, "WATER_ON", False)
+        with golden.clean_room():
+            off = SimEngine(seed=seed, verbose=False, scenario="cartagena_1600")
+        monkeypatch.setattr(config, "WATER_ON", True)
+        assert fabric(on_) == fabric(off)
+
+
+def test_a_world_saved_before_water_runs_with_water_off(monkeypatch):
+    """QA round 3, R4: a save from main has no market row for water; with the switch off it crashed in the market."""
+    monkeypatch.setattr(config, "WATER_ON", False)
+    with golden.clean_room():
+        e = SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")
+        e.goods_allowed.discard(W)                                 # main's era list has no water
+        del e.market.price_history[W], e.market.last_price[W]
+        for _ in range(2):
+            m0 = e.money_stock()
+            e.run_turn()
+            assert abs(e.money_stock() - m0 - e.ledger.net_outside) < 1e-6
+    assert W in e.market.price_history and not agua.cisterns(e) and W not in e.goods_allowed

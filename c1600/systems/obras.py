@@ -42,6 +42,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 from c1600.sim import config
 from c1600.sim import ledger
 from c1600.sim.resources import BASE_PRICES
+from c1600.systems import agua as _agua           # the cistern's rules (E50, E51)
 
 CONDITIONS = ("razed", "damaged", "sound")
 MATERIALS = tuple(config.BUILD_MATERIALS_LIST)
@@ -256,6 +257,8 @@ class WorksBook:
         `p` gives the bill ({"materials", "labour", "turns"}) of a work that is not a
         building of config.BUILD_MATERIALS (a stretch of the wall, muralla.py)."""
         assert work in WORK_KINDS and material in MATERIALS, (work, material)
+        if work != "public":
+            material = _agua.rebuild_material(building, material)      # a cistern is stone, by whatever path (E51)
         kind = kind_of(building)
         p = p or plan(kind, material, work)
         w = {
@@ -432,7 +435,8 @@ def spared_1586(b: Any) -> bool:
     """A producer of building materials (a farm or mill of START_1586_SPARED_CHAINS,
     Daniel 2026-12-04): it is not drawn and stays sound. Other farms take the thirds."""
     return (kind_of(b) in config.START_1586_SPARED_KINDS
-            or getattr(getattr(b, "chain", None), "name", None) in config.START_1586_SPARED_CHAINS)
+            or getattr(getattr(b, "chain", None), "name", None) in config.START_1586_SPARED_CHAINS
+            or _agua.spared_1586(b))                     # a cistern (E51)
 
 
 def _thirds_by_house(blds: List[Any], rng: random.Random) -> Tuple[List[int], List[int]]:
@@ -471,7 +475,7 @@ def start_1586(sim: Any) -> Dict[str, int]:
             if not getattr(b, "is_player_owned", False) and not spared_1586(b)]
     for _a, b in blds:
         odds = config.START_1586_MATERIAL_ODDS.get(kind_of(b))
-        if odds and not getattr(b, "fixed_material", False):       # a cistern stays stone (E50)
+        if odds:
             r, acc = rng.random(), 0.0
             for m in MATERIALS:
                 acc += float(odds.get(m, 0.0))
@@ -562,7 +566,9 @@ def rule_houses(sim: Any, turn: int) -> int:
                 first = MATERIALS[min(MATERIALS.index(first), max(0, MATERIALS.index(gave_up) - 1))]
             # the choice, then anything cheaper: the gates are asked dry, and only the
             # outcome is applied and written down (the first that passes, else the cheapest's refusal)
-            tries = ["REBUILD {} {}".format(kind, m) for m in MATERIALS[MATERIALS.index(first)::-1]]
+            allowed = _agua.materials_for(b)                     # a cistern only in stone (E51)
+            tries = ["REBUILD {} {}".format(kind, m) for m in MATERIALS[MATERIALS.index(first)::-1] if m in allowed] \
+                or ["REBUILD {} {}".format(kind, m) for m in allowed]
             order = next((t for t in tries if aa.would_pass(sim, a.name, t, turn)), tries[-1])
             ok, _ = aa.apply(sim, a.name, order, turn)
         n += int(bool(ok))

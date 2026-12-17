@@ -1,18 +1,18 @@
 # Water (plan step 2, E43): probes
 
-2026-12-17 · branch `water-aljibes`, with stone cisterns (E50) and a cistern's water kept out of the bodegas (QA F1) · `python tools/water_probe.py` (defaults: scenario `cartagena_1600`, 1586 start, 200 turns, seeds 1700,42,7,11,99,123). Rule-only runs. Prices are the plaza's quote: dry = seasons 1-2, wet = 3-4. Carriers' share = the town's water bought from the water-carriers. Unmet = water asked and not bought, as a share of what was asked. Cistern houses: their cash at the end.
+2026-12-17 · branch `water-aljibes`, with the cistern's rules in one place (E51): stone, spared by the 1586 start, untaxed, kept out of the bodegas · `python tools/water_probe.py` (defaults: scenario `cartagena_1600`, 1586 start, 200 turns, seeds 1700,42,7,11,99,123). Rule-only runs. Prices are the plaza's quote: dry = seasons 1-2, wet = 3-4. Carriers' share = the town's water bought from the water-carriers. Unmet = water asked and not bought, as a share of what was asked. Cistern houses: their cash at the end.
 
 ## 1586 start, 200 turns
 
 | Seed | Dry-season price | Wet-season price | Dearest (turn) | Carriers' share | Unmet | Dry years | Cistern houses: cash (failed) | Houses failed | Unexplained |
 |---|---|---|---|---|---|---|---|---|---|
-| 1700 | 1.19 | 0.9 | 2.2 (144) | 0.038 | 0.016 | 13 of 50 | Santo Domingo 218, los Portales 139 | 8 | 0.0 |
-| 42 | 1.15 | 0.84 | 2.2 (24) | 0.019 | 0.014 | 12 of 50 | Santo Domingo 260, los Portales 232 | 3 | 0.0 |
-| 7 | 1.11 | 0.78 | 1.73 (2) | 0.006 | 0.009 | 5 of 50 | Santo Domingo 729, los Portales 69 | 4 | 0.0 |
-| 11 | 1.36 | 1.05 | 2.2 (27) | 0.07 | 0.039 | 9 of 50 | Santo Domingo 247, los Portales 166 | 3 | 0.0 |
-| 99 | 1.34 | 1.04 | 2.2 (92) | 0.075 | 0.026 | 15 of 50 | Santo Domingo 132, los Portales 646 | 4 | 0.0 |
-| 123 | 1.16 | 0.86 | 2.2 (140) | 0.026 | 0.015 | 12 of 50 | Santo Domingo 595, los Portales 83 | 5 | 0.0 |
-| **Mean** | 1.22 | 0.91 | | 0.039 | 0.020 | | | 4.50 | 0.0000 |
+| 1700 | 1.14 | 0.81 | 2.0 (54) | 0.016 | 0.012 | 10 of 50 | Santo Domingo 167, los Portales 347 | 4 | 0.0 |
+| 42 | 1.14 | 0.82 | 2.19 (84) | 0.016 | 0.011 | 14 of 50 | Santo Domingo 424, los Portales 243 | 1 | 0.0 |
+| 7 | 1.19 | 0.89 | 2.2 (60) | 0.035 | 0.017 | 12 of 50 | Santo Domingo 596, los Portales 409 | 4 | 0.0 |
+| 11 | 1.19 | 0.87 | 2.2 (24) | 0.023 | 0.014 | 11 of 50 | Santo Domingo 1408, los Portales 117 | 5 | 0.0 |
+| 99 | 1.2 | 0.88 | 2.2 (108) | 0.039 | 0.018 | 13 of 50 | Santo Domingo 440, los Portales 173 | 3 | 0.0 |
+| 123 | 1.19 | 0.88 | 2.2 (152) | 0.037 | 0.015 | 13 of 50 | Santo Domingo 272, los Portales 302 | 7 | 0.0 |
+| **Mean** | 1.17 | 0.86 | | 0.028 | 0.014 | | | 4.00 | 0.0000 |
 
 ## 1600 start, 100 turns (`--start 1600 --turns 100`)
 
@@ -32,13 +32,13 @@
 
 | Measure | Water off | Water on |
 |---|---|---|
-| Houses failed at turn 100 | 0.50 | 0.58 |
-| Houses failed at the end | 3.75 | 3.42 |
-| Contentment, turn 50 on | 0.685 | 0.701 |
-| Poor / middle / high | 0.708 / 0.553 / 0.706 | 0.722 / 0.577 / 0.716 |
-| Spending ÷ asked | 0.384 | 0.379 |
-| Hands ÷ room | 0.469 | 0.476 |
-| Houses' share of the money | 0.807 | 0.823 |
+| Houses failed at turn 100 | 0.50 | 0.42 |
+| Houses failed at the end | 3.75 | 4.17 |
+| Contentment, turn 50 on | 0.685 | 0.689 |
+| Poor / middle / high | 0.708 / 0.553 / 0.706 | 0.708 / 0.549 / 0.728 |
+| Spending ÷ asked | 0.384 | 0.373 |
+| Hands ÷ room | 0.469 | 0.465 |
+| Houses' share of the money | 0.807 | 0.796 |
 | Unexplained money | 0.0 | 0.0 |
 
-Before the cisterns were stone (thatch, which wears out and needs repair), the same twelve seeds gave 4.75 houses failed with water on.
+The same twelve seeds gave 4.75 houses failed with thatch cisterns, and 3.42 with stone cisterns that the 1586 start still razed (E50, before E51). With the cisterns spared, the 1586 start draws every other building as with water off, so what is left is water's own effect.

@@ -632,7 +632,7 @@ The fixes have not had a re-check.
   - **The governor's austerity turns** in `test_governor_chest`'s own run: 19 off, 27 on. Ten seeds give 16-30 with water off (seed 42: 30), so `main`'s bound of < 24 held for one seed only. Now ≤ 30.
   - **Golden run, updated with this reason.** The Crown's chest at its end: seed 1700 1,452 → 1,062, seed 42 1,549 → 960.
 - **Tests.**
-  - `tests/test_agua.py`: 36 tests (with E50).
+  - `tests/test_agua.py`: 36 tests (with E50); 43 with E51.
   - Fourteen tests elsewhere were changed, each with its reason in the test. They follow the new need, roster and one-stage chain, or one seed's path: a wear event now falls on turn 1; the repair line names roof tile (*teja*); a dear bread quote falls earlier in the council's term.
   - `run_turn` is held to its 1,016 lines.
 - **Open, for Daniel:**
@@ -667,8 +667,38 @@ The fixes have not had a re-check.
   | Unexplained money | 0.0 | 0.0 | 0.0 |
 
   - **Twelve more seeds:** houses failed at the end 3.75 off, 4.75 with thatch cisterns, **3.42** with stone ones; middle class 0.553 off, 0.577 with stone.
-  - **Over all 18 seeds, about 3.8 houses fail with water and 3.6 without.** The "one more house" accepted in E49 was mostly the thatch cisterns and the six seeds' luck.
+  - **Over all 18 seeds, about 3.8 houses fail with water and 3.6 without.** The "one more house" accepted in E49 was mostly the thatch cisterns and the six seeds' luck. *(Not shown, QA round 3, R6: on the six seeds stone failed more houses than thatch, and stone made the 1586 start raze 48 of 80 cisterns against 12 of 80. Re-measured under E51 below: the twelve seeds' 3.42 was luck.)*
   - **The middle class's contentment is now 0.597**, over the 0.55 target.
   - **Water itself** (`eval_water_probes.md`): dry season 1.22, wet season 0.91, carriers 3.9%, unmet 2.0% (1586 start, 200 turns). At the 1600 start over 100 turns: 1.19, 0.88, 3.0% and 1.4%.
   - **Golden run** updated with this reason. The Crown's chest at its end: seed 1700 1,452 → 1,061, seed 42 1,549 → 960; still lighter, cause not known (E49).
+- **QA round 3** (`docs/reviews/2026-12-17_c16-qa_water-aljibes-r3.md`, AMBER; every committed figure reproduced). E50 held only on the paths it was written at:
+  - **R1:** a razed cistern was rebuilt in timber by the rule when its owner could not pay for stone (17 of 48 rebuilt, seeds 1-40), and in any material by an agent's REBUILD; the briefing offered thatch and timber.
+  - **R2:** the briefing quoted FOUND *aljibe* in timber (150 + 139); the order charged stone (300 + 294).
+  - **R3:** a private SELL of water between houses paid the alcabala.
+  - **R4:** a save from `main` crashed on the branch with water off.
+  - **R5:** no test held the player's cistern to stone.
+  - **R6:** stone made the 1586 start raze 60% of the cisterns (stone's raze weight is 4), and nothing said so.
+- **Daniel's ruling E51** (2026-12-17: "yes, one rule in agua.py and spare cisterns in 1586"):
+  - **One rule.** `agua.py` holds the cistern's rules: `material` (a new building of water is stone, whatever is named), `rebuild_material` and `materials_for` (a cistern is rebuilt only in stone), `taxed` (no alcabala on water), `keeps_its_stock` (never to a bodega), `spared_1586`. FOUND, its offer in the briefing, the rule's founding, REBUILD and its offer, the rule's rebuilds, the player's BUILD, the Construir page's price, the market, the private sale and the bodegas ask it. The works book asks it too when it opens a work, so a cistern's work is stone by any path. The `fixed_material` marker is gone.
+  - **The 1586 start spares the cisterns:** a stone tank under a house does not burn. The raid then draws every other building exactly as in the world without water (tested on three seeds). The 1586 map has 60 burned buildings again, as on `main`.
+  - **R4:** a world saved before water gets the market's water row whatever the switch says; the good and the cisterns only with water on. Main's saves (`cartagena_1600`, `default`) run 8 turns with water on and with it off, money exact.
+  - **Tests:** seven new in `test_agua.py` (R1 three ways, a sound stone cistern refused thatch, R2 quote against charge, R3, R5 with the price the player pays, the 1586 sparing against water off, R4). Each defect put back fails a test, with one exception: with the rule's own rebuild left choosing timber, REBUILD still turns it to stone, so nothing changes; that line only makes the rule's written order name stone. `test_obras` (the spared list now includes the cisterns) and `test_ashes_view` (60 burned buildings, as on `main`) follow.
+- **Evidence under E51.** Scorecard `eval_econ_water-aljibes.md` (rewritten) against water off, six seeds, 1586 start, 200 turns:
+
+  | Measure | Water off | Thatch | Stone, razed in 1586 (E50) | Stone, spared (E51) |
+  |---|---|---|---|---|
+  | Houses failed at turn 100 | 0.17 | 1.17 | 0.67 | 0.33 |
+  | Houses failed at the end | 3.33 | 4.33 | 4.50 | 4.00 |
+  | Contentment, turn 50 on | 0.684 | 0.688 | 0.704 | 0.699 |
+  | Poor / middle / high | 0.699 / 0.556 / 0.724 | 0.708 / 0.547 / 0.728 | 0.716 / 0.597 / 0.726 | 0.713 / **0.590** / 0.721 |
+  | Spending ÷ asked | 0.387 | 0.375 | 0.400 | 0.396 |
+  | Hands ÷ room | 0.457 | 0.446 | 0.468 | 0.485 |
+  | Unexplained money | 0.0 | 0.0 | 0.0 | 0.0 |
+
+  - **Twelve more seeds:** houses failed at the end 3.75 off, **4.17** on (3.42 under E50 was luck); middle class 0.553 off, 0.549 on.
+  - **Over all 18 seeds, about 4.1 houses fail with water and 3.6 without: half a house more.** With the 1586 draws now the same as with water off, that half house is water's own cost, cause not known; E49 accepted one house.
+  - **The middle class** is 0.590 on the six seeds and 0.549 on the twelve (0.55 target; 0.556 and 0.553 with water off).
+  - **Water itself** (`eval_water_probes.md`, rewritten): 1586 start, 200 turns: dry season 1.17, wet season 0.86, carriers 2.8%, unmet 1.4%. The 1600 start (no raid) is unchanged: 1.19, 0.88, 3.0%, 1.4%.
+  - **Golden run unchanged** (it runs without the 1586 start); with water off the turn logs are still identical to `main`.
+- **Open, for Daniel:** half a house more fails by turn 200 with water (above); the builder's defaults (one cistern a house; a player's cistern keeps the 25% draw); the Construir page does not list the cistern; not built: the *aguada*, water as the abasto's second row, an inspection.
 
