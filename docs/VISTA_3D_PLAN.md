@@ -1,5 +1,7 @@
 # Vista 3D: the city in blocks, in the browser
 
+*Superseded as a plan, 2026-12-17: `VISTA_PLAN.md` is the one plan for the view since Daniel ruled that the 3D view is going to be the only view (`DECISIONS.md` V19). This file is kept as the record of the 3D view's design, references, stage 1 and the frame-rate work; for what is open and what comes next, read `VISTA_PLAN.md`.*
+
 *Status, 2026-12-15: stage 1 is built on branch `vista-3d` and was watched by Daniel on the real map (2026-12-14: "looking really good"). Stage 0: the concept picture is approved by Daniel for buildings and light only (`studio/voxels.json` → `concept.approved_for`); its palette is not yet taken into the data. Studio QA of stage 1 and the picture: `reviews/2026-12-15_studio-qa_vista3d-stage1.md` (ship with fixes, as a preview only; the open fixes are in section 12). Frame rate is measured (section 13): Daniel saw 17 to 27 frames a second on his laptop; the city's shadow is now drawn once, which takes a third off the frame time and removes the long stutters, and the target of 60 is not met. What is built and what is only planned is marked in section 5. Handoff: `HANDOFF_2026-12-14_vista_3d.md`. Written 2026-12-14. Owner: art workstream (`static/`, `studio/`). Daniel's rulings of 2026-12-14 are in section 2 and in `DECISIONS.md` V18.*
 
 The stream view today is isometric pixel art (`static/spectate.html`, ruling V2). This plan adds a second view of the

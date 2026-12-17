@@ -1,5 +1,7 @@
 # FX plan: making the stream view come alive
 
+*Superseded as a plan, 2026-12-17: `VISTA_PLAN.md` is the one plan for the view since Daniel ruled that the 3D view is going to be the only view (`DECISIONS.md` V19). The isometric view is no longer developed. This file is kept as the record of how each effect was built, what it cost and what QA found; what the 3D view still lacks of it is `VISTA_PLAN.md` section 6. The status line below is of 2026-12-07 and is out of date: stages 2 to 4 were built and all their branches are on `main`.*
+
 *Status: stage 1 on `main`, approved by Daniel after watching and listening (2026-12-07: "this looks and sounds really good"). Stage 2: smoke built on branch `fx-2`, the rest not started. Stages 3-5 not started. Owner: art workstream (`static/`). Written 2026-12-07.*
 
 The stream view (`static/spectate.html`) looks good when you stop and look at it, but very little moves unless

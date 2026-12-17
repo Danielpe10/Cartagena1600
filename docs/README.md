@@ -22,8 +22,8 @@
 | Understand what households buy, substitutes, or why the staples run short | `ECONOMY_REVIEW_2026-12-09.md` |
 | Work on the fleet's people, water, the abasto or censos | `PLAN_FLEET_WATER_ABASTO_CENSOS.md` (plan 2026-12-16, rulings E41-E44; step 1 in progress) |
 | Work on art, the map, the spectator view | `studio/README.md` (source of truth), `WORKSTREAM_ART.md` |
-| Make the stream view feel alive: wind, clouds, smoke, sound, music rests | `FX_PLAN.md` (stages and gates; stage 1 on branch `fx-1`) |
-| Work on the 3D view of the city (blocks, box people, going down into a house) | `VISTA_3D_PLAN.md` (plan 2026-12-14, ruling V18; stage 1 built) |
+| Work on the view of the city: what is built, what the 3D view still lacks of the isometric one, what comes next, the gates | `VISTA_PLAN.md` (the one plan since 2026-12-17, ruling V19: the 3D view is going to be the only view) |
+| How an effect of the isometric view was built, or the 3D view's first design and frame-rate work | `FX_PLAN.md`, `VISTA_3D_PLAN.md` (records; superseded as plans by `VISTA_PLAN.md`) |
 | Pick up the economy workstream's session log | `WORKSTREAM_ECONOMY_REVIEW.md` |
 | Know what groundwork comes before the next systems (gate, saved state, system registry) | `FOUNDATION_PLAN.md` |
 | Know which review agent to call (QA, versions, bridge, tracer, librarian, definitions, security) | `CREW.md`; their notes are in `docs/reviews/`; their rules in `crew/GUIDE.md` |
@@ -57,11 +57,12 @@
 | `FOUNDATION_PLAN.md` | Review and plan: the project as a software factory, steps 0-6 | Written 2026-12-03. Steps 0 and 1 are on `main`. Step 1's corrections are on branch `foundation-step1-fixes` and step 4 (the crew) is on branch `crew`; neither is on `main` yet (2026-12-03). Steps 2, 3, 5 and 6 not started |
 | `WORKSTREAM_ECONOMY_REVIEW.md` | Brief and session log (Workstream A) | Open |
 | `WORKSTREAM_ART.md` | Brief (Workstream B) | Open |
-| `FX_PLAN.md` | Plan: motion, weather and sound in the stream view, five stages with gates | Written 2026-12-07; stage 1 on branch `fx-1`, approved by Daniel 2026-12-07, not yet on `main` |
+| `FX_PLAN.md` | Plan: motion, weather and sound in the stream view, five stages with gates | Written 2026-12-07; stage 1 on branch `fx-1`, approved by Daniel 2026-12-07, not yet on `main`. **Superseded as a plan 2026-12-17 by `VISTA_PLAN.md`; kept as a record; all its branches are on `main`** |
 | `HANDOFF_2026-12-14_vista_3d.md` | Handoff of the 3D view to the other laptop: how it works, where it stands, the concept picture's state, next steps, traps | Dated record, 2026-12-14; where it and the plan differ, the plan is the later word |
 | `HANDOFF_2026-12-17_vista_3d.md` | Handoff of the 3D view after the session of 2026-12-16: what is built through step 2.6, the shadow work, what is open and in what order, Daniel's rulings of the day, traps | Dated record, 2026-12-17 |
 | `shots/vista3d/<date>/` | The 3D view's record, one folder a day of work: fixed views before and after, Daniel's own screenshots, the frame-time result files, and a `README.md` saying what each shows | Kept since 2026-12-15 by Daniel's word (plan, gate 6) |
-| `VISTA_3D_PLAN.md` | Plan: a second view of the city in 3D blocks, in the browser; four levels down to the inside of a house; stages 0-5 with gates; who does what (Claude, SJinn, Gemini, the local model, Grok) | Written 2026-12-14 on branch `vista-3d`; updated 2026-12-15. Stage 1 built (`/vista3d`); the concept picture approved for buildings and light only; studio QA, twice: ship with fixes, as a preview; frame rate measured and below the target (§13); Q1 to confirm, Q6 to Q10 open |
+| `VISTA_3D_PLAN.md` | Plan: a second view of the city in 3D blocks, in the browser; four levels down to the inside of a house; stages 0-5 with gates; who does what (Claude, SJinn, Gemini, the local model, Grok) | Written 2026-12-14 on branch `vista-3d`; updated 2026-12-15. Stage 1 built (`/vista3d`); the concept picture approved for buildings and light only; studio QA, twice: ship with fixes, as a preview; frame rate measured and below the target (§13); Q1 to confirm, Q6 to Q10 open. **Superseded as a plan 2026-12-17 by `VISTA_PLAN.md`; kept as a record** |
+| `VISTA_PLAN.md` | The one plan for the view: rulings in force, what the 3D view is made of and where it stands, what the isometric view does that it does not, the work in order (A to F), gates, questions for Daniel | Written 2026-12-17, the day of ruling V19; statements about what is built were read from code and git, not tested again |
 | `studio/README.md`, `studio/crew/qc.md` | Art studio rules and QA | Source of truth for visual work |
 | `CREW.md` | Who the seven review agents are and when to call each | Written 2026-12-03 |
 | `DECISIONS.md` | Index of Daniel's rulings and open questions, each with its source | Collected and corrected 2026-12-03; Daniel's rulings of that day added; not yet read through by Daniel as a whole |

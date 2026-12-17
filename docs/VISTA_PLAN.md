@@ -1,0 +1,284 @@
+# The view: one plan
+
+*Status, 2026-12-17: written the day Daniel ruled that the 3D view is going to be the only view ("3d is going to
+be the only view", in session; `DECISIONS.md` V19). It joins and replaces two plans: `VISTA_3D_PLAN.md` (the 3D
+view, 2026-12-14) and `FX_PLAN.md` (motion, weather and sound in the isometric view, 2026-12-07). Both are kept as
+records of how each thing was built, measured and reviewed; where they and this plan differ on what is open or
+what comes next, this plan is the later word. Statements here about what is built were read from the code and git
+on 2026-12-17 and were not tested again for this plan. Owner: art workstream (`static/`, `studio/`,
+`tools/voxel/`, `tools/qa/`).*
+
+**Ruled the same day** (section 9, questions 1 to 4; Daniel: "assumptions are right"): the isometric view stays
+in the repository, keeps working and keeps streaming until the 3D view passes A, B1 and C1 to C4 of section 7,
+and is retired only then, on his word; the Caribbean fleet map stays 2D; the game page for a human seat is not
+part of this plan until stage F; the screen, smoke and crews, and the crowds (A1, A3, A4) come before the freeze
+of 2026-12-24, the rest after the release candidate.
+
+---
+
+## 1. The short version
+
+- **One view.** The city is shown in 3D blocks in the browser (`/vista3d`, Three.js), and that is the view the
+  stream uses. The isometric view (`/spectate`) stops being developed today. Nothing new is built in it.
+- **What the isometric view does that the 3D view does not is now a list of work**, not a second product:
+  section 6. Smoke, building crews, the crowds that follow trade, boats and wakes, the notables, the panels and
+  the ticker are the large ones.
+- **The view only reads the simulation.** No rule and no golden figure moves for any of this.
+- **Looks are approved only on Daniel's word**, from a live look. Every hand-off to him comes with a live link.
+- **Six lines of work, A to F** (section 7). A and B are what stands between today and a stream in 3D.
+
+## 2. Rulings in force
+
+| Ruling | Daniel | Where recorded |
+|---|---|---|
+| 3D, boxy, in the browser on Three.js, not Godot | 2026-12-14 | `DECISIONS.md` V18 |
+| **The 3D view is going to be the only view** | 2026-12-17 | `DECISIONS.md` V19 |
+| Box people drawn in code are a stand-in; redone from approved art before a stream | 2026-12-14 | `VISTA_3D_PLAN.md` §2 |
+| Gemini in its chat only, no keys; landmarks by specs, not hand-shaped | 2026-12-14 | the same |
+| Shapes are made in the browser from specs in `studio/voxels.json` ("go with the mix") | 2026-12-15 | `VISTA_3D_PLAN.md` §9 |
+| A dated record of pictures and figures for every visual or performance change | 2026-12-15 | `docs/shots/vista3d/` |
+| The concept picture is approved for buildings, light and ground tone only | 2026-12-15 | `studio/voxels.json` `concept.approved_for` |
+| Two lights, dry and rainy, very different; not four seasons | 2026-12-16 | `light.seasons_about` |
+| The follow camera glides to the next speaker; one voice a turn; bubbles and name tags are for developers | 2026-12-16 | `HANDOFF_2026-12-17_vista_3d.md` §5 |
+| Palette from the concept approved; step 2.4 approved as built | 2026-12-16 | `concept.palette_taken` |
+| Shadows warm and crisp, and the dry light that came with them | 2026-12-17 | `light.seasons_about` |
+| Palette measured again under that light (tile, plaza, market) | 2026-12-17 | `concept.palette_refit` |
+| **Streets, gates and avenues are packed earth; the plaza keeps the cream.** This overrules "street one cream with the plaza" of the same morning and departs from the concept picture | 2026-12-17 | `concept.dirt_streets` |
+| The rainy light: overcast, faint shadows, a nearer haze | 2026-12-17 | `light.seasons_about` |
+| Darkened corners where a wall meets the ground | 2026-12-17 | `light.corners` |
+| The sea's edge: shallows, foam, a swell | 2026-12-17 | `weather.sea` |
+| Left as they are ("all okey"): the sea's strong blue under the rainy light; foam that never leaves the inside corners of the shore; shallows and foam along the wooden bridge; the bare plot's colour beside the earth streets | 2026-12-17 | here |
+| Sound: do not wear out the approved music; common sounds are fine; wind and waves separate the songs; do not clutter | 2026-12-06, 2026-12-07 | `FX_PLAN.md`, rules and "The music, traced" |
+| `fx=0` keeps the short sounds exactly as they were before places | 2026-12-14 | `FX_PLAN.md` stage 3 |
+
+## 3. Rules
+
+From both plans; each still holds.
+
+1. **The view only reads the simulation** (studio hard rule). It asks for the next turn the one way the
+   isometric page does, and no other.
+2. **Motion that means something comes first.** Where a sight or sound can come from the turn log, it does:
+   smoke where something was made, a crowd where trade is high, a salute when a fleet comes home. Decoration
+   (wind, clouds, glints, swell) is the backdrop.
+3. **Sound is sparse.** A quiet bed, plus events, one at a time. The approved music rests; it never plays wall to
+   wall.
+4. **Anything that keeps time runs on the audio clock**, never on a JavaScript timer.
+5. **Anything meant to run for hours is tested for hours**, or the note says it was not.
+6. **Every effect can be switched off from the URL**, for OBS, for QA and for a before-and-after picture.
+7. **The look is data.** Colours, sizes, strengths and speeds are in `studio/voxels.json`, never in code.
+   That file is written whole by scripts (`json.dumps(..., indent=2, ensure_ascii=False)` and a final newline).
+8. **Models write specs and judge pictures; code writes the blocks; every gate looks at pictures, not code.**
+9. **A new piece of art follows the studio's flow** (`studio/README.md`). No copies of other games' art.
+10. **Review agents report and never fix.** Colours and looks are approved by Daniel alone.
+11. **Nothing private in anything committed.**
+
+## 4. What it is made of
+
+| Part | File | State |
+|---|---|---|
+| The page | `static/vista3d.html`, served at `/vista3d` | Built |
+| The city, people, camera, light, weather, sea | `static/vista3d/main.js` (one file, about 2,100 lines) | Built |
+| Three.js 0.187.0, pinned | `static/vendor/three/` | Built |
+| The look as data | `studio/voxels.json`, served at `/api/spectate/voxels` | Built |
+| Sound | `static/music.js`, `static/ambience.js`, `static/sfx/`, `static/music/` (shared with the isometric page) | Built |
+| What the page reads | `/api/spectate/map`, `/state`, `/thoughts`, `/step` in `c1600/server/spectate.py` | Built |
+| The inside of a house | `/api/spectate/house/<id>`, read-only | Not built (stage D) |
+| The gate on the look data, and the contact sheet | `tools/voxel/voxel.py check`, `sheet`; `/vista3d?sheet=N` (31 pages) | Built |
+| Fixed pictures, in software | `tools/qa/shots3d.py` | Built; always asks for the dry light |
+| Frame time on the graphics chip | `tools/qa/fps3d.mjs` (sets `quick`, `compare`, `causes`, `corners`, `sea`) | Built |
+| The concept picture's request and record | `tools/voxel/concept.py` | Built; its `approve` step fails on Python 3.9 |
+| The isometric page | `static/spectate.html`, `/spectate`, `studio/world.json`, the sprite sheets, `tools/qa/shots.py`, `tools/qa/soak.py` | Built; frozen today. Building heights in 3D are still read from its sprites (section 9, question 5) |
+
+**Levels.** The Caribbean (fleets, routes; exists in 2D), the city, the street (the follow camera), inside a
+building (not built).
+
+## 5. Where the 3D view stands
+
+Built and approved by Daniel unless the row says otherwise. The detail of each is in `VISTA_3D_PLAN.md` §9, §12
+and §13 and in the dated folders of `docs/shots/vista3d/`.
+
+| What | State |
+|---|---|
+| Ground from the map's tiles; both maps; the 1586 layer | Built. A redraw writes only the tiles that changed |
+| House kit: walls by kind, doors, windows on every wall, balconies, wings, chimneys, three roof shades | Built, step 2.4 approved. Open: houses against the cathedral's long sides; roofs that meet |
+| Ruins, works, rubble, scaffolds | Built. A ruin or works does not yet take after its own building |
+| Landmarks, wall, bastions, gates, harbour, shipyard, small things | First cuts built, with no concept picture approved for any of them |
+| Stalls, sacks, fountain, lanterns, trees | Built |
+| People: box figures, walking home and to their errands, a wandering crowd | Built as a stand-in. Not approved for a stream |
+| Camera: orbit, whole city, plaza, follow (`c`, `?follow=1`) | Built. Open: no line-of-sight check, bubbles not kept apart, right-drag springs back while following |
+| Name tags and speech bubbles | Built; for developers |
+| Light: dry and rainy, warm crisp shadows drawn once, darkened corners | Built and approved, 2026-12-17 |
+| Colours: the concept's palette, measured again; earth streets | Built and approved, 2026-12-17. Open: ochre, rose, white and blue walls; leaves against garden ground; thatch or cloth on the stalls |
+| Weather: wind, cloud shadows, rain streaks and splashes, the crowd going in under rain | Built (ported from the isometric view) |
+| Night: blue light, lit windows, lanterns and torches | Built (ported) |
+| Sea: glints, ships that ride the swell, shallows, foam, swell | Built; the edge approved 2026-12-17 |
+| Sound: the ambience, the town's music, louder near harbour and market | Built (ported). Open: whether "no spanish music" meant the music was missing |
+| Top line and key help | Built; one line, not the isometric page's panels |
+| Frame time | About 13 to 16 ms at the plaza and 32 to 37 ms on the whole city, on an integrated chip, hidden browser (2026-12-17). The floor is not set |
+| Studio QA | Each step reviewed; the last note is `reviews/2026-12-17_studio-qa_vista3d-light-corners-sea.md` (ship with fixes; its one bug fixed). The earth streets were not reviewed |
+
+## 6. What the isometric view does that the 3D view does not
+
+This is the list the ruling of 2026-12-17 turns into work. "In 3D" was read from `static/vista3d/main.js` on
+2026-12-17 by searching for each thing; nothing was run to prove a thing absent.
+
+| What the isometric view has | Built there in | In 3D | Line of work |
+|---|---|---|---|
+| Top bar with the city's figures (people, contentment, treasury, tax, sea), the turn bar and the week | the page | One line: year, turn, people, houses | A1 |
+| Side panel: the thought feed, the list of deals | the page | No | A1 |
+| Bottom ticker: prices and news | the page | No | A1 |
+| Floating money numbers over trades | the page | No | A1 |
+| The notables (named townsfolk with a day's round and spoken lines) | the page, `MAP.notables` | No | A2 |
+| Smoke where something was made over a fire; smouldering ruins | `FX_PLAN.md` stage 2 | No | A3 |
+| Building crews: dust, hammer blows, chips, only where a work went forward | stage 2 | No | A3 |
+| Crowds that follow the city: market full when trade is high, the wharf when fleets come home, fewer out at night, fewer when the town is unhappy | stage 2 | Only the rain sends people in. The crowd wanders near home | A4 |
+| Small boats crossing the bay; a ship sailing in when fleets come home; moorings at night and in rain; lanterns | stage 2 | Ships stand and ride the swell; none moves | A5 |
+| Wakes behind anything that moves; rings where rain lands on the sea | stage 2 | No wakes. Splashes on the ground, not on the sea | A5 |
+| Surf: crests running in to the land | stage 2 | Replaced by the foam line of 2026-12-17; not rougher in wind | done, see A5 |
+| A salute of three guns when a ship comes in; the rigging's creak near the harbour | stage 3 | The sounds exist in `ambience.js`; nothing in 3D fires the salute, as no ship sails in | A5, A6 |
+| Short sounds placed left or right by where their place lies in the picture | stage 3 | Nearness to harbour and market is given; left and right is not | A6 |
+| The sound map (`?sounds=1`, key `n`) | stage 3 | No | A6 |
+| One switch for every effect (`fx=0`) | rule 6 | Separate switches (`corners`, `sea`, `clouds`, `rain`, `shadows`, `music`, `amb`); no single one | A7 |
+| A fixed camera from the URL (`cam`) | the page | `view=`, `shot=`, `follow=1` | done |
+| The Caribbean fleet map | the game page | Not part of the 3D page | question 2 |
+
+Never built in either view, carried over from `FX_PLAN.md`: the market's murmur (it wants a recording), carts,
+a dog, hammers heard near a works, the town crier, music cues for the fleet and festivals, a volume mixer with
+`sfx`; long shadows at sunset; roofs that darken in the wet; people out on the piers (the piers are not
+walkable ground in the map); the notables' lines taking notice of the hour; and all of its stage 5, animals and
+trades.
+
+## 7. The work, in order
+
+Each item is built, shown to studio QA, then to Daniel with a live link, before the next. An item is done when
+its "done when" holds and the day's folder in `docs/shots/vista3d/` has its pictures and figures.
+
+### A. The 3D view does what the isometric view does
+
+| # | What | Done when |
+|---|---|---|
+| A1 | **The screen.** The city's figures, the turn and the week; the thought feed; deals; the ticker; money numbers. In Spanish, no raw ids, readable at 1920 by 1080 (checklist F and G) | A viewer learns from the 3D page everything the isometric page told them; `panel=0` still clears it for OBS |
+| A2 | **The notables**, with their rounds and their lines; a line takes notice of the hour | They walk and speak in 3D; no daytime line at night |
+| A3 | **Smoke and crews.** Plumes from the houses the server already lists each turn; smouldering ruins on the 1586 layer; dust and hammer blows at the works the server lists as busy | Seen on the 1586 layer from turn 2; none from a building being rebuilt; none at night for the crews |
+| A4 | **Crowds that follow the city**, from the three figures the server already sends (market, wharf, contentment), and fewer out at night | Market fuller on a busy turn, thinner streets when gloomy, visibly fewer at night; nobody on water or roofs |
+| A5 | **Boats.** Small boats crossing the bay, a ship sailing in when fleets come home, moorings at night and in rain, lanterns, wakes, rain on the sea | No boat on land, through a pier or another boat; the galleon arrives bow first |
+| A6 | **Sound by place and event.** Left and right by place; the salute when the ship of A5 comes in; the sound map | Daniel hears where a sound comes from; the one-hour soak is run on the remade creak and salute, in a real browser |
+| A7 | **One switch for all effects** (`fx=0`), beside the separate ones | A picture with `fx=0` shows the bare city |
+
+### B. The look is fit for a stream
+
+| # | What | Needs |
+|---|---|---|
+| B1 | **The people from approved art**: proportions, dress and colours by kind, named heads told apart, readable from the whole-city view | A concept picture of the people, a paid run that Daniel starts (question 6) |
+| B2 | **Landmarks, the wall and harbour, poor housing**: second cuts against an approved picture each | The same, one picture each |
+| B3 | **The rulings still open on colour**: ochre and rose walls; white and blue walls; leaves against garden ground; thatch or cloth on the stalls | Daniel's word, from a live look |
+| B4 | **Kit leftovers**: houses against the cathedral's long sides; roofs that meet; a ruin or works that takes after its building | |
+| B5 | **Camera**: a line-of-sight check for the follow camera; bubbles kept apart; right-drag while following | |
+| B6 | **The whole contact sheet** rendered under today's light and colours, to QA, then to Daniel | 31 pages; QA has seen 7 |
+| B7 | **Light and weather not built in either view**: long shadows at sunset; roofs that darken in the wet; the dry-to-rainy ease watched | |
+
+### C. It runs well on the machine that streams
+
+| # | What |
+|---|---|
+| C1 | **Set the floor** (question 7) and read the frame time on the streaming machine, at 1920 by 1080, in a visible browser. Nothing has been seen on a real graphics chip: the 8192 shadow map, the corners, the sea's edge |
+| C2 | **Fewer triangles in the buildings**: they are still whole boxes, about a million triangles on the real map; the ground is already faces only |
+| C3 | **The whole-city view**, which is the slow one (about 30 frames a second on an integrated chip) |
+| C4 | **A soak of hours** in a real browser and in OBS: sound, memory, a map redraw on the 1586 layer. The music's clock fell 8 minutes behind in an hour in a hidden test browser and that was never explained |
+| C5 | **Edge, the standard map, a second machine**: none measured |
+
+### D. Inside a building (the old stage 3)
+
+Click a building to go down. One room per kind (bodega, workshop, mill, the Cabildo, the Governor's hall). Stock
+stands as crates and sacks counted from the house's inventory, cash as a chest. One new read-only route,
+`/api/spectate/house/<id>`. Done when a test shows the room's contents match the turn log.
+
+### E. Animals, trades and the sounds that want recordings (the effects plan's stage 5 and the rest of its stage 3)
+
+Pelicans and gulls over the harbour, vultures over the slaughterhouse, dogs, chickens, water carriers with
+donkeys, vendors who gesture; the market's murmur, carts, hammers near a works, the town crier, music cues, the
+mixer. In 3D these are block figures from specs, not sprite sheets; each kind wants an approved picture first.
+
+### F. Play (the old stage 5)
+
+The human seat in 3D: walk your own head of house, give orders at your own desk. Done when a seat game is
+played through in 3D.
+
+### When the isometric view is retired
+
+After A, B1 and C1 to C4 pass and Daniel says so (question 1, ruled 2026-12-17). Retiring it means: `--spectate` opens `/vista3d`;
+`CLAUDE.md`, `studio/README.md` and the OBS note name the 3D page; `/spectate`, `static/spectate.html`,
+`tools/qa/shots.py` and their tests are removed or kept as an archive, by his choice; the sprite sheets stay for
+as long as building heights are read from them (question 5).
+
+## 8. Gates
+
+1. **Parent approved.** Nothing is generated from an unapproved concept picture; approvals are dated in
+   `studio/voxels.json`.
+2. **The look data can be built** (`python tools/voxel/voxel.py check`; run by `tests/test_voxel_kit.py`).
+3. **Pictures.** The fixed views render with no page errors on the real map and the standard map
+   (`tools/qa/shots3d.py`), before and after.
+4. **Frame time** is read apart, on the graphics chip (`tools/qa/fps3d.mjs`), with the change on and off, more
+   than once, and not worse than before by more than a tenth on the widest view unless Daniel accepts the cost.
+5. **Second eye.** The studio's QA (`studio/crew/qc.md`), a fresh reviewer who did not make the change; its note
+   is filed in `docs/reviews/` as returned.
+6. **Daniel watches, and listens where there is sound**, from a live link; his words and the date are recorded
+   in `studio/voxels.json`, this plan and the day's record.
+7. **A record is kept**: a dated folder in `docs/shots/vista3d/` with before and after, the figures, and a
+   `README.md` saying what each file shows, how it was taken and what was not done.
+8. **Sound and long runs**: an hour or more with the tab in the background part of the time, in a real browser,
+   then the music and the short sounds checked for drift or stacking; or the note says it was not run.
+
+## 9. Questions for Daniel
+
+| # | Question | Proposed |
+|---|---|---|
+| 1 | "The only view": is the isometric view retired once the 3D view passes section 7's list, or sooner? Until then, which one does a stream use? | Retired after A, B1 and C1 to C4; the isometric view streams until then. **Daniel, 2026-12-17: yes ("assumptions are right")** |
+| 2 | The Caribbean fleet map: stays 2D, or is it to be in blocks too? | Stays 2D. **Daniel, 2026-12-17: yes ("assumptions are right")** |
+| 3 | The game page a human plays on: does "the only view" reach it before stage F? | No. **Daniel, 2026-12-17: yes ("assumptions are right")** |
+| 4 | The feature freeze is 2026-12-24 and the release candidate 2026-12-29 (`RUN_REVIEW_2026-12-08.md`). Which of A to C come before the freeze? | A1, A3 and A4 before; the rest after the release candidate. **Daniel, 2026-12-17: yes ("assumptions are right")** |
+| 5 | Building heights are read from the 2D sprites. Keep the sprite sheets as the source, or write the heights into `studio/voxels.json` so the 3D view stands alone? | Write them into the data when the isometric view is retired |
+| 6 | Concept pictures for the people, the landmarks, the wall and harbour, and poor housing: one paid run each, started by Daniel | People first |
+| 7 | The frame-rate floor, and on which machine | 30 on the laptop at its own screen size; 60 at 1920 by 1080 on the machine that streams, read there |
+| 8 | People stand on a dark patch instead of casting a real shadow. Accepted? | Yes, until the people are redone |
+| 9 | The real map's north-west shore is one straight line. Exempt? | Daniel decides |
+| 10 | "no spanish music" (2026-12-16) was read as "the music is missing" and the town's music was added to the 3D page. Right? | Daniel says |
+| 11 | The studio's checklist says streets in town are paved (B2). Streets are earth now | Change the checklist's line to match the ruling |
+
+## 10. How to see it and check it
+
+```
+python play_server.py --spectate --no-browser --map cartagena_real --start 1586
+```
+Then `http://localhost:5000/vista3d?follow=1`. Open one page, not two: each asks for the next turn on its own
+clock. Keys: `c` follow, `m` sound, `f` whole city, `0` plaza, space pause, right arrow one turn.
+
+Switches: `view=` or `shot=<all|plaza|close|harbour|street|follow|back>` (a shot is paused and holds the sea,
+ships and trees still), `season=dry|rainy`, `rain=0..1`, `day=0..1` (0.95 is night), `corners=0`, `sea=0`,
+`clouds=0|1`, `shadows=off|frame`, `music=0`, `amb=0`, `panel=0`, `perf=1`, `fps=1`, `sheet=N`, `smap=4096`,
+`sfit=0`, `soft=1`, `sun=x,y,z`, `fullground=1`, `crowd=N`, `speed=`, `auto=0`.
+
+Checks: `python tools/voxel/voxel.py check`; `python -m pytest tests/test_voxel_kit.py tests/test_structure.py
+-q`; `python tools/qa/shots3d.py <base> <out_dir> [views]`; `node tools/qa/fps3d.mjs <base> <set> <out_dir>`.
+
+Traps, from the handoff of 2026-12-17 and since:
+- A frame time from a hidden browser on a busy machine moves by a third or more between runs. Take several.
+- The shot tool draws in software; a page that waits on `requestAnimationFrame` never finishes there.
+- Two pictures compare only under the same light and the same switches.
+- The city's shadow is drawn once; people cast none.
+- Each effect in the shading is its own small wrapper round a material (`clouded`, `cornered`, `seaed`). A new
+  one must read nothing beyond the map: the sea beyond the map turned to foam that way (2026-12-17).
+- A mouse click does not reach a bubbling listener in the 3D page; the sound modules listen in the capture phase.
+- A key named `GOOGLE_API_KEY` in the game's `.env` switches the game's brain to Gemini. Port 8090 is the
+  bake-off's local model.
+
+## 11. Where the detail is
+
+| For | Read |
+|---|---|
+| How each effect of the isometric view was built, what it cost, and what QA found | `FX_PLAN.md` |
+| The 3D view's first design, the references, stage 1 as built, the frame-rate work of 2026-12-15 | `VISTA_3D_PLAN.md` |
+| Every picture and figure, by day | `docs/shots/vista3d/<date>/README.md` |
+| The reviewers' notes | `docs/reviews/` |
+| The last handoff | `HANDOFF_2026-12-17_vista_3d.md` (written before the work of 2026-12-17) |
+| The studio's rules and the art flow | `studio/README.md`, `studio/crew/qc.md` |
