@@ -493,3 +493,25 @@ waves and wind are good and the lighting "seems ok".
 
 Frame time with the added windows (`fps3d_quick_backs.json`, one reading, plaza, shadow drawn once):
 11.2 ms, against 10.8 before.
+
+### Step 2.6, first cut: the concept picture's palette into the data (not approved)
+
+The approved concept picture and our plaza view in the dry light were compared by material: pixels sorted
+by hue, saturation and brightness, and the median of the brighter half of each kind taken.
+
+| | concept | ours before | ours after |
+|---|---|---|---|
+| tile roof, lit | `#a8552b` | `#8f4122` | `#a04d22` |
+| plaza and street, lit | `#c6b185` | `#b5ab8a` | `#c4b183` |
+| a block's plot | `#a08152` | `#8b703e` | `#9c7740` |
+| leaves, lit | `#578339` | `#386e2d` | not measured after |
+
+Nine colours in `studio/voxels.json` were moved by the ratio between the two, so that under our own light
+they land near the picture's: the tile roof, the street, plaza, market and plot ground, the leaves, the ochre
+and the rose wall. The list, old and new, is in `concept.palette_taken`. White and blue walls, thatch, sea,
+wood, stone, landmarks, the wall, the harbour and people were not moved. `34_palette_before.jpg`,
+`35_palette_after.jpg`, `36_palette_after_city.jpg`.
+
+Not done: the contact sheet was not rendered again; studio QA has not seen this; the rainy light and the
+night were not looked at with the new colours; the ochre and rose walls were moved by eye from two rough
+samples, not by a measured ratio. The colours are approved only on Daniel's word.

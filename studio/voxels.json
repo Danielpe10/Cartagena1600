@@ -19,11 +19,11 @@
       -1
     ],
     "1": [
-      "#b9a789",
+      "#caad83",
       0
     ],
     "2": [
-      "#8f7a5c",
+      "#a48c70",
       0
     ],
     "3": [
@@ -39,11 +39,11 @@
       0
     ],
     "6": [
-      "#d6c8a6",
+      "#e9cf9f",
       0
     ],
     "7": [
-      "#cdb88e",
+      "#dfbe88",
       0
     ],
     "8": [
@@ -71,11 +71,11 @@
       1
     ],
     "14": [
-      "#b9a789",
+      "#caad83",
       0
     ],
     "15": [
-      "#c4b393",
+      "#d6b98d",
       0
     ],
     "16": [
@@ -114,22 +114,22 @@
     "about": "Wall colours by zone: lime wash in white, ochre, blue and rose, after Cartagena's houses (plan section 11). A building takes one by a hash of its place, so a street is varied but the same every run.",
     "INTERIOR": [
       "#f1ead8",
-      "#e8c77a",
+      "#e6b85e",
       "#d9a35f",
       "#9cc3d5",
-      "#e3a99a",
+      "#dc9c82",
       "#f1ead8"
     ],
     "PLAZA_MAYOR": [
       "#f1ead8",
-      "#e8c77a",
+      "#e6b85e",
       "#f1ead8",
       "#d9a35f"
     ],
     "PUERTO": [
       "#cdbb98",
       "#b9a27a",
-      "#e8c77a"
+      "#e6b85e"
     ],
     "BARRIO_ESCLAVO": [
       "#a68a5f",
@@ -144,7 +144,7 @@
     ]
   },
   "roofs": {
-    "tile": "#b5532f",
+    "tile": "#c9612f",
     "thatch": "#c9a24f",
     "flat": "#d9cdb0",
     "stone": "#a39274"
@@ -917,7 +917,7 @@
   },
   "trees": {
     "trunk": "#6b4a2a",
-    "leaves": "#3f7a35"
+    "leaves": "#55893c"
   },
   "props": {
     "about": "Things on a square that are not houses (kinds.rules -> shape). Sizes in blocks. The height comes from the 2D sprite, held between min_blocks and max_blocks. Placeholder colours, like the rest.",
@@ -1022,7 +1022,7 @@
       "stone": "#c2b391",
       "door": "#4a2f1c",
       "dark": "#2e2620",
-      "cap": "#b5532f",
+      "cap": "#c9612f",
       "dome": "#c9a27a",
       "cross": "#3d2a1a",
       "nave": 0.6,
@@ -1286,21 +1286,21 @@
         "#f1ead8",
         "#f1ead8",
         "#ead9b0",
-        "#e8c77a",
+        "#e6b85e",
         "#f1ead8",
         "#e6d3b8"
       ],
       "grand": [
-        "#e8c77a",
+        "#e6b85e",
         "#d9a35f",
         "#9cc3d5",
-        "#e3a99a",
+        "#dc9c82",
         "#f1ead8",
         "#dcc7a0"
       ],
       "trade": [
         "#f1ead8",
-        "#e8c77a",
+        "#e6b85e",
         "#dcc7a0",
         "#cdbb98"
       ],
@@ -1522,7 +1522,51 @@
     "recorded": "2026-12-14",
     "approved": "2026-12-15",
     "approved_for": "Buildings and light only (Daniel, 2026-12-15): house colours, the balcony-and-door house, roofs, light and ground tone. Not a target for landmarks, the wall and harbour, poor housing or people: each needs its own picture (docs/reviews/2026-12-15_studio-qa_vista3d-stage1.md).",
-    "rejected": []
+    "rejected": [],
+    "palette_taken": {
+      "date": "2026-12-16",
+      "status": "First cut by Claude, not approved: colours are approved only on Daniel's word. Not yet through studio QA.",
+      "how": "The concept picture and our plaza view in the dry light were compared by material (pixels sorted by hue, saturation and brightness; the median of the brighter half of each). Each colour here was moved by the ratio between the two, so that under our own light, which Daniel has approved, it lands near the picture's.",
+      "moved": {
+        "roofs.tile": [
+          "#b5532f",
+          "#c9612f"
+        ],
+        "ground 1, 14 (street)": [
+          "#b9a789",
+          "#caad83"
+        ],
+        "ground 6 (plaza)": [
+          "#d6c8a6",
+          "#e9cf9f"
+        ],
+        "ground 7 (market)": [
+          "#cdb88e",
+          "#dfbe88"
+        ],
+        "ground 15": [
+          "#c4b393",
+          "#d6b98d"
+        ],
+        "ground 2 (plot)": [
+          "#8f7a5c",
+          "#a48c70"
+        ],
+        "trees.leaves": [
+          "#3f7a35",
+          "#55893c"
+        ],
+        "ochre wall": [
+          "#e8c77a",
+          "#e6b85e"
+        ],
+        "rose wall": [
+          "#e3a99a",
+          "#dc9c82"
+        ]
+      },
+      "kept": "White and blue walls, thatch, the sea, wood, stone, every landmark, the wall, the harbour and people: the picture is approved for buildings, light and ground tone only, and where the two already agreed nothing was moved."
+    }
   },
   "camera": {
     "about": "The follow camera (plan step 2.5; key c, or ?follow=1). 'distance' is how far the eye stands from the one it follows, in picture tiles; 'height' how high it looks from (0 is level, 1.15 is the city view's angle); 'dwell_s' how long it stays with one speaker before it may go to the next; 'ease' how quickly it keeps up with one who walks; 'bubble_s' how long a spoken line stays up. It glides to the next one however far (Daniel, 2026-12-16): at 'glide_speed' tiles a second, in no less than 'glide_min_s' and no more than 'glide_max_s' seconds, rising on the way by 'glide_lift' of the distance, at most 'glide_lift_max' tiles, so that a long move is a flight over the city and not a rush along the street. The stay and the line's time count from when it arrives.",
