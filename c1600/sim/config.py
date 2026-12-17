@@ -1996,6 +1996,47 @@ ALJIBE_PROFIT_DRAW:     float = 0.85
 AGUADOR_SHARE:          float = 0.50
 AGUADOR_PRICE_MULT:     float = 2.0
 
+# ── Censos: the convent as lender (censos.py; PLAN_FLEET_WATER_ABASTO_CENSOS.md §5; rulings E41, E52) ──
+# A house borrows from the convent's fund against one of its buildings (CENSO <building> <pesos>). Interest without
+# end, no due date, until the house redeems the principal (REDIMIR <building>). CENSO_ARREARS_TURNS turns with interest
+# unpaid, or the house's quiebra, and the convent takes the building and sells it at auction (remate): the highest bid
+# wins; the convent keeps what it is owed and the rest goes back to the old owner. Unsold, it stands idle in the
+# convent's hands and is cried again, cheaper. The interest pays the clergy (middle stratum) and church works (their
+# hands: poor stratum). The fund is the convent's, not a house's: it never trades, hires or fails (E52).
+# Off: no censo is offered, taken or collected, and the fund is not founded. First guesses, 2026-12-17.
+CENSOS_ON:                  bool  = True
+CENSO_LENDER:               str   = "Convento de San Francisco"   # (?) the Franciscans, in the city since the 1550s; as lender a game choice
+CENSO_FUND_START:           float = 3000.0   # the convent's fund at the start of a world (E52): counted in the money stock
+CENSO_RATE:                 float = 0.0714 / 4   # a turn: the legal censo, 7.14% a year until 1608 ("a 14 el millar"), at 4 turns a year
+CENSO_MIN:                  float = 25.0     # the smallest censo the convent takes
+CENSO_MAX_SHARE:            float = 0.50     # of the building's appraisal
+CENSO_FIELD_VALUE:          float = 50.0     # a farm's field in the appraisal (its works are valued as the licence values them)
+CENSO_DAMAGED_SHARE:        float = 0.50     # a damaged building's works count at this share; a razed one is not taken in pledge
+CENSO_FUND_KEEP:            float = 0.0      # the convent lends down to this much in its fund
+CENSO_PAY_RESERVE:          float = 0.0      # a censo is a charge on the building: paid before the house keeps a float (20, as LOAN_RESERVE: 7.50 houses a seed failed or left with none, against 6.17; tools/censo_probe.py)
+CENSO_ARREARS_TURNS:        int   = 4        # a year of interest unpaid (arrears of 4 turns' interest) and the convent takes the building
+CENSO_CLERGY_SHARE:         float = 0.50     # of the interest, to the clergy (middle stratum); the rest to church works (poor)
+# The remate of a seized building: cried for CENSO_REMATE_TURNS turns, from a floor of CENSO_REMATE_FLOOR_SHARE of its
+# appraisal (two thirds, as in an execution sale). Unsold, it waits CENSO_RECRY_TURNS and is cried again with the floor
+# lowered by CENSO_REMATE_FLOOR_STEP, down to CENSO_REMATE_FLOOR_MIN of the appraisal.
+CENSO_REMATE_TURNS:         int   = 2
+CENSO_REMATE_FLOOR_SHARE:   float = 2.0 / 3.0
+CENSO_RECRY_TURNS:          int   = 4
+CENSO_REMATE_FLOOR_STEP:    float = 0.80
+CENSO_REMATE_FLOOR_MIN:     float = 0.25
+# Rule-driven houses, through the same gates: a house under CENSO_RULE_CASH in hand takes a censo on its best unpledged
+# building (one open censo a house), if over the last CENSO_RULE_INCOME_TURNS turns its cash grew on average by at least
+# the censo's interest: a censo bridges a dip, it is not given to a house that loses money (six seeds without that test:
+# 7 houses a seed lost their only building for interest unpaid, tools/censo_probe.py, 2026-12-17). A house redeems when
+# it holds what it owes and CENSO_RULE_REDEEM_KEEP more. The richest
+# rule house with the floor and RULE_WORKS_CASH_TURNS of its running costs in hand bids the floor at a remate: one that
+# already runs that trade, or else one that runs a building of that kind.
+CENSO_RULE_CASH:            float = 100.0
+CENSO_RULE_MAX_OPEN:        int   = 1
+CENSO_RULE_INCOME_TURNS:    int   = 8        # two years
+CENSO_RULE_REDEEM_KEEP:     float = 800.0
+CENSO_OFFER_MAX:            int   = 2        # remates offered in one house's briefing
+
 # ── People and families (people.py; docs/AGENTS_AND_WORLD.md section 10) ─────────────────────
 # The calendar's clock (ruling E13). Read by the people module, the Cabildo, the residencia, the yearly
 # marriage round in the engine and the calendar's events.

@@ -3,7 +3,7 @@
  "scenario": "cartagena_1600",
  "figures": {
   "rules seed 1700": {
-   "money_stock": 96299.5559,
+   "money_stock": 99299.5559,
    "houses_gold": 84154.9797,
    "treasury": 1061.4559,
    "household_gold": 10768.76,
@@ -30,6 +30,9 @@
    "log.cabildo.abs": 17545.2,
    "log.cabildo.leaves": 4069,
    "log.cabildo.chars": 67793,
+   "log.censos.abs": 120000.0,
+   "log.censos.leaves": 560,
+   "log.censos.chars": 5120,
    "log.chronicle.abs": 0.0,
    "log.chronicle.leaves": 185,
    "log.chronicle.chars": 14337,
@@ -48,7 +51,7 @@
    "log.fleets.abs": 167016.96,
    "log.fleets.leaves": 10387,
    "log.fleets.chars": 133957,
-   "log.flows.abs": 3291428.09,
+   "log.flows.abs": 3411428.09,
    "log.flows.leaves": 1017,
    "log.flows.chars": 22849,
    "log.governor.abs": 140439.2774,
@@ -110,7 +113,7 @@
    "log.world.chars": 76920
   },
   "rules seed 42": {
-   "money_stock": 87467.6116,
+   "money_stock": 90467.6116,
    "houses_gold": 80408.1056,
    "treasury": 959.7797,
    "household_gold": 5667.065,
@@ -137,6 +140,9 @@
    "log.cabildo.abs": 16088.97,
    "log.cabildo.leaves": 3844,
    "log.cabildo.chars": 67255,
+   "log.censos.abs": 120000.0,
+   "log.censos.leaves": 560,
+   "log.censos.chars": 5120,
    "log.chronicle.abs": 0.0,
    "log.chronicle.leaves": 154,
    "log.chronicle.chars": 12618,
@@ -155,7 +161,7 @@
    "log.fleets.abs": 174615.304,
    "log.fleets.leaves": 10759,
    "log.fleets.chars": 139446,
-   "log.flows.abs": 3113673.67,
+   "log.flows.abs": 3233673.67,
    "log.flows.leaves": 1020,
    "log.flows.chars": 22835,
    "log.governor.abs": 137448.0191,
@@ -217,7 +223,7 @@
    "log.world.chars": 76920
   },
   "scripted seed 1700": {
-   "money_stock": 83786.8829,
+   "money_stock": 86786.8829,
    "houses_gold": 70452.9842,
    "treasury": 340.9575,
    "household_gold": 12682.2726,
@@ -246,6 +252,9 @@
    "log.cabildo.abs": 10446.75,
    "log.cabildo.leaves": 2991,
    "log.cabildo.chars": 50433,
+   "log.censos.abs": 90000.0,
+   "log.censos.leaves": 420,
+   "log.censos.chars": 3840,
    "log.chronicle.abs": 0.0,
    "log.chronicle.leaves": 131,
    "log.chronicle.chars": 10522,
@@ -264,7 +273,7 @@
    "log.fleets.abs": 120482.052,
    "log.fleets.leaves": 7576,
    "log.fleets.chars": 97618,
-   "log.flows.abs": 2324939.47,
+   "log.flows.abs": 2414939.47,
    "log.flows.leaves": 754,
    "log.flows.chars": 16961,
    "log.governor.abs": 97180.7779,
@@ -367,6 +376,7 @@
   "The obligado del abasto (E44): the Cabildo auctions the meat supply; the obligado asks no more than his price and the town buys his first",
   "Water (plan step 2, E43): a good the town buys first, two cistern houses (aljibes) that fill in seasons 3-4 and sell through 1-2, water-carriers paid to the poor; with WATER_ON=False the run is unchanged",
   "Water (plan step 2, E43): a good the town buys first, two cistern houses (aljibes) that fill in the rains and sell through the dry season, water-carriers paid to the poor; a cistern's water stays out of the bodegas (QA F1); with WATER_ON=False the run is unchanged",
-  "Water (plan step 2, E43): a good the town buys first, two stone cistern houses (aljibes, E50) that fill in the rains and sell through the dry season, water-carriers paid to the poor; with WATER_ON=False the run is unchanged"
+  "Water (plan step 2, E43): a good the town buys first, two stone cistern houses (aljibes, E50) that fill in the rains and sell through the dry season, water-carriers paid to the poor; with WATER_ON=False the run is unchanged",
+  "censos (plan step 4, E41, E52): the convent's fund of 3,000 pesos is founded with the world and counted in the money stock (+3,000; flows.abs +3,000 a turn), and the turn log gains the censos key; no house takes a censo in these 40 turns, so every other figure is unchanged"
  ]
 }
