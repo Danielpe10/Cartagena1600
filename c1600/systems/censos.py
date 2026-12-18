@@ -213,7 +213,7 @@ class CensoBook:
             self._ev(turn, "censo", "{} toma {:.0f} pesos a censo del {} sobre su {}.".format(name, amount, lender(""), place),
                      house=name, id=cid, amount=amount, place=place)
         return True, "toma {:.0f} pesos a censo sobre su {}: {:.1f} de réditos por vuelta ({:.2%} al año), sin plazo".format(
-            amount, place, round(amount * float(config.CENSO_RATE), 2), float(config.CENSO_RATE) * 4)
+            amount, place, round(amount * float(config.CENSO_RATE), 2), float(config.CENSO_RATE) * int(config.TURNS_PER_YEAR))
 
     # ------------------------------------------------------------------ REDIMIR (gates)
     def redeem(self, sim: Any, agent: Any, name: str, c: dict, act: dict, turn: int, dry: bool) -> Tuple[bool, str]:
@@ -305,7 +305,7 @@ class CensoBook:
         c["status"], c["closed"], c["why"] = "seized", int(turn), why
         rid = self._id()
         a = appraisal(b)
-        floor = round(max(1.0, a * float(config.CENSO_REMATE_FLOOR_SHARE)), 2)
+        floor = round(max(float(config.CENSO_BID_STEP), a * float(config.CENSO_REMATE_FLOOR_SHARE)), 2)
         self.remates[rid] = {"id": rid, "censo": c["id"], "building": b, "place": c["place"], "kind": c["kind"],
                              "material": obras.material_of(b), "condition": obras.condition_of(b), "from": c["house"],
                              "principal": c["principal"], "arrears": c["arrears"], "appraisal": a, "floor": floor,
@@ -426,11 +426,28 @@ def lines_for(sim: Any, name: str) -> List[str]:
     b = getattr(sim, "censos", None)
     if b is None:
         return []
-    out = []
-    for c in b.of(name):
-        year = int(config.CENSO_ARREARS_TURNS) * CensoBook.interest(c)
-        late = "" if c["arrears"] <= 0.005 else "; {:.0f} unpaid: at {:.0f} unpaid the convent takes the {} and sells it".format(
-            c["arrears"], year, c["place"])
-        out.append("  Censo on your {}: {:.0f} pesos at {:.1f} a turn, no due date{}.".format(
-            c["place"], c["principal"], CensoBook.interest(c), late))
-    return out
+    return ["  " + censo_text(c) + "." for c in shown(b, name)] + rest_lines(b, name)
+
+
+def censo_text(c: dict) -> str:
+    """One censo as the briefing tells it (with its REDIMIR when the house can pay it off)."""
+    year = int(config.CENSO_ARREARS_TURNS) * CensoBook.interest(c)
+    late = "" if c["arrears"] <= 0.005 else "; {:.0f} unpaid (at {:.0f} it is seized and sold)".format(c["arrears"], year)
+    return "Censo on your {}: {:.0f} pesos, {:.1f} a turn, no due date{}".format(
+        c["place"], c["principal"], CensoBook.interest(c), late)
+
+
+def rest_lines(b: CensoBook, name: str) -> List[str]:
+    """The censos past CENSO_BRIEF_MAX, counted in one line."""
+    mine = shown(b, name)
+    rest = [c for c in b.of(name) if c not in mine]
+    if not rest:
+        return []
+    return ["  ...and {} more censo{}, {:.0f} pesos in all, {:.0f} unpaid.".format(
+        len(rest), "" if len(rest) == 1 else "s", sum(c["principal"] for c in rest), sum(c["arrears"] for c in rest))]
+
+
+def shown(b: CensoBook, name: str) -> List[dict]:
+    """The censos a house's briefing shows, CENSO_BRIEF_MAX of them: the nearest to seizure first, then the largest."""
+    near = lambda c: c["arrears"] / max(1e-9, int(config.CENSO_ARREARS_TURNS) * CensoBook.interest(c))
+    return sorted(b.of(name), key=lambda c: (-near(c), -c["principal"], c["id"]))[:max(0, int(config.CENSO_BRIEF_MAX))]

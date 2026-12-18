@@ -4089,12 +4089,14 @@ def _censo_open(sim: Any, name: str, agent: Any, blds: List[Any], out: dict, add
     cb = getattr(sim, "censos", None)
     if cb is None or not censos.on(sim) or not isinstance(getattr(agent, "licenses", None), set):
         return
-    out["help"].extend(censos.lines_for(sim, name))
-    for c in cb.of(name):
+    for c in censos.shown(cb, name):                 # each censo shown once: as its REDIMIR when the house can pay it off
         if float(agent.gold) >= cb.owed(c):
             add("REDIMIR", '{{"verb":"REDIMIR","where":"{}"}}'.format(c["place"]),
-                "pays {:.0f} and frees your {} from its censo".format(cb.owed(c), c["place"]))
+                "{}; {:.0f} redeems it".format(censos.censo_text(c), cb.owed(c)))
             out["where"] = sorted(set(out["where"]) | {c["place"]})
+        else:
+            out["help"].append("  " + censos.censo_text(c) + ".")
+    out["help"].extend(censos.rest_lines(cb, name))
     if any(c["arrears"] > 0.005 for c in cb.of(name)):
         return
     free = [b for b in blds if cb.on_building(b) is None and censos.unfit(b) is None]
@@ -4106,8 +4108,8 @@ def _censo_open(sim: Any, name: str, agent: Any, blds: List[Any], out: dict, add
         return
     place = obras.place_of(b)
     add("CENSO", '{{"verb":"CENSO","where":"{}","amount":{:.0f}}}'.format(place, top),
-        "borrows from {} on your {}: up to {:.0f}, {:.2%} a year ({:.1f} a turn on that), no due date; {} turns unpaid "
-        "and the convent takes it and sells it".format("the " + censos.lender(""), place, top, float(config.CENSO_RATE) * 4,
+        "borrows from {} on your {}: up to {:.0f}, {:.2%} a year ({:.1f} a turn), no due date; {} turns unpaid and it is "
+        "seized and sold".format("the " + censos.lender(""), place, top, float(config.CENSO_RATE) * int(config.TURNS_PER_YEAR),
                                                        top * float(config.CENSO_RATE), int(config.CENSO_ARREARS_TURNS)))
     out["where"] = sorted(set(out["where"]) | {place})
 
@@ -4125,12 +4127,12 @@ def _remate_open(sim: Any, name: str, agent: Any, out: dict, add) -> None:
             break
         top = cb.top_bid(r)
         mine = r["bids"].get(name)
-        least = float(int(r["floor"] + 0.999)) if top is None else top[1]["price"] + 1.0
+        least = float(int(r["floor"] + 0.999)) if top is None else top[1]["price"] + float(config.CENSO_BID_STEP)
         if (top is not None and top[0] == name) or float(agent.gold) < least:
             continue
         add("BID", '{{"verb":"BID","obra":"remate-{}","price":{:.0f}}}'.format(r["id"], least),
-            "{} sells the {} that was {}'s ({}, {}): floor {:.0f}{}{}; the highest bid wins at turn {}".format(
-                "The " + censos.lender(""), r["place"], r["from"], obras.MATERIAL_ES.get(r["material"], r["material"]),
+            "{}'s remate of the {} that was {}'s ({}, {}): floor {:.0f}{}{}; highest bid wins, turn {}".format(
+                censos.lender(""), r["place"], r["from"], obras.MATERIAL_ES.get(r["material"], r["material"]),
                 r["condition"], r["floor"], "" if top is None else ", best bid {:.0f}".format(top[1]["price"]),
                 "" if mine is None else ", yours {:.0f}".format(mine["price"]), r["closes"]))
         out["obras"].append("remate-{}".format(r["id"]))

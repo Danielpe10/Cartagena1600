@@ -132,6 +132,38 @@ def test_the_gates_refuse_too_much_too_little_twice_and_after_unpaid_interest(wo
                          {"verb": "CENSO", "where": "farm", "amount": 50}, e.turn)[0]
 
 
+def test_unpaid_interest_on_one_censo_shuts_the_convent_to_every_other_building(world):
+    """QA 2026-12-17, F2: the rate gate, on a house with three buildings it may pledge (the order above was refused at
+    standing whatever the rate gate did)."""
+    e = world
+    name = "Compañía de Algodón"
+    assert aa.apply(e, name, "CENSO telar 100", e.turn)[0]
+    c = e.censos.of(name)[0]
+    c["arrears"] = 5.0
+    act = aa.parse_action("CENSO sastrería 50")
+    ok, msg = aa._censo(e, _house(e, name), name, aa._npc_buildings(_house(e, name)), act, e.turn)
+    assert not ok and act["_gate"] == "rate" and "debe 5 pesos" in msg
+    c["arrears"] = 0.0
+    assert aa.apply(e, name, "CENSO sastrería 50", e.turn)[0] and len(e.censos.of(name)) == 2
+
+
+def test_a_building_under_works_is_not_taken_in_pledge(world):
+    """QA 2026-12-17, F2."""
+    e = world
+    b = _telar(e)
+    b.work = {"kind": "repair", "turns_left": 2}
+    assert censos.unfit(b) is not None
+    ok, msg = aa.apply(e, MILL_HOUSE, "CENSO telar 100", e.turn)
+    assert not ok and not e.censos.of(MILL_HOUSE)
+    assert "CENSO" not in aa.orders_open(e, MILL_HOUSE)["verbs"]
+    b.work = None
+    assert aa.apply(e, MILL_HOUSE, "CENSO telar 100", e.turn)[0]
+
+
+def test_the_rate_is_the_legal_censo_a_year(world):
+    assert config.CENSO_RATE * config.TURNS_PER_YEAR == pytest.approx(0.0714)
+
+
 def test_the_convent_lends_only_what_its_fund_holds(world):
     e = world
     e.censos.fund = 40.0
@@ -236,7 +268,9 @@ def test_a_quiebra_seizes_the_pledged_building_and_the_censo_is_not_written_off(
     h.gold, h.bankrupt = -200.0, True
     e._credit_step(e.turn)
     assert c["status"] == "seized" and c["why"] == "quiebra" and c["building"] not in h.buildings
-    assert not any(ev.get("kind") == "written_off" and ev.get("borrower") == MILL_HOUSE for ev in e.politics.events)
+    # not written off: what the house owed rides on the remate, to be paid from its price (QA 2026-12-17, F2)
+    r = next(r for r in e.censos.remates.values() if r["censo"] == c["id"])
+    assert r["status"] == "open" and r["from"] == MILL_HOUSE and r["principal"] == c["principal"] and r["arrears"] == c["arrears"]
 
 
 def test_a_building_under_works_is_taken_when_its_work_ends(world):
@@ -330,6 +364,70 @@ def test_a_rule_house_of_that_trade_bids_the_floor(world):
     assert OTHER_MILL in r["bids"] and r["bids"][OTHER_MILL]["price"] >= r["floor"]
 
 
+def test_a_seized_building_keeps_no_order_of_its_old_house_nor_of_the_time_it_stood_idle(world):
+    """QA 2026-12-17, F2: the seizure and the sale each clear the building's standing orders."""
+    e = world
+    c = _take(e, amount=160)
+    h, b = _house(e, MILL_HOUSE), c["building"]
+    def give_orders():
+        b.player_worker_target, b.player_price_targets, b.player_input_orders = 3, {"textiles": 9.0}, {"cotton": 5}
+        aa._overrides[(id(b), "workers", "")] = (3.0, 10 ** 9)
+        aa._overrides[(id(b), "price", "textiles")] = (9.0, 10 ** 9)
+    def no_orders():
+        assert b.player_worker_target is None and not b.player_price_targets and not b.player_input_orders
+        assert not any(k[0] == id(b) for k in aa._overrides)
+    give_orders()
+    h.gold, h.bankrupt = -200.0, True
+    aa.censo_collect(e, e.turn)
+    h.bankrupt, h.gold = False, 0.0
+    r = next(r for r in e.censos.remates.values() if r["censo"] == c["id"])
+    no_orders()
+    give_orders()                                                # what the building might carry while it waits
+    rich = _house(e, RICH)
+    rich.gold = 50000.0
+    assert aa.apply(e, RICH, "BID remate-{} {}".format(r["id"], int(r["floor"]) + 200), e.turn)[0]
+    aa.censo_collect(e, r["closes"])
+    assert r["status"] == "sold" and b in rich.buildings
+    no_orders()
+
+
+def test_bid_refuses_an_unknown_remate_a_merchant_and_a_house_that_runs_a_players_building(world):
+    """QA 2026-12-17, F2: BID remate-<n>'s legality and standing."""
+    e = world
+    _c, r = _seized(e)
+    rich = _house(e, RICH)
+    rich.gold = 50000.0
+    ok, msg = aa.apply(e, RICH, "BID remate-999 500", e.turn)
+    assert not ok and "no remata" in msg
+    ok, msg = aa.apply(e, "El Contrabandista", "BID remate-{} {}".format(r["id"], int(r["floor"]) + 1), e.turn)
+    assert not ok and "El Contrabandista" not in r["bids"]
+    rich.buildings[0].is_player_owned = True
+    try:
+        ok, msg = aa.apply(e, RICH, "BID remate-{} {}".format(r["id"], int(r["floor"]) + 1), e.turn)
+        assert not ok and "sólo una casa que dirige" in msg and RICH not in r["bids"]
+    finally:
+        rich.buildings[0].is_player_owned = False
+    assert aa.apply(e, RICH, "BID remate-{} {}".format(r["id"], int(r["floor"]) + 1), e.turn)[0]
+
+
+@pytest.mark.parametrize("how", ["failed", "short of cash"])
+def test_the_best_bidder_that_has_failed_or_cannot_pay_at_the_close_is_passed_over(world, how):
+    """QA 2026-12-17, F2."""
+    e = world
+    _c, r = _seized(e)
+    rich, other = _house(e, RICH), _house(e, OTHER_MILL)
+    rich.gold, other.gold = 5000.0, 5000.0
+    floor = int(r["floor"] + 1)
+    assert aa.apply(e, OTHER_MILL, "BID remate-{} {}".format(r["id"], floor), e.turn)[0]
+    assert aa.apply(e, RICH, "BID remate-{} {}".format(r["id"], floor + 50), e.turn)[0]
+    if how == "failed":
+        rich.bankrupt = True
+    else:
+        rich.gold = 10.0
+    e.censos.step(e, r["closes"])
+    assert r["status"] == "sold" and r["winner"] == OTHER_MILL and r["building"] in other.buildings
+
+
 # ---------------------------------------------------------------------------- REDIMIR
 def test_redimir_pays_the_principal_and_the_interest_owed_and_frees_the_building(world):
     e = world
@@ -353,6 +451,35 @@ def test_redimir_needs_the_cash(world):
     _house(e, MILL_HOUSE).gold = 50.0
     ok, msg = aa.apply(e, MILL_HOUSE, "REDIMIR telar", e.turn)
     assert not ok and "cuesta 160" in msg
+
+
+def test_redimir_is_refused_with_censos_off(world, monkeypatch):
+    """QA 2026-12-17, F2."""
+    e = world
+    c = _take(e, amount=160)
+    _house(e, MILL_HOUSE).gold = 1000.0
+    monkeypatch.setattr(config, "CENSOS_ON", False)
+    ok, msg = aa.apply(e, MILL_HOUSE, "REDIMIR telar", e.turn)
+    assert not ok and "no hay censos" in msg and c["status"] == "open"
+
+
+# ---------------------------------------------------------------------------- the briefing's bound
+def test_the_briefing_shows_the_censos_nearest_to_seizure_and_counts_the_rest(world, monkeypatch):
+    """QA 2026-12-17, F1: one line and one REDIMIR per censo had no cap. CENSO_BRIEF_MAX are shown, the nearest to
+    seizure first, each with its REDIMIR; the rest are counted in one line."""
+    monkeypatch.setattr(config, "CENSO_BRIEF_MAX", 1)
+    e = world
+    name = "Compañía de Algodón"
+    _house(e, name).gold = 5000.0
+    for where in ("telar", "sastrería", "algodonal"):
+        assert aa.apply(e, name, "CENSO {} 30".format(where), e.turn)[0]
+    late = next(c for c in e.censos.of(name) if c["place"] == "sastrería")
+    late["arrears"] = 1.0
+    L = censos.lines_for(e, name)
+    assert [l for l in L if l.startswith("  Censo on your")] == [L[0]] and "sastrería" in L[0] and "1 unpaid" in L[0]
+    assert "...and 2 more censos, 60 pesos in all, 0 unpaid." in L[1]
+    help_ = aa.orders_open(e, name)["help"]
+    assert sum('"verb":"REDIMIR"' in l for l in help_) == 1 and any('"where":"sastrería"' in l for l in help_)
 
 
 # ---------------------------------------------------------------------------- rule houses

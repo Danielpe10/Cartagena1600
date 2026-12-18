@@ -2007,7 +2007,7 @@ AGUADOR_PRICE_MULT:     float = 2.0
 CENSOS_ON:                  bool  = True
 CENSO_LENDER:               str   = "Convento de San Francisco"   # (?) the Franciscans, in the city since the 1550s; as lender a game choice
 CENSO_FUND_START:           float = 3000.0   # the convent's fund at the start of a world (E52): counted in the money stock
-CENSO_RATE:                 float = 0.0714 / 4   # a turn: the legal censo, 7.14% a year until 1608 ("a 14 el millar"), at 4 turns a year
+CENSO_RATE:                 float = 0.0714 / 4   # a turn: the legal censo, 7.14% a year until 1608 ("a 14 el millar"); 4 is TURNS_PER_YEAR, set below (a test holds them together)
 CENSO_MIN:                  float = 25.0     # the smallest censo the convent takes
 CENSO_MAX_SHARE:            float = 0.50     # of the building's appraisal
 CENSO_FIELD_VALUE:          float = 50.0     # a farm's field in the appraisal (its works are valued as the licence values them)
@@ -2036,6 +2036,8 @@ CENSO_RULE_MAX_OPEN:        int   = 1
 CENSO_RULE_INCOME_TURNS:    int   = 8        # two years
 CENSO_RULE_REDEEM_KEEP:     float = 800.0
 CENSO_OFFER_MAX:            int   = 2        # remates offered in one house's briefing
+CENSO_BID_STEP:             float = 1.0      # pesos: the least a briefing offers above the best bid, and a remate's least floor
+CENSO_BRIEF_MAX:            int   = 2        # censos a briefing shows, the nearest to seizure first (with their REDIMIR); the rest are counted (QA 2026-12-17, F1)
 
 # ── People and families (people.py; docs/AGENTS_AND_WORLD.md section 10) ─────────────────────
 # The calendar's clock (ruling E13). Read by the people module, the Cabildo, the residencia, the yearly
