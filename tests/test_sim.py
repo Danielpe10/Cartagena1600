@@ -1214,6 +1214,7 @@ def test_the_journal_is_set_aside_when_it_grows_too_large(tmp_path):
     assert len(kept) == 2 and "run 3" in (tmp_path / kept[-1]).read_text(encoding="utf-8")
 
 
+@pytest.mark.slow
 def test_the_briefing_worst_case_with_an_auction_open_and_many_offers_stays_inside_its_budget(monkeypatch):
     """PR #12 note, finding 3: the budget was checked on one sample with no headroom, and
     the open offers in the letters section had no cap. Worst case: the 1586 start with
@@ -1381,6 +1382,7 @@ def _fiel_for_the_bound(e, cast, houses, officer=None):
                              "turn": e.turn, "due": e.turn + 1000, "status": "open", "bribe": None, "_bound": True}
 
 
+@pytest.mark.slow
 @pytest.mark.parametrize("found", [False, True])
 def test_the_briefing_with_every_list_full_stays_inside_its_budget(monkeypatch, found):
     """QA 2026-12-04, finding 4: the budget's 'bound' was a sample; the debts, the cases and the
