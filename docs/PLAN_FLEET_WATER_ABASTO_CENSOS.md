@@ -1,6 +1,6 @@
 # Cartagena 1600 — the fleet's people, water, the abasto and censos: a plan
 
-**Status:** plan, 2026-12-16. Daniel's answers of the same day are rulings E41-E44 (§6). **Step 1 merged** (pull request 95, with promotion per head, E45-E47). **Step 3 built** on branch `abasto-obligado` (Daniel asked for it before step 2, 2026-12-17; it did not need water's inspection, since the Fiel Ejecutor is not built yet); E48. **Step 2 built** on branch `water-aljibes` (2026-12-17; the builder's readings below §3, for Daniel). **Step 4 built** on branch `censos`, stacked on `water-aljibes` (2026-12-17; E52; as built below §5). · **Owner:** Workstream A (simulation) · **Read with:** `ECONOMY_REVIEW_2026-12-09.md` §8b (the obligado), `SOCIETY_FAITH_INQUISITION.md` S4 (censos, capellanías), `NEEDS_DESIGN.md` (needs satisfied by goods), `UNITS_AND_TIME.md` (a turn is a week of market and a season of calendar, E13).
+**Status:** plan, 2026-12-16. Daniel's answers of the same day are rulings E41-E44 (§6). **Step 1 merged** (pull request 95, with promotion per head, E45-E47). **Step 3 built** on branch `abasto-obligado` (Daniel asked for it before step 2, 2026-12-17; it did not need water's inspection, since the Fiel Ejecutor is not built yet); E48. **Step 2 merged** (pull request 100, 2026-12-17; the builder's readings below §3). **Step 4 merged** (pull request 101, 2026-12-17; E52, E53; as built below §5). All four steps are on `main`. · **Owner:** Workstream A (simulation) · **Read with:** `ECONOMY_REVIEW_2026-12-09.md` §8b (the obligado), `SOCIETY_FAITH_INQUISITION.md` S4 (censos, capellanías), `NEEDS_DESIGN.md` (needs satisfied by goods), `UNITS_AND_TIME.md` (a turn is a week of market and a season of calendar, E13).
 
 **Where it came from.** A review of a world-building bible for Cartagena c. 1600 (2026-12-16, in session). Of its ideas Daniel chose four: the convents as the city's bank (*censos*), the city that doubles when the galleons are in (*tiempo de galeones*), the meat supply and its price-fixing (*abasto*), and water from cisterns (*aljibes*).
 
@@ -77,7 +77,7 @@ Built **now, before S4 and the tribunal** (E41), with a lender of 1600: a conven
 - **Why it matters.** A long, cheap loan for houses short of cash but holding buildings; a failure with a visible cause. `tools/agent_eval.py` measures houses bankrupt by turn 100 before and after.
 - **Verbs.** `CENSO <building> <amount>`, `REDIMIR <censo>`; rule houses take one when short of cash with an unpledged building.
 
-**As built** (branch `censos`, 2026-12-17; ruling E52; `c1600/systems/censos.py`, tests `tests/test_censos.py`; the journal's entry of 2026-12-17, censos):
+**As built** (pull request 101, merged 2026-12-17; rulings E52, E53; `c1600/systems/censos.py`, tests `tests/test_censos.py`; the journal's entry of 2026-12-17, censos):
 - **The convent is a fund, not a house** (E52): `sim.censos`, founded with the world at `CENSO_FUND_START` (3,000 pesos), counted in `money_stock`. A world saved before censos, or run with them off, gets its fund on its first turn with them on, from outside (ledger `CAMPO`). The lender is named `CENSO_LENDER`, the Convento de San Francisco (?).
 - **The pledge.** Up to `CENSO_MAX_SHARE` (half) of the building's appraisal: its works at base prices in its material, as the licence values them, a damaged one at half, and a farm's fields at `CENSO_FIELD_VALUE` (50) each. A telar is appraised at 350, a farm of 5 fields in thatch at 325. Not a bodega (it holds other houses' goods), not a cistern (one a house, E51), not a ruin, not a building under works, not a player's. One censo a building; none while interest on another is unpaid.
 - **Interest** `CENSO_RATE` a turn (7.14% a year), paid before the house keeps a float (`CENSO_PAY_RESERVE` 0): half to the clergy (middle stratum), half to church works (poor stratum). None while the slow clock is held.
@@ -94,6 +94,7 @@ Built **now, before S4 and the tribunal** (E41), with a lender of 1600: a conven
 | E42 | How many people does the fleet bring? | 4,000 to start ("4000+ok") |
 | E43 | Water a traded good or a city gauge? | A good ("good") |
 | E44 | The abasto for meat only, or meat and bread? | Meat, "but we need to scope to be for more goods": the machinery serves any staple |
+| E53 | (2026-12-17) Censos as built: two more houses out of business a seed, the token budgets, the fund in the city's money, the first guesses? | "acceptable", "ok", "yes", "ok" |
 
 ## 7. Facts to check from the bible before they enter the game
 
