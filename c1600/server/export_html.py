@@ -163,13 +163,14 @@ def _color(archetype: str) -> str:
 def _convent_card(log: list):
     """The convent's card for the city tab (censos.report): its fund and what is lent out over the run, the totals,
     the censos still open and the remates not sold. A building in an open remate belongs to no house, so this is the
-    only place the report shows it. Returns (the card's HTML, the chart's data as JSON); a short note with censos off."""
+    only place the report shows it. Returns (the card's HTML, the chart's script); a short note and no script with
+    censos off. The script is kept here, not in build_html, so that function does not grow (the crew's acknowledged item K10)."""
     from c1600.systems import censos as _censos
     r = _censos.report(log)
     title = '<div class="section-title">Censos del Convento</div>'
     if r is None:
         return ('<div class="card">' + title + '<div style="font-size:0.8rem;color:var(--ink-light);font-style:italic">'
-                'Sin censos en esta partida.</div></div>'), "null"
+                'Sin censos en esta partida.</div></div>'), ""
     esc, t = _html.escape, r["totals"]
     row = 'padding:0.25rem 0;border-bottom:1px solid var(--border);font-size:0.78rem'
     note = '<div style="font-size:0.8rem;color:var(--ink-light);font-style:italic">{}</div>'
@@ -177,7 +178,7 @@ def _convent_card(log: list):
             'margin:1rem 0 0.6rem">{}</div>')
     censos_html = "".join(
         f'<div style="{row}">{esc(c["house"])} — {esc(c["place"])}: <b>{float(c["principal"]):.0f}</b> PoE'
-        + (f' · <span style="color:#c0392b">{float(c["arrears"]):.0f} sin pagar</span>' if float(c["arrears"]) > 0.005 else "")
+        + (f' · <span style="color:#c0392b">{float(c["arrears"]):.0f} sin pagar</span>' if _censos.in_arrears(c) else "")
         + '</div>' for c in r["censos"]) or note.format("Ningún censo abierto.")
     remates_html = "".join(
         f'<div style="{row}">{_censos.REMATE}{m["id"]}: {esc(m["place"])} que fue de {esc(m["from"])} · postura '
@@ -195,12 +196,24 @@ def _convent_card(log: list):
         f'<div style="font-size:0.78rem;color:var(--ink-light);margin-bottom:1rem">En la partida: prestado {t["lent"]:.0f}, '
         f'redimido {t["redeemed"]:.0f}, réditos {t["interest"]:.0f} (clero {t["clergy"]:.0f}, obras de la iglesia '
         f'{t["works"]:.0f}); tomados {t["seized"]:.0f}, vendidos en remate por {t["sold"]:.0f} ({t["to_owners"]:.0f} '
-        f'a los antiguos dueños, {t["loss"]:.0f} perdidos por el fondo).</div>'
+        f'a los antiguos dueños); el fondo perdió {t["loss"]:.0f}.</div>'
         '<div class="chart-title">Fondo y prestado (PoE)</div>'
         '<div class="chart-wrap"><canvas id="conventChart"></canvas></div>'
         + head.format("CENSOS ABIERTOS") + censos_html
         + head.format("REMATES SIN VENDER") + remates_html + '</div>')
-    return card, _js(r["series"])
+    script = (
+        '// the fund of the convent and what it has lent out (censos)\n'
+        'const CONVENT_SERIES = ' + _js(r["series"]) + ';\n'
+        'if (document.getElementById("conventChart")) _mkChart(document.getElementById("conventChart"), {\n'
+        '  type: "line",\n'
+        '  data: { labels: CONVENT_SERIES.map(p => p.turn), datasets: [\n'
+        '    { label: "Fondo del convento", data: CONVENT_SERIES.map(p => p.fund), borderColor: "#7d5a8c",\n'
+        '      backgroundColor: "rgba(125,90,140,0.12)", borderWidth: 2, pointRadius: 0, fill: true, tension: 0.2 },\n'
+        '    { label: "Prestado en censos", data: CONVENT_SERIES.map(p => p.lent_out), borderColor: "#c9922a",\n'
+        '      borderWidth: 2, pointRadius: 0, fill: false, tension: 0.2 } ] },\n'
+        '  options: { ...baseOpts, scales: { x: { ...baseOpts.scales.x }, y: { ...baseOpts.scales.y, min: 0 } } }\n'
+        '});\n')
+    return card, script
 
 
 def build_html(log: list, agents: list, market, town, governor) -> str:
@@ -603,8 +616,7 @@ def build_html(log: list, agents: list, market, town, governor) -> str:
         )
     )
 
-    # The convent's book (censos.py): its fund, what is lent, open censos and unsold remates
-    _convent_html, convent_json = _convent_card(log)
+    _convent_html, _convent_script = _convent_card(log)          # the convent's book (censos.py)
 
     # Player controls initial values (from last applied directives)
     _last_dir    = _ftgov.get("directives", {})
@@ -1556,9 +1568,7 @@ body {{
   </div>
 </div>
 
-<!-- ── The convent's censos (censos.py) ─────────────────────────────── -->
 {_convent_html}
-
 </div><!-- /page-ciudad -->
 
 <!-- ═══════════════════ TAB 4: FACCIONES ════════════════════════ -->
@@ -1832,7 +1842,6 @@ const POP_SERIES       = {pop_json};
 const CAPACITY_SERIES  = {capacity_json};
 const HAPPINESS_DATA   = {happiness_json};
 const BUILD_FUND_SERIES= {build_fund_json};
-const CONVENT_SERIES   = {convent_json};
 
 Chart.defaults.font.family = "'IM Fell English', Georgia, serif";
 Chart.defaults.color       = "#5c3d2e";
@@ -2472,29 +2481,7 @@ _mkChart(document.getElementById("buildFundChart"), {{
   }}
 }});
 
-// ── Ciudad: the convent's fund and what it has lent out (censos) ─
-if (CONVENT_SERIES && document.getElementById("conventChart")) {{
-  _mkChart(document.getElementById("conventChart"), {{
-    type: "line",
-    data: {{
-      labels: CONVENT_SERIES.map(p => p.turn),
-      datasets: [
-        {{ label: "Fondo del convento", data: CONVENT_SERIES.map(p => p.fund),
-           borderColor: "#7d5a8c", backgroundColor: "rgba(125,90,140,0.12)", borderWidth: 2, pointRadius: 0, fill: true, tension: 0.2 }},
-        {{ label: "Prestado en censos", data: CONVENT_SERIES.map(p => p.lent_out),
-           borderColor: "#c9922a", borderWidth: 2, pointRadius: 0, fill: false, tension: 0.2 }},
-      ]
-    }},
-    options: {{
-      ...baseOpts,
-      scales: {{
-        x: {{ ...baseOpts.scales.x }},
-        y: {{ ...baseOpts.scales.y, min: 0 }}
-      }}
-    }}
-  }});
-}}
-
+{_convent_script}
 // ── Governor control panel updater ───────────────────────────────
 function updateGovPanel(idx) {{
   const gov = LOG[idx].governor || {{}};
