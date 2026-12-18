@@ -3369,7 +3369,7 @@ class SimEngine:
         ranked = sorted(self.agents, key=lambda a: a.gold, reverse=True)
         buf.write("  RANKING (by gold)\n")
         for i, a in enumerate(ranked, 1):
-            status  = "BANKRUPT" if a.bankrupt else "active"
+            status  = "BANKRUPT" if a.bankrupt else ("no building" if isinstance(a, Casa) and not a.buildings else "active")
             peak    = max(a.gold_history)    if a.gold_history    else 0
             avg_rev = (
                 sum(a.revenue_history) / len(a.revenue_history)

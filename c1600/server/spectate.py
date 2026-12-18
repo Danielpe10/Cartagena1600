@@ -264,6 +264,8 @@ def _errands(tl: dict) -> Dict[str, Tuple[str, Coord, str]]:
                          "negocia en el mercado ({:.0f} PoE)".format(traded[name]))
         elif a.get("agent_type") == "merchant":
             out[name] = ("dock", _pick(_POOLS["dock"], name, turn), "vigila el muelle")
+        elif no_building(a):                                   # its last building seized or sold: not at work (c16-tracer F1)
+            out[name] = ("home", home, "sin edificio: vive de su caja")
         else:
             out[name] = ("work", home, "trabaja en su casa")
     return out
@@ -275,6 +277,40 @@ def _errands(tl: dict) -> Dict[str, Tuple[str, Coord, str]]:
 
 # Engine pseudo-parties, as the audience should read them
 _PARTY = {"TOWN": "la ciudad", "MERCADO": "el mercado", "ENDOWMENT": "la subsistencia", "CROWN": "la Corona"}
+
+
+def no_building(a: dict) -> bool:
+    """A house (not a merchant) that holds no building: it is not bankrupt, and it has nothing to work (a censo's
+    building seized, say). c16-tracer 2026-12-17, F1: it read as "trabaja en su casa"."""
+    return a.get("agent_type") != "merchant" and isinstance(a.get("buildings"), list) and not a["buildings"] \
+        and not a.get("bankrupt")
+
+
+TICKER_LINES = 8          # world events a turn shows in the ticker
+TICKER_CHARS = 140        # a line longer than this is cut at a word, with an ellipsis
+
+
+def ticker(events: List[dict], n: int = TICKER_LINES) -> List[str]:
+    """The ticker's lines: n at most, shared out by kind of event (its name and kind) one of each in turn, so one kind
+    of news cannot crowd out the rest; shown in the log's order. c16-tracer 2026-12-17, F2: the first 8 of the log
+    were kept, and the convent's events, written last, seldom reached the ticker."""
+    by: Dict[Any, List[Tuple[int, dict]]] = {}
+    for i, e in enumerate(events):
+        if e.get("name") not in ("CROWN",):
+            by.setdefault((e.get("name"), e.get("kind")), []).append((i, e))
+    pick: List[Tuple[int, dict]] = []
+    k = 0
+    while len(pick) < n and any(k < len(v) for v in by.values()):
+        pick.extend(v[k] for v in by.values() if k < len(v))
+        k += 1
+    return [_event_line(e) for _, e in sorted(pick[:n], key=lambda x: x[0])]
+
+
+def _clip(text: str, n: int = TICKER_CHARS) -> str:
+    """A ticker line at most n characters, cut at a word (c16-tracer F2: "... postura 23" was a cut figure)."""
+    if len(text) <= n:
+        return text
+    return text[:n - 1].rsplit(" ", 1)[0].rstrip(" ,;:(") + "…"
 
 
 def _event_line(e: dict) -> str:
@@ -307,8 +343,8 @@ def _event_line(e: dict) -> str:
     desc = re.sub(r"^(Retorno flete|Reabastecimiento \(flete\)|Reabastecimiento)\s*:\s*", "", desc)   # the log's own labels
     desc = re.sub(r"\s*\(valor[^)]*\)?.*$", "", desc).rstrip(" ,;")                                     # and its bookkeeping
     if name in ("Importación", "Exportación"):
-        return desc[:140]
-    return "{}: {}".format(name, desc[:140]) if name else desc[:140]
+        return _clip(desc)
+    return _clip("{}: {}".format(name, desc)) if name else _clip(desc)
 
 
 def _empty_state() -> dict:
@@ -435,7 +471,7 @@ def _build_state(tl: dict, since: int) -> dict:
     trades = sorted(tl.get("trades") or [],
                     key=lambda t: -float(t.get("qty", 0) or 0) * float(t.get("price", 0) or 0))[:6]
     fleets = tl.get("fleets") or []
-    events = [_event_line(e) for e in (tl.get("events") or []) if e.get("name") not in ("CROWN",)][:8]
+    events = ticker(tl.get("events") or [])
 
     return {
         "turn": tl.get("turn", 0),
