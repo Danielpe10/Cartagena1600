@@ -607,6 +607,56 @@ top bar cut at 1366 by 768. And for Daniel: what A1 still lacks from the isometr
 houses, the errand in a tag, off-picture lines at the foot) and whether `panel=0` should also hide the top bar,
 ticker and money numbers.
 
+## The labels kept apart, and the night crowd going in (studio QA follow-up, Daniel: "go ahead with the label and night crowd fixes")
+
+**Labels (A1; QA A1-A2, findings 2 and 7).** One layout for every bubble, name tag and money number, each frame:
+- **Order.** The followed person's bubble goes first, then the other bubbles, oldest first, so a line already up keeps its place. Then the tags, nearest first, then the money numbers, oldest first.
+- **Inside the picture.** Everything is kept whole inside the picture, top and foot as well as the sides. A bubble's pointer still points at its speaker when the box has to move sideways.
+- **A bubble that would land on another** is lifted above it by at most 110 px, and its pointer is drawn longer.
+- **A bubble with no room waits its turn, with its time held.** This is the isometric page's queue. It gives up after 12 s; the card still carries the line.
+- **A tag with no room is not drawn.** The bubble carries the speaker's name.
+- **A money number** waits until its place is clear, then rises over its own house's bubble if one is up, and over any label that comes up in its way.
+- **The top bar.** The city's figures no longer shrink; the status line gives way with "…". Below 1700 px the bar is set smaller, and below 1450 px the city's name goes.
+
+The numbers are in `studio/voxels.json`: `camera.label_lift`, `label_wait` and `coin_wait`.
+
+Measured on my own server (1600 layer, offline brain), every 0.2 s (`labels_crowd_after_fix.json`):
+
+| Run | Samples | Bubble over bubble | Over an edge | Anything else overlapping | Top bar over |
+|---|---|---|---|---|---|
+| The plaza, 3 s a turn, up to 6 bubbles at once | 450 | 0 (QA: 72 of 784) | 0 (QA: 209 of 784) | 0 | 0 |
+| Follow camera, 12 s a turn | 750 | 0 (QA: 19 of 1,354) | 0 | 0 | 0 (QA: 1,061 of 1,354) |
+| 1366 by 768, follow camera | 200 | 0 | 0 | 0 | 0 |
+
+The layout costs 0.15 ms a frame (`perf=1`), and the page held 60 fps.
+
+Pictures:
+- `75_labels_apart_plaza_3s_live.jpg`: six bubbles at once. Almacén del Barrio's is lifted over Empresa Tabacalera's, with a long pointer down to its speaker. The money numbers are clear of them.
+- `76_labels_1366_follow_live.jpg`: at 1366 by 768 every figure fits, and the status ends "siguiendo a Maese And…". The tag at the right edge ("Ingenio Balboa") is whole.
+
+**The night crowd (A4; QA A3-A4, finding 2).** At dusk a person used to walk to her own door, a random tile anywhere on the map. Now she goes in as on the isometric page, a few steps to the nearest door and a fade:
+- **A door** is a street tile beside a house, shop, church or hall that is standing, not a ruin, burnt house or site.
+- **The search** looks for a door within 6 steps. She hurries there at 1.5 times her pace.
+- **The deadline:** she is in after 2.5 s, or after a tenth of the turn if that is shorter, wherever she is by then. At 12 s a turn the night lasts only about 3 s, so the deadline there is 1.2 s.
+- **The fade:** she fades out over 0.5 s. In the morning she fades in at the same door.
+- **Her stroll** still keeps near her first door, so the town does not drain towards the middle.
+- **The page's count** (`data-crowd`) now also says how many stand at the stalls now ("stalls N"). The "5 to 9 at the stalls" in the A4 section above counted those drawn to the stalls, wherever they stood, as QA said.
+
+Measured live at the stream's pace (`speed=12&pull=1,0,1`, the plaza, 96 s, 8 turns). The rule wants 18 of 60 out at night: the ranks under the night's share of 0.25, with contentment forced to 1.
+
+| Hour of the turn | Out, mean (min to max) | Standing at the stalls, mean |
+|---|---|---|
+| Day | 60 (58 to 60) | 18.1 |
+| Dusk, 0.66 to 0.84 | 50.7 (33 to 60) | 16.9 |
+| Early night, 0.84 to 0.92 | 27.8 (20 to 36) | 10.3 |
+| Late night, after 0.92 | 19.0 (18 to 22) | 8.2 |
+
+QA measured 34 to 37 out at night on the same settings. `77_crowd_noon_vs_night_12s_live.jpg` puts midday and late night (turn 0.94) side by side: the stalls go from a crowd to a few strollers and the heads of house.
+
+The 1586 layer, live with the server's own figures (`speed=12`, 96 s, turns 2 to 9, contentment 0.46): 35.9 out by day where the rule wants 36, and 11.5 (10 to 13) late at night where it wants 12. QA measured 16 to 18 at night. Its ruins give fewer doors; with no door near, she goes in where she stands.
+
+Not done here: findings 4, 5, 6, 8 and 9 of the A1-A2 note (the help line over the picture among them), pictures 41, 42 and 45, and the burnt roofs are still open. Not through studio QA.
+
 ## Not done
 
 - Plot, ochre and rose walls, white and blue walls: each waits on a ruling of Daniel's (the QA note,

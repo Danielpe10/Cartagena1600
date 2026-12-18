@@ -1696,7 +1696,7 @@
     }
   },
   "camera": {
-    "about": "The follow camera (plan step 2.5; key c, or ?follow=1). 'distance' is how far the eye stands from the one it follows, in picture tiles; 'height' how high it looks from (0 is level, 1.15 is the city view's angle); 'dwell_s' how long it stays with one speaker before it may go to the next; 'ease' how quickly it keeps up with one who walks; 'bubble_s' how long a spoken line stays up. It glides to the next one however far (Daniel, 2026-12-16): at 'glide_speed' tiles a second, in no less than 'glide_min_s' and no more than 'glide_max_s' seconds, rising on the way by 'glide_lift' of the distance, at most 'glide_lift_max' tiles, so that a long move is a flight over the city and not a rush along the street. The stay and the line's time count from when it arrives.",
+    "about": "The follow camera (plan step 2.5; key c, or ?follow=1). 'distance' is how far the eye stands from the one it follows, in picture tiles; 'height' how high it looks from (0 is level, 1.15 is the city view's angle); 'dwell_s' how long it stays with one speaker before it may go to the next; 'ease' how quickly it keeps up with one who walks; 'bubble_s' how long a spoken line stays up. It glides to the next one however far (Daniel, 2026-12-16): at 'glide_speed' tiles a second, in no less than 'glide_min_s' and no more than 'glide_max_s' seconds, rising on the way by 'glide_lift' of the distance, at most 'glide_lift_max' tiles, so that a long move is a flight over the city and not a rush along the street. The stay and the line's time count from when it arrives. Labels: a bubble that would land on another is lifted above it by at most 'label_lift' pixels, its pointer drawn longer; with no room it waits its turn, its time held, for at most 'label_wait' seconds. A money number waits at most 'coin_wait' seconds for a clear place before it is dropped.",
     "distance": 11,
     "height": 0.7,
     "dwell_s": 8,
@@ -1706,7 +1706,10 @@
     "glide_min_s": 1.2,
     "glide_max_s": 6,
     "glide_lift": 0.3,
-    "glide_lift_max": 60
+    "glide_lift_max": 60,
+    "label_lift": 110,
+    "label_wait": 12,
+    "coin_wait": 3
   },
   "weather": {
     "about": "Rain and waves in the 3D view, after the 2D stream view's effects (docs/FX_PLAN.md stages 1 and 4): the same wind and the same squalls from the state's weather. 'rain': 'streaks' is how many fall at a full squall; 'color' and 'opacity' their look; 'length' a streak's length and 'fall' how many times a second one falls the height of the rain, both as shares of that height; 'slant' how far they lean in still air and 'slant_wind' how much more in a full wind; 'box_max' the widest the rain is drawn round what the eye looks at, in tiles; 'grey_from' the strength from which a squall brings the rainy light; 'hurry' how much faster people walk in a full squall. 'waves': 'glints' is how many glints lie on the water round what the eye looks at, in a square of between 'box_min' and 'box_max' tiles by how far the eye stands; 'color', 'opacity', 'width' their look; 'period_s' how long one lasts; 'drift' how far it travels downwind in that time, in tiles. Placeholders until Daniel approves them. 'night' (the 2D view's night): it falls from 'fall' to 'full' as shares of the turn's day and lifts by 'dawn' of the next; 'sky', 'fog', 'moon', 'ambient', 'moon_power', 'sky_power' are the light at full night; 'lamp' the colour of a lit window or lantern; 'lit_share' the share of houses with someone home. 'pool' is the strength of the light a window or lantern throws on the ground, 'pool_window' and 'pool_lantern' its width in tiles. In 'rain', 'go_in' is the share of the townsfolk who go indoors in a full squall, 'splashes' how many drops show landing at once and 'splash' their width in tiles. 'movers': 'bob' is how far a ship rises and falls on the swell, in tiles; 'lean' how far a tree's top leans in still air and 'lean_wind' how much more in a full wind, as shares of its height. 'clouds' (cloud shadows): 'count' clouds in every 'span' tiles each way (few: most of the town in sun); 'strength' how much one darkens what is under it; they travel at 'speed' tiles a second in still air and 'speed_wind' more in a full wind. In 'night', 'door_lights' names the buildings with a lantern by the door and 'torches' the things with a torch; each gate has one once the wall stands. After studio QA (2026-12-16): in 'rain', 'height_max' is the tallest the rain is drawn, in tiles, and 'build_s' the seconds a squall takes to build or die in the view; 'sound.volume' is the ambience's level here, 0 to 1 (the 2D view's is 0.6, under its music; here there is no music).",
@@ -1820,7 +1823,7 @@
       }
     },
     "crowd": {
-      "about": "Crowds that follow the city in the 3D view (docs/VISTA_PLAN.md, A4), the isometric view's rules (docs/FX_PLAN.md, stage 2). From the turn's state.crowd: 'market' is the share of those out drawn to the stalls when the market's pull is full; 'wharf' the share drawn to the piers when the fleets come home, 'wharf_base' a few always there by day. 'night' is the share of the crowd out at night; 'gloom' the share out when the city is at its unhappiest, at contentment 'sad' or below, and everyone out at 'glad' or above. 'spot_r' is how far round a stall, pier, shed or crane its crowd mills, 'ship_r' round a ship moored at a pier, in tiles. 'trips' is how many walks across town set out a frame. Rain sends people in by weather.rain.go_in. Placeholders until Daniel approves them.",
+      "about": "Crowds that follow the city in the 3D view (docs/VISTA_PLAN.md, A4), the isometric view's rules (docs/FX_PLAN.md, stage 2). From the turn's state.crowd: 'market' is the share of those out drawn to the stalls when the market's pull is full; 'wharf' the share drawn to the piers when the fleets come home, 'wharf_base' a few always there by day. 'night' is the share of the crowd out at night; 'gloom' the share out when the city is at its unhappiest, at contentment 'sad' or below, and everyone out at 'glad' or above. 'spot_r' is how far round a stall, pier, shed or crane its crowd mills, 'ship_r' round a ship moored at a pier, in tiles. 'trips' is how many walks across town set out a frame. Rain sends people in by weather.rain.go_in. Placeholders until Daniel approves them. Going in at dusk, as on the isometric page: a few steps to the nearest door and a fade. A door is a street tile beside a building whose sprite matches 'doors' and that stands (no ruin, burnt house or site); it is looked for within 'door_r' steps, 'in_trips' searches a frame. She walks there 'go_in_hurry' times her pace and is in after 'go_in_s' seconds at most, or 'go_in_turn' of the turn if that is shorter (at the stream's pace the night lasts about three seconds), wherever she is by then; she fades out, and in again in the morning at the same door, over 'fade_s' seconds.",
       "night": 0.25,
       "gloom": 0.45,
       "sad": 0.35,
@@ -1830,7 +1833,14 @@
       "wharf_base": 0.03,
       "spot_r": 2,
       "ship_r": 3,
-      "trips": 1
+      "trips": 1,
+      "doors": "^(casa|casona|bohio|rancho|choza|escritorio|taberna|posada|meson|panaderia|confiteria|taller|sastreria|botica|bodega|granero|tinglado|hacienda|iglesia|convento|hospital|cabildo|aduana|matadero|portales)",
+      "door_r": 6,
+      "in_trips": 12,
+      "go_in_hurry": 1.5,
+      "go_in_s": 2.5,
+      "go_in_turn": 0.1,
+      "fade_s": 0.5
     },
     "boats": {
       "about": "The bay's boats (docs/VISTA_PLAN.md, A5; the isometric page's numbers, docs/FX_PLAN.md stage 2). 'kinds' are the small boats; each crosses the bay at 'speed' tiles a second (a third more in a full wind) to open water within 'range' tiles of the harbour, at least 'clear' steps from it and 'shore' tiles off the land, and waits 'wait' seconds between; 'gap' tiles apart, and never closer than 'hull_pad' tiles hull to hull; 'clear_placed' tiles off a pier or a moored ship. From 'home_at' of the turn's day to 'out_at', and when the rain is over 'rain_home', each lies at its own mooring. A ship (a fleet home) sails in from 'lead_in' tiles beyond the map's edge at 'ship_speed', turning at most 'ship_turn' radians a second, keeping 'ship_deep' tiles off the land and 'ship_clear_placed' off what is placed; at most 'ship_max' at once; she stays 'ship_stay_s' seconds at her berth, then sails out. The small boats' moorings and errands keep 'lane_clear' tiles off her course in and 'berth_clear' off a berth; a second berth lies 'berth_apart' off the course. 'wake': pieces every 'every' tiles sailed (a ship 'every_ship'), spreading at 'spread' (a ship 'spread_ship') tiles a second, 'strength' how bright (a small boat's 'small' times that), 'life' (a ship 'life_ship') the seconds a piece lasts. 'lantern': the light a boat's lantern throws on the water by night, 'pool' tiles across (a ship 'pool_ship'), 'glow' how bright. Colours of the boats in 'ships'. ?boats=0: none; ?ship=1|2: a ship comes in now.",

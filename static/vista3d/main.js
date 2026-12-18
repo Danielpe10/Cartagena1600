@@ -1629,7 +1629,7 @@ function makeActor(name, kind, at, house) {
   g.position.set(a.x, 0, a.z);
   peopleDirty = true;
   if (house) {
-    a.tag = document.createElement('div'); a.tag.className = 'tag'; a.tag.textContent = name; $('labels').appendChild(a.tag);
+    a.tag = document.createElement('div'); a.tag.className = 'tag hide'; a.tag.textContent = name; $('labels').appendChild(a.tag);
   }
   actors.set(name, a);
   return a;
@@ -1649,7 +1649,14 @@ function spawnCrowd() {
    day, fewer at dusk and at night, fewer again when the town is unhappy; the rest go in at their own door. Of
    those out, some are drawn to the stalls and some to the piers, by the pulls, and mill there; the others stroll
    near home. Rain sends people in by its own rule, as before. Only walkable tiles are used: nobody on water or a
-   roof. Numbers in voxels.json, weather.crowd. ?crowd=N sets how many there are. */
+   roof. Numbers in voxels.json, weather.crowd. ?crowd=N sets how many there are.
+   Going in (studio QA of A4, 2026-12-17: at the stream's pace the night never emptied a busy market, because each
+   walked to her own door anywhere on the map): as on the isometric page, a few steps to the nearest door and a
+   fade. A door is a street tile beside a house, shop, church or hall that stands (weather.crowd.doors), found
+   within door_r steps; she hurries to it, and is in after go_in_s seconds at most (go_in_turn of the turn at a fast
+   pace, where the night is only a few seconds long), wherever she is by then. In the
+   morning she comes out of the same door. Her stroll still keeps near her first door (a.nest), so the town does
+   not drain towards the middle. */
 const CROWD_MARKET_SPRITES = /^(puesto|mercado)/, CROWD_WHARF_SPRITES = /^(muelle|tinglado|grua)/;
 let crowdPull = { market: 0.5, wharf: 0, content: 1 }, crowdSpots = null, crowdInit = false;
 function crowdGround() {                                            // each crowd's ground: every walkable tile round its stalls (or piers, sheds, cranes, ships at a pier)
@@ -1658,12 +1665,23 @@ function crowdGround() {                                            // each crow
     const c = p.c + i, rr = p.r + j;
     if (c >= 0 && rr >= 0 && c < COLS && rr < ROWS && walk[rr * COLS + c]) list.push([c, rr]);   // ground two pieces share counts twice
   } };
-  crowdSpots = { rev: MAP.rev, market: [], wharf: [] };
+  crowdSpots = { rev: MAP.rev, market: [], wharf: [], door: new Uint8Array(COLS * ROWS) };
   const P = MAP.placements || [], wharfs = P.filter(p => CROWD_WHARF_SPRITES.test(p.sprite)), lm = MAP.landmarks || {};
   for (const p of P) {
     if (CROWD_MARKET_SPRITES.test(p.sprite)) round(p, R, crowdSpots.market);
     else if (CROWD_WHARF_SPRITES.test(p.sprite)) round(p, R, crowdSpots.wharf);
     else if (p.ship && wharfs.some(q => Math.abs(q.c - p.c) < 8 && Math.abs(q.r - p.r) < 8)) round(p, RS, crowdSpots.wharf);   // moored at a pier: people go to meet it
+  }
+  crowdSpots.stalls = new Set(crowdSpots.market.map(([c, r]) => r * COLS + c));
+  const DOOR = new RegExp(K.doors || '^(casa|casona|bohio|rancho|choza|escritorio|taberna|posada|meson|panaderia|confiteria|taller|sastreria|botica|bodega|granero|tinglado|hacienda|iglesia|convento|hospital|cabildo|aduana|matadero|portales)');
+  for (const p of P) {                                               // every street tile beside a building one can go into: a door
+    if (!DOOR.test(p.sprite) || (p.stage && p.stage !== 'descuidada')) continue;   // nobody goes into a ruin, a burnt house or a site
+    const w = p.w || 1, d = p.d || 1;
+    for (let j = -1; j <= d; j++) for (let i = -1; i <= w; i++) {
+      if ((i < 0 || i >= w) === (j < 0 || j >= d)) continue;           // the four sides, not the corners or the plot
+      const c = p.c + i, rr = p.r + j;
+      if (c >= 0 && rr >= 0 && c < COLS && rr < ROWS && walk[rr * COLS + c]) crowdSpots.door[rr * COLS + c] = 1;
+    }
   }
   if (!crowdSpots.market.length && lm.market) round({ c: lm.market[0] * VS - 2, r: lm.market[1] * VS - 2, w: 5, d: 5 }, 0, crowdSpots.market);   // a map with no stalls
   if (!crowdSpots.wharf.length && lm.dock) round({ c: lm.dock[0] * VS - 2, r: lm.dock[1] * VS - 2, w: 5, d: 5 }, 0, crowdSpots.wharf);
@@ -1675,6 +1693,27 @@ function crowdOut(p) {                                               // the shar
   const c = Math.max(0, Math.min(1, (crowdPull.content - sad) / (glad - sad)));
   return day * (gloom + (1 - gloom) * c);
 }
+function doorPath(from, R) {                                         // the way to the nearest door within R steps ([] if she stands at one), or null
+  const door = crowdSpots.door; from = snapWalk(from);
+  const s = from[1] * COLS + from[0];
+  if (door[s]) return [];
+  const prev = new Map([[s, -1]]); let ring = [s];
+  for (let d = 0; d < R && ring.length; d++) {
+    const next = [];
+    for (const cur of ring) {
+      const cc = cur % COLS, cr = (cur / COLS) | 0;
+      for (const [dc, dr] of DIRS4) {
+        const nc = cc + dc, nr = cr + dr, n = nr * COLS + nc;
+        if (nc < 0 || nr < 0 || nc >= COLS || nr >= ROWS || !walk[n] || prev.has(n)) continue;
+        prev.set(n, cur);
+        if (door[n]) { const path = []; for (let k = n; k !== s; k = prev.get(k)) path.push([k % COLS, (k / COLS) | 0]); return path.reverse(); }
+        next.push(n);
+      }
+    }
+    ring = next;
+  }
+  return null;
+}
 function crowdTile(a) { return a.pool && a.pool.length ? a.pool[(rand() * a.pool.length) | 0] : null; }
 function updateCrowd(now) {
   if (!MAP || SHEET) return;
@@ -1683,18 +1722,36 @@ function updateCrowd(now) {
   const w = open && crowdSpots.wharf.length ? (K.wharf_base == null ? 0.03 : K.wharf_base) + (K.wharf == null ? 0.22 : K.wharf) * crowdPull.wharf : 0;
   const m = open && crowdSpots.market.length ? (K.market == null ? 0.4 : K.market) * crowdPull.market : 0;
   let trips = crowdInit ? (K.trips || 1) : 1e9;                      // a walk across town is a path search: one set out a frame
+  let doors = K.in_trips == null ? 12 : K.in_trips;                  // the search for a door is a short one: several a frame
+  const R = K.door_r == null ? 6 : K.door_r, GO = Math.min(K.go_in_s == null ? 2.5 : K.go_in_s, (K.go_in_turn == null ? 0.1 : K.go_in_turn) * SPEED) * 1000, FADE = (K.fade_s == null ? 0.5 : K.fade_s) * 1000;
+  const WALK = 1.1, HURRY = K.go_in_hurry == null ? 1.5 : K.go_in_hurry;
   for (const a of actors.values()) {
     if (a.house || !a.nest) continue;
     const want = a.rank < out;
     if (!want) {
       if (a.home3) continue;                                         // in already
-      if (!crowdInit) { a.home3 = true; a.x = a.nest[0] + 0.5; a.z = a.nest[1] + 0.5; a.path = []; continue; }
-      if (!a.goingIn) { if (trips-- <= 0) continue; a.goingIn = true; a.spot = undefined; a.pool = null; a.path = findPath([Math.floor(a.x), Math.floor(a.z)], a.nest, a.salt); a.wait = now; }
-      if (!a.path.length) { a.home3 = true; a.goingIn = false; }     // at her door: in
+      if (!crowdInit) { a.home3 = true; a.door = a.nest; a.x = a.nest[0] + 0.5; a.z = a.nest[1] + 0.5; a.path = []; continue; }
+      if (!a.goingIn) {
+        if (doors-- <= 0) continue;
+        const here = [Math.floor(a.x), Math.floor(a.z)], way = doorPath(here, R);
+        a.goingIn = true; a.spot = undefined; a.pool = null; a.growAt = 0; a.fadeAt = 0; a.wait = now;
+        a.path = way || []; a.door = way && way.length ? way[way.length - 1] : here;   // no door near: she goes in where she stands
+        a.inBy = now + (way ? GO : 0); a.speed = WALK * HURRY;
+      }
+      if (!a.fadeAt && (!a.path.length || now >= a.inBy)) { a.fadeAt = now; a.path = []; }   // at the door, or out of time: in
+      if (a.fadeAt) {
+        const f = 1 - (now - a.fadeAt) / FADE;
+        if (f > 0) a.g.scale.setScalar(f);
+        else { a.home3 = true; a.goingIn = false; a.fadeAt = 0; a.speed = WALK; a.g.scale.setScalar(1); }
+      }
       continue;
     }
-    if (a.home3) { a.home3 = false; a.x = a.nest[0] + 0.5; a.z = a.nest[1] + 0.5; a.path = []; a.wait = now + rand() * 1500; }   // out of her own door
-    a.goingIn = false;
+    if (a.home3) {                                                   // out of the door she went in at
+      const o = a.door || a.nest; a.home3 = false; a.x = o[0] + 0.5; a.z = o[1] + 0.5; a.path = []; a.wait = now + rand() * 1500;
+      if (crowdInit) { a.growAt = now; a.g.scale.setScalar(0.01); }
+    }
+    if (a.goingIn) { a.goingIn = false; a.fadeAt = 0; a.speed = WALK; a.g.scale.setScalar(1); }   // the morning came before she was in
+    if (a.growAt) { const f = (now - a.growAt) / FADE; if (f >= 1) { a.growAt = 0; a.g.scale.setScalar(1); } else a.g.scale.setScalar(Math.max(0.01, f)); }
     const spot = a.pull < w ? 'wharf' : a.pull < w + m ? 'market' : null;
     if (spot !== a.spot && trips > 0) {                              // drawn somewhere new: set out now, and mill round it on arrival
       trips--; a.spot = spot; a.pool = spot ? crowdSpots[spot] : null;
@@ -1705,9 +1762,13 @@ function updateCrowd(now) {
     }
   }
   crowdInit = true;
-  let nOut = 0, nM = 0, nW = 0, nAll = 0;                            // for tools and QA: how many of the crowd are out, at the stalls, at the piers
-  for (const a of actors.values()) if (!a.house && a.nest) { nAll++; if (!a.home3) { nOut++; if (a.spot === 'market') nM++; else if (a.spot === 'wharf') nW++; } }
-  const tag = nOut + '/' + nAll + ' market ' + nM + ' wharf ' + nW;
+  let nOut = 0, nM = 0, nW = 0, nAll = 0, nS = 0;                    // for tools and QA: how many of the crowd are out, drawn to the stalls, to the piers, and standing at the stalls now
+  for (const a of actors.values()) if (!a.house && a.nest) {
+    nAll++; if (a.home3) continue;
+    nOut++; if (a.spot === 'market') nM++; else if (a.spot === 'wharf') nW++;
+    if (crowdSpots.stalls.has(Math.floor(a.z) * COLS + Math.floor(a.x))) nS++;
+  }
+  const tag = nOut + '/' + nAll + ' market ' + nM + ' wharf ' + nW + ' stalls ' + nS;
   if (document.body.dataset.crowd !== tag) document.body.dataset.crowd = tag;
 }
 function wander(a, now) {                                          // the crowd: a short walk to somewhere near
@@ -2629,7 +2690,8 @@ function updateNight(now) {
 }
 function say(a, html) {                                              // a line over someone's head, for bubble_s seconds; the follow camera turns to whoever spoke last
   if (!a.bubble) { a.bubble = document.createElement('div'); a.bubble.className = 'bubble'; $('labels').appendChild(a.bubble); }
-  a.bubble.innerHTML = html;
+  a.bubble.classList.add('hide');                                    // shown by the labels' layout at the next frame, not at the corner of the picture
+  a.bubble.innerHTML = html; a.bubble._sz = null; a.saidAt = performance.now(); a.bubbleWait = 0;   // a new line: measured again, and it queues as the newest
   a.bubbleUntil = SHOT === 'follow' ? Infinity : performance.now() + ((VOX.camera || {}).bubble_s || 9) * 1000;   // a still picture of the follow view keeps the last line up
   speaker = a; speakerAt = performance.now();
 }
@@ -2850,22 +2912,76 @@ function drawSoundMap(t) {
 }
 
 /* ---------------------------------------------------------------- labels, HUD */
-const v3 = new THREE.Vector3();
-function place(el, a, lift, keep) {
+/* Labels: one rule for every bubble, name tag and money number (studio QA of A1, 2026-12-17: they ran over each
+   other and off the picture). Each frame they are laid out in order, each in the room the ones before it left:
+   the followed person's bubble, then the other bubbles oldest first (a line already up keeps its place), then the
+   name tags, nearest first, then the money numbers, oldest first. Everything is kept whole inside the picture. A
+   bubble that would land on another is lifted above it, its pointer drawn longer, as far as camera.label_lift
+   pixels; with no room it waits its turn, its time held, as the isometric page's queue does, and gives up after
+   camera.label_wait seconds (the card still carries the line). A tag with no room is not drawn (a bubble carries
+   its speaker's name), and a money number waits, then rises over its own house's bubble if there is one. */
+const v3 = new THREE.Vector3(), LBL_M = 6;                            // the margin kept from the picture's edges, in pixels
+let lblBoxes = [];
+function onScreen(a, lift) {                                         // where a point over someone's head falls in the picture, or null
   v3.set(a.x, a.g.userData.top + lift, a.z).project(camera);
-  if (v3.z > 1 || Math.abs(v3.x) > 1.1 || Math.abs(v3.y) > 1.1) { el.classList.add('hide'); return; }
-  el.classList.remove('hide');
-  const W = SW, x = (v3.x + 1) / 2 * W;
-  el.style.left = (keep ? Math.max(keep, Math.min(W - keep, x)) : x) + 'px';   // a bubble is kept whole inside the picture
-  el.style.top = ((1 - v3.y) / 2 * SH) + 'px';
+  if (v3.z > 1 || Math.abs(v3.x) > 1.1 || Math.abs(v3.y) > 1.1) return null;
+  return [(v3.x + 1) / 2 * SW, (1 - v3.y) / 2 * SH];
 }
-function renderLabels(now) {
-  const near = camera.position.distanceTo(controls.target) < 90;
+function lblHit(r) { for (const b of lblBoxes) if (r[0] < b[2] && r[2] > b[0] && r[1] < b[3] && r[3] > b[1]) return b; return null; }
+function lblSize(el) {                                               // its size does not depend on where it stands (max-content), so it is read once per text
+  if (!el._sz) { el.classList.remove('hide'); el._sz = [el.offsetWidth, el.offsetHeight]; }
+  return el._sz;
+}
+function lblShow(el, x, y) { el.classList.remove('hide'); el.style.left = x + 'px'; el.style.top = y + 'px'; }
+function renderLabels(now, dt) {
+  const near = camera.position.distanceTo(controls.target) < 90, C = VOX.camera || {};
+  const LIFT = C.label_lift == null ? 110 : C.label_lift, WAIT = (C.label_wait == null ? 12 : C.label_wait) * 1000;
+  lblBoxes = [];
+  const bubbles = [], tags = [];
   for (const a of actors.values()) {                               // a name shows only near the eye: no tags through walls
     const close = near && Math.hypot(a.x - camera.position.x, a.z - camera.position.z) < 28, mine = follow && a === followed, said = a.bubble && now < a.bubbleUntil;
+    a.bubbleUp = false;
     if (a.in) { if (a.tag) a.tag.classList.add('hide'); if (a.bubble) a.bubble.classList.add('hide'); continue; }
-    if (a.tag) { if ((close || mine) && !said) place(a.tag, a, 0.15); else a.tag.classList.add('hide'); }   // the bubble carries the name while it shows
-    if (a.bubble) { a.bubble.classList.toggle('main', mine); if (said && (!follow || mine || close)) place(a.bubble, a, 0.3, mine ? 190 : 140); else a.bubble.classList.add('hide'); }
+    if (a.bubble) {
+      if (a.bubble._main !== mine) { a.bubble._main = mine; a.bubble.classList.toggle('main', mine); a.bubble._sz = null; }
+      const p = said && (!follow || mine || close) ? onScreen(a, 0.3) : null;
+      if (p) bubbles.push({ a, p, mine }); else a.bubble.classList.add('hide');
+    }
+    if (a.tag) { if (close || mine) tags.push({ a, mine, d: Math.hypot(a.x - camera.position.x, a.z - camera.position.z) }); else a.tag.classList.add('hide'); }
+  }
+  bubbles.sort((u, v) => (v.mine - u.mine) || (u.a.saidAt - v.a.saidAt));
+  for (const b of bubbles) {
+    const a = b.a, el = a.bubble, [w, h] = lblSize(el);
+    const x = Math.max(w / 2 + LBL_M, Math.min(SW - w / 2 - LBL_M, b.p[0]));
+    let y = Math.min(b.p[1], SH - LBL_M), flat = false;            // y: the foot of the box; the pointer runs 9 px further down to the head
+    if (y - h < LBL_M) { y = h + LBL_M; flat = true; }              // a head at the top of the picture: the box comes down over it, with no pointer
+    let lift = 0, r = [x - w / 2, y - h, x + w / 2, y + (flat ? 0 : 9)], hitB;   // its box, and its pointer while it is not lifted
+    while ((hitB = lblHit(r)) && !flat) {                            // lift it clear of what is already there; a long pointer may cross other things
+      lift = y - hitB[1] + 2;
+      r = [x - w / 2, y - lift - h, x + w / 2, y - lift];
+      if (lift > LIFT || r[1] < LBL_M) break;
+    }
+    if (hitB && !b.mine) {                                           // no room: it waits its turn, its time held
+      el.classList.add('hide');
+      if (a.bubbleUntil !== Infinity && (a.bubbleWait = (a.bubbleWait || 0) + dt * 1000) < WAIT) a.bubbleUntil += dt * 1000;
+      continue;
+    }
+    lblShow(el, x, y - lift);
+    el.style.setProperty('--px', Math.max(10, Math.min(w - 10, b.p[0] - x + w / 2)) + 'px');
+    el.style.setProperty('--tail', lift + 'px');
+    el.classList.toggle('flat', flat);
+    lblBoxes.push([x - w / 2, y - lift - h, x + w / 2, y - lift + (flat ? 0 : 9)]);
+    a.bubbleUp = y - lift - h;                                       // for a money number of the same house
+  }
+  tags.sort((u, v) => (v.mine - u.mine) || (u.d - v.d));
+  for (const t of tags) {
+    const a = t.a, el = a.tag;
+    if (a.bubbleUp !== false) { el.classList.add('hide'); continue; }   // the bubble carries the name while it shows
+    const p = onScreen(a, 0.15), [w, h] = lblSize(el);
+    if (!p || p[1] - h < LBL_M || p[1] > SH - LBL_M) { el.classList.add('hide'); continue; }
+    const x = Math.max(w / 2 + LBL_M, Math.min(SW - w / 2 - LBL_M, p[0])), r = [x - w / 2, p[1] - h, x + w / 2, p[1]];
+    if (lblHit(r) && !t.mine) { el.classList.add('hide'); continue; }
+    lblShow(el, x, p[1]); lblBoxes.push(r);
   }
 }
 let fps = 0;
@@ -2918,8 +3034,9 @@ function addCard(t) {                                                // a though
   feed.prepend(el);
   while (feed.children.length > 6 || (feed.children.length > 1 && feed.scrollHeight > feed.clientHeight)) feed.lastChild.remove();   // only whole cards: the oldest goes when it no longer fits
 }
-/* Money numbers: when a house reaches the market, what the turn brought it or cost it rises over its head and fades.
-   Never more than three close together, each starting above the last. */
+/* Money numbers: when a house reaches the market, what the turn brought it or cost it rises over its head (over its
+   bubble, if one is up) and fades. Never more than three close together. One waits until its place is clear of
+   every label already drawn, for up to coin_wait seconds, and only then starts to rise (see the labels above). */
 const coins = [];
 function coin(a, flow) {
   if (BARE || Q.get('labels') === '0' || a.in) return;
@@ -2929,14 +3046,22 @@ function coin(a, flow) {
   const el = document.createElement('div');
   el.className = 'coin hide'; el.textContent = (flow > 0 ? '+' : '') + fmt(flow); el.style.color = flow >= 0 ? '#f2c14e' : '#ff6b6b';
   $('labels').appendChild(el);
-  coins.push({ a, el, life: 1.8, lift: 26 + near * 18 });
+  coins.push({ a, el, life: 1.8, lift: 8, wait: (((VOX.camera || {}).coin_wait) || 3), up: false });
 }
 function renderCoins(dt) {
-  for (let i = coins.length - 1; i >= 0; i--) {
-    const q = coins[i]; q.life -= dt; q.lift += 26 * dt;
-    if (q.life <= 0) { q.el.remove(); coins.splice(i, 1); continue; }
-    place(q.el, q.a, 0.3);
-    q.el.style.top = (parseFloat(q.el.style.top) - q.lift) + 'px'; q.el.style.opacity = Math.min(1, q.life);
+  for (let i = 0; i < coins.length; i++) {                           // oldest first: a number already rising keeps its place
+    const q = coins[i], el = q.el, p = q.a.in ? null : onScreen(q.a, 0.3);
+    if (q.up) { q.life -= dt; q.lift += 26 * dt; } else q.wait -= dt;
+    if (q.life <= 0 || q.wait <= 0) { el.remove(); coins.splice(i--, 1); continue; }
+    if (!p) { el.classList.add('hide'); continue; }
+    const [w, h] = lblSize(el), base = q.a.bubbleUp !== false && q.a.bubbleUp !== undefined ? Math.min(p[1], q.a.bubbleUp) : p[1];
+    const x = Math.max(w / 2 + LBL_M, Math.min(SW - w / 2 - LBL_M, p[0]));
+    let y = Math.min(SH - LBL_M, base - q.lift), r = [x - w / 2, y - h, x + w / 2, y], hitB;
+    if (!q.up && lblHit(r)) { el.classList.add('hide'); continue; }   // not yet: its place is taken
+    for (let k = 0; k < 6 && (hitB = lblHit(r)); k++) { y = hitB[1] - 2; r = [x - w / 2, y - h, x + w / 2, y]; }   // rising, and a label came up in its way: over it
+    if (r[1] < LBL_M || hitB) { el.classList.add('hide'); continue; }
+    q.up = true;
+    lblShow(el, x, y); el.style.opacity = Math.min(1, q.life); lblBoxes.push(r);
   }
 }
 
@@ -3119,7 +3244,7 @@ async function boot() {
     controls.update();
     renderer.render(scene, camera);
     const t2 = PERF ? performance.now() : 0;
-    if (LABELS) { renderLabels(now); renderCoins(dt); }
+    if (LABELS) { renderLabels(now, dt); renderCoins(dt); }
     drawSoundMap(now);
     if (!BARE) turnbar.style.width = (paused ? 0 : DAYP * 100) + '%';
     if (PERF) {
