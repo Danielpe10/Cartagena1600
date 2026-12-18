@@ -148,6 +148,24 @@ def test_ontology_is_current_and_consistent():
     assert open(mod.OUT, encoding="utf-8").read() == mod.dumps(onto), "run: python tools/build_ontology.py"
 
 
+def test_ontology_lists_every_book_and_log_key_a_run_has():
+    """The systems map is read from the source; a run is the proof it found everything: every
+    key of a turn's log, and every book the engine holds, the ones a system module attaches on
+    first use included (sim.fiel, sim.abasto; QA fiel-ejecutor F9)."""
+    import json
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    onto = json.load(open(os.path.join(root, "studio", "ontology.json"), encoding="utf-8"))
+    e = SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")
+    seen = set()
+    for _ in range(3):
+        seen |= set(e.run_turn())
+    assert {"fiel", "abasto", "agua", "muralla"} <= seen, "the run no longer has the keys this test is about"
+    assert sorted(seen - set(onto["turn_log_keys"]["items"])) == []
+    books = {k for k, v in vars(e).items() if type(v).__module__.startswith("c1600.")}
+    assert {"fiel", "abasto", "agua"} <= books
+    assert sorted(books - set(onto["engine_holds"]["items"])) == []
+
+
 def _brain():
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     from c1600.brain import cerebro_cartagena
