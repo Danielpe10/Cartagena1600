@@ -48,7 +48,8 @@ def test_local_provider_sends_the_schema_and_reads_the_answer_and_the_usage(monk
         assert path == "/v1/chat/completions" and auth is None
         assert body["response_format"]["json_schema"]["schema"] == schema and body["temperature"] == 0.3
         assert body["messages"] == [{"role": "user", "content": "decide"}] and body["max_tokens"] > 0
-        assert c.LAST_USAGE == {"in": 11, "out": 7, "reasoning": 0, "model": "stand-in", "cached": 5}
+        assert c.LAST_USAGE == {"in": 11, "out": 7, "reasoning": 0, "model": "stand-in", "cached": 5, "stop": "",
+                                "thinking": "", "timings": {}}
         assert "response_format" not in (c.call_local("decide", ""), seen[-1][1])[1], "no schema asked, none sent"
     finally:
         srv.shutdown()
@@ -66,6 +67,25 @@ def test_a_server_that_refuses_the_schema_is_asked_without_it_from_then_on(monke
         assert len(seen) == 3 and "response_format" not in seen[2][1]
     finally:
         c._schema_refused.pop("local", None)
+        srv.shutdown()
+
+
+def test_the_thinking_switch_goes_to_the_chat_template_and_is_sent_only_when_set(monkeypatch):
+    srv, seen = _server()
+    try:
+        monkeypatch.setenv("CEREBRO_LOCAL_URL", "http://127.0.0.1:{}/v1".format(srv.server_port))
+        monkeypatch.delenv("CEREBRO_LOCAL_THINKING", raising=False)
+        monkeypatch.delenv("CEREBRO_LOCAL_EFFORT", raising=False)
+        c.call_local("decide", "")
+        assert "chat_template_kwargs" not in seen[-1][1], "unset: the server's own default"
+        for value, on in (("off", False), ("ON", True)):
+            monkeypatch.setenv("CEREBRO_LOCAL_THINKING", value)
+            c.call_local("decide", "")
+            assert seen[-1][1]["chat_template_kwargs"] == {"enable_thinking": on}
+        monkeypatch.setenv("CEREBRO_LOCAL_EFFORT", "Low")
+        c.call_local("decide", "")
+        assert seen[-1][1]["chat_template_kwargs"] == {"enable_thinking": True, "reasoning_effort": "low"}
+    finally:
         srv.shutdown()
 
 
