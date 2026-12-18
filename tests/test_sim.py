@@ -148,6 +148,26 @@ def test_ontology_is_current_and_consistent():
     assert open(mod.OUT, encoding="utf-8").read() == mod.dumps(onto), "run: python tools/build_ontology.py"
 
 
+def test_ontology_lists_every_book_and_log_key_a_run_has():
+    """The systems map is read from the source; a run is the proof it found everything: every
+    key of a turn's log, and every book the engine holds, the ones a system module attaches on
+    first use included (sim.fiel, sim.abasto; QA fiel-ejecutor F9)."""
+    import json
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    onto = json.load(open(os.path.join(root, "studio", "ontology.json"), encoding="utf-8"))
+    e = SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")
+    seen = set()
+    for _ in range(3):
+        seen |= set(e.run_turn())
+    assert {"fiel", "abasto", "agua", "muralla"} <= seen, "the run no longer has the keys this test is about"
+    assert sorted(seen - set(onto["turn_log_keys"]["items"])) == []
+    books = {k for k, v in vars(e).items() if type(v).__module__.startswith("c1600.")}
+    assert {"fiel", "abasto", "agua"} <= books
+    assert sorted(books - set(onto["engine_holds"]["items"])) == []
+    assert "player" in onto["engine_holds"]["items"]                          # set in add_player (QA loose-ends, F5)
+    assert {"c1600/systems/abasto.py", "c1600/orders/agent_actions.py"} <= set(onto["turn_log_keys"]["items"]["events"]["also_set_in"])
+
+
 def _brain():
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     from c1600.brain import cerebro_cartagena
@@ -1382,6 +1402,33 @@ def _fiel_for_the_bound(e, cast, houses, officer=None):
                              "turn": e.turn, "due": e.turn + 1000, "status": "open", "bribe": None, "_bound": True}
 
 
+def _abasto_for_the_bound(e, holder, houses):
+    """The abasto's lines at their longest (abasto.py): the holder makes every staple (a house may found a cistern and
+    the meat mill, QA 2026-12-18 loose-ends, F1), holds each contract while it is cried again, so its briefing carries
+    the contract line and the bid line of every row, with the longest figures; the lowest bid a rival's. Put in after a
+    turn for its briefing and taken out before the next (_abasto_out), so the run itself is not fined or changed."""
+    from c1600.systems import abasto
+    b = abasto.book(e)
+    for g in abasto.table(e):
+        lo, hi = abasto.bounds(g)
+        b.contracts[g] = {"holder": holder, "price": hi, "since": e.turn, "until": e.turn + 1000, "short_turns": 2,
+                          "fines": 99999.5, "behind": 9999.5, "last": {"turn": e.turn, "due": 9999.5, "sold": 9999.5,
+                                                                        "behind": 9999.5, "short": 9999.5, "fine": 99999.5}}
+        if abasto.dry_mult(g) != 1.0:
+            b.contracts[g]["dry_price"] = round(hi * abasto.dry_mult(g), 2)
+        b.auctions[g] = {"opened": e.turn, "closes": e.turn + 1000, "floor": lo, "ceiling": hi,
+                         "bids": {houses[0]: {"price": round(hi - 0.01, 2), "turn": e.turn, "seq": 1}}, "_bound": True}
+        b.contracts[g]["_bound"] = True
+
+
+def _abasto_out(e):
+    from c1600.systems import abasto
+    b = abasto.book(e)
+    for d in (b.contracts, b.auctions):
+        for g in [g for g, x in d.items() if x.get("_bound")]:
+            d.pop(g)
+
+
 @pytest.mark.slow
 @pytest.mark.parametrize("found", [False, True])
 def test_the_briefing_with_every_list_full_stays_inside_its_budget(monkeypatch, found):
@@ -1412,6 +1459,10 @@ def test_the_briefing_with_every_list_full_stays_inside_its_budget(monkeypatch, 
         cast = ["Casa Aguirre", "Compañía de Algodón", "El Gobernador"]
         houses = sorted((a.name for a in e.agents if a.name not in cast), key=lambda n: (-len(n), n))
         pledged = _censos_for_the_bound(monkeypatch, e, cast, houses)
+        from c1600.systems import abasto as _abasto
+        _makes = agent_actions._makes
+        monkeypatch.setattr(agent_actions, "_makes", lambda a, g: _makes(a, g) or (getattr(a, "name", None) == "Compañía de Algodón"
+                                                                                    and g in _abasto.table(e)))
         for i, b in enumerate(b for a in e.agents if a.name in cast for b in a.buildings):
             b.condition = ("razed", "damaged")[i % 2]
         agent_actions.PERSISTENT_HOUSES = set(cast)
@@ -1426,15 +1477,18 @@ def test_the_briefing_with_every_list_full_stays_inside_its_budget(monkeypatch, 
             for a in [x for x in e.agents if found and x.name in cast]:
                 a.gold = 60000.0
                 e.politics.gift(e.turn, a.name, "El Gobernador", 500.0)
+            _abasto_out(e)
             tl = e.run_turn()
             _fill_every_list(tl, [x for x in cast if x != "El Gobernador"], houses, sorted(tl["market"]), words)
             for cz in pledged:                 # turn about: interest unpaid (the long line), or paid (a CENSO offered)
                 cz["arrears"] = 9999.5 if e.turn % 2 else 0.0
             _fiel_for_the_bound(e, cast, houses, officer="Compañía de Algodón")   # the longer briefing of the two
+            _abasto_for_the_bound(e, "Compañía de Algodón", houses)
             brain.submit(tl)
         worst = max(seen, key=lambda x: x[1])
         assert worst[3].count('"verb":"BRIBE"') == 1 and ", +{} more (".format(int(config.FIEL_GRACE_TURNS) - 1) in worst[3] and '"verb":"OVERCHARGE"' in worst[3]
         assert '"verb":"INSPECT"' in worst[3]
+        assert worst[3].count('"verb":"BID"') >= 2 and worst[3].count("Your abasto of") == 2
         assert "...and" in worst[3] and " more" in worst[3]                    # the caps were reached
         for line in ("You hold a seat", "Above all he wants", "Last election", "Remembered:", "(Honra 9"):       # this is the briefing with every line shown
             assert line in worst[3], line

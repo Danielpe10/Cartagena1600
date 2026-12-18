@@ -60,15 +60,17 @@ def contracts(sim: Any) -> Dict[str, dict]:
     return dict(getattr(getattr(sim, "abasto", None), "contracts", None) or {})
 
 
-def cap_of(sim: Any, house: str, good: str) -> Optional[float]:
-    """What `house` may ask for `good`: the tasa, and for the obligado his contract price; the lower. None: no cap."""
+def cap_of(sim: Any, house: str, good: str, turn: Optional[int] = None) -> Optional[float]:
+    """What `house` may ask for `good`: the tasa, and for the obligado his contract price; the lower. None: no cap.
+    The contract's price is the season's (abasto.price_now, E60): `turn`, or the world's turn."""
     found = []
     tasa = caps(sim).get(good)
     if tasa is not None:
         found.append(float(tasa))
     c = contracts(sim).get(good)
     if c and c.get("holder") == house:
-        found.append(float(c["price"]))
+        from c1600.systems import abasto
+        found.append(abasto.price_now(good, c, getattr(sim, "turn", 0) if turn is None else turn))
     return min(found) if found else None
 
 
@@ -165,7 +167,7 @@ class FielBook:
         over: Dict[str, Dict[str, dict]] = {}            # house -> good -> {qty, excess, cap}
         sold: Dict[str, float] = {}                      # house -> what it sold of capped goods this turn
         for tr in trades:
-            cap = cap_of(sim, tr.seller, tr.resource)
+            cap = cap_of(sim, tr.seller, tr.resource, turn)
             if cap is None or _find(sim, tr.seller) is None:
                 continue
             sold[tr.seller] = sold.get(tr.seller, 0.0) + float(tr.quantity)

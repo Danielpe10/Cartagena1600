@@ -159,6 +159,25 @@ def test_the_obligado_asks_no_more_than_his_price_and_the_town_buys_his_first():
     assert b.offers("flour", [rival, imp], reg) == [rival, imp]      # not a staple under contract
 
 
+def test_the_contract_stands_over_a_guilds_floor_and_is_no_breach():
+    """Daniel, 2026-12-18 (E58): the obligado in a guild of his staple sells at his contract price even under
+    the guild's floor; the Cabildo's contract is above the guild, so that is no breach. The market runs the
+    guild's floor first and the contract after (market.py), which gives this; the test keeps it so. A floor
+    under his price is no matter: the contract is a cap, not a price."""
+    from c1600.systems.gremios import Gremio, GremioBook
+    b = abasto.AbastoBook()
+    b.contracts[MEAT] = {"holder": "Obligado", "price": 6.0, "since": 1, "until": 5, "short_turns": 0,
+                         "fines": 0.0, "behind": 0.0, "last": None}
+    reg = {1: SimpleNamespace(name="Obligado", buildings=[]), 2: SimpleNamespace(name="Rival", buildings=[])}
+    guilds = GremioBook()
+    guilds.gremios[MEAT] = Gremio(MEAT, 8.0, ["Obligado", "Rival"], 1)
+    his, theirs = OrderEntry(1, MEAT, 3, 5.5), OrderEntry(2, MEAT, 3, 5.5)
+    guilds.prepare([his, theirs], reg, 2)            # the market's order: the guild's floor, then the contract
+    b.prepare([his, theirs], reg)
+    assert his.ask_price == 6.0 and theirs.ask_price == 8.0
+    assert guilds._breach_now == {}
+
+
 def test_in_the_market_a_cheaper_rival_sells_first_and_the_obligado_before_an_equal_one(world):
     """QA F1/F3/F4: the hook in the clearing, with a second seller of meat."""
     e = world
@@ -394,3 +413,201 @@ def test_the_market_asks_the_book_for_the_order_of_a_staple_under_contract(world
                         lambda self, r, o, reg, key=None: seen.append((r, key is not None)) or real(self, r, o, reg, key=key))
     e.run_turn()
     assert (MEAT, True) in seen
+
+
+# ---------------------------------------------------------------------------- two makers, in a run
+def test_a_run_with_a_second_maker_keeps_the_order_of_sale_and_every_peso(world):
+    """K5: 1600 has one maker of meat, so the golden run never meets a rival (QA 2026-12-17, F1/F3/F4/R1).
+    A second house gets a meat mill and holds the contract at a price above the butcher's asks. Each turn the
+    town buys the cheapest meat first, the dearer obligado does not stop the clearing before the cheaper
+    butcher, he never sells the town above his price, and money balances."""
+    from c1600.buildings.mill import Mill
+    e = world
+    butcher = _butcher(e)
+    rival = next(a for a in e.agents if isinstance(a, Casa) and not a.bankrupt and not aa._makes(a, MEAT)
+                 and "industry" in (getattr(a, "licenses", None) or ()))
+    mill_of = next(b for b in butcher.buildings if aa._output_good(b) == MEAT)
+    mill = Mill(chain=mill_of.chain)
+    rival.add_building(mill, pay_construction=False)
+    mill.workers = max(2, mill_of.workers)
+    rival.inventory[MEAT] = rival.inventory.get(MEAT, 0.0) + 20.0
+    rival.inventory["livestock"] = rival.inventory.get("livestock", 0.0) + 10.0
+    price = 7.0
+    b = abasto.book(e)
+    b.contracts[MEAT] = {"holder": rival.name, "price": price, "since": 0, "until": 99, "short_turns": 0,
+                         "fines": 0.0, "behind": 0.0, "last": None}
+    b.next_cry[MEAT] = 10 ** 6
+    both = 0
+    for _ in range(8):
+        m0 = e.money_stock()
+        tl = e.run_turn()
+        assert abs(e.money_stock() - m0 - e.ledger.net_outside) < 1e-6
+        town = [t for t in tl["trades"] if t["resource"] == MEAT and t["buyer"] == "TOWN"
+                and t["seller"] in (butcher.name, rival.name)]
+        assert all(t["price"] <= price + 1e-9 for t in town if t["seller"] == rival.name)
+        if town:
+            assert town[0]["price"] <= min(t["price"] for t in town) + 1e-9       # the cheapest sells the town first
+            first = {t["seller"] for t in town if t["price"] <= town[0]["price"] + 1e-9}
+            if len(first) == 2:                                                    # equal prices: the obligado first
+                assert town[0]["seller"] == rival.name
+        if {t["seller"] for t in town} == {butcher.name, rival.name}:
+            both += 1
+    assert both >= 3, "the run no longer has both makers selling the town; the test needs another setup"
+    assert b.contracts[MEAT]["holder"] == rival.name
+
+
+# ---------------------------------------------------------------------------- two prices: water (E60)
+WATER = "water"
+
+
+def _turns():
+    """(a turn of the dry season, a turn of the rains)."""
+    from c1600.sim.events import season_of
+    dry = next(t for t in range(1, 9) if season_of(t) in config.WATER_DRY_SEASONS)
+    wet = next(t for t in range(1, 9) if season_of(t) not in config.WATER_DRY_SEASONS)
+    return dry, wet
+
+
+def test_water_has_two_prices_and_meat_one():
+    dry, wet = _turns()
+    m = config.ABASTO_GOODS[WATER]["dry"]
+    assert m > 1.0 and "dry" not in config.ABASTO_GOODS[MEAT]
+    c = _contract(price=0.6)
+    assert abasto.price_now(WATER, c, wet) == 0.6
+    assert abasto.price_now(WATER, c, dry) == round(0.6 * m, 2)
+    assert abasto.price_now(MEAT, c, dry) == abasto.price_now(MEAT, c, wet) == 0.6
+    n = config.TURNS_PER_YEAR
+    assert abs(abasto.year_mult(WATER) - (len(config.WATER_DRY_SEASONS) * m + n - len(config.WATER_DRY_SEASONS)) / n) < 1e-9
+    assert abasto.year_mult(MEAT) == 1.0
+
+
+def test_the_obligado_of_water_is_held_to_the_seasons_price():
+    dry, wet = _turns()
+    b = abasto.AbastoBook()
+    b.contracts[WATER] = _contract(price=0.6)
+    reg = {1: SimpleNamespace(name="Obligado"), 2: SimpleNamespace(name="Rival")}
+    for turn, cap in ((wet, 0.6), (dry, abasto.price_now(WATER, b.contracts[WATER], dry))):
+        his, theirs = OrderEntry(1, WATER, 5, 1.5), OrderEntry(2, WATER, 5, 1.5)
+        b.prepare([his, theirs], reg, (), turn)
+        assert his.ask_price == cap and theirs.ask_price == 1.5
+
+
+def test_the_fiel_holds_the_obligado_of_water_to_the_seasons_price(world):
+    from c1600.systems import fiel
+    dry, wet = _turns()
+    b = abasto.book(world)
+    b.contracts[WATER] = _contract(holder="Aljibe", price=0.6)
+    assert fiel.cap_of(world, "Aljibe", WATER, wet) == 0.6
+    assert fiel.cap_of(world, "Aljibe", WATER, dry) == abasto.price_now(WATER, b.contracts[WATER], dry) > 0.6
+    assert fiel.cap_of(world, "Other", WATER, dry) is None
+
+
+def test_a_short_turn_of_water_is_fined_at_the_seasons_price(monkeypatch):
+    dry, wet = _turns()
+    monkeypatch.setattr(abasto, "duty", lambda sim, good: 4.0)
+    for turn in (dry, wet):
+        sim, house = _fake_sim()
+        b = abasto.AbastoBook()
+        b.contracts[WATER] = dict(_contract(price=0.6), behind=4.0)
+        b.settle(sim, [], {WATER: 10.0}, turn, {})
+        fine = 4.0 * abasto.price_now(WATER, b.contracts[WATER], turn) * config.ABASTO_GOODS[WATER]["fine"]
+        assert abs(500.0 - house.gold - fine) < 1e-9 and abs(sim.governor.treasury - fine) < 1e-9
+
+
+def test_a_water_contract_names_its_dry_price_in_the_award_and_the_briefing(world):
+    e = world
+    b = abasto.book(e)
+    b._cry(e, WATER, e.turn, [])
+    b.auctions[WATER]["bids"]["Aljibe"] = {"price": 0.62, "turn": e.turn, "seq": 1}
+    ev = []
+    b._close(WATER, e.turn, {"Aljibe"}, ev)
+    c = b.contracts[WATER]
+    assert c["dry_price"] == round(0.62 * config.ABASTO_GOODS[WATER]["dry"], 2)
+    assert "en la seca" in ev[0]["description"]
+    assert "({:.2f} in the dry season)".format(c["dry_price"]) in abasto.contract_lines(e, "Aljibe")[0]
+    b._cry(e, MEAT, e.turn, [])
+    b.auctions[MEAT]["bids"]["Carne"] = {"price": 6.5, "turn": e.turn, "seq": 2}
+    b._close(MEAT, e.turn, {"Carne"}, [])
+    assert "dry_price" not in b.contracts[MEAT]           # one price: the contract and the log as before
+
+
+def test_a_rule_cistern_house_bids_so_the_years_mean_is_the_plazas_less_the_undercut(world, monkeypatch):
+    e = world
+    b = abasto.book(e)
+    owner = next(a for a in e.agents if isinstance(a, Casa) and not a.bankrupt and aa._makes(a, WATER))
+    b._cry(e, WATER, e.turn, [])
+    a = b.auctions[WATER]
+    b.supplied = {WATER: {owner.name: abasto.duty(e, WATER) + 1}}
+    monkeypatch.setattr(e.market, "recent_avg_price", lambda good, n: 1.0)
+    aa.abasto_turn(e, e.turn, {"events": []})
+    want = round(max(a["floor"], (1 - config.ABASTO_RULE_UNDERCUT) / abasto.year_mult(WATER)), 2)
+    assert want > a["floor"] and a["bids"][owner.name]["price"] == want
+
+
+def test_a_run_awards_water_and_keeps_every_peso():
+    with golden.clean_room():
+        e = SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")
+        awarded = []
+        for _ in range(16):
+            m0 = e.money_stock()
+            tl = e.run_turn()
+            assert abs(e.money_stock() - m0 - e.ledger.net_outside) < 1e-6
+            awarded += [x for x in tl["events"] if x.get("name") == "ABASTO_AWARDED" and x.get("good") == WATER]
+    assert awarded, "no water contract in 16 turns"
+    lo, hi = abasto.bounds(WATER)
+    assert all(lo - 1e-9 <= x["price"] <= hi + 1e-9 for x in awarded)
+
+
+def test_the_market_gives_the_abasto_the_turn_for_the_seasons_price(world, monkeypatch):
+    seen = []
+    real = abasto.AbastoBook.prepare
+    monkeypatch.setattr(abasto.AbastoBook, "prepare",
+                        lambda self, so, reg, free=(), turn=0: seen.append(turn) or real(self, so, reg, free, turn))
+    world.run_turn()
+    assert seen == [world.turn]
+
+
+def test_waters_row_has_its_own_switch(monkeypatch):
+    assert set(abasto.table()) >= {MEAT, WATER}
+    monkeypatch.setattr(config, "ABASTO_WATER_ON", False)
+    assert MEAT in abasto.table() and WATER not in abasto.table()
+
+
+def _at_a_turn_of_seasons(e):
+    """Run until the next turn falls in the other half of the year (dry against rains)."""
+    while abasto.in_dry_season(e.turn) == abasto.in_dry_season(e.turn + 1):
+        e.run_turn()
+
+
+def test_overcharge_and_the_briefing_name_the_cap_of_the_turn_the_order_is_for(world):
+    """QA 2026-12-18 loose-ends, F3/F6: an order is for the next turn, whose season may be the other one."""
+    from c1600.systems import fiel
+    e = world
+    _at_a_turn_of_seasons(e)
+    owner = next(a for a in e.agents if isinstance(a, Casa) and not a.bankrupt and aa._makes(a, WATER))
+    b = abasto.book(e)
+    b.contracts[WATER] = dict(_contract(holder=owner.name, price=0.6), until=e.turn + 50)
+    nxt = abasto.price_now(WATER, b.contracts[WATER], e.turn + 1)
+    assert nxt != abasto.price_now(WATER, b.contracts[WATER], e.turn)
+    line = next(x for x in aa.orders_open(e, owner.name)["help"] if '"verb":"OVERCHARGE"' in x)
+    assert "water {:g}".format(nxt) in line
+    ok, msg = aa.apply(e, owner.name, "OVERCHARGE water", e.turn)
+    assert ok and "tope de {:.2f}".format(nxt) in msg
+    assert fiel.cap_of(e, owner.name, WATER, e.turn + 1) == nxt
+
+
+def test_the_market_sets_the_guilds_floor_before_the_contracts_cap(world, monkeypatch):
+    """E59 holds only in this order: the floor lifts the obligado's ask, the contract then caps it (QA loose-ends, F2)."""
+    from c1600.systems.gremios import GremioBook
+    seen = []
+    g_real, a_real = GremioBook.prepare, abasto.AbastoBook.prepare
+    monkeypatch.setattr(GremioBook, "prepare", lambda self, *x, **k: seen.append("guild") or g_real(self, *x, **k))
+    monkeypatch.setattr(abasto.AbastoBook, "prepare", lambda self, *x, **k: seen.append("contract") or a_real(self, *x, **k))
+    world.run_turn()
+    assert seen == ["guild", "contract"]
+
+
+def test_a_misspelt_switch_fails_rather_than_turn_its_row_off(monkeypatch):
+    monkeypatch.setattr(config, "ABASTO_GOODS", dict(config.ABASTO_GOODS, water=dict(config.ABASTO_GOODS[WATER], switch="ABASTO_WATTER_ON")))
+    with pytest.raises(AttributeError):
+        abasto.table()
