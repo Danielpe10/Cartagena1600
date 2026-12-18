@@ -1322,7 +1322,7 @@
     "contrabandista": [
       "#4a5a3a",
       "#2b2b2b",
-      "#5b3a22"
+      "#6b643f"
     ],
     "gobernador": [
       "#1f2f5f",
@@ -1722,32 +1722,39 @@
     }
   },
   "concept_people": {
-    "about": "The people's concept picture (docs/VISTA_PLAN.md, B1; question 6, people first). Image 1 is the market at the stream's close camera with today's box people (ruling V18); image 2 is the approved city concept, for its colours and light. Each kind's dress follows the colours in 'people' (hacendado white shirt and black hat, mercader dark blue, monopolista wine red, contrabandista green, gobernador black). Asked for by Daniel 2026-12-18 ('start the people concept run'). Sent 2026-12-18 from Claude Code (task 411a3efe, 150 credits).",
+    "about": "The people's concept picture (docs/VISTA_PLAN.md, B1; question 6, people first). Second request: a line-up of every kind on the plaza paving, drawn new, with the approved city concept as the one reference for colours, light and blocks. Daniel's rulings of 2026-12-18 for it: governor navy, landowner's breeches grey, smuggler's hat olive (changed in 'people' the same day); enslaved Africans may look enslaved, and there are free working men of colour (libertos) beside them. The far-off check is made by shrinking the result, not asked of the model. First request rejected (see 'rejected').",
     "model": "nano-banana-pro",
     "resolution": "2K",
     "aspect_ratio": "16:9",
     "credits": 150,
     "reference": {
-      "file": "docs/shots/vista3d/2026-12-18/b1/people_reference_close_1600.jpg",
-      "url": "https://raw.githubusercontent.com/Danielpe10/Cartagena1600/vista-3d-camera/docs/shots/vista3d/2026-12-18/b1/people_reference_close_1600.jpg"
+      "file": "art_raw/concept/city_concept_approved.jpg",
+      "url": "https://edit.comfyonline.app/result/daf7fda0-1763-4a46-b737-d6c8e2b1bdf1.jpg"
     },
-    "style_urls": [
-      "https://edit.comfyonline.app/result/daf7fda0-1763-4a46-b737-d6c8e2b1bdf1.jpg"
-    ],
+    "style_urls": [],
     "lines": [
-      "Image 1 is the market square of our game, built of plain blocks, with its townspeople as small box figures. Image 2 is the approved look of the same city.",
-      "Repaint Image 1 with the same camera angle and the same square, fountain, tree and market stalls, in the colours and warm afternoon light of Image 2, and make its townspeople the finished people of Cartagena de Indias in the year 1600, every figure built of cube blocks like a voxel diorama, the same size as in Image 1.",
-      "The square is busy with clearly separate figures: a landowner in a white shirt, dark breeches and a wide black hat; farm labourers in undyed cotton with straw hats; craftsmen in brown leather aprons; merchants in dark blue doublets with white ruffs and tall black hats; a rich trader in a wine-red cloak; a smuggler in a green coat and slouch hat; the governor in black with a gold chain, two soldiers in steel morion helmets beside him; townswomen in long skirts, bodices and headscarves; a friar in a brown habit; African water carriers and porters with clay jars and bundles; children.",
-      "Each figure has a square head with simple features and arms and legs of blocks, and stands or walks apart from the others so its whole outline shows. Skin tones range from fair to dark brown.",
-      "Every shape is a cube or a stack of cubes.",
+      "Image 1 is the approved look of our city, built entirely of cube blocks like a voxel diorama.",
+      "Make a character line-up of the townspeople of Cartagena de Indias in the year 1600 in exactly that style, colours and warm afternoon light: every figure built of cube blocks, with chunky proportions, the head about a quarter of the height, a square head with simple features, arms and legs of blocks.",
+      "They stand in two rows on the cream paving of the plaza, each figure apart from the others, facing the viewer in a three-quarter view from slightly above, every figure whole and the same scale.",
+      "Front row, left to right: a landowner in a white shirt, grey breeches and a wide black hat; a farm labourer in undyed cotton with a rounded wide-brimmed straw hat; a craftsman in a tan leather apron over a pale shirt; a merchant in a dark blue doublet with a white ruff and a tall tapering black hat with a wide brim; a rich trader in a wine-red cloak and a dark hat; a smuggler in a long green coat and an olive slouch hat; the governor in a navy doublet with a white ruff, a navy hat with a plume and a gold chain of office over the ruff; a townsman in a buff doublet and brown cap.",
+      "Back row, left to right: two soldiers in steel comb morion helmets and breastplates with red sleeves, holding pikes; a friar in a grey-brown habit with a rope belt; two townswomen in long skirts, bodices and headscarves, one in ochre and lilac, one in sage and undyed linen, with baskets; a boy and a girl in long shirts and small versions of adult dress; an enslaved African water carrier in coarse cotton drawers with a clay jar on his shoulder; an enslaved African porter with a bundle on his head; two free Black working men, a boatman with an oar and a street vendor with a tray, in shirts, breeches and hats.",
+      "Skin tones range from fair to dark brown across every kind of person.",
+      "Jars, baskets, trays, oars and pikes are stacks of cubes too. Crisp shadows.",
       "No text or lettering anywhere."
     ],
     "lines_note": "Say what the picture is and stop: naming a thing makes this model draw it (studio log, 2026-12-01). The one negative line is the studio's own (tools/art/style.json).",
-    "task": "411a3efe-6105-4c9f-817b-0f3d9f06816b",
-    "url": "https://edit.comfyonline.app/result/84b8b22f-7a0f-46c2-9089-cd838b457ec1.jpg",
-    "recorded": "2026-12-18",
+    "task": null,
+    "url": null,
+    "recorded": null,
     "approved": null,
-    "rejected": []
+    "rejected": [
+      {
+        "task": "411a3efe-6105-4c9f-817b-0f3d9f06816b",
+        "url": "https://edit.comfyonline.app/result/84b8b22f-7a0f-46c2-9089-cd838b457ec1.jpg",
+        "why": "studio QA REDO (docs/reviews/2026-12-18_studio-qa_vista3d-people-concept.md): half the crowd carried over from image 1, the African figures alone half-dressed and dark-skinned, no friar, child and governor out of period; Daniel 2026-12-18: send a second request",
+        "at": "2026-12-18"
+      }
+    ]
   },
   "camera": {
     "about": "The follow camera (plan step 2.5; key c, or ?follow=1). 'distance' is how far the eye stands from the one it follows, in picture tiles; 'height' how high it looks from (0 is level, 1.15 is the city view's angle); 'dwell_s' how long it stays with one speaker before it may go to the next; 'ease' how quickly it keeps up with one who walks; 'bubble_s' how long a spoken line stays up. It glides to the next one however far (Daniel, 2026-12-16): at 'glide_speed' tiles a second, in no less than 'glide_min_s' and no more than 'glide_max_s' seconds, rising on the way by 'glide_lift' of the distance, at most 'glide_lift_max' tiles, so that a long move is a flight over the city and not a rush along the street. The stay and the line's time count from when it arrives. Labels: a bubble that would land on another is lifted above it by at most 'label_lift' pixels, its pointer drawn longer; with no room it waits its turn, its time held, for at most 'label_wait' seconds. A money number waits at most 'coin_wait' seconds for a clear place before it is dropped. Moods (studio QA of A1, finding 4; Daniel, 2026-12-18): a speaker's mood shows over the head for 'mood_s' seconds, as the isometric page's mark; 'moods' gives each mood its mark and colour, the isometric page's own. 'help_s': the help line at the picture's foot goes after this many seconds, and h brings it back (finding 8). Line of sight (plan B5; step 2.5 QA, finding 2): when the followed head and chest are both hidden from the eye by a building or a tree for 'sight.wait_s', the eye swings round the person at the same distance, by the smallest turn ('turns', degrees either way) or rise ('rises', degrees up; a degree of rise costs one and a half of turn) that clears the line and leaves the eye at least 'room' tiles from any building, over 'swing_s'; an eye closer than 'room' to a building (a roof at arm's length fills the picture) counts as hidden; then it waits 'rest_s' before it looks again. Not during a glide, nor while the hand turns the view. While following, right-drag does not move the view.",
