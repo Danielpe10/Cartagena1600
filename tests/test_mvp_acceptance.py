@@ -95,6 +95,7 @@ def _typed(prompt, model, schema=None):
                        "expect": None, "mood": "calculador", "say": "Bajo un poco y veremos."}, ensure_ascii=False)
 
 
+@pytest.mark.slow
 def test_two_model_houses_give_orders_only_through_the_gates(tmp_path, monkeypatch):
     from c1600.brain import cerebro_cartagena as c
     monkeypatch.setattr(c, "JOURNAL_FILE", str(tmp_path / "journal.txt"))
