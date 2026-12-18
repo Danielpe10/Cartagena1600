@@ -159,6 +159,25 @@ def test_the_obligado_asks_no_more_than_his_price_and_the_town_buys_his_first():
     assert b.offers("flour", [rival, imp], reg) == [rival, imp]      # not a staple under contract
 
 
+def test_the_contract_stands_over_a_guilds_floor_and_is_no_breach():
+    """Daniel, 2026-12-18 (E58): the obligado in a guild of his staple sells at his contract price even under
+    the guild's floor; the Cabildo's contract is above the guild, so that is no breach. The market runs the
+    guild's floor first and the contract after (market.py), which gives this; the test keeps it so. A floor
+    under his price is no matter: the contract is a cap, not a price."""
+    from c1600.systems.gremios import Gremio, GremioBook
+    b = abasto.AbastoBook()
+    b.contracts[MEAT] = {"holder": "Obligado", "price": 6.0, "since": 1, "until": 5, "short_turns": 0,
+                         "fines": 0.0, "behind": 0.0, "last": None}
+    reg = {1: SimpleNamespace(name="Obligado", buildings=[]), 2: SimpleNamespace(name="Rival", buildings=[])}
+    guilds = GremioBook()
+    guilds.gremios[MEAT] = Gremio(MEAT, 8.0, ["Obligado", "Rival"], 1)
+    his, theirs = OrderEntry(1, MEAT, 3, 5.5), OrderEntry(2, MEAT, 3, 5.5)
+    guilds.prepare([his, theirs], reg, 2)            # the market's order: the guild's floor, then the contract
+    b.prepare([his, theirs], reg)
+    assert his.ask_price == 6.0 and theirs.ask_price == 8.0
+    assert guilds._breach_now == {}
+
+
 def test_in_the_market_a_cheaper_rival_sells_first_and_the_obligado_before_an_equal_one(world):
     """QA F1/F3/F4: the hook in the clearing, with a second seller of meat."""
     e = world

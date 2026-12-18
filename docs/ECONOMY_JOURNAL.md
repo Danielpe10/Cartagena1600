@@ -751,7 +751,7 @@ The fixes have not had a re-check.
 - **Reading.** Censos make failure visible and fast: a house that cannot pay loses its building within a year, and the building passes at auction to a solvent house and keeps working (hands at work level, contentment level or up). The cost is about two more houses a seed out of business by turn 200, mostly the construction trade, which mostly fails without censos too, only later and keeping its idle buildings.
 - **Open, for Daniel:** whether two more houses a seed out of business is the failure the plan wanted, or too many (the levers: a year or two before seizure; the rule houses' test; a reserve); the builder's readings in the plan, §5 (the fund's 3,000, the appraisal, the floor, what is not pledged); not built: the player's censos, capellanías feeding the fund, partial redemption.
 
-### 2026-12-18 — The Fiel Ejecutor: the tasa becomes law, an officer inspects, a bribe on the spot (E54-E57; branch `fiel-ejecutor`)
+### 2026-12-18 — The Fiel Ejecutor: the tasa becomes law, an officer inspects, a bribe on the spot (E54-E57; pull request 105)
 
 - **Question.** Plan step 3's last piece (`PLAN_FLEET_WATER_ABASTO_CENSOS.md` §4; handoff of 2026-12-17, item 4): an office that inspects the sellers of a capped good, Honra for a catch, Sombra for a bribe. Until now the market cut every ask to the tasa or the contract price, so there was nothing to inspect. Daniel's answers (E54-E57): the breach is a sale over the cap; the office rotates among the regidores; the fine is twice the excess; the bribe is offered on the spot.
 - **Change** (commit `2ba6ab8`; switch `config.FIEL_ON`):
@@ -794,9 +794,9 @@ The fixes have not had a re-check.
   - **F6:** a comment on the officer's own dice.
   - **F7:** `FIEL_PENNY` moved into config.
   - **F8:** this entry's turns, counted as above.
-  - **F9** (the ontology's `turn_log_keys` lacks `fiel`, as it lacks `abasto`) is the generator's known gap, for Danilo.
+  - **F9** (the ontology's `turn_log_keys` lacks `fiel`, as it lacks `abasto`) is the generator's known gap. Fixed afterwards on branch `loose-ends`: the generator reads the whole package, and a test checks a run's keys and books against it.
 - **Reading.** The office works as Daniel ruled, and costs the economy little on six seeds: failures at the end are level, and contentment is 0.005 lower. Most caught houses offer a bribe, and most officers refuse it, since only a greedy head takes one. So the fines go to the treasury and the Honra to the officers, and Sombra is rare.
-- **Open, for Daniel:**
+- **Accepted by Daniel** (2026-12-18, E58, "ok on items"); these were open:
   - the builder's readings: an overcharge lasts 3 turns; 2 turns of grace before a fine is collected; a rule house overcharges after a 10% shortfall, offers half the fine, and is taken at 40%;
   - the reserve held to the tasa (F2);
   - the officer's draw from its own dice, seeded by the world's seed and the turn, not from `sim.rng` (F6);
