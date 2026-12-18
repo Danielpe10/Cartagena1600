@@ -708,3 +708,42 @@ The fixes have not had a re-check.
   - **S5,** older than this branch: the player's BUILD gate says "ok" to some building types the engine refuses (no money moves). Left for its own change.
 - **Open, for Daniel:** half a house more fails by turn 200 with water (above); the builder's defaults (one cistern a house; a player's cistern keeps the 25% draw); the Construir page does not list the cistern; not built: the *aguada*, water as the abasto's second row, an inspection.
 
+
+### 2026-12-17 — Censos: the convent lends against a building (E41, E52, branch `censos`)
+
+- **Question.** Plan step 4 (`PLAN_FLEET_WATER_ABASTO_CENSOS.md` §5): a long, cheap loan for houses short of cash but holding buildings, and a failure with a visible cause. Daniel's answers (E52): the convent is a fund, not a house; it starts with a fund founded with the world; what it seizes it sells at auction.
+- **Change.**
+  - New module `c1600/systems/censos.py`; verbs `CENSO <building> <pesos>` and `REDIMIR <building>`; `BID remate-<n> <pesos>` for a seized building. Tests: `tests/test_censos.py` (30).
+  - The fund, 3,000 pesos, counted in `money_stock`. Interest 7.14% a year (1.785% a turn) on the principal, no due date: half to the clergy (middle stratum), half to church works (poor stratum).
+  - Up to half the building's appraisal (its works at base prices; a farm's fields at 50 each). Not a bodega, a cistern, a ruin, a building under works, or a player's.
+  - A year of interest unpaid, or a quiebra, and the convent takes the building and cries it for 2 turns from two thirds of its appraisal. The highest bid wins; the convent keeps what it is owed, the rest goes to the old owner. Unsold, it is cried again, cheaper.
+  - Rule houses, through the same gates: borrow under 100 in hand if their cash grew over the last 8 turns by at least the censo's interest; redeem with what they owe and 800 more; at a remate with no bid, the richest rule house of that trade, or else of that kind of building, bids the floor.
+  - The convent's turn runs in the credit step, before a broken house's debts are settled: remates close, interest is paid, buildings are seized, rule houses order. `engine.run_turn` keeps its length (its guardrail).
+  - Switch `config.CENSOS_ON`. With it off, the full turn logs are byte-identical to `water-aljibes` (three worlds hashed: `cartagena_1600` 1700 at 1600 for 40 turns, 42 at 1586 for 60, `ciudad` 5 for 30).
+  - The answer schema's worst case went from 1,449 to 1,451 tokens (the two verbs); its budget is raised from 1,450 to 1,500.
+- **What the probes changed** (`scriptoutputs/eval_censo_probes.md`, `tools/censo_probe.py`):
+  - **The first cut emptied houses.** A rule house borrowed when under 100 in hand, and the convent left it 20 before taking interest. The borrowers were the houses least able to pay: they hovered under 20, paid nothing and lost the building a year later. Failed or left with no building: 9.33 a seed, against 4.00 with censos off. No seizure was for a quiebra.
+  - **Two changes:** a rule house borrows only while its cash is growing (7.50), and the convent is paid before the house keeps a float (6.17). Two years before seizure instead of one gives about the same (6.00 alone, 6.17 with both); a year is kept. As committed, with the convent's turn in the credit step: 6.00.
+  - **Unsold buildings stood idle.** With bids only from houses of the same trade, the construction mills found no buyer and tied up the fund (empty by turn 200 on seed 123). Houses that run that kind of building now bid too: every seized building sells, none is unsold at the end.
+- **Evidence.** Scorecard `eval_econ_censos.md` against censos off (`eval_econ_censos-off.md`, which matches `water-aljibes`' scorecard to the digit), both at commit `715d78a`, six seeds, 1586 start, 200 turns:
+
+  | Measure | Censos off | Censos on |
+  |---|---|---|
+  | Houses failed at turn 100 | 0.33 | 0.33 |
+  | Houses failed at the end (bankrupt) | 4.00 | 1.67 |
+  | **Failed or left with no building** (probe) | 4.00 | **6.00** |
+  | Contentment, turn 50 on | 0.699 | 0.707 |
+  | Poor / middle / high | 0.713 / 0.590 / 0.721 | 0.721 / 0.597 / 0.727 |
+  | Spending ÷ asked | 0.396 | 0.396 |
+  | Hands ÷ room | 0.485 | 0.485 |
+  | Houses' share of the money | 0.807 | 0.799 |
+  | Unexplained money | 0.0 | 0.0 |
+
+  - Paired by seed, failed or left with none: +2.00 houses with censos, standard error 0.68. Outside the spread.
+  - The houses' share falls (0.807 to 0.799) because the convent's fund is now in the money stock, the denominator, not because less money circulates (Bruno, `docs/reviews/2026-12-17_c16-bridge_censos-money-share.md`): the fund accounts for 0.005 of the 0.008, and the rest is inside the seeds' spread. Whether the measure should count the fund (it is neither a house, a household nor the Crown) is open for Daniel, with the options in that note.
+  - Seen on the stream (Walter, `docs/reviews/2026-12-17_c16-tracer_censos-seized-building.md`): nothing breaks, but a house left with no building reads as working, and most CENSO events miss the ticker's eight lines.
+  - Per seed: 9.7 censos taken, 0.7 redeemed, 4.5 buildings seized (all for interest unpaid), 4.5 sold, about 1,850 pesos of interest paid over 200 turns.
+  - The 1600 start, 100 turns: 1.3 censos a seed, nothing seized.
+  - Golden run: the fund adds 3,000 to the money stock and the log a `censos` key; no house takes a censo in its 40 turns, so nothing else moves.
+- **Reading.** Censos make failure visible and fast: a house that cannot pay loses its building within a year, and the building passes at auction to a solvent house and keeps working (hands at work level, contentment level or up). The cost is about two more houses a seed out of business by turn 200, mostly the construction trade, which mostly fails without censos too, only later and keeping its idle buildings.
+- **Open, for Daniel:** whether two more houses a seed out of business is the failure the plan wanted, or too many (the levers: a year or two before seizure; the rule houses' test; a reserve); the builder's readings in the plan, §5 (the fund's 3,000, the appraisal, the floor, what is not pledged); not built: the player's censos, capellanías feeding the fund, partial redemption.

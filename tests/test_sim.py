@@ -1238,6 +1238,8 @@ def test_the_briefing_worst_case_with_an_auction_open_and_many_offers_stays_insi
     try:
         e = SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")
         cast = ["Casa Aguirre", "Compañía de Algodón", "El Gobernador"]
+        pledged = _censos_for_the_bound(monkeypatch, e, cast, sorted((a.name for a in e.agents if a.name not in cast),
+                                                                     key=lambda n: (-len(n), n)))
         for i, b in enumerate(b for a in e.agents if a.name in cast for b in a.buildings):
             b.condition = ("razed", "damaged")[i % 2]
         agent_actions.PERSISTENT_HOUSES = set(cast)
@@ -1249,7 +1251,12 @@ def test_the_briefing_worst_case_with_an_auction_open_and_many_offers_stays_insi
             for to in cast:
                 for frm in senders:
                     e.messages.post(e.turn, "OFFER", frm, to, {"verb": "SELL", "good": "cut_timber", "qty": 99999, "price": 99999.5}, words)
-            brain.submit(e.run_turn())
+            for a in [x for x in e.agents if x.name in cast and x.name != "El Gobernador"]:
+                a.gold = max(float(a.gold), 5000.0)               # REDIMIR and the remates' BID in the schema (QA 2026-12-17, F5)
+            tl = e.run_turn()
+            for cz in pledged:
+                cz["arrears"] = 0.0
+            brain.submit(tl)
         assert e.muralla.auction is not None
         houses = [x for x in seen if x[0] != "El Gobernador"]
         assert any(x[3] for x in houses)                                      # the BID line was in the briefing
@@ -1318,6 +1325,37 @@ def _fill_every_list(tl: dict, cast: list, houses: list, goods: list, words: str
         for i in many for c in cast + [gov]]
 
 
+def _censos_for_the_bound(monkeypatch, e, cast, houses):
+    """The convent's lines at their longest (QA 2026-12-17, F1): every cast building pledged, those razed by the 1586
+    start too (pledged, then burned: a state the game reaches), so one house has more censos than a briefing shows; and
+    more remates open than a briefing offers, seized from the houses with the longest names. A free building's CENSO
+    offer (~57 tokens) weighs what the censo line and REDIMIR it would stand for do (~58), so pledging all is the bound.
+    Nothing is seized from the cast and no remate closes in the run. Returns the cast's censos."""
+    from c1600.systems import censos
+    monkeypatch.setattr(config, "CENSO_ARREARS_TURNS", 1000)
+    monkeypatch.setattr(config, "CENSO_REMATE_TURNS", 1000)
+    cb = e.censos
+    for a in [a for a in e.agents if a.name in cast]:
+        for b in a.buildings:
+            was = b.condition
+            b.condition = "sound" if was == "razed" else was
+            if censos.unfit(b) is None:
+                assert cb.take(e, a, a.name, b, {"amount": float(int(cb.most_on(b)))}, e.turn, False)[0]
+            b.condition = was
+    for name in houses:
+        if len(cb.open_remates()) > config.CENSO_OFFER_MAX:
+            break
+        h = next(a for a in e.agents if a.name == name)
+        b = next((b for b in getattr(h, "buildings", None) or [] if censos.unfit(b) is None), None)
+        if b is not None and isinstance(getattr(h, "licenses", None), set) and \
+                cb.take(e, h, name, b, {"amount": float(config.CENSO_MIN)}, e.turn, False)[0]:
+            cb._seize(e, cb.on_building(b), h, e.turn, "rezago")
+    pledged = [c for c in cb.open_censos() if c["house"] in cast]
+    assert len(cb.open_remates()) > config.CENSO_OFFER_MAX and any(
+        sum(c["house"] == h for c in pledged) > config.CENSO_BRIEF_MAX for h in cast)
+    return pledged
+
+
 @pytest.mark.parametrize("found", [False, True])
 def test_the_briefing_with_every_list_full_stays_inside_its_budget(monkeypatch, found):
     """QA 2026-12-04, finding 4: the budget's 'bound' was a sample; the debts, the cases and the
@@ -1345,12 +1383,13 @@ def test_the_briefing_with_every_list_full_stays_inside_its_budget(monkeypatch, 
     try:
         e = SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")
         cast = ["Casa Aguirre", "Compañía de Algodón", "El Gobernador"]
+        houses = sorted((a.name for a in e.agents if a.name not in cast), key=lambda n: (-len(n), n))
+        pledged = _censos_for_the_bound(monkeypatch, e, cast, houses)
         for i, b in enumerate(b for a in e.agents if a.name in cast for b in a.buildings):
             b.condition = ("razed", "damaged")[i % 2]
         agent_actions.PERSISTENT_HOUSES = set(cast)
         brain = c.Cerebro(provider="spy", background=False, cast=cast, governor_every=0)
         agent_actions.wire(brain, e, c.GOOD_ES)
-        houses = sorted((a.name for a in e.agents if a.name not in cast), key=lambda n: (-len(n), n))
         senders = houses[:12]
         words = ("Muy señor mío, " + "le ruego considere esta oferta con la prudencia de siempre; " * 6)[:messages.MAX_WORDS]
         for _ in range(16):
@@ -1362,12 +1401,16 @@ def test_the_briefing_with_every_list_full_stays_inside_its_budget(monkeypatch, 
                 e.politics.gift(e.turn, a.name, "El Gobernador", 500.0)
             tl = e.run_turn()
             _fill_every_list(tl, [x for x in cast if x != "El Gobernador"], houses, sorted(tl["market"]), words)
+            for cz in pledged:                 # turn about: interest unpaid (the long line), or paid (a CENSO offered)
+                cz["arrears"] = 9999.5 if e.turn % 2 else 0.0
             brain.submit(tl)
         worst = max(seen, key=lambda x: x[1])
         assert "...and" in worst[3] and " more" in worst[3]                    # the caps were reached
         for line in ("You hold a seat", "Above all he wants", "Last election", "Remembered:", "(Honra 9"):       # this is the briefing with every line shown
             assert line in worst[3], line
         assert not found or sum('"verb":"FOUND"' in x[3] for x in seen) > 0 and worst[3].count('"verb":"FOUND"') == config.FOUND_OFFER_MAX
+        assert "more censo" in worst[3] and (not found or worst[3].count('"verb":"REDIMIR"') == config.CENSO_BRIEF_MAX
+                                              and worst[3].count('"obra":"remate-') == config.CENSO_OFFER_MAX)
         assert worst[1] <= c.BRIEFING_TOKEN_BUDGET, "briefing of {} is ~{} tokens (budget {})".format(worst[0], worst[1], c.BRIEFING_TOKEN_BUDGET)
         assert max(x[2] for x in seen) <= c.SCHEMA_TOKEN_BUDGET
     finally:

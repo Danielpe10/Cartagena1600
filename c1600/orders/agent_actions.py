@@ -160,11 +160,13 @@ VERBS: Dict[str, dict] = {
     # The same verb bids for the Cabildo's abasto of a staple (abasto.py; ruling E44): <obra> is the staple, <price> a unit.
     "BID":     {"args": "<obra> <price>",
                 "standing": "the wall: a live house holding the MURALLA_BID_LICENCE licence, no stretch already in its charge; "
-                            "an abasto: a house that makes the staple, not barred for having failed its duty",
+                            "an abasto: a house that makes the staple, not barred for having failed its duty; "
+                            "a building the convent seized (remate-n): a live house that runs its own buildings",
                 "limit": "the wall: a stretch is cried; at most its ceiling, at least MURALLA_BID_FLOOR_SHARE of it; cash MURALLA_BID_MIN_CASH "
                          "and MURALLA_BID_CASH_SHARE of the bid. An abasto: its auction is cried; between its floor and ceiling "
-                         "(ABASTO_GOODS). A second bid only lower; the lowest bid wins when the auction closes",
-                "es": "puja en el remate de una obra pública o del abasto de la ciudad"},
+                         "(ABASTO_GOODS). A second bid only lower; the lowest bid wins when the auction closes. "
+                         "A seized building: at least its floor, the cash in hand; a second bid only higher; the highest bid wins",
+                "es": "puja en el remate de una obra pública, del abasto de la ciudad o de un edificio embargado"},
     # A new business, by licence (ruling E38; docs/ECONOMY_REVIEW_2026-12-09.md §8). Same gate for every house.
     "FOUND":   {"args": "<the new building's own name: panadería, telar, labranza...> [thatch|timber|stone]",
                 "standing": "a live house with buildings of its own; a trade of this era",
@@ -173,6 +175,16 @@ VERBS: Dict[str, dict] = {
                          "the work's first turn; FOUND_MAX_OPEN new building under way per house; the building is a work and "
                          "serves when it is done",
                 "es": "funda un negocio nuevo con licencia del Gobernador"},
+    # Censos: the convent lends against a building (censos.py; rulings E41, E52). A seized building is sold by BID.
+    "CENSO":   {"args": "<building> <pesos>",
+                "standing": "owns that building: a farm, mill or workshop, not a cistern, not in ruins, no work open on it, not already pledged",
+                "limit": "at least CENSO_MIN and at most CENSO_MAX_SHARE of the building's appraisal, as the convent's fund allows; "
+                         "none while interest on another censo is unpaid; interest CENSO_RATE a turn without end and no due date; "
+                         "CENSO_ARREARS_TURNS turns of interest unpaid, or a quiebra, and the convent takes the building and sells it at auction",
+                "es": "toma dinero a censo del convento sobre un edificio"},
+    "REDIMIR": {"args": "<building under censo>", "standing": "that building is pledged to the convent",
+                "limit": "pays the principal and any interest owed, at once",
+                "es": "redime un censo: paga el principal y libra el edificio"},
 }
 WORKS_VERBS = ("REBUILD", "REPAIR")
 _MATERIAL_WORDS = {"thatch": "thatch", "paja": "thatch", "bahareque": "thatch",
@@ -377,12 +389,24 @@ def parse_action(text: str, good_aliases: Optional[Dict[str, str]] = None) -> Op
             return None
         return {"verb": "FOUND", "place": found[1], "material": _MATERIAL_WORDS[words[1]] if len(words) == 2 else None}
     if verb == "BID":
-        # Exactly: BID <obra> <price>  (BID muralla 420, BID lienzo 400 pesos)
+        # Exactly: BID <obra> <price>  (BID muralla 420, BID lienzo 400 pesos, BID remate-3 240)
         from c1600.systems import muralla
         from c1600.systems import abasto
+        from c1600.systems import censos
         bm = re.match(r"^(\S+)\s+(\d+(?:\.\d+)?)\s*(?:PoE|pesos)?$", rest, flags=re.I)
-        obra = (muralla.OBRA_WORDS.get(bm.group(1).lower()) or abasto.word(bm.group(1))) if bm else None
+        obra = (muralla.OBRA_WORDS.get(bm.group(1).lower()) or abasto.word(bm.group(1)) or censos.word(bm.group(1))) if bm else None
         return {"verb": "BID", "obra": obra, "price": float(bm.group(2))} if obra and float(bm.group(2)) > 0 else None
+    if verb == "CENSO":
+        # Exactly: CENSO <building> <pesos>  (CENSO telar 150, CENSO molino de harina 120 pesos)
+        bm = re.match(r"^(.+?)\s+(\d+(?:\.\d+)?)\s*(?:PoE|pesos)?$", rest.strip(), flags=re.I)
+        words = _works_words(bm.group(1)) if bm else []
+        found = _place_word(words[0]) if len(words) == 1 else None
+        return dict({"verb": "CENSO", "amount": float(bm.group(2))}, **_where(found)) if found and float(bm.group(2)) > 0 else None
+    if verb == "REDIMIR":
+        # Exactly: REDIMIR <building under censo>  (REDIMIR telar)
+        words = _works_words(rest)
+        found = _place_word(words[0]) if len(words) == 1 else None
+        return dict({"verb": "REDIMIR"}, **_where(found)) if found else None
     if verb == "PROBANZA":
         # Exactly: PROBANZA  |  PROBANZA <pesos to the witnesses> [pesos]. A sign, a second number or another word:
         # not an order (QA 2026-12-06: "PROBANZA -150" was read as a bribe of 150).
@@ -843,6 +867,9 @@ def _execute(sim: Any, agent: Any, name: str, act: dict, turn: int,
 
     if act["verb"] == "FOUND":
         return _found(sim, agent, name, act, turn)
+
+    if act["verb"] in ("CENSO", "REDIMIR"):
+        return _censo(sim, agent, name, buildings, act, turn)
 
     if not buildings:
         return False, "no tiene talleres ni tierras que mandar"
@@ -1335,6 +1362,10 @@ def order_text(act: dict) -> str:
         return "FOUND {}{}".format(act["place"], " " + act["material"] if act.get("material") else "")
     if v == "BID":
         return "BID {} {:g}".format(act["obra"], act["price"])
+    if v == "CENSO":
+        return "CENSO {} {:g}".format(act.get("place") or act["where"], act["amount"])
+    if v == "REDIMIR":
+        return "REDIMIR {}".format(act.get("place") or act["where"])
     if v in ("DENOUNCE", "INQUIRE"):
         return "{} {}".format(v, act["house"])
     if v in ("VOTE", "NOMINATE"):
@@ -1581,9 +1612,18 @@ def order_from_json(o: Any, good_aliases: Optional[Dict[str, str]] = None) -> Tu
     if verb == "BID":
         from c1600.systems import muralla
         from c1600.systems import abasto
-        obra = muralla.OBRA_WORDS.get(str(o.get("obra") or "").lower().strip()) or abasto.word(o.get("obra"))
+        from c1600.systems import censos
+        obra = muralla.OBRA_WORDS.get(str(o.get("obra") or "").lower().strip()) or abasto.word(o.get("obra")) or censos.word(o.get("obra"))
         err = need(obra, "obra") or need(num("price") is not None and num("price") > 0, "price")
         return (None, err) if err else ({"verb": "BID", "obra": obra, "price": num("price")}, "")
+    if verb in ("CENSO", "REDIMIR"):
+        found = _place_word(o.get("where"))
+        if not found:
+            return None, "{} necesita where: el edificio, como lo nombra su tabla".format(verb)
+        if verb == "REDIMIR":
+            return dict({"verb": "REDIMIR"}, **_where(found)), ""
+        err = need(num("amount") is not None and num("amount") > 0, "amount")
+        return (None, err) if err else (dict({"verb": "CENSO", "amount": num("amount")}, **_where(found)), "")
     if verb in ("DENOUNCE", "INQUIRE"):
         err = need(str(o.get("house") or "").strip(), "house")
         return (None, err) if err else ({"verb": verb, "house": str(o["house"]).strip()}, "")
@@ -1644,6 +1684,10 @@ def _effect(sim: Any, name: str, act: dict, label) -> str:
         return "{:.0f} pesos de licencia".format(act["fee"])
     if v == "BID":
         return "{:g} pesos".format(round(act["price"], 2))
+    if v == "CENSO":
+        return "{:.0f} pesos".format(act["amount"])
+    if v == "REDIMIR" and act.get("paid") is not None:
+        return "{:.0f} pesos".format(act["paid"])
     return ""
 
 
@@ -1829,6 +1873,7 @@ def orders_open(sim: Any, name: str, good_aliases: Optional[Dict[str, str]] = No
             add("FIRE", '{{"verb":"FIRE","n":2,"where":"{}"}}'.format(idle["name"]), "any of your buildings")
         _works_open(sim, agent, blds, out, add)
         _found_open(sim, name, agent, blds, out, add)
+        _censo_open(sim, name, agent, blds, out, add)
     for g in inputs:
         add("STOCK", '{{"verb":"STOCK","good":"{}","level":40,"max_price":9}}'.format(g),
             "level ALWAYS kept in store (not a purchase); now {:.0f}; \"auto\":true = house rule".format(
@@ -1859,6 +1904,7 @@ def orders_open(sim: Any, name: str, good_aliases: Optional[Dict[str, str]] = No
     for example, note in abasto.bid_lines(sim, name, lambda g: _makes(agent, g)):
         add("BID", example, note)
         out["obras"].append(json.loads(example)["obra"])
+    _remate_open(sim, name, agent, out, add)
     H.extend(abasto.contract_lines(sim, name))
     pet = getattr(sim, "petitions", None)
     if pet is not None and name not in pet.open:
@@ -3803,9 +3849,15 @@ def _smuggle(sim: Any, agent: Any, name: str, act: dict, turn: int, label) -> Tu
 def _bid(sim: Any, agent: Any, name: str, act: dict, turn: int) -> Tuple[bool, str]:
     """BID <obra> <price> through the gates (muralla.Muralla.bid, or abasto.AbastoBook.bid for a staple):
     standing, legality, means, rate."""
-    from c1600.systems import abasto
+    from c1600.systems import abasto, censos
     if act["obra"] in abasto.table(sim):
         return abasto.book(sim).bid(sim, agent, name, act, turn, _DRY, _makes(agent, act["obra"]))
+    if censos.word(act["obra"]):
+        cb = censos.book(sim) if censos.on(sim) else None
+        if cb is None:
+            act["_gate"] = "legality"
+            return False, "no hay censos en esta partida"
+        return cb.bid(sim, agent, name, act, turn, _DRY)
     m = getattr(sim, "muralla", None)
     if m is None or not config.MURALLA_ENABLED:
         act["_gate"] = "legality"
@@ -3997,6 +4049,189 @@ def rule_house_founds(sim: Any, turn: int) -> int:
         if ok:
             return 1
     return 0
+
+
+# Censos: the convent lends against a building (censos.py; docs/PLAN_FLEET_WATER_ABASTO_CENSOS.md §5; rulings E41, E52)
+# ---------------------------------------------------------------------------
+
+def _censo(sim: Any, agent: Any, name: str, buildings: List[Any], act: dict, turn: int) -> Tuple[bool, str]:
+    """CENSO <building> <pesos> | REDIMIR <building>, through the gates (censos.CensoBook.take, redeem): legality
+    (censos are on), standing (a house that runs its own buildings; owns that building; for REDIMIR, it is pledged),
+    rate (no new censo while interest is unpaid), means (the building's appraisal, the convent's fund, the cash)."""
+    from c1600.systems import censos, obras
+    cb = censos.book(sim) if censos.on(sim) else None
+    if cb is None:
+        act["_gate"] = "legality"
+        return False, "no hay censos en esta partida"
+    if not isinstance(getattr(agent, "licenses", None), set) or not hasattr(agent, "add_building"):
+        act["_gate"] = "standing"
+        return False, "sólo una casa con edificios propios toma o redime un censo"
+    kind = act["where"]
+    mine = _of_place([b for b in buildings if obras.kind_of(b) == kind], act)
+    if not mine:
+        act["_gate"] = "standing"
+        return False, "la casa no tiene {}".format(act.get("place") or obras.KIND_ES.get(kind, kind))
+    if act["verb"] == "REDIMIR":
+        c = next((cb.on_building(b) for b in mine if cb.on_building(b) is not None), None)
+        if c is None:
+            act["_gate"] = "standing"
+            return False, "su {} no está dada en censo".format(obras.place_of(mine[0]))
+        return cb.redeem(sim, agent, name, c, act, turn, _DRY)
+    free = [b for b in mine if cb.on_building(b) is None and censos.unfit(b) is None]
+    b = max(free, key=censos.appraisal) if free else mine[0]
+    return cb.take(sim, agent, name, b, act, turn, _DRY)
+
+
+def _censo_open(sim: Any, name: str, agent: Any, blds: List[Any], out: dict, add) -> None:
+    """What the house owes the convent; REDIMIR for a censo it can pay off now; CENSO on its best unpledged building,
+    up to what the convent gives on it (none while interest is unpaid)."""
+    from c1600.systems import censos, obras
+    cb = getattr(sim, "censos", None)
+    if cb is None or not censos.on(sim) or not isinstance(getattr(agent, "licenses", None), set):
+        return
+    for c in censos.shown(cb, name):                 # each censo shown once: as its REDIMIR when the house can pay it off
+        if float(agent.gold) >= cb.owed(c):
+            add("REDIMIR", '{{"verb":"REDIMIR","where":"{}"}}'.format(c["place"]),
+                "{}; {:.0f} redeems it".format(censos.censo_text(c), cb.owed(c)))
+            out["where"] = sorted(set(out["where"]) | {c["place"]})
+        else:
+            out["help"].append("  " + censos.censo_text(c) + ".")
+    out["help"].extend(censos.rest_lines(cb, name))
+    if any(c["arrears"] > 0.005 for c in cb.of(name)):
+        return
+    free = [b for b in blds if cb.on_building(b) is None and censos.unfit(b) is None]
+    if not free:
+        return
+    b = max(free, key=censos.appraisal)
+    top = float(int(cb.most_on(b)))
+    if top < float(config.CENSO_MIN):
+        return
+    place = obras.place_of(b)
+    add("CENSO", '{{"verb":"CENSO","where":"{}","amount":{:.0f}}}'.format(place, top),
+        "borrows from {} on your {}: up to {:.0f}, {:.2%} a year ({:.1f} a turn), no due date; {} turns unpaid and it is "
+        "seized and sold".format("the " + censos.lender(""), place, top, float(config.CENSO_RATE) * int(config.TURNS_PER_YEAR),
+                                                       top * float(config.CENSO_RATE), int(config.CENSO_ARREARS_TURNS)))
+    out["where"] = sorted(set(out["where"]) | {place})
+
+
+def _remate_open(sim: Any, name: str, agent: Any, out: dict, add) -> None:
+    """BID for the convent's remates this house can pay for, CENSO_OFFER_MAX at most."""
+    from c1600.systems import censos, obras
+    cb = getattr(sim, "censos", None)
+    if cb is None or not censos.on(sim) or not hasattr(agent, "add_building") \
+            or any(getattr(b, "is_player_owned", False) for b in getattr(agent, "buildings", None) or []):
+        return
+    shown = 0
+    for r in cb.open_remates():
+        if shown >= int(config.CENSO_OFFER_MAX):
+            break
+        top = cb.top_bid(r)
+        mine = r["bids"].get(name)
+        least = float(int(r["floor"] + 0.999)) if top is None else top[1]["price"] + float(config.CENSO_BID_STEP)
+        if (top is not None and top[0] == name) or float(agent.gold) < least:
+            continue
+        add("BID", '{{"verb":"BID","obra":"remate-{}","price":{:.0f}}}'.format(r["id"], least),
+            "{}'s remate of the {} that was {}'s ({}, {}): floor {:.0f}{}{}; highest bid wins, turn {}".format(
+                censos.lender(""), r["place"], r["from"], obras.MATERIAL_ES.get(r["material"], r["material"]),
+                r["condition"], r["floor"], "" if top is None else ", best bid {:.0f}".format(top[1]["price"]),
+                "" if mine is None else ", yours {:.0f}".format(mine["price"]), r["closes"]))
+        out["obras"].append("remate-{}".format(r["id"]))
+        shown += 1
+
+
+def _drop_orders(b: Any) -> None:
+    """A building that left its house (seized, or sold at a remate) keeps no standing order of its old owner."""
+    for key in [k for k in _overrides if k[0] == id(b)]:
+        _overrides.pop(key, None)
+
+
+def censo_collect(sim: Any, turn: int) -> List[str]:
+    """The convent's turn, in the credit step (engine._credit_step), before the debts of a broken house are settled:
+    the remates due close and the unsold are cried again (censos.CensoBook.step); the convent collects its interest and
+    seizes what is a year behind or whose house has failed (collect), and cries it; the rule-driven houses take and
+    redeem censos (rule_house_censos) and bid at a remate no one has bid for (censo_turn). Returns the step's lines."""
+    from c1600.systems import censos
+    cb = censos.book(sim) if censos.on(sim) else None
+    if cb is None:
+        return []
+    for b in cb.step(sim, turn):
+        _drop_orders(b)
+    for b in cb.collect(sim, turn, held=bool(getattr(sim, "slow_clock_held", False))):
+        _drop_orders(b)
+    rule_house_censos(sim, turn)
+    censo_turn(sim, turn, close=False)
+    return []
+
+
+def censo_turn(sim: Any, turn: int, close: bool = True) -> int:
+    """The remates (censos.py): with `close`, those due close and the unsold are cried again. Then, for each one cried
+    with no bid yet, one rule-driven house bids the floor, through the same verb and gates: of those with the floor and
+    RULE_WORKS_CASH_TURNS of their running costs in hand, the richest that already runs that trade, or else the richest
+    that runs a building of that kind (a farm, a mill, a workshop). Returns the rule bids given."""
+    from c1600.systems import censos, obras
+    from c1600.houses.casa import Casa
+    cb = censos.book(sim) if censos.on(sim) else None
+    if cb is None:
+        return 0
+    for b in (cb.step(sim, turn) if close else []):
+        _drop_orders(b)
+    n = 0
+    for r in cb.open_remates():
+        if r["bids"]:
+            continue
+        trade = (r["kind"], getattr(getattr(r["building"], "chain", None), "name", None))
+        price = float(int(r["floor"] + 0.999))
+        best = None
+        for h in sim.agents:
+            if not isinstance(h, Casa) or h.name == r["from"] or not _rule_house(sim, h.name) or not _npc_buildings(h) \
+                    or any(getattr(x, "is_player_owned", False) for x in h.buildings):
+                continue
+            runs = {(obras.kind_of(x), getattr(getattr(x, "chain", None), "name", None)) for x in h.buildings}
+            if r["kind"] not in {k for k, _c in runs}:
+                continue
+            if float(h.gold) < price + obras.running_cost(h) * int(config.RULE_WORKS_CASH_TURNS):
+                continue
+            rank = (trade in runs, float(h.gold))          # its own trade first, then the richest
+            if best is None or rank > best[0]:
+                best = (rank, h)
+        best = best[1] if best is not None else None
+        if best is not None:
+            ok, _m = apply(sim, best.name, "BID remate-{} {:.0f}".format(r["id"], price), turn)
+            n += int(bool(ok))
+    return n
+
+
+def rule_house_censos(sim: Any, turn: int) -> int:
+    """Rule-driven houses, through the same gates: a house that holds what it owes and CENSO_RULE_REDEEM_KEEP more
+    redeems (REDIMIR); a house under CENSO_RULE_CASH in hand, with fewer than CENSO_RULE_MAX_OPEN censos, whose cash
+    grew over the last CENSO_RULE_INCOME_TURNS turns by at least the censo's interest a turn, takes one on its best
+    unpledged building, as much as the convent gives (CENSO). Returns the orders that passed."""
+    from c1600.systems import censos, obras
+    from c1600.houses.casa import Casa
+    cb = getattr(sim, "censos", None)
+    if cb is None or not censos.on(sim):
+        return 0
+    n = 0
+    for a in sorted(getattr(sim, "agents", None) or [], key=lambda x: x.name):
+        if not isinstance(a, Casa) or not _rule_house(sim, a.name):
+            continue
+        for c in cb.of(a.name):
+            if float(a.gold) >= cb.owed(c) + float(config.CENSO_RULE_REDEEM_KEEP):
+                n += int(bool(apply(sim, a.name, "REDIMIR {}".format(c["place"]), turn)[0]))
+        if float(a.gold) >= float(config.CENSO_RULE_CASH) or len(cb.of(a.name)) >= int(config.CENSO_RULE_MAX_OPEN):
+            continue
+        free = [b for b in _npc_buildings(a) if cb.on_building(b) is None and censos.unfit(b) is None]
+        if not free:
+            continue
+        b = max(free, key=censos.appraisal)
+        amount = float(int(cb.most_on(b)))
+        if amount < float(config.CENSO_MIN):
+            continue
+        hist, n_t = list(getattr(a, "gold_history", None) or []), int(config.CENSO_RULE_INCOME_TURNS)
+        if len(hist) <= n_t or (hist[-1] - hist[-1 - n_t]) / n_t < amount * float(config.CENSO_RATE):
+            continue                                       # it loses money: a censo would only cost it the building
+        n += int(bool(apply(sim, a.name, "CENSO {} {:.0f}".format(obras.place_of(b), amount), turn)[0]))
+    return n
 
 
 # Works: REBUILD and REPAIR (obras.py; docs/REBUILDING_SYSTEM.md (branch art-ashes) §5)
