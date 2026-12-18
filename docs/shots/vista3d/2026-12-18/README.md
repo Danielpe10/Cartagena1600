@@ -1,7 +1,7 @@
-# Vista 3D, 2026-12-18: the follow camera keeps the speaker in sight (plan B5)
+# Vista 3D, 2026-12-18: the follow camera keeps the speaker in sight (B5); the kit's leftovers (B4)
 
-*What this folder is: the pictures and figures behind plan item B5 of `docs/VISTA_PLAN.md`, the follow camera.
-Branch `vista-3d-camera`, on top of `vista-3d-qa-fixes`. Not through studio QA.*
+*What this folder is: the pictures and figures behind plan items B5 and B4 of `docs/VISTA_PLAN.md`. Branch
+`vista-3d-camera`, on top of `vista-3d-qa-fixes`. Not through studio QA. B4 is the second half of this file.*
 
 ## What was wrong
 
@@ -77,4 +77,86 @@ All quick tests pass (`pytest -m "not slow"`), and `voxel.py check` passes.
   garbage over half the frame. Nothing like it was seen in any other picture. It looks like a fault of the capture,
   but that was not proven.
 - Smoke is not tested: a plume can stand between the eye and the person.
+- Not through studio QA. Daniel has not looked.
+
+## B4: the kit's leftovers (Daniel, 2026-12-18: "go on with B4")
+
+Three items, from the studio QA note on step 2.4 (`docs/reviews/2026-12-16_studio-qa_vista3d-step24.md`) and the plan.
+
+### Houses against the cathedral's long sides: a street, not a fault of the kit
+
+Measured on the 1600 layer, with a new probe hook (`window.__boxesIn`, with `probe=1`) that lists the city's boxes over
+a patch of ground:
+
+- The four houses behind the cathedral stand on plots in rows 287 to 289; the cathedral's plot starts at row 290.
+  No plot touches the cathedral's but the arcade's (`portales_a`), at its corner.
+- Between the houses' walls (row 288.86) and the cathedral's piers (290.16) there is a street 1.30 tiles wide; from
+  the houses' balconies to the piers, 0.97.
+- The "cream house at the pier" of the other long side stands 2 tiles off.
+- The cathedral rises to 5 tiles, the houses to 2.75. From the city's camera, at about 45 degrees, a two-storey house
+  hides about two tiles of ground behind it, so the street cannot be seen from either side
+  (`07_cathedral_north_side_from_the_north_1600.jpg`: from the north the houses seem built onto the wall).
+
+Nothing was changed. To part them to the eye the street on the map would have to be wider: that is Daniel's map.
+`?at=` now takes a direction as well (`at=column,row,distance,dx,dy,dz`), so a picture can be taken from any side.
+
+### Roofs that meet
+
+No two plots overlap on either map, and two houses whose plots touch stood 2 x `kit.inset` (0.36 tile) apart, their
+eaves 0.16. From the city's camera the near roof ran into the far one.
+
+- Now a house stands in by `kit.shared_inset` (0.3 tile) on a side its plot shares with another building, and by
+  `kit.inset` (0.18) on its street sides as before. Two neighbours stand 0.6 apart, and a strip of wall shows
+  between their roofs. Quays, forts and broken walls stay flush.
+- A house's ridge now goes by its plot's shape: with the sides uneven, a square house could otherwise turn its
+  ridge (seen when every side was tried at 0.4).
+- 1,248 of the 1,683 buildings on the 1600 layer have a shared side; no plot one tile wide lies between two
+  neighbours, so none gets thin. A 2-tile house between two neighbours is now 1.4 wide, against 1.64.
+- **It is a change to the whole town's look, which Daniel approved at step 2.4.** From the plaza camera the gain is
+  small: the roofs at the plaza's lower left stand a little apart, but the near roof still covers the far one's
+  lower edge, as near things do (`04`). If it is not worth it, `kit.shared_inset` set to 0.18 puts every house back.
+
+### A ruin, a works or a burnt house takes after its building
+
+On the 1586 layer a building that is burnt, in ruins or going up was built from its family's entry alone: every burnt
+tall house one grey, every ruin its family's colour, every works ochre or white.
+
+- The page now keeps the building a stage was (`was`), and a ruin's, a works' and a burnt house's walls take the
+  colour that building has when sound: the same pick the house kit makes for that plot. So a burnt street is the same
+  street, and a house rebuilt comes back as it was.
+- A burnt house's colour goes `kit.scorched.soot` (0.45) of the way to soot; it keeps its house's roof shade and wing.
+- A ruin's goes `props.ruin.burn.was` (0.35) of the way first, then is grimed, smoked and charred as before. Without
+  that first share a pale blue ruin read clean, which Daniel turned down on 2026-12-17 ("look too clean to be ruins").
+- A works keeps its house's colour without soot: it is a house going up.
+
+### How the pictures were taken
+
+Each pair is the same moment of the same game, the left with the page's script as it was (fed from git to the test
+browser only; the server and its files were not touched), the right with the change. Real graphics chip, 1920 by 1080.
+
+| File | What it shows |
+|---|---|
+| `03_shared_sides_plaza_before_after_1600.jpg` | The plaza, 1600 layer: before, after |
+| `04_shared_sides_plaza_lower_left_before_after.jpg` | Its lower left at full size: the three roofs QA named |
+| `05_ruins_burnt_take_after_before_after_1586.jpg` | A burnt street on the 1586 layer: before, grey and ochre ruins and grey burnt houses; after, each in its own house's colour, sooted |
+| `06_works_take_after_before_after_1586.jpg` | Works going up on the 1586 layer: before, all ochre or white; after, each in its own house's colour |
+| `07_cathedral_north_side_from_the_north_1600.jpg` | The cathedral's north side from the north: the 1.3-tile street is hidden by the houses |
+
+### Measured
+
+| | 1600 before | 1600 after | 1586 before | 1586 after |
+|---|---|---|---|---|
+| Boxes in the city | 54,489 | 54,990 (+0.9%) | 21,650 | 21,610 |
+| Placing the buildings, ms | 25 | 28 | 16 | 16 |
+
+The plaza after, one browser, 30 s: 61 frames a second on 1600 and 60 on 1586; no label overlaps, no page errors. All
+669 quick tests pass, and `voxel.py check` passes.
+
+### Not done, and seen
+
+- No line of the map was moved.
+- The ruins of churches, the cathedral's own ruin and works, and the burnt sugar press are as before: they are not
+  built from a house's colour.
+- A first try put a comment in the middle of a line of the page's script; the browser refused the page for a few
+  minutes before the next picture showed it. The script is now checked as a module, the way the browser reads it.
 - Not through studio QA. Daniel has not looked.

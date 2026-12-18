@@ -1179,7 +1179,7 @@
       "about": "The trench of pipes: casks in a row, filled with earth. Colours are the barrels'."
     },
     "ruin": {
-      "about": "A ruin, by what it was (studio QA, 2026-12-16): the walls in the building's own colour (the rule's 'body'), broken to uneven heights, soot at the tops, a burnt floor, fallen stones. 'tall' for two floors; 'has' adds what the sprite still shows: front (a church's front and bell gable whole), arches, millstone, wheel. Rebuilt 2026-12-17 (Daniel: 'just like stacks', then 'too clean to be ruins'): the wall is one broken line, and it is burnt. 'burn' says how far towards 'soot' the wall's own colour goes: 'grime' everywhere, 'patch' in stained patches, 'smoked' on the upper part, 'charred' along the broken top; over each window hole the fire's mark runs up the wall, and charred timbers lie on the floor.",
+      "about": "A ruin, by what it was (studio QA, 2026-12-16): the walls in the building's own colour (the rule's 'body'), broken to uneven heights, soot at the tops, a burnt floor, fallen stones. 'tall' for two floors; 'has' adds what the sprite still shows: front (a church's front and bell gable whole), arches, millstone, wheel. Rebuilt 2026-12-17 (Daniel: 'just like stacks', then 'too clean to be ruins'): the wall is one broken line, and it is burnt. 'burn' says how far towards 'soot' the wall's own colour goes: 'grime' everywhere, 'patch' in stained patches, 'smoked' on the upper part, 'charred' along the broken top; over each window hole the fire's mark runs up the wall, and charred timbers lie on the floor. burn.was (plan B4): a ruin's walls are its own house's colour, first taken this share of the way to soot.",
       "soot": "#3a332c",
       "floor": "#5c5348",
       "rubble": [
@@ -1198,7 +1198,8 @@
         "grime": 0.16,
         "patch": 0.38,
         "smoked": 0.48,
-        "charred": 0.85
+        "charred": 0.85,
+        "was": 0.35
       }
     },
     "ruintower": {
@@ -1340,7 +1341,7 @@
     }
   },
   "kit": {
-    "about": "Stage 2 of docs/VISTA_3D_PLAN.md: the building kit. An ordinary house (a 'lime' body in kinds.rules) takes its looks from the first entry of 'houses' whose prefix matches its sprite id: 'walls' names a palette, 'door' a door, 'windows' how many beside the door on each side at most, 'balcony' none, short or long (two-storey houses only), 'wing' the share of such houses built with a lower wing at one end, 'chimney' a stack. The choice among a palette's colours, and whether a house has its wing, comes from a hash of its sprite and place: varied along a street, the same every run. Colours are placeholders until Daniel approves the contact sheet; the concept picture (approved for buildings and light) asks for ochre, pale blue, rose and beige on the larger houses, dark wooden balconies on brackets, tall dark doors and roof courses in two tones. Pale blue and rose walls stay (Daniel, 2026-12-15, after the studio QA doubted them for 1600). 'inset' is how far a house stands in from its plot, in picture tiles; 'roof_tones' are the shades a roof may take, chosen by the same hash, so neighbours' roofs are told apart.",
+    "about": "Stage 2 of docs/VISTA_3D_PLAN.md: the building kit. An ordinary house (a 'lime' body in kinds.rules) takes its looks from the first entry of 'houses' whose prefix matches its sprite id: 'walls' names a palette, 'door' a door, 'windows' how many beside the door on each side at most, 'balcony' none, short or long (two-storey houses only), 'wing' the share of such houses built with a lower wing at one end, 'chimney' a stack. The choice among a palette's colours, and whether a house has its wing, comes from a hash of its sprite and place: varied along a street, the same every run. Colours are placeholders until Daniel approves the contact sheet; the concept picture (approved for buildings and light) asks for ochre, pale blue, rose and beige on the larger houses, dark wooden balconies on brackets, tall dark doors and roof courses in two tones. Pale blue and rose walls stay (Daniel, 2026-12-15, after the studio QA doubted them for 1600). 'inset' is how far a house stands in from its plot, in picture tiles; 'roof_tones' are the shades a roof may take, chosen by the same hash, so neighbours' roofs are told apart. 'shared_inset' (plan B4; studio QA of step 2.4: roofs met): on a side its plot shares with another building, a house stands this far in from its plot, against 'inset' on its street sides; two neighbours then stand 2 x shared_inset apart and a strip of wall shows between their roofs from the city's camera.",
     "palettes": {
       "town": [
         "#f1ead8",
@@ -1377,12 +1378,13 @@
       ]
     },
     "scorched": {
-      "about": "A house burnt in 1586 (the chamuscada sprites): sooty walls from the palette of that name, a charred roof of which only the lower share of courses is left ('roof_left'), and the dark inside showing through. Daniel, 2026-12-15, on the first contact sheet: they looked like three small sound houses. 'tone' is the share of a sound roof's shading (each roof a shade of its own, the courses in two tones) that a charred roof takes: it is so dark that the full shading took the darkest of them to flat black (studio QA, 2026-12-17).",
+      "about": "A house burnt in 1586 (the chamuscada sprites): sooty walls from the palette of that name, a charred roof of which only the lower share of courses is left ('roof_left'), and the dark inside showing through. Daniel, 2026-12-15, on the first contact sheet: they looked like three small sound houses. 'tone' is the share of a sound roof's shading (each roof a shade of its own, the courses in two tones) that a charred roof takes: it is so dark that the full shading took the darkest of them to flat black (studio QA, 2026-12-17). 'soot': a burnt house's walls are the colour its own house has when sound (the house kit's pick for that plot), taken this share of the way to soot; it keeps its house's wing (plan B4: a ruin, a works or a burnt house takes after its building; a ruin's and a works' walls take the same colour).",
       "roof": "#7a5544",
       "inside": "#5a4c42",
       "roof_left": 0.6,
       "frame": "#5a5148",
-      "tone": 0.35
+      "tone": 0.35,
+      "soot": 0.45
     },
     "wood": {
       "door": "#4a3320",
@@ -1520,7 +1522,8 @@
       -0.05,
       0,
       0.04
-    ]
+    ],
+    "shared_inset": 0.3
   },
   "light": {
     "sky": "#9cc9e6",

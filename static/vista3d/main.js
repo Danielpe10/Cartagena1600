@@ -419,9 +419,31 @@ function buildGround() {
   window.__rebuild = Object.assign(window.__rebuild || {}, { tiles: -1 });   // -1: the whole ground was built
 }
 
+/* Kit leftovers (docs/VISTA_PLAN.md, B4; studio QA of step 2.4). Roofs met: two houses whose plots touch stood only
+   2 x kit.inset apart, and from the city's camera the near roof ran into the far one. Now a house stands in by
+   kit.shared_inset on a side its plot shares with another building, and by kit.inset on its street sides as
+   before. And a ruin, a works or a burnt house took its family's colour and shape, not its building's: now it
+   takes the wall colour the building on that plot has when sound (the same pick as the house kit's), so a street
+   burnt in 1586 is the same street, and a house rebuilt comes back as it was; a burnt house keeps its wing. */
+let plotOwn = null, plotIdx = 0;
+function sideInsets(p, e) {                                          // [x0, z0, x1, z1]: how far in the house stands on each side
+  const S = (VOX.kit || {}).shared_inset;
+  if (!plotOwn || S == null || S <= e) return [e, e, e, e];
+  const by = (c, r) => { if (c < 0 || r < 0 || c >= COLS || r >= ROWS) return false; const o = plotOwn[r * COLS + c]; return o && o !== plotIdx; };
+  let x0 = false, x1 = false, z0 = false, z1 = false;
+  for (let r = p.r; r < p.r + p.d; r++) { x0 = x0 || by(p.c - 1, r); x1 = x1 || by(p.c + p.w, r); }
+  for (let c = p.c; c < p.c + p.w; c++) { z0 = z0 || by(c, p.r - 1); z1 = z1 || by(c, p.r + p.d); }
+  return [x0 ? S : e, z0 ? S : e, x1 ? S : e, z1 ? S : e];
+}
+function wasWall(p) {                                                // the wall colour of the building a ruin, works or burnt house was, sound
+  if (!p.was) return null;
+  const rule = ruleFor(p.was), spec = kitFor(p.was), walls = rule.body === 'lime' && spec.walls && ((VOX.kit || {}).palettes || {})[spec.walls];
+  return walls ? walls[hash(p.was + ':' + p.c + ',' + p.r) % walls.length] : bodyColour(rule, p);
+}
 function buildHouse(p, sp, rule, H) {
   const K0 = VOX.kit || {}, wall = !!p.wall, e = wall ? 0 : (K0.inset == null ? 0.18 : K0.inset);   // a house stands in from its plot, so its eaves stay on it
-  const x0 = p.c + e, x1 = p.c + p.w - e, z0 = p.r + e, z1 = p.r + p.d - e;
+  const [ex0, ez0, ex1, ez1] = wall || rule.roof === 'flat' || rule.roof === 'none' ? [e, e, e, e] : sideInsets(p, e);   // quays, forts and broken walls stay flush
+  const x0 = p.c + ex0, x1 = p.c + p.w - ex1, z0 = p.r + ez0, z1 = p.r + p.d - ez1;
   const body = bodyColour(rule, p), jit = ((hash(p.sprite + p.c) % 5) - 2) * 0.015;
   if (rule.roof === 'none') {                                       // ruins and works: broken walls, no roof
     box(x0, 0, z0, x1, snapB(H * 0.35), z1, body, jit);
@@ -434,14 +456,15 @@ function buildHouse(p, sp, rule, H) {
     if (wall) for (let x = x0; x < x1 - 0.01; x += 2 * B) box(x, H + B * 0.5, z1 - B, Math.min(x1, x + B), H + B * 1.25, z1, VOX.roofs.stone, jit);
     return;
   }
-  const K = VOX.kit || {}, spec = kitFor(p.sprite), h = hash(p.sprite + ':' + p.c + ',' + p.r);
-  const walls = rule.body === 'lime' && spec.walls && (K.palettes || {})[spec.walls];
-  const wallCol = walls ? walls[h % walls.length] : body;
-  const alongX = (x1 - x0) >= (z1 - z0), long = alongX ? x1 - x0 : z1 - z0;
+  const K = VOX.kit || {}, spec = kitFor(p.sprite), h = hash((p.was || p.sprite) + ':' + p.c + ',' + p.r);   // a burnt house: the pick its house had, so its roof shade and wing are its own
+  const walls = rule.body === 'lime' && spec.walls && (K.palettes || {})[spec.walls], was = spec.scorched && wasWall(p);
+  const wallCol = was ? sooted(was, (K.scorched || {}).soot == null ? 0.45 : K.scorched.soot) : walls ? walls[h % walls.length] : body;
+  const alongX = p.w >= p.d, long = alongX ? x1 - x0 : z1 - z0;    // the ridge goes by the plot, so a side stood farther in does not turn it
   const tones = K0.roof_tones || [0], tone = tones[(h >>> 4) % tones.length];   // each roof a shade of its own, so a street of roofs does not read as one
   // a lower wing at one end of the long side (kit: 'wing' is the share of such houses that have one)
   let mx0 = x0, mx1 = x1, mz0 = z0, mz1 = z1, wingAt = '';
-  if (spec.wing && long >= 1.5 && (h >>> 8) % 100 < spec.wing * 100) {
+  const wing = p.was && spec.scorched ? kitFor(p.was).wing : spec.wing;   // a burnt house keeps its house's wing
+  if (wing && long >= 1.5 && (h >>> 8) % 100 < wing * 100) {
     const cut = snapB(long * 0.36), far = (h >>> 16) & 1, Hw = snapB(H * 0.68); wingAt = alongX ? (far ? 'x1' : 'x0') : (far ? 'z0' : 'z1');
     let wx0 = x0, wx1 = x1, wz0 = z0, wz1 = z1;
     if (alongX) { if (far) { mx1 = x1 - cut; wx0 = mx1; } else { mx0 = x0 + cut; wx1 = mx0; } }
@@ -724,7 +747,7 @@ function sooted(col, k) {                                            // a colour
 }
 function buildRuin(p, H, rule) {                                    // what is left of a building: its own walls in its own colour, broken; rule.has adds what its picture still shows
   const P = VOX.props.ruin, e = 0.1, x0 = p.c + e, x1 = p.c + p.w - e, z0 = p.r + e, z1 = p.r + p.d - e, t = (P.wall_blocks || 1) * B, has = rule.has || [];
-  const key = p.sprite + ':' + p.c + ',' + p.r, top = snapB(H * (rule.tall ? 0.95 : 0.8)), col = rule.body || '#8f8676', cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+  const key = p.sprite + ':' + p.c + ',' + p.r, top = snapB(H * (rule.tall ? 0.95 : 0.8)), was = wasWall(p), col = was ? sooted(was, ((P.burn || {}).was == null ? 0.35 : P.burn.was)) : rule.body || '#8f8676', cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;   // its own house's colour, already part burnt (a pale blue wall with only the grime on it read as clean)
   box(x0, 0, z0, x1, B * 0.25, z1, P.floor);                        // the burnt floor
   const front = has.includes('front');
   /* The walls (Daniel, 2026-12-17: "ruins look way too weird just like stacks"). They were pieces half a tile wide,
@@ -871,7 +894,7 @@ function buildRubble(p, H, rule = {}) {                             // with 'hea
   }
 }
 function buildWorks(p, H, rule) {                                   // a building going up: its walls in its own colour at their full height, the roof in bare rafters, a scaffold with its decks, materials by
-  const P = VOX.props.works, e = 0.1, alongX = p.w >= p.d, t = (P.wall_blocks || 1) * B, col = rule.body || '#d8ccb0';
+  const P = VOX.props.works, e = 0.1, alongX = p.w >= p.d, t = (P.wall_blocks || 1) * B, col = wasWall(p) || rule.body || '#d8ccb0';   // its walls in the colour the building will have
   box(p.c + e, 0, p.r + e, p.c + p.w - e, B * 0.25, p.r + p.d - e, P.ground);
   const sc = 2 * B, x0 = p.c + e + (alongX ? 0 : sc), x1 = p.c + p.w - e, z0 = p.r + e + (alongX ? sc : 0), z1 = p.r + p.d - e - 2.5 * B, cx = (x0 + x1) / 2;
   const top = Math.max(4 * B, snapB(H * 0.6)), F = lay({ c: x0, r: z0, w: x1 - x0, d: z1 - z0 }, 0), rw = { wood: P.timber };
@@ -1460,14 +1483,18 @@ function mover(kind, n0, p) {                                       // what was 
 }
 function buildPlacements() {
   if (!MAP.wall_runs || MAP.wall_runs.some(r => r && r.length)) for (const g of MAP.gates || []) { const x = g[0] * VS + 0.5, z = g[1] * VS + 0.5; lamp(x - 0.1, 1.3, z - 0.1, x + 0.1, 1.55, z + 0.1, (g[0] * 31 + g[1]) % 1000, true); }   // a torch at each gate, once the wall stands
-  for (const p0 of MAP.placements || []) {
-    const sp = SPR[p0.sprite];
+  const PL = MAP.placements || [];
+  plotOwn = new Int32Array(COLS * ROWS);                             // which building stands on each tile: a house stands farther in on a side it shares with another (plan B4)
+  PL.forEach((q, i) => { const s = SPR[q.sprite]; if (!s || s.kind !== 'buildings') return; for (let r = q.r; r < q.r + (q.d || 1); r++) for (let c = q.c; c < q.c + (q.w || 1); c++) if (c >= 0 && r >= 0 && c < COLS && r < ROWS) plotOwn[r * COLS + c] = i + 1; });
+  for (let i = 0; i < PL.length; i++) {
+    const p0 = PL[i], sp = SPR[p0.sprite];
     if (!sp || sp.kind === 'people') continue;
+    plotIdx = i + 1;
     const H = heightOf(p0, sp);
     // The 1586 layer: a building that is burnt, in ruins or going up is built as the burnt house, the ruin or the
     // works of its own family (the server's table, the one the isometric page's stage pictures come from), on its
     // own plot and at its own height. Before, only a sprite named so was; an ordinary house was built whole.
-    const fam = p0.stage && (STAGES[p0.stage] || {})[p0.sprite], p = fam ? Object.assign({}, p0, { sprite: fam }) : p0;
+    const fam = p0.stage && (STAGES[p0.stage] || {})[p0.sprite], p = fam ? Object.assign({}, p0, { sprite: fam, was: p0.sprite }) : p0;   // 'was': the building it is the ruin, the works or the burnt shell of
     const shape = SHAPES[ruleFor(p.sprite).shape];
     if (shape) {
       shape(p, H, ruleFor(p.sprite));
@@ -1945,6 +1972,7 @@ controls.addEventListener('end', () => { handOn = false; });
 const sightLog = window.__sight = { checks: 0, hidden: 0, swings: 0, fails: 0 };   // for tools and QA; changes nothing
 const vOff = new THREE.Vector3(), vEye = new THREE.Vector3();
 const SIGHT_OFF = Q.get('sight') === '0';                           // ?sight=0: the camera as it was, to compare
+if (Q.get('probe') === '1') window.__boxesIn = (x0, z0, x1, z1) => boxes.filter(b => b[0] < x1 && b[3] > x0 && b[2] < z1 && b[5] > z0).map(b => b.slice(0, 6).map(v => +v.toFixed(3)));   // for QA: the city's boxes over one patch of ground
 if (Q.get('probe') === '1') window.__seen = () => {                  // for QA: is the followed one hidden, by three's own ray test on the drawn meshes (not the grid above)
   if (!follow || !followed || !cityMesh) return null;
   const rc = new THREE.Raycaster(), o = camera.position, cut = [];
@@ -3307,9 +3335,9 @@ function renderSheetTags() {
     t.el.style.left = ((v3.x + 1) / 2 * SW) + 'px'; t.el.style.top = ((1 - v3.y) / 2 * SH + 14) + 'px';
   }
 }
-function look(c, r, dist) {
+function look(c, r, dist, dir) {
   controls.target.set(c, 0, r);
-  camera.position.copy(controls.target).addScaledVector(VIEW_DIR, dist);
+  camera.position.copy(controls.target).addScaledVector(dir || VIEW_DIR, dist);
   controls.update();
 }
 function fitAll() { look(COLS / 2, ROWS / 2 + ROWS * 0.06, Math.max(COLS, ROWS) * 1.5); }
@@ -3396,7 +3424,7 @@ async function boot() {
   }
   await loadMap();
   (SHOTS[SHOT] || SHOTS[Q.get('view')] || goPlaza)();
-  if (Q.get('at')) { const [c, r, d] = Q.get('at').split(',').map(Number); if (isFinite(c) && isFinite(r)) look(c, r, d || 40); }   // ?at=column,row,distance: the eye on any spot of the map, for a picture of one house
+  if (Q.get('at')) { const [c, r, d, ...v] = Q.get('at').split(',').map(Number); if (isFinite(c) && isFinite(r)) look(c, r, d || 40, v.length === 3 && v.every(isFinite) ? new THREE.Vector3(...v).normalize() : null); }   // ?at=column,row,distance[,dx,dy,dz]: the eye on any spot of the map, for a picture of one house; the three last say from where it looks (0,1,-1: from the north)
   if (Q.get('follow') === '1') setFollow(true);
   spawnCrowd(); if (Q.get('notables') !== '0') spawnNotables();     // ?notables=0: without them
   if (bay && Q.get('ship')) for (let k = 0; k < Math.min(2, parseInt(Q.get('ship'), 10) || 0); k++) shipComes(k ? 1 : 4, performance.now(), !!SHOT);   // ?ship=1: a galleon comes in now (?ship=2: and a patache); in a fixed shot, at her berth
