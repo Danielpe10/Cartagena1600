@@ -47,7 +47,7 @@ def table(sim: Any = None) -> Dict[str, dict]:
         return {}
     allowed = getattr(sim, "goods_allowed", None) if sim is not None else None
     return {g: r for g, r in config.ABASTO_GOODS.items() if g in BASE_PRICES and (allowed is None or g in allowed)
-            and getattr(config, r.get("switch") or "ABASTO_ON", False)}
+            and (getattr(config, r["switch"]) if r.get("switch") else True)}   # a misspelt switch fails, never turns a row off
 
 
 def word(text: Any) -> Optional[str]:
@@ -359,11 +359,13 @@ def bid_lines(sim: Any, name: str, makes) -> List[Tuple[str, str]]:
         if price < a["floor"] or (mine is not None and price >= mine["price"]):
             continue
         out.append(('{{"verb":"BID","obra":"{}","price":{:.2f}}}'.format(good, price),
-                    "the Cabildo's abasto of {}: the town buys yours before any offer at the same price, and you ask it no more than your bid{}, for {} turns; "
-                    "you owe ~{:.0f} a turn or a fine; ceiling {:.2f}, floor {:.2f}; {}; closes turn {}".format(
-                        good, " ({:g}x it in the dry season, seasons {})".format(dry_mult(good), "-".join(str(s) for s in config.WATER_DRY_SEASONS))
-                        if dry_mult(good) != 1.0 else "", int(config.ABASTO_TERM), duty(sim, good), a["ceiling"], a["floor"],
-                        "lowest bid {:.2f}{}".format(low[1]["price"], " (yours)" if low[0] == name else "") if low else "no bid yet",
+                    # Trimmed 2026-12-18 (QA loose-ends, F1): a house holding both rows while they are cried again
+                    # carries two of these and two contract lines, the briefing's worst case.
+                    "abasto of {}, {} turns: yours sold first at equal prices, at no more than your bid{}; owe ~{:.0f} a turn "
+                    "or a fine; bids {:.2f}-{:.2f}, {}; closes turn {}".format(
+                        good, int(config.ABASTO_TERM), " ({:g}x in the dry season)".format(dry_mult(good)) if dry_mult(good) != 1.0 else "",
+                        duty(sim, good), a["floor"], a["ceiling"],
+                        "lowest {:.2f}{}".format(low[1]["price"], " (yours)" if low[0] == name else "") if low else "no bid yet",
                         a["closes"])))
     return out
 
@@ -378,10 +380,9 @@ def contract_lines(sim: Any, name: str) -> List[str]:
         if c["holder"] != name:
             continue
         last = c.get("last") or {}
-        out.append("  You hold the abasto of {}: the town buys yours before any offer at the same price, and you ask no more than {:.2f}{}, until turn {}; you owe ~{:.0f} a turn; "
-                   "{} short turn{} of {} ({:.0f} pesos in fines){}.".format(
-                       good, c["price"], " ({:.2f} in the dry season)".format(c["dry_price"]) if c.get("dry_price") else "",
-                       c["until"], duty(sim, good), c["short_turns"],
-                       "" if c["short_turns"] == 1 else "s", int(config.ABASTO_STRIKES), c["fines"],
-                       "; last turn you gave {:.0f} of {:.0f}".format(last["sold"], last["due"]) if last else ""))
+        out.append("  Your abasto of {} to turn {}: sold first at equal prices, at no more than {:.2f}{}; owe ~{:.0f} a turn; "
+                   "{} short of {} ({:.0f} in fines){}.".format(
+                       good, c["until"], c["price"], " ({:.2f} in the dry season)".format(c["dry_price"]) if c.get("dry_price") else "",
+                       duty(sim, good), c["short_turns"], int(config.ABASTO_STRIKES), c["fines"],
+                       "; last turn gave {:.0f} of {:.0f}".format(last["sold"], last["due"]) if last else ""))
     return out

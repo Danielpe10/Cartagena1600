@@ -816,9 +816,9 @@ The fixes have not had a re-check.
   - Water's row in `ABASTO_GOODS`: floor 0.60, ceiling 1.05, duty 0.40, fine 1.0, `dry` 2.0. The obligado asks no more than his bid in the rains and twice it in the dry season (`WATER_DRY_SEASONS`).
   - The season's price (`abasto.price_now`) is read by the market's cap, the Fiel Ejecutor's cap and a short turn's fine. The market now passes the turn to the abasto.
   - A rule house bids so that the year's mean of the two prices is the plaza's recent price less the undercut (`abasto.year_mult`). A contract with two prices has `dry_price` in the log, and the award and the briefing name it.
-  - Meat keeps one price, and its contracts and log are as before. Tests: `tests/test_abasto.py`, eight new; each fails when its piece is broken. The golden run is updated.
+  - Meat keeps one price, and its contracts and log are as before. Tests: `tests/test_abasto.py`, nine new on water; each fails when its piece is broken (the briefing's next-turn cap got its test after QA, below). The golden run is updated.
 - **Probe of two prices** (five seeds × 60 turns): the town's shortfall and the cisterns' sizes are level with no contract, within what the weather moves. The dry multiple was tried at 1.4, 1.6 and 2.0; 2.0 with the floor at 0.60 keeps the dry cap (1.20) over the price at which cisterns are enlarged.
-- **Evidence.** Scorecard `eval_econ_abasto-water.md` against water's row off (`eval_econ_abasto-water-off.md`), both on this branch, six seeds, 1586 start, 200 turns. With the row off the card matches `main`'s (`eval_econ_fiel.md`) figure for figure.
+- **Evidence.** Scorecard `eval_econ_abasto-water.md` against water's row off (`eval_econ_abasto-water-off.md`), both on this branch, six seeds, 1586 start, 200 turns. With the row off the card matches `main`'s (`eval_econ_fiel.md`) figure for figure. Both cards are stamped `8d24119`, before the switch existed; QA reproduced both exactly at `343bf03`, and the fixes below change only briefing text and the ontology.
 
   | Measure | Row off | Row on |
   |---|---|---|
@@ -847,4 +847,10 @@ The fixes have not had a re-check.
 
   - Water is cheaper, most of all in the rains. The town goes 6% shorter over the runs, more on some seeds and less on others. The holder's cistern grows; the other house's stalls, since the holder sells the town first in the rains (seed 7: 7 and 20 units, against 13 and 17 with no contract). So the cisterns are 10% smaller in all.
 - **Reading.** Two prices undo what one price did: the holder keeps water for the dry season, and the dry price lets cisterns grow. The contract makes water cheaper, chiefly in the rains, at the cost of the rival's growth.
-- **Open, for Daniel:** the first guesses (dry 2.0, floor 0.60, ceiling 1.05, duty 0.40); the rival's cistern stalls; seed 123's slower growth. Not built: the ships' water (*aguada*).
+- **Review.** QA, `docs/reviews/2026-12-18_c16-qa_loose-ends.md`: AMBER; the gate, the golden run and the money held, and with water's row off every turn log matched `main`'s. Fixed on the branch:
+  - **F1:** the briefing's worst case never carried the abasto's lines. A house that founds a cistern and the meat mill, holding both contracts while they are cried again, carries two contract lines and two bid lines: 9,979 tokens against 9,800 (meat alone was already 9,828 on `main`). The bound now includes them; the four lines were trimmed (9,905), and the budget is raised from 9,800 to 10,000.
+  - **F2:** the E59 test did not check the market's order (the guild's floor, then the contract's cap); a test now does.
+  - **F3:** the OVERCHARGE reply named this turn's cap; the order is for the next turn, whose season may be the other one. The briefing shows caps under 10 to two figures (water's 0.60 and 1.20 both read "1").
+  - **F4, F5:** the ontology counts writes through `turn_log.setdefault` (every module that writes `events`) and books set by other engine methods (`player`).
+  - **F6:** this entry's count of tests and the cards' stamp (above). **F7:** a misspelt row switch now fails instead of turning its row off.
+- **Open, for Daniel:** the briefing's budget raise (9,800 to 10,000); the first guesses (dry 2.0, floor 0.60, ceiling 1.05, duty 0.40); the rival's cistern stalls; seed 123's slower growth. Not built: the ships' water (*aguada*).

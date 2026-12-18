@@ -154,6 +154,17 @@ def systems_map() -> dict:
                 if (got and isinstance(t, ast.Attribute) and isinstance(t.value, ast.Name) and t.value.id == "self"
                         and t.attr not in books):
                     books[t.attr] = {"class": got[0], "defined_in": got[1]}
+    # a book another of the engine's methods puts on it (self.player = PlayerCasa(...) in add_player)
+    for mname, m in methods.items():
+        if mname == "__init__":
+            continue
+        for n in ast.walk(m):
+            if isinstance(n, (ast.Assign, ast.AnnAssign)) and n.value is not None:
+                got = made(n.value)
+                for t in (n.targets if isinstance(n, ast.Assign) else [n.target]):
+                    if (got and isinstance(t, ast.Attribute) and isinstance(t.value, ast.Name) and t.value.id == "self"
+                            and t.attr not in books):
+                        books[t.attr] = {"class": got[0], "defined_in": got[1], "attached": "by engine.{}()".format(mname)}
     # a book its own module puts on the engine the first time it is asked for (sim.X = Book())
     for path in _all_modules():
         if path == "c1600/sim/engine.py":
@@ -236,6 +247,11 @@ def systems_map() -> dict:
                             note(k.value, v, name, engine)
                 elif log_key(t) is not None:
                     note(log_key(t), n.value, name, engine)
+        for n in ast.walk(m):                    # turn_log.setdefault("key", ...): the key is written through what it returns
+            if (isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr == "setdefault"
+                    and isinstance(n.func.value, ast.Name) and n.func.value.id == "turn_log"
+                    and n.args and isinstance(n.args[0], ast.Constant)):
+                note(n.args[0].value, n, name, engine)
     for name, m in methods.items():
         scan(m, name)
     # keys the systems write into the log they are handed (abasto, agua, fiel, muralla, ...)
@@ -296,13 +312,16 @@ def systems_map() -> dict:
 
     return {
         "engine_holds": {"defined_in": "c1600/sim/engine.py SimEngine.__init__ (self.X = Class(...)), and a book a "
-                                       "system module attaches on first use (sim.X = Class(...)), with 'attached'",
+                                       "system module attaches on first use (sim.X = Class(...)) or another engine "
+                                       "method sets (add_player), with 'attached'",
                          "items": books},
         "turn_order": {"defined_in": "c1600/sim/engine.py SimEngine.run_turn, first call of each step, in source order",
                        "items": order},
         "turn_log_keys": {"defined_in": "c1600/sim/engine.py: the turn_log dict and every turn_log[key] = ...; "
                                         "a key a system module writes into the log it is handed is set_in that "
-                                        "module, and 'also_set_in' names other modules that write a key; "
+                                        "module, and 'also_set_in' names other modules that write a key; a write "
+                                        "counts when it goes through the name turn_log (=, [key] =, .append, "
+                                        ".setdefault), not through another name; "
                                         "'from' lists what the engine holds that is read where the key is written "
                                         "(directly; a value passed through a local name is not followed)",
                           "items": keys},

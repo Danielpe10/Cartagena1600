@@ -1489,7 +1489,7 @@
     }
   },
   "engine_holds": {
-    "defined_in": "c1600/sim/engine.py SimEngine.__init__ (self.X = Class(...)), and a book a system module attaches on first use (sim.X = Class(...)), with 'attached'",
+    "defined_in": "c1600/sim/engine.py SimEngine.__init__ (self.X = Class(...)), and a book a system module attaches on first use (sim.X = Class(...)) or another engine method sets (add_player), with 'attached'",
     "items": {
       "market": {
         "class": "Market",
@@ -1575,6 +1575,11 @@
         "class": "CensoBook",
         "defined_in": "c1600/systems/censos.py"
       },
+      "player": {
+        "class": "PlayerCasa",
+        "defined_in": "c1600/houses/player.py",
+        "attached": "by engine.add_player()"
+      },
       "abasto": {
         "class": "AbastoBook",
         "defined_in": "c1600/systems/abasto.py",
@@ -1633,6 +1638,7 @@
       "market.post_sell_order",
       "engine._process_bodega_deposits",
       "engine._deliver_pending_imports",
+      "player.tick",
       "engine._execute_contracts",
       "engine._execute_routes",
       "market.clear",
@@ -1658,6 +1664,8 @@
       "town.record_tax_turn",
       "engine._city_growth_check",
       "engine._tick_player_ships",
+      "player.building_income",
+      "player.post_market_tick",
       "market.price_snapshot",
       "town.snapshot",
       "governor.snapshot",
@@ -1681,7 +1689,7 @@
     ]
   },
   "turn_log_keys": {
-    "defined_in": "c1600/sim/engine.py: the turn_log dict and every turn_log[key] = ...; a key a system module writes into the log it is handed is set_in that module, and 'also_set_in' names other modules that write a key; 'from' lists what the engine holds that is read where the key is written (directly; a value passed through a local name is not followed)",
+    "defined_in": "c1600/sim/engine.py: the turn_log dict and every turn_log[key] = ...; a key a system module writes into the log it is handed is set_in that module, and 'also_set_in' names other modules that write a key; a write counts when it goes through the name turn_log (=, [key] =, .append, .setdefault), not through another name; 'from' lists what the engine holds that is read where the key is written (directly; a value passed through a local name is not followed)",
     "items": {
       "events": {
         "set_in": "engine._credit_step",
@@ -1693,7 +1701,14 @@
           "player"
         ],
         "also_set_in": [
-          "c1600/systems/fiel.py"
+          "c1600/orders/agent_actions.py",
+          "c1600/systems/abasto.py",
+          "c1600/systems/fiel.py",
+          "c1600/systems/muralla.py",
+          "c1600/systems/obras.py",
+          "c1600/systems/prologo.py",
+          "c1600/systems/rescate.py",
+          "c1600/systems/town.py"
         ]
       },
       "censos": {

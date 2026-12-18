@@ -4178,7 +4178,7 @@ def _fiel(sim: Any, agent: Any, name: str, act: dict, turn: int, label) -> Tuple
         if not any(_output_good(b) == good for b in _npc_buildings(agent)):
             act["_gate"] = "standing"
             return False, "la casa no vende {}".format(label(good))
-        cap = fiel.cap_of(sim, name, good)
+        cap = fiel.cap_of(sim, name, good, int(turn) + 1)   # the cap of the turn the order is for (a season's price, E60)
         if cap is None:
             act["_gate"] = "standing"
             return False, "{} no tiene tasa ni es su abasto: no hay tope que pasar".format(label(good))
@@ -4324,7 +4324,7 @@ def _fiel_open(sim: Any, name: str, agent: Any, blds: List[Any], out: dict, add)
     if caps:
         add("OVERCHARGE", '{{"verb":"OVERCHARGE","good":"{}"}}'.format(caps[0][0]),
             "ask over the cap {} turns ({}); sold last, fined {:g}x if caught".format(
-                int(config.FIEL_OVERCHARGE_TURNS), ", ".join("{} {:.0f}".format(g, c) for g, c, _u in caps[:int(config.FIEL_BRIEF_MAX)]), mult))
+                int(config.FIEL_OVERCHARGE_TURNS), ", ".join("{} {:g}".format(g, round(c, 2)) for g, c, _u in caps[:int(config.FIEL_BRIEF_MAX)]), mult))
     if fiel.officer(sim, turn + 1) != name:
         return
     sold: Dict[str, float] = {}

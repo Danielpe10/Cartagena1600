@@ -571,3 +571,43 @@ def test_waters_row_has_its_own_switch(monkeypatch):
     assert set(abasto.table()) >= {MEAT, WATER}
     monkeypatch.setattr(config, "ABASTO_WATER_ON", False)
     assert MEAT in abasto.table() and WATER not in abasto.table()
+
+
+def _at_a_turn_of_seasons(e):
+    """Run until the next turn falls in the other half of the year (dry against rains)."""
+    while abasto.in_dry_season(e.turn) == abasto.in_dry_season(e.turn + 1):
+        e.run_turn()
+
+
+def test_overcharge_and_the_briefing_name_the_cap_of_the_turn_the_order_is_for(world):
+    """QA 2026-12-18 loose-ends, F3/F6: an order is for the next turn, whose season may be the other one."""
+    from c1600.systems import fiel
+    e = world
+    _at_a_turn_of_seasons(e)
+    owner = next(a for a in e.agents if isinstance(a, Casa) and not a.bankrupt and aa._makes(a, WATER))
+    b = abasto.book(e)
+    b.contracts[WATER] = dict(_contract(holder=owner.name, price=0.6), until=e.turn + 50)
+    nxt = abasto.price_now(WATER, b.contracts[WATER], e.turn + 1)
+    assert nxt != abasto.price_now(WATER, b.contracts[WATER], e.turn)
+    line = next(x for x in aa.orders_open(e, owner.name)["help"] if '"verb":"OVERCHARGE"' in x)
+    assert "water {:g}".format(nxt) in line
+    ok, msg = aa.apply(e, owner.name, "OVERCHARGE water", e.turn)
+    assert ok and "tope de {:.2f}".format(nxt) in msg
+    assert fiel.cap_of(e, owner.name, WATER, e.turn + 1) == nxt
+
+
+def test_the_market_sets_the_guilds_floor_before_the_contracts_cap(world, monkeypatch):
+    """E59 holds only in this order: the floor lifts the obligado's ask, the contract then caps it (QA loose-ends, F2)."""
+    from c1600.systems.gremios import GremioBook
+    seen = []
+    g_real, a_real = GremioBook.prepare, abasto.AbastoBook.prepare
+    monkeypatch.setattr(GremioBook, "prepare", lambda self, *x, **k: seen.append("guild") or g_real(self, *x, **k))
+    monkeypatch.setattr(abasto.AbastoBook, "prepare", lambda self, *x, **k: seen.append("contract") or a_real(self, *x, **k))
+    world.run_turn()
+    assert seen == ["guild", "contract"]
+
+
+def test_a_misspelt_switch_fails_rather_than_turn_its_row_off(monkeypatch):
+    monkeypatch.setattr(config, "ABASTO_GOODS", dict(config.ABASTO_GOODS, water=dict(config.ABASTO_GOODS[WATER], switch="ABASTO_WATTER_ON")))
+    with pytest.raises(AttributeError):
+        abasto.table()
