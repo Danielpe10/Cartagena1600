@@ -1567,7 +1567,8 @@ function updatePeople() {
       peopleMesh.frustumCulled = false; peopleMesh.castShadow = !SHADOW_ONCE;
       scene.add(peopleMesh);
     }
-    let i = 0; for (const a of actors.values()) for (const p of a.g.userData.parts) peopleMesh.setColorAt(i++, pCol.set(p.userData.colour));
+    const BK = (VOX.people || {}).bankrupt || {}, bkTo = new THREE.Color(BK.toward || '#c9c3b6'), bkK = BK.share == null ? 0.55 : BK.share;   // a bankrupt house's people washed out, as the isometric page draws them faded
+    let i = 0; for (const a of actors.values()) for (const p of a.g.userData.parts) { pCol.set(p.userData.colour); if (a.bankrupt) pCol.lerp(bkTo, bkK); peopleMesh.setColorAt(i++, pCol); }
     peopleMesh.count = n; if (peopleMesh.instanceColor) peopleMesh.instanceColor.needsUpdate = true;
     peopleDirty = false;
   }
@@ -1797,6 +1798,7 @@ function applyState(s, first) {
     const home = vis(ag.home, hash(ag.name)), target = vis(ag.target, hash(ag.name + s.turn));
     if (!a) a = makeActor(ag.name, ag.kind, home, true);
     a.home = home; a.errand = ag.errand; a.doing = ag.doing; a.plan = [];
+    if (!!ag.bankrupt !== !!a.bankrupt) { a.bankrupt = !!ag.bankrupt; peopleDirty = true; }   // coloured again
     if (first) continue;
     if (ag.errand !== 'work' && ag.errand !== 'home') {
       a.plan.push({ to: target, dwell: SPEED * 180 + rand() * 1500, coin: ag.errand === 'market' ? ag.flow : 0 });
@@ -2758,6 +2760,7 @@ function updateNotables(now) {
       else {
         const L = fit[(rand() * fit.length) | 0];
         say(a, '<b>' + esc(a.name) + '</b>«' + esc(L.say) + '»');
+        a.mood = (VOX.notables || {}).mood || 'contento'; a.moodUntil = now + moodMs();   // a happy word: its mark is shown only while the line is up
         a.bubbleUntil = Math.min(a.bubbleUntil, now + lineRoom(L)); a.lineTo = L.to;   // down by the end of its hour (dusk for a line of any hour)
         a.nextLine = now + (n.every || 75) * 1000 * (0.7 + rand() * 0.6);
       }
@@ -2781,8 +2784,10 @@ function takeThoughts(list) {
     const a = actors.get(t.name);
     if (!a || !t.voice || (t.turn || 0) < latest) continue;        // only the latest turn's lines: the server keeps old ones, and a page just opened must not show them all at once
     say(a, '<b>' + esc(t.name) + '</b>«' + esc(t.voice) + '»');
+    a.mood = t.mood; a.moodUntil = performance.now() + moodMs();      // the mood mark over the head (the isometric page's MOOD_MARK)
   }
 }
+const moodMs = () => (((VOX.camera || {}).mood_s) || 14) * 1000;
 
 function moveActor(a, dt, now, t) {
   if (!a.path.length && now >= a.wait) {
@@ -2953,28 +2958,51 @@ function lblSize(el) {                                               // its size
   return el._sz;
 }
 function lblShow(el, x, y) { el.classList.remove('hide'); el.style.left = x + 'px'; el.style.top = y + 'px'; }
+/* What the isometric page told the viewer that this one did not (studio QA of A1, finding 4; Daniel, 2026-12-18:
+   all four). A speaker's mood mark over the head for camera.mood_s seconds (camera.moods: mark and colour), under
+   the bubble. A line whose speaker is out of the picture, or too far from the follow camera to be shown, is a
+   caption at the picture's foot, one at a time, oldest first, the others' time held as a bubble's is. The followed
+   person's tag says what they are about and stands under their feet, clear of their bubble. (A bankrupt house's
+   people washed out: updatePeople.) */
+const MKH = 22;                                                      // the mood mark's size, in pixels (.mood)
+let capEl = null, capA = null;
 function renderLabels(now, dt) {
-  const near = camera.position.distanceTo(controls.target) < 90, C = VOX.camera || {};
+  const near = camera.position.distanceTo(controls.target) < 90, C = VOX.camera || {}, MOODS = C.moods || {};
   const LIFT = C.label_lift == null ? 110 : C.label_lift, WAIT = (C.label_wait == null ? 12 : C.label_wait) * 1000;
   lblBoxes = [];
-  const bubbles = [], tags = [];
+  const bubbles = [], tags = [], marks = [], offs = [];
   for (const a of actors.values()) {                               // a name shows only near the eye: no tags through walls
     const close = near && Math.hypot(a.x - camera.position.x, a.z - camera.position.z) < 28, mine = follow && a === followed;
     const said = a.bubble && now < a.bubbleUntil && !(a.notable && a.bubbleUntil !== Infinity && (!dayHour() || (DAY_FORCED == null && DAYP >= (a.lineTo == null ? DUSK : a.lineTo))));   // the notables are moved before the frame's hour is set: this frame's hour takes a line down at dusk or at its hour's end, not the next
-    a.bubbleUp = false;
-    if (a.in) { if (a.tag) a.tag.classList.add('hide'); if (a.bubble) a.bubble.classList.add('hide'); continue; }
+    a.bubbleUp = false; a.markUp = false; a._mk = false;
+    if (a.in) { if (a.tag) a.tag.classList.add('hide'); if (a.bubble) a.bubble.classList.add('hide'); if (a.moodEl) a.moodEl.classList.add('hide'); continue; }
+    const seen = !follow || mine || close;
+    const m = seen && a.mood && now < a.moodUntil && (!a.notable || said) ? MOODS[a.mood] : null, mp = m ? onScreen(a, 0.3) : null;
+    if (mp) { marks.push({ a, p: mp, m, mine }); a._mk = true; } else if (a.moodEl) a.moodEl.classList.add('hide');
     if (a.bubble) {
       if (a.bubble._main !== mine) { a.bubble._main = mine; a.bubble.classList.toggle('main', mine); a.bubble._sz = null; }
-      const p = said && (!follow || mine || close) ? onScreen(a, 0.3) : null;
-      if (p) bubbles.push({ a, p, mine }); else a.bubble.classList.add('hide');
+      const p = said && seen ? onScreen(a, 0.3) : null;
+      if (p) bubbles.push({ a, p, mine });
+      else { a.bubble.classList.add('hide'); if (said) offs.push(a); }   // said, but not in the picture: a caption
     }
     if (a.tag) { if (close || mine) tags.push({ a, mine, d: Math.hypot(a.x - camera.position.x, a.z - camera.position.z) }); else a.tag.classList.add('hide'); }
   }
+  if (capA && !offs.includes(capA)) capA = null;                     // the caption keeps its line while that line is up and its speaker still out of view
+  if (!capA && offs.length) capA = offs.reduce((u, v) => (v.saidAt < u.saidAt ? v : u));
+  if (!capEl) { capEl = document.createElement('div'); capEl.className = 'bubble cap hide'; $('labels').appendChild(capEl); }
+  if (capA) {
+    if (capEl._a !== capA || capEl._at !== capA.saidAt) { capEl.innerHTML = capA.bubble.innerHTML; capEl._sz = null; capEl._a = capA; capEl._at = capA.saidAt; }
+    const [w, h] = lblSize(capEl), y = SH - 14 - (helpOn ? 30 : 0);   // over the help line while it shows
+    lblShow(capEl, SW / 2, y); lblBoxes.push([SW / 2 - w / 2, y - h, SW / 2 + w / 2, y]);
+  } else capEl.classList.add('hide');
+  for (const a of offs) if (a !== capA && a.bubbleUntil !== Infinity && (a.bubbleWait = (a.bubbleWait || 0) + dt * 1000) < WAIT) a.bubbleUntil = lineUntil(a, now, a.bubbleUntil + dt * 1000);   // waiting for the caption: its time held, as a bubble waiting for room
+  const mt = tags.find(t => t.mine);
+  if (mt) placeTag(mt);                                              // the followed one's tag, under the feet, before the others' bubbles take the room
   bubbles.sort((u, v) => (v.mine - u.mine) || (u.a.saidAt - v.a.saidAt));
   for (const b of bubbles) {
     const a = b.a, el = a.bubble, [w, h] = lblSize(el);
     const x = Math.max(w / 2 + LBL_M, Math.min(SW - w / 2 - LBL_M, b.p[0]));
-    let y = Math.min(b.p[1], SH - LBL_M), flat = false;            // y: the foot of the box; the pointer runs 9 px further down to the head
+    let y = Math.min(b.p[1] - (a._mk ? MKH + 12 : 0), SH - LBL_M), flat = false;   // y: the foot of the box; the pointer runs 9 px further down to the head, or to the mood mark over it
     if (y - h < LBL_M) { y = h + LBL_M; flat = true; }              // a head at the top of the picture: the box comes down over it, with no pointer
     let lift = 0, r = [x - w / 2, y - h, x + w / 2, y + (flat ? 0 : 9)], hitB;   // its box, and its pointer while it is not lifted
     while ((hitB = lblHit(r)) && !flat) {                            // lift it clear of what is already there; a long pointer may cross other things
@@ -2994,17 +3022,38 @@ function renderLabels(now, dt) {
     lblBoxes.push([x - w / 2, y - lift - h, x + w / 2, y - lift + (flat ? 0 : 9)]);
     a.bubbleUp = y - lift - h;                                       // for a money number of the same house
   }
-  tags.sort((u, v) => (v.mine - u.mine) || (u.d - v.d));
-  for (const t of tags) {
-    const a = t.a, el = a.tag;
-    if (a.bubbleUp !== false) { el.classList.add('hide'); continue; }   // the bubble carries the name while it shows
-    const p = onScreen(a, 0.15), [w, h] = lblSize(el);
-    if (!p || p[1] - h < LBL_M || p[1] > SH - LBL_M) { el.classList.add('hide'); continue; }
-    const x = Math.max(w / 2 + LBL_M, Math.min(SW - w / 2 - LBL_M, p[0])), r = [x - w / 2, p[1] - h, x + w / 2, p[1]];
-    if (lblHit(r) && !t.mine) { el.classList.add('hide'); continue; }
-    lblShow(el, x, p[1]); lblBoxes.push(r);
+  for (const k of marks) {                                         // the mood marks, over the head and under the bubble
+    const a = k.a; let el = a.moodEl;
+    if (!el) { el = a.moodEl = document.createElement('div'); el.className = 'mood hide'; $('labels').appendChild(el); }
+    if (el._m !== a.mood) { el._m = a.mood; el.textContent = k.m[0]; el.style.background = k.m[1]; }
+    const x = Math.max(MKH / 2 + LBL_M, Math.min(SW - MKH / 2 - LBL_M, k.p[0]));
+    const y = Math.max(MKH + LBL_M, Math.min(SH - LBL_M, k.p[1] + Math.sin(now / 300 + a.salt) * 2)), r = [x - MKH / 2, y - MKH, x + MKH / 2, y];   // it bobs, as on the isometric page
+    if (lblHit(r)) { el.classList.add('hide'); continue; }      // even the followed one's: their bubble has the head
+    lblShow(el, x, y); lblBoxes.push(r); a.markUp = y - MKH;
   }
+  tags.sort((u, v) => u.d - v.d);
+  for (const t of tags) if (!t.mine) placeTag(t);
 }
+function placeTag(t) {
+  const a = t.a, el = a.tag, txt = t.mine && a.doing ? a.name + ' — ' + a.doing : a.name;   // the followed one's tag says what they are about
+  if (el._txt !== txt) { el._txt = txt; el.textContent = txt; el._sz = null; }
+  if (!t.mine && a.bubbleUp !== false) { el.classList.add('hide'); return; }   // the bubble carries the name while it shows
+  const [w, h] = lblSize(el);
+  let p, y;
+  if (t.mine) { p = onScreen(a, -a.g.userData.top); y = p && Math.min(SH - LBL_M, p[1] + 4 + h); }   // under the feet, as on the isometric page: the head is the bubble's
+  else { p = onScreen(a, 0.15); y = p && (a.markUp !== false ? Math.min(p[1], a.markUp - 2) : p[1]); }   // over the mood mark when one is up
+  if (!p || y - h < LBL_M || y > SH - LBL_M) { el.classList.add('hide'); return; }
+  const x = Math.max(w / 2 + LBL_M, Math.min(SW - w / 2 - LBL_M, p[0])), r = [x - w / 2, y - h, x + w / 2, y];
+  if (lblHit(r)) { el.classList.add('hide'); return; }
+  lblShow(el, x, y); lblBoxes.push(r);
+}
+function showHelp() {                                                // the help line, for camera.help_s seconds; h brings it back
+  const el = $('help');
+  if (BARE) return;
+  el.classList.remove('faded'); clearTimeout(showHelp.t); helpOn = true;
+  showHelp.t = setTimeout(() => { el.classList.add('faded'); helpOn = false; }, ((VOX.camera || {}).help_s || 10) * 1000);
+}
+let helpOn = false;
 let fps = 0;
 /* The screen (docs/VISTA_PLAN.md, A1): what the isometric page told the viewer, told here. All of it is read from
    the turn's state; nothing is worked out in the page but the week of the year. Spanish, and names, never ids. */
@@ -3075,7 +3124,7 @@ function renderCoins(dt) {
     if (q.up) { q.life -= dt; q.lift += 26 * dt; } else q.wait -= dt;
     if (q.life <= 0 || q.wait <= 0) { el.remove(); coins.splice(i--, 1); continue; }
     if (!p) { el.classList.add('hide'); continue; }
-    const [w, h] = lblSize(el), base = q.a.bubbleUp !== false && q.a.bubbleUp !== undefined ? Math.min(p[1], q.a.bubbleUp) : p[1];
+    const top = v => (v === false || v === undefined ? Infinity : v), [w, h] = lblSize(el), base = Math.min(p[1], top(q.a.bubbleUp), top(q.a.markUp));   // over its house's bubble or mood mark
     const x = Math.max(w / 2 + LBL_M, Math.min(SW - w / 2 - LBL_M, p[0]));
     let y = Math.min(SH - LBL_M, base - q.lift), r = [x - w / 2, y - h, x + w / 2, y], hitB;
     if (!q.up && lblHit(r)) { el.classList.add('hide'); continue; }   // not yet: its place is taken
@@ -3177,6 +3226,7 @@ window.addEventListener('keydown', e => {
   else if (e.key === 'f') { setFollow(false); fitAll(); }
   else if (e.key === 'n' || e.key === 'N') SOUNDMAP = !SOUNDMAP;    // the sound map: what is heard and where from (A6)
   else if (e.key === '0') { setFollow(false); goPlaza(); }
+  else if (e.key === 'h' || e.key === 'H' || e.key === '?') showHelp();
   else if (e.key === '+' || e.key === '=') SPEED = Math.max(3, SPEED - 1);
   else if (e.key === '-') SPEED = Math.min(60, SPEED + 1);
 });
@@ -3275,6 +3325,7 @@ async function boot() {
   });
   if (MUSIC) { Music.start(Q.get('vol') === null ? undefined : parseFloat(Q.get('vol'))); if (Q.get('rest') !== null) Music.setRest(parseFloat(Q.get('rest'))); }
   if (AMB) { Ambience.start(Q.get('amb') === null ? ((VOX.weather || {}).sound || {}).volume : parseFloat(Q.get('amb'))); let was = ''; setInterval(() => { const st = (MUSIC ? Music : Ambience).state(); if (st !== was) { was = st; renderHud(); } }, 500); }   // the top line says when the sound waits for a click
+  showHelp();
   document.body.dataset.ready = '1';
   document.body.dataset.boxes = String(boxes.length);
 }

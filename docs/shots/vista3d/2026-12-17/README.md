@@ -724,6 +724,40 @@ The isometric page, with every line due every 8 s for 120 s, showed the tagged l
 
 Not done: no picture, since the change is in time and not in looks. The line every 8 s and the all-lines-tagged runs are tests, not the game's numbers. Lines are tagged only where their words name an hour: "Más mortero, que se nos seca la cal" and the like are said at any hour of daylight. Not through studio QA.
 
+## What the isometric page told and the 3D page did not; the help line; one stock line (studio QA follow-up, Daniel, 2026-12-18: "add all four", the help line to fade, "just fix the grammar slip")
+
+The A1-A2 note's findings 4, 8 and 9 (`docs/reviews/2026-12-17_studio-qa_vista3d-a1-a2.md`).
+
+Finding 4, all four now on the 3D page:
+- **The mood mark.** A speaker's mood shows over the head for 14 s, as on the isometric page: the same marks and colours (★ ♪ … ? ! ✝), bobbing a little. It sits under the bubble, whose pointer now ends on the mark. A notable's line shows ♪ while the line is up. The numbers are in `studio/voxels.json`, `camera.mood_s` and `camera.moods`.
+- **Bankrupt houses' people.** Each of their colours is taken 55% of the way to a pale grey (`people.bankrupt`). They read as faded, like pale statues; the crowd keeps its skin colours, so the two are not mixed up. The isometric page draws them at 55% opacity. The 3D people are one mesh with one material, so a wash of colour was used in place of a see-through body.
+- **The errand.** The followed person's tag says what they are about ("Destilería Pedraza — negocia en el mercado (603 PoE)"). It stands under the feet, as on the isometric page, so it shows while they speak.
+- **Lines from out of the picture.** A line whose speaker is out of view, or too far from the follow camera to be shown, becomes a caption at the picture's foot. One shows at a time, oldest first. The others' time is held, as a bubble waiting for room, for up to `camera.label_wait`. In follow mode this shows the turn's other lines, which before were seen only when their speakers stood near the eye (step 2.5 QA, finding 1c).
+
+Finding 8: the help line now goes after 10 s (`camera.help_s`). `h` brings it back, and the line says so. While it shows, the caption sits above it.
+
+Finding 9: the offline brain's "se cansan de tanto {good}" read "tanto hoja de tabaco"; it is now "se cansan de ver {good} sin vender", right for every good. The repeated sentences were left as they are, since streams run with a model.
+
+| File | What it shows |
+|---|---|
+| `81_mood_errand_caption_follow_12s_live.jpg` | Follow camera: Destilería Pedraza's bubble over the ★ mark, the errand under the feet, another house's line as the caption at the foot |
+| `82_mood_caption_plaza_12s_live.jpg` | The plaza: the Governor's bubble over his … mark, a line from out of view as the caption |
+| `83_bankrupt_washed_out_half_marked_live.jpg` | Every other house marked bankrupt in the probe's browser only: the washed-out heads beside the coloured ones (Minas de Hierro Andes, Bosque de Quina Andina) |
+
+Measured on my own server (real map, 1600 layer, offline brain), every 0.2 s for 75 s (`isometric_four_after_fix.json`):
+
+| Run | Samples | Overlaps of any kind | Over an edge | With a mood mark | With a caption | With the errand tag | Help gone after |
+|---|---|---|---|---|---|---|---|
+| Plaza, 12 s a turn | 375 | 0 | 0 | 321 | 375 | — | 10.1 s |
+| Follow, 12 s a turn | 375 | 0 | 0 | 341 | 375 | 318 | 10.1 s |
+| Follow, 3 s a turn | 375 | 0 | 0 | 343 | 375 | 262 | 6.4 s |
+
+The first follow run had 3 samples of overlap: the followed person's own mark and tag were allowed over other labels. At a glide's start the three piled into the picture's top-left corner. Now only their bubble has that right. "Help gone after" counts from the probe's first sample, not from the page's own start; why the 3 s run read 6.4 s was not looked into. The layout costs 0.21 ms a frame (0.15 before), at 60 fps, measured alone. The pictures in this section are cut from those runs; picture 83 was taken by `logs/refit/bk.mjs` (scratch), which marks every other house bankrupt in its own browser.
+
+All 669 quick tests pass, and `voxel.py check` passes.
+
+Not done: the caption shows nearly all the time on the plaza view, since most speakers are out of it. That is the isometric page's rule; whether it is too much is for Daniel to see. Bankrupt people were seen only with the state patched: no house went bankrupt in the runs. Not through studio QA.
+
 ## Not done
 
 - Plot, ochre and rose walls, white and blue walls: each waits on a ruling of Daniel's (the QA note,

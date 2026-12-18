@@ -1281,7 +1281,7 @@
     }
   },
   "people": {
-    "about": "Box people (ruling V18, Daniel 2026-12-14: code-drawn for the first 3D look). Kind -> [shirt, trousers, hat or null]. Skin tones are drawn from 'skin' by a hash of the name.",
+    "about": "Box people (ruling V18, Daniel 2026-12-14: code-drawn for the first 3D look). Kind -> [shirt, trousers, hat or null]. Skin tones are drawn from 'skin' by a hash of the name. 'bankrupt': a bankrupt house's people are washed out, each colour taken 'share' of the way to 'toward', as the isometric page draws them faded (studio QA of A1, finding 4).",
     "skin": [
       "#f1c9a0",
       "#d9a77a",
@@ -1333,7 +1333,11 @@
       "#c9b48f",
       "#6b5a3f",
       null
-    ]
+    ],
+    "bankrupt": {
+      "toward": "#c9c3b6",
+      "share": 0.55
+    }
   },
   "kit": {
     "about": "Stage 2 of docs/VISTA_3D_PLAN.md: the building kit. An ordinary house (a 'lime' body in kinds.rules) takes its looks from the first entry of 'houses' whose prefix matches its sprite id: 'walls' names a palette, 'door' a door, 'windows' how many beside the door on each side at most, 'balcony' none, short or long (two-storey houses only), 'wing' the share of such houses built with a lower wing at one end, 'chimney' a stack. The choice among a palette's colours, and whether a house has its wing, comes from a hash of its sprite and place: varied along a street, the same every run. Colours are placeholders until Daniel approves the contact sheet; the concept picture (approved for buildings and light) asks for ochre, pale blue, rose and beige on the larger houses, dark wooden balconies on brackets, tall dark doors and roof courses in two tones. Pale blue and rose walls stay (Daniel, 2026-12-15, after the studio QA doubted them for 1600). 'inset' is how far a house stands in from its plot, in picture tiles; 'roof_tones' are the shades a roof may take, chosen by the same hash, so neighbours' roofs are told apart.",
@@ -1697,7 +1701,7 @@
     }
   },
   "camera": {
-    "about": "The follow camera (plan step 2.5; key c, or ?follow=1). 'distance' is how far the eye stands from the one it follows, in picture tiles; 'height' how high it looks from (0 is level, 1.15 is the city view's angle); 'dwell_s' how long it stays with one speaker before it may go to the next; 'ease' how quickly it keeps up with one who walks; 'bubble_s' how long a spoken line stays up. It glides to the next one however far (Daniel, 2026-12-16): at 'glide_speed' tiles a second, in no less than 'glide_min_s' and no more than 'glide_max_s' seconds, rising on the way by 'glide_lift' of the distance, at most 'glide_lift_max' tiles, so that a long move is a flight over the city and not a rush along the street. The stay and the line's time count from when it arrives. Labels: a bubble that would land on another is lifted above it by at most 'label_lift' pixels, its pointer drawn longer; with no room it waits its turn, its time held, for at most 'label_wait' seconds. A money number waits at most 'coin_wait' seconds for a clear place before it is dropped.",
+    "about": "The follow camera (plan step 2.5; key c, or ?follow=1). 'distance' is how far the eye stands from the one it follows, in picture tiles; 'height' how high it looks from (0 is level, 1.15 is the city view's angle); 'dwell_s' how long it stays with one speaker before it may go to the next; 'ease' how quickly it keeps up with one who walks; 'bubble_s' how long a spoken line stays up. It glides to the next one however far (Daniel, 2026-12-16): at 'glide_speed' tiles a second, in no less than 'glide_min_s' and no more than 'glide_max_s' seconds, rising on the way by 'glide_lift' of the distance, at most 'glide_lift_max' tiles, so that a long move is a flight over the city and not a rush along the street. The stay and the line's time count from when it arrives. Labels: a bubble that would land on another is lifted above it by at most 'label_lift' pixels, its pointer drawn longer; with no room it waits its turn, its time held, for at most 'label_wait' seconds. A money number waits at most 'coin_wait' seconds for a clear place before it is dropped. Moods (studio QA of A1, finding 4; Daniel, 2026-12-18): a speaker's mood shows over the head for 'mood_s' seconds, as the isometric page's mark; 'moods' gives each mood its mark and colour, the isometric page's own. 'help_s': the help line at the picture's foot goes after this many seconds, and h brings it back (finding 8).",
     "distance": 11,
     "height": 0.7,
     "dwell_s": 8,
@@ -1710,10 +1714,38 @@
     "glide_lift_max": 60,
     "label_lift": 110,
     "label_wait": 12,
-    "coin_wait": 3
+    "coin_wait": 3,
+    "mood_s": 14,
+    "moods": {
+      "triunfante": [
+        "★",
+        "#f2c14e"
+      ],
+      "contento": [
+        "♪",
+        "#7bd88f"
+      ],
+      "calculador": [
+        "…",
+        "#7fb4ff"
+      ],
+      "preocupado": [
+        "?",
+        "#ffb454"
+      ],
+      "furioso": [
+        "!",
+        "#ff6b6b"
+      ],
+      "desesperado": [
+        "✝",
+        "#b085ff"
+      ]
+    },
+    "help_s": 10
   },
   "notables": {
-    "about": "The notables' lines in the 3D view (docs/VISTA_PLAN.md, A2; studio QA, 2026-12-17: the rule knew day from night and nothing more, so 'Buenas tardes' could be said only in the morning). A line tagged with an hour in the world file (studio/maps/*.world.json, notables) may start only inside that hour's window, given as shares of the turn's day [from, to], and is down by its end; an untagged line's window is the whole daylight, 0.08 to dusk (0.78). As before, at least half the line (camera.bubble_s), but never more than 55% of its window, must fit before the window ends. 'retry_s' is how often a notable standing still looks again for a line that fits: at the stream's pace a window to start one in is a second or two long.",
+    "about": "The notables' lines in the 3D view (docs/VISTA_PLAN.md, A2; studio QA, 2026-12-17: the rule knew day from night and nothing more, so 'Buenas tardes' could be said only in the morning). A line tagged with an hour in the world file (studio/maps/*.world.json, notables) may start only inside that hour's window, given as shares of the turn's day [from, to], and is down by its end; an untagged line's window is the whole daylight, 0.08 to dusk (0.78). As before, at least half the line (camera.bubble_s), but never more than 55% of its window, must fit before the window ends. 'retry_s' is how often a notable standing still looks again for a line that fits: at the stream's pace a window to start one in is a second or two long. 'mood': the mood mark a notable's line shows (camera.moods), while the line is up.",
     "hours": {
       "mañana": [
         0.08,
@@ -1728,7 +1760,8 @@
         0.78
       ]
     },
-    "retry_s": 0.25
+    "retry_s": 0.25,
+    "mood": "contento"
   },
   "weather": {
     "about": "Rain and waves in the 3D view, after the 2D stream view's effects (docs/FX_PLAN.md stages 1 and 4): the same wind and the same squalls from the state's weather. 'rain': 'streaks' is how many fall at a full squall; 'color' and 'opacity' their look; 'length' a streak's length and 'fall' how many times a second one falls the height of the rain, both as shares of that height; 'slant' how far they lean in still air and 'slant_wind' how much more in a full wind; 'box_max' the widest the rain is drawn round what the eye looks at, in tiles; 'grey_from' the strength from which a squall brings the rainy light; 'hurry' how much faster people walk in a full squall. 'waves': 'glints' is how many glints lie on the water round what the eye looks at, in a square of between 'box_min' and 'box_max' tiles by how far the eye stands; 'color', 'opacity', 'width' their look; 'period_s' how long one lasts; 'drift' how far it travels downwind in that time, in tiles. Placeholders until Daniel approves them. 'night' (the 2D view's night): it falls from 'fall' to 'full' as shares of the turn's day and lifts by 'dawn' of the next; 'sky', 'fog', 'moon', 'ambient', 'moon_power', 'sky_power' are the light at full night; 'lamp' the colour of a lit window or lantern; 'lit_share' the share of houses with someone home. 'pool' is the strength of the light a window or lantern throws on the ground, 'pool_window' and 'pool_lantern' its width in tiles. In 'rain', 'go_in' is the share of the townsfolk who go indoors in a full squall, 'splashes' how many drops show landing at once and 'splash' their width in tiles. 'movers': 'bob' is how far a ship rises and falls on the swell, in tiles; 'lean' how far a tree's top leans in still air and 'lean_wind' how much more in a full wind, as shares of its height. 'clouds' (cloud shadows): 'count' clouds in every 'span' tiles each way (few: most of the town in sun); 'strength' how much one darkens what is under it; they travel at 'speed' tiles a second in still air and 'speed_wind' more in a full wind. In 'night', 'door_lights' names the buildings with a lantern by the door and 'torches' the things with a torch; each gate has one once the wall stands. After studio QA (2026-12-16): in 'rain', 'height_max' is the tallest the rain is drawn, in tiles, and 'build_s' the seconds a squall takes to build or die in the view; 'sound.volume' is the ambience's level here, 0 to 1 (the 2D view's is 0.6, under its music; here there is no music).",

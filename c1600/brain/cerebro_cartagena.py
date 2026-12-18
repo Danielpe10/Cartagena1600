@@ -1415,7 +1415,7 @@ def offline_thought(sp: dict, city: dict, rng: random.Random, recent: List[str])
         voices = ["Tres semanas con existencias de {} y ni un comprador; esto no es mercado, es castigo.".format(good),
                   "Bajad el precio de {}, que se pudre antes de venderse.".format(good),
                   "Mis almacenes revientan y la plaza me da la espalda.",
-                  "Hasta los ratones se cansan de tanto {} sin vender.".format(good),
+                  "Hasta los ratones se cansan de ver {} sin vender.".format(good),   # not "de tanto {}": "tanto hoja de tabaco" (studio QA, 2026-12-17)
                   "Quien quiera {}, que venga: hoy se regatea.".format(good)]
     elif sp["_idle"]:
         mood, plan, avoid = "preocupado", "Volver a contratar en cuanto suba el precio de {}.".format(good), "Perder a los mejores oficiales."

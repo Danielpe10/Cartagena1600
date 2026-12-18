@@ -255,7 +255,7 @@ as long as building heights are read from them (question 5).
 | 13 | The salute: as she comes in (built) or at her berth? With two ships coming in, should the big fleet's galleon be the one that salutes? | As she comes in; the galleon first |
 | 14 | The sound map is in English, as the isometric page's, but the Spanish help line offers it to viewers. Spanish, or off the help line? | Spanish |
 | 15 | `panel=0` on the 3D page also hides the top bar, the ticker and the money numbers; on `/spectate` it hides only the side panel. Which? | As `/spectate`: the side panel only |
-| 16 | A1 still lacks from the isometric page: the mood mark over a speaker, bankrupt houses' people faded, the followed person's errand in the tag, lines of speakers off the picture as a caption at the foot (QA A1-A2, finding 4). All four? | All four, with the label fixes |
+| 16 | A1 still lacks from the isometric page: the mood mark over a speaker, bankrupt houses' people faded, the followed person's errand in the tag, lines of speakers off the picture as a caption at the foot (QA A1-A2, finding 4). All four? | All four, with the label fixes. **Daniel, 2026-12-18: all four; the help line to fade after a few seconds (finding 8); of the stock sentences (finding 9), only the grammar slip mended.** Done the same day |
 
 ## 10. How to see it and check it
 

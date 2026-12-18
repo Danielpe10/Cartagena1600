@@ -40,7 +40,8 @@
          border-radius: 6px; pointer-events: none; font: 14px/1.35 Georgia, serif; }
   #hud b { color: #f2c14e; }
   #help { position: absolute; bottom: 10px; left: 12px; color: #1e160e; background: rgba(244, 234, 210, .75);
-          padding: 4px 8px; border-radius: 4px; font: 12px/1.35 Georgia, serif; pointer-events: none; }
+          padding: 4px 8px; border-radius: 4px; font: 12px/1.35 Georgia, serif; pointer-events: none; transition: opacity 1.2s; }
+  #help.faded { opacity: 0; }   /* it goes after camera.help_s seconds and comes back with h (studio QA of A1, finding 8: it lay over the picture) */
   #turnbar { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--gold); width: 0; }
   .tag { position: absolute; transform: translate(-50%, -100%); white-space: nowrap; color: #fff;
          text-shadow: 0 1px 2px #000, 0 0 3px #000; font-size: 12px; }
@@ -53,6 +54,10 @@
   .bubble::before { content: ''; position: absolute; left: var(--px, 50%); top: 100%; margin-left: -1px; width: 2px;
                     height: var(--tail, 0px); background: #1e160e; }   /* lifted over another bubble: the pointer drawn longer */
   .bubble.flat::after, .bubble.flat::before { display: none; }   /* a head at the very top: the box sits over it */
+  .bubble.cap { max-width: 560px; font-size: 14px; z-index: 1; }   /* a line whose speaker is out of the picture: a caption at its foot, as on the isometric page */
+  .bubble.cap::after, .bubble.cap::before { display: none; }
+  .mood { position: absolute; transform: translate(-50%, -100%); width: 22px; height: 22px; border: 2px solid #120d14; color: #120d14;
+          font: bold 15px/18px "Cascadia Mono", "Consolas", monospace; text-align: center; box-shadow: 1px 1px 0 rgba(0,0,0,.35); }   /* the speaker's mood over the head, as on the isometric page */
   .bubble.main { max-width: 360px; font-size: 16px; padding: 7px 11px; z-index: 2; }
   .bubble.main b { font-size: 12px; }
   .coin { position: absolute; transform: translate(-50%, -100%); white-space: nowrap; font: bold 15px "Cascadia Mono", "Consolas", monospace;
@@ -112,7 +117,7 @@
     <div id="stage"></div>
     <div id="labels"></div>
     <div id="hud" class="hide"></div>
-    <div id="help">arrastrar: girar · rueda: acercar · clic derecho: mover · espacio: pausa · →: turno · c: seguir a quien habla (otra vez: dejarlo) · m: sonido · n: mapa del sonido · f: toda la ciudad · 0: la plaza</div>
+    <div id="help">arrastrar: girar · rueda: acercar · clic derecho: mover · espacio: pausa · →: turno · c: seguir a quien habla (otra vez: dejarlo) · m: sonido · n: mapa del sonido · f: toda la ciudad · 0: la plaza · h: esta ayuda</div>
     <div id="turnbar"></div>
   </div>
   <div id="side">
