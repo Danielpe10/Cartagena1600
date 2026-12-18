@@ -965,3 +965,7 @@ sides still reading as a road, no visible quay edge, one prop five times.
   a full crowd with `pull=1,0,1`); image 2 is the approved city concept, for colours and light. Nano-banana-pro, 2K,
   16:9, about 150 credits as the city's. It goes out from a session with the SJinn connector: upload image 1,
   `concept.py people reference <url>`, `people emit`, submit unchanged, `people record <task> <url>`; QA, then Daniel.
+- 2026-12-18, later: sent from Claude Code, where the SJinn connector now answers too (it was claude.ai only):
+  task `411a3efe`, 150 credits (balance 15,745 to 15,595), recorded with `concept.py people record`. This machine's
+  shell reaches SJinn's file host (`curl` of the result link), so no `sync` was needed to look at it; the picture is
+  kept in the git-ignored `art_raw/concept/`. Studio QA next, then Daniel.

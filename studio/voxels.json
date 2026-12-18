@@ -1722,7 +1722,7 @@
     }
   },
   "concept_people": {
-    "about": "The people's concept picture (docs/VISTA_PLAN.md, B1; question 6, people first). Image 1 is the market at the stream's close camera with today's box people (ruling V18); image 2 is the approved city concept, for its colours and light. Each kind's dress follows the colours in 'people' (hacendado white shirt and black hat, mercader dark blue, monopolista wine red, contrabandista green, gobernador black). Asked for by Daniel 2026-12-18 ('start the people concept run'). Not yet sent: SJinn is reached through the claude.ai connector.",
+    "about": "The people's concept picture (docs/VISTA_PLAN.md, B1; question 6, people first). Image 1 is the market at the stream's close camera with today's box people (ruling V18); image 2 is the approved city concept, for its colours and light. Each kind's dress follows the colours in 'people' (hacendado white shirt and black hat, mercader dark blue, monopolista wine red, contrabandista green, gobernador black). Asked for by Daniel 2026-12-18 ('start the people concept run'). Sent 2026-12-18 from Claude Code (task 411a3efe, 150 credits).",
     "model": "nano-banana-pro",
     "resolution": "2K",
     "aspect_ratio": "16:9",
@@ -1743,9 +1743,9 @@
       "No text or lettering anywhere."
     ],
     "lines_note": "Say what the picture is and stop: naming a thing makes this model draw it (studio log, 2026-12-01). The one negative line is the studio's own (tools/art/style.json).",
-    "task": null,
-    "url": null,
-    "recorded": null,
+    "task": "411a3efe-6105-4c9f-817b-0f3d9f06816b",
+    "url": "https://edit.comfyonline.app/result/84b8b22f-7a0f-46c2-9089-cd838b457ec1.jpg",
+    "recorded": "2026-12-18",
     "approved": null,
     "rejected": []
   },
