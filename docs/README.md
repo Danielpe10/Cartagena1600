@@ -13,6 +13,7 @@
 | Work on politics, favour, the Cabildo, debt | `POLITICS_DESIGN.md` |
 | Work on faith, the Holy Office, bondage and resistance | `SOCIETY_FAITH_INQUISITION.md` |
 | Know what the agents cost and how to cut it | `TOKEN_ECONOMY.md` |
+| Run a local model, or pick the next one to try | `LOCAL_MODELS.md` (Qwen4's server setup, what it measured, Western models that fit the laptop) |
 | Work on what an agent remembers and how it holds a purpose | `AGENT_MEMORY_DESIGN.md` (steps M0 and M1 built 2026-12-08; M2 to M4 not) |
 | Know which pull requests are open, what waits for Daniel and where the MVP stands | `STATUS_2026-12-13.md` |
 | Know what a full live game looks like today and where the MVP stands | `RUN_REVIEW_2026-12-08.md` (two live runs reviewed by cause against rule-only runs; the nine boxes) |
@@ -51,6 +52,7 @@
 | `STATUS_2026-12-13.md` | Pull requests #45 to #68 consolidated: what merged, what is open and in what order to merge it, stale branches; ruling A27's three items; the MVP's nine boxes on 2026-12-13 | A dated status page; not kept current |
 | `AGENT_LITERATURE_REVIEW.md` | Two books on agents read against the game: what to take (frozen moments scored one decision at a time, a city lesson book, a judge, cooperation, memory by relevance), what is built, what does not apply | Review 2026-12-15. §2.1 built (`tools/agent_cases.py`); nothing else built; four rulings of Daniel's in §7, not yet in `DECISIONS.md` |
 | `TOKEN_ECONOMY.md` | Audit of what the agents cost and workplan T1-T7 (cache, wake gate, model tiers, cast tiers and director) | Audit 2026-12-02; T1 built |
+| `LOCAL_MODELS.md` | The local models: the laptop, how Qwen4 is served, what it measured, the next models to try and how to test one | Living; written 2026-12-17. None of the Western models in §5 has been tested yet |
 | `ECON_REVIEW_FINDINGS_2026-12-01.md` | Findings, dated | Frozen record of the economy review |
 | `HANDOFF_2026-12-10_economy.md` | Handoff of the economy work of 9–10 Dec: the PR stack and merge order, rulings, standing, next work, open items | Dated record, 2026-12-10 |
 | `NEEDS_DESIGN.md` | Needs satisfied by goods, on Victoria 3's model (E40): the scope, a draft needs table, the work N0 to N6 | Scope, 2026-12-09; not built; questions for Daniel in §7 |

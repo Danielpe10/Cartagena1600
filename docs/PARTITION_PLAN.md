@@ -10,7 +10,7 @@ One person is running three projects on one trunk: the simulation, the agents th
 |---|---|
 | Tests | The quick suite takes 14 to 23 minutes in the Docker image on the laptop, 5 to 6 across six processes (`tools/test_fast.py`, 2026-12-15). All 60 test files sit in one folder and CI runs all of them for any change. |
 | Documents | 42 documents flat in `docs/`, 112 review notes, 172 screenshots. `CLAUDE.md` is 144 lines and still carries a balance diagnosis it calls superseded. |
-| Branches | 93 remote branches: 56 merged and never deleted, 37 unmerged (21 are `vista-3d-*`). |
+| Branches | 24 remote branches, none merged; 15 are `vista-3d-*` and all sit inside `vista-3d-camera`. (This line first said 93 with 56 merged: those were stale entries on one laptop, already deleted on GitHub.) |
 | Weight | `docs/shots` is 30.5 MB and `docs/archive` 6.9 MB, against 2.2 MB of game code. |
 
 ## The three areas
@@ -36,6 +36,8 @@ Two steps move many files at once (1b the tests, 3 the documents). Each collides
 1. Bring local `main` level with `origin/main`. Land or close `bake-off` (149 commits behind), `memory-long-run` and `vista-3d-camera`.
 2. Run the whole suite once with `--durations=0` and keep the per-test times in `scriptoutputs/` as the figure to beat.
 3. The four questions at the end of this page are answered (2026-12-18).
+
+**Baseline, measured 2026-12-18** on `main` at `062ca5d`, on the laptop, outside Docker, one process: the whole suite, slow tests included, ran in 3 minutes 34 seconds (795 tests), and the quick suite in 2 minutes 38 seconds. `tests/test_sim.py` alone is 70 of the 163 seconds spent in tests over half a second; `tests/test_mvp_acceptance.py` is 23. Three tests over 7 seconds were not marked slow (34 seconds together) and are marked since: the quick suite then ran in 1 minute 47 seconds. The 14 to 23 minutes above is the same suite inside the Docker image with the worktree mounted.
 
 ## Phase 1: tests by area
 
@@ -91,8 +93,8 @@ Both views read six routes: `/api/spectate/map`, `state`, `thoughts`, `step`, `v
 
 ## Phase 4a: prune the branches (before phase 1b)
 
-1. Delete the 56 remote branches already merged into `main`. List them first; Daniel confirms the list.
-2. For each of the 37 unmerged: if `git cherry` shows its commits are in `main`, delete it. If not, open a pull request or tag it `archive/<name>` and delete the branch.
+1. **Done 2026-12-18.** GitHub already deletes a branch when its pull request merges. `art-ashes` (`8ecd658`) and `prologue-1585` (`a0d89d5`) were deleted: their work is on `main`.
+2. Still open. The 15 `vista-3d-*` branches go when `vista-3d-camera` merges. `briefing-targets`, `play-1586` and `workstreams-review-1207` hold text that is not on `main` (pull requests 38 and 44 were closed unmerged): open a pull request, or tag `archive/<name>` and delete.
 3. Remove the worktrees whose branch is gone.
 4. From then on a branch is deleted when its pull request merges (the repository setting does this).
 
