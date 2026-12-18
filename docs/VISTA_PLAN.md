@@ -177,7 +177,7 @@ A3 are made (`vista-3d-qa-fixes`); what is left is listed at the end of the day'
 
 | # | What | Needs |
 |---|---|---|
-| B1 | **The people from approved art**: proportions, dress and colours by kind, named heads told apart, readable from the whole-city view | A concept picture of the people, a paid run that Daniel starts (question 6) |
+| B1 | **The people from approved art**: proportions, dress and colours by kind, named heads told apart, readable from the whole-city view | A concept picture of the people, a paid run that Daniel starts (question 6). **Daniel, 2026-12-18: start it.** The request is prepared (`concept.py people emit`, `studio/README.md` of that day); it is sent from a session with the SJinn connector |
 | B2 | **Landmarks, the wall and harbour, poor housing**: second cuts against an approved picture each | The same, one picture each |
 | B3 | **The rulings still open on colour**: ochre and rose walls; white and blue walls; leaves against garden ground; thatch or cloth on the stalls | Daniel's word, from a live look |
 | B4 | **Kit leftovers**: houses against the cathedral's long sides; roofs that meet; a ruin or works that takes after its building | Built 2026-12-18 (`vista-3d-camera`; `docs/shots/vista3d/2026-12-18/`): houses stand farther in on shared sides; ruins, works and burnt houses take their building's colour. The cathedral's houses stand across a 1.3-tile street on the map: not changed. Not through studio QA |

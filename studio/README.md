@@ -958,3 +958,10 @@ sides still reading as a road, no visible quay edge, one prop five times.
   Not yet heard by anyone.
 - 2026-12-07, later: Daniel watched and listened to the preview (with the 1586 ruins art): "this looks and sounds
   really good". FX stage 1 approved. Not yet run for hours; no QA review.
+- 2026-12-18: the people's concept picture (3D plan B1, question 6), asked for by Daniel ("start the people concept
+  run"). Prepared, not sent: `concept_people` in `studio/voxels.json`, compiled by `python tools/voxel/concept.py
+  people emit` (the tool now keeps one entry per picture; the city's stays `concept`). Image 1 is today's box people
+  in the market at the stream's close camera (`docs/shots/vista3d/2026-12-18/b1/people_reference_close_1600.jpg`,
+  a full crowd with `pull=1,0,1`); image 2 is the approved city concept, for colours and light. Nano-banana-pro, 2K,
+  16:9, about 150 credits as the city's. It goes out from a session with the SJinn connector: upload image 1,
+  `concept.py people reference <url>`, `people emit`, submit unchanged, `people record <task> <url>`; QA, then Daniel.

@@ -1721,6 +1721,34 @@
       "how": "Chosen by eye, not measured against a picture: a sun-baked earth lighter and warmer than a block's bare plot (#a48c70) so street and plot stay apart, and darker and more saturated than the plaza's cream so the paved square stands out. The country road (ground 17, #a8916b) was not moved."
     }
   },
+  "concept_people": {
+    "about": "The people's concept picture (docs/VISTA_PLAN.md, B1; question 6, people first). Image 1 is the market at the stream's close camera with today's box people (ruling V18); image 2 is the approved city concept, for its colours and light. Each kind's dress follows the colours in 'people' (hacendado white shirt and black hat, mercader dark blue, monopolista wine red, contrabandista green, gobernador black). Asked for by Daniel 2026-12-18 ('start the people concept run'). Not yet sent: SJinn is reached through the claude.ai connector.",
+    "model": "nano-banana-pro",
+    "resolution": "2K",
+    "aspect_ratio": "16:9",
+    "credits": 150,
+    "reference": {
+      "file": "docs/shots/vista3d/2026-12-18/b1/people_reference_close_1600.jpg",
+      "url": null
+    },
+    "style_urls": [
+      "https://edit.comfyonline.app/result/daf7fda0-1763-4a46-b737-d6c8e2b1bdf1.jpg"
+    ],
+    "lines": [
+      "Image 1 is the market square of our game, built of plain blocks, with its townspeople as small box figures. Image 2 is the approved look of the same city.",
+      "Repaint Image 1 with the same camera angle and the same square, fountain, tree and market stalls, in the colours and warm afternoon light of Image 2, and make its townspeople the finished people of Cartagena de Indias in the year 1600, every figure built of cube blocks like a voxel diorama, the same size as in Image 1.",
+      "The square is busy with clearly separate figures: a landowner in a white shirt, dark breeches and a wide black hat; farm labourers in undyed cotton with straw hats; craftsmen in brown leather aprons; merchants in dark blue doublets with white ruffs and tall black hats; a rich trader in a wine-red cloak; a smuggler in a green coat and slouch hat; the governor in black with a gold chain, two soldiers in steel morion helmets beside him; townswomen in long skirts, bodices and headscarves; a friar in a brown habit; African water carriers and porters with clay jars and bundles; children.",
+      "Each figure has a square head with simple features and arms and legs of blocks, and stands or walks apart from the others so its whole outline shows. Skin tones range from fair to dark brown.",
+      "Every shape is a cube or a stack of cubes.",
+      "No text or lettering anywhere."
+    ],
+    "lines_note": "Say what the picture is and stop: naming a thing makes this model draw it (studio log, 2026-12-01). The one negative line is the studio's own (tools/art/style.json).",
+    "task": null,
+    "url": null,
+    "recorded": null,
+    "approved": null,
+    "rejected": []
+  },
   "camera": {
     "about": "The follow camera (plan step 2.5; key c, or ?follow=1). 'distance' is how far the eye stands from the one it follows, in picture tiles; 'height' how high it looks from (0 is level, 1.15 is the city view's angle); 'dwell_s' how long it stays with one speaker before it may go to the next; 'ease' how quickly it keeps up with one who walks; 'bubble_s' how long a spoken line stays up. It glides to the next one however far (Daniel, 2026-12-16): at 'glide_speed' tiles a second, in no less than 'glide_min_s' and no more than 'glide_max_s' seconds, rising on the way by 'glide_lift' of the distance, at most 'glide_lift_max' tiles, so that a long move is a flight over the city and not a rush along the street. The stay and the line's time count from when it arrives. Labels: a bubble that would land on another is lifted above it by at most 'label_lift' pixels, its pointer drawn longer; with no room it waits its turn, its time held, for at most 'label_wait' seconds. A money number waits at most 'coin_wait' seconds for a clear place before it is dropped. Moods (studio QA of A1, finding 4; Daniel, 2026-12-18): a speaker's mood shows over the head for 'mood_s' seconds, as the isometric page's mark; 'moods' gives each mood its mark and colour, the isometric page's own. 'help_s': the help line at the picture's foot goes after this many seconds, and h brings it back (finding 8). Line of sight (plan B5; step 2.5 QA, finding 2): when the followed head and chest are both hidden from the eye by a building or a tree for 'sight.wait_s', the eye swings round the person at the same distance, by the smallest turn ('turns', degrees either way) or rise ('rises', degrees up; a degree of rise costs one and a half of turn) that clears the line and leaves the eye at least 'room' tiles from any building, over 'swing_s'; an eye closer than 'room' to a building (a roof at arm's length fills the picture) counts as hidden; then it waits 'rest_s' before it looks again. Not during a glide, nor while the hand turns the view. While following, right-drag does not move the view.",
     "distance": 11,
