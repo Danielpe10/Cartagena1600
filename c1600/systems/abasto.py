@@ -41,11 +41,13 @@ from c1600.sim.resources import BASE_PRICES
 
 
 def table(sim: Any = None) -> Dict[str, dict]:
-    """The staples under an abasto in this world: config.ABASTO_GOODS, of this era's goods."""
+    """The staples under an abasto in this world: config.ABASTO_GOODS, of this era's goods, each row whose
+    "switch" (a name in config) is on."""
     if not getattr(config, "ABASTO_ON", False):
         return {}
     allowed = getattr(sim, "goods_allowed", None) if sim is not None else None
-    return {g: r for g, r in config.ABASTO_GOODS.items() if g in BASE_PRICES and (allowed is None or g in allowed)}
+    return {g: r for g, r in config.ABASTO_GOODS.items() if g in BASE_PRICES and (allowed is None or g in allowed)
+            and getattr(config, r.get("switch") or "ABASTO_ON", False)}
 
 
 def word(text: Any) -> Optional[str]:

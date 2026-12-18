@@ -1,0 +1,180 @@
+[
+ {
+  "seed": 1700,
+  "unexplained_max": 0.0,
+  "failed_100": 1,
+  "failed_end": 3,
+  "failed_names": [
+   "La Casa Flamenca",
+   "La Compa\u00f1\u00eda Sevillana",
+   "Tejar de Turbaco"
+  ],
+  "pinned": [],
+  "contentment": 0.697,
+  "class_contentment": {
+   "poor": 0.712,
+   "middle": 0.557,
+   "high": 0.74
+  },
+  "spent_over_asked": 0.377,
+  "basket": {
+   "grain": 0.56,
+   "flour": 0.76,
+   "bread": 0.44,
+   "fresh_fish": 0.79,
+   "salted_fish": 0.94
+  },
+  "money": 276644,
+  "houses_share": 0.749,
+  "hands_over_room": 0.449,
+  "pop": 25000,
+  "houses": 43
+ },
+ {
+  "seed": 42,
+  "unexplained_max": 0.0,
+  "failed_100": 0,
+  "failed_end": 0,
+  "failed_names": [],
+  "pinned": [],
+  "contentment": 0.72,
+  "class_contentment": {
+   "poor": 0.744,
+   "middle": 0.632,
+   "high": 0.708
+  },
+  "spent_over_asked": 0.431,
+  "basket": {
+   "grain": 0.73,
+   "flour": 0.75,
+   "bread": 0.37,
+   "fresh_fish": 0.8,
+   "salted_fish": 0.92
+  },
+  "money": 314282,
+  "houses_share": 0.85,
+  "hands_over_room": 0.525,
+  "pop": 25000,
+  "houses": 43
+ },
+ {
+  "seed": 7,
+  "unexplained_max": 0.0,
+  "failed_100": 0,
+  "failed_end": 4,
+  "failed_names": [
+   "Calera de la Bah\u00eda",
+   "Casa de los Genoveses",
+   "La Casa Flamenca",
+   "Tejar de Turbaco"
+  ],
+  "pinned": [],
+  "contentment": 0.706,
+  "class_contentment": {
+   "poor": 0.725,
+   "middle": 0.572,
+   "high": 0.742
+  },
+  "spent_over_asked": 0.375,
+  "basket": {
+   "grain": 0.71,
+   "flour": 0.7,
+   "bread": 0.38,
+   "fresh_fish": 0.78,
+   "salted_fish": 0.93
+  },
+  "money": 272171,
+  "houses_share": 0.704,
+  "hands_over_room": 0.458,
+  "pop": 25000,
+  "houses": 43
+ },
+ {
+  "seed": 11,
+  "unexplained_max": 0.0,
+  "failed_100": 0,
+  "failed_end": 2,
+  "failed_names": [
+   "La Casa Flamenca",
+   "Minas del Choc\u00f3"
+  ],
+  "pinned": [],
+  "contentment": 0.696,
+  "class_contentment": {
+   "poor": 0.705,
+   "middle": 0.572,
+   "high": 0.745
+  },
+  "spent_over_asked": 0.381,
+  "basket": {
+   "grain": 0.7,
+   "flour": 0.71,
+   "bread": 0.48,
+   "fresh_fish": 0.78,
+   "salted_fish": 0.9
+  },
+  "money": 278411,
+  "houses_share": 0.787,
+  "hands_over_room": 0.402,
+  "pop": 25000,
+  "houses": 43
+ },
+ {
+  "seed": 99,
+  "unexplained_max": 0.0,
+  "failed_100": 0,
+  "failed_end": 0,
+  "failed_names": [],
+  "pinned": [],
+  "contentment": 0.71,
+  "class_contentment": {
+   "poor": 0.731,
+   "middle": 0.573,
+   "high": 0.749
+  },
+  "spent_over_asked": 0.384,
+  "basket": {
+   "grain": 0.58,
+   "flour": 0.8,
+   "bread": 0.4,
+   "fresh_fish": 0.78,
+   "salted_fish": 0.94
+  },
+  "money": 313792,
+  "houses_share": 0.804,
+  "hands_over_room": 0.493,
+  "pop": 25000,
+  "houses": 43
+ },
+ {
+  "seed": 123,
+  "unexplained_max": 0.0,
+  "failed_100": 2,
+  "failed_end": 3,
+  "failed_names": [
+   "El Armador Criollo",
+   "La Casa Flamenca",
+   "La Compa\u00f1\u00eda Sevillana"
+  ],
+  "pinned": [],
+  "contentment": 0.655,
+  "class_contentment": {
+   "poor": 0.651,
+   "middle": 0.556,
+   "high": 0.715
+  },
+  "spent_over_asked": 0.413,
+  "basket": {
+   "grain": 0.71,
+   "flour": 0.25,
+   "bread": 0.66,
+   "fresh_fish": 0.72,
+   "salted_fish": 0.81
+  },
+  "money": 265622,
+  "houses_share": 0.721,
+  "hands_over_room": 0.413,
+  "pop": 21147,
+  "houses": 43
+ }
+]

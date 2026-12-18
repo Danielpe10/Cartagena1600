@@ -565,3 +565,9 @@ def test_the_market_gives_the_abasto_the_turn_for_the_seasons_price(world, monke
                         lambda self, so, reg, free=(), turn=0: seen.append(turn) or real(self, so, reg, free, turn))
     world.run_turn()
     assert seen == [world.turn]
+
+
+def test_waters_row_has_its_own_switch(monkeypatch):
+    assert set(abasto.table()) >= {MEAT, WATER}
+    monkeypatch.setattr(config, "ABASTO_WATER_ON", False)
+    assert MEAT in abasto.table() and WATER not in abasto.table()

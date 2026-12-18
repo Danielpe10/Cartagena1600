@@ -19,7 +19,7 @@ dry months, December to April, fall mostly in the first.
 - Each turn the book writes the cisterns, the year's rain and the carriers' sales into turn_log["agua"],
   and every house's briefing has one line of it (`briefing_line`).
 
-Not here yet: what ships take before sailing (the aguada), and water as a second row of the abasto.
+Not here yet: what ships take before sailing (the aguada). Water is the abasto's second row (abasto.py, E60).
 """
 from __future__ import annotations
 

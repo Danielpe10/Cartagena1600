@@ -1946,8 +1946,9 @@ ABASTO_GOODS:          dict  = {
     # against 0.87 in the third season). dry 2.0 with floor 0.60: the dry cap is 1.20, over the 1.15 at which an
     # owner enlarges his cistern (LAND_INVEST_THRESHOLD); the two cistern houses bid each other down to the floor.
     "water":      {"name": "agua", "words": ("agua", "water", "aljibe"), "ceiling": 1.05, "floor": 0.60,
-                   "duty": 0.40, "fine": 1.00, "dry": 2.0},
+                   "duty": 0.40, "fine": 1.00, "dry": 2.0, "switch": "ABASTO_WATER_ON"},
 }
+ABASTO_WATER_ON:       bool  = True   # water's row (E60); off, the abasto is meat's alone, as before (a row's "switch")
 ABASTO_TERM:           int   = 4      # turns a contract runs (a year, E13)
 ABASTO_CRY_TURNS:      int   = 2      # an auction is open this many turns; while a contract runs it closes the turn it ends
 ABASTO_FIRST_CRY:      int   = 2      # the turn the first auction opens

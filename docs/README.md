@@ -20,7 +20,7 @@
 | Understand a number in the economy or a money flow | `ECON_REVIEW_FINDINGS_2026-12-01.md` (bugs, flows, era, wages; supersedes older balance notes in `CLAUDE.md`) |
 | Change the economy, or judge a change to it | `ECONOMY_JOURNAL.md` (how to write an entry, the scorecard, the scoreboard) |
 | Understand what households buy, substitutes, or why the staples run short | `ECONOMY_REVIEW_2026-12-09.md` |
-| Work on the fleet's people, water, the abasto or censos | `PLAN_FLEET_WATER_ABASTO_CENSOS.md` (plan 2026-12-16, rulings E41-E44, E52-E59; all four steps and the Fiel Ejecutor merged) |
+| Work on the fleet's people, water, the abasto or censos | `PLAN_FLEET_WATER_ABASTO_CENSOS.md` (plan 2026-12-16, rulings E41-E44, E52-E60; all four steps and the Fiel Ejecutor merged; water in the abasto, E60) |
 | Work on art, the map, the spectator view | `studio/README.md` (source of truth), `WORKSTREAM_ART.md` |
 | Build block shapes for the 3D view, or make it draw faster | `studio/guides/GUIDE_block_shapes_that_read.md`, `studio/guides/GUIDE_fast_city_and_crowd.md` (drafts; the 3D view itself is on branch `vista-3d`) |
 | Borrow a practice for the brain's model calls, or for how the studio, the crew and the game's agents are run | `GUIDE_model_patterns_for_us.md`, `GUIDE_running_our_agents.md` (drafts; ranked proposals, none built) |
@@ -54,7 +54,7 @@
 | `HANDOFF_2026-12-10_economy.md` | Handoff of the economy work of 9–10 Dec: the PR stack and merge order, rulings, standing, next work, open items | Dated record, 2026-12-10 |
 | `NEEDS_DESIGN.md` | Needs satisfied by goods, on Victoria 3's model (E40): the scope, a draft needs table, the work N0 to N6 | Scope, 2026-12-09; not built; questions for Daniel in §7 |
 | `ECONOMY_JOURNAL.md` | The economy's journal: every change with its evidence (scorecards in `scriptoutputs/eval_econ_*.md`), the scoreboard against the targets | Living; started 2026-12-09. Write an entry for every change to the economy |
-| `PLAN_FLEET_WATER_ABASTO_CENSOS.md` | Plan: the fleet's people, water and cisterns, the abasto for any staple, censos from a convent (rulings E41-E44) | Plan, 2026-12-16; all four steps merged (PRs #95, #99, #100, #101); the Fiel Ejecutor merged 2026-12-18 (PR #105; E54-E58); the obligado in a guild ruled (E59) |
+| `PLAN_FLEET_WATER_ABASTO_CENSOS.md` | Plan: the fleet's people, water and cisterns, the abasto for any staple, censos from a convent (rulings E41-E44) | Plan, 2026-12-16; all four steps merged (PRs #95, #99, #100, #101); the Fiel Ejecutor merged 2026-12-18 (PR #105; E54-E58); the obligado in a guild ruled (E59); water the abasto's second row, with two prices (E60) |
 | `ECONOMY_REVIEW_2026-12-09.md` | Review of demand: substitution, the staples, why one seller of a staple wins, licences (E38) | Written 2026-12-09; substitution and the staple works' output built (E37); licences ruled, not built |
 | `FOUNDATION_PLAN.md` | Review and plan: the project as a software factory, steps 0-6 | Written 2026-12-03. Steps 0 and 1 are on `main`. Step 1's corrections are on branch `foundation-step1-fixes` and step 4 (the crew) is on branch `crew`; neither is on `main` yet (2026-12-03). Steps 2, 3, 5 and 6 not started |
 | `WORKSTREAM_ECONOMY_REVIEW.md` | Brief and session log (Workstream A) | Open |
