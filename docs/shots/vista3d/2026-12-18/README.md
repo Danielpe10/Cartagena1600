@@ -1,7 +1,7 @@
-# Vista 3D, 2026-12-18: the follow camera (B5); the kit's leftovers (B4); the whole contact sheet (B6)
+# Vista 3D, 2026-12-18: the follow camera (B5); the kit's leftovers (B4); the whole contact sheet (B6); the Cross of Burgundy; light and weather (B7)
 
 *What this folder is: the pictures and figures behind plan items B5 and B4 of `docs/VISTA_PLAN.md`. Branch
-`vista-3d-camera`, on top of `vista-3d-qa-fixes`. B5 and B4 are not through studio QA; B6 is (its note is filed). B4 and B6 are the later sections.*
+`vista-3d-camera`, on top of `vista-3d-qa-fixes`. B5, B4 and B7 are not through studio QA; B6 is (its note is filed). The sections follow in that order.*
 
 ## What was wrong
 
@@ -206,3 +206,49 @@ colours are Daniel's open ruling (B3).
 
 Checked: no page errors on any of the 62 renders; all quick tests pass; `voxel.py check` passes. The sheet after the
 fixes was looked at by me, not by QA again.
+
+## The Cross of Burgundy everywhere (Daniel, 2026-12-18: "need cross burgundy everywhere")
+
+In the 3D view the governor's houses and the castle already flew the Cross of Burgundy; the galleons flew Spain's red,
+yellow and red, from their sprite. Every ship of the 3D view (placed or sailing in) now flies the red saltire on
+white (`ships.flag`, `ships.flag_cross` in `studio/voxels.json`); the pirate keeps black.
+`11_galleon_cross_of_burgundy_sheet20.jpg`: the galleon of sheet page 20, enlarged.
+
+In the 2D art, which the isometric page draws, one sprite still flies red, yellow, red: `static/ships/galeon.png`.
+`castillo`, `casa_gobierno` and `palacio_gobernador` already fly Burgundy. Looked at: the 8 ship sprites and the
+buildings likeliest to fly one (forts, bastion, battery, barracks, the governors', customs, council and palace houses,
+16 in all); the other building sprites were not opened. Sprites are never drawn by hand (`studio/README.md`): the galleon is for Daniel's polish pass.
+
+## B7: light and weather (Daniel, 2026-12-18: "go on with B7")
+
+Three things the plan names, none built before in either view.
+
+**Long shadows at sunset.** The sun stood still all day and the city's shadow was drawn once, for speed. All day it
+still stands where `light.sun_dir` puts it, the approved light. From 0.6 of the turn's day to dusk (0.78) it now sinks
+toward a low western sun (`light.sunset.dir`), its light warms toward `light.sunset.sun` and its strength goes to 0.8
+of the day's; the shadow is drawn again at each of 6 steps. Under the rainy light 0.4 of the warmth comes through.
+`09_sunset_plaza_day_0.40_0.66_0.72_0.77.jpg`: the plaza at noon and through the evening (`shot=plaza&day=...`). On
+the way round the sun passes high, so at 0.66 the shadows are short for a moment; at 0.72 and 0.77 they reach across
+the square. At 0.77 the square is dim: the low sun is in the west, and the faces the camera sees are turned from it.
+Whether that is too dull for a stream is Daniel's to say; `light.sunset.dir` is one line.
+
+**Wet roofs.** Under rain what faces the sky goes darker: the city's blocks (roofs, wall tops, stalls) by up to 0.3, the
+earth by 0.15, never the sea (`weather.wet`). It wets in about 2 s as a squall builds and dries at an eighth a second
+after it. `10_wet_roofs_dry_and_wet_rainy_light.jpg`: the plaza under the rainy light, dry and in full rain; the
+picture's mean light goes 91 to 80.
+
+**The dry-to-rainy ease, watched.** A minute of live play at 12 s a turn, the light read every 0.2 s
+(`light_b7.json`). The light changes from dry to rainy and back as the calendar does, at the start of a turn, so in the
+dark: the switches came at 0.003 to 0.016 of the day, with the night at 0.80 to 0.96. By 0.05 of the day the sky is
+close to the new light and by about 0.15 it has settled. The change is not seen happening. The light and the season
+alternate every two turns, which is the game's calendar (a turn is a season of it).
+
+Found and mended in the watching: under the rainy light the evening sun grew brighter than noon (0.80 to 1.12), because
+the evening's strength was one fixed figure, above the overcast sun's. It is now a share of the day's: 0.64 to 0.70
+in the rainy evening against 0.70 at noon; 2.2 to 2.9 in the dry against 2.9.
+
+**Cost.** Frame gaps over 40 s, about three evenings, twice each way: 99% of frames at 17.1 ms with the sunset, 17.0
+without; the slowest frame 33 and 19.5 ms with it, 17.4 and 23.2 ms without. No frame over 50 ms.
+
+Not done: no sunrise (the morning keeps the day's sun); a fixed picture (`shot=`) stands at 0.4 of the day unless
+`day=` is given; the wet darkening has no shine. Not through studio QA. Daniel has not looked.

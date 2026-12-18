@@ -921,7 +921,7 @@
     "net": "#a89a74",
     "skin": "#8a5a3c",
     "cloth": "#e8e0cc",
-    "flag": "#b23a2a",
+    "flag": "#f3efe4",
     "inside": "#7a5634",
     "grate": "#5d5a55",
     "rail": "#9a968c",
@@ -930,7 +930,6 @@
     "glass": "#2b2420",
     "sail_tan": "#cdb38e",
     "sail_dark": "#3a3532",
-    "flag2": "#e0b52a",
     "kinds": {
       "galeon": {
         "length": 3.9,
@@ -963,8 +962,9 @@
         "freeboard": 0.22
       }
     },
-    "about": "The ships and boats, placed or under way, one model a kind (main.js boatModel), drawn after the approved art (static/ships/*.png). 'kinds': each kind's length and beam in tiles and how high her side stands out of the water; her masts are as tall as her sprite (scale.px_per_unit). The colours: hull, deck, sails (sail, sail_tan; sail_dark for a pirate), masts and spars, the wale (dark), a galleon's red band and grey rails, a patache's ochre band, windows (glass), hatches (grate), the flag (flag, flag2), the small boats' wood (boat, canoe, inside), the fishing boat's net, and the people aboard (skin, cloth). 'flag_pirate': the pirate ship flies black, as its picture (the galleons fly Spain's red, yellow, red: 'flag', 'flag2').",
-    "flag_pirate": "#1d1b1a"
+    "about": "The ships and boats, placed or under way, one model a kind (main.js boatModel), drawn after the approved art (static/ships/*.png). 'kinds': each kind's length and beam in tiles and how high her side stands out of the water; her masts are as tall as her sprite (scale.px_per_unit). The colours: hull, deck, sails (sail, sail_tan; sail_dark for a pirate), masts and spars, the wale (dark), a galleon's red band and grey rails, a patache's ochre band, windows (glass), hatches (grate), the flag (see Flags below), the small boats' wood (boat, canoe, inside), the fishing boat's net, and the people aboard (skin, cloth). Flags (Daniel, 2026-12-18: \"need cross burgundy everywhere\"): a ship flies the Cross of Burgundy, a red saltire ('flag_cross') on white ('flag'), as the governor's houses and the castle do; the pirate ship flies black ('flag_pirate'), as its picture.",
+    "flag_pirate": "#1d1b1a",
+    "flag_cross": "#b3262b"
   },
   "trees": {
     "trunk": "#6b4a2a",
@@ -1588,6 +1588,20 @@
       "wall": 0.25,
       "wall_height": 0.6,
       "px": 4
+    },
+    "sunset": {
+      "about": "Long shadows at sunset (docs/VISTA_PLAN.md, B7). All day the sun stands at 'sun_dir', the approved light. From 'from' of the turn's day to 'to' (dusk) it sinks toward 'dir' and its light warms toward 'sun', its strength going to 'power_share' of the day's; the city's shadow, drawn once for speed, is drawn again at each of 'steps' steps. Under the rainy light only 'rainy' of the warmth comes through. 'off': true keeps the day's sun all day.",
+      "from": 0.6,
+      "to": 0.78,
+      "dir": [
+        -0.55,
+        0.3,
+        0.5
+      ],
+      "sun": "#ffb36b",
+      "steps": 6,
+      "rainy": 0.4,
+      "power_share": 0.8
     }
   },
   "concept": {
@@ -1983,6 +1997,13 @@
         "size": 1.0,
         "life": 5.5
       }
+    },
+    "wet": {
+      "about": "Wet roofs and streets (docs/VISTA_PLAN.md, B7): under rain what faces the sky goes darker by up to 'roof' (the city's blocks: roofs, tops of walls, stalls) and 'ground' (the streets and blocks of earth; never the sea). It wets in about 'wet_s' seconds as a squall builds and dries at 1/'dry_s' a second after it.",
+      "roof": 0.3,
+      "ground": 0.15,
+      "wet_s": 2,
+      "dry_s": 8
     }
   }
 }

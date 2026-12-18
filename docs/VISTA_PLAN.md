@@ -50,6 +50,7 @@ part of this plan until stage F. The freeze of 2026-12-24 no longer holds this p
 | Left as they are ("all okey"): the sea's strong blue under the rainy light; foam that never leaves the inside corners of the shore; shallows and foam along the wooden bridge; the bare plot's colour beside the earth streets | 2026-12-17 | here |
 | Sound: do not wear out the approved music; common sounds are fine; wind and waves separate the songs; do not clutter | 2026-12-06, 2026-12-07 | `FX_PLAN.md`, rules and "The music, traced" |
 | `fx=0` keeps the short sounds exactly as they were before places | 2026-12-14 | `FX_PLAN.md` stage 3 |
+| **The Cross of Burgundy everywhere** ("need cross burgundy everywhere"): every flag of Spain is the red saltire on white; the pirate keeps black. Done in the 3D view the same day (the galleons were red, yellow, red). In the 2D art only `static/ships/galeon.png` still flies red, yellow, red: a redraw by the art pipeline (Daniel's polish) | 2026-12-18 | `studio/voxels.json` `ships.about`; `docs/shots/vista3d/2026-12-18/README.md` |
 
 ## 3. Rules
 
@@ -182,7 +183,7 @@ A3 are made (`vista-3d-qa-fixes`); what is left is listed at the end of the day'
 | B4 | **Kit leftovers**: houses against the cathedral's long sides; roofs that meet; a ruin or works that takes after its building | Built 2026-12-18 (`vista-3d-camera`; `docs/shots/vista3d/2026-12-18/`): houses stand farther in on shared sides; ruins, works and burnt houses take their building's colour. The cathedral's houses stand across a 1.3-tile street on the map: not changed. Not through studio QA |
 | B5 | **Camera**: a line-of-sight check for the follow camera; bubbles kept apart; right-drag while following | Built 2026-12-18 (`vista-3d-camera`; `docs/shots/vista3d/2026-12-18/`): the eye swings round a hidden speaker, right-drag is off while following; bubbles kept apart 2026-12-17. Not through studio QA |
 | B6 | **The whole contact sheet** rendered under today's light and colours, to QA, then to Daniel | Rendered and through QA 2026-12-18 (`docs/reviews/2026-12-18_studio-qa_vista3d-sheet.md`, SHIP WITH FIXES; the four first fixes made; `docs/shots/vista3d/2026-12-18/sheet_fixed/`). Waiting for Daniel's look |
-| B7 | **Light and weather not built in either view**: long shadows at sunset; roofs that darken in the wet; the dry-to-rainy ease watched | |
+| B7 | **Light and weather not built in either view**: long shadows at sunset; roofs that darken in the wet; the dry-to-rainy ease watched | Built 2026-12-18 (`vista-3d-camera`; `docs/shots/vista3d/2026-12-18/`): the sun sinks and warms over the evening, the shadow drawn again in 6 steps; roofs and earth darken under rain and dry after; the ease watched (it happens at the turn's start, in the dark). Not through studio QA |
 
 ### C. It runs well on the machine that streams
 
