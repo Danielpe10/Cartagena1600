@@ -155,6 +155,7 @@ PRICE_CEIL_SAUSAGES:       float = 3.20
 PRICE_CEIL_FRESH_FISH:     float = 3.00
 PRICE_CEIL_SALTED_FISH:    float = 2.80
 PRICE_CEIL_SMOKED_FISH:      float = 3.00
+PRICE_CEIL_WATER:            float = 2.20   # 2.20 × 1.0 = 2.2 PoE: a dry year; the carriers ask 2.0 (agua.py)
 # ── Indigo chain price ceilings ───────────────────────────────────────────
 PRICE_CEIL_RAW_INDIGO:       float = 2.50   # 2.50 × 3.5  =  8.75 PoE max
 PRICE_CEIL_INDIGO_CAKE:      float = 2.20   # 2.20 × 16.0 = 35.2 PoE max
@@ -179,6 +180,7 @@ PRICE_NUDGE_SENSITIVITY_FOOD:  float = 0.20
 PRICE_NUDGE_FOOD_GOODS: frozenset = frozenset({
     'grain', 'flour', 'bread', 'fresh_fish', 'salted_fish',
     'livestock', 'cured_meat', 'sausages', 'smoked_fish',
+    'water',
 })
 
 # ── Two-Market Architecture ──────────────────────────────────────────────────
@@ -199,7 +201,7 @@ WHOLESALE_GOODS: frozenset = frozenset({
 RETAIL_GOODS: frozenset = frozenset({
     'bread', 'clothing', 'rum', 'chocolate', 'cigars', 'fine_linen',
     'sausages', 'smoked_fish', 'quina_extract', 'gold_coin', 'wine_cask',
-    'indigo_dye', 'tools',
+    'indigo_dye', 'tools', 'water',
 })
 
 # DUAL_GOODS: appear in BOTH markets — households buy these directly
@@ -312,6 +314,11 @@ BASE_GRAIN_DEMAND:          int   = 30    # grain for home cooking — raised (p
 BASE_LIVESTOCK_DEMAND:      int   = 4     # live animals for home slaughter
 BASE_FRESH_FISH_DEMAND:     int   = 25    # fresh fish at port-side stalls — raised (Cartagena = port city)
 
+# ── Water (agua.py; plan step 2, E43): every class drinks, at almost any price ──
+BASE_WATER_DEMAND:          int   = 40    # units a turn for 8,000 people (a unit: ~200 people's week)
+DEMAND_ELASTICITY_WATER:    float = -0.05 # people must drink: nearly none of it is given up when dear
+WATER_DEMAND_FLOOR:         float = 0.60  # the least the town asks, as a share of its usual, however dear
+
 # ---------------------------------------------------------------------------
 # DEMAND ELASTICITY
 # ---------------------------------------------------------------------------
@@ -382,6 +389,7 @@ STRATA_BASE_DEMAND: dict = {
         "flour":        8,   # home grinding / arepas — poor buy flour directly
         "rum":          5,   # cheap cane spirit — labourer analgesic
         "clothing":    13,   # ~65 % of total 20 clothing units (when affordable)
+        "water":       24,   # every class drinks the same per head: 60 % of the 40 (agua.py, WATER_ON)
     },
     # ── MEDIOS (30 % pop) ─────────────────────────────────────────────────
     # Inherits all poor goods at 30/60 = 0.5× per-capita rate, plus own exclusives.
@@ -399,6 +407,7 @@ STRATA_BASE_DEMAND: dict = {
         "cured_meat":   10,  # artisan diet staple
         "sausages":     15,  # processed meat
         "smoked_fish":  11,  # ~60 % of 18 total smoked fish
+        "water":        12,  # 30 % of the 40
     },
     # ── ÉLITE (10 % pop) ──────────────────────────────────────────────────
     # Inherits all middle goods at 10/30 ≈ 0.33× per-capita rate, plus own exclusives.
@@ -421,6 +430,7 @@ STRATA_BASE_DEMAND: dict = {
         "cigars":       8,   # elite luxury
         "fine_linen":   5,   # European import
         "wine_cask":    8,   # Spanish wine
+        "water":        4,   # 10 % of the 40
     },
 }
 
@@ -566,6 +576,7 @@ NEEDS_DEMAND: bool = False
 # The weights are not read when buying: a class starts from the mix it buys today (NEEDS_MIX), which
 # already holds what each good is worth to it. They are for N3 (how much of a need a good meets).
 NEEDS: dict = {
+    "water":           {"goods": {"water": 1.0}, "elasticity": DEMAND_ELASTICITY_WATER},   # first: people must drink (agua.py)
     "basic_food":      {"goods": {"grain": 1.0, "flour": 1.0, "bread": 0.9, "fresh_fish": 1.0, "salted_fish": 1.0,
                                   "cured_meat": 0.8, "livestock": 0.8}, "elasticity": -0.20},
     "good_food":       {"goods": {"bread": 1.0, "smoked_fish": 1.0, "sausages": 1.0, "cured_meat": 1.0}, "elasticity": -0.65},
@@ -583,21 +594,23 @@ NEEDS_LEFT_OUT: tuple = ()
 # DEMAND_SCALE_POP). Calibrated on what each class asks for today at base prices in the 1600 era
 # (tools/needs_calibrate.py prints this table and NEEDS_MIX; tests/test_needs.py holds them).
 NEEDS_AMOUNT: dict = {
-    "poor":   {"basic_food": 601.0, "simple_clothing": 558.9, "drink": 120.0, "tobacco": 49.9},
-    "middle": {"basic_food": 262.8, "good_food": 433.0, "simple_clothing": 170.3, "fine_clothing": 127.3, "drink": 72.0, "tobacco": 93.6},
-    "high":   {"basic_food": 76.7, "good_food": 194.8, "fine_clothing": 222.7, "drink": 216.0, "fine_drink": 350.0, "tobacco": 62.4, "fine_goods": 600.0},
+    "poor":   {"water": 24.0, "basic_food": 601.0, "simple_clothing": 558.9, "drink": 120.0, "tobacco": 49.9},
+    "middle": {"water": 12.0, "basic_food": 262.8, "good_food": 433.0, "simple_clothing": 170.3, "fine_clothing": 127.3, "drink": 72.0, "tobacco": 93.6},
+    "high":   {"water": 4.0, "basic_food": 76.7, "good_food": 194.8, "fine_clothing": 222.7, "drink": 216.0, "fine_drink": 350.0, "tobacco": 62.4, "fine_goods": 600.0},
 }
 # class: need: good: its share of the need's value at base prices, with every good on sale: the mix
 # the class buys today. A good of the need that the class's row does not name (a good of a later
 # era: rum, cigars) starts from the mean share of the goods it does name; a share of 0 stays 0.
 NEEDS_MIX: dict = {
     "poor": {
+        "water": {"water": 1.0},
         "basic_food": {"grain": 0.078, "fresh_fish": 0.133, "livestock": 0.033, "bread": 0.556, "salted_fish": 0.144, "flour": 0.055, "cured_meat": 0.0},
         "simple_clothing": {"cloth": 0.154, "clothing": 0.846},
         "drink": {"wine_cask": 0.0, "molasses": 1.0},
         "tobacco": {"cured_tobacco": 1.0},
     },
     "middle": {
+        "water": {"water": 1.0},
         "basic_food": {"grain": 0.034, "fresh_fish": 0.104, "livestock": 0.0, "bread": 0.318, "salted_fish": 0.137, "flour": 0.304, "cured_meat": 0.102},
         "good_food": {"bread": 0.193, "cured_meat": 0.062, "sausages": 0.364, "smoked_fish": 0.381},
         "simple_clothing": {"cloth": 0.253, "clothing": 0.747},
@@ -606,6 +619,7 @@ NEEDS_MIX: dict = {
         "tobacco": {"cured_tobacco": 1.0},
     },
     "high": {
+        "water": {"water": 1.0},
         "basic_food": {"grain": 0.039, "fresh_fish": 0.08, "livestock": 0.0, "bread": 0.381, "salted_fish": 0.125, "flour": 0.269, "cured_meat": 0.105},
         "good_food": {"bread": 0.15, "cured_meat": 0.041, "sausages": 0.269, "smoked_fish": 0.539},
         "fine_clothing": {"clothing": 0.327, "fine_linen": 0.673},
@@ -627,7 +641,7 @@ NEEDS_AVAIL_FLOOR:  float = 0.25
 # same turn (Market._fill_consumer_demand; today's SUBST_AVAIL_SHARE is the same figure).
 NEEDS_SPILL_SHARE: float = 0.80
 # The least a need asks, as a share of its amount, however dear it is (today's staples: 0.15 to 0.30).
-NEEDS_FLOOR: dict = {"basic_food": 0.30}
+NEEDS_FLOOR: dict = {"basic_food": 0.30, "water": WATER_DEMAND_FLOOR}
 
 # ── Each class buys from its own purse (ruling E39, review §9) ──
 CLASS_PURSES: bool = True   # False: one pooled purse for the town, as before 2026-12-09
@@ -1615,12 +1629,13 @@ STRATA_DEMAND_BOOST_MIDDLE: float = 0.30
 STRATA_DEMAND_BOOST_HIGH:   float = 0.40
 
 # ── Stratum promotion thresholds ────────────────────────────────────────────
-# When a stratum's savings pool is at least STRATA_PROMOTE_FULLNESS × its cap
-# for STRATA_PROMOTE_STREAK consecutive turns, STRATA_PROMOTE_RATE of that
-# stratum's share of population graduates to the next stratum up.
-# (Pool fullness is the right signal: caps are set per total pool, not per capita,
-#  so per-capita gold would require impossibly large pools to reach.)
-STRATA_PROMOTE_FULLNESS:    float = 0.90   # pool must be ≥ 90 % full to trigger
+# When a stratum's money per head is at least STRATA_PROMOTE_FULLNESS × its cap's money
+# per head at the town's usual size (the cap over its share of DEMAND_SCALE_POP), for
+# STRATA_PROMOTE_STREAK consecutive turns, STRATA_PROMOTE_RATE of that stratum's share of
+# population graduates to the next stratum up, and takes its share of the money with it.
+# Per head since 2026-12-16 (Daniel): a pool read whole made a shrinking class look ever
+# richer and promoted it again (ECONOMY_JOURNAL.md, 2026-12-16). The fleet's stake is not counted.
+STRATA_PROMOTE_FULLNESS:    float = 0.90   # money per head must be ≥ 90 % of the cap's money per head to trigger
 STRATA_PROMOTE_STREAK:      int   = 3      # consecutive turns needed before promoting
 STRATA_PROMOTE_RATE:        float = 0.02   # fraction of stratum that promotes per event
 STRATA_PROMOTE_MIN_FRAC:    float = 0.05   # minimum fraction any stratum may shrink to
@@ -1906,6 +1921,145 @@ GOV_ORDER_TARIFF_MAX:   float = 1.50
 GOV_PETITION_TTL:       int   = 8      # turns an unanswered petition stays open
 GOV_ORDER_SPEND_MAX_MULT: float = 3.0   # an order's floor of limits; a full chest raises it to the rule's cap (A14)
 
+# ── The obligado del abasto (abasto.py; PLAN_FLEET_WATER_ABASTO_CENSOS.md §4; ECONOMY_REVIEW_2026-12-09.md §8b) ──
+# The Cabildo auctions, for a term, the only right and the duty to sell a staple to the town at the price bid.
+# The lowest bid at or under the council's ceiling wins; only a house that makes the good may bid (BID <good> <price>).
+# Under contract the obligado asks no more than his price and the town buys his before any offer at the same
+# price; a rival cheaper than his cap sells first, and what it sells is off his duty. Each turn he owes the
+# duty (a share of the town's usual demand for the good, by its buyers, the fleet's people too), on a running
+# balance (a shortfall may be made up the next turn); more than a turn's duty behind is a short turn,
+# fined (to the Governor's treasury: the money stays in the city), and ABASTO_STRIKES short turns in a term forfeit it.
+# One row per staple (Daniel, 2026-12-16, E44: meat first, the machinery for any staple). First guesses.
+ABASTO_ON:             bool  = True
+ABASTO_GOODS:          dict  = {
+    # words: what BID accepts for it; ceiling/floor: the bids allowed, in times its usual price; duty: the share
+    # of the town's usual demand (BASE_<GOOD>_DEMAND by buyers) owed each turn; fine: the fine per unit short, in
+    # times the contract price.
+    # ceiling 1.05: the council's postura is the usual price, so the contract is a brake (at 1.20 the lone bidder
+    # fixed meat dearer than the free plaza, 2026-12-17 probe)
+    "cured_meat": {"name": "carne", "words": ("carne", "meat", "cured_meat", "tasajo"), "ceiling": 1.05, "floor": 0.75,
+                   "duty": 0.40, "fine": 1.00},   # 0.40: the one butcher of 1600 sells the town ~7 a turn (2026-12-17 probe)
+}
+ABASTO_TERM:           int   = 4      # turns a contract runs (a year, E13)
+ABASTO_CRY_TURNS:      int   = 2      # an auction is open this many turns; while a contract runs it closes the turn it ends
+ABASTO_FIRST_CRY:      int   = 2      # the turn the first auction opens
+ABASTO_STRIKES:        int   = 3      # short turns in one term that forfeit the contract
+ABASTO_BAR_TURNS:      int   = 8      # a forfeited obligado may not bid for that staple for this many turns
+ABASTO_RULE_UNDERCUT:  float = 0.05   # a rule-driven maker bids its good's recent price less this share, inside the bounds
+# What a house has lately sold the town of a staple, smoothed (the share of this turn in the running figure).
+# A rule-driven maker bids only if that covers the duty, and only while the plaza is under the ceiling: one that
+# cannot supply took the contract, was fined for empty stalls and lost the gold for his livestock (2026-12-17 probe).
+ABASTO_SUPPLY_SMOOTH: float = 0.25
+
+# ── The Fiel Ejecutor (fiel.py; PLAN_FLEET_WATER_ABASTO_CENSOS.md §4; rulings E54-E57) ──
+# The tasa and the abasto's contract price are law, not a clamp (E54): a house that OVERCHARGEs a good asks over its
+# cap in the plaza, and sells only after the cheaper offers. The regidores take the office in turn, one a turn (E55);
+# each turn the officer inspects one seller of a capped good, and a sale over the cap that turn is caught. The fine is
+# FIEL_FINE_MULT times what was taken over the cap, to the Governor's treasury (E56), collected FIEL_GRACE_TURNS turns
+# after the catch, unless the caught house offers the officer a bribe and he takes it (E57). Pesos.
+FIEL_ON:                 bool  = True
+FIEL_FINE_MULT:          float = 2.0    # E56: what was taken over the cap, and as much again
+FIEL_GRACE_TURNS:        int   = 2      # the fine is collected this many turns after the catch: time to offer a bribe, and to answer it
+FIEL_OVERCHARGE_TURNS:   int   = 3      # turns an OVERCHARGE stands (as an agent's PRICE does, AGENT_ACTION_TTL)
+# Rule-driven houses, by their head's traits (character.py): a "codicioso" or "astuto" head who is neither "piadoso"
+# nor "leal" overcharges a capped good when the plaza went short of it last turn by FIEL_RULE_SHORT of what the town
+# asked or more, and, caught, offers the officer FIEL_RULE_BRIBE_SHARE of the fine. A "codicioso" officer who is
+# neither takes a bribe of FIEL_RULE_TAKE_SHARE of the fine or more. First guesses, to be tuned by play.
+FIEL_RULE_SHORT:         float = 0.10
+FIEL_RULE_BRIBE_SHARE:   float = 0.5
+FIEL_RULE_TAKE_SHARE:    float = 0.4
+FIEL_BRIEF_MAX:          int   = 3      # sellers of capped goods named in the officer's briefing
+FIEL_PENNY:              float = 0.005  # a sale over its cap by less than half a centavo is rounding, not a breach
+FIEL_RESERVE_AT_TASA:    bool  = True   # the town's reserve sells at no more than the tasa while the office is on (QA 2026-12-18, F2)
+
+# ── The city's water (agua.py, buildings/aljibe.py; PLAN_FLEET_WATER_ABASTO_CENSOS.md §3; ruling E43) ──
+# Water is a good. Cisterns (aljibes) catch the rains of the wet season and are sold down through the dry
+# one (seasons 1-2, January to June, a turn being a season, E13; the real dry months, December to April, fall mostly there); water-carriers bring dearer water from
+# the mainland, and their pay goes to the poor. Every class buys it first, at almost any price
+# (BASE_WATER_DEMAND, DEMAND_ELASTICITY_WATER above; a row of each class's basket and a need of its own).
+# Off: no water is asked, sold or caught, and the aljibe houses are not founded. First guesses, 2026-12-17.
+WATER_ON:               bool  = True
+WATER_DRY_SEASONS:      tuple = (1, 2)    # January-June by the turn's season: the dry months and the first rains' wait
+WATER_RAIN_ROLL_SEASON: int   = 3         # the year's rain is drawn when the rains begin
+WATER_YEAR_RAIN_MEAN:   float = 1.0       # one draw a year for the whole city: a dry year fills every cistern less
+WATER_YEAR_RAIN_STD:    float = 0.30
+WATER_YEAR_RAIN_MIN:    float = 0.30
+WATER_YEAR_RAIN_MAX:    float = 1.60
+# The cistern. `land` is its size: it holds UNITS_PER_SIZE and catches CATCH_PER_SIZE a year of usual rain
+# for each unit of size, by season in the shares of FILL_BY_SEASON (seasons 1..4).
+ALJIBE_UNITS_PER_SIZE:  float = 10.0
+ALJIBE_CATCH_PER_SIZE:  float = 25.0
+ALJIBE_FILL_BY_SEASON:  tuple = (0.0, 0.10, 0.40, 0.50)
+ALJIBE_HANDS_PER_SIZE:  float = 0.5       # hands to draw and carry its water
+ALJIBE_START_FULL:      float = 0.80      # how full a founded cistern starts (turn 1 is in the dry season)
+# A rule-driven owner keeps back this share of the cistern after selling, by season: full going into the dry
+# season, the rest through it, nothing on its last turn.
+ALJIBE_KEEP_BY_SEASON:  tuple = (0.45, 0.0, 0.30, 0.85)
+ALJIBE_DRY_MARKUP:      float = 1.0       # in the dry season its ask rises by this share as the cistern empties
+ALJIBE_GLUT_CUT:        float = 0.40      # rain that will run off unsold is offered up to this share cheaper
+# The houses of the 1600 city that own a cistern (agua.ROSTER), each of this size.
+ALJIBE_ROSTER_SIZE:     int   = 4
+# While water is dear (LAND_INVEST_THRESHOLD) and the cistern under half full, its owner enlarges it by one unit of size,
+# paid to the masons (construction), at most LAND_MAX_FIELDS, then waits FARMER_COMMIT_TURNS: a city that grows needs
+# more cistern. False: the cisterns keep the size they were founded with.
+ALJIBE_GROWS:           bool  = True
+ALJIBE_GROW_COST:       float = 80.0   # one unit of size: as LAND_COST_PER_FIELD, but paid in the city
+ALJIBE_MATERIAL:        str   = "stone"   # a cistern is a stone tank, whoever builds it (Daniel, 2026-12-17, E50)
+ALJIBE_GROW_BELOW:      float = 0.5    # ...and only while the cistern holds less than this share of its size
+# A year's rain under WATER_DRY_YEAR of the usual is a dry year, over WATER_WET_YEAR a wet one (the briefing's words).
+WATER_DRY_YEAR:         float = 0.8
+WATER_WET_YEAR:         float = 1.2
+# A house that holds only cisterns hands this share of each turn's profit to its owner household (high stratum), in
+# place of AGENT_PROFIT_HIGH_FRAC: it has no inputs to buy, and the money it kept left circulation (agua.profit_draw_frac).
+ALJIBE_PROFIT_DRAW:     float = 0.85
+# The water-carriers (aguadores): at most AGUADOR_SHARE of the town's usual demand a turn, at AGUADOR_PRICE_MULT
+# of water's usual price; what they sell is paid to the poor stratum (ledger.household).
+AGUADOR_SHARE:          float = 0.50
+AGUADOR_PRICE_MULT:     float = 2.0
+
+# ── Censos: the convent as lender (censos.py; PLAN_FLEET_WATER_ABASTO_CENSOS.md §5; rulings E41, E52) ──
+# A house borrows from the convent's fund against one of its buildings (CENSO <building> <pesos>). Interest without
+# end, no due date, until the house redeems the principal (REDIMIR <building>). CENSO_ARREARS_TURNS turns with interest
+# unpaid, or the house's quiebra, and the convent takes the building and sells it at auction (remate): the highest bid
+# wins; the convent keeps what it is owed and the rest goes back to the old owner. Unsold, it stands idle in the
+# convent's hands and is cried again, cheaper. The interest pays the clergy (middle stratum) and church works (their
+# hands: poor stratum). The fund is the convent's, not a house's: it never trades, hires or fails (E52).
+# Off: no censo is offered, taken or collected, and the fund is not founded. First guesses, 2026-12-17.
+CENSOS_ON:                  bool  = True
+CENSO_LENDER:               str   = "Convento de San Francisco"   # (?) the Franciscans, in the city since the 1550s; as lender a game choice
+CENSO_FUND_START:           float = 3000.0   # the convent's fund at the start of a world (E52): counted in the money stock
+CENSO_RATE:                 float = 0.0714 / 4   # a turn: the legal censo, 7.14% a year until 1608 ("a 14 el millar"); 4 is TURNS_PER_YEAR, set below (a test holds them together)
+CENSO_MIN:                  float = 25.0     # the smallest censo the convent takes
+CENSO_MAX_SHARE:            float = 0.50     # of the building's appraisal
+CENSO_FIELD_VALUE:          float = 50.0     # a farm's field in the appraisal (its works are valued as the licence values them)
+CENSO_DAMAGED_SHARE:        float = 0.50     # a damaged building's works count at this share; a razed one is not taken in pledge
+CENSO_FUND_KEEP:            float = 0.0      # the convent lends down to this much in its fund
+CENSO_PAY_RESERVE:          float = 0.0      # a censo is a charge on the building: paid before the house keeps a float (20, as LOAN_RESERVE: 7.50 houses a seed failed or left with none, against 6.17; tools/censo_probe.py)
+CENSO_ARREARS_TURNS:        int   = 4        # a year of interest unpaid (arrears of 4 turns' interest) and the convent takes the building
+CENSO_CLERGY_SHARE:         float = 0.50     # of the interest, to the clergy (middle stratum); the rest to church works (poor)
+# The remate of a seized building: cried for CENSO_REMATE_TURNS turns, from a floor of CENSO_REMATE_FLOOR_SHARE of its
+# appraisal (two thirds, as in an execution sale). Unsold, it waits CENSO_RECRY_TURNS and is cried again with the floor
+# lowered by CENSO_REMATE_FLOOR_STEP, down to CENSO_REMATE_FLOOR_MIN of the appraisal.
+CENSO_REMATE_TURNS:         int   = 2
+CENSO_REMATE_FLOOR_SHARE:   float = 2.0 / 3.0
+CENSO_RECRY_TURNS:          int   = 4
+CENSO_REMATE_FLOOR_STEP:    float = 0.80
+CENSO_REMATE_FLOOR_MIN:     float = 0.25
+# Rule-driven houses, through the same gates: a house under CENSO_RULE_CASH in hand takes a censo on its best unpledged
+# building (one open censo a house), if over the last CENSO_RULE_INCOME_TURNS turns its cash grew on average by at least
+# the censo's interest: a censo bridges a dip, it is not given to a house that loses money (six seeds without that test:
+# 7 houses a seed lost their only building for interest unpaid, tools/censo_probe.py, 2026-12-17). A house redeems when
+# it holds what it owes and CENSO_RULE_REDEEM_KEEP more. The richest
+# rule house with the floor and RULE_WORKS_CASH_TURNS of its running costs in hand bids the floor at a remate: one that
+# already runs that trade, or else one that runs a building of that kind.
+CENSO_RULE_CASH:            float = 100.0
+CENSO_RULE_MAX_OPEN:        int   = 1
+CENSO_RULE_INCOME_TURNS:    int   = 8        # two years
+CENSO_RULE_REDEEM_KEEP:     float = 800.0
+CENSO_OFFER_MAX:            int   = 2        # remates offered in one house's briefing
+CENSO_BID_STEP:             float = 1.0      # pesos: the least a briefing offers above the best bid, and a remate's least floor
+CENSO_BRIEF_MAX:            int   = 2        # censos a briefing shows, the nearest to seizure first (with their REDIMIR); the rest are counted (QA 2026-12-17, F1)
+
 # ── People and families (people.py; docs/AGENTS_AND_WORLD.md section 10) ─────────────────────
 # The calendar's clock (ruling E13). Read by the people module, the Cabildo, the residencia, the yearly
 # marriage round in the engine and the calendar's events.
@@ -1918,6 +2072,17 @@ CALENDAR_FLEET_SEASON:     int   = 3      # left Spain mostly April-May, about s
                                           # in port in summer (sources note, S19 p. 21-22). It was 4 until the review of
                                           # 2026-12-04: that rested on a summary nobody had read. Daniel may move it
 CALENDAR_FLEET_ODDS:       float = 0.65   # the Tierra Firme fleet made 64 round trips in the 98 years 1550-1647
+# ── The fleet's people (E42; town.py, events.py; PLAN_FLEET_WATER_ABASTO_CENSOS.md §2) ──
+# While the fleet is in, its sailors, soldiers, passengers and merchants are ashore: they buy as their
+# class, lodge, and sail with what they did not spend. The city of c. 1600 had 4,000-6,000 settled people
+# and 10,000-15,000 with the galleons in; the game's town is 8,000 and the fleet brings 4,000 (Daniel, 2026-12-16).
+FLEET_PEOPLE:          int   = 4_000
+FLEET_PEOPLE_SHARE:    dict  = {"poor": 0.80, "middle": 0.15, "high": 0.05}   # sailors and soldiers; officers and passengers; fleet merchants. First guess
+# Money each visitor brings for each turn of the stay, by class. First guess, from a rule run (seed 1700,
+# 40 turns, 2026-12-16): a resident spends about 0.15 a turn if poor, 0.25-0.35 if middle, 0.9 if high.
+FLEET_PURSE_PER_HEAD:  dict  = {"poor": 0.20, "middle": 0.40, "high": 1.20}
+FLEET_LODGED_SHARE:    float = 0.50   # the share who sleep ashore (the rest aboard): they press on housing and rents
+FLEET_FEVER_CHANCE:    float = 0.15   # chance the fleet's landing starts a yellow-fever outbreak, times (1 + slum index). First guess
 MAJORITY_AGE:            int   = 20     # a son may head the house
 MARRIAGE_AGE_MEN:        int   = 18
 MARRIAGE_AGE_WOMEN:      int   = 15
@@ -2006,5 +2171,24 @@ ASHES_WORKS_STAKE_EVERY:         float = 3.0
 # those already done stand, the rest keep their fire damage until the works reach them (Daniel 2026-12-07: mix the
 # burnt and the works over the whole town, not one or the other).
 ASHES_WORKS_AT_ONCE:             float = 0.35
+# Chimney smoke in the stream view (spectate.py _smoke, docs/FX_PLAN.md stage 2): a plume's strength runs from the
+# floor to 1 on the log of the value made over a fire, full at this many PoE; a good with neither price nor base
+# price is counted at the last figure.
+SMOKE_STRENGTH_FLOOR:            float = 0.15
+SMOKE_FULL_PLUME_POE:            float = 1000.0
+SMOKE_UNPRICED_POE:              float = 1.0
+# The stream view's townsfolk follow the city (spectate.py _crowd, FX plan stage 2).  The market fills against the
+# city's usual trade: the mean value of the last CROWD_TRADE_MEMORY turns' trades; a turn at the usual reads 0.5,
+# twice the usual or more reads 1.  CROWD_FLEETS_FULL fleets home in one turn fill the wharf.
+CROWD_TRADE_MEMORY:              int   = 8
+CROWD_FLEETS_FULL:               float = 8.0
+# The stream view's weather (spectate.py _weather, FX plan stage 4): picture only, the simulation never reads it.
+# A turn is a season (ruling E13), season 1 being January-March. Cartagena is dry from December to April and wet
+# from May to November, wettest in October-November, with a drier spell (veranillo) about July. First guesses from
+# that pattern: the odds that a turn's day has a squall, by season, then how long a squall lasts as a share of the
+# turn's day.
+RAIN_ODDS_BY_SEASON:             tuple = (0.05, 0.35, 0.55, 0.75)
+RAIN_SQUALL_LENGTH:              tuple = (0.10, 0.30)
+RAIN_SECOND_SQUALL_ODDS:         float = 0.3
 # The run's record (run_record.py) saves the whole world every this many turns (0: only at the end).
 RECORD_SAVE_EVERY:               int   = 10

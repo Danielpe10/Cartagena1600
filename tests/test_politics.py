@@ -184,7 +184,9 @@ def test_a_bankrupt_borrowers_debt_is_settled_and_written_off(world):
     assert not e.politics.owed_by(B) and b._active_loans == []
 
 
-def test_rule_credit_fires_when_a_house_runs_dry(world):
+def test_rule_credit_fires_when_a_house_runs_dry(world, monkeypatch):
+    # The convent lends first when censos are on (tests/test_censos.py); here, the merchants' rule credit alone.
+    monkeypatch.setattr(config, "CENSOS_ON", False)
     e, aa = world
     c = aa._find_agent(e, C)
     c.gold = -5.0

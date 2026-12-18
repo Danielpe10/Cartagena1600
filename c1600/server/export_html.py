@@ -19,6 +19,7 @@ from __future__ import annotations
 import json
 import io
 import base64
+import html as _html
 import math
 import random
 from typing import List
@@ -157,6 +158,62 @@ AGENT_COLORS = {
 
 def _color(archetype: str) -> str:
     return AGENT_COLORS.get(archetype, "#888")
+
+
+def _convent_card(log: list):
+    """The convent's card for the city tab (censos.report): its fund and what is lent out over the run, the totals,
+    the censos still open and the remates not sold. A building in an open remate belongs to no house, so this is the
+    only place the report shows it. Returns (the card's HTML, the chart's script); a short note and no script with
+    censos off. The script is kept here, not in build_html, so that function does not grow (the crew's acknowledged item K10)."""
+    from c1600.systems import censos as _censos
+    r = _censos.report(log)
+    title = '<div class="section-title">Censos del Convento</div>'
+    if r is None:
+        return ('<div class="card">' + title + '<div style="font-size:0.8rem;color:var(--ink-light);font-style:italic">'
+                'Sin censos en esta partida.</div></div>'), ""
+    esc, t = _html.escape, r["totals"]
+    row = 'padding:0.25rem 0;border-bottom:1px solid var(--border);font-size:0.78rem'
+    note = '<div style="font-size:0.8rem;color:var(--ink-light);font-style:italic">{}</div>'
+    head = ('<div style="font-family:Cinzel,serif;font-size:0.72rem;letter-spacing:0.1em;color:var(--wood-light);'
+            'margin:1rem 0 0.6rem">{}</div>')
+    censos_html = "".join(
+        f'<div style="{row}">{esc(c["house"])} — {esc(c["place"])}: <b>{float(c["principal"]):.0f}</b> PoE'
+        + (f' · <span style="color:#c0392b">{float(c["arrears"]):.0f} sin pagar</span>' if _censos.in_arrears(c) else "")
+        + '</div>' for c in r["censos"]) or note.format("Ningún censo abierto.")
+    remates_html = "".join(
+        f'<div style="{row}">{_censos.REMATE}{m["id"]}: {esc(m["place"])} que fue de {esc(m["from"])} · postura '
+        f'{float(m["floor"]):.0f} · '
+        + (f'se pregona hasta el turno {m["closes"]} ({m["bids"]} puja{"" if m["bids"] == 1 else "s"})'
+           if m["status"] == "open" else f'sin postor; se pregona otra vez en el turno {m["next_cry"]}')
+        + '</div>' for m in r["remates"]) or note.format("Ningún remate abierto.")
+    card = (
+        '<div class="card">' + title
+        + '<p style="font-size:0.78rem;color:var(--ink-light);margin-bottom:1rem;font-style:italic">'
+        f'{esc(r["lender"])} presta contra un edificio; lo que no se paga, lo toma y lo vende en remate.</p>'
+        f'<div style="font-size:0.8rem;margin-bottom:0.8rem">Fondo: <b>{r["fund"]:.0f} PoE</b> · Prestado: '
+        f'<b>{r["lent_out"]:.0f} PoE</b> en {r["open"]} censo{"" if r["open"] == 1 else "s"} '
+        f'({r["in_arrears"]} con atrasos) · Turno {r["turn"]}</div>'
+        f'<div style="font-size:0.78rem;color:var(--ink-light);margin-bottom:1rem">En la partida: prestado {t["lent"]:.0f}, '
+        f'redimido {t["redeemed"]:.0f}, réditos {t["interest"]:.0f} (clero {t["clergy"]:.0f}, obras de la iglesia '
+        f'{t["works"]:.0f}); tomados {t["seized"]:.0f}, vendidos en remate por {t["sold"]:.0f} ({t["to_owners"]:.0f} '
+        f'a los antiguos dueños); el fondo perdió {t["loss"]:.0f}.</div>'
+        '<div class="chart-title">Fondo y prestado (PoE)</div>'
+        '<div class="chart-wrap"><canvas id="conventChart"></canvas></div>'
+        + head.format("CENSOS ABIERTOS") + censos_html
+        + head.format("REMATES SIN VENDER") + remates_html + '</div>')
+    script = (
+        '// the fund of the convent and what it has lent out (censos)\n'
+        'const CONVENT_SERIES = ' + _js(r["series"]) + ';\n'
+        'if (document.getElementById("conventChart")) _mkChart(document.getElementById("conventChart"), {\n'
+        '  type: "line",\n'
+        '  data: { labels: CONVENT_SERIES.map(p => p.turn), datasets: [\n'
+        '    { label: "Fondo del convento", data: CONVENT_SERIES.map(p => p.fund), borderColor: "#7d5a8c",\n'
+        '      backgroundColor: "rgba(125,90,140,0.12)", borderWidth: 2, pointRadius: 0, fill: true, tension: 0.2 },\n'
+        '    { label: "Prestado en censos", data: CONVENT_SERIES.map(p => p.lent_out), borderColor: "#c9922a",\n'
+        '      borderWidth: 2, pointRadius: 0, fill: false, tension: 0.2 } ] },\n'
+        '  options: { ...baseOpts, scales: { x: { ...baseOpts.scales.x }, y: { ...baseOpts.scales.y, min: 0 } } }\n'
+        '});\n')
+    return card, script
 
 
 def build_html(log: list, agents: list, market, town, governor) -> str:
@@ -321,6 +378,8 @@ def build_html(log: list, agents: list, market, town, governor) -> str:
             "deliveries":      total_deliveries,
             "trade_revenue":   total_trade_rev,
             "bankrupt":        ag.get("bankrupt", False),
+            "no_building":     (not ag.get("bankrupt") and ag.get("agent_type") != "merchant"
+                                and isinstance(ag.get("buildings"), list) and not ag["buildings"]),
             "archetype":       ag["archetype"],
             "avg_rev":         round(avg_rev, 1),
             "peak":            round(peak, 1),
@@ -557,6 +616,8 @@ def build_html(log: list, agents: list, market, town, governor) -> str:
         )
     )
 
+    _convent_html, _convent_script = _convent_card(log)          # the convent's book (censos.py)
+
     # Player controls initial values (from last applied directives)
     _last_dir    = _ftgov.get("directives", {})
     _cap_guards  = _ftgov.get("guards_spend",   10.0)
@@ -597,7 +658,7 @@ def build_html(log: list, agents: list, market, town, governor) -> str:
         "iron_ore":"Mineral hierro","iron_ingots":"Lingotes hierro","tools":"Herramientas",
         "fine_linen":"Lino fino","wine_cask":"Tonel de vino","paper_bundle":"Resma papel",
         "timber_log":"Troncos","cut_timber":"Madera serrada","clay":"Arcilla","fired_brick":"Ladrillo cocido",
-        "piedra":"Piedra coralina","cal":"Cal","teja":"Teja",
+        "piedra":"Piedra coralina","cal":"Cal","teja":"Teja","water":"Agua",
     }
     _tariff_inputs_html_parts = []
     for _chain_lbl, _chain_goods in _CHAIN_GROUPS_EXPORT:
@@ -995,6 +1056,7 @@ body {{
 .badge {{ display: inline-block; padding: 0.15rem 0.5rem; border-radius: 2px; font-size: 0.7rem; font-family: 'Cinzel', serif; letter-spacing: 0.05em; }}
 .badge-active  {{ background: rgba(39,174,96,0.15);  color: #1a6b3c; border: 1px solid rgba(39,174,96,0.3); }}
 .badge-bankrupt{{ background: rgba(139,26,26,0.15); color: var(--red-seal); border: 1px solid rgba(139,26,26,0.3); }}
+.badge-nobuilding{{ background: rgba(160,120,40,0.15); color: #7a5a14; border: 1px solid rgba(160,120,40,0.3); }}
 /* Event list */
 .event-list {{ display: flex; flex-direction: column; gap: 0.6rem; max-height: 340px; overflow-y: auto; padding-right: 0.5rem; }}
 .event-list::-webkit-scrollbar {{ width: 6px; }}
@@ -1506,6 +1568,7 @@ body {{
   </div>
 </div>
 
+{_convent_html}
 </div><!-- /page-ciudad -->
 
 <!-- ═══════════════════ TAB 4: FACCIONES ════════════════════════ -->
@@ -1938,6 +2001,8 @@ _mkChart(document.getElementById("landChart"), {{
       .join("") || "—";
     const badge = ag.bankrupt
       ? `<span class="badge badge-bankrupt">BANCARROTA</span>`
+      : ag.no_building
+      ? `<span class="badge badge-nobuilding">Sin edificio</span>`
       : `<span class="badge badge-active">Activo</span>`;
     const wkCap  = ag.worker_cap || ag.workers;
     const wkPct  = wkCap > 0 ? Math.round(ag.workers / wkCap * 100) : 0;
@@ -2416,6 +2481,7 @@ _mkChart(document.getElementById("buildFundChart"), {{
   }}
 }});
 
+{_convent_script}
 // ── Governor control panel updater ───────────────────────────────
 function updateGovPanel(idx) {{
   const gov = LOG[idx].governor || {{}};

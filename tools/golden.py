@@ -50,7 +50,9 @@ SCRIPT = {      # turn the city is at when the order is given -> (house, order)
     4: [(A, "STOCK cloth 20"), (B, "PRICE clothing -10%"), (A, "SPY " + B), (B, "SAY " + A + " | buen día"),
         (A, "GIFT " + GOV + " 100"),
         (C, "PRICE flour -10%")],                      # a house outside the cast: its order lapses after AGENT_ACTION_TTL
-    5: [(B, "HIRE 2"), (A, "OFFER " + B + " | sell cloth 5 16"), (A, "STAND"), (B, "LEAVE clothing"), (GOV, "TAX 5%")],
+    # The offer was 5 cloth until the fleet brought people (E42, 2026-12-16): the fleet in on turn 3 sells more
+    # clothing, and Aguirre's workshop holds 3.5 cloth on turn 5, not 7.5. The script tests the gates, not the amount.
+    5: [(B, "HIRE 2"), (A, "OFFER " + B + " | sell cloth 3 16"), (A, "STAND"), (B, "LEAVE clothing"), (GOV, "TAX 5%")],
 }
 # A figure may differ from the file by this share of its value, or by ABS when it
 # is near zero: room for the last digits of a float on another machine, not for a

@@ -251,6 +251,8 @@ def build() -> dict:
     for btype, key in stage_key.items():
         for c in R.CHAINS:
             good = getattr(c, key)
+            if btype != "farm" and c.intermediate == c.raw:      # a one-stage chain (water): a farm and nothing after it
+                continue
             building_kinds[f"{btype}:{c.name}"] = {
                 "building_type": btype, "chain": c.name, "makes": good,
                 "name_es": (R.place_es(btype, c.name) or (None,))[0],      # what a house reads and may write in an order
@@ -402,7 +404,7 @@ def problems(onto: dict) -> list:
     for a, d in onto["archetypes"]["items"].items():
         if d["sprite_kind"] and chars and d["sprite_kind"] not in chars:
             out.append(f"archetype '{a}': sprite kind '{d['sprite_kind']}' not in static/characters.json")
-    prompt_verbs = set(re.findall(r"\b([A-Z]{3,8})\b", brain.action_grammar()))
+    prompt_verbs = set(re.findall(r"\b([A-Z]{3,12})\b", brain.action_grammar()))   # 12: OVERCHARGE has 10 letters
     if prompt_verbs != set(onto["order_verbs"]["items"]):
         out.append(f"order verbs differ: table {sorted(onto['order_verbs']['items'])} vs prompt {sorted(prompt_verbs)}")
     world = json.load(open(os.path.join(ROOT, "studio", "world.json"), encoding="utf-8")).get("house_buildings", {})

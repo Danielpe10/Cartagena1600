@@ -5,8 +5,11 @@ Never imported by the game. Each script says how to run it in its header; run th
 | Script | For |
 |---|---|
 | `golden.py` | The golden run: check, or `--update "why"` |
+| `review_rounds.py` | Counts the review rounds on each topic from the notes in `docs/reviews/`, how each ended, and marks a topic at its third round (`docs/DECISIONS.md` C15) |
+| `test_fast.py` | The test suite on Python 3.12 across several processors, in a throwaway container of the game's Docker image; tests the worktree as it is on disk and writes nothing to it. For a machine where the suite is slow |
 | `live_run.ps1` | A live watched run from PowerShell: provider, cast (eight by default, ruling A20), turns, spend ceiling and seconds a turn (`-Speed`, 25) as parameters; reads the key from `.env` |
 | `full_run.ps1`, `full_run_drive.py` | A full live run that can be left alone: opens the server through `live_run.ps1` in a second window and steps the run itself to the last turn (100 by default, spend ceiling 10 USD, ruling A27), whether or not the browser tab is on screen; one line a turn; asks Windows not to sleep |
+| `agent_cases.py` | One decision asked many times in a frozen moment, previewed through the gates and counted against the case's rules; the cases are in `tests/agent_cases/` (writes `scriptoutputs/agent_cases_*.md`) |
 | `agent_trial.py`, `agent_eval.py` | A cast trial (writes `scriptoutputs/run_report_*.md`) and the score sheet over seeds |
 | `bake_off.py`, `bake_off_contestants.json` | The same cast and seeds played by several models (local, xAI, Anthropic; thinking and not), one `agent_eval.py` sheet each and one `comparison.md` in `scriptoutputs/bakeoff_<time>/`; `check` costs nothing, `run --smoke` about 1.6 USD for the core set (mostly Opus and Sonnet), a stopped run resumes; the comparison scores the four ledgers against the rules with 95% intervals and pairs contestants seed by seed (`bake_off_stats.py`; `docs/TOKEN_ECONOMY.md` §8) |
 | `base_s15_1216.py`, `build_grok_reasoning_1216.py` | Inputs and the sitting row for the same tables: the first rebuilds the dashboard's s15_* tables as they were before the grok rows (checked by sha256) into `s15_base/`, the input of `merge_s15_1216.py`; the second fills the grok-4.20-reasoning row of the sitting table (seed 2001 from the first folder, seeds 2002 to 2005 from the rerun; minutes without the laptop's sleep) and puts both grok rows on the page's gap level |
@@ -18,6 +21,6 @@ Never imported by the game. Each script says how to run it in its header; run th
 | `build_ontology.py` | Rebuild `studio/ontology.json` (`--check` in CI) |
 | `art/` | The art pipeline (`art.py`; read `studio/README.md`); `tools/art/build_characters.py` and `tools/art/build_tileset.py`, the placeholder sprite and tile builders |
 | `maps/` | Map builders and previews |
-| `qa/` | Screenshots and soak runs (needs Playwright) |
+| `qa/` | Screenshots and soak runs (needs Playwright); `qa/shots3d.py`, the 3D view's fixed screenshots, uses the Chrome or Edge on the machine instead; `voxel/voxel.py` is the gate of the 3D view's building kit (`check` the specs, `sheet` the contact sheet); `qa/fps3d.mjs` measures the 3D view's frame time on the graphics chip (needs Node 22 or later, nothing else) |
 
 Output goes to `scriptoutputs/` or `logs/`, never into the tree.

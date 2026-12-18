@@ -31,6 +31,8 @@ def goods_of(need: str, allowed: Optional[set] = None) -> Dict[str, float]:
     for g, w in config.NEEDS[need]["goods"].items():
         if g in config.NEEDS_LEFT_OUT or (allowed is not None and g not in allowed):
             continue
+        if g == "water" and not getattr(config, "WATER_ON", False):    # agua.py: switched off, no one asks for water
+            continue
         out[g] = float(w)
     return out
 
@@ -45,6 +47,8 @@ def headcount_ratio(town: Any, cls: str) -> float:
     """The class's people against its usual size (its share of DEMAND_SCALE_POP)."""
     usual = {"poor": config.STRATA_POOR_SHARE, "middle": config.STRATA_MIDDLE_SHARE,
              "high": config.STRATA_HIGH_SHARE}[cls] * config.DEMAND_SCALE_POP
+    if hasattr(town, "consumers"):               # residents and the fleet's people (E42)
+        return town.consumers(cls) / max(1e-9, usual)
     return town.population * town.strata_fracs.get(cls, 0.0) / max(1e-9, usual)
 
 

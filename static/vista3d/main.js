@@ -1,0 +1,2007 @@
+/* Cartagena 1600, the city in blocks: stage 1 of docs/VISTA_3D_PLAN.md.
+
+   A second view of the same simulation. It reads /api/spectate/map (tiles and the placed buildings),
+   /api/spectate/state (the houses and their errands), /api/spectate/thoughts, and its look from
+   /api/spectate/voxels (studio/voxels.json). It changes nothing in the game except by asking for the next
+   turn, as /spectate does (studio hard rule: the view only reads the simulation).
+
+   One picture tile is one unit: x = picture column, z = picture row, y up. The camera sits where the
+   isometric view's eye is (high column, high row), so the two views face the city the same way.
+
+   Stage 1 draws plain boxes: every building is a block body and a stepped roof, its height read from its own
+   2D sprite, so the skyline follows the approved art without new drawing. People are box figures drawn in
+   code (ruling V18). Everything static is one instanced mesh: one draw call for the whole city. */
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+const Q = new URLSearchParams(location.search);
+let SPEED = Math.max(3, parseFloat(Q.get('speed') || '12'));     // seconds a turn, as /spectate
+const SHOT = Q.get('shot');                                        // tools/qa/shots3d.py: fixed view, no turns
+let paused = Q.get('auto') === '0' || !!SHOT;
+const PANEL = Q.get('panel') !== '0';
+const CROWD = parseInt(Q.get('crowd') || '60', 10);
+const MUSIC = Q.get('music') !== '0' && !SHOT && Q.get('perf') !== '1' && !!window.Music;   // the town's music, as /spectate plays it, with its rests (static/music.js); ?music=0 for none (Daniel, 2026-12-16)
+const AMB = Q.get('amb') !== '0' && !SHOT && Q.get('perf') !== '1' && !!window.Ambience;   // the wind, the rain, the sea (static/ambience.js, as /spectate); key m mutes; it waits for a click
+const SHOW_FPS = Q.get('fps') === '1' || !!SHOT;
+// The contact sheet (plan, stage 2.2): sheet=N, or shot=sheetN for tools/voxel/voxel.py, stands one of every kind in
+// rows on a bare floor instead of the city, each under its sprite id. No turns are played and nothing is asked of the game.
+const SHEET = parseInt(Q.get('sheet') || (/^sheet\d+$/.test(SHOT || '') ? SHOT.slice(5) : '0'), 10) || 0;
+// Measuring only (tools/qa/fps3d.mjs, plan section 13); never set on a stream. perf=1 fills window.__perf;
+// shadows=frame|once|off, px=<pixel ratio>, labels=0, move=0 and view=<a SHOTS name> each switch one cost off.
+const PERF = Q.get('perf') === '1' ? (window.__perf = { gaps: [], move: 0, draw: 0, tags: 0, n: 0 }) : null;
+
+const WALKABLE = new Set([1, 4, 5, 6, 7, 11, 14, 15, 16, 17]);   // as /spectate
+const T = { WATER: 0, STREET: 1, BUILDING: 2, WALL: 3 };
+const DIRS4 = [[1, 0], [0, 1], [-1, 0], [0, -1]];
+
+let MAP = null, VOX = null, SPR = {}, SIM_COLS = 80, SIM_ROWS = 48, VS = 1, COLS = 80, ROWS = 48, PLAN = false;
+let B = 0.25;                                                      // one block, in picture tiles
+let walk = null, walkList = [], state = null, lastThoughtId = 0, stepping = false, ended = null, turnStart = 0;
+let cityMesh = null, mapRev = null;
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+function hash(str) { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const rand = rng(1600);                                            // the crowd is the same every load
+async function getJSON(url, opt) { const r = await fetch(url, opt); if (!r.ok) throw new Error(url + ' ' + r.status); return r.json(); }
+const snapB = v => Math.max(B, Math.round(v / B) * B);             // a height in whole blocks
+
+/* ---------------------------------------------------------------- the scene */
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: !!SHOT });
+renderer.setPixelRatio(parseFloat(Q.get('px')) || Math.min(2, window.devicePixelRatio || 1));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = Q.get('soft') === '1' ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;   // a sharp edge, softened by light.shadows.radius alone (?soft=1: the old blur)
+$('stage').appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(35, 1, 0.3, 3000);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.maxPolarAngle = Math.PI * 0.46;                           // never under the ground
+controls.minDistance = 3; controls.maxDistance = 420;
+const sun = new THREE.DirectionalLight(0xffffff, 2.2);
+const hemi = new THREE.HemisphereLight(0xffffff, 0x8a7350, 1.1);
+scene.add(sun, sun.target, hemi);
+
+function resize() {
+  const w = window.innerWidth, h = window.innerHeight;
+  renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', resize);
+
+/* ---------------------------------------------------------------- the map */
+let TG = null, groundJit = null;                                   // the tile code of every picture tile, worked out once a map (the ground asks for each many times); each tile's own small change of shade
+function tileAt(c, r) { return TG && c >= 0 && r >= 0 && c < COLS && r < ROWS ? TG[(r | 0) * COLS + (c | 0)] : tileSlow(c, r); }
+function tileGrid() {
+  TG = null; const g = new Uint8Array(COLS * ROWS);
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) g[r * COLS + c] = tileSlow(c, r);
+  TG = g;
+  if (!groundJit || groundJit.length !== COLS * ROWS) { groundJit = new Int8Array(COLS * ROWS); for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) groundJit[r * COLS + c] = (hash(c + ':' + r) % 7) - 3; }
+}
+function tileSlow(c, r) {                                          // tile code of a picture tile (as /spectate)
+  const sc = (c / VS) | 0, sr = (r / VS) | 0;
+  let t = MAP.tiles[sr * SIM_COLS + sc];
+  for (const w of MAP.sea || []) if (sc >= w.c && sc < w.c + w.w && sr >= w.r && sr < w.r + w.h) t = T.WATER;
+  if (!PLAN && t === T.WALL && !(sc === 0 || sr === 0 || sc === SIM_COLS - 1 || sr === SIM_ROWS - 1)) return T.STREET;
+  return t;
+}
+function zoneAt(c, r) {
+  const sc = Math.min(SIM_COLS - 1, Math.max(0, (c / VS) | 0)), sr = Math.min(SIM_ROWS - 1, Math.max(0, (r / VS) | 0));
+  return (MAP.zones || [])[sr * SIM_COLS + sc] || 'default';
+}
+function computeWalk() {
+  walk = new Uint8Array(COLS * ROWS);
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) walk[r * COLS + c] = WALKABLE.has(tileAt(c, r)) ? 1 : 0;
+  for (const p of MAP.placements || []) {                          // a building on a walkable tile blocks it
+    if (p.walk) continue;
+    for (let j = 0; j < p.d; j++) for (let i = 0; i < p.w; i++) {
+      const c = p.c + i, r = p.r + j;
+      if (c >= 0 && r >= 0 && c < COLS && r < ROWS) walk[r * COLS + c] = 0;
+    }
+  }
+  walkList = [];
+  for (let i = 0; i < walk.length; i++) if (walk[i]) walkList.push(i);
+}
+function snapWalk(p) {
+  if (p[0] >= 0 && p[1] >= 0 && p[0] < COLS && p[1] < ROWS && walk[p[1] * COLS + p[0]]) return p;
+  for (let rad = 1; rad <= 16; rad++) for (let j = -rad; j <= rad; j++) for (let i = -rad; i <= rad; i++) {
+    if (Math.max(Math.abs(i), Math.abs(j)) !== rad) continue;
+    const c = p[0] + i, r = p[1] + j;
+    if (c >= 0 && r >= 0 && c < COLS && r < ROWS && walk[r * COLS + c]) return [c, r];
+  }
+  return p;
+}
+function vis(p, salt) { return snapWalk([p[0] * VS + (salt % VS), p[1] * VS + ((salt >> 3) % VS)]); }
+let fpPrev = null, fpQ = null, fpMark = null, fpGen = 0;
+function findPath(from, to, salt) {                                // breadth-first over the picture grid, as /spectate
+  from = snapWalk(from); to = snapWalk(to);
+  const s = from[1] * COLS + from[0], g = to[1] * COLS + to[0];
+  if (s === g) return [to];
+  if (!walk[s] || !walk[g]) return [];
+  const N = COLS * ROWS;
+  if (!fpPrev || fpPrev.length !== N) { fpPrev = new Int32Array(N); fpQ = new Int32Array(N); fpMark = new Uint32Array(N); fpGen = 0; }
+  const prev = fpPrev, q = fpQ, mark = fpMark, gen = ++fpGen; let qh = 0, qt = 0;
+  q[qt++] = s; prev[s] = s; mark[s] = gen;
+  const rot = (salt || 0) % 4;
+  while (qh < qt) {
+    const cur = q[qh++];
+    if (cur === g) break;
+    const cc = cur % COLS, cr = (cur / COLS) | 0;
+    for (let k = 0; k < 4; k++) {
+      const d = DIRS4[(k + rot) % 4], nc = cc + d[0], nr = cr + d[1];
+      if (nc < 0 || nr < 0 || nc >= COLS || nr >= ROWS) continue;
+      const n = nr * COLS + nc;
+      if (!walk[n] || mark[n] === gen) continue;
+      mark[n] = gen; prev[n] = cur; q[qt++] = n;
+    }
+  }
+  if (mark[g] !== gen) return [];
+  const path = [];
+  for (let cur = g; cur !== s; cur = prev[cur]) path.push([cur % COLS, (cur / COLS) | 0]);
+  return path.reverse();
+}
+
+/* ---------------------------------------------------------------- the city as boxes */
+const boxes = [];                                                  // [x0, y0, z0, x1, y1, z1, colour, jitter]
+const box = (x0, y0, z0, x1, y1, z1, col, jit = 0) => boxes.push([x0, y0, z0, x1, y1, z1, col, jit]);
+/* Cloud shadows (the 2D view's, docs/FX_PLAN.md stage 1): a few soft clouds cross the town with the wind and darken
+   what lies under them. Every material that takes the light is given the same small piece of shader, which looks up
+   one drifting map by the place in the world, so ground, buildings, trees and people darken together. */
+const cloudU = { uCloudMap: { value: null }, uCloudOff: { value: new THREE.Vector2() }, uCloudK: { value: 0 }, uCloudScale: { value: 1 / 220 } };
+function clouded(mat) {
+  mat.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, cloudU);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vCloudXZ;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\n{ vec4 cw = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\ncw = instanceMatrix * cw;\n#endif\ncw = modelMatrix * cw; vCloudXZ = cw.xz; }');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uCloudMap; uniform vec2 uCloudOff; uniform float uCloudK; uniform float uCloudScale; varying vec2 vCloudXZ;')
+      .replace('#include <fog_fragment>', 'gl_FragColor.rgb *= 1.0 - uCloudK * texture2D(uCloudMap, vCloudXZ * uCloudScale + uCloudOff).r;\n#include <fog_fragment>');   // before the haze, so far shadows fade into it
+  };
+  return mat;
+}
+function cloudMap() {                                               // a few heaps of soft puffs on black, made to repeat at its edges; few, so most of the town is in sun (Daniel, 2026-12-07: "clouds are too much")
+  const Cl = (VOX.weather || {}).clouds || {}, n = 256, cv = document.createElement('canvas'); cv.width = cv.height = n;
+  const g = cv.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, n, n);
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < (Cl.count || 4); i++) {
+    const cx = rnd() * n, cy = rnd() * n;
+    for (let j = 0; j < 6; j++) {
+      const px = cx + (rnd() - 0.5) * 60, py = cy + (rnd() - 0.5) * 30, r = 18 + rnd() * 20;
+      for (const ox of [-n, 0, n]) for (const oy of [-n, 0, n]) {
+        const gr = g.createRadialGradient(px + ox, py + oy, 0, px + ox, py + oy, r);
+        gr.addColorStop(0, 'rgba(255,255,255,.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+        g.fillStyle = gr; g.fillRect(px + ox - r, py + oy - r, 2 * r, 2 * r);
+      }
+    }
+  }
+  const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
+}
+function updateClouds(dt) {
+  const Cl = (VOX.weather || {}).clouds || {};
+  if (!cloudU.uCloudMap.value) { cloudU.uCloudMap.value = cloudMap(); cloudU.uCloudScale.value = 1 / (Cl.span || 220); }
+  const on = SHOT ? Q.get('clouds') === '1' : Q.get('clouds') !== '0';   // a fixed shot has none unless asked, so pictures compare
+  cloudU.uCloudK.value = on ? (Cl.strength == null ? 0.3 : Cl.strength) * (1 - RAIN) * (1 - 0.7 * NIGHT) : 0;   // under a squall the whole sky is grey: no cloud stands out
+  if (!SHOT) cloudU.uCloudOff.value.x -= dt * ((Cl.speed == null ? 1.2 : Cl.speed) + (Cl.speed_wind == null ? 4 : Cl.speed_wind) * WIND) / (Cl.span || 220);
+}
+const dynBoxes = [], movers = [];                                    // what moves: the boxes of ships and trees, and for each thing its run of boxes [kind, first, count, salt, top]
+const lamps = [];                                                  // what glows at night: [x0, y0, z0, x1, y1, z1, salt, torch]; filled as the city is built
+const lamp = (x0, y0, z0, x1, y1, z1, salt, torch, face) => lamps.push([x0, y0, z0, x1, y1, z1, salt, torch ? 1 : 0, face || 0]);   // face: the wall a window is in (0 the street front, 'z0' the back, 'x0', 'x1' the ends), so its light falls outside it
+
+function ruleFor(id) {
+  for (const rule of (VOX.kinds && VOX.kinds.rules) || []) if (rule.prefix.some(pre => id.startsWith(pre))) return rule;
+  return { roof: 'tile', body: 'lime' };
+}
+function bodyColour(rule, p) {
+  if (rule.body === 'stone') return VOX.stone;
+  if (rule.body !== 'lime') return rule.body;
+  const pal = VOX.walls[zoneAt(p.c + p.w / 2, p.r + p.d / 2)] || VOX.walls.default;
+  return pal[hash(p.c + ',' + p.r) % pal.length];
+}
+function heightOf(p, sp) {                                         // read from the 2D sprite (voxels.json 'scale')
+  const S = VOX.scale, fp = sp.footprint || [p.w, p.d];
+  const px = sp.h - (fp[0] + fp[1]) * 16;
+  return snapB(Math.max(S.min_height, px / S.px_per_unit) * (p.scale || 1));
+}
+
+/* The ground is most of the city's blocks (173,250 of about 186,000 on the real map), and of each only the top can be
+   seen, and a side where the next tile is lower. So it is one mesh of those faces alone, not a box a tile
+   (docs/VISTA_3D_PLAN.md, section 13: the whole boxes were about 20 ms of a 24 ms frame). */
+let groundMesh = null, groundPrev = null;                         // what the ground was last built from: each tile's height and colour, and where its faces lie in the mesh
+const GROUND_FLOOR = -0.5;                                         // how far down the map's own edge goes
+function buildGround() {
+  const G = VOX.ground, tops = new Float32Array(COLS * ROWS), cols = new Array(COLS * ROWS);
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+    const t = tileAt(c, r), g = G[String(t)] || ['#8f8f8f', 0];
+    tops[r * COLS + c] = (t === T.WALL && !MAP.wall_art) ? 6 * B : g[1] * B;   // no wall art: the simulation's wall as raised stone
+    cols[r * COLS + c] = g[0];
+  }
+  const openTile = t => (G.open_tiles || [1, 4, 6, 7]).includes(t);   // street, dock, plaza, market
+  const covered = new Uint8Array(COLS * ROWS), isOpen = p => { const sp = SPR[p.sprite], sh = sp && ruleFor(p.sprite).shape; return !!sp && sp.kind !== 'people' && p.w <= 2 && p.d <= 2 && (G.open_shapes || []).includes(sh || (/objects/.test(sp.kind || '') ? 'prop' : '')); };
+  const over = (p, fn) => { for (let r = Math.max(0, Math.floor(p.r)); r < Math.min(ROWS, Math.ceil(p.r + p.d)); r++) for (let c = Math.max(0, Math.floor(p.c)); c < Math.min(COLS, Math.ceil(p.c + p.w)); c++) fn(c, r); };
+  for (const p of MAP.placements || []) if (!isOpen(p)) over(p, (c, r) => { covered[r * COLS + c] = 1; });
+  for (const p of MAP.placements || []) {                           // a small thing in the open (a stall, a tree, a heap of sacks) stands on the ground around it, not on a building's dark plot; so does the bare plot beside it, a few tiles out
+    if (!isOpen(p)) continue;
+    let ring = 0, free = 0;                                         // only where it stands in the open: most of the ground round it is street or square. A tree in a block's yard keeps the block's ground (studio QA, 2026-12-16: the first rule bit notches out of every block)
+    for (let r = Math.floor(p.r) - 1; r <= Math.ceil(p.r + p.d); r++) for (let c = Math.floor(p.c) - 1; c <= Math.ceil(p.c + p.w); c++) {
+      if (c >= Math.floor(p.c) && c < Math.ceil(p.c + p.w) && r >= Math.floor(p.r) && r < Math.ceil(p.r + p.d)) continue;
+      if (c < 0 || r < 0 || c >= COLS || r >= ROWS) continue;
+      ring++; if (openTile(tileAt(c, r))) free++;
+    }
+    if (free * 2 <= ring) continue;
+    const todo = [], seen = new Set(); over(p, (c, r) => { todo.push([c, r]); seen.add(r * COLS + c); });
+    for (let k = 0; k < todo.length && k < 10; k++) {
+      const [c, r] = todo[k]; if (tileAt(c, r) !== T.BUILDING) continue;
+      let found = null;
+      for (let d = 1; d <= 5 && !found; d++) for (const [dc, dr] of [[-d, 0], [d, 0], [0, -d], [0, d], [-d, -d], [d, d], [-d, d], [d, -d]]) {
+        const cc = c + dc, rr = r + dr; if (cc < 0 || rr < 0 || cc >= COLS || rr >= ROWS) continue;
+        const t = tileAt(cc, rr); if (openTile(t)) { found = G[String(t)]; break; }
+      }
+      if (found) cols[r * COLS + c] = found[0];
+      for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const cc = c + dc, rr = r + dr, i = rr * COLS + cc; if (cc >= 0 && rr >= 0 && cc < COLS && rr < ROWS && !seen.has(i) && !covered[i] && tileAt(cc, rr) === T.BUILDING) { seen.add(i); todo.push([cc, rr]); } }
+    }
+  }
+  {                                                                 // an island of bare plot in the open (a patch of a few tiles with nothing built on it and street or square all round) is open ground too
+    const done = new Uint8Array(COLS * ROWS), N4 = [[1, 0], [-1, 0], [0, 1], [0, -1]], max = G.open_island || 8;
+    for (let r0 = 0; r0 < ROWS; r0++) for (let c0 = 0; c0 < COLS; c0++) {
+      const i0 = r0 * COLS + c0; if (done[i0] || covered[i0] || tileAt(c0, r0) !== T.BUILDING) continue;
+      const comp = [[c0, r0]]; done[i0] = 1; let island = true, found = null;
+      for (let k = 0; k < comp.length; k++) for (const [dc, dr] of N4) {
+        const cc = comp[k][0] + dc, rr = comp[k][1] + dr, i = rr * COLS + cc;
+        if (cc < 0 || rr < 0 || cc >= COLS || rr >= ROWS) { island = false; continue; }
+        const t = tileAt(cc, rr);
+        if (t === T.BUILDING && !covered[i]) { if (!done[i]) { done[i] = 1; comp.push([cc, rr]); } }
+        else if (openTile(t)) found = found || G[String(t)];
+        else island = false;
+      }
+      if (island && found && comp.length <= max) for (const [c, r] of comp) cols[r * COLS + c] = found[0];
+    }
+  }
+  const topAt = (c, r) => (c < 0 || r < 0 || c >= COLS || r >= ROWS) ? GROUND_FLOOR : tops[r * COLS + c];
+  const col = new THREE.Color(), shades = new Map();
+  const shadeOf = i => {                                            // a colour and its shade are worked out once, not once a tile (a redraw of the map froze the picture for half a second: studio QA, 2026-12-16)
+    const jt = groundJit && groundJit.length === COLS * ROWS ? groundJit[i] : (hash((i % COLS) + ':' + ((i / COLS) | 0)) % 7) - 3, ck = cols[i] + jt;
+    let sh = shades.get(ck);
+    if (!sh) { col.set(cols[i]).offsetHSL(0, 0, jt * 0.012); sh = [Math.round(col.r * 255), Math.round(col.g * 255), Math.round(col.b * 255)]; shades.set(ck, sh); }
+    return sh;
+  };
+  const P = groundPrev;
+  if (groundMesh && P && P.cols === COLS && P.rows === ROWS && !Q.has('fullground')) {   // a redraw of the same map: only the tiles that changed are written again (Daniel, 2026-12-16). No tile's height changed: their colours go into the mesh that is there. Otherwise the mesh is built anew
+    let same = true; for (let i = 0; i < tops.length; i++) if (tops[i] !== P.tops[i]) { same = false; break; }
+    if (same) {
+      const a = groundMesh.geometry.attributes.color, rgb = a.array; let changed = 0;
+      for (let i = 0; i < cols.length; i++) {
+        if (cols[i] === P.tint[i]) continue;
+        const sh = shadeOf(i); changed++;
+        for (let o = P.at[i] * 12, e = P.at[i + 1] * 12; o < e; o += 3) { rgb[o] = sh[0]; rgb[o + 1] = sh[1]; rgb[o + 2] = sh[2]; }
+      }
+      if (changed) a.needsUpdate = true;
+      P.tint = cols; window.__rebuild = Object.assign(window.__rebuild || {}, { tiles: changed });
+      return;
+    }
+  }
+  const at = new Uint32Array(COLS * ROWS + 1);
+  let quads = 0;                                                    // counted first, so the mesh is written straight into buffers of the right size
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) { const y = tops[r * COLS + c]; at[r * COLS + c] = quads; quads += 1 + (topAt(c + 1, r) < y) + (topAt(c - 1, r) < y) + (topAt(c, r + 1) < y) + (topAt(c, r - 1) < y); }
+  at[COLS * ROWS] = quads;
+  const pos = new Float32Array(quads * 12), nor = new Int8Array(quads * 12), rgb = new Uint8Array(quads * 12), idx = new Uint32Array(quads * 6);
+  let R = 0, Gc = 0, Bc = 0, q = 0;
+  const quad = (ax, ay, az, bx, by, bz, cx, cy, cz, dx, dy, dz, nx, ny, nz) => {   // corners anticlockwise, seen from outside
+    const o = q * 12, n = q * 4, i = q * 6; q++;
+    pos[o] = ax; pos[o + 1] = ay; pos[o + 2] = az; pos[o + 3] = bx; pos[o + 4] = by; pos[o + 5] = bz; pos[o + 6] = cx; pos[o + 7] = cy; pos[o + 8] = cz; pos[o + 9] = dx; pos[o + 10] = dy; pos[o + 11] = dz;
+    for (let k = 0; k < 12; k += 3) { nor[o + k] = nx; nor[o + k + 1] = ny; nor[o + k + 2] = nz; rgb[o + k] = R; rgb[o + k + 1] = Gc; rgb[o + k + 2] = Bc; }
+    idx[i] = n; idx[i + 1] = n + 1; idx[i + 2] = n + 2; idx[i + 3] = n; idx[i + 4] = n + 2; idx[i + 5] = n + 3;
+  };
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+    const y = tops[r * COLS + c];
+    const sh = shadeOf(r * COLS + c);
+    R = sh[0]; Gc = sh[1]; Bc = sh[2];
+    quad(c, y, r, c, y, r + 1, c + 1, y, r + 1, c + 1, y, r, 0, 127, 0);
+    let n = topAt(c + 1, r); if (n < y) quad(c + 1, y, r, c + 1, y, r + 1, c + 1, n, r + 1, c + 1, n, r, 127, 0, 0);
+    n = topAt(c - 1, r); if (n < y) quad(c, y, r + 1, c, y, r, c, n, r, c, n, r + 1, -127, 0, 0);
+    n = topAt(c, r + 1); if (n < y) quad(c + 1, y, r + 1, c, y, r + 1, c, n, r + 1, c + 1, n, r + 1, 0, 0, 127);
+    n = topAt(c, r - 1); if (n < y) quad(c, y, r, c + 1, y, r, c + 1, n, r, c, n, r, 0, 0, -127);
+  }
+  if (groundMesh) { scene.remove(groundMesh); groundMesh.geometry.dispose(); groundMesh.material.dispose(); }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.BufferAttribute(nor, 3, true));
+  g.setAttribute('color', new THREE.BufferAttribute(rgb, 3, true));
+  g.setIndex(new THREE.BufferAttribute(idx, 1));
+  groundMesh = new THREE.Mesh(g, clouded(new THREE.MeshLambertMaterial({ vertexColors: true })));
+  groundMesh.castShadow = true; groundMesh.receiveShadow = true;
+  scene.add(groundMesh);
+  groundPrev = { cols: COLS, rows: ROWS, tops, tint: cols, at };
+  window.__rebuild = Object.assign(window.__rebuild || {}, { tiles: -1 });   // -1: the whole ground was built
+}
+
+function buildHouse(p, sp, rule, H) {
+  const K0 = VOX.kit || {}, wall = !!p.wall, e = wall ? 0 : (K0.inset == null ? 0.18 : K0.inset);   // a house stands in from its plot, so its eaves stay on it
+  const x0 = p.c + e, x1 = p.c + p.w - e, z0 = p.r + e, z1 = p.r + p.d - e;
+  const body = bodyColour(rule, p), jit = ((hash(p.sprite + p.c) % 5) - 2) * 0.015;
+  if (rule.roof === 'none') {                                       // ruins and works: broken walls, no roof
+    box(x0, 0, z0, x1, snapB(H * 0.35), z1, body, jit);
+    box(x0, 0, z0, x0 + (x1 - x0) * 0.4, snapB(H * 0.7), z0 + (z1 - z0) * 0.35, body, jit - 0.03);
+    return;
+  }
+  if (rule.roof === 'flat') {                                       // walls, forts, quays: a body and a parapet
+    box(x0, 0, z0, x1, H, z1, body, jit);
+    box(x0 - 0.04, H, z0 - 0.04, x1 + 0.04, H + B * 0.5, z1 + 0.04, VOX.roofs.stone, jit);
+    if (wall) for (let x = x0; x < x1 - 0.01; x += 2 * B) box(x, H + B * 0.5, z1 - B, Math.min(x1, x + B), H + B * 1.25, z1, VOX.roofs.stone, jit);
+    return;
+  }
+  const K = VOX.kit || {}, spec = kitFor(p.sprite), h = hash(p.sprite + ':' + p.c + ',' + p.r);
+  const walls = rule.body === 'lime' && spec.walls && (K.palettes || {})[spec.walls];
+  const wallCol = walls ? walls[h % walls.length] : body;
+  const alongX = (x1 - x0) >= (z1 - z0), long = alongX ? x1 - x0 : z1 - z0;
+  const tones = K0.roof_tones || [0], tone = tones[(h >>> 4) % tones.length];   // each roof a shade of its own, so a street of roofs does not read as one
+  // a lower wing at one end of the long side (kit: 'wing' is the share of such houses that have one)
+  let mx0 = x0, mx1 = x1, mz0 = z0, mz1 = z1, wingAt = '';
+  if (spec.wing && long >= 1.5 && (h >>> 8) % 100 < spec.wing * 100) {
+    const cut = snapB(long * 0.36), far = (h >>> 16) & 1, Hw = snapB(H * 0.68); wingAt = alongX ? (far ? 'x1' : 'x0') : (far ? 'z0' : 'z1');
+    let wx0 = x0, wx1 = x1, wz0 = z0, wz1 = z1;
+    if (alongX) { if (far) { mx1 = x1 - cut; wx0 = mx1; } else { mx0 = x0 + cut; wx1 = mx0; } }
+    else if (far) { mz0 = z0 + cut; wz1 = mz0; } else { mz1 = z1 - cut; wz0 = mz1; }
+    // the wing's ridge runs with the house's, and its roof stops at the house wall
+    roofed(wx0, wz0, wx1, wz1, Hw, rule.roof, wallCol, jit - 0.02, spec.scorched, { along: alongX, flush: alongX ? (far ? 'x0' : 'x1') : (far ? 'z1' : 'z0'), tone });
+  }
+  const Hb = roofed(mx0, mz0, mx1, mz1, H, rule.roof, wallCol, jit, spec.scorched, { along: alongX, tone });
+  if (rule.body !== 'lime' && rule.body !== 'stone') return;       // huts and stalls: no door, window or balcony
+  const W = K.wood || {}, cx = (mx0 + mx1) / 2, wide = mx1 - mx0, two = Hb >= 1.4;
+  const front = (xa, ya, xb, yb, col, out) => box(xa, ya, mz1, xb, yb, mz1 + out, col);   // on the street face the camera sees
+  // the door: plain, arched (a pale frame), great (tall and wide, framed) or wide (a shop's opening under an awning)
+  const lime = rule.body === 'lime';                               // a stone landmark keeps a great door and nothing else until it has its own spec
+  const D = (K.doors || {})[lime ? spec.door : 'great'] || { w: 2, h: 3 };
+  const dw = Math.min(D.w * B, wide - 2 * B) / 2, yb = snapB(Hb * 0.55), dh = Math.min(D.h * B, two ? yb - B * 0.75 : snapB(Hb * 0.75));
+  if (D.frame) front(cx - dw - B * 0.5, 0, cx + dw + B * 0.5, dh + B * 0.5, W.frame || '#e9dfc8', 0.02);
+  front(cx - dw, 0, cx + dw, dh, W.door || '#4a3320', 0.04);
+  if (D.awning) box(cx - dw - B, dh + B * 0.5, mz1, cx + dw + B, dh + B, mz1 + 3 * B, (K.cloth || ['#b8794a'])[h % (K.cloth || [0]).length]);
+  // windows: a dark opening in a pale frame, beside the door and, on two storeys, above
+  const frameCol = spec.scorched ? ((K.scorched || {}).frame || '#5a5148') : (W.frame || '#e9dfc8');
+  const NL = (VOX.weather || {}).night || {}, lit = !spec.scorched && (!p.stage || p.stage === 'descuidada') && (h >>> 3) % 100 < (NL.lit_share == null ? 0.5 : NL.lit_share) * 100;   // someone is home in about half the houses; nobody in a ruin, a burnt house or a site
+  const win = (x, y) => { front(x - B * 0.75, y - B * 0.25, x + B * 0.75, y + B * 1.75, frameCol, 0.02); front(x - B * 0.5, y, x + B * 0.5, y + B * 1.5, W.opening || '#3a2a1c', 0.04);
+    if (lit) lamp(x - B * 0.5, y, mz1 + 0.04, x + B * 0.5, y + B * 1.5, mz1 + 0.05, h % 1000); };
+  if (!lime) return;
+  const n = Math.max(0, Math.min(spec.windows == null ? 1 : spec.windows, Math.floor((wide / 2 - dw - B) / (2 * B))));
+  for (let k = 1; k <= n; k++) { const off = dw + k * 2 * B - B * 0.25; win(cx - off, B * 1.5); win(cx + off, B * 1.5); }
+  if (two) {
+    const bal = (D.awning || wide < 5 * B) ? 'none' : (spec.balcony || 'none');   // no balcony over a shop's awning, or on a narrow front
+    if (bal === 'none') {
+      const up = Math.max(1, Math.min(3, Math.floor(wide / (3 * B)) - 1));
+      for (let k = 0; k < up; k++) win(mx0 + wide * (k + 1) / (up + 1), yb + B * 0.5);
+    } else {
+      /* Cartagena's wooden balcony as a box: a floor on brackets, posts and a top rail with the wall showing between.
+         Its doors stand to either side of the house door below, so door, floor and opening never line up as a cross. */
+      const inset = bal === 'long' ? B * 0.5 : wide * 0.2, bx0 = mx0 + inset, bx1 = mx1 - inset, out = 1.5 * B, t = B * 0.4;
+      const wood = W.balcony || '#5b3a22', rail = W.rail || '#6b4a2a', nd = Math.max(2, Math.floor((bx1 - bx0) / (3 * B)));
+      for (let k = 0; k < nd; k++) {
+        const x = bx0 + (bx1 - bx0) * (k + 0.5) / nd;
+        front(x - B * 0.75, yb + B * 0.5, x + B * 0.75, yb + B * 2.75, frameCol, 0.02);
+        front(x - B * 0.5, yb + B * 0.5, x + B * 0.5, yb + B * 2.5, W.opening || '#3a2a1c', 0.04);
+      }
+      box(bx0, yb, mz1, bx1, yb + B * 0.5, mz1 + out, wood);
+      const nb = bal === 'long' ? Math.max(2, Math.round((bx1 - bx0) / (4 * B)) + 1) : 2;
+      for (let k = 0; k < nb; k++) { const x = bx0 + (bx1 - bx0 - t) * k / (nb - 1); box(x, yb - B, mz1, x + t, yb, mz1 + out * 0.6, wood); }
+      const np = Math.max(2, Math.round((bx1 - bx0) / (2 * B)) + 1);
+      for (let k = 0; k < np; k++) { const x = bx0 + (bx1 - bx0 - t) * k / (np - 1); box(x, yb + B * 0.5, mz1 + out - t, x + t, yb + B * 1.5, mz1 + out, rail); }
+      box(bx0, yb + B * 1.5, mz1 + out - t, bx1, yb + B * 1.9, mz1 + out, rail);
+      box(bx0, yb + B * 1.5, mz1, bx0 + t, yb + B * 1.9, mz1 + out, rail); box(bx1 - t, yb + B * 1.5, mz1, bx1, yb + B * 1.9, mz1 + out, rail);
+    }
+  }
+  {                                                                 // the other three walls have windows too: the eye goes round a house (Daniel, 2026-12-16: "houses have bare backs"). None on a wall the wing stands against
+    const deep = mz1 - mz0, O = W.opening || '#3a2a1c';
+    const other = (face, a, y, k) => {
+      const put = (a0, y0, a1, y1, col, out) => face === 'z0' ? box(a0, y0, mz0 - out, a1, y1, mz0, col) : face === 'x0' ? box(mx0 - out, y0, a0, mx0, y1, a1, col) : box(mx1, y0, a0, mx1 + out, y1, a1, col);
+      put(a - B * 0.75, y - B * 0.25, a + B * 0.75, y + B * 1.75, frameCol, 0.02); put(a - B * 0.5, y, a + B * 0.5, y + B * 1.5, O, 0.04);
+      if (lit && ((h >>> (5 + k)) & 1)) {                           // where someone is home, about half of these are lit
+        if (face === 'z0') lamp(a - B * 0.5, y, mz0 - 0.05, a + B * 0.5, y + B * 1.5, mz0 - 0.04, h % 1000, false, face);
+        else if (face === 'x0') lamp(mx0 - 0.05, y, a - B * 0.5, mx0 - 0.04, y + B * 1.5, a + B * 0.5, h % 1000, false, face);
+        else lamp(mx1 + 0.04, y, a - B * 0.5, mx1 + 0.05, y + B * 1.5, a + B * 0.5, h % 1000, false, face);
+      }
+    };
+    const rows = two ? [B * 1.5, yb + B * 0.5] : [B * 1.5]; let k = 0;
+    if (wingAt !== 'z0') { const nb = Math.max(1, Math.min(3, Math.floor(wide / (3 * B)) - 1)); for (const y of rows) for (let i = 0; i < nb; i++) other('z0', mx0 + wide * (i + 1) / (nb + 1), y, k++); }
+    const ns = deep >= 6 * B ? 2 : deep >= 2.5 * B ? 1 : 0;
+    for (const face of ['x0', 'x1']) if (wingAt !== face) for (const y of rows) for (let i = 0; i < ns; i++) other(face, mz0 + deep * (i + 1) / (ns + 1), y, k++);
+  }
+  if (spec.chimney) { const x = mx0 + wide * 0.25, z = (mz0 + mz1) / 2; box(x, Hb, z, x + B, H + B * 1.5, z + B, W.chimney || '#8d7f6a'); }
+}
+function kitFor(id) {
+  for (const k of ((VOX.kit || {}).houses) || []) if (k.prefix.some(pre => id.startsWith(pre))) return k;
+  return {};
+}
+// a body with a stepped gable along its long side, the courses in two tones; gives back the height of the walls.
+// A scorched house (1586) keeps its walls: its roof is charred and the upper courses have fallen in.
+function roofed(x0, z0, x1, z1, H, roof, wallCol, jit, scorched, opt = {}) {
+  const S = scorched ? ((VOX.kit || {}).scorched || {}) : null;
+  const roofCol = S ? (S.roof || '#4a3328') : (VOX.roofs[roof] || VOX.roofs.tile);
+  const steps = Math.max(1, Math.round(H * VOX.scale.roof_share / B)), Hb = snapB(H - steps * B);
+  const alongX = opt.along == null ? (x1 - x0) >= (z1 - z0) : opt.along, o = roof === 'thatch' ? B * 0.6 : B * 0.4;
+  if (opt.open) {                                                   // a shed: posts down both long sides, no walls
+    const n = Math.max(2, Math.round((alongX ? x1 - x0 : z1 - z0)) + 1), t = B * 0.75;
+    for (let k = 0; k < n; k++) for (const far of [0, 1]) {
+      const a = (alongX ? x0 : z0) + ((alongX ? x1 - x0 : z1 - z0) - t) * k / (n - 1), b = far ? (alongX ? z1 : x1) - t : (alongX ? z0 : x0);
+      if (alongX) box(a, 0, b, a + t, Hb, b + t, wallCol, jit); else box(b, 0, a, b + t, Hb, a + t, wallCol, jit);
+    }
+  } else box(x0, 0, z0, x1, Hb, z1, wallCol, jit);
+  const f = opt.flush, ox0 = f === 'x0' ? 0 : o, ox1 = f === 'x1' ? 0 : o, oz0 = f === 'z0' ? 0 : o, oz1 = f === 'z1' ? 0 : o;
+  const half = (alongX ? (z1 - z0) : (x1 - x0)) / 2 + o, cut = half / (steps + 0.6);
+  const kept = S ? Math.max(1, Math.ceil(steps * (S.roof_left == null ? 0.5 : S.roof_left))) : steps;
+  if (S) box(x0 + B, Hb, z0 + B, x1 - B, Hb + 0.02, z1 - B, S.inside || '#2a211c');          // the burnt-out inside, seen through the hole
+  for (let i = 0; i < kept; i++) {
+    const y0 = Hb + i * B, y1 = y0 + B, k = i * cut, tone = (opt.tone || 0) + jit - (i % 2 ? 0.045 : 0) - i * 0.008;
+    if (alongX) box(x0 - ox0, y0, z0 - o + k, x1 + ox1, y1, z1 + o - k, roofCol, tone);
+    else box(x0 - o + k, y0, z0 - oz0, x1 + o - k, y1, z1 + oz1, roofCol, tone);
+  }
+  return Hb;
+}
+function buildShip(p, H) {
+  const S = VOX.ships, alongX = p.w >= p.d;
+  const x0 = p.c + 0.1, x1 = p.c + p.w - 0.1, z0 = p.r + 0.1, z1 = p.r + p.d - 0.1, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+  if (alongX) { box(x0, -0.3, cz - 0.45, x1, 0.25, cz + 0.45, S.hull); box(x0 + 0.2, 0.25, cz - 0.35, x1 - 0.2, 0.32, cz + 0.35, S.deck); }
+  else { box(cx - 0.45, -0.3, z0, cx + 0.45, 0.25, z1, S.hull); box(cx - 0.35, 0.25, z0 + 0.2, cx + 0.35, 0.32, z1 - 0.2, S.deck); }
+  const mh = Math.max(1, H * 0.85);
+  box(cx - 0.06, 0.3, cz - 0.06, cx + 0.06, mh, cz + 0.06, S.mast);
+  if (alongX) box(cx - 0.05, mh * 0.35, cz - 0.6, cx + 0.05, mh * 0.85, cz + 0.6, S.sail);
+  else box(cx - 0.6, mh * 0.35, cz - 0.05, cx + 0.6, mh * 0.85, cz + 0.05, S.sail);
+}
+function buildProp(p, sp, H) {
+  const cx = p.c + p.w / 2, cz = p.r + p.d / 2, id = p.sprite, Tr = VOX.trees;
+  if (id === 'ceiba') {                                             // a great tree: a thick trunk, the crown in three tiers, kept inside its own plot
+    const r = Math.min(0.75, Math.min(p.w, p.d) / 2 - 0.05), y = Math.max(5 * B, snapB(H * 0.5));
+    box(cx - 0.11, 0, cz - 0.11, cx + 0.11, y + B, cz + 0.11, Tr.trunk); box(cx - 0.17, 0, cz - 0.17, cx + 0.17, B, cz + 0.17, Tr.trunk, -0.04);
+    box(cx - r * 0.8, y, cz - r * 0.8, cx + r * 0.8, y + B, cz + r * 0.8, Tr.leaves, -0.05); box(cx - r, y + B, cz - r, cx + r, y + 3 * B, cz + r, Tr.leaves, 0.02);
+    box(cx - r * 0.7, y + 3 * B, cz - r * 0.7, cx + r * 0.7, y + 4 * B, cz + r * 0.7, Tr.leaves, 0.06); box(cx - r * 0.35, y + 4 * B, cz - r * 0.35, cx + r * 0.35, y + 4.75 * B, cz + r * 0.35, Tr.leaves, 0.09);
+    return;
+  }
+  if (id === 'palma') {                                             // a palm: a thin leaning trunk, fronds in a cross that droop at their ends
+    const y = snapB(H * 0.8), t = 0.06;
+    for (let i = 0; i < 4; i++) box(cx - t + i * 0.03, y * i / 4, cz - t, cx + t + i * 0.03, y * (i + 1) / 4 + 0.01, cz + t, Tr.trunk, (i % 2) * 0.04);
+    const px = cx + 0.09;
+    box(px - 0.45, y, cz - 0.09, px + 0.45, y + B * 0.5, cz + 0.09, Tr.leaves, 0.03); box(px - 0.09, y, cz - 0.45, px + 0.09, y + B * 0.5, cz + 0.45, Tr.leaves, 0.03);
+    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) box(px + dx * 0.45 - (dx ? 0.1 : 0.09), y - B * 0.6, cz + dz * 0.45 - (dz ? 0.1 : 0.09), px + dx * 0.45 + (dx ? 0.1 : 0.09), y + B * 0.1, cz + dz * 0.45 + (dz ? 0.1 : 0.09), Tr.leaves, -0.04);
+    box(px - 0.14, y + B * 0.5, cz - 0.14, px + 0.14, y + B, cz + 0.14, Tr.leaves, 0.07);
+    return;
+  }
+  if (id === 'arbusto') { box(cx - 0.3, 0, cz - 0.3, cx + 0.3, 0.5, cz + 0.3, Tr.leaves); return; }
+  const w = Math.min(0.35, p.w / 2 - 0.1), d = Math.min(0.35, p.d / 2 - 0.1);
+  box(cx - w, 0, cz - d, cx + w, Math.min(H, 0.6), cz + d, '#8a6a44', ((hash(id) % 5) - 2) * 0.03);
+}
+function buildStall(p, H, rule) {                                   // a market stall: an awning of cloth on four posts, open all round, a counter with its wares on the sides the eye sees
+  const P = VOX.props.stall, e = 0.12, x0 = p.c + e, x1 = p.c + p.w - e, z0 = p.r + e, z1 = p.r + p.d - e, t = B * 0.3, big = p.w >= 2 && p.d >= 2;
+  const key = p.sprite + ':' + p.c + ',' + p.r, h = hash(key), Hp = big ? 5 * B : 4 * B, cloth = (VOX.kit.cloth || [P.cloth])[h % (VOX.kit.cloth || [P.cloth]).length];
+  const kind = (/puesto_([a-z]+)/.exec(p.sprite) || [])[1], goods = P.goods[kind] || P.goods.other;
+  for (const [x, z, up] of [[x0, z0, B], [x1 - t, z0, B], [x0, z1 - t, 0], [x1 - t, z1 - t, 0]]) box(x, 0, z, x + t, Hp + up, z + t, P.post);
+  const mz = (z0 + z1) / 2;                                         // the awning falls toward the street in two strips; a valance hangs from its edge
+  box(x0 - B * 0.3, Hp + B, z0 - B * 0.3, x1 + B * 0.3, Hp + B * 1.3, mz, cloth, 0.03); box(x0 - B * 0.3, Hp + B * 0.4, mz, x1 + B * 0.3, Hp + B * 0.7, z1 + B * 0.5, cloth, -0.03);
+  box(x0 - B * 0.3, Hp, z1 + B * 0.4, x1 + B * 0.3, Hp + B * 0.4, z1 + B * 0.5, cloth, -0.08);
+  const ch = B * 1.4, put = (ax0, az0, ax1, az1) => {                // a counter, and wares on it by the hash of the place
+    box(ax0, 0, az0, ax1, ch, az1, P.counter); box(ax0 - 0.02, ch, az0 - 0.02, ax1 + 0.02, ch + B * 0.15, az1 + 0.02, P.counter, 0.06);
+    const alongX = ax1 - ax0 >= az1 - az0, n = Math.max(2, Math.round((alongX ? ax1 - ax0 : az1 - az0) / (B * 0.9)));
+    for (let k = 0; k < n; k++) {
+      const g = goods[(h + k * 7) % goods.length], f0 = (k + 0.12) / n, f1 = (k + 0.88) / n, gh = B * (0.35 + ((h >>> k) % 3) * 0.15);
+      if (alongX) box(ax0 + (ax1 - ax0) * f0, ch + B * 0.15, az0 + 0.03, ax0 + (ax1 - ax0) * f1, ch + B * 0.15 + gh, az1 - 0.03, g, (k % 2) * 0.04);
+      else box(ax0 + 0.03, ch + B * 0.15, az0 + (az1 - az0) * f0, ax1 - 0.03, ch + B * 0.15 + gh, az0 + (az1 - az0) * f1, g, (k % 2) * 0.04);
+    }
+  };
+  put(x0 + t, z1 - t - B * 1.1, x1 - t, z1 - t);
+  if (big) { put(x1 - t - B * 1.1, z0 + t, x1 - t, z1 - t - B * 1.3); box(x0 + B, 0, z0 + B, x0 + 2.2 * B, B, z0 + 2.2 * B, P.basket); box(x0 + B * 1.1, B, z0 + B * 1.1, x0 + 2.1 * B, B * 1.3, z0 + 2.1 * B, goods[h % goods.length]); }
+}
+function buildSacks(p, H, rule) {                                   // sacks in a heap; with 'bales', bales of cloth bound with cord; with 'hay', a rick on its pole
+  const P = VOX.props.sacks, cx = p.c + p.w / 2, cz = p.r + p.d / 2, s = B;
+  if (rule.hay) {
+    box(cx - 0.04, 0, cz - 0.04, cx + 0.04, Math.max(5 * B, H), cz + 0.04, P.wood);
+    for (let i = 0; i < 4; i++) { const r = B * (1.6 - i * 0.35); box(cx - r, i * B, cz - r, cx + r, (i + 1) * B, cz + r, P.hay, (i % 2) * 0.05); }
+    return;
+  }
+  if (rule.bales) {
+    for (const [dx, dz, y] of [[-1.05, -0.5, 0], [0.05, -0.5, 0], [-0.5, -0.4, 1]]) {
+      const x = cx + dx * s, z = cz + dz * s, y0 = y * s * 0.9;
+      box(x, y0, z, x + s, y0 + s * 0.9, z + s * 1.3, P.bale, y * 0.05 + dx * 0.02); box(x - 0.01, y0 + s * 0.4, z - 0.01, x + s + 0.01, y0 + s * 0.5, z + s * 1.3 + 0.01, P.cord); box(x + s * 0.45, y0 - 0.0, z - 0.01, x + s * 0.55, y0 + s * 0.9 + 0.01, z + s * 1.3 + 0.01, P.cord);
+    }
+    return;
+  }
+  for (const [dx, dz, y, r] of [[-1.1, -0.6, 0, 0], [0, -0.7, 0, 1], [-0.6, 0.35, 0, 1], [-0.55, -0.35, 1, 0]]) {   // sacks: plump, lying this way and that, one on top, each tied at the neck
+    const x = cx + dx * s, z = cz + dz * s, y0 = y * s * 0.6, w = r ? s * 0.8 : s * 1.2, d = r ? s * 1.2 : s * 0.8;
+    box(x + 0.02, y0, z, x + w - 0.02, y0 + s * 0.6, z + d, P.sack, y * 0.06 - dx * 0.02); box(x, y0 + s * 0.08, z + 0.02, x + w, y0 + s * 0.52, z + d - 0.02, P.sack, y * 0.06 - dx * 0.02);
+    if (r) box(x + w * 0.35, y0 + s * 0.2, z + d, x + w * 0.65, y0 + s * 0.45, z + d + 0.04, P.cord); else box(x + w, y0 + s * 0.2, z + d * 0.35, x + w + 0.04, y0 + s * 0.45, z + d * 0.65, P.cord);
+  }
+}
+function buildFountain(p, H) {                                      // a stone basin of water, a pillar, an upper bowl
+  const F = VOX.props.fountain, e = F.inset * B;
+  const x0 = p.c + e, x1 = p.c + p.w - e, z0 = p.r + e, z1 = p.r + p.d - e, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+  const rim = F.rim_blocks * B, t = B;
+  box(x0 - B * 0.5, 0, z0 - B * 0.5, x1 + B * 0.5, B * 0.5, z1 + B * 0.5, F.step);          // the step round it
+  box(x0, 0, z0, x1, rim, z0 + t, F.stone); box(x0, 0, z1 - t, x1, rim, z1, F.stone);        // the basin's four walls
+  box(x0, 0, z0 + t, x0 + t, rim, z1 - t, F.stone, -0.02); box(x1 - t, 0, z0 + t, x1, rim, z1 - t, F.stone, -0.02);
+  box(x0 + t, 0, z0 + t, x1 - t, rim - B * 0.5, z1 - t, F.water);                             // the water, below the rim
+  const top = snapB(Math.min(Math.max(H, F.min_blocks * B), F.max_blocks * B));
+  box(cx - B, 0, cz - B, cx + B, top - B, cz + B, F.stone, 0.02);                             // the pillar
+  box(cx - 2 * B, top - B, cz - 2 * B, cx + 2 * B, top, cz + 2 * B, F.stone, -0.03);          // the upper bowl
+  box(cx - 1.5 * B, top, cz - 1.5 * B, cx + 1.5 * B, top + B * 0.25, cz + 1.5 * B, F.water);
+  box(cx - B * 0.5, top, cz - B * 0.5, cx + B * 0.5, top + B, cz + B * 0.5, F.stone, 0.04);   // the finial
+}
+function buildLantern(p, H) {                                       // a post, a lamp, a cap
+  const L = VOX.props.lantern, cx = p.c + p.w / 2, cz = p.r + p.d / 2, hw = L.post_width * B / 2;
+  const top = snapB(Math.min(Math.max(H, L.min_blocks * B), L.max_blocks * B));
+  box(cx - hw * 2, 0, cz - hw * 2, cx + hw * 2, B * 0.5, cz + hw * 2, L.post);                // the foot
+  box(cx - hw, 0, cz - hw, cx + hw, top - B, cz + hw, L.post);
+  box(cx - B * 0.5, top - B, cz - B * 0.5, cx + B * 0.5, top, cz + B * 0.5, L.lamp);
+  lamp(cx - B * 0.52, top - B, cz - B * 0.52, cx + B * 0.52, top, cz + B * 0.52, hash(p.c + ':' + p.r) % 1000, true);
+  box(cx - B * 0.7, top, cz - B * 0.7, cx + B * 0.7, top + B * 0.3, cz + B * 0.7, L.post);
+}
+/* Things that are not houses (studio QA, 2026-12-15: the pillory, the wells, the palisade, the vats, the sheds and the
+   market stood as little houses). Sizes and colours under props in studio/voxels.json. */
+const clampH = (H, P) => snapB(Math.min(Math.max(H, (P.min_blocks || 2) * B), (P.max_blocks || 12) * B));
+function buildColumn(p, H) {                                        // the rollo: a stone column on two steps, a cap
+  const P = VOX.props.column, cx = p.c + p.w / 2, cz = p.r + p.d / 2, top = clampH(H, P);
+  box(cx - 2 * B, 0, cz - 2 * B, cx + 2 * B, B * 0.5, cz + 2 * B, P.step); box(cx - 1.5 * B, B * 0.5, cz - 1.5 * B, cx + 1.5 * B, B, cz + 1.5 * B, P.step, 0.03);
+  box(cx - B * 0.5, B, cz - B * 0.5, cx + B * 0.5, top - B * 0.5, cz + B * 0.5, P.stone);
+  box(cx - B, top - B * 0.5, cz - B, cx + B, top, cz + B, P.stone, -0.03);
+}
+function buildWell(p, H) {                                          // a stone ring of water under a beam on two posts
+  const P = VOX.props.well, cx = p.c + p.w / 2, cz = p.r + p.d / 2, r = Math.max(1.5 * B, Math.min(p.w, p.d) / 2 - B), t = B * 0.5, rim = (P.rim_blocks || 2) * B;
+  box(cx - r, 0, cz - r, cx + r, rim, cz - r + t, P.stone); box(cx - r, 0, cz + r - t, cx + r, rim, cz + r, P.stone);
+  box(cx - r, 0, cz - r + t, cx - r + t, rim, cz + r - t, P.stone, -0.02); box(cx + r - t, 0, cz - r + t, cx + r, rim, cz + r - t, P.stone, -0.02);
+  box(cx - r + t, 0, cz - r + t, cx + r - t, rim - B * 0.5, cz + r - t, P.water);
+  const top = Math.max(rim + 2 * B, clampH(H, P));
+  box(cx - r - t, 0, cz - t / 2, cx - r, top, cz + t / 2, P.wood); box(cx + r, 0, cz - t / 2, cx + r + t, top, cz + t / 2, P.wood);
+  box(cx - r - t, top, cz - t / 2, cx + r + t, top + t, cz + t / 2, P.wood, -0.03);
+}
+function buildCross(p, H) {                                         // a wayside cross on a stone step
+  const P = VOX.props.cross, cx = p.c + p.w / 2, cz = p.r + p.d / 2, top = clampH(H, P), t = B * 0.5;
+  box(cx - B, 0, cz - B, cx + B, B * 0.5, cz + B, P.step);
+  box(cx - t / 2, B * 0.5, cz - t / 2, cx + t / 2, top, cz + t / 2, P.wood);
+  box(cx - B, top - 1.5 * B, cz - t / 2, cx + B, top - B, cz + t / 2, P.wood, -0.02);
+}
+function buildFence(p, H) {                                         // a palisade: stakes of uneven height down the long side
+  const P = VOX.props.fence, alongX = p.w >= p.d, len = alongX ? p.w : p.d, top = clampH(H, P), n = Math.max(2, Math.round(len / (B * 1.25)));
+  for (let k = 0; k < n; k++) {
+    const a = (alongX ? p.c : p.r) + len * k / n, h = top - ((hash(p.sprite + k) % 3) * B * 0.5), m = (alongX ? p.r + p.d / 2 : p.c + p.w / 2) - B * 0.5;
+    if (alongX) box(a, 0, m, a + B, h, m + B, P.wood, ((k % 3) - 1) * 0.03); else box(m, 0, a, m + B, h, a + B, P.wood, ((k % 3) - 1) * 0.03);
+  }
+}
+function buildVats(p) {                                             // open tubs of dye or brine, in rows
+  const P = VOX.props.vats, s = (P.size_blocks || 3) * B, h = (P.height_blocks || 2) * B;
+  for (let x = p.c + B; x + s <= p.c + p.w - B + 1e-6; x += s + B) for (let z = p.r + B; z + s <= p.r + p.d - B + 1e-6; z += s + B) {
+    box(x, 0, z, x + s, h, z + s, P.wood, ((hash(x + ':' + z) % 3) - 1) * 0.03);
+    box(x + B * 0.5, h, z + B * 0.5, x + s - B * 0.5, h + 0.02, z + s - B * 0.5, P.liquid[hash(z + ':' + x) % P.liquid.length]);
+  }
+}
+function buildShed(p, H, rule) {                                    // a roof on posts: the drying shed; the market hall on white pillars; with 'hip', the quay shed under four slopes of tile. 'goods' sets wares under it
+  const P = VOX.props.shed, e = 0.1, post = rule.post || P.post;
+  if (rule.hip) {
+    const L = lay(p, e), Hp = Math.max(3 * B, snapB(H * 0.45)), n = Math.max(2, Math.round(L.L / (4 * B))), t = B * 0.6;
+    for (let k = 0; k <= n; k++) for (const v of [0, L.W - t]) { const u = (L.L - t) * k / n; L.put(u, v, u + t, v + t, 0, Hp, post); }
+    roofOn(L, 0, 0, L.L, L.W, Hp, { hip: true });
+  } else roofed(p.c + e, p.r + e, p.c + p.w - e, p.r + p.d - e, H, rule.roof || 'tile', post, 0, false, { open: true });
+  if (rule.goods) {                                                 // along the two sides that are seen, where the roof does not hide them
+    const C = VOX.props.crates, K = VOX.props.barrels, x1 = p.c + p.w - 3.5 * B, z1 = p.r + p.d - 2.5 * B;
+    cratesAt(p.c + p.w * 0.15, z1, 0, C); cratesAt(p.c + p.w * 0.55, z1, 0, C); barrelAt(p.c + p.w * 0.4, z1 + B * 0.5, 0, K); barrelAt(x1 + 1.5 * B, p.r + p.d * 0.3, 0, K, 0.03); cratesAt(x1, p.r + p.d * 0.55, 0, C);
+    box(p.c + p.w * 0.75, 0, z1 + B * 0.3, p.c + p.w * 0.75 + 1.5 * B, B * 0.7, z1 + 1.5 * B, C.sack); box(p.c + p.w * 0.75 + B * 0.2, B * 0.7, z1 + B * 0.5, p.c + p.w * 0.75 + 1.3 * B, B * 1.3, z1 + 1.3 * B, C.sack, 0.04);
+  }
+}
+function buildRow(p, H, rule) {                                     // the portales: a row of merchants' houses over one arcade, each its own colour, a balcony to every upper window
+  const alongX = p.w >= p.d, n = rule.row.length, len = alongX ? p.w : p.d;
+  for (let k = 0; k < n; k++) {
+    const g = 0.3, a = g + (len - 2 * g) * k / n, q = alongX ? { ...p, c: p.c + a, w: (len - 2 * g) / n } : { ...p, r: p.r + a, d: (len - 2 * g) / n };   // the row stops short of what stands at either end
+    q.along = alongX; q.e = 0.03; buildCivic(q, H * (1 - 0.07 * (k % 2)), { arcade: true, balconies: 'each', wallHex: rule.row[k] });
+  }
+}
+function buildFriary(p, H) {                                        // San Francisco: a white church with a three-bell gable over its front, and its cloister beside it
+  const alongX = p.w >= p.d, cw = (alongX ? p.w : p.d) * 0.4;
+  const ch = alongX ? { ...p, w: cw, along: false } : { ...p, d: cw, along: true };
+  buildCathedral(ch, H, { walls: 'white', base: 'white', plain: true, piers: false, espadana: true, noflip: true });
+  const cl = alongX ? { ...p, c: p.c + cw, w: p.w - cw, r: p.r + p.d * 0.25, d: p.d * 0.75 } : { ...p, r: p.r + cw, d: p.d - cw, c: p.c + p.w * 0.25, w: p.w * 0.75 };
+  buildConvent(cl, H * 0.7, { garden: true, nobell: true });
+}
+/* Ruins and works (Daniel, 2026-12-16: they looked the same, a low grey block with a cube on it). They are opposites:
+   a ruin is what is left, uneven, sooty and strewn; a works is new, level and tidy, with its scaffold and its stacks. */
+function ring(x0, z0, x1, z1, t, seg, each) {                       // walk a wall round a plot in pieces; each(k, side, a, b) gives a piece its height (0: a gap)
+  let k = 0;
+  const side = (s, a0, a1, put) => { const n = Math.max(1, Math.round((a1 - a0) / seg)); for (let i = 0; i < n; i++, k++) { const a = a0 + (a1 - a0) * i / n, b = a0 + (a1 - a0) * (i + 1) / n, h = each(k, s, i, n); if (h > 0) put(a, b, h, k); } };
+  return {
+    run(col, jitOf) {
+      side(0, x0, x1, (a, b, h, q) => box(a, 0, z1 - t, b, h, z1, col, jitOf(q, h)));        // the street face
+      side(1, z0, z1 - t, (a, b, h, q) => box(x1 - t, 0, a, x1, h, b, col, jitOf(q, h)));
+      side(2, x0, x1 - t, (a, b, h, q) => box(a, 0, z0, b, h, z0 + t, col, jitOf(q, h)));
+      side(3, z0 + t, z1 - t, (a, b, h, q) => box(x0, 0, a, x0 + t, h, b, col, jitOf(q, h)));
+    },
+  };
+}
+function strew(x0, z0, x1, z1, n, cols, key) {                      // fallen stones: small blocks of three sizes, placed by the plot's own hash
+  for (let k = 0; k < n; k++) {
+    const h = hash(key + ':' + k), s = B * (0.5 + (h % 3) * 0.25), x = x0 + ((h >>> 4) % 97) / 97 * Math.max(0.01, x1 - x0 - s), z = z0 + ((h >>> 12) % 89) / 89 * Math.max(0.01, z1 - z0 - s);
+    box(x, 0, z, x + s, s * (0.6 + ((h >>> 20) % 3) * 0.3), z + s, cols[h % cols.length], (((h >>> 8) % 5) - 2) * 0.02);
+  }
+}
+function buildRuin(p, H, rule) {                                    // what is left of a building: its own walls in its own colour, broken; rule.has adds what its picture still shows
+  const P = VOX.props.ruin, e = 0.1, x0 = p.c + e, x1 = p.c + p.w - e, z0 = p.r + e, z1 = p.r + p.d - e, t = (P.wall_blocks || 1) * B, has = rule.has || [];
+  const key = p.sprite + ':' + p.c + ',' + p.r, top = snapB(H * (rule.tall ? 0.95 : 0.8)), col = rule.body || '#8f8676', cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+  box(x0, 0, z0, x1, B * 0.25, z1, P.floor);                        // the burnt floor
+  const tall = hash(key) % 4, front = has.includes('front');        // the one corner that still stands to its height
+  ring(x0, z0, x1, z1, t, 2 * B, (k, s, i, n) => {
+    const h = hash(key + '#' + k) % 8, corner = (i === 0 || i === n - 1);
+    if (front && s === 0) return top;                               // a church's front stands whole
+    if (s === 0 && i === (n >> 1)) return 0;                        // where the door was
+    if (s === tall && i === 0) return top;
+    if (h === 0) return 0;                                          // fallen away
+    return snapB(top * (corner ? 0.75 : (rule.tall ? [0.3, 0.4, 0.5, 0.55, 0.6, 0.7, 0.85, 0.45] : [0.15, 0.25, 0.25, 0.4, 0.4, 0.55, 0.7, 0.3])[h]));
+  }).run(col, (q, h) => ((hash(key + 'j' + q) % 5) - 2) * 0.02 - (h >= top * 0.55 ? 0.05 : 0));
+  const cxs = [x0, x1 - t, x0, x0][tall], czs = [z1 - t, z0, z0, z0 + t][tall];
+  if (!front) box(cxs, top, czs, cxs + t, top + B * 0.5, czs + t, P.soot);
+  if (x1 - x0 > 6 * B) box(x0 + 2 * B, B * 0.25, cz, x1 - 2 * B, B * 0.75, cz + B * 0.5, P.beam);
+  if (front) {                                                      // the bell gable over the front, the door, a round window, soot over the door
+    box(cx - 2 * B, top, z1 - t, cx + 2 * B, top + 2.5 * B, z1, col, 0.02); box(cx - B, top + 2.5 * B, z1 - t, cx + B, top + 3.5 * B, z1, col, 0.02);
+    for (const d of [-1, 1]) box(cx + d * B - B * 0.4, top + B * 0.5, z1, cx + d * B + B * 0.4, top + 2 * B, z1 + 0.02, P.soot);
+    box(cx - B * 0.75, 0, z1, cx + B * 0.75, Math.min(3.5 * B, top * 0.5), z1 + 0.02, P.beam); box(cx - B * 0.5, top * 0.62, z1, cx + B * 0.5, top * 0.62 + B, z1 + 0.02, P.beam);
+    box(cx - B, Math.min(3.5 * B, top * 0.5), z1, cx + B, Math.min(3.5 * B, top * 0.5) + B * 1.2, z1 + 0.03, P.soot);
+    box(cx - B * 0.2, top + 3.5 * B, z1 - t * 0.7, cx + B * 0.2, top + 5.5 * B, z1 - t * 0.3, P.beam); box(cx - B * 0.8, top + 4.5 * B, z1 - t * 0.7, cx + B * 0.8, top + 4.9 * B, z1 - t * 0.3, P.beam);
+  }
+  if (has.includes('arches')) for (let k = 0, n = Math.max(2, Math.round((z1 - z0) / (3.5 * B))); k < n; k++) {   // the arcade still standing before the wall that is seen
+    const a = z0 + (z1 - z0) * k / n, b = z0 + (z1 - z0) * (k + 1) / n, ah = Math.max(3 * B, snapB(top * (rule.tall ? 0.42 : 0.65))), ax = x1 + B * 0.25;
+    box(ax, 0, a, ax + t, ah, a + B * 0.6, col, 0.03); box(ax, 0, b - B * 0.6, ax + t, ah, b, col, 0.03);
+    if (hash(key + 'a' + k) % 4) { box(ax, ah, a, ax + t, ah + B, b, col, -0.02); box(ax, ah - B * 0.5, a + B * 0.6, ax + t, ah, a + B * 1.1, col, -0.02); box(ax, ah - B * 0.5, b - B * 1.1, ax + t, ah, b - B * 0.6, col, -0.02); }
+  }
+  if (has.includes('millstone')) {                                  // the stone still on its bed, the beam that turned it
+    const r = Math.min(1.5 * B, (x1 - x0) / 4);
+    box(cx - r, B * 0.25, cz - r * 0.6, cx + r, B * 0.9, cz + r * 0.6, P.millstone); box(cx - r * 0.6, B * 0.25, cz - r, cx + r * 0.6, B * 0.9, cz + r, P.millstone);
+    box(cx - B * 0.2, B * 0.9, cz - B * 0.2, cx + B * 0.2, 2.5 * B, cz + B * 0.2, P.beam); box(cx - 2.5 * B, 2.1 * B, cz - B * 0.15, cx + 2 * B, 2.4 * B, cz + B * 0.15, P.beam);
+  }
+  if (has.includes('wheel')) {                                      // the water wheel against the wall that is seen
+    const r = Math.min(2 * B, top * 0.45), wx = x1 - 2.5 * B, wz = z1 - B * 0.1;
+    box(wx - r * 0.5, 0, wz, wx + r * 0.5, 2 * r, wz + B * 0.5, P.beam, 0.06); box(wx - r, r * 0.5, wz, wx + r, r * 1.5, wz + B * 0.5, P.beam, 0.06); box(wx - r * 0.8, r * 0.2, wz, wx + r * 0.8, r * 1.8, wz + B * 0.5, P.beam, 0.09);
+    box(wx - B * 0.25, r - B * 0.25, wz + B * 0.5, wx + B * 0.25, r + B * 0.25, wz + B * 0.6, P.soot);
+  }
+  strew(x0 + t, z0 + t, x1 - t, z1 - t, Math.round(p.w * p.d * 2.5), P.rubble, key);
+  strew(p.c, z1, p.c + p.w, p.r + p.d, Math.round(p.w * 1.5), P.rubble, key + 'f');
+}
+function buildRuinTower(p, H) {                                     // the boquerón: a squat fort tower, whole but burnt and breached, a gun still on it
+  const P = VOX.props.bastion, S = VOX.props.ruin, e = 0.1, x0 = p.c + e, x1 = p.c + p.w - e, z0 = p.r + e, z1 = p.r + p.d - e, top = Math.max(6 * B, snapB(H * 0.7)), m = B * 0.5, y = top + B * 0.5, cx = (x0 + x1) / 2;
+  box(x0, 0, z0, x1, snapB(top * 0.3), z1, P.brick); box(x0 + m, 0, z0 + m, x1 - m, top, z1 - m, P.stone); box(x0 + m * 0.5, top, z0 + m * 0.5, x1 - m * 0.5, y, z1 - m * 0.5, P.cordon);
+  crenels(x0 + m, z0 + m, x1 - m, z1 - m, y, B * 1.25, P.stone); cannonAt(cx, (z0 + z1) / 2, y, false, VOX.props.cannon);
+  for (const f of [0.22, 0.78]) { box(x0 + (x1 - x0) * f - B * 0.6, top * 0.45, z1 - m, x0 + (x1 - x0) * f + B * 0.6, top * 0.92, z1 - m + 0.03, S.soot); box(x1 - m, top * 0.5, z0 + (z1 - z0) * f - B * 0.5, x1 - m + 0.03, top * 0.92, z0 + (z1 - z0) * f + B * 0.5, S.soot); }
+  box(cx - B, snapB(top * 0.3), z1 - m, cx + B, top * 0.75, z1 - m + 0.04, P.dark); box(cx - B * 0.5, top * 0.75, z1 - m, cx + B * 0.6, top * 0.9, z1 - m + 0.04, P.dark);   // the breach
+  strew(cx - 2 * B, z1 - m, cx + 2 * B, z1 + B * 0.2, 8, S.rubble, p.sprite);
+}
+function buildWreck(p) {                                            // the burnt galley on the sand: a charred hull narrowing to bow and stern, its rail, a mast stump, oars
+  const P = VOX.props.ruin, L = lay(p, 0.1), c = L.W / 2, hw = Math.min(L.W * 0.36, 3 * B);
+  L.put(0, 0, L.L, L.W, 0, B * 0.15, P.sand);
+  for (let i = 0; i < 5; i++) {
+    const u0 = L.L * (0.04 + i * 0.184), u1 = u0 + L.L * 0.184 + 0.01, w = hw * [0.5, 0.9, 1, 0.9, 0.55][i], h = B * [2.8, 1.8, 1.6, 1.8, 2.4][i];
+    L.put(u0, c - w, u1, c + w, B * 0.15, h, P.hull, (i % 2) * 0.03); L.put(u0, c - w + B * 0.3, u1, c + w - B * 0.3, h, h + 0.02, P.beam, i === 2 ? -0.05 : 0.02);
+    L.put(u0, c + w - B * 0.2, u1, c + w, h, h + B * 0.5, P.hull, -0.03); L.put(u0, c - w, u1, c - w + B * 0.2, h, h + B * 0.5, P.hull, -0.03);
+  }
+  L.put(L.L * 0.45 - B * 0.2, c - B * 0.2, L.L * 0.45 + B * 0.2, c + B * 0.2, 1.5 * B, 4.5 * B, P.beam);
+  for (let u = L.L * 0.25; u < L.L * 0.8; u += B * 1.25) L.put(u, c + hw, u + B * 0.2, c + hw + 1.75 * B, B * 0.5, B * 0.7, P.hull, 0.08);
+}
+function buildBurntShed(p, H) {                                     // the burnt sugar press: charred posts and what beams are left, the rollers on their bed, the pan on its hearth
+  const P = VOX.props.ruin, L = lay(p, 0.15), top = Math.max(5 * B, snapB(H * 0.8)), t = B * 0.4;
+  L.put(0, 0, L.L, L.W, 0, B * 0.15, P.floor);
+  for (const [u, v, f] of [[0, 0, 1], [L.L * 0.62, 0, 1], [0, L.W - t, 0.9], [L.L * 0.62, L.W - t, 0.55]]) L.put(u, v, u + t, v + t, 0, top * f, P.beam);
+  L.put(0, 0, L.L * 0.62 + t, t, top - t, top, P.beam, 0.03); L.put(0, 0, t, L.W, top * 0.9 - t, top * 0.9, P.beam, 0.03); L.put(L.L * 0.1, L.W * 0.75, L.L * 0.6, L.W * 0.75 + t, B * 0.15, B * 0.15 + t, P.beam, 0.05);
+  L.put(L.L * 0.15, L.W * 0.3, L.L * 0.55, L.W * 0.65, B * 0.15, 1.5 * B, P.hull);
+  for (let k = 0; k < 3; k++) { const u = L.L * (0.19 + k * 0.12); L.put(u, L.W * 0.38, u + B * 0.8, L.W * 0.38 + B * 0.8, 1.5 * B, 3.25 * B, P.iron, k % 2 * 0.04); }
+  L.put(L.L * 0.7, L.W * 0.5, L.L * 0.95, L.W * 0.9, B * 0.15, 1.5 * B, VOX.props.bastion.brick); L.put(L.L * 0.72, L.W * 0.54, L.L * 0.93, L.W * 0.86, 1.5 * B, 1.9 * B, P.copper);
+}
+function scaffold(x0, z0, x1, z1, top, P) {                         // poles at the corners and along the long side, a plank deck every three blocks
+  const pw = B * 0.5, alongX = (x1 - x0) >= (z1 - z0), n = Math.max(1, Math.round((alongX ? x1 - x0 : z1 - z0) / (3 * B)));
+  for (let i = 0; i <= n; i++) for (const far of [0, 1]) {
+    const a = i / n, x = alongX ? x0 + (x1 - x0 - pw) * a : (far ? x1 - pw : x0), z = alongX ? (far ? z1 - pw : z0) : z0 + (z1 - z0 - pw) * a;
+    box(x, 0, z, x + pw, top + B, z + pw, P.pole, (i % 2) * 0.03);
+  }
+  for (let y = 3 * B; y <= top + 1e-6; y += 3 * B) box(x0, y, z0, x1, y + B * 0.25, z1, P.plank, ((y / B) % 2) * 0.03);
+}
+function buildScaffold(p, H) {
+  const P = VOX.props.scaffold, e = 0.15;
+  scaffold(p.c + e, p.r + e, p.c + p.w - e, p.r + p.d - e, clampH(H, P), P);
+}
+function stack(x0, z0, x1, z1, P, timber) {                         // stone in a stepped pile, or timber laid in courses crossing each other
+  if (timber) { for (let y = 0; y < 3; y++) { const m = y * B * 0.25; box(x0 + m, y * B * 0.5, z0 + m, x1 - m, (y + 1) * B * 0.5, z1 - m, P.timber, (y % 2) * 0.05 - 0.02); } return; }
+  for (let y = 0; y < 3; y++) { const m = y * B * 0.75; if (x1 - x0 - 2 * m < B || z1 - z0 - 2 * m < B) break; box(x0 + m, y * B, z0 + m, x1 - m, (y + 1) * B, z1 - m, P.stone, (y % 2) * 0.04 - 0.02); }
+}
+function buildStack(p, H, rule = {}) {                              // with 'sledge', cut stone on the sledge it came on. Without, a builder's store: stone, timber, a barrel of lime, tiles
+  const P = VOX.props.stack, e = 0.15, alongX = p.w >= p.d, x0 = p.c + e, x1 = p.c + p.w - e, z0 = p.r + e, z1 = p.r + p.d - e, mx = (x0 + x1) / 2, mz = (z0 + z1) / 2, g = B * 0.4;
+  if (rule.sledge) {
+    const a0 = alongX ? x0 : z0, a1 = alongX ? x1 : z1, put = (u0, v0, u1, v1, y0, y1, c, j) => alongX ? box(u0, y0, mz + v0, u1, y1, mz + v1, c, j) : box(mx + v0, y0, u0, mx + v1, y1, u1, c, j);
+    for (const d of [-1, 1]) put(a0, d * B - B * 0.15, a1, d * B + B * 0.15, 0, B * 0.35, P.timber, -0.05);
+    for (let u = a0 + B * 0.4; u < a1 - B * 0.5; u += B * 1.2) put(u, -1.25 * B, u + B * 0.4, 1.25 * B, B * 0.35, B * 0.5, P.timber);
+    for (let k = 0; k < 2; k++) for (let i = 0; i < 2; i++) for (const d of [-1, 0]) put(a0 + B * (0.8 + k * 1.3) + i * B * 0.3, d * B * 1.1 + B * 0.05, a0 + B * (2 + k * 1.3) - i * B * 0.2, d * B * 1.1 + B * 1.05, B * 0.5 + i * B, B * 0.5 + (i + 1) * B - 0.03, P.stone, ((k + i + d) % 2) * 0.05);
+    return;
+  }
+  const B4 = VOX.props.barrels;
+  if (alongX) { stack(x0, z0, mx - g, z1 - B, P, false); stack(mx + g, z0, x1, mz, P, true); barrelAt(mx + g, mz + g, 0, B4); for (let i = 0; i < 2; i++) box(x0 + i * B * 0.2, i * B * 0.5, z1 - B * 0.8, mx - g - i * B * 0.2, (i + 1) * B * 0.5, z1, VOX.roofs.tile, -0.04 * i); }
+  else { stack(x0, z0, x1, mz - g - B, P, false); stack(x0, mz + g, mx, z1, P, true); barrelAt(mx + g * 0.5, mz + g, 0, B4); for (let i = 0; i < 2; i++) box(x0 + i * B * 0.2, i * B * 0.5, mz - g - B * 0.8, x1 - i * B * 0.2, (i + 1) * B * 0.5, mz - g, VOX.roofs.tile, -0.04 * i); }
+}
+function buildRubble(p, H, rule = {}) {                             // with 'heap', what fell: a pile as high as it is wide, charred beams across it, tiles at its foot. Without, a cleared plot staked out
+  const P = VOX.props.rubble, e = 0.08, x0 = p.c + e, x1 = p.c + p.w - e, z0 = p.r + e, z1 = p.r + p.d - e, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, key = p.sprite + p.c + ',' + p.r;
+  box(x0, 0, z0, x1, B * 0.25, z1, P.ground);
+  if (rule.heap) {
+    const r = Math.min(x1 - x0, z1 - z0) / 2 - B * 0.5, R = VOX.props.ruin;
+    for (let i = 0; i < 5; i++) { const q = r * (1 - i * 0.2), dx = ((hash(key + i) % 5) - 2) * 0.03; box(cx - q + dx, B * 0.25 + i * B * 0.7, cz - q * 0.85, cx + q + dx, B * 0.25 + (i + 1) * B * 0.7, cz + q * 0.85, P.stone[i % P.stone.length], (i % 2) * 0.05); }
+    box(cx - r * 1.1, B * 2, cz - B * 0.2, cx + r * 0.9, B * 2.4, cz + B * 0.2, R.beam); box(cx - B * 0.2, B * 1.4, cz - r, cx + B * 0.2, B * 1.8, cz + r * 1.05, R.beam, 0.04); box(cx + r * 0.2, B * 0.25, cz + r * 0.3, cx + r * 0.2 + B * 0.4, B * 3.6, cz + r * 0.3 + B * 0.4, R.beam, 0.02);
+    for (let k = 0; k < 5; k++) { const h = hash(key + 't' + k), x = x0 + B * 0.3 + (h % 83) / 83 * (x1 - x0 - B), z = z1 - B * (0.6 + (h >>> 8) % 3 * 0.5); box(x, B * 0.25, z, x + B * 0.6, B * 0.5, z + B * 0.45, VOX.roofs.tile, ((h >>> 4) % 3 - 1) * 0.04); }
+    strew(x0, z0, x1, z1, Math.round(p.w * p.d * 6), P.stone, key);
+  } else {
+    for (const [x, z] of [[x0, z0], [x1 - B * 0.3, z0], [x0, z1 - B * 0.3], [x1 - B * 0.3, z1 - B * 0.3]]) box(x, 0, z, x + B * 0.3, B * 1.5, z + B * 0.3, VOX.props.fence.wood);   // the plot staked out, a cord between the stakes
+    box(x0, B * 1.1, z1 - B * 0.2, x1, B * 1.2, z1 - B * 0.1, VOX.props.crane.rope); box(x1 - B * 0.2, B * 1.1, z0, x1 - B * 0.1, B * 1.2, z1, VOX.props.crane.rope);
+    strew(x0, z0, x1, z1, Math.round(p.w * p.d * 1.2), P.stone, key);
+  }
+}
+function buildWorks(p, H, rule) {                                   // a building going up: its walls in its own colour at their full height, the roof in bare rafters, a scaffold with its decks, materials by
+  const P = VOX.props.works, e = 0.1, alongX = p.w >= p.d, t = (P.wall_blocks || 1) * B, col = rule.body || '#d8ccb0';
+  box(p.c + e, 0, p.r + e, p.c + p.w - e, B * 0.25, p.r + p.d - e, P.ground);
+  const sc = 2 * B, x0 = p.c + e + (alongX ? 0 : sc), x1 = p.c + p.w - e, z0 = p.r + e + (alongX ? sc : 0), z1 = p.r + p.d - e - 2.5 * B, cx = (x0 + x1) / 2;
+  const top = Math.max(4 * B, snapB(H * 0.6)), F = lay({ c: x0, r: z0, w: x1 - x0, d: z1 - z0 }, 0), rw = { wood: P.timber };
+  if (rule.frame) {                                                 // a house of poles: posts, plates, rafters, cane walls half up, thatch begun at one end
+    const n = Math.max(1, Math.round(F.L / (3 * B))), pw = B * 0.4;
+    for (let k = 0; k <= n; k++) for (const v of [0, F.W - pw]) { const u = (F.L - pw) * k / n; F.put(u, v, u + pw, v + pw, 0, top, P.pole); }
+    F.put(0, 0, F.L, pw, top - pw, top, P.pole, -0.04); F.put(0, F.W - pw, F.L, F.W, top - pw, top, P.pole, -0.04);
+    F.put(0, 0, F.L * 0.5, B * 0.3, 0, top * 0.55, col); F.put(0, 0, B * 0.3, F.W, 0, top * 0.55, col, 0.02); F.put(0, F.W - B * 0.3, F.L * 0.35, F.W, 0, top * 0.55, col);
+    raftersOn(F, 0, 0, F.L, F.W, top, rw, null);
+    if (rule.thatch) roofOn(F, 0, 0, F.L * 0.45, F.W, top, { col: VOX.roofs.thatch });
+    stack(p.c + e, z1 + B * 0.5, p.c + e + 3 * B, p.r + p.d - e, P, true);
+    return;
+  }
+  ring(x0, z0, x1, z1, t, 2 * B, (k, s, i, n) => (s === 1 && i === 0 ? Math.max(B, top - 2 * B) : top)).run(col, q => (q % 2) * 0.015);   // one corner a course short
+  box(x0 + B, top, z0 + B, x1 - B, top + 0.03, z1 - B, VOX.props.cathedral.dark); box(cx - B * 0.6, 0, z1, cx + B * 0.6, Math.min(2.5 * B, top * 0.6), z1 + 0.02, VOX.props.cathedral.dark);   // open to the sky; the doorway
+  const dk = VOX.props.cathedral.dark;
+  for (const d of [-1, 1]) if (x1 - x0 > 7 * B) box(cx + d * (x1 - x0) * 0.3 - B * 0.4, top * 0.4, z1, cx + d * (x1 - x0) * 0.3 + B * 0.4, top * 0.4 + 1.5 * B, z1 + 0.02, dk);
+  if (rule.arches) for (let k = 0, n = Math.max(2, Math.round((z1 - z0) / (3 * B))); k < n; k++) { const a = z0 + (z1 - z0) * (k + 0.2) / n, b = z0 + (z1 - z0) * (k + 0.8) / n; box(x1, 0, a, x1 + 0.02, top * 0.55, b, dk); box(x1, top * 0.55, a + B * 0.3, x1 + 0.02, top * 0.55 + B * 0.4, b - B * 0.3, dk); }
+  raftersOn(F, 0, 0, F.L, F.W, top, rw, col);
+  if (rule.half) roofOn(F, 0, 0, F.L * 0.45, F.W, top, {});          // the tilers have begun at one end
+  if (rule.bell) { const gw = Math.min((x1 - x0) / 2, 3 * B); box(x0, top, z1 - t, x1, top + B, z1, col, 0.02); box(cx - gw, top + B, z1 - t, cx + gw, top + 3.5 * B, z1, col, 0.02); box(cx - gw * 0.5, top + 3.5 * B, z1 - t, cx + gw * 0.5, top + 4.5 * B, z1, col, 0.02); for (const d of [-1, 1]) box(cx + d * gw * 0.5 - B * 0.4, top + 1.5 * B, z1, cx + d * gw * 0.5 + B * 0.4, top + 3 * B, z1 + 0.02, dk); }
+  if (alongX) scaffold(x0, p.r + e, x1, z0, top, P); else scaffold(p.c + e, z0, x0, z1, top, P);
+  const w = Math.min(3 * B, (x1 - (p.c + e)) / 2 - B * 0.5);         // cut stone, and tiles waiting, on the street side
+  stack(p.c + e, z1 + B * 0.5, p.c + e + w, p.r + p.d - e, P, false);
+  for (let i = 0; i < 2; i++) box(x1 - w + i * B * 0.3, i * B * 0.6, z1 + B * 0.6, x1 - i * B * 0.3, (i + 1) * B * 0.6, p.r + p.d - e - B * 0.2, VOX.roofs.tile, -0.04 * i);
+}
+/* First cuts of the landmarks, the defences and the harbour (plan step 2.3; Daniel, 2026-12-16: "sheet 3 looks like
+   just boxes and 6 are all basically the same"). No concept picture is approved for these: they go by the 2D sprite's
+   size and by what each kind of building is known for. Which sprite takes which shape, and with what (towers, a bell
+   gable, an arcade), is in kinds.rules; sizes and colours under props. */
+function lay(p, e, flip) {                                          // a plot seen along its long side: u runs along it, v across. v = W is a face the camera sees, and so is u = L. p.along and p.e override; flip mirrors v
+  if (p.e != null) e = p.e;
+  const alongX = p.along != null ? p.along : p.w >= p.d, x0 = p.c + e, z0 = p.r + e, L = (alongX ? p.w : p.d) - 2 * e, W = (alongX ? p.d : p.w) - 2 * e;
+  const w = (u0, v0, u1, v1) => { const a = flip ? W - v1 : v0, b = flip ? W - v0 : v1; return alongX ? [x0 + u0, z0 + a, x0 + u1, z0 + b] : [x0 + a, z0 + u0, x0 + b, z0 + u1]; };
+  return { alongX, L, W, w, put(u0, v0, u1, v1, y0, y1, col, jit) { const q = w(u0, v0, u1, v1); box(q[0], y0, q[1], q[2], y1, q[3], col, jit); } };
+}
+function crenels(x0, z0, x1, z1, y, h, col, t = B) {                // merlons round a top, one block in two
+  for (let x = x0; x < x1 - 1e-6; x += 2 * B) { const b = Math.min(x1, x + B); box(x, y, z0, b, y + h, z0 + t, col); box(x, y, z1 - t, b, y + h, z1, col); }
+  for (let z = z0; z < z1 - 1e-6; z += 2 * B) { const b = Math.min(z1, z + B); box(x0, y, z, x0 + t, y + h, b, col); box(x1 - t, y, z, x1, y + h, b, col); }
+}
+function battered(x0, z0, x1, z1, H, P) {                           // a fort's wall leans in: three courses, each half a block narrower, and a cordon under the parapet
+  const m = B * 0.5, h1 = snapB(H * 0.35), h2 = snapB(H * 0.7);
+  box(x0, 0, z0, x1, h1, z1, P.stone, -0.04); box(x0 + m, h1, z0 + m, x1 - m, h2, z1 - m, P.stone, -0.02); box(x0 + 2 * m, h2, z0 + 2 * m, x1 - 2 * m, H, z1 - 2 * m, P.stone);
+  box(x0 + m, H, z0 + m, x1 - m, H + B * 0.5, z1 - m, P.cordon);
+  return [x0 + m, z0 + m, x1 - m, z1 - m];
+}
+function garitaAt(cx, cz, y, P) {                                   // the sentry box: a corbel, a little room with a slit, a domed cap
+  box(cx - B * 0.75, y - B, cz - B * 0.75, cx + B * 0.75, y, cz + B * 0.75, P.cordon);
+  box(cx - B, y, cz - B, cx + B, y + 3 * B, cz + B, P.garita);
+  box(cx - B * 0.25, y + B, cz + B, cx + B * 0.25, y + 2.25 * B, cz + B + 0.02, P.dark); box(cx + B, y + B, cz - B * 0.25, cx + B + 0.02, y + 2.25 * B, cz + B * 0.25, P.dark);
+  box(cx - B * 1.25, y + 3 * B, cz - B * 1.25, cx + B * 1.25, y + 3.5 * B, cz + B * 1.25, P.cordon);
+  box(cx - B * 0.75, y + 3.5 * B, cz - B * 0.75, cx + B * 0.75, y + 4.25 * B, cz + B * 0.75, P.cap); box(cx - B * 0.25, y + 4.25 * B, cz - B * 0.25, cx + B * 0.25, y + 5 * B, cz + B * 0.25, P.cap, -0.04);
+}
+function cannonAt(cx, cz, y, alongX, P) {                           // a carriage, two wheels, a dark barrel pointing up the axis
+  const put = (u0, v0, u1, v1, y0, y1, col) => alongX ? box(cx + u0, y + y0, cz + v0, cx + u1, y + y1, cz + v1, col) : box(cx + v0, y + y0, cz + u0, cx + v1, y + y1, cz + u1, col);
+  put(-B, -B * 0.5, B * 0.75, B * 0.5, B * 0.25, B * 0.75, P.carriage);
+  put(-B * 0.25, -B * 0.75, B * 0.5, -B * 0.5, 0, B * 0.75, P.wheel); put(-B * 0.25, B * 0.5, B * 0.5, B * 0.75, 0, B * 0.75, P.wheel);
+  put(-B * 0.75, -B * 0.25, B * 1.75, B * 0.25, B * 0.75, B * 1.25, P.barrel);
+}
+function buildBastion(p, H, rule) {                                 // a bastion: an arrowhead of tall leaning wall, its point toward the eye, shoulders behind it, a narrow gorge at the back; a gun platform, merlons
+  const P = VOX.props.bastion, e = 0.05, x0 = p.c + e, z0 = p.r + e, N = 8, cs = (Math.min(p.w, p.d) - 2 * e) / N, top = clampH(H * (P.rise || 0.85), P), y = top + B * 0.5, ph = B * 1.25, m = B * 0.4;
+  const inC = (i, j) => i >= 0 && j >= 0 && i < N && j < N && i + j >= 2 && Math.abs(i - j) <= (i + j >= N - 1 ? Math.min(4, 2 * N - 2 - i - j) : 2);
+  for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) if (inC(i, j)) {
+    const a = x0 + i * cs, c = z0 + j * cs, b = a + cs, d = c + cs;
+    box(a - m, 0, c - m, b + m, snapB(top * 0.35), d + m, P.stone, -0.05); box(a - m * 0.5, 0, c - m * 0.5, b + m * 0.5, snapB(top * 0.7), d + m * 0.5, P.stone, -0.025);   // the lean, in two steps
+    box(a, 0, c, b, top, d, P.stone); box(a - m * 0.5, top, c - m * 0.5, b + m * 0.5, y, d + m * 0.5, P.cordon); box(a, y, c, b, y + 0.02, d, P.floor);
+    const mer = (i + j) % 2 === 0;
+    if (!inC(i + 1, j) && mer) box(b - B * 0.75, y, c, b, y + ph, d - cs * 0.35, P.stone);
+    if (!inC(i, j + 1) && mer) box(a, y, d - B * 0.75, b - cs * 0.35, y + ph, d, P.stone);
+    if (!inC(i - 1, j) && !mer) box(a, y, c, a + B * 0.75, y + ph, d - cs * 0.35, P.stone);
+    if (!inC(i, j - 1) && !mer) box(a, y, c, b - cs * 0.35, y + ph, c + B * 0.75, P.stone);
+  }
+  const G = VOX.props.cannon, mid = N / 2;
+  cannonAt(x0 + (mid + 0.5) * cs, z0 + (mid + 1.2) * cs, y, false, G); cannonAt(x0 + (mid + 1.2) * cs, z0 + (mid + 0.5) * cs, y, true, G);
+  if (rule.garita) garitaAt(x0 + (N - 0.5) * cs, z0 + (N - 0.5) * cs, y + B * 0.5, P);
+}
+function buildGarita(p, H) {                                        // a sentry box standing alone, on a stub of wall
+  const P = VOX.props.bastion, cx = p.c + p.w / 2, cz = p.r + p.d / 2, y = Math.max(2 * B, snapB(H * 0.35));
+  box(cx - 1.5 * B, 0, cz - 1.5 * B, cx + 1.5 * B, y - B, cz + 1.5 * B, P.stone, -0.03); garitaAt(cx, cz, y, P);
+  box(cx - 2 * B, 0, cz - B * 0.5, cx - B, y - B * 0.5, cz + B * 0.5, P.stone, -0.05); box(cx - B * 0.5, 0, cz - 2 * B, cx + B * 0.5, y - B * 0.5, cz - B, P.stone, -0.05);   // the stubs of the wall it stood on
+}
+function buildTower(p, H) {                                         // the torreón: a leaning foot, a shaft with slits, a wider head with merlons
+  const P = VOX.props.bastion, e = 0.15, x0 = p.c + e, x1 = p.c + p.w - e, z0 = p.r + e, z1 = p.r + p.d - e, top = snapB(H * 0.85), m = B * 0.5;
+  box(x0, 0, z0, x1, snapB(top * 0.25), z1, P.stone, -0.04); box(x0 + m, 0, z0 + m, x1 - m, top, z1 - m, P.stone);
+  for (const yy of [0.45, 0.7]) { box((x0 + x1) / 2 - B * 0.25, top * yy, z1 - m, (x0 + x1) / 2 + B * 0.25, top * yy + 1.5 * B, z1 - m + 0.02, P.dark); box(x1 - m, top * yy, (z0 + z1) / 2 - B * 0.25, x1 - m + 0.02, top * yy + 1.5 * B, (z0 + z1) / 2 + B * 0.25, P.dark); }
+  box(x0, top, z0, x1, top + B, z1, P.cordon); crenels(x0, z0, x1, z1, top + B, B, P.stone);
+}
+function buildGate(p, H, rule = {}) {                               // a city gate: the wall, a round-headed way through it with its doors, merlons; a tower either side and a bell between, if the rule says
+  const P = VOX.props.bastion, L = lay(p, 0.02), top = snapB(H * 0.6), m = L.L / 2, aw = Math.min(2 * B, L.L / 4), ah = snapB(top * 0.62);
+  L.put(0, B * 0.5, L.L, L.W - B * 0.5, 0, top, P.stone); L.put(0, 0, L.L, L.W, 0, B, P.stone, -0.04);
+  for (const [v0, v1] of [[L.W - B * 0.5, L.W - B * 0.5 + 0.03], [B * 0.5 - 0.03, B * 0.5]]) {   // the arch: the opening narrows in three steps to its crown
+    L.put(m - aw, v0, m + aw, v1, 0, ah - B, P.dark); L.put(m - aw + B * 0.25, v0, m + aw - B * 0.25, v1, ah - B, ah - B * 0.5, P.dark);
+    L.put(m - aw + B * 0.6, v0, m + aw - B * 0.6, v1, ah - B * 0.5, ah, P.dark); L.put(m - aw + B * 1.1, v0, m + aw - B * 1.1, v1, ah, ah + B * 0.3, P.dark);
+  }
+  L.put(m - aw + B * 0.15, L.W - B * 0.5 + 0.03, m - B * 0.1, L.W - B * 0.5 + 0.05, 0, ah - B * 1.25, VOX.props.cathedral.door); L.put(m + B * 0.1, L.W - B * 0.5 + 0.03, m + aw - B * 0.15, L.W - B * 0.5 + 0.05, 0, ah - B * 1.25, VOX.props.cathedral.door);   // the two leaves of the door
+  L.put(m - aw - B, L.W - B * 0.5, m - aw, L.W, 0, ah + B, P.cordon); L.put(m + aw, L.W - B * 0.5, m + aw + B, L.W, 0, ah + B, P.cordon);
+  L.put(m - aw - 1.5 * B, L.W - B * 0.5, m + aw + 1.5 * B, L.W + B * 0.25, ah + B, ah + 1.5 * B, P.cordon);
+  if (rule.unfinished) { for (let k = 0, n = Math.max(3, Math.round(L.L / (2 * B))); k < n; k++) L.put(L.L * k / n, B * 0.5, L.L * (k + 1) / n, L.W - B * 0.5, top, top + 0.02 + B * [0, 1.5, 0.5, 2.5, 1][(hash(p.sprite) + k) % 5], P.stone, 0.02 * (k % 2)); }
+  else { L.put(0, B * 0.5, L.L, L.W - B * 0.5, top, top + B * 0.5, P.cordon); const q = L.w(0, B * 0.5, L.L, L.W - B * 0.5); crenels(q[0], q[1], q[2], q[3], top + B * 0.5, B, P.stone); }
+  if (rule.towers) {
+    const tw = Math.min(3 * B, L.L * 0.3), th = top + 3 * B;
+    for (const a of [0, L.L - tw]) {
+      L.put(a, 0, a + tw, L.W, 0, th, P.stone, 0.02); L.put(a - B * 0.25, -B * 0.25, a + tw + B * 0.25, L.W + B * 0.25, th, th + B * 0.5, P.cordon);
+      const t = L.w(a, 0, a + tw, L.W); crenels(t[0], t[1], t[2], t[3], th + B * 0.5, B, P.stone); L.put(a + tw / 2 - B * 0.25, L.W, a + tw / 2 + B * 0.25, L.W + 0.02, top + B * 0.5, top + 2 * B, P.dark);
+    }
+    L.put(m - B, L.W - B, m + B, L.W - B * 0.5, top, top + 3 * B, P.stone, 0.03); L.put(m - B * 0.4, L.W - B * 0.5, m + B * 0.4, L.W - B * 0.5 + 0.02, top + B, top + 2.4 * B, P.dark);   // the bell gable between them
+  } else if (!rule.unfinished) { L.put(m - aw - B, L.W / 2 - B, m + aw + B, L.W / 2 + B, top, top + 2 * B, P.stone, 0.03); L.put(m - aw, L.W / 2 - B, m + aw, L.W / 2 + B, top + 2 * B, top + 3 * B, P.stone, 0.03); }
+  if (rule.scaffold) for (const a of [0, L.L - 3 * B]) { const t = L.w(a, L.W - B * 0.25, a + 3 * B, L.W + 1.25 * B); scaffold(t[0], t[1], t[2], t[3], top, VOX.props.scaffold); }
+}
+function buildRampart(p, H, rule = {}) {                                       // a length of wall: a leaning foot, a walk, merlons on both edges
+  const P = VOX.props.bastion, x0 = p.c, x1 = p.c + p.w, z0 = p.r + 0.02, z1 = p.r + p.d - 0.02, top = clampH(H * (P.rise || 0.6), P), alongX = p.w >= p.d, m = B * 0.5;
+  if (alongX) { box(x0, 0, z0, x1, snapB(top * 0.4), z1, P.stone, -0.04); box(x0, 0, z0 + m, x1, top, z1 - m, P.stone); for (let x = x0; x < x1 - 1e-6; x += 2 * B) { box(x, top, z0 + m, x + B, top + B, z0 + m + B, P.stone); box(x, top, z1 - m - B, x + B, top + B, z1 - m, P.stone); } }
+  else { box(x0 + 0.02, 0, z0, x1 - 0.02, snapB(top * 0.4), z1, P.stone, -0.04); box(x0 + m, 0, z0, x1 - m, top, z1, P.stone); for (let z = z0; z < z1 - 1e-6; z += 2 * B) { box(x0 + m, top, z, x0 + m + B, top + B, z + B, P.stone); box(x1 - m - B, top, z, x1 - m, top + B, z + B, P.stone); } }
+  if (rule.walk) { if (alongX) box(x0, top, z0 + m + B, x1, top + B * 0.15, z1 - m - B, VOX.props.quay.plank); else box(x0 + m + B, top, z0, x1 - m - B, top + B * 0.15, z1, VOX.props.quay.plank); }   // the wooden walk
+}
+function crossAt(L, u, v, y, col) { L.put(u - B * 0.2, v - B * 0.2, u + B * 0.2, v + B * 0.2, y, y + 2.5 * B, col); L.put(u - B * 0.2, v - B * 0.9, u + B * 0.2, v + B * 0.9, y + 1.25 * B, y + 1.75 * B, col); }
+function buildChurchCore(p, H, rule) {                                  // a nave under tile with buttresses; at the front a great door, and a bell tower, two, or a bell gable
+  const P = Object.assign({}, VOX.props.church, rule.walls ? { wall: VOX.props.church[rule.walls] } : {}), L = lay(p, 0.1), n = rule.towers == null ? 1 : rule.towers, a = B, jit = ((hash(p.sprite) % 5) - 2) * 0.012;
+  const tw = snapB(Math.min(Math.max(L.W * 0.3, 3 * B), 10 * B)), Hn = snapB(H * (P.nave || 0.6)), q = L.w(0, a, L.L - B, L.W - a);
+  const Hb = roofed(q[0], q[1], q[2], q[3], Hn, 'tile', P.wall, jit, false, { along: L.alongX });
+  for (let u = 2 * B; u < L.L - tw - 2 * B; u += 4 * B) {            // buttresses, and a high window between each pair
+    L.put(u, 0, u + B, a, 0, snapB(Hb * 0.8), P.stone); L.put(u, L.W - a, u + B, L.W, 0, snapB(Hb * 0.8), P.stone);
+    L.put(u + 1.75 * B, L.W - a, u + 2.75 * B, L.W - a + 0.02, Hb * 0.55, Hb * 0.55 + 1.5 * B, P.dark);
+  }
+  // the front: a wall higher than the roof, stepped to a point; the door in a stone frame; a round window
+  const f0 = n >= 2 ? tw : a, f1 = n >= 1 ? L.W - tw : L.W - a, fm = (f0 + f1) / 2, fw = (f1 - f0) / 2, top = Hn + B, sh = B * (rule.gable ? 2 : 1);
+  L.put(L.L - B, f0, L.L, f1, 0, top, P.wall, jit + 0.02);
+  const steps = rule.gable ? 3 : 2; for (let i = 1; i <= steps; i++) L.put(L.L - B, fm - fw * (1 - i / (steps + 1)), L.L, fm + fw * (1 - i / (steps + 1)), top + (i - 1) * sh, top + i * sh, P.wall, jit + 0.02);
+  const dw = Math.min(2 * B, fw - B), dh = Math.min(6 * B, snapB(Hb * 0.6));
+  L.put(L.L, fm - dw - B * 0.5, L.L + B * 0.25, fm + dw + B * 0.5, 0, dh + B, P.stone); L.put(L.L + B * 0.25, fm - dw, L.L + B * 0.25 + 0.02, fm + dw, 0, dh, P.door);
+  L.put(L.L, fm - B * 0.75, L.L + 0.02, fm + B * 0.75, dh + 2 * B, dh + 3.5 * B, P.dark);
+  if (rule.gable) {                                                 // the espadaña: bells in openings in the wall itself
+    for (const d of [-1, 1]) L.put(L.L, fm + d * B * 1.25 - B * 0.5, L.L + 0.02, fm + d * B * 1.25 + B * 0.5, top + B, top + 2.5 * B, P.dark);
+    L.put(L.L, fm - B * 0.5, L.L + 0.02, fm + B * 0.5, top + 3 * B, top + 4.5 * B, P.dark);
+  }
+  crossAt(L, L.L - B * 0.5, fm, top + steps * sh, P.cross);
+  for (let k = 0; k < n; k++) {                                     // the towers: a shaft, a belfry open on every face, a cornice, a pointed cap, a cross
+    const v0 = k === 0 ? L.W - tw : 0, v1 = v0 + tw, u0 = L.L - tw, u1 = L.L, stump = rule.stump && k === 0;
+    const Ht = stump ? snapB(Hn * 0.8) : Math.max(snapB(H), Hn + 5 * B), bel = Ht - 3 * B;
+    L.put(u0, v0, u1, v1, 0, Ht, P.wall, jit - 0.02); L.put(u0 - B * 0.25, v0 - B * 0.25, u1 + B * 0.25, v1 + B * 0.25, snapB(Hb), snapB(Hb) + B * 0.5, P.stone);
+    if (stump) { L.put(u0, v0, u0 + tw / 2, v1, Ht, Ht + B, P.wall, jit - 0.05); L.put(u0, v0, u0 + tw / 3, v0 + tw / 2, Ht + B, Ht + 2 * B, P.wall, jit - 0.07); continue; }
+    const o = Math.min(B, tw / 2 - B * 0.5), c = (v0 + v1) / 2, d = (u0 + u1) / 2;
+    L.put(u1, c - o, u1 + 0.02, c + o, bel, bel + 2 * B, P.dark); L.put(u0 - 0.02, c - o, u0, c + o, bel, bel + 2 * B, P.dark);
+    L.put(d - o, v1, d + o, v1 + 0.02, bel, bel + 2 * B, P.dark); L.put(d - o, v0 - 0.02, d + o, v0, bel, bel + 2 * B, P.dark);
+    L.put(u0 - B * 0.5, v0 - B * 0.5, u1 + B * 0.5, v1 + B * 0.5, Ht, Ht + B * 0.5, P.stone);
+    let y = Ht + B * 0.5; for (let w = tw / 2 - B * 0.25; w > B * 0.4; w -= B * 0.75, y += B) L.put(d - w, c - w, d + w, c + w, y, y + B, P.cap, -0.02 * (Math.round(y / B) % 2));
+    crossAt(L, d, c, y, P.cross);
+    if (rule.scaffold) { const s = L.w(u0 - 1.5 * B, v0, u0 - B * 0.25, v1); scaffold(s[0], s[1], s[2], s[3], Ht - B, VOX.props.scaffold); }
+  }
+  if (rule.dome) {                                                  // a dome over the crossing: a drum, rings, a lantern
+    const u = L.L * 0.3, c = L.W / 2, r = Math.max(2 * B, (L.W - 2 * a) * 0.28); let y = Hn + B;
+    L.put(u - r, c - r, u + r, c + r, Hb, y, P.wall, jit);
+    for (let w = r; w > B * 0.6; w -= B, y += B) L.put(u - w, c - w, u + w, c + w, y, y + B, P.dome, -0.02 * (Math.round(y / B) % 2));
+    L.put(u - B * 0.4, c - B * 0.4, u + B * 0.4, c + B * 0.4, y, y + 1.5 * B, P.wall);
+  }
+}
+/* The cathedral and the houses of government, second cut (Daniel, 2026-12-16: the cathedral should be closer to its 2D
+   picture; the government buildings looked sloppy). Each is now read off its sprite in static/buildings/: the cathedral
+   is ochre plaster between grey stone piers, with a pale carved portal and a tower standing beside the front; a house
+   of government has a hollow arcade on pillars, a wooden gallery or an upper arcade, a hip roof, and its own mark. */
+function roofOn(L, u0, v0, u1, v1, y, o = {}) {                     // a tile roof with its ridge along u. hip: the ends slope too. wall: the gable ends are filled in that colour
+  const e = B * 0.5, half = (v1 - v0) / 2 + e, steps = Math.max(2, Math.round(half * (o.pitch || 0.65) / B)), cut = half / (steps + 0.3), col = o.col || VOX.roofs.tile;
+  for (let i = 0; i < steps; i++) {
+    const k = i * cut, h = o.hip ? k : 0, x = o.hip ? e : 0, tone = (o.jit || 0) - (i % 2 ? 0.045 : 0) - i * 0.006;
+    L.put(u0 - x + h, v0 - e + k, u1 + x - h, v1 + e - k, y + i * B, y + (i + 1) * B, col, tone);
+    const a = v0 - e + k + cut * 0.9, b = v1 + e - k - cut * 0.9;
+    if (o.wall && !o.hip && b > a) { L.put(u1, a, u1 + 0.02, b, y + i * B, y + (i + 1) * B, o.wall, o.jit); L.put(u0 - 0.02, a, u0, b, y + i * B, y + (i + 1) * B, o.wall, o.jit); }
+  }
+  return y + steps * B;
+}
+function portalAt(L, u, c, w, h, P) {                               // the carved front: three tiers of pale stone, each narrower, columns, pinnacles, a door and two niches
+  const s = w / 10, t1 = h * 0.45, t2 = h * 0.76, g = B * 0.4;
+  L.put(u, c - 5 * s, u + B * 0.75, c + 5 * s, 0, t1, P.portal); L.put(u, c - 5.4 * s, u + B, c + 5.4 * s, t1, t1 + g, P.portal, -0.05);
+  L.put(u, c - 4 * s, u + B * 0.5, c + 4 * s, t1 + g, t2, P.portal, 0.02); L.put(u, c - 4.4 * s, u + B * 0.75, c + 4.4 * s, t2, t2 + g, P.portal, -0.05);
+  L.put(u, c - 2.4 * s, u + B * 0.5, c + 2.4 * s, t2 + g, h, P.portal, 0.03); L.put(u, c - 1.2 * s, u + B * 0.5, c + 1.2 * s, h, h + B * 0.75, P.portal, 0.03);
+  for (const d of [-1, 1]) {
+    L.put(u + B * 0.75, c + d * 3.6 * s - B * 0.3, u + B * 1.05, c + d * 3.6 * s + B * 0.3, 0, t1, P.portal, 0.05);
+    L.put(u, c + d * 4.7 * s - B * 0.25, u + B * 0.5, c + d * 4.7 * s + B * 0.25, t1 + g, t1 + g + B * 1.75, P.portal, 0.04);
+    L.put(u, c + d * 3.6 * s - B * 0.25, u + B * 0.5, c + d * 3.6 * s + B * 0.25, t2 + g, t2 + g + B * 1.5, P.portal, 0.04);
+  }
+  L.put(u + B * 0.75, c - 2 * s, u + B * 0.77, c + 2 * s, 0, h * 0.3, P.door); L.put(u + B * 0.75, c - 1.4 * s, u + B * 0.77, c + 1.4 * s, h * 0.3, h * 0.36, P.door);
+  L.put(u + B * 0.5, c - 1.1 * s, u + B * 0.52, c + 1.1 * s, h * 0.52, h * 0.7, P.dark); L.put(u + B * 0.5, c - 0.7 * s, u + B * 0.52, c + 0.7 * s, h * 0.82, h * 0.94, P.dark);
+}
+function belfryAt(L, u0, v0, u1, v1, y, h, col, P) {                // a stage open on each face, a bell in the two the camera sees
+  L.put(u0, v0, u1, v1, y, y + h, col);
+  const cu = (u0 + u1) / 2, cv = (v0 + v1) / 2, o = Math.max(B * 0.5, (u1 - u0) * 0.22), a = y + h * 0.2, b = y + h * 0.82;
+  L.put(u1, cv - o, u1 + 0.02, cv + o, a, b, P.dark); L.put(u0 - 0.02, cv - o, u0, cv + o, a, b, P.dark); L.put(cu - o, v1, cu + o, v1 + 0.02, a, b, P.dark); L.put(cu - o, v0 - 0.02, cu + o, v0, a, b, P.dark);
+  L.put(u1 + 0.02, cv - o * 0.5, u1 + 0.04, cv + o * 0.5, a + (b - a) * 0.3, b - B * 0.25, P.bell); L.put(cu - o * 0.5, v1 + 0.02, cu + o * 0.5, v1 + 0.04, a + (b - a) * 0.3, b - B * 0.25, P.bell);
+}
+function cathedralTower(L, u0, v0, u1, v1, kind, He, P, o = {}) {           // dome: the finished tower. open: one stage of bells, no top. stub: a stump. merlon: a stump with merlons. balustrade: the great church's
+  const col = kind === 'dome' ? P.tower : kind === 'cap' ? P[o.towerWalls || 'white'] : P.stone, m = B * 0.25, cu = (u0 + u1) / 2, cv = (v0 + v1) / 2, w = (u1 - u0) / 2;
+  const band = y => L.put(u0 - m, v0 - m, u1 + m, v1 + m, y, y + B * 0.5, col, -0.05);
+  const rim = y => { L.put(u0, v0, u1, v0 + B * 0.5, y, y + B * 0.75, col); L.put(u0, v1 - B * 0.5, u1, v1, y, y + B * 0.75, col); L.put(u0, v0, u0 + B * 0.5, v1, y, y + B * 0.75, col); L.put(u1 - B * 0.5, v0, u1, v1, y, y + B * 0.75, col); L.put(u0 + B * 0.5, v0 + B * 0.5, u1 - B * 0.5, v1 - B * 0.5, y, y + 0.03, P.dark); };
+  const sh = snapB(He * ({ stub: 0.85, merlon: 0.8, dome: 1.25, balustrade: 1.5, cap: 1.1 }[kind] || 1.0) * (o.tall || 1));
+  L.put(u0, v0, u1, v1, 0, sh, col); L.put(u0 - 0.03, v0 - 0.03, u1 + 0.03, v1 + 0.03, 0, 1.5 * B, col, -0.06);
+  for (const f of sh > 10 * B ? [0.4, 0.72] : [0.55]) L.put(u1, cv - B * 0.3, u1 + 0.02, cv + B * 0.3, sh * f, sh * f + 1.5 * B, P.dark);
+  if (kind === 'stub') return rim(sh);
+  band(sh); let y = sh + B * 0.5;
+  if (kind === 'merlon') { const q = L.w(u0, v0, u1, v1); crenels(q[0], q[1], q[2], q[3], y, B, col); if (o.cross) { L.put(cu - B * 0.25, cv - B * 0.25, cu + B * 0.25, cv + B * 0.25, y, y + 4 * B, P.door); L.put(cu - B * 0.25, cv - 1.25 * B, cu + B * 0.25, cv + 1.25 * B, y + 2.25 * B, y + 2.75 * B, P.door); } return; }
+  const hb = Math.max(4 * B, snapB(He * 0.4));
+  belfryAt(L, u0 + m, v0 + m, u1 - m, v1 - m, y, hb, col, P); y += hb; band(y); y += B * 0.5;
+  if (kind === 'open') return rim(y);
+  if (kind === 'cap') {                                            // a parish tower: four slopes of tile to a point, a cross
+    for (let q = w + B * 0.25; q > B * 0.3; q -= B * 0.6, y += B * 0.75) L.put(cu - q, cv - q, cu + q, cv + q, y, y + B * 0.75, VOX.roofs.tile, -0.02 * (Math.round(q / B * 2) % 2));
+    return crossAt(L, cu, cv, y, P.door);
+  }
+  const ph = kind === 'dome' ? 1.5 * B : B * 0.75;                  // pinnacles at the corners, or a balustrade's posts
+  for (const a of [u0, u1 - B * 0.5]) for (const b of [v0, v1 - B * 0.5]) L.put(a, b, a + B * 0.5, b + B * 0.5, y, y + ph, col, 0.03);
+  if (kind === 'balustrade') { L.put(u0, v0, u1, v0 + B * 0.25, y + B * 0.5, y + B * 0.75, col); L.put(u0, v1 - B * 0.25, u1, v1, y + B * 0.5, y + B * 0.75, col); L.put(u0, v0, u0 + B * 0.25, v1, y + B * 0.5, y + B * 0.75, col); L.put(u1 - B * 0.25, v0, u1, v1, y + B * 0.5, y + B * 0.75, col); }
+  const r = Math.max(B, w - B), dh = kind === 'dome' ? 2 * B : B;
+  L.put(cu - r, cv - r, cu + r, cv + r, y, y + dh, col, 0.02);
+  if (kind === 'dome') { L.put(cu + r, cv - B * 0.3, cu + r + 0.02, cv + B * 0.3, y + B * 0.4, y + B * 1.6, P.dark); L.put(cu - B * 0.3, cv + r, cu + B * 0.3, cv + r + 0.02, y + B * 0.4, y + B * 1.6, P.dark); }
+  y += dh; L.put(cu - r - m, cv - r - m, cu + r + m, cv + r + m, y, y + B * 0.25, col, -0.05); y += B * 0.25;
+  for (let q = r; q > B * 0.35; q -= B * 0.5, y += B * 0.6) L.put(cu - q, cv - q, cu + q, cv + q, y, y + B * 0.6, P.dome, -0.015 * (Math.round(q / B * 2) % 2));
+  L.put(cu - B * 0.15, cv - B * 0.15, cu + B * 0.15, cv + B * 0.15, y, y + 1.25 * B, col); L.put(cu - B * 0.3, cv - B * 0.3, cu + B * 0.3, cv + B * 0.3, y + 1.25 * B, y + 1.75 * B, col);
+}
+function raftersOn(L, u0, v0, u1, v1, y, P, wall) {                 // a roof still in frame: pairs of rafters, a ridge beam, a purlin a side, the gable ends in stone
+  const half = (v1 - v0) / 2, steps = Math.max(2, Math.round(half * 0.65 / B)), c = half / steps, t = B * 0.35, n = Math.max(2, Math.round((u1 - u0) / (2.5 * B)));
+  for (let k = 0; k <= n; k++) { const u = u0 + (u1 - u0 - t) * k / n; for (let i = 0; i < steps; i++) { L.put(u, v0 + i * c, u + t, v0 + (i + 1) * c + 0.02, y + i * B, y + (i + 1) * B, P.wood); L.put(u, v1 - (i + 1) * c - 0.02, u + t, v1 - i * c, y + i * B, y + (i + 1) * B, P.wood); } }
+  const mid = (v0 + v1) / 2, hy = y + Math.floor(steps / 2) * B;
+  L.put(u0, mid - t / 2, u1, mid + t / 2, y + steps * B - t, y + steps * B, P.wood, -0.05);
+  L.put(u0, v0 + half * 0.5 - t / 2, u1, v0 + half * 0.5 + t / 2, hy, hy + t, P.wood, -0.05); L.put(u0, v1 - half * 0.5 - t / 2, u1, v1 - half * 0.5 + t / 2, hy, hy + t, P.wood, -0.05);
+  if (wall) for (let i = 0; i < steps; i++) { const a = v0 + i * c + c * 0.5, b = v1 - i * c - c * 0.5; if (b > a) { L.put(u1 - B, a, u1, b, y + i * B, y + (i + 1) * B, wall); L.put(u0, a, u0 + B, b, y + i * B, y + (i + 1) * B, wall); } }
+}
+function basilicaOn(L, u1, v0, v1, He, P) {                         // the great church in stone: a high nave between two lower aisles, a rose window, three doors, steps
+  const Wn = v1 - v0, aw = snapB(Wn * 0.27), n0 = v0 + aw, n1 = v1 - aw, Ha = snapB(He * 0.62), Hn = snapB(He * 1.15), st = P.stone, mid = (v0 + v1) / 2, e = B * 0.5;
+  L.put(0, v0, u1, v1, 0, Ha, st); L.put(0, n0, u1, n1, 0, Hn, st, 0.02); L.put(-0.03, v0 - 0.03, u1 + 0.03, v1 + 0.03, 0, B, st, -0.06);
+  const rs = Math.max(2, Math.round(aw * 0.5 / B)), c = (aw + e) / (rs + 0.3);
+  for (let i = 0; i < rs; i++) {                                    // the aisles' roofs lean on the nave
+    const tone = -(i % 2 ? 0.045 : 0) - i * 0.006;
+    L.put(0, n1, u1, v1 + e - i * c, Ha + i * B, Ha + (i + 1) * B, VOX.roofs.tile, tone); L.put(0, v0 - e + i * c, u1, n0, Ha + i * B, Ha + (i + 1) * B, VOX.roofs.tile, tone);
+    L.put(u1, n1, u1 + 0.02, Math.max(n1, v1 + e - i * c - c * 0.8), Ha + i * B, Ha + (i + 1) * B, st); L.put(u1, Math.min(n0, v0 - e + i * c + c * 0.8), u1 + 0.02, n0, Ha + i * B, Ha + (i + 1) * B, st);
+  }
+  roofOn(L, 0, n0, u1, n1, Hn, { wall: st });
+  const nb = Math.max(3, Math.round(u1 / (5 * B)));
+  for (let k = 0; k <= nb; k++) {                                   // buttresses down the aisle, a window in each bay of aisle and nave
+    const u = (u1 - B) * k / nb, uc = u + (u1 - B) / nb / 2 + B * 0.5;
+    L.put(u, v1, u + B, v1 + B * 0.5, 0, Ha - B, st, -0.03); L.put(u, v0 - B * 0.5, u + B, v0, 0, Ha - B, st, -0.03);
+    if (k < nb) { L.put(uc - B * 0.4, v1, uc + B * 0.4, v1 + 0.02, Ha * 0.45, Ha * 0.45 + 1.75 * B, P.dark); L.put(uc - B * 0.35, n1, uc + B * 0.35, n1 + 0.02, Ha + rs * B + B * 0.5, Math.min(Hn - B * 0.5, Ha + rs * B + 2 * B), P.dark); }
+  }
+  L.put(u1 * 0.35 - B * 0.9, v1, u1 * 0.35 + B * 0.9, v1 + 0.03, 0, 2.75 * B, P.door);                  // the side door
+  for (const [v, h] of [[v0, Ha], [n0 - B * 0.5, Hn], [n1 - B * 0.5, Hn], [v1 - B, Ha]]) L.put(u1, v, u1 + B * 0.5, v + B, 0, h, st, -0.03);   // the front's pilasters
+  const ry = Hn * 0.66;
+  L.put(u1, mid - 1.75 * B, u1 + B * 0.3, mid + 1.75 * B, ry - 1.75 * B, ry + 1.75 * B, P.portal, -0.03); L.put(u1 + B * 0.3, mid - 1.25 * B, u1 + B * 0.32, mid + 1.25 * B, ry - 1.25 * B, ry + 1.25 * B, P.dark); L.put(u1 + B * 0.32, mid - B * 0.3, u1 + B * 0.34, mid + B * 0.3, ry - B * 0.3, ry + B * 0.3, P.portal);
+  const door = (c, hw, h) => { L.put(u1, c - hw - B * 0.5, u1 + B * 0.5, c + hw + B * 0.5, 0, h + B, P.portal, -0.04); L.put(u1 + B * 0.5, c - hw, u1 + B * 0.52, c + hw, 0, h, P.door); L.put(u1 + B * 0.5, c - hw * 0.65, u1 + B * 0.52, c + hw * 0.65, h, h + B * 0.5, P.door); };
+  door(mid, 1.25 * B, 4.25 * B); door((v0 + n0) / 2, B * 0.75, 3.25 * B); door((n1 + v1) / 2, B * 0.75, 3.25 * B);
+  for (let i = 0; i < 3; i++) L.put(u1, v0 - B * 0.5, u1 + (3 - i) * B, v1 + B * 0.5, i * B * 0.4, (i + 1) * B * 0.4, P.paving, -0.025 * i);   // the steps
+}
+function cathedralWorks(L, u1, v0, v1, He, tw, P, key, tv = 0) {            // the cathedral going up: a platform, walls at every height, columns standing, a portal arch, a tower begun
+  const y0 = B * 0.5, hi = snapB(He * 1.0), t = B, st = P.stone, mid = (v0 + v1) / 2, n = Math.max(4, Math.round(u1 / (2.5 * B)));
+  L.put(0, 0, L.L, L.W, 0, y0, P.paving);
+  for (let k = 0; k < n; k++) {
+    const a = u1 * k / n, b = u1 * (k + 1) / n, f = (k + 0.5) / n;
+    L.put(a, v0, b, v0 + t, y0, y0 + snapB(hi * (0.7 + 0.3 * f)), st, (k % 2) * 0.02);
+    if (f < 0.35 || f > 0.6) L.put(a, v1 - t, b, v1, y0, y0 + snapB(hi * (f < 0.35 ? 0.85 - f : 0.5 + 0.9 * (f - 0.6))), st, (k % 2) * 0.02);   // a breach left for the carts
+  }
+  for (let k = 0; k < 4; k++) L.put(0, v0 + (v1 - v0) * k / 4, t, v0 + (v1 - v0) * (k + 1) / 4, y0, y0 + snapB(hi * (0.85 - 0.08 * k)), st, (k % 2) * 0.02);
+  L.put(u1 - t, v0, u1, mid - 2 * B, y0, y0 + hi, st); L.put(u1 - t, mid + 2 * B, u1, v1, y0, y0 + snapB(hi * 0.7), st);
+  L.put(u1 - t, mid - 2.5 * B, u1 + B * 0.25, mid - 2 * B, y0, y0 + hi * 0.8, P.portal); L.put(u1 - t, mid + 2 * B, u1 + B * 0.25, mid + 2.5 * B, y0, y0 + hi * 0.8, P.portal);
+  L.put(u1 - t, mid - 2.5 * B, u1 + B * 0.25, mid + 2.5 * B, y0 + hi * 0.8, y0 + hi * 0.8 + B, P.portal, -0.03);
+  for (const v of [v0 + (v1 - v0) * 0.33, v0 + (v1 - v0) * 0.67]) for (let u = 3 * B; u < u1 - 3 * B; u += 4 * B) {   // the nave's columns, some to their capitals
+    const full = hash(key + u + ':' + v) % 3 > 0, h = full ? hi * 0.9 : hi * 0.35;
+    L.put(u - B * 0.4, v - B * 0.4, u + B * 0.4, v + B * 0.4, y0, y0 + h, P.portal, 0.02); if (full) L.put(u - B * 0.6, v - B * 0.6, u + B * 0.6, v + B * 0.6, y0 + h, y0 + h + B * 0.4, P.portal, -0.03);
+  }
+  if (tw) cathedralTower(L, u1 - tw, tv, u1, tv + tw, 'merlon', He * 0.75, P);
+  const s = L.w(u1 + B * 0.5, mid + 3 * B, Math.min(L.L, u1 + 3 * B), v1); scaffold(s[0], s[1], s[2], s[3], hi, VOX.props.scaffold);
+  const q = L.w(u1 + B * 0.5, v0 + B, Math.min(L.L, u1 + 3 * B), v0 + 5 * B); stack(q[0], q[1], q[2], q[3], VOX.props.stack, false);
+}
+function buildCathedral(p, H, rule) {
+  const P = VOX.props.cathedral, L = lay(p, 0.1), kind = rule.tower || 'none', broken = rule.roof === 'broken';
+  const tw = kind === 'none' ? 0 : snapB(Math.min(Math.max(L.W * 0.26, 4 * B), 8 * B)), side = rule.scaffold ? 2.5 * B : B * 0.75;
+  const u1 = L.L - (rule.basilica || rule.works ? 3.5 * B : 1.25 * B), near = !!tw && !rule.noflip && (L.alongX ? !rule.right : !!rule.right), tv = near ? L.W - tw : 0;   // the tower stands to the left of the front as the eye sees it
+  const v0 = tw && !near ? tw + B * 0.5 : B * 0.75, v1 = near ? L.W - tw - B * 0.5 : L.W - side, Wn = v1 - v0, mid = (v0 + v1) / 2;
+  const He = snapB(Math.min(Wn * 0.6, Math.max(H * 0.55, 8 * B)));
+  if (rule.works) return cathedralWorks(L, u1, v0, v1, He, tw, P, p.sprite, tv);
+  if (tw) { const t0 = rule.back ? 0 : u1 - tw; cathedralTower(L, t0, tv, t0 + tw, tv + tw, kind, He, P, rule); }
+  if (rule.basilica) return basilicaOn(L, u1, v0, v1, He, P);
+  const wallC = rule.bare ? P.stone : P[rule.walls || 'plaster'], e = B * 0.5, ca = broken ? snapB(u1 * 0.34) : u1, cb = broken ? snapB(u1 * 0.72) : u1;
+  L.put(0, v0, ca, v1, 0, He, wallC); L.put(-0.03, v0 - 0.03, u1 + 0.03, v1 + 0.03, 0, 1.5 * B, rule.bare ? P.stone : P[rule.base || 'base'], rule.bare ? -0.06 : 0);
+  if (broken) {                                                     // the wound: a stretch of the wall the eye sees is down and the roof over it gone; the front and its roof stand
+    L.put(cb, v0, u1, v1, 0, He, wallC); L.put(ca, v0, cb, v0 + B, 0, He, wallC); L.put(ca, v0 + B, cb, v1, 1.5 * B, 1.5 * B + 0.03, P.inside);
+    L.put(ca, v0 + B, ca + 0.04, v1, 1.5 * B, He, P.sooty); L.put(cb - 0.04, v0 + B, cb, v1, 1.5 * B, He, P.sooty); L.put(ca, v0 + B, cb, v0 + B + 0.04, 1.5 * B, He, P.sooty, -0.04);
+    const n = Math.max(3, Math.round((cb - ca) / (2 * B)));
+    for (let k = 0; k < n; k++) { const t = Math.abs((k + 0.5) / n - 0.5) * 2; L.put(ca + (cb - ca) * k / n, v1 - B, ca + (cb - ca) * (k + 1) / n, v1, 0, snapB(He * (0.2 + 0.75 * t * t)), wallC, -0.02 * (k % 2)); }
+    for (const f of [0.3, 0.7]) { const u = ca + (cb - ca) * f; L.put(u - B * 0.4, mid - B * 0.4, u + B * 0.4, mid + B * 0.4, 1.5 * B, He * 0.75, P.portal); }
+    const s = L.w(ca + B, mid, cb - B, v1 - B); strew(s[0], s[1], s[2], s[3], 14, VOX.props.ruin.rubble, p.sprite);
+    const o = L.w(ca, v1, cb, v1 + 2.5 * B); strew(o[0], o[1], o[2], o[3], 22, VOX.props.ruin.rubble, p.sprite + 'o');   // what fell lies outside
+  }
+  const np = Math.max(2, Math.round(u1 / (7 * B)));
+  for (let k = 0; k <= np; k++) {                                   // grey stone piers down both sides, a window between each pair
+    const u = (u1 - 1.5 * B) * k / np, uc = u + (u1 - 1.5 * B) / np / 2 + B * 0.75;
+    if (rule.piers !== false && !(broken && u > ca && u < cb - B)) { L.put(u, v1, u + 1.5 * B, v1 + e, 0, He, P.stone, -0.02); L.put(u, v0 - e, u + 1.5 * B, v0, 0, He, P.stone, -0.02); }
+    if (k < np && !(broken && uc > ca - B && uc < cb + B)) { if (uc < u1 - tw - B && !rule.back) L.put(uc - B * 0.6, v0 - 0.02, uc + B * 0.6, v0, He * 0.5, He * 0.5 + 2 * B, P.dark); L.put(uc - B * 0.6, v1, uc + B * 0.6, v1 + 0.02, He * 0.5, He * 0.5 + 2 * B, P.dark); L.put(uc - B * 0.85, v1, uc + B * 0.85, v1 + B * 0.15, He * 0.5 - B * 0.3, He * 0.5, P.stone); }
+  }
+  if (rule.piers !== false) { L.put(u1, v0 - e, u1 + e, v0 + B, 0, He, P.stone, -0.02); L.put(u1, v1 - B, u1 + e, v1 + e, 0, He, P.stone, -0.02); }
+  if (rule.roof === 'rafters') { L.put(B, v0 + B, u1 - B, v1 - B, He, He + 0.03, P.dark); raftersOn(L, 0, v0, u1, v1, He, P, wallC); }
+  else if (broken) {
+    roofOn(L, 0, v0, ca, v1, He, { wall: wallC }); roofOn(L, cb, v0, u1, v1, He, { wall: wallC });
+    const half = Wn / 2 + e, steps = Math.max(2, Math.round(half * 0.65 / B)), c = half / (steps + 0.3);
+    for (let i = 0; i < steps; i++) L.put(ca, v0 - e + i * c, cb, Math.min(mid, v0 - e + (i + 2.2) * c), He + i * B, He + (i + 1) * B, VOX.roofs.tile, -(i % 2 ? 0.045 : 0));   // the far slope still up
+  } else roofOn(L, 0, v0, u1, v1, He, { wall: wallC });
+  if (rule.plain) {                                                 // a parish door: wide, plain, under a wooden lintel, a cross above it
+    const dw = Math.min(1.75 * B, Wn * 0.2), dh = Math.min(He * 0.5, 4.5 * B);
+    L.put(u1, mid - dw, u1 + 0.07, mid + dw, 0, dh, P.door); L.put(u1, mid - dw - B * 0.15, u1 + B * 0.15, mid + dw + B * 0.15, dh, dh + B * 0.3, P.wood);
+    L.put(u1, mid - B * 0.2, u1 + B * 0.15, mid + B * 0.2, dh + B, Math.min(He - B * 0.25, dh + 3.5 * B), P.door); L.put(u1, mid - B * 0.9, u1 + B * 0.15, mid + B * 0.9, dh + 2.1 * B, dh + 2.5 * B, P.door);
+  } else if (rule.rose) {                                           // a smaller portal under a round window
+    portalAt(L, u1, mid, Wn * 0.34, He * 0.6, P);
+    L.put(u1, mid - 1.25 * B, u1 + B * 0.2, mid + 1.25 * B, He * 0.72, He * 0.72 + 2.5 * B, P.stone, -0.03); L.put(u1 + B * 0.2, mid - B * 0.8, u1 + B * 0.22, mid + B * 0.8, He * 0.72 + B * 0.45, He * 0.72 + 2.05 * B, P.dark);
+  } else portalAt(L, u1, mid, Wn * 0.42, He * 0.98, P);
+  if (rule.scaffold) { const s = L.w(u1 * 0.3, v1 + B * 0.6, Math.min(u1 * 0.8, near ? u1 - tw - B : u1), v1 + B * 2.25); scaffold(s[0], s[1], s[2], s[3], He, VOX.props.scaffold); }
+  if (rule.bare && !rule.plain) { L.put(u1, mid - Wn * 0.3, u1 + 0.03, mid + Wn * 0.3, 0, He, P.plaster); const q = L.w(u1 + B * 0.15, v1 - 3.5 * B, L.L, v1 - B * 0.5); stack(q[0], q[1], q[2], q[3], VOX.props.stack, false); }   // plaster still round the portal; cut stone waiting at the corner
+  if (rule.espadana) {                                              // a wall of three bells over the front
+    const hs = Math.max(2, Math.round((Wn / 2 + e) * 0.65 / B)) * B, w = Wn * 0.42, y = He + hs - B;
+    L.put(u1 - B, v0, u1, v1, He, y, wallC, 0.02); L.put(u1 - B, mid - w, u1, mid + w, y, y + 3 * B, wallC, 0.02); L.put(u1 - B, mid - w * 0.5, u1, mid + w * 0.5, y + 3 * B, y + 5 * B, wallC, 0.02);
+    for (const d of [-1, 1]) L.put(u1, mid + d * w * 0.5 - B * 0.4, u1 + 0.02, mid + d * w * 0.5 + B * 0.4, y + B * 0.6, y + 2.4 * B, P.dark);
+    L.put(u1, mid - B * 0.4, u1 + 0.02, mid + B * 0.4, y + 3.4 * B, y + 4.6 * B, P.dark); crossAt(L, u1 - B * 0.5, mid, y + 5 * B, P.door);
+  }
+}
+function buildCivic(p, H, rule) {
+  const P = VOX.props.civic, L = lay(p, 0.1), jit = ((hash(p.sprite) % 3) - 1) * 0.008, wall = rule.wallHex || P[rule.walls || 'white'], pil = P[rule.pillars || 'pillar'], wood = P.wood;
+  const Hb = snapB(Math.max(6 * B, Math.min(H * 0.6, 12 * B))), yb = snapB(Hb * (rule.high ? 0.62 : 0.5)), ad = rule.arcade ? (L.W < 14 * B ? 2 * B : 3 * B) : 0, f = L.W - ad, m = L.L / 2;
+  const open = rule.loggia || rule.gallery, F = rule.arcade && open ? f : L.W;   // the upper floor's front wall
+  const n = Math.max(2, Math.round(L.L / ((rule.high ? 5 : 4) * B))), bw = L.L / n, pw = rule.high ? 1.5 * B : B;
+  L.put(0, 0, L.L, f, 0, Hb, wall, jit); L.put(-0.03, -0.03, L.L + 0.03, f + 0.03, 0, B * 0.5, P.stone_wall, -0.04);
+  const arches = (y0, y1, c, head) => {                             // a row of arches from y0 to y1: pillars, capitals, a head over them, a haunch each side of every opening
+    for (let k = 0; k <= n; k++) {
+      const a = Math.max(0, k * bw - pw / 2), b = Math.min(L.L, k * bw + pw / 2);
+      L.put(a, L.W - pw, b, L.W, y0, y1 - B, c); L.put(a - B * 0.15, L.W - pw - B * 0.15, b + B * 0.15, L.W + B * 0.15, y1 - 1.75 * B, y1 - 1.5 * B, c, -0.05);
+      if (k < n) { L.put(b, L.W - pw, b + B * 0.5, L.W, y1 - 1.5 * B, y1 - B, head); L.put((k + 1) * bw - pw / 2 - B * 0.5, L.W - pw, (k + 1) * bw - pw / 2, L.W, y1 - 1.5 * B, y1 - B, head); }
+    }
+    L.put(0, L.W - pw, L.L, L.W, y1 - B, y1, head, jit); L.put(L.L - pw, f, L.L, L.W - pw, y1 - B, y1, head, jit);
+  };
+  if (rule.arcade) {
+    L.put(0, f, L.L, L.W, 0, B * 0.25, P.paving); arches(B * 0.25, yb, pil, wall);
+    L.put(m - B, f, m + B, f + 0.02, B * 0.25, yb - B * 1.25, P.door);                                   // the door, back under the arcade
+    for (let k = 0; k < n; k++) if (Math.abs((k + 0.5) * bw - m) > 2 * B) L.put((k + 0.5) * bw - B * 0.5, f, (k + 0.5) * bw + B * 0.5, f + 0.02, yb * 0.3, yb * 0.3 + 1.5 * B, P.dark);
+    L.put(0, f, L.L, L.W + (rule.gallery ? B * 0.25 : 0), yb, yb + B * 0.25, rule.gallery ? wood : wall);   // the floor over the arcade
+    if (rule.loggia) { arches(yb + B * 0.25, Hb, pil, wall); if (rule.rail) for (let k = 0; k < n; k++) L.put(k * bw + pw / 2, L.W - B * 0.6, (k + 1) * bw - pw / 2, L.W - B * 0.4, yb + B * 0.25, yb + B * 1.1, wood); }
+    else if (rule.gallery) {                                        // a wooden gallery: posts to the eaves, a rail, a beam under the roof
+      for (let k = 0; k <= n; k++) { const a = Math.min(L.L - B * 0.4, Math.max(0, k * bw - B * 0.2)); L.put(a, L.W - B * 0.15, a + B * 0.4, L.W + B * 0.25, yb + B * 0.25, Hb, wood); }
+      L.put(0, L.W, L.L, L.W + B * 0.2, yb + B * 1.1, yb + B * 1.3, wood, -0.04); L.put(0, L.W, L.L, L.W + B * 0.2, Hb - B * 0.4, Hb, wood, -0.04);
+      for (let u = B * 0.5; u < L.L - B * 0.3; u += B * 0.75) L.put(u, L.W + B * 0.05, u + B * 0.2, L.W + B * 0.2, yb + B * 0.25, yb + B * 1.1, wood, 0.04);
+    } else L.put(0, f, L.L, L.W, yb + B * 0.25, Hb, wall, jit);
+  }
+  for (let k = 0; k < n; k++) {                                     // the upper floor: a door or window to every bay
+    const c = (k + 0.5) * bw, mid = Math.abs(c - m) < bw * 0.6;
+    if (rule.arms && mid && n % 2) continue;
+    if (rule.single) {                                              // one tall floor: a barred window high in each bay, none over the door
+      if (!mid) { L.put(c - B * 0.6, F, c + B * 0.6, F + 0.02, Hb * 0.45, Hb * 0.45 + 2 * B, P.dark); for (const d of [-0.3, 0, 0.3]) L.put(c + d * B - 0.02, F + 0.02, c + d * B + 0.02, F + 0.04, Hb * 0.45, Hb * 0.45 + 2 * B, P.pillar); }
+      continue;
+    }
+    L.put(c - B * 0.5, F, c + B * 0.5, F + 0.02, yb + B * 0.5, Math.min(Hb - B, yb + 2.75 * B), P.dark);
+    if (rule.balconies === 'each') { L.put(c - B, F, c + B, F + B * 0.6, yb + B * 0.25, yb + B * 0.45, wood); L.put(c - B, F + B * 0.45, c + B, F + B * 0.6, yb + B * 0.45, yb + B * 1.2, wood, 0.03); }
+    if (!rule.arcade && !mid) { L.put(c - B * 0.5, F, c + B * 0.5, F + 0.02, yb * 0.35, yb * 0.35 + 1.5 * B, P.dark); if (rule.bars) for (const d of [-0.25, 0.25]) L.put(c + d * B - 0.02, F + 0.02, c + d * B + 0.02, F + 0.04, yb * 0.35, yb * 0.35 + 1.5 * B, P.stone_wall); }
+  }
+  if (!rule.arcade) {                                               // the door on the street: in a stone frame, or a heavy plain one
+    const dw = rule.portal ? B * 1.1 : B * 0.9, dh = Math.min(yb - B * 0.5, 3.5 * B);
+    if (rule.portal) { L.put(m - dw - B * 0.5, F, m + dw + B * 0.5, F + B * 0.3, 0, dh + B * 0.75, P.arms, -0.03); L.put(m - dw - B * 0.75, F, m + dw + B * 0.75, F + B * 0.4, dh + B * 0.75, dh + B, P.arms, -0.06); }
+    L.put(m - dw, F + (rule.portal ? B * 0.3 : 0), m + dw, F + (rule.portal ? B * 0.3 : 0) + 0.02, 0, dh, P.door);
+    if (rule.single) { L.put(m - dw - B * 0.3, F, m + dw + B * 0.3, F + B * 0.15, dh, dh + B * 0.4, P.pillar, -0.05); for (const a of [-0.5, 0.5]) for (const y of [0.25, 0.5, 0.75]) L.put(m + a * dw - 0.03, F + 0.02, m + a * dw + 0.03, F + 0.05, dh * y - 0.03, dh * y + 0.03, P.pillar); }   // a studded door under a stone lintel
+  }
+  if (rule.balconies === 'boxes') for (const d of [-1, 1]) {        // two closed wooden balconies, each under its own strip of tile, either side of the arms
+    const a = d < 0 ? B : m + 1.5 * B, b = d < 0 ? m - 1.5 * B : L.L - B, o = F + B;
+    L.put(a, F, b, o, yb + B * 0.25, yb + B * 0.5, wood); L.put(a, o - B * 0.2, b, o, yb + B * 0.5, yb + B * 1.3, wood, 0.03);
+    for (let u = a; u <= b - B * 0.25 + 1e-6; u += (b - a - B * 0.25) / Math.max(1, Math.round((b - a) / (2 * B)))) L.put(u, o - B * 0.25, u + B * 0.25, o, yb + B * 0.5, Hb - B * 0.75, wood, -0.03);
+    L.put(a - B * 0.25, F, b + B * 0.25, o + B * 0.4, Hb - B * 0.75, Hb - B * 0.4, VOX.roofs.tile); L.put(a - B * 0.25, F, b + B * 0.25, o - B * 0.2, Hb - B * 0.4, Hb, VOX.roofs.tile, -0.045);
+  }
+  if (rule.arms) L.put(m - B * 0.75, F, m + B * 0.75, F + B * 0.15, yb + B * 0.6, Math.min(Hb - B * 0.5, yb + 2.6 * B), P.arms, -0.02);   // the arms, carved in stone
+  for (const fy of rule.single ? [1] : [0, 1]) for (const fv of [0.3, 0.7]) { const v = f * fv, y = fy ? yb + B * 0.5 : yb * 0.35; L.put(L.L, v - B * 0.5, L.L + 0.02, v + B * 0.5, y, y + 1.5 * B, P.dark); }   // the end wall's windows
+  const top = roofOn(L, 0, 0, L.L, L.W, Hb, { hip: rule.hip, wall, jit });
+  if (rule.dormer) { L.put(m - B, L.W - 3.5 * B, m + B, L.W - 1.5 * B, Hb + B, Hb + 2.5 * B, wall); L.put(m - B * 0.4, L.W - 1.5 * B, m + B * 0.4, L.W - 1.5 * B + 0.02, Hb + 1.4 * B, Hb + 2.2 * B, P.dark); L.put(m - 1.25 * B, L.W - 3.75 * B, m + 1.25 * B, L.W - 1.25 * B, Hb + 2.5 * B, Hb + 3 * B, VOX.roofs.tile, -0.03); }
+  if (rule.flag) { const u = m + (rule.dormer ? 0 : L.L * 0.2), v = L.W / 2; L.put(u - B * 0.12, v - B * 0.12, u + B * 0.12, v + B * 0.12, top - B, top + 4 * B, P.door); L.put(u + B * 0.12, v - 0.03, u + 2.4 * B, v + 0.03, top + 2.2 * B, top + 4 * B, P.flag); for (let i = 0; i < 5; i++) { const a = u + B * (0.2 + i * 0.44), h = B * 0.36; L.put(a, v - 0.05, a + B * 0.44, v + 0.05, top + 2.2 * B + i * h, top + 2.2 * B + (i + 1) * h, P.flag_cross); L.put(a, v - 0.05, a + B * 0.44, v + 0.05, top + 4 * B - (i + 1) * h, top + 4 * B - i * h, P.flag_cross); } }
+  if (rule.bellgable) {                                             // the Cabildo's bell: a stone gable on the front eaves, a cross on it
+    L.put(m - 1.5 * B, L.W - B * 0.75, m + 1.5 * B, L.W, Hb, Hb + 3.5 * B, P.stone_wall); L.put(m - B, L.W - B * 0.75, m + B, L.W, Hb + 3.5 * B, Hb + 4.25 * B, P.stone_wall, -0.03);
+    L.put(m - B * 0.7, L.W, m + B * 0.7, L.W + 0.02, Hb + B, Hb + 3 * B, P.dark); L.put(m - B * 0.35, L.W + 0.02, m + B * 0.35, L.W + 0.04, Hb + 1.4 * B, Hb + 2.4 * B, P.bell);
+    crossAt(L, m, L.W - B * 0.4, Hb + 4.25 * B, P.stone_wall);
+  }
+  if (rule.belfry) {                                                // a small bell turret on the ridge, under a pointed cap of tile
+    const v = L.W / 2, y = top - B; L.put(m - B, v - B, m + B, v + B, y, y + 3 * B, wall); L.put(m - B * 0.4, v + B, m + B * 0.4, v + B + 0.02, y + 1.4 * B, y + 2.6 * B, P.dark); L.put(m + B, v - B * 0.4, m + B + 0.02, v + B * 0.4, y + 1.4 * B, y + 2.6 * B, P.dark);
+    L.put(m - B * 0.2, v + B + 0.02, m + B * 0.2, v + B + 0.04, y + 1.6 * B, y + 2.3 * B, P.bell);
+    L.put(m - 1.4 * B, v - 1.4 * B, m + 1.4 * B, v + 1.4 * B, y + 3 * B, y + 3.5 * B, VOX.roofs.tile); L.put(m - B * 0.9, v - B * 0.9, m + B * 0.9, v + B * 0.9, y + 3.5 * B, y + 4 * B, VOX.roofs.tile, -0.045); L.put(m - B * 0.4, v - B * 0.4, m + B * 0.4, v + B * 0.4, y + 4 * B, y + 4.5 * B, VOX.roofs.tile);
+  }
+}
+function buildChurch(p, H, rule) {                                  // with 'house', the Company's: the church keeps the far part of the plot and a white house with balconies stands against its near side
+  if (!rule.house) { buildChurchCore(p, H, rule); return churchExtras(p, H, rule); }
+  const alongX = p.w >= p.d, k = 0.62;
+  const ch = alongX ? { ...p, d: p.d * k, along: true } : { ...p, w: p.w * k, along: false };
+  buildChurchCore(ch, H, rule); churchExtras(ch, H, rule);
+  const ho = alongX ? { ...p, r: p.r + p.d * k, d: p.d * (1 - k), w: p.w * 0.72, along: true, e: 0.05 } : { ...p, c: p.c + p.w * k, w: p.w * (1 - k), d: p.d * 0.72, along: false, e: 0.05 };
+  buildCivic(ho, H * 0.5, { balconies: 'each' });
+}
+function churchExtras(p, H, rule) {                                 // what tells one two-tower church from another: a pediment on columns, spires, little tiled roofs over the side chapels
+  const P = Object.assign({}, VOX.props.church, rule.walls ? { wall: VOX.props.church[rule.walls] } : {}), L = lay(p, 0.1);
+  const tw = snapB(Math.min(Math.max(L.W * 0.3, 3 * B), 10 * B)), Hn = snapB(H * (P.nave || 0.6)), f0 = tw, f1 = L.W - tw, fm = (f0 + f1) / 2, top = Hn + B;
+  if (rule.pediment) {
+    for (let i = 0; i < 3; i++) L.put(L.L - B, f0 + (fm - f0) * i / 3 - (i ? 0 : B * 0.25), L.L + B * 0.3, f1 - (f1 - fm) * i / 3 + (i ? 0 : B * 0.25), top + i * B * 0.75, top + (i + 1) * B * 0.75, P.wall, -0.03 * (i + 1));
+    for (const d of [-1, 1]) L.put(L.L, fm + d * (f1 - fm) * 0.65 - B * 0.25, L.L + B * 0.3, fm + d * (f1 - fm) * 0.65 + B * 0.25, 0, top, P.wall, -0.05);
+  }
+  if (rule.spires) { const Ht = Math.max(snapB(H), Hn + 5 * B); let y = Ht + B * 0.5; for (let w = tw / 2 - B * 0.25; w > B * 0.4; w -= B * 0.75) y += B;
+    for (const v of [L.W - tw / 2, tw / 2]) { L.put(L.L - tw / 2 - B * 0.3, v - B * 0.3, L.L - tw / 2 + B * 0.3, v + B * 0.3, y, y + 2 * B, P.cap, -0.04); L.put(L.L - tw / 2 - B * 0.15, v - B * 0.15, L.L - tw / 2 + B * 0.15, v + B * 0.15, y + 2 * B, y + 3.5 * B, P.cap, -0.07); } }
+  if (rule.chapels) for (let u = 2 * B; u < L.L - tw - 2 * B; u += 4 * B) { L.put(u + B, L.W - B, u + 4 * B, L.W + B * 0.75, Hn * 0.38, Hn * 0.38 + B * 0.5, VOX.roofs.tile); L.put(u + B, L.W - B, u + 4 * B, L.W + B * 0.2, Hn * 0.38 + B * 0.5, Hn * 0.38 + B, VOX.roofs.tile, -0.045); L.put(u + B, L.W - B * 0.5, u + 4 * B, L.W + B * 0.5, 0, Hn * 0.38, P.wall, -0.02); }
+}
+function buildConvent(p, H, rule) {                                 // four wings round a cloister yard, a chapel's bell gable at one corner of the front
+  if (rule.huerta) return buildHuerta(p, H, rule);
+  const P = VOX.props.convent, L = lay(p, 0.1), wd = snapB(Math.min(Math.max(L.W * 0.28, 3 * B), 6 * B));
+  if (L.W - 2 * wd < 3 * B || L.L - 2 * wd < 3 * B) return buildCivic(p, H, {});
+  const jit = ((hash(p.sprite) % 5) - 2) * 0.012, Hc = snapB(H * (P.rise || 0.6));
+  const wing = (u0, v0, u1, v1, along) => { const q = L.w(u0, v0, u1, v1); return roofed(q[0], q[1], q[2], q[3], Hc, 'tile', P.wall, jit, false, { along: along ? L.alongX : !L.alongX }); };
+  wing(0, 0, L.L, wd, true); wing(0, L.W - wd, L.L, L.W, true);
+  wing(0, wd, wd, L.W - wd, false); const Hb = wing(L.L - wd, wd, L.L, L.W - wd, false);
+  L.put(wd, wd, L.L - wd, L.W - wd, 0, B * 0.25, rule.garden ? P.garden : P.yard);                     // the yard: paved, or a kitchen garden
+  const cu = L.L / 2, cv = L.W / 2;
+  if (rule.garden) { for (let k = 0; k < 4; k++) L.put(cu + ((k & 1) ? B * 0.5 : -1.75 * B), cv + ((k & 2) ? B * 0.5 : -1.75 * B), cu + ((k & 1) ? 1.75 * B : -B * 0.5), cv + ((k & 2) ? 1.75 * B : -B * 0.5), B * 0.25, B * 0.75, P.plants, (k % 2) * 0.04); }
+  else { L.put(cu - B, cv - B, cu + B, cv + B, B * 0.25, B, P.stone); L.put(cu - B * 0.5, cv - B * 0.5, cu + B * 0.5, cv + B * 0.5, B, B * 1.1, '#3f8fb8'); }
+  for (let u = wd + B; u < L.L - wd - B; u += 2 * B) { L.put(u, L.W - wd - B * 0.25, u + B * 0.5, L.W - wd, 0, snapB(Hb * 0.6), P.stone); L.put(u, wd, u + B * 0.5, wd + B * 0.25, 0, snapB(Hb * 0.6), P.stone); }   // the cloister's posts
+  for (let u = 2 * B; u < L.L - 2 * B; u += 3 * B) L.put(u, L.W, u + B * 0.75, L.W + 0.02, Hb * 0.5, Hb * 0.5 + 1.25 * B, P.dark);   // small high windows on the street
+  L.put(L.L / 2 - B, L.W, L.L / 2 + B, L.W + 0.02, 0, Math.min(4 * B, Hb * 0.7), P.door);
+  if (rule.nobell) return;
+  const g0 = L.W - wd, top = Hc + 3 * B;                             // the bell gable, on the end the camera sees
+  L.put(L.L - B * 0.5, g0, L.L, L.W, 0, top, P.wall, jit + 0.03); L.put(L.L - B * 0.5, g0 + B, L.L, L.W - B, top, top + B, P.wall, jit + 0.03);
+  L.put(L.L, (g0 + L.W) / 2 - B * 0.5, L.L + 0.02, (g0 + L.W) / 2 + B * 0.5, top - 2 * B, top - B * 0.5, P.dark);
+  crossAt(L, L.L - B * 0.25, (g0 + L.W) / 2, top + B, P.door);
+}
+/* The harbour */
+function cratesAt(x, z, y, P) {                                     // three crates, two below and one on them
+  box(x, y, z, x + 1.5 * B, y + 1.5 * B, z + 1.5 * B, P.wood, 0.02); box(x + 1.75 * B, y, z + B * 0.25, x + 3 * B, y + 1.25 * B, z + 1.5 * B, P.wood, -0.03);
+  box(x + B * 0.75, y + 1.5 * B, z + B * 0.25, x + 2 * B, y + 2.5 * B, z + 1.25 * B, P.wood, 0.05);
+  box(x, y + B * 0.9, z + 1.5 * B, x + 1.5 * B, y + B * 1.1, z + 1.5 * B + 0.02, P.band); box(x + B * 0.75, y + B * 1.9, z + 1.25 * B, x + 2 * B, y + B * 2.1, z + 1.25 * B + 0.02, P.band);
+}
+function barrelAt(x, z, y, P, j = 0) {                              // a cask on end: round as blocks allow (its corners cut), two hoops, a lid
+  const s = B * 1.25, c = B * 0.28, h = B * 2;
+  box(x + c, y, z, x + s - c, y + h, z + s, P.wood, j); box(x, y, z + c, x + s, y + h, z + s - c, P.wood, j);
+  for (const f of [0.2, 0.7]) { box(x + c - 0.01, y + h * f, z - 0.01, x + s - c + 0.01, y + h * f + B * 0.2, z + s + 0.01, P.hoop); box(x - 0.01, y + h * f, z + c - 0.01, x + s + 0.01, y + h * f + B * 0.2, z + s - c + 0.01, P.hoop); }
+  box(x + c, y + h, z + c, x + s - c, y + h + 0.02, z + s - c, P.wood, j + 0.1);
+}
+function buildQuay(p) {                                             // a plank deck on piles, bollards along one edge, a few crates
+  const P = VOX.props.quay, x0 = p.c + 0.05, x1 = p.c + p.w - 0.05, z0 = p.r + 0.05, z1 = p.r + p.d - 0.05, y = (P.deck_blocks || 2) * B, alongX = p.w >= p.d;
+  for (let x = x0; x < x1 - 1e-6; x += B) box(x, y - B * 0.5, z0, Math.min(x1, x + B), y, z1, P.plank, ((Math.round(x / B) % 3) - 1) * 0.025);
+  const n = Math.max(1, Math.round((x1 - x0) / (3 * B)));
+  for (let k = 0; k <= n; k++) for (const z of [z0, z1 - B * 0.5]) { const x = x0 + (x1 - x0 - B * 0.5) * k / n; box(x, -0.5, z, x + B * 0.5, y + (z === z0 ? 0 : B * 0.75), z + B * 0.5, P.pile); }
+  cratesAt(alongX ? x0 + (x1 - x0) * 0.3 : (x0 + x1) / 2 - 1.5 * B, alongX ? (z0 + z1) / 2 - B : z0 + (z1 - z0) * 0.3, y, VOX.props.crates);
+}
+function buildCrane(p, H, rule) {                                   // the treadwheel crane: a timber frame, the great wheel on it, the jib, a load on the rope. With 'legs', the cabria: three legs meeting over the load
+  const P = VOX.props.crane, cx = p.c + p.w / 2, cz = p.r + p.d / 2, top = clampH(H, P), t = B * 0.5, crate = VOX.props.crates.wood;
+  if (rule.legs) {
+    for (const [dx, dz] of [[-1, 0.6], [1, 0.6], [0, -1]]) for (let i = 0; i < 5; i++) { const f = 1 - i / 5, x = cx + dx * 1.75 * B * f, z = cz + dz * 1.75 * B * f; box(x - t / 2, top * i / 5, z - t / 2, x + t / 2, top * (i + 1) / 5 + 0.02, z + t / 2, P.wood, (i % 2) * 0.03 - (dz < 0 ? 0.05 : 0)); }
+    box(cx - t, top, cz - t, cx + t, top + t, cz + t, P.rope, -0.1); box(cx - 0.03, B * 1.75, cz + B * 0.3, cx + 0.03, top, cz + B * 0.36, P.rope); box(cx - B * 0.6, B * 0.5, cz - B * 0.3, cx + B * 0.6, B * 1.75, cz + B * 0.9, crate, 0.04);
+    return;
+  }
+  const fh = 3 * B, s = 1.4 * B, wy = fh + B * 0.4, r = Math.min(1.75 * B, (top - wy) / 2), z0 = cz + s - B * 0.2, z1 = cz + s + B * 0.4;
+  for (const a of [-1, 1]) for (const b of [-1, 1]) box(cx + a * s - t / 2, 0, cz + b * s - t / 2, cx + a * s + t / 2, fh, cz + b * s + t / 2, P.wood);
+  box(cx - s - t, fh, cz - s - t, cx + s + t, wy, cz + s + t, P.wheel, -0.04);
+  for (const b of [-1, 1]) box(cx - s, fh * 0.45, cz + b * s - 0.05, cx + s, fh * 0.6, cz + b * s + 0.05, P.wood, -0.05);
+  box(cx - r * 0.45, wy, z0, cx + r * 0.45, wy + 2 * r, z1, P.wheel); box(cx - r, wy + r * 0.55, z0, cx + r, wy + r * 1.45, z1, P.wheel); box(cx - r * 0.8, wy + r * 0.2, z0, cx + r * 0.8, wy + r * 1.8, z1, P.wheel, 0.03);   // the wheel, on edge toward the eye
+  box(cx - r * 0.9, wy + r - B * 0.12, z1, cx + r * 0.9, wy + r + B * 0.12, z1 + 0.02, P.wood, -0.06); box(cx - B * 0.12, wy + r * 0.1, z1, cx + B * 0.12, wy + r * 1.9, z1 + 0.02, P.wood, -0.06); box(cx - B * 0.3, wy + r - B * 0.3, z1, cx + B * 0.3, wy + r + B * 0.3, z1 + 0.05, P.wood, -0.1);
+  for (let i = 0; i < 5; i++) box(cx + s * 0.5 + i * B * 0.75, wy + B * 0.5 + i * B * 0.55, cz - t / 2, cx + s * 0.5 + (i + 1) * B * 0.75 + 0.05, wy + B + i * B * 0.55, cz + t / 2, P.wood, -0.03);   // the jib
+  const jx = cx + s * 0.5 + 4.6 * B * 0.75, jy = wy + B * 0.5 + 4 * B * 0.55;
+  box(jx - 0.03, B * 2, cz - 0.03, jx + 0.03, jy, cz + 0.03, P.rope); box(jx - B * 0.6, B * 0.75, cz - B * 0.6, jx + B * 0.6, B * 2, cz + B * 0.6, crate, 0.03);
+}
+function buildShipyard(p, H) {                                      // a hull on the stocks: keel, stem and stern posts, ribs, the lower planks on, props, timber by
+  const P = VOX.props.shipyard, L = lay(p, 0.15), c = L.W * 0.45, hw = Math.min(L.W * 0.3, 2.5 * B), u0 = B, u1 = L.L - B, top = Math.min(snapB(H * 0.6), 5 * B);
+  L.put(0, 0, L.L, L.W, 0, B * 0.25, P.slip);
+  for (let u = 0; u < L.L - 1e-6; u += 3 * B) L.put(u, c - hw - B, u + B * 0.5, c + hw + B, B * 0.25, B * 0.5, P.wood, -0.05);            // the stocks
+  L.put(u0, c - B * 0.25, u1, c + B * 0.25, B * 0.5, B, P.wood, -0.03); L.put(u1 - B * 0.5, c - B * 0.25, u1, c + B * 0.25, B, top + B, P.wood, -0.03); L.put(u0, c - B * 0.25, u0 + B * 0.5, c + B * 0.25, B, top + B * 0.5, P.wood, -0.03);
+  for (let u = u0 + B; u < u1 - B + 1e-6; u += 1.5 * B) {
+    const s = Math.min(1, Math.min(u - u0, u1 - u) / (2.5 * B)), w = hw * (0.55 + 0.45 * s);
+    for (const d of [-1, 1]) { L.put(u, c + d * w - B * 0.15, u + B * 0.3, c + d * w + B * 0.15, B, top, P.rib); L.put(u, Math.min(c, c + d * w), u + B * 0.3, Math.max(c, c + d * w), B * 0.75, B, P.rib); }
+  }
+  for (let i = 0; i < 4; i++) L.put(u0 + B * (1.5 + i * 0.7), c + hw - B * 0.05, u1 - B * (1.5 + i * 1.5), c + hw + B * 0.2, B + i * B * 0.7, B + (i + 1) * B * 0.7, P.plank, (i % 2) * 0.05);   // the lower strakes on, on the side that is seen
+  L.put(u1, c - B * 0.25, u1 + B * 0.5, c + B * 0.25, top * 0.6, top + 1.5 * B, P.wood, -0.03);   // the stem, raking forward
+  for (let u = u0 + 2 * B; u < u1 - B; u += 4 * B) L.put(u, c + hw + B * 0.2, u + B * 0.3, c + hw + B * 1.2, B * 0.25, 2 * B, P.wood);     // props
+  if (L.W - c - hw > 3.5 * B) { const s = L.w(B, L.W - 2.5 * B, Math.min(L.L - B, 6 * B), L.W - B * 0.5); stack(s[0], s[1], s[2], s[3], VOX.props.stack, true); }
+}
+/* The small things on a square or a quay */
+function buildCannon(p) {                                           // with its shot piled by it
+  const x = p.c + p.w / 2, z = p.r + p.d / 2, G = VOX.props.cannon; cannonAt(x, z, 0, true, G);
+  for (const [a, b, y] of [[0, 0, 0], [0.35, 0, 0], [0.17, 0.3, 0], [0.17, 0.12, 0.3]]) box(x + B * (0.6 + a), y * B, z + B * (1 + b), x + B * (0.9 + a), (y + 0.3) * B, z + B * (1.3 + b), G.barrel);
+}
+function buildCart(p) {                                             // a bed with low sides, two wheels, two shafts, a load
+  const P = VOX.props.cart, cx = p.c + p.w / 2, cz = p.r + p.d / 2;
+  box(cx - 1.5 * B, B, cz - B, cx + 1.5 * B, B * 1.25, cz + B, P.wood); box(cx - 1.5 * B, B * 1.25, cz - B, cx + 1.5 * B, B * 1.9, cz - B * 0.8, P.wood, -0.04); box(cx - 1.5 * B, B * 1.25, cz + B * 0.8, cx + 1.5 * B, B * 1.9, cz + B, P.wood, -0.04);
+  for (const d of [-1, 1]) { box(cx - B * 0.85, 0, cz + d * B * 1.1 - B * 0.12, cx + B * 0.85, B * 1.7, cz + d * B * 1.1 + B * 0.12, P.wheel); box(cx + 1.5 * B, B * 0.9, cz + d * B * 0.7 - B * 0.1, cx + 3 * B, B * 1.1, cz + d * B * 0.7 + B * 0.1, P.wood, -0.06); }
+  box(cx - B, B * 1.25, cz - B * 0.6, cx + B * 0.4, B * 1.8, cz + B * 0.6, P.load);
+}
+function buildCrates(p) { cratesAt(p.c + p.w / 2 - 1.5 * B, p.r + p.d / 2 - B * 0.75, 0, VOX.props.crates); }
+function buildBarrels(p) {                                          // two casks on end and one on its side
+  const P = VOX.props.barrels, x = p.c + p.w / 2, z = p.r + p.d / 2, c = B * 0.28, s = B * 1.25;
+  barrelAt(x - 1.5 * B, z - 1.4 * B, 0, P); barrelAt(x + B * 0.1, z - 1.5 * B, 0, P, 0.03);
+  box(x - 1.2 * B, c, z + B * 0.2, x + B * 0.9, s - c, z + B * 0.2 + s, P.wood, -0.03); box(x - 1.2 * B, 0, z + B * 0.2 + c, x + B * 0.9, s, z + B * 0.2 + s - c, P.wood, -0.03);
+  for (const f of [0.2, 0.75]) box(x - 1.2 * B + 2.1 * B * f, -0.01, z + B * 0.2 + c - 0.01, x - 1.2 * B + 2.1 * B * f + B * 0.2, s + 0.01, z + B * 0.2 + s - c + 0.01, P.hoop);
+}
+function buildAnchor(p) {                                           // an anchor stood up in the sand: shank, wooden stock under the ring, arms curving up to their flukes, a coil of rope
+  const P = VOX.props.anchor, x = p.c + p.w / 2, z = p.r + p.d / 2, t = B * 0.3, h = 3.5 * B;
+  box(x - t / 2, B * 0.3, z - t / 2, x + t / 2, h, z + t / 2, P.iron); box(x - B * 0.3, h, z - t / 2, x + B * 0.3, h + B * 0.5, z + t / 2, P.iron, 0.05);
+  box(x - 1.25 * B, h - B * 0.6, z - t * 0.6, x + 1.25 * B, h - B * 0.3, z + t * 0.6, P.wood);
+  box(x - 1.1 * B, B * 0.3, z - t / 2, x + 1.1 * B, B * 0.6, z + t / 2, P.iron);
+  for (const d of [-1, 1]) { box(x + d * 1.1 * B - t / 2, B * 0.3, z - t / 2, x + d * 1.1 * B + t / 2, B * 1.1, z + t / 2, P.iron); box(x + d * 1.4 * B - t / 2, B * 0.9, z - t * 0.8, x + d * 1.4 * B + t / 2, B * 1.6, z + t * 0.8, P.iron, 0.05); box(x + d * 1.25 * B - t / 2, B * 0.9, z - t / 2, x + d * 1.4 * B, B * 1.1, z + t / 2, P.iron); }
+  box(x - B * 0.2, 0, z + B * 0.6, x + 1.4 * B, B * 0.3, z + 1.5 * B, P.rope); box(x + B * 0.1, 0, z + B * 0.4, x + 1.1 * B, B * 0.3, z + 1.7 * B, P.rope); box(x + B * 0.3, B * 0.3, z + B * 0.75, x + B * 0.9, B * 0.5, z + 1.35 * B, P.rope, -0.05);
+}
+function buildBarricade(p) {                                        // the trench of pipes: wine casks stood in a row and filled with earth
+  const P = VOX.props.barrels, alongX = p.w >= p.d, len = alongX ? p.w : p.d, n = Math.max(2, Math.floor(len / (1.5 * B)));
+  for (let k = 0; k < n; k++) {
+    const a = (alongX ? p.c : p.r) + (len - 1.25 * B) * k / (n - 1), m = (alongX ? p.r + p.d / 2 : p.c + p.w / 2) - B * 0.6, x = alongX ? a : m, z = alongX ? m : a;
+    barrelAt(x, z, 0, P, ((k % 3) - 1) * 0.03); box(x + B * 0.15, B * 1.75, z + B * 0.15, x + B * 1.1, B * 1.95, z + B * 1.1, P.earth);
+  }
+  for (let k = 0; k < n; k++) {                                     // earth thrown up behind the casks, stakes set before them
+    const a = (alongX ? p.c : p.r) + (len - 1.25 * B) * k / (n - 1), m = alongX ? p.r + p.d / 2 : p.c + p.w / 2;
+    if (alongX) { box(a, 0, m - 1.6 * B, a + 1.4 * B, B * 0.5, m - B * 0.6, P.earth, -0.03); box(a + B * 0.4, 0, m + B, a + B * 0.65, B * (0.9 + (k % 2) * 0.4), m + 1.25 * B, VOX.props.fence.wood); }
+    else { box(m - 1.6 * B, 0, a, m - B * 0.6, B * 0.5, a + 1.4 * B, P.earth, -0.03); box(m + B, 0, a + B * 0.4, m + 1.25 * B, B * (0.9 + (k % 2) * 0.4), a + B * 0.65, VOX.props.fence.wood); }
+  }
+}
+function wellAt(L, u, v, stone, wood) {                           // a small well: a stone ring, water, a beam on two posts
+  L.put(u - B * 0.75, v - B * 0.75, u + B * 0.75, v + B * 0.75, 0, B, stone); L.put(u - B * 0.45, v - B * 0.45, u + B * 0.45, v + B * 0.45, B, B * 1.05, '#3f8fb8');
+  L.put(u - B * 0.95, v - B * 0.1, u - B * 0.75, v + B * 0.1, 0, 2.5 * B, wood); L.put(u + B * 0.75, v - B * 0.1, u + B * 0.95, v + B * 0.1, 0, 2.5 * B, wood); L.put(u - B * 0.95, v - B * 0.1, u + B * 0.95, v + B * 0.1, 2.5 * B, 2.7 * B, wood);
+}
+function bellcoteAt(L, u, v0, v1, y, h, P) {                        // a slab of wall over a gable end with a bell in it and a cross on it; the face at u is seen
+  const c = (v0 + v1) / 2; L.put(u - B * 0.6, v0, u, v1, y, y + h, P.wall, 0.02); L.put(u - B * 0.6, v0 + B * 0.4, u, v1 - B * 0.4, y + h, y + h + B * 0.6, P.wall, 0.02);
+  L.put(u, c - B * 0.45, u + 0.02, c + B * 0.45, y + h * 0.3, y + h * 0.85, P.dark); L.put(u + 0.02, c - B * 0.22, u + 0.04, c + B * 0.22, y + h * 0.45, y + h * 0.75, '#b08a3a');
+  crossAt(L, u - B * 0.3, c, y + h + B * 0.6, P.door);
+}
+function buildHuerta(p, H) {                                        // the convent with its kitchen garden: a long house with a wooden gallery, a bell over one end, beds, trees and a well inside a low wall
+  const P = VOX.props.convent, L = lay(p, 0.1), hd = snapB(Math.max(3 * B, L.W * 0.36)), Hc = snapB(Math.min(Math.max(H * 0.55, 6 * B), 9 * B)), yb = snapB(Hc / 2), wood = P.wood, e = L.L - 2 * B;
+  L.put(0, 0, L.L, hd, 0, Hc, P.wall);
+  L.put(0, hd, e, hd + B, yb, yb + B * 0.25, wood); L.put(0, hd + B * 0.8, e, hd + B, yb + B, yb + B * 1.2, wood, -0.04);
+  for (let u = 0; u <= e - B * 0.3 + 1e-6; u += (e - B * 0.3) / Math.max(1, Math.round(e / (3 * B)))) L.put(u, hd + B * 0.7, u + B * 0.3, hd + B, 0, Hc, wood);
+  for (let u = 1.5 * B; u < e - B; u += 3 * B) { L.put(u - B * 0.4, hd, u + B * 0.4, hd + 0.02, yb + B * 0.4, yb + 2 * B, P.dark); L.put(u - B * 0.4, hd, u + B * 0.4, hd + 0.02, B * 0.3, 2 * B, P.dark); }
+  const top = roofOn(L, 0, 0, L.L, hd + B, Hc, { wall: P.wall });
+  bellcoteAt(L, L.L, (hd + B) / 2 - B, (hd + B) / 2 + B, top - B, 3 * B, P); L.put(L.L, hd / 2 - B * 0.6, L.L + 0.02, hd / 2 + B * 0.6, 0, 2.5 * B, P.door);
+  const g0 = hd + 1.5 * B;
+  L.put(0, g0, L.L, L.W, 0, B * 0.2, P.earth); L.put(0, L.W - B * 0.5, L.L, L.W, 0, 1.5 * B, P.wall, -0.03); L.put(0, g0, B * 0.5, L.W, 0, 1.5 * B, P.wall, -0.03); L.put(L.L - B * 0.5, g0, L.L, L.W, 0, 1.5 * B, P.wall, -0.03);
+  for (let u = 1.5 * B; u < L.L * 0.6; u += 2 * B) for (let v = g0 + B; v < L.W - 2.5 * B; v += 2.5 * B) L.put(u, v, u + 1.25 * B, v + 1.75 * B, B * 0.2, B * 0.55, P.plants, (Math.round((u + v) / B) % 2) * 0.05);
+  for (const f of [0.72, 0.88]) { const u = L.L * f, v = g0 + (L.W - g0) * 0.35; L.put(u - B * 0.2, v - B * 0.2, u + B * 0.2, v + B * 0.2, 0, 2.5 * B, VOX.trees.trunk); L.put(u - B, v - B, u + B, v + B, 2 * B, 4 * B, VOX.trees.leaves, f > 0.8 ? 0.03 : 0); }
+  wellAt(L, L.L * 0.8, L.W - 2.5 * B, P.stone, wood);
+}
+function buildLazaret(p) {                                          // the lepers' hospital: one long low house with a porch on posts, a bell over one end, a fenced yard with its well
+  const P = VOX.props.convent, L = lay(p, 0.1), bd = snapB(Math.max(3 * B, L.W * 0.4)), Hc = 4 * B, wood = P.wood, n = Math.max(2, Math.round(L.L / (3 * B)));
+  L.put(0, 0, L.L, bd, 0, Hc, P.wall); L.put(0, bd, L.L, bd + 2 * B, 0, B * 0.25, P.yard);
+  for (let k = 0; k <= n; k++) { const u = (L.L - B * 0.4) * k / n; L.put(u, bd + 1.6 * B, u + B * 0.4, bd + 2 * B, 0, Hc, wood); }
+  for (let k = 0; k < n; k++) { const u = L.L * (k + 0.5) / n; L.put(u - B * 0.4, bd, u + B * 0.4, bd + 0.02, k % 2 ? B : 0.25 * B, k % 2 ? 2.5 * B : 2.75 * B, k % 2 ? P.dark : P.door); }
+  const top = roofOn(L, 0, 0, L.L, bd + 2 * B, Hc, { wall: P.wall });
+  bellcoteAt(L, L.L, (bd + 2 * B) / 2 - B, (bd + 2 * B) / 2 + B, top - B, 2.5 * B, P);
+  L.put(L.L, bd / 2 - B * 0.6, L.L + 0.02, bd / 2 + B * 0.6, 0, 2.5 * B, P.door);
+  for (let u = 0; u < L.L - B * 0.2; u += B * 1.25) L.put(u, L.W - B * 0.3, u + B * 0.25, L.W, 0, 1.5 * B - (Math.round(u / B) % 2) * B * 0.25, wood);
+  for (let v = bd + 2.5 * B; v < L.W; v += B * 1.25) L.put(0, v, B * 0.25, v + B * 0.3, 0, 1.5 * B, wood);
+  L.put(0, L.W - B * 0.2, L.L, L.W - B * 0.1, B * 0.8, B, wood, -0.04);
+  if (L.W - bd > 6 * B) wellAt(L, 2.5 * B, L.W - 2.5 * B, P.stone, wood);
+}
+function buildCastle(p, H) {                                        // the castle as its picture has it: a mound, a square of curtain wall, a bastion pushed out at each corner with its gun and sentry box, the flag in the yard, a ramp to the gate
+  const P = VOX.props.bastion, x0 = p.c + 0.05, x1 = p.c + p.w - 0.05, z0 = p.r + 0.05, z1 = p.r + p.d - 0.05, top = clampH(H * (P.rise || 0.6), P);
+  const g = 3 * B, bs = Math.max(5 * B, Math.min(x1 - x0, z1 - z0) * 0.3), h = B * 0.5, md = 3 * B;
+  for (let i = 0; i < 4; i++) box(x0 - (3 - i) * B * 0.75, i * md / 4, z0 - (3 - i) * B * 0.75, x1 + (3 - i) * B * 0.75, (i + 1) * md / 4, z1 + (3 - i) * B * 0.75, P.earth, -0.035 * i);   // the mound, in four steps, wider than the walls
+  const [a0, c0, a1, c1] = battered(x0 + g, z0 + g, x1 - g, z1 - g, top, P), y = top + B * 0.5;
+  box(a0 + B, y, c0 + B, a1 - B, y + 0.02, c1 - B, P.floor); crenels(a0, c0, a1, c1, y, B, P.stone);
+  for (const [bx, bz, sx, sz] of [[x0 + h, z0 + h, 1, 1], [x1 - h - bs, z0 + h, -1, 1], [x0 + h, z1 - h - bs, 1, -1], [x1 - h - bs, z1 - h - bs, -1, -1]]) {
+    const q = battered(bx, bz, bx + bs, bz + bs, top, P);
+    box(q[0] + B, y, q[1] + B, q[2] - B, y + 0.02, q[3] - B, P.floor); crenels(q[0], q[1], q[2], q[3], y, B, P.stone);
+    garitaAt(sx > 0 ? q[0] + B : q[2] - B, sz > 0 ? q[1] + B : q[3] - B, y + B * 0.5, P);
+    cannonAt((q[0] + q[2]) / 2, (q[1] + q[3]) / 2, y, sz > 0, VOX.props.cannon);
+  }
+  const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, F = VOX.props.civic;
+  box(cx - B * 0.15, y, cz - B * 0.15, cx + B * 0.15, y + 7 * B, cz + B * 0.15, P.pole); box(cx + B * 0.15, y + 5 * B, cz - 0.03, cx + 2.75 * B, y + 7 * B, cz + 0.03, F.flag);
+  for (let i = 0; i < 5; i++) { const a = cx + B * (0.15 + i * 0.52), h = B * 0.4; box(a, y + 5 * B + i * h, cz - 0.05, a + B * 0.52, y + 5 * B + (i + 1) * h, cz + 0.05, F.flag_cross); box(a, y + 7 * B - (i + 1) * h, cz - 0.05, a + B * 0.52, y + 7 * B - i * h, cz + 0.05, F.flag_cross); }
+  box(cx - 1.25 * B, h, z1 - g, cx + 1.25 * B, snapB(top * 0.6), z1 - g + 0.03, P.dark); box(cx - 1.75 * B, snapB(top * 0.6), z1 - g, cx + 1.75 * B, snapB(top * 0.6) + B * 0.5, z1 - g + B * 0.25, P.cordon);
+  for (let i = 0; i < 3; i++) box(cx - 1.5 * B, 0, z1 - g + i * B, cx + 1.5 * B, h + (2 - i) * B * 0.3, z1 - g + (i + 1) * B, P.cordon, -0.03 * i);   // the ramp
+}
+function buildBattery(p) {                                          // the low battery: a ring of grey stone with its corners cut, guns in the openings, a guardhouse under tile, shot piled
+  const P = VOX.props.bastion, G = VOX.props.cannon, x0 = p.c + 0.08, x1 = p.c + p.w - 0.08, z0 = p.r + 0.08, z1 = p.r + p.d - 0.08, c = Math.min(x1 - x0, z1 - z0) * 0.22, h = 2 * B, st = P.battery;
+  box(x0 + c, 0, z0, x1 - c, h, z1, st, -0.03); box(x0, 0, z0 + c, x1, h, z1 - c, st, -0.03); box(x0 + c / 2, 0, z0 + c / 2, x1 - c / 2, h, z1 - c / 2, st, -0.03);
+  box(x0 + c + B, h, z0 + B, x1 - c - B, h + 0.03, z1 - B, P.floor); box(x0 + B, h, z0 + c + B, x1 - B, h + 0.03, z1 - c - B, P.floor);
+  for (let x = x0 + c; x < x1 - c - 1e-6; x += 3 * B) { const b = Math.min(x1 - c, x + 2 * B); box(x, h, z0, b, h + 1.5 * B, z0 + B, st); box(x, h, z1 - B, b, h + 1.5 * B, z1, st); }
+  for (let z = z0 + c; z < z1 - c - 1e-6; z += 3 * B) { const b = Math.min(z1 - c, z + 2 * B); box(x0, h, z, x0 + B, h + 1.5 * B, b, st); box(x1 - B, h, z, x1, h + 1.5 * B, b, st); }
+  for (const [a, b] of [[x0 + c / 2, z0 + c / 2], [x1 - c / 2 - 1.5 * B, z0 + c / 2], [x0 + c / 2, z1 - c / 2 - 1.5 * B], [x1 - c / 2 - 1.5 * B, z1 - c / 2 - 1.5 * B]]) box(a, h, b, a + 1.5 * B, h + 1.5 * B, b + 1.5 * B, st, 0.02);
+  const gx = x0 + (x1 - x0) * 0.5, gz = z0 + (z1 - z0) * 0.3;
+  box(gx - 1.5 * B, h, gz - 1.5 * B, gx + 1.5 * B, h + 3 * B, gz + 1.5 * B, P.white); box(gx - B * 0.4, h, gz + 1.5 * B, gx + B * 0.4, h + 2 * B, gz + 1.5 * B + 0.02, P.dark);
+  box(gx - 2 * B, h + 3 * B, gz - 2 * B, gx + 2 * B, h + 3.5 * B, gz + 2 * B, VOX.roofs.tile); box(gx - 1.25 * B, h + 3.5 * B, gz - 1.25 * B, gx + 1.25 * B, h + 4 * B, gz + 1.25 * B, VOX.roofs.tile, -0.045); box(gx - B * 0.5, h + 4 * B, gz - B * 0.5, gx + B * 0.5, h + 4.5 * B, gz + B * 0.5, VOX.roofs.tile);
+  cannonAt(x0 + (x1 - x0) * 0.3, z1 - 2.75 * B, h, false, G); cannonAt(x0 + (x1 - x0) * 0.7, z1 - 2.75 * B, h, false, G); cannonAt(x1 - 2.75 * B, z0 + (z1 - z0) * 0.6, h, true, G);
+  for (const [a, b, y] of [[0, 0, 0], [0.4, 0, 0], [0.2, 0.35, 0], [0.2, 0.15, 0.3]]) box(gx + B * (2.2 + a), h + y * B, gz + B * b, gx + B * (2.5 + a), h + (y + 0.3) * B, gz + B * (0.3 + b), G.barrel);
+}
+const SHAPES = { ruintower: buildRuinTower, wreck: buildWreck, burntshed: buildBurntShed, row: buildRow, friary: buildFriary, castle: buildCastle, battery: buildBattery, lazaret: buildLazaret, bastion: buildBastion, garita: buildGarita, tower: buildTower, gate: buildGate, rampart: buildRampart, church: buildChurch, cathedral: buildCathedral, civic: buildCivic, convent: buildConvent,
+  quay: buildQuay, crane: buildCrane, shipyard: buildShipyard, cannon: buildCannon, cart: buildCart, crates: buildCrates, barrels: buildBarrels, anchor: buildAnchor, barricade: buildBarricade,
+  stall: buildStall, sacks: buildSacks, fountain: buildFountain, lantern: buildLantern, column: buildColumn, well: buildWell, cross: buildCross, fence: buildFence, vats: buildVats, shed: buildShed, ruin: buildRuin, works: buildWorks, rubble: buildRubble, stack: buildStack, scaffold: buildScaffold };  // voxels.json kinds.rules -> 'shape'
+function mover(kind, n0, p) {                                       // what was just built moves: its boxes leave the still city for the moving mesh
+  const mine = boxes.splice(n0); if (!mine.length) return;
+  movers.push([kind, dynBoxes.length, mine.length, hash(p.sprite + ':' + p.c + ',' + p.r) % 6283 / 1000, Math.max(...mine.map(b => b[4]))]);
+  for (const b of mine) dynBoxes.push(b);
+}
+function buildPlacements() {
+  if (!MAP.wall_runs || MAP.wall_runs.some(r => r && r.length)) for (const g of MAP.gates || []) { const x = g[0] * VS + 0.5, z = g[1] * VS + 0.5; lamp(x - 0.1, 1.3, z - 0.1, x + 0.1, 1.55, z + 0.1, (g[0] * 31 + g[1]) % 1000, true); }   // a torch at each gate, once the wall stands
+  for (const p of MAP.placements || []) {
+    const sp = SPR[p.sprite];
+    if (!sp || sp.kind === 'people') continue;
+    const H = heightOf(p, sp);
+    const shape = SHAPES[ruleFor(p.sprite).shape];
+    if (shape) {
+      shape(p, H, ruleFor(p.sprite));
+      const NL = (VOX.weather || {}).night || {}, salt = hash(p.sprite + ':' + p.c + ',' + p.r) % 1000, cx = p.c + p.w / 2, z1 = p.r + p.d;
+      if (!p.stage && new RegExp(NL.door_lights || '^(taberna|posada|meson|cabildo|aduana|hospital|convento|portales|bodega)').test(p.sprite)) lamp(cx - 0.08, 0.62, z1 - 0.02, cx + 0.08, 0.8, z1 + 0.1, salt, true);   // a lantern hung by the door
+      else if (new RegExp(NL.torches || '^(muelle|garita)').test(p.sprite)) lamp(cx - 0.08, 0.5, z1 - 0.3, cx + 0.08, 0.68, z1 - 0.14, salt, true);   // a torch at the pier's end, at the sentry box
+    }
+    else if (p.ship || sp.kind === 'ships') { const n0 = boxes.length; buildShip(p, H); mover('ship', n0, p); }
+    else if (/objects/.test(sp.kind || '') && !/^(andamio|boqueron|galera|trinchera|escombros|solar|pozo_grande|catedral_obra|empalizada)/.test(p.sprite)) { const n0 = boxes.length; buildProp(p, sp, H); if (p.sprite === 'ceiba' || p.sprite === 'palma') mover('tree', n0, p); }
+    else {
+      const n0 = lamps.length, NL = (VOX.weather || {}).night || {}, h = hash(p.sprite + ':' + p.c + ',' + p.r), home = !p.stage || p.stage === 'descuidada';
+      buildHouse(p, sp, ruleFor(p.sprite), H);
+      const inn = home && new RegExp(NL.door_lights || '^(taberna|posada|meson|cabildo|aduana|hospital|convento|portales|bodega)').test(p.sprite);
+      const lit = home && /^(lime|stone)$/.test(ruleFor(p.sprite).body || 'lime') && (h >>> 3) % 100 < (NL.lit_share == null ? 0.5 : NL.lit_share) * 100;
+      if (inn || (lit && lamps.length === n0)) { const K0 = VOX.kit || {}, e = K0.inset == null ? 0.18 : K0.inset, cx = p.c + p.w / 2 + 0.3, z1 = p.r + p.d - e; lamp(cx - 0.07, 0.6, z1 + 0.02, cx + 0.07, 0.76, z1 + 0.14, h % 1000, true); }   // an inn keeps a lantern by its door; so does a house with someone home and no window on the street
+    }
+  }
+}
+function buildCity(groundDone) {
+  boxes.length = 0; lamps.length = 0; lampsDirty = true; dynBoxes.length = 0; movers.length = 0;
+  const tb0 = performance.now();
+  if (!groundDone) buildGround();
+  const tb1 = performance.now();
+  buildPlacements();
+  const tb2 = performance.now();
+  if (cityMesh) { scene.remove(cityMesh); cityMesh.geometry.dispose(); cityMesh.material.dispose(); }
+  const geo = new THREE.BoxGeometry(1, 1, 1);
+  const mat = clouded(new THREE.MeshLambertMaterial({ vertexColors: false }));
+  cityMesh = new THREE.InstancedMesh(geo, mat, boxes.length);
+  const m = new THREE.Matrix4(), col = new THREE.Color();
+  boxes.forEach((b, i) => {
+    const [x0, y0, z0, x1, y1, z1, c, jit] = b;
+    m.makeScale(Math.max(1e-3, x1 - x0), Math.max(1e-3, y1 - y0), Math.max(1e-3, z1 - z0));
+    m.setPosition((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
+    cityMesh.setMatrixAt(i, m);
+    col.set(c); if (jit) col.offsetHSL(0, 0, jit);
+    cityMesh.setColorAt(i, col);
+  });
+  cityMesh.castShadow = true; cityMesh.receiveShadow = true;
+  scene.add(cityMesh);
+  if (moverMesh) { scene.remove(moverMesh); moverMesh.geometry.dispose(); moverMesh.material.dispose(); }
+  moverMesh = new THREE.InstancedMesh(geo, clouded(new THREE.MeshLambertMaterial({ vertexColors: false })), Math.max(1, dynBoxes.length));
+  dynBoxes.forEach((b, i) => { col.set(b[6]); if (b[7]) col.offsetHSL(0, 0, b[7]); moverMesh.setColorAt(i, col); });
+  moverMesh.count = dynBoxes.length; moverMesh.castShadow = true; moverMesh.receiveShadow = true; moverMesh.frustumCulled = false;
+  scene.add(moverMesh); updateMovers(0, true);
+  // the sea beyond the map, a block under the street
+  if (!scene.getObjectByName('sea')) {
+    const sea = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000), clouded(new THREE.MeshLambertMaterial({ color: (VOX.ground['0'] || ['#2f7fa8'])[0] })));
+    sea.name = 'sea'; sea.rotation.x = -Math.PI / 2; sea.position.set(COLS / 2, -B - 0.01, ROWS / 2); sea.receiveShadow = true;
+    scene.add(sea);
+  }
+  const span = Math.max(COLS, ROWS);
+  const sd = (Q.get('sun') || '').split(',').map(Number).filter(x => !isNaN(x)), SD = new THREE.Vector3(...(sd.length === 3 ? sd : VOX.light.sun_dir || [0.35, 0.9, 0.6])).normalize().multiplyScalar(span * 1.14);   // where the sun stands (light.sun_dir; ?sun=x,y,z to try another)
+  sun.position.set(COLS / 2 + SD.x, SD.y, ROWS / 2 + SD.z);
+  sun.target.position.set(COLS / 2, 0, ROWS / 2);
+  sun.castShadow = SHADOW_MODE !== 'off';
+  /* Crisp shadows (Daniel, 2026-12-16; the approved concept's are sharp, ours were a blur): the shadow's picture is
+     spent on the built town alone, not on the whole map and its sea, and it is as large as the machine and the data
+     allow. It is drawn once, so its size costs memory, not time. */
+  const SH = VOX.light.shadows || {}, size = Math.min(parseInt(Q.get('smap') || '0') || SH.map || 4096, renderer.capabilities.maxTextureSize || 4096);
+  if (sun.shadow.mapSize.x !== size) { sun.shadow.mapSize.set(size, size); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
+  sun.shadow.radius = SH.radius == null ? 1 : SH.radius;
+  const sc = sun.shadow.camera;
+  let bx0 = Infinity, bx1 = -Infinity, bz0 = Infinity, bz1 = -Infinity;
+  for (const p of MAP.placements || []) { if (!SPR[p.sprite] || SPR[p.sprite].kind === 'people') continue; bx0 = Math.min(bx0, p.c); bx1 = Math.max(bx1, p.c + p.w); bz0 = Math.min(bz0, p.r); bz1 = Math.max(bz1, p.r + p.d); }
+  if (SH.fit === false || Q.get('sfit') === '0' || !(bx1 > bx0)) { sc.left = -span * 0.75; sc.right = span * 0.75; sc.top = span * 0.75; sc.bottom = -span * 0.75; sc.near = 1; sc.far = span * 3; }
+  else {
+    const pad = SH.pad == null ? 8 : SH.pad, view = new THREE.Matrix4().lookAt(sun.position, sun.target.position, new THREE.Vector3(0, 1, 0)).setPosition(sun.position).invert(), q = new THREE.Vector3();
+    let l = Infinity, r = -Infinity, b = Infinity, t = -Infinity, n = Infinity, f = -Infinity;
+    for (const x of [bx0 - pad, bx1 + pad]) for (const z of [bz0 - pad, bz1 + pad]) for (const y of [-1, 16]) { q.set(x, y, z).applyMatrix4(view); l = Math.min(l, q.x); r = Math.max(r, q.x); b = Math.min(b, q.y); t = Math.max(t, q.y); n = Math.min(n, -q.z); f = Math.max(f, -q.z); }
+    sc.left = l; sc.right = r; sc.bottom = b; sc.top = t; sc.near = Math.max(1, n - 5); sc.far = f + 5;
+    window.__shadow = { size, texel: [+( (r - l) / size).toFixed(3), +((t - b) / size).toFixed(3)] };   // tiles a texel, across and up (read by tests)
+  }
+  sc.updateProjectionMatrix();
+  sun.shadow.bias = SH.bias == null ? -0.0004 : SH.bias; sun.shadow.normalBias = SH.normal_bias == null ? 0.03 : SH.normal_bias;
+  renderer.shadowMap.needsUpdate = true;                           // with 'redraw: once', the only time the city's shadow is drawn
+  window.__rebuild = Object.assign(window.__rebuild || {}, { ground: groundDone ? (window.__rebuild || {}).ground : Math.round(tb1 - tb0), places: Math.round(tb2 - tb1), mesh: Math.round(performance.now() - tb2), boxes: boxes.length });   // what a redraw of the map costs, in ms (read by tests)
+}
+
+/* ---------------------------------------------------------------- box people (ruling V18) */
+/* A person is a small tree of joints, kept out of the scene; the boxes hanging from it are all drawn as one instanced
+   mesh, one draw call for everybody (plan section 13: one mesh a box was about 900 draw calls with the city in view). */
+let partsOut = null, peopleMesh = null, peopleDirty = true;
+const pMat = new THREE.Matrix4(), pCol = new THREE.Color();
+function part(w, h, d, c, y) {
+  const o = new THREE.Object3D(); o.position.y = y; o.userData = { size: new THREE.Vector3(w, h, d), colour: c };
+  partsOut.push(o); return o;
+}
+function updatePeople() {
+  if (peopleDirty) {                                               // somebody new: count the boxes and colour them
+    let n = 0; for (const a of actors.values()) n += a.g.userData.parts.length;
+    if (!peopleMesh || peopleMesh.instanceMatrix.count < n) {
+      if (peopleMesh) { scene.remove(peopleMesh); peopleMesh.geometry.dispose(); peopleMesh.material.dispose(); }
+      const g = new THREE.BoxGeometry(1, 1, 1); g.translate(0, -0.5, 0);   // a box hangs from its top, as a limb from its joint
+      peopleMesh = new THREE.InstancedMesh(g, clouded(new THREE.MeshLambertMaterial()), Math.max(1024, n * 2));
+      peopleMesh.frustumCulled = false; peopleMesh.castShadow = !SHADOW_ONCE;
+      scene.add(peopleMesh);
+    }
+    let i = 0; for (const a of actors.values()) for (const p of a.g.userData.parts) peopleMesh.setColorAt(i++, pCol.set(p.userData.colour));
+    peopleMesh.count = n; if (peopleMesh.instanceColor) peopleMesh.instanceColor.needsUpdate = true;
+    peopleDirty = false;
+  }
+  let i = 0; const goIn = (((VOX.weather || {}).rain || {}).go_in || 0) * RAIN;
+  for (const a of actors.values()) {
+    a.g.updateMatrixWorld(true);
+    const inside = a.in = !a.house && (a.salt % 100) / 100 < goIn;   // in a squall most of the townsfolk go in (the 2D view's rule); heads of house keep to their errands
+    for (const p of a.g.userData.parts) { pMat.copy(p.matrixWorld).scale(p.userData.size); if (inside) pMat.makeScale(0, 0, 0); peopleMesh.setMatrixAt(i++, pMat); }
+  }
+  peopleMesh.instanceMatrix.needsUpdate = true;
+}
+
+function makePerson(kind, name) {
+  const P = VOX.people, cols = P[kind] || P.default, skin = P.skin[hash(name) % P.skin.length];
+  const h = VOX.scale.person_height, g = new THREE.Group(), parts = partsOut = [];
+  const legH = 0.40 * h, bodyH = 0.36 * h, headH = 0.20 * h;
+  // pivots: a limb hangs from its joint, so a swing turns it about the hip or the shoulder
+  const hipL = new THREE.Group(), hipR = new THREE.Group(), shL = new THREE.Group(), shR = new THREE.Group();
+  hipL.position.set(-0.075 * h, legH, 0); hipR.position.set(0.075 * h, legH, 0);
+  hipL.add(part(0.12 * h, legH, 0.13 * h, cols[1], 0)); hipR.add(part(0.12 * h, legH, 0.13 * h, cols[1], 0));
+  const top = legH + bodyH;
+  shL.position.set(-0.2 * h, top - 0.02 * h, 0); shR.position.set(0.2 * h, top - 0.02 * h, 0);
+  shL.add(part(0.1 * h, 0.34 * h, 0.11 * h, cols[0], 0)); shR.add(part(0.1 * h, 0.34 * h, 0.11 * h, cols[0], 0));
+  g.add(hipL, hipR, shL, shR, part(0.3 * h, bodyH, 0.17 * h, cols[0], top));
+  g.add(part(0.2 * h, headH, 0.19 * h, skin, top + headH));
+  if (cols[2]) { g.add(part(0.34 * h, 0.03 * h, 0.32 * h, cols[2], top + headH + 0.03 * h)); g.add(part(0.2 * h, 0.08 * h, 0.19 * h, cols[2], top + headH + 0.11 * h)); }
+  g.userData = { hipL, hipR, shL, shR, parts, top: top + headH + 0.12 * h };
+  return g;
+}
+
+const actors = new Map();                                          // name -> actor
+
+/* The city's shadow is drawn once (studio/voxels.json, light.shadows), so a person casts none: each gets a dark disc
+   under the feet instead, all of them one instanced mesh and one draw call. */
+let SHADOW_MODE = 'once', SHADOW_ONCE = true, blobs = null;
+const blobM = new THREE.Matrix4();
+function updateBlobs() {
+  if (!SHADOW_ONCE) return;
+  if (!blobs || blobs.instanceMatrix.count < actors.size) {
+    const S = (VOX.light.shadows || {}).blob || {}, r = (S.size || 0.8) * VOX.scale.person_height / 2;
+    if (blobs) { scene.remove(blobs); blobs.geometry.dispose(); blobs.material.map.dispose(); blobs.material.dispose(); }
+    const g = new THREE.PlaneGeometry(2 * r, 2 * r); g.rotateX(-Math.PI / 2);
+    const cv = document.createElement('canvas'); cv.width = cv.height = 64;      // a round patch that fades to nothing at its edge
+    const cx = cv.getContext('2d'), fade = cx.createRadialGradient(32, 32, 32 * (S.core == null ? 0.35 : S.core), 32, 32, 32);
+    fade.addColorStop(0, 'rgba(255,255,255,1)'); fade.addColorStop(1, 'rgba(255,255,255,0)');
+    cx.fillStyle = fade; cx.fillRect(0, 0, 64, 64);
+    blobs = new THREE.InstancedMesh(g, new THREE.MeshBasicMaterial({ color: S.color || '#22323c', map: new THREE.CanvasTexture(cv), transparent: true, opacity: S.opacity == null ? 0.4 : S.opacity, depthWrite: false }), Math.max(256, actors.size * 2));
+    blobs.frustumCulled = false; blobs.renderOrder = 1;
+    scene.add(blobs);
+  }
+  let i = 0;
+  for (const a of actors.values()) { blobM.makeTranslation(a.x, a.in ? -50 : 0.02, a.z); blobs.setMatrixAt(i++, blobM); }
+  blobs.count = i; blobs.instanceMatrix.needsUpdate = true;
+}
+function makeActor(name, kind, at, house) {
+  const g = makePerson(kind, name);
+  const a = { name, kind, g, x: at[0] + 0.5, z: at[1] + 0.5, path: [], plan: [], wait: 0, salt: hash(name), house,
+              speed: house ? 2.2 : 1.1, moving: 0, tag: null, bubble: null, bubbleUntil: 0 };
+  g.position.set(a.x, 0, a.z);
+  peopleDirty = true;
+  if (house) {
+    a.tag = document.createElement('div'); a.tag.className = 'tag'; a.tag.textContent = name; $('labels').appendChild(a.tag);
+  }
+  actors.set(name, a);
+  return a;
+}
+function spawnCrowd() {
+  for (let i = 0; i < CROWD && walkList.length; i++) {
+    const kinds = ['vecino', 'campesino', 'artesano', 'vecino', 'mercader'];
+    const idx = walkList[(rand() * walkList.length) | 0];
+    makeActor('·' + i, kinds[i % kinds.length], [idx % COLS, (idx / COLS) | 0], false);
+  }
+}
+function wander(a, now) {                                          // the crowd: a short walk to somewhere near
+  for (let k = 0; k < 12; k++) {
+    const idx = walkList[(rand() * walkList.length) | 0], c = idx % COLS, r = (idx / COLS) | 0;
+    if (Math.abs(c - a.x) + Math.abs(r - a.z) > 24) continue;
+    a.path = findPath([Math.floor(a.x), Math.floor(a.z)], [c, r], a.salt);
+    break;
+  }
+  a.wait = now + 2000 + rand() * 6000;
+}
+
+function applyState(s, first) {
+  state = s;
+  if (s.map_rev && s.map_rev !== mapRev) { reloadMap(); }
+  const now = performance.now();
+  for (const ag of s.agents || []) {
+    let a = actors.get(ag.name);
+    const home = vis(ag.home, hash(ag.name)), target = vis(ag.target, hash(ag.name + s.turn));
+    if (!a) a = makeActor(ag.name, ag.kind, home, true);
+    a.home = home; a.errand = ag.errand; a.doing = ag.doing; a.plan = [];
+    if (first) continue;
+    if (ag.errand !== 'work' && ag.errand !== 'home') {
+      a.plan.push({ to: target, dwell: SPEED * 180 + rand() * 1500 });
+      a.plan.push({ to: home, dwell: 0 });
+      a.wait = now + rand() * SPEED * 120;
+    } else a.plan.push({ to: home, dwell: 0 });
+  }
+  if (!actors.has('El Gobernador') && s.palace) makeActor('El Gobernador', 'gobernador', vis(s.palace, 1), true);
+  const forced = Q.get('season'), W = s.weather || {};                // two lights, dry and rainy (Daniel, 2026-12-16: this is the Caribbean, not four seasons): rainy from the calendar's season light.rainy_from on. ?season=dry|rainy to look at one
+  seasonForced = forced === 'dry' || forced === 'rainy' ? forced : '';
+  seasonRainy = (W.season || 1) >= (VOX.light.rainy_from || 3); squalls = W.rain || [];
+  pickLight(first);
+  renderHud();
+  takeThoughts(s.thoughts);
+}
+/* The follow camera (plan step 2.5; key c, or ?follow=1): the eye goes down to the street and keeps with one head of
+   house: whoever spoke last, once the one it is with has had the time in camera.dwell_s; with nobody speaking, a head
+   of house who is out on an errand. It moves the eye and what it looks at by the same step, so turning and zooming by
+   hand still work while it follows. */
+let glide = null;
+let follow = false, followed = null, followedSpoke = false, followSince = 0, speaker = null, speakerAt = 0;
+function setFollow(on) {
+  follow = on; followed = null; glide = null;
+  document.body.classList.toggle('following', on);
+  if (!on) renderHud();
+}
+function pickFollowed(now) {
+  const C = VOX.camera || {}, dwell = (C.dwell_s || 8) * 1000;
+  const fresh = speaker && speaker !== followed && now - speakerAt < 30000;
+  if (followed && now - followSince < dwell && !(fresh && !followedSpoke)) return;   // a line just said takes the eye at once from one who said nothing; one who spoke keeps the stay
+  let next = null, spoke = false;
+  if (fresh) { next = speaker; spoke = true; }
+  else if (!followed || (!followed.path.length && now - followSince > 3 * dwell)) {   // nobody new has spoken: a head of house who is out walking, else any head of house; never one of the nameless crowd
+    const heads = [...actors.values()].filter(a => a.house), out = heads.filter(a => a.path.length);
+    next = out.length ? out[Math.floor(now / dwell) % out.length] : (followed || heads[0] || null);
+  }
+  if (next && next !== followed) {
+    followedSpoke = spoke;
+    if (spoke && SHOT !== 'follow') next.bubbleUntil = now + (C.bubble_s || 9) * 1000;   // the line stays up for its whole time from when the eye arrives
+    const first = !followed;
+    followed = next; followSince = now;
+    if (first) {                                                    // the first one is a cut: the eye comes down to the street
+      controls.target.set(next.x, 0.6, next.z);
+      camera.position.copy(controls.target).addScaledVector(new THREE.Vector3(1, C.height || 0.7, 1).normalize(), C.distance || 11);
+      glide = null;
+    } else {                                                        // after that the eye glides to the next one, however far (Daniel, 2026-12-16), rising over the roofs on the way
+      const dist = Math.hypot(next.x - controls.target.x, next.z - controls.target.z);
+      glide = { x: controls.target.x, z: controls.target.z, t0: now, lift: 0,
+                dur: Math.max(C.glide_min_s || 1.2, Math.min(C.glide_max_s || 6, dist / (C.glide_speed || 30))) * 1000,
+                arc: Math.min(C.glide_lift_max || 60, dist * (C.glide_lift || 0.3)) };
+      followSince = now + glide.dur;                               // the stay, and the line's time, count from when the eye arrives
+      if (spoke && SHOT !== 'follow') next.bubbleUntil = followSince + (C.bubble_s || 9) * 1000;
+    }
+    renderHud();
+  }
+}
+function updateFollow(dt, now) {
+  pickFollowed(now);
+  if (!followed) return;
+  let dx, dz;
+  if (glide) {                                                      // a glide starts slowly and ends slowly, in a time set by its length
+    const u = Math.min(1, (now - glide.t0) / glide.dur), e = u * u * (3 - 2 * u), lift = glide.arc * Math.sin(Math.PI * u);
+    dx = glide.x + (followed.x - glide.x) * e - controls.target.x; dz = glide.z + (followed.z - glide.z) * e - controls.target.z;
+    camera.position.y += lift - glide.lift; glide.lift = lift;
+    if (u >= 1) glide = null;
+  } else {
+    const k = 1 - Math.exp(-dt * ((VOX.camera || {}).ease || 3));
+    dx = (followed.x - controls.target.x) * k; dz = (followed.z - controls.target.z) * k;
+  }
+  controls.target.x += dx; controls.target.z += dz; camera.position.x += dx; camera.position.z += dz;
+}
+/* Day light from the turn's season (plan step 2.5): light.seasons in studio/voxels.json gives each season its sky, haze,
+   sun and strengths; the light eases to them. The sun does not move, so the city's shadow is not drawn again. */
+const lightGoal = { skyLight: new THREE.Color(), sky: new THREE.Color(), fog: new THREE.Color(), sun: new THREE.Color(), ambient: new THREE.Color(), sunPower: 2.2, skyPower: 1.1, on: false };
+let seasonNow = '', seasonForced = '', seasonRainy = false, squalls = [];
+function pickLight(at_once) {                                      // the rainy light in the rainy season, and under a squall in any season
+  const key = seasonForced || (seasonRainy || RAIN > ((VOX.weather || {}).rain || {}).grey_from ? 'rainy' : 'dry');
+  if (key !== seasonNow) setSeason(key, at_once);
+}
+/* Rain, wind and waves (the 2D stream view's effects, docs/FX_PLAN.md stages 1 and 4, in this view): the same wind
+   (windAt) and the same squalls (the state's weather, [start, end, strength] as shares of the turn's day) as
+   /spectate, so the two views rain at the same moment. A squall brings the rainy light, slanted streaks round what
+   the eye looks at, and people who hurry; on the sea, glints come and go and drift with the wind. Numbers are in
+   studio/voxels.json under 'weather'. ?rain=0..1 holds a strength, to look at it; a fixed shot has no rain unless asked. */
+const RAIN_FORCED = Q.get('rain');
+let RAIN = 0, WIND = 0.5, rainMesh = null, rainSeed = null, glintMesh = null, glints = [];
+const m4 = new THREE.Matrix4(), q0 = new THREE.Quaternion(), vP = new THREE.Vector3(), vS = new THREE.Vector3();
+function windAt(t) {
+  const base = 0.5 + 0.2 * Math.sin(t / 41000) + 0.12 * Math.sin(t / 13300 + 1.7);
+  const gust = Math.pow(Math.max(0, Math.sin(t / 5300 + 0.4 * Math.sin(t / 17000))), 6) * 0.3;
+  return Math.max(0, Math.min(1, base + gust));
+}
+function rainAt(p) {                                                // how hard it rains now, 0..1: each squall builds and dies over a few hundredths of the day
+  let r = 0;
+  for (const [a, b, k] of squalls) { const ramp = Math.min(1, (p - a + 0.03) / 0.03, (b + 0.03 - p) / 0.03); if (ramp > 0) r = Math.max(r, k * ramp); }
+  return r;
+}
+function initWeather() {
+  const Wd = VOX.weather || {}, R = Wd.rain || {}, V = Wd.waves || {};
+  const n = R.streaks || 1800, g = new THREE.BufferGeometry();
+  rainSeed = new Float32Array(n * 3); for (let i = 0; i < n * 3; i++) rainSeed[i] = Math.random();
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 6), 3).setUsage(THREE.DynamicDrawUsage));
+  rainMesh = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: R.color || '#dfe8f2', transparent: true, opacity: 0, depthWrite: false, fog: false }));
+  rainMesh.frustumCulled = false; rainMesh.visible = false; scene.add(rainMesh);
+  const want = V.glints || 900; glints = [];
+  let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;   // the same places on every load, so two pictures of the water compare
+  for (let k = 0; k < want; k++) glints.push({ x: rnd(), z: rnd(), ph: rnd(), len: 0.5 + rnd() * 0.9, sp: 0.7 + rnd() * 0.6 });
+  glintMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.02, 1), new THREE.MeshBasicMaterial({ color: V.color || '#cfe6f2', transparent: true, opacity: V.opacity == null ? 0.55 : V.opacity, depthWrite: false }), Math.max(1, glints.length));
+  glintMesh.frustumCulled = false; scene.add(glintMesh);
+}
+function updateWeather(dt, now) {
+  if (!rainMesh) initWeather();
+  const Wd = VOX.weather || {}, R = Wd.rain || {}, V = Wd.waves || {};
+  WIND = SHOT ? 0.5 : windAt(now);                                  // a fixed shot has a fixed wind
+  const p = DAYP = DAY_FORCED != null ? Math.max(0, Math.min(1, +DAY_FORCED || 0)) : (SHOT ? 0.4 : paused ? DAYP : Math.min(1, (now - turnStart) / (SPEED * 1000)));   // a pause keeps the hour it was (it flashed to midday: studio QA)
+  const rainGoal = RAIN_FORCED != null ? Math.max(0, Math.min(1, +RAIN_FORCED || 0)) : (SHOT ? 0 : rainAt(p));
+  RAIN = RAIN_FORCED != null || SHOT ? rainGoal : RAIN + (rainGoal - RAIN) * Math.min(1, dt / (R.build_s || 2.5));   // a squall builds and dies over a few seconds, so the streets empty one by one (it came in a third of a second: studio QA, 2026-12-16)
+  pickLight(false);
+  rainMesh.visible = RAIN > 0.01;
+  if (rainMesh.visible) {                                           // streaks in a box round what the eye looks at, sized by how far the eye stands
+    const n = rainSeed.length / 3, show = Math.max(1, Math.floor(n * RAIN)), a = rainMesh.geometry.attributes.position, P = a.array;
+    const dist = camera.position.distanceTo(controls.target), S = Math.max(14, Math.min(R.box_max || 700, dist * 1.5)), Hh = Math.min(S * 0.75, R.height_max || 40), len = Math.max(Hh, S * 0.5) * (R.length || 0.04);   // wide enough to cover the picture from high up, never a tall leaning column (studio QA, 2026-12-16)
+    const slant = (R.slant || 0.15) + (R.slant_wind || 0.45) * WIND, fall = now / 1000 * (R.fall || 1.7), cx = controls.target.x, cz = controls.target.z;
+    for (let i = 0; i < show; i++) {
+      const f = 1 - ((rainSeed[i * 3 + 1] + fall * (0.8 + 0.4 * rainSeed[i * 3 + 2])) % 1), y = f * Hh;
+      const x = cx + (rainSeed[i * 3] - 0.5) * S - slant * (y - Hh / 2), z = cz + (rainSeed[i * 3 + 2] - 0.5) * S, o = i * 6;
+      P[o] = x; P[o + 1] = y; P[o + 2] = z; P[o + 3] = x - slant * len; P[o + 4] = y + len; P[o + 5] = z;
+    }
+    a.needsUpdate = true; rainMesh.geometry.setDrawRange(0, show * 2);
+    rainMesh.material.opacity = (R.opacity || 0.5) * (0.5 + 0.5 * RAIN) * (1 - 0.5 * NIGHT);
+  }
+  const per = (V.period_s || 2.6) * 1000, drift = (V.drift || 0.5) * (0.3 + WIND), y = (VOX.ground['0'] || [0, -1])[1] * B + 0.012, wide = V.width || 0.12;
+  const gd = camera.position.distanceTo(controls.target), GS = Math.max(V.box_min || 40, Math.min(V.box_max || 260, gd * 1.8)), gx = controls.target.x, gz = controls.target.z, big = Math.max(1, GS / 90);
+  for (let i = 0; i < glints.length; i++) {                         // a glint grows, drifts downwind and dies, then comes again; they lie on the water round what the eye looks at, each at a place of its own that does not move with the eye
+    const G = glints[i], u = (((SHOT ? 0 : now) / per) * G.sp + G.ph) % 1;   // a fixed shot holds them, so two pictures of the water compare
+    const x = gx + ((G.x * GS - gx) % GS + GS) % GS - GS / 2, z = gz + ((G.z * GS - gz) % GS + GS) % GS - GS / 2;
+    const wet = x < 0 || z < 0 || x >= COLS || z >= ROWS || tileAt(Math.floor(x), Math.floor(z)) === T.WATER, k = wet ? Math.sin(Math.PI * u) : 0;
+    vP.set(x + drift * u, y, z); vS.set(Math.max(0.001, G.len * k * big), 1, Math.max(0.001, wide * k * big));
+    glintMesh.setMatrixAt(i, m4.compose(vP, q0, vS));
+  }
+  glintMesh.instanceMatrix.needsUpdate = true;
+  glintMesh.material.opacity = (V.opacity == null ? 0.55 : V.opacity) * (1 - 0.6 * NIGHT);
+}
+function setSeason(n, at_once) {
+  const L = VOX.light, S = ((L.seasons || {})[String(n)]) || {};
+  seasonNow = n;
+  lightGoal.sky.set(S.sky || L.sky); lightGoal.skyLight.set(S.sky_light || S.sky || L.sky); lightGoal.fog.set(S.fog || L.fog); lightGoal.sun.set(S.sun || L.sun); lightGoal.ambient.set(S.ambient || L.ambient);
+  lightGoal.sunPower = S.sun_power == null ? 2.2 : S.sun_power; lightGoal.skyPower = S.sky_power == null ? 1.1 : S.sky_power; lightGoal.on = true;
+  if (at_once) easeLight(1);
+}
+const dayNow = { skyLight: new THREE.Color(), sky: new THREE.Color(), fog: new THREE.Color(), sun: new THREE.Color(), ambient: new THREE.Color(), sunPower: 2.2, skyPower: 1.1, on: false };
+const nightCol = { sky: new THREE.Color(), fog: new THREE.Color(), sun: new THREE.Color(), ambient: new THREE.Color() };
+function easeLight(k) {                                             // the day's light eases to the season's; the night is laid over it by how dark it is (NIGHT, 0..1)
+  if (!lightGoal.on) return;
+  if (!dayNow.on) { k = 1; dayNow.on = true; }
+  dayNow.sky.lerp(lightGoal.sky, k); dayNow.skyLight.lerp(lightGoal.skyLight, k); dayNow.fog.lerp(lightGoal.fog, k); dayNow.sun.lerp(lightGoal.sun, k); dayNow.ambient.lerp(lightGoal.ambient, k);
+  dayNow.sunPower += (lightGoal.sunPower - dayNow.sunPower) * k; dayNow.skyPower += (lightGoal.skyPower - dayNow.skyPower) * k;
+  const N = (VOX.weather || {}).night || {}, n = NIGHT;
+  nightCol.sky.set(N.sky || '#0b1030'); nightCol.fog.set(N.fog || '#0d1330'); nightCol.sun.set(N.moon || '#8fa4d8'); nightCol.ambient.set(N.ambient || '#1a2038');
+  scene.background.copy(dayNow.sky).lerp(nightCol.sky, n); if (scene.fog) scene.fog.color.copy(dayNow.fog).lerp(nightCol.fog, n);
+  sun.color.copy(dayNow.sun).lerp(nightCol.sun, n); hemi.color.copy(dayNow.skyLight).lerp(nightCol.sun, n);   // 'sky_light': what the sky throws down, which is the colour of every shadow on the ground; the sky's own blue made them green-grey (studio QA, 2026-12-16)
+  hemi.groundColor.copy(dayNow.ambient).lerp(nightCol.ambient, n);
+  sun.intensity = dayNow.sunPower + ((N.moon_power == null ? 0.45 : N.moon_power) - dayNow.sunPower) * n;
+  hemi.intensity = dayNow.skyPower + ((N.sky_power == null ? 0.5 : N.sky_power) - dayNow.skyPower) * n;
+}
+/* Night (the 2D view's, docs/FX_PLAN.md stage 4): over the last part of the turn's day the light goes to a blue
+   moonlight, and lights come on: a window in the houses where someone is home, and the lanterns, which flicker.
+   They go out at dawn, in the first part of the next day. ?day=0..1 holds a moment of the day, to look at it. */
+let stallsAt = null, stallsRev = null;
+function stallsMid() {
+  if (stallsRev !== MAP.rev) { const S = (MAP.placements || []).filter(p => /^puesto/.test(p.sprite)); stallsRev = MAP.rev; stallsAt = S.length ? [S.reduce((a, p) => a + p.c + p.w / 2, 0) / S.length, S.reduce((a, p) => a + p.r + p.d / 2, 0) / S.length] : null; }
+  return stallsAt;
+}
+function placeNear() {                                              // for the sound (the 2D view's rule): how near what the eye looks at is to the harbour and to the market, 0..1, fainter from high up, and on which side of the picture each lies
+  const lm = MAP.landmarks || {}, dist = camera.position.distanceTo(controls.target), vw = Math.max(12, dist * 1.2), zf = Math.max(0.3, Math.min(1, 1 - (dist - 30) / 220)), out = {};
+  for (const [k, key] of [['harbour', 'dock'], ['market', 'market']]) {
+    const st = k === 'market' ? stallsMid() : null, q = lm[key]; if (!q && !st) { out[k] = 0; out[k + 'Pan'] = 0; continue; }
+    const x = st ? st[0] : q[0] * VS, z = st ? st[1] : q[1] * VS;   // the market is where the stalls stand (the 2D view's rule), else the map's mark
+    out[k] = zf * Math.max(0, Math.min(1, 1.25 - Math.hypot(x - controls.target.x, z - controls.target.z) / (vw * 0.55)));
+    out[k + 'Pan'] = Math.max(-1, Math.min(1, v3.set(x, 0, z).project(camera).x));
+  }
+  return out;
+}
+const DAY_FORCED = Q.get('day');
+let moverMesh = null, splashMesh = null, splashes = [];
+function updateMovers(now, still) {                                 // ships ride the swell; trees lean with the wind, the crown more than the trunk (the 2D view's, FX plan stage 1)
+  if (!moverMesh) return;
+  const Mv = (VOX.weather || {}).movers || {}, bob = still ? 0 : (Mv.bob == null ? 0.05 : Mv.bob), lean = still ? 0 : (Mv.lean == null ? 0.05 : Mv.lean) + (Mv.lean_wind == null ? 0.16 : Mv.lean_wind) * WIND, swing = still ? 0 : (Mv.sway == null ? 0.025 : Mv.sway) + (Mv.sway_wind == null ? 0.06 : Mv.sway_wind) * WIND;
+  for (const [kind, i0, n, salt, top] of movers) {
+    const dy = kind === 'ship' ? Math.sin(now / 900 + salt) * bob : 0, sway = kind === 'tree' ? lean + swing * (0.6 * Math.sin(now / 800 + salt) + 0.4 * Math.sin(now / 330 + salt * 2.3)) : 0;   // a lean with the wind, and a swing about it that the eye can see (Daniel, 2026-12-16: "I do not yet see trees moving")
+    for (let i = i0; i < i0 + n; i++) {
+      const b = dynBoxes[i], yc = (b[1] + b[4]) / 2, f = top > 0 ? Math.max(0, yc / top) : 0;
+      vP.set((b[0] + b[3]) / 2 + sway * f * f * top, yc + dy, (b[2] + b[5]) / 2); vS.set(Math.max(1e-3, b[3] - b[0]), Math.max(1e-3, b[4] - b[1]), Math.max(1e-3, b[5] - b[2]));
+      moverMesh.setMatrixAt(i, m4.compose(vP, q0, vS));
+    }
+  }
+  moverMesh.instanceMatrix.needsUpdate = true;
+}
+function updateSplashes(now) {                                      // where the rain lands: a small pale square that opens and is gone, on the ground and on the sea
+  const R = (VOX.weather || {}).rain || {}, want = R.splashes == null ? 500 : R.splashes;
+  if (!splashMesh) {
+    for (let k = 0; k < want; k++) splashes.push([Math.random(), Math.random(), Math.random(), 0.7 + Math.random() * 0.6]);
+    splashMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.01, 1), new THREE.MeshBasicMaterial({ color: R.color || '#dfe8f2', transparent: true, opacity: 0.45, depthWrite: false }), Math.max(1, want));
+    splashMesh.frustumCulled = false; scene.add(splashMesh);
+  }
+  splashMesh.visible = RAIN > 0.05; splashMesh.material.opacity = 0.45 * (1 - 0.75 * NIGHT);
+  if (!splashMesh.visible) return;
+  const show = Math.max(1, Math.floor(splashes.length * RAIN)), dist = camera.position.distanceTo(controls.target), S = Math.max(10, Math.min(90, dist * 1.1)), gx = controls.target.x, gz = controls.target.z;
+  const sea = (VOX.ground['0'] || [0, -1])[1] * B + 0.014, size = (R.splash == null ? 0.16 : R.splash) * Math.max(1, S / 40);
+  for (let i = 0; i < show; i++) {
+    const P = splashes[i], u = ((now / 420) * P[3] + P[2]) % 1, x = gx + ((P[0] * S - gx) % S + S) % S - S / 2, z = gz + ((P[1] * S - gz) % S + S) % S - S / 2;
+    const wet = x < 0 || z < 0 || x >= COLS || z >= ROWS || tileAt(Math.floor(x), Math.floor(z)) === T.WATER, k = Math.max(0.001, size * u * (1 - u) * 4);
+    vP.set(x, wet ? sea : 0.03, z); vS.set(k, 1, k); splashMesh.setMatrixAt(i, m4.compose(vP, q0, vS));
+  }
+  splashMesh.count = show; splashMesh.instanceMatrix.needsUpdate = true;
+}
+let NIGHT = 0, DAYP = 0.4, lampsDirty = true, lampMesh = null, poolMesh = null;
+function nightAt(p) {
+  const N = (VOX.weather || {}).night || {}, dawn = N.dawn || 0.08, fall = N.fall || 0.80, full = N.full || 0.90;
+  return p < dawn ? 1 - p / dawn : p < fall ? 0 : Math.min(1, (p - fall) / (full - fall));
+}
+function updateNight(now) {
+  const N = (VOX.weather || {}).night || {};
+  NIGHT = nightAt(DAYP);
+  if (lampsDirty) {
+    if (lampMesh) { scene.remove(lampMesh); lampMesh.geometry.dispose(); lampMesh.material.dispose(); }
+    lampMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: N.lamp || '#ffc46e', transparent: true, opacity: 0, fog: false }), Math.max(1, lamps.length));
+    lampMesh.frustumCulled = false; scene.add(lampMesh);
+    lamps.forEach((L, i) => { vP.set((L[0] + L[3]) / 2, (L[1] + L[4]) / 2, (L[2] + L[5]) / 2); vS.set(L[3] - L[0], L[4] - L[1], L[5] - L[2]); lampMesh.setMatrixAt(i, m4.compose(vP, q0, vS)); });
+    lampMesh.count = lamps.length; lampMesh.instanceMatrix.needsUpdate = true; lampsDirty = false;
+    // the pool of light each one throws on the ground before it: two warm squares, a small bright one in a wide faint one
+    if (poolMesh) { scene.remove(poolMesh); poolMesh.geometry.dispose(); poolMesh.material.dispose(); }
+    poolMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.01, 1), new THREE.MeshBasicMaterial({ color: N.lamp || '#ffc46e', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }), Math.max(1, lamps.length * 2));
+    poolMesh.frustumCulled = false; scene.add(poolMesh);
+    lamps.forEach((L, i) => {
+      const torch = L[7], fc = L[8], cx = fc === 'x0' ? L[0] - 0.55 : fc === 'x1' ? L[3] + 0.55 : (L[0] + L[3]) / 2, cz = torch || fc === 'x0' || fc === 'x1' ? (L[2] + L[5]) / 2 : fc === 'z0' ? L[2] - 0.55 : L[5] + 0.55, r = (torch ? N.pool_lantern : N.pool_window) || (torch ? 2.2 : 1.1);
+      for (let k = 0; k < 2; k++) { vP.set(cx, 0.02 + k * 0.004, cz); vS.set(r * (k ? 0.5 : 1), 1, r * (k ? 0.5 : 1)); poolMesh.setMatrixAt(i * 2 + k, m4.compose(vP, q0, vS)); }
+    });
+    poolMesh.count = lamps.length * 2; poolMesh.instanceMatrix.needsUpdate = true;
+  }
+  lampMesh.visible = poolMesh.visible = NIGHT > 0.02 && lamps.length > 0;
+  if (poolMesh.visible) poolMesh.material.opacity = (N.pool == null ? 0.16 : N.pool) * NIGHT;
+  if (lampMesh.visible) lampMesh.material.opacity = Math.min(1, NIGHT * 1.6) * (0.93 + 0.07 * Math.sin(now / 90) * Math.sin(now / 37));   // the lights come on at dusk, before it is dark; they waver a little
+}
+function takeThoughts(list) {
+  const latest = Math.max(0, ...(list || []).map(t => t.turn || 0));
+  for (const t of list || []) {
+    if (t.id <= lastThoughtId) continue;
+    lastThoughtId = t.id;
+    const a = actors.get(t.name);
+    if (!a || !t.voice || (t.turn || 0) < latest) continue;        // only the latest turn's lines: the server keeps old ones, and a page just opened must not show them all at once
+    if (!a.bubble) { a.bubble = document.createElement('div'); a.bubble.className = 'bubble'; $('labels').appendChild(a.bubble); }
+    a.bubble.innerHTML = '<b>' + esc(t.name) + '</b>«' + esc(t.voice) + '»';
+    a.bubbleUntil = SHOT === 'follow' ? Infinity : performance.now() + ((VOX.camera || {}).bubble_s || 9) * 1000;   // a still picture of the follow view keeps the last line up
+    speaker = a; speakerAt = performance.now();
+  }
+}
+
+function moveActor(a, dt, now, t) {
+  if (!a.path.length && now >= a.wait) {
+    if (a.plan.length) {
+      const next = a.plan.shift();
+      a.path = findPath([Math.floor(a.x), Math.floor(a.z)], next.to, a.salt);
+      a.arriveDwell = next.dwell;
+    } else if (!a.house) wander(a, now);
+  }
+  let moving = false;
+  if (a.path.length) {
+    const [c, r] = a.path[0], tx = c + 0.5, tz = r + 0.5, dx = tx - a.x, dz = tz - a.z, dist = Math.hypot(dx, dz);
+    const step = a.speed * dt * (1 + (((VOX.weather || {}).rain || {}).hurry || 0) * RAIN);   // in the rain everyone hurries
+    if (dist <= step) {
+      a.x = tx; a.z = tz; a.path.shift();
+      if (!a.path.length && a.arriveDwell) { a.wait = now + a.arriveDwell; a.arriveDwell = 0; }
+    } else { a.x += dx / dist * step; a.z += dz / dist * step; }
+    if (dist > 1e-4) a.g.rotation.y = Math.atan2(dx, dz);
+    moving = true;
+  }
+  a.moving += ((moving ? 1 : 0) - a.moving) * Math.min(1, dt * 8);
+  const sw = Math.sin(t * 0.009 * a.speed * 3 + a.salt) * 0.7 * a.moving, U = a.g.userData;
+  U.hipL.rotation.x = sw; U.hipR.rotation.x = -sw; U.shL.rotation.x = -sw * 0.8; U.shR.rotation.x = sw * 0.8;
+  a.g.position.set(a.x, Math.abs(sw) * 0.03, a.z);
+}
+
+/* ---------------------------------------------------------------- labels, HUD */
+const v3 = new THREE.Vector3();
+function place(el, a, lift, keep) {
+  v3.set(a.x, a.g.userData.top + lift, a.z).project(camera);
+  if (v3.z > 1 || Math.abs(v3.x) > 1.1 || Math.abs(v3.y) > 1.1) { el.classList.add('hide'); return; }
+  el.classList.remove('hide');
+  const W = window.innerWidth, x = (v3.x + 1) / 2 * W;
+  el.style.left = (keep ? Math.max(keep, Math.min(W - keep, x)) : x) + 'px';   // a bubble is kept whole inside the picture
+  el.style.top = ((1 - v3.y) / 2 * window.innerHeight) + 'px';
+}
+function renderLabels(now) {
+  const near = camera.position.distanceTo(controls.target) < 90;
+  for (const a of actors.values()) {                               // a name shows only near the eye: no tags through walls
+    const close = near && Math.hypot(a.x - camera.position.x, a.z - camera.position.z) < 28, mine = follow && a === followed, said = a.bubble && now < a.bubbleUntil;
+    if (a.in) { if (a.tag) a.tag.classList.add('hide'); if (a.bubble) a.bubble.classList.add('hide'); continue; }
+    if (a.tag) { if ((close || mine) && !said) place(a.tag, a, 0.15); else a.tag.classList.add('hide'); }   // the bubble carries the name while it shows
+    if (a.bubble) { a.bubble.classList.toggle('main', mine); if (said && (!follow || mine || close)) place(a.bubble, a, 0.3, mine ? 190 : 140); else a.bubble.classList.add('hide'); }
+  }
+}
+let fps = 0;
+function renderHud() {
+  if (!PANEL) { $('hud').classList.add('hide'); $('help').classList.add('hide'); return; }
+  const s = state || {}, c = s.city || {};
+  $('hud').innerHTML = 'Cartagena ' + esc(s.year || 1600) + ' · <b>Turno ' + esc(s.turn || 0) + '</b> · ' +
+    'población ' + esc(c.population || 0) + ' · casas ' + esc(c.houses || 0) +
+    (follow && followed ? ' · siguiendo a <b>' + esc(followed.name) + '</b>' : '') + (paused ? ' · <b>pausa</b>' : '') + (ended ? ' · ' + esc(ended) : '') + ((AMB || MUSIC) ? ({ waiting: ' · ♪ clic para oír', muted: ' · ♪ en silencio' }[(MUSIC ? Music : Ambience).state()] || '') : '') + (SHOW_FPS ? ' · ' + fps + ' fps' : '');
+}
+
+/* ---------------------------------------------------------------- turns */
+async function step() {
+  if (stepping || ended) return;
+  stepping = true;
+  try {
+    const s = await getJSON('/api/spectate/step?since=' + lastThoughtId, { method: 'POST' });
+    if (s.ended) { ended = s.error || 'partida terminada'; paused = true; }
+    else if (!s.error) applyState(s, false);
+  } catch (e) { /* the server is away; try again next turn */ }
+  stepping = false;
+  turnStart = performance.now();
+}
+async function pollThoughts() {
+  try { const d = await getJSON('/api/spectate/thoughts?since=' + lastThoughtId); takeThoughts(d.thoughts); } catch (e) { /* away */ }
+}
+
+/* ---------------------------------------------------------------- camera */
+const VIEW_DIR = new THREE.Vector3(1, 1.15, 1).normalize();        // the isometric eye: high column, high row
+/* The contact sheet's own small map: every sprite id that is not a person, in the order of kinds.rules so like stands
+   by like; an ordinary house three times, since its colour and its wing go by its place. Pages of SHEET_W by SHEET_D tiles. */
+const SHEET_W = 32, SHEET_D = 26, sheetTags = [];
+function sheetMap(page) {
+  const rules = (VOX.kinds && VOX.kinds.rules) || [], order = id => { const k = rules.indexOf(ruleFor(id)); return k < 0 ? rules.length : k; };
+  const small = id => { const fp = SPR[id].footprint || [1, 1]; return fp[0] <= 2 && fp[1] <= 2 ? 1 : 0; };   // small things go last, on pages of their own
+  const ids = Object.keys(SPR).filter(id => SPR[id].kind !== 'people').sort((a, b) => small(a) - small(b) || order(a) - order(b) || (a < b ? -1 : 1));
+  const pages = [[]];
+  let x = 2, z = 2, rowD = 0;
+  for (const id of ids) {
+    const fp = SPR[id].footprint || [1, 1], w = Math.max(1, fp[0]), d = Math.max(1, fp[1]);
+    const house = ruleFor(id).body === 'lime' && SPR[id].kind === 'buildings', n = house ? 3 : 1, span = n * (w + 1) + 1;
+    const size = w >= 9 || d >= 9 ? 2 : w <= 2 && d <= 2 ? 0 : 1, last = pages[pages.length - 1];   // a great piece has a page to itself; small things share small pages, so the eye can come near
+    if ((size === 2 || last.size !== size) && last.length) { pages.push([]); x = 2; z = 2; rowD = 0; }
+    pages[pages.length - 1].size = size;
+    if (x + span > (size ? SHEET_W : 20) - 1) { x = 2; z += rowD + (size ? 5 : 3); rowD = 0; }
+    if (z + d > (size ? SHEET_D - 6 : 16)) { pages.push([]); pages[pages.length - 1].size = size; x = 2; z = 2; rowD = 0; }   // nothing near the page's foot, where a label would fall off it
+    for (let k = 0; k < n; k++) pages[pages.length - 1].push({ sprite: id, c: x + k * (w + 1), r: z, w, d, tag: k === 0 ? id : '' });
+    x += span + (w > 5 ? 5 : size ? 3 : 2); rowD = Math.max(rowD, d);
+  }
+  const mine = pages[Math.min(pages.length, Math.max(1, page)) - 1];
+  document.body.dataset.sheetPages = String(pages.length);
+  for (const t of sheetTags) t.el.remove();
+  sheetTags.length = 0;
+  for (const p of mine) if (p.tag) {
+    const el = document.createElement('div'); el.className = 'tag'; el.textContent = p.tag; $('labels').appendChild(el);
+    sheetTags.push({ el, x: p.c + (ruleFor(p.sprite).body === 'lime' && SPR[p.sprite].kind === 'buildings' ? 1.5 * (p.w + 1) - 0.5 : p.w / 2) + 1, z: p.r + p.d + 1 });
+  }
+  $('hud').innerHTML = 'Vista 3D · <b>hoja de contacto ' + Math.min(pages.length, Math.max(1, page)) + ' de ' + pages.length + '</b> · ' + mine.filter(p => p.tag).length + ' piezas';
+  const cols = Math.max(8, ...mine.map(q => Math.ceil(q.c + q.w) + 3)), rows = Math.max(8, ...mine.map(q => Math.ceil(q.r + q.d) + 4));   // the board is only as large as its pieces
+  return { kind: 'plan', cols, rows, vs: 1, tiles: new Array(cols * rows).fill(T.STREET), placements: mine };
+}
+function renderSheetTags() {
+  for (const t of sheetTags) {
+    v3.set(t.x, 0, t.z).project(camera);
+    t.el.style.left = ((v3.x + 1) / 2 * window.innerWidth) + 'px'; t.el.style.top = ((1 - v3.y) / 2 * window.innerHeight + 14) + 'px';
+  }
+}
+function look(c, r, dist) {
+  controls.target.set(c, 0, r);
+  camera.position.copy(controls.target).addScaledVector(VIEW_DIR, dist);
+  controls.update();
+}
+function fitAll() { look(COLS / 2, ROWS / 2 + ROWS * 0.06, Math.max(COLS, ROWS) * 1.5); }
+function goPlaza() {
+  const pm = MAP.plaza_mayor, lm = (MAP.landmarks || {}).plaza || [SIM_COLS / 2, SIM_ROWS / 2];
+  if (pm) look((pm[0] + pm[2] / 2) * VS, (pm[1] + pm[3] / 2) * VS, 34);
+  else look(lm[0] * VS, lm[1] * VS, 34);
+}
+const SHOTS = {                                                     // fixed views for tools/qa/shots3d.py
+  all: () => fitAll(),
+  plaza: () => goPlaza(),
+  close: () => { goPlaza(); look(controls.target.x, controls.target.z, 12); },
+  harbour: () => { const d = (MAP.landmarks || {}).dock || [9, 38]; look(d[0] * VS, d[1] * VS, 30); },
+  follow: () => { goPlaza(); setFollow(true); },
+  back: () => { goPlaza(); camera.position.set(controls.target.x - VIEW_DIR.x * 22, VIEW_DIR.y * 22, controls.target.z - VIEW_DIR.z * 22); controls.update(); },   // the town from behind: the walls the usual view never shows
+  street: () => { goPlaza(); controls.target.y = 0; camera.position.set(controls.target.x + 7, 2.2, controls.target.z + 9); controls.update(); },
+};
+
+window.addEventListener('keydown', e => {
+  if (e.key === ' ') { paused = !paused; renderHud(); e.preventDefault(); }
+  else if (e.key === 'ArrowRight') step();
+  else if (e.key === 'c' || e.key === 'C') setFollow(!follow);
+  else if ((e.key === 'm' || e.key === 'M') && (AMB || MUSIC)) {     // all sound on or off together, as /spectate
+    const on = MUSIC ? Music.toggle() : Ambience.toggle();
+    if (MUSIC && AMB && (Ambience.state() === 'muted') === on) Ambience.toggle();
+    renderHud();
+  }
+  else if (e.key === 'f') { setFollow(false); fitAll(); }
+  else if (e.key === '0') { setFollow(false); goPlaza(); }
+  else if (e.key === '+' || e.key === '=') SPEED = Math.max(3, SPEED - 1);
+  else if (e.key === '-') SPEED = Math.min(60, SPEED + 1);
+});
+
+/* ---------------------------------------------------------------- boot */
+async function loadMap() {
+  const tj = performance.now();
+  MAP = await getJSON('/api/spectate/map');
+  const fetched = Math.round(performance.now() - tj);
+  PLAN = MAP.kind === 'plan';
+  SIM_COLS = MAP.cols; SIM_ROWS = MAP.rows; VS = MAP.vs || 1;
+  COLS = SIM_COLS * VS; ROWS = SIM_ROWS * VS;
+  mapRev = MAP.rev || null;
+  const tw = performance.now(), frame = () => SHOT ? null : new Promise(r => { requestAnimationFrame(r); setTimeout(r, 60); });   // the work is spread over three frames, so no one frame waits for all of it (a redraw froze the picture for half a second: studio QA, 2026-12-16)
+  tileGrid();
+  computeWalk();
+  window.__rebuild = { walk: Math.round(performance.now() - tw) };
+  await frame();
+  const tg = performance.now(); buildGround(); window.__rebuild.ground = Math.round(performance.now() - tg);
+  await frame();
+  buildCity(true);
+  window.__rebuild.total = Math.round(performance.now() - tw); window.__rebuild.fetch = fetched;
+}
+let reloading = false;
+async function reloadMap() {                                       // the 1586 layer changed the town
+  if (reloading) return;
+  reloading = true;
+  try { await loadMap(); } finally { reloading = false; }
+}
+
+async function boot() {
+  resize();
+  const [vox, bmeta] = await Promise.all([getJSON('/api/spectate/voxels'), getJSON('/static/buildings.json')]);
+  VOX = vox; B = VOX.scale.block; SPR = (bmeta && bmeta.sprites) || {};
+  SHADOW_MODE = Q.get('shadows') || (VOX.light.shadows || {}).redraw || 'once';
+  SHADOW_ONCE = SHADOW_MODE !== 'frame';
+  renderer.shadowMap.autoUpdate = !SHADOW_ONCE;
+  const L = VOX.light;
+  scene.background = new THREE.Color(L.sky);
+  scene.fog = new THREE.Fog(L.fog, 260, 900);
+  sun.color.set(L.sun); hemi.color.set(L.sky); hemi.groundColor.set(L.ambient);
+  if (SHEET) {                                                       // the contact sheet: no city, no people, no turns
+    TG = null; MAP = sheetMap(SHEET); PLAN = true; SIM_COLS = COLS = MAP.cols; SIM_ROWS = ROWS = MAP.rows; VS = 1;
+    buildCity();
+    { let a = 1e9, b = 1e9, c = -1e9, d = -1e9;                       // the eye goes as near as the page's pieces allow, so small things are not specks
+      for (const q of MAP.placements) { a = Math.min(a, q.c); b = Math.min(b, q.r); c = Math.max(c, q.c + q.w); d = Math.max(d, q.r + q.d); }
+      look((a + c) / 2, (b + d) / 2 + 1, Math.max(MAP.placements.size ? 18 : 12, (c - a) * 1.5 + 3, (d - b + 5) * 1.5) * 1.28); }
+    renderer.setAnimationLoop(() => { controls.update(); renderer.render(scene, camera); renderSheetTags(); });
+    document.body.dataset.ready = '1'; document.body.dataset.boxes = String(boxes.length);
+    return;
+  }
+  await loadMap();
+  (SHOTS[SHOT] || SHOTS[Q.get('view')] || goPlaza)();
+  if (Q.get('follow') === '1') setFollow(true);
+  spawnCrowd();
+  state = await getJSON('/api/spectate/state?since=0');
+  applyState(state, true);
+  if (!state.turn) await step();                                    // as /spectate: the first turn, so the houses stand
+  turnStart = performance.now();
+  if (!SHOT) setInterval(pollThoughts, 2000);
+  const MOVE = Q.get('move') !== '0', LABELS = Q.get('labels') !== '0';
+  if (PERF) {
+    const gl = renderer.getContext(), ext = gl.getExtension('WEBGL_debug_renderer_info');
+    PERF.gpu = ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : 'unknown';
+    PERF.canvas = [renderer.domElement.width, renderer.domElement.height]; PERF.people = actors.size; PERF.shadows = SHADOW_MODE;
+  }
+  let last = performance.now(), frames = 0, fpsAt = last;
+  renderer.setAnimationLoop(() => {
+    const now = performance.now(), gap = now - last, dt = Math.min(0.1, gap / 1000);
+    last = now; frames++;
+    if (now - fpsAt > 1000) { fps = Math.round(frames * 1000 / (now - fpsAt)); frames = 0; fpsAt = now; document.body.dataset.fps = fps; if (SHOW_FPS) renderHud(); }
+    if (!paused && !stepping && now - turnStart > SPEED * 1000) step();
+    if (MOVE) for (const a of actors.values()) moveActor(a, dt, now, now);
+    if (follow) updateFollow(dt, now);
+    updateWeather(dt, now); updateNight(now); updateClouds(dt); updateMovers(now, !!SHOT && Q.get('wind') !== '1'); updateSplashes(now);   // a fixed shot holds ships and trees still, so two pictures can be compared (?wind=1 to see them moved)
+    if (MUSIC) Music.setMood({ night: SPEED >= 45 && DAYP > 0.84, busy: Math.min(1, ((state && state.trades) || []).length / 6) });
+    if (AMB) Ambience.setMood({ wind: WIND, rain: RAIN, night: DAYP > 0.86, dawn: DAYP < 0.12, ...placeNear(), music: MUSIC && Music.state() === 'on' && !Music.resting() });
+    easeLight(Math.min(1, dt * 0.8));
+    updatePeople(); updateBlobs();
+    const t1 = PERF ? performance.now() : 0;
+    controls.update();
+    renderer.render(scene, camera);
+    const t2 = PERF ? performance.now() : 0;
+    if (LABELS) renderLabels(now);
+    if (PERF) {
+      PERF.gaps.push(gap); PERF.move += t1 - now; PERF.draw += t2 - t1; PERF.tags += performance.now() - t2; PERF.n++;
+      PERF.calls = renderer.info.render.calls; PERF.triangles = renderer.info.render.triangles;
+    }
+  });
+  if (MUSIC) { Music.start(Q.get('vol') === null ? undefined : parseFloat(Q.get('vol'))); if (Q.get('rest') !== null) Music.setRest(parseFloat(Q.get('rest'))); }
+  if (AMB) { Ambience.start(Q.get('amb') === null ? ((VOX.weather || {}).sound || {}).volume : parseFloat(Q.get('amb'))); let was = ''; setInterval(() => { const st = (MUSIC ? Music : Ambience).state(); if (st !== was) { was = st; renderHud(); } }, 500); }   // the top line says when the sound waits for a click
+  document.body.dataset.ready = '1';
+  document.body.dataset.boxes = String(boxes.length);
+}
+boot().catch(e => { $('hud').textContent = 'Error: ' + e.message; console.error(e); });

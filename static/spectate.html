@@ -116,6 +116,7 @@
    Mouse: drag to move, wheel to zoom.
    Keys: space pause · right arrow step now · + / - speed
          c camera follows speakers on/off · f whole city · 0 back to the plaza
+         n sound map (also ?sounds=1): each sound named at its place while it plays
 
    The map is the simulation's 80x48 square grid, drawn isometric:
    tile (c, r) -> screen ((c - r) * 32, (c + r) * 16).  Art comes from
@@ -312,6 +313,7 @@ async function refreshMap(rev) {
     for (const a of [...actors.values(), ...crowd]) {          // named people, their followers and the townsfolk: nobody left inside a new wall or house
       const p = snapWalk([Math.round(a.x), Math.round(a.y)]);
       if (p) { a.x = p[0]; a.y = p[1]; a.path = []; }
+      if (a.rank !== undefined) a.home = snapWalk(a.home);      // a townsman's door is not under a new house
     }
   } catch (e) { /* the next turn tries again */ }
   mapRefreshing = false;
@@ -1107,6 +1109,7 @@ function buildPlaced() {
     const nx = isoX(p.c + p.w, p.r + p.d), ny = isoY(p.c + p.w, p.r + p.d);   // near corner of the footprint
     placed.push({ img, flip: p.flip, x: Math.round(nx - ax), y: Math.round(ny - sp.h * k), w: sp.w * k, h: sp.h * k,
                   ship: !!p.ship, bob: rnd(p.c, p.r) * 6.28, sway: SWAY[p.sprite] || 0, c1: p.c + p.w, r1: p.r + p.d,
+                  sid: p.sprite, stage: p.stage || '', wall: !!p.wall,
                   depth: (p.c + p.w - 1) + (p.r + p.d - 1) + (p.walk ? -0.6 : 0.4) });
     // a building stands where it stands: nobody walks through it (matters for farm buildings set in the fields)
     const pad = p.pad || 0;                                    // a fountain's steps, a column's plinth: kept clear round the ground too
@@ -1119,6 +1122,8 @@ function buildPlaced() {
     }
   }
   placedBack = placed.slice().sort((a, b) => a.depth - b.depth);
+  setLights();
+  if (state) { setSmoke(state); setWorks(state); }            // the map changed: the plumes and the crews move to the new houses
 }
 function buildOutside() {                                     // ships at sea, farms and trees on the land round the city
   if (!OUT) return;
@@ -1256,13 +1261,14 @@ function updateActor(a, dt, now) {
       a.dwellNext = next.dwell || 0;
       sendTo(a, next.to, next.speed);
     } else if (!a.plan.length && a.wander && now >= a.idleAt) {
-      sendTo(a, randomWalkable(a.home, a.wander), 2.6 + Math.random() * 1.6);
+      const pool = a.pool;                                   // a townsman at the market or the wharf strolls over its ground
+      sendTo(a, pool ? pool[(Math.random() * pool.length) | 0] : randomWalkable(a.home, a.wander), 2.6 + Math.random() * 1.6);
       a.idleAt = now + 2500 + Math.random() * 6000;
     }
     return;
   }
   a.moving = true;
-  let budget = a.speed * dt;
+  let budget = a.speed * dt * HURRY;                         // in the rain everyone hurries
   while (budget > 0 && a.path.length) {
     const [tx, ty] = a.path[0], dx = tx - a.x, dy = ty - a.y, dist = Math.hypot(dx, dy);
     // grid +c runs down-right on screen, +r runs down-left: pick the sprite row that faces that way
@@ -1343,8 +1349,85 @@ function spawnCrowd() {
   for (let i = 0; i < n; i++) {
     const a = makeActor('vecino' + i, 'vecino', randomWalkable(null, 0), CROWD_PX);
     a.wander = 16; a.idleAt = performance.now() + Math.random() * 5000;
+    a.rank = Math.random(); a.pull = Math.random(); a.alpha = 1; a.inside = false; a.spot = null;   // who stays in first; who the market or the wharf draws first
     crowd.push(a);
   }
+}
+
+/* Crowds follow the city (docs/FX_PLAN.md, stage 2).  The server reads the turn (spectate.py _crowd): the market's
+   pull is this turn's trade against the city's usual, the wharf's is the fleets home this turn, and the city's
+   contentment.  Fewer people are out at night and when the city is unhappy: the rest walk home and go in.  Of those
+   out, some are drawn to the market's stalls and some to the wharf's piers; the rest stroll near home, as before.
+   Each person keeps one place in the order (rank), so the same people stay in, and the change comes over the dusk,
+   not at once.  Going in is a few steps to the nearest door; she is home by the morning (no walk across the town at
+   dusk: at the stream's 12 s a turn the night is over before she would get there, and each such walk is a path search). */
+const CROWD_NIGHT = 0.25;                  // share of the townsfolk out at night
+const CROWD_GLOOM = 0.45;                  // share out when the city is at its unhappiest...
+const CROWD_SAD = 0.35, CROWD_GLAD = 0.75; // ...at this contentment or below; everyone at this or above
+const CROWD_MARKET = 0.40;                 // share of those out at the market when its pull is full
+const CROWD_WHARF = 0.22, CROWD_WHARF_BASE = 0.03;   // at the wharf when the fleets come home; a few always
+const CROWD_SPOT_R = 2;                    // the ground round a stall, a pier or a shed that its crowd mills over
+const CROWD_SHIP_R = 3;                    // ground this near a moored ship counts twice: people go to meet it
+const CROWD_TRIPS = 1;                     // walks to the market or the wharf set out per frame: each is a path search across the town
+const CROWD_MARKET_SPRITES = /^(puesto|mercado)/, CROWD_WHARF_SPRITES = /^(muelle|tinglado|grua)/;   // where each crowd gathers
+let crowdPull = { market: 0.5, wharf: 0, content: 1 }, crowdSpots = null, crowdInit = false;
+function setCrowd(s) {
+  if (s.crowd) crowdPull = s.crowd;
+  if (crowdSpots && crowdSpots.rev === MAP.rev) return;
+  // each crowd's ground: every walkable tile round its stalls (or piers, sheds, cranes); a person picks a new tile
+  // of it at each stroll, so the crowd spreads over the whole of it (one point each stood them in rows: QA, 2026-12-14)
+  const lm = MAP.landmarks || {};
+  const round = (p, r, list) => { for (let j = -r; j < (p.d || 1) + r; j++) for (let i = -r; i < (p.w || 1) + r; i++) {
+    const c = p.c + i, rr = p.r + j, k = rr * COLS + c;
+    if (c >= 0 && rr >= 0 && c < COLS && rr < ROWS && walk[k]) list.push([c, rr]);   // ground two pieces share counts twice
+  } };
+  crowdSpots = { rev: MAP.rev, market: [], wharf: [] };
+  const wharfs = (MAP.placements || []).filter(p => CROWD_WHARF_SPRITES.test(p.sprite));
+  for (const p of MAP.placements || []) {
+    if (CROWD_MARKET_SPRITES.test(p.sprite)) round(p, CROWD_SPOT_R, crowdSpots.market);
+    else if (CROWD_WHARF_SPRITES.test(p.sprite)) round(p, CROWD_SPOT_R, crowdSpots.wharf);
+    else if (p.ship && wharfs.some(q => Math.abs(q.c - p.c) < 8 && Math.abs(q.r - p.r) < 8)) round(p, CROWD_SHIP_R, crowdSpots.wharf);   // moored at a pier
+  }
+  if (!crowdSpots.market.length && lm.market) round({ c: lm.market[0] * VS - 2, r: lm.market[1] * VS - 2, w: 5, d: 5 }, 0, crowdSpots.market);   // a map with no stalls
+  if (!crowdSpots.wharf.length && lm.dock) round({ c: lm.dock[0] * VS - 2, r: lm.dock[1] * VS - 2, w: 5, d: 5 }, 0, crowdSpots.wharf);
+}
+function crowdOut(p) {                      // the share out of doors at this hour of the turn's day
+  const day = p < 0.08 ? CROWD_NIGHT + (1 - CROWD_NIGHT) * p / 0.08 : p < 0.66 ? 1          // with the sky: dusk is 0.68-0.84
+            : p < 0.84 ? 1 - (1 - CROWD_NIGHT) * (p - 0.66) / 0.18 : CROWD_NIGHT;
+  const c = Math.max(0, Math.min(1, (crowdPull.content - CROWD_SAD) / (CROWD_GLAD - CROWD_SAD)));
+  return day * (CROWD_GLOOM + (1 - CROWD_GLOOM) * c) * (1 - RAIN_IN * RAIN);
+}
+function updateCrowd(dt, now, p) {
+  const out = crowdOut(p), open = p > 0.08 && p < 0.72;      // the stalls and the wharf draw by day; at night the few out stroll
+  const w = open && crowdSpots && crowdSpots.wharf.length ? CROWD_WHARF_BASE + CROWD_WHARF * crowdPull.wharf : 0;
+  const m = open && crowdSpots && crowdSpots.market.length ? CROWD_MARKET * crowdPull.market : 0;
+  let trips = CROWD_TRIPS;
+  for (const a of crowd) {
+    const want = a.rank < out;
+    if (!crowdInit) { a.inside = !want; a.alpha = want ? 1 : 0; if (a.inside) { a.x = a.home[0]; a.y = a.home[1]; a.path = []; } }
+    a.alpha += ((a.inside ? 0 : 1) - a.alpha) * Math.min(1, dt * 3);
+    if (!want) {
+      if (a.inside) continue;
+      if (a.goingIn) { if (!a.path.length) { a.inside = true; a.goingIn = false; } continue; }
+      a.goingIn = true; a.spot = null; a.pool = null; a.plan = [];
+      sendTo(a, randomWalkable([Math.round(a.x), Math.round(a.y)], 3), 2.8 + Math.random() * 1.2);   // the nearest door
+      continue;
+    }
+    if (a.inside) {                            // steps out of her own door, where she slept
+      if (a.alpha > 0.02) { a.inside = false; a.goingIn = false; }               // still at the door she went in by: out again
+      else { a.inside = false; a.x = a.home[0]; a.y = a.home[1]; a.path = []; a.spot = null; a.pool = null; a.wander = 16; }
+      a.idleAt = now + Math.random() * 1500;
+    }
+    a.goingIn = false;
+    const spot = a.pull < w ? 'wharf' : a.pull < w + m ? 'market' : null;
+    if (spot !== a.spot && trips > 0) {        // drawn somewhere new: set out now, and mill round it on arrival
+      a.spot = spot; trips--;
+      a.pool = spot ? crowdSpots[spot] : null; a.wander = 16;
+      sendTo(a, a.pool ? a.pool[(Math.random() * a.pool.length) | 0] : randomWalkable(a.home, 16), 2.6 + Math.random() * 1.6);
+      a.idleAt = now + 2500 + Math.random() * 6000;
+    }
+  }
+  crowdInit = true;
 }
 
 /* ───────────────────────── applying a turn ───────────────────────── */
@@ -1376,6 +1459,8 @@ function applyState(s, first) {
     const g = makeActor('El Gobernador', 'gobernador', vis(s.palace, 1), ACTOR_PX);
     g.wander = 8; actors.set('El Gobernador', g);
   }
+  setSmoke(s); setWorks(s); setCrowd(s); setWeather(s);
+  if (FX && sea && s.crowd && s.crowd.fleets_home && s.turn !== lastShipTurn) { lastShipTurn = s.turn; shipComes(s.crowd.fleets_home); }
   renderHud(s);
   takeThoughts(s.thoughts);
 }
@@ -1498,8 +1583,8 @@ function actorDepth(a, shown) {
   return k;
 }
 function drawActor(a, t) {
-  const [cx, by] = actorXY(a), size = a.px;
-  ctx.fillStyle = 'rgba(0,0,0,.30)';
+  const [cx, by] = actorXY(a), size = a.px, al = a.alpha === undefined ? 1 : a.alpha;   // townsfolk fade at their door
+  ctx.fillStyle = 'rgba(0,0,0,' + (0.30 * al).toFixed(3) + ')';
   ctx.beginPath(); ctx.ellipse(cx, by, size * 0.30, size * 0.12, 0, 0, Math.PI * 2); ctx.fill();
   const k = charMeta ? charMeta.kinds.indexOf(a.kind) : -1;
   const ps = personSprite(a);
@@ -1511,7 +1596,7 @@ function drawActor(a, t) {
     const sp = sprites[back || ps], img = spriteImg[back || ps], z = size / ACTOR_PX * PERSON_SCALE;
     const w = sp.w * z, h = sp.h * z, hop = a.moving ? Math.abs(Math.sin(t / 105 + a.salt)) * 2.5 * z : 0;
     const ax = (flip ? sp.w - sp.anchor_x : sp.anchor_x) * z;
-    if (a.bankrupt) ctx.globalAlpha = 0.55;
+    ctx.globalAlpha = (a.bankrupt ? 0.55 : 1) * al;
     ctx.save(); ctx.translate(Math.round(cx - ax), Math.round(by - h + 3 - hop));
     if (flip) { ctx.translate(w, 0); ctx.scale(-1, 1); }
     ctx.drawImage(img, 0, 0, w, h); ctx.restore();
@@ -1520,7 +1605,7 @@ function drawActor(a, t) {
     const fw = charMeta.frame_w, fh = charMeta.frame_h;
     const f = a.moving ? Math.floor(t / 130 + a.salt) % charMeta.frames : 0;
     const h = size * (fh / fw);
-    if (a.bankrupt) ctx.globalAlpha = 0.55;
+    ctx.globalAlpha = (a.bankrupt ? 0.55 : 1) * al;
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(chars, f * fw, (k * charMeta.directions.length + a.dir) * fh, fw, fh,
                   Math.round(cx - size / 2), Math.round(by - h + 3), size, h);
@@ -1547,6 +1632,292 @@ function drawWater(t, shown) {
     const w = (waterClock / 2200 + ph) % 1;
     if (w < 0.4) ctx.fillRect(x - 14 + w * 40, y + 10 + dy, 12, 2);
   }
+}
+/* ───────────────────────── surf, boats and wakes (docs/FX_PLAN.md, stage 2) ─────────────────────────
+   Surf: on every sea tile that touches land (the strand, the quays, the wall's foot) a crest runs in towards the
+   land and fades on it, each tile in its own time, quicker in a stronger wind.  Drawn only from zoom SURF_NEAR in;
+   further off the ground's own painted foam line carries the shore.
+   Boats: a few small boats cross the bay near the town, from one patch of water to another, and wait between.  On a
+   turn when fleets come home (spectate.py _crowd) a ship sails in from the open sea to the harbour and, moored,
+   fades among the ships already there.  The pictures face down-right; mirrored they face down-left, so a boat
+   faces the side of the screen it is heading to.
+   Wakes: anything moving leaves a V of foam that spreads and fades.  Only on a plan map (the standard map has no
+   shore distances). */
+const SURF_NEAR = 0.2, SURF_MAX = 2500;               // zoom from which surf is drawn; most crests drawn a frame
+const SURF_PERIOD = 5200;                              // ms a crest takes to run in, at no wind (a strong wind halves it)
+const BOAT_KINDS = ['canoa', 'barca_pesca', 'bote', 'canoa'];   // the bay's small boats
+const BOAT_SPEED = 1.1, BOAT_RANGE = 26, BOAT_WAIT = [4000, 14000];   // tiles a second; how far from the harbour they go; ms they wait
+const BOAT_CLEAR = 6, BOAT_GAP = 3, SHIP_DEEP = 6;     // tiles a boat keeps off the docks and off another boat; a ship keeps this far off land
+const SHIP_SPEED = 2.2, SHIP_FROM = 70, SHIP_MAX = 2, SHIP_STAY = 20000;   // the fleet's ship: tiles a second, tiles out it appears, at once, ms moored
+const WAKE_MAX = 700;
+// at dusk, and in a squall, the small boats go back to a mooring of their own off the docks and wait there till
+// morning (or the rain's end), each with a lantern the night lights; on the water, a squall's drops ring the sea
+const BOAT_HOME_AT = 0.76, BOAT_OUT_AT = 0.08, BOAT_RAIN_HOME = 0.35;   // parts of the turn's day; the rain that sends them in
+const RINGS_MAX = 260, RINGS_RATE = 140, RINGS_NEAR = 0.25;          // rain rings at once, made a second in a full squall, from this zoom
+let lastShipTurn = null, shipSea = null, shipTree = null, surf = [], sea = null, surfRev = null, harbour = null, homeTree = null;
+const boats = [], wakes = [];
+function buildSea() {                                   // once a map: the surf's tiles, the water boats may cross, the harbour
+  surf = []; boats.length = 0; wakes.length = 0; sea = null; harbour = null; homeTree = null; shipSea = null; shipTree = null;
+  surfRev = MAP.ground_rev + '|' + MAP.rev;
+  if (!PLAN || !shore) return;
+  for (let r = 1; r < ROWS - 1; r++) for (let c = 1; c < COLS - 1; c++) {
+    const i = r * COLS + c;
+    if (MAP.tiles[i] !== T.WATER || shore[i] !== 1) continue;
+    let dc = 0, dr = 0;
+    for (const [a, b] of DIRS8) if (shore[(r + b) * COLS + c + a] === 0) { dc += a; dr += b; }
+    // towards the land, and along the shore: both taken on the grid, then put on the screen (a right angle on the
+    // screen is not one on the grid: the crests came out across the shore, like ticks)
+    const sx = (dc - dr) * HW, sy = (dc + dr) * HH, l = Math.hypot(sx, sy);
+    const ax = (-dr - dc) * HW, ay = (-dr + dc) * HH, m = Math.hypot(ax, ay);
+    if (!l || !m) continue;
+    surf.push({ x: isoX(c, r), y: isoY(c, r) + HH, ux: sx / l, uy: sy / l, px: ax / m, py: ay / m, ph: rnd(c, r, 9), c, r });
+  }
+  sea = new Uint8Array(COLS * ROWS);                     // open water, three tiles off any land (two drew a canoe on the sand), nothing built on it
+  for (let i = 0; i < sea.length; i++) sea[i] = MAP.tiles[i] === T.WATER && shore[i] >= 3 ? 1 : 0;
+  for (const p of MAP.placements || []) for (let j = -1; j <= (p.d || 1); j++) for (let k = -1; k <= (p.w || 1); k++) {
+    const c = p.c + k, r = p.r + j;
+    if (c >= 0 && r >= 0 && c < COLS && r < ROWS) sea[r * COLS + c] = 0;   // piers, moored ships: steer round them
+  }
+  // a bridge counts as water in the shore distances: keep off it by four tiles (a mast drawn over its deck read as a boat on it)
+  for (let i = 0; i < shore.length; i++) if (MAP.tiles[i] === T.BRIDGE) {
+    const c0 = i % COLS, r0 = (i / COLS) | 0;
+    for (let j = -4; j <= 4; j++) for (let k = -4; k <= 4; k++) { const c = c0 + k, r = r0 + j; if (c >= 0 && r >= 0 && c < COLS && r < ROWS) sea[r * COLS + c] = 0; }
+  }
+  const lm = (MAP.landmarks || {}).dock;
+  if (!lm) return;
+  harbour = seaSearch([lm[0] * VS, lm[1] * VS], null, 60000, 14);   // the open water nearest the docks
+  if (!harbour) return;
+  homeTree = seaTree(harbour);
+  // a ship's own water: deep enough that its long picture stays off the sand (galleons ran their bows onto the beach)
+  shipSea = new Uint8Array(sea.length);
+  for (let i = 0; i < sea.length; i++) shipSea[i] = sea[i] && shore[i] >= SHIP_DEEP ? 1 : 0;
+  const anchorage = seaSearch(harbour, null, 60000, 40, shipSea);
+  shipTree = anchorage ? Object.assign(seaTree(anchorage, shipSea), { root: anchorage }) : null;
+  const moorings = [], spots = [];                       // one mooring each, just outside the pier basin, apart
+  for (let j = -18; j <= 18; j++) for (let k = -18; k <= 18; k++) {
+    const c = harbour[0] + k, r = harbour[1] + j, i = r * COLS + c;
+    if (c >= 0 && r >= 0 && c < COLS && r < ROWS && sea[i] && homeTree.d[i] >= BOAT_CLEAR && homeTree.d[i] <= BOAT_CLEAR + 7) spots.push([c, r]);
+  }
+  spots.sort((a, b) => rnd(a[0], a[1], 12) - rnd(b[0], b[1], 12));   // a fixed shuffle: taken in scan order they stood in a column
+  for (const [c, r] of spots) if (moorings.length < BOAT_KINDS.length && moorings.every(m => Math.hypot(m[0] - c, m[1] - r) >= BOAT_GAP + 1)) moorings.push([c, r]);
+  for (let k = 0; k < BOAT_KINDS.length; k++) {
+    const at = seaNear(harbour, BOAT_RANGE);
+    if (at) { const b = newBoat(BOAT_KINDS[k], at, BOAT_SPEED); b.to = at; b.home = moorings[k] || null; boats.push(b); }
+  }
+}
+function seaNear(p, R, self) {                          // a random open-water tile within R of p, reachable, off the docks and clear of other boats
+  for (let k = 0; k < 60; k++) {
+    const c = p[0] + Math.round((Math.random() * 2 - 1) * R), r = p[1] + Math.round((Math.random() * 2 - 1) * R), i = r * COLS + c;
+    if (c < 0 || r < 0 || c >= COLS || r >= ROWS || !sea[i] || homeTree.d[i] < BOAT_CLEAR) continue;   // the pier basin crowded with boats
+    if (boats.some(b => b !== self && Math.hypot((b.to || [b.x, b.y])[0] - c, (b.to || [b.x, b.y])[1] - r) < BOAT_GAP * 2)) continue;
+    return [c, r];
+  }
+  return null;
+}
+function seaSearch(from, to, cap, near, grid) {         // breadth-first over open water: the path to `to`, or (near) the first open tile of grid
+  const N = COLS * ROWS, prev = new Int32Array(N).fill(-1), q = new Int32Array(Math.min(N, cap + 8));
+  const s = from[1] * COLS + from[0], g = to ? to[1] * COLS + to[0] : -1;
+  let qh = 0, qt = 0; q[qt++] = s; prev[s] = s;
+  while (qh < qt && qt < cap) {
+    const cur = q[qh++], cc = cur % COLS, cr = (cur / COLS) | 0;
+    if (near && (grid || sea)[cur]) return [cc, cr];
+    if (cur === g) break;
+    for (const [dc, dr] of DIRS4) {
+      const nc = cc + dc, nr = cr + dr, n = nr * COLS + nc;
+      if (nc < 0 || nr < 0 || nc >= COLS || nr >= ROWS || prev[n] >= 0) continue;
+      if (!near && !sea[n]) continue;
+      if (near && Math.abs(nc - from[0]) + Math.abs(nr - from[1]) > near * 2) continue;
+      prev[n] = cur; q[qt++] = n;
+    }
+  }
+  if (near || prev[g] < 0) return null;
+  const path = [];
+  for (let cur = g; cur !== s; cur = prev[cur]) path.push([cur % COLS, (cur / COLS) | 0]);
+  return path.reverse();
+}
+function straighten(from, path, grid) {                 // cut the grid's corners wherever a straight line stays on open water
+  if (path.length < 3) return path;
+  const clear = (a, b) => { const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) * 2);
+    for (let k = 1; k < n; k++) { const c = Math.round(a[0] + (b[0] - a[0]) * k / n), r = Math.round(a[1] + (b[1] - a[1]) * k / n); if (!grid[r * COLS + c]) return false; }
+    return true; };
+  const out = []; let at = from, i = 0;
+  while (i < path.length) {
+    let j = Math.min(path.length - 1, i + 40);
+    while (j > i && !clear(at, path[j])) j--;
+    out.push(path[j]); at = path[j]; i = j + 1;
+  }
+  return out;
+}
+function seaTree(root, grid) {                          // every open tile's step towards the root, and its distance (once a map)
+  grid = grid || sea;
+  const N = COLS * ROWS, next = new Int32Array(N).fill(-1), d = new Int32Array(N).fill(-1), q = new Int32Array(N);
+  const s = root[1] * COLS + root[0]; let qh = 0, qt = 0; q[qt++] = s; next[s] = s; d[s] = 0;
+  while (qh < qt) {
+    const cur = q[qh++], cc = cur % COLS, cr = (cur / COLS) | 0;
+    for (const [dc, dr] of DIRS4) {
+      const nc = cc + dc, nr = cr + dr, n = nr * COLS + nc;
+      if (nc < 0 || nr < 0 || nc >= COLS || nr >= ROWS || d[n] >= 0 || !grid[n]) continue;
+      next[n] = cur; d[n] = d[cur] + 1; q[qt++] = n;
+    }
+  }
+  return { next, d };
+}
+function newBoat(kind, at, speed) {
+  return { kind, x: at[0], y: at[1], path: [], speed, wait: performance.now() + Math.random() * BOAT_WAIT[1],
+           flip: Math.random() < 0.5, bob: Math.random() * 6.28, emit: 0, alpha: 1, ship: false };
+}
+function shipComes(home) {                              // a fleet home this turn: a ship sails in from the open sea
+  const homeTree = shipTree, inBay = boats.filter(b => b.ship).length;
+  if (!homeTree || inBay >= SHIP_MAX) return;
+  let best = -1, bd = -1;                               // the open tile furthest out within SHIP_FROM steps, the deepest of those
+  for (let i = 0; i < homeTree.d.length; i++) {
+    const d = homeTree.d[i], v = d + shore[i] / 1000;
+    if (d >= 0 && d <= SHIP_FROM && v > bd) { bd = v; best = i; }
+  }
+  if (best < 0) return;
+  const b = newBoat(home >= 4 ? 'galeon' : 'patache', [best % COLS, (best / COLS) | 0], SHIP_SPEED);
+  b.ship = true; b.wait = 0; b.alpha = 0;
+  for (let cur = best; cur !== homeTree.next[cur]; cur = homeTree.next[cur]) { const n = homeTree.next[cur]; b.path.push([n % COLS, (n / COLS) | 0]); }
+  b.path.splice(-(1 + inBay * 8));                       // anchors in the bay off the docks; a second one further out
+  b.path = straighten([b.x, b.y], b.path, shipSea);
+  boats.push(b);
+  if (AMB && FX) Ambience.salute();                       // she fires her guns as she comes in (FX plan stage 3)
+}
+function updateBoats(dt, now, p) {
+  const resting = p > BOAT_HOME_AT || p < BOAT_OUT_AT || RAIN > BOAT_RAIN_HOME;
+  for (let i = boats.length - 1; i >= 0; i--) {
+    const b = boats[i];
+    if (!b.ship && b.home) {
+      const home = b.to === b.home;
+      if (resting && (!home || (!b.path.length && Math.hypot(b.x - b.home[0], b.y - b.home[1]) > 0.5))) {   // dusk or a squall: back to the mooring (again, if held up)
+        const from = [Math.round(b.x), Math.round(b.y)];
+        b.path = straighten(from, seaSearch(from, b.home, 30000) || [], sea); b.to = b.home; b.wait = now;
+      } else if (!resting && home && !b.path.length && !b.out) { b.out = true; b.wait = now + Math.random() * BOAT_WAIT[1]; }   // morning: out again, one by one
+      if (!resting && !home) b.out = false;
+      if (resting) b.out = false;
+    }
+    if (b.ship) {
+      b.alpha = b.path.length ? Math.min(1, b.alpha + dt / 2) : b.alpha;
+      if (!b.path.length) { if (!b.moored) b.moored = now; if (now - b.moored > SHIP_STAY) { b.alpha -= dt / 3; if (b.alpha <= 0) { boats.splice(i, 1); continue; } } }
+    } else if (!b.path.length && now >= b.wait && !(resting && b.home)) {
+      const to = seaNear(harbour, BOAT_RANGE, b);
+      if (to) { const from = [Math.round(b.x), Math.round(b.y)]; b.path = straighten(from, seaSearch(from, to, 30000) || [], sea); if (b.path.length) b.to = to; }
+      b.wait = now + BOAT_WAIT[0] + Math.random() * (BOAT_WAIT[1] - BOAT_WAIT[0]);
+    }
+    let budget = b.speed * dt * (b.ship ? 1 : 1 + 0.3 * WIND), mx = 0, my = 0;
+    if (!b.ship && b.path.length) {                       // another boat close ahead: hold until it has passed
+      const [tx, ty] = b.path[0];
+      const me = boats.indexOf(b);                        // the earlier boat in the list has the way, so two never wait on each other
+      if (boats.some((o, k) => o !== b && o.alpha > 0 && (o.ship || k < me) && Math.hypot(o.x - b.x, o.y - b.y) < (o.ship ? BOAT_GAP * 2 : BOAT_GAP)
+                         && (o.x - b.x) * (tx - b.x) + (o.y - b.y) * (ty - b.y) > 0)) {
+        budget = 0; b.held = (b.held || 0) + dt;
+        if (b.held > 3) { b.held = 0; b.path = []; b.wait = now; }   // still in the way: choose another patch of water
+      } else b.held = 0;
+    }
+    while (budget > 0 && b.path.length) {
+      const [tx, ty] = b.path[0], dx = tx - b.x, dy = ty - b.y, d = Math.hypot(dx, dy);
+      if (d <= budget) { b.x = tx; b.y = ty; b.path.shift(); budget -= d; mx += dx; my += dy; }
+      else { b.x += dx / d * budget; b.y += dy / d * budget; mx += dx / d * budget; my += dy / d * budget; budget = 0; }
+    }
+    b.moving = mx !== 0 || my !== 0;
+    if (b.moving) {
+      // the course is a staircase of grid steps: steer by the heading smoothed over about a second, or a ship going
+      // up the screen flipped at every step and sailed stern first behind its own wake (QA 2026-12-14)
+      const sx = (mx - my) * HW, sy = (mx + my) * HH, l0 = Math.hypot(sx, sy) || 1, e = Math.min(1, dt * 1.2);
+      b.sx = (b.sx || 0) * (1 - e) + sx / l0 * e; b.sy = (b.sy || 0) * (1 - e) + sy / l0 * e;
+      const l = Math.hypot(b.sx, b.sy) || 1; b.hx = b.sx / l; b.hy = b.sy / l;
+      if (Math.abs(b.hx) > 0.3) b.flip = b.hx < 0;          // faces the side of the screen it is heading to; straight up or down, it keeps its side
+      b.emit += dt;
+      const [wx, wy] = boatWater(b), sp = sprites[b.kind], half = sp ? sp.w * 0.2 : 20;   // at the stern (further back, the wake floated loose)
+      while (b.emit > 0.07 && wakes.length < WAKE_MAX) {  // the V: two arms off the stern, spreading; and a line down the middle
+        b.emit -= 0.07;
+        const px = wx - b.hx * half, py = wy - b.hy * half * 0.6, nx = -b.hy, ny = b.hx, v = b.ship ? 24 : 15;
+        for (const side of [-1, 1]) wakes.push({ x: px, y: py, vx: nx * side * v - b.hx * 3, vy: (ny * side * v - b.hy * 3) * 0.5, k: 0, life: b.ship ? 3.2 : 2.4, s: b.ship ? 1.6 : 1 });
+        wakes.push({ x: px, y: py, vx: -b.hx * 2, vy: -b.hy, k: 0, life: 1.6, s: b.ship ? 1.4 : 0.8 });
+      }
+      if (b.emit > 0.07) b.emit = 0;
+    }
+  }
+}
+function boatWater(b) {                                 // the point on the water under the boat's middle, in world pixels
+  const sp = sprites[b.kind], fw = sp && sp.footprint ? sp.footprint[0] : 1, fd = sp && sp.footprint ? sp.footprint[1] : 1;
+  return [isoX(b.x + fw / 2, b.y + fd / 2), isoY(b.x + fw / 2, b.y + fd / 2) + HH];
+}
+function drawBoat(b, t) {
+  const sp = sprites[b.kind], img = spriteImg[b.kind];
+  if (!sp || !img || b.alpha <= 0) return;
+  const fw = sp.footprint ? sp.footprint[0] : 1, fd = sp.footprint ? sp.footprint[1] : 1;
+  const nx = isoX(b.x + fw, b.y + fd), ny = isoY(b.x + fw, b.y + fd), ax = b.flip ? sp.w - sp.anchor_x : sp.anchor_x;
+  const dy = Math.sin(t / 900 + b.bob) * 2, x = nx - ax, y = ny - sp.h + dy;
+  ctx.globalAlpha = b.alpha;
+  ctx.fillStyle = 'rgba(10,40,55,.3)';
+  ctx.beginPath(); ctx.ellipse(x + sp.w / 2, ny - 6, sp.w * 0.4, sp.w * 0.12, 0, 0, Math.PI * 2); ctx.fill();
+  if (b.flip) { ctx.save(); ctx.translate(x + sp.w, y); ctx.scale(-1, 1); ctx.drawImage(img, 0, 0, sp.w, sp.h); ctx.restore(); }
+  else ctx.drawImage(img, x, y, sp.w, sp.h);
+  ctx.globalAlpha = 1;
+}
+function drawWakes(dt) {
+  ctx.fillStyle = 'rgb(236,248,250)';
+  for (let i = wakes.length - 1; i >= 0; i--) {
+    const w = wakes[i]; w.k += dt / w.life;
+    if (w.k >= 1) { wakes[i] = wakes[wakes.length - 1]; wakes.pop(); continue; }
+    w.x += w.vx * dt; w.y += w.vy * dt; w.vx *= 1 - dt * 0.6; w.vy *= 1 - dt * 0.6;
+    const r = w.s * (2 + 5 * w.k);
+    ctx.globalAlpha = 0.55 * (1 - w.k);
+    ctx.fillRect(w.x - r, w.y - r * 0.35, r * 2, Math.max(1.2, r * 0.7));
+  }
+  ctx.globalAlpha = 1;
+}
+const rings = [];
+function drawRings(dt, vx0, vx1, vy0, vy1) {             // a squall's drops ring the sea: small rings that open and fade
+  if (RAIN > 0.05 && cam.z >= RINGS_NEAR) {
+    let n = RAIN * RINGS_RATE * dt; n = Math.floor(n) + (Math.random() < n % 1 ? 1 : 0);
+    for (let k = 0; k < n * 4 && n > 0 && rings.length < RINGS_MAX; k++) {   // a few tries each: only those that land on water
+      const x = vx0 + 260 + Math.random() * (vx1 - vx0 - 520), y = vy0 + 60 + Math.random() * (vy1 - vy0 - 320);
+      const u = (x - OX) / HW, v = (y - TOP - PADY) / HH, c = Math.floor((u + v) / 2), r = Math.floor((v - u) / 2), i = r * COLS + c;
+      if (c < 0 || r < 0 || c >= COLS || r >= ROWS || MAP.tiles[i] !== T.WATER) continue;
+      rings.push({ x, y, k: 0 }); n--;
+    }
+  }
+  if (!rings.length) return;
+  ctx.strokeStyle = 'rgba(230,244,250,.55)'; ctx.lineWidth = Math.max(1.2, 1 / cam.z);
+  const path = new Path2D();
+  for (let i = rings.length - 1; i >= 0; i--) {
+    const q = rings[i]; q.k += dt / 0.7;
+    if (q.k >= 1) { rings[i] = rings[rings.length - 1]; rings.pop(); continue; }
+    const rr = 2 + 9 * q.k;
+    path.moveTo(q.x + rr, q.y); path.ellipse(q.x, q.y, rr, rr * 0.45, 0, 0, Math.PI * 2);
+  }
+  ctx.globalAlpha = 1; ctx.stroke(path); ctx.lineWidth = 1;
+}
+function boatLights() {                                  // a lantern on every boat for the night: at the stern, at the height of a man
+  const out = [];
+  for (const b of boats) {
+    const sp = sprites[b.kind];
+    if (!sp || b.alpha <= 0) continue;
+    const [x, y] = boatWater(b);
+    out.push({ x, y: y - Math.min(40, sp.h * 0.3), r: b.ship ? 70 : 45, torch: true, on: 0, off: 2, salt: b.bob * 50 });
+  }
+  return out;
+}
+function drawSurf(t, vx0, vx1, vy0, vy1) {
+  if (cam.z < SURF_NEAR || !surf.length) return;
+  const period = SURF_PERIOD / (1 + WIND), BUCKETS = 4, paths = [];
+  for (let k = 0; k < BUCKETS; k++) paths.push(new Path2D());
+  let n = 0;
+  for (const f of surf) {
+    if (f.x < vx0 || f.x > vx1 || f.y < vy0 || f.y > vy1) continue;
+    if (++n > SURF_MAX) break;
+    const k = (waterClock / period + f.ph) % 1;          // runs in over the cycle, brightest midway, gone on the sand
+    const a = k < 0.55 ? k / 0.55 : (1 - k) / 0.45, off = (k - 0.45) * HW * 0.9, half = HW * (0.32 + 0.18 * k);   // short crests: long ones crossed the coast's steps like scribbles
+    const cx = f.x + f.ux * off, cy = f.y + f.uy * off, px = f.px, py = f.py;
+    const pth = paths[Math.min(BUCKETS - 1, (a * BUCKETS) | 0)];
+    pth.moveTo(cx - px * half, cy - py * half);
+    pth.quadraticCurveTo(cx + f.ux * 3, cy + f.uy * 3, cx + px * half, cy + py * half);   // a crest bows towards the land
+  }
+  ctx.lineWidth = Math.max(3.4, 1.9 / cam.z); ctx.lineCap = 'round';
+  for (let k = 0; k < BUCKETS; k++) { ctx.strokeStyle = 'rgba(242,251,253,' + (0.15 + 0.62 * (k + 0.5) / BUCKETS).toFixed(3) + ')'; ctx.stroke(paths[k]); }
+  ctx.lineCap = 'butt'; ctx.lineWidth = 1;
 }
 /* Cloud shadows: soft dark patches drifting over land, roofs and sea alike, flattened to lie on the ground.
    Each cloud is drawn once into a small canvas and then only moved.  There are few, so most of the town is in sun. */
@@ -1582,6 +1953,246 @@ function drawClouds(dt, p, vx0, vx1, vy0, vy1) {
   }
   ctx.globalAlpha = 1;
 }
+/* ───────────────────────── smoke (docs/FX_PLAN.md, stage 2) ─────────────────────────
+   Smoke rises where the simulation lit a fire this turn.  The server lists the houses whose mill or workshop made
+   something over a fire (spectate.py _smoke: the good, dark or pale smoke, and how much); each plume comes out of
+   the roof nearest the tile its building stands on (`at`: the home of the house that held it first, so a building
+   bought at a remate smokes where it stood) or, without one, nearest the house's home; the bakery for bread, the
+   still for rum and so on when one stands close by.
+   After the 1586 fire the scorched and ruined blocks smoulder for the first few turns (ART_ACT1_ASHES.md).  Every
+   puff drifts with the same wind as the trees, more the higher it rises. */
+const SMOKE_MAX = 900, SMOKE_ASH = 280, SMOULDER_TURNS = 4, SMOKE_NEAR = 14;
+const SMOKE_SPRITE = {                                       // a building of the right trade, if one is near the house
+  bread: ['panaderia'], molasses: ['trapiche'], rum: ['destileria'], quina_extract: ['botica'],
+  smoked_fish: ['ahumadero', 'saladero', 'pesquera'], cured_meat: ['ahumadero', 'matadero'], sausages: ['ahumadero', 'matadero'],
+  iron_ingots: ['fundicion'], tools: ['fundicion', 'taller'], gold_bar: ['fundicion', 'casa_moneda'], gold_coin: ['casa_moneda', 'fundicion'],
+};
+// where the fire shows in the trade's own sprite (fractions of the sprite, measured from its picture): the chimney of
+// the bakery's oven, the foundry and the smokehouse; the open copper of the sugar mill; the still in the distillery's arch
+const CHIMNEY = { panaderia: [0.80, 0.03], fundicion: [0.78, 0.03], ahumadero: [0.68, 0.03], trapiche: [0.80, 0.48], destileria: [0.69, 0.45] };
+// no chimney: the wall and its works, churches, fountains, stalls, piles, quays, the great houses of the Crown
+const NO_CHIMNEY = /^(muralla|baluarte|puerta|garita|torreon|castillo|iglesia|catedral|convento|fuente|pozo|cruz|rollo|puesto|barriles|cajas|fardos|sacos|ancla|canon|bateria|grua|cabria|muelle|farol|cerca|empalizada|solar|escombros|materiales|piedras|andamio|ruina|obra|boca|trinchera|tinas|secadero|horca|carreta|palma|arbusto|ceiba|cuartel|hospital|aduana|cabildo|palacio|casa_gobierno|mercado|tinglado|galeon|galera|balandra|bote|canoa|patache|barca|barco)/;
+function puffSprite(rgb) {                                   // one soft puff, drawn once, then only moved
+  const cv = document.createElement('canvas'); cv.width = cv.height = 32;
+  const g = cv.getContext('2d'), gr = g.createRadialGradient(16, 16, 0, 16, 16, 16);
+  gr.addColorStop(0, 'rgba(' + rgb + ',.9)'); gr.addColorStop(0.55, 'rgba(' + rgb + ',.45)'); gr.addColorStop(1, 'rgba(' + rgb + ',0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 32, 32); return cv;
+}
+// the ash of the 1586 fire is a mid grey: a near-black one vanished against the burnt roofs (QA 2026-12-13, S4)
+const PUFF = { dark: puffSprite('76,70,68'), pale: puffSprite('184,186,192'), ash: puffSprite('128,122,118') };
+const EMBER = (() => {                                      // the glow of embers under a smouldering ruin
+  const cv = document.createElement('canvas'); cv.width = cv.height = 32;
+  const g = cv.getContext('2d'), gr = g.createRadialGradient(16, 16, 0, 16, 16, 16);
+  gr.addColorStop(0, 'rgba(255,170,70,.95)'); gr.addColorStop(0.4, 'rgba(230,90,30,.5)'); gr.addColorStop(1, 'rgba(200,50,20,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 32, 32); return cv;
+})();
+let smokeSrc = [], puffs = [];
+function roofTop(b) {                                        // the top of the roof over a column of the sprite: the chimney
+  if (b.roof) return b.roof;
+  const ch = CHIMNEY[b.sid];
+  // the chimney was measured on the finished picture; a house at another stage has another picture, so its roof is found
+  if (ch && (!b.stage || b.stage === 'descuidada')) return (b.roof = [b.x + b.w * (b.flip ? 1 - ch[0] : ch[0]), b.y + b.h * ch[1]]);
+  return (b.roof = roofAt(b, 0.35 + 0.3 * rnd(b.c1, b.r1, 5)));
+}
+function roofAt(b, fx) {                                     // the first solid pixel from the top, in one column of the picture
+  // kept on the picture itself: a canvas and a pixel read per call cost a hitch at each turn, when every house
+  // is placed again (code review 2026-12-14)
+  const memo = b.img && (b.img.__roofAt || (b.img.__roofAt = {}));
+  const key = fx.toFixed(3);
+  if (memo && memo[key] !== undefined) return [b.x + b.w * (b.flip ? 1 - fx : fx), b.y + b.h * memo[key]];
+  let fy = 0.15;
+  try {
+    const W = Math.min(b.img.width, 256), H = Math.max(1, Math.round(b.img.height * W / b.img.width));
+    const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    const g = cv.getContext('2d'); g.drawImage(b.img, 0, 0, W, H);
+    const d = g.getImageData(Math.round(fx * (W - 1)), 0, 1, H).data;
+    for (let i = 0; i < H; i++) if (d[i * 4 + 3] > 160) { fy = i / H; break; }
+  } catch (e) { /* the guess above */ }
+  if (memo && b.img.complete && b.img.naturalWidth) memo[key] = fy;   // not before the picture has loaded
+  return [b.x + b.w * (b.flip ? 1 - fx : fx), b.y + b.h * fy];
+}
+function chimneyNear(c, r, good, taken) {
+  const want = SMOKE_SPRITE[good] || [];
+  let best = null, bs = 1e9;
+  for (const b of placed) {
+    if (b.ship || b.sway || b.wall || !b.sid || taken.has(b)) continue;
+    if (b.stage && b.stage !== 'descuidada') continue;        // no fire in a ruin, a shell or a frame still being raised (no roof to smoke from)
+    const d = Math.abs(b.c1 - c) + Math.abs(b.r1 - r);
+    const fits = want.includes(b.sid);
+    if (d > SMOKE_NEAR * (fits ? 3 : 2)) continue;                 // a bakery a street further off still wins over a house next door
+    if (!fits && NO_CHIMNEY.test(b.sid)) continue;
+    const score = d - (fits ? SMOKE_NEAR : 0);
+    if (score < bs) { bs = score; best = b; }
+  }
+  return best;
+}
+function setSmoke(s) {
+  smokeSrc = [];
+  if (!FX || !s || !placed.length) return;
+  const taken = new Set();
+  for (const sm of s.smoke || []) {
+    const a = actors.get(sm.name);
+    const at = sm.at || (a && a.home);                         // where the building stands, else the house's home
+    if (!at) continue;
+    const b = chimneyNear(at[0], at[1], sm.good, taken);
+    if (!b) continue;                                          // no roof near (a kiln out in the fields): no kiln sprite yet, so no smoke from bare ground
+    taken.add(b);
+    const [x, y] = roofTop(b);
+    smokeSrc.push({ x, y, n: sm.n, tone: sm.tone, acc: rnd(sm.name, 0, 9), name: sm.name, good: sm.good, sid: b.sid });
+  }
+  const left = s.year ? Math.max(0, 1 - (Math.max(1, s.turn || 0) - 1) / SMOULDER_TURNS) : 0;   // the 1586 fire, dying down
+  if (left > 0) {
+    let k = 0;
+    for (const b of placed) {
+      if (b.stage !== 'chamuscada' && b.stage !== 'en_ruinas') continue;
+      const big = b.w >= 200;                                  // a church or a great house: it always smokes, from several places
+      if ((!big && rnd(b.c1, b.r1, 13) > 0.45) || k >= 110) continue;
+      const m = big ? Math.min(3, 1 + Math.floor(b.w / 160)) : 1;
+      for (let j = 0; j < m; j++, k++) {
+        const [x, y] = m > 1 ? roofAt(b, 0.25 + 0.5 * j / (m - 1)) : roofTop(b);
+        smokeSrc.push({ x, y: y + b.h * 0.12, n: 0.35 + 0.4 * left, tone: 'ash', acc: rnd(x, y, 9), smoulder: true, glow: left });
+      }
+    }
+  }
+}
+function drawSmoke(dt, t, vx0, vx1, vy0, vy1) {
+  const drift = 8 + 34 * WIND, zs = Math.max(1, Math.min(2.4, 0.8 / cam.z));   // seen from far off a plume is drawn a little bigger; more and it reads as a ball (QA S5)
+  const far = cam.z < 0.25;                                   // the whole town: embers too small to see, the ash thinner
+  if (!far) {                                                 // embers under the ash, flickering; one blend change for them all
+    ctx.globalCompositeOperation = 'lighter';
+    const r = 20 * Math.min(zs, 2.4);
+    for (const s of smokeSrc) {
+      if (!s.glow || s.x < vx0 || s.x > vx1 || s.y < vy0 || s.y > vy1) continue;
+      ctx.globalAlpha = Math.min(1, 0.95 * s.glow) * (0.6 + 0.4 * Math.sin(t / 180 + s.y * 0.37) * Math.sin(t / 470 + s.x));
+      ctx.drawImage(EMBER, s.x - r, s.y - r * 0.6, 2 * r, 1.2 * r);
+    }
+    ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+  }
+  for (const s of smokeSrc) {
+    s.acc += dt * (s.smoulder ? (far ? 0.5 : 1) * (2 + 2.5 * s.n) : 1.2 + 3 * s.n);   // ash comes thick and low: a ruin smokes all over, a chimney in a line
+    // a ruin out of sight puffs nothing, and the ruins together keep to SMOKE_ASH puffs, leaving the rest for the chimneys
+    const room = s.smoulder ? (s.x < vx0 - 300 || s.x > vx1 + 300 || s.y < vy0 || s.y > vy1 + 300 ? 0 : far ? SMOKE_ASH / 3 : SMOKE_ASH) : SMOKE_MAX;   // from far off a few puffs read the same and cost a third
+    while (s.acc >= 1 && puffs.length < room) {
+      s.acc -= 1;
+      // each puff has its own small drift and rise, so a plume billows instead of lying as one straight band (QA S3)
+      puffs.push({ x: s.x + (Math.random() - 0.5) * 3, y: s.y, age: 0, life: (s.smoulder ? 6 : 7) + 5 * s.n + Math.random() * 2,
+                   r0: 3.5 + 2 * s.n, r1: ((s.smoulder ? 18 : 20) + (s.smoulder ? 22 : 26) * s.n) * (0.8 + 0.4 * Math.random()), a: s.smoulder ? 0.6 : s.tone === 'dark' ? 0.35 + 0.3 * s.n : 0.5 + 0.4 * s.n,   // dark smoke thinner: at full strength its foot read as a smear (QA S3)
+                   img: PUFF[s.tone] || PUFF.dark, wob: Math.random() * 6.28, vx: (Math.random() - 0.5) * (s.smoulder ? 16 : 14), rise: s.smoulder ? 7 + 5 * Math.random() : 13 + 6 * Math.random() });
+    }
+    if (s.acc > 1) s.acc = 1;
+  }
+  for (let i = puffs.length - 1; i >= 0; i--) {
+    const q = puffs[i];
+    q.age += dt;
+    const k = q.age / q.life;
+    if (k >= 1) { puffs[i] = puffs[puffs.length - 1]; puffs.pop(); continue; }
+    q.y -= dt * q.rise * (1 - 0.5 * k);                        // it rises, slower as it cools
+    q.x += dt * (drift * (0.25 + k) + q.vx * k) + Math.sin(t / 700 + q.wob) * dt * 5;
+    if (q.x < vx0 || q.x > vx1 || q.y < vy0 - 200 || q.y > vy1) continue;
+    const r = (q.r0 + (q.r1 - q.r0) * Math.sqrt(k)) * zs;
+    ctx.globalAlpha = q.a * (k < 0.04 ? 0.5 + 0.5 * k / 0.04 : 1 - (k - 0.04) / 0.96);   // seen from the roof up: a slow fade-in made it start in mid-air (QA S1)
+    ctx.drawImage(q.img, q.x - r, q.y - r, 2 * r, 2 * r);
+  }
+  ctx.globalAlpha = 1;
+}
+/* ───────────────────────── work at building sites (docs/FX_PLAN.md, stage 2) ─────────────────────────
+   A house drawn en obra whose work went forward this turn (the server's works_busy: obras.py, a turn of work paid
+   and its materials in hand) shows its crew at it by day: dust kicked up at its foot, and now and then a hammer's
+   blow on the frame, a glint and a few pale chips flying.  A site whose work is waiting (no materials, no money)
+   is quiet.  Only the sites in view work, and only from near enough to see it (zoom 0.35 and in: from further off
+   the dust read as texture and cost frames for nothing, QA 2026-12-13 W4).  Each site's dust and chips are drawn
+   in the depth order, just after its own house, so a tree or a house standing in front covers them (QA W2). */
+const WORK_DUST_MAX = 320, WORK_CHIP_MAX = 300, WORK_NEAR = 0.35;
+const DUST = puffSprite('226,212,182');                     // paler than the earth it rises from, or it is not seen
+const SPARK = (() => {                                       // the hammer's blow: a small soft flash, no rays (a star read as a sparkle icon, QA W3)
+  const cv = document.createElement('canvas'); cv.width = cv.height = 16;
+  const g = cv.getContext('2d'), gr = g.createRadialGradient(8, 8, 0, 8, 8, 8);
+  gr.addColorStop(0, 'rgba(255,253,240,1)'); gr.addColorStop(0.35, 'rgba(255,240,200,.8)'); gr.addColorStop(1, 'rgba(255,225,160,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 16, 16);
+  return cv;
+})();
+const CHIP_COL = ['#f3e2b4', '#e6c98e', '#fff3d0'];          // fresh-cut wood is pale: brown chips vanished against the timber (QA W3)
+let workSites = [], nDust = 0, nChips = 0;
+function setWorks(s) {
+  // a site still at work keeps its dust and chips from one turn to the next, and a site that stopped lets them
+  // finish: rebuilt from nothing, they all vanished at every turn (code review 2026-12-14)
+  const old = new Map(workSites.map(w => [w.b.c1 + ',' + w.b.r1, w]));
+  workSites = [];
+  const want = new Set(FX && s ? (s.works_busy || []).map(([c, r, w, d]) => (c + w) + ',' + (r + d)) : []);
+  if (placed.length) for (const b of placed) {
+    const key = b.c1 + ',' + b.r1;
+    if (b.stage !== 'en_obra' || !want.has(key)) continue;
+    const prev = old.get(key);
+    old.delete(key);
+    // where the blows fall: the top of the timber frame, found from the picture in three columns, and a little below it
+    const frame = [0.3, 0.5, 0.7].map(fx => roofAt(b, fx));
+    workSites.push(prev ? Object.assign(prev, { b, frame, busy: true })
+                        : { b, frame, busy: true, dust: rnd(b.c1, b.r1, 3), blow: 0.5 + 2.5 * rnd(b.c1, b.r1, 4), dusts: [], chips: [], seen: false });
+  }
+  for (const w of old.values()) if (w.dusts.length || w.chips.length) { w.busy = false; workSites.push(w); }   // stopped: its dust settles
+}
+function updateWorks(dt, p, vx0, vx1, vy0, vy1) {          // emit and move; the drawing is done site by site in the depth order
+  const day = p > 0.08 && p < 0.82 && RAIN < 0.35, near = cam.z >= WORK_NEAR, drift = 6 + 20 * WIND;   // crews stop for a squall
+  for (const w of workSites) {
+    const b = w.b;
+    w.seen = near && b.x + b.w > vx0 && b.x < vx1 && b.y + b.h > vy0 && b.y < vy1;
+    if (day && w.seen && w.busy) {
+      w.dust += dt * 2.6;
+      while (w.dust >= 1 && nDust < WORK_DUST_MAX) {
+        w.dust -= 1; nDust++;
+        w.dusts.push({ x: b.x + b.w * (0.2 + 0.6 * Math.random()), y: b.y + b.h * (0.86 + 0.08 * Math.random()), age: 0,
+                       life: 2.5 + 2 * Math.random(), r0: 6, r1: 18 + 12 * Math.random(), vx: (Math.random() - 0.5) * 16 });
+      }
+      if (w.dust > 1) w.dust = 1;
+      w.blow -= dt;
+      if (w.blow <= 0 && nChips < WORK_CHIP_MAX - 8) {         // a blow of the hammer somewhere on the frame
+        w.blow = 0.8 + 1.2 * Math.random();
+        const [fx, fy] = w.frame[Math.floor(Math.random() * w.frame.length)];
+        const x = fx + (Math.random() - 0.5) * b.w * 0.08, y = fy + b.h * (0.03 + 0.12 * Math.random());
+        w.chips.push({ x, y, vx: 0, vy: 0, age: 0, life: 0.15, flash: true });
+        const n = 4 + Math.floor(3 * Math.random());
+        for (let k = 0; k < n; k++)
+          w.chips.push({ x, y, vx: (Math.random() - 0.5) * 80, vy: -40 - 50 * Math.random(), age: 0, life: 0.9 + 0.4 * Math.random(),
+                         col: CHIP_COL[k % CHIP_COL.length] });
+        nChips += n + 1;
+      }
+    }
+    for (let i = w.dusts.length - 1; i >= 0; i--) {
+      const q = w.dusts[i];
+      q.age += dt;
+      const k = q.age / q.life;
+      if (k >= 1) { w.dusts[i] = w.dusts[w.dusts.length - 1]; w.dusts.pop(); nDust--; continue; }
+      q.y -= dt * 5 * (1 - k);
+      q.x += dt * (drift * k + q.vx * (1 - k));
+    }
+    for (let i = w.chips.length - 1; i >= 0; i--) {
+      const q = w.chips[i];
+      q.age += dt;
+      if (q.age >= q.life) { w.chips[i] = w.chips[w.chips.length - 1]; w.chips.pop(); nChips--; continue; }
+      if (!q.flash) { q.vy += dt * 140; q.x += dt * q.vx; q.y += dt * q.vy; }
+    }
+  }
+}
+function drawSiteWork(w) {                                   // one site's dust and chips, just after its house
+  const zs = Math.max(1, Math.min(2.4, 0.8 / cam.z)), px = Math.max(4, 3 / cam.z);
+  for (const q of w.dusts) {
+    const k = q.age / q.life, r = (q.r0 + (q.r1 - q.r0) * Math.sqrt(k)) * zs;
+    ctx.globalAlpha = 0.7 * (k < 0.15 ? k / 0.15 : 1 - (k - 0.15) / 0.85);
+    ctx.drawImage(DUST, q.x - r, q.y - r * 0.7, 2 * r, 1.4 * r);
+  }
+  for (const q of w.chips) {
+    const k = q.age / q.life;
+    if (q.flash) {                                             // the blow: a bright glint on the timber, swelling as it fades
+      ctx.globalAlpha = 1 - k;
+      const r = 1.6 * px;                                       // about the size of two chips
+      ctx.drawImage(SPARK, q.x - r, q.y - r, 2 * r, 2 * r);
+      continue;
+    }
+    ctx.globalAlpha = 1 - 0.6 * k;
+    ctx.fillStyle = q.col; ctx.fillRect(q.x - px / 2, q.y - px / 2, px, px);
+  }
+  ctx.globalAlpha = 1;
+}
 function drawShip(c, r, t, u) {
   const x = isoX(c, r), y = isoY(c, r) + Math.sin(t / 700 + c) * 2;
   ctx.fillStyle = '#5a3a22'; ctx.fillRect(x - u * 5, y, u * 10, u * 2);
@@ -1590,11 +2201,211 @@ function drawShip(c, r, t, u) {
   ctx.fillStyle = '#f3ead2'; ctx.fillRect(x - u * 3.5, y - u * 7, u * 3, u * 5.5); ctx.fillRect(x + u * 0.5, y - u * 7.5, u * 3.4, u * 6.2);
   ctx.fillStyle = '#b3202a'; ctx.fillRect(x, y - u * 9, u * 2.2, u);
 }
-function dayTint(p) {
-  if (p < 0.10) return 'rgba(255,170,90,' + (0.16 * (1 - p / 0.10)).toFixed(3) + ')';
+/* Where the camera is, for the sound (FX plan stage 3): how near the middle of the view is to the harbour and to
+   the market, 0..1, against the width of the view and scaled down from high up, so a whole-city view hears a little
+   of each and a close one over the docks hears the docks. */
+let placeAt = null;
+function placeNear(vw) {
+  if (!placeAt || placeAt.rev !== MAP.rev || placeAt.spots !== crowdSpots) {   // the stalls are rebuilt a little after a new map
+    const lm = MAP.landmarks || {}, at = k => lm[k] ? [isoX(lm[k][0] * VS, lm[k][1] * VS), isoY(lm[k][0] * VS, lm[k][1] * VS)] : null;
+    const stalls = (crowdSpots && crowdSpots.market.length) ? crowdSpots.market : null;
+    const mid = stalls ? stalls.reduce((s, t) => [s[0] + t[0] / stalls.length, s[1] + t[1] / stalls.length], [0, 0]) : null;
+    placeAt = { rev: MAP.rev, spots: crowdSpots, harbour: at('dock'), market: mid ? [isoX(mid[0], mid[1]), isoY(mid[0], mid[1])] : at('market') };
+  }
+  const zf = Math.max(0.3, Math.min(1, (cam.z - 0.1) / 0.5));   // seen from high up, a place is heard faintly (the whole city read as 'at the docks')
+  const near = q => q ? zf * Math.max(0, Math.min(1, 1.25 - Math.hypot(q[0] - cam.x, q[1] - cam.y) / (vw * 0.55))) : 0;
+  const side = q => q ? Math.max(-1, Math.min(1, (q[0] - cam.x) / (vw * 0.5))) : 0;   // left or right of the picture's middle
+  return { harbour: near(placeAt.harbour), market: near(placeAt.market), harbourPan: side(placeAt.harbour), marketPan: side(placeAt.market) };
+}
+/* The sound map (?sounds=1, key n): each short sound is named on the picture at its place while it plays, so a
+   listener can tell what is heard and where from. A sound with no place (rooster, donkey) is named at the foot of the
+   picture. In a corner, how near the view is to each place and on which side it lies (the sound comes from there). */
+let SOUNDMAP = Q.get('sounds') === '1';
+const soundsNow = [];
+const SOUND_NAME = { gull: 'gulls', cry: 'street cry', creak: 'rigging creak', rooster: 'rooster', donkey: 'donkey', salute: 'gun salute' };
+if (AMB) Ambience.onSound = (kind, inS, len, place) => {
+  const from = performance.now() + inS * 1000;
+  soundsNow.push({ kind, place, from, to: from + len * 1000 });
+  if (soundsNow.length > 12) soundsNow.shift();
+};
+function drawSoundMap(t, vw) {
+  if (!SOUNDMAP || !AMB || !placeAt) return;
+  const W = stage.width, H = stage.height, scr = q => [W / 2 + (q[0] - cam.x) * cam.z, H / 2 + (q[1] - cam.y) * cam.z];
+  const pn = placeNear(vw), sideWord = v => v < -0.25 ? 'left' : v > 0.25 ? 'right' : 'middle';
+  ctx.save();
+  ctx.font = 'bold 16px monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+  const lines = ['SOUND MAP (n hides)', 'harbour ' + pn.harbour.toFixed(2) + '  heard ' + sideWord(pn.harbourPan),
+                 'market  ' + pn.market.toFixed(2) + '  heard ' + sideWord(pn.marketPan)];
+  ctx.fillStyle = 'rgba(12,10,16,0.72)'; ctx.fillRect(12, H - 24 - lines.length * 22, 360, lines.length * 22 + 12);
+  lines.forEach((l, i) => { ctx.fillStyle = i ? '#f3ead2' : '#e8b04a'; ctx.fillText(l, 22, H - 12 - (lines.length - i) * 22 + 4); });
+  for (const k of ['harbour', 'market']) {                 // the two places, marked even when quiet
+    const q = placeAt[k]; if (!q) continue;
+    const [x, y] = scr(q);
+    if (x < -20 || x > W + 20 || y < -20 || y > H + 20) continue;
+    ctx.strokeStyle = 'rgba(232,176,74,0.55)'; ctx.lineWidth = 2; ctx.setLineDash([6, 6]);
+    ctx.beginPath(); ctx.arc(x, y, 26, 0, 2 * Math.PI); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = 'rgba(232,176,74,0.8)'; ctx.textAlign = 'center'; ctx.fillText(k, x, y + 40);
+  }
+  let foot = 0; const stack = {};
+  for (let i = soundsNow.length - 1; i >= 0; i--) {
+    const s = soundsNow[i];
+    if (t > s.to + 600) { soundsNow.splice(i, 1); continue; }
+    if (t < s.from) continue;
+    const a = Math.min(1, (s.to + 600 - t) / 600), ph = ((t - s.from) % 900) / 900;
+    let x, y, ry;
+    if (s.place && placeAt[s.place]) {
+      const [px, py] = scr(placeAt[s.place]);
+      x = Math.max(110, Math.min(W - 110, px)); ry = Math.max(30, Math.min(H - 30, py));   // off the picture: at its edge
+      y = Math.max(30, ry - 56) - 34 * (stack[s.place] = (stack[s.place] || 0) + 1) + 34;   // two at one place: one above the other
+    } else { x = W / 2; y = H - 40 - 34 * foot++; ry = y; }
+    ctx.globalAlpha = a * (1 - ph);
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, ry, 30 + 14 * ph, 0, 2 * Math.PI); ctx.stroke();
+    ctx.globalAlpha = a;
+    const label = '♪ ' + SOUND_NAME[s.kind];
+    ctx.font = 'bold 20px monospace'; ctx.textAlign = 'center';
+    const w = ctx.measureText(label).width + 20;
+    ctx.fillStyle = 'rgba(12,10,16,0.8)'; ctx.fillRect(x - w / 2, y - 15, w, 30);
+    ctx.fillStyle = s.kind === 'salute' ? '#ff9a6a' : '#ffffff'; ctx.fillText(label, x, y);
+  }
+  ctx.restore();
+}
+function dayTint(p) {                                      // the warm light of dawn and dusk; the night itself is drawNight's
+  if (p < NIGHT_DAWN) return null;
+  if (p < NIGHT_DAWN + 0.08) return 'rgba(255,170,90,' + (0.16 * (1 - (p - NIGHT_DAWN) / 0.08)).toFixed(3) + ')';
   if (p < 0.68) return null;
   if (p < 0.84) return 'rgba(255,120,50,' + (0.20 * (p - 0.68) / 0.16).toFixed(3) + ')';
-  return 'rgba(14,18,60,' + (0.12 + 0.30 * (p - 0.84) / 0.16).toFixed(3) + ')';
+  if (p < 0.90) return 'rgba(255,120,50,' + (0.20 * (1 - (p - 0.84) / 0.06)).toFixed(3) + ')';
+  return null;
+}
+
+/* ───────────────────────── night and rain (docs/FX_PLAN.md, stage 4) ─────────────────────────
+   Night: the town goes dark (a blue veil over the picture) and lights come on through it at dusk: a window in about
+   half the houses, every inn and tavern all night, torches at the gates, the lanterns and the piers.  Some windows
+   go out late in the night.  The veil is drawn at half size, with a soft hole cut at each light, and a warm glow added
+   on top.
+   Rain: the server gives each turn its season and squalls (spectate.py _weather, odds by season in config).  A squall
+   greys the sky, streaks fall slanted by the wind, drops splash, the wind's sound gets a rain hiss, people hurry and
+   most go in, and the building crews stop. */
+const NIGHT_DARK = 0.66, NIGHT_RGB = '10,14,44';      // the veil at full night
+const NIGHT_FALL = 0.80, NIGHT_FULL = 0.90;           // the veil grows over this part of the turn's day...
+const NIGHT_SCALE = 0.25;                             // the veil is drawn at a quarter of the screen: it is soft; half size cost 4-5 ms a frame
+const NIGHT_DAWN = 0.08;                              // ...and lifts over the first part of the next
+const LIGHT_HOUSES = /^(casa|casona|bohio|taberna|posada|meson|panaderia|taller|sastreria|botica|confiteria|escritorio|hacienda|convento|cabildo|aduana|hospital|portales|bodega)/;
+const LIGHT_ALL_NIGHT = /^(taberna|posada|meson)/;   // an inn keeps its light
+const TORCH_SPRITES = /^(farol|muelle|garita)/;       // lanterns, piers and sentry boxes have a torch
+const LIGHT_SHARE = 0.5, LIGHT_LATE_OUT = 0.4;        // houses with a lit window; of those, the share that goes out late
+const RAIN_DROPS = 1400, RAIN_IN = 0.7, RAIN_HURRY = 0.6;   // streaks on screen at a full squall; share of the townsfolk who go in; walking faster
+let lights = [], RAIN = 0, HURRY = 1, weather = { season: 1, rain: [] };
+const HOLE = (() => {                                   // a soft hole: cut out of the night veil where a light falls
+  const cv = document.createElement('canvas'); cv.width = cv.height = 64;
+  const g = cv.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(0.4, 'rgba(0,0,0,.6)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return cv;
+})();
+const WARM = (() => {                                   // the light's own colour, added on top
+  const cv = document.createElement('canvas'); cv.width = cv.height = 64;
+  const g = cv.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0, 'rgba(255,196,110,.95)'); gr.addColorStop(0.18, 'rgba(255,150,60,.55)'); gr.addColorStop(1, 'rgba(255,120,40,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return cv;
+})();
+function setLights() {                                  // from the placed pieces: called when the map is (re)built
+  lights = [];
+  for (const b of placed) {
+    if (b.ship || (b.stage && b.stage !== 'descuidada')) continue;   // a ruin, a burnt house or a site has no one home
+    const torch = TORCH_SPRITES.test(b.sid), inn = LIGHT_ALL_NIGHT.test(b.sid);
+    if (!torch && !LIGHT_HOUSES.test(b.sid)) continue;
+    const h1 = rnd(b.c1, b.r1), h2 = rnd(b.r1 + 7, b.c1 + 3);
+    if (!torch && !inn && h1 > LIGHT_SHARE) continue;
+    lights.push({
+      x: b.x + b.w * (torch ? 0.5 : 0.3 + 0.4 * h2), y: b.y + b.h * (torch ? 0.45 : 0.7),
+      r: torch ? 70 : Math.max(40, b.w * 0.42), torch, sid: b.sid, depth: b.depth,
+      on: 0.72 + 0.1 * h2, off: torch || inn || h2 > LIGHT_LATE_OUT ? 2 : 0.93 + 0.05 * h1, salt: h1 * 100,
+    });
+  }
+  // a light drawn on top of everything shows through what stands in front: none where a big building is nearer
+  // (a hut behind the ruined cathedral lit its roof: QA 2026-12-14)
+  const big = placed.filter(b => !b.ship && b.w >= 160);
+  lights = lights.filter(L => !big.some(b => b.depth > L.depth && L.x > b.x && L.x < b.x + b.w && L.y > b.y && L.y < b.y + b.h));
+  // the town's gates: a torch each, once the wall stands (the 1586 layer begins with none: its gates are empty ground)
+  const standing = !MAP.wall_runs || MAP.wall_runs.some(r => r && r.length);
+  for (const g of standing ? MAP.gates || [] : []) {
+    const c = g[0] * VS, r = g[1] * VS;
+    lights.push({ x: isoX(c, r), y: isoY(c, r) - 30, r: 90, torch: true, on: 0.72, off: 2, salt: c + r, sid: 'gate' });
+  }
+}
+function nightDark(p) {
+  if (p < NIGHT_DAWN) return NIGHT_DARK * (1 - p / NIGHT_DAWN);
+  if (p < NIGHT_FALL) return 0;
+  return NIGHT_DARK * Math.min(1, (p - NIGHT_FALL) / (NIGHT_FULL - NIGHT_FALL));
+}
+let nightCv = null, nightG = null;
+function drawNight(t, p) {
+  const dark = nightDark(p);
+  if (dark <= 0.005) return;
+  const S = NIGHT_SCALE, W = Math.ceil(stage.width * S), H = Math.ceil(stage.height * S);
+  if (!nightCv || nightCv.width !== W || nightCv.height !== H) {
+    nightCv = document.createElement('canvas'); nightCv.width = W; nightCv.height = H; nightG = nightCv.getContext('2d');
+  }
+  const g = nightG, z = cam.z * S, ox = W / 2 - cam.x * z, oy = H / 2 - cam.y * z;
+  g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; g.clearRect(0, 0, W, H);
+  g.fillStyle = 'rgba(' + NIGHT_RGB + ',' + dark.toFixed(3) + ')'; g.fillRect(0, 0, W, H);
+  g.globalCompositeOperation = 'destination-out';
+  const lit = [];
+  for (const L of sea ? lights.concat(boatLights()) : lights) {
+    if (!(p > L.on ? p < L.off : p < NIGHT_DAWN && L.off > 1)) continue;
+    const sx = ox + L.x * z, sy = oy + L.y * z, rr = Math.max(2, L.r * z);
+    if (sx < -rr || sy < -rr || sx > W + rr || sy > H + rr) continue;
+    const f = L.torch ? 0.8 + 0.2 * Math.sin(t / 90 + L.salt) * Math.sin(t / 37 + L.salt * 2) : 0.95;   // a torch flickers
+    g.globalAlpha = f; g.drawImage(HOLE, sx - rr, sy - rr, rr * 2, rr * 2);
+    lit.push([sx / S, sy / S, rr / S, f]);
+  }
+  g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
+  ctx.drawImage(nightCv, 0, 0, stage.width, stage.height);
+  ctx.globalCompositeOperation = 'lighter';
+  const k = dark / NIGHT_DARK;
+  for (const [x, y, r, f] of lit) { ctx.globalAlpha = 0.55 * k * f; ctx.drawImage(WARM, x - r * 0.55, y - r * 0.55, r * 1.1, r * 1.1); }
+  ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+}
+function setWeather(s) { if (s.weather) weather = s.weather; }
+function rainAt(p) {                                    // how hard it rains now, 0..1: each squall builds and dies over a few hundredths of the day
+  let r = 0;
+  for (const [a, b, k] of weather.rain || []) {
+    const ramp = Math.min(1, (p - a + 0.03) / 0.03, (b + 0.03 - p) / 0.03);
+    if (ramp > 0) r = Math.max(r, k * ramp);
+  }
+  return r;
+}
+const drops = [], splashes = [];
+function drawRain(dt) {
+  if (RAIN <= 0.01 && !splashes.length) { drops.length = 0; return; }
+  const W = stage.width, H = stage.height, want = Math.round(RAIN_DROPS * RAIN);
+  const vx = 120 + 420 * WIND, vy = 1100;                       // slanted by the wind
+  while (drops.length < want) drops.push({ x: Math.random() * (W + 200) - 200, y: Math.random() * H, l: 18 + Math.random() * 18, w: Math.random() < 0.3 ? 2 : 1 });
+  if (drops.length > want) drops.length = want;
+  ctx.fillStyle = 'rgba(52,60,76,' + (0.48 * RAIN).toFixed(3) + ')'; ctx.fillRect(0, 0, W, H);   // the squall's grey sky (a lighter one read as sun: QA 2026-12-14)
+  const ux = vx / Math.hypot(vx, vy), uy = vy / Math.hypot(vx, vy);
+  for (const lw of [1, 2]) {                                    // thin streaks, and a few heavier near the eye
+    ctx.strokeStyle = 'rgba(215,225,240,' + ((lw === 1 ? 0.38 : 0.28) + 0.25 * RAIN).toFixed(3) + ')'; ctx.lineWidth = lw;
+    ctx.beginPath();
+    for (const d of drops) {
+      if (d.w !== lw) continue;
+      d.x += vx * dt; d.y += vy * dt;
+      if (d.y > H) {                                            // it lands: now and then a splash where it fell
+        if (splashes.length < 200 && Math.random() < 0.3) splashes.push({ x: d.x, y: H * (0.15 + 0.85 * Math.random()), k: 0 });
+        d.y -= H + 40; d.x = Math.random() * (W + 200) - 200;
+      }
+      ctx.moveTo(d.x, d.y); ctx.lineTo(d.x - ux * d.l, d.y - uy * d.l);
+    }
+    ctx.stroke();
+  }
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = 'rgba(215,225,238,.5)';
+  for (let i = splashes.length - 1; i >= 0; i--) {
+    const q = splashes[i]; q.k += dt * 4;
+    if (q.k >= 1) { splashes.splice(i, 1); continue; }
+    ctx.globalAlpha = 1 - q.k; ctx.beginPath(); ctx.ellipse(q.x, q.y, 1 + 4 * q.k, 0.5 + 1.6 * q.k, 0, 0, Math.PI * 2); ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
 }
 
 let lastT = performance.now();
@@ -1603,9 +2414,11 @@ function frame(t) {
   WIND = windAt(t);
   const p = paused ? 0.4 : Math.min(1, (t - turnStart) / (SPEED * 1000));
   if (!paused && p >= 1 && !stepping) step();
+  RAIN = FX ? rainAt(p) : 0; HURRY = 1 + RAIN_HURRY * RAIN;
   $('turnbar').style.width = (paused ? 0 : p * 100) + '%';
 
-  for (const a of crowd) updateActor(a, dt, t);
+  if (FX) updateCrowd(dt, t, p);
+  for (const a of crowd) if (!a.inside) updateActor(a, dt, t);
   updateNotables(t);
   for (const a of actors.values()) updateActor(a, dt, t);
 
@@ -1628,12 +2441,14 @@ function frame(t) {
   const groundNow = visibleChunks(vw, vh, t);
   for (const ch of groundNow) ctx.drawImage(ch.cv, ch.x0, ch.y0, ch.size, ch.size);
   drawWater(t, groundNow);
+  if (FX && PLAN && shore && surfRev !== MAP.ground_rev + '|' + MAP.rev) buildSea();
   if (PLAN && MAP.wall_drawn && groundL === 0) {            // the ground pieces are half size: close up the wall has pieces of its own, full size
     for (const w of visibleWallPieces(vw, vh, t)) ctx.drawImage(w.cv, w.x0, w.y0, w.w, w.h);
   }
   if (!PLAN && !placed.some(b => b.ship)) drawShip(4 * VS, 40 * VS, t, 9);            // code-drawn stand-in until ship art exists
   // what is on screen, in world pixels (with slack for tall sprites)
   const vx0 = cam.x - vw / 2 - 260, vx1 = cam.x + vw / 2 + 260, vy0 = cam.y - vh / 2 - 60, vy1 = cam.y + vh / 2 + 260;
+  if (FX && sea) { drawSurf(t, vx0, vx1, vy0, vy1); updateBoats(dt, t, p); drawWakes(dt); drawRings(dt, vx0, vx1, vy0, vy1); }   // on the water, under everything standing
 
   // everything standing on the ground, back to front
   const list = [], shown = [];
@@ -1641,11 +2456,14 @@ function frame(t) {
   for (const b of placed) if ((!baked || b.ship) && b.x < vx1 && b.x + b.w > vx0 && b.y < vy1 && b.y + b.h > vy0) { list.push([b.depth, 0, b]); if (!b.ship && groundL < 1) shown.push(b); }
   // someone walking through a gateway behind the wall is inside the gate: not drawn on top of the wall
   const seen = a => { const x = isoX(a.x, a.y), y = isoY(a.x, a.y); return x > vx0 && x < vx1 && y > vy0 && y < vy1 && !veiled[Math.round(a.y) * COLS + Math.round(a.x)]; };
-  for (const a of crowd) if (seen(a)) list.push([actorDepth(a, shown), 1, a]);
+  for (const a of crowd) if ((!a.inside || a.alpha > 0.02) && seen(a)) list.push([actorDepth(a, shown), 1, a]);
   for (const a of actors.values()) if (seen(a)) list.push([actorDepth(a, shown), 1, a]);
+  if (FX && sea) for (const b of boats) { const [x, y] = boatWater(b); if (x > vx0 && x < vx1 && y > vy0 && y < vy1) { const f = (sprites[b.kind] || {}).footprint || [1, 1]; list.push([b.x + b.y + f[0] + f[1] - 1.6, 3, b]); } }
+  if (FX) { updateWorks(dt, p, vx0, vx1, vy0, vy1); for (const w of workSites) if (w.seen || w.dusts.length || w.chips.length) list.push([w.b.depth + 0.001, 2, w]); }
   list.sort((u, v) => u[0] - v[0]);
-  for (const it of list) { if (it[1]) drawActor(it[2], t); else { ctx.imageSmoothingEnabled = smooth; drawPlaced(it[2], t); } }
+  for (const it of list) { if (it[1] === 1) drawActor(it[2], t); else if (it[1] === 2) drawSiteWork(it[2]); else if (it[1] === 3) drawBoat(it[2], t); else { ctx.imageSmoothingEnabled = smooth; drawPlaced(it[2], t); } }
   ctx.imageSmoothingEnabled = smooth;
+  if (FX) drawSmoke(dt, t, vx0, vx1, vy0, vy1);
   if (FX) drawClouds(dt, p, vx0, vx1, vy0, vy1);
 
   if (fa) {
@@ -1671,9 +2489,12 @@ function frame(t) {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   // night changes the music only when a turn is long enough to hear it; at a few seconds a turn it would wobble
   if (MUSIC) Music.setMood({ night: SPEED >= 45 && p > 0.84, busy: Math.min(1, ((state && state.trades) || []).length / 6) });
-  if (AMB) Ambience.setMood({ wind: WIND, night: p > 0.86, dawn: p < 0.12, music: MUSIC && Music.state() === 'on' && !Music.resting() });
+  if (AMB) Ambience.setMood({ wind: WIND, rain: RAIN, ...(FX ? placeNear(vw) : {}), night: p > 0.86, dawn: p < 0.12, music: MUSIC && Music.state() === 'on' && !Music.resting() });
   const tint = dayTint(p);
   if (tint) { ctx.fillStyle = tint; ctx.fillRect(0, 0, stage.width, stage.height); }
+  if (FX) { drawNight(t, p); drawRain(dt); }
+  else if (p > 0.84) { ctx.fillStyle = 'rgba(14,18,60,' + (0.12 + 0.30 * (p - 0.84) / 0.16).toFixed(3) + ')'; ctx.fillRect(0, 0, stage.width, stage.height); }   // fx=0: the old flat night
+  drawSoundMap(t, vw);
 
   updateBubble(t, fa);
   requestAnimationFrame(frame);
@@ -1726,6 +2547,7 @@ window.addEventListener('keydown', e => {
   else if (e.key === '+' || e.key === '=') SPEED = Math.max(3, SPEED - 1);
   else if (e.key === '-') SPEED = Math.min(60, SPEED + 1);
   else if (e.key === 'c') director = !director;
+  else if (e.key === 'n') SOUNDMAP = !SOUNDMAP;                // the sound map: what is heard and where from
   else if (e.key === 'm' && (MUSIC || AMB)) {                 // all sound on / off together
     const on = MUSIC ? Music.toggle() : Ambience.toggle();
     if (MUSIC && AMB && (Ambience.state() === 'muted') === on) Ambience.toggle();
