@@ -251,7 +251,7 @@ class FielBook:
             if a.get("bribe") and book is not None and a["bribe"]["msg"] in getattr(book, "open", {}):
                 book.close(a["bribe"]["msg"], "expired", turn, "el acta se cobró")
             self._ev(turn, "fined", "{} paga {:.0f} pesos de multa por vender sobre la tasa (acta #{} del fiel ejecutor {}).".format(
-                a["house"], paid, a["id"], a["officer"]), house=a["house"], officer=a["officer"], acta=a["id"], fine=paid)
+                a["house"], paid, a["id"], a["officer"]), house=a["house"], officer=a["officer"], acta=a["id"], fine=a["fine"], paid=paid)
 
     # ------------------------------------------------------------------ the record
     def snapshot(self, sim: Any, turn: int, over: Optional[dict] = None) -> dict:

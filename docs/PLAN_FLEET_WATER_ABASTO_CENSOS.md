@@ -72,7 +72,7 @@ Built on the obligado of `ECONOMY_REVIEW_2026-12-09.md` §8b, which comes after 
 - **The office rotates among the six seated regidores in a fixed order** (E55): the officer of turn t is the t-th of them, sorted by name. After each market he inspects one seller of a capped good:
   - a model-played officer inspects the house he named the turn before (`INSPECT <house>`, offered only to the next turn's officer), and no one if he named no one;
   - a rule-driven officer draws a seller, weighted by what each sold.
-- **A sale over the cap that is caught opens an acta.** Its fine is `FIEL_FINE_MULT` (twice) what the house took over the cap that turn, paid to the Governor's treasury (E56). It is collected `FIEL_GRACE_TURNS` (2) turns later, up to what the house holds; nothing is made or lost. The catch earns the officer Honra (+5); a fine paid costs the house Honra (−8).
+- **A sale over the cap that is caught opens an acta.** Its fine is `FIEL_FINE_MULT` (twice) what the house took over the cap that turn, paid to the Governor's treasury (E56). It is collected `FIEL_GRACE_TURNS` (2) turns later, up to what the house holds; nothing is made or lost. The catch earns the officer Honra (+5); a fine that comes due costs the house Honra (−8), whether or not it could pay it all.
 - **The bribe, on the spot** (E57). Before the fine is collected, the house may offer the officer a sum (`BRIBE <pesos>`): a letter with its terms, one per acta, answered by ACCEPT or REJECT.
   - **Taken:** the pesos pass at once, the acta is torn up (no fine), and both earn Sombra (+4 the briber, +6 the officer). The acta stays in the record, marked "bought".
   - **Refused:** the fine stands, the officer earns Honra (+4), and the briber keeps the Sombra of the offer.

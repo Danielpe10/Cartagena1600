@@ -149,7 +149,7 @@ def test_an_inspection_catches_the_breach_and_the_fine_is_twice_the_excess(city,
     tl = e.run_turn()
     assert a["status"] == "fined" and a["paid"] == pytest.approx(a["fine"])
     fined = [x for x in tl["fiel"]["events"] if x["kind"] == "fined"]
-    assert fined and fined[0]["fine"] == pytest.approx(a["fine"]) and tl["flows"]["unexplained"] == 0.0
+    assert fined and fined[0]["fine"] == pytest.approx(a["fine"]) and fined[0]["paid"] == pytest.approx(a["paid"]) and tl["flows"]["unexplained"] == 0.0
     assert any(x.get("name") == "FIEL" and x["kind"] == "fined" for x in tl["events"])
 
 
@@ -159,6 +159,8 @@ def test_a_house_short_of_cash_pays_what_it_holds(city, monkeypatch):
     house = aa._find_agent(e, b)
     house.gold, t0 = a["fine"] / 4.0, e.governor.treasury
     e.fiel._collect(e, a["due"])                              # the collection alone: a turn's sales would refill the till
+    ev = e.fiel.events[-1]
+    assert ev["kind"] == "fined" and ev["fine"] == pytest.approx(a["fine"]) and ev["paid"] == pytest.approx(a["fine"] / 4.0)
     assert a["status"] == "fined" and a["paid"] == pytest.approx(a["fine"] / 4.0)
     assert float(house.gold) == pytest.approx(0.0) and e.governor.treasury == pytest.approx(t0 + a["fine"] / 4.0)
 
