@@ -1939,6 +1939,14 @@ ABASTO_GOODS:          dict  = {
     # fixed meat dearer than the free plaza, 2026-12-17 probe)
     "cured_meat": {"name": "carne", "words": ("carne", "meat", "cured_meat", "tasajo"), "ceiling": 1.05, "floor": 0.75,
                    "duty": 0.40, "fine": 1.00},   # 0.40: the one butcher of 1600 sells the town ~7 a turn (2026-12-17 probe)
+    # Water (E60, 2026-12-18): two prices, the bid in the rains and `dry` times it in the dry season
+    # (WATER_DRY_SEASONS). With one price the holder sold his cistern dry by the second season and water never grew
+    # dear enough for the cisterns to be enlarged. Probe, five seeds x 60 turns: the town's shortfall and the
+    # cisterns' sizes level with no contract (what the weather moves), water cheaper in the rains (about 0.67
+    # against 0.87 in the third season). dry 2.0 with floor 0.60: the dry cap is 1.20, over the 1.15 at which an
+    # owner enlarges his cistern (LAND_INVEST_THRESHOLD); the two cistern houses bid each other down to the floor.
+    "water":      {"name": "agua", "words": ("agua", "water", "aljibe"), "ceiling": 1.05, "floor": 0.60,
+                   "duty": 0.40, "fine": 1.00, "dry": 2.0},
 }
 ABASTO_TERM:           int   = 4      # turns a contract runs (a year, E13)
 ABASTO_CRY_TURNS:      int   = 2      # an auction is open this many turns; while a contract runs it closes the turn it ends

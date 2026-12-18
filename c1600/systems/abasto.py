@@ -19,6 +19,12 @@ One row of config.ABASTO_GOODS per staple. For each:
   short times his price times the row's fine), to the Governor's treasury (the money stays in the city, as a
   guild's fine does). ABASTO_STRIKES short turns in a term forfeit the contract and bar him from that staple's
   auctions for ABASTO_BAR_TURNS turns; the pregón is cried again at once.
+- Two prices for a staple of the seasons (ruling E60, water): a row with `dry` holds the obligado to his bid in
+  the rains and to his bid times `dry` in the city's dry season (config.WATER_DRY_SEASONS); the bid, the
+  auction's bounds and the briefing's numbers are the rains price. With one price for the year the holder of
+  water sold his cistern dry by the second season at the rains' price, and water never grew dear enough for
+  the cisterns to be enlarged, so the town went shorter in a dry year (probe, 2026-12-18). A row without
+  `dry` (meat) has one price.
 
 State and rules only. Orders reach it through agent_actions (BID), and the rule-driven makers' bids are given
 there too (agent_actions.abasto_turn), so every house passes the same gates. A rule maker bids only if it has
@@ -63,6 +69,31 @@ def duty(sim: Any, good: str) -> float:
     buyers = float(getattr(town, "consumer_population", getattr(town, "population", config.DEMAND_SCALE_POP)))
     usual = float(getattr(config, "BASE_{}_DEMAND".format(good.upper()), 0.0))
     return round(float(config.ABASTO_GOODS[good]["duty"]) * usual * buyers / max(1.0, float(config.DEMAND_SCALE_POP)), 2)
+
+
+def dry_mult(good: str) -> float:
+    """The row's dry-season multiple of the contract price (E60); 1.0 for a staple with one price."""
+    return float(config.ABASTO_GOODS.get(good, {}).get("dry", 1.0))
+
+
+def in_dry_season(turn: int) -> bool:
+    from c1600.sim.events import season_of
+    return season_of(turn) in tuple(config.WATER_DRY_SEASONS)
+
+
+def year_mult(good: str) -> float:
+    """The contract price's mean multiple over a year: what a bid in the rains comes to, a turn, on average."""
+    from c1600.sim.events import season_of
+    n = max(1, int(config.TURNS_PER_YEAR))
+    dry = sum(1 for t in range(1, n + 1) if season_of(t) in tuple(config.WATER_DRY_SEASONS))
+    return (dry * dry_mult(good) + (n - dry)) / n
+
+
+def price_now(good: str, c: dict, turn: int) -> float:
+    """The most the obligado may ask for his staple this turn: his price, times the row's `dry` in the dry
+    season (E60)."""
+    m = dry_mult(good)
+    return round(float(c["price"]) * (m if m != 1.0 and in_dry_season(turn) else 1.0), 2)
 
 
 class AbastoBook:
@@ -178,23 +209,29 @@ class AbastoBook:
         name, b = bids[0]
         self.contracts[good] = {"holder": name, "price": b["price"], "since": int(turn), "until": int(turn) + int(config.ABASTO_TERM),
                                 "short_turns": 0, "fines": 0.0, "behind": 0.0, "last": None}
+        dry = dry_mult(good)
+        if dry != 1.0:                               # two prices (E60): the dry season's, for the log and the briefing
+            self.contracts[good]["dry_price"] = round(b["price"] * dry, 2)
         events.append(_event("ABASTO_AWARDED", good, name,
-                             "Se remata el abasto de {} en {} a {:.2f} por {} vueltas ({} puja{}).".format(
-                                 label, name, b["price"], int(config.ABASTO_TERM), len(bids), "" if len(bids) == 1 else "s"))
+                             "Se remata el abasto de {} en {} a {:.2f}{} por {} vueltas ({} puja{}).".format(
+                                 label, name, b["price"],
+                                 " ({:.2f} en la seca)".format(b["price"] * dry) if dry != 1.0 else "",
+                                 int(config.ABASTO_TERM), len(bids), "" if len(bids) == 1 else "s"))
                       | {"price": b["price"], "bids": len(bids)})
 
     # ------------------------------------------------------------------ the market
-    def prepare(self, sell_orders: list, agent_by_id: Dict[Any, Any], free: Any = ()) -> None:
+    def prepare(self, sell_orders: list, agent_by_id: Dict[Any, Any], free: Any = (), turn: int = 0) -> None:
         """Before clearing: the obligado asks no more than his contract price for his staple (the postura is a
         cap: pinned to it, he sold dearer than he would have asked and the town went short, 2026-12-17 probe).
-        `free`: (house, good) pairs that ask over their cap this turn (OVERCHARGE; fiel.py, E54): not held to it."""
+        `free`: (house, good) pairs that ask over their cap this turn (OVERCHARGE; fiel.py, E54): not held to it.
+        `turn`: for the dry season's price of a staple with two (E60)."""
         self._ahead = {}                             # this turn's offers ranked ahead of his (offers, settle)
         for o in sell_orders:
             c = self.contracts.get(o.resource)
             if c is not None and not getattr(o, "is_import", False) \
                     and getattr(agent_by_id.get(o.agent_id), "name", None) == c["holder"] \
                     and (c["holder"], o.resource) not in free:
-                o.ask_price = min(float(o.ask_price), float(c["price"]))
+                o.ask_price = min(float(o.ask_price), price_now(o.resource, c, turn))
 
     def offers(self, resource: str, offers: list, agent_by_id: Dict[Any, Any], key=None) -> list:
         """The offers of a staple in the order the town buys them: by price (`key`, the market's), and the
@@ -261,7 +298,7 @@ class AbastoBook:
             if short >= 0.5:                           # half a unit: what rounding and batches leave, not a short turn
                 house = next((a for a in sim.agents if a.name == c["holder"]), None)
                 fine = round(min(max(0.0, float(getattr(house, "gold", 0.0))),
-                                 short * c["price"] * float(config.ABASTO_GOODS[good]["fine"])), 2)
+                                 short * price_now(good, c, turn) * float(config.ABASTO_GOODS[good]["fine"])), 2)
                 if house is not None and fine > 0:
                     house.gold -= fine
                     sim.governor.treasury += fine          # stays inside the city: no outside flow
@@ -320,9 +357,10 @@ def bid_lines(sim: Any, name: str, makes) -> List[Tuple[str, str]]:
         if price < a["floor"] or (mine is not None and price >= mine["price"]):
             continue
         out.append(('{{"verb":"BID","obra":"{}","price":{:.2f}}}'.format(good, price),
-                    "the Cabildo's abasto of {}: the town buys yours before any offer at the same price, and you ask it no more than your bid, for {} turns; "
+                    "the Cabildo's abasto of {}: the town buys yours before any offer at the same price, and you ask it no more than your bid{}, for {} turns; "
                     "you owe ~{:.0f} a turn or a fine; ceiling {:.2f}, floor {:.2f}; {}; closes turn {}".format(
-                        good, int(config.ABASTO_TERM), duty(sim, good), a["ceiling"], a["floor"],
+                        good, " ({:g}x it in the dry season, seasons {})".format(dry_mult(good), "-".join(str(s) for s in config.WATER_DRY_SEASONS))
+                        if dry_mult(good) != 1.0 else "", int(config.ABASTO_TERM), duty(sim, good), a["ceiling"], a["floor"],
                         "lowest bid {:.2f}{}".format(low[1]["price"], " (yours)" if low[0] == name else "") if low else "no bid yet",
                         a["closes"])))
     return out
@@ -338,9 +376,10 @@ def contract_lines(sim: Any, name: str) -> List[str]:
         if c["holder"] != name:
             continue
         last = c.get("last") or {}
-        out.append("  You hold the abasto of {}: the town buys yours before any offer at the same price, and you ask no more than {:.2f}, until turn {}; you owe ~{:.0f} a turn; "
+        out.append("  You hold the abasto of {}: the town buys yours before any offer at the same price, and you ask no more than {:.2f}{}, until turn {}; you owe ~{:.0f} a turn; "
                    "{} short turn{} of {} ({:.0f} pesos in fines){}.".format(
-                       good, c["price"], c["until"], duty(sim, good), c["short_turns"],
+                       good, c["price"], " ({:.2f} in the dry season)".format(c["dry_price"]) if c.get("dry_price") else "",
+                       c["until"], duty(sim, good), c["short_turns"],
                        "" if c["short_turns"] == 1 else "s", int(config.ABASTO_STRIKES), c["fines"],
                        "; last turn you gave {:.0f} of {:.0f}".format(last["sold"], last["due"]) if last else ""))
     return out

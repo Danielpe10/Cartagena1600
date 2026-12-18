@@ -3703,7 +3703,8 @@ def cabildo_step(sim: Any, turn: int) -> int:
 def abasto_turn(sim: Any, turn: int, turn_log: dict) -> int:
     """Each turn, before the market: the abasto's contracts end, its auctions close and are cried (abasto.py),
     and the rule-driven makers of a cried staple bid, through the same verb and gates, once an auction: the
-    good's recent price less ABASTO_RULE_UNDERCUT, not under the floor. A rule maker bids only if it already
+    good's recent price less ABASTO_RULE_UNDERCUT (for a staple with a dry season's price, so that the year's
+    mean of the two comes to that; E60), not under the floor. A rule maker bids only if it already
     sells the town the duty, and none bids while that price is over the ceiling."""
     from c1600.systems import abasto
     from c1600.houses.casa import Casa
@@ -3713,7 +3714,9 @@ def abasto_turn(sim: Any, turn: int, turn_log: dict) -> int:
     n = 0
     for good, a in sorted(book.auctions.items()):
         recent = float(sim.market.recent_avg_price(good, int(config.ABASTO_CRY_TURNS) * 2) or BASE_PRICES[good])
-        bid = recent * (1.0 - float(config.ABASTO_RULE_UNDERCUT))
+        # The bid is the rains price; with a dry season's price too (E60) the year's mean comes to the plaza's less
+        # the undercut
+        bid = recent * (1.0 - float(config.ABASTO_RULE_UNDERCUT)) / abasto.year_mult(good)
         if bid > a["ceiling"]:                       # the plaza pays more than the postura: no rule house binds itself
             continue
         price = round(max(a["floor"], bid), 2)
@@ -4311,7 +4314,7 @@ def _fiel_open(sim: Any, name: str, agent: Any, blds: List[Any], out: dict, add)
             add("BRIBE", '{{"verb":"BRIBE","amount":{:.0f}}}'.format(max(1.0, a["fine"] * float(config.FIEL_RULE_BRIBE_SHARE))), text + "; offer him pesos")
     caps, asking = [], []
     for g in sorted({_output_good(b) for b in blds if _output_good(b)}):
-        cap = fiel.cap_of(sim, name, g)
+        cap = fiel.cap_of(sim, name, g, turn + 1)      # the cap of the turn the order is for (a season's price, E60)
         if cap is None:
             continue
         until = int((fb.overcharge.get(name) or {}).get(g, -1))
