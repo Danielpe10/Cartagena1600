@@ -1,6 +1,6 @@
 # Economy scorecard: aguada
 
-2026-12-18 · commit `0f7b6ee` · scenario `cartagena_1600`, 1586 start, 200 turns, seeds 1700,42,7,11,99,123 · `python tools/econ_scorecard.py`
+2026-12-18 · commit `1a3e970` · scenario `cartagena_1600`, 1586 start, 200 turns, seeds 1700,42,7,11,99,123 · `python tools/econ_scorecard.py`
 
 | Target (WORKSTREAM_ECONOMY_REVIEW.md §5) | Threshold | Mean | Each seed |
 |---|---|---|---|

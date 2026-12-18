@@ -54,8 +54,8 @@ Water is **a good** (E43), not a gauge.
 **The ships' water (*aguada*), built on branch `aguada`, 2026-12-18 (E61).** In `agua.aguada`; switch `config.AGUADA_ON`.
 - On the fleet's last turn in port, after the town's market and before the cisterns' run-off, the fleet takes up to 60 units: three weeks of water for its 4,000 people (`AGUADA_WEEKS`).
 - It buys from the water offers the market left (`market.unsold`), cheapest first, each at its ask: cisterns and carriers alike. The money comes from abroad (`EXTERIOR`). A house is paid into its gold, the carriers into the poor stratum.
-- Its trades carry the buyer `FLOTA`. Its water is no part of the obligado's duty.
-- On six and eighteen seeds the town's water is as before. The fleet takes 86 to 89% of what it wants, about 44 pesos a sailing, mostly paid to the cistern houses (`ECONOMY_JOURNAL.md` 2026-12-18).
+- Its trades carry the buyer `FLOTA`. Its water is no part of the obligado's duty, nor of the carriers' sales the briefing shows. A guild sees its members' sales to the fleet, and a sale under the floor is a breach (the builder's reading, for Daniel).
+- On 18 seeds with the same rains the town's water is as before. The fleet takes 89% of what it wants, about 44 pesos a sailing, mostly paid to the cistern houses. About 0.7 more houses fail by turn 200, not traced (`ECONOMY_JOURNAL.md` 2026-12-18).
 
 ## 4. Step 3 — the abasto, for any staple (meat first)
 

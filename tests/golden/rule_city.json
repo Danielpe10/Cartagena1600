@@ -21,7 +21,7 @@
    "log.agents.abs": 9231720.58,
    "log.agents.leaves": 180262,
    "log.agents.chars": 2829095,
-   "log.agua.abs": 23333.558,
+   "log.agua.abs": 22986.588,
    "log.agua.leaves": 718,
    "log.agua.chars": 6773,
    "log.bodega_import_queue.abs": 94123.4,
@@ -134,7 +134,7 @@
    "log.agents.abs": 9194440.7,
    "log.agents.leaves": 180957,
    "log.agents.chars": 2849375,
-   "log.agua.abs": 21060.244,
+   "log.agua.abs": 20901.994,
    "log.agua.leaves": 690,
    "log.agua.chars": 6431,
    "log.bodega_import_queue.abs": 94960.9,
@@ -249,7 +249,7 @@
    "log.agents.abs": 6773189.85,
    "log.agents.leaves": 135201,
    "log.agents.chars": 2110599,
-   "log.agua.abs": 15472.696,
+   "log.agua.abs": 15331.976,
    "log.agua.leaves": 523,
    "log.agua.chars": 4875,
    "log.bodega_import_queue.abs": 69144.9,
@@ -392,6 +392,6 @@
   "QA 2026-12-18 on the Fiel Ejecutor: the town's reserve is held to the tasa while the office is on (F2); a rule house bribes on its newest acta (F5)",
   "water joins the abasto with two prices, the rains and the dry season (E60)",
   "E61: the fleet takes water (aguada) on its last turn in port, from what the town left, paid from abroad",
-  "E61: the fleet takes water (aguada) on its last turn in port, from what the town left, paid from abroad"
+  "QA 2026-12-18 on the aguada: the carriers' sold figure is the town's water only (F2); a guild sees its members' sales to the fleet (F1)"
  ]
 }

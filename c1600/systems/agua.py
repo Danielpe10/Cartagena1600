@@ -34,6 +34,7 @@ from c1600.sim import config, ledger
 from c1600.sim.resources import BASE_PRICES
 
 GOOD = "water"
+FLEET = "FLOTA"                                  # the buyer's name on the fleet's trades (aguada)
 CARRIERS = "AGUADORES"           # the seller's name in the trade log
 
 
@@ -311,7 +312,8 @@ def aguada(sim: Any, t: int, turn_log: dict) -> float:
     if m is None:
         return 0.0
     by_id = {getattr(a, "id", None): a for a in (getattr(sim, "agents", None) or [])}
-    offers = sorted((o for o in (getattr(m, "unsold", None) or []) if o.resource == GOOD and o.quantity > 1e-9),
+    offers = sorted((o for o in (getattr(m, "unsold", None) or [])
+                     if o.resource == GOOD and o.quantity > 1e-9 and not getattr(o, "is_import", False)),
                     key=lambda o: float(o.ask_price))
     want, left, took, paid, sellers = aguada_wanted(), aguada_wanted(), 0.0, 0.0, {}
     records = []
@@ -338,16 +340,18 @@ def aguada(sim: Any, t: int, turn_log: dict) -> float:
             name = seller.name
         else:
             ledger.household(paid_to, rev, "water-carriers (aguada)")
-            book(sim).carriers_sold(q, rev)
-            name = CARRIERS
+            name = CARRIERS                          # not in carriers_sold: that is the town's water (QA F2)
         ledger.outside(ledger.EXTERIOR, rev, "water taken by the fleet (aguada)")
         o.quantity -= q
         left -= q
         took += q
         paid += rev
         sellers[name] = round(sellers.get(name, 0.0) + q, 2)
-        records.append({"resource": GOOD, "qty": round(q, 1), "price": round(price, 2), "buyer": "FLOTA",
+        records.append({"resource": GOOD, "qty": round(q, 1), "price": round(price, 2), "buyer": FLEET,
                         "seller": name, "tax": 0.0})
+        if seller is not None:                   # a guild's floor binds a member's sale to the fleet too (QA F1)
+            from c1600.systems.market import TradeRecord
+            m.fleet_trades = list(getattr(m, "fleet_trades", None) or []) + [TradeRecord(t, GOOD, FLEET, name, q, price, 0.0)]
     book(sim).aguada = {"wanted": want, "took": round(took, 2), "paid": round(paid, 2), "from": sellers}
     turn_log.setdefault("trades", []).extend(records)
     turn_log.setdefault("events", []).append({

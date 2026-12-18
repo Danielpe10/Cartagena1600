@@ -4329,7 +4329,7 @@ def _fiel_open(sim: Any, name: str, agent: Any, blds: List[Any], out: dict, add)
         return
     sold: Dict[str, float] = {}
     for t in ((getattr(sim, "log", None) or [{}])[-1].get("trades") or []):
-        if t["seller"] != name and _alive(sim, t["seller"]) and fiel.cap_of(sim, t["seller"], t["resource"]) is not None:
+        if t["seller"] != name and t["buyer"] != "FLOTA" and _alive(sim, t["seller"]) and fiel.cap_of(sim, t["seller"], t["resource"]) is not None:
             sold[t["seller"]] = sold.get(t["seller"], 0.0) + float(t["qty"])
     top = sorted(sold.items(), key=lambda kv: (-kv[1], kv[0]))[:max(1, int(config.FIEL_BRIEF_MAX))]
     if not top:

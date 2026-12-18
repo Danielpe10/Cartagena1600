@@ -111,7 +111,81 @@ def test_the_fleets_water_is_no_part_of_the_obligados_duty(world):
 def test_the_market_keeps_what_it_left_unsold_until_the_next_clearing(world):
     e = world
     e.run_turn()
+    stale = OrderEntry(None, agua.GOOD, 5.0, 0.1, paid_to="poor")
+    e.market.unsold = [stale]
+    e.run_turn()
+    assert e.market.unsold and stale not in e.market.unsold                     # made again by each clearing
     assert all(o.quantity > 0 and not o.is_import for o in e.market.unsold)
+
+
+def _sailing(e, monkeypatch, offers):
+    monkeypatch.setattr(agua, "fleet_sails_after", lambda sim: True)
+    e.market.unsold, e.market.fleet_trades = offers, []
+    tl = {"trades": [], "events": []}
+    return agua.aguada(e, e.turn, tl), tl
+
+
+def test_it_takes_no_more_than_the_seller_holds_and_pays_inside_the_markets_bounds(world, monkeypatch):
+    e = world
+    house = next(c.owner for c in agua.cisterns(e))
+    house.inventory[agua.GOOD] = 20.0
+    took, tl = _sailing(e, monkeypatch, [OrderEntry(house.id, agua.GOOD, 50.0, 0.8),
+                                         OrderEntry(None, agua.GOOD, 100.0, 99.0, paid_to="poor")])
+    assert tl["trades"][0]["qty"] == 20.0 and house.inventory[agua.GOOD] == 0.0
+    assert tl["trades"][1]["price"] == round(e.market._clamp_price(agua.GOOD, 99.0), 2) < 99.0
+
+
+def test_the_seller_books_the_sale_and_the_guild_sees_it(world, monkeypatch):
+    e = world
+    house = next(c.owner for c in agua.cisterns(e))
+    house.inventory[agua.GOOD] = 30.0
+    rev0, sold0 = house.revenue_this_turn, dict(house.sold_last_turn).get(agua.GOOD, 0.0)
+    took, tl = _sailing(e, monkeypatch, [OrderEntry(house.id, agua.GOOD, 30.0, 0.5)])
+    assert abs(house.revenue_this_turn - rev0 - 15.0) < 1e-9
+    assert abs(house.sold_last_turn[agua.GOOD] - sold0 - 30.0) < 1e-9
+    assert [(r.seller, r.buyer, r.quantity, r.price) for r in e.market.fleet_trades] == [(house.name, agua.FLEET, 30.0, 0.5)]
+
+
+def test_a_guild_member_selling_to_the_fleet_under_the_floor_is_fined(world, monkeypatch):
+    """QA F1: the guild's settle reads the fleet's trades with the town's."""
+    e = world
+    seen = []
+    monkeypatch.setattr(type(e.gremios), "settle", lambda self, trades, *a, **k: seen.extend(trades))
+    for _ in range(60):
+        tl = e.run_turn()
+        if e.market.fleet_trades:
+            break
+    else:
+        pytest.fail("the fleet bought from no house in 60 turns")
+    assert all(r in seen for r in e.market.fleet_trades)
+
+
+def test_the_carriers_figure_the_houses_read_is_the_towns_water_only(world, monkeypatch):
+    """QA F2: the fleet's water from the carriers is paid to the poor but not booked as the carriers' sales."""
+    e = world
+    b = agua.book(e)
+    sold0, poor0 = b.carried, e.ledger.pending["poor"]
+    took, tl = _sailing(e, monkeypatch, [OrderEntry(None, agua.GOOD, 30.0, 2.0, paid_to="poor")])
+    assert took == 30.0 and b.carried == sold0
+    assert abs(e.ledger.pending["poor"] - poor0 - 60.0) < 1e-9
+
+
+def test_it_takes_no_import(world, monkeypatch):
+    e = world
+    imp = OrderEntry(None, agua.GOOD, 30.0, 0.1, paid_to="poor")
+    imp.is_import = True
+    assert _sailing(e, monkeypatch, [imp])[0] == 0.0
+
+
+def test_the_fleet_buys_before_the_cisterns_run_off(world, monkeypatch):
+    """The rains' glut above a cistern's size can go to the ships: the run-off comes after (QA F3)."""
+    e = world
+    order = []
+    monkeypatch.setattr(agua, "aguada", lambda *a: order.append("aguada") or 0.0)
+    for c in agua.cisterns(e):
+        monkeypatch.setattr(c, "run_off", lambda: order.append("run_off"))
+    agua.record(e, e.turn, {"trades": [], "events": []})
+    assert order and order[0] == "aguada" and "run_off" in order
 
 
 def test_a_world_saved_on_the_fleets_last_turn_in_port_waters_it_the_same(world, tmp_path):
@@ -123,3 +197,22 @@ def test_a_world_saved_on_the_fleets_last_turn_in_port_waters_it_the_same(world,
     e.save(p)
     a, b = e.run_turn(), SimEngine.load(p).run_turn()
     assert a["agua"]["aguada"] == b["agua"]["aguada"] and a["agua"]["aguada"]["took"] > 0
+
+
+def test_the_officers_hint_leaves_out_what_was_sold_to_the_fleet(world):
+    """QA F8: the Fiel Ejecutor inspects the town's market; the INSPECT hint names only sales he can inspect."""
+    from c1600.orders import agent_actions as aa
+    from c1600.sim.resources import BASE_PRICES
+    from c1600.systems import fiel
+    e = world
+    for _ in range(6):
+        e.run_turn()
+    e.cabildo.tasas["cured_meat"] = round(BASE_PRICES["cured_meat"] * 0.6, 2)
+    e.cabildo._tasa_until["cured_meat"] = e.turn + 100
+    e.run_turn()
+    off = fiel.officer(e, e.turn + 1)
+    other = next(a.name for a in e.agents if a.name != off and not getattr(a, "bankrupt", False))
+    e.log[-1]["trades"].append({"resource": "cured_meat", "qty": 9999.0, "price": 1.0, "buyer": agua.FLEET,
+                                "seller": other, "tax": 0.0})
+    line = next((x for x in aa.orders_open(e, off)["help"] if '"verb":"INSPECT"' in x), "")
+    assert other + " 9999" not in line

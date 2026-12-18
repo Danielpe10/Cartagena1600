@@ -677,6 +677,7 @@ class Market:
         # What the plaza left unsold, for a buyer after the market this turn (the fleet's water, agua.aguada); gone
         # with the next clearing.
         self.unsold = [_o for _o in self.sell_orders if not _o.is_import and _o.quantity > 1e-9]
+        self.fleet_trades = []      # the fleet's water bought from what is left (agua.aguada), for the guilds' settle
         self.sell_orders.clear()
         self.trade_log.extend(records)
         return records
