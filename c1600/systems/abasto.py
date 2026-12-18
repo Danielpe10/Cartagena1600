@@ -184,14 +184,16 @@ class AbastoBook:
                       | {"price": b["price"], "bids": len(bids)})
 
     # ------------------------------------------------------------------ the market
-    def prepare(self, sell_orders: list, agent_by_id: Dict[Any, Any]) -> None:
+    def prepare(self, sell_orders: list, agent_by_id: Dict[Any, Any], free: Any = ()) -> None:
         """Before clearing: the obligado asks no more than his contract price for his staple (the postura is a
-        cap: pinned to it, he sold dearer than he would have asked and the town went short, 2026-12-17 probe)."""
+        cap: pinned to it, he sold dearer than he would have asked and the town went short, 2026-12-17 probe).
+        `free`: (house, good) pairs that ask over their cap this turn (OVERCHARGE; fiel.py, E54): not held to it."""
         self._ahead = {}                             # this turn's offers ranked ahead of his (offers, settle)
         for o in sell_orders:
             c = self.contracts.get(o.resource)
             if c is not None and not getattr(o, "is_import", False) \
-                    and getattr(agent_by_id.get(o.agent_id), "name", None) == c["holder"]:
+                    and getattr(agent_by_id.get(o.agent_id), "name", None) == c["holder"] \
+                    and (c["holder"], o.resource) not in free:
                 o.ask_price = min(float(o.ask_price), float(c["price"]))
 
     def offers(self, resource: str, offers: list, agent_by_id: Dict[Any, Any], key=None) -> list:

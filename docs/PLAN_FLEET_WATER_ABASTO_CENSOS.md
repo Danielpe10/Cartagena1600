@@ -1,6 +1,6 @@
 # Cartagena 1600 — the fleet's people, water, the abasto and censos: a plan
 
-**Status:** plan, 2026-12-16. Daniel's answers of the same day are rulings E41-E44 (§6). **Step 1 merged** (pull request 95, with promotion per head, E45-E47). **Step 3 built** on branch `abasto-obligado` (Daniel asked for it before step 2, 2026-12-17; it did not need water's inspection, since the Fiel Ejecutor is not built yet); E48. **Step 2 merged** (pull request 100, 2026-12-17; the builder's readings below §3). **Step 4 merged** (pull request 101, 2026-12-17; E52, E53; as built below §5). All four steps are on `main`. · **Owner:** Workstream A (simulation) · **Read with:** `ECONOMY_REVIEW_2026-12-09.md` §8b (the obligado), `SOCIETY_FAITH_INQUISITION.md` S4 (censos, capellanías), `NEEDS_DESIGN.md` (needs satisfied by goods), `UNITS_AND_TIME.md` (a turn is a week of market and a season of calendar, E13).
+**Status:** plan, 2026-12-16. Daniel's answers of the same day are rulings E41-E44 (§6). **Step 1 merged** (pull request 95, with promotion per head, E45-E47). **Step 3 built** on branch `abasto-obligado` (Daniel asked for it before step 2, 2026-12-17; it did not need water's inspection, since the Fiel Ejecutor is not built yet); E48. **Step 2 merged** (pull request 100, 2026-12-17; the builder's readings below §3). **Step 4 merged** (pull request 101, 2026-12-17; E52, E53; as built below §5). All four steps are on `main`. **The Fiel Ejecutor** (step 3's last piece) built on branch `fiel-ejecutor`, 2026-12-18; E54-E57; as built below §4. · **Owner:** Workstream A (simulation) · **Read with:** `ECONOMY_REVIEW_2026-12-09.md` §8b (the obligado), `SOCIETY_FAITH_INQUISITION.md` S4 (censos, capellanías), `NEEDS_DESIGN.md` (needs satisfied by goods), `UNITS_AND_TIME.md` (a turn is a week of market and a season of calendar, E13).
 
 **Where it came from.** A review of a world-building bible for Cartagena c. 1600 (2026-12-16, in session). Of its ideas Daniel chose four: the convents as the city's bank (*censos*), the city that doubles when the galleons are in (*tiempo de galeones*), the meat supply and its price-fixing (*abasto*), and water from cisterns (*aljibes*).
 
@@ -59,13 +59,28 @@ Built on the obligado of `ECONOMY_REVIEW_2026-12-09.md` §8b, which comes after 
 - **The Fiel Ejecutor.** An office that rotates among the seated houses. Each turn it inspects one seller of a listed good; a sale above the contract or the tasa is fined. Catching a breach earns Honra; a gift that buys a blind eye earns Sombra (gifts and favour as in `politics`).
 - **Verbs.** `BID_ABASTO <good> <price>`; for the officer, `INSPECT <house>`.
 
-**Built (branch `abasto-obligado`, 2026-12-17): the auction, the contract and the duty; the Fiel Ejecutor and `INSPECT` are not built yet.** `c1600/systems/abasto.py`; the table is `config.ABASTO_GOODS`, with meat its one row. The builder's readings, for Daniel to confirm:
+**Built (branch `abasto-obligado`, 2026-12-17): the auction, the contract and the duty; the Fiel Ejecutor and `INSPECT` came later (2026-12-18, below).** `c1600/systems/abasto.py`; the table is `config.ABASTO_GOODS`, with meat its one row. The builder's readings, for Daniel to confirm:
 - **The verb is `BID`, not `BID_ABASTO`.** The wall's verb takes a staple's name in place of `muralla` (`BID carne 7`). One verb for every auction.
 - **Only a house that makes the good may bid.**
 - **The contract price is a cap, not a fixed price, and the obligado is first among equals, not alone.** He asks no more than his bid; the town buys his meat before any offer at the same price. A rival cheaper than his cap sells first, and what it sells is off his duty (QA 2026-12-17, F3/F4: put first even when dearer, he sold dear while a cheaper rival sold nothing, and the clearing stopped before the cheaper offers). **Ruled E48 (Daniel, 2026-12-17): "first among equals is fine".** Pinned to his price and alone in the plaza, the 1600 butcher (the town's only maker of meat) sold dearer than the free plaza and left the town short (probes in the journal, 2026-12-17).
 - **The duty.** It is 40% of the town's usual demand for meat, counted on a running balance: a short turn is one more than a turn's duty behind. The fine goes to the Governor's treasury, as a guild's fine does. Three short turns forfeit the contract and bar the house for 8 turns.
 - **Rule-driven makers bid only if they already sell the town the duty, and only while the plaza's price is under the ceiling.** Without these two gates the butcher took contracts he could not fill, and the fines took the gold he needed for livestock.
 - **The ceiling is 1.05 of the usual price and the floor 0.75.**
+
+**The Fiel Ejecutor, as built** (branch `fiel-ejecutor`, 2026-12-18; rulings E54-E57; `c1600/systems/fiel.py`, tests `tests/test_fiel.py`; the journal's entry of 2026-12-18):
+- **The tasa and the contract price are law, not a clamp** (E54). Until now the market cut every ask down to the cap. A house may now order `OVERCHARGE <good>`: for `FIEL_OVERCHARGE_TURNS` (3) turns its asks for that good stand above the cap. The town buys them only after every cheaper offer, the imports and the reserve included. The cap that binds a house is the lower of the tasa and, for the obligado, his contract price. Without the order every ask is still held to the cap, as before.
+- **The office rotates among the six seated regidores in a fixed order** (E55): the officer of turn t is the t-th of them, sorted by name. After each market he inspects one seller of a capped good:
+  - a model-played officer inspects the house he named the turn before (`INSPECT <house>`, offered only to the next turn's officer), and no one if he named no one;
+  - a rule-driven officer draws a seller, weighted by what each sold.
+- **A sale over the cap that is caught opens an acta.** Its fine is `FIEL_FINE_MULT` (twice) what the house took over the cap that turn, paid to the Governor's treasury (E56). It is collected `FIEL_GRACE_TURNS` (2) turns later, up to what the house holds; nothing is made or lost. The catch earns the officer Honra (+5); a fine paid costs the house Honra (−8).
+- **The bribe, on the spot** (E57). Before the fine is collected, the house may offer the officer a sum (`BRIBE <pesos>`): a letter with its terms, one per acta, answered by ACCEPT or REJECT.
+  - **Taken:** the pesos pass at once, the acta is torn up (no fine), and both earn Sombra (+4 the briber, +6 the officer). The acta stays in the record, marked "bought".
+  - **Refused:** the fine stands, the officer earns Honra (+4), and the briber keeps the Sombra of the offer.
+  - A rule-driven officer takes it if his head is greedy (*codicioso*) and the sum is at least `FIEL_RULE_TAKE_SHARE` (0.4) of the fine. A model-played officer decides for himself.
+- **Rule-driven houses.** A head who is greedy or cunning (*codicioso*, *astuto*), and is neither pious nor loyal, overcharges a capped good he sells when the town went `FIEL_RULE_SHORT` (10%) or more short of it the turn before. Caught, he offers `FIEL_RULE_BRIBE_SHARE` (half) of the fine.
+- **What the agents see:** the next officer gets `INSPECT` with up to `FIEL_BRIEF_MAX` (3) of the turn's biggest sellers of capped goods. A house with a cap gets `OVERCHARGE` with its caps. A house with an open acta gets `BRIBE`, on the newest acta, with the others counted in the same line. The briefing's worst case measures 9,644 tokens, and its budget is raised from 9,600 to 9,800.
+- **In the turn log:** `turn_log["fiel"]` (the officer, the next one, who was inspected, what the town went short of, what was sold over the cap, the open actas) and FIEL events.
+- **Switch `config.FIEL_ON`.** Off, every ask is held to the cap, as before.
 
 ## 5. Step 4 — censos, the convent as lender
 
@@ -95,6 +110,10 @@ Built **now, before S4 and the tribunal** (E41), with a lender of 1600: a conven
 | E43 | Water a traded good or a city gauge? | A good ("good") |
 | E44 | The abasto for meat only, or meat and bread? | Meat, "but we need to scope to be for more goods": the machinery serves any staple |
 | E53 | (2026-12-17) Censos as built: two more houses out of business a seed, the token budgets, the fund in the city's money, the first guesses? | "acceptable", "ok", "yes", "ok" |
+| E54 | (2026-12-18) What is the Fiel Ejecutor's breach: a sale over the cap, or the clamp kept and the office watching something else? | "Selling over the cap": the tasa and the contract price become law; a house may ask over them (`OVERCHARGE`) and sells after the cheaper offers |
+| E55 | (2026-12-18) Who holds the office? | "Regidores in turn": it rotates each turn among the six seated regidores, in a fixed order |
+| E56 | (2026-12-18) The fine? | "Twice the excess", to the Governor's treasury |
+| E57 | (2026-12-18) The bribe? | "On the spot": the caught house may offer the officer a sum. Taken: no fine, Sombra to both, the acta kept in the record. Refused: the fine stands, Honra to the officer, Sombra to the briber. A rule-driven officer decides by his head's character |
 
 ## 7. Facts to check from the bible before they enter the game
 

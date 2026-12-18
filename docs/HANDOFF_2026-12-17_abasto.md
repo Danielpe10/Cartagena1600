@@ -45,7 +45,7 @@ The plan's order was 1 → 2 → 3 → 4. Daniel asked for step 3 before step 2,
 1. **Get this pull request merged.** Daniel merges, or asks you to.
 2. **Step 2, water** (E43, plan §3). Water as a good, the cistern (*aljibe*) as a building, a dry season, water-carriers. Its pay goes to a household stratum, through `ledger`. Water could then become the abasto's second row.
 3. **Step 4, censos** (E41, plan §5). A convent lender, loans on a building, the building seized on default; verbs `CENSO` and `REDIMIR`.
-4. **The Fiel Ejecutor and `INSPECT`** (plan §4): the inspecting office, Honra for a catch, Sombra for a bribe.
+4. **The Fiel Ejecutor and `INSPECT`** (plan §4): the inspecting office, Honra for a catch, Sombra for a bribe. *Built 2026-12-18 on branch `fiel-ejecutor` (E54-E57; plan §4, as built).*
 5. **Smaller items:**
    - A scripted test with a second maker of a staple (QA); the golden run never reaches that case.
    - The ontology's generator does not list lazy books such as `sim.abasto` and `sim.muralla`, or keys written outside `engine.py` (QA F7; for c16-definitions).

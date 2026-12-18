@@ -185,7 +185,22 @@ VERBS: Dict[str, dict] = {
     "REDIMIR": {"args": "<building under censo>", "standing": "that building is pledged to the convent",
                 "limit": "pays the principal and any interest owed, at once",
                 "es": "redime un censo: paga el principal y libra el edificio"},
+    # The Fiel Ejecutor (fiel.py; rulings E54-E57)
+    "OVERCHARGE": {"args": "<good>", "standing": "sells that good; it is under the Cabildo's tasa, or you hold its abasto",
+                   "limit": "FIEL_OVERCHARGE_TURNS turns: the plaza no longer holds your ask to the cap, and you sell after "
+                            "the cheaper offers, at your ask. A breach: caught by the Fiel Ejecutor, the fine is "
+                            "FIEL_FINE_MULT times what you took over the cap",
+                   "es": "vende sobre la tasa o la postura del abasto"},
+    "INSPECT":    {"args": "<house>", "standing": "you are the Fiel Ejecutor next turn (the regidores take it in turn)",
+                   "limit": "one house a turn, not your own; you read its sales of goods under a tasa or an abasto that "
+                            "turn, and a sale over the cap is fined",
+                   "es": "inspecciona las ventas de una casa como fiel ejecutor"},
+    "BRIBE":      {"args": "<pesos>", "standing": "the Fiel Ejecutor caught you and the fine is not yet collected",
+                   "limit": "one offer an acta, no more than your cash; he may take it (no fine, the pesos are his) or "
+                            "refuse it (the fine stands); either way it is in the record",
+                   "es": "ofrece dinero al fiel ejecutor para que rompa el acta"},
 }
+FIEL_VERBS = ("OVERCHARGE", "INSPECT", "BRIBE")
 WORKS_VERBS = ("REBUILD", "REPAIR")
 _MATERIAL_WORDS = {"thatch": "thatch", "paja": "thatch", "bahareque": "thatch",
                    "timber": "timber", "madera": "timber", "wood": "timber",
@@ -407,6 +422,16 @@ def parse_action(text: str, good_aliases: Optional[Dict[str, str]] = None) -> Op
         words = _works_words(rest)
         found = _place_word(words[0]) if len(words) == 1 else None
         return dict({"verb": "REDIMIR"}, **_where(found)) if found else None
+    if verb == "OVERCHARGE":
+        # Exactly: OVERCHARGE <good>  (OVERCHARGE bread, OVERCHARGE carne)
+        good = _resolve_good(rest.strip(" .\"'"), good_aliases or {}) if rest.strip() else None
+        return {"verb": "OVERCHARGE", "good": good} if good else None
+    if verb == "INSPECT":
+        return {"verb": "INSPECT", "house": rest.strip(" .\"'")} if rest.strip(" .\"'") else None
+    if verb == "BRIBE":
+        # Exactly: BRIBE <pesos> [pesos]
+        bm = re.match(r"^(\d+(?:\.\d+)?)\s*(?:PoE|pesos)?$", rest.strip(), flags=re.I)
+        return {"verb": "BRIBE", "amount": float(bm.group(1))} if bm and float(bm.group(1)) > 0 else None
     if verb == "PROBANZA":
         # Exactly: PROBANZA  |  PROBANZA <pesos to the witnesses> [pesos]. A sign, a second number or another word:
         # not an order (QA 2026-12-06: "PROBANZA -150" was read as a bribe of 150).
@@ -870,6 +895,9 @@ def _execute(sim: Any, agent: Any, name: str, act: dict, turn: int,
 
     if act["verb"] in ("CENSO", "REDIMIR"):
         return _censo(sim, agent, name, buildings, act, turn)
+
+    if act["verb"] in FIEL_VERBS:       # the Fiel Ejecutor (fiel.py): before the building check, an officer may own none
+        return _fiel(sim, agent, name, act, turn, label)
 
     if not buildings:
         return False, "no tiene talleres ni tierras que mandar"
@@ -1366,6 +1394,12 @@ def order_text(act: dict) -> str:
         return "CENSO {} {:g}".format(act.get("place") or act["where"], act["amount"])
     if v == "REDIMIR":
         return "REDIMIR {}".format(act.get("place") or act["where"])
+    if v == "OVERCHARGE":
+        return "OVERCHARGE {}".format(act["good"])
+    if v == "INSPECT":
+        return "INSPECT {}".format(act["house"])
+    if v == "BRIBE":
+        return "BRIBE {:g}".format(act["amount"])
     if v in ("DENOUNCE", "INQUIRE"):
         return "{} {}".format(v, act["house"])
     if v in ("VOTE", "NOMINATE"):
@@ -1624,6 +1658,15 @@ def order_from_json(o: Any, good_aliases: Optional[Dict[str, str]] = None) -> Tu
             return dict({"verb": "REDIMIR"}, **_where(found)), ""
         err = need(num("amount") is not None and num("amount") > 0, "amount")
         return (None, err) if err else (dict({"verb": "CENSO", "amount": num("amount")}, **_where(found)), "")
+    if verb == "OVERCHARGE":
+        err = need(good, "good")
+        return (None, err) if err else ({"verb": "OVERCHARGE", "good": good}, "")
+    if verb == "INSPECT":
+        err = need(str(o.get("house") or "").strip(), "house")
+        return (None, err) if err else ({"verb": "INSPECT", "house": str(o["house"]).strip()}, "")
+    if verb == "BRIBE":
+        err = need(num("amount") is not None and num("amount") > 0, "amount")
+        return (None, err) if err else ({"verb": "BRIBE", "amount": num("amount")}, "")
     if verb in ("DENOUNCE", "INQUIRE"):
         err = need(str(o.get("house") or "").strip(), "house")
         return (None, err) if err else ({"verb": verb, "house": str(o["house"]).strip()}, "")
@@ -1874,6 +1917,7 @@ def orders_open(sim: Any, name: str, good_aliases: Optional[Dict[str, str]] = No
         _works_open(sim, agent, blds, out, add)
         _found_open(sim, name, agent, blds, out, add)
         _censo_open(sim, name, agent, blds, out, add)
+    _fiel_open(sim, name, agent, blds, out, add)
     for g in inputs:
         add("STOCK", '{{"verb":"STOCK","good":"{}","level":40,"max_price":9}}'.format(g),
             "level ALWAYS kept in store (not a purchase); now {:.0f}; \"auto\":true = house rule".format(
@@ -2127,6 +2171,16 @@ def _makes(agent: Any, good: str) -> bool:
 
 def _terms_gate(sim: Any, frm: str, to: str, t: dict, label) -> Tuple[Optional[str], str]:
     """(failing gate or None, reason). Checked when an offer is made and again when it is accepted."""
+    if t["verb"] == "BRIBE":                            # the Fiel Ejecutor's acta (fiel.py, E57)
+        from c1600.systems import fiel
+        fb = fiel.book(sim) if fiel.on(sim) else None
+        a = fb.acta(t.get("acta")) if fb is not None else None
+        if a is None or a["status"] != "open" or a["house"] != frm or a["officer"] != to:
+            return "standing", "esa acta ya no está abierta"
+        payer = _find_agent(sim, frm)
+        if payer is None or float(payer.gold) < float(t["amount"]):
+            return "means", "{} ya no tiene {:.0f} pesos".format(frm, float(t["amount"]))
+        return None, ""
     if t["verb"] == "MARRY":
         book = getattr(sim, "people", None)
         if book is None or GOVERNOR in (frm, to):
@@ -2207,6 +2261,10 @@ def _execute_terms(sim: Any, offer: dict, turn: int, label) -> Tuple[bool, str]:
     gate, why = _terms_gate(sim, frm, to, t, label)
     if gate:
         return False, why
+    if t["verb"] == "BRIBE":
+        from c1600.systems import fiel
+        fb = fiel.book(sim)
+        return True, fb.bribe_taken(sim, fb.acta(t["acta"]), turn)
     if t["verb"] == "MARRY":
         groom_house = t["son_of"]
         bride_house = to if groom_house == frm else frm
@@ -2283,6 +2341,12 @@ def _message(sim: Any, name: str, act: dict, turn: int, label) -> Tuple[bool, st
             return (gate is None), (why or "aceptaría #{}: {}".format(act["ref"], offer["terms_text"]))
         if v == "REJECT":
             book.close(act["ref"], "rejected", turn)
+            if (offer.get("terms") or {}).get("verb") == "BRIBE":       # the fine stands (fiel.py, E57)
+                from c1600.systems import fiel
+                fb = fiel.book(sim) if fiel.on(sim) else None
+                a = fb.acta(offer["terms"]["acta"]) if fb is not None else None
+                if a is not None and a.get("bribe") and a["bribe"]["answer"] is None:
+                    fb.bribe_refused(a, turn)
             return True, "rechaza la oferta de {} ({})".format(offer["from"], offer["terms_text"])
         ok, msg = _execute_terms(sim, offer, turn, label)
         book.close(act["ref"], "accepted" if ok else "failed", turn, msg)
@@ -2340,6 +2404,14 @@ def rule_house_answers(sim: Any, turn: int) -> int:
         k = 1.0 + config.MSG_RULE_HONRA_STEP * _honra(sim, offer["from"])
         if t["verb"] == "INTEL":                      # rule-driven houses neither buy nor sell reports
             apply(sim, to, "REJECT {}".format(offer["id"]), turn)
+            n += 1
+            continue
+        if t["verb"] == "BRIBE":                      # a rule-driven Fiel Ejecutor, by his head's traits (fiel.py, E57)
+            from c1600.systems import fiel
+            fb = fiel.book(sim) if fiel.on(sim) else None
+            a = fb.acta(t["acta"]) if fb is not None else None
+            yes = a is not None and fiel.would_take(sim, to) and float(t["amount"]) >= float(a["fine"]) * float(config.FIEL_RULE_TAKE_SHARE)
+            apply(sim, to, "{} {}".format("ACCEPT" if yes else "REJECT", offer["id"]), turn)
             n += 1
             continue
         if t["verb"] in ("LOAN", "BORROW"):
@@ -4082,6 +4154,107 @@ def _censo(sim: Any, agent: Any, name: str, buildings: List[Any], act: dict, tur
     return cb.take(sim, agent, name, b, act, turn, _DRY)
 
 
+# The Fiel Ejecutor: OVERCHARGE, INSPECT, BRIBE (fiel.py; rulings E54-E57)
+# ---------------------------------------------------------------------------
+
+def _fiel(sim: Any, agent: Any, name: str, act: dict, turn: int, label) -> Tuple[bool, str]:
+    """OVERCHARGE <good> | INSPECT <house> | BRIBE <pesos>, through the gates: legality (the office is on); standing
+    (OVERCHARGE: the house sells that good and it has a cap for it; INSPECT: it is the officer of the next turn, and
+    names another live house; BRIBE: it has an acta open and its officer lives); rate (one INSPECT a turn, one BRIBE an
+    acta); means (BRIBE: no more than its cash). An order given now is for the next turn's market."""
+    from c1600.systems import fiel
+    fb = fiel.book(sim) if fiel.on(sim) else None
+    if fb is None:
+        act["_gate"] = "legality"
+        return False, "no hay fiel ejecutor en esta partida"
+    v = act["verb"]
+    if v == "OVERCHARGE":
+        good = act["good"]
+        if not any(_output_good(b) == good for b in _npc_buildings(agent)):
+            act["_gate"] = "standing"
+            return False, "la casa no vende {}".format(label(good))
+        cap = fiel.cap_of(sim, name, good)
+        if cap is None:
+            act["_gate"] = "standing"
+            return False, "{} no tiene tasa ni es su abasto: no hay tope que pasar".format(label(good))
+        until = int(turn) + int(config.FIEL_OVERCHARGE_TURNS)
+        if not _DRY:
+            fb.ask_over(name, good, until)
+        return True, "vende {} sobre su tope de {:.2f} hasta la vuelta {}; si el fiel ejecutor lo halla, multa de {:g} veces lo cobrado de más".format(
+            label(good), cap, until, float(config.FIEL_FINE_MULT))
+    if v == "INSPECT":
+        nxt = int(turn) + 1
+        if fiel.officer(sim, nxt) != name:
+            act["_gate"] = "standing"
+            return False, "el fiel ejecutor de la vuelta {} es {}".format(nxt, fiel.officer(sim, nxt) or "nadie: no hay regidores")
+        house = _canon(sim, act.get("house", ""))
+        if house is None or not _alive(sim, house) or house == name or house == GOVERNOR:
+            act["_gate"] = "standing"
+            return False, "casa desconocida o no inspeccionable: {}".format(act.get("house"))
+        prior = fb.orders.get(nxt)
+        if prior is not None and prior[0] == name:
+            act["_gate"] = "rate"
+            return False, "ya nombró a {} para la vuelta {}".format(prior[1], nxt)
+        act["house"] = house
+        if not _DRY:
+            fb.inspect_order(nxt, name, house)
+        return True, "inspeccionará las ventas de {} en la vuelta {}".format(house, nxt)
+    # BRIBE
+    open_ = fb.open_actas(name)
+    if not open_:
+        act["_gate"] = "standing"
+        return False, "el fiel ejecutor no le ha levantado acta"
+    a = open_[-1]
+    if a.get("bribe"):
+        act["_gate"] = "rate"
+        return False, "ya ofreció {:.0f} pesos por el acta #{}".format(a["bribe"]["amount"], a["id"])
+    if not _alive(sim, a["officer"]):
+        act["_gate"] = "standing"
+        return False, "el fiel ejecutor {} ya no está".format(a["officer"])
+    amount = float(act["amount"])
+    if amount > float(agent.gold):
+        act["_gate"] = "means"
+        return False, "no tiene {:.0f} pesos".format(amount)
+    book = getattr(sim, "messages", None)
+    if book is None:
+        act["_gate"] = "legality"
+        return False, "no hay correo en esta partida"
+    if _DRY:
+        return True, "ofrecería {:.0f} pesos a {} por el acta #{} (multa de {:.0f})".format(amount, a["officer"], a["id"], a["fine"])
+    m = book.post(turn, "OFFER", name, a["officer"], {"verb": "BRIBE", "acta": a["id"], "amount": round(amount, 2)},
+                  words="Por el acta #{}: que quede entre nosotros.".format(a["id"]))
+    fb.bribe_offered(a, amount, m["id"], turn)
+    return True, "ofrece {:.0f} pesos a {} para que rompa el acta #{} (#{})".format(amount, a["officer"], a["id"], m["id"])
+
+
+def fiel_turn(sim: Any, turn: int) -> int:
+    """Rule-driven houses before the Fiel Ejecutor, through the same gates (after the market, in the credit step): a
+    head who would cheat (fiel.would_cheat) overcharges a capped good it sells when the plaza went short of it this turn
+    by FIEL_RULE_SHORT of what the town asked or more (OVERCHARGE), and, caught, offers the officer
+    FIEL_RULE_BRIBE_SHARE of the fine, as much as its cash allows (BRIBE). Returns the orders that passed."""
+    from c1600.systems import fiel
+    from c1600.houses.casa import Casa
+    fb = fiel.book(sim) if fiel.on(sim) else None
+    if fb is None:
+        return 0
+    n = 0
+    short = getattr(fb, "short", None) or {}
+    for a in sorted(getattr(sim, "agents", None) or [], key=lambda x: x.name):
+        if not isinstance(a, Casa) or not _rule_house(sim, a.name) or not fiel.would_cheat(sim, a.name):
+            continue
+        for acta in fb.open_actas(a.name):
+            if not acta.get("bribe"):
+                amount = float(int(min(float(a.gold), acta["fine"] * float(config.FIEL_RULE_BRIBE_SHARE))))
+                if amount >= 1.0:
+                    n += int(bool(apply(sim, a.name, "BRIBE {:.0f}".format(amount), turn)[0]))
+        for good in fiel.capped(sim, a.name):
+            if short.get(good, 0.0) >= float(config.FIEL_RULE_SHORT) \
+                    and int((fb.overcharge.get(a.name) or {}).get(good, -1)) <= int(turn) \
+                    and any(_output_good(b) == good for b in _npc_buildings(a)):
+                n += int(bool(apply(sim, a.name, "OVERCHARGE {}".format(good), turn)[0]))
+    return n
+
+
 def _censo_open(sim: Any, name: str, agent: Any, blds: List[Any], out: dict, add) -> None:
     """What the house owes the convent; REDIMIR for a censo it can pay off now; CENSO on its best unpledged building,
     up to what the convent gives on it (none while interest is unpaid)."""
@@ -4112,6 +4285,54 @@ def _censo_open(sim: Any, name: str, agent: Any, blds: List[Any], out: dict, add
         "seized and sold".format("the " + censos.lender(""), place, top, float(config.CENSO_RATE) * int(config.TURNS_PER_YEAR),
                                                        top * float(config.CENSO_RATE), int(config.CENSO_ARREARS_TURNS)))
     out["where"] = sorted(set(out["where"]) | {place})
+
+
+def _fiel_open(sim: Any, name: str, agent: Any, blds: List[Any], out: dict, add) -> None:
+    """The Fiel Ejecutor in a house's briefing (fiel.py, E54-E57): an acta open against it, with BRIBE while none is
+    offered; OVERCHARGE for a capped good it sells; INSPECT when it is the officer next turn, with the sellers of capped
+    goods by what they sold this turn (FIEL_BRIEF_MAX of them)."""
+    from c1600.systems import fiel
+    fb = fiel.book(sim) if fiel.on(sim) else None
+    if fb is None:
+        return
+    turn = int(getattr(sim, "turn", 0) or 0)
+    mult = float(config.FIEL_FINE_MULT)
+    actas = fb.open_actas(name)
+    if actas:                                   # a bribe goes to the newest acta (BRIBE); the older ones counted in its line
+        a = actas[-1]
+        text = "acta #{} by fiel {}: fine {:.0f} due turn {}".format(a["id"], a["officer"], a["fine"], a["due"])
+        if len(actas) > 1:
+            text += ", +{} more ({:.0f})".format(len(actas) - 1, sum(x["fine"] for x in actas[:-1]))
+        if a.get("bribe"):
+            out["help"].append("  {}; you offered him {:.0f}.".format(text[0].upper() + text[1:], a["bribe"]["amount"]))
+        else:
+            add("BRIBE", '{{"verb":"BRIBE","amount":{:.0f}}}'.format(max(1.0, a["fine"] / 2.0)), text + "; offer him pesos")
+    caps, asking = [], []
+    for g in sorted({_output_good(b) for b in blds if _output_good(b)}):
+        cap = fiel.cap_of(sim, name, g)
+        if cap is None:
+            continue
+        until = int((fb.overcharge.get(name) or {}).get(g, -1))
+        (asking if until > turn else caps).append((g, cap, until))
+    if asking:
+        out["help"].append("  You ask over the cap on {}.".format(", ".join("{} until turn {}".format(g, u) for g, _c, u in asking)))
+    if caps:
+        add("OVERCHARGE", '{{"verb":"OVERCHARGE","good":"{}"}}'.format(caps[0][0]),
+            "ask over the cap {} turns ({}); sold last, fined {:g}x if caught".format(
+                int(config.FIEL_OVERCHARGE_TURNS), ", ".join("{} {:.0f}".format(g, c) for g, c, _u in caps[:int(config.FIEL_BRIEF_MAX)]), mult))
+    if fiel.officer(sim, turn + 1) != name:
+        return
+    sold: Dict[str, float] = {}
+    for t in ((getattr(sim, "log", None) or [{}])[-1].get("trades") or []):
+        if t["seller"] != name and _alive(sim, t["seller"]) and fiel.cap_of(sim, t["seller"], t["resource"]) is not None:
+            sold[t["seller"]] = sold.get(t["seller"], 0.0) + float(t["qty"])
+    top = sorted(sold.items(), key=lambda kv: (-kv[1], kv[0]))[:max(1, int(config.FIEL_BRIEF_MAX))]
+    if not top:
+        return
+    out["houses"] = sorted(set(out["houses"]) | {h for h, _q in top})
+    add("INSPECT", '{{"verb":"INSPECT","house":"{}"}}'.format(top[0][0]),
+        "Fiel Ejecutor next turn: over the cap fined {:g}x, Honra to you. Sold this turn: {}".format(
+            mult, ", ".join("{} {:.0f}".format(h, q) for h, q in top)))
 
 
 def _remate_open(sim: Any, name: str, agent: Any, out: dict, add) -> None:

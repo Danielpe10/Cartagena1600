@@ -1951,6 +1951,25 @@ ABASTO_RULE_UNDERCUT:  float = 0.05   # a rule-driven maker bids its good's rece
 # cannot supply took the contract, was fined for empty stalls and lost the gold for his livestock (2026-12-17 probe).
 ABASTO_SUPPLY_SMOOTH: float = 0.25
 
+# ── The Fiel Ejecutor (fiel.py; PLAN_FLEET_WATER_ABASTO_CENSOS.md §4; rulings E54-E57) ──
+# The tasa and the abasto's contract price are law, not a clamp (E54): a house that OVERCHARGEs a good asks over its
+# cap in the plaza, and sells only after the cheaper offers. The regidores take the office in turn, one a turn (E55);
+# each turn the officer inspects one seller of a capped good, and a sale over the cap that turn is caught. The fine is
+# FIEL_FINE_MULT times what was taken over the cap, to the Governor's treasury (E56), collected FIEL_GRACE_TURNS turns
+# after the catch, unless the caught house offers the officer a bribe and he takes it (E57). Pesos.
+FIEL_ON:                 bool  = True
+FIEL_FINE_MULT:          float = 2.0    # E56: what was taken over the cap, and as much again
+FIEL_GRACE_TURNS:        int   = 2      # the fine is collected this many turns after the catch: time to offer a bribe, and to answer it
+FIEL_OVERCHARGE_TURNS:   int   = 3      # turns an OVERCHARGE stands (as an agent's PRICE does, AGENT_ACTION_TTL)
+# Rule-driven houses, by their head's traits (character.py): a "codicioso" or "astuto" head who is neither "piadoso"
+# nor "leal" overcharges a capped good when the plaza went short of it last turn by FIEL_RULE_SHORT of what the town
+# asked or more, and, caught, offers the officer FIEL_RULE_BRIBE_SHARE of the fine. A "codicioso" officer who is
+# neither takes a bribe of FIEL_RULE_TAKE_SHARE of the fine or more. First guesses, to be tuned by play.
+FIEL_RULE_SHORT:         float = 0.10
+FIEL_RULE_BRIBE_SHARE:   float = 0.5
+FIEL_RULE_TAKE_SHARE:    float = 0.4
+FIEL_BRIEF_MAX:          int   = 3      # sellers of capped goods named in the officer's briefing
+
 # ── The city's water (agua.py, buildings/aljibe.py; PLAN_FLEET_WATER_ABASTO_CENSOS.md §3; ruling E43) ──
 # Water is a good. Cisterns (aljibes) catch the rains of the wet season and are sold down through the dry
 # one (seasons 1-2, January to June, a turn being a season, E13; the real dry months, December to April, fall mostly there); water-carriers bring dearer water from

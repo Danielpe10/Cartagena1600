@@ -1414,6 +1414,24 @@
         "standing": "that building is pledged to the convent",
         "limit": "pays the principal and any interest owed, at once",
         "es": "redime un censo: paga el principal y libra el edificio"
+      },
+      "OVERCHARGE": {
+        "args": "<good>",
+        "standing": "sells that good; it is under the Cabildo's tasa, or you hold its abasto",
+        "limit": "FIEL_OVERCHARGE_TURNS turns: the plaza no longer holds your ask to the cap, and you sell after the cheaper offers, at your ask. A breach: caught by the Fiel Ejecutor, the fine is FIEL_FINE_MULT times what you took over the cap",
+        "es": "vende sobre la tasa o la postura del abasto"
+      },
+      "INSPECT": {
+        "args": "<house>",
+        "standing": "you are the Fiel Ejecutor next turn (the regidores take it in turn)",
+        "limit": "one house a turn, not your own; you read its sales of goods under a tasa or an abasto that turn, and a sale over the cap is fined",
+        "es": "inspecciona las ventas de una casa como fiel ejecutor"
+      },
+      "BRIBE": {
+        "args": "<pesos>",
+        "standing": "the Fiel Ejecutor caught you and the fine is not yet collected",
+        "limit": "one offer an acta, no more than your cash; he may take it (no fine, the pesos are his) or refuse it (the fine stands); either way it is in the record",
+        "es": "ofrece dinero al fiel ejecutor para que rompa el acta"
       }
     }
   },
@@ -1574,6 +1592,7 @@
       "engine._execute_routes",
       "market.clear",
       "town.fleet_spent",
+      "engine._market_offices",
       "gremios.settle",
       "market.crown_purchases",
       "fleet_manager.clear_attack_logs",
@@ -1986,17 +2005,17 @@
       "brain -> run": 1,
       "brain -> world": 9,
       "orders -> foundations": 6,
-      "orders -> world": 18,
+      "orders -> world": 19,
       "run -> foundations": 7,
       "run -> orders": 2,
       "run -> view": 1,
-      "run -> world": 38,
+      "run -> world": 39,
       "view -> brain": 2,
       "view -> foundations": 12,
       "view -> orders": 3,
       "view -> run": 2,
       "view -> world": 5,
-      "world -> foundations": 69,
+      "world -> foundations": 70,
       "world -> orders": 2
     },
     "packages": {
@@ -2271,6 +2290,11 @@
           "file": "c1600/systems/character.py",
           "layer": "world",
           "about": "c1600/systems/character.py -- who the head of a house is: two traits and one want (docs/GAME_CONCEPT.md, sections 15 and 17)."
+        },
+        "c1600.systems.fiel": {
+          "file": "c1600/systems/fiel.py",
+          "layer": "world",
+          "about": "c1600/systems/fiel.py -- the Fiel Ejecutor: the Cabildo's officer of the market (docs/PLAN_FLEET_WATER_ABASTO_CENSOS.md"
         },
         "c1600.systems.fleet": {
           "file": "c1600/systems/fleet.py",

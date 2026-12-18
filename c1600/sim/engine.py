@@ -65,6 +65,7 @@ from c1600.systems import obras as _obras
 from c1600.systems import muralla as _muralla
 from c1600.systems import abasto as _abasto
 from c1600.systems import censos as _censos
+from c1600.systems import fiel as _fiel
 from c1600.systems import agua as _agua
 from c1600.systems import rescate as _rescate
 from c1600.systems import prologo as _prologo
@@ -1442,6 +1443,15 @@ class SimEngine:
 
         return msgs
 
+    def _market_offices(self, trades: list, t: int, turn_log: dict) -> None:
+        """The Cabildo's offices of the market, once it has cleared: the obligado's duty (abasto.py), then the Fiel
+        Ejecutor's inspection and the fines due (fiel.py)."""
+        _abasto.book(self).settle(self, trades, self.market.unmet_demand, t, turn_log)
+        fb = _fiel.book(self) if _fiel.on(self) else None
+        if fb is not None:
+            from c1600.orders import agent_actions as _aa
+            fb.settle(self, trades, t, turn_log, lambda name: _aa._rule_house(self, name))
+
     def _credit_step(self, turn: int, turn_log: Optional[dict] = None) -> List[str]:
         try:
             return self._credit_step_inner(turn)
@@ -1467,6 +1477,7 @@ class SimEngine:
         """
         from c1600.orders import agent_actions as _aa
         msgs: List[str] = _aa.censo_collect(self, turn)    # the convent first: remates, interest, seizures, rule orders (censos.py)
+        _aa.fiel_turn(self, turn)                          # rule-driven houses before the Fiel Ejecutor: overcharge, bribe (fiel.py)
         if not config.CREDIT_ENABLED:
             return msgs
 
@@ -2237,7 +2248,7 @@ class SimEngine:
         ]
 
         self.town.fleet_spent()                                  # the fleet's people pay from their stake (E42)
-        _abasto.book(self).settle(self, trades, self.market.unmet_demand, t, turn_log)   # the obligado's duty
+        self._market_offices(trades, t, turn_log)                # the obligado's duty; the Fiel Ejecutor inspects
         _agua.record(self, t, turn_log)                          # the cisterns and the water-carriers (agua.py)
         self.gremios.settle(trades, self.agents, self.governor, t)
 
