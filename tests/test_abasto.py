@@ -394,3 +394,44 @@ def test_the_market_asks_the_book_for_the_order_of_a_staple_under_contract(world
                         lambda self, r, o, reg, key=None: seen.append((r, key is not None)) or real(self, r, o, reg, key=key))
     e.run_turn()
     assert (MEAT, True) in seen
+
+
+# ---------------------------------------------------------------------------- two makers, in a run
+def test_a_run_with_a_second_maker_keeps_the_order_of_sale_and_every_peso(world):
+    """K5: 1600 has one maker of meat, so the golden run never meets a rival (QA 2026-12-17, F1/F3/F4/R1).
+    A second house gets a meat mill and holds the contract at a price above the butcher's asks. Each turn the
+    town buys the cheapest meat first, the dearer obligado does not stop the clearing before the cheaper
+    butcher, he never sells the town above his price, and money balances."""
+    from c1600.buildings.mill import Mill
+    e = world
+    butcher = _butcher(e)
+    rival = next(a for a in e.agents if isinstance(a, Casa) and not a.bankrupt and not aa._makes(a, MEAT)
+                 and "industry" in (getattr(a, "licenses", None) or ()))
+    mill_of = next(b for b in butcher.buildings if aa._output_good(b) == MEAT)
+    mill = Mill(chain=mill_of.chain)
+    rival.add_building(mill, pay_construction=False)
+    mill.workers = max(2, mill_of.workers)
+    rival.inventory[MEAT] = rival.inventory.get(MEAT, 0.0) + 20.0
+    rival.inventory["livestock"] = rival.inventory.get("livestock", 0.0) + 10.0
+    price = 7.0
+    b = abasto.book(e)
+    b.contracts[MEAT] = {"holder": rival.name, "price": price, "since": 0, "until": 99, "short_turns": 0,
+                         "fines": 0.0, "behind": 0.0, "last": None}
+    b.next_cry[MEAT] = 10 ** 6
+    both = 0
+    for _ in range(8):
+        m0 = e.money_stock()
+        tl = e.run_turn()
+        assert abs(e.money_stock() - m0 - e.ledger.net_outside) < 1e-6
+        town = [t for t in tl["trades"] if t["resource"] == MEAT and t["buyer"] == "TOWN"
+                and t["seller"] in (butcher.name, rival.name)]
+        assert all(t["price"] <= price + 1e-9 for t in town if t["seller"] == rival.name)
+        if town:
+            assert town[0]["price"] <= min(t["price"] for t in town) + 1e-9       # the cheapest sells the town first
+            first = {t["seller"] for t in town if t["price"] <= town[0]["price"] + 1e-9}
+            if len(first) == 2:                                                    # equal prices: the obligado first
+                assert town[0]["seller"] == rival.name
+        if {t["seller"] for t in town} == {butcher.name, rival.name}:
+            both += 1
+    assert both >= 3, "the run no longer has both makers selling the town; the test needs another setup"
+    assert b.contracts[MEAT]["holder"] == rival.name
