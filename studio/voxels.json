@@ -1286,7 +1286,7 @@
     }
   },
   "people": {
-    "about": "Box people (ruling V18, Daniel 2026-12-14: code-drawn for the first 3D look). Kind -> [shirt, trousers, hat or null]. Skin tones are drawn from 'skin' by a hash of the name. 'bankrupt': a bankrupt house's people are washed out, each colour taken 'share' of the way to 'toward', as the isometric page draws them faded (studio QA of A1, finding 4).",
+    "about": "Box people (ruling V18, Daniel 2026-12-14: code-drawn for the first 3D look). Kind -> [shirt, trousers, hat or null]. Skin tones are drawn from 'skin' by a hash of the name. 'bankrupt': a bankrupt house's people are washed out, each colour taken 'share' of the way to 'toward', as the isometric page draws them faded (studio QA of A1, finding 4). 2026-12-18 (Daniel, with the people concept): the governor's breeches and hat navy, the trader's hat plum, the merchant's breeches navy, the townsman a brown cap; the smuggler's hat olive.",
     "skin": [
       "#f1c9a0",
       "#d9a77a",
@@ -1311,13 +1311,13 @@
     ],
     "mercader": [
       "#2f4f7f",
-      "#3b3b3b",
+      "#1f2a44",
       "#1f1f1f"
     ],
     "monopolista": [
       "#7a1f2b",
       "#2b2b2b",
-      "#1f1f1f"
+      "#4a2635"
     ],
     "contrabandista": [
       "#4a5a3a",
@@ -1326,13 +1326,13 @@
     ],
     "gobernador": [
       "#1f2f5f",
-      "#1f1f1f",
-      "#1f1f1f"
+      "#1f2f5f",
+      "#1f2f5f"
     ],
     "vecino": [
       "#c9b48f",
       "#6b5a3f",
-      null
+      "#7a5230"
     ],
     "default": [
       "#c9b48f",
@@ -1746,7 +1746,7 @@
     "task": "c37431f3-074e-4123-8da3-006b98da6afe",
     "url": "https://edit.comfyonline.app/result/24577142-1069-4622-ba38-84089c0e6c8a.jpg",
     "recorded": "2026-12-18",
-    "approved": null,
+    "approved": "2026-12-18",
     "rejected": [
       {
         "task": "411a3efe-6105-4c9f-817b-0f3d9f06816b",
@@ -1754,7 +1754,35 @@
         "why": "studio QA REDO (docs/reviews/2026-12-18_studio-qa_vista3d-people-concept.md): half the crowd carried over from image 1, the African figures alone half-dressed and dark-skinned, no friar, child and governor out of period; Daniel 2026-12-18: send a second request",
         "at": "2026-12-18"
       }
-    ]
+    ],
+    "approved_for": "Approved with studio QA's notes (Daniel, 2026-12-18; docs/reviews/2026-12-18_studio-qa_vista3d-people-concept-2.md): copy each kind's outline and two or three main colours, measured on the sunlit side; the merchant stays lighter than the governor; the craftsman and the townsman apart by lightness; the labourer keeps darker breeches; skin is drawn from 'people.skin' for every kind, never from this picture; free men of colour are built from the vendor, not the boatman. Not for show on a stream as a picture."
+  },
+  "concept_maria": {
+    "about": "María Mulata in blocks (plan B1): the notable of the Plaza de Mercaderes, an original figure in the spirit of the Cartagena painting Daniel showed (E. Grau Araújo), designed and approved for the 2D view on 2026-12-02 (tools/art/assets.json, maria_mulata). Daniel, 2026-12-18, of the approved line-up: \"we're only missing her\". Image 1 is the approved line-up, for the style; image 2 her approved 2D sprite, for her dress and colours. The painting itself is not sent.",
+    "model": "nano-banana-pro",
+    "resolution": "2K",
+    "aspect_ratio": "16:9",
+    "credits": 150,
+    "reference": {
+      "file": "art_raw/concept/people_concept_2.jpg",
+      "url": "https://edit.comfyonline.app/result/24577142-1069-4622-ba38-84089c0e6c8a.jpg"
+    },
+    "style_urls": [
+      "https://raw.githubusercontent.com/Danielpe10/Cartagena1600/main/static/characters/maria_mulata.png"
+    ],
+    "lines": [
+      "Image 1 is the approved line-up of our townspeople, built of cube blocks. Image 2 is María Mulata as drawn in our game's flat art.",
+      "Make María Mulata in exactly the style, scale, proportions and warm light of Image 1, standing on the same cream paving, shown twice side by side: from the front in a three-quarter view, and from behind walking away.",
+      "She is a young, cheerful Afro-Caribbean fruit and flower seller of Cartagena in the year 1600: warm brown skin, a bright smile, dark hair pulled back, a long modest plain white dress with short sleeves, a necklace of red coral and white beads, a flat basket on her head piled with watermelon slices and red flowers, steadied with one hand, and a round terracotta water jug held at her hip with the other.",
+      "The basket, the fruit, the flowers and the jug are stacks of cubes too. Crisp shadows.",
+      "No text or lettering anywhere."
+    ],
+    "lines_note": "Say what the picture is and stop: naming a thing makes this model draw it (studio log, 2026-12-01). The one negative line is the studio's own (tools/art/style.json).",
+    "task": null,
+    "url": null,
+    "recorded": null,
+    "approved": null,
+    "rejected": []
   },
   "camera": {
     "about": "The follow camera (plan step 2.5; key c, or ?follow=1). 'distance' is how far the eye stands from the one it follows, in picture tiles; 'height' how high it looks from (0 is level, 1.15 is the city view's angle); 'dwell_s' how long it stays with one speaker before it may go to the next; 'ease' how quickly it keeps up with one who walks; 'bubble_s' how long a spoken line stays up. It glides to the next one however far (Daniel, 2026-12-16): at 'glide_speed' tiles a second, in no less than 'glide_min_s' and no more than 'glide_max_s' seconds, rising on the way by 'glide_lift' of the distance, at most 'glide_lift_max' tiles, so that a long move is a flight over the city and not a rush along the street. The stay and the line's time count from when it arrives. Labels: a bubble that would land on another is lifted above it by at most 'label_lift' pixels, its pointer drawn longer; with no room it waits its turn, its time held, for at most 'label_wait' seconds. A money number waits at most 'coin_wait' seconds for a clear place before it is dropped. Moods (studio QA of A1, finding 4; Daniel, 2026-12-18): a speaker's mood shows over the head for 'mood_s' seconds, as the isometric page's mark; 'moods' gives each mood its mark and colour, the isometric page's own. 'help_s': the help line at the picture's foot goes after this many seconds, and h brings it back (finding 8). Line of sight (plan B5; step 2.5 QA, finding 2): when the followed head and chest are both hidden from the eye by a building or a tree for 'sight.wait_s', the eye swings round the person at the same distance, by the smallest turn ('turns', degrees either way) or rise ('rises', degrees up; a degree of rise costs one and a half of turn) that clears the line and leaves the eye at least 'room' tiles from any building, over 'swing_s'; an eye closer than 'room' to a building (a roof at arm's length fills the picture) counts as hidden; then it waits 'rest_s' before it looks again. Not during a glide, nor while the hand turns the view. While following, right-drag does not move the view.",
