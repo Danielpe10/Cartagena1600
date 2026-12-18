@@ -251,6 +251,8 @@ def build() -> dict:
     for btype, key in stage_key.items():
         for c in R.CHAINS:
             good = getattr(c, key)
+            if btype != "farm" and c.intermediate == c.raw:      # a one-stage chain (water): a farm and nothing after it
+                continue
             building_kinds[f"{btype}:{c.name}"] = {
                 "building_type": btype, "chain": c.name, "makes": good,
                 "name_es": (R.place_es(btype, c.name) or (None,))[0],      # what a house reads and may write in an order

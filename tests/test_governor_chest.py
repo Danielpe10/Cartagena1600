@@ -30,7 +30,10 @@ def test_never_in_austerity_with_a_chest_the_residencia_calls_idle():
             if in_hand > config.RESIDENCIA_MAX_TURNS_IN_HAND:
                 idle += 1
                 assert e.governor.ratchet_mode != "austerity", "turn {}".format(e.turn)
-    assert modes.count("austerity") < 24, "austerity was 36 of 48 turns under the old yardstick"
+    # Austerity turns of 48 under this yardstick, counted in this test's own run (2026-12-17): seed 1700 19 before
+    # water, 27 with it. Ten seeds give 16 to 30 with water off (seed 42: 30), so the old bound of < 24 held for one
+    # seed only (QA 2026-12-17, F7). 36 under the old yardstick.
+    assert modes.count("austerity") <= 30, "austerity was 36 of 48 turns under the old yardstick"
     # Idle turns are not held to a number: they depend on the seed (4 to 12 of 48), and past turn 50
     # his spending caps, not this yardstick, decide the chest (review of 2026-12-04).
     g = e.governor

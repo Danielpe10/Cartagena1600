@@ -875,6 +875,13 @@ class Town:
     # Happiness update — called by engine after market.clear()
     # ------------------------------------------------------------------
 
+    def strata_goods(self) -> Dict[str, list]:
+        """Each class's goods for contentment: _STRATA_GOODS, and water first for every class when it is on
+        (agua.py: every class drinks)."""
+        if not getattr(config, "WATER_ON", False):
+            return {s: list(gs) for s, gs in self._STRATA_GOODS.items()}
+        return {s: ["water"] + [g for g in gs if g != "water"] for s, gs in self._STRATA_GOODS.items()}
+
     # Goods scored per stratum.  A good may appear in multiple strata;
     # each stratum's happiness is computed independently from its own basket.
     _STRATA_GOODS: Dict[str, list] = {
@@ -935,7 +942,7 @@ class Town:
         # classes that want it.
         allowed = getattr(self, "allowed_goods", None)
         wants: Dict[str, List[str]] = {}
-        for stratum, goods in self._STRATA_GOODS.items():
+        for stratum, goods in self.strata_goods().items():
             for g in goods:
                 if allowed is None or g in allowed:
                     wants.setdefault(g, []).append(stratum)
@@ -1291,6 +1298,18 @@ class Town:
             ),
         }
 
+        # ── Water, bought before anything else (agua.py; plan step 2, E43) ──
+        # People must drink: the demand hardly moves with the price and keeps WATER_DEMAND_FLOOR of itself. It
+        # follows the bodies in the city (residents and the fleet's people), not the turn's events: Holy Week
+        # stops trade, not thirst.
+        if getattr(config, "WATER_ON", False):
+            heads = self.consumer_population / config.DEMAND_SCALE_POP
+            w_qty = config.BASE_WATER_DEMAND * heads
+            if market is not None and BASE_PRICES.get("water", 0.0) > 0:
+                w_qty *= (market.get_price("water") / BASE_PRICES["water"]) ** config.DEMAND_ELASTICITY_WATER
+            demand = {"water": round(max(config.BASE_WATER_DEMAND * config.WATER_DEMAND_FLOOR * heads, w_qty), 2),
+                      **demand}
+
         # ── Stratum-specific wealth demand boost ─────────────────────────
         # Apply per-good multiplier based on which stratum primarily consumes
         # that good and how full that stratum's savings pool is.
@@ -1349,7 +1368,14 @@ class Town:
         self.class_substituted = {}
         if config.NEEDS_DEMAND:                      # E40: the classes ask for needs; no substitution chain
             from c1600.systems import needs as _needs
+            _water = demand.get("water") if getattr(config, "WATER_ON", False) else None
             demand, self._class_frac, self.needs_asked = _needs.demand(self, market, demand_mult, demand)
+            if _water is not None:       # water keeps its own rule: the headcount and its floor, not the turn's events (F4)
+                demand = {"water": _water, **{g: q for g, q in demand.items() if g != "water"}}
+                logged = sum(float((v or {}).get("water", 0.0)) for v in (self.needs_asked or {}).values())
+                for v in (self.needs_asked or {}).values():          # ...and the needs' log says so (QA round 2, F16)
+                    if v and "water" in v:
+                        v["water"] = round(v["water"] * _water / logged, 2) if logged > 0 else 0.0
         elif market is not None:
             demand = self._apply_food_substitution(
                 demand, {g: market.get_price(g) for g in set(demand) | {s for s, _u, _m in config.SUBSTITUTES.values()}})

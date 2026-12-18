@@ -155,6 +155,7 @@ PRICE_CEIL_SAUSAGES:       float = 3.20
 PRICE_CEIL_FRESH_FISH:     float = 3.00
 PRICE_CEIL_SALTED_FISH:    float = 2.80
 PRICE_CEIL_SMOKED_FISH:      float = 3.00
+PRICE_CEIL_WATER:            float = 2.20   # 2.20 × 1.0 = 2.2 PoE: a dry year; the carriers ask 2.0 (agua.py)
 # ── Indigo chain price ceilings ───────────────────────────────────────────
 PRICE_CEIL_RAW_INDIGO:       float = 2.50   # 2.50 × 3.5  =  8.75 PoE max
 PRICE_CEIL_INDIGO_CAKE:      float = 2.20   # 2.20 × 16.0 = 35.2 PoE max
@@ -179,6 +180,7 @@ PRICE_NUDGE_SENSITIVITY_FOOD:  float = 0.20
 PRICE_NUDGE_FOOD_GOODS: frozenset = frozenset({
     'grain', 'flour', 'bread', 'fresh_fish', 'salted_fish',
     'livestock', 'cured_meat', 'sausages', 'smoked_fish',
+    'water',
 })
 
 # ── Two-Market Architecture ──────────────────────────────────────────────────
@@ -199,7 +201,7 @@ WHOLESALE_GOODS: frozenset = frozenset({
 RETAIL_GOODS: frozenset = frozenset({
     'bread', 'clothing', 'rum', 'chocolate', 'cigars', 'fine_linen',
     'sausages', 'smoked_fish', 'quina_extract', 'gold_coin', 'wine_cask',
-    'indigo_dye', 'tools',
+    'indigo_dye', 'tools', 'water',
 })
 
 # DUAL_GOODS: appear in BOTH markets — households buy these directly
@@ -312,6 +314,11 @@ BASE_GRAIN_DEMAND:          int   = 30    # grain for home cooking — raised (p
 BASE_LIVESTOCK_DEMAND:      int   = 4     # live animals for home slaughter
 BASE_FRESH_FISH_DEMAND:     int   = 25    # fresh fish at port-side stalls — raised (Cartagena = port city)
 
+# ── Water (agua.py; plan step 2, E43): every class drinks, at almost any price ──
+BASE_WATER_DEMAND:          int   = 40    # units a turn for 8,000 people (a unit: ~200 people's week)
+DEMAND_ELASTICITY_WATER:    float = -0.05 # people must drink: nearly none of it is given up when dear
+WATER_DEMAND_FLOOR:         float = 0.60  # the least the town asks, as a share of its usual, however dear
+
 # ---------------------------------------------------------------------------
 # DEMAND ELASTICITY
 # ---------------------------------------------------------------------------
@@ -382,6 +389,7 @@ STRATA_BASE_DEMAND: dict = {
         "flour":        8,   # home grinding / arepas — poor buy flour directly
         "rum":          5,   # cheap cane spirit — labourer analgesic
         "clothing":    13,   # ~65 % of total 20 clothing units (when affordable)
+        "water":       24,   # every class drinks the same per head: 60 % of the 40 (agua.py, WATER_ON)
     },
     # ── MEDIOS (30 % pop) ─────────────────────────────────────────────────
     # Inherits all poor goods at 30/60 = 0.5× per-capita rate, plus own exclusives.
@@ -399,6 +407,7 @@ STRATA_BASE_DEMAND: dict = {
         "cured_meat":   10,  # artisan diet staple
         "sausages":     15,  # processed meat
         "smoked_fish":  11,  # ~60 % of 18 total smoked fish
+        "water":        12,  # 30 % of the 40
     },
     # ── ÉLITE (10 % pop) ──────────────────────────────────────────────────
     # Inherits all middle goods at 10/30 ≈ 0.33× per-capita rate, plus own exclusives.
@@ -421,6 +430,7 @@ STRATA_BASE_DEMAND: dict = {
         "cigars":       8,   # elite luxury
         "fine_linen":   5,   # European import
         "wine_cask":    8,   # Spanish wine
+        "water":        4,   # 10 % of the 40
     },
 }
 
@@ -566,6 +576,7 @@ NEEDS_DEMAND: bool = False
 # The weights are not read when buying: a class starts from the mix it buys today (NEEDS_MIX), which
 # already holds what each good is worth to it. They are for N3 (how much of a need a good meets).
 NEEDS: dict = {
+    "water":           {"goods": {"water": 1.0}, "elasticity": DEMAND_ELASTICITY_WATER},   # first: people must drink (agua.py)
     "basic_food":      {"goods": {"grain": 1.0, "flour": 1.0, "bread": 0.9, "fresh_fish": 1.0, "salted_fish": 1.0,
                                   "cured_meat": 0.8, "livestock": 0.8}, "elasticity": -0.20},
     "good_food":       {"goods": {"bread": 1.0, "smoked_fish": 1.0, "sausages": 1.0, "cured_meat": 1.0}, "elasticity": -0.65},
@@ -583,21 +594,23 @@ NEEDS_LEFT_OUT: tuple = ()
 # DEMAND_SCALE_POP). Calibrated on what each class asks for today at base prices in the 1600 era
 # (tools/needs_calibrate.py prints this table and NEEDS_MIX; tests/test_needs.py holds them).
 NEEDS_AMOUNT: dict = {
-    "poor":   {"basic_food": 601.0, "simple_clothing": 558.9, "drink": 120.0, "tobacco": 49.9},
-    "middle": {"basic_food": 262.8, "good_food": 433.0, "simple_clothing": 170.3, "fine_clothing": 127.3, "drink": 72.0, "tobacco": 93.6},
-    "high":   {"basic_food": 76.7, "good_food": 194.8, "fine_clothing": 222.7, "drink": 216.0, "fine_drink": 350.0, "tobacco": 62.4, "fine_goods": 600.0},
+    "poor":   {"water": 24.0, "basic_food": 601.0, "simple_clothing": 558.9, "drink": 120.0, "tobacco": 49.9},
+    "middle": {"water": 12.0, "basic_food": 262.8, "good_food": 433.0, "simple_clothing": 170.3, "fine_clothing": 127.3, "drink": 72.0, "tobacco": 93.6},
+    "high":   {"water": 4.0, "basic_food": 76.7, "good_food": 194.8, "fine_clothing": 222.7, "drink": 216.0, "fine_drink": 350.0, "tobacco": 62.4, "fine_goods": 600.0},
 }
 # class: need: good: its share of the need's value at base prices, with every good on sale: the mix
 # the class buys today. A good of the need that the class's row does not name (a good of a later
 # era: rum, cigars) starts from the mean share of the goods it does name; a share of 0 stays 0.
 NEEDS_MIX: dict = {
     "poor": {
+        "water": {"water": 1.0},
         "basic_food": {"grain": 0.078, "fresh_fish": 0.133, "livestock": 0.033, "bread": 0.556, "salted_fish": 0.144, "flour": 0.055, "cured_meat": 0.0},
         "simple_clothing": {"cloth": 0.154, "clothing": 0.846},
         "drink": {"wine_cask": 0.0, "molasses": 1.0},
         "tobacco": {"cured_tobacco": 1.0},
     },
     "middle": {
+        "water": {"water": 1.0},
         "basic_food": {"grain": 0.034, "fresh_fish": 0.104, "livestock": 0.0, "bread": 0.318, "salted_fish": 0.137, "flour": 0.304, "cured_meat": 0.102},
         "good_food": {"bread": 0.193, "cured_meat": 0.062, "sausages": 0.364, "smoked_fish": 0.381},
         "simple_clothing": {"cloth": 0.253, "clothing": 0.747},
@@ -606,6 +619,7 @@ NEEDS_MIX: dict = {
         "tobacco": {"cured_tobacco": 1.0},
     },
     "high": {
+        "water": {"water": 1.0},
         "basic_food": {"grain": 0.039, "fresh_fish": 0.08, "livestock": 0.0, "bread": 0.381, "salted_fish": 0.125, "flour": 0.269, "cured_meat": 0.105},
         "good_food": {"bread": 0.15, "cured_meat": 0.041, "sausages": 0.269, "smoked_fish": 0.539},
         "fine_clothing": {"clothing": 0.327, "fine_linen": 0.673},
@@ -627,7 +641,7 @@ NEEDS_AVAIL_FLOOR:  float = 0.25
 # same turn (Market._fill_consumer_demand; today's SUBST_AVAIL_SHARE is the same figure).
 NEEDS_SPILL_SHARE: float = 0.80
 # The least a need asks, as a share of its amount, however dear it is (today's staples: 0.15 to 0.30).
-NEEDS_FLOOR: dict = {"basic_food": 0.30}
+NEEDS_FLOOR: dict = {"basic_food": 0.30, "water": WATER_DEMAND_FLOOR}
 
 # ── Each class buys from its own purse (ruling E39, review §9) ──
 CLASS_PURSES: bool = True   # False: one pooled purse for the town, as before 2026-12-09
@@ -1936,6 +1950,51 @@ ABASTO_RULE_UNDERCUT:  float = 0.05   # a rule-driven maker bids its good's rece
 # A rule-driven maker bids only if that covers the duty, and only while the plaza is under the ceiling: one that
 # cannot supply took the contract, was fined for empty stalls and lost the gold for his livestock (2026-12-17 probe).
 ABASTO_SUPPLY_SMOOTH: float = 0.25
+
+# ── The city's water (agua.py, buildings/aljibe.py; PLAN_FLEET_WATER_ABASTO_CENSOS.md §3; ruling E43) ──
+# Water is a good. Cisterns (aljibes) catch the rains of the wet season and are sold down through the dry
+# one (seasons 1-2, January to June, a turn being a season, E13; the real dry months, December to April, fall mostly there); water-carriers bring dearer water from
+# the mainland, and their pay goes to the poor. Every class buys it first, at almost any price
+# (BASE_WATER_DEMAND, DEMAND_ELASTICITY_WATER above; a row of each class's basket and a need of its own).
+# Off: no water is asked, sold or caught, and the aljibe houses are not founded. First guesses, 2026-12-17.
+WATER_ON:               bool  = True
+WATER_DRY_SEASONS:      tuple = (1, 2)    # January-June by the turn's season: the dry months and the first rains' wait
+WATER_RAIN_ROLL_SEASON: int   = 3         # the year's rain is drawn when the rains begin
+WATER_YEAR_RAIN_MEAN:   float = 1.0       # one draw a year for the whole city: a dry year fills every cistern less
+WATER_YEAR_RAIN_STD:    float = 0.30
+WATER_YEAR_RAIN_MIN:    float = 0.30
+WATER_YEAR_RAIN_MAX:    float = 1.60
+# The cistern. `land` is its size: it holds UNITS_PER_SIZE and catches CATCH_PER_SIZE a year of usual rain
+# for each unit of size, by season in the shares of FILL_BY_SEASON (seasons 1..4).
+ALJIBE_UNITS_PER_SIZE:  float = 10.0
+ALJIBE_CATCH_PER_SIZE:  float = 25.0
+ALJIBE_FILL_BY_SEASON:  tuple = (0.0, 0.10, 0.40, 0.50)
+ALJIBE_HANDS_PER_SIZE:  float = 0.5       # hands to draw and carry its water
+ALJIBE_START_FULL:      float = 0.80      # how full a founded cistern starts (turn 1 is in the dry season)
+# A rule-driven owner keeps back this share of the cistern after selling, by season: full going into the dry
+# season, the rest through it, nothing on its last turn.
+ALJIBE_KEEP_BY_SEASON:  tuple = (0.45, 0.0, 0.30, 0.85)
+ALJIBE_DRY_MARKUP:      float = 1.0       # in the dry season its ask rises by this share as the cistern empties
+ALJIBE_GLUT_CUT:        float = 0.40      # rain that will run off unsold is offered up to this share cheaper
+# The houses of the 1600 city that own a cistern (agua.ROSTER), each of this size.
+ALJIBE_ROSTER_SIZE:     int   = 4
+# While water is dear (LAND_INVEST_THRESHOLD) and the cistern under half full, its owner enlarges it by one unit of size,
+# paid to the masons (construction), at most LAND_MAX_FIELDS, then waits FARMER_COMMIT_TURNS: a city that grows needs
+# more cistern. False: the cisterns keep the size they were founded with.
+ALJIBE_GROWS:           bool  = True
+ALJIBE_GROW_COST:       float = 80.0   # one unit of size: as LAND_COST_PER_FIELD, but paid in the city
+ALJIBE_MATERIAL:        str   = "stone"   # a cistern is a stone tank, whoever builds it (Daniel, 2026-12-17, E50)
+ALJIBE_GROW_BELOW:      float = 0.5    # ...and only while the cistern holds less than this share of its size
+# A year's rain under WATER_DRY_YEAR of the usual is a dry year, over WATER_WET_YEAR a wet one (the briefing's words).
+WATER_DRY_YEAR:         float = 0.8
+WATER_WET_YEAR:         float = 1.2
+# A house that holds only cisterns hands this share of each turn's profit to its owner household (high stratum), in
+# place of AGENT_PROFIT_HIGH_FRAC: it has no inputs to buy, and the money it kept left circulation (agua.profit_draw_frac).
+ALJIBE_PROFIT_DRAW:     float = 0.85
+# The water-carriers (aguadores): at most AGUADOR_SHARE of the town's usual demand a turn, at AGUADOR_PRICE_MULT
+# of water's usual price; what they sell is paid to the poor stratum (ledger.household).
+AGUADOR_SHARE:          float = 0.50
+AGUADOR_PRICE_MULT:     float = 2.0
 
 # ── People and families (people.py; docs/AGENTS_AND_WORLD.md section 10) ─────────────────────
 # The calendar's clock (ruling E13). Read by the people module, the Cabildo, the residencia, the yearly

@@ -6,7 +6,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 import pytest
 from c1600.sim import config
-from c1600.systems import obras
+from c1600.systems import agua, obras
 from c1600.orders import agent_actions as aa
 from c1600.sim.engine import SimEngine
 from c1600.houses.casa import Casa
@@ -619,18 +619,19 @@ def test_after_an_abandoned_repair_the_building_waits_before_another_work(monkey
 # --------------------------------------------------------------------------- the 1586 start
 def test_the_1586_start_spares_only_the_producers_of_building_materials(monkeypatch):
     """Daniel, 2026-12-04: the farms and mills of the timber, masonry, stone and tile
-    chains are spared (the city rebuilds with what they make); every other farm takes
-    the thirds like the town's buildings."""
+    chains are spared (the city rebuilds with what they make); so are the cisterns, stone
+    tanks that do not burn (E51). Every other farm takes the thirds like the town's buildings."""
     assert config.START_1586_SPARED_KINDS == ()
     for seed in (1700, 42):
         e = _engine(seed=seed, start=True, monkeypatch=monkeypatch)
         every = [b for a in e.agents for b in getattr(a, "buildings", [])]
         chain = lambda b: getattr(getattr(b, "chain", None), "name", None)
         spared = [b for b in every if obras.spared_1586(b)]
-        assert spared and all(chain(b) in config.START_1586_SPARED_CHAINS for b in spared)
+        assert spared and all(chain(b) in config.START_1586_SPARED_CHAINS or agua.is_cistern(b) for b in spared)
         assert {chain(b) for b in spared if obras.kind_of(b) == "mill"} >= set(config.START_1586_SPARED_CHAINS)
         assert all(obras.condition_of(b) == "sound" for b in spared)
-        other_farms = [b for b in every if obras.kind_of(b) == "farm" and chain(b) not in config.START_1586_SPARED_CHAINS]
+        other_farms = [b for b in every if obras.kind_of(b) == "farm" and chain(b) not in config.START_1586_SPARED_CHAINS
+                       and not agua.is_cistern(b)]
         assert other_farms and not any(obras.spared_1586(b) for b in other_farms)
         assert any(obras.condition_of(b) != "sound" for b in other_farms)    # farms take the thirds now
 
@@ -719,7 +720,7 @@ def test_about_two_thirds_of_the_razed_are_stone_and_farms_and_producers_keep_th
             assert len(mine) == len(was)
             for b, b0 in zip(mine, was):
                 if obras.spared_1586(b):
-                    assert obras.material_of(b) == obras.material_of(b0)          # the producers keep theirs
+                    assert obras.material_of(b) == obras.material_of(b0)          # the producers and the cisterns keep theirs
                 elif obras.kind_of(b) == "farm":
                     assert obras.material_of(b) != "stone"                        # farms stay thatch and timber
                 if obras.condition_of(b) == "razed":
@@ -731,9 +732,13 @@ def test_about_two_thirds_of_the_razed_are_stone_and_farms_and_producers_keep_th
 def test_the_start_is_off_by_default_and_moves_nothing():
     assert config.START_1586_THIRDS is False
     e = SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")
+    assert obras.rebuilt_share(e.agents) == 1.0                     # nothing razed or damaged at the start
     log = e.run_turn()
-    assert log["city"]["rebuilt_share"] == 1.0 and log["works"] == []
-    b = next(x for a in log["agents"] for x in a.get("buildings") or [])
+    # Ordinary wear may still land on turn 1 (a thatch roof, WORN): only a worn building may be other than sound.
+    worn = {ev.get("house") for ev in log.get("events") or [] if ev.get("kind") == "worn"}
+    assert log["works"] == [] and all(a["name"] in worn or all(x["condition"] == "sound" for x in a.get("buildings") or [])
+                                      for a in log["agents"])
+    b = next(x for a in log["agents"] if a["name"] not in worn for x in a.get("buildings") or [])
     assert b["condition"] == "sound" and b["material"] in obras.MATERIALS and b["works"] is None
 
 

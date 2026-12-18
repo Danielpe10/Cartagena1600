@@ -412,6 +412,16 @@
         "made_locally_from": 1600,
         "crown_buys": false
       },
+      "water": {
+        "label_es": "Agua",
+        "spoken_es": "agua",
+        "base_price": 1.0,
+        "chain": "water",
+        "stage": "raw",
+        "era_from": 1600,
+        "made_locally_from": 1600,
+        "crown_buys": false
+      },
       "fine_linen": {
         "label_es": "Lino fino",
         "spoken_es": "lino fino",
@@ -551,6 +561,13 @@
         "intermediate": "teja",
         "finished": "teja",
         "era_from": 1600
+      },
+      "water": {
+        "label_es": "Agua",
+        "raw": "water",
+        "intermediate": "water",
+        "finished": "water",
+        "era_from": 1600
       }
     }
   },
@@ -674,6 +691,14 @@
         "chain": "tile",
         "makes": "clay",
         "name_es": "barrero",
+        "era_from": 1600,
+        "wages_go_to": "poor"
+      },
+      "farm:water": {
+        "building_type": "farm",
+        "chain": "water",
+        "makes": "water",
+        "name_es": "aljibe",
         "era_from": 1600,
         "wages_go_to": "poor"
       },
@@ -1940,19 +1965,19 @@
       "brain -> foundations": 5,
       "brain -> orders": 1,
       "brain -> run": 1,
-      "brain -> world": 8,
+      "brain -> world": 9,
       "orders -> foundations": 6,
-      "orders -> world": 14,
+      "orders -> world": 17,
       "run -> foundations": 7,
       "run -> orders": 2,
       "run -> view": 1,
-      "run -> world": 35,
+      "run -> world": 37,
       "view -> brain": 2,
       "view -> foundations": 12,
       "view -> orders": 3,
       "view -> run": 2,
       "view -> world": 4,
-      "world -> foundations": 62,
+      "world -> foundations": 67,
       "world -> orders": 2
     },
     "packages": {
@@ -1990,6 +2015,11 @@
           "file": "c1600/buildings/__init__.py",
           "layer": "world",
           "about": "buildings  --  Cartagena | Physical Asset Package"
+        },
+        "c1600.buildings.aljibe": {
+          "file": "c1600/buildings/aljibe.py",
+          "layer": "world",
+          "about": "c1600/buildings/aljibe.py  —  Cartagena | The cistern (aljibe), water's only stage"
         },
         "c1600.buildings.base": {
           "file": "c1600/buildings/base.py",
@@ -2202,6 +2232,11 @@
           "file": "c1600/systems/abasto.py",
           "layer": "world",
           "about": "c1600/systems/abasto.py -- the obligado del abasto: the Cabildo auctions, for a term, the first right and the"
+        },
+        "c1600.systems.agua": {
+          "file": "c1600/systems/agua.py",
+          "layer": "world",
+          "about": "c1600/systems/agua.py -- the city's water: the year's rain, the cisterns and the water-carriers"
         },
         "c1600.systems.cabildo": {
           "file": "c1600/systems/cabildo.py",

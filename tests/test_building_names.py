@@ -24,7 +24,8 @@ def test_every_stage_a_chain_has_carries_a_name_and_a_name_means_one_stage():
     stages = {"farm": "raw", "mill": "intermediate", "workshop": "finished"}
     for c in resources.CHAINS:
         for stage, key in stages.items():
-            if getattr(c, key, None) and not (stage == "workshop" and c.finished == c.intermediate):   # two-stage chains
+            if getattr(c, key, None) and not (stage == "workshop" and c.finished == c.intermediate) \
+                    and not (stage == "mill" and c.intermediate == c.raw):                           # two- and one-stage chains
                 assert resources.place_es(stage, c.name), (stage, c.name)
     by_name = {}
     for (stage, _chain), (name, _fem) in resources.PLACE_ES.items():

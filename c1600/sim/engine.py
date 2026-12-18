@@ -64,9 +64,10 @@ from c1600.systems import residencia as _residencia
 from c1600.systems import obras as _obras
 from c1600.systems import muralla as _muralla
 from c1600.systems import abasto as _abasto
+from c1600.systems import agua as _agua
 from c1600.systems import rescate as _rescate
 from c1600.systems import prologo as _prologo
-from c1600.sim.resources import BASE_PRICES, RECIPES, TEXTILES_CHAIN, SPIRITS_CHAIN, TOBACCO_CHAIN, CACAO_CHAIN, GRAIN_CHAIN, MEAT_CHAIN, FISH_CHAIN, INDIGO_CHAIN, QUINA_CHAIN, GOLD_CHAIN, IRON_CHAIN, TIMBER_CHAIN, BRICK_CHAIN, STONE_CHAIN, TILE_CHAIN, building_inputs
+from c1600.sim.resources import BASE_PRICES, RECIPES, TEXTILES_CHAIN, SPIRITS_CHAIN, TOBACCO_CHAIN, CACAO_CHAIN, GRAIN_CHAIN, MEAT_CHAIN, FISH_CHAIN, INDIGO_CHAIN, QUINA_CHAIN, GOLD_CHAIN, IRON_CHAIN, TIMBER_CHAIN, BRICK_CHAIN, STONE_CHAIN, TILE_CHAIN, WATER_CHAIN, building_inputs
 from c1600.sim.events import draw_event, calendar_events, aggregate_mods, apply_penalties, tick_durations, handle_import_arrival
 from c1600.systems.town import Town
 from c1600.systems.market import Market, set_alcabala_rate as _set_alcabala_rate, set_alcabala_rates as _set_alcabala_rates
@@ -81,6 +82,7 @@ from c1600.buildings.farm import Farm
 from c1600.buildings.mill import Mill
 from c1600.buildings.workshop import Workshop
 from c1600.buildings.bodega import Bodega
+from c1600.buildings.aljibe import make_farm
 from c1600.systems.world import World, CITY_PROFILES, TRADE_ROUTES
 from c1600.sim.resources import TEXTILES_CHAIN, SPIRITS_CHAIN  # kept for backwards-compat
 from c1600.systems.fleet import FleetManager  # F3.1 — fleet registry + F3.2 pirate system
@@ -120,6 +122,8 @@ _IRC = IRON_CHAIN
 # one mill spinning cloth, one workshop weaving clothing.
 # A grain farm and bakery keep workers fed without external imports.
 # This is just enough to bootstrap the textile chain from scratch.
+
+_WATER_ROSTER = _agua.ROSTER                 # the city's cisterns: agua.ROSTER (plan step 2, E43)
 
 _FRONTIER_ROSTER = [
     # (name, archetype, stage, chain)
@@ -498,7 +502,7 @@ class SimEngine:
                         starting_gold = gold,
                         licenses = {"farm"},
                     )
-                    farm = Farm(chain=chain, land=land, rng=self.rng)
+                    farm = make_farm(chain, land, rng=self.rng)
                     casa.add_building(farm, pay_construction=False)
                     # Pre-load raw crop inventory so the hacienda can sell
                     # from turn 1 and signal supply to downstream processors.
@@ -545,7 +549,7 @@ class SimEngine:
                         starting_gold = self.rng.uniform(_int_gold_min, _int_gold_max),
                         licenses = {"farm", "industry"},
                     )
-                    farm_b     = Farm(chain=chain, land=land, rng=self.rng)
+                    farm_b     = make_farm(chain, land, rng=self.rng)
                     mill_b     = Mill(chain=chain)
                     workshop_b = Workshop(chain=chain)
                     casa.add_building(farm_b,     pay_construction=False)
@@ -605,8 +609,13 @@ class SimEngine:
                 )
                 built.append(merch)
 
+            # The cisterns (agua.py): a house each, of size ALJIBE_ROSTER_SIZE, ALJIBE_START_FULL of it held.
+            if config.WATER_ON and sc.get("roster") != "frontier":
+                built.extend(_agua.found_cisterns(self.rng, _WATER_ROSTER))
+
             self.agents = built
 
+        self.water_founded = bool(config.WATER_ON)   # the cisterns are founded (or none, frontier) once a world (agua.adopt)
         # ── Era filter (scenario key "era"; None = blended, nothing dropped) ──
         from c1600.sim.resources import goods_in_era, house_era, import_only_goods
         self.era = sc.get("era")
@@ -848,7 +857,7 @@ class SimEngine:
                 f"Valid player stages: primary (alias: farm), processor, finisher. "
                 f"Note: 'integrated' is reserved for NPC-only roster entries."
             )
-        material = material or config.BUILD_NEW_MATERIAL
+        material = _agua.material(chain_name, material)          # a cistern in stone (E50)
         if material not in _obras.MATERIALS:
             raise ValueError(f"Unknown material '{material}'. Valid: {list(_obras.MATERIALS)}.")
 
@@ -881,7 +890,7 @@ class SimEngine:
                 config.FARMER_LAND_MAX,
             )
             agent = Casa(profile=profile, starting_gold=total_cost, licenses={"farm"})
-            _new = Farm(chain=chain, land=land, rng=self.rng)
+            _new = make_farm(chain, land, rng=self.rng)
 
         elif kind == "mill":
             agent = Casa(profile=profile, starting_gold=total_cost, licenses={"industry"})
@@ -2062,6 +2071,7 @@ class SimEngine:
             # Bodega Buildings decay tenant goods separately (discounted rate).
             for _bodega in self.bodegas:
                 _bodega.apply_decay()
+        _agua.turn(self, t)                                      # 5c. the season and the year's rain reach the cisterns (agua.py)
 
         # ── 6-9. Agent decisions ───────────────────────────────────────
         solvent_agents = [a for a in self.agents if not a.bankrupt]
@@ -2223,6 +2233,7 @@ class SimEngine:
 
         self.town.fleet_spent()                                  # the fleet's people pay from their stake (E42)
         _abasto.book(self).settle(self, trades, self.market.unmet_demand, t, turn_log)   # the obligado's duty
+        _agua.record(self, t, turn_log)                          # the cisterns and the water-carriers (agua.py)
         self.gremios.settle(trades, self.agents, self.governor, t)
 
         # ── The Crown buys gold (market.crown_purchases) ────────────────
@@ -2646,7 +2657,7 @@ class SimEngine:
             # in cost_this_turn, so revenue − cost would overstate it).
             _profit = _a.gold - _gold_at_start.get(_a.id, _a.gold)
             if _profit > 0:
-                _draw = min(_profit * config.AGENT_PROFIT_HIGH_FRAC, max(0.0, _a.gold))
+                _draw = min(_profit * _agua.profit_draw_frac(_a), max(0.0, _a.gold))
                 _a.gold -= _draw
                 ledger.household("high", _draw, "house profits")
         _employed = (
@@ -2936,6 +2947,8 @@ class SimEngine:
         deposits and withdrawals alike, so two buildings of one good never move stock out and back (QA 2026-12-04, F2)."""
         out: Dict[str, float] = {}
         for farm in agent.farms:
+            if _agua.keeps_its_stock(farm):       # a cistern's water stays in it: sold, or run off (agua.py; QA 2026-12-17, F1)
+                continue
             g = farm.chain.raw
             out[g] = out.get(g, 0.0) + farm.land * farm._yield_per_field * excess_turns
         for g in list(out):
