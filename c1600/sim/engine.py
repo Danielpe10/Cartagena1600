@@ -3423,6 +3423,9 @@ class SimEngine:
             f"patrullas {gov.get('patrols_effectiveness', 0):.0%}  "
             f"sanidad {gov.get('sanitation_effectiveness', 0):.0%})\n"
         )
+        convent = _censos.report_lines(self.log)             # the convent's book (censos.py); nothing with censos off
+        if convent:
+            buf.write("\n" + "\n".join(convent) + "\n")
         buf.write(f"{chr(9552) * w}\n")
         with open(path, "w", encoding="utf-8") as fh:
             fh.write(buf.getvalue())

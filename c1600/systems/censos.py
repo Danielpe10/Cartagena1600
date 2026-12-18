@@ -36,10 +36,16 @@ from c1600.systems import obras
 
 PLEDGE_KINDS = ("farm", "mill", "workshop")
 REMATE = "remate-"                 # a remate's word in a BID: remate-3
+PENNY = 0.005                      # arrears under half a centavo are no arrears (rounding)
 
 
 def on(sim: Any = None) -> bool:
     return bool(getattr(config, "CENSOS_ON", False))
+
+
+def in_arrears(c: dict) -> bool:
+    """A censo with interest unpaid (more than PENNY)."""
+    return float(c["arrears"]) > PENNY
 
 
 def lender(article: str = "el") -> str:
@@ -136,7 +142,7 @@ class CensoBook:
     def behind(cls, c: dict) -> bool:
         """A year of interest unpaid: the arrears have reached CENSO_ARREARS_TURNS turns' interest. A house that pays
         part of each turn's interest falls behind more slowly than one that pays nothing."""
-        return float(c["arrears"]) >= int(config.CENSO_ARREARS_TURNS) * cls.interest(c) - 0.005
+        return float(c["arrears"]) >= int(config.CENSO_ARREARS_TURNS) * cls.interest(c) - PENNY
 
     @staticmethod
     def owed(c: dict) -> float:
@@ -185,7 +191,7 @@ class CensoBook:
         if self.on_building(b) is not None:
             act["_gate"] = "standing"
             return False, "su {} ya está dada en censo".format(place)
-        late = [c for c in self.of(name) if c["arrears"] > 0.005]
+        late = [c for c in self.of(name) if in_arrears(c)]
         if late:
             act["_gate"] = "rate"
             return False, "debe {:.0f} pesos de réditos al convento: no da otro censo a quien no paga".format(
@@ -288,7 +294,7 @@ class CensoBook:
                 self._pay_church(pay)
                 c["paid"] = round(c["paid"] + pay, 2)
             c["arrears"] = round(due - pay, 2)
-            c["arrears_turns"] = c["arrears_turns"] + 1 if c["arrears"] > 0.005 else 0
+            c["arrears_turns"] = c["arrears_turns"] + 1 if in_arrears(c) else 0
             if self.behind(c) and self._seize(sim, c, house, turn, "rezago"):
                 moved.append(b)
         return moved
@@ -388,7 +394,7 @@ class CensoBook:
         out = {"fund": round(self.fund, 2), "lender": lender(""),
                "lent_out": round(sum(c["principal"] for c in self.open_censos()), 2),
                "open": len(self.open_censos()),
-               "in_arrears": sum(1 for c in self.open_censos() if c["arrears"] > 0.005),
+               "in_arrears": sum(1 for c in self.open_censos() if in_arrears(c)),
                "censos": {str(c["id"]): {"house": c["house"], "place": c["place"], "principal": c["principal"],
                                          "arrears": c["arrears"], "arrears_turns": c["arrears_turns"]}
                           for c in self.open_censos()},
@@ -432,7 +438,7 @@ def lines_for(sim: Any, name: str) -> List[str]:
 def censo_text(c: dict) -> str:
     """One censo as the briefing tells it (with its REDIMIR when the house can pay it off)."""
     year = int(config.CENSO_ARREARS_TURNS) * CensoBook.interest(c)
-    late = "" if c["arrears"] <= 0.005 else "; {:.0f} unpaid (at {:.0f} it is seized and sold)".format(c["arrears"], year)
+    late = "" if not in_arrears(c) else "; {:.0f} unpaid (at {:.0f} it is seized and sold)".format(c["arrears"], year)
     return "Censo on your {}: {:.0f} pesos, {:.1f} a turn, no due date{}".format(
         c["place"], c["principal"], CensoBook.interest(c), late)
 
@@ -451,3 +457,53 @@ def shown(b: CensoBook, name: str) -> List[dict]:
     """The censos a house's briefing shows, CENSO_BRIEF_MAX of them: the nearest to seizure first, then the largest."""
     near = lambda c: c["arrears"] / max(1e-9, int(config.CENSO_ARREARS_TURNS) * CensoBook.interest(c))
     return sorted(b.of(name), key=lambda c: (-near(c), -c["principal"], c["id"]))[:max(0, int(config.CENSO_BRIEF_MAX))]
+
+
+# --------------------------------------------------------------------------- the run's report
+def report(log: List[dict]) -> Optional[dict]:
+    """The convent's book over a run, read from the turn logs alone (for run.txt and report.html): the fund and what is
+    lent out at the last turn, the run's totals, the censos still open and the remates not yet sold (a building in an
+    open remate is in no house, so no other part of the report shows it). None when no turn carries the book."""
+    turns = [tl for tl in log if tl.get("censos")]
+    if not turns:
+        return None
+    last = turns[-1]["censos"]
+    totals: Dict[str, float] = dict.fromkeys(CensoBook._blank(), 0.0)
+    for tl in turns:
+        for k, v in (tl["censos"].get("turn") or {}).items():
+            totals[k] = totals.get(k, 0.0) + float(v or 0)
+    return {"turn": int(turns[-1].get("turn", 0) or 0), "lender": last.get("lender") or lender(""),
+            "fund": float(last.get("fund", 0.0)), "lent_out": float(last.get("lent_out", 0.0)),
+            "open": int(last.get("open", 0)), "in_arrears": int(last.get("in_arrears", 0)),
+            "totals": {k: round(v, 2) for k, v in totals.items()},
+            "censos": sorted((dict(c, id=int(i)) for i, c in (last.get("censos") or {}).items()),
+                             key=lambda c: (-float(c["arrears"]), -float(c["principal"]), c["id"])),
+            "remates": list(last.get("remates") or []),
+            "series": [{"turn": int(tl.get("turn", 0) or 0), "fund": float(tl["censos"].get("fund", 0.0)),
+                        "lent_out": float(tl["censos"].get("lent_out", 0.0))} for tl in turns]}
+
+
+def report_lines(log: List[dict]) -> List[str]:
+    """The convent's part of run.txt's final report (report() as text); nothing when censos were off."""
+    r = report(log)
+    if r is None:
+        return []
+    t = r["totals"]
+    out = ["  CONVENT ({})  |  fund={:.0f}PoE  lent out={:.0f}PoE  open censos={} ({} in arrears)".format(
+               r["lender"], r["fund"], r["lent_out"], r["open"], r["in_arrears"]),
+           "    Over the run: lent {:.0f}, redeemed {:.0f}, interest {:.0f} (clergy {:.0f}, church works {:.0f})".format(
+               t["lent"], t["redeemed"], t["interest"], t["clergy"], t["works"]),
+           "    Seized {:.0f}; sold at remate for {:.0f} ({:.0f} back to old owners); the fund lost {:.0f}".format(
+               t["seized"], t["sold"], t["to_owners"], t["loss"])]
+    if r["censos"]:
+        out.append("    Open censos:")
+        out += ["      {:<24} {:<16} principal {:>6.0f}  unpaid {:>6.0f}".format(
+                    c["house"], c["place"], float(c["principal"]), float(c["arrears"])) for c in r["censos"]]
+    if r["remates"]:
+        out.append("    Remates not sold (the building stands in the convent's hands):")
+        out += ["      {}{:<4} {:<16} was {:<24} floor {:>5.0f}  {}".format(
+                    REMATE, m["id"], m["place"], m["from"], float(m["floor"]),
+                    "cried until turn {}, {} bid{}".format(m["closes"], m["bids"], "" if m["bids"] == 1 else "s")
+                    if m["status"] == "open" else "cried again at turn {}".format(m["next_cry"]))
+                for m in r["remates"]]
+    return out

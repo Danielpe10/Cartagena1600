@@ -72,3 +72,84 @@ def test_the_runs_record_names_a_house_with_no_building(tmp_path):
         e.export_txt(str(p))
     line = next(x for x in p.read_text(encoding="utf-8").splitlines() if "Tejar de Turbaco" in x and "[" in x)
     assert "no building" in line and "active" not in line
+
+
+# ---------------------------------------------------------------------------- F3: smoke where the building stands
+class _B:
+    def __init__(self, kind="mill"):
+        self.building_type = kind
+
+
+class _H:
+    def __init__(self, name, *buildings):
+        self.name, self.buildings = name, list(buildings)
+
+
+class _Sim:
+    def __init__(self, *houses):
+        self.agents = list(houses)
+
+
+def _logged(h, made=None):
+    return {"name": h.name, "agent_type": "industry", "bankrupt": False,
+            "buildings": [{"building_type": b.building_type, "production_this_turn": dict(made or {})}
+                          for b in h.buildings]}
+
+
+def test_a_building_that_changes_house_smokes_where_it_stood(monkeypatch):
+    monkeypatch.setattr(spectate, "_homes", {"Tejar de Turbaco": (10, 10), "Compañía de Algodón": (40, 30)})
+    monkeypatch.setattr(spectate, "_sites", spectate.weakref.WeakKeyDictionary())
+    kiln = _B()
+    seller, buyer = _H("Tejar de Turbaco", kiln), _H("Compañía de Algodón")
+    sim = _Sim(seller, buyer)
+    smoke = spectate._smoke([_logged(seller, {"fired_brick": 5})], {}, spectate._building_sites([_logged(seller)], sim))
+    assert smoke[0]["at"] == [10, 10]
+    seller.buildings.remove(kiln)                                # seized and sold at a remate: the buyer holds it now
+    buyer.buildings.append(kiln)
+    agents = [_logged(seller), _logged(buyer, {"fired_brick": 5})]
+    smoke = spectate._smoke(agents, {}, spectate._building_sites(agents, sim))
+    assert [(s["name"], s["at"]) for s in smoke] == [("Compañía de Algodón", [10, 10])]
+    new = _B()                                                   # one the buyer founds itself stands at its own home
+    buyer.buildings.insert(0, new)
+    agents = [_logged(buyer)]
+    agents[0]["buildings"][0]["production_this_turn"] = {"fired_brick": 9}
+    smoke = spectate._smoke(agents, {}, spectate._building_sites(agents, sim))
+    assert smoke[0]["at"] == [40, 30]
+
+
+def test_a_house_the_sim_holds_otherwise_than_its_log_smokes_by_its_home(monkeypatch):
+    monkeypatch.setattr(spectate, "_homes", {"Tejar de Turbaco": (10, 10)})
+    monkeypatch.setattr(spectate, "_sites", spectate.weakref.WeakKeyDictionary())
+    h = _H("Tejar de Turbaco", _B())
+    logged = _logged(h, {"fired_brick": 5})
+    logged["buildings"].append({"building_type": "workshop", "production_this_turn": {}})   # the log and the sim differ
+    sites = spectate._building_sites([logged], _Sim(h))
+    assert sites == {} and "at" not in spectate._smoke([logged], {}, sites)[0]
+    assert spectate._building_sites([logged], None) == {}           # no sim at all: no sites, no error
+
+
+def test_in_a_real_world_a_telar_sold_at_remate_keeps_its_site(monkeypatch):
+    from c1600.orders import agent_actions as aa
+    from c1600.systems import obras
+    monkeypatch.setattr(spectate, "_homes", {})
+    monkeypatch.setattr(spectate, "_sites", spectate.weakref.WeakKeyDictionary())
+    with golden.clean_room():
+        e = SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")
+        e.run_turn()
+        agents = e.log[-1]["agents"]
+        spectate._assign_homes(agents)
+        spectate._building_sites(agents, e)
+        old, rich = aa._find_agent(e, "Taller Moreau"), aa._find_agent(e, "Minas del Chocó")
+        telar = next(b for b in old.buildings if obras.place_of(b) == "telar")
+        assert aa.apply(e, old.name, "CENSO telar 160", e.turn)[0]
+        old.gold, old.bankrupt = -200.0, True
+        e.censos.collect(e, e.turn)
+        old.bankrupt, old.gold = False, 0.0
+        r = e.censos.open_remates()[-1]
+        rich.gold = 5000.0
+        assert aa.apply(e, rich.name, "BID remate-{} {}".format(r["id"], int(r["floor"] + 1)), e.turn)[0]
+        e.censos.step(e, r["closes"])
+        assert telar in rich.buildings
+        agents = [a.snapshot() for a in e.agents]
+        sites = spectate._building_sites(agents, e)
+    assert sites[rich.name][rich.buildings.index(telar)] == spectate._homes[old.name] != spectate._homes[rich.name]
