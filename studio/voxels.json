@@ -963,7 +963,8 @@
         "freeboard": 0.22
       }
     },
-    "about": "The ships and boats, placed or under way, one model a kind (main.js boatModel), drawn after the approved art (static/ships/*.png). 'kinds': each kind's length and beam in tiles and how high her side stands out of the water; her masts are as tall as her sprite (scale.px_per_unit). The colours: hull, deck, sails (sail, sail_tan; sail_dark for a pirate), masts and spars, the wale (dark), a galleon's red band and grey rails, a patache's ochre band, windows (glass), hatches (grate), the flag (flag, flag2), the small boats' wood (boat, canoe, inside), the fishing boat's net, and the people aboard (skin, cloth)."
+    "about": "The ships and boats, placed or under way, one model a kind (main.js boatModel), drawn after the approved art (static/ships/*.png). 'kinds': each kind's length and beam in tiles and how high her side stands out of the water; her masts are as tall as her sprite (scale.px_per_unit). The colours: hull, deck, sails (sail, sail_tan; sail_dark for a pirate), masts and spars, the wale (dark), a galleon's red band and grey rails, a patache's ochre band, windows (glass), hatches (grate), the flag (flag, flag2), the small boats' wood (boat, canoe, inside), the fishing boat's net, and the people aboard (skin, cloth). 'flag_pirate': the pirate ship flies black, as its picture (the galleons fly Spain's red, yellow, red: 'flag', 'flag2').",
+    "flag_pirate": "#1d1b1a"
   },
   "trees": {
     "trunk": "#6b4a2a",
@@ -999,7 +1000,10 @@
       "wood": "#5b3a22",
       "rim_blocks": 2,
       "min_blocks": 5,
-      "max_blocks": 7
+      "max_blocks": 7,
+      "pulley": "#4a4540",
+      "rope": "#a8875a",
+      "about": "A well after its picture (studio QA, 2026-12-18: a trough under a frame of two posts and a beam read as gallows): a round stone curb with water in it, 'rim_blocks' high (a quarter more on 'pozo', half again on 'pozo_grande'). 'pozo': two short posts under a little tiled roof, the windlass, the bucket. 'pozo_grande': a round stone base, two stone pillars under a wooden beam, the 'pulley' and its 'rope', the bucket on the rim, the trough beside; its height from the sprite, between 'min_blocks' and 'max_blocks' over the rim."
     },
     "cross": {
       "wood": "#5b3a22",

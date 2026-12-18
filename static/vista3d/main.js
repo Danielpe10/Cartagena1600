@@ -39,6 +39,7 @@ const SHEET = parseInt(Q.get('sheet') || (/^sheet\d+$/.test(SHOT || '') ? SHOT.s
 const BARE = !PANEL || !!SHEET;                                     // the picture alone: ?panel=0 (for OBS) and the contact sheet. Otherwise the screen: bar, voices, deals, ticker (docs/VISTA_PLAN.md, A1)
 if (BARE) document.body.classList.add('bare');
 if (SHEET) document.getElementById('hud').classList.remove('hide');   // the sheet's own line says which page it is
+if (BARE) document.getElementById('help').classList.add('hide');   // the picture alone: no help line over it (it lay on every page of the contact sheet)
 // Measuring only (tools/qa/fps3d.mjs, plan section 13); never set on a stream. perf=1 fills window.__perf;
 // shadows=frame|once|off, px=<pixel ratio>, labels=0, move=0 and view=<a SHOTS name> each switch one cost off.
 const PERF = Q.get('perf') === '1' ? (window.__perf = { gaps: [], move: 0, draw: 0, tags: 0, n: 0 }) : null;
@@ -563,7 +564,7 @@ function roofed(x0, z0, x1, z1, H, roof, wallCol, jit, scorched, opt = {}) {
   return Hb;
 }
 function buildShip(p, H) {                                           // a ship placed on the map: her kind's model (boatModel, the same as one that sails), along her plot, the bow down-right as in the art
-  const M = boatModel(p.sprite), alongX = p.w >= p.d, cx = p.c + p.w / 2, cz = p.r + p.d / 2, y = -B;
+  const M = boatModel(p.sprite), alongX = p.w >= p.d, cx = p.c + p.w / 2, cz = p.r + p.d / 2, y = SHEET ? 0 : -B;   // on water a block below the street; on the contact sheet's board, which has no water, on the board (the small boats sank under it: studio QA, 2026-12-18)
   for (const b of M.boxes) {
     if (alongX) box(cx + b[0], y + b[1], cz + b[2], cx + b[3], y + b[4], cz + b[5], b[6], b[7]);
     else box(cx - b[5], y + b[1], cz + b[0], cx - b[2], y + b[4], cz + b[3], b[6], b[7]);
@@ -663,14 +664,32 @@ function buildColumn(p, H) {                                        // the rollo
   box(cx - B * 0.5, B, cz - B * 0.5, cx + B * 0.5, top - B * 0.5, cz + B * 0.5, P.stone);
   box(cx - B, top - B * 0.5, cz - B, cx + B, top, cz + B, P.stone, -0.03);
 }
-function buildWell(p, H) {                                          // a stone ring of water under a beam on two posts
-  const P = VOX.props.well, cx = p.c + p.w / 2, cz = p.r + p.d / 2, r = Math.max(1.5 * B, Math.min(p.w, p.d) / 2 - B), t = B * 0.5, rim = (P.rim_blocks || 2) * B;
-  box(cx - r, 0, cz - r, cx + r, rim, cz - r + t, P.stone); box(cx - r, 0, cz + r - t, cx + r, rim, cz + r, P.stone);
-  box(cx - r, 0, cz - r + t, cx - r + t, rim, cz + r - t, P.stone, -0.02); box(cx + r - t, 0, cz - r + t, cx + r, rim, cz + r - t, P.stone, -0.02);
-  box(cx - r + t, 0, cz - r + t, cx + r - t, rim - B * 0.5, cz + r - t, P.water);
-  const top = Math.max(rim + 2 * B, clampH(H, P));
-  box(cx - r - t, 0, cz - t / 2, cx - r, top, cz + t / 2, P.wood); box(cx + r, 0, cz - t / 2, cx + r + t, top, cz + t / 2, P.wood);
-  box(cx - r - t, top, cz - t / 2, cx + r + t, top + t, cz + t / 2, P.wood, -0.03);
+function buildWell(p, H) {                                          // after their pictures (studio QA, 2026-12-18: a trough under a frame of two posts and a beam read as gallows): a round stone curb with water in it, and over it
+  // pozo: two short posts under a little tiled roof, the windlass and its bucket; pozo_grande: a round stone base, two stone pillars under a wooden beam, the pulley, the bucket on the rim, the trough beside
+  const P = VOX.props.well, cx = p.c + p.w / 2, cz = p.r + p.d / 2, big = Math.min(p.w, p.d) >= 3 || /grande/.test(p.sprite), t = B * 0.5;
+  const round = (r, y0, y1, col, jit) => { box(cx - r, y0, cz - r * 0.42, cx + r, y1, cz + r * 0.42, col, jit); box(cx - r * 0.42, y0, cz - r, cx + r * 0.42, y1, cz + r, col, jit); box(cx - r * 0.72, y0, cz - r * 0.72, cx + r * 0.72, y1, cz + r * 0.72, col, jit); };   // a ring of boxes that reads round
+  const r = big ? Math.max(3 * B, Math.min(p.w, p.d) * 0.3) : Math.max(1.5 * B, Math.min(p.w, p.d) / 2 - B), rim = (P.rim_blocks || 2) * B * (big ? 1.5 : 1.25), base = big ? B * 0.5 : 0;
+  if (big) { round(r * 1.75, 0, B * 0.25, P.stone, -0.04); round(r * 1.45, B * 0.25, base, P.stone, 0.02); }
+  round(r, base, base + rim, P.stone);
+  round(r - t, base + rim, base + rim + 0.02, P.water);
+  const bucket = (x, y, z) => { box(x - B * 0.35, y, z - B * 0.35, x + B * 0.35, y + B * 0.6, z + B * 0.35, P.wood, 0.05); box(x - B * 0.4, y + B * 0.5, z - B * 0.4, x + B * 0.4, y + B * 0.6, z + B * 0.4, P.wood, -0.06); };
+  if (big) {
+    const top = Math.max(base + rim + 5 * B, Math.min(clampH(H, P), base + rim + 7 * B)), w = B * 1.1;
+    for (const d of [-1, 1]) box(cx + d * (r + w * 0.2) - w / 2, base, cz - w / 2, cx + d * (r + w * 0.2) + w / 2, top, cz + w / 2, P.stone, d * 0.02);
+    box(cx - r - w, top, cz - B * 0.45, cx + r + w, top + B * 0.8, cz + B * 0.45, P.wood, -0.03);
+    box(cx - B * 0.3, top - B * 0.9, cz - B * 0.25, cx + B * 0.3, top, cz + B * 0.25, P.pulley || '#4a4540');
+    box(cx - 0.02, base + rim + B, cz - 0.02, cx + 0.02, top - B * 0.9, cz + 0.02, P.rope || '#a8875a');
+    bucket(cx + r * 0.55, base + rim, cz + r * 0.35);
+    const tx0 = cx + r * 0.6, tz0 = cz + r + B * 0.5;                // the trough, before the curb
+    box(tx0, base, tz0, tx0 + 4 * B, base + B * 1.2, tz0 + 1.5 * B, P.stone, 0.03); box(tx0 + B * 0.3, base + B * 1.2, tz0 + B * 0.3, tx0 + 4 * B - B * 0.3, base + B * 1.22, tz0 + 1.2 * B, P.water);
+  } else {
+    const top = base + rim + 3 * B;
+    for (const d of [-1, 1]) box(cx + d * r - t / 2, base + rim * 0.5, cz - t / 2, cx + d * r + t / 2, top, cz + t / 2, P.wood);
+    box(cx - r, top - B * 1.4, cz - B * 0.15, cx + r, top - B * 1.1, cz + B * 0.15, P.wood, -0.05);   // the windlass
+    const roof = VOX.roofs.tile, o = B * 0.5;
+    box(cx - r - o, top, cz - r * 0.7 - o, cx + r + o, top + B * 0.5, cz + r * 0.7 + o, roof, -0.02); box(cx - r - o, top + B * 0.5, cz - r * 0.35, cx + r + o, top + B, cz + r * 0.35, roof, -0.06);
+    bucket(cx + r * 0.3, top - B * 2.6, cz);
+  }
 }
 function buildCross(p, H) {                                         // a wayside cross on a stone step
   const P = VOX.props.cross, cx = p.c + p.w / 2, cz = p.r + p.d / 2, top = clampH(H, P), t = B * 0.5;
@@ -2440,8 +2459,9 @@ function boatModel(kind, crew) {                                     // boxes in
       lateen(xz - 0.6, xz + 0.35, fb + t1 + t2 + 0.15, top * 0.7, sail);
       put(h + 0.5, fb - 0.15, -W * 0.3, h + 0.54, fb + 0.2, W * 0.3, sail); yard(h + 0.52, fb + 0.2, W * 0.34);   // the spritsail under the bowsprit
     }
-    put(xm - 0.01, top, -0.01, xm + 0.01, top + 0.1, 0.01, S.mast); const fy = top + 0.08;   // the flag of Spain: red, yellow, red
-    put(xm + 0.01, fy - 0.08, -0.012, xm + 0.5, fy, 0.012, S.flag); put(xm + 0.01, fy - 0.24, -0.012, xm + 0.5, fy - 0.08, 0.012, S.flag2); put(xm + 0.01, fy - 0.32, -0.012, xm + 0.5, fy - 0.24, 0.012, S.flag);
+    put(xm - 0.01, top, -0.01, xm + 0.01, top + 0.1, 0.01, S.mast); const fy = top + 0.08, pirate = kind === 'barco_pirata';   // the flag of Spain: red, yellow, red; a pirate's is black, as its picture (studio QA, 2026-12-18)
+    const f1 = pirate ? (S.flag_pirate || '#1d1b1a') : S.flag, f2 = pirate ? (S.flag_pirate || '#1d1b1a') : S.flag2;
+    put(xm + 0.01, fy - 0.08, -0.012, xm + 0.5, fy, 0.012, f1); put(xm + 0.01, fy - 0.24, -0.012, xm + 0.5, fy - 0.08, 0.012, f2); put(xm + 0.01, fy - 0.32, -0.012, xm + 0.5, fy - 0.24, 0.012, f1);
     lamp = [-h - 0.08, fb + t1 + t2 + 0.25, 0]; put(-h - 0.1, fb + t1 + t2, -0.02, -h - 0.06, fb + t1 + t2 + 0.2, 0.02, S.mast);
   } else if (base === 'patache' || base === 'balandra') {
     ship = true; const one = base === 'balandra';
@@ -3191,7 +3211,7 @@ function placeTag(t) {
 }
 function showHelp() {                                                // the help line, for camera.help_s seconds; h brings it back
   const el = $('help');
-  if (BARE) return;
+  if (BARE) { el.classList.add('hide'); return; }                    // the picture alone (panel=0, the contact sheet): no help over it
   el.classList.remove('faded'); clearTimeout(showHelp.t); helpOn = true;
   showHelp.t = setTimeout(() => { el.classList.add('faded'); helpOn = false; }, ((VOX.camera || {}).help_s || 10) * 1000);
 }
@@ -3323,16 +3343,17 @@ function sheetMap(page) {
   sheetTags.length = 0;
   for (const p of mine) if (p.tag) {
     const el = document.createElement('div'); el.className = 'tag'; el.textContent = p.tag; $('labels').appendChild(el);
-    sheetTags.push({ el, x: p.c + (ruleFor(p.sprite).body === 'lime' && SPR[p.sprite].kind === 'buildings' ? 1.5 * (p.w + 1) - 0.5 : p.w / 2) + 1, z: p.r + p.d + 1 });
+    sheetTags.push({ el, plot: { c: p.c + (ruleFor(p.sprite).body === 'lime' && SPR[p.sprite].kind === 'buildings' ? p.w + 1 : 0), r: p.r, w: p.w, d: p.d } });   // a house's label goes with the middle one of its three
   }
-  $('hud').innerHTML = 'Vista 3D · <b>hoja de contacto ' + Math.min(pages.length, Math.max(1, page)) + ' de ' + pages.length + '</b> · ' + mine.filter(p => p.tag).length + ' piezas';
+  $('hud').innerHTML = 'Vista 3D · <b>hoja de contacto ' + Math.min(pages.length, Math.max(1, page)) + ' de ' + pages.length + '</b> · ' + (n => n + (n === 1 ? ' pieza' : ' piezas'))(mine.filter(p => p.tag).length);
   const cols = Math.max(8, ...mine.map(q => Math.ceil(q.c + q.w) + 3)), rows = Math.max(8, ...mine.map(q => Math.ceil(q.r + q.d) + 4));   // the board is only as large as its pieces
   return { kind: 'plan', cols, rows, vs: 1, tiles: new Array(cols * rows).fill(T.STREET), placements: mine };
 }
 function renderSheetTags() {
-  for (const t of sheetTags) {
-    v3.set(t.x, 0, t.z).project(camera);
-    t.el.style.left = ((v3.x + 1) / 2 * SW) + 'px'; t.el.style.top = ((1 - v3.y) / 2 * SH + 14) + 'px';
+  for (const t of sheetTags) {                                       // over its own piece, just above its highest block (on the ground in front, the next row's houses covered it and it read as theirs: studio QA, 2026-12-18)
+    if (t.y == null) { const q = t.plot; let y = 0; for (const b of boxes.concat(dynBoxes)) { const x = (b[0] + b[3]) / 2, z = (b[2] + b[5]) / 2; if (x >= q.c && x <= q.c + q.w && z >= q.r && z <= q.r + q.d && b[4] > y) y = b[4]; } t.y = y + 0.25; }   // ships and trees are in the moving set
+    v3.set(t.plot.c + t.plot.w / 2, t.y, t.plot.r + t.plot.d / 2).project(camera);
+    t.el.style.left = ((v3.x + 1) / 2 * SW) + 'px'; t.el.style.top = ((1 - v3.y) / 2 * SH) + 'px';
   }
 }
 function look(c, r, dist, dir) {

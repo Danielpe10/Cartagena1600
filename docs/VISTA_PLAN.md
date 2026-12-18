@@ -181,7 +181,7 @@ A3 are made (`vista-3d-qa-fixes`); what is left is listed at the end of the day'
 | B3 | **The rulings still open on colour**: ochre and rose walls; white and blue walls; leaves against garden ground; thatch or cloth on the stalls | Daniel's word, from a live look |
 | B4 | **Kit leftovers**: houses against the cathedral's long sides; roofs that meet; a ruin or works that takes after its building | Built 2026-12-18 (`vista-3d-camera`; `docs/shots/vista3d/2026-12-18/`): houses stand farther in on shared sides; ruins, works and burnt houses take their building's colour. The cathedral's houses stand across a 1.3-tile street on the map: not changed. Not through studio QA |
 | B5 | **Camera**: a line-of-sight check for the follow camera; bubbles kept apart; right-drag while following | Built 2026-12-18 (`vista-3d-camera`; `docs/shots/vista3d/2026-12-18/`): the eye swings round a hidden speaker, right-drag is off while following; bubbles kept apart 2026-12-17. Not through studio QA |
-| B6 | **The whole contact sheet** rendered under today's light and colours, to QA, then to Daniel | 31 pages; QA has seen 7 |
+| B6 | **The whole contact sheet** rendered under today's light and colours, to QA, then to Daniel | Rendered and through QA 2026-12-18 (`docs/reviews/2026-12-18_studio-qa_vista3d-sheet.md`, SHIP WITH FIXES; the four first fixes made; `docs/shots/vista3d/2026-12-18/sheet_fixed/`). Waiting for Daniel's look |
 | B7 | **Light and weather not built in either view**: long shadows at sunset; roofs that darken in the wet; the dry-to-rainy ease watched | |
 
 ### C. It runs well on the machine that streams

@@ -1,7 +1,7 @@
-# Vista 3D, 2026-12-18: the follow camera keeps the speaker in sight (B5); the kit's leftovers (B4)
+# Vista 3D, 2026-12-18: the follow camera (B5); the kit's leftovers (B4); the whole contact sheet (B6)
 
 *What this folder is: the pictures and figures behind plan items B5 and B4 of `docs/VISTA_PLAN.md`. Branch
-`vista-3d-camera`, on top of `vista-3d-qa-fixes`. Not through studio QA. B4 is the second half of this file.*
+`vista-3d-camera`, on top of `vista-3d-qa-fixes`. B5 and B4 are not through studio QA; B6 is (its note is filed). B4 and B6 are the later sections.*
 
 ## What was wrong
 
@@ -160,3 +160,49 @@ The plaza after, one browser, 30 s: 61 frames a second on 1600 and 60 on 1586; n
 - A first try put a comment in the middle of a line of the page's script; the browser refused the page for a few
   minutes before the next picture showed it. The script is now checked as a module, the way the browser reads it.
 - Not through studio QA. Daniel has not looked.
+
+## B6: the whole contact sheet under today's light (Daniel, 2026-12-18: "go on with B6")
+
+The contact sheet builds every building, ship and prop sprite id of the game in blocks, on pages of its own, each piece
+labelled with its id (`?shot=sheetN`). Earlier QA saw some of its pages, in software renders. Now all 31 were rendered
+on the real graphics chip, in the dry light with a shadow map of 4096 (the settings of `tools/qa/shots3d.py`), and
+given to the studio's QA.
+
+**Before QA, one fault of the sheet's own:** the help line lay across the foot of every page (it lay there on every
+earlier sheet too: the sheet's start never reached the code that hides it on a bare picture). It is now hidden at the
+start of any bare view.
+
+**The QA note:** `docs/reviews/2026-12-18_studio-qa_vista3d-sheet.md`, filed as returned. Verdict SHIP WITH FIXES: the
+sheet may go to Daniel as a true picture of where the kit stands, once four fixes are in. Of 146 pieces, 55 read as
+their sprite, 63 partly, 28 not; the finished cathedrals, churches, convents, hospitals and houses of government
+(pages 8, 11 to 17) are the strong part, 19 of 20. The pages it reviewed are `sheet/` (and `sheet/00_index.jpg`).
+
+**The four first fixes, made:**
+
+1. **The small boats sank under the board** (page 28: only a mast, a net and two rails showed). A placed ship stands a
+   block below the street, on the water; the sheet's board has no water. On the sheet, ships now stand on the board.
+2. **The pirate ship flew Spain's flag** (page 19), where its picture flies black. It flies black now
+   (`ships.flag_pirate`). The galleons keep the red, yellow, red of their own approved sprite; QA notes that flag
+   dates from 1785, which is a question for Daniel about the sprite.
+3. **Both wells read as gallows** (pages 1 and 24): a square trough under a tall frame of two posts and a beam. Now
+   after their pictures: `pozo` a round stone curb, two short posts under a little tiled roof, the windlass and
+   bucket; `pozo_grande` a round curb on a round stone base, two stone pillars under a wooden beam, the pulley, the
+   bucket on the rim, the trough beside (`props.well`).
+4. **Labels on the wrong piece** (pages 25, 29, 30): a label lay on the ground in front of its piece, and the next row's
+   taller pieces covered it, so it read as theirs. Each label now floats just above its own piece's highest block
+   (ships and trees included). And the page line said "1 piezas"; it says "1 pieza".
+
+`sheet_fixed/` is the whole sheet again after the fixes, rendered the same way (31 pages and its index).
+`08_sheet_first_fixes_before_after.jpg`: `pozo_grande`, `pozo` and `barco_pirata`, before and after (the fourth row
+missed the boats; page 28 of `sheet_fixed/` shows them).
+
+**Still open from the note, for Daniel's look first** (its ranked list, 4 to 10): the burnt houses read as sound grey
+houses, with no hole in the roof; `mina` is an ordinary house; the huts are boxes under a flat lid with no door
+(`choza` square, its sprite round); the door-and-balcony on `casa_alta`, `casa_balcon`, `casa_esquina` and `posada`
+reads as a T; eleven trades are still the plain default house; `arbusto` is a bare cube; `hacienda` is a town house.
+Earlier findings still standing: the bastion's point, `catedral_reparo` without its crane, `astillero`,
+`obra_iglesia`'s bell gable, and the step 2.4 list (stalls, sacks, bales, hay rick, ceiba, palm, bush). The stalls'
+colours are Daniel's open ruling (B3).
+
+Checked: no page errors on any of the 62 renders; all quick tests pass; `voxel.py check` passes. The sheet after the
+fixes was looked at by me, not by QA again.
