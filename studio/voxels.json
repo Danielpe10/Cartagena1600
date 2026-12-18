@@ -1743,9 +1743,9 @@
       "No text or lettering anywhere."
     ],
     "lines_note": "Say what the picture is and stop: naming a thing makes this model draw it (studio log, 2026-12-01). The one negative line is the studio's own (tools/art/style.json).",
-    "task": null,
-    "url": null,
-    "recorded": null,
+    "task": "c37431f3-074e-4123-8da3-006b98da6afe",
+    "url": "https://edit.comfyonline.app/result/24577142-1069-4622-ba38-84089c0e6c8a.jpg",
+    "recorded": "2026-12-18",
     "approved": null,
     "rejected": [
       {
