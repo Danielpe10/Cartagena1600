@@ -1,4 +1,4 @@
-# Vista 3D, 2026-12-18: the follow camera (B5); the kit's leftovers (B4); the whole contact sheet (B6); the Cross of Burgundy; light and weather (B7); the frame-rate floor (C1); fewer triangles and the 1586 hitch (C2)
+# Vista 3D, 2026-12-18: the follow camera (B5); the kit's leftovers (B4); the whole contact sheet (B6); the Cross of Burgundy; light and weather (B7); the frame-rate floor (C1); fewer triangles and the 1586 hitch (C2); the whole-city view (C3)
 
 *What this folder is: the pictures and figures behind plan items B5 and B4 of `docs/VISTA_PLAN.md`. Branch
 `vista-3d-camera`, on top of `vista-3d-qa-fixes`. B5, B4 and B7 are not through studio QA; B6 is (its note is filed). The sections follow in that order.*
@@ -366,3 +366,53 @@ random streaks. `c2/01` to `04`: the whole city and the 1586 plaza, before and a
 **Not done, and seen:** the whole city with turns arriving still has one frame of about 70 ms a turn (the city's
 faces handed to the chip after a redraw, and the shadows drawn again). The paused whole city on 1600 does not gain.
 C3 (the whole-city view) is the place for both. Not through studio QA.
+
+## C3: the whole-city view (Daniel, 2026-12-18: "go on with C3")
+
+**What was found:** after C2 the whole city was no longer slowed by its triangles but by its pixels: at half the
+resolution it ran at 211 frames a second against 58 (frame cap off, AMD chip), and with the shadow switched off at
+137. The shadow's map is 8192 texels square (a texel a twentieth of a tile, for the crisp shadows Daniel asked for on
+2026-12-16), and each pixel reads five texels of it around its spot. From the whole city one pixel covers 0.18 to
+0.31 tiles, four to six texels, so neighbouring pixels read texels far apart in a picture of 256 MB and the chip
+waits on its memory. The same view with a 4096 map ran at 95, with 2048 at 108; the plaza, with 8192, at 150.
+
+**What changed** (`static/vista3d/main.js`, `pickShadow`): up to two smaller maps are kept beside the 8192 one (4096
+and 2048). Each frame the smallest is used whose texel is no wider than 1.3 pixels at the middle of the screen
+(`light.shadows.far_pixels`, `far_levels` in `studio/voxels.json` if ever wanted; neither is set, the defaults are in
+the code), with a margin so the eye on the edge does not swap them back and forth. A map is drawn again only when it
+comes into use and the shadow has changed since it was last drawn. The whole city uses 2048; the plaza, the close
+view, the street, the harbour, the back view and the follow view keep 8192 (measured: a pixel there covers 0.005 to
+0.025 tiles). `?sfar=0` keeps the one map. `tools/qa/fps3d.mjs` now reports the map in use, not the largest.
+
+**Measured, frame rates** (visible window on the laptop's panel, AMD chip, screen cap kept, `c1` set as in C1 and
+C2; `c3/fps3d_c1_laptop_vsync_c3.json` and `..._1586_c3.json`, taken before the tool reported the map in use, so
+their `shadow_map` reads 8192 throughout):
+
+| Whole city, mean fps | C1 | C2 | C3 |
+|---|---|---|---|
+| 1600, turns arriving | 34.8 | 48.1 | **59.3** |
+| 1600, paused | 57.3 | 51.7 | **59.8** |
+| 1586, turns arriving | 40.3 | 54.0 | **59.7** |
+| 1586, paused | 45.8 | 56.3 | **59.9** |
+
+Every view now holds the screen's 60 on both layers. Frame cap off (headless, AMD chip): the whole city 105 frames a
+second, 56 with `?sfar=0`. Jumping between the plaza and the whole city (keys `0` and `f`, four times each way) held
+every frame at 17 ms; with one map the whole city's frames were 33 to 34 ms. The first draw of the whole city after a
+redraw on 1586 takes 9 to 23 ms (36 to 50 in C2): its shadow is drawn on the smaller map.
+
+**What is left:** one frame of 50 to 70 ms a turn in some views with turns arriving (the worst frame of each row:
+1600 22 to 62 ms, 1586 23 to 71 ms). It is a step of the redraw and the first draw of the new town falling in one
+frame, and it moves between runs with what else the laptop is doing (in C2 the same rows read 18 to 37 ms on 1600).
+A second run on 1600 after the tests (`c3/fps3d_c1_laptop_vsync_c3b.json`, which reports the map in use: 2048 for the whole city, 8192 elsewhere) had every row at 59.8 or 59.9 and its worst frames at 17 to 36 ms (the whole city 29). Headless, capped, 60 s of the 1586 whole city with a turn every 4 s: three frames of 50 to 51 ms, none longer.
+
+**The picture** (share of pixels off by more than 16 of 255, against C2's script): plaza 0.10%, close 0.10%, harbour
+0.08%, back 0.10%, street 0.10% (the price line and the flag, as between two runs of one script); the whole city
+0.84%, at sunset 0.38%, the plaza at sunset 0.10%. What changes in the whole city is the edge of each shadow, a
+little softer. `c3/01`: a part of the whole city at three times its size, with the 8192, 4096 and 2048 maps, left to
+right; `c3/02`: the whole city after.
+
+**Tests:** `pytest -m "not slow"`: 669 passed, 1 skipped.
+
+**Not sure, and not done:** the switch between maps while the eye zooms slowly (the shadow's edge softens a little at
+the moment of the switch, at about 190 tiles from the eye for 8192 to 4096) was not looked at in a visible window.
+The NVIDIA chip was not measured again (it held 60 already). Not through studio QA.

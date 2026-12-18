@@ -1603,22 +1603,51 @@ function placeSun(k) {
      spent on the built town alone, not on the whole map and its sea, and it is as large as the machine and the data
      allow. It is drawn once, so its size costs memory, not time. */
   const SH = VOX.light.shadows || {}, size = Math.min(parseInt(Q.get('smap') || '0') || SH.map || 4096, renderer.capabilities.maxTextureSize || 4096);
-  if (sun.shadow.mapSize.x !== size) { sun.shadow.mapSize.set(size, size); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
+  if (shadowBase !== size) {                                       // a new size: every map kept for the distance (plan C3) goes
+    for (const k in shadowMaps) if (shadowMaps[k] && shadowMaps[k] !== sun.shadow.map) shadowMaps[k].dispose();
+    shadowMaps = {}; shadowGen = {}; shadowBase = size; shadowLevel = 0;
+    if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
+    sun.shadow.mapSize.set(size, size);
+  }
   sun.shadow.radius = SH.radius == null ? 1 : SH.radius;
   const sc = sun.shadow.camera;
   let bx0 = Infinity, bx1 = -Infinity, bz0 = Infinity, bz1 = -Infinity;
   for (const p of MAP.placements || []) { if (!SPR[p.sprite] || SPR[p.sprite].kind === 'people') continue; bx0 = Math.min(bx0, p.c); bx1 = Math.max(bx1, p.c + p.w); bz0 = Math.min(bz0, p.r); bz1 = Math.max(bz1, p.r + p.d); }
-  if (SH.fit === false || Q.get('sfit') === '0' || !(bx1 > bx0)) { sc.left = -span * 0.75; sc.right = span * 0.75; sc.top = span * 0.75; sc.bottom = -span * 0.75; sc.near = 1; sc.far = span * 3; }
+  if (SH.fit === false || Q.get('sfit') === '0' || !(bx1 > bx0)) { sc.left = -span * 0.75; sc.right = span * 0.75; sc.top = span * 0.75; sc.bottom = -span * 0.75; sc.near = 1; sc.far = span * 3; shadowTexel = span * 1.5 / size; }
   else {
     const pad = SH.pad == null ? 8 : SH.pad, view = new THREE.Matrix4().lookAt(sun.position, sun.target.position, new THREE.Vector3(0, 1, 0)).setPosition(sun.position).invert(), q = new THREE.Vector3();
     let l = Infinity, r = -Infinity, b = Infinity, t = -Infinity, n = Infinity, f = -Infinity;
     for (const x of [bx0 - pad, bx1 + pad]) for (const z of [bz0 - pad, bz1 + pad]) for (const y of [-1, 16]) { q.set(x, y, z).applyMatrix4(view); l = Math.min(l, q.x); r = Math.max(r, q.x); b = Math.min(b, q.y); t = Math.max(t, q.y); n = Math.min(n, -q.z); f = Math.max(f, -q.z); }
     sc.left = l; sc.right = r; sc.bottom = b; sc.top = t; sc.near = Math.max(1, n - 5); sc.far = f + 5;
+    shadowTexel = Math.max(r - l, t - b) / size;
     window.__shadow = { size, texel: [+( (r - l) / size).toFixed(3), +((t - b) / size).toFixed(3)] };   // tiles a texel, across and up (read by tests)
   }
   sc.updateProjectionMatrix();
   sun.shadow.bias = SH.bias == null ? -0.0004 : SH.bias; sun.shadow.normalBias = SH.normal_bias == null ? 0.03 : SH.normal_bias;
   renderer.shadowMap.needsUpdate = true;                           // with 'redraw: once', drawn when the map is built and at each step of the sunset
+}
+/* Plan C3: the shadow's map by the eye's distance. The 8192 map is for the near views (a texel a twentieth of a tile);
+   from the whole city a pixel covers four to six of its texels, and the chip, reading five of them scattered for each
+   pixel, spends half the frame on it. So up to two smaller maps are kept beside it (half and a quarter the size),
+   and each frame the smallest is used whose texel is no wider than light.shadows.far_pixels (1.3) pixels at the
+   middle of the screen, with a margin so the eye on the edge does not swap them back and forth. A map is drawn
+   again only when it is used and the shadow changed since it was drawn (shadowGen). ?sfar=0: the one map. */
+let shadowMaps = {}, shadowGen = {}, shadowBase = 0, shadowLevel = 0, shadowTexel = 0, shadowNow = 0;
+function pickShadow() {
+  if (!sun.castShadow || !shadowBase || !shadowTexel) return;
+  const SH = VOX.light.shadows || {}, levels = Q.get('sfar') === '0' ? 1 : Math.max(1, SH.far_levels == null ? 3 : SH.far_levels), k = SH.far_pixels || 1.3;
+  if (renderer.shadowMap.needsUpdate) shadowNow++;                 // the shadow changed: every map is old
+  const px = camera.position.distanceTo(controls.target) * 2 * Math.tan(camera.fov * Math.PI / 360) / Math.max(1, renderer.domElement.height);
+  let L = shadowLevel;
+  while (L + 1 < levels && (shadowBase >> (L + 1)) >= 512 && shadowTexel * (1 << (L + 1)) <= k * px * 0.87) L++;   // farther: a smaller map
+  while (L > 0 && shadowTexel * (1 << L) > k * px * 1.15) L--;     // nearer: a larger one
+  if (L !== shadowLevel) {
+    shadowMaps[shadowLevel] = sun.shadow.map;                      // kept, with the time it was drawn
+    shadowLevel = L; const n = shadowBase >> L;
+    sun.shadow.mapSize.set(n, n); sun.shadow.map = shadowMaps[L] || null;   // none yet: three makes it at this size
+  }
+  if (shadowGen[shadowLevel] !== shadowNow) { renderer.shadowMap.needsUpdate = true; shadowGen[shadowLevel] = shadowNow; }
+  window.__shadowMap = { size: shadowBase >> shadowLevel, px: +px.toFixed(4), texel: +(shadowTexel * (1 << shadowLevel)).toFixed(4) };
 }
 /* Plan C2: fewer triangles in the buildings. They were whole boxes, twelve triangles each, every one drawn every
    frame wherever the eye was (one instanced mesh is one draw, never culled in parts). Now they are one mesh of faces:
@@ -3727,6 +3756,7 @@ async function boot() {
     updatePeople(); updateBlobs();
     const t1 = PERF ? performance.now() : 0;
     controls.update();
+    pickShadow();                                                    // the shadow's map for the eye's distance (plan C3)
     cityGroups();                                                    // the parts of the city in view (plan C2)
     renderer.render(scene, camera);
     const t2 = PERF ? performance.now() : 0;

@@ -116,7 +116,7 @@ async function row(name, query, { w = 1920, h = 1080, secs = 8 } = {}) {
   await sleep(3000);                                                 // shaders compiled, the first shadow drawn
   await ev('(() => { const P = window.__perf; P.gaps = []; P.move = P.draw = P.tags = 0; P.n = 0; })()');
   await sleep(secs * 1000);
-  const p = await ev('(() => { const P = window.__perf; return { gaps: P.gaps.slice(1), move: P.move / P.n, draw: P.draw / P.n, tags: P.tags / P.n, calls: P.calls, triangles: P.triangles, gpu: P.gpu, canvas: P.canvas, people: P.people, shadows: P.shadows, dpr: window.devicePixelRatio, smap: (window.__shadow || {}).size }; })()');
+  const p = await ev('(() => { const P = window.__perf; return { gaps: P.gaps.slice(1), move: P.move / P.n, draw: P.draw / P.n, tags: P.tags / P.n, calls: P.calls, triangles: P.triangles, gpu: P.gpu, canvas: P.canvas, people: P.people, shadows: P.shadows, dpr: window.devicePixelRatio, smap: (window.__shadowMap || window.__shadow || {}).size }; })()');
   const r1 = v => Math.round(v * 100) / 100;
   if (process.env.C16_SHOTS === '1') { const r = await send('Page.captureScreenshot', { format: 'jpeg', quality: 88 }); fs.writeFileSync(path.join(OUT, `${SET}${process.env.C16_TAG ? '_' + process.env.C16_TAG : ''}_${name.replace(/[^a-z0-9]+/gi, '_')}.jpg`), Buffer.from(r.data, 'base64')); }   // what the viewer saw
   if (!p.gaps.length) { const v = await ev('document.visibilityState + " focus=" + document.hasFocus() + " at " + window.screenX + "," + window.screenY + " " + window.innerWidth + "x" + window.innerHeight'); console.log(name.padEnd(28) + ' no frames drawn: page ' + v); return { name, query: q, error: 'no frames: ' + v }; }
