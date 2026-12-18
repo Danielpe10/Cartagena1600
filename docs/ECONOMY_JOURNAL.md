@@ -709,7 +709,7 @@ The fixes have not had a re-check.
 - **Open, for Daniel:** half a house more fails by turn 200 with water (above); the builder's defaults (one cistern a house; a player's cistern keeps the 25% draw); the Construir page does not list the cistern; not built: the *aguada*, water as the abasto's second row, an inspection.
 
 
-### 2026-12-17 — Censos: the convent lends against a building (E41, E52, branch `censos`)
+### 2026-12-17 — Censos: the convent lends against a building (E41, E52, E53; pull request 101)
 
 - **Question.** Plan step 4 (`PLAN_FLEET_WATER_ABASTO_CENSOS.md` §5): a long, cheap loan for houses short of cash but holding buildings, and a failure with a visible cause. Daniel's answers (E52): the convent is a fund, not a house; it starts with a fund founded with the world; what it seizes it sells at auction.
 - **Change.**
@@ -740,8 +740,9 @@ The fixes have not had a re-check.
   | Unexplained money | 0.0 | 0.0 |
 
   - Paired by seed, failed or left with none: +2.00 houses with censos, standard error 0.68. Outside the spread.
-  - The houses' share falls (0.807 to 0.799) because the convent's fund is now in the money stock, the denominator, not because less money circulates (Bruno, `docs/reviews/2026-12-17_c16-bridge_censos-money-share.md`): the fund accounts for 0.005 of the 0.008, and the rest is inside the seeds' spread. Whether the measure should count the fund (it is neither a house, a household nor the Crown) is open for Daniel, with the options in that note.
-  - Seen on the stream (Walter, `docs/reviews/2026-12-17_c16-tracer_censos-seized-building.md`): nothing breaks, but a house left with no building reads as working, and most CENSO events miss the ticker's eight lines.
+  - The houses' share falls (0.807 to 0.799) because the convent's fund is now in the money stock, the denominator, not because less money circulates (Bruno, `docs/reviews/2026-12-17_c16-bridge_censos-money-share.md`): the fund accounts for 0.005 of the 0.008, and the rest is inside the seeds' spread. Daniel ruled that it counts (E53): the share with censos is 0.799, as reported.
+  - Seen on the stream (Walter, `docs/reviews/2026-12-17_c16-tracer_censos-seized-building.md`): nothing breaks, but a house left with no building read as working, and most CENSO events missed the ticker's eight lines; both fixed (pull request 102).
+  - **Daniel, 2026-12-17 (E53):** the two more houses a seed out of business are acceptable; the token budgets, the fund in the city's money and the first guesses stand.
   - Per seed: 9.7 censos taken, 0.7 redeemed, 4.5 buildings seized (all for interest unpaid), 4.5 sold, about 1,850 pesos of interest paid over 200 turns.
   - The 1600 start, 100 turns: 1.3 censos a seed, nothing seized.
   - Golden run: the fund adds 3,000 to the money stock and the log a `censos` key; no house takes a censo in its 40 turns, so nothing else moves.
