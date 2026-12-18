@@ -321,6 +321,8 @@ def build_html(log: list, agents: list, market, town, governor) -> str:
             "deliveries":      total_deliveries,
             "trade_revenue":   total_trade_rev,
             "bankrupt":        ag.get("bankrupt", False),
+            "no_building":     (not ag.get("bankrupt") and ag.get("agent_type") != "merchant"
+                                and isinstance(ag.get("buildings"), list) and not ag["buildings"]),
             "archetype":       ag["archetype"],
             "avg_rev":         round(avg_rev, 1),
             "peak":            round(peak, 1),
@@ -995,6 +997,7 @@ body {{
 .badge {{ display: inline-block; padding: 0.15rem 0.5rem; border-radius: 2px; font-size: 0.7rem; font-family: 'Cinzel', serif; letter-spacing: 0.05em; }}
 .badge-active  {{ background: rgba(39,174,96,0.15);  color: #1a6b3c; border: 1px solid rgba(39,174,96,0.3); }}
 .badge-bankrupt{{ background: rgba(139,26,26,0.15); color: var(--red-seal); border: 1px solid rgba(139,26,26,0.3); }}
+.badge-nobuilding{{ background: rgba(160,120,40,0.15); color: #7a5a14; border: 1px solid rgba(160,120,40,0.3); }}
 /* Event list */
 .event-list {{ display: flex; flex-direction: column; gap: 0.6rem; max-height: 340px; overflow-y: auto; padding-right: 0.5rem; }}
 .event-list::-webkit-scrollbar {{ width: 6px; }}
@@ -1938,6 +1941,8 @@ _mkChart(document.getElementById("landChart"), {{
       .join("") || "—";
     const badge = ag.bankrupt
       ? `<span class="badge badge-bankrupt">BANCARROTA</span>`
+      : ag.no_building
+      ? `<span class="badge badge-nobuilding">Sin edificio</span>`
       : `<span class="badge badge-active">Activo</span>`;
     const wkCap  = ag.worker_cap || ag.workers;
     const wkPct  = wkCap > 0 ? Math.round(ag.workers / wkCap * 100) : 0;
