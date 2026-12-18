@@ -540,3 +540,317 @@ The fixes have not had a re-check.
   - R2, left as built: on that turn the visitors still buy as the market sizes them, so they can spend more than their stake, and the rest is paid by the residents' money (60 turns: 946 on `default` 1700, 1,450 on `default` 7, 3,983 on `ciudad` 3, against stakes of 17,920 to 22,400). They stop buying from the next turn. Capping their buying within the turn would need the market to know the visitors apart. **Daniel to confirm F2's rule: "they stop the next turn" (as built) or "never past their stake" (a change to the market).**
   - R3: the middle class's contentment from turn 50 is 0.552 against the 0.55 threshold (0.704 on `main`); the cause is above.
 - **Decision.** Daniel, 2026-12-16: F2/R2 as built, "stop next turn is fine" (E46); the middle's contentment of 0.552 accepted (E47); merge.
+
+### 2026-12-17 — The obligado del abasto, meat first (E44, branch `abasto-obligado`)
+
+- **Built.** `c1600/systems/abasto.py`; table `config.ABASTO_GOODS` (meat its one row). The Cabildo cries each staple's supply for 4 turns; houses that make it bid with `BID carne <price>`, through the same gates as the wall's bids. The lowest bid wins. Under contract:
+  - The obligado asks no more than his price, and the town buys his meat first.
+  - He owes 40% of the town's usual demand, on a running balance. A turn more than one duty behind is fined into the treasury.
+  - Three short turns forfeit the contract and bar him for 8 turns.
+  - Rule-driven makers bid only if they already sell the town the duty, and while the plaza is under the ceiling.
+  - Not built: the Fiel Ejecutor and `INSPECT`.
+- **What the probes changed** (`scriptoutputs/eval_abasto_probes.md`):
+  - With his ask pinned to the contract price, the town went short: on the 1586 start, unmet meat was 0.048 on `main` and 0.09 to 0.17 under the contract. So the price is a cap.
+  - Even capped, a butcher that could not supply took the contracts, and the fines took the gold he needed for livestock (seed 42). Hence the two gates on rule bids.
+- **Evidence.** Six seeds, 1586 start:
+  - Meat unmet: 0.193 on `main`, 0.189 on the branch.
+  - Mean price: 7.59 on `main`, 7.56 on the branch.
+  - Four seeds at the 1600 start: unmet 0.136 → 0.150, price 7.23 → 7.14. Drift 0.0 in every run.
+  - Scorecard `eval_econ_abasto-obligado.md` against the same code switched off (`-off`): houses failed 3.83 → 3.33, contentment 0.683 → 0.684, spending ÷ asked 0.390 → 0.387. Level.
+- **Reading.** For the rule city the abasto is neutral: 1600 has one maker of meat. It gives the agents a contract to play for, and it is the machinery for the next staple.
+- **Open, for Daniel:** the builder's readings in `PLAN_FLEET_WATER_ABASTO_CENSOS.md` §4:
+  - one `BID` verb for every auction;
+  - only makers bid;
+  - the duty's 40% and the bounds 0.75 to 1.05.
+- **QA** (`docs/reviews/2026-12-17_c16-qa_abasto-obligado.md`, Tomás, AMBER; every claim held). Fixed:
+  - F1, F2: tests for the market's hook (removing it now fails a test) and for a bankrupt holder.
+  - F3, F4: the obligado is first only among equal prices. Put first even when dearer, he sold dear while a cheaper rival sold nothing, and the clearing stopped before the cheaper offers. What a cheaper rival sells the town is off his duty. **Ruled E48** (Daniel, 2026-12-17: "first among equals is fine").
+  - F5: the test checks that no bid is tried over the ceiling.
+  - F6: switched off, a running contract ends and the turn log has no `abasto` key, as on `main`.
+  - Left: F7 (the ontology's generator does not list lazy books such as `sim.abasto`, as already for `muralla`; for Danilo). Also left: the abasto against a meat guild's floor. No meat guild can form in 1600; noted in the review.
+  - The golden run is unchanged by these fixes (one maker of meat).
+- **QA round 2** (`docs/reviews/2026-12-17_c16-qa_abasto-obligado-r2.md`, AMBER): F1-F3, F5 and F6 fixed, each with a test that fails when undone.
+  - R1, fixed: the duty's excuse took off every sale priced under his cap, including the city's reserve and rivals that filled his gap after he ran out. An agent could have bid the ceiling, brought little and gone unfined. Now only what the town bought from offers ranked ahead of his first offer counts (recorded by `offers` with the market's key); with no offer of his, nothing does. In the rule city the old excuse had only ever counted the reserve's sales and changed no event.
+  - R2, fixed: a test that the market's quality key decides the order.
+
+### 2026-12-17 — Water: cisterns, the rains and the water-carriers (E43, branch `water-aljibes`)
+
+- **Question.** Plan step 2 (`PLAN_FLEET_WATER_ABASTO_CENSOS.md` §3): water is a good that every class needs and will pay for almost whatever it costs. Cisterns fill in the rains and are drawn down in the dry season; water-carriers sell dearer. A tasa with no supply behind it makes a shortage. No new verb is added; the briefing gets one line.
+- **Change.**
+  - New modules: `c1600/systems/agua.py` and `c1600/buildings/aljibe.py`.
+  - Two cistern houses, *Aljibe de Santo Domingo* and *Aljibe de los Portales*.
+  - The cisterns catch the year's rain mostly in seasons 3-4, plus 10% in season 2 (`ALJIBE_FILL_BY_SEASON`: 0 / 10 / 40 / 50%). They sell through seasons 1-2, rationed by season and dearer as they empty.
+  - A cistern's water leaves it only by sale or run-off; it never goes to a bodega.
+  - The water-carriers are paid to the poor stratum.
+  - The carriers pay no sales tax, and neither do the roster's cistern houses: they are farmers, who are exempt. A cistern founded by another house pays as that house does.
+  - The town buys water before any other good. Water counts in every class's contentment.
+  - Switch: `config.WATER_ON`. With it off, the golden run is unchanged against `main`'s own golden file. QA found the full turn log byte-identical to `main` in 15 rule worlds.
+  - The builder's readings are in the plan, §3.
+- **What the probes changed** (`scriptoutputs/eval_water_probes.md`, `tools/water_probe.py`):
+  - **Wet-season shortage while the cisterns spilled.** The catch was capped at the cistern's size before the market. Now the overflow can be sold that turn at a lower price, and what is still left runs off after the market.
+  - **Holy Week cut the town's water to a third.** Water now follows the headcount, not the turn's events. With the needs switch on as well (QA F4).
+  - **Two cisterns did not grow with the city.** Wet-season water stayed at 1.46 against a usual price of 1.0. Owners now enlarge a cistern while water is dear and the cistern is under half full, paying masons in the city (`ALJIBE_GROWS`).
+  - **The cistern houses hoarded** 3,000 to 4,900 each. A house that owns only cisterns now pays 85% of each turn's profit to its owner household (`ALJIBE_PROFIT_DRAW`).
+  - **Two ceilings.** The market capped water at 2.2 times its usual price, while the cistern and the agents' bounds used 4.0. There is now one ceiling, `PRICE_CEIL_WATER` = 2.2, and a test holds all of them equal.
+- **QA** (`docs/reviews/2026-12-17_c16-qa_water-aljibes.md`, Tomás, **RED**). Fixed:
+  - **F1 (RED): the cisterns' water leaked into the bodegas.** `engine._bodega_thresholds` treated a cistern as a farm and moved everything above three turns of "yield" to a bodega before the market. Bodegas held 700-2,300 units of water from turn 80-180 on; there it never ran off, and the briefing did not count it. With the owner's season-1 ration reading only the small stock left in the cistern, the cisterns sold nothing while the town went short. The journal's first figures included this leak. Cisterns now get no bodega threshold, and a test holds that a cistern's water leaves it only by sale or run-off.
+  - **F2:** a world saved before water crashed on its first turn (no water row in the market). The market now gets one.
+  - **F3:** with water off, FOUND *aljibe* and the player's BUILD `farm:water` were accepted. Both now refuse.
+  - **F4:** with the needs on, water followed the turn's events and lost its floor. Fixed.
+  - **F5:** the briefing's worst case drew only 1 to 3 of the 6 news lines a briefing keeps. The test now fills them. It measures 9,209 tokens without water, so the old 9,000 was not a bound on `main` either, and 9,240 with water. Budget: 9,350.
+  - **F6-F10, F13:** false statements in this entry, the test comment and the docstrings, now corrected here and in the code. The cisterns fill in season 2 too. Seed 1700's austerity count is 27, not 24. The cisterns pay no tax either. The two causes this entry gave (see Open) were not borne out. The dry season is named one way: seasons 1-2, January to June.
+  - **F11:** the player's catalogue has `farm:water`. There is a test that a FOUND *aljibe* is a cistern, and the abasto's run test also runs with water on (awarded within 40 turns).
+  - **F12:** the bare numbers moved to config (`ALJIBE_GROW_BELOW`, `WATER_DRY_YEAR`, `WATER_WET_YEAR`). The three unread per-class water elasticities are removed.
+- **QA round 2** (`docs/reviews/2026-12-17_c16-qa_water-aljibes-r2.md`, AMBER: F1 fixed, no RED left; every committed figure reproduced). Fixed:
+  - **F2, still open in round 2:** a real save from `main` crashed: its era's goods left water out, so the water step stopped before giving the market its row. Now such a world gets, on its first turn with water on, the row, water among its goods, and the two cistern houses, whose cash comes in from outside (`agua.adopt`). Tested on saves made with `main`'s code (`cartagena_1600` and `default`; money exact) and with a test that rebuilds such a world.
+  - **F14:** FOUND accepted a second *aljibe* in one house; its stock was capped at one cistern's size and counted twice. Now one cistern a house.
+  - **F15:** a player's cistern paid the 85% draw (18.5 gained in 40 turns, against 209.5). It now keeps the usual 25%. **The builder's default; Daniel to confirm.**
+  - **F16:** with the needs on, the needs' log still cut water by the turn's events; and two constants gave water's rule twice. Both fixed.
+  - **F17:** statements corrected: the briefing budget in the plan, who pays sales tax, the Construir page (it does not list water; open), "seasons 3-4" in two comments. The scorecard's header named `main`'s commit; it is re-run on the branch's commit.
+- **Evidence after the fixes.** Scorecard `eval_econ_water-aljibes.md` against the same code with water off (`eval_econ_water-aljibes-off.md`, identical to `main` 9fea20f). Six seeds, 1586 start, 200 turns:
+
+  | Measure | Water off | Water on |
+  |---|---|---|
+  | Houses failed at turn 100 | 0.17 | 1.17 |
+  | Houses failed at the end | 3.33 | 4.33 |
+  | Contentment, turn 50 on | 0.684 | 0.688 |
+  | Poor / middle / high | 0.699 / 0.556 / 0.724 | 0.708 / **0.547** / 0.728 |
+  | Spending ÷ asked | 0.387 | 0.375 |
+  | Hands ÷ room | 0.457 | 0.446 |
+  | Houses' share of the money | 0.754 | 0.789 |
+  | Population at the end | 24,343 | 24,560 |
+  | Unexplained money | 0.0 | 0.0 |
+
+  - **Water itself:**
+    - 1586 start, 200 turns: dry season 1.21, wet season 0.93, the carriers sell 4.3% of the town's water, 1.9% goes unmet.
+    - 1600 start, 100 turns: 1.20, 0.89, 3.5% and 1.7%; no house failed.
+    - The cistern houses end with 76 to 1,143.
+  - **Twelve more seeds** (1-14 without 7 and 11):
+    - houses failed at the end: 3.75 off, 4.75 on;
+    - at turn 100: 0.50 off, 0.67 on;
+    - middle class: 0.553 off, 0.566 on.
+  - **The governor's austerity turns** in `test_governor_chest`'s own run: 19 off, 27 on. Ten seeds give 16-30 with water off (seed 42: 30), so `main`'s bound of < 24 held for one seed only. Now ≤ 30.
+  - **Golden run, updated with this reason.** The Crown's chest at its end: seed 1700 1,452 → 1,062, seed 42 1,549 → 960.
+- **Tests.**
+  - `tests/test_agua.py`: 36 tests (with E50); 43 with E51; 45 after QA round 4.
+  - Fourteen tests elsewhere were changed, each with its reason in the test. They follow the new need, roster and one-stage chain, or one seed's path: a wear event now falls on turn 1; the repair line names roof tile (*teja*); a dear bread quote falls earlier in the council's term.
+  - `run_turn` is held to its 1,016 lines.
+- **Open, for Daniel:**
+  - **About one more house fails by turn 200** (3.33 → 4.33 on six seeds, 3.75 → 4.75 on twelve), mostly merchants. The cause is **not known**. The first reading, that water takes what households would spend on imports, did not hold: with no water bought at all (`BASE_WATER_DEMAND=0`), most of the extra failures remained (QA F10). Accept it, or ask for the cause to be traced (Bruno, Walter).
+  - **The Crown's chest is lighter, cause not known.** The carriers' untaxed sales come to about 4 pesos of tax in 40 turns, against falls of 566 to 1,491 (QA F9). Taxing water would recover little.
+  - **The middle class's contentment is 0.547 on the six seeds** (0.55 target; 0.556 with water off). On the twelve other seeds it is 0.566.
+  - **The briefing budget of 9,350** (9,209 on `main`'s own code once the news is filled): accept it, or name what gives way.
+  - **A player's cistern keeps the usual 25% draw** (round 2, F15), and **one cistern a house** (F14): the builder's defaults.
+  - **QA's asks:**
+    - May water be kept in a bodega? As built, no: it stays in the cistern, and what is above the cistern's size runs off.
+    - Should water pay the sales tax? As built, neither the carriers nor the cisterns pay it.
+    - Should cisterns be stone rather than thatch? As built they wear like a thatch roof.
+  - The plan's readings (§3): the two houses and their names, the rationing by season, the carriers' share and price, the demand of 40, the growth and the owner's draw.
+  - Not built: the ships' water (*aguada*), water as the abasto's second row, an inspection.
+- **Decision.** Daniel, 2026-12-17 (E49): accepted as built: the one more house failing by turn 200, the lighter chest (both causes not known), the middle class's 0.547, and the briefing budget of 9,350. Open: QA's three asks and the builder's two defaults (one cistern a house; a player's cistern keeps the 25% draw).
+- **Daniel's answers to QA's three asks** (2026-12-17, E50: "no bodega, untaxed, stone"):
+  - **No bodega:** as built since QA F1.
+  - **Untaxed:** the market now takes no sales tax on water from any seller. Before, a cistern founded by a house that is not a farmer paid it.
+  - **Stone:** every cistern is stone (`ALJIBE_MATERIAL`): the roster's, the 1586 start's (its random materials leave a cistern alone), FOUND's whatever material is named, and the player's, priced in stone. Before, cisterns were thatch, like a field, and wore out like a roof.
+  - Tests: `test_every_cistern_is_stone_however_it_is_built`, `test_water_is_untaxed_whoever_sells_it`. The second fails with the tax put back.
+  - Two tests elsewhere follow stone. `test_obras` holds every farm but a cistern to "not stone". `test_live_run_1208`'s repair line now damages the Almacén's stone bodega itself: no bodega comes through 1586 damaged any more, because cisterns no longer take a random material draw.
+- **Evidence with stone cisterns.** Scorecard `eval_econ_water-aljibes.md` (rewritten) against water off, six seeds, 1586 start, 200 turns:
+
+  | Measure | Water off | Water on, thatch | Water on, stone |
+  |---|---|---|---|
+  | Houses failed at turn 100 | 0.17 | 1.17 | 0.67 |
+  | Houses failed at the end | 3.33 | 4.33 | 4.50 |
+  | Contentment, turn 50 on | 0.684 | 0.688 | 0.704 |
+  | Poor / middle / high | 0.699 / 0.556 / 0.724 | 0.708 / 0.547 / 0.728 | 0.716 / **0.597** / 0.726 |
+  | Spending ÷ asked | 0.387 | 0.375 | 0.400 |
+  | Hands ÷ room | 0.457 | 0.446 | 0.468 |
+  | Unexplained money | 0.0 | 0.0 | 0.0 |
+
+  - **Twelve more seeds:** houses failed at the end 3.75 off, 4.75 with thatch cisterns, **3.42** with stone ones; middle class 0.553 off, 0.577 with stone.
+  - **Over all 18 seeds, about 3.8 houses fail with water and 3.6 without.** The "one more house" accepted in E49 was mostly the thatch cisterns and the six seeds' luck. *(Not shown, QA round 3, R6: on the six seeds stone failed more houses than thatch, and stone made the 1586 start raze 48 of 80 cisterns against 12 of 80. Re-measured under E51 below: the twelve seeds' 3.42 was luck.)*
+  - **The middle class's contentment is now 0.597**, over the 0.55 target.
+  - **Water itself** (`eval_water_probes.md`): dry season 1.22, wet season 0.91, carriers 3.9%, unmet 2.0% (1586 start, 200 turns). At the 1600 start over 100 turns: 1.19, 0.88, 3.0% and 1.4%.
+  - **Golden run** updated with this reason. The Crown's chest at its end: seed 1700 1,452 → 1,061, seed 42 1,549 → 960; still lighter, cause not known (E49).
+- **QA round 3** (`docs/reviews/2026-12-17_c16-qa_water-aljibes-r3.md`, AMBER; every committed figure reproduced). E50 held only on the paths it was written at:
+  - **R1:** a razed cistern was rebuilt in timber by the rule when its owner could not pay for stone (17 of 48 rebuilt, seeds 1-40), and in any material by an agent's REBUILD; the briefing offered thatch and timber.
+  - **R2:** the briefing quoted FOUND *aljibe* in timber (150 + 139); the order charged stone (300 + 294).
+  - **R3:** a private SELL of water between houses paid the alcabala.
+  - **R4:** a save from `main` crashed on the branch with water off.
+  - **R5:** no test held the player's cistern to stone.
+  - **R6:** stone made the 1586 start raze 60% of the cisterns (stone's raze weight is 4), and nothing said so.
+- **Daniel's ruling E51** (2026-12-17: "yes, one rule in agua.py and spare cisterns in 1586"):
+  - **One rule.** `agua.py` holds the cistern's rules: `material` (a new building of water is stone, whatever is named), `rebuild_material` and `materials_for` (a cistern is rebuilt only in stone), `taxed` (no alcabala on water), `keeps_its_stock` (never to a bodega), `spared_1586`. FOUND, its offer in the briefing, the rule's founding, REBUILD and its offer, the rule's rebuilds, the player's BUILD, the Construir page's price, the market, the private sale and the bodegas ask it. The works book asks it too when it opens a work, so a cistern's work is stone by any path. The `fixed_material` marker is gone.
+  - **The 1586 start spares the cisterns:** a stone tank under a house does not burn. The raid then draws every other building exactly as in the world without water (tested on three seeds). The 1586 map has 60 burned buildings again, as on `main`.
+  - **R4:** a world saved before water gets the market's water row whatever the switch says; the good and the cisterns only with water on. Main's saves (`cartagena_1600`, `default`) run 8 turns with water on and with it off, money exact.
+  - **Tests:** seven new in `test_agua.py` (R1 three ways, a sound stone cistern refused thatch, R2 quote against charge, R3, R5 with the price the player pays, the 1586 sparing against water off, R4). Each defect put back fails a test, with three exceptions. Two are safety nets: with the rule's own rebuild left choosing timber, REBUILD still turns it to stone, so that line only makes the rule's written order name stone; and the works book's own correction to stone. The third was the rule's founding of an *aljibe*, untested until QA round 4 (S1, below). `test_obras` (the spared list now includes the cisterns) and `test_ashes_view` (60 burned buildings, as on `main`) follow.
+- **Evidence under E51.** Scorecard `eval_econ_water-aljibes.md` (rewritten) against water off, six seeds, 1586 start, 200 turns:
+
+  | Measure | Water off | Thatch | Stone, razed in 1586 (E50) | Stone, spared (E51) |
+  |---|---|---|---|---|
+  | Houses failed at turn 100 | 0.17 | 1.17 | 0.67 | 0.33 |
+  | Houses failed at the end | 3.33 | 4.33 | 4.50 | 4.00 |
+  | Contentment, turn 50 on | 0.684 | 0.688 | 0.704 | 0.699 |
+  | Poor / middle / high | 0.699 / 0.556 / 0.724 | 0.708 / 0.547 / 0.728 | 0.716 / 0.597 / 0.726 | 0.713 / **0.590** / 0.721 |
+  | Spending ÷ asked | 0.387 | 0.375 | 0.400 | 0.396 |
+  | Hands ÷ room | 0.457 | 0.446 | 0.468 | 0.485 |
+  | Unexplained money | 0.0 | 0.0 | 0.0 | 0.0 |
+
+  - **Twelve more seeds:** houses failed at the end 3.75 off, **4.17** on (3.42 under E50 was luck); middle class 0.553 off, 0.549 on.
+  - **Over all 18 seeds, about 4.1 houses fail with water and 3.6 without: half a house more.** It is within the seeds' spread: paired by seed, +0.50 with a standard error of 0.41 (QA round 4, S3). The 1586 draws are now the same as with water off, but the rest of the run is not, because the cistern houses and the year's rain draw from the engine's own generator; so the half house is not shown to be water's effect. E49 accepted one house.
+  - **The middle class** is 0.590 on the six seeds and 0.549 on the twelve (0.55 target; 0.556 and 0.553 with water off).
+  - **Water itself** (`eval_water_probes.md`, rewritten): 1586 start, 200 turns: dry season 1.17, wet season 0.86, carriers 2.8%, unmet 1.4%. The 1600 start (no raid) is unchanged: 1.19, 0.88, 3.0%, 1.4%.
+  - **Golden run unchanged** (it runs without the 1586 start); with water off the turn logs are still identical to `main`.
+- **QA round 4** (`docs/reviews/2026-12-17_c16-qa_water-aljibes-r4.md`, AMBER, no RED). E51 held on every path tried: rule founding on 12 seeds, contracts, the abasto, the player's orders; the 1586 sparing on 105 worlds; every figure reproduced. Fixed:
+  - **S1:** the rule's founding of an *aljibe* had no test. Now `test_the_rule_founds_a_cistern_only_for_a_house_that_can_carry_it_in_stone`: a house that can carry timber and not stone founds nothing; one that can carry stone founds a stone cistern and pays the stone licence. It fails with the timber price put back.
+  - **S2:** since R4 the market's water row is added with the switch off, so a world that had run with water off took the row for "adopted" and never got its cisterns when water was switched on: its town bought from the carriers at twice the price. Now the world's own flag decides (`water_founded`, set by the engine when it founds the cisterns, and by `agua.adopt` once): such a world gets its two cistern houses on its first turn with water on, and houses that later fail are not founded again. Test: `test_a_world_run_with_water_off_gets_its_cisterns_once_when_water_is_switched_on`, which fails with either half put back.
+  - **S3:** the half house is within the seeds' spread, not shown to be water's (above; `eval_water_probes.md` corrected).
+  - **S4:** the PR's description is refreshed.
+  - **S5,** older than this branch: the player's BUILD gate says "ok" to some building types the engine refuses (no money moves). Left for its own change.
+- **Open, for Daniel:** half a house more fails by turn 200 with water (above); the builder's defaults (one cistern a house; a player's cistern keeps the 25% draw); the Construir page does not list the cistern; not built: the *aguada*, water as the abasto's second row, an inspection.
+
+
+### 2026-12-17 — Censos: the convent lends against a building (E41, E52, E53; pull request 101)
+
+- **Question.** Plan step 4 (`PLAN_FLEET_WATER_ABASTO_CENSOS.md` §5): a long, cheap loan for houses short of cash but holding buildings, and a failure with a visible cause. Daniel's answers (E52): the convent is a fund, not a house; it starts with a fund founded with the world; what it seizes it sells at auction.
+- **Change.**
+  - New module `c1600/systems/censos.py`; verbs `CENSO <building> <pesos>` and `REDIMIR <building>`; `BID remate-<n> <pesos>` for a seized building. Tests: `tests/test_censos.py` (30).
+  - The fund, 3,000 pesos, counted in `money_stock`. Interest 7.14% a year (1.785% a turn) on the principal, no due date: half to the clergy (middle stratum), half to church works (poor stratum).
+  - Up to half the building's appraisal (its works at base prices; a farm's fields at 50 each). Not a bodega, a cistern, a ruin, a building under works, or a player's.
+  - A year of interest unpaid, or a quiebra, and the convent takes the building and cries it for 2 turns from two thirds of its appraisal. The highest bid wins; the convent keeps what it is owed, the rest goes to the old owner. Unsold, it is cried again, cheaper.
+  - Rule houses, through the same gates: borrow under 100 in hand if their cash grew over the last 8 turns by at least the censo's interest; redeem with what they owe and 800 more; at a remate with no bid, the richest rule house of that trade, or else of that kind of building, bids the floor.
+  - The convent's turn runs in the credit step, before a broken house's debts are settled: remates close, interest is paid, buildings are seized, rule houses order. `engine.run_turn` keeps its length (its guardrail).
+  - Switch `config.CENSOS_ON`. With it off, the full turn logs are byte-identical to `water-aljibes` (three worlds hashed: `cartagena_1600` 1700 at 1600 for 40 turns, 42 at 1586 for 60, `ciudad` 5 for 30).
+  - The answer schema's worst case went from 1,449 to 1,451 tokens (the two verbs); its budget is raised from 1,450 to 1,500.
+- **What the probes changed** (`scriptoutputs/eval_censo_probes.md`, `tools/censo_probe.py`):
+  - **The first cut emptied houses.** A rule house borrowed when under 100 in hand, and the convent left it 20 before taking interest. The borrowers were the houses least able to pay: they hovered under 20, paid nothing and lost the building a year later. Failed or left with no building: 9.33 a seed, against 4.00 with censos off. No seizure was for a quiebra.
+  - **Two changes:** a rule house borrows only while its cash is growing (7.50), and the convent is paid before the house keeps a float (6.17). Two years before seizure instead of one gives about the same (6.00 alone, 6.17 with both); a year is kept. As committed, with the convent's turn in the credit step: 6.00.
+  - **Unsold buildings stood idle.** With bids only from houses of the same trade, the construction mills found no buyer and tied up the fund (empty by turn 200 on seed 123). Houses that run that kind of building now bid too: every seized building sells, none is unsold at the end.
+- **Evidence.** Scorecard `eval_econ_censos.md` against censos off (`eval_econ_censos-off.md`, which matches `water-aljibes`' scorecard to the digit), both at commit `715d78a`, six seeds, 1586 start, 200 turns:
+
+  | Measure | Censos off | Censos on |
+  |---|---|---|
+  | Houses failed at turn 100 | 0.33 | 0.33 |
+  | Houses failed at the end (bankrupt) | 4.00 | 1.67 |
+  | **Failed or left with no building** (probe) | 4.00 | **6.00** |
+  | Contentment, turn 50 on | 0.699 | 0.707 |
+  | Poor / middle / high | 0.713 / 0.590 / 0.721 | 0.721 / 0.597 / 0.727 |
+  | Spending ÷ asked | 0.396 | 0.396 |
+  | Hands ÷ room | 0.485 | 0.485 |
+  | Houses' share of the money | 0.807 | 0.799 |
+  | Unexplained money | 0.0 | 0.0 |
+
+  - Paired by seed, failed or left with none: +2.00 houses with censos, standard error 0.68. Outside the spread.
+  - The houses' share falls (0.807 to 0.799) because the convent's fund is now in the money stock, the denominator, not because less money circulates (Bruno, `docs/reviews/2026-12-17_c16-bridge_censos-money-share.md`): the fund accounts for 0.005 of the 0.008, and the rest is inside the seeds' spread. Daniel ruled that it counts (E53): the share with censos is 0.799, as reported.
+  - Seen on the stream (Walter, `docs/reviews/2026-12-17_c16-tracer_censos-seized-building.md`): nothing breaks, but a house left with no building read as working, and most CENSO events missed the ticker's eight lines; both fixed (pull request 102). His two low findings were fixed on 2026-12-18 (branch `censos-report`), and neither moves the economy (golden run unchanged):
+    - **Smoke follows the building.** A building sold at a remate used to smoke at the buyer's door. Now it smokes where it stood: the stream view gives each building the home of the house that held it when the view first saw it (`spectate._building_sites`). A view opened after a sale therefore places that building at the buyer's home.
+    - **The convent in the run's record.** run.txt's final report and report.html's city tab now show the convent's fund, what it has lent, the run's totals, the open censos and the remates not sold (`censos.report`). A building in an open remate belongs to no house, so this is the only place either report shows it.
+  - **Daniel, 2026-12-17 (E53):** the two more houses a seed out of business are acceptable; the token budgets, the fund in the city's money and the first guesses stand.
+  - Per seed: 9.7 censos taken, 0.7 redeemed, 4.5 buildings seized (all for interest unpaid), 4.5 sold, about 1,850 pesos of interest paid over 200 turns.
+  - The 1600 start, 100 turns: 1.3 censos a seed, nothing seized.
+  - Golden run: the fund adds 3,000 to the money stock and the log a `censos` key; no house takes a censo in its 40 turns, so nothing else moves.
+- **Reading.** Censos make failure visible and fast: a house that cannot pay loses its building within a year, and the building passes at auction to a solvent house and keeps working (hands at work level, contentment level or up). The cost is about two more houses a seed out of business by turn 200, mostly the construction trade, which mostly fails without censos too, only later and keeping its idle buildings.
+- **Open, for Daniel:** whether two more houses a seed out of business is the failure the plan wanted, or too many (the levers: a year or two before seizure; the rule houses' test; a reserve); the builder's readings in the plan, §5 (the fund's 3,000, the appraisal, the floor, what is not pledged); not built: the player's censos, capellanías feeding the fund, partial redemption.
+
+### 2026-12-18 — The Fiel Ejecutor: the tasa becomes law, an officer inspects, a bribe on the spot (E54-E57; pull request 105)
+
+- **Question.** Plan step 3's last piece (`PLAN_FLEET_WATER_ABASTO_CENSOS.md` §4; handoff of 2026-12-17, item 4): an office that inspects the sellers of a capped good, Honra for a catch, Sombra for a bribe. Until now the market cut every ask to the tasa or the contract price, so there was nothing to inspect. Daniel's answers (E54-E57): the breach is a sale over the cap; the office rotates among the regidores; the fine is twice the excess; the bribe is offered on the spot.
+- **Change** (commit `2ba6ab8`; switch `config.FIEL_ON`):
+  - New module `c1600/systems/fiel.py`; verbs `OVERCHARGE <good>`, `INSPECT <house>` (the next turn's officer only) and `BRIBE <pesos>` (a letter to the officer). Tests: `tests/test_fiel.py` (24).
+  - A house that orders `OVERCHARGE` keeps its ask over the cap for 3 turns and sells after every cheaper offer. Without the order every ask is still clamped, as before.
+  - After the market the officer inspects one seller of a capped good. A breach caught is fined twice what was taken over the cap that turn, collected 2 turns later into the Governor's treasury, up to what the house holds. A bribe taken tears up the acta. No money is made or lost: it moves between houses or to the treasury.
+  - Rule houses with a greedy or cunning head (and no pious or loyal trait) overcharge after the town went 10% short of the good the turn before. Caught, they offer half the fine. A rule officer with a greedy head takes 40% of the fine or more.
+  - The briefing's worst case is 9,697 tokens, and its budget is raised from 9,600 to 9,800. The answer schema's is 1,493 (1,457 before), and its budget is raised from 1,500 to 1,550. Both are recorded in `cerebro_cartagena.py`.
+  - Golden run updated: the new `fiel` key, its events and letters, and what they move.
+- **Evidence.** Scorecard `eval_econ_fiel.md` against the office off (`eval_econ_fiel-off.md`), both at `cdffc73` (with QA's fixes, below), six seeds, 1586 start, 200 turns. With the office off the card matches censos' on `main` (`eval_econ_censos.md`) to the digit.
+
+  | Measure | Office off | Office on |
+  |---|---|---|
+  | Houses failed at turn 100 | 0.33 | 0.50 |
+  | Houses failed at the end (bankrupt) | 1.67 | 1.67 |
+  | Contentment, turn 50 on | 0.707 | 0.702 |
+  | Poor / middle / high | 0.721 / 0.597 / 0.727 | 0.714 / 0.604 / 0.720 |
+  | Spending ÷ asked | 0.396 | 0.400 |
+  | Hands ÷ room | 0.485 | 0.487 |
+  | Houses' share of the money | 0.799 | 0.809 |
+  | Bread / fresh fish basket | 0.41 / 0.79 | 0.45 / 0.78 |
+  | Unexplained money | 0.0 | 0.0 |
+
+  - **What the office did** (a probe over the same six runs at `cdffc73`, counting `turn_log["fiel"]` and the trades), summed over the six seeds:
+    - 121 breaches caught; 104 fines collected, 2,048 pesos in all, every one paid in full.
+    - 110 bribes offered: 16 taken (144 pesos), 94 refused.
+    - 2,525 pesos taken over the cap. An OVERCHARGE stood on 307 turns, and sales over the cap were made on 180 of them, mostly fresh fish, grain and bread. A seller not caught keeps the excess: on seed 123, 780 over the cap and 175 in fines set.
+    - The town's reserve sold over the tasa on no turn (QA's F2, fixed below).
+    - Seed 42 never overcharged: no rule house met the test. The office inspected 183 times and found nothing.
+  - **The houses' share** rises from 0.799 to 0.809, most of it on seed 11: 0.778 off, 0.838 on (0.939 before the fixes below). QA traced it (`docs/reviews/2026-12-18_c16-qa_fiel-ejecutor.md`, question 9).
+    - It is not noise and not Honra. Setting every Fiel Honra and Sombra point to 0 leaves it (0.945). With no fines and no bribes it goes back to 0.801.
+    - The council's composition differs from turn 13, and more bread, smoked fish, sausages and meat reach the middle class, which spends its savings (51k with the office off, 1.5k with it on at turn 200).
+    - Seed 42 is in that state with the office off too (1.8k, share 0.938). The fines tip seed 11 into a state the city reaches anyway, so the cause lies in the economy, not the office. Handed to Bruno.
+- **Review.** QA, `docs/reviews/2026-12-18_c16-qa_fiel-ejecutor.md`: AMBER, no RED; every claim held, and unexplained money was 0 on every turn of 11 runs. Fixed on the branch (commit `cdffc73`):
+  - **F1:** accepting a bribe from a house gone broke raised an error; now it is refused.
+  - **F2:** the town's reserve sold at the price so far, which an overcharge lifted over the tasa (on seeds 1700 and 11, from 15 and 11 sales over the tasa to 98 and 112, paid by households to `CAMPO`). Now it is held to the tasa while the office is on (`FIEL_RESERVE_AT_TASA`; the builder's reading, for Daniel). This change moves the golden run a little.
+  - **F3:** the briefing's bound now holds the office every turn: 9,697, not 9,644. The schema's worst case is 1,493, and its budget is raised to 1,550.
+  - **F4:** tests for preview of the three verbs and of the answer, the accept-time gate and the legality gate.
+  - **F5:** a rule house's bribe is now sized on the newest acta, the one BRIBE goes to.
+  - **F6:** a comment on the officer's own dice.
+  - **F7:** `FIEL_PENNY` moved into config.
+  - **F8:** this entry's turns, counted as above.
+  - **F9** (the ontology's `turn_log_keys` lacks `fiel`, as it lacks `abasto`) is the generator's known gap. Fixed afterwards on branch `loose-ends`: the generator reads the whole package, and a test checks a run's keys and books against it.
+- **Reading.** The office works as Daniel ruled, and costs the economy little on six seeds: failures at the end are level, and contentment is 0.005 lower. Most caught houses offer a bribe, and most officers refuse it, since only a greedy head takes one. So the fines go to the treasury and the Honra to the officers, and Sombra is rare.
+- **Accepted by Daniel** (2026-12-18, E58, "ok on items"); these were open:
+  - the builder's readings: an overcharge lasts 3 turns; 2 turns of grace before a fine is collected; a rule house overcharges after a 10% shortfall, offers half the fine, and is taken at 40%;
+  - the reserve held to the tasa (F2);
+  - the officer's draw from its own dice, seeded by the world's seed and the turn, not from `sim.rng` (F6);
+  - the token budgets' raises (briefing 9,600 to 9,800; schema 1,500 to 1,550).
+
+  Not built: a model-played officer's only choice is his `INSPECT`, so he can look the other way only by not naming the house.
+
+### 2026-12-18 — Water in the abasto, with a price for the rains and one for the dry season (E60; branch `loose-ends`)
+
+- **Question.** Water as the abasto's second staple (plan §3, "not built"; the handoff of 2026-12-17). The abasto's code serves any staple, so the first try was a row like meat's, with one price for the year.
+- **One price, probed and dropped** (three seeds × 60 turns, the 1600 start, the row in memory):
+  - The two cistern houses bid the year's plaza price less the undercut, about 0.75. The holder was held to it in the dry season, when free water sold at 1.0 to 1.2, and sold his cistern dry by the dry season's second turn.
+  - Water never reached 1.15 of its usual price, at which an owner enlarges a cistern (`LAND_INVEST_THRESHOLD`). After 60 turns the cisterns had 5 units of size each, against 6 to 7 with no contract.
+  - In the first dry year (seed 42, turn 40) the town went short by 25 units in one turn, against 11 with no contract, and the carriers set the price at 2.0.
+  - Daniel chose two seasonal prices (E60), the recommended option.
+- **Change** (commit `8d24119`; switch `config.ABASTO_WATER_ON`, a row's `switch`):
+  - Water's row in `ABASTO_GOODS`: floor 0.60, ceiling 1.05, duty 0.40, fine 1.0, `dry` 2.0. The obligado asks no more than his bid in the rains and twice it in the dry season (`WATER_DRY_SEASONS`).
+  - The season's price (`abasto.price_now`) is read by the market's cap, the Fiel Ejecutor's cap and a short turn's fine. The market now passes the turn to the abasto.
+  - A rule house bids so that the year's mean of the two prices is the plaza's recent price less the undercut (`abasto.year_mult`). A contract with two prices has `dry_price` in the log, and the award and the briefing name it.
+  - Meat keeps one price, and its contracts and log are as before. Tests: `tests/test_abasto.py`, nine new on water; each fails when its piece is broken (the briefing's next-turn cap got its test after QA, below). The golden run is updated.
+- **Probe of two prices** (five seeds × 60 turns): the town's shortfall and the cisterns' sizes are level with no contract, within what the weather moves. The dry multiple was tried at 1.4, 1.6 and 2.0; 2.0 with the floor at 0.60 keeps the dry cap (1.20) over the price at which cisterns are enlarged.
+- **Evidence.** Scorecard `eval_econ_abasto-water.md` against water's row off (`eval_econ_abasto-water-off.md`), both on this branch, six seeds, 1586 start, 200 turns. With the row off the card matches `main`'s (`eval_econ_fiel.md`) figure for figure. Both cards are stamped `8d24119`, before the switch existed; QA reproduced both exactly at `343bf03`, and the fixes below change only briefing text and the ontology.
+
+  | Measure | Row off | Row on |
+  |---|---|---|
+  | Houses failed at turn 100 | 0.50 | 0.50 |
+  | Houses failed at the end (bankrupt) | 1.67 | 2.00 |
+  | Contentment, turn 50 on | 0.702 | 0.697 |
+  | Poor / middle / high | 0.714 / 0.604 / 0.720 | 0.711 / 0.577 / 0.733 |
+  | Spending ÷ asked | 0.400 | 0.394 |
+  | Hands ÷ room (turn 200) | 0.487 | 0.457 |
+  | Houses' share of the money | 0.809 | 0.769 |
+  | Population at the end | 25,000 | 24,358 |
+  | Unexplained money | 0.0 | 0.0 |
+
+  - **Hands ÷ room is one reading at turn 200**, and farms hire by the season. Averaged over turns 50 to 200 it is level: 0.471 off, 0.471 on. So is contentment: 0.702 off, 0.698 on (the same six runs, a probe).
+  - **Seed 123 grows more slowly** with the row on: 21,147 people at turn 200 against 25,000, and a mean of 15,996 against 17,372 over turns 50 to 200. Its water shortfall is no worse (137 units against 233 over the run). Not traced.
+  - **What the contract did** (a census of the same six runs, summed):
+
+    | | Row off | Row on |
+    |---|---|---|
+    | Water's price, rains / dry season | 0.87 / 1.18 | 0.71 / 1.13 |
+    | Water the town went short of | 1,710 | 1,810 |
+    | Cisterns' size at turn 200, all | 182 | 164 |
+    | Contracts awarded; mean rains price | — | 295; 0.63 |
+    | Short turns; fines | — | 6; 90 pesos |
+    | Water sales over the cap caught by the Fiel | — | 9 |
+
+  - Water is cheaper, most of all in the rains. The town goes 6% shorter over the runs, more on some seeds and less on others. The holder's cistern grows; the other house's stalls, since the holder sells the town first in the rains (seed 7: 7 and 20 units, against 13 and 17 with no contract). So the cisterns are 10% smaller in all.
+- **Reading.** Two prices undo what one price did: the holder keeps water for the dry season, and the dry price lets cisterns grow. The contract makes water cheaper, chiefly in the rains, at the cost of the rival's growth.
+- **Review.** QA, `docs/reviews/2026-12-18_c16-qa_loose-ends.md`: AMBER; the gate, the golden run and the money held, and with water's row off every turn log matched `main`'s. Fixed on the branch:
+  - **F1:** the briefing's worst case never carried the abasto's lines. A house that founds a cistern and the meat mill, holding both contracts while they are cried again, carries two contract lines and two bid lines: 9,979 tokens against 9,800 (meat alone was already 9,828 on `main`). The bound now includes them; the four lines were trimmed (9,905), and the budget is raised from 9,800 to 10,000.
+  - **F2:** the E59 test did not check the market's order (the guild's floor, then the contract's cap); a test now does.
+  - **F3:** the OVERCHARGE reply named this turn's cap; the order is for the next turn, whose season may be the other one. The briefing shows caps under 10 to two figures (water's 0.60 and 1.20 both read "1").
+  - **F4, F5:** the ontology counts writes through `turn_log.setdefault` (every module that writes `events`) and books set by other engine methods (`player`).
+  - **F6:** this entry's count of tests and the cards' stamp (above). **F7:** a misspelt row switch now fails instead of turning its row off.
+- **Open, for Daniel:** the briefing's budget raise (9,800 to 10,000); the first guesses (dry 2.0, floor 0.60, ceiling 1.05, duty 0.40); the rival's cistern stalls; seed 123's slower growth. Not built: the ships' water (*aguada*).

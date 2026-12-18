@@ -31,6 +31,8 @@ def goods_of(need: str, allowed: Optional[set] = None) -> Dict[str, float]:
     for g, w in config.NEEDS[need]["goods"].items():
         if g in config.NEEDS_LEFT_OUT or (allowed is not None and g not in allowed):
             continue
+        if g == "water" and not getattr(config, "WATER_ON", False):    # agua.py: switched off, no one asks for water
+            continue
         out[g] = float(w)
     return out
 

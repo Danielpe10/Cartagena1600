@@ -13,7 +13,9 @@ from c1600.systems import politics as _politics
 from c1600.systems import cabildo as _cabildo
 
 GOOD_ES = {"clothing": "ropa", "cloth": "paño", "raw_cotton": "algodón", "rum": "ron", "bread": "pan", "cigars": "cigarros",
-           "chocolate": "chocolate", "flour": "harina", "grain": "trigo", "sugar_cane": "caña", "molasses": "melaza"}
+           "chocolate": "chocolate", "flour": "harina", "grain": "trigo", "sugar_cane": "caña", "molasses": "melaza",
+           "fresh_fish": "pescado fresco", "salted_fish": "pescado salado", "smoked_fish": "pescado ahumado",
+           "cured_meat": "carne", "sausages": "embutidos"}
 
 
 # One line per world event, keyed by the event's name in events.py and engine.py.

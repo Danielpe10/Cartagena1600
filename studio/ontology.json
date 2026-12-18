@@ -412,6 +412,16 @@
         "made_locally_from": 1600,
         "crown_buys": false
       },
+      "water": {
+        "label_es": "Agua",
+        "spoken_es": "agua",
+        "base_price": 1.0,
+        "chain": "water",
+        "stage": "raw",
+        "era_from": 1600,
+        "made_locally_from": 1600,
+        "crown_buys": false
+      },
       "fine_linen": {
         "label_es": "Lino fino",
         "spoken_es": "lino fino",
@@ -551,6 +561,13 @@
         "intermediate": "teja",
         "finished": "teja",
         "era_from": 1600
+      },
+      "water": {
+        "label_es": "Agua",
+        "raw": "water",
+        "intermediate": "water",
+        "finished": "water",
+        "era_from": 1600
       }
     }
   },
@@ -674,6 +691,14 @@
         "chain": "tile",
         "makes": "clay",
         "name_es": "barrero",
+        "era_from": 1600,
+        "wages_go_to": "poor"
+      },
+      "farm:water": {
+        "building_type": "farm",
+        "chain": "water",
+        "makes": "water",
+        "name_es": "aljibe",
         "era_from": 1600,
         "wages_go_to": "poor"
       },
@@ -1368,15 +1393,45 @@
       },
       "BID": {
         "args": "<obra> <price>",
-        "standing": "a live house holding the MURALLA_BID_LICENCE licence; no stretch of the wall already in its charge",
-        "limit": "a stretch is cried; at most its ceiling, at least MURALLA_BID_FLOOR_SHARE of it; cash MURALLA_BID_MIN_CASH and MURALLA_BID_CASH_SHARE of the bid; a second bid only lower; the lowest bid wins when the auction closes",
-        "es": "puja en el remate de una obra pública"
+        "standing": "the wall: a live house holding the MURALLA_BID_LICENCE licence, no stretch already in its charge; an abasto: a house that makes the staple, not barred for having failed its duty; a building the convent seized (remate-n): a live house that runs its own buildings",
+        "limit": "the wall: a stretch is cried; at most its ceiling, at least MURALLA_BID_FLOOR_SHARE of it; cash MURALLA_BID_MIN_CASH and MURALLA_BID_CASH_SHARE of the bid. An abasto: its auction is cried; between its floor and ceiling (ABASTO_GOODS). A second bid only lower; the lowest bid wins when the auction closes. A seized building: at least its floor, the cash in hand; a second bid only higher; the highest bid wins",
+        "es": "puja en el remate de una obra pública, del abasto de la ciudad o de un edificio embargado"
       },
       "FOUND": {
         "args": "<the new building's own name: panadería, telar, labranza...> [thatch|timber|stone]",
         "standing": "a live house with buildings of its own; a trade of this era",
         "limit": "the Governor's favour at GOV_RULE_FAVOUR_LICENCE or more (gifts); the licence costs LICENCE_FEE_MULT x the building's work at base prices, paid at once to the Real Caja and not returned; cash for the licence and the work's first turn; FOUND_MAX_OPEN new building under way per house; the building is a work and serves when it is done",
         "es": "funda un negocio nuevo con licencia del Gobernador"
+      },
+      "CENSO": {
+        "args": "<building> <pesos>",
+        "standing": "owns that building: a farm, mill or workshop, not a cistern, not in ruins, no work open on it, not already pledged",
+        "limit": "at least CENSO_MIN and at most CENSO_MAX_SHARE of the building's appraisal, as the convent's fund allows; none while interest on another censo is unpaid; interest CENSO_RATE a turn without end and no due date; CENSO_ARREARS_TURNS turns of interest unpaid, or a quiebra, and the convent takes the building and sells it at auction",
+        "es": "toma dinero a censo del convento sobre un edificio"
+      },
+      "REDIMIR": {
+        "args": "<building under censo>",
+        "standing": "that building is pledged to the convent",
+        "limit": "pays the principal and any interest owed, at once",
+        "es": "redime un censo: paga el principal y libra el edificio"
+      },
+      "OVERCHARGE": {
+        "args": "<good>",
+        "standing": "sells that good; it is under the Cabildo's tasa, or you hold its abasto",
+        "limit": "FIEL_OVERCHARGE_TURNS turns: the plaza no longer holds your ask to the cap, and you sell after the cheaper offers, at your ask. A breach: caught by the Fiel Ejecutor, the fine is FIEL_FINE_MULT times what you took over the cap",
+        "es": "vende sobre la tasa o la postura del abasto"
+      },
+      "INSPECT": {
+        "args": "<house>",
+        "standing": "you are the Fiel Ejecutor next turn (the regidores take it in turn)",
+        "limit": "one house a turn, not your own; you read its sales of goods under a tasa or an abasto that turn, and a sale over the cap is fined",
+        "es": "inspecciona las ventas de una casa como fiel ejecutor"
+      },
+      "BRIBE": {
+        "args": "<pesos>",
+        "standing": "the Fiel Ejecutor caught you and the fine is not yet collected",
+        "limit": "one offer an acta, no more than your cash; he may take it (no fine, the pesos are his) or refuse it (the fine stands); either way it is in the record",
+        "es": "ofrece dinero al fiel ejecutor para que rompa el acta"
       }
     }
   },
@@ -1434,7 +1489,7 @@
     }
   },
   "engine_holds": {
-    "defined_in": "c1600/sim/engine.py SimEngine.__init__ (self.X = Class(...))",
+    "defined_in": "c1600/sim/engine.py SimEngine.__init__ (self.X = Class(...)), and a book a system module attaches on first use (sim.X = Class(...)) or another engine method sets (add_player), with 'attached'",
     "items": {
       "market": {
         "class": "Market",
@@ -1456,6 +1511,10 @@
         "class": "RelationBook",
         "defined_in": "c1600/systems/relations.py"
       },
+      "laurels": {
+        "class": "Ledgers",
+        "defined_in": "c1600/systems/laurels.py"
+      },
       "people": {
         "class": "PeopleBook",
         "defined_in": "c1600/systems/people.py"
@@ -1476,6 +1535,14 @@
         "class": "Residencia",
         "defined_in": "c1600/systems/residencia.py"
       },
+      "obras": {
+        "class": "WorksBook",
+        "defined_in": "c1600/systems/obras.py"
+      },
+      "muralla": {
+        "class": "Muralla",
+        "defined_in": "c1600/systems/muralla.py"
+      },
       "town": {
         "class": "Town",
         "defined_in": "c1600/systems/town.py"
@@ -1488,6 +1555,10 @@
         "class": "World",
         "defined_in": "c1600/systems/world.py"
       },
+      "directives": {
+        "class": "PlayerDirectives",
+        "defined_in": "c1600/systems/trade_policy.py"
+      },
       "fleet_manager": {
         "class": "FleetManager",
         "defined_in": "c1600/systems/fleet.py"
@@ -1499,6 +1570,40 @@
       "shipment_ids": {
         "class": "ShipmentIds",
         "defined_in": "c1600/houses/merchant.py"
+      },
+      "censos": {
+        "class": "CensoBook",
+        "defined_in": "c1600/systems/censos.py"
+      },
+      "player": {
+        "class": "PlayerCasa",
+        "defined_in": "c1600/houses/player.py",
+        "attached": "by engine.add_player()"
+      },
+      "abasto": {
+        "class": "AbastoBook",
+        "defined_in": "c1600/systems/abasto.py",
+        "attached": "on first use, by c1600/systems/abasto.py book()"
+      },
+      "agua": {
+        "class": "WaterBook",
+        "defined_in": "c1600/systems/agua.py",
+        "attached": "on first use, by c1600/systems/agua.py book()"
+      },
+      "fiel": {
+        "class": "FielBook",
+        "defined_in": "c1600/systems/fiel.py",
+        "attached": "on first use, by c1600/systems/fiel.py book()"
+      },
+      "rescate": {
+        "class": "RansomBook",
+        "defined_in": "c1600/systems/rescate.py",
+        "attached": "on first use, by c1600/systems/rescate.py start()"
+      },
+      "sevilla": {
+        "class": "RansomBook",
+        "defined_in": "c1600/systems/rescate.py",
+        "attached": "on first use, by c1600/systems/rescate.py start()"
       }
     }
   },
@@ -1533,10 +1638,12 @@
       "market.post_sell_order",
       "engine._process_bodega_deposits",
       "engine._deliver_pending_imports",
+      "player.tick",
       "engine._execute_contracts",
       "engine._execute_routes",
       "market.clear",
       "town.fleet_spent",
+      "engine._market_offices",
       "gremios.settle",
       "market.crown_purchases",
       "fleet_manager.clear_attack_logs",
@@ -1557,9 +1664,12 @@
       "town.record_tax_turn",
       "engine._city_growth_check",
       "engine._tick_player_ships",
+      "player.building_income",
+      "player.post_market_tick",
       "market.price_snapshot",
       "town.snapshot",
       "governor.snapshot",
+      "obras.snapshot",
       "fleet_manager.snapshot",
       "gremios.snapshot",
       "petitions.snapshot",
@@ -1579,15 +1689,32 @@
     ]
   },
   "turn_log_keys": {
-    "defined_in": "c1600/sim/engine.py: the turn_log dict and every turn_log[key] = ...; 'from' lists what the engine holds that is read where the key is written (directly; a value passed through a local name is not followed)",
+    "defined_in": "c1600/sim/engine.py: the turn_log dict and every turn_log[key] = ...; a key a system module writes into the log it is handed is set_in that module, and 'also_set_in' names other modules that write a key; a write counts when it goes through the name turn_log (=, [key] =, .append, .setdefault), not through another name; 'from' lists what the engine holds that is read where the key is written (directly; a value passed through a local name is not followed)",
     "items": {
       "events": {
-        "set_in": "engine._respawn_dead_chains",
+        "set_in": "engine._credit_step",
         "from": [
+          "censos",
           "town",
           "governor",
           "_last_city_tier",
           "player"
+        ],
+        "also_set_in": [
+          "c1600/orders/agent_actions.py",
+          "c1600/systems/abasto.py",
+          "c1600/systems/fiel.py",
+          "c1600/systems/muralla.py",
+          "c1600/systems/obras.py",
+          "c1600/systems/prologo.py",
+          "c1600/systems/rescate.py",
+          "c1600/systems/town.py"
+        ]
+      },
+      "censos": {
+        "set_in": "engine._credit_step",
+        "from": [
+          "censos"
         ]
       },
       "turn": {
@@ -1748,6 +1875,34 @@
         "from": [
           "ledger"
         ]
+      },
+      "abasto": {
+        "set_in": "c1600/systems/abasto.py AbastoBook.settle()",
+        "from": []
+      },
+      "agua": {
+        "set_in": "c1600/systems/agua.py record()",
+        "from": []
+      },
+      "fiel": {
+        "set_in": "c1600/systems/fiel.py FielBook.settle()",
+        "from": []
+      },
+      "muralla": {
+        "set_in": "c1600/systems/muralla.py Muralla.step()",
+        "from": []
+      },
+      "prologue": {
+        "set_in": "c1600/systems/prologo.py step()",
+        "from": []
+      },
+      "rescate": {
+        "set_in": "c1600/systems/rescate.py collect()",
+        "from": []
+      },
+      "sevilla": {
+        "set_in": "c1600/systems/rescate.py _collect_sevilla()",
+        "from": []
       }
     }
   },
@@ -1937,22 +2092,22 @@
       }
     ],
     "imports_between_layers": {
-      "brain -> foundations": 5,
+      "brain -> foundations": 6,
       "brain -> orders": 1,
       "brain -> run": 1,
-      "brain -> world": 8,
+      "brain -> world": 9,
       "orders -> foundations": 6,
-      "orders -> world": 13,
+      "orders -> world": 19,
       "run -> foundations": 7,
       "run -> orders": 2,
       "run -> view": 1,
-      "run -> world": 34,
+      "run -> world": 39,
       "view -> brain": 2,
       "view -> foundations": 12,
       "view -> orders": 3,
       "view -> run": 2,
-      "view -> world": 4,
-      "world -> foundations": 60,
+      "view -> world": 5,
+      "world -> foundations": 70,
       "world -> orders": 2
     },
     "packages": {
@@ -1983,6 +2138,11 @@
           "file": "c1600/brain/house_memory.py",
           "layer": "brain",
           "about": "c1600/brain/house_memory.py -- what a model-driven house remembers"
+        },
+        "c1600.brain.run_log": {
+          "file": "c1600/brain/run_log.py",
+          "layer": "brain",
+          "about": "c1600/brain/run_log.py -- everything one play leaves behind, written as it goes."
         }
       },
       "c1600.buildings": {
@@ -1990,6 +2150,11 @@
           "file": "c1600/buildings/__init__.py",
           "layer": "world",
           "about": "buildings  --  Cartagena | Physical Asset Package"
+        },
+        "c1600.buildings.aljibe": {
+          "file": "c1600/buildings/aljibe.py",
+          "layer": "world",
+          "about": "c1600/buildings/aljibe.py  —  Cartagena | The cistern (aljibe), water's only stage"
         },
         "c1600.buildings.base": {
           "file": "c1600/buildings/base.py",
@@ -2198,15 +2363,35 @@
           "layer": "world",
           "about": "See c1600/__init__.py and docs/STRUCTURE.md."
         },
+        "c1600.systems.abasto": {
+          "file": "c1600/systems/abasto.py",
+          "layer": "world",
+          "about": "c1600/systems/abasto.py -- the obligado del abasto: the Cabildo auctions, for a term, the first right and the"
+        },
+        "c1600.systems.agua": {
+          "file": "c1600/systems/agua.py",
+          "layer": "world",
+          "about": "c1600/systems/agua.py -- the city's water: the year's rain, the cisterns and the water-carriers"
+        },
         "c1600.systems.cabildo": {
           "file": "c1600/systems/cabildo.py",
           "layer": "world",
           "about": "c1600/systems/cabildo.py -- the city council: seats, elections, motions, the Governor's veto (docs/POLITICS_DESIGN.md, P3)."
         },
+        "c1600.systems.censos": {
+          "file": "c1600/systems/censos.py",
+          "layer": "world",
+          "about": "c1600/systems/censos.py -- censos: the convent lends against a building (docs/PLAN_FLEET_WATER_ABASTO_CENSOS.md §5;"
+        },
         "c1600.systems.character": {
           "file": "c1600/systems/character.py",
           "layer": "world",
           "about": "c1600/systems/character.py -- who the head of a house is: two traits and one want (docs/GAME_CONCEPT.md, sections 15 and 17)."
+        },
+        "c1600.systems.fiel": {
+          "file": "c1600/systems/fiel.py",
+          "layer": "world",
+          "about": "c1600/systems/fiel.py -- the Fiel Ejecutor: the Cabildo's officer of the market (docs/PLAN_FLEET_WATER_ABASTO_CENSOS.md"
         },
         "c1600.systems.fleet": {
           "file": "c1600/systems/fleet.py",

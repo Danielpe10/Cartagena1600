@@ -13,6 +13,7 @@
 | Work on politics, favour, the Cabildo, debt | `POLITICS_DESIGN.md` |
 | Work on faith, the Holy Office, bondage and resistance | `SOCIETY_FAITH_INQUISITION.md` |
 | Know what the agents cost and how to cut it | `TOKEN_ECONOMY.md` |
+| Run a local model, or pick the next one to try | `LOCAL_MODELS.md` (Qwen4's server setup, what it measured, Western models that fit the laptop) |
 | Work on what an agent remembers and how it holds a purpose | `AGENT_MEMORY_DESIGN.md` (steps M0 and M1 built 2026-12-08; M2 to M4 not) |
 | Know which pull requests are open, what waits for Daniel and where the MVP stands | `STATUS_2026-12-13.md` |
 | Know what a full live game looks like today and where the MVP stands | `RUN_REVIEW_2026-12-08.md` (two live runs reviewed by cause against rule-only runs; the nine boxes) |
@@ -20,14 +21,17 @@
 | Understand a number in the economy or a money flow | `ECON_REVIEW_FINDINGS_2026-12-01.md` (bugs, flows, era, wages; supersedes older balance notes in `CLAUDE.md`) |
 | Change the economy, or judge a change to it | `ECONOMY_JOURNAL.md` (how to write an entry, the scorecard, the scoreboard) |
 | Understand what households buy, substitutes, or why the staples run short | `ECONOMY_REVIEW_2026-12-09.md` |
-| Work on the fleet's people, water, the abasto or censos | `PLAN_FLEET_WATER_ABASTO_CENSOS.md` (plan 2026-12-16, rulings E41-E44; step 1 in progress) |
+| Work on the fleet's people, water, the abasto or censos | `PLAN_FLEET_WATER_ABASTO_CENSOS.md` (plan 2026-12-16, rulings E41-E44, E52-E60; all four steps and the Fiel Ejecutor merged; water in the abasto, E60) |
 | Work on art, the map, the spectator view | `studio/README.md` (source of truth), `WORKSTREAM_ART.md` |
 | Work on the view of the city: what is built, what the 3D view still lacks of the isometric one, what comes next, the gates | `VISTA_PLAN.md` (the one plan since 2026-12-17, ruling V19: the 3D view is going to be the only view) |
 | How an effect of the isometric view was built, or the 3D view's first design and frame-rate work | `FX_PLAN.md`, `VISTA_3D_PLAN.md` (records; superseded as plans by `VISTA_PLAN.md`) |
+| Build block shapes for the 3D view, or make it draw faster | `studio/guides/GUIDE_block_shapes_that_read.md`, `studio/guides/GUIDE_fast_city_and_crowd.md` (drafts) |
+| Borrow a practice for the brain's model calls, or for how the studio, the crew and the game's agents are run | `GUIDE_model_patterns_for_us.md`, `GUIDE_running_our_agents.md` (drafts; ranked proposals, none built) |
 | Pick up the economy workstream's session log | `WORKSTREAM_ECONOMY_REVIEW.md` |
 | Know what groundwork comes before the next systems (gate, saved state, system registry) | `FOUNDATION_PLAN.md` |
 | Know which review agent to call (QA, versions, bridge, tracer, librarian, definitions, security) | `CREW.md`; their notes are in `docs/reviews/`; their rules in `crew/GUIDE.md` |
 | See the layers of the code, the rules between them and the known gaps | `ARCHITECTURE.md` (written 2026-12-05) |
+| Know how the tests, documents, branches and records are being split into three areas (core, agents, view) | `PARTITION_PLAN.md` (plan, 2026-12-18; nothing built) |
 | Know what Daniel has ruled and what is still open | `DECISIONS.md` (an index; each line names its source document) |
 | Know what a worker, a unit of a good and a turn stand for | `UNITS_AND_TIME.md` (ruled 2026-12-03; the evidence is in three notes in `reviews/`) |
 
@@ -48,22 +52,26 @@
 | `STATUS_2026-12-13.md` | Pull requests #45 to #68 consolidated: what merged, what is open and in what order to merge it, stale branches; ruling A27's three items; the MVP's nine boxes on 2026-12-13 | A dated status page; not kept current |
 | `AGENT_LITERATURE_REVIEW.md` | Two books on agents read against the game: what to take (frozen moments scored one decision at a time, a city lesson book, a judge, cooperation, memory by relevance), what is built, what does not apply | Review 2026-12-15. §2.1 built (`tools/agent_cases.py`); nothing else built; four rulings of Daniel's in §7, not yet in `DECISIONS.md` |
 | `TOKEN_ECONOMY.md` | Audit of what the agents cost and workplan T1-T7 (cache, wake gate, model tiers, cast tiers and director) | Audit 2026-12-02; T1 built |
+| `LOCAL_MODELS.md` | The local models: the laptop, how Qwen4 is served, what it measured, the next models to try and how to test one | Living; written 2026-12-17. None of the Western models in §5 has been tested yet |
 | `ECON_REVIEW_FINDINGS_2026-12-01.md` | Findings, dated | Frozen record of the economy review |
 | `HANDOFF_2026-12-10_economy.md` | Handoff of the economy work of 9–10 Dec: the PR stack and merge order, rulings, standing, next work, open items | Dated record, 2026-12-10 |
 | `NEEDS_DESIGN.md` | Needs satisfied by goods, on Victoria 3's model (E40): the scope, a draft needs table, the work N0 to N6 | Scope, 2026-12-09; not built; questions for Daniel in §7 |
 | `ECONOMY_JOURNAL.md` | The economy's journal: every change with its evidence (scorecards in `scriptoutputs/eval_econ_*.md`), the scoreboard against the targets | Living; started 2026-12-09. Write an entry for every change to the economy |
-| `PLAN_FLEET_WATER_ABASTO_CENSOS.md` | Plan: the fleet's people, water and cisterns, the abasto for any staple, censos from a convent (rulings E41-E44) | Plan, 2026-12-16; step 1 in progress on branch `fleet-people` |
+| `PLAN_FLEET_WATER_ABASTO_CENSOS.md` | Plan: the fleet's people, water and cisterns, the abasto for any staple, censos from a convent (rulings E41-E44) | Plan, 2026-12-16; all four steps merged (PRs #95, #99, #100, #101); the Fiel Ejecutor merged 2026-12-18 (PR #105; E54-E58); the obligado in a guild ruled (E59); water the abasto's second row, with two prices (E60) |
 | `ECONOMY_REVIEW_2026-12-09.md` | Review of demand: substitution, the staples, why one seller of a staple wins, licences (E38) | Written 2026-12-09; substitution and the staple works' output built (E37); licences ruled, not built |
 | `FOUNDATION_PLAN.md` | Review and plan: the project as a software factory, steps 0-6 | Written 2026-12-03. Steps 0 and 1 are on `main`. Step 1's corrections are on branch `foundation-step1-fixes` and step 4 (the crew) is on branch `crew`; neither is on `main` yet (2026-12-03). Steps 2, 3, 5 and 6 not started |
 | `WORKSTREAM_ECONOMY_REVIEW.md` | Brief and session log (Workstream A) | Open |
 | `WORKSTREAM_ART.md` | Brief (Workstream B) | Open |
 | `FX_PLAN.md` | Plan: motion, weather and sound in the stream view, five stages with gates | Written 2026-12-07; stage 1 on branch `fx-1`, approved by Daniel 2026-12-07, not yet on `main`. **Superseded as a plan 2026-12-17 by `VISTA_PLAN.md`; kept as a record; all its branches are on `main`** |
 | `HANDOFF_2026-12-14_vista_3d.md` | Handoff of the 3D view to the other laptop: how it works, where it stands, the concept picture's state, next steps, traps | Dated record, 2026-12-14; where it and the plan differ, the plan is the later word |
+| `HANDOFF_2026-12-17_abasto.md` | Handoff of the fleet's people (step 1, merged) and the abasto (step 3): how the abasto works, the evidence, open questions, next work (water, censos, the Fiel Ejecutor), traps | Dated record, 2026-12-17; where it and the plan differ, the plan is the later word |
 | `HANDOFF_2026-12-17_vista_3d.md` | Handoff of the 3D view after the session of 2026-12-16: what is built through step 2.6, the shadow work, what is open and in what order, Daniel's rulings of the day, traps | Dated record, 2026-12-17 |
 | `shots/vista3d/<date>/` | The 3D view's record, one folder a day of work: fixed views before and after, Daniel's own screenshots, the frame-time result files, and a `README.md` saying what each shows | Kept since 2026-12-15 by Daniel's word (plan, gate 6) |
 | `VISTA_3D_PLAN.md` | Plan: a second view of the city in 3D blocks, in the browser; four levels down to the inside of a house; stages 0-5 with gates; who does what (Claude, SJinn, Gemini, the local model, Grok) | Written 2026-12-14 on branch `vista-3d`; updated 2026-12-15. Stage 1 built (`/vista3d`); the concept picture approved for buildings and light only; studio QA, twice: ship with fixes, as a preview; frame rate measured and below the target (§13); Q1 to confirm, Q6 to Q10 open. **Superseded as a plan 2026-12-17 by `VISTA_PLAN.md`; kept as a record** |
 | `VISTA_PLAN.md` | The one plan for the view: rulings in force, what the 3D view is made of and where it stands, what the isometric view does that it does not, the work in order (A to F), gates, questions for Daniel | Written 2026-12-17, the day of ruling V19; statements about what is built were read from code and git, not tested again |
 | `studio/README.md`, `studio/crew/qc.md` | Art studio rules and QA | Source of truth for visual work |
+| `studio/guides/GUIDE_block_shapes_that_read.md`, `studio/guides/GUIDE_fast_city_and_crowd.md` | Working guides for the 3D view, restated in our own words from three books: shapes built from boxes that read at a distance; what to measure and what to try for frame rate and the crowd | Drafts written 2026-12-15; not approved by Daniel; nothing in them was measured or built. They name files that are on branch `vista-3d` and not yet on `main` |
+| `GUIDE_model_patterns_for_us.md`, `GUIDE_running_our_agents.md` | Working guides from two books: patterns for model calls against what the brain does; how the studio, the crew and the game's agents are run, with ranked proposals | Drafts written 2026-12-15; not approved by Daniel; statuses judged from reading the code, nothing run |
 | `CREW.md` | Who the seven review agents are and when to call each | Written 2026-12-03 |
 | `DECISIONS.md` | Index of Daniel's rulings and open questions, each with its source | Collected and corrected 2026-12-03; Daniel's rulings of that day added; not yet read through by Daniel as a whole |
 | `docs/reviews/` | The crew's notes, one file per review, named `YYYY-MM-DD_<agent>_<topic>.md` (one older note, `QA_2026-12-03_steps_0_1.md`, predates the pattern) | One note per review; a later note corrects an earlier one |
@@ -84,6 +92,7 @@
 | `logs/` | Run logs, `decisions.jsonl` | Git-ignored |
 | `docs/archive/` | The four April 2026 write-ups (`Cartagena1600_DevArticle_Apr2026.docx` and `_v2`, `cartagena_econ_analysis.docx` and `_v2`) and `claude-outputs/`, preview images from art sessions | Moved from the root on 2026-12-05 (`STRUCTURE.md`, phase 0). They predate the agent work |
 | `STRUCTURE.md` | Where code, data and documents live; where a new file goes; the `c1600` package and its layers; old name → new place | Read before adding a module. The layers are also in `studio/ontology.json` (`code_layout`), generated |
+| `PARTITION_PLAN.md` | Plan: three areas in one repository. Tests and CI by area, the view on a recorded run, documents by area, branches pruned, records in a sibling repository; the large functions last | Plan 2026-12-18, ruled (C16 to C19); nothing built |
 
 ## Proposed tidy-up (not done; do it when the working tree is quiet)
 

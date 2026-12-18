@@ -72,31 +72,113 @@ def _engine_methods() -> dict:
     return {n.name: n for n in cls.body if isinstance(n, ast.FunctionDef)}
 
 
+def _all_modules() -> list:
+    """Every module of the game package, as a path from the root with forward slashes."""
+    out = []
+    for d, _, files in os.walk(os.path.join(ROOT, "c1600")):
+        out += [os.path.relpath(os.path.join(d, f), ROOT).replace(os.sep, "/") for f in files if f.endswith(".py")]
+    return sorted(out)
+
+
 def _class_homes() -> dict:
-    """Class name -> the file that defines it."""
+    """Class name -> the file that defines it, over the whole package."""
     homes = {}
-    for path in STATE_MODULES:
-        if os.path.exists(os.path.join(ROOT, path)):
-            for n in _tree(path).body:
-                if isinstance(n, ast.ClassDef):
-                    homes.setdefault(n.name, path)
+    for path in _all_modules():
+        for n in _tree(path).body:
+            if isinstance(n, ast.ClassDef):
+                homes.setdefault(n.name, path)
     return homes
+
+
+def _functions(tree):
+    """(name, node) for every module-level function and every method, a method named Class.method."""
+    for n in tree.body:
+        if isinstance(n, ast.FunctionDef):
+            yield n.name, n
+        elif isinstance(n, ast.ClassDef):
+            for m in n.body:
+                if isinstance(m, ast.FunctionDef):
+                    yield "{}.{}".format(n.name, m.name), m
+
+
+def _engine_imports() -> dict:
+    """Alias -> module path, for `from c1600.x import y as _y` in engine.py."""
+    out = {}
+    for n in _tree("c1600/sim/engine.py").body:
+        if isinstance(n, ast.ImportFrom) and (n.module or "").startswith("c1600"):
+            for a in n.names:
+                path = "{}/{}.py".format(n.module.replace(".", "/"), a.name)
+                if os.path.exists(os.path.join(ROOT, path)):
+                    out[a.asname or a.name] = path
+    return out
 
 
 def systems_map() -> dict:
     methods, homes = _engine_methods(), _class_homes()
 
-    # what the engine holds: self.X = SomeClass(...) in __init__
+    # what the engine holds: self.X = SomeClass(...) in __init__, also through a module
+    # (_laurels.Ledgers()), a class method (PlayerDirectives.default()), a function whose
+    # return is annotated with a class (_censos.found() -> CensoBook), or an `a if c else None`.
+    aliases = _engine_imports()
+
+    def made(value, home=None):
+        """(class, file) a call makes, else None."""
+        if isinstance(value, ast.IfExp):
+            return made(value.body, home) or made(value.orelse, home)
+        if not isinstance(value, ast.Call):
+            return None
+        f = value.func
+        if isinstance(f, ast.Name):
+            if home and any(isinstance(c, ast.ClassDef) and c.name == f.id for c in _tree(home).body):
+                return f.id, home
+            return (f.id, homes[f.id]) if f.id in homes else None
+        if isinstance(f, ast.Attribute) and isinstance(f.value, ast.Name):
+            mod = aliases.get(f.value.id)
+            if mod:
+                for n in _tree(mod).body:
+                    if isinstance(n, ast.ClassDef) and n.name == f.attr:
+                        return f.attr, mod
+                    if (isinstance(n, ast.FunctionDef) and n.name == f.attr and isinstance(n.returns, ast.Name)
+                            and n.returns.id in homes):
+                        return n.returns.id, homes[n.returns.id]
+            if f.value.id in homes:
+                return f.value.id, homes[f.value.id]
+        return None
+
     books = {}
     for n in ast.walk(methods["__init__"]):
-        if isinstance(n, (ast.Assign, ast.AnnAssign)) and isinstance(n.value, ast.Call):
+        if isinstance(n, (ast.Assign, ast.AnnAssign)) and n.value is not None:
             targets = n.targets if isinstance(n, ast.Assign) else [n.target]
-            f = n.value.func
-            cname = f.attr if isinstance(f, ast.Attribute) else getattr(f, "id", None)
+            got = made(n.value)
             for t in targets:
-                if (isinstance(t, ast.Attribute) and isinstance(t.value, ast.Name) and t.value.id == "self"
-                        and cname in homes and t.attr not in books):
-                    books[t.attr] = {"class": cname, "defined_in": homes[cname]}
+                if (got and isinstance(t, ast.Attribute) and isinstance(t.value, ast.Name) and t.value.id == "self"
+                        and t.attr not in books):
+                    books[t.attr] = {"class": got[0], "defined_in": got[1]}
+    # a book another of the engine's methods puts on it (self.player = PlayerCasa(...) in add_player)
+    for mname, m in methods.items():
+        if mname == "__init__":
+            continue
+        for n in ast.walk(m):
+            if isinstance(n, (ast.Assign, ast.AnnAssign)) and n.value is not None:
+                got = made(n.value)
+                for t in (n.targets if isinstance(n, ast.Assign) else [n.target]):
+                    if (got and isinstance(t, ast.Attribute) and isinstance(t.value, ast.Name) and t.value.id == "self"
+                            and t.attr not in books):
+                        books[t.attr] = {"class": got[0], "defined_in": got[1], "attached": "by engine.{}()".format(mname)}
+    # a book its own module puts on the engine the first time it is asked for (sim.X = Book())
+    for path in _all_modules():
+        if path == "c1600/sim/engine.py":
+            continue
+        for fname, fn in _functions(_tree(path)):
+            for n in ast.walk(fn):
+                if not isinstance(n, ast.Assign):
+                    continue
+                got = made(n.value, path)
+                for t in n.targets:
+                    if (got and isinstance(t, ast.Attribute) and isinstance(t.value, ast.Name) and t.value.id == "sim"
+                            and t.attr not in books):
+                        books[t.attr] = {"class": got[0], "defined_in": got[1],
+                                         "attached": "on first use, by {} {}()".format(path, fname)}
 
     # the order of a turn: first call of each self.<book>.<method>() and each self._step() in run_turn
     order = []
@@ -133,17 +215,27 @@ def systems_map() -> dict:
         return None
 
     keys = {}
-    def note(key, value, where):
-        entry = keys.setdefault(key, {"set_in": "engine." + where, "from": []})
-        for a in _self_attrs(value):
-            if a in held and a not in entry["from"]:
-                entry["from"].append(a)
-    for name, m in methods.items():
+    def note(key, value, where, engine=True):
+        if engine:
+            entry = keys.setdefault(key, {"set_in": "engine." + where, "from": []})
+            for a in _self_attrs(value):
+                if a in held and a not in entry["from"]:
+                    entry["from"].append(a)
+        elif key not in keys:                    # a key only a system module writes
+            keys[key] = {"set_in": where, "from": []}
+        else:                                    # another writer of the key: its module, once
+            mod = where.split(" ")[0]
+            if not keys[key]["set_in"].startswith(mod):
+                also = keys[key].setdefault("also_set_in", [])
+                if mod not in also:
+                    also.append(mod)
+
+    def scan(m, name, engine=True):
         writes = [x for x in ast.walk(m) if isinstance(x, (ast.Assign, ast.AnnAssign, ast.AugAssign, ast.Expr))]
         for n in sorted(writes, key=lambda x: (x.lineno, x.col_offset)):
             if isinstance(n, ast.Expr):
                 if isinstance(n.value, ast.Call) and log_key(n.value.func) is not None:
-                    note(log_key(n.value.func), n.value, name)
+                    note(log_key(n.value.func), n.value, name, engine)
                 continue
             if n.value is None:
                 continue
@@ -152,9 +244,21 @@ def systems_map() -> dict:
                 if isinstance(t, ast.Name) and t.id == "turn_log" and isinstance(n.value, ast.Dict):
                     for k, v in zip(n.value.keys, n.value.values):
                         if isinstance(k, ast.Constant):
-                            note(k.value, v, name)
+                            note(k.value, v, name, engine)
                 elif log_key(t) is not None:
-                    note(log_key(t), n.value, name)
+                    note(log_key(t), n.value, name, engine)
+        for n in ast.walk(m):                    # turn_log.setdefault("key", ...): the key is written through what it returns
+            if (isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr == "setdefault"
+                    and isinstance(n.func.value, ast.Name) and n.func.value.id == "turn_log"
+                    and n.args and isinstance(n.args[0], ast.Constant)):
+                note(n.args[0].value, n, name, engine)
+    for name, m in methods.items():
+        scan(m, name)
+    # keys the systems write into the log they are handed (abasto, agua, fiel, muralla, ...)
+    for path in _all_modules():
+        if path != "c1600/sim/engine.py":
+            for fname, fn in _functions(_tree(path)):
+                scan(fn, "{} {}()".format(path, fname), engine=False)
 
     # state outside the engine
     saved = open(os.path.join(ROOT, "c1600/sim/worldstate.py"), encoding="utf-8").read() if os.path.exists(os.path.join(ROOT, "c1600/sim/worldstate.py")) else ""
@@ -207,10 +311,17 @@ def systems_map() -> dict:
             state[path] = {k: {"kind": v, "put_back_by": put_back_by(k, setters.get(k, []))} for k, v in sorted(found.items())}
 
     return {
-        "engine_holds": {"defined_in": "c1600/sim/engine.py SimEngine.__init__ (self.X = Class(...))", "items": books},
+        "engine_holds": {"defined_in": "c1600/sim/engine.py SimEngine.__init__ (self.X = Class(...)), and a book a "
+                                       "system module attaches on first use (sim.X = Class(...)) or another engine "
+                                       "method sets (add_player), with 'attached'",
+                         "items": books},
         "turn_order": {"defined_in": "c1600/sim/engine.py SimEngine.run_turn, first call of each step, in source order",
                        "items": order},
         "turn_log_keys": {"defined_in": "c1600/sim/engine.py: the turn_log dict and every turn_log[key] = ...; "
+                                        "a key a system module writes into the log it is handed is set_in that "
+                                        "module, and 'also_set_in' names other modules that write a key; a write "
+                                        "counts when it goes through the name turn_log (=, [key] =, .append, "
+                                        ".setdefault), not through another name; "
                                         "'from' lists what the engine holds that is read where the key is written "
                                         "(directly; a value passed through a local name is not followed)",
                           "items": keys},
@@ -251,6 +362,8 @@ def build() -> dict:
     for btype, key in stage_key.items():
         for c in R.CHAINS:
             good = getattr(c, key)
+            if btype != "farm" and c.intermediate == c.raw:      # a one-stage chain (water): a farm and nothing after it
+                continue
             building_kinds[f"{btype}:{c.name}"] = {
                 "building_type": btype, "chain": c.name, "makes": good,
                 "name_es": (R.place_es(btype, c.name) or (None,))[0],      # what a house reads and may write in an order
@@ -402,7 +515,7 @@ def problems(onto: dict) -> list:
     for a, d in onto["archetypes"]["items"].items():
         if d["sprite_kind"] and chars and d["sprite_kind"] not in chars:
             out.append(f"archetype '{a}': sprite kind '{d['sprite_kind']}' not in static/characters.json")
-    prompt_verbs = set(re.findall(r"\b([A-Z]{3,8})\b", brain.action_grammar()))
+    prompt_verbs = set(re.findall(r"\b([A-Z]{3,12})\b", brain.action_grammar()))   # 12: OVERCHARGE has 10 letters
     if prompt_verbs != set(onto["order_verbs"]["items"]):
         out.append(f"order verbs differ: table {sorted(onto['order_verbs']['items'])} vs prompt {sorted(prompt_verbs)}")
     world = json.load(open(os.path.join(ROOT, "studio", "world.json"), encoding="utf-8")).get("house_buildings", {})

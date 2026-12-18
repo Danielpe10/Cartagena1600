@@ -27,7 +27,7 @@ def test_the_table_names_real_goods_and_every_class_has_amounts_for_real_needs()
             assert g in BASE_PRICES and 0 < w <= 1.0, (n, g)
     for c in needs.CLASSES:
         assert config.NEEDS_AMOUNT[c] and set(config.NEEDS_AMOUNT[c]) <= set(config.NEEDS), c
-    assert needs.needs_of("poor")[0] == "basic_food"      # basic food is bought first
+    assert needs.needs_of("poor")[:2] == ["water", "basic_food"]      # water, then basic food, is bought first (agua.py)
     assert set(config.NEEDS_FLOOR) <= set(config.NEEDS)
     assert config.NEEDS_DEMAND is False                   # off until it buys (N2)
 
@@ -118,7 +118,12 @@ def test_what_is_recorded_is_this_turns_needs_at_this_turns_prices_and_events(mo
     e.town.consumer_demand(demand_mult=1.0, market=_Prices(1.0))
     first = {c: dict(v) for c, v in e.town.needs_asked.items()}
     e.town.consumer_demand(demand_mult=0.5, market=_Prices(2.0))
-    assert e.town.needs_asked == needs.asked(e.town, _Prices(2.0), 0.5, e.town.needs_avail) != first
+    want = needs.asked(e.town, _Prices(2.0), 0.5, e.town.needs_avail)
+    if config.WATER_ON:       # water keeps its own amount, not the turn's events (agua.py; QA round 2, F16)
+        assert sum(v.get("water", 0.0) for v in e.town.needs_asked.values()) == pytest.approx(e.town._last_demand["water"], abs=0.05)
+        want = {c: {n: q for n, q in v.items() if n != "water"} for c, v in want.items()}
+    got = {c: {n: q for n, q in v.items() if n != "water" or not config.WATER_ON} for c, v in e.town.needs_asked.items()}
+    assert got == want != first
     assert e.town.needs_asked["high"]["fine_goods"] == pytest.approx(
         first["high"]["fine_goods"] * 0.5 * 2 ** config.NEEDS["fine_goods"]["elasticity"], rel=1e-3)
 
@@ -133,7 +138,7 @@ def test_each_class_is_counted_by_its_own_people():
     assert now["high"]["fine_drink"] == pytest.approx(4.0 * base["high"]["fine_drink"], rel=1e-3)
 
 
-def test_the_price_index_reads_only_goods_of_the_era_and_only_basic_food_has_a_floor():
+def test_the_price_index_reads_only_goods_of_the_era_and_only_basic_food_and_water_have_a_floor():
     e = _engine()
     allowed = e.town.allowed_goods
     assert "rum" not in allowed and "molasses" in allowed
@@ -142,12 +147,13 @@ def test_the_price_index_reads_only_goods_of_the_era_and_only_basic_food_has_a_f
     base, ruin = needs.asked(e.town, None), needs.asked(e.town, _Prices(1e6))
     for c in needs.CLASSES:
         for n, v in ruin[c].items():
-            assert (v == pytest.approx(0.30 * base[c][n], rel=1e-3)) if n == "basic_food" else (v < 0.05 * base[c][n]), (c, n)
+            floor = {"basic_food": 0.30, "water": 0.60}.get(n)                 # water: WATER_DEMAND_FLOOR (agua.py)
+            assert (v == pytest.approx(floor * base[c][n], rel=1e-3)) if floor else (v < 0.05 * base[c][n]), (c, n)
 
 
 def test_a_class_buys_its_needs_in_the_tables_order():
-    assert needs.needs_of("middle") == ["basic_food", "good_food", "simple_clothing", "fine_clothing", "drink", "tobacco"]
-    assert needs.needs_of("high") == ["basic_food", "good_food", "fine_clothing", "drink", "fine_drink", "tobacco", "fine_goods"]
+    assert needs.needs_of("middle") == ["water", "basic_food", "good_food", "simple_clothing", "fine_clothing", "drink", "tobacco"]
+    assert needs.needs_of("high") == ["water", "basic_food", "good_food", "fine_clothing", "drink", "fine_drink", "tobacco", "fine_goods"]
 
 
 # --------------------------------------------------------------------------- N2: buying by need

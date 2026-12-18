@@ -1957,7 +1957,9 @@ function drawClouds(dt, p, vx0, vx1, vy0, vy1) {
 /* ───────────────────────── smoke (docs/FX_PLAN.md, stage 2) ─────────────────────────
    Smoke rises where the simulation lit a fire this turn.  The server lists the houses whose mill or workshop made
    something over a fire (spectate.py _smoke: the good, dark or pale smoke, and how much); each plume comes out of
-   the roof nearest that house's home, the bakery for bread, the still for rum and so on when one stands close by.
+   the roof nearest the tile its building stands on (`at`: the home of the house that held it first, so a building
+   bought at a remate smokes where it stood) or, without one, nearest the house's home; the bakery for bread, the
+   still for rum and so on when one stands close by.
    After the 1586 fire the scorched and ruined blocks smoulder for the first few turns (ART_ACT1_ASHES.md).  Every
    puff drifts with the same wind as the trees, more the higher it rises. */
 const SMOKE_MAX = 900, SMOKE_ASH = 280, SMOULDER_TURNS = 4, SMOKE_NEAR = 14;
@@ -2031,8 +2033,9 @@ function setSmoke(s) {
   const taken = new Set();
   for (const sm of s.smoke || []) {
     const a = actors.get(sm.name);
-    if (!a || !a.home) continue;
-    const b = chimneyNear(a.home[0], a.home[1], sm.good, taken);
+    const at = sm.at || (a && a.home);                         // where the building stands, else the house's home
+    if (!at) continue;
+    const b = chimneyNear(at[0], at[1], sm.good, taken);
     if (!b) continue;                                          // no roof near (a kiln out in the fields): no kiln sprite yet, so no smoke from bare ground
     taken.add(b);
     const [x, y] = roofTop(b);

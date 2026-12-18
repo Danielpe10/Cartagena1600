@@ -28,9 +28,13 @@ What is new for Cartagena:
     player uses.  Set CEREBRO_ACTIONS=0 for commentary only.
 
 Environment (or a .env file in the project root):
-  CEREBRO_PROVIDER   gemini | xai | anthropic | offline   (default: first key found)
+  CEREBRO_PROVIDER   gemini | xai | anthropic | local | offline   (default: first key found; local only when asked)
   GOOGLE_API_KEY / XAI_API_KEY / ANTHROPIC_API_KEY
   CEREBRO_MODEL      model id override
+  CEREBRO_THINKING   anthropic: off | adaptive (unset: the model's default); CEREBRO_EFFORT low..max
+  CEREBRO_PERSONA    plain: every house is told one neutral "Who:" line in place of its archetype's (a test setting)
+  CEREBRO_MAX_TOKENS anthropic answer room (default 1200 with thinking off, 16000 otherwise)
+  CEREBRO_PRICE_IN / _CACHED / _OUT   USD per 1M tokens for the spend ledger (default: grok-4.20's)
   CEREBRO_SPEAKERS   speakers per turn (default 4)
   CEREBRO_LANG       language of the VOICE line (default "Spanish")
 
@@ -158,6 +162,7 @@ GOOD_ES = {
     "fired_brick": "ladrillo", "piedra": "piedra", "cal": "cal", "teja": "teja",
     "fine_linen": "lino fino", "wine_cask": "vino",
     "paper_bundle": "papel",
+    "water": "agua",
 }
 
 # Engine archetype label -> who this person is.  Kept short: persona is
@@ -196,6 +201,26 @@ PERSONAS = {
 }
 
 DEFAULT_PERSONA = "Trader of Cartagena de Indias. Practical, guarded, reckons everything in pesos."
+PLAIN_LABEL = "Trader"
+
+
+def plain_persona() -> bool:
+    """CEREBRO_PERSONA=plain: every trading house is told the same neutral line in place of its archetype's, so a
+    run can tell what the model does from what its role asks of it. The Governor's line and the head's own
+    character (traits and want) are left as they are."""
+    return (os.environ.get("CEREBRO_PERSONA") or "").strip().lower() == "plain"
+
+
+def persona_for(archetype: str) -> str:
+    """The "Who:" words for a house of this archetype."""
+    if plain_persona() and archetype != "Gobernador":
+        return DEFAULT_PERSONA
+    return PERSONAS.get(archetype, DEFAULT_PERSONA)
+
+
+def who_label(archetype: str) -> str:
+    """The archetype's name as the house is shown it."""
+    return PLAIN_LABEL if plain_persona() and archetype != "Gobernador" else archetype
 
 # Sprite the spectate view should use for each archetype.
 SPRITE_KIND = {
@@ -467,6 +492,7 @@ def build_city_context(tl: dict) -> Dict[str, Any]:
     attacked = sum(1 for f in fleets if f.get("attack_log"))
 
     return {
+        "agua": tl.get("agua"),                 # the cisterns and the water-carriers (agua.py), if the world has water
         "turn": tl.get("turn", 0),
         "population": int(_num(town, "population")),
         "tier": town.get("tier_name", "city"),
@@ -560,7 +586,7 @@ def build_agent_context(agent: dict, tl: dict) -> Dict[str, Any]:
         "archetype": archetype,
         "kind": "mercader" if agent.get("agent_type") == "merchant" and archetype not in SPRITE_KIND
                 else SPRITE_KIND.get(archetype, "mercader"),
-        "persona": PERSONAS.get(archetype, DEFAULT_PERSONA),
+        "persona": persona_for(archetype),
         "trade": "; ".join(trade_parts) or ("ship-owning merchant" if agent.get("agent_type") == "merchant" else "trader"),
         "treasury": _treasury_desc(gold, cost, bankrupt),
         "flow": _flow_desc(flow, rev),
@@ -971,6 +997,7 @@ def build_unified_prompt(city: dict, speakers: List[dict], memory: Dict[str, deq
     lines.append("=" * 80)
     lines.append("City:             {} of {:,} souls".format(city["tier"], city["population"]))
     lines.extend(_calendar_outlook(city["turn"]))
+    lines.extend(_water_line(city.get("agua")))
     lines.append("Contentment of the city: {}".format(city["happiness"]))
     lines.append("Free to hire:     {:,} (living on their own account, on no house's payroll)".format(city["idle_workers"]))
     lines.append("Crown:            sales tax {}, treasury {}".format(city["tax"], city["treasury"]))
@@ -991,7 +1018,7 @@ def build_unified_prompt(city: dict, speakers: List[dict], memory: Dict[str, deq
     lines.append("=" * 80)
     for sp in speakers:
         lines.append("### {}".format(sp["name"]))
-        lines.append("Who:        {} -- {}".format(sp["archetype"], sp["persona"]))
+        lines.append("Who:        {} -- {}".format(who_label(sp["archetype"]), sp["persona"]))
         lines.append("Business:   {}".format(sp["trade"]))
         lines.append("Money:      {}".format(sp["treasury"]))
         lines.append("This turn:  {}".format(sp["flow"]))
@@ -1238,8 +1265,8 @@ def _orders_phrase() -> str:
 MAX_MESSAGES_PER_DECISION = 2   # must equal agent_actions.MAX_MESSAGES
 # Cost guard (tests/test_sim.py): the most one briefing and one answer schema may weigh, in tokens
 # (estimated at 4 characters each). A new tab must fit inside, or something else must give way.
-BRIEFING_TOKEN_BUDGET = 9000     # a bound, not a sample (QA 2026-12-04, finding 4): every list a briefing reads is capped in config (BRIEFING_MAX_OPEN_OFFERS, _DEBTS, _CASES, _RECORDS, _NAMES; the letters' 3 answers and 3 words; the partners' 4), and the worst case -- tests/test_sim.py, test_the_briefing_with_every_list_full_stays_inside_its_budget: the 1586 start with every cast building razed or damaged, a stretch of the wall cried all run, offers from 12 houses with the longest words, and every capped list filled far past its cap with the longest names -- measured 8271 on seed 1700 when written (2026-12-04); on 2026-12-08, with the council, the head's want and the ledgers shown to a seated cast house, the test measures 8911: 1% is left, so the next tab must take its room from another. Even caps of 1 leave it at 7666: most of the bound is the letters (3 offers, 3 answers, 3 words of up to 220 characters) and the fixed sections. Was 7000 over a sample with the debts, cases and gremio lists uncapped (45 open debts measured 7439), and 6000 before that.
-SCHEMA_TOKEN_BUDGET = 1450       # 1100, +150 for the intel forms (SPY, INTEL, claims), +100 for loans, gifts and debts (politics.py), +100: the worst case above (BID fields while a stretch is cried, the capped offer refs) measures 1352; 1450 leaves 7%; cached
+BRIEFING_TOKEN_BUDGET = 10000    # 2026-12-18 (water in the abasto, abasto.py; QA loose-ends, F1): 9800 -> 10000. The worst case missed the abasto: a house may found a cistern and the meat mill, and while it holds both contracts and they are cried again its briefing carries two contract lines and two bid lines (meat alone measured 9828 on main). The bound now has them (tests/test_sim.py, _abasto_for_the_bound): 9979, 9905 after the four lines were trimmed; with none of them about 9730. 95 tokens (0.95%) are left. Before, 2026-12-18 (the Fiel Ejecutor, fiel.py): 9600 -> 9800. The worst case now carries his three lines at their longest (a tasa on every good, so an OVERCHARGE with FIEL_BRIEF_MAX caps; the newest open acta's BRIBE, the others counted in it; INSPECT with FIEL_BRIEF_MAX sellers, the house the only regidor so it holds the office on every turn of the bound: QA 2026-12-18, F3): 9697, after the lines were trimmed (they measured 9798 untrimmed, before the bound held the office every turn). 1.0% is left. Before, 2026-12-17 (censos, censos.py; QA F1): 9350 -> 9600. The convent's lines are capped (CENSO_BRIEF_MAX censos with their REDIMIR, the rest in one line; CENSO_OFFER_MAX remates) and the worst case carries them at their longest (every cast building pledged, ruins too, interest unpaid; more remates open than shown): 9476 with them, 9326 without; trimmed from 9503 by telling each censo once. Caps of 1 would still measure ~9380. 1.3% is left. Before, 2026-12-17 (water, agua.py; QA F5): 9000 -> 9350. The worst case's news was a sample (1 to 3 of the 6 a briefing keeps); the test now fills it to the cap, and measures 9209 without water (so 9000 was not a bound on main either) and 9240 with it (the water line, ~20 tokens): 1% is left. A bound, not a sample (QA 2026-12-04, finding 4): every list a briefing reads is capped in config (BRIEFING_MAX_OPEN_OFFERS, _DEBTS, _CASES, _RECORDS, _NAMES; the letters' 3 answers and 3 words; the partners' 4), and the worst case -- tests/test_sim.py, test_the_briefing_with_every_list_full_stays_inside_its_budget: the 1586 start with every cast building razed or damaged, a stretch of the wall cried all run, offers from 12 houses with the longest words, and every capped list filled far past its cap with the longest names -- measured 8271 on seed 1700 when written (2026-12-04); on 2026-12-08, with the council, the head's want and the ledgers shown to a seated cast house, the test measures 8911: 1% is left, so the next tab must take its room from another. Even caps of 1 leave it at 7666: most of the bound is the letters (3 offers, 3 answers, 3 words of up to 220 characters) and the fixed sections. Was 7000 over a sample with the debts, cases and gremio lists uncapped (45 open debts measured 7439), and 6000 before that.
+SCHEMA_TOKEN_BUDGET = 1550       # 2026-12-18 (the Fiel Ejecutor, fiel.py; QA F3): 1500 -> 1550. OVERCHARGE, INSPECT and BRIBE in the verb list take the worst case from 1457 to 1493; 1550 leaves 3.7%. Before, 2026-12-17 (censos, censos.py): 1450 -> 1500. The worst case measured 1449 with water and before censos; with them (CENSO and REDIMIR in the verb list, the pledged places in where, CENSO_OFFER_MAX remates in the obras list), the briefing's worst case, which now reaches REDIMIR and the remates (QA 2026-12-17, F5), measures 1457. 1500 leaves 3%. Before: 1100, +150 for the intel forms (SPY, INTEL, claims), +100 for loans, gifts and debts (politics.py), +100: the worst case above (BID fields while a stretch is cried, the capped offer refs) measures 1352; 1450 leaves 7%; cached
 
 
 def parse_json_decision(raw: str) -> Optional[dict]:
@@ -1319,6 +1346,15 @@ def _glossary():
         sys.path.insert(0, ROOT)
     from c1600.sim import glossary
     return glossary
+
+
+def _water_line(rec) -> List[str]:
+    """How full the cisterns are and how long to the rains (agua.py; plan step 2), for every house."""
+    try:
+        from c1600.systems import agua
+        return agua.briefing_line(rec)
+    except Exception:
+        return []
 
 
 def _calendar_outlook(turn: int) -> List[str]:
@@ -1539,8 +1575,11 @@ def call_gemini(prompt: str, model: str, schema: Optional[dict] = None) -> str:
 
 _xai_model_cache: List[str] = []
 
-# Tokens of the most recent model call: {"in": n, "out": n, "model": id}. Filled by
-# providers that report usage (xai today); read by Cerebro for the spend ledger.
+# Tokens of the most recent model call: {"in": n, "out": n, "reasoning": n, "cached": n, "model": id, "stop": why}.
+# Filled by the providers that report usage (xai, anthropic, local); read by Cerebro for the spend ledger.
+# "stop" is the provider's own word for why the answer ended ("length" / "max_tokens": cut off; "refusal").
+# "thinking" is the thinking text when the provider returns it (kept for the run's record only: it is never
+# read back into play), and "timings" a local server's own speeds.
 LAST_USAGE: Dict[str, Any] = {}
 
 
@@ -1575,17 +1614,59 @@ def call_xai(prompt: str, model: str, schema: Optional[dict] = None) -> str:
     LAST_USAGE.update({"in": int(u.get("prompt_tokens", 0) or 0),
                        "out": int(u.get("completion_tokens", 0) or 0) + reasoning,
                        "reasoning": reasoning, "model": model,
-                       "cached": int(((u.get("prompt_tokens_details") or {}).get("cached_tokens", 0)) or 0)})
+                       "cached": int(((u.get("prompt_tokens_details") or {}).get("cached_tokens", 0)) or 0),
+                       "stop": d["choices"][0].get("finish_reason") or "",
+                       "thinking": str(d["choices"][0]["message"].get("reasoning_content") or "")})
     return d["choices"][0]["message"]["content"].strip()
+
+
+def _anthropic_thinking(model: str) -> dict:
+    """CEREBRO_THINKING and CEREBRO_EFFORT as the Messages API takes them; nothing set leaves the model's own default.
+
+    CEREBRO_THINKING: off | adaptive.  Off is "disabled", except on Sonnet 5.5, which refuses that and turns
+    thinking off with "between_tools". Opus 5.5 and Fable cannot turn thinking off at all: give them a low effort.
+    CEREBRO_EFFORT: low | medium | high | xhigh | max (output_config.effort).  Off on Haiku 5.5 and Sonnet 5.5
+    holds only at effort high or below."""
+    mode = (os.environ.get("CEREBRO_THINKING") or "").strip().lower()
+    effort = (os.environ.get("CEREBRO_EFFORT") or "").strip().lower()
+    out: Dict[str, Any] = {}
+    if mode == "off":
+        out["thinking"] = {"type": "between_tools" if "sonnet-5-5" in model else "disabled"}
+    elif mode == "adaptive":
+        out["thinking"] = {"type": "adaptive"}
+        # CEREBRO_THINKING_DISPLAY=summarized asks for a summary of the thinking with the answer (billed the same);
+        # unset, the request is as it always was and the thinking comes back empty.
+        show = (os.environ.get("CEREBRO_THINKING_DISPLAY") or "").strip().lower()
+        if show:
+            out["thinking"]["display"] = show
+    if effort:
+        out["output_config"] = {"effort": effort}
+    return out
 
 
 def call_anthropic(prompt: str, model: str, schema: Optional[dict] = None) -> str:
     key = os.environ.get("ANTHROPIC_API_KEY", "")
+    extra = _anthropic_thinking(model)
+    # Thinking is billed as output and counts against max_tokens: a thinking model gets room, or its answer is cut off.
+    off = (extra.get("thinking") or {}).get("type") in ("disabled", "between_tools")
+    room = int(os.environ.get("CEREBRO_MAX_TOKENS") or (1200 if off else 16000))
+    body = dict({"model": model, "max_tokens": room, "messages": [{"role": "user", "content": prompt}]}, **extra)
     # Anthropic: output_config.format json_schema (structured outputs; needs additionalProperties: false on objects)
     d = _with_schema("anthropic", "https://api.anthropic.com/v1/messages",
                      {"Content-Type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01"},
-                     {"model": model, "max_tokens": 1200, "messages": [{"role": "user", "content": prompt}]}, schema,
-                     lambda b, s: dict(b, output_config={"format": {"type": "json_schema", "schema": s}}))
+                     body, schema,
+                     lambda b, s: dict(b, output_config=dict(b.get("output_config") or {},
+                                                             format={"type": "json_schema", "schema": s})))
+    u = d.get("usage") or {}
+    read, wrote = int(u.get("cache_read_input_tokens") or 0), int(u.get("cache_creation_input_tokens") or 0)
+    LAST_USAGE.clear()
+    # input_tokens counts only what was neither read from nor written to the cache. output_tokens already
+    # holds the thinking, which the usage does not report apart (so "reasoning" stays 0 here).
+    LAST_USAGE.update({"in": int(u.get("input_tokens") or 0) + read + wrote, "out": int(u.get("output_tokens") or 0),
+                       "reasoning": 0, "model": d.get("model") or model, "cached": read, "cache_written": wrote,
+                       "stop": d.get("stop_reason") or "",
+                       "thinking": "\n".join(str(b.get("thinking") or "") for b in d.get("content", [])
+                                             if b.get("type") == "thinking").strip()})
     return "".join(b.get("text", "") for b in d.get("content", []) if b.get("type", "text") == "text").strip()
 
 
@@ -1602,6 +1683,19 @@ def call_local(prompt: str, model: str, schema: Optional[dict] = None) -> str:
             "max_tokens": int(os.environ.get("CEREBRO_LOCAL_MAX_TOKENS", "700"))}
     if os.environ.get("CEREBRO_TEMPERATURE", "").strip():
         body["temperature"] = float(os.environ["CEREBRO_TEMPERATURE"])
+    # CEREBRO_LOCAL_THINKING=on/off switches a thinking model (Qwen 3.5) through its chat template; llama.cpp's
+    # server keeps the thinking apart from the answer (reasoning_content), so only the answer is read below.
+    # CEREBRO_LOCAL_EFFORT (low, high...) goes to templates that take a thinking effort (Qwen4); Qwen4's refuses
+    # thinking off with any effort but off, so the effort is sent per call, not set on the server.
+    think = os.environ.get("CEREBRO_LOCAL_THINKING", "").strip().lower()
+    effort = os.environ.get("CEREBRO_LOCAL_EFFORT", "").strip().lower()
+    kwargs = {}
+    if think in ("on", "off"):
+        kwargs["enable_thinking"] = think == "on"
+    if effort:
+        kwargs["reasoning_effort"] = effort
+    if kwargs:
+        body["chat_template_kwargs"] = kwargs
     url, d = base + "/chat/completions", None
     if schema is not None and "local" not in _schema_refused:
         try:
@@ -1617,7 +1711,11 @@ def call_local(prompt: str, model: str, schema: Optional[dict] = None) -> str:
     LAST_USAGE.clear()
     LAST_USAGE.update({"in": int(u.get("prompt_tokens", 0) or 0), "out": int(u.get("completion_tokens", 0) or 0),
                        "reasoning": 0, "model": d.get("model") or model or "local",
-                       "cached": int(((u.get("prompt_tokens_details") or {}).get("cached_tokens", 0)) or 0)})
+                       "cached": int(((u.get("prompt_tokens_details") or {}).get("cached_tokens", 0)) or 0),
+                       "stop": d["choices"][0].get("finish_reason") or "",
+                       "thinking": str(d["choices"][0]["message"].get("reasoning_content") or ""),
+                       "timings": {k: v for k, v in (d.get("timings") or {}).items()
+                                   if k in ("cache_n", "prompt_n", "prompt_per_second", "predicted_n", "predicted_per_second")}})
     return (d["choices"][0]["message"].get("content") or "").strip()
 
 
@@ -1700,6 +1798,10 @@ class Cerebro:
                       "cast_turns_rested": 0, "cast_turns_missed": 0, "woken_by_event": 0, "woken_by_checkin": 0}
         # One row per model call, for the run report (run_report): who, why, how long, what it cost.
         self.call_log: deque = deque(maxlen=20000)
+        # The run's record (run_log.RunLog), set by a runner that wants every call, order and message on disk.
+        # None, the brain writes nothing more than it always did. It never reads the record back.
+        self.recorder = None
+        self._page_sizes: Dict[str, Dict[str, int]] = {}     # per house: characters of each part of its last brief
         # Per house, over the whole run: decisions the model answered, and how many of them were HOLD.
         self.decided: Dict[str, Dict[str, int]] = {}
         self._warned_errors = 0
@@ -1927,6 +2029,12 @@ class Cerebro:
         if not r or not r.get("applied"):
             return False
         m.record_order(turn, r["text"], True, r["message"] + " (su voto de la elección pasada, mantenido)", standing=True)
+        if self.recorder is not None:
+            try:
+                self.recorder.write("orders", {"turn": turn, "house": name, "why": ["standing vote, no call"], "first_answer": None,
+                                               "repaired": False, "orders_written": [{"verb": "VOTE", "house": last}], "results": results})
+            except Exception:
+                pass
         try:
             with open(JOURNAL_FILE, "a", encoding="utf-8") as f:
                 f.write("\n[STANDING VOTE] TURN {} | no call: {} keeps its vote for {} (election of turn {})\n".format(
@@ -1956,7 +2064,7 @@ class Cerebro:
                 self.stats["calls"] += 1
                 acct = self._account(prompt, raw)
                 self.stats["last_latency_s"] = round(time.time() - t0, 2)
-                self._record(kind, names, t0, acct)
+                self._record(kind, names, t0, acct, prompt=prompt, raw=raw)
                 typed = parse_json_decision(raw) if schema is not None and len(names) == 1 else None
                 if typed is not None:
                     parsed = {names[0]: typed}
@@ -1969,20 +2077,45 @@ class Cerebro:
             except Exception as e:
                 self.stats["errors"] += 1
                 self.stats["last_error"] = str(e)[:300]
-                self._record(kind, names, t0, None, e)
+                self._record(kind, names, t0, None, e, prompt=prompt)
                 self._log_error(kind, e)
         return raw, parsed, source
 
     def _record(self, kind: str, names: List[str], t0: float, acct: Optional[dict],
-                error: Optional[BaseException] = None) -> None:
+                error: Optional[BaseException] = None, prompt: str = "", raw: str = "") -> None:
         """One row of the call ledger. A call that failed costs nothing and carries its error."""
         a = acct or {}
-        self.call_log.append({"turn": self.stats.get("turns_seen", 0), "kind": kind, "names": list(names),
-                              "latency_s": round(time.time() - t0, 3), "ok": error is None,
-                              "error": "" if error is None else "{}: {}".format(type(error).__name__, str(error)[:160]),
-                              "tokens_in": a.get("in", 0), "tokens_cached": a.get("cached", 0),
-                              "tokens_out": a.get("out", 0), "cost_usd": a.get("cost_usd", 0.0),
-                              "model": a.get("model") or self.model or self.provider})
+        row = {"turn": self.stats.get("turns_seen", 0), "kind": kind, "names": list(names),
+               "latency_s": round(time.time() - t0, 3), "ok": error is None,
+               "error": "" if error is None else "{}: {}".format(type(error).__name__, str(error)[:160]),
+               "tokens_in": a.get("in", 0), "tokens_cached": a.get("cached", 0),
+               "tokens_out": a.get("out", 0), "cost_usd": a.get("cost_usd", 0.0),
+               "model": a.get("model") or self.model or self.provider}
+        self.call_log.append(row)
+        if self.recorder is not None:
+            self._record_call(row, t0, error, prompt, raw)
+
+    def _record_call(self, row: dict, t0: float, error: Optional[BaseException], prompt: str, raw: str) -> None:
+        """The same row to the run's record, with what the ledger leaves out: when, why it stopped, the sizes of
+        the brief's parts, the thinking; and the prompt and answer themselves to the journal."""
+        try:
+            u = dict(LAST_USAGE)          # cleared before each call, so what is here is this call's, failed or not
+            thinking = str(u.get("thinking") or "")
+            n = self.call_log and len(self.call_log) or 0
+            more = {"n": n, "started": time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(t0)),
+                    "provider": self.provider, "stop": u.get("stop") or "",
+                    "reported_in": int(u.get("in", 0) or 0), "reported_out": int(u.get("out", 0) or 0),
+                    "tokens_reasoning": int(u.get("reasoning", 0) or 0), "tokens_cache_written": int(u.get("cache_written", 0) or 0),
+                    "prompt_chars": len(prompt), "answer_chars": len(raw), "thinking_chars": len(thinking),
+                    "timings": u.get("timings") or {},
+                    "brief_chars": {name: self._page_sizes.get(name) or {} for name in row["names"]},
+                    "schema_refused": _schema_refused.get(self.provider, "")[:160]}
+            self.recorder.write("calls", dict(row, **more))
+            self.recorder.write("journal", {"n": n, "turn": row["turn"], "kind": row["kind"], "names": row["names"],
+                                            "prompt": prompt, "answer": raw, "thinking": thinking,
+                                            "error": row["error"]})
+        except Exception:                                 # the record never stops the play
+            pass
 
     def _log_error(self, where: str, e: BaseException) -> None:
         self._warned_errors += 1
@@ -2052,6 +2185,7 @@ class Cerebro:
     def _typed_orders(self, sp: dict, got: dict, city: dict, prompt: Optional[str], schema: Optional[dict]) -> Tuple[dict, List[dict]]:
         """Preview, one repair if the gates would refuse something, then commit. Returns (answer used, results)."""
         name, turn = sp["name"], city["turn"]
+        first = got                                        # the answer before any repair, for the run's record
         orders = got.get("orders") or []
         msgs = got.get("messages") or []
         if self.on_preview and prompt and (orders or msgs):
@@ -2101,6 +2235,17 @@ class Cerebro:
                 self.stats["messages_sent" if r["applied"] else "messages_refused"] = \
                     self.stats.get("messages_sent" if r["applied"] else "messages_refused", 0) + 1
             results = results + sent
+        if self.recorder is not None:
+            try:
+                self.recorder.write("orders", {"turn": turn, "house": name, "why": list(sp.get("_why") or []),
+                                               "first_answer": first, "repaired": got is not first,
+                                               "orders_written": got.get("orders") or [],
+                                               "results": [r for r in results if not r.get("message_")]})
+                for raw_m, r in zip(got.get("messages") or [], [r for r in results if r.get("message_")]):
+                    self.recorder.write("messages", {"turn": turn, "from": name, "written": raw_m, "applied": r.get("applied"),
+                                                     "text": r.get("text"), "result": r.get("message"), "effect": r.get("effect")})
+            except Exception:
+                pass
         return got, results
 
     def _take(self, sp: dict, parsed: Dict[str, dict], source: str, city: dict,
@@ -2167,13 +2312,19 @@ class Cerebro:
             d = self.decided.setdefault(name, {"decisions": 0, "holds": 0})
             d["decisions"] += 1
             d["holds"] += 1 if str(action or "").strip().upper().startswith("HOLD") else 0
-        return {
+        made = {
             "turn": city["turn"], "name": name, "kind": sp["kind"],
             "archetype": sp["archetype"], "plan": got["plan"], "avoid": got["avoid"],
             "action": action, "action_applied": applied, "action_result": result,
             "mood": got["mood"], "voice": got["voice"], "source": src,
             "why": sp.get("_why", []), "expect": "" if sp.get("_governor") else got.get("expect", ""),
         }
+        if self.recorder is not None:                      # every decision, whichever way it was answered
+            try:
+                self.recorder.write("decisions", made)
+            except Exception:
+                pass
+        return made
 
     def _brief_cast(self, tl: dict, city: dict, speakers: List[dict]) -> None:
         """Write this turn's facts into each cast house's memory and attach its tabs."""
@@ -2232,9 +2383,12 @@ class Cerebro:
             page = m.tabs(city["turn"])
             self.stats["memory_pages"] = self.stats.get("memory_pages", 0) + 1
             self.stats["memory_chars"] = self.stats.get("memory_chars", 0) + sum(len(x) + 1 for x in page)
-            sp["_tabs"] = (page + gremio_lines(tl, name, good, sorted(rivals)) + petition_lines(tl, name)
-                           + inbox_lines(tl, name) + relation_lines(tl, name) + household_lines(tl, name) + intel_lines(tl, name)
-                           + politics_lines(tl, name))
+            parts = [("memory", page), ("gremios", gremio_lines(tl, name, good, sorted(rivals))),
+                     ("petitions", petition_lines(tl, name)), ("letters", inbox_lines(tl, name)),
+                     ("relations", relation_lines(tl, name)), ("household", household_lines(tl, name)),
+                     ("intel", intel_lines(tl, name)), ("politics", politics_lines(tl, name))]
+            self._page_sizes[name] = {k: sum(len(x) + 1 for x in v) for k, v in parts}
+            sp["_tabs"] = [x for _k, v in parts for x in v]
             sp["_has_rival"] = bool(rivals)
             sp["_gremio_news"] = gremio_news(tl, name, good) + petition_news(tl, name) + inbox_news(tl, name) + politics_news(tl, name)
             self._succession(tl, name, sp, m)
@@ -2346,7 +2500,7 @@ class Cerebro:
                 sp.setdefault("_why", [])
                 sp["_news_succession"] = "the old head has died: {}".format(e.get("text", ""))
         if heads.get(name) in PERSONAS:
-            sp["persona"], sp["archetype"] = PERSONAS[heads[name]], heads[name]
+            sp["persona"], sp["archetype"] = persona_for(heads[name]), heads[name]
         if sp.get("_news_succession"):
             sp["_gremio_news"] = [sp["_news_succession"]] + (sp.get("_gremio_news") or [])
 
@@ -2438,12 +2592,12 @@ class Cerebro:
                 raw = PROVIDER_CALLS[self.provider](prompt, self.model)
                 self.stats["calls"] += 1
                 acct = self._account(prompt, raw)
-                self._record("reflect", [m.name], t0, acct)
+                self._record("reflect", [m.name], t0, acct, prompt=prompt, raw=raw)
                 source = self.provider
             except Exception as e:
                 self.stats["errors"] += 1
                 self.stats["last_error"] = "reflect: {}".format(str(e)[:200])
-                self._record("reflect", [m.name], t0, None, e)
+                self._record("reflect", [m.name], t0, None, e, prompt=prompt)
                 self._log_error("reflect", e)
         if "CREED:" not in raw.upper() and "LESSON:" not in raw.upper():
             raw, source = m.offline_reflection(turn), "offline"
@@ -2469,7 +2623,12 @@ class Cerebro:
         self.stats["tokens_out"] += t_out
         self.stats["tokens_reasoning"] = self.stats.get("tokens_reasoning", 0) + int(LAST_USAGE.get("reasoning", 0) or 0)
         self.stats["tokens_cached"] = self.stats.get("tokens_cached", 0) + min(t_in, int(LAST_USAGE.get("cached", 0) or 0))
-        fresh = self.stats["tokens_in"] - self.stats["tokens_cached"]
+        stop = LAST_USAGE.get("stop") or ""
+        if stop in ("length", "max_tokens"):              # the answer was cut off at the token limit
+            self.stats["truncated"] = self.stats.get("truncated", 0) + 1
+        elif stop == "refusal":
+            self.stats["refused"] = self.stats.get("refused", 0) + 1
+        fresh =self.stats["tokens_in"] - self.stats["tokens_cached"]
         self.stats["cost_usd"] = round(fresh * self.price_in / 1e6 + self.stats["tokens_cached"] * self.price_cached / 1e6
                                        + self.stats["tokens_out"] * self.price_out / 1e6, 5)
         if self.stats["cost_usd"] >= self.budget_usd:

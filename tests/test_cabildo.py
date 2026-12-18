@@ -602,7 +602,8 @@ def test_the_council_moves_a_cap_on_dear_bread_and_renews_it_while_it_binds(worl
     lift = {"kind": "TASA", "by": A, "args": {"good": "bread", "amount": aa._price_bounds("bread")[1]}}
     assert not any(aa._rule_aye(e, h, lift, e.turn) for h in others)
     e.cabildo._tasa_until["bread"] = e.turn + 2
-    e.log[-1]["market"]["bread"] = base * 0.9
+    for L in e.log[-int(cabildo._cfg("CABILDO_TERM")):]:              # the cap binds no more over the whole term,
+        L["market"]["bread"] = base * 0.9                               # which _peak_price reads, not one turn's quote
     assert not aa._abasto(e, "bread", round(base * at, 2))
     aa.cabildo_step(e, e.turn)
     assert len(bread()) == 1                                         # the cap no longer binds: let it lapse
