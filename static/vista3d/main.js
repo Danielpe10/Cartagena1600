@@ -1829,7 +1829,7 @@ function setFollow(on) {
 }
 function pickFollowed(now) {
   const C = VOX.camera || {}, dwell = (C.dwell_s || 8) * 1000;
-  const fresh = speaker && speaker !== followed && now - speakerAt < 30000;
+  const fresh = speaker && speaker !== followed && now - speakerAt < 30000 && (!speaker.notable || now < speaker.bubbleUntil);   // a notable whose line is down (its hour past, or night) does not call the eye
   if (followed && now - followSince < dwell && !(fresh && !followedSpoke)) return;   // a line just said takes the eye at once from one who said nothing; one who spoke keeps the stay
   let next = null, spoke = false;
   if (fresh) { next = speaker; spoke = true; }
@@ -1839,7 +1839,7 @@ function pickFollowed(now) {
   }
   if (next && next !== followed) {
     followedSpoke = spoke;
-    if (spoke && SHOT !== 'follow') next.bubbleUntil = now + (C.bubble_s || 9) * 1000;   // the line stays up for its whole time from when the eye arrives
+    if (spoke && SHOT !== 'follow') next.bubbleUntil = lineUntil(next, now, now + (C.bubble_s || 9) * 1000);   // the line stays up for its whole time from when the eye arrives; a notable's not past its hour, nor brought back at night (studio QA, 2026-12-17: a one-frame flash after dusk)
     const first = !followed;
     followed = next; followSince = now;
     if (first) {                                                    // the first one is a cut: the eye comes down to the street
@@ -1852,7 +1852,7 @@ function pickFollowed(now) {
                 dur: Math.max(C.glide_min_s || 1.2, Math.min(C.glide_max_s || 6, dist / (C.glide_speed || 30))) * 1000,
                 arc: Math.min(C.glide_lift_max || 60, dist * (C.glide_lift || 0.3)) };
       followSince = now + glide.dur;                               // the stay, and the line's time, count from when the eye arrives
-      if (spoke && SHOT !== 'follow') next.bubbleUntil = followSince + (C.bubble_s || 9) * 1000;
+      if (spoke && SHOT !== 'follow') next.bubbleUntil = lineUntil(next, now, followSince + (C.bubble_s || 9) * 1000);
     }
     renderHud();
   }
@@ -2721,6 +2721,24 @@ function spawnNotables() {
 }
 const DUSK = 0.78;                                                   // a line is down by here: night falls from 0.80 (weather.night.fall)
 function dayHour() { return DAYP > 0.08 && DAYP < DUSK; }
+/* A line's hour (studio QA of A2, 2026-12-17: the rule knew day from night and nothing more, so "Buenas tardes"
+   could be said only in the morning). A line in the world file is a string, for any hour of daylight, or
+   {say, hour}: it may start only inside its hour's window (voxels.json, notables.hours) and is down by the
+   window's end. Half the line, but never more than 55% of its window, must fit: with the whole daylight as the
+   window this is the rule as it was. */
+function lineOf(l) {
+  const H = ((VOX.notables || {}).hours || {})[typeof l === 'string' ? '' : l.hour] || [0.08, DUSK];
+  return { say: typeof l === 'string' ? l : l.say, from: H[0], to: Math.min(DUSK, H[1]) };
+}
+function lineRoom(L) {                                               // how long a line begun now may stay up, in ms; below 0 it may not begin
+  if (DAYP < L.from || DAYP >= L.to) return -1;
+  return DAY_FORCED != null ? Infinity : (L.to - DAYP) * SPEED * 1000;   // a forced hour never comes to the window's end
+}
+function lineUntil(a, now, until) {                                  // the follow camera keeps a line up for its time from when the eye arrives: a notable's only while it is up, by day, and in its window
+  if (!a.notable) return until;
+  if (!(now < a.bubbleUntil) || !dayHour() || a.bubbleUntil === Infinity) return a.bubbleUntil;
+  return DAY_FORCED != null ? until : Math.min(until, now + ((a.lineTo == null ? DUSK : a.lineTo) - DAYP) * SPEED * 1000);
+}
 function updateNotables(now) {
   for (const a of notables) {
     const n = a.notable, day = n.day || [];
@@ -2733,14 +2751,16 @@ function updateNotables(now) {
     }
     const still = !a.path.length && !a.plan.length;
     if (a.bubble && now < a.bubbleUntil && a.bubbleUntil !== Infinity && !dayHour()) a.bubbleUntil = now;   // night has fallen: a daytime line is not left hanging
-    const daylight = (DUSK - 0.08) * SPEED * 1000, room = DAY_FORCED != null ? Infinity : (DUSK - DAYP) * SPEED * 1000;   // a forced hour never comes to dusk
-    const half = Math.min(((VOX.camera || {}).bubble_s || 9) * 500, daylight * 0.55);   // half her line must fit before dusk, but never more than about half the daylight: below 6.5 s a turn nobody spoke at all (studio QA, 2026-12-17); unchanged from about 12 s a turn up
-    if (now >= a.nextLine && (!still || !dayHour() || room < half)) a.nextLine = now + 2500;      // she speaks standing still, by day, and only when at least half her line fits before dusk
-    else if (now >= a.nextLine && (n.lines || []).length + ((day[a.leg] || {}).lines || []).length) {
-      const st = day[Math.max(0, a.leg)] || {}, pool = st.lines && st.lines.length ? st.lines : n.lines;
-      say(a, '<b>' + esc(a.name) + '</b>«' + esc(pool[(rand() * pool.length) | 0]) + '»');
-      a.bubbleUntil = Math.min(a.bubbleUntil, now + room);           // down by dusk
-      a.nextLine = now + (n.every || 75) * 1000 * (0.7 + rand() * 0.6);
+    if (now >= a.nextLine) {                                         // she speaks standing still, by day, a line whose hour it is, and only when at least half of it fits in its hour
+      const st = day[Math.max(0, a.leg)] || {}, pool = (st.lines && st.lines.length ? st.lines : n.lines) || [], half = ((VOX.camera || {}).bubble_s || 9) * 500;
+      const fit = still && dayHour() ? pool.map(lineOf).filter(L => lineRoom(L) >= Math.min(half, (L.to - L.from) * SPEED * 1000 * 0.55)) : [];   // never more than 55% of the window: below 6.5 s a turn nobody spoke at all (studio QA, 2026-12-17)
+      if (!fit.length) a.nextLine = now + ((VOX.notables || {}).retry_s || 0.25) * 1000;   // look again soon: at the stream's pace a window to begin in is a second or two
+      else {
+        const L = fit[(rand() * fit.length) | 0];
+        say(a, '<b>' + esc(a.name) + '</b>«' + esc(L.say) + '»');
+        a.bubbleUntil = Math.min(a.bubbleUntil, now + lineRoom(L)); a.lineTo = L.to;   // down by the end of its hour (dusk for a line of any hour)
+        a.nextLine = now + (n.every || 75) * 1000 * (0.7 + rand() * 0.6);
+      }
     }
     for (const b of a.followers) {                                   // her pupils keep close in town, and wait at the school when she goes home
       b.house = true;
@@ -2939,7 +2959,8 @@ function renderLabels(now, dt) {
   lblBoxes = [];
   const bubbles = [], tags = [];
   for (const a of actors.values()) {                               // a name shows only near the eye: no tags through walls
-    const close = near && Math.hypot(a.x - camera.position.x, a.z - camera.position.z) < 28, mine = follow && a === followed, said = a.bubble && now < a.bubbleUntil;
+    const close = near && Math.hypot(a.x - camera.position.x, a.z - camera.position.z) < 28, mine = follow && a === followed;
+    const said = a.bubble && now < a.bubbleUntil && !(a.notable && a.bubbleUntil !== Infinity && (!dayHour() || (DAY_FORCED == null && DAYP >= (a.lineTo == null ? DUSK : a.lineTo))));   // the notables are moved before the frame's hour is set: this frame's hour takes a line down at dusk or at its hour's end, not the next
     a.bubbleUp = false;
     if (a.in) { if (a.tag) a.tag.classList.add('hide'); if (a.bubble) a.bubble.classList.add('hide'); continue; }
     if (a.bubble) {
@@ -2963,7 +2984,7 @@ function renderLabels(now, dt) {
     }
     if (hitB && !b.mine) {                                           // no room: it waits its turn, its time held
       el.classList.add('hide');
-      if (a.bubbleUntil !== Infinity && (a.bubbleWait = (a.bubbleWait || 0) + dt * 1000) < WAIT) a.bubbleUntil += dt * 1000;
+      if (a.bubbleUntil !== Infinity && (a.bubbleWait = (a.bubbleWait || 0) + dt * 1000) < WAIT) a.bubbleUntil = lineUntil(a, now, a.bubbleUntil + dt * 1000);   // a notable's not past its hour
       continue;
     }
     lblShow(el, x, y - lift);

@@ -663,7 +663,7 @@ QA measured 34 to 37 out at night on the same settings. `77_crowd_noon_vs_night_
 
 The 1586 layer, live with the server's own figures (`speed=12`, 96 s, turns 2 to 9, contentment 0.46): 35.9 out by day where the rule wants 36, and 11.5 (10 to 13) late at night where it wants 12. QA measured 16 to 18 at night. Its ruins give fewer doors; with no door near, she goes in where she stands.
 
-Not done here: findings 4, 5, 6, 8 and 9 of the A1-A2 note (the help line over the picture among them) are still open. Pictures 41, 42 and 45 and the burnt roofs are mended in the next section. Not through studio QA.
+Not done here: findings 4, 8 and 9 of the A1-A2 note (the help line over the picture among them) are still open; 5 and 6 are mended two sections below. Pictures 41, 42 and 45 and the burnt roofs are mended in the next section. Not through studio QA.
 
 ## Burnt roofs, and the record's pictures (studio QA follow-up, Daniel: "fix the README picture labels and the burnt roofs")
 
@@ -680,6 +680,49 @@ Now a charred roof takes 35% of that shading: `kit.scorched.tone` in `studio/vox
 **The pictures (QA A3-A4, finding 3).** The labels of `41`, `42` and `45` in the sections above are corrected, and the files kept under their names, which the QA note uses. `80` is new: the committed A3 on the 1586 layer, live at turn 4.
 
 Not done: the contact sheet's burnt houses were not opened again; they are built by the same code. Not through studio QA.
+
+## The notables' hours, and the follow camera's flash (studio QA follow-up, Daniel: "fix the follow-mode flash and the notables' hour rule")
+
+**The hour rule (QA A1-A2, finding 5).** The rule knew day from night and nothing more. At 12 s a turn a line could start only between 0.08 and 0.405 of the day, so "Buenas tardes, señor Gobernador" could be said only in the morning. The rounds keep a clock of their own, minutes long, so a stop's place in the round cannot say the hour. The lines now say it themselves:
+- **Tagging.** In `studio/maps/cartagena_real.world.json` a line is a plain string, as before, or `{"say": ..., "hour": ...}`. Nine lines whose words name their hour are tagged:
+  - the "Buenos días" lines and the morning's chores: `mañana`;
+  - "el sol aprieta" and "qué calor": `mediodía`;
+  - "Buenas tardes", "qué bonita se pone la tarde" and "mañana traigo más": `tarde`.
+
+  The file's own description says so.
+- **The windows** are in `studio/voxels.json`, `notables.hours`, as shares of the turn's day: mañana 0.08 to 0.5, mediodía 0.25 to 0.66, tarde 0.45 to dusk (0.78).
+- **The rule.** A tagged line may start only inside its window, and is down by the window's end. As before, half the line, but never more than 55% of its window, must fit. For an untagged line the window is the whole daylight, so for those lines the rule is the old one.
+- **Retries.** A notable standing still looks for a line that fits every 0.25 s (`notables.retry_s`; it was 2.5 s). At the stream's pace a window to start one in is a second or two long.
+- **The isometric page** reads both forms (one line in `static/spectate.html`) and says every line at any hour, as before.
+
+**The flash (QA A1-A2, finding 6).** When the follow camera arrived at someone who had spoken in the last 30 s, it gave their line a fresh 9 seconds. It did so after the night check, so a notable's line showed for one frame after dusk. Now:
+- A notable's line is kept up only while it is still up, by day, and never past its hour's end. A notable whose line is down no longer calls the eye.
+- The new label queue's held time obeys the same limit.
+- The notables are moved before the frame's hour is set. So the labels also take a notable's line down at dusk, or at its hour's end, by this frame's hour; a line could otherwise stay one frame late.
+
+Measured every frame (`notables_hours_after_fix.json`; real map, 1600 layer). In some runs the probe's browser alone was patched:
+- "every 8 s": a line every 8 s instead of every 55 to 115;
+- "all lines tagged": every line given an hour in turn, so that each line said tests a window.
+
+| Run | Lines said (by hour) | Started outside its hour | Frames on screen | At night | Outside its hour |
+|---|---|---|---|---|---|
+| Follow camera, 12 s a turn, natural lines, 300 s | 12 (1 tarde) | 0 | 13 | 0 | 0 |
+| The same before the dusk-frame fix | 10 (1 of each hour) | 0 | 766 | 3, at 0.7805 to 0.781 | 0 |
+| All lines tagged, every 8 s, 12 s a turn | 15 (9, 3, 3) | 0 | 146 | 0 | 0 |
+| The same at 6 s a turn | 19 (9, 7, 3) | 0 | 80 | 0 | 0 |
+| The same at 3 s a turn, two runs | 22 and 24 | 0 | 47 and 0 | 0 | 0 |
+| All lines tagged, every 8 s, follow camera, 12 s a turn | 11 (7, 2, 2) | 0 | 6,008 | 0 | 0 |
+| The same at 3 s a turn | 23 (12, 7, 4) | 0 | 1,529 | 0 | 0 |
+
+Lines said are counted mañana, mediodía, tarde in that order.
+
+QA's flash was rare: one frame in 12,288. What closes it is the change to the rule. The runs show it did not come back.
+
+Tarde lines are the rarest. Their window to start in is the shortest, because they must be down by dusk. Under the old rule they could not be said in the afternoon at all.
+
+The isometric page, with every line due every 8 s for 120 s, showed the tagged lines as text ("¡Buenos días, Medialuna!", "el sol aprieta"), with no page errors. All 669 quick tests pass, and `voxel.py check` passes.
+
+Not done: no picture, since the change is in time and not in looks. The line every 8 s and the all-lines-tagged runs are tests, not the game's numbers. Lines are tagged only where their words name an hour: "Más mortero, que se nos seca la cal" and the like are said at any hour of daylight. Not through studio QA.
 
 ## Not done
 
