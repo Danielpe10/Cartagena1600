@@ -759,7 +759,7 @@ The fixes have not had a re-check.
   - A house that orders `OVERCHARGE` keeps its ask over the cap for 3 turns and sells after every cheaper offer. Without the order every ask is still clamped, as before.
   - After the market the officer inspects one seller of a capped good. A breach caught is fined twice what was taken over the cap that turn, collected 2 turns later into the Governor's treasury, up to what the house holds. A bribe taken tears up the acta. No money is made or lost: it moves between houses or to the treasury.
   - Rule houses with a greedy or cunning head (and no pious or loyal trait) overcharge after the town went 10% short of the good the turn before. Caught, they offer half the fine. A rule officer with a greedy head takes 40% of the fine or more.
-  - The briefing's worst case is 9,644 tokens, and its budget is raised from 9,600 to 9,800 (recorded in `cerebro_cartagena.BRIEFING_TOKEN_BUDGET`).
+  - The briefing's worst case is 9,697 tokens, and its budget is raised from 9,600 to 9,800. The answer schema's is 1,493 (1,457 before), and its budget is raised from 1,500 to 1,550. Both are recorded in `cerebro_cartagena.py`.
   - Golden run updated: the new `fiel` key, its events and letters, and what they move.
 - **Evidence.** Scorecard `eval_econ_fiel.md` against the office off (`eval_econ_fiel-off.md`), both at `2ba6ab8`, six seeds, 1586 start, 200 turns. With the office off the card matches censos' on `main` (`eval_econ_censos.md`) to the digit.
 
@@ -787,7 +787,7 @@ The fixes have not had a re-check.
 - **Reading.** The office works as Daniel ruled, and costs the economy nothing measurable on six seeds: failures and contentment are level. Most caught houses offer a bribe, and most officers refuse it, since only a greedy head takes one. So the fines go to the treasury and the Honra to the officers, and Sombra is rare.
 - **Open, for Daniel:**
   - the builder's readings: an overcharge lasts 3 turns; 2 turns of grace before a fine is collected; a rule house overcharges after a 10% shortfall, offers half the fine, and is taken at 40%;
-  - the briefing budget's raise (9,600 to 9,800);
+  - the token budgets' raises (briefing 9,600 to 9,800; schema 1,500 to 1,550);
   - seed 11's share of money (above).
 
   Not built: a model-played officer's choice is only his `INSPECT`; he has no way to look the other way except by not naming the house. A seller over the cap that is not caught keeps the excess.

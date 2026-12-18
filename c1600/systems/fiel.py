@@ -33,7 +33,6 @@ from c1600.sim.chronicle import GOOD_ES
 CHEAT = ("codicioso", "astuto")       # a head who may overcharge and bribe (by rule)
 HONEST = ("piadoso", "leal")          # ... unless he is one of these
 TAKER = ("codicioso",)                # an officer who may take a bribe (by rule), unless HONEST
-PENNY = 0.005                         # a sale over its cap by less than half a centavo is rounding, not a breach
 
 
 def on(sim: Any = None) -> bool:
@@ -170,7 +169,7 @@ class FielBook:
             if cap is None or _find(sim, tr.seller) is None:
                 continue
             sold[tr.seller] = sold.get(tr.seller, 0.0) + float(tr.quantity)
-            if float(tr.price) > cap + PENNY:
+            if float(tr.price) > cap + float(config.FIEL_PENNY):
                 g = over.setdefault(tr.seller, {}).setdefault(tr.resource, {"qty": 0.0, "excess": 0.0, "cap": cap})
                 g["qty"] += float(tr.quantity)
                 g["excess"] += (float(tr.price) - cap) * float(tr.quantity)
@@ -209,6 +208,9 @@ class FielBook:
             pool = sorted((h, q) for h, q in sold.items() if h != who and q > 0)
             if not pool:
                 return
+            # Its own dice, seeded by the world's seed and the turn, not sim.rng: a draw from the engine's generator
+            # would move every later draw of the run, so the office could not be switched on without changing the
+            # rest of the world; the same seed and turn give the same officer's draw in any process (QA 2026-12-18, F6).
             r = random.Random(zlib.crc32("{}|fiel|{}".format(getattr(sim, "seed", 0), turn).encode("utf-8")))
             x, house = r.uniform(0.0, sum(q for _h, q in pool)), pool[-1][0]
             for h, q in pool:

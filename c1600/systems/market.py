@@ -1164,6 +1164,9 @@ class Market:
                 _so_far = (pxv.get(resource, 0.0) + price_x_vol) / (vol.get(resource, 0.0) + volume_sum) \
                     if vol.get(resource, 0.0) + volume_sum > 0 else self.last_price.get(resource, BASE_PRICES.get(resource, 0.0))
                 price_e = self._clamp_price(resource, _so_far)
+                _tasa_e = (getattr(self, "tasas", None) or {}).get(resource)
+                if _tasa_e is not None and getattr(config, "FIEL_ON", False) and getattr(config, "FIEL_RESERVE_AT_TASA", False):
+                    price_e = min(price_e, float(_tasa_e))     # the tasa is law for the reserve too: an overcharge does not lift it (fiel.py, E54)
                 took = share(draw, rest, price_e) if draw > 0 else {}
                 draw = sum(took.values())
                 if draw > 0:

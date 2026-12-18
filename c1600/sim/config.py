@@ -1969,6 +1969,8 @@ FIEL_RULE_SHORT:         float = 0.10
 FIEL_RULE_BRIBE_SHARE:   float = 0.5
 FIEL_RULE_TAKE_SHARE:    float = 0.4
 FIEL_BRIEF_MAX:          int   = 3      # sellers of capped goods named in the officer's briefing
+FIEL_PENNY:              float = 0.005  # a sale over its cap by less than half a centavo is rounding, not a breach
+FIEL_RESERVE_AT_TASA:    bool  = True   # the town's reserve sells at no more than the tasa while the office is on (QA 2026-12-18, F2)
 
 # ── The city's water (agua.py, buildings/aljibe.py; PLAN_FLEET_WATER_ABASTO_CENSOS.md §3; ruling E43) ──
 # Water is a good. Cisterns (aljibes) catch the rains of the wet season and are sold down through the dry

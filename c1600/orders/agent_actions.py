@@ -2177,6 +2177,8 @@ def _terms_gate(sim: Any, frm: str, to: str, t: dict, label) -> Tuple[Optional[s
         a = fb.acta(t.get("acta")) if fb is not None else None
         if a is None or a["status"] != "open" or a["house"] != frm or a["officer"] != to:
             return "standing", "esa acta ya no está abierta"
+        if not (_alive(sim, frm) and _alive(sim, to)):     # a house broken since the offer (QA 2026-12-18, F1)
+            return "standing", "{} ya no está en pie".format(frm if not _alive(sim, frm) else to)
         payer = _find_agent(sim, frm)
         if payer is None or float(payer.gold) < float(t["amount"]):
             return "means", "{} ya no tiene {:.0f} pesos".format(frm, float(t["amount"]))
@@ -4242,11 +4244,11 @@ def fiel_turn(sim: Any, turn: int) -> int:
     for a in sorted(getattr(sim, "agents", None) or [], key=lambda x: x.name):
         if not isinstance(a, Casa) or not _rule_house(sim, a.name) or not fiel.would_cheat(sim, a.name):
             continue
-        for acta in fb.open_actas(a.name):
-            if not acta.get("bribe"):
-                amount = float(int(min(float(a.gold), acta["fine"] * float(config.FIEL_RULE_BRIBE_SHARE))))
-                if amount >= 1.0:
-                    n += int(bool(apply(sim, a.name, "BRIBE {:.0f}".format(amount), turn)[0]))
+        acta = (fb.open_actas(a.name) or [None])[-1]       # BRIBE goes to the newest acta: sized on it (QA 2026-12-18, F5)
+        if acta is not None and not acta.get("bribe"):
+            amount = float(int(min(float(a.gold), acta["fine"] * float(config.FIEL_RULE_BRIBE_SHARE))))
+            if amount >= 1.0:
+                n += int(bool(apply(sim, a.name, "BRIBE {:.0f}".format(amount), turn)[0]))
         for good in fiel.capped(sim, a.name):
             if short.get(good, 0.0) >= float(config.FIEL_RULE_SHORT) \
                     and int((fb.overcharge.get(a.name) or {}).get(good, -1)) <= int(turn) \
@@ -4306,7 +4308,7 @@ def _fiel_open(sim: Any, name: str, agent: Any, blds: List[Any], out: dict, add)
         if a.get("bribe"):
             out["help"].append("  {}; you offered him {:.0f}.".format(text[0].upper() + text[1:], a["bribe"]["amount"]))
         else:
-            add("BRIBE", '{{"verb":"BRIBE","amount":{:.0f}}}'.format(max(1.0, a["fine"] / 2.0)), text + "; offer him pesos")
+            add("BRIBE", '{{"verb":"BRIBE","amount":{:.0f}}}'.format(max(1.0, a["fine"] * float(config.FIEL_RULE_BRIBE_SHARE))), text + "; offer him pesos")
     caps, asking = [], []
     for g in sorted({_output_good(b) for b in blds if _output_good(b)}):
         cap = fiel.cap_of(sim, name, g)

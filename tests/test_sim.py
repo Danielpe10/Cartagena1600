@@ -1356,18 +1356,19 @@ def _censos_for_the_bound(monkeypatch, e, cast, houses):
     return pledged
 
 
-def _fiel_for_the_bound(e, cast, houses):
+def _fiel_for_the_bound(e, cast, houses, officer=None):
     """The Fiel Ejecutor's lines at their longest (fiel.py): a tasa on every good, high enough not to bind, so every good
-    a cast house sells has its OVERCHARGE; the cast houses the only regidores, so one of them is the officer each turn
-    (INSPECT and its sellers); and as many actas open against each as can be (FIEL_GRACE_TURNS: one a turn, collected
-    after that many), their officer the house with the longest name."""
+    a cast house sells has its OVERCHARGE; one cast house the only regidor (officer; else the first), so it is the officer
+    every turn and its INSPECT meets every other long line (QA 2026-12-18, F3: two regidores in turn missed them); and as
+    many actas open against each as can be (FIEL_GRACE_TURNS: one a turn, collected after that many), their officer the
+    house with the longest name."""
     from c1600.sim.resources import BASE_PRICES as _bp
     from c1600.systems import fiel
     for g in _bp:
         e.cabildo.tasas[g] = round(_bp[g] * 50.0, 2)
         e.cabildo._tasa_until[g] = e.turn + 1000
     e.cabildo.seats = dict({h: o for h, o in e.cabildo.seats.items() if o != "regidor"},
-                           **{h: "regidor" for h in cast if h != "El Gobernador"})
+                           **{officer or next(h for h in cast if h != "El Gobernador"): "regidor"})
     fb = fiel.book(e)
     for aid in [k for k, a in fb.actas.items() if a.get("_bound")]:
         fb.actas.pop(aid)
@@ -1427,11 +1428,11 @@ def test_the_briefing_with_every_list_full_stays_inside_its_budget(monkeypatch, 
             _fill_every_list(tl, [x for x in cast if x != "El Gobernador"], houses, sorted(tl["market"]), words)
             for cz in pledged:                 # turn about: interest unpaid (the long line), or paid (a CENSO offered)
                 cz["arrears"] = 9999.5 if e.turn % 2 else 0.0
-            _fiel_for_the_bound(e, cast, houses)
+            _fiel_for_the_bound(e, cast, houses, officer="Compañía de Algodón")   # the longer briefing of the two
             brain.submit(tl)
         worst = max(seen, key=lambda x: x[1])
         assert worst[3].count('"verb":"BRIBE"') == 1 and ", +{} more (".format(int(config.FIEL_GRACE_TURNS) - 1) in worst[3] and '"verb":"OVERCHARGE"' in worst[3]
-        assert any('"verb":"INSPECT"' in x[3] for x in seen)
+        assert '"verb":"INSPECT"' in worst[3]
         assert "...and" in worst[3] and " more" in worst[3]                    # the caps were reached
         for line in ("You hold a seat", "Above all he wants", "Last election", "Remembered:", "(Honra 9"):       # this is the briefing with every line shown
             assert line in worst[3], line
