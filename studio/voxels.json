@@ -1701,7 +1701,7 @@
     }
   },
   "camera": {
-    "about": "The follow camera (plan step 2.5; key c, or ?follow=1). 'distance' is how far the eye stands from the one it follows, in picture tiles; 'height' how high it looks from (0 is level, 1.15 is the city view's angle); 'dwell_s' how long it stays with one speaker before it may go to the next; 'ease' how quickly it keeps up with one who walks; 'bubble_s' how long a spoken line stays up. It glides to the next one however far (Daniel, 2026-12-16): at 'glide_speed' tiles a second, in no less than 'glide_min_s' and no more than 'glide_max_s' seconds, rising on the way by 'glide_lift' of the distance, at most 'glide_lift_max' tiles, so that a long move is a flight over the city and not a rush along the street. The stay and the line's time count from when it arrives. Labels: a bubble that would land on another is lifted above it by at most 'label_lift' pixels, its pointer drawn longer; with no room it waits its turn, its time held, for at most 'label_wait' seconds. A money number waits at most 'coin_wait' seconds for a clear place before it is dropped. Moods (studio QA of A1, finding 4; Daniel, 2026-12-18): a speaker's mood shows over the head for 'mood_s' seconds, as the isometric page's mark; 'moods' gives each mood its mark and colour, the isometric page's own. 'help_s': the help line at the picture's foot goes after this many seconds, and h brings it back (finding 8).",
+    "about": "The follow camera (plan step 2.5; key c, or ?follow=1). 'distance' is how far the eye stands from the one it follows, in picture tiles; 'height' how high it looks from (0 is level, 1.15 is the city view's angle); 'dwell_s' how long it stays with one speaker before it may go to the next; 'ease' how quickly it keeps up with one who walks; 'bubble_s' how long a spoken line stays up. It glides to the next one however far (Daniel, 2026-12-16): at 'glide_speed' tiles a second, in no less than 'glide_min_s' and no more than 'glide_max_s' seconds, rising on the way by 'glide_lift' of the distance, at most 'glide_lift_max' tiles, so that a long move is a flight over the city and not a rush along the street. The stay and the line's time count from when it arrives. Labels: a bubble that would land on another is lifted above it by at most 'label_lift' pixels, its pointer drawn longer; with no room it waits its turn, its time held, for at most 'label_wait' seconds. A money number waits at most 'coin_wait' seconds for a clear place before it is dropped. Moods (studio QA of A1, finding 4; Daniel, 2026-12-18): a speaker's mood shows over the head for 'mood_s' seconds, as the isometric page's mark; 'moods' gives each mood its mark and colour, the isometric page's own. 'help_s': the help line at the picture's foot goes after this many seconds, and h brings it back (finding 8). Line of sight (plan B5; step 2.5 QA, finding 2): when the followed head and chest are both hidden from the eye by a building or a tree for 'sight.wait_s', the eye swings round the person at the same distance, by the smallest turn ('turns', degrees either way) or rise ('rises', degrees up; a degree of rise costs one and a half of turn) that clears the line and leaves the eye at least 'room' tiles from any building, over 'swing_s'; an eye closer than 'room' to a building (a roof at arm's length fills the picture) counts as hidden; then it waits 'rest_s' before it looks again. Not during a glide, nor while the hand turns the view. While following, right-drag does not move the view.",
     "distance": 11,
     "height": 0.7,
     "dwell_s": 8,
@@ -1742,7 +1742,29 @@
         "#b085ff"
       ]
     },
-    "help_s": 10
+    "help_s": 10,
+    "sight": {
+      "wait_s": 0.3,
+      "swing_s": 0.9,
+      "rest_s": 1.5,
+      "turns": [
+        25,
+        50,
+        75,
+        100,
+        130,
+        160,
+        180
+      ],
+      "rises": [
+        0,
+        10,
+        20,
+        30,
+        45
+      ],
+      "room": 1.5
+    }
   },
   "notables": {
     "about": "The notables' lines in the 3D view (docs/VISTA_PLAN.md, A2; studio QA, 2026-12-17: the rule knew day from night and nothing more, so 'Buenas tardes' could be said only in the morning). A line tagged with an hour in the world file (studio/maps/*.world.json, notables) may start only inside that hour's window, given as shares of the turn's day [from, to], and is down by its end; an untagged line's window is the whole daylight, 0.08 to dusk (0.78). As before, at least half the line (camera.bubble_s), but never more than 55% of its window, must fit before the window ends. 'retry_s' is how often a notable standing still looks again for a line that fits: at the stream's pace a window to start one in is a second or two long. 'mood': the mood mark a notable's line shows (camera.moods), while the line is up.",

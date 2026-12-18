@@ -180,7 +180,7 @@ A3 are made (`vista-3d-qa-fixes`); what is left is listed at the end of the day'
 | B2 | **Landmarks, the wall and harbour, poor housing**: second cuts against an approved picture each | The same, one picture each |
 | B3 | **The rulings still open on colour**: ochre and rose walls; white and blue walls; leaves against garden ground; thatch or cloth on the stalls | Daniel's word, from a live look |
 | B4 | **Kit leftovers**: houses against the cathedral's long sides; roofs that meet; a ruin or works that takes after its building | |
-| B5 | **Camera**: a line-of-sight check for the follow camera; bubbles kept apart; right-drag while following | |
+| B5 | **Camera**: a line-of-sight check for the follow camera; bubbles kept apart; right-drag while following | Built 2026-12-18 (`vista-3d-camera`; `docs/shots/vista3d/2026-12-18/`): the eye swings round a hidden speaker, right-drag is off while following; bubbles kept apart 2026-12-17. Not through studio QA |
 | B6 | **The whole contact sheet** rendered under today's light and colours, to QA, then to Daniel | 31 pages; QA has seen 7 |
 | B7 | **Light and weather not built in either view**: long shadows at sunset; roofs that darken in the wet; the dry-to-rainy ease watched | |
 

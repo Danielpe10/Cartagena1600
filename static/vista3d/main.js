@@ -1507,6 +1507,7 @@ function buildCity(groundDone) {
     cityMesh.setColorAt(i, col);
   });
   buildCornerMap();
+  const ts = performance.now(); buildSight(); window.__rebuild = Object.assign(window.__rebuild || {}, { sight: Math.round(performance.now() - ts) });   // the line-of-sight grid: what it adds to a redraw, in ms
   cityMesh.castShadow = true; cityMesh.receiveShadow = true;
   scene.add(cityMesh);
   if (moverMesh) { scene.remove(moverMesh); moverMesh.geometry.dispose(); moverMesh.material.dispose(); }
@@ -1825,7 +1826,8 @@ function applyState(s, first) {
 let glide = null;
 let follow = false, followed = null, followedSpoke = false, followSince = 0, speaker = null, speakerAt = 0;
 function setFollow(on) {
-  follow = on; followed = null; glide = null;
+  follow = on; followed = null; glide = null; swing = null; hiddenFor = 0;
+  controls.enablePan = !on;                                          // right-drag moved the view and it sprang back to the person (step 2.5 QA): while following it does nothing
   document.body.classList.toggle('following', on);
   if (!on) renderHud();
 }
@@ -1873,6 +1875,117 @@ function updateFollow(dt, now) {
     dx = (followed.x - controls.target.x) * k; dz = (followed.z - controls.target.z) * k;
   }
   controls.target.x += dx; controls.target.z += dz; camera.position.x += dx; camera.position.z += dz;
+  keepInSight(dt, now);
+}
+/* Line of sight (docs/VISTA_PLAN.md, B5; step 2.5 QA, finding 2: on the 1600 layer the followed speaker was behind a
+   roof or a tree in 11% of the samples, the bubble pointing at the roof). The line from the eye to the followed
+   head, and to the chest, is tested against the city's own boxes (trees and ships at rest included), kept in a grid
+   of tiles. When both are cut for camera.sight.wait_s, the eye swings round the person, at the same distance, by
+   the smallest turn or rise that clears the line (sight.turns, degrees either way; sight.rises, degrees up), over
+   sight.swing_s. Not while a glide is on, nor while the hand turns the view; after a swing, or a search that found
+   nothing, it waits sight.rest_s before it looks again. */
+let sightBox = null, sightCell = null, sightList = null, sightStamp = null, sightGen = 0;
+function buildSight() {
+  const src = boxes.concat(dynBoxes).filter(b => b[4] > 0.05 && b[4] - b[1] > 0.01);   // all that stands above the street: a floor slab hides no one (a cut at the knee left low walls out, which cut the line to the chest)
+  const n = src.length, F = new Float32Array(n * 6), cnt = new Int32Array(COLS * ROWS + 1);
+  const span = (b, f) => { const c0 = Math.max(0, Math.floor(b[0])), c1 = Math.min(COLS - 1, Math.floor(b[3] - 1e-4)), r0 = Math.max(0, Math.floor(b[2])), r1 = Math.min(ROWS - 1, Math.floor(b[5] - 1e-4)); for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) f(r * COLS + c); };
+  src.forEach((b, i) => { for (let k = 0; k < 6; k++) F[i * 6 + k] = b[k]; span(b, j => cnt[j + 1]++); });
+  for (let j = 0; j < COLS * ROWS; j++) cnt[j + 1] += cnt[j];
+  const list = new Int32Array(cnt[COLS * ROWS]), fill = cnt.slice(0, COLS * ROWS);
+  src.forEach((b, i) => span(b, j => { list[fill[j]++] = i; }));
+  sightBox = F; sightCell = cnt; sightList = list; sightStamp = new Uint32Array(n); sightGen = 0;
+}
+function sightCut(ax, ay, az, bx, by, bz) {                          // is the segment from a to b cut by a box? b's own box (one stood inside) does not count
+  if (!sightBox) return false;
+  const dx = bx - ax, dy = by - ay, dz = bz - az, gen = ++sightGen, F = sightBox;
+  const test = (c, r) => {                                           // the boxes of one tile
+    if (c < 0 || r < 0 || c >= COLS || r >= ROWS) return false;
+    for (let k = sightCell[r * COLS + c], e = sightCell[r * COLS + c + 1]; k < e; k++) {
+      const i = sightList[k]; if (sightStamp[i] === gen) continue; sightStamp[i] = gen;
+      const o = i * 6;
+      if (bx >= F[o] && bx <= F[o + 3] && by >= F[o + 1] && by <= F[o + 4] && bz >= F[o + 2] && bz <= F[o + 5]) continue;
+      let t0 = 0, t1 = 1, ok = true;
+      for (const [a, d, lo, hi] of [[ax, dx, F[o], F[o + 3]], [ay, dy, F[o + 1], F[o + 4]], [az, dz, F[o + 2], F[o + 5]]]) {
+        if (Math.abs(d) < 1e-9) { if (a < lo || a > hi) { ok = false; break; } continue; }
+        let u = (lo - a) / d, v = (hi - a) / d; if (u > v) [u, v] = [v, u];
+        t0 = Math.max(t0, u); t1 = Math.min(t1, v); if (t0 > t1) { ok = false; break; }
+      }
+      if (ok) return true;
+    }
+    return false;
+  };
+  let c = Math.floor(ax), r = Math.floor(az);                        // every tile the line crosses, none skipped (a walk in steps missed corners: one hidden moment in seven, against three's ray test)
+  const c1 = Math.floor(bx), r1 = Math.floor(bz), sc = Math.sign(dx), sr = Math.sign(dz);
+  const tdc = sc ? Math.abs(1 / dx) : Infinity, tdr = sr ? Math.abs(1 / dz) : Infinity;
+  let tc = sc > 0 ? (c + 1 - ax) * tdc : sc < 0 ? (ax - c) * tdc : Infinity, tr = sr > 0 ? (r + 1 - az) * tdr : sr < 0 ? (az - r) * tdr : Infinity;
+  for (let n = 0; n < 4 * (COLS + ROWS); n++) {
+    if (test(c, r)) return true;
+    if (c === c1 && r === r1) break;
+    if (tc < tr) { if (tc > 1) break; c += sc; tc += tdc; } else { if (tr > 1) break; r += sr; tr += tdr; }
+  }
+  return false;
+}
+function eyeRoom(e, r) {                                             // is the eye at least r tiles from every box? (a roof at arm's length fills the picture though the line is clear)
+  if (!sightBox) return true;
+  const c0 = Math.max(0, Math.floor(e.x - r)), c1 = Math.min(COLS - 1, Math.floor(e.x + r)), r0 = Math.max(0, Math.floor(e.z - r)), r1 = Math.min(ROWS - 1, Math.floor(e.z + r)), F = sightBox;
+  for (let rr = r0; rr <= r1; rr++) for (let c = c0; c <= c1; c++) for (let k = sightCell[rr * COLS + c], end = sightCell[rr * COLS + c + 1]; k < end; k++) {
+    const o = sightList[k] * 6;
+    const dx = Math.max(F[o] - e.x, 0, e.x - F[o + 3]), dy = Math.max(F[o + 1] - e.y, 0, e.y - F[o + 4]), dz = Math.max(F[o + 2] - e.z, 0, e.z - F[o + 5]);
+    if (dx * dx + dy * dy + dz * dz < r * r) return false;
+  }
+  return true;
+}
+function inSight(e, a) {                                             // the head, or failing it the chest, seen from e
+  const top = a.g.userData.top;
+  return !sightCut(e.x, e.y, e.z, a.x, top * 0.92, a.z) || !sightCut(e.x, e.y, e.z, a.x, top * 0.6, a.z);
+}
+let swing = null, hiddenFor = 0, sightRest = 0, handOn = false;
+controls.addEventListener('start', () => { handOn = true; swing = null; });
+controls.addEventListener('end', () => { handOn = false; });
+const sightLog = window.__sight = { checks: 0, hidden: 0, swings: 0, fails: 0 };   // for tools and QA; changes nothing
+const vOff = new THREE.Vector3(), vEye = new THREE.Vector3();
+const SIGHT_OFF = Q.get('sight') === '0';                           // ?sight=0: the camera as it was, to compare
+if (Q.get('probe') === '1') window.__seen = () => {                  // for QA: is the followed one hidden, by three's own ray test on the drawn meshes (not the grid above)
+  if (!follow || !followed || !cityMesh) return null;
+  const rc = new THREE.Raycaster(), o = camera.position, cut = [];
+  for (const f of [0.92, 0.6]) {
+    const d = new THREE.Vector3(followed.x, followed.g.userData.top * f, followed.z).sub(o), L = d.length();
+    rc.set(o, d.normalize()); rc.far = Math.max(0, L - 0.05);
+    cut.push(rc.intersectObjects(moverMesh ? [cityMesh, moverMesh] : [cityMesh], false).length > 0);
+  }
+  return { hidden: cut[0] && cut[1], mine: !inSight(camera.position, followed), crowded: !eyeRoom(camera.position, (((VOX.camera || {}).sight || {}).room) || 1.5), glide: !!glide, swing: !!swing, hand: handOn, name: followed.name };   // crowded: the page's own test, not three's
+};
+function keepInSight(dt, now) {
+  const S = (VOX.camera || {}).sight || {}, T = controls.target;
+  if (SIGHT_OFF) return;
+  if (swing) {                                                       // under way: round the person, at the same distance
+    const u = Math.min(1, (now - swing.t0) / swing.dur), e = u * u * (3 - 2 * u), th = swing.th0 + swing.dth * e, ph = swing.ph0 + swing.dph * e;
+    camera.position.set(T.x + swing.r * Math.sin(ph) * Math.sin(th), T.y + swing.r * Math.cos(ph), T.z + swing.r * Math.sin(ph) * Math.cos(th));
+    if (u >= 1) { swing = null; sightRest = now + (S.rest_s == null ? 1.5 : S.rest_s) * 1000; }
+    return;
+  }
+  if (glide || handOn || SHOT || now < sightRest) { hiddenFor = 0; return; }
+  sightLog.checks++;
+  const room = S.room == null ? 1.5 : S.room;
+  if (inSight(camera.position, followed) && eyeRoom(camera.position, room)) { hiddenFor = 0; return; }
+  sightLog.hidden++;
+  if ((hiddenFor += dt) < (S.wait_s == null ? 0.3 : S.wait_s)) return;
+  hiddenFor = 0;
+  vOff.subVectors(camera.position, T);
+  const r = vOff.length(), th0 = Math.atan2(vOff.x, vOff.z), ph0 = Math.acos(Math.max(-1, Math.min(1, vOff.y / r))), rad = Math.PI / 180;
+  const turns = [0, ...(S.turns || [25, 50, 75, 100, 130, 160, 180])], rises = S.rises || [0, 10, 20, 30, 45];
+  const tries = [];
+  for (const t of turns) for (const s of t ? [1, -1] : [1]) for (const up of rises) if (t || up) tries.push([s * t * rad, -up * rad, t + 1.5 * up]);   // a turn costs its degrees, a rise half again: the street view is kept if it can be
+  tries.sort((p, q) => p[2] - q[2]);
+  for (const [dth, dph] of tries) {
+    const ph = Math.max(0.2, Math.min(controls.maxPolarAngle, ph0 + dph)), th = th0 + dth;
+    vEye.set(T.x + r * Math.sin(ph) * Math.sin(th), T.y + r * Math.cos(ph), T.z + r * Math.sin(ph) * Math.cos(th));
+    if (!inSight(vEye, followed) || !eyeRoom(vEye, room)) continue;   // the person seen, and room round the eye (an eye inside a wall sees nobody: both lines start in it)
+    swing = { t0: now, dur: (S.swing_s == null ? 0.9 : S.swing_s) * 1000, r, th0, ph0, dth, dph: ph - ph0 };
+    sightLog.swings++;
+    return;
+  }
+  sightLog.fails++; sightRest = now + (S.rest_s == null ? 1.5 : S.rest_s) * 1000;   // nowhere clear (under a porch, say): leave it and look again later
 }
 /* Day light from the turn's season (plan step 2.5): light.seasons in studio/voxels.json gives each season its sky, haze,
    sun and strengths; the light eases to them. The sun does not move, so the city's shadow is not drawn again. */
@@ -2997,7 +3110,7 @@ function renderLabels(now, dt) {
   } else capEl.classList.add('hide');
   for (const a of offs) if (a !== capA && a.bubbleUntil !== Infinity && (a.bubbleWait = (a.bubbleWait || 0) + dt * 1000) < WAIT) a.bubbleUntil = lineUntil(a, now, a.bubbleUntil + dt * 1000);   // waiting for the caption: its time held, as a bubble waiting for room
   const mt = tags.find(t => t.mine);
-  if (mt) placeTag(mt);                                              // the followed one's tag, under the feet, before the others' bubbles take the room
+  if (mt && !bubbles.some(u => u.mine)) placeTag(mt);              // the followed one's tag, under the feet, before the others' bubbles take the room (with a bubble up: just after it, below)
   bubbles.sort((u, v) => (v.mine - u.mine) || (u.a.saidAt - v.a.saidAt));
   for (const b of bubbles) {
     const a = b.a, el = a.bubble, [w, h] = lblSize(el);
@@ -3021,6 +3134,7 @@ function renderLabels(now, dt) {
     el.classList.toggle('flat', flat);
     lblBoxes.push([x - w / 2, y - lift - h, x + w / 2, y - lift + (flat ? 0 : 9)]);
     a.bubbleUp = y - lift - h;                                       // for a money number of the same house
+    if (b.mine && mt) placeTag(mt);                                  // their tag gives way to their own bubble (a head at the top: the bubble comes down over the feet)
   }
   for (const k of marks) {                                         // the mood marks, over the head and under the bubble
     const a = k.a; let el = a.moodEl;
