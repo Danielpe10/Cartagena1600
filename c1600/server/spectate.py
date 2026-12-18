@@ -28,6 +28,7 @@ import os
 import random
 import sys
 import threading
+import weakref
 import zlib
 from collections import deque
 from typing import Any, Callable, Dict, List, Optional, Tuple
@@ -50,6 +51,7 @@ on_turn: Optional[Callable[..., None]] = None   # play_server's run recorder: on
 max_turns: Optional[int] = None                 # play_server --turns: the run ends there
 on_end: Optional[Callable[[str], Any]] = None   # play_server: finish the run's record
 _homes: Dict[str, Tuple[int, int]] = {}
+_sites: "weakref.WeakKeyDictionary[Any, Tuple[int, int]]" = weakref.WeakKeyDictionary()   # building -> where it stands
 _last_fleet_state: Dict[str, str] = {}
 
 Coord = Tuple[int, int]
@@ -227,6 +229,30 @@ def _assign_homes(agents: List[dict]) -> None:
             used.add(pool[idx])
 
 
+def _building_sites(agents: List[dict], sim: Any) -> Dict[str, List[Optional[Coord]]]:
+    """Where each house's buildings stand on the stream's map, in the order of the turn log's `buildings`: the home
+    of the house that held the building when the view first saw it. A building that changes house (sold at a remate,
+    censos.py) keeps its site, so its smoke stays where it stood, not at the buyer's door. Read from the live sim's
+    building objects; a house the sim does not hold as the log does gets no sites (its smoke goes by its home)."""
+    houses = {getattr(h, "name", None): h for h in getattr(sim, "agents", None) or []}
+    out: Dict[str, List[Optional[Coord]]] = {}
+    for a in agents:
+        name = a.get("name")
+        h, logged = houses.get(name), a.get("buildings") or []
+        held = list(getattr(h, "buildings", None) or [])
+        if name not in _homes or len(held) != len(logged) or any(
+                getattr(b, "building_type", None) != d.get("building_type") for b, d in zip(held, logged)):
+            continue
+        sites: List[Optional[Coord]] = []
+        for b in held:
+            try:
+                sites.append(_sites.setdefault(b, _homes[name]))
+            except TypeError:                      # an object that cannot be weakly held: no site of its own
+                sites.append(None)
+        out[name] = sites
+    return out
+
+
 # ---------------------------------------------------------------------------
 # Errands: what did this house do this turn, and where does that take it?
 # ---------------------------------------------------------------------------
@@ -371,15 +397,18 @@ _FIRE_GOODS = {
 }
 
 
-def _smoke(agents: List[dict], market: dict) -> List[dict]:
+def _smoke(agents: List[dict], market: dict, sites: Optional[Dict[str, List[Optional[Coord]]]] = None) -> List[dict]:
     """The houses whose mill or workshop made something over a fire this turn: one entry each, with the good, the
-    kind of smoke and how much (0..1, from the value made: about 10 PoE a faint thread, config.SMOKE_FULL_PLUME_POE a full plume)."""
+    kind of smoke and how much (0..1, from the value made: about 10 PoE a faint thread, config.SMOKE_FULL_PLUME_POE a full plume),
+    and `at`, the tile the building that made it stands on (_building_sites) when it is known; the page looks for a
+    chimney near `at`, or near the house's home without one."""
     out = []
     for a in agents:
         if a.get("bankrupt"):
             continue
-        best, tone, value = None, None, 0.0
-        for b in a.get("buildings") or []:
+        best, tone, value, where = None, None, 0.0, None
+        mine = (sites or {}).get(a.get("name")) or []
+        for i, b in enumerate(a.get("buildings") or []):
             if b.get("building_type") in ("farm", "bodega", "housing"):
                 continue
             for good, qty in (b.get("production_this_turn") or {}).items():
@@ -388,11 +417,14 @@ def _smoke(agents: List[dict], market: dict) -> List[dict]:
                     continue
                 v = float(qty or 0) * float(cerebro._price_of(market, good) or cerebro._BASE.get(good) or cfg.SMOKE_UNPRICED_POE)
                 if v > value:
-                    best, tone, value = good, t, v
+                    best, tone, value, where = good, t, v, (mine[i] if i < len(mine) else None)
         if best and value > 0:
-            out.append({"name": a.get("name"), "good": best, "tone": tone,
-                        "n": round(max(cfg.SMOKE_STRENGTH_FLOOR,
-                                       min(1.0, math.log10(1.0 + value) / math.log10(cfg.SMOKE_FULL_PLUME_POE))), 2)})
+            entry = {"name": a.get("name"), "good": best, "tone": tone,
+                     "n": round(max(cfg.SMOKE_STRENGTH_FLOOR,
+                                    min(1.0, math.log10(1.0 + value) / math.log10(cfg.SMOKE_FULL_PLUME_POE))), 2)}
+            if where is not None:
+                entry["at"] = list(where)
+            out.append(entry)
     return out
 
 
@@ -499,7 +531,7 @@ def _build_state(tl: dict, since: int) -> dict:
                    "docked": sum(1 for f in fleets if f.get("state") != "sailing"),
                    "attacked": sum(1 for f in fleets if f.get("attack_log"))},
         "palace": list(city_map.PALACE_COORD),
-        "smoke": _smoke(agents, market),
+        "smoke": _smoke(agents, market, _building_sites(agents, _get_sim())),
         "crowd": _crowd(tl, getattr(_get_sim(), "log", None) or [tl]),
         "weather": _weather(int(tl.get("turn", 0) or 0), getattr(_get_sim(), "seed", None)),
         **_ashes_state(),
@@ -606,6 +638,7 @@ def use_map(name: str) -> None:
     VISUAL_SCALE, BLOCK_MARGIN = 1, 1
     _load_world(os.path.join(_ROOT, "studio", "maps", name + ".world.json"))
     _homes.clear()
+    _sites.clear()
     _placements_cache = None
     _POOLS = _build_pools()
     MAP_NAME = name

@@ -451,3 +451,53 @@ def shown(b: CensoBook, name: str) -> List[dict]:
     """The censos a house's briefing shows, CENSO_BRIEF_MAX of them: the nearest to seizure first, then the largest."""
     near = lambda c: c["arrears"] / max(1e-9, int(config.CENSO_ARREARS_TURNS) * CensoBook.interest(c))
     return sorted(b.of(name), key=lambda c: (-near(c), -c["principal"], c["id"]))[:max(0, int(config.CENSO_BRIEF_MAX))]
+
+
+# --------------------------------------------------------------------------- the run's report
+def report(log: List[dict]) -> Optional[dict]:
+    """The convent's book over a run, read from the turn logs alone (for run.txt and report.html): the fund and what is
+    lent out at the last turn, the run's totals, the censos still open and the remates not yet sold (a building in an
+    open remate is in no house, so no other part of the report shows it). None when no turn carries the book."""
+    turns = [tl for tl in log if tl.get("censos")]
+    if not turns:
+        return None
+    last = turns[-1]["censos"]
+    totals: Dict[str, float] = dict.fromkeys(CensoBook._blank(), 0.0)
+    for tl in turns:
+        for k, v in (tl["censos"].get("turn") or {}).items():
+            totals[k] = totals.get(k, 0.0) + float(v or 0)
+    return {"turn": int(turns[-1].get("turn", 0) or 0), "lender": last.get("lender") or lender(""),
+            "fund": float(last.get("fund", 0.0)), "lent_out": float(last.get("lent_out", 0.0)),
+            "open": int(last.get("open", 0)), "in_arrears": int(last.get("in_arrears", 0)),
+            "totals": {k: round(v, 2) for k, v in totals.items()},
+            "censos": sorted((dict(c, id=int(i)) for i, c in (last.get("censos") or {}).items()),
+                             key=lambda c: (-float(c["arrears"]), -float(c["principal"]), c["id"])),
+            "remates": list(last.get("remates") or []),
+            "series": [{"turn": int(tl.get("turn", 0) or 0), "fund": float(tl["censos"].get("fund", 0.0)),
+                        "lent_out": float(tl["censos"].get("lent_out", 0.0))} for tl in turns]}
+
+
+def report_lines(log: List[dict]) -> List[str]:
+    """The convent's part of run.txt's final report (report() as text); nothing when censos were off."""
+    r = report(log)
+    if r is None:
+        return []
+    t = r["totals"]
+    out = ["  CONVENT ({})  |  fund={:.0f}PoE  lent out={:.0f}PoE  open censos={} ({} in arrears)".format(
+               r["lender"], r["fund"], r["lent_out"], r["open"], r["in_arrears"]),
+           "    Over the run: lent {:.0f}, redeemed {:.0f}, interest {:.0f} (clergy {:.0f}, church works {:.0f})".format(
+               t["lent"], t["redeemed"], t["interest"], t["clergy"], t["works"]),
+           "    Seized {:.0f}; sold at remate for {:.0f} ({:.0f} back to old owners, {:.0f} lost by the fund)".format(
+               t["seized"], t["sold"], t["to_owners"], t["loss"])]
+    if r["censos"]:
+        out.append("    Open censos:")
+        out += ["      {:<24} {:<14} principal {:>6.0f}  unpaid {:>6.0f}".format(
+                    c["house"], c["place"], float(c["principal"]), float(c["arrears"])) for c in r["censos"]]
+    if r["remates"]:
+        out.append("    Remates not sold (the building stands in the convent's hands):")
+        out += ["      {}{:<4} {:<14} was {:<24} floor {:>5.0f}  {}".format(
+                    REMATE, m["id"], m["place"], m["from"], float(m["floor"]),
+                    "cried until turn {}, {} bid{}".format(m["closes"], m["bids"], "" if m["bids"] == 1 else "s")
+                    if m["status"] == "open" else "cried again at turn {}".format(m["next_cry"]))
+                for m in r["remates"]]
+    return out
