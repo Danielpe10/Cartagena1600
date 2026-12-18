@@ -740,6 +740,8 @@ The fixes have not had a re-check.
   | Unexplained money | 0.0 | 0.0 |
 
   - Paired by seed, failed or left with none: +2.00 houses with censos, standard error 0.68. Outside the spread.
+  - The houses' share falls (0.807 to 0.799) because the convent's fund is now in the money stock, the denominator, not because less money circulates (Bruno, `docs/reviews/2026-12-17_c16-bridge_censos-money-share.md`): the fund accounts for 0.005 of the 0.008, and the rest is inside the seeds' spread. Whether the measure should count the fund (it is neither a house, a household nor the Crown) is open for Daniel, with the options in that note.
+  - Seen on the stream (Walter, `docs/reviews/2026-12-17_c16-tracer_censos-seized-building.md`): nothing breaks, but a house left with no building reads as working, and most CENSO events miss the ticker's eight lines.
   - Per seed: 9.7 censos taken, 0.7 redeemed, 4.5 buildings seized (all for interest unpaid), 4.5 sold, about 1,850 pesos of interest paid over 200 turns.
   - The 1600 start, 100 turns: 1.3 censos a seed, nothing seized.
   - Golden run: the fund adds 3,000 to the money stock and the log a `censos` key; no house takes a censo in its 40 turns, so nothing else moves.
