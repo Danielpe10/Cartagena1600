@@ -1703,6 +1703,7 @@
         "also_set_in": [
           "c1600/orders/agent_actions.py",
           "c1600/systems/abasto.py",
+          "c1600/systems/agua.py",
           "c1600/systems/fiel.py",
           "c1600/systems/muralla.py",
           "c1600/systems/obras.py",
@@ -1727,7 +1728,10 @@
       },
       "trades": {
         "set_in": "engine.run_turn",
-        "from": []
+        "from": [],
+        "also_set_in": [
+          "c1600/systems/agua.py"
+        ]
       },
       "market": {
         "set_in": "engine.run_turn",

@@ -19,7 +19,12 @@ dry months, December to April, fall mostly in the first.
 - Each turn the book writes the cisterns, the year's rain and the carriers' sales into turn_log["agua"],
   and every house's briefing has one line of it (`briefing_line`).
 
-Not here yet: what ships take before sailing (the aguada). Water is the abasto's second row (abasto.py, E60).
+- **The ships' water** (aguada, E61): on its last turn in port the fleet takes water for the run to Havana
+  (AGUADA_WEEKS), after the town has bought: what the market left, cheapest first at each seller's ask, the
+  cisterns and the carriers alike, paid with money from abroad (`aguada`). Bought before what is above a
+  cistern's size runs off, so the rains' glut can go to the ships. Not the town's water: the abasto's duty
+  counts only what the town bought (abasto.settle).
+Water is the abasto's second row (abasto.py, E60).
 """
 from __future__ import annotations
 
@@ -29,6 +34,7 @@ from c1600.sim import config, ledger
 from c1600.sim.resources import BASE_PRICES
 
 GOOD = "water"
+FLEET = "FLOTA"                                  # the buyer's name on the fleet's trades (aguada)
 CARRIERS = "AGUADORES"           # the seller's name in the trade log
 
 
@@ -133,6 +139,7 @@ class WaterBook:
         self.carried_paid: float = 0.0
         self.offered: float = 0.0
         self.away: bool = False              # a tasa under their price kept them away this turn
+        self.aguada: Optional[dict] = None   # the fleet's water this turn: {wanted, took, paid, from}
 
     # ------------------------------------------------------------------ each turn, before the houses
     def step(self, sim: Any, turn: int) -> None:
@@ -148,6 +155,7 @@ class WaterBook:
             c.season, c.year_rain = season, self.year_rain
         self.carried = self.carried_paid = self.offered = 0.0
         self.away = False
+        self.aguada = None
 
     # ------------------------------------------------------------------ the market (Market.clear)
     def post_carriers(self, market: Any, town: Any, tasas: Optional[Dict[str, float]]) -> None:
@@ -183,6 +191,7 @@ class WaterBook:
                 "caught": round(sum(c.caught for c in cs), 1), "spilled": round(sum(c.spilled for c in cs), 1),
                 "carriers": {"offered": self.offered, "sold": self.carried, "paid": self.carried_paid,
                              "price": carriers_price(), "away": self.away},
+                **({"aguada": dict(self.aguada)} if getattr(self, "aguada", None) else {}),
                 "cisterns": {c.owner.name: {"held": round(c.stock, 1), "size": round(c.capacity, 1)} for c in cs
                              if getattr(c, "owner", None) is not None}}
 
@@ -279,10 +288,84 @@ def turn(sim: Any, t: int) -> None:
     b.step(sim, t)
 
 
+def aguada_wanted() -> float:
+    """The water the fleet takes before it sails: AGUADA_WEEKS of its people's at the town's rate a head (E61)."""
+    return round(float(config.AGUADA_WEEKS) * float(config.BASE_WATER_DEMAND) * float(config.FLEET_PEOPLE)
+                 / max(1.0, float(config.DEMAND_SCALE_POP)), 2)
+
+
+def fleet_sails_after(sim: Any) -> bool:
+    """This is the fleet's last turn in port: its calendar event ends with this turn (events tick after the market)."""
+    from c1600.sim import events as _events
+    return any(getattr(ev, "name", None) == _events.TREASURE_FLEET.name and int(getattr(ev, "duration", 0)) <= 1
+               for ev in (getattr(sim, "active_events", None) or []))
+
+
+def aguada(sim: Any, t: int, turn_log: dict) -> float:
+    """The fleet's water (E61), on its last turn in port, after the town's market: from the water offers the market
+    left, cheapest first at each seller's ask (the caps of the tasa and the abasto already applied), up to
+    aguada_wanted(). A house is paid into its gold, the carriers into the poor stratum; the money comes from abroad
+    (ledger EXTERIOR). Returns what it took."""
+    if not (on(sim) and getattr(config, "AGUADA_ON", False) and fleet_sails_after(sim)):
+        return 0.0
+    m = getattr(sim, "market", None)
+    if m is None:
+        return 0.0
+    by_id = {getattr(a, "id", None): a for a in (getattr(sim, "agents", None) or [])}
+    offers = sorted((o for o in (getattr(m, "unsold", None) or [])
+                     if o.resource == GOOD and o.quantity > 1e-9 and not getattr(o, "is_import", False)),
+                    key=lambda o: float(o.ask_price))
+    want, left, took, paid, sellers = aguada_wanted(), aguada_wanted(), 0.0, 0.0, {}
+    records = []
+    for o in offers:
+        if left <= 1e-9:
+            break
+        price = m._clamp_price(GOOD, float(o.ask_price))
+        paid_to = getattr(o, "paid_to", None)
+        seller = None if paid_to else by_id.get(o.agent_id)
+        if seller is None and not paid_to:
+            continue
+        have = float(o.quantity) if paid_to else min(float(o.quantity), float(seller.inventory.get(GOOD, 0.0)))
+        q = round(min(left, have), 4)
+        if q <= 1e-9:
+            continue
+        rev = q * price
+        if seller is not None:
+            seller.gold += rev
+            seller.inventory[GOOD] = max(0.0, seller.inventory.get(GOOD, 0.0) - q)
+            if hasattr(seller, "revenue_this_turn"):
+                seller.revenue_this_turn += rev
+            if hasattr(seller, "sold_last_turn"):
+                seller.sold_last_turn[GOOD] = seller.sold_last_turn.get(GOOD, 0.0) + q
+            name = seller.name
+        else:
+            ledger.household(paid_to, rev, "water-carriers (aguada)")
+            name = CARRIERS                          # not in carriers_sold: that is the town's water (QA F2)
+        ledger.outside(ledger.EXTERIOR, rev, "water taken by the fleet (aguada)")
+        o.quantity -= q
+        left -= q
+        took += q
+        paid += rev
+        sellers[name] = round(sellers.get(name, 0.0) + q, 2)
+        records.append({"resource": GOOD, "qty": round(q, 1), "price": round(price, 2), "buyer": FLEET,
+                        "seller": name, "tax": 0.0})
+        if seller is not None:                   # a guild's floor binds a member's sale to the fleet too (QA F1)
+            from c1600.systems.market import TradeRecord
+            m.fleet_trades = list(getattr(m, "fleet_trades", None) or []) + [TradeRecord(t, GOOD, FLEET, name, q, price, 0.0)]
+    book(sim).aguada = {"wanted": want, "took": round(took, 2), "paid": round(paid, 2), "from": sellers}
+    turn_log.setdefault("trades", []).extend(records)
+    turn_log.setdefault("events", []).append({
+        "name": "AGUADA", "kind": "aguada", "good": GOOD, "qty": round(took, 2), "paid": round(paid, 2),
+        "description": ("La flota hace aguada antes de zarpar: toma {:.0f} de agua de {:.0f} que quería, por {:.0f} pesos.".format(
+            took, want, paid) if took > 0.5 else "La flota zarpa sin aguada: no quedaba agua en la plaza.")})
+    return took
+
+
 def record(sim: Any, t: int, turn_log: dict) -> None:
-    """After the market: the book into the turn's log."""
+    """After the market: the fleet's water on its last turn in port (aguada), then the book into the turn's log."""
     if not on(sim):
         return
+    aguada(sim, t, turn_log)                     # before the run-off: the rains' glut can go to the ships
     for c in cisterns(sim):                      # what the market did not take above a cistern's size runs off
         c.run_off()
     turn_log["agua"] = book(sim).snapshot(sim, t)

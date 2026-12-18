@@ -804,7 +804,7 @@ The fixes have not had a re-check.
 
   Not built: a model-played officer's only choice is his `INSPECT`, so he can look the other way only by not naming the house.
 
-### 2026-12-18 — Water in the abasto, with a price for the rains and one for the dry season (E60; branch `loose-ends`)
+### 2026-12-18 — Water in the abasto, with a price for the rains and one for the dry season (E60; pull request 107)
 
 - **Question.** Water as the abasto's second staple (plan §3, "not built"; the handoff of 2026-12-17). The abasto's code serves any staple, so the first try was a row like meat's, with one price for the year.
 - **One price, probed and dropped** (three seeds × 60 turns, the 1600 start, the row in memory):
@@ -853,4 +853,70 @@ The fixes have not had a re-check.
   - **F3:** the OVERCHARGE reply named this turn's cap; the order is for the next turn, whose season may be the other one. The briefing shows caps under 10 to two figures (water's 0.60 and 1.20 both read "1").
   - **F4, F5:** the ontology counts writes through `turn_log.setdefault` (every module that writes `events`) and books set by other engine methods (`player`).
   - **F6:** this entry's count of tests and the cards' stamp (above). **F7:** a misspelt row switch now fails instead of turning its row off.
-- **Open, for Daniel:** the briefing's budget raise (9,800 to 10,000); the first guesses (dry 2.0, floor 0.60, ceiling 1.05, duty 0.40); the rival's cistern stalls; seed 123's slower growth. Not built: the ships' water (*aguada*).
+- **Accepted by Daniel** (2026-12-18, E62, "ok on items"); these were open: the briefing's budget raise (9,800 to 10,000), with a note that the budget keeps creeping up and needs review; the first guesses (dry 2.0, floor 0.60, ceiling 1.05, duty 0.40); the rival's cistern stalls; seed 123's slower growth, left untraced. The ships' water (*aguada*) is the next entry.
+
+### 2026-12-18 — The ships' water (*aguada*) (E61; branch `aguada`)
+
+- **Question.** The plan's last piece of water (§3, "each ship takes water before it sails"; not built). Daniel's answers (E61, each the recommended option): the fleet takes water for its run to Havana, about 60 units; the town is served first; the fleet buys at the sellers' asks, cheapest first, cisterns and carriers alike, with money from abroad; its water is no part of the obligado's duty.
+- **Change** (switch `config.AGUADA_ON`; `AGUADA_WEEKS` = 3):
+  - On the fleet's last turn in port (its calendar event ends with that turn), after the town's market and before the cisterns' run-off, `agua.aguada` takes up to 60 units: three weeks of water for the fleet's 4,000 people (`AGUADA_WEEKS` × `BASE_WATER_DEMAND` × `FLEET_PEOPLE` ÷ `DEMAND_SCALE_POP`). The run-off comes after, so the rains' glut can go to the ships.
+  - It buys from what the market left: the market now keeps its unsold offers (`market.unsold`, imports excepted) until the next clearing. Each offer is taken at its ask, inside the market's bounds. The tasa and the abasto's caps were applied to the asks before the town bought. A house is paid into its gold; the carriers are paid into the poor stratum. Every peso comes from abroad (`EXTERIOR`, "water taken by the fleet (aguada)").
+  - The trades carry the buyer `FLOTA`, and the turn's events an `AGUADA` line, for example "La flota hace aguada antes de zarpar: toma 60 de agua de 60 que quería, por 44 pesos". When there was no water the line reads "La flota zarpa sin aguada". The water book's record carries `aguada` (wanted, took, paid, from whom).
+  - Not the town's water: the abasto's duty counts only what the town bought (`abasto.settle`, buyer `TOWN`). Nor is it in the carriers' "sold" figure that the record and the briefing show (QA F2, below).
+  - A guild sees its members' sales to the fleet (`market.fleet_trades`, read by `gremios.settle` with the market's trades): a sale under the floor is a breach, as in the plaza (QA F1, below; the builder's reading).
+  - No briefing line, no new verb: a house sells to the fleet by leaving water on offer.
+  - Tests: `tests/test_aguada.py`, fifteen. Each of these defects, put back, fails a test:
+    - dearest first;
+    - no money from abroad;
+    - carriers unpaid;
+    - on the first turn in port;
+    - never called;
+    - the stock not taken;
+    - QA's (F3): the run-off before the fleet; no stock limit; no clamp; the carriers' sale booked; no revenue; no sold_last_turn; imports taken; `unsold` carried over;
+    - the guild blind to the fleet;
+    - the INSPECT hint counting the fleet.
+
+    The golden run is updated.
+- **Evidence.** Scorecard `eval_econ_aguada.md` against the switch off (`eval_econ_aguada-off.md`), both on this branch, six seeds, 1586 start, 200 turns. With the switch off the card matches `main`'s (`eval_econ_abasto-water.md`) figure for figure, and QA found every turn log the same as `main`'s byte for byte. The scorecard did not move with QA's fixes. Water's own figures: `tools/water_probe.py --pin-rain` (now with the fleet's table and the dry season's unmet share), `scriptoutputs/eval_water_aguada_probes.md`, 18 seeds with the same rains on and off (205 dry years of 900 each).
+
+  | Measure (scorecard, six seeds) | Aguada off | Aguada on |
+  |---|---|---|
+  | Houses failed at turn 100 | 0.50 | 0.50 |
+  | Houses failed at the end (bankrupt) | 2.00 | 1.17 |
+  | Contentment, turn 50 on | 0.697 | 0.696 |
+  | Spending ÷ asked | 0.394 | 0.380 |
+  | Hands ÷ room (turn 200) | 0.457 | 0.454 |
+  | Houses' share of the money | 0.769 | 0.786 |
+  | Population at the end | 24,358 | 25,000 |
+  | Unexplained money | 0.0 | 0.0 |
+
+  | Water probe, 18 seeds, same rains | Aguada off | Aguada on |
+  |---|---|---|
+  | Town's unmet share of water, all year / dry season | 0.017 / 0.0191 | 0.017 / 0.0192 |
+  | Water's price, dry / wet season | 1.13 / 0.70 | 1.14 / 0.70 |
+  | Houses failed at the end | 1.50 | 2.22 |
+  | Santo Domingo's / los Portales' cash at the end | 918 / 96 | 1,037 / 77 |
+  | Sailings a run | | 27 to 37 |
+  | The fleet took ÷ wanted | | 0.89 |
+  | Carriers' share of what it took | | 0.14 |
+  | Its mean price; pesos a sailing | | 0.83; 44 |
+
+  - **The town's water is level.** With the same rains the town's unmet share, all year and in the dry season, and the price are as without the fleet's water. QA's first same-rains runs, before the fixes, read 0.0192 against 0.0184 in the dry season (higher in 14 of 18 seeds), and found why: the fleet takes in season 4 water above the owners' keep line that would otherwise have gone into the dry season. After the fixes, and with the probe's pinned rain, the dry season reads 0.0192 against 0.0191.
+  - **More houses fail, not traced.** 2.22 against 1.50 at the end with the same rains: more in 9 seeds, fewer in 5, the same in 4 (QA's runs: 2.06 against 1.56). The six seeds of the scorecard go the other way (1.17 against 2.00), with different rains. The other draws part from the first sailing, so a house's failure can move on any seed; no trace yet says whether the fleet's water causes it.
+  - **The cisterns' owners gain.** The fleet comes about two years in three (`CALENDAR_FLEET_ODDS` 0.65; 27 to 37 sailings in 50 years) and pays about 44 pesos a sailing, mostly to the cistern houses. Santo Domingo ends with 1,037 against 918; los Portales, the smaller, with 77 against 96.
+  - **The fleet sails short in some years.** It takes 89% of what it wants. When the cisterns are empty at the sailing it takes only the carriers' water at 2.0, or none: seed 1700 at the 1586 start, turn 52, none; at the 1600 start, turns 12 and 40, 23 and 35 units.
+- **Reading.** The fleet's water is about 9% of the water sold over a run (seed 1700, 200 turns: 1,680 of 17,805 units; the town buys about 80 a turn). It comes after the town has bought, mostly from the rains' glut, and the town's water is as before. It gives the cistern owners a buyer from outside the city.
+- **Review.** QA, `docs/reviews/2026-12-18_c16-qa_aguada.md`: AMBER. The money held in every run (four scenarios, both starts, a player's cistern, a guild, a tasa). With the switch off every turn log matched `main`'s. Saves from `main` and from before water load and go on. Fixed on the branch:
+  - **F1:** a guild member's sale to the fleet under the floor was never fined, since `gremios.settle` read only the market's trades. The fleet's trades from houses now go to it too. This is the builder's reading, open below.
+  - **F2:** the fleet's water from the carriers was booked as the carriers' sales, so the record and every house's briefing counted it ("carriers sold 24 at 2.00" on a turn the town bought none). It is no longer booked there.
+  - **F3:** the tests above, for each defect QA put back that no test caught.
+  - **F4, F5, F6:** this entry's short sailings (the 1600 start's, not the 1586 start's), its count of tests, and "once a year" (two years in three).
+  - **F7:** the comparison drew different rains; the probe now pins them (`--pin-rain`), and the figures above are with the same rains.
+  - **F8:** the officer's INSPECT hint counted sales to the fleet, which he does not inspect; it leaves them out.
+  - **F9:** the golden file's history had E61's reason twice.
+- **Open, for Daniel:**
+  - Does a guild's floor bind a member's sales to the fleet? Built as yes: a guild binds its members' sales, wherever they sell.
+  - A house under an OVERCHARGE order keeps its ask above the tasa. If its water is left unsold, the fleet can buy it at that ask, and the Fiel Ejecutor does not see the sale (he inspects the town's market). The fleet buys the cheapest water first, so this is rare.
+  - About 0.7 more houses fail by turn 200 with the same rains (above), not traced.
+  - The first guess of three weeks (about 60 units).
+  - The briefing does not tell the houses when the fleet will sail.

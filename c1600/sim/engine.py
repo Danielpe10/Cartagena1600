@@ -2250,7 +2250,7 @@ class SimEngine:
         self.town.fleet_spent()                                  # the fleet's people pay from their stake (E42)
         self._market_offices(trades, t, turn_log)                # the obligado's duty; the Fiel Ejecutor inspects
         _agua.record(self, t, turn_log)                          # the cisterns and the water-carriers (agua.py)
-        self.gremios.settle(trades, self.agents, self.governor, t)
+        self.gremios.settle(trades + list(getattr(self.market, "fleet_trades", None) or []), self.agents, self.governor, t)
 
         # ── The Crown buys gold (market.crown_purchases) ────────────────
         for tr in self.market.crown_purchases(self.agents, t, self.goods_allowed):
