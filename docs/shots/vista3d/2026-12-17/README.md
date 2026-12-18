@@ -295,9 +295,17 @@ this view is made of blocks: a puff is a block that grows as it rises and shrink
   which is how these pictures were taken. Numbers and colours: `weather.smoke` in `studio/voxels.json`.
 
 `38_smoke_before_after_chimneys.jpg` (Daniel's running game, turn 146, the bakery's pale plume and a dark one;
-before on the left), `39_smoke_dark_chimney.jpg`, `40_smoke_night.jpg`, and from a test server started with
-`--start 1586`, turn 4: `41_smoke_1586_cathedral_turn4.jpg`, `42_crews_1586_turn4.jpg`. Software renders, paused;
+before on the left), `39_smoke_dark_chimney.jpg`, `40_smoke_night.jpg`. Software renders, paused;
 the plumes are grown for sixteen seconds and then held.
+
+`41_smoke_1586_cathedral_turn4.jpg` and `42_crews_1586_turn4.jpg` come from a test server started with `--start 1586`, at turn 4. They were taken **before the next section's work**, so the burnt town stands whole in them:
+- the cathedral is roofed;
+- smoke rises from sound roofs;
+- the crews' dust is round a whole house.
+
+They show the rules, not the 1586 town as committed (studio QA, `docs/reviews/2026-12-17_studio-qa_vista3d-a3-a4.md`, finding 3; corrected 2026-12-17). For the committed A3 on the 1586 layer, see:
+- `78_burnt_roofs_before_after_1586.jpg`, right half: turn 1, ash and embers at the cathedral, and the bakery's plume;
+- `80_a3_1586_turn4_smoulder_crews_live.jpg`: turn 4, live. The ruins smoulder with an ember each, and dust rises at the foot of a busy works (right).
 
 Measured in `41`: ash over a roof reads `#7c6f68` to `#7e7671`, a mid grey. Frame time, `fps3d_smoke_run1.json`
 (`node tools/qa/fps3d.mjs <server> smoke`, AMD Radeon 610M, one run): with and without smoke, plaza 10.0 and
@@ -328,7 +336,7 @@ have the route; without it the page builds as before.
 
 `43_stages_before_after_houses.jpg`, `44_stages_before_after_cathedral.jpg` (before on the left; a test server
 started with `--start 1586`, turn 3; the cathedral shot open, a church going up behind it, ash and embers),
-`45_stages_works_and_crews.jpg`, `46_stages_whole_town.jpg`. Software renders, paused.
+`45_stages_works_and_crews.jpg` (despite its name, it shows the first ruin, the clumps of separate posts Daniel rejected below, and no crews; the flat black roof at its upper left is the fault mended in `78`), `46_stages_whole_town.jpg`. Software renders, paused.
 
 **The ruin itself was rebuilt the same day.** Daniel, on the first live look: "houses under construction look
 okey but ruins look way too weird just like stacks". A ruin's wall was pieces half a tile wide, each of a height
@@ -337,7 +345,7 @@ at a time, higher at the corners, up to nearly the full height at one back corne
 one breach with its heap, the door, soot along the top, window holes where the wall is still high enough. A
 patch of roof on the high corner and a fallen rafter were tried and taken out: they read as a hat on a post.
 `43` and `44` show the new ruin; `47_ruin_first_try_and_now_close.jpg` has the roof-patch try on the left and
-what stands now on the right. The pillar ruin Daniel saw is not kept as a picture. This is every ruin's shape,
+what stands now on the right. The pillar ruin Daniel saw is `45`. This is every ruin's shape,
 so the ruin sprites of the contact sheet changed with it; one page of the sheet was opened and built, the rest
 were not looked at.
 
@@ -655,7 +663,23 @@ QA measured 34 to 37 out at night on the same settings. `77_crowd_noon_vs_night_
 
 The 1586 layer, live with the server's own figures (`speed=12`, 96 s, turns 2 to 9, contentment 0.46): 35.9 out by day where the rule wants 36, and 11.5 (10 to 13) late at night where it wants 12. QA measured 16 to 18 at night. Its ruins give fewer doors; with no door near, she goes in where she stands.
 
-Not done here: findings 4, 5, 6, 8 and 9 of the A1-A2 note (the help line over the picture among them), pictures 41, 42 and 45, and the burnt roofs are still open. Not through studio QA.
+Not done here: findings 4, 5, 6, 8 and 9 of the A1-A2 note (the help line over the picture among them) are still open. Pictures 41, 42 and 45 and the burnt roofs are mended in the next section. Not through studio QA.
+
+## Burnt roofs, and the record's pictures (studio QA follow-up, Daniel: "fix the README picture labels and the burnt roofs")
+
+**The burnt roofs (QA A3-A4, finding 7).** Some burnt houses on the 1586 layer had a roof of flat near-black, `#000002` to `#180d07` in sun. The cause was the shading every roof gets:
+- Each roof takes a shade of its own, and its courses alternate in two tones. Both are a shift of lightness, and three.js makes that shift in linear light.
+- The charred roof colour `#7a5544` is so dark in linear light (lightness about 0.13) that the darkest combination of shifts took it down to black: −0.05 for the roof's shade, −0.03 for the house, −0.045 for an odd course.
+- That is why only some burnt houses went black: those whose hash drew the darkest shades.
+- Found by experiment in the browser alone: the roof turned magenta, then grey, then a lighter brown, each through a patched copy of the look data.
+
+Now a charred roof takes 35% of that shading: `kit.scorched.tone` in `studio/voxels.json`. Sound roofs and everything else are unchanged.
+- **At the cathedral:** the black spots read `#533420` to `#5a3b29`, beside `#65422e` for a burnt roof that was right before. `78` shows it, before on the left.
+- **Town-wide, at the same distance:** 5,508 pixels that were near-black are now brown, about a dozen roofs. `79` has the old picture on the left and the new one on the right, the mended roofs in magenta.
+
+**The pictures (QA A3-A4, finding 3).** The labels of `41`, `42` and `45` in the sections above are corrected, and the files kept under their names, which the QA note uses. `80` is new: the committed A3 on the 1586 layer, live at turn 4.
+
+Not done: the contact sheet's burnt houses were not opened again; they are built by the same code. Not through studio QA.
 
 ## Not done
 

@@ -533,7 +533,7 @@ function roofed(x0, z0, x1, z1, H, roof, wallCol, jit, scorched, opt = {}) {
   const kept = S ? Math.max(1, Math.ceil(steps * (S.roof_left == null ? 0.5 : S.roof_left))) : steps;
   if (S) box(x0 + B, Hb, z0 + B, x1 - B, Hb + 0.02, z1 - B, S.inside || '#2a211c');          // the burnt-out inside, seen through the hole
   for (let i = 0; i < kept; i++) {
-    const y0 = Hb + i * B, y1 = y0 + B, k = i * cut, tone = (opt.tone || 0) + jit - (i % 2 ? 0.045 : 0) - i * 0.008;
+    const y0 = Hb + i * B, y1 = y0 + B, k = i * cut, tone = ((opt.tone || 0) + jit - (i % 2 ? 0.045 : 0) - i * 0.008) * (S ? (S.tone == null ? 0.35 : S.tone) : 1);   // a charred roof is so dark that the full shading (a shift of lightness, in linear light) took the darkest to flat black (studio QA of A3, 2026-12-17): it takes only a share
     if (alongX) box(x0 - ox0, y0, z0 - o + k, x1 + ox1, y1, z1 + o - k, roofCol, tone);
     else box(x0 - o + k, y0, z0 - oz0, x1 + o - k, y1, z1 + oz1, roofCol, tone);
   }

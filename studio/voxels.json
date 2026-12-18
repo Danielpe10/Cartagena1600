@@ -1373,11 +1373,12 @@
       ]
     },
     "scorched": {
-      "about": "A house burnt in 1586 (the chamuscada sprites): sooty walls from the palette of that name, a charred roof of which only the lower share of courses is left ('roof_left'), and the dark inside showing through. Daniel, 2026-12-15, on the first contact sheet: they looked like three small sound houses.",
+      "about": "A house burnt in 1586 (the chamuscada sprites): sooty walls from the palette of that name, a charred roof of which only the lower share of courses is left ('roof_left'), and the dark inside showing through. Daniel, 2026-12-15, on the first contact sheet: they looked like three small sound houses. 'tone' is the share of a sound roof's shading (each roof a shade of its own, the courses in two tones) that a charred roof takes: it is so dark that the full shading took the darkest of them to flat black (studio QA, 2026-12-17).",
       "roof": "#7a5544",
       "inside": "#5a4c42",
       "roof_left": 0.6,
-      "frame": "#5a5148"
+      "frame": "#5a5148",
+      "tone": 0.35
     },
     "wood": {
       "door": "#4a3320",
