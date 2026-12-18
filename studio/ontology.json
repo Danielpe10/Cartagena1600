@@ -1489,7 +1489,7 @@
     }
   },
   "engine_holds": {
-    "defined_in": "c1600/sim/engine.py SimEngine.__init__ (self.X = Class(...))",
+    "defined_in": "c1600/sim/engine.py SimEngine.__init__ (self.X = Class(...)), and a book a system module attaches on first use (sim.X = Class(...)) or another engine method sets (add_player), with 'attached'",
     "items": {
       "market": {
         "class": "Market",
@@ -1511,6 +1511,10 @@
         "class": "RelationBook",
         "defined_in": "c1600/systems/relations.py"
       },
+      "laurels": {
+        "class": "Ledgers",
+        "defined_in": "c1600/systems/laurels.py"
+      },
       "people": {
         "class": "PeopleBook",
         "defined_in": "c1600/systems/people.py"
@@ -1531,6 +1535,14 @@
         "class": "Residencia",
         "defined_in": "c1600/systems/residencia.py"
       },
+      "obras": {
+        "class": "WorksBook",
+        "defined_in": "c1600/systems/obras.py"
+      },
+      "muralla": {
+        "class": "Muralla",
+        "defined_in": "c1600/systems/muralla.py"
+      },
       "town": {
         "class": "Town",
         "defined_in": "c1600/systems/town.py"
@@ -1543,6 +1555,10 @@
         "class": "World",
         "defined_in": "c1600/systems/world.py"
       },
+      "directives": {
+        "class": "PlayerDirectives",
+        "defined_in": "c1600/systems/trade_policy.py"
+      },
       "fleet_manager": {
         "class": "FleetManager",
         "defined_in": "c1600/systems/fleet.py"
@@ -1554,6 +1570,40 @@
       "shipment_ids": {
         "class": "ShipmentIds",
         "defined_in": "c1600/houses/merchant.py"
+      },
+      "censos": {
+        "class": "CensoBook",
+        "defined_in": "c1600/systems/censos.py"
+      },
+      "player": {
+        "class": "PlayerCasa",
+        "defined_in": "c1600/houses/player.py",
+        "attached": "by engine.add_player()"
+      },
+      "abasto": {
+        "class": "AbastoBook",
+        "defined_in": "c1600/systems/abasto.py",
+        "attached": "on first use, by c1600/systems/abasto.py book()"
+      },
+      "agua": {
+        "class": "WaterBook",
+        "defined_in": "c1600/systems/agua.py",
+        "attached": "on first use, by c1600/systems/agua.py book()"
+      },
+      "fiel": {
+        "class": "FielBook",
+        "defined_in": "c1600/systems/fiel.py",
+        "attached": "on first use, by c1600/systems/fiel.py book()"
+      },
+      "rescate": {
+        "class": "RansomBook",
+        "defined_in": "c1600/systems/rescate.py",
+        "attached": "on first use, by c1600/systems/rescate.py start()"
+      },
+      "sevilla": {
+        "class": "RansomBook",
+        "defined_in": "c1600/systems/rescate.py",
+        "attached": "on first use, by c1600/systems/rescate.py start()"
       }
     }
   },
@@ -1588,6 +1638,7 @@
       "market.post_sell_order",
       "engine._process_bodega_deposits",
       "engine._deliver_pending_imports",
+      "player.tick",
       "engine._execute_contracts",
       "engine._execute_routes",
       "market.clear",
@@ -1613,9 +1664,12 @@
       "town.record_tax_turn",
       "engine._city_growth_check",
       "engine._tick_player_ships",
+      "player.building_income",
+      "player.post_market_tick",
       "market.price_snapshot",
       "town.snapshot",
       "governor.snapshot",
+      "obras.snapshot",
       "fleet_manager.snapshot",
       "gremios.snapshot",
       "petitions.snapshot",
@@ -1635,7 +1689,7 @@
     ]
   },
   "turn_log_keys": {
-    "defined_in": "c1600/sim/engine.py: the turn_log dict and every turn_log[key] = ...; 'from' lists what the engine holds that is read where the key is written (directly; a value passed through a local name is not followed)",
+    "defined_in": "c1600/sim/engine.py: the turn_log dict and every turn_log[key] = ...; a key a system module writes into the log it is handed is set_in that module, and 'also_set_in' names other modules that write a key; a write counts when it goes through the name turn_log (=, [key] =, .append, .setdefault), not through another name; 'from' lists what the engine holds that is read where the key is written (directly; a value passed through a local name is not followed)",
     "items": {
       "events": {
         "set_in": "engine._credit_step",
@@ -1645,6 +1699,16 @@
           "governor",
           "_last_city_tier",
           "player"
+        ],
+        "also_set_in": [
+          "c1600/orders/agent_actions.py",
+          "c1600/systems/abasto.py",
+          "c1600/systems/fiel.py",
+          "c1600/systems/muralla.py",
+          "c1600/systems/obras.py",
+          "c1600/systems/prologo.py",
+          "c1600/systems/rescate.py",
+          "c1600/systems/town.py"
         ]
       },
       "censos": {
@@ -1811,6 +1875,34 @@
         "from": [
           "ledger"
         ]
+      },
+      "abasto": {
+        "set_in": "c1600/systems/abasto.py AbastoBook.settle()",
+        "from": []
+      },
+      "agua": {
+        "set_in": "c1600/systems/agua.py record()",
+        "from": []
+      },
+      "fiel": {
+        "set_in": "c1600/systems/fiel.py FielBook.settle()",
+        "from": []
+      },
+      "muralla": {
+        "set_in": "c1600/systems/muralla.py Muralla.step()",
+        "from": []
+      },
+      "prologue": {
+        "set_in": "c1600/systems/prologo.py step()",
+        "from": []
+      },
+      "rescate": {
+        "set_in": "c1600/systems/rescate.py collect()",
+        "from": []
+      },
+      "sevilla": {
+        "set_in": "c1600/systems/rescate.py _collect_sevilla()",
+        "from": []
       }
     }
   },

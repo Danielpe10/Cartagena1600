@@ -474,7 +474,7 @@ class Market:
         _free = _fiel.overcharging(turn) if _fiel is not None and getattr(config, "FIEL_ON", False) else set()
         _abasto = getattr(self, "abasto", None)
         if _abasto is not None:                      # the obligado del abasto sells his staple at his price (abasto.py)
-            _abasto.prepare(self.sell_orders, agent_by_id, _free)
+            _abasto.prepare(self.sell_orders, agent_by_id, _free, turn)
         _tasas = getattr(self, "tasas", None)
         if _tasas:                                   # the Cabildo's tasa: no one asks more than the cap in the plaza
             for o in self.sell_orders:
