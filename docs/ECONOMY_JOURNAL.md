@@ -804,7 +804,7 @@ The fixes have not had a re-check.
 
   Not built: a model-played officer's only choice is his `INSPECT`, so he can look the other way only by not naming the house.
 
-### 2026-12-18 — Water in the abasto, with a price for the rains and one for the dry season (E60; branch `loose-ends`)
+### 2026-12-18 — Water in the abasto, with a price for the rains and one for the dry season (E60; pull request 107)
 
 - **Question.** Water as the abasto's second staple (plan §3, "not built"; the handoff of 2026-12-17). The abasto's code serves any staple, so the first try was a row like meat's, with one price for the year.
 - **One price, probed and dropped** (three seeds × 60 turns, the 1600 start, the row in memory):
@@ -853,4 +853,43 @@ The fixes have not had a re-check.
   - **F3:** the OVERCHARGE reply named this turn's cap; the order is for the next turn, whose season may be the other one. The briefing shows caps under 10 to two figures (water's 0.60 and 1.20 both read "1").
   - **F4, F5:** the ontology counts writes through `turn_log.setdefault` (every module that writes `events`) and books set by other engine methods (`player`).
   - **F6:** this entry's count of tests and the cards' stamp (above). **F7:** a misspelt row switch now fails instead of turning its row off.
-- **Open, for Daniel:** the briefing's budget raise (9,800 to 10,000); the first guesses (dry 2.0, floor 0.60, ceiling 1.05, duty 0.40); the rival's cistern stalls; seed 123's slower growth. Not built: the ships' water (*aguada*).
+- **Accepted by Daniel** (2026-12-18, E62, "ok on items"); these were open: the briefing's budget raise (9,800 to 10,000), with a note that the budget keeps creeping up and needs review; the first guesses (dry 2.0, floor 0.60, ceiling 1.05, duty 0.40); the rival's cistern stalls; seed 123's slower growth, left untraced. The ships' water (*aguada*) is the next entry.
+
+### 2026-12-18 — The ships' water (*aguada*) (E61; branch `aguada`)
+
+- **Question.** The plan's last piece of water (§3, "each ship takes water before it sails"; not built). Daniel's answers (E61, each the recommended option): the fleet takes water for its run to Havana, about 60 units; the town is served first; the fleet buys at the sellers' asks, cheapest first, cisterns and carriers alike, with money from abroad; its water is no part of the obligado's duty.
+- **Change** (switch `config.AGUADA_ON`; `AGUADA_WEEKS` = 3):
+  - On the fleet's last turn in port (its calendar event ends with that turn), after the town's market and before the cisterns' run-off, `agua.aguada` takes up to 60 units: three weeks of water for the fleet's 4,000 people at the town's rate a head (`AGUADA_WEEKS` × `BASE_WATER_DEMAND` × `FLEET_PEOPLE` ÷ `DEMAND_SCALE_POP`). The run-off comes after, so the rains' glut can go to the ships.
+  - It buys from what the market left: the market now keeps its unsold offers (`market.unsold`, imports excepted) until the next clearing. Each offer is taken at its ask, inside the market's bounds; the tasa and the abasto's caps were applied to the asks before the town bought. A house is paid into its gold; the carriers are paid into the poor stratum. Every peso comes from abroad (`EXTERIOR`, "water taken by the fleet (aguada)"). The trades carry the buyer `FLOTA`, and the turn's events an `AGUADA` line ("La flota hace aguada antes de zarpar: toma 60 de agua de 60 que quería, por 44 pesos"; "La flota zarpa sin aguada" when there was none). The water book's record carries `aguada` (wanted, took, paid, from whom).
+  - Not the town's water: the abasto's duty counts only what the town bought (`abasto.settle`, buyer `TOWN`).
+  - No briefing line, no new verb: a house sells to the fleet by leaving water on offer.
+  - Tests: `tests/test_aguada.py`, seven. Each part, when broken, fails a test: dearest first; no money from abroad; carriers unpaid; on the first turn in port; never called; the stock not taken. The golden run is updated.
+- **Evidence.** Scorecard `eval_econ_aguada.md` against the switch off (`eval_econ_aguada-off.md`), both on this branch, six seeds, 1586 start, 200 turns. With the switch off the card matches `main`'s (`eval_econ_abasto-water.md`) figure for figure. Water's own figures: `tools/water_probe.py` (now with the fleet's table), `scriptoutputs/eval_water_aguada_probes.md`, the six seeds and twelve more.
+
+  | Measure (scorecard, six seeds) | Aguada off | Aguada on |
+  |---|---|---|
+  | Houses failed at turn 100 | 0.50 | 0.50 |
+  | Houses failed at the end (bankrupt) | 2.00 | 1.17 |
+  | Contentment, turn 50 on | 0.697 | 0.696 |
+  | Spending ÷ asked | 0.394 | 0.380 |
+  | Hands ÷ room (turn 200) | 0.457 | 0.454 |
+  | Houses' share of the money | 0.769 | 0.786 |
+  | Population at the end | 24,358 | 25,000 |
+  | Unexplained money | 0.0 | 0.0 |
+
+  | The fleet's water (water probe, 200 turns) | Six seeds | Twelve more |
+  |---|---|---|
+  | Sailings a run | 29 to 38 | |
+  | Took ÷ wanted | 0.86 | 0.89 |
+  | Carriers' share of what it took | 0.17 | 0.13 |
+  | Its mean price | 0.87 | 0.81 |
+  | Pesos a sailing | 44 | 44 |
+
+  - **On eighteen seeds the town does not feel it.** The town's unmet share of water is 0.0172 with the fleet's water and 0.0174 without; failures at the end are 2.00 against 1.78; the on runs drew 252 dry years of 900 against 235. The six seeds' fall in failures (2.00 to 1.17) and seed 123's full population turn the other way on the next twelve (1.67 to 2.42): the runs part from the first sailing, and with them the rain's draws.
+  - **The cisterns' owners gain.** The fleet pays about 44 pesos a sailing, once a year, mostly to the cistern houses. Santo Domingo ends with 1,015 against 864; los Portales, the smaller, with 86 against 98.
+  - **The fleet sails short in some years.** It takes 86 to 89% of what it wants. When it sails short, the cisterns are empty and only the carriers' water at 2.0 is left (seed 1700, turns 12 and 40: 23 and 35 units).
+- **Reading.** The fleet's water is about 9% of the water sold over a run (seed 1700, 200 turns: 1,680 of 17,805 units; the town buys about 80 a turn). It comes after the town has bought, and mostly in the rains' glut, so the town's water is as before. It gives the cistern owners a buyer for the rains' glut, from outside the city.
+- **Open, for Daniel:**
+  - A house under an OVERCHARGE order keeps its ask above the tasa. If its water is left unsold, the fleet can buy it at that ask, and the Fiel Ejecutor does not see the sale (he inspects the town's market). The fleet buys the cheapest water first, so this is rare.
+  - The first guess of three weeks (about 60 units).
+  - The briefing does not tell the houses when the fleet will sail.

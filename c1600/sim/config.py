@@ -2025,6 +2025,13 @@ ALJIBE_PROFIT_DRAW:     float = 0.85
 # of water's usual price; what they sell is paid to the poor stratum (ledger.household).
 AGUADOR_SHARE:          float = 0.50
 AGUADOR_PRICE_MULT:     float = 2.0
+# The ships' water (aguada; Daniel, 2026-12-18, E61): on its last turn in port the fleet takes water for the run to
+# Havana, where the fleets watered again: AGUADA_WEEKS weeks for its FLEET_PEOPLE at the town's rate a head
+# (BASE_WATER_DEMAND for DEMAND_SCALE_POP a week) -- 60 units for 4,000; the town buys about 80 a turn (seed 1700, 1586 start). It buys
+# after the town, what the market left, cheapest first at each seller's ask, cisterns and carriers alike, with money
+# from abroad. It is not the town's water: no part of an obligado's duty.
+AGUADA_ON:              bool  = True
+AGUADA_WEEKS:           float = 3.0
 
 # ── Censos: the convent as lender (censos.py; PLAN_FLEET_WATER_ABASTO_CENSOS.md §5; rulings E41, E52) ──
 # A house borrows from the convent's fund against one of its buildings (CENSO <building> <pesos>). Interest without

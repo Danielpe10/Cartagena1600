@@ -8,7 +8,10 @@
 Rule-only runs, each seed in its own process, in golden.clean_room. For each seed: water's mean price in the
 dry and the wet season and its dearest turn; of the water the town bought, the share the water-carriers sold;
 the share of what the town asked that it did not get; the dry years (rain under config.WATER_DRY_YEAR of usual); the cistern
-houses' cash at the end and whether they failed; unexplained money, worst turn.
+houses' cash at the end and whether they failed; unexplained money, worst turn. The fleet's water (aguada, E61), in a
+second table: the sailings, the share of the water it wanted that it took, the carriers' share of what it took, its
+mean price and pesos a sailing, and the town's unmet share on the sailing turns. The carriers' share in the first
+table is of the town's water only.
 """
 from __future__ import annotations
 
@@ -43,7 +46,9 @@ def one(seed: int, turns: int, start: str, scenario: str, sets: str = "") -> dic
         dry, wet, unexpl = [], [], 0.0
         asked = bought = carried = 0.0
         years, dearest = [], (0.0, 0)
+        sail = {"n": 0, "want": 0.0, "took": 0.0, "paid": 0.0, "carriers": 0.0, "asked": 0.0, "unmet": 0.0}
         for _ in range(turns):
+            sails = agua.fleet_sails_after(e)            # before the turn: the fleet's last turn in port (E61)
             tl = e.run_turn()
             unexpl = max(unexpl, abs(tl["flows"]["unexplained"]))
             rec = tl.get("agua")
@@ -55,7 +60,17 @@ def one(seed: int, turns: int, start: str, scenario: str, sets: str = "") -> dic
             a = float((e.town._last_demand or {}).get(W, 0.0))
             asked += a
             bought += a - float((e.market.unmet_demand or {}).get(W, 0.0))
-            carried += float(rec["carriers"]["sold"])
+            ag = rec.get("aguada")
+            fleet_carried = float((ag or {}).get("from", {}).get(agua.CARRIERS, 0.0))
+            carried += float(rec["carriers"]["sold"]) - fleet_carried
+            if sails:
+                sail["n"] += 1
+                sail["want"] += float((ag or {}).get("wanted", agua.aguada_wanted()))
+                sail["took"] += float((ag or {}).get("took", 0.0))
+                sail["paid"] += float((ag or {}).get("paid", 0.0))
+                sail["carriers"] += fleet_carried
+                sail["asked"] += a
+                sail["unmet"] += float((e.market.unmet_demand or {}).get(W, 0.0))
             if agua.season_of(tl["turn"]) == config.WATER_RAIN_ROLL_SEASON:
                 years.append(rec["year_rain"])
         owners = [x for x in e.agents if any(type(b).__name__ == "Aljibe" for b in getattr(x, "buildings", []))]
@@ -66,7 +81,13 @@ def one(seed: int, turns: int, start: str, scenario: str, sets: str = "") -> dic
                 "unmet_share": round(1.0 - bought / asked, 3) if asked else None,
                 "dry_years": sum(1 for y in years if y < config.WATER_DRY_YEAR), "years": len(years),
                 "owners": {x.name: (round(x.gold), bool(x.bankrupt)) for x in owners},
-                "failed_end": sum(1 for x in e.agents if getattr(x, "bankrupt", False))}
+                "failed_end": sum(1 for x in e.agents if getattr(x, "bankrupt", False)),
+                "sailings": sail["n"],
+                "fleet_took_share": round(sail["took"] / sail["want"], 3) if sail["want"] else None,
+                "fleet_carriers_share": round(sail["carriers"] / sail["took"], 3) if sail["took"] else None,
+                "fleet_price": round(sail["paid"] / sail["took"], 2) if sail["took"] else None,
+                "fleet_paid_per_sailing": round(sail["paid"] / sail["n"], 1) if sail["n"] else None,
+                "unmet_on_sailing": round(sail["unmet"] / sail["asked"], 3) if sail["asked"] else None}
 
 
 def main() -> None:
@@ -97,9 +118,18 @@ def main() -> None:
             ", ".join("{} {}{}".format(n.replace("Aljibe de ", ""), g, " (failed)" if f else "") for n, (g, f) in r["owners"].items()),
             r["failed_end"], r["unexplained_max"]))
     mean = lambda k: st.mean(r[k] for r in rows if r[k] is not None)    # noqa: E731
+    mean0 = lambda k: st.mean([r[k] for r in rows if r[k] is not None] or [0.0])    # noqa: E731
     print("| **Mean** | {:.2f} | {:.2f} | | {:.3f} | {:.3f} | | | {:.2f} | {:.4f} |".format(
         mean("dry_price"), mean("wet_price"), mean("carriers_share"), mean("unmet_share"), mean("failed_end"),
         mean("unexplained_max")))
+    print("\n| Seed | Sailings | Fleet took ÷ wanted | Carriers' share of it | Its mean price | Pesos a sailing | Town's unmet, sailing turns |")
+    print("|---|---|---|---|---|---|---|")
+    for r in rows:
+        print("| {} | {} | {} | {} | {} | {} | {} |".format(r["seed"], r["sailings"], r["fleet_took_share"],
+              r["fleet_carriers_share"], r["fleet_price"], r["fleet_paid_per_sailing"], r["unmet_on_sailing"]))
+    print("| **Mean** | | {:.3f} | {:.3f} | {:.2f} | {:.1f} | {:.3f} |".format(
+        mean0("fleet_took_share"), mean0("fleet_carriers_share"), mean0("fleet_price"), mean0("fleet_paid_per_sailing"),
+        mean("unmet_on_sailing")))
 
 
 if __name__ == "__main__":
