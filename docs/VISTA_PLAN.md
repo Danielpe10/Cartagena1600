@@ -189,8 +189,8 @@ A3 are made (`vista-3d-qa-fixes`); what is left is listed at the end of the day'
 
 | # | What |
 |---|---|
-| C1 | **Set the floor** (question 7) and read the frame time on the streaming machine, at 1920 by 1080, in a visible browser. Nothing has been seen on a real graphics chip: the 8192 shadow map, the corners, the sea's edge. **Read 2026-12-18 on the laptop (`docs/shots/vista3d/2026-12-18/`, C1):** the floor of 30 holds in every view on its own AMD chip (the whole city 35 to 40, the rest about 60); every view 60 on the NVIDIA chip with its own screen; the 1586 layer stalls 130 to 200 ms once a turn. OBS and another streaming machine not read |
-| C2 | **Fewer triangles in the buildings**: they are still whole boxes, about a million triangles on the real map; the ground is already faces only |
+| C1 | **Set the floor** (question 7) and read the frame time on the streaming machine, at 1920 by 1080, in a visible browser. Nothing has been seen on a real graphics chip: the 8192 shadow map, the corners, the sea's edge. **Read 2026-12-18 on the laptop (`docs/shots/vista3d/2026-12-18/`, C1):** the floor of 30 holds in every view on its own AMD chip (the whole city 35 to 40, the rest about 60); every view 60 on the NVIDIA chip with its own screen; the 1586 layer stalls 130 to 200 ms once a turn (mended in C2). OBS and another streaming machine not read |
+| C2 | **Fewer triangles in the buildings**: they are still whole boxes, about a million triangles on the real map; the ground is already faces only. **Done 2026-12-18 (`docs/shots/vista3d/2026-12-18/`, C2):** the ground's tiles merged into faces of up to 16 by 16 (179,000 faces to 8,800), its shade per tile kept in a small picture; the buildings' hidden faces dropped (a quarter) and the rest drawn only when they face the eye and are in view. The whole city 341,000 triangles a frame, not 1.08 million (the plaza 128,000): 48 frames a second on the AMD chip with turns arriving (35 before) on the 1600 layer, 54 (40) on 1586. The picture is the same within the measure's noise. The 1586 hitch mended with it: a redraw is spread over seven to nine frames, keeps its shaders, the bay and the ground's faces when they did not change; the worst frame with turns arriving 25 to 37 ms in every view but the whole city (71), from 130 to 200 |
 | C3 | **The whole-city view**, which is the slow one (about 30 frames a second on an integrated chip) |
 | C4 | **A soak of hours** in a real browser and in OBS: sound, memory, a map redraw on the 1586 layer. The music's clock fell 8 minutes behind in an hour in a hidden test browser and that was never explained |
 | C5 | **Edge, the standard map, a second machine**: none measured |
@@ -269,7 +269,7 @@ clock. Keys: `c` follow, `m` sound, `n` sound map, `f` whole city, `0` plaza, sp
 Switches: `view=` or `shot=<all|plaza|close|harbour|street|follow|back>` (a shot is paused and holds the sea,
 ships and trees still), `season=dry|rainy`, `rain=0..1`, `day=0..1` (0.95 is night), `corners=0`, `sea=0`,
 `clouds=0|1`, `shadows=off|frame`, `music=0`, `amb=0`, `sounds=1` (the sound map), `fx=0` (every effect off; one back with its own switch set to 1), `panel=0`, `perf=1`, `fps=1`, `sheet=N`, `smap=4096`,
-`sfit=0`, `soft=1`, `sun=x,y,z`, `fullground=1`, `crowd=N`, `speed=`, `auto=0`, `smoke=0`, `stages=0` (every
+`sfit=0`, `soft=1`, `sun=x,y,z`, `fullground=1`, `rect=N` (the ground's largest face, in tiles; 16), `cull=0` (every building face drawn every frame), `crowd=N`, `speed=`, `auto=0`, `smoke=0`, `stages=0` (every
 house whole on the 1586 layer), `at=column,row,distance` (the eye on any spot), `pull=market,wharf,content`
 (the crowd's figures forced), `notables=0`, `boats=0`, `ship=1|2` (a ship comes in now; in a fixed shot, at her berth).
 

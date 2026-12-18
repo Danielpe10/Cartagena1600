@@ -237,8 +237,26 @@ function heightOf(p, sp) {                                         // read from 
 /* The ground is most of the city's blocks (173,250 of about 186,000 on the real map), and of each only the top can be
    seen, and a side where the next tile is lower. So it is one mesh of those faces alone, not a box a tile
    (docs/VISTA_3D_PLAN.md, section 13: the whole boxes were about 20 ms of a 24 ms frame). */
-let groundMesh = null, groundPrev = null;                         // what the ground was last built from: each tile's height and colour, and where its faces lie in the mesh
+let groundMesh = null, groundPrev = null;                         // what the ground was last built from: each tile's height and colour
 const GROUND_FLOOR = -0.5;                                         // how far down the map's own edge goes
+const GROUND_RECT = parseInt(Q.get('rect') || '16', 10) || 16;   // ?rect=n: the largest face of the ground, in tiles a side (unbounded, the near views differed more from the tile-a-face ground: 0.09% of pixels against 0.02%)
+const groundTintU = { uTint: { value: null }, uTintInv: { value: new THREE.Vector2(1, 1) } };
+/* The ground's colour, a tile at a time, read from a picture of one texel a tile by where the face is: a side, the tile it
+   belongs to, just inside; every face a hair in from its edges (aOut: which way each corner lies from the face's
+   middle), and at the face's own samples (centroid). With antialiasing a pixel on an edge is shaded at its middle,
+   which can lie past the face: it read the tile across the edge, and the shore was dotted with sea. */
+function tinted(mat) {
+  const before = mat.onBeforeCompile;
+  mat.onBeforeCompile = sh => {
+    if (before) before(sh);
+    Object.assign(sh.uniforms, groundTintU);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\ncentroid varying vec2 vTintXZ; attribute vec3 aOut;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\nvTintXZ = (modelMatrix * vec4(transformed - aOut * 0.002, 1.0)).xz - objectNormal.xz * 0.01;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uTint; uniform vec2 uTintInv; centroid varying vec2 vTintXZ;')
+      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= texture2D(uTint, (floor(vTintXZ) + 0.5) * uTintInv).rgb;');
+  };
+  return mat;
+}
 /* Darkened corners (the approved concept has them; plan, the rest of the light): where a wall meets the ground the
    light is shut in, so the foot of the wall and the ground beside it are a little darker. Not worked out from the
    picture on the screen, which costs a pass a frame: the ground looks up one small map of where things stand, drawn
@@ -330,7 +348,7 @@ function buildSeaMap(tops) {                                        // the land 
   seaU.uSeaSwell.value.set(sd[0] / sl * k, sd[1] / sl * k, (S.swell_speed == null ? 0.6 : S.swell_speed) * k, S.swell == null ? 0.06 : S.swell);
 }
 function buildGround() {
-  const G = VOX.ground, tops = new Float32Array(COLS * ROWS), cols = new Array(COLS * ROWS);
+  const tg0 = performance.now(), G = VOX.ground, tops = new Float32Array(COLS * ROWS), cols = new Array(COLS * ROWS);
   for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
     const t = tileAt(c, r), g = G[String(t)] || ['#8f8f8f', 0];
     tops[r * COLS + c] = (t === T.WALL && !MAP.wall_art) ? 6 * B : g[1] * B;   // no wall art: the simulation's wall as raised stone
@@ -385,55 +403,76 @@ function buildGround() {
     if (!sh) { col.set(cols[i]).offsetHSL(0, 0, jt * 0.012); sh = [Math.round(col.r * 255), Math.round(col.g * 255), Math.round(col.b * 255)]; shades.set(ck, sh); }
     return sh;
   };
-  const P = groundPrev;
-  if (groundMesh && P && P.cols === COLS && P.rows === ROWS && !Q.has('fullground')) {   // a redraw of the same map: only the tiles that changed are written again (Daniel, 2026-12-16). No tile's height changed: their colours go into the mesh that is there. Otherwise the mesh is built anew
-    let same = true; for (let i = 0; i < tops.length; i++) if (tops[i] !== P.tops[i]) { same = false; break; }
-    if (same) {
-      const a = groundMesh.geometry.attributes.color, rgb = a.array; let changed = 0;
-      for (let i = 0; i < cols.length; i++) {
-        if (cols[i] === P.tint[i]) continue;
-        const sh = shadeOf(i); changed++;
-        for (let o = P.at[i] * 12, e = P.at[i + 1] * 12; o < e; o += 3) { rgb[o] = sh[0]; rgb[o + 1] = sh[1]; rgb[o + 2] = sh[2]; }
-      }
-      if (changed) a.needsUpdate = true;
-      P.tint = cols; window.__rebuild = Object.assign(window.__rebuild || {}, { tiles: changed });
-      return;
-    }
+  const N = COLS * ROWS, P = groundPrev, tg1 = performance.now(); let seaToo = true;
+  const writeTint = (data, i) => { const sh = shadeOf(i); data[i * 4] = sh[0]; data[i * 4 + 1] = sh[1]; data[i * 4 + 2] = sh[2]; data[i * 4 + 3] = 255; };
+  if (groundMesh && P && P.cols === COLS && P.rows === ROWS && !Q.has('fullground')) {   // a redraw of the same map: nothing to do if no tile changed its height or its colour (Daniel, 2026-12-16: only what changed). Otherwise the faces are made again: a face is one height and one colour
+    let changed = 0, high = 0; for (let i = 0; i < N; i++) { if (tops[i] !== P.tops[i]) high++; if (tops[i] !== P.tops[i] || cols[i] !== P.tint[i]) changed++; }
+    seaToo = high > 0;
+    if (!changed) { window.__rebuild = Object.assign(window.__rebuild || {}, { tiles: 0 }); return; }
   }
-  const at = new Uint32Array(COLS * ROWS + 1);
-  let quads = 0;                                                    // counted first, so the mesh is written straight into buffers of the right size
-  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) { const y = tops[r * COLS + c]; at[r * COLS + c] = quads; quads += 1 + (topAt(c + 1, r) < y) + (topAt(c - 1, r) < y) + (topAt(c, r + 1) < y) + (topAt(c, r - 1) < y); }
-  at[COLS * ROWS] = quads;
-  const pos = new Float32Array(quads * 12), nor = new Int8Array(quads * 12), rgb = new Uint8Array(quads * 12), idx = new Uint32Array(quads * 6);
-  let R = 0, Gc = 0, Bc = 0, q = 0;
+  /* Plan C2: the ground was a quad a tile, and its sides a quad a tile: 179,000 quads on the real map, and the most
+     costly thing in the whole-city view (it alone took the view from 77 frames a second to 41 on the laptop's own
+     chip). Now the tops of a run of tiles at one height are one face, as large as it goes, and a side one face along
+     a run at the same two heights; each tile keeps its own colour, which the shader reads from a picture of one
+     texel a tile (tinted). Same picture, a few thousand faces. */
+  let tx = groundTintU.uTint.value;
+  if (!tx || tx.image.width !== COLS || tx.image.height !== ROWS) {
+    if (tx) tx.dispose();
+    tx = new THREE.DataTexture(new Uint8Array(N * 4), COLS, ROWS, THREE.RGBAFormat);
+    tx.magFilter = tx.minFilter = THREE.NearestFilter; tx.generateMipmaps = false; tx.flipY = false; tx.colorSpace = THREE.NoColorSpace;   // the bytes as the vertex colours had them: linear, as written
+    groundTintU.uTint.value = tx; groundTintU.uTintInv.value.set(1 / COLS, 1 / ROWS);
+  }
+  const fresh = !P || P.cols !== COLS || P.rows !== ROWS || tx.image.data !== P.data;   // a new picture: every texel; else the tiles whose colour changed
+  for (let i = 0; i < N; i++) if (fresh || cols[i] !== P.tint[i]) writeTint(tx.image.data, i);
+  tx.needsUpdate = true;
+  const pos = [], nor = [], idx = [], out = [];
   const quad = (ax, ay, az, bx, by, bz, cx, cy, cz, dx, dy, dz, nx, ny, nz) => {   // corners anticlockwise, seen from outside
-    const o = q * 12, n = q * 4, i = q * 6; q++;
-    pos[o] = ax; pos[o + 1] = ay; pos[o + 2] = az; pos[o + 3] = bx; pos[o + 4] = by; pos[o + 5] = bz; pos[o + 6] = cx; pos[o + 7] = cy; pos[o + 8] = cz; pos[o + 9] = dx; pos[o + 10] = dy; pos[o + 11] = dz;
-    for (let k = 0; k < 12; k += 3) { nor[o + k] = nx; nor[o + k + 1] = ny; nor[o + k + 2] = nz; rgb[o + k] = R; rgb[o + k + 1] = Gc; rgb[o + k + 2] = Bc; }
-    idx[i] = n; idx[i + 1] = n + 1; idx[i + 2] = n + 2; idx[i + 3] = n; idx[i + 4] = n + 2; idx[i + 5] = n + 3;
+    const n = pos.length / 3;
+    pos.push(ax, ay, az, bx, by, bz, cx, cy, cz, dx, dy, dz); nor.push(nx, ny, nz, nx, ny, nz, nx, ny, nz, nx, ny, nz);
+    const mx = (ax + bx + cx + dx) / 4, mz = (az + bz + cz + dz) / 4, o = (v, m) => v > m + 1e-6 ? 127 : v < m - 1e-6 ? -127 : 0;   // which way each corner lies from the face's middle, in the ground's plane
+    out.push(o(ax, mx), 0, o(az, mz), o(bx, mx), 0, o(bz, mz), o(cx, mx), 0, o(cz, mz), o(dx, mx), 0, o(dz, mz));
+    idx.push(n, n + 1, n + 2, n, n + 2, n + 3);
   };
+  const done = new Uint8Array(N);                                    // the tops: a rectangle of tiles at one height, along the row as far as it goes, then down as far as the whole width goes
   for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
-    const y = tops[r * COLS + c];
-    const sh = shadeOf(r * COLS + c);
-    R = sh[0]; Gc = sh[1]; Bc = sh[2];
-    quad(c, y, r, c, y, r + 1, c + 1, y, r + 1, c + 1, y, r, 0, 127, 0);
-    let n = topAt(c + 1, r); if (n < y) quad(c + 1, y, r, c + 1, y, r + 1, c + 1, n, r + 1, c + 1, n, r, 127, 0, 0);
-    n = topAt(c - 1, r); if (n < y) quad(c, y, r + 1, c, y, r, c, n, r, c, n, r + 1, -127, 0, 0);
-    n = topAt(c, r + 1); if (n < y) quad(c + 1, y, r + 1, c, y, r + 1, c, n, r + 1, c + 1, n, r + 1, 0, 0, 127);
-    n = topAt(c, r - 1); if (n < y) quad(c, y, r, c + 1, y, r, c + 1, n, r, c, n, r, 0, 0, -127);
+    const i = r * COLS + c; if (done[i]) continue;
+    const y = tops[i], k0 = cols[i]; let w = 1, d = 1;              // one height and one colour: where two colours meet stays an edge of the mesh, which the antialiasing smooths (a colour read from the picture would step)
+    while (c + w < COLS && w < GROUND_RECT && !done[i + w] && tops[i + w] === y && cols[i + w] === k0) w++;
+    grow: while (r + d < ROWS && d < GROUND_RECT) { const o = (r + d) * COLS + c; for (let k = 0; k < w; k++) if (done[o + k] || tops[o + k] !== y || cols[o + k] !== k0) break grow; d++; }
+    for (let j = 0; j < d; j++) done.fill(1, (r + j) * COLS + c, (r + j) * COLS + c + w);
+    quad(c, y, r, c, y, r + d, c + w, y, r + d, c + w, y, r, 0, 127, 0);
   }
-  if (groundMesh) { scene.remove(groundMesh); groundMesh.geometry.dispose(); groundMesh.material.dispose(); }
+  let sy = 0, sn = 0, sk = null;                                     // the sides: where the next tile is lower, one face along a run of tiles with the same top, the same next top and the same colour
+  const sideRuns = (outer, inner, at, emit) => {
+    for (let a = 0; a < outer; a++) {
+      let s = -1, ry = 0, rn = 0, rk = null;
+      for (let b = 0; b <= inner; b++) {
+        const has = b < inner && at(a, b);
+        if (s >= 0 && (!has || sy !== ry || sn !== rn || sk !== rk || b - s >= GROUND_RECT)) { emit(a, s, b, ry, rn); s = -1; }
+        if (has && s < 0) { s = b; ry = sy; rn = sn; rk = sk; }
+      }
+    }
+  };
+  sideRuns(COLS, ROWS, (c, r) => { sy = tops[r * COLS + c]; sk = cols[r * COLS + c]; sn = topAt(c + 1, r); return sn < sy; }, (c, r0, r1, y, n) => quad(c + 1, y, r0, c + 1, y, r1, c + 1, n, r1, c + 1, n, r0, 127, 0, 0));
+  sideRuns(COLS, ROWS, (c, r) => { sy = tops[r * COLS + c]; sk = cols[r * COLS + c]; sn = topAt(c - 1, r); return sn < sy; }, (c, r0, r1, y, n) => quad(c, y, r1, c, y, r0, c, n, r0, c, n, r1, -127, 0, 0));
+  sideRuns(ROWS, COLS, (r, c) => { sy = tops[r * COLS + c]; sk = cols[r * COLS + c]; sn = topAt(c, r + 1); return sn < sy; }, (r, c0, c1, y, n) => quad(c1, y, r + 1, c0, y, r + 1, c0, n, r + 1, c1, n, r + 1, 0, 0, 127));
+  sideRuns(ROWS, COLS, (r, c) => { sy = tops[r * COLS + c]; sk = cols[r * COLS + c]; sn = topAt(c, r - 1); return sn < sy; }, (r, c0, c1, y, n) => quad(c0, y, r, c1, y, r, c1, n, r, c0, n, r, 0, 0, -127));
   const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  g.setAttribute('normal', new THREE.BufferAttribute(nor, 3, true));
-  g.setAttribute('color', new THREE.BufferAttribute(rgb, 3, true));
-  g.setIndex(new THREE.BufferAttribute(idx, 1));
-  groundMesh = new THREE.Mesh(g, seaed(cornered(wetted(clouded(new THREE.MeshLambertMaterial({ vertexColors: true })), (((VOX.weather || {}).wet || {}).ground) ?? 0.15), 'ground')));
-  groundMesh.castShadow = true; groundMesh.receiveShadow = true;
-  scene.add(groundMesh);
-  buildSeaMap(tops);
-  groundPrev = { cols: COLS, rows: ROWS, tops, tint: cols, at };
-  window.__rebuild = Object.assign(window.__rebuild || {}, { tiles: -1 });   // -1: the whole ground was built
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3));
+  g.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(nor), 3, true));
+  g.setAttribute('aOut', new THREE.BufferAttribute(new Int8Array(out), 3, true));
+  g.setIndex(new THREE.BufferAttribute(new Uint32Array(idx), 1));
+  if (groundMesh) { groundMesh.geometry.dispose(); groundMesh.geometry = g; }   // the material stays: a new one was a new shader program to compile at every redraw (the 1586 layer's hitch)
+  else {
+    const mat = tinted(seaed(cornered(wetted(clouded(new THREE.MeshLambertMaterial()), (((VOX.weather || {}).wet || {}).ground) ?? 0.15), 'ground')));   // tinted outermost: clouded() starts the chain and keeps nothing before it
+    mat.customProgramCacheKey = () => 'c16-ground';                  // its own program: three keys a program by the outermost piece of shader, which the sea's plane shares
+    groundMesh = new THREE.Mesh(g, mat); groundMesh.castShadow = true; groundMesh.receiveShadow = true;
+    scene.add(groundMesh);
+  }
+  const tsea = performance.now(); if (seaToo) buildSeaMap(tops);      // the shore's map, from the heights alone
+  const seaMs = Math.round(performance.now() - tsea);
+  groundPrev = { cols: COLS, rows: ROWS, tops, tint: cols, data: tx.image.data };
+  window.__rebuild = Object.assign(window.__rebuild || {}, { tiles: -1, ground_faces: idx.length / 6, ground_prep: Math.round(tg1 - tg0), ground_made: Math.round(performance.now() - tg1) - seaMs, ground_sea: seaMs });   // -1: the ground's faces were made again
 }
 
 /* Kit leftovers (docs/VISTA_PLAN.md, B4; studio QA of step 2.4). Roofs met: two houses whose plots touch stood only
@@ -1581,43 +1620,173 @@ function placeSun(k) {
   sun.shadow.bias = SH.bias == null ? -0.0004 : SH.bias; sun.shadow.normalBias = SH.normal_bias == null ? 0.03 : SH.normal_bias;
   renderer.shadowMap.needsUpdate = true;                           // with 'redraw: once', drawn when the map is built and at each step of the sunset
 }
-function buildCity(groundDone) {
+/* Plan C2: fewer triangles in the buildings. They were whole boxes, twelve triangles each, every one drawn every
+   frame wherever the eye was (one instanced mesh is one draw, never culled in parts). Now they are one mesh of faces:
+   - a box's bottom on the ground goes, and so does a face that lies inside another box or against it;
+   - the faces are sorted by the way they face, then by a square of the map (cityParts), and each frame only the
+     squares in view are drawn, and of those only the ones whose faces can be turned toward the eye (a face toward +x
+     is seen only from beyond it in x). When the sun's shadow is drawn, everything is.
+   The boxes themselves stay as they were (the line of sight, the smoke, the probes read them). */
+let cityParts = null, moverMat = null;
+const CITY_CHUNK = 32, cityCol = new THREE.Color(), cityFrustum = new THREE.Frustum(), cityPV = new THREE.Matrix4();
+function* cityFaces(list) {                                         // yields once, between which faces are kept and the writing of them
+  const n = list.length, E = 1e-4, P = 0.002, X = new Float64Array(n * 6), NT = COLS * ROWS;
+  for (let i = 0; i < n; i++) { const b = list[i], o = i * 6; X[o] = b[0]; X[o + 1] = b[1]; X[o + 2] = b[2]; X[o + 3] = b[3]; X[o + 4] = b[4]; X[o + 5] = b[5]; }
+  // which boxes stand over each tile (a start and a count in one list), for the test of a face against its neighbours
+  const R4 = new Int32Array(n * 4), cnt = new Int32Array(NT + 1);
+  for (let i = 0; i < n; i++) {
+    const o = i * 6, c0 = Math.max(0, Math.floor(X[o])), c1 = Math.min(COLS - 1, Math.floor(X[o + 3] - E)), r0 = Math.max(0, Math.floor(X[o + 2])), r1 = Math.min(ROWS - 1, Math.floor(X[o + 5] - E));
+    R4[i * 4] = c0; R4[i * 4 + 1] = c1; R4[i * 4 + 2] = r0; R4[i * 4 + 3] = r1;
+    for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) cnt[r * COLS + c + 1]++;
+  }
+  for (let k = 0; k < NT; k++) cnt[k + 1] += cnt[k];
+  const fill = cnt.slice(0, NT), ids = new Int32Array(cnt[NT]);
+  for (let i = 0; i < n; i++) for (let r = R4[i * 4 + 2]; r <= R4[i * 4 + 3]; r++) for (let c = R4[i * 4]; c <= R4[i * 4 + 1]; c++) ids[fill[r * COLS + c]++] = i;
+  const CW = Math.ceil(COLS / CITY_CHUNK), CH = Math.ceil(ROWS / CITY_CHUNK), NC = CW * CH;
+  const faces = new Int32Array(n * 6), key = new Int32Array(n * 6), bucket = new Int32Array(6 * NC + 1), hidden = new Int32Array(n * 6);
+  let m = 0, h = 0;
+  for (let i = 0; i < n; i++) {
+    const o = i * 6, mx = (X[o] + X[o + 3]) / 2, my = (X[o + 1] + X[o + 4]) / 2, mz = (X[o + 2] + X[o + 5]) / 2;
+    const ch = Math.min(CW - 1, Math.max(0, Math.floor(mx / CITY_CHUNK))) + Math.min(CH - 1, Math.max(0, Math.floor(mz / CITY_CHUNK))) * CW;
+    for (let a = 0; a < 3; a++) for (let s = 0; s < 2; s++) {
+      if (a === 1 && !s && X[o + 1] <= 1e-3) { hidden[h++] = o + a * 2 + s; continue; }   // a bottom on the ground
+      // covered: a point just outside the face, at its middle, lies in another box that spans the whole face
+      const qa = (s ? X[o + a + 3] + P : X[o + a] - P), qx = a === 0 ? qa : mx, qz = a === 2 ? qa : mz;
+      let hid = false;
+      if (qx >= 0 && qz >= 0 && qx < COLS && qz < ROWS) {
+        const k = (qz | 0) * COLS + (qx | 0);
+        for (let t = cnt[k], e = cnt[k + 1]; t < e && !hid; t++) {
+          const j = ids[t]; if (j === i) continue;
+          const p = j * 6;
+          if (!(X[p + a] < qa && X[p + a + 3] > qa)) continue;
+          let all = true;
+          for (let b2 = 0; b2 < 3; b2++) if (b2 !== a && (X[p + b2] > X[o + b2] + E || X[p + b2 + 3] < X[o + b2 + 3] - E)) { all = false; break; }
+          hid = all;
+        }
+      }
+      if (hid) { hidden[h++] = o + a * 2 + s; continue; }
+      const d = a * 2 + (s ? 0 : 1);                                   // 0 +x, 1 -x, 2 +y, 3 -y, 4 +z, 5 -z
+      faces[m] = o + a * 2 + s; key[m] = d * NC + ch; bucket[key[m] + 1]++; m++;
+    }
+  }
+  for (let k = 0; k < 6 * NC; k++) bucket[k + 1] += bucket[k];
+  const at = bucket.slice(0, 6 * NC), order = new Int32Array(m + h);
+  for (let t = 0; t < m; t++) order[at[key[t]]++] = faces[t];
+  order.set(hidden.subarray(0, h), m);                               // the faces no eye sees go last: drawn only when the shadow is, so it falls as it did from whole boxes (without them, light came through where a box met another)
+  yield;
+  // each box's colour once (its jitter on its own colour), as the instanced boxes had it
+  const shade = new Uint16Array(n * 3), shades = new Map();
+  for (let i = 0; i < n; i++) {
+    const b = list[i], ck = b[7] ? b[6] + ':' + b[7] : b[6]; let sh = shades.get(ck);
+    if (!sh) { cityCol.set(b[6]); if (b[7]) cityCol.offsetHSL(0, 0, b[7]); sh = [Math.round(cityCol.r * 65535), Math.round(cityCol.g * 65535), Math.round(cityCol.b * 65535)]; shades.set(ck, sh); }
+    shade[i * 3] = sh[0]; shade[i * 3 + 1] = sh[1]; shade[i * 3 + 2] = sh[2];
+  }
+  const M = m + h, pos = new Float32Array(M * 12), nor = new Int8Array(M * 12), rgb = new Uint16Array(M * 12), idx = new Uint32Array(M * 6), cv = new Float64Array(3);
+  const US = [[0, 0, 1, 1], [0, 1, 1, 0]], WS = [[0, 1, 1, 0], [0, 0, 1, 1]];   // the corners on the face's two other axes, anticlockwise seen from outside (low side, high side)
+  const put = t => {                                                  // the face order[t] into the buffers, at place t
+    const f = order[t], o = f - (f % 6), i = o / 6, a = ((f % 6) / 2) | 0, s = f % 2, v = s ? X[o + a + 3] : X[o + a], u = (a + 1) % 3, w = (a + 2) % 3;
+    const us = US[s], ws = WS[s], p = t * 12, nv = s ? 127 : -127, r = shade[i * 3], g = shade[i * 3 + 1], bl = shade[i * 3 + 2];
+    cv[a] = v;
+    for (let j = 0; j < 4; j++) {
+      cv[u] = us[j] ? X[o + u + 3] : X[o + u]; cv[w] = ws[j] ? X[o + w + 3] : X[o + w];
+      const q = p + j * 3;
+      pos[q] = cv[0]; pos[q + 1] = cv[1]; pos[q + 2] = cv[2];
+      nor[q + a] = nv; rgb[q] = r; rgb[q + 1] = g; rgb[q + 2] = bl;
+    }
+    const vi = t * 4, ii = t * 6; idx[ii] = vi; idx[ii + 1] = vi + 1; idx[ii + 2] = vi + 2; idx[ii + 3] = vi; idx[ii + 4] = vi + 2; idx[ii + 5] = vi + 3;
+  };
+  const parts = [];
+  for (let k = 0; k < 6 * NC; k++) {
+    const s0 = bucket[k], s1 = bucket[k + 1]; if (s1 === s0) continue;
+    const d = (k / NC) | 0, ax = d >> 1;
+    let lo = Infinity, hi = -Infinity, x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
+    for (let t = s0; t < s1; t++) {
+      const f = order[t], o = f - (f % 6), a = ((f % 6) / 2) | 0, v = f % 2 ? X[o + a + 3] : X[o + a];
+      if (v < lo) lo = v; if (v > hi) hi = v;
+      if (X[o] < x0) x0 = X[o]; if (X[o + 1] < y0) y0 = X[o + 1]; if (X[o + 2] < z0) z0 = X[o + 2];
+      if (X[o + 3] > x1) x1 = X[o + 3]; if (X[o + 4] > y1) y1 = X[o + 4]; if (X[o + 5] > z1) z1 = X[o + 5];
+      put(t);
+    }
+    parts.push({ d, ax, plus: !(d & 1), lo, hi, box: new THREE.Box3(new THREE.Vector3(x0, y0, z0), new THREE.Vector3(x1, y1, z1)), start: s0 * 6, count: (s1 - s0) * 6 });
+  }
+  for (let t = m; t < M; t++) put(t);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.BufferAttribute(nor, 3, true));
+  g.setAttribute('color', new THREE.BufferAttribute(rgb, 3, true));
+  g.setIndex(new THREE.BufferAttribute(idx, 1));
+  g.addGroup(0, M * 6, 0);
+  return { g, parts: { list: parts, total: m * 6, shadow: M * 6, all: Q.get('cull') === '0' } };   // ?cull=0: every face every frame, to compare
+}
+function cityGroups() {                                              // before each frame: the parts of the city to draw
+  if (!cityMesh || !cityParts) return;
+  const g = cityMesh.geometry; g.clearGroups();
+  if (renderer.shadowMap.needsUpdate || renderer.shadowMap.autoUpdate) { g.addGroup(0, cityParts.shadow, 0); return; }   // the shadow is drawn from the sun: all of it, the hidden faces too
+  if (cityParts.all) { g.addGroup(0, cityParts.total, 0); return; }
+  camera.updateMatrixWorld();
+  cityFrustum.setFromProjectionMatrix(cityPV.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+  const e = [camera.position.x, camera.position.y, camera.position.z];
+  let s = -1, end = -1, drawn = 0;
+  for (const p of cityParts.list) {
+    if (p.plus ? e[p.ax] <= p.lo : e[p.ax] >= p.hi) continue;        // every face of it turned away from the eye
+    if (!cityFrustum.intersectsBox(p.box)) continue;
+    drawn += p.count;
+    if (p.start === end) end += p.count; else { if (s >= 0) g.addGroup(s, end - s, 0); s = p.start; end = p.start + p.count; }
+  }
+  if (s >= 0) g.addGroup(s, end - s, 0);
+  cityParts.drawn = drawn;
+}
+/* A redraw of the map in steps, so no one frame waits for all of it (the 1586 layer redraws at every turn; plan C2):
+   the placements and the moving boxes; the faces, in two steps; then the new faces take the old ones' place, with the
+   dark corners and the line-of-sight grid made from them. Until then the old mesh is drawn. */
+function cityStart(groundDone) {
   boxes.length = 0; lamps.length = 0; lampsDirty = true; dynBoxes.length = 0; movers.length = 0;
   const tb0 = performance.now();
   if (!groundDone) buildGround();
   const tb1 = performance.now();
   buildPlacements();
-  const tb2 = performance.now();
-  if (cityMesh) { scene.remove(cityMesh); cityMesh.geometry.dispose(); cityMesh.material.dispose(); }
-  const geo = new THREE.BoxGeometry(1, 1, 1);
-  const mat = cornered(wetted(clouded(new THREE.MeshLambertMaterial({ vertexColors: false })), (((VOX.weather || {}).wet || {}).roof) ?? 0.3), 'wall');
-  cityMesh = new THREE.InstancedMesh(geo, mat, boxes.length);
-  const m = new THREE.Matrix4(), col = new THREE.Color();
-  boxes.forEach((b, i) => {
-    const [x0, y0, z0, x1, y1, z1, c, jit] = b;
-    m.makeScale(Math.max(1e-3, x1 - x0), Math.max(1e-3, y1 - y0), Math.max(1e-3, z1 - z0));
-    m.setPosition((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
-    cityMesh.setMatrixAt(i, m);
-    col.set(c); if (jit) col.offsetHSL(0, 0, jit);
-    cityMesh.setColorAt(i, col);
-  });
-  buildCornerMap();
-  const ts = performance.now(); buildSight(); window.__rebuild = Object.assign(window.__rebuild || {}, { sight: Math.round(performance.now() - ts) });   // the line-of-sight grid: what it adds to a redraw, in ms
-  cityMesh.castShadow = true; cityMesh.receiveShadow = true;
-  scene.add(cityMesh);
-  if (moverMesh) { scene.remove(moverMesh); moverMesh.geometry.dispose(); moverMesh.material.dispose(); }
-  moverMesh = new THREE.InstancedMesh(geo, clouded(new THREE.MeshLambertMaterial({ vertexColors: false })), Math.max(1, dynBoxes.length));
+  const tb2 = performance.now(), col = new THREE.Color();
+  if (moverMesh) { scene.remove(moverMesh); moverMesh.geometry.dispose(); }
+  if (!moverMat) moverMat = clouded(new THREE.MeshLambertMaterial({ vertexColors: false }));
+  moverMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), moverMat, Math.max(1, dynBoxes.length));
   dynBoxes.forEach((b, i) => { col.set(b[6]); if (b[7]) col.offsetHSL(0, 0, b[7]); moverMesh.setColorAt(i, col); });
   moverMesh.count = dynBoxes.length; moverMesh.castShadow = true; moverMesh.receiveShadow = true; moverMesh.frustumCulled = false;
   scene.add(moverMesh); updateMovers(0, true);
-  // the sea beyond the map, a block under the street
-  if (!scene.getObjectByName('sea')) {
+  window.__rebuild = Object.assign(window.__rebuild || {}, { ground: groundDone ? (window.__rebuild || {}).ground : Math.round(tb1 - tb0), places: Math.round(tb2 - tb1), movers: Math.round(performance.now() - tb2), boxes: boxes.length });
+}
+function cityFinish(made, facesMs) {
+  const tm = performance.now(), geom = made.g;
+  cityParts = made.parts;                                            // with the mesh they belong to, in the same frame
+  if (cityMesh) { cityMesh.geometry.dispose(); cityMesh.geometry = geom; }   // the material stays (a new one was a new program to compile at every redraw: the 1586 layer's hitch)
+  else {
+    const mat = cornered(wetted(clouded(new THREE.MeshLambertMaterial({ vertexColors: true })), (((VOX.weather || {}).wet || {}).roof) ?? 0.3), 'wall');
+    mat.customProgramCacheKey = () => 'c16-city';                    // its own program: three keys a program by the outermost piece of shader
+    cityMesh = new THREE.Mesh(geom, [mat]);                          // a list of one material, so the mesh is drawn by its groups: the parts in view (cityGroups)
+    cityMesh.castShadow = true; cityMesh.receiveShadow = true;
+    scene.add(cityMesh);
+  }
+  buildCornerMap();
+  const ts = performance.now(); buildSight(); const sight = Math.round(performance.now() - ts);   // the line-of-sight grid: what it adds to a redraw, in ms
+  if (!scene.getObjectByName('sea')) {                               // the sea beyond the map, a block under the street
     const sea = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000), seaed(clouded(new THREE.MeshLambertMaterial({ color: (VOX.ground['0'] || ['#2f7fa8'])[0] })), true));
     sea.name = 'sea'; sea.rotation.x = -Math.PI / 2; sea.position.set(COLS / 2, -B - 0.01, ROWS / 2); sea.receiveShadow = true;
     scene.add(sea);
   }
   sunDay = null; sunStep = -1; placeSun(0);                         // the sun of the day, and its shadow
-  window.__rebuild = Object.assign(window.__rebuild || {}, { ground: groundDone ? (window.__rebuild || {}).ground : Math.round(tb1 - tb0), places: Math.round(tb2 - tb1), mesh: Math.round(performance.now() - tb2), boxes: boxes.length });   // what a redraw of the map costs, in ms (read by tests)
+  window.__rebuild = Object.assign(window.__rebuild || {}, { faces: facesMs, city_faces: cityParts.total / 6, sight, mesh: Math.round(performance.now() - tm) });   // what a redraw of the map costs, in ms (read by probes)
+}
+function buildCity(groundDone) {                                     // all at once (the contact sheet, a first picture)
+  cityStart(groundDone);
+  const t = performance.now(), it = cityFaces(boxes); let r; while (!(r = it.next()).done);
+  cityFinish(r.value, Math.round(performance.now() - t));
+}
+async function buildCitySpread(frame) {                              // a step a frame (a redraw while the page runs)
+  cityStart(true);
+  await frame();
+  const it = cityFaces(boxes); let r, ms = 0;
+  for (;;) { const t = performance.now(); r = it.next(); ms += performance.now() - t; if (r.done) break; await frame(); }
+  await frame();
+  cityFinish(r.value, Math.round(ms));
 }
 
 /* ---------------------------------------------------------------- box people (ruling V18) */
@@ -2017,6 +2186,8 @@ const sightLog = window.__sight = { checks: 0, hidden: 0, swings: 0, fails: 0 };
 const vOff = new THREE.Vector3(), vEye = new THREE.Vector3();
 const SIGHT_OFF = Q.get('sight') === '0';                           // ?sight=0: the camera as it was, to compare
 if (Q.get('probe') === '1') window.__boxesIn = (x0, z0, x1, z1) => boxes.filter(b => b[0] < x1 && b[3] > x0 && b[2] < z1 && b[5] > z0).map(b => b.slice(0, 6).map(v => +v.toFixed(3)));   // for QA: the city's boxes over one patch of ground
+if (Q.get('probe') === '1') window.__mesh = () => ({ ground: groundMesh, city: cityMesh, mover: moverMesh, people: peopleMesh, scene, renderer, camera, sun });   // for QA: the meshes, to time what each costs
+if (Q.get('probe') === '1') window.__redraw = async () => { const t = performance.now(); await loadMap(); return Object.assign({ all: Math.round(performance.now() - t) }, window.__rebuild); };   // for QA: one redraw of the map, timed
 if (Q.get('probe') === '1') window.__light = () => ({ day: +DAYP.toFixed(3), turn: state && state.turn, season: seasonNow, rain: +RAIN.toFixed(3), wet: +WET.toFixed(3), sunset: +SUNSET.toFixed(3), step: sunStep, night: +NIGHT.toFixed(3), sky: '#' + scene.background.getHexString(), sun: '#' + sun.color.getHexString(), power: +sun.intensity.toFixed(3) });   // for QA: the light this moment
 if (Q.get('probe') === '1') window.__seen = () => {                  // for QA: is the followed one hidden, by three's own ray test on the drawn meshes (not the grid above)
   if (!follow || !followed || !cityMesh) return null;
@@ -2585,9 +2756,8 @@ function seaTree(root, grid) {                                       // every op
   return { next, d };
 }
 function treePath(tree, from) { const out = []; for (let cur = from; cur !== tree.next[cur]; cur = tree.next[cur]) { const n = tree.next[cur]; out.push([n % COLS, (n / COLS) | 0]); } return out; }
-function buildBay() {                                                // once a map: the water the boats may cross, the harbour, the course in, the berths, the moorings
-  boats.length = 0; wakes.length = 0; bay = null;
-  if (!BOATS_ON || !PLAN || SHEET) return;
+function* bayMaker() {                                               // once a map: the water the boats may cross, the harbour, the course in, the berths, the moorings. In three steps (a redraw takes a frame for each); the boats sail the old bay until the new one is made
+  if (!BOATS_ON || !PLAN || SHEET) { boats.length = 0; wakes.length = 0; bay = null; return; }
   const K = BK(), N = COLS * ROWS, shore = new Uint8Array(N).fill(255), BRIDGE = 11;
   let q = [];
   for (let i = 0; i < N; i++) if (TG[i] !== T.WATER && TG[i] !== BRIDGE) { shore[i] = 0; q.push(i); }
@@ -2597,6 +2767,7 @@ function buildBay() {                                                // once a m
     for (const i of q) { const c = i % COLS, r = (i / COLS) | 0; for (const [dc, dr] of (d % 2 ? DIRS4 : D8)) { const cc = c + dc, rr = r + dr, n = rr * COLS + cc; if (cc < 0 || rr < 0 || cc >= COLS || rr >= ROWS || shore[n] !== 255) continue; shore[n] = d; nx.push(n); } }
     q = nx;
   }
+  yield;
   const sea = bayGrid(N), shipSea = bayGrid(N), occ = bayGrid(N), deep = K.ship_deep || 6;
   for (let i = 0; i < N; i++) { sea[i] = TG[i] === T.WATER && shore[i] >= (K.shore || 3) ? 1 : 0; shipSea[i] = sea[i] && shore[i] >= deep ? 1 : 0; }
   const block = (grid, c0, r0, c1, r1) => { for (let r = Math.max(0, r0); r <= Math.min(ROWS - 1, r1); r++) for (let c = Math.max(0, c0); c <= Math.min(COLS - 1, c1); c++) grid[r * COLS + c] = 0; };
@@ -2612,6 +2783,8 @@ function buildBay() {                                                // once a m
     for (let i = 0; i < N; i++) { const c = i % COLS, r = (i / COLS) | 0; if (shipSea[i] && (c === 0 || r === 0 || c === COLS - 1 || r === ROWS - 1)) { open[i] = 1; q2[qt++] = i; } }
     while (qh < qt) { const cur = q2[qh++], cc = cur % COLS, cr = (cur / COLS) | 0; for (const [dc, dr] of DIRS4) { const nc = cc + dc, nr = cr + dr, n = nr * COLS + nc; if (nc < 0 || nr < 0 || nc >= COLS || nr >= ROWS || open[n] || !shipSea[n]) continue; open[n] = 1; q2[qt++] = n; } }
     shipSea.set(open); }
+  yield;
+  boats.length = 0; wakes.length = 0; bay = null;
   const lm = (MAP.landmarks || {}).dock;
   if (!lm) return;
   const dock = [Math.round(lm[0] * VS), Math.round(lm[1] * VS)];
@@ -2668,6 +2841,29 @@ function buildBay() {                                                // once a m
   }
   window.__bay = { harbour, entry: bay.entry, berths: bay.berths, moorings: bay.moorings };
   makeBoatMeshes();
+}
+let bayKeyWas = null;
+function bayKey() {                                                  // what the bay is made from: the water and the bridges, and every placement in the water or near it
+  let h = 2166136261; const mix = v => { h ^= v; h = Math.imul(h, 16777619); };
+  mix(COLS); mix(ROWS); mix(BOATS_ON ? 1 : 0);
+  for (let i = 0; i < TG.length; i++) mix(TG[i] === T.WATER ? 1 : TG[i] === 11 ? 2 : 0);
+  const K = BK(), R = Math.max(K.clear_placed == null ? 2 : K.clear_placed, K.ship_clear_placed == null ? 3 : K.ship_clear_placed) + 1;
+  for (const p of MAP.placements || []) {
+    const sp = SPR[p.sprite]; if (!sp || sp.kind === 'people') continue;
+    let wet = false;
+    for (let r = Math.max(0, Math.floor(p.r) - R); r <= Math.min(ROWS - 1, Math.ceil(p.r + (p.d || 1)) + R) && !wet; r++) for (let c = Math.max(0, Math.floor(p.c) - R); c <= Math.min(COLS - 1, Math.ceil(p.c + (p.w || 1)) + R); c++) if (TG[r * COLS + c] === T.WATER) { wet = true; break; }
+    if (wet) { mix(hash(p.sprite)); mix(Math.round(p.c * 8)); mix(Math.round(p.r * 8)); mix(Math.round((p.w || 1) * 8)); mix(Math.round((p.d || 1) * 8)); }
+  }
+  const lm = (MAP.landmarks || {}).dock; if (lm) { mix(Math.round(lm[0] * 8)); mix(Math.round(lm[1] * 8)); }
+  return h >>> 0;
+}
+function bayOcc(occ) {                                                // the tiles under a placement (read by the boats' check)
+  occ.fill(0);
+  for (const p of MAP.placements || []) {
+    const sp = SPR[p.sprite]; if (!sp || sp.kind === 'people') continue;
+    const c0 = Math.floor(p.c), r0 = Math.floor(p.r), c1 = Math.ceil(p.c + (p.w || 1)) - 1, r1 = Math.ceil(p.r + (p.d || 1)) - 1;
+    for (let r = Math.max(0, r0); r <= Math.min(ROWS - 1, r1); r++) for (let c = Math.max(0, c0); c <= Math.min(COLS - 1, c1); c++) occ[r * COLS + c] = 1;
+  }
 }
 function boatsResting() {                                           // dusk to dawn, or a squall (a forced hour or rain counts from the first frame, so a still picture of the night shows them moored)
   const K = BK(), p = DAY_FORCED != null ? +DAY_FORCED || 0 : DAYP, rain = RAIN_FORCED != null ? +RAIN_FORCED || 0 : RAIN;
@@ -2868,14 +3064,16 @@ function updateNight(now) {
   const N = (VOX.weather || {}).night || {};
   NIGHT = nightAt(DAYP);
   if (lampsDirty) {
-    if (lampMesh) { scene.remove(lampMesh); lampMesh.geometry.dispose(); lampMesh.material.dispose(); }
-    lampMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: N.lamp || '#ffc46e', transparent: true, opacity: 0, fog: false }), Math.max(1, lamps.length));
+    const lm = lampMesh ? lampMesh.material : new THREE.MeshBasicMaterial({ color: N.lamp || '#ffc46e', transparent: true, opacity: 0, fog: false });   // the materials stay from one redraw to the next: no program to compile again
+    if (lampMesh) { scene.remove(lampMesh); lampMesh.geometry.dispose(); }
+    lampMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), lm, Math.max(1, lamps.length));
     lampMesh.frustumCulled = false; scene.add(lampMesh);
     lamps.forEach((L, i) => { vP.set((L[0] + L[3]) / 2, (L[1] + L[4]) / 2, (L[2] + L[5]) / 2); vS.set(L[3] - L[0], L[4] - L[1], L[5] - L[2]); lampMesh.setMatrixAt(i, m4.compose(vP, q0, vS)); });
     lampMesh.count = lamps.length; lampMesh.instanceMatrix.needsUpdate = true; lampsDirty = false;
     // the pool of light each one throws on the ground before it: two warm squares, a small bright one in a wide faint one
-    if (poolMesh) { scene.remove(poolMesh); poolMesh.geometry.dispose(); poolMesh.material.dispose(); }
-    poolMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.01, 1), new THREE.MeshBasicMaterial({ color: N.lamp || '#ffc46e', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }), Math.max(1, lamps.length * 2));
+    const pm = poolMesh ? poolMesh.material : new THREE.MeshBasicMaterial({ color: N.lamp || '#ffc46e', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
+    if (poolMesh) { scene.remove(poolMesh); poolMesh.geometry.dispose(); }
+    poolMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.01, 1), pm, Math.max(1, lamps.length * 2));
     poolMesh.frustumCulled = false; scene.add(poolMesh);
     lamps.forEach((L, i) => {
       const torch = L[7], fc = L[8], cx = fc === 'x0' ? L[0] - 0.55 : fc === 'x1' ? L[3] + 0.55 : (L[0] + L[3]) / 2, cz = torch || fc === 'x0' || fc === 'x1' ? (L[2] + L[5]) / 2 : fc === 'z0' ? L[2] - 0.55 : L[5] + 0.55, r = (torch ? N.pool_lantern : N.pool_window) || (torch ? 2.2 : 1.1);
@@ -3451,22 +3649,27 @@ async function loadMap() {
   SIM_COLS = MAP.cols; SIM_ROWS = MAP.rows; VS = MAP.vs || 1;
   COLS = SIM_COLS * VS; ROWS = SIM_ROWS * VS;
   mapRev = MAP.rev || null;
-  const tw = performance.now(), frame = () => SHOT ? null : new Promise(r => { requestAnimationFrame(r); setTimeout(r, 60); });   // the work is spread over three frames, so no one frame waits for all of it (a redraw froze the picture for half a second: studio QA, 2026-12-16)
+  const tw = performance.now(), steps = []; let ts = tw;
+  const frame = () => { steps.push(Math.round(performance.now() - ts)); return SHOT ? null : new Promise(r => { requestAnimationFrame(r); setTimeout(r, 60); }).then(() => { ts = performance.now(); }); };   // the work is spread over three frames, so no one frame waits for all of it (a redraw froze the picture for half a second: studio QA, 2026-12-16)
   tileGrid();
   computeWalk();
   window.__rebuild = { walk: Math.round(performance.now() - tw) };
   await frame();
   const tg = performance.now(); buildGround(); window.__rebuild.ground = Math.round(performance.now() - tg);
   await frame();
-  buildCity(true);
-  buildBay();                                                        // the boats' water, the course in, the berths and moorings (A5)
+  if (SHOT) buildCity(true); else await buildCitySpread(frame);
+  await frame();                                                     // the bay in a frame of its own
+  const tbay = performance.now(), bk = bayKey();
+  if (bk !== bayKeyWas || !bay) { const it = bayMaker(); let ms = 0; for (;;) { const t = performance.now(), d = it.next().done; ms += performance.now() - t; if (d) break; await frame(); } bayKeyWas = bk; window.__rebuild.bay = Math.round(ms); }
+  else { bayOcc(bay.occ); window.__rebuild.bay = 0; }   // the same water and the same things in it: the bay is kept, and the boats sail on (it was built again at every turn of the 1586 layer, 50 to 250 ms, and the boats went back to their moorings)                                                        // the boats' water, the course in, the berths and moorings (A5)
+  steps.push(Math.round(performance.now() - ts)); window.__rebuild.steps = steps;   // each step of the redraw, in ms: the longest is the frame a viewer sees held
   window.__rebuild.total = Math.round(performance.now() - tw); window.__rebuild.fetch = fetched;
 }
 let reloading = false;
 async function reloadMap() {                                       // the 1586 layer changed the town
   if (reloading) return;
   reloading = true;
-  try { await loadMap(); if (state) setFx(state); } finally { reloading = false; }   // the plumes and the crews move to the new houses
+  try { await loadMap(); const tf = performance.now(); if (state) setFx(state); window.__rebuild.fx = Math.round(performance.now() - tf); } finally { reloading = false; }   // the plumes and the crews move to the new houses
 }
 
 async function boot() {
@@ -3524,6 +3727,7 @@ async function boot() {
     updatePeople(); updateBlobs();
     const t1 = PERF ? performance.now() : 0;
     controls.update();
+    cityGroups();                                                    // the parts of the city in view (plan C2)
     renderer.render(scene, camera);
     const t2 = PERF ? performance.now() : 0;
     if (LABELS) { renderLabels(now, dt); renderCoins(dt); }

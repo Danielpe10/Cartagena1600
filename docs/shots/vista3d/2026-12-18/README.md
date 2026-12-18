@@ -1,4 +1,4 @@
-# Vista 3D, 2026-12-18: the follow camera (B5); the kit's leftovers (B4); the whole contact sheet (B6); the Cross of Burgundy; light and weather (B7); the frame-rate floor (C1)
+# Vista 3D, 2026-12-18: the follow camera (B5); the kit's leftovers (B4); the whole contact sheet (B6); the Cross of Burgundy; light and weather (B7); the frame-rate floor (C1); fewer triangles and the 1586 hitch (C2)
 
 *What this folder is: the pictures and figures behind plan items B5 and B4 of `docs/VISTA_PLAN.md`. Branch
 `vista-3d-camera`, on top of `vista-3d-qa-fixes`. B5, B4 and B7 are not through studio QA; B6 is (its note is filed). The sections follow in that order.*
@@ -304,3 +304,65 @@ repeated. The same row moved by up to a quarter between runs (the whole city pau
 the frame cap off, single frames of 0.6 to 1.3 s appeared that no capped run had; those runs are kept only for the
 comparison of costs. OBS itself, and the machine that will stream, if it is not this laptop, were not measured. Not
 through studio QA.
+
+## C2: fewer triangles, and the 1586 hitch (Daniel, 2026-12-18: "go on with C2 and fix the 1586 hitch")
+
+**What was found first:** the buildings were not the main cost. With the frame cap off on the AMD chip, the whole
+city ran at 39 to 41 frames a second; without the buildings 44, without the ground 77, without both 156, and at half
+the resolution no faster. The view was bound by triangles, and the ground's 179,000 one-tile faces (360,000
+triangles) cost more than the buildings' 330,000 faces.
+
+**What changed** (all in `static/vista3d/main.js`):
+
+- **The ground** merges tiles of one height and one colour into faces of up to 16 by 16 tiles (`?rect=N` sets the
+  size); a wall along the ground's steps merges the same way. Each tile's shade, which the old mesh carried on its
+  own corners, is kept in a small picture (one pixel a tile) that the shader reads. 179,000 faces became about
+  8,800. That picture is read at the middle of each pixel's covered part (`centroid`) and a hair inside the face:
+  read at the pixel's centre, which on a face's edge can lie outside it, it took the next tile's shade and left
+  blue specks along the ground's edges. Merging only within one colour keeps the line between street and plaza
+  straight; merged across colours, it was a staircase.
+- **The buildings** lose the faces nobody can see: a box's bottom on the ground and any face pressed against another
+  box (a quarter of them on both layers). The rest are sorted by the way they face and by 32-tile blocks, and each
+  frame draws only the blocks in view whose faces turn towards the eye. The hidden faces stay in the mesh and are
+  drawn only when the shadows are drawn (once, and at each step of the sunset): without them light leaked beside
+  pilasters and under ledges. `?cull=0` draws every face, as before.
+- **A redraw** (the map changes: each turn on the 1586 layer) keeps its shaders instead of compiling them anew,
+  rewrites only the ground's changed tiles (and its faces only when a height or a colour changed), keeps the bay
+  and its boats when nothing near the water moved, and is spread over seven to nine frames (the city's faces in two,
+  the bay in three when it is made again). `window.__rebuild.steps` holds each step's time.
+
+**Measured, frame rates** (visible window on the laptop's panel, AMD chip, screen cap kept, `c1` set as in C1;
+`c2/fps3d_c1_laptop_vsync_c2.json` and `..._1586_c2.json`):
+
+| | 1600 before (C1) | 1600 after | 1586 before (C1) | 1586 after |
+|---|---|---|---|---|
+| Whole city, turns arriving: mean fps | 34.8 | **48.1** | 40.3 | **54.0** |
+| Whole city, paused: mean fps | 57.3 | 51.7 | 45.8 | 56.3 |
+| Whole city: triangles a frame | 1,085,000 | 341,000 | 678,000 | 254,000 |
+| Plaza: triangles a frame | 1,081,000 | 128,000 | 679,000 | 128,000 |
+| Worst frame with turns arriving, every view but the whole city | 23 to 60 ms | 18 to 36 ms | 66 to 151 ms | **25 to 37 ms** |
+| Worst frame, whole city, turns arriving | 93 ms | 67 ms | 197 ms | **71 ms** |
+
+Every other view holds 60 on both layers, as before. The paused whole city on 1600 moved between C1's own runs by a
+quarter (57 and 43), so its 52 is within that spread.
+
+**Measured, the redraw** (headless Chrome on the AMD chip, 1586 layer, screen cap kept, a turn every 4 s for 60 s;
+`logs/refit/hitch_capped.mjs`, scratch): before, 22 frames over 50 ms in 12 redraws, the worst 117 ms; after, 5
+over 50 ms in 8 redraws, the worst 100 ms (the first redraw, before the browser has warmed), none over 100. Each
+redraw's steps are now 3 to 40 ms (ground 12 to 36 ms when tiles changed, the bay 32 to 39 ms in its first step
+when it is made again). The boats sail the same as before after a redraw (the boat counters of the old and new
+script agree over 40 s).
+
+**The picture** (old and new script, same fixed shots on the same server, share of pixels off by more than 16 of
+255): whole city 0.10%, plaza 0.02%, close 0.08%, harbour 0.09%, back 0.03%, street 0.10%; 1586 whole city 0.16%,
+plaza 0.11%, harbour 0.13%, street 0.14%. Two runs of the old script differ from each other by 0.01% to 0.11%; what
+differs is the scrolling price line, the flag and a few single pixels. The whole city has 11% of its pixels off by
+more than 2, all on the water: its per-tile ripple is now read once a pixel instead of blended at the tile's edges;
+the mean difference is nil and it looks the same. The contact sheet: 0.002%; night 0.10%; rain differs only in its
+random streaks. `c2/01` to `04`: the whole city and the 1586 plaza, before and after.
+
+**Tests:** `pytest -m "not slow"`: 669 passed, 1 skipped.
+
+**Not done, and seen:** the whole city with turns arriving still has one frame of about 70 ms a turn (the city's
+faces handed to the chip after a redraw, and the shadows drawn again). The paused whole city on 1600 does not gain.
+C3 (the whole-city view) is the place for both. Not through studio QA.
