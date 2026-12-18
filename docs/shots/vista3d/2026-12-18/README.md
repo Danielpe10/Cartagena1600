@@ -1,4 +1,4 @@
-# Vista 3D, 2026-12-18: the follow camera (B5); the kit's leftovers (B4); the whole contact sheet (B6); the Cross of Burgundy; light and weather (B7)
+# Vista 3D, 2026-12-18: the follow camera (B5); the kit's leftovers (B4); the whole contact sheet (B6); the Cross of Burgundy; light and weather (B7); the frame-rate floor (C1)
 
 *What this folder is: the pictures and figures behind plan items B5 and B4 of `docs/VISTA_PLAN.md`. Branch
 `vista-3d-camera`, on top of `vista-3d-qa-fixes`. B5, B4 and B7 are not through studio QA; B6 is (its note is filed). The sections follow in that order.*
@@ -252,3 +252,55 @@ without; the slowest frame 33 and 19.5 ms with it, 17.4 and 23.2 ms without. No 
 
 Not done: no sunrise (the morning keeps the day's sun); a fixed picture (`shot=`) stands at 0.4 of the day unless
 `day=` is given; the wet darkening has no shine. Not through studio QA. Daniel has not looked.
+
+## C1: the frame-rate floor, read in a visible browser (Daniel, 2026-12-18: "30 fps floor on the laptop, go on with C1")
+
+**The floor:** 30 frames a second on the laptop (plan question 7). This laptop is the machine measured. It has two
+graphics chips: an integrated AMD Radeon 610M, which drives its own panel (1920 by 1200 at 125%, 60 Hz), and an
+NVIDIA GeForce RTX 5060 Laptop, which drives the external screen (1920 by 1080). Chrome uses the AMD chip unless told
+otherwise; it was on mains power, Balanced plan.
+
+**How:** `tools/qa/fps3d.mjs` gained a visible mode (`C16_VISIBLE=1`, a real window placed by `C16_WIN`, the page at
+the window's own size), `C16_VSYNC=1` (the screen's frame cap kept, so the figures are what a viewer gets),
+`C16_GPU=high` (the NVIDIA chip), `C16_SHOTS=1` (a picture of each row), and three sets: `c1` (the stream's views with
+turns arriving at 12 s a turn, then paused), `c1why` (one cost off at a time) and `c1look`. The full 8192 shadow map
+was used in every row. Test servers on the real map, offline brain.
+
+| Frames a second (mean) | Panel, AMD | External 1920x1080, AMD | Panel, NVIDIA | External 1920x1080, NVIDIA | Panel, AMD, 1586 layer |
+|---|---|---|---|---|---|
+| Plaza, turns arriving | 59.5 | 55.1 | 52.5 | 59.9 | 59.2 |
+| Whole city, turns arriving | **34.8** | **37.0** | 58.4 | 59.9 | **40.3** |
+| Close | 59.9 | 59.9 | 49.6 | 59.9 | 59.5 |
+| Street | 59.7 | 59.9 | 38.5 | 59.9 | 59.3 |
+| Harbour | 59.7 | 59.9 | 45.5 | 59.9 | 59.2 |
+| Follow | 59.7 | 55.8 | 43.9 | 59.9 | 59.3 |
+| Plaza, paused | 59.2 | 63.2 | 37.0 | 59.9 | 59.9 |
+| Whole city, paused | 57.3 | 42.9 | 58.8 | 59.9 | 45.8 |
+
+(`c1/fps3d_c1_*.json`: also the 95th-percentile and the worst frame of each row.)
+
+**What it says:**
+
+- **The floor holds on the laptop's own chip in every view.** The whole city is the only view near it: 33 to 37 with
+  turns arriving on the 1600 layer, 40 on 1586. With the frame cap off it stays at 33 to 37 whatever is switched off
+  (labels, smoke, the crowd, every effect with `fx=0`, turns paused: `c1why`): the whole city's cost is drawing a
+  million triangles over the whole picture, which is C2 and C3's work.
+- **On the NVIDIA chip and its own screen, every view holds 60**, the whole city included: the stream's size, at the
+  screen's cap.
+- **The NVIDIA chip on the laptop's panel is worse than the AMD's** (37 to 58): the panel is wired to the AMD chip, so
+  each frame is copied across, and frames miss the screen's beat (they come at 17 or 33 ms). For the stream: run the
+  browser (or OBS) on the NVIDIA chip and show it on the screen that chip drives. Windows chooses the chip per program
+  (Settings, Display, Graphics); that setting is Daniel's to make, not changed here.
+- **The 1586 layer stalls once a turn.** With turns arriving every view there had one frame of 130 to 200 ms; paused,
+  none. It is the town redrawn as houses change their stage each turn. The mean does not show it; a viewer would see
+  a hitch once a turn. Not mended here: it belongs with C4 (a map redraw on the 1586 layer) or C2.
+- **Seen on a real chip in a visible window, at last:** the 8192 shadow map (crisp), the darkened corners (faint at
+  these distances) and the sea's edge (shallows, foam, glints). `c1/laptop_amd_*.jpg` and `c1/external_nvidia_*.jpg`:
+  the plaza, the close view and the harbour on each.
+
+**Not sure, and not done:** visible windows are touchy. Twice a run stopped drawing after its first row (the page
+reported itself hidden; the window was likely covered or moved while the laptop was in use), and those runs were
+repeated. The same row moved by up to a quarter between runs (the whole city paused: 57 and 43 on the AMD chip). With
+the frame cap off, single frames of 0.6 to 1.3 s appeared that no capped run had; those runs are kept only for the
+comparison of costs. OBS itself, and the machine that will stream, if it is not this laptop, were not measured. Not
+through studio QA.

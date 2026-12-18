@@ -189,7 +189,7 @@ A3 are made (`vista-3d-qa-fixes`); what is left is listed at the end of the day'
 
 | # | What |
 |---|---|
-| C1 | **Set the floor** (question 7) and read the frame time on the streaming machine, at 1920 by 1080, in a visible browser. Nothing has been seen on a real graphics chip: the 8192 shadow map, the corners, the sea's edge |
+| C1 | **Set the floor** (question 7) and read the frame time on the streaming machine, at 1920 by 1080, in a visible browser. Nothing has been seen on a real graphics chip: the 8192 shadow map, the corners, the sea's edge. **Read 2026-12-18 on the laptop (`docs/shots/vista3d/2026-12-18/`, C1):** the floor of 30 holds in every view on its own AMD chip (the whole city 35 to 40, the rest about 60); every view 60 on the NVIDIA chip with its own screen; the 1586 layer stalls 130 to 200 ms once a turn. OBS and another streaming machine not read |
 | C2 | **Fewer triangles in the buildings**: they are still whole boxes, about a million triangles on the real map; the ground is already faces only |
 | C3 | **The whole-city view**, which is the slow one (about 30 frames a second on an integrated chip) |
 | C4 | **A soak of hours** in a real browser and in OBS: sound, memory, a map redraw on the 1586 layer. The music's clock fell 8 minutes behind in an hour in a hidden test browser and that was never explained |
@@ -247,7 +247,7 @@ as long as building heights are read from them (question 5).
 | 4 | The feature freeze is 2026-12-24 and the release candidate 2026-12-29 (`RUN_REVIEW_2026-12-08.md`). Which of A to C come before the freeze? | A1, A3 and A4 before; the rest after the release candidate. **Daniel, 2026-12-17: yes ("assumptions are right")** **Overruled the same day: "forget about the dec freeze gotta keep moving".** |
 | 5 | Building heights are read from the 2D sprites. Keep the sprite sheets as the source, or write the heights into `studio/voxels.json` so the 3D view stands alone? | Write them into the data when the isometric view is retired |
 | 6 | Concept pictures for the people, the landmarks, the wall and harbour, and poor housing: one paid run each, started by Daniel | People first |
-| 7 | The frame-rate floor, and on which machine | 30 on the laptop at its own screen size; 60 at 1920 by 1080 on the machine that streams, read there |
+| 7 | The frame-rate floor, and on which machine | 30 on the laptop at its own screen size; 60 at 1920 by 1080 on the machine that streams, read there. **Daniel, 2026-12-18: "30 fps floor on the laptop".** |
 | 8 | People stand on a dark patch instead of casting a real shadow. Accepted? | Yes, until the people are redone |
 | 9 | The real map's north-west shore is one straight line. Exempt? | Daniel decides |
 | 10 | "no spanish music" (2026-12-16) was read as "the music is missing" and the town's music was added to the 3D page. Right? | Daniel says |

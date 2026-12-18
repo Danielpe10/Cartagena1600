@@ -9,6 +9,11 @@
 // seconds, then samples eight. Sets: "compare" (shadow drawn once against every frame, each view), "causes" (one
 // cost switched off at a time), "quick", "corners" (the darkened corners on and off), "sea" (the sea's edge on and off), "smoke" (smoke and crews on and off; the "ruins" rows want a server started with --start 1586 in its first four turns), "boats" (the bay's boats and two ships on and off; wants the real map). Writes fps3d_<set>.json into out_dir (default logs/vista3d_fps, ignored).
 //
+// A visible browser (plan C1, 2026-12-18: the floor is 30 frames a second on the laptop, read in a visible browser):
+// C16_VISIBLE=1 opens a real window, C16_WIN=x,y,w,h places it (screen pixels; default 0,0,1536,960), and the page
+// is the window's own size; C16_VSYNC=1 keeps the screen's frame cap, so the figures are what a viewer gets;
+// C16_GPU=high asks for the fast graphics chip; C16_SHOTS=1 saves a picture of each row. Set "c1": the stream's views with turns arriving, then paused.
+//
 // Read the rows against each other, never alone: a hidden browser with no frame cap is faster than a visible one,
 // and the same row can move by a third between runs as the machine warms up. All pages are paused (auto=0) except
 // the row named "turns arriving", which plays turns on the server it is pointed at.
@@ -23,6 +28,7 @@ const SET = args.shift() || 'compare';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const OUT = path.resolve(args.shift() || path.join(ROOT, 'logs', 'vista3d_fps'));
 const PORT = 9347;
+const VISIBLE = process.env.C16_VISIBLE === '1', VSYNC = process.env.C16_VSYNC === '1', WIN = (process.env.C16_WIN || '0,0,1536,960').split(',').map(Number);
 const SMALL = { w: 1366, h: 768 };
 
 const SETS = {
@@ -31,6 +37,19 @@ const SETS = {
   sea: [['sea edge, harbour', 'view=harbour'], ['no sea edge, harbour', 'sea=0&view=harbour'], ['sea edge, whole city', 'view=all'], ['no sea edge, whole city', 'sea=0&view=all'], ['sea edge, plaza', ''], ['no sea edge, plaza', 'sea=0'], ['sea edge, harbour again', 'view=harbour'], ['no sea edge, harbour again', 'sea=0&view=harbour']],   // shallows, foam and swell on and off (weather.sea)
   corners: [['corners, plaza', ''], ['no corners, plaza', 'corners=0'], ['corners, close', 'view=close'], ['no corners, close', 'corners=0&view=close'], ['corners, whole city', 'view=all'], ['no corners, whole city', 'corners=0&view=all'], ['corners, plaza again', ''], ['no corners, plaza again', 'corners=0']],   // the darkened corners on and off (light.corners)
   quick: [['once, plaza', ''], ['every frame, plaza', 'shadows=frame'], ['no shadows, plaza', 'shadows=off']],
+  c1: [
+    ['plaza, turns arriving', 'speed=12&auto=1', { secs: 12 }], ['whole city, turns arriving', 'view=all&speed=12&auto=1', { secs: 12 }],
+    ['close, turns arriving', 'view=close&speed=12&auto=1', { secs: 12 }], ['street, turns arriving', 'view=street&speed=12&auto=1', { secs: 12 }],
+    ['harbour, turns arriving', 'view=harbour&speed=12&auto=1', { secs: 12 }], ['follow, turns arriving', 'follow=1&speed=12&auto=1', { secs: 12 }],
+    ['plaza, paused', ''], ['whole city, paused', 'view=all'], ['plaza, turns arriving again', 'speed=12&auto=1', { secs: 12 }],
+  ],
+  c1look: [['plaza', 'season=dry'], ['close: the corners', 'view=close&season=dry'], ['harbour: the sea edge', 'view=harbour&season=dry'], ['street', 'view=street&season=dry'], ['whole city', 'view=all&season=dry']],   // with C16_SHOTS=1: a picture of each
+  c1why: [   // what the whole city pays when turns arrive: one thing off at a time
+    ['whole city, turns', 'view=all&speed=12&auto=1', { secs: 12 }], ['whole city, turns, no labels', 'view=all&speed=12&auto=1&labels=0', { secs: 12 }],
+    ['whole city, turns, no smoke', 'view=all&speed=12&auto=1&smoke=0', { secs: 12 }], ['whole city, turns, crowd 0', 'view=all&speed=12&auto=1&crowd=0', { secs: 12 }],
+    ['whole city, turns, fx=0', 'view=all&speed=12&auto=1&fx=0', { secs: 12 }], ['whole city, turns, people not moved', 'view=all&speed=12&auto=1&move=0', { secs: 12 }],
+    ['whole city, paused', 'view=all'], ['whole city, turns again', 'view=all&speed=12&auto=1', { secs: 12 }],
+  ],
   compare: [
     ['every frame, plaza', 'shadows=frame'], ['once, plaza', ''],
     ['every frame, whole city', 'shadows=frame&view=all'], ['once, whole city', 'view=all'],
@@ -57,10 +76,11 @@ if (!exe) { console.error("No Chrome or Edge found: set C16_BROWSER to the brows
 fs.mkdirSync(OUT, { recursive: true });
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const chrome = spawn(exe, ['--headless=new', `--remote-debugging-port=${PORT}`, `--user-data-dir=${path.join(OUT, '_profile')}`,
-  '--no-first-run', '--disable-gpu-vsync', '--disable-frame-rate-limit', '--disable-background-timer-throttling',
-  '--disable-renderer-backgrounding', '--hide-scrollbars', '--window-size=1920,1080', '--use-angle=d3d11', '--enable-gpu',
-  '--ignore-gpu-blocklist', 'about:blank'], { stdio: 'ignore' });
+const chrome = spawn(exe, [...(VISIBLE ? [`--window-position=${WIN[0]},${WIN[1]}`, `--window-size=${WIN[2]},${WIN[3]}`, '--app=about:blank'] : ['--headless=new', '--window-size=1920,1080', 'about:blank']),
+  `--remote-debugging-port=${PORT}`, `--user-data-dir=${path.join(OUT, '_profile' + (VISIBLE ? '_visible' : ''))}`,
+  '--no-first-run', ...(VSYNC ? [] : ['--disable-gpu-vsync', '--disable-frame-rate-limit']), '--disable-background-timer-throttling',
+  '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--disable-features=CalculateNativeWinOcclusion', '--hide-scrollbars', '--use-angle=d3d11', '--enable-gpu', ...(process.env.C16_GPU === 'high' ? ['--force_high_performance_gpu'] : []),
+  '--ignore-gpu-blocklist'], { stdio: 'ignore' });
 let ws, id = 0;
 const pending = new Map();
 function send(method, params = {}) {
@@ -87,7 +107,7 @@ function summary(gaps) {
   return { frames: gaps.length, avg_ms: r(avg), fps: r(1000 / avg), p95_ms: r(at(0.95)), worst_ms: r(s[s.length - 1]) };
 }
 async function row(name, query, { w = 1920, h = 1080, secs = 8 } = {}) {
-  await send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false });
+  if (!VISIBLE) await send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false });   // a visible window keeps its own size and pixel ratio
   const q = 'perf=1' + (/(^|&)auto=/.test(query) ? '' : '&auto=0') + (query ? '&' + query : '');
   await send('Page.navigate', { url: `${BASE}/vista3d?${q}` });
   let ready = false;
@@ -96,10 +116,12 @@ async function row(name, query, { w = 1920, h = 1080, secs = 8 } = {}) {
   await sleep(3000);                                                 // shaders compiled, the first shadow drawn
   await ev('(() => { const P = window.__perf; P.gaps = []; P.move = P.draw = P.tags = 0; P.n = 0; })()');
   await sleep(secs * 1000);
-  const p = await ev('(() => { const P = window.__perf; return { gaps: P.gaps.slice(1), move: P.move / P.n, draw: P.draw / P.n, tags: P.tags / P.n, calls: P.calls, triangles: P.triangles, gpu: P.gpu, canvas: P.canvas, people: P.people, shadows: P.shadows }; })()');
+  const p = await ev('(() => { const P = window.__perf; return { gaps: P.gaps.slice(1), move: P.move / P.n, draw: P.draw / P.n, tags: P.tags / P.n, calls: P.calls, triangles: P.triangles, gpu: P.gpu, canvas: P.canvas, people: P.people, shadows: P.shadows, dpr: window.devicePixelRatio, smap: (window.__shadow || {}).size }; })()');
   const r1 = v => Math.round(v * 100) / 100;
+  if (process.env.C16_SHOTS === '1') { const r = await send('Page.captureScreenshot', { format: 'jpeg', quality: 88 }); fs.writeFileSync(path.join(OUT, `${SET}${process.env.C16_TAG ? '_' + process.env.C16_TAG : ''}_${name.replace(/[^a-z0-9]+/gi, '_')}.jpg`), Buffer.from(r.data, 'base64')); }   // what the viewer saw
+  if (!p.gaps.length) { const v = await ev('document.visibilityState + " focus=" + document.hasFocus() + " at " + window.screenX + "," + window.screenY + " " + window.innerWidth + "x" + window.innerHeight'); console.log(name.padEnd(28) + ' no frames drawn: page ' + v); return { name, query: q, error: 'no frames: ' + v }; }
   const out = { name, query: q, ...summary(p.gaps), move_ms: r1(p.move), draw_ms: r1(p.draw), labels_ms: r1(p.tags), calls: p.calls,
-    triangles: p.triangles, people: p.people, shadows: p.shadows, canvas: p.canvas, gpu: p.gpu };
+    triangles: p.triangles, people: p.people, shadows: p.shadows, canvas: p.canvas, dpr: p.dpr, shadow_map: p.smap, gpu: p.gpu, visible: VISIBLE, vsync: VSYNC, window: VISIBLE ? WIN : null };
   console.log(`${name.padEnd(28)} ${String(out.avg_ms).padStart(6)} ms  ${String(out.fps).padStart(6)} fps   p95 ${String(out.p95_ms).padStart(6)}  worst ${String(out.worst_ms).padStart(7)}   calls ${String(out.calls).padStart(5)}  triangles ${out.triangles}  people ${out.people}`);
   return out;
 }
@@ -113,7 +135,7 @@ try {
   console.log(`server: ${BASE}  set: ${SET}  browser: ${path.basename(exe)}`);
   for (const [name, query, opt] of SETS[SET]) {
     rows.push(await row(name, query, opt));
-    fs.writeFileSync(path.join(OUT, `fps3d_${SET}.json`), JSON.stringify({ when: new Date().toISOString(), server: BASE, set: SET, rows }, null, 1));
+    fs.writeFileSync(path.join(OUT, `fps3d_${SET}${process.env.C16_TAG ? '_' + process.env.C16_TAG : ''}.json`), JSON.stringify({ when: new Date().toISOString(), server: BASE, set: SET, rows }, null, 1));
   }
   const first = rows.find(r => r.gpu);
   console.log('graphics: ' + (first ? first.gpu : 'unknown'));
