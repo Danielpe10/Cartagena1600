@@ -502,6 +502,111 @@ Not done:
 - **No boat's shadow:** the city's shadow is drawn once.
 - Not through studio QA.
 
+## Sound by place and event (plan A6, `docs/VISTA_PLAN.md`)
+
+**Not yet approved: Daniel has to listen.** Branch `vista-3d-sound`. The isometric page's sound rules (FX plan
+stage 3), brought to the 3D page:
+- **Left and right by place.** The harbour, the market (the stalls' middle) and the ship that salutes are each
+  given to the ambience as a nearness (0 to 1) and a side of the picture (−1 to 1). A place behind the eye keeps its
+  side the right way round.
+- **The salute.** A ship sailing in (A5) asks for three guns when she is `weather.boats.salute.ask_s` (15) seconds
+  of sailing from her berth. The ambience fires them in its next clear quiet. No short sound starts while a salute
+  waits, never over a song, at most one salute every two and a half minutes. The sound comes from her side of the
+  picture. Each gun throws a flash and a burst of powder smoke from her side that faces the eye. If she turns to go
+  out before it is fired, the ask is withdrawn. With no sound (`amb=0`), or sound still waiting for a click, she
+  fires seen only.
+- **The sound map** (`?sounds=1`, key `n`): each short sound named at its place while it plays, at the picture's
+  edge when its place is off the picture (rooster and donkey at the foot); the harbour, the market and the saluting
+  ship ringed; a corner panel with each place's nearness and side. In English, as the isometric page's.
+
+`64_sound_salute_smoke_live.jpg`, `65_sound_map_salute_from_the_edge_live.jpg`: taken before the crash of
+2026-12-17, the first cut. `72_sound_soak_salute_coming_in_live.jpg`: a salute in the second soak, the galleon
+still coming in at the foot of the picture, heard from the middle. Live, hidden browser on the real graphics chip,
+a test server on the real map (offline brain), a turn every twelve seconds.
+
+**What studio QA found, and what was done** (`docs/reviews/2026-12-17_studio-qa_vista3d-a5-a7.md`):
+- Finding 1: asked at 16 tiles, the guns mostly went off after she had berthed (3 of 6 timed). Now asked by
+  seconds of sailing, with the short sounds held back while the salute waits, and withdrawn if she goes out first.
+  Timed after the change (`salute_timing_after_fix.json`, `logs/refit/salute_timing.mjs`): 4 of 4 with the effects
+  on and 2 of 2 under `fx=0&boats=1`, the first gun 8 to 21 s before she berthed.
+- Finding 3 (with `smoke=0`): the gun smoke was tied to the chimneys' switch. It is the salute's now.
+- Finding 4: a name near the lower left corner was written over the corner panel. It is lifted above it.
+- Observation 8: with sound waiting for a click she fired nothing at all. She fires seen only now.
+- Left to Daniel: the salute as she comes in or at her berth; which of two ships salutes; a Spanish sound map;
+  how fast a place behind the eye swings to full left or right.
+
+**The hour's soak** (gate 8): `tools/qa/sound3d.mjs`, new. It opens the harbour with a ship coming in and the sound
+map on, in the machine's own Chrome, headless and muted (the sound is made and scheduled, not sent to the
+speakers). It clicks once and puts the tab behind another for the second third to the half of the run. Every five
+seconds it reads both audio clocks against the wall clock, the salute counters, each short sound with its place
+and side, the songs' windows, memory, frame rate and page errors.
+
+| | Soak 1 (`sound3d_soak1_summary.json`) | Soak 2 (`sound3d_soak2_summary.json`) |
+|---|---|---|
+| Code | `vista-3d-sound` before QA (`3862215`) | after QA's fixes (`7a2880b`) |
+| Minutes, of them behind another tab | 60, 10 | 60, 10 |
+| Salutes asked, fired, guns | 11, 11, 33 | 12, 12, 36 |
+| Least time between salutes | 212 s | 162 s |
+| Short sounds (gull, creak, cry, donkey, rooster) | 143 | 149 |
+| Two sounds at once; a sound over a song (of 32 and 29 songs); a sound inside a salute | none | none |
+| Ambience's clock behind the wall clock | 0.15 s | 0.08 s |
+| Music's clock behind the wall clock | 3.4 s | 1.0 s |
+| Page memory, first third against last | 121 / 122 MB | 120 / 122 MB |
+| Page errors | none | none |
+
+The music's 3.4 s in soak 1 came as two jumps of about 1.4 s, each at a song change (minutes 34.7 and 50.5), while
+three QA reviewers were rendering in software on the same machine (the page fell to 4.6 frames a second at the
+first). In soak 2, on a quieter machine, it was a steady 1.0 s over the hour with no jump. Both are far from the 8
+minutes of 2026-12-07.
+
+Not done: nothing heard (that is Daniel's half of the gate); a visible browser and OBS; the standard map.
+
+## One switch for every effect, `fx=0` (plan A7, `docs/VISTA_PLAN.md`)
+
+**Not yet approved.** Branch `vista-3d-fx`. As the isometric page's `fx=0`: the bare city under its light. Off:
+the darkened corners, the sea's edge, clouds, rain (unless `rain=` is given), wind in the trees and ships, smoke and
+crews, boats and the salute, the crowd that follows the city (everyone out, near home), and the short sounds'
+places (heard as before places, Daniel's ruling of 2026-12-14). Kept: the light, day and night, shadows, the
+waves, people, notables, the screen, the music and the sound bed. One effect comes back by its own switch set to 1
+(`fx=0&boats=1` brings the boats and the salute, seen and placed). The crowd that follows the city and the short
+sounds' places have no switch of their own and come back only with the rest.
+
+`67_fx_harbour_live.jpg` / `68_fx0_harbour_live.jpg`, `69_fx0_boats1_harbour_live.jpg`, `70_fx_plaza_live.jpg` /
+`71_fx0_plaza_live.jpg`: paused, live, real graphics chip. **They are not true pairs**: a soak on the same server
+was playing turns, so they are turns 48 to 52 (QA finding 7). QA's own pair at one turn: 20% of the pixels
+differ, the cloud light, the sea's edge, the corners and the boats gone. `73_fx0_boats1_salute_off_picture_live.jpg`:
+`fx=0&boats=1` at the first gun; the ship just off the picture at the lower left, the name at the edge above the
+corner panel, heard left.
+
+QA's findings 3, 5 and 6 were fixed in the merge of `vista-3d-sound` into `vista-3d-fx` (`e010883`): the salute
+back seen and placed with `boats=1`; under `fx=0` the sound map rings no place and names the short sounds at the
+foot; the comment says which two effects have no switch. **Left to Daniel:** at night `fx=0` keeps the lit
+windows, lanterns and torches; the isometric page's `fx=0` puts back the flat night (finding 2).
+
+Not done: true pairs at one turn; smoke and crews seen switched off on the 1586 layer; frame time (`fx=0` only
+takes work away).
+
+## Studio QA of A1 to A7, and the fixes (branch `vista-3d-qa-fixes`)
+
+Three fresh reviewers, on commit `a6b1c83` in a worktree of their own, each with its own server and pictures:
+`docs/reviews/2026-12-17_studio-qa_vista3d-a1-a2.md`, `...-a3-a4.md`, `...-a5-a7.md`. All three: SHIP WITH FIXES.
+A1 to A5 were approved by Daniel before, so for them the notes are advice. Fixed (`12ba0cd`):
+- **A3, the embers were never drawn**: their draw call had slipped into a comment. On the 1586 layer at turn 3,
+  68 are now drawn, one for each smouldering ruin (`window.__fx`). `74_embers_1586_night_live.jpg`: the plaza at
+  night, turn 3; they are small. The README's account above ("the walls hide them") was wrong.
+- **A2, below 6.5 s a turn nobody spoke**: a line wanted half of a 9 s bubble before dusk. Now half the line, but
+  never more than 55% of the daylight, and a forced hour never reaches dusk. 5 lines in 150 s at 6 s a turn, 3 at
+  3 s (both 0 before); at 12 s a turn as before (4 in 150 s).
+- **A1, raw names on screen**: "CORONA" in the deals (the ledger's outside accounts were not mapped), raw good ids
+  in the ticker and in the cards' refused orders ("cut_timber", "(molasses)"), "@", and an import's "spread 36%".
+
+Not fixed, from the notes: labels over each other and off the picture (bubbles, name tags, money numbers; A1); the
+night does not empty a busy market at the stream's pace, as homes lie far across the map (A4); pictures 41, 42
+and 45 above show the town before the commit and the rejected ruin (A3); burnt roofs of flat near-black (A3); the
+top bar cut at 1366 by 768. And for Daniel: what A1 still lacks from the isometric page (mood marks, faded bankrupt
+houses, the errand in a tag, off-picture lines at the foot) and whether `panel=0` should also hide the top bar,
+ticker and money numbers.
+
 ## Not done
 
 - Plot, ochre and rose walls, white and blue walls: each waits on a ruling of Daniel's (the QA note,

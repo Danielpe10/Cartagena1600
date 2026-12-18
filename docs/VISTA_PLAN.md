@@ -135,10 +135,10 @@ This is the list the ruling of 2026-12-17 turns into work. "In 3D" was read from
 | Small boats crossing the bay; a ship sailing in when fleets come home; moorings at night and in rain; lanterns | stage 2 | Ships stand and ride the swell; none moves | A5 |
 | Wakes behind anything that moves; rings where rain lands on the sea | stage 2 | No wakes. Splashes on the ground, not on the sea | A5 |
 | Surf: crests running in to the land | stage 2 | Replaced by the foam line of 2026-12-17; not rougher in wind | done, see A5 |
-| A salute of three guns when a ship comes in; the rigging's creak near the harbour | stage 3 | The sounds exist in `ambience.js`; nothing in 3D fires the salute, as no ship sails in | A5, A6 |
-| Short sounds placed left or right by where their place lies in the picture | stage 3 | Nearness to harbour and market is given; left and right is not (found given as well, 2026-12-17: the page sends `harbourPan` and `marketPan`) | A6 |
-| The sound map (`?sounds=1`, key `n`) | stage 3 | No | A6 |
-| One switch for every effect (`fx=0`) | rule 6 | Separate switches (`corners`, `sea`, `clouds`, `rain`, `shadows`, `music`, `amb`); no single one | A7 |
+| A salute of three guns when a ship comes in; the rigging's creak near the harbour | stage 3 | Built (A6, 2026-12-17): she fires as she comes in, from her side; the creak as before | A6, to be heard |
+| Short sounds placed left or right by where their place lies in the picture | stage 3 | Built (A6, 2026-12-17): harbour, market and the saluting ship each given a side | A6, to be heard |
+| The sound map (`?sounds=1`, key `n`) | stage 3 | Built (A6, 2026-12-17), in English as the isometric page's | A6 |
+| One switch for every effect (`fx=0`) | rule 6 | Built (A7, 2026-12-17), beside the separate switches; night keeps its lights (question 12) | A7 |
 | A fixed camera from the URL (`cam`) | the page | `view=`, `shot=`, `follow=1` | done |
 | The Caribbean fleet map | the game page | Not part of the 3D page | question 2 |
 
@@ -157,7 +157,10 @@ its "done when" holds and the day's folder in `docs/shots/vista3d/` has its pict
 
 Done and approved 2026-12-17: A1 (`vista-3d-screen`), A3 with the 1586 layer's burnt, ruined and unfinished
 houses (`vista-3d-smoke-crews`), A4 (`vista-3d-crowds`), A2 (`vista-3d-notables`), A5 (`vista-3d-boats`). Pictures and figures:
-`docs/shots/vista3d/2026-12-17/`. None of the five has been through studio QA.
+`docs/shots/vista3d/2026-12-17/`. Built 2026-12-17, waiting for Daniel to listen and look: A6 (`vista-3d-sound`)
+and A7 (`vista-3d-fx`). All seven went through studio QA the same evening (three notes in `docs/reviews/`,
+`2026-12-17_studio-qa_vista3d-a*.md`, all SHIP WITH FIXES); A6's and A7's fixes and the plainly broken ones of A1 to
+A3 are made (`vista-3d-qa-fixes`); what is left is listed at the end of the day's record.
 
 | # | What | Done when |
 |---|---|---|
@@ -248,6 +251,11 @@ as long as building heights are read from them (question 5).
 | 9 | The real map's north-west shore is one straight line. Exempt? | Daniel decides |
 | 10 | "no spanish music" (2026-12-16) was read as "the music is missing" and the town's music was added to the 3D page. Right? | Daniel says |
 | 11 | The studio's checklist says streets in town are paved (B2). Streets are earth now | Change the checklist's line to match the ruling |
+| 12 | Night under `fx=0`: keep the lit windows, lanterns and torches, or put back the flat night as the isometric page's `fx=0` does (QA A5-A7, finding 2)? | Keep them: in 3D the night is the light |
+| 13 | The salute: as she comes in (built) or at her berth? With two ships coming in, should the big fleet's galleon be the one that salutes? | As she comes in; the galleon first |
+| 14 | The sound map is in English, as the isometric page's, but the Spanish help line offers it to viewers. Spanish, or off the help line? | Spanish |
+| 15 | `panel=0` on the 3D page also hides the top bar, the ticker and the money numbers; on `/spectate` it hides only the side panel. Which? | As `/spectate`: the side panel only |
+| 16 | A1 still lacks from the isometric page: the mood mark over a speaker, bankrupt houses' people faded, the followed person's errand in the tag, lines of speakers off the picture as a caption at the foot (QA A1-A2, finding 4). All four? | All four, with the label fixes |
 
 ## 10. How to see it and check it
 
@@ -259,7 +267,7 @@ clock. Keys: `c` follow, `m` sound, `n` sound map, `f` whole city, `0` plaza, sp
 
 Switches: `view=` or `shot=<all|plaza|close|harbour|street|follow|back>` (a shot is paused and holds the sea,
 ships and trees still), `season=dry|rainy`, `rain=0..1`, `day=0..1` (0.95 is night), `corners=0`, `sea=0`,
-`clouds=0|1`, `shadows=off|frame`, `music=0`, `amb=0`, `sounds=1` (the sound map), `panel=0`, `perf=1`, `fps=1`, `sheet=N`, `smap=4096`,
+`clouds=0|1`, `shadows=off|frame`, `music=0`, `amb=0`, `sounds=1` (the sound map), `fx=0` (every effect off; one back with its own switch set to 1), `panel=0`, `perf=1`, `fps=1`, `sheet=N`, `smap=4096`,
 `sfit=0`, `soft=1`, `sun=x,y,z`, `fullground=1`, `crowd=N`, `speed=`, `auto=0`, `smoke=0`, `stages=0` (every
 house whole on the 1586 layer), `at=column,row,distance` (the eye on any spot), `pull=market,wharf,content`
 (the crowd's figures forced), `notables=0`, `boats=0`, `ship=1|2` (a ship comes in now; in a fixed shot, at her berth).
