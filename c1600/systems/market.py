@@ -470,14 +470,16 @@ class Market:
         }
         if getattr(self, "gremios", None) is not None:
             self.gremios.prepare(self.sell_orders, agent_by_id, turn)
+        _fiel = getattr(self, "fiel", None)          # (house, good) asking over the cap: OVERCHARGE (fiel.py, E54)
+        _free = _fiel.overcharging(turn) if _fiel is not None and getattr(config, "FIEL_ON", False) else set()
         _abasto = getattr(self, "abasto", None)
         if _abasto is not None:                      # the obligado del abasto sells his staple at his price (abasto.py)
-            _abasto.prepare(self.sell_orders, agent_by_id)
+            _abasto.prepare(self.sell_orders, agent_by_id, _free)
         _tasas = getattr(self, "tasas", None)
         if _tasas:                                   # the Cabildo's tasa: no one asks more than the cap in the plaza
             for o in self.sell_orders:
                 cap = _tasas.get(o.resource)
-                if cap is not None and o.ask_price > cap:
+                if cap is not None and o.ask_price > cap and (getattr(agent_by_id.get(o.agent_id), "name", None), o.resource) not in _free:
                     o.ask_price = cap
 
         # Reset sold_last_turn for all agents at the start of clearing
@@ -1162,6 +1164,9 @@ class Market:
                 _so_far = (pxv.get(resource, 0.0) + price_x_vol) / (vol.get(resource, 0.0) + volume_sum) \
                     if vol.get(resource, 0.0) + volume_sum > 0 else self.last_price.get(resource, BASE_PRICES.get(resource, 0.0))
                 price_e = self._clamp_price(resource, _so_far)
+                _tasa_e = (getattr(self, "tasas", None) or {}).get(resource)
+                if _tasa_e is not None and getattr(config, "FIEL_ON", False) and getattr(config, "FIEL_RESERVE_AT_TASA", False):
+                    price_e = min(price_e, float(_tasa_e))     # the tasa is law for the reserve too: an overcharge does not lift it (fiel.py, E54)
                 took = share(draw, rest, price_e) if draw > 0 else {}
                 draw = sum(took.values())
                 if draw > 0:

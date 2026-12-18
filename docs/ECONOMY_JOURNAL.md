@@ -750,3 +750,56 @@ The fixes have not had a re-check.
   - Golden run: the fund adds 3,000 to the money stock and the log a `censos` key; no house takes a censo in its 40 turns, so nothing else moves.
 - **Reading.** Censos make failure visible and fast: a house that cannot pay loses its building within a year, and the building passes at auction to a solvent house and keeps working (hands at work level, contentment level or up). The cost is about two more houses a seed out of business by turn 200, mostly the construction trade, which mostly fails without censos too, only later and keeping its idle buildings.
 - **Open, for Daniel:** whether two more houses a seed out of business is the failure the plan wanted, or too many (the levers: a year or two before seizure; the rule houses' test; a reserve); the builder's readings in the plan, §5 (the fund's 3,000, the appraisal, the floor, what is not pledged); not built: the player's censos, capellanías feeding the fund, partial redemption.
+
+### 2026-12-18 — The Fiel Ejecutor: the tasa becomes law, an officer inspects, a bribe on the spot (E54-E57; branch `fiel-ejecutor`)
+
+- **Question.** Plan step 3's last piece (`PLAN_FLEET_WATER_ABASTO_CENSOS.md` §4; handoff of 2026-12-17, item 4): an office that inspects the sellers of a capped good, Honra for a catch, Sombra for a bribe. Until now the market cut every ask to the tasa or the contract price, so there was nothing to inspect. Daniel's answers (E54-E57): the breach is a sale over the cap; the office rotates among the regidores; the fine is twice the excess; the bribe is offered on the spot.
+- **Change** (commit `2ba6ab8`; switch `config.FIEL_ON`):
+  - New module `c1600/systems/fiel.py`; verbs `OVERCHARGE <good>`, `INSPECT <house>` (the next turn's officer only) and `BRIBE <pesos>` (a letter to the officer). Tests: `tests/test_fiel.py` (24).
+  - A house that orders `OVERCHARGE` keeps its ask over the cap for 3 turns and sells after every cheaper offer. Without the order every ask is still clamped, as before.
+  - After the market the officer inspects one seller of a capped good. A breach caught is fined twice what was taken over the cap that turn, collected 2 turns later into the Governor's treasury, up to what the house holds. A bribe taken tears up the acta. No money is made or lost: it moves between houses or to the treasury.
+  - Rule houses with a greedy or cunning head (and no pious or loyal trait) overcharge after the town went 10% short of the good the turn before. Caught, they offer half the fine. A rule officer with a greedy head takes 40% of the fine or more.
+  - The briefing's worst case is 9,697 tokens, and its budget is raised from 9,600 to 9,800. The answer schema's is 1,493 (1,457 before), and its budget is raised from 1,500 to 1,550. Both are recorded in `cerebro_cartagena.py`.
+  - Golden run updated: the new `fiel` key, its events and letters, and what they move.
+- **Evidence.** Scorecard `eval_econ_fiel.md` against the office off (`eval_econ_fiel-off.md`), both at `cdffc73` (with QA's fixes, below), six seeds, 1586 start, 200 turns. With the office off the card matches censos' on `main` (`eval_econ_censos.md`) to the digit.
+
+  | Measure | Office off | Office on |
+  |---|---|---|
+  | Houses failed at turn 100 | 0.33 | 0.50 |
+  | Houses failed at the end (bankrupt) | 1.67 | 1.67 |
+  | Contentment, turn 50 on | 0.707 | 0.702 |
+  | Poor / middle / high | 0.721 / 0.597 / 0.727 | 0.714 / 0.604 / 0.720 |
+  | Spending ÷ asked | 0.396 | 0.400 |
+  | Hands ÷ room | 0.485 | 0.487 |
+  | Houses' share of the money | 0.799 | 0.809 |
+  | Bread / fresh fish basket | 0.41 / 0.79 | 0.45 / 0.78 |
+  | Unexplained money | 0.0 | 0.0 |
+
+  - **What the office did** (a probe over the same six runs at `cdffc73`, counting `turn_log["fiel"]` and the trades), summed over the six seeds:
+    - 121 breaches caught; 104 fines collected, 2,048 pesos in all, every one paid in full.
+    - 110 bribes offered: 16 taken (144 pesos), 94 refused.
+    - 2,525 pesos taken over the cap. An OVERCHARGE stood on 307 turns, and sales over the cap were made on 180 of them, mostly fresh fish, grain and bread. A seller not caught keeps the excess: on seed 123, 780 over the cap and 175 in fines set.
+    - The town's reserve sold over the tasa on no turn (QA's F2, fixed below).
+    - Seed 42 never overcharged: no rule house met the test. The office inspected 183 times and found nothing.
+  - **The houses' share** rises from 0.799 to 0.809, most of it on seed 11: 0.778 off, 0.838 on (0.939 before the fixes below). QA traced it (`docs/reviews/2026-12-18_c16-qa_fiel-ejecutor.md`, question 9).
+    - It is not noise and not Honra. Setting every Fiel Honra and Sombra point to 0 leaves it (0.945). With no fines and no bribes it goes back to 0.801.
+    - The council's composition differs from turn 13, and more bread, smoked fish, sausages and meat reach the middle class, which spends its savings (51k with the office off, 1.5k with it on at turn 200).
+    - Seed 42 is in that state with the office off too (1.8k, share 0.938). The fines tip seed 11 into a state the city reaches anyway, so the cause lies in the economy, not the office. Handed to Bruno.
+- **Review.** QA, `docs/reviews/2026-12-18_c16-qa_fiel-ejecutor.md`: AMBER, no RED; every claim held, and unexplained money was 0 on every turn of 11 runs. Fixed on the branch (commit `cdffc73`):
+  - **F1:** accepting a bribe from a house gone broke raised an error; now it is refused.
+  - **F2:** the town's reserve sold at the price so far, which an overcharge lifted over the tasa (on seeds 1700 and 11, from 15 and 11 sales over the tasa to 98 and 112, paid by households to `CAMPO`). Now it is held to the tasa while the office is on (`FIEL_RESERVE_AT_TASA`; the builder's reading, for Daniel). This change moves the golden run a little.
+  - **F3:** the briefing's bound now holds the office every turn: 9,697, not 9,644. The schema's worst case is 1,493, and its budget is raised to 1,550.
+  - **F4:** tests for preview of the three verbs and of the answer, the accept-time gate and the legality gate.
+  - **F5:** a rule house's bribe is now sized on the newest acta, the one BRIBE goes to.
+  - **F6:** a comment on the officer's own dice.
+  - **F7:** `FIEL_PENNY` moved into config.
+  - **F8:** this entry's turns, counted as above.
+  - **F9** (the ontology's `turn_log_keys` lacks `fiel`, as it lacks `abasto`) is the generator's known gap, for Danilo.
+- **Reading.** The office works as Daniel ruled, and costs the economy little on six seeds: failures at the end are level, and contentment is 0.005 lower. Most caught houses offer a bribe, and most officers refuse it, since only a greedy head takes one. So the fines go to the treasury and the Honra to the officers, and Sombra is rare.
+- **Open, for Daniel:**
+  - the builder's readings: an overcharge lasts 3 turns; 2 turns of grace before a fine is collected; a rule house overcharges after a 10% shortfall, offers half the fine, and is taken at 40%;
+  - the reserve held to the tasa (F2);
+  - the officer's draw from its own dice, seeded by the world's seed and the turn, not from `sim.rng` (F6);
+  - the token budgets' raises (briefing 9,600 to 9,800; schema 1,500 to 1,550).
+
+  Not built: a model-played officer's only choice is his `INSPECT`, so he can look the other way only by not naming the house.

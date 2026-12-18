@@ -7,9 +7,11 @@ house where it stands. There is no single winner: a house is named by its laurel
 
     Caudal  wealth: what the house is worth today (cash in full, stock at half its price), in pesos.
     Mando   command: office held in the Cabildo, motions carried, petitions granted, the Governor's favour.
-    Honra   honour: marriages, turns kept in a guild, gifts between houses, debts paid; less for a broken floor,
-            contraband found, an office lost.
-    Sombra  shadow: contraband landed, books looked into, denunciations, gifts to the Governor.
+    Honra   honour: marriages, turns kept in a guild, gifts between houses, debts paid, a fraud caught or a bribe
+            refused as Fiel Ejecutor; less for a broken floor, contraband found, an office lost, a fine for selling
+            over the tasa.
+    Sombra  shadow: contraband landed, books looked into, denunciations, gifts to the Governor, bribes offered or
+            taken.
 
 Caudal is read from the city as it stands. The other three are DEEDS: counted each turn from the events
 the engine's own books emit, and kept here (the engine keeps some of them only for a while). Nothing in
@@ -46,6 +48,13 @@ POINTS = {
     "spied":            ("sombra", 3, "libros ajenos averiguados"),
     "denounced":        ("sombra", 4, "denuncias"),
     "gift_governor":    ("sombra", 3, "regalos al Gobernador"),
+    # The Fiel Ejecutor (fiel.py, E57): a catch and a refused bribe are honour; a fine for selling over the tasa is not;
+    # a bribe offered or taken is shadow. First guesses, to be tuned by play.
+    "fiel_catch":       ("honra", 5, "fraudes hallados como fiel ejecutor"),
+    "bribe_refused":    ("honra", 4, "sobornos rechazados"),
+    "fiel_fined":       ("honra", -8, "multas por vender sobre la tasa"),
+    "bribe_offered":    ("sombra", 4, "sobornos ofrecidos"),
+    "bribe_taken":      ("sombra", 6, "sobornos tomados"),
 }
 
 
@@ -97,6 +106,18 @@ class Ledgers:
                 d[e["borrower"]]["debt_paid"] += 1
             elif k == "granted" and e.get("house"):
                 d[e["house"]]["licence_granted"] += 1
+        for e in (tl.get("fiel") or {}).get("events") or []:
+            k = e.get("kind")
+            if k == "caught":
+                d[e["officer"]]["fiel_catch"] += 1
+            elif k == "fined":
+                d[e["house"]]["fiel_fined"] += 1
+            elif k == "bribe_offered":
+                d[e["house"]]["bribe_offered"] += 1
+            elif k == "bribe_taken":
+                d[e["officer"]]["bribe_taken"] += 1
+            elif k == "bribe_refused":
+                d[e["officer"]]["bribe_refused"] += 1
         for e in (tl.get("intel") or {}).get("events") or []:
             if e.get("kind") == "SPY" and e.get("by"):
                 d[e["by"]]["spied"] += 1
