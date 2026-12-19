@@ -1655,6 +1655,7 @@
       "town.update_happiness",
       "governor.fund_treasury",
       "town.pay_crown_sales",
+      "engine._owner_draws",
       "town.allocate_strata_income",
       "ledger.take_pending",
       "engine._gold_recirculation_step",

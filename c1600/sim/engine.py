@@ -1443,6 +1443,27 @@ class SimEngine:
 
         return msgs
 
+    def _owner_draws(self, solvent_agents: list, gold_at_start: dict) -> None:
+        """Owner households draw their share of each profitable house's profit from that house (it used to be
+        credited without being debited). Profit = gold actually gained this turn (input purchases are not in
+        cost_this_turn, so revenue − cost would overstate it). With config.OWNER_DRAW_CARRIES_LOSSES a house's
+        losing turns are carried forward: its owner draws only on gains past what it lost before (the study of why
+        houses fail, 2026-12-18), so a house whose income comes in lumps is not drawn down on every good turn."""
+        carry_on = bool(getattr(config, "OWNER_DRAW_CARRIES_LOSSES", False))
+        for _a in solvent_agents:
+            _profit = _a.gold - gold_at_start.get(_a.id, _a.gold)
+            if carry_on:
+                carry = float(getattr(_a, "draw_loss_carry", 0.0))
+                if _profit <= 0:
+                    _a.draw_loss_carry = carry - _profit
+                    continue
+                _a.draw_loss_carry = max(0.0, carry - _profit)
+                _profit -= min(_profit, carry)
+            if _profit > 0:
+                _draw = min(_profit * _agua.profit_draw_frac(_a), max(0.0, _a.gold))
+                _a.gold -= _draw
+                ledger.household("high", _draw, "house profits")
+
     def _market_offices(self, trades: list, t: int, turn_log: dict) -> None:
         """The Cabildo's offices of the market, once it has cleared: the obligado's duty (abasto.py), then the Fiel
         Ejecutor's inspection and the fines due (fiel.py)."""
@@ -2666,16 +2687,7 @@ class SimEngine:
         # The ransom of 1586 (rescate.py): a debt is paid from the turn's gain before a dividend.
         if getattr(self, "rescate", None) is not None:
             _rescate.collect(self, t, _gold_at_start, turn_log)
-        # Owner households draw their share of each profitable house's profit
-        # from that house (it used to be credited without being debited).
-        for _a in solvent_agents:
-            # Profit = gold actually gained this turn (input purchases are not
-            # in cost_this_turn, so revenue − cost would overstate it).
-            _profit = _a.gold - _gold_at_start.get(_a.id, _a.gold)
-            if _profit > 0:
-                _draw = min(_profit * _agua.profit_draw_frac(_a), max(0.0, _a.gold))
-                _a.gold -= _draw
-                ledger.household("high", _draw, "house profits")
+        self._owner_draws(solvent_agents, _gold_at_start)      # owner households draw from each house's gain
         _employed = (
             sum(getattr(a, "workers", 0) for a in solvent_agents)
             + sum(getattr(b, "dock_workers", 0) + getattr(b, "clerk_count", 0)

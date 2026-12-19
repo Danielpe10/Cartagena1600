@@ -21,7 +21,7 @@
 | Understand a number in the economy or a money flow | `ECON_REVIEW_FINDINGS_2026-12-01.md` (bugs, flows, era, wages; supersedes older balance notes in `CLAUDE.md`) |
 | Change the economy, or judge a change to it | `ECONOMY_JOURNAL.md` (how to write an entry, the scorecard, the scoreboard) |
 | Understand what households buy, substitutes, or why the staples run short | `ECONOMY_REVIEW_2026-12-09.md` |
-| Work on the fleet's people, water, the abasto or censos | `PLAN_FLEET_WATER_ABASTO_CENSOS.md` (plan 2026-12-16, rulings E41-E44, E52-E62; all four steps and the Fiel Ejecutor merged; water in the abasto, E60; the ships' water, E61) |
+| Work on the fleet's people, water, the abasto or censos | `PLAN_FLEET_WATER_ABASTO_CENSOS.md` (plan 2026-12-16, rulings E41-E44, E52-E63; all four steps, the Fiel Ejecutor and the ships' water merged) |
 | Work on art, the map, the spectator view | `studio/README.md` (source of truth), `WORKSTREAM_ART.md` |
 | Build block shapes for the 3D view, or make it draw faster | `studio/guides/GUIDE_block_shapes_that_read.md`, `studio/guides/GUIDE_fast_city_and_crowd.md` (drafts; the 3D view itself is on branch `vista-3d`) |
 | Borrow a practice for the brain's model calls, or for how the studio, the crew and the game's agents are run | `GUIDE_model_patterns_for_us.md`, `GUIDE_running_our_agents.md` (drafts; ranked proposals, none built) |
@@ -32,6 +32,7 @@
 | Know which review agent to call (QA, versions, bridge, tracer, librarian, definitions, security) | `CREW.md`; their notes are in `docs/reviews/`; their rules in `crew/GUIDE.md` |
 | See the layers of the code, the rules between them and the known gaps | `ARCHITECTURE.md` (written 2026-12-05) |
 | Know how the tests, documents, branches and records are being split into three areas (core, agents, view) | `PARTITION_PLAN.md` (plan, 2026-12-18; nothing built) |
+| Know why houses fail, and what can be done about it | `STUDY_HOUSE_FAILURES_2026-12-18.md` (study 2026-12-18: three causes, five rulings asked; `tools/failure_probe.py`) |
 | Know what Daniel has ruled and what is still open | `DECISIONS.md` (an index; each line names its source document) |
 | Know what a worker, a unit of a good and a turn stand for | `UNITS_AND_TIME.md` (ruled 2026-12-03; the evidence is in three notes in `reviews/`) |
 
@@ -91,6 +92,7 @@
 | `logs/` | Run logs, `decisions.jsonl` | Git-ignored |
 | `docs/archive/` | The four April 2026 write-ups (`Cartagena1600_DevArticle_Apr2026.docx` and `_v2`, `cartagena_econ_analysis.docx` and `_v2`) and `claude-outputs/`, preview images from art sessions | Moved from the root on 2026-12-05 (`STRUCTURE.md`, phase 0). They predate the agent work |
 | `STRUCTURE.md` | Where code, data and documents live; where a new file goes; the `c1600` package and its layers; old name → new place | Read before adding a module. The layers are also in `studio/ontology.json` (`code_layout`), generated |
+| `STUDY_HOUSE_FAILURES_2026-12-18.md` | Study: which houses lose money and fail, and why (the owner's draw, the building-material houses' demand, stock nobody buys) | Study, 2026-12-18; one switch built, off; rulings asked in §8 |
 | `PARTITION_PLAN.md` | Plan: three areas in one repository. Tests and CI by area, the view on a recorded run, documents by area, branches pruned, records in a sibling repository; the large functions last | Plan 2026-12-18, ruled (C16 to C19); nothing built |
 
 ## Proposed tidy-up (not done; do it when the working tree is quiet)

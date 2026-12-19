@@ -855,7 +855,7 @@ The fixes have not had a re-check.
   - **F6:** this entry's count of tests and the cards' stamp (above). **F7:** a misspelt row switch now fails instead of turning its row off.
 - **Accepted by Daniel** (2026-12-18, E62, "ok on items"); these were open: the briefing's budget raise (9,800 to 10,000), with a note that the budget keeps creeping up and needs review; the first guesses (dry 2.0, floor 0.60, ceiling 1.05, duty 0.40); the rival's cistern stalls; seed 123's slower growth, left untraced. The ships' water (*aguada*) is the next entry.
 
-### 2026-12-18 — The ships' water (*aguada*) (E61; branch `aguada`)
+### 2026-12-18 — The ships' water (*aguada*) (E61; pull request 110)
 
 - **Question.** The plan's last piece of water (§3, "each ship takes water before it sails"; not built). Daniel's answers (E61, each the recommended option): the fleet takes water for its run to Havana, about 60 units; the town is served first; the fleet buys at the sellers' asks, cheapest first, cisterns and carriers alike, with money from abroad; its water is no part of the obligado's duty.
 - **Change** (switch `config.AGUADA_ON`; `AGUADA_WEEKS` = 3):
@@ -914,9 +914,23 @@ The fixes have not had a re-check.
   - **F7:** the comparison drew different rains; the probe now pins them (`--pin-rain`), and the figures above are with the same rains.
   - **F8:** the officer's INSPECT hint counted sales to the fleet, which he does not inspect; it leaves them out.
   - **F9:** the golden file's history had E61's reason twice.
-- **Open, for Daniel:**
+- **Accepted by Daniel** (2026-12-18, E63, "ok on items"); these were open:
   - Does a guild's floor bind a member's sales to the fleet? Built as yes: a guild binds its members' sales, wherever they sell.
   - A house under an OVERCHARGE order keeps its ask above the tasa. If its water is left unsold, the fleet can buy it at that ask, and the Fiel Ejecutor does not see the sale (he inspects the town's market). The fleet buys the cheapest water first, so this is rare.
   - About 0.7 more houses fail by turn 200 with the same rains (above), not traced.
   - The first guess of three weeks (about 60 units).
   - The briefing does not tell the houses when the fleet will sail.
+
+  The extra failures are taken up in the next entry's study of why houses fail.
+
+### 2026-12-18 — Why houses fail: a study (branch `house-failures`)
+
+- **Question.** Which houses fail, and why (`CLAUDE.md`: "why is not yet known")? The last three changes each added failures left untraced (E62, E63). The study: `STUDY_HOUSE_FAILURES_2026-12-18.md`.
+- **Instrument.** `tools/failure_probe.py` (new): every change to a house's gold put down to the function that made it, each failure's money over the 20 turns before it and over its life. 18 seeds, 200 turns, the 1586 start, the same rains (`--pin-rain`); six seeds to 300 turns. Tables: `scriptoutputs/eval_failures_main.md`, `eval_failures_300.md`. Two tracers' notes: `reviews/2026-12-18_c16-tracer_material-houses.md`, `reviews/2026-12-18_c16-tracer_gold-mine.md`.
+- **Finding.** Whole kinds of house lose money in every seed; a failure by turn 200 is the copy with the least purse or the worst luck. Of 40 failures in 18 runs: 25 merchants, 11 building-material houses, 3 gold mines, one cacao mill. Three causes:
+  - the owner's draw takes 25% of every winning turn and returns nothing on a losing one, which drains houses whose income comes in lumps (merchants, the tobacco and spirits mills);
+  - the building-material houses have too little steady demand for a standing crew (53 to 70% of their wages paid in turns that make nothing) and a tools bill as large as their other inputs;
+  - the gold mine and the export plantations pay to hold stock with too few buyers (the mine: 74% of its outgoings on seed 1700; gold dust's one buyer is the mint).
+- **Why every change adds failures.** The building-material houses end turn 200 on the bankruptcy line: 50 of 61 surviving copies have less than nothing (median −41; the line is −150). Any change moves one or two of them over it.
+- **Built, off.** `config.OWNER_DRAW_CARRIES_LOSSES` (engine `_owner_draws`; the draw moved out of `run_turn`): the owner draws only on gains past earlier losing turns. Off, the run and the golden run are unchanged. On (scorecard `eval_econ_owner-draw-carry.md` against `eval_econ_aguada.md`): houses failed at the end 1.17 → 0.00; contentment 0.696 → 0.704 (poor 0.708 → 0.754, high 0.740 → 0.679); spending ÷ asked 0.380 → 0.355; hands ÷ room 0.454 → 0.498; unexplained money 0.0. By turn 300 failures are 5.0 a seed as now, 3.5 with it, all of them building-material houses. Tests: `tests/core/test_owner_draw.py`.
+- **Open, for Daniel:** the five rulings of the study's §8 (the draw; the building-material houses' crew or their demand; gold dust's buyers; the plantations' stock; merchants without ships).
