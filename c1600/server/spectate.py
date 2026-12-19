@@ -33,7 +33,7 @@ import zlib
 from collections import deque
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
-from flask import Blueprint, abort, jsonify, request, send_file, send_from_directory
+from flask import Blueprint, abort, current_app, jsonify, request, send_file, send_from_directory
 
 from c1600.orders import agent_actions
 from c1600.map import city_map
@@ -303,7 +303,9 @@ def _errands(tl: dict) -> Dict[str, Tuple[str, Coord, str]]:
 
 # Engine pseudo-parties, as the audience should read them
 _PARTY = {"TOWN": "la ciudad", "MERCADO": "el mercado", "ENDOWMENT": "la subsistencia", "CROWN": "la Corona",
-          "CORONA": "la Corona", "EXTERIOR": "el exterior", "CAMPO": "el campo"}   # the ledger's outside accounts (studio QA, 2026-12-17: "CORONA" reached the deals)
+          "CORONA": "la Corona", "EXTERIOR": "el exterior", "CAMPO": "el campo",    # the ledger's outside accounts (studio QA, 2026-12-17: "CORONA" reached the deals)
+          "IMPORT": "la importación", "STOCK": "su almacén", "FLOTA": "la flota",    # the market's imports, a house's own store (engine, the bodega's paper),
+          "AGUADORES": "los aguadores"}                                               # and the ships' water (agua.py) (c16-qa, 2026-12-19: "IMPORT" reached the deals)
 _GOOD_RE = None
 
 
@@ -361,18 +363,22 @@ def _clip(text: str, n: int = TICKER_CHARS) -> str:
 
 
 def _event_line(e: dict) -> str:
-    """One ticker line for a world event, in Spanish, with no raw good id left in it."""
-    return _goods_es(_event_line_raw(e))
+    """One ticker line for a world event, in Spanish, with no raw good id left in it, cut to the ticker's length
+    after the goods are named (a Spanish name is longer than its id: c16-qa, 2026-12-19)."""
+    line, cut = _event_line_raw(e)
+    line = _goods_es(line)
+    return _clip(line) if cut else line
 
 
-def _event_line_raw(e: dict) -> str:
+def _event_line_raw(e: dict) -> Tuple[str, bool]:
     """One ticker line for a world event, in Spanish.  The simulation writes its events in English and with raw
-    ids; the wording for viewers lives in studio/world.json ('events'), and what is not there is cleaned up."""
+    ids; the wording for viewers lives in studio/world.json ('events'), and what is not there is cleaned up.
+    Returns the line and whether it is to be cut to the ticker's length (once its goods are in Spanish)."""
     import re
     name, desc = str(e.get("name", "")), str(e.get("description", ""))
     known = (_WORLD.get("events") or {}).get(name)
     if known:
-        return known
+        return known, False
     def qty(m):
         n = float(m.group(1))
         return "{} de {}".format(int(n) if n == int(n) else round(n, 1),
@@ -385,18 +391,18 @@ def _event_line_raw(e: dict) -> str:
     desc = re.sub(r"\s*\((?:stock=|llega |costo )[^)]*\)", "", desc)   # bookkeeping: "(costo ..., llega vuelta ..., spread 36%)" reached the ticker (studio QA)
     grew = re.match(r"Population grew \+?(-?\d+) to ([\d,.]+)", desc)
     if grew:                                                   # the simulation's own English lines
-        return "La ciudad crece: ya son {} vecinos.".format(grew.group(2).replace(",", "."))
+        return "La ciudad crece: ya son {} vecinos.".format(grew.group(2).replace(",", ".")), False
     if desc.startswith("Growth stalled"):
-        return "La ciudad no crece: el contento está bajo."
+        return "La ciudad no crece: el contento está bajo.", False
     desc = re.sub(r",?\s*tasa=[^)\]]*", "", desc)
     for raw, said in (("portobelo/havana", "Portobelo y La Habana"), ("portobelo", "Portobelo"), ("havana", "La Habana"),
-                      ("veracruz", "Veracruz"), ("sevilla", "Sevilla")):          # the fleets' route ids
+                      ("veracruz", "Veracruz"), ("sevilla", "Sevilla"), ("maracaibo", "Maracaibo")):          # the fleets' route ids
         desc = re.sub(r"\b%s\b" % raw, said, desc)
     desc = re.sub(r"^(Retorno flete|Reabastecimiento \(flete\)|Reabastecimiento)\s*:\s*", "", desc)   # the log's own labels
     desc = re.sub(r"\s*\(valor[^)]*\)?.*$", "", desc).rstrip(" ,;")                                     # and its bookkeeping
     if name in ("Importación", "Exportación"):
-        return _clip(desc)
-    return _clip("{}: {}".format(name, desc)) if name else _clip(desc)
+        return desc, True
+    return ("{}: {}".format(name, desc) if name else desc), True
 
 
 def _empty_state() -> dict:
@@ -603,9 +609,14 @@ def spectate_stages():
     as it is. Read-only; the tables are tools/art/ashes.py's, so the two views cannot drift apart."""
     try:
         art = os.path.join(_ROOT, "tools", "art")
-        if art not in sys.path:
+        added = art not in sys.path
+        if added:
             sys.path.insert(0, art)
-        import ashes
+        try:
+            import ashes
+        finally:                                              # the art folder is not left on the server's path (c16-qa, 2026-12-19)
+            if added and art in sys.path:
+                sys.path.remove(art)
 
         def table(*families):
             out = {}
@@ -616,7 +627,8 @@ def spectate_stages():
             return out
         return jsonify({"chamuscada": table(ashes.SCORCHED_OF), "en_ruinas": table(ashes.RUIN_OF),
                         "en_obra": table(ashes.WORKS_OF, ashes.RUIN_OF)})
-    except Exception:                                         # no art pipeline in this copy: the view draws as before
+    except Exception as exc:                                  # no art pipeline in this copy: the view draws as before
+        current_app.logger.warning("/api/spectate/stages: no stage tables (%s); the 3D view draws the 1586 layer as before", exc)
         return jsonify({})
 
 

@@ -133,7 +133,7 @@ def test_getsemanis_wall_keeps_the_layers_years(city, sim):
 
 
 def test_the_stage_sprite_route(monkeypatch):
-    for mod in ("flask", "PIL", "numpy"):                    # the server and the art pipeline; CI installs pytest only
+    for mod in ("flask", "PIL", "numpy"):                    # the server and the art pipeline; CI installs them, a copy without them skips
         pytest.importorskip(mod)
     from flask import Flask
     from c1600.server import spectate
@@ -346,7 +346,7 @@ def test_a_site_works_only_in_a_turn_its_work_went_forward(city, sim):
 def test_the_3d_view_is_told_each_buildings_family_in_every_stage():
     """/api/spectate/stages: the 3D view builds a burnt house, a ruin or a works from the same tables as the stage
     pictures of /spectate, and has a way to build every family named (a rule of the kit, or a burnt house)."""
-    for mod in ("flask", "PIL", "numpy"):                    # the server and the art pipeline; CI installs pytest only
+    for mod in ("flask", "PIL", "numpy"):                    # the server and the art pipeline; CI installs them, a copy without them skips
         pytest.importorskip(mod)
     from flask import Flask
     from c1600.server import spectate
