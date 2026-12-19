@@ -32,6 +32,7 @@
 | Know which review agent to call (QA, versions, bridge, tracer, librarian, definitions, security) | `CREW.md`; their notes are in `docs/reviews/`; their rules in `crew/GUIDE.md` |
 | See the layers of the code, the rules between them and the known gaps | `ARCHITECTURE.md` (written 2026-12-05) |
 | Know how the tests, documents, branches and records are being split into three areas (core, agents, view) | `PARTITION_PLAN.md` (plan, 2026-12-18; nothing built) |
+| Know why houses fail, and what can be done about it | `STUDY_HOUSE_FAILURES_2026-12-18.md` (study 2026-12-18: three causes, five rulings asked; `tools/failure_probe.py`) |
 | Know what Daniel has ruled and what is still open | `DECISIONS.md` (an index; each line names its source document) |
 | Know what a worker, a unit of a good and a turn stand for | `UNITS_AND_TIME.md` (ruled 2026-12-03; the evidence is in three notes in `reviews/`) |
 
@@ -91,6 +92,7 @@
 | `logs/` | Run logs, `decisions.jsonl` | Git-ignored |
 | `docs/archive/` | The four April 2026 write-ups (`Cartagena1600_DevArticle_Apr2026.docx` and `_v2`, `cartagena_econ_analysis.docx` and `_v2`) and `claude-outputs/`, preview images from art sessions | Moved from the root on 2026-12-05 (`STRUCTURE.md`, phase 0). They predate the agent work |
 | `STRUCTURE.md` | Where code, data and documents live; where a new file goes; the `c1600` package and its layers; old name → new place | Read before adding a module. The layers are also in `studio/ontology.json` (`code_layout`), generated |
+| `STUDY_HOUSE_FAILURES_2026-12-18.md` | Study: which houses lose money and fail, and why (the owner's draw, the building-material houses' demand, stock nobody buys) | Study, 2026-12-18; one switch built, off; rulings asked in §8 |
 | `PARTITION_PLAN.md` | Plan: three areas in one repository. Tests and CI by area, the view on a recorded run, documents by area, branches pruned, records in a sibling repository; the large functions last | Plan 2026-12-18, ruled (C16 to C19); nothing built |
 
 ## Proposed tidy-up (not done; do it when the working tree is quiet)

@@ -11,7 +11,7 @@ the function that made it (file:function), as tools/econ_ledger.py does for the 
 out are kept apart, so a sale and a purchase in one function do not cancel. For each house that goes bankrupt
 (gold under config.BANKRUPTCY_THRESHOLD), the probe keeps the turn, the house's kind and buildings, its gold at
 the start and at its peak, and its money in and out by function over the WINDOW turns before it failed and over
-its life. A house that recovers and fails again counts once for each failure. --pin-rain draws the year's rain as
+its life (its buildings as it began: a censo's seizure can take them later). A house that recovers and fails again counts once for each failure. --pin-rain draws the year's rain as
 tools/water_probe.py does, so two runs that differ by a switch get the same rains.
 """
 from __future__ import annotations
@@ -71,13 +71,14 @@ def one(seed: int, turns: int, start: str, scenario: str, sets: str = "", pin_ra
         peak = {id(a): (float(a.gold), 0) for a in e.agents}
         was = {id(a): bool(getattr(a, "bankrupt", False)) for a in e.agents}
         born = {id(a): 0 for a in e.agents}
+        held = {id(a): _buildings(a) for a in e.agents}         # at the start: a censo's seizure can take them (tracer F4)
         for t in range(1, turns + 1):
             now["turn"] = t
             e.run_turn()
             for a in e.agents:
                 k = id(a)
                 if k not in first:                                   # founded during the run
-                    first[k], peak[k], was[k], born[k] = float(a.gold), (float(a.gold), t), False, t
+                    first[k], peak[k], was[k], born[k], held[k] = float(a.gold), (float(a.gold), t), False, t, _buildings(a)
                 if float(a.gold) > peak[k][0]:
                     peak[k] = (float(a.gold), t)
                 b = bool(getattr(a, "bankrupt", False))
@@ -99,14 +100,14 @@ def one(seed: int, turns: int, start: str, scenario: str, sets: str = "", pin_ra
         rows = []
         for a, t in failures:
             k = id(a)
-            blds = _buildings(a)
+            blds = held[k]
             rows.append({"seed": seed, "house": a.name, "kind": getattr(a, "archetype", "") or getattr(a, "agent_type", ""),
                          "type": type(a).__name__, "buildings": blds, "failed": t, "born": born[k],
                          "start_gold": round(first[k], 1), "peak": [round(peak[k][0], 1), peak[k][1]],
                          "end_gold": round(float(a.gold), 1), "bankrupt_at_end": bool(getattr(a, "bankrupt", False)),
                          "window": sums(k, max(1, t - window + 1), t), "life": sums(k, 1, t)})
         everyone = {a.name: {"type": type(a).__name__, "kind": getattr(a, "archetype", "") or getattr(a, "agent_type", ""),
-                             "buildings": _buildings(a), "bankrupt": bool(getattr(a, "bankrupt", False)),
+                             "buildings": held[id(a)], "buildings_end": _buildings(a), "bankrupt": bool(getattr(a, "bankrupt", False)),
                              "start_gold": round(first[id(a)], 1), "end_gold": round(float(a.gold), 1),
                              "life": sums(id(a), 1, turns)} for a in e.agents}
         return {"seed": seed, "failures": rows, "recoveries": recoveries, "houses_life": everyone,

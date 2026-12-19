@@ -922,3 +922,15 @@ The fixes have not had a re-check.
   - The briefing does not tell the houses when the fleet will sail.
 
   The extra failures are taken up in the next entry's study of why houses fail.
+
+### 2026-12-18 — Why houses fail: a study (branch `house-failures`)
+
+- **Question.** Which houses fail, and why (`CLAUDE.md`: "why is not yet known")? The last three changes each added failures left untraced (E62, E63). The study: `STUDY_HOUSE_FAILURES_2026-12-18.md`.
+- **Instrument.** `tools/failure_probe.py` (new): every change to a house's gold put down to the function that made it, each failure's money over the 20 turns before it and over its life. 18 seeds, 200 turns, the 1586 start, the same rains (`--pin-rain`); six seeds to 300 turns. Tables: `scriptoutputs/eval_failures_main.md`, `eval_failures_300.md`. Two tracers' notes: `reviews/2026-12-18_c16-tracer_material-houses.md`, `reviews/2026-12-18_c16-tracer_gold-mine.md`.
+- **Finding.** Whole kinds of house lose money in every seed; a failure by turn 200 is the copy with the least purse or the worst luck. Of 40 failures in 18 runs: 25 merchants, 11 building-material houses, 3 gold mines, one cacao mill. Three causes:
+  - the owner's draw takes 25% of every winning turn and returns nothing on a losing one, which drains houses whose income comes in lumps (merchants, the tobacco and spirits mills);
+  - the building-material houses have too little steady demand for a standing crew (53 to 70% of their wages paid in turns that make nothing) and a tools bill as large as their other inputs;
+  - the gold mine and the export plantations pay to hold stock with too few buyers (the mine: 74% of its outgoings on seed 1700; gold dust's one buyer is the mint).
+- **Why every change adds failures.** The building-material houses end turn 200 on the bankruptcy line: 50 of 61 surviving copies have less than nothing (median −41; the line is −150). Any change moves one or two of them over it.
+- **Built, off.** `config.OWNER_DRAW_CARRIES_LOSSES` (engine `_owner_draws`; the draw moved out of `run_turn`): the owner draws only on gains past earlier losing turns. Off, the run and the golden run are unchanged. On (scorecard `eval_econ_owner-draw-carry.md` against `eval_econ_aguada.md`): houses failed at the end 1.17 → 0.00; contentment 0.696 → 0.704 (poor 0.708 → 0.754, high 0.740 → 0.679); spending ÷ asked 0.380 → 0.355; hands ÷ room 0.454 → 0.498; unexplained money 0.0. By turn 300 failures are 5.0 a seed as now, 3.5 with it, all of them building-material houses. Tests: `tests/test_owner_draw.py`.
+- **Open, for Daniel:** the five rulings of the study's §8 (the draw; the building-material houses' crew or their demand; gold dust's buyers; the plantations' stock; merchants without ships).
