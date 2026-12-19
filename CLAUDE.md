@@ -55,7 +55,7 @@ Two briefs, meant to be worked in parallel on separate branches. Read the one yo
 | `c1600/sim/ledger.py` | Named money flows: outside accounts `EXTERIOR` / `CORONA` / `CAMPO`, household pay; fills `turn_log["flows"]` |
 | `c1600/sim/worldstate.py` | Save and load a world: `sim.save(path)`, `SimEngine.load(path)`. State that lives in modules is listed in `_collect_module_state`; add any new one there |
 | `tools/golden.py`, `tests/golden/rule_city.json` | The golden run, checked by the tests: three runs. Two are the rule-driven city (`cartagena_1600`, seeds 1700 and 42, 40 turns). One is a scripted run (seed 1700, 30 turns) with a cast of two and 15 orders put through the gates. Each run is kept as nine headline figures plus the size of every turn-log key. A change that moves them on purpose: `python tools/golden.py --update "why"` and commit the file |
-| `tools/econ_ledger.py`, `tests/` | Call-site money tracer; pytest safety net (`python -m pytest tests -q`) |
+| `tools/econ_ledger.py`, `tests/` | Call-site money tracer; pytest safety net (`python -m pytest tests -q`), filed by area since 2026-12-18: `tests/core`, `tests/agents`, `tests/view`, `tests/whole` (`tests/README.md`). A new test goes in its area's folder |
 
 ## Running
 ```bash

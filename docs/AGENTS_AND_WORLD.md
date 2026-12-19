@@ -56,7 +56,7 @@ Only two stages need a model: deciding, and reflecting. Everything around them i
 | Relationship ledger | Per pair of agents: offers and answers, deals, guild turns, floors broken, kinship. Engine-written, no score; shown as "Who you deal with" (A1) | `c1600/systems/relations.py` |
 | Chronicle | A few Spanish lines per turn, by rule, from the record only (B8) | `c1600/sim/chronicle.py` |
 | People | Heads and families: ageing, death, succession, marriage by letter with dowry (B1, B2) | `c1600/systems/people.py` |
-| Intel | Spying, claims, sold reports and their audits; lying is legal, the record is kept (B10). **Built, wired and tested** (`tests/test_intel.py`, `tests/test_intel_wired.py`) | `c1600/systems/intel.py` |
+| Intel | Spying, claims, sold reports and their audits; lying is legal, the record is kept (B10). **Built, wired and tested** (`tests/core/test_intel.py`, `tests/core/test_intel_wired.py`) | `c1600/systems/intel.py` |
 | One hook | `agent_actions.wire(brain, sim)` — the brain's only way into a simulation | |
 | Trial and evaluation | One run with a console transcript; a score sheet over seeds and repeats | `tools/agent_trial.py`, `tools/agent_eval.py` → `scriptoutputs/` |
 
@@ -210,7 +210,7 @@ The two lines meet in one place: an agent's memory of others. That is what makes
 8. **A4 Role profiles**, **A6 Persistence**, **A7 Verb registry** as the cast grows. *Not built.* (A6, added 2026-12-03: the world saves and loads since 2026-12-03, `c1600/sim/worldstate.py`; the brain's memory saves and loads since 2026-12-06: `HouseMemory.from_dict`, `Cerebro.save_memory/load_memory`, `memory.json` in the run folder, `play_server.py --memory FILE` (refused unless turn, seed and scenario match the world: QA 2026-12-07). Replay without the model is still not built.)
 9. **B10 Intel and lies** — added 2026-12-02 (evening): the cheapest high-impact step after the letters, since it needs only what exists (letters, ledger, chronicle) and costs no tokens. *Built and wired (2026-12-02); decisions for Daniel in §6 of the intel doc.*
 
-Git: the work through session 26 is committed (last at the time of writing: `e24a656`). `c1600/systems/intel.py`, `tests/test_intel.py` and `docs/INTEL_AND_LIES.md` are new and not yet committed.
+Git: the work through session 26 is committed (last at the time of writing: `e24a656`). `c1600/systems/intel.py`, `tests/core/test_intel.py` and `docs/INTEL_AND_LIES.md` are new and not yet committed.
 
 ---
 
@@ -258,7 +258,7 @@ Git: the work through session 26 is committed (last at the time of writing: `e24
 ### 2026-12-02 (evening) — B10 intel and lies: module built, not wired
 - **`c1600/systems/intel.py`** (no simulation import; draws nothing from the simulation's dice): `IntelBook` with **spy** (true figures as of this turn; the target may learn who asked, rolled from seed, turn and names), **claim** (a statement about a house's price, stock or cash, on a letter or sold as an INTEL offer; checked quietly against the real books when made) and **reveal** (three turns later the recipient is told the figure it was given and the figure the books held that turn). Lying is never refused: the gates check shape, standing and rate, not truth. No verdicts and no trust score; the pair ledger would count matches and misses.
 - **Adapters** for the files that own them: `relation_counts` and `intel_summary` (relations), `chronicle_lines` (chronicle), `lines_for` (the briefing tab).
-- **Tests**: `tests/test_intel.py`, 16, all passing: a lie is accepted and audited; no verdict before the news arrives; the audit shows the figure of the turn it was told; tolerance (a fifth or one unit); unknown figures are never audited; gates and caps; a claim about oneself is allowed in a letter but not for sale; payment first, record only if paid; spy limits and about a quarter found out over many turns; the global random state is not touched.
+- **Tests**: `tests/core/test_intel.py`, 16, all passing: a lie is accepted and audited; no verdict before the news arrives; the audit shows the figure of the turn it was told; tolerance (a fifth or one unit); unknown figures are never audited; gates and caps; a claim about oneself is allowed in a letter but not for sale; payment first, record only if paid; spy limits and about a quarter found out over many turns; the global random state is not touched.
 - **Not touched, on purpose**: `c1600/sim/engine.py`, `c1600/orders/agent_actions.py`, `c1600/systems/messages.py`, `c1600/systems/relations.py`, `c1600/sim/chronicle.py`, `c1600/sim/config.py` and the brain, which were being edited by the people-and-families work. Wiring is a list of small changes in `docs/INTEL_AND_LIES.md` §5; until then the module has no effect on any run.
 - **Documentation**: this file brought up to date (status on every piece, parts table, open problems); `docs/README.md` added as the index. No document was moved or renumbered, because code comments cite paths and section numbers (for example "section 10", "A1", "B1").
 
@@ -347,19 +347,19 @@ Decisions (Daniel): a year is **4 turns**; heads **may die**; **marriage as prop
 
 ### 2026-12-02 (night) — politics P1 (debt book) and P2 (favour, the Governor's powers): built
 
-- Design and decisions: `docs/POLITICS_DESIGN.md` (decisions §1, what was built §9). New `c1600/systems/politics.py`, `tests/test_politics.py`; wiring in engine, verbs, briefing, relations, chronicle. 96 tests pass. Not committed.
+- Design and decisions: `docs/POLITICS_DESIGN.md` (decisions §1, what was built §9). New `c1600/systems/politics.py`, `tests/core/test_politics.py`; wiring in engine, verbs, briefing, relations, chronicle. 96 tests pass. Not committed.
 - Debt: the rule loans moved onto one book. Houses can now lend and borrow by offer, repay, demand, forgive. A bankrupt borrower's debt is settled from its cash and goods, and the rest is written off.
 - Favour: gifts (seen only by the two parties) put a house ahead on the Governor's docket (2 items a turn). A rule Governor grants a favourite's petitions, dismisses demands against it and grants it a trade licence. The Governor can grant and revoke licences, fine, seize, pardon and dismiss.
 - Next: P3 Cabildo (one vote per house), P4 contraband and denunciation, P5 residencia integrity count; jail later.
 
 ### 2026-12-02 (night) — politics P3: the Cabildo, built
 
-- `c1600/systems/cabildo.py`, `tests/test_cabildo.py`; tasa hook in `c1600/systems/market.py`. Eight seats elected every 4 turns (one vote per house); motions TASA / BREAK / NOMINATE, carried by majority, subject to the Governor's VETO; seats lost on bankruptcy, debt seizure, fine or guild expulsion. 104 tests pass. Not committed. Details: `docs/POLITICS_DESIGN.md` §10.
+- `c1600/systems/cabildo.py`, `tests/core/test_cabildo.py`; tasa hook in `c1600/systems/market.py`. Eight seats elected every 4 turns (one vote per house); motions TASA / BREAK / NOMINATE, carried by majority, subject to the Governor's VETO; seats lost on bankruptcy, debt seizure, fine or guild expulsion. 104 tests pass. Not committed. Details: `docs/POLITICS_DESIGN.md` §10.
 - Next: P4 contraband and denunciation, P5 residencia integrity count.
 
 ### 2026-12-02 (night) — politics P4 (contraband, denunciation) and P5 (residencia integrity count): built and committed
 
-- `SMUGGLE`, `DENOUNCE`, the Governor's `INQUIRE`; officers catch landings less often for the Governor's favourites; a false denunciation costs the accuser. The residencia gains an integrity count (gifts and favours to givers). Tests in `tests/test_contraband_residencia.py`; 114 pass (one failure, `test_cast_house_is_asked_on_a_cadence...`, comes from fb85cb3 and is not ours). Details: `docs/POLITICS_DESIGN.md` §11.
+- `SMUGGLE`, `DENOUNCE`, the Governor's `INQUIRE`; officers catch landings less often for the Governor's favourites; a false denunciation costs the accuser. The residencia gains an integrity count (gifts and favours to givers). Tests in `tests/core/test_contraband_residencia.py`; 114 pass (one failure, `test_cast_house_is_asked_on_a_cadence...`, comes from fb85cb3 and is not ours). Details: `docs/POLITICS_DESIGN.md` §11.
 
 ### 2026-12-02 (session 28) — one order against three, the buildings table, the hire gate, skill of the hands
 
@@ -385,7 +385,7 @@ All live sheets: seeds 1700 and 7, two runs each, 30 turns, temperature 0.3, cas
 
 ### 2026-12-02 (night) — options table faster, wake gate first step (T2)
 
-- Options table: pickled snapshot, shared "change nothing" run, optional worker processes (`CEREBRO_OPTIONS_WORKERS`); same output, about half the time per house. Wake gate: check-in 8 turns, political events wake houses and the Governor. Stub-model run: 51 → 39 calls, 43 → 19 s. Tests in `tests/test_options_and_wake.py`; 133 pass. Details: `docs/TOKEN_ECONOMY.md` §7.
+- Options table: pickled snapshot, shared "change nothing" run, optional worker processes (`CEREBRO_OPTIONS_WORKERS`); same output, about half the time per house. Wake gate: check-in 8 turns, political events wake houses and the Governor. Stub-model run: 51 → 39 calls, 43 → 19 s. Tests in `tests/agents/test_options_and_wake.py`; 133 pass. Details: `docs/TOKEN_ECONOMY.md` §7.
 
 ### 2026-12-07 — first live run from the server with a cast of eight (xAI), and what it showed
 Run `logs/runs/20261207_133533_s1700_1586` (kept on Daniel's laptop, not in git): start 1586, seed 1700, 40 turns, seven

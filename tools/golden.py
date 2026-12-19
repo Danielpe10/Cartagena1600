@@ -2,7 +2,7 @@
 """tools/golden.py -- the golden run (docs/FOUNDATION_PLAN.md, step 1).
 
 Fixed runs that cost no tokens, reduced to figures kept in
-tests/golden/rule_city.json. tests/test_worldstate.py compares a fresh run with
+tests/golden/rule_city.json. tests/core/test_worldstate.py compares a fresh run with
 that file, so a change that moves the city shows up at once.
 
   rule city   cartagena_1600, seeds 1700 and 42, 40 turns, every house on its rules
