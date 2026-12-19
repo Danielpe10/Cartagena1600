@@ -55,8 +55,8 @@ part of this plan until stage F. The freeze of 2026-12-24 no longer holds this p
 | **María Mulata's concept approved with fixes**: papaya, not watermelon; no teeth showing, the line-up's closed smile; the jug at her hip; a white dress; her own skin; hair in a bun. Her 2D sprite and stall keep the watermelon for now (Daniel: "3D only for now") | 2026-12-18 | `concept_maria.approved_for` |
 | **María's basket rests on a white cloth pad**, not on her hair (dark hair under the basket read as a visor): "the cloth pad is fine, keep it" | 2026-12-18 | `people.maria_mulata.pad` |
 | **María in blocks keeps nine colours** (skin, dress and pad, hair, coral, basket, papaya flesh and skin, flowers, jug), not the five or six of her concept's notes: "nine colours ok"; her branch merged into `vista-3d-camera` | 2026-12-19 | `people.maria_mulata` |
-| **The ruins darkened toward soot** (studio QA's finding 4: the pale blue ruins read clean): "darken the ruins toward soot"; a ruin's walls go 0.7 of the way to soot (were 0.35); with the grime its lower wall is about 0.75, short of a burnt house's 0.85, while its smoked upper part and charred top are as dark or darker. **Studio QA 2026-12-19: SHIP** (`docs/reviews/2026-12-19_studio-qa_vista3d-ruins-soot-maria-merge.md`) | 2026-12-19 | `props.ruin.burn.was` |
-| **The ruins' burn marks brought back from the house colour**: every share of the way to soot is read from the house's own colour, not from a colour already darkened (studio QA, 2026-12-19: the marks had half their contrast). The plain wall 0.6, patches 0.75, the smoked upper part 0.82, the fire's mark over a window 0.95, the broken top at soot; on a pale wall the top against the wall about 2.3:1 (2.5:1 before the darkening, 1.6:1 at 0.7) | 2026-12-19 | `props.ruin.burn` |
+| **The ruins darkened toward soot** (studio QA's finding 4: the pale blue ruins read clean): "darken the ruins toward soot"; a ruin's walls go 0.7 of the way to soot (were 0.35); with the grime its lower wall is about 0.75, short of a burnt house's 0.85, while its smoked upper part and charred top are as dark or darker. *Superseded the same day by the row below: `burn.was` now names the plain wall's share of the house colour (0.6).* **Studio QA 2026-12-19: SHIP** (`docs/reviews/2026-12-19_studio-qa_vista3d-ruins-soot-maria-merge.md`) | 2026-12-19 | `props.ruin.burn.was` |
+| **The ruins' burn marks brought back from the house colour**: every share of the way to soot is read from the house's own colour, not from a colour already darkened (studio QA, 2026-12-19: the marks had half their contrast). The plain wall 0.6, patches 0.75, the smoked upper part 0.82, the fire's mark over a window 0.95, the broken top at soot; on a pale wall the top against the wall about 2.3:1 (2.5:1 before the darkening, 1.6:1 at 0.7). The trade: the plain wall is lighter than the approved 0.75, the ruin as a whole about 0.76 of the way to soot; the contact sheet's ruins with no house colour went dark too. **Studio QA 2026-12-19: SHIP** (`docs/reviews/2026-12-19_studio-qa_vista3d-ruins-marks.md`) | 2026-12-19 | `props.ruin.burn` |
 | **The Cross of Burgundy everywhere** ("need cross burgundy everywhere"): every flag of Spain is the red saltire on white; the pirate keeps black. Done in the 3D view the same day (the galleons were red, yellow, red). In the 2D art only `static/ships/galeon.png` still flies red, yellow, red: a redraw by the art pipeline (Daniel's polish) | 2026-12-18 | `studio/voxels.json` `ships.about`; `docs/shots/vista3d/2026-12-18/README.md` |
 
 ## 3. Rules
@@ -85,11 +85,11 @@ From both plans; each still holds.
 | Part | File | State |
 |---|---|---|
 | The page | `static/vista3d.html`, served at `/vista3d` | Built |
-| The city, people, camera, light, weather, sea | `static/vista3d/main.js` (one file, about 2,100 lines) | Built |
+| The city, people, camera, light, weather, sea | `static/vista3d/main.js` (one file, about 3,900 lines) | Built |
 | Three.js 0.187.0, pinned | `static/vendor/three/` | Built |
 | The look as data | `studio/voxels.json`, served at `/api/spectate/voxels` | Built |
 | Sound | `static/music.js`, `static/ambience.js`, `static/sfx/`, `static/music/` (shared with the isometric page) | Built |
-| What the page reads | `/api/spectate/map`, `/state`, `/thoughts`, `/step` in `c1600/server/spectate.py` | Built |
+| What the page reads | `/api/spectate/map`, `/state`, `/thoughts`, `/step`, `/voxels`, `/stages` in `c1600/server/spectate.py` | Built |
 | The inside of a house | `/api/spectate/house/<id>`, read-only | Not built (stage D) |
 | The gate on the look data, and the contact sheet | `tools/voxel/voxel.py check`, `sheet`; `/vista3d?sheet=N` (31 pages) | Built |
 | Fixed pictures, in software | `tools/qa/shots3d.py` | Built; always asks for the dry light |
