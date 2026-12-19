@@ -37,13 +37,13 @@ Two steps move many files at once (1b the tests, 3 the documents). Each collides
 2. Run the whole suite once with `--durations=0` and keep the per-test times in `scriptoutputs/` as the figure to beat.
 3. The four questions at the end of this page are answered (2026-12-18).
 
-**Baseline, measured 2026-12-18** on `main` at `062ca5d`, on the laptop, outside Docker, one process: the whole suite, slow tests included, ran in 3 minutes 34 seconds (795 tests), and the quick suite in 2 minutes 38 seconds. `tests/test_sim.py` alone is 70 of the 163 seconds spent in tests over half a second; `tests/test_mvp_acceptance.py` is 23. Three tests over 7 seconds were not marked slow (34 seconds together) and are marked since: the quick suite then ran in 1 minute 47 seconds. The 14 to 23 minutes above is the same suite inside the Docker image with the worktree mounted.
+**Baseline, measured 2026-12-18** on `main` at `062ca5d`, on the laptop, outside Docker, one process: the whole suite, slow tests included, ran in 3 minutes 34 seconds (795 tests), and the quick suite in 2 minutes 38 seconds. `tests/whole/test_sim.py` alone is 70 of the 163 seconds spent in tests over half a second; `tests/whole/test_mvp_acceptance.py` is 23. Three tests over 7 seconds were not marked slow (34 seconds together) and are marked since: the quick suite then ran in 1 minute 47 seconds. The 14 to 23 minutes above is the same suite inside the Docker image with the worktree mounted.
 
 ## Phase 1: tests by area
 
-**1a. Mark the long tests slow (minutes).** Three briefing-budget tests in `tests/test_sim.py` took 60 of 213 seconds in a quick run on 2026-12-18 (on `bake-off`; check them on `main`). Mark every quick test over 7 seconds, which is the rule `pytest.ini` already states.
+**1a. Mark the long tests slow (minutes).** Three briefing-budget tests in `tests/whole/test_sim.py` took 60 of 213 seconds in a quick run on 2026-12-18 (on `bake-off`; check them on `main`). Mark every quick test over 7 seconds, which is the rule `pytest.ini` already states.
 
-**1b. Move the files.** Four folders:
+**1b. Move the files.** *Whole files moved 2026-12-18 (31 core, 10 agents, 11 view, 8 whole; 895 tests collected before and after). `tests/test_sim.py` moved intact to `tests/whole/`: its split waits for branch `memorable-events`, which edits it. Nine files still import across areas and are listed in `tests/whole/test_areas.py`. `golden/`, `agent_cases/` and `conftest.py` stay at `tests/`.* Four folders:
 
 | Folder | Holds | May import |
 |---|---|---|
@@ -53,9 +53,9 @@ Two steps move many files at once (1b the tests, 3 the documents). Each collides
 | `tests/whole/` | `test_mvp_acceptance`, `test_structure`, `test_guardrails`, live-run tests | everything |
 
 - Sort a test by what it asserts, not by what it imports. A first pass by imports puts 21 files under agents only because they start a brain offline.
-- `tests/test_sim.py` (64 tests, 1,512 lines) is split across the folders. It is the only file that needs cutting.
+- `tests/whole/test_sim.py` (64 tests, 1,512 lines) is split across the folders. It is the only file that needs cutting.
 - A new test in `tests/whole/` checks the "may import" column, the way the ontology check holds the layers.
-- Things that name test paths and must move with them: `tools/golden.py`, `tests/golden/`, `tests/agent_cases/`, `tools/test_fast.py` and the folder `tests/test_seat.py` keeps for itself.
+- Things that name test paths and must move with them: `tools/golden.py`, `tests/golden/`, `tests/agent_cases/`, `tools/test_fast.py` and the folder `tests/view/test_seat.py` keeps for itself.
 
 **1c. Shared worlds.** Tests build a world about 140 times and run about 280 turns.
 
@@ -64,14 +64,15 @@ Two steps move many files at once (1b the tests, 3 the documents). Each collides
 - Convert the slowest 30 tests, not all of them.
 - A test that sets its own seed, scenario or config stays as it is.
 
-**1d. CI by area.** In `.github/workflows/tests.yml`:
+**1d. CI by area.** *Built 2026-12-19 (`tools/ci_areas.py` holds the rules; `tests/whole/test_ci_areas.py` tests them). Its first run, with all four suites side by side: core 1.4 minutes, agents 0.8, view 0.9, whole 2.8, lint and ontology 0.9; about 3 minutes from start to finish, against about 7 for the single job before. `whole` is the longest because it holds `test_sim.py`. `pytest-xdist` is not used in CI yet.* In `.github/workflows/tests.yml`:
 
 | A pull request touches | Runs |
 |---|---|
 | core | core, agents, view, whole |
 | agents only | agents, whole |
 | view only | view, whole |
-| documents only | lint and the document-link check (phase 3) |
+| documents only | two layout tests (`test_guardrails.py`, `test_areas.py`); no lint. The document-link check of phase 3 joins them |
+| a file no rule names (CI, requirements, `tests/conftest.py`, a new folder) | everything |
 | push to `main` | everything, slow tests included |
 
 - One first job works out the changed areas; the suites are jobs with an `if`. One last job, the only required check, passes when every job that ran passed. A required check that is skipped by a path filter would block the merge.

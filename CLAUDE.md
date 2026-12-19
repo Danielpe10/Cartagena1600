@@ -27,7 +27,7 @@ Two briefs, meant to be worked in parallel on separate branches. Read the one yo
 - **State:** in memory; JSON/TXT/HTML logs in `logs/` (git-ignored)
 - **Version control:** git; trunk is `main`. Since 2026-12-03 work reaches `main` by pull request from a branch. `logs/`, `__pycache__/`, `.env` are ignored. The repository is public: no home path, Windows user name, e-mail address or key in anything committed.
 - **The crew:** seven on-call review agents in `.claude/agents/` (QA, versions, bridge, tracer, librarian, definitions, security). They report and never fix; who to call for what is in `docs/CREW.md`; their shared rules are in `crew/GUIDE.md`. Daniel's rulings and open questions are indexed in `docs/DECISIONS.md`. Before marking a pull request ready for simulation or agent code, have `c16-qa` review the branch (a draft may be opened first, so GitHub's check is the gate the review reads; Daniel, 2026-12-16).
-- **Setup and gate:** `requirements.txt` (Python 3.12; the file says how to make a `.venv` in the project root, and none is checked in, so use the interpreter your machine allows). `.github/workflows/tests.yml` runs the ontology check and the tests on every pull request to `main`. The order of the groundwork is in `docs/FOUNDATION_PLAN.md`.
+- **Setup and gate:** `requirements.txt` (Python 3.12; the file says how to make a `.venv` in the project root, and none is checked in, so use the interpreter your machine allows). `.github/workflows/tests.yml` runs the lint, the ontology check and the tests on every pull request to `main`; since 2026-12-19 it runs the test suites the change needs (`python tools/ci_areas.py` says which), and everything on a push to `main`. The order of the groundwork is in `docs/FOUNDATION_PLAN.md`.
 
 ## Key Files
 | File | Role |
@@ -55,7 +55,7 @@ Two briefs, meant to be worked in parallel on separate branches. Read the one yo
 | `c1600/sim/ledger.py` | Named money flows: outside accounts `EXTERIOR` / `CORONA` / `CAMPO`, household pay; fills `turn_log["flows"]` |
 | `c1600/sim/worldstate.py` | Save and load a world: `sim.save(path)`, `SimEngine.load(path)`. State that lives in modules is listed in `_collect_module_state`; add any new one there |
 | `tools/golden.py`, `tests/golden/rule_city.json` | The golden run, checked by the tests: three runs. Two are the rule-driven city (`cartagena_1600`, seeds 1700 and 42, 40 turns). One is a scripted run (seed 1700, 30 turns) with a cast of two and 15 orders put through the gates. Each run is kept as nine headline figures plus the size of every turn-log key. A change that moves them on purpose: `python tools/golden.py --update "why"` and commit the file |
-| `tools/econ_ledger.py`, `tests/` | Call-site money tracer; pytest safety net (`python -m pytest tests -q`) |
+| `tools/econ_ledger.py`, `tests/` | Call-site money tracer; pytest safety net (`python -m pytest tests -q`), filed by area since 2026-12-18: `tests/core`, `tests/agents`, `tests/view`, `tests/whole` (`tests/README.md`). A new test goes in its area's folder |
 
 ## Running
 ```bash

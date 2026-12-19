@@ -592,7 +592,7 @@ NEEDS: dict = {
 NEEDS_LEFT_OUT: tuple = ()
 # class: need: value at base prices a turn, for the class at its usual size (its share of
 # DEMAND_SCALE_POP). Calibrated on what each class asks for today at base prices in the 1600 era
-# (tools/needs_calibrate.py prints this table and NEEDS_MIX; tests/test_needs.py holds them).
+# (tools/needs_calibrate.py prints this table and NEEDS_MIX; tests/core/test_needs.py holds them).
 NEEDS_AMOUNT: dict = {
     "poor":   {"water": 24.0, "basic_food": 601.0, "simple_clothing": 558.9, "drink": 120.0, "tobacco": 49.9},
     "middle": {"water": 12.0, "basic_food": 262.8, "good_food": 433.0, "simple_clothing": 170.3, "fine_clothing": 127.3, "drink": 72.0, "tobacco": 93.6},

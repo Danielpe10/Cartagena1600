@@ -21,7 +21,7 @@ Houses do not fail at random. Whole kinds of house lose money in every seed, and
 
 Median change in gold over 200 turns of the copies that did not fail, 18 seeds, the same rains. "Failed" counts the seeds in which the house was bankrupt at turn 200.
 
-| House | Makes | Failed | Gold at start | Change (median) |
+| House | Makes | Failed | Gold at start (median) | Change (median, survivors) |
 |---|---|---|---|---|
 | Vega de Torquemada | tobacco (farm) | 0 of 18 | 3,446 | −3,176 |
 | Minas del Chocó | gold dust (farm) | 3 | 2,734 | −2,457 |
@@ -39,13 +39,13 @@ Eight more small houses lose a little (1 to 447 over 200 turns: the timber cutte
 - **All 40 failures in the 18 runs** are of these kinds: 25 merchants, 11 building-material houses, 3 gold mines, and once the cacao mill Tahona Espinoza (seed 34: it took a censo of 350, paid 750 on it, and the convent took its mill).
 - **A censo often comes before the end.** All five Tejars that failed had taken a censo of 175 and had their mill seized, and four of the mills were sold (E53): a failing house borrows from the convent and loses its building first.
 - **The building-material houses sit on the line.** Of the 61 copies alive at turn 200, 50 have less than nothing (median −41; bankrupt is under −150). Their failures fall between turns 136 and 197. A change that moves any house's sales by a few pesos moves one or two of them over the line or back: with the ships' water the count went from 3 to 5 for the Tejar, 1 to 2 for the Aserradero.
-- **By turn 300** (six seeds) failures are 5.0 a seed: the four building-material houses fail in four to six of six seeds each, and the plantations sink to about nothing (median gold 8 to −22) and stay there, kept up by loans.
+- **By turn 300** (six seeds) failures are 5.0 a seed: the Calera fails in 6 of 6 seeds, the Aserradero in 5, the Horno in 4 and the Tejar in 2 (with losses carried forward: 6, 5, 6 and 4), and the plantations sink to about nothing (median gold 8 to −22) and stay there, kept up by loans.
 
 ## 5. Cause (a): the owner's draw, on gains only
 
 `engine._owner_draws` (until this branch, inline in `run_turn`): each turn a house's gold rose, its owner household (high stratum) takes `AGENT_PROFIT_HIGH_FRAC` (25%) of the rise. A turn in which it fell gives nothing back. A house that earns 100 one turn and loses 100 the next has broken even, and has paid its owner 25.
 
-**What it does** (six seeds, 200 turns, the same rains):
+**What it does** (six seeds, 200 turns, the same rains; the medians are over all copies, the failed ones included, so they differ from §4's, which are over survivors). Each column is `python tools/failure_probe.py --seeds 1700,42,7,11,99,123 --turns 200 --start 1586 --scenario cartagena_1600 --pin-rain`, with nothing set, with `--set AGENT_PROFIT_HIGH_FRAC=0.0`, and with `--set OWNER_DRAW_CARRIES_LOSSES=True`. "No draw at all" is not quite none: the houses with only a cistern still draw 85% (`agua.profit_draw_frac`).
 
 | | Draw as now | No draw at all | Losses carried forward |
 |---|---|---|---|
@@ -101,7 +101,7 @@ From the tracer (`reviews/2026-12-18_c16-tracer_gold-mine.md`; seed 1700, withou
 
 ## 8. For Daniel to rule
 
-1. **The owner's draw.** Turn on losses carried forward (`OWNER_DRAW_CARRIES_LOSSES`)? It removes the drain on houses whose income comes in lumps; failures by turn 200 go from 1.17 to 0 on the scorecard. The cost: the high stratum is less content (0.740 to 0.679) and households spend a little less of what they ask (0.380 to 0.355). Other forms are possible: a draw on a rolling mean of profit, or a lower share.
+1. **The owner's draw.** Turn on losses carried forward (`OWNER_DRAW_CARRIES_LOSSES`)? It removes the drain on houses whose income comes in lumps; failures by turn 200 go from 1.17 to 0 on the scorecard. By turn 300 it does not end failures: 3.5 a seed instead of 5.0, all of them building-material houses (`eval_failures_300.md`). Should it be turned on, the form matters: as built, every fall in gold is carried as a loss (a loan or censo repaid, a building bought, the ransom paid) and the carry never decays (on seed 1700, 28 of 48 houses end turn 200 still carrying one); it could instead carry operating losses only, or decay. The cost: the high stratum is less content (0.740 to 0.679) and households spend a little less of what they ask (0.380 to 0.355). Other forms are possible: a draw on a rolling mean of profit, or a lower share.
 2. **The building-material houses.** Is a standing crew the defect (they should lay off to nothing when nothing sells, and hire for a wave), or is demand too thin (the depot larger, or more works and housing buying tile and brick)? The tracer asks the same.
 3. **Gold dust.** Should the Crown buy dust as well as bars, should its 2-bar cap rise, or should a second buyer (merchants, the fleet) take dust? And should `farm.decide_hiring` look at unsold stock?
 4. **The plantations' stock in the bodegas**: a cause to trace next, or accepted as the cost of an export crop between fleets?

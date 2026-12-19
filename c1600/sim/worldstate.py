@@ -5,7 +5,7 @@
     sim  = worldstate.load("runs/saves/turn40.world")
 
 The rule this module keeps: a world saved at turn N and loaded gives, from N+1 on,
-exactly the turns it would have given had it never stopped (tests/test_worldstate.py).
+exactly the turns it would have given had it never stopped (tests/core/test_worldstate.py).
 
 What is saved
   - the engine and everything it holds: houses, buildings, market, town, Governor,

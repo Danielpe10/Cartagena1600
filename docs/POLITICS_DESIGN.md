@@ -133,7 +133,7 @@ A creditor `DEMAND`s a debt that is due. The Governor hears it (limited attentio
 
 ## 9. Built: P1 and P2 (2026-12-02, night)
 
-**Files.** New `c1600/systems/politics.py` (the book: loans, gifts, cases, grants, goods held by the Crown; briefing lines, pair-ledger counts, chronicle lines) and `tests/test_politics.py` (13 tests). Changed: `c1600/sim/engine.py` (credit step on the book; rule creditors and the rule Governor each turn; `turn_log["politics"]`), `c1600/orders/agent_actions.py` (verbs, gates, order menus, schema, dry run), `c1600/systems/messages.py` (loan terms text), `c1600/systems/relations.py`, `c1600/sim/chronicle.py`, `c1600/brain/cerebro_cartagena.py` (briefing tab for houses, docket for the Governor; `SCHEMA_TOKEN_BUDGET` 1250 → 1350). Ontology regenerated. Full suite: 96 passed.
+**Files.** New `c1600/systems/politics.py` (the book: loans, gifts, cases, grants, goods held by the Crown; briefing lines, pair-ledger counts, chronicle lines) and `tests/core/test_politics.py` (13 tests). Changed: `c1600/sim/engine.py` (credit step on the book; rule creditors and the rule Governor each turn; `turn_log["politics"]`), `c1600/orders/agent_actions.py` (verbs, gates, order menus, schema, dry run), `c1600/systems/messages.py` (loan terms text), `c1600/systems/relations.py`, `c1600/sim/chronicle.py`, `c1600/brain/cerebro_cartagena.py` (briefing tab for houses, docket for the Governor; `SCHEMA_TOKEN_BUDGET` 1250 → 1350). Ontology regenerated. Full suite: 96 passed.
 
 **Verbs.** Houses: `GIFT <house|Governor> <pesos>`, `REPAY <creditor> <pesos>`, `DEMAND <debtor>`, `FORGIVE <debtor>`; offers `LOAN` / `BORROW` (amount, rate a turn, turns). Governor: `GRANT` / `REVOKE <house> <trade|industry|farm>`, `SEIZE <house> <pesos>`, `FINE <house> <pesos>`, `PARDON <house>`, `DISMISS <house that demanded>`; at most 3 such acts a turn.
 
@@ -158,7 +158,7 @@ A creditor `DEMAND`s a debt that is due. The Governor hears it (limited attentio
 
 ## 10. Built: P3 the Cabildo (2026-12-02, night)
 
-**Files.** New `c1600/systems/cabildo.py` and `tests/test_cabildo.py` (8 tests). Changed: `c1600/sim/engine.py` (the Cabildo sits each turn; `turn_log["cabildo"]`), `c1600/systems/market.py` (the tasa caps asking prices before clearing, after the guild floor), `c1600/orders/agent_actions.py`, `c1600/systems/relations.py`, `c1600/sim/chronicle.py`, briefing. Full suite: 104 passed.
+**Files.** New `c1600/systems/cabildo.py` and `tests/core/test_cabildo.py` (8 tests). Changed: `c1600/sim/engine.py` (the Cabildo sits each turn; `turn_log["cabildo"]`), `c1600/systems/market.py` (the tasa caps asking prices before clearing, after the guild floor), `c1600/orders/agent_actions.py`, `c1600/systems/relations.py`, `c1600/sim/chronicle.py`, briefing. Full suite: 104 passed.
 
 **Verbs.** Any house: `STAND`, `VOTE <candidate>`. Seated houses: `TASA <good> <cap>`, `BREAK <good>`, `NOMINATE <house>` (for a trade licence), `AYE <n>`, `NAY <n>`. Governor: `VETO <n>`.
 
