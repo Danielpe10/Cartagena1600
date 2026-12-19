@@ -1,0 +1,249 @@
+{
+ "when": "2026-12-18T00:28:58.515Z",
+ "server": "http://127.0.0.1:5084",
+ "query": "at=180,290,34&ship=1&sounds=1&speed=12",
+ "minutes": 60,
+ "browser": "chrome.exe",
+ "visible": false,
+ "heard": false,
+ "samples": 719,
+ "behind_samples": 120,
+ "sounds_by_kind": {
+  "salute": 12,
+  "gull": 63,
+  "creak": 69,
+  "cry": 13,
+  "donkey": 3,
+  "rooster": 1
+ },
+ "salute_counters": {
+  "asked": 12,
+  "fired": 12,
+  "guns": 36,
+  "seen": 0,
+  "withdrawn": 0
+ },
+ "salutes": [
+  {
+   "min": 0.86,
+   "place": "ship",
+   "side": -1
+  },
+  {
+   "min": 4.75,
+   "place": "ship",
+   "side": -1
+  },
+  {
+   "min": 8.7,
+   "place": "ship",
+   "side": 0.11
+  },
+  {
+   "min": 12.42,
+   "place": "ship",
+   "side": 0.11
+  },
+  {
+   "min": 16.33,
+   "place": "ship",
+   "side": 0.11
+  },
+  {
+   "min": 19.03,
+   "place": "ship",
+   "side": -0.21
+  },
+  {
+   "min": 32.38,
+   "place": "ship",
+   "side": -0.71
+  },
+  {
+   "min": 36.67,
+   "place": "ship",
+   "side": -0.48
+  },
+  {
+   "min": 43.09,
+   "place": "ship",
+   "side": 0.11
+  },
+  {
+   "min": 46.83,
+   "place": "ship",
+   "side": -1
+  },
+  {
+   "min": 52.27,
+   "place": "ship",
+   "side": 0.11
+  },
+  {
+   "min": 56.54,
+   "place": "ship",
+   "side": -1
+  }
+ ],
+ "salute_gaps_s": [
+  233.3,
+  237.2,
+  222.8,
+  235,
+  161.5,
+  801,
+  257.7,
+  384.9,
+  224.4,
+  326.7,
+  256
+ ],
+ "checks": {
+  "every_salute_asked_was_fired": true,
+  "three_guns_each": true,
+  "salutes_kept_apart": true,
+  "nothing_over_a_salute": true,
+  "one_sound_at_a_time": true,
+  "min_gap_between_sounds_s": 8,
+  "songs_seen": 29,
+  "no_sound_over_a_song": true,
+  "ambience_clock": {
+   "over_min": 59.9,
+   "behind_s": 0.08
+  },
+  "music_clock": {
+   "over_min": 59.9,
+   "behind_s": 1
+  },
+  "clocks_within_a_second": true,
+  "heap_mb_first_third": 119.7,
+  "heap_mb_last_third": 121.9,
+  "no_page_errors": true
+ },
+ "short_sounds_over_a_salute": [],
+ "sounds_over_a_song": [],
+ "songs": [
+  {
+   "min": 0.08,
+   "secs": 46
+  },
+  {
+   "min": 2.24,
+   "secs": 41
+  },
+  {
+   "min": 4.21,
+   "secs": 31
+  },
+  {
+   "min": 5.86,
+   "secs": 36
+  },
+  {
+   "min": 7.92,
+   "secs": 46
+  },
+  {
+   "min": 9.85,
+   "secs": 41
+  },
+  {
+   "min": 11.88,
+   "secs": 31
+  },
+  {
+   "min": 13.84,
+   "secs": 36
+  },
+  {
+   "min": 15.55,
+   "secs": 46
+  },
+  {
+   "min": 17.42,
+   "secs": 41
+  },
+  {
+   "min": 19.42,
+   "secs": 31
+  },
+  {
+   "min": 21.07,
+   "secs": 36
+  },
+  {
+   "min": 22.92,
+   "secs": 46
+  },
+  {
+   "min": 30.98,
+   "secs": 46
+  },
+  {
+   "min": 33.06,
+   "secs": 41
+  },
+  {
+   "min": 35.02,
+   "secs": 31
+  },
+  {
+   "min": 36.94,
+   "secs": 36
+  },
+  {
+   "min": 38.56,
+   "secs": 46
+  },
+  {
+   "min": 40.82,
+   "secs": 41
+  },
+  {
+   "min": 42.55,
+   "secs": 31
+  },
+  {
+   "min": 44.35,
+   "secs": 36
+  },
+  {
+   "min": 45.95,
+   "secs": 46
+  },
+  {
+   "min": 47.72,
+   "secs": 41
+  },
+  {
+   "min": 49.73,
+   "secs": 31
+  },
+  {
+   "min": 51.66,
+   "secs": 36
+  },
+  {
+   "min": 53.72,
+   "secs": 46
+  },
+  {
+   "min": 55.79,
+   "secs": 41
+  },
+  {
+   "min": 57.5,
+   "secs": 31
+  },
+  {
+   "min": 59.12,
+   "secs": 36
+  }
+ ],
+ "errors": [],
+ "pictures": [
+  "sound3d_salute_1.jpg",
+  "sound3d_salute_2.jpg",
+  "sound3d_salute_3.jpg"
+ ]
+}
