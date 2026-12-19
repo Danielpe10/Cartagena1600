@@ -21,7 +21,7 @@
 | Understand a number in the economy or a money flow | `ECON_REVIEW_FINDINGS_2026-12-01.md` (bugs, flows, era, wages; supersedes older balance notes in `CLAUDE.md`) |
 | Change the economy, or judge a change to it | `ECONOMY_JOURNAL.md` (how to write an entry, the scorecard, the scoreboard) |
 | Understand what households buy, substitutes, or why the staples run short | `ECONOMY_REVIEW_2026-12-09.md` |
-| Work on the fleet's people, water, the abasto or censos | `PLAN_FLEET_WATER_ABASTO_CENSOS.md` (plan 2026-12-16, rulings E41-E44, E52-E62; all four steps and the Fiel Ejecutor merged; water in the abasto, E60; the ships' water, E61) |
+| Work on the fleet's people, water, the abasto or censos | `PLAN_FLEET_WATER_ABASTO_CENSOS.md` (plan 2026-12-16, rulings E41-E44, E52-E63; all four steps, the Fiel Ejecutor and the ships' water merged) |
 | Work on art, the map, the spectator view | `studio/README.md` (source of truth), `WORKSTREAM_ART.md` |
 | Build block shapes for the 3D view, or make it draw faster | `studio/guides/GUIDE_block_shapes_that_read.md`, `studio/guides/GUIDE_fast_city_and_crowd.md` (drafts; the 3D view itself is on branch `vista-3d`) |
 | Borrow a practice for the brain's model calls, or for how the studio, the crew and the game's agents are run | `GUIDE_model_patterns_for_us.md`, `GUIDE_running_our_agents.md` (drafts; ranked proposals, none built) |

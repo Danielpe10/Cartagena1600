@@ -855,7 +855,7 @@ The fixes have not had a re-check.
   - **F6:** this entry's count of tests and the cards' stamp (above). **F7:** a misspelt row switch now fails instead of turning its row off.
 - **Accepted by Daniel** (2026-12-18, E62, "ok on items"); these were open: the briefing's budget raise (9,800 to 10,000), with a note that the budget keeps creeping up and needs review; the first guesses (dry 2.0, floor 0.60, ceiling 1.05, duty 0.40); the rival's cistern stalls; seed 123's slower growth, left untraced. The ships' water (*aguada*) is the next entry.
 
-### 2026-12-18 — The ships' water (*aguada*) (E61; branch `aguada`)
+### 2026-12-18 — The ships' water (*aguada*) (E61; pull request 110)
 
 - **Question.** The plan's last piece of water (§3, "each ship takes water before it sails"; not built). Daniel's answers (E61, each the recommended option): the fleet takes water for its run to Havana, about 60 units; the town is served first; the fleet buys at the sellers' asks, cheapest first, cisterns and carriers alike, with money from abroad; its water is no part of the obligado's duty.
 - **Change** (switch `config.AGUADA_ON`; `AGUADA_WEEKS` = 3):
@@ -914,9 +914,11 @@ The fixes have not had a re-check.
   - **F7:** the comparison drew different rains; the probe now pins them (`--pin-rain`), and the figures above are with the same rains.
   - **F8:** the officer's INSPECT hint counted sales to the fleet, which he does not inspect; it leaves them out.
   - **F9:** the golden file's history had E61's reason twice.
-- **Open, for Daniel:**
+- **Accepted by Daniel** (2026-12-18, E63, "ok on items"); these were open:
   - Does a guild's floor bind a member's sales to the fleet? Built as yes: a guild binds its members' sales, wherever they sell.
   - A house under an OVERCHARGE order keeps its ask above the tasa. If its water is left unsold, the fleet can buy it at that ask, and the Fiel Ejecutor does not see the sale (he inspects the town's market). The fleet buys the cheapest water first, so this is rare.
   - About 0.7 more houses fail by turn 200 with the same rains (above), not traced.
   - The first guess of three weeks (about 60 units).
   - The briefing does not tell the houses when the fleet will sail.
+
+  The extra failures are taken up in the next entry's study of why houses fail.

@@ -1,6 +1,6 @@
 # Cartagena 1600 — the fleet's people, water, the abasto and censos: a plan
 
-**Status:** plan, 2026-12-16. Daniel's answers of the same day are rulings E41-E44 (§6). **Step 1 merged** (pull request 95, with promotion per head, E45-E47). **Step 3 built** on branch `abasto-obligado` (Daniel asked for it before step 2, 2026-12-17; it did not need water's inspection, since the Fiel Ejecutor is not built yet); E48. **Step 2 merged** (pull request 100, 2026-12-17; the builder's readings below §3). **Step 4 merged** (pull request 101, 2026-12-17; E52, E53; as built below §5). All four steps are on `main`. **The Fiel Ejecutor** (step 3's last piece) merged (pull request 105, 2026-12-18; E54-E58; as built below §4). Water joined the abasto (pull request 107; E60, E62). **The ships' water** built on branch `aguada` (E61, §3). · **Owner:** Workstream A (simulation) · **Read with:** `ECONOMY_REVIEW_2026-12-09.md` §8b (the obligado), `SOCIETY_FAITH_INQUISITION.md` S4 (censos, capellanías), `NEEDS_DESIGN.md` (needs satisfied by goods), `UNITS_AND_TIME.md` (a turn is a week of market and a season of calendar, E13).
+**Status:** plan, 2026-12-16. Daniel's answers of the same day are rulings E41-E44 (§6). **Step 1 merged** (pull request 95, with promotion per head, E45-E47). **Step 3 built** on branch `abasto-obligado` (Daniel asked for it before step 2, 2026-12-17; it did not need water's inspection, since the Fiel Ejecutor is not built yet); E48. **Step 2 merged** (pull request 100, 2026-12-17; the builder's readings below §3). **Step 4 merged** (pull request 101, 2026-12-17; E52, E53; as built below §5). All four steps are on `main`. **The Fiel Ejecutor** (step 3's last piece) merged (pull request 105, 2026-12-18; E54-E58; as built below §4). Water joined the abasto (pull request 107; E60, E62). **The ships' water** merged (pull request 110; E61, E63; §3). · **Owner:** Workstream A (simulation) · **Read with:** `ECONOMY_REVIEW_2026-12-09.md` §8b (the obligado), `SOCIETY_FAITH_INQUISITION.md` S4 (censos, capellanías), `NEEDS_DESIGN.md` (needs satisfied by goods), `UNITS_AND_TIME.md` (a turn is a week of market and a season of calendar, E13).
 
 **Where it came from.** A review of a world-building bible for Cartagena c. 1600 (2026-12-16, in session). Of its ideas Daniel chose four: the convents as the city's bank (*censos*), the city that doubles when the galleons are in (*tiempo de galeones*), the meat supply and its price-fixing (*abasto*), and water from cisterns (*aljibes*).
 
@@ -51,10 +51,10 @@ Water is **a good** (E43), not a gauge.
 - **The briefing line** for every house says how full the cisterns are, how many turns to the rains, the kind of year, and what the carriers sold. It is short on purpose. The briefing's token budget rose from 9,000 to 9,350: with the news filled to its cap, the worst case is 9,209 without water and 9,240 with it (`BRIEFING_TOKEN_BUDGET`; journal).
 - **Water is not quoted in other ports** and merchants do not ship it (`resources.LOCAL_ONLY_GOODS`).
 
-**The ships' water (*aguada*), built on branch `aguada`, 2026-12-18 (E61).** In `agua.aguada`; switch `config.AGUADA_ON`.
+**The ships' water (*aguada*), merged 2026-12-18 (pull request 110; E61, accepted E63).** In `agua.aguada`; switch `config.AGUADA_ON`.
 - On the fleet's last turn in port, after the town's market and before the cisterns' run-off, the fleet takes up to 60 units: three weeks of water for its 4,000 people (`AGUADA_WEEKS`).
 - It buys from the water offers the market left (`market.unsold`), cheapest first, each at its ask: cisterns and carriers alike. The money comes from abroad (`EXTERIOR`). A house is paid into its gold, the carriers into the poor stratum.
-- Its trades carry the buyer `FLOTA`. Its water is no part of the obligado's duty, nor of the carriers' sales the briefing shows. A guild sees its members' sales to the fleet, and a sale under the floor is a breach (the builder's reading, for Daniel).
+- Its trades carry the buyer `FLOTA`. Its water is no part of the obligado's duty, nor of the carriers' sales the briefing shows. A guild sees its members' sales to the fleet, and a sale under the floor is a breach (E63).
 - On 18 seeds with the same rains the town's water is as before. The fleet takes 89% of what it wants, about 44 pesos a sailing, mostly paid to the cistern houses. About 0.7 more houses fail by turn 200, not traced (`ECONOMY_JOURNAL.md` 2026-12-18).
 
 ## 4. Step 3 — the abasto, for any staple (meat first)
@@ -129,6 +129,7 @@ Built **now, before S4 and the tribunal** (E41), with a lender of 1600: a conven
 | E60 | (2026-12-18) Water in the abasto: one price for the year, or a price for the rains and one for the dry season? | "Two seasonal prices" (after a probe of one price: the holder ran dry by the second season and the cisterns stopped growing) |
 | E61 | (2026-12-18) The ships' water: how much, who first, at what price, and does it count to the obligado's duty? | "To Havana, ~60 units"; "Town first"; "Sellers' asks"; "No, town only" |
 | E62 | (2026-12-18) Water in the abasto as built: the budget raise, the first guesses, the rival's cistern, seed 123? | "ok on items"; the briefing's budget "keeps creeping up, will need review later" |
+| E63 | (2026-12-18) The ships' water as built: the guild's floor on fleet sales, the OVERCHARGE gap, the extra failures, three weeks, no briefing line? | "ok on items" |
 
 ## 7. Facts to check from the bible before they enter the game
 
