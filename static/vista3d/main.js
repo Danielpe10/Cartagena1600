@@ -2869,24 +2869,27 @@ function* bayMaker() {                                               // once a m
     for (let i = 0; i < N; i++) { const c = i % COLS, r = (i / COLS) | 0; if (shipSea[i] && (c === 0 || r === 0 || c === COLS - 1 || r === ROWS - 1)) { open[i] = 1; q2[qt++] = i; } }
     while (qh < qt) { const cur = q2[qh++], cc = cur % COLS, cr = (cur / COLS) | 0; for (const [dc, dr] of DIRS4) { const nc = cc + dc, nr = cr + dr, n = nr * COLS + nc; if (nc < 0 || nr < 0 || nc >= COLS || nr >= ROWS || open[n] || !shipSea[n]) continue; open[n] = 1; q2[qt++] = n; } }
     shipSea.set(open); }
-  yield;
-  boats.length = 0; wakes.length = 0; bay = null;
+  yield; tY = performance.now();
+  // the new bay is made on the side while the boats sail the old one, and put in only when done (studio QA second
+  // recheck of C2, 2026-12-19: this last part held a frame 33 to 77 ms, and every boat and ship was thrown away)
   const lm = (MAP.landmarks || {}).dock;
-  if (!lm) return;
+  if (!lm) { boats.length = 0; wakes.length = 0; bay = null; return; }
   const dock = [Math.round(lm[0] * VS), Math.round(lm[1] * VS)];
-  bay = { shore, sea, shipSea, occ, harbour: null, berths: [], routes: [], avoid: bayGrid(N), moorings: [] };
+  const nb = { shore, sea, shipSea, occ, harbour: null, berths: [], routes: [], avoid: bayGrid(N), moorings: [] };
   const anchorage = seaSearch(dock, null, shipSea, 60);              // the deep water nearest the docks that joins the open sea
+  if (due()) { yield; tY = performance.now(); }
   if (anchorage) {                                                   // the course in: from the open sea's nearest edge of the map to the anchorage off the docks
     const t0 = seaTree(anchorage, shipSea);
+    if (due()) { yield; tY = performance.now(); }
     let e = -1;
     for (let i = 0; i < N; i++) { const c = i % COLS, r = (i / COLS) | 0; if (t0.d[i] >= 0 && (c === 0 || r === 0 || c === COLS - 1 || r === ROWS - 1) && (e < 0 || t0.d[i] < t0.d[e])) e = i; }
     if (e >= 0) {
       const ec = e % COLS, er = (e / COLS) | 0, lead = K.lead_in || 25;
       const nrm = er === ROWS - 1 ? [0, 1] : er === 0 ? [0, -1] : ec === 0 ? [-1, 0] : [1, 0];
-      bay.entry = [ec, er]; bay.nrm = nrm; bay.outside = [ec + nrm[0] * lead, er + nrm[1] * lead];
+      nb.entry = [ec, er]; nb.nrm = nrm; nb.outside = [ec + nrm[0] * lead, er + nrm[1] * lead];
       const lane = [[ec, er]].concat(straighten([ec, er], treePath(t0, e), shipSea));
-      bay.berths.push(anchorage); bay.routes.push(lane);
-      const mark = (pts, R) => { for (let k = 1; k < pts.length; k++) { const a = pts[k - 1], b = pts[k], n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) * 2) + 1; for (let s = 0; s <= n; s++) { const x = Math.round(a[0] + (b[0] - a[0]) * s / n), y = Math.round(a[1] + (b[1] - a[1]) * s / n); for (let j = -R; j <= R; j++) for (let i2 = -R; i2 <= R; i2++) { const c = x + i2, r = y + j; if (c >= 0 && r >= 0 && c < COLS && r < ROWS) bay.avoid[r * COLS + c] = 1; } } } };
+      nb.berths.push(anchorage); nb.routes.push(lane);
+      const mark = (pts, R) => { for (let k = 1; k < pts.length; k++) { const a = pts[k - 1], b = pts[k], n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) * 2) + 1; for (let s = 0; s <= n; s++) { const x = Math.round(a[0] + (b[0] - a[0]) * s / n), y = Math.round(a[1] + (b[1] - a[1]) * s / n); for (let j = -R; j <= R; j++) for (let i2 = -R; i2 <= R; i2++) { const c = x + i2, r = y + j; if (c >= 0 && r >= 0 && c < COLS && r < ROWS) nb.avoid[r * COLS + c] = 1; } } } };
       mark(lane, K.lane_clear || 4);
       const sep = K.berth_apart || 8;                                // a second berth, off the course in, so a ship leaving does not sail through one moored
       // its course keeps off a ship lying at the first berth: the water round that berth is taken out, and the second berth
@@ -2894,6 +2897,7 @@ function* bayMaker() {                                               // once a m
       const g1 = shipSea.slice(), rr = Math.ceil(boatModel('galeon').L) + 1;
       for (let j = -rr; j <= rr; j++) for (let i2 = -rr; i2 <= rr; i2++) { const c = anchorage[0] + i2, r = anchorage[1] + j; if (c >= 0 && r >= 0 && c < COLS && r < ROWS && Math.hypot(i2, j) <= rr) g1[r * COLS + c] = 0; }
       const tE = g1[e] ? seaTree([ec, er], g1) : null;
+      if (due()) { yield; tY = performance.now(); }
       let b1 = -1;
       for (let i = 0; tE && i < N; i++) {
         if (tE.d[i] < 0 || t0.d[i] < sep || t0.d[i] > 40 || (b1 >= 0 && t0.d[i] >= t0.d[b1])) continue;
@@ -2904,28 +2908,42 @@ function* bayMaker() {                                               // once a m
       if (b1 >= 0) {
         const B1 = [b1 % COLS, (b1 / COLS) | 0], way = treePath(tE, b1).reverse().slice(1).concat([B1]);
         const route = [[ec, er]].concat(straighten([ec, er], way, g1));
-        bay.berths.push(B1); bay.routes.push(route); mark(route.slice(-3), K.lane_clear || 4);
+        nb.berths.push(B1); nb.routes.push(route); mark(route.slice(-3), K.lane_clear || 4);
       }
-      for (const B0 of bay.berths) mark([B0, B0], K.berth_clear || 6);
-      for (const B0 of bay.berths) block(sea, B0[0] - 3, B0[1] - 3, B0[0] + 3, B0[1] + 3);   // a small boat never crosses a berth: a ship may lie there
+      for (const B0 of nb.berths) mark([B0, B0], K.berth_clear || 6);
+      for (const B0 of nb.berths) block(sea, B0[0] - 3, B0[1] - 3, B0[0] + 3, B0[1] + 3);   // a small boat never crosses a berth: a ship may lie there
     }
   }
-  const harbour = bay.harbour = seaSearch(dock, null, sea, 14);      // the open water nearest the docks, for the small boats
-  if (!harbour) { bay = null; return; }
-  bay.homeTree = seaTree(harbour, sea);
+  const harbour = nb.harbour = seaSearch(dock, null, sea, 14);      // the open water nearest the docks, for the small boats
+  if (!harbour) { boats.length = 0; wakes.length = 0; bay = null; return; }
+  if (due()) { yield; tY = performance.now(); }
+  nb.homeTree = seaTree(harbour, sea);
+  if (due()) { yield; tY = performance.now(); }
   const kinds = K.kinds || ['canoa', 'barca_pesca', 'bote', 'canoa'], clear = K.clear || 6, gap = K.gap || 3, spots = [];
   for (let j = -18; j <= 18; j++) for (let k = -18; k <= 18; k++) {   // one mooring each, just outside the pier basin, apart, off the course in
     const c = harbour[0] + k, r = harbour[1] + j, i = r * COLS + c;
-    if (c >= 0 && r >= 0 && c < COLS && r < ROWS && sea[i] && !bay.avoid[i] && bay.homeTree.d[i] >= clear && bay.homeTree.d[i] <= clear + 10) spots.push([c, r]);
+    if (c >= 0 && r >= 0 && c < COLS && r < ROWS && sea[i] && !nb.avoid[i] && nb.homeTree.d[i] >= clear && nb.homeTree.d[i] <= clear + 10) spots.push([c, r]);
   }
   spots.sort((a, b) => hash(a[0] + ':' + a[1] + ':12') - hash(b[0] + ':' + b[1] + ':12'));
-  for (const s of spots) if (bay.moorings.length < kinds.length && bay.moorings.every(m => Math.hypot(m[0] - s[0], m[1] - s[1]) >= gap + 1)) bay.moorings.push(s);
-  const now = performance.now(), resting = boatsResting();
+  for (const s of spots) if (nb.moorings.length < kinds.length && nb.moorings.every(m => Math.hypot(m[0] - s[0], m[1] - s[1]) >= gap + 1)) nb.moorings.push(s);
+  bay = nb;
+  // every boat and ship still on open water keeps her place and her course; one the new water does not hold goes, and
+  // a small boat is made again only for a kind that has none left (studio QA second recheck of C2: the galleons went)
+  const now = performance.now(), resting = boatsResting(), old = boats.splice(0), small = [];
+  for (const b of old) {
+    const ok = (x, y) => { const c = Math.round(x), r = Math.round(y); if (c < 0 || r < 0 || c >= COLS || r >= ROWS) return !!b.ship; const i = r * COLS + c; return b.ship ? !!(shipSea[i] || sea[i]) : !!sea[i]; };
+    if (!ok(b.x, b.y)) continue;
+    if (b.ship) { if (b.berth == null || b.berth >= nb.berths.length || b.path.some(q => !ok(q[0], q[1]))) continue; b.route = nb.routes[b.berth]; boats.push(b); continue; }
+    if (b.path.some(q => !ok(q[0], q[1])) || (b.to && !ok(b.to[0], b.to[1]))) { b.path = []; b.to = [b.x, b.y]; }
+    small.push(b);
+  }
   for (let k = 0; k < kinds.length; k++) {
-    const home = bay.moorings[k] || null, at = resting && home ? home : seaNear(harbour, K.range || 26) || home;
+    const home = nb.moorings[k] || null, mine = small.findIndex(b => b.kind === kinds[k]);
+    if (mine >= 0) { const b = small.splice(mine, 1)[0]; b.home = home; boats.push(b); continue; }
+    const at = resting && home ? home : seaNear(harbour, K.range || 26) || home;
     if (at) boats.push(newBoat(kinds[k], at, now, home));
   }
-  window.__bay = { harbour, entry: bay.entry, berths: bay.berths, moorings: bay.moorings };
+  window.__bay = { harbour, entry: nb.entry, berths: nb.berths, moorings: nb.moorings };
   makeBoatMeshes();
 }
 let bayKeyWas = null;
