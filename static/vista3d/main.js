@@ -2926,14 +2926,15 @@ function* bayMaker() {                                               // once a m
   }
   spots.sort((a, b) => hash(a[0] + ':' + a[1] + ':12') - hash(b[0] + ':' + b[1] + ':12'));
   for (const s of spots) if (nb.moorings.length < kinds.length && nb.moorings.every(m => Math.hypot(m[0] - s[0], m[1] - s[1]) >= gap + 1)) nb.moorings.push(s);
-  bay = nb;
+  const was = bay; bay = nb;
   // every boat and ship still on open water keeps her place and her course; one the new water does not hold goes, and
   // a small boat is made again only for a kind that has none left (studio QA second recheck of C2: the galleons went)
   const now = performance.now(), resting = boatsResting(), old = boats.splice(0), small = [];
   for (const b of old) {
     const ok = (x, y) => { const c = Math.round(x), r = Math.round(y); if (c < 0 || r < 0 || c >= COLS || r >= ROWS) return !!b.ship; const i = r * COLS + c; return b.ship ? !!(shipSea[i] || sea[i]) : !!sea[i]; };
     if (!ok(b.x, b.y)) continue;
-    if (b.ship) { if (b.berth == null || b.berth >= nb.berths.length || b.path.some(q => !ok(q[0], q[1]))) continue; b.route = nb.routes[b.berth]; boats.push(b); continue; }
+    const moved = b.ship && was && b.berth != null && (!was.berths[b.berth] || String(was.berths[b.berth]) !== String(nb.berths[b.berth]));   // her berth moved: her course was for the old one (studio QA third recheck of C2)
+    if (b.ship) { if (moved || b.berth == null || b.berth >= nb.berths.length || b.path.some(q => !ok(q[0], q[1]))) continue; b.route = nb.routes[b.berth]; boats.push(b); continue; }
     if (b.path.some(q => !ok(q[0], q[1])) || (b.to && !ok(b.to[0], b.to[1]))) { b.path = []; b.to = [b.x, b.y]; }
     small.push(b);
   }
