@@ -28,7 +28,7 @@ def test_an_agents_or_a_view_change_runs_its_suite_and_whole():
 
 
 def test_documents_alone_run_the_two_tests_that_read_the_layout_and_no_lint():
-    docs = ["docs/ECONOMY_JOURNAL.md", "CLAUDE.md", "crew/GUIDE.md", ".claude/agents/c16-qa.md", "docs/shots/a/b.png"]
+    docs = ["docs/ECONOMY_JOURNAL.md", "CLAUDE.md", "crew/a_note.txt", ".claude/agents/c16-qa.md", "docs/shots/a/b.png"]
     assert ci_areas.suites_for(docs) == ["docs"]
     assert not ci_areas.needs_lint(docs)
     assert ci_areas.needs_lint(docs + ["static/spectate.html"])
