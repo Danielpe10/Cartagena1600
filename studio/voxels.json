@@ -1334,6 +1334,19 @@
       "#6b5a3f",
       "#7a5230"
     ],
+    "maria_mulata": {
+      "about": "María Mulata, the notable of the Plaza de Mercaderes, in a look of her own (plan B1), from her concept approved with fixes (Daniel, 2026-12-18; concept_maria.approved_for): papaya, not watermelon, for the 3D view only; the dress white, not the picture's cream; her skin her 2D sprite's, not the name's; hair in a bun; the jug at her hip. Drawn by makeSeller in static/vista3d/main.js.",
+      "skin": "#a35837",
+      "dress": "#f4f0e6",
+      "hair": "#2b1f12",
+      "pad": "#f4f0e6",
+      "coral": "#e3663b",
+      "basket": "#d6b66c",
+      "fruit": "#e8823a",
+      "fruit_skin": "#b9a83c",
+      "flowers": "#d74e33",
+      "jug": "#cd824b"
+    },
     "default": [
       "#c9b48f",
       "#6b5a3f",
