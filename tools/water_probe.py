@@ -33,6 +33,24 @@ if ROOT not in sys.path:
 W = "water"
 
 
+def pin_rain_of(seed: int) -> None:
+    """Draw the year's rain from (seed, turn), not from the world's stream (whose draw is still taken), for this
+    process: runs that differ by a switch then get the same rains (QA 2026-12-18, F7). Also used by failure_probe."""
+    import random
+    from c1600.sim import config
+    from c1600.systems import agua
+    _step = agua.WaterBook.step
+
+    def step(self, sim, turn):
+        _step(self, sim, turn)
+        if agua.on(sim) and agua.season_of(turn) == int(config.WATER_RAIN_ROLL_SEASON):
+            g = random.Random(seed * 100003 + int(turn)).gauss(float(config.WATER_YEAR_RAIN_MEAN), float(config.WATER_YEAR_RAIN_STD))
+            self.year_rain = round(min(float(config.WATER_YEAR_RAIN_MAX), max(float(config.WATER_YEAR_RAIN_MIN), g)), 3)
+            for c in agua.cisterns(sim):
+                c.year_rain = self.year_rain
+    agua.WaterBook.step = step
+
+
 def one(seed: int, turns: int, start: str, scenario: str, sets: str = "", pin_rain: bool = False) -> dict:
     sys.path.insert(0, os.path.join(ROOT, "tools"))
     import golden
@@ -45,17 +63,7 @@ def one(seed: int, turns: int, start: str, scenario: str, sets: str = "", pin_ra
     from c1600.sim.engine import SimEngine
     from c1600.systems import agua
     if pin_rain:
-        import random
-        _step = agua.WaterBook.step
-
-        def step(self, sim, turn):
-            _step(self, sim, turn)
-            if agua.on(sim) and agua.season_of(turn) == int(config.WATER_RAIN_ROLL_SEASON):
-                g = random.Random(seed * 100003 + int(turn)).gauss(float(config.WATER_YEAR_RAIN_MEAN), float(config.WATER_YEAR_RAIN_STD))
-                self.year_rain = round(min(float(config.WATER_YEAR_RAIN_MAX), max(float(config.WATER_YEAR_RAIN_MIN), g)), 3)
-                for c in agua.cisterns(sim):
-                    c.year_rain = self.year_rain
-        agua.WaterBook.step = step
+        pin_rain_of(seed)
     with golden.clean_room():
         e = SimEngine(seed=seed, verbose=False, scenario=scenario)
         dry, wet, unexpl = [], [], 0.0

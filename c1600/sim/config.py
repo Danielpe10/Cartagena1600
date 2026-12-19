@@ -1581,6 +1581,10 @@ MILITARY_PAY_MIDDLE_FRAC:   float = 0.25  # UNUSED since 2026-12-01: see WHO GET
 # Fraction of each profitable agent's net profit that flows to high strata
 # (models the merchant/owner household drawing living expenses from the casa)
 AGENT_PROFIT_HIGH_FRAC:     float = 0.25  # 25% of agent profits → owner household → high
+# Losses carried forward (engine._owner_draws): the owner draws only on a gain past the house's earlier losing turns.
+# Off: the draw is taken from every winning turn and nothing comes back on a losing one, which drains a house whose
+# income comes in lumps (a merchant's deliveries, a harvest). A switch for the study of why houses fail (2026-12-18).
+OWNER_DRAW_CARRIES_LOSSES:  bool  = False
 
 # ── WHO GETS PAID (ledger.py) ──────────────────────────────────────────────
 # Every payment that used to vanish now reaches a household stratum or a named
