@@ -1,6 +1,6 @@
 # tests/ — the safety net
 
-`python -m pytest tests -q`. CI runs it, with the ontology check and the lint, on every pull request.
+`python -m pytest tests -q` runs everything. CI runs the suites a change needs (below), with the ontology check and the lint, on every pull request.
 
 The tests are filed by area (`docs/PARTITION_PLAN.md`, phase 1b):
 
@@ -12,6 +12,8 @@ The tests are filed by area (`docs/PARTITION_PLAN.md`, phase 1b):
 | `whole/` | acceptance, structure, the house rules, `test_sim.py` (not yet split) | always |
 
 `python -m pytest tests/core -m "not slow"` is the quick check for economy work. A change to core can break the other areas, so the whole suite still runs before a pull request. `whole/test_areas.py` holds what a file of each area may import; the files that still cross are listed there and the list only shrinks. A new test file goes in its area's folder; `golden/`, `agent_cases/` and `conftest.py` stay here and serve all four.
+
+`python tools/ci_areas.py` reads what your worktree changes against `origin/main` and prints the suites to run before a pull request. CI runs the same answer: a core change runs all four suites, a change to agents only or to view only runs its own suite and `whole`, and documents alone run two layout tests. A push to `main` runs everything.
 
 
 - On a slow machine: `python tools/test_fast.py` runs the quick suite on Python 3.12 across several processors in a throwaway container (`--all` for the slow tests too; the tests of one file stay in one process). Measured 2026-12-15 on the laptop: 5 to 6 minutes, against 14 to 23 in one process. A test that fails there and passes alone has met another test's leftovers: report it.
