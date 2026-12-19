@@ -1872,7 +1872,7 @@ function makePerson(kind, name) {
 
 /* A woman of the market in her own look (plan B1; studio/voxels.json, people.maria_mulata, from her approved concept
    with QA's fixes, 2026-12-18): a long dress over the legs, short sleeves, a coral necklace, hair pulled back in a
-   bun, a flat basket of fruit and flowers on her head steadied with her left hand, a clay jug at her right hip. Her
+   bun, a flat basket of fruit and flowers on a cloth pad on her head, steadied with her left hand, a clay jug at her right hip. Her
    colours are her entry's, skin included, not the name's. The face is left plain, as every box person's is. */
 function makeSeller(L) {
   const h = VOX.scale.person_height, g = new THREE.Group(), parts = partsOut = [], at = (o, x, z) => { o.position.x = x * h; o.position.z = z * h; return o; };
@@ -1882,30 +1882,29 @@ function makeSeller(L) {
   for (const hp of [hipL, hipR]) hp.add(part(0.11 * h, legH - 0.05 * h, 0.12 * h, dress, 0), part(0.1 * h, 0.05 * h, 0.14 * h, skin, -(legH - 0.05 * h)));   // the hem's swing, and bare feet under it
   shL.position.set(-0.19 * h, top - 0.02 * h, 0); shR.position.set(0.19 * h, top - 0.02 * h, 0);
   for (const sh of [shL, shR]) sh.add(part(0.1 * h, 0.11 * h, 0.11 * h, dress, 0), part(0.085 * h, 0.23 * h, 0.095 * h, skin, -0.11 * h));   // short sleeves, bare arms
-  shL.rotation.z = 0.18;                                             // the left hand up at the basket's rim (held there: userData.holdL)
-  shR.rotation.z = 0.12;                                             // the right arm round the jug
+  // a box person faces +z, so her left is +x (shR) and her right -x (shL): the left hand up at the basket's side, beside
+  // its rim and not through it (held there: userData.holdR); the right arm a little out, round the jug (studio QA 2026-12-18)
+  shL.rotation.z = -0.12;
   g.add(hipL, hipR, shL, shR,
     part(0.28 * h, bodyH, 0.17 * h, dress, top),                     // bodice
     part(0.34 * h, legH - 0.03 * h, 0.24 * h, dress, legH + 0.02 * h),   // the skirt, to the ankle
     part(0.2 * h, headH, 0.19 * h, skin, crown),
     part(0.205 * h, 0.03 * h, 0.195 * h, L.coral, top + 0.015 * h),  // the necklace round the neck
-    at(part(0.04 * h, 0.04 * h, 0.02 * h, L.bead || dress, top - 0.015 * h), 0, 0.09),
     part(0.17 * h, 0.03 * h, 0.16 * h, L.pad || dress, crown + 0.03 * h),   // the rolled cloth the basket rests on (dark hair there read as a visor under a brim)
-    // hair pulled back: the sides, the back, a bun
-    at(part(0.21 * h, 0.09 * h, 0.13 * h, L.hair, crown), 0, -0.035),
-    at(part(0.205 * h, 0.1 * h, 0.04 * h, L.hair, crown), 0, -0.085),
-    at(part(0.09 * h, 0.08 * h, 0.07 * h, L.hair, crown - 0.02 * h), 0, -0.13));
+    // hair pulled back: one mass over the back half of the head, down to the nape, and a bun on it (a narrower band
+    // floated at eye level and read as an eye patch or goggles, studio QA 2026-12-18)
+    at(part(0.21 * h, 0.17 * h, 0.11 * h, L.hair, crown + 0.005 * h), 0, -0.045),
+    at(part(0.1 * h, 0.09 * h, 0.07 * h, L.hair, crown - 0.03 * h), 0, -0.13));
   const B = crown + 0.08 * h;                                        // the basket's rim
-  g.add(at(part(0.3 * h, 0.05 * h, 0.22 * h, L.basket, B), 0, -0.02),   // no wider than her head in front, so its shadow keeps off her face
-    at(part(0.1 * h, 0.03 * h, 0.09 * h, L.leaves, B + 0.03 * h), -0.03, -0.07),
+  g.add(at(part(0.28 * h, 0.05 * h, 0.22 * h, L.basket, B), 0, -0.02),   // no wider than her head in front; her hand at its side
     at(part(0.11 * h, 0.05 * h, 0.08 * h, L.fruit, B + 0.05 * h), -0.06, 0.03),        // a papaya cut open
     at(part(0.15 * h, 0.07 * h, 0.08 * h, L.fruit_skin, B + 0.07 * h), 0.05, -0.05),   // and a whole one
     at(part(0.055 * h, 0.06 * h, 0.055 * h, L.flowers, B + 0.06 * h), 0.1, 0.05),
     at(part(0.055 * h, 0.06 * h, 0.055 * h, L.flowers, B + 0.06 * h), -0.1, -0.09),
     at(part(0.055 * h, 0.05 * h, 0.055 * h, L.flowers, B + 0.05 * h), 0.02, 0.06));
-  g.add(at(part(0.13 * h, 0.15 * h, 0.13 * h, L.jug, legH + 0.1 * h), 0.27, -0.02),     // the jug at her hip, against the dress
-    at(part(0.06 * h, 0.04 * h, 0.06 * h, L.jug, legH + 0.14 * h), 0.27, -0.02));
-  g.userData = { hipL, hipR, shL, shR, parts, top: B + 0.08 * h, holdL: Math.PI, holdR: 0, stride: 0.4 };
+  g.add(at(part(0.13 * h, 0.15 * h, 0.13 * h, L.jug, legH + 0.1 * h), -0.27, -0.02),    // the jug at her right hip, against the dress
+    at(part(0.06 * h, 0.04 * h, 0.06 * h, L.jug, legH + 0.14 * h), -0.27, -0.02));
+  g.userData = { hipL, hipR, shL, shR, parts, top: B + 0.08 * h, holdL: 0, holdR: Math.PI, stride: 0.4 };
   return g;
 }
 

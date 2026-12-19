@@ -1339,14 +1339,12 @@
       "skin": "#a35837",
       "dress": "#f4f0e6",
       "hair": "#2b1f12",
-      "pad": "#e9e2d0",
+      "pad": "#f4f0e6",
       "coral": "#e3663b",
-      "bead": "#f4f0e6",
       "basket": "#d6b66c",
       "fruit": "#e8823a",
       "fruit_skin": "#b9a83c",
       "flowers": "#d74e33",
-      "leaves": "#75892e",
       "jug": "#cd824b"
     },
     "default": [
