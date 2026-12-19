@@ -58,3 +58,31 @@ def test_ticker_cut_after_the_goods_are_named(spectate):
 def test_maracaibo_capitalised(spectate):
     assert "Maracaibo" in spectate._event_line({"name": "FLOTA_X", "description": "La flota sale para maracaibo"})
 
+
+
+class _Brain:                                                  # a brain with one refused order, wired by nobody
+    def thoughts_since(self, since=0):
+        return [{"id": 1, "name": "Casa X", "action_result": "refused: no molasses in store"}]
+
+    def status(self):
+        return {}
+
+
+def test_the_routes_send_the_cleaned_text(spectate, monkeypatch):
+    # c16-qa, 2026-12-19 (round 3, finding C): the helpers are tested above; this checks the routes call them
+    from flask import Flask
+    from c1600.sim.engine import SimEngine
+    sim = SimEngine(seed=1700)
+    sim.run_turn()
+    sim.log[-1]["trades"].append({"resource": "tools", "qty": 1e4, "price": 9.0, "buyer": "TOWN", "seller": "IMPORT"})   # the biggest: the six largest are shown
+    monkeypatch.setattr(spectate, "_get_sim", lambda: sim)
+    monkeypatch.setattr(spectate, "_brain", _Brain())
+    app = Flask(__name__)
+    app.register_blueprint(spectate.bp)
+    c = app.test_client()
+    state = c.get("/api/spectate/state").get_json()
+    for t in state["trades"]:
+        assert not str(t["buyer"]).isupper() and not str(t["seller"]).isupper(), t
+    assert any(t["seller"] == "la importación" and t["good"] == "herramientas" for t in state["trades"])
+    for got in (state, c.get("/api/spectate/thoughts").get_json()):
+        assert "melaza" in got["thoughts"][0]["action_result"] and "molasses" not in got["thoughts"][0]["action_result"]
