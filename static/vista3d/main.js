@@ -1745,7 +1745,7 @@ function* cityFaces(list) {                                         // yields on
   g.setAttribute('color', new THREE.BufferAttribute(rgb, 3, true));
   g.setIndex(new THREE.BufferAttribute(idx, 1));
   g.addGroup(0, M * 6, 0);
-  return { g, parts: { list: parts, total: m * 6, shadow: M * 6, all: Q.get('cull') === '0' } };   // ?cull=0: every face every frame, to compare
+  return { g, parts: { list: parts, total: m * 6, shadow: M * 6, all: Q.get('cull') === '0' } };   // ?cull=0: every kept face every frame, whichever way it faces (the faces dropped as hidden stay dropped)
 }
 function cityGroups() {                                              // before each frame: the parts of the city to draw
   if (!cityMesh || !cityParts) return;
@@ -2084,7 +2084,7 @@ function applyState(s, first) {
   seasonForced = forced === 'dry' || forced === 'rainy' ? forced : '';
   seasonRainy = (W.season || 1) >= (VOX.light.rainy_from || 3); squalls = W.rain || [];
   pickLight(first);
-  setFx(s);
+  spreadFx(s);
   online = true; renderHud(); renderTurn(s);
   takeThoughts(s.thoughts);
 }
@@ -2095,7 +2095,7 @@ function applyState(s, first) {
 let glide = null;
 let follow = false, followed = null, followedSpoke = false, followSince = 0, speaker = null, speakerAt = 0;
 function setFollow(on) {
-  follow = on; followed = null; glide = null; swing = null; hiddenFor = 0;
+  follow = on; followed = null; glide = null; swing = null; hiddenFor = 0; raised = false; clearFor = 0;
   controls.enablePan = !on;                                          // right-drag moved the view and it sprang back to the person (step 2.5 QA): while following it does nothing
   document.body.classList.toggle('following', on);
   if (!on) renderHud();
@@ -2208,14 +2208,15 @@ function inSight(e, a) {                                             // the head
   const top = a.g.userData.top;
   return !sightCut(e.x, e.y, e.z, a.x, top * 0.92, a.z) || !sightCut(e.x, e.y, e.z, a.x, top * 0.6, a.z);
 }
-let swing = null, hiddenFor = 0, sightRest = 0, handOn = false;
-controls.addEventListener('start', () => { handOn = true; swing = null; });
+let swing = null, hiddenFor = 0, sightRest = 0, handOn = false, raised = false, clearFor = 0;
+controls.addEventListener('start', () => { handOn = true; swing = null; raised = false; });   // the hand's own angle is kept
 controls.addEventListener('end', () => { handOn = false; });
-const sightLog = window.__sight = { checks: 0, hidden: 0, swings: 0, fails: 0 };   // for tools and QA; changes nothing
+const sightLog = window.__sight = { checks: 0, hidden: 0, swings: 0, fails: 0, settles: 0 };   // for tools and QA; changes nothing
 const vOff = new THREE.Vector3(), vEye = new THREE.Vector3();
 const SIGHT_OFF = Q.get('sight') === '0';                           // ?sight=0: the camera as it was, to compare
 if (Q.get('probe') === '1') window.__boxesIn = (x0, z0, x1, z1) => boxes.filter(b => b[0] < x1 && b[3] > x0 && b[2] < z1 && b[5] > z0).map(b => b.slice(0, 6).map(v => +v.toFixed(3)));   // for QA: the city's boxes over one patch of ground
 if (Q.get('probe') === '1') window.__mesh = () => ({ ground: groundMesh, city: cityMesh, mover: moverMesh, people: peopleMesh, scene, renderer, camera, sun });   // for QA: the meshes, to time what each costs
+if (Q.get('probe') === '1') window.__follow = () => { const v = camera.position.clone().sub(controls.target); return { elev: +(90 - Math.acos(v.y / v.length()) * 180 / Math.PI).toFixed(1), dist: +v.length().toFixed(1), who: followed && followed.name, swing: !!swing, glide: !!glide, raised, sight: Object.assign({}, sightLog) }; };   // for QA: how high the follow camera looks from, in degrees over the street
 if (Q.get('probe') === '1') window.__redraw = async () => { const t = performance.now(); await loadMap(); return Object.assign({ all: Math.round(performance.now() - t) }, window.__rebuild); };   // for QA: one redraw of the map, timed
 if (Q.get('probe') === '1') window.__light = () => ({ day: +DAYP.toFixed(3), turn: state && state.turn, season: seasonNow, rain: +RAIN.toFixed(3), wet: +WET.toFixed(3), sunset: +SUNSET.toFixed(3), step: sunStep, night: +NIGHT.toFixed(3), sky: '#' + scene.background.getHexString(), sun: '#' + sun.color.getHexString(), power: +sun.intensity.toFixed(3) });   // for QA: the light this moment
 if (Q.get('probe') === '1') window.__seen = () => {                  // for QA: is the followed one hidden, by three's own ray test on the drawn meshes (not the grid above)
@@ -2240,8 +2241,8 @@ function keepInSight(dt, now) {
   if (glide || handOn || SHOT || now < sightRest) { hiddenFor = 0; return; }
   sightLog.checks++;
   const room = S.room == null ? 1.5 : S.room;
-  if (inSight(camera.position, followed) && eyeRoom(camera.position, room)) { hiddenFor = 0; return; }
-  sightLog.hidden++;
+  if (inSight(camera.position, followed) && eyeRoom(camera.position, room)) { hiddenFor = 0; settle(dt, now, S, T, room); return; }
+  sightLog.hidden++; clearFor = 0;
   if ((hiddenFor += dt) < (S.wait_s == null ? 0.3 : S.wait_s)) return;
   hiddenFor = 0;
   vOff.subVectors(camera.position, T);
@@ -2255,10 +2256,32 @@ function keepInSight(dt, now) {
     vEye.set(T.x + r * Math.sin(ph) * Math.sin(th), T.y + r * Math.cos(ph), T.z + r * Math.sin(ph) * Math.cos(th));
     if (!inSight(vEye, followed) || !eyeRoom(vEye, room)) continue;   // the person seen, and room round the eye (an eye inside a wall sees nobody: both lines start in it)
     swing = { t0: now, dur: (S.swing_s == null ? 0.9 : S.swing_s) * 1000, r, th0, ph0, dth, dph: ph - ph0 };
-    sightLog.swings++;
+    sightLog.swings++; if (ph < ph0 - 1e-3) raised = true;   // a rise is given back once the street view is clear again (settle)
     return;
   }
   sightLog.fails++; sightRest = now + (S.rest_s == null ? 1.5 : S.rest_s) * 1000;   // nowhere clear (under a porch, say): leave it and look again later
+}
+/* The eye comes back down (studio QA of B5, 2026-12-18, finding 1: every rise was kept, and in four minutes the eye
+   climbed from 26 to about 56 degrees over the street). After a swing that rose, once the person has been in clear
+   sight for camera.sight.settle_s, the eye swings back down round the person to the street view's angle
+   (camera.height), or halfway if only that is clear, over sight.settle_swing_s. The hand's own angle is kept. */
+function settle(dt, now, S, T, room) {
+  if (!raised) return;
+  const ch = (VOX.camera || {}).height == null ? 0.7 : VOX.camera.height, home = Math.acos(ch / Math.hypot(1, ch, 1));
+  vOff.subVectors(camera.position, T);
+  const r = vOff.length(), th0 = Math.atan2(vOff.x, vOff.z), ph0 = Math.acos(Math.max(-1, Math.min(1, vOff.y / r)));
+  if (ph0 >= home - 0.03) { raised = false; clearFor = 0; return; }
+  if ((clearFor += dt) < (S.settle_s == null ? 3 : S.settle_s)) return;
+  clearFor = 0;
+  for (const f of [1, 0.5]) {
+    const ph = Math.min(controls.maxPolarAngle, ph0 + (home - ph0) * f);
+    vEye.set(T.x + r * Math.sin(ph) * Math.sin(th0), T.y + r * Math.cos(ph), T.z + r * Math.sin(ph) * Math.cos(th0));
+    if (!inSight(vEye, followed) || !eyeRoom(vEye, room)) continue;
+    swing = { t0: now, dur: (S.settle_swing_s == null ? 2 : S.settle_swing_s) * 1000, r, th0, ph0, dth: 0, dph: ph - ph0 };
+    sightLog.settles++;
+    return;
+  }
+  sightRest = now + (S.rest_s == null ? 1.5 : S.rest_s) * 1000;
 }
 /* Day light from the turn's season (plan step 2.5): light.seasons in studio/voxels.json gives each season its sky, haze,
    sun and strengths; the light eases to them. The sun does not move, so the city's shadow is not drawn again. */
@@ -2457,33 +2480,52 @@ function chimneyFor(c, r, good, taken) {
   }
   return best;
 }
-function setFx(s) {
+/* The plumes and the crews are worked out a little at a time (studio QA of C2, finding 1: placed in one frame after a
+   1586 redraw it held the picture 20 to 127 ms): fxMaker yields between pieces; setFx runs it through at once (fixed
+   pictures), spreadFx over frames, about fx_frame_ms of work each, and puts the new lists in only when done. */
+function setFx(s) { const it = fxMaker(s); while (!it.next().done); }
+let fxRun = 0;
+async function spreadFx(s) {
+  if (SHOT || SHEET) return setFx(s);
+  const mine = ++fxRun, it = fxMaker(s), budget = ((VOX.weather || {}).smoke || {}).fx_frame_ms || 5;
+  let ms = 0;
+  for (;;) {
+    const t = performance.now(); let done = false;
+    while (!(done = it.next().done) && performance.now() - t < budget);
+    ms += performance.now() - t;
+    if (done || mine !== fxRun) { if (window.__rebuild) window.__rebuild.fx = Math.round(ms); return; }   // a newer turn's run takes over
+    await new Promise(r => requestAnimationFrame(r));
+  }
+}
+function* fxMaker(s) {
   const K = (VOX.weather || {}).smoke || {};
   const old = new Map(workSites.map(w => [w.key, w])), had = new Map(smokeSrc.map(q => [q.key, q.acc]));
-  smokeSrc = []; workSites = [];
-  if (!FXS || SHEET || !MAP || !s) return;
+  const smokeSrcN = [], workSitesN = [];
+  if (!FXS || SHEET || !MAP || !s) { smokeSrc = smokeSrcN; workSites = workSitesN; return; }
   const taken = new Set();
   for (const sm of s.smoke || []) {
+    yield;
     const a = actors.get(sm.name);
     if (!a || !a.home) continue;
     const p = chimneyFor(a.home[0], a.home[1], sm.good, taken);
     if (!p) continue;                                                // no roof near (a kiln out in the fields): no smoke from bare ground
     taken.add(p);
     const t = topOf(p), key = 'c' + p.c + ',' + p.r;
-    smokeSrc.push({ key, x: t[0], y: t[1], z: t[2], n: sm.n || 0.5, tone: sm.tone === 'pale' ? 'pale' : 'dark', acc: had.has(key) ? had.get(key) : fxRand() });
+    smokeSrcN.push({ key, x: t[0], y: t[1], z: t[2], n: sm.n || 0.5, tone: sm.tone === 'pale' ? 'pale' : 'dark', acc: had.has(key) ? had.get(key) : fxRand() });
   }
   const left = s.year ? Math.max(0, 1 - (Math.max(1, s.turn || 0) - 1) / (K.smoulder_turns || 4)) : 0;   // the 1586 fire, dying down
   if (left > 0) {
     let k = 0;
     for (const p of MAP.placements || []) {
       if (p.stage !== 'chamuscada' && p.stage !== 'en_ruinas') continue;
+      yield;
       const big = p.w * p.d >= 20;                                   // a church or a great house: it always smokes, from several places
       if ((!big && (hash('ash' + p.c + ',' + p.r) % 100) >= (K.smoulder_share == null ? 45 : K.smoulder_share * 100)) || k >= (K.smoulder_max || 110)) continue;
       const m = big ? Math.min(3, 1 + Math.floor(p.w * p.d / 30)) : 1, t = topOf(p);
       for (let j = 0; j < m; j++, k++) {
         const f = m > 1 ? 0.25 + 0.5 * j / (m - 1) : 0.5, key = 'a' + p.c + ',' + p.r + ',' + j;
         const sx = m > 1 ? p.c + p.w * f : t[0], sz = m > 1 ? p.r + p.d * (1 - f) : t[2];
-        smokeSrc.push({ key, x: sx, y: m > 1 ? standsAt(sx, sz) : t[1], z: sz, n: 0.35 + 0.4 * left, tone: 'ash', smoulder: true, glow: left, acc: had.has(key) ? had.get(key) : fxRand() });
+        smokeSrcN.push({ key, x: sx, y: m > 1 ? standsAt(sx, sz) : t[1], z: sz, n: 0.35 + 0.4 * left, tone: 'ash', smoulder: true, glow: left, acc: had.has(key) ? had.get(key) : fxRand() });
       }
     }
   }
@@ -2492,8 +2534,9 @@ function setFx(s) {
     const key = (p.c + p.w) + ',' + (p.r + p.d);
     if (p.stage !== 'en_obra' || !want.has(key)) continue;
     const prev = old.get(key);
-    workSites.push(prev ? Object.assign(prev, { p, top: topOf(p) }) : { key, p, top: topOf(p), dust: fxRand(), blow: 0.5 + 2.5 * fxRand() });
+    workSitesN.push(prev ? Object.assign(prev, { p, top: topOf(p) }) : { key, p, top: topOf(p), dust: fxRand(), blow: 0.5 + 2.5 * fxRand() });
   }
+  smokeSrc = smokeSrcN; workSites = workSitesN;
 }
 function stepFx(dt, now) {
   const K = (VOX.weather || {}).smoke || {}, max = K.max || 900, ashMax = K.ash_max || 700, drift = (K.drift == null ? 0.25 : K.drift) + (K.drift_wind == null ? 0.9 : K.drift_wind) * WIND;
@@ -2658,6 +2701,15 @@ function boatModel(kind, crew) {                                     // boxes in
   const lateen = (x0, x1, y0, y1, c) => { const n = 4; for (let k = 0; k < n; k++) { const a = k / n, b = (k + 1) / n; put(x0 + (x1 - x0) * a * 0.55, y0 + (y1 - y0) * a, -0.025, x1 - (x1 - x0) * a * 0.25, y0 + (y1 - y0) * b, 0.025, c || S.sail, -k * 0.015); } };   // a triangle, in steps
   const person = (x, y, c) => { put(x - 0.07, y, -0.08, x + 0.07, y + 0.2, 0.08, c || S.cloth); put(x - 0.055, y + 0.2, -0.055, x + 0.055, y + 0.3, 0.055, S.skin); };
   const post = (x, y) => { put(x - 0.02, y, -0.02, x + 0.02, y + 0.3, 0.02, S.mast); return [x, y + 0.35, 0]; };   // a short post, its lantern on top
+  const burgundy = (xm, top, k) => {                                // the Cross of Burgundy at a masthead, as on the governor's houses and the castle (Daniel, 2026-12-18: "need cross burgundy everywhere"; the patache and the balandra too, studio QA of B7, finding 6)
+    put(xm - 0.01, top, -0.01, xm + 0.01, top + 0.1 * k, 0.01, S.mast); const fy = top + 0.08 * k, fh = 0.32 * k;
+    put(xm + 0.01, fy - fh, -0.012, xm + 0.5 * k, fy, 0.012, S.flag || '#f3efe4');                                       // the white field
+    for (let i = 0; i < 6; i++) {                                                                                          // the red saltire, a step at a time down both diagonals
+      const a = xm + 0.03 * k + i * 0.075 * k, h = fh / 6;
+      put(a, fy - (i + 1) * h, -0.016, a + 0.075 * k, fy - i * h, 0.016, S.flag_cross || '#b3262b');
+      put(a, fy - fh + i * h, -0.016, a + 0.075 * k, fy - fh + (i + 1) * h, 0.016, S.flag_cross || '#b3262b');
+    }
+  };
   let lamp, ship = false;
   if (base === 'galeon') {
     ship = true; const furl = kind === 'galeon_anclado', sail = kind === 'barco_pirata' ? (S.sail_dark || '#3a3532') : S.sail;
@@ -2688,16 +2740,8 @@ function boatModel(kind, crew) {                                     // boxes in
       lateen(xz - 0.6, xz + 0.35, fb + t1 + t2 + 0.15, top * 0.7, sail);
       put(h + 0.5, fb - 0.15, -W * 0.3, h + 0.54, fb + 0.2, W * 0.3, sail); yard(h + 0.52, fb + 0.2, W * 0.34);   // the spritsail under the bowsprit
     }
-    put(xm - 0.01, top, -0.01, xm + 0.01, top + 0.1, 0.01, S.mast); const fy = top + 0.08;   // the Cross of Burgundy, as on the governor's houses and the castle (Daniel, 2026-12-18: "need cross burgundy everywhere"); a pirate's flag is black, as its picture
-    if (kind === 'barco_pirata') put(xm + 0.01, fy - 0.32, -0.012, xm + 0.5, fy, 0.012, S.flag_pirate || '#1d1b1a');
-    else {
-      put(xm + 0.01, fy - 0.32, -0.012, xm + 0.5, fy, 0.012, S.flag || '#f3efe4');                                       // the white field
-      for (let i = 0; i < 6; i++) {                                                                                        // the red saltire, a step at a time down both diagonals
-        const a = xm + 0.03 + i * 0.075, h = 0.32 / 6;
-        put(a, fy - (i + 1) * h, -0.016, a + 0.075, fy - i * h, 0.016, S.flag_cross || '#b3262b');
-        put(a, fy - 0.32 + i * h, -0.016, a + 0.075, fy - 0.32 + (i + 1) * h, 0.016, S.flag_cross || '#b3262b');
-      }
-    }
+    if (kind === 'barco_pirata') { put(xm - 0.01, top, -0.01, xm + 0.01, top + 0.1, 0.01, S.mast); put(xm + 0.01, top + 0.08 - 0.32, -0.012, xm + 0.5, top + 0.08, 0.012, S.flag_pirate || '#1d1b1a'); }   // a pirate's flag is black, as its picture
+    else burgundy(xm, top, 1);
     lamp = [-h - 0.08, fb + t1 + t2 + 0.25, 0]; put(-h - 0.1, fb + t1 + t2, -0.02, -h - 0.06, fb + t1 + t2 + 0.2, 0.02, S.mast);
   } else if (base === 'patache' || base === 'balandra') {
     ship = true; const one = base === 'balandra';
@@ -2708,12 +2752,13 @@ function boatModel(kind, crew) {                                     // boxes in
     put(-h, fb, -W * 0.47, -h + L * 0.25, fb + 0.28, W * 0.47, S.gold, -0.04); sides(-h, -h + L * 0.25, fb + 0.28, fb + 0.36, W * 0.47, S.hull, 0.03);   // a low sterncastle
     for (const z of [-1, 1]) put(-h + 0.15, fb + 0.08, z * (W * 0.47 + 0.012) - 0.01, -h + 0.27, fb + 0.2, z * (W * 0.47 + 0.012) + 0.01, S.glass);
     put(h - 0.1, fb + 0.04, -0.03, h + 0.55, fb + 0.12, 0.03, S.mast);
-    if (one) { mast(0.15, fb, top, 0.05); lateen(-h + 0.25, 0.12, fb + 0.25, top * 0.85, S.sail_tan); lateen(0.2, h + 0.5, fb + 0.15, top * 0.7, S.sail_tan); }
+    if (one) { mast(0.15, fb, top, 0.05); lateen(-h + 0.25, 0.12, fb + 0.25, top * 0.85, S.sail_tan); lateen(0.2, h + 0.5, fb + 0.15, top * 0.7, S.sail_tan); burgundy(0.15, top, 0.8); }
     else {
       const xa = -0.35, xf = 0.55;
       mast(xa, fb, top * 0.95, 0.045); lateen(xa - 0.75, xa + 0.15, fb + 0.3, top * 0.92, S.sail_tan);
       mast(xf, fb, top, 0.05); put(xf - 0.1, top * 0.74, -0.1, xf + 0.1, top * 0.74 + 0.08, 0.1, S.mast, 0.06);
       square(xf, fb + 0.35, top * 0.7, W * 0.6, S.sail_tan); lateen(xf + 0.2, h + 0.5, fb + 0.1, top * 0.62, S.sail_tan);   // a square sail, and a jib to the bowsprit
+      burgundy(xf, top, 0.8);
     }
     lamp = [-h - 0.04, fb + 0.6, 0]; put(-h - 0.06, fb + 0.28, -0.02, -h - 0.02, fb + 0.55, 0.02, S.mast);
   } else if (base === 'barca_pesca') {
@@ -3151,7 +3196,8 @@ let SUNSET = 0, WET = 0;
 const sunsetCol = new THREE.Color();
 function updateSun(dt) {                                             // each frame: how far into the evening (SUNSET), the sun's step, and how wet the town is (WET)
   const SS = (VOX.light || {}).sunset || {}, Wt = (VOX.weather || {}).wet || {};
-  WET = SHOT || RAIN_FORCED != null ? RAIN : RAIN > WET ? WET + (RAIN - WET) * Math.min(1, dt / (Wt.wet_s == null ? 2 : Wt.wet_s)) : Math.max(RAIN, WET - dt / (Wt.dry_s == null ? 8 : Wt.dry_s));   // wet as the squall comes, dry slowly after it
+  const soak = Math.min(1, RAIN / (Wt.full || 0.5));                 // a squall half as hard as the hardest soaks the town (studio QA of B7, finding 5: the town was never wetter than the rain, so it was never seen drying)
+  WET = SHOT || RAIN_FORCED != null ? soak : soak > WET ? WET + (soak - WET) * Math.min(1, dt / (Wt.wet_s == null ? 2 : Wt.wet_s)) : Math.max(soak, WET - dt / (Wt.dry_s == null ? 8 : Wt.dry_s));   // wet as the squall comes, dry slowly after it
   wetU.uWet.value = WET;
   if (SS.off) { SUNSET = 0; return; }
   const from = SS.from == null ? 0.6 : SS.from, to = SS.to == null ? DUSK : SS.to, u = Math.max(0, Math.min(1, (DAYP - from) / (to - from)));
@@ -3698,7 +3744,7 @@ let reloading = false;
 async function reloadMap() {                                       // the 1586 layer changed the town
   if (reloading) return;
   reloading = true;
-  try { await loadMap(); const tf = performance.now(); if (state) setFx(state); window.__rebuild.fx = Math.round(performance.now() - tf); } finally { reloading = false; }   // the plumes and the crews move to the new houses
+  try { await loadMap(); if (state) await spreadFx(state); } finally { reloading = false; }   // the plumes and the crews move to the new houses, over a few frames
 }
 
 async function boot() {

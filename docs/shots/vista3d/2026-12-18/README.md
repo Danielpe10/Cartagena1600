@@ -325,7 +325,7 @@ triangles) cost more than the buildings' 330,000 faces.
   box (a quarter of them on both layers). The rest are sorted by the way they face and by 32-tile blocks, and each
   frame draws only the blocks in view whose faces turn towards the eye. The hidden faces stay in the mesh and are
   drawn only when the shadows are drawn (once, and at each step of the sunset): without them light leaked beside
-  pilasters and under ledges. `?cull=0` draws every face, as before.
+  pilasters and under ledges. `?cull=0` draws every kept face every frame; the faces dropped as hidden stay dropped, so it is not the drawing before C2 (studio QA, 2026-12-18: 917,000 triangles against 1,075,000).
 - **A redraw** (the map changes: each turn on the 1586 layer) keeps its shaders instead of compiling them anew,
   rewrites only the ground's changed tiles (and its faces only when a height or a colour changed), keeps the bay
   and its boats when nothing near the water moved, and is spread over seven to nine frames (the city's faces in two,

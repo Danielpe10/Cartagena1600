@@ -1382,13 +1382,13 @@
       ]
     },
     "scorched": {
-      "about": "A house burnt in 1586 (the chamuscada sprites): sooty walls from the palette of that name, a charred roof of which only the lower share of courses is left ('roof_left'), and the dark inside showing through. Daniel, 2026-12-15, on the first contact sheet: they looked like three small sound houses. 'tone' is the share of a sound roof's shading (each roof a shade of its own, the courses in two tones) that a charred roof takes: it is so dark that the full shading took the darkest of them to flat black (studio QA, 2026-12-17). 'soot': a burnt house's walls are the colour its own house has when sound (the house kit's pick for that plot), taken this share of the way to soot; it keeps its house's wing (plan B4: a ruin, a works or a burnt house takes after its building; a ruin's and a works' walls take the same colour).",
-      "roof": "#7a5544",
+      "about": "A house burnt in 1586 (the chamuscada sprites): sooty walls from the palette of that name, a charred roof of which only the lower share of courses is left ('roof_left'), and the dark inside showing through. Daniel, 2026-12-15, on the first contact sheet: they looked like three small sound houses. 'tone' is the share of a sound roof's shading (each roof a shade of its own, the courses in two tones) that a charred roof takes: it is so dark that the full shading took the darkest of them to flat black (studio QA, 2026-12-17). 'soot': a burnt house's walls are the colour its own house has when sound (the house kit's pick for that plot), taken this share of the way to soot; it keeps its house's wing (plan B4: a ruin, a works or a burnt house takes after its building; a ruin's and a works' walls take the same colour). Studio QA of B4, 2026-12-18, finding 3: at soot 0.45 under a brown roof an ochre or rose burnt house read as a sound one again; soot 0.85 and a near-black roof.",
+      "roof": "#4e3d33",
       "inside": "#5a4c42",
       "roof_left": 0.6,
       "frame": "#5a5148",
       "tone": 0.35,
-      "soot": 0.45
+      "soot": 0.85
     },
     "wood": {
       "door": "#4a3320",
@@ -1590,7 +1590,7 @@
       "px": 4
     },
     "sunset": {
-      "about": "Long shadows at sunset (docs/VISTA_PLAN.md, B7). All day the sun stands at 'sun_dir', the approved light. From 'from' of the turn's day to 'to' (dusk) it sinks toward 'dir' and its light warms toward 'sun', its strength going to 'power_share' of the day's; the city's shadow, drawn once for speed, is drawn again at each of 'steps' steps. Under the rainy light only 'rainy' of the warmth comes through. 'off': true keeps the day's sun all day.",
+      "about": "Long shadows at sunset (docs/VISTA_PLAN.md, B7). All day the sun stands at 'sun_dir', the approved light. From 'from' of the turn's day to 'to' (dusk) it sinks toward 'dir' and its light warms toward 'sun', its strength going to 'power_share' of the day's; the city's shadow, drawn once for speed, is drawn again at each of 'steps' steps. Under the rainy light only 'rainy' of the warmth comes through. 'off': true keeps the day's sun all day. Studio QA of B7, 2026-12-18, finding 2: at 6 steps each one changed half the picture in a frame, and at the stream's pace the evening flickered; 30 steps cost no frame over 17 ms in the whole-city view on the laptop's own chip (60 began to drop frames).",
       "from": 0.6,
       "to": 0.78,
       "dir": [
@@ -1599,7 +1599,7 @@
         0.5
       ],
       "sun": "#ffb36b",
-      "steps": 6,
+      "steps": 30,
       "rainy": 0.4,
       "power_share": 0.8
     }
@@ -1786,7 +1786,7 @@
     "approved_for": "Approved with fixes (Daniel, 2026-12-18; docs/reviews/2026-12-18_studio-qa_vista3d-maria-concept.md). The code version: papaya, not watermelon, in her basket with the red flowers; the line-up's face with a closed smile and no teeth showing; the jug held at her hip against the dress; the dress white (#f4f0e6), not the picture's cream, so she stands off the paving; her skin fixed in her own entry (the 2D #a35837), not left to the name hash; hair pulled back in a bun. Copy her outline and five or six colours only. Not for show on a stream as a picture."
   },
   "camera": {
-    "about": "The follow camera (plan step 2.5; key c, or ?follow=1). 'distance' is how far the eye stands from the one it follows, in picture tiles; 'height' how high it looks from (0 is level, 1.15 is the city view's angle); 'dwell_s' how long it stays with one speaker before it may go to the next; 'ease' how quickly it keeps up with one who walks; 'bubble_s' how long a spoken line stays up. It glides to the next one however far (Daniel, 2026-12-16): at 'glide_speed' tiles a second, in no less than 'glide_min_s' and no more than 'glide_max_s' seconds, rising on the way by 'glide_lift' of the distance, at most 'glide_lift_max' tiles, so that a long move is a flight over the city and not a rush along the street. The stay and the line's time count from when it arrives. Labels: a bubble that would land on another is lifted above it by at most 'label_lift' pixels, its pointer drawn longer; with no room it waits its turn, its time held, for at most 'label_wait' seconds. A money number waits at most 'coin_wait' seconds for a clear place before it is dropped. Moods (studio QA of A1, finding 4; Daniel, 2026-12-18): a speaker's mood shows over the head for 'mood_s' seconds, as the isometric page's mark; 'moods' gives each mood its mark and colour, the isometric page's own. 'help_s': the help line at the picture's foot goes after this many seconds, and h brings it back (finding 8). Line of sight (plan B5; step 2.5 QA, finding 2): when the followed head and chest are both hidden from the eye by a building or a tree for 'sight.wait_s', the eye swings round the person at the same distance, by the smallest turn ('turns', degrees either way) or rise ('rises', degrees up; a degree of rise costs one and a half of turn) that clears the line and leaves the eye at least 'room' tiles from any building, over 'swing_s'; an eye closer than 'room' to a building (a roof at arm's length fills the picture) counts as hidden; then it waits 'rest_s' before it looks again. Not during a glide, nor while the hand turns the view. While following, right-drag does not move the view.",
+    "about": "The follow camera (plan step 2.5; key c, or ?follow=1). 'distance' is how far the eye stands from the one it follows, in picture tiles; 'height' how high it looks from (0 is level, 1.15 is the city view's angle); 'dwell_s' how long it stays with one speaker before it may go to the next; 'ease' how quickly it keeps up with one who walks; 'bubble_s' how long a spoken line stays up. It glides to the next one however far (Daniel, 2026-12-16): at 'glide_speed' tiles a second, in no less than 'glide_min_s' and no more than 'glide_max_s' seconds, rising on the way by 'glide_lift' of the distance, at most 'glide_lift_max' tiles, so that a long move is a flight over the city and not a rush along the street. The stay and the line's time count from when it arrives. Labels: a bubble that would land on another is lifted above it by at most 'label_lift' pixels, its pointer drawn longer; with no room it waits its turn, its time held, for at most 'label_wait' seconds. A money number waits at most 'coin_wait' seconds for a clear place before it is dropped. Moods (studio QA of A1, finding 4; Daniel, 2026-12-18): a speaker's mood shows over the head for 'mood_s' seconds, as the isometric page's mark; 'moods' gives each mood its mark and colour, the isometric page's own. 'help_s': the help line at the picture's foot goes after this many seconds, and h brings it back (finding 8). Line of sight (plan B5; step 2.5 QA, finding 2): when the followed head and chest are both hidden from the eye by a building or a tree for 'sight.wait_s', the eye swings round the person at the same distance, by the smallest turn ('turns', degrees either way) or rise ('rises', degrees up; a degree of rise costs one and a half of turn) that clears the line and leaves the eye at least 'room' tiles from any building, over 'swing_s'; an eye closer than 'room' to a building (a roof at arm's length fills the picture) counts as hidden; then it waits 'rest_s' before it looks again. Not during a glide, nor while the hand turns the view. While following, right-drag does not move the view. After a swing that rose, once the person has been in clear sight for 'sight.settle_s', the eye swings back down to the street view's angle ('height'), or halfway if only that is clear, over 'sight.settle_swing_s' (studio QA of B5, 2026-12-18: every rise was kept and the eye climbed to about 56 degrees in four minutes). The hand's own angle is kept.",
     "distance": 11,
     "height": 0.7,
     "dwell_s": 8,
@@ -1848,7 +1848,9 @@
         30,
         45
       ],
-      "room": 1.5
+      "room": 1.5,
+      "settle_s": 3,
+      "settle_swing_s": 2
     }
   },
   "notables": {
@@ -1953,7 +1955,7 @@
       ]
     },
     "smoke": {
-      "about": "Smoke and building crews in the 3D view (docs/VISTA_PLAN.md, A3), after the isometric view's (docs/FX_PLAN.md, stage 2); which houses smoke and which works are busy comes from the turn's state, never from here. A puff is a block that grows from the roof as it rises and shrinks away at the end. 'max' is the most chimney puffs at once and 'ash_max' the most from smouldering ruins; 'near' how far, in tiles, a roof may be from the house whose fire it shows; 'rise' how fast a puff climbs, tiles a second; 'drift' how fast it goes downwind in still air and 'drift_wind' how much more in a full wind; 'size' scales every puff; 'opacity' is the whole smoke's. 'colours': 'dark' a forge, a kiln or a smokehouse, 'pale' an oven or a boiling copper, 'ash' a ruin, 'dust' and 'flash' the crews'. The 1586 fire smoulders for 'smoulder_turns' turns, from 'smoulder_share' of the small burnt houses and every great one, at most 'smoulder_max' places; 'ember' and 'ember_size' are the glow under the ash, drawn while the eye is within 'ember_far' tiles. 'works': 'max' is the most dust and chips at once, 'dust_rate' the puffs of dust a second at one busy works. Placeholders until Daniel approves them.",
+      "about": "Smoke and building crews in the 3D view (docs/VISTA_PLAN.md, A3), after the isometric view's (docs/FX_PLAN.md, stage 2); which houses smoke and which works are busy comes from the turn's state, never from here. A puff is a block that grows from the roof as it rises and shrinks away at the end. 'max' is the most chimney puffs at once and 'ash_max' the most from smouldering ruins; 'near' how far, in tiles, a roof may be from the house whose fire it shows; 'rise' how fast a puff climbs, tiles a second; 'drift' how fast it goes downwind in still air and 'drift_wind' how much more in a full wind; 'size' scales every puff; 'opacity' is the whole smoke's. 'colours': 'dark' a forge, a kiln or a smokehouse, 'pale' an oven or a boiling copper, 'ash' a ruin, 'dust' and 'flash' the crews'. The 1586 fire smoulders for 'smoulder_turns' turns, from 'smoulder_share' of the small burnt houses and every great one, at most 'smoulder_max' places; 'ember' and 'ember_size' are the glow under the ash, drawn while the eye is within 'ember_far' tiles. 'works': 'max' is the most dust and chips at once, 'dust_rate' the puffs of dust a second at one busy works. Placeholders until Daniel approves them. The plumes and the crews are placed over a few frames, about 'fx_frame_ms' of work in each (studio QA of C2, 2026-12-18: in one frame after a 1586 redraw it held the picture up to 127 ms).",
       "max": 900,
       "ash_max": 700,
       "near": 14,
@@ -1979,7 +1981,8 @@
       "works": {
         "max": 620,
         "dust_rate": 2.6
-      }
+      },
+      "fx_frame_ms": 5
     },
     "crowd": {
       "about": "Crowds that follow the city in the 3D view (docs/VISTA_PLAN.md, A4), the isometric view's rules (docs/FX_PLAN.md, stage 2). From the turn's state.crowd: 'market' is the share of those out drawn to the stalls when the market's pull is full; 'wharf' the share drawn to the piers when the fleets come home, 'wharf_base' a few always there by day. 'night' is the share of the crowd out at night; 'gloom' the share out when the city is at its unhappiest, at contentment 'sad' or below, and everyone out at 'glad' or above. 'spot_r' is how far round a stall, pier, shed or crane its crowd mills, 'ship_r' round a ship moored at a pier, in tiles. 'trips' is how many walks across town set out a frame. Rain sends people in by weather.rain.go_in. Placeholders until Daniel approves them. Going in at dusk, as on the isometric page: a few steps to the nearest door and a fade. A door is a street tile beside a building whose sprite matches 'doors' and that stands (no ruin, burnt house or site); it is looked for within 'door_r' steps, 'in_trips' searches a frame. She walks there 'go_in_hurry' times her pace and is in after 'go_in_s' seconds at most, or 'go_in_turn' of the turn if that is shorter (at the stream's pace the night lasts about three seconds), wherever she is by then; she fades out, and in again in the morning at the same door, over 'fade_s' seconds.",
@@ -2063,11 +2066,12 @@
       }
     },
     "wet": {
-      "about": "Wet roofs and streets (docs/VISTA_PLAN.md, B7): under rain what faces the sky goes darker by up to 'roof' (the city's blocks: roofs, tops of walls, stalls) and 'ground' (the streets and blocks of earth; never the sea). It wets in about 'wet_s' seconds as a squall builds and dries at 1/'dry_s' a second after it.",
+      "about": "Wet roofs and streets (docs/VISTA_PLAN.md, B7): under rain what faces the sky goes darker by up to 'roof' (the city's blocks: roofs, tops of walls, stalls) and 'ground' (the streets and blocks of earth; never the sea). A squall of 'full' of the hardest rain soaks the town through; it wets in about 'wet_s' seconds as a squall builds and dries at 1/'dry_s' a second after it, so the town is seen drying after the rain has stopped (studio QA of B7, 2026-12-18, finding 5: it was never wetter than the rain, so never seen drying).",
       "roof": 0.3,
       "ground": 0.15,
       "wet_s": 2,
-      "dry_s": 8
+      "dry_s": 30,
+      "full": 0.5
     }
   }
 }
