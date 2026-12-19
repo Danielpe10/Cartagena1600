@@ -1183,7 +1183,7 @@
       "about": "The trench of pipes: casks in a row, filled with earth. Colours are the barrels'."
     },
     "ruin": {
-      "about": "A ruin, by what it was (studio QA, 2026-12-16): the walls in the building's own colour (the rule's 'body'), broken to uneven heights, soot at the tops, a burnt floor, fallen stones. 'tall' for two floors; 'has' adds what the sprite still shows: front (a church's front and bell gable whole), arches, millstone, wheel. Rebuilt 2026-12-17 (Daniel: 'just like stacks', then 'too clean to be ruins'): the wall is one broken line, and it is burnt. 'burn' says how far towards 'soot' the wall's own colour goes: 'grime' everywhere, 'patch' in stained patches, 'smoked' on the upper part, 'charred' along the broken top; over each window hole the fire's mark runs up the wall, and charred timbers lie on the floor. burn.was (plan B4): a ruin's walls are its own house's colour, first taken this share of the way to soot. Raised 0.35 → 0.7 (Daniel, 2026-12-19, on studio QA's finding 4 that the pale blue ruins read clean: 'darken the ruins toward soot'); with the grime the lower wall comes to about 0.75, short of a burnt house's 0.85, so a ruin keeps its house's hue; the smoked upper part (about 0.84) and the charred top (about 0.96) are as dark as a burnt house or darker (studio QA, 2026-12-19).",
+      "about": "A ruin, by what it was (studio QA, 2026-12-16): the walls in the building's own colour (the rule's 'body'), broken to uneven heights, soot at the tops, a burnt floor, fallen stones. 'tall' for two floors; 'has' adds what the sprite still shows: front (a church's front and bell gable whole), arches, millstone, wheel. Rebuilt 2026-12-17 (Daniel: 'just like stacks', then 'too clean to be ruins'): the wall is one broken line, and it is burnt. 'burn' says how far towards 'soot' each part of the wall goes, every share read from the building's own colour: 'was' the plain wall, 'patch' in stained patches, 'smoked' the upper part, 'charred' the broken top, 'lick' the fire's mark that runs up the wall over each window hole; charred timbers lie on the floor. History: plan B4 took the walls from the house's colour, first 'was' (0.35) of the way to soot, with the marks as shares of that darkened colour. Daniel, 2026-12-19, on studio QA's finding 4 (the pale blue ruins read clean): 'darken the ruins toward soot', and 'was' went to 0.7; QA then found the marks at half their contrast (the charred top against a pale wall 1.6:1, was 2.5:1), as the shares of a colour already near soot left them little room. Daniel: 'bring the burn marks back from the house colour'. Now each share is read from the house's own colour: the plain wall 0.6 (darker than the 0.45 before the ruling), the top at soot; on a pale wall about 2.3:1.",
       "soot": "#3a332c",
       "floor": "#5c5348",
       "rubble": [
@@ -1199,11 +1199,11 @@
       "iron": "#2b2b2e",
       "copper": "#b0683a",
       "burn": {
-        "grime": 0.16,
-        "patch": 0.38,
-        "smoked": 0.48,
-        "charred": 0.85,
-        "was": 0.7
+        "was": 0.6,
+        "patch": 0.75,
+        "smoked": 0.82,
+        "charred": 1.0,
+        "lick": 0.95
       }
     },
     "ruintower": {

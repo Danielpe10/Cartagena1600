@@ -821,7 +821,7 @@ function sooted(col, k) {                                            // a colour
 }
 function buildRuin(p, H, rule) {                                    // what is left of a building: its own walls in its own colour, broken; rule.has adds what its picture still shows
   const P = VOX.props.ruin, e = 0.1, x0 = p.c + e, x1 = p.c + p.w - e, z0 = p.r + e, z1 = p.r + p.d - e, t = (P.wall_blocks || 1) * B, has = rule.has || [];
-  const key = p.sprite + ':' + p.c + ',' + p.r, top = snapB(H * (rule.tall ? 0.95 : 0.8)), was = wasWall(p), col = was ? sooted(was, ((P.burn || {}).was == null ? 0.35 : P.burn.was)) : rule.body || '#8f8676', cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;   // its own house's colour, already part burnt (a pale blue wall with only the grime on it read as clean)
+  const key = p.sprite + ':' + p.c + ',' + p.r, top = snapB(H * (rule.tall ? 0.95 : 0.8)), was = wasWall(p), col = was || rule.body || '#8f8676', cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;   // its own house's colour; every part of the wall is that colour taken its own share of the way to soot (burn)
   box(x0, 0, z0, x1, B * 0.25, z1, P.floor);                        // the burnt floor
   const front = has.includes('front');
   /* The walls (Daniel, 2026-12-17: "ruins look way too weird just like stacks"). They were pieces half a tile wide,
@@ -851,14 +851,14 @@ function buildRuin(p, H, rule) {                                    // what is l
       // patches more; the upper part is smoked darker, and the broken top is charred.
       const jit = ((hash(key + 'j' + sd + ':' + (i >> 1)) % 5) - 2) * 0.012, cap = h > 2 * B ? B * 0.5 : 0, patch = hash(key + 'p' + sd + ':' + (i >> 2)) % 4 === 0;
       const put = (y0, y1, j, col2) => { if (y1 > y0) { if (ax) box(a, y0, c0, b, y1, c1, col2, j); else box(c0, y0, a, c1, y1, b, col2, j); } };
-      const grime = G.grime == null ? 0.16 : G.grime, mid = cap ? Math.max(B, snapB((h - cap) * (0.45 + 0.2 * noise(sd + 7, u * len)))) : h;
-      put(0, mid, jit, sooted(col, patch ? (G.patch == null ? 0.38 : G.patch) : grime));
-      put(mid, h - cap, jit, sooted(col, G.smoked == null ? 0.48 : G.smoked));
-      if (cap) put(h - cap, h, jit, sooted(col, G.charred == null ? 0.85 : G.charred));
+      const mid = cap ? Math.max(B, snapB((h - cap) * (0.45 + 0.2 * noise(sd + 7, u * len)))) : h;   // each share read from the house's own colour, so a mark keeps its step (Daniel, 2026-12-19)
+      put(0, mid, jit, sooted(col, patch ? (G.patch ?? 0.75) : (G.was ?? 0.6)));
+      put(mid, h - cap, jit, sooted(col, G.smoked ?? 0.82));
+      if (cap) put(h - cap, h, jit, sooted(col, G.charred ?? 1));
       if (sd < 2 && i % 4 === 2 && i < n - 1 && h >= 4.5 * B && !(front && sd === 0)) for (let y = 2 * B; y + 2.5 * B <= h; y += 4 * B) {   // a window hole, on the two faces the eye sees
         if (ax) box(a + B * 0.1, y, c1, b - B * 0.1, y + 1.5 * B, c1 + 0.02, P.soot); else box(c1, y, a + B * 0.1, c1 + 0.02, y + 1.5 * B, b - B * 0.1, P.soot);
         const lick = Math.min(h - cap, y + 3 * B);                                                // where the fire came out of the window and up the wall
-        if (lick > y + 1.5 * B) { if (ax) box(a - B * 0.1, y + 1.5 * B, c1, b + B * 0.1, lick, c1 + 0.015, sooted(col, 0.8)); else box(c1, y + 1.5 * B, a - B * 0.1, c1 + 0.015, lick, b + B * 0.1, sooted(col, 0.8)); }
+        if (lick > y + 1.5 * B) { if (ax) box(a - B * 0.1, y + 1.5 * B, c1, b + B * 0.1, lick, c1 + 0.015, sooted(col, G.lick ?? 0.95)); else box(c1, y + 1.5 * B, a - B * 0.1, c1 + 0.015, lick, b + B * 0.1, sooted(col, G.lick ?? 0.95)); }
       }
     }
   });
