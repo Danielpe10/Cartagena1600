@@ -1134,7 +1134,7 @@ def import_only_goods(era=None) -> list:
 def price_bounds(good: str):
     """(floor, ceiling) of a good's price in the plaza: base x PRICE_FLOOR_MULT, base x its PRICE_CEIL_<GOOD> or the
     default. The gates and a house's memory read it here; the market keeps its own table of the same bounds
-    (market.py, _clamp_price); tests/test_agent_behaviour.py holds the two equal."""
+    (market.py, _clamp_price); tests/agents/test_agent_behaviour.py holds the two equal."""
     from c1600.sim import config
     base = BASE_PRICES[good]
     return base * config.PRICE_FLOOR_MULT, base * getattr(config, "PRICE_CEIL_" + good.upper(), config.PRICE_CEIL_MULT)

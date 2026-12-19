@@ -31,7 +31,7 @@ The art side is a complete loop. The simulation side has good instruments and no
 - **One verb table and the same gates** for agents, rule-driven houses and the Governor (`agent_actions.VERBS`).
 - **A token budget per briefing**, kept by a test.
 - **A score sheet with a code version** (`tools/agent_eval.py`), so two sheets can be compared.
-- **Guardrail tests** for speech and the chronicle (`tests/test_guardrails.py`).
+- **Guardrail tests** for speech and the chronicle (`tests/whole/test_guardrails.py`).
 
 These are the right instruments. Steps 0-6 put them to work.
 
@@ -77,7 +77,7 @@ Art sheets are large and reviewed by eye, not by the tests. They can keep going 
 | Item | Where |
 |---|---|
 | `sim.save(path)` and `SimEngine.load(path)` | `c1600/sim/worldstate.py`; the file is a JSON header line (turn, seed, code version, checksum of the body) and the body |
-| Save at 20, load, run 10 = 30 turns straight, turn log for turn log | `tests/test_worldstate.py` |
+| Save at 20, load, run 10 = 30 turns straight, turn log for turn log | `tests/core/test_worldstate.py` |
 | Agents' standing orders and the cast survive a save | same file |
 | A second world built, run, saved or loaded in the same process does not change the first | same file |
 | The same seed gives the same full log in another process | same file |
@@ -100,7 +100,7 @@ Art sheets are large and reviewed by eye, not by the tests. They can keep going 
 | The module said a missing piece of module state fails the tests; it does not | The claim is removed. A test checks each listed piece is restored; a missing one can only be found by review until step 2 |
 | `load()` left other worlds' orders in the table | Partly. Load drops an order only when a loaded building took its id; a test covers that. The orders of another world still alive stay: there is one order table per process until step 2 (`crew/ACKNOWLEDGED.md`, K4) |
 | Header not checked against the body; raw errors on bad files | Fixed after the second review. The body's checksum, and the header's turn, seed and house count, are compared with the world loaded. Every bad file tried (empty, cut, edited, a header that is not an object, a body that is not a saved world) raises `ValueError`; a test holds each |
-| The tests wrote to `logs/` | Fixed for `tests/test_worldstate.py` and `tools/golden.py`. `tests/test_sim.py` still writes `logs/_test_decisions.jsonl` |
+| The tests wrote to `logs/` | Fixed for `tests/core/test_worldstate.py` and `tools/golden.py`. `tests/whole/test_sim.py` still writes `logs/_test_decisions.jsonl` |
 | False or stale statements in this document | Corrected above, and again after the second review |
 
 **The second review** (`docs/reviews/2026-12-03_c16-qa_step1-fixes-recheck.md`, verdict AMBER) found three parts of the fix that no test protected, one test line that did nothing, and the overclaims corrected in the table above. Done since: a test for house IDs when another world is built beside or a world is loaded; a test that load puts the world's counters in use and drops leftover orders; the golden test now sets the cast and an order itself and checks the run ignores both; `agent_actions.options()` puts the real world's counters back in use; the player ID base is imported, not repeated as a number. Each new test fails when its defect is put back.

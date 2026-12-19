@@ -51,7 +51,7 @@ back), `season=dry|rainy`, `rain=0..1`, `day=0..1` (0.95 is night), `music=0`, `
 
 Checks, all of which passed at the last commit:
 - `python tools/voxel/voxel.py check` (the look data can be built as written).
-- `python -m pytest tests/test_voxel_kit.py tests/test_structure.py -q` (7 tests; needs Python 3.12).
+- `python -m pytest tests/view/test_voxel_kit.py tests/whole/test_structure.py -q` (7 tests; needs Python 3.12).
 - `python tools/qa/shots3d.py <base> <out_dir> [views]` takes the fixed pictures in software, in the dry
   light, with a 4096 shadow map; a view takes about a minute.
 - `node tools/qa/fps3d.mjs <base> quick <out_dir>` reads the frame time on the machine's own graphics chip.
