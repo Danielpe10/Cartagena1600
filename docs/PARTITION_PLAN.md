@@ -64,14 +64,15 @@ Two steps move many files at once (1b the tests, 3 the documents). Each collides
 - Convert the slowest 30 tests, not all of them.
 - A test that sets its own seed, scenario or config stays as it is.
 
-**1d. CI by area.** In `.github/workflows/tests.yml`:
+**1d. CI by area.** *Built 2026-12-19 (`tools/ci_areas.py` holds the rules; `tests/whole/test_ci_areas.py` tests them). Its first run, with all four suites side by side: core 1.4 minutes, agents 0.8, view 0.9, whole 2.8, lint and ontology 0.9; about 3 minutes from start to finish, against about 7 for the single job before. `whole` is the longest because it holds `test_sim.py`. `pytest-xdist` is not used in CI yet.* In `.github/workflows/tests.yml`:
 
 | A pull request touches | Runs |
 |---|---|
 | core | core, agents, view, whole |
 | agents only | agents, whole |
 | view only | view, whole |
-| documents only | lint and the document-link check (phase 3) |
+| documents only | two layout tests (`test_guardrails.py`, `test_areas.py`); no lint. The document-link check of phase 3 joins them |
+| a file no rule names (CI, requirements, `tests/conftest.py`, a new folder) | everything |
 | push to `main` | everything, slow tests included |
 
 - One first job works out the changed areas; the suites are jobs with an `if`. One last job, the only required check, passes when every job that ran passed. A required check that is skipped by a path filter would block the merge.
