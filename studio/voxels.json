@@ -1183,7 +1183,7 @@
       "about": "The trench of pipes: casks in a row, filled with earth. Colours are the barrels'."
     },
     "ruin": {
-      "about": "A ruin, by what it was (studio QA, 2026-12-16): the walls in the building's own colour (the rule's 'body'), broken to uneven heights, soot at the tops, a burnt floor, fallen stones. 'tall' for two floors; 'has' adds what the sprite still shows: front (a church's front and bell gable whole), arches, millstone, wheel. Rebuilt 2026-12-17 (Daniel: 'just like stacks', then 'too clean to be ruins'): the wall is one broken line, and it is burnt. 'burn' says how far towards 'soot' the wall's own colour goes: 'grime' everywhere, 'patch' in stained patches, 'smoked' on the upper part, 'charred' along the broken top; over each window hole the fire's mark runs up the wall, and charred timbers lie on the floor. burn.was (plan B4): a ruin's walls are its own house's colour, first taken this share of the way to soot.",
+      "about": "A ruin, by what it was (studio QA, 2026-12-16): the walls in the building's own colour (the rule's 'body'), broken to uneven heights, soot at the tops, a burnt floor, fallen stones. 'tall' for two floors; 'has' adds what the sprite still shows: front (a church's front and bell gable whole), arches, millstone, wheel. Rebuilt 2026-12-17 (Daniel: 'just like stacks', then 'too clean to be ruins'): the wall is one broken line, and it is burnt. 'burn' says how far towards 'soot' the wall's own colour goes: 'grime' everywhere, 'patch' in stained patches, 'smoked' on the upper part, 'charred' along the broken top; over each window hole the fire's mark runs up the wall, and charred timbers lie on the floor. burn.was (plan B4): a ruin's walls are its own house's colour, first taken this share of the way to soot. Raised 0.35 → 0.7 (Daniel, 2026-12-19, on studio QA's finding 4 that the pale blue ruins read clean: 'darken the ruins toward soot'); still short of a burnt house's 0.85, so a ruin keeps its house's hue.",
       "soot": "#3a332c",
       "floor": "#5c5348",
       "rubble": [
@@ -1203,7 +1203,7 @@
         "patch": 0.38,
         "smoked": 0.48,
         "charred": 0.85,
-        "was": 0.35
+        "was": 0.7
       }
     },
     "ruintower": {
