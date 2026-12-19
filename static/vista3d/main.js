@@ -2084,7 +2084,7 @@ function applyState(s, first) {
   seasonForced = forced === 'dry' || forced === 'rainy' ? forced : '';
   seasonRainy = (W.season || 1) >= (VOX.light.rainy_from || 3); squalls = W.rain || [];
   pickLight(first);
-  spreadFx(s);
+  if (!reloading) spreadFx(s);                                     // a turn that changes the map: the redraw's own run places them, on the new town (studio QA recheck of C2: the turn's run read the old town, and the work was done twice)
   online = true; renderHud(); renderTurn(s);
   takeThoughts(s.thoughts);
 }
@@ -2118,9 +2118,10 @@ function pickFollowed(now) {
     if (first) {                                                    // the first one is a cut: the eye comes down to the street
       controls.target.set(next.x, 0.6, next.z);
       camera.position.copy(controls.target).addScaledVector(new THREE.Vector3(1, C.height || 0.7, 1).normalize(), C.distance || 11);
-      glide = null;
+      glide = null; swing = null;
     } else {                                                        // after that the eye glides to the next one, however far (Daniel, 2026-12-16), rising over the roofs on the way
       const dist = Math.hypot(next.x - controls.target.x, next.z - controls.target.z);
+      swing = null; hiddenFor = 0;                                  // a glide and a swing at once lost the eye its distance: the swing threw away the glide's lift, the glide took it off again (studio QA recheck of B5, 2026-12-19: 11 tiles down to 3)
       glide = { x: controls.target.x, z: controls.target.z, t0: now, lift: 0,
                 dur: Math.max(C.glide_min_s || 1.2, Math.min(C.glide_max_s || 6, dist / (C.glide_speed || 30))) * 1000,
                 arc: Math.min(C.glide_lift_max || 60, dist * (C.glide_lift || 0.3)) };
@@ -2833,19 +2834,29 @@ function treePath(tree, from) { const out = []; for (let cur = from; cur !== tre
 function* bayMaker() {                                               // once a map: the water the boats may cross, the harbour, the course in, the berths, the moorings. In three steps (a redraw takes a frame for each); the boats sail the old bay until the new one is made
   if (!BOATS_ON || !PLAN || SHEET) { boats.length = 0; wakes.length = 0; bay = null; return; }
   const K = BK(), N = COLS * ROWS, shore = new Uint8Array(N).fill(255), BRIDGE = 11;
+  // the work is cut wherever it has taken bay.frame_ms (studio QA recheck of C2, 2026-12-19: its first step held a
+  // frame 89 to 197 ms in the first turns of a 1586 run); each cut is a frame of its own in the redraw
+  const slice = K.frame_ms || 8; let tY = performance.now();
+  const due = () => { if (performance.now() - tY < slice) return false; return true; };
   let q = [];
   for (let i = 0; i < N; i++) if (TG[i] !== T.WATER && TG[i] !== BRIDGE) { shore[i] = 0; q.push(i); }
   const D8 = DIRS4.concat([[1, 1], [1, -1], [-1, 1], [-1, -1]]);
   for (let d = 1; d <= 46 && q.length; d++) {                         // steps from the nearest land, by turns 4 and 8 ways (as the isometric page)
-    const nx = [];
-    for (const i of q) { const c = i % COLS, r = (i / COLS) | 0; for (const [dc, dr] of (d % 2 ? DIRS4 : D8)) { const cc = c + dc, rr = r + dr, n = rr * COLS + cc; if (cc < 0 || rr < 0 || cc >= COLS || rr >= ROWS || shore[n] !== 255) continue; shore[n] = d; nx.push(n); } }
+    const nx = [], dirs = d % 2 ? DIRS4 : D8;
+    for (let k = 0; k < q.length; k++) {
+      const i = q[k], c = i % COLS, r = (i / COLS) | 0;
+      for (const [dc, dr] of dirs) { const cc = c + dc, rr = r + dr, n = rr * COLS + cc; if (cc < 0 || rr < 0 || cc >= COLS || rr >= ROWS || shore[n] !== 255) continue; shore[n] = d; nx.push(n); }
+      if ((k & 4095) === 4095 && due()) { yield; tY = performance.now(); }
+    }
     q = nx;
+    if (due()) { yield; tY = performance.now(); }
   }
-  yield;
+  yield; tY = performance.now();
   const sea = bayGrid(N), shipSea = bayGrid(N), occ = bayGrid(N), deep = K.ship_deep || 6;
   for (let i = 0; i < N; i++) { sea[i] = TG[i] === T.WATER && shore[i] >= (K.shore || 3) ? 1 : 0; shipSea[i] = sea[i] && shore[i] >= deep ? 1 : 0; }
   const block = (grid, c0, r0, c1, r1) => { for (let r = Math.max(0, r0); r <= Math.min(ROWS - 1, r1); r++) for (let c = Math.max(0, c0); c <= Math.min(COLS - 1, c1); c++) grid[r * COLS + c] = 0; };
   const mClear = K.clear_placed == null ? 2 : K.clear_placed, mShip = K.ship_clear_placed == null ? 3 : K.ship_clear_placed;
+  if (due()) { yield; tY = performance.now(); }
   for (const p of MAP.placements || []) {                             // piers, moored ships: steer round them (a boat is drawn at its true length here, so a tile more than the isometric page keeps)
     const sp = SPR[p.sprite]; if (!sp || sp.kind === 'people') continue;
     const c0 = Math.floor(p.c), r0 = Math.floor(p.r), c1 = Math.ceil(p.c + (p.w || 1)) - 1, r1 = Math.ceil(p.r + (p.d || 1)) - 1;
@@ -2853,6 +2864,7 @@ function* bayMaker() {                                               // once a m
     block(sea, c0 - mClear, r0 - mClear, c1 + mClear, r1 + mClear); block(shipSea, c0 - mShip, r0 - mShip, c1 + mShip, r1 + mShip);
   }
   for (let i = 0; i < N; i++) if (TG[i] === BRIDGE) { const c = i % COLS, r = (i / COLS) | 0; block(sea, c - 4, r - 4, c + 4, r + 4); block(shipSea, c - 6, r - 6, c + 6, r + 6); }
+  if (due()) { yield; tY = performance.now(); }
   { const open = bayGrid(N), q2 = new Int32Array(N); let qh = 0, qt = 0;   // a ship's water is only what joins the open sea at the map's edge (a deep pool shut in by the piers is not)
     for (let i = 0; i < N; i++) { const c = i % COLS, r = (i / COLS) | 0; if (shipSea[i] && (c === 0 || r === 0 || c === COLS - 1 || r === ROWS - 1)) { open[i] = 1; q2[qt++] = i; } }
     while (qh < qt) { const cur = q2[qh++], cc = cur % COLS, cr = (cur / COLS) | 0; for (const [dc, dr] of DIRS4) { const nc = cc + dc, nr = cr + dr, n = nr * COLS + nc; if (nc < 0 || nr < 0 || nc >= COLS || nr >= ROWS || open[n] || !shipSea[n]) continue; open[n] = 1; q2[qt++] = n; } }

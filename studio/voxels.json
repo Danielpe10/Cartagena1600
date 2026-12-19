@@ -2005,7 +2005,7 @@
       "fade_s": 0.5
     },
     "boats": {
-      "about": "The bay's boats (docs/VISTA_PLAN.md, A5; the isometric page's numbers, docs/FX_PLAN.md stage 2). 'kinds' are the small boats; each crosses the bay at 'speed' tiles a second (a third more in a full wind) to open water within 'range' tiles of the harbour, at least 'clear' steps from it and 'shore' tiles off the land, and waits 'wait' seconds between; 'gap' tiles apart, and never closer than 'hull_pad' tiles hull to hull; 'clear_placed' tiles off a pier or a moored ship. From 'home_at' of the turn's day to 'out_at', and when the rain is over 'rain_home', each lies at its own mooring. A ship (a fleet home) sails in from 'lead_in' tiles beyond the map's edge at 'ship_speed', turning at most 'ship_turn' radians a second, keeping 'ship_deep' tiles off the land and 'ship_clear_placed' off what is placed; at most 'ship_max' at once; she stays 'ship_stay_s' seconds at her berth, then sails out. The small boats' moorings and errands keep 'lane_clear' tiles off her course in and 'berth_clear' off a berth; a second berth lies 'berth_apart' off the course. 'wake': pieces every 'every' tiles sailed (a ship 'every_ship'), spreading at 'spread' (a ship 'spread_ship') tiles a second, 'strength' how bright (a small boat's 'small' times that), 'life' (a ship 'life_ship') the seconds a piece lasts. 'lantern': the light a boat's lantern throws on the water by night, 'pool' tiles across (a ship 'pool_ship'), 'glow' how bright. Colours of the boats in 'ships'. ?boats=0: none; ?ship=1|2: a ship comes in now.",
+      "about": "The bay's boats (docs/VISTA_PLAN.md, A5; the isometric page's numbers, docs/FX_PLAN.md stage 2). 'kinds' are the small boats; each crosses the bay at 'speed' tiles a second (a third more in a full wind) to open water within 'range' tiles of the harbour, at least 'clear' steps from it and 'shore' tiles off the land, and waits 'wait' seconds between; 'gap' tiles apart, and never closer than 'hull_pad' tiles hull to hull; 'clear_placed' tiles off a pier or a moored ship. From 'home_at' of the turn's day to 'out_at', and when the rain is over 'rain_home', each lies at its own mooring. A ship (a fleet home) sails in from 'lead_in' tiles beyond the map's edge at 'ship_speed', turning at most 'ship_turn' radians a second, keeping 'ship_deep' tiles off the land and 'ship_clear_placed' off what is placed; at most 'ship_max' at once; she stays 'ship_stay_s' seconds at her berth, then sails out. The small boats' moorings and errands keep 'lane_clear' tiles off her course in and 'berth_clear' off a berth; a second berth lies 'berth_apart' off the course. 'wake': pieces every 'every' tiles sailed (a ship 'every_ship'), spreading at 'spread' (a ship 'spread_ship') tiles a second, 'strength' how bright (a small boat's 'small' times that), 'life' (a ship 'life_ship') the seconds a piece lasts. 'lantern': the light a boat's lantern throws on the water by night, 'pool' tiles across (a ship 'pool_ship'), 'glow' how bright. Colours of the boats in 'ships'. ?boats=0: none; ?ship=1|2: a ship comes in now. The bay is worked out over several frames when the map changes, cut wherever it has taken 'frame_ms' (studio QA recheck of C2, 2026-12-19).",
       "kinds": [
         "canoa",
         "barca_pesca",
@@ -2063,14 +2063,15 @@
         "drag": 1.6,
         "size": 1.0,
         "life": 5.5
-      }
+      },
+      "frame_ms": 8
     },
     "wet": {
-      "about": "Wet roofs and streets (docs/VISTA_PLAN.md, B7): under rain what faces the sky goes darker by up to 'roof' (the city's blocks: roofs, tops of walls, stalls) and 'ground' (the streets and blocks of earth; never the sea). A squall of 'full' of the hardest rain soaks the town through; it wets in about 'wet_s' seconds as a squall builds and dries at 1/'dry_s' a second after it, so the town is seen drying after the rain has stopped (studio QA of B7, 2026-12-18, finding 5: it was never wetter than the rain, so never seen drying).",
+      "about": "Wet roofs and streets (docs/VISTA_PLAN.md, B7): under rain what faces the sky goes darker by up to 'roof' (the city's blocks: roofs, tops of walls, stalls) and 'ground' (the streets and blocks of earth; never the sea). A squall of 'full' of the hardest rain soaks the town through; it wets in about 'wet_s' seconds as a squall builds and dries at 1/'dry_s' a second after it, so the town is seen drying after the rain has stopped (studio QA of B7, 2026-12-18, finding 5: it was never wetter than the rain, so never seen drying). 'dry_s' 15, not 30 (studio QA recheck, 2026-12-19: at 30 a squall's wet carried into the next dry turn, roofs 10 to 13% darker under the dry sun).",
       "roof": 0.3,
       "ground": 0.15,
       "wet_s": 2,
-      "dry_s": 30,
+      "dry_s": 15,
       "full": 0.5
     }
   }
