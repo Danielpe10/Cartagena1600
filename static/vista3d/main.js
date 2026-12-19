@@ -1853,6 +1853,7 @@ function updatePeople() {
 
 function makePerson(kind, name) {
   const P = VOX.people, cols = P[kind] || P.default, skin = P.skin[hash(name) % P.skin.length];
+  if (!Array.isArray(cols)) return makeSeller(cols);                // a figure with a look of her own (voxels.json, people.<sprite>)
   const h = VOX.scale.person_height, g = new THREE.Group(), parts = partsOut = [];
   const legH = 0.40 * h, bodyH = 0.36 * h, headH = 0.20 * h;
   // pivots: a limb hangs from its joint, so a swing turns it about the hip or the shoulder
@@ -1866,6 +1867,45 @@ function makePerson(kind, name) {
   g.add(part(0.2 * h, headH, 0.19 * h, skin, top + headH));
   if (cols[2]) { g.add(part(0.34 * h, 0.03 * h, 0.32 * h, cols[2], top + headH + 0.03 * h)); g.add(part(0.2 * h, 0.08 * h, 0.19 * h, cols[2], top + headH + 0.11 * h)); }
   g.userData = { hipL, hipR, shL, shR, parts, top: top + headH + 0.12 * h };
+  return g;
+}
+
+/* A woman of the market in her own look (plan B1; studio/voxels.json, people.maria_mulata, from her approved concept
+   with QA's fixes, 2026-12-18): a long dress over the legs, short sleeves, a coral necklace, hair pulled back in a
+   bun, a flat basket of fruit and flowers on her head steadied with her left hand, a clay jug at her right hip. Her
+   colours are her entry's, skin included, not the name's. The face is left plain, as every box person's is. */
+function makeSeller(L) {
+  const h = VOX.scale.person_height, g = new THREE.Group(), parts = partsOut = [], at = (o, x, z) => { o.position.x = x * h; o.position.z = z * h; return o; };
+  const legH = 0.40 * h, bodyH = 0.36 * h, headH = 0.20 * h, top = legH + bodyH, crown = top + headH, dress = L.dress, skin = L.skin;
+  const hipL = new THREE.Group(), hipR = new THREE.Group(), shL = new THREE.Group(), shR = new THREE.Group();
+  hipL.position.set(-0.07 * h, legH, 0); hipR.position.set(0.07 * h, legH, 0);
+  for (const hp of [hipL, hipR]) hp.add(part(0.11 * h, legH - 0.05 * h, 0.12 * h, dress, 0), part(0.1 * h, 0.05 * h, 0.14 * h, skin, -(legH - 0.05 * h)));   // the hem's swing, and bare feet under it
+  shL.position.set(-0.19 * h, top - 0.02 * h, 0); shR.position.set(0.19 * h, top - 0.02 * h, 0);
+  for (const sh of [shL, shR]) sh.add(part(0.1 * h, 0.11 * h, 0.11 * h, dress, 0), part(0.085 * h, 0.23 * h, 0.095 * h, skin, -0.11 * h));   // short sleeves, bare arms
+  shL.rotation.z = 0.18;                                             // the left hand up at the basket's rim (held there: userData.holdL)
+  shR.rotation.z = 0.12;                                             // the right arm round the jug
+  g.add(hipL, hipR, shL, shR,
+    part(0.28 * h, bodyH, 0.17 * h, dress, top),                     // bodice
+    part(0.34 * h, legH - 0.03 * h, 0.24 * h, dress, legH + 0.02 * h),   // the skirt, to the ankle
+    part(0.2 * h, headH, 0.19 * h, skin, crown),
+    part(0.205 * h, 0.03 * h, 0.195 * h, L.coral, top + 0.015 * h),  // the necklace round the neck
+    at(part(0.04 * h, 0.04 * h, 0.02 * h, L.bead || dress, top - 0.015 * h), 0, 0.09),
+    part(0.17 * h, 0.03 * h, 0.16 * h, L.pad || dress, crown + 0.03 * h),   // the rolled cloth the basket rests on (dark hair there read as a visor under a brim)
+    // hair pulled back: the sides, the back, a bun
+    at(part(0.21 * h, 0.09 * h, 0.13 * h, L.hair, crown), 0, -0.035),
+    at(part(0.205 * h, 0.1 * h, 0.04 * h, L.hair, crown), 0, -0.085),
+    at(part(0.09 * h, 0.08 * h, 0.07 * h, L.hair, crown - 0.02 * h), 0, -0.13));
+  const B = crown + 0.08 * h;                                        // the basket's rim
+  g.add(at(part(0.3 * h, 0.05 * h, 0.22 * h, L.basket, B), 0, -0.02),   // no wider than her head in front, so its shadow keeps off her face
+    at(part(0.1 * h, 0.03 * h, 0.09 * h, L.leaves, B + 0.03 * h), -0.03, -0.07),
+    at(part(0.11 * h, 0.05 * h, 0.08 * h, L.fruit, B + 0.05 * h), -0.06, 0.03),        // a papaya cut open
+    at(part(0.15 * h, 0.07 * h, 0.08 * h, L.fruit_skin, B + 0.07 * h), 0.05, -0.05),   // and a whole one
+    at(part(0.055 * h, 0.06 * h, 0.055 * h, L.flowers, B + 0.06 * h), 0.1, 0.05),
+    at(part(0.055 * h, 0.06 * h, 0.055 * h, L.flowers, B + 0.06 * h), -0.1, -0.09),
+    at(part(0.055 * h, 0.05 * h, 0.055 * h, L.flowers, B + 0.05 * h), 0.02, 0.06));
+  g.add(at(part(0.13 * h, 0.15 * h, 0.13 * h, L.jug, legH + 0.1 * h), 0.27, -0.02),     // the jug at her hip, against the dress
+    at(part(0.06 * h, 0.04 * h, 0.06 * h, L.jug, legH + 0.14 * h), 0.27, -0.02));
+  g.userData = { hipL, hipR, shL, shR, parts, top: B + 0.08 * h, holdL: Math.PI, holdR: 0, stride: 0.4 };
   return g;
 }
 
@@ -2216,6 +2256,7 @@ const vOff = new THREE.Vector3(), vEye = new THREE.Vector3();
 const SIGHT_OFF = Q.get('sight') === '0';                           // ?sight=0: the camera as it was, to compare
 if (Q.get('probe') === '1') window.__boxesIn = (x0, z0, x1, z1) => boxes.filter(b => b[0] < x1 && b[3] > x0 && b[2] < z1 && b[5] > z0).map(b => b.slice(0, 6).map(v => +v.toFixed(3)));   // for QA: the city's boxes over one patch of ground
 if (Q.get('probe') === '1') window.__mesh = () => ({ ground: groundMesh, city: cityMesh, mover: moverMesh, people: peopleMesh, scene, renderer, camera, sun });   // for QA: the meshes, to time what each costs
+if (Q.get('probe') === '1') window.__people = { actors, look, controls };   // for QA: the people, and the eye put on any spot, for a picture of one figure
 if (Q.get('probe') === '1') window.__redraw = async () => { const t = performance.now(); await loadMap(); return Object.assign({ all: Math.round(performance.now() - t) }, window.__rebuild); };   // for QA: one redraw of the map, timed
 if (Q.get('probe') === '1') window.__light = () => ({ day: +DAYP.toFixed(3), turn: state && state.turn, season: seasonNow, rain: +RAIN.toFixed(3), wet: +WET.toFixed(3), sunset: +SUNSET.toFixed(3), step: sunStep, night: +NIGHT.toFixed(3), sky: '#' + scene.background.getHexString(), sun: '#' + sun.color.getHexString(), power: +sun.intensity.toFixed(3) });   // for QA: the light this moment
 if (Q.get('probe') === '1') window.__seen = () => {                  // for QA: is the followed one hidden, by three's own ray test on the drawn meshes (not the grid above)
@@ -3247,7 +3288,8 @@ function moveActor(a, dt, now, t) {
   }
   a.moving += ((moving ? 1 : 0) - a.moving) * Math.min(1, dt * 8);
   const sw = Math.sin(t * 0.009 * a.speed * 3 + a.salt) * 0.7 * a.moving, U = a.g.userData;
-  U.hipL.rotation.x = sw; U.hipR.rotation.x = -sw; U.shL.rotation.x = -sw * 0.8; U.shR.rotation.x = sw * 0.8;
+  const st = U.stride == null ? 1 : U.stride;                       // a long skirt: shorter steps
+  U.hipL.rotation.x = sw * st; U.hipR.rotation.x = -sw * st; U.shL.rotation.x = U.holdL ?? -sw * 0.8; U.shR.rotation.x = U.holdR ?? sw * 0.8;   // an arm that carries something stays put
   a.g.position.set(a.x, Math.abs(sw) * 0.03, a.z);
 }
 
