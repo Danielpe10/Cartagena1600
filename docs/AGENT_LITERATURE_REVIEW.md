@@ -40,7 +40,7 @@ A case is three things: a saved world and memory, the house to ask, and a rule t
 
 **What it does not replace.** It shows whether an agent avoids known mistakes in known situations. Whether it plays a good game over 40 turns is still the score sheet's question. The cases are the quick check before the expensive one.
 
-**Built 2026-12-15** (branch `agent-cases`): `tools/agent_cases.py`, the cases in `tests/agent_cases/cases.json`, their rules in `tests/agent_cases/README.md`, tests in `tests/test_agent_cases.py`.
+**Built 2026-12-15** (branch `agent-cases`): `tools/agent_cases.py`, the cases in `tests/agent_cases/cases.json`, their rules in `tests/agent_cases/README.md`, tests in `tests/agents/test_agent_cases.py`.
 
 - **Two sources of a moment.** A *recipe* (seed, start, turns played with the house holding) is rebuilt anywhere, so it runs in the tests. A *run* is a recorded run's last turn, from its `world_final.sav` and `memory.json`; run folders are not in git, so such a case is skipped where the run is missing.
 - **Three rules.** `no_refused` (the gates would refuse an order), `forbid` and `require` (an order fits a pattern of verb, building, good, and cut or rise).

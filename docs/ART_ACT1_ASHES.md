@@ -92,7 +92,7 @@ All of it is data in the map's world file (`ashes` block: burn seeds, stage thre
 - **Title card** (code text, Spanish): *Cartagena de Indias, 1586 · Acto I: Cenizas*.
 - **Top bar:** year and season instead of the turn number; "La ciudad en pie: 38%"; "Muralla: cimientos"; "Rescate pendiente: …" when the debt book is shown.
 - **Ticker:** rebuilding news ("Casa Aguirre levanta su tejado de nuevo").
-- **Words.** `tests/test_guardrails.py` bans "quemad…" in chronicle lines (it is there for people, not houses, but it applies to the text). Use *incendio, cenizas, arrasada, chamuscada, en ruinas, solar*.
+- **Words.** `tests/whole/test_guardrails.py` bans "quemad…" in chronicle lines (it is there for people, not houses, but it applies to the text). Use *incendio, cenizas, arrasada, chamuscada, en ruinas, solar*.
 
 ## 7. Order of work and gates
 

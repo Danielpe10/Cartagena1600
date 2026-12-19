@@ -592,7 +592,7 @@ NEEDS: dict = {
 NEEDS_LEFT_OUT: tuple = ()
 # class: need: value at base prices a turn, for the class at its usual size (its share of
 # DEMAND_SCALE_POP). Calibrated on what each class asks for today at base prices in the 1600 era
-# (tools/needs_calibrate.py prints this table and NEEDS_MIX; tests/test_needs.py holds them).
+# (tools/needs_calibrate.py prints this table and NEEDS_MIX; tests/core/test_needs.py holds them).
 NEEDS_AMOUNT: dict = {
     "poor":   {"water": 24.0, "basic_food": 601.0, "simple_clothing": 558.9, "drink": 120.0, "tobacco": 49.9},
     "middle": {"water": 12.0, "basic_food": 262.8, "good_food": 433.0, "simple_clothing": 170.3, "fine_clothing": 127.3, "drink": 72.0, "tobacco": 93.6},
@@ -1581,6 +1581,10 @@ MILITARY_PAY_MIDDLE_FRAC:   float = 0.25  # UNUSED since 2026-12-01: see WHO GET
 # Fraction of each profitable agent's net profit that flows to high strata
 # (models the merchant/owner household drawing living expenses from the casa)
 AGENT_PROFIT_HIGH_FRAC:     float = 0.25  # 25% of agent profits → owner household → high
+# Losses carried forward (engine._owner_draws): the owner draws only on a gain past the house's earlier losing turns.
+# Off: the draw is taken from every winning turn and nothing comes back on a losing one, which drains a house whose
+# income comes in lumps (a merchant's deliveries, a harvest). A switch for the study of why houses fail (2026-12-18).
+OWNER_DRAW_CARRIES_LOSSES:  bool  = False
 
 # ── WHO GETS PAID (ledger.py) ──────────────────────────────────────────────
 # Every payment that used to vanish now reaches a household stratum or a named
@@ -2025,6 +2029,13 @@ ALJIBE_PROFIT_DRAW:     float = 0.85
 # of water's usual price; what they sell is paid to the poor stratum (ledger.household).
 AGUADOR_SHARE:          float = 0.50
 AGUADOR_PRICE_MULT:     float = 2.0
+# The ships' water (aguada; Daniel, 2026-12-18, E61): on its last turn in port the fleet takes water for the run to
+# Havana, where the fleets watered again: AGUADA_WEEKS weeks for its FLEET_PEOPLE at the town's rate a head
+# (BASE_WATER_DEMAND for DEMAND_SCALE_POP a week) -- 60 units for 4,000; the town buys about 80 a turn (seed 1700, 1586 start). It buys
+# after the town, what the market left, cheapest first at each seller's ask, cisterns and carriers alike, with money
+# from abroad. It is not the town's water: no part of an obligado's duty.
+AGUADA_ON:              bool  = True
+AGUADA_WEEKS:           float = 3.0
 
 # ── Censos: the convent as lender (censos.py; PLAN_FLEET_WATER_ABASTO_CENSOS.md §5; rulings E41, E52) ──
 # A house borrows from the convent's fund against one of its buildings (CENSO <building> <pesos>). Interest without

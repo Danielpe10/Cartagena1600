@@ -10,9 +10,9 @@ slow tests, which this runs only with --all.
 
     python tools/test_fast.py                       # the quick suite (not slow), this worktree as it is on disk
     python tools/test_fast.py --all                 # the slow tests too: what GitHub's check runs
-    python tools/test_fast.py tests/test_cabildo.py -k vote
+    python tools/test_fast.py tests/core/test_cabildo.py -k vote
     python tools/test_fast.py --workers 4
-    python tools/test_fast.py tests/test_licences.py -m slow     # your own -m replaces "not slow"
+    python tools/test_fast.py tests/core/test_licences.py -m slow     # your own -m replaces "not slow"
 
 What it does: packs the files git knows of in this worktree (tracked, and untracked ones that are not ignored;
 so work not yet committed is tested, and logs/ and scriptoutputs/ are left out), streams them into a new
@@ -25,7 +25,7 @@ files and starts Docker.  If the image has no pytest-xdist (it is in requirement
 built before are without it), the container fetches it for this one run, which needs the network.
 
 The tests of one file stay in one process, in their order (`--dist loadfile`): several files keep a folder of
-their own for all their tests (tests/test_seat.py), and two processes in it read each other's saves.
+their own for all their tests (tests/view/test_seat.py), and two processes in it read each other's saves.
 A test that fails here and passes alone has met another test's leftovers: say so, do not rerun until it passes.
 `--workers 1` runs the suite in one process, in the same container, to tell the two apart.
 

@@ -27,7 +27,7 @@ Two briefs, meant to be worked in parallel on separate branches. Read the one yo
 - **State:** in memory; JSON/TXT/HTML logs in `logs/` (git-ignored)
 - **Version control:** git; trunk is `main`. Since 2026-12-03 work reaches `main` by pull request from a branch. `logs/`, `__pycache__/`, `.env` are ignored. The repository is public: no home path, Windows user name, e-mail address or key in anything committed.
 - **The crew:** seven on-call review agents in `.claude/agents/` (QA, versions, bridge, tracer, librarian, definitions, security). They report and never fix; who to call for what is in `docs/CREW.md`; their shared rules are in `crew/GUIDE.md`. Daniel's rulings and open questions are indexed in `docs/DECISIONS.md`. Before marking a pull request ready for simulation or agent code, have `c16-qa` review the branch (a draft may be opened first, so GitHub's check is the gate the review reads; Daniel, 2026-12-16).
-- **Setup and gate:** `requirements.txt` (Python 3.12; the file says how to make a `.venv` in the project root, and none is checked in, so use the interpreter your machine allows). `.github/workflows/tests.yml` runs the ontology check and the tests on every pull request to `main`. The order of the groundwork is in `docs/FOUNDATION_PLAN.md`.
+- **Setup and gate:** `requirements.txt` (Python 3.12; the file says how to make a `.venv` in the project root, and none is checked in, so use the interpreter your machine allows). `.github/workflows/tests.yml` runs the lint, the ontology check and the tests on every pull request to `main`; since 2026-12-19 it runs the test suites the change needs (`python tools/ci_areas.py` says which), and everything on a push to `main`. The order of the groundwork is in `docs/FOUNDATION_PLAN.md`.
 
 ## Key Files
 | File | Role |
@@ -55,7 +55,7 @@ Two briefs, meant to be worked in parallel on separate branches. Read the one yo
 | `c1600/sim/ledger.py` | Named money flows: outside accounts `EXTERIOR` / `CORONA` / `CAMPO`, household pay; fills `turn_log["flows"]` |
 | `c1600/sim/worldstate.py` | Save and load a world: `sim.save(path)`, `SimEngine.load(path)`. State that lives in modules is listed in `_collect_module_state`; add any new one there |
 | `tools/golden.py`, `tests/golden/rule_city.json` | The golden run, checked by the tests: three runs. Two are the rule-driven city (`cartagena_1600`, seeds 1700 and 42, 40 turns). One is a scripted run (seed 1700, 30 turns) with a cast of two and 15 orders put through the gates. Each run is kept as nine headline figures plus the size of every turn-log key. A change that moves them on purpose: `python tools/golden.py --update "why"` and commit the file |
-| `tools/econ_ledger.py`, `tests/` | Call-site money tracer; pytest safety net (`python -m pytest tests -q`) |
+| `tools/econ_ledger.py`, `tests/` | Call-site money tracer; pytest safety net (`python -m pytest tests -q`), filed by area since 2026-12-18: `tests/core`, `tests/agents`, `tests/view`, `tests/whole` (`tests/README.md`). A new test goes in its area's folder |
 
 ## Running
 ```bash
@@ -129,7 +129,7 @@ Starting point was El Cid's `cerebro_cid.py` v7 (`Games/el-cid-source/cerebro/`)
 - **Balance, original diagnosis (measured Dec 2026, seed 1700, before the fixes):**
   - The city wants ~4,760 PoE of goods per turn at usual prices and can pay ~750.
   - Then, as recorded and not re-run since: total money (firms + treasury + households) fell 75k → 42k in 30 turns; 21 of 56 houses were bankrupt by turn 100.
-  - **Today the direction is the opposite.** Measured by Bruno on 2026-12-03 (`docs/reviews/2026-12-03_c16-bridge_money-stock.md`; default scenario of 56 houses, seed 1700, no cast, a free rule run): the same total rises from 78,388 at the start to 101,378 after turn 30. `money_stock()`, which also counts the housing fund and pay not yet credited, goes 78,388 → 101,945 at turn 30 → 151,291 at turn 100. 13 of 56 houses are bankrupt at turn 100, none at turn 30. Money no longer drains; houses still fail, and why is not yet known. The other bullets here were not re-measured.
+  - **Today the direction is the opposite.** Measured by Bruno on 2026-12-03 (`docs/reviews/2026-12-03_c16-bridge_money-stock.md`; default scenario of 56 houses, seed 1700, no cast, a free rule run): the same total rises from 78,388 at the start to 101,378 after turn 30. `money_stock()`, which also counts the housing fund and pay not yet credited, goes 78,388 → 101,945 at turn 30 → 151,291 at turn 100. 13 of 56 houses are bankrupt at turn 100, none at turn 30. Money no longer drains; houses still fail. Why: `docs/STUDY_HOUSE_FAILURES_2026-12-18.md` (the owner's draw on gains only; the building-material houses' thin demand; stock nobody buys). The other bullets here were not re-measured.
   - Wages are skimmed: `STRATA_SAVINGS_CAP_POOR = 400` (400 then; 20,000 since the fixes) while the wage bill is ~470/turn (1,770 at full employment); the excess goes to the treasury, so hiring never raises demand.
   - The middle stratum (30% of people) earns ~45 PoE/turn — all wages go to "poor".
   - Money leaves the loop: firm purchases from `MERCADO` (~360/turn), governor spending (~290/turn, only 25% of guards/patrols returns), overheads, bodega expansion, household purchases from `IMPORT`/`ENDOWMENT`.

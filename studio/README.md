@@ -840,7 +840,7 @@ sides still reading as a road, no visible quay edge, one prop five times.
 ### 2026-12-04 — the 1586 map layer (branch `world-1586`; not in the view)
 - Daniel took every recommendation of `docs/MAP_1586.md` (D1-D15). Built as **data, a reader and a preview**:
   `studio/maps/cartagena_real.ashes.json` (named by the world file's `ashes`), `c1600/map/ashes_layer.py` (`show`, `ground`),
-  `tests/test_ashes_layer.py`, `tools/maps/preview_ashes.py` → `docs/shots/map_1586_turn1.png`, `map_1600.png`
+  `tests/view/test_ashes_layer.py`, `tools/maps/preview_ashes.py` → `docs/shots/map_1586_turn1.png`, `map_1600.png`
   (and `*_core.png`). `ashes.NOT_BEFORE` now reads the layer's dates. No spend; nothing published.
 - Turn 1: 460 of 1678 houses, thirds 153/153/154 with half the stone core razed, no wall, empty harbour, the La
   Caleta neck with its trench, El Boquerón and two burnt galleys (markers until `ruinas-2` is published here),

@@ -21,7 +21,7 @@
 | Understand a number in the economy or a money flow | `ECON_REVIEW_FINDINGS_2026-12-01.md` (bugs, flows, era, wages; supersedes older balance notes in `CLAUDE.md`) |
 | Change the economy, or judge a change to it | `ECONOMY_JOURNAL.md` (how to write an entry, the scorecard, the scoreboard) |
 | Understand what households buy, substitutes, or why the staples run short | `ECONOMY_REVIEW_2026-12-09.md` |
-| Work on the fleet's people, water, the abasto or censos | `PLAN_FLEET_WATER_ABASTO_CENSOS.md` (plan 2026-12-16, rulings E41-E44, E52-E60; all four steps and the Fiel Ejecutor merged; water in the abasto, E60) |
+| Work on the fleet's people, water, the abasto or censos | `PLAN_FLEET_WATER_ABASTO_CENSOS.md` (plan 2026-12-16, rulings E41-E44, E52-E63; all four steps, the Fiel Ejecutor and the ships' water merged) |
 | Work on art, the map, the spectator view | `studio/README.md` (source of truth), `WORKSTREAM_ART.md` |
 | Work on the view of the city: what is built, what the 3D view still lacks of the isometric one, what comes next, the gates | `VISTA_PLAN.md` (the one plan since 2026-12-17, ruling V19: the 3D view is going to be the only view) |
 | How an effect of the isometric view was built, or the 3D view's first design and frame-rate work | `FX_PLAN.md`, `VISTA_3D_PLAN.md` (records; superseded as plans by `VISTA_PLAN.md`) |
@@ -32,6 +32,7 @@
 | Know which review agent to call (QA, versions, bridge, tracer, librarian, definitions, security) | `CREW.md`; their notes are in `docs/reviews/`; their rules in `crew/GUIDE.md` |
 | See the layers of the code, the rules between them and the known gaps | `ARCHITECTURE.md` (written 2026-12-05) |
 | Know how the tests, documents, branches and records are being split into three areas (core, agents, view) | `PARTITION_PLAN.md` (plan, 2026-12-18; nothing built) |
+| Know why houses fail, and what can be done about it | `STUDY_HOUSE_FAILURES_2026-12-18.md` (study 2026-12-18: three causes, five rulings asked; `tools/failure_probe.py`) |
 | Know what Daniel has ruled and what is still open | `DECISIONS.md` (an index; each line names its source document) |
 | Know what a worker, a unit of a good and a turn stand for | `UNITS_AND_TIME.md` (ruled 2026-12-03; the evidence is in three notes in `reviews/`) |
 
@@ -57,7 +58,7 @@
 | `HANDOFF_2026-12-10_economy.md` | Handoff of the economy work of 9–10 Dec: the PR stack and merge order, rulings, standing, next work, open items | Dated record, 2026-12-10 |
 | `NEEDS_DESIGN.md` | Needs satisfied by goods, on Victoria 3's model (E40): the scope, a draft needs table, the work N0 to N6 | Scope, 2026-12-09; not built; questions for Daniel in §7 |
 | `ECONOMY_JOURNAL.md` | The economy's journal: every change with its evidence (scorecards in `scriptoutputs/eval_econ_*.md`), the scoreboard against the targets | Living; started 2026-12-09. Write an entry for every change to the economy |
-| `PLAN_FLEET_WATER_ABASTO_CENSOS.md` | Plan: the fleet's people, water and cisterns, the abasto for any staple, censos from a convent (rulings E41-E44) | Plan, 2026-12-16; all four steps merged (PRs #95, #99, #100, #101); the Fiel Ejecutor merged 2026-12-18 (PR #105; E54-E58); the obligado in a guild ruled (E59); water the abasto's second row, with two prices (E60) |
+| `PLAN_FLEET_WATER_ABASTO_CENSOS.md` | Plan: the fleet's people, water and cisterns, the abasto for any staple, censos from a convent (rulings E41-E44) | Plan, 2026-12-16; all four steps merged (PRs #95, #99, #100, #101); the Fiel Ejecutor merged 2026-12-18 (PR #105; E54-E58); the obligado in a guild ruled (E59); water the abasto's second row, with two prices (E60, PR #107; accepted, E62); the ships' water built (E61) |
 | `ECONOMY_REVIEW_2026-12-09.md` | Review of demand: substitution, the staples, why one seller of a staple wins, licences (E38) | Written 2026-12-09; substitution and the staple works' output built (E37); licences ruled, not built |
 | `FOUNDATION_PLAN.md` | Review and plan: the project as a software factory, steps 0-6 | Written 2026-12-03. Steps 0 and 1 are on `main`. Step 1's corrections are on branch `foundation-step1-fixes` and step 4 (the crew) is on branch `crew`; neither is on `main` yet (2026-12-03). Steps 2, 3, 5 and 6 not started |
 | `WORKSTREAM_ECONOMY_REVIEW.md` | Brief and session log (Workstream A) | Open |
@@ -92,6 +93,7 @@
 | `logs/` | Run logs, `decisions.jsonl` | Git-ignored |
 | `docs/archive/` | The four April 2026 write-ups (`Cartagena1600_DevArticle_Apr2026.docx` and `_v2`, `cartagena_econ_analysis.docx` and `_v2`) and `claude-outputs/`, preview images from art sessions | Moved from the root on 2026-12-05 (`STRUCTURE.md`, phase 0). They predate the agent work |
 | `STRUCTURE.md` | Where code, data and documents live; where a new file goes; the `c1600` package and its layers; old name → new place | Read before adding a module. The layers are also in `studio/ontology.json` (`code_layout`), generated |
+| `STUDY_HOUSE_FAILURES_2026-12-18.md` | Study: which houses lose money and fail, and why (the owner's draw, the building-material houses' demand, stock nobody buys) | Study, 2026-12-18; one switch built, off; rulings asked in §8 |
 | `PARTITION_PLAN.md` | Plan: three areas in one repository. Tests and CI by area, the view on a recorded run, documents by area, branches pruned, records in a sibling repository; the large functions last | Plan 2026-12-18, ruled (C16 to C19); nothing built |
 
 ## Proposed tidy-up (not done; do it when the working tree is quiet)

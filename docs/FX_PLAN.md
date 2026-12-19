@@ -130,7 +130,7 @@ rest. Daniel listened and approved (2026-12-07).
     "busy", sent as `works_busy`). A work goes forward when its materials keep pace and its owner pays a turn of
     labour (`obras.advance`). The view sees it as the work's `turns_left` falling since the turn before.
     `last_progress` is no sign: a work opens with it set, and materials coming in alone set it (code review,
-    2026-12-14; `tests/test_ashes_view.py`).
+    2026-12-14; `tests/view/test_ashes_view.py`).
   - Only those sites work. A site whose work is waiting is quiet.
   - The crews work from dawn to dusk:
     - pale dust rises at the house's foot and drifts with the wind;

@@ -7,7 +7,7 @@ the code it names in "defined_in", then run
     python tools/build_ontology.py            # rewrite studio/ontology.json
     python tools/build_ontology.py --check    # exit 1 if the file is out of date
 
-tests/test_sim.py runs the check and the cross-file consistency rules, so the
+tests/whole/test_sim.py runs the check and the cross-file consistency rules, so the
 vocabulary cannot drift between the simulation, the agent brain and the studio.
 
 Spanish label policy: `label_es` is the game UI's name (play_server.GOOD_NAMES),

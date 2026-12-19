@@ -1,6 +1,6 @@
 # Intel and lies — spying, sold reports, claims that may be false
 
-**Status:** module built and tested (`c1600/systems/intel.py`, `tests/test_intel.py`, 16 tests). **Wired** into the engine, verbs, briefing, relations and chronicle (applied 2026-12-02; `tests/test_intel_wired.py`). The patch it was delivered as is no longer needed.
+**Status:** module built and tested (`c1600/systems/intel.py`, `tests/core/test_intel.py`, 16 tests). **Wired** into the engine, verbs, briefing, relations and chronicle (applied 2026-12-02; `tests/core/test_intel_wired.py`). The patch it was delivered as is no longer needed.
 **Part of:** Line B, piece **B10** in `docs/AGENTS_AND_WORLD.md` · **Builds on:** the letters (`c1600/systems/messages.py`) and the relationship ledger (`c1600/systems/relations.py`).
 
 ## 1. The idea in one paragraph
@@ -41,9 +41,9 @@ Failure modes to watch: floods of claims (capped at 3 a turn); a seller who pric
 ```
 git apply docs/INTEL_WIRING.patch
 python tools/build_ontology.py          # the ontology is generated from the verb table; the patch does not carry it
-python -m pytest tests -q               # 80 passed on a clean HEAD with the patch (70 before, 10 new in tests/test_intel_wired.py)
+python -m pytest tests -q               # 80 passed on a clean HEAD with the patch (70 before, 10 new in tests/core/test_intel_wired.py)
 ```
-It touches `c1600/orders/agent_actions.py`, `c1600/brain/cerebro_cartagena.py`, `c1600/sim/chronicle.py`, `c1600/sim/config.py`, `c1600/sim/engine.py`, `c1600/systems/messages.py`, `c1600/systems/relations.py`, and adds `tests/test_intel_wired.py`. If the files have moved on and it no longer applies, it can be regenerated from the table below (each change is a small anchored edit).
+It touches `c1600/orders/agent_actions.py`, `c1600/brain/cerebro_cartagena.py`, `c1600/sim/chronicle.py`, `c1600/sim/config.py`, `c1600/sim/engine.py`, `c1600/systems/messages.py`, `c1600/systems/relations.py`, and adds `tests/core/test_intel_wired.py`. If the files have moved on and it no longer applies, it can be regenerated from the table below (each change is a small anchored edit).
 
 **Where the patch differs from the design above**
 - **SPY travels with the letters**: `{"kind":"SPY","to":"<house>"}`, counted among the two messages a decision may carry. The target must be one of the houses the agent already deals with (its rivals, suppliers, clients, marriage matches), which keeps the schema small.

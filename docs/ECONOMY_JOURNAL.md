@@ -111,7 +111,7 @@ Neither has an owner yet.
 **Evidence.**
 - The scoreboard above (after the QA fixes). 18 houses failed, against 25 on `main` and 31 on PR #58. That is the cure for PR #58's extra failures. The first scorecard, before the fixes, gave 21.
 - On the 1600 start and the other rosters (seeds 1700 and 42, 100 turns, before the QA fixes): failures 16 → 13 against `main` (`default` 5 → 3 and 4 → 3; `ciudad` 3 → 2 and 4 → 4; `cartagena_1600` 0 → 1 and 0 → 0). Population ends 4 to 8% lower on `cartagena_1600` and `default`. Growth there is held by housing.
-- Tests: `tests/test_class_purses.py`, five tests:
+- Tests: `tests/core/test_class_purses.py`, five tests:
   - an empty purse buys nothing;
   - the poor do not pay for chocolate;
   - a short offer is shared within purses;
@@ -120,7 +120,7 @@ Neither has an owner yet.
 - Four tests changed:
   - The E20 contentment tests now clear the classes' purchases. They test the pooled reckoning, which is still used when `CLASS_PURSES` is off.
   - The guild test now has both members ask the floor each turn, as a member keeping it does. Before, it passed with sharing removed (QA finding 1).
-  - In `tests/test_substitution.py`, the contentment test clears the class credit too, and the after-the-luxuries test gives the high class the purse and both goods.
+  - In `tests/core/test_substitution.py`, the contentment test clears the class credit too, and the after-the-luxuries test gives the high class the purse and both goods.
 
 **Open.**
 - Half a house a seed fails before turn 100 (none on `main` or PR #58): La Casa Flamenca (turn 78 on seed 42, 80 on seed 7) and El Armador Criollo (turn 65 on seed 123), export merchants that sell nothing to the town. With purses off, Flamenca recovers. Why: not yet traced (QA, finding "early failures").
@@ -211,7 +211,7 @@ Neither has an owner yet.
    - *Not the cause:* the founders' cash (above); the fees and gifts (seed 1700: 4,150 and 574, against a fall of about 40,000 in the houses' gold; QA); hands drawn away (live buildings that were not founded are at 0.493 of room with the rule on and 0.492 off; the measure falls because failed houses and new buildings count as empty room; QA).
    - *A note on tools:* no house in this city makes tools, so their price always reads dear, and the smithies founded made little (463 and 705 tools in 170 turns; QA).
 
-4. *Tests.* `tests/test_licences.py`, 20 tests (one slow): the order's shape in words and typed; no licence without favour, and nothing paid; the threshold is the rule Governor's; the fee equals the work's cost and reaches the Real Caja with no money made or lost; means and rate; a dry run changes nothing; the off switch; a trade outside the era; the founded bakery comes into service and bakes, with no unexplained money over 25 turns; a save carries the licence and the work; the briefing offers only what would pass; the rule founds what is dear, gives first, respects the cooldown, founds nothing it cannot carry, passes over a house that already runs those works and a trade still being built, and is off by default; the standing gate; the tax tier after a founding; an abandoned founded work counts its fee as lost, and a work without a licence reports as before. The worst-case briefing test now also runs with a cast that is rich and in favour: 8,961 tokens of 9,000 with its two FOUND lines (9,022 with three longer ones, before the fix). Full suite: 574 passed. Ruff clean. Ontology check clean.
+4. *Tests.* `tests/core/test_licences.py`, 20 tests (one slow): the order's shape in words and typed; no licence without favour, and nothing paid; the threshold is the rule Governor's; the fee equals the work's cost and reaches the Real Caja with no money made or lost; means and rate; a dry run changes nothing; the off switch; a trade outside the era; the founded bakery comes into service and bakes, with no unexplained money over 25 turns; a save carries the licence and the work; the briefing offers only what would pass; the rule founds what is dear, gives first, respects the cooldown, founds nothing it cannot carry, passes over a house that already runs those works and a trade still being built, and is off by default; the standing gate; the tax tier after a founding; an abandoned founded work counts its fee as lost, and a work without a licence reports as before. The worst-case briefing test now also runs with a cast that is rich and in favour: 8,961 tokens of 9,000 with its two FOUND lines (9,022 with three longer ones, before the fix). Full suite: 574 passed. Ruff clean. Ontology check clean.
 
 **Review.** Re-check, `reviews/2026-12-10_c16-qa_licences-e38_recheck.md`: AMBER on 616597c. Fixes 1, 4, 5, 6a and 6b hold and 3 holds in part; with the rule off six turn-log hashes equal `main`; his new findings were this entry's stale figures (corrected here) and the three items marked "re-check" under Open. First review, `reviews/2026-12-10_c16-qa_licences-e38.md`: AMBER on 7ba036f. The off switch (five turn-log hashes equal to `main`), money, save and load, the gates and every figure above held. Findings:
 
@@ -312,7 +312,7 @@ The rule houses' founding stays off.
 
    Paper and livestock, outside the needs, are another 643.0 a turn, 5.3% of today's asked value. **The step's own test, "within 5% on six seeds", does not hold along a run; it holds at base prices.** One cause is measured, on seed 1700 over 200 turns: prices sit far from base (clothing 0.59 of base, cloth 0.58, chocolate 0.54, cured tobacco 0.64; wine 1.71, fine linen 1.64, grain 1.37), and a need's elasticity is not its goods'. Clothing at −1.10 and cloth at −0.80 today make cheap clothing asked for much more; simple clothing at −0.30 does not. Fine drink averages cheap chocolate with dear wine, so its index is near base and it asks little more. QA took the gap apart at the same prices (`reviews/2026-12-10_c16-qa_needs-n1.md`, finding 2): about 72% is prices against the needs' elasticities, about 18% the events' `demand_mult` that `needs.asked` did not read when this table was run, and about 10% the purses' boost on today's demand (×1.025; it touches bread, fish, sausages, clothing, tobacco and chocolate), which the needs do not have until N4. With no boost and no events the needs match today's demand exactly. `asked` now takes `demand_mult` and the town passes it; the tool's table above is as run, without it.
 
-4. *Nothing moves with the switch off.* The golden run is unchanged. Full suite: 585 passed. `tests/test_needs.py`, 11 tests (four added after QA: what is recorded is this turn's needs at this turn's prices and events; each class counted by its own people; the price index reads only goods of the era and only basic food has a floor; the order of the needs): the table names real goods; the amounts are today's at base prices within 5%, need by need and in all; what no need asks for is only the goods left out and the high's cloth; a good of two needs is shared and one left out meets none; a need follows headcount and its price, and basic food keeps its floor; a need with no good in the era asks nothing; the switch on records and changes nothing in the run.
+4. *Nothing moves with the switch off.* The golden run is unchanged. Full suite: 585 passed. `tests/core/test_needs.py`, 11 tests (four added after QA: what is recorded is this turn's needs at this turn's prices and events; each class counted by its own people; the price index reads only goods of the era and only basic food has a floor; the order of the needs): the table names real goods; the amounts are today's at base prices within 5%, need by need and in all; what no need asks for is only the goods left out and the high's cloth; a good of two needs is shared and one left out meets none; a need follows headcount and its price, and basic food keeps its floor; a need with no good in the era asks nothing; the switch on records and changes nothing in the run.
 
 **Review.** `reviews/2026-12-10_c16-qa_needs-n1.md`: AMBER on 44feca9. Held: the switch on against off (whole turn-log hashes without `town.needs`, on four runs and three scenarios, across saves), the golden run, every figure above. Findings and what was done:
 
@@ -379,9 +379,9 @@ The rule houses' founding stays off.
 
 2. *The second pass within a need is what holds the houses up.* Without any second pass (the first build, the same six seeds; QA reproduced it) 35 houses failed, population ended at 20,569 and the houses held 0.748 of the money: what a class could not get of one good was simply not spent that turn. The second pass as first built (b32dcdb) asked mostly with an empty purse: about 92% of what it asked went unfilled for lack of money and still pushed prices up (QA, finding 1); it now asks only with money left, and only for goods that sold out.
 
-3. *At base prices the needs ask for the goods the town asks for today:* each good within 5%, the whole within 1% (`tests/test_needs.py`).
+3. *At base prices the needs ask for the goods the town asks for today:* each good within 5%, the whole within 1% (`tests/core/test_needs.py`).
 
-4. *With the switch off nothing moves.* The golden run is unchanged. Full suite: 595 passed. `tests/test_needs.py`, 21 tests; the ten new ones: at base prices the needs ask for today's goods in today's order; the mix is today's at base, and a dear good loses part of its share, not all; a good of a later era takes a share and one not in the era takes none; a good the class could not get loses share the next turn and never all of it, and the Governor's reckoning without a market moves nothing; what no need lists is asked for as today; each class buys from its own purse and no money goes unexplained over 30 turns; the second pass, exactly (which goods are short, how much is asked of which, and that what stands in is counted once at its value); in a run nothing is counted both as bought and as standing in; the town's demand turns from a dear good to the need's others, and a good the class does not buy does not move the need's price; a save carries the needs and the run goes on the same.
+4. *With the switch off nothing moves.* The golden run is unchanged. Full suite: 595 passed. `tests/core/test_needs.py`, 21 tests; the ten new ones: at base prices the needs ask for today's goods in today's order; the mix is today's at base, and a dear good loses part of its share, not all; a good of a later era takes a share and one not in the era takes none; a good the class could not get loses share the next turn and never all of it, and the Governor's reckoning without a market moves nothing; what no need lists is asked for as today; each class buys from its own purse and no money goes unexplained over 30 turns; the second pass, exactly (which goods are short, how much is asked of which, and that what stands in is counted once at its value); in a run nothing is counted both as bought and as standing in; the town's demand turns from a dear good to the need's others, and a good the class does not buy does not move the need's price; a save carries the needs and the run goes on the same.
 
 **Review.** `reviews/2026-12-10_c16-qa_needs-n2.md`: AMBER on b0dfe77; not to be switched on yet. Held: with the switch off every turn log equals `main` in 14 runs; with it on, 76 runs with no unexplained money, no purse under zero, saves resuming the same. Findings:
 
@@ -449,11 +449,11 @@ The fixes have not had a re-check.
 
    Read together: no measure moves beyond what one seed's story moves it. With the 1586 start, seed 1700 is untouched (bread never passes twice its usual price there). In the rule city bread does pass it on other seeds without any house cornering it: with the brake off it peaks at 46.9, 47.6 and 49.0 on seeds 42, 7 and 123 within 100 turns.
 
-3. *The first version was wrong, and QA showed it.* As first built the council capped any of five food staples (grain, flour, bread, fresh fish, salted fish) at 1.1 times the usual price once it passed 1.3. Tomas measured, on 100-turn rule runs: grain capped 92 and 89 turns of 100 (seeds 1700 and 42), fresh fish 74 and 46; grain makers with 17% to 28% less cash and two to three fewer hands; a model Governor's calls up from 38 to 55; `tests/test_rescate.py::test_no_house_fails_because_of_the_ransom[1700]` failing. In the rule city those staples sit near or above 1.3 for most of a run from scarcity after the fire, not from one seller's price. Raising the trigger to 2.0 for all five still capped grain 58 turns of 100 on seed 1700. So the brake is on bread alone, as ruled, and at twice the usual price.
+3. *The first version was wrong, and QA showed it.* As first built the council capped any of five food staples (grain, flour, bread, fresh fish, salted fish) at 1.1 times the usual price once it passed 1.3. Tomas measured, on 100-turn rule runs: grain capped 92 and 89 turns of 100 (seeds 1700 and 42), fresh fish 74 and 46; grain makers with 17% to 28% less cash and two to three fewer hands; a model Governor's calls up from 38 to 55; `tests/core/test_rescate.py::test_no_house_fails_because_of_the_ransom[1700]` failing. In the rule city those staples sit near or above 1.3 for most of a run from scarcity after the fire, not from one seller's price. Raising the trigger to 2.0 for all five still capped grain 58 turns of 100 on seed 1700. So the brake is on bread alone, as ruled, and at twice the usual price.
 
 4. *The cap level.* The same scorecard with the cap at 2.0 instead of 1.3 (`eval_econ_bread-brake-2.0.md`): 18 houses failed, contentment 0.700, spending ÷ asked 0.349, hands ÷ room 0.491, bread basket 0.46. In the baker trial bread averages 28.8 and the baker ends with 15,120. The rule city does not tell the two apart; the baker trial does, so 1.3 is kept.
 
-5. *Tests.* The golden run was updated on Python 3.12. It is not the 1586 start: there seed 1700 moves (workers at turn 40, 327 to 344) and seed 42 does not. `tests/test_cabildo.py`: the council moves the cap past the brake and not under it, never the baker, renews it only while it binds, does not agree to lift it, is not stayed by a cast councillor's failed motion; a renewal does not wake the Governor. `tests/test_agent_behaviour.py`: the refusal at a bound, the memory's line, no wake the next turn. Full suite with the slow tests: 589 passed, 1 skipped.
+5. *Tests.* The golden run was updated on Python 3.12. It is not the 1586 start: there seed 1700 moves (workers at turn 40, 327 to 344) and seed 42 does not. `tests/core/test_cabildo.py`: the council moves the cap past the brake and not under it, never the baker, renews it only while it binds, does not agree to lift it, is not stayed by a cast councillor's failed motion; a renewal does not wake the Governor. `tests/agents/test_agent_behaviour.py`: the refusal at a bound, the memory's line, no wake the next turn. Full suite with the slow tests: 589 passed, 1 skipped.
 
 **Review.** `reviews/2026-12-13_c16-qa_abasto-brake-and-recheck.md`: RED on the first version (2a79bd7).
 
@@ -488,7 +488,7 @@ The fixes have not had a re-check.
 
 **Change.** At the TASA gate, for a good in `CABILDO_ABASTO_GOODS` (bread): a cap under 0.95 of the council's own (under 17.29) is refused unless the plaza quotes the good above `CABILDO_ABASTO_TRIGGER` times its usual price (28.00). No new constant. Off with the brake: `CABILDO_ABASTO_GOODS = ()`.
 
-**Evidence.** The golden run is unchanged on Python 3.12: no rule house moves such a cap, so the rule-driven city and its scorecard (`eval_econ_bread-brake.md`) do not move. `tests/test_cabildo.py::test_a_cap_on_bread_under_the_councils_own_is_moved_only_past_the_trigger`: refused when bread is dear and under the trigger; the council's own range stays open; allowed past the trigger; cloth is not touched.
+**Evidence.** The golden run is unchanged on Python 3.12: no rule house moves such a cap, so the rule-driven city and its scorecard (`eval_econ_bread-brake.md`) do not move. `tests/core/test_cabildo.py::test_a_cap_on_bread_under_the_councils_own_is_moved_only_past_the_trigger`: refused when bread is dear and under the trigger; the council's own range stays open; allowed past the trigger; cloth is not touched.
 
 **Review.** `reviews/2026-12-14_c16-qa_low-cap-gate.md`: AMBER. The gate does what the ruling says in every case tried; the council's renewals and the rule city are untouched (no refusal fired in four rule runs). His earlier probe, one cast councillor refiling 14.00, held bread under 17.29 for 26 and 11 turns of 40 on `main` (seeds 1700 and 42) and for none on the branch. His one finding, three mutants of the gate that passed the test, is **fixed**: the test now pins the floor, the trigger's edge and that today's quote is read.
 
@@ -501,7 +501,7 @@ The fixes have not had a re-check.
 - **Question.** Daniel chose four ideas from a world-building review (`PLAN_FLEET_WATER_ABASTO_CENSOS.md`, rulings E41-E44). Step 1: the fleet was a flat 1.8 on everyone's demand for two turns, with no one behind it and no money to pay for it.
 - **Change.** While the fleet is in, `FLEET_PEOPLE` (4,000) are ashore by `FLEET_PEOPLE_SHARE` (80% poor, 15% middle, 5% high). They buy as their class (`town.consumers`, `consumer_fracs`, the needs' headcount), with a stake from abroad of `FLEET_PURSE_PER_HEAD` a turn put into the class's purse (`EXTERIOR:fleet people land`). Their share of the class's spending, by headcount, comes out of the stake; the rest sails with them (`EXTERIOR:fleet people sail`). Half sleep ashore (`FLEET_LODGED_SHARE`), so rents and the slum index rise. A landing may bring yellow fever (`FLEET_FEVER_CHANCE` × (1 + slum)). The fleet's own multiplier is now 1.0. Off: `FLEET_PEOPLE = 0`.
 - **Evidence.**
-  - Money: no unexplained peso on any turn (`tests/test_fleet_people.py`; both scorecards 0.0).
+  - Money: no unexplained peso on any turn (`tests/core/test_fleet_people.py`; both scorecards 0.0).
   - From the 1600 start, seeds 1700 and 42, 100 turns: money at the end 156,969 → 166,997 and 160,048 → 169,500; bankrupt 1 → 1 and 0 → 0; the first failure on seed 1700 at turn 67 → 93.
   - Scorecards (1586 start, six seeds, 200 turns): `eval_econ_main-1bf8a60.md` against `eval_econ_fleet-people.md`. Houses failed at the end 3.17 → 3.83 (19 → 23; seed 1700 0 → 5, seed 7 6 → 3); at turn 100 0.33 → 0.67. Contentment from turn 50 0.695 → 0.688. Spending ÷ asked 0.343 → 0.371. Hands ÷ room 0.476 → 0.454. **Houses' share of the money 0.931 → 0.728.**
   - Where the houses' share went (`scriptoutputs/eval_fleet_people_probes.md`, seed 1700): to the middle class's purse, which on `main` peaks near 8,600 and drains to about 1,300 by turn 100, and with the fleet climbs to 67,192 at turn 200. Two causes, shown by the probes:
@@ -519,7 +519,7 @@ The fixes have not had a re-check.
 - **Evidence.**
   - Scorecard `eval_econ_fleet-people-perhead.md` (1586 start, six seeds, 200 turns), against `main` 1bf8a60 and the fleet with the old rule: houses failed at the end 3.17 / 3.83 / **3.33** (19 / 23 / **20**; seed 1700 0 / 5 / 2); at turn 100 0.33 / 0.67 / 0.33. Spending ÷ asked 0.343 / 0.371 / **0.382**. Contentment 0.695 / 0.688 / 0.691. Hands ÷ room 0.476 / 0.454 / 0.467. Houses' share of the money 0.931 / 0.728 / **0.770**. No unexplained money.
   - It does not stop the middle's purse growing (seed 1700: 59,941 at turn 200; `eval_fleet_people_probes.md`). Per head the middle really is rich: it cannot find food to buy. Over turns 41-100 it got 441 of the 1,080 bread it asked for, and with the fleet in, 160 of 995 smoked fish (696 on `main`); fresh fish and grain fall too. The sailors eat the city's staples. Promotion still runs the high class up to its cap of 25%, by turn 140.
-  - Tests: `tests/test_fleet_people.py` (promotion: a class rich per head is promoted and its money moves with it, conserving the total; a full pool over many people is not promoted; the fleet's stake does not count).
+  - Tests: `tests/core/test_fleet_people.py` (promotion: a class rich per head is promoted and its money moves with it, conserving the total; a full pool over many people is not promoted; the fleet's stake does not count).
 - **Review.** c16-qa next.
 - **Open.** The staples' supply: the middle class's idle money is unmet demand for bread, sausages and fish. This is the abasto's ground (plan step 3) and E37's ("make more productive staple works").
 
@@ -632,7 +632,7 @@ The fixes have not had a re-check.
   - **The governor's austerity turns** in `test_governor_chest`'s own run: 19 off, 27 on. Ten seeds give 16-30 with water off (seed 42: 30), so `main`'s bound of < 24 held for one seed only. Now ≤ 30.
   - **Golden run, updated with this reason.** The Crown's chest at its end: seed 1700 1,452 → 1,062, seed 42 1,549 → 960.
 - **Tests.**
-  - `tests/test_agua.py`: 36 tests (with E50); 43 with E51; 45 after QA round 4.
+  - `tests/core/test_agua.py`: 36 tests (with E50); 43 with E51; 45 after QA round 4.
   - Fourteen tests elsewhere were changed, each with its reason in the test. They follow the new need, roster and one-stage chain, or one seed's path: a wear event now falls on turn 1; the repair line names roof tile (*teja*); a dear bread quote falls earlier in the council's term.
   - `run_turn` is held to its 1,016 lines.
 - **Open, for Daniel:**
@@ -713,7 +713,7 @@ The fixes have not had a re-check.
 
 - **Question.** Plan step 4 (`PLAN_FLEET_WATER_ABASTO_CENSOS.md` §5): a long, cheap loan for houses short of cash but holding buildings, and a failure with a visible cause. Daniel's answers (E52): the convent is a fund, not a house; it starts with a fund founded with the world; what it seizes it sells at auction.
 - **Change.**
-  - New module `c1600/systems/censos.py`; verbs `CENSO <building> <pesos>` and `REDIMIR <building>`; `BID remate-<n> <pesos>` for a seized building. Tests: `tests/test_censos.py` (30).
+  - New module `c1600/systems/censos.py`; verbs `CENSO <building> <pesos>` and `REDIMIR <building>`; `BID remate-<n> <pesos>` for a seized building. Tests: `tests/core/test_censos.py` (30).
   - The fund, 3,000 pesos, counted in `money_stock`. Interest 7.14% a year (1.785% a turn) on the principal, no due date: half to the clergy (middle stratum), half to church works (poor stratum).
   - Up to half the building's appraisal (its works at base prices; a farm's fields at 50 each). Not a bodega, a cistern, a ruin, a building under works, or a player's.
   - A year of interest unpaid, or a quiebra, and the convent takes the building and cries it for 2 turns from two thirds of its appraisal. The highest bid wins; the convent keeps what it is owed, the rest goes to the old owner. Unsold, it is cried again, cheaper.
@@ -755,7 +755,7 @@ The fixes have not had a re-check.
 
 - **Question.** Plan step 3's last piece (`PLAN_FLEET_WATER_ABASTO_CENSOS.md` §4; handoff of 2026-12-17, item 4): an office that inspects the sellers of a capped good, Honra for a catch, Sombra for a bribe. Until now the market cut every ask to the tasa or the contract price, so there was nothing to inspect. Daniel's answers (E54-E57): the breach is a sale over the cap; the office rotates among the regidores; the fine is twice the excess; the bribe is offered on the spot.
 - **Change** (commit `2ba6ab8`; switch `config.FIEL_ON`):
-  - New module `c1600/systems/fiel.py`; verbs `OVERCHARGE <good>`, `INSPECT <house>` (the next turn's officer only) and `BRIBE <pesos>` (a letter to the officer). Tests: `tests/test_fiel.py` (24).
+  - New module `c1600/systems/fiel.py`; verbs `OVERCHARGE <good>`, `INSPECT <house>` (the next turn's officer only) and `BRIBE <pesos>` (a letter to the officer). Tests: `tests/core/test_fiel.py` (24).
   - A house that orders `OVERCHARGE` keeps its ask over the cap for 3 turns and sells after every cheaper offer. Without the order every ask is still clamped, as before.
   - After the market the officer inspects one seller of a capped good. A breach caught is fined twice what was taken over the cap that turn, collected 2 turns later into the Governor's treasury, up to what the house holds. A bribe taken tears up the acta. No money is made or lost: it moves between houses or to the treasury.
   - Rule houses with a greedy or cunning head (and no pious or loyal trait) overcharge after the town went 10% short of the good the turn before. Caught, they offer half the fine. A rule officer with a greedy head takes 40% of the fine or more.
@@ -804,7 +804,7 @@ The fixes have not had a re-check.
 
   Not built: a model-played officer's only choice is his `INSPECT`, so he can look the other way only by not naming the house.
 
-### 2026-12-18 — Water in the abasto, with a price for the rains and one for the dry season (E60; branch `loose-ends`)
+### 2026-12-18 — Water in the abasto, with a price for the rains and one for the dry season (E60; pull request 107)
 
 - **Question.** Water as the abasto's second staple (plan §3, "not built"; the handoff of 2026-12-17). The abasto's code serves any staple, so the first try was a row like meat's, with one price for the year.
 - **One price, probed and dropped** (three seeds × 60 turns, the 1600 start, the row in memory):
@@ -816,7 +816,7 @@ The fixes have not had a re-check.
   - Water's row in `ABASTO_GOODS`: floor 0.60, ceiling 1.05, duty 0.40, fine 1.0, `dry` 2.0. The obligado asks no more than his bid in the rains and twice it in the dry season (`WATER_DRY_SEASONS`).
   - The season's price (`abasto.price_now`) is read by the market's cap, the Fiel Ejecutor's cap and a short turn's fine. The market now passes the turn to the abasto.
   - A rule house bids so that the year's mean of the two prices is the plaza's recent price less the undercut (`abasto.year_mult`). A contract with two prices has `dry_price` in the log, and the award and the briefing name it.
-  - Meat keeps one price, and its contracts and log are as before. Tests: `tests/test_abasto.py`, nine new on water; each fails when its piece is broken (the briefing's next-turn cap got its test after QA, below). The golden run is updated.
+  - Meat keeps one price, and its contracts and log are as before. Tests: `tests/core/test_abasto.py`, nine new on water; each fails when its piece is broken (the briefing's next-turn cap got its test after QA, below). The golden run is updated.
 - **Probe of two prices** (five seeds × 60 turns): the town's shortfall and the cisterns' sizes are level with no contract, within what the weather moves. The dry multiple was tried at 1.4, 1.6 and 2.0; 2.0 with the floor at 0.60 keeps the dry cap (1.20) over the price at which cisterns are enlarged.
 - **Evidence.** Scorecard `eval_econ_abasto-water.md` against water's row off (`eval_econ_abasto-water-off.md`), both on this branch, six seeds, 1586 start, 200 turns. With the row off the card matches `main`'s (`eval_econ_fiel.md`) figure for figure. Both cards are stamped `8d24119`, before the switch existed; QA reproduced both exactly at `343bf03`, and the fixes below change only briefing text and the ontology.
 
@@ -853,4 +853,84 @@ The fixes have not had a re-check.
   - **F3:** the OVERCHARGE reply named this turn's cap; the order is for the next turn, whose season may be the other one. The briefing shows caps under 10 to two figures (water's 0.60 and 1.20 both read "1").
   - **F4, F5:** the ontology counts writes through `turn_log.setdefault` (every module that writes `events`) and books set by other engine methods (`player`).
   - **F6:** this entry's count of tests and the cards' stamp (above). **F7:** a misspelt row switch now fails instead of turning its row off.
-- **Open, for Daniel:** the briefing's budget raise (9,800 to 10,000); the first guesses (dry 2.0, floor 0.60, ceiling 1.05, duty 0.40); the rival's cistern stalls; seed 123's slower growth. Not built: the ships' water (*aguada*).
+- **Accepted by Daniel** (2026-12-18, E62, "ok on items"); these were open: the briefing's budget raise (9,800 to 10,000), with a note that the budget keeps creeping up and needs review; the first guesses (dry 2.0, floor 0.60, ceiling 1.05, duty 0.40); the rival's cistern stalls; seed 123's slower growth, left untraced. The ships' water (*aguada*) is the next entry.
+
+### 2026-12-18 — The ships' water (*aguada*) (E61; pull request 110)
+
+- **Question.** The plan's last piece of water (§3, "each ship takes water before it sails"; not built). Daniel's answers (E61, each the recommended option): the fleet takes water for its run to Havana, about 60 units; the town is served first; the fleet buys at the sellers' asks, cheapest first, cisterns and carriers alike, with money from abroad; its water is no part of the obligado's duty.
+- **Change** (switch `config.AGUADA_ON`; `AGUADA_WEEKS` = 3):
+  - On the fleet's last turn in port (its calendar event ends with that turn), after the town's market and before the cisterns' run-off, `agua.aguada` takes up to 60 units: three weeks of water for the fleet's 4,000 people (`AGUADA_WEEKS` × `BASE_WATER_DEMAND` × `FLEET_PEOPLE` ÷ `DEMAND_SCALE_POP`). The run-off comes after, so the rains' glut can go to the ships.
+  - It buys from what the market left: the market now keeps its unsold offers (`market.unsold`, imports excepted) until the next clearing. Each offer is taken at its ask, inside the market's bounds. The tasa and the abasto's caps were applied to the asks before the town bought. A house is paid into its gold; the carriers are paid into the poor stratum. Every peso comes from abroad (`EXTERIOR`, "water taken by the fleet (aguada)").
+  - The trades carry the buyer `FLOTA`, and the turn's events an `AGUADA` line, for example "La flota hace aguada antes de zarpar: toma 60 de agua de 60 que quería, por 44 pesos". When there was no water the line reads "La flota zarpa sin aguada". The water book's record carries `aguada` (wanted, took, paid, from whom).
+  - Not the town's water: the abasto's duty counts only what the town bought (`abasto.settle`, buyer `TOWN`). Nor is it in the carriers' "sold" figure that the record and the briefing show (QA F2, below).
+  - A guild sees its members' sales to the fleet (`market.fleet_trades`, read by `gremios.settle` with the market's trades): a sale under the floor is a breach, as in the plaza (QA F1, below; the builder's reading).
+  - No briefing line, no new verb: a house sells to the fleet by leaving water on offer.
+  - Tests: `tests/core/test_aguada.py`, fifteen. Each of these defects, put back, fails a test:
+    - dearest first;
+    - no money from abroad;
+    - carriers unpaid;
+    - on the first turn in port;
+    - never called;
+    - the stock not taken;
+    - QA's (F3): the run-off before the fleet; no stock limit; no clamp; the carriers' sale booked; no revenue; no sold_last_turn; imports taken; `unsold` carried over;
+    - the guild blind to the fleet;
+    - the INSPECT hint counting the fleet.
+
+    The golden run is updated.
+- **Evidence.** Scorecard `eval_econ_aguada.md` against the switch off (`eval_econ_aguada-off.md`), both on this branch, six seeds, 1586 start, 200 turns. With the switch off the card matches `main`'s (`eval_econ_abasto-water.md`) figure for figure, and QA found every turn log the same as `main`'s byte for byte. The scorecard did not move with QA's fixes. Water's own figures: `tools/water_probe.py --pin-rain` (now with the fleet's table and the dry season's unmet share), `scriptoutputs/eval_water_aguada_probes.md`, 18 seeds with the same rains on and off (205 dry years of 900 each).
+
+  | Measure (scorecard, six seeds) | Aguada off | Aguada on |
+  |---|---|---|
+  | Houses failed at turn 100 | 0.50 | 0.50 |
+  | Houses failed at the end (bankrupt) | 2.00 | 1.17 |
+  | Contentment, turn 50 on | 0.697 | 0.696 |
+  | Spending ÷ asked | 0.394 | 0.380 |
+  | Hands ÷ room (turn 200) | 0.457 | 0.454 |
+  | Houses' share of the money | 0.769 | 0.786 |
+  | Population at the end | 24,358 | 25,000 |
+  | Unexplained money | 0.0 | 0.0 |
+
+  | Water probe, 18 seeds, same rains | Aguada off | Aguada on |
+  |---|---|---|
+  | Town's unmet share of water, all year / dry season | 0.017 / 0.0191 | 0.017 / 0.0192 |
+  | Water's price, dry / wet season | 1.13 / 0.70 | 1.14 / 0.70 |
+  | Houses failed at the end | 1.50 | 2.22 |
+  | Santo Domingo's / los Portales' cash at the end | 918 / 96 | 1,037 / 77 |
+  | Sailings a run | | 27 to 37 |
+  | The fleet took ÷ wanted | | 0.89 |
+  | Carriers' share of what it took | | 0.14 |
+  | Its mean price; pesos a sailing | | 0.83; 44 |
+
+  - **The town's water is level.** With the same rains the town's unmet share, all year and in the dry season, and the price are as without the fleet's water. QA's first same-rains runs, before the fixes, read 0.0192 against 0.0184 in the dry season (higher in 14 of 18 seeds), and found why: the fleet takes in season 4 water above the owners' keep line that would otherwise have gone into the dry season. After the fixes, and with the probe's pinned rain, the dry season reads 0.0192 against 0.0191.
+  - **More houses fail, not traced.** 2.22 against 1.50 at the end with the same rains: more in 9 seeds, fewer in 5, the same in 4 (QA's runs: 2.06 against 1.56). The six seeds of the scorecard go the other way (1.17 against 2.00), with different rains. The other draws part from the first sailing, so a house's failure can move on any seed; no trace yet says whether the fleet's water causes it.
+  - **The cisterns' owners gain.** The fleet comes about two years in three (`CALENDAR_FLEET_ODDS` 0.65; 27 to 37 sailings in 50 years) and pays about 44 pesos a sailing, mostly to the cistern houses. Santo Domingo ends with 1,037 against 918; los Portales, the smaller, with 77 against 96.
+  - **The fleet sails short in some years.** It takes 89% of what it wants. When the cisterns are empty at the sailing it takes only the carriers' water at 2.0, or none: seed 1700 at the 1586 start, turn 52, none; at the 1600 start, turns 12 and 40, 23 and 35 units.
+- **Reading.** The fleet's water is about 9% of the water sold over a run (seed 1700, 200 turns: 1,680 of 17,805 units; the town buys about 80 a turn). It comes after the town has bought, mostly from the rains' glut, and the town's water is as before. It gives the cistern owners a buyer from outside the city.
+- **Review.** QA, `docs/reviews/2026-12-18_c16-qa_aguada.md`: AMBER. The money held in every run (four scenarios, both starts, a player's cistern, a guild, a tasa). With the switch off every turn log matched `main`'s. Saves from `main` and from before water load and go on. Fixed on the branch:
+  - **F1:** a guild member's sale to the fleet under the floor was never fined, since `gremios.settle` read only the market's trades. The fleet's trades from houses now go to it too. This is the builder's reading, open below.
+  - **F2:** the fleet's water from the carriers was booked as the carriers' sales, so the record and every house's briefing counted it ("carriers sold 24 at 2.00" on a turn the town bought none). It is no longer booked there.
+  - **F3:** the tests above, for each defect QA put back that no test caught.
+  - **F4, F5, F6:** this entry's short sailings (the 1600 start's, not the 1586 start's), its count of tests, and "once a year" (two years in three).
+  - **F7:** the comparison drew different rains; the probe now pins them (`--pin-rain`), and the figures above are with the same rains.
+  - **F8:** the officer's INSPECT hint counted sales to the fleet, which he does not inspect; it leaves them out.
+  - **F9:** the golden file's history had E61's reason twice.
+- **Accepted by Daniel** (2026-12-18, E63, "ok on items"); these were open:
+  - Does a guild's floor bind a member's sales to the fleet? Built as yes: a guild binds its members' sales, wherever they sell.
+  - A house under an OVERCHARGE order keeps its ask above the tasa. If its water is left unsold, the fleet can buy it at that ask, and the Fiel Ejecutor does not see the sale (he inspects the town's market). The fleet buys the cheapest water first, so this is rare.
+  - About 0.7 more houses fail by turn 200 with the same rains (above), not traced.
+  - The first guess of three weeks (about 60 units).
+  - The briefing does not tell the houses when the fleet will sail.
+
+  The extra failures are taken up in the next entry's study of why houses fail.
+
+### 2026-12-18 — Why houses fail: a study (branch `house-failures`)
+
+- **Question.** Which houses fail, and why (`CLAUDE.md`: "why is not yet known")? The last three changes each added failures left untraced (E62, E63). The study: `STUDY_HOUSE_FAILURES_2026-12-18.md`.
+- **Instrument.** `tools/failure_probe.py` (new): every change to a house's gold put down to the function that made it, each failure's money over the 20 turns before it and over its life. 18 seeds, 200 turns, the 1586 start, the same rains (`--pin-rain`); six seeds to 300 turns. Tables: `scriptoutputs/eval_failures_main.md`, `eval_failures_300.md`. Two tracers' notes: `reviews/2026-12-18_c16-tracer_material-houses.md`, `reviews/2026-12-18_c16-tracer_gold-mine.md`.
+- **Finding.** Whole kinds of house lose money in every seed; a failure by turn 200 is the copy with the least purse or the worst luck. Of 40 failures in 18 runs: 25 merchants, 11 building-material houses, 3 gold mines, one cacao mill. Three causes:
+  - the owner's draw takes 25% of every winning turn and returns nothing on a losing one, which drains houses whose income comes in lumps (merchants, the tobacco and spirits mills);
+  - the building-material houses have too little steady demand for a standing crew (53 to 70% of their wages paid in turns that make nothing) and a tools bill as large as their other inputs;
+  - the gold mine and the export plantations pay to hold stock with too few buyers (the mine: 74% of its outgoings on seed 1700; gold dust's one buyer is the mint).
+- **Why every change adds failures.** The building-material houses end turn 200 on the bankruptcy line: 50 of 61 surviving copies have less than nothing (median −41; the line is −150). Any change moves one or two of them over it.
+- **Built, off.** `config.OWNER_DRAW_CARRIES_LOSSES` (engine `_owner_draws`; the draw moved out of `run_turn`): the owner draws only on gains past earlier losing turns. Off, the run and the golden run are unchanged. On (scorecard `eval_econ_owner-draw-carry.md` against `eval_econ_aguada.md`): houses failed at the end 1.17 → 0.00; contentment 0.696 → 0.704 (poor 0.708 → 0.754, high 0.740 → 0.679); spending ÷ asked 0.380 → 0.355; hands ÷ room 0.454 → 0.498; unexplained money 0.0. By turn 300 failures are 5.0 a seed as now, 3.5 with it, all of them building-material houses. Tests: `tests/core/test_owner_draw.py`.
+- **Open, for Daniel:** the five rulings of the study's §8 (the draw; the building-material houses' crew or their demand; gold dust's buyers; the plantations' stock; merchants without ships).
