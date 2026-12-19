@@ -318,8 +318,9 @@ def _goods_es(text):
     import re
     if _GOOD_RE is None:
         keys = sorted(cerebro.GOOD_ES, key=len, reverse=True)
-        _GOOD_RE = re.compile(r"\b(" + "|".join(map(re.escape, keys)) + r")\b")
-    text = _GOOD_RE.sub(lambda m: cerebro.GOOD_ES[m.group(1)], text)
+        _GOOD_RE = re.compile(r"\b(del |de )?(" + "|".join(map(re.escape, keys)) + r")\b")
+    # "del tools" would become "del herramientas" (the pirates' line, fleet.py: c16-qa, 2026-12-19): "de" before a good
+    text = _GOOD_RE.sub(lambda m: ("de " if m.group(1) else "") + cerebro.GOOD_ES[m.group(2)], text)
     return re.sub(r"\s@\s", " a ", text)
 
 

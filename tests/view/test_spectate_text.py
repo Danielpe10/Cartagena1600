@@ -19,6 +19,11 @@ def test_goods_named_in_spanish_and_at_said_as_a(spectate):
     assert "madera" in line and " a 2.10" in line and "@" not in line
 
 
+def test_no_del_before_a_good_named_in_spanish(spectate):
+    line = spectate._goods_es("50% del tools robado; 20% del molasses")      # the pirates' line, fleet.py
+    assert "del " not in line and "de herramientas" in line and "de melaza" in line
+
+
 def test_goods_leave_other_text_alone(spectate):
     assert spectate._goods_es(None) is None
     assert spectate._goods_es("") == ""
