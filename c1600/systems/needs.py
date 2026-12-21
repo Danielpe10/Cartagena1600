@@ -1,7 +1,7 @@
 """
 needs.py — what each class asks for, as needs (ruling E40, docs/core/NEEDS_DESIGN.md)
 ================================================================================
-Steps N1 and N2. With config.NEEDS_DEMAND on, Town.consumer_demand calls demand() here:
+Steps N1 to N3. With config.NEEDS_DEMAND on, Town.consumer_demand calls demand() here:
 each class's needs (config.NEEDS_AMOUNT) are valued for the turn, each need's value is
 split among its goods by how cheap each is against its base price and by whether the
 class could get it lately, and the result is the town's demand for goods, class by class.
@@ -11,9 +11,10 @@ The market then sells those goods to each class from its purse, as it does today
 What a class asks for today that none of its needs lists (the high's cloth; dyes and quina
 in other rosters) is passed through unchanged, so no good loses its buyers by omission.
 
-The weights of config.NEEDS are not read here (see config). today_as_needs shares a good
-that meets two needs of a class equally between them; NEEDS_AMOUNT and NEEDS_MIX were
-calibrated with that rule.
+The weights of config.NEEDS are not read when buying (see config); they are read at N3, when
+what was bought is valued as each need met (met, mean_weight, contentment, basic_met), which
+contentment, growth and leaving read. today_as_needs shares a good that meets two needs of a
+class equally between them; NEEDS_AMOUNT and NEEDS_MIX were calibrated with that rule.
 """
 from __future__ import annotations
 
@@ -189,14 +190,14 @@ def demand(town: Any, market: Any, demand_mult: float, today: Dict[str, float]) 
 
 
 def mean_weight(cls: str, need: str, allowed: Optional[set] = None) -> float:
-    """The weight of a class's usual mix of a need's goods (NEEDS_MIX against config.NEEDS): the
-    usual mix bought in full meets the need whole (N3)."""
+    """The weight of a class's usual mix of a need's goods at base prices (mix() with no market, so a
+    good of a later era takes its share as when buying; QA F5) against config.NEEDS: the usual mix
+    bought in full meets the need whole (N3)."""
     goods = goods_of(need, allowed)
-    prior = config.NEEDS_MIX.get(cls, {}).get(need, {})
-    tot = sum(prior.get(g, 0.0) for g in goods)
-    if tot <= 0:
+    shares = mix(cls, need, None, allowed)
+    if not shares:
         return sum(goods.values()) / len(goods) if goods else 1.0
-    return sum(prior.get(g, 0.0) * w for g, w in goods.items()) / tot
+    return sum(s * goods[g] for g, s in shares.items())
 
 
 def met(town: Any) -> Dict[str, Dict[str, tuple]]:

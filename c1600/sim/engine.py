@@ -3054,15 +3054,16 @@ class SimEngine:
         by_needs = config.NEEDS_DEMAND and getattr(town, "basic_met", None) is not None
         if by_needs:
             happy = town.basic_met > config.NEEDS_GROWTH_MET
-            crisis = (getattr(town, "food_met", None) or 1.0) < config.NEEDS_LEAVE_MET
-            measure = "necesidades básicas={:.2f}".format(town.basic_met)
+            food = getattr(town, "food_met", None)
+            crisis = food is not None and food < config.NEEDS_LEAVE_MET        # 0.0 is hunger, not "unknown" (QA F3)
+            measure = "basic needs met={:.2f}".format(town.basic_met)
         else:
             happy = town.happiness > config.GROWTH_HAPPINESS_THRESHOLD
             crisis = town.happiness < config.EMIGRATION_THRESHOLD
             measure = "contentment={:.2f}".format(town.happiness)
         housed   = town.housing_capacity > town.population
 
-        if happy and housed:
+        if happy and housed and not (by_needs and crisis):     # a hungry town does not grow (QA F8)
             tier  = town.city_tier
             rate  = config.GROWTH_RATE_BY_TIER.get(tier, 0.008)
             delta = max(1, int(town.population * rate))
@@ -3093,11 +3094,11 @@ class SimEngine:
                 town.population        = new_pop
                 town._emigration_turns = 0
                 return (
-                    f"Emigration: -{delta} people ({measure if not by_needs else 'comida básica={:.2f}'.format(town.food_met)},"
+                    f"Emigration: -{delta} people ({measure if not by_needs else 'basic food met={:.2f}'.format(town.food_met)},"
                     f" crisis turn 2). Population: {town.population:,}"
                 )
             return (
-                f"Unhappy population ({measure if not by_needs else 'comida básica={:.2f}'.format(town.food_met)}),"
+                f"Unhappy population ({measure if not by_needs else 'basic food met={:.2f}'.format(town.food_met)}),"
                 f" emigration imminent if sustained."
             )
 

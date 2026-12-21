@@ -1023,7 +1023,8 @@ class Town:
             if raw is None:
                 continue
             prev = getattr(self, attr, None)
-            setattr(self, attr, round(raw if prev is None else prev * (1.0 - w) + raw * w, 4))
+            prev = 1.0 if prev is None else prev      # the town starts fed: turn 1's market is empty (QA F1)
+            setattr(self, attr, round(prev * (1.0 - w) + raw * w, 4))
 
     # ------------------------------------------------------------------
     # Substitution on price (config.SUBSTITUTES; the counter's half is in Market)

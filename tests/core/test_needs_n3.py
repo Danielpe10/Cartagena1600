@@ -41,15 +41,20 @@ def _fill(t, c, n):
     return m / u
 
 
-def test_the_usual_mix_bought_in_full_meets_the_need_whole(town):
-    for c, row in config.NEEDS_MIX.items():
-        for n, mix in row.items():
-            if n not in needs.needs_of(c) or not needs.goods_of(n, town.allowed_goods):
+@pytest.mark.parametrize("scenario", ["cartagena_1600", "default", "frontier"])
+def test_the_usual_mix_bought_in_full_meets_the_need_whole(monkeypatch, scenario):
+    """In every roster, goods of a later era (rum) too (QA F5)."""
+    monkeypatch.setattr(config, "NEEDS_DEMAND", True)
+    t = SimEngine(seed=1700, verbose=False, scenario=scenario).town
+    t.market_resident_share = {c: 1.0 for c in needs.CLASSES}
+    t.class_substituted = {c: {} for c in needs.CLASSES}
+    for c in needs.CLASSES:
+        for n in needs.needs_of(c):
+            shares = needs.mix(c, n, None, t.allowed_goods)
+            if not shares:
                 continue
-            shares = {g: s for g, s in mix.items() if s > 0 and g in needs.goods_of(n, town.allowed_goods)}
-            tot = sum(shares.values())
-            _buy(town, c, n, {g: s / tot for g, s in shares.items()})
-            assert _fill(town, c, n) == pytest.approx(1.0, abs=1e-6), (c, n)
+            _buy(t, c, n, shares)
+            assert _fill(t, c, n) == pytest.approx(1.0, abs=1e-6), (scenario, c, n)
 
 
 def test_a_shortage_of_the_good_most_of_the_food_came_from_bites_hardest(town):
@@ -104,9 +109,40 @@ def test_basic_food_weighs_more_in_contentment_than_tobacco():
     assert needs.contentment(dict(full, drink=(5.0, 1.0))) == pytest.approx(1.0)          # more than asked counts whole
 
 
-def test_basic_needs_are_met_over_the_people():
+def test_basic_needs_are_met_over_the_people_each_at_most_whole():
     met_ = {"poor": {"basic_food": (0.5, 1.0), "tobacco": (0.0, 1.0)}, "high": {"basic_food": (1.0, 1.0)}}
     assert needs.basic_met(met_, {"poor": 0.8, "high": 0.2}, ("basic_food",)) == pytest.approx(0.8 * 0.5 + 0.2 * 1.0)
+    met_["high"]["basic_food"] = (9.0, 1.0)                           # a full class does not make up for a hungry one
+    assert needs.basic_met(met_, {"poor": 0.8, "high": 0.2}, ("basic_food",)) == pytest.approx(0.8 * 0.5 + 0.2 * 1.0)
+
+
+def test_the_usual_is_the_residents_not_the_fleets_people(town):
+    c, n = "poor", "basic_food"
+    usual = _usual(town, c, n)
+    k = town.population * town.strata_fracs[c] / (config.STRATA_POOR_SHARE * config.DEMAND_SCALE_POP)
+    assert usual == pytest.approx(config.NEEDS_AMOUNT[c][n] * k)
+    town.consumers = lambda cls: 1e6                                  # the fleet ashore
+    assert _usual(town, c, n) == pytest.approx(usual)
+
+
+def test_a_classs_contentment_is_its_needs_met(town):
+    c = "poor"
+    _buy(town, c, "basic_food", needs.mix(c, "basic_food", None, town.allowed_goods), scale=0.5)
+    town.strata_happiness[c] = prev = 0.9
+    town.update_happiness({})
+    w = 1.0 / max(1, config.HAPPINESS_ROLL_TURNS)
+    want = needs.contentment(needs.met(town)[c])
+    assert want < 0.5
+    assert town.strata_happiness[c] == pytest.approx(prev * (1 - w) + want * w, abs=1e-4)
+
+
+def test_basic_and_food_met_roll_from_a_town_fed(town):
+    w = 1.0 / max(1, config.HAPPINESS_ROLL_TURNS)
+    hungry = {c: {"basic_food": (0.0, 1.0), "simple_clothing": (0.0, 1.0)} for c in needs.CLASSES}
+    town._needs_met_turn(hungry, w)
+    assert town.food_met == pytest.approx(1.0 - w, abs=1e-4) and town.basic_met == pytest.approx(1.0 - w, abs=1e-4)   # turn 1's empty market
+    town._needs_met_turn(hungry, w)
+    assert town.food_met == pytest.approx((1.0 - w) ** 2, abs=1e-4)
 
 
 def _growth(monkeypatch, basic, food, happiness, turns=1):
@@ -125,6 +161,11 @@ def test_the_town_grows_on_its_basic_needs_not_on_its_luxuries(monkeypatch):
     assert grew > 0
     grew, msgs = _growth(monkeypatch, basic=config.NEEDS_GROWTH_MET - 0.05, food=0.9, happiness=0.99)
     assert grew == 0 and "basic needs" in msgs[0]
+
+
+def test_no_food_at_all_is_hunger_and_a_hungry_town_does_not_grow(monkeypatch):
+    left, _ = _growth(monkeypatch, basic=0.9, food=0.0, happiness=0.99, turns=2)
+    assert left < 0
 
 
 def test_people_leave_after_two_turns_short_of_basic_food(monkeypatch):
