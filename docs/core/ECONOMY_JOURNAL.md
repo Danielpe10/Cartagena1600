@@ -993,3 +993,49 @@ The fixes have not had a re-check.
   - Seized goods nobody buys stay with the bodega's owner (F7).
   - The game page doesn't show the player its bodega stock.
 
+### 2026-12-21 — Steady demand for building materials (E72-E74; branch `building-demand`)
+
+- **Why.** The tracer's measure (`docs/archive/reviews/2026-12/2026-12-21_c16-tracer_building-demand.md`): after about turn 170 the city wanted almost no timber, brick, tile or lime. The town stopped growing at its cap, the wall's 24 stretches were done, nothing wore out and no new business opened. By turn 300, 21 of 22 failures were the houses that make them.
+- **What changed.**
+  - **E72, the dwellings wear.** Each turn the housing stock wants 1% of its build materials in repairs, from the royal depot, before any new building (`Governor._housing_wear`). The depot mends the share its scarcest material allows. The rest is housing lost to ruin, the town's own houses first and then the Governor's, which his building replaces.
+  - **E73, the shops** (`systems/tiendas.py`). The well-off build one shop for about 200 people, one at a time, and mend them at 1% a turn. They pay from the high stratum's purse, just after the season's income reaches it, materials and builders together within a tenth of it. A shop stands only when its builders are paid. The repairs owed come first, and no new shop is begun while any is owed (Daniel). The materials come from the market's leftovers at the sellers' asks; the builders' pay goes to the construction stratum. Money stays inside the city.
+  - **E74, the wall.** 48 stretches instead of 24, each with brick and timber besides stone and lime. Every standing stretch gets a Crown repair, por administración, every 40 turns (a quarter of a stretch's bill). At most 3 repairs are open at once, the most overdue first, and only while the treasury holds the cost over its floor. A stalled repair waits 8 turns.
+- **Scorecard** (`eval_econ_building.md`, against `eval_econ_estates.md`):
+
+  | Measure | Before | After |
+  |---|---|---|
+  | Houses failed at turn 100 / at the end | 0.00 / 0.17 | 0.17 / 0.33 (two merchants: El Contrabandista, El Armador Criollo) |
+  | Contentment, turn 50 on | 0.693 | 0.686 |
+  | Spending ÷ asked | 0.352 | 0.355 |
+  | Hands ÷ room | 0.392 | 0.355 |
+  | Houses' share of the money | 0.892 | 0.849 |
+  | Unexplained money | 0.0 | 0.0 |
+
+- **By turn 300** (`eval_failures_building_300.md`, the same rains): 0.5 failures a seed, against 3.7. No tile, brick, lime or timber house fails; the three are El Contrabandista and La Casa Flamenca, merchants, and Almacén del Barrio, a bodega. By turn 200, 0.33 a seed, the two merchants (`eval_failures_building.md`). The scorecard's hands ÷ room is one reading, at turn 200.
+- **Seed 7 over 300 turns:** 112 wall repairs opened, 98 done, 11 stalled, never more than 3 open; 119 shops standing against the town's 125, 113 built and 34 fallen; the treasury at least about 900 from turn 41 on (246 at turn 5). The depot is often short of brick, so about 10,500 places of housing were lost to ruin over the run and built again.
+- **Still weak: the tile works.** Tejar de Turbaco loses money over 300 turns; tile at about 2.5 to 3 a unit does not pay its crew. That is a price, not a demand.
+- **The houses' share of the money falls** because more of it now passes to the builders' households and the treasury's works.
+- **QA** (`docs/archive/reviews/2026-12/2026-12-21_c16-qa_building-demand.md`, RED). Fixed:
+  - F1: the construction tests run with the wear off, and the shops are in the ontology's books.
+  - F2: the wall's repairs churned: 408 abandoned on seed 7. They are now capped and retried after a wait.
+  - F3: seven defects QA put back passed the tests; each now has a test.
+  - F4: the builders' pay is inside the purse share.
+  - F5: the wear draws evenly, and lost housing comes off the Governor's buildings past the town's own.
+  - F6: the view's document and the wall's comments now say 48.
+  - Round 2 (`docs/archive/reviews/2026-12/2026-12-21_c16-qa_building-demand-r2.md`, AMBER), fixed:
+    - New shops took the repairs' materials, and 84 to 95 shops fell in 300 turns; now no new shop is begun while repairs are owed.
+    - Six more defects passed the tests; each now has a test.
+    - The repairs' treasury check counts every repair opened in a turn.
+    - Lost housing makes new records, so logs already written stay as they were.
+    - Stale text corrected.
+
+  - Found on the way: the golden run differed between Windows and Linux. A house's inventory kept about 1e-14 of chocolate on Linux and none on Windows, so the log showed a "chocolate 0" on one only. A residue under 1e-9 is no longer shown (`Casa` snapshot and short memory; the log only).
+
+  A first fix ran the wear after new building; brick went to new houses, about 28,000 places were lost on seed 7, and the shops' reserve for builders swallowed their budget (2 shops left). Both were changed back.
+- **Open, for Daniel:**
+  - The rates are the builder's first guesses: 1% wear; one shop for 200 people; the shop's bill and its labour of 15; the wall's repair every 40 turns at a quarter of the bill, 3 at once.
+  - Whether the shops' purchases pay the alcabala.
+  - The shops' purchases escape a guild's floor (QA F7).
+  - Neither the shops nor the fleet buy the player's leftovers (F8).
+  - The view counts the wall's stretches from config, so an old save forced open draws half the wall (F6; the view's code).
+
