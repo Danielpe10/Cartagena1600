@@ -31,7 +31,7 @@ RULES = [
     ("agents", ["c1600/brain/", "tests/agents/", "tests/agent_cases/", "tools/bake_off", "tools/agent_",
                 "tools/machine_sampler.py", "tools/local_model_check.py", "scriptoutputs/bakeoff_"]),
     ("view", ["c1600/server/", "c1600/map/", "static/", "studio/", "tests/view/", "tools/art/", "tools/maps/",
-              "tools/voxel/", "tools/qa/", "tools/seat_"]),
+              "tools/voxel/", "tools/qa/", "tools/seat_", "tools/record_view.py"]),
     ("core", ["c1600/sim/", "c1600/systems/", "c1600/houses/", "c1600/buildings/", "c1600/orders/", "tests/core/",
               "tests/golden/", "tools/golden.py", "tools/econ_", "tools/needs_calibrate.py", "tools/works_solvency.py",
               "tools/staples_probe.py", "tools/water_probe.py", "tools/censo_probe.py", "tools/politics_count.py",

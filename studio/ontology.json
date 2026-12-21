@@ -2109,7 +2109,7 @@
       "run -> view": 1,
       "run -> world": 39,
       "view -> brain": 2,
-      "view -> foundations": 12,
+      "view -> foundations": 13,
       "view -> orders": 3,
       "view -> run": 2,
       "view -> world": 5,
@@ -2299,6 +2299,11 @@
           "file": "c1600/server/play_server.py",
           "layer": "view",
           "about": ""
+        },
+        "c1600.server.replay": {
+          "file": "c1600/server/replay.py",
+          "layer": "view",
+          "about": "c1600/server/replay.py -- the view on a recorded run (docs/PARTITION_PLAN.md, phase 2)"
         },
         "c1600.server.run_record": {
           "file": "c1600/server/run_record.py",

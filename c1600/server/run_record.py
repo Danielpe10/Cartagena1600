@@ -9,6 +9,8 @@ play_server.py makes one RunRecorder per run.  The folder is logs/runs/<date>_<t
     turns.jsonl       every turn's full log, one JSON object a line, written as the turn ends (a crash loses
                       nothing already played)
     map.jsonl         with the 1586 layer: the year, houses by stage and the wall's stretches, a line a turn
+    view.jsonl.gz     what the spectator view was told each turn it asked for, written by replay.ViewWriter:
+                      `python play_server.py --replay <folder>` plays it again with no simulation
     world_latest.sav  the whole world every config.RECORD_SAVE_EVERY turns (SimEngine.load reads it; run on from it)
 
 and when the run ends (the server stopped with Ctrl+C, or --turns reached), and also at every checkpoint (the game
