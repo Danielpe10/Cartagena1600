@@ -36,7 +36,7 @@ def test_documents_alone_run_the_two_tests_that_read_the_layout_and_no_lint():
 
 def test_a_file_no_rule_names_runs_everything():
     for path in (".github/workflows/tests.yml", "requirements.txt", "pytest.ini", "tests/conftest.py", "c1600/__init__.py",
-                 "tests/whole/test_sim.py", "tests/test_left_flat.py", "tools/build_ontology.py", "play_server.py",
+                 "tests/whole/test_ontology.py", "tests/test_left_flat.py", "tools/build_ontology.py", "play_server.py",
                  "a_new_folder/thing.py", "tools/README.md", "tests/README.md"):
         assert ci_areas.suites_for([path]) == ALL, path
 
