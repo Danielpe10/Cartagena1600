@@ -80,7 +80,7 @@ Switches are in `c1600/sim/config.py` unless named; each default below was read 
 |---|---|
 | **Houses still fail.** After E64-E67 (six seeds, 1586 start, 200 turns): 0.17 a seed at turn 100, 0.67 at the end. By turn 300: 3.8 a seed, 21 of 23 of them tile, brick, lime and timber houses | `docs/core/ECONOMY_JOURNAL.md`, 2026-12-21 |
 | **Demand for building materials.** After the repair wave they sell too little to live on. The builder's reading: thin demand is the cause. Open | `docs/project/DECISIONS.md` E67; `docs/archive/STUDY_HOUSE_FAILURES_2026-12-18.md` §6 |
-| **Plantations' stock in the bodegas** (study §8.4). Traced 2026-12-21. Two asks for Daniel: a second buyer for the crop, or a farm that shrinks to what sells; and whether a bodega keeps a defaulting tenant's goods instead of destroying them | `docs/archive/reviews/2026-12/2026-12-21_c16-tracer_plantations.md` |
+| **The estates and the bodegas, built (E68-E70).** Left for Daniel: the asking price for seized goods (0.9 of the market's); the fleet paying a seller's ask up to the ceiling, not the market's price (QA F6); seized goods nobody buys staying with the bodega's owner (F7); whether the game page shows the player its bodega stock | `docs/core/ECONOMY_JOURNAL.md`, 2026-12-21 (the estates); `docs/archive/reviews/2026-12/2026-12-21_c16-qa_estates-demand.md` |
 | **The builder's readings, not yet ruled:** the dust's price, order and budget (E65); the ship's price and cargo already at sea (E66); a player's building with no head count set losing its idle hands (QA F4); whether `farm.decide_hiring` should see unsold stock (§8.3, not ruled) | `docs/core/ECONOMY_JOURNAL.md`, 2026-12-21; `docs/archive/reviews/2026-12/2026-12-21_c16-qa_house-fixes.md` |
 | **Money stock grows.** Measured 2026-12-03 (seed 1700, 56 houses, no cast): `money_stock()` 78,388 at the start, 101,945 at turn 30, 151,291 at turn 100. The older balance bullets were not measured again | `docs/archive/BALANCE_DIAGNOSIS_2026-12.md` (the root `CLAUDE.md`'s "Open problems" until 2026-12-21); `docs/archive/reviews/2026-12/2026-12-03_c16-bridge_money-stock.md` |
 | **Two targets fail on every build, with no owner:** households' spending against what they ask (0.352 on 2026-12-21, target 0.6); hands at work against room (0.462, target 0.6) | `docs/core/ECONOMY_JOURNAL.md`, scoreboard and 2026-12-21 |
@@ -98,8 +98,8 @@ Switches are in `c1600/sim/config.py` unless named; each default below was read 
 
 No one document orders all of these. Items 1 and 2 come from the newest journal entry; the rest keep the order of their own documents.
 
-1. **Demand for building materials:** "a question for the next piece of work" (`docs/project/DECISIONS.md` E67).
-2. **The plantations:** Daniel's two asks, then the change he picks. The tracer's free trial: hiring that sees stored stock, with a bodega fee of 0.004 instead of 0.008 (`docs/archive/reviews/2026-12/2026-12-21_c16-tracer_plantations.md`).
+1. **Demand for building materials:** ruled 2026-12-21 (dwellings wear, shops, a longer wall), branch `building-demand`; the tracer's measure is `docs/archive/reviews/2026-12/2026-12-21_c16-tracer_building-demand.md`.
+2. **The plantations:** built 2026-12-21 (E68-E70: hiring sees the stock in the bodegas, a bodega keeps what it seizes, the fleet's return cargo). Left: the questions above.
 3. **Needs, N3 to N6:** contentment and growth by need, amounts that follow each purse, needs in the log and briefing, then retire the old tables (`docs/core/NEEDS_DESIGN.md` §5).
 4. **Left from the 2026-12-10 list:** grain, staples by sea, investment of idle profit. The tasa and the obligado on that list are built (`docs/archive/HANDOFF_2026-12-10_economy.md` §5).
 5. **The licence pieces not built** (`docs/project/DECISIONS.md` E38).
