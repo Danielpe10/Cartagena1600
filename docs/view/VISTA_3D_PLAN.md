@@ -131,7 +131,7 @@ write specs and judge pictures, the generator writes the blocks, and every gate 
 **Two traps, written down before they bite:**
 
 1. **A Gemini key named `GOOGLE_API_KEY` in the game's `.env` would switch the game's brain to Gemini**, because the
-   brain picks the first key it finds and that one comes first (`CLAUDE.md`, "Agent brain"). The studio uses no key
+   brain picks the first key it finds and that one comes first (`c1600/brain/CLAUDE.md`, "Providers"; the root `CLAUDE.md`'s "Agent brain" until 2026-12-21). The studio uses no key
    (Q4); if one is ever added for any reason, it must not carry that name.
 2. **Port 8090 belongs to the bake-off's local model.** A local model for the studio runs on port 8091, so a bake-off
    run is never disturbed.

@@ -167,7 +167,7 @@ These are starting numbers. If the review finds a target is wrong for the design
 - **Coordinate, don't collide.** This workstream owns the files in §3. If a change is needed in `c1600/server/spectate.py`, `static/` or `c1600/map/city_map.py`, write it under "Requests for B" below instead of editing.
 - **Design decisions are Daniel's.** Anything that changes how the game plays (who gets paid, what a turn represents, removing a mechanic) is proposed with numbers first, then implemented once agreed. Pure bugs can be fixed directly.
 - `c1600/server/play_server.py` and `c1600/houses/player.py` have been truncated by large edits before: make small targeted replacements and confirm the file still parses.
-- Known pitfalls are listed in `CLAUDE.md` → Gotchas.
+- Known pitfalls are listed in the `CLAUDE.md` of the folder they concern (`c1600/sim`, `c1600/houses`, `c1600/server`; until 2026-12-21 they were under "Gotchas" in the root `CLAUDE.md`).
 
 ## 8. How to start
 

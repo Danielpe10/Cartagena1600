@@ -2,7 +2,8 @@
 """
 c1600/server/spectate.py -- stream-ready spectator view for Cartagena 1600
 =============================================================
-Adds three routes to the play server without touching the game UI:
+Adds the spectator's routes to the play server without touching the game UI (the full list: grep
+`@bp.route` below; /vista3d, voxels, stages, map and thoughts are not drawn here). Among them:
 
     GET  /spectate               full-screen view (static/spectate.html)
     GET  /api/spectate/state     city + agents + thoughts, no side effects
