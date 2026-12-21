@@ -281,6 +281,9 @@ def test_the_briefing_with_every_list_full_stays_inside_its_budget(monkeypatch, 
         assert "more censo" in worst[3] and (not found or worst[3].count('"verb":"REDIMIR"') == config.CENSO_BRIEF_MAX
                                               and worst[3].count('"obra":"remate-') == config.CENSO_OFFER_MAX)
         assert worst[3].count("Usual need met:") == config.BRIEFING_MAX_NEED_LINES   # N5: at its cap
+        for x in seen:                         # every offer a house may answer has its terms in the letters (A30: the form names it only)
+            for ref in re.findall(r'\{"kind":"ACCEPT","ref":(\d+)\}', x[3]):
+                assert re.search(r"#{} from .*: OFFER \S+".format(ref), x[3]), (x[0], ref)
         assert worst[1] <= c.BRIEFING_TOKEN_BUDGET, "briefing of {} is ~{} tokens (budget {})".format(worst[0], worst[1], c.BRIEFING_TOKEN_BUDGET)
         assert max(x[2] for x in seen) <= c.SCHEMA_TOKEN_BUDGET
     finally:
