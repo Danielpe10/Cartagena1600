@@ -872,7 +872,7 @@ COMMODITY_CHAINS: dict = {c.name: c for c in CHAINS}
 
 # What each works is called, by its stage and chain: (name, feminine).  farm / mill / workshop name a stage of a
 # chain, not a place: a quarry was "farm" and a lime kiln "mill" to every reader (Daniel, 2026-12-08: option A with
-# B of docs/reviews/2026-12-08_c16-definitions_building-names.md).  The stage stays the key in code; this is the
+# B of docs/archive/reviews/2026-12/2026-12-08_c16-definitions_building-names.md).  The stage stays the key in code; this is the
 # name an agent reads and may write in an order (the player's page and the spectator page are not changed yet).
 # (?) marks a name chosen without a source (ruling A23).
 PLACE_ES: dict = {

@@ -1,5 +1,5 @@
 """The convent's book in the run's record: run.txt's final report and report.html's city tab (censos.report; c16-tracer
-2026-12-17, docs/reviews/2026-12-17_c16-tracer_censos-seized-building.md, F4)."""
+2026-12-17, docs/archive/reviews/2026-12/2026-12-17_c16-tracer_censos-seized-building.md, F4)."""
 import os
 import sys
 

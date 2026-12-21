@@ -1,5 +1,5 @@
 """The brain against a running city: the cast, the briefing and its budget, orders through the gates, memory, lessons.
-Cut from tests/whole/test_sim.py on 2026-12-21 (docs/PARTITION_PLAN.md, phase 1b)."""
+Cut from tests/whole/test_sim.py on 2026-12-21 (docs/project/PARTITION_PLAN.md, phase 1b)."""
 import os, sys, re
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 from c1600.sim import config

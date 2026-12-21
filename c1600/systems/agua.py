@@ -1,6 +1,6 @@
 """
 c1600/systems/agua.py -- the city's water: the year's rain, the cisterns and the water-carriers
-(docs/PLAN_FLEET_WATER_ABASTO_CENSOS.md §3; ruling E43: water is a good, not a gauge).
+(docs/core/PLAN_FLEET_WATER_ABASTO_CENSOS.md §3; ruling E43: water is a good, not a gauge).
 
 Cartagena has no river and no spring on the island: its water is the rain caught in cisterns (aljibes),
 and what water-carriers (aguadores) bring from the mainland. The dry season is seasons 1-2

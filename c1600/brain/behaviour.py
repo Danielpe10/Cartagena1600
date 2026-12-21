@@ -2,7 +2,7 @@
 """
 c1600/brain/behaviour.py -- how an agent behaved, counted from its saved memory
 ================================================================================
-The measures of docs/AGENT_MEMORY_DESIGN.md, section 6.  They read one house's memory as
+The measures of docs/agents/AGENT_MEMORY_DESIGN.md, section 6.  They read one house's memory as
 `HouseMemory.state()` or a run's memory.json holds it (its orders and its turn rows) and
 nothing else, so a live run's record, a trial and a score sheet are all scored the same way.
 

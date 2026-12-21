@@ -5695,7 +5695,7 @@ if __name__ == '__main__':
     p.add_argument("--port",   type=int,   default=5000, help="HTTP port (default 5000)")
     p.add_argument("--host",   default="127.0.0.1",
                    help="Address to listen on (default 127.0.0.1, this machine only). The Docker container uses "
-                        "0.0.0.0; compose.yaml publishes it on the host's 127.0.0.1 only (docs/DOCKER.md)")
+                        "0.0.0.0; compose.yaml publishes it on the host's 127.0.0.1 only (docs/project/DOCKER.md)")
     p.add_argument("--turns",  type=int,   default=200,  help="Max turns before sim ends")
     p.add_argument("--seed",   type=int,   default=1700, help="Random seed")
     p.add_argument("--speed",  type=float, default=None,

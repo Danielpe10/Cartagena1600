@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Records are not in the game's repository (docs/PARTITION_PLAN.md, phase 4b; ruling C16).
+"""Records are not in the game's repository (docs/project/PARTITION_PLAN.md, phase 4b; ruling C16).
 
 Screenshots, art previews and a bake-off's folder are evidence, not code: they are kept in the sibling repository
 Cartagena1600-records, each at the path it had here.  Two rules hold that: no tracked file in a folder of records, and

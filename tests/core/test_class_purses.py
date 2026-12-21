@@ -1,4 +1,4 @@
-"""Each class buys from its own purse (ruling E39, Daniel 2026-12-09; docs/ECONOMY_REVIEW_2026-12-09.md §9).
+"""Each class buys from its own purse (ruling E39, Daniel 2026-12-09; docs/archive/ECONOMY_REVIEW_2026-12-09.md §9).
 
 Before, the town's demand was bought from one pooled purse and the bill drawn from the three
 classes by what each held, so the poor paid part of the chocolate, and contentment shared what

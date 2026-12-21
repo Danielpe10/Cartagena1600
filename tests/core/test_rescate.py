@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """The same 1586 start for every house, and the ransom's lenient debt (c1600/systems/rescate.py,
-obras._thirds_by_house; docs/PROLOGUE_1585.md §6-§7, rulings N3-N10)."""
+obras._thirds_by_house; docs/world/PROLOGUE_1585.md §6-§7, rulings N3-N10)."""
 import os
 import sys
 from types import SimpleNamespace

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""The tests are filed by area (docs/PARTITION_PLAN.md, phase 1b; ruling C16): tests/core, tests/agents, tests/view,
+"""The tests are filed by area (docs/project/PARTITION_PLAN.md, phase 1b; ruling C16): tests/core, tests/agents, tests/view,
 tests/whole.  This holds what a file of each area may import, the way the ontology check holds the layers of c1600.
 
 A file was filed by what most of its tests are about, whole, on 2026-12-18.  Some files of tests/core still have a test

@@ -16,7 +16,7 @@ slow tests, which this runs only with --all.
 
 What it does: packs the files git knows of in this worktree (tracked, and untracked ones that are not ignored;
 so work not yet committed is tested, and logs/ and scriptoutputs/ are left out), streams them into a new
-container of the image `cartagena-game:latest` (docs/DOCKER.md), unpacks them on the container's own disk and
+container of the image `cartagena-game:latest` (docs/project/DOCKER.md), unpacks them on the container's own disk and
 runs pytest there with pytest-xdist.  The container is removed at the end.  Nothing is written on this machine,
 in the worktree or outside it, so two of these can run at once, on one worktree or several.
 

@@ -313,7 +313,7 @@ def test_a_repair_seen_before_a_save_is_still_known_after_the_load(city, sim, ou
 
 
 def test_a_site_works_only_in_a_turn_its_work_went_forward(city, sim):
-    """FX stage 2 (docs/FX_PLAN.md): the view's "busy" houses are the en obra houses of a work whose turns_left fell
+    """FX stage 2 (docs/view/FX_PLAN.md): the view's "busy" houses are the en obra houses of a work whose turns_left fell
     since the turn before, i.e. a turn of labour was paid.  A work just opened, or waiting for materials or money,
     is quiet, though obras stamps last_progress when it opens and when materials alone come in."""
     m, world, pl = city

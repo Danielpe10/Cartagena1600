@@ -1,4 +1,4 @@
-"""The calendar's events come by the year (docs/UNITS_AND_TIME.md, row 5; ruled 2026-12-04).
+"""The calendar's events come by the year (docs/core/UNITS_AND_TIME.md, row 5; ruled 2026-12-04).
 Before, Holy Week and the fleet were drawn at random each turn: once in six and once in four years."""
 import os
 import random

@@ -1,4 +1,4 @@
-"""Three fixes from the study of why houses fail (docs/STUDY_HOUSE_FAILURES_2026-12-18.md):
+"""Three fixes from the study of why houses fail (docs/archive/STUDY_HOUSE_FAILURES_2026-12-18.md):
 the Crown buys a mine's dust (E65), a merchant with no ship trades nothing until it buys
 one (E66), and a glutted and starved building lays off its idle hands at once (E67)."""
 import os

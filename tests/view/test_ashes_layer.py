@@ -1,4 +1,4 @@
-"""The 1586 layer on the real-plan map (ashes_layer.py, studio/maps/cartagena_real.ashes.json; docs/MAP_1586.md,
+"""The 1586 layer on the real-plan map (ashes_layer.py, studio/maps/cartagena_real.ashes.json; docs/view/MAP_1586.md,
 Daniel's decisions D1-D15 of 2026-12-04): what the map shows by year.  The map's tiles are built from the plan when
 missing (about 15 s, once)."""
 import json, os, sys

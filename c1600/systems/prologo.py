@@ -2,7 +2,7 @@
 """
 c1600/systems/prologo.py  --  the prologue of 1585: its calendar and its news
 ==============================================================================
-docs/PROLOGUE_1585.md §2-§4; Daniel's rulings N1, N2, N12, N13 (2026-12-08).
+docs/world/PROLOGUE_1585.md §2-§4; Daniel's rulings N1, N2, N12, N13 (2026-12-08).
 
 A season opens on 1 October 1585 in the city before the fire. The prologue is
 config.PROLOGUE_TURNS turns of half a month each (P1 = 1 Oct 1585 ... P10 = 15 Feb 1586):
@@ -25,8 +25,8 @@ held and no election after it, and no house stands for one. A prologue world run
 Real names (ruling D9): the news names Drake ("el Draque"); the Governor of the mechanics
 is the game's invented stand-in, so the news of his successor names nobody.
 
-Dates are Spanish (Gregorian), as in docs/LORE_1586.md. What reached the city when is
-game-placed; the events themselves are sourced in docs/LORE_1586.md §3 and §8.
+Dates are Spanish (Gregorian), as in docs/world/LORE_1586.md. What reached the city when is
+game-placed; the events themselves are sourced in docs/world/LORE_1586.md §3 and §8.
 """
 from __future__ import annotations
 
@@ -41,7 +41,7 @@ MONTHS_ES = ("enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "ag
 DATES = [(1, 10, 1585), (15, 10, 1585), (1, 11, 1585), (15, 11, 1585), (1, 12, 1585),
          (15, 12, 1585), (1, 1, 1586), (15, 1, 1586), (1, 2, 1586), (15, 2, 1586)]
 
-# The news of each turn: (turn, name, certain, chronicle line). docs/PROLOGUE_1585.md §4.
+# The news of each turn: (turn, name, certain, chronicle line). docs/world/PROLOGUE_1585.md §4.
 NEWS = [
     (1, "SUCESOR", True,
      "Llega aviso de Castilla: el Rey ha nombrado nuevo gobernador, que vendrá a tomar residencia al que lo es."),

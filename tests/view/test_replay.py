@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""The view on a recorded run (c1600/server/replay.py, docs/PARTITION_PLAN.md phase 2).
+"""The view on a recorded run (c1600/server/replay.py, docs/project/PARTITION_PLAN.md phase 2).
 
 These tests build no world: they read tests/view/fixtures/view_1586_s1700.jsonl.gz, twenty turns of the 1586
 start as the spectator view was told them (tools/record_view.py records it)."""

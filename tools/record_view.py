@@ -6,7 +6,7 @@
     python play_server.py --replay tests/view/fixtures/view_1586_s1700.jsonl.gz    # watch it
 
 The fixture (tests/view/fixtures/view_1586_s1700.jsonl.gz) is what the view's tests and `--replay` read in
-place of a world (c1600/server/replay.py, docs/PARTITION_PLAN.md phase 2). Record it again when the view's
+place of a world (c1600/server/replay.py, docs/project/PARTITION_PLAN.md phase 2). Record it again when the view's
 answers change shape: tests/whole/test_view_drift.py fails and says so. A live server writes the same file
 for every run, in the run's folder; this tool only makes a small one the same way every time.
 

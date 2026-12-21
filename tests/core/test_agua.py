@@ -1,4 +1,4 @@
-"""The city's water (plan step 2, docs/PLAN_FLEET_WATER_ABASTO_CENSOS.md §3; ruling E43: water is a good).
+"""The city's water (plan step 2, docs/core/PLAN_FLEET_WATER_ABASTO_CENSOS.md §3; ruling E43: water is a good).
 
 Cisterns (aljibes) catch the rains, mostly in seasons 3-4 and a little in season 2, and are sold down through the
 dry season (seasons 1-2); water-carriers bring dearer water and are paid as poor households; every class buys water
@@ -274,7 +274,7 @@ def test_a_house_of_cisterns_only_hands_its_profit_to_its_owner(world, monkeypat
     assert agua.profit_draw_frac(house) == config.AGENT_PROFIT_HIGH_FRAC
 
 
-# ---------------------------------------------------------------------------- QA 2026-12-17 (docs/reviews/2026-12-17_c16-qa_water-aljibes.md)
+# ---------------------------------------------------------------------------- QA 2026-12-17 (docs/archive/reviews/2026-12/2026-12-17_c16-qa_water-aljibes.md)
 def _in_bodegas(e):
     return sum(float((b.tenant_inventory.get(a.id) or {}).get(W, 0.0)) for b in e.bodegas for a in e.agents)
 

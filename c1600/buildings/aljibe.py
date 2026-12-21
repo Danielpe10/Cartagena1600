@@ -2,7 +2,7 @@
 """
 c1600/buildings/aljibe.py  —  Cartagena | The cistern (aljibe), water's only stage
 =================================================================================
-Plan step 2 (docs/PLAN_FLEET_WATER_ABASTO_CENSOS.md §3; ruling E43: water is a good).
+Plan step 2 (docs/core/PLAN_FLEET_WATER_ABASTO_CENSOS.md §3; ruling E43: water is a good).
 
 An aljibe is a farm by stage (building_type "farm", chain WATER_CHAIN): the house's turn runs it with its
 other farms. What differs from a field:

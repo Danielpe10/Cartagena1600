@@ -835,7 +835,7 @@ RIDING_NEWS = (GIFT_NEWS,)     # news that is told at the house's next decision 
 def election_notice(tl: dict, name: str) -> Optional[dict]:
     """The election this house may still vote in, or None: {"election": its turn, "eve": the vote is next turn,
     "candidates": who stands, "line": the reason as the briefing gives it}. Read from the Cabildo's state, not from
-    the turn's events, so it holds on every turn of the canvass (docs/RUN_REVIEW_2026-12-08.md, section 6, item 2)."""
+    the turn's events, so it holds on every turn of the canvass (docs/archive/RUN_REVIEW_2026-12-08.md, section 6, item 2)."""
     cab = tl.get("cabildo") or {}
     cands = [c for c in cab.get("candidates") or [] if c != name]
     if name == GOVERNOR or not cands or name in (cab.get("ballots") or {}) or cab.get("next_election") is None:
@@ -846,7 +846,7 @@ def election_notice(tl: dict, name: str) -> Optional[dict]:
 
 
 def politics_news(tl: dict, name: str) -> List[str]:
-    """What in this turn's debts, cases, gifts and Cabildo business should wake this agent (docs/TOKEN_ECONOMY.md, T2).
+    """What in this turn's debts, cases, gifts and Cabildo business should wake this agent (docs/agents/TOKEN_ECONOMY.md, T2).
     Each line is a reason to be asked now; nothing here means nothing political needs it."""
     turn = int(tl.get("turn", 0))
     pol, cab = tl.get("politics") or {}, tl.get("cabildo") or {}
@@ -1603,7 +1603,7 @@ def call_xai(prompt: str, model: str, schema: Optional[dict] = None) -> str:
         body["temperature"] = float(os.environ["CEREBRO_TEMPERATURE"])     # lower = less run-to-run noise
     url, head = "https://api.x.ai/v1/chat/completions", {"Content-Type": "application/json", "Authorization": "Bearer " + key}
     # Sticky routing: xAI caches prompt prefixes per server, and only this header keeps our calls on one server.
-    # Without it 19% of input was cached across 6,344 calls (docs/TOKEN_ECONOMY.md, T1).
+    # Without it 19% of input was cached across 6,344 calls (docs/agents/TOKEN_ECONOMY.md, T1).
     head["x-grok-conv-id"] = os.environ.get("CEREBRO_CACHE_ID", "cartagena-1600")
     d = _with_schema("xai", url, head, body, schema, lambda b, s: dict(b, response_format={
         "type": "json_schema", "json_schema": {"name": "decision", "strict": True, "schema": s}}))
@@ -1786,7 +1786,7 @@ class Cerebro:
         # A cast house is asked when something touches it (HouseMemory.wake_reasons, and the
         # letters, debts, cases and Cabildo business in politics_news), and otherwise only
         # at a check-in this many turns after its last order. 1 = every turn.
-        # (docs/TOKEN_ECONOMY.md, T2: about 94% of decisions on the old 3-turn cadence were HOLD.)
+        # (docs/agents/TOKEN_ECONOMY.md, T2: about 94% of decisions on the old 3-turn cadence were HOLD.)
         self.decide_every = int(os.environ.get("CEREBRO_DECIDE_EVERY", "8"))
         self.stats = {"calls": 0, "errors": 0, "last_error": "", "last_latency_s": 0.0,
                       "turns_seen": 0, "turns_skipped": 0,
