@@ -1898,7 +1898,7 @@ function makeFigure(L, name) {
   const hipL = new THREE.Group(), hipR = new THREE.Group(), shL = new THREE.Group(), shR = new THREE.Group();
   hipL.position.set(-0.075 * h, legH, 0); hipR.position.set(0.075 * h, legH, 0);
   for (const hp of [hipL, hipR]) {
-    hp.add(part(0.12 * h, knee, 0.13 * h, L.legs, 0));               // breeches (or drawers) to the knee, or hose all the way
+    hp.add(part(0.12 * h, knee, 0.13 * h, L.legs || L.skirt || L.body, 0));   // breeches (or drawers) to the knee, or hose all the way; under a skirt, the skirt's colour
     if (knee < legH - shoeH) hp.add(part(0.105 * h, legH - knee - shoeH, 0.115 * h, L.shins === 'bare' ? skin : (L.hose || L.legs), -knee));
     hp.add(at(part(0.115 * h, shoeH, 0.15 * h, feet, -(legH - shoeH)), 0, 0.012));
   }
@@ -1953,19 +1953,19 @@ function makeFigure(L, name) {
   const U = { hipL, hipR, shL, shR, parts, top: y0 + 0.2 * h, stride: L.skirt || L.cloak || (L.coat && L.coat.to === 'shin') ? 0.5 : 1 };
   const K = L.carry, kc = (L.carry_col || {});
   if (K === 'pike') {                                                // held upright in the right hand (-x), taller than he is
-    shL.add(at(part(0.03 * h, 1.95 * h, 0.03 * h, kc.shaft || '#7a5a3a', 1.28 * h), 0, 0.06), at(part(0.045 * h, 0.16 * h, 0.02 * h, kc.head || '#b9bec4', 1.44 * h), 0, 0.06), at(part(0.13 * h, 0.03 * h, 0.02 * h, kc.head || '#b9bec4', 1.33 * h), 0, 0.06));
+    shL.add(at(part(0.03 * h, 2.02 * h, 0.03 * h, kc.shaft || '#7a5a3a', 1.28 * h), 0, 0.06), at(part(0.045 * h, 0.16 * h, 0.02 * h, kc.head || '#b9bec4', 1.44 * h), 0, 0.06), at(part(0.13 * h, 0.03 * h, 0.02 * h, kc.head || '#b9bec4', 1.33 * h), 0, 0.06));
     U.holdL = 0;
-  } else if (K === 'jar') {                                          // a clay jar on the left shoulder, the left hand up at its side
-    g.add(at(part(0.15 * h, 0.2 * h, 0.15 * h, kc.jar || '#b0683a', top + 0.2 * h), 0.13, -0.02), at(part(0.08 * h, 0.04 * h, 0.08 * h, kc.jar || '#b0683a', top + 0.24 * h), 0.13, -0.02));
-    shR.position.x = 0.23 * h; U.holdR = Math.PI;
+  } else if (K === 'jar') {                                          // a clay jar carried at the left hip by its neck, as in the line-up (studio QA 2026-12-21: on the shoulder, with the arm up, it read as a raised fist)
+    shR.add(at(part(0.08 * h, 0.04 * h, 0.08 * h, kc.jar || '#b0683a', -0.2 * h), 0.05, 0.02), at(part(0.16 * h, 0.2 * h, 0.16 * h, kc.jar || '#b0683a', -0.24 * h), 0.05, 0.02));
+    U.holdR = -0.25;
   } else if (K === 'bundle') {                                       // a bale on the head, steadied with the left hand
     g.add(part(0.3 * h, 0.14 * h, 0.24 * h, kc.bundle || '#e3d6b0', y0 + 0.15 * h), part(0.31 * h, 0.02 * h, 0.04 * h, kc.cord || '#7a5a3a', y0 + 0.16 * h), part(0.04 * h, 0.15 * h, 0.25 * h, kc.cord || '#7a5a3a', y0 + 0.155 * h));
     shR.position.x = 0.21 * h; U.holdR = Math.PI; U.top = y0 + 0.2 * h;
   } else if (K === 'basket') {                                       // on the left arm, at the hip
     shR.add(at(part(0.15 * h, 0.1 * h, 0.13 * h, kc.basket || '#a8824e', -0.2 * h), 0.04, 0.06));
     U.holdR = 0;
-  } else if (K === 'tray') {                                         // a tray of wares held out in front with both hands
-    g.add(at(part(0.3 * h, 0.025 * h, 0.16 * h, kc.tray || '#7a5a3a', legH + 0.2 * h), 0, 0.17), at(part(0.08 * h, 0.04 * h, 0.06 * h, kc.wares || '#d8c47a', legH + 0.24 * h), -0.06, 0.17), at(part(0.07 * h, 0.035 * h, 0.06 * h, kc.wares2 || '#a8503a', legH + 0.235 * h), 0.07, 0.16));
+  } else if (K === 'tray') {                                         // a tray of wares held out in front with both hands (studio QA 2026-12-21: wider and lower, so it is not read as a pouch)
+    g.add(at(part(0.42 * h, 0.025 * h, 0.18 * h, kc.tray || '#a8824e', legH + 0.16 * h), 0, 0.21), at(part(0.1 * h, 0.04 * h, 0.07 * h, kc.wares || '#d8c47a', legH + 0.2 * h), -0.09, 0.21), at(part(0.09 * h, 0.035 * h, 0.07 * h, kc.wares2 || '#a8503a', legH + 0.195 * h), 0.1, 0.2), at(part(0.07 * h, 0.03 * h, 0.06 * h, kc.wares3 || '#6b8a3a', legH + 0.19 * h), 0.01, 0.23));
     U.holdL = -0.9; U.holdR = -0.9;
   }
   g.userData = U;

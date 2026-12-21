@@ -1326,17 +1326,18 @@
       }
     },
     "artesano": {
-      "body": "#d8c9a4",
+      "body": "#9c6b3f",
       "legs": "#4a3b2a",
       "hose": "#bfb08e",
       "shoes": "#4a3420",
       "apron": {
-        "col": "#9c6b3f"
+        "col": "#7e5530"
       },
       "hair_range": [
         2,
         4
-      ]
+      ],
+      "sleeves": "#d8c9a4"
     },
     "mercader": {
       "body": "#2f4f7f",
@@ -1451,7 +1452,8 @@
         "type": "scarf",
         "col": "#a98bb8"
       },
-      "carry": "basket"
+      "carry": "basket",
+      "legs": "#a98bb8"
     },
     "mujer_salvia": {
       "body": "#9fae88",
@@ -1465,7 +1467,8 @@
         "type": "scarf",
         "col": "#ece4d0"
       },
-      "carry": "basket"
+      "carry": "basket",
+      "legs": "#9fae88"
     },
     "fraile": {
       "body": "#7a6e60",
@@ -1473,7 +1476,8 @@
       "belt": "#d8c79a",
       "hood": "#6e6356",
       "tonsure": true,
-      "shoes": "#6b4a2e"
+      "shoes": "#6b4a2e",
+      "legs": "#7a6e60"
     },
     "soldado": {
       "body": "#9aa0a6",
@@ -1504,7 +1508,8 @@
         "col": "#ece6d6",
         "long": true
       },
-      "shoes": "#3a2a1c"
+      "shoes": "#3a2a1c",
+      "legs": "#8fa6c2"
     },
     "aguador": {
       "bare_chest": true,
