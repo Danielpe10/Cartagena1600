@@ -1390,7 +1390,7 @@
       "wood": "#7a5232",
       "wood_dark": "#56391f",
       "iron": "#4f5255",
-      "silver": "#ece6d6",
+      "silver": "#b4b2a8",
       "rope": "#a8875a",
       "sacking": "#bba57c",
       "clay": "#a9542f",
@@ -1482,15 +1482,16 @@
       "lots": {
         "max_pieces": 18,
         "row": 3,
-        "note": "A lot is one good on a plank platform: a piece for every 'per' units of it, up to max_pieces, three a row and stacked; never one box per unit (studio QA 2026-12-21, block budget)."
+        "note": "A lot is one good on a plank platform: a piece for every 'per' units of it, up to max_pieces, three a row and stacked; never one box per unit (studio QA 2026-12-21, block budget).",
+        "bay_layers": 3
       },
       "bays": 3,
       "goods": {
         "raw_cotton": {
           "form": "bale",
-          "col": "#f1ede2",
+          "col": "#c9b48a",
           "per": 15,
-          "col2": "#a8875a"
+          "col2": "#f1ede2"
         },
         "cloth": {
           "form": "bolt",
@@ -1776,7 +1777,15 @@
         "ground": "#6a5440",
         "note": "Warm, low from the left, as the rooms concepts (studio QA 2026-12-21: the light warm and low from the left)."
       },
-      "roller": "#a8845a"
+      "roller": "#a8845a",
+      "silver_hi": "#d8d4c6",
+      "scale": {
+        "table": 0.42,
+        "seat": 0.24,
+        "bench": 0.3,
+        "door": 1.15,
+        "note": "Furniture to the person 0.9 tile tall (studio QA 2026-12-21 rooms, finding 1): a table 0.42, a seat 0.24, the made-bench 0.3, a door 1.15."
+      }
     }
   },
   "people": {
