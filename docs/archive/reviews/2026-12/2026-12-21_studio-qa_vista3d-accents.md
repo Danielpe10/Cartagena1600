@@ -79,3 +79,36 @@ Rain darkens every colour about equally. The same pairs read and the same pairs 
 - **O4** A merchant whose accent is the sash keeps his ruled purple band. That is correct, but it means "band" and "sash only" merchants differ at the hat only by band height (0.045 h against 0.025 h). Fix 2's lighter purple also settles this.
 
 VERDICT: SHIP WITH FIXES (fixes 1, 2, 3; 4 follows from them; 5 is a record, and the size change in 5 is Daniel's choice)
+
+## Re-check, 2026-12-21 (commit 8012ebb)
+
+What changed:
+- The hash is mixed before the colour and the place are chosen.
+- A colour within `min_distance` 60 (RGB) of what it sits on is passed over for the next. For a sash that is the shirt and the belt; for a band, the hat and the kind's own band.
+- Purple is now `#9b5bb0`, and the red became rose `#b5466e` (O1).
+- Over an apron the sash is 0.22 h deep (`sash_depth_apron`).
+- The B1 row now says the accents serve the follow view.
+- Looks are not dealt per kind, because heads arrive over time and a deal would depend on their order. I accept that reason.
+
+How I checked:
+- `node logs/qa_accents/_tally2.mjs` runs the served `accentOf`, lifted from `main.js`, over the live server's heads (`state2.json`). The served script carries the new hash mix.
+- Pictures: `logs/qa_accents/recheck_dry/` and `recheck_rain/`. Six craftsmen and two labourers stand in front; landowners, merchants and smugglers stand behind. All are live names, and they include the remaining weak cases.
+
+Results:
+- **Spread: PASS.** Colour counts over the 72 heads are 6 to 13, against 3 to 19 before. Per kind:
+  - landowners 9/9 distinct, labourers 10/10, monopolists 5/5, smugglers 2/2 (no longer one green band);
+  - merchants 23 heads, 14 looks, at most 4 alike;
+  - craftsmen 19 heads (17 houses and the two stonecutters), 7 looks, at most 4 alike.
+  - Pairs identical in accent, skin and hair: 2, against 5 before. They are Charcutería La Salchicha and Horno de Ladrillo (craftsmen, green sash), and Fábrica Cienfuegos and La Compañía Sevillana (merchants, blue on both places). Without a deal per kind some coincidence is the price; that is acceptable.
+- **Colours on what they sit on: PASS, one remainder.**
+  - No sash or band-only accent is now within 60 RGB of what it sits on.
+  - Cream on the landowner is gone; the two landowners wear green and gold sashes that read (`recheck_dry/01_front`).
+  - The lighter purple and the rose read on black hats and on the olive slouch (`recheck_rain/04_near`).
+  - **Remainder (R1):** a "both" accent is checked only against the shirt and belt, not the hat. Two live labourers still carry an almost invisible band on straw: Chacra Narváez, gold, 41; Granja de Trigo, orange, 51 (`recheck_dry/01_front`, two left figures). Their sash reads, so they are still told apart. In effect they wear a sash only. Fix (optional): for `both`, check `under` against the shirt, belt, hat and band together.
+- **Craftsmen: PASS.** Across the apron the sash now reads from the front as a full band (`recheck_dry/01_front`: rose, blue, gold, cream, green, orange). No flicker or z-fighting was seen against the apron.
+- **Rose for red: PASS.** Rose (cochineal) suits the period and the port, and is 77 RGB from the soldier's sleeves.
+- **Rain: PASS.** Same readings as in dry light at distance 12 (`recheck_rain/04_near`).
+- **Distance: as recorded.** Readable at the follow distance and closer; at the plaza shot, by name tag.
+- O3 (the pupils wear accents) is unchanged. It is an observation, not a blocker.
+
+RE-CHECK VERDICT: SHIP. R1 is optional.

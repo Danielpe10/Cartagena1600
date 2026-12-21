@@ -1899,7 +1899,7 @@ function accentOf(L, name) {
   let at = places[(k >>> 11) % places.length];
   if (!hatBand) at = 'sash'; else if (covered) at = 'band';          // no brim to band: a sash; a coat or cloak over the waist: the band
   const rgb = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)), far = (a, b) => !b || Math.hypot(...rgb(a).map((v, i) => v - rgb(b)[i])) >= (A.min_distance ?? 60);
-  const under = at !== 'band' ? [L.bare_chest ? null : L.body, L.belt] : [H.col, H.band];   // never a colour too near what it sits on, or the kind's own band
+  const under = [...(at !== 'band' ? [L.bare_chest ? null : L.body, L.belt] : []), ...(at !== 'sash' ? [H.col, H.band] : [])];   // never a colour too near what it sits on, or the kind's own band (both places when it is worn as both)
   let col = A.palette[k % A.palette.length];
   for (let n = 0; n < A.palette.length && !under.every(u => far(col, u)); n++) col = A.palette[(k + n + 1) % A.palette.length];
   return { col, band: at !== 'sash', sash: at !== 'band', deep: L.apron ? (A.sash_depth_apron ?? 0.22) : 0.19 };
