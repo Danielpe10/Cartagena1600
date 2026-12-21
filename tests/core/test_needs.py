@@ -29,7 +29,8 @@ def test_the_table_names_real_goods_and_every_class_has_amounts_for_real_needs()
         assert config.NEEDS_AMOUNT[c] and set(config.NEEDS_AMOUNT[c]) <= set(config.NEEDS), c
     assert needs.needs_of("poor")[:2] == ["water", "basic_food"]      # water, then basic food, is bought first (agua.py)
     assert set(config.NEEDS_FLOOR) <= set(config.NEEDS)
-    assert config.NEEDS_DEMAND is True                    # the game's demand since N6 (2026-12-21)
+    for gone in ("NEEDS_DEMAND", "SUBSTITUTES", "STRATA_DIRECT_DEMAND", "ERA_STANDIN_DEMAND", "DEMAND_ELASTICITY"):
+        assert not hasattr(config, gone), gone           # the needs are the demand; the old tables retired (N6)
 
 
 def test_the_amounts_are_what_each_class_asks_today_at_base_prices_within_five_per_cent():
@@ -93,18 +94,12 @@ def test_a_need_with_no_good_in_the_era_asks_nothing():
     assert "tobacco" not in ask["poor"] and ask["poor"]["basic_food"] > 0
 
 
-def test_off_the_turn_log_has_no_needs_and_on_it_records_them(monkeypatch):
-    def run(on):
-        monkeypatch.setattr(config, "NEEDS_DEMAND", on)
-        e = _engine()
-        for _ in range(6):
-            e.run_turn()
-        return e, e.town.snapshot()
-    (off, snap_off), (on, snap_on) = run(False), run(True)
-    assert "needs" not in snap_off
-    rec = snap_on.pop("needs")
+def test_the_turn_log_records_the_needs():
+    e = _engine()
+    for _ in range(6):
+        e.run_turn()
+    rec = e.town.snapshot()["needs"]
     assert rec["poor"]["basic_food"] > 0 and set(rec) == set(needs.CLASSES)
-    assert any(on.market.get_price(g) != off.market.get_price(g) for g in BASE_PRICES)   # since N2 the needs buy
 
 
 class _Prices:
@@ -113,7 +108,6 @@ class _Prices:
 
 
 def test_what_is_recorded_is_this_turns_needs_at_this_turns_prices_and_events(monkeypatch):
-    monkeypatch.setattr(config, "NEEDS_DEMAND", True)
     e = _engine()
     e.town.consumer_demand(demand_mult=1.0, market=_Prices(1.0))
     first = {c: dict(v) for c, v in e.town.needs_asked.items()}
@@ -158,24 +152,41 @@ def test_a_class_buys_its_needs_in_the_tables_order():
 
 # --------------------------------------------------------------------------- N2: buying by need
 def _on(monkeypatch):
-    monkeypatch.setattr(config, "NEEDS_DEMAND", True)
     e = _engine()
     for c in e.town.strata_gold:
         e.town.strata_gold[c] = 0.0
     return e
 
 
-def test_at_base_prices_the_needs_ask_for_the_goods_the_town_asks_for_today(monkeypatch):
+def _kept_at_base(e):
+    """{(class, good): units} of config.NEEDS_OTHER a class keeps, at base prices and with empty purses, by the
+    old table's own formula (the base for the town's buyers, at least a unit, shared by class_shares), worked out
+    here and not by Town.consumer_demand: kept only where no need of the class lists the good."""
+    scale = e.town.consumer_population / config.DEMAND_SCALE_POP
+    shares, allowed, out = e.town.class_shares(), e.town.allowed_goods, {}
+    for g, row in config.NEEDS_OTHER.items():
+        if allowed is not None and g not in allowed:
+            continue
+        for c in needs.CLASSES:
+            if g not in {x for n in needs.needs_of(c) for x in needs.goods_of(n, allowed)}:
+                out[(c, g)] = max(1.0, row["base"] * scale) * shares[g][c]
+    return out
+
+
+def test_at_base_prices_the_town_asks_what_its_needs_are_worth(monkeypatch):
+    """N2; since N6 the old table is gone, so the town's demand is checked against the needs' own value: at base
+    prices, the goods asked for (water aside, which keeps its own rule) are worth what the classes asked of their
+    needs, and what NEEDS_OTHER keeps for them; and they come in the fill order."""
     e = _engine()
     for c in e.town.strata_gold:
         e.town.strata_gold[c] = 0.0
-    today = dict(e.town.consumer_demand(market=_Prices(1.0)))
-    monkeypatch.setattr(config, "NEEDS_DEMAND", True)
     now = e.town.consumer_demand(market=_Prices(1.0))
-    assert list(now) == [g for g in today if g in now]           # today's order: staples first
-    for g, q in today.items():
-        assert now[g] == pytest.approx(q, rel=0.05, abs=0.3), g
-    assert sum(now[g] * BASE_PRICES[g] for g in now) == pytest.approx(sum(q * BASE_PRICES[g] for g, q in today.items()), rel=0.01)
+    asked = sum(v for row in e.town.needs_asked.values() for n, v in row.items() if n != "water")
+    kept = sum(q * BASE_PRICES[g] for (_c, g), q in _kept_at_base(e).items())
+    assert kept > 0                                              # the high class's cloth
+    assert sum(q * BASE_PRICES[g] for g, q in now.items() if g != "water") == pytest.approx(asked + kept, rel=1e-4)   # each good rounded to 0.01
+    first = [g for g in config.NEEDS_FILL_ORDER if g in now]
+    assert list(now)[:len(first)] == first                       # the staples first
 
 
 def test_the_mix_is_todays_at_base_and_a_dear_good_loses_part_of_its_share_not_all():
@@ -219,18 +230,15 @@ def test_a_good_the_class_could_not_get_loses_share_next_turn_and_never_all_of_i
     assert e.town.needs_avail == before
 
 
-def test_what_no_need_lists_is_asked_for_as_today(monkeypatch):
+def test_what_no_need_lists_is_asked_for_as_the_old_table_did(monkeypatch):
     e = _engine()
     for c in e.town.strata_gold:
         e.town.strata_gold[c] = 0.0
-    today = e.town.class_parts(e.town.consumer_demand(market=_Prices(1.0)))["high"]["cloth"]
-    monkeypatch.setattr(config, "NEEDS_DEMAND", True)
     now = e.town.class_parts(e.town.consumer_demand(market=_Prices(1.0)))["high"]["cloth"]
-    assert today > 0 and now == pytest.approx(today, rel=0.02)
+    assert now > 0 and now == pytest.approx(_kept_at_base(e)[("high", "cloth")], abs=0.005)   # the town's cloth is rounded to 0.01
 
 
 def test_each_class_buys_from_its_own_purse_and_money_keeps_its_names(monkeypatch):
-    monkeypatch.setattr(config, "NEEDS_DEMAND", True)
     e = _engine()
     for _ in range(30):
         before = dict(e.town.strata_gold)
@@ -259,7 +267,6 @@ def test_short_of_a_sold_out_good_a_class_asks_the_needs_goods_still_on_sale():
 
 
 def test_in_a_run_what_stands_in_is_not_also_counted_as_bought(monkeypatch):
-    monkeypatch.setattr(config, "NEEDS_DEMAND", True)
     e = _engine()
     seen = 0.0
     for _ in range(40):
@@ -288,7 +295,6 @@ def test_the_towns_demand_turns_from_a_dear_good_to_the_needs_others(monkeypatch
 
 
 def test_a_save_carries_the_needs_and_the_run_goes_on_the_same(monkeypatch, tmp_path):
-    monkeypatch.setattr(config, "NEEDS_DEMAND", True)
     from c1600.sim import worldstate
     a = _engine()
     for _ in range(8):

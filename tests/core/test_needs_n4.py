@@ -11,7 +11,6 @@ from c1600.systems import needs
 
 
 def _engine(monkeypatch, seed=1700):
-    monkeypatch.setattr(config, "NEEDS_DEMAND", True)
     return SimEngine(seed=seed, verbose=False, scenario="cartagena_1600")
 
 

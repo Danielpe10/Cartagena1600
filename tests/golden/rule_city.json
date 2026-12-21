@@ -104,7 +104,7 @@
    "log.tiendas.chars": 1320,
    "log.town.abs": 2212949.2455,
    "log.town.leaves": 8453,
-   "log.town.chars": 85972,
+   "log.town.chars": 85412,
    "log.trades.abs": 77627.92,
    "log.trades.leaves": 17838,
    "log.trades.chars": 187843,
@@ -220,7 +220,7 @@
    "log.tiendas.chars": 1320,
    "log.town.abs": 1929562.3432,
    "log.town.leaves": 8400,
-   "log.town.chars": 85394,
+   "log.town.chars": 84834,
    "log.trades.abs": 66860.65,
    "log.trades.leaves": 15756,
    "log.trades.chars": 164519,
@@ -338,7 +338,7 @@
    "log.tiendas.chars": 990,
    "log.town.abs": 1498858.8036,
    "log.town.leaves": 6324,
-   "log.town.chars": 64414,
+   "log.town.chars": 63994,
    "log.trades.abs": 50885.04,
    "log.trades.leaves": 12936,
    "log.trades.chars": 135027,
@@ -413,6 +413,7 @@
   "E76: water scarcer in the dry season (carriers a quarter at 3x, cisterns lose 42% a dry turn, price cap 3.3, the water contract's dry price 3x)",
   "N6 (2026-12-21): the needs are the game's demand (NEEDS_DEMAND on, Daniel) and processors make what they sell (STAFF_MAKE_WHAT_SELLS)",
   "N6 (2026-12-21): the needs are the game's demand (NEEDS_DEMAND on, Daniel) and processors make what they sell (STAFF_MAKE_WHAT_SELLS; QA round 1: what goes out is a flow)",
-  "N6 (2026-12-21): the needs are the game's demand (NEEDS_DEMAND on, Daniel) and processors make what they sell (STAFF_MAKE_WHAT_SELLS; QA rounds 1-2: what goes out is sales and note_out)"
+  "N6 (2026-12-21): the needs are the game's demand (NEEDS_DEMAND on, Daniel) and processors make what they sell (STAFF_MAKE_WHAT_SELLS; QA rounds 1-2: what goes out is sales and note_out)",
+  "N6, the rest (2026-12-21): the old demand tables retired; the town log loses moved_on_price, always empty with the needs (the substitution chain is gone). No other figure moves: every turn log of the 1586 and 1600 starts was the same before that key went (turn_fingerprint)."
  ]
 }

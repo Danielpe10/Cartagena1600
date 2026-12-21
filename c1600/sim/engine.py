@@ -636,16 +636,6 @@ class SimEngine:
             self.agents = [a for a in self.agents
                            if not isinstance(a, Casa) or house_era(a.name, a.buildings) <= self.era]
         self.town.allowed_goods = self.goods_allowed
-        # Stand-in household demand for finished goods this era lacks (config.ERA_STANDIN_DEMAND)
-        self.town.standin_demand = {}
-        if self.goods_allowed is not None:
-            for _missing, _subs in config.ERA_STANDIN_DEMAND.items():
-                if _missing in self.goods_allowed:
-                    continue
-                for _g, _by_stratum in _subs.items():
-                    if _g in self.goods_allowed:
-                        for _s, _q in _by_stratum.items():
-                            self.town.standin_demand.setdefault(_s, {})[_g] = _q
         if self.goods_allowed is not None:
             for _g in list(self.town.endowment):
                 if _g not in self.goods_allowed:
@@ -3151,7 +3141,7 @@ class SimEngine:
         # ── Evaluate growth conditions ────────────────────────────────────
         # N3: with the needs buying, growth reads the basic needs met and leaving reads basic food;
         # luxuries feed contentment only (NEEDS_DESIGN §7, answers 3 and 4).
-        by_needs = config.NEEDS_DEMAND and getattr(town, "basic_met", None) is not None
+        by_needs = getattr(town, "basic_met", None) is not None
         if by_needs:
             happy = town.basic_met > config.NEEDS_GROWTH_MET
             food = getattr(town, "food_met", None)

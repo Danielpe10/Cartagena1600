@@ -25,7 +25,6 @@ def _world(gold):
     town = e.town
     town.endowment = {}
     town.strata_gold = dict(gold)
-    town._subst_spill = {}
     return e, town, seller
 
 
@@ -100,18 +99,6 @@ def test_a_class_in_debt_buys_nothing_and_is_refunded_nothing():
         assert town.strata_gold["poor"] == -500.0 and town.strata_spent_this_turn["poor"] == 0.0
 
 
-def test_turning_away_on_price_is_each_class_s_own(monkeypatch):
-    monkeypatch.setattr(config, "NEEDS_DEMAND", False)          # the substitution chain runs with the old tables only (N6)
-    with golden.clean_room():
-        e, town, seller = _world({"poor": 1e6, "middle": 0.0, "high": 1e6})
-        town._class_frac = {"bread": {"poor": 0.5, "middle": 0.5, "high": 0.0}}
-        town._subst_spill = {"bread": 5.0}                      # 2.5 loaves' worth each for the poor and the middle
-        _clear(town, seller, {"bread": 0.0}, [("flour", 100.0, BASE_PRICES["flour"])])
-        meets = config.SUBSTITUTES["bread"][2]
-        assert abs(town.class_substituted["poor"].get("bread", 0.0) - 2.5 * meets) < 1e-9   # the poor bake their own part
-        assert town.class_substituted["middle"].get("bread", 0.0) == 0.0                   # the middle, with no gold, cannot
-
-
 def test_a_class_s_share_follows_its_headcount():
     with golden.clean_room():
         e, town, _s = _world({"poor": 0.0, "middle": 0.0, "high": 0.0})
@@ -119,15 +106,6 @@ def test_a_class_s_share_follows_its_headcount():
         before = town.class_shares()["bread"]["middle"]
         town.strata_fracs = {"poor": 0.30, "middle": 0.60, "high": 0.10}
         assert town.class_shares()["bread"]["middle"] > before
-
-
-def test_what_a_class_buys_for_its_own_kitchen_is_its_own():
-    with golden.clean_room():
-        e = SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")
-        e.run_turn()
-        # Grain bought to grind at home is the poor's (STRATA_DIRECT_DEMAND), so their part of the
-        # town's grain is larger than their row of the basket alone would give.
-        assert e.town._class_frac["grain"]["poor"] > e.town.class_shares()["grain"]["poor"]
 
 
 def test_the_pooled_purse_when_class_purses_are_off(monkeypatch):

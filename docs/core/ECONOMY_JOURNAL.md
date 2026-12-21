@@ -1247,7 +1247,40 @@ The "+ rule" columns are commit 07df174 (the rule as QA round 2 left it). The ba
 **Decision.** Daniel's (E77). After round 3 he kept this rule over the stock-based alternatives (2026-12-21, "Keep the branch's rule").
 
 **Open.**
-- The rest of N6: retire `SUBSTITUTES`, `STRATA_DIRECT_DEMAND`, `ERA_STANDIN_DEMAND` and the per-good elasticities, after moving the goods no need covers.
+- The rest of N6: done the same day (the entry below).
 - The growth bar still does not bind (the city reaches 25,000 on four seeds of six). The poor get 0.59 of their basic food. Supply is the lever: grain, staples by sea.
 - Luxuries nobody sells stay asked for (Daniel), so spending against what was asked stays far from its 0.6 target.
 - For Daniel (QA F5): on the default roster the rule cuts the failures from 5.0 to 2.8 a seed but the city ends about 940 smaller; the brick and timber works, whose buyers (the depot, the wall) come in bursts, keep about half their hands. Keep it, add a floor (a batch or two of stock before it holds), leave the Crown's buyers' goods out of the rule, or measure more first?
+
+### 2026-12-21 — Needs, N6, the rest: the old demand tables retired (E78, branch `needs-n6-retire`)
+
+**Question.** With the needs the town's demand (E77), what do the old tables still do, and can they go? (`docs/core/STATE.md`, what is next, item 3; `docs/core/NEEDS_DESIGN.md` §5.)
+
+**Found** (`docs/archive/reviews/2026-12/2026-12-21_c16-tracer_old-demand-tables.md`). With the needs on, the old demand was still built every turn and then replaced by the needs. It decided three things:
+- the order the market fills the goods in (the old table's order, the staples first);
+- the goods no need of a class lists: the high class's cloth (it has no simple clothing), and dyes and quina from 1780. Over 60 turns of the 1586 start the old path bought 19.8 units, all the high's cloth, against 12,847 by the needs;
+- how much less the town buys at a dearer offer: the market read each good's `DEMAND_ELASTICITY_<GOOD>`.
+
+The substitution chain (`SUBSTITUTES`, `SUBST_*`) decided nothing with the needs on: a need's goods stand in for each other (`needs.spill`).
+
+**Change** (Daniel, 2026-12-21: the switch, "remove it"; the goods no need covers, "a small table of their own").
+- Gone: `NEEDS_DEMAND`, `SUBSTITUTES` and `SUBST_*`, `STRATA_DIRECT_DEMAND`, `ERA_STANDIN_DEMAND`, the per-class `DEMAND_ELASTICITY`, each good's `DEMAND_ELASTICITY_<GOOD>` (but water's own), `STRATA_GOODS` and its boosts, the old demand table in `Town.consumer_demand`, `Town._apply_food_substitution`, the market's substitution chain, and the turn log's `moved_on_price` (always empty with the needs).
+- New: `NEEDS_FILL_ORDER` (the old table's order) and `NEEDS_FILL_STANDINS` (in an era without rum or cigars, molasses then cured tobacco come next, as the old table's stand-ins did; otherwise every other good comes in name order, cured tobacco before molasses), `NEEDS_OTHER` (cloth, indigo, quina: base, elasticity, and quina's raise by the high's savings, as before) and `OFFER_ELASTICITY` (the goods' offer elasticities, value for value).
+- Kept: `BASE_<GOOD>_DEMAND`, read as the goods' baskets in contentment's log (`strata_demand`), as the usual demand an abasto duty is a share of (`abasto.duty`), and by `NEEDS_OTHER`; `STRATA_BASE_DEMAND` and `CLASS_BUYER`, read by `class_shares`.
+
+**Evidence.**
+- `tools/turn_fingerprint.py`, every world, before and after (with `moved_on_price` still in the log): every turn log of the 1600 start (seeds 1700, 42, 123), the 1586 start (1700, 7), the switches-on world, the player's and the prologue is the same. The saved worlds differ, as any config change makes them (a save carries the config).
+- A first cut put molasses before cured tobacco in every era. QA (round 1, RED) found the old order depended on the era: in 1650, 1780 and the blended rosters cured tobacco came first, and the default roster drifted after 25 to 99 turns, a 1650 world after 21 (seed 1700 at turn 100: 18,041 people against 18,476). Daniel: "keep the old order" (`NEEDS_FILL_STANDINS`). With it, the turn logs of `main` (aab6615) and the branch are the same in nine worlds, `moved_on_price` aside: the default roster on seeds 1700, 7 and 42 for 100 to 110 turns, `ciudad`, the 1650 and 1780 eras and the default roster without water for 60, and the 1600 and 1586 starts for 60.
+- Saves: a save from `main` runs on the branch as on `main` (QA). In a 1600-era town the goods history (`demand_history`, read by nothing) no longer lists rum and cigars, which the old table asked for and the era then dropped.
+- The golden run: three figures, the length of the town's log (`moved_on_price` gone); updated with the reason.
+- No scorecard re-run: no figure moves.
+
+**Tests.** `tests/core/test_needs_other.py`: the old names gone; the high's cloth from `NEEDS_OTHER` (none without it); a class whose need lists the good asks it by the need; a full purse raises the quina; the goods come in the fill order, the stand-ins by the era; the market reads `OFFER_ELASTICITY`. `tests/core/test_substitution.py` is gone with the chain; its three tests of what is still live are in `tests/core/test_market_households.py` (a spent offer does not stop the town buying, `STAPLE_LABOUR_MULT`, and what a class buys in place of a good sold out counts as demand for the price). In `test_needs`, the two tests that compared the needs with the old table now check them against the needs' own value and the old table's formula for the goods of `NEEDS_OTHER`, worked out in the test. Each new test fails with its defect put back. The figures of `NEEDS_OTHER` are pinned to what `main` asked (cloth, indigo and quina, at base and at twice it; QA round 2). The tests of the switch off are gone or read the needs (`test_needs`, `test_needs_n3`, `test_needs_n5`, `test_sim`, `test_class_purses`, the briefing's bound).
+
+**Review.** `docs/archive/reviews/2026-12/2026-12-21_c16-qa_needs-n6-retire.md`, RED: the fixed fill order moved the default roster, `ciudad` and the later eras (fixed: the old era rule, `NEEDS_FILL_STANDINS`); the documents described the old order wrongly (fixed); `BASE_<GOOD>_DEMAND` is also read by the abasto's duty (now said); two tests compared the branch with itself (rewritten); the deleted file held the only tests of three live behaviours (restored); stale comments (fixed); saves hold the goods history and two dead attributes of `main` (noted above). Round 2 (`…-r2.md`, GREEN): the turn logs match `main`'s in all 38 worlds tried (rosters, eras, switches, purses that bind, saves, the player); the figures of `NEEDS_OTHER` were pinned by no test (R2-1, now pinned to `main`'s) and a range was misquoted (R2-2, corrected).
+
+**Decision.** Daniel's (E78), and after QA's first round, "keep the old order".
+
+**Open.**
+- The growth bar, the poor's 0.59 of basic food, the works whose buyers come in bursts (the entry above).
+- `BASE_<GOOD>_DEMAND` is read as the log's baskets, by the abasto's duty and by `NEEDS_OTHER`: making the baskets the needs' usual amounts would move every abasto duty.

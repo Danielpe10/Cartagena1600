@@ -128,10 +128,6 @@ def test_1600_households_buy_molasses_and_cured_tobacco(monkeypatch):
     blended = SimEngine(seed=1700, verbose=False)
     blended.run_turn()
     assert blended.town._last_demand.get("molasses", 0) > 0          # with the needs, molasses meets drink in every era (N6)
-    monkeypatch.setattr(config, "NEEDS_DEMAND", False)                # the old tables: only as 1600's stand-in for rum
-    blended = SimEngine(seed=1700, verbose=False)
-    blended.run_turn()
-    assert "molasses" not in blended.town._last_demand
 
 
 def test_crown_buys_gold_in_1600():

@@ -37,8 +37,8 @@ WORLDS = {
     "1586_s1700":  (1700, 40, "cartagena_1600", {"START_1586_THIRDS": True}, ()),
     "1586_s7":     (7, 40, "cartagena_1600", {"START_1586_THIRDS": True}, ()),
     "default_s1700": (1700, 30, "default", {}, ()),
-    "switches_on": (1700, 40, "cartagena_1600", {"NEEDS_DEMAND": True, "RULE_FOUND_ON": True, "SKILLS_ENABLED": True,
-                                                 "SUBST_AFTER_ALL": True, "START_1586_THIRDS": True,
+    "switches_on": (1700, 40, "cartagena_1600", {"RULE_FOUND_ON": True, "SKILLS_ENABLED": True,
+                                                 "START_1586_THIRDS": True,
                                                  "START_1586_SAME_FOR_ALL": True}, ()),
     "player":      (1700, 30, "cartagena_1600", {}, ("player",)),
     "prologue":    (1700, 10, "cartagena_1600", {}, ("prologue",)),   # the prologue is ten turns long

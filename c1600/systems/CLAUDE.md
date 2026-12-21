@@ -18,7 +18,7 @@ The domain modules the engine calls each turn. The rules that hold here are in `
 | `market.py` | The single-city clearing market: offers, demand at each offer's price, prices |
 | `messages.py` | What agents say to one another: offers, answers, words |
 | `muralla.py` | The wall by auction (remate) and its repairs (`MURALLA_ENABLED`) |
-| `needs.py` | What each class asks for, as needs, steps N1 to N3 (E40; `NEEDS_DEMAND`, off) |
+| `needs.py` | What each class asks for, as needs: the town's demand since N6 (E40, E77, E78) |
 | `obras.py` | The book of works: every building takes materials and time; wear and repair (`WEAR_ENABLED`) |
 | `people.py` | The families behind the houses: once a year (`TURNS_PER_YEAR`) people age, may die, are born and come of age; succession; marriages; calidad. **Its own dice**, seeded from the world's seed (`rng`, and `lrng` for lineage), so drawing them never moves the economy's draws. The **death roll** is `MORTALITY_BY_AGE`, times `MORTALITY_FEVER_MULT` (3.0) when an event with "Fever" in its name is active on the year's tick (`engine._age_the_people`) |
 | `petitions.py` | What houses ask of the Governor, scored against the order he gives |
