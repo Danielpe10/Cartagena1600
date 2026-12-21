@@ -211,8 +211,8 @@ def test_the_briefing_worst_case_with_an_auction_open_and_many_offers_stays_insi
 
 
 @pytest.mark.slow
-@pytest.mark.parametrize("found", [False, True])
-def test_the_briefing_with_every_list_full_stays_inside_its_budget(monkeypatch, found):
+@pytest.mark.parametrize("found,needs", [(False, False), (True, False), (True, True)])
+def test_the_briefing_with_every_list_full_stays_inside_its_budget(monkeypatch, found, needs):
     """QA 2026-12-04, finding 4: the budget's 'bound' was a sample; the debts, the cases and the
     gremio lists had no cap (45 open debts took a briefing to 7,439). Every list a briefing
     reads is now capped in config (BRIEFING_MAX_*). The worst case here fills every one of
@@ -220,8 +220,10 @@ def test_the_briefing_with_every_list_full_stays_inside_its_budget(monkeypatch, 
     razed or damaged, a stretch of the wall cried all run and twelve houses each sending every
     cast member an offer with the longest words: the briefing and the schema stay in budget.
     found: the cast's houses are also rich and in the Governor's favour, so their briefings carry
-    the FOUND lines (QA 2026-12-10, finding 1: 9,022 tokens with three such lines)."""
+    the FOUND lines (QA 2026-12-10, finding 1: 9,022 tokens with three such lines).
+    needs: with the needs on (NEEDS_DEMAND, off on main), each good a cast house sells has its Need met line (N5)."""
     monkeypatch.setattr(config, "START_1586_THIRDS", True)
+    monkeypatch.setattr(config, "NEEDS_DEMAND", needs)
     monkeypatch.setattr(config, "MURALLA_TREASURY_FLOOR", -1e9)
     monkeypatch.setattr(config, "MURALLA_AUCTION_TURNS", 1000)
     c = _brain()
@@ -279,6 +281,7 @@ def test_the_briefing_with_every_list_full_stays_inside_its_budget(monkeypatch, 
         assert not found or sum('"verb":"FOUND"' in x[3] for x in seen) > 0 and worst[3].count('"verb":"FOUND"') == config.FOUND_OFFER_MAX
         assert "more censo" in worst[3] and (not found or worst[3].count('"verb":"REDIMIR"') == config.CENSO_BRIEF_MAX
                                               and worst[3].count('"obra":"remate-') == config.CENSO_OFFER_MAX)
+        assert ("Need met:" in worst[3]) is needs                         # N5: the needs' line only with them on
         assert worst[1] <= c.BRIEFING_TOKEN_BUDGET, "briefing of {} is ~{} tokens (budget {})".format(worst[0], worst[1], c.BRIEFING_TOKEN_BUDGET)
         assert max(x[2] for x in seen) <= c.SCHEMA_TOKEN_BUDGET
     finally:
