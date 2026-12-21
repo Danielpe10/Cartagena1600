@@ -968,7 +968,8 @@
   },
   "trees": {
     "trunk": "#6b4a2a",
-    "leaves": "#55893c"
+    "leaves": "#2f5e2a",
+    "about": "Daniel, 2026-12-21 (B3): the trees stand out from the garden ground. Leaves #55893c against the garden's #5f8f3f stood out by only 1.09:1; #2f5e2a stands out by about 2:1 from gardens and 2.3:1 from grass."
   },
   "props": {
     "about": "Things on a square that are not houses (kinds.rules -> shape). Sizes in blocks. The height comes from the 2D sprite, held between min_blocks and max_blocks. Placeholder colours, like the rest.",
@@ -1083,7 +1084,7 @@
       "pink": "#e0a98c"
     },
     "cathedral": {
-      "about": "The cathedral, second cut (Daniel, 2026-12-16: closer to the 2D picture), read off static/buildings/catedral_*.png: ochre plaster between grey stone piers on a red base course, a pale carved portal in three tiers, a tile gable, and a tower standing beside the front. The rule says which: 'tower' (dome: finished, cream, under a dome; open: one stage of bells and no top; stub: a stump; merlon; balustrade), 'roof' (broken: the front half open to the sky; rafters: still in frame), 'bare' (stone not yet plastered), 'scaffold', 'basilica' (the great church in stone: a high nave between two aisles, a rose window, three doors, steps), 'works' (walls going up, columns standing). Since the check against the sprites the same day it also carries the parish churches that are built like it: 'walls' and 'base' name the plaster, 'plain' gives a plain door under a cross, 'rose' a smaller portal under a round window, 'piers': false leaves the piers off, 'back' puts the tower at the far end, tower 'cap' is a parish tower under four slopes of tile ('towerWalls' its colour), 'cross' a great cross on a merlon tower.",
+      "about": "The cathedral, second cut (Daniel, 2026-12-16: closer to the 2D picture), read off static/buildings/catedral_*.png: ochre plaster between grey stone piers on a red base course, a pale carved portal in three tiers, a tile gable, and a tower standing beside the front. The rule says which: 'tower' (dome: finished, cream, under a dome; open: one stage of bells and no top; stub: a stump; merlon; balustrade), 'roof' (broken: the front half open to the sky; rafters: still in frame), 'bare' (stone not yet plastered), 'scaffold', 'basilica' (the great church in stone: a high nave between two aisles, a rose window, three doors, steps), 'works' (walls going up, columns standing). Since the check against the sprites the same day it also carries the parish churches that are built like it: 'walls' and 'base' name the plaster, 'plain' gives a plain door under a cross, 'rose' a smaller portal under a round window, 'piers': false leaves the piers off, 'back' puts the tower at the far end, tower 'cap' is a parish tower under four slopes of tile ('towerWalls' its colour), 'cross' a great cross on a merlon tower. 'burnt' (Daniel, 2026-12-21, on the 1586 cathedral: 'big hole but almost intact in colour'): when the roof is 'broken' every colour but the dark ones goes 'walls' of the way to soot (0.65, a little past a ruin's plain wall, props.ruin.burn.was 0.6), the tiles 'roof' of the way, and the broken wall's steps and the cut edges are charred ('edge').",
       "plaster": "#d9a85c",
       "base": "#b86f3f",
       "stone": "#a9a08c",
@@ -1098,7 +1099,12 @@
       "paving": "#c9bfa6",
       "white": "#f1ebdc",
       "pink": "#e0a98c",
-      "sooty": "#8a7a62"
+      "sooty": "#8a7a62",
+      "burnt": {
+        "walls": 0.65,
+        "roof": 0.75,
+        "edge": 1.0
+      }
     },
     "civic": {
       "about": "Houses of government and of the Crown, second cut (Daniel, 2026-12-16: the first looked sloppy), each read off its sprite in static/buildings/. Two floors under tile. The rule says what it has: 'walls' (white, cream or stone_wall), 'arcade' (a hollow walk behind arches on pillars; 'pillars' names their colour), 'loggia' (arches on the upper floor too; 'rail' for a wooden rail in them), 'gallery' (a wooden gallery on posts over the arcade), 'hip' (a hip roof, else a gable), 'balconies' (boxes: two closed wooden ones under tile; each: one to a window), 'portal' (the door in a stone frame), 'bars', 'arms', 'flag', 'dormer', 'bellgable', 'belfry'.",
@@ -1247,7 +1253,7 @@
       "max_blocks": 10
     },
     "stall": {
-      "about": "A market stall (plan step 2.4: the plaza's centre must read as open): an awning of cloth on four posts, open all round, a counter with wares. The cloth is one of kit.cloth by the place's hash; 'goods' lists the wares' colours by the stall's kind (the word after puesto_).",
+      "about": "A market stall (plan step 2.4: the plaza's centre must read as open): an awning of cloth on four posts, open all round, a counter with wares. The cloth is one of kit.cloth by the place's hash; 'goods' lists the wares' colours by the stall's kind (the word after puesto_). 'thatch_share' (Daniel, 2026-12-21, B3: 'thatch or cloth: both'): this share of the stalls, by the place's hash, is roofed in thatch (roofs.thatch), thicker, with a ragged fringe of straw.",
       "post": "#6b4a2a",
       "counter": "#8a6a44",
       "basket": "#b8935a",
@@ -1275,7 +1281,8 @@
           "#8a6a44",
           "#b5432e"
         ]
-      }
+      },
+      "thatch_share": 0.35
     },
     "sacks": {
       "about": "Loose goods that stood as plain cubes: sacks in a heap; with 'bales' on the rule, bound bales; with 'hay', a rick on its pole.",
@@ -1933,7 +1940,8 @@
       "pool_window": 1.1,
       "pool_lantern": 2.2,
       "door_lights": "^(taberna|posada|meson|cabildo|aduana|hospital|convento|portales|bodega)",
-      "torches": "^(muelle|garita)"
+      "torches": "^(muelle|garita)",
+      "shadow": 0.25
     },
     "movers": {
       "bob": 0.05,

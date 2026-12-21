@@ -649,12 +649,14 @@ function buildProp(p, sp, H) {
 }
 function buildStall(p, H, rule) {                                   // a market stall: an awning of cloth on four posts, open all round, a counter with its wares on the sides the eye sees
   const P = VOX.props.stall, e = 0.12, x0 = p.c + e, x1 = p.c + p.w - e, z0 = p.r + e, z1 = p.r + p.d - e, t = B * 0.3, big = p.w >= 2 && p.d >= 2;
-  const key = p.sprite + ':' + p.c + ',' + p.r, h = hash(key), Hp = big ? 5 * B : 4 * B, cloth = (VOX.kit.cloth || [P.cloth])[h % (VOX.kit.cloth || [P.cloth]).length];
+  const key = p.sprite + ':' + p.c + ',' + p.r, h = hash(key), Hp = big ? 5 * B : 4 * B, thatch = (h >>> 5) % 100 < (P.thatch_share == null ? 0.35 : P.thatch_share) * 100;   // thatch or cloth: both (Daniel, 2026-12-21, B3)
+  const cloth = thatch ? VOX.roofs.thatch : (VOX.kit.cloth || [P.cloth])[h % (VOX.kit.cloth || [P.cloth]).length], th = thatch ? B * 0.25 : 0;
   const kind = (/puesto_([a-z]+)/.exec(p.sprite) || [])[1], goods = P.goods[kind] || P.goods.other;
   for (const [x, z, up] of [[x0, z0, B], [x1 - t, z0, B], [x0, z1 - t, 0], [x1 - t, z1 - t, 0]]) box(x, 0, z, x + t, Hp + up, z + t, P.post);
   const mz = (z0 + z1) / 2;                                         // the awning falls toward the street in two strips; a valance hangs from its edge
-  box(x0 - B * 0.3, Hp + B, z0 - B * 0.3, x1 + B * 0.3, Hp + B * 1.3, mz, cloth, 0.03); box(x0 - B * 0.3, Hp + B * 0.4, mz, x1 + B * 0.3, Hp + B * 0.7, z1 + B * 0.5, cloth, -0.03);
-  box(x0 - B * 0.3, Hp, z1 + B * 0.4, x1 + B * 0.3, Hp + B * 0.4, z1 + B * 0.5, cloth, -0.08);
+  box(x0 - B * 0.3, Hp + B, z0 - B * 0.3, x1 + B * 0.3, Hp + B * 1.3 + th, mz, cloth, 0.03); box(x0 - B * 0.3, Hp + B * 0.4, mz, x1 + B * 0.3, Hp + B * 0.7 + th, z1 + B * 0.5, cloth, -0.03);   // thatch lies thicker
+  if (thatch) for (let x = x0 - B * 0.3, i = 0; x < x1 + B * 0.3 - 1e-6; x += B * 0.5, i++) box(x, Hp - B * (0.1 + 0.15 * (hash(key + 'f' + i) % 3)), z1 + B * 0.35, Math.min(x + B * 0.5, x1 + B * 0.3), Hp + B * 0.4, z1 + B * 0.55, cloth, -0.1 - 0.03 * (i % 2));   // a ragged fringe of straw
+  else box(x0 - B * 0.3, Hp, z1 + B * 0.4, x1 + B * 0.3, Hp + B * 0.4, z1 + B * 0.5, cloth, -0.08);
   const ch = B * 1.4, put = (ax0, az0, ax1, az1) => {                // a counter, and wares on it by the hash of the place
     box(ax0, 0, az0, ax1, ch, az1, P.counter); box(ax0 - 0.02, ch, az0 - 0.02, ax1 + 0.02, ch + B * 0.15, az1 + 0.02, P.counter, 0.06);
     const alongX = ax1 - ax0 >= az1 - az0, n = Math.max(2, Math.round((alongX ? ax1 - ax0 : az1 - az0) / (B * 0.9)));
@@ -1237,8 +1239,14 @@ function cathedralWorks(L, u1, v0, v1, He, tw, P, key, tv = 0) {            // t
   const s = L.w(u1 + B * 0.5, mid + 3 * B, Math.min(L.L, u1 + 3 * B), v1); scaffold(s[0], s[1], s[2], s[3], hi, VOX.props.scaffold);
   const q = L.w(u1 + B * 0.5, v0 + B, Math.min(L.L, u1 + 3 * B), v0 + 5 * B); stack(q[0], q[1], q[2], q[3], VOX.props.stack, false);
 }
+function burntCathedral() {                                          // the wounded cathedral of 1586 (Daniel, 2026-12-21: "big hole but almost intact in colour"): every colour of it taken toward soot as a ruin's plain wall is, the tiles part way, the broken edges charred
+  const P = VOX.props.cathedral, G = P.burnt || {}, keep = new Set(['dark', 'inside', 'door']), out = {};
+  for (const [k, v] of Object.entries(P)) out[k] = typeof v === 'string' && v[0] === '#' && !keep.has(k) ? sooted(v, G.walls ?? 0.65) : v;
+  out.sooty = sooted(P.sooty, G.edge ?? 1); out.char = sooted(P.plaster, G.edge ?? 1); out.tile = sooted(VOX.roofs.tile, G.roof ?? 0.75);
+  return out;
+}
 function buildCathedral(p, H, rule) {
-  const P = VOX.props.cathedral, L = lay(p, 0.1), kind = rule.tower || 'none', broken = rule.roof === 'broken';
+  const broken = rule.roof === 'broken', P = broken ? burntCathedral() : VOX.props.cathedral, L = lay(p, 0.1), kind = rule.tower || 'none';
   const tw = kind === 'none' ? 0 : snapB(Math.min(Math.max(L.W * 0.26, 4 * B), 8 * B)), side = rule.scaffold ? 2.5 * B : B * 0.75;
   const u1 = L.L - (rule.basilica || rule.works ? 3.5 * B : 1.25 * B), near = !!tw && !rule.noflip && (L.alongX ? !rule.right : !!rule.right), tv = near ? L.W - tw : 0;   // the tower stands to the left of the front as the eye sees it
   const v0 = tw && !near ? tw + B * 0.5 : B * 0.75, v1 = near ? L.W - tw - B * 0.5 : L.W - side, Wn = v1 - v0, mid = (v0 + v1) / 2;
@@ -1252,7 +1260,10 @@ function buildCathedral(p, H, rule) {
     L.put(cb, v0, u1, v1, 0, He, wallC); L.put(ca, v0, cb, v0 + B, 0, He, wallC); L.put(ca, v0 + B, cb, v1, 1.5 * B, 1.5 * B + 0.03, P.inside);
     L.put(ca, v0 + B, ca + 0.04, v1, 1.5 * B, He, P.sooty); L.put(cb - 0.04, v0 + B, cb, v1, 1.5 * B, He, P.sooty); L.put(ca, v0 + B, cb, v0 + B + 0.04, 1.5 * B, He, P.sooty, -0.04);
     const n = Math.max(3, Math.round((cb - ca) / (2 * B)));
-    for (let k = 0; k < n; k++) { const t = Math.abs((k + 0.5) / n - 0.5) * 2; L.put(ca + (cb - ca) * k / n, v1 - B, ca + (cb - ca) * (k + 1) / n, v1, 0, snapB(He * (0.2 + 0.75 * t * t)), wallC, -0.02 * (k % 2)); }
+    for (let k = 0; k < n; k++) {                                   // the far wall broken down in steps, each charred along its top
+      const t = Math.abs((k + 0.5) / n - 0.5) * 2, hk = snapB(He * (0.2 + 0.75 * t * t)), ka = ca + (cb - ca) * k / n, kb = ca + (cb - ca) * (k + 1) / n;
+      L.put(ka, v1 - B, kb, v1, 0, hk - B * 0.5, wallC, -0.02 * (k % 2)); L.put(ka, v1 - B, kb, v1, hk - B * 0.5, hk, P.char);
+    }
     for (const f of [0.3, 0.7]) { const u = ca + (cb - ca) * f; L.put(u - B * 0.4, mid - B * 0.4, u + B * 0.4, mid + B * 0.4, 1.5 * B, He * 0.75, P.portal); }
     const s = L.w(ca + B, mid, cb - B, v1 - B); strew(s[0], s[1], s[2], s[3], 14, VOX.props.ruin.rubble, p.sprite);
     const o = L.w(ca, v1, cb, v1 + 2.5 * B); strew(o[0], o[1], o[2], o[3], 22, VOX.props.ruin.rubble, p.sprite + 'o');   // what fell lies outside
@@ -1266,9 +1277,9 @@ function buildCathedral(p, H, rule) {
   if (rule.piers !== false) { L.put(u1, v0 - e, u1 + e, v0 + B, 0, He, P.stone, -0.02); L.put(u1, v1 - B, u1 + e, v1 + e, 0, He, P.stone, -0.02); }
   if (rule.roof === 'rafters') { L.put(B, v0 + B, u1 - B, v1 - B, He, He + 0.03, P.dark); raftersOn(L, 0, v0, u1, v1, He, P, wallC); }
   else if (broken) {
-    roofOn(L, 0, v0, ca, v1, He, { wall: wallC }); roofOn(L, cb, v0, u1, v1, He, { wall: wallC });
+    roofOn(L, 0, v0, ca, v1, He, { wall: wallC, col: P.tile }); roofOn(L, cb, v0, u1, v1, He, { wall: wallC, col: P.tile });
     const half = Wn / 2 + e, steps = Math.max(2, Math.round(half * 0.65 / B)), c = half / (steps + 0.3);
-    for (let i = 0; i < steps; i++) L.put(ca, v0 - e + i * c, cb, Math.min(mid, v0 - e + (i + 2.2) * c), He + i * B, He + (i + 1) * B, VOX.roofs.tile, -(i % 2 ? 0.045 : 0));   // the far slope still up
+    for (let i = 0; i < steps; i++) L.put(ca, v0 - e + i * c, cb, Math.min(mid, v0 - e + (i + 2.2) * c), He + i * B, He + (i + 1) * B, P.tile || VOX.roofs.tile, -(i % 2 ? 0.045 : 0));   // the far slope still up
   } else roofOn(L, 0, v0, u1, v1, He, { wall: wallC });
   if (rule.plain) {                                                 // a parish door: wide, plain, under a wooden lintel, a cross above it
     const dw = Math.min(1.75 * B, Wn * 0.2), dh = Math.min(He * 0.5, 4.5 * B);
@@ -2424,6 +2435,7 @@ function easeLight(k) {                                             // the day's
   const dayPower = dayNow.sunPower * (1 - (1 - (SS.power_share == null ? 0.8 : SS.power_share)) * warm);   // a share of the day's sun: a fixed figure brightened the overcast evening (0.80 to 1.12)
   sun.intensity = dayPower + ((N.moon_power == null ? 0.45 : N.moon_power) - dayPower) * n;
   hemi.intensity = dayNow.skyPower + ((N.sky_power == null ? 0.5 : N.sky_power) - dayNow.skyPower) * n;
+  sun.shadow.intensity = 1 - (1 - (N.shadow == null ? 0.25 : N.shadow)) * n;   // the moon throws only a faint shadow (Daniel, 2026-12-21: "shadows at midnight")
 }
 /* Night (the 2D view's, docs/FX_PLAN.md stage 4): over the last part of the turn's day the light goes to a blue
    moonlight, and lights come on: a window in the houses where someone is home, and the lanterns, which flicker.
