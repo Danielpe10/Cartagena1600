@@ -266,21 +266,26 @@ function tinted(mat) {
 const CORN = fxOn('corners');
 const cornU = { uCornMap: { value: null }, uCornInv: { value: new THREE.Vector2(1, 1) }, uCornH: { value: 0.6 } }, cornMats = [];
 /* Block grain (Daniel, 2026-12-21, approved: "concept cathedral really beautiful but on 3D looking bland"): on stone,
-   coral and trim only, every block-sized cell of a face a shade lighter or darker than its neighbours, from its place,
-   as the concept pictures paint stone; lime-washed walls, roofs and wood stay flat, as the city concept has them. No new
-   boxes: each box says whether its colour is one of light.grain.colours (an attribute), the shader does the rest.
-   light.grain.amount is how far a cell may stray; ?grain=N overrides it, ?grain=0 turns it off. */
+   coral and trim only, every stone of a face a shade lighter or darker than its neighbours, from its place, as the
+   concept pictures paint stone; lime-washed walls, roofs and wood stay flat, as the city concept has them. The stones are
+   two blocks long and one high, each course set over the joints of the one below (a running bond: square cells read as
+   mottle, QA 2026-12-21). No new boxes: each box carries how much grain its colour takes (an attribute: light.grain.colours
+   all of it, light.grain.soft.colours soft.amount of it), the shader does the rest. light.grain.amount is how far a stone
+   may stray; ?grain=N overrides it, ?grain=0 turns it off. */
 const GRAIN = Q.get('grain') != null ? (parseFloat(Q.get('grain')) || 0) : null;   // null: the data's amount, read once the data is in
-let grainSet = null;
-function grainOf(col) {                                              // 1 for a colour that takes the grain
-  if (!grainSet) {
-    const G = (VOX.light || {}).grain || {}, at = path => path.split('.').reduce((o, k) => (o || {})[k], VOX);
-    grainSet = new Set((G.colours || []).map(at).filter(c => typeof c === 'string').map(c => c.toLowerCase()));
+const grainAmount = () => GRAIN != null ? GRAIN : (((VOX.light || {}).grain || {}).amount || 0);
+let grainMap = null;
+function grainOf(col) {                                              // 0 to 255: how much of the grain a colour takes
+  if (!grainMap) {
+    const G = (VOX.light || {}).grain || {}, S = G.soft || {}, at = path => path.split('.').reduce((o, k) => (o || {})[k], VOX), full = G.amount || 1;
+    const hexes = list => (list || []).map(at).filter(c => typeof c === 'string').map(c => c.toLowerCase());
+    grainMap = new Map(hexes(G.colours).map(c => [c, 255]));
+    for (const c of hexes(S.colours)) grainMap.set(c, Math.round(255 * Math.min(1, (S.amount || 0) / full)));
   }
-  return typeof col === 'string' && grainSet.has(col.toLowerCase()) ? 255 : 0;
+  return typeof col === 'string' ? grainMap.get(col.toLowerCase()) || 0 : 0;
 }
 function grained(mat) {
-  const amount = GRAIN != null ? GRAIN : (((VOX.light || {}).grain || {}).amount || 0);
+  const amount = grainAmount();
   if (!amount) return mat;
   const before = mat.onBeforeCompile;
   mat.onBeforeCompile = sh => {
@@ -289,7 +294,7 @@ function grained(mat) {
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float grain; varying vec3 vGrainP; varying vec3 vGrainN; varying float vGrainK;')
       .replace('#include <project_vertex>', '#include <project_vertex>\n{ vec4 gw = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\ngw = instanceMatrix * gw;\n#endif\ngw = modelMatrix * gw; vGrainP = gw.xyz; vGrainN = objectNormal; vGrainK = grain; }');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uGrain; uniform float uGrainB; varying vec3 vGrainP; varying vec3 vGrainN; varying float vGrainK;')
-      .replace('#include <color_fragment>', '#include <color_fragment>\nif (vGrainK > 0.5) { vec3 gc = floor((vGrainP - normalize(vGrainN) * 0.002) / uGrainB + 0.0005); float gn = fract(sin(dot(gc, vec3(12.9898, 78.233, 37.719))) * 43758.5453); diffuseColor.rgb *= 1.0 + (gn - 0.5) * 2.0 * uGrain; }');
+      .replace('#include <color_fragment>', '#include <color_fragment>\nif (vGrainK > 0.004) { vec3 q = (vGrainP - normalize(vGrainN) * 0.002) / uGrainB + 0.0005; float row = floor(q.y); vec2 h = floor((q.xz + mod(row, 2.0)) * 0.5); vec3 p3 = fract(vec3(h.x, row, h.y) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); float gn = fract((p3.x + p3.y) * p3.z); diffuseColor.rgb *= 1.0 + (gn - 0.5) * 2.0 * uGrain * vGrainK; }');
   };
   return mat;
 }
@@ -1115,7 +1120,7 @@ function buildRampart(p, H, rule = {}) {                                       /
   else { box(x0 + 0.02, 0, z0, x1 - 0.02, snapB(top * 0.4), z1, P.stone, -0.04); box(x0 + m, 0, z0, x1 - m, top, z1, P.stone); for (let z = z0; z < z1 - 1e-6; z += 2 * B) { box(x0 + m, top, z, x0 + m + B, top + B, z + B, P.stone); box(x1 - m - B, top, z, x1 - m, top + B, z + B, P.stone); } }
   if (rule.walk) { if (alongX) box(x0, top, z0 + m + B, x1, top + B * 0.15, z1 - m - B, VOX.props.quay.plank); else box(x0 + m + B, top, z0, x1 - m - B, top + B * 0.15, z1, VOX.props.quay.plank); }   // the wooden walk
 }
-function crossAt(L, u, v, y, col) { L.put(u - B * 0.2, v - B * 0.2, u + B * 0.2, v + B * 0.2, y, y + 2.5 * B, col); L.put(u - B * 0.2, v - B * 0.9, u + B * 0.2, v + B * 0.9, y + 1.25 * B, y + 1.75 * B, col); }
+function crossAt(L, u, v, y, col) { L.put(u - B * 0.2, v - B * 0.2, u + B * 0.2, v + B * 0.2, y, y + 3 * B, col); L.put(u - B * 0.2, v - B * 0.8, u + B * 0.2, v + B * 0.8, y + 2 * B, y + 2.4 * B, col); }   // a Latin cross, the bar high: seen from above the foot shortens, and a bar at the middle read as a cross upside down (Daniel, 2026-12-21, on the town hall)
 function buildChurchCore(p, H, rule) {                                  // a nave under tile with buttresses; at the front a great door, and a bell tower, two, or a bell gable
   const P = Object.assign({}, VOX.props.church, rule.walls ? { wall: VOX.props.church[rule.walls] } : {}), L = lay(p, 0.1), n = rule.towers == null ? 1 : rule.towers, a = B, jit = ((hash(p.sprite) % 5) - 2) * 0.012;
   const tw = snapB(Math.min(Math.max(L.W * 0.3, 3 * B), 10 * B)), Hn = snapB(H * (P.nave || 0.6)), q = L.w(0, a, L.L - B, L.W - a);
@@ -1189,8 +1194,8 @@ function belfryAt(L, u0, v0, u1, v1, y, h, col, P) {                // a stage o
   L.put(u1, cv - o, u1 + 0.02, cv + o, a, b, P.dark); L.put(u0 - 0.02, cv - o, u0, cv + o, a, b, P.dark); L.put(cu - o, v1, cu + o, v1 + 0.02, a, b, P.dark); L.put(cu - o, v0 - 0.02, cu + o, v0, a, b, P.dark);
   L.put(u1 + 0.02, cv - o * 0.5, u1 + 0.04, cv + o * 0.5, a + (b - a) * 0.3, b - B * 0.25, P.bell); L.put(cu - o * 0.5, v1 + 0.02, cu + o * 0.5, v1 + 0.04, a + (b - a) * 0.3, b - B * 0.25, P.bell);
 }
-function unfinishedTop(L, u0, v0, u1, v1, sh, col, P) {             // plan B2 (landmarks concept, 2026-12-21): the tower of 1600, still going up: a bell stage with two arches a side, open to the sky, its top course ragged, a light scaffold round it
-  const cu = (u0 + u1) / 2, cv = (v0 + v1) / 2, t = B * 0.5, hb = Math.max(4 * B, snapB((u1 - u0) * 0.9)), y = sh, S = VOX.props.scaffold;
+function unfinishedTop(L, u0, v0, u1, v1, sh, col, P, inner) {             // plan B2 (landmarks concept, 2026-12-21): the tower of 1600, still going up: a bell stage with two arches a side, open to the sky, its top course ragged, a light scaffold round it
+  const cu = (u0 + u1) / 2, cv = (v0 + v1) / 2, t = B * 0.5, hb = Math.max(4 * B, snapB((u1 - u0) * 0.9)), y = sh, S = VOX.props.scaffold;   // inner: the side ('v0' or 'v1') that stands against the nave
   L.put(u0, v0, u1, v0 + t, y, y + hb, col); L.put(u0, v1 - t, u1, v1, y, y + hb, col); L.put(u0, v0, u0 + t, v1, y, y + hb, col); L.put(u1 - t, v0, u1, v1, y, y + hb, col);
   L.put(u0 + t, v0 + t, u1 - t, v1 - t, y, y + 0.03, P.dark);       // the floor of the bell stage, seen from above, in shadow
   const ow = Math.max(B, snapB((u1 - u0) * 0.22)), a = y + B, b = Math.max(a + 1.5 * B, y + hb - 2.5 * B), T = P.trim || col;
@@ -1202,31 +1207,18 @@ function unfinishedTop(L, u0, v0, u1, v1, sh, col, P) {             // plan B2 (
   arch((s0, s1, d0, d1, y0, y1, c, j) => L.put(s0, v1 + d0, s1, v1 + d1, y0, y1, c, j), cu, true);
   arch((s0, s1, d0, d1, y0, y1, c, j) => L.put(u0 - d1, s0, u0 - d0, s1, y0, y1, c, j), cv, false);
   arch((s0, s1, d0, d1, y0, y1, c, j) => L.put(s0, v0 - d1, s1, v0 - d0, y0, y1, c, j), cu, false);
-  const top = y + hb, n = Math.max(2, Math.round((u1 - u0) / B));
-  const run = [2, 2, 1, 1, 1, 0, 0, 1, 2, 3, 2, 1, 0, 1, 1, 2];      // the top course: laid in runs, high at one corner and falling away, not merlons (an even up-and-down read as battlements)
-  for (let i = 0; i < n; i++) {
-    const s0 = u0 + (u1 - u0) * i / n, s1 = u0 + (u1 - u0) * (i + 1) / n, r0 = v0 + (v1 - v0) * i / n, r1 = v0 + (v1 - v0) * (i + 1) / n, h = k => run[(i + k) % run.length] * B;
-    if (h(0)) L.put(s0, v1 - t, s1, v1, top, top + h(0), col, 0.02); if (h(5)) L.put(s0, v0, s1, v0 + t, top, top + h(5), col, 0.02);
-    if (h(9)) L.put(u1 - t, r0, u1, r1, top, top + h(9), col, 0.02); if (h(13)) L.put(u0, r0, u0 + t, r1, top, top + h(13), col, 0.02);
-  }
-  // The scaffold, in heavy timber as the concept has it (Daniel, 2026-12-21: "fix the scaffold"): poles half a block square at the corners and the middle of
-  // each face, a ledger round it every four blocks, and on the two faces the eye sees one long brace across each level, corner to corner, leaning one way
-  // then the other up the tower. All one colour, one tone: where a brace crosses a pole or a ledger nothing flickers. (A brace in every half-bay was tried
-  // and read as a lattice of stairs that hid the tower.)
-  const g = B * 0.5, pw = B * 0.5, Tm = S.timber || S.pole, a0 = u0 - g - pw, a1 = u1 + g, b0 = v0 - g - pw, b1 = v1 + g, bm = (b0 + b1) / 2, ph = top + 2 * B, lv = 4 * B;
-  for (const pu of [a0, (a0 + a1) / 2, a1]) for (const pv of [b0, bm, b1]) if (pu === a0 || pu === a1 || pv === b0 || pv === b1) L.put(pu, pv, pu + pw, pv + pw, 0, ph, Tm);
-  for (let yy = lv; yy <= ph - B; yy += lv) {
-    L.put(a0, b1, a1 + pw, b1 + pw, yy, yy + B * 0.5, Tm); L.put(a0, b0, a1 + pw, b0 + pw, yy, yy + B * 0.5, Tm);
-    L.put(a1, b0, a1 + pw, b1 + pw, yy, yy + B * 0.5, Tm); L.put(a0, b0, a0 + pw, b1 + pw, yy, yy + B * 0.5, Tm);
-  }
-  const brace = (put, s0, s1, y0, up) => { const n = Math.round(lv / (B * 0.5)), w = (s1 - s0) / n; for (let j = 0; j < n; j++) { const s = s0 + w * j, k = up ? j : n - 1 - j; put(s, s + w, y0 + k * B * 0.5, y0 + (k + 1) * B * 0.5); } };
-  for (let yy = 0, lev = 0; yy + lv <= ph - B + 1e-6; yy += lv, lev++) {
-    brace((p0, p1, y0, y1) => L.put(p0, b1, p1, b1 + pw, y0, y1, Tm), a0 + pw, a1, yy, lev % 2 === 0);
-    brace((p0, p1, y0, y1) => L.put(a1, p0, a1 + pw, p1, y0, y1, Tm), b0 + pw, b1, yy, lev % 2 === 1);
+  const top = y + hb;                                               // the top: level, as the concept's, the back and the far side one course lower where the work has not reached (QA 2026-12-21: a ragged top read as battlements or fire)
+  L.put(u0, v1 - t, u1, v1, top, top + B, col, 0.02); L.put(u1 - t, v0, u1, v1, top, top + B, col, 0.02);
+  const T2 = top + B, g = B * 0.6, pw = B * 0.3;                    // the scaffold: four poles at the corners, a ring of planks every four blocks, after the concept's poles and rings (Daniel, 2026-12-21: the heavy braced frame "looks weird, it was better before")
+  const pv0 = inner === 'v0' ? null : v0 - g - pw, pv1 = inner === 'v1' ? null : v1 + g, w0 = inner === 'v0' ? v0 : v0 - g - pw, w1 = inner === 'v1' ? v1 : v1 + g + pw;   // on the side against the nave no pole and no plank: they stood in its roof
+  for (const pu of [u0 - g - pw, u1 + g]) for (const pv of [pv0, pv1]) if (pv != null) L.put(pu, pv, pu + pw, pv + pw, 0, T2 + 2 * B, S.pole, 0.03);
+  for (let yy = 4 * B; yy <= T2 + 1e-6; yy += 4 * B) {
+    if (pv1 != null) L.put(u0 - g - pw, v1 + g, u1 + g + pw, v1 + g + pw, yy, yy + B * 0.25, S.plank); if (pv0 != null) L.put(u0 - g - pw, v0 - g - pw, u1 + g + pw, v0 - g, yy, yy + B * 0.25, S.plank);
+    L.put(u1 + g, w0, u1 + g + pw, w1, yy, yy + B * 0.25, S.plank); L.put(u0 - g - pw, w0, u0 - g, w1, yy, yy + B * 0.25, S.plank);
   }
 }
 function framedFront(L, u1, v0, v1, He, P, wallC) {                 // plan B2 (landmarks concept): a grey-beige stone frame on the coral front, an arched door in steps, a small window over it, stone coping up the stepped gable, a cross on top
-  const mid = (v0 + v1) / 2, Wn = v1 - v0, T = P.trim, fw = snapB(Math.max(4 * B, Wn * 0.36)), ph = He + 2 * B;
+  const mid = (v0 + v1) / 2, Wn = v1 - v0, T = P.trim, fw = snapB(Math.max(3 * B, Wn * 0.21)), ph = He + 2 * B;
   L.put(u1, mid - fw, u1 + B * 0.25, mid + fw, 0, ph, T, -0.02);                                                          // the stone panel
   for (const d of [-1, 1]) L.put(u1, mid + d * fw - B * 0.5, u1 + B * 0.5, mid + d * fw + B * 0.5, 0, ph + B * 0.5, T, -0.05);   // pilasters at its edges
   L.put(u1, mid - fw - B * 0.5, u1 + B * 0.5, mid + fw + B * 0.5, ph, ph + B * 0.5, T, -0.05);                            // a cornice over it
@@ -1252,7 +1244,7 @@ function cathedralTower(L, u0, v0, u1, v1, kind, He, P, o = {}) {           // d
   L.put(u0, v0, u1, v1, 0, sh, col); L.put(u0 - 0.03, v0 - 0.03, u1 + 0.03, v1 + 0.03, 0, 1.5 * B, col, -0.06);
   for (const f of sh > 10 * B ? [0.4, 0.72] : [0.55]) L.put(u1, cv - B * 0.3, u1 + 0.02, cv + B * 0.3, sh * f, sh * f + 1.5 * B, P.dark);
   if (kind === 'stub') return rim(sh);
-  if (kind === 'unfinished') return unfinishedTop(L, u0, v0, u1, v1, sh, col, P);
+  if (kind === 'unfinished') return unfinishedTop(L, u0, v0, u1, v1, sh, col, P, o.inner);
   band(sh); let y = sh + B * 0.5;
   if (kind === 'merlon') { const q = L.w(u0, v0, u1, v1); crenels(q[0], q[1], q[2], q[3], y, B, col); if (o.cross) { L.put(cu - B * 0.25, cv - B * 0.25, cu + B * 0.25, cv + B * 0.25, y, y + 4 * B, P.door); L.put(cu - B * 0.25, cv - 1.25 * B, cu + B * 0.25, cv + 1.25 * B, y + 2.25 * B, y + 2.75 * B, P.door); } return; }
   const hb = Math.max(4 * B, snapB(He * 0.4));
@@ -1337,11 +1329,11 @@ function buildCathedral(p, H, rule) {
   const v0 = tw && !near ? tw + B * 0.5 : B * 0.75, v1 = near ? L.W - tw - B * 0.5 : L.W - side, Wn = v1 - v0, mid = (v0 + v1) / 2;
   const He = snapB(Math.min(Wn * 0.6, Math.max(H * 0.55, 8 * B)));
   if (rule.works) return cathedralWorks(L, u1, v0, v1, He, tw, P, p.sprite, tv);
-  if (tw) { const t0 = rule.back ? 0 : u1 - tw; cathedralTower(L, t0, tv, t0 + tw, tv + tw, kind, He, P, rule); }
+  if (tw) { const t0 = rule.back ? 0 : u1 - tw; cathedralTower(L, t0, tv, t0 + tw, tv + tw, kind, He, P, Object.assign({}, rule, { inner: near ? 'v0' : 'v1' })); }
   if (rule.basilica) return basilicaOn(L, u1, v0, v1, He, P);
   const wallC = rule.bare ? P.stone : P[rule.walls || 'plaster'], e = B * 0.5, ca = broken ? snapB(u1 * 0.34) : u1, cb = broken ? snapB(u1 * 0.72) : u1;
   // The aisle (Daniel, 2026-12-21, after the landmarks concept): on the side the eye sees, a lower aisle under its own lean-to roof, the nave rising over it
-  // with a window in each bay above the aisle's roof. The front's frame and gable are the nave's; the aisle's front gets stone coping up its slope.
+  // with a window in each bay above the aisle's roof. The front's frame and gable are the nave's.
   const aw = rule.aisle && !broken ? snapB(Wn * 0.3) : 0, nv = v1 - aw, Ha = snapB(He * 0.5), rs = aw ? Math.max(2, Math.round(aw * 0.45 / B)) : 0, ac = (aw + e) / (rs + 0.3), at = Ha + rs * B;
   L.put(0, v0, ca, nv, 0, He, wallC); if (aw) L.put(0, nv, u1, v1, 0, Ha, wallC);
   L.put(-0.03, v0 - 0.03, u1 + 0.03, v1 + 0.03, 0, 1.5 * B, rule.bare ? P.stone : P[rule.base || 'base'], rule.bare ? -0.06 : 0);
@@ -1385,7 +1377,7 @@ function buildCathedral(p, H, rule) {
     L.put(u1, mid - 1.25 * B, u1 + B * 0.2, mid + 1.25 * B, He * 0.72, He * 0.72 + 2.5 * B, P.stone, -0.03); L.put(u1 + B * 0.2, mid - B * 0.8, u1 + B * 0.22, mid + B * 0.8, He * 0.72 + B * 0.45, He * 0.72 + 2.05 * B, P.dark);
   } else if (rule.front === 'framed') {
     framedFront(L, u1, v0, nv, He, P, wallC); if (rule.sidedoor) sideDoorAt(L, sd, v1, He, P, aw ? Ha : Infinity);
-    for (let i = 0; i < rs; i++) { const y = Ha + i * B, out = v1 + e - i * ac; L.put(u1 - B * 0.25, out - ac, u1 + B * 0.25, out, y, y + 1.25 * B, P.trim, -0.03); }   // the aisle's coping
+    // no coping up the aisle's front: in steps beside the tower it read as broken battlements (2026-12-21); its tiles end it, as every lean-to's do
   }
   else portalAt(L, u1, mid, Wn * 0.42, He * 0.98, P);
   if (rule.scaffold) { const s = L.w(u1 * 0.3, v1 + B * 0.6, Math.min(u1 * 0.8, near ? u1 - tw - B : u1), v1 + B * 2.25); scaffold(s[0], s[1], s[2], s[3], He, VOX.props.scaffold); }
@@ -1405,7 +1397,7 @@ function civicWarehouse(L, P, H, jit, wall) {                        // plan B2 
   L.put(L.L, W - B * 0.75, L.L + B * 0.3, W, 0, Hw, wall, -0.05); L.put(L.L, 0, L.L + B * 0.3, B * 0.75, 0, Hw, wall, -0.05);   // the end's corners
   const m = W / 2, dw = snapB(Math.max(1.5 * B, W * 0.22)), dh = snapB(Math.min(Hw - 1.5 * B, Hw * 0.7));
   L.put(L.L, m - dw - B * 0.25, L.L + B * 0.2, m + dw + B * 0.25, dh, dh + B * 0.5, P.stone_wall, -0.03);   // the lintel
-  for (let v = m - dw, i = 0; v < m + dw - 1e-6; v += B * 0.5, i++) L.put(L.L, v, L.L + 0.03, Math.min(m + dw, v + B * 0.5), 0, dh, P.door, i % 2 ? -0.05 : 0.02);   // the doors in planks
+  for (let v = m - dw, i = 0; v < m + dw - 1e-6; v += B * 0.5, i++) { L.put(L.L, v, L.L + 0.03, Math.min(m + dw, v + B * 0.5), 0, dh, P.plank || P.door, i % 2 ? -0.02 : 0.02); if (i) L.put(L.L + 0.03, v - 0.015, L.L + 0.035, v + 0.015, 0, dh, P.dark); }   // the doors in planks, a dark seam between each (QA 2026-12-21: planks a shade apart in a dark wood read as an iron grille)
   L.put(L.L + 0.03, m - 0.02, L.L + 0.04, m + 0.02, 0, dh, P.dark);
   const top = roofOn(L, 0, 0, L.L, W, Hw, { wall, jit });
   L.put(L.L, m - B * 0.5, L.L + 0.02, m + B * 0.5, Hw + B * 0.5, Hw + 1.5 * B, P.dark);   // a small window in the gable
@@ -1426,16 +1418,17 @@ function buildCivic(p, H, rule) {
     for (let k = 0; k <= n; k++) {
       const a = Math.max(0, k * bw - pw / 2), b = Math.min(L.L, k * bw + pw / 2);
       L.put(a, L.W - pw, b, L.W, y0, y1 - B, c); L.put(a - B * 0.15, L.W - pw - B * 0.15, b + B * 0.15, L.W + B * 0.15, y1 - 1.75 * B, y1 - 1.5 * B, c, -0.05);
-      if (k < n) { L.put(b, L.W - pw, b + B * 0.5, L.W, y1 - 1.5 * B, y1 - B, head); L.put((k + 1) * bw - pw / 2 - B * 0.5, L.W - pw, (k + 1) * bw - pw / 2, L.W, y1 - 1.5 * B, y1 - B, head); }
+      if (k < n) { const e1 = (k + 1) * bw - pw / 2; const hw = Math.min(B, (e1 - b) / 2 - B * 0.25); L.put(b, L.W - pw, b + hw, L.W, y1 - 1.5 * B, y1 - B, head); L.put(e1 - hw, L.W - pw, e1, L.W, y1 - 1.5 * B, y1 - B, head); L.put(b, L.W - pw, b + hw * 0.5, L.W, y1 - 2 * B, y1 - 1.5 * B, head); L.put(e1 - hw * 0.5, L.W - pw, e1, L.W, y1 - 2 * B, y1 - 1.5 * B, head); }   // two haunches a side: each opening closes in a stepped arch (QA 2026-12-21)
     }
     L.put(0, L.W - pw, L.L, L.W, y1 - B, y1, head, jit); L.put(L.L - pw, f, L.L, L.W - pw, y1 - B, y1, head, jit);
   };
   if (rule.arcade) {
-    L.put(0, f, L.L, L.W, 0, B * 0.25, P.paving); arches(B * 0.25, yb, pil, wall);
+    const archHead = /stone/.test(rule.pillars || '') ? pil : wall;   // stone pillars carry stone arches, as the concept's palace (QA 2026-12-21: a white head over grey posts read as no arches)
+    L.put(0, f, L.L, L.W, 0, B * 0.25, P.paving); arches(B * 0.25, yb, pil, archHead);
     L.put(m - B, f, m + B, f + 0.02, B * 0.25, yb - B * 1.25, P.door);                                   // the door, back under the arcade
     for (let k = 0; k < n; k++) if (Math.abs((k + 0.5) * bw - m) > 2 * B) L.put((k + 0.5) * bw - B * 0.5, f, (k + 0.5) * bw + B * 0.5, f + 0.02, yb * 0.3, yb * 0.3 + 1.5 * B, P.dark);
     L.put(0, f, L.L, L.W + (rule.gallery ? B * 0.25 : 0), yb, yb + B * 0.25, rule.gallery ? wood : wall);   // the floor over the arcade
-    if (rule.loggia) { arches(yb + B * 0.25, Hb, pil, wall); if (rule.rail) for (let k = 0; k < n; k++) L.put(k * bw + pw / 2, L.W - B * 0.6, (k + 1) * bw - pw / 2, L.W - B * 0.4, yb + B * 0.25, yb + B * 1.1, wood); }
+    if (rule.loggia) { arches(yb + B * 0.25, Hb, pil, archHead); if (rule.rail) for (let k = 0; k < n; k++) L.put(k * bw + pw / 2, L.W - B * 0.6, (k + 1) * bw - pw / 2, L.W - B * 0.4, yb + B * 0.25, yb + B * 1.1, wood); }
     else if (rule.gallery) {                                        // a wooden gallery: posts to the eaves, a rail, a beam under the roof
       for (let k = 0; k <= n; k++) { const a = Math.min(L.L - B * 0.4, Math.max(0, k * bw - B * 0.2)); L.put(a, L.W - B * 0.15, a + B * 0.4, L.W + B * 0.25, yb + B * 0.25, Hb, wood); }
       L.put(0, L.W, L.L, L.W + B * 0.2, yb + B * 1.1, yb + B * 1.3, wood, -0.04); L.put(0, L.W, L.L, L.W + B * 0.2, Hb - B * 0.4, Hb, wood, -0.04);
@@ -1919,7 +1912,7 @@ function cityFinish(made, facesMs) {
   if (cityMesh) { cityMesh.geometry.dispose(); cityMesh.geometry = geom; }   // the material stays (a new one was a new program to compile at every redraw: the 1586 layer's hitch)
   else {
     const mat = grained(cornered(wetted(clouded(new THREE.MeshLambertMaterial({ vertexColors: true })), (((VOX.weather || {}).wet || {}).roof) ?? 0.3), 'wall'));
-    mat.customProgramCacheKey = () => 'c16-city' + (GRAIN ? '-grain' : '');                    // its own program: three keys a program by the outermost piece of shader
+    mat.customProgramCacheKey = () => 'c16-city' + (grainAmount() ? '-grain' : '');                    // its own program: three keys a program by the outermost piece of shader
     cityMesh = new THREE.Mesh(geom, [mat]);                          // a list of one material, so the mesh is drawn by its groups: the parts in view (cityGroups)
     cityMesh.castShadow = true; cityMesh.receiveShadow = true;
     scene.add(cityMesh);
