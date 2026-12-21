@@ -2606,6 +2606,284 @@ function wander(a, now) {                                          // the crowd:
   a.wait = now + 2000 + rand() * 6000;
 }
 
+/* Animals (docs/view/VISTA_PLAN.md, E; studio/voxels.json 'animals', from concept_animals, approved with fixes,
+   Daniel, 2026-12-21). Block figures like the people's, one instanced mesh of their own: legs and wings hang from
+   joints, so a dog trots, a hen pecks, a gull flaps. Dogs roam the streets near where they belong, some lying; hens,
+   a rooster and chicks keep to a yard by the huts, the pigs too; a donkey with his pack saddle and two jars walks
+   behind each water carrier; gulls and pelicans wheel over the harbour's water and stand on its piers; black
+   vultures sit on the slaughterhouse and pick about it, turkey vultures soar over it. Birds and chickens are in at
+   night, the flying birds in a squall too. A walker steps a tile at a time to a walkable neighbour, near its home:
+   no path search. */
+const animalsOn = () => Q.get('animals') !== '0' && !SHEET && !ROOM_Q && !(SHOT && Q.get('animals') !== '1');   // worked out when first needed: ROOM_Q is declared further down
+let beasts = [], beastMesh = null, beastsFor = null;
+const bPart = (g, w, h, d, c, x, y, z) => { const p = part(w, h, d, c, y); p.position.x = x; p.position.z = z; g.add(p); return p; };   // a box hung from its top at (x, y, z)
+function joint(g, x, y, z) { const j = new THREE.Group(); j.position.set(x, y, z); g.add(j); return j; }
+function beastFrame(kind) { const g = new THREE.Group(); partsOut = []; g.userData = { parts: partsOut, legs: [], kind }; return g; }
+function legsOf(g, pts, h, w, col, hoof) { for (const [x, z, s] of pts) { const j = joint(g, x, h, z); bPart(j, w, h, w, col, 0, 0, 0); if (hoof) bPart(j, w * 1.05, 0.03, w * 1.05, hoof, 0, -h + 0.03, 0); j.userData.s = s; g.userData.legs.push(j); } }
+function makeDog(coat, lying) {
+  const A = VOX.animals.dog, [c, dk] = coat, g = beastFrame('dog'), L = 0.42, back = lying ? 0.14 : 0.34, legH = lying ? 0 : 0.18, z0 = L / 2;
+  bPart(g, 0.13, back - legH, L, c, 0, back, 0); bPart(g, 0.135, 0.04, L * 0.5, dk, 0, back + 0.005, -0.03);   // the body and a darker saddle: a mongrel's coat
+  if (lying) { for (const x of [-0.04, 0.04]) bPart(g, 0.045, 0.04, 0.16, c, x, 0.04, z0 + 0.06); }   // the forelegs out in front
+  else legsOf(g, [[-0.045, z0 - 0.06, 1], [0.045, z0 - 0.06, -1], [-0.045, -z0 + 0.06, -1], [0.045, -z0 + 0.06, 1]], legH, 0.05, c);
+  const hy = lying ? 0.15 : back + 0.08;
+  bPart(g, 0.11, 0.1, 0.12, c, 0, hy, z0 + 0.04); bPart(g, 0.07, 0.05, 0.07, c, 0, hy - 0.05, z0 + 0.13); bPart(g, 0.04, 0.03, 0.02, A.nose, 0, hy - 0.05, z0 + 0.17);   // head, muzzle, nose
+  for (const x of [-0.04, 0.04]) bPart(g, 0.03, 0.05, 0.03, dk, x, hy + 0.04, z0 + 0.01);   // the ears
+  const t = joint(g, 0, lying ? 0.03 : back - 0.02, -z0); bPart(t, 0.03, 0.03, 0.14, c, 0, 0, -0.06); t.rotation.set(lying ? 0 : -0.6, lying ? 0.5 : 0, 0); g.userData.tail = t;   // lying, the tail along the ground
+  return g;
+}
+function makeHen(rooster) {
+  const A = VOX.animals.chicken, g = beastFrame('hen'), c = rooster ? A.rooster : A.hen, dk = rooster ? A.rooster_dark : A.hen_dark, lh = rooster ? 0.08 : 0.06;
+  legsOf(g, [[-0.025, 0, 1], [0.025, 0, -1]], lh, 0.018, A.legs);
+  bPart(g, 0.1, 0.09, 0.14, c, 0, lh + 0.09, 0); bPart(g, 0.104, 0.04, 0.1, dk, 0, lh + 0.04, -0.01);
+  if (rooster) { bPart(g, 0.045, 0.07, 0.05, A.rooster_tail, 0, lh + 0.2, -0.08); bPart(g, 0.04, 0.06, 0.05, A.rooster_tail, 0, lh + 0.18, -0.12); bPart(g, 0.035, 0.06, 0.04, A.rooster_tail, 0, lh + 0.14, -0.155); }   // the sickle tail, stepping back and down (it read as a green head: studio QA)
+  else bPart(g, 0.06, 0.06, 0.04, dk, 0, lh + 0.13, -0.08);          // the tail
+  const n = joint(g, 0, lh + 0.09, 0.05); g.userData.neck = n;          // the head on its neck, to peck
+  bPart(n, 0.06, 0.08, 0.06, c, 0, 0.08, 0.02); bPart(n, 0.022, rooster ? 0.05 : 0.03, rooster ? 0.06 : 0.04, A.comb, 0, rooster ? 0.12 : 0.1, 0.02);
+  bPart(n, 0.03, 0.02, 0.04, A.beak, 0, 0.05, 0.065); bPart(n, 0.02, 0.03, 0.02, A.comb, 0, 0.03, 0.05);
+  return g;
+}
+function makeChick() { const A = VOX.animals.chicken, g = beastFrame('chick'); legsOf(g, [[-0.012, 0, 1], [0.012, 0, -1]], 0.02, 0.01, A.legs); bPart(g, 0.05, 0.045, 0.06, A.chick, 0, 0.065, 0); const n = joint(g, 0, 0.065, 0.025); g.userData.neck = n; bPart(n, 0.035, 0.035, 0.035, A.chick, 0, 0.03, 0.01); bPart(n, 0.015, 0.01, 0.02, A.beak, 0, 0.015, 0.035); return g; }
+function makePig() {
+  const A = VOX.animals.pig, g = beastFrame('pig'), c = A.col;
+  legsOf(g, [[-0.05, 0.1, 1], [0.05, 0.1, -1], [-0.05, -0.1, -1], [0.05, -0.1, 1]], 0.08, 0.045, c);
+  bPart(g, 0.16, 0.13, 0.3, c, 0, 0.21, 0); bPart(g, 0.12, 0.1, 0.1, c, 0, 0.2, 0.18); bPart(g, 0.07, 0.06, 0.03, A.snout, 0, 0.15, 0.245);
+  for (const x of [-0.04, 0.04]) bPart(g, 0.035, 0.035, 0.03, c, x, 0.23, 0.16);
+  bPart(g, 0.02, 0.04, 0.02, c, 0, 0.22, -0.16);
+  return g;
+}
+function makeDonkey() {
+  const A = VOX.animals.donkey, g = beastFrame('donkey'), c = A.col, L = 0.6, w = 0.2, back = 0.55, legH = 0.3, z0 = L / 2;
+  legsOf(g, [[-0.065, z0 - 0.07, 1], [0.065, z0 - 0.07, -1], [-0.065, -z0 + 0.07, -1], [0.065, -z0 + 0.07, 1]], legH, 0.07, c, A.dark);
+  bPart(g, w, back - legH, L, c, 0, back, 0); bPart(g, w * 0.8, 0.05, L * 0.8, A.light, 0, legH + 0.05, 0);   // the body, a paler belly
+  bPart(g, 0.1, 0.2, 0.12, c, 0, back + 0.13, z0 + 0.02); bPart(g, 0.03, 0.05, 0.16, A.dark, 0, back + 0.17, z0 - 0.01);   // the neck and its short mane
+  bPart(g, 0.1, 0.1, 0.22, c, 0, back + 0.2, z0 + 0.14); bPart(g, 0.09, 0.08, 0.06, A.light, 0, back + 0.15, z0 + 0.26);   // the head and its pale muzzle
+  bPart(g, 0.1, 0.025, 0.065, A.halter, 0, back + 0.14, z0 + 0.255); bPart(g, 0.106, 0.1, 0.02, A.halter, 0, back + 0.205, z0 + 0.1);   // the halter: a noseband and a cheek strap
+  for (const x of [-0.03, 0.03]) bPart(g, 0.03, 0.13, 0.04, c, x, back + 0.33, z0 + 0.07);   // the long ears
+  const t = joint(g, 0, back - 0.02, -z0); bPart(t, 0.03, 0.22, 0.03, A.dark, 0, 0, -0.01); g.userData.tail = t;
+  bPart(g, w + 0.04, 0.05, 0.28, A.saddle, 0, back + 0.05, 0);       // the pack saddle: a frame on his back, two jars slung from it
+  for (const z of [-0.1, 0.1]) for (const x of [-0.035, 0.035]) bPart(g, 0.03, 0.1, 0.03, A.saddle, x, back + 0.14, z);
+  for (const s of [-1, 1]) { const x = s * (w / 2 + 0.07); bPart(g, 0.05, 0.04, 0.05, A.jar, x, back + 0.04, 0); bPart(g, 0.035, 0.006, 0.035, darker(A.jar, 0.5), x, back + 0.044, 0); bPart(g, 0.1, 0.05, 0.11, A.jar, x, back, 0); bPart(g, 0.13, 0.11, 0.15, A.jar, x, back - 0.05, 0); bPart(g, 0.08, 0.04, 0.09, A.jar, x, back - 0.16, 0); bPart(g, 0.016, 0.06, 0.016, A.halter, s * (w / 2 + 0.035), back + 0.06, 0); }   // two jars, each a neck, shoulder, belly and foot, slung by a cord
+  return g;
+}
+function wingPair(g, span, chord, col, tip, y, edge) {             // two wings, each in two pieces: the arm from the shoulder, the hand from the wrist; a crank between (a straight board read as a toy aeroplane: studio QA)
+  const out = [], arm = (span / 2 - 0.03) * 0.55, hand = (span / 2 - 0.03) * 0.45;
+  for (const s of [-1, 1]) {
+    const j = joint(g, s * 0.03, y, 0); bPart(j, arm, 0.018, chord, col, s * arm / 2, 0, 0);
+    const o = joint(j, s * arm, 0, 0); bPart(o, hand, 0.018, chord * 0.78, col, s * hand / 2, 0, -chord * 0.08);
+    if (tip) bPart(o, hand * 0.4, 0.02, chord * 0.7, tip, s * hand * 0.8, 0.001, -chord * 0.1);   // black only at the outer tip
+    if (edge) { bPart(j, arm, 0.02, 0.06, edge, s * arm / 2, -0.001, -chord / 2 + 0.02); bPart(o, hand * 0.85, 0.02, 0.05, edge, s * hand * 0.45, -0.001, -chord * 0.47); }
+    j.userData.s = s; j.userData.hand = o; out.push(j);
+  }
+  g.userData.wings = out;
+}
+function makeGull(flying) {
+  const A = VOX.animals.gull, g = beastFrame('gull');
+  if (flying) { bPart(g, 0.08, 0.07, 0.22, A.white, 0, 0, 0); bPart(g, 0.06, 0.06, 0.07, A.white, 0, 0.03, 0.13); bPart(g, 0.02, 0.02, 0.04, A.beak, 0, 0.01, 0.18); bPart(g, 0.05, 0.02, 0.07, A.white, 0, -0.005, -0.14); wingPair(g, A.span, 0.12, A.wing, A.tip, -0.01); }   // the tail a narrow wedge, not a tailplane
+  else { legsOf(g, [[-0.02, 0, 1], [0.02, 0, -1]], 0.07, 0.015, A.legs); bPart(g, 0.08, 0.09, 0.17, A.white, 0, 0.16, 0); bPart(g, 0.086, 0.05, 0.14, A.wing, 0, 0.16, -0.02); bPart(g, 0.05, 0.02, 0.05, A.tip, 0, 0.13, -0.1); bPart(g, 0.06, 0.06, 0.06, A.white, 0, 0.22, 0.07); bPart(g, 0.02, 0.02, 0.04, A.beak, 0, 0.2, 0.12); }
+  return g;
+}
+function makePelican(flying) {
+  const A = VOX.animals.pelican, g = beastFrame('pelican');
+  if (flying) { bPart(g, 0.12, 0.11, 0.34, A.body, 0, 0, 0); bPart(g, 0.07, 0.07, 0.08, A.head, 0, 0.04, 0.2); bPart(g, 0.035, 0.03, 0.24, A.bill, 0, 0.02, 0.36); bPart(g, 0.03, 0.03, 0.16, A.pouch, 0, -0.01, 0.33); wingPair(g, A.span, 0.22, A.wing, A.tip, -0.01); }   // the neck drawn in, the bill along the body, the feet tucked (the fix: in flight, not standing with wings up)
+  else { legsOf(g, [[-0.03, 0, 1], [0.03, 0, -1]], 0.14, 0.03, A.legs); bPart(g, 0.14, 0.16, 0.26, A.body, 0, 0.3, 0); bPart(g, 0.15, 0.1, 0.2, A.wing, 0, 0.29, -0.03); bPart(g, 0.06, 0.15, 0.06, A.head, 0, 0.45, 0.1); bPart(g, 0.07, 0.07, 0.09, A.head, 0, 0.51, 0.14); bPart(g, 0.035, 0.03, 0.24, A.bill, 0, 0.48, 0.29); bPart(g, 0.03, 0.06, 0.18, A.pouch, 0, 0.45, 0.26); }
+  return g;
+}
+function makeZopilote() {                                            // hunched and nose-up on its legs, the folded wings over the back, the bare head forward on a short neck
+  const A = VOX.animals.zopilote, g = beastFrame('zopilote'), W = A.wing || A.body;
+  legsOf(g, [[-0.03, 0.02, 1], [0.03, 0.02, -1]], 0.15, 0.025, A.legs);
+  const j = joint(g, 0, 0.15, 0.02); j.rotation.x = -(A.tilt ?? 0.3);   // the body tilted up from the hips (a flat brick: studio QA)
+  bPart(j, 0.12, 0.15, 0.2, A.body, 0, 0.15, -0.01);
+  for (const x of [-0.07, 0.07]) bPart(j, 0.03, 0.15, 0.3, W, x, 0.16, -0.06);
+  bPart(j, 0.17, 0.03, 0.28, W, 0, 0.175, -0.06);                   // the back across the folded wings
+  bPart(j, 0.1, 0.03, 0.1, A.body, 0, 0.04, -0.21);                  // the tail, low behind
+  bPart(j, 0.06, 0.05, 0.06, A.body, 0, 0.15, 0.1);                  // the ruff
+  bPart(j, 0.035, 0.05, 0.035, A.head, 0, 0.19, 0.135); bPart(j, 0.05, 0.05, 0.07, A.head, 0, 0.22, 0.17); bPart(j, 0.03, 0.03, 0.04, A.beak, 0, 0.19, 0.22);
+  return g;
+}
+function makeGuala() {
+  const A = VOX.animals.guala, g = beastFrame('guala');
+  bPart(g, 0.12, 0.1, 0.3, A.body, 0, 0, 0); bPart(g, 0.06, 0.06, 0.08, A.head, 0, 0.02, 0.18); bPart(g, 0.025, 0.025, 0.04, A.beak, 0, 0.0, 0.23); bPart(g, 0.1, 0.02, 0.1, A.body, 0, -0.01, -0.19);
+  wingPair(g, A.span, 0.24, A.body, null, -0.01, A.edge);           // the silver trailing edge under the wing
+  return g;
+}
+let brand = rng(1586);                                              // the animals' own draw: where they stand does not hang on how far the crowd has walked
+let clutter = null, clutterFor = null;
+function cluttered(c, r) {                                           // a walkable tile with something standing on it (a crate, a stall, cargo, a trunk): no animal there (studio QA: a dog jammed into a cargo stack)
+  if (!clutter || clutterFor !== MAP.rev) {
+    clutter = new Uint8Array(COLS * ROWS); clutterFor = MAP.rev; const lim = (VOX.animals || {}).clutter_y ?? 0.06;
+    for (const b of boxes) {
+      if (b[4] <= lim) continue;
+      const m = (VOX.animals || {}).clutter_margin ?? 0.05, c0 = Math.max(0, Math.floor(b[0] - (1 - m)) + 1), c1 = Math.min(COLS - 1, Math.ceil(b[3] - m) - 1), r0 = Math.max(0, Math.floor(b[2] - (1 - m)) + 1), r1 = Math.min(ROWS - 1, Math.ceil(b[5] - m) - 1);   // anything within the tile but its outer rim: a dog lying there reaches 0.3 from its middle
+      if ((c1 - c0 + 1) * (r1 - r0 + 1) > 64) continue;              // a slab of ground or a whole block: the walk mask has it
+      for (let rr = r0; rr <= r1; rr++) for (let cc = c0; cc <= c1; cc++) clutter[rr * COLS + cc] = 1;
+    }
+  }
+  return clutter[r * COLS + c] === 1;
+}
+const clearWalk = (c, r) => c >= 0 && r >= 0 && c < COLS && r < ROWS && walk[r * COLS + c] && !cluttered(c, r);
+function nearWalk(c, r, R) {                                         // a clear walkable tile within R of (c, r), or null
+  for (let k = 0; k < 40; k++) { const cc = c + ((brand() * (2 * R + 1)) | 0) - R, rr = r + ((brand() * (2 * R + 1)) | 0) - R; if (clearWalk(cc, rr)) return [cc, rr]; }
+  return null;
+}
+function harbourWater() {                                            // the middle of the water by the dock, and its water tiles
+  const A = VOX.animals, d = (MAP.landmarks || {}).dock, R = A.harbour_r || 16; if (!d) return null;
+  const dc = d[0] * VS, dr = d[1] * VS, tiles = []; let sx = 0, sz = 0;
+  for (let j = -R; j <= R; j++) for (let i = -R; i <= R; i++) { const c = dc + i, r = dr + j; if (c >= 0 && r >= 0 && c < COLS && r < ROWS && tileAt(c, r) === T.WATER) { tiles.push([c, r]); sx += c; sz += r; } }
+  return tiles.length ? { c: sx / tiles.length + 0.5, r: sz / tiles.length + 0.5, tiles } : null;
+}
+function spawnAnimals() {
+  beasts = []; beastsFor = MAP.rev; brand = rng(1586);
+  if (!animalsOn() || !VOX.animals || !walkList.length) return;
+  const A = VOX.animals, P = MAP.placements || [], add = (g, b) => { b.g = g; b.salt = hash(b.kind + beasts.length); b.x = b.x ?? 0; b.z = b.z ?? 0; b.y = b.y || 0; b.path = []; b.wait = 0; b.moving = 0; beasts.push(b); return b; };
+  const walker = (g, kind, at, D) => add(g, { kind, x: at[0] + 0.5, z: at[1] + 0.5, home: at, range: D.range || 3, speed: D.speed || 1 });
+  for (let i = 0; i < A.dog.count; i++) {                            // dogs, over the streets
+    const L = Object.values(MAP.landmarks || {}), m = L.length ? L[i % L.length] : null, idx = walkList[hash('dog' + i) % walkList.length];   // about the places people gather: the market, the plaza, the quay
+    const at = (m && nearWalk(m[0] * VS, m[1] * VS, A.dog.about || 12)) || [idx % COLS, (idx / COLS) | 0], lying = i < A.dog.lying;
+    const coat = A.dog.coats[lying ? 0 : i % A.dog.coats.length], b = walker(makeDog(coat, lying), 'dog', at, A.dog); b.still = lying; b.coat = coat; b.g.rotation.y = (hash('dr' + i) % 628) / 100;
+  }
+  const huts = P.filter(p => /^(bohio|rancho|choza)/.test(p.sprite) && (!p.stage || p.stage === 'descuidada'));
+  const yardBy = p => nearWalk(p.c + ((p.w || 1) >> 1), p.r + ((p.d || 1) >> 1), A.chicken.yard || 5);
+  for (let i = 0; i < A.chicken.flocks && huts.length; i++) {        // a rooster, hens and chicks in a yard by a hut
+    let at = null; for (let t = 0; t < 4 && !at; t++) at = yardBy(huts[hash('hut' + i + ':' + t) % huts.length]); if (!at) continue;   // the next hut if this one has no yard
+    const [h0, h1] = A.chicken.hens, [c0, c1] = A.chicken.chicks, nh = h0 + hash('nh' + i) % (h1 - h0 + 1), nc = c0 + hash('nc' + i) % (c1 - c0 + 1);
+    const flock = [makeHen(true)]; for (let k = 0; k < nh; k++) flock.push(makeHen(false)); for (let k = 0; k < nc; k++) flock.push(makeChick());
+    flock.forEach((g, k) => { const b = walker(g, g.userData.kind, at, A.chicken); b.x += ((k % 3) - 1) * 0.3; b.z += (((k / 3) | 0) - 0.5) * 0.3; b.day = true; b.peck = true; b.hop = 0.35; if (g.userData.kind === 'chick') b.range = 1; });   // the chicks keep close
+  }
+  for (let i = 0; i < A.pig.count && huts.length; i++) { let at = null; for (let t = 0; t < 4 && !at; t++) at = yardBy(huts[hash('pig' + i + ':' + t) % huts.length]); if (at) walker(makePig(), 'pig', at, A.pig); }
+  for (const a of actors.values()) if (a.kind === 'aguador' && !a.house && beasts.filter(b => b.kind === 'donkey').length < A.donkey.most) add(makeDonkey(), { kind: 'donkey', with: a, x: a.x, z: a.z - A.donkey.behind });   // a donkey behind each water carrier
+  const W = harbourWater(), piers = P.filter(p => /^muelle/.test(p.sprite));
+  const perch = (p, k, high) => {                                    // a spot on a building's top: on a pier the bare deck (the lowest of a few tries, not a crate), on a roof the ridge
+    let best = null;
+    for (let n = 0; n < 12; n++) {
+      const x = p.c + 0.3 + ((hash('px' + k + n) % 100) / 100) * Math.max(0.1, (p.w || 1) - 0.6), z = p.r + 0.3 + ((hash('pz' + k + n) % 100) / 100) * Math.max(0.1, (p.d || 1) - 0.6), y = standsAt(x, z);
+      if (high) { best = [x, y, z]; break; }
+      const flat = [[0.18, 0], [-0.18, 0], [0, 0.18], [0, -0.18]].every(([dx, dz]) => Math.abs(standsAt(x + dx, z + dz) - y) < 0.02);   // the bare deck all round, not against a crate (studio QA)
+      if (flat && (!best || y < best[1])) best = [x, y, z];
+    }
+    if (!best && !high) { const x = p.c + (p.w || 1) / 2, z = p.r + (p.d || 1) / 2; best = [x, standsAt(x, z), z]; }
+    return best;
+  };
+  const flyer = (g, kind, D, centre, k, extra) => { const [h0, h1] = D.height, [r0, r1] = D.radius; return add(g, Object.assign({ kind, fly: true, day: true, cx: centre[0], cz: centre[1], rad: r0 + (hash(kind + 'r' + k) % 100) / 100 * (r1 - r0), alt: h0 + (hash(kind + 'h' + k) % 100) / 100 * (h1 - h0), ph: (hash(kind + 'p' + k) % 628) / 100, dir: hash(kind + 'd' + k) % 2 ? 1 : -1, speed: D.speed }, extra || {})); };
+  const overWater = (D, k, out = 0) => {                             // a circle wholly over the water, out to its widest bird: low birds never cross a roof
+    const [r0, r1] = D.radius, rad = r0 + (hash('wr' + k) % 100) / 100 * (r1 - r0), wet = (x, z) => { const c = Math.floor(x), r = Math.floor(z); return c >= 0 && r >= 0 && c < COLS && r < ROWS && tileAt(c, r) === T.WATER; };
+    for (let n = 0; n < 60; n++) { const [c, r] = W.tiles[(brand() * W.tiles.length) | 0], x = c + 0.5, z = r + 0.5; let ok = true; for (let q = 0; q < 16 && ok; q++) for (const rr of [rad, rad + out]) ok = ok && wet(x + Math.cos(q * Math.PI / 8) * rr, z + Math.sin(q * Math.PI / 8) * rr); if (ok) return [x, z, rad]; }
+    return null;
+  };
+  if (W) {
+    for (let k = 0; k < A.gull.flying; k++) { const o = overWater(A.gull, 'g' + k); if (o) flyer(makeGull(true), 'gull', A.gull, o, k, { flap: 1, rad: o[2] }); }
+    const o = overWater(A.pelican, 'p', (A.pelican.flying - 1) * (A.pelican.aside || 0.5) + 0.8);
+    if (o) for (let k = 0; k < A.pelican.flying; k++) flyer(makePelican(true), 'pelican', A.pelican, o, 0, { ph: -k * (A.pelican.apart || 1.1) / o[2], alt: A.pelican.height[0] + k * 0.1, flap: 0.4, rad: o[2] + k * (A.pelican.aside || 0.5) });   // in echelon, each a tile behind and half a tile out from the one ahead, low over the water
+  }
+  piers.forEach((p, i) => { if (i < A.gull.standing) { const [x, y, z] = perch(p, 'g' + i); add(makeGull(false), { kind: 'gull', x, y, z, still: true, day: true }); } });
+  piers.slice().reverse().forEach((p, i) => { if (i < A.pelican.standing) { const [x, y, z] = perch(p, 'p' + i); add(makePelican(false), { kind: 'pelican', x, y, z, still: true, day: true }); } });
+  for (const b of beasts) if (b.still && b.kind !== 'dog') b.g.rotation.y = (b.salt % 628) / 100;   // perched birds look every way
+  const slaughter = P.find(p => /^matadero/.test(p.sprite));
+  if (slaughter) {
+    for (let k = 0; k < A.zopilote.roof; k++) { const [x, y, z] = perch(slaughter, 'z' + k, true); add(makeZopilote(), { kind: 'zopilote', x, y, z, still: true, day: true }); }
+    for (let k = 0; k < A.zopilote.ground; k++) { const at = nearWalk(slaughter.c + (slaughter.w >> 1), slaughter.r + (slaughter.d >> 1), 4); if (at) { const b = walker(makeZopilote(), 'zopilote', at, A.zopilote); b.day = true; b.hop = 0.6; } }
+    for (let k = 0; k < A.guala.count; k++) flyer(makeGuala(), 'guala', A.guala, [slaughter.c + slaughter.w / 2, slaughter.r + slaughter.d / 2], k, { soar: true });
+  }
+  for (const b of beasts) b.g.position.set(b.x, b.y, b.z);
+  beastDirty = true;
+}
+let beastDirty = true, bBlobs = null;
+const bScale = new THREE.Vector3();
+function beastBlobs() {                                              // with the sun's shadow drawn once, each animal a soft patch under it, as the people (studio QA: the donkey looked laid onto the grass)
+  const S = (VOX.light.shadows || {}).blob || {}, B = VOX.animals.blob || {};
+  if (!bBlobs || bBlobs.instanceMatrix.count < beasts.length) {
+    if (bBlobs) { scene.remove(bBlobs); bBlobs.geometry.dispose(); bBlobs.material.map.dispose(); bBlobs.material.dispose(); }
+    const g = new THREE.PlaneGeometry(1, 1); g.rotateX(-Math.PI / 2);
+    const cv = document.createElement('canvas'); cv.width = cv.height = 64;
+    const cx = cv.getContext('2d'), fade = cx.createRadialGradient(32, 32, 32 * (S.core == null ? 0.35 : S.core), 32, 32, 32);
+    fade.addColorStop(0, 'rgba(255,255,255,1)'); fade.addColorStop(1, 'rgba(255,255,255,0)'); cx.fillStyle = fade; cx.fillRect(0, 0, 64, 64);
+    bBlobs = new THREE.InstancedMesh(g, new THREE.MeshBasicMaterial({ color: S.color || '#22323c', map: new THREE.CanvasTexture(cv), transparent: true, opacity: S.opacity == null ? 0.4 : S.opacity, depthWrite: false }), beasts.length + 16);
+    bBlobs.frustumCulled = false; bBlobs.renderOrder = 1; scene.add(bBlobs);
+  }
+  let i = 0;
+  for (const b of beasts) {
+    const k = b.fly ? (B.flying || 0.6) * (B[b.kind] || 0.5) : (B[b.kind] || 0.3), y = b.fly ? (B.water_y ?? 0.03) : b.y + 0.02;   // a flying bird's patch smaller and fainter, on the water under it
+    bScale.set(k * (b.kind === 'donkey' || b.kind === 'dog' || b.kind === 'pig' ? 0.6 : 1), 1, k); blobM.makeRotationY(b.g.rotation.y).scale(bScale).setPosition(b.x, b.hidden ? -50 : y, b.z); bBlobs.setMatrixAt(i++, blobM);   // a long beast's patch long, along his body
+  }
+  bBlobs.count = i; bBlobs.instanceMatrix.needsUpdate = true;
+}
+function stepBeast(b, dt, now) {                                     // one walker: a tile at a time to a walkable neighbour, near home; a pause between
+  if (!b.path.length && now >= b.wait) {
+    const c = Math.floor(b.x), r = Math.floor(b.z), opts = [];
+    for (const [dc, dr] of DIRS4) { const nc = c + dc, nr = r + dr; if (nc >= 0 && nr >= 0 && nc < COLS && nr < ROWS && clearWalk(nc, nr) && Math.abs(nc - b.home[0]) + Math.abs(nr - b.home[1]) <= b.range) opts.push([nc, nr]); }
+    if (opts.length) { const q = opts[(brand() * opts.length) | 0], f = b.hop || 1; b.path = [[b.x + (q[0] + 0.5 - b.x) * f + (brand() - 0.5) * 0.3, b.z + (q[1] + 0.5 - b.z) * f + (brand() - 0.5) * 0.3]]; }
+    b.wait = now + 800 + brand() * (b.peck ? 2500 : 4000);   // the animals' own draw: the crowd's walks do not hang on them
+  }
+  let moving = false;
+  if (b.path.length) {
+    const [tx, tz] = b.path[0], dx = tx - b.x, dz = tz - b.z, d = Math.hypot(dx, dz), s = b.speed * dt;
+    if (d <= s) { b.x = tx; b.z = tz; b.path.shift(); } else { b.x += dx / d * s; b.z += dz / d * s; }
+    if (d > 1e-4) b.g.rotation.y = Math.atan2(dx, dz);
+    moving = true;
+  }
+  return moving;
+}
+function updateAnimals(dt, now, MOVE) {
+  if (!MAP || !walk || (beastsFor === null && !animalsOn())) return;
+  if (beastsFor !== MAP.rev) spawnAnimals();
+  if (!beasts.length) return;
+  const A = VOX.animals, [n0, n1] = A.night || [0.06, 0.84], sp = A.spread || [0.05, 0.3], rIn = A.rain_in ?? 0.5, t = now / 1000;
+  for (const b of beasts) {
+    const g = b.g, U = g.userData, o1 = (b.salt % 100) / 100, o2 = ((b.salt >> 7) % 100) / 100;   // each goes in at its own moment, not sixty in one frame (studio QA)
+    const night = FX && (DAYP < n0 + o1 * sp[0] || DAYP > n1 + o1 * sp[0]), wet = rIn + o2 * sp[1];
+    b.hidden = (b.day && night) || (b.fly && FX && RAIN > wet);
+    b.climb = b.fly && FX ? Math.max(0, Math.min(1, (RAIN - wet + 0.15) / 0.15)) : 0;   // a squall coming: the birds climb away before they are gone
+    if (b.with) {                                                    // the donkey: at his water carrier's heels, in when he is in
+      const a = b.with; b.hidden = !!(a.in || a.home3);
+      const fx = Math.sin(a.g.rotation.y), fz = Math.cos(a.g.rotation.y), tx = a.x - fx * A.donkey.behind, tz = a.z - fz * A.donkey.behind, dx = tx - b.x, dz = tz - b.z, d = Math.hypot(dx, dz);
+      if (d > 3) { b.x = tx; b.z = tz; } else if (d > 0.05) { const s = Math.min(d, 1.4 * dt * Math.max(1, d)); b.x += dx / d * s; b.z += dz / d * s; g.rotation.y = Math.atan2(dx, dz); }
+      const mx = b.x - a.x, mz = b.z - a.z, md = Math.hypot(mx, mz), near = A.donkey.clear || 0.8;
+      if (md < near && md > 1e-4) { b.x = a.x + mx / md * near; b.z = a.z + mz / md * near; }   // round his man, never through him (studio QA)
+      if (d <= 0.08) { let r = a.g.rotation.y - g.rotation.y; r = Math.atan2(Math.sin(r), Math.cos(r)); g.rotation.y += r * Math.min(1, dt * 3); }   // stopped, he turns the way his man faces
+      b.moving += ((d > 0.08 ? 1 : 0) - b.moving) * Math.min(1, dt * 6);
+    } else if (b.fly) {                                              // round and round: the gulls flap and glide, the pelicans beat slowly, the gualas soar with their wings raised
+      const w = b.speed / b.rad * b.dir, a = b.ph + t * w, x = b.cx + Math.cos(a) * b.rad, z = b.cz + Math.sin(a) * b.rad;
+      let floor = 0;                                                 // over a ship or a boat: up and over her masts (studio QA: gulls flew through rigging)
+      for (const s of boats) { const M = s.M, top = M.top ?? (M.top = M.boxes.reduce((m, q) => Math.max(m, q[4]), 0)), r = (M.L || 1) / 2 + 1; if (Math.abs(s.x - x) < r && Math.abs(s.y - z) < r) floor = Math.max(floor, top + 0.6); }
+      b.lift = (b.lift || 0) + (Math.max(0, floor - b.alt + 0.25) - (b.lift || 0)) * Math.min(1, dt * 2.5);
+      b.x = x; b.z = z; b.y = b.alt + b.lift + b.climb * 6 + Math.sin(t * 0.7 + b.ph) * 0.25;
+      g.rotation.set(0, Math.atan2(-Math.sin(a) * b.dir, Math.cos(a) * b.dir), -b.dir * (b.soar ? 0.25 : 0.15));
+      const beat = b.soar ? Math.sin(t * 0.8 + b.ph) * 0.05 : (Math.sin(t * 5 * (b.flap || 1) + b.ph) > -0.2 ? Math.sin(t * 9 * (b.flap || 1) + b.ph) * 0.5 : 0);   // a gull flaps a while, then glides
+      const [ci, co] = b.soar ? [0.3, -0.02] : b.kind === 'pelican' ? [0.12, -0.16] : [0.25, -0.3];   // the crank held while gliding: arm up, hand down; a vulture's wings in a shallow V
+      for (const j of U.wings || []) { j.rotation.z = j.userData.s * (ci + beat); j.userData.hand.rotation.z = j.userData.s * (co + beat * 0.6); }
+    } else if (b.still && b.kind === 'dog' && MOVE && (b.near = (b.near || 0) + dt) > 0.3) {   // a lying dog gets up and trots off when someone comes by (studio QA: people walked through him)
+      b.near = 0; const R = A.dog.wake || 0.7;
+      for (const a of actors.values()) if (!a.in && Math.abs(a.x - b.x) < R && Math.abs(a.z - b.z) < R) { const ry = g.rotation.y; b.g = makeDog(b.coat, false); b.g.rotation.y = ry; b.g.position.set(b.x, b.y, b.z); b.still = false; b.wait = 0; beastDirty = true; break; }
+    } else if (!b.still && MOVE) {
+      b.moving += ((stepBeast(b, dt, now) ? 1 : 0) - b.moving) * Math.min(1, dt * 8);
+    }
+    if (U.legs.length) { const sw = Math.sin(t * 9 * (b.speed || 1) + b.salt) * 0.6 * b.moving; for (const j of U.legs) j.rotation.x = sw * j.userData.s; }
+    if (U.neck) U.neck.rotation.x = b.moving > 0.3 ? 0 : (Math.sin(t * 2.3 + b.salt) > 0.6 ? 1.0 : 0);   // standing, a hen pecks now and then
+    if (U.tail && b.kind === 'dog' && !b.still) U.tail.rotation.y = Math.sin(t * 8 + b.salt) * 0.4;
+    g.position.set(b.x, b.y, b.z);
+  }
+  let n = 0; for (const b of beasts) n += b.g.userData.parts.length;
+  if (!beastMesh || beastMesh.instanceMatrix.count < n) {
+    if (beastMesh) { scene.remove(beastMesh); beastMesh.geometry.dispose(); beastMesh.material.dispose(); }
+    const geo = new THREE.BoxGeometry(1, 1, 1); geo.translate(0, -0.5, 0);
+    beastMesh = new THREE.InstancedMesh(geo, clouded(new THREE.MeshLambertMaterial()), Math.max(512, n + 64));
+    beastMesh.frustumCulled = false; beastMesh.castShadow = !SHADOW_ONCE; beastMesh.receiveShadow = true; scene.add(beastMesh); beastDirty = true;
+  }
+  let i = 0;
+  for (const b of beasts) {
+    b.g.updateMatrixWorld(true);
+    for (const p of b.g.userData.parts) {
+      if (beastDirty) { pCol.set(p.userData.colour); beastMesh.setColorAt(i, pCol); }
+      pMat.copy(p.matrixWorld).scale(p.userData.size); if (b.hidden) pMat.makeScale(0, 0, 0); beastMesh.setMatrixAt(i++, pMat);
+    }
+  }
+  beastMesh.count = i; beastMesh.instanceMatrix.needsUpdate = true;
+  if (SHADOW_ONCE) beastBlobs();
+  if (beastDirty && beastMesh.instanceColor) { beastMesh.instanceColor.needsUpdate = true; beastDirty = false; }
+  if (document.body.dataset.animals !== String(beasts.length)) document.body.dataset.animals = String(beasts.length);
+}
+if (Q.get('probe') === '1') window.__animals = () => beasts.map(b => ({ kind: b.kind, x: +b.x.toFixed(2), y: +b.y.toFixed(2), z: +b.z.toFixed(2), hidden: !!b.hidden, fly: !!b.fly, still: !!b.still }));   // for QA: where every animal is
+if (Q.get('probe') === '1') window.__look = (c, r, d, y = 0) => { look(c, r, d); controls.target.y += y; camera.position.y += y; controls.update(); };   // for QA: the eye on one spot without a reload
+
 function applyState(s, first) {
   state = s;
   if (s.map_rev && s.map_rev !== mapRev) { reloadMap(); }
@@ -5203,7 +5481,7 @@ async function boot() {
     if (MUSIC) Music.setMood({ night: SPEED >= 45 && DAYP > 0.84, busy: Math.min(1, ((state && state.trades) || []).length / 6) });
     if (AMB) Ambience.setMood({ wind: WIND, rain: RAIN, night: DAYP > 0.86, dawn: DAYP < 0.12, ...(FX ? (window.__sound.near = placeNear()) : BOATS_ON ? saluteOnly() : {}), music:MUSIC && Music.state() === 'on' && !Music.resting() });
     easeLight(Math.min(1, dt * 0.8));
-    updatePeople(); updateBlobs();
+    updateAnimals(dt, now, MOVE); updatePeople(); updateBlobs();
     const t1 = PERF ? performance.now() : 0;
     controls.update();
     pickShadow();                                                    // the shadow's map for the eye's distance (plan C3)

@@ -3253,9 +3253,180 @@
       "Feathers, fur, bills, saddles and jars are stacks of cubes too. Crisp shadows.",
       "No text or lettering anywhere."
     ],
-    "task": null,
-    "url": null,
-    "recorded": null,
-    "approved": null
+    "task": "4af87d89-d6ac-4190-abae-59f4107fd765",
+    "url": "https://edit.comfyonline.app/result/e48ad71c-eb2e-4c5d-bdbe-49a287c46fff.jpg",
+    "recorded": "2026-12-21",
+    "approved": "2026-12-21",
+    "approved_for": "Approved with fixes (Daniel, 2026-12-21: \"approve with fixes, build the animals in blocks\"). A target for each kind's outline and two or three main colours: the lean yellow street dog; the red rooster with its green tail; brown hens and yellow chicks; the grey donkey with a wooden pack saddle, a halter and two clay jars; the small black pig; the brown pelican with its long bill and pouch; the gull, white with grey wings, standing and flying; the black vulture standing hunched. The fixes, in blocks: the lying dog a mongrel in the street dog's colours, not the picture's heavy pedigree; the pelican in flight built in the flying gull's pose (wings spread, feet tucked), not standing with its wings up; two vultures, both of Cartagena: the black vulture (zopilote, grey-black head) mostly on the ground, the turkey vulture (guala, red head) soaring; the sizes from the 0.9-tile person, not the picture (hens and pig to his knee, a dog's back at his hip, the donkey's back at his chest, a pelican's span about two people). Not the townsman's face (the block people are faceless), not the raised quay wall. Not for show on a stream as a picture."
+  },
+  "animals": {
+    "about": "The city's animals (plan E; static/vista3d/main.js, 'Animals'), from concept_animals (approved with fixes, Daniel, 2026-12-21). Block figures at the 0.9-tile person's scale: a hen and the pig to his knee, a dog's back at his hip, the donkey's back at his chest. Where they are: dogs over the streets (some lying), chickens and pigs by the huts (bohío, rancho, choza), a donkey behind each water carrier, gulls and pelicans over the harbour's water and on its piers, black vultures (zopilotes) on and by the slaughterhouse, turkey vultures (gualas) soaring over it. Birds and chickens go in at night and the flying birds in a squall. ?animals=0: none; a fixed shot (?shot=) has none unless ?animals=1.",
+    "dog": {
+      "count": 14,
+      "lying": 4,
+      "range": 10,
+      "speed": 1.4,
+      "coats": [
+        [
+          "#c9a24a",
+          "#8a6a2e"
+        ],
+        [
+          "#b8893e",
+          "#7a5a28"
+        ],
+        [
+          "#d4b06a",
+          "#9a7a3e"
+        ],
+        [
+          "#a87a40",
+          "#6a4a26"
+        ]
+      ],
+      "nose": "#2a1d14",
+      "about": 12,
+      "coats_note": "the lean yellow street dog's family (concept_animals); the first is the lying dog's (Daniel's fix: a mongrel in the street dog's colours)",
+      "wake": 0.7
+    },
+    "chicken": {
+      "flocks": 9,
+      "hens": [
+        2,
+        3
+      ],
+      "chicks": [
+        0,
+        3
+      ],
+      "range": 2,
+      "speed": 0.6,
+      "hen": "#8a4a22",
+      "hen_dark": "#6a3418",
+      "rooster": "#b8321e",
+      "rooster_tail": "#1f5a2e",
+      "rooster_dark": "#2a3a22",
+      "comb": "#c0281e",
+      "beak": "#e0b030",
+      "legs": "#d8a030",
+      "chick": "#f0d040",
+      "yard": 5
+    },
+    "pig": {
+      "count": 7,
+      "range": 3,
+      "speed": 0.7,
+      "col": "#2a2624",
+      "snout": "#d89a9a"
+    },
+    "donkey": {
+      "most": 8,
+      "behind": 1.05,
+      "col": "#8e8a84",
+      "light": "#c8c2b8",
+      "dark": "#3a3632",
+      "halter": "#5a3a22",
+      "saddle": "#8a6a45",
+      "jar": "#a0582e",
+      "clear": 0.8
+    },
+    "gull": {
+      "flying": 10,
+      "standing": 5,
+      "span": 0.75,
+      "height": [
+        2.5,
+        6
+      ],
+      "radius": [
+        2,
+        6
+      ],
+      "speed": 2.2,
+      "white": "#f2f0ea",
+      "wing": "#a8adb2",
+      "tip": "#2a2a2a",
+      "beak": "#e8c040",
+      "legs": "#d87a30"
+    },
+    "pelican": {
+      "flying": 4,
+      "standing": 3,
+      "span": 1.6,
+      "height": [
+        1.2,
+        1.8
+      ],
+      "radius": [
+        3,
+        5
+      ],
+      "speed": 2.6,
+      "body": "#7a5a3a",
+      "wing": "#5a4028",
+      "tip": "#3a2a1a",
+      "head": "#d8c8a0",
+      "bill": "#b08a5a",
+      "pouch": "#8a6a44",
+      "legs": "#6a6660",
+      "apart": 1.1,
+      "aside": 0.5
+    },
+    "zopilote": {
+      "roof": 3,
+      "ground": 6,
+      "range": 3,
+      "speed": 0.5,
+      "body": "#2c2828",
+      "head": "#5a5654",
+      "beak": "#c8c0b0",
+      "legs": "#8a8680",
+      "note": "mostly on the ground (concept_animals, Daniel's fix): three on the slaughterhouse roof, six about it",
+      "wing": "#141212",
+      "tilt": 0.3
+    },
+    "guala": {
+      "count": 3,
+      "span": 1.4,
+      "height": [
+        9,
+        13
+      ],
+      "radius": [
+        5,
+        9
+      ],
+      "speed": 1.6,
+      "body": "#2a221e",
+      "edge": "#8a8680",
+      "head": "#b83a2e",
+      "beak": "#e8dcc8"
+    },
+    "harbour_r": 24,
+    "night": [
+      0.06,
+      0.84
+    ],
+    "rain_in": 0.5,
+    "blob": {
+      "about": "the soft patch under each animal when the sun's shadow is drawn once (as the people's blob); its width in tiles, a flying bird's times 'flying'",
+      "dog": 0.5,
+      "hen": 0.24,
+      "chick": 0.12,
+      "pig": 0.45,
+      "donkey": 0.85,
+      "gull": 0.26,
+      "pelican": 0.5,
+      "zopilote": 0.34,
+      "guala": 0.6,
+      "flying": 0.6,
+      "water_y": 0.03
+    },
+    "spread": [
+      0.05,
+      0.3
+    ],
+    "clutter_y": 0.06,
+    "clutter_margin": 0.05
   }
 }
