@@ -3271,25 +3271,6 @@ class SimEngine:
     # Export
     # ------------------------------------------------------------------
 
-    def export_html(self, path: str) -> None:
-        """
-        Write a self-contained HTML report to path.
-        Opens in any browser — no server, no dependencies beyond Chart.js CDN.
-        """
-        import os, sys
-        from c1600.server.export_html import build_html
-
-        html = build_html(
-            log      = self.log,
-            agents   = self.agents,
-            market   = self.market,
-            town     = self.town,
-            governor = self.governor,
-        )
-        with open(path, "w", encoding="utf-8") as fh:
-            fh.write(html)
-        print(f"  HTML report → {path}")
-
     def save(self, path: str) -> dict:
         """Write the whole world to one file; worldstate.load(path) reads it back."""
         from c1600.sim import worldstate

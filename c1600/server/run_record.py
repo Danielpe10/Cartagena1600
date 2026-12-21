@@ -18,7 +18,6 @@ page's "Guardar log" button, /end_run: the files below are written as they stand
 
     world_final.sav   the world at the end
     run.txt           the readable run log (SimEngine.export_txt)
-    report.html       the charts (SimEngine.export_html; opens in any browser)
     thoughts.json     every line the brain gave (voices, plans, moods)
     brain_journal.txt the brain's prompts and answers of this run (the slice of logs/cerebro_journal.txt)
     decisions.jsonl   the agents' orders and what became of them (the slice of logs/decisions.jsonl)
@@ -254,8 +253,7 @@ class RunRecorder:
         for name, (src, offset, head) in self._slices.items():
             self._try(name, lambda p, s=src, o=offset, h=head: self._slice(p, s, o, h))
         self._write_meta()
-        self._try("run.txt", lambda p: sim.export_txt(p))          # the slow two: minutes on a long run
-        self._try("report.html", lambda p: sim.export_html(p))
+        self._try("run.txt", lambda p: sim.export_txt(p))          # the slow one: minutes on a long run
         self.meta["files"] = sorted(os.listdir(self.folder))
         self._write_meta()
         print("  Partida guardada ({}): {}".format(reason if final else "punto de control, la partida sigue", self.folder))

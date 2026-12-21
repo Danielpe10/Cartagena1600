@@ -35,18 +35,19 @@ def test_every_turn_is_written_and_the_end_writes_the_rest(out, monkeypatch):
     with open(os.path.join(rec.folder, "turns.jsonl"), encoding="utf-8") as f:
         assert [json.loads(l)["turn"] for l in f] == [1, 2]
     assert os.path.exists(os.path.join(rec.folder, "world_latest.sav"))      # saved on turn 2
-    def no_charts(self, path):
-        raise RuntimeError("no charts")
-    monkeypatch.setattr(type(sim), "export_html", no_charts)               # one export fails ...
+    def no_run_txt(self, path):
+        raise RuntimeError("no run.txt")
+    monkeypatch.setattr(type(sim), "export_txt", no_run_txt)               # one export fails ...
     folder = rec.finish("test")
     assert rec.finish("again") == folder                                    # ... finish runs once
     files = set(os.listdir(folder))
-    assert {"run.json", "turns.jsonl", "map.jsonl", "world_latest.sav", "world_final.sav", "run.txt",
+    assert {"run.json", "turns.jsonl", "map.jsonl", "world_latest.sav", "world_final.sav",
             "thoughts.json", "summary.md"} <= files
-    assert "report.html" not in files
+    assert "run.txt" not in files and "report.html" not in files           # the report is retired (V20)
     meta = json.load(open(os.path.join(folder, "run.json"), encoding="utf-8"))
     assert meta["reason"] == "test" and meta["turns"] == 2 and meta["seed"] == 1700
-    assert any(e.startswith("report.html: RuntimeError") for e in meta["errors"])   # ... and is noted, the rest written
+    assert any(e.startswith("run.txt: RuntimeError") for e in meta["errors"])       # ... and is noted, the rest written
+    assert meta["files"] == sorted(files)                            # ... and what was written is listed
     from c1600.sim.engine import SimEngine
     assert SimEngine.load(os.path.join(folder, "world_final.sav")).turn == 2
 
@@ -106,7 +107,7 @@ def test_the_game_page_end_run_is_a_checkpoint_and_turns_stop_at_max(out, monkey
     ended = []
     monkeypatch.setattr(ps, "_sim", sim)
     monkeypatch.setattr(ps, "_recorder", rec)
-    monkeypatch.setattr(ps, "_ROOT", out)                          # its old txt/html land in out/logs
+    monkeypatch.setattr(ps, "_ROOT", out)                          # its old run.txt lands in out/logs
     monkeypatch.setattr(spectate, "max_turns", 2)
     monkeypatch.setattr(rec, "finish", lambda reason, _f=rec.finish: ended.append(reason) or _f(reason))
     locked = []                                                    # both routes hold the spectator's step lock
@@ -228,13 +229,10 @@ def test_finish_run_writes_only_what_is_missing_and_refuses_a_finished_run(out):
 
 def test_an_ending_cut_off_after_a_checkpoint_is_finished_not_refused(out, monkeypatch):
     """QA 2026-12-04, N2: a "Guardar log" checkpoint wrote "files" into run.json and nothing cleared it, so an ending
-    cut off later looked finished: finish_run refused it, and run.txt and report.html stayed the checkpoint's."""
+    cut off later looked finished: finish_run refused it, and run.txt stayed the checkpoint's."""
     sys.path.insert(0, os.path.join(ROOT, "tools"))
     import finish_run
     sim = _sim()
-    # the report's map needs matplotlib, which the pull-request check does not install: the record is under test here,
-    # not the report, so a stand-in writes the file (for this sim and for the one finish_run loads)
-    monkeypatch.setattr(type(sim), "export_html", lambda self, p: open(p, "w", encoding="utf-8").write("<html></html>"))
     rec = run_record.RunRecorder(sim, {"start": "1586"}, thoughts=lambda: [{"id": 1}], root=out)
     rec.turn(sim.run_turn())
     rec.checkpoint("Guardar log")
@@ -250,9 +248,10 @@ def test_an_ending_cut_off_after_a_checkpoint_is_finished_not_refused(out, monke
     assert "files" not in meta and meta["reason"] == "server stopped"      # not finished: the files come last
     meta["ended"] = ended = "2000-01-01T00:00:00"                 # an overwrite would show (QA N9: same second)
     json.dump(meta, open(path("run.json"), "w", encoding="utf-8"))
-    for n in ("run.txt", "report.html"):                           # the checkpoint's, older than the ending's save
+    for n in ("run.txt",):                                         # the checkpoint's, older than the ending's save
         os.utime(path(n), (1_000_000_000, 1_000_000_000))
     finish_run.finish(rec.folder)
     meta = json.load(open(path("run.json"), encoding="utf-8"))
     assert meta["files"] and meta["ended"] == ended                # finished, and when it ended is kept
-    assert min(os.path.getmtime(path(n)) for n in ("run.txt", "report.html")) >= os.path.getmtime(path("world_final.sav"))
+    assert os.path.getmtime(path("run.txt")) >= os.path.getmtime(path("world_final.sav"))
+    assert not os.path.exists(path("report.html"))                 # the report is retired (V20)

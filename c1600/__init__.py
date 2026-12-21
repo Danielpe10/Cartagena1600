@@ -41,8 +41,6 @@ LAYER_EXCEPTIONS = {
         "the book of works reads the standing order a house gave its building (repair, rebuild)",
     ("c1600.systems.muralla", "c1600.orders.agent_actions"):
         "the wall's auction reads the BID orders the houses gave",
-    ("c1600.sim.engine", "c1600.server.export_html"):
-        "SimEngine.write_html builds the HTML report; it belongs in the view layer (phase 2)",
 }
 
 

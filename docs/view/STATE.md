@@ -8,7 +8,7 @@
 
 | Folder | What it owns |
 |---|---|
-| `c1600/server/` | `play_server.py` (the Flask app, the game page's values from config, the player's routes; the page is `static/game.html`), `spectate.py` (the spectator routes, homes and errands), `run_record.py` (a run's record in `logs/runs/`), `replay.py` (a recorded run served with no simulation), `export_html.py` |
+| `c1600/server/` | `play_server.py` (the Flask app, the game page's values from config, the player's routes; the page is `static/game.html`), `spectate.py` (the spectator routes, homes and errands), `run_record.py` (a run's record in `logs/runs/`), `replay.py` (a recorded run served with no simulation) |
 | `c1600/map/` | The 80 by 48 city (`city_map.py`), the real plan map (`real_map.py`, `plan_lots.py`, `maps.py`), the 1586 layer (`ashes_layer.py`, `ashes_view.py`) |
 | `static/` | The isometric page `spectate.html`; the 3D page `vista3d.html` and `vista3d/main.js`; Three.js r187 in `vendor/three/`; sprites and `buildings.json`; sound (`music.js`, `ambience.js`, `sfx/`, `music/`); the seat's `seat.js` |
 | `studio/` | The rules (`README.md`), the city's look (`world.json`), the 3D look (`voxels.json`), the plan maps (`maps/`), the reviewer (`crew/qc.md`), `guides/` |
@@ -64,7 +64,7 @@ python play_server.py --replay tests/view/fixtures/view_1586_s1700.jsonl.gz --vi
 | 3D line B: B4, B5 and B7 built 2026-12-18, rechecked SHIP 2026-12-19; B3's colour rulings built 2026-12-21 (pull request #121); María Mulata in blocks (SHIP, 2026-12-18) | `docs/view/VISTA_PLAN.md` §2, §7 B |
 | 3D line C: C2 and C3 done 2026-12-18, rechecked SHIP 2026-12-19; C3's 2048 shadow map kept by Daniel 2026-12-21; C1 read on the laptop 2026-12-18 | `docs/view/VISTA_PLAN.md` §7 C |
 | Approved from a live look on 2026-12-21: the ruins and burnt houses, the burnt cathedral of 1586, B3, the faint night shadow | `docs/view/VISTA_PLAN.md` §2 |
-| The run record: each turn's log, the world every 10 turns, the final report, and `view.jsonl.gz` | `c1600/server/CLAUDE.md`, "The run record"; `c1600/server/run_record.py` |
+| The run record: each turn's log, the world every 10 turns, run.txt and summary.md at the end, and `view.jsonl.gz` | `c1600/server/CLAUDE.md`, "The run record"; `c1600/server/run_record.py` |
 | The replay, the fixture and the drift test | `docs/project/PARTITION_PLAN.md`, phase 2 |
 | Art pipeline: 184 sprites published in `static/buildings.json` (the studio's log gives 184 on 2026-12-07; the manifest holds 184 today) | `studio/README.md`, log of 2026-12-07 |
 

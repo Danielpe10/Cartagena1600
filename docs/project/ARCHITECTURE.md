@@ -37,7 +37,7 @@ flowchart TD
 | Systems | `c1600/systems/market.py`, `c1600/systems/town.py`, `c1600/systems/governor.py`, `c1600/systems/gremios.py`, `c1600/systems/politics.py`, `c1600/systems/cabildo.py`, `c1600/systems/residencia.py`, `c1600/systems/intel.py`, `c1600/systems/messages.py`, `c1600/systems/petitions.py`, `c1600/systems/relations.py`, `c1600/systems/people.py`, `c1600/systems/obras.py`, `c1600/sim/chronicle.py`, `c1600/sim/events.py`, `c1600/systems/fleet.py`, `c1600/systems/world.py` | One area of the world each | `c1600/systems/town.py` 1,162 |
 | Domain model | `c1600/houses/`, `c1600/buildings/`, `c1600/houses/player.py`, `c1600/sim/resources.py` | Houses, buildings, the player's house, goods and chains | `c1600/sim/resources.py` 1,066 |
 | Foundations | `c1600/sim/config.py`, `c1600/sim/ledger.py`, `c1600/sim/worldstate.py`, `c1600/sim/glossary.py` | Constants, named money flows, save and load, period words | `c1600/sim/config.py` 1,656 |
-| Off the path | `c1600/server/export_html.py`, `c1600/map/city_map.py`, `c1600/map/real_map.py`, `c1600/map/plan_lots.py`, `c1600/map/maps.py`, `build_*.py`, `tools/` | Reports, maps, art, measurement | `c1600/server/export_html.py` 2,535 (1,099 since 2026-12-21: the report's page is `static/report.html`) |
+| Off the path | `c1600/map/city_map.py`, `c1600/map/real_map.py`, `c1600/map/plan_lots.py`, `c1600/map/maps.py`, `tools/` | Maps, art, measurement (the HTML report, `export_html.py`, 1,102 lines when it went, retired 2026-12-21: V20) | `tools/art/art.py` 761 |
 
 ## Rules between the layers
 

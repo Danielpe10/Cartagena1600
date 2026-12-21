@@ -18,7 +18,7 @@ c1600/
   orders/     agent_actions, player_gates   (every order passes here: ruling A4)
   brain/      cerebro_cartagena, house_memory   (was cerebro/)
   map/        city_map, real_map, plan_lots, maps, ashes_layer, ashes_view
-  server/     play_server, spectate, run_record, export_html, replay (a recorded run in the view: no simulation)
+  server/     play_server, spectate, run_record, replay (a recorded run in the view: no simulation)
 play_server.py   the command everyone knows: it runs c1600/server/play_server.py as the program
 runs/main.py     the old console entry point
 tools/  tests/  static/  studio/  docs/  crew/  .claude/
@@ -56,7 +56,7 @@ tools/  tests/  static/  studio/  docs/  crew/  .claude/
 | `config.py` | `c1600/sim/config.py` |
 | `engine.py` | `c1600/sim/engine.py` |
 | `events.py` | `c1600/sim/events.py` |
-| `export_html.py` | `c1600/server/export_html.py` |
+| `export_html.py` | `c1600/server/export_html.py`, retired 2026-12-21 (V20) |
 | `fleet.py` | `c1600/systems/fleet.py` |
 | `glossary.py` | `c1600/sim/glossary.py` |
 | `governor.py` | `c1600/systems/governor.py` |
