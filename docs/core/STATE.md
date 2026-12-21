@@ -1,0 +1,136 @@
+# Core: the state of the simulation
+
+*State page of the core area. Written 2026-12-21 from the documents and the code named below; nothing here was measured again for this page. Update it when a change lands.*
+
+## What this area is
+
+The core is the simulation: no view, no model. Its folders:
+
+| Folder | Holds |
+|---|---|
+| `c1600/sim` | the engine, `config.py`, the ledger, resources, events, saves (`worldstate.py`), the prologue's reset |
+| `c1600/systems` | market, town, Governor, guilds, Cabildo, politics, intel, people, works, the wall, water, abasto, Fiel Ejecutor, censos, fleets |
+| `c1600/houses` | rule-driven houses (`casa.py`), merchants, the player's house (`player.py`) |
+| `c1600/buildings` | farm, mill, workshop, bodega, cistern (`aljibe.py`), the Governor's housing tiers |
+| `c1600/orders` | every order, from an agent or the player (`agent_actions.py`, `player_gates.py`) |
+| `tests/core` | this area's tests (`tests/README.md`) |
+
+**The turn** (`c1600/sim/CLAUDE.md`): hiring, production, pricing, market clearing, taxation. `engine.run_turn()` returns the `turn_log`, the contract for everything downstream.
+
+**Rules that hold** (`c1600/sim/CLAUDE.md` and the root `CLAUDE.md`, unless another source is named):
+- Config is the source of numbers. Read `c1600/sim/config.py` before adding a constant. Four modules keep defaults of their own, read through `config` first (`DEFAULTS` in `cabildo.py`, `politics.py`, `intel.py`, `residencia.py`).
+- The engine orchestrates only; the logic lives in the domain modules. `tests/whole/test_guardrails.py` fails if `run_turn` grows: put a new step in a named method or a module.
+- Every payment goes to a household stratum or a named outside account (`EXTERIOR`, `CORONA`, `CAMPO`) through `c1600/sim/ledger.py` (`ledger.household`, `ledger.outside`). Never a bare `gold -=` to nobody. Unexplained money stays under 1.0 a turn (ruling E9).
+- Every order passes `c1600/orders`. The player's routes pass `player_gates.py` too (ruling A4).
+- Every economy change gets an entry in `docs/core/ECONOMY_JOURNAL.md`, with a scorecard before and after.
+- The golden run must not move by accident. A change that moves it on purpose: `python tools/golden.py --update "why"`, and commit the file.
+- A new switch can be turned off, and off must give the previous build's run exactly (`docs/archive/HANDOFF_2026-12-10_economy.md` §2).
+- State kept in a module goes into `worldstate._collect_module_state`. A new module needs `python tools/build_ontology.py`. Read `docs/agents/AGENT_SYSTEM_DESIGN.md` before adding a verb.
+- `c16-qa` reviews a core branch before its pull request is marked ready (root `CLAUDE.md`; ruling C18).
+
+## What is built
+
+Switches are in `c1600/sim/config.py` unless named; each default below was read in the code on 2026-12-21. The golden run uses the 1600 start; the scorecard uses the 1586 start.
+
+**On by default**
+
+| System | Switch (default) | Described in |
+|---|---|---|
+| Demand judged at each offer's price (E7) | `DEMAND_AT_OFFER_PRICE` (True) | `docs/agents/AGENT_SYSTEM_DESIGN.md` §24 |
+| Each class buys from its own purse (E39) | `CLASS_PURSES` (True) | `docs/archive/ECONOMY_REVIEW_2026-12-09.md` §9 |
+| Substitution; staple works make 1.5 a hand (E37) | `SUBSTITUTES`, `SUBST_DEPTH` (2), `STAPLE_LABOUR_MULT` | `docs/archive/ECONOMY_REVIEW_2026-12-09.md` §4-5 |
+| Licences: the order `FOUND` (E38) | `LICENCES_ON` (True) | `docs/core/ECONOMY_JOURNAL.md`, 2026-12-10 |
+| Named money flows, open economy (E2) | no switch | `docs/archive/ECON_REVIEW_FINDINGS_2026-12-01.md` |
+| The situado through the treasury (E8) | `SITUADO_VIA_TREASURY` (True) | `docs/agents/AGENT_SYSTEM_DESIGN.md` §26 |
+| Loans to houses in distress | `CREDIT_ENABLED` (True) | design document not checked |
+| Debt book, favour, Cabildo, contraband, residencia | no switch found | `docs/core/POLITICS_DESIGN.md` |
+| The Cabildo's brake on bread (A27) | `CABILDO_ABASTO_GOODS` (`("bread",)`, default in `cabildo.py`) | `docs/core/ECONOMY_JOURNAL.md`, 2026-12-13 |
+| Guilds, petitions, letters | no switch found | `docs/agents/AGENT_SYSTEM_DESIGN.md` §21, §22 |
+| Intel and lies | no switch found | `docs/core/INTEL_AND_LIES.md` |
+| People, families, calidad (S0, S1) | no switch found | `docs/core/SOCIETY_FAITH_INQUISITION.md` §9-10 |
+| Heads' traits and wants; the ledgers of deeds | no switch found | `docs/world/GAME_CONCEPT.md` §19 |
+| Works (repair, rebuild) and wear | `WEAR_ENABLED` (True) | `docs/core/REBUILDING_SYSTEM.md`, `docs/core/CONSTRUCTION_ECONOMY_REVIEW.md` |
+| The wall by auction | `MURALLA_ENABLED` (True) | `docs/core/CONSTRUCTION_ECONOMY_REVIEW.md` §5a |
+| The fleet's people (E42) | no own switch; `FLEET_PEOPLE` (4,000) | `docs/core/PLAN_FLEET_WATER_ABASTO_CENSOS.md` §2 |
+| Water and cisterns (E43) | `WATER_ON`, `ALJIBE_GROWS` (True) | same plan, §3 |
+| The abasto: meat, and water with two prices (E44, E60) | `ABASTO_ON`, `ABASTO_WATER_ON` (True) | same plan, §4 |
+| The Fiel Ejecutor (E54-E58) | `FIEL_ON`, `FIEL_RESERVE_AT_TASA` (True) | same plan, §4 |
+| The ships' water (E61) | `AGUADA_ON` (True) | same plan, §3 |
+| Censos from the convent (E41, E52) | `CENSOS_ON` (True) | same plan, §5 |
+| The owner's draw carries losses (E64) | `OWNER_DRAW_CARRIES_LOSSES` (True) | `docs/archive/STUDY_HOUSE_FAILURES_2026-12-18.md` §5 |
+| The Crown buys unsold gold dust (E65) | `CROWN_BUYS["gold_dust"]` (0.8) | same study, §7 |
+| No ship, no trade (E66) | no switch; `MERCHANT_SHIP_REPLACE_COST` (300) | `docs/core/ECONOMY_JOURNAL.md`, 2026-12-21 |
+| Idle hands go at once (E67) | `IDLE_HANDS_GO_AT_ONCE` (True) | same study, §6 |
+
+**Built, switched off**
+
+| System | Switch (default) | Described in |
+|---|---|---|
+| Needs satisfied by goods, steps N1 and N2 (E40) | `NEEDS_DEMAND` (False) | `docs/core/NEEDS_DESIGN.md` |
+| Rule houses found businesses | `RULE_FOUND_ON` (False) | `docs/core/ECONOMY_JOURNAL.md`, 2026-12-10 |
+| Skill of the hands (open question O1) | `SKILLS_ENABLED` (False) | `docs/project/DECISIONS.md` O1 |
+| Substitutes bought after the luxuries | `SUBST_AFTER_ALL` (False) | `docs/archive/ECONOMY_REVIEW_2026-12-09.md` §5 |
+| The 1586 start by thirds (E23) | `START_1586_THIRDS` (False); set by `--start 1586` and by the scorecard | `docs/core/REBUILDING_SYSTEM.md` §3 |
+| One purse and one ransom share for every house | `START_1586_SAME_FOR_ALL` (False) | `docs/world/PROLOGUE_1585.md` §6-7 |
+| The prologue of 1585 (P1, P3) | `SimEngine(prologue=True)`; no host opens one (ruling N1) | `docs/world/PROLOGUE_1585.md` |
+
+## What is open
+
+| Problem or question | Where it is recorded |
+|---|---|
+| **Houses still fail.** After E64-E67 (six seeds, 1586 start, 200 turns): 0.17 a seed at turn 100, 0.67 at the end. By turn 300: 3.8 a seed, 21 of 23 of them tile, brick, lime and timber houses | `docs/core/ECONOMY_JOURNAL.md`, 2026-12-21 |
+| **Demand for building materials.** After the repair wave they sell too little to live on. The builder's reading: thin demand is the cause. Open | `docs/project/DECISIONS.md` E67; `docs/archive/STUDY_HOUSE_FAILURES_2026-12-18.md` §6 |
+| **Plantations' stock in the bodegas** (study §8.4). Traced 2026-12-21. Two asks for Daniel: a second buyer for the crop, or a farm that shrinks to what sells; and whether a bodega keeps a defaulting tenant's goods instead of destroying them | `docs/archive/reviews/2026-12/2026-12-21_c16-tracer_plantations.md` |
+| **The builder's readings, not yet ruled:** the dust's price, order and budget (E65); the ship's price and cargo already at sea (E66); a player's building with no head count set losing its idle hands (QA F4); whether `farm.decide_hiring` should see unsold stock (§8.3, not ruled) | `docs/core/ECONOMY_JOURNAL.md`, 2026-12-21; `docs/archive/reviews/2026-12/2026-12-21_c16-qa_house-fixes.md` |
+| **Money stock grows.** Measured 2026-12-03 (seed 1700, 56 houses, no cast): `money_stock()` 78,388 at the start, 101,945 at turn 30, 151,291 at turn 100. The older balance bullets were not measured again | `docs/archive/BALANCE_DIAGNOSIS_2026-12.md` (the root `CLAUDE.md`'s "Open problems" until 2026-12-21); `docs/archive/reviews/2026-12/2026-12-03_c16-bridge_money-stock.md` |
+| **Two targets fail on every build, with no owner:** households' spending against what they ask (0.352 on 2026-12-21, target 0.6); hands at work against room (0.462, target 0.6) | `docs/core/ECONOMY_JOURNAL.md`, scoreboard and 2026-12-21 |
+| **The middle class's money sits unspent** under class purses; the goods it wants are short | `docs/core/ECONOMY_JOURNAL.md`, 2026-12-09; `docs/core/NEEDS_DESIGN.md` N4 |
+| **Housing capacity.** The root `CLAUDE.md` called it a stub until 2026-12-21 (`docs/archive/BALANCE_DIAGNOSIS_2026-12.md`). In the code the Governor's housing tiers wait for timber, brick, stone, lime and tile in the royal depot, and are then built at once, not as a work (E27). Not measured | `docs/archive/BALANCE_DIAGNOSIS_2026-12.md`; `c1600/systems/governor.py`; `docs/project/DECISIONS.md` E21, E27 |
+| **Needs stay off** until N3, when contentment and growth read needs | `docs/core/ECONOMY_JOURNAL.md`, 2026-12-10 (N2) |
+| **Rule founding stays off:** entry into staples fails houses; waiting for Daniel | `docs/core/ECONOMY_JOURNAL.md`, 2026-12-10 (licences) |
+| **Licences, not built:** a model Governor's own say, revocation to the Crown, the player's licence | `docs/project/DECISIONS.md` E38 |
+| **Water:** the builder's defaults (one cistern a house; a player's cistern keeps the 25% draw) | `docs/project/DECISIONS.md` E49 |
+| **Bread:** may a cast councillor move a cap on bread while the council's stands? | `docs/core/ECONOMY_JOURNAL.md`, 2026-12-14 |
+| **Seed 123 grows more slowly** with water's abasto row; left untraced | `docs/project/DECISIONS.md` E62 |
+| **Other open questions:** O1 (skills), O15 (treasury surplus), O18 (does worth subtract debts?), O20, O21 (era dates); E12's table of units per good, not built | `docs/project/DECISIONS.md`, "Open, waiting for Daniel" |
+
+## What is next
+
+No one document orders all of these. Items 1 and 2 come from the newest journal entry; the rest keep the order of their own documents.
+
+1. **Demand for building materials:** "a question for the next piece of work" (`docs/project/DECISIONS.md` E67).
+2. **The plantations:** Daniel's two asks, then the change he picks. The tracer's free trial: hiring that sees stored stock, with a bodega fee of 0.004 instead of 0.008 (`docs/archive/reviews/2026-12/2026-12-21_c16-tracer_plantations.md`).
+3. **Needs, N3 to N6:** contentment and growth by need, amounts that follow each purse, needs in the log and briefing, then retire the old tables (`docs/core/NEEDS_DESIGN.md` §5).
+4. **Left from the 2026-12-10 list:** grain, staples by sea, investment of idle profit. The tasa and the obligado on that list are built (`docs/archive/HANDOFF_2026-12-10_economy.md` §5).
+5. **The licence pieces not built** (`docs/project/DECISIONS.md` E38).
+6. **After the MVP, not scheduled:** cut `run_turn` into named phases, one at a time, with the golden run unchanged after each (`docs/project/PARTITION_PLAN.md`, phase 5).
+
+## Read for a task
+
+| If you work on | Read |
+|---|---|
+| Any change to the economy | `docs/core/ECONOMY_JOURNAL.md` (how to write an entry, the scoreboard, the last three entries) |
+| Why houses fail | `docs/archive/STUDY_HOUSE_FAILURES_2026-12-18.md`, then the journal's 2026-12-21 entry |
+| A money flow or a number in the economy | `docs/archive/ECON_REVIEW_FINDINGS_2026-12-01.md` |
+| What households buy, substitutes, staples, licences | `docs/archive/ECONOMY_REVIEW_2026-12-09.md` |
+| Needs | `docs/core/NEEDS_DESIGN.md` |
+| The fleet's people, water, the abasto, the Fiel Ejecutor, censos | `docs/core/PLAN_FLEET_WATER_ABASTO_CENSOS.md`; `docs/archive/HANDOFF_2026-12-17_abasto.md` (its traps) |
+| Politics, favour, the Cabildo, debt | `docs/core/POLITICS_DESIGN.md` |
+| Faith, the Holy Office, bondage | `docs/core/SOCIETY_FAITH_INQUISITION.md` |
+| Spying, reports, lies | `docs/core/INTEL_AND_LIES.md` |
+| Works, rebuilding, construction goods, the wall | `docs/core/REBUILDING_SYSTEM.md`, `docs/core/CONSTRUCTION_ECONOMY_REVIEW.md` |
+| What a turn, a worker or a unit stands for | `docs/core/UNITS_AND_TIME.md` |
+| What Daniel has ruled, and what waits for him | `docs/project/DECISIONS.md` |
+| Where a new file goes; the layers | `docs/project/STRUCTURE.md`, `docs/project/ARCHITECTURE.md` |
+
+## Instruments
+
+| Tool | Use it to |
+|---|---|
+| `python -m pytest tests/core -m "not slow"` | The quick check for core work. A core change runs all four suites in CI; `python tools/ci_areas.py` says which to run before a pull request (`tests/README.md`) |
+| `python tools/golden.py` | Compare a fresh run with `tests/golden/rule_city.json`; `--update "why"` when the change is meant |
+| `python tools/econ_scorecard.py --label <name> --write` | Score a change: six seeds, 200 turns, 1586 start, `cartagena_1600`, written to `scriptoutputs/eval_econ_<name>.md` (kept in git). `--set NAME=False` gives the baseline with a switch off |
+| `python tools/econ_ledger.py [turns] [seed] [NAME=value]` | Trace every write to gold by call site; a site whose net is not zero makes or destroys money |
+| `python tools/failure_probe.py --pin-rain` | Put each failure's money down to the function that moved it; `--pin-rain` gives two runs the same rains |
+| `tools/water_probe.py`, `tools/censo_probe.py`, `tools/staples_probe.py` | Probes of one system each, named in the journal's entries |
+| `c16-qa` | Review a core branch before its pull request is marked ready; hand it the claims to break. Who else to call: `docs/project/CREW.md` |
