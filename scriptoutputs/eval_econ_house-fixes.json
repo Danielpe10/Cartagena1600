@@ -1,0 +1,169 @@
+[
+ {
+  "seed": 1700,
+  "unexplained_max": 0.0,
+  "failed_100": 0,
+  "failed_end": 0,
+  "failed_names": [],
+  "pinned": [],
+  "contentment": 0.695,
+  "class_contentment": {
+   "poor": 0.733,
+   "middle": 0.55,
+   "high": 0.68
+  },
+  "spent_over_asked": 0.345,
+  "basket": {
+   "grain": 0.58,
+   "flour": 0.78,
+   "bread": 0.4,
+   "fresh_fish": 0.79,
+   "salted_fish": 0.93
+  },
+  "money": 374777,
+  "houses_share": 0.806,
+  "hands_over_room": 0.438,
+  "pop": 25000,
+  "houses": 43
+ },
+ {
+  "seed": 42,
+  "unexplained_max": 0.0,
+  "failed_100": 0,
+  "failed_end": 0,
+  "failed_names": [],
+  "pinned": [],
+  "contentment": 0.684,
+  "class_contentment": {
+   "poor": 0.726,
+   "middle": 0.522,
+   "high": 0.679
+  },
+  "spent_over_asked": 0.323,
+  "basket": {
+   "grain": 0.73,
+   "flour": 0.75,
+   "bread": 0.31,
+   "fresh_fish": 0.79,
+   "salted_fish": 0.9
+  },
+  "money": 397516,
+  "houses_share": 0.847,
+  "hands_over_room": 0.477,
+  "pop": 25000,
+  "houses": 43
+ },
+ {
+  "seed": 7,
+  "unexplained_max": 0.0,
+  "failed_100": 0,
+  "failed_end": 2,
+  "failed_names": [
+   "Calera de la Bah\u00eda",
+   "Madereros del R\u00edo"
+  ],
+  "pinned": [],
+  "contentment": 0.707,
+  "class_contentment": {
+   "poor": 0.747,
+   "middle": 0.533,
+   "high": 0.714
+  },
+  "spent_over_asked": 0.355,
+  "basket": {
+   "grain": 0.74,
+   "flour": 0.64,
+   "bread": 0.4,
+   "fresh_fish": 0.77,
+   "salted_fish": 0.94
+  },
+  "money": 416668,
+  "houses_share": 0.854,
+  "hands_over_room": 0.463,
+  "pop": 25000,
+  "houses": 43
+ },
+ {
+  "seed": 11,
+  "unexplained_max": 0.0,
+  "failed_100": 0,
+  "failed_end": 0,
+  "failed_names": [],
+  "pinned": [],
+  "contentment": 0.688,
+  "class_contentment": {
+   "poor": 0.727,
+   "middle": 0.65,
+   "high": 0.542
+  },
+  "spent_over_asked": 0.387,
+  "basket": {
+   "grain": 0.74,
+   "flour": 0.85,
+   "bread": 0.35,
+   "fresh_fish": 0.88,
+   "salted_fish": 0.6
+  },
+  "money": 380404,
+  "houses_share": 0.954,
+  "hands_over_room": 0.54,
+  "pop": 25000,
+  "houses": 43
+ },
+ {
+  "seed": 99,
+  "unexplained_max": 0.0,
+  "failed_100": 0,
+  "failed_end": 0,
+  "failed_names": [],
+  "pinned": [],
+  "contentment": 0.7,
+  "class_contentment": {
+   "poor": 0.745,
+   "middle": 0.54,
+   "high": 0.685
+  },
+  "spent_over_asked": 0.36,
+  "basket": {
+   "grain": 0.6,
+   "flour": 0.81,
+   "bread": 0.39,
+   "fresh_fish": 0.75,
+   "salted_fish": 0.94
+  },
+  "money": 393104,
+  "houses_share": 0.832,
+  "hands_over_room": 0.419,
+  "pop": 25000,
+  "houses": 43
+ },
+ {
+  "seed": 123,
+  "unexplained_max": 0.0,
+  "failed_100": 0,
+  "failed_end": 1,
+  "failed_names": [
+   "La Casa Flamenca"
+  ],
+  "pinned": [],
+  "contentment": 0.687,
+  "class_contentment": {
+   "poor": 0.734,
+   "middle": 0.514,
+   "high": 0.676
+  },
+  "spent_over_asked": 0.347,
+  "basket": {
+   "grain": 0.7,
+   "flour": 0.61,
+   "bread": 0.53,
+   "fresh_fish": 0.78,
+   "salted_fish": 0.86
+  },
+  "money": 365995,
+  "houses_share": 0.839,
+  "hands_over_room": 0.487,
+  "pop": 25000,
+  "houses": 43
+ }
+]

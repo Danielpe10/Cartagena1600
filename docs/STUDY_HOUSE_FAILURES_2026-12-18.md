@@ -101,6 +101,9 @@ From the tracer (`reviews/2026-12-18_c16-tracer_gold-mine.md`; seed 1700, withou
 
 ## 8. For Daniel to rule
 
+**Ruled 2026-12-21** (`DECISIONS.md` E64-E67; built on branch `house-fixes`, `ECONOMY_JOURNAL.md` 2026-12-21): 1 turned on as built; 2 left to the builder (demand is the cause; idle hands now go at once; demand open); 3 the Crown buys dust (the hiring question not ruled); 4 open; 5 fixed.
+
+
 1. **The owner's draw.** Turn on losses carried forward (`OWNER_DRAW_CARRIES_LOSSES`)? It removes the drain on houses whose income comes in lumps; failures by turn 200 go from 1.17 to 0 on the scorecard. By turn 300 it does not end failures: 3.5 a seed instead of 5.0, all of them building-material houses (`eval_failures_300.md`). Should it be turned on, the form matters: as built, every fall in gold is carried as a loss (a loan or censo repaid, a building bought, the ransom paid) and the carry never decays (on seed 1700, 28 of 48 houses end turn 200 still carrying one); it could instead carry operating losses only, or decay. The cost: the high stratum is less content (0.740 to 0.679) and households spend a little less of what they ask (0.380 to 0.355). Other forms are possible: a draw on a rolling mean of profit, or a lower share.
 2. **The building-material houses.** Is a standing crew the defect (they should lay off to nothing when nothing sells, and hire for a wave), or is demand too thin (the depot larger, or more works and housing buying tile and brick)? The tracer asks the same.
 3. **Gold dust.** Should the Crown buy dust as well as bars, should its 2-bar cap rise, or should a second buyer (merchants, the fleet) take dust? And should `farm.decide_hiring` look at unsold stock?

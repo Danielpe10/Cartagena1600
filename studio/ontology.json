@@ -290,7 +290,7 @@
         "stage": "raw",
         "era_from": 1600,
         "made_locally_from": 1600,
-        "crown_buys": false
+        "crown_buys": true
       },
       "gold_bar": {
         "label_es": "Barra de oro",
