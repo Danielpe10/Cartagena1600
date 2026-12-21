@@ -39,6 +39,7 @@ from flask import Blueprint, abort, current_app, jsonify, request, send_file, se
 from c1600.orders import agent_actions
 from c1600.map import city_map
 from c1600.sim import config as cfg
+from c1600.sim import resources
 
 from c1600 import ROOT as _ROOT
 from c1600.brain import cerebro_cartagena as cerebro  # noqa: E402
@@ -1232,12 +1233,18 @@ def _house_room(a: dict, turn: int) -> dict:
     rooms = []
     for b in a.get("buildings") or []:
         kind = str(b.get("building_type") or "")
-        room = {"type": kind, "name": _BUILDING_ES.get(kind, kind), "chain": b.get("chain"),
+        named = resources.place_es(kind, b.get("chain"))           # the works' own name: telar, trapiche, sastrería...
+        room = {"type": kind, "name": named[0] if named else _BUILDING_ES.get(kind, kind), "chain": b.get("chain"),
                 "workers": int(b.get("workers") or 0), "room_for": int(b.get("capacity_top") or 0),
                 "condition": b.get("condition"), "material": b.get("material"),
                 "made": _goods_list(b.get("production_this_turn"))}
         if b.get("land"):
             room["fields"] = int(b.get("land") or 0)
+        chain = resources.COMMODITY_CHAINS.get(str(b.get("chain")))
+        if chain is not None:                                   # what the works takes in and gives out, by its stage of the chain
+            stage = {"farm": (None, chain.raw), "mill": (chain.raw, chain.intermediate),
+                     "workshop": (chain.intermediate, chain.finished)}.get(kind, (None, None))
+            room["uses"], room["makes"] = stage
         if kind == "bodega":
             room["capacity"] = round(float(b.get("capacity") or 0), 1)
             room["used"] = round(float(b.get("capacity_used") or 0), 1)

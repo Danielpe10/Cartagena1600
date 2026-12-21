@@ -1362,6 +1362,526 @@
       "yard": "#9c7a52",
       "hip_share": 0.5,
       "stove": "#9a6a48"
+    },
+    "room": {
+      "about": "Plan D: the inside of a building (/vista3d?room=<house id or name>[&b=<building>]), from /api/spectate/house/<id> and the approved rooms concepts (concept_rooms, concept_rooms_food, concept_rooms_works). Sizes in picture tiles; a room has its own finer block (fine), as the people do (studio QA 2026-12-21, finding 10). The two far walls stand; the near two are cut away like a doll's house.",
+      "size": [
+        6,
+        4.5
+      ],
+      "wall_h": 2.25,
+      "wall_t": 0.25,
+      "floor_t": 0.25,
+      "fine": 0.125,
+      "walls": {
+        "plaster": "#eadcbf",
+        "stone": "#b8b1a4",
+        "timber": "#8a6a45",
+        "brick": "#b0603c",
+        "soot": "#7d7770"
+      },
+      "floors": {
+        "plank": "#b58b5b",
+        "flag": "#a19c93",
+        "earth": "#b69a6c",
+        "sand": "#d8c290",
+        "yard": "#a89468"
+      },
+      "thatch": "#c9a85a",
+      "wood": "#7a5232",
+      "wood_dark": "#56391f",
+      "iron": "#4f5255",
+      "silver": "#b4b2a8",
+      "rope": "#a8875a",
+      "sacking": "#bba57c",
+      "clay": "#a9542f",
+      "copper": "#b8673a",
+      "stone_dark": "#8e877c",
+      "fire": "#ff8a3a",
+      "trodden": "#a88a5c",
+      "owners": [
+        "#a8322d",
+        "#2f5d8f",
+        "#4f7a3a",
+        "#c08a2e",
+        "#6d4a8a",
+        "#2f7f7a"
+      ],
+      "own_colour_note": "Each owner's lots in a bodega under a cloth of one colour, by the owner's name (studio QA 2026-12-21, finding 9); the bodega's own house first.",
+      "kinds": {
+        "bodega": {
+          "wall": "stone",
+          "floor": "flag",
+          "size": [
+            6.5,
+            5
+          ]
+        },
+        "farm": {
+          "wall": "plaster",
+          "floor": "earth",
+          "thatch": true
+        },
+        "mill": {
+          "wall": "plaster",
+          "floor": "earth"
+        },
+        "workshop": {
+          "wall": "plaster",
+          "floor": "plank"
+        },
+        "mill:spirits": {
+          "setting": "yard",
+          "floor": "yard",
+          "size": [
+            7,
+            6
+          ]
+        },
+        "mill:grain": {
+          "wall": "plaster",
+          "floor": "earth",
+          "size": [
+            7,
+            6
+          ]
+        },
+        "mill:fish": {
+          "wall": "plaster",
+          "floor": "sand",
+          "setting": "yard",
+          "water": true
+        },
+        "workshop:fish": {
+          "wall": "soot",
+          "floor": "flag"
+        },
+        "mill:stone": {
+          "setting": "yard",
+          "floor": "yard",
+          "wall": "plaster"
+        },
+        "mill:masonry": {
+          "setting": "yard",
+          "floor": "yard",
+          "wall": "plaster"
+        },
+        "mill:tile": {
+          "setting": "yard",
+          "floor": "yard",
+          "wall": "plaster"
+        },
+        "mill:tobacco": {
+          "setting": "shed",
+          "slats": true,
+          "floor": "earth",
+          "wall": "timber"
+        },
+        "mill:quina": {
+          "setting": "yard",
+          "floor": "yard"
+        },
+        "mill:indigo": {
+          "setting": "yard",
+          "floor": "yard"
+        },
+        "mill:meat": {
+          "setting": "yard",
+          "floor": "yard"
+        },
+        "mill:timber": {
+          "setting": "shed",
+          "floor": "earth"
+        },
+        "mill:cacao": {
+          "wall": "plaster",
+          "floor": "plank"
+        },
+        "mill:gold": {
+          "wall": "plaster",
+          "floor": "earth"
+        },
+        "mill:iron": {
+          "wall": "plaster",
+          "floor": "earth"
+        }
+      },
+      "places": {
+        "per": 10,
+        "max": 6,
+        "note": "One place at the work (a stool, a spot) for every so many of the works' room for hands, up to max; filled as the hands are (studio QA 2026-12-21, finding 8). A farm's hands work out in its field."
+      },
+      "chest": {
+        "full_at": 4000,
+        "stack_each": 2000,
+        "stacks_max": 4,
+        "note": "One iron-bound chest for the house's cash, in its first room: open and empty when the house is broke, full at full_at, a stack of coin beside it for every stack_each over that."
+      },
+      "lots": {
+        "max_pieces": 18,
+        "row": 3,
+        "note": "A lot is one good on a plank platform: a piece for every 'per' units of it, up to max_pieces, three a row and stacked; never one box per unit (studio QA 2026-12-21, block budget).",
+        "bay_layers": 3
+      },
+      "bays": 3,
+      "goods": {
+        "raw_cotton": {
+          "form": "bale",
+          "col": "#c9b48a",
+          "per": 15,
+          "col2": "#f1ede2"
+        },
+        "cloth": {
+          "form": "bolt",
+          "col": "#e6dcc4",
+          "per": 8
+        },
+        "clothing": {
+          "form": "folded",
+          "col": "#7a4a3a",
+          "per": 6,
+          "col2": "#3f5f7f"
+        },
+        "sugar_cane": {
+          "form": "bundle",
+          "col": "#7fa34a",
+          "per": 10,
+          "col2": "#a8875a"
+        },
+        "molasses": {
+          "form": "jar",
+          "col": "#a9542f",
+          "per": 8
+        },
+        "rum": {
+          "form": "cask",
+          "col": "#8a5a32",
+          "per": 6
+        },
+        "tobacco_leaf": {
+          "form": "bundle",
+          "col": "#7a6a2e",
+          "per": 10,
+          "col2": "#a8875a"
+        },
+        "cured_tobacco": {
+          "form": "roll",
+          "col": "#6a4a28",
+          "per": 8
+        },
+        "cigars": {
+          "form": "crate",
+          "col": "#8f6a44",
+          "per": 6,
+          "col2": "#6a4a28"
+        },
+        "cacao_beans": {
+          "form": "sack",
+          "col": "#bba57c",
+          "per": 10,
+          "col2": "#5a3a24"
+        },
+        "cacao_paste": {
+          "form": "cake",
+          "col": "#4a2c1c",
+          "per": 8
+        },
+        "chocolate": {
+          "form": "cake",
+          "col": "#5a3622",
+          "per": 6
+        },
+        "grain": {
+          "form": "sack",
+          "col": "#c9b27a",
+          "per": 12,
+          "col2": "#d9b84a"
+        },
+        "flour": {
+          "form": "sack",
+          "col": "#e8e0cc",
+          "per": 12,
+          "col2": "#f4efe2"
+        },
+        "bread": {
+          "form": "loaf",
+          "col": "#c8913e",
+          "per": 8
+        },
+        "livestock": {
+          "form": "beast",
+          "col": "#7a4a2e",
+          "per": 6
+        },
+        "cured_meat": {
+          "form": "slab",
+          "col": "#6e2a22",
+          "per": 8
+        },
+        "sausages": {
+          "form": "crock",
+          "col": "#9a5a3a",
+          "per": 6,
+          "col2": "#8a2e26"
+        },
+        "fresh_fish": {
+          "form": "basket",
+          "col": "#a7782f",
+          "per": 8,
+          "col2": "#b9c4c8"
+        },
+        "salted_fish": {
+          "form": "cask",
+          "col": "#7a5a3a",
+          "per": 8
+        },
+        "smoked_fish": {
+          "form": "basket",
+          "col": "#a7782f",
+          "per": 8,
+          "col2": "#8a5a32"
+        },
+        "raw_indigo": {
+          "form": "bundle",
+          "col": "#3f5a2a",
+          "per": 10,
+          "col2": "#a8875a"
+        },
+        "indigo_cake": {
+          "form": "cake",
+          "col": "#2f3f7a",
+          "per": 6
+        },
+        "indigo_dye": {
+          "form": "jar",
+          "col": "#2a3a7a",
+          "per": 6
+        },
+        "quinine_bark": {
+          "form": "bundle",
+          "col": "#8a4a2e",
+          "per": 10,
+          "col2": "#a8875a"
+        },
+        "dried_quina": {
+          "form": "sack",
+          "col": "#bba57c",
+          "per": 8,
+          "col2": "#8a4a2e"
+        },
+        "quina_extract": {
+          "form": "jar",
+          "col": "#6a3a2a",
+          "per": 4
+        },
+        "gold_dust": {
+          "form": "pouch",
+          "col": "#c9a23a",
+          "per": 2
+        },
+        "gold_bar": {
+          "form": "bar",
+          "col": "#d9b23a",
+          "per": 2
+        },
+        "gold_coin": {
+          "form": "coin",
+          "col": "#e0c050",
+          "per": 2
+        },
+        "iron_ore": {
+          "form": "heap",
+          "col": "#7a4a32",
+          "per": 12
+        },
+        "iron_ingots": {
+          "form": "bar",
+          "col": "#5a5d60",
+          "per": 6
+        },
+        "tools": {
+          "form": "crate",
+          "col": "#8f6a44",
+          "per": 6,
+          "col2": "#4f5255"
+        },
+        "timber_log": {
+          "form": "logs",
+          "col": "#7a5232",
+          "per": 8
+        },
+        "cut_timber": {
+          "form": "planks",
+          "col": "#c09a68",
+          "per": 8
+        },
+        "clay": {
+          "form": "heap",
+          "col": "#c9b89a",
+          "per": 12
+        },
+        "fired_brick": {
+          "form": "bricks",
+          "col": "#b0603c",
+          "per": 20
+        },
+        "piedra": {
+          "form": "blocks",
+          "col": "#b8b1a4",
+          "per": 12
+        },
+        "cal": {
+          "form": "sack",
+          "col": "#f2f0ea",
+          "per": 10,
+          "col2": "#f2f0ea"
+        },
+        "teja": {
+          "form": "tiles",
+          "col": "#b0603c",
+          "per": 20
+        },
+        "fine_linen": {
+          "form": "bolt",
+          "col": "#f3efe4",
+          "per": 6
+        },
+        "wine_cask": {
+          "form": "cask",
+          "col": "#6a3a2a",
+          "per": 6
+        },
+        "paper_bundle": {
+          "form": "crate",
+          "col": "#d9cfb4",
+          "per": 6,
+          "col2": "#a8875a"
+        },
+        "water": {
+          "form": "jar",
+          "col": "#a9542f",
+          "per": 15
+        }
+      },
+      "default_good": {
+        "form": "crate",
+        "col": "#8f6a44",
+        "per": 8
+      },
+      "fields": {
+        "textiles": {
+          "crop": "#4f7a3a",
+          "fruit": "#f4f1e8",
+          "h": 0.55
+        },
+        "spirits": {
+          "crop": "#7fa34a",
+          "h": 0.9
+        },
+        "tobacco": {
+          "crop": "#4f7a2e",
+          "h": 0.5
+        },
+        "cacao": {
+          "crop": "#3f6a2e",
+          "fruit": "#b8642a",
+          "h": 0.8
+        },
+        "grain": {
+          "crop": "#a89a4a",
+          "fruit": "#d9b84a",
+          "h": 0.7
+        },
+        "indigo": {
+          "crop": "#3f5a2a",
+          "h": 0.45
+        },
+        "quina": {
+          "crop": "#2f5a2a",
+          "h": 0.9
+        },
+        "default": {
+          "crop": "#5a7a3a",
+          "h": 0.4
+        }
+      },
+      "light": {
+        "sun_dir": [
+          -0.6,
+          0.95,
+          0.8
+        ],
+        "sky": "#f3e4c6",
+        "ground": "#6a5440",
+        "note": "Warm, low from the left, as the rooms concepts (studio QA 2026-12-21: the light warm and low from the left)."
+      },
+      "roller": "#a8845a",
+      "silver_hi": "#d8d4c6",
+      "scale": {
+        "table": 0.42,
+        "seat": 0.24,
+        "bench": 0.3,
+        "door": 1.15,
+        "note": "Furniture to the person 0.9 tile tall (studio QA 2026-12-21 rooms, finding 1): a table 0.42, a seat 0.24, the made-bench 0.3, a door 1.15."
+      },
+      "settings": {
+        "room": "Walled: the two far walls stand, the near two cut away.",
+        "yard": {
+          "fence_h": 0.5,
+          "post_every": 0.75,
+          "tuft": "#7f8a4a",
+          "note": "Open to the sky on bare earth, a low rail fence along the two far edges, tufts of grass by it (Daniel, 2026-12-21: the trapiche and the drying and kiln works are outdoor things; the approved concept's trapiche stands in a yard)."
+        },
+        "shed": {
+          "post_every": 1.6,
+          "rafter_every": 0.6,
+          "slat": 0.08,
+          "gap": 0.1,
+          "note": "Roofed, open-sided, cut away like the walled rooms: posts along the two far edges only, the eaves' beams, a strip of roof over them and the rafters' stubs running in (the floor shows); slats on the far sides where a kind asks (the tobacco barn, concept_rooms_food).",
+          "post": 0.14,
+          "rafter_len": 1.3,
+          "eave": 0.7,
+          "roof": "#a8884e"
+        },
+        "note": "A works' setting by kinds.<type:chain>.setting: room (default), yard or shed."
+      },
+      "trade": {
+        "leaf_green": "#5f8a3a",
+        "leaf_yellow": "#b89a3a",
+        "leaf_brown": "#7a5228",
+        "beans": "#7a4a2e",
+        "beans_dark": "#3f2a1e",
+        "paste": "#4a2c1c",
+        "stone": "#a8a29a",
+        "stone_light": "#c8c2b8",
+        "dark": "#2a1a12",
+        "mould": "#9a7048",
+        "dough": "#efe3c8",
+        "salt": "#f2efe6",
+        "lard": "#f0ead8",
+        "water": "#5f8fa0",
+        "brine": "#8fa8ae",
+        "fish_split": "#d8ccc4",
+        "fish_fresh": "#8a9aa4",
+        "fish_smoked": "#8a6a3a",
+        "smoke": "#d6d2cc",
+        "ash": "#6a645c",
+        "saw": "#c8ccd0",
+        "raw_clay": "#c9a878",
+        "coral": "#d8a89a",
+        "lime": "#f2f0ea",
+        "leather": "#6a4a32",
+        "gold_melt": "#f0c040",
+        "wicker": "#a8844a",
+        "note": "The food and works rooms' own things (concept_rooms_food, concept_rooms_works).",
+        "copper_pan": "#c8743a",
+        "char": "#3a3430",
+        "cold": "#5a544c",
+        "rack_fish": "#c9bcb2"
+      },
+      "razed": {
+        "note": "A razed works (the route's condition 'razed', common at the 1586 start after Drake's fire): its fires cold, no smoke, its walls sooted, the HUD says 'arrasada' (studio QA trade rooms, finding 5)."
+      }
     }
   },
   "people": {
@@ -2506,5 +3026,102 @@
     "recorded": "2026-12-21",
     "approved": "2026-12-21",
     "approved_for": "A target for poor housing (Daniel, 2026-12-21, with studio QA's notes): the daub and cane huts, steep straw roofs, fenced yards, fires under lean-tos, wells and pots. Not the lime-green houses behind, not the figure in modern clothes, not the square bales, not fences finer than a block (kept light for the triangle budget)."
+  },
+  "concept_rooms": {
+    "about": "Plan D: the rooms' concept picture (inside a building), drawn from what /api/spectate/house/<id> gives: goods in lots per owner, cash as one chest, workers against the places for them, a bodega's fill in bays. The approved city concept is the one reference. First request 2026-12-21 (four rooms; studio QA: approve with notes, docs/archive/reviews/2026-12/2026-12-21_studio-qa_vista3d-rooms-concept.md). Second request 2026-12-21 on Daniel's word (\"run the second rooms request\"): six rooms covering the game's four kinds, with QA's wording.",
+    "model": "nano-banana-pro",
+    "resolution": "2K",
+    "aspect_ratio": "4:3",
+    "credits": 150,
+    "reference": {
+      "file": "art_raw/concept/city_concept_approved.jpg",
+      "url": "https://edit.comfyonline.app/result/daf7fda0-1763-4a46-b737-d6c8e2b1bdf1.jpg"
+    },
+    "style_urls": [],
+    "lines": [
+      "Image 1 is the approved look of our city, built entirely of cube blocks like a voxel diorama.",
+      "In exactly that style, colours and warm afternoon light, show six rooms inside the buildings of trading houses in Cartagena de Indias in the year 1600, laid out three across and two down on a plain dark background, each room a cutaway with its roof and two front walls taken off like a doll's house, seen from slightly above, every shape a cube or a stack of cubes, the furniture chunky and simple.",
+      "Top left, a harbour bodega of grey coral stone, one even stone colour: its floor divided into three bays by low timber sills; two bays hold the goods of two different owners, each owner's lots marked by a draped cloth of one colour, one red and one blue; the third bay is empty; bundles of cut sugar cane and cotton in sacking-wrapped bales tied with rope, all on plank platforms; a clerk at a desk with a ledger, a porter carrying a sack, and one iron-bound money chest, open and half full of silver coins.",
+      "Top middle, a sugar mill open on one side: two or three upright wooden rollers in a heavy timber frame, a long beam from the top of the middle roller to an ox yoked at its end, walking a circle of trodden earth; a worker feeding cane between the rollers; boiling pans over a brick hearth; clay jars of molasses.",
+      "Top right, a cloth mill: two wooden looms, one worked by a weaver and one with an empty stool; baskets of raw cotton and spun thread; finished bolts of cloth stacked on a plank platform.",
+      "Bottom left, the storeroom of a country estate, whitewashed adobe under palm thatch: cotton in sacking-wrapped bales tied with rope on timbers, hoes and machetes on the wall, a wide doorway onto rows of cotton plants with white bolls where field hands work.",
+      "Bottom middle, a tailor's workshop: a long cutting table with shears and folded cloth, a tailor sewing on a bench and a second bench empty, finished garments folded on shelves and in an open wooden chest.",
+      "Bottom right, a rum distillery: a copper pot still over a brick fire, a cooling tub, wooden casks of rum on plank platforms, clay jars of molasses waiting, one worker at the fire and one empty stool.",
+      "Small box figures in plain cotton clothes of the period, for scale. No pallets, no coat hangers, no modern objects.",
+      "No text or lettering anywhere."
+    ],
+    "task": "f83a92be-ea87-4122-90aa-f2eb44340297",
+    "url": "https://edit.comfyonline.app/result/e6040f12-a7cf-48b4-a59f-6eff38c96e2f.jpg",
+    "recorded": "2026-12-21",
+    "approved": "2026-12-21",
+    "rejected": [
+      {
+        "task": "d8265ac5-e890-4c5f-95ce-667fa5c12db0",
+        "url": "https://edit.comfyonline.app/result/a22de947-63ac-415e-b168-10c84cf4d7b8.jpg",
+        "why": "studio QA approve with notes; replaced by the second request (six rooms, QA's wording) on Daniel's word",
+        "at": "2026-12-21"
+      }
+    ],
+    "approved_for": "A target for the rooms inside a building (Daniel, 2026-12-21: \"picture looking good but cotton room with cotton plants inside? all other good\", with studio QA's notes): the six rooms as doll's-house cutaways; the bodega's even grey stone, bays fenced by plank sills, each owner's lots under one colour, lots on planks across timbers, the clerk, a porter and one iron-bound money chest; the trapiche's upright rollers and the ox on a sweep round a trodden circle, pans over a brick furnace; the cloth mill's looms with an empty stool; the farm's storeroom under thatch with tools and roped bales; the tailor's table and shelves; the still, its tub and casks. Not the cotton field inside the farm's room (it goes outside the door), not the tailor's hangers, collared shirts or iron-bound garment chest, not the trapiche's gallows frame and screws (the sweep comes off the middle roller), not the still's loose pipe; three equal bays in a bodega, one empty."
+  },
+  "concept_rooms_food": {
+    "about": "Plan D: more rooms (Daniel, 2026-12-21: \"we need more\"), for the works standing at the 1586 start that the approved rooms picture (concept_rooms) does not draw. Same form and wording as concept_rooms. Food and tobacco.",
+    "model": "nano-banana-pro",
+    "resolution": "2K",
+    "aspect_ratio": "4:3",
+    "credits": 150,
+    "reference": {
+      "file": "art_raw/concept/city_concept_approved.jpg",
+      "url": "https://edit.comfyonline.app/result/daf7fda0-1763-4a46-b737-d6c8e2b1bdf1.jpg"
+    },
+    "style_urls": [],
+    "lines": [
+      "Image 1 is the approved look of our city, built entirely of cube blocks like a voxel diorama.",
+      "In exactly that style, colours and warm afternoon light from the left, show six rooms inside the works of trading houses in Cartagena de Indias in the year 1600, laid out three across and two down on a plain dark background, each room a cutaway with its roof and two front walls taken off like a doll's house, seen from slightly above, every shape a cube or a stack of cubes, the furniture chunky and simple.",
+      "Top left, a tobacco drying barn: a tall timber barn, rows of tobacco leaves hanging in bunches from poles across the rafters, a worker tying leaves, bales of cured leaf in rope on the floor.",
+      "Top middle, a cacao mill: a stone grinding slab and a roller worked by a kneeling woman, a small charcoal brazier warming it, baskets of cacao beans, dark cakes of cacao paste on a board.",
+      "Top right, a confectioner's: a work table with moulds, a copper pan of chocolate over a small brick stove, tablets of chocolate on shelves, clay jars of sugar.",
+      "Bottom left, a flour mill: a pair of round millstones in a timber frame turned by a mule walking a circle at a sweep, sacks of grain waiting and sacks of flour filled.",
+      "Bottom middle, a bakery: a domed brick oven with a fire mouth, a long kneading trough, a baker with a wooden peel, round loaves cooling on shelves, sacks of flour.",
+      "Bottom right, a salt-beef works: thin strips of beef hanging on wooden racks to dry, a salting table with a heap of coarse salt, barrels of dried beef.",
+      "In every room some goods waiting to be worked and some finished goods on plank platforms or shelves, and one empty stool or empty place at the work for a missing hand. No money chests.",
+      "Small box figures in plain cotton clothes of the period, for scale. No pallets, no coat hangers, no modern objects, nothing growing indoors.",
+      "No text or lettering anywhere."
+    ],
+    "task": "ff87865e-bb7e-4aaf-b50f-ebe6494367a9",
+    "url": "https://edit.comfyonline.app/result/87b95adb-93cc-43a9-94eb-00cf23042180.jpg",
+    "recorded": "2026-12-21",
+    "approved": "2026-12-21",
+    "approved_for": "A target (Daniel, 2026-12-21: \"approve both, build flour mill by analogy\", with studio QA's notes): the secadero (timber barn, leaves hanging in rows from green to brown, a worker tying; the cured leaf in roped bundles or rolls, not square bales); the molino de cacao (kneeling worker at a metate with roller, a brazier, baskets of beans, round cakes of paste); the confitería (a copper pan on a brick stove, jars of sugar, a work table, chocolate in round cakes or rough tablets in wooden moulds, no labels); the panadería (domed oven, kneading trough, baker with peel, loaves on shelves, flour sacks, an empty stool); the tasajería (a hanging rack of thin dried strips, a salt table, barrels); grain and flour sacks told apart in the flour mill. **Not** the flour mill's machine. That room has no target until a picture or Daniel's word gives flat stones turned by a mule at a sweep. The flour mill on Daniel's word: by analogy, a flat bed stone and a flat runner stone turned by a mule at a sweep walking a circle, as the approved trapiche's sweep (concept_rooms)."
+  },
+  "concept_rooms_works": {
+    "about": "Plan D: more rooms (Daniel, 2026-12-21: \"we need more\"), for the works standing at the 1586 start that the approved rooms picture (concept_rooms) does not draw. Same form and wording as concept_rooms. Meat, fish and the building trades, and the gold smelter.",
+    "model": "nano-banana-pro",
+    "resolution": "2K",
+    "aspect_ratio": "4:3",
+    "credits": 150,
+    "reference": {
+      "file": "art_raw/concept/city_concept_approved.jpg",
+      "url": "https://edit.comfyonline.app/result/daf7fda0-1763-4a46-b737-d6c8e2b1bdf1.jpg"
+    },
+    "style_urls": [],
+    "lines": [
+      "Image 1 is the approved look of our city, built entirely of cube blocks like a voxel diorama.",
+      "In exactly that style, colours and warm afternoon light from the left, show six rooms inside the works of trading houses in Cartagena de Indias in the year 1600, laid out three across and two down on a plain dark background, each room a cutaway with its roof and two front walls taken off like a doll's house, seen from slightly above, every shape a cube or a stack of cubes, the furniture chunky and simple.",
+      "Top left, a sausage maker's: sausages and hams hanging from a beam, a chopping block with cleavers, a brick smoking hearth, earthen crocks of lard.",
+      "Top middle, a fish salting house by the shore: long wooden troughs of brine, split fish laid flat in salt on racks, barrels of salted fish, baskets of fresh fish brought in.",
+      "Top right, a smokehouse: fish hung in rows on rods over a low smouldering wood fire in a brick pit, smoke rising in blocky puffs, baskets of smoked fish.",
+      "Bottom left, a saw pit: a log over a pit with a long two-man saw, one sawyer above and one below, cut planks stacked, logs waiting.",
+      "Bottom middle, a brick and roof-tile works: an open yard under a lean-to roof, wooden moulds, rows of drying bricks and curved roof tiles, a domed brick kiln with a fire mouth, stacks of fired red bricks and tiles.",
+      "Bottom right, split in two by a low wall: on the left a lime kiln of stone with coral rock and white lime in heaps and baskets; on the right a small gold smelter with a clay furnace, bellows, a crucible and a few small gold bars on a stone.",
+      "In every room some goods waiting to be worked and some finished goods on plank platforms or shelves, and one empty stool or empty place at the work for a missing hand. No money chests.",
+      "Small box figures in plain cotton clothes of the period, for scale. No pallets, no coat hangers, no modern objects, nothing growing indoors.",
+      "No text or lettering anywhere."
+    ],
+    "task": "5f6574ae-6dfb-4be1-805b-f3b82afe81bf",
+    "url": "https://edit.comfyonline.app/result/8c5c44c6-f920-4b89-8c89-b4ec264175f2.jpg",
+    "recorded": "2026-12-21",
+    "approved": "2026-12-21",
+    "approved_for": "A target (Daniel, 2026-12-21: \"approve both\", with studio QA's notes): the chacinería (hanging sausages and plain hams, chopping block with cleavers, a brick hearth with chimney, lard crocks, slabs of cured meat, an empty stool); the saladero (sand by the water, brine troughs, split fish on a rack, barrels and baskets); the ahumadero (fish on rods over a brick fire pit, blocky smoke, soot-grey room, baskets); the aserradero (a log over a pit with stacks of planks and logs, the saw cutting down through the log); the ladrillar and tejar (a lean-to yard, moulds, rows of raw solid bricks and curved tiles in clay colour, stacks of fired red ones, a kiln open at the top); the calera (a squat open lime kiln, coral rock and lime heaps) and the fundición (a clay furnace, bellows, crucible, small rough bars), apart from each other by a low wall. **Not** the brand marks, the perforated bricks, the domed kiln, the saw's line or the fireplace kiln."
   }
 }

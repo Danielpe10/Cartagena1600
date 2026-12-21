@@ -702,44 +702,5 @@ const GINI_DATASETS_GOV = @@gini_datasets@@;
 </script>
 <script>
 @@report_js@@@@_convent_script@@</script>
-<script>
-// ── Live Mode ──────────────────────────────────────────────────────
-const liveModeBtn = document.getElementById("liveModeBtn");
-const liveModeStatus = document.getElementById("live-mode-status");
-let liveMode = false;
-let liveUpdateInterval;
-
-liveModeBtn.addEventListener("click", () => {
-  liveMode = !liveMode;
-  if (liveMode) {
-    liveModeBtn.textContent = "🟢 Live Mode";
-    liveModeStatus.textContent = "Connecting...";
-    liveUpdateInterval = setInterval(liveUpdate, 2000);
-  } else {
-    liveModeBtn.textContent = "🔴 Live Mode";
-    liveModeStatus.textContent = "";
-    clearInterval(liveUpdateInterval);
-  }
-});
-
-function liveUpdate() {
-  fetch("http://127.0.0.1:5000/data")
-    .then(response => response.json())
-    .then(data => {
-      liveModeStatus.textContent = "Connected";
-      const nTurnsSpan = document.getElementById("n_turns_span");
-      if (nTurnsSpan) {
-        nTurnsSpan.textContent = data.length;
-      }
-      // Update charts and other elements here
-      // For now, just log the data to the console
-      console.log(data);
-    })
-    .catch(error => {
-      liveModeStatus.textContent = "Connection failed. Is the server running?";
-      console.error("Error fetching live data:", error);
-    });
-}
-</script>
 </body>
 </html>
