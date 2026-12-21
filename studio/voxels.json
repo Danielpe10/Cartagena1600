@@ -2506,5 +2506,32 @@
     "recorded": "2026-12-21",
     "approved": "2026-12-21",
     "approved_for": "A target for poor housing (Daniel, 2026-12-21, with studio QA's notes): the daub and cane huts, steep straw roofs, fenced yards, fires under lean-tos, wells and pots. Not the lime-green houses behind, not the figure in modern clothes, not the square bales, not fences finer than a block (kept light for the triangle budget)."
+  },
+  "concept_rooms": {
+    "about": "Plan D: the rooms' concept picture (inside a building). Four rooms of a trading house's buildings, each drawn from what /api/spectate/house/<id> gives: goods as sacks, bales and crates in lots, cash as a chest, workers against the places for them, a bodega's tenants' lots apart. The approved city concept is the one reference. Requested 2026-12-21 on Daniel's word (\"start the rooms concept run\").",
+    "model": "nano-banana-pro",
+    "resolution": "2K",
+    "aspect_ratio": "4:3",
+    "credits": 150,
+    "reference": {
+      "file": "art_raw/concept/city_concept_approved.jpg",
+      "url": "https://edit.comfyonline.app/result/daf7fda0-1763-4a46-b737-d6c8e2b1bdf1.jpg"
+    },
+    "style_urls": [],
+    "lines": [
+      "Image 1 is the approved look of our city, built entirely of cube blocks like a voxel diorama.",
+      "In exactly that style, colours and warm light, show four rooms inside the buildings of a Cartagena de Indias trading house in the year 1600, laid out two by two on a plain dark background, each room a cutaway with its roof and two front walls taken off like a doll's house, seen from slightly above, every shape a cube or a stack of cubes.",
+      "Top left, a stone bodega by the harbour: thick coral-stone walls, a beamed ceiling, bundles of cut sugar cane and bales of raw cotton stacked in separate lots for different owners, each lot on its own wooden pallet, part of the floor still empty, a clerk at a small desk with a ledger, porters carrying sacks.",
+      "Top right, a weaver's workshop of whitewashed adobe: two wooden looms, baskets of spun thread, finished bolts of cloth and folded clothing on shelves, one loom worked and one bench empty.",
+      "Bottom left, a sugar mill: a wooden roller press turned by an ox on a beaten-earth floor, copper cauldrons over a brick hearth, clay jars of molasses along the wall, workers feeding cane.",
+      "Bottom right, the storeroom of a country estate under a palm-thatch roof: bales of harvested cotton piled high, farm tools on the wall, an open doorway onto green fields in rows outside.",
+      "In every room a wooden chest bound with iron for the house's money, one of them open and full of silver coins.",
+      "Small box figures in plain cotton at work, for scale.",
+      "No text or lettering anywhere."
+    ],
+    "task": "d8265ac5-e890-4c5f-95ce-667fa5c12db0",
+    "url": "https://edit.comfyonline.app/result/a22de947-63ac-415e-b168-10c84cf4d7b8.jpg",
+    "recorded": "2026-12-21",
+    "approved": null
   }
 }
