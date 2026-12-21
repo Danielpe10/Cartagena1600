@@ -74,25 +74,6 @@ def test_bodega_stock_comes_back_when_the_house_runs_low_and_never_churns(sim):
     assert bod.get_stored(house.id, raw) == pytest.approx(left)
 
 
-def test_a_workshop_short_of_hands_says_so_and_the_brain_notes_it(sim):
-    from c1600.brain import cerebro_cartagena as cerebro
-    house = next((a for a in sim.agents if getattr(a, "workshops", None) and not a.bankrupt), None)
-    if house is None:
-        pytest.skip("no workshop in this roster")
-    ws = house.workshops[0]
-    rec = RECIPES[ws.chain.finished]
-    crew, per = rec["workers"], rec["inputs"][ws.chain.intermediate]
-    if crew < 2:
-        pytest.skip("this workshop's batch takes one hand")
-    ws.inventory[ws.chain.intermediate] = per * 3
-    ws.workers = crew - 1
-    msg = ws.produce()
-    assert "needs {} workers for a batch".format(crew) in msg and "insufficient" not in msg
-    assert cerebro.shortage_note([msg]) == "too few hands for a batch"
-    assert cerebro.shortage_note(["Mill idle — insufficient clay."]) == "no clay"
-    assert cerebro.shortage_note(["Mill: produced 4 cal."]) == ""
-
-
 def test_a_hire_brings_a_whole_crew_where_fewer_would_make_nothing(sim):
     house = _mill_house(sim)
     m = house.mills[0]

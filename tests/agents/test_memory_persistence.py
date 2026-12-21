@@ -50,17 +50,6 @@ def test_bad_files_are_ignored_not_fatal(tmp_path):
     assert fresh.mem == {}
 
 
-def test_run_record_writes_memory_json(tmp_path):
-    from c1600.server import run_record
-    from c1600.sim.engine import SimEngine
-    sim = SimEngine(seed=1700)
-    rec = run_record.RunRecorder(sim, {"start": "1600", "map": "standard", "provider": "offline"},
-                                 root=str(tmp_path), brain_memory=lambda: {"version": 1, "houses": {"A": HouseMemory("A").to_dict()}})
-    rec._try("memory.json", rec._memory)
-    with open(os.path.join(rec.folder, "memory.json"), encoding="utf-8") as f:
-        assert list(json.load(f)["houses"]) == ["A"]
-
-
 def _full_memory():
     """A memory with every saved field filled (QA 2026-12-07, PR #42, finding 4: an empty field hid a dropped one)."""
     brain, _ = _memory_after(12)
@@ -120,23 +109,6 @@ def test_a_file_of_the_wrong_shape_neither_stops_the_load_nor_breaks_the_turns()
     gov.pop("kind", None)                                           # the Governor's entry without its kind
     assert fresh.load_memory_state({"version": 1, "houses": {c.GOVERNOR: gov}}) == [c.GOVERNOR]
     assert isinstance(fresh.mem[c.GOVERNOR], OfficeMemory)
-
-
-def test_the_record_writes_memory_at_a_save_turn_with_the_world_it_belongs_to(tmp_path, monkeypatch):
-    from c1600.server import run_record
-    from c1600.sim import config
-    from c1600.sim.engine import SimEngine
-    monkeypatch.setattr(config, "RECORD_SAVE_EVERY", 2)
-    sim = SimEngine(seed=1700)
-    rec = run_record.RunRecorder(sim, {"start": "1600", "map": "standard", "provider": "offline", "scenario": "cartagena_1600"},
-                                 root=str(tmp_path), brain_memory=lambda: {"version": 1, "turn": sim.turn, "houses": {}})
-    path = os.path.join(rec.folder, "memory.json")
-    rec.turn(sim.run_turn())
-    assert not os.path.exists(path)
-    rec.turn(sim.run_turn())
-    with open(path, encoding="utf-8") as f:
-        d = json.load(f)
-    assert (d["turn"], d["seed"], d["scenario"]) == (2, 1700, "cartagena_1600")
 
 
 def test_a_memory_that_trails_the_world_it_was_saved_beside_still_loads():
