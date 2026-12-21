@@ -1266,6 +1266,116 @@ def _house_room(a: dict, turn: int) -> dict:
     }
 
 
+_BUDGET_ES = (("guards", "guardias"), ("patrols", "patrullas"), ("sanitation", "sanidad"), ("housing", "vivienda"),
+              ("escolta", "escolta"))
+_STANDING_ES = {"garrison": "la guarnición pagada", "guard": "la guardia", "contentment": "el contento",
+                "growth": "el crecimiento", "houses": "las casas", "treasury": "el tesoro", "integrity": "la honradez"}
+_OFFICE_RANK = {"alcalde": 0, "regidor": 1}
+
+
+def _rates(rates: Any) -> List[dict]:
+    """{good: rate} as a list, each good named in Spanish, the rate in hundredths; the highest first."""
+    out = [{"good": g, "name": cerebro.GOOD_ES.get(g, str(g).replace("_", " ")), "rate": round(float(r or 0) * 100, 1)}
+           for g, r in (rates or {}).items()]
+    out.sort(key=lambda d: (-d["rate"], d["good"]))
+    return out
+
+
+_HALL_SPRITE = {"cabildo": "cabildo", "gobernador": "casa_gobierno"}
+
+
+def _hall_home(which: str) -> Optional[List[int]]:
+    """Where the hall stands in the city, for the way back out: the middle of its landmark's sprite."""
+    for p in _placements():
+        if p.get("landmark") and str(p.get("sprite", "")).startswith(_HALL_SPRITE[which]):
+            return [int(p["c"] + p.get("w", 1) // 2), int(p["r"] + p.get("d", 1) // 2)]
+    return list(city_map.PALACE_COORD) if which == "gobernador" else None
+
+
+def _hall(tl: dict, which: str) -> dict:
+    """The Cabildo or the Governor's hall as the inside of a building shows it (plan D): read from the turn log's
+    `cabildo`, `governor` and `residencia` and nothing else (tests/view/test_hall_room.py)."""
+    turn = int(tl.get("turn", 0) or 0)
+    if which == "cabildo":
+        c = tl.get("cabildo") or {}
+        seats = [{"house": h, "office": o} for h, o in (c.get("seats") or {}).items()]
+        seats.sort(key=lambda d: (_OFFICE_RANK.get(d["office"], 9), d["house"]))
+        votes = [{"house": h, "votes": int(v or 0)} for h, v in (c.get("last_result") or {}).items()]
+        votes.sort(key=lambda d: (-d["votes"], d["house"]))
+        tasas = [{"good": g, "name": cerebro.GOOD_ES.get(g, str(g).replace("_", " ")),
+                  "cap": round(float((t or {}).get("cap") or 0), 2), "until": (t or {}).get("until")}
+                 for g, t in sorted((c.get("tasas") or {}).items())]
+        arche = {x.get("name"): str(x.get("archetype") or "") for x in tl.get("agents") or []}
+        kinds = {h: cerebro.SPRITE_KIND.get(arche.get(h, ""), "mercader")
+                 for h in [d["house"] for d in seats] + list(c.get("candidates") or [])}
+        return {"turn": turn, "hall": "cabildo", "name": "Cabildo", "seats": seats, "kinds": kinds,
+                "term_from": c.get("term_from"), "next_election": c.get("next_election"),
+                "candidates": sorted(c.get("candidates") or []), "last_result": votes,
+                "motions": len(c.get("motions") or []), "tasas": tasas}
+    g = tl.get("governor") or {}
+    r = tl.get("residencia") or {}
+    st = r.get("standing") or {}
+    d = g.get("directives") or {}
+    return {"turn": turn, "hall": "gobernador", "name": "Palacio del Gobernador",
+            "governor": ((r.get("governor") or {}).get("name")),
+            "treasury": round(float(g.get("treasury") or 0), 1), "tax_rate": round(float(g.get("tax_rate") or 0) * 100, 1),
+            "situado": round(float(g.get("situado_received") or 0), 1),
+            "garrison": round(float(g.get("garrison_spend") or 0), 1),
+            "budget": [{"line": es, "spend": round(float(g.get(k + "_spend") or 0), 1),
+                        "effect": round(float(g.get(k + "_effectiveness") or 0) * 100)} for k, es in _BUDGET_ES],
+            "import_tariffs": _rates(d.get("import_tariffs")), "export_tariffs": _rates(d.get("export_tariffs")),
+            "built": list(g.get("built_structures") or []),
+            "petitions": len((tl.get("petitions") or {}).get("open") or {}),
+            "term": r.get("term"), "turns_left": r.get("turns_left"), "audit_turn": r.get("audit_turn"),
+            "standing": [{"what": _STANDING_ES.get(k, k), "ok": bool(v)} for k, v in (st.get("counts") or {}).items()]}
+
+
+@bp.route("/api/spectate/hall/<which>")
+def spectate_hall(which: str):
+    """The inside of the Cabildo (`cabildo`) or the Governor's hall (`gobernador`), read-only (plan D)."""
+    if which not in ("cabildo", "gobernador"):
+        return jsonify({"error": "No hay sala {}".format(which)}), 404
+    if replay is not None:
+        return jsonify({"error": "Una partida grabada no guarda las salas"}), 404
+    sim = _get_sim()
+    if sim is None or not sim.log:
+        return jsonify({"error": "La partida no ha empezado"}), 503
+    with _step_lock:
+        out = _hall(sim.log[-1], which)
+    out["home"] = _hall_home(which)
+    return jsonify(out)
+
+
+_SAMPLE = {"workers": 20, "capacity_top": 30, "gold": 1500, "uses": 24, "makes": 12, "made": 4}   # a works two-thirds manned
+
+
+def _sample_room(kind: str, chain: str) -> Optional[dict]:
+    """A made-up house of one works, to look at a room no house in the run holds yet (plan D): built by the same
+    _house_room as a real house from a made-up agent, never from the log, and marked `sample`."""
+    c = resources.COMMODITY_CHAINS.get(chain)
+    stage = {"farm": (None, c.raw), "mill": (c.raw, c.intermediate),
+             "workshop": (c.intermediate, c.finished)}.get(kind) if c is not None else None
+    if stage is None:
+        return None
+    uses, makes = stage
+    inv = {g: q for g, q in ((uses, _SAMPLE["uses"]), (makes, _SAMPLE["makes"])) if g}
+    a = {"name": "Muestra", "gold": _SAMPLE["gold"], "inventory": inv,
+         "buildings": [{"building_type": kind, "chain": chain, "workers": _SAMPLE["workers"],
+                        "capacity_top": _SAMPLE["capacity_top"], "production_this_turn": {makes: _SAMPLE["made"]}}]}
+    out = _house_room(a, 0)
+    out["sample"] = True
+    return out
+
+
+@bp.route("/api/spectate/sample/<kind>/<chain>")
+def spectate_sample(kind: str, chain: str):
+    """A works as a room, made up (`_sample_room`): for the view's work on rooms no house holds yet. Not the run."""
+    out = _sample_room(kind, chain)
+    if out is None:
+        return jsonify({"error": "No hay obra {}:{}".format(kind, chain)}), 404
+    return jsonify(out)
+
+
 @bp.route("/api/spectate/house/<hid>")
 def spectate_house(hid: str):
     """The inside of one house, by its id or its name (read-only; plan D). A recorded run keeps no houses' goods,
