@@ -868,9 +868,11 @@ def test_the_page_shows_what_the_engine_charges_and_the_worth_counts_what_was_pa
     from c1600.houses.player import BUILDING_CATALOGUE, building_prices, new_building_work_cost
     shown = building_prices()
     assert set(shown) == set(BUILDING_CATALOGUE)
-    page = open(os.path.join(ROOT, "c1600/server/play_server.py"), encoding="utf-8").read()      # flask need not be installed
-    assert "_BUILD_CATALOGUE_JS = json.dumps(_building_prices()" in page
-    assert "const BUILDING_CATALOGUE_JS = {_BUILD_CATALOGUE_JS};" in page
+    server = open(os.path.join(ROOT, "c1600/server/play_server.py"), encoding="utf-8").read()    # flask need not be installed
+    page = open(os.path.join(ROOT, "static/game.html"), encoding="utf-8").read()             # the page, since 2026-12-21
+    assert "_BUILD_CATALOGUE_JS = json.dumps(_building_prices()" in server
+    assert '"BUILD_CATALOGUE_JS": _BUILD_CATALOGUE_JS' in server
+    assert "const BUILDING_CATALOGUE_JS = @@BUILD_CATALOGUE_JS@@;" in page
     assert "'Obra: ' + spec.work + ' PoE + capital: '" in page and "spec.deed_price" not in page
     for key in ("finisher:grain", "processor:grain", "farm:grain"):
         e = _engine(monkeypatch=monkeypatch)

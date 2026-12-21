@@ -168,6 +168,8 @@ docs/
 
 - **`run_turn`** (1,015 lines, 82 branches). Extract one named phase at a time into a method, in turn order. The golden run must be byte-identical after each. This is the "system registry" step of `FOUNDATION_PLAN.md`.
 - **`GAME_HTML`** (`play_server.py`, 5,787 lines). The page moves to `static/` as plain HTML and JavaScript reading the JSON routes that exist. `export_html.build_html` (2,374 lines) follows the same way.
+  - *Step 1, 2026-12-21: moved.* The page is `static/game.html`, its braces single. `play_server.py` (5,795 lines to about 870) reads it once at import and fills its ten `@@NAME@@` markers with the eight values the f-string held (tariff and alcabala rows, the prices, chains and names as JSON, the markup, the building catalogue). Proof: the page served at `/` is the same, byte for byte (SHA-256 of `GAME_HTML` and of the response, 288,399 bytes, before and after). The three tests that read the page's text read `static/game.html` now.
+  - *Next:* the page's script and styles into files of their own beside it, and the filled values from a route rather than markers; each needs the page looked at in a browser, not only its bytes compared.
 
 Neither is what costs time today.
 
