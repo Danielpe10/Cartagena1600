@@ -86,7 +86,7 @@ Switches are in `c1600/sim/config.py` unless named; each default below was read 
 | **Two targets fail on every build, with no owner:** households' spending against what they ask (0.352 on 2026-12-21, target 0.6); hands at work against room (0.462, target 0.6) | `docs/core/ECONOMY_JOURNAL.md`, scoreboard and 2026-12-21 |
 | **The middle class's money sits unspent** under class purses; the goods it wants are short | `docs/core/ECONOMY_JOURNAL.md`, 2026-12-09; `docs/core/NEEDS_DESIGN.md` N4 |
 | **Housing capacity.** The root `CLAUDE.md` called it a stub until 2026-12-21 (`docs/archive/BALANCE_DIAGNOSIS_2026-12.md`). In the code the Governor's housing tiers wait for timber, brick, stone, lime and tile in the royal depot, and are then built at once, not as a work (E27). Not measured | `docs/archive/BALANCE_DIAGNOSIS_2026-12.md`; `c1600/systems/governor.py`; `docs/project/DECISIONS.md` E21, E27 |
-| **Needs stay off** until N3, when contentment and growth read needs | `docs/core/ECONOMY_JOURNAL.md`, 2026-12-10 (N2) |
+| **Needs stay off** after N3 (contentment and growth now read needs; N2's buying still fails a house and early food is short) | `docs/core/ECONOMY_JOURNAL.md`, 2026-12-10 (N2) |
 | **Rule founding stays off:** entry into staples fails houses; waiting for Daniel | `docs/core/ECONOMY_JOURNAL.md`, 2026-12-10 (licences) |
 | **Licences, not built:** a model Governor's own say, revocation to the Crown, the player's licence | `docs/project/DECISIONS.md` E38 |
 | **Water:** the builder's defaults (one cistern a house; a player's cistern keeps the 25% draw) | `docs/project/DECISIONS.md` E49 |
