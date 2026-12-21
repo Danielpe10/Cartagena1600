@@ -1233,8 +1233,11 @@ def _house_room(a: dict, turn: int) -> dict:
     for b in a.get("buildings") or []:
         kind = str(b.get("building_type") or "")
         room = {"type": kind, "name": _BUILDING_ES.get(kind, kind), "chain": b.get("chain"),
-                "workers": int(b.get("workers") or 0), "condition": b.get("condition"), "material": b.get("material"),
+                "workers": int(b.get("workers") or 0), "room_for": int(b.get("capacity_top") or 0),
+                "condition": b.get("condition"), "material": b.get("material"),
                 "made": _goods_list(b.get("production_this_turn"))}
+        if b.get("land"):
+            room["fields"] = int(b.get("land") or 0)
         if kind == "bodega":
             room["capacity"] = round(float(b.get("capacity") or 0), 1)
             room["used"] = round(float(b.get("capacity_used") or 0), 1)
@@ -1247,8 +1250,11 @@ def _house_room(a: dict, turn: int) -> dict:
         "kind": cerebro.SPRITE_KIND.get(str(a.get("archetype") or ""), "mercader"),
         "home": list(_homes[name]) if name in _homes else None,
         "gold": round(float(a.get("gold") or 0)), "bankrupt": bool(a.get("bankrupt")),
-        "workers": int(a.get("workers") or 0),
+        "workers": int(a.get("workers") or 0), "fields": int(a.get("land") or 0),
+        "income": round(float(a.get("revenue_this_turn") or 0), 1), "costs": round(float(a.get("cost_this_turn") or 0), 1),
+        "loans": len(a.get("active_loans") or []),
         "goods": _goods_list(a.get("inventory")), "stored": _goods_list(a.get("stored")),
+        "sold": _goods_list(a.get("sold_last_turn")),
         "buildings": rooms,
     }
 

@@ -55,11 +55,16 @@ def test_every_room_matches_the_turn_log(world, turns):
         assert room["gold"] == round(float(a["gold"]))
         assert _goods(room["goods"]) == _logged(a.get("inventory"))
         assert _goods(room["stored"]) == _logged(a.get("stored"))
+        assert _goods(room["sold"]) == _logged(a.get("sold_last_turn"))
+        assert room["fields"] == int(a.get("land") or 0) and room["loans"] == len(a.get("active_loans") or [])
+        assert room["income"] == round(float(a.get("revenue_this_turn") or 0), 1)
+        assert room["costs"] == round(float(a.get("cost_this_turn") or 0), 1)
         assert all(" " not in d["good"] and d["name"] and "_" not in d["name"] for d in room["goods"])   # said in Spanish
         logged = a.get("buildings") or []
         assert [b["type"] for b in room["buildings"]] == [b["building_type"] for b in logged]
         for b, lb in zip(room["buildings"], logged):
             assert b["workers"] == int(lb.get("workers") or 0) and b["condition"] == lb.get("condition")
+            assert b["room_for"] == int(lb.get("capacity_top") or 0) and b.get("fields", 0) == int(lb.get("land") or 0)
             assert _goods(b["made"]) == _logged(lb.get("production_this_turn"))
             if b["type"] == "bodega":
                 seen_bodega = True
