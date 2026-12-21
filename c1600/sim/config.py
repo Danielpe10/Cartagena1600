@@ -2028,8 +2028,9 @@ ABASTO_GOODS:          dict  = {
     # (WATER_DRY_SEASONS). With one price the holder sold his cistern dry by the second season and water never grew
     # dear enough for the cisterns to be enlarged. Probe, five seeds x 60 turns: the town's shortfall and the
     # cisterns' sizes level with no contract (what the weather moves), water cheaper in the rains (about 0.67
-    # against 0.87 in the third season). dry 2.0 with floor 0.60: the dry cap is 1.20, over the 1.15 at which an
-    # owner enlarges his cistern (LAND_INVEST_THRESHOLD); the two cistern houses bid each other down to the floor.
+    # against 0.87 in the third season). dry 2.0 with floor 0.60 made the dry cap 1.20, over the 1.15 at which an
+    # owner enlarges his cistern (LAND_INVEST_THRESHOLD). Since E76 (2026-12-21) dry is 3.0, with the dry season's
+    # carriers: at the floor the dry cap is 1.80.
     "water":      {"name": "agua", "words": ("agua", "water", "aljibe"), "ceiling": 1.05, "floor": 0.60,
                    "duty": 0.40, "fine": 1.00, "dry": 3.0, "switch": "ABASTO_WATER_ON"},   # 3.0 with the carriers (E76)
 }
@@ -2116,7 +2117,7 @@ AGUADOR_PRICE_MULT:     float = 2.0
 # Aimed at the poor getting about 70% of their water in the driest turn of a usual year (E76): season 1, January to
 # March, as season 2 has the first rains (ALJIBE_FILL_BY_SEASON). The loss is large because the owners enlarge their
 # cisterns while water is dear (ALJIBE_GROWS, to LAND_MAX_FIELDS): at 0.15 the poor still got 0.99; 0.42 gives about
-# 0.71-0.77 in a usual year and 0.51-0.61 in a dry one, with the needs on (three seeds, ECONOMY_JOURNAL.md). First figures.
+# 0.63-0.74 in a usual year and 0.41-0.51 in a dry one, with the needs on (six seeds, QA; ECONOMY_JOURNAL.md). First figures.
 AGUADOR_DRY_SHARE:      float = 0.25
 AGUADOR_DRY_PRICE_MULT: float = 3.0
 ALJIBE_DRY_LOSS:        float = 0.42
