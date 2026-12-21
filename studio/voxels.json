@@ -1385,7 +1385,9 @@
         "flag": "#a19c93",
         "earth": "#b69a6c",
         "sand": "#d8c290",
-        "yard": "#a89468"
+        "yard": "#a89468",
+        "tile": "#c4a07a",
+        "tile_light": "#d2b08a"
       },
       "thatch": "#c9a85a",
       "wood": "#7a5232",
@@ -1504,6 +1506,15 @@
         "mill:iron": {
           "wall": "plaster",
           "floor": "earth"
+        },
+        "hall": {
+          "wall": "plaster",
+          "floor": "tile",
+          "size": [
+            6,
+            3.8
+          ],
+          "tiles": 0.5
         }
       },
       "places": {
@@ -1881,6 +1892,35 @@
       },
       "razed": {
         "note": "A razed works (the route's condition 'razed', common at the 1586 start after Drake's fire): its fires cold, no smoke, its walls sooted, the HUD says 'arrasada' (studio QA trade rooms, finding 5)."
+      },
+      "halls": {
+        "about": "The Cabildo's chamber and the Governor's audience hall (plan D; /vista3d?hall=cabildo|gobernador), after concept_halls (approved with fixes, Daniel, 2026-12-21). Drawn from /api/spectate/hall/<which>: a chair for each seat, filled by the house that holds it, in its own kind; the candidates on the waiting bench; a paper on the table for each motion; a notice on the board for each price cap (tasa); in the Governor's hall a paper for each open petition and a petitioner on the bench for each, up to bench_most, the royal treasury in the strongbox (props.room.chest's scale), two guards when the guard budget is spent, one when not. Fixed after studio QA (docs/archive/reviews/2026-12/2026-12-21_studio-qa_vista3d-halls.md): the canopy's back cloth crimson (canopy_back), drapes at its front corners; the petitioners' bench before the dais; the floor tiled (kinds.hall.tiles, floors.tile_light).",
+        "chairs": {
+          "alcalde": 2,
+          "regidor": 6
+        },
+        "bench_most": 4,
+        "papers_most": 6,
+        "petitioners": [
+          "vecino",
+          "campesino",
+          "mujer_ocre",
+          "artesano"
+        ],
+        "clerk": "vecino",
+        "cloth": "#2c2b30",
+        "cushion": "#8a2a24",
+        "canopy": "#e6dac0",
+        "canopy_dark": "#cbbb98",
+        "paper": "#efe6cf",
+        "ink": "#1c1a22",
+        "wax": "#a3241e",
+        "brass": "#c9a23a",
+        "candle": "#f4efe2",
+        "halberd": "#b9bec4",
+        "canopy_back": "#7a1f22",
+        "tasas_most": 5,
+        "jar": "#8a4f32"
       }
     }
   },
@@ -3148,9 +3188,10 @@
       "Small box figures in plain cotton clothes of the period, for scale. No pallets, no coat hangers, no modern objects, nothing growing indoors.",
       "No text or lettering anywhere."
     ],
-    "task": null,
-    "url": null,
-    "recorded": null,
-    "approved": null
+    "task": "ba22364b-6f85-448d-a617-09083616a9fc",
+    "url": "https://edit.comfyonline.app/result/4487781a-f522-4e83-8645-a78c5441ec47.jpg",
+    "recorded": "2026-12-21",
+    "approved": "2026-12-21",
+    "approved_for": "Approved with fixes (Daniel, 2026-12-21: \"approve with fixes, build the halls in blocks\"). A target for the Cabildo's chamber (the long table under a dark cloth, high-backed chairs, the clerk's desk with ledger and inkwell, a plain cross on the whitewash, the town chest with three locks, a bench of townsmen waiting), the Governor's hall (a dais with a carved chair under a cloth canopy, a table with papers and a seal, the Cross of Burgundy on a pole, two guards with morion and halberd, an iron-bound strongbox, a bench of petitioners), the apothecary and the dyer as drawn. The fixes, in blocks: the tobacco rolls dark brown twists, not sticks like firewood, with loose greenish-brown leaf on the table; the forge's one leather bellows on a frame beside the hearth, not two loose on the floor, a bigger anvil with a smith at it, and a rack of finished hoes and machetes; the money chest in every working room (\"keep the chest\"). Not the faces (the block people are faceless). Not for show on a stream as a picture."
   }
 }

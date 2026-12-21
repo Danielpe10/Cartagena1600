@@ -1281,6 +1281,17 @@ def _rates(rates: Any) -> List[dict]:
     return out
 
 
+_HALL_SPRITE = {"cabildo": "cabildo", "gobernador": "casa_gobierno"}
+
+
+def _hall_home(which: str) -> Optional[List[int]]:
+    """Where the hall stands in the city, for the way back out: the middle of its landmark's sprite."""
+    for p in _placements():
+        if p.get("landmark") and str(p.get("sprite", "")).startswith(_HALL_SPRITE[which]):
+            return [int(p["c"] + p.get("w", 1) // 2), int(p["r"] + p.get("d", 1) // 2)]
+    return list(city_map.PALACE_COORD) if which == "gobernador" else None
+
+
 def _hall(tl: dict, which: str) -> dict:
     """The Cabildo or the Governor's hall as the inside of a building shows it (plan D): read from the turn log's
     `cabildo`, `governor` and `residencia` and nothing else (tests/view/test_hall_room.py)."""
@@ -1294,7 +1305,10 @@ def _hall(tl: dict, which: str) -> dict:
         tasas = [{"good": g, "name": cerebro.GOOD_ES.get(g, str(g).replace("_", " ")),
                   "cap": round(float((t or {}).get("cap") or 0), 2), "until": (t or {}).get("until")}
                  for g, t in sorted((c.get("tasas") or {}).items())]
-        return {"turn": turn, "hall": "cabildo", "name": "Cabildo", "seats": seats,
+        arche = {x.get("name"): str(x.get("archetype") or "") for x in tl.get("agents") or []}
+        kinds = {h: cerebro.SPRITE_KIND.get(arche.get(h, ""), "mercader")
+                 for h in [d["house"] for d in seats] + list(c.get("candidates") or [])}
+        return {"turn": turn, "hall": "cabildo", "name": "Cabildo", "seats": seats, "kinds": kinds,
                 "term_from": c.get("term_from"), "next_election": c.get("next_election"),
                 "candidates": sorted(c.get("candidates") or []), "last_result": votes,
                 "motions": len(c.get("motions") or []), "tasas": tasas}
@@ -1327,7 +1341,9 @@ def spectate_hall(which: str):
     if sim is None or not sim.log:
         return jsonify({"error": "La partida no ha empezado"}), 503
     with _step_lock:
-        return jsonify(_hall(sim.log[-1], which))
+        out = _hall(sim.log[-1], which)
+    out["home"] = _hall_home(which)
+    return jsonify(out)
 
 
 @bp.route("/api/spectate/house/<hid>")

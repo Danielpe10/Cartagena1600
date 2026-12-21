@@ -59,3 +59,39 @@ def test_an_elected_cabildo_reads_back():
     assert cab["last_result"][0] == {"house": "Tejar de Turbaco", "votes": 14}
     assert cab["tasas"] == [{"good": "fresh_fish", "name": cab["tasas"][0]["name"], "cap": 2.75, "until": 17}]
     assert cab["tasas"][0]["name"] != "fresh_fish"                                    # named in Spanish
+
+
+def test_a_seat_holder_wears_his_house_kind():
+    from c1600.server import spectate
+    cerebro = spectate.cerebro                                                          # the kinds the server uses (a view test reads the brain only through it)
+    tl = {"turn": 9, "agents": [{"name": "Trapiche Hernández", "archetype": "hacendado"}],
+          "cabildo": {"seats": {"Trapiche Hernández": "alcalde", "Casa Nadie": "regidor"}, "candidates": []}}
+    cab = spectate._hall(tl, "cabildo")
+    assert cab["kinds"]["Trapiche Hernández"] == cerebro.SPRITE_KIND.get("hacendado", "mercader")
+    assert cab["kinds"]["Casa Nadie"] == "mercader"                                   # a house the log does not name: the default
+
+
+def test_each_hall_has_a_way_back(world):
+    _, holder, c = world
+    if not holder["sim"].log:
+        holder["sim"].run_turn()
+    for which in ("cabildo", "gobernador"):
+        home = c.get("/api/spectate/hall/" + which).get_json()["home"]
+        assert home is None or (len(home) == 2 and all(isinstance(v, int) for v in home))
+
+
+def test_the_page_draws_both_halls_from_their_data():
+    """The 3D page has a room for each hall, and the counts it draws come from the look data (props.room.halls)."""
+    import json
+    import pathlib
+    from c1600 import ROOT as root
+    ROOT = pathlib.Path(root)
+    vox = json.loads((ROOT / "studio" / "voxels.json").read_text(encoding="utf-8"))
+    room = vox["props"]["room"]
+    assert room["kinds"]["hall"]["wall"] in room["walls"] and room["kinds"]["hall"]["floor"] in room["floors"]
+    H = room["halls"]
+    assert H["chairs"]["alcalde"] >= 1 and H["chairs"]["regidor"] >= 1
+    assert all(k in vox["people"] for k in H["petitioners"] + [H["clerk"], "gobernador", "soldado"])
+    js = (ROOT / "static" / "vista3d" / "main.js").read_text(encoding="utf-8")
+    for key in ("'hall:cabildo'", "'hall:gobernador'", "/api/spectate/hall/"):
+        assert key in js
