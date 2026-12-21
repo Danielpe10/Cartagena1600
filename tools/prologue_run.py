@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""tools/prologue_run.py -- watch a season open in the console (docs/PROLOGUE_1585.md, step P3).
+"""tools/prologue_run.py -- watch a season open in the console (docs/world/PROLOGUE_1585.md, step P3).
 
 Plays the prologue of 1585 with the rule-driven city (ten turns, 1 Oct 1585 to 15 Feb 1586),
 printing each turn's date, its news and the price of food that keeps; then the raid and the

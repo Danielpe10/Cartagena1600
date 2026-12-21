@@ -2,10 +2,10 @@
 
 E20: contentment is what a class got against its basket. Before, only the shortfall at the counter
 was set against the basket, so a good priced out of reach still scored as partly filled (wine at
-turn 40: 0 of 5.79 bought, scored 43%; docs/reviews/2026-12-03_c16-tracer_smuggle-and-happiness.md).
+turn 40: 0 of 5.79 bought, scored 43%; docs/archive/reviews/2026-12/2026-12-03_c16-tracer_smuggle-and-happiness.md).
 
 E18: interest is simple, on the principal still owed. Before, a house that paid nothing owed
-interest on its interest (docs/reviews/2026-12-04_c16-bridge_debt-against-weekly-income.md)."""
+interest on its interest (docs/archive/reviews/2026-12/2026-12-04_c16-bridge_debt-against-weekly-income.md)."""
 import os
 import sys
 

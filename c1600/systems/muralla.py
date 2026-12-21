@@ -1,9 +1,9 @@
 # -*- coding: utf-8 -*-
 """c1600/systems/muralla.py -- the wall by auction (remate): the contracts slice, step D.
 
-Design: docs/CONSTRUCTION_ECONOMY_REVIEW.md (branch art-ashes) §5a (remate, por administración) and
-docs/GAME_CONCEPT.md (branch human-seat) §6 (the wall as a public work); plan:
-docs/HANDOFF_2026-12-04_ashes_and_construction.md (branch art-ashes), "The next build" D.
+Design: docs/core/CONSTRUCTION_ECONOMY_REVIEW.md (branch art-ashes) §5a (remate, por administración) and
+docs/world/GAME_CONCEPT.md (branch human-seat) §6 (the wall as a public work); plan:
+docs/archive/HANDOFF_2026-12-04_ashes_and_construction.md (branch art-ashes), "The next build" D.
 
 The Governor's muralla line is config.MURALLA_STRETCHES stretches (lienzos). Each
 stretch is a work in the book of works (obras.WorksBook, kind "public"): it takes

@@ -1,4 +1,4 @@
-"""The estates and the bodegas (rulings E68-E70, 2026-12-21; docs/reviews/2026-12-21_c16-tracer_plantations.md):
+"""The estates and the bodegas (rulings E68-E70, 2026-12-21; docs/archive/reviews/2026-12/2026-12-21_c16-tracer_plantations.md):
 a farm's hiring counts its house's stock in the bodegas; a defaulting tenant's goods go to the bodega's owner,
 who sells them; the fleet buys the export goods for the run home (retornos)."""
 import os

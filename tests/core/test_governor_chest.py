@@ -1,5 +1,5 @@
 """The Governor's chest: one yardstick for how he spends and how the residencia judges him
-(docs/UNITS_AND_TIME.md, row 2). Before, he saved against four turns of tax while the
+(docs/core/UNITS_AND_TIME.md, row 2). Before, he saved against four turns of tax while the
 residencia counted turns of spending, and sat in austerity with a chest it called idle."""
 import os
 import sys

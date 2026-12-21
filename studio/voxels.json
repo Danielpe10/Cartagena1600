@@ -1,5 +1,5 @@
 {
-  "about": "The 3D view's look as data (docs/VISTA_3D_PLAN.md). static/vista3d/main.js reads it through /api/spectate/voxels. Change the look here, not in code. Stage 1: plain boxes, colours by zone and kind; the concept picture was approved on 2026-12-15 for buildings and light only (see concept.approved_for), and its palette has not been taken yet, so every colour here is still a placeholder.",
+  "about": "The 3D view's look as data (docs/view/VISTA_3D_PLAN.md). static/vista3d/main.js reads it through /api/spectate/voxels. Change the look here, not in code. Stage 1: plain boxes, colours by zone and kind; the concept picture was approved on 2026-12-15 for buildings and light only (see concept.approved_for), and its palette has not been taken yet, so every colour here is still a placeholder.",
   "approved": "2026-12-15",
   "stage": 1,
   "scale": {
@@ -968,7 +968,8 @@
   },
   "trees": {
     "trunk": "#6b4a2a",
-    "leaves": "#55893c"
+    "leaves": "#2f5e2a",
+    "about": "Daniel, 2026-12-21 (B3): the trees stand out from the garden ground. Leaves #55893c against the garden's #5f8f3f stood out by only 1.09:1; #2f5e2a stands out by about 2:1 from gardens and 2.3:1 from grass."
   },
   "props": {
     "about": "Things on a square that are not houses (kinds.rules -> shape). Sizes in blocks. The height comes from the 2D sprite, held between min_blocks and max_blocks. Placeholder colours, like the rest.",
@@ -1083,7 +1084,7 @@
       "pink": "#e0a98c"
     },
     "cathedral": {
-      "about": "The cathedral, second cut (Daniel, 2026-12-16: closer to the 2D picture), read off static/buildings/catedral_*.png: ochre plaster between grey stone piers on a red base course, a pale carved portal in three tiers, a tile gable, and a tower standing beside the front. The rule says which: 'tower' (dome: finished, cream, under a dome; open: one stage of bells and no top; stub: a stump; merlon; balustrade), 'roof' (broken: the front half open to the sky; rafters: still in frame), 'bare' (stone not yet plastered), 'scaffold', 'basilica' (the great church in stone: a high nave between two aisles, a rose window, three doors, steps), 'works' (walls going up, columns standing). Since the check against the sprites the same day it also carries the parish churches that are built like it: 'walls' and 'base' name the plaster, 'plain' gives a plain door under a cross, 'rose' a smaller portal under a round window, 'piers': false leaves the piers off, 'back' puts the tower at the far end, tower 'cap' is a parish tower under four slopes of tile ('towerWalls' its colour), 'cross' a great cross on a merlon tower.",
+      "about": "The cathedral, second cut (Daniel, 2026-12-16: closer to the 2D picture), read off static/buildings/catedral_*.png: ochre plaster between grey stone piers on a red base course, a pale carved portal in three tiers, a tile gable, and a tower standing beside the front. The rule says which: 'tower' (dome: finished, cream, under a dome; open: one stage of bells and no top; stub: a stump; merlon; balustrade), 'roof' (broken: the front half open to the sky; rafters: still in frame), 'bare' (stone not yet plastered), 'scaffold', 'basilica' (the great church in stone: a high nave between two aisles, a rose window, three doors, steps), 'works' (walls going up, columns standing). Since the check against the sprites the same day it also carries the parish churches that are built like it: 'walls' and 'base' name the plaster, 'plain' gives a plain door under a cross, 'rose' a smaller portal under a round window, 'piers': false leaves the piers off, 'back' puts the tower at the far end, tower 'cap' is a parish tower under four slopes of tile ('towerWalls' its colour), 'cross' a great cross on a merlon tower. 'burnt' (Daniel, 2026-12-21, on the 1586 cathedral: 'big hole but almost intact in colour'): when the roof is 'broken' every colour but the dark ones goes 'walls' of the way to soot (0.65, a little past a ruin's plain wall, props.ruin.burn.was 0.6), the tiles 'roof' of the way, and the broken wall's steps and the cut edges are charred ('edge').",
       "plaster": "#d9a85c",
       "base": "#b86f3f",
       "stone": "#a9a08c",
@@ -1098,7 +1099,12 @@
       "paving": "#c9bfa6",
       "white": "#f1ebdc",
       "pink": "#e0a98c",
-      "sooty": "#8a7a62"
+      "sooty": "#8a7a62",
+      "burnt": {
+        "walls": 0.65,
+        "roof": 0.75,
+        "edge": 1.0
+      }
     },
     "civic": {
       "about": "Houses of government and of the Crown, second cut (Daniel, 2026-12-16: the first looked sloppy), each read off its sprite in static/buildings/. Two floors under tile. The rule says what it has: 'walls' (white, cream or stone_wall), 'arcade' (a hollow walk behind arches on pillars; 'pillars' names their colour), 'loggia' (arches on the upper floor too; 'rail' for a wooden rail in them), 'gallery' (a wooden gallery on posts over the arcade), 'hip' (a hip roof, else a gable), 'balconies' (boxes: two closed wooden ones under tile; each: one to a window), 'portal' (the door in a stone frame), 'bars', 'arms', 'flag', 'dormer', 'bellgable', 'belfry'.",
@@ -1247,7 +1253,7 @@
       "max_blocks": 10
     },
     "stall": {
-      "about": "A market stall (plan step 2.4: the plaza's centre must read as open): an awning of cloth on four posts, open all round, a counter with wares. The cloth is one of kit.cloth by the place's hash; 'goods' lists the wares' colours by the stall's kind (the word after puesto_).",
+      "about": "A market stall (plan step 2.4: the plaza's centre must read as open): an awning of cloth on four posts, open all round, a counter with wares. The cloth is one of kit.cloth by the place's hash; 'goods' lists the wares' colours by the stall's kind (the word after puesto_). 'thatch_share' (Daniel, 2026-12-21, B3: 'thatch or cloth: both'): this share of the stalls, by the place's hash, is roofed in thatch (roofs.thatch), thicker, with a ragged fringe of straw.",
       "post": "#6b4a2a",
       "counter": "#8a6a44",
       "basket": "#b8935a",
@@ -1275,7 +1281,8 @@
           "#8a6a44",
           "#b5432e"
         ]
-      }
+      },
+      "thatch_share": 0.35
     },
     "sacks": {
       "about": "Loose goods that stood as plain cubes: sacks in a heap; with 'bales' on the rule, bound bales; with 'hay', a rick on its pole.",
@@ -1359,7 +1366,7 @@
     }
   },
   "kit": {
-    "about": "Stage 2 of docs/VISTA_3D_PLAN.md: the building kit. An ordinary house (a 'lime' body in kinds.rules) takes its looks from the first entry of 'houses' whose prefix matches its sprite id: 'walls' names a palette, 'door' a door, 'windows' how many beside the door on each side at most, 'balcony' none, short or long (two-storey houses only), 'wing' the share of such houses built with a lower wing at one end, 'chimney' a stack. The choice among a palette's colours, and whether a house has its wing, comes from a hash of its sprite and place: varied along a street, the same every run. Colours are placeholders until Daniel approves the contact sheet; the concept picture (approved for buildings and light) asks for ochre, pale blue, rose and beige on the larger houses, dark wooden balconies on brackets, tall dark doors and roof courses in two tones. Pale blue and rose walls stay (Daniel, 2026-12-15, after the studio QA doubted them for 1600). 'inset' is how far a house stands in from its plot, in picture tiles; 'roof_tones' are the shades a roof may take, chosen by the same hash, so neighbours' roofs are told apart. 'shared_inset' (plan B4; studio QA of step 2.4: roofs met): on a side its plot shares with another building, a house stands this far in from its plot, against 'inset' on its street sides; two neighbours then stand 2 x shared_inset apart and a strip of wall shows between their roofs from the city's camera.",
+    "about": "Stage 2 of docs/view/VISTA_3D_PLAN.md: the building kit. An ordinary house (a 'lime' body in kinds.rules) takes its looks from the first entry of 'houses' whose prefix matches its sprite id: 'walls' names a palette, 'door' a door, 'windows' how many beside the door on each side at most, 'balcony' none, short or long (two-storey houses only), 'wing' the share of such houses built with a lower wing at one end, 'chimney' a stack. The choice among a palette's colours, and whether a house has its wing, comes from a hash of its sprite and place: varied along a street, the same every run. Colours are placeholders until Daniel approves the contact sheet; the concept picture (approved for buildings and light) asks for ochre, pale blue, rose and beige on the larger houses, dark wooden balconies on brackets, tall dark doors and roof courses in two tones. Pale blue and rose walls stay (Daniel, 2026-12-15, after the studio QA doubted them for 1600). 'inset' is how far a house stands in from its plot, in picture tiles; 'roof_tones' are the shades a roof may take, chosen by the same hash, so neighbours' roofs are told apart. 'shared_inset' (plan B4; studio QA of step 2.4: roofs met): on a side its plot shares with another building, a house stands this far in from its plot, against 'inset' on its street sides; two neighbours then stand 2 x shared_inset apart and a strip of wall shows between their roofs from the city's camera.",
     "palettes": {
       "town": [
         "#f1ead8",
@@ -1549,7 +1556,7 @@
     "sun": "#fff2d6",
     "ambient": "#8fa6b8",
     "shadows": {
-      "about": "The sun and the buildings do not move, so the city's shadow is drawn once and again only when the map changes ('redraw': 'once'). Measured 2026-12-15 on an integrated graphics chip (docs/VISTA_3D_PLAN.md, section 13): redrawing it every frame took about a third of the frame time and caused stutters of 200 to 300 ms. People then cast no real shadow; each gets a dark patch under the feet: 'size' is its width as a share of a person's height, 'core' the share of its radius that is fully dark before it fades to nothing at the edge, and 'color' is the blue-grey of the city's own shadows (studio QA, 2026-12-15: the first disc was hard-edged and warm grey, unlike every other shadow). 'redraw': 'frame' gives the old behaviour (real shadows for people, every frame).",
+      "about": "The sun and the buildings do not move, so the city's shadow is drawn once and again only when the map changes ('redraw': 'once'). Measured 2026-12-15 on an integrated graphics chip (docs/view/VISTA_3D_PLAN.md, section 13): redrawing it every frame took about a third of the frame time and caused stutters of 200 to 300 ms. People then cast no real shadow; each gets a dark patch under the feet: 'size' is its width as a share of a person's height, 'core' the share of its radius that is fully dark before it fades to nothing at the edge, and 'color' is the blue-grey of the city's own shadows (studio QA, 2026-12-15: the first disc was hard-edged and warm grey, unlike every other shadow). 'redraw': 'frame' gives the old behaviour (real shadows for people, every frame).",
       "redraw": "once",
       "blob": {
         "color": "#33291f",
@@ -1604,7 +1611,7 @@
       "px": 4
     },
     "sunset": {
-      "about": "Long shadows at sunset (docs/VISTA_PLAN.md, B7). All day the sun stands at 'sun_dir', the approved light. From 'from' of the turn's day to 'to' (dusk) it sinks toward 'dir' and its light warms toward 'sun', its strength going to 'power_share' of the day's; the city's shadow, drawn once for speed, is drawn again at each of 'steps' steps. Under the rainy light only 'rainy' of the warmth comes through. 'off': true keeps the day's sun all day. Studio QA of B7, 2026-12-18, finding 2: at 6 steps each one changed half the picture in a frame, and at the stream's pace the evening flickered; 30 steps cost no frame over 17 ms in the whole-city view on the laptop's own chip (60 began to drop frames).",
+      "about": "Long shadows at sunset (docs/view/VISTA_PLAN.md, B7). All day the sun stands at 'sun_dir', the approved light. From 'from' of the turn's day to 'to' (dusk) it sinks toward 'dir' and its light warms toward 'sun', its strength going to 'power_share' of the day's; the city's shadow, drawn once for speed, is drawn again at each of 'steps' steps. Under the rainy light only 'rainy' of the warmth comes through. 'off': true keeps the day's sun all day. Studio QA of B7, 2026-12-18, finding 2: at 6 steps each one changed half the picture in a frame, and at the stream's pace the evening flickered; 30 steps cost no frame over 17 ms in the whole-city view on the laptop's own chip (60 began to drop frames).",
       "from": 0.6,
       "to": 0.78,
       "dir": [
@@ -1619,7 +1626,7 @@
     }
   },
   "concept": {
-    "about": "Stage 0 of docs/VISTA_3D_PLAN.md: one concept picture that sets the 3D look (palette, materials, dress). Compiled by tools/voxel/concept.py emit from the fields below; never written by hand (studio hard rule). Image 1 is our own stage-1 city (art_raw/reference/vista3d_reference.png, cropped from Daniel's screenshot of 2026-12-14, turn 89, real map), so the model keeps our camera and our layout.",
+    "about": "Stage 0 of docs/view/VISTA_3D_PLAN.md: one concept picture that sets the 3D look (palette, materials, dress). Compiled by tools/voxel/concept.py emit from the fields below; never written by hand (studio hard rule). Image 1 is our own stage-1 city (art_raw/reference/vista3d_reference.png, cropped from Daniel's screenshot of 2026-12-14, turn 89, real map), so the model keeps our camera and our layout.",
     "model": "nano-banana-pro",
     "resolution": "2K",
     "aspect_ratio": "16:9",
@@ -1642,7 +1649,7 @@
     "url": "https://edit.comfyonline.app/result/daf7fda0-1763-4a46-b737-d6c8e2b1bdf1.jpg",
     "recorded": "2026-12-14",
     "approved": "2026-12-15",
-    "approved_for": "Buildings and light only (Daniel, 2026-12-15): house colours, the balcony-and-door house, roofs, light and ground tone. Not a target for landmarks, the wall and harbour, poor housing or people: each needs its own picture (docs/reviews/2026-12-15_studio-qa_vista3d-stage1.md).",
+    "approved_for": "Buildings and light only (Daniel, 2026-12-15): house colours, the balcony-and-door house, roofs, light and ground tone. Not a target for landmarks, the wall and harbour, poor housing or people: each needs its own picture (docs/archive/reviews/2026-12/2026-12-15_studio-qa_vista3d-stage1.md).",
     "rejected": [],
     "palette_taken": {
       "date": "2026-12-16",
@@ -1715,7 +1722,7 @@
           "#e0d5ba"
         ]
       },
-      "kept": "Leaves (top face within dE 3.3 of the concept's under the new light). Plot, ochre and rose walls: each waits on a ruling of Daniel's (docs/reviews/2026-12-16_studio-qa_vista3d-palette.md, 'For Daniel to rule on', 2 and 5).",
+      "kept": "Leaves (top face within dE 3.3 of the concept's under the new light). Plot, ochre and rose walls: each waits on a ruling of Daniel's (docs/archive/reviews/2026-12/2026-12-16_studio-qa_vista3d-palette.md, 'For Daniel to rule on', 2 and 5).",
       "street": "Daniel, 2026-12-17: one cream for street and plaza, as the concept has it (studio QA's ruling 1). The street takes the plaza's own colour, so the two render alike. Overruled by Daniel later the same day (\"streets should be more like dirt roads\"): street, gate and avenue (ground 1, 14, 15) are one packed-earth tone, #c2a074, approved by him the same day; the plaza keeps the cream. See concept.dirt_streets."
     },
     "dirt_streets": {
@@ -1736,7 +1743,7 @@
     }
   },
   "concept_people": {
-    "about": "The people's concept picture (docs/VISTA_PLAN.md, B1; question 6, people first). Second request: a line-up of every kind on the plaza paving, drawn new, with the approved city concept as the one reference for colours, light and blocks. Daniel's rulings of 2026-12-18 for it: governor navy, landowner's breeches grey, smuggler's hat olive (changed in 'people' the same day); enslaved Africans may look enslaved, and there are free working men of colour (libertos) beside them. The far-off check is made by shrinking the result, not asked of the model. First request rejected (see 'rejected').",
+    "about": "The people's concept picture (docs/view/VISTA_PLAN.md, B1; question 6, people first). Second request: a line-up of every kind on the plaza paving, drawn new, with the approved city concept as the one reference for colours, light and blocks. Daniel's rulings of 2026-12-18 for it: governor navy, landowner's breeches grey, smuggler's hat olive (changed in 'people' the same day); enslaved Africans may look enslaved, and there are free working men of colour (libertos) beside them. The far-off check is made by shrinking the result, not asked of the model. First request rejected (see 'rejected').",
     "model": "nano-banana-pro",
     "resolution": "2K",
     "aspect_ratio": "16:9",
@@ -1765,11 +1772,11 @@
       {
         "task": "411a3efe-6105-4c9f-817b-0f3d9f06816b",
         "url": "https://edit.comfyonline.app/result/84b8b22f-7a0f-46c2-9089-cd838b457ec1.jpg",
-        "why": "studio QA REDO (docs/reviews/2026-12-18_studio-qa_vista3d-people-concept.md): half the crowd carried over from image 1, the African figures alone half-dressed and dark-skinned, no friar, child and governor out of period; Daniel 2026-12-18: send a second request",
+        "why": "studio QA REDO (docs/archive/reviews/2026-12/2026-12-18_studio-qa_vista3d-people-concept.md): half the crowd carried over from image 1, the African figures alone half-dressed and dark-skinned, no friar, child and governor out of period; Daniel 2026-12-18: send a second request",
         "at": "2026-12-18"
       }
     ],
-    "approved_for": "Approved with studio QA's notes (Daniel, 2026-12-18; docs/reviews/2026-12-18_studio-qa_vista3d-people-concept-2.md): copy each kind's outline and two or three main colours, measured on the sunlit side; the merchant stays lighter than the governor; the craftsman and the townsman apart by lightness; the labourer keeps darker breeches; skin is drawn from 'people.skin' for every kind, never from this picture; free men of colour are built from the vendor, not the boatman. Not for show on a stream as a picture."
+    "approved_for": "Approved with studio QA's notes (Daniel, 2026-12-18; docs/archive/reviews/2026-12/2026-12-18_studio-qa_vista3d-people-concept-2.md): copy each kind's outline and two or three main colours, measured on the sunlit side; the merchant stays lighter than the governor; the craftsman and the townsman apart by lightness; the labourer keeps darker breeches; skin is drawn from 'people.skin' for every kind, never from this picture; free men of colour are built from the vendor, not the boatman. Not for show on a stream as a picture."
   },
   "concept_maria": {
     "about": "María Mulata in blocks (plan B1): the notable of the Plaza de Mercaderes, an original figure in the spirit of the Cartagena painting Daniel showed (E. Grau Araújo), designed and approved for the 2D view on 2026-12-02 (tools/art/assets.json, maria_mulata). Daniel, 2026-12-18, of the approved line-up: \"we're only missing her\". Image 1 is the approved line-up, for the style; image 2 her approved 2D sprite, for her dress and colours. The painting itself is not sent.",
@@ -1797,7 +1804,7 @@
     "recorded": "2026-12-18",
     "approved": "2026-12-18",
     "rejected": [],
-    "approved_for": "Approved with fixes (Daniel, 2026-12-18; docs/reviews/2026-12-18_studio-qa_vista3d-maria-concept.md). The code version: papaya, not watermelon, in her basket with the red flowers; the line-up's face with a closed smile and no teeth showing; the jug held at her hip against the dress; the dress white (#f4f0e6), not the picture's cream, so she stands off the paving; her skin fixed in her own entry (the 2D #a35837), not left to the name hash; hair pulled back in a bun. Copy her outline and five or six colours only. Not for show on a stream as a picture."
+    "approved_for": "Approved with fixes (Daniel, 2026-12-18; docs/archive/reviews/2026-12/2026-12-18_studio-qa_vista3d-maria-concept.md). The code version: papaya, not watermelon, in her basket with the red flowers; the line-up's face with a closed smile and no teeth showing; the jug held at her hip against the dress; the dress white (#f4f0e6), not the picture's cream, so she stands off the paving; her skin fixed in her own entry (the 2D #a35837), not left to the name hash; hair pulled back in a bun. Copy her outline and five or six colours only. Not for show on a stream as a picture."
   },
   "camera": {
     "about": "The follow camera (plan step 2.5; key c, or ?follow=1). 'distance' is how far the eye stands from the one it follows, in picture tiles; 'height' how high it looks from (0 is level, 1.15 is the city view's angle); 'dwell_s' how long it stays with one speaker before it may go to the next; 'ease' how quickly it keeps up with one who walks; 'bubble_s' how long a spoken line stays up. It glides to the next one however far (Daniel, 2026-12-16): at 'glide_speed' tiles a second, in no less than 'glide_min_s' and no more than 'glide_max_s' seconds, rising on the way by 'glide_lift' of the distance, at most 'glide_lift_max' tiles, so that a long move is a flight over the city and not a rush along the street. The stay and the line's time count from when it arrives. Labels: a bubble that would land on another is lifted above it by at most 'label_lift' pixels, its pointer drawn longer; with no room it waits its turn, its time held, for at most 'label_wait' seconds. A money number waits at most 'coin_wait' seconds for a clear place before it is dropped. Moods (studio QA of A1, finding 4; Daniel, 2026-12-18): a speaker's mood shows over the head for 'mood_s' seconds, as the isometric page's mark; 'moods' gives each mood its mark and colour, the isometric page's own. 'help_s': the help line at the picture's foot goes after this many seconds, and h brings it back (finding 8). Line of sight (plan B5; step 2.5 QA, finding 2): when the followed head and chest are both hidden from the eye by a building or a tree for 'sight.wait_s', the eye swings round the person at the same distance, by the smallest turn ('turns', degrees either way) or rise ('rises', degrees up; a degree of rise costs one and a half of turn) that clears the line and leaves the eye at least 'room' tiles from any building, over 'swing_s'; an eye closer than 'room' to a building (a roof at arm's length fills the picture) counts as hidden; then it waits 'rest_s' before it looks again. Not during a glide, nor while the hand turns the view. While following, right-drag does not move the view. After a swing that rose, once the person has been in clear sight for 'sight.settle_s', the eye swings back down to the street view's angle ('height'), or halfway if only that is clear, over 'sight.settle_swing_s' (studio QA of B5, 2026-12-18: every rise was kept and the eye climbed to about 56 degrees in four minutes). The hand's own angle is kept.",
@@ -1868,7 +1875,7 @@
     }
   },
   "notables": {
-    "about": "The notables' lines in the 3D view (docs/VISTA_PLAN.md, A2; studio QA, 2026-12-17: the rule knew day from night and nothing more, so 'Buenas tardes' could be said only in the morning). A line tagged with an hour in the world file (studio/maps/*.world.json, notables) may start only inside that hour's window, given as shares of the turn's day [from, to], and is down by its end; an untagged line's window is the whole daylight, 0.08 to dusk (0.78). As before, at least half the line (camera.bubble_s), but never more than 55% of its window, must fit before the window ends. 'retry_s' is how often a notable standing still looks again for a line that fits: at the stream's pace a window to start one in is a second or two long. 'mood': the mood mark a notable's line shows (camera.moods), while the line is up.",
+    "about": "The notables' lines in the 3D view (docs/view/VISTA_PLAN.md, A2; studio QA, 2026-12-17: the rule knew day from night and nothing more, so 'Buenas tardes' could be said only in the morning). A line tagged with an hour in the world file (studio/maps/*.world.json, notables) may start only inside that hour's window, given as shares of the turn's day [from, to], and is down by its end; an untagged line's window is the whole daylight, 0.08 to dusk (0.78). As before, at least half the line (camera.bubble_s), but never more than 55% of its window, must fit before the window ends. 'retry_s' is how often a notable standing still looks again for a line that fits: at the stream's pace a window to start one in is a second or two long. 'mood': the mood mark a notable's line shows (camera.moods), while the line is up.",
     "hours": {
       "mañana": [
         0.08,
@@ -1887,7 +1894,7 @@
     "mood": "contento"
   },
   "weather": {
-    "about": "Rain and waves in the 3D view, after the 2D stream view's effects (docs/FX_PLAN.md stages 1 and 4): the same wind and the same squalls from the state's weather. 'rain': 'streaks' is how many fall at a full squall; 'color' and 'opacity' their look; 'length' a streak's length and 'fall' how many times a second one falls the height of the rain, both as shares of that height; 'slant' how far they lean in still air and 'slant_wind' how much more in a full wind; 'box_max' the widest the rain is drawn round what the eye looks at, in tiles; 'grey_from' the strength from which a squall brings the rainy light; 'hurry' how much faster people walk in a full squall. 'waves': 'glints' is how many glints lie on the water round what the eye looks at, in a square of between 'box_min' and 'box_max' tiles by how far the eye stands; 'color', 'opacity', 'width' their look; 'period_s' how long one lasts; 'drift' how far it travels downwind in that time, in tiles. Placeholders until Daniel approves them. 'night' (the 2D view's night): it falls from 'fall' to 'full' as shares of the turn's day and lifts by 'dawn' of the next; 'sky', 'fog', 'moon', 'ambient', 'moon_power', 'sky_power' are the light at full night; 'lamp' the colour of a lit window or lantern; 'lit_share' the share of houses with someone home. 'pool' is the strength of the light a window or lantern throws on the ground, 'pool_window' and 'pool_lantern' its width in tiles. In 'rain', 'go_in' is the share of the townsfolk who go indoors in a full squall, 'splashes' how many drops show landing at once and 'splash' their width in tiles. 'movers': 'bob' is how far a ship rises and falls on the swell, in tiles; 'lean' how far a tree's top leans in still air and 'lean_wind' how much more in a full wind, as shares of its height. 'clouds' (cloud shadows): 'count' clouds in every 'span' tiles each way (few: most of the town in sun); 'strength' how much one darkens what is under it; they travel at 'speed' tiles a second in still air and 'speed_wind' more in a full wind. In 'night', 'door_lights' names the buildings with a lantern by the door and 'torches' the things with a torch; each gate has one once the wall stands. After studio QA (2026-12-16): in 'rain', 'height_max' is the tallest the rain is drawn, in tiles, and 'build_s' the seconds a squall takes to build or die in the view; 'sound.volume' is the ambience's level here, 0 to 1 (the 2D view's is 0.6, under its music; here there is no music).",
+    "about": "Rain and waves in the 3D view, after the 2D stream view's effects (docs/view/FX_PLAN.md stages 1 and 4): the same wind and the same squalls from the state's weather. 'rain': 'streaks' is how many fall at a full squall; 'color' and 'opacity' their look; 'length' a streak's length and 'fall' how many times a second one falls the height of the rain, both as shares of that height; 'slant' how far they lean in still air and 'slant_wind' how much more in a full wind; 'box_max' the widest the rain is drawn round what the eye looks at, in tiles; 'grey_from' the strength from which a squall brings the rainy light; 'hurry' how much faster people walk in a full squall. 'waves': 'glints' is how many glints lie on the water round what the eye looks at, in a square of between 'box_min' and 'box_max' tiles by how far the eye stands; 'color', 'opacity', 'width' their look; 'period_s' how long one lasts; 'drift' how far it travels downwind in that time, in tiles. Placeholders until Daniel approves them. 'night' (the 2D view's night): it falls from 'fall' to 'full' as shares of the turn's day and lifts by 'dawn' of the next; 'sky', 'fog', 'moon', 'ambient', 'moon_power', 'sky_power' are the light at full night; 'lamp' the colour of a lit window or lantern; 'lit_share' the share of houses with someone home. 'pool' is the strength of the light a window or lantern throws on the ground, 'pool_window' and 'pool_lantern' its width in tiles. In 'rain', 'go_in' is the share of the townsfolk who go indoors in a full squall, 'splashes' how many drops show landing at once and 'splash' their width in tiles. 'movers': 'bob' is how far a ship rises and falls on the swell, in tiles; 'lean' how far a tree's top leans in still air and 'lean_wind' how much more in a full wind, as shares of its height. 'clouds' (cloud shadows): 'count' clouds in every 'span' tiles each way (few: most of the town in sun); 'strength' how much one darkens what is under it; they travel at 'speed' tiles a second in still air and 'speed_wind' more in a full wind. In 'night', 'door_lights' names the buildings with a lantern by the door and 'torches' the things with a torch; each gate has one once the wall stands. After studio QA (2026-12-16): in 'rain', 'height_max' is the tallest the rain is drawn, in tiles, and 'build_s' the seconds a squall takes to build or die in the view; 'sound.volume' is the ambience's level here, 0 to 1 (the 2D view's is 0.6, under its music; here there is no music).",
     "rain": {
       "streaks": 1800,
       "color": "#dfe8f2",
@@ -1933,7 +1940,8 @@
       "pool_window": 1.1,
       "pool_lantern": 2.2,
       "door_lights": "^(taberna|posada|meson|cabildo|aduana|hospital|convento|portales|bodega)",
-      "torches": "^(muelle|garita)"
+      "torches": "^(muelle|garita)",
+      "shadow": 0.25
     },
     "movers": {
       "bob": 0.05,
@@ -1969,7 +1977,7 @@
       ]
     },
     "smoke": {
-      "about": "Smoke and building crews in the 3D view (docs/VISTA_PLAN.md, A3), after the isometric view's (docs/FX_PLAN.md, stage 2); which houses smoke and which works are busy comes from the turn's state, never from here. A puff is a block that grows from the roof as it rises and shrinks away at the end. 'max' is the most chimney puffs at once and 'ash_max' the most from smouldering ruins; 'near' how far, in tiles, a roof may be from the house whose fire it shows; 'rise' how fast a puff climbs, tiles a second; 'drift' how fast it goes downwind in still air and 'drift_wind' how much more in a full wind; 'size' scales every puff; 'opacity' is the whole smoke's. 'colours': 'dark' a forge, a kiln or a smokehouse, 'pale' an oven or a boiling copper, 'ash' a ruin, 'dust' and 'flash' the crews'. The 1586 fire smoulders for 'smoulder_turns' turns, from 'smoulder_share' of the small burnt houses and every great one, at most 'smoulder_max' places; 'ember' and 'ember_size' are the glow under the ash, drawn while the eye is within 'ember_far' tiles. 'works': 'max' is the most dust and chips at once, 'dust_rate' the puffs of dust a second at one busy works. Placeholders until Daniel approves them. The plumes and the crews are placed over a few frames, about 'fx_frame_ms' of work in each (studio QA of C2, 2026-12-18: in one frame after a 1586 redraw it held the picture up to 127 ms).",
+      "about": "Smoke and building crews in the 3D view (docs/view/VISTA_PLAN.md, A3), after the isometric view's (docs/view/FX_PLAN.md, stage 2); which houses smoke and which works are busy comes from the turn's state, never from here. A puff is a block that grows from the roof as it rises and shrinks away at the end. 'max' is the most chimney puffs at once and 'ash_max' the most from smouldering ruins; 'near' how far, in tiles, a roof may be from the house whose fire it shows; 'rise' how fast a puff climbs, tiles a second; 'drift' how fast it goes downwind in still air and 'drift_wind' how much more in a full wind; 'size' scales every puff; 'opacity' is the whole smoke's. 'colours': 'dark' a forge, a kiln or a smokehouse, 'pale' an oven or a boiling copper, 'ash' a ruin, 'dust' and 'flash' the crews'. The 1586 fire smoulders for 'smoulder_turns' turns, from 'smoulder_share' of the small burnt houses and every great one, at most 'smoulder_max' places; 'ember' and 'ember_size' are the glow under the ash, drawn while the eye is within 'ember_far' tiles. 'works': 'max' is the most dust and chips at once, 'dust_rate' the puffs of dust a second at one busy works. Placeholders until Daniel approves them. The plumes and the crews are placed over a few frames, about 'fx_frame_ms' of work in each (studio QA of C2, 2026-12-18: in one frame after a 1586 redraw it held the picture up to 127 ms).",
       "max": 900,
       "ash_max": 700,
       "near": 14,
@@ -1999,7 +2007,7 @@
       "fx_frame_ms": 5
     },
     "crowd": {
-      "about": "Crowds that follow the city in the 3D view (docs/VISTA_PLAN.md, A4), the isometric view's rules (docs/FX_PLAN.md, stage 2). From the turn's state.crowd: 'market' is the share of those out drawn to the stalls when the market's pull is full; 'wharf' the share drawn to the piers when the fleets come home, 'wharf_base' a few always there by day. 'night' is the share of the crowd out at night; 'gloom' the share out when the city is at its unhappiest, at contentment 'sad' or below, and everyone out at 'glad' or above. 'spot_r' is how far round a stall, pier, shed or crane its crowd mills, 'ship_r' round a ship moored at a pier, in tiles. 'trips' is how many walks across town set out a frame. Rain sends people in by weather.rain.go_in. Placeholders until Daniel approves them. Going in at dusk, as on the isometric page: a few steps to the nearest door and a fade. A door is a street tile beside a building whose sprite matches 'doors' and that stands (no ruin, burnt house or site); it is looked for within 'door_r' steps, 'in_trips' searches a frame. She walks there 'go_in_hurry' times her pace and is in after 'go_in_s' seconds at most, or 'go_in_turn' of the turn if that is shorter (at the stream's pace the night lasts about three seconds), wherever she is by then; she fades out, and in again in the morning at the same door, over 'fade_s' seconds.",
+      "about": "Crowds that follow the city in the 3D view (docs/view/VISTA_PLAN.md, A4), the isometric view's rules (docs/view/FX_PLAN.md, stage 2). From the turn's state.crowd: 'market' is the share of those out drawn to the stalls when the market's pull is full; 'wharf' the share drawn to the piers when the fleets come home, 'wharf_base' a few always there by day. 'night' is the share of the crowd out at night; 'gloom' the share out when the city is at its unhappiest, at contentment 'sad' or below, and everyone out at 'glad' or above. 'spot_r' is how far round a stall, pier, shed or crane its crowd mills, 'ship_r' round a ship moored at a pier, in tiles. 'trips' is how many walks across town set out a frame. Rain sends people in by weather.rain.go_in. Placeholders until Daniel approves them. Going in at dusk, as on the isometric page: a few steps to the nearest door and a fade. A door is a street tile beside a building whose sprite matches 'doors' and that stands (no ruin, burnt house or site); it is looked for within 'door_r' steps, 'in_trips' searches a frame. She walks there 'go_in_hurry' times her pace and is in after 'go_in_s' seconds at most, or 'go_in_turn' of the turn if that is shorter (at the stream's pace the night lasts about three seconds), wherever she is by then; she fades out, and in again in the morning at the same door, over 'fade_s' seconds.",
       "night": 0.25,
       "gloom": 0.45,
       "sad": 0.35,
@@ -2019,7 +2027,7 @@
       "fade_s": 0.5
     },
     "boats": {
-      "about": "The bay's boats (docs/VISTA_PLAN.md, A5; the isometric page's numbers, docs/FX_PLAN.md stage 2). 'kinds' are the small boats; each crosses the bay at 'speed' tiles a second (a third more in a full wind) to open water within 'range' tiles of the harbour, at least 'clear' steps from it and 'shore' tiles off the land, and waits 'wait' seconds between; 'gap' tiles apart, and never closer than 'hull_pad' tiles hull to hull; 'clear_placed' tiles off a pier or a moored ship. From 'home_at' of the turn's day to 'out_at', and when the rain is over 'rain_home', each lies at its own mooring. A ship (a fleet home) sails in from 'lead_in' tiles beyond the map's edge at 'ship_speed', turning at most 'ship_turn' radians a second, keeping 'ship_deep' tiles off the land and 'ship_clear_placed' off what is placed; at most 'ship_max' at once; she stays 'ship_stay_s' seconds at her berth, then sails out. The small boats' moorings and errands keep 'lane_clear' tiles off her course in and 'berth_clear' off a berth; a second berth lies 'berth_apart' off the course. 'wake': pieces every 'every' tiles sailed (a ship 'every_ship'), spreading at 'spread' (a ship 'spread_ship') tiles a second, 'strength' how bright (a small boat's 'small' times that), 'life' (a ship 'life_ship') the seconds a piece lasts. 'lantern': the light a boat's lantern throws on the water by night, 'pool' tiles across (a ship 'pool_ship'), 'glow' how bright. Colours of the boats in 'ships'. ?boats=0: none; ?ship=1|2: a ship comes in now. The bay is worked out over several frames when the map changes, cut wherever it has taken 'frame_ms' (studio QA recheck of C2, 2026-12-19).",
+      "about": "The bay's boats (docs/view/VISTA_PLAN.md, A5; the isometric page's numbers, docs/view/FX_PLAN.md stage 2). 'kinds' are the small boats; each crosses the bay at 'speed' tiles a second (a third more in a full wind) to open water within 'range' tiles of the harbour, at least 'clear' steps from it and 'shore' tiles off the land, and waits 'wait' seconds between; 'gap' tiles apart, and never closer than 'hull_pad' tiles hull to hull; 'clear_placed' tiles off a pier or a moored ship. From 'home_at' of the turn's day to 'out_at', and when the rain is over 'rain_home', each lies at its own mooring. A ship (a fleet home) sails in from 'lead_in' tiles beyond the map's edge at 'ship_speed', turning at most 'ship_turn' radians a second, keeping 'ship_deep' tiles off the land and 'ship_clear_placed' off what is placed; at most 'ship_max' at once; she stays 'ship_stay_s' seconds at her berth, then sails out. The small boats' moorings and errands keep 'lane_clear' tiles off her course in and 'berth_clear' off a berth; a second berth lies 'berth_apart' off the course. 'wake': pieces every 'every' tiles sailed (a ship 'every_ship'), spreading at 'spread' (a ship 'spread_ship') tiles a second, 'strength' how bright (a small boat's 'small' times that), 'life' (a ship 'life_ship') the seconds a piece lasts. 'lantern': the light a boat's lantern throws on the water by night, 'pool' tiles across (a ship 'pool_ship'), 'glow' how bright. Colours of the boats in 'ships'. ?boats=0: none; ?ship=1|2: a ship comes in now. The bay is worked out over several frames when the map changes, cut wherever it has taken 'frame_ms' (studio QA recheck of C2, 2026-12-19).",
       "kinds": [
         "canoa",
         "barca_pesca",
@@ -2069,7 +2077,7 @@
       },
       "hull_pad": 0.15,
       "salute": {
-        "about": "A ship sailing in fires a salute of three guns (docs/VISTA_PLAN.md, A6). She asks for it when she is 'ask_s' seconds of sailing from her berth, so the guns, which wait for the ambience's next clear quiet, go off as she comes in (studio QA, 2026-12-17: asked at 16 tiles, most went off after she had berthed); the sound is static/ambience.js's, placed at her. Each gun: a flash and 'puffs' blocks of powder smoke from her side that faces the eye, 'port_y' over the sea, thrown out at up to 'burst' tiles a second and slowed by 'drag', growing to 'size', lasting about 'life' seconds, then going with the wind. Colour: weather.smoke.colours.gun.",
+        "about": "A ship sailing in fires a salute of three guns (docs/view/VISTA_PLAN.md, A6). She asks for it when she is 'ask_s' seconds of sailing from her berth, so the guns, which wait for the ambience's next clear quiet, go off as she comes in (studio QA, 2026-12-17: asked at 16 tiles, most went off after she had berthed); the sound is static/ambience.js's, placed at her. Each gun: a flash and 'puffs' blocks of powder smoke from her side that faces the eye, 'port_y' over the sea, thrown out at up to 'burst' tiles a second and slowed by 'drag', growing to 'size', lasting about 'life' seconds, then going with the wind. Colour: weather.smoke.colours.gun.",
         "ask_s": 15,
         "puffs": 16,
         "port_y": 0.3,
@@ -2081,7 +2089,7 @@
       "frame_ms": 8
     },
     "wet": {
-      "about": "Wet roofs and streets (docs/VISTA_PLAN.md, B7): under rain what faces the sky goes darker by up to 'roof' (the city's blocks: roofs, tops of walls, stalls) and 'ground' (the streets and blocks of earth; never the sea). A squall of 'full' of the hardest rain soaks the town through; it wets in about 'wet_s' seconds as a squall builds and dries at 1/'dry_s' a second after it, so the town is seen drying after the rain has stopped (studio QA of B7, 2026-12-18, finding 5: it was never wetter than the rain, so never seen drying). 'dry_s' 15, not 30 (studio QA recheck, 2026-12-19: at 30 a squall's wet carried into the next dry turn, roofs 10 to 13% darker under the dry sun).",
+      "about": "Wet roofs and streets (docs/view/VISTA_PLAN.md, B7): under rain what faces the sky goes darker by up to 'roof' (the city's blocks: roofs, tops of walls, stalls) and 'ground' (the streets and blocks of earth; never the sea). A squall of 'full' of the hardest rain soaks the town through; it wets in about 'wet_s' seconds as a squall builds and dries at 1/'dry_s' a second after it, so the town is seen drying after the rain has stopped (studio QA of B7, 2026-12-18, finding 5: it was never wetter than the rain, so never seen drying). 'dry_s' 15, not 30 (studio QA recheck, 2026-12-19: at 30 a squall's wet carried into the next dry turn, roofs 10 to 13% darker under the dry sun).",
       "roof": 0.3,
       "ground": 0.15,
       "wet_s": 2,

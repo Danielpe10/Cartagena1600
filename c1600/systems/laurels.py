@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""c1600/systems/laurels.py -- the four ledgers a house is remembered by (docs/GAME_CONCEPT.md, sections 5 and 14).
+"""c1600/systems/laurels.py -- the four ledgers a house is remembered by (docs/world/GAME_CONCEPT.md, sections 5 and 14).
 
 First built for the human seat (tools/seat_ledgers.py, step H4); in the game since 2026-12-08, so that every
 house has them: the engine counts the deeds each turn (turn_log["laurels"]) and the brain shows a model-played

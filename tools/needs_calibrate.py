@@ -1,4 +1,4 @@
-"""Needs, step N1 (docs/NEEDS_DESIGN.md): today's demand read as needs.
+"""Needs, step N1 (docs/core/NEEDS_DESIGN.md): today's demand read as needs.
 
   python tools/needs_calibrate.py            the tables config.NEEDS_AMOUNT and NEEDS_MIX are calibrated on
   python tools/needs_calibrate.py --runs     six seeds x 200 turns: what the needs ask against

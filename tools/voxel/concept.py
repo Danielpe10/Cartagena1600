@@ -1,4 +1,4 @@
-"""The 3D view's concept pictures (docs/VISTA_PLAN.md, gate 1): the city ('concept', approved 2026-12-15) and one
+"""The 3D view's concept pictures (docs/view/VISTA_PLAN.md, gate 1): the city ('concept', approved 2026-12-15) and one
 per part still to be drawn from approved art (plan B1, B2), named after the command: 'people' is 'concept_people'.
 
     python tools/voxel/concept.py status

@@ -3,7 +3,7 @@
 
 Each contestant (tools/bake_off_contestants.json) is run through tools/agent_eval.py in its own process,
 with its own model, thinking setting and prices, against the rule-driven city on the same seeds. The
-score sheets land in one folder, and one comparison is written beside them (docs/TOKEN_ECONOMY.md, bake-off).
+score sheets land in one folder, and one comparison is written beside them (docs/agents/TOKEN_ECONOMY.md, bake-off).
 
     python tools/bake_off.py list                         # contestants, and what a run of them should cost
     python tools/bake_off.py check                        # keys, local server and model ids; free, spends nothing
@@ -171,7 +171,7 @@ RECORDS = os.path.join(os.path.dirname(ROOT), "Cartagena1600-records")     # the
 
 def records_note(folder, records=None):
     """What to do with a finished folder.  It is a record: it is kept in the sibling repository of records, at the
-    path it has here, and not in the game's (docs/PARTITION_PLAN.md, phase 4b).  A run that is not pushed there is on
+    path it has here, and not in the game's (docs/project/PARTITION_PLAN.md, phase 4b).  A run that is not pushed there is on
     one laptop only.  Names the folders as seen from the game's root, never this machine's."""
     name = os.path.basename(records or RECORDS)
     rel = in_repo(folder)

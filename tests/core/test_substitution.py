@@ -1,4 +1,4 @@
-"""Substitution (config.SUBSTITUTES; docs/ECONOMY_REVIEW_2026-12-09.md §4).
+"""Substitution (config.SUBSTITUTES; docs/archive/ECONOMY_REVIEW_2026-12-09.md §4).
 
 Before 2026-12-09 only bread → flour → grain existed and it never moved anything: it looked for a
 per-class table in the town's demand, which is {good: qty} (QA note of 2026-12-04). Now households

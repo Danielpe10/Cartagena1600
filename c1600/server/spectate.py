@@ -50,6 +50,8 @@ _step_lock = threading.Lock()
 on_turn: Optional[Callable[..., None]] = None   # play_server's run recorder: on_turn(turn_log, map_state)
 max_turns: Optional[int] = None                 # play_server --turns: the run ends there
 on_end: Optional[Callable[[str], Any]] = None   # play_server: finish the run's record
+view_record: Optional[Any] = None               # replay.ViewWriter: keeps what the view is told, turn by turn
+replay: Optional[Any] = None                    # replay.Replay: the routes answer from a recorded run, no simulation
 _homes: Dict[str, Tuple[int, int]] = {}
 _sites: "weakref.WeakKeyDictionary[Any, Tuple[int, int]]" = weakref.WeakKeyDictionary()   # building -> where it stands
 _last_fleet_state: Dict[str, str] = {}
@@ -421,7 +423,7 @@ def _ashes_state() -> dict:
             "houses_stage": v["houses"], "works_busy": v.get("busy", [])}
 
 
-# Smoke (docs/FX_PLAN.md, stage 2): what is made with a fire, and what the fire looks like.  "dark" is a forge, a
+# Smoke (docs/view/FX_PLAN.md, stage 2): what is made with a fire, and what the fire looks like.  "dark" is a forge, a
 # kiln or a smokehouse; "pale" is a copper boiling (sugar, rum, quina) or an oven.  A good not here makes no smoke.
 _FIRE_GOODS = {
     "molasses": "pale", "rum": "pale", "quina_extract": "pale", "bread": "pale", "cacao_paste": "pale",
@@ -586,7 +588,7 @@ def spectate_page():
 
 @bp.route("/vista3d")
 def vista3d_page():
-    """The city in blocks (docs/VISTA_3D_PLAN.md): a second view that reads the same routes as /spectate."""
+    """The city in blocks (docs/view/VISTA_3D_PLAN.md): a second view that reads the same routes as /spectate."""
     resp = send_from_directory(os.path.join(_ROOT, "static"), "vista3d.html")
     resp.headers["Cache-Control"] = "no-store"
     return resp
@@ -1068,17 +1070,28 @@ def _placements() -> List[dict]:
 
 @bp.route("/api/spectate/map")
 def spectate_map():
+    if replay is not None:
+        data = replay.map()
+    else:
+        with _step_lock:
+            data = _map_data()
+    resp = jsonify(data)
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
+def _map_data() -> dict:
+    """The map as the view draws it now. Called with _step_lock held: never the map of a turn half run."""
     placements = _placements()                   # first: on a plan map the wall lays strand under itself
     data = dict(city_map.snapshot())
     data["placements"] = placements
-    with _step_lock:
-        v = _ashes_view()
-        if v is not None:                        # the 1586 layer, driven by the simulation (ashes_view.py)
-            data["placements"] = v["placements"]
-            grid = _driver.tiles(city_map.grid, city_map.plan, _ASHES_WORLD, data["walls"], v)
-            data["tiles"] = [t for row in grid for t in row]
-            for k in ("year", "rev", "ground_rev", "wall_runs", "stretches", "city_wall"):
-                data[k] = v[k]
+    v = _ashes_view()
+    if v is not None:                            # the 1586 layer, driven by the simulation (ashes_view.py)
+        data["placements"] = v["placements"]
+        grid = _driver.tiles(city_map.grid, city_map.plan, _ASHES_WORLD, data["walls"], v)
+        data["tiles"] = [t for row in grid for t in row]
+        for k in ("year", "rev", "ground_rev", "wall_runs", "stretches", "city_wall"):
+            data[k] = v[k]
     data["vs"] = VISUAL_SCALE
     data["people"] = _WORLD.get("people", {})
     data["notables"] = _WORLD.get("notables", [])          # named people of the view (not of the simulation)
@@ -1096,9 +1109,7 @@ def spectate_map():
     if _pm:
         data["plaza_mayor"] = [_pm[0] + _plan["offset"][0], _pm[1] + _plan["offset"][1], _pm[2], _pm[3]]
     data["fort_art"] = any(p.get("sprite") == "castillo" for p in data["placements"])
-    resp = jsonify(data)
-    resp.headers["Cache-Control"] = "no-store"
-    return resp
+    return data
 
 
 def _ashes_view() -> Optional[dict]:
@@ -1185,6 +1196,8 @@ def spectate_stage_sprite(sid: str, stage: str):
 def spectate_state():
     sim = _get_sim()
     since = request.args.get("since", 0, type=int)
+    if replay is not None:
+        return jsonify(replay.state(since))
     if sim is None or not sim.log:
         return jsonify(_empty_state())
     with _step_lock:
@@ -1194,24 +1207,52 @@ def spectate_state():
 @bp.route("/api/spectate/thoughts")
 def spectate_thoughts():
     since = request.args.get("since", 0, type=int)
+    if replay is not None:
+        return jsonify(replay.thoughts(since))
     return jsonify({"thoughts": _thoughts_es(brain().thoughts_since(since)), "brain": brain().status()})
+
+
+def flush_view() -> None:
+    """Write the thoughts that arrived since the last recorded turn (the brain answers on its own thread)."""
+    _recording(lambda: view_record.thoughts(_thoughts_es(brain().thoughts_since(view_record.thought_id))))
+
+
+def _recording(write: Callable[[], Any]) -> None:
+    """Do one write to the view's record. The record serves the run and never the other way: a write that
+    fails, for any reason, ends the recording and is said once; the turn is answered as if nothing happened."""
+    global view_record
+    if view_record is None:
+        return
+    try:
+        write()
+    except Exception as e:
+        print("  La vista deja de grabarse: {}: {}".format(type(e).__name__, e))
+        view_record = None
 
 
 @bp.route("/api/spectate/step", methods=["POST"])
 def spectate_step():
+    since = request.args.get("since", 0, type=int)
+    if replay is not None:                       # a recorded run: the next turn of the record
+        answer, status = replay.step(since)
+        return jsonify(answer), status
     sim = _get_sim()
     if sim is None:
         return jsonify({"error": "Simulation not started"}), 503
-    since = request.args.get("since", 0, type=int)
     with _step_lock:
         if max_turns is not None and int(sim.turn or 0) >= max_turns:     # the run is over: --turns reached
+            flush_view()
             if on_end:
                 on_end("turns reached")
             return jsonify({"error": "La partida terminó en el turno {}".format(sim.turn), "ended": True}), 409
+        if view_record is not None and not view_record.has_map:
+            _recording(lambda: view_record.map(int(sim.turn or 0), _map_data()))   # the map the view opened on
         agent_actions.expire(sim, sim.turn)
         tl = sim.run_turn()
         brain().submit(tl)
         state = _build_state(tl, since)
+        _recording(lambda: view_record.frame(state, _map_data))
+        flush_view()
         if on_turn:
             on_turn(tl, {k: state[k] for k in ("year", "wall", "houses_stage") if k in state} or None)
         return jsonify(state)

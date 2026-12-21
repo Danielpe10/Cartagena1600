@@ -4,7 +4,7 @@
 The host keeps its game in module globals and adds routes and a request guard to play_server's app,
 so it runs in a process of its own: nothing here can leak into the other tests. Its files go to
 runs/_test_seat/ (git-ignored), removed before and after.
-Reviews: docs/reviews/2026-12-04_c16-qa_human-seat.md and its re-check; ..._c16-security_human-seat.md.
+Reviews: docs/archive/reviews/2026-12/2026-12-04_c16-qa_human-seat.md and its re-check; ..._c16-security_human-seat.md.
 """
 import json, os, shutil, subprocess, sys
 

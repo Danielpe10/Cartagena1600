@@ -1,4 +1,4 @@
-"""Contraband and denunciation (P4) and the residencia's integrity count (P5); docs/POLITICS_DESIGN.md."""
+"""Contraband and denunciation (P4) and the residencia's integrity count (P5); docs/core/POLITICS_DESIGN.md."""
 import os
 import sys
 

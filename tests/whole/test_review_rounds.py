@@ -109,5 +109,5 @@ def test_the_table_marks_the_third_round_and_main_filters(tmp_path, capsys):
 def test_every_note_in_the_repository_is_read_and_what_is_not_a_note_is_known():
     """A note with a name the counter cannot read would be left out of the count without a word."""
     left = rr.not_notes(rr.NOTES)
-    known = {"README.md"}                                                    # at the top of docs/reviews/, if there is one
+    known = {"README.md"}                                                    # at the top of docs/archive/reviews/, if there is one
     assert all(n in known or n.startswith("2026-12-04/") for n in left), left   # the 2026-12-04 folder holds papers, not notes

@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """The prologue of 1585 and the reset to 1586 (c1600/systems/prologo.py, c1600/sim/prologue.py;
-docs/PROLOGUE_1585.md step P3, rulings N1, N2, N4, N8, N12)."""
+docs/world/PROLOGUE_1585.md step P3, rulings N1, N2, N4, N8, N12)."""
 import json
 import os
 import sys

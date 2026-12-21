@@ -1,4 +1,4 @@
-"""Needs satisfied by goods, steps N1 and N2 (ruling E40, docs/NEEDS_DESIGN.md): the table, the
+"""Needs satisfied by goods, steps N1 and N2 (ruling E40, docs/core/NEEDS_DESIGN.md): the table, the
 amounts, what the needs ask, and the buying by need."""
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))

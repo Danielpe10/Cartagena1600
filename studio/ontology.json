@@ -2019,7 +2019,7 @@
     }
   },
   "code_layout": {
-    "defined_in": "c1600/__init__.py LAYERS, LAYER_EXCEPTIONS; the package tree (docs/STRUCTURE.md)",
+    "defined_in": "c1600/__init__.py LAYERS, LAYER_EXCEPTIONS; the package tree (docs/project/STRUCTURE.md)",
     "rule": "a module imports modules of its own layer or a lower one; an import that goes up is listed in exceptions",
     "layers": [
       {
@@ -2111,7 +2111,7 @@
       "run -> view": 1,
       "run -> world": 40,
       "view -> brain": 2,
-      "view -> foundations": 12,
+      "view -> foundations": 13,
       "view -> orders": 3,
       "view -> run": 2,
       "view -> world": 5,
@@ -2123,14 +2123,14 @@
         "c1600": {
           "file": "c1600/__init__.py",
           "layer": "foundations",
-          "about": "Cartagena 1600: the game, one importable package (docs/STRUCTURE.md, phase 1)."
+          "about": "Cartagena 1600: the game, one importable package (docs/project/STRUCTURE.md, phase 1)."
         }
       },
       "c1600.brain": {
         "c1600.brain": {
           "file": "c1600/brain/__init__.py",
           "layer": "brain",
-          "about": "See c1600/__init__.py and docs/STRUCTURE.md."
+          "about": "See c1600/__init__.py and docs/project/STRUCTURE.md."
         },
         "c1600.brain.behaviour": {
           "file": "c1600/brain/behaviour.py",
@@ -2236,7 +2236,7 @@
         "c1600.map": {
           "file": "c1600/map/__init__.py",
           "layer": "view",
-          "about": "See c1600/__init__.py and docs/STRUCTURE.md."
+          "about": "See c1600/__init__.py and docs/project/STRUCTURE.md."
         },
         "c1600.map.ashes_layer": {
           "file": "c1600/map/ashes_layer.py",
@@ -2273,7 +2273,7 @@
         "c1600.orders": {
           "file": "c1600/orders/__init__.py",
           "layer": "orders",
-          "about": "See c1600/__init__.py and docs/STRUCTURE.md."
+          "about": "See c1600/__init__.py and docs/project/STRUCTURE.md."
         },
         "c1600.orders.agent_actions": {
           "file": "c1600/orders/agent_actions.py",
@@ -2283,14 +2283,14 @@
         "c1600.orders.player_gates": {
           "file": "c1600/orders/player_gates.py",
           "layer": "orders",
-          "about": "c1600/orders/player_gates.py -- the human player's orders pass the agents' gates (docs/DECISIONS.md, ruling A4)."
+          "about": "c1600/orders/player_gates.py -- the human player's orders pass the agents' gates (docs/project/DECISIONS.md, ruling A4)."
         }
       },
       "c1600.server": {
         "c1600.server": {
           "file": "c1600/server/__init__.py",
           "layer": "view",
-          "about": "See c1600/__init__.py and docs/STRUCTURE.md."
+          "about": "See c1600/__init__.py and docs/project/STRUCTURE.md."
         },
         "c1600.server.export_html": {
           "file": "c1600/server/export_html.py",
@@ -2301,6 +2301,11 @@
           "file": "c1600/server/play_server.py",
           "layer": "view",
           "about": ""
+        },
+        "c1600.server.replay": {
+          "file": "c1600/server/replay.py",
+          "layer": "view",
+          "about": "c1600/server/replay.py -- the view on a recorded run (docs/project/PARTITION_PLAN.md, phase 2)"
         },
         "c1600.server.run_record": {
           "file": "c1600/server/run_record.py",
@@ -2317,12 +2322,12 @@
         "c1600.sim": {
           "file": "c1600/sim/__init__.py",
           "layer": "run",
-          "about": "See c1600/__init__.py and docs/STRUCTURE.md."
+          "about": "See c1600/__init__.py and docs/project/STRUCTURE.md."
         },
         "c1600.sim.chronicle": {
           "file": "c1600/sim/chronicle.py",
           "layer": "world",
-          "about": "c1600/sim/chronicle.py — the city's chronicle (docs/AGENTS_AND_WORLD.md, B8)."
+          "about": "c1600/sim/chronicle.py — the city's chronicle (docs/agents/AGENTS_AND_WORLD.md, B8)."
         },
         "c1600.sim.config": {
           "file": "c1600/sim/config.py",
@@ -2342,7 +2347,7 @@
         "c1600.sim.glossary": {
           "file": "c1600/sim/glossary.py",
           "layer": "foundations",
-          "about": "c1600/sim/glossary.py — period terms and the guardrails on speech (docs/SOCIETY_FAITH_INQUISITION.md, S0)."
+          "about": "c1600/sim/glossary.py — period terms and the guardrails on speech (docs/core/SOCIETY_FAITH_INQUISITION.md, S0)."
         },
         "c1600.sim.ledger": {
           "file": "c1600/sim/ledger.py",
@@ -2362,14 +2367,14 @@
         "c1600.sim.worldstate": {
           "file": "c1600/sim/worldstate.py",
           "layer": "run",
-          "about": "c1600/sim/worldstate.py -- save a running world and load it back (docs/FOUNDATION_PLAN.md, step 1)."
+          "about": "c1600/sim/worldstate.py -- save a running world and load it back (docs/project/FOUNDATION_PLAN.md, step 1)."
         }
       },
       "c1600.systems": {
         "c1600.systems": {
           "file": "c1600/systems/__init__.py",
           "layer": "world",
-          "about": "See c1600/__init__.py and docs/STRUCTURE.md."
+          "about": "See c1600/__init__.py and docs/project/STRUCTURE.md."
         },
         "c1600.systems.abasto": {
           "file": "c1600/systems/abasto.py",
@@ -2384,22 +2389,22 @@
         "c1600.systems.cabildo": {
           "file": "c1600/systems/cabildo.py",
           "layer": "world",
-          "about": "c1600/systems/cabildo.py -- the city council: seats, elections, motions, the Governor's veto (docs/POLITICS_DESIGN.md, P3)."
+          "about": "c1600/systems/cabildo.py -- the city council: seats, elections, motions, the Governor's veto (docs/core/POLITICS_DESIGN.md, P3)."
         },
         "c1600.systems.censos": {
           "file": "c1600/systems/censos.py",
           "layer": "world",
-          "about": "c1600/systems/censos.py -- censos: the convent lends against a building (docs/PLAN_FLEET_WATER_ABASTO_CENSOS.md §5;"
+          "about": "c1600/systems/censos.py -- censos: the convent lends against a building (docs/core/PLAN_FLEET_WATER_ABASTO_CENSOS.md §5;"
         },
         "c1600.systems.character": {
           "file": "c1600/systems/character.py",
           "layer": "world",
-          "about": "c1600/systems/character.py -- who the head of a house is: two traits and one want (docs/GAME_CONCEPT.md, sections 15 and 17)."
+          "about": "c1600/systems/character.py -- who the head of a house is: two traits and one want (docs/world/GAME_CONCEPT.md, sections 15 and 17)."
         },
         "c1600.systems.fiel": {
           "file": "c1600/systems/fiel.py",
           "layer": "world",
-          "about": "c1600/systems/fiel.py -- the Fiel Ejecutor: the Cabildo's officer of the market (docs/PLAN_FLEET_WATER_ABASTO_CENSOS.md"
+          "about": "c1600/systems/fiel.py -- the Fiel Ejecutor: the Cabildo's officer of the market (docs/core/PLAN_FLEET_WATER_ABASTO_CENSOS.md"
         },
         "c1600.systems.fleet": {
           "file": "c1600/systems/fleet.py",
@@ -2424,7 +2429,7 @@
         "c1600.systems.laurels": {
           "file": "c1600/systems/laurels.py",
           "layer": "world",
-          "about": "c1600/systems/laurels.py -- the four ledgers a house is remembered by (docs/GAME_CONCEPT.md, sections 5 and 14)."
+          "about": "c1600/systems/laurels.py -- the four ledgers a house is remembered by (docs/world/GAME_CONCEPT.md, sections 5 and 14)."
         },
         "c1600.systems.market": {
           "file": "c1600/systems/market.py",
@@ -2434,7 +2439,7 @@
         "c1600.systems.messages": {
           "file": "c1600/systems/messages.py",
           "layer": "world",
-          "about": "c1600/systems/messages.py — what agents say to one another (docs/AGENT_ARCHITECTURE_REVIEW.md, step 4)."
+          "about": "c1600/systems/messages.py — what agents say to one another (docs/agents/AGENT_ARCHITECTURE_REVIEW.md, step 4)."
         },
         "c1600.systems.muralla": {
           "file": "c1600/systems/muralla.py",
@@ -2444,7 +2449,7 @@
         "c1600.systems.needs": {
           "file": "c1600/systems/needs.py",
           "layer": "world",
-          "about": "needs.py — what each class asks for, as needs (ruling E40, docs/NEEDS_DESIGN.md)"
+          "about": "needs.py — what each class asks for, as needs (ruling E40, docs/core/NEEDS_DESIGN.md)"
         },
         "c1600.systems.obras": {
           "file": "c1600/systems/obras.py",
@@ -2454,7 +2459,7 @@
         "c1600.systems.people": {
           "file": "c1600/systems/people.py",
           "layer": "world",
-          "about": "c1600/systems/people.py — the families behind the houses (docs/AGENTS_AND_WORLD.md, section 10; B1 and B2)."
+          "about": "c1600/systems/people.py — the families behind the houses (docs/agents/AGENTS_AND_WORLD.md, section 10; B1 and B2)."
         },
         "c1600.systems.petitions": {
           "file": "c1600/systems/petitions.py",
@@ -2464,7 +2469,7 @@
         "c1600.systems.politics": {
           "file": "c1600/systems/politics.py",
           "layer": "world",
-          "about": "c1600/systems/politics.py -- debts, gifts, cases before the Governor, and what he grants (docs/POLITICS_DESIGN.md)."
+          "about": "c1600/systems/politics.py -- debts, gifts, cases before the Governor, and what he grants (docs/core/POLITICS_DESIGN.md)."
         },
         "c1600.systems.prologo": {
           "file": "c1600/systems/prologo.py",
@@ -2474,7 +2479,7 @@
         "c1600.systems.relations": {
           "file": "c1600/systems/relations.py",
           "layer": "world",
-          "about": "c1600/systems/relations.py — what has passed between each pair of agents (docs/AGENTS_AND_WORLD.md, A1)."
+          "about": "c1600/systems/relations.py — what has passed between each pair of agents (docs/agents/AGENTS_AND_WORLD.md, A1)."
         },
         "c1600.systems.rescate": {
           "file": "c1600/systems/rescate.py",
@@ -2484,7 +2489,7 @@
         "c1600.systems.residencia": {
           "file": "c1600/systems/residencia.py",
           "layer": "world",
-          "about": "c1600/systems/residencia.py — the Crown's audit of the Governor (docs/AGENTS_AND_WORLD.md, B5)."
+          "about": "c1600/systems/residencia.py — the Crown's audit of the Governor (docs/agents/AGENTS_AND_WORLD.md, B5)."
         },
         "c1600.systems.retornos": {
           "file": "c1600/systems/retornos.py",

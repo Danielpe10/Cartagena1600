@@ -159,7 +159,7 @@ def test_the_stream_page_and_its_data_answer():
         cl = play_server.app.test_client()
         page = cl.get("/spectate")
         assert page.status_code == 200
-        assert cl.get("/vista3d").status_code == 200                 # the 3D view (docs/VISTA_3D_PLAN.md)
+        assert cl.get("/vista3d").status_code == 200                 # the 3D view (docs/view/VISTA_3D_PLAN.md)
         for url in ("/api/spectate/map", "/api/spectate/state", "/api/spectate/voxels"):
             r = cl.get(url)
             assert r.status_code == 200 and r.get_json(), url

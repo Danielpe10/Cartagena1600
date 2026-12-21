@@ -5207,6 +5207,7 @@ def finish_on_exit() -> None:
     if _recorder is None:
         return
     with _spectate._step_lock:
+        _spectate.flush_view()
         _recorder.finish("server stopped")
 
 
@@ -5694,7 +5695,7 @@ if __name__ == '__main__':
     p.add_argument("--port",   type=int,   default=5000, help="HTTP port (default 5000)")
     p.add_argument("--host",   default="127.0.0.1",
                    help="Address to listen on (default 127.0.0.1, this machine only). The Docker container uses "
-                        "0.0.0.0; compose.yaml publishes it on the host's 127.0.0.1 only (docs/DOCKER.md)")
+                        "0.0.0.0; compose.yaml publishes it on the host's 127.0.0.1 only (docs/project/DOCKER.md)")
     p.add_argument("--turns",  type=int,   default=200,  help="Max turns before sim ends")
     p.add_argument("--seed",   type=int,   default=1700, help="Random seed")
     p.add_argument("--speed",  type=float, default=None,
@@ -5763,6 +5764,12 @@ if __name__ == '__main__':
         brain_report=getattr(_brain, "run_report", None), brain_memory=getattr(_brain, "memory_state", None))
     _spectate.on_turn = _recorder.turn
     _spectate.on_end = _recorder.finish
+    # What the spectator view is told each turn, kept so the run can be watched again with no simulation:
+    # python play_server.py --replay <the run's folder> (c1600/server/replay.py)
+    from c1600.server import replay as _replay
+    _spectate.view_record = _replay.ViewWriter(
+        os.path.join(_recorder.folder, _replay.FILE),
+        {"seed": args.seed, "start": args.start, "scenario": args.scenario, "map": args.map})
     _spectate.max_turns = args.turns
     atexit.register(finish_on_exit)
     # SIGTERM (docker compose down / docker stop, Ctrl+C on `docker compose up`) ends Python without running atexit, so

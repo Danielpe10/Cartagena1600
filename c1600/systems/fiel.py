@@ -1,5 +1,5 @@
 """
-c1600/systems/fiel.py -- the Fiel Ejecutor: the Cabildo's officer of the market (docs/PLAN_FLEET_WATER_ABASTO_CENSOS.md
+c1600/systems/fiel.py -- the Fiel Ejecutor: the Cabildo's officer of the market (docs/core/PLAN_FLEET_WATER_ABASTO_CENSOS.md
 §4; rulings E54-E57, Daniel 2026-12-18).
 
 - **The cap is law, not a clamp (E54).** A good under the Cabildo's tasa, and the abasto's staple for its obligado, has

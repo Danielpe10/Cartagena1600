@@ -1,5 +1,5 @@
 """
-needs.py — what each class asks for, as needs (ruling E40, docs/NEEDS_DESIGN.md)
+needs.py — what each class asks for, as needs (ruling E40, docs/core/NEEDS_DESIGN.md)
 ================================================================================
 Steps N1 and N2. With config.NEEDS_DEMAND on, Town.consumer_demand calls demand() here:
 each class's needs (config.NEEDS_AMOUNT) are valued for the turn, each need's value is

@@ -1,4 +1,4 @@
-"""tools/agent_cases.py: one decision asked in a frozen moment (docs/AGENT_LITERATURE_REVIEW.md, section 2.1)."""
+"""tools/agent_cases.py: one decision asked in a frozen moment (docs/agents/AGENT_LITERATURE_REVIEW.md, section 2.1)."""
 import json
 import os
 import sys

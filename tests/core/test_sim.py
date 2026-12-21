@@ -1,5 +1,5 @@
 """The simulation's own safety net: determinism, the turn log, money and goods conserved, eras, guilds, letters,
-families, hiring. Cut from tests/whole/test_sim.py on 2026-12-21 (docs/PARTITION_PLAN.md, phase 1b)."""
+families, hiring. Cut from tests/whole/test_sim.py on 2026-12-21 (docs/project/PARTITION_PLAN.md, phase 1b)."""
 import os, sys, re
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 from c1600.sim import config

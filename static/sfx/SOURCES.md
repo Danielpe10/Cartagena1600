@@ -1,7 +1,7 @@
 # Sounds in static/sfx/: where each one comes from
 
 All are free to use with no attribution required (public domain or CC0), or were made for this project.
-Each file was cut, made mono and levelled (ffmpeg loudnorm, -18 LUFS) on 2026-12-07; see `docs/FX_PLAN.md`.
+Each file was cut, made mono and levelled (ffmpeg loudnorm, -18 LUFS) on 2026-12-07; see `docs/view/FX_PLAN.md`.
 
 | File | Source | Licence | By |
 |---|---|---|---|

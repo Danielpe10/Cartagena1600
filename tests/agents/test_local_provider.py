@@ -1,5 +1,5 @@
 """The local provider: a model served on this machine through the OpenAI chat format
-(docs/TOKEN_ECONOMY.md, T3). Tested against a stand-in server; no model is needed."""
+(docs/agents/TOKEN_ECONOMY.md, T3). Tested against a stand-in server; no model is needed."""
 import json
 import os
 import sys

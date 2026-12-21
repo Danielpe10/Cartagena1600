@@ -5,7 +5,7 @@
    sounds.  Between songs the wind (louder with the same wind that bends the trees) and the waves breaking on the
    wall's foot carry the gap, and now and then ONE short sound from static/sfx/: a gull, a street cry, a rooster at
    dawn, a donkey; never two at once.  Sources and licences: static/sfx/SOURCES.md.
-   Sparse by rule (docs/FX_PLAN.md).  Every sound is scheduled on the audio clock a few seconds ahead; a timer
+   Sparse by rule (docs/view/FX_PLAN.md).  Every sound is scheduled on the audio clock a few seconds ahead; a timer
    only looks whether one is due (studio log, 2026-12-02).
 
    The page calls:

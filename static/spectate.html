@@ -110,7 +110,7 @@
      speed=12   seconds per turn        auto=0   start paused
      panel=0    hide the side panel     crowd=40 ambient townsfolk
      cam=0      the camera never moves by itself
-     fx=0       no wind, no cloud shadows (docs/FX_PLAN.md)
+     fx=0       no wind, no cloud shadows (docs/view/FX_PLAN.md)
      amb=0      no wind, sea, gulls or street cries; amb=0..1 sets their level
      rest=75    about how long the sea plays alone between two songs (rest=0: one song after another)
    Mouse: drag to move, wheel to zoom.
@@ -1145,7 +1145,7 @@ function buildOutside() {                                     // ships at sea, f
     else if (kind === 'mangrove' && dice < 0.10) add('arbusto', c, r);
   }
 }
-/* ───────────────────────── wind and weather (docs/FX_PLAN.md, stage 1) ─────────────────────────
+/* ───────────────────────── wind and weather (docs/view/FX_PLAN.md, stage 1) ─────────────────────────
    One wind for the whole town, 0 (calm) .. 1 (a strong breeze), from the trade wind off the sea: slow waves that
    never line up, and now and then a gust.  The trees lean with it, the cloud shadows travel with it, the glints
    on the water run with it, and static/ambience.js turns it into sound.  The wind blows towards screen right. */
@@ -1355,7 +1355,7 @@ function spawnCrowd() {
   }
 }
 
-/* Crowds follow the city (docs/FX_PLAN.md, stage 2).  The server reads the turn (spectate.py _crowd): the market's
+/* Crowds follow the city (docs/view/FX_PLAN.md, stage 2).  The server reads the turn (spectate.py _crowd): the market's
    pull is this turn's trade against the city's usual, the wharf's is the fleets home this turn, and the city's
    contentment.  Fewer people are out at night and when the city is unhappy: the rest walk home and go in.  Of those
    out, some are drawn to the market's stalls and some to the wharf's piers; the rest stroll near home, as before.
@@ -1634,7 +1634,7 @@ function drawWater(t, shown) {
     if (w < 0.4) ctx.fillRect(x - 14 + w * 40, y + 10 + dy, 12, 2);
   }
 }
-/* ───────────────────────── surf, boats and wakes (docs/FX_PLAN.md, stage 2) ─────────────────────────
+/* ───────────────────────── surf, boats and wakes (docs/view/FX_PLAN.md, stage 2) ─────────────────────────
    Surf: on every sea tile that touches land (the strand, the quays, the wall's foot) a crest runs in towards the
    land and fades on it, each tile in its own time, quicker in a stronger wind.  Drawn only from zoom SURF_NEAR in;
    further off the ground's own painted foam line carries the shore.
@@ -1954,7 +1954,7 @@ function drawClouds(dt, p, vx0, vx1, vy0, vy1) {
   }
   ctx.globalAlpha = 1;
 }
-/* ───────────────────────── smoke (docs/FX_PLAN.md, stage 2) ─────────────────────────
+/* ───────────────────────── smoke (docs/view/FX_PLAN.md, stage 2) ─────────────────────────
    Smoke rises where the simulation lit a fire this turn.  The server lists the houses whose mill or workshop made
    something over a fire (spectate.py _smoke: the good, dark or pale smoke, and how much); each plume comes out of
    the roof nearest the tile its building stands on (`at`: the home of the house that held it first, so a building
@@ -2096,7 +2096,7 @@ function drawSmoke(dt, t, vx0, vx1, vy0, vy1) {
   }
   ctx.globalAlpha = 1;
 }
-/* ───────────────────────── work at building sites (docs/FX_PLAN.md, stage 2) ─────────────────────────
+/* ───────────────────────── work at building sites (docs/view/FX_PLAN.md, stage 2) ─────────────────────────
    A house drawn en obra whose work went forward this turn (the server's works_busy: obras.py, a turn of work paid
    and its materials in hand) shows its crew at it by day: dust kicked up at its foot, and now and then a hammer's
    blow on the frame, a glint and a few pale chips flying.  A site whose work is waiting (no materials, no money)
@@ -2279,7 +2279,7 @@ function dayTint(p) {                                      // the warm light of 
   return null;
 }
 
-/* ───────────────────────── night and rain (docs/FX_PLAN.md, stage 4) ─────────────────────────
+/* ───────────────────────── night and rain (docs/view/FX_PLAN.md, stage 4) ─────────────────────────
    Night: the town goes dark (a blue veil over the picture) and lights come on through it at dusk: a window in about
    half the houses, every inn and tavern all night, torches at the gates, the lanterns and the piers.  Some windows
    go out late in the night.  The veil is drawn at half size, with a soft hole cut at each light, and a warm glow added

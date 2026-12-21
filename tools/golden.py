@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""tools/golden.py -- the golden run (docs/FOUNDATION_PLAN.md, step 1).
+"""tools/golden.py -- the golden run (docs/project/FOUNDATION_PLAN.md, step 1).
 
 Fixed runs that cost no tokens, reduced to figures kept in
 tests/golden/rule_city.json. tests/core/test_worldstate.py compares a fresh run with

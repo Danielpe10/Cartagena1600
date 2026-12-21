@@ -1,4 +1,4 @@
-"""The 3D view's building kit can be built as written (tools/voxel/voxel.py check; docs/VISTA_3D_PLAN.md, gate 2)."""
+"""The 3D view's building kit can be built as written (tools/voxel/voxel.py check; docs/view/VISTA_3D_PLAN.md, gate 2)."""
 import importlib.util
 import os
 

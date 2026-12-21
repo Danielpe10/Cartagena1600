@@ -1,7 +1,7 @@
 # Runs on every pull request to main and on every push to main.
 # To make it a gate: Settings > Branches > protect `main` > require the "pytest" check.
 #
-# The tests run by area (docs/PARTITION_PLAN.md, phase 1d; ruling C17). `areas` reads the files a pull request
+# The tests run by area (docs/project/PARTITION_PLAN.md, phase 1d; ruling C17). `areas` reads the files a pull request
 # changes and names the suites it needs (tools/ci_areas.py): a core change runs all four, an agents-only or
 # view-only change runs its own suite and `whole`, documents alone run two layout tests. A push to main runs
 # everything. `pytest` is the one required check: it passes when every job that ran passed.
