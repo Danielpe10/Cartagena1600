@@ -1,6 +1,17 @@
 # Partition plan: three areas in one repository
 
-**Status:** plan, written 2026-12-18 from `origin/main` at `062ca5d` · **Owner:** Daniel · ruled 2026-12-18 (`DECISIONS.md` C16 to C19) · nothing built
+**Status:** closed 2026-12-21, every phase built (Daniel: "yes close the plan") · written 2026-12-18 from `origin/main` at `062ca5d` · **Owner:** Daniel · ruled 2026-12-18 (`DECISIONS.md` C16 to C19)
+
+## Closed, 2026-12-21
+
+Every phase is built, in the order planned: the baseline (0), the slow tests marked (1a), the tests moved into four folders and `test_sim.py` cut in three (1b), shared worlds measured and dropped (1c), CI by area (1d), the view on a recorded run with its fixture and drift alarm (2), the branches pruned (4a), the records in `Cartagena1600-records` (4b), the documents by area with a state page each and a link check (3), and the large functions (5): `run_turn` is 91 lines of named steps, the game page is `static/game.html` with its values from a route, and the report is retired (V20). The sections below keep what was done and measured in each phase.
+
+Left, none of it required, to be taken up only when work there calls for it:
+
+- **`engine.py` in modules.** About 3,600 lines; its steps are methods of `SimEngine` and could move into modules of their own, proved the same way (`tools/turn_fingerprint.py`, C20).
+- **The older view tests on the fixture.** `tests/view` files written before phase 2 still build a world; moving them would save seconds and stop them testing the live routes (phase 2, "Not done").
+- **The quick suite's time in one process.** Phase 1d's third aim (half the phase 0 figure) holds across processes, as CI runs it, but not in one process: the suite grew from 795 tests to over 1,100.
+- **The game page's loose ends.** `static/game.js` asks for four elements the page never makes (`ownedBldgControls`, `ownedBldgTitle`, `pendingImportsWrap`, `prodBody`); left until a person plays from the 3D view, which may replace the page.
 
 ## Why
 
@@ -158,7 +169,7 @@ docs/
 - **The trial, 2026-12-21: done.** A new session was given a core task ("town health ... how it is right now") and nothing else. The root `CLAUDE.md` worked unread: the session set the work at level 3 and named the journal's scorecard, the `c16-qa` review and the golden run behind a switch. It did not open `docs/core/STATE.md` at first, and searched instead; nor `c1600/sim/CLAUDE.md`, which is loaded only when a file in its folder is opened with the Read tool. Told to read both before writing a design page, it found in them the build rules it needed, and listed what they lacked: the older systems (slum sickness, yellow fever, sanitation, the families' deaths; also `RETORNO_ON` and `TIENDAS_ON`, switched on and not named), the turn's named steps, the two clocks (E13), the open demography question, the families' own dice, the briefing's token budget, where a design page goes. Each was checked against the code and added the same day: `docs/core/STATE.md`, `c1600/sim/CLAUDE.md`, a new `c1600/systems/CLAUDE.md` with one line for each system, and the root `CLAUDE.md` (open your folder's guide yourself; the main folder stays on `main`). `tests/whole/test_state_pages.py` keeps the lists whole: a switch in `config.py` not named on the state page, or a module in `c1600/sim` or `c1600/systems` without its line, fails, and so does a name that is gone. The core page is 157 lines, over the 150 aimed at.
 - The stale statements the state pages' writers found in older documents were listed in the pull request, and corrected in 16 files by #127 the same day.
 
-## Phase 5: the large functions (after the MVP, not scheduled)
+## Phase 5: the large functions (built 2026-12-21)
 
 *Started 2026-12-21 (Daniel: "start the run_turn split, waive review for pure moves"; ruling C20).* Each step is a pure move, proved by `tools/turn_fingerprint.py`: nine worlds (three seeds on the 1600 start, two on 1586, the default scenario, every off switch on, a player with a building, a contract and a ship, the prologue), every turn log and every saved world hashed before and after. Checked that it catches a change: one more draw on the engine's dice and a rounding in the turn log both show from the turn they happen. The golden run is not enough alone: it keeps headline figures of one world. `tests/whole/test_guardrails.py` holds `run_turn` at its new length after each step.
 
