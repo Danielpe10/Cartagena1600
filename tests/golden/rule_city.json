@@ -19,8 +19,8 @@
    "log.agent_actions.leaves": 10497,
    "log.agent_actions.chars": 480067,
    "log.agents.abs": 9617037.87,
-   "log.agents.leaves": 180733,
-   "log.agents.chars": 2861801,
+   "log.agents.leaves": 180723,
+   "log.agents.chars": 2861344,
    "log.agua.abs": 22758.324,
    "log.agua.leaves": 709,
    "log.agua.chars": 6671,
@@ -135,8 +135,8 @@
    "log.agent_actions.leaves": 10581,
    "log.agent_actions.chars": 484552,
    "log.agents.abs": 9492328.69,
-   "log.agents.leaves": 181793,
-   "log.agents.chars": 2869598,
+   "log.agents.leaves": 181784,
+   "log.agents.chars": 2869268,
    "log.agua.abs": 21673.524,
    "log.agua.leaves": 691,
    "log.agua.chars": 6454,
@@ -253,8 +253,8 @@
    "log.agent_actions.leaves": 7852,
    "log.agent_actions.chars": 359420,
    "log.agents.abs": 6999361.22,
-   "log.agents.leaves": 135153,
-   "log.agents.chars": 2119542,
+   "log.agents.leaves": 135144,
+   "log.agents.chars": 2119144,
    "log.agua.abs": 15374.136,
    "log.agua.leaves": 523,
    "log.agua.chars": 4875,
@@ -407,6 +407,7 @@
   "QA on E66: no charter for a house with no ship; no ransom for a fleet with no ship; slots from Merchant._slots",
   "Rulings E68-E70: a farm counts its stock in the bodegas when it hires; a bodega's owner keeps and sells a defaulting tenant's goods; the fleet buys export goods for the run home",
   "QA F1: the houses' bodega stock is counted again as the turn ends (log size only)",
-  "E72-E74: dwellings mended from the depot before new building, the well-off build and mend shops, the wall is 48 stretches with brick and timber and capped Crown repairs"
+  "E72-E74: dwellings mended from the depot before new building, the well-off build and mend shops, the wall is 48 stretches with brick and timber and capped Crown repairs",
+  "A float residue in a house's inventory is not shown (log only): Windows and Linux left 1e-14 of chocolate on opposite sides of zero"
  ]
 }

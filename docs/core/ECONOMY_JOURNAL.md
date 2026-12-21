@@ -1023,6 +1023,8 @@ The fixes have not had a re-check.
   - F5: the wear draws evenly, and lost housing comes off the Governor's buildings past the town's own.
   - F6: the view's document and the wall's comments now say 48.
 
+  - Found on the way: the golden run differed between Windows and Linux. A house's inventory kept about 1e-14 of chocolate on Linux and none on Windows, so the log showed a "chocolate 0" on one only. A residue under 1e-9 is no longer shown (`Casa` snapshot and short memory; the log only).
+
   A first fix ran the wear after new building; brick went to new houses, about 28,000 places were lost on seed 7, and the shops' reserve for builders swallowed their budget (2 shops left). Both were changed back.
 - **Open, for Daniel:**
   - The rates are the builder's first guesses: 1% wear; one shop for 200 people; the shop's bill and its labour of 15; the wall's repair every 40 turns at a quarter of the bill, 3 at once.

@@ -295,7 +295,7 @@ class Agent:
 
         # STM entry
         inv_str = ", ".join(
-            f"{k}:{v:.0f}" for k, v in self.inventory.items() if v > 0
+            f"{k}:{v:.0f}" for k, v in self.inventory.items() if v > 1e-9     # a float's residue is nothing (the same on every platform)
         ) or "empty"
         sold_str = ", ".join(
             f"{k}:{v:.0f}" for k, v in self.sold_last_turn.items() if v > 0
@@ -338,7 +338,7 @@ class Agent:
             "capital":        round(getattr(self, "capital", 0.0), 1),
             # Land (CottonFarmer-specific; 0 for other types)
             "land":           getattr(self, "land", 0),
-            "inventory":      {k: round(v, 1) for k, v in self.inventory.items() if v > 0},
+            "inventory":      {k: round(v, 1) for k, v in self.inventory.items() if v > 1e-9},   # a residue is nothing
             "ask_prices":     {k: round(v, 2) for k, v in self.ask_prices.items()},
             "sold_last_turn":     {k: round(v, 1) for k, v in self.sold_last_turn.items() if v > 0},
             "bankrupt":           self.bankrupt,
