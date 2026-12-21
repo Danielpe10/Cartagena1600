@@ -122,7 +122,7 @@ The demand model (wage-earning households in three strata driving sales) describ
 
 Not applied: B6 (wages by head-count), B8 (pooled household budget), B9 (`server.py` removal) — B6 and B8 belong with the outside-flow work; B9 needs file deletion.
 
-`tests/whole/test_sim.py`: 7 tests, ~9 s. Determinism, 60-turn smoke on three seeds, turn-log contract, no goods conjured in clearing, buildings report production. Three of them fail on the pre-fix code.
+`tests/core/test_sim.py`: 7 tests, ~9 s. Determinism, 60-turn smoke on three seeds, turn-log contract, no goods conjured in clearing, buildings report production. Three of them fail on the pre-fix code.
 
 ## New baseline (100 turns, bug fixes only)
 

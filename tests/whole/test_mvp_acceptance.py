@@ -66,7 +66,7 @@ def test_governor_spends_and_the_cabildo_elects():
 
 
 def test_a_guild_floor_holds_through_a_long_run():
-    from tests.whole.test_sim import _clothing_sim
+    from tests.core.test_sim import _clothing_sim
     e, aa, a, b = _clothing_sim()
     assert aa.apply(e, a, "GREMIO clothing 24", e.turn)[0]
     assert aa.apply(e, b, "JOIN clothing", e.turn)[0]
