@@ -1142,6 +1142,18 @@ function buildRampart(p, H, rule = {}) {                                       /
    placed on the line (the 1586 picture's) is kept like a bastion. */
 const WALL_KEEP = new Set(['bastion', 'gate', 'castle', 'tower', 'garita', 'battery', 'rampart']);
 let wallMesh = null;
+function worksFrac(p) {                                           // a piece of the wall still going up (the 1586 layer: cimientos, a_medio_alzar): the share of its height standing, as the 2D view cuts its picture
+  const F = (VOX.props.bastion || {}).works_frac || {};
+  return p.stage && F[p.stage] != null ? F[p.stage] : null;
+}
+function risingCut(p, nb) {                                        // cut what a shape just built down to that share: nothing above, no guns, no sentry box, no torch
+  const f = worksFrac(p); if (f == null || boxes.length <= nb) return false;
+  let top = 0; for (let i = nb; i < boxes.length; i++) top = Math.max(top, boxes[i][4]);
+  const cap = Math.max(B, snapB(top * f)), keep = [];
+  for (let i = nb; i < boxes.length; i++) { const b = boxes[i]; if (b[1] < cap - 1e-6) { if (b[4] > cap) b[4] = cap; keep.push(b); } }
+  boxes.length = nb; for (const b of keep) boxes.push(b);
+  return true;
+}
 function wallSection() {                                           // the section, as columns side by side from the inside out: [t0, t1, height, top colour, tone] (t outward from the line)
   const P = VOX.props.bastion, W = P.line || {}, nc = W.courses || 6, s = (W.step == null ? 0.5 : W.step) * B, half = (W.thick_tiles || 2) * VS / 2;
   const pin = half - (nc - 1) * s - B, top = (nc + 1) * B;           // the parapet stands on the top course, at the outer edge; the walk behind it
@@ -1188,7 +1200,7 @@ function bastionOnLine(p) {
       const ml = Math.hypot(R.mit[i][0], R.mit[i][1]) || 1, m = [R.mit[i][0] / ml, R.mit[i][1] / ml];
       const g = W.gorge || 1.6, f = S.half + (W.flank == null ? 0.9 : W.flank), G1 = at(V, a1, g), G2 = at(V, a2, g);
       const base = [at(G1, n1, -S.half), at(G1, n1, f), at(V, m, W.salient || 3.5), at(G2, n2, f), at(G2, n2, -S.half)];
-      return { ring: pi, vertex: i, g, m, base, S, lean: [0, 1, 1, 0, 0], fl: [[G1, n1, a1], [G2, n2, a2]] };   // sides: flank, face, face, flank, gorge
+      return { ring: pi, vertex: i, g, m, base, S, lean: [0, 1, 1, 0, 0], fl: [[G1, n1, a1], [G2, n2, a2]], frac: worksFrac(p) };   // sides: flank, face, face, flank, gorge
     }
   }
   return null;
@@ -1219,11 +1231,12 @@ function wallLineGeometry() {
     put(pl.map(q => [q[0], yb, q[1]]), [0, 1, 0], topHex, tone, gTop);
   };
   for (const bl of onLine.values()) {                              // the bastions on the line's corners: courses set back on the faces, a parapet on all but the gorge
-    let top = null;
-    for (let k = 0; k < nc; k++) {
+    let top = null; const up = bl.frac == null ? nc : Math.max(1, Math.round(nc * bl.frac));   // under works: only its lower courses, no parapet
+    for (let k = 0; k < up; k++) {
       top = offsetPoly(bl.base, bl.lean.map(l => l * k * s));
       prism(top, k ? k * B : y0, (k + 1) * B, k === nc - 1 ? P.floor : P.stone, k % 2 ? -0.03 : 0, null, 0);   // tops plain: on a step a block of grain broke up into slivers
     }
+    if (up < nc) continue;
     const inner = offsetPoly(top, [B, B, B, B, 0]), y1 = nc * B, y2 = (nc + 1) * B, pin = cols[1][0], [[G1, n1, a1], [G2, n2, a2]] = bl.fl;
     const foot = (G, nn, aa) => { const q = [G[0] + nn[0] * pin, G[1] + nn[1] * pin]; return [q, [q[0] - aa[0] * B, q[1] - aa[1] * B]]; };
     const [f1, f1i] = foot(G1, n1, a1), [f2, f2i] = foot(G2, n2, a2), Y = (q, y) => [q[0], y, q[1]];
@@ -1866,7 +1879,9 @@ function buildPlacements() {
     const fam = p0.stage && (STAGES[p0.stage] || {})[p0.sprite], p = fam ? Object.assign({}, p0, { sprite: fam, was: p0.sprite }) : p0;   // 'was': the building it is the ruin, the works or the burnt shell of
     const shape = SHAPES[ruleFor(p.sprite).shape];
     if (shape) {
+      const nb = boxes.length;
       shape(p, H, ruleFor(p.sprite));
+      if (risingCut(p, nb)) continue;
       const NL = (VOX.weather || {}).night || {}, salt = hash(p.sprite + ':' + p.c + ',' + p.r) % 1000, cx = p.c + p.w / 2, z1 = p.r + p.d;
       if (!p.stage && new RegExp(NL.door_lights || '^(taberna|posada|meson|cabildo|aduana|hospital|convento|portales|bodega)').test(p.sprite)) lamp(cx - 0.08, 0.62, z1 - 0.02, cx + 0.08, 0.8, z1 + 0.1, salt, true);   // a lantern hung by the door
       else if (new RegExp(NL.torches || '^(muelle|garita)').test(p.sprite)) lamp(cx - 0.08, 0.5, z1 - 0.3, cx + 0.08, 0.68, z1 - 0.14, salt, true);   // a torch at the pier's end, at the sentry box

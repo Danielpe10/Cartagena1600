@@ -1057,6 +1057,11 @@
       "battery": "#9a9a94",
       "white": "#efe8d6",
       "brick": "#b07a4a",
+      "works_frac": {
+        "about": "A piece of the wall still going up on the 1586 start (the layer's stages): the share of its height that stands, as the 2D view cuts its picture (c1600/server/spectate.py _STAGE_FRAC). Nothing above it is drawn: no parapet, guns or sentry box.",
+        "cimientos": 0.22,
+        "a_medio_alzar": 0.55
+      },
       "line": {
         "about": "The city wall drawn along the map's wall line (MAP.walls), plan B2 from the harbour and wall concept (approved 2026-12-21, with studio QA's notes: the stone colour, never the picture's salmon). 'courses': the outer face's courses, each a block high (the walk stands that many blocks up) and set back 'step' blocks; a parapet a block high and thick at the outer edge; 'thick_tiles': the wall's width across, as the 2D view's (WALL_T). The line is free (each side at its true angle, mitred at the corners); only the section is in blocks: laid on the block grid, a slanting side was a saw-tooth. A bastion on a corner of the line is drawn with it, pointed out along the corner's bisector: its flanks leave each curtain 'gorge' tiles from the corner and stand 'flank' tiles past the wall's face, its faces meet 'salient' tiles out and lean in the same courses. At each of the map's gates within 'gate_reach' tiles of a side the wall is open 'gate_half' tiles either way, the whole width of the way the walkers take (five rows).",
         "courses": 6,
