@@ -309,6 +309,8 @@ class WorksBook:
                 take = min(q, held_for_works(owner, g))
                 if take > _EPS:
                     inv[g] = inv.get(g, 0.0) - take
+                    from c1600.buildings.base import note_out
+                    note_out(owner, g, take)                # left its store, not by a sale (Building.sell_cap)
                     w["needs"][g] = q - take if q - take > _EPS else 0.0
                     w["paid"] += take * price(g)
                     progress = True
