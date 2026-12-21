@@ -29,7 +29,7 @@ The aim is the same as the rest of Line B: **the drama comes from the mechanics.
 | Residencia: Governors by name and temperament | Built | `c1600/systems/residencia.py` | Its names already include **Jerónimo de Zuazo** and **García Girón**, the governors in the history of Benkos Biohó (S5) |
 | *Barrio Esclavo* zone, less patrolled | Built (map) | `c1600/map/city_map.py` | Where S5 people live; the zone exists, the people do not |
 | Enslaved labour | **Inconsistent**: the poor stratum is "labourers, slaves" and earns wages; the *Grande Hacienda* employs "enslaved + indentured" workers who are paid wages | `c1600/sim/config.py` | Resolve with the B9 decision (F2) |
-| "Esclavos" tension and "Palenque inminente" gauge | Cosmetic: computed from unemployment in the old Governor-era report | `c1600/server/export_html.py` | Retire, or rebuild on S5 (F3) |
+| "Esclavos" tension and "Palenque inminente" gauge | Cosmetic: computed from unemployment in the old Governor-era report | `c1600/server/export_html.py` | Retired with the report, 2026-12-21 (V20) (F3) |
 | Church tithe | Only a comment on the idle-gold levy | `c1600/sim/engine.py` | Real *diezmo* as a named flow (S4) |
 
 ## 3. The history the design rests on
@@ -153,7 +153,7 @@ Pieces of S5 once an option is chosen:
 |---|---|---|
 | F1 | Remove the "Inquisition Investigation" price-fixing fine (wrong jurisdiction); until S2, relabel it as a Governor's *visita* | `c1600/sim/events.py`, `c1600/sim/chronicle.py` |
 | F2 | Enslaved workers paid wages: settled by option A (S5); until S5 lands, rename the stratum comment to "labourers" so the code does not claim what it does not do | `c1600/sim/config.py` |
-| F3 | Retire the cosmetic "Esclavos / Palenque inminente" gauge, or rebuild it on S5 | `c1600/server/export_html.py` |
+| F3 | Retire the cosmetic "Esclavos / Palenque inminente" gauge, or rebuild it on S5. *Done 2026-12-21: retired with the report (V20)* | `c1600/server/export_html.py` |
 | F4 | Holy Week from a random event to the calendar | `c1600/sim/events.py` → S4 |
 | F5 | Kinship check from surnames to the people book | `agent_actions._terms_gate` → S1 |
 | F6 | Replace the real governors in the residencia's name list (Jerónimo de Zuazo, García Girón and the others) with invented names (decision 7) | `c1600/systems/residencia.py` |

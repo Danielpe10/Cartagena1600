@@ -35,9 +35,9 @@ def test_every_turn_is_written_and_the_end_writes_the_rest(out, monkeypatch):
     with open(os.path.join(rec.folder, "turns.jsonl"), encoding="utf-8") as f:
         assert [json.loads(l)["turn"] for l in f] == [1, 2]
     assert os.path.exists(os.path.join(rec.folder, "world_latest.sav"))      # saved on turn 2
-    def no_summary(self, path):
-        raise RuntimeError("no summary")
-    monkeypatch.setattr(type(sim), "export_txt", no_summary)               # one export fails ...
+    def no_run_txt(self, path):
+        raise RuntimeError("no run.txt")
+    monkeypatch.setattr(type(sim), "export_txt", no_run_txt)               # one export fails ...
     folder = rec.finish("test")
     assert rec.finish("again") == folder                                    # ... finish runs once
     files = set(os.listdir(folder))
@@ -47,6 +47,7 @@ def test_every_turn_is_written_and_the_end_writes_the_rest(out, monkeypatch):
     meta = json.load(open(os.path.join(folder, "run.json"), encoding="utf-8"))
     assert meta["reason"] == "test" and meta["turns"] == 2 and meta["seed"] == 1700
     assert any(e.startswith("run.txt: RuntimeError") for e in meta["errors"])       # ... and is noted, the rest written
+    assert meta["files"] == sorted(files)                            # ... and what was written is listed
     from c1600.sim.engine import SimEngine
     assert SimEngine.load(os.path.join(folder, "world_final.sav")).turn == 2
 
@@ -106,7 +107,7 @@ def test_the_game_page_end_run_is_a_checkpoint_and_turns_stop_at_max(out, monkey
     ended = []
     monkeypatch.setattr(ps, "_sim", sim)
     monkeypatch.setattr(ps, "_recorder", rec)
-    monkeypatch.setattr(ps, "_ROOT", out)                          # its old txt/html land in out/logs
+    monkeypatch.setattr(ps, "_ROOT", out)                          # its old run.txt lands in out/logs
     monkeypatch.setattr(spectate, "max_turns", 2)
     monkeypatch.setattr(rec, "finish", lambda reason, _f=rec.finish: ended.append(reason) or _f(reason))
     locked = []                                                    # both routes hold the spectator's step lock

@@ -43,13 +43,13 @@ These are the right instruments. Steps 0-6 put them to work.
 |---|---|---|---|
 | 1 | **The engine has no seams** | `engine.run_turn` is 989 lines; `c1600/sim/engine.py` imports about 30 modules. `c1600/orders/agent_actions.py` is 2,805 lines with 177 `getattr`/`hasattr` calls. The S1 commit on `society-s1` edits `c1600/sim/engine.py`, `c1600/orders/agent_actions.py`, `c1600/sim/config.py` and `c1600/systems/people.py` | Every new system edits the same four files. Two sessions working in parallel will collide, and a system cannot be switched off or tested alone |
 | 2 | **The world cannot be saved** | Nothing wrote the whole world out: `to_dict` exists for `HouseMemory`, the guild book, the player's house and the trade directives only. State is spread over `SimEngine` attributes and the modules' own books; six modules use `global` | No replay, no "load turn 40 and try the other choice", no long-running or multiplayer world. Already listed as an open problem (A6) |
-| 3 | **`turn_log` is not typed** | A plain dict with 25 keys written in `c1600/sim/engine.py`; read by `c1600/server/play_server.py`, `c1600/server/spectate.py`, the brain, the tools and `c1600/server/export_html.py` | A renamed key breaks the stream view or a tool without any test failing |
+| 3 | **`turn_log` is not typed** | A plain dict with 25 keys written in `c1600/sim/engine.py`; read by `c1600/server/play_server.py`, `c1600/server/spectate.py`, the brain, the tools and `c1600/server/export_html.py` (retired 2026-12-21, V20) | A renamed key breaks the stream view or a tool without any test failing |
 | 4 | **No gate before `main`** | No CI, no `requirements.txt`, no committed `.claude/`. All 110 commits are on `main`. The economy log records two sessions committing from the same folder | A broken commit is found by the next session, not by the one that made it |
 | 5 | **Evidence is not kept** | `scriptoutputs/` is ignored by git: 71 agent runs, about 51 USD of model calls, exist on one laptop | A finding in a document cannot be checked against its sheet from a clone; a lost disk loses the record |
 | 6 | **No backlog** | The repository has no issues. `studio/README.md` is 783 lines and changed in 60 commits; `AGENT_SYSTEM_DESIGN.md` has a header that still says "nothing built" | A session must read hundreds of lines to learn what to do next, and two sessions can pick the same thing |
 | 7 | **Cost per decision** | `docs/agents/TOKEN_ECONOMY.md`: 94% of paid decisions were HOLD; T2-T7 are open | The cast cannot grow past three |
 
-Two smaller things, for the same reason as gap 1: `export_html.build_html` is one function of 2,418 lines and `c1600/server/play_server.py` is 5,734 lines with the page as an f-string. They are stable today. Leave them until something has to change there. *2026-12-21: the page moved to `static/game.html` (`PARTITION_PLAN.md`, phase 5); `play_server.py` is about 870 lines.*
+Two smaller things, for the same reason as gap 1: `export_html.build_html` is one function of 2,418 lines and `c1600/server/play_server.py` is 5,734 lines with the page as an f-string. They are stable today. Leave them until something has to change there. *2026-12-21: the page moved to `static/game.html` (`PARTITION_PLAN.md`, phase 5); `play_server.py` is about 870 lines; `export_html` is retired (V20).*
 
 ---
 
@@ -187,5 +187,5 @@ T2 (the wake gate) and T7 (cost in the score sheet, with a ceiling kept by a tes
 ## 5. What this plan does not do
 
 - It does not change the game's rules or any number.
-- It does not rewrite `c1600/server/play_server.py` or `c1600/server/export_html.py`.
+- It does not rewrite `c1600/server/play_server.py` or `c1600/server/export_html.py` (the latter retired 2026-12-21, V20).
 - It does not add a database: saved state is files (a pickle today, JSON after step 2) until the multiplayer world needs more.

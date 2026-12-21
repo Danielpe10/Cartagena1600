@@ -60,5 +60,5 @@ services:
       CEREBRO_PRICE_IN:
       CEREBRO_PRICE_OUT:
       CEREBRO_PRICE_CACHED:
-    # On stop the server writes the run record (world, run.txt, report.html...): minutes on a long run.
+    # On stop the server writes the run record (world, run.txt, summary...): minutes on a long run.
     stop_grace_period: 300s

@@ -19,7 +19,7 @@ Read `docs/view/STATE.md` first: what is built, open and next in the views. This
 
 ## Contracts
 - `/api/player/inventory` → `{"items": [...], "total_value": N, "standing_sells": [...]}`; the front end reads `d.items`.
-- `/end_run` POST saves `.txt` + `.html` to `logs/` and a checkpoint of the run's record; the run goes on (the game page's "Guardar Log").
+- `/end_run` POST saves `run.txt` to `logs/` and a checkpoint of the run's record; the run goes on (the game page's "Guardar Log").
 - `/api/map` serves `city_map.snapshot()`.
 - `tileset.png` tile → sprite mapping lives in `TILE_SPRITES` / `ZONE_BUILDING_SPRITE` in `play_server.py` (game UI only). The stream view does not use them: it takes its sprites from `studio/world.json` and `static/buildings.json` (`studio/README.md`).
 
