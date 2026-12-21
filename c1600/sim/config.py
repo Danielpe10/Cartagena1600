@@ -516,8 +516,14 @@ STRATA_DIRECT_DEMAND: dict = {
 # per turn. The money enters from CORONA (ledger.py). Households never buy
 # gold; the mint (later eras) bids for bars in the market before the Crown.
 # Price is a multiple of the base price. The royal fifth is not modelled.
-# Dust is not bought: unsmelted gold must pass through the smelter.
-CROWN_BUYS: dict = {"gold_bar": 1.0, "gold_coin": 1.0}
+# Dust too, since ruling E65 (2026-12-21): a mine's dust left unsold goes to the
+# Crown (the royal box and its foundry), after bars and coin, from the same budget,
+# at four fifths of its base price (the royal fifth kept). Before it the mint was
+# the dust's one steady buyer (merchants took a few dozen units in 200 turns), and
+# the mine paid three quarters of its outgoings to hold it.
+CROWN_BUYS: dict = {"gold_bar": 1.0, "gold_coin": 1.0, "gold_dust": 0.8}
+# The licence a seller needs, by good (default "industry": the smelter and the mint).
+CROWN_BUYS_LICENCE: dict = {"gold_dust": "farm"}
 CROWN_GOLD_BUDGET_PER_TURN: float = 500.0   # PoE; keeps gold from dwarfing other exports (~800/turn)
 
 # ── Era stand-ins: what households buy when the finished good does not exist yet ──
@@ -835,6 +841,11 @@ FARMER_MAX_HOLD_TURNS: int = 4
 # ---------------------------------------------------------------------------
 MERCHANT_CREW_SIZE:        int   = 4
 MERCHANT_CREW_UPKEEP:      float = 2.0
+# A merchant whose last ship pirates took embarks nothing until it buys another
+# (ruling E66, 2026-12-21). It buys one when it holds the price and as much again
+# to trade with; until then it pays its office and nothing else.
+MERCHANT_SHIP_REPLACE_COST: float = 300.0   # a fluyt bought second-hand (SHIP_COST_TABLE's second ship)
+MERCHANT_SHIP_REPLACE_KEEP: float = 300.0   # gold it keeps after buying, to trade with
 MERCHANT_OFFICE_OVERHEAD:  float = 8.0
 MERCHANT_CARGO_INSURANCE:  float = 0.015
 
@@ -898,6 +909,12 @@ MAX_WORKER_CHANGE_PER_TURN: int   = 3
 # Dec 2026 the hiring rule looked only at the capacity ceiling: the Aserradero
 # hired up to 26 hands with 100+ cut_timber unsold and no logs, and failed.
 STAFF_GLUT_TURNS:           int   = 4
+# A building both glutted and starved (its hands can neither work nor sell) lays
+# off the idle hands at once, past the hire-lock and the per-turn limit: they are
+# day hands. Hiring stays slow. Before 2026-12-21 the idle hands went 3 at a time
+# every 4 turns, and a tile or brick house paid 53-70% of its wages in turns with
+# no output after the repair wave (docs/STUDY_HOUSE_FAILURES_2026-12-18.md §6; E67).
+IDLE_HANDS_GO_AT_ONCE:      bool  = True
 
 # ── Processor/Finisher starting inventory (warm-start) ──────────────────────
 # Processors spawn with this many turns of intermediate output pre-made, so
@@ -1583,8 +1600,9 @@ MILITARY_PAY_MIDDLE_FRAC:   float = 0.25  # UNUSED since 2026-12-01: see WHO GET
 AGENT_PROFIT_HIGH_FRAC:     float = 0.25  # 25% of agent profits → owner household → high
 # Losses carried forward (engine._owner_draws): the owner draws only on a gain past the house's earlier losing turns.
 # Off: the draw is taken from every winning turn and nothing comes back on a losing one, which drains a house whose
-# income comes in lumps (a merchant's deliveries, a harvest). A switch for the study of why houses fail (2026-12-18).
-OWNER_DRAW_CARRIES_LOSSES:  bool  = False
+# income comes in lumps (a merchant's deliveries, a harvest). Built for the study of why houses fail (2026-12-18);
+# on by Daniel's ruling E64 (2026-12-21), in the form built: every fall in gold is carried, and the carry does not decay.
+OWNER_DRAW_CARRIES_LOSSES:  bool  = True
 
 # ── WHO GETS PAID (ledger.py) ──────────────────────────────────────────────
 # Every payment that used to vanish now reaches a household stratum or a named

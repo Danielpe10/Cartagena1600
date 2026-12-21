@@ -38,6 +38,7 @@ def _turn(e, a, gain):
 def test_without_the_switch_every_winning_turn_is_drawn_and_a_losing_one_gives_nothing_back(world, monkeypatch):
     monkeypatch.setattr(config, "OWNER_DRAW_CARRIES_LOSSES", False)
     a = _house(world)
+    a.__dict__.pop("draw_loss_carry", None)                  # the fixture's turn ran with the switch on (E64)
     frac = config.AGENT_PROFIT_HIGH_FRAC
     assert _turn(world, a, -100.0) == 0.0
     assert abs(_turn(world, a, 100.0) - 100.0 * frac) < 1e-9

@@ -232,6 +232,9 @@ class Mill(Building):
 
         ideal = self.staffing_cap(self.chain.intermediate, ideal)     # unsold stock and inputs in hand (config.STAFF_GLUT_TURNS)
         diff = ideal - self.workers
+        _laid_off = self.lay_off_idle(ideal, "Mill")              # idle hands go at once (config.IDLE_HANDS_GO_AT_ONCE)
+        if _laid_off:
+            return _laid_off
 
         # ── Hire-lock guard ─────────────────────────────────────────────
         if self._hire_lock > 0:

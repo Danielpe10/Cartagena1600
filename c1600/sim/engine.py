@@ -1297,6 +1297,7 @@ class SimEngine:
         merchants = [
             a for a in self.agents
             if isinstance(a, Merchant) and not getattr(a, "bankrupt", False)
+            and getattr(a, "ships_owned", 1) > 0                     # no ship, no charter (E66)
         ]
         if not merchants:
             return msgs
@@ -1442,6 +1443,25 @@ class SimEngine:
                         )
 
         return msgs
+
+    def _pirate_attacks(self, turn_log: dict) -> None:
+        """This turn's pirate attacks on the merchants' fleets: an event each, the ships
+        lost taken from the merchant (Merchant.lose_ships, E66), the ransom from the treasury."""
+        _agents_by_name = {a.name: a for a in self.agents}
+        for fleet in self.fleet_manager.fleets:
+            for attack in fleet.attack_log:
+                turn_log["events"].append({
+                    "name":        f"PIRATA_{attack['severity'].upper()}",
+                    "description": attack.get("msg", ""),
+                })
+                m_agent = _agents_by_name.get(attack["merchant"])
+                if m_agent and not getattr(m_agent, "bankrupt", False) and attack.get("ships_lost", 0) > 0:
+                    m_agent.lose_ships(attack["ships_lost"])
+                t_cost = attack.get("treasury_cost", 0.0)
+                if t_cost > 0.0:
+                    t_cost = min(t_cost, self.governor.treasury)
+                    self.governor.treasury -= t_cost
+                    ledger.outside(ledger.EXTERIOR, -t_cost, "pirate ransom")
 
     def _owner_draws(self, solvent_agents: list, gold_at_start: dict) -> None:
         """Owner households draw their share of each profitable house's profit from that house (it used to be
@@ -2367,26 +2387,7 @@ class SimEngine:
         # fleet positions reflect the latest turns_remaining values.
         self.fleet_manager.sync_all(self.agents)
 
-        _agents_by_name = {a.name: a for a in self.agents}
-        for fleet in self.fleet_manager.fleets:
-            for attack in fleet.attack_log:
-                # Log attack as a game event
-                turn_log["events"].append({
-                    "name":        f"PIRATA_{attack['severity'].upper()}",
-                    "description": attack.get("msg", ""),
-                })
-                # Apply ships_lost to merchant
-                m_agent = _agents_by_name.get(attack["merchant"])
-                if m_agent and not getattr(m_agent, "bankrupt", False):
-                    lost_ships = attack.get("ships_lost", 0)
-                    if lost_ships > 0:
-                        m_agent.ships_owned = max(0, getattr(m_agent, "ships_owned", 1) - lost_ships)
-                # Debit treasury_cost (ransom) from Governor treasury
-                t_cost = attack.get("treasury_cost", 0.0)
-                if t_cost > 0.0:
-                    t_cost = min(t_cost, self.governor.treasury)
-                    self.governor.treasury -= t_cost
-                    ledger.outside(ledger.EXTERIOR, -t_cost, "pirate ransom")
+        self._pirate_attacks(turn_log)                           # events, ships lost (E66), ransoms
 
         # ── Phase D: Import ordering ────────────────────────────────────
         # D1: Demand-driven imports — trade Casas order when local price

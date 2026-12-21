@@ -287,7 +287,22 @@ class Building:
             ideal = min(ideal, max(int(self.workers), crew))
         if glut and starved:
             ideal = min(ideal, max(crew, int(workable * crew / a_hand)))
+        self._hands_idle = glut and starved
         return ideal
+
+    def lay_off_idle(self, ideal: int, kind: str) -> str:
+        """Lay off at once the hands a glutted and starved building cannot use
+        (config.IDLE_HANDS_GO_AT_ONCE), past the hire-lock and the per-turn limit.
+        Returns the log line, or "" when the slow rule applies."""
+        if not (getattr(config, "IDLE_HANDS_GO_AT_ONCE", False) and getattr(self, "_hands_idle", False)):
+            return ""
+        if ideal >= self.workers:
+            return ""
+        fire_n = int(self.workers) - int(ideal)
+        self.workers = int(ideal)
+        self._hire_lock = config.WORKER_COMMIT_TURNS
+        return f"{kind}: laid off {fire_n} idle workers (total {self.workers}; cap {self._capacity_top})."
+
 
     def produce(self) -> str:
         """Run one turn of production. Override in subclasses."""

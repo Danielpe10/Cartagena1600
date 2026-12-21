@@ -934,3 +934,29 @@ The fixes have not had a re-check.
 - **Why every change adds failures.** The building-material houses end turn 200 on the bankruptcy line: 50 of 61 surviving copies have less than nothing (median −41; the line is −150). Any change moves one or two of them over it.
 - **Built, off.** `config.OWNER_DRAW_CARRIES_LOSSES` (engine `_owner_draws`; the draw moved out of `run_turn`): the owner draws only on gains past earlier losing turns. Off, the run and the golden run are unchanged. On (scorecard `eval_econ_owner-draw-carry.md` against `eval_econ_aguada.md`): houses failed at the end 1.17 → 0.00; contentment 0.696 → 0.704 (poor 0.708 → 0.754, high 0.740 → 0.679); spending ÷ asked 0.380 → 0.355; hands ÷ room 0.454 → 0.498; unexplained money 0.0. By turn 300 failures are 5.0 a seed as now, 3.5 with it, all of them building-material houses. Tests: `tests/core/test_owner_draw.py`.
 - **Open, for Daniel:** the five rulings of the study's §8 (the draw; the building-material houses' crew or their demand; gold dust's buyers; the plantations' stock; merchants without ships).
+
+### 2026-12-21 — Why houses fail: the rulings built (E64-E67; branch `house-fixes`)
+
+- **What changed.** Four of the study's five asks were ruled (`DECISIONS.md` E64-E67):
+  - **E64, the owner's draw** carries losses forward (`OWNER_DRAW_CARRIES_LOSSES` on, the form built).
+  - **E65, the Crown buys a mine's dust** left unsold, after bars and coin and from the same 500 a turn, at four fifths of its base price (64; the royal fifth kept). `CROWN_BUYS_LICENCE` lets a farm sell it; only Minas del Chocó holds dust under a farm licence.
+  - **E66, no ship, no trade.** A merchant whose last ship pirates took has no slots, no fleet upkeep and no charter; it buys a ship back at 300 when it holds 300 more (`Merchant.lose_ships`, `replace_ship`; `engine._pirate_attacks`, moved out of `run_turn`). Cargo already at sea sails on (the Governor ransoms the hold); a fleet with no ship left pays no ransom. Before, it kept trading with none. Losing the cargo with the last ship was tried on QA's finding and lifted failures at the end to 1.17 a seed: the merchant then cannot buy a ship back.
+  - **E67, idle hands go at once.** A mill or workshop glutted and starved lays off the hands it cannot use in one decision, past the hire-lock (`IDLE_HANDS_GO_AT_ONCE`). Daniel left §8.2 to the builder; the reading: thin demand is the cause, the staffing rule a smaller one.
+- **Scorecard** (`eval_econ_house-fixes.md`, against `eval_econ_owner-draw-carry.md`, the draw alone, and `eval_econ_aguada.md`, main before):
+
+  | Measure | Main before | Draw alone | All four |
+  |---|---|---|---|
+  | Houses failed at turn 100 / at the end | 0.50 / 1.17 | 0.00 / 0.00 | 0.17 / 0.67 |
+  | Contentment, turn 50 on | 0.696 | 0.704 | 0.688 |
+  | Poor / middle / high | 0.708 / 0.573 / 0.740 | 0.754 / 0.542 / 0.679 | 0.730 / 0.546 / 0.656 |
+  | Spending ÷ asked | 0.380 | 0.355 | 0.352 |
+  | Hands ÷ room | 0.454 | 0.498 | 0.462 |
+  | Houses' share of the money | 0.786 | 0.806 | 0.857 |
+  | Unexplained money | 0.0 | 0.0 | 0.0 |
+
+- **The failures at the end** (0.67: the Calera and Madereros del Río on seed 7, El Contrabandista on seed 99, La Casa Flamenca on seed 123). The material houses are the houses on the line tipping: before QA's changes, on seeds 7 and 123 alone, with the dust purchase off there were none, and with the layoff off two merchants failed on seed 123 instead; QA, on 12 fresh seeds, found 0.42 a seed with the four rulings against 0.83 for the draw alone. The merchants are E66's cost: a house whose ships are taken and that cannot raise 600 stops trading and pays its office until it fails. With the same rains (`failure_probe.py --pin-rain`, `eval_failures_house-fixes.md`): 0.33 a seed by turn 200 (El Contrabandista, La Casa Flamenca) against 0.17 for the draw alone. By turn 300 (`eval_failures_house-fixes_300.md`): 3.8 a seed against 3.5; 21 of 23 are tile, brick, lime and timber houses.
+- **The building-material houses.** The layoff works (the Tejar on seed 1700 is down to two hands by turn 33; before, 18 at turn 30) but is worth only 30 to 230 pesos a house over 200 turns. They then make and sell nothing for long stretches: in their last 20 turns before failing nothing comes in. Their demand is the open question.
+- **The gold mine** now gains (median +26,800 over 200 turns, six seeds, the same rains; it failed on three of 18 seeds before). The Crown paid 36,000 for 563 units of dust on seed 1700 over 200 turns, money from outside; the houses' share of the money rises 0.806 → 0.855 with it. Its hands still follow its stock loosely (§8.3's question on `farm.decide_hiring` was not ruled).
+- **QA** (`reviews/2026-12-21_c16-qa_house-fixes.md`, AMBER): money balances, saves resume; F1 (charters to a house with no ship), F2 (five mutants passed the tests), F3, F5-F7 fixed; F4 asked below.
+- **Open, for Daniel:** demand for building materials (E67); the plantations' bodega stock (§8.4, being traced); the dust's price, order and budget and the ship's price (E65, E66, the builder's readings); whether a player's building with no head count set should lose its idle hands at once (QA F4; it does, as it already followed the house rules).
+
