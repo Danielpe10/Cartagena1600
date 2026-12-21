@@ -30,7 +30,7 @@ flowchart TD
 
 | Layer | Modules | Owns | Lines (largest) |
 |---|---|---|---|
-| UI and API | `c1600/server/play_server.py`, `c1600/server/spectate.py`, `static/` | Flask routes; the game page (`GAME_HTML`, an f-string); the stream view | `c1600/server/play_server.py` 5,668 |
+| UI and API | `c1600/server/play_server.py`, `c1600/server/spectate.py`, `static/` | Flask routes; the game page (`static/game.html` since 2026-12-21, filled with config values at import; before, an f-string in `play_server.py`); the stream view | `c1600/server/play_server.py` 5,668 |
 | Agent brain | `c1600/brain/` | Prompts, providers, parsing, house memory, spend and the run report | `c1600/brain/cerebro_cartagena.py` 2,050 |
 | Gates | `c1600/orders/agent_actions.py`; `c1600/orders/player_gates.py` on branch `player-gates` | Every order an agent, a rule house, the Governor or the player gives: parse, check, apply, record | `c1600/orders/agent_actions.py` 3,000 |
 | Turn orchestrator | `c1600/sim/engine.py` | The turn sequence; `run_turn` alone runs about 1,000 lines | `c1600/sim/engine.py` 3,417 |
@@ -60,6 +60,6 @@ These hold today and are checked by tests or reviews.
 | ~~No packages~~ | Done 2026-12-05: the game is the `c1600` package, by layer (`STRUCTURE.md`); the layer rule is checked by the ontology | — |
 | `run_turn` is long | About 1,000 lines in one method | Split by system once the registry exists |
 | Config is mutable | Tests and runs set `config` values at runtime; saves store every constant | Config passed in as an object |
-| UI and API in one file | `c1600/server/play_server.py` holds the page as an f-string and the player API | Page in `static/`, API in its own module, versioned |
+| UI and API in one file | `c1600/server/play_server.py` holds the page as an f-string and the player API. *2026-12-21: the page is in `static/game.html`; the API is still in `play_server.py`* | Page in `static/`, API in its own module, versioned |
 | Saves are pickles | `c1600/sim/worldstate.py`: tied to the code that wrote them, unsafe to load from elsewhere | JSON with a schema version, step 2 |
 | Dead server | `server.py` is imported nowhere (`ECON_REVIEW_FINDINGS` B9) and still has an open `/directives` | Delete, pending Daniel |

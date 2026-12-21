@@ -47,6 +47,7 @@ class Aljibe(Farm):
         self.year_rain: float = 1.0
         self.caught: float = 0.0           # what the rains put in this turn
         self.spilled: float = 0.0          # what ran off a full cistern this turn
+        self.lost: float = 0.0             # what the dry season took from it this turn (ALJIBE_DRY_LOSS, E76)
         # A stone tank, not a thatched field (E50). Every path that builds or rebuilds one asks agua.material /
         # agua.rebuild_material; the 1586 start spares it (agua.spared_1586, E51).
         self.material: str = config.ALJIBE_MATERIAL
@@ -115,6 +116,12 @@ class Aljibe(Farm):
         raw = self.chain.raw
         caught = round(self.catch_for(self.season, self.year_rain) * _obras.output_factor(self), 2)
         self.caught, self.spilled = caught, 0.0
+        # The dry season takes its share of what the cistern holds before the market (E76): evaporation, leaks,
+        # the owners' own households.
+        dry = int(self.season) in tuple(config.WATER_DRY_SEASONS)
+        self.lost = round(self.stock * float(config.ALJIBE_DRY_LOSS), 2) if dry else 0.0
+        if self.lost > 0:
+            self.inventory[raw] = round(self.stock - self.lost, 2)
         self._rainfall = float(self.year_rain)
         self.inventory[raw] = round(self.stock + caught, 2)       # above its size until the market: sold as it falls
         self.production_this_turn[raw] = caught

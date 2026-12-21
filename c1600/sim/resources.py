@@ -837,7 +837,7 @@ WATER_CHAIN = CommodityChain(
     slave_intensity  = 0.30,               # carrying and drawing water: much of it by enslaved people
     faction_primary  = "hacendados",
     yield_per_field  = 1.0,                # not read: an aljibe fills by ALJIBE_* (config)
-    price_ceil_mult  = 2.20,               # = config.PRICE_CEIL_WATER: a dry year; the carriers ask 2.0
+    price_ceil_mult  = 3.30,               # = config.PRICE_CEIL_WATER: the dry season; the carriers ask 3.0 then (E76)
 )
 
 TILE_CHAIN = CommodityChain(

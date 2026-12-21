@@ -162,6 +162,46 @@ def test_the_carriers_offer_a_share_of_the_demand_at_their_price_unless_a_tasa_i
     assert not b3.away and len(m3.sell_orders) == 1
 
 
+@pytest.mark.parametrize("season", [1, 2, 3, 4])
+def test_in_the_dry_season_the_carriers_bring_less_and_dearer(season):
+    """E76: the mainland's springs run low too."""
+    dry = season in config.WATER_DRY_SEASONS
+    m, b = Market(), agua.WaterBook()
+    b.season = season
+    b.post_carriers(m, _town(), None)
+    (o,) = [o for o in m.sell_orders if o.resource == W]
+    share = config.AGUADOR_DRY_SHARE if dry else config.AGUADOR_SHARE
+    mult = config.AGUADOR_DRY_PRICE_MULT if dry else config.AGUADOR_PRICE_MULT
+    assert o.quantity == pytest.approx(share * config.BASE_WATER_DEMAND)
+    assert o.ask_price == pytest.approx(BASE_PRICES[W] * mult) == agua.carriers_price(season)
+    if dry:
+        assert config.AGUADOR_DRY_SHARE < config.AGUADOR_SHARE and config.AGUADOR_DRY_PRICE_MULT > config.AGUADOR_PRICE_MULT
+    m2, b2 = Market(), agua.WaterBook()
+    b2.season = season
+    b2.post_carriers(m2, _town(), {W: agua.carriers_price(season) - 0.01})
+    assert b2.away and not m2.sell_orders
+
+
+def test_the_price_cap_lets_the_dry_seasons_carriers_sell():
+    assert BASE_PRICES[W] * config.PRICE_CEIL_WATER >= agua.carriers_price(config.WATER_DRY_SEASONS[0])
+
+
+@pytest.mark.parametrize("season", [1, 2, 3, 4])
+def test_a_cistern_loses_a_share_of_its_water_each_dry_turn(season):
+    c = _cistern(size=10, stock=80.0, season=season)
+    c.produce()
+    dry = season in config.WATER_DRY_SEASONS
+    lost = 80.0 * config.ALJIBE_DRY_LOSS if dry else 0.0
+    assert c.lost == pytest.approx(lost, abs=0.01)
+    assert c.stock == pytest.approx(80.0 - lost + c.caught, abs=0.02)
+
+
+def test_the_record_carries_what_the_dry_season_took(world):
+    tl = world.run_turn()                                             # turn 1: the dry season
+    assert tl["agua"]["dry"] and tl["agua"]["lost"] > 0
+    assert tl["agua"]["carriers"]["price"] == agua.carriers_price(1)
+
+
 def test_the_carriers_are_paid_as_poor_households_untaxed_and_every_peso_is_kept(world):
     e = world
     for _ in range(4):                                              # a dry-season turn or two empties the cisterns

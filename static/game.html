@@ -1,0 +1,870 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cartagena</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700&family=IM+Fell+English:ital@0;1&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<link rel="stylesheet" href="/static/game.css">
+</head>
+<body>
+
+<!-- ── Top status bar ──────────────────────────────────────── -->
+<div id="topbar">
+  <div class="stat-box"><span class="lbl">Turno</span><span class="val" id="sTurn">—</span></div>
+  <div class="stat-box"><span class="lbl">Ciudad</span><span class="val" id="sTier">—</span></div>
+  <div class="stat-box"><span class="lbl">Población</span><span class="val" id="sPop">—</span></div>
+  <div class="stat-box"><span class="lbl">Contento</span><span class="val" id="sHap">—</span></div>
+  <div class="stat-box"><span class="lbl">Tesoro</span><span class="val" id="sTreasury">—</span></div>
+  <div class="stat-box"><span class="lbl">Alcabala</span><span class="val" id="sTax">—</span></div>
+  <span id="turnMsg"></span>
+  <button id="nextTurnBtn" onclick="nextTurn()">▶ Siguiente Turno</button>
+  <button onclick="saveRunLog()" style="padding:.4rem .9rem;background:#4a3728;color:var(--gold-lt);
+    font-family:'Cinzel',serif;font-size:0.75rem;border:1px solid var(--gold);border-radius:3px;
+    cursor:pointer;letter-spacing:.04em;" title="Guardar log ahora">💾 Guardar Log</button>
+</div>
+
+<!-- ── Main layout ─────────────────────────────────────────── -->
+<div id="main">
+
+  <!-- Left sidebar (hidden) -->
+  <div id="sidebar"></div>
+
+  <!-- Right game area -->
+  <div id="gameArea">
+
+    <!-- Event log -->
+    <div id="eventLog">
+      <em style="color:var(--ink-light);font-size:0.72rem">Eventos del último turno aparecerán aquí…</em>
+    </div>
+
+    <!-- Charts -->
+    <div id="chartsArea">
+      <div class="chart-tabs">
+        <button class="ctab active" id="tabJugador" onclick="showChartTab('panelJugador',this)">💰 Jugador</button>
+        <button class="ctab" onclick="showChartTab('panelViva',this)">🏰 Ciudad Viva</button>
+        <button class="ctab" onclick="showChartTab('panelCiudad',this)">Ciudad</button>
+        <button class="ctab" onclick="showChartTab('panelEco',this)">Economía</button>
+        <button class="ctab" onclick="showChartTab('panelMapa',this)">Mapa</button>
+        <button class="ctab" onclick="showChartTab('panelPolitica',this)">⚜ Política</button>
+      </div>
+      <div class="chart-panels">
+
+        <!-- ── Ciudad Viva (pixel art) ──────────────────────── -->
+        <div class="chart-panel" id="panelViva" style="flex-direction:column;padding:0;overflow:hidden;position:relative">
+          <canvas id="cityCanvas" style="width:100%;display:block;image-rendering:pixelated;background:#1a1228"></canvas>
+          <div id="cityLegend" style="display:flex;gap:.5rem;flex-wrap:wrap;padding:.3rem .5rem;background:#0d0a14;border-top:1px solid #3d2b1f;flex-shrink:0"></div>
+          <!-- F2.4 WASD hint -->
+          <div style="position:absolute;bottom:2.1rem;right:.5rem;font-size:.6rem;color:#6a5a3a;font-family:monospace;pointer-events:none">WASD / ↑↓←→ mover gobernador</div>
+          <!-- F2.4 Encounter toast -->
+          <div id="encToast" style="position:absolute;top:.5rem;right:.5rem;background:rgba(30,15,5,.92);color:#ffd600;font-family:monospace;font-size:.75rem;padding:.35rem .7rem;border:1px solid #8a6a2a;border-radius:4px;opacity:0;transition:opacity .5s;pointer-events:none;max-width:220px"></div>
+          <!-- F2.4 Encounter modal -->
+          <div id="encModal" style="display:none;position:absolute;inset:0;background:rgba(10,5,0,.82);align-items:center;justify-content:center;z-index:20">
+            <div style="background:#1a0e05;border:2px solid #8a6a2a;border-radius:6px;padding:1.2rem 1.5rem;max-width:340px;width:90%;color:#e0c87a;font-family:monospace">
+              <div style="font-size:2rem;text-align:center;margin-bottom:.4rem" id="encIcon">⚔</div>
+              <div style="font-size:.9rem;font-weight:bold;color:#ffd600;margin-bottom:.5rem;text-align:center" id="encName">Encuentro</div>
+              <div style="font-size:.75rem;color:#c8a878;margin-bottom:1rem;line-height:1.4" id="encDesc"></div>
+              <div id="encBtns" style="display:flex;flex-direction:column;gap:.4rem"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ── Ciudad ─────────────────────────────────────────── -->
+        <div class="chart-panel" id="panelCiudad">
+          <div class="chart-title-row">
+            <div class="chart-title">Población y Vivienda</div>
+            <div class="chart-title">Contento por Calidad</div>
+          </div>
+          <div class="charts-row">
+            <div class="cw"><canvas id="popChart"></canvas></div>
+            <div class="cw"><canvas id="hapChart"></canvas></div>
+          </div>
+          <div class="tab-section-title">Demanda Local</div>
+          <div id="demandWrap">
+            <table id="demandTable">
+              <thead><tr>
+                <th>Bien</th><th>Calidad</th><th>Necesita</th><th>Disponible</th>
+                <th>Cobertura</th><th>Precio local</th><th>Estado</th>
+              </tr></thead>
+              <tbody id="demandBody">
+                <tr><td colspan="7" style="text-align:center;color:var(--ink-light)">Esperando primer turno…</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <!-- ── Demanda de Producción ── -->
+          <div class="tab-section-title" style="margin-top:.8rem">⚙ Demanda de Producción</div>
+          <div id="prodDemandWrap">
+            <table id="prodDemandTable">
+              <thead><tr>
+                <th>Demandante</th>
+                <th>Bien (insumo)</th>
+                <th>Inventario</th>
+                <th>Necesita</th>
+                <th>Comprado</th>
+                <th>Cobertura</th>
+                <th>Precio local</th>
+                <th>Estado</th>
+              </tr></thead>
+              <tbody id="prodDemandBody">
+                <tr><td colspan="8" style="text-align:center;color:var(--ink-light)">Esperando primer turno…</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="tab-section-title" style="margin-top:.8rem">Edificios de Producción</div>
+          <div id="bldgWrap" style="overflow-x:auto;flex-shrink:0">
+            <table id="bldgTable" class="bldg-table">
+              <thead><tr>
+                <th style="min-width:140px">Agente</th>
+                <th style="min-width:95px;text-align:right">Oro (PoE)</th>
+                <th style="min-width:130px">Tipo</th>
+                <th style="min-width:80px">Cadena</th>
+                <th style="min-width:110px">Bien producido</th>
+                <th style="min-width:80px;text-align:right">Trabajadores</th>
+                <th style="min-width:80px;text-align:right">Producidos</th>
+                <th style="min-width:80px;text-align:right">Inventario</th>
+                <th style="min-width:70px;text-align:right">Vendido</th>
+                <th style="min-width:90px;text-align:right">Precio (PoE)</th>
+                <th style="min-width:90px;text-align:right">Ingreso (PoE)</th>
+                <th style="min-width:80px;text-align:right">Salarios</th>
+                <th style="min-width:90px;text-align:right">Costos Total</th>
+                <th style="min-width:90px;text-align:right;font-weight:700">Ganancia</th>
+              </tr></thead>
+              <tbody id="bldgBody"><tr><td colspan="14" style="text-align:center;color:var(--ink-light)">Esperando primer turno…</td></tr></tbody>
+            </table>
+          </div>
+
+          <!-- ── Flotas y Comercio (Merchant panel) ── -->
+          <div class="tab-section-title" style="margin-top:.8rem">⛵ Flotas y Comercio</div>
+          <div id="merchantWrap" style="overflow-x:auto;flex-shrink:0">
+            <table class="bldg-table" id="merchantTable">
+              <thead><tr>
+                <th style="min-width:140px">Mercader</th>
+                <th style="min-width:90px">Oro (PoE)</th>
+                <th style="min-width:60px;text-align:right">Tripul.</th>
+                <th style="min-width:70px;text-align:right">Flotas activas</th>
+                <th style="min-width:200px">Carga en tránsito</th>
+                <th style="min-width:90px;text-align:right">Valor carga</th>
+                <th style="min-width:90px;text-align:right">Ingreso turno</th>
+                <th style="min-width:80px;text-align:right">Gastos</th>
+                <th style="min-width:90px;text-align:right;font-weight:700">Ganancia</th>
+              </tr></thead>
+              <tbody id="merchantBody">
+                <tr><td colspan="9" style="text-align:center;color:var(--ink-light)">Esperando primer turno…</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <!-- ── Bodegas y Almacenes panel ── -->
+          <div class="tab-section-title" style="margin-top:.8rem">🏛 Bodegas y Almacenes</div>
+          <div id="bodegaWrap" style="overflow-x:auto;flex-shrink:0">
+            <table class="bldg-table" id="bodegaTable">
+              <thead><tr>
+                <th style="min-width:140px">Bodega</th>
+                <th style="min-width:90px">Oro (PoE)</th>
+                <th style="min-width:110px">Trabajadores</th>
+                <th style="min-width:80px;text-align:right">Ventas turno</th>
+                <th style="min-width:80px;text-align:right">Costos</th>
+                <th style="min-width:90px;text-align:right;font-weight:700">Ganancia</th>
+                <th style="min-width:220px">Inventario</th>
+                <th style="min-width:220px">Importaciones en tránsito</th>
+                <th style="min-width:80px">Préstamos</th>
+              </tr></thead>
+              <tbody id="bodegaBody">
+                <tr><td colspan="9" style="text-align:center;color:var(--ink-light)">Esperando primer turno…</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- ── Economía ──────────────────────────────────────── -->
+        <div class="chart-panel" id="panelEco">
+          <div class="chart-title-row">
+            <div class="chart-title">Precios de Mercado
+              <button class="clear-btn" onclick="clearChartData('price')" title="Limpiar gráfica">↺ Limpiar</button>
+            </div>
+            <div class="chart-title">Volumen de Mercado (uds/turno)
+              <button class="clear-btn" onclick="clearChartData('vol')" title="Limpiar gráfica">↺ Limpiar</button>
+            </div>
+          </div>
+          <div class="charts-row">
+            <div class="cw"><canvas id="priceChart"></canvas></div>
+            <div class="cw"><canvas id="volChart"></canvas></div>
+          </div>
+          <div class="chart-title-row" style="margin-top:.3rem">
+            <div class="chart-title">Oro de los Agentes (PoE)
+              <button class="clear-btn" onclick="clearChartData('gold')" title="Limpiar gráfica">↺ Limpiar</button>
+            </div>
+          </div>
+          <div class="charts-row" style="height:160px">
+            <div class="cw" style="max-width:100%"><canvas id="goldChart"></canvas></div>
+          </div>
+          <div class="tab-section-title">Bolsas por Calidad (PoE)</div>
+          <table style="width:100%;border-collapse:collapse;font-size:0.85rem;margin-bottom:.4rem">
+            <thead><tr style="background:var(--wood);color:var(--parch)">
+              <th style="padding:4px 8px;text-align:left">Calidad</th>
+              <th style="padding:4px 8px;text-align:right" title="Salarios + dotación de la Corona este turno">+ Ingreso</th>
+              <th style="padding:4px 8px;text-align:right" title="Gasto en bienes de consumo este turno">− Gastado</th>
+              <th style="padding:4px 8px;text-align:right" title="Saldo disponible para el próximo turno">Saldo</th>
+            </tr></thead>
+            <tbody id="strataBody"></tbody>
+          </table>
+          <div class="tab-section-title">Libro de Mercado</div>
+          <div id="marketWrap">
+            <table id="marketTable">
+              <thead><tr>
+                <th style="min-width:120px">Producto</th>
+                <th style="min-width:60px">Precio</th>
+                <th style="min-width:55px">±Base</th>
+                <th style="min-width:75px;text-align:right">Producidos</th>
+                <th style="min-width:70px;text-align:right">Cons. Pob.</th>
+                <th style="min-width:70px;text-align:right">Cons. Fáb.</th>
+                <th style="min-width:72px;text-align:right;font-weight:700">Cons. Total</th>
+                <th style="min-width:75px;text-align:right">Importado</th>
+                <th style="min-width:65px;text-align:right">Arancel</th>
+                <th style="min-width:75px;text-align:right">Exportado</th>
+                <th style="min-width:65px;text-align:right">Volumen</th>
+                <th style="min-width:90px;text-align:right">Mercado PoE</th>
+              </tr></thead>
+              <tbody id="marketBody">
+                <tr><td colspan="12" style="text-align:center;color:var(--ink-light)">Esperando primer turno…</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <!-- ── Cargamentos en Tránsito ─────────────────────────────── -->
+          <div class="tab-section-title" style="margin-top:.8rem">⚓ Cargamentos en Tránsito</div>
+          <div style="display:flex;gap:1rem;flex-wrap:wrap;align-items:flex-start">
+            <!-- Importaciones -->
+            <div style="flex:1;min-width:280px">
+              <div style="font-size:.78rem;font-weight:600;color:var(--ink-light);margin-bottom:.3rem;letter-spacing:.04em">
+                IMPORTACIONES
+              </div>
+              <div id="transitImportWrap">
+                <em style="font-size:.78rem;color:var(--ink-light)">Sin importaciones en tránsito.</em>
+              </div>
+            </div>
+            <!-- Exportaciones -->
+            <div style="flex:1;min-width:280px">
+              <div style="font-size:.78rem;font-weight:600;color:var(--ink-light);margin-bottom:.3rem;letter-spacing:.04em">
+                EXPORTACIONES (Flotas de Mercaderes)
+              </div>
+              <div id="transitExportWrap">
+                <em style="font-size:.78rem;color:var(--ink-light)">Sin exportaciones en tránsito.</em>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ── Gobernador ─────────────────────────────────────── -->
+        <div id="panelGov" style="display:none!important"><!-- merged into panelPolitica -->
+          <div class="chart-title-row">
+            <div class="chart-title">Tesorería del Gobernador</div>
+            <div class="chart-title">Eficiencia de Servicios</div>
+          </div>
+          <div class="charts-row">
+            <div class="cw"><canvas id="govChart"></canvas></div>
+            <div class="cw"><canvas id="spendChart"></canvas></div>
+          </div>
+          <div class="chart-title-row" style="margin-top:.5rem">
+            <div class="chart-title">Gastos por Servicio (PoE/turno)</div>
+            <div class="chart-title">Ingresos: Alcabala y Aranceles (PoE/turno)</div>
+          </div>
+          <div class="charts-row">
+            <div class="cw"><canvas id="expChart"></canvas></div>
+            <div class="cw"><canvas id="incChart"></canvas></div>
+          </div>
+
+          <!-- Límites de Gasto -->
+          <div class="tab-section-title">Límites de Gasto</div>
+          <div class="spend-inline">
+            <div class="spend-inline-grid">
+              <div class="slider-row">
+                <label>Guardias</label>
+                <input type="range" id="capGuards" min="0" max="60" value="30" step="1"
+                       oninput="document.getElementById('svGuards').textContent=this.value+' PoE'">
+                <span class="sv" id="svGuards">30 PoE</span>
+              </div>
+              <div class="slider-row">
+                <label>Patrullas</label>
+                <input type="range" id="capPatrols" min="0" max="60" value="40" step="1"
+                       oninput="document.getElementById('svPatrols').textContent=this.value+' PoE'">
+                <span class="sv" id="svPatrols">40 PoE</span>
+              </div>
+              <div class="slider-row">
+                <label>Sanidad</label>
+                <input type="range" id="capSanit" min="0" max="40" value="20" step="1"
+                       oninput="document.getElementById('svSanit').textContent=this.value+' PoE'">
+                <span class="sv" id="svSanit">20 PoE</span>
+              </div>
+              <div class="slider-row">
+                <label>Vivienda</label>
+                <input type="range" id="capHousing" min="0" max="60" value="35" step="1"
+                       oninput="document.getElementById('svHousing').textContent=this.value+' PoE'">
+                <span class="sv" id="svHousing">35 PoE</span>
+              </div>
+              <div class="slider-row" title="Escolta Real — reduce pirate attack severity (F3.2)">
+                <label>⚓ Escolta Real</label>
+                <input type="range" id="capEscolta" min="0" max="60" value="15" step="5"
+                       oninput="document.getElementById('svEscolta').textContent=this.value+' PoE'">
+                <span class="sv" id="svEscolta">15 PoE</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Política Fiscal -->
+          <div class="gov-fiscal">
+            <h4>Política Fiscal</h4>
+            <div class="slider-row">
+              <label>Alcabala %</label>
+              <input type="range" id="taxRate" min="1" max="20" value="4" step="0.5"
+                     oninput="document.getElementById('svTax').textContent=parseFloat(this.value).toFixed(1)+'%'">
+              <span class="sv" id="svTax">4.0%</span>
+            </div>
+
+            <!-- Tariffs accordion -->
+            <div class="acc-toggle" onclick="toggleAcc('tariffBody',this)">
+              Aranceles de importación <span>▸</span>
+            </div>
+            <div class="acc-body" id="tariffBody">
+              @@TARIFF_ROWS@@
+            </div>
+
+            <!-- F1.1 — Alcabala por bien accordion -->
+            <div class="acc-toggle" onclick="toggleAcc('alcabalaBody',this)">
+              Alcabala por bien (0–25 %) <span>▸</span>
+            </div>
+            <div class="acc-body" id="alcabalaBody">
+              <div style="font-size:0.75rem;color:var(--ink-light);margin:.25rem 0 .4rem">
+                Tarifa de alcabala por tipo de mercancía. Primeros nécessités = 0%,
+                bienes de lujo = 6–8%. Prevalece sobre la tasa global de arriba.
+              </div>
+              @@ALCABALA_ROWS@@
+            </div>
+
+            <button id="applyBtn" onclick="applyDirectives()">⚑ APLICAR DIRECTIVAS</button>
+            <div id="applyStatus"></div>
+          </div>
+        </div>
+        
+        <!-- ── Mapa: Carta Náutica del Caribe (F3.1) ──────────── -->
+        <div class="chart-panel" id="panelMapa" style="padding:0;overflow:hidden;position:relative;background:#d4c9a8">
+          <!-- Background: nautical chart image -->
+          <img id="caribbeanMap" src="/caribbean_map"
+               style="position:absolute;inset:0;width:100%;height:100%;object-fit:fill;opacity:0.85;pointer-events:none">
+          <!-- Fleet overlay canvas -->
+          <canvas id="fleetCanvas" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none"></canvas>
+          <!-- Fleet legend -->
+          <div id="fleetLegend" style="position:absolute;bottom:.4rem;left:.5rem;font-size:.62rem;font-family:monospace;color:#3a1a00;background:rgba(253,248,239,.80);border:1px solid rgba(140,100,40,.4);padding:.25rem .5rem;border-radius:3px;pointer-events:none"></div>
+        </div>
+
+        <!-- ── Facciones ──────────────────────────────────── -->
+        <!-- ── Política: Gobernador + Facciones combined ─────── -->
+        <div class="chart-panel" id="panelPolitica" style="overflow-y:auto">
+
+          <!-- Governor charts row -->
+          <div class="chart-title-row" style="margin-top:.3rem">
+            <div class="chart-title">Tesorería del Gobernador</div>
+            <div class="chart-title">Eficiencia de Servicios</div>
+          </div>
+          <div class="charts-row">
+            <div class="cw"><canvas id="govChart2"></canvas></div>
+            <div class="cw"><canvas id="spendChart2"></canvas></div>
+          </div>
+          <div class="chart-title-row" style="margin-top:.35rem">
+            <div class="chart-title">Gastos por Servicio (PoE/turno)</div>
+            <div class="chart-title">Ingresos: Alcabala y Aranceles (PoE/turno)</div>
+          </div>
+          <div class="charts-row">
+            <div class="cw"><canvas id="expChart2"></canvas></div>
+            <div class="cw"><canvas id="incChart2"></canvas></div>
+          </div>
+
+          <!-- Spending sliders -->
+          <div class="tab-section-title" style="margin-top:.4rem">Límites de Gasto</div>
+          <div class="spend-inline">
+            <div class="spend-inline-grid">
+              <div class="slider-row">
+                <label>Guardias</label>
+                <input type="range" id="capGuards" min="0" max="60" value="30" step="1"
+                       oninput="document.getElementById('svGuards').textContent=this.value+' PoE'">
+                <span class="sv" id="svGuards">30 PoE</span>
+              </div>
+              <div class="slider-row">
+                <label>Patrullas</label>
+                <input type="range" id="capPatrols" min="0" max="60" value="40" step="1"
+                       oninput="document.getElementById('svPatrols').textContent=this.value+' PoE'">
+                <span class="sv" id="svPatrols">40 PoE</span>
+              </div>
+              <div class="slider-row">
+                <label>Sanidad</label>
+                <input type="range" id="capSanit" min="0" max="40" value="20" step="1"
+                       oninput="document.getElementById('svSanit').textContent=this.value+' PoE'">
+                <span class="sv" id="svSanit">20 PoE</span>
+              </div>
+              <div class="slider-row">
+                <label>Vivienda</label>
+                <input type="range" id="capHousing" min="0" max="60" value="35" step="1"
+                       oninput="document.getElementById('svHousing').textContent=this.value+' PoE'">
+                <span class="sv" id="svHousing">35 PoE</span>
+              </div>
+              <div class="slider-row">
+                <label>⚓ Escolta Real</label>
+                <input type="range" id="capEscolta" min="0" max="60" value="15" step="5"
+                       oninput="document.getElementById('svEscolta').textContent=this.value+' PoE'">
+                <span class="sv" id="svEscolta">15 PoE</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Fiscal policy -->
+          <div class="gov-fiscal">
+            <h4>Política Fiscal</h4>
+            <div class="slider-row">
+              <label>Alcabala %</label>
+              <input type="range" id="taxRate" min="1" max="20" value="4" step="0.5"
+                     oninput="document.getElementById('svTax').textContent=parseFloat(this.value).toFixed(1)+'%'">
+              <span class="sv" id="svTax">4.0%</span>
+            </div>
+            <div class="acc-toggle" onclick="toggleAcc('tariffBody',this)">
+              Aranceles de importación <span>▸</span>
+            </div>
+            <div class="acc-body" id="tariffBody">
+              @@TARIFF_ROWS@@
+            </div>
+            <div class="acc-toggle" onclick="toggleAcc('alcabalaBody',this)">
+              Alcabala por bien (0–25 %) <span>▸</span>
+            </div>
+            <div class="acc-body" id="alcabalaBody">
+              <div style="font-size:0.75rem;color:var(--ink-light);margin:.25rem 0 .4rem">
+                Tarifa de alcabala por tipo de mercancía. Primeros necessités = 0%,
+                bienes de lujo = 6–8%. Prevalece sobre la tasa global de arriba.
+              </div>
+              @@ALCABALA_ROWS@@
+            </div>
+            <button id="applyBtn" onclick="applyDirectives()">⚑ APLICAR DIRECTIVAS</button>
+            <div id="applyStatus"></div>
+          </div>
+
+          <!-- Faction section -->
+          <div class="tab-section-title" style="margin-top:.6rem">Estado Político de las Facciones</div>
+          <div class="fac-panel" id="faccionCards">
+            <div style="font-size:.75rem;color:var(--ink-light);font-style:italic">Avanzar un turno para cargar datos…</div>
+          </div>
+          <div class="tab-section-title" style="margin:.3rem 0 .35rem">Mano de Obra</div>
+          <div class="strata-2col" id="laborCards"></div>
+          <div class="tab-section-title" style="margin:.1rem 0 .35rem">📣 Voz Popular — Canasta por Calidad</div>
+          <div class="fac-panel" id="canastCards"></div>
+
+        </div><!-- /panelPolitica -->
+
+        <!-- ── Jugador (Player) panel ─────────────────────────── -->
+        <div class="chart-panel active" id="panelJugador">
+
+          <!-- Inactive placeholder -->
+          <div id="playerInactive" class="player-inactive">
+            <div class="big-icon">⚖️</div>
+            <div style="font-size:.9rem;font-weight:700;font-family:Cinzel,serif;color:var(--gold);margin-bottom:.3rem">Sin Jugador Activo</div>
+            <div>Inicia el servidor con <code>--player "Tu Nombre"</code> para entrar en el mercado.</div>
+          </div>
+
+          <!-- Active player content (hidden until player exists) -->
+          <div id="playerActive" style="display:none;flex-direction:column;height:100%">
+
+            <!-- ── Stat cards row ── -->
+            <div class="player-header" id="playerStatCards" style="flex-shrink:0">
+              <div class="player-stat-card">
+                <div class="ps-label">Jugador</div>
+                <div class="ps-val" id="ps-name" style="font-size:.95rem">—</div>
+                <div class="ps-sub" id="ps-archetype">—</div>
+              </div>
+              <div class="player-stat-card">
+                <div class="ps-label">Oro (PoE)</div>
+                <div class="ps-val" id="ps-gold">—</div>
+                <div class="ps-sub" id="ps-gold-delta">Δ este turno: —</div>
+              </div>
+              <div class="player-stat-card">
+                <div class="ps-label">Patrimonio Neto</div>
+                <div class="ps-val" id="ps-networth">—</div>
+                <div class="ps-sub" id="ps-reputation">Reputación: —</div>
+              </div>
+              <div class="player-stat-card">
+                <div class="ps-label">Inventario</div>
+                <div class="ps-sub" id="ps-inventory" style="font-size:.78rem;line-height:1.5">—</div>
+              </div>
+            </div>
+
+            <!-- ── Sub-tab bar ── -->
+            <div class="jugador-tabs" style="flex-shrink:0">
+              <button class="jtab active" id="jtabCasa"      onclick="showJTab('jMiCasa',this)">📋 Mi Casa</button>
+              <button class="jtab"        id="jtabEmpresas"  onclick="showJTab('jEmpresas',this);_renderEmpresasPanel()">🏭 Empresas</button>
+              <button class="jtab"        id="jtabDiario"    onclick="showJTab('jDiario',this);_renderDiarioPanel()">📜 Diario</button>
+              <button class="jtab"        id="jtabMercado"   onclick="showJTab('jMercado',this)">⚖️ Mercado</button>
+              <button class="jtab"        id="jtabAlmacen"   onclick="showJTab('jAlmacen',this);_renderAlmacenPanel()">🏦 Almacén</button>
+              <button class="jtab"        id="jtabConstruir" onclick="showJTab('jConstruir',this)">🏗 Construir</button>
+              <button class="jtab"        id="jtabFlota"     onclick="showJTab('jFlota',this)">⛵ Flota</button>
+            </div>
+
+            <!-- ══════════════════════════════════════════════════════
+                 SUB-PANEL: MI CASA  (P&L + standing orders)
+            ═════════════════════════════════════════════════════════ -->
+            <div class="jugador-panel" id="jMiCasa" style="display:flex;flex-direction:column;overflow-y:auto;flex:1">
+
+              <div class="tab-section-title">📈 Resultado por Turno (últimos 20)</div>
+              <div id="pnlChartWrap" style="height:110px;position:relative;flex-shrink:0;margin:.3rem 0 .5rem">
+                <canvas id="pnlChart"></canvas>
+              </div>
+
+              <div class="tab-section-title" style="margin-top:.3rem">📋 Mis Órdenes Permanentes</div>
+              <div id="playerOrdersWrap" style="overflow-x:auto;flex-shrink:0">
+                <table class="order-table" id="playerOrdersTable">
+                  <thead><tr>
+                    <th>Bien</th><th>Tipo</th><th>Cantidad</th><th>Precio límite</th><th></th>
+                  </tr></thead>
+                  <tbody id="playerOrdersBody">
+                    <tr><td colspan="5" class="player-no-orders">Sin órdenes activas.</td></tr>
+                  </tbody>
+                </table>
+              </div>
+
+              <div class="tab-section-title" id="playerBldgTitle" style="margin-top:.5rem;display:none">🏗 Mis Edificios (resumen)</div>
+              <div id="playerBldgWrap" style="overflow-x:auto;flex-shrink:0;display:none">
+                <table class="building-income-table" id="playerBldgTable">
+                  <thead><tr>
+                    <th>Edificio</th><th>Cadena</th><th>Trabajadores</th>
+                    <th>Inventario</th><th>Oro agente</th><th>Resultado turno</th>
+                  </tr></thead>
+                  <tbody id="playerBldgBody"></tbody>
+                </table>
+              </div>
+            </div><!-- /jMiCasa -->
+
+            <!-- ══════════════════════════════════════════════════════
+                 SUB-PANEL: MIS EMPRESAS  (detailed building view)
+            ═════════════════════════════════════════════════════════ -->
+            <div class="jugador-panel" id="jEmpresas" style="display:none;flex-direction:column;overflow-y:auto;flex:1;gap:.5rem;padding:.3rem 0">
+              <div class="tab-section-title">🏭 Mis Empresas — Vista Detallada</div>
+              <div id="empresasEmpty" style="color:var(--ink-light);font-style:italic;font-size:.85rem;padding:.3rem .2rem;display:none">
+                Sin edificios. Ve a Construir para adquirir tu primera empresa.
+              </div>
+              <div id="empresasCards" style="display:flex;flex-direction:column;gap:.6rem"></div>
+            </div><!-- /jEmpresas -->
+
+            <!-- ══════════════════════════════════════════════════════
+                 SUB-PANEL: DIARIO P&L
+            ═════════════════════════════════════════════════════════ -->
+            <div class="jugador-panel" id="jDiario" style="display:none;flex-direction:column;overflow-y:auto;flex:1">
+              <div class="tab-section-title">📜 Diario Económico — Ganancia y Pérdida por Turno</div>
+              <div style="overflow-x:auto;flex-shrink:0">
+                <table class="order-table" id="diarioTable">
+                  <thead><tr>
+                    <th>Turno</th>
+                    <th style="text-align:right">Oro (PoE)</th>
+                    <th style="text-align:right">Δ Turno</th>
+                    <th>Inventario</th>
+                    <th style="text-align:right">Reputación</th>
+                  </tr></thead>
+                  <tbody id="diarioBody">
+                    <tr><td colspan="5" class="player-no-orders">Avanzar un turno para registrar…</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div><!-- /jDiario -->
+
+            <!-- ══════════════════════════════════════════════════════
+                 SUB-PANEL: MERCADO  (snapshot + buy/sell forms)
+            ═════════════════════════════════════════════════════════ -->
+            <div class="jugador-panel" id="jMercado" style="display:none;flex-direction:column;overflow-y:auto;flex:1">
+
+              <!-- Economy-style market table -->
+              <div class="tab-section-title">📊 Mercado — Resumen Ciudad (último turno)</div>
+              <div style="overflow-x:auto;flex-shrink:0">
+                <table class="order-table" id="orderBookTable" style="font-size:.78rem">
+                  <thead><tr>
+                    <th style="min-width:110px">Bien</th>
+                    <th style="text-align:right;min-width:72px">Precio</th>
+                    <th style="text-align:right;min-width:58px">±Base</th>
+                    <th style="text-align:right;min-width:72px">Prod. Formal</th>
+                    <th style="text-align:right;min-width:72px">Prod. Sub.</th>
+                    <th style="text-align:right;font-weight:700;min-width:72px">Prod. Total</th>
+                    <th style="text-align:right;min-width:72px">Cons. Pob.</th>
+                    <th style="text-align:right;min-width:72px">Cons. Fáb.</th>
+                    <th style="text-align:right;font-weight:700;min-width:72px">Cons. Total</th>
+                    <th style="text-align:right;min-width:68px">Importado</th>
+                    <th style="text-align:right;min-width:68px">Exportado</th>
+                    <th style="text-align:right;min-width:55px">Volumen</th>
+                    <th style="text-align:right;min-width:75px">Valor (PoE)</th>
+                  </tr></thead>
+                  <tbody id="orderBookBody">
+                    <tr><td colspan="13" class="player-no-orders">Avanzar un turno para cargar…</td></tr>
+                  </tbody>
+                </table>
+              </div>
+
+            </div><!-- /jMercado -->
+
+            <!-- ══════════════════════════════════════════════════════
+                 SUB-PANEL: CONSTRUIR  (buy building + manage owned)
+            ═════════════════════════════════════════════════════════ -->
+            <div class="jugador-panel" id="jConstruir" style="display:none;flex-direction:column;overflow-y:auto;flex:1">
+
+              <!-- Buy building form -->
+              <div class="tab-section-title">🏛 Adquirir Edificio</div>
+              <div class="player-form" id="buildForm">
+                <div class="form-row">
+                  <label>Cadena</label>
+                  <select id="buildChain" class="form-sel" onchange="updateBuildStages()">
+                    <option value="grain">Cereales</option>
+                    <option value="textiles">Textiles</option>
+                    <option value="fish">Pesca</option>
+                    <option value="meat">Carne</option>
+                    <option value="spirits">Rones</option>
+                  </select>
+                </div>
+                <div class="form-row">
+                  <label>Etapa</label>
+                  <select id="buildStage" class="form-sel" onchange="updateBuildPrice()">
+                    <option value="farm">Primaria (Granja)</option>
+                    <option value="processor">Procesadora (Molino)</option>
+                    <option value="finisher">Finalizadora (Taller)</option>
+                  </select>
+                </div>
+                <div class="form-row">
+                  <label>Capital operativo</label>
+                  <input type="number" id="buildBudget" min="0" step="50" value="150" class="form-inp">
+                  <span style="font-size:.78rem;color:var(--ink-light);margin-left:.3rem">(fondo para el agente)</span>
+                </div>
+                <div id="buildPriceInfo" class="form-msg" style="color:var(--gold);margin-bottom:.3rem"></div>
+                <div class="form-row">
+                  <button class="form-btn green" onclick="submitBuyBuilding()">Comprar escritura</button>
+                </div>
+                <div id="buildMsg" class="form-msg"></div>
+              </div>
+
+              <!-- Building catalogue reference -->
+              <div class="tab-section-title" style="margin-top:.5rem">📚 Catálogo de Precios</div>
+              <div style="overflow-x:auto;flex-shrink:0">
+                <table class="order-table" id="catalogueTable">
+                  <thead><tr><th>Cadena</th><th>Etapa</th><th>Edificio</th><th>Obra (PoE)</th></tr></thead>
+                  <tbody id="catalogueBody"></tbody>
+                </table>
+              </div>
+
+            </div><!-- /jConstruir -->
+
+            <!-- ══════════════════════════════════════════════════════
+                 SUB-PANEL: ALMACÉN  (player personal inventory)
+            ═════════════════════════════════════════════════════════ -->
+            <div class="jugador-panel" id="jAlmacen" style="display:none;flex-direction:column;overflow-y:auto;flex:1;gap:.4rem;padding:.3rem 0">
+              <div class="tab-section-title">🏦 Mi Almacén Personal</div>
+              <div style="font-size:.78rem;color:var(--ink-light);font-style:italic;padding:.1rem .2rem">
+                Inventario propio del jugador — separado del inventario de cada empresa.
+              </div>
+              <div id="almacenEmpty" style="color:var(--ink-light);font-style:italic;font-size:.85rem;padding:.5rem .2rem;display:none">
+                Almacén vacío — sin bienes en inventario personal.
+              </div>
+              <div id="almacenTable" style="overflow-x:auto;flex-shrink:0"></div>
+              <div class="tab-section-title" style="margin-top:.6rem">📋 Órdenes de Venta Activas</div>
+              <div id="almacenSellFloors" style="font-size:.82rem"></div>
+
+              <!-- ── Compras en Mercado Abierto ─────────────────────── -->
+              <div class="tab-section-title" style="margin-top:.8rem">📥 Orden de Compra Permanente</div>
+              <div style="font-size:.75rem;color:var(--ink-light);margin-bottom:.3rem">
+                El mercado intentará cubrir esta demanda cada turno al mejor precio disponible.
+              </div>
+              <div class="player-form" id="buyOrderForm">
+                <div class="form-row">
+                  <label>Bien</label>
+                  <select id="buyGood" class="form-sel"></select>
+                </div>
+                <div class="form-row">
+                  <label>Cantidad / turno</label>
+                  <input type="number" id="buyQty" min="1" step="1" value="50" class="form-inp">
+                </div>
+                <div class="form-row">
+                  <label>Precio máx. (PoE)</label>
+                  <input type="number" id="buyMax" min="0.01" step="0.5" value="5" class="form-inp">
+                </div>
+                <div class="form-row">
+                  <button class="form-btn green" onclick="submitBuyOrder()">Publicar compra</button>
+                  <button class="form-btn red"   onclick="cancelBuyOrderForm()">Cancelar orden</button>
+                </div>
+                <div id="buyOrderMsg" class="form-msg"></div>
+              </div>
+
+              <!-- ── Piso de Venta ────────────────────────────────────── -->
+              <div class="tab-section-title" style="margin-top:.8rem">📤 Piso de Venta Permanente</div>
+              <div style="font-size:.75rem;color:var(--ink-light);margin-bottom:.3rem">
+                Vende de tu inventario personal cada turno si el precio supera el mínimo.
+              </div>
+              <div class="player-form" id="sellFloorForm">
+                <div class="form-row">
+                  <label>Bien</label>
+                  <select id="sellGood" class="form-sel"></select>
+                </div>
+                <div class="form-row">
+                  <label>Cantidad máx. / turno</label>
+                  <input type="number" id="sellQty" min="1" step="1" value="50" class="form-inp">
+                </div>
+                <div class="form-row">
+                  <label>Precio mínimo (PoE)</label>
+                  <input type="number" id="sellMin" min="0.01" step="0.5" value="5" class="form-inp">
+                </div>
+                <div class="form-row">
+                  <button class="form-btn green" onclick="submitSellFloor()">Publicar venta</button>
+                  <button class="form-btn red"   onclick="cancelSellFloorForm()">Cancelar piso</button>
+                </div>
+                <div id="sellFloorMsg" class="form-msg"></div>
+              </div>
+
+              <!-- ── Contratos con Proveedores ─────────────────────── -->
+              <div class="tab-section-title" style="margin-top:.8rem">🤝 Contratos con Proveedores</div>
+              <div style="font-size:.75rem;color:var(--ink-light);margin-bottom:.3rem">
+                El proveedor reserva la cantidad acordada para ti cada turno antes del mercado abierto.
+              </div>
+              <div class="player-form" id="contractForm">
+                <div class="form-row">
+                  <label>Bien</label>
+                  <select id="contractGood" class="form-sel" onchange="loadContractAgents()"></select>
+                </div>
+                <div class="form-row">
+                  <label>Proveedor</label>
+                  <select id="contractAgent" class="form-sel">
+                    <option value="">— selecciona bien primero —</option>
+                  </select>
+                </div>
+                <div class="form-row">
+                  <label>Cantidad / turno</label>
+                  <input type="number" id="contractQty" min="1" step="1" value="10" class="form-inp">
+                </div>
+                <div class="form-row">
+                  <label>Precio máx. (PoE)</label>
+                  <input type="number" id="contractPrice" min="0.01" step="0.5" value="5" class="form-inp">
+                </div>
+                <div class="form-row">
+                  <button class="form-btn green" onclick="submitContract()">Firmar contrato</button>
+                </div>
+                <div id="contractMsg" class="form-msg"></div>
+              </div>
+              <div id="contractList" style="font-size:.82rem;margin-top:.3rem"></div>
+
+              <!-- ── Rutas Logísticas ───────────────────────────────── -->
+              <div class="tab-section-title" style="margin-top:.8rem">🔀 Rutas Logísticas</div>
+              <div style="font-size:.75rem;color:var(--ink-light);margin-bottom:.3rem">
+                Transfiere bienes automáticamente entre el almacén y tus empresas cada turno.
+              </div>
+              <div class="player-form" id="routeForm">
+                <div class="form-row">
+                  <label>Bien</label>
+                  <select id="routeGood" class="form-sel"></select>
+                </div>
+                <div class="form-row">
+                  <label>Origen</label>
+                  <select id="routeFrom" class="form-sel">
+                    <option value="almacen">🏦 Almacén personal</option>
+                  </select>
+                </div>
+                <div class="form-row">
+                  <label>Destino</label>
+                  <select id="routeTo" class="form-sel">
+                    <option value="almacen">🏦 Almacén personal</option>
+                  </select>
+                </div>
+                <div class="form-row">
+                  <label>Cantidad / turno</label>
+                  <input type="number" id="routeQty" min="1" step="1" value="10" class="form-inp">
+                </div>
+                <div class="form-row">
+                  <button class="form-btn green" onclick="submitRoute()">Crear ruta</button>
+                </div>
+                <div id="routeMsg" class="form-msg"></div>
+              </div>
+              <div id="routeList" style="font-size:.82rem;margin-top:.3rem"></div>
+
+            </div><!-- /jAlmacen -->
+
+            <!-- ══════════════════════════════════════════════════════
+                 SUB-PANEL: FLOTA  (buy ship + dispatch cargo)
+            ═════════════════════════════════════════════════════════ -->
+            <div class="jugador-panel" id="jFlota" style="display:none;flex-direction:column;overflow-y:auto;flex:1">
+
+              <div class="tab-section-title">⚓ Mi Flota</div>
+              <div id="fleetCards" style="display:flex;flex-wrap:wrap;gap:.5rem;flex-shrink:0;margin-bottom:.5rem">
+                <div style="color:var(--ink-light);font-size:.85rem;font-style:italic">Sin barcos. Compra una brigantina abajo.</div>
+              </div>
+
+              <!-- Buy ship form -->
+              <div class="tab-section-title">🛒 Comprar Brigantina</div>
+              <div class="player-form">
+                <div class="form-row">
+                  <label>Nombre del barco</label>
+                  <input type="text" id="shipName" placeholder="San Juan de Cartagena" class="form-inp">
+                </div>
+                <div id="shipPriceInfo" class="form-msg" style="color:var(--gold);margin-bottom:.3rem">
+                  Precio: <span id="shipDeedPrice">—</span> PoE · Capacidad: <span id="shipCap">—</span> u. · Tránsito: <span id="shipTransit">—</span> turnos
+                </div>
+                <div class="form-row">
+                  <button class="form-btn green" onclick="submitBuyShip()">Comprar barco</button>
+                </div>
+                <div id="shipBuyMsg" class="form-msg"></div>
+              </div>
+
+              <!-- Dispatch form -->
+              <div class="tab-section-title" style="margin-top:.5rem">📦 Despachar Carga</div>
+              <div class="player-form" id="dispatchForm">
+                <div class="form-row">
+                  <label>Barco</label>
+                  <select id="dispatchShipSel" class="form-sel"></select>
+                </div>
+                <div class="form-row">
+                  <label>Bien a exportar</label>
+                  <select id="dispatchGood" class="form-sel" onchange="_updateDispatchInfo()"></select>
+                </div>
+                <div class="form-row">
+                  <label>Cantidad (u.)</label>
+                  <input type="number" id="dispatchQty" min="1" step="10" value="100" class="form-inp" oninput="_updateDispatchInfo()">
+                </div>
+                <div class="form-row">
+                  <label>Puerto destino</label>
+                  <select id="dispatchPort" class="form-sel" onchange="_updateDispatchInfo()">
+                    <option value="portobelo">Portobelo — 3t · ×1.20</option>
+                    <option value="havana">La Habana — 4t · ×1.25</option>
+                    <option value="veracruz">Veracruz — 6t · ×1.35</option>
+                    <option value="lima">Lima (Callao) — 10t · ×1.50</option>
+                    <option value="sevilla">Sevilla — 14t · ×1.65</option>
+                  </select>
+                </div>
+                <div id="dispatchInfo" class="form-msg" style="color:var(--gold);margin-bottom:.3rem"></div>
+                <div class="form-row">
+                  <button class="form-btn green" onclick="submitDispatch()">⛵ Zarpar</button>
+                </div>
+                <div id="dispatchMsg" class="form-msg"></div>
+              </div>
+
+            </div><!-- /jFlota -->
+
+          </div><!-- /playerActive -->
+        </div><!-- /panelJugador -->
+
+      </div>
+    </div>
+
+  </div><!-- /gameArea -->
+</div><!-- /main -->
+
+<script>
+// The values the server fills in when it starts (c1600/server/play_server.py, _GAME_PAGE_VALUES): the rest of
+// the page's script is static/game.js, which reads these.
+// ── Constants injected from Python ────────────────────────────────────
+const FOB_PRICES          = @@FOB_JSON@@;
+const CHAIN_GROUPS        = @@CHAINS_JSON@@;
+const GOOD_NAMES          = @@NAMES_JSON@@;
+const MARKUP              = @@MARKUP@@;
+const ALCABALA_DEFAULTS   = @@ALCABALA_DEFAULTS_JSON@@;  // F1.1 per-good defaults (%)
+const BUILDING_CATALOGUE_JS = @@BUILD_CATALOGUE_JS@@;     // the Construir panel's prices
+</script>
+<script src="/static/game.js"></script>
+</body>
+</html>

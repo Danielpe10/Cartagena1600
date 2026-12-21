@@ -487,9 +487,11 @@ def test_the_obligado_of_water_is_held_to_the_seasons_price():
     b.contracts[WATER] = _contract(price=0.6)
     reg = {1: SimpleNamespace(name="Obligado"), 2: SimpleNamespace(name="Rival")}
     for turn, cap in ((wet, 0.6), (dry, abasto.price_now(WATER, b.contracts[WATER], dry))):
-        his, theirs = OrderEntry(1, WATER, 5, 1.5), OrderEntry(2, WATER, 5, 1.5)
+        ask = 2.5                                                     # over both seasons' caps (dry 3.0 since E76)
+        assert cap < ask
+        his, theirs = OrderEntry(1, WATER, 5, ask), OrderEntry(2, WATER, 5, ask)
         b.prepare([his, theirs], reg, (), turn)
-        assert his.ask_price == cap and theirs.ask_price == 1.5
+        assert his.ask_price == cap and theirs.ask_price == ask
 
 
 def test_the_fiel_holds_the_obligado_of_water_to_the_seasons_price(world):
@@ -538,9 +540,10 @@ def test_a_rule_cistern_house_bids_so_the_years_mean_is_the_plazas_less_the_unde
     b._cry(e, WATER, e.turn, [])
     a = b.auctions[WATER]
     b.supplied = {WATER: {owner.name: abasto.duty(e, WATER) + 1}}
-    monkeypatch.setattr(e.market, "recent_avg_price", lambda good, n: 1.0)
+    recent = 1.6                                                      # a plaza price whose rains price is over the floor
+    monkeypatch.setattr(e.market, "recent_avg_price", lambda good, n: recent)
     aa.abasto_turn(e, e.turn, {"events": []})
-    want = round(max(a["floor"], (1 - config.ABASTO_RULE_UNDERCUT) / abasto.year_mult(WATER)), 2)
+    want = round(max(a["floor"], recent * (1 - config.ABASTO_RULE_UNDERCUT) / abasto.year_mult(WATER)), 2)
     assert want > a["floor"] and a["bids"][owner.name]["price"] == want
 
 

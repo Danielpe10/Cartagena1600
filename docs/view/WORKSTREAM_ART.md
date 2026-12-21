@@ -156,7 +156,7 @@ The credit balance is **shared with the GVP show**. One image holds a whole shee
 ## 10. Rules of engagement
 
 - **Coordinate, don't collide.** This workstream owns the files in §3. Do not edit simulation modules; write the need under "Requests for A".
-- `GAME_HTML` in `c1600/server/play_server.py` is an f-string where JS braces must be doubled. Put new front-end work in `static/` instead.
+- The game page is `static/game.html` since 2026-12-21, with single braces (before, an f-string in `c1600/server/play_server.py` where JS braces were doubled). Put new front-end work in `static/`.
 - Keep `c1600/server/spectate.py`'s payload backward-compatible: add fields, don't rename them.
 - Test in a real browser at 1920×1080 after each step and keep a screenshot in `docs/shots/` so progress is visible.
 - Paying for anything, creating accounts and accepting a service's terms are Daniel's to do.
