@@ -4813,13 +4813,15 @@ function roomHud() {
     + '<br>caudal ' + fmt(d.gold) + ' pesos' + (d.bankrupt ? ' · <b>en quiebra</b>' : '') + ' · entra ' + fmt(d.income) + ', sale ' + fmt(d.costs)
     + (r.type === 'bodega' ? '<br>llena ' + fmt(r.used) + ' de ' + fmt(r.capacity) + ' · ' + fmt(r.dock_workers) + ' estibadores, ' + fmt(r.clerks) + ' escribientes'
       : '<br>' + fmt(r.workers) + ' brazos de ' + fmt(r.room_for) + ' (' + pf + ' de ' + pn + (pn === 1 ? ' puesto)' : ' puestos)') + ((r.made || []).length ? ' · hizo ' + goods(r.made) : ''))
-    + ((d.stored || []).length ? '<br>en bodegas ajenas: ' + goods(d.stored) : '');
+    + ((d.stored || []).length ? '<br>en bodegas ajenas: ' + goods(d.stored) : '') + backLink();
   $('hud').classList.remove('hide');
 }
 function hallTake(d) {                                               // a hall as a house of one room, with no goods and no cash of a house's own
   return { name: d.name, turn: d.turn, home: d.home, hall: d, goodsByRoom: [[]], chestRoom: -1,
     buildings: [{ type: 'hall', chain: d.hall, name: d.hall === 'cabildo' ? 'sala capitular' : 'sala de audiencias', workers: 0, room_for: 0 }] };
 }
+function roomBack() { const h = ROOM && ROOM.home; return '/vista3d' + (h ? '?at=' + h[0] + ',' + h[1] + ',14' : ''); }   // the building in the city, where Esc and the panel's link lead
+function backLink() { return BARE ? '' : '<br><a class="back" href="' + roomBack() + '">← volver a la ciudad (esc)</a>'; }   // clickable: Esc needs the page to have the keyboard
 function hallHud() {
   const d = ROOM.hall, pct = n => (Math.round((n || 0) * 10) / 10).toLocaleString('es-CO') + '%', list = l => l.join(', ');
   const rates = l => list((l || []).map(t => t.name + ' ' + pct(t.rate)));
@@ -4839,7 +4841,7 @@ function hallHud() {
       + '<br>' + (d.petitions ? fmt(d.petitions) + (d.petitions === 1 ? ' petición abierta' : ' peticiones abiertas') : 'ninguna petición abierta') + ((d.built || []).length ? ' · ha construido: ' + list(d.built) : '')
       + '<br>residencia' + (d.audit_turn != null ? ' (turno ' + d.audit_turn + ')' : '') + ': ' + (bad.length ? 'en falta en ' + list(bad) : 'en regla');
   }
-  $('hud').innerHTML = s; $('hud').classList.remove('hide');
+  $('hud').innerHTML = s + backLink(); $('hud').classList.remove('hide');
 }
 async function roomLoad(first) {
   const d = HALL_Q ? hallTake(await getJSON('/api/spectate/hall/' + encodeURIComponent(HALL_Q))) : roomTake(await getJSON('/api/spectate/house/' + encodeURIComponent(ROOM_Q)));
@@ -4871,7 +4873,7 @@ async function bootRoom() {
     const n = (ROOM.buildings || []).length;
     if (e.key === 'ArrowRight' && n > 1) { roomB = (roomB + 1) % n; roomBuild(); }
     else if (e.key === 'ArrowLeft' && n > 1) { roomB = (roomB + n - 1) % n; roomBuild(); }
-    else if (e.key === 'Escape') { const h = ROOM.home; location.href = '/vista3d' + (h ? '?at=' + h[0] + ',' + h[1] + ',14' : ''); }
+    else if (e.key === 'Escape') location.href = roomBack();
   });
   setInterval(() => roomLoad(false).catch(() => {}), 4000);           // another page plays the turns: the room follows the log
   renderer.setAnimationLoop(() => { controls.update(); renderer.render(scene, camera); });

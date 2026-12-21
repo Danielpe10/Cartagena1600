@@ -42,6 +42,8 @@
   #hud { position: absolute; top: 12px; left: 12px; padding: 8px 12px; background: rgba(30, 22, 14, .78); color: #f4ead2;
          border-radius: 6px; pointer-events: none; font: 14px/1.35 Georgia, serif; }
   #hud b { color: #f2c14e; }
+  #hud a.back { pointer-events: auto; color: #f2c14e; text-decoration: none; }   /* the room's way back to the city, clickable (the panel itself lets the mouse through) */
+  #hud a.back:hover { text-decoration: underline; }
   #help { position: absolute; bottom: 10px; left: 12px; color: #1e160e; background: rgba(244, 234, 210, .75);
           padding: 4px 8px; border-radius: 4px; font: 12px/1.35 Georgia, serif; pointer-events: none; transition: opacity 1.2s; }
   #help.faded { opacity: 0; }   /* it goes after camera.help_s seconds and comes back with h (studio QA of A1, finding 8: it lay over the picture) */
