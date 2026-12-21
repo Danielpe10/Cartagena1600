@@ -36,8 +36,9 @@ const SHOW_FPS = Q.get('fps') === '1' || !!SHOT;
 // The contact sheet (plan, stage 2.2): sheet=N, or shot=sheetN for tools/voxel/voxel.py, stands one of every kind in
 // rows on a bare floor instead of the city, each under its sprite id. No turns are played and nothing is asked of the game.
 const SHEET = parseInt(Q.get('sheet') || (/^sheet\d+$/.test(SHOT || '') ? SHOT.slice(5) : '0'), 10) || 0;
-const BARE = !PANEL || !!SHEET;                                     // the picture alone: ?panel=0 (for OBS) and the contact sheet. Otherwise the screen: bar, voices, deals, ticker (docs/view/VISTA_PLAN.md, A1)
+const BARE = !!SHEET;                                               // the picture alone: the contact sheet. Otherwise the screen: bar, voices, deals, ticker (docs/view/VISTA_PLAN.md, A1)
 if (BARE) document.body.classList.add('bare');
+else if (!PANEL) document.body.classList.add('nopanel');            // ?panel=0 hides the side panel only, as on /spectate (Daniel, 2026-12-21, question 15)
 if (SHEET) document.getElementById('hud').classList.remove('hide');   // the sheet's own line says which page it is
 if (BARE) document.getElementById('help').classList.add('hide');   // the picture alone: no help line over it (it lay on every page of the contact sheet)
 // Measuring only (tools/qa/fps3d.mjs, plan section 13); never set on a stream. perf=1 fills window.__perf;
@@ -3392,7 +3393,7 @@ function moveActor(a, dt, now, t) {
    if its place is off the picture; rooster and donkey at the foot), the harbour and the market ringed, and a corner
    saying how near the view is to each and on which side it is heard. Numbers in voxels.json, weather.boats.salute. */
 const SALUTE = { asked: 0, fired: 0, guns: 0, seen: 0, withdrawn: 0 }, soundsNow = [], soundLog = [];
-const SOUND_NAME = { gull: 'gulls', cry: 'street cry', creak: 'rigging creak', rooster: 'rooster', donkey: 'donkey', salute: 'gun salute' };
+const SOUND_NAME = { gull: 'gaviotas', cry: 'pregón', creak: 'jarcia que cruje', rooster: 'gallo', donkey: 'burro', salute: 'salva' };   // in Spanish, as the help line that offers it (Daniel, 2026-12-21, question 14)
 let SOUNDMAP = Q.get('sounds') === '1', smCv = null;
 window.__sound = { salute: SALUTE, log: soundLog };
 if (AMB) Ambience.onSound = (kind, inS, len, place) => {
@@ -3455,12 +3456,12 @@ function drawSoundMap(t) {
   const W = SW, H = SH, g = smCv.getContext('2d');
   g.clearRect(0, 0, W, H);
   const scr = q => { v3.set(q[0], 0, q[1]).project(camera); return v3.z > 1 ? [(1 - v3.x) / 2 * W, H + 60] : [(v3.x + 1) / 2 * W, (1 - v3.y) / 2 * H]; };   // behind the eye: below the picture
-  const pn = placeNear(), sideWord = v => v < -0.25 ? 'left' : v > 0.25 ? 'right' : 'middle';
+  const pn = placeNear(), sideWord = v => v < -0.25 ? 'a la izquierda' : v > 0.25 ? 'a la derecha' : 'al centro';
   g.save();
   g.font = 'bold 16px monospace'; g.textAlign = 'left'; g.textBaseline = 'middle';
-  const shipLine = pn.salutePan !== null && BOATS_ON ? ['ship    ' + pn.salute.toFixed(2) + '  heard ' + sideWord(pn.salutePan)] : [];
-  const lines = ['SOUND MAP (n hides)'].concat(!AMB ? ['no sound on this page (amb=0)'] : !FX ? ['no places (fx=0): heard as before'].concat(shipLine)
-    : ['harbour ' + pn.harbour.toFixed(2) + '  heard ' + sideWord(pn.harbourPan), 'market  ' + pn.market.toFixed(2) + '  heard ' + sideWord(pn.marketPan)].concat(shipLine));
+  const shipLine = pn.salutePan !== null && BOATS_ON ? ['nave    ' + pn.salute.toFixed(2) + '  ' + sideWord(pn.salutePan)] : [];
+  const lines = ['MAPA DEL SONIDO (n lo oculta)'].concat(!AMB ? ['sin sonido en esta página (amb=0)'] : !FX ? ['sin lugares (fx=0): se oye como antes'].concat(shipLine)
+    : ['puerto  ' + pn.harbour.toFixed(2) + '  ' + sideWord(pn.harbourPan), 'mercado ' + pn.market.toFixed(2) + '  ' + sideWord(pn.marketPan)].concat(shipLine));
   const foot0 = H - 44, panelTop = foot0 - 24 - lines.length * 22, panelR = 12 + 360;   // above the help line
   g.fillStyle = 'rgba(12,10,16,0.72)'; g.fillRect(12, panelTop, 360, lines.length * 22 + 12);
   lines.forEach((l, i) => { g.fillStyle = i ? '#f3ead2' : '#e8b04a'; g.fillText(l, 22, foot0 - 12 - (lines.length - i) * 22 + 4); });
@@ -3471,7 +3472,7 @@ function drawSoundMap(t) {
     if (x < -20 || x > W + 20 || y < -20 || y > H + 20) continue;
     g.strokeStyle = k === 'ship' ? 'rgba(255,154,106,0.7)' : 'rgba(232,176,74,0.55)'; g.lineWidth = 2; g.setLineDash([6, 6]);
     g.beginPath(); g.arc(x, y, 26, 0, 2 * Math.PI); g.stroke(); g.setLineDash([]);
-    g.fillStyle = k === 'ship' ? 'rgba(255,154,106,0.9)' : 'rgba(232,176,74,0.8)'; g.textAlign = 'center'; g.fillText(k, x, y + 40);
+    g.fillStyle = k === 'ship' ? 'rgba(255,154,106,0.9)' : 'rgba(232,176,74,0.8)'; g.textAlign = 'center'; g.fillText({ harbour: 'puerto', market: 'mercado', ship: 'nave' }[k] || k, x, y + 40);
   }
   let foot = 0; const stack = {};
   for (let i = soundsNow.length - 1; i >= 0; i--) {

@@ -262,13 +262,13 @@ as long as building heights are read from them (question 5).
 | 6 | Concept pictures for the people, the landmarks, the wall and harbour, and poor housing: one paid run each, started by Daniel | People first |
 | 7 | The frame-rate floor, and on which machine | 30 on the laptop at its own screen size; 60 at 1920 by 1080 on the machine that streams, read there. **Daniel, 2026-12-18: "30 fps floor on the laptop".** |
 | 8 | People stand on a dark patch instead of casting a real shadow. Accepted? | Yes, until the people are redone |
-| 9 | The real map's north-west shore is one straight line. Exempt? | Daniel decides |
-| 10 | "no spanish music" (2026-12-16) was read as "the music is missing" and the town's music was added to the 3D page. Right? | Daniel says |
-| 11 | The studio's checklist says streets in town are paved (B2). Streets are earth now | Change the checklist's line to match the ruling |
-| 12 | Night under `fx=0`: keep the lit windows, lanterns and torches, or put back the flat night as the isometric page's `fx=0` does (QA A5-A7, finding 2)? | Keep them: in 3D the night is the light |
-| 13 | The salute: as she comes in (built) or at her berth? With two ships coming in, should the big fleet's galleon be the one that salutes? | As she comes in; the galleon first |
-| 14 | The sound map is in English, as the isometric page's, but the Spanish help line offers it to viewers. Spanish, or off the help line? | Spanish |
-| 15 | `panel=0` on the 3D page also hides the top bar, the ticker and the money numbers; on `/spectate` it hides only the side panel. Which? | As `/spectate`: the side panel only |
+| 9 | The real map's north-west shore is one straight line. Exempt? | Daniel decides **Daniel, 2026-12-21: "ok": left as one straight line.** |
+| 10 | "no spanish music" (2026-12-16) was read as "the music is missing" and the town's music was added to the 3D page. Right? | Daniel says **Daniel, 2026-12-21: "yes": the town's music stays.** |
+| 11 | The studio's checklist says streets in town are paved (B2). Streets are earth now | Change the checklist's line to match the ruling **Daniel, 2026-12-21: "yes, dirt is good": `studio/crew/qc.md` B2 now says streets in town are earth.** |
+| 12 | Night under `fx=0`: keep the lit windows, lanterns and torches, or put back the flat night as the isometric page's `fx=0` does (QA A5-A7, finding 2)? | Keep them: in 3D the night is the light **Daniel, 2026-12-21: "yes": kept.** |
+| 13 | The salute: as she comes in (built) or at her berth? With two ships coming in, should the big fleet's galleon be the one that salutes? | As she comes in; the galleon first **Daniel, 2026-12-21: "yes": as built.** |
+| 14 | The sound map is in English, as the isometric page's, but the Spanish help line offers it to viewers. Spanish, or off the help line? | Spanish **Daniel, 2026-12-21: "si": the sound map is in Spanish.** |
+| 15 | `panel=0` on the 3D page also hides the top bar, the ticker and the money numbers; on `/spectate` it hides only the side panel. Which? | As `/spectate`: the side panel only **Daniel, 2026-12-21: "ok": `panel=0` hides only the side panel.** |
 | 16 | A1 still lacks from the isometric page: the mood mark over a speaker, bankrupt houses' people faded, the followed person's errand in the tag, lines of speakers off the picture as a caption at the foot (QA A1-A2, finding 4). All four? | All four, with the label fixes. **Daniel, 2026-12-18: all four; the help line to fade after a few seconds (finding 8); of the stock sentences (finding 9), only the grammar slip mended.** Done the same day |
 
 ## 10. How to see it and check it
