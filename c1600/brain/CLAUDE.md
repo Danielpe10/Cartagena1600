@@ -21,4 +21,4 @@ Read `docs/agents/STATE.md` first: what is built, open and next in the agent sys
 ```bash
 python -m c1600.brain.cerebro_cartagena --turns 5 --show-prompt   # brain only, in the console
 ```
-Tests: `python -m pytest tests/agents -m "not slow"`. An agents-only change runs the agents and whole suites in CI (ruling C17). Before marking a pull request ready for agent code, have `c16-qa` review the branch.
+Tests: `python -m pytest tests/agents -m "not slow"`. An agents-only change runs the agents and whole suites in CI (ruling C17). A change to agent code alone needs GitHub's green check and no `c16-qa` note (ruling C18); a change that also touches core needs the review (root `CLAUDE.md`).
