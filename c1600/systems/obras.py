@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """c1600/systems/obras.py -- the book of works: every building takes materials and time.
 
-Design: docs/REBUILDING_SYSTEM.md (branch art-ashes) (R1 state and start, R2 the verbs) and
-docs/CONSTRUCTION_ECONOMY_REVIEW.md (branch art-ashes) §5a (the contractor model; this slice builds
+Design: docs/core/REBUILDING_SYSTEM.md (branch art-ashes) (R1 state and start, R2 the verbs) and
+docs/core/CONSTRUCTION_ECONOMY_REVIEW.md (branch art-ashes) §5a (the contractor model; this slice builds
 only "por administración": the owner builds with its own hired hands) and §8
 (every building, new or rebuilt or repaired, goes through a work).
 
@@ -440,7 +440,7 @@ def spared_1586(b: Any) -> bool:
 
 
 def _thirds_by_house(blds: List[Any], rng: random.Random) -> Tuple[List[int], List[int]]:
-    """The same damage for every house (docs/PROLOGUE_1585.md §6, ruling N3): each house's own
+    """The same damage for every house (docs/world/PROLOGUE_1585.md §6, ruling N3): each house's own
     buildings by thirds, as near as its count allows (a third razed, a third damaged, rounded
     half up), and at least one damaged, so no house comes through untouched. Stone is likelier
     to be razed inside the house (START_1586_RAZE_WEIGHT). A house of one building has it damaged.
@@ -466,7 +466,7 @@ def _thirds_by_house(blds: List[Any], rng: random.Random) -> Tuple[List[int], Li
 
 def start_1586(sim: Any) -> Dict[str, int]:
     """A seeded third of the houses' buildings razed, a third damaged, a third sound
-    (docs/REBUILDING_SYSTEM.md (branch art-ashes) §3); the producers of building materials are spared
+    (docs/core/REBUILDING_SYSTEM.md (branch art-ashes) §3); the producers of building materials are spared
     (spared_1586). Stone is likelier to be razed (START_1586_RAZE_WEIGHT: the good
     houses were pulled down).
     Uses its own generator, so the main one is not moved. Returns the counts."""

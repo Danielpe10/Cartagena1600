@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-c1600/server/replay.py -- the view on a recorded run (docs/PARTITION_PLAN.md, phase 2)
+c1600/server/replay.py -- the view on a recorded run (docs/project/PARTITION_PLAN.md, phase 2)
 ======================================================================================
 The stream view and the city in blocks ask the server four things: the map, the state of the turn, the
 thoughts, and the next turn. A live run answers them from the simulation. This module keeps those answers

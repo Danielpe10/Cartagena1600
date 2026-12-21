@@ -2,7 +2,7 @@
 """
 c1600/sim/prologue.py  --  a season's opening: the prologue of 1585, then the reset to 1586
 ============================================================================================
-docs/PROLOGUE_1585.md §2, §5a and §9 (step P3); Daniel's rulings N1, N2, N4, N8 (2026-12-08).
+docs/world/PROLOGUE_1585.md §2, §5a and §9 (step P3); Daniel's rulings N1, N2, N4, N8 (2026-12-08).
 
     p = Prologue(seed=1700)                  # the city before the fire, 1 October 1585
     while not p.done:

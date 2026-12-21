@@ -1,4 +1,4 @@
-// Watch the 3D view's sound for a long time and record whether it holds up (docs/VISTA_PLAN.md, A6 and gate 8).
+// Watch the 3D view's sound for a long time and record whether it holds up (docs/view/VISTA_PLAN.md, A6 and gate 8).
 //
 //     node tools/qa/sound3d.mjs [http://127.0.0.1:5000] [minutes] [out_dir] [--visible] [--hear] [--query a=1&b=2]
 //
@@ -19,7 +19,7 @@
 // salutes closer than the ambience's own limit (150 s); no short sound starting inside a salute; one sound at a
 // time; no sound over a song (static/ambience.js waits for the music's rests); the two audio
 // clocks within a second of the wall clock over the run (the music's clock fell 8 minutes behind in an hour once,
-// docs/VISTA_PLAN.md C4); no page errors; the page's memory not climbing without end.
+// docs/view/VISTA_PLAN.md C4); no page errors; the page's memory not climbing without end.
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';

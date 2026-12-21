@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""tools/seat_play.py -- play one house in the spectator view, with cards (docs/GAME_CONCEPT.md, step H5, first cut).
+"""tools/seat_play.py -- play one house in the spectator view, with cards (docs/world/GAME_CONCEPT.md, step H5, first cut).
 
     python tools/seat_play.py                                   # Casa Aguirre; opens http://localhost:5000/play
     python tools/seat_play.py --house "Compañía de Algodón"

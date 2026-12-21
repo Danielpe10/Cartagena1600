@@ -1,5 +1,5 @@
 """
-c1600/systems/cabildo.py -- the city council: seats, elections, motions, the Governor's veto (docs/POLITICS_DESIGN.md, P3).
+c1600/systems/cabildo.py -- the city council: seats, elections, motions, the Governor's veto (docs/core/POLITICS_DESIGN.md, P3).
 
 Eight seats: two alcaldes ordinarios and six regidores. Each year (CABILDO_TERM turns) the
 houses elect them: a house that STANDs is a candidate; every live house has one vote. The
@@ -10,7 +10,7 @@ Candidates declare before the vote: rule-driven houses stand CABILDO_CANVASS_TUR
 so the names are public while there is still time to vote for them or to court them. A rule
 voter with no record of a candidate votes its trade: for one on its own side of the prices the
 council sets, against one on the other side (the regidores of 1586 set the posturas and were
-accused of setting them to suit themselves: docs/LORE_1586.md, the offices table).
+accused of setting them to suit themselves: docs/world/LORE_1586.md, the offices table).
 
 Seated houses move motions (a tasa on a good, breaking a guild, recommending a house for a
 trade licence) and vote AYE or NAY. A motion carried by a majority of the seated waits one

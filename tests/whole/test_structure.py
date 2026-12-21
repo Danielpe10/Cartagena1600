@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Phase 1 of docs/STRUCTURE.md: the game is one package, c1600. These checks keep it one."""
+"""Phase 1 of docs/project/STRUCTURE.md: the game is one package, c1600. These checks keep it one."""
 import importlib
 import os
 import pickle

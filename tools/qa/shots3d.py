@@ -1,4 +1,4 @@
-"""Take the fixed QA screenshots of the 3D view (docs/VISTA_3D_PLAN.md, gate 3).
+"""Take the fixed QA screenshots of the 3D view (docs/view/VISTA_3D_PLAN.md, gate 3).
 
     python tools/qa/shots3d.py [http://127.0.0.1:5000] [out_dir] [view ...]
 

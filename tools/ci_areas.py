@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""tools/ci_areas.py -- which test suites a change needs (docs/PARTITION_PLAN.md, phase 1d; ruling C17).
+"""tools/ci_areas.py -- which test suites a change needs (docs/project/PARTITION_PLAN.md, phase 1d; ruling C17).
 
 The tests are filed by area (tests/README.md).  This reads the files a change touches and names the suites to run:
 
@@ -46,7 +46,8 @@ SUITES = {
     "agents": "tests/agents",
     "view": "tests/view",
     "whole": "tests --ignore=tests/core --ignore=tests/agents --ignore=tests/view",
-    "docs": "tests/whole/test_guardrails.py tests/whole/test_areas.py tests/whole/test_records.py",
+    "docs": "tests/whole/test_guardrails.py tests/whole/test_areas.py tests/whole/test_records.py "
+            "tests/whole/test_doc_links.py tests/whole/test_review_rounds.py",
 }
 EVERYTHING = ["core", "agents", "view", "whole"]
 

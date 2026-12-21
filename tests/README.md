@@ -2,7 +2,7 @@
 
 `python -m pytest tests -q` runs everything. CI runs the suites a change needs (below), with the ontology check and the lint, on every pull request.
 
-The tests are filed by area (`docs/PARTITION_PLAN.md`, phase 1b):
+The tests are filed by area (`docs/project/PARTITION_PLAN.md`, phase 1b):
 
 | Folder | Holds | Run it when you work on |
 |---|---|---|

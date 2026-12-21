@@ -1,4 +1,4 @@
-"""The gate of the 3D view's building kit (docs/VISTA_3D_PLAN.md, section 8 and stage 2.2).
+"""The gate of the 3D view's building kit (docs/view/VISTA_3D_PLAN.md, section 8 and stage 2.2).
 
     python tools/voxel/voxel.py check                                  # the specs in studio/voxels.json, no server needed
     python tools/voxel/voxel.py sheet [http://127.0.0.1:5000] [out_dir]   # the contact sheet, a picture a page

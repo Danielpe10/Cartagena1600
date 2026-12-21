@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""The drift alarm of the view's fixture (docs/PARTITION_PLAN.md, phase 2).
+"""The drift alarm of the view's fixture (docs/project/PARTITION_PLAN.md, phase 2).
 
 tests/view and `play_server.py --replay` read a recorded run in place of a world. That is only safe while
 the record says what a live server says. Two checks, on a few live turns of the run the fixture was made

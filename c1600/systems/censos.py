@@ -1,5 +1,5 @@
 """
-c1600/systems/censos.py -- censos: the convent lends against a building (docs/PLAN_FLEET_WATER_ABASTO_CENSOS.md §5;
+c1600/systems/censos.py -- censos: the convent lends against a building (docs/core/PLAN_FLEET_WATER_ABASTO_CENSOS.md §5;
 rulings E41: now, with a convent lender; E52: the convent is a fund, founded with the world, and sells what it seizes
 at auction).
 

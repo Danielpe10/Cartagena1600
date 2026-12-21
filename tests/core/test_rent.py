@@ -1,4 +1,4 @@
-"""Rent is charged (docs/UNITS_AND_TIME.md, row 8; ruled 2026-12-04). Before, it was computed
+"""Rent is charged (docs/core/UNITS_AND_TIME.md, row 8; ruled 2026-12-04). Before, it was computed
 and shown and nobody paid it. One rent a turn for each waged household moves from the poor and
 the middle stratum to the high stratum; the city's money stock does not change."""
 import os

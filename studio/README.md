@@ -6,7 +6,7 @@ This file is the source of truth for the studio. Read it at the start of every s
 
 **Screenshots are records (since 2026-12-21).** Every path under `docs/shots/` named below is in the sibling repository `../Cartagena1600-records/`, at that same path, not in this one. Write a new shot to `docs/shots/` as before (git ignores it here), then copy it there and push.
 
-Simulation and economy work is a different desk: see `docs/WORKSTREAM_ECONOMY_REVIEW.md`.
+Simulation and economy work is a different desk: see `docs/core/WORKSTREAM_ECONOMY_REVIEW.md`.
 
 ## The parts
 
@@ -792,7 +792,7 @@ sides still reading as a road, no visible quay edge, one prop five times.
 
 ### 2026-12-03 — Act I "Ashes": the city after Drake (proposal and code prototype; not in the view)
 - Daniel: the game starts after Drake's raid (1586): the city in ruins, walls in disrepair, everyone broke; show
-  buildings at stages of neglected, burnt and destroyed, made from the standing art. Brief: `docs/ART_ACT1_ASHES.md`.
+  buildings at stages of neglected, burnt and destroyed, made from the standing art. Brief: `docs/view/ART_ACT1_ASHES.md`.
 - History point raised: there was no stone wall in 1586 (our own `period_note`), so the proposal shows the wall
   rising over the century instead of crumbling. Daniel to decide.
 - `tools/art/ashes.py`: stages derived in code from published sprites, no credits. Contact sheet
@@ -805,7 +805,7 @@ sides still reading as a road, no visible quay edge, one prop five times.
 ### 2026-12-03 — Daniel's decisions on Act I; `ruinas-1` ordered
 - Turn 1 by thirds: one razed, one damaged, one standing. The 1586 ruins are the field works (cask trench at La
   Caleta, El Boquerón, a burnt galley), not a town wall; the stone wall rises over the century.
-- Rebuilding is gameplay ("C"): `docs/REBUILDING_SYSTEM.md` (simulation line). The view infers stages from money until
+- Rebuilding is gameplay ("C"): `docs/core/REBUILDING_SYSTEM.md` (simulation line). The view infers stages from money until
   the system writes `condition` to the log.
 - `ruinas-1` (four burnt shells matching casa_alta, casa_baja, bohio, bodega footprints): spend approved.
   The sheet carries its own `view` line: the shared one says "showing its roof", which would put roofs on shells.
@@ -814,11 +814,11 @@ sides still reading as a road, no visible quay edge, one prop five times.
 - Task `ac7fe964`, recorded; downloaded from this machine directly (the file host answered here). `pack`: four
   PASS, flat backdrop. The warehouse shell came out arched and ochre (closer to `taberna` than the timber `bodega`):
   same footprint, usable for both. Not approved, not published.
-- Construction economy reviewed for the rebuilding system: `docs/CONSTRUCTION_ECONOMY_REVIEW.md`.
+- Construction economy reviewed for the rebuilding system: `docs/core/CONSTRUCTION_ECONOMY_REVIEW.md`.
 
 ### 2026-12-03 — `ruinas-1` approved; `ruinas-2` and `ruinas-3` ordered
 - Daniel approved `ruinas-1`. It covers 37 of 86 building sprites (`ashes.RUIN_OF`); coverage and the buildings that
-  did not exist in 1586 are in `docs/ART_ACT1_ASHES.md` §3a.
+  did not exist in 1586 are in `docs/view/ART_ACT1_ASHES.md` §3a.
 - Ordered together (layout proven): `ruinas-2` (cask trench, El Boquerón battered, burnt galley, rubble heap) and
   `ruinas-3` (timber warehouse, mill, church, arcaded civic shells).
 - Builders: Daniel chose the contractor model after the historical check (`CONSTRUCTION_ECONOMY_REVIEW.md` §5a).
@@ -839,10 +839,10 @@ sides still reading as a road, no visible quay edge, one prop five times.
 - Task `f40b1143`, `pack` 4 of 4 PASS: mule mill with its beam (no water wheel), burnt trapiche with three rollers and
   a cracked copper pan, scaffolding, materials pile (coral stone, lime casks, tiles, timber).
 - The build and review agents for the construction slices stalled without output. Where everything stands and what
-  comes next: `docs/HANDOFF_2026-12-04_ashes_and_construction.md`.
+  comes next: `docs/archive/HANDOFF_2026-12-04_ashes_and_construction.md`.
 
 ### 2026-12-04 — the 1586 map layer (branch `world-1586`; not in the view)
-- Daniel took every recommendation of `docs/MAP_1586.md` (D1-D15). Built as **data, a reader and a preview**:
+- Daniel took every recommendation of `docs/view/MAP_1586.md` (D1-D15). Built as **data, a reader and a preview**:
   `studio/maps/cartagena_real.ashes.json` (named by the world file's `ashes`), `c1600/map/ashes_layer.py` (`show`, `ground`),
   `tests/view/test_ashes_layer.py`, `tools/maps/preview_ashes.py` → `docs/shots/map_1586_turn1.png`, `map_1600.png`
   (and `*_core.png`). `ashes.NOT_BEFORE` now reads the layer's dates. No spend; nothing published.
@@ -908,7 +908,7 @@ sides still reading as a road, no visible quay edge, one prop five times.
 - Daniel supplied Isaza Londoño's article and a photograph of the cathedral as it stands, and said: make it like this. The source overturns both earlier drawings: in 1586 the church was roofed and nearly finished, without its tower, and shot open on one side. It was not a building site a third up. `obras-3`'s `catedral_en_obra` should not be used; its other three cells are unaffected.
 - `catedral-1` (150 credits, 4 of 4 PASS): the same church four times: with the tower, shot open, under repair, whole without the tower. Read against Daniel's own picture of the church, made the same night, it is the weaker drawing: cream tower instead of pink, one plain roof with no raised nave, paler walls. The damaged and repair states are the useful part.
 - Next, if Daniel agrees: his picture becomes the standing cathedral, and the other states are drawn from it as the reference image, so all four are one building. That needs the picture as a file.
-- `docs/LORE_1586.md` §12 records the cost and the quarrels of the great works; `ART_ACT1_ASHES.md` §2 and `MAP_1586.md` D15 corrected.
+- `docs/world/LORE_1586.md` §12 records the cost and the quarrels of the great works; `ART_ACT1_ASHES.md` §2 and `MAP_1586.md` D15 corrected.
 - Later the same night Daniel approved `catedral-1` and `obras-3`; both published (176 → 184 sprites, none removed or changed). The cathedral's works stage is `catedral_reparo`. `catedral_en_obra` (obras-3) is published and unused, as `catedral_obra` is. Not yet used: `catedral_herida` (no stage for "just hit"), `catedral_sin_torre` and `catedral_torre` (the standing cathedral is still the older `catedral_mayor`, a different drawing).
 - Daniel: go ahead. The standing cathedral on the real map is now `catedral_sin_torre` (was `catedral_mayor`, a different drawing); in 1586 it shows `catedral_herida`, from 1587 `catedral_reparo`, from 1612 it stands whole. The sheet was drawn with its front on the left-front wall and the plaza needs it on the right-front, so the plaza set turns it (`"flip": true`, as it already does for the cabildo): its light comes from the wrong side. **Lesson for the next cathedral sheet: say "the long side runs up and to the left, the front faces right" in the view line.** Stage pictures from the same sheet stand on the same base line unscaled (`spectate.py`). Checked from the pictures the server serves, side by side; not seen in a browser (Playwright does not install on this laptop's Python 3.9).
 
@@ -944,7 +944,7 @@ sides still reading as a road, no visible quay edge, one prop five times.
   the tree only. Checked on a screenshot of the real view.
 
 ### 2026-12-07 — FX stage 1: wind, clouds, sea and town sounds; songs spaced out (branch `fx-1`; approved by Daniel)
-- Plan for the whole effort: `docs/FX_PLAN.md` (five stages, gates). Daniel, 2026-12-06: the city should feel
+- Plan for the whole effort: `docs/view/FX_PLAN.md` (five stages, gates). Daniel, 2026-12-06: the city should feel
   alive; "don't abuse the ones we have I really like" (the music); common sounds are fine.
 - One wind for the town drives the trees' lean (`palma`, `arbusto`, `ceiba`), the ships' roll, the cloud shadows,
   the wave glints and the wind's sound. `?fx=0` turns the motion off.

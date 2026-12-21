@@ -1,5 +1,5 @@
 """The obligado del abasto (ruling E44: meat first, the machinery for any staple;
-docs/PLAN_FLEET_WATER_ABASTO_CENSOS.md §4).
+docs/core/PLAN_FLEET_WATER_ABASTO_CENSOS.md §4).
 
 The Cabildo cries a staple's supply for a term; the houses that make it bid with BID through the same gates
 as every order; the lowest bid wins. Under contract the obligado asks no more than his price and the town buys

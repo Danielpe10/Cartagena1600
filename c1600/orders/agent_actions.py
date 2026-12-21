@@ -26,7 +26,7 @@ Grammar (one per speaker):
                               the first live model read BUY 12 as "buy 12 more" and
                               starved its own workshop, so the verb was renamed.
 
-Every order passes the gates in docs/AGENT_SYSTEM_DESIGN.md section 5 (shape,
+Every order passes the gates in docs/agents/AGENT_SYSTEM_DESIGN.md section 5 (shape,
 standing, legality, means, rate).  The verb table VERBS below is the single
 definition: the parser, the ontology and the prompt are built from it.  Each
 decision is appended to logs/decisions.jsonl.
@@ -147,7 +147,7 @@ VERBS: Dict[str, dict] = {
     "NAY":     {"args": "<motion id>", "standing": "holds a seat; the motion is open", "limit": "", "es": "vota no a una moción"},
     "VETO":    {"who": "governor", "args": "<motion id>", "standing": "the Governor; the Cabildo carried that motion", "limit": "",
                 "es": "veta un acuerdo del Cabildo"},
-    # Works (obras.py; docs/REBUILDING_SYSTEM.md (branch art-ashes) §5). Same gates for agents and rule-driven houses.
+    # Works (obras.py; docs/core/REBUILDING_SYSTEM.md (branch art-ashes) §5). Same gates for agents and rule-driven houses.
     "REBUILD": {"args": "<building> <thatch|timber|stone>",
                 "standing": "owns that building; it is not already sound in that material",
                 "limit": "one work per building; the first turn's materials and labour affordable; materials bought on the market, labour paid each turn",
@@ -155,7 +155,7 @@ VERBS: Dict[str, dict] = {
     "REPAIR":  {"args": "<building>", "standing": "owns that building and it is damaged",
                 "limit": "one work per building; the first turn affordable; REPAIR_SHARE of the cost, REPAIR_TURNS turns",
                 "es": "repara un edificio dañado"},
-    # Public works by auction (muralla.py; docs/CONSTRUCTION_ECONOMY_REVIEW.md (branch art-ashes) §5a, remate). Same gates for
+    # Public works by auction (muralla.py; docs/core/CONSTRUCTION_ECONOMY_REVIEW.md (branch art-ashes) §5a, remate). Same gates for
     # agents, rule-driven houses and a player's building house; the Governor cries, he does not bid.
     # The same verb bids for the Cabildo's abasto of a staple (abasto.py; ruling E44): <obra> is the staple, <price> a unit.
     "BID":     {"args": "<obra> <price>",
@@ -167,7 +167,7 @@ VERBS: Dict[str, dict] = {
                          "(ABASTO_GOODS). A second bid only lower; the lowest bid wins when the auction closes. "
                          "A seized building: at least its floor, the cash in hand; a second bid only higher; the highest bid wins",
                 "es": "puja en el remate de una obra pública, del abasto de la ciudad o de un edificio embargado"},
-    # A new business, by licence (ruling E38; docs/ECONOMY_REVIEW_2026-12-09.md §8). Same gate for every house.
+    # A new business, by licence (ruling E38; docs/archive/ECONOMY_REVIEW_2026-12-09.md §8). Same gate for every house.
     "FOUND":   {"args": "<the new building's own name: panadería, telar, labranza...> [thatch|timber|stone]",
                 "standing": "a live house with buildings of its own; a trade of this era",
                 "limit": "the Governor's favour at GOV_RULE_FAVOUR_LICENCE or more (gifts); the licence costs LICENCE_FEE_MULT x the "
@@ -1326,7 +1326,7 @@ def active_count() -> int:
 
 
 # ---------------------------------------------------------------------------
-# Typed orders (docs/AGENT_ARCHITECTURE_REVIEW.md, step 1)
+# Typed orders (docs/agents/AGENT_ARCHITECTURE_REVIEW.md, step 1)
 # A decision carries up to MAX_ORDERS orders as JSON objects. What an agent may
 # write is narrowed to what it can do now (orders_open / decision_schema); every
 # order still passes the same gates through _apply_act.
@@ -1748,7 +1748,7 @@ def apply_order(sim: Any, name: str, order: Any, turn: int,
     gate = "passed" if ok else (last_decision.get("gate", "standing") if not _DRY else "refused")
     out = {"applied": ok, "message": msg, "text": text, "gate": gate, "effect": _effect(sim, name, act, label) if ok else ""}
     if not ok and act.get("_lack"):
-        out["lack"] = act["_lack"]               # what the gate found wanting, typed (docs/AGENT_MEMORY_DESIGN.md, 5.2)
+        out["lack"] = act["_lack"]               # what the gate found wanting, typed (docs/agents/AGENT_MEMORY_DESIGN.md, 5.2)
     return out
 
 
@@ -2475,7 +2475,7 @@ def partners(sim: Any, name: str) -> Dict[str, List[str]]:
 
 
 # ---------------------------------------------------------------------------
-# Options table (docs/AGENTS_AND_WORLD.md, A2)
+# Options table (docs/agents/AGENTS_AND_WORLD.md, A2)
 # Before a house decides, the engine plays a few candidate moves forward on a copy of
 # the city and reports what each would bring. Facts to compare, not advice.
 # ---------------------------------------------------------------------------
@@ -2804,7 +2804,7 @@ def rule_house_marriages(sim: Any, turn: int) -> int:
 
 
 # ---------------------------------------------------------------------------
-# Debts, gifts and the Governor's court (politics.py; docs/POLITICS_DESIGN.md)
+# Debts, gifts and the Governor's court (politics.py; docs/core/POLITICS_DESIGN.md)
 # ---------------------------------------------------------------------------
 
 def _sim_politics(sim: Any):
@@ -3305,7 +3305,7 @@ def _gov_open(sim: Any, out: dict, add) -> None:
 
 
 # ---------------------------------------------------------------------------
-# The Cabildo (cabildo.py; docs/POLITICS_DESIGN.md, P3)
+# The Cabildo (cabildo.py; docs/core/POLITICS_DESIGN.md, P3)
 # ---------------------------------------------------------------------------
 
 def _cabildo(sim: Any, agent: Any, name: str, act: dict, turn: int, label) -> Tuple[bool, str]:
@@ -3543,7 +3543,7 @@ def _peak_price(sim: Any, good: str) -> float:
 
 def _abasto(sim: Any, good: str, cap: float) -> bool:
     """A cap on a staple of the poor's table that the plaza sells dear, set no lower than its usual price: the
-    council's own business (the posturas of 1586, docs/LORE_1586.md), so a councillor with no stake in it agrees.
+    council's own business (the posturas of 1586, docs/world/LORE_1586.md), so a councillor with no stake in it agrees.
     A staple already under a tasa counts as dear while the plaza sells it at the cap, for a cap no higher than the
     one in force: he agrees to keep what holds the price, never to lift it."""
     from c1600.systems import cabildo as _c
@@ -3838,7 +3838,7 @@ def _cabildo_open(sim: Any, name: str, agent: Any, out: dict, add) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Contraband and denunciation (politics.py; docs/POLITICS_DESIGN.md, P4)
+# Contraband and denunciation (politics.py; docs/core/POLITICS_DESIGN.md, P4)
 # ---------------------------------------------------------------------------
 
 def _crown_fine(sim: Any, agent: Any, amount: float, turn: int) -> float:
@@ -3943,7 +3943,7 @@ def _bid(sim: Any, agent: Any, name: str, act: dict, turn: int) -> Tuple[bool, s
 
 
 # ---------------------------------------------------------------------------
-# A new business by licence: FOUND (ruling E38; docs/ECONOMY_REVIEW_2026-12-09.md §8; docs/ECONOMY_JOURNAL.md)
+# A new business by licence: FOUND (ruling E38; docs/archive/ECONOMY_REVIEW_2026-12-09.md §8; docs/core/ECONOMY_JOURNAL.md)
 # ---------------------------------------------------------------------------
 
 def _found_what(sim: Any, place: str) -> Optional[Tuple[str, Any, str]]:
@@ -4128,7 +4128,7 @@ def rule_house_founds(sim: Any, turn: int) -> int:
     return 0
 
 
-# Censos: the convent lends against a building (censos.py; docs/PLAN_FLEET_WATER_ABASTO_CENSOS.md §5; rulings E41, E52)
+# Censos: the convent lends against a building (censos.py; docs/core/PLAN_FLEET_WATER_ABASTO_CENSOS.md §5; rulings E41, E52)
 # ---------------------------------------------------------------------------
 
 def _censo(sim: Any, agent: Any, name: str, buildings: List[Any], act: dict, turn: int) -> Tuple[bool, str]:
@@ -4460,7 +4460,7 @@ def rule_house_censos(sim: Any, turn: int) -> int:
     return n
 
 
-# Works: REBUILD and REPAIR (obras.py; docs/REBUILDING_SYSTEM.md (branch art-ashes) §5)
+# Works: REBUILD and REPAIR (obras.py; docs/core/REBUILDING_SYSTEM.md (branch art-ashes) §5)
 # ---------------------------------------------------------------------------
 
 _COND_ORDER = {"razed": 0, "damaged": 1, "sound": 2}

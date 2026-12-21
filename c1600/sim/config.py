@@ -537,7 +537,7 @@ ERA_STANDIN_DEMAND: dict = {
     "cigars": {"cured_tobacco": {"poor": 0.8, "middle": 3.0, "high": 6.0}},
 }
 
-# ── Substitution: what households buy instead (docs/ECONOMY_REVIEW_2026-12-09.md §4) ──
+# ── Substitution: what households buy instead (docs/archive/ECONOMY_REVIEW_2026-12-09.md §4) ──
 # good → (substitute, units of the substitute per unit of the good, how much of the need it meets).
 # Households turn to the substitute for two reasons, both reckoned in Market._fill_consumer_demand:
 #   price:        the good has become dear against its substitute. The test compares the two goods'
@@ -568,7 +568,7 @@ SUBST_AVAIL_SHARE:      float = 0.80   # of a good's unmet demand, the share tha
 SUBST_DEPTH:            int   = 2      # steps along the chain
 SUBST_AFTER_ALL:        bool  = False  # True: substitutes are bought after the luxuries, from what the purse has left (review §5)
 
-# ── Needs satisfied by goods (ruling E40, docs/NEEDS_DESIGN.md) ──
+# ── Needs satisfied by goods (ruling E40, docs/core/NEEDS_DESIGN.md) ──
 # Steps N1 and N2. With NEEDS_DEMAND on, each class asks for needs: each need's value is split
 # among its goods by how cheap each is against its base price (c1600/systems/needs.py), and the
 # market sells those goods to the class from its purse as it does today. The substitution chain
@@ -660,7 +660,7 @@ CLASS_BUYER: dict = {
     "quina_extract": "high",
 }
 
-# ── Licences to open a business (ruling E38; docs/ECONOMY_REVIEW_2026-12-09.md §8) ──
+# ── Licences to open a business (ruling E38; docs/archive/ECONOMY_REVIEW_2026-12-09.md §8) ──
 # A house opens a new building with the order FOUND (orders/agent_actions.py). Each new building needs its
 # own licence from the Governor: he gives it only to a house in his favour (gifts; the threshold is
 # politics' GOV_RULE_FAVOUR_LICENCE), and it costs LICENCE_FEE_MULT x the building's work at base prices,
@@ -676,14 +676,14 @@ FOUND_OFFER_MAX:  int   = 2       # FOUND lines a house's briefing lists at most
 # and RULE_WORKS_CASH_TURNS turns of its running costs), gives the Governor what his favour asks and founds the
 # works that make the dearest such good; no second founding of a trade within RULE_FOUND_COOLDOWN turns, nor
 # while a new works of that trade is still being built anywhere in the city (QA 2026-12-10, finding 3).
-# Off: measured in docs/ECONOMY_JOURNAL.md (2026-12-10), waiting for Daniel's ruling.
+# Off: measured in docs/core/ECONOMY_JOURNAL.md (2026-12-10), waiting for Daniel's ruling.
 RULE_FOUND_ON:         bool  = False
 RULE_FOUND_PRICE_MULT: float = 1.5
 RULE_FOUND_TURNS:      int   = 6
 RULE_FOUND_COOLDOWN:   int   = 12
 RULE_FOUND_GIFT_MARGIN: float = 1.0   # pesos a rule house gives above what the favour still asks; keep at 0.5 or more (the gift is rounded to whole pesos)
 
-# ── The staple works: output a hand (docs/ECONOMY_REVIEW_2026-12-09.md §5) ──
+# ── The staple works: output a hand (docs/archive/ECONOMY_REVIEW_2026-12-09.md §5) ──
 # A multiple of what one hand makes in a turn, for the goods that feed the city. In a mill or a
 # workshop it is batches a hand (inputs are used in step, so a busier bakery buys more flour);
 # on a farm or a fishery it multiplies the harvest. No entry: 1.0, as before 2026-12-09.
@@ -806,7 +806,7 @@ GRANDE_HACIENDA_LAND_MIN:     int   = 14    # far more land than pequeños agric
 GRANDE_HACIENDA_LAND_MAX:     int   = 22    # capped at LAND_MAX_FIELDS ceiling
 GRANDE_HACIENDA_GOLD_MIN:     float = 1800.0  # substantial capital reserves
 GRANDE_HACIENDA_GOLD_MAX:     float = 4000.0  # wealthy landowning class
-GRANDE_HACIENDA_MAX_WORKERS:  int   = 90    # waged hands today; enslaved gangs come with S5 (docs/SOCIETY_FAITH_INQUISITION.md)
+GRANDE_HACIENDA_MAX_WORKERS:  int   = 90    # waged hands today; enslaved gangs come with S5 (docs/core/SOCIETY_FAITH_INQUISITION.md)
 
 # ── Land investment (dynamic expansion) ────────────────────────────────────
 LAND_COST_PER_FIELD:    float = 80.0
@@ -913,7 +913,7 @@ STAFF_GLUT_TURNS:           int   = 4
 # off the idle hands at once, past the hire-lock and the per-turn limit: they are
 # day hands. Hiring stays slow. Before 2026-12-21 the idle hands went 3 at a time
 # every 4 turns, and a tile or brick house paid 53-70% of its wages in turns with
-# no output after the repair wave (docs/STUDY_HOUSE_FAILURES_2026-12-18.md §6; E67).
+# no output after the repair wave (docs/archive/STUDY_HOUSE_FAILURES_2026-12-18.md §6; E67).
 IDLE_HANDS_GO_AT_ONCE:      bool  = True
 
 # ── Processor/Finisher starting inventory (warm-start) ──────────────────────
@@ -983,7 +983,7 @@ GOV_HOUSING_BRICK_MESONES:         float = 25.0
 GOV_HOUSING_TIMBER_CASAS_GRANDES:  float = 25.0
 GOV_HOUSING_BRICK_CASAS_GRANDES:   float = 40.0
 
-# Stone, lime and tile (Dec 2026, docs/CONSTRUCTION_ECONOMY_REVIEW.md (branch art-ashes) §4 option B):
+# Stone, lime and tile (Dec 2026, docs/core/CONSTRUCTION_ECONOMY_REVIEW.md (branch art-ashes) §4 option B):
 # Casas Comunes (poor):  a tiled roof
 # Mesones (middle):      tiled roof, lime mortar
 # Casas Grandes (high):  coral-stone walls in lime mortar, tiled roof
@@ -1038,7 +1038,7 @@ SLUM_WORKER_PENALTY:       float = 0.10  # fraction of labour pool lost at HIGH 
 # Rent model
 # Charged since 2026-12-04: one rent a turn for each waged household, poor and middle to high.
 # 0.08 against a wage of 1.69 a turn is 4.7% of a week's pay; the family budget in the sources
-# allows 5% for rent (docs/reviews/2026-12-03_sources_benchmarks-read.md, S8 p. 8-9).
+# allows 5% for rent (docs/archive/reviews/2026-12/2026-12-03_sources_benchmarks-read.md, S8 p. 8-9).
 RENT_BASE:             float = 0.08   # PoE per household per turn at normal pressure
 RENT_MAX_SHARE_OF_PURSE: float = 0.25 # a turn's rent never takes more than this share of what the payers hold
 RENT_PRESSURE_EXPONENT: float = 1.5   # rent_per_turn = RENT_BASE × pressure^1.5
@@ -1158,7 +1158,7 @@ BODEGA_CONSTRUCTION_COST:    float = 250.0   # stone warehouse near the port
 DEMOLISH_RETURN_RATE:        float = 0.40
 
 # ---------------------------------------------------------------------------
-# WORKS  (obras.py; docs/REBUILDING_SYSTEM.md (branch art-ashes) R1/R2, docs/CONSTRUCTION_ECONOMY_REVIEW.md (branch art-ashes) §5a, §8)
+# WORKS  (obras.py; docs/core/REBUILDING_SYSTEM.md (branch art-ashes) R1/R2, docs/core/CONSTRUCTION_ECONOMY_REVIEW.md (branch art-ashes) §5a, §8)
 # ---------------------------------------------------------------------------
 # Every building takes materials and time: a new building, a rebuild and a
 # repair are each a work in the book of works. Mode "administracion": the
@@ -1330,7 +1330,7 @@ START_1586_MATERIAL_ODDS: dict = {
     "bodega":   {"thatch": 0.0,  "timber": 0.2, "stone": 0.8},
 }
 
-# ── The same 1586 start for every house (docs/PROLOGUE_1585.md §6-§7, rulings N3-N10,
+# ── The same 1586 start for every house (docs/world/PROLOGUE_1585.md §6-§7, rulings N3-N10,
 # Daniel 2026-12-08). Read only when START_1586_THIRDS is on. OFF by default: the golden
 # run and today's --start 1586 stay as they are until the restart is measured (step P2).
 # On: the damage is drawn by house (obras._thirds_by_house), every house's stock is taken,
@@ -1369,7 +1369,7 @@ RANSOM_1586_KEEP_TURNS:   float = 4.0
 RANSOM_1586_LOOKBACK_TURNS: int = 8
 RANSOM_1586_FORGIVE_TURN: int   = 40
 
-# ── The prologue of 1585 (docs/PROLOGUE_1585.md §2-§4, rulings N1, N2, N12; prologo.py and
+# ── The prologue of 1585 (docs/world/PROLOGUE_1585.md §2-§4, rulings N1, N2, N12; prologo.py and
 # sim/prologue.py). A world made with SimEngine(prologue=True) is the city before the fire:
 # PROLOGUE_TURNS turns of half a month (1 Oct 1585 to 15 Feb 1586) with the slow clock held,
 # then the reset to the 1586 start. Only such a world reads these.
@@ -1758,7 +1758,7 @@ SHIP_DEED_PRICE:           float = 500.0   # cost to purchase a brigantine
 # these are weeks at sea. ONE table for the merchant houses (world.TRADE_ROUTES) and the
 # player's ships (EXPORT_PORTS below, there and back = twice this). Before 2026-12-04 there
 # were two: Havana was 4 turns one way for a merchant house and 4 there and back for the player.
-# Read in the sources (docs/reviews/2026-12-03_sources_benchmarks-read.md): Cartagena to
+# Read in the sources (docs/archive/reviews/2026-12/2026-12-03_sources_benchmarks-read.md): Cartagena to
 # Havana about two weeks; Spain to Cartagena about seven weeks. Not sourced, kept as they
 # were: Portobelo, Maracaibo, Veracruz, Lima.
 SAILING_TURNS: dict = {
@@ -2098,7 +2098,7 @@ CENSO_OFFER_MAX:            int   = 2        # remates offered in one house's br
 CENSO_BID_STEP:             float = 1.0      # pesos: the least a briefing offers above the best bid, and a remate's least floor
 CENSO_BRIEF_MAX:            int   = 2        # censos a briefing shows, the nearest to seizure first (with their REDIMIR); the rest are counted (QA 2026-12-17, F1)
 
-# ── People and families (people.py; docs/AGENTS_AND_WORLD.md section 10) ─────────────────────
+# ── People and families (people.py; docs/agents/AGENTS_AND_WORLD.md section 10) ─────────────────────
 # The calendar's clock (ruling E13). Read by the people module, the Cabildo, the residencia, the yearly
 # marriage round in the engine and the calendar's events.
 TURNS_PER_YEAR:          int   = 4      # the calendar moves a season each turn (ruling E13)
@@ -2135,7 +2135,7 @@ MARRIAGE_RULE_DOWRY_MAX: float = 0.20   # a rule-driven bride's house pays at mo
 MARRIAGE_RULE_PROPOSE_CHANCE: float = 0.35   # yearly chance that a rule-driven house with a son of age seeks a bride
 MARRIAGE_RULE_DOWRY_ASK:  float = 0.10       # the dowry it asks, as a share of the bride's house's cash
 
-# ── Calidad: nación, lineage and limpieza de sangre (people.py; docs/SOCIETY_FAITH_INQUISITION.md, S1). First guesses. ──
+# ── Calidad: nación, lineage and limpieza de sangre (people.py; docs/core/SOCIETY_FAITH_INQUISITION.md, S1). First guesses. ──
 # Drawn with the lineage's own dice: the families' births and deaths are unchanged.
 NACION_SHARES:          dict  = {"castellana": 0.40, "andaluza": 0.25, "vizcaína": 0.10, "canaria": 0.08, "criolla": 0.12, "portuguesa": 0.05}
 NUEVO_SHARE_PORTUGUESA: float = 0.60   # households of New Christian descent among the Portuguese nación (decision 5, proposed)
@@ -2152,7 +2152,7 @@ BRIEFING_KIN_MAX:       int   = 6      # kin by marriage listed in a house's "bl
 MARRIAGE_FAMA_DOWRY_MULT: dict = {"limpio": 1.0, "se murmura": 2.0, "nuevo": 4.0}   # a rule house asks this much more dowry of a bride's house
 CABILDO_FAMA_PENALTY:   dict  = {"limpio": 0.0, "se murmura": 1.0, "nuevo": 3.0}    # weight against a candidate in a rule voter's leaning
 
-# ── The Governor's residencia (residencia.py; docs/AGENTS_AND_WORLD.md B5). First guesses. ──
+# ── The Governor's residencia (residencia.py; docs/agents/AGENTS_AND_WORLD.md B5). First guesses. ──
 RESIDENCIA_EVERY_YEARS:        int   = 3      # with 4 turns a year: an audit every 12 turns
 RESIDENCIA_FAILS_TO_REMOVE:    int   = 2
 RESIDENCIA_MIN_GARRISON_PAID:  float = 0.90
@@ -2162,7 +2162,7 @@ RESIDENCIA_MAX_FAILED_HOUSES:  int   = 2
 RESIDENCIA_MIN_TURNS_IN_HAND:  float = 0.25   # a treasury that cannot pay a quarter of a turn is empty
 RESIDENCIA_MAX_TURNS_IN_HAND:  float = 3.0    # more than three turns of spending lying in the chest is idle money
 
-# ── Messages between agents (messages.py; docs/AGENT_ARCHITECTURE_REVIEW.md step 4) ──
+# ── Messages between agents (messages.py; docs/agents/AGENT_ARCHITECTURE_REVIEW.md step 4) ──
 MSG_OFFER_TTL:          int   = 4      # turns an unanswered offer stays open
 MSG_MAX_OPEN_OFFERS:    int   = 3      # open offers one agent may have out at once
 MSG_MAX_PER_TURN:       int   = 3      # messages one agent may send in one turn
@@ -2181,7 +2181,7 @@ BRIEFING_MAX_RECORDS: int = 3   # other lines of one kind: contraband landings, 
 BRIEFING_MAX_NAMES:   int = 6   # names in one line: gremio members, breaches, a motion's supporters,
                                 # Cabildo candidates, ayes and nays, kin, children; the Governor's donors and waiting list
 
-# ── Intel and lies (intel.py; docs/INTEL_AND_LIES.md) ──
+# ── Intel and lies (intel.py; docs/core/INTEL_AND_LIES.md) ──
 INTEL_REVEAL_TURNS:     int   = 3      # turns before a recipient is shown what the books held when it was told
 INTEL_TOLERANCE:        float = 0.20   # a claim within this share of the figure (or one unit) matches
 INTEL_MAX_CLAIMS_PER_TURN: int = 3     # claims one agent may make in a turn
@@ -2209,7 +2209,7 @@ ASHES_WORKS_STAKE_EVERY:         float = 3.0
 # those already done stand, the rest keep their fire damage until the works reach them (Daniel 2026-12-07: mix the
 # burnt and the works over the whole town, not one or the other).
 ASHES_WORKS_AT_ONCE:             float = 0.35
-# Chimney smoke in the stream view (spectate.py _smoke, docs/FX_PLAN.md stage 2): a plume's strength runs from the
+# Chimney smoke in the stream view (spectate.py _smoke, docs/view/FX_PLAN.md stage 2): a plume's strength runs from the
 # floor to 1 on the log of the value made over a fire, full at this many PoE; a good with neither price nor base
 # price is counted at the last figure.
 SMOKE_STRENGTH_FLOOR:            float = 0.15

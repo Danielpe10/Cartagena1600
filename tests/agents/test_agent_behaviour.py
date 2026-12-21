@@ -1,4 +1,4 @@
-"""M0 of docs/AGENT_MEMORY_DESIGN.md: the measures a run's agents are scored by, and the bound on the memory page."""
+"""M0 of docs/agents/AGENT_MEMORY_DESIGN.md: the measures a run's agents are scored by, and the bound on the memory page."""
 import os, sys
 import pytest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))

@@ -1,4 +1,4 @@
-"""S0 guardrails and fixes F1-F3, F6 (docs/SOCIETY_FAITH_INQUISITION.md)."""
+"""S0 guardrails and fixes F1-F3, F6 (docs/core/SOCIETY_FAITH_INQUISITION.md)."""
 import os
 import sys
 
@@ -90,6 +90,7 @@ def test_code_names_the_branch_of_a_document_it_cites_from_another_branch():   #
     'docs/X.md (branch b)', so a reader knows where to find it."""
     import re
     missing = []
+    filed = {f for _d, _dirs, fs in os.walk(os.path.join(ROOT, "docs")) for f in fs}     # documents are filed by area
     for d, dirs, files in os.walk(ROOT):
         dirs[:] = [x for x in dirs if not x.startswith((".", "_")) and x not in ("logs", "runs", "__pycache__", "node_modules")]
         for f in files:
@@ -99,7 +100,7 @@ def test_code_names_the_branch_of_a_document_it_cites_from_another_branch():   #
             src = open(path, encoding="utf-8", errors="replace").read()
             for m in re.finditer(r"(?:docs/)?\b([A-Z][A-Z0-9_]*(?:-[0-9]+)*[A-Za-z0-9_-]*\.md)\b", src):
                 name = m.group(1)
-                if os.path.exists(os.path.join(ROOT, "docs", name)) or os.path.exists(os.path.join(ROOT, name)):
+                if name in filed or os.path.exists(os.path.join(ROOT, name)):
                     continue
                 if not src[m.end():m.end() + 9].startswith(" (branch "):
                     missing.append("{}: {}".format(os.path.relpath(path, ROOT), name))
@@ -118,13 +119,13 @@ def test_the_contentment_of_the_city_has_one_name():                            
     assert "Mood of the city" not in brief and "Contentment of the city" in brief
 
 
-ROOT_MODULES = {    # the repository root is closed to new modules (docs/STRUCTURE.md, 2026-12-05)
+ROOT_MODULES = {    # the repository root is closed to new modules (docs/project/STRUCTURE.md, 2026-12-05)
     "play_server.py",   # the command everyone knows; it runs c1600/server/play_server.py
 }
 
 
 def test_no_new_module_at_the_repository_root():
-    """A new module goes in the folder its layer will have in phase 1 of docs/STRUCTURE.md.
+    """A new module goes in the folder its layer will have in phase 1 of docs/project/STRUCTURE.md.
     Moving one out of the root is fine: remove it from ROOT_MODULES."""
     here = {f for f in os.listdir(ROOT) if f.endswith(".py")}
     assert not here - ROOT_MODULES, "new module at the root: " + ", ".join(sorted(here - ROOT_MODULES))

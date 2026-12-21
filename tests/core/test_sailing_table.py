@@ -1,4 +1,4 @@
-"""One sailing table for the merchant houses and the player's ships (docs/UNITS_AND_TIME.md, row 4).
+"""One sailing table for the merchant houses and the player's ships (docs/core/UNITS_AND_TIME.md, row 4).
 Before, Havana was 4 turns one way for a merchant house and 4 there and back for the player."""
 import os
 import re

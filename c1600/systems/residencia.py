@@ -1,5 +1,5 @@
 """
-c1600/systems/residencia.py — the Crown's audit of the Governor (docs/AGENTS_AND_WORLD.md, B5).
+c1600/systems/residencia.py — the Crown's audit of the Governor (docs/agents/AGENTS_AND_WORLD.md, B5).
 
 Every config.RESIDENCIA_EVERY_YEARS the Crown judges the Governor's term on facts from the
 turn log: the garrison paid, the guard kept, the city's contentment, its growth, the houses
@@ -15,7 +15,7 @@ from typing import Any, Dict, List, Optional
 from c1600.sim import config
 
 # Invented names: the game uses fictional stand-ins, not the real governors of Cartagena
-# (docs/SOCIETY_FAITH_INQUISITION.md, decision 7, F6). Ten names, so the draws are unchanged.
+# (docs/core/SOCIETY_FAITH_INQUISITION.md, decision 7, F6). Ten names, so the draws are unchanged.
 NAMES = ["Íñigo de Valdecañas", "Fadrique de Lezcano", "Bernardino de Ocáriz", "Álvaro de Belmonte", "Lope de Arandia",
          "Pedro de Azcárate", "Gaspar de Ibarburu", "Martín de Olaso", "Juan de Mendaro", "Diego de Urquizu"]
 TEMPERS = ["a soldier: the walls and the garrison before all else", "a man of the Hacienda: every peso accounted for",

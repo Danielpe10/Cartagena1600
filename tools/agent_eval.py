@@ -1,4 +1,4 @@
-"""Evaluation harness for the agents (docs/AGENT_ARCHITECTURE_REVIEW.md, step 2).
+"""Evaluation harness for the agents (docs/agents/AGENT_ARCHITECTURE_REVIEW.md, step 2).
 
 Runs the same cast on several seeds, against the rule-driven city on the same seeds,
 and writes one score sheet (Markdown + JSON) to scriptoutputs/.
@@ -376,7 +376,7 @@ def markdown(sheet: dict, before: dict = None) -> str:
         for h, x in r["agents"].items():
             L.append("| {} | {} | {} ({}) | {}/{} | {} |".format(r["seed"], h, x.get("worth", "-"), x.get("worth_rules", "-"),
                                                                 x.get("orders_passed"), x.get("orders"), ge))
-    for r in sheet["runs"]:                               # docs/AGENT_MEMORY_DESIGN.md, section 6
+    for r in sheet["runs"]:                               # docs/agents/AGENT_MEMORY_DESIGN.md, section 6
         if r.get("behaviour"):
             L += ["", behaviour.markdown(r["behaviour"], "How the cast behaved, seed {}".format(r["seed"])).rstrip(),
                   "", "Memory page, mean length: {} characters (bound {})".format(

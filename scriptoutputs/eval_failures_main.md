@@ -1,6 +1,6 @@
 # Why houses fail: the failure probe, 18 seeds, the same rains
 
-2026-12-18 · branch `house-failures` (main `aac6ffc` with the probe; the run itself is main's) · see `docs/STUDY_HOUSE_FAILURES_2026-12-18.md`.
+2026-12-18 · branch `house-failures` (main `aac6ffc` with the probe; the run itself is main's) · see `docs/archive/STUDY_HOUSE_FAILURES_2026-12-18.md`.
 
 `python tools/failure_probe.py --seeds 1700,42,7,11,99,123,3,5,8,13,21,34,55,89,144,233,377,610 --turns 200 --start 1586 --scenario cartagena_1600 --pin-rain --window 20`
 

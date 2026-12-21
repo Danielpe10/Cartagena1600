@@ -1,11 +1,11 @@
 # Guide: block shapes that read
 
-*What this is for: rules for stage 2 of `docs/VISTA_3D_PLAN.md`, where the kit of block buildings, trees and props is built from specs in `studio/voxels.json`.*
+*What this is for: rules for stage 2 of `docs/view/VISTA_3D_PLAN.md`, where the kit of block buildings, trees and props is built from specs in `studio/voxels.json`.*
 *Source: "Low Poly 3D Modeling in Blender", Samuel Sullins, Packt Publishing, 2024, read as extracted text. Everything here is restated in our own words.*
 *Status: DRAFT for Daniel to approve. Nothing in it is a ruling until he says so.*
 *How to read it: "Book:" is what the book says (chapter given). "For us:" is our own inference for boxes made by code; the book does not say it.*
 
-Our constraints, for a new reader: every building is a stack of plain boxes made by `static/vista3d/main.js` from a short spec. There is no Blender, no hand modelling, no texture and no image model. The city is seen mostly from a high camera, sometimes from the street. The findings quoted below are from `docs/reviews/2026-12-15_studio-qa_vista3d-stage1.md`.
+Our constraints, for a new reader: every building is a stack of plain boxes made by `static/vista3d/main.js` from a short spec. There is no Blender, no hand modelling, no texture and no image model. The city is seen mostly from a high camera, sometimes from the street. The findings quoted below are from `docs/archive/reviews/2026-12/2026-12-15_studio-qa_vista3d-stage1.md`.
 
 A limit of this guide: the extracted text has no figures. The book is a beginner's course and shows most of its visual judgement in pictures. Where a point rests on a picture we could not see, the rule says so.
 

@@ -1,4 +1,4 @@
-"""The ships' water (aguada; Daniel, 2026-12-18, E61; docs/PLAN_FLEET_WATER_ABASTO_CENSOS.md §3).
+"""The ships' water (aguada; Daniel, 2026-12-18, E61; docs/core/PLAN_FLEET_WATER_ABASTO_CENSOS.md §3).
 
 On its last turn in port the fleet takes water for the run to Havana (AGUADA_WEEKS), after the town has bought: what
 the market left, cheapest first at each seller's ask, cisterns and carriers alike, with money from abroad. It is not

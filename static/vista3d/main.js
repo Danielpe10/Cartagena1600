@@ -1,4 +1,4 @@
-/* Cartagena 1600, the city in blocks: stage 1 of docs/VISTA_3D_PLAN.md.
+/* Cartagena 1600, the city in blocks: stage 1 of docs/view/VISTA_3D_PLAN.md.
 
    A second view of the same simulation. It reads /api/spectate/map (tiles and the placed buildings),
    /api/spectate/state (the houses and their errands), /api/spectate/thoughts, and its look from
@@ -19,7 +19,7 @@ let SPEED = Math.max(3, parseFloat(Q.get('speed') || '12'));     // seconds a tu
 const SHOT = Q.get('shot');                                        // tools/qa/shots3d.py: fixed view, no turns
 let paused = Q.get('auto') === '0' || !!SHOT;
 const PANEL = Q.get('panel') !== '0';
-// One switch for every effect (docs/VISTA_PLAN.md, A7; the isometric page's fx=0): ?fx=0 shows the bare city under
+// One switch for every effect (docs/view/VISTA_PLAN.md, A7; the isometric page's fx=0): ?fx=0 shows the bare city under
 // its light. Off with it: the darkened corners, the sea's edge, clouds, rain, wind in the trees and ships, smoke and
 // crews, boats and the salute, the crowd that follows the city (everyone out, near home), and the short sounds' places
 // (they play as before places, Daniel 2026-12-14). Kept: the light, day and night, shadows, the waves, the people,
@@ -36,7 +36,7 @@ const SHOW_FPS = Q.get('fps') === '1' || !!SHOT;
 // The contact sheet (plan, stage 2.2): sheet=N, or shot=sheetN for tools/voxel/voxel.py, stands one of every kind in
 // rows on a bare floor instead of the city, each under its sprite id. No turns are played and nothing is asked of the game.
 const SHEET = parseInt(Q.get('sheet') || (/^sheet\d+$/.test(SHOT || '') ? SHOT.slice(5) : '0'), 10) || 0;
-const BARE = !PANEL || !!SHEET;                                     // the picture alone: ?panel=0 (for OBS) and the contact sheet. Otherwise the screen: bar, voices, deals, ticker (docs/VISTA_PLAN.md, A1)
+const BARE = !PANEL || !!SHEET;                                     // the picture alone: ?panel=0 (for OBS) and the contact sheet. Otherwise the screen: bar, voices, deals, ticker (docs/view/VISTA_PLAN.md, A1)
 if (BARE) document.body.classList.add('bare');
 if (SHEET) document.getElementById('hud').classList.remove('hide');   // the sheet's own line says which page it is
 if (BARE) document.getElementById('help').classList.add('hide');   // the picture alone: no help line over it (it lay on every page of the contact sheet)
@@ -160,7 +160,7 @@ function findPath(from, to, salt) {                                // breadth-fi
 /* ---------------------------------------------------------------- the city as boxes */
 const boxes = [];                                                  // [x0, y0, z0, x1, y1, z1, colour, jitter]
 const box = (x0, y0, z0, x1, y1, z1, col, jit = 0) => boxes.push([x0, y0, z0, x1, y1, z1, col, jit]);
-/* Cloud shadows (the 2D view's, docs/FX_PLAN.md stage 1): a few soft clouds cross the town with the wind and darken
+/* Cloud shadows (the 2D view's, docs/view/FX_PLAN.md stage 1): a few soft clouds cross the town with the wind and darken
    what lies under them. Every material that takes the light is given the same small piece of shader, which looks up
    one drifting map by the place in the world, so ground, buildings, trees and people darken together. */
 const cloudU = { uCloudMap: { value: null }, uCloudOff: { value: new THREE.Vector2() }, uCloudK: { value: 0 }, uCloudScale: { value: 1 / 220 } };
@@ -174,7 +174,7 @@ function clouded(mat) {
   };
   return mat;
 }
-/* Wet (docs/VISTA_PLAN.md, B7): under rain what faces the sky goes darker, roofs most, the street less, and dries
+/* Wet (docs/view/VISTA_PLAN.md, B7): under rain what faces the sky goes darker, roofs most, the street less, and dries
    slowly after the squall (weather.wet). One shared figure, WET (0..1), follows RAIN up quickly and down slowly; each
    material says how much it takes (uWetK). Kept inside the other pieces of shader, so the programs keep their keys. */
 const wetU = { uWet: { value: 0 } };
@@ -236,7 +236,7 @@ function heightOf(p, sp) {                                         // read from 
 
 /* The ground is most of the city's blocks (173,250 of about 186,000 on the real map), and of each only the top can be
    seen, and a side where the next tile is lower. So it is one mesh of those faces alone, not a box a tile
-   (docs/VISTA_3D_PLAN.md, section 13: the whole boxes were about 20 ms of a 24 ms frame). */
+   (docs/view/VISTA_3D_PLAN.md, section 13: the whole boxes were about 20 ms of a 24 ms frame). */
 let groundMesh = null, groundPrev = null;                         // what the ground was last built from: each tile's height and colour
 const GROUND_FLOOR = -0.5;                                         // how far down the map's own edge goes
 const GROUND_RECT = parseInt(Q.get('rect') || '16', 10) || 16;   // ?rect=n: the largest face of the ground, in tiles a side (unbounded, the near views differed more from the tile-a-face ground: 0.09% of pixels against 0.02%)
@@ -475,7 +475,7 @@ function buildGround() {
   window.__rebuild = Object.assign(window.__rebuild || {}, { tiles: -1, ground_faces: idx.length / 6, ground_prep: Math.round(tg1 - tg0), ground_made: Math.round(performance.now() - tg1) - seaMs, ground_sea: seaMs });   // -1: the ground's faces were made again
 }
 
-/* Kit leftovers (docs/VISTA_PLAN.md, B4; studio QA of step 2.4). Roofs met: two houses whose plots touch stood only
+/* Kit leftovers (docs/view/VISTA_PLAN.md, B4; studio QA of step 2.4). Roofs met: two houses whose plots touch stood only
    2 x kit.inset apart, and from the city's camera the near roof ran into the far one. Now a house stands in by
    kit.shared_inset on a side its plot shares with another building, and by kit.inset on its street sides as
    before. And a ruin, a works or a burnt house took its family's colour and shape, not its building's: now it
@@ -1598,7 +1598,7 @@ function buildPlacements() {
     }
   }
 }
-/* The sun's place (docs/VISTA_PLAN.md, B7: long shadows at sunset). All day the sun stands where light.sun_dir puts it,
+/* The sun's place (docs/view/VISTA_PLAN.md, B7: long shadows at sunset). All day the sun stands where light.sun_dir puts it,
    the approved light; over the evening (light.sunset, from 'from' to 'to' of the turn's day) it sinks toward 'dir' and
    warms toward 'sun', and the city's shadow, drawn once for speed, is drawn again at each of 'steps' steps. k: 0 the
    day's sun, 1 the evening's. ?sun=x,y,z sets the day's. */
@@ -1964,7 +1964,7 @@ function spawnCrowd() {
     a.rank = (hash(a.name + 'rank') % 1000) / 1000; a.pull = (hash(a.name + 'pull') % 1000) / 1000;
   }
 }
-/* Crowds that follow the city (docs/VISTA_PLAN.md, A4; the isometric page's rules, docs/FX_PLAN.md stage 2). The
+/* Crowds that follow the city (docs/view/VISTA_PLAN.md, A4; the isometric page's rules, docs/view/FX_PLAN.md stage 2). The
    server sends three figures each turn (state.crowd): the market's pull (this turn's trade against the usual), the
    wharf's (fleets come home) and the city's contentment. Of the nameless crowd, a share is out of doors: all by
    day, fewer at dusk and at night, fewer again when the town is unhappy; the rest go in at their own door. Of
@@ -2197,7 +2197,7 @@ function updateFollow(dt, now) {
   controls.target.x += dx; controls.target.z += dz; camera.position.x += dx; camera.position.z += dz;
   keepInSight(dt, now);
 }
-/* Line of sight (docs/VISTA_PLAN.md, B5; step 2.5 QA, finding 2: on the 1600 layer the followed speaker was behind a
+/* Line of sight (docs/view/VISTA_PLAN.md, B5; step 2.5 QA, finding 2: on the 1600 layer the followed speaker was behind a
    roof or a tree in 11% of the samples, the bubble pointing at the roof). The line from the eye to the followed
    head, and to the chest, is tested against the city's own boxes (trees and ships at rest included), kept in a grid
    of tiles. When both are cut for camera.sight.wait_s, the eye swings round the person, at the same distance, by
@@ -2343,7 +2343,7 @@ function pickLight(at_once) {                                      // the rainy 
   const key = seasonForced || (seasonRainy || RAIN > ((VOX.weather || {}).rain || {}).grey_from ? 'rainy' : 'dry');
   if (key !== seasonNow) setSeason(key, at_once);
 }
-/* Rain, wind and waves (the 2D stream view's effects, docs/FX_PLAN.md stages 1 and 4, in this view): the same wind
+/* Rain, wind and waves (the 2D stream view's effects, docs/view/FX_PLAN.md stages 1 and 4, in this view): the same wind
    (windAt) and the same squalls (the state's weather, [start, end, strength] as shares of the turn's day) as
    /spectate, so the two views rain at the same moment. A squall brings the rainy light, slanted streaks round what
    the eye looks at, and people who hurry; on the sea, glints come and go and drift with the wind. Numbers are in
@@ -2437,7 +2437,7 @@ function easeLight(k) {                                             // the day's
   hemi.intensity = dayNow.skyPower + ((N.sky_power == null ? 0.5 : N.sky_power) - dayNow.skyPower) * n;
   sun.shadow.intensity = 1 - (1 - (N.shadow == null ? 0.25 : N.shadow)) * n;   // the moon throws only a faint shadow (Daniel, 2026-12-21: "shadows at midnight")
 }
-/* Night (the 2D view's, docs/FX_PLAN.md stage 4): over the last part of the turn's day the light goes to a blue
+/* Night (the 2D view's, docs/view/FX_PLAN.md stage 4): over the last part of the turn's day the light goes to a blue
    moonlight, and lights come on: a window in the houses where someone is home, and the lanterns, which flicker.
    They go out at dawn, in the first part of the next day. ?day=0..1 holds a moment of the day, to look at it. */
 let stallsAt = null, stallsRev = null;
@@ -2485,7 +2485,7 @@ function updateMovers(now, still) {                                 // ships rid
   }
   moverMesh.instanceMatrix.needsUpdate = true;
 }
-/* Smoke and crews (docs/VISTA_PLAN.md, A3; the rules are those of the isometric page, docs/FX_PLAN.md stage 2).
+/* Smoke and crews (docs/view/VISTA_PLAN.md, A3; the rules are those of the isometric page, docs/view/FX_PLAN.md stage 2).
    Smoke rises from the houses the server lists each turn as having made something over a fire: from the roof of a
    building of that trade if one stands near the house, else of the nearest roofed building; never from a ruin, a
    shell or a works. On the 1586 layer the burnt town smoulders for its first turns, with embers under the ash. At
@@ -2699,7 +2699,7 @@ function updateSplashes(now) {                                      // where the
   }
   splashMesh.count = n; splashMesh.instanceMatrix.needsUpdate = true; ringMesh.count = m; ringMesh.instanceMatrix.needsUpdate = true;
 }
-/* Boats (docs/VISTA_PLAN.md, A5; the isometric page's rules, docs/FX_PLAN.md stage 2). A few small boats (two canoes,
+/* Boats (docs/view/VISTA_PLAN.md, A5; the isometric page's rules, docs/view/FX_PLAN.md stage 2). A few small boats (two canoes,
    a fishing boat, a rowing boat) cross the bay near the town from one patch of open water to another and wait
    between; at dusk and in a squall each goes back to a mooring of its own off the docks and waits there till morning
    or the rain's end, a lantern lit at its stern by night. On a turn when fleets come home (spectate.py _crowd) a ship
@@ -3249,7 +3249,7 @@ function say(a, html) {                                              // a line o
   a.bubbleUntil = SHOT === 'follow' ? Infinity : performance.now() + ((VOX.camera || {}).bubble_s || 9) * 1000;   // a still picture of the follow view keeps the last line up
   speaker = a; speakerAt = performance.now();
 }
-/* The notables (docs/VISTA_PLAN.md, A2; the isometric page's): named people of the view, not of the simulation, from
+/* The notables (docs/view/VISTA_PLAN.md, A2; the isometric page's): named people of the view, not of the simulation, from
    the map's world file (MAP.notables). Each keeps a day of her own, stop after stop with a dwell at each, round and
    round; her pupils keep close in town and wait at the school when she goes home; and now and then, standing
    still, she says one of the lines of the stop she is at (else one of her own). A line takes notice of the hour:
@@ -3381,7 +3381,7 @@ function moveActor(a, dt, now, t) {
   a.g.position.set(a.x, Math.abs(sw) * 0.03, a.z);
 }
 
-/* Sound by place and event (docs/VISTA_PLAN.md, A6; the isometric page's rules, docs/FX_PLAN.md stage 3).
+/* Sound by place and event (docs/view/VISTA_PLAN.md, A6; the isometric page's rules, docs/view/FX_PLAN.md stage 3).
    A ship that sails in owes the harbour a salute. She asks for it when she is 'salute.ask_s' seconds of sailing from
    her berth; the ambience fires it in its next clear quiet, starting no short sound while it waits (never over a song,
    at most once every two and a half minutes), and from her side of the picture. If she turns to go out before it is
@@ -3622,7 +3622,7 @@ function showHelp() {                                                // the help
 }
 let helpOn = false;
 let fps = 0;
-/* The screen (docs/VISTA_PLAN.md, A1): what the isometric page told the viewer, told here. All of it is read from
+/* The screen (docs/view/VISTA_PLAN.md, A1): what the isometric page told the viewer, told here. All of it is read from
    the turn's state; nothing is worked out in the page but the week of the year. Spanish, and names, never ids. */
 const fmt = n => Math.round(n || 0).toLocaleString('es-CO');
 let online = true;

@@ -423,7 +423,7 @@ def _ashes_state() -> dict:
             "houses_stage": v["houses"], "works_busy": v.get("busy", [])}
 
 
-# Smoke (docs/FX_PLAN.md, stage 2): what is made with a fire, and what the fire looks like.  "dark" is a forge, a
+# Smoke (docs/view/FX_PLAN.md, stage 2): what is made with a fire, and what the fire looks like.  "dark" is a forge, a
 # kiln or a smokehouse; "pale" is a copper boiling (sugar, rum, quina) or an oven.  A good not here makes no smoke.
 _FIRE_GOODS = {
     "molasses": "pale", "rum": "pale", "quina_extract": "pale", "bread": "pale", "cacao_paste": "pale",
@@ -588,7 +588,7 @@ def spectate_page():
 
 @bp.route("/vista3d")
 def vista3d_page():
-    """The city in blocks (docs/VISTA_3D_PLAN.md): a second view that reads the same routes as /spectate."""
+    """The city in blocks (docs/view/VISTA_3D_PLAN.md): a second view that reads the same routes as /spectate."""
     resp = send_from_directory(os.path.join(_ROOT, "static"), "vista3d.html")
     resp.headers["Cache-Control"] = "no-store"
     return resp

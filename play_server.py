@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Start the game server: `python play_server.py --spectate`, `--start 1586`, `--player "Don Diego"` ...
 
-The server itself is c1600/server/play_server.py (docs/STRUCTURE.md, phase 1). This file keeps the
+The server itself is c1600/server/play_server.py (docs/project/STRUCTURE.md, phase 1). This file keeps the
 command everyone knows; it runs that module as the program, exactly as `python -m c1600.server.play_server`.
 `python play_server.py --replay <run folder>` is the one exception: it runs c1600/server/replay.py instead.
 """

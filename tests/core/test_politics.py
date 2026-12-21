@@ -1,4 +1,4 @@
-"""Debts, gifts and the Governor's court (politics.py, docs/POLITICS_DESIGN.md, phases P1 and P2)."""
+"""Debts, gifts and the Governor's court (politics.py, docs/core/POLITICS_DESIGN.md, phases P1 and P2)."""
 import os
 import sys
 
