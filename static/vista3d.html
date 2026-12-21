@@ -6,25 +6,92 @@
 <!-- The city in blocks (docs/VISTA_3D_PLAN.md, stage 1). A second view: it reads /api/spectate/map and
      /api/spectate/state like /spectate does, and asks for the next turn the same way. Nothing else. -->
 <style>
-  html, body { margin: 0; height: 100%; overflow: hidden; background: #9cc9e6; font: 14px/1.35 Georgia, serif; }
-  #stage { position: fixed; inset: 0; }
-  #hud { position: fixed; top: 12px; left: 12px; padding: 8px 12px; background: rgba(30, 22, 14, .78); color: #f4ead2;
-         border-radius: 6px; pointer-events: none; }
+  /* The screen (docs/VISTA_PLAN.md, A1): the same bar, panel and ticker as the isometric page, whose look Daniel
+     approved there, round the 3D picture. ?panel=0 leaves the picture alone, for OBS; the contact sheet has none. */
+  :root { --ink: #f3e7c9; --dim: #b9a77f; --gold: #f2c14e; --bg: #120d14; --panel: #1b1420;
+          --line: #3a2c3f; --good: #7bd88f; --bad: #ff6b6b; --warn: #ffb454; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); color: var(--ink);
+    font-family: "Cascadia Mono", "Consolas", "DejaVu Sans Mono", monospace; font-size: 14px; line-height: 1.35; }
+  #app { display: grid; height: 100vh; width: 100vw;
+    grid-template-columns: minmax(0, 1fr) 360px; grid-template-rows: 46px minmax(0, 1fr) 38px; }
+  body.bare #app { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+  body.bare #top, body.bare #side, body.bare #bottom, body.bare #turnbar { display: none; }
+
+  #top { grid-column: 1 / 3; display: flex; align-items: center; gap: 18px; padding: 0 16px;
+    background: linear-gradient(#241a29, #1b1420); border-bottom: 2px solid var(--line); white-space: nowrap; overflow: hidden; }
+  #title { font-weight: 700; letter-spacing: 2px; color: var(--gold); font-size: 17px; }
+  #week { color: var(--ink); font-size: 15px; }
+  .chip { font-size: 13px; color: var(--dim); }
+  .chip b { color: var(--ink); font-weight: 700; }
+  #top > * { flex-shrink: 0; }
+  #status { margin-left: auto; font-size: 12px; color: var(--dim); flex-shrink: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }   /* the status gives way, never the city's figures */
+  @media (max-width: 1700px) { #top { gap: 12px; padding: 0 10px; } #title { font-size: 15px; letter-spacing: 1px; } #week { font-size: 13px; } .chip { font-size: 12px; } }
+  @media (max-width: 1450px) { #title { display: none; } }   /* a small window: the city's name goes before its figures */
+  #live { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--bad);
+    margin-right: 6px; animation: pulse 1.4s infinite; }
+  body.paused #live { background: var(--dim); animation: none; }
+  @keyframes pulse { 50% { opacity: .25; } }
+
+  #stageWrap { position: relative; overflow: hidden; background: #9cc9e6; min-height: 0; }
+  #stage { position: absolute; inset: 0; }
+  #labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; font: 14px/1.35 Georgia, serif; }
+  #hud { position: absolute; top: 12px; left: 12px; padding: 8px 12px; background: rgba(30, 22, 14, .78); color: #f4ead2;
+         border-radius: 6px; pointer-events: none; font: 14px/1.35 Georgia, serif; }
   #hud b { color: #f2c14e; }
-  #help { position: fixed; bottom: 10px; left: 12px; color: #1e160e; background: rgba(244, 234, 210, .75);
-          padding: 4px 8px; border-radius: 4px; font-size: 12px; pointer-events: none; }
-  #labels { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+  #help { position: absolute; bottom: 10px; left: 12px; color: #1e160e; background: rgba(244, 234, 210, .75);
+          padding: 4px 8px; border-radius: 4px; font: 12px/1.35 Georgia, serif; pointer-events: none; transition: opacity 1.2s; }
+  #help.faded { opacity: 0; }   /* it goes after camera.help_s seconds and comes back with h (studio QA of A1, finding 8: it lay over the picture) */
+  #turnbar { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--gold); width: 0; }
   .tag { position: absolute; transform: translate(-50%, -100%); white-space: nowrap; color: #fff;
          text-shadow: 0 1px 2px #000, 0 0 3px #000; font-size: 12px; }
-  .bubble { position: absolute; transform: translate(-50%, -100%); max-width: 260px; white-space: normal;
+  .bubble { position: absolute; transform: translate(-50%, -100%); width: max-content; max-width: 260px; white-space: normal;
             background: #fffdf4; color: #1e160e; border: 2px solid #1e160e; border-radius: 6px; padding: 4px 7px;
             font-size: 12px; }
   .bubble b { display: block; font-size: 10px; letter-spacing: .04em; text-transform: uppercase; color: #7a4a22; }
-  .bubble::after { content: ''; position: absolute; left: 50%; bottom: -9px; margin-left: -7px; border: 7px solid transparent;
-                   border-top-color: #1e160e; border-bottom: 0; }   /* the pointer down to the one who speaks */
+  .bubble::after { content: ''; position: absolute; left: var(--px, 50%); bottom: calc(-9px - var(--tail, 0px)); margin-left: -7px;
+                   border: 7px solid transparent; border-top-color: #1e160e; border-bottom: 0; }   /* the pointer down to the one who speaks */
+  .bubble::before { content: ''; position: absolute; left: var(--px, 50%); top: 100%; margin-left: -1px; width: 2px;
+                    height: var(--tail, 0px); background: #1e160e; }   /* lifted over another bubble: the pointer drawn longer */
+  .bubble.flat::after, .bubble.flat::before { display: none; }   /* a head at the very top: the box sits over it */
+  .bubble.cap { max-width: 560px; font-size: 14px; z-index: 1; }   /* a line whose speaker is out of the picture: a caption at its foot, as on the isometric page */
+  .bubble.cap::after, .bubble.cap::before { display: none; }
+  .mood { position: absolute; transform: translate(-50%, -100%); width: 22px; height: 22px; border: 2px solid #120d14; color: #120d14;
+          font: bold 15px/18px "Cascadia Mono", "Consolas", monospace; text-align: center; box-shadow: 1px 1px 0 rgba(0,0,0,.35); }   /* the speaker's mood over the head, as on the isometric page */
   .bubble.main { max-width: 360px; font-size: 16px; padding: 7px 11px; z-index: 2; }
   .bubble.main b { font-size: 12px; }
+  .coin { position: absolute; transform: translate(-50%, -100%); white-space: nowrap; font: bold 15px "Cascadia Mono", "Consolas", monospace;
+          text-shadow: 2px 2px 0 #120d14; }   /* a money number over a house's head when it has traded */
   .hide { display: none; }
+
+  #side { background: var(--panel); border-left: 2px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
+  #side h2 { margin: 0; padding: 10px 14px 8px; font-size: 13px; letter-spacing: 2px; color: var(--gold);
+    border-bottom: 1px solid var(--line); }
+  #feed { flex: 1; overflow: hidden; padding: 8px 10px; display: flex; flex-direction: column; gap: 8px; }
+  .card { border: 1px solid var(--line); border-left: 4px solid var(--dim); border-radius: 4px;
+    padding: 8px 10px; background: #221827; animation: slide .45s ease-out; }
+  @keyframes slide { from { opacity: 0; transform: translateY(-10px); } }
+  .card .head { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--dim); }
+  .card .name { color: var(--ink); font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .card .voice { margin: 5px 0 4px; font-size: 15px; line-height: 1.3; color: var(--ink); }
+  .card .plan { font-size: 11.5px; color: var(--dim); line-height: 1.3; }
+  .card .plan b { color: var(--warn); font-weight: 700; }
+  .card .order { margin-top: 3px; } .card .order.ok { color: var(--good); } .card .order.no { color: var(--bad); }
+  .card.triunfante { border-left-color: var(--gold); } .card.contento { border-left-color: var(--good); }
+  .card.calculador { border-left-color: #7fb4ff; }     .card.preocupado { border-left-color: var(--warn); }
+  .card.furioso { border-left-color: var(--bad); }     .card.desesperado { border-left-color: #b085ff; }
+  #deals { border-top: 1px solid var(--line); padding: 8px 12px 10px; font-size: 12px; color: var(--dim); }
+  #deals h3 { margin: 0 0 5px; font-size: 11px; letter-spacing: 2px; color: var(--gold); }
+  #deals div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.45; }
+  #deals b { color: var(--ink); }
+
+  #bottom { grid-column: 1 / 3; background: #1b1420; border-top: 2px solid var(--line); overflow: hidden;
+    display: flex; align-items: center; }
+  #ticker { display: inline-block; white-space: nowrap; padding-left: 100%; font-size: 14px;
+    animation: scroll 60s linear infinite; }
+  @keyframes scroll { to { transform: translateX(-100%); } }
+  #ticker span { margin-right: 34px; }
+  .up { color: var(--good); } .down { color: var(--bad); } .ev { color: var(--gold); }
 </style>
 <script type="importmap">
 { "imports": {
@@ -34,10 +101,32 @@
 </script>
 </head>
 <body>
-<div id="stage"></div>
-<div id="labels"></div>
-<div id="hud">Cartagena 1600 · cargando…</div>
-<div id="help">arrastrar: girar · rueda: acercar · clic derecho: mover · espacio: pausa · →: turno · c: seguir a quien habla (otra vez: dejarlo) · m: sonido · f: toda la ciudad · 0: la plaza</div>
+<div id="app">
+  <div id="top">
+    <span id="title">CARTAGENA DE INDIAS</span>
+    <span id="week">Anno Domini 1600</span>
+    <span class="chip">Población <b id="cPop">—</b></span>
+    <span class="chip">Contento <b id="cHap">—</b></span>
+    <span class="chip">Tesoro real <b id="cTre">—</b></span>
+    <span class="chip">Alcabala <b id="cTax">—</b></span>
+    <span class="chip">Naves en la mar <b id="cSea">—</b></span>
+    <span class="chip">Casas en quiebra <b id="cBk">—</b></span>
+    <span id="status"><span id="live"></span><span id="statusText">conectando…</span></span>
+  </div>
+  <div id="stageWrap">
+    <div id="stage"></div>
+    <div id="labels"></div>
+    <div id="hud" class="hide"></div>
+    <div id="help">arrastrar: girar · rueda: acercar · clic derecho: mover (no al seguir) · espacio: pausa · →: turno · c: seguir a quien habla (otra vez: dejarlo) · m: sonido · n: mapa del sonido · f: toda la ciudad · 0: la plaza · h: esta ayuda</div>
+    <div id="turnbar"></div>
+  </div>
+  <div id="side">
+    <h2>VOCES DE LA CIUDAD</h2>
+    <div id="feed"></div>
+    <div id="deals"><h3>TRATOS DE LA SEMANA</h3><div id="dealList">—</div></div>
+  </div>
+  <div id="bottom"><div id="ticker"></div></div>
+</div>
 <script src="/static/music.js"></script>
 <script src="/static/ambience.js"></script>
 <script type="module" src="/static/vista3d/main.js"></script>

@@ -1,0 +1,83 @@
+{
+ "about": "The four things the isometric page told the viewer and the 3D page did not (studio QA of A1, finding 4; Daniel, 2026-12-18: all four), and the help line that fades (finding 8). Test server: real map, 1600 layer, offline brain. Sampled every 0.2 s for 75 s in a hidden Chrome on the real graphics chip, three browsers at once (logs/refit/features.mjs, scratch); the layout cost alone, one browser, 40 s.",
+ "runs": {
+  "plaza_12s": {
+   "query": "speed=12&perf=1",
+   "samples": 375,
+   "overlaps": {
+    "bubble_bubble": 0,
+    "bubble_tag": 0,
+    "coin_over": 0,
+    "tag_tag": 0,
+    "mood_or_caption": 0
+   },
+   "over_edge": 0,
+   "page_errors": 0,
+   "with_mood_marks": 321,
+   "marks_seen": "…★?✝",
+   "with_caption": 375,
+   "with_errand_tag": 0,
+   "errands_seen": [],
+   "help_gone_after_s": 10.132
+  },
+  "follow_12s": {
+   "query": "speed=12&follow=1",
+   "samples": 375,
+   "overlaps": {
+    "bubble_bubble": 0,
+    "bubble_tag": 0,
+    "coin_over": 0,
+    "tag_tag": 0,
+    "mood_or_caption": 0
+   },
+   "over_edge": 0,
+   "page_errors": 0,
+   "with_mood_marks": 341,
+   "marks_seen": "★!✝",
+   "with_caption": 375,
+   "with_errand_tag": 318,
+   "errands_seen": [
+    "Panadería La Hogaza — negocia en el merc",
+    "Destilería Pedraza — negocia en el merca",
+    "Herrería de Herrera — negocia en el merc",
+    "Chacra Narváez — trabaja en su casa"
+   ],
+   "help_gone_after_s": 10.05
+  },
+  "follow_3s": {
+   "query": "speed=3&follow=1",
+   "samples": 375,
+   "overlaps": {
+    "bubble_bubble": 0,
+    "bubble_tag": 0,
+    "coin_over": 0,
+    "tag_tag": 0,
+    "mood_or_caption": 0
+   },
+   "over_edge": 0,
+   "page_errors": 0,
+   "with_mood_marks": 343,
+   "marks_seen": "★!✝…?",
+   "with_caption": 375,
+   "with_errand_tag": 262,
+   "errands_seen": [
+    "Panadería La Hogaza — negocia en el merc",
+    "Cañaveral de Ríos — trabaja en su casa",
+    "La Compañía Sevillana — su flota zarpa",
+    "La Compañía Sevillana — vigila el muelle"
+   ],
+   "help_gone_after_s": 6.403
+  }
+ },
+ "layout_cost_alone": {
+  "tags_ms": 0.209,
+  "move_ms": 2.426,
+  "draw_ms": 0.747,
+  "fps": 60
+ },
+ "before_fix": {
+  "follow_12s_mood_or_caption_overlaps": 3,
+  "bubble_tag": 3,
+  "why": "the followed person's own mark and tag were let overlap; at a glide's start they piled into a corner"
+ }
+}

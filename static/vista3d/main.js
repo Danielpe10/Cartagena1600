@@ -19,13 +19,27 @@ let SPEED = Math.max(3, parseFloat(Q.get('speed') || '12'));     // seconds a tu
 const SHOT = Q.get('shot');                                        // tools/qa/shots3d.py: fixed view, no turns
 let paused = Q.get('auto') === '0' || !!SHOT;
 const PANEL = Q.get('panel') !== '0';
-const CROWD = parseInt(Q.get('crowd') || '60', 10);
+// One switch for every effect (docs/VISTA_PLAN.md, A7; the isometric page's fx=0): ?fx=0 shows the bare city under
+// its light. Off with it: the darkened corners, the sea's edge, clouds, rain, wind in the trees and ships, smoke and
+// crews, boats and the salute, the crowd that follows the city (everyone out, near home), and the short sounds' places
+// (they play as before places, Daniel 2026-12-14). Kept: the light, day and night, shadows, the waves, the people,
+// the notables, the screen, the music and the sound bed (they have their own switches). With fx=0 one effect can be
+// had back by its own switch set to 1 (fx=0&boats=1, which brings the salute back seen and placed), for a
+// before-and-after picture. Two have no switch of their own and come back only with the rest: the crowd that follows
+// the city, and the short sounds' places (studio QA, 2026-12-17).
+const FX = Q.get('fx') !== '0';
+const fxOn = k => FX ? Q.get(k) !== '0' : Q.get(k) === '1';
+const CROWD =parseInt(Q.get('crowd') || '60', 10);
 const MUSIC = Q.get('music') !== '0' && !SHOT && Q.get('perf') !== '1' && !!window.Music;   // the town's music, as /spectate plays it, with its rests (static/music.js); ?music=0 for none (Daniel, 2026-12-16)
 const AMB = Q.get('amb') !== '0' && !SHOT && Q.get('perf') !== '1' && !!window.Ambience;   // the wind, the rain, the sea (static/ambience.js, as /spectate); key m mutes; it waits for a click
 const SHOW_FPS = Q.get('fps') === '1' || !!SHOT;
 // The contact sheet (plan, stage 2.2): sheet=N, or shot=sheetN for tools/voxel/voxel.py, stands one of every kind in
 // rows on a bare floor instead of the city, each under its sprite id. No turns are played and nothing is asked of the game.
 const SHEET = parseInt(Q.get('sheet') || (/^sheet\d+$/.test(SHOT || '') ? SHOT.slice(5) : '0'), 10) || 0;
+const BARE = !PANEL || !!SHEET;                                     // the picture alone: ?panel=0 (for OBS) and the contact sheet. Otherwise the screen: bar, voices, deals, ticker (docs/VISTA_PLAN.md, A1)
+if (BARE) document.body.classList.add('bare');
+if (SHEET) document.getElementById('hud').classList.remove('hide');   // the sheet's own line says which page it is
+if (BARE) document.getElementById('help').classList.add('hide');   // the picture alone: no help line over it (it lay on every page of the contact sheet)
 // Measuring only (tools/qa/fps3d.mjs, plan section 13); never set on a stream. perf=1 fills window.__perf;
 // shadows=frame|once|off, px=<pixel ratio>, labels=0, move=0 and view=<a SHOTS name> each switch one cost off.
 const PERF = Q.get('perf') === '1' ? (window.__perf = { gaps: [], move: 0, draw: 0, tags: 0, n: 0 }) : null;
@@ -34,6 +48,7 @@ const WALKABLE = new Set([1, 4, 5, 6, 7, 11, 14, 15, 16, 17]);   // as /spectate
 const T = { WATER: 0, STREET: 1, BUILDING: 2, WALL: 3 };
 const DIRS4 = [[1, 0], [0, 1], [-1, 0], [0, -1]];
 
+let STAGES = {};                                                   // /api/spectate/stages: stage -> building -> the family it is drawn as
 let MAP = null, VOX = null, SPR = {}, SIM_COLS = 80, SIM_ROWS = 48, VS = 1, COLS = 80, ROWS = 48, PLAN = false;
 let B = 0.25;                                                      // one block, in picture tiles
 let walk = null, walkList = [], state = null, lastThoughtId = 0, stepping = false, ended = null, turnStart = 0;
@@ -63,8 +78,9 @@ const sun = new THREE.DirectionalLight(0xffffff, 2.2);
 const hemi = new THREE.HemisphereLight(0xffffff, 0x8a7350, 1.1);
 scene.add(sun, sun.target, hemi);
 
+let SW = window.innerWidth, SH = window.innerHeight;
 function resize() {
-  const w = window.innerWidth, h = window.innerHeight;
+  const w = SW = $('stageWrap').clientWidth || window.innerWidth, h = SH = $('stageWrap').clientHeight || window.innerHeight;   // the picture's own box, not the window: the bar, the panel and the ticker take their share
   renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix();
 }
 window.addEventListener('resize', resize);
@@ -158,6 +174,22 @@ function clouded(mat) {
   };
   return mat;
 }
+/* Wet (docs/VISTA_PLAN.md, B7): under rain what faces the sky goes darker, roofs most, the street less, and dries
+   slowly after the squall (weather.wet). One shared figure, WET (0..1), follows RAIN up quickly and down slowly; each
+   material says how much it takes (uWetK). Kept inside the other pieces of shader, so the programs keep their keys. */
+const wetU = { uWet: { value: 0 } };
+function wetted(mat, k) {
+  const before = mat.onBeforeCompile, own = { uWetK: { value: k } };
+  mat.onBeforeCompile = sh => {
+    if (before) before(sh);
+    Object.assign(sh.uniforms, wetU, own);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vWetUp;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\n{ vec4 ww = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\nww = instanceMatrix * ww;\n#endif\nww = modelMatrix * ww; vWetUp = step(0.5, objectNormal.y) * step(-0.05, ww.y); }');   // a face to the sky, not the sea's
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uWet; uniform float uWetK; varying float vWetUp;')
+      .replace('#include <fog_fragment>', 'gl_FragColor.rgb *= 1.0 - uWet * uWetK * vWetUp;\n#include <fog_fragment>');
+  };
+  return mat;
+}
 function cloudMap() {                                               // a few heaps of soft puffs on black, made to repeat at its edges; few, so most of the town is in sun (Daniel, 2026-12-07: "clouds are too much")
   const Cl = (VOX.weather || {}).clouds || {}, n = 256, cv = document.createElement('canvas'); cv.width = cv.height = n;
   const g = cv.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, n, n);
@@ -178,7 +210,7 @@ function cloudMap() {                                               // a few hea
 function updateClouds(dt) {
   const Cl = (VOX.weather || {}).clouds || {};
   if (!cloudU.uCloudMap.value) { cloudU.uCloudMap.value = cloudMap(); cloudU.uCloudScale.value = 1 / (Cl.span || 220); }
-  const on = SHOT ? Q.get('clouds') === '1' : Q.get('clouds') !== '0';   // a fixed shot has none unless asked, so pictures compare
+  const on = SHOT ? Q.get('clouds') === '1' : fxOn('clouds');   // a fixed shot has none unless asked, so pictures compare
   cloudU.uCloudK.value = on ? (Cl.strength == null ? 0.3 : Cl.strength) * (1 - RAIN) * (1 - 0.7 * NIGHT) : 0;   // under a squall the whole sky is grey: no cloud stands out
   if (!SHOT) cloudU.uCloudOff.value.x -= dt * ((Cl.speed == null ? 1.2 : Cl.speed) + (Cl.speed_wind == null ? 4 : Cl.speed_wind) * WIND) / (Cl.span || 220);
 }
@@ -205,10 +237,118 @@ function heightOf(p, sp) {                                         // read from 
 /* The ground is most of the city's blocks (173,250 of about 186,000 on the real map), and of each only the top can be
    seen, and a side where the next tile is lower. So it is one mesh of those faces alone, not a box a tile
    (docs/VISTA_3D_PLAN.md, section 13: the whole boxes were about 20 ms of a 24 ms frame). */
-let groundMesh = null, groundPrev = null;                         // what the ground was last built from: each tile's height and colour, and where its faces lie in the mesh
+let groundMesh = null, groundPrev = null;                         // what the ground was last built from: each tile's height and colour
 const GROUND_FLOOR = -0.5;                                         // how far down the map's own edge goes
+const GROUND_RECT = parseInt(Q.get('rect') || '16', 10) || 16;   // ?rect=n: the largest face of the ground, in tiles a side (unbounded, the near views differed more from the tile-a-face ground: 0.09% of pixels against 0.02%)
+const groundTintU = { uTint: { value: null }, uTintInv: { value: new THREE.Vector2(1, 1) } };
+/* The ground's colour, a tile at a time, read from a picture of one texel a tile by where the face is: a side, the tile it
+   belongs to, just inside; every face a hair in from its edges (aOut: which way each corner lies from the face's
+   middle), and at the face's own samples (centroid). With antialiasing a pixel on an edge is shaded at its middle,
+   which can lie past the face: it read the tile across the edge, and the shore was dotted with sea. */
+function tinted(mat) {
+  const before = mat.onBeforeCompile;
+  mat.onBeforeCompile = sh => {
+    if (before) before(sh);
+    Object.assign(sh.uniforms, groundTintU);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\ncentroid varying vec2 vTintXZ; attribute vec3 aOut;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\nvTintXZ = (modelMatrix * vec4(transformed - aOut * 0.002, 1.0)).xz - objectNormal.xz * 0.01;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uTint; uniform vec2 uTintInv; centroid varying vec2 vTintXZ;')
+      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= texture2D(uTint, (floor(vTintXZ) + 0.5) * uTintInv).rgb;');
+  };
+  return mat;
+}
+/* Darkened corners (the approved concept has them; plan, the rest of the light): where a wall meets the ground the
+   light is shut in, so the foot of the wall and the ground beside it are a little darker. Not worked out from the
+   picture on the screen, which costs a pass a frame: the ground looks up one small map of where things stand, drawn
+   once and blurred, and a wall darkens toward its own foot by its height above the ground. Strengths and sizes are
+   light.corners in studio/voxels.json; ?corners=0 turns it off. */
+const CORN = fxOn('corners');
+const cornU = { uCornMap: { value: null }, uCornInv: { value: new THREE.Vector2(1, 1) }, uCornH: { value: 0.6 } }, cornMats = [];
+function cornered(mat, part) {                                      // part: 'ground' (looks up the map) or 'wall' (darkens toward its foot)
+  if (!CORN) return mat;
+  const before = mat.onBeforeCompile, own = { uCornGround: { value: 0 }, uCornWall: { value: 0 } };
+  for (let i = cornMats.length - 1; i >= 0; i--) if (cornMats[i][1] === part) cornMats.splice(i, 1);   // one material a part: a rebuilt mesh's takes the old one's place
+  cornMats.push([own, part]);
+  mat.onBeforeCompile = sh => {
+    if (before) before(sh);
+    Object.assign(sh.uniforms, cornU, own);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vCorn; varying float vCornN;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\n{ vec4 kw = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\nkw = instanceMatrix * kw;\n#endif\nkw = modelMatrix * kw; vCorn = kw.xyz; vCornN = objectNormal.y; }');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uCornMap; uniform vec2 uCornInv; uniform float uCornH; uniform float uCornGround; uniform float uCornWall; varying vec3 vCorn; varying float vCornN;')
+      .replace('#include <fog_fragment>', '{ float cg = step(0.5, vCornN) * step(vCorn.y, 0.3) * uCornGround * smoothstep(0.0, 0.7, texture2D(uCornMap, vCorn.xz * uCornInv).r);\n  float cw = (1.0 - step(0.5, abs(vCornN))) * step(-0.01, vCorn.y) * uCornWall * (1.0 - smoothstep(0.0, uCornH, vCorn.y));\n  gl_FragColor.rgb *= 1.0 - max(cg, cw); }\n#include <fog_fragment>');
+  };
+  return mat;
+}
+function buildCornerMap() {                                         // where things stand on the ground, white on black, blurred: its grey edge is the dark the ground takes beside a wall
+  if (!CORN) return;
+  const C = (VOX.light || {}).corners || {}, px = C.px || 4, reach = C.reach == null ? 0.6 : C.reach;
+  const cv = document.createElement('canvas'); cv.width = COLS * px; cv.height = ROWS * px;
+  const g = cv.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, cv.width, cv.height); g.fillStyle = '#fff';
+  for (const b of boxes.concat(dynBoxes)) if (b[1] >= -0.01 && b[1] <= B / 2 && b[4] - b[1] >= B * 0.99) g.fillRect(b[0] * px, b[2] * px, (b[3] - b[0]) * px, (b[5] - b[2]) * px);   // what stands on the ground and is at least a block high (a tree's trunk too; a ship floats lower and is left out)
+  let out = cv;
+  if ('filter' in g) { out = document.createElement('canvas'); out.width = cv.width; out.height = cv.height; const o = out.getContext('2d'); o.filter = `blur(${(reach * px / 2).toFixed(2)}px)`; o.drawImage(cv, 0, 0); }
+  if (cornU.uCornMap.value) cornU.uCornMap.value.dispose();
+  const tx = new THREE.CanvasTexture(out); tx.flipY = false; tx.minFilter = tx.magFilter = THREE.LinearFilter; tx.generateMipmaps = false;
+  cornU.uCornMap.value = tx; cornU.uCornInv.value.set(1 / COLS, 1 / ROWS); cornU.uCornH.value = C.wall_height == null ? 0.6 : C.wall_height;
+  for (const [own, part] of cornMats) { own.uCornGround.value = part === 'ground' ? (C.ground == null ? 0.3 : C.ground) : 0; own.uCornWall.value = part === 'wall' ? (C.wall == null ? 0.25 : C.wall) : 0; }
+}
+/* The sea's edge (plan, after the light): shallows, foam and a swell, all in the water's own shading. One small map
+   of where the land lies, drawn when the ground is built and blurred, tells the water how near the shore it is. Near
+   it the water takes the shallows' colour, tile by tile; right against it a line of foam, block by block, comes and
+   goes; and over all the water slow bands of lighter and darker tiles travel. Colours, sizes and speeds are
+   weather.sea in studio/voxels.json; ?sea=0 turns it off. A fixed shot holds the time still, so pictures compare. */
+const SEA = fxOn('sea');
+const seaU = { uSeaMap: { value: null }, uSeaInv: { value: new THREE.Vector2(1, 1) }, uSeaT: { value: 0 }, uSeaShallow: { value: new THREE.Vector3(1, 1, 1) }, uSeaFoam: { value: new THREE.Vector4(1, 1, 1, 0) },
+  uSeaBand: { value: new THREE.Vector3(0.4, 0.05, 0.9) }, uSeaSwell: { value: new THREE.Vector4(1, 0, 0, 0) }, uSeaBlock: { value: 4 } };
+function seaed(mat, flat) {                                         // flat: the plain sea beyond the map, which has no sides
+  if (!SEA) return mat;
+  const before = mat.onBeforeCompile, own = { uSeaFlat: { value: flat ? 1 : 0 } };
+  mat.onBeforeCompile = sh => {
+    if (before) before(sh);
+    Object.assign(sh.uniforms, seaU, own);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSea; varying float vSeaN;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\n{ vec4 sw = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\nsw = instanceMatrix * sw;\n#endif\nsw = modelMatrix * sw; vSea = sw.xyz; vSeaN = objectNormal.y; }');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uSeaMap; uniform vec2 uSeaInv; uniform float uSeaT; uniform vec3 uSeaShallow; uniform vec4 uSeaFoam; uniform vec3 uSeaBand; uniform vec4 uSeaSwell; uniform float uSeaBlock; uniform float uSeaFlat; varying vec3 vSea; varying float vSeaN;')
+      .replace('#include <fog_fragment>', `if (vSea.y < -0.1 && max(uSeaFlat, vSeaN) > 0.5) {
+  vec2 tile = floor(vSea.xz), blk = floor(vSea.xz * uSeaBlock) / uSeaBlock;
+  vec2 st = (tile + 0.5) * uSeaInv;
+  float inMap = step(0.0, st.x) * step(st.x, 1.0) * step(0.0, st.y) * step(st.y, 1.0);   // beyond the map there is no shore: without this the map's last row is read again and again, and where land reaches the map's edge the whole sea beyond it turned to foam (studio QA, 2026-12-17)
+  float near = inMap * texture2D(uSeaMap, st).r;                       // how near the shore, by the tile
+  vec3 deep = gl_FragColor.rgb;
+  gl_FragColor.rgb *= mix(vec3(1.0), uSeaShallow, smoothstep(0.0, 0.4, near));
+  gl_FragColor.rgb *= 1.0 + uSeaSwell.w * (0.65 * sin(dot(tile, uSeaSwell.xy) - uSeaT * uSeaSwell.z) + 0.35 * sin(dot(tile, vec2(-uSeaSwell.y, uSeaSwell.x) * 1.7 + uSeaSwell.xy * 0.6) - uSeaT * uSeaSwell.z * 1.3));   // two trains of bands across each other, so the sea is not ruled in stripes
+  float nb = inMap * texture2D(uSeaMap, (blk + 0.5 / uSeaBlock) * uSeaInv).r;              // and by the block, for the foam
+  float edge = uSeaBand.x + uSeaBand.y * sin(uSeaT * uSeaBand.z + dot(tile, vec2(0.37, 0.29)) + 0.8 * fract(sin(dot(tile, vec2(12.9898, 78.233))) * 43758.5453));   // a wave that runs along the shore, each tile a little out of step
+  gl_FragColor.rgb = mix(gl_FragColor.rgb, min(vec3(1.0), deep * uSeaFoam.rgb), uSeaFoam.a * step(edge, nb));
+}
+#include <fog_fragment>`);
+  };
+  return mat;
+}
+function buildSeaMap(tops) {                                        // the land white on black, blurred: its grey is how near the shore a piece of water is
+  if (!SEA) return;
+  const S = (VOX.weather || {}).sea || {}, px = 2, reach = S.shallow_reach == null ? 4 : S.shallow_reach, sig = reach / 2;
+  const cv = document.createElement('canvas'); cv.width = COLS * px; cv.height = ROWS * px;
+  const g = cv.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, cv.width, cv.height); g.fillStyle = '#fff';
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) if (tops[r * COLS + c] >= 0) g.fillRect(c * px, r * px, px, px);
+  let out = cv;
+  if ('filter' in g) { out = document.createElement('canvas'); out.width = cv.width; out.height = cv.height; const o = out.getContext('2d'); o.filter = `blur(${(sig * px).toFixed(2)}px)`; o.drawImage(cv, 0, 0); }
+  if (seaU.uSeaMap.value) seaU.uSeaMap.value.dispose();
+  const tx = new THREE.CanvasTexture(out); tx.flipY = false; tx.minFilter = tx.magFilter = THREE.LinearFilter; tx.generateMipmaps = false;
+  seaU.uSeaMap.value = tx; seaU.uSeaInv.value.set(1 / COLS, 1 / ROWS); seaU.uSeaBlock.value = 1 / B;
+  const rgb = h => { const n = parseInt(h.slice(1), 16); return [(n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255]; };   // as written, not made linear: the picture is already in the screen's own values where the water is tinted
+  const deep = rgb((VOX.ground['0'] || ['#2f7fa8'])[0]), ratio = h => rgb(h).map((v, i) => v / Math.max(0.02, deep[i]));
+  seaU.uSeaShallow.value.set(...ratio(S.shallow || '#4fa3b5'));
+  seaU.uSeaFoam.value.set(...ratio(S.foam || '#eef6f4'), S.foam_opacity == null ? 0.8 : S.foam_opacity);
+  const erfc = x => { const t = 1 / (1 + 0.3275911 * x); return t * (0.254829592 + t * (-0.284496736 + t * (1.421413741 + t * (-1.453152027 + t * 1.061405429)))) * Math.exp(-x * x); };
+  const nearAt = d => 0.5 * erfc(d / (sig * Math.SQRT2));           // the map's grey at d tiles from a straight shore
+  const hi = nearAt(0.05), lo = nearAt(S.foam_width == null ? 0.75 : S.foam_width);
+  seaU.uSeaBand.value.set((hi + lo) / 2, (hi - lo) / 2, S.foam_beat == null ? 0.9 : S.foam_beat);   // the foam's edge swings between the shore and foam_width out, foam_beat times a second (in radians)
+  const sd = S.swell_dir || [1, 0.4], sl = Math.hypot(sd[0], sd[1]) || 1, k = 6.2832 / (S.swell_length || 9);
+  seaU.uSeaSwell.value.set(sd[0] / sl * k, sd[1] / sl * k, (S.swell_speed == null ? 0.6 : S.swell_speed) * k, S.swell == null ? 0.06 : S.swell);
+}
 function buildGround() {
-  const G = VOX.ground, tops = new Float32Array(COLS * ROWS), cols = new Array(COLS * ROWS);
+  const tg0 = performance.now(), G = VOX.ground, tops = new Float32Array(COLS * ROWS), cols = new Array(COLS * ROWS);
   for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
     const t = tileAt(c, r), g = G[String(t)] || ['#8f8f8f', 0];
     tops[r * COLS + c] = (t === T.WALL && !MAP.wall_art) ? 6 * B : g[1] * B;   // no wall art: the simulation's wall as raised stone
@@ -263,59 +403,103 @@ function buildGround() {
     if (!sh) { col.set(cols[i]).offsetHSL(0, 0, jt * 0.012); sh = [Math.round(col.r * 255), Math.round(col.g * 255), Math.round(col.b * 255)]; shades.set(ck, sh); }
     return sh;
   };
-  const P = groundPrev;
-  if (groundMesh && P && P.cols === COLS && P.rows === ROWS && !Q.has('fullground')) {   // a redraw of the same map: only the tiles that changed are written again (Daniel, 2026-12-16). No tile's height changed: their colours go into the mesh that is there. Otherwise the mesh is built anew
-    let same = true; for (let i = 0; i < tops.length; i++) if (tops[i] !== P.tops[i]) { same = false; break; }
-    if (same) {
-      const a = groundMesh.geometry.attributes.color, rgb = a.array; let changed = 0;
-      for (let i = 0; i < cols.length; i++) {
-        if (cols[i] === P.tint[i]) continue;
-        const sh = shadeOf(i); changed++;
-        for (let o = P.at[i] * 12, e = P.at[i + 1] * 12; o < e; o += 3) { rgb[o] = sh[0]; rgb[o + 1] = sh[1]; rgb[o + 2] = sh[2]; }
-      }
-      if (changed) a.needsUpdate = true;
-      P.tint = cols; window.__rebuild = Object.assign(window.__rebuild || {}, { tiles: changed });
-      return;
-    }
+  const N = COLS * ROWS, P = groundPrev, tg1 = performance.now(); let seaToo = true;
+  const writeTint = (data, i) => { const sh = shadeOf(i); data[i * 4] = sh[0]; data[i * 4 + 1] = sh[1]; data[i * 4 + 2] = sh[2]; data[i * 4 + 3] = 255; };
+  if (groundMesh && P && P.cols === COLS && P.rows === ROWS && !Q.has('fullground')) {   // a redraw of the same map: nothing to do if no tile changed its height or its colour (Daniel, 2026-12-16: only what changed). Otherwise the faces are made again: a face is one height and one colour
+    let changed = 0, high = 0; for (let i = 0; i < N; i++) { if (tops[i] !== P.tops[i]) high++; if (tops[i] !== P.tops[i] || cols[i] !== P.tint[i]) changed++; }
+    seaToo = high > 0;
+    if (!changed) { window.__rebuild = Object.assign(window.__rebuild || {}, { tiles: 0 }); return; }
   }
-  const at = new Uint32Array(COLS * ROWS + 1);
-  let quads = 0;                                                    // counted first, so the mesh is written straight into buffers of the right size
-  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) { const y = tops[r * COLS + c]; at[r * COLS + c] = quads; quads += 1 + (topAt(c + 1, r) < y) + (topAt(c - 1, r) < y) + (topAt(c, r + 1) < y) + (topAt(c, r - 1) < y); }
-  at[COLS * ROWS] = quads;
-  const pos = new Float32Array(quads * 12), nor = new Int8Array(quads * 12), rgb = new Uint8Array(quads * 12), idx = new Uint32Array(quads * 6);
-  let R = 0, Gc = 0, Bc = 0, q = 0;
+  /* Plan C2: the ground was a quad a tile, and its sides a quad a tile: 179,000 quads on the real map, and the most
+     costly thing in the whole-city view (it alone took the view from 77 frames a second to 41 on the laptop's own
+     chip). Now the tops of a run of tiles at one height are one face, as large as it goes, and a side one face along
+     a run at the same two heights; each tile keeps its own colour, which the shader reads from a picture of one
+     texel a tile (tinted). Same picture, a few thousand faces. */
+  let tx = groundTintU.uTint.value;
+  if (!tx || tx.image.width !== COLS || tx.image.height !== ROWS) {
+    if (tx) tx.dispose();
+    tx = new THREE.DataTexture(new Uint8Array(N * 4), COLS, ROWS, THREE.RGBAFormat);
+    tx.magFilter = tx.minFilter = THREE.NearestFilter; tx.generateMipmaps = false; tx.flipY = false; tx.colorSpace = THREE.NoColorSpace;   // the bytes as the vertex colours had them: linear, as written
+    groundTintU.uTint.value = tx; groundTintU.uTintInv.value.set(1 / COLS, 1 / ROWS);
+  }
+  const fresh = !P || P.cols !== COLS || P.rows !== ROWS || tx.image.data !== P.data;   // a new picture: every texel; else the tiles whose colour changed
+  for (let i = 0; i < N; i++) if (fresh || cols[i] !== P.tint[i]) writeTint(tx.image.data, i);
+  tx.needsUpdate = true;
+  const pos = [], nor = [], idx = [], out = [];
   const quad = (ax, ay, az, bx, by, bz, cx, cy, cz, dx, dy, dz, nx, ny, nz) => {   // corners anticlockwise, seen from outside
-    const o = q * 12, n = q * 4, i = q * 6; q++;
-    pos[o] = ax; pos[o + 1] = ay; pos[o + 2] = az; pos[o + 3] = bx; pos[o + 4] = by; pos[o + 5] = bz; pos[o + 6] = cx; pos[o + 7] = cy; pos[o + 8] = cz; pos[o + 9] = dx; pos[o + 10] = dy; pos[o + 11] = dz;
-    for (let k = 0; k < 12; k += 3) { nor[o + k] = nx; nor[o + k + 1] = ny; nor[o + k + 2] = nz; rgb[o + k] = R; rgb[o + k + 1] = Gc; rgb[o + k + 2] = Bc; }
-    idx[i] = n; idx[i + 1] = n + 1; idx[i + 2] = n + 2; idx[i + 3] = n; idx[i + 4] = n + 2; idx[i + 5] = n + 3;
+    const n = pos.length / 3;
+    pos.push(ax, ay, az, bx, by, bz, cx, cy, cz, dx, dy, dz); nor.push(nx, ny, nz, nx, ny, nz, nx, ny, nz, nx, ny, nz);
+    const mx = (ax + bx + cx + dx) / 4, mz = (az + bz + cz + dz) / 4, o = (v, m) => v > m + 1e-6 ? 127 : v < m - 1e-6 ? -127 : 0;   // which way each corner lies from the face's middle, in the ground's plane
+    out.push(o(ax, mx), 0, o(az, mz), o(bx, mx), 0, o(bz, mz), o(cx, mx), 0, o(cz, mz), o(dx, mx), 0, o(dz, mz));
+    idx.push(n, n + 1, n + 2, n, n + 2, n + 3);
   };
+  const done = new Uint8Array(N);                                    // the tops: a rectangle of tiles at one height, along the row as far as it goes, then down as far as the whole width goes
   for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
-    const y = tops[r * COLS + c];
-    const sh = shadeOf(r * COLS + c);
-    R = sh[0]; Gc = sh[1]; Bc = sh[2];
-    quad(c, y, r, c, y, r + 1, c + 1, y, r + 1, c + 1, y, r, 0, 127, 0);
-    let n = topAt(c + 1, r); if (n < y) quad(c + 1, y, r, c + 1, y, r + 1, c + 1, n, r + 1, c + 1, n, r, 127, 0, 0);
-    n = topAt(c - 1, r); if (n < y) quad(c, y, r + 1, c, y, r, c, n, r, c, n, r + 1, -127, 0, 0);
-    n = topAt(c, r + 1); if (n < y) quad(c + 1, y, r + 1, c, y, r + 1, c, n, r + 1, c + 1, n, r + 1, 0, 0, 127);
-    n = topAt(c, r - 1); if (n < y) quad(c, y, r, c + 1, y, r, c + 1, n, r, c, n, r, 0, 0, -127);
+    const i = r * COLS + c; if (done[i]) continue;
+    const y = tops[i], k0 = cols[i]; let w = 1, d = 1;              // one height and one colour: where two colours meet stays an edge of the mesh, which the antialiasing smooths (a colour read from the picture would step)
+    while (c + w < COLS && w < GROUND_RECT && !done[i + w] && tops[i + w] === y && cols[i + w] === k0) w++;
+    grow: while (r + d < ROWS && d < GROUND_RECT) { const o = (r + d) * COLS + c; for (let k = 0; k < w; k++) if (done[o + k] || tops[o + k] !== y || cols[o + k] !== k0) break grow; d++; }
+    for (let j = 0; j < d; j++) done.fill(1, (r + j) * COLS + c, (r + j) * COLS + c + w);
+    quad(c, y, r, c, y, r + d, c + w, y, r + d, c + w, y, r, 0, 127, 0);
   }
-  if (groundMesh) { scene.remove(groundMesh); groundMesh.geometry.dispose(); groundMesh.material.dispose(); }
+  let sy = 0, sn = 0, sk = null;                                     // the sides: where the next tile is lower, one face along a run of tiles with the same top, the same next top and the same colour
+  const sideRuns = (outer, inner, at, emit) => {
+    for (let a = 0; a < outer; a++) {
+      let s = -1, ry = 0, rn = 0, rk = null;
+      for (let b = 0; b <= inner; b++) {
+        const has = b < inner && at(a, b);
+        if (s >= 0 && (!has || sy !== ry || sn !== rn || sk !== rk || b - s >= GROUND_RECT)) { emit(a, s, b, ry, rn); s = -1; }
+        if (has && s < 0) { s = b; ry = sy; rn = sn; rk = sk; }
+      }
+    }
+  };
+  sideRuns(COLS, ROWS, (c, r) => { sy = tops[r * COLS + c]; sk = cols[r * COLS + c]; sn = topAt(c + 1, r); return sn < sy; }, (c, r0, r1, y, n) => quad(c + 1, y, r0, c + 1, y, r1, c + 1, n, r1, c + 1, n, r0, 127, 0, 0));
+  sideRuns(COLS, ROWS, (c, r) => { sy = tops[r * COLS + c]; sk = cols[r * COLS + c]; sn = topAt(c - 1, r); return sn < sy; }, (c, r0, r1, y, n) => quad(c, y, r1, c, y, r0, c, n, r0, c, n, r1, -127, 0, 0));
+  sideRuns(ROWS, COLS, (r, c) => { sy = tops[r * COLS + c]; sk = cols[r * COLS + c]; sn = topAt(c, r + 1); return sn < sy; }, (r, c0, c1, y, n) => quad(c1, y, r + 1, c0, y, r + 1, c0, n, r + 1, c1, n, r + 1, 0, 0, 127));
+  sideRuns(ROWS, COLS, (r, c) => { sy = tops[r * COLS + c]; sk = cols[r * COLS + c]; sn = topAt(c, r - 1); return sn < sy; }, (r, c0, c1, y, n) => quad(c0, y, r, c1, y, r, c1, n, r, c0, n, r, 0, 0, -127));
   const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  g.setAttribute('normal', new THREE.BufferAttribute(nor, 3, true));
-  g.setAttribute('color', new THREE.BufferAttribute(rgb, 3, true));
-  g.setIndex(new THREE.BufferAttribute(idx, 1));
-  groundMesh = new THREE.Mesh(g, clouded(new THREE.MeshLambertMaterial({ vertexColors: true })));
-  groundMesh.castShadow = true; groundMesh.receiveShadow = true;
-  scene.add(groundMesh);
-  groundPrev = { cols: COLS, rows: ROWS, tops, tint: cols, at };
-  window.__rebuild = Object.assign(window.__rebuild || {}, { tiles: -1 });   // -1: the whole ground was built
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3));
+  g.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(nor), 3, true));
+  g.setAttribute('aOut', new THREE.BufferAttribute(new Int8Array(out), 3, true));
+  g.setIndex(new THREE.BufferAttribute(new Uint32Array(idx), 1));
+  if (groundMesh) { groundMesh.geometry.dispose(); groundMesh.geometry = g; }   // the material stays: a new one was a new shader program to compile at every redraw (the 1586 layer's hitch)
+  else {
+    const mat = tinted(seaed(cornered(wetted(clouded(new THREE.MeshLambertMaterial()), (((VOX.weather || {}).wet || {}).ground) ?? 0.15), 'ground')));   // tinted outermost: clouded() starts the chain and keeps nothing before it
+    mat.customProgramCacheKey = () => 'c16-ground';                  // its own program: three keys a program by the outermost piece of shader, which the sea's plane shares
+    groundMesh = new THREE.Mesh(g, mat); groundMesh.castShadow = true; groundMesh.receiveShadow = true;
+    scene.add(groundMesh);
+  }
+  const tsea = performance.now(); if (seaToo) buildSeaMap(tops);      // the shore's map, from the heights alone
+  const seaMs = Math.round(performance.now() - tsea);
+  groundPrev = { cols: COLS, rows: ROWS, tops, tint: cols, data: tx.image.data };
+  window.__rebuild = Object.assign(window.__rebuild || {}, { tiles: -1, ground_faces: idx.length / 6, ground_prep: Math.round(tg1 - tg0), ground_made: Math.round(performance.now() - tg1) - seaMs, ground_sea: seaMs });   // -1: the ground's faces were made again
 }
 
+/* Kit leftovers (docs/VISTA_PLAN.md, B4; studio QA of step 2.4). Roofs met: two houses whose plots touch stood only
+   2 x kit.inset apart, and from the city's camera the near roof ran into the far one. Now a house stands in by
+   kit.shared_inset on a side its plot shares with another building, and by kit.inset on its street sides as
+   before. And a ruin, a works or a burnt house took its family's colour and shape, not its building's: now it
+   takes the wall colour the building on that plot has when sound (the same pick as the house kit's), so a street
+   burnt in 1586 is the same street, and a house rebuilt comes back as it was; a burnt house keeps its wing. */
+let plotOwn = null, plotIdx = 0;
+function sideInsets(p, e) {                                          // [x0, z0, x1, z1]: how far in the house stands on each side
+  const S = (VOX.kit || {}).shared_inset;
+  if (!plotOwn || S == null || S <= e) return [e, e, e, e];
+  const by = (c, r) => { if (c < 0 || r < 0 || c >= COLS || r >= ROWS) return false; const o = plotOwn[r * COLS + c]; return o && o !== plotIdx; };
+  let x0 = false, x1 = false, z0 = false, z1 = false;
+  for (let r = p.r; r < p.r + p.d; r++) { x0 = x0 || by(p.c - 1, r); x1 = x1 || by(p.c + p.w, r); }
+  for (let c = p.c; c < p.c + p.w; c++) { z0 = z0 || by(c, p.r - 1); z1 = z1 || by(c, p.r + p.d); }
+  return [x0 ? S : e, z0 ? S : e, x1 ? S : e, z1 ? S : e];
+}
+function wasWall(p) {                                                // the wall colour of the building a ruin, works or burnt house was, sound
+  if (!p.was) return null;
+  const rule = ruleFor(p.was), spec = kitFor(p.was), walls = rule.body === 'lime' && spec.walls && ((VOX.kit || {}).palettes || {})[spec.walls];
+  return walls ? walls[hash(p.was + ':' + p.c + ',' + p.r) % walls.length] : bodyColour(rule, p);
+}
 function buildHouse(p, sp, rule, H) {
   const K0 = VOX.kit || {}, wall = !!p.wall, e = wall ? 0 : (K0.inset == null ? 0.18 : K0.inset);   // a house stands in from its plot, so its eaves stay on it
-  const x0 = p.c + e, x1 = p.c + p.w - e, z0 = p.r + e, z1 = p.r + p.d - e;
+  const [ex0, ez0, ex1, ez1] = wall || rule.roof === 'flat' || rule.roof === 'none' ? [e, e, e, e] : sideInsets(p, e);   // quays, forts and broken walls stay flush
+  const x0 = p.c + ex0, x1 = p.c + p.w - ex1, z0 = p.r + ez0, z1 = p.r + p.d - ez1;
   const body = bodyColour(rule, p), jit = ((hash(p.sprite + p.c) % 5) - 2) * 0.015;
   if (rule.roof === 'none') {                                       // ruins and works: broken walls, no roof
     box(x0, 0, z0, x1, snapB(H * 0.35), z1, body, jit);
@@ -328,14 +512,15 @@ function buildHouse(p, sp, rule, H) {
     if (wall) for (let x = x0; x < x1 - 0.01; x += 2 * B) box(x, H + B * 0.5, z1 - B, Math.min(x1, x + B), H + B * 1.25, z1, VOX.roofs.stone, jit);
     return;
   }
-  const K = VOX.kit || {}, spec = kitFor(p.sprite), h = hash(p.sprite + ':' + p.c + ',' + p.r);
-  const walls = rule.body === 'lime' && spec.walls && (K.palettes || {})[spec.walls];
-  const wallCol = walls ? walls[h % walls.length] : body;
-  const alongX = (x1 - x0) >= (z1 - z0), long = alongX ? x1 - x0 : z1 - z0;
+  const K = VOX.kit || {}, spec = kitFor(p.sprite), h = hash((p.was || p.sprite) + ':' + p.c + ',' + p.r);   // a burnt house: the pick its house had, so its roof shade and wing are its own
+  const walls = rule.body === 'lime' && spec.walls && (K.palettes || {})[spec.walls], was = spec.scorched && wasWall(p);
+  const wallCol = was ? sooted(was, (K.scorched || {}).soot == null ? 0.45 : K.scorched.soot) : walls ? walls[h % walls.length] : body;
+  const alongX = p.w >= p.d, long = alongX ? x1 - x0 : z1 - z0;    // the ridge goes by the plot, so a side stood farther in does not turn it
   const tones = K0.roof_tones || [0], tone = tones[(h >>> 4) % tones.length];   // each roof a shade of its own, so a street of roofs does not read as one
   // a lower wing at one end of the long side (kit: 'wing' is the share of such houses that have one)
   let mx0 = x0, mx1 = x1, mz0 = z0, mz1 = z1, wingAt = '';
-  if (spec.wing && long >= 1.5 && (h >>> 8) % 100 < spec.wing * 100) {
+  const wing = p.was && spec.scorched ? kitFor(p.was).wing : spec.wing;   // a burnt house keeps its house's wing
+  if (wing && long >= 1.5 && (h >>> 8) % 100 < wing * 100) {
     const cut = snapB(long * 0.36), far = (h >>> 16) & 1, Hw = snapB(H * 0.68); wingAt = alongX ? (far ? 'x1' : 'x0') : (far ? 'z0' : 'z1');
     let wx0 = x0, wx1 = x1, wz0 = z0, wz1 = z1;
     if (alongX) { if (far) { mx1 = x1 - cut; wx0 = mx1; } else { mx0 = x0 + cut; wx1 = mx0; } }
@@ -427,21 +612,18 @@ function roofed(x0, z0, x1, z1, H, roof, wallCol, jit, scorched, opt = {}) {
   const kept = S ? Math.max(1, Math.ceil(steps * (S.roof_left == null ? 0.5 : S.roof_left))) : steps;
   if (S) box(x0 + B, Hb, z0 + B, x1 - B, Hb + 0.02, z1 - B, S.inside || '#2a211c');          // the burnt-out inside, seen through the hole
   for (let i = 0; i < kept; i++) {
-    const y0 = Hb + i * B, y1 = y0 + B, k = i * cut, tone = (opt.tone || 0) + jit - (i % 2 ? 0.045 : 0) - i * 0.008;
+    const y0 = Hb + i * B, y1 = y0 + B, k = i * cut, tone = ((opt.tone || 0) + jit - (i % 2 ? 0.045 : 0) - i * 0.008) * (S ? (S.tone == null ? 0.35 : S.tone) : 1);   // a charred roof is so dark that the full shading (a shift of lightness, in linear light) took the darkest to flat black (studio QA of A3, 2026-12-17): it takes only a share
     if (alongX) box(x0 - ox0, y0, z0 - o + k, x1 + ox1, y1, z1 + o - k, roofCol, tone);
     else box(x0 - o + k, y0, z0 - oz0, x1 + o - k, y1, z1 + oz1, roofCol, tone);
   }
   return Hb;
 }
-function buildShip(p, H) {
-  const S = VOX.ships, alongX = p.w >= p.d;
-  const x0 = p.c + 0.1, x1 = p.c + p.w - 0.1, z0 = p.r + 0.1, z1 = p.r + p.d - 0.1, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
-  if (alongX) { box(x0, -0.3, cz - 0.45, x1, 0.25, cz + 0.45, S.hull); box(x0 + 0.2, 0.25, cz - 0.35, x1 - 0.2, 0.32, cz + 0.35, S.deck); }
-  else { box(cx - 0.45, -0.3, z0, cx + 0.45, 0.25, z1, S.hull); box(cx - 0.35, 0.25, z0 + 0.2, cx + 0.35, 0.32, z1 - 0.2, S.deck); }
-  const mh = Math.max(1, H * 0.85);
-  box(cx - 0.06, 0.3, cz - 0.06, cx + 0.06, mh, cz + 0.06, S.mast);
-  if (alongX) box(cx - 0.05, mh * 0.35, cz - 0.6, cx + 0.05, mh * 0.85, cz + 0.6, S.sail);
-  else box(cx - 0.6, mh * 0.35, cz - 0.05, cx + 0.6, mh * 0.85, cz + 0.05, S.sail);
+function buildShip(p, H) {                                           // a ship placed on the map: her kind's model (boatModel, the same as one that sails), along her plot, the bow down-right as in the art
+  const M = boatModel(p.sprite), alongX = p.w >= p.d, cx = p.c + p.w / 2, cz = p.r + p.d / 2, y = SHEET ? 0 : -B;   // on water a block below the street; on the contact sheet's board, which has no water, on the board (the small boats sank under it: studio QA, 2026-12-18)
+  for (const b of M.boxes) {
+    if (alongX) box(cx + b[0], y + b[1], cz + b[2], cx + b[3], y + b[4], cz + b[5], b[6], b[7]);
+    else box(cx - b[5], y + b[1], cz + b[0], cx - b[2], y + b[4], cz + b[3], b[6], b[7]);
+  }
 }
 function buildProp(p, sp, H) {
   const cx = p.c + p.w / 2, cz = p.r + p.d / 2, id = p.sprite, Tr = VOX.trees;
@@ -537,14 +719,32 @@ function buildColumn(p, H) {                                        // the rollo
   box(cx - B * 0.5, B, cz - B * 0.5, cx + B * 0.5, top - B * 0.5, cz + B * 0.5, P.stone);
   box(cx - B, top - B * 0.5, cz - B, cx + B, top, cz + B, P.stone, -0.03);
 }
-function buildWell(p, H) {                                          // a stone ring of water under a beam on two posts
-  const P = VOX.props.well, cx = p.c + p.w / 2, cz = p.r + p.d / 2, r = Math.max(1.5 * B, Math.min(p.w, p.d) / 2 - B), t = B * 0.5, rim = (P.rim_blocks || 2) * B;
-  box(cx - r, 0, cz - r, cx + r, rim, cz - r + t, P.stone); box(cx - r, 0, cz + r - t, cx + r, rim, cz + r, P.stone);
-  box(cx - r, 0, cz - r + t, cx - r + t, rim, cz + r - t, P.stone, -0.02); box(cx + r - t, 0, cz - r + t, cx + r, rim, cz + r - t, P.stone, -0.02);
-  box(cx - r + t, 0, cz - r + t, cx + r - t, rim - B * 0.5, cz + r - t, P.water);
-  const top = Math.max(rim + 2 * B, clampH(H, P));
-  box(cx - r - t, 0, cz - t / 2, cx - r, top, cz + t / 2, P.wood); box(cx + r, 0, cz - t / 2, cx + r + t, top, cz + t / 2, P.wood);
-  box(cx - r - t, top, cz - t / 2, cx + r + t, top + t, cz + t / 2, P.wood, -0.03);
+function buildWell(p, H) {                                          // after their pictures (studio QA, 2026-12-18: a trough under a frame of two posts and a beam read as gallows): a round stone curb with water in it, and over it
+  // pozo: two short posts under a little tiled roof, the windlass and its bucket; pozo_grande: a round stone base, two stone pillars under a wooden beam, the pulley, the bucket on the rim, the trough beside
+  const P = VOX.props.well, cx = p.c + p.w / 2, cz = p.r + p.d / 2, big = Math.min(p.w, p.d) >= 3 || /grande/.test(p.sprite), t = B * 0.5;
+  const round = (r, y0, y1, col, jit) => { box(cx - r, y0, cz - r * 0.42, cx + r, y1, cz + r * 0.42, col, jit); box(cx - r * 0.42, y0, cz - r, cx + r * 0.42, y1, cz + r, col, jit); box(cx - r * 0.72, y0, cz - r * 0.72, cx + r * 0.72, y1, cz + r * 0.72, col, jit); };   // a ring of boxes that reads round
+  const r = big ? Math.max(3 * B, Math.min(p.w, p.d) * 0.3) : Math.max(1.5 * B, Math.min(p.w, p.d) / 2 - B), rim = (P.rim_blocks || 2) * B * (big ? 1.5 : 1.25), base = big ? B * 0.5 : 0;
+  if (big) { round(r * 1.75, 0, B * 0.25, P.stone, -0.04); round(r * 1.45, B * 0.25, base, P.stone, 0.02); }
+  round(r, base, base + rim, P.stone);
+  round(r - t, base + rim, base + rim + 0.02, P.water);
+  const bucket = (x, y, z) => { box(x - B * 0.35, y, z - B * 0.35, x + B * 0.35, y + B * 0.6, z + B * 0.35, P.wood, 0.05); box(x - B * 0.4, y + B * 0.5, z - B * 0.4, x + B * 0.4, y + B * 0.6, z + B * 0.4, P.wood, -0.06); };
+  if (big) {
+    const top = Math.max(base + rim + 5 * B, Math.min(clampH(H, P), base + rim + 7 * B)), w = B * 1.1;
+    for (const d of [-1, 1]) box(cx + d * (r + w * 0.2) - w / 2, base, cz - w / 2, cx + d * (r + w * 0.2) + w / 2, top, cz + w / 2, P.stone, d * 0.02);
+    box(cx - r - w, top, cz - B * 0.45, cx + r + w, top + B * 0.8, cz + B * 0.45, P.wood, -0.03);
+    box(cx - B * 0.3, top - B * 0.9, cz - B * 0.25, cx + B * 0.3, top, cz + B * 0.25, P.pulley || '#4a4540');
+    box(cx - 0.02, base + rim + B, cz - 0.02, cx + 0.02, top - B * 0.9, cz + 0.02, P.rope || '#a8875a');
+    bucket(cx + r * 0.55, base + rim, cz + r * 0.35);
+    const tx0 = cx + r * 0.6, tz0 = cz + r + B * 0.5;                // the trough, before the curb
+    box(tx0, base, tz0, tx0 + 4 * B, base + B * 1.2, tz0 + 1.5 * B, P.stone, 0.03); box(tx0 + B * 0.3, base + B * 1.2, tz0 + B * 0.3, tx0 + 4 * B - B * 0.3, base + B * 1.22, tz0 + 1.2 * B, P.water);
+  } else {
+    const top = base + rim + 3 * B;
+    for (const d of [-1, 1]) box(cx + d * r - t / 2, base + rim * 0.5, cz - t / 2, cx + d * r + t / 2, top, cz + t / 2, P.wood);
+    box(cx - r, top - B * 1.4, cz - B * 0.15, cx + r, top - B * 1.1, cz + B * 0.15, P.wood, -0.05);   // the windlass
+    const roof = VOX.roofs.tile, o = B * 0.5;
+    box(cx - r - o, top, cz - r * 0.7 - o, cx + r + o, top + B * 0.5, cz + r * 0.7 + o, roof, -0.02); box(cx - r - o, top + B * 0.5, cz - r * 0.35, cx + r + o, top + B, cz + r * 0.35, roof, -0.06);
+    bucket(cx + r * 0.3, top - B * 2.6, cz);
+  }
 }
 function buildCross(p, H) {                                         // a wayside cross on a stone step
   const P = VOX.props.cross, cx = p.c + p.w / 2, cz = p.r + p.d / 2, top = clampH(H, P), t = B * 0.5;
@@ -613,22 +813,63 @@ function strew(x0, z0, x1, z1, n, cols, key) {                      // fallen st
     box(x, 0, z, x + s, s * (0.6 + ((h >>> 20) % 3) * 0.3), z + s, cols[h % cols.length], (((h >>> 8) % 5) - 2) * 0.02);
   }
 }
+const sootMemo = new Map(), sootA = new THREE.Color(), sootB = new THREE.Color();
+function sooted(col, k) {                                            // a colour gone part of the way to soot
+  const key = col + '|' + k; let v = sootMemo.get(key);
+  if (!v) { v = '#' + sootA.set(col).lerp(sootB.set(VOX.props.ruin.soot || '#3a332c'), k).getHexString(); sootMemo.set(key, v); }
+  return v;
+}
 function buildRuin(p, H, rule) {                                    // what is left of a building: its own walls in its own colour, broken; rule.has adds what its picture still shows
   const P = VOX.props.ruin, e = 0.1, x0 = p.c + e, x1 = p.c + p.w - e, z0 = p.r + e, z1 = p.r + p.d - e, t = (P.wall_blocks || 1) * B, has = rule.has || [];
-  const key = p.sprite + ':' + p.c + ',' + p.r, top = snapB(H * (rule.tall ? 0.95 : 0.8)), col = rule.body || '#8f8676', cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+  const key = p.sprite + ':' + p.c + ',' + p.r, top = snapB(H * (rule.tall ? 0.95 : 0.8)), was = wasWall(p), col = was || rule.body || '#8f8676', cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;   // its own house's colour; every part of the wall is that colour taken its own share of the way to soot (burn)
   box(x0, 0, z0, x1, B * 0.25, z1, P.floor);                        // the burnt floor
-  const tall = hash(key) % 4, front = has.includes('front');        // the one corner that still stands to its height
-  ring(x0, z0, x1, z1, t, 2 * B, (k, s, i, n) => {
-    const h = hash(key + '#' + k) % 8, corner = (i === 0 || i === n - 1);
-    if (front && s === 0) return top;                               // a church's front stands whole
-    if (s === 0 && i === (n >> 1)) return 0;                        // where the door was
-    if (s === tall && i === 0) return top;
-    if (h === 0) return 0;                                          // fallen away
-    return snapB(top * (corner ? 0.75 : (rule.tall ? [0.3, 0.4, 0.5, 0.55, 0.6, 0.7, 0.85, 0.45] : [0.15, 0.25, 0.25, 0.4, 0.4, 0.55, 0.7, 0.3])[h]));
-  }).run(col, (q, h) => ((hash(key + 'j' + q) % 5) - 2) * 0.02 - (h >= top * 0.55 ? 0.05 : 0));
-  const cxs = [x0, x1 - t, x0, x0][tall], czs = [z1 - t, z0, z0, z0 + t][tall];
-  if (!front) box(cxs, top, czs, cxs + t, top + B * 0.5, czs + t, P.soot);
+  const front = has.includes('front');
+  /* The walls (Daniel, 2026-12-17: "ruins look way too weird just like stacks"). They were pieces half a tile wide,
+     each of a height of its own, so a ruin read as a clump of pillars. Now a wall is one broken line: block by
+     block its top rises and falls a little at a time, higher at the corners (which stand longest), up to the full
+     height at one back corner and down from it like a stair; one breach, the door, soot along the top, window
+     holes where the wall is still high enough to have them. Inside: a beam on the floor, a heap where the wall
+     came down. (A patch of roof left on the high corner was tried and read as a hat on a post.) */
+  const lo = rule.tall ? 0.3 : 0.24, hi = rule.tall ? 0.6 : 0.52, G = P.burn || {};
+  const noise = (sd, u) => { const a = Math.floor(u), f = u - a, v0 = hash(key + 'n' + sd + ':' + a) % 100 / 100, v1 = hash(key + 'n' + sd + ':' + (a + 1)) % 100 / 100; return v0 + (v1 - v0) * f * f * (3 - 2 * f); };
+  const kc = hash(key) % 3, tallAt = [[[1, 0], [2, 1]], [[2, 0], [3, 0]], [[0, 0], [3, 1]]][kc];   // the back corner that stands: for each wall that meets it, which end
+  const bs = 1 + hash(key + 'b') % 3, bu = 0.3 + (hash(key + 'u') % 40) / 100;                       // the breach: never the street face, which has the door
+  const sides = [[x0, x1, z1 - t, z1, 1], [z0, z1 - t, x1 - t, x1, 0], [x0, x1 - t, z0, z0 + t, 1], [z0 + t, z1 - t, x0, x0 + t, 0]];   // [from, to, across from, across to, runs along x]
+  let heap = null;
+  sides.forEach(([a0, a1, c0, c1, ax], sd) => {
+    const len = a1 - a0, n = Math.max(1, Math.round(len / B)), end = (tallAt.find(q => q[0] === sd) || [0, -1])[1];
+    for (let i = 0; i < n; i++) {
+      const u = (i + 0.5) / n, a = a0 + len * i / n, b = a0 + len * (i + 1) / n, de = Math.min(u, 1 - u) * len;
+      let h = top * (lo + (hi - lo) * noise(sd, u * len) + 0.16 * Math.max(0, 1 - de / 0.6));
+      if (end >= 0) h = Math.max(h, top * 0.9 - Math.abs(u - end) * len * 0.45);                       // down from the standing corner a little at a time: a slope of broken wall, not a spike
+      if (front && sd === 0) h = top;                                                               // a church's front stands whole
+      else if (sd === 0 && Math.abs(u - 0.5) * len < B) h = 0;                                      // where the door was
+      else if (sd === bs && Math.abs(u - bu) * len < 1.6 * B && !(end >= 0 && Math.abs(u - end) * len < 3 * B)) { h = 0; heap = heap || (ax ? [a0 + len * bu, (c0 + c1) / 2] : [(c0 + c1) / 2, a0 + len * bu]); }
+      h = Math.min(top, snapB(h));
+      if (h < B) continue;
+      // Burnt, not only broken (Daniel, 2026-12-17: "look too clean to be ruins"): the whole wall is grimed, in
+      // patches more; the upper part is smoked darker, and the broken top is charred.
+      const jit = ((hash(key + 'j' + sd + ':' + (i >> 1)) % 5) - 2) * 0.012, cap = h > 2 * B ? B * 0.5 : 0, patch = hash(key + 'p' + sd + ':' + (i >> 2)) % 4 === 0;
+      const put = (y0, y1, j, col2) => { if (y1 > y0) { if (ax) box(a, y0, c0, b, y1, c1, col2, j); else box(c0, y0, a, c1, y1, b, col2, j); } };
+      const mid = cap ? Math.max(B, snapB((h - cap) * (0.45 + 0.2 * noise(sd + 7, u * len)))) : h;   // each share read from the house's own colour, so a mark keeps its step (Daniel, 2026-12-19)
+      put(0, mid, jit, sooted(col, patch ? (G.patch ?? 0.75) : (G.was ?? 0.6)));
+      put(mid, h - cap, jit, sooted(col, G.smoked ?? 0.82));
+      if (cap) put(h - cap, h, jit, sooted(col, G.charred ?? 1));
+      if (sd < 2 && i % 4 === 2 && i < n - 1 && h >= 4.5 * B && !(front && sd === 0)) for (let y = 2 * B; y + 2.5 * B <= h; y += 4 * B) {   // a window hole, on the two faces the eye sees
+        if (ax) box(a + B * 0.1, y, c1, b - B * 0.1, y + 1.5 * B, c1 + 0.02, P.soot); else box(c1, y, a + B * 0.1, c1 + 0.02, y + 1.5 * B, b - B * 0.1, P.soot);
+        const lick = Math.min(h - cap, y + 3 * B), l0 = y + (1.5 + (G.lick_gap ?? 0.5)) * B;     // where the fire came out of the window and up the wall, a band of wall above the hole so the two do not read as one tall window (studio QA, 2026-12-21)
+        if (lick > l0) { if (ax) box(a - B * 0.1, l0, c1, b + B * 0.1, lick, c1 + 0.015, sooted(col, G.lick ?? 0.95)); else box(c1, l0, a - B * 0.1, c1 + 0.015, lick, b + B * 0.1, sooted(col, G.lick ?? 0.95)); }
+      }
+    }
+  });
+  if (heap) { const r = 1.5 * B; box(heap[0] - r, 0, heap[1] - r, heap[0] + r, B * 0.75, heap[1] + r, P.rubble[0], -0.03); box(heap[0] - r * 0.55, B * 0.75, heap[1] - r * 0.55, heap[0] + r * 0.55, B * 1.25, heap[1] + r * 0.55, P.rubble[2], 0.02); }   // the wall that came down
   if (x1 - x0 > 6 * B) box(x0 + 2 * B, B * 0.25, cz, x1 - 2 * B, B * 0.75, cz + B * 0.5, P.beam);
+  for (let k = 0, n = Math.max(2, Math.round(p.w * p.d * 0.75)); k < n; k++) {                      // charred timbers where the roof came down, lying both ways
+    const hk = hash(key + 'c' + k), L = B * (2 + hk % 3), wx = x1 - x0 - 2 * t - L, wz = z1 - z0 - 2 * t - L;
+    if (wx <= 0 || wz <= 0) continue;
+    const bx = x0 + t + ((hk >>> 4) % 97) / 97 * wx, bz = z0 + t + ((hk >>> 12) % 89) / 89 * wz, y = B * 0.25 + ((hk >>> 20) % 2) * B * 0.3;
+    if (hk & 1) box(bx, y, bz, bx + L, y + B * 0.35, bz + B * 0.35, P.beam, ((hk >>> 8) % 3) * 0.03); else box(bx, y, bz, bx + B * 0.35, y + B * 0.35, bz + L, P.beam, ((hk >>> 8) % 3) * 0.03);
+  }
   if (front) {                                                      // the bell gable over the front, the door, a round window, soot over the door
     box(cx - 2 * B, top, z1 - t, cx + 2 * B, top + 2.5 * B, z1, col, 0.02); box(cx - B, top + 2.5 * B, z1 - t, cx + B, top + 3.5 * B, z1, col, 0.02);
     for (const d of [-1, 1]) box(cx + d * B - B * 0.4, top + B * 0.5, z1, cx + d * B + B * 0.4, top + 2 * B, z1 + 0.02, P.soot);
@@ -727,7 +968,7 @@ function buildRubble(p, H, rule = {}) {                             // with 'hea
   }
 }
 function buildWorks(p, H, rule) {                                   // a building going up: its walls in its own colour at their full height, the roof in bare rafters, a scaffold with its decks, materials by
-  const P = VOX.props.works, e = 0.1, alongX = p.w >= p.d, t = (P.wall_blocks || 1) * B, col = rule.body || '#d8ccb0';
+  const P = VOX.props.works, e = 0.1, alongX = p.w >= p.d, t = (P.wall_blocks || 1) * B, col = wasWall(p) || rule.body || '#d8ccb0';   // its walls in the colour the building will have
   box(p.c + e, 0, p.r + e, p.c + p.w - e, B * 0.25, p.r + p.d - e, P.ground);
   const sc = 2 * B, x0 = p.c + e + (alongX ? 0 : sc), x1 = p.c + p.w - e, z0 = p.r + e + (alongX ? sc : 0), z1 = p.r + p.d - e - 2.5 * B, cx = (x0 + x1) / 2;
   const top = Math.max(4 * B, snapB(H * 0.6)), F = lay({ c: x0, r: z0, w: x1 - x0, d: z1 - z0 }, 0), rw = { wood: P.timber };
@@ -1316,10 +1557,18 @@ function mover(kind, n0, p) {                                       // what was 
 }
 function buildPlacements() {
   if (!MAP.wall_runs || MAP.wall_runs.some(r => r && r.length)) for (const g of MAP.gates || []) { const x = g[0] * VS + 0.5, z = g[1] * VS + 0.5; lamp(x - 0.1, 1.3, z - 0.1, x + 0.1, 1.55, z + 0.1, (g[0] * 31 + g[1]) % 1000, true); }   // a torch at each gate, once the wall stands
-  for (const p of MAP.placements || []) {
-    const sp = SPR[p.sprite];
+  const PL = MAP.placements || [];
+  plotOwn = new Int32Array(COLS * ROWS);                             // which building stands on each tile: a house stands farther in on a side it shares with another (plan B4)
+  PL.forEach((q, i) => { const s = SPR[q.sprite]; if (!s || s.kind !== 'buildings') return; for (let r = q.r; r < q.r + (q.d || 1); r++) for (let c = q.c; c < q.c + (q.w || 1); c++) if (c >= 0 && r >= 0 && c < COLS && r < ROWS) plotOwn[r * COLS + c] = i + 1; });
+  for (let i = 0; i < PL.length; i++) {
+    const p0 = PL[i], sp = SPR[p0.sprite];
     if (!sp || sp.kind === 'people') continue;
-    const H = heightOf(p, sp);
+    plotIdx = i + 1;
+    const H = heightOf(p0, sp);
+    // The 1586 layer: a building that is burnt, in ruins or going up is built as the burnt house, the ruin or the
+    // works of its own family (the server's table, the one the isometric page's stage pictures come from), on its
+    // own plot and at its own height. Before, only a sprite named so was; an ordinary house was built whole.
+    const fam = p0.stage && (STAGES[p0.stage] || {})[p0.sprite], p = fam ? Object.assign({}, p0, { sprite: fam, was: p0.sprite }) : p0;   // 'was': the building it is the ruin, the works or the burnt shell of
     const shape = SHAPES[ruleFor(p.sprite).shape];
     if (shape) {
       shape(p, H, ruleFor(p.sprite));
@@ -1338,41 +1587,15 @@ function buildPlacements() {
     }
   }
 }
-function buildCity(groundDone) {
-  boxes.length = 0; lamps.length = 0; lampsDirty = true; dynBoxes.length = 0; movers.length = 0;
-  const tb0 = performance.now();
-  if (!groundDone) buildGround();
-  const tb1 = performance.now();
-  buildPlacements();
-  const tb2 = performance.now();
-  if (cityMesh) { scene.remove(cityMesh); cityMesh.geometry.dispose(); cityMesh.material.dispose(); }
-  const geo = new THREE.BoxGeometry(1, 1, 1);
-  const mat = clouded(new THREE.MeshLambertMaterial({ vertexColors: false }));
-  cityMesh = new THREE.InstancedMesh(geo, mat, boxes.length);
-  const m = new THREE.Matrix4(), col = new THREE.Color();
-  boxes.forEach((b, i) => {
-    const [x0, y0, z0, x1, y1, z1, c, jit] = b;
-    m.makeScale(Math.max(1e-3, x1 - x0), Math.max(1e-3, y1 - y0), Math.max(1e-3, z1 - z0));
-    m.setPosition((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
-    cityMesh.setMatrixAt(i, m);
-    col.set(c); if (jit) col.offsetHSL(0, 0, jit);
-    cityMesh.setColorAt(i, col);
-  });
-  cityMesh.castShadow = true; cityMesh.receiveShadow = true;
-  scene.add(cityMesh);
-  if (moverMesh) { scene.remove(moverMesh); moverMesh.geometry.dispose(); moverMesh.material.dispose(); }
-  moverMesh = new THREE.InstancedMesh(geo, clouded(new THREE.MeshLambertMaterial({ vertexColors: false })), Math.max(1, dynBoxes.length));
-  dynBoxes.forEach((b, i) => { col.set(b[6]); if (b[7]) col.offsetHSL(0, 0, b[7]); moverMesh.setColorAt(i, col); });
-  moverMesh.count = dynBoxes.length; moverMesh.castShadow = true; moverMesh.receiveShadow = true; moverMesh.frustumCulled = false;
-  scene.add(moverMesh); updateMovers(0, true);
-  // the sea beyond the map, a block under the street
-  if (!scene.getObjectByName('sea')) {
-    const sea = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000), clouded(new THREE.MeshLambertMaterial({ color: (VOX.ground['0'] || ['#2f7fa8'])[0] })));
-    sea.name = 'sea'; sea.rotation.x = -Math.PI / 2; sea.position.set(COLS / 2, -B - 0.01, ROWS / 2); sea.receiveShadow = true;
-    scene.add(sea);
-  }
+/* The sun's place (docs/VISTA_PLAN.md, B7: long shadows at sunset). All day the sun stands where light.sun_dir puts it,
+   the approved light; over the evening (light.sunset, from 'from' to 'to' of the turn's day) it sinks toward 'dir' and
+   warms toward 'sun', and the city's shadow, drawn once for speed, is drawn again at each of 'steps' steps. k: 0 the
+   day's sun, 1 the evening's. ?sun=x,y,z sets the day's. */
+let sunDay = null, sunStep = -1;
+function placeSun(k) {
   const span = Math.max(COLS, ROWS);
-  const sd = (Q.get('sun') || '').split(',').map(Number).filter(x => !isNaN(x)), SD = new THREE.Vector3(...(sd.length === 3 ? sd : VOX.light.sun_dir || [0.35, 0.9, 0.6])).normalize().multiplyScalar(span * 1.14);   // where the sun stands (light.sun_dir; ?sun=x,y,z to try another)
+  if (!sunDay) { const sd = (Q.get('sun') || '').split(',').map(Number).filter(x => !isNaN(x)); sunDay = new THREE.Vector3(...(sd.length === 3 ? sd : VOX.light.sun_dir || [0.35, 0.9, 0.6])).normalize(); }
+  const SS = (VOX.light || {}).sunset || {}, low = new THREE.Vector3(...(SS.dir || [-0.55, 0.3, 0.5])).normalize(), SD = sunDay.clone().lerp(low, k).normalize().multiplyScalar(span * 1.14);   // where the sun stands (light.sun_dir; ?sun=x,y,z to try another)
   sun.position.set(COLS / 2 + SD.x, SD.y, ROWS / 2 + SD.z);
   sun.target.position.set(COLS / 2, 0, ROWS / 2);
   sun.castShadow = SHADOW_MODE !== 'off';
@@ -1380,23 +1603,219 @@ function buildCity(groundDone) {
      spent on the built town alone, not on the whole map and its sea, and it is as large as the machine and the data
      allow. It is drawn once, so its size costs memory, not time. */
   const SH = VOX.light.shadows || {}, size = Math.min(parseInt(Q.get('smap') || '0') || SH.map || 4096, renderer.capabilities.maxTextureSize || 4096);
-  if (sun.shadow.mapSize.x !== size) { sun.shadow.mapSize.set(size, size); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
+  if (shadowBase !== size) {                                       // a new size: every map kept for the distance (plan C3) goes
+    for (const k in shadowMaps) if (shadowMaps[k] && shadowMaps[k] !== sun.shadow.map) shadowMaps[k].dispose();
+    shadowMaps = {}; shadowGen = {}; shadowBase = size; shadowLevel = 0;
+    if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
+    sun.shadow.mapSize.set(size, size);
+  }
   sun.shadow.radius = SH.radius == null ? 1 : SH.radius;
   const sc = sun.shadow.camera;
   let bx0 = Infinity, bx1 = -Infinity, bz0 = Infinity, bz1 = -Infinity;
   for (const p of MAP.placements || []) { if (!SPR[p.sprite] || SPR[p.sprite].kind === 'people') continue; bx0 = Math.min(bx0, p.c); bx1 = Math.max(bx1, p.c + p.w); bz0 = Math.min(bz0, p.r); bz1 = Math.max(bz1, p.r + p.d); }
-  if (SH.fit === false || Q.get('sfit') === '0' || !(bx1 > bx0)) { sc.left = -span * 0.75; sc.right = span * 0.75; sc.top = span * 0.75; sc.bottom = -span * 0.75; sc.near = 1; sc.far = span * 3; }
+  if (SH.fit === false || Q.get('sfit') === '0' || !(bx1 > bx0)) { sc.left = -span * 0.75; sc.right = span * 0.75; sc.top = span * 0.75; sc.bottom = -span * 0.75; sc.near = 1; sc.far = span * 3; shadowTexel = span * 1.5 / size; }
   else {
     const pad = SH.pad == null ? 8 : SH.pad, view = new THREE.Matrix4().lookAt(sun.position, sun.target.position, new THREE.Vector3(0, 1, 0)).setPosition(sun.position).invert(), q = new THREE.Vector3();
     let l = Infinity, r = -Infinity, b = Infinity, t = -Infinity, n = Infinity, f = -Infinity;
     for (const x of [bx0 - pad, bx1 + pad]) for (const z of [bz0 - pad, bz1 + pad]) for (const y of [-1, 16]) { q.set(x, y, z).applyMatrix4(view); l = Math.min(l, q.x); r = Math.max(r, q.x); b = Math.min(b, q.y); t = Math.max(t, q.y); n = Math.min(n, -q.z); f = Math.max(f, -q.z); }
     sc.left = l; sc.right = r; sc.bottom = b; sc.top = t; sc.near = Math.max(1, n - 5); sc.far = f + 5;
+    shadowTexel = Math.max(r - l, t - b) / size;
     window.__shadow = { size, texel: [+( (r - l) / size).toFixed(3), +((t - b) / size).toFixed(3)] };   // tiles a texel, across and up (read by tests)
   }
   sc.updateProjectionMatrix();
   sun.shadow.bias = SH.bias == null ? -0.0004 : SH.bias; sun.shadow.normalBias = SH.normal_bias == null ? 0.03 : SH.normal_bias;
-  renderer.shadowMap.needsUpdate = true;                           // with 'redraw: once', the only time the city's shadow is drawn
-  window.__rebuild = Object.assign(window.__rebuild || {}, { ground: groundDone ? (window.__rebuild || {}).ground : Math.round(tb1 - tb0), places: Math.round(tb2 - tb1), mesh: Math.round(performance.now() - tb2), boxes: boxes.length });   // what a redraw of the map costs, in ms (read by tests)
+  renderer.shadowMap.needsUpdate = true;                           // with 'redraw: once', drawn when the map is built and at each step of the sunset
+}
+/* Plan C3: the shadow's map by the eye's distance. The 8192 map is for the near views (a texel a twentieth of a tile);
+   from the whole city a pixel covers four to six of its texels, and the chip, reading five of them scattered for each
+   pixel, spends half the frame on it. So up to two smaller maps are kept beside it (half and a quarter the size),
+   and each frame the smallest is used whose texel is no wider than light.shadows.far_pixels (1.3) pixels at the
+   middle of the screen, with a margin so the eye on the edge does not swap them back and forth. A map is drawn
+   again only when it is used and the shadow changed since it was drawn (shadowGen). ?sfar=0: the one map. */
+let shadowMaps = {}, shadowGen = {}, shadowBase = 0, shadowLevel = 0, shadowTexel = 0, shadowNow = 0;
+function pickShadow() {
+  if (!sun.castShadow || !shadowBase || !shadowTexel) return;
+  const SH = VOX.light.shadows || {}, levels = Q.get('sfar') === '0' ? 1 : Math.max(1, SH.far_levels == null ? 3 : SH.far_levels), k = SH.far_pixels || 1.3;
+  if (renderer.shadowMap.needsUpdate) shadowNow++;                 // the shadow changed: every map is old
+  const px = camera.position.distanceTo(controls.target) * 2 * Math.tan(camera.fov * Math.PI / 360) / Math.max(1, renderer.domElement.height);
+  let L = shadowLevel;
+  while (L + 1 < levels && (shadowBase >> (L + 1)) >= 512 && shadowTexel * (1 << (L + 1)) <= k * px * 0.87) L++;   // farther: a smaller map
+  while (L > 0 && shadowTexel * (1 << L) > k * px * 1.15) L--;     // nearer: a larger one
+  if (L !== shadowLevel) {
+    shadowMaps[shadowLevel] = sun.shadow.map;                      // kept, with the time it was drawn
+    shadowLevel = L; const n = shadowBase >> L;
+    sun.shadow.mapSize.set(n, n); sun.shadow.map = shadowMaps[L] || null;   // none yet: three makes it at this size
+  }
+  if (shadowGen[shadowLevel] !== shadowNow) { renderer.shadowMap.needsUpdate = true; shadowGen[shadowLevel] = shadowNow; }
+  window.__shadowMap = { size: shadowBase >> shadowLevel, px: +px.toFixed(4), texel: +(shadowTexel * (1 << shadowLevel)).toFixed(4) };
+}
+/* Plan C2: fewer triangles in the buildings. They were whole boxes, twelve triangles each, every one drawn every
+   frame wherever the eye was (one instanced mesh is one draw, never culled in parts). Now they are one mesh of faces:
+   - a box's bottom on the ground goes, and so does a face that lies inside another box or against it;
+   - the faces are sorted by the way they face, then by a square of the map (cityParts), and each frame only the
+     squares in view are drawn, and of those only the ones whose faces can be turned toward the eye (a face toward +x
+     is seen only from beyond it in x). When the sun's shadow is drawn, everything is.
+   The boxes themselves stay as they were (the line of sight, the smoke, the probes read them). */
+let cityParts = null, moverMat = null;
+const CITY_CHUNK = 32, cityCol = new THREE.Color(), cityFrustum = new THREE.Frustum(), cityPV = new THREE.Matrix4();
+function* cityFaces(list) {                                         // yields once, between which faces are kept and the writing of them
+  const n = list.length, E = 1e-4, P = 0.002, X = new Float64Array(n * 6), NT = COLS * ROWS;
+  for (let i = 0; i < n; i++) { const b = list[i], o = i * 6; X[o] = b[0]; X[o + 1] = b[1]; X[o + 2] = b[2]; X[o + 3] = b[3]; X[o + 4] = b[4]; X[o + 5] = b[5]; }
+  // which boxes stand over each tile (a start and a count in one list), for the test of a face against its neighbours
+  const R4 = new Int32Array(n * 4), cnt = new Int32Array(NT + 1);
+  for (let i = 0; i < n; i++) {
+    const o = i * 6, c0 = Math.max(0, Math.floor(X[o])), c1 = Math.min(COLS - 1, Math.floor(X[o + 3] - E)), r0 = Math.max(0, Math.floor(X[o + 2])), r1 = Math.min(ROWS - 1, Math.floor(X[o + 5] - E));
+    R4[i * 4] = c0; R4[i * 4 + 1] = c1; R4[i * 4 + 2] = r0; R4[i * 4 + 3] = r1;
+    for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) cnt[r * COLS + c + 1]++;
+  }
+  for (let k = 0; k < NT; k++) cnt[k + 1] += cnt[k];
+  const fill = cnt.slice(0, NT), ids = new Int32Array(cnt[NT]);
+  for (let i = 0; i < n; i++) for (let r = R4[i * 4 + 2]; r <= R4[i * 4 + 3]; r++) for (let c = R4[i * 4]; c <= R4[i * 4 + 1]; c++) ids[fill[r * COLS + c]++] = i;
+  const CW = Math.ceil(COLS / CITY_CHUNK), CH = Math.ceil(ROWS / CITY_CHUNK), NC = CW * CH;
+  const faces = new Int32Array(n * 6), key = new Int32Array(n * 6), bucket = new Int32Array(6 * NC + 1), hidden = new Int32Array(n * 6);
+  let m = 0, h = 0;
+  for (let i = 0; i < n; i++) {
+    const o = i * 6, mx = (X[o] + X[o + 3]) / 2, my = (X[o + 1] + X[o + 4]) / 2, mz = (X[o + 2] + X[o + 5]) / 2;
+    const ch = Math.min(CW - 1, Math.max(0, Math.floor(mx / CITY_CHUNK))) + Math.min(CH - 1, Math.max(0, Math.floor(mz / CITY_CHUNK))) * CW;
+    for (let a = 0; a < 3; a++) for (let s = 0; s < 2; s++) {
+      if (a === 1 && !s && X[o + 1] <= 1e-3) { hidden[h++] = o + a * 2 + s; continue; }   // a bottom on the ground
+      // covered: a point just outside the face, at its middle, lies in another box that spans the whole face
+      const qa = (s ? X[o + a + 3] + P : X[o + a] - P), qx = a === 0 ? qa : mx, qz = a === 2 ? qa : mz;
+      let hid = false;
+      if (qx >= 0 && qz >= 0 && qx < COLS && qz < ROWS) {
+        const k = (qz | 0) * COLS + (qx | 0);
+        for (let t = cnt[k], e = cnt[k + 1]; t < e && !hid; t++) {
+          const j = ids[t]; if (j === i) continue;
+          const p = j * 6;
+          if (!(X[p + a] < qa && X[p + a + 3] > qa)) continue;
+          let all = true;
+          for (let b2 = 0; b2 < 3; b2++) if (b2 !== a && (X[p + b2] > X[o + b2] + E || X[p + b2 + 3] < X[o + b2 + 3] - E)) { all = false; break; }
+          hid = all;
+        }
+      }
+      if (hid) { hidden[h++] = o + a * 2 + s; continue; }
+      const d = a * 2 + (s ? 0 : 1);                                   // 0 +x, 1 -x, 2 +y, 3 -y, 4 +z, 5 -z
+      faces[m] = o + a * 2 + s; key[m] = d * NC + ch; bucket[key[m] + 1]++; m++;
+    }
+  }
+  for (let k = 0; k < 6 * NC; k++) bucket[k + 1] += bucket[k];
+  const at = bucket.slice(0, 6 * NC), order = new Int32Array(m + h);
+  for (let t = 0; t < m; t++) order[at[key[t]]++] = faces[t];
+  order.set(hidden.subarray(0, h), m);                               // the faces no eye sees go last: drawn only when the shadow is, so it falls as it did from whole boxes (without them, light came through where a box met another)
+  yield;
+  // each box's colour once (its jitter on its own colour), as the instanced boxes had it
+  const shade = new Uint16Array(n * 3), shades = new Map();
+  for (let i = 0; i < n; i++) {
+    const b = list[i], ck = b[7] ? b[6] + ':' + b[7] : b[6]; let sh = shades.get(ck);
+    if (!sh) { cityCol.set(b[6]); if (b[7]) cityCol.offsetHSL(0, 0, b[7]); sh = [Math.round(cityCol.r * 65535), Math.round(cityCol.g * 65535), Math.round(cityCol.b * 65535)]; shades.set(ck, sh); }
+    shade[i * 3] = sh[0]; shade[i * 3 + 1] = sh[1]; shade[i * 3 + 2] = sh[2];
+  }
+  const M = m + h, pos = new Float32Array(M * 12), nor = new Int8Array(M * 12), rgb = new Uint16Array(M * 12), idx = new Uint32Array(M * 6), cv = new Float64Array(3);
+  const US = [[0, 0, 1, 1], [0, 1, 1, 0]], WS = [[0, 1, 1, 0], [0, 0, 1, 1]];   // the corners on the face's two other axes, anticlockwise seen from outside (low side, high side)
+  const put = t => {                                                  // the face order[t] into the buffers, at place t
+    const f = order[t], o = f - (f % 6), i = o / 6, a = ((f % 6) / 2) | 0, s = f % 2, v = s ? X[o + a + 3] : X[o + a], u = (a + 1) % 3, w = (a + 2) % 3;
+    const us = US[s], ws = WS[s], p = t * 12, nv = s ? 127 : -127, r = shade[i * 3], g = shade[i * 3 + 1], bl = shade[i * 3 + 2];
+    cv[a] = v;
+    for (let j = 0; j < 4; j++) {
+      cv[u] = us[j] ? X[o + u + 3] : X[o + u]; cv[w] = ws[j] ? X[o + w + 3] : X[o + w];
+      const q = p + j * 3;
+      pos[q] = cv[0]; pos[q + 1] = cv[1]; pos[q + 2] = cv[2];
+      nor[q + a] = nv; rgb[q] = r; rgb[q + 1] = g; rgb[q + 2] = bl;
+    }
+    const vi = t * 4, ii = t * 6; idx[ii] = vi; idx[ii + 1] = vi + 1; idx[ii + 2] = vi + 2; idx[ii + 3] = vi; idx[ii + 4] = vi + 2; idx[ii + 5] = vi + 3;
+  };
+  const parts = [];
+  for (let k = 0; k < 6 * NC; k++) {
+    const s0 = bucket[k], s1 = bucket[k + 1]; if (s1 === s0) continue;
+    const d = (k / NC) | 0, ax = d >> 1;
+    let lo = Infinity, hi = -Infinity, x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
+    for (let t = s0; t < s1; t++) {
+      const f = order[t], o = f - (f % 6), a = ((f % 6) / 2) | 0, v = f % 2 ? X[o + a + 3] : X[o + a];
+      if (v < lo) lo = v; if (v > hi) hi = v;
+      if (X[o] < x0) x0 = X[o]; if (X[o + 1] < y0) y0 = X[o + 1]; if (X[o + 2] < z0) z0 = X[o + 2];
+      if (X[o + 3] > x1) x1 = X[o + 3]; if (X[o + 4] > y1) y1 = X[o + 4]; if (X[o + 5] > z1) z1 = X[o + 5];
+      put(t);
+    }
+    parts.push({ d, ax, plus: !(d & 1), lo, hi, box: new THREE.Box3(new THREE.Vector3(x0, y0, z0), new THREE.Vector3(x1, y1, z1)), start: s0 * 6, count: (s1 - s0) * 6 });
+  }
+  for (let t = m; t < M; t++) put(t);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.BufferAttribute(nor, 3, true));
+  g.setAttribute('color', new THREE.BufferAttribute(rgb, 3, true));
+  g.setIndex(new THREE.BufferAttribute(idx, 1));
+  g.addGroup(0, M * 6, 0);
+  return { g, parts: { list: parts, total: m * 6, shadow: M * 6, all: Q.get('cull') === '0' } };   // ?cull=0: every kept face every frame, whichever way it faces (the faces dropped as hidden stay dropped)
+}
+function cityGroups() {                                              // before each frame: the parts of the city to draw
+  if (!cityMesh || !cityParts) return;
+  const g = cityMesh.geometry; g.clearGroups();
+  if (renderer.shadowMap.needsUpdate || renderer.shadowMap.autoUpdate) { g.addGroup(0, cityParts.shadow, 0); return; }   // the shadow is drawn from the sun: all of it, the hidden faces too
+  if (cityParts.all) { g.addGroup(0, cityParts.total, 0); return; }
+  camera.updateMatrixWorld();
+  cityFrustum.setFromProjectionMatrix(cityPV.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+  const e = [camera.position.x, camera.position.y, camera.position.z];
+  let s = -1, end = -1, drawn = 0;
+  for (const p of cityParts.list) {
+    if (p.plus ? e[p.ax] <= p.lo : e[p.ax] >= p.hi) continue;        // every face of it turned away from the eye
+    if (!cityFrustum.intersectsBox(p.box)) continue;
+    drawn += p.count;
+    if (p.start === end) end += p.count; else { if (s >= 0) g.addGroup(s, end - s, 0); s = p.start; end = p.start + p.count; }
+  }
+  if (s >= 0) g.addGroup(s, end - s, 0);
+  cityParts.drawn = drawn;
+}
+/* A redraw of the map in steps, so no one frame waits for all of it (the 1586 layer redraws at every turn; plan C2):
+   the placements and the moving boxes; the faces, in two steps; then the new faces take the old ones' place, with the
+   dark corners and the line-of-sight grid made from them. Until then the old mesh is drawn. */
+function cityStart(groundDone) {
+  boxes.length = 0; lamps.length = 0; lampsDirty = true; dynBoxes.length = 0; movers.length = 0;
+  const tb0 = performance.now();
+  if (!groundDone) buildGround();
+  const tb1 = performance.now();
+  buildPlacements();
+  const tb2 = performance.now(), col = new THREE.Color();
+  if (moverMesh) { scene.remove(moverMesh); moverMesh.geometry.dispose(); }
+  if (!moverMat) moverMat = clouded(new THREE.MeshLambertMaterial({ vertexColors: false }));
+  moverMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), moverMat, Math.max(1, dynBoxes.length));
+  dynBoxes.forEach((b, i) => { col.set(b[6]); if (b[7]) col.offsetHSL(0, 0, b[7]); moverMesh.setColorAt(i, col); });
+  moverMesh.count = dynBoxes.length; moverMesh.castShadow = true; moverMesh.receiveShadow = true; moverMesh.frustumCulled = false;
+  scene.add(moverMesh); updateMovers(0, true);
+  window.__rebuild = Object.assign(window.__rebuild || {}, { ground: groundDone ? (window.__rebuild || {}).ground : Math.round(tb1 - tb0), places: Math.round(tb2 - tb1), movers: Math.round(performance.now() - tb2), boxes: boxes.length });
+}
+function cityFinish(made, facesMs) {
+  const tm = performance.now(), geom = made.g;
+  cityParts = made.parts;                                            // with the mesh they belong to, in the same frame
+  if (cityMesh) { cityMesh.geometry.dispose(); cityMesh.geometry = geom; }   // the material stays (a new one was a new program to compile at every redraw: the 1586 layer's hitch)
+  else {
+    const mat = cornered(wetted(clouded(new THREE.MeshLambertMaterial({ vertexColors: true })), (((VOX.weather || {}).wet || {}).roof) ?? 0.3), 'wall');
+    mat.customProgramCacheKey = () => 'c16-city';                    // its own program: three keys a program by the outermost piece of shader
+    cityMesh = new THREE.Mesh(geom, [mat]);                          // a list of one material, so the mesh is drawn by its groups: the parts in view (cityGroups)
+    cityMesh.castShadow = true; cityMesh.receiveShadow = true;
+    scene.add(cityMesh);
+  }
+  buildCornerMap();
+  const ts = performance.now(); buildSight(); const sight = Math.round(performance.now() - ts);   // the line-of-sight grid: what it adds to a redraw, in ms
+  if (!scene.getObjectByName('sea')) {                               // the sea beyond the map, a block under the street
+    const sea = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000), seaed(clouded(new THREE.MeshLambertMaterial({ color: (VOX.ground['0'] || ['#2f7fa8'])[0] })), true));
+    sea.name = 'sea'; sea.rotation.x = -Math.PI / 2; sea.position.set(COLS / 2, -B - 0.01, ROWS / 2); sea.receiveShadow = true;
+    scene.add(sea);
+  }
+  sunDay = null; sunStep = -1; placeSun(0);                         // the sun of the day, and its shadow
+  window.__rebuild = Object.assign(window.__rebuild || {}, { faces: facesMs, city_faces: cityParts.total / 6, sight, mesh: Math.round(performance.now() - tm) });   // what a redraw of the map costs, in ms (read by probes)
+}
+function buildCity(groundDone) {                                     // all at once (the contact sheet, a first picture)
+  cityStart(groundDone);
+  const t = performance.now(), it = cityFaces(boxes); let r; while (!(r = it.next()).done);
+  cityFinish(r.value, Math.round(performance.now() - t));
+}
+async function buildCitySpread(frame) {                              // a step a frame (a redraw while the page runs)
+  cityStart(true);
+  await frame();
+  const it = cityFaces(boxes); let r, ms = 0;
+  for (;;) { const t = performance.now(); r = it.next(); ms += performance.now() - t; if (r.done) break; await frame(); }
+  await frame();
+  cityFinish(r.value, Math.round(ms));
 }
 
 /* ---------------------------------------------------------------- box people (ruling V18) */
@@ -1418,14 +1837,15 @@ function updatePeople() {
       peopleMesh.frustumCulled = false; peopleMesh.castShadow = !SHADOW_ONCE;
       scene.add(peopleMesh);
     }
-    let i = 0; for (const a of actors.values()) for (const p of a.g.userData.parts) peopleMesh.setColorAt(i++, pCol.set(p.userData.colour));
+    const BK = (VOX.people || {}).bankrupt || {}, bkTo = new THREE.Color(BK.toward || '#c9c3b6'), bkK = BK.share == null ? 0.55 : BK.share;   // a bankrupt house's people washed out, as the isometric page draws them faded
+    let i = 0; for (const a of actors.values()) for (const p of a.g.userData.parts) { pCol.set(p.userData.colour); if (a.bankrupt) pCol.lerp(bkTo, bkK); peopleMesh.setColorAt(i++, pCol); }
     peopleMesh.count = n; if (peopleMesh.instanceColor) peopleMesh.instanceColor.needsUpdate = true;
     peopleDirty = false;
   }
   let i = 0; const goIn = (((VOX.weather || {}).rain || {}).go_in || 0) * RAIN;
   for (const a of actors.values()) {
     a.g.updateMatrixWorld(true);
-    const inside = a.in = !a.house && (a.salt % 100) / 100 < goIn;   // in a squall most of the townsfolk go in (the 2D view's rule); heads of house keep to their errands
+    const inside = a.in = !a.house && (a.home3 || (a.salt % 100) / 100 < goIn);   // in a squall most of the townsfolk go in (the 2D view's rule); heads of house keep to their errands
     for (const p of a.g.userData.parts) { pMat.copy(p.matrixWorld).scale(p.userData.size); if (inside) pMat.makeScale(0, 0, 0); peopleMesh.setMatrixAt(i++, pMat); }
   }
   peopleMesh.instanceMatrix.needsUpdate = true;
@@ -1433,6 +1853,7 @@ function updatePeople() {
 
 function makePerson(kind, name) {
   const P = VOX.people, cols = P[kind] || P.default, skin = P.skin[hash(name) % P.skin.length];
+  if (!Array.isArray(cols)) return makeSeller(cols);                // a figure with a look of her own (voxels.json, people.<sprite>)
   const h = VOX.scale.person_height, g = new THREE.Group(), parts = partsOut = [];
   const legH = 0.40 * h, bodyH = 0.36 * h, headH = 0.20 * h;
   // pivots: a limb hangs from its joint, so a swing turns it about the hip or the shoulder
@@ -1446,6 +1867,44 @@ function makePerson(kind, name) {
   g.add(part(0.2 * h, headH, 0.19 * h, skin, top + headH));
   if (cols[2]) { g.add(part(0.34 * h, 0.03 * h, 0.32 * h, cols[2], top + headH + 0.03 * h)); g.add(part(0.2 * h, 0.08 * h, 0.19 * h, cols[2], top + headH + 0.11 * h)); }
   g.userData = { hipL, hipR, shL, shR, parts, top: top + headH + 0.12 * h };
+  return g;
+}
+
+/* A woman of the market in her own look (plan B1; studio/voxels.json, people.maria_mulata, from her approved concept
+   with QA's fixes, 2026-12-18): a long dress over the legs, short sleeves, a coral necklace, hair pulled back in a
+   bun, a flat basket of fruit and flowers on a cloth pad on her head, steadied with her left hand, a clay jug at her right hip. Her
+   colours are her entry's, skin included, not the name's. The face is left plain, as every box person's is. */
+function makeSeller(L) {
+  const h = VOX.scale.person_height, g = new THREE.Group(), parts = partsOut = [], at = (o, x, z) => { o.position.x = x * h; o.position.z = z * h; return o; };
+  const legH = 0.40 * h, bodyH = 0.36 * h, headH = 0.20 * h, top = legH + bodyH, crown = top + headH, dress = L.dress, skin = L.skin;
+  const hipL = new THREE.Group(), hipR = new THREE.Group(), shL = new THREE.Group(), shR = new THREE.Group();
+  hipL.position.set(-0.07 * h, legH, 0); hipR.position.set(0.07 * h, legH, 0);
+  for (const hp of [hipL, hipR]) hp.add(part(0.11 * h, legH - 0.05 * h, 0.12 * h, dress, 0), part(0.1 * h, 0.05 * h, 0.14 * h, skin, -(legH - 0.05 * h)));   // the hem's swing, and bare feet under it
+  shL.position.set(-0.19 * h, top - 0.02 * h, 0); shR.position.set(0.19 * h, top - 0.02 * h, 0);
+  for (const sh of [shL, shR]) sh.add(part(0.1 * h, 0.11 * h, 0.11 * h, dress, 0), part(0.085 * h, 0.23 * h, 0.095 * h, skin, -0.11 * h));   // short sleeves, bare arms
+  // a box person faces +z, so her left is +x (shR) and her right -x (shL): the left hand up at the basket's side, beside
+  // its rim and not through it (held there: userData.holdR); the right arm a little out, round the jug (studio QA 2026-12-18)
+  shL.rotation.z = -0.12;
+  g.add(hipL, hipR, shL, shR,
+    part(0.28 * h, bodyH, 0.17 * h, dress, top),                     // bodice
+    part(0.34 * h, legH - 0.03 * h, 0.24 * h, dress, legH + 0.02 * h),   // the skirt, to the ankle
+    part(0.2 * h, headH, 0.19 * h, skin, crown),
+    part(0.205 * h, 0.03 * h, 0.195 * h, L.coral, top + 0.015 * h),  // the necklace round the neck
+    part(0.17 * h, 0.03 * h, 0.16 * h, L.pad || dress, crown + 0.03 * h),   // the rolled cloth the basket rests on (dark hair there read as a visor under a brim)
+    // hair pulled back: one mass over the back half of the head, down to the nape, and a bun on it (a narrower band
+    // floated at eye level and read as an eye patch or goggles, studio QA 2026-12-18)
+    at(part(0.21 * h, 0.17 * h, 0.11 * h, L.hair, crown + 0.005 * h), 0, -0.045),
+    at(part(0.1 * h, 0.09 * h, 0.07 * h, L.hair, crown - 0.03 * h), 0, -0.13));
+  const B = crown + 0.08 * h;                                        // the basket's rim
+  g.add(at(part(0.28 * h, 0.05 * h, 0.22 * h, L.basket, B), 0, -0.02),   // no wider than her head in front; her hand at its side
+    at(part(0.11 * h, 0.05 * h, 0.08 * h, L.fruit, B + 0.05 * h), -0.06, 0.03),        // a papaya cut open
+    at(part(0.15 * h, 0.07 * h, 0.08 * h, L.fruit_skin, B + 0.07 * h), 0.05, -0.05),   // and a whole one
+    at(part(0.055 * h, 0.06 * h, 0.055 * h, L.flowers, B + 0.06 * h), 0.1, 0.05),
+    at(part(0.055 * h, 0.06 * h, 0.055 * h, L.flowers, B + 0.06 * h), -0.1, -0.09),
+    at(part(0.055 * h, 0.05 * h, 0.055 * h, L.flowers, B + 0.05 * h), 0.02, 0.06));
+  g.add(at(part(0.13 * h, 0.15 * h, 0.13 * h, L.jug, legH + 0.1 * h), -0.27, -0.02),    // the jug at her right hip, against the dress
+    at(part(0.06 * h, 0.04 * h, 0.06 * h, L.jug, legH + 0.14 * h), -0.27, -0.02));
+  g.userData = { hipL, hipR, shL, shR, parts, top: B + 0.08 * h, holdL: 0, holdR: Math.PI, stride: 0.4 };
   return g;
 }
 
@@ -1480,7 +1939,7 @@ function makeActor(name, kind, at, house) {
   g.position.set(a.x, 0, a.z);
   peopleDirty = true;
   if (house) {
-    a.tag = document.createElement('div'); a.tag.className = 'tag'; a.tag.textContent = name; $('labels').appendChild(a.tag);
+    a.tag = document.createElement('div'); a.tag.className = 'tag hide'; a.tag.textContent = name; $('labels').appendChild(a.tag);
   }
   actors.set(name, a);
   return a;
@@ -1489,13 +1948,150 @@ function spawnCrowd() {
   for (let i = 0; i < CROWD && walkList.length; i++) {
     const kinds = ['vecino', 'campesino', 'artesano', 'vecino', 'mercader'];
     const idx = walkList[(rand() * walkList.length) | 0];
-    makeActor('·' + i, kinds[i % kinds.length], [idx % COLS, (idx / COLS) | 0], false);
+    const a = makeActor('·' + i, kinds[i % kinds.length], [idx % COLS, (idx / COLS) | 0], false);
+    a.nest = [idx % COLS, (idx / COLS) | 0];                         // her door: where she goes in at night or when the town is gloomy, and comes out again
+    a.rank = (hash(a.name + 'rank') % 1000) / 1000; a.pull = (hash(a.name + 'pull') % 1000) / 1000;
   }
 }
+/* Crowds that follow the city (docs/VISTA_PLAN.md, A4; the isometric page's rules, docs/FX_PLAN.md stage 2). The
+   server sends three figures each turn (state.crowd): the market's pull (this turn's trade against the usual), the
+   wharf's (fleets come home) and the city's contentment. Of the nameless crowd, a share is out of doors: all by
+   day, fewer at dusk and at night, fewer again when the town is unhappy; the rest go in at their own door. Of
+   those out, some are drawn to the stalls and some to the piers, by the pulls, and mill there; the others stroll
+   near home. Rain sends people in by its own rule, as before. Only walkable tiles are used: nobody on water or a
+   roof. Numbers in voxels.json, weather.crowd. ?crowd=N sets how many there are.
+   Going in (studio QA of A4, 2026-12-17: at the stream's pace the night never emptied a busy market, because each
+   walked to her own door anywhere on the map): as on the isometric page, a few steps to the nearest door and a
+   fade. A door is a street tile beside a house, shop, church or hall that stands (weather.crowd.doors), found
+   within door_r steps; she hurries to it, and is in after go_in_s seconds at most (go_in_turn of the turn at a fast
+   pace, where the night is only a few seconds long), wherever she is by then. In the
+   morning she comes out of the same door. Her stroll still keeps near her first door (a.nest), so the town does
+   not drain towards the middle. */
+const CROWD_MARKET_SPRITES = /^(puesto|mercado)/, CROWD_WHARF_SPRITES = /^(muelle|tinglado|grua)/;
+let crowdPull = { market: 0.5, wharf: 0, content: 1 }, crowdSpots = null, crowdInit = false;
+function crowdGround() {                                            // each crowd's ground: every walkable tile round its stalls (or piers, sheds, cranes, ships at a pier)
+  const K = (VOX.weather || {}).crowd || {}, R = K.spot_r == null ? 2 : K.spot_r, RS = K.ship_r == null ? 3 : K.ship_r;
+  const round = (p, r, list) => { for (let j = -r; j < (p.d || 1) + r; j++) for (let i = -r; i < (p.w || 1) + r; i++) {
+    const c = p.c + i, rr = p.r + j;
+    if (c >= 0 && rr >= 0 && c < COLS && rr < ROWS && walk[rr * COLS + c]) list.push([c, rr]);   // ground two pieces share counts twice
+  } };
+  crowdSpots = { rev: MAP.rev, market: [], wharf: [], door: new Uint8Array(COLS * ROWS) };
+  const P = MAP.placements || [], wharfs = P.filter(p => CROWD_WHARF_SPRITES.test(p.sprite)), lm = MAP.landmarks || {};
+  for (const p of P) {
+    if (CROWD_MARKET_SPRITES.test(p.sprite)) round(p, R, crowdSpots.market);
+    else if (CROWD_WHARF_SPRITES.test(p.sprite)) round(p, R, crowdSpots.wharf);
+    else if (p.ship && wharfs.some(q => Math.abs(q.c - p.c) < 8 && Math.abs(q.r - p.r) < 8)) round(p, RS, crowdSpots.wharf);   // moored at a pier: people go to meet it
+  }
+  crowdSpots.stalls = new Set(crowdSpots.market.map(([c, r]) => r * COLS + c));
+  const DOOR = new RegExp(K.doors || '^(casa|casona|bohio|rancho|choza|escritorio|taberna|posada|meson|panaderia|confiteria|taller|sastreria|botica|bodega|granero|tinglado|hacienda|iglesia|convento|hospital|cabildo|aduana|matadero|portales)');
+  for (const p of P) {                                               // every street tile beside a building one can go into: a door
+    if (!DOOR.test(p.sprite) || (p.stage && p.stage !== 'descuidada')) continue;   // nobody goes into a ruin, a burnt house or a site
+    const w = p.w || 1, d = p.d || 1;
+    for (let j = -1; j <= d; j++) for (let i = -1; i <= w; i++) {
+      if ((i < 0 || i >= w) === (j < 0 || j >= d)) continue;           // the four sides, not the corners or the plot
+      const c = p.c + i, rr = p.r + j;
+      if (c >= 0 && rr >= 0 && c < COLS && rr < ROWS && walk[rr * COLS + c]) crowdSpots.door[rr * COLS + c] = 1;
+    }
+  }
+  if (!crowdSpots.market.length && lm.market) round({ c: lm.market[0] * VS - 2, r: lm.market[1] * VS - 2, w: 5, d: 5 }, 0, crowdSpots.market);   // a map with no stalls
+  if (!crowdSpots.wharf.length && lm.dock) round({ c: lm.dock[0] * VS - 2, r: lm.dock[1] * VS - 2, w: 5, d: 5 }, 0, crowdSpots.wharf);
+}
+function crowdOut(p) {                                               // the share of the crowd out of doors at this hour of the turn's day, and in this mood
+  const K = (VOX.weather || {}).crowd || {}, night = K.night == null ? 0.25 : K.night, gloom = K.gloom == null ? 0.45 : K.gloom;
+  const sad = K.sad == null ? 0.35 : K.sad, glad = K.glad == null ? 0.75 : K.glad;
+  const day = p < 0.08 ? night + (1 - night) * p / 0.08 : p < 0.66 ? 1 : p < 0.84 ? 1 - (1 - night) * (p - 0.66) / 0.18 : night;   // with the sky: dusk is 0.68-0.84
+  const c = Math.max(0, Math.min(1, (crowdPull.content - sad) / (glad - sad)));
+  return day * (gloom + (1 - gloom) * c);
+}
+function doorPath(from, R) {                                         // the way to the nearest door within R steps ([] if she stands at one), or null
+  const door = crowdSpots.door; from = snapWalk(from);
+  const s = from[1] * COLS + from[0];
+  if (door[s]) return [];
+  const prev = new Map([[s, -1]]); let ring = [s];
+  for (let d = 0; d < R && ring.length; d++) {
+    const next = [];
+    for (const cur of ring) {
+      const cc = cur % COLS, cr = (cur / COLS) | 0;
+      for (const [dc, dr] of DIRS4) {
+        const nc = cc + dc, nr = cr + dr, n = nr * COLS + nc;
+        if (nc < 0 || nr < 0 || nc >= COLS || nr >= ROWS || !walk[n] || prev.has(n)) continue;
+        prev.set(n, cur);
+        if (door[n]) { const path = []; for (let k = n; k !== s; k = prev.get(k)) path.push([k % COLS, (k / COLS) | 0]); return path.reverse(); }
+        next.push(n);
+      }
+    }
+    ring = next;
+  }
+  return null;
+}
+function crowdTile(a) { return a.pool && a.pool.length ? a.pool[(rand() * a.pool.length) | 0] : null; }
+function updateCrowd(now) {
+  if (!MAP || SHEET) return;
+  if (!crowdSpots || crowdSpots.rev !== MAP.rev) crowdGround();
+  const K = (VOX.weather || {}).crowd || {}, p = DAYP, out = FX ? crowdOut(p) : 1, open = FX && p > 0.08 && p < 0.72;   // the stalls and the wharf draw by day; at night the few out stroll. fx=0: everyone out, near home (before A4)
+  const w = open && crowdSpots.wharf.length ? (K.wharf_base == null ? 0.03 : K.wharf_base) + (K.wharf == null ? 0.22 : K.wharf) * crowdPull.wharf : 0;
+  const m = open && crowdSpots.market.length ? (K.market == null ? 0.4 : K.market) * crowdPull.market : 0;
+  let trips = crowdInit ? (K.trips || 1) : 1e9;                      // a walk across town is a path search: one set out a frame
+  let doors = K.in_trips == null ? 12 : K.in_trips;                  // the search for a door is a short one: several a frame
+  const R = K.door_r == null ? 6 : K.door_r, GO = Math.min(K.go_in_s == null ? 2.5 : K.go_in_s, (K.go_in_turn == null ? 0.1 : K.go_in_turn) * SPEED) * 1000, FADE = (K.fade_s == null ? 0.5 : K.fade_s) * 1000;
+  const WALK = 1.1, HURRY = K.go_in_hurry == null ? 1.5 : K.go_in_hurry;
+  for (const a of actors.values()) {
+    if (a.house || !a.nest) continue;
+    const want = a.rank < out;
+    if (!want) {
+      if (a.home3) continue;                                         // in already
+      if (!crowdInit) { a.home3 = true; a.door = a.nest; a.x = a.nest[0] + 0.5; a.z = a.nest[1] + 0.5; a.path = []; continue; }
+      if (!a.goingIn) {
+        if (doors-- <= 0) continue;
+        const here = [Math.floor(a.x), Math.floor(a.z)], way = doorPath(here, R);
+        a.goingIn = true; a.spot = undefined; a.pool = null; a.growAt = 0; a.fadeAt = 0; a.wait = now;
+        a.path = way || []; a.door = way && way.length ? way[way.length - 1] : here;   // no door near: she goes in where she stands
+        a.inBy = now + (way ? GO : 0); a.speed = WALK * HURRY;
+      }
+      if (!a.fadeAt && (!a.path.length || now >= a.inBy)) { a.fadeAt = now; a.path = []; }   // at the door, or out of time: in
+      if (a.fadeAt) {
+        const f = 1 - (now - a.fadeAt) / FADE;
+        if (f > 0) a.g.scale.setScalar(f);
+        else { a.home3 = true; a.goingIn = false; a.fadeAt = 0; a.speed = WALK; a.g.scale.setScalar(1); }
+      }
+      continue;
+    }
+    if (a.home3) {                                                   // out of the door she went in at
+      const o = a.door || a.nest; a.home3 = false; a.x = o[0] + 0.5; a.z = o[1] + 0.5; a.path = []; a.wait = now + rand() * 1500;
+      if (crowdInit) { a.growAt = now; a.g.scale.setScalar(0.01); }
+    }
+    if (a.goingIn) { a.goingIn = false; a.fadeAt = 0; a.speed = WALK; a.g.scale.setScalar(1); }   // the morning came before she was in
+    if (a.growAt) { const f = (now - a.growAt) / FADE; if (f >= 1) { a.growAt = 0; a.g.scale.setScalar(1); } else a.g.scale.setScalar(Math.max(0.01, f)); }
+    const spot = a.pull < w ? 'wharf' : a.pull < w + m ? 'market' : null;
+    if (spot !== a.spot && trips > 0) {                              // drawn somewhere new: set out now, and mill round it on arrival
+      trips--; a.spot = spot; a.pool = spot ? crowdSpots[spot] : null;
+      const to = crowdTile(a);
+      if (!crowdInit && to) { a.x = to[0] + 0.5; a.z = to[1] + 0.5; a.path = []; }   // a page just opened (or a still picture) finds the crowd already there
+      else a.path = to ? findPath([Math.floor(a.x), Math.floor(a.z)], to, a.salt) : [];
+      a.wait = now + 2500 + rand() * 6000;
+    }
+  }
+  crowdInit = true;
+  let nOut = 0, nM = 0, nW = 0, nAll = 0, nS = 0;                    // for tools and QA: how many of the crowd are out, drawn to the stalls, to the piers, and standing at the stalls now
+  for (const a of actors.values()) if (!a.house && a.nest) {
+    nAll++; if (a.home3) continue;
+    nOut++; if (a.spot === 'market') nM++; else if (a.spot === 'wharf') nW++;
+    if (crowdSpots.stalls.has(Math.floor(a.z) * COLS + Math.floor(a.x))) nS++;
+  }
+  const tag = nOut + '/' + nAll + ' market ' + nM + ' wharf ' + nW + ' stalls ' + nS;
+  if (document.body.dataset.crowd !== tag) document.body.dataset.crowd = tag;
+}
 function wander(a, now) {                                          // the crowd: a short walk to somewhere near
+  if (a.home3 || a.goingIn) return;
+  if (a.pool && a.pool.length) {                                     // drawn to the stalls or the piers: mill round them
+    const near = []; for (let k = 0; k < 10; k++) { const q = crowdTile(a); if (Math.abs(q[0] - a.x) + Math.abs(q[1] - a.z) < 14) near.push(q); }
+    const q = near[0] || crowdTile(a);
+    a.path = findPath([Math.floor(a.x), Math.floor(a.z)], q, a.salt); a.wait = now + 2500 + rand() * 6000; return;
+  }
+  const from = a.nest || [a.x, a.z];                                 // otherwise a stroll near her own door, so the town does not drain towards the middle
   for (let k = 0; k < 12; k++) {
     const idx = walkList[(rand() * walkList.length) | 0], c = idx % COLS, r = (idx / COLS) | 0;
-    if (Math.abs(c - a.x) + Math.abs(r - a.z) > 24) continue;
+    if (Math.abs(c - from[0]) + Math.abs(r - from[1]) > 24) continue;
     a.path = findPath([Math.floor(a.x), Math.floor(a.z)], [c, r], a.salt);
     break;
   }
@@ -1511,19 +2107,24 @@ function applyState(s, first) {
     const home = vis(ag.home, hash(ag.name)), target = vis(ag.target, hash(ag.name + s.turn));
     if (!a) a = makeActor(ag.name, ag.kind, home, true);
     a.home = home; a.errand = ag.errand; a.doing = ag.doing; a.plan = [];
+    if (!!ag.bankrupt !== !!a.bankrupt) { a.bankrupt = !!ag.bankrupt; peopleDirty = true; }   // coloured again
     if (first) continue;
     if (ag.errand !== 'work' && ag.errand !== 'home') {
-      a.plan.push({ to: target, dwell: SPEED * 180 + rand() * 1500 });
+      a.plan.push({ to: target, dwell: SPEED * 180 + rand() * 1500, coin: ag.errand === 'market' ? ag.flow : 0 });
       a.plan.push({ to: home, dwell: 0 });
       a.wait = now + rand() * SPEED * 120;
     } else a.plan.push({ to: home, dwell: 0 });
   }
+  if (s.crowd) crowdPull = s.crowd;
+  if (bay && s.crowd && s.crowd.fleets_home && s.turn !== lastShipTurn) { lastShipTurn = s.turn; shipComes(s.crowd.fleets_home, now); }   // a fleet home this turn: a ship sails in (A5, the isometric page's rule)
+  if (Q.get('pull')) { const [mk, wf, ct] = Q.get('pull').split(',').map(Number); crowdPull = { market: isFinite(mk) ? mk : crowdPull.market, wharf: isFinite(wf) ? wf : crowdPull.wharf, content: isFinite(ct) ? ct : crowdPull.content }; }   // ?pull=market,wharf,content: the three figures forced, to look at one
   if (!actors.has('El Gobernador') && s.palace) makeActor('El Gobernador', 'gobernador', vis(s.palace, 1), true);
   const forced = Q.get('season'), W = s.weather || {};                // two lights, dry and rainy (Daniel, 2026-12-16: this is the Caribbean, not four seasons): rainy from the calendar's season light.rainy_from on. ?season=dry|rainy to look at one
   seasonForced = forced === 'dry' || forced === 'rainy' ? forced : '';
   seasonRainy = (W.season || 1) >= (VOX.light.rainy_from || 3); squalls = W.rain || [];
   pickLight(first);
-  renderHud();
+  if (!reloading) spreadFx(s);                                     // a turn that changes the map: the redraw's own run places them, on the new town (studio QA recheck of C2: the turn's run read the old town, and the work was done twice)
+  online = true; renderHud(); renderTurn(s);
   takeThoughts(s.thoughts);
 }
 /* The follow camera (plan step 2.5; key c, or ?follow=1): the eye goes down to the street and keeps with one head of
@@ -1533,36 +2134,38 @@ function applyState(s, first) {
 let glide = null;
 let follow = false, followed = null, followedSpoke = false, followSince = 0, speaker = null, speakerAt = 0;
 function setFollow(on) {
-  follow = on; followed = null; glide = null;
+  follow = on; followed = null; glide = null; swing = null; hiddenFor = 0; raised = false; clearFor = 0;
+  controls.enablePan = !on;                                          // right-drag moved the view and it sprang back to the person (step 2.5 QA): while following it does nothing
   document.body.classList.toggle('following', on);
   if (!on) renderHud();
 }
 function pickFollowed(now) {
   const C = VOX.camera || {}, dwell = (C.dwell_s || 8) * 1000;
-  const fresh = speaker && speaker !== followed && now - speakerAt < 30000;
+  const fresh = speaker && speaker !== followed && now - speakerAt < 30000 && (!speaker.notable || now < speaker.bubbleUntil);   // a notable whose line is down (its hour past, or night) does not call the eye
   if (followed && now - followSince < dwell && !(fresh && !followedSpoke)) return;   // a line just said takes the eye at once from one who said nothing; one who spoke keeps the stay
   let next = null, spoke = false;
   if (fresh) { next = speaker; spoke = true; }
   else if (!followed || (!followed.path.length && now - followSince > 3 * dwell)) {   // nobody new has spoken: a head of house who is out walking, else any head of house; never one of the nameless crowd
-    const heads = [...actors.values()].filter(a => a.house), out = heads.filter(a => a.path.length);
+    const heads = [...actors.values()].filter(a => a.house && !a.leader), out = heads.filter(a => a.path.length);
     next = out.length ? out[Math.floor(now / dwell) % out.length] : (followed || heads[0] || null);
   }
   if (next && next !== followed) {
     followedSpoke = spoke;
-    if (spoke && SHOT !== 'follow') next.bubbleUntil = now + (C.bubble_s || 9) * 1000;   // the line stays up for its whole time from when the eye arrives
+    if (spoke && SHOT !== 'follow') next.bubbleUntil = lineUntil(next, now, now + (C.bubble_s || 9) * 1000);   // the line stays up for its whole time from when the eye arrives; a notable's not past its hour, nor brought back at night (studio QA, 2026-12-17: a one-frame flash after dusk)
     const first = !followed;
     followed = next; followSince = now;
     if (first) {                                                    // the first one is a cut: the eye comes down to the street
       controls.target.set(next.x, 0.6, next.z);
       camera.position.copy(controls.target).addScaledVector(new THREE.Vector3(1, C.height || 0.7, 1).normalize(), C.distance || 11);
-      glide = null;
+      glide = null; swing = null;
     } else {                                                        // after that the eye glides to the next one, however far (Daniel, 2026-12-16), rising over the roofs on the way
       const dist = Math.hypot(next.x - controls.target.x, next.z - controls.target.z);
+      swing = null; hiddenFor = 0;                                  // a glide and a swing at once lost the eye its distance: the swing threw away the glide's lift, the glide took it off again (studio QA recheck of B5, 2026-12-19: 11 tiles down to 3)
       glide = { x: controls.target.x, z: controls.target.z, t0: now, lift: 0,
                 dur: Math.max(C.glide_min_s || 1.2, Math.min(C.glide_max_s || 6, dist / (C.glide_speed || 30))) * 1000,
                 arc: Math.min(C.glide_lift_max || 60, dist * (C.glide_lift || 0.3)) };
       followSince = now + glide.dur;                               // the stay, and the line's time, count from when the eye arrives
-      if (spoke && SHOT !== 'follow') next.bubbleUntil = followSince + (C.bubble_s || 9) * 1000;
+      if (spoke && SHOT !== 'follow') next.bubbleUntil = lineUntil(next, now, followSince + (C.bubble_s || 9) * 1000);
     }
     renderHud();
   }
@@ -1581,10 +2184,149 @@ function updateFollow(dt, now) {
     dx = (followed.x - controls.target.x) * k; dz = (followed.z - controls.target.z) * k;
   }
   controls.target.x += dx; controls.target.z += dz; camera.position.x += dx; camera.position.z += dz;
+  keepInSight(dt, now);
+}
+/* Line of sight (docs/VISTA_PLAN.md, B5; step 2.5 QA, finding 2: on the 1600 layer the followed speaker was behind a
+   roof or a tree in 11% of the samples, the bubble pointing at the roof). The line from the eye to the followed
+   head, and to the chest, is tested against the city's own boxes (trees and ships at rest included), kept in a grid
+   of tiles. When both are cut for camera.sight.wait_s, the eye swings round the person, at the same distance, by
+   the smallest turn or rise that clears the line (sight.turns, degrees either way; sight.rises, degrees up), over
+   sight.swing_s. Not while a glide is on, nor while the hand turns the view; after a swing, or a search that found
+   nothing, it waits sight.rest_s before it looks again. */
+let sightBox = null, sightCell = null, sightList = null, sightStamp = null, sightGen = 0;
+function buildSight() {
+  const src = boxes.concat(dynBoxes).filter(b => b[4] > 0.05 && b[4] - b[1] > 0.01);   // all that stands above the street: a floor slab hides no one (a cut at the knee left low walls out, which cut the line to the chest)
+  const n = src.length, F = new Float32Array(n * 6), cnt = new Int32Array(COLS * ROWS + 1);
+  const span = (b, f) => { const c0 = Math.max(0, Math.floor(b[0])), c1 = Math.min(COLS - 1, Math.floor(b[3] - 1e-4)), r0 = Math.max(0, Math.floor(b[2])), r1 = Math.min(ROWS - 1, Math.floor(b[5] - 1e-4)); for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) f(r * COLS + c); };
+  src.forEach((b, i) => { for (let k = 0; k < 6; k++) F[i * 6 + k] = b[k]; span(b, j => cnt[j + 1]++); });
+  for (let j = 0; j < COLS * ROWS; j++) cnt[j + 1] += cnt[j];
+  const list = new Int32Array(cnt[COLS * ROWS]), fill = cnt.slice(0, COLS * ROWS);
+  src.forEach((b, i) => span(b, j => { list[fill[j]++] = i; }));
+  sightBox = F; sightCell = cnt; sightList = list; sightStamp = new Uint32Array(n); sightGen = 0;
+}
+function sightCut(ax, ay, az, bx, by, bz) {                          // is the segment from a to b cut by a box? b's own box (one stood inside) does not count
+  if (!sightBox) return false;
+  const dx = bx - ax, dy = by - ay, dz = bz - az, gen = ++sightGen, F = sightBox;
+  const test = (c, r) => {                                           // the boxes of one tile
+    if (c < 0 || r < 0 || c >= COLS || r >= ROWS) return false;
+    for (let k = sightCell[r * COLS + c], e = sightCell[r * COLS + c + 1]; k < e; k++) {
+      const i = sightList[k]; if (sightStamp[i] === gen) continue; sightStamp[i] = gen;
+      const o = i * 6;
+      if (bx >= F[o] && bx <= F[o + 3] && by >= F[o + 1] && by <= F[o + 4] && bz >= F[o + 2] && bz <= F[o + 5]) continue;
+      let t0 = 0, t1 = 1, ok = true;
+      for (const [a, d, lo, hi] of [[ax, dx, F[o], F[o + 3]], [ay, dy, F[o + 1], F[o + 4]], [az, dz, F[o + 2], F[o + 5]]]) {
+        if (Math.abs(d) < 1e-9) { if (a < lo || a > hi) { ok = false; break; } continue; }
+        let u = (lo - a) / d, v = (hi - a) / d; if (u > v) [u, v] = [v, u];
+        t0 = Math.max(t0, u); t1 = Math.min(t1, v); if (t0 > t1) { ok = false; break; }
+      }
+      if (ok) return true;
+    }
+    return false;
+  };
+  let c = Math.floor(ax), r = Math.floor(az);                        // every tile the line crosses, none skipped (a walk in steps missed corners: one hidden moment in seven, against three's ray test)
+  const c1 = Math.floor(bx), r1 = Math.floor(bz), sc = Math.sign(dx), sr = Math.sign(dz);
+  const tdc = sc ? Math.abs(1 / dx) : Infinity, tdr = sr ? Math.abs(1 / dz) : Infinity;
+  let tc = sc > 0 ? (c + 1 - ax) * tdc : sc < 0 ? (ax - c) * tdc : Infinity, tr = sr > 0 ? (r + 1 - az) * tdr : sr < 0 ? (az - r) * tdr : Infinity;
+  for (let n = 0; n < 4 * (COLS + ROWS); n++) {
+    if (test(c, r)) return true;
+    if (c === c1 && r === r1) break;
+    if (tc < tr) { if (tc > 1) break; c += sc; tc += tdc; } else { if (tr > 1) break; r += sr; tr += tdr; }
+  }
+  return false;
+}
+function eyeRoom(e, r) {                                             // is the eye at least r tiles from every box? (a roof at arm's length fills the picture though the line is clear)
+  if (!sightBox) return true;
+  const c0 = Math.max(0, Math.floor(e.x - r)), c1 = Math.min(COLS - 1, Math.floor(e.x + r)), r0 = Math.max(0, Math.floor(e.z - r)), r1 = Math.min(ROWS - 1, Math.floor(e.z + r)), F = sightBox;
+  for (let rr = r0; rr <= r1; rr++) for (let c = c0; c <= c1; c++) for (let k = sightCell[rr * COLS + c], end = sightCell[rr * COLS + c + 1]; k < end; k++) {
+    const o = sightList[k] * 6;
+    const dx = Math.max(F[o] - e.x, 0, e.x - F[o + 3]), dy = Math.max(F[o + 1] - e.y, 0, e.y - F[o + 4]), dz = Math.max(F[o + 2] - e.z, 0, e.z - F[o + 5]);
+    if (dx * dx + dy * dy + dz * dz < r * r) return false;
+  }
+  return true;
+}
+function inSight(e, a) {                                             // the head, or failing it the chest, seen from e
+  const top = a.g.userData.top;
+  return !sightCut(e.x, e.y, e.z, a.x, top * 0.92, a.z) || !sightCut(e.x, e.y, e.z, a.x, top * 0.6, a.z);
+}
+let swing = null, hiddenFor = 0, sightRest = 0, handOn = false, raised = false, clearFor = 0;
+controls.addEventListener('start', () => { handOn = true; swing = null; raised = false; });   // the hand's own angle is kept
+controls.addEventListener('end', () => { handOn = false; });
+const sightLog = window.__sight = { checks: 0, hidden: 0, swings: 0, fails: 0, settles: 0 };   // for tools and QA; changes nothing
+const vOff = new THREE.Vector3(), vEye = new THREE.Vector3();
+const SIGHT_OFF = Q.get('sight') === '0';                           // ?sight=0: the camera as it was, to compare
+if (Q.get('probe') === '1') window.__boxesIn = (x0, z0, x1, z1) => boxes.filter(b => b[0] < x1 && b[3] > x0 && b[2] < z1 && b[5] > z0).map(b => b.slice(0, 6).map(v => +v.toFixed(3)));   // for QA: the city's boxes over one patch of ground
+if (Q.get('probe') === '1') window.__mesh = () => ({ ground: groundMesh, city: cityMesh, mover: moverMesh, people: peopleMesh, scene, renderer, camera, sun });   // for QA: the meshes, to time what each costs
+if (Q.get('probe') === '1') window.__follow = () => { const v = camera.position.clone().sub(controls.target); return { elev: +(90 - Math.acos(v.y / v.length()) * 180 / Math.PI).toFixed(1), dist: +v.length().toFixed(1), who: followed && followed.name, swing: !!swing, glide: !!glide, raised, sight: Object.assign({}, sightLog) }; };   // for QA: how high the follow camera looks from, in degrees over the street
+if (Q.get('probe') === '1') window.__people = { actors, look, controls };   // for QA: the people, and the eye put on any spot, for a picture of one figure
+if (Q.get('probe') === '1') window.__redraw = async () => { const t = performance.now(); await loadMap(); return Object.assign({ all: Math.round(performance.now() - t) }, window.__rebuild); };   // for QA: one redraw of the map, timed
+if (Q.get('probe') === '1') window.__light = () => ({ day: +DAYP.toFixed(3), turn: state && state.turn, season: seasonNow, rain: +RAIN.toFixed(3), wet: +WET.toFixed(3), sunset: +SUNSET.toFixed(3), step: sunStep, night: +NIGHT.toFixed(3), sky: '#' + scene.background.getHexString(), sun: '#' + sun.color.getHexString(), power: +sun.intensity.toFixed(3) });   // for QA: the light this moment
+if (Q.get('probe') === '1') window.__seen = () => {                  // for QA: is the followed one hidden, by three's own ray test on the drawn meshes (not the grid above)
+  if (!follow || !followed || !cityMesh) return null;
+  const rc = new THREE.Raycaster(), o = camera.position, cut = [];
+  for (const f of [0.92, 0.6]) {
+    const d = new THREE.Vector3(followed.x, followed.g.userData.top * f, followed.z).sub(o), L = d.length();
+    rc.set(o, d.normalize()); rc.far = Math.max(0, L - 0.05);
+    cut.push(rc.intersectObjects(moverMesh ? [cityMesh, moverMesh] : [cityMesh], false).length > 0);
+  }
+  return { hidden: cut[0] && cut[1], mine: !inSight(camera.position, followed), crowded: !eyeRoom(camera.position, (((VOX.camera || {}).sight || {}).room) || 1.5), glide: !!glide, swing: !!swing, hand: handOn, name: followed.name };   // crowded: the page's own test, not three's
+};
+function keepInSight(dt, now) {
+  const S = (VOX.camera || {}).sight || {}, T = controls.target;
+  if (SIGHT_OFF) return;
+  if (swing) {                                                       // under way: round the person, at the same distance
+    const u = Math.min(1, (now - swing.t0) / swing.dur), e = u * u * (3 - 2 * u), th = swing.th0 + swing.dth * e, ph = swing.ph0 + swing.dph * e;
+    camera.position.set(T.x + swing.r * Math.sin(ph) * Math.sin(th), T.y + swing.r * Math.cos(ph), T.z + swing.r * Math.sin(ph) * Math.cos(th));
+    if (u >= 1) { swing = null; sightRest = now + (S.rest_s == null ? 1.5 : S.rest_s) * 1000; }
+    return;
+  }
+  if (glide || handOn || SHOT || now < sightRest) { hiddenFor = 0; return; }
+  sightLog.checks++;
+  const room = S.room == null ? 1.5 : S.room;
+  if (inSight(camera.position, followed) && eyeRoom(camera.position, room)) { hiddenFor = 0; settle(dt, now, S, T, room); return; }
+  sightLog.hidden++; clearFor = 0;
+  if ((hiddenFor += dt) < (S.wait_s == null ? 0.3 : S.wait_s)) return;
+  hiddenFor = 0;
+  vOff.subVectors(camera.position, T);
+  const r = vOff.length(), th0 = Math.atan2(vOff.x, vOff.z), ph0 = Math.acos(Math.max(-1, Math.min(1, vOff.y / r))), rad = Math.PI / 180;
+  const turns = [0, ...(S.turns || [25, 50, 75, 100, 130, 160, 180])], rises = S.rises || [0, 10, 20, 30, 45];
+  const tries = [];
+  for (const t of turns) for (const s of t ? [1, -1] : [1]) for (const up of rises) if (t || up) tries.push([s * t * rad, -up * rad, t + 1.5 * up]);   // a turn costs its degrees, a rise half again: the street view is kept if it can be
+  tries.sort((p, q) => p[2] - q[2]);
+  for (const [dth, dph] of tries) {
+    const ph = Math.max(0.2, Math.min(controls.maxPolarAngle, ph0 + dph)), th = th0 + dth;
+    vEye.set(T.x + r * Math.sin(ph) * Math.sin(th), T.y + r * Math.cos(ph), T.z + r * Math.sin(ph) * Math.cos(th));
+    if (!inSight(vEye, followed) || !eyeRoom(vEye, room)) continue;   // the person seen, and room round the eye (an eye inside a wall sees nobody: both lines start in it)
+    swing = { t0: now, dur: (S.swing_s == null ? 0.9 : S.swing_s) * 1000, r, th0, ph0, dth, dph: ph - ph0 };
+    sightLog.swings++; if (ph < ph0 - 1e-3) raised = true;   // a rise is given back once the street view is clear again (settle)
+    return;
+  }
+  sightLog.fails++; sightRest = now + (S.rest_s == null ? 1.5 : S.rest_s) * 1000;   // nowhere clear (under a porch, say): leave it and look again later
+}
+/* The eye comes back down (studio QA of B5, 2026-12-18, finding 1: every rise was kept, and in four minutes the eye
+   climbed from 26 to about 56 degrees over the street). After a swing that rose, once the person has been in clear
+   sight for camera.sight.settle_s, the eye swings back down round the person to the street view's angle
+   (camera.height), or halfway if only that is clear, over sight.settle_swing_s. The hand's own angle is kept. */
+function settle(dt, now, S, T, room) {
+  if (!raised) return;
+  const ch = (VOX.camera || {}).height == null ? 0.7 : VOX.camera.height, home = Math.acos(ch / Math.hypot(1, ch, 1));
+  vOff.subVectors(camera.position, T);
+  const r = vOff.length(), th0 = Math.atan2(vOff.x, vOff.z), ph0 = Math.acos(Math.max(-1, Math.min(1, vOff.y / r)));
+  if (ph0 >= home - 0.03) { raised = false; clearFor = 0; return; }
+  if ((clearFor += dt) < (S.settle_s == null ? 3 : S.settle_s)) return;
+  clearFor = 0;
+  for (const f of [1, 0.5]) {
+    const ph = Math.min(controls.maxPolarAngle, ph0 + (home - ph0) * f);
+    vEye.set(T.x + r * Math.sin(ph) * Math.sin(th0), T.y + r * Math.cos(ph), T.z + r * Math.sin(ph) * Math.cos(th0));
+    if (!inSight(vEye, followed) || !eyeRoom(vEye, room)) continue;
+    swing = { t0: now, dur: (S.settle_swing_s == null ? 2 : S.settle_swing_s) * 1000, r, th0, ph0, dth: 0, dph: ph - ph0 };
+    sightLog.settles++;
+    return;
+  }
+  sightRest = now + (S.rest_s == null ? 1.5 : S.rest_s) * 1000;
 }
 /* Day light from the turn's season (plan step 2.5): light.seasons in studio/voxels.json gives each season its sky, haze,
    sun and strengths; the light eases to them. The sun does not move, so the city's shadow is not drawn again. */
-const lightGoal = { skyLight: new THREE.Color(), sky: new THREE.Color(), fog: new THREE.Color(), sun: new THREE.Color(), ambient: new THREE.Color(), sunPower: 2.2, skyPower: 1.1, on: false };
+const lightGoal = { skyLight: new THREE.Color(), sky: new THREE.Color(), fog: new THREE.Color(), sun: new THREE.Color(), ambient: new THREE.Color(), sunPower: 2.2, skyPower: 1.1, fogNear: 260, fogFar: 900, on: false };
 let seasonNow = '', seasonForced = '', seasonRainy = false, squalls = [];
 function pickLight(at_once) {                                      // the rainy light in the rainy season, and under a squall in any season
   const key = seasonForced || (seasonRainy || RAIN > ((VOX.weather || {}).rain || {}).grey_from ? 'rainy' : 'dry');
@@ -1626,7 +2368,7 @@ function updateWeather(dt, now) {
   const Wd = VOX.weather || {}, R = Wd.rain || {}, V = Wd.waves || {};
   WIND = SHOT ? 0.5 : windAt(now);                                  // a fixed shot has a fixed wind
   const p = DAYP = DAY_FORCED != null ? Math.max(0, Math.min(1, +DAY_FORCED || 0)) : (SHOT ? 0.4 : paused ? DAYP : Math.min(1, (now - turnStart) / (SPEED * 1000)));   // a pause keeps the hour it was (it flashed to midday: studio QA)
-  const rainGoal = RAIN_FORCED != null ? Math.max(0, Math.min(1, +RAIN_FORCED || 0)) : (SHOT ? 0 : rainAt(p));
+  const rainGoal = RAIN_FORCED != null ? Math.max(0, Math.min(1, +RAIN_FORCED || 0)) : (SHOT || !FX ? 0 : rainAt(p));   // fx=0: no rain unless forced
   RAIN = RAIN_FORCED != null || SHOT ? rainGoal : RAIN + (rainGoal - RAIN) * Math.min(1, dt / (R.build_s || 2.5));   // a squall builds and dies over a few seconds, so the streets empty one by one (it came in a third of a second: studio QA, 2026-12-16)
   pickLight(false);
   rainMesh.visible = RAIN > 0.01;
@@ -1658,22 +2400,29 @@ function setSeason(n, at_once) {
   const L = VOX.light, S = ((L.seasons || {})[String(n)]) || {};
   seasonNow = n;
   lightGoal.sky.set(S.sky || L.sky); lightGoal.skyLight.set(S.sky_light || S.sky || L.sky); lightGoal.fog.set(S.fog || L.fog); lightGoal.sun.set(S.sun || L.sun); lightGoal.ambient.set(S.ambient || L.ambient);
-  lightGoal.sunPower = S.sun_power == null ? 2.2 : S.sun_power; lightGoal.skyPower = S.sky_power == null ? 1.1 : S.sky_power; lightGoal.on = true;
+  lightGoal.sunPower = S.sun_power == null ? 2.2 : S.sun_power; lightGoal.skyPower = S.sky_power == null ? 1.1 : S.sky_power;
+  lightGoal.fogNear = S.fog_near == null ? 260 : S.fog_near; lightGoal.fogFar = S.fog_far == null ? 900 : S.fog_far;   // where the haze starts and where it hides everything, in tiles from the eye: nearer under a rainy sky
+  lightGoal.on = true;
   if (at_once) easeLight(1);
 }
-const dayNow = { skyLight: new THREE.Color(), sky: new THREE.Color(), fog: new THREE.Color(), sun: new THREE.Color(), ambient: new THREE.Color(), sunPower: 2.2, skyPower: 1.1, on: false };
+const dayNow = { skyLight: new THREE.Color(), sky: new THREE.Color(), fog: new THREE.Color(), sun: new THREE.Color(), ambient: new THREE.Color(), sunPower: 2.2, skyPower: 1.1, fogNear: 260, fogFar: 900, on: false };
 const nightCol = { sky: new THREE.Color(), fog: new THREE.Color(), sun: new THREE.Color(), ambient: new THREE.Color() };
 function easeLight(k) {                                             // the day's light eases to the season's; the night is laid over it by how dark it is (NIGHT, 0..1)
   if (!lightGoal.on) return;
   if (!dayNow.on) { k = 1; dayNow.on = true; }
   dayNow.sky.lerp(lightGoal.sky, k); dayNow.skyLight.lerp(lightGoal.skyLight, k); dayNow.fog.lerp(lightGoal.fog, k); dayNow.sun.lerp(lightGoal.sun, k); dayNow.ambient.lerp(lightGoal.ambient, k);
   dayNow.sunPower += (lightGoal.sunPower - dayNow.sunPower) * k; dayNow.skyPower += (lightGoal.skyPower - dayNow.skyPower) * k;
+  dayNow.fogNear += (lightGoal.fogNear - dayNow.fogNear) * k; dayNow.fogFar += (lightGoal.fogFar - dayNow.fogFar) * k;
+  if (scene.fog) { scene.fog.near = dayNow.fogNear; scene.fog.far = dayNow.fogFar; }
   const N = (VOX.weather || {}).night || {}, n = NIGHT;
   nightCol.sky.set(N.sky || '#0b1030'); nightCol.fog.set(N.fog || '#0d1330'); nightCol.sun.set(N.moon || '#8fa4d8'); nightCol.ambient.set(N.ambient || '#1a2038');
   scene.background.copy(dayNow.sky).lerp(nightCol.sky, n); if (scene.fog) scene.fog.color.copy(dayNow.fog).lerp(nightCol.fog, n);
-  sun.color.copy(dayNow.sun).lerp(nightCol.sun, n); hemi.color.copy(dayNow.skyLight).lerp(nightCol.sun, n);   // 'sky_light': what the sky throws down, which is the colour of every shadow on the ground; the sky's own blue made them green-grey (studio QA, 2026-12-16)
+  const SS = (VOX.light || {}).sunset || {}, warm = SUNSET * (seasonNow === 'rainy' ? (SS.rainy == null ? 0.4 : SS.rainy) : 1);   // the evening's warm low sun, less of it under an overcast sky
+  sunsetCol.set(SS.sun || '#ffb36b');
+  sun.color.copy(dayNow.sun).lerp(sunsetCol, warm).lerp(nightCol.sun, n); hemi.color.copy(dayNow.skyLight).lerp(nightCol.sun, n);   // 'sky_light': what the sky throws down, which is the colour of every shadow on the ground; the sky's own blue made them green-grey (studio QA, 2026-12-16)
   hemi.groundColor.copy(dayNow.ambient).lerp(nightCol.ambient, n);
-  sun.intensity = dayNow.sunPower + ((N.moon_power == null ? 0.45 : N.moon_power) - dayNow.sunPower) * n;
+  const dayPower = dayNow.sunPower * (1 - (1 - (SS.power_share == null ? 0.8 : SS.power_share)) * warm);   // a share of the day's sun: a fixed figure brightened the overcast evening (0.80 to 1.12)
+  sun.intensity = dayPower + ((N.moon_power == null ? 0.45 : N.moon_power) - dayPower) * n;
   hemi.intensity = dayNow.skyPower + ((N.sky_power == null ? 0.5 : N.sky_power) - dayNow.skyPower) * n;
 }
 /* Night (the 2D view's, docs/FX_PLAN.md stage 4): over the last part of the turn's day the light goes to a blue
@@ -1684,14 +2433,29 @@ function stallsMid() {
   if (stallsRev !== MAP.rev) { const S = (MAP.placements || []).filter(p => /^puesto/.test(p.sprite)); stallsRev = MAP.rev; stallsAt = S.length ? [S.reduce((a, p) => a + p.c + p.w / 2, 0) / S.length, S.reduce((a, p) => a + p.r + p.d / 2, 0) / S.length] : null; }
   return stallsAt;
 }
+function sideOf(x, z) {                                             // on which side of the picture a spot lies, -1 left .. 1 right; behind the eye, the other way round
+  v3.set(x, 0, z).project(camera);
+  return Math.max(-1, Math.min(1, v3.z > 1 ? -v3.x : v3.x));
+}
+function placeAt(k) {                                                // where a sound's place is, in the world: the dock, the stalls' middle, the ship that salutes
+  if (k === 'ship' && saluteShip) return [saluteShip.x + 0.5, saluteShip.y + 0.5];
+  if (k === 'market') { const st = stallsMid(); if (st) return st; }
+  const q = (MAP.landmarks || {})[k === 'market' ? 'market' : 'dock'];
+  return q ? [q[0] * VS, q[1] * VS] : null;
+}
+function saluteOnly() {                                             // fx=0 with boats=1: the salute keeps its place; the short sounds are heard as before places
+  const p = placeNear(), o = { salute: p.salute, salutePan: p.salutePan };
+  window.__sound.near = o; return o;
+}
 function placeNear() {                                              // for the sound (the 2D view's rule): how near what the eye looks at is to the harbour and to the market, 0..1, fainter from high up, and on which side of the picture each lies
-  const lm = MAP.landmarks || {}, dist = camera.position.distanceTo(controls.target), vw = Math.max(12, dist * 1.2), zf = Math.max(0.3, Math.min(1, 1 - (dist - 30) / 220)), out = {};
-  for (const [k, key] of [['harbour', 'dock'], ['market', 'market']]) {
-    const st = k === 'market' ? stallsMid() : null, q = lm[key]; if (!q && !st) { out[k] = 0; out[k + 'Pan'] = 0; continue; }
-    const x = st ? st[0] : q[0] * VS, z = st ? st[1] : q[1] * VS;   // the market is where the stalls stand (the 2D view's rule), else the map's mark
-    out[k] = zf * Math.max(0, Math.min(1, 1.25 - Math.hypot(x - controls.target.x, z - controls.target.z) / (vw * 0.55)));
-    out[k + 'Pan'] = Math.max(-1, Math.min(1, v3.set(x, 0, z).project(camera).x));
+  const dist = camera.position.distanceTo(controls.target), vw = Math.max(12, dist * 1.2), zf = Math.max(0.3, Math.min(1, 1 - (dist - 30) / 220)), out = {};
+  const near = q => zf * Math.max(0, Math.min(1, 1.25 - Math.hypot(q[0] - controls.target.x, q[1] - controls.target.z) / (vw * 0.55)));
+  for (const k of ['harbour', 'market']) {
+    const q = placeAt(k);                                            // the market is where the stalls stand (the 2D view's rule), else the map's mark
+    out[k] = q ? near(q) : 0; out[k + 'Pan'] = q ? sideOf(q[0], q[1]) : 0;
   }
+  const s = saluteShip ? placeAt('ship') : null;                     // the salute comes from the ship that fires it (A6)
+  out.salute = s ? near(s) : null; out.salutePan = s ? sideOf(s[0], s[1]) : null;
   return out;
 }
 const DAY_FORCED = Q.get('day');
@@ -1709,24 +2473,733 @@ function updateMovers(now, still) {                                 // ships rid
   }
   moverMesh.instanceMatrix.needsUpdate = true;
 }
-function updateSplashes(now) {                                      // where the rain lands: a small pale square that opens and is gone, on the ground and on the sea
+/* Smoke and crews (docs/VISTA_PLAN.md, A3; the rules are those of the isometric page, docs/FX_PLAN.md stage 2).
+   Smoke rises from the houses the server lists each turn as having made something over a fire: from the roof of a
+   building of that trade if one stands near the house, else of the nearest roofed building; never from a ruin, a
+   shell or a works. On the 1586 layer the burnt town smoulders for its first turns, with embers under the ash. At
+   a works the server lists as busy (a turn of work paid, its materials in hand) there is dust at its foot and now
+   and then a hammer's blow on the frame, a flash and a few pale chips; by day only, and not in a squall. All of it
+   is small blocks, like the rest of the town: a puff grows as it rises and shrinks away at the end. ?smoke=0: none.
+   Numbers and colours in voxels.json, weather.smoke. */
+const FXS = fxOn('smoke');
+const SMOKE_BY = {                                       // a building of the right trade, if one is near the house
+  bread: ['panaderia'], molasses: ['trapiche'], rum: ['destileria'], quina_extract: ['botica'],
+  smoked_fish: ['ahumadero', 'saladero', 'pesquera'], cured_meat: ['ahumadero', 'matadero'], sausages: ['ahumadero', 'matadero'],
+  iron_ingots: ['fundicion'], tools: ['fundicion', 'taller'], gold_bar: ['fundicion', 'casa_moneda'], gold_coin: ['casa_moneda', 'fundicion'],
+};
+const NO_CHIMNEY = /^(muralla|baluarte|puerta|garita|torreon|castillo|iglesia|catedral|convento|fuente|pozo|cruz|rollo|puesto|barriles|cajas|fardos|sacos|ancla|canon|bateria|grua|cabria|muelle|farol|cerca|empalizada|solar|escombros|materiales|piedras|andamio|ruina|obra|boca|trinchera|tinas|secadero|horca|carreta|palma|arbusto|ceiba|cuartel|hospital|aduana|cabildo|palacio|casa_gobierno|mercado|tinglado|galeon|galera|balandra|bote|canoa|patache|barca|barco)/;
+let fxMesh = null, emberMesh = null, smokeSrc = [], workSites = [], fxWarm = false, fxSeed = 12345;
+const puffs = [], bits = [], fxCol = new THREE.Color();
+const fxRand = () => (fxSeed = (fxSeed * 1664525 + 1013904223) >>> 0) / 4294967296;   // its own run of numbers, so a fixed picture comes out the same each time
+function topOf(p) {                                                  // the highest block standing on a building's plot: where its smoke leaves it, where the frame is being raised
+  if (p.fxTop) return p.fxTop;
+  let best = null;
+  for (const b of boxes) {
+    const x = (b[0] + b[3]) / 2, z = (b[2] + b[5]) / 2;
+    if (x < p.c || x > p.c + p.w || z < p.r || z > p.r + p.d) continue;
+    if (!best || b[4] > best[1]) best = [x, b[4], z];
+  }
+  return (p.fxTop = best || [p.c + p.w / 2, 1, p.r + p.d / 2]);
+}
+function standsAt(x, z) {                                            // the top of whatever is built over one spot (the ground if nothing is): ash and embers sit on something, never in the air (Daniel, 2026-12-17: "cathedral has embers floating")
+  let y = 0;
+  for (const b of boxes) if (x >= b[0] && x <= b[3] && z >= b[2] && z <= b[5] && b[4] > y) y = b[4];
+  return y;
+}
+function chimneyFor(c, r, good, taken) {
+  const want = SMOKE_BY[good] || [], near = ((VOX.weather || {}).smoke || {}).near || 14;
+  let best = null, bs = 1e9;
+  for (const p of MAP.placements || []) {
+    const sp = SPR[p.sprite];
+    if (!sp || sp.kind === 'people' || p.ship || sp.kind === 'ships' || taken.has(p)) continue;
+    if (p.stage && p.stage !== 'descuidada') continue;               // no fire in a ruin, a shell or a frame still being raised
+    const d = Math.abs(p.c + p.w - c) + Math.abs(p.r + p.d - r), fits = want.some(w => p.sprite.startsWith(w));
+    if (d > near * (fits ? 3 : 2)) continue;                         // a bakery a street further off still wins over a house next door
+    if (!fits && NO_CHIMNEY.test(p.sprite)) continue;
+    const score = d - (fits ? near : 0);
+    if (score < bs) { bs = score; best = p; }
+  }
+  return best;
+}
+/* The plumes and the crews are worked out a little at a time (studio QA of C2, finding 1: placed in one frame after a
+   1586 redraw it held the picture 20 to 127 ms): fxMaker yields between pieces; setFx runs it through at once (fixed
+   pictures), spreadFx over frames, about fx_frame_ms of work each, and puts the new lists in only when done. */
+function setFx(s) { const it = fxMaker(s); while (!it.next().done); }
+let fxRun = 0;
+async function spreadFx(s) {
+  if (SHOT || SHEET) return setFx(s);
+  const mine = ++fxRun, it = fxMaker(s), budget = ((VOX.weather || {}).smoke || {}).fx_frame_ms || 5;
+  let ms = 0;
+  for (;;) {
+    const t = performance.now(); let done = false;
+    while (!(done = it.next().done) && performance.now() - t < budget);
+    ms += performance.now() - t;
+    if (done || mine !== fxRun) { if (window.__rebuild) window.__rebuild.fx = Math.round(ms); return; }   // a newer turn's run takes over
+    await new Promise(r => requestAnimationFrame(r));
+  }
+}
+function* fxMaker(s) {
+  const K = (VOX.weather || {}).smoke || {};
+  const old = new Map(workSites.map(w => [w.key, w])), had = new Map(smokeSrc.map(q => [q.key, q.acc]));
+  const smokeSrcN = [], workSitesN = [];
+  if (!FXS || SHEET || !MAP || !s) { smokeSrc = smokeSrcN; workSites = workSitesN; return; }
+  const taken = new Set();
+  for (const sm of s.smoke || []) {
+    yield;
+    const a = actors.get(sm.name);
+    if (!a || !a.home) continue;
+    const p = chimneyFor(a.home[0], a.home[1], sm.good, taken);
+    if (!p) continue;                                                // no roof near (a kiln out in the fields): no smoke from bare ground
+    taken.add(p);
+    const t = topOf(p), key = 'c' + p.c + ',' + p.r;
+    smokeSrcN.push({ key, x: t[0], y: t[1], z: t[2], n: sm.n || 0.5, tone: sm.tone === 'pale' ? 'pale' : 'dark', acc: had.has(key) ? had.get(key) : fxRand() });
+  }
+  const left = s.year ? Math.max(0, 1 - (Math.max(1, s.turn || 0) - 1) / (K.smoulder_turns || 4)) : 0;   // the 1586 fire, dying down
+  if (left > 0) {
+    let k = 0;
+    for (const p of MAP.placements || []) {
+      if (p.stage !== 'chamuscada' && p.stage !== 'en_ruinas') continue;
+      yield;
+      const big = p.w * p.d >= 20;                                   // a church or a great house: it always smokes, from several places
+      if ((!big && (hash('ash' + p.c + ',' + p.r) % 100) >= (K.smoulder_share == null ? 45 : K.smoulder_share * 100)) || k >= (K.smoulder_max || 110)) continue;
+      const m = big ? Math.min(3, 1 + Math.floor(p.w * p.d / 30)) : 1, t = topOf(p);
+      for (let j = 0; j < m; j++, k++) {
+        const f = m > 1 ? 0.25 + 0.5 * j / (m - 1) : 0.5, key = 'a' + p.c + ',' + p.r + ',' + j;
+        const sx = m > 1 ? p.c + p.w * f : t[0], sz = m > 1 ? p.r + p.d * (1 - f) : t[2];
+        smokeSrcN.push({ key, x: sx, y: m > 1 ? standsAt(sx, sz) : t[1], z: sz, n: 0.35 + 0.4 * left, tone: 'ash', smoulder: true, glow: left, acc: had.has(key) ? had.get(key) : fxRand() });
+      }
+    }
+  }
+  const want = new Set((s.works_busy || []).map(([c, r, w, d]) => (c + w) + ',' + (r + d)));
+  for (const p of MAP.placements || []) {                            // a site still at work keeps its count from one turn to the next
+    const key = (p.c + p.w) + ',' + (p.r + p.d);
+    if (p.stage !== 'en_obra' || !want.has(key)) continue;
+    const prev = old.get(key);
+    workSitesN.push(prev ? Object.assign(prev, { p, top: topOf(p) }) : { key, p, top: topOf(p), dust: fxRand(), blow: 0.5 + 2.5 * fxRand() });
+  }
+  smokeSrc = smokeSrcN; workSites = workSitesN;
+}
+function stepFx(dt, now) {
+  const K = (VOX.weather || {}).smoke || {}, max = K.max || 900, ashMax = K.ash_max || 700, drift = (K.drift == null ? 0.25 : K.drift) + (K.drift_wind == null ? 0.9 : K.drift_wind) * WIND;
+  const size = K.size == null ? 1 : K.size, rise = K.rise == null ? 0.8 : K.rise;
+  const reach = Math.max(45, camera.position.distanceTo(controls.target) * 1.1), tx = controls.target.x, tz = controls.target.z;
+  for (const s of smokeSrc) {
+    if (s.smoulder && Math.abs(s.x - tx) + Math.abs(s.z - tz) > reach * 1.4) continue;   // a ruin far from what the eye looks at puffs nothing, so those in view have their share
+    s.acc += dt * (s.smoulder ? 2 + 2.5 * s.n : 1.2 + 3 * s.n);      // ash comes thick and low: a ruin smokes all over, a chimney in a line
+    while (s.acc >= 1 && puffs.length < (s.smoulder ? ashMax : max + ashMax)) {
+      s.acc -= 1;
+      puffs.push({ x: s.x + (fxRand() - 0.5) * 0.08, y: s.y, z: s.z + (fxRand() - 0.5) * 0.08, age: 0, life: (s.smoulder ? 6 : 7) + 5 * s.n + fxRand() * 2,
+        r0: (0.08 + 0.04 * s.n) * size, r1: ((s.smoulder ? 0.22 : 0.26) + (s.smoulder ? 0.22 : 0.28) * s.n) * (0.8 + 0.4 * fxRand()) * size, tone: s.tone,
+        vx: (fxRand() - 0.5) * 0.25, vz: (fxRand() - 0.5) * 0.25, rise: rise * (s.smoulder ? 0.55 + 0.4 * fxRand() : 1 + 0.45 * fxRand()), wob: fxRand() * 6.28 });
+    }
+    if (s.acc > 1) s.acc = 1;
+  }
+  for (let i = puffs.length - 1; i >= 0; i--) {
+    const q = puffs[i]; q.age += dt;
+    const k = q.age / q.life;
+    if (k >= 1) { puffs[i] = puffs[puffs.length - 1]; puffs.pop(); continue; }
+    q.y += dt * q.rise * (1 - 0.5 * k);                              // it rises, slower as it cools
+    q.x += dt * (drift * (0.25 + k) + q.vx * k) + Math.sin(now / 700 + q.wob) * dt * 0.08; q.z += dt * (drift * 0.4 * (0.25 + k) + q.vz * k);
+  }
+  const day = DAYP > 0.08 && DAYP < 0.82 && RAIN < 0.35, W = K.works || {}, cap = W.max || 620;   // crews stop at dusk and for a squall
+  for (const w of workSites) {
+    if (!day) continue;
+    const p = w.p;
+    w.dust += dt * (W.dust_rate == null ? 2.6 : W.dust_rate);
+    while (w.dust >= 1 && bits.length < cap) {
+      w.dust -= 1;
+      const front = fxRand() < p.w / (p.w + p.d), u = 0.1 + 0.8 * fxRand();   // at its foot, on the two sides the eye sees
+      bits.push({ x: front ? p.c + p.w * u : p.c + p.w + 0.05, y: 0.06, z: front ? p.r + p.d + 0.05 : p.r + p.d * u, vx: (fxRand() - 0.5) * 0.25 + drift * 0.5, vy: 0.1 + 0.08 * fxRand(), vz: (fxRand() - 0.5) * 0.25, g: 0,
+        age: 0, life: 2.5 + 2 * fxRand(), r0: 0.08, r1: 0.24 + 0.16 * fxRand(), tone: 'dust' });
+    }
+    if (w.dust > 1) w.dust = 1;
+    w.blow -= dt;
+    if (w.blow <= 0 && bits.length < cap - 8) {                      // a blow of the hammer somewhere on the frame
+      w.blow = 0.8 + 1.2 * fxRand();
+      const x = p.c + p.w * (0.15 + 0.7 * fxRand()), z = p.r + p.d * (0.15 + 0.7 * fxRand()), y = w.top[1] * (0.6 + 0.4 * fxRand());
+      bits.push({ x, y, z, vx: 0, vy: 0, vz: 0, g: 0, age: 0, life: 0.15, r0: 0.2, r1: 0.2, tone: 'flash' });
+      for (let n = 4 + Math.floor(3 * fxRand()), j = 0; j < n; j++)
+        bits.push({ x, y, z, vx: (fxRand() - 0.5) * 1.3, vy: 0.7 + 0.9 * fxRand(), vz: (fxRand() - 0.5) * 1.3, g: 3.2, age: 0, life: 0.9 + 0.4 * fxRand(), r0: 0.06, r1: 0.06, tone: 'chip' + (j % 3) });
+    }
+  }
+  for (let i = bits.length - 1; i >= 0; i--) {
+    const q = bits[i]; q.age += dt;
+    if (q.age >= q.life) { bits[i] = bits[bits.length - 1]; bits.pop(); continue; }
+    if (q.drag) { const f = Math.exp(-q.drag * dt); q.vx = q.wx + (q.vx - q.wx) * f; q.vz = q.wz + (q.vz - q.wz) * f; }   // a gun's smoke bursts out, then hangs and goes with the wind
+    q.vy -= q.g * dt; q.x += q.vx * dt; q.y = Math.max(0.03, q.y + q.vy * dt); q.z += q.vz * dt;
+  }
+}
+function updateFx(dt, now) {
+  if (SHEET || (!FXS && !bits.length && !(fxMesh && fxMesh.count))) return;   // with smoke=0 the chimneys and crews have no sources (setFx), but a salute's gun smoke still draws (studio QA, 2026-12-17)
+  const K = (VOX.weather || {}).smoke || {}, cap = (K.max || 900) + (K.ash_max || 700) + ((K.works || {}).max || 620);
+  if (!fxMesh) {
+    fxMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ transparent: true, opacity: K.opacity == null ? 0.62 : K.opacity, depthWrite: false }), cap);
+    fxMesh.frustumCulled = false; fxMesh.setColorAt(0, fxCol.set('#ffffff')); fxMesh.count = 0; scene.add(fxMesh);   // the colours are made before the first frame, or the shader is built without them and every block is white
+    emberMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: K.ember || '#ff8a3a', fog: false }), 130);
+    emberMesh.frustumCulled = false; emberMesh.count = 0; scene.add(emberMesh);
+  }
+  if (!SHOT) stepFx(dt, now);
+  else if (!fxWarm && smokeSrc.length + workSites.length) { fxWarm = true; for (let i = 0; i < 160; i++) stepFx(0.1, i * 100); }   // a fixed picture is paused: the plumes are grown once, then held
+  const C = K.colours || {}, col = { dark: C.dark || '#4c4644', pale: C.pale || '#b8babf', ash: C.ash || '#807a76', dust: C.dust || '#e2d4b6', flash: C.flash || '#fffdf0', chip0: '#f3e2b4', chip1: '#e6c98e', chip2: '#fff3d0', gun: C.gun || '#ecebe5' };
+  let n = 0;
+  for (const q of puffs) {
+    if (n >= cap) break;
+    const k = q.age / q.life, sz = Math.max(0.001, (q.r0 + (q.r1 - q.r0) * Math.sqrt(k)) * (k > 0.6 ? (1 - k) / 0.4 : 1));   // no fading by block: it shrinks away
+    vP.set(q.x, q.y + sz / 2, q.z); vS.set(sz, sz, sz); fxMesh.setMatrixAt(n, m4.compose(vP, q0, vS)); fxMesh.setColorAt(n++, fxCol.set(col[q.tone]));
+  }
+  for (const q of bits) {
+    if (n >= cap) break;
+    const k = q.age / q.life, sz = Math.max(0.001, (q.r0 + (q.r1 - q.r0) * Math.sqrt(k)) * ((q.tone === 'dust' || q.tone === 'gun') && k > 0.5 ? (1 - k) / 0.5 : 1));
+    vP.set(q.x, q.y + sz / 2, q.z); vS.set(sz, sz, sz); fxMesh.setMatrixAt(n, m4.compose(vP, q0, vS)); fxMesh.setColorAt(n++, fxCol.set(col[q.tone] || col.dust));
+  }
+  fxMesh.count = n; fxMesh.instanceMatrix.needsUpdate = true; if (fxMesh.instanceColor) fxMesh.instanceColor.needsUpdate = true;
+  fxMesh.material.color.setScalar(1 - 0.6 * NIGHT);                  // unlit, so the night has to be told to it
+  let e = 0;
+  if (camera.position.distanceTo(controls.target) < (K.ember_far || 170)) for (const s of smokeSrc) {   // embers under the ash, flickering; from far off too small to see
+    if (!s.glow || e >= 130) continue;
+    const f = Math.max(0.05, s.glow * (0.6 + 0.4 * Math.sin(now / 180 + s.z * 3.7) * Math.sin(now / 470 + s.x))), sz = (K.ember_size || 0.22) * f;
+    vP.set(s.x, s.y + sz * 0.3, s.z); vS.set(sz * 1.6, sz * 0.6, sz * 1.6); emberMesh.setMatrixAt(e++, m4.compose(vP, q0, vS));   // lying on what it burns (the call had slipped into this comment: no ember was ever drawn, studio QA 2026-12-17)
+  }
+  emberMesh.count = e; emberMesh.instanceMatrix.needsUpdate = true;
+  window.__fx = { puffs: n, embers: e, smouldering: smokeSrc.filter(q => q.glow).length };   // for tools and QA; changes nothing
+}
+function updateSplashes(now) {                                      // where the rain lands: on the ground a small pale square that opens and is gone; on the sea a ring that opens and fades (A5)
   const R = (VOX.weather || {}).rain || {}, want = R.splashes == null ? 500 : R.splashes;
   if (!splashMesh) {
     for (let k = 0; k < want; k++) splashes.push([Math.random(), Math.random(), Math.random(), 0.7 + Math.random() * 0.6]);
     splashMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.01, 1), new THREE.MeshBasicMaterial({ color: R.color || '#dfe8f2', transparent: true, opacity: 0.45, depthWrite: false }), Math.max(1, want));
     splashMesh.frustumCulled = false; scene.add(splashMesh);
+    ringMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.01, 1), new THREE.MeshBasicMaterial({ color: R.color || '#dfe8f2', transparent: true, opacity: 0.45, depthWrite: false }), Math.max(1, want * 4));
+    ringMesh.frustumCulled = false; scene.add(ringMesh);
   }
-  splashMesh.visible = RAIN > 0.05; splashMesh.material.opacity = 0.45 * (1 - 0.75 * NIGHT);
+  splashMesh.visible = ringMesh.visible = RAIN > 0.05; splashMesh.material.opacity = 0.45 * (1 - 0.75 * NIGHT); ringMesh.material.opacity = (R.ring_opacity == null ? 0.55 : R.ring_opacity) * (1 - 0.75 * NIGHT);
   if (!splashMesh.visible) return;
   const show = Math.max(1, Math.floor(splashes.length * RAIN)), dist = camera.position.distanceTo(controls.target), S = Math.max(10, Math.min(90, dist * 1.1)), gx = controls.target.x, gz = controls.target.z;
-  const sea = (VOX.ground['0'] || [0, -1])[1] * B + 0.014, size = (R.splash == null ? 0.16 : R.splash) * Math.max(1, S / 40);
+  const sea = (VOX.ground['0'] || [0, -1])[1] * B + 0.014, size = (R.splash == null ? 0.16 : R.splash) * Math.max(1, S / 40), ring = (R.ring == null ? 0.3 : R.ring) * Math.max(1, S / 40);
+  let n = 0, m = 0;
   for (let i = 0; i < show; i++) {
     const P = splashes[i], u = ((now / 420) * P[3] + P[2]) % 1, x = gx + ((P[0] * S - gx) % S + S) % S - S / 2, z = gz + ((P[1] * S - gz) % S + S) % S - S / 2;
-    const wet = x < 0 || z < 0 || x >= COLS || z >= ROWS || tileAt(Math.floor(x), Math.floor(z)) === T.WATER, k = Math.max(0.001, size * u * (1 - u) * 4);
-    vP.set(x, wet ? sea : 0.03, z); vS.set(k, 1, k); splashMesh.setMatrixAt(i, m4.compose(vP, q0, vS));
+    const wet = x < 0 || z < 0 || x >= COLS || z >= ROWS || tileAt(Math.floor(x), Math.floor(z)) === T.WATER;
+    if (wet) {                                                       // a ring of four thin bars, opening, thinning as it goes
+      const h = ring * (0.15 + 0.85 * u), w = Math.max(0.004, ring * 0.16 * (1 - u));
+      for (const [ox, oz, sx, sz] of [[0, -h, 2 * h + w, w], [0, h, 2 * h + w, w], [-h, 0, w, 2 * h], [h, 0, w, 2 * h]]) { vP.set(x + ox, sea, z + oz); vS.set(sx, 1, sz); ringMesh.setMatrixAt(m++, m4.compose(vP, q0, vS)); }
+    } else { const k = Math.max(0.001, size * u * (1 - u) * 4); vP.set(x, 0.03, z); vS.set(k, 1, k); splashMesh.setMatrixAt(n++, m4.compose(vP, q0, vS)); }
   }
-  splashMesh.count = show; splashMesh.instanceMatrix.needsUpdate = true;
+  splashMesh.count = n; splashMesh.instanceMatrix.needsUpdate = true; ringMesh.count = m; ringMesh.instanceMatrix.needsUpdate = true;
 }
+/* Boats (docs/VISTA_PLAN.md, A5; the isometric page's rules, docs/FX_PLAN.md stage 2). A few small boats (two canoes,
+   a fishing boat, a rowing boat) cross the bay near the town from one patch of open water to another and wait
+   between; at dusk and in a squall each goes back to a mooring of its own off the docks and waits there till morning
+   or the rain's end, a lantern lit at its stern by night. On a turn when fleets come home (spectate.py _crowd) a ship
+   sails in from the open sea beyond the map's edge, bow first, to a berth off the docks, a galleon for a big fleet and
+   a patache for a small one; a while later she sails out the way she came. Anything moving leaves a wake that spreads
+   and fades; a squall's drops ring the sea. A boat keeps to open water three tiles off the land, off the piers and
+   the ships moored there, four off a bridge, and off another boat; a ship keeps six off the land and the course in
+   and the berths are kept clear of the small boats' moorings. Only on a plan map. ?boats=0: none; ?ship=1 (or 2): a
+   ship comes in now (in a fixed shot, already at her berth). Numbers in voxels.json weather.boats, colours in ships. */
+const BOATS_ON = fxOn('boats');
+const boatRand = rng(1586);                                          // its own run of numbers: the boats start in the same places every load
+let saluteShip = null, salutePending = null, saluteAsked = 0;   // the ship the salute is from; the one whose ask waits on the ambience
+const gunsDue = [];
+let bay = null, lastShipTurn = null, boatMesh = null, wakeMesh = null, boatLampMesh = null, boatPoolMesh = null, ringMesh = null, boatCheckAt = 0;
+const boats = [], wakes = [];
+const bq = new THREE.Quaternion(), bE = new THREE.Euler(), bV = new THREE.Vector3(), boatCol = new THREE.Color();
+const BK = () => (VOX.weather || {}).boats || {};
+function boatModel(kind, crew) {                                     // boxes in the boat's own frame: x along her length, the bow at +x; y up from the water; z across
+  // One model per kind, for a ship placed on the map and for one that sails, so the two always match (Daniel, 2026-12-17:
+  // "boats look too small compared to previous ones need lots of work"). Sized from the kind's own sprite, as every
+  // building is: its length and beam from ships.kinds (else its footprint), its masts as tall as its sprite.
+  // The look follows the approved art (static/ships/*.png). crew: a man aboard the small boats that are under way.
+  const S = VOX.ships, base = kind === 'galeon_anclado' || kind === 'barco_pirata' ? 'galeon' : kind, sp = SPR[kind] || SPR[base] || {}, fp = sp.footprint || [2, 1];
+  const D = ((S.kinds || {})[base]) || {}, L = D.length || fp[0] * 0.95, W = D.beam || Math.min(1.4, fp[1] * 0.7), fb = D.freeboard || 0.3, dr = 0.18;
+  const top = Math.max(fb + 0.6, sp.h ? heightOf({ scale: 1 }, sp) : 2), h = L / 2, o = [], put = (x0, y0, z0, x1, y1, z1, c, t) => o.push([x0, y0, z0, x1, y1, z1, c, t || 0]);
+  const sides = (x0, x1, y0, y1, w, c, t) => { put(x0, y0, -w, x1, y1, -w + 0.05, c, t); put(x0, y0, w - 0.05, x1, y1, w, c, t); };   // a pair of thin walls along both sides
+  const solid = (c) => {                                             // a ship's hull: fuller above the water, narrowing to the bow in steps, a flat transom
+    put(-h + L * 0.1, -dr, -W * 0.42, h - L * 0.2, fb * 0.45, W * 0.42, c, -0.04);
+    put(-h + L * 0.04, fb * 0.45, -W / 2, h - L * 0.2, fb, W / 2, c);
+    put(h - L * 0.2, -dr * 0.6, -W * 0.36, h - L * 0.1, fb, W * 0.36, c, 0.02);
+    put(h - L * 0.1, 0, -W * 0.18, h, fb * 1.1, W * 0.18, c, 0.04);
+    put(-h, fb * 0.1, -W * 0.45, -h + L * 0.04, fb, W * 0.45, c, -0.02);
+  };
+  const open = (c, pointed) => {                                     // an open boat: a floor, two sides, closed ends (pointed at both for a canoe), the seats across
+    const e = pointed ? L * 0.16 : L * 0.12, t = 0.05;
+    put(-h + e, -dr * 0.6, -W * 0.4, h - e, fb * 0.35, W * 0.4, c, -0.05);
+    put(-h + e, fb * 0.3, -W / 2 + t, h - e, fb * 0.36, W / 2 - t, S.inside || c, 0.02);
+    sides(-h + e, h - e, fb * 0.3, fb, W / 2, c);
+    put(h - e, -dr * 0.4, -W * 0.3, h - e * 0.45, fb, W * 0.3, c, 0.03); put(h - e * 0.45, 0, -W * 0.12, h, fb * 1.15, W * 0.12, c, 0.05);
+    if (pointed) { put(-h + e * 0.45, -dr * 0.4, -W * 0.3, -h + e, fb, W * 0.3, c, 0.03); put(-h, 0, -W * 0.12, -h + e * 0.45, fb * 1.15, W * 0.12, c, 0.05); }
+    else put(-h, 0, -W * 0.36, -h + e, fb, W * 0.36, c, -0.02);
+    put(-h + e, fb - 0.02, -W / 2 - 0.01, h - e, fb + 0.02, -W / 2 + 0.06, c, -0.08); put(-h + e, fb - 0.02, W / 2 - 0.06, h - e, fb + 0.02, W / 2 + 0.01, c, -0.08);   // the gunwale, darker
+  };
+  const seat = (x) => put(x - 0.05, fb * 0.55, -W / 2 + 0.05, x + 0.05, fb * 0.7, W / 2 - 0.05, S.deck, 0.04);
+  const mast = (x, y0, y1, w) => { w = w || 0.045; put(x - w, y0, -w, x + w, y1, w, S.mast); };
+  const yard = (x, y, w) => put(x - 0.025, y, -w, x + 0.025, y + 0.045, w, S.mast, 0.05);
+  const square = (x, y0, y1, w, c) => {                              // a square sail across her, bellied forward, its yard above
+    put(x + 0.04, y0, -w, x + 0.07, y1, w, c || S.sail); put(x + 0.07, y0 + (y1 - y0) * 0.15, -w * 0.7, x + 0.12, y1 - (y1 - y0) * 0.15, w * 0.7, c || S.sail, -0.03);
+    yard(x, y1, w + 0.1);
+  };
+  const furled = (x, y, w) => { put(x - 0.05, y - 0.07, -w, x + 0.05, y, w, S.sail, -0.06); yard(x, y, w + 0.1); };   // a sail rolled up on its yard
+  const lateen = (x0, x1, y0, y1, c) => { const n = 4; for (let k = 0; k < n; k++) { const a = k / n, b = (k + 1) / n; put(x0 + (x1 - x0) * a * 0.55, y0 + (y1 - y0) * a, -0.025, x1 - (x1 - x0) * a * 0.25, y0 + (y1 - y0) * b, 0.025, c || S.sail, -k * 0.015); } };   // a triangle, in steps
+  const person = (x, y, c) => { put(x - 0.07, y, -0.08, x + 0.07, y + 0.2, 0.08, c || S.cloth); put(x - 0.055, y + 0.2, -0.055, x + 0.055, y + 0.3, 0.055, S.skin); };
+  const post = (x, y) => { put(x - 0.02, y, -0.02, x + 0.02, y + 0.3, 0.02, S.mast); return [x, y + 0.35, 0]; };   // a short post, its lantern on top
+  const burgundy = (xm, top, k) => {                                // the Cross of Burgundy at a masthead, as on the governor's houses and the castle (Daniel, 2026-12-18: "need cross burgundy everywhere"; the patache and the balandra too, studio QA of B7, finding 6)
+    put(xm - 0.01, top, -0.01, xm + 0.01, top + 0.1 * k, 0.01, S.mast); const fy = top + 0.08 * k, fh = 0.32 * k;
+    put(xm + 0.01, fy - fh, -0.012, xm + 0.5 * k, fy, 0.012, S.flag || '#f3efe4');                                       // the white field
+    for (let i = 0; i < 6; i++) {                                                                                          // the red saltire, a step at a time down both diagonals
+      const a = xm + 0.03 * k + i * 0.075 * k, h = fh / 6;
+      put(a, fy - (i + 1) * h, -0.016, a + 0.075 * k, fy - i * h, 0.016, S.flag_cross || '#b3262b');
+      put(a, fy - fh + i * h, -0.016, a + 0.075 * k, fy - fh + (i + 1) * h, 0.016, S.flag_cross || '#b3262b');
+    }
+  };
+  let lamp, ship = false;
+  if (base === 'galeon') {
+    ship = true; const furl = kind === 'galeon_anclado', sail = kind === 'barco_pirata' ? (S.sail_dark || '#3a3532') : S.sail;
+    solid(S.hull);
+    put(-h + L * 0.1, fb * 0.5, -W / 2 - 0.012, h - L * 0.2, fb * 0.6, W / 2 + 0.012, S.dark);                          // the wale
+    put(-0.3, fb * 0.72, -W / 2 - 0.014, h - L * 0.2, fb, W / 2 + 0.014, S.red);                                        // the red band forward, as in the art
+    for (let k = 0; k < 5; k++) { const x = -h + L * 0.3 + k * L * 0.12; put(x, fb * 0.25, -W / 2 - 0.02, x + 0.1, fb * 0.38, W / 2 + 0.02, S.dark, -0.05); }   // gunports
+    put(-h + L * 0.04, fb, -W / 2 + 0.05, h - L * 0.18, fb + 0.03, W / 2 - 0.05, S.deck);
+    sides(-h + L * 0.3, h - L * 0.2, fb, fb + 0.12, W / 2, S.hull, 0.03);
+    put(0.35, fb + 0.03, -0.18, 0.7, fb + 0.06, 0.18, S.grate); put(-0.45, fb + 0.03, -0.15, -0.15, fb + 0.06, 0.15, S.grate);   // hatches
+    const c1 = L * 0.3, c2 = L * 0.16, t1 = 0.4, t2 = 0.3;                // the sterncastle in two tiers, grey rails round each
+    put(-h, fb, -W * 0.48, -h + c1, fb + t1, W * 0.48, S.hull, 0.04); put(-h, fb + t1, -W * 0.45, -h + c2, fb + t1 + t2, W * 0.45, S.hull, 0.07);
+    put(-h + c1 - 0.02, fb + 0.02, -0.12, -h + c1 + 0.01, fb + 0.26, 0.12, S.glass);                                         // the door to the waist
+    sides(-h + c2, -h + c1, fb + t1, fb + t1 + 0.1, W * 0.48, S.rail); put(-h + c1 - 0.04, fb + t1, -W * 0.48, -h + c1, fb + t1 + 0.1, W * 0.48, S.rail);
+    sides(-h, -h + c2, fb + t1 + t2, fb + t1 + t2 + 0.1, W * 0.45, S.rail); put(-h, fb + t1 + t2, -W * 0.45, -h + 0.04, fb + t1 + t2 + 0.1, W * 0.45, S.rail);
+    for (const x of [-h + c1 * 0.35, -h + c1 * 0.7]) for (const z of [-1, 1]) put(x - 0.06, fb + 0.12, z * (W * 0.48 + 0.012) - 0.01, x + 0.06, fb + 0.28, z * (W * 0.48 + 0.012) + 0.01, S.glass);   // windows on her sides
+    for (const z of [-0.22, 0.22]) put(-h - 0.012, fb + 0.16, z - 0.07, -h, fb + 0.32, z + 0.07, S.glass);                   // and astern
+    put(-h - 0.14, fb + 0.06, -W * 0.38, -h, fb + 0.09, W * 0.38, S.deck); put(-h - 0.14, fb + 0.09, -W * 0.38, -h - 0.11, fb + 0.18, W * 0.38, S.rail);   // the stern gallery
+    put(h - L * 0.3, fb, -W * 0.4, h - L * 0.12, fb + 0.25, W * 0.4, S.hull, 0.05); put(h - L * 0.3, fb + 0.25, -W * 0.4, h - L * 0.27, fb + 0.33, W * 0.4, S.rail);   // the forecastle
+    put(h - 0.1, fb + 0.05, -0.035, h + 0.45, fb + 0.12, 0.035, S.mast); put(h + 0.4, fb + 0.12, -0.03, h + 0.85, fb + 0.2, 0.03, S.mast);   // the bowsprit, rising
+    const xm = -0.05, xf = h - L * 0.24, xz = -h + c2 * 0.55;
+    mast(xm, fb, top, 0.06); mast(xf, fb, top * 0.86, 0.05); mast(xz, fb + t1 + t2, top * 0.72, 0.04);
+    put(xm - 0.13, top * 0.6, -0.13, xm + 0.13, top * 0.6 + 0.1, 0.13, S.mast, 0.06); put(xf - 0.11, top * 0.52, -0.11, xf + 0.11, top * 0.52 + 0.09, 0.11, S.mast, 0.06);   // the tops
+    if (furl) { furled(xm, top * 0.55, W * 0.62); furled(xm, top * 0.85, W * 0.45); furled(xf, top * 0.48, W * 0.55); furled(xf, top * 0.76, W * 0.4); put(xz - 0.5, top * 0.45, -0.03, xz + 0.3, top * 0.5, 0.03, S.sail, -0.06); put(h + 0.55, fb + 0.06, -0.25, h + 0.62, fb + 0.12, 0.25, S.sail, -0.06); }
+    else {
+      square(xm, fb + 0.55, top * 0.57, W * 0.62, sail); square(xm, top * 0.64, top * 0.87, W * 0.45, sail);
+      square(xf, fb + 0.5, top * 0.5, W * 0.55, sail); square(xf, top * 0.57, top * 0.77, W * 0.38, sail);
+      lateen(xz - 0.6, xz + 0.35, fb + t1 + t2 + 0.15, top * 0.7, sail);
+      put(h + 0.5, fb - 0.15, -W * 0.3, h + 0.54, fb + 0.2, W * 0.3, sail); yard(h + 0.52, fb + 0.2, W * 0.34);   // the spritsail under the bowsprit
+    }
+    if (kind === 'barco_pirata') { put(xm - 0.01, top, -0.01, xm + 0.01, top + 0.1, 0.01, S.mast); put(xm + 0.01, top + 0.08 - 0.32, -0.012, xm + 0.5, top + 0.08, 0.012, S.flag_pirate || '#1d1b1a'); }   // a pirate's flag is black, as its picture
+    else burgundy(xm, top, 1);
+    lamp = [-h - 0.08, fb + t1 + t2 + 0.25, 0]; put(-h - 0.1, fb + t1 + t2, -0.02, -h - 0.06, fb + t1 + t2 + 0.2, 0.02, S.mast);
+  } else if (base === 'patache' || base === 'balandra') {
+    ship = true; const one = base === 'balandra';
+    solid(S.hull);
+    put(-h + L * 0.04, fb * 0.7, -W / 2 - 0.012, h - L * 0.2, fb, W / 2 + 0.012, S.gold);                              // her ochre band
+    put(-h + L * 0.04, fb, -W / 2 + 0.05, h - L * 0.18, fb + 0.03, W / 2 - 0.05, S.deck);
+    sides(-h + L * 0.25, h - L * 0.2, fb, fb + 0.1, W / 2, S.hull, 0.03);
+    put(-h, fb, -W * 0.47, -h + L * 0.25, fb + 0.28, W * 0.47, S.gold, -0.04); sides(-h, -h + L * 0.25, fb + 0.28, fb + 0.36, W * 0.47, S.hull, 0.03);   // a low sterncastle
+    for (const z of [-1, 1]) put(-h + 0.15, fb + 0.08, z * (W * 0.47 + 0.012) - 0.01, -h + 0.27, fb + 0.2, z * (W * 0.47 + 0.012) + 0.01, S.glass);
+    put(h - 0.1, fb + 0.04, -0.03, h + 0.55, fb + 0.12, 0.03, S.mast);
+    if (one) { mast(0.15, fb, top, 0.05); lateen(-h + 0.25, 0.12, fb + 0.25, top * 0.85, S.sail_tan); lateen(0.2, h + 0.5, fb + 0.15, top * 0.7, S.sail_tan); burgundy(0.15, top, 0.8); }
+    else {
+      const xa = -0.35, xf = 0.55;
+      mast(xa, fb, top * 0.95, 0.045); lateen(xa - 0.75, xa + 0.15, fb + 0.3, top * 0.92, S.sail_tan);
+      mast(xf, fb, top, 0.05); put(xf - 0.1, top * 0.74, -0.1, xf + 0.1, top * 0.74 + 0.08, 0.1, S.mast, 0.06);
+      square(xf, fb + 0.35, top * 0.7, W * 0.6, S.sail_tan); lateen(xf + 0.2, h + 0.5, fb + 0.1, top * 0.62, S.sail_tan);   // a square sail, and a jib to the bowsprit
+      burgundy(xf, top, 0.8);
+    }
+    lamp = [-h - 0.04, fb + 0.6, 0]; put(-h - 0.06, fb + 0.28, -0.02, -h - 0.02, fb + 0.55, 0.02, S.mast);
+  } else if (base === 'barca_pesca') {
+    open(S.boat); seat(-0.1); seat(0.35);
+    mast(0.3, fb * 0.35, top, 0.035);                                // a bare mast, the sail down
+    put(-h + L * 0.13, fb * 0.36, -W * 0.32, -h + L * 0.4, fb * 0.36 + 0.14, W * 0.32, S.net); put(-h + L * 0.17, fb * 0.36 + 0.14, -W * 0.22, -h + L * 0.34, fb * 0.36 + 0.22, W * 0.22, S.net, 0.05);   // the net in a heap
+    person(h - L * 0.26, fb * 0.36);
+    lamp = post(-h + L * 0.1, fb);
+  } else if (base === 'bote') {
+    open(S.boat); seat(-0.22); seat(0.05); seat(0.3);
+    for (const x of [-0.05, 0.18]) { put(x - 0.02, fb + 0.01, 0, x + 0.02, fb + 0.04, W / 2 + 0.45, S.mast); put(x - 0.05, fb - 0.04, W / 2 + 0.3, x + 0.05, fb, W / 2 + 0.47, S.mast, 0.04); }   // the oars out over one side, as in the art
+    if (crew) person(0.05, fb * 0.36, S.cloth);
+    lamp = post(-h + 0.12, fb);
+  } else {
+    open(S.canoe, true); seat(-0.35); seat(0.35);
+    put(-0.15, fb + 0.01, -0.02, -0.11, fb + 0.04, W / 2 + 0.45, S.mast); put(-0.19, fb - 0.04, W / 2 + 0.3, -0.07, fb, W / 2 + 0.5, S.mast, 0.04);   // a paddle over each side
+    put(0.15, fb + 0.01, -W / 2 - 0.45, 0.19, fb + 0.04, 0.02, S.mast); put(0.11, fb - 0.04, -W / 2 - 0.5, 0.23, fb, -W / 2 - 0.3, S.mast, 0.04);
+    if (crew) person(-0.1, fb * 0.36, S.skin);
+    lamp = post(-h + L * 0.18, fb * 0.36);
+  }
+  return { kind, L, W, boxes: o, lamp, ship };
+}
+function bayGrid(N) { return new Uint8Array(N); }
+function seaSearch(from, to, grid, near) {                            // breadth-first over open water: the path to `to`, or (near) the first open tile of grid
+  const N = COLS * ROWS, prev = new Int32Array(N).fill(-1), q = new Int32Array(N);
+  const s = from[1] * COLS + from[0], g = to ? to[1] * COLS + to[0] : -1;
+  let qh = 0, qt = 0; q[qt++] = s; prev[s] = s;
+  while (qh < qt) {
+    const cur = q[qh++], cc = cur % COLS, cr = (cur / COLS) | 0;
+    if (near && grid[cur]) return [cc, cr];
+    if (cur === g) break;
+    for (const [dc, dr] of DIRS4) {
+      const nc = cc + dc, nr = cr + dr, n = nr * COLS + nc;
+      if (nc < 0 || nr < 0 || nc >= COLS || nr >= ROWS || prev[n] >= 0) continue;
+      if (!near && !grid[n]) continue;
+      if (near && Math.abs(nc - from[0]) + Math.abs(nr - from[1]) > near * 2) continue;
+      prev[n] = cur; q[qt++] = n;
+    }
+  }
+  if (near || g < 0 || prev[g] < 0) return null;
+  const path = [];
+  for (let cur = g; cur !== s; cur = prev[cur]) path.push([cur % COLS, (cur / COLS) | 0]);
+  return path.reverse();
+}
+function straighten(from, path, grid) {                              // cut the grid's corners wherever a straight line stays on open water
+  if (path.length < 3) return path;
+  const clear = (a, b) => { const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) * 2);
+    for (let k = 1; k < n; k++) { const c = Math.round(a[0] + (b[0] - a[0]) * k / n), r = Math.round(a[1] + (b[1] - a[1]) * k / n); if (c < 0 || r < 0 || c >= COLS || r >= ROWS || !grid[r * COLS + c]) return false; }
+    return true; };
+  const out = []; let at = from, i = 0;
+  while (i < path.length) {
+    let j = Math.min(path.length - 1, i + 40);
+    while (j > i && !clear(at, path[j])) j--;
+    out.push(path[j]); at = path[j]; i = j + 1;
+  }
+  return out;
+}
+function seaTree(root, grid) {                                       // every open tile's step towards the root, and its distance
+  const N = COLS * ROWS, next = new Int32Array(N).fill(-1), d = new Int32Array(N).fill(-1), q = new Int32Array(N);
+  const s = root[1] * COLS + root[0]; let qh = 0, qt = 0; q[qt++] = s; next[s] = s; d[s] = 0;
+  while (qh < qt) {
+    const cur = q[qh++], cc = cur % COLS, cr = (cur / COLS) | 0;
+    for (const [dc, dr] of DIRS4) {
+      const nc = cc + dc, nr = cr + dr, n = nr * COLS + nc;
+      if (nc < 0 || nr < 0 || nc >= COLS || nr >= ROWS || d[n] >= 0 || !grid[n]) continue;
+      next[n] = cur; d[n] = d[cur] + 1; q[qt++] = n;
+    }
+  }
+  return { next, d };
+}
+function treePath(tree, from) { const out = []; for (let cur = from; cur !== tree.next[cur]; cur = tree.next[cur]) { const n = tree.next[cur]; out.push([n % COLS, (n / COLS) | 0]); } return out; }
+function* bayMaker() {                                               // once a map: the water the boats may cross, the harbour, the course in, the berths, the moorings. In three steps (a redraw takes a frame for each); the boats sail the old bay until the new one is made
+  if (!BOATS_ON || !PLAN || SHEET) { boats.length = 0; wakes.length = 0; bay = null; return; }
+  const K = BK(), N = COLS * ROWS, shore = new Uint8Array(N).fill(255), BRIDGE = 11;
+  // the work is cut wherever it has taken bay.frame_ms (studio QA recheck of C2, 2026-12-19: its first step held a
+  // frame 89 to 197 ms in the first turns of a 1586 run); each cut is a frame of its own in the redraw
+  const slice = K.frame_ms || 8; let tY = performance.now();
+  const due = () => { if (performance.now() - tY < slice) return false; return true; };
+  let q = [];
+  for (let i = 0; i < N; i++) if (TG[i] !== T.WATER && TG[i] !== BRIDGE) { shore[i] = 0; q.push(i); }
+  const D8 = DIRS4.concat([[1, 1], [1, -1], [-1, 1], [-1, -1]]);
+  for (let d = 1; d <= 46 && q.length; d++) {                         // steps from the nearest land, by turns 4 and 8 ways (as the isometric page)
+    const nx = [], dirs = d % 2 ? DIRS4 : D8;
+    for (let k = 0; k < q.length; k++) {
+      const i = q[k], c = i % COLS, r = (i / COLS) | 0;
+      for (const [dc, dr] of dirs) { const cc = c + dc, rr = r + dr, n = rr * COLS + cc; if (cc < 0 || rr < 0 || cc >= COLS || rr >= ROWS || shore[n] !== 255) continue; shore[n] = d; nx.push(n); }
+      if ((k & 4095) === 4095 && due()) { yield; tY = performance.now(); }
+    }
+    q = nx;
+    if (due()) { yield; tY = performance.now(); }
+  }
+  yield; tY = performance.now();
+  const sea = bayGrid(N), shipSea = bayGrid(N), occ = bayGrid(N), deep = K.ship_deep || 6;
+  for (let i = 0; i < N; i++) { sea[i] = TG[i] === T.WATER && shore[i] >= (K.shore || 3) ? 1 : 0; shipSea[i] = sea[i] && shore[i] >= deep ? 1 : 0; }
+  const block = (grid, c0, r0, c1, r1) => { for (let r = Math.max(0, r0); r <= Math.min(ROWS - 1, r1); r++) for (let c = Math.max(0, c0); c <= Math.min(COLS - 1, c1); c++) grid[r * COLS + c] = 0; };
+  const mClear = K.clear_placed == null ? 2 : K.clear_placed, mShip = K.ship_clear_placed == null ? 3 : K.ship_clear_placed;
+  if (due()) { yield; tY = performance.now(); }
+  for (const p of MAP.placements || []) {                             // piers, moored ships: steer round them (a boat is drawn at its true length here, so a tile more than the isometric page keeps)
+    const sp = SPR[p.sprite]; if (!sp || sp.kind === 'people') continue;
+    const c0 = Math.floor(p.c), r0 = Math.floor(p.r), c1 = Math.ceil(p.c + (p.w || 1)) - 1, r1 = Math.ceil(p.r + (p.d || 1)) - 1;
+    for (let r = Math.max(0, r0); r <= Math.min(ROWS - 1, r1); r++) for (let c = Math.max(0, c0); c <= Math.min(COLS - 1, c1); c++) occ[r * COLS + c] = 1;
+    block(sea, c0 - mClear, r0 - mClear, c1 + mClear, r1 + mClear); block(shipSea, c0 - mShip, r0 - mShip, c1 + mShip, r1 + mShip);
+  }
+  for (let i = 0; i < N; i++) if (TG[i] === BRIDGE) { const c = i % COLS, r = (i / COLS) | 0; block(sea, c - 4, r - 4, c + 4, r + 4); block(shipSea, c - 6, r - 6, c + 6, r + 6); }
+  if (due()) { yield; tY = performance.now(); }
+  { const open = bayGrid(N), q2 = new Int32Array(N); let qh = 0, qt = 0;   // a ship's water is only what joins the open sea at the map's edge (a deep pool shut in by the piers is not)
+    for (let i = 0; i < N; i++) { const c = i % COLS, r = (i / COLS) | 0; if (shipSea[i] && (c === 0 || r === 0 || c === COLS - 1 || r === ROWS - 1)) { open[i] = 1; q2[qt++] = i; } }
+    while (qh < qt) { const cur = q2[qh++], cc = cur % COLS, cr = (cur / COLS) | 0; for (const [dc, dr] of DIRS4) { const nc = cc + dc, nr = cr + dr, n = nr * COLS + nc; if (nc < 0 || nr < 0 || nc >= COLS || nr >= ROWS || open[n] || !shipSea[n]) continue; open[n] = 1; q2[qt++] = n; } }
+    shipSea.set(open); }
+  yield; tY = performance.now();
+  // the new bay is made on the side while the boats sail the old one, and put in only when done (studio QA second
+  // recheck of C2, 2026-12-19: this last part held a frame 33 to 77 ms, and every boat and ship was thrown away)
+  const lm = (MAP.landmarks || {}).dock;
+  if (!lm) { boats.length = 0; wakes.length = 0; bay = null; return; }
+  const dock = [Math.round(lm[0] * VS), Math.round(lm[1] * VS)];
+  const nb = { shore, sea, shipSea, occ, harbour: null, berths: [], routes: [], avoid: bayGrid(N), moorings: [] };
+  const anchorage = seaSearch(dock, null, shipSea, 60);              // the deep water nearest the docks that joins the open sea
+  if (due()) { yield; tY = performance.now(); }
+  if (anchorage) {                                                   // the course in: from the open sea's nearest edge of the map to the anchorage off the docks
+    const t0 = seaTree(anchorage, shipSea);
+    if (due()) { yield; tY = performance.now(); }
+    let e = -1;
+    for (let i = 0; i < N; i++) { const c = i % COLS, r = (i / COLS) | 0; if (t0.d[i] >= 0 && (c === 0 || r === 0 || c === COLS - 1 || r === ROWS - 1) && (e < 0 || t0.d[i] < t0.d[e])) e = i; }
+    if (e >= 0) {
+      const ec = e % COLS, er = (e / COLS) | 0, lead = K.lead_in || 25;
+      const nrm = er === ROWS - 1 ? [0, 1] : er === 0 ? [0, -1] : ec === 0 ? [-1, 0] : [1, 0];
+      nb.entry = [ec, er]; nb.nrm = nrm; nb.outside = [ec + nrm[0] * lead, er + nrm[1] * lead];
+      const lane = [[ec, er]].concat(straighten([ec, er], treePath(t0, e), shipSea));
+      nb.berths.push(anchorage); nb.routes.push(lane);
+      const mark = (pts, R) => { for (let k = 1; k < pts.length; k++) { const a = pts[k - 1], b = pts[k], n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) * 2) + 1; for (let s = 0; s <= n; s++) { const x = Math.round(a[0] + (b[0] - a[0]) * s / n), y = Math.round(a[1] + (b[1] - a[1]) * s / n); for (let j = -R; j <= R; j++) for (let i2 = -R; i2 <= R; i2++) { const c = x + i2, r = y + j; if (c >= 0 && r >= 0 && c < COLS && r < ROWS) nb.avoid[r * COLS + c] = 1; } } } };
+      mark(lane, K.lane_clear || 4);
+      const sep = K.berth_apart || 8;                                // a second berth, off the course in, so a ship leaving does not sail through one moored
+      // its course keeps off a ship lying at the first berth: the water round that berth is taken out, and the second berth
+      // is chosen among what the open sea still reaches
+      const g1 = shipSea.slice(), rr = Math.ceil(boatModel('galeon').L) + 1;
+      for (let j = -rr; j <= rr; j++) for (let i2 = -rr; i2 <= rr; i2++) { const c = anchorage[0] + i2, r = anchorage[1] + j; if (c >= 0 && r >= 0 && c < COLS && r < ROWS && Math.hypot(i2, j) <= rr) g1[r * COLS + c] = 0; }
+      const tE = g1[e] ? seaTree([ec, er], g1) : null;
+      if (due()) { yield; tY = performance.now(); }
+      let b1 = -1;
+      for (let i = 0; tE && i < N; i++) {
+        if (tE.d[i] < 0 || t0.d[i] < sep || t0.d[i] > 40 || (b1 >= 0 && t0.d[i] >= t0.d[b1])) continue;
+        const c = i % COLS, r = (i / COLS) | 0;
+        let far = true; for (let k = 1; k < lane.length && far; k++) { const a = lane[k - 1], b = lane[k], vx = b[0] - a[0], vy = b[1] - a[1], l2 = vx * vx + vy * vy || 1, u = Math.max(0, Math.min(1, ((c - a[0]) * vx + (r - a[1]) * vy) / l2)); if (Math.hypot(a[0] + vx * u - c, a[1] + vy * u - r) < sep) far = false; }
+        if (far) b1 = i;
+      }
+      if (b1 >= 0) {
+        const B1 = [b1 % COLS, (b1 / COLS) | 0], way = treePath(tE, b1).reverse().slice(1).concat([B1]);
+        const route = [[ec, er]].concat(straighten([ec, er], way, g1));
+        nb.berths.push(B1); nb.routes.push(route); mark(route.slice(-3), K.lane_clear || 4);
+      }
+      for (const B0 of nb.berths) mark([B0, B0], K.berth_clear || 6);
+      for (const B0 of nb.berths) block(sea, B0[0] - 3, B0[1] - 3, B0[0] + 3, B0[1] + 3);   // a small boat never crosses a berth: a ship may lie there
+    }
+  }
+  const harbour = nb.harbour = seaSearch(dock, null, sea, 14);      // the open water nearest the docks, for the small boats
+  if (!harbour) { boats.length = 0; wakes.length = 0; bay = null; return; }
+  if (due()) { yield; tY = performance.now(); }
+  nb.homeTree = seaTree(harbour, sea);
+  if (due()) { yield; tY = performance.now(); }
+  const kinds = K.kinds || ['canoa', 'barca_pesca', 'bote', 'canoa'], clear = K.clear || 6, gap = K.gap || 3, spots = [];
+  for (let j = -18; j <= 18; j++) for (let k = -18; k <= 18; k++) {   // one mooring each, just outside the pier basin, apart, off the course in
+    const c = harbour[0] + k, r = harbour[1] + j, i = r * COLS + c;
+    if (c >= 0 && r >= 0 && c < COLS && r < ROWS && sea[i] && !nb.avoid[i] && nb.homeTree.d[i] >= clear && nb.homeTree.d[i] <= clear + 10) spots.push([c, r]);
+  }
+  spots.sort((a, b) => hash(a[0] + ':' + a[1] + ':12') - hash(b[0] + ':' + b[1] + ':12'));
+  for (const s of spots) if (nb.moorings.length < kinds.length && nb.moorings.every(m => Math.hypot(m[0] - s[0], m[1] - s[1]) >= gap + 1)) nb.moorings.push(s);
+  const was = bay; bay = nb;
+  // every boat and ship still on open water keeps her place and her course; one the new water does not hold goes, and
+  // a small boat is made again only for a kind that has none left (studio QA second recheck of C2: the galleons went)
+  const now = performance.now(), resting = boatsResting(), old = boats.splice(0), small = [];
+  for (const b of old) {
+    const ok = (x, y) => { const c = Math.round(x), r = Math.round(y); if (c < 0 || r < 0 || c >= COLS || r >= ROWS) return !!b.ship; const i = r * COLS + c; return b.ship ? !!(shipSea[i] || sea[i]) : !!sea[i]; };
+    if (!ok(b.x, b.y)) continue;
+    const moved = b.ship && was && b.berth != null && (!was.berths[b.berth] || String(was.berths[b.berth]) !== String(nb.berths[b.berth]));   // her berth moved: her course was for the old one (studio QA third recheck of C2)
+    if (b.ship) { if (moved || b.berth == null || b.berth >= nb.berths.length || b.path.some(q => !ok(q[0], q[1]))) continue; b.route = nb.routes[b.berth]; boats.push(b); continue; }
+    if (b.path.some(q => !ok(q[0], q[1])) || (b.to && !ok(b.to[0], b.to[1]))) { b.path = []; b.to = [b.x, b.y]; }
+    small.push(b);
+  }
+  for (let k = 0; k < kinds.length; k++) {
+    const home = nb.moorings[k] || null, mine = small.findIndex(b => b.kind === kinds[k]);
+    if (mine >= 0) { const b = small.splice(mine, 1)[0]; b.home = home; boats.push(b); continue; }
+    const at = resting && home ? home : seaNear(harbour, K.range || 26) || home;
+    if (at) boats.push(newBoat(kinds[k], at, now, home));
+  }
+  window.__bay = { harbour, entry: nb.entry, berths: nb.berths, moorings: nb.moorings };
+  makeBoatMeshes();
+}
+let bayKeyWas = null;
+function bayKey() {                                                  // what the bay is made from: the water and the bridges, and every placement in the water or near it
+  let h = 2166136261; const mix = v => { h ^= v; h = Math.imul(h, 16777619); };
+  mix(COLS); mix(ROWS); mix(BOATS_ON ? 1 : 0);
+  for (let i = 0; i < TG.length; i++) mix(TG[i] === T.WATER ? 1 : TG[i] === 11 ? 2 : 0);
+  const K = BK(), R = Math.max(K.clear_placed == null ? 2 : K.clear_placed, K.ship_clear_placed == null ? 3 : K.ship_clear_placed) + 1;
+  for (const p of MAP.placements || []) {
+    const sp = SPR[p.sprite]; if (!sp || sp.kind === 'people') continue;
+    let wet = false;
+    for (let r = Math.max(0, Math.floor(p.r) - R); r <= Math.min(ROWS - 1, Math.ceil(p.r + (p.d || 1)) + R) && !wet; r++) for (let c = Math.max(0, Math.floor(p.c) - R); c <= Math.min(COLS - 1, Math.ceil(p.c + (p.w || 1)) + R); c++) if (TG[r * COLS + c] === T.WATER) { wet = true; break; }
+    if (wet) { mix(hash(p.sprite)); mix(Math.round(p.c * 8)); mix(Math.round(p.r * 8)); mix(Math.round((p.w || 1) * 8)); mix(Math.round((p.d || 1) * 8)); }
+  }
+  const lm = (MAP.landmarks || {}).dock; if (lm) { mix(Math.round(lm[0] * 8)); mix(Math.round(lm[1] * 8)); }
+  return h >>> 0;
+}
+function bayOcc(occ) {                                                // the tiles under a placement (read by the boats' check)
+  occ.fill(0);
+  for (const p of MAP.placements || []) {
+    const sp = SPR[p.sprite]; if (!sp || sp.kind === 'people') continue;
+    const c0 = Math.floor(p.c), r0 = Math.floor(p.r), c1 = Math.ceil(p.c + (p.w || 1)) - 1, r1 = Math.ceil(p.r + (p.d || 1)) - 1;
+    for (let r = Math.max(0, r0); r <= Math.min(ROWS - 1, r1); r++) for (let c = Math.max(0, c0); c <= Math.min(COLS - 1, c1); c++) occ[r * COLS + c] = 1;
+  }
+}
+function boatsResting() {                                           // dusk to dawn, or a squall (a forced hour or rain counts from the first frame, so a still picture of the night shows them moored)
+  const K = BK(), p = DAY_FORCED != null ? +DAY_FORCED || 0 : DAYP, rain = RAIN_FORCED != null ? +RAIN_FORCED || 0 : RAIN;
+  return p > (K.home_at || 0.76) || p < (K.out_at || 0.08) || rain > (K.rain_home || 0.35);
+}
+function seaNear(p, R, self) {                                       // a random open-water tile within R of p, reachable, off the docks, off the course in and clear of other boats
+  const K = BK(), clear = K.clear || 6, gap = K.gap || 3;
+  for (let k = 0; k < 60; k++) {
+    const c = p[0] + Math.round((boatRand() * 2 - 1) * R), r = p[1] + Math.round((boatRand() * 2 - 1) * R), i = r * COLS + c;
+    if (c < 0 || r < 0 || c >= COLS || r >= ROWS || !bay.sea[i] || bay.avoid[i] || bay.homeTree.d[i] < clear) continue;
+    if (boats.some(b => b !== self && [b.to || [b.x, b.y], [b.x, b.y], b.home].some(q => q && Math.hypot(q[0] - c, q[1] - r) < gap * 2))) continue;   // clear of where each other boat is, is going and lies at night
+    return [c, r];
+  }
+  if (window.__boats) window.__boats.nowhere = (window.__boats.nowhere || 0) + 1;   // no open water found this time (the check counts it)
+  return null;
+}
+function newBoat(kind, at, now, home) {
+  const K = BK(), M = boatModel(kind, true);
+  return { kind, M, x: at[0], y: at[1], path: [], speed: M.ship ? (K.ship_speed || 3.2) : (K.speed || 1.1), wait: now + boatRand() * ((K.wait || [4, 14])[1] * 1000),
+           hd: boatRand() * Math.PI * 2, bob: boatRand() * 6.28, emit: 0, ship: M.ship, home: home || null, to: at, mx: 0, my: 0 };
+}
+function shipComes(home, now, docked) {                              // a fleet home this turn: a ship sails in from the open sea to a free berth
+  if (!bay || !bay.berths.length) return;
+  const ships = boats.filter(b => b.ship), K = BK();
+  if (ships.length >= Math.min(K.ship_max || 2, bay.berths.length) || ships.some(b => b.leaving)) return;   // the bay is full, or one is on her way out along the same course
+  const k = bay.berths.findIndex((B0, i) => !ships.some(b => b.berth === i));
+  if (k < 0) return;
+  const back = ships.filter(o => o.path.length).length * 10, from = [bay.outside[0] + bay.nrm[0] * back, bay.outside[1] + bay.nrm[1] * back];   // one already coming in: this one starts further out, behind her
+  const route = bay.routes[k], b = newBoat(home >= 4 ? 'galeon' : 'patache', docked ? bay.berths[k] : from, now);
+  b.berth = k; b.route = route; b.wait = 0; b.salute = !docked;       // she owes the harbour a salute as she comes in (A6)
+  if (docked) { const a = route[route.length - 2] || bay.outside, z = route[route.length - 1]; b.hd = Math.atan2(z[1] - a[1], z[0] - a[0]); b.moored = now; }
+  else { b.path = route.map(p => p.slice()); b.hd = Math.atan2(route[0][1] - b.y, route[0][0] - b.x); }
+  boats.push(b);
+  return b;
+}
+function makeBoatMeshes() {
+  const kinds = (BK().kinds || ['canoa', 'barca_pesca', 'bote', 'canoa']), cap = kinds.reduce((a, k) => a + boatModel(k, true).boxes.length, 0) + 2 * boatModel('galeon').boxes.length + 24;
+  const geo = new THREE.BoxGeometry(1, 1, 1);
+  if (!boatMesh || boatMesh.instanceMatrix.count < cap) {
+    if (boatMesh) { scene.remove(boatMesh); boatMesh.material.dispose(); }
+    boatMesh = new THREE.InstancedMesh(geo, clouded(new THREE.MeshLambertMaterial({ vertexColors: false })), cap);
+    boatMesh.frustumCulled = false; boatMesh.receiveShadow = true; boatMesh.count = 0; scene.add(boatMesh);
+  }
+  const N = (VOX.weather || {}).night || {}, WK = BK().wake || {};
+  if (!wakeMesh) {
+    wakeMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.01, 1), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }), WK.max || 700);
+    wakeMesh.frustumCulled = false; wakeMesh.count = 0; scene.add(wakeMesh);
+    boatLampMesh = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ color: N.lamp || '#ffc46e', transparent: true, opacity: 0, fog: false }), 12);
+    boatLampMesh.frustumCulled = false; boatLampMesh.count = 0; scene.add(boatLampMesh);
+    boatPoolMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.01, 1), new THREE.MeshBasicMaterial({ color: N.lamp || '#ffc46e', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }), 24);
+    boatPoolMesh.frustumCulled = false; boatPoolMesh.count = 0; scene.add(boatPoolMesh);
+  }
+}
+function updateBoats(dt, now) {
+  if (!bay || !boatMesh) return;
+  const K = BK(), still = !!SHOT, resting = boatsResting(), gap = K.gap || 3, W0 = K.wait || [4, 14];
+  if (!still) for (let i = boats.length - 1; i >= 0; i--) {
+    const b = boats[i];
+    if (!b.ship && b.home && !(b.dodging > now)) {                  // dusk or a squall: back to the mooring (again, if held up); morning: out again, one by one
+      const home = b.to === b.home;
+      if (resting && (!home || (!b.path.length && Math.hypot(b.x - b.home[0], b.y - b.home[1]) > 0.5))) {
+        const from = [Math.round(b.x), Math.round(b.y)];
+        b.path = straighten(from, seaSearch(from, b.home, bay.sea) || [], bay.sea); b.to = b.home; b.wait = now;
+      } else if (!resting && home && !b.path.length && !b.out) { b.out = true; b.wait = now + boatRand() * W0[1] * 1000; }
+      if (!resting && !home) b.out = false;
+      if (resting) b.out = false;
+    }
+    if (b.ship) {
+      if (!b.path.length && !b.leaving) {                            // at her berth a while; then out the way she came, unless another is coming in
+        if (!b.moored) b.moored = now;
+        if (now - b.moored > (K.ship_stay_s || 60) * 1000 && !boats.some(o => o.ship && o !== b && o.path.length && !o.leaving)) { b.leaving = true; b.path = b.route.slice(0, -1).reverse().concat([bay.outside]).map(p => p.slice()); }
+      } else if (!b.path.length && b.leaving) { boats.splice(i, 1); continue; }
+    } else if (!b.path.length && now >= b.wait && !(resting && b.home)) {
+      const to = seaNear(bay.harbour, K.range || 26, b);
+      if (to) { const from = [Math.round(b.x), Math.round(b.y)]; b.path = straighten(from, seaSearch(from, to, bay.sea) || [], bay.sea); if (b.path.length) b.to = to; }
+      b.wait = now + (W0[0] + boatRand() * (W0[1] - W0[0])) * 1000;
+    }
+    let mx = 0, my = 0;
+    if (b.path.length) {
+      const [tx, ty] = b.path[0], dir = Math.atan2(ty - b.y, tx - b.x), turn = (b.ship ? (K.ship_turn || 0.5) : (K.turn || 2)) * dt;
+      const d0 = Math.atan2(Math.sin(dir - b.hd), Math.cos(dir - b.hd)), hd = b.hd + Math.max(-turn, Math.min(turn, d0)), df = Math.atan2(Math.sin(dir - hd), Math.cos(dir - hd));
+      let go = Math.abs(df) > 0.9 ? 0 : Math.cos(df);                // she turns before she goes: always bow first
+      const ux = Math.cos(hd), uy = Math.sin(hd), me = boats.indexOf(b);
+      let hold = false;
+      for (let k = 0; k < boats.length && !hold; k++) {              // something close ahead: hold until it has passed (the earlier in the list has the way; a ship has it over a boat; one lying still is always gone round)
+        const o = boats[k]; if (o === b) continue;
+        const dx = o.x - b.x, dy = o.y - b.y, ahead = dx * ux + dy * uy, side = Math.abs(dx * uy - dy * ux);
+        if (b.ship) { if (ahead > 0 && ahead < b.M.L / 2 + o.M.L / 2 + 0.8 && side < b.M.W / 2 + o.M.L / 2 + 0.5) { hold = true; if (!o.ship && !o.path.length && !(o.dodging > now)) o.nudged = now; } }   // a boat lying in her way is asked to move off
+        else if ((o.ship || k < me || !o.path.length) && Math.hypot(dx, dy) < (o.ship ? gap * 2 + o.M.L / 2 : gap) && (dx * (tx - b.x) + dy * (ty - b.y)) > 0) hold = true;
+      }
+      let budget = hold ? 0 : b.speed * dt * go * (b.ship ? 1 : 1 + 0.3 * WIND), nx = b.x, ny = b.y, reached = false;
+      if (budget > 0) { const dx = tx - nx, dy = ty - ny, d = Math.hypot(dx, dy); if (d <= budget) { nx = tx; ny = ty; reached = true; } else { nx += dx / d * budget; ny += dy / d * budget; } }   // at a turn of the course she stops for the frame, to turn her bow to the next leg
+      // Last, the hulls themselves: she takes the step (and the turn) only if her hull, a little larger, then meets no other boat's;
+      // a step that only draws two already touching apart is let through. Else she turns alone if that is clear, or waits.
+      const PAD = K.hull_pad == null ? 0.15 : K.hull_pad, clearAt = (x, y, h) => boats.every(o => o === b || !hullsMeet(hullBox(b, x, y, h, PAD), hullBox(o, o.x, o.y, o.hd, 0)) || (hullsMeet(hullBox(b, b.x, b.y, b.hd, PAD), hullBox(o, o.x, o.y, o.hd, 0)) && Math.hypot(o.x - x, o.y - y) > Math.hypot(o.x - b.x, o.y - b.y)));
+      if (clearAt(nx, ny, hd)) { mx = nx - b.x; my = ny - b.y; b.x = nx; b.y = ny; b.hd = hd; if (reached) b.path.shift(); }
+      else { hold = true; if (clearAt(b.x, b.y, hd)) b.hd = hd; }
+      if (hold) { b.held = (b.held || 0) + dt; if (!b.ship && b.held > 3) { b.held = 0; b.path = []; b.wait = now; } if (b.ship && b.held > 8) for (const o of boats) if (!o.ship && !o.path.length && !(o.dodging > now) && Math.hypot(o.x - b.x, o.y - b.y) < b.M.L + 2) o.nudged = now; } else b.held = 0;   // a ship held long asks the boats lying near her to move off
+    }
+    if (!b.ship && b.nudged && !b.path.length && now - b.nudged < 500) {   // a ship needs the water this boat lies on: it moves off a little, even at night
+      const to = seaNear([Math.round(b.x), Math.round(b.y)], 15, b);
+      if (to) { const from = [Math.round(b.x), Math.round(b.y)]; b.path = straighten(from, seaSearch(from, to, bay.sea) || [], bay.sea); b.to = to; b.dodging = now + 15000; b.wait = now + 15000; }
+      b.nudged = 0;
+    }
+    b.mx = mx; b.my = my;
+    if (mx || my) {                                                  // the wake: two arms off the stern, spreading, and a line down the middle
+      const WK = K.wake || {}, every = b.ship ? (WK.every_ship || 0.4) : (WK.every || 0.16), ux = Math.cos(b.hd), uy = Math.sin(b.hd), sx = b.x + 0.5 - ux * b.M.L * 0.48, sy = b.y + 0.5 - uy * b.M.L * 0.48, v = b.ship ? (WK.spread_ship || 0.5) : (WK.spread || 0.3);
+      b.emit += Math.hypot(mx, my);                                  // a piece every so many tiles sailed, so a fast ship does not lay them on top of each other
+      while (b.emit > every && wakes.length < (WK.max || 700)) {
+        b.emit -= every;
+        const life = b.ship ? (WK.life_ship || 2.2) : (WK.life || 1.8);
+        const f = b.ship ? 1 : (WK.small == null ? 0.5 : WK.small);   // a small boat's wake is fainter than a ship's
+        for (const sd of [-1, 1]) wakes.push({ x: sx, z: sy, vx: -uy * sd * v - ux * 0.1, vz: ux * sd * v - uy * 0.1, k: 0, life, s: b.ship ? 1.5 : 1, f });
+        wakes.push({ x: sx, z: sy, vx: -ux * 0.06, vz: -uy * 0.06, k: 0, life: life * 0.6, s: b.ship ? 1.2 : 0.8, f });
+      }
+      if (b.emit > every) b.emit = 0;
+    }
+  }
+  drawBoats(dt, now, still);
+  if (now - boatCheckAt > 250) { boatCheckAt = now; checkBoats(); }
+}
+function boatPose(b, now, still) {                                   // where she is and how she lies: on the water, turned to her heading, riding the swell
+  const Mv = (VOX.weather || {}).movers || {}, bob = still ? 0 : (Mv.bob == null ? 0.05 : Mv.bob) * (b.ship ? 0.8 : 1), roll = still ? 0 : Math.sin(now / 1100 + b.bob) * (0.03 + 0.04 * WIND) * (b.ship ? 0.5 : 1), pitch = still ? 0 : Math.sin(now / 700 + b.bob * 2) * 0.02;
+  bE.set(roll, -b.hd, pitch, 'YXZ'); bq.setFromEuler(bE);
+  return [b.x + 0.5, -B + Math.sin(now / 900 + b.bob) * bob, b.y + 0.5];
+}
+function drawBoats(dt, now, still) {
+  const N = (VOX.weather || {}).night || {}, WK = BK().wake || {};
+  let n = 0, l = 0;
+  for (const b of boats) {
+    const [px, py, pz] = boatPose(b, now, still);
+    for (const bx of b.M.boxes) {
+      bV.set((bx[0] + bx[3]) / 2, (bx[1] + bx[4]) / 2, (bx[2] + bx[5]) / 2).applyQuaternion(bq);
+      vP.set(px + bV.x, py + bV.y, pz + bV.z); vS.set(bx[3] - bx[0], bx[4] - bx[1], bx[5] - bx[2]);
+      boatMesh.setMatrixAt(n, m4.compose(vP, bq, vS));
+      boatCol.set(bx[6]); if (bx[7]) boatCol.offsetHSL(0, 0, bx[7]); boatMesh.setColorAt(n, boatCol); n++;
+    }
+    if (NIGHT > 0.02 && l < 12) {                                    // a lantern at her stern, and its light on the water
+      bV.set(...b.M.lamp).applyQuaternion(bq); const BL = BK().lantern || {}, s = b.ship ? 0.12 : 0.08, r = b.ship ? (BL.pool_ship || 1) : (BL.pool || 0.7);
+      vP.set(px + bV.x, py + bV.y, pz + bV.z); vS.set(s, s, s); boatLampMesh.setMatrixAt(l, m4.compose(vP, q0, vS));
+      for (let k = 0; k < 2; k++) { vP.set(px + bV.x, -B + 0.015 + k * 0.004, pz + bV.z); vS.set(r * (k ? 0.5 : 1), 1, r * (k ? 0.5 : 1)); boatPoolMesh.setMatrixAt(l * 2 + k, m4.compose(vP, q0, vS)); }
+      l++;
+    }
+  }
+  boatMesh.count = n; boatMesh.instanceMatrix.needsUpdate = true; if (boatMesh.instanceColor) boatMesh.instanceColor.needsUpdate = true;
+  boatLampMesh.count = l; boatPoolMesh.count = l * 2; boatLampMesh.instanceMatrix.needsUpdate = boatPoolMesh.instanceMatrix.needsUpdate = true;
+  boatLampMesh.visible = boatPoolMesh.visible = l > 0;
+  if (l) { boatLampMesh.material.opacity = Math.min(1, NIGHT * 1.6) * (0.93 + 0.07 * Math.sin(now / 90) * Math.sin(now / 37)); boatPoolMesh.material.opacity = ((BK().lantern || {}).glow == null ? 0.1 : BK().lantern.glow) * NIGHT; }
+  const foam = boatCol.set(WK.color || '#eef6f4'), strength = (WK.strength == null ? 0.22 : WK.strength) * (1 - 0.85 * NIGHT), y = -B + 0.013;
+  let w = 0;
+  for (let i = wakes.length - 1; i >= 0; i--) {                      // a wake's piece grows, drifts out and fades
+    const p = wakes[i]; if (!still) p.k += dt / p.life;
+    if (p.k >= 1) { wakes[i] = wakes[wakes.length - 1]; wakes.pop(); continue; }
+    if (!still) { p.x += p.vx * dt; p.z += p.vz * dt; p.vx *= 1 - dt * 0.6; p.vz *= 1 - dt * 0.6; }
+    const s = p.s * (0.1 + 0.35 * p.k);
+    vP.set(p.x, y, p.z); vS.set(s, 1, s); wakeMesh.setMatrixAt(w, m4.compose(vP, q0, vS));
+    fxCol.copy(foam).multiplyScalar(strength * p.f * (1 - p.k)); wakeMesh.setColorAt(w, fxCol); w++;
+  }
+  wakeMesh.count = w; wakeMesh.instanceMatrix.needsUpdate = true; if (wakeMesh.instanceColor) wakeMesh.instanceColor.needsUpdate = true;
+}
+/* The check (A5's "done when"): four times a second, every boat's hull is tried against the land, the bridges, the
+   placed things (piers, moored ships) and the other boats, and every boat under way against her own heading. The
+   counts are in window.__boats and the body's data-boats, for tools that watch the page; they change nothing. */
+function hullBox(b, x, y, hd, pad) { return { cx: x + 0.5, cy: y + 0.5, ux: Math.cos(hd), uy: Math.sin(hd), h: b.M.L * 0.46 + pad, w: b.M.W / 2 + pad }; }   // a hull's outline on the water, seen from above
+function hullsMeet(r, o) {                                           // two hulls overlap: no axis of either separates them
+  const dx = o.cx - r.cx, dy = o.cy - r.cy, pr = (t, ax, ay) => t.h * Math.abs(t.ux * ax + t.uy * ay) + t.w * Math.abs(-t.uy * ax + t.ux * ay);
+  return ![[r.ux, r.uy], [-r.uy, r.ux], [o.ux, o.uy], [-o.uy, o.ux]].some(([ax, ay]) => Math.abs(dx * ax + dy * ay) > pr(r, ax, ay) + pr(o, ax, ay));
+}
+function checkBoats() {
+  const C = window.__boats || (window.__boats = { checks: 0, land: 0, placed: 0, touch: 0, astern: 0, under_way: 0, seen: [] });
+  C.checks++;
+  const R = boats.map(b => hullBox(b, b.x, b.y, b.hd, 0)), note = (what, b) => { if (C.seen.length < 12) C.seen.push([what, b.kind, +b.x.toFixed(1), +b.y.toFixed(1), Math.round(performance.now())]); };
+  boats.forEach((b, i) => {
+    const r = R[i]; let land = false, placed = false;
+    for (const [a, s] of [[1, 0], [-1, 0], [0, 1], [0, -1], [0.8, 1], [0.8, -1], [-0.8, 1], [-0.8, -1]]) {
+      const x = r.cx + r.ux * r.h * a - r.uy * r.w * s, y = r.cy + r.uy * r.h * a + r.ux * r.w * s, c = Math.floor(x), q = Math.floor(y);
+      if (c < 0 || q < 0 || c >= COLS || q >= ROWS) continue;          // beyond the map is open sea
+      if (TG[q * COLS + c] !== T.WATER) land = true;
+      if (bay.occ[q * COLS + c]) placed = true;
+    }
+    if (land) { C.land++; note('land', b); }
+    if (placed) { C.placed++; note('placed', b); }
+    if (b.mx || b.my) { C.under_way++; const l = Math.hypot(b.mx, b.my); if ((b.mx * r.ux + b.my * r.uy) / l < 0.5) { C.astern++; note('astern', b); } }
+    for (let j = i + 1; j < boats.length; j++) if (hullsMeet(r, R[j])) { C.touch++; note('touch ' + boats[j].kind, b); }
+  });
+  const ships = boats.filter(b => b.ship);
+  C.ships = ships.length; C.small = boats.length - ships.length; C.moored = boats.filter(b => !b.ship && b.home && !b.path.length && Math.hypot(b.x - b.home[0], b.y - b.home[1]) < 0.6).length;
+  C.ship_at = ships.map(b => [b.kind, +b.x.toFixed(1), +b.y.toFixed(1), b.leaving ? 'out' : b.path.length ? 'in' : 'berth']);
+  document.body.dataset.boats = `small ${C.small} moored ${C.moored} ships ${C.ships} land ${C.land} placed ${C.placed} touch ${C.touch} astern ${C.astern}`;
+}
+
 let NIGHT = 0, DAYP = 0.4, lampsDirty = true, lampMesh = null, poolMesh = null;
 function nightAt(p) {
   const N = (VOX.weather || {}).night || {}, dawn = N.dawn || 0.08, fall = N.fall || 0.80, full = N.full || 0.90;
@@ -1736,14 +3209,16 @@ function updateNight(now) {
   const N = (VOX.weather || {}).night || {};
   NIGHT = nightAt(DAYP);
   if (lampsDirty) {
-    if (lampMesh) { scene.remove(lampMesh); lampMesh.geometry.dispose(); lampMesh.material.dispose(); }
-    lampMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: N.lamp || '#ffc46e', transparent: true, opacity: 0, fog: false }), Math.max(1, lamps.length));
+    const lm = lampMesh ? lampMesh.material : new THREE.MeshBasicMaterial({ color: N.lamp || '#ffc46e', transparent: true, opacity: 0, fog: false });   // the materials stay from one redraw to the next: no program to compile again
+    if (lampMesh) { scene.remove(lampMesh); lampMesh.geometry.dispose(); }
+    lampMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), lm, Math.max(1, lamps.length));
     lampMesh.frustumCulled = false; scene.add(lampMesh);
     lamps.forEach((L, i) => { vP.set((L[0] + L[3]) / 2, (L[1] + L[4]) / 2, (L[2] + L[5]) / 2); vS.set(L[3] - L[0], L[4] - L[1], L[5] - L[2]); lampMesh.setMatrixAt(i, m4.compose(vP, q0, vS)); });
     lampMesh.count = lamps.length; lampMesh.instanceMatrix.needsUpdate = true; lampsDirty = false;
     // the pool of light each one throws on the ground before it: two warm squares, a small bright one in a wide faint one
-    if (poolMesh) { scene.remove(poolMesh); poolMesh.geometry.dispose(); poolMesh.material.dispose(); }
-    poolMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.01, 1), new THREE.MeshBasicMaterial({ color: N.lamp || '#ffc46e', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }), Math.max(1, lamps.length * 2));
+    const pm = poolMesh ? poolMesh.material : new THREE.MeshBasicMaterial({ color: N.lamp || '#ffc46e', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
+    if (poolMesh) { scene.remove(poolMesh); poolMesh.geometry.dispose(); }
+    poolMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.01, 1), pm, Math.max(1, lamps.length * 2));
     poolMesh.frustumCulled = false; scene.add(poolMesh);
     lamps.forEach((L, i) => {
       const torch = L[7], fc = L[8], cx = fc === 'x0' ? L[0] - 0.55 : fc === 'x1' ? L[3] + 0.55 : (L[0] + L[3]) / 2, cz = torch || fc === 'x0' || fc === 'x1' ? (L[2] + L[5]) / 2 : fc === 'z0' ? L[2] - 0.55 : L[5] + 0.55, r = (torch ? N.pool_lantern : N.pool_window) || (torch ? 2.2 : 1.1);
@@ -1755,26 +3230,124 @@ function updateNight(now) {
   if (poolMesh.visible) poolMesh.material.opacity = (N.pool == null ? 0.16 : N.pool) * NIGHT;
   if (lampMesh.visible) lampMesh.material.opacity = Math.min(1, NIGHT * 1.6) * (0.93 + 0.07 * Math.sin(now / 90) * Math.sin(now / 37));   // the lights come on at dusk, before it is dark; they waver a little
 }
+function say(a, html) {                                              // a line over someone's head, for bubble_s seconds; the follow camera turns to whoever spoke last
+  if (!a.bubble) { a.bubble = document.createElement('div'); a.bubble.className = 'bubble'; $('labels').appendChild(a.bubble); }
+  a.bubble.classList.add('hide');                                    // shown by the labels' layout at the next frame, not at the corner of the picture
+  a.bubble.innerHTML = html; a.bubble._sz = null; a.saidAt = performance.now(); a.bubbleWait = 0;   // a new line: measured again, and it queues as the newest
+  a.bubbleUntil = SHOT === 'follow' ? Infinity : performance.now() + ((VOX.camera || {}).bubble_s || 9) * 1000;   // a still picture of the follow view keeps the last line up
+  speaker = a; speakerAt = performance.now();
+}
+/* The notables (docs/VISTA_PLAN.md, A2; the isometric page's): named people of the view, not of the simulation, from
+   the map's world file (MAP.notables). Each keeps a day of her own, stop after stop with a dwell at each, round and
+   round; her pupils keep close in town and wait at the school when she goes home; and now and then, standing
+   still, she says one of the lines of the stop she is at (else one of her own). A line takes notice of the hour:
+   none is begun after dusk, and one still up when night falls is taken down, so no daytime line is heard at night
+   (the isometric page had María Mulata's "el sol aprieta" at night). Their colours are their own kind's where the
+   look data has one, else their stand-in's, as on the isometric page: their own look waits on the people's art. */
+const notables = [];
+function spawnNotables() {
+  const P = VOX.people || {}, kindOf = n => P[n.sprite] ? n.sprite : (n.stand_in || 'vecino');
+  for (const n of MAP.notables || []) {
+    if (actors.has(n.name)) continue;
+    const home = snapWalk((n.home || [0, 0]).map(v => Math.round(v)));
+    const a = makeActor(n.name, kindOf(n), home, true);
+    a.notable = n; a.leg = -1; a.nextLine = performance.now() + 20000 + rand() * 30000;
+    a.followers = (n.followers || []).map((f, i) => {
+      const b = makeActor(f.name || (n.name + ' ' + i), kindOf(f), snapWalk((f.home || n.home).map(v => Math.round(v))), true);
+      b.leader = a; b.base = snapWalk((f.home || n.home).map(v => Math.round(v))); b.lag = 1.2 + i * 1.1; b.side = i;
+      if (f.scale && f.scale !== 1) b.g.scale.setScalar(f.scale);
+      return b;
+    });
+    notables.push(a);
+  }
+}
+const DUSK = 0.78;                                                   // a line is down by here: night falls from 0.80 (weather.night.fall)
+function dayHour() { return DAYP > 0.08 && DAYP < DUSK; }
+let SUNSET = 0, WET = 0;
+const sunsetCol = new THREE.Color();
+function updateSun(dt) {                                             // each frame: how far into the evening (SUNSET), the sun's step, and how wet the town is (WET)
+  const SS = (VOX.light || {}).sunset || {}, Wt = (VOX.weather || {}).wet || {};
+  const soak = Math.min(1, RAIN / (Wt.full || 0.5));                 // a squall half as hard as the hardest soaks the town (studio QA of B7, finding 5: the town was never wetter than the rain, so it was never seen drying)
+  WET = SHOT || RAIN_FORCED != null ? soak : soak > WET ? WET + (soak - WET) * Math.min(1, dt / (Wt.wet_s == null ? 2 : Wt.wet_s)) : Math.max(soak, WET - dt / (Wt.dry_s == null ? 8 : Wt.dry_s));   // wet as the squall comes, dry slowly after it
+  wetU.uWet.value = WET;
+  if (SS.off) { SUNSET = 0; return; }
+  const from = SS.from == null ? 0.6 : SS.from, to = SS.to == null ? DUSK : SS.to, u = Math.max(0, Math.min(1, (DAYP - from) / (to - from)));
+  SUNSET = u * u * (3 - 2 * u);
+  const steps = SS.steps == null ? 6 : SS.steps, st = Math.round(SUNSET * steps);
+  if (st !== sunStep) { sunStep = st; placeSun(st / steps); }       // the shadow is drawn again only at a step: a few times an evening, not every frame
+}
+/* A line's hour (studio QA of A2, 2026-12-17: the rule knew day from night and nothing more, so "Buenas tardes"
+   could be said only in the morning). A line in the world file is a string, for any hour of daylight, or
+   {say, hour}: it may start only inside its hour's window (voxels.json, notables.hours) and is down by the
+   window's end. Half the line, but never more than 55% of its window, must fit: with the whole daylight as the
+   window this is the rule as it was. */
+function lineOf(l) {
+  const H = ((VOX.notables || {}).hours || {})[typeof l === 'string' ? '' : l.hour] || [0.08, DUSK];
+  return { say: typeof l === 'string' ? l : l.say, from: H[0], to: Math.min(DUSK, H[1]) };
+}
+function lineRoom(L) {                                               // how long a line begun now may stay up, in ms; below 0 it may not begin
+  if (DAYP < L.from || DAYP >= L.to) return -1;
+  return DAY_FORCED != null ? Infinity : (L.to - DAYP) * SPEED * 1000;   // a forced hour never comes to the window's end
+}
+function lineUntil(a, now, until) {                                  // the follow camera keeps a line up for its time from when the eye arrives: a notable's only while it is up, by day, and in its window
+  if (!a.notable) return until;
+  if (!(now < a.bubbleUntil) || !dayHour() || a.bubbleUntil === Infinity) return a.bubbleUntil;
+  return DAY_FORCED != null ? until : Math.min(until, now + ((a.lineTo == null ? DUSK : a.lineTo) - DAYP) * SPEED * 1000);
+}
+function updateNotables(now) {
+  for (const a of notables) {
+    const n = a.notable, day = n.day || [];
+    a.house = true;                                                  // never one of the wandering crowd
+    if (!a.path.length && !a.plan.length && now >= a.wait && day.length) {   // on to the next stop of her day
+      a.leg = (a.leg + 1) % day.length;
+      const st = day[a.leg];
+      a.plan.push({ to: snapWalk(st.at.map(v => Math.round(v))), dwell: (st.dwell || 20) * 1000 * (0.8 + rand() * 0.4) });
+      a.speed = (st.speed || 3.2) * 0.7; a.inTown = !!st.town;
+    }
+    const still = !a.path.length && !a.plan.length;
+    if (a.bubble && now < a.bubbleUntil && a.bubbleUntil !== Infinity && !dayHour()) a.bubbleUntil = now;   // night has fallen: a daytime line is not left hanging
+    if (now >= a.nextLine) {                                         // she speaks standing still, by day, a line whose hour it is, and only when at least half of it fits in its hour
+      const st = day[Math.max(0, a.leg)] || {}, pool = (st.lines && st.lines.length ? st.lines : n.lines) || [], half = ((VOX.camera || {}).bubble_s || 9) * 500;
+      const fit = still && dayHour() ? pool.map(lineOf).filter(L => lineRoom(L) >= Math.min(half, (L.to - L.from) * SPEED * 1000 * 0.55)) : [];   // never more than 55% of the window: below 6.5 s a turn nobody spoke at all (studio QA, 2026-12-17)
+      if (!fit.length) a.nextLine = now + ((VOX.notables || {}).retry_s || 0.25) * 1000;   // look again soon: at the stream's pace a window to begin in is a second or two
+      else {
+        const L = fit[(rand() * fit.length) | 0];
+        say(a, '<b>' + esc(a.name) + '</b>«' + esc(L.say) + '»');
+        a.mood = (VOX.notables || {}).mood || 'contento'; a.moodUntil = now + moodMs();   // a happy word: its mark is shown only while the line is up
+        a.bubbleUntil = Math.min(a.bubbleUntil, now + lineRoom(L)); a.lineTo = L.to;   // down by the end of its hour (dusk for a line of any hour)
+        a.nextLine = now + (n.every || 75) * 1000 * (0.7 + rand() * 0.6);
+      }
+    }
+    for (const b of a.followers) {                                   // her pupils keep close in town, and wait at the school when she goes home
+      b.house = true;
+      if (b.path.length || now < b.wait) continue;
+      const goal = a.inTown ? (a.path.length ? [a.x - b.lag, a.z - b.lag * 0.4] : [a.x + (b.side ? 0.4 : 1.6), a.z + (b.side ? 1.6 : 0.4)]) : null;
+      if (goal) { const g = snapWalk(goal.map(v => Math.floor(v))); if (Math.abs(b.x - g[0] - 0.5) + Math.abs(b.z - g[1] - 0.5) > 0.9) { b.path = findPath([Math.floor(b.x), Math.floor(b.z)], g, b.salt); b.speed = Math.max(2.2, a.speed * 1.1); } b.wait = now + 400; }
+      else if (Math.abs(b.x - b.base[0]) + Math.abs(b.z - b.base[1]) > 3) { b.path = findPath([Math.floor(b.x), Math.floor(b.z)], b.base, b.salt); b.speed = 2.2; b.wait = now + 4000; }
+      else { const q = snapWalk([b.base[0] + ((rand() * 7) | 0) - 3, b.base[1] + ((rand() * 7) | 0) - 3]); b.path = findPath([Math.floor(b.x), Math.floor(b.z)], q, b.salt); b.speed = 1.6; b.wait = now + 5000 + rand() * 6000; }
+    }
+  }
+}
 function takeThoughts(list) {
   const latest = Math.max(0, ...(list || []).map(t => t.turn || 0));
   for (const t of list || []) {
     if (t.id <= lastThoughtId) continue;
     lastThoughtId = t.id;
+    addCard(t);
     const a = actors.get(t.name);
     if (!a || !t.voice || (t.turn || 0) < latest) continue;        // only the latest turn's lines: the server keeps old ones, and a page just opened must not show them all at once
-    if (!a.bubble) { a.bubble = document.createElement('div'); a.bubble.className = 'bubble'; $('labels').appendChild(a.bubble); }
-    a.bubble.innerHTML = '<b>' + esc(t.name) + '</b>«' + esc(t.voice) + '»';
-    a.bubbleUntil = SHOT === 'follow' ? Infinity : performance.now() + ((VOX.camera || {}).bubble_s || 9) * 1000;   // a still picture of the follow view keeps the last line up
-    speaker = a; speakerAt = performance.now();
+    say(a, '<b>' + esc(t.name) + '</b>«' + esc(t.voice) + '»');
+    a.mood = t.mood; a.moodUntil = performance.now() + moodMs();      // the mood mark over the head (the isometric page's MOOD_MARK)
   }
 }
+const moodMs = () => (((VOX.camera || {}).mood_s) || 14) * 1000;
 
 function moveActor(a, dt, now, t) {
   if (!a.path.length && now >= a.wait) {
     if (a.plan.length) {
       const next = a.plan.shift();
       a.path = findPath([Math.floor(a.x), Math.floor(a.z)], next.to, a.salt);
-      a.arriveDwell = next.dwell;
+      a.arriveDwell = next.dwell; a.arriveCoin = next.coin || 0;
     } else if (!a.house) wander(a, now);
   }
   let moving = false;
@@ -1783,6 +3356,7 @@ function moveActor(a, dt, now, t) {
     const step = a.speed * dt * (1 + (((VOX.weather || {}).rain || {}).hurry || 0) * RAIN);   // in the rain everyone hurries
     if (dist <= step) {
       a.x = tx; a.z = tz; a.path.shift();
+      if (!a.path.length && a.arriveCoin) { coin(a, a.arriveCoin); a.arriveCoin = 0; }
       if (!a.path.length && a.arriveDwell) { a.wait = now + a.arriveDwell; a.arriveDwell = 0; }
     } else { a.x += dx / dist * step; a.z += dz / dist * step; }
     if (dist > 1e-4) a.g.rotation.y = Math.atan2(dx, dz);
@@ -1790,36 +3364,330 @@ function moveActor(a, dt, now, t) {
   }
   a.moving += ((moving ? 1 : 0) - a.moving) * Math.min(1, dt * 8);
   const sw = Math.sin(t * 0.009 * a.speed * 3 + a.salt) * 0.7 * a.moving, U = a.g.userData;
-  U.hipL.rotation.x = sw; U.hipR.rotation.x = -sw; U.shL.rotation.x = -sw * 0.8; U.shR.rotation.x = sw * 0.8;
+  const st = U.stride == null ? 1 : U.stride;                       // a long skirt: shorter steps
+  U.hipL.rotation.x = sw * st; U.hipR.rotation.x = -sw * st; U.shL.rotation.x = U.holdL ?? -sw * 0.8; U.shR.rotation.x = U.holdR ?? sw * 0.8;   // an arm that carries something stays put
   a.g.position.set(a.x, Math.abs(sw) * 0.03, a.z);
 }
 
-/* ---------------------------------------------------------------- labels, HUD */
-const v3 = new THREE.Vector3();
-function place(el, a, lift, keep) {
-  v3.set(a.x, a.g.userData.top + lift, a.z).project(camera);
-  if (v3.z > 1 || Math.abs(v3.x) > 1.1 || Math.abs(v3.y) > 1.1) { el.classList.add('hide'); return; }
-  el.classList.remove('hide');
-  const W = window.innerWidth, x = (v3.x + 1) / 2 * W;
-  el.style.left = (keep ? Math.max(keep, Math.min(W - keep, x)) : x) + 'px';   // a bubble is kept whole inside the picture
-  el.style.top = ((1 - v3.y) / 2 * window.innerHeight) + 'px';
-}
-function renderLabels(now) {
-  const near = camera.position.distanceTo(controls.target) < 90;
-  for (const a of actors.values()) {                               // a name shows only near the eye: no tags through walls
-    const close = near && Math.hypot(a.x - camera.position.x, a.z - camera.position.z) < 28, mine = follow && a === followed, said = a.bubble && now < a.bubbleUntil;
-    if (a.in) { if (a.tag) a.tag.classList.add('hide'); if (a.bubble) a.bubble.classList.add('hide'); continue; }
-    if (a.tag) { if ((close || mine) && !said) place(a.tag, a, 0.15); else a.tag.classList.add('hide'); }   // the bubble carries the name while it shows
-    if (a.bubble) { a.bubble.classList.toggle('main', mine); if (said && (!follow || mine || close)) place(a.bubble, a, 0.3, mine ? 190 : 140); else a.bubble.classList.add('hide'); }
+/* Sound by place and event (docs/VISTA_PLAN.md, A6; the isometric page's rules, docs/FX_PLAN.md stage 3).
+   A ship that sails in owes the harbour a salute. She asks for it when she is 'salute.ask_s' seconds of sailing from
+   her berth; the ambience fires it in its next clear quiet, starting no short sound while it waits (never over a song,
+   at most once every two and a half minutes), and from her side of the picture. If she turns to go out before it is
+   fired, the ask is withdrawn. Each gun throws a flash and a burst of powder smoke from her side that faces the eye,
+   in time with its report, so the eye can find the sound. With no sound (?amb=0), or sound still waiting for a click,
+   she fires all the same, seen only. The gun smoke is the salute's: smoke=0 does not take it away.
+   The sound map (?sounds=1, key n): each short sound named on the picture at its place while it plays (at the edge
+   if its place is off the picture; rooster and donkey at the foot), the harbour and the market ringed, and a corner
+   saying how near the view is to each and on which side it is heard. Numbers in voxels.json, weather.boats.salute. */
+const SALUTE = { asked: 0, fired: 0, guns: 0, seen: 0, withdrawn: 0 }, soundsNow = [], soundLog = [];
+const SOUND_NAME = { gull: 'gulls', cry: 'street cry', creak: 'rigging creak', rooster: 'rooster', donkey: 'donkey', salute: 'gun salute' };
+let SOUNDMAP = Q.get('sounds') === '1', smCv = null;
+window.__sound = { salute: SALUTE, log: soundLog };
+if (AMB) Ambience.onSound = (kind, inS, len, place) => {
+  const from = performance.now() + inS * 1000, ship = kind === 'salute' ? salutePending || saluteShip : null;
+  if (kind === 'salute') { SALUTE.fired++; salutePending = null; place = ship ? 'ship' : 'harbour'; if (ship) for (let k = 0; k < 3; k++) gunsDue.push({ at: from + k * 2600, b: ship }); }
+  soundsNow.push({ kind, place, from, to: from + len * 1000, ship });
+  if (soundsNow.length > 12) soundsNow.shift();
+  const nr = window.__sound.near || {}, side = place === 'ship' ? nr.salutePan : place === 'market' ? nr.marketPan : place === 'harbour' ? nr.harbourPan : null;
+  soundLog.push([kind, Math.round(from), Math.round(len * 1000), place || null, side == null ? null : +side.toFixed(2)]);   // the side it was heard on, -1..1 (tools/qa/sound3d.mjs)
+  if (soundLog.length > 600) soundLog.shift();
+};
+function updateSalute(now) {
+  if (saluteShip && !boats.includes(saluteShip) && !gunsDue.length) saluteShip = null;
+  for (let i = gunsDue.length - 1; i >= 0; i--) if (now >= gunsDue[i].at) { const g = gunsDue.splice(i, 1)[0]; if (boats.includes(g.b)) fireGun(g.b); }
+  if (now < saluteAsked + 500) return;                               // asked twice a second at most
+  saluteAsked = now;
+  if (salutePending && (salutePending.leaving || !boats.includes(salutePending))) {   // asked, not yet fired, and she is going out: withdrawn, never fired from a ship sailing away (studio QA, 2026-12-17)
+    if (AMB) Ambience.salute(false);
+    if (saluteShip === salutePending) saluteShip = null;
+    salutePending = null; SALUTE.withdrawn++;
+  }
+  const askS = (BK().salute || {}).ask_s == null ? 15 : BK().salute.ask_s;
+  for (const b of boats) {
+    if (!b.salute) continue;
+    if (b.leaving) { b.salute = false; continue; }                   // the salute limit kept her quiet all the way in: she goes without
+    if (sailLeft(b) > askS * b.speed) continue;                      // she asks when 'ask_s' seconds of sailing from her berth, so the guns, which wait for a quiet, go off as she comes in
+    if (AMB && Ambience.state() !== 'off' && Ambience.state() !== 'waiting') {   // heard (or muted): in the ambience's next clear quiet, which tells the page when (onSound)
+      if (!Ambience.salute()) continue;
+      salutePending = b;
+    } else { for (let k = 0; k < 3; k++) gunsDue.push({ at: now + 1500 + k * 2600, b }); SALUTE.seen++; }   // no sound, or the sound still waits for a click: seen only (it showed nothing: studio QA)
+    saluteShip = b; b.salute = false; SALUTE.asked++;
   }
 }
+function sailLeft(b) {                                               // tiles she still has to sail to her berth
+  let d = 0, x = b.x, y = b.y;
+  for (const p of b.path) { d += Math.hypot(p[0] - x, p[1] - y); x = p[0]; y = p[1]; }
+  return d;
+}
+function fireGun(b) {                                                // one gun: a flash at her side and a burst of smoke that hangs and goes with the wind
+  SALUTE.guns++;
+  if (SHEET) return;                                                 // the guns' smoke is the salute's, not the chimneys': smoke=0 keeps it
+  const G = BK().salute || {}, K = (VOX.weather || {}).smoke || {}, c = Math.cos(b.hd), s = Math.sin(b.hd), px = b.x + 0.5, pz = b.y + 0.5;
+  let nx = -s, nz = c;
+  if ((camera.position.x - px) * nx + (camera.position.z - pz) * nz < 0) { nx = -nx; nz = -nz; }   // the side the eye sees
+  const along = (fxRand() - 0.5) * b.M.L * 0.45, hw = b.M.W / 2 + 0.04, y = -B + (G.port_y == null ? 0.3 : G.port_y);
+  const x = px + c * along + nx * hw, z = pz + s * along + nz * hw;
+  const drift = ((K.drift == null ? 0.25 : K.drift) + (K.drift_wind == null ? 0.9 : K.drift_wind) * WIND) * 0.6;
+  bits.push({ x, y, z, vx: 0, vy: 0, vz: 0, g: 0, age: 0, life: 0.14, r0: 0.3, r1: 0.3, tone: 'flash' });
+  for (let j = 0, n = G.puffs || 10; j < n; j++) {
+    const out = (G.burst || 2.2) * (0.5 + 0.7 * fxRand()), sx = (fxRand() - 0.5) * 0.9;
+    bits.push({ x, y, z, vx: nx * out + c * sx, vy: 0.1 + 0.25 * fxRand(), vz: nz * out + s * sx, wx: drift, wz: drift * 0.4, drag: G.drag || 1.6, g: 0,
+      age: 0, life: (G.life || 4) * (0.7 + 0.6 * fxRand()), r0: 0.12, r1: (G.size || 0.6) * (0.7 + 0.6 * fxRand()), tone: 'gun' });
+  }
+}
+function drawSoundMap(t) {
+  if (!SOUNDMAP) { if (smCv) smCv.style.display = 'none'; return; }
+  if (!smCv) { smCv = document.createElement('canvas'); smCv.id = 'soundmap'; smCv.style.cssText = 'position:absolute;left:0;top:0;pointer-events:none;z-index:4'; $('stageWrap').appendChild(smCv); }
+  smCv.style.display = '';
+  if (smCv.width !== SW || smCv.height !== SH) { smCv.width = SW; smCv.height = SH; }
+  const W = SW, H = SH, g = smCv.getContext('2d');
+  g.clearRect(0, 0, W, H);
+  const scr = q => { v3.set(q[0], 0, q[1]).project(camera); return v3.z > 1 ? [(1 - v3.x) / 2 * W, H + 60] : [(v3.x + 1) / 2 * W, (1 - v3.y) / 2 * H]; };   // behind the eye: below the picture
+  const pn = placeNear(), sideWord = v => v < -0.25 ? 'left' : v > 0.25 ? 'right' : 'middle';
+  g.save();
+  g.font = 'bold 16px monospace'; g.textAlign = 'left'; g.textBaseline = 'middle';
+  const shipLine = pn.salutePan !== null && BOATS_ON ? ['ship    ' + pn.salute.toFixed(2) + '  heard ' + sideWord(pn.salutePan)] : [];
+  const lines = ['SOUND MAP (n hides)'].concat(!AMB ? ['no sound on this page (amb=0)'] : !FX ? ['no places (fx=0): heard as before'].concat(shipLine)
+    : ['harbour ' + pn.harbour.toFixed(2) + '  heard ' + sideWord(pn.harbourPan), 'market  ' + pn.market.toFixed(2) + '  heard ' + sideWord(pn.marketPan)].concat(shipLine));
+  const foot0 = H - 44, panelTop = foot0 - 24 - lines.length * 22, panelR = 12 + 360;   // above the help line
+  g.fillStyle = 'rgba(12,10,16,0.72)'; g.fillRect(12, panelTop, 360, lines.length * 22 + 12);
+  lines.forEach((l, i) => { g.fillStyle = i ? '#f3ead2' : '#e8b04a'; g.fillText(l, 22, foot0 - 12 - (lines.length - i) * 22 + 4); });
+  const marks = (FX ? [['harbour', placeAt('harbour')], ['market', placeAt('market')]] : []).concat(saluteShip && BOATS_ON ? [['ship', placeAt('ship')]] : []);   // fx=0: the places are not used, so not marked (studio QA)
+  for (const [k, q] of marks) {                                      // the places, marked even when quiet
+    if (!q) continue;
+    const [x, y] = scr(q);
+    if (x < -20 || x > W + 20 || y < -20 || y > H + 20) continue;
+    g.strokeStyle = k === 'ship' ? 'rgba(255,154,106,0.7)' : 'rgba(232,176,74,0.55)'; g.lineWidth = 2; g.setLineDash([6, 6]);
+    g.beginPath(); g.arc(x, y, 26, 0, 2 * Math.PI); g.stroke(); g.setLineDash([]);
+    g.fillStyle = k === 'ship' ? 'rgba(255,154,106,0.9)' : 'rgba(232,176,74,0.8)'; g.textAlign = 'center'; g.fillText(k, x, y + 40);
+  }
+  let foot = 0; const stack = {};
+  for (let i = soundsNow.length - 1; i >= 0; i--) {
+    const s = soundsNow[i];
+    if (t > s.to + 600) { soundsNow.splice(i, 1); continue; }
+    if (t < s.from) continue;
+    const a = Math.min(1, (s.to + 600 - t) / 600), ph = ((t - s.from) % 900) / 900;
+    const q = !FX && s.kind !== 'salute' ? null : s.place === 'ship' && s.ship && boats.includes(s.ship) ? [s.ship.x + 0.5, s.ship.y + 0.5] : s.place ? placeAt(s.place === 'ship' ? 'harbour' : s.place) : null;
+    let x, y, ry;
+    if (q) {
+      const [px, py] = scr(q);
+      x = Math.max(110, Math.min(W - 110, px)); ry = Math.max(30, Math.min(H - 30, py));   // off the picture: at its edge
+      y = Math.max(30, ry - 56) - 34 * (stack[s.place] = (stack[s.place] || 0) + 1) + 34;   // two at one place: one above the other
+    } else { x = W / 2; y = H - 80 - 34 * foot++; ry = y; }
+    const label = '♪ ' + SOUND_NAME[s.kind];
+    g.font = 'bold 20px monospace'; g.textAlign = 'center';
+    const w = g.measureText(label).width + 20;
+    if (x - Math.max(w / 2, 44) < panelR + 8) {                       // never over the corner panel: lifted above it (studio QA, 2026-12-17)
+      if (ry + 44 > panelTop - 8) ry = panelTop - 52;
+      if (y + 15 > panelTop - 8) y = Math.min(ry - 56, panelTop - 23);
+    }
+    g.globalAlpha = a * (1 - ph);
+    g.strokeStyle = '#ffffff'; g.lineWidth = 3; g.beginPath(); g.arc(x, ry, 30 + 14 * ph, 0, 2 * Math.PI); g.stroke();
+    g.globalAlpha = a;
+    g.fillStyle = 'rgba(12,10,16,0.8)'; g.fillRect(x - w / 2, y - 15, w, 30);
+    g.fillStyle = s.kind === 'salute' ? '#ff9a6a' : '#ffffff'; g.fillText(label, x, y);
+  }
+  g.restore();
+}
+
+/* ---------------------------------------------------------------- labels, HUD */
+/* Labels: one rule for every bubble, name tag and money number (studio QA of A1, 2026-12-17: they ran over each
+   other and off the picture). Each frame they are laid out in order, each in the room the ones before it left:
+   the followed person's bubble, then the other bubbles oldest first (a line already up keeps its place), then the
+   name tags, nearest first, then the money numbers, oldest first. Everything is kept whole inside the picture. A
+   bubble that would land on another is lifted above it, its pointer drawn longer, as far as camera.label_lift
+   pixels; with no room it waits its turn, its time held, as the isometric page's queue does, and gives up after
+   camera.label_wait seconds (the card still carries the line). A tag with no room is not drawn (a bubble carries
+   its speaker's name), and a money number waits, then rises over its own house's bubble if there is one. */
+const v3 = new THREE.Vector3(), LBL_M = 6;                            // the margin kept from the picture's edges, in pixels
+let lblBoxes = [];
+function onScreen(a, lift) {                                         // where a point over someone's head falls in the picture, or null
+  v3.set(a.x, a.g.userData.top + lift, a.z).project(camera);
+  if (v3.z > 1 || Math.abs(v3.x) > 1.1 || Math.abs(v3.y) > 1.1) return null;
+  return [(v3.x + 1) / 2 * SW, (1 - v3.y) / 2 * SH];
+}
+function lblHit(r) { for (const b of lblBoxes) if (r[0] < b[2] && r[2] > b[0] && r[1] < b[3] && r[3] > b[1]) return b; return null; }
+function lblSize(el) {                                               // its size does not depend on where it stands (max-content), so it is read once per text
+  if (!el._sz) { el.classList.remove('hide'); el._sz = [el.offsetWidth, el.offsetHeight]; }
+  return el._sz;
+}
+function lblShow(el, x, y) { el.classList.remove('hide'); el.style.left = x + 'px'; el.style.top = y + 'px'; }
+/* What the isometric page told the viewer that this one did not (studio QA of A1, finding 4; Daniel, 2026-12-18:
+   all four). A speaker's mood mark over the head for camera.mood_s seconds (camera.moods: mark and colour), under
+   the bubble. A line whose speaker is out of the picture, or too far from the follow camera to be shown, is a
+   caption at the picture's foot, one at a time, oldest first, the others' time held as a bubble's is. The followed
+   person's tag says what they are about and stands under their feet, clear of their bubble. (A bankrupt house's
+   people washed out: updatePeople.) */
+const MKH = 22;                                                      // the mood mark's size, in pixels (.mood)
+let capEl = null, capA = null;
+function renderLabels(now, dt) {
+  const near = camera.position.distanceTo(controls.target) < 90, C = VOX.camera || {}, MOODS = C.moods || {};
+  const LIFT = C.label_lift == null ? 110 : C.label_lift, WAIT = (C.label_wait == null ? 12 : C.label_wait) * 1000;
+  lblBoxes = [];
+  const bubbles = [], tags = [], marks = [], offs = [];
+  for (const a of actors.values()) {                               // a name shows only near the eye: no tags through walls
+    const close = near && Math.hypot(a.x - camera.position.x, a.z - camera.position.z) < 28, mine = follow && a === followed;
+    const said = a.bubble && now < a.bubbleUntil && !(a.notable && a.bubbleUntil !== Infinity && (!dayHour() || (DAY_FORCED == null && DAYP >= (a.lineTo == null ? DUSK : a.lineTo))));   // the notables are moved before the frame's hour is set: this frame's hour takes a line down at dusk or at its hour's end, not the next
+    a.bubbleUp = false; a.markUp = false; a._mk = false;
+    if (a.in) { if (a.tag) a.tag.classList.add('hide'); if (a.bubble) a.bubble.classList.add('hide'); if (a.moodEl) a.moodEl.classList.add('hide'); continue; }
+    const seen = !follow || mine || close;
+    const m = seen && a.mood && now < a.moodUntil && (!a.notable || said) ? MOODS[a.mood] : null, mp = m ? onScreen(a, 0.3) : null;
+    if (mp) { marks.push({ a, p: mp, m, mine }); a._mk = true; } else if (a.moodEl) a.moodEl.classList.add('hide');
+    if (a.bubble) {
+      if (a.bubble._main !== mine) { a.bubble._main = mine; a.bubble.classList.toggle('main', mine); a.bubble._sz = null; }
+      const p = said && seen ? onScreen(a, 0.3) : null;
+      if (p) bubbles.push({ a, p, mine });
+      else { a.bubble.classList.add('hide'); if (said) offs.push(a); }   // said, but not in the picture: a caption
+    }
+    if (a.tag) { if (close || mine) tags.push({ a, mine, d: Math.hypot(a.x - camera.position.x, a.z - camera.position.z) }); else a.tag.classList.add('hide'); }
+  }
+  if (capA && !offs.includes(capA)) capA = null;                     // the caption keeps its line while that line is up and its speaker still out of view
+  if (!capA && offs.length) capA = offs.reduce((u, v) => (v.saidAt < u.saidAt ? v : u));
+  if (!capEl) { capEl = document.createElement('div'); capEl.className = 'bubble cap hide'; $('labels').appendChild(capEl); }
+  if (capA) {
+    if (capEl._a !== capA || capEl._at !== capA.saidAt) { capEl.innerHTML = capA.bubble.innerHTML; capEl._sz = null; capEl._a = capA; capEl._at = capA.saidAt; }
+    const [w, h] = lblSize(capEl), y = SH - 14 - (helpOn ? 30 : 0);   // over the help line while it shows
+    lblShow(capEl, SW / 2, y); lblBoxes.push([SW / 2 - w / 2, y - h, SW / 2 + w / 2, y]);
+  } else capEl.classList.add('hide');
+  for (const a of offs) if (a !== capA && a.bubbleUntil !== Infinity && (a.bubbleWait = (a.bubbleWait || 0) + dt * 1000) < WAIT) a.bubbleUntil = lineUntil(a, now, a.bubbleUntil + dt * 1000);   // waiting for the caption: its time held, as a bubble waiting for room
+  const mt = tags.find(t => t.mine);
+  if (mt && !bubbles.some(u => u.mine)) placeTag(mt);              // the followed one's tag, under the feet, before the others' bubbles take the room (with a bubble up: just after it, below)
+  bubbles.sort((u, v) => (v.mine - u.mine) || (u.a.saidAt - v.a.saidAt));
+  for (const b of bubbles) {
+    const a = b.a, el = a.bubble, [w, h] = lblSize(el);
+    const x = Math.max(w / 2 + LBL_M, Math.min(SW - w / 2 - LBL_M, b.p[0]));
+    let y = Math.min(b.p[1] - (a._mk ? MKH + 12 : 0), SH - LBL_M), flat = false;   // y: the foot of the box; the pointer runs 9 px further down to the head, or to the mood mark over it
+    if (y - h < LBL_M) { y = h + LBL_M; flat = true; }              // a head at the top of the picture: the box comes down over it, with no pointer
+    let lift = 0, r = [x - w / 2, y - h, x + w / 2, y + (flat ? 0 : 9)], hitB;   // its box, and its pointer while it is not lifted
+    while ((hitB = lblHit(r)) && !flat) {                            // lift it clear of what is already there; a long pointer may cross other things
+      lift = y - hitB[1] + 2;
+      r = [x - w / 2, y - lift - h, x + w / 2, y - lift];
+      if (lift > LIFT || r[1] < LBL_M) break;
+    }
+    if (hitB && !b.mine) {                                           // no room: it waits its turn, its time held
+      el.classList.add('hide');
+      if (a.bubbleUntil !== Infinity && (a.bubbleWait = (a.bubbleWait || 0) + dt * 1000) < WAIT) a.bubbleUntil = lineUntil(a, now, a.bubbleUntil + dt * 1000);   // a notable's not past its hour
+      continue;
+    }
+    lblShow(el, x, y - lift);
+    el.style.setProperty('--px', Math.max(10, Math.min(w - 10, b.p[0] - x + w / 2)) + 'px');
+    el.style.setProperty('--tail', lift + 'px');
+    el.classList.toggle('flat', flat);
+    lblBoxes.push([x - w / 2, y - lift - h, x + w / 2, y - lift + (flat ? 0 : 9)]);
+    a.bubbleUp = y - lift - h;                                       // for a money number of the same house
+    if (b.mine && mt) placeTag(mt);                                  // their tag gives way to their own bubble (a head at the top: the bubble comes down over the feet)
+  }
+  for (const k of marks) {                                         // the mood marks, over the head and under the bubble
+    const a = k.a; let el = a.moodEl;
+    if (!el) { el = a.moodEl = document.createElement('div'); el.className = 'mood hide'; $('labels').appendChild(el); }
+    if (el._m !== a.mood) { el._m = a.mood; el.textContent = k.m[0]; el.style.background = k.m[1]; }
+    const x = Math.max(MKH / 2 + LBL_M, Math.min(SW - MKH / 2 - LBL_M, k.p[0]));
+    const y = Math.max(MKH + LBL_M, Math.min(SH - LBL_M, k.p[1] + Math.sin(now / 300 + a.salt) * 2)), r = [x - MKH / 2, y - MKH, x + MKH / 2, y];   // it bobs, as on the isometric page
+    if (lblHit(r)) { el.classList.add('hide'); continue; }      // even the followed one's: their bubble has the head
+    lblShow(el, x, y); lblBoxes.push(r); a.markUp = y - MKH;
+  }
+  tags.sort((u, v) => u.d - v.d);
+  for (const t of tags) if (!t.mine) placeTag(t);
+}
+function placeTag(t) {
+  const a = t.a, el = a.tag, txt = t.mine && a.doing ? a.name + ' — ' + a.doing : a.name;   // the followed one's tag says what they are about
+  if (el._txt !== txt) { el._txt = txt; el.textContent = txt; el._sz = null; }
+  if (!t.mine && a.bubbleUp !== false) { el.classList.add('hide'); return; }   // the bubble carries the name while it shows
+  const [w, h] = lblSize(el);
+  let p, y;
+  if (t.mine) { p = onScreen(a, -a.g.userData.top); y = p && Math.min(SH - LBL_M, p[1] + 4 + h); }   // under the feet, as on the isometric page: the head is the bubble's
+  else { p = onScreen(a, 0.15); y = p && (a.markUp !== false ? Math.min(p[1], a.markUp - 2) : p[1]); }   // over the mood mark when one is up
+  if (!p || y - h < LBL_M || y > SH - LBL_M) { el.classList.add('hide'); return; }
+  const x = Math.max(w / 2 + LBL_M, Math.min(SW - w / 2 - LBL_M, p[0])), r = [x - w / 2, y - h, x + w / 2, y];
+  if (lblHit(r)) { el.classList.add('hide'); return; }
+  lblShow(el, x, y); lblBoxes.push(r);
+}
+function showHelp() {                                                // the help line, for camera.help_s seconds; h brings it back
+  const el = $('help');
+  if (BARE) { el.classList.add('hide'); return; }                    // the picture alone (panel=0, the contact sheet): no help over it
+  el.classList.remove('faded'); clearTimeout(showHelp.t); helpOn = true;
+  showHelp.t = setTimeout(() => { el.classList.add('faded'); helpOn = false; }, ((VOX.camera || {}).help_s || 10) * 1000);
+}
+let helpOn = false;
 let fps = 0;
+/* The screen (docs/VISTA_PLAN.md, A1): what the isometric page told the viewer, told here. All of it is read from
+   the turn's state; nothing is worked out in the page but the week of the year. Spanish, and names, never ids. */
+const fmt = n => Math.round(n || 0).toLocaleString('es-CO');
+let online = true;
 function renderHud() {
-  if (!PANEL) { $('hud').classList.add('hide'); $('help').classList.add('hide'); return; }
-  const s = state || {}, c = s.city || {};
-  $('hud').innerHTML = 'Cartagena ' + esc(s.year || 1600) + ' · <b>Turno ' + esc(s.turn || 0) + '</b> · ' +
-    'población ' + esc(c.population || 0) + ' · casas ' + esc(c.houses || 0) +
-    (follow && followed ? ' · siguiendo a <b>' + esc(followed.name) + '</b>' : '') + (paused ? ' · <b>pausa</b>' : '') + (ended ? ' · ' + esc(ended) : '') + ((AMB || MUSIC) ? ({ waiting: ' · ♪ clic para oír', muted: ' · ♪ en silencio' }[(MUSIC ? Music : Ambience).state()] || '') : '') + (SHOW_FPS ? ' · ' + fps + ' fps' : '');
+  if (BARE) { $('help').classList.add('hide'); return; }
+  const s = state || {}, c = s.city;
+  if (c && s.turn) {
+    if (s.year) $('week').textContent = 'Anno Domini ' + s.year + ' · turno ' + s.turn + (s.wall ? ' · muralla ' + s.wall.built + '/' + s.wall.total + ' lienzos' : '');   // the 1586 start: the simulation's own year
+    else $('week').textContent = 'Anno Domini ' + (1600 + Math.floor((s.turn - 1) / 52)) + ' · semana ' + (((s.turn - 1) % 52) + 1) + ' · turno ' + s.turn;
+    $('cPop').textContent = fmt(c.population);
+    const hap = c.happiness || 0, hapEl = $('cHap');
+    hapEl.textContent = Math.round(hap * 100) + '%';
+    hapEl.style.color = hap >= 0.55 ? 'var(--good)' : hap >= 0.4 ? 'var(--warn)' : 'var(--bad)';
+    $('cTre').textContent = fmt(c.treasury) + ' PoE';
+    $('cTax').textContent = ((c.tax || 0) * 100).toFixed(1) + '%';
+    const f = s.fleets || {};
+    $('cSea').textContent = (f.sailing || 0) + (f.attacked ? ' (' + f.attacked + ' atacadas)' : '');
+    $('cBk').textContent = (c.bankrupt || 0) + ' / ' + (c.houses || 0);
+  }
+  const sound = (AMB || MUSIC) ? ({ waiting: ' · ♪ clic para oír', muted: ' · ♪ en silencio' }[(MUSIC ? Music : Ambience).state()] || '') : '';
+  $('statusText').textContent = !online ? 'sin conexión con el servidor'
+    : (ended ? ended : paused ? 'en pausa' : 'en vivo') + (follow && followed ? ' · siguiendo a ' + followed.name : '') + sound + (SHOW_FPS ? ' · ' + fps + ' fps' : '');
+  document.body.classList.toggle('paused', paused || !online);
+}
+let tickerWas = '';
+function renderTurn(s) {                                             // once a turn: the ticker and the deals. Not from renderHud, which a key or the frame counter also calls: writing the ticker again would start its run over
+  if (BARE) return;
+  const parts = [];
+  for (const p of s.prices || []) {
+    const cls = p.pct > 0 ? 'up' : p.pct < 0 ? 'down' : '';
+    parts.push('<span>' + esc(p.name) + ' <b>' + (+p.price).toFixed(2) + '</b> <i class="' + cls + '">' + (p.pct > 0 ? '▲' : p.pct < 0 ? '▼' : '') + Math.abs(p.pct) + '%</i></span>');
+  }
+  for (const e of s.events || []) parts.push('<span class="ev">✦ ' + esc(e) + '</span>');
+  const html = parts.join('');
+  if (html !== tickerWas) { tickerWas = html; const tk = $('ticker'); tk.innerHTML = html; tk.style.animationDuration = Math.max(40, parts.length * 6) + 's'; }
+  $('dealList').innerHTML = (s.trades || []).map(t =>
+    '<div><b>' + esc(t.seller) + '</b> → ' + esc(t.buyer) + ': ' + esc(t.qty) + ' ' + esc(t.good) + ' a ' + (+t.price).toFixed(2) + '</div>').join('') || '—';
+}
+function addCard(t) {                                                // a thought in the side panel: who, in what mood, what they say, what they mean to do, and whether their order was taken
+  if (BARE || !t.voice) return;
+  const feed = $('feed'), el = document.createElement('div');
+  el.className = 'card ' + String(t.mood || '').replace(/[^a-záéíóúñ]/gi, '');
+  el.innerHTML = '<div class="head"><span class="name">' + esc(t.name) + '</span><span>' + esc(t.mood) + ' · T' + esc(t.turn) + '</span></div>' +
+    '<div class="voice">«' + esc(t.voice) + '»</div>' + (t.plan ? '<div class="plan"><b>Plan:</b> ' + esc(t.plan) + '</div>' : '') +
+    (t.action_result ? '<div class="plan order ' + (t.action_applied ? 'ok' : 'no') + '">' + (t.action_applied ? '⚑ Orden: ' : '✗ Orden rechazada: ') + esc(t.action_result) + '</div>' : '');
+  feed.prepend(el);
+  while (feed.children.length > 6 || (feed.children.length > 1 && feed.scrollHeight > feed.clientHeight)) feed.lastChild.remove();   // only whole cards: the oldest goes when it no longer fits
+}
+/* Money numbers: when a house reaches the market, what the turn brought it or cost it rises over its head (over its
+   bubble, if one is up) and fades. Never more than three close together. One waits until its place is clear of
+   every label already drawn, for up to coin_wait seconds, and only then starts to rise (see the labels above). */
+const coins = [];
+function coin(a, flow) {
+  if (BARE || Q.get('labels') === '0' || a.in) return;
+  let near = 0;
+  for (const q of coins) if (Math.abs(q.a.x - a.x) + Math.abs(q.a.z - a.z) < 4) near++;
+  if (near >= 3) return;
+  const el = document.createElement('div');
+  el.className = 'coin hide'; el.textContent = (flow > 0 ? '+' : '') + fmt(flow); el.style.color = flow >= 0 ? '#f2c14e' : '#ff6b6b';
+  $('labels').appendChild(el);
+  coins.push({ a, el, life: 1.8, lift: 8, wait: (((VOX.camera || {}).coin_wait) || 3), up: false });
+}
+function renderCoins(dt) {
+  for (let i = 0; i < coins.length; i++) {                           // oldest first: a number already rising keeps its place
+    const q = coins[i], el = q.el, p = q.a.in ? null : onScreen(q.a, 0.3);
+    if (q.up) { q.life -= dt; q.lift += 26 * dt; } else q.wait -= dt;
+    if (q.life <= 0 || q.wait <= 0) { el.remove(); coins.splice(i--, 1); continue; }
+    if (!p) { el.classList.add('hide'); continue; }
+    const top = v => (v === false || v === undefined ? Infinity : v), [w, h] = lblSize(el), base = Math.min(p[1], top(q.a.bubbleUp), top(q.a.markUp));   // over its house's bubble or mood mark
+    const x = Math.max(w / 2 + LBL_M, Math.min(SW - w / 2 - LBL_M, p[0]));
+    let y = Math.min(SH - LBL_M, base - q.lift), r = [x - w / 2, y - h, x + w / 2, y], hitB;
+    if (!q.up && lblHit(r)) { el.classList.add('hide'); continue; }   // not yet: its place is taken
+    for (let k = 0; k < 6 && (hitB = lblHit(r)); k++) { y = hitB[1] - 2; r = [x - w / 2, y - h, x + w / 2, y]; }   // rising, and a label came up in its way: over it
+    if (r[1] < LBL_M || hitB) { el.classList.add('hide'); continue; }
+    q.up = true;
+    lblShow(el, x, y); el.style.opacity = Math.min(1, q.life); lblBoxes.push(r);
+  }
 }
 
 /* ---------------------------------------------------------------- turns */
@@ -1830,7 +3698,9 @@ async function step() {
     const s = await getJSON('/api/spectate/step?since=' + lastThoughtId, { method: 'POST' });
     if (s.ended) { ended = s.error || 'partida terminada'; paused = true; }
     else if (!s.error) applyState(s, false);
-  } catch (e) { /* the server is away; try again next turn */ }
+    online = true;
+  } catch (e) { online = false; }                                    // the server is away; try again next turn
+  renderHud();
   stepping = false;
   turnStart = performance.now();
 }
@@ -1866,21 +3736,22 @@ function sheetMap(page) {
   sheetTags.length = 0;
   for (const p of mine) if (p.tag) {
     const el = document.createElement('div'); el.className = 'tag'; el.textContent = p.tag; $('labels').appendChild(el);
-    sheetTags.push({ el, x: p.c + (ruleFor(p.sprite).body === 'lime' && SPR[p.sprite].kind === 'buildings' ? 1.5 * (p.w + 1) - 0.5 : p.w / 2) + 1, z: p.r + p.d + 1 });
+    sheetTags.push({ el, plot: { c: p.c + (ruleFor(p.sprite).body === 'lime' && SPR[p.sprite].kind === 'buildings' ? p.w + 1 : 0), r: p.r, w: p.w, d: p.d } });   // a house's label goes with the middle one of its three
   }
-  $('hud').innerHTML = 'Vista 3D · <b>hoja de contacto ' + Math.min(pages.length, Math.max(1, page)) + ' de ' + pages.length + '</b> · ' + mine.filter(p => p.tag).length + ' piezas';
+  $('hud').innerHTML = 'Vista 3D · <b>hoja de contacto ' + Math.min(pages.length, Math.max(1, page)) + ' de ' + pages.length + '</b> · ' + (n => n + (n === 1 ? ' pieza' : ' piezas'))(mine.filter(p => p.tag).length);
   const cols = Math.max(8, ...mine.map(q => Math.ceil(q.c + q.w) + 3)), rows = Math.max(8, ...mine.map(q => Math.ceil(q.r + q.d) + 4));   // the board is only as large as its pieces
   return { kind: 'plan', cols, rows, vs: 1, tiles: new Array(cols * rows).fill(T.STREET), placements: mine };
 }
 function renderSheetTags() {
-  for (const t of sheetTags) {
-    v3.set(t.x, 0, t.z).project(camera);
-    t.el.style.left = ((v3.x + 1) / 2 * window.innerWidth) + 'px'; t.el.style.top = ((1 - v3.y) / 2 * window.innerHeight + 14) + 'px';
+  for (const t of sheetTags) {                                       // over its own piece, just above its highest block (on the ground in front, the next row's houses covered it and it read as theirs: studio QA, 2026-12-18)
+    if (t.y == null) { const q = t.plot; let y = 0; for (const b of boxes.concat(dynBoxes)) { const x = (b[0] + b[3]) / 2, z = (b[2] + b[5]) / 2; if (x >= q.c && x <= q.c + q.w && z >= q.r && z <= q.r + q.d && b[4] > y) y = b[4]; } t.y = y + 0.25; }   // ships and trees are in the moving set
+    v3.set(t.plot.c + t.plot.w / 2, t.y, t.plot.r + t.plot.d / 2).project(camera);
+    t.el.style.left = ((v3.x + 1) / 2 * SW) + 'px'; t.el.style.top = ((1 - v3.y) / 2 * SH) + 'px';
   }
 }
-function look(c, r, dist) {
+function look(c, r, dist, dir) {
   controls.target.set(c, 0, r);
-  camera.position.copy(controls.target).addScaledVector(VIEW_DIR, dist);
+  camera.position.copy(controls.target).addScaledVector(dir || VIEW_DIR, dist);
   controls.update();
 }
 function fitAll() { look(COLS / 2, ROWS / 2 + ROWS * 0.06, Math.max(COLS, ROWS) * 1.5); }
@@ -1909,7 +3780,9 @@ window.addEventListener('keydown', e => {
     renderHud();
   }
   else if (e.key === 'f') { setFollow(false); fitAll(); }
+  else if (e.key === 'n' || e.key === 'N') SOUNDMAP = !SOUNDMAP;    // the sound map: what is heard and where from (A6)
   else if (e.key === '0') { setFollow(false); goPlaza(); }
+  else if (e.key === 'h' || e.key === 'H' || e.key === '?') showHelp();
   else if (e.key === '+' || e.key === '=') SPEED = Math.max(3, SPEED - 1);
   else if (e.key === '-') SPEED = Math.min(60, SPEED + 1);
 });
@@ -1923,26 +3796,33 @@ async function loadMap() {
   SIM_COLS = MAP.cols; SIM_ROWS = MAP.rows; VS = MAP.vs || 1;
   COLS = SIM_COLS * VS; ROWS = SIM_ROWS * VS;
   mapRev = MAP.rev || null;
-  const tw = performance.now(), frame = () => SHOT ? null : new Promise(r => { requestAnimationFrame(r); setTimeout(r, 60); });   // the work is spread over three frames, so no one frame waits for all of it (a redraw froze the picture for half a second: studio QA, 2026-12-16)
+  const tw = performance.now(), steps = []; let ts = tw;
+  const frame = () => { steps.push(Math.round(performance.now() - ts)); return SHOT ? null : new Promise(r => { requestAnimationFrame(r); setTimeout(r, 60); }).then(() => { ts = performance.now(); }); };   // the work is spread over three frames, so no one frame waits for all of it (a redraw froze the picture for half a second: studio QA, 2026-12-16)
   tileGrid();
   computeWalk();
   window.__rebuild = { walk: Math.round(performance.now() - tw) };
   await frame();
   const tg = performance.now(); buildGround(); window.__rebuild.ground = Math.round(performance.now() - tg);
   await frame();
-  buildCity(true);
+  if (SHOT) buildCity(true); else await buildCitySpread(frame);
+  await frame();                                                     // the bay in a frame of its own
+  const tbay = performance.now(), bk = bayKey();
+  if (bk !== bayKeyWas || !bay) { const it = bayMaker(); let ms = 0; for (;;) { const t = performance.now(), d = it.next().done; ms += performance.now() - t; if (d) break; await frame(); } bayKeyWas = bk; window.__rebuild.bay = Math.round(ms); }
+  else { bayOcc(bay.occ); window.__rebuild.bay = 0; }   // the same water and the same things in it: the bay is kept, and the boats sail on (it was built again at every turn of the 1586 layer, 50 to 250 ms, and the boats went back to their moorings)                                                        // the boats' water, the course in, the berths and moorings (A5)
+  steps.push(Math.round(performance.now() - ts)); window.__rebuild.steps = steps;   // each step of the redraw, in ms: the longest is the frame a viewer sees held
   window.__rebuild.total = Math.round(performance.now() - tw); window.__rebuild.fetch = fetched;
 }
 let reloading = false;
 async function reloadMap() {                                       // the 1586 layer changed the town
   if (reloading) return;
   reloading = true;
-  try { await loadMap(); } finally { reloading = false; }
+  try { await loadMap(); if (state) await spreadFx(state); } finally { reloading = false; }   // the plumes and the crews move to the new houses, over a few frames
 }
 
 async function boot() {
   resize();
-  const [vox, bmeta] = await Promise.all([getJSON('/api/spectate/voxels'), getJSON('/static/buildings.json')]);
+  const [vox, bmeta, stg] = await Promise.all([getJSON('/api/spectate/voxels'), getJSON('/static/buildings.json'), getJSON('/api/spectate/stages').catch(() => ({}))]);
+  STAGES = Q.get('stages') === '0' ? {} : (stg || {});               // ?stages=0: every house whole, as before
   VOX = vox; B = VOX.scale.block; SPR = (bmeta && bmeta.sprites) || {};
   SHADOW_MODE = Q.get('shadows') || (VOX.light.shadows || {}).redraw || 'once';
   SHADOW_ONCE = SHADOW_MODE !== 'frame';
@@ -1963,8 +3843,10 @@ async function boot() {
   }
   await loadMap();
   (SHOTS[SHOT] || SHOTS[Q.get('view')] || goPlaza)();
+  if (Q.get('at')) { const [c, r, d, ...v] = Q.get('at').split(',').map(Number); if (isFinite(c) && isFinite(r)) look(c, r, d || 40, v.length === 3 && v.every(isFinite) ? new THREE.Vector3(...v).normalize() : null); }   // ?at=column,row,distance[,dx,dy,dz]: the eye on any spot of the map, for a picture of one house; the three last say from where it looks (0,1,-1: from the north)
   if (Q.get('follow') === '1') setFollow(true);
-  spawnCrowd();
+  spawnCrowd(); if (Q.get('notables') !== '0') spawnNotables();     // ?notables=0: without them
+  if (bay && Q.get('ship')) for (let k = 0; k < Math.min(2, parseInt(Q.get('ship'), 10) || 0); k++) shipComes(k ? 1 : 4, performance.now(), !!SHOT);   // ?ship=1: a galleon comes in now (?ship=2: and a patache); in a fixed shot, at her berth
   state = await getJSON('/api/spectate/state?since=0');
   applyState(state, true);
   if (!state.turn) await step();                                    // as /spectate: the first turn, so the houses stand
@@ -1977,23 +3859,28 @@ async function boot() {
     PERF.canvas = [renderer.domElement.width, renderer.domElement.height]; PERF.people = actors.size; PERF.shadows = SHADOW_MODE;
   }
   let last = performance.now(), frames = 0, fpsAt = last;
+  const turnbar = $('turnbar');
   renderer.setAnimationLoop(() => {
     const now = performance.now(), gap = now - last, dt = Math.min(0.1, gap / 1000);
     last = now; frames++;
     if (now - fpsAt > 1000) { fps = Math.round(frames * 1000 / (now - fpsAt)); frames = 0; fpsAt = now; document.body.dataset.fps = fps; if (SHOW_FPS) renderHud(); }
     if (!paused && !stepping && now - turnStart > SPEED * 1000) step();
-    if (MOVE) for (const a of actors.values()) moveActor(a, dt, now, now);
+    if (MOVE) { updateCrowd(now); updateNotables(now); for (const a of actors.values()) moveActor(a, dt, now, now); }
     if (follow) updateFollow(dt, now);
-    updateWeather(dt, now); updateNight(now); updateClouds(dt); updateMovers(now, !!SHOT && Q.get('wind') !== '1'); updateSplashes(now);   // a fixed shot holds ships and trees still, so two pictures can be compared (?wind=1 to see them moved)
+    updateWeather(dt, now); updateNight(now); updateSun(dt); updateClouds(dt); if (!SHOT) seaU.uSeaT.value = now / 1000; updateMovers(now, (!!SHOT || !FX) && Q.get('wind') !== '1'); updateSplashes(now); updateFx(dt, now); updateBoats(dt, now); updateSalute(now);   // a fixed shot holds ships and trees still, so two pictures can be compared (?wind=1 to see them moved)
     if (MUSIC) Music.setMood({ night: SPEED >= 45 && DAYP > 0.84, busy: Math.min(1, ((state && state.trades) || []).length / 6) });
-    if (AMB) Ambience.setMood({ wind: WIND, rain: RAIN, night: DAYP > 0.86, dawn: DAYP < 0.12, ...placeNear(), music: MUSIC && Music.state() === 'on' && !Music.resting() });
+    if (AMB) Ambience.setMood({ wind: WIND, rain: RAIN, night: DAYP > 0.86, dawn: DAYP < 0.12, ...(FX ? (window.__sound.near = placeNear()) : BOATS_ON ? saluteOnly() : {}), music:MUSIC && Music.state() === 'on' && !Music.resting() });
     easeLight(Math.min(1, dt * 0.8));
     updatePeople(); updateBlobs();
     const t1 = PERF ? performance.now() : 0;
     controls.update();
+    pickShadow();                                                    // the shadow's map for the eye's distance (plan C3)
+    cityGroups();                                                    // the parts of the city in view (plan C2)
     renderer.render(scene, camera);
     const t2 = PERF ? performance.now() : 0;
-    if (LABELS) renderLabels(now);
+    if (LABELS) { renderLabels(now, dt); renderCoins(dt); }
+    drawSoundMap(now);
+    if (!BARE) turnbar.style.width = (paused ? 0 : DAYP * 100) + '%';
     if (PERF) {
       PERF.gaps.push(gap); PERF.move += t1 - now; PERF.draw += t2 - t1; PERF.tags += performance.now() - t2; PERF.n++;
       PERF.calls = renderer.info.render.calls; PERF.triangles = renderer.info.render.triangles;
@@ -2001,7 +3888,8 @@ async function boot() {
   });
   if (MUSIC) { Music.start(Q.get('vol') === null ? undefined : parseFloat(Q.get('vol'))); if (Q.get('rest') !== null) Music.setRest(parseFloat(Q.get('rest'))); }
   if (AMB) { Ambience.start(Q.get('amb') === null ? ((VOX.weather || {}).sound || {}).volume : parseFloat(Q.get('amb'))); let was = ''; setInterval(() => { const st = (MUSIC ? Music : Ambience).state(); if (st !== was) { was = st; renderHud(); } }, 500); }   // the top line says when the sound waits for a click
+  showHelp();
   document.body.dataset.ready = '1';
   document.body.dataset.boxes = String(boxes.length);
 }
-boot().catch(e => { $('hud').textContent = 'Error: ' + e.message; console.error(e); });
+boot().catch(e => { $('statusText').textContent = 'error: ' + e.message; $('hud').classList.remove('hide'); $('hud').textContent = 'Error: ' + e.message; console.error(e); });

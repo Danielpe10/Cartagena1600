@@ -1328,7 +1328,8 @@ function updateNotables(now) {
       a.away = false;
       const st = day[Math.max(0, a.leg)] || {};
       const pool = (st.lines && st.lines.length ? st.lines : n.lines);
-      bubbleQueue.unshift({ name: a.name, voice: pool[(Math.random() * pool.length) | 0], mood: 'happy' });   // next to be heard, not lost behind the houses' talk
+      const line = pool[(Math.random() * pool.length) | 0];               // a line is a string, or {say, hour}: the hour is the 3D view's rule, not kept here
+      bubbleQueue.unshift({ name: a.name, voice: typeof line === 'string' ? line : line.say, mood: 'happy' });   // next to be heard, not lost behind the houses' talk
       a.mood = 'happy'; a.moodUntil = now + 14000;
       a.nextLine = now + (n.every || 75) * 1000 * (0.7 + Math.random() * 0.6);
     }

@@ -1,0 +1,286 @@
+{
+ "when": "2026-12-18T13:52:07.682Z",
+ "server": "http://127.0.0.1:5087",
+ "set": "c1",
+ "rows": [
+  {
+   "name": "plaza, turns arriving",
+   "query": "perf=1&speed=12&auto=1",
+   "frames": 629,
+   "avg_ms": 19.1,
+   "fps": 52.5,
+   "p95_ms": 33.5,
+   "worst_ms": 60.2,
+   "move_ms": 1.03,
+   "draw_ms": 0.33,
+   "labels_ms": 0.08,
+   "calls": 12,
+   "triangles": 1079948,
+   "people": 131,
+   "shadows": "once",
+   "canvas": [
+    1452,
+    977
+   ],
+   "dpr": 1,
+   "shadow_map": 8192,
+   "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5060 Laptop GPU (0x00002D19) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+   "visible": true,
+   "vsync": true,
+   "window": [
+    0,
+    0,
+    1536,
+    960
+   ]
+  },
+  {
+   "name": "whole city, turns arriving",
+   "query": "perf=1&view=all&speed=12&auto=1",
+   "frames": 700,
+   "avg_ms": 17.1,
+   "fps": 58.4,
+   "p95_ms": 16.8,
+   "worst_ms": 33.7,
+   "move_ms": 0.89,
+   "draw_ms": 0.22,
+   "labels_ms": 0.06,
+   "calls": 10,
+   "triangles": 1080272,
+   "people": 131,
+   "shadows": "once",
+   "canvas": [
+    1560,
+    861
+   ],
+   "dpr": 1,
+   "shadow_map": 8192,
+   "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5060 Laptop GPU (0x00002D19) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+   "visible": true,
+   "vsync": true,
+   "window": [
+    0,
+    0,
+    1536,
+    960
+   ]
+  },
+  {
+   "name": "close, turns arriving",
+   "query": "perf=1&view=close&speed=12&auto=1",
+   "frames": 595,
+   "avg_ms": 20.2,
+   "fps": 49.6,
+   "p95_ms": 33.4,
+   "worst_ms": 37.6,
+   "move_ms": 0.93,
+   "draw_ms": 0.25,
+   "labels_ms": 0.08,
+   "calls": 10,
+   "triangles": 1080740,
+   "people": 131,
+   "shadows": "once",
+   "canvas": [
+    1560,
+    861
+   ],
+   "dpr": 1,
+   "shadow_map": 8192,
+   "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5060 Laptop GPU (0x00002D19) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+   "visible": true,
+   "vsync": true,
+   "window": [
+    0,
+    0,
+    1536,
+    960
+   ]
+  },
+  {
+   "name": "street, turns arriving",
+   "query": "perf=1&view=street&speed=12&auto=1",
+   "frames": 462,
+   "avg_ms": 25.9,
+   "fps": 38.5,
+   "p95_ms": 33.5,
+   "worst_ms": 36.3,
+   "move_ms": 0.96,
+   "draw_ms": 0.28,
+   "labels_ms": 0.07,
+   "calls": 12,
+   "triangles": 1082312,
+   "people": 131,
+   "shadows": "once",
+   "canvas": [
+    1560,
+    861
+   ],
+   "dpr": 1,
+   "shadow_map": 8192,
+   "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5060 Laptop GPU (0x00002D19) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+   "visible": true,
+   "vsync": true,
+   "window": [
+    0,
+    0,
+    1536,
+    960
+   ]
+  },
+  {
+   "name": "harbour, turns arriving",
+   "query": "perf=1&view=harbour&speed=12&auto=1",
+   "frames": 545,
+   "avg_ms": 22,
+   "fps": 45.5,
+   "p95_ms": 33.5,
+   "worst_ms": 33.9,
+   "move_ms": 0.99,
+   "draw_ms": 0.31,
+   "labels_ms": 0.07,
+   "calls": 13,
+   "triangles": 1088444,
+   "people": 131,
+   "shadows": "once",
+   "canvas": [
+    1560,
+    861
+   ],
+   "dpr": 1,
+   "shadow_map": 8192,
+   "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5060 Laptop GPU (0x00002D19) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+   "visible": true,
+   "vsync": true,
+   "window": [
+    0,
+    0,
+    1536,
+    960
+   ]
+  },
+  {
+   "name": "follow, turns arriving",
+   "query": "perf=1&follow=1&speed=12&auto=1",
+   "frames": 526,
+   "avg_ms": 22.8,
+   "fps": 43.9,
+   "p95_ms": 33.5,
+   "worst_ms": 34,
+   "move_ms": 0.96,
+   "draw_ms": 0.28,
+   "labels_ms": 0.07,
+   "calls": 10,
+   "triangles": 1080860,
+   "people": 131,
+   "shadows": "once",
+   "canvas": [
+    1560,
+    861
+   ],
+   "dpr": 1,
+   "shadow_map": 8192,
+   "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5060 Laptop GPU (0x00002D19) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+   "visible": true,
+   "vsync": true,
+   "window": [
+    0,
+    0,
+    1536,
+    960
+   ]
+  },
+  {
+   "name": "plaza, paused",
+   "query": "perf=1&auto=0",
+   "frames": 296,
+   "avg_ms": 27,
+   "fps": 37,
+   "p95_ms": 33.5,
+   "worst_ms": 33.7,
+   "move_ms": 0.95,
+   "draw_ms": 0.25,
+   "labels_ms": 0.07,
+   "calls": 10,
+   "triangles": 1078520,
+   "people": 131,
+   "shadows": "once",
+   "canvas": [
+    1560,
+    861
+   ],
+   "dpr": 1,
+   "shadow_map": 8192,
+   "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5060 Laptop GPU (0x00002D19) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+   "visible": true,
+   "vsync": true,
+   "window": [
+    0,
+    0,
+    1536,
+    960
+   ]
+  },
+  {
+   "name": "whole city, paused",
+   "query": "perf=1&auto=0&view=all",
+   "frames": 469,
+   "avg_ms": 17,
+   "fps": 58.8,
+   "p95_ms": 16.9,
+   "worst_ms": 33.5,
+   "move_ms": 0.81,
+   "draw_ms": 0.19,
+   "labels_ms": 0.05,
+   "calls": 10,
+   "triangles": 1078460,
+   "people": 131,
+   "shadows": "once",
+   "canvas": [
+    1560,
+    861
+   ],
+   "dpr": 1,
+   "shadow_map": 8192,
+   "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5060 Laptop GPU (0x00002D19) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+   "visible": true,
+   "vsync": true,
+   "window": [
+    0,
+    0,
+    1536,
+    960
+   ]
+  },
+  {
+   "name": "plaza, turns arriving again",
+   "query": "perf=1&speed=12&auto=1",
+   "frames": 636,
+   "avg_ms": 18.8,
+   "fps": 53.1,
+   "p95_ms": 33.4,
+   "worst_ms": 33.6,
+   "move_ms": 0.95,
+   "draw_ms": 0.24,
+   "labels_ms": 0.07,
+   "calls": 10,
+   "triangles": 1080032,
+   "people": 131,
+   "shadows": "once",
+   "canvas": [
+    1560,
+    861
+   ],
+   "dpr": 1,
+   "shadow_map": 8192,
+   "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5060 Laptop GPU (0x00002D19) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+   "visible": true,
+   "vsync": true,
+   "window": [
+    0,
+    0,
+    1536,
+    960
+   ]
+  }
+ ]
+}

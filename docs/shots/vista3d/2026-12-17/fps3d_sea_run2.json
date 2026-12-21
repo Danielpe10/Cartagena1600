@@ -1,0 +1,175 @@
+{
+ "when": "2026-12-17T16:03:37.102Z",
+ "server": "http://127.0.0.1:5077",
+ "set": "sea",
+ "rows": [
+  {
+   "name": "sea edge, harbour",
+   "query": "perf=1&auto=0&view=harbour",
+   "frames": 623,
+   "avg_ms": 12.8,
+   "fps": 77.9,
+   "p95_ms": 14.9,
+   "worst_ms": 34.7,
+   "move_ms": 2.43,
+   "draw_ms": 9.66,
+   "labels_ms": 0.21,
+   "calls": 7,
+   "triangles": 1059716,
+   "people": 125,
+   "shadows": "once",
+   "canvas": [
+    1920,
+    1080
+   ],
+   "gpu": "ANGLE (AMD, AMD Radeon(TM) 610M (0x0000164E) Direct3D11 vs_5_0 ps_5_0, D3D11)"
+  },
+  {
+   "name": "no sea edge, harbour",
+   "query": "perf=1&auto=0&sea=0&view=harbour",
+   "frames": 713,
+   "avg_ms": 11.2,
+   "fps": 89.1,
+   "p95_ms": 13.8,
+   "worst_ms": 55.7,
+   "move_ms": 1.99,
+   "draw_ms": 8.66,
+   "labels_ms": 0.17,
+   "calls": 7,
+   "triangles": 1059716,
+   "people": 125,
+   "shadows": "once",
+   "canvas": [
+    1920,
+    1080
+   ],
+   "gpu": "ANGLE (AMD, AMD Radeon(TM) 610M (0x0000164E) Direct3D11 vs_5_0 ps_5_0, D3D11)"
+  },
+  {
+   "name": "sea edge, whole city",
+   "query": "perf=1&auto=0&view=all",
+   "frames": 217,
+   "avg_ms": 36.8,
+   "fps": 27.2,
+   "p95_ms": 44.2,
+   "worst_ms": 86.8,
+   "move_ms": 3.45,
+   "draw_ms": 32.31,
+   "labels_ms": 0.16,
+   "calls": 7,
+   "triangles": 1059716,
+   "people": 125,
+   "shadows": "once",
+   "canvas": [
+    1920,
+    1080
+   ],
+   "gpu": "ANGLE (AMD, AMD Radeon(TM) 610M (0x0000164E) Direct3D11 vs_5_0 ps_5_0, D3D11)"
+  },
+  {
+   "name": "no sea edge, whole city",
+   "query": "perf=1&auto=0&sea=0&view=all",
+   "frames": 255,
+   "avg_ms": 31.4,
+   "fps": 31.8,
+   "p95_ms": 36.6,
+   "worst_ms": 56.3,
+   "move_ms": 2.64,
+   "draw_ms": 27.88,
+   "labels_ms": 0.13,
+   "calls": 7,
+   "triangles": 1059716,
+   "people": 125,
+   "shadows": "once",
+   "canvas": [
+    1920,
+    1080
+   ],
+   "gpu": "ANGLE (AMD, AMD Radeon(TM) 610M (0x0000164E) Direct3D11 vs_5_0 ps_5_0, D3D11)"
+  },
+  {
+   "name": "sea edge, plaza",
+   "query": "perf=1&auto=0",
+   "frames": 583,
+   "avg_ms": 13.7,
+   "fps": 72.9,
+   "p95_ms": 16.9,
+   "worst_ms": 43.1,
+   "move_ms": 2.24,
+   "draw_ms": 10.82,
+   "labels_ms": 0.15,
+   "calls": 7,
+   "triangles": 1059716,
+   "people": 125,
+   "shadows": "once",
+   "canvas": [
+    1920,
+    1080
+   ],
+   "gpu": "ANGLE (AMD, AMD Radeon(TM) 610M (0x0000164E) Direct3D11 vs_5_0 ps_5_0, D3D11)"
+  },
+  {
+   "name": "no sea edge, plaza",
+   "query": "perf=1&auto=0&sea=0",
+   "frames": 560,
+   "avg_ms": 14.3,
+   "fps": 70,
+   "p95_ms": 16.7,
+   "worst_ms": 38.6,
+   "move_ms": 2.46,
+   "draw_ms": 10.96,
+   "labels_ms": 0.18,
+   "calls": 7,
+   "triangles": 1059716,
+   "people": 125,
+   "shadows": "once",
+   "canvas": [
+    1920,
+    1080
+   ],
+   "gpu": "ANGLE (AMD, AMD Radeon(TM) 610M (0x0000164E) Direct3D11 vs_5_0 ps_5_0, D3D11)"
+  },
+  {
+   "name": "sea edge, harbour again",
+   "query": "perf=1&auto=0&view=harbour",
+   "frames": 699,
+   "avg_ms": 11.4,
+   "fps": 87.4,
+   "p95_ms": 13.6,
+   "worst_ms": 66,
+   "move_ms": 1.62,
+   "draw_ms": 9.21,
+   "labels_ms": 0.12,
+   "calls": 7,
+   "triangles": 1059716,
+   "people": 125,
+   "shadows": "once",
+   "canvas": [
+    1920,
+    1080
+   ],
+   "gpu": "ANGLE (AMD, AMD Radeon(TM) 610M (0x0000164E) Direct3D11 vs_5_0 ps_5_0, D3D11)"
+  },
+  {
+   "name": "no sea edge, harbour again",
+   "query": "perf=1&auto=0&sea=0&view=harbour",
+   "frames": 695,
+   "avg_ms": 11.5,
+   "fps": 86.8,
+   "p95_ms": 13.8,
+   "worst_ms": 31.2,
+   "move_ms": 2.07,
+   "draw_ms": 8.77,
+   "labels_ms": 0.16,
+   "calls": 7,
+   "triangles": 1059716,
+   "people": 125,
+   "shadows": "once",
+   "canvas": [
+    1920,
+    1080
+   ],
+   "gpu": "ANGLE (AMD, AMD Radeon(TM) 610M (0x0000164E) Direct3D11 vs_5_0 ps_5_0, D3D11)"
+  }
+ ]
+}
