@@ -1618,24 +1618,11 @@
       "engine._use_counters",
       "ledger.begin_turn",
       "engine.money_stock",
-      "people.ensure",
-      "engine._age_the_people",
-      "people.resolve_probanzas",
-      "engine._draw_characters",
-      "gremios.sweep",
-      "petitions.sweep",
-      "messages.sweep",
-      "intel.reveal",
-      "town.depot_cap",
-      "market.get_price",
-      "town.depot_receive",
-      "governor.health_check",
-      "governor.receive_situado",
-      "town.crown_pay",
-      "governor.act",
-      "engine._fleet_people",
-      "town.regenerate",
-      "town.apply_labour_modifier",
+      "engine._open_the_turn",
+      "engine._royal_depot_buys",
+      "engine._governor_acts",
+      "engine._world_events",
+      "engine._town_regenerates",
       "world.reset_deliveries",
       "world.nudge_external_prices",
       "world.snapshot",
@@ -1660,6 +1647,7 @@
       "town.update_happiness",
       "governor.fund_treasury",
       "town.pay_crown_sales",
+      "market.get_price",
       "engine._owner_draws",
       "town.allocate_strata_income",
       "ledger.take_pending",
@@ -1701,9 +1689,9 @@
         "set_in": "engine._pirate_attacks",
         "from": [
           "censos",
-          "town",
           "governor",
           "_last_city_tier",
+          "town",
           "player"
         ],
         "also_set_in": [
@@ -1766,10 +1754,6 @@
         "from": [
           "agents"
         ]
-      },
-      "depot": {
-        "set_in": "engine.run_turn",
-        "from": []
       },
       "world": {
         "set_in": "engine.run_turn",
@@ -1889,6 +1873,10 @@
         "from": [
           "ledger"
         ]
+      },
+      "depot": {
+        "set_in": "engine._royal_depot_buys",
+        "from": []
       },
       "abasto": {
         "set_in": "c1600/systems/abasto.py AbastoBook.settle()",
