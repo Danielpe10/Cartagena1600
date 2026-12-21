@@ -94,7 +94,7 @@ Read in `c1600/brain/cerebro_cartagena.py` and `c1600/orders/agent_actions.py`. 
 | Item | Where recorded |
 |---|---|
 | Draft PR #92, branch `memory-long-run`: who is in play first in "Who you deal with", old chapters folded. QA round 2 was RED on the briefing budget; the last commit is not seen by QA; a third round is Daniel's call (C15). Not on `main` (state on GitHub not checked for this page) | The handoff note on branch `memorable-events` |
-| Branch `memorable-events`, stacked on #92: memorable events written by the engine, the guild's book. No PR, not reviewed; on 2026-12-17 the briefing budget test failed on it. `main`'s bound has since moved to 10,000; not checked again. It edits a test now moved to `tests/agents/test_brain.py` | Same note; `docs/project/PARTITION_PLAN.md`, 1b |
+| Branch `memorable-events`, stacked on #92: memorable events written by the engine, the guild's book. No PR, not reviewed; on 2026-12-17 the briefing budget test failed on it. `main`'s bound has since moved to 10,000; not checked again. It edits a test now moved to `tests/agents/test_briefing_bound.py` (out of `test_brain.py` on 2026-12-21) | Same note; `docs/project/PARTITION_PLAN.md`, 1b |
 | Three questions for Daniel from that work: the budget, PR #92's third round, candidates in "Who you deal with" | Same note |
 | Branch `plain-persona`: its two commits reached `main` through PR #109; the branch itself remains | git; `docs/archive/reviews/2026-12/2026-12-18_c16-qa_bake-off-merge.md` |
 | QA finding 5: the note "QA 2026-12-16, plain-persona", cited in `tests/conftest.py` and the persona test, is in no branch | Same review |

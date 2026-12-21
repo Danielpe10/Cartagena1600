@@ -43,7 +43,7 @@ Two steps move many files at once (1b the tests, 3 the documents). Each collides
 
 **1a. Mark the long tests slow (minutes).** Three briefing-budget tests in `test_sim.py` (since cut in three) took 60 of 213 seconds in a quick run on 2026-12-18 (on `bake-off`; check them on `main`). Mark every quick test over 7 seconds, which is the rule `pytest.ini` already states.
 
-**1b. Move the files.** *Whole files moved 2026-12-18 (31 core, 10 agents, 11 view, 8 whole; 895 tests collected before and after). `tests/test_sim.py` moved intact to `tests/whole/`: its split waits for branch `memorable-events`, which edits it. Nine files still import across areas and are listed in `tests/whole/test_areas.py`. `golden/`, `agent_cases/` and `conftest.py` stay at `tests/`.* Four folders:
+**1b. Move the files.** *Whole files moved 2026-12-18 (31 core, 10 agents, 11 view, 8 whole; 895 tests collected before and after). `tests/test_sim.py` moved intact to `tests/whole/`: its split waits for branch `memorable-events`, which edits it. Nine files still imported across areas, listed in `tests/whole/test_areas.py`; on 2026-12-21 their 17 tests that crossed moved to `tests/agents/test_brain_*.py` and `tests/whole/test_run_record_brain.py`, and the list is empty. `golden/`, `agent_cases/` and `conftest.py` stay at `tests/`.* Four folders:
 
 | Folder | Holds | May import |
 |---|---|---|
@@ -53,7 +53,7 @@ Two steps move many files at once (1b the tests, 3 the documents). Each collides
 | `tests/whole/` | `test_mvp_acceptance`, `test_structure`, `test_guardrails`, live-run tests | everything |
 
 - Sort a test by what it asserts, not by what it imports. A first pass by imports puts 21 files under agents only because they start a brain offline.
-- **Done 2026-12-21.** `test_sim.py` (65 tests, 1,568 lines) is cut in three: `tests/core/test_sim.py` (33 tests: determinism, the turn log, money, guilds, letters, families, hiring), `tests/agents/test_brain.py` (29: the cast, the briefing and its budget, memory, lessons) and `tests/whole/test_ontology.py` (3). No test changed; 910 are collected before and after. Branch `memorable-events` edits one briefing test (9 lines) and re-applies them in `test_brain.py`.
+- **Done 2026-12-21.** `test_sim.py` (65 tests, 1,568 lines) is cut in three: `tests/core/test_sim.py` (33 tests: determinism, the turn log, money, guilds, letters, families, hiring), `tests/agents/test_brain.py` (29: the cast, the briefing and its budget, memory, lessons) and `tests/whole/test_ontology.py` (3). No test changed; 910 are collected before and after. Branch `memorable-events` edits one briefing test (9 lines) and re-applies them in `test_brain.py`; since the same day that test and its `_fill_every_list` are in `tests/agents/test_briefing_bound.py`, with the other budget test in `test_briefing_budget.py`, so `pytest-xdist` runs the slow checks beside the rest (the agents suite's longest file was `test_brain.py`, 67 s).
 - A new test in `tests/whole/` checks the "may import" column, the way the ontology check holds the layers.
 - Things that name test paths and must move with them: `tools/golden.py`, `tests/golden/`, `tests/agent_cases/`, `tools/test_fast.py` and the folder `tests/view/test_seat.py` keeps for itself.
 

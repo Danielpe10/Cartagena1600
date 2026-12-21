@@ -97,25 +97,6 @@ def test_two_runs_in_one_second_never_share_a_folder(out):
     assert a.folder != b.folder and os.path.isdir(a.folder) and os.path.isdir(b.folder)
 
 
-def test_the_journal_slice_is_the_runs_own_part_even_across_a_rotation(out, monkeypatch):
-    from c1600.brain import cerebro_cartagena as cerebro
-    journal = os.path.join(out, "logs", "cerebro_journal.txt")
-    os.makedirs(os.path.dirname(journal))
-    with open(journal, "w", encoding="utf-8") as f:
-        f.write("an earlier run's lines\n" * 50)
-    monkeypatch.setattr(cerebro, "JOURNAL_FILE", journal)
-    sim = _sim()
-    rec = _rec(sim, os.path.join(out, "runs"))
-    with open(journal, "a", encoding="utf-8") as f:
-        f.write("ours 1\n")
-    assert cerebro.rotate_journal(journal, max_mb=0) is not None   # set aside mid-run
-    with open(journal, "w", encoding="utf-8") as f:
-        f.write("ours 2\n")
-    folder = rec.finish("test")
-    with open(os.path.join(folder, "brain_journal.txt"), encoding="utf-8") as f:
-        assert f.read() == "ours 1\nours 2\n"
-
-
 def test_the_game_page_end_run_is_a_checkpoint_and_turns_stop_at_max(out, monkeypatch):
     pytest.importorskip("flask")
     from c1600.server import play_server as ps
@@ -202,7 +183,6 @@ def test_the_branch_and_commit_are_read_without_git(out, monkeypatch):
     assert run_record._head_from_files(fake)[1] == real
 
 
-
 def test_the_stop_waits_for_a_turn_under_way_before_it_writes_the_record(monkeypatch):
     """QA 2026-12-04, D1: a stop that landed during a turn wrote a world half way through it."""
     pytest.importorskip("flask")
@@ -244,21 +224,6 @@ def test_finish_run_writes_only_what_is_missing_and_refuses_a_finished_run(out):
     assert meta["reason"].startswith("server stopped") and os.path.exists(os.path.join(folder, "run.txt"))
     assert [os.path.getmtime(p) for p in kept] == [1_000_000_000] * 2   # kept as they were
     assert "not recoverable" not in meta["errors"][-1]               # thoughts and slices were there
-
-
-def test_a_served_run_records_its_model_cost(out):
-    """QA 2026-12-05 (land-1586, finding 6): the record carries Cerebro.run_report as run_report.md and in run.json."""
-    from c1600.brain import cerebro_cartagena as c
-    brain = c.Cerebro(provider="offline", background=False)
-    sim = _sim()
-    rec = run_record.RunRecorder(sim, {"start": "1600", "map": "standard", "provider": "offline"},
-                                 brain_status=brain.status, brain_report=brain.run_report, root=out)
-    rec.turn(sim.run_turn(), {"year": 1600})
-    folder = rec.finish("test")
-    text = open(os.path.join(folder, "run_report.md"), encoding="utf-8").read()
-    assert "| Cost per decision, USD |" in text
-    meta = json.load(open(os.path.join(folder, "run.json"), encoding="utf-8"))
-    assert meta["cost"]["provider"] == "offline" and "cost_per_100_turns_usd" in meta["cost"]
 
 
 def test_an_ending_cut_off_after_a_checkpoint_is_finished_not_refused(out, monkeypatch):
