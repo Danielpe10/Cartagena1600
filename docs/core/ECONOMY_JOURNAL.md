@@ -1039,3 +1039,42 @@ The fixes have not had a re-check.
   - Neither the shops nor the fleet buy the player's leftovers (F8).
   - The view counts the wall's stretches from config, so an old save forced open draws half the wall (F6; the view's code).
 
+### 2026-12-21 — Needs, step N3: contentment and growth read the needs (E40, branch `needs-n3`)
+
+**Question.** Step N3 of `NEEDS_DESIGN.md` §5. At N2, population ended lower with the needs on because contentment still read goods against the old baskets (QA, N2). With the switch on, contentment should read the needs met, growth the basic needs, and leaving a long shortage of basic food (Daniel, 2026-12-10, §7 answers 3 and 4).
+
+**Change.** All of it only with `config.NEEDS_DEMAND` on, and it stays **off**: the golden run does not move.
+- **Each need met by value** (`needs.met`). A class's need met is what it bought of the need's goods for itself (its residents' share) and what stood in for what it could not get. Each good counts at base price times its weight in the need (`config.NEEDS`, read for the first time), over the weight of the class's usual mix (`needs.mean_weight`), so the usual mix bought in full meets the need whole. A good asked for two needs (bread) is shared between them as it was asked. The measure is against the need's amount for the class's residents (`NEEDS_AMOUNT` at their headcount, no prices, no events), at most whole.
+- **A shortage bites by the share the good carried.** Missing bread (0.56 of the poor's basic food) leaves the need under half met; missing grain (0.08) leaves it over nine tenths. This is the design's "basic food shortage weighted by mix", carried by the value measure itself.
+- **Contentment** of a class is its needs met, weighed by `NEEDS_CONTENT_WEIGHT`: water and basic food 3, simple clothing 1.5, the rest 1 or 0.75 (`needs.contentment`). The goods' baskets are still reckoned for the log.
+- **Growth** reads the basic needs (water, basic food, simple clothing) met over the people, a rolling average like contentment's: over `NEEDS_GROWTH_MET` (0.65, contentment's own bar today) and with housing, the town grows. **Leaving** reads basic food: under `NEEDS_LEAVE_MET` (0.40) two turns running, people leave as today. Luxuries feed contentment only.
+- **The log** (`town`): `needs_met` (each class, each need, the share met), `basic_met`, `food_met`. The scorecard adds a line for them.
+- **Not in this step:** the Cabildo petitioning the Governor in a food shortage (§7, answer 4: nothing of the kind exists yet); the brain's line on growth, which still reads contentment (N5); amounts that follow the purse (N4).
+
+**Evidence.** `cartagena_1600`, 1586 start, six seeds × 200 turns, rule-only.
+
+1. *The scorecard.* `python tools/econ_scorecard.py --set NEEDS_DEMAND=True --label needs-n3 --write`, against the needs buying on today's `main` without N3 (`eval_econ_needs-n2-main.md`) and the switch off (`eval_econ_building.md`):
+
+| | Switch off | N2 on `main` | N2 and N3 |
+|---|---|---|---|
+| Unexplained money, worst turn | 0 | 0 | 0 |
+| Houses failed at the end, a seed | 0.33 | 0.83 | 0.67 |
+| Contentment from turn 50 | 0.686 | 0.654 | 0.669 |
+| Poor / middle / high | 0.709 / 0.568 / 0.690 | 0.695 / 0.512 / 0.627 | 0.661 / 0.850 / 0.531 |
+| Households' spending ÷ what they asked | 0.355 | 0.307 | 0.287 |
+| Population at the end, mean | 24,345 | 21,134 | 21,718 |
+| Basic needs met over the people | | | 0.675 |
+| Basic food met, poor / middle / high | | | 0.606 / 0.780 / 0.638 |
+
+2. *What it says.* N3 lifts population and contentment a little over N2 alone, and a house fewer fails, but with the needs on the town still ends some 2,600 people under the switch off. The failures are Saladero El Ancla on four or five seeds in both: the needs buy less salted fish (its basket 0.67 to 0.74 against 0.91). That is N2's buying, not N3's measure.
+3. *The classes read differently.* The middle class has a full purse (about 19,000 on seed 1700 at turn 60), asks more than usual at low prices and gets it: its needs are met in full and its contentment is 0.85, against 0.57 by goods. The high class's purse is nearly empty when it comes to its luxuries (about 1,000, and the shops draw on it since E73): drink, fine drink, tobacco and fine goods go unmet, and its contentment falls to 0.53. By goods the old measure gave each good the same weight, so these were hidden.
+4. *Basic food is short by value.* Over the people it is met 0.61 to 0.78, and growth stalls on more turns than with the switch off. With the growth bar at 0.75 instead of 0.65 population ended at 15,300 to 16,200 on two seeds; at 0.85, near 12,000.
+5. *With the switch off nothing moves:* the golden run is unchanged. `tests/core/test_needs_n3.py`, 12 tests: the usual mix bought in full meets each need whole; a shortage of the good that carried most of the food bites hardest; a good counts by its weight; a good of two needs is shared as asked; what stood in counts and the fleet's share does not; basic food weighs more than tobacco in contentment and more than asked counts whole; basic needs over the people; the town grows on basic needs, not luxuries; people leave after two turns short of basic food and not on discontent alone; off, nothing reads the needs; a run with them on balances its money; a save carries the needs met.
+
+**Decision.** For Daniel: the switch stays off. The measure is now fair to the needs, and what it shows is the next work: basic food short by value, the middle class's money unspent on anything but what it already has, the high class short of money (N4, amounts that follow each purse).
+
+**Open.**
+- `NEEDS_CONTENT_WEIGHT`, `NEEDS_GROWTH_MET` and `NEEDS_LEAVE_MET` are first figures.
+- The Cabildo's petition in a food shortage is not built.
+- The salted-fish house fails with the needs on (N2's buying).
+- The brain's growth line reads contentment (N5).

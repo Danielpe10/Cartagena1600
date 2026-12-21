@@ -100,7 +100,7 @@ No one document orders all of these. Items 1 and 2 come from the newest journal 
 
 1. **Demand for building materials:** built 2026-12-21 (E72-E74: dwellings wear, shops, a longer wall with repairs). Left: the questions above.
 2. **The plantations:** built 2026-12-21 (E68-E70: hiring sees the stock in the bodegas, a bodega keeps what it seizes, the fleet's return cargo). Left: the questions above.
-3. **Needs, N3 to N6:** contentment and growth by need, amounts that follow each purse, needs in the log and briefing, then retire the old tables (`docs/core/NEEDS_DESIGN.md` §5).
+3. **Needs, N4 to N6** (N3 built 2026-12-21, the switch off): amounts that follow each purse, needs in the log and briefing, then retire the old tables (`docs/core/NEEDS_DESIGN.md` §5).
 4. **Left from the 2026-12-10 list:** grain, staples by sea, investment of idle profit. The tasa and the obligado on that list are built (`docs/archive/HANDOFF_2026-12-10_economy.md` §5).
 5. **The licence pieces not built** (`docs/project/DECISIONS.md` E38).
 6. **After the MVP, not scheduled:** cut `run_turn` into named phases, one at a time, with the golden run unchanged after each (`docs/project/PARTITION_PLAN.md`, phase 5).
