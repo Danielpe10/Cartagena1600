@@ -9,139 +9,139 @@
    "Real Casa de la Moneda"
   ],
   "pinned": [],
-  "contentment": 0.68,
+  "contentment": 0.66,
   "class_contentment": {
-   "poor": 0.646,
-   "middle": 0.73,
-   "high": 0.661
+   "poor": 0.624,
+   "middle": 0.72,
+   "high": 0.647
   },
-  "basic_met": 0.759,
+  "basic_met": 0.737,
   "food_met": {
-   "poor": 0.601,
-   "middle": 0.618,
-   "high": 0.571
+   "poor": 0.553,
+   "middle": 0.701,
+   "high": 0.636
   },
-  "spent_over_asked": 0.443,
+  "spent_over_asked": 0.412,
   "basket": {
-   "grain": 0.58,
-   "flour": 0.67,
-   "bread": 0.65,
-   "fresh_fish": 0.57,
-   "salted_fish": 0.69
+   "grain": 0.56,
+   "flour": 0.9,
+   "bread": 0.46,
+   "fresh_fish": 0.54,
+   "salted_fish": 0.78
   },
-  "money": 385381,
-  "houses_share": 0.964,
-  "hands_over_room": 0.217,
-  "pop": 22535,
+  "money": 376315,
+  "houses_share": 0.962,
+  "hands_over_room": 0.214,
+  "pop": 25000,
   "houses": 61
  },
  {
   "seed": 42,
   "unexplained_max": 0.0,
-  "failed_100": 2,
-  "failed_end": 4,
+  "failed_100": 1,
+  "failed_end": 2,
   "failed_names": [
-   "Botica de Extractos",
-   "El Armador Criollo",
    "La Casa Flamenca",
    "Real Casa de la Moneda"
   ],
   "pinned": [],
-  "contentment": 0.661,
+  "contentment": 0.658,
   "class_contentment": {
-   "poor": 0.623,
-   "middle": 0.721,
-   "high": 0.645
+   "poor": 0.617,
+   "middle": 0.724,
+   "high": 0.643
   },
-  "basic_met": 0.74,
+  "basic_met": 0.736,
   "food_met": {
-   "poor": 0.557,
-   "middle": 0.638,
-   "high": 0.585
+   "poor": 0.549,
+   "middle": 0.653,
+   "high": 0.603
   },
-  "spent_over_asked": 0.427,
+  "spent_over_asked": 0.406,
   "basket": {
-   "grain": 0.56,
-   "flour": 0.87,
-   "bread": 0.46,
-   "fresh_fish": 0.52,
-   "salted_fish": 0.76
+   "grain": 0.6,
+   "flour": 0.89,
+   "bread": 0.47,
+   "fresh_fish": 0.59,
+   "salted_fish": 0.73
   },
-  "money": 354072,
-  "houses_share": 0.961,
-  "hands_over_room": 0.243,
-  "pop": 22896,
+  "money": 374685,
+  "houses_share": 0.964,
+  "hands_over_room": 0.254,
+  "pop": 24400,
   "houses": 61
  },
  {
   "seed": 7,
   "unexplained_max": 0.0,
   "failed_100": 0,
-  "failed_end": 1,
+  "failed_end": 2,
   "failed_names": [
+   "La Casa Flamenca",
    "Real Casa de la Moneda"
   ],
   "pinned": [],
-  "contentment": 0.661,
+  "contentment": 0.658,
   "class_contentment": {
-   "poor": 0.625,
-   "middle": 0.713,
-   "high": 0.654
+   "poor": 0.629,
+   "middle": 0.706,
+   "high": 0.636
   },
-  "basic_met": 0.741,
+  "basic_met": 0.735,
   "food_met": {
-   "poor": 0.588,
-   "middle": 0.635,
-   "high": 0.594
+   "poor": 0.567,
+   "middle": 0.633,
+   "high": 0.591
   },
-  "spent_over_asked": 0.422,
+  "spent_over_asked": 0.412,
   "basket": {
-   "grain": 0.54,
-   "flour": 0.7,
-   "bread": 0.59,
-   "fresh_fish": 0.54,
-   "salted_fish": 0.79
+   "grain": 0.53,
+   "flour": 0.84,
+   "bread": 0.45,
+   "fresh_fish": 0.51,
+   "salted_fish": 0.89
   },
-  "money": 386062,
-  "houses_share": 0.963,
-  "hands_over_room": 0.226,
-  "pop": 24207,
+  "money": 379520,
+  "houses_share": 0.964,
+  "hands_over_room": 0.218,
+  "pop": 23263,
   "houses": 61
  },
  {
   "seed": 11,
   "unexplained_max": 0.0,
   "failed_100": 1,
-  "failed_end": 2,
+  "failed_end": 3,
   "failed_names": [
+   "Botica de Extractos",
    "El Armador Criollo",
    "Real Casa de la Moneda"
   ],
   "pinned": [],
-  "contentment": 0.659,
+  "contentment": 0.661,
   "class_contentment": {
-   "poor": 0.619,
-   "middle": 0.722,
-   "high": 0.652
+   "poor": 0.624,
+   "middle": 0.717,
+   "high": 0.647
   },
-  "basic_met": 0.74,
+  "basic_met": 0.739,
   "food_met": {
-   "poor": 0.561,
-   "middle": 0.686,
-   "high": 0.636
+   "poor": 0.567,
+   "middle": 0.631,
+   "high": 0.592
   },
-  "spent_over_asked": 0.425,
+  "spent_over_asked": 0.424,
   "basket": {
-   "grain": 0.54,
-   "flour": 0.92,
-   "bread": 0.49,
-   "fresh_fish": 0.51,
-   "salted_fish": 0.74
+   "grain": 0.56,
+   "flour": 0.77,
+   "bread": 0.53,
+   "fresh_fish": 0.54,
+   "salted_fish": 0.77
   },
-  "money": 365748,
-  "houses_share": 0.961,
-  "hands_over_room": 0.171,
-  "pop": 23449,
+  "money": 379825,
+  "houses_share": 0.963,
+  "hands_over_room": 0.208,
+  "pop": 23825,
   "houses": 61
  },
  {
@@ -154,30 +154,30 @@
    "Real Casa de la Moneda"
   ],
   "pinned": [],
-  "contentment": 0.66,
+  "contentment": 0.654,
   "class_contentment": {
-   "poor": 0.627,
-   "middle": 0.712,
-   "high": 0.656
+   "poor": 0.625,
+   "middle": 0.696,
+   "high": 0.639
   },
-  "basic_met": 0.741,
+  "basic_met": 0.743,
   "food_met": {
-   "poor": 0.595,
-   "middle": 0.678,
-   "high": 0.643
+   "poor": 0.574,
+   "middle": 0.603,
+   "high": 0.567
   },
-  "spent_over_asked": 0.415,
+  "spent_over_asked": 0.413,
   "basket": {
-   "grain": 0.55,
-   "flour": 0.85,
-   "bread": 0.51,
-   "fresh_fish": 0.49,
-   "salted_fish": 0.85
+   "grain": 0.57,
+   "flour": 0.75,
+   "bread": 0.54,
+   "fresh_fish": 0.48,
+   "salted_fish": 0.82
   },
-  "money": 391859,
-  "houses_share": 0.963,
-  "hands_over_room": 0.206,
-  "pop": 23449,
+  "money": 385793,
+  "houses_share": 0.962,
+  "hands_over_room": 0.209,
+  "pop": 24400,
   "houses": 61
  },
  {
@@ -192,30 +192,30 @@
    "Real Casa de la Moneda"
   ],
   "pinned": [],
-  "contentment": 0.654,
+  "contentment": 0.662,
   "class_contentment": {
-   "poor": 0.612,
-   "middle": 0.712,
+   "poor": 0.629,
+   "middle": 0.715,
    "high": 0.647
   },
-  "basic_met": 0.746,
+  "basic_met": 0.764,
   "food_met": {
-   "poor": 0.561,
-   "middle": 0.647,
-   "high": 0.601
+   "poor": 0.66,
+   "middle": 0.715,
+   "high": 0.677
   },
-  "spent_over_asked": 0.396,
+  "spent_over_asked": 0.39,
   "basket": {
-   "grain": 0.55,
-   "flour": 0.75,
-   "bread": 0.55,
-   "fresh_fish": 0.57,
-   "salted_fish": 0.7
+   "grain": 0.51,
+   "flour": 0.79,
+   "bread": 0.69,
+   "fresh_fish": 0.52,
+   "salted_fish": 0.79
   },
-  "money": 336826,
-  "houses_share": 0.965,
-  "hands_over_room": 0.206,
-  "pop": 20980,
+  "money": 334556,
+  "houses_share": 0.961,
+  "hands_over_room": 0.204,
+  "pop": 22535,
   "houses": 61
  }
 ]
