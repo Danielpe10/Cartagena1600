@@ -45,7 +45,7 @@ A new document goes in its area's folder; a page with a date in its name goes in
 | Know what groundwork comes before the next systems (gate, saved state, system registry) | `project/FOUNDATION_PLAN.md` |
 | Know which review agent to call (QA, versions, bridge, tracer, librarian, definitions, security) | `project/CREW.md`; their notes are in `archive/reviews/YYYY-MM/`; their rules in `crew/GUIDE.md` |
 | See the layers of the code, the rules between them and the known gaps | `project/ARCHITECTURE.md` (written 2026-12-05) |
-| Know how the tests, documents, branches and records are being split into three areas (core, agents, view) | `project/PARTITION_PLAN.md` (plan, 2026-12-18; phases 0, 1, 2 and 4b built, and the documents moved by area on 2026-12-21) |
+| Know how the tests, documents, branches and records are being split into three areas (core, agents, view) | `project/PARTITION_PLAN.md` (plan, 2026-12-18; every phase built, closed 2026-12-21) |
 | Know why houses fail, and what can be done about it | `archive/STUDY_HOUSE_FAILURES_2026-12-18.md` (study 2026-12-18: three causes, five rulings asked; `tools/failure_probe.py`) |
 | Know what Daniel has ruled and what is still open | `project/DECISIONS.md` (an index; each line names its source document) |
 | Know what a worker, a unit of a good and a turn stand for | `core/UNITS_AND_TIME.md` (ruled 2026-12-03; the evidence is in three notes in `archive/reviews/2026-12/`) |
@@ -112,7 +112,7 @@ A new document goes in its area's folder; a page with a date in its name goes in
 | `docs/archive/` | The four April 2026 write-ups (`Cartagena1600_DevArticle_Apr2026.docx` and `_v2`, `cartagena_econ_analysis.docx` and `_v2`) (the preview images of `claude-outputs/` are in the records repository since 2026-12-21) | Moved from the root on 2026-12-05 (`project/STRUCTURE.md`, phase 0). They predate the agent work |
 | `project/STRUCTURE.md` | Where code, data and documents live; where a new file goes; the `c1600` package and its layers; old name → new place | Read before adding a module. The layers are also in `studio/ontology.json` (`code_layout`), generated |
 | `archive/STUDY_HOUSE_FAILURES_2026-12-18.md` | Study: which houses lose money and fail, and why (the owner's draw, the building-material houses' demand, stock nobody buys) | Study, 2026-12-18; one switch built, off; rulings asked in §8 |
-| `project/PARTITION_PLAN.md` | Plan: three areas in one repository. Tests and CI by area, the view on a recorded run, documents by area, branches pruned, records in a sibling repository; the large functions last | Plan 2026-12-18, ruled (C16 to C19); each phase says what is built |
+| `project/PARTITION_PLAN.md` | Plan: three areas in one repository. Tests and CI by area, the view on a recorded run, documents by area, branches pruned, records in a sibling repository; the large functions last | Plan 2026-12-18, ruled (C16 to C19); closed 2026-12-21, every phase built |
 
 ## Tidy-up still open
 
