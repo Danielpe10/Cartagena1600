@@ -3428,5 +3428,32 @@
     ],
     "clutter_y": 0.06,
     "clutter_margin": 0.05
+  },
+  "concept_trades": {
+    "about": "Plan E (docs/view/VISTA_PLAN.md §E): the street trades as block figures, the last of the effects plan's stage 5 — vendors who gesture at the market's stalls, the town crier and his drummer, an ox-cart, the fish and cloth sellers, a fisherman at the quay. Same form as concept_animals (a line-up, the townsman for scale); image 2 is the approved people line-up, so the trades wear the same faceless block people.",
+    "model": "nano-banana-pro",
+    "resolution": "2K",
+    "aspect_ratio": "16:9",
+    "credits": 150,
+    "reference": {
+      "file": "art_raw/concept/city_concept_approved.jpg",
+      "url": "https://edit.comfyonline.app/result/daf7fda0-1763-4a46-b737-d6c8e2b1bdf1.jpg"
+    },
+    "style_urls": [
+      "https://edit.comfyonline.app/result/24577142-1069-4622-ba38-84089c0e6c8a.jpg"
+    ],
+    "lines": [
+      "Image 1 is the approved look of our city, built entirely of cube blocks like a voxel diorama. Image 2 is the approved line-up of its people: faceless block figures in plain colours.",
+      "Make a line-up of the street trades of the city of Cartagena de Indias in the year 1600 in exactly that style, colours and warm afternoon light: every person built of cube blocks like the people of image 2, faceless, every tool and good a stack of cubes, easy to read from above at a small size.",
+      "They stand in two rows on the cream paving of the plaza and the grey stone edge of a quay by the water, each trade apart from the others, in a three-quarter view from slightly above, every figure whole and to scale with one standing townsman in undyed cotton at the right for size.",
+      "Front row, left to right: a fruit seller behind her market stall under a cloth awning, one arm raised high as she calls out, papayas, plantains and pineapples on the counter; a fish seller at a low wooden board of silver fish, holding one fish up by the tail; a cloth seller at a table unrolling a bolt of blue cloth and measuring it along a wooden rod; the town crier standing straight and reading aloud from an unrolled paper held up in both hands, a drummer beside him beating a small drum on a strap.",
+      "Back row, left to right, on the quay edge: a two-wheeled wooden ox-cart with solid wheels, loaded with barrels and sacks, drawn by a pair of brown oxen under a wooden yoke, the carter walking beside them with a long goad; a fisherman at the quay edge with a round throwing net over his arm and a basket of fish at his feet; a woman carrying a flat basket of cassava bread on her head, one hand steadying it.",
+      "Crisp shadows.",
+      "No text or lettering anywhere."
+    ],
+    "task": null,
+    "url": null,
+    "recorded": null,
+    "approved": null
   }
 }
