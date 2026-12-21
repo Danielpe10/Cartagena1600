@@ -1,6 +1,6 @@
 # Workstream B — Art and the watchable city
 
-**Status:** open · **Created:** 2026-12-01 · **Branch:** `art-pipeline` · **Runs in parallel with:** [Workstream A — Economy review](../core/WORKSTREAM_ECONOMY_REVIEW.md)
+**Status:** open · **Created:** 2026-12-01 · **Branch:** `art-pipeline` (never created: since 2026-12-03 each piece of work reaches `main` by pull request from a branch of its own) · **Runs in parallel with:** [Workstream A — Economy review](../core/WORKSTREAM_ECONOMY_REVIEW.md)
 
 This is a self-contained brief. A fresh session should be able to start from this file and `CLAUDE.md` alone.
 
