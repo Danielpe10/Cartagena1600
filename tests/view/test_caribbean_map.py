@@ -53,6 +53,9 @@ def test_the_page_places_ships_with_the_charts_frame_not_numbers_of_its_own():
         js = f.read()
     assert "_chartXY(f.lat, f.lon)" in js and "_chartXY(z.lat, z.lon)" in js
     assert not re.search(r"\+ ?98\) ?/ ?40|27 - \w+\.lat\) ?/ ?21", js)
+    ships = js[js.index("// ── 6. Ships, drawn in ink"):js.index("// ── 8. Compass rose")]
+    assert "_inkShip(ctx" in ships and "fillRect" not in ships     # ink galleons, not the old pixel sprites
+    assert "rotate(" not in ships                                    # upright, facing their way, as a chart draws them
 
 
 def test_the_chart_is_the_frame_exactly_and_the_routes_serve_it():
