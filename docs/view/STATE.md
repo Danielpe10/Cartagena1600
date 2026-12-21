@@ -90,7 +90,7 @@ The order of `docs/view/VISTA_PLAN.md` §7. Each item is built, shown to studio 
 2. Line B: B1, the people from the approved line-up; B2, one concept picture each, then second cuts; B6, Daniel's look at the contact sheet.
 3. Line C: C1 on the streaming machine and in OBS; C4, a soak of hours; C5, Edge, the standard map, a second machine.
 4. Retire the isometric view once A, B1 and C1 to C4 pass and Daniel says so. Then `--spectate` opens `/vista3d`, the documents name the 3D page, and `/spectate` and its tools are removed or archived by his choice (§7, "When the isometric view is retired").
-5. D, inside a building: built 2026-12-21, `/vista3d?room=<id>` from the read-only route `/api/spectate/house/<id>` (`docs/view/VISTA_PLAN.md` §D). Left: the works with no picture yet (tabaquería, herrería, botica, tintorería, ceca, añil, quina), the Cabildo and the Governor's hall.
+5. D, inside a building: built 2026-12-21, `/vista3d?room=<id>` from the read-only route `/api/spectate/house/<id>` (`docs/view/VISTA_PLAN.md` §D). The halls' route built the same day (`/api/spectate/hall/<cabildo|gobernador>`). Left: the halls' rooms and the works with no picture yet (tabaquería, herrería, botica, tintorería, ceca, añil, quina), waiting for one concept picture (`concept.py halls`).
 6. E, animals, trades and the sounds that want recordings; each kind needs an approved picture first.
 7. F, the human seat in 3D.
 

@@ -3092,7 +3092,7 @@
     "url": "https://edit.comfyonline.app/result/87b95adb-93cc-43a9-94eb-00cf23042180.jpg",
     "recorded": "2026-12-21",
     "approved": "2026-12-21",
-    "approved_for": "A target (Daniel, 2026-12-21: \"approve both, build flour mill by analogy\", with studio QA's notes): the secadero (timber barn, leaves hanging in rows from green to brown, a worker tying; the cured leaf in roped bundles or rolls, not square bales); the molino de cacao (kneeling worker at a metate with roller, a brazier, baskets of beans, round cakes of paste); the confitería (a copper pan on a brick stove, jars of sugar, a work table, chocolate in round cakes or rough tablets in wooden moulds, no labels); the panadería (domed oven, kneading trough, baker with peel, loaves on shelves, flour sacks, an empty stool); the tasajería (a hanging rack of thin dried strips, a salt table, barrels); grain and flour sacks told apart in the flour mill. **Not** the flour mill's machine. That room has no target until a picture or Daniel's word gives flat stones turned by a mule at a sweep. The flour mill on Daniel's word: by analogy, a flat bed stone and a flat runner stone turned by a mule at a sweep walking a circle, as the approved trapiche's sweep (concept_rooms)."
+    "approved_for": "A target (Daniel, 2026-12-21: \"approve both, build flour mill by analogy\", with studio QA's notes): the secadero (timber barn, leaves hanging in rows from green to brown, a worker tying; the cured leaf in roped bundles or rolls, not square bales); the molino de cacao (kneeling worker at a metate with roller, a brazier, baskets of beans, round cakes of paste); the confitería (a copper pan on a brick stove, jars of sugar, a work table, chocolate in round cakes or rough tablets in wooden moulds, no labels); the panadería (domed oven, kneading trough, baker with peel, loaves on shelves, flour sacks, an empty stool); the tasajería (a hanging rack of thin dried strips, a salt table, barrels); grain and flour sacks told apart in the flour mill. **Not** the flour mill's machine. That room has no target until a picture or Daniel's word gives flat stones turned by a mule at a sweep. The flour mill on Daniel's word: by analogy, a flat bed stone and a flat runner stone turned by a mule at a sweep walking a circle, as the approved trapiche's sweep (concept_rooms). The money chest stays in every room, as the first rooms concept has it, though this picture asked for none (Daniel, 2026-12-21: \"keep the chest\")."
   },
   "concept_rooms_works": {
     "about": "Plan D: more rooms (Daniel, 2026-12-21: \"we need more\"), for the works standing at the 1586 start that the approved rooms picture (concept_rooms) does not draw. Same form and wording as concept_rooms. Meat, fish and the building trades, and the gold smelter.",
@@ -3122,6 +3122,35 @@
     "url": "https://edit.comfyonline.app/result/8c5c44c6-f920-4b89-8c89-b4ec264175f2.jpg",
     "recorded": "2026-12-21",
     "approved": "2026-12-21",
-    "approved_for": "A target (Daniel, 2026-12-21: \"approve both\", with studio QA's notes): the chacinería (hanging sausages and plain hams, chopping block with cleavers, a brick hearth with chimney, lard crocks, slabs of cured meat, an empty stool); the saladero (sand by the water, brine troughs, split fish on a rack, barrels and baskets); the ahumadero (fish on rods over a brick fire pit, blocky smoke, soot-grey room, baskets); the aserradero (a log over a pit with stacks of planks and logs, the saw cutting down through the log); the ladrillar and tejar (a lean-to yard, moulds, rows of raw solid bricks and curved tiles in clay colour, stacks of fired red ones, a kiln open at the top); the calera (a squat open lime kiln, coral rock and lime heaps) and the fundición (a clay furnace, bellows, crucible, small rough bars), apart from each other by a low wall. **Not** the brand marks, the perforated bricks, the domed kiln, the saw's line or the fireplace kiln."
+    "approved_for": "A target (Daniel, 2026-12-21: \"approve both\", with studio QA's notes): the chacinería (hanging sausages and plain hams, chopping block with cleavers, a brick hearth with chimney, lard crocks, slabs of cured meat, an empty stool); the saladero (sand by the water, brine troughs, split fish on a rack, barrels and baskets); the ahumadero (fish on rods over a brick fire pit, blocky smoke, soot-grey room, baskets); the aserradero (a log over a pit with stacks of planks and logs, the saw cutting down through the log); the ladrillar and tejar (a lean-to yard, moulds, rows of raw solid bricks and curved tiles in clay colour, stacks of fired red ones, a kiln open at the top); the calera (a squat open lime kiln, coral rock and lime heaps) and the fundición (a clay furnace, bellows, crucible, small rough bars), apart from each other by a low wall. **Not** the brand marks, the perforated bricks, the domed kiln, the saw's line or the fireplace kiln. The money chest stays in every room, as the first rooms concept has it, though this picture asked for none (Daniel, 2026-12-21: \"keep the chest\")."
+  },
+  "concept_halls": {
+    "about": "Plan D: the Cabildo's chamber and the Governor's hall (their figures from /api/spectate/hall/<cabildo|gobernador>), and the four works the approved rooms pictures do not draw (tabaquería, herrería, botica, tintorería). Same form and wording as concept_rooms_works.",
+    "model": "nano-banana-pro",
+    "resolution": "2K",
+    "aspect_ratio": "4:3",
+    "credits": 150,
+    "reference": {
+      "file": "art_raw/concept/city_concept_approved.jpg",
+      "url": "https://edit.comfyonline.app/result/daf7fda0-1763-4a46-b737-d6c8e2b1bdf1.jpg"
+    },
+    "style_urls": [],
+    "lines": [
+      "Image 1 is the approved look of our city, built entirely of cube blocks like a voxel diorama.",
+      "In exactly that style, colours and warm afternoon light from the left, show six rooms in Cartagena de Indias in the year 1600, laid out three across and two down on a plain dark background, each room a cutaway with its roof and two front walls taken off like a doll's house, seen from slightly above, every shape a cube or a stack of cubes, the furniture chunky and simple.",
+      "Top left, the town council's chamber: a long table under a dark cloth, high-backed wooden chairs along it for the two magistrates and the aldermen, the clerk at a small desk with a ledger and an inkwell, a plain wooden cross on the whitewashed wall, a heavy chest with three locks for the town's funds, a bench for townsmen waiting.",
+      "Top middle, the governor's audience hall: a raised wooden dais with one carved chair under a cloth canopy, a table with papers and a seal, a red and white banner with a crossed ragged red cross on a pole, two guards with halberds and morion helmets, an iron-bound strongbox for the royal treasury, a bench of petitioners.",
+      "Top right, a tobacco roller's workshop: workers at a long table rolling cured brown leaf into thick twists and rolls, bundles of leaf on the table, finished rolls tied with cord and packed in wooden crates.",
+      "Bottom left, a blacksmith's forge: a brick hearth with a hood and a glowing fire, a leather bellows, an anvil on a stump, a quenching tub, tongs and hammers on the wall, hoes and machetes finished on a rack.",
+      "Bottom middle, an apothecary's: shelves of blue and white jars, a stone mortar and pestle, a small brass balance on the counter, bundles of bark and herbs hanging to dry, a brazier with a small copper pot.",
+      "Bottom right, a dyer's: three wooden vats of deep indigo blue liquid, a fire under a copper of dye, lengths of cloth hanging from poles to dry in shades of blue, a worker lifting cloth from a vat with a pole.",
+      "In every working room some goods waiting to be worked and some finished goods on plank platforms or shelves, and one empty stool or empty place at the work for a missing hand.",
+      "Small box figures in plain cotton clothes of the period, for scale. No pallets, no coat hangers, no modern objects, nothing growing indoors.",
+      "No text or lettering anywhere."
+    ],
+    "task": null,
+    "url": null,
+    "recorded": null,
+    "approved": null
   }
 }

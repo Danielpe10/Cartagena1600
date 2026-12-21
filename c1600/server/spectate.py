@@ -1266,6 +1266,70 @@ def _house_room(a: dict, turn: int) -> dict:
     }
 
 
+_BUDGET_ES = (("guards", "guardias"), ("patrols", "patrullas"), ("sanitation", "sanidad"), ("housing", "vivienda"),
+              ("escolta", "escolta"))
+_STANDING_ES = {"garrison": "la guarnición pagada", "guard": "la guardia", "contentment": "el contento",
+                "growth": "el crecimiento", "houses": "las casas", "treasury": "el tesoro", "integrity": "la honradez"}
+_OFFICE_RANK = {"alcalde": 0, "regidor": 1}
+
+
+def _rates(rates: Any) -> List[dict]:
+    """{good: rate} as a list, each good named in Spanish, the rate in hundredths; the highest first."""
+    out = [{"good": g, "name": cerebro.GOOD_ES.get(g, str(g).replace("_", " ")), "rate": round(float(r or 0) * 100, 1)}
+           for g, r in (rates or {}).items()]
+    out.sort(key=lambda d: (-d["rate"], d["good"]))
+    return out
+
+
+def _hall(tl: dict, which: str) -> dict:
+    """The Cabildo or the Governor's hall as the inside of a building shows it (plan D): read from the turn log's
+    `cabildo`, `governor` and `residencia` and nothing else (tests/view/test_hall_room.py)."""
+    turn = int(tl.get("turn", 0) or 0)
+    if which == "cabildo":
+        c = tl.get("cabildo") or {}
+        seats = [{"house": h, "office": o} for h, o in (c.get("seats") or {}).items()]
+        seats.sort(key=lambda d: (_OFFICE_RANK.get(d["office"], 9), d["house"]))
+        votes = [{"house": h, "votes": int(v or 0)} for h, v in (c.get("last_result") or {}).items()]
+        votes.sort(key=lambda d: (-d["votes"], d["house"]))
+        tasas = [{"good": g, "name": cerebro.GOOD_ES.get(g, str(g).replace("_", " ")),
+                  "cap": round(float((t or {}).get("cap") or 0), 2), "until": (t or {}).get("until")}
+                 for g, t in sorted((c.get("tasas") or {}).items())]
+        return {"turn": turn, "hall": "cabildo", "name": "Cabildo", "seats": seats,
+                "term_from": c.get("term_from"), "next_election": c.get("next_election"),
+                "candidates": sorted(c.get("candidates") or []), "last_result": votes,
+                "motions": len(c.get("motions") or []), "tasas": tasas}
+    g = tl.get("governor") or {}
+    r = tl.get("residencia") or {}
+    st = r.get("standing") or {}
+    d = g.get("directives") or {}
+    return {"turn": turn, "hall": "gobernador", "name": "Palacio del Gobernador",
+            "governor": ((r.get("governor") or {}).get("name")),
+            "treasury": round(float(g.get("treasury") or 0), 1), "tax_rate": round(float(g.get("tax_rate") or 0) * 100, 1),
+            "situado": round(float(g.get("situado_received") or 0), 1),
+            "garrison": round(float(g.get("garrison_spend") or 0), 1),
+            "budget": [{"line": es, "spend": round(float(g.get(k + "_spend") or 0), 1),
+                        "effect": round(float(g.get(k + "_effectiveness") or 0) * 100)} for k, es in _BUDGET_ES],
+            "import_tariffs": _rates(d.get("import_tariffs")), "export_tariffs": _rates(d.get("export_tariffs")),
+            "built": list(g.get("built_structures") or []),
+            "petitions": len((tl.get("petitions") or {}).get("open") or {}),
+            "term": r.get("term"), "turns_left": r.get("turns_left"), "audit_turn": r.get("audit_turn"),
+            "standing": [{"what": _STANDING_ES.get(k, k), "ok": bool(v)} for k, v in (st.get("counts") or {}).items()]}
+
+
+@bp.route("/api/spectate/hall/<which>")
+def spectate_hall(which: str):
+    """The inside of the Cabildo (`cabildo`) or the Governor's hall (`gobernador`), read-only (plan D)."""
+    if which not in ("cabildo", "gobernador"):
+        return jsonify({"error": "No hay sala {}".format(which)}), 404
+    if replay is not None:
+        return jsonify({"error": "Una partida grabada no guarda las salas"}), 404
+    sim = _get_sim()
+    if sim is None or not sim.log:
+        return jsonify({"error": "La partida no ha empezado"}), 503
+    with _step_lock:
+        return jsonify(_hall(sim.log[-1], which))
+
+
 @bp.route("/api/spectate/house/<hid>")
 def spectate_house(hid: str):
     """The inside of one house, by its id or its name (read-only; plan D). A recorded run keeps no houses' goods,
