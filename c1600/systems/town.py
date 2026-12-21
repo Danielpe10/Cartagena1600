@@ -1023,7 +1023,10 @@ class Town:
             if raw is None:
                 continue
             prev = getattr(self, attr, None)
-            prev = 1.0 if prev is None else prev      # the town starts fed: turn 1's market is empty (QA F1)
+            if prev is None:
+                # Turn 1's market is empty. Leaving starts from a town fed (QA F1); growth starts from what
+                # was met, so a town that has not yet bought anything does not grow on it.
+                prev = 1.0 if attr == "food_met" else raw
             setattr(self, attr, round(prev * (1.0 - w) + raw * w, 4))
 
     # ------------------------------------------------------------------

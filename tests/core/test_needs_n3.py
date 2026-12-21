@@ -140,7 +140,8 @@ def test_basic_and_food_met_roll_from_a_town_fed(town):
     w = 1.0 / max(1, config.HAPPINESS_ROLL_TURNS)
     hungry = {c: {"basic_food": (0.0, 1.0), "simple_clothing": (0.0, 1.0)} for c in needs.CLASSES}
     town._needs_met_turn(hungry, w)
-    assert town.food_met == pytest.approx(1.0 - w, abs=1e-4) and town.basic_met == pytest.approx(1.0 - w, abs=1e-4)   # turn 1's empty market
+    assert town.food_met == pytest.approx(1.0 - w, abs=1e-4)          # turn 1's empty market sends no one away
+    assert town.basic_met == 0.0                                      # nor does it make the town grow
     town._needs_met_turn(hungry, w)
     assert town.food_met == pytest.approx((1.0 - w) ** 2, abs=1e-4)
 
