@@ -1865,7 +1865,7 @@ function updatePeople() {
 
 function makePerson(kind, name) {
   const P = VOX.people, cols = P[kind] || P.default, skin = P.skin[hash(name) % P.skin.length];
-  if (!Array.isArray(cols)) return makeSeller(cols);                // a figure with a look of her own (voxels.json, people.<sprite>)
+  if (!Array.isArray(cols)) return cols.dress ? makeSeller(cols) : makeFigure(cols, name);   // a look of its own (voxels.json, people.<kind>): María's, or one from the approved line-up
   const h = VOX.scale.person_height, g = new THREE.Group(), parts = partsOut = [];
   const legH = 0.40 * h, bodyH = 0.36 * h, headH = 0.20 * h;
   // pivots: a limb hangs from its joint, so a swing turns it about the hip or the shoulder
@@ -1879,6 +1879,96 @@ function makePerson(kind, name) {
   g.add(part(0.2 * h, headH, 0.19 * h, skin, top + headH));
   if (cols[2]) { g.add(part(0.34 * h, 0.03 * h, 0.32 * h, cols[2], top + headH + 0.03 * h)); g.add(part(0.2 * h, 0.08 * h, 0.19 * h, cols[2], top + headH + 0.11 * h)); }
   g.userData = { hipL, hipR, shL, shR, parts, top: top + headH + 0.12 * h };
+  return g;
+}
+
+/* The people from the approved line-up (plan B1; studio/voxels.json, concept_people, approved 2026-12-18 with studio
+   QA's notes): each kind's outline and its two or three main colours, the rest left plain. A look is data
+   (people.<kind> as an object, its keys in people.about): what is worn on the body, the arms and the legs, a coat or
+   a cloak, an apron, a ruff, a chain, a hat of one of a few shapes, and what is carried. Skin is drawn from
+   people.skin by the name's hash for every kind (QA's note 4), within 'skin_range' where the look gives one. */
+function makeFigure(L, name) {
+  const P = VOX.people, h = VOX.scale.person_height * (L.scale || 1), g = new THREE.Group(), parts = partsOut = [];
+  const at = (o, x, z) => { o.position.x = x * h; o.position.z = z * h; return o; };
+  const sr = L.skin_range || [0, P.skin.length - 1], skin = P.skin[sr[0] + hash(name) % (sr[1] - sr[0] + 1)];
+  const hairs = L.hair_range ? P.hair.slice(L.hair_range[0], L.hair_range[1] + 1) : P.hair, hair = L.hair || hairs[hash(name + 'h') % hairs.length];
+  const legH = 0.40 * h, bodyH = 0.36 * h, headH = 0.20 * h, top = legH + bodyH, crown = top + headH;
+  const bare = !!L.bare_chest, body = bare ? skin : L.body, sleeves = bare ? skin : (L.sleeves || L.cloak && L.cloak.col || L.coat && L.coat.col || body);
+  const knee = L.long_legs ? legH : legH * 0.5, shoeH = 0.05 * h, feet = L.feet === 'bare' ? skin : (L.shoes || '#2a211a');
+  const hipL = new THREE.Group(), hipR = new THREE.Group(), shL = new THREE.Group(), shR = new THREE.Group();
+  hipL.position.set(-0.075 * h, legH, 0); hipR.position.set(0.075 * h, legH, 0);
+  for (const hp of [hipL, hipR]) {
+    hp.add(part(0.12 * h, knee, 0.13 * h, L.legs, 0));               // breeches (or drawers) to the knee, or hose all the way
+    if (knee < legH - shoeH) hp.add(part(0.105 * h, legH - knee - shoeH, 0.115 * h, L.shins === 'bare' ? skin : (L.hose || L.legs), -knee));
+    hp.add(at(part(0.115 * h, shoeH, 0.15 * h, feet, -(legH - shoeH)), 0, 0.012));
+  }
+  shL.position.set(-0.2 * h, top - 0.02 * h, 0); shR.position.set(0.2 * h, top - 0.02 * h, 0);
+  for (const sh of [shL, shR]) sh.add(part(0.1 * h, 0.28 * h, 0.11 * h, sleeves, 0), part(0.085 * h, 0.06 * h, 0.095 * h, skin, -0.28 * h));
+  g.add(hipL, hipR, shL, shR, part(0.3 * h, bodyH, 0.17 * h, body, top));
+  if (L.vest) g.add(at(part(0.31 * h, bodyH * 0.8, 0.12 * h, L.vest, top - 0.02 * h), 0, 0.03));
+  if (L.belt) g.add(part(0.31 * h, 0.035 * h, 0.18 * h, L.belt, legH + 0.07 * h));
+  if (L.skirt) g.add(part(0.32 * h, legH - 0.04 * h, 0.22 * h, L.skirt, legH + 0.03 * h));   // to the ankle: a woman's skirt, a friar's habit
+  if (L.drawers) g.add(part(0.31 * h, 0.08 * h, 0.18 * h, L.drawers, legH + 0.04 * h));   // a cloth round the hips over bare legs
+  if (L.apron) { const a = L.apron, ln = a.long ? bodyH * 0.55 + legH * 0.75 : bodyH * 0.55 + legH * 0.45; g.add(at(part(0.25 * h, ln, 0.02 * h, a.col, top - 0.06 * h), 0, 0.095)); }
+  for (const o of [L.coat, L.cloak]) {                               // a long coat open in front, or a cloak from the shoulders that hides the arms' tops
+    if (!o) continue;
+    const cl = o === L.cloak, ln = bodyH + legH * (o.to === 'shin' ? 0.78 : 0.5), wd = cl ? 0.36 : 0.34, fl = cl ? 0.12 : 0.085;
+    g.add(at(part(wd * h, ln, 0.03 * h, o.col, top + 0.015 * h), 0, -0.1),
+      at(part(0.03 * h, ln, 0.2 * h, o.col, top + 0.015 * h), -wd / 2 + 0.015, 0), at(part(0.03 * h, ln, 0.2 * h, o.col, top + 0.015 * h), wd / 2 - 0.015, 0),
+      at(part(fl * h, ln, 0.025 * h, o.col, top + 0.015 * h), -wd / 2 + fl / 2, 0.1), at(part(fl * h, ln, 0.025 * h, o.col, top + 0.015 * h), wd / 2 - fl / 2, 0.1));
+    if (cl) g.add(part(wd * h, 0.06 * h, 0.22 * h, o.col, top + 0.03 * h), at(part(0.06 * h, 0.04 * h, 0.02 * h, o.clasp || '#c9a23a', top - 0.01 * h), 0, 0.115));
+  }
+  if (L.ruff) g.add(part(0.26 * h, 0.045 * h, 0.24 * h, L.ruff, top + 0.035 * h));
+  if (L.chain) g.add(at(part(0.2 * h, 0.03 * h, 0.012 * h, L.chain, top - 0.02 * h), 0, 0.09), at(part(0.06 * h, 0.06 * h, 0.012 * h, L.chain, top - 0.05 * h), 0, 0.092));
+  g.add(part(0.2 * h, headH, 0.19 * h, skin, crown));                 // the head; the face left plain, as every box person's
+  const H = L.hat || {}, c = H.col;
+  const backHair = (dn) => g.add(at(part(0.21 * h, dn * h, 0.05 * h, hair, crown - 0.005 * h), 0, -0.075));
+  if (L.tonsure) { backHair(0.12); g.add(at(part(0.03 * h, 0.08 * h, 0.17 * h, hair, crown - 0.04 * h), -0.095, -0.01), at(part(0.03 * h, 0.08 * h, 0.17 * h, hair, crown - 0.04 * h), 0.095, -0.01)); }
+  else if (!H.type) { backHair(0.13); g.add(part(0.21 * h, 0.035 * h, 0.2 * h, hair, crown + 0.03 * h)); }
+  else if (H.type !== 'scarf' && H.type !== 'morion') backHair(0.08);
+  if (L.hood) g.add(at(part(0.22 * h, 0.1 * h, 0.08 * h, L.hood, top + 0.06 * h), 0, -0.11));
+  const y0 = crown;
+  if (H.type === 'wide' || H.type === 'plumed') {
+    const b = H.type === 'wide' ? 0.42 : 0.36;
+    g.add(part(b * h, 0.03 * h, (b - 0.02) * h, c, y0 + 0.03 * h), part(0.22 * h, 0.09 * h, 0.21 * h, c, y0 + 0.12 * h));
+    if (H.band) g.add(part(0.225 * h, 0.025 * h, 0.215 * h, H.band, y0 + 0.06 * h));
+    if (H.plume) g.add(at(part(0.05 * h, 0.13 * h, 0.09 * h, H.plume, y0 + 0.2 * h), 0.1, -0.03));
+  } else if (H.type === 'capotain') {                                // the tall hat that tapers
+    g.add(part(0.34 * h, 0.03 * h, 0.32 * h, c, y0 + 0.03 * h), part(0.22 * h, 0.11 * h, 0.21 * h, c, y0 + 0.14 * h), part(0.18 * h, 0.09 * h, 0.17 * h, c, y0 + 0.23 * h));
+    if (H.band) g.add(part(0.225 * h, 0.025 * h, 0.215 * h, H.band, y0 + 0.06 * h));
+  } else if (H.type === 'straw') {                                   // rounded, wide, with a crown
+    g.add(part(0.42 * h, 0.025 * h, 0.4 * h, c, y0 + 0.025 * h), part(0.32 * h, 0.02 * h, 0.3 * h, c, y0 + 0.045 * h), part(0.2 * h, 0.07 * h, 0.19 * h, c, y0 + 0.11 * h), part(0.13 * h, 0.03 * h, 0.12 * h, c, y0 + 0.14 * h));
+    if (H.band) g.add(part(0.205 * h, 0.02 * h, 0.195 * h, H.band, y0 + 0.065 * h));
+  } else if (H.type === 'slouch') {                                  // a soft wide brim that drops in front
+    g.add(part(0.42 * h, 0.03 * h, 0.36 * h, c, y0 + 0.04 * h), at(part(0.4 * h, 0.03 * h, 0.08 * h, c, y0 + 0.015 * h), 0, 0.2), part(0.22 * h, 0.09 * h, 0.21 * h, c, y0 + 0.12 * h));
+  } else if (H.type === 'cap') {
+    g.add(part(0.23 * h, 0.06 * h, 0.22 * h, c, y0 + 0.05 * h), at(part(0.2 * h, 0.02 * h, 0.06 * h, c, y0 + 0.005 * h), 0, 0.12));
+  } else if (H.type === 'morion') {                                  // the steel helmet: a brim curving up, a dome, a comb
+    g.add(part(0.3 * h, 0.03 * h, 0.36 * h, c, y0 + 0.02 * h), at(part(0.3 * h, 0.04 * h, 0.05 * h, c, y0 + 0.05 * h), 0, 0.17), at(part(0.3 * h, 0.04 * h, 0.05 * h, c, y0 + 0.05 * h), 0, -0.17),
+      part(0.22 * h, 0.09 * h, 0.22 * h, c, y0 + 0.11 * h), part(0.04 * h, 0.07 * h, 0.24 * h, c, y0 + 0.18 * h));
+  } else if (H.type === 'scarf') {                                   // a headscarf over the hair, down the back
+    g.add(part(0.23 * h, 0.05 * h, 0.22 * h, c, y0 + 0.04 * h), at(part(0.23 * h, 0.22 * h, 0.05 * h, c, y0), 0, -0.09),
+      at(part(0.025 * h, 0.15 * h, 0.17 * h, c, y0), -0.11, -0.01), at(part(0.025 * h, 0.15 * h, 0.17 * h, c, y0), 0.11, -0.01));
+  }
+  const U = { hipL, hipR, shL, shR, parts, top: y0 + 0.2 * h, stride: L.skirt || L.cloak || (L.coat && L.coat.to === 'shin') ? 0.5 : 1 };
+  const K = L.carry, kc = (L.carry_col || {});
+  if (K === 'pike') {                                                // held upright in the right hand (-x), taller than he is
+    shL.add(at(part(0.03 * h, 1.95 * h, 0.03 * h, kc.shaft || '#7a5a3a', 1.28 * h), 0, 0.06), at(part(0.045 * h, 0.16 * h, 0.02 * h, kc.head || '#b9bec4', 1.44 * h), 0, 0.06), at(part(0.13 * h, 0.03 * h, 0.02 * h, kc.head || '#b9bec4', 1.33 * h), 0, 0.06));
+    U.holdL = 0;
+  } else if (K === 'jar') {                                          // a clay jar on the left shoulder, the left hand up at its side
+    g.add(at(part(0.15 * h, 0.2 * h, 0.15 * h, kc.jar || '#b0683a', top + 0.2 * h), 0.13, -0.02), at(part(0.08 * h, 0.04 * h, 0.08 * h, kc.jar || '#b0683a', top + 0.24 * h), 0.13, -0.02));
+    shR.position.x = 0.23 * h; U.holdR = Math.PI;
+  } else if (K === 'bundle') {                                       // a bale on the head, steadied with the left hand
+    g.add(part(0.3 * h, 0.14 * h, 0.24 * h, kc.bundle || '#e3d6b0', y0 + 0.15 * h), part(0.31 * h, 0.02 * h, 0.04 * h, kc.cord || '#7a5a3a', y0 + 0.16 * h), part(0.04 * h, 0.15 * h, 0.25 * h, kc.cord || '#7a5a3a', y0 + 0.155 * h));
+    shR.position.x = 0.21 * h; U.holdR = Math.PI; U.top = y0 + 0.2 * h;
+  } else if (K === 'basket') {                                       // on the left arm, at the hip
+    shR.add(at(part(0.15 * h, 0.1 * h, 0.13 * h, kc.basket || '#a8824e', -0.2 * h), 0.04, 0.06));
+    U.holdR = 0;
+  } else if (K === 'tray') {                                         // a tray of wares held out in front with both hands
+    g.add(at(part(0.3 * h, 0.025 * h, 0.16 * h, kc.tray || '#7a5a3a', legH + 0.2 * h), 0, 0.17), at(part(0.08 * h, 0.04 * h, 0.06 * h, kc.wares || '#d8c47a', legH + 0.24 * h), -0.06, 0.17), at(part(0.07 * h, 0.035 * h, 0.06 * h, kc.wares2 || '#a8503a', legH + 0.235 * h), 0.07, 0.16));
+    U.holdL = -0.9; U.holdR = -0.9;
+  }
+  g.userData = U;
   return g;
 }
 
@@ -1958,7 +2048,7 @@ function makeActor(name, kind, at, house) {
 }
 function spawnCrowd() {
   for (let i = 0; i < CROWD && walkList.length; i++) {
-    const kinds = ['vecino', 'campesino', 'artesano', 'vecino', 'mercader'];
+    const kinds = (VOX.people || {}).crowd || ['vecino', 'campesino', 'artesano', 'vecino', 'mercader'];   // who walks the streets (people.crowd)
     const idx = walkList[(rand() * walkList.length) | 0];
     const a = makeActor('·' + i, kinds[i % kinds.length], [idx % COLS, (idx / COLS) | 0], false);
     a.nest = [idx % COLS, (idx / COLS) | 0];                         // her door: where she goes in at night or when the town is gloomy, and comes out again
@@ -2269,7 +2359,7 @@ const SIGHT_OFF = Q.get('sight') === '0';                           // ?sight=0:
 if (Q.get('probe') === '1') window.__boxesIn = (x0, z0, x1, z1) => boxes.filter(b => b[0] < x1 && b[3] > x0 && b[2] < z1 && b[5] > z0).map(b => b.slice(0, 6).map(v => +v.toFixed(3)));   // for QA: the city's boxes over one patch of ground
 if (Q.get('probe') === '1') window.__mesh = () => ({ ground: groundMesh, city: cityMesh, mover: moverMesh, people: peopleMesh, scene, renderer, camera, sun });   // for QA: the meshes, to time what each costs
 if (Q.get('probe') === '1') window.__follow = () => { const v = camera.position.clone().sub(controls.target); return { elev: +(90 - Math.acos(v.y / v.length()) * 180 / Math.PI).toFixed(1), dist: +v.length().toFixed(1), who: followed && followed.name, swing: !!swing, glide: !!glide, raised, sight: Object.assign({}, sightLog) }; };   // for QA: how high the follow camera looks from, in degrees over the street
-if (Q.get('probe') === '1') window.__people = { actors, look, controls };   // for QA: the people, and the eye put on any spot, for a picture of one figure
+if (Q.get('probe') === '1') window.__people = { actors, look, controls, make: makeActor };   // for QA: the people, the eye put on any spot, and a figure of any kind made, for a picture of one figure or a line-up
 if (Q.get('probe') === '1') window.__redraw = async () => { const t = performance.now(); await loadMap(); return Object.assign({ all: Math.round(performance.now() - t) }, window.__rebuild); };   // for QA: one redraw of the map, timed
 if (Q.get('probe') === '1') window.__light = () => ({ day: +DAYP.toFixed(3), turn: state && state.turn, season: seasonNow, rain: +RAIN.toFixed(3), wet: +WET.toFixed(3), sunset: +SUNSET.toFixed(3), step: sunStep, night: +NIGHT.toFixed(3), sky: '#' + scene.background.getHexString(), sun: '#' + sun.color.getHexString(), power: +sun.intensity.toFixed(3) });   // for QA: the light this moment
 if (Q.get('probe') === '1') window.__seen = () => {                  // for QA: is the followed one hidden, by three's own ray test on the drawn meshes (not the grid above)

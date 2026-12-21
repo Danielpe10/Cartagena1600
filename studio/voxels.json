@@ -1294,7 +1294,7 @@
     }
   },
   "people": {
-    "about": "Box people (ruling V18, Daniel 2026-12-14: code-drawn for the first 3D look). Kind -> [shirt, trousers, hat or null]. Skin tones are drawn from 'skin' by a hash of the name. 'bankrupt': a bankrupt house's people are washed out, each colour taken 'share' of the way to 'toward', as the isometric page draws them faded (studio QA of A1, finding 4). 2026-12-18 (Daniel, with the people concept): the governor's breeches and hat navy, the trader's hat plum, the merchant's breeches navy, the townsman a brown cap; the smuggler's hat olive.",
+    "about": "Box people (ruling V18, Daniel 2026-12-14: code-drawn for the first 3D look). Kind -> [shirt, trousers, hat or null]. Skin tones are drawn from 'skin' by a hash of the name. 'bankrupt': a bankrupt house's people are washed out, each colour taken 'share' of the way to 'toward', as the isometric page draws them faded (studio QA of A1, finding 4). 2026-12-18 (Daniel, with the people concept): the governor's breeches and hat navy, the trader's hat plum, the merchant's breeches navy, the townsman a brown cap; the smuggler's hat olive. Since 2026-12-21 (plan B1, from the approved line-up, concept_people, and QA's notes) a kind is a look: 'body' (doublet or shirt), 'sleeves', 'legs' (breeches to the knee, or hose all the way with 'long_legs'), 'hose' or 'shins': 'bare' below the knee, 'shoes' or 'feet': 'bare', 'belt', 'vest', 'skirt' (to the ankle: women, a friar's habit), 'drawers', 'bare_chest', 'apron' {col, long}, 'coat' {col, to: knee|shin} open in front, 'cloak' {col, to, clasp}, 'ruff', 'chain', 'hood', 'tonsure', 'hat' {type: wide|plumed|capotain|straw|slouch|cap|morion|scarf, col, band, plume}, 'carry' (pike|jar|bundle|basket|tray, colours in 'carry_col'), 'scale', and 'skin_range' / 'hair_range' (indices into 'skin' and 'hair', by the name's hash). The eight kinds keep the colours of Daniel's rulings; the townsfolk of the line-up (two women, a friar, a soldier, a boy and a girl, an enslaved water carrier and porter, a free vendor built from the line-up's vendor as QA asked) walk in the crowd, by 'crowd'. Faces are left plain.",
     "skin": [
       "#f1c9a0",
       "#d9a77a",
@@ -1302,46 +1302,114 @@
       "#8a5a36",
       "#5e3b22"
     ],
-    "hacendado": [
-      "#f4f0e6",
-      "#3b3b3b",
-      "#2b2b2b"
-    ],
-    "campesino": [
-      "#e8dcc0",
-      "#8a7350",
-      "#c9a24f"
-    ],
-    "artesano": [
-      "#9c6b3f",
-      "#4a3b2a",
-      null
-    ],
-    "mercader": [
-      "#2f4f7f",
-      "#1f2a44",
-      "#1f1f1f"
-    ],
-    "monopolista": [
-      "#7a1f2b",
-      "#2b2b2b",
-      "#4a2635"
-    ],
-    "contrabandista": [
-      "#4a5a3a",
-      "#2b2b2b",
-      "#6b643f"
-    ],
-    "gobernador": [
-      "#1f2f5f",
-      "#1f2f5f",
-      "#1f2f5f"
-    ],
-    "vecino": [
-      "#c9b48f",
-      "#6b5a3f",
-      "#7a5230"
-    ],
+    "hacendado": {
+      "body": "#f4f0e6",
+      "legs": "#3b3b3b",
+      "hose": "#ece6d6",
+      "shoes": "#1e1a17",
+      "belt": "#3a2a1c",
+      "hat": {
+        "type": "wide",
+        "col": "#2b2b2b"
+      }
+    },
+    "campesino": {
+      "body": "#e8dcc0",
+      "legs": "#8a7350",
+      "shins": "bare",
+      "shoes": "#8a6a44",
+      "belt": "#a08660",
+      "hat": {
+        "type": "straw",
+        "col": "#c9a24f",
+        "band": "#a8843c"
+      }
+    },
+    "artesano": {
+      "body": "#d8c9a4",
+      "legs": "#4a3b2a",
+      "hose": "#bfb08e",
+      "shoes": "#4a3420",
+      "apron": {
+        "col": "#9c6b3f"
+      },
+      "hair_range": [
+        2,
+        4
+      ]
+    },
+    "mercader": {
+      "body": "#2f4f7f",
+      "legs": "#1f2a44",
+      "hose": "#ece6d6",
+      "shoes": "#1e1a17",
+      "belt": "#2a1d14",
+      "ruff": "#f4f0e6",
+      "hat": {
+        "type": "capotain",
+        "col": "#1f1f1f",
+        "band": "#3e2a4a"
+      }
+    },
+    "monopolista": {
+      "body": "#2b1d16",
+      "legs": "#2b2b2b",
+      "hose": "#2b2b2b",
+      "shoes": "#1e1a17",
+      "cloak": {
+        "col": "#7a1f2b",
+        "to": "shin",
+        "clasp": "#c9a23a"
+      },
+      "hat": {
+        "type": "wide",
+        "col": "#4a2635"
+      }
+    },
+    "contrabandista": {
+      "body": "#4a3420",
+      "legs": "#2b2b2b",
+      "shoes": "#3a2a1c",
+      "long_legs": true,
+      "belt": "#2a1d14",
+      "coat": {
+        "col": "#4a5a3a",
+        "to": "knee"
+      },
+      "hair_range": [
+        3,
+        4
+      ],
+      "hat": {
+        "type": "slouch",
+        "col": "#6b643f"
+      }
+    },
+    "gobernador": {
+      "body": "#1f2f5f",
+      "legs": "#1f2f5f",
+      "hose": "#ece6d6",
+      "shoes": "#1e1a17",
+      "belt": "#2a1d14",
+      "ruff": "#f4f0e6",
+      "chain": "#c9a23a",
+      "hat": {
+        "type": "plumed",
+        "col": "#1f2f5f",
+        "plume": "#f4f0e6"
+      }
+    },
+    "vecino": {
+      "body": "#c9b48f",
+      "legs": "#6b5a3f",
+      "hose": "#d8cdb4",
+      "shoes": "#4a3420",
+      "belt": "#4a3520",
+      "hat": {
+        "type": "cap",
+        "col": "#7a5230"
+      }
+    },
     "maria_mulata": {
       "about": "María Mulata, the notable of the Plaza de Mercaderes, in a look of her own (plan B1), from her concept approved with fixes (Daniel, 2026-12-18; concept_maria.approved_for): papaya, not watermelon, for the 3D view only; the dress white, not the picture's cream; her skin her 2D sprite's, not the name's; hair in a bun; the jug at her hip. Drawn by makeSeller in static/vista3d/main.js.",
       "skin": "#a35837",
@@ -1363,7 +1431,153 @@
     "bankrupt": {
       "toward": "#c9c3b6",
       "share": 0.55
-    }
+    },
+    "hair": [
+      "#1a1410",
+      "#2b1f14",
+      "#4a3020",
+      "#6b4423",
+      "#a0602c"
+    ],
+    "mujer_ocre": {
+      "body": "#c98a2e",
+      "skirt": "#a98bb8",
+      "apron": {
+        "col": "#b99ac6",
+        "long": true
+      },
+      "feet": "bare",
+      "hat": {
+        "type": "scarf",
+        "col": "#a98bb8"
+      },
+      "carry": "basket"
+    },
+    "mujer_salvia": {
+      "body": "#9fae88",
+      "skirt": "#9fae88",
+      "apron": {
+        "col": "#ece4d0",
+        "long": true
+      },
+      "shoes": "#4a3420",
+      "hat": {
+        "type": "scarf",
+        "col": "#ece4d0"
+      },
+      "carry": "basket"
+    },
+    "fraile": {
+      "body": "#7a6e60",
+      "skirt": "#7a6e60",
+      "belt": "#d8c79a",
+      "hood": "#6e6356",
+      "tonsure": true,
+      "shoes": "#6b4a2e"
+    },
+    "soldado": {
+      "body": "#9aa0a6",
+      "sleeves": "#a3262a",
+      "legs": "#8e2226",
+      "hose": "#d8d2c4",
+      "shoes": "#1e1a17",
+      "belt": "#3a2a1c",
+      "hat": {
+        "type": "morion",
+        "col": "#a8adb2"
+      },
+      "carry": "pike"
+    },
+    "nino": {
+      "scale": 0.68,
+      "body": "#f0ebdf",
+      "vest": "#5a4030",
+      "legs": "#4a4a4a",
+      "hose": "#e6e0d2",
+      "shoes": "#3a2a1c"
+    },
+    "nina": {
+      "scale": 0.66,
+      "body": "#8fa6c2",
+      "skirt": "#8fa6c2",
+      "apron": {
+        "col": "#ece6d6",
+        "long": true
+      },
+      "shoes": "#3a2a1c"
+    },
+    "aguador": {
+      "bare_chest": true,
+      "legs": "#cfc2a0",
+      "drawers": "#cfc2a0",
+      "shins": "bare",
+      "feet": "bare",
+      "skin_range": [
+        3,
+        4
+      ],
+      "hair_range": [
+        0,
+        0
+      ],
+      "carry": "jar"
+    },
+    "cargador": {
+      "bare_chest": true,
+      "legs": "#d8ccb0",
+      "drawers": "#d8ccb0",
+      "shins": "bare",
+      "feet": "bare",
+      "skin_range": [
+        3,
+        4
+      ],
+      "hair_range": [
+        0,
+        0
+      ],
+      "carry": "bundle"
+    },
+    "liberto": {
+      "body": "#d9c77e",
+      "legs": "#7f9e8c",
+      "shins": "bare",
+      "shoes": "#3a2a1c",
+      "belt": "#5a4030",
+      "skin_range": [
+        2,
+        4
+      ],
+      "hair_range": [
+        0,
+        1
+      ],
+      "hat": {
+        "type": "cap",
+        "col": "#6b4a2e"
+      },
+      "carry": "tray"
+    },
+    "crowd": [
+      "vecino",
+      "mujer_ocre",
+      "campesino",
+      "mujer_salvia",
+      "artesano",
+      "aguador",
+      "vecino",
+      "fraile",
+      "liberto",
+      "mujer_ocre",
+      "nino",
+      "soldado",
+      "campesino",
+      "cargador",
+      "mujer_salvia",
+      "nina",
+      "mercader",
+      "vecino"
+    ]
   },
   "kit": {
     "about": "Stage 2 of docs/view/VISTA_3D_PLAN.md: the building kit. An ordinary house (a 'lime' body in kinds.rules) takes its looks from the first entry of 'houses' whose prefix matches its sprite id: 'walls' names a palette, 'door' a door, 'windows' how many beside the door on each side at most, 'balcony' none, short or long (two-storey houses only), 'wing' the share of such houses built with a lower wing at one end, 'chimney' a stack. The choice among a palette's colours, and whether a house has its wing, comes from a hash of its sprite and place: varied along a street, the same every run. Colours are placeholders until Daniel approves the contact sheet; the concept picture (approved for buildings and light) asks for ochre, pale blue, rose and beige on the larger houses, dark wooden balconies on brackets, tall dark doors and roof courses in two tones. Pale blue and rose walls stay (Daniel, 2026-12-15, after the studio QA doubted them for 1600). 'inset' is how far a house stands in from its plot, in picture tiles; 'roof_tones' are the shades a roof may take, chosen by the same hash, so neighbours' roofs are told apart. 'shared_inset' (plan B4; studio QA of step 2.4: roofs met): on a side its plot shares with another building, a house stands this far in from its plot, against 'inset' on its street sides; two neighbours then stand 2 x shared_inset apart and a strip of wall shows between their roofs from the city's camera.",
