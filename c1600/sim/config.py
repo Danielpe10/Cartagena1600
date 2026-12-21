@@ -648,6 +648,35 @@ NEEDS_AVAIL_FLOOR:  float = 0.25
 NEEDS_SPILL_SHARE: float = 0.80
 # The least a need asks, as a share of its amount, however dear it is (today's staples: 0.15 to 0.30).
 NEEDS_FLOOR: dict = {"basic_food": 0.30, "water": WATER_DEMAND_FLOOR}
+# Step N3 (docs/core/NEEDS_DESIGN.md §4, steps 4 and 5). With NEEDS_DEMAND on, contentment reads
+# needs, not goods: each class's needs met by value against what it asks at base prices for its
+# people (NEEDS_AMOUNT), each good counted by its weight in the need (config.NEEDS), so that the
+# class's usual mix bought in full meets the need whole (needs.met). A dear or short good lowers
+# the need met by the share of the need it carried: a shortage of the good most of the food came
+# from bites hardest (Victoria 3, 1.8). The needs weigh in a class's contentment by
+# NEEDS_CONTENT_WEIGHT; basic food and water most. First figures.
+NEEDS_CONTENT_WEIGHT: dict = {"water": 3.0, "basic_food": 3.0, "simple_clothing": 1.5, "good_food": 1.0,
+                              "fine_clothing": 1.0, "drink": 1.0, "fine_drink": 0.75, "tobacco": 0.75,
+                              "fine_goods": 0.75}
+# Growth and leaving read the basic needs (Daniel, 2026-12-10, NEEDS_DESIGN §7, answers 3 and 4): the
+# town grows while the basic needs are met, by people, over NEEDS_GROWTH_MET (and there is housing);
+# people leave after two turns of basic food met under NEEDS_LEAVE_MET, and a town that hungry does not
+# grow. Luxuries feed contentment only. Both read the same rolling average as contentment
+# (HAPPINESS_ROLL_TURNS), starting from a town fed. First figures.
+# Water is a basic need (Daniel, 2026-12-21, E75: "yes very much needed"); a need with no good in the
+# era or roster (water with WATER_ON off) is left out of the reckoning.
+NEEDS_BASIC: tuple = ("water", "basic_food", "simple_clothing")
+NEEDS_GROWTH_MET: float = 0.65     # the bar contentment has today (GROWTH_HAPPINESS_THRESHOLD)
+NEEDS_LEAVE_MET:  float = 0.40
+# Step N4 (NEEDS_DESIGN.md §4 step 1; Daniel, 2026-12-10, answer 2: "a class with money asks for more").
+# A class keeps a reserve: NEEDS_WEALTH_COVER turns of its residents' usual spending (NEEDS_AMOUNT at their
+# headcount, at base prices), or the money promotion to the class above reads, whichever is more
+# (needs.reserve). Holding more, its residents ask more of each need that is not basic: by (money /
+# reserve) ** NEEDS_WEALTH_POWER, at most NEEDS_WEALTH_MAX. Upward only: a class short of money asks what
+# it asks today, and its purse decides what it gets. The fleet's people ask what they ask. First figures.
+NEEDS_WEALTH_COVER: float = 4.0
+NEEDS_WEALTH_POWER: float = 0.5
+NEEDS_WEALTH_MAX:   float = 2.0
 
 # ── Each class buys from its own purse (ruling E39, review §9) ──
 CLASS_PURSES: bool = True   # False: one pooled purse for the town, as before 2026-12-09

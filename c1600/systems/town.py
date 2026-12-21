@@ -25,6 +25,7 @@ from typing import Any, Dict, List, Optional, TYPE_CHECKING
 from c1600.sim import config
 from c1600.sim import ledger
 from c1600.sim.resources import RESOURCES, BASE_PRICES, RETAIL_GOODS
+from c1600.systems import needs as _needs
 
 if TYPE_CHECKING:
     from c1600.houses.base import Agent
@@ -229,7 +230,13 @@ class Town:
         return self.population * self.strata_fracs.get(cls, 0.0) + self.fleet_buying(cls)
 
     def residents_share(self, cls: str) -> float:
-        """The residents' share of what class `cls` buys (1.0 with no visitor buying)."""
+        """The residents' share of what class `cls` buys (1.0 with no visitor buying): by headcount, or,
+        with the needs on, by the value each asked this turn (needs.demand; N4: residents with money ask
+        more than the visitors, QA r2)."""
+        if config.NEEDS_DEMAND:
+            by_value = (getattr(self, "needs_resident_share", None) or {}).get(cls)
+            if by_value is not None:
+                return by_value
         n = self.consumers(cls)
         return self.population * self.strata_fracs.get(cls, 0.0) / n if n > 0 else 1.0
 
@@ -269,7 +276,7 @@ class Town:
         return brought
 
     def fleet_spent(self) -> None:
-        """After the market: the visitors' share of each class's spending (by headcount) comes out of
+        """After the market: the visitors' share of each class's spending (residents_share) comes out of
         their stake. The class's purse is one purse; this only keeps count of what they still hold."""
         self._fleet_books()
         # The residents' share as the market saw it, before a stake spent this turn stops its visitors
@@ -280,7 +287,7 @@ class Town:
             n = self.fleet_buying(c)
             if n <= 0:
                 continue
-            share = n / max(1e-9, self.consumers(c))
+            share = 1.0 - self.market_resident_share[c] if config.NEEDS_DEMAND else n / max(1e-9, self.consumers(c))
             self.fleet_stake[c] = max(0.0, self.fleet_stake[c] - spent.get(c, 0.0) * share)
 
     def fleet_sail(self) -> float:
@@ -428,11 +435,6 @@ class Town:
             "high":   round(high_income,   2),
         }
 
-        caps = {
-            "poor":   config.STRATA_SAVINGS_CAP_POOR,
-            "middle": config.STRATA_SAVINGS_CAP_MIDDLE,
-            "high":   config.STRATA_SAVINGS_CAP_HIGH,
-        }
         overflow_total: float = 0.0
         for stratum, income in (
             ("poor",   poor_income),
@@ -464,7 +466,6 @@ class Town:
         # (the cap over the class's share of DEMAND_SCALE_POP). A pool read whole made a shrinking class
         # look ever richer, and promoted it again (ECONOMY_JOURNAL.md, 2026-12-16).
         promotions: List[str] = []
-        usual = {"poor": config.STRATA_POOR_SHARE, "middle": config.STRATA_MIDDLE_SHARE, "high": config.STRATA_HIGH_SHARE}
         stake = getattr(self, "fleet_stake", None) or {}
         for from_s, to_s in (("poor", "middle"), ("middle", "high")):
             frac_from = self.strata_fracs[from_s]
@@ -472,7 +473,7 @@ class Town:
             if pop_from < 1:
                 continue
             own = max(0.0, self.strata_gold[from_s] - stake.get(from_s, 0.0))
-            mark = max(1.0, caps[from_s]) / max(1.0, usual[from_s] * config.DEMAND_SCALE_POP)
+            mark = self._promote_mark(from_s)
             pool_fullness = (own / pop_from) / mark
             if pool_fullness >= config.STRATA_PROMOTE_FULLNESS:
                 self._strata_at_cap_turns[from_s] += 1
@@ -516,6 +517,22 @@ class Town:
         # Store last promotion events for engine logging
         self._last_promotions: List[str] = promotions
         return round(overflow_total, 2)
+
+    @staticmethod
+    def _promote_mark(cls: str) -> float:
+        """The money per head of a class's savings cap at the town's usual size (promotion reads it)."""
+        cap = {"poor": config.STRATA_SAVINGS_CAP_POOR, "middle": config.STRATA_SAVINGS_CAP_MIDDLE,
+               "high": config.STRATA_SAVINGS_CAP_HIGH}[cls]
+        usual = {"poor": config.STRATA_POOR_SHARE, "middle": config.STRATA_MIDDLE_SHARE,
+                 "high": config.STRATA_HIGH_SHARE}[cls]
+        return max(1.0, cap) / max(1.0, usual * config.DEMAND_SCALE_POP)
+
+    def promotion_reserve(self, cls: str) -> float:
+        """The money a class's residents must hold for some of them to rise to the class above
+        (STRATA_PROMOTE_FULLNESS of the cap's money per head, for each of them); 0 for the high."""
+        if cls == "high":
+            return 0.0
+        return float(config.STRATA_PROMOTE_FULLNESS) * self._promote_mark(cls) * self.population * self.strata_fracs.get(cls, 0.0)
 
     def deduct_consumer_spend(self, total_spent: float) -> None:
         """
@@ -964,6 +981,9 @@ class Town:
                 baskets[s][g] = round(q * scale, 2)
                 all_baskets[g] = all_baskets.get(g, 0.0) + baskets[s][g]
 
+        # N3: with the needs buying, a class's contentment is its needs met (needs.met, needs.contentment);
+        # the goods' baskets below are still reckoned for the log (strata_demand, strata_filled).
+        met_ = _needs.met(self) if config.NEEDS_DEMAND and self.class_bought else None
         for stratum, b in baskets.items():
             resident_share = (getattr(self, "market_resident_share", None) or {}).get(stratum, self.residents_share(stratum))
             fill_rates:    List[float]        = []
@@ -993,6 +1013,9 @@ class Town:
             self.strata_filled[stratum] = s_filled
 
             raw_score = sum(fill_rates) / len(fill_rates) if fill_rates else 1.0
+            if met_ is not None:
+                by_need = _needs.contentment(met_.get(stratum, {}))
+                raw_score = raw_score if by_need is None else by_need
             prev      = self.strata_happiness[stratum]
             self.strata_happiness[stratum] = round(prev * (1.0 - w) + raw_score * w, 4)
 
@@ -1004,6 +1027,23 @@ class Town:
             4,
         )
         self.happiness_history.append(self.happiness)
+        if met_ is not None:
+            self._needs_met_turn(met_, w)
+
+    def _needs_met_turn(self, met_: Dict[str, Dict[str, tuple]], w: float) -> None:
+        """N3: each class's share met of each need this turn (needs_met), and the rolling shares of the
+        basic needs and of basic food met over the town's people, which growth and leaving read."""
+        self.needs_met = {c: {n: round(min(1.0, m / u), 3) for n, (m, u) in row.items() if u > 0} for c, row in met_.items()}
+        for attr, needs in (("basic_met", tuple(config.NEEDS_BASIC)), ("food_met", ("basic_food",))):
+            raw = _needs.basic_met(met_, self.strata_fracs, needs)
+            if raw is None:
+                continue
+            prev = getattr(self, attr, None)
+            if prev is None:
+                # Turn 1's market is empty. Leaving starts from a town fed (QA F1); growth starts from what
+                # was met, so a town that has not yet bought anything does not grow on it.
+                prev = 1.0 if attr == "food_met" else raw
+            setattr(self, attr, round(prev * (1.0 - w) + raw * w, 4))
 
     # ------------------------------------------------------------------
     # Substitution on price (config.SUBSTITUTES; the counter's half is in Market)
@@ -1367,7 +1407,6 @@ class Town:
         self.class_bought = {}
         self.class_substituted = {}
         if config.NEEDS_DEMAND:                      # E40: the classes ask for needs; no substitution chain
-            from c1600.systems import needs as _needs
             _water = demand.get("water") if getattr(config, "WATER_ON", False) else None
             demand, self._class_frac, self.needs_asked = _needs.demand(self, market, demand_mult, demand)
             if _water is not None:       # water keeps its own rule: the headcount and its floor, not the turn's events (F4)
@@ -1464,4 +1503,8 @@ class Town:
             "moved_on_price":         {g: round(q, 2) for g, q in self._subst_spill.items()},   # demand that turned to the substitute
             # E40: what the needs asked, value at base prices; only with NEEDS_DEMAND on
             **({"needs": {c: dict(v) for c, v in getattr(self, "needs_asked", {}).items()}} if config.NEEDS_DEMAND else {}),
+            # N3: each class's share met of each need; the basic needs and basic food met, rolling
+            **({"needs_met": {c: dict(v) for c, v in (getattr(self, "needs_met", None) or {}).items()},
+                "basic_met": getattr(self, "basic_met", None), "food_met": getattr(self, "food_met", None)}
+               if config.NEEDS_DEMAND else {}),
         }

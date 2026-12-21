@@ -18,18 +18,10 @@ VIEW = ("c1600.server", "c1600.map", "seat_desk", "seat_play", "tools.art", "too
 # area -> what its files may not import
 FORBIDDEN = {"core": BRAIN + VIEW, "agents": VIEW, "view": BRAIN, "whole": ()}
 
-# file -> the imports across areas it still has (see the docstring)
-STILL_MIXED = {
-    "agents/test_memory_persistence.py": ["c1600.server"],
-    "core/test_agua.py": ["c1600.brain"],
-    "core/test_building_names.py": ["c1600.brain"],
-    "core/test_cabildo.py": ["c1600.brain"],
-    "core/test_calendar.py": ["c1600.brain"],
-    "core/test_calidad.py": ["c1600.brain"],
-    "core/test_defects_1204.py": ["c1600.brain"],
-    "core/test_laurels_and_wants.py": ["c1600.brain"],
-    "view/test_run_record.py": ["c1600.brain"],
-}
+# file -> the imports across areas it still has (see the docstring).  Empty since 2026-12-21: the 17 tests of the nine
+# files that crossed went to tests/agents/test_brain_*.py (a core test that asks the brain) and
+# tests/whole/test_run_record_brain.py (the server's record and the brain together).
+STILL_MIXED = {}
 
 
 def _names(module):

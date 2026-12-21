@@ -33,7 +33,7 @@ Eight on-call agents for the code side of the project, defined in `.claude/agent
 
 | Moment | Who |
 |---|---|
-| A branch is ready for a pull request | Tomas reviews, at the level the change's files call for (`crew/GUIDE.md`, three levels; C14); the author fixes everything in one go; Tomas re-checks. A draft pull request may be opened first, so that GitHub's check is the gate the review reads; it is marked ready only after the review. `python tools/review_rounds.py` counts the rounds; a third round goes to Daniel (C15) |
+| A branch is ready for a pull request | At level 3 (core: anything that moves money, decides an order or is saved), Tomas reviews (`crew/GUIDE.md`, three levels; C14, C18); at levels 1 and 2, GitHub's green check is enough and Tomas reviews only when asked, at the level the change's files call for; the author fixes everything in one go; Tomas re-checks. A draft pull request may be opened first, so that GitHub's check is the gate the review reads; it is marked ready only after the review. `python tools/review_rounds.py` counts the rounds; a third round goes to Daniel (C15) |
 | Before merging, or when two sessions have been writing | Vera says what is where |
 | After a merge that changes what a document describes | Laura, then Danilo if a term moved |
 | A new verb, good, office, era or ruling | Danilo |

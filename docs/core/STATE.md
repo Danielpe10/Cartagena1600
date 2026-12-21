@@ -1,6 +1,6 @@
 # Core: the state of the simulation
 
-*State page of the core area. Written 2026-12-21 from the documents and the code named below; nothing here was measured again for this page. Update it when a change lands.*
+*State page of the core area. Written 2026-12-21 from the documents and the code named below; nothing here was measured again for this page. Filled the same day with what the first session to start from it had to search for (the phase 3 trial, `docs/project/PARTITION_PLAN.md`). Update it when a change lands: `tests/whole/test_state_pages.py` fails when a switch in `config.py` is not named here.*
 
 ## What this area is
 
@@ -9,13 +9,13 @@ The core is the simulation: no view, no model. Its folders:
 | Folder | Holds |
 |---|---|
 | `c1600/sim` | the engine, `config.py`, the ledger, resources, events, saves (`worldstate.py`), the prologue's reset |
-| `c1600/systems` | market, town, Governor, guilds, Cabildo, politics, intel, people, works, the wall, water, abasto, Fiel Ejecutor, censos, fleets |
+| `c1600/systems` | market, town, Governor, guilds, Cabildo, politics, intel, people, works, the wall, water, abasto, Fiel Ejecutor, censos, fleets, shops, return cargo; one line for each file in `c1600/systems/CLAUDE.md` |
 | `c1600/houses` | rule-driven houses (`casa.py`), merchants, the player's house (`player.py`) |
 | `c1600/buildings` | farm, mill, workshop, bodega, cistern (`aljibe.py`), the Governor's housing tiers |
 | `c1600/orders` | every order, from an agent or the player (`agent_actions.py`, `player_gates.py`) |
 | `tests/core` | this area's tests (`tests/README.md`) |
 
-**The turn** (`c1600/sim/CLAUDE.md`): hiring, production, pricing, market clearing, taxation. `engine.run_turn()` returns the `turn_log`, the contract for everything downstream.
+**The turn:** its named steps are in `c1600/sim/CLAUDE.md` (in short: hiring, production, pricing, market clearing, taxation). `engine.run_turn()` returns the `turn_log`, the contract for everything downstream.
 
 **Rules that hold** (`c1600/sim/CLAUDE.md` and the root `CLAUDE.md`, unless another source is named):
 - Config is the source of numbers. Read `c1600/sim/config.py` before adding a constant. Four modules keep defaults of their own, read through `config` first (`DEFAULTS` in `cabildo.py`, `politics.py`, `intel.py`, `residencia.py`).
@@ -27,6 +27,9 @@ The core is the simulation: no view, no model. Its folders:
 - A new switch can be turned off, and off must give the previous build's run exactly (`docs/archive/HANDOFF_2026-12-10_economy.md` §2).
 - State kept in a module goes into `worldstate._collect_module_state`. A new module needs `python tools/build_ontology.py`. Read `docs/agents/AGENT_SYSTEM_DESIGN.md` before adding a verb.
 - `c16-qa` reviews a core branch before its pull request is marked ready (root `CLAUDE.md`; ruling C18).
+- **Two clocks** (E13): a turn is a week of the market and a season of the calendar; a duration or a rate says which clock it runs on. A system with draws that must not move the economy's keeps its own dice, as `people.py` does (`c1600/sim/CLAUDE.md`).
+- What a cast house should see fits the briefing's token budget: about 72 tokens were left on 2026-12-21 (`c1600/sim/CLAUDE.md`).
+- A new line of work starts as a design page in `docs/core/`, named `<TOPIC>_DESIGN.md` with no date; `docs/core/NEEDS_DESIGN.md` is the model (status, questions for Daniel, sources). It goes into "Read for a task" when written, into "What is next" once Daniel has ruled.
 
 ## What is built
 
@@ -61,6 +64,21 @@ Switches are in `c1600/sim/config.py` unless named; each default below was read 
 | The Crown buys unsold gold dust (E65) | `CROWN_BUYS["gold_dust"]` (0.8) | same study, §7 |
 | No ship, no trade (E66) | no switch; `MERCHANT_SHIP_REPLACE_COST` (300) | `docs/core/ECONOMY_JOURNAL.md`, 2026-12-21 |
 | Idle hands go at once (E67) | `IDLE_HANDS_GO_AT_ONCE` (True) | same study, §6 |
+| The estates and the bodegas: hiring counts the stock in store (E68), a bodega keeps what it seizes (E69), an owner's goods in its own bodega pay no storage | `FARM_COUNTS_STORED_STOCK`, `BODEGA_KEEPS_SEIZED`, `BODEGA_OWNER_STORAGE_EXEMPT` (True) | `docs/core/ECONOMY_JOURNAL.md`, 2026-12-21 (the estates) |
+| The fleet's return cargo (E70) | `RETORNO_ON` (True) | same entry |
+| Shops built to rent (E73) | `TIENDAS_ON` (True) | `docs/core/ECONOMY_JOURNAL.md`, 2026-12-21 (building demand) |
+| Storage decay (slower in a bodega) | `STORAGE_DECAY_ENABLED` (True) | design document not checked |
+| The cotton farm's first sale pays no alcabala | `ALCABALA_EXEMPT_FIRST_SALE` (True) | design document not checked |
+| The Crown's endowment shrinks with a small town | `CROWN_ENDOWMENT_SCALES_DOWN` (True) | design document not checked |
+
+**On by default, older than the rulings.** Health, as the Governor-era code left it: four mechanics, none ruled on, none aware of the others. Their numbers are in `config.py`; what each file does is in `c1600/systems/CLAUDE.md`.
+
+| System | Switch, numbers | Where |
+|---|---|---|
+| The slum sickness: only above 20% of the town in slums; its chance each turn falls with the Governor's sanitation (15% at none, 0.1% at the most); 3 to 8 turns, 15% of the labour pool away. No one dies of it | no switch; `DISEASE_RISK_*`, `DISEASE_DURATION_*`, `DISEASE_WORKER_PENALTY` | engine step 10a-bis; `town.py` |
+| Yellow fever: a world event (weight 0.05), and a fleet's landing may bring it (0.15, more with crowding); half the labour pool for 3 turns | no switch; `FLEET_FEVER_CHANCE` | `c1600/sim/events.py` |
+| The Governor's sanitation: lowers the sickness's chance, up to 20% more labour, slower slum decay. His lever alone | no switch; `GOV_SANITATION_*`, `SLUM_DECAY_*` | `governor.py` |
+| The families' deaths: a yearly roll by age, three times as likely while an event with "Fever" in its name is active | no switch; `MORTALITY_BY_AGE`, `MORTALITY_FEVER_MULT` | `people.py`; `engine._age_the_people` |
 
 **Built, switched off**
 
@@ -86,12 +104,14 @@ Switches are in `c1600/sim/config.py` unless named; each default below was read 
 | **Two targets fail on every build, with no owner:** households' spending against what they ask (0.352 on 2026-12-21, target 0.6); hands at work against room (0.462, target 0.6) | `docs/core/ECONOMY_JOURNAL.md`, scoreboard and 2026-12-21 |
 | **The middle class's money sits unspent** under class purses; the goods it wants are short | `docs/core/ECONOMY_JOURNAL.md`, 2026-12-09; `docs/core/NEEDS_DESIGN.md` N4 |
 | **Housing capacity.** The root `CLAUDE.md` called it a stub until 2026-12-21 (`docs/archive/BALANCE_DIAGNOSIS_2026-12.md`). In the code the Governor's housing tiers wait for timber, brick, stone, lime and tile in the royal depot, and are then built at once, not as a work (E27). Not measured | `docs/archive/BALANCE_DIAGNOSIS_2026-12.md`; `c1600/systems/governor.py`; `docs/project/DECISIONS.md` E21, E27 |
-| **Needs stay off** until N3, when contentment and growth read needs | `docs/core/ECONOMY_JOURNAL.md`, 2026-12-10 (N2) |
+| **Needs stay off** after N3 (contentment and growth now read needs; N2's buying still fails a house and early food is short) | `docs/core/ECONOMY_JOURNAL.md`, 2026-12-10 (N2) |
 | **Rule founding stays off:** entry into staples fails houses; waiting for Daniel | `docs/core/ECONOMY_JOURNAL.md`, 2026-12-10 (licences) |
 | **Licences, not built:** a model Governor's own say, revocation to the Crown, the player's licence | `docs/project/DECISIONS.md` E38 |
 | **Water:** the builder's defaults (one cistern a house; a player's cistern keeps the 25% draw) | `docs/project/DECISIONS.md` E49 |
 | **Bread:** may a cast councillor move a cap on bread while the council's stands? | `docs/core/ECONOMY_JOURNAL.md`, 2026-12-14 |
 | **Seed 123 grows more slowly** with water's abasto row; left untraced | `docs/project/DECISIONS.md` E62 |
+| **Health.** No town health figure. Sickness takes hands for a while and kills no one in the town, which loses people only by emigration when happiness stays low; the families die by their own roll. A design (one health figure, named sicknesses; yellow fever likely 50 years early for 1600) waits for Daniel | branch `health-design` (its page `HEALTH_DESIGN.md`), not merged on 2026-12-21 |
+| **One demography or two:** the town grows by a rule, the 39 families have births and deaths (E13's table, row 9, open) | `docs/core/UNITS_AND_TIME.md`, last table |
 | **Other open questions:** O1 (skills), O15 (treasury surplus), O18 (does worth subtract debts?), O20, O21 (era dates); E12's table of units per good, not built | `docs/project/DECISIONS.md`, "Open, waiting for Daniel" |
 
 ## What is next
@@ -100,7 +120,7 @@ No one document orders all of these. Items 1 and 2 come from the newest journal 
 
 1. **Demand for building materials:** built 2026-12-21 (E72-E74: dwellings wear, shops, a longer wall with repairs). Left: the questions above.
 2. **The plantations:** built 2026-12-21 (E68-E70: hiring sees the stock in the bodegas, a bodega keeps what it seizes, the fleet's return cargo). Left: the questions above.
-3. **Needs, N3 to N6:** contentment and growth by need, amounts that follow each purse, needs in the log and briefing, then retire the old tables (`docs/core/NEEDS_DESIGN.md` §5).
+3. **Needs, N5 and N6** (N3 and N4 built 2026-12-21, the switch off): needs in the log and briefing, then retire the old tables and tune (`docs/core/NEEDS_DESIGN.md` §5).
 4. **Left from the 2026-12-10 list:** grain, staples by sea, investment of idle profit. The tasa and the obligado on that list are built (`docs/archive/HANDOFF_2026-12-10_economy.md` §5).
 5. **The licence pieces not built** (`docs/project/DECISIONS.md` E38).
 6. **After the MVP, not scheduled:** cut `run_turn` into named phases, one at a time, with the golden run unchanged after each (`docs/project/PARTITION_PLAN.md`, phase 5).
@@ -118,6 +138,7 @@ No one document orders all of these. Items 1 and 2 come from the newest journal 
 | Politics, favour, the Cabildo, debt | `docs/core/POLITICS_DESIGN.md` |
 | Faith, the Holy Office, bondage | `docs/core/SOCIETY_FAITH_INQUISITION.md` |
 | Spying, reports, lies | `docs/core/INTEL_AND_LIES.md` |
+| Health, sickness, deaths | the four rows above; `c1600/systems/CLAUDE.md` (`town.py`, `governor.py`, `people.py`); `c1600/sim/CLAUDE.md` (`events.py`) |
 | Works, rebuilding, construction goods, the wall | `docs/core/REBUILDING_SYSTEM.md`, `docs/core/CONSTRUCTION_ECONOMY_REVIEW.md` |
 | What a turn, a worker or a unit stands for | `docs/core/UNITS_AND_TIME.md` |
 | What Daniel has ruled, and what waits for him | `docs/project/DECISIONS.md` |

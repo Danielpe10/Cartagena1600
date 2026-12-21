@@ -5,7 +5,10 @@ Read `docs/core/STATE.md` first: what is built, open and next in the simulation.
 ## Rules
 - **Config is the source of truth** for numeric constants (`c1600/sim/config.py`). Never hardcode a number elsewhere; read config before adding one. Four systems keep a `DEFAULTS` table of their own, read through config: `cabildo.py`, `intel.py`, `politics.py`, `residencia.py`; a number of theirs is changed there.
 - **The engine only orchestrates** (`c1600/sim/engine.py`). Business logic lives in domain modules. Check the turn order there before adding a side effect.
-- Turn sequence: `hiring → production → pricing → market clearing → taxation`.
+- **The turn** (`engine.run_turn`; its comments number the steps): the families' year (`_age_the_people`, start of the turn, once a year) → 0b the royal depot buys materials → 1 the Governor observes and acts → 2 a world event is drawn, 3 its modifiers → 4 the town regenerates → 5 the labour pool, 5b storage decay → 6-9 the houses' decisions, bodegas, merchants' imports → 10 the market clears (with the player's tick, supply contracts, the Crown's gold, cargo embarked, fleets and pirates, imports ordered) → 10 works (`obras.step`) → 10a happiness → 10a-bis slums, the slum sickness, sanitation decay → 10b the Governor's treasury → 11 wages and strata income, 11a-11f storage, bodega fees, reinvestment, credit, recovery → 12 bankruptcy, 12a re-spawn → 13 accounting, city growth and tier → 14 event durations tick → 15 snapshots and the turn log. Shorthand: hiring, production, pricing, market clearing, taxation.
+- **Two clocks** (ruling E13): a turn is one week of the market and one season of the calendar. Flows (wages, yields, sales, spoilage, voyages, the situado, taxes) are a week's worth; the calendar (ages, deaths, births, offices, the residencia, interest, the town's growth) a season's. A duration or a death rate says which clock it runs on (`docs/core/UNITS_AND_TIME.md`).
+- **Dice:** the engine's draws are `self.rng`, from the seed. A system that must not move them keeps its own `random.Random`, seeded from the world's seed, as `people.py` does; a new draw on `self.rng` moves every later draw and the golden run.
+- **What a cast house is told** fits the briefing's budget (`BRIEFING_TOKEN_BUDGET` in `c1600/brain/cerebro_cartagena.py`; `tests/agents/test_briefing_bound.py`). On 2026-12-21 about 72 tokens were left: a core feature the agents should see takes its line's room from another, or asks Daniel to raise the budget.
 - **Every payment goes to someone:** a household stratum or a named outside account (`ledger.household` / `ledger.outside` in `c1600/sim/ledger.py`), never a bare `gold -=` to nobody. Outside accounts: `EXTERIOR`, `CORONA`, `CAMPO`. The ledger fills `turn_log["flows"]`.
 - **Every order passes `c1600/orders`** (ruling A4): `agent_actions.py` for the agents, `player_gates.py` for the player.
 - A production chain change in `c1600/sim/resources.py` must be reflected in `c1600/buildings/` and `c1600/sim/config.py`.
@@ -25,6 +28,11 @@ Read `docs/core/STATE.md` first: what is built, open and next in the simulation.
 | `c1600/sim/resources.py` | Goods, chains, `BASE_PRICES` |
 | `c1600/sim/ledger.py` | Named money flows |
 | `c1600/sim/worldstate.py` | Save and load a world: `sim.save(path)`, `SimEngine.load(path)` |
+| `c1600/sim/events.py` | World events, drawn each turn from `EVENT_TABLE` (step 2), each with its modifiers and duration. `YELLOW_FEVER` halves the labour pool for 3 turns (weight 0.05); `fleet_fever`: a fleet's landing may start it (`FLEET_FEVER_CHANCE` 0.15, times one plus the slum index) |
+| `c1600/sim/chronicle.py` | The city's chronicle, read from the turn log (`turn_log["chronicle"]`) |
+| `c1600/sim/glossary.py` | Period terms and the guardrails on speech (S0) |
+| `c1600/sim/prologue.py` | A season's opening: the prologue of 1585, then the reset to 1586 |
+| `c1600/systems/` | Every file's line, the older mechanics too (the slum sickness, sanitation, the families' deaths): `c1600/systems/CLAUDE.md` |
 | `c1600/systems/market.py` / `town.py` / `governor.py` | Clearing and prices / population and tax / NPC governor |
 | `c1600/systems/gremios.py` | Guilds of one trade: floor price, shared market, fined breaches (`docs/agents/AGENT_SYSTEM_DESIGN.md` §21) |
 | `c1600/systems/petitions.py` | What houses ask of the Governor; scored against the order he gives (`docs/agents/AGENT_SYSTEM_DESIGN.md` §22) |

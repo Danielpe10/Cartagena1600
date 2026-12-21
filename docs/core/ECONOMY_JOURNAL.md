@@ -1039,3 +1039,90 @@ The fixes have not had a re-check.
   - Neither the shops nor the fleet buy the player's leftovers (F8).
   - The view counts the wall's stretches from config, so an old save forced open draws half the wall (F6; the view's code).
 
+### 2026-12-21 — Needs, step N3: contentment and growth read the needs (E40, branch `needs-n3`)
+
+**Question.** Step N3 of `NEEDS_DESIGN.md` §5. At N2, population ended lower with the needs on because contentment still read goods against the old baskets (QA, N2). With the switch on, contentment should read the needs met, growth the basic needs, and leaving a long shortage of basic food (Daniel, 2026-12-10, §7 answers 3 and 4).
+
+**Change.** All of it only with `config.NEEDS_DEMAND` on, and it stays **off**: the golden run does not move.
+- **Each need met by value** (`needs.met`). A class's need met is what it bought of the need's goods for itself (its residents' share) and what stood in for what it could not get. Each good counts at base price times its weight in the need (`config.NEEDS`, read for the first time), over the weight of the class's usual mix (`needs.mean_weight`), so the usual mix bought in full meets the need whole. A good asked for two needs (bread) is shared between them as it was asked. The measure is against the need's amount for the class's residents (`NEEDS_AMOUNT` at their headcount, no prices, no events), at most whole.
+- **A shortage bites by the share the good carried.** Missing bread (0.56 of the poor's basic food) leaves the need under half met; missing grain (0.08) leaves it over nine tenths. This is the design's "basic food shortage weighted by mix", carried by the value measure itself.
+- **Contentment** of a class is its needs met, weighed by `NEEDS_CONTENT_WEIGHT`: water and basic food 3, simple clothing 1.5, the rest 1 or 0.75 (`needs.contentment`). The goods' baskets are still reckoned for the log.
+- **Growth** reads the basic needs (basic food and simple clothing, Daniel's answer 3) met over the people, each class at most whole, a rolling average like contentment's: over `NEEDS_GROWTH_MET` (0.65, contentment's own bar today) and with housing, the town grows. **Leaving** reads basic food: under `NEEDS_LEAVE_MET` (0.40) two turns running, people leave as today, and a town that hungry does not grow that turn. The rolling share of basic food starts from a town fed (turn 1's market is empty); the basic needs' starts from what was met, so an empty market neither sends people away nor makes the town grow. Luxuries feed contentment only.
+- **The log** (`town`): `needs_met` (each class, each need, the share met), `basic_met`, `food_met`. The scorecard adds a line for them.
+- **Not in this step:** the Cabildo petitioning the Governor in a food shortage (§7, answer 4: nothing of the kind exists yet); the brain's line on growth, which still reads contentment (N5); amounts that follow the purse (N4).
+
+**Evidence.** `cartagena_1600`, 1586 start, six seeds × 200 turns, rule-only.
+
+1. *The scorecard.* `python tools/econ_scorecard.py --set NEEDS_DEMAND=True --label needs-n3 --write`, against the needs buying on today's `main` without N3 (`eval_econ_needs-n2-main.md`) and the switch off (`eval_econ_building.md`):
+
+| | Switch off | N2 on `main` | N2 and N3 |
+|---|---|---|---|
+| Unexplained money, worst turn | 0 | 0 | 0 |
+| Houses failed at the end, a seed | 0.33 | 0.83 | 0.83 |
+| Contentment from turn 50 | 0.686 | 0.654 | 0.668 |
+| Poor / middle / high | 0.709 / 0.568 / 0.690 | 0.695 / 0.512 / 0.627 | 0.661 / 0.846 / 0.530 |
+| Households' spending ÷ what they asked | 0.355 | 0.307 | 0.291 |
+| Population at the end, mean | 24,345 | 21,134 | 21,347 |
+| Basic needs met over the people | | | 0.663 |
+| Basic food met, poor / middle / high | | | 0.601 / 0.770 / 0.638 |
+
+The N2-and-N3 column is after QA's fixes, on the commit `eval_econ_needs-n3.md` names.
+
+2. *What it says.* N3 lifts contentment and population a little over N2 alone, but with the needs on the town still ends some 3,000 people under the switch off. The failures are Saladero El Ancla on five seeds in both (`tools/failure_probe.py --set NEEDS_DEMAND=True`: 0.83 a seed): the needs buy less salted fish (its basket 0.67 to 0.74 against 0.91). That is N2's buying, not N3's measure.
+3. *The classes read differently.* The middle class has a full purse (about 19,000 on seed 1700 at turn 60), asks more than usual at low prices and gets it: its needs are met in full and its contentment is 0.85, against 0.57 by goods. The high class's purse is nearly empty when it comes to its luxuries (about 1,000, and the shops draw on it since E73): drink, fine drink, tobacco and fine goods go unmet, and its contentment falls to 0.53. By goods the old measure gave each good the same weight, so these were hidden.
+4. *The growth bar is the city's size.* The town grows until its basic needs met fall to the bar, then holds: under scorecard conditions, a bar of 0.55 ends at the 25,000 cap (basic needs met 0.633), 0.65 at 21,347 (0.663), 0.75 at 16,135 (0.711). The first measure's 0.75 figures (15,300 to 16,200) came from runs with the rain pinned (QA F6). Basic food over the people is met 0.60 to 0.77.
+5. *Early hunger after the fire.* With the needs on, basic food is short in the first 20 turns of the 1586 start: the poor's swings between 0.2 and 0.9 from turn to turn, the middle and high classes' (bread and cured meat) between 0.05 and 0.5, and flour goes from 3 to 15 pesos, bread to 28. The rolling share falls under 0.40 and the town loses people by turn 20 on four seeds of six (123 −9.6%, 42 −7.7%, 99 −4%, 11 −2%), and on the 1600 start too (QA re-check); it is back by turn 40. This is supply against N2's buying, not the measure; it is N4's to look at.
+6. *QA* (`docs/archive/reviews/2026-12/2026-12-21_c16-qa_needs-n3.md`, AMBER), fixed: people left early because the rolling share started from turn 1's empty market (F1); four broken variants passed the tests (F2); no basic food at all read as fed (F3); water counted among the basic needs though the ruling names basic food and simple clothing (F4); the usual weight missed a good of a later era, so the high class's drink was met over whole in `default` and `frontier` (F5); the 0.75 figures (F6); the order of growth and leaving (F8). Left as it is: a good that stood in counts at the weight of the good it stood for (F9).
+7. *With the switch off nothing moves:* the golden run is unchanged. `tests/core/test_needs_n3.py`, 17 tests (19 cases), each of QA's broken variants caught but water back among the basic needs, which waits on Daniel: the usual mix bought in full meets each need whole, in every roster; a shortage of the good that carried most of the food bites hardest; a good counts by its weight; a good of two needs is shared as asked; what stood in counts and the fleet's share does not; basic food weighs more than tobacco in contentment and more than asked counts whole; basic needs over the people, each class at most whole; the usual is the residents', not the fleet's; a class's contentment is its needs met; the rolling shares start fed for leaving and from what was met for growth; food met is basic food alone and rolls each turn; the town grows on basic needs, not luxuries; no food at all is hunger and a hungry town does not grow; people leave after two turns short of basic food and not on discontent alone; off, nothing reads the needs; a run with them on balances its money; a save carries the needs met.
+
+**Decision.** For Daniel: the switch stays off. The measure is now fair to the needs, and what it shows is the next work: basic food short by value, the middle class's money unspent on anything but what it already has, the high class short of money (N4, amounts that follow each purse).
+
+**Open.**
+- `NEEDS_CONTENT_WEIGHT`, `NEEDS_GROWTH_MET` and `NEEDS_LEAVE_MET` are first figures; the growth bar sets the city's size (point 4).
+- For Daniel: should water count among the basic needs for growth? It weighs in contentment; growth leaves it out, as answer 3 names only basic food and simple clothing.
+- For Daniel: hunger is read before growth (a town with basic food under 0.40 does not grow that turn). Is that the order he wants?
+- Early hunger in the 1586 start (point 5).
+- The spectator reads every "Growth stalled" as low contentment (`c1600/server/spectate.py`), stalls on basic needs or housing too; for N5.
+- The Cabildo's petition in a food shortage is not built.
+- The salted-fish house fails with the needs on (N2's buying).
+- The brain's growth line reads contentment (N5).
+
+### 2026-12-21 — Needs, step N4: a class with money asks for more; water is a basic need (E40, E75, branch `needs-n4`)
+
+**Question.** Step N4 of `NEEDS_DESIGN.md` §5: need amounts that follow each class's purse, so the middle class's idle money is spent when goods exist (QA, 9 December). And Daniel's two answers on N3 (2026-12-21, E75): water counts among the basic needs for growth ("yes very much needed"), and hunger is read before growth ("yes").
+
+**Change.** All of it only with `config.NEEDS_DEMAND` on, and it stays **off**: the golden run does not move.
+- **Money asks for more** (`needs.wealth`). A class keeps a reserve (`needs.reserve`): `NEEDS_WEALTH_COVER` (4) turns of its residents' usual spending (`needs.usual_spend`: `NEEDS_AMOUNT` at their headcount, at base prices), or the money promotion to the class above reads (`Town.promotion_reserve`), whichever is more. Holding more, its residents ask more of each need that is not basic, by (money ÷ reserve) ^ `NEEDS_WEALTH_POWER` (0.5), at most `NEEDS_WEALTH_MAX` (2). Upward only, as Daniel's answer 2 reads ("a class with money asks for more"): a class short of money asks what it asks today, and its purse decides what it gets. The fleet's stake is not the class's money, and the fleet's people ask what they ask. The basic needs are never raised.
+- **The fleet's people pay for what they asked.** With the needs on, a class's spending is shared between its residents and the fleet's visitors by the value each asked this turn (`Town.residents_share`, from `needs.demand`), not by headcount: residents with money ask more, and the visitors' stake no longer pays for it. Contentment reads the same share.
+- **Water is a basic need** (`NEEDS_BASIC`: water, basic food, simple clothing). Read by value, as N3 added the basic needs, water could not stop growth: it asks about 24 pesos a turn of the poor against 601 for basic food, so a town with no water at all read 0.97 of its basic needs met. The basic needs are now weighed within each class by `NEEDS_CONTENT_WEIGHT`, as contentment is (water and basic food 3, simple clothing 1.5): a town with no water reads under the growth bar.
+- **Hunger before growth** stays as built at N3.
+
+**Evidence.** `cartagena_1600`, 1586 start, six seeds × 200 turns, rule-only, the needs on.
+
+1. *The scorecard.* `python tools/econ_scorecard.py --set NEEDS_DEMAND=True --label needs-n4 --write`; the middle column with `NEEDS_WEALTH_MAX=1.0` (no N4):
+
+| | N3 on `main` | Water, weighed | Water and N4 |
+|---|---|---|---|
+| Unexplained money, worst turn | 0 | 0 | 0 |
+| Houses failed at the end, a seed | 0.83 | 0.50 | 0.67 |
+| Contentment from turn 50 | 0.668 | 0.653 | 0.655 |
+| Poor / middle / high | 0.661 / 0.846 / 0.530 | 0.640 / 0.839 / 0.523 | 0.642 / 0.848 / 0.517 |
+| Households' spending ÷ what they asked | 0.291 | 0.271 | 0.277 |
+| Population at the end, mean | 21,347 | 25,000 | 25,000 |
+| Basic needs met over the people | 0.663 | 0.785 | 0.781 |
+| Basic food met, poor / middle / high | 0.601 / 0.770 / 0.638 | 0.579 / 0.764 / 0.624 | 0.571 / 0.741 / 0.606 |
+
+2. *The middle class spends part of its money, as far as there is something to buy.* At turn 200 (seeds 1700 and 42) the middle's residents hold 29,809 and 41,996 pesos with N4, against 53,906 and 56,893 without, and 57,159 and 46,131 with the switch off. Its reserve is 14,062 (what promotion reads at 25,000 people; four turns of spending would be about 7,300). From turn 50 it spends 1,202 and 989 a turn on the mean, against 956 and 882 without (+26% and +12%). On seed 42 it asks about 1.7 times its usual of the needs that are not basic and still cannot spend its money: what is left is not idle by choice but goods that are not for sale ("when goods exist"). The classes' shares at turn 200 are 0.60 / 0.15 / 0.25 with N4, without it and with the switch off.
+3. *QA's first round* (`docs/archive/reviews/2026-12/2026-12-21_c16-qa_needs-n4.md`, AMBER). The first cut kept only four turns of spending, so the middle spent the money promotion reads and stopped rising: the high class's share at turn 200 was 0.12 against 0.25, which also moved contentment, spending and the saladero's failures. The reserve now holds what promotion reads. The first cut also raised what the fleet's visitors ask with the residents' money; they now ask what they ask. The re-check (`2026-12-21_c16-qa_needs-n4-r2.md`, AMBER) found their stake still paid a headcount share of the residents' extra spending (some 1,600 to 1,900 over 200 turns, of about 12,300); it now pays for the share of value they asked. It also found the spending figures above quoted at turn 200 alone; they are now means from turn 50.
+4. *The growth bar does not bind at 0.65 in Cartagena.* Water is met 0.98 to 0.99 there, so with water weighed as heavily as food the basic needs read 0.78, and the town grows to the cap (25,000) on every seed with the poor's basic food at about 0.58 and simple clothing as low as 0.13 (QA). The reweighting alone, without water, moves the measure only from 0.656 to 0.652; water carries the lift. In `frontier`, where water is met about 0.50, the measure falls to 0.647 and binds. With water and N4 the bar sets the size again higher up: 0.75 ends at 23,608, 0.80 at 19,921. It stays 0.65, a first figure, and is a question for Daniel.
+5. *Saladero El Ancla* fails on four seeds of six with N4, on three with water alone (on five with the first cut). QA's look at seed 42 found the fresh fish dearer only on turns 50 to 100 and smoked fish selling less: a marginal house that tips on small price moves. Not traced further.
+6. *Tests.* `tests/core/test_needs_n4.py`, 11 tests: the usual spending is the residents' needs at base; the reserve is four turns of spending or what promotion reads, whichever is more; a class holding what promotion reads still rises, and the reserve is no more than that; a class with money asks for more up to a ceiling, and in debt asks what it asks today; the fleet's money is not the class's; money raises the needs that are not basic and no other, and no other class's; the fleet's people ask what they ask; the residents' share is by what each asked; the fleet's stake pays only for what its people asked; a class with money spends more in a turn and the money balances; water is a basic need, and a town with no water reads under the growth bar. Each of ten broken variants fails one.
+
+**Decision.** For Daniel: the switch stays off. N4 does what the design asked, within the reserve promotion needs and the goods for sale.
+
+**Open.**
+- For Daniel: with water weighed as heavily as food, should the growth bar stay at 0.65, rise, or should water be a gate of its own (point 4)?
+- For Daniel: a class keeps the money promotion reads before it spends more (point 3), so saving is still how the middle rises to the high, as today. Is that what he wants?
+- The wealth cover, power and ceiling are first figures. A class short of money does not ask for less (Daniel's answer 2 named only the upward side). The high class's usual needs at turn 200 are about 13,500 a turn at base against 905 to 969 spent a turn on the mean from turn 50: calibration, for N6.
+- Saladero El Ancla (point 5).
+- Water short does not make people leave; only basic food does (answer 4 names basic food).
