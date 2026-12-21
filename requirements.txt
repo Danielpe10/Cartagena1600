@@ -21,7 +21,7 @@ matplotlib==3.11.2
 # tests (python -m pytest tests -q) and the lint gate (ruff check .):
 pytest==9.1.1
 ruff==0.16.9
-# only for tools/test_fast.py (the suite across several processors, in the Docker image); GitHub's check does not install it:
+# runs the suite across several processors: tools/test_fast.py and GitHub's check (-n auto --dist loadfile):
 pytest-xdist==3.9.0
 
 # only for tools/qa/shots.py and tools/qa/soak.py, then run `playwright install chromium`:
