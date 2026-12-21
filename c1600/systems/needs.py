@@ -1,7 +1,7 @@
 """
 needs.py — what each class asks for, as needs (ruling E40, docs/core/NEEDS_DESIGN.md)
 ================================================================================
-Steps N1 and N2. With config.NEEDS_DEMAND on, Town.consumer_demand calls demand() here:
+Steps N1 to N3. With config.NEEDS_DEMAND on, Town.consumer_demand calls demand() here:
 each class's needs (config.NEEDS_AMOUNT) are valued for the turn, each need's value is
 split among its goods by how cheap each is against its base price and by whether the
 class could get it lately, and the result is the town's demand for goods, class by class.
@@ -11,9 +11,10 @@ The market then sells those goods to each class from its purse, as it does today
 What a class asks for today that none of its needs lists (the high's cloth; dyes and quina
 in other rosters) is passed through unchanged, so no good loses its buyers by omission.
 
-The weights of config.NEEDS are not read here (see config). today_as_needs shares a good
-that meets two needs of a class equally between them; NEEDS_AMOUNT and NEEDS_MIX were
-calibrated with that rule.
+The weights of config.NEEDS are not read when buying (see config); they are read at N3, when
+what was bought is valued as each need met (met, mean_weight, contentment, basic_met), which
+contentment, growth and leaving read. today_as_needs shares a good that meets two needs of a
+class equally between them; NEEDS_AMOUNT and NEEDS_MIX were calibrated with that rule.
 """
 from __future__ import annotations
 
@@ -186,6 +187,83 @@ def demand(town: Any, market: Any, demand_mult: float, today: Dict[str, float]) 
             out[g] = round(tot, 2)
             frac[g] = {c: parts[c].get(g, 0.0) / tot for c in CLASSES}
     return out, frac, ask
+
+
+def mean_weight(cls: str, need: str, allowed: Optional[set] = None) -> float:
+    """The weight of a class's usual mix of a need's goods at base prices (mix() with no market, so a
+    good of a later era takes its share as when buying; QA F5) against config.NEEDS: the usual mix
+    bought in full meets the need whole (N3)."""
+    goods = goods_of(need, allowed)
+    shares = mix(cls, need, None, allowed)
+    if not shares:
+        return sum(goods.values()) / len(goods) if goods else 1.0
+    return sum(s * goods[g] for g, s in shares.items())
+
+
+def met(town: Any) -> Dict[str, Dict[str, tuple]]:
+    """{class: {need: (met, usual)}} this turn, value at base prices (N3). usual is the need's amount
+    for the class's residents (NEEDS_AMOUNT at their headcount: no prices, no events). met is what the
+    class bought of the need's goods for itself, its residents' share, and what stood in for what it
+    could not get (town.class_substituted), each good by its weight over the class's usual mix's
+    (mean_weight). A good asked for two needs (bread) is shared between them as it was asked
+    (town.needs_parts). Goods no need of the class lists do not count."""
+    allowed = getattr(town, "allowed_goods", None)
+    parts = getattr(town, "needs_parts", None) or {}
+    out: Dict[str, Dict[str, tuple]] = {}
+    for c in CLASSES:
+        usual_size = {"poor": config.STRATA_POOR_SHARE, "middle": config.STRATA_MIDDLE_SHARE,
+                      "high": config.STRATA_HIGH_SHARE}[c] * config.DEMAND_SCALE_POP
+        k = town.population * town.strata_fracs.get(c, 0.0) / max(1e-9, usual_size)
+        share = (getattr(town, "market_resident_share", None) or {}).get(c)
+        if share is None:
+            share = town.residents_share(c) if hasattr(town, "residents_share") else 1.0
+        bought = getattr(town, "class_bought", {}).get(c, {})
+        stood = getattr(town, "class_substituted", {}).get(c, {})
+        asked_by_need = parts.get(c, {})
+        row: Dict[str, tuple] = {}
+        for n in needs_of(c):
+            goods = goods_of(n, allowed)
+            if not goods:
+                continue                                         # no good of the need in the era
+            wbar = max(1e-9, mean_weight(c, n, allowed))
+            v = 0.0
+            for g, w in goods.items():
+                q = (bought.get(g, 0.0) + stood.get(g, 0.0)) * share
+                if q <= 0:
+                    continue
+                mine = asked_by_need.get(n, {}).get(g, 0.0)
+                tot = sum(asked_by_need.get(m, {}).get(g, 0.0) for m in asked_by_need)
+                part = mine / tot if tot > 0 else 0.0           # the good's part bought for this need
+                v += q * part * BASE_PRICES.get(g, 0.0) * w / wbar
+            row[n] = (v, float(config.NEEDS_AMOUNT[c][n]) * k)
+        out[c] = row
+    return out
+
+
+def contentment(row: Dict[str, tuple]) -> Optional[float]:
+    """A class's contentment from its needs met: each need's share met (at most 1), weighed by
+    NEEDS_CONTENT_WEIGHT. None when the class asks for nothing."""
+    num = den = 0.0
+    for n, (m, u) in row.items():
+        if u <= 0:
+            continue
+        w = float(config.NEEDS_CONTENT_WEIGHT.get(n, 1.0))
+        num += w * min(1.0, m / u)
+        den += w
+    return num / den if den > 0 else None
+
+
+def basic_met(met_: Dict[str, Dict[str, tuple]], fracs: Dict[str, float], needs: tuple) -> Optional[float]:
+    """The share met of `needs`, over the classes by their people: each class's value met (each need
+    at most whole) over its value asked."""
+    num = den = 0.0
+    for c, row in met_.items():
+        m = sum(min(mm, u) for n, (mm, u) in row.items() if n in needs)
+        u = sum(u for n, (mm, u) in row.items() if n in needs)
+        if u > 0:
+            num += fracs.get(c, 0.0) * m / u
+            den += fracs.get(c, 0.0)
+    return num / den if den > 0 else None
 
 
 def today_as_needs(town: Any, demand: Dict[str, float]) -> Dict[str, Dict[str, float]]:

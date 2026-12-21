@@ -648,6 +648,24 @@ NEEDS_AVAIL_FLOOR:  float = 0.25
 NEEDS_SPILL_SHARE: float = 0.80
 # The least a need asks, as a share of its amount, however dear it is (today's staples: 0.15 to 0.30).
 NEEDS_FLOOR: dict = {"basic_food": 0.30, "water": WATER_DEMAND_FLOOR}
+# Step N3 (docs/core/NEEDS_DESIGN.md §4, steps 4 and 5). With NEEDS_DEMAND on, contentment reads
+# needs, not goods: each class's needs met by value against what it asks at base prices for its
+# people (NEEDS_AMOUNT), each good counted by its weight in the need (config.NEEDS), so that the
+# class's usual mix bought in full meets the need whole (needs.met). A dear or short good lowers
+# the need met by the share of the need it carried: a shortage of the good most of the food came
+# from bites hardest (Victoria 3, 1.8). The needs weigh in a class's contentment by
+# NEEDS_CONTENT_WEIGHT; basic food and water most. First figures.
+NEEDS_CONTENT_WEIGHT: dict = {"water": 3.0, "basic_food": 3.0, "simple_clothing": 1.5, "good_food": 1.0,
+                              "fine_clothing": 1.0, "drink": 1.0, "fine_drink": 0.75, "tobacco": 0.75,
+                              "fine_goods": 0.75}
+# Growth and leaving read the basic needs (Daniel, 2026-12-10, NEEDS_DESIGN §7, answers 3 and 4): the
+# town grows while the basic needs are met, by people, over NEEDS_GROWTH_MET (and there is housing);
+# people leave after two turns of basic food met under NEEDS_LEAVE_MET, and a town that hungry does not
+# grow. Luxuries feed contentment only. Both read the same rolling average as contentment
+# (HAPPINESS_ROLL_TURNS), starting from a town fed. First figures.
+NEEDS_BASIC: tuple = ("basic_food", "simple_clothing")   # Daniel's answer 3 and design §4 step 5; water is asked of him (QA F4)
+NEEDS_GROWTH_MET: float = 0.65     # the bar contentment has today (GROWTH_HAPPINESS_THRESHOLD)
+NEEDS_LEAVE_MET:  float = 0.40
 
 # ── Each class buys from its own purse (ruling E39, review §9) ──
 CLASS_PURSES: bool = True   # False: one pooled purse for the town, as before 2026-12-09

@@ -3049,10 +3049,21 @@ class SimEngine:
         town = self.town
 
         # ── Evaluate growth conditions ────────────────────────────────────
-        happy    = town.happiness > config.GROWTH_HAPPINESS_THRESHOLD
+        # N3: with the needs buying, growth reads the basic needs met and leaving reads basic food;
+        # luxuries feed contentment only (NEEDS_DESIGN §7, answers 3 and 4).
+        by_needs = config.NEEDS_DEMAND and getattr(town, "basic_met", None) is not None
+        if by_needs:
+            happy = town.basic_met > config.NEEDS_GROWTH_MET
+            food = getattr(town, "food_met", None)
+            crisis = food is not None and food < config.NEEDS_LEAVE_MET        # 0.0 is hunger, not "unknown" (QA F3)
+            measure = "basic needs met={:.2f}".format(town.basic_met)
+        else:
+            happy = town.happiness > config.GROWTH_HAPPINESS_THRESHOLD
+            crisis = town.happiness < config.EMIGRATION_THRESHOLD
+            measure = "contentment={:.2f}".format(town.happiness)
         housed   = town.housing_capacity > town.population
 
-        if happy and housed:
+        if happy and housed and not (by_needs and crisis):     # a hungry town does not grow (QA F8)
             tier  = town.city_tier
             rate  = config.GROWTH_RATE_BY_TIER.get(tier, 0.008)
             delta = max(1, int(town.population * rate))
@@ -3069,13 +3080,13 @@ class SimEngine:
                     tier_note = f" → tier up to {town.tier_name}!"
                 return (
                     f"Population grew +{delta} to {town.population:,}"
-                    f" (contentment={town.happiness:.2f}){tier_note}"
+                    f" ({measure}){tier_note}"
                 )
             town._emigration_turns = 0
             return ""
 
         # ── Emigration path (happiness crisis) ─────────────────────────
-        if town.happiness < config.EMIGRATION_THRESHOLD:
+        if crisis:
             town._emigration_turns += 1
             if town._emigration_turns >= 2:
                 delta   = max(1, int(town.population * config.EMIGRATION_RATE))
@@ -3083,17 +3094,19 @@ class SimEngine:
                 town.population        = new_pop
                 town._emigration_turns = 0
                 return (
-                    f"Emigration: -{delta} people (contentment={town.happiness:.2f},"
+                    f"Emigration: -{delta} people ({measure if not by_needs else 'basic food met={:.2f}'.format(town.food_met)},"
                     f" crisis turn 2). Population: {town.population:,}"
                 )
             return (
-                f"Unhappy population (contentment={town.happiness:.2f}),"
+                f"Unhappy population ({measure if not by_needs else 'basic food met={:.2f}'.format(town.food_met)}),"
                 f" emigration imminent if sustained."
             )
 
         # ── No growth and no crisis — list blocking condition ───────────
         town._emigration_turns = 0
         if not happy:
+            if by_needs:
+                return f"Growth stalled — basic needs met too low ({town.basic_met:.2f} < {config.NEEDS_GROWTH_MET})."
             return (
                 f"Growth stalled — happiness too low ({town.happiness:.2f} < "
                 f"{config.GROWTH_HAPPINESS_THRESHOLD})."
