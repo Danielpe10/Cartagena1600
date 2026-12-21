@@ -400,13 +400,17 @@ def test_the_traits_that_cheat_and_take(city, monkeypatch):
 
 
 # ---------------------------------------------------------------------------- the whole
-def test_a_run_with_the_office_keeps_every_peso(city):
+def test_a_run_with_the_office_keeps_every_peso(city, monkeypatch):
+    monkeypatch.setattr(fiel, "would_cheat", _WOULD_CHEAT)    # the rule houses cheat as they would (QA 2026-12-21, F3)
     e = city
+    over = 0
     for _ in range(16):
         m0 = e.money_stock()
         tl = e.run_turn()
         assert abs(e.money_stock() - m0 - e.ledger.net_outside) < 1e-6 and tl["flows"]["unexplained"] == 0.0
         assert "fiel" in tl
+        over += bool(tl["fiel"].get("over_cap"))
+    assert over > 0, "no house overcharged, so the run checks no overcharge"
 
 
 def test_text_and_json_orders_read_the_same():

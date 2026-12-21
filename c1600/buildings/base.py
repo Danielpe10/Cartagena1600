@@ -296,28 +296,40 @@ class Building:
 
     def sell_cap(self, out_good: str, ideal: int, crew: int) -> int:
         """Make what sells (config.STAFF_MAKE_WHAT_SELLS): the hands' target held to what makes the mean
-        that leaves the store, while more is left unsold than STAFF_SELL_STOCK_TURNS turns of it. What left is
-        the stock at the last hiring, plus what was made since (_made_last, kept by the house), less the stock
-        now; the stock counts what the house holds in the bodegas (owner.stored, E68), since what a full store
-        sends there is not sold. A house's buildings making the same good share its store, so each takes its
-        part by what it made. The hands it needs come from what each hand made last turn; the hands past them
-        go at the usual pace (MAX_WORKER_CHANGE_PER_TURN a commitment): at once, the mill swung between 40 and 3."""
-        held = float(self.inventory.get(out_good, 0.0)) + float((getattr(self.owner, "stored", None) or {}).get(out_good, 0.0))
-        prev, self._stock_at_hire = getattr(self, "_stock_at_hire", None), held
+        that leaves the store, while more is left unsold than STAFF_SELL_STOCK_TURNS turns of it. What leaves is
+        what the house sold of the good last turn (sold_last_turn: to the town, the wholesale buyers, the fleet,
+        the shops) and what its own other works used of it (their _made_last, kept by the house, by their
+        recipes): flows, not the change in its stock, which the house's purchases, seizures and the fleet's cargo
+        also move (QA 2026-12-21, F1: cloth a house bought read as its mill's unsold output). What is unsold is its
+        store and its goods in the bodegas (owner.stored, E68: what a full store sends there is not sold), less
+        the inputs its own works keep on purpose (MILL_DESIRED_INVENTORY_TURNS turns of what they used). A
+        house's works of the same good share by what each made. The hands it needs come from what each hand
+        made last turn; the hands past them go at the usual pace (MAX_WORKER_CHANGE_PER_TURN a commitment): at
+        once, the mill swung between 40 and 3."""
+        from c1600.sim.resources import RECIPES
         made = float((getattr(self, "_made_last", None) or {}).get(out_good, 0.0))
-        if not config.STAFF_MAKE_WHAT_SELLS or prev is None or getattr(self, "_made_last", None) is None:
+        if not config.STAFF_MAKE_WHAT_SELLS or getattr(self, "_made_last", None) is None:
             return ideal
-        house_made = sum(float((getattr(b, "_made_last", None) or {}).get(out_good, 0.0))
-                         for b in (getattr(self.owner, "buildings", None) or [self]))
+        works = getattr(self.owner, "buildings", None) or [self]
+        house_made = sum(float((getattr(b, "_made_last", None) or {}).get(out_good, 0.0)) for b in works)
+        used = 0.0                                                          # what the house's other works took of it as input
+        for b in works:
+            for g, q in ((getattr(b, "_made_last", None) or {}).items() if b is not self else ()):
+                r = RECIPES.get(g) or {}
+                per = float((r.get("inputs") or {}).get(out_good, 0.0)) / float(r.get("output_qty", 1) or 1)
+                used += float(q) * per
         mine = made / house_made if house_made > 0 else 1.0
-        took = max(0.0, prev + house_made - held) * mine
+        sold = float((getattr(self.owner, "sold_last_turn", None) or {}).get(out_good, 0.0))
+        took = (sold + used) * mine
+        held = float(self.inventory.get(out_good, 0.0)) + float((getattr(self.owner, "stored", None) or {}).get(out_good, 0.0))
+        held = max(0.0, held - used * float(config.MILL_DESIRED_INVENTORY_TURNS)) * mine
         mean = getattr(self, "_sell_mean", None)
         mean = took if mean is None else (1.0 - config.STAFF_SELL_EMA) * mean + config.STAFF_SELL_EMA * took
         self._sell_mean = mean
-        if held * mine <= config.STAFF_SELL_STOCK_TURNS * mean or made <= mean or int(self.workers) <= 0:
+        if held <= config.STAFF_SELL_STOCK_TURNS * mean or made <= mean or int(self.workers) <= 0:
             return ideal
         a_hand = made / int(self.workers)                                     # what each hand made last turn
-        surplus = held * mine - config.STAFF_SELL_STOCK_TURNS * mean
+        surplus = held - config.STAFF_SELL_STOCK_TURNS * mean
         make = max(0.0, mean - surplus / max(1.0, config.STAFF_SELL_CLEAR_TURNS))
         hands = max(crew, int(-(-make // a_hand)))
         return min(ideal, hands)

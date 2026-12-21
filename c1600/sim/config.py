@@ -941,8 +941,9 @@ MAX_WORKER_CHANGE_PER_TURN: int   = 3
 # hired up to 26 hands with 100+ cut_timber unsold and no logs, and failed.
 STAFF_GLUT_TURNS:           int   = 4
 # A processor or finisher makes what it sells (Daniel, 2026-12-21, needs step N6): it keeps a running
-# mean of what leaves its store each turn (sold, to the town, the wholesale buyers or its own house's
-# other works, and spoiled), and while more of its output is left unsold (in its store and the bodegas)
+# mean of what leaves its store each turn (what its house sold of the good, and what its own house's
+# other works used of it), and while more of its output is left unsold (in its store and the bodegas,
+# less a few turns of its own works' inputs)
 # than STAFF_SELL_STOCK_TURNS turns of that mean, it holds its hands to what makes the mean less the
 # surplus spread over STAFF_SELL_CLEAR_TURNS turns, so the stock comes down. Before,
 # the glut guard above waited for 4 turns of output unsold, which a mill whose store fills at about
