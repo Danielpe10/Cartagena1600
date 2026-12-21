@@ -1120,7 +1120,7 @@ function buildRampart(p, H, rule = {}) {                                       /
   else { box(x0 + 0.02, 0, z0, x1 - 0.02, snapB(top * 0.4), z1, P.stone, -0.04); box(x0 + m, 0, z0, x1 - m, top, z1, P.stone); for (let z = z0; z < z1 - 1e-6; z += 2 * B) { box(x0 + m, top, z, x0 + m + B, top + B, z + B, P.stone); box(x1 - m - B, top, z, x1 - m, top + B, z + B, P.stone); } }
   if (rule.walk) { if (alongX) box(x0, top, z0 + m + B, x1, top + B * 0.15, z1 - m - B, VOX.props.quay.plank); else box(x0 + m + B, top, z0, x1 - m - B, top + B * 0.15, z1, VOX.props.quay.plank); }   // the wooden walk
 }
-function crossAt(L, u, v, y, col) { L.put(u - B * 0.2, v - B * 0.2, u + B * 0.2, v + B * 0.2, y, y + 3 * B, col); L.put(u - B * 0.2, v - B * 0.8, u + B * 0.2, v + B * 0.8, y + 2 * B, y + 2.4 * B, col); }   // a Latin cross, the bar high: seen from above the foot shortens, and a bar at the middle read as a cross upside down (Daniel, 2026-12-21, on the town hall)
+function crossAt(L, u, v, y, col, alongU) { L.put(u - B * 0.2, v - B * 0.2, u + B * 0.2, v + B * 0.2, y, y + 3 * B, col); if (alongU) L.put(u - B * 0.8, v - B * 0.2, u + B * 0.8, v + B * 0.2, y + 2 * B, y + 2.4 * B, col); else L.put(u - B * 0.2, v - B * 0.8, u + B * 0.2, v + B * 0.8, y + 2 * B, y + 2.4 * B, col); }   // a Latin cross, the bar high (alongU: its arms run along u, for a gable that stands in a long side): seen from above the foot shortens, and a bar at the middle read as a cross upside down (Daniel, 2026-12-21, on the town hall)
 function buildChurchCore(p, H, rule) {                                  // a nave under tile with buttresses; at the front a great door, and a bell tower, two, or a bell gable
   const P = Object.assign({}, VOX.props.church, rule.walls ? { wall: VOX.props.church[rule.walls] } : {}), L = lay(p, 0.1), n = rule.towers == null ? 1 : rule.towers, a = B, jit = ((hash(p.sprite) % 5) - 2) * 0.012;
   const tw = snapB(Math.min(Math.max(L.W * 0.3, 3 * B), 10 * B)), Hn = snapB(H * (P.nave || 0.6)), q = L.w(0, a, L.L - B, L.W - a);
@@ -1466,7 +1466,7 @@ function buildCivic(p, H, rule) {
   if (rule.bellgable) {                                             // the Cabildo's bell: a stone gable on the front eaves, a cross on it
     L.put(m - 1.5 * B, L.W - B * 0.75, m + 1.5 * B, L.W, Hb, Hb + 3.5 * B, P.stone_wall); L.put(m - B, L.W - B * 0.75, m + B, L.W, Hb + 3.5 * B, Hb + 4.25 * B, P.stone_wall, -0.03);
     L.put(m - B * 0.7, L.W, m + B * 0.7, L.W + 0.02, Hb + B, Hb + 3 * B, P.dark); L.put(m - B * 0.35, L.W + 0.02, m + B * 0.35, L.W + 0.04, Hb + 1.4 * B, Hb + 2.4 * B, P.bell);
-    crossAt(L, m, L.W - B * 0.4, Hb + 4.25 * B, P.stone_wall);
+    crossAt(L, m, L.W - B * 0.4, Hb + 4.25 * B, P.stone_wall, true);   // its arms along the gable, which stands in the long front (Daniel, 2026-12-21: the cross 'goes in other direction' to the facade)
   }
   if (rule.belfry) {                                                // a small bell turret on the ridge, under a pointed cap of tile
     const v = L.W / 2, y = top - B; L.put(m - B, v - B, m + B, v + B, y, y + 3 * B, wall); L.put(m - B * 0.4, v + B, m + B * 0.4, v + B + 0.02, y + 1.4 * B, y + 2.6 * B, P.dark); L.put(m + B, v - B * 0.4, m + B + 0.02, v + B * 0.4, y + 1.4 * B, y + 2.6 * B, P.dark);
