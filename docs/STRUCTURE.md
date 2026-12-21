@@ -35,6 +35,7 @@ tools/  tests/  static/  studio/  docs/  crew/  .claude/
 | `docs/reviews/`, `docs/archive/` | Crew notes; write-ups and images kept for the record |
 | `crew/`, `.claude/agents/` | The crew's rules and briefs |
 | `logs/`, `scriptoutputs/`, `art_raw/`, `runs/saves/`, `_crew_scratch/` | Output; git-ignored (the score sheets excepted) |
+| `../Cartagena1600-records/` | Not in this repository: the records (bake-off folders, later screenshots), in a private sibling repository, each at the path it had here (ruling C16; `PARTITION_PLAN.md`, phase 4b) |
 
 **Layers, in the ontology:** the layers are data in `c1600/__init__.py` (`LAYERS`, lowest first: foundations, world, orders, run, brain, view) with the imports that go up today and why (`LAYER_EXCEPTIONS`: three). `python tools/build_ontology.py` writes them into `studio/ontology.json` under `code_layout`: every package and module with its layer and the first line of its docstring, the import counts between layers, and the folders outside the package. Its check, run by the tests and CI, fails on a new import that goes up a layer, and on an exception that no longer happens. A new module needs no registration: its folder gives its layer.
 
