@@ -900,6 +900,9 @@ def test_the_briefing_with_every_list_full_stays_inside_its_budget(monkeypatch, 
             _abasto_out(e)
             tl = e.run_turn()
             _fill_every_list(tl, [x for x in cast if x != "El Gobernador"], houses, sorted(tl["market"]), words)
+            for ag in tl["agents"]:            # the bodegas' line at its longest: three goods, the longest names (E68; QA F3)
+                if ag.get("name") in cast:
+                    ag["stored"] = {g: 999999.0 for g in sorted(tl["market"], key=len)[-3:]}
             for cz in pledged:                 # turn about: interest unpaid (the long line), or paid (a CENSO offered)
                 cz["arrears"] = 9999.5 if e.turn % 2 else 0.0
             _fiel_for_the_bound(e, cast, houses, officer="Compañía de Algodón")   # the longer briefing of the two
@@ -907,7 +910,7 @@ def test_the_briefing_with_every_list_full_stays_inside_its_budget(monkeypatch, 
             brain.submit(tl)
         worst = max(seen, key=lambda x: x[1])
         assert worst[3].count('"verb":"BRIBE"') == 1 and ", +{} more (".format(int(config.FIEL_GRACE_TURNS) - 1) in worst[3] and '"verb":"OVERCHARGE"' in worst[3]
-        assert '"verb":"INSPECT"' in worst[3]
+        assert '"verb":"INSPECT"' in worst[3] and "in the bodegas, at a fee:" in worst[3]
         assert worst[3].count('"verb":"BID"') >= 2 and worst[3].count("Your abasto of") == 2
         assert "...and" in worst[3] and " more" in worst[3]                    # the caps were reached
         for line in ("You hold a seat", "Above all he wants", "Last election", "Remembered:", "(Honra 9"):       # this is the briefing with every line shown

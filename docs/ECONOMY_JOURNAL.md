@@ -980,7 +980,16 @@ The fixes have not had a re-check.
   | Unexplained money | 0.0 | 0.0 |
 
 - **The estates** now gain over 200 turns (median of six seeds, the same rains, `eval_failures_estates.md`): Vega de Torquemada +5,150, Cacao del Orinoco +6,130, Cañaveral de Ríos +1,460; before, −2,280, −2,110 and −2,570. Failures by turn 200: one in six seeds, El Contrabandista on seed 99.
-- **The cost is hands.** The estates shed the hands that grew the unsold crop, and hands at work fall to 0.392 of the room for them, further from the 0.6 target. Money from abroad (the fleet's cargo, the Crown's dust) lifts the houses' share of the money.
+- **Hands.** The scorecard's 0.392 is one reading, at turn 200. Averaged over the run, hands at work against the room for them fall only a little, from about 0.363 to 0.340, and the estates' farms average more hands than before (35.2 against 33.5): they shed hands in a glut and hire back when the crop sells (QA, F4). Money from abroad (the fleet's cargo, the Crown's dust) lifts the houses' share of the money.
 - **By turn 300** (`eval_failures_estates_300.md`): 3.7 failures a seed, 21 of 22 tile, brick, lime and timber houses. Their demand is the next piece of work: the tracer's measure is in `reviews/2026-12-21_c16-tracer_building-demand.md`.
-- **Open, for Daniel:** the price a bodega asks for seized goods (0.9 of the market's) is the builder's reading.
+- **QA** (`reviews/2026-12-21_c16-qa_estates-demand.md`, AMBER). Fixed:
+  - F1: the bodega stock in the turn log and the briefing is counted again as the turn ends.
+  - F5: the seized goods' book drains by what sold. The owner's own stock of the same good is offered apart, at the import price.
+  - F2: tests for the three defects that slipped through.
+  - F3: the worst-case briefing carries the bodegas' line, at 9,928 of 10,000 tokens.
+- **Open, for Daniel:**
+  - The price a bodega asks for seized goods (0.9 of the market's) is the builder's reading.
+  - The fleet pays a seller's ask up to the price ceiling, not the market's price (F6).
+  - Seized goods nobody buys stay with the bodega's owner (F7).
+  - The game page doesn't show the player its bodega stock.
 
