@@ -871,9 +871,9 @@ def test_the_page_shows_what_the_engine_charges_and_the_worth_counts_what_was_pa
     server = open(os.path.join(ROOT, "c1600/server/play_server.py"), encoding="utf-8").read()    # flask need not be installed
     page = open(os.path.join(ROOT, "static/game.html"), encoding="utf-8").read()             # the page, since 2026-12-21
     script = open(os.path.join(ROOT, "static/game.js"), encoding="utf-8").read()             # and its script
-    assert "_BUILD_CATALOGUE_JS = json.dumps(_building_prices()" in server
-    assert '"BUILD_CATALOGUE_JS": _BUILD_CATALOGUE_JS' in server
-    assert "const BUILDING_CATALOGUE_JS = @@BUILD_CATALOGUE_JS@@;" in page
+    assert '"building_catalogue": _building_prices()' in server                          # /api/game/page-values
+    assert "BUILDING_CATALOGUE_JS = v.building_catalogue" in script
+    assert "@@" not in page
     assert "'Obra: ' + spec.work + ' PoE + capital: '" in script and "spec.deed_price" not in script
     for key in ("finisher:grain", "processor:grain", "farm:grain"):
         e = _engine(monkeypatch=monkeypatch)
