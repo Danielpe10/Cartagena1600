@@ -705,6 +705,13 @@ LABOUR_SCARCITY_FACTOR:   float = 2.0
 
 # ── Dynamic capacity expansion ─────────────────────────────────────────────
 MAX_ABSOLUTE_WORKERS:     int   = 40   # was 22 — bigger buildings, more employment headroom
+# The staple works may grow past that: the city's flour and bread came from a few big
+# mills and bakeries, and at 40 hands one mill caps the whole town's flour (2026-12-21).
+MAX_WORKERS_BY_GOOD:      dict  = {"flour": 80, "bread": 80}
+# A turn that sold counts as sold out when the shelf is down to what the house keeps back
+# (profile.target_inventory), never below this. Before 2026-12-21 the line was a flat 2, so
+# a house that keeps 3 never saw a sold-out turn and its works never grew.
+SOLD_OUT_SHELF_MIN:       int   = 2
 CAPACITY_EXPAND_STREAK:   int   = 1   # Reform B2: was 2 — one sold-out turn unlocks expansion
 CAPACITY_EXPAND_STEP:     int   = 7   # Reform B2: was 4 — bigger jump when demand is acute
 CAPACITY_CONTRACT_STREAK: int   = 4   # keep slow: contraction prevents oscillation

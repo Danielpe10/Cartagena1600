@@ -1284,3 +1284,55 @@ The substitution chain (`SUBSTITUTES`, `SUBST_*`) decided nothing with the needs
 **Open.**
 - The growth bar, the poor's 0.59 of basic food, the works whose buyers come in bursts (the entry above).
 - `BASE_<GOOD>_DEMAND` is read as the log's baskets, by the abasto's duty and by `NEEDS_OTHER`: making the baskets the needs' usual amounts would move every abasto duty.
+
+### 2026-12-21 — The staple works grow: a sold-out turn counted at the kept shelf; flour and bread to 80 hands (E79, branch `staples-supply`)
+
+**Question.** Why do the poor get 0.59 of their basic food? (`docs/core/STATE.md`, what is next, item 4: grain, staples by sea, idle profit.)
+
+**Found** (`docs/archive/reviews/2026-12/2026-12-21_c16-tracer_poor-basic-food.md`; seeds 1700 and 42, 1586 start, 200 turns).
+- The purse does not bind: about 88% of what the poor go without, in value, was sold out before they came to it. Bread is about 60% of their basic food and was sold out on 78 to 95% of turns. The 0.59 is the mean of a falling line (on seed 1700, 0.69 in turns 30-79, 0.50 in turns 180-200): the supply is flat while the town grows from 8,000 to 24,600.
+- The bakery never grew. `decide_hiring` counted a turn as sold out only at 2 or fewer on the shelf, but a house posts its sales keeping `profile.target_inventory` back, 3 for most houses (`profile.py`), so the shelf never fell that low: the bakery's sold-out streak stayed 0 from turn 40 to 120 and its ceiling never rose. The same test holds every mill and workshop.
+- The mill sat at `MAX_ABSOLUTE_WORKERS` (40): at most 120 flour a turn for the whole town.
+- Not levers (probes): the purse, the fill order, the other classes, the subsistence rate. Grain and flour by sea: 0.57 to 0.625, with houses failing. Rule founding as built: 0.665, but 3 seeds of 6 lose a house.
+
+**Change** (Daniel, 2026-12-21: "Fix bakery + mill"; prices left for now).
+- A turn that sold counts as sold out when the shelf is down to what the house keeps back, never below `SOLD_OUT_SHELF_MIN` (2) (`Building.sold_out_line`). Every mill and workshop reads it, the player's under orders too.
+- A works making a good in `MAX_WORKERS_BY_GOOD` (flour and bread, 80) may grow to that many hands; any other to `MAX_ABSOLUTE_WORKERS` (40) as before (`Building.hands_ceiling`). The player's `WORKERS` order is bounded by the same ceiling. The labour report's "AT MAX" reads it.
+- To turn it off: `MAX_WORKERS_BY_GOOD = {}` takes the ceiling back to 40. The line has no switch: putting back the flat 2 brings the defect back.
+
+**Evidence.**
+- `python tools/econ_scorecard.py --label staples-capacity --write` (`scriptoutputs/eval_econ_staples-capacity.md`, at 570303a) against `eval_econ_n6-rule-on.md` (9a3aac3, the same figures as `main`: N6-retire moved no figure):
+
+| Measure | `main` | Branch |
+|---|---|---|
+| Basic food met, poor / middle / high | 0.590 / 0.718 / 0.609 | 0.724 / 0.764 / 0.710 |
+| Basic needs met over the people | 0.736 | 0.768 |
+| Contentment from turn 50 (poor / middle / high) | 0.625 (0.605 / 0.771 / 0.504) | 0.652 (0.620 / 0.750 / 0.575) |
+| Houses failed at turn 100 / at the end | 0 / 0 | 0 / 0.17 (seed 123, La Compañía Sevillana) |
+| Population at the end | 24,530 | 24,624 |
+| Staples' baskets, grain / flour / bread | 0.55 / 0.72 / 0.49 | 0.33 / 0.45 / 0.80 |
+| Households' spending ÷ what they asked | 0.311 | 0.387 |
+| Hands at work ÷ room | 0.331 | 0.296 |
+| Houses' share of the money | 0.915 | 0.953 |
+
+- The default roster (`--scenario default --start 1600 --turns 150`, `eval_econ_staples-capacity-default.md` against `eval_econ_n6-default-rule.md`): basic food met for the poor 0.570 to 0.643; failures at the end 2.83 to 2.67; contentment 0.657 to 0.659; the town ends at 21,309 against 23,628 on these six seeds.
+- On 24 seeds (QA; 1700, 42, 7, 11, 99, 123, 1-6, 8-10, 12-20): the poor's basic food 0.579 to 0.709 at the 1586 start and 0.575 to 0.634 on the default roster; failures 0.25 to 0.25 and 2.54 to 2.38. The town is smaller on both: the default roster ends 886 lower (22,519 against 23,405; 580 ± 264 lower over turns 100-150, on 17 seeds of 24), the 1586 start 818 lower (351 ± 229 over turns 100-200, on 15 of 24). The six seeds overstate the default roster's gap (2,319) and hide the 1586 start's.
+- What carries the loss (QA, 24 seeds, default roster): the new line, not the ceiling. The 80 hands with the old flat line are +125 ± 137 people against `main`; the line alone against the full change is −70 ± 151. A line for the staple works only is no better (−597 ± 267 on the default roster, failures 2.88; −1,413 ± 279 at the 1586 start), so the line holds for every works.
+- Why the town is smaller: not traced. The town grows only when housed (unhoused on about 100 turns of 150 on the default roster). Over 24 seeds the Governor builds the same housing on both (6,538 places on `main`, 6,525 on the branch); the gap is in the slum term driven by his sanitation spending (`SimEngine._slums_and_sickness`: +11,259 on `main`, +10,192 on the branch). On the branch his spending is above 25 on fewer turns (107 to 100.5 on the default roster, 143 to 130 at the 1586 start), and the customs fall (2,232 to 1,216 and 3,553 to 950 over the run) as bread and flour made here replace bread from the ships. A first reading of mine, on seed 1700 alone, put it on brick for new houses: it holds for that seed only.
+- The one failure on the 1586 start: La Compañía Sevillana, a merchant of raw cotton, cane and cacao, fails at turn 134 on seed 123. On `main` it is at 165 pesos at turn 130, selling nothing for turns at a time, and recovers.
+- The golden run: contentment 0.748 to 0.768, households' money 10,728 to 9,926, the houses' 96,464 to 102,641; updated with the reason.
+
+**Tests.** `tests/core/test_staple_capacity.py`: selling all it offers (the shelf at the kept 3) grows a bakery and a mill, and stock above the kept line does not; the line never falls below 2; the bakery and the mill grow past 40 to 80, a clothing workshop and a cloth mill stop at 40; a works under the player's orders grows by the same line and ceiling.
+
+**Review.** `docs/archive/reviews/2026-12/2026-12-21_c16-qa_staples-capacity.md`, AMBER: the cause of the smaller town was wrong and its size taken from six seeds (F1, corrected above); "the higher ceiling helps" was not borne out (F2, removed); the player's 80-hand bound and the idle side of the line had no test (F3, F4: now tested, and each test fails with the old code put back); the labour report's edit could never run (F5, taken out); two docstrings were stale (fixed). Older than the change, left open below: F6, F7, F8.
+
+**Decision.** Daniel's (E79): "Fix bakery + mill"; "Leave prices for now"; after QA, "Merge, note the cost": the town about 800 to 900 smaller on both starts, the cause to be traced next.
+
+**Open.**
+- Grain is now the limit: the mill takes more of it, and grain's basket got falls from 0.55 to 0.33, flour's from 0.72 to 0.45. The grain farm is at its fields (20 to 22 of `LAND_MAX_FIELDS` 22) and buys more only at 1.15 times grain's base price, which grain does not reach (tracer note, §2).
+- The staples' prices carry no shortage: bread stays at about half its base while sold out (tracer note, finding 3). Daniel: left for now.
+- The works whose buyers come in bursts (E77).
+- Idle money: the houses' share rises to 0.953. Rule founding is still off (item 4's third part).
+- The smaller town: trace the Governor's sanitation spending into the slum term, and the customs, `main` against the branch (QA's next step).
+- A works' room grows when its shelf is empty because it made nothing (QA F6): the frontier bakery's room reaches 41 to 80 with 2 to 6 hands. The room feeds the mill's bodega threshold, the agents' `HIRE` bound and the "hands ÷ room" figure.
+- Older than this change: a mill or workshop never invests in capital, because `_maybe_invest` waits for a sold-out streak of 2 and `decide_hiring` sets the streak back to 0 on every expansion, so `in_demand` is never true either (QA F7); a room that starts above the ceiling is cut to it (Casa del Caribe's molasses works, 90 to 40 on turn 4; F8).

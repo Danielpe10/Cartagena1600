@@ -279,6 +279,18 @@ class Building:
         """Adjust workforce for this building. Override in subclasses."""
         return ""
 
+    def hands_ceiling(self, out_good: str) -> int:
+        """The most hands a works making out_good may grow to (config.MAX_WORKERS_BY_GOOD, else
+        config.MAX_ABSOLUTE_WORKERS)."""
+        return int(config.MAX_WORKERS_BY_GOOD.get(out_good, config.MAX_ABSOLUTE_WORKERS))
+
+    def sold_out_line(self) -> float:
+        """The stock at or below which a turn that sold counts as sold out: what the owner keeps
+        back on the shelf when it posts its sales (profile.target_inventory), never below
+        config.SOLD_OUT_SHELF_MIN. Read by decide_hiring, so the works grows when it sells all it offers."""
+        keep = getattr(getattr(self.owner, "profile", None), "target_inventory", 5)   # post_sell_orders' own default
+        return max(float(config.SOLD_OUT_SHELF_MIN), float(keep))
+
     def staffing_cap(self, out_good: str, ideal: int) -> int:
         """The hiring rule's target `ideal`, held to what the building can use (mills and
         workshops, before they hire or fire):
