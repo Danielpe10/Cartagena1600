@@ -14,6 +14,7 @@ Spanish label policy: `label_es` is the game UI's name (play_server.GOOD_NAMES),
 `spoken_es` is the short lowercase form the agent brain uses in speech.
 """
 import ast, json, os, re, sys
+import functools
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
@@ -53,7 +54,10 @@ STATE_MODULES = ["c1600/sim/engine.py", "c1600/orders/agent_actions.py", "c1600/
                  "c1600/buildings/bodega.py", "c1600/buildings/housing.py", "c1600/brain/cerebro_cartagena.py", "c1600/brain/house_memory.py"]
 
 
+@functools.lru_cache(maxsize=None)
 def _tree(path):
+    """A source file parsed, once: the systems map asks for the same files some two thousand times, and parsing them
+    each time was 50 of the check's 57 seconds (measured 2026-12-21). Nobody changes a tree they are given."""
     with open(os.path.join(ROOT, path), encoding="utf-8") as fh:
         return ast.parse(fh.read())
 

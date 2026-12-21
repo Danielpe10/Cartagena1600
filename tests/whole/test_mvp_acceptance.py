@@ -39,22 +39,34 @@ def _quiet_record(tmp_path, monkeypatch):
     monkeypatch.setattr(agent_actions, "DECISIONS_FILE", str(tmp_path / "decisions.jsonl"))
 
 
+@pytest.fixture(scope="module")
+def played():
+    """The rule city after TURNS turns: one run for each seed, kept for this file's tests, which only read it
+    (its turn logs are in `e.log`). Two tests asked for the same hundred turns of seed 1700."""
+    runs = {}
+
+    def get(seed):
+        if seed not in runs:
+            e = SimEngine(seed=seed, verbose=False, scenario=SCENARIO)
+            for _ in range(TURNS):
+                e.run_turn()
+            runs[seed] = e
+        return runs[seed]
+    return get
+
+
 @pytest.mark.parametrize("seed", SEEDS)
-def test_100_turns_on_three_seeds(seed):
-    e = SimEngine(seed=seed, verbose=False, scenario=SCENARIO)
-    worst = 0.0
-    for _ in range(TURNS):
-        log = e.run_turn()
-        worst = max(worst, abs(float((log.get("flows") or {}).get("unexplained", 0.0) or 0.0)))
+def test_100_turns_on_three_seeds(seed, played):
+    e = played(seed)
+    assert len(e.log) == TURNS
+    worst = max(abs(float((log.get("flows") or {}).get("unexplained", 0.0) or 0.0)) for log in e.log)
     assert e.turn >= TURNS
     assert worst < UNEXPLAINED_LIMIT, "seed {}: {:.2f} PoE moved without a name in one turn".format(seed, worst)
 
 
-def test_governor_spends_and_the_cabildo_elects():
-    e = SimEngine(seed=SEEDS[0], verbose=False, scenario=SCENARIO)
+def test_governor_spends_and_the_cabildo_elects(played):
     spent, received, results = 0.0, 0.0, 0
-    for _ in range(TURNS):
-        log = e.run_turn()
+    for log in played(SEEDS[0]).log:
         g = log["governor"]
         spent += sum(float(g.get(k, 0) or 0) for k in g if k.endswith("_spend"))
         received += float(g.get("situado_received", 0) or 0)
