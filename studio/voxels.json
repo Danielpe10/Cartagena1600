@@ -1855,7 +1855,7 @@
         "stone": "#a8a29a",
         "stone_light": "#c8c2b8",
         "dark": "#2a1a12",
-        "mould": "#d8c8a8",
+        "mould": "#9a7048",
         "dough": "#efe3c8",
         "salt": "#f2efe6",
         "lard": "#f0ead8",
@@ -1873,7 +1873,14 @@
         "leather": "#6a4a32",
         "gold_melt": "#f0c040",
         "wicker": "#a8844a",
-        "note": "The food and works rooms' own things (concept_rooms_food, concept_rooms_works)."
+        "note": "The food and works rooms' own things (concept_rooms_food, concept_rooms_works).",
+        "copper_pan": "#c8743a",
+        "char": "#3a3430",
+        "cold": "#5a544c",
+        "rack_fish": "#c9bcb2"
+      },
+      "razed": {
+        "note": "A razed works (the route's condition 'razed', common at the 1586 start after Drake's fire): its fires cold, no smoke, its walls sooted, the HUD says 'arrasada' (studio QA trade rooms, finding 5)."
       }
     }
   },

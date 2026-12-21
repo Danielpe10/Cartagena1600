@@ -4392,25 +4392,39 @@ function sweepMill(r, L, W, kind) {                                  // the trap
 }
 function mix(a, b, k) { return '#' + new THREE.Color(a).lerp(new THREE.Color(b), k).getHexString(); }
 function disc(cu, cv, r0, y0, y1, c) { rb(cu - r0, y0, cv - r0 * 0.42, cu + r0, y1, cv + r0 * 0.42, c, 0.02); rb(cu - r0 * 0.42, y0, cv - r0, cu + r0 * 0.42, y1, cv + r0, c, 0.02); rb(cu - r0 * 0.72, y0, cv - r0 * 0.72, cu + r0 * 0.72, y1, cv + r0 * 0.72, c, 0.02); }   // a ring of boxes that reads round
-function basket(u, v, col) { const W = VOX.props.room.trade.wicker; rb(u - 0.18, 0, v - 0.18, u + 0.18, 0.26, v + 0.18, W, 0.03); rb(u - 0.15, 0.26, v - 0.15, u + 0.15, 0.3, v + 0.15, col, 0.03); }
+function basket(u, v, col) { const W = VOX.props.room.trade.wicker; disc(u, v, 0.19, 0, 0.26, W); disc(u, v, 0.15, 0.26, 0.3, col); }   // round (studio QA trade rooms, 13)
+function trough(u0, v0, u1, v1, y0, y1, fill) {                    // a trough: a floor and four sides, its fill showing inside (studio QA trade rooms, 4)
+  const R = VOX.props.room, e = 0.06; rb(u0, y0, v0, u1, y0 + 0.05, v1, R.wood, 0.02);
+  rb(u0, y0, v0, u1, y1, v0 + e, R.wood, 0.02); rb(u0, y0, v1 - e, u1, y1, v1, R.wood, 0.02); rb(u0, y0, v0, u0 + e, y1, v1, R.wood, 0.02); rb(u1 - e, y0, v0, u1, y1, v1, R.wood, 0.02);
+  rb(u0 + e, y0 + 0.05, v0 + e, u1 - e, y1 - 0.07, v1 - e, fill);
+}
+function fish(u, v, y, col, split) { rb(u - 0.13, y, v - 0.05, u + 0.09, y + 0.04, v + 0.05, col); rb(u + 0.09, y, v - 0.07, u + 0.15, y + 0.03, v + 0.07, darker(col, 0.15)); if (split) rb(u - 0.12, y + 0.04, v - 0.01, u + 0.08, y + 0.045, v + 0.01, darker(col, 0.35)); }   // a fish lying: body, tail, the split's spine
+function hung(u, v, y, col, flat) {                                // a fish hung by its tail from a rod at y: the tail fanned at the top, the body tapering to the head
+  const t = flat ? 0.02 : 0.04, d = darker(col, 0.25);
+  rb(u - 0.07, y - 0.08, v - t, u + 0.07, y, v + t, d); rb(u - 0.02, y - 0.12, v - t, u + 0.02, y - 0.08, v + t, d);
+  rb(u - 0.06, y - 0.4, v - t, u + 0.06, y - 0.12, v + t, col); rb(u - 0.04, y - 0.5, v - t, u + 0.04, y - 0.4, v + t, d);
+  if (flat) rb(u - 0.01, y - 0.4, v - t - 0.005, u + 0.01, y - 0.12, v + t + 0.005, d);
+}
 function jar(u, v, y, col) { rb(u - 0.09, y, v - 0.09, u + 0.09, y + 0.2, v + 0.09, col); rb(u - 0.06, y + 0.2, v - 0.06, u + 0.06, y + 0.25, v + 0.06, darker(col, 0.15)); }
 function shelf(u0, u1, y) { const R = VOX.props.room; rb(u0, y, 0, u1, y + 0.04, 0.3, R.wood); for (const u of [u0 + 0.05, u1 - 0.1]) rb(u, y - 0.12, 0, u + 0.05, y, 0.05, R.wood_dark); }   // a shelf on the far wall
 function barrel(u, v, top) { const R = VOX.props.room; rb(u - 0.2, 0, v - 0.2, u + 0.2, 0.5, v + 0.2, R.wood, 0.02); for (const y of [0.08, 0.4]) rb(u - 0.21, y, v - 0.21, u + 0.21, y + 0.05, v + 0.21, R.iron); rb(u - 0.16, 0.5, v - 0.16, u + 0.16, 0.54, v + 0.16, top); }
 function heap(u, v, r0, col) { for (let k = 0; k < 4; k++) { const s = r0 * (1 - k * 0.24); rb(u - s, k * 0.14, v - s * 0.8, u + s, k * 0.14 + 0.14, v + s * 0.8, k % 2 ? darker(col, 0.06) : col, 0.04); } }
 function crew(r, list, kind) {                                       // the works' places [u, v, face, pose]: a hand at each filled one, a stool where a hand is missing; the hands made
   const [n, filled] = places(r), out = [];
-  list.slice(0, Math.max(n, 1)).forEach(([u, v, f, pose], k) => { if (k < filled) out.push(hand(kind, r.name + 'c' + k, u, v, f, pose)); else stool(u, v); });
+  const all = list.slice(0, n); while (all.length < n) { const [u, v, f, p] = list[list.length - 1]; all.push([u + 0.45 * (all.length - list.length + 1), v, f, p]); }   // more places than the list: beside its last
+  all.forEach(([u, v, f, pose], k) => { if (k < filled) out.push(hand(kind, r.name + 'c' + k, u, v, f, pose)); else stool(u, v); });
   return out;
 }
 function kilnYard(r, L, W, tiles) {                                  // the ladrillar or tejar: moulds under a lean-to, the raw pieces drying in rows, a kiln open at the top, fired ones stacked (concept_rooms_works)
   const R = VOX.props.room, C = R.trade, br = R.walls.brick, made = r.makes || (tiles ? 'teja' : 'fired_brick');
-  for (let u = 0.3; u < 3.2; u += 1.4) rb(u, 0, 1.5, u + 0.1, 1.15, 1.6, R.wood_dark);
-  for (let k = 0; k < 4; k++) rb(0.2, 1.15 + k * 0.08, -0.1 + k * 0.42, 3.3, 1.21 + k * 0.08, 0.36 + k * 0.42, k % 2 ? R.wood : darker(R.wood, 0.08));   // the lean-to's boards, rising to the back
+  for (let u = 0.3; u < 3.2; u += 1.4) { rb(u, 0, 1.5, u + 0.1, 1.15, 1.6, R.wood_dark); rb(u, 0, -0.05, u + 0.1, 1.45, 0.05, R.wood_dark); }   // the posts, low in front, tall at the back
+  rb(0.2, 1.39, -0.08, 3.3, 1.45, 0.08, R.wood_dark); rb(0.2, 1.09, 1.47, 3.3, 1.15, 1.63, R.wood_dark);   // the plates they carry
+  for (let k = 0; k < 4; k++) rb(0.2, 1.39 - k * 0.08, -0.1 + k * 0.42, 3.3, 1.45 - k * 0.08, 0.36 + k * 0.42, k % 2 ? R.wood : darker(R.wood, 0.08));   // the lean-to's boards, falling to the front
   const h = table(0.5, 0.4, 2.6, 1.0, 0.36);
   for (let k = 0; k < 3; k++) { const u = 0.7 + k * 0.65; rb(u, h, 0.5, u + 0.45, h + 0.08, 0.56, R.wood); rb(u, h, 0.84, u + 0.45, h + 0.08, 0.9, R.wood); rb(u, h, 0.5, u + 0.06, h + 0.08, 0.9, R.wood); rb(u + 0.39, h, 0.5, u + 0.45, h + 0.08, 0.9, R.wood); rb(u + 0.06, h, 0.56, u + 0.39, h + 0.05, 0.84, C.raw_clay); }   // the moulds
   for (let i = 0; i < 4; i++) for (let j = 0; j < 7; j++) { const u = 1.9 + j * 0.26, v = 2.0 + i * 0.24; if (tiles) { rb(u - 0.1, 0, v - 0.07, u + 0.1, 0.05, v + 0.07, C.raw_clay); rb(u - 0.1, 0.05, v - 0.03, u + 0.1, 0.08, v + 0.03, darker(C.raw_clay, 0.1)); } else rb(u - 0.09, 0, v - 0.06, u + 0.09, 0.08, v + 0.06, C.raw_clay); }   // drying in rows, unfired
   for (const [a, b, c, d] of [[4.0, 0.3, 5.4, 0.45], [4.0, 1.55, 5.4, 1.7], [4.0, 0.45, 4.15, 1.55], [5.25, 0.45, 5.4, 1.55]]) rb(a, 0, b, c, 1.0, d, br, 0.03);   // the kiln, open at the top
-  rb(4.15, 0, 0.45, 5.25, 0.7, 1.55, darker(br, 0.35)); rb(4.15, 0.7, 0.45, 5.25, 0.78, 1.55, R.fire);
+  rb(4.15, 0, 0.45, 5.25, 0.7, 1.55, R.fire); for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) rb(4.18 + i * 0.27, 0.7, 0.48 + j * 0.27, 4.4 + i * 0.27, 0.8, 0.7 + j * 0.27, darker(br, 0.2), 0.04);   // the ware stacked in it, the fire showing between
   rb(4.5, 0.05, 1.69, 4.9, 0.4, 1.72, C.dark); rb(4.55, 0.07, 1.7, 4.85, 0.28, 1.73, R.fire);
   for (let k = 0; k < 2; k++) { let y = 0; for (let j = 0; j < 4; j++) y += piece(made, 5.45 + k * 0.0, 2.05 + k * 0.5, y, 0.42, j) || 0.2; }
   crew(r, [[1.6, 1.3, Math.PI, 'work'], [3.0, 3.2, Math.PI, 'work']], 'liberto');
@@ -4544,7 +4558,7 @@ const ROOMS = {                                                       // the wor
   'workshop:cacao'(r, L, W) {                                         // the confitería: a copper pan on a brick stove, moulds on the work table, shelves of jars and tablets, sugar jars on a side table
     const R = VOX.props.room, C = R.trade, br = R.walls.brick;
     rb(3.4, 0, 0.25, 4.6, 0.55, 1.15, br, 0.03); rb(3.85, 0.08, 1.14, 4.15, 0.32, 1.17, C.dark); rb(3.9, 0.1, 1.15, 4.1, 0.26, 1.18, R.fire);
-    rb(3.6, 0.55, 0.4, 4.4, 0.68, 1.0, R.copper); rb(3.7, 0.6, 0.5, 4.3, 0.69, 0.9, C.paste); rb(4.4, 0.62, 0.66, 4.75, 0.66, 0.74, R.copper);   // the pan, its handle
+    disc(4.0, 0.7, 0.36, 0.55, 0.7, C.copper_pan); disc(4.0, 0.7, 0.28, 0.62, 0.71, C.paste); rb(4.36, 0.64, 0.66, 4.75, 0.68, 0.74, C.copper_pan);   // the pan, its handle
     const h = table(1.0, 1.2, 3.0, 1.9);
     for (let i = 0; i < 4; i++) { const u = 1.12 + i * 0.47; rb(u, h, 1.35, u + 0.38, h + 0.04, 1.75, C.mould); for (let a = 0; a < 2; a++) for (let b = 0; b < 2; b++) rb(u + 0.05 + a * 0.17, h + 0.02, 1.4 + b * 0.18, u + 0.15 + a * 0.17, h + 0.045, 1.52 + b * 0.18, C.paste); }
     shelf(0.4, 2.2, 0.75); shelf(0.4, 2.2, 1.1);
@@ -4557,10 +4571,10 @@ const ROOMS = {                                                       // the wor
   'workshop:grain'(r, L, W) {                                         // the panadería: a domed brick oven, the baker with his peel at its mouth, the kneading trough, loaves on shelves, flour sacks
     const R = VOX.props.room, C = R.trade, br = R.walls.brick;
     rb(1.8, 0, 0.2, 3.4, 0.45, 1.6, br, 0.03);
-    rb(1.95, 0.45, 0.3, 3.25, 0.75, 1.5, br, 0.03); rb(2.1, 0.75, 0.45, 3.1, 0.98, 1.35, br, 0.03); rb(2.3, 0.98, 0.6, 2.9, 1.12, 1.2, br, 0.03);   // the dome, stepped
-    rb(2.4, 0.45, 1.48, 2.8, 0.74, 1.52, C.dark); rb(2.45, 0.45, 1.5, 2.75, 0.6, 1.53, R.fire);
+    disc(2.6, 0.9, 0.68, 0.45, 0.72, br); disc(2.6, 0.9, 0.56, 0.72, 0.92, br); disc(2.6, 0.9, 0.4, 0.92, 1.06, br); disc(2.6, 0.9, 0.2, 1.06, 1.14, br);   // the dome, round
+    rb(2.42, 0.45, 1.5, 2.78, 0.7, 1.6, C.dark); rb(2.46, 0.45, 1.56, 2.74, 0.58, 1.61, R.fire);   // its mouth
     rb(1.9, 0.04, 1.6, 2.3, 0.4, 1.66, C.dark); for (let k = 0; k < 3; k++) rb(1.95, 0.06 + k * 0.1, 1.62, 2.25, 0.14 + k * 0.1, 1.64, R.wood);   // the wood under it
-    table(3.8, 1.9, 5.4, 2.4, 0.3); rb(3.8, 0.3, 1.9, 5.4, 0.45, 2.4, R.wood); rb(3.86, 0.35, 1.96, 5.34, 0.46, 2.34, C.dough);   // the trough, the dough
+    table(3.8, 1.9, 5.4, 2.4, 0.3); trough(3.8, 1.9, 5.4, 2.4, 0.3, 0.48, C.dough);   // the kneading trough, the dough in it
     for (const y of [0.55, 0.95]) { rb(0, y, 0.4, 0.3, y + 0.04, 1.7, R.wood); for (let k = 0; k < 3; k++) piece('bread', 0.15, 0.6 + k * 0.42, y + 0.04, 0.3, k); }
     for (const y of [0.7, 1.1]) { rb(3.8, y, 0, 5.6, y + 0.04, 0.3, R.wood); for (let k = 0; k < 4; k++) piece('bread', 4.0 + k * 0.45, 0.15, y + 0.04, 0.3, k + 3); }
     for (let k = 0; k < 3; k++) piece('flour', 4.0 + k * 0.45, 0.6, 0, 0.42, k);
@@ -4577,16 +4591,16 @@ const ROOMS = {                                                       // the wor
     const h = table(4.7, 2.0, 5.8, 2.7);
     rb(4.85, h, 2.1, 5.45, h + 0.06, 2.55, C.salt); rb(4.95, h + 0.06, 2.18, 5.3, h + 0.12, 2.45, C.salt); rb(5.05, h + 0.12, 2.25, 5.2, h + 0.17, 2.38, C.salt);
     for (const [u, v] of [[5.1, 0.55], [5.6, 0.55], [5.35, 1.05]]) barrel(u, v, meat);
-    crew(r, [[2.5, 2.45, Math.PI, 'carry'], [5.2, 3.05, Math.PI, 'work']], 'liberto');
+    crew(r, [[2.5, 2.05, Math.PI, 'work'], [5.2, 3.05, Math.PI, 'work'], [1.5, 2.05, Math.PI, 'work']], 'liberto');
   },
   'workshop:meat'(r, L, W) {                                          // the chacinería: sausages and plain hams from the rail, a chopping block with cleavers, a brick hearth with its chimney, crocks of lard, slabs of cured meat
     const R = VOX.props.room, C = R.trade, br = R.walls.brick, meat = goodLook('cured_meat').col, sau = goodLook('sausages').col;
     rb(0.3, 1.5, 0.05, 3.3, 1.6, 0.25, R.wood_dark);
-    for (let u = 0.55; u < 1.8; u += 0.24) { rb(u, 1.42, 0.13, u + 0.02, 1.5, 0.15, R.iron); for (let k = 0; k < 3 + (hash('s' + u) % 2); k++) rb(u - 0.05, 1.3 - k * 0.14, 0.09, u + 0.07, 1.42 - k * 0.14, 0.19, k % 2 ? darker(sau, 0.15) : sau); }
+    for (let u = 0.55; u < 1.8; u += 0.24) { rb(u, 1.42, 0.13, u + 0.02, 1.5, 0.15, R.iron); for (let k = 0; k < 3 + (hash('s' + u) % 2); k++) { const y = 1.42 - k * 0.15; rb(u - 0.04, y - 0.12, 0.1, u + 0.06, y - 0.02, 0.18, k % 2 ? darker(sau, 0.12) : sau); rb(u - 0.02, y - 0.13, 0.12, u + 0.04, y - 0.12, 0.16, R.rope); rb(u - 0.02, y - 0.02, 0.12, u + 0.04, y, 0.16, R.rope); } }   // links, tied
     for (let u = 2.0; u < 3.2; u += 0.42) { rb(u, 1.42, 0.13, u + 0.02, 1.5, 0.15, R.iron); rb(u - 0.1, 1.18, 0.06, u + 0.12, 1.42, 0.22, darker(meat, 0.1)); rb(u - 0.16, 0.92, 0.04, u + 0.18, 1.2, 0.24, meat); }   // plain hams, no brand
     rb(4.2, 0, 0.1, 5.4, 0.6, 1.0, br, 0.03); rb(4.5, 0.1, 0.99, 5.1, 0.45, 1.02, C.dark); rb(4.6, 0.12, 1.0, 5.0, 0.34, 1.03, R.fire);
     rb(4.55, 0.6, 0.12, 5.05, R.wall_h + 0.1, 0.6, br, 0.03);          // the chimney up the wall
-    rb(0.6, 0, 1.3, 1.6, 0.42, 1.9, R.wood, 0.03); rb(0.6, 0.42, 1.3, 1.6, 0.44, 1.9, darker(R.wood, 0.1));   // the chopping block
+    for (const [a, b] of [[0.75, 1.42], [1.4, 1.42], [1.08, 1.82]]) rb(a, 0, b, a + 0.08, 0.2, b + 0.08, R.wood_dark); disc(1.1, 1.6, 0.36, 0.2, 0.42, R.wood); disc(1.1, 1.6, 0.3, 0.42, 0.44, C.mould);   // the chopping block: a stump on three legs
     for (const [u, v] of [[0.85, 1.5], [1.25, 1.65]]) { rb(u, 0.44, v, u + 0.18, 0.46, v + 0.1, R.iron); rb(u + 0.18, 0.44, v + 0.03, u + 0.34, 0.47, v + 0.07, R.wood_dark); }
     const h = table(2.3, 1.3, 3.5, 1.9);
     for (let k = 0; k < 3; k++) piece('cured_meat', 2.55 + k * 0.38, 1.6, h, 0.36, k);
@@ -4598,12 +4612,12 @@ const ROOMS = {                                                       // the wor
     rb(-0.7, -ft, -0.2, -0.15, -0.02, W, R.floors.sand); rb(-2.2, -ft, -0.2, -0.7, -0.07, W, C.water, 0.02);   // the shore and the water beyond the yard's open side
     for (const [v0, v1] of [[0.5, 1.05], [1.3, 1.85]]) {
       for (const u of [1.05, 3.45]) for (const v of [v0 + 0.03, v1 - 0.1]) rb(u, 0, v, u + 0.07, 0.15, v + 0.07, R.wood_dark);
-      rb(1.0, 0.15, v0, 3.6, 0.45, v1, R.wood, 0.02); rb(1.05, 0.38, v0 + 0.05, 3.55, 0.44, v1 - 0.05, C.brine);
-      for (let u = 1.25; u < 3.4; u += 0.36) rb(u - 0.13, 0.43, (v0 + v1) / 2 - 0.06, u + 0.13, 0.46, (v0 + v1) / 2 + 0.06, C.fish_split);
+      trough(1.0, v0, 3.6, v1, 0.15, 0.45, C.brine);
+      for (let u = 1.25; u < 3.4; u += 0.36) fish(u, (v0 + v1) / 2, 0.39, C.fish_split, true);
     }
     for (const u of [4.0, 5.8]) rb(u, 0, 0.08, u + 0.08, 1.45, 0.16, R.wood_dark);
     for (const y of [0.75, 1.35]) rb(4.0, y, 0.08, 5.88, y + 0.05, 0.16, R.wood);
-    for (const y of [0.75, 1.35]) for (let u = 4.2; u < 5.75; u += 0.24) { rb(u - 0.07, y - 0.36, 0.1, u + 0.07, y, 0.14, C.fish_split); rb(u - 0.015, y - 0.34, 0.095, u + 0.015, y - 0.02, 0.145, darker(C.fish_split, 0.3)); }
+    for (const y of [0.75, 1.35]) for (let u = 4.2; u < 5.75; u += 0.24) hung(u, 0.12, y, C.rack_fish, true);
     for (const u of [4.9, 5.45]) barrel(u, 1.5, C.fish_split);
     basket(4.5, 2.2, C.fish_fresh); basket(5.05, 2.3, C.fish_fresh);
     crew(r, [[2.3, 2.25, Math.PI, 'work'], [4.9, 0.75, Math.PI, 'carry']], 'liberto');
@@ -4616,9 +4630,9 @@ const ROOMS = {                                                       // the wor
     for (const v of [0.9, 1.7]) {
       for (const u of [1.3, 4.0]) rb(u, 0, v - 0.05, u + 0.1, 1.55, v + 0.05, R.wood_dark);
       rb(1.3, 1.5, v - 0.04, 4.1, 1.56, v + 0.04, R.wood);
-      for (let u = 1.6; u < 3.9; u += 0.3) { rb(u - 0.06, 0.95, v - 0.04, u + 0.06, 1.5, v + 0.04, C.fish_smoked); rb(u - 0.04, 0.88, v - 0.03, u + 0.04, 0.95, v + 0.03, darker(C.fish_smoked, 0.2)); }
+      for (let u = 1.6; u < 3.9; u += 0.3) hung(u, v, 1.5, C.fish_smoked);
     }
-    for (let k = 0; k < 10; k++) { const u = 1.6 + (hash('sm' + k) % 25) / 10, v = 0.7 + (hash('sv' + k) % 12) / 10, y = 1.65 + (k % 4) * 0.14, s = 0.08 + (k % 3) * 0.04; rb(u - s, y, v - s, u + s, y + s * 2, v + s, C.smoke); }
+    if (!roomCold) for (let k = 0; k < 10; k++) { const u = 1.6 + (hash('sm' + k) % 25) / 10, v = 0.7 + (hash('sv' + k) % 12) / 10, y = 1.65 + (k % 4) * 0.14, s = 0.08 + (k % 3) * 0.04; rb(u - s, y, v - s, u + s, y + s * 2, v + s, C.smoke); }
     basket(5.0, 1.0, C.fish_smoked); basket(5.4, 1.6, C.fish_smoked);
     crew(r, [[4.8, 2.45, Math.PI, 'work'], [0.6, 1.4, Math.PI / 2, 'work']], 'liberto');
   },
@@ -4629,13 +4643,13 @@ const ROOMS = {                                                       // the wor
     for (const u of [2.0, 4.2]) rb(u, 0.06, 0.95, u + 0.14, 0.14, 1.75, R.wood_dark);   // the cross timbers
     rb(1.6, 0.14, 1.2, 4.8, 0.44, 1.5, log, 0.02); rb(4.8, 0.16, 1.22, 4.82, 0.42, 1.48, plank);
     rb(3.08, -0.1, 1.33, 3.12, 1.2, 1.37, C.saw); rb(2.98, 1.2, 1.3, 3.22, 1.24, 1.4, R.wood); rb(2.98, -0.12, 1.3, 3.22, -0.08, 1.4, R.wood);   // the saw, upright through the log
-    for (let k = 0; k < 3; k++) rb(0.4, k * 0.3, 0.25 + k * 0.02, 2.6, k * 0.3 + 0.3, 0.55, k % 2 ? darker(log, 0.1) : log, 0.02);
-    for (let k = 0; k < 2; k++) rb(0.5, 0.9, 0.25 + k * 0.32, 2.5, 1.2, 0.55 + k * 0.32, log, 0.02);
+    rb(0.4, 0, 0.15, 1.7, 0.3, 0.47, log, 0.02); rb(0.4, 0, 0.5, 1.7, 0.3, 0.82, darker(log, 0.1), 0.02); rb(0.45, 0.3, 0.33, 1.65, 0.6, 0.65, log, 0.02);   // the logs: two on the ground, one between them
+    for (const [v0, v1, y] of [[0.15, 0.47, 0], [0.5, 0.82, 0], [0.33, 0.65, 0.3]]) rb(1.7, y + 0.04, v0 + 0.03, 1.72, y + 0.26, v1 - 0.03, plank);   // their cut ends
     for (let k = 0; k < 6; k++) rb(3.3, k * 0.1, 0.25, 5.6, k * 0.1 + 0.09, 0.85, k % 2 ? darker(plank, 0.08) : plank, 0.02);
     const [n, filled] = places(r);
     if (filled > 0) { const g = hand('liberto', r.name + 'top', 2.85, 1.35, -Math.PI / 2, 'work'); g.position.y = 0.44; }
     if (filled > 1) { const g = hand('liberto', r.name + 'pit', 3.35, 1.35, Math.PI / 2, 'carry'); g.position.y = -0.24; }
-    for (let k = Math.max(2, filled); k < n; k++) stool(1.0 + k * 0.5, 2.25);
+    for (let k = filled; k < n; k++) stool(1.0 + k * 0.5, 2.25);   // a stool for each sawyer missing
   },
   'mill:masonry'(r, L, W) { kilnYard(r, L, W, false); },
   'mill:tile'(r, L, W) { kilnYard(r, L, W, true); },
@@ -4645,7 +4659,7 @@ const ROOMS = {                                                       // the wor
     disc(cu, cv, 0.45, 1.2, 1.27, C.dark); rb(cu - 0.25, 1.27, cv - 0.25, cu + 0.25, 1.29, cv + 0.25, R.fire);   // open at the top, glowing
     rb(cu - 0.22, 0, cv + 0.78, cu + 0.22, 0.42, cv + 0.88, C.dark); rb(cu - 0.15, 0.02, cv + 0.84, cu + 0.15, 0.25, cv + 0.9, R.fire);   // the stoking mouth
     heap(1.0, 1.0, 0.75, C.coral); heap(5.0, 1.1, 0.7, C.lime);
-    crew(r, [[3.0, 2.55, Math.PI, 'work'], [4.4, 2.2, Math.PI, 'work']], 'liberto');
+    crew(r, [[3.0, 2.55, Math.PI, 'work'], [4.4, 2.2, Math.PI, 'work'], [1.8, 2.2, Math.PI, 'work']], 'liberto');
   },
   'mill:gold'(r, L, W) { foundry(r, L, W, 'gold_bar'); },
   'mill:iron'(r, L, W) { foundry(r, L, W, 'iron_ingots'); },
@@ -4655,10 +4669,13 @@ const ROOMS = {                                                       // the wor
     seatsAt(r, [[1.4, 1.75], [2.5, 1.75], [3.35, 1.0, -Math.PI / 2], [0.65, 1.0, Math.PI / 2]], 'artesano', Math.PI, false);
   },
 };
+let roomCold = false;
 function buildRoom() {                                               // the room of the building roomB of ROOM, into boxes
   const R = VOX.props.room, rooms = ROOM.buildings || [], r = Object.assign({ type: 'mill', workers: 0, room_for: 0, made: [] }, rooms[roomB] || {});
   r.label = r.name; r.name = ROOM.name + '·' + roomB;
-  const K = roomKind(r), [L, W] = roomSize(r), H = R.wall_h, t = R.wall_t, ft = R.floor_t, wall = R.walls[K.wall] || R.walls.plaster, floor = R.floors[K.floor] || R.floors.earth;
+  roomCold = r.condition === 'razed';
+  const K = roomKind(r), [L, W] = roomSize(r), H = R.wall_h, t = R.wall_t, ft = R.floor_t, wall = roomCold ? R.walls.soot : R.walls[K.wall] || R.walls.plaster, floor = R.floors[K.floor] || R.floors.earth;
+  const warm = { fire: R.fire, melt: R.trade.gold_melt }; if (roomCold) { R.fire = R.trade.char; R.trade.gold_melt = R.trade.cold; }   // a razed works: its fires out (restored below)
   rb(-t, -ft, -t, L, 0, W, floor, 0.02);
   const S = R.settings, set = K.setting || 'room';
   if (set === 'yard') {                                              // open to the sky: a low rail fence along the far edges, grass by it
@@ -4691,6 +4708,7 @@ function buildRoom() {                                               // the room
       r.made.slice(0, 2).forEach((g, j) => { const n = Math.min(3, Math.ceil(g.qty / goodLook(g.good).per)); for (let k = 0; k < n; k++) piece(g.good, u0 + 0.25 + (j * 3 + k) * 0.21, v0 + 0.3, h, 0.3, k); });
     }
   }
+  R.fire = warm.fire; R.trade.gold_melt = warm.melt;
   if (roomB === ROOM.chestRoom) chest(r.type === 'bodega' ? L - 0.6 : 3.6, r.type === 'bodega' ? W - 0.6 : W - 0.7, ROOM.gold, ROOM.bankrupt);
 }
 function roomPeople() {                                              // the room's hands, as one instanced mesh, posed once
@@ -4714,7 +4732,7 @@ function roomTake(d) {                                               // the rout
 function roomHud() {
   const d = ROOM, r = (d.buildings || [])[roomB] || {}, n = (d.buildings || []).length, [pn, pf] = places(r);
   const goods = l => (l || []).map(g => g.name + ' ' + fmt(g.qty)).join(', ');
-  $('hud').innerHTML = '<b>' + d.name + '</b> · ' + (r.name || 'casa') + (n > 1 ? ' (' + (roomB + 1) + ' de ' + n + ')' : '') + ' · turno ' + d.turn
+  $('hud').innerHTML = '<b>' + d.name + '</b> · ' + (r.name || 'casa') + ({ razed: ' (arrasada)', damaged: ' (dañada)' }[r.condition] || '') + (n > 1 ? ' (' + (roomB + 1) + ' de ' + n + ')' : '') + ' · turno ' + d.turn
     + '<br>caudal ' + fmt(d.gold) + ' pesos' + (d.bankrupt ? ' · <b>en quiebra</b>' : '') + ' · entra ' + fmt(d.income) + ', sale ' + fmt(d.costs)
     + (r.type === 'bodega' ? '<br>llena ' + fmt(r.used) + ' de ' + fmt(r.capacity) + ' · ' + fmt(r.dock_workers) + ' estibadores, ' + fmt(r.clerks) + ' escribientes'
       : '<br>' + fmt(r.workers) + ' brazos de ' + fmt(r.room_for) + ' (' + pf + ' de ' + pn + (pn === 1 ? ' puesto)' : ' puestos)') + ((r.made || []).length ? ' · hizo ' + goods(r.made) : ''))
