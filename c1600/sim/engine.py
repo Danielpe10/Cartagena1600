@@ -1957,33 +1957,7 @@ class SimEngine:
         self.ledger.begin_turn()
         _money_before = self.money_stock()
         _gold_at_start = {a.id: a.gold for a in self.agents}
-        self.people.ensure(self.agents, t)
-        self._age_the_people(t)                   # once a year: ageing, deaths, births; held in a prologue (N12)
-        self.people.resolve_probanzas(t)          # proofs of limpieza that are due are read (S1)
-        self._draw_characters(t)                  # each head's traits and want, drawn once per person (character.py)
-        self.gremios.sweep(self.agents, t)
-        self.petitions.sweep({a.name for a in self.agents if not a.bankrupt} | {"El Cabildo"}, t)
-        self.messages.sweep({a.name for a in self.agents if not a.bankrupt} | {"El Gobernador"}, t)
-        self.intel.reveal(t)                          # news of what the books held arrives, as it did by ship
-        if t % max(1, config.TURNS_PER_YEAR) == 0 and not self.slow_clock_held:
-            from c1600.orders import agent_actions            # once a year rule-driven houses may seek a match for a son
-            agent_actions.rule_house_probanzas(self, t)     # a doubted house of clean blood has it proved
-            agent_actions.rule_house_marriages(self, t)
-        if self.messages.open:
-            from c1600.orders import agent_actions            # rule-driven houses answer what was offered to them, through the same gates
-            agent_actions.rule_house_answers(self, t)
-        if self.gremios.proposals or any(g.motion for g in self.gremios.gremios.values()):
-            from c1600.orders import agent_actions            # rule-driven houses answer through the same gates
-            agent_actions.rule_house_orders(self, t)
-        from c1600.orders import agent_actions                # the Cabildo sits: elections, motions, the Governor's veto
-        agent_actions.cabildo_step(self, t)
-        self.market.tasas = self.cabildo.tasas
-        if self.politics.loans or self.politics.gifts or self.petitions.open:
-            from c1600.orders import agent_actions            # rule creditors demand what is overdue; a rule Governor hears his docket
-            agent_actions.rule_house_debts(self, t)
-            agent_actions.rule_governor(self, t)
-        _obras.rule_turn(self, t)             # rule-driven houses repair and rebuild, through the same gates
-        _muralla.rule_turn(self, t)           # rule-driven builders bid for a cried stretch, through the same gates
+        self._open_the_turn(t)                    # the people's year, the sweeps, the rule houses, the Cabildo
         turn_log: dict = {
             "turn":           t,
             "events":         [],
@@ -1994,145 +1968,19 @@ class SimEngine:
             "governor":       {},
             "agents":         [],
         }
+        from c1600.orders import agent_actions                # bound in run_turn before the move; the same module
         agent_actions.abasto_turn(self, t, turn_log)   # the abasto's auctions close and are cried; rule makers bid (abasto.py)
 
-        # ── 0b. The royal depot buys construction materials for the Crown's
-        # reserve from the treasury: one budget a turn, never a house's own
-        # inputs or what its works need (what and why: depot_call_order).
-        depot_budget = max(0.0, self.governor.treasury * config.TOWN_DEPOT_TREASURY_SHARE)
-        depot_spent  = 0.0
-        for agent in depot_call_order(self.agents, t):
-            own_inputs = {g for b in (getattr(agent, "buildings", None) or [])
-                          for g in building_inputs(b)}
-            own_inputs |= {g for w in (getattr(agent, "open_works", None) or [])
-                           for g, q in w["needs"].items() if q > 0}
-            for good, regen in config.TOWN_DEPOT_GOODS.items():
-                if good in own_inputs:
-                    continue
-                qty = agent.inventory.get(good, 0.0)
-                if qty < 1.0:
-                    continue
-                # The depot's cap is the reserve's cap for this good (Town.depot_cap):
-                # Town.regenerate keeps what the depot bought, so nothing paid for is thrown away.
-                depot_cap = self.town.depot_cap(good)
-                space   = max(0.0, depot_cap - self.town.endowment.get(good, 0.0))
-                if space < 1.0:
-                    continue
-                buy_qty  = min(qty, space)
-                price    = self.market.get_price(good)
-                cost     = buy_qty * price
-                budget   = depot_budget - depot_spent
-                if cost > budget:
-                    buy_qty = max(0.0, budget / max(price, 0.01))
-                    cost    = buy_qty * price
-                if buy_qty < 0.5:
-                    continue
-                agent.inventory[good]           = qty - buy_qty
-                agent.gold                      += cost
-                agent.revenue_this_turn         = getattr(agent, "revenue_this_turn", 0) + cost
-                self.governor.treasury          -= cost
-                depot_spent                     += cost
-                self.town.depot_receive(good, buy_qty)          # into the reserve, the Crown's: never sold to houses
-                turn_log["events"].append({
-                    "name": "DEPOT",
-                    "description": (
-                        f"Depósito real: compró {buy_qty:.1f} {good} "
-                        f"de {agent.name} @ {price:.2f} PoE "
-                        f"(total {cost:.1f} PoE). Reserva: "
-                        f"{self.town.endowment[good]:.1f} unidades."
-                    ),
-                })
-        turn_log["depot"] = {"budget": round(depot_budget, 2), "spent": round(depot_spent, 2)}
+        self._royal_depot_buys(t, turn_log)       # 0b
 
-        # ── 1. Governor: observe + act ─────────────────────────────────
-        report = self.governor.health_check(
-            turn   = t,
-            agents = self.agents,
-            market = self.market,
-            town   = self.town,
-        )
-        if config.SITUADO_VIA_TREASURY:
-            self.governor.receive_situado(self.town.crown_pay())
-        gov_actions = self.governor.act(
-            report, self.town, directives=self.directives, market=self.market
-        )
-        if gov_actions:
-            for ga in gov_actions:
-                turn_log["events"].append({"name": "CROWN", "description": ga})
+        self._governor_acts(t, turn_log)          # 1
 
-        # ── 2. Draw world event ────────────────────────────────────────
-        new_event = draw_event(self.rng)
-        if new_event:
-            self.active_events.append(new_event)
-            turn_log["events"].append({
-                "name":        new_event.name,
-                "description": new_event.description,
-            })
-            # Apply one-time penalties (price shocks, gold fines)
-            # Governor guards spending moderates crime-related penalties.
-            _gold_pre = sum(a.gold for a in self.agents)
-            penalty_log = apply_penalties(
-                new_event, self.market, self.agents, self.rng,
-                governor=self.governor,
-            )
-            ledger.outside(ledger.EXTERIOR, sum(a.gold for a in self.agents) - _gold_pre, "event losses")
-            for pl in penalty_log:
-                turn_log["events"].append({"name": "PENALTY", "description": pl})
-        for cal_event in ([] if self.slow_clock_held else calendar_events(t, self.rng)):   # Holy Week, the fleet: by the year
-            self.active_events.append(cal_event)
-            turn_log["events"].append({"name": cal_event.name, "description": cal_event.description})
-        self._fleet_people(t, turn_log)                          # the fleet's people land or sail (E42)
-        if self.prologue: _prologo.step(self, t, turn_log)      # the prologue's news on its date, and the stores it moves
-
-        import_event = handle_import_arrival(
-            self.market,
-            t,
-            self.rng,
-            trade_policy=self.directives.trade_policy,
-            allowed_goods=self.goods_allowed,
-        )
-        if import_event:
-            self.active_events.append(import_event)
-            turn_log["events"].append({
-                "name":        import_event.name,
-                "description": import_event.description,
-            })
+        self._world_events(t, turn_log)           # 2: the turn's event, the calendar, the fleet's people, the prologue, imports
 
         # ── 3. Aggregate active-event modifiers ────────────────────────
         mods = aggregate_mods(self.active_events)
 
-        # ── 4. Town regenerates ────────────────────────────────────────
-        # cotton_mult comes from world events only.
-        # Housing is managed by the Governor's build fund (governor.act()).
-        self.town.regenerate(
-            cotton_mult              = mods["cotton_regen_mult"],
-            sanitation_effectiveness = self.governor.sanitation_effectiveness,
-        )
-        if self.goods_allowed is not None:   # era scenario: no reserve of later goods
-            for _g in self.town.endowment:
-                if _g not in self.goods_allowed:
-                    self.town.endowment[_g] = 0.0
-
-        # ── 5. Labour pool ─────────────────────────────────────────────
-        # Governor sanitation spending boosts base labour pool before events.
-        self.town.apply_labour_modifier(
-            labour_mult              = mods["labour_mult"],
-            sanitation_effectiveness = self.governor.sanitation_effectiveness,
-        )
-
-        # ── 5b. Storage decay ──────────────────────────────────────────
-        # Applied BEFORE agents plan so they observe already-decayed stock
-        # when evaluating planting, hiring, and purchase decisions.
-        # Open-air inventories decay at full RESOURCE_DECAY_RATES.
-        # Bodega-stored goods decay at BODEGA_DECAY_DISCOUNT × rate.
-        if config.STORAGE_DECAY_ENABLED:
-            # All agents (Casa or Merchant) decay their own open-air inventory.
-            for _agent in self.agents:
-                _agent.apply_storage_decay()
-            # Bodega Buildings decay tenant goods separately (discounted rate).
-            for _bodega in self.bodegas:
-                _bodega.apply_decay()
-        _agua.turn(self, t)                                      # 5c. the season and the year's rain reach the cisterns (agua.py)
+        self._town_regenerates(t, mods)           # 4, 5, 5b, 5c
 
         # ── 6-9. Agent decisions ───────────────────────────────────────
         solvent_agents = [a for a in self.agents if not a.bankrupt]
@@ -2942,6 +2790,183 @@ class SimEngine:
             self._print_turn(turn_log)
 
         return turn_log
+
+
+
+    # ── The turn's steps, in the order run_turn calls them (docs/project/PARTITION_PLAN.md, phase 5) ──
+
+    def _open_the_turn(self, t: int) -> None:
+        """Before the turn log: the people's year, the sweeps (guilds, petitions, letters, news), the rule-driven houses' answers, the Cabildo's sitting, debts and the Governor's docket, the rule builders."""
+        self.people.ensure(self.agents, t)
+        self._age_the_people(t)                   # once a year: ageing, deaths, births; held in a prologue (N12)
+        self.people.resolve_probanzas(t)          # proofs of limpieza that are due are read (S1)
+        self._draw_characters(t)                  # each head's traits and want, drawn once per person (character.py)
+        self.gremios.sweep(self.agents, t)
+        self.petitions.sweep({a.name for a in self.agents if not a.bankrupt} | {"El Cabildo"}, t)
+        self.messages.sweep({a.name for a in self.agents if not a.bankrupt} | {"El Gobernador"}, t)
+        self.intel.reveal(t)                          # news of what the books held arrives, as it did by ship
+        if t % max(1, config.TURNS_PER_YEAR) == 0 and not self.slow_clock_held:
+            from c1600.orders import agent_actions            # once a year rule-driven houses may seek a match for a son
+            agent_actions.rule_house_probanzas(self, t)     # a doubted house of clean blood has it proved
+            agent_actions.rule_house_marriages(self, t)
+        if self.messages.open:
+            from c1600.orders import agent_actions            # rule-driven houses answer what was offered to them, through the same gates
+            agent_actions.rule_house_answers(self, t)
+        if self.gremios.proposals or any(g.motion for g in self.gremios.gremios.values()):
+            from c1600.orders import agent_actions            # rule-driven houses answer through the same gates
+            agent_actions.rule_house_orders(self, t)
+        from c1600.orders import agent_actions                # the Cabildo sits: elections, motions, the Governor's veto
+        agent_actions.cabildo_step(self, t)
+        self.market.tasas = self.cabildo.tasas
+        if self.politics.loans or self.politics.gifts or self.petitions.open:
+            from c1600.orders import agent_actions            # rule creditors demand what is overdue; a rule Governor hears his docket
+            agent_actions.rule_house_debts(self, t)
+            agent_actions.rule_governor(self, t)
+        _obras.rule_turn(self, t)             # rule-driven houses repair and rebuild, through the same gates
+        _muralla.rule_turn(self, t)           # rule-driven builders bid for a cried stretch, through the same gates
+
+    def _royal_depot_buys(self, t: int, turn_log: dict) -> None:
+        """Step 0b: the royal depot buys construction materials for the Crown's reserve, from the treasury."""
+        # ── 0b. The royal depot buys construction materials for the Crown's
+        # reserve from the treasury: one budget a turn, never a house's own
+        # inputs or what its works need (what and why: depot_call_order).
+        depot_budget = max(0.0, self.governor.treasury * config.TOWN_DEPOT_TREASURY_SHARE)
+        depot_spent  = 0.0
+        for agent in depot_call_order(self.agents, t):
+            own_inputs = {g for b in (getattr(agent, "buildings", None) or [])
+                          for g in building_inputs(b)}
+            own_inputs |= {g for w in (getattr(agent, "open_works", None) or [])
+                           for g, q in w["needs"].items() if q > 0}
+            for good, regen in config.TOWN_DEPOT_GOODS.items():
+                if good in own_inputs:
+                    continue
+                qty = agent.inventory.get(good, 0.0)
+                if qty < 1.0:
+                    continue
+                # The depot's cap is the reserve's cap for this good (Town.depot_cap):
+                # Town.regenerate keeps what the depot bought, so nothing paid for is thrown away.
+                depot_cap = self.town.depot_cap(good)
+                space   = max(0.0, depot_cap - self.town.endowment.get(good, 0.0))
+                if space < 1.0:
+                    continue
+                buy_qty  = min(qty, space)
+                price    = self.market.get_price(good)
+                cost     = buy_qty * price
+                budget   = depot_budget - depot_spent
+                if cost > budget:
+                    buy_qty = max(0.0, budget / max(price, 0.01))
+                    cost    = buy_qty * price
+                if buy_qty < 0.5:
+                    continue
+                agent.inventory[good]           = qty - buy_qty
+                agent.gold                      += cost
+                agent.revenue_this_turn         = getattr(agent, "revenue_this_turn", 0) + cost
+                self.governor.treasury          -= cost
+                depot_spent                     += cost
+                self.town.depot_receive(good, buy_qty)          # into the reserve, the Crown's: never sold to houses
+                turn_log["events"].append({
+                    "name": "DEPOT",
+                    "description": (
+                        f"Depósito real: compró {buy_qty:.1f} {good} "
+                        f"de {agent.name} @ {price:.2f} PoE "
+                        f"(total {cost:.1f} PoE). Reserva: "
+                        f"{self.town.endowment[good]:.1f} unidades."
+                    ),
+                })
+        turn_log["depot"] = {"budget": round(depot_budget, 2), "spent": round(depot_spent, 2)}
+
+    def _governor_acts(self, t: int, turn_log: dict) -> None:
+        """Step 1: the Governor's health check (of the economy), the situado, and what he does."""
+        # ── 1. Governor: observe + act ─────────────────────────────────
+        report = self.governor.health_check(
+            turn   = t,
+            agents = self.agents,
+            market = self.market,
+            town   = self.town,
+        )
+        if config.SITUADO_VIA_TREASURY:
+            self.governor.receive_situado(self.town.crown_pay())
+        gov_actions = self.governor.act(
+            report, self.town, directives=self.directives, market=self.market
+        )
+        if gov_actions:
+            for ga in gov_actions:
+                turn_log["events"].append({"name": "CROWN", "description": ga})
+
+    def _world_events(self, t: int, turn_log: dict) -> None:
+        """Step 2: a world event is drawn, the calendar's events, the fleet's people land or sail, the prologue's news, an import arrives."""
+        # ── 2. Draw world event ────────────────────────────────────────
+        new_event = draw_event(self.rng)
+        if new_event:
+            self.active_events.append(new_event)
+            turn_log["events"].append({
+                "name":        new_event.name,
+                "description": new_event.description,
+            })
+            # Apply one-time penalties (price shocks, gold fines)
+            # Governor guards spending moderates crime-related penalties.
+            _gold_pre = sum(a.gold for a in self.agents)
+            penalty_log = apply_penalties(
+                new_event, self.market, self.agents, self.rng,
+                governor=self.governor,
+            )
+            ledger.outside(ledger.EXTERIOR, sum(a.gold for a in self.agents) - _gold_pre, "event losses")
+            for pl in penalty_log:
+                turn_log["events"].append({"name": "PENALTY", "description": pl})
+        for cal_event in ([] if self.slow_clock_held else calendar_events(t, self.rng)):   # Holy Week, the fleet: by the year
+            self.active_events.append(cal_event)
+            turn_log["events"].append({"name": cal_event.name, "description": cal_event.description})
+        self._fleet_people(t, turn_log)                          # the fleet's people land or sail (E42)
+        if self.prologue: _prologo.step(self, t, turn_log)      # the prologue's news on its date, and the stores it moves
+
+        import_event = handle_import_arrival(
+            self.market,
+            t,
+            self.rng,
+            trade_policy=self.directives.trade_policy,
+            allowed_goods=self.goods_allowed,
+        )
+        if import_event:
+            self.active_events.append(import_event)
+            turn_log["events"].append({
+                "name":        import_event.name,
+                "description": import_event.description,
+            })
+
+    def _town_regenerates(self, t: int, mods: dict) -> None:
+        """Steps 4 to 5c: the town's reserve regenerates, the labour pool, storage decay, the season's rain reaches the cisterns."""
+        # ── 4. Town regenerates ────────────────────────────────────────
+        # cotton_mult comes from world events only.
+        # Housing is managed by the Governor's build fund (governor.act()).
+        self.town.regenerate(
+            cotton_mult              = mods["cotton_regen_mult"],
+            sanitation_effectiveness = self.governor.sanitation_effectiveness,
+        )
+        if self.goods_allowed is not None:   # era scenario: no reserve of later goods
+            for _g in self.town.endowment:
+                if _g not in self.goods_allowed:
+                    self.town.endowment[_g] = 0.0
+
+        # ── 5. Labour pool ─────────────────────────────────────────────
+        # Governor sanitation spending boosts base labour pool before events.
+        self.town.apply_labour_modifier(
+            labour_mult              = mods["labour_mult"],
+            sanitation_effectiveness = self.governor.sanitation_effectiveness,
+        )
+
+        # ── 5b. Storage decay ──────────────────────────────────────────
+        # Applied BEFORE agents plan so they observe already-decayed stock
+        # when evaluating planting, hiring, and purchase decisions.
+        # Open-air inventories decay at full RESOURCE_DECAY_RATES.
+        # Bodega-stored goods decay at BODEGA_DECAY_DISCOUNT × rate.
+        if config.STORAGE_DECAY_ENABLED:
+            # All agents (Casa or Merchant) decay their own open-air inventory.
+            for _agent in self.agents:
+                _agent.apply_storage_decay()
+            # Bodega Buildings decay tenant goods separately (discounted rate).
+            for _bodega in self.bodegas:
+                _bodega.apply_decay()
+        _agua.turn(self, t)                                      # 5c. the season and the year's rain reach the cisterns (agua.py)
 
     def _process_bodega_deposits(self, solvent_agents: list) -> None:
         """

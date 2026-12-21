@@ -78,11 +78,12 @@ def test_governors_are_fictional():                                          # F
 
 def test_run_turn_is_no_longer_than_before_the_contracts_slice():           # K10; QA 2026-12-04, finding 9
     """New work goes into its module (obras, muralla, town), not into engine.run_turn: it may not
-    grow past its length at 48a3ef4, 1,016 lines counted by the parser."""
+    grow past its length at 48a3ef4, 1,016 lines counted by the parser. Phase 5 of PARTITION_PLAN.md cuts it into
+    named methods, and the bound follows each cut down (2026-12-21: 844)."""
     import ast
     src = open(os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "c1600/sim/engine.py"), encoding="utf-8").read()
     fn = next(n for n in ast.walk(ast.parse(src)) if isinstance(n, ast.FunctionDef) and n.name == "run_turn")
-    assert fn.end_lineno - fn.lineno + 1 <= 1016
+    assert fn.end_lineno - fn.lineno + 1 <= 844
 
 
 def test_code_names_the_branch_of_a_document_it_cites_from_another_branch():   # definitions note 10, 2026-12-04
