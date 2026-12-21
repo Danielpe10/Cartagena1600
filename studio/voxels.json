@@ -1449,7 +1449,8 @@
         "mill:fish": {
           "wall": "plaster",
           "floor": "sand",
-          "setting": "yard"
+          "setting": "yard",
+          "water": true
         },
         "workshop:fish": {
           "wall": "soot",
@@ -1490,6 +1491,18 @@
         },
         "mill:timber": {
           "setting": "shed",
+          "floor": "earth"
+        },
+        "mill:cacao": {
+          "wall": "plaster",
+          "floor": "plank"
+        },
+        "mill:gold": {
+          "wall": "plaster",
+          "floor": "earth"
+        },
+        "mill:iron": {
+          "wall": "plaster",
           "floor": "earth"
         }
       },
@@ -1831,6 +1844,36 @@
           "roof": "#a8884e"
         },
         "note": "A works' setting by kinds.<type:chain>.setting: room (default), yard or shed."
+      },
+      "trade": {
+        "leaf_green": "#5f8a3a",
+        "leaf_yellow": "#b89a3a",
+        "leaf_brown": "#7a5228",
+        "beans": "#7a4a2e",
+        "beans_dark": "#3f2a1e",
+        "paste": "#4a2c1c",
+        "stone": "#a8a29a",
+        "stone_light": "#c8c2b8",
+        "dark": "#2a1a12",
+        "mould": "#d8c8a8",
+        "dough": "#efe3c8",
+        "salt": "#f2efe6",
+        "lard": "#f0ead8",
+        "water": "#5f8fa0",
+        "brine": "#8fa8ae",
+        "fish_split": "#d8ccc4",
+        "fish_fresh": "#8a9aa4",
+        "fish_smoked": "#8a6a3a",
+        "smoke": "#d6d2cc",
+        "ash": "#6a645c",
+        "saw": "#c8ccd0",
+        "raw_clay": "#c9a878",
+        "coral": "#d8a89a",
+        "lime": "#f2f0ea",
+        "leather": "#6a4a32",
+        "gold_melt": "#f0c040",
+        "wicker": "#a8844a",
+        "note": "The food and works rooms' own things (concept_rooms_food, concept_rooms_works)."
       }
     }
   },
