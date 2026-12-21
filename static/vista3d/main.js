@@ -1198,10 +1198,14 @@ function unfinishedTop(L, u0, v0, u1, v1, sh, col, P, inner) {             // pl
   const cu = (u0 + u1) / 2, cv = (v0 + v1) / 2, t = B * 0.5, hb = Math.max(4 * B, snapB((u1 - u0) * 0.9)), y = sh, S = VOX.props.scaffold;   // inner: the side ('v0' or 'v1') that stands against the nave
   L.put(u0, v0, u1, v0 + t, y, y + hb, col); L.put(u0, v1 - t, u1, v1, y, y + hb, col); L.put(u0, v0, u0 + t, v1, y, y + hb, col); L.put(u1 - t, v0, u1, v1, y, y + hb, col);
   L.put(u0 + t, v0 + t, u1 - t, v1 - t, y, y + 0.03, P.dark);       // the floor of the bell stage, seen from above, in shadow
-  const ow = Math.max(B, snapB((u1 - u0) * 0.22)), a = y + B, b = Math.max(a + 1.5 * B, y + hb - 2.5 * B), T = P.trim || col;
-  const arch = (put, c, ring) => {                                  // one wide round-headed arch a face, as the concept's bell stage (Daniel, 2026-12-21: "tower arches"): the opening, its head in two steps, a stone ring round it on the faces the eye sees
-    if (ring) put(c - ow - B * 0.25, c + ow + B * 0.25, 0, 0.03, a - B * 0.25, b + 1.25 * B, T, -0.03);
-    put(c - ow, c + ow, 0.03, 0.05, a, b, P.dark); put(c - ow * 0.7, c + ow * 0.7, 0.03, 0.05, b, b + B * 0.5, P.dark); put(c - ow * 0.35, c + ow * 0.35, 0.03, 0.05, b + B * 0.5, b + B, P.dark);
+  const ow = Math.max(B, snapB((u1 - u0) * 0.22)), ns = Math.max(2, Math.round(ow / (B * 0.5))), a = y + B, b = Math.max(a + 1.5 * B, y + hb - ns * B * 0.5 - B), T = P.trim || col;
+  const hws = Array.from({ length: ns }, (_, i) => ow * Math.sqrt(1 - ((i + 0.5) / ns) ** 2));   // the head: a half-block course a step, each as wide as a round arch is at that height
+  const arch = (put, c, ring) => {                                  // one wide round-headed arch a face, as the concept's bell stage (Daniel, 2026-12-21: "tower arches"); on the faces the eye sees a stone band follows the opening (QA recheck R1: a stepped point in a square board read as a keyhole)
+    if (ring) {
+      put(c - ow - B * 0.5, c - ow, 0, 0.03, a - B * 0.25, b, T, -0.03); put(c + ow, c + ow + B * 0.5, 0, 0.03, a - B * 0.25, b, T, -0.03);
+      hws.forEach((hw, i) => put(c - hw - B * 0.5, c + hw + B * 0.5, 0, 0.03, b + i * B * 0.5, b + (i + 2) * B * 0.5, T, -0.03));
+    }
+    put(c - ow, c + ow, 0.03, 0.05, a, b, P.dark); hws.forEach((hw, i) => put(c - hw, c + hw, 0.03, 0.05, b + i * B * 0.5, b + (i + 1) * B * 0.5, P.dark));
   };
   arch((s0, s1, d0, d1, y0, y1, c, j) => L.put(u1 + d0, s0, u1 + d1, s1, y0, y1, c, j), cv, true);
   arch((s0, s1, d0, d1, y0, y1, c, j) => L.put(s0, v1 + d0, s1, v1 + d1, y0, y1, c, j), cu, true);
