@@ -15,7 +15,7 @@ flask-cors==6.0.5
 pillow==13.0.0
 numpy==2.5.3
 
-# Caribbean map (maps.py); contextily and pyproj are optional, for the basemap only:
+# the Caribbean chart under the game page's fleets (c1600/map/maps.py, /caribbean_map):
 matplotlib==3.11.2
 
 # tests (python -m pytest tests -q) and the lint gate (ruff check .):

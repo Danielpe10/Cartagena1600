@@ -2219,7 +2219,14 @@ document.addEventListener('DOMContentLoaded', function() {
 // Draws fleet sprites and port markers onto #fleetCanvas using lat/lon → canvas
 // fractions returned by /api/fleets.
 
-let _fleetData = null;   // last fetched {fleets:[], ports:{}}
+let _fleetData = null;   // last fetched {fleets:[], ports:{}, extent:[lonMin, latMin, lonMax, latMax]}
+
+// Where a latitude and longitude fall on the chart, as fractions of its width and height: the chart's own frame,
+// from /api/fleets (c1600/map/maps.py draws the picture over the same one).
+function _chartXY(lat, lon) {
+  const e = (_fleetData && _fleetData.extent) || [-98, 6, -58, 27];
+  return [(lon - e[0]) / (e[2] - e[0]), (e[3] - lat) / (e[3] - e[1])];
+}
 
 async function _refreshFleets() {
   try {
@@ -2254,8 +2261,8 @@ function _drawFleetCanvas() {
     {lon:-84.5, lat:20.0, r:0.060, name:'Canal de Yucatán'},
   ];
   DANGER_ZONES.forEach(z => {
-    const zx = (z.lon + 98)/40 * W;
-    const zy = (27 - z.lat)/21 * H;
+    const [zxf, zyf] = _chartXY(z.lat, z.lon);
+    const zx = zxf * W, zy = zyf * H;
     const zr = z.r * Math.min(W, H);
     const dg = ctx.createRadialGradient(zx, zy, 0, zx, zy, zr);
     dg.addColorStop(0, 'rgba(200,30,30,0.25)');
@@ -2263,10 +2270,10 @@ function _drawFleetCanvas() {
     ctx.fillStyle = dg;
     ctx.beginPath(); ctx.arc(zx, zy, zr, 0, Math.PI*2); ctx.fill();
     // tiny skull label — white halo for readability on parchment
-    ctx.font = 'bold 8px monospace';
-    ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.lineWidth = 2.5;
+    ctx.font = 'italic 13px Georgia, serif';
+    ctx.strokeStyle = 'rgba(233,220,182,0.9)'; ctx.lineWidth = 3;
     ctx.strokeText('☠ ' + z.name, zx - 18, zy - zr*0.55);
-    ctx.fillStyle = 'rgba(180,30,30,0.85)';
+    ctx.fillStyle = 'rgba(139,26,26,0.9)';
     ctx.fillText('☠ ' + z.name, zx - 18, zy - zr*0.55);
   });
 
@@ -2314,10 +2321,18 @@ function _drawFleetCanvas() {
   const STATE_COL = {sailing:'#00e5ff', attacked:'#ff4444', in_port:'#aaaaaa'};
   const S = Math.max(1, Math.round(W/320));  // pixel unit — smaller ships, truer to map scale
 
+  // Fleets on one spot (ships just in or about to sail wait at a port) are drawn as one ship with a count.
+  const groups = new Map();
+  (fleets || []).forEach(f => {
+    const k = (+f.lat).toFixed(1) + ',' + (+f.lon).toFixed(1);
+    if (!groups.has(k)) groups.set(k, []);
+    groups.get(k).push(f);
+  });
   if (fleets) {
-    fleets.forEach(f => {
-      const xf = (f.lon + 98) / 40;
-      const yf = (27 - f.lat) / 21;
+    [...groups.values()].forEach(group => {
+      const f = group.find(g => g.state === 'attacked') || group[0];
+      const n = group.length;
+      const [xf, yf] = _chartXY(f.lat, f.lon);
       const px = xf * W, py = yf * H;
       const col = STATE_COL[f.state] || '#00e5ff';
 
@@ -2368,11 +2383,11 @@ function _drawFleetCanvas() {
 
       ctx.restore();
 
-      // Label (ship name + cargo) — white halo + dark text for parchment
-      ctx.font = '7px monospace';
-      ctx.strokeStyle = 'rgba(255,255,255,0.9)';
-      ctx.lineWidth = 2.5;
-      const lbl = f.merchant.split(' ')[0] + ' · ' + f.cargo_good;
+      // Label: the house and its cargo, or how many ships wait on that spot — in the chart's lettering
+      ctx.font = '12px Georgia, serif';
+      ctx.strokeStyle = 'rgba(233,220,182,0.92)';
+      ctx.lineWidth = 3;
+      const lbl = n > 1 ? n + ' naves' : f.merchant.replace(/^(El|La|Los|Las) /, '').split(' ')[0] + ' · ' + f.cargo_good;
       ctx.strokeText(lbl, px+S*5, py-S);
       ctx.fillStyle = '#1a0800';
       ctx.fillText(lbl, px+S*5, py-S);
@@ -2408,22 +2423,22 @@ function _drawFleetCanvas() {
     ctx.lineTo(isCardinal ?  4 :  2, -(isCardinal ? crR*0.38 : crR*0.28));
     ctx.closePath();
     // North point is red, rest gold
-    ctx.fillStyle = (i===0) ? '#e74c3c' : 'rgba(255,214,0,0.75)';
+    ctx.fillStyle = (i===0) ? '#8b1a1a' : (isCardinal ? 'rgba(74,47,31,0.8)' : 'rgba(184,134,43,0.85)');
     ctx.fill();
     ctx.restore();
   }
   // Centre circle
   ctx.beginPath(); ctx.arc(0,0,4,0,Math.PI*2);
-  ctx.fillStyle='#1a0a00'; ctx.fill();
+  ctx.fillStyle='#4a2f1f'; ctx.fill();
   ctx.beginPath(); ctx.arc(0,0,2,0,Math.PI*2);
-  ctx.fillStyle='#ffd600'; ctx.fill();
+  ctx.fillStyle='#b8862b'; ctx.fill();
   // Cardinal labels
   const DIRS=[['N',0],['E',90],['S',180],['O',270]];
-  ctx.font='bold 7px monospace'; ctx.textAlign='center';
+  ctx.font='bold 10px Georgia, serif'; ctx.textAlign='center';
   DIRS.forEach(([l,deg]) => {
     ctx.save();
     ctx.rotate(deg*Math.PI/180);
-    ctx.fillStyle = (l==='N') ? '#e74c3c' : 'rgba(255,214,0,0.9)';
+    ctx.fillStyle = (l==='N') ? '#8b1a1a' : 'rgba(74,47,31,0.85)';
     ctx.fillText(l, 0, -(crR+10));
     ctx.restore();
   });
@@ -2431,36 +2446,22 @@ function _drawFleetCanvas() {
 
   // ── 9. Fleet legend only (title already on the /caribbean_map background) ──
   // Draw the fleet status legend in the bottom-left corner only.
-  ctx.font='7px monospace';
   ctx.textAlign='left';
-  ctx.strokeStyle='rgba(255,255,255,0.85)'; ctx.lineWidth=2.5;
-  ctx.strokeText('⛵ navegando  ☠ zona pirata  🔴 bajo ataque', 6, H-6);
-  ctx.fillStyle='rgba(60,30,10,0.75)';
-  ctx.fillText('⛵ navegando  ☠ zona pirata  🔴 bajo ataque', 6, H-6);
 
   const legEl = document.getElementById('fleetLegend');
   if (legEl && fleets) {
     const sailing  = fleets.filter(f => f.state === 'sailing').length;
     const attacked = fleets.filter(f => f.state === 'attacked').length;
-    legEl.textContent = `⛵ ${fleets.length} flotas (${sailing} navegando${attacked?' · '+attacked+' bajo ataque':''})`;
+    legEl.textContent = `⛵ ${fleets.length} flotas (${sailing} navegando${attacked?' · '+attacked+' bajo ataque':''}) · ☠ zona de piratas`;
   }
 }
 
-// Refresh fleet overlay each time the Mapa tab becomes visible
+// Redraw the fleet overlay whenever the Mapa panel changes size, its tab opening included: a canvas drawn while the
+// panel is hidden takes a default size and would be stretched (the turn's update draws it whether or not it shows).
 document.addEventListener('DOMContentLoaded', function() {
-  const mapaTab = document.querySelector('[data-panel="panelMapa"]');
-  if (mapaTab) {
-    mapaTab.addEventListener('click', () => {
-      setTimeout(_refreshFleets, 100);  // let panel resize first
-    });
-  }
-  // Also refresh after each turn advance
-  const _origAdvance = window.advanceTurn;
-  if (typeof _origAdvance === 'function') {
-    window.advanceTurn = async function() {
-      await _origAdvance();
-      _refreshFleets();
-    };
+  const panel = document.getElementById('panelMapa');
+  if (panel && window.ResizeObserver) {
+    new ResizeObserver(() => { if (panel.clientWidth > 0) _drawFleetCanvas(); }).observe(panel);
   }
 });
 
