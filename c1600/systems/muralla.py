@@ -376,11 +376,13 @@ class Muralla:
         due.sort(key=lambda s: int(s.get("mended") or s.get("built") or turn))
         p = repair_plan()
         cost = obras.cost(p, _price_fn(sim))
+        opened = 0
         for s in due:
             if len(repairs) >= int(config.MURALLA_REPAIR_MAX_OPEN):
                 break
-            if float(sim.governor.treasury) < cost + float(config.MURALLA_TREASURY_FLOOR):
-                break
+            if float(sim.governor.treasury) < cost * (opened + 1) + float(config.MURALLA_TREASURY_FLOOR):
+                break                                     # every repair opened this turn counted (QA round 2, finding 3)
+            opened += 1
             lz = Lienzo(s["n"])
             lz.condition = "worn"
             work = sim.obras.open(self.crown, lz, "public", "stone", turn, mode="administracion", p=p)

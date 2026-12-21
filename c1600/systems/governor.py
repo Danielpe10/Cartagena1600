@@ -1066,14 +1066,16 @@ class Governor:
             town.housing_capacity = int(town.housing_capacity) - lost
             own = max(0.0, cap - sum(float(s["capacity"]) for s in self.built_structures))
             from_built = max(0.0, lost - own)
+            kept = []
             for s in self.built_structures:                       # past the town's own houses: the oldest first
-                if from_built <= 0:
-                    break
                 take = min(float(s["capacity"]), from_built)
-                s["maintenance"] = float(s["maintenance"]) * (1.0 - take / max(1e-9, float(s["capacity"])))
-                s["capacity"] = float(s["capacity"]) - take
-                from_built -= take
-            self.built_structures = [s for s in self.built_structures if float(s["capacity"]) > 0.5]
+                if take > 0:                                      # a new record: the logs already written keep theirs
+                    s = dict(s, capacity=float(s["capacity"]) - take,
+                             maintenance=float(s["maintenance"]) * (1.0 - take / max(1e-9, float(s["capacity"]))))
+                    from_built -= take
+                if float(s["capacity"]) > 0.5:
+                    kept.append(s)
+            self.built_structures = kept
             actions.append(f"Viviendas sin reparar por falta de materiales: se pierden {lost} plazas.")
 
     def effective_piracy_risk(self, base_risk: float) -> float:

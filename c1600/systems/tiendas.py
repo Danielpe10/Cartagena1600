@@ -7,14 +7,14 @@ grows, and pay for them from the high stratum's purse.
 
 Each turn, after the market:
   * the town wants one shop for config.TIENDAS_PEOPLE_PER_SHOP people; while it has fewer,
-    up to TIENDAS_NEW_PER_TURN new ones are started;
+    TIENDAS_NEW_PER_TURN are under way at once, and one is begun only when no repair is owed;
   * the standing shops want TIENDAS_WEAR_RATE of a shop's bill a turn in repairs (owed,
     and carried until paid); past TIENDAS_RUIN_BACKLOG bills owed, a shop falls to ruin;
   * the materials (config.TIENDAS_BILL) are bought from what the market left unsold, cheapest
-    first at the sellers' asks, paid to the sellers from the high purse, at most
-    TIENDAS_PURSE_SHARE of the purse in a turn; a new shop stands when its whole bill is in,
-    and its builders (TIENDAS_LABOUR, a share of it for repairs) are paid to the
-    construction stratum. Money moves inside the city.
+    first at the sellers' asks, paid to the sellers from the high purse; materials and builders'
+    pay together take at most TIENDAS_PURSE_SHARE of the purse in a turn. The repairs come first;
+    a new shop stands when its whole bill is in and its builders (TIENDAS_LABOUR, a share of it
+    for repairs) can be paid, to the construction stratum. Money moves inside the city.
 The town starts with its share of shops standing. State lives on the engine (sim.tiendas).
 """
 from __future__ import annotations
@@ -108,28 +108,31 @@ def step(sim: Any, t: int, turn_log: dict) -> None:
     target = int(float(town.population) // max(1, int(config.TIENDAS_PEOPLE_PER_SHOP)))
     bk.building = max(0, min(target - bk.shops, max(bk.building, int(config.TIENDAS_NEW_PER_TURN))))   # a few under way at once
     bk.owed += bk.shops * float(config.TIENDAS_WEAR_RATE)
-    # what is wanted: the repairs owed, then the new shops, less what is in store
-    want = {g: max(0.0, q - bk.store.get(g, 0.0)) for g, q in _bill(bk.owed + bk.building).items()}
-    # The turn's budget, materials and builders' pay together: a share of the purse (QA F4).
+    # The turn's budget, materials and builders' pay together: a share of the purse (QA F4). The repairs
+    # owed come first, their materials and their builders; a new shop is begun only when no repair is
+    # owed, so new building never takes the materials the standing shops need (QA round 2, finding 1).
     budget = max(0.0, float(town.strata_gold.get("high", 0.0))) * float(config.TIENDAS_PURSE_SHARE)
     pay = float(config.TIENDAS_LABOUR)
-    reserve = min(budget, pay * (bk.owed + bk.building))            # kept back for the builders
     records: List[dict] = []
-    spent = _buy(sim, t, want, budget - reserve, records) if any(q > 1e-6 for q in want.values()) else 0.0
-    left = budget - spent
-    labour = 0.0
-    if bk.owed > 0 and pay * bk.owed <= left + 1e-9 and _use(bk, bk.owed):   # the repairs first, their builders paid
-        labour += pay * bk.owed
-        left -= pay * bk.owed
-        bk.owed = 0.0
+    spent = labour = 0.0
     stood = 0
-    while bk.building > 0 and pay <= left + 1e-9 and _use(bk, 1.0):          # a shop stands when its builders are paid
-        bk.building -= 1
-        bk.shops += 1
-        bk.built += 1
-        stood += 1
-        labour += pay
-        left -= pay
+    if bk.owed > 0:
+        want = {g: max(0.0, q - bk.store.get(g, 0.0)) for g, q in _bill(bk.owed).items()}
+        if any(q > 1e-6 for q in want.values()):
+            spent += _buy(sim, t, want, max(0.0, budget - pay * bk.owed), records)      # the builders' pay kept back
+        if pay * bk.owed <= budget - spent + 1e-9 and _use(bk, bk.owed):
+            labour += pay * bk.owed
+            bk.owed = 0.0
+    if bk.owed <= 1e-9 and bk.building > 0:
+        want = {g: max(0.0, q - bk.store.get(g, 0.0)) for g, q in _bill(1.0).items()}
+        if any(q > 1e-6 for q in want.values()):
+            spent += _buy(sim, t, want, max(0.0, budget - spent - labour - pay), records)
+        if pay <= budget - spent - labour + 1e-9 and _use(bk, 1.0):                   # it stands when its builders are paid
+            bk.building -= 1
+            bk.shops += 1
+            bk.built += 1
+            stood += 1
+            labour += pay
     if spent + labour > 0:
         town.strata_gold["high"] = float(town.strata_gold.get("high", 0.0)) - spent - labour
     if labour > 0:

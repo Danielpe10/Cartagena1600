@@ -104,6 +104,42 @@ def test_past_the_towns_own_houses_the_governors_buildings_are_lost(world):
     assert g.built_structures[0]["maintenance"] == pytest.approx(10.0 * (1_000.0 - lost) / 1_000.0)
 
 
+def test_the_governor_mends_before_he_builds(monkeypatch):
+    """The depot holds one Casas Comunes' bill: the repairs take their share first, so the build waits
+    and nothing is lost. Built after, or not at all, the house would go up (QA round 2, finding 2)."""
+    from c1600.buildings import housing
+    monkeypatch.setattr(housing, "HOUSING_TIERS", [BILL])
+    with golden.clean_room():
+        e = SimEngine(seed=1700, verbose=False)
+        e.town.population = e.town.housing_capacity                  # it wants housing
+        e.governor.housing_build_fund = BILL.construction_cost
+        e.governor.built_structures, e.governor._ruin_owed = [], 0.0
+        for g in config.TOWN_DEPOT_GOODS:
+            e.town.endowment[g] = float(BILL.materials.get(g, 0.0))
+        cap = e.town.housing_capacity
+        report = e.governor.health_check(turn=1, agents=e.agents, market=e.market, town=e.town)
+        e.governor.act(report, e.town, directives=e.directives, market=e.market)
+        assert e.governor.housing_repairs                            # the wear ran, inside act
+        assert e.town.housing_capacity == cap                        # mended whole; the build waits
+
+
+def test_no_more_housing_is_lost_than_stands(world):
+    g = world.governor
+    g.built_structures, g._ruin_owed = [], 50.0
+    world.town.housing_capacity, world.town.endowment = 10, {}
+    g._housing_wear(world.town, [])
+    assert world.town.housing_capacity == 0
+
+
+def test_a_lost_building_is_a_new_record_and_the_old_one_is_left_alone(world):
+    g, tier = world.governor, HOUSING_TIERS[0]
+    old = {"tier": tier.name, "capacity": 1_000.0, "maintenance": 10.0}
+    g.built_structures, g._ruin_owed = [old], 0.0
+    world.town.housing_capacity, world.town.endowment = 1_000, {}
+    g._housing_wear(world.town, [])
+    assert old["capacity"] == 1_000.0 and g.built_structures[0] is not old
+
+
 # ── E73: the shops ──────────────────────────────────────────────────────────
 
 def _offers(e, qty=50.0, ask=3.0):
@@ -202,6 +238,50 @@ def test_the_purse_share_holds_materials_and_builders_together(world):
     assert 0 < out <= purse * config.TIENDAS_PURSE_SHARE + 1e-9
 
 
+def test_the_purse_share_binds_the_materials_too(world):
+    bk = world.tiendas
+    bk.shops, bk.owed, bk.store, bk.building = 0, 3.0, {}, 0          # three bills of repairs owed
+    world.town.population = 0
+    world.market.unsold = _offers(world, qty=1_000.0, ask=8.0)
+    world.town.strata_gold["high"] = 1_000.0
+    tiendas.step(world, world.turn, {"trades": [], "events": []})
+    out = 1_000.0 - world.town.strata_gold["high"]
+    assert 0 < out <= 1_000.0 * config.TIENDAS_PURSE_SHARE + 1e-9
+
+
+def test_the_materials_leave_the_builders_their_pay(world):
+    bk = world.tiendas
+    bk.shops, bk.owed, bk.store, bk.building = 0, 1.0, {}, 0
+    world.town.population = 0
+    world.market.unsold = _offers(world, qty=1_000.0, ask=8.0)
+    world.town.strata_gold["high"] = 200.0                            # a budget of 20, the builders 15
+    tl = {"trades": [], "events": []}
+    tiendas.step(world, world.turn, tl)
+    assert sum(t["qty"] * t["price"] for t in tl["trades"]) <= 200.0 * config.TIENDAS_PURSE_SHARE - config.TIENDAS_LABOUR + 1e-9
+
+
+def test_repairs_wait_while_their_builders_cannot_be_paid(world):
+    bk = world.tiendas
+    bk.shops, bk.owed, bk.building = 10, 2.0, 0
+    bk.store = {g: 100.0 for g in config.TIENDAS_BILL}               # the materials are in
+    world.town.population = 10 * config.TIENDAS_PEOPLE_PER_SHOP
+    world.market.unsold = []
+    world.town.strata_gold["high"] = 100.0                           # 10 for 2.1 repairs' builders at 15 each
+    tiendas.step(world, world.turn, {"trades": [], "events": []})
+    assert bk.owed > 2.0 and world.town.strata_gold["high"] == 100.0
+
+
+def test_no_new_shop_is_begun_while_repairs_are_owed(world):
+    bk = world.tiendas
+    bk.shops, bk.owed, bk.building = 10, 3.0, 1
+    bk.store = {g: float(q) for g, q in config.TIENDAS_BILL.items()}  # one new shop's bill, not the repairs'
+    world.town.population = 11 * config.TIENDAS_PEOPLE_PER_SHOP
+    world.market.unsold = []
+    world.town.strata_gold["high"] = 10_000.0
+    tiendas.step(world, world.turn, {"trades": [], "events": []})
+    assert bk.shops == 10 and bk.store == {g: float(q) for g, q in config.TIENDAS_BILL.items()}
+
+
 def test_no_shop_stands_with_its_builders_unpaid(world):
     bk = world.tiendas
     bk.shops, bk.owed, bk.building = 0, 0.0, 1
@@ -265,6 +345,14 @@ def test_no_more_than_a_few_repairs_at_once_the_most_overdue_first(world):
     m._repairs(world, world.turn, [])
     assert len(m.repairs) == config.MURALLA_REPAIR_MAX_OPEN
     assert {r["n"] for r in m.repairs} == {s["n"] for s in m.stretches[10 - config.MURALLA_REPAIR_MAX_OPEN:10]}
+
+
+def test_the_treasury_must_hold_every_repair_opened_in_a_turn(world):
+    m = _due(world, 3)
+    cost = muralla.obras.cost(muralla.repair_plan(), muralla._price_fn(world))
+    world.governor.treasury = float(config.MURALLA_TREASURY_FLOOR) + cost * 1.5
+    m._repairs(world, world.turn, [])
+    assert len(m.repairs) == 1
 
 
 def test_no_repair_is_opened_on_a_treasury_at_its_floor(world):
