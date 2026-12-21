@@ -1,6 +1,6 @@
 # Economy scorecard: estates
 
-2026-12-21 · commit `c4cd1c6` · scenario `cartagena_1600`, 1586 start, 200 turns, seeds 1700,42,7,11,99,123 · `python tools/econ_scorecard.py`
+2026-12-21 · commit `2ef9b1d` · scenario `cartagena_1600`, 1586 start, 200 turns, seeds 1700,42,7,11,99,123 · `python tools/econ_scorecard.py`
 
 | Target (WORKSTREAM_ECONOMY_REVIEW.md §5) | Threshold | Mean | Each seed |
 |---|---|---|---|
