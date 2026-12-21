@@ -166,6 +166,23 @@ def in_repo(path):
     return path if rel.startswith("..") or os.path.isabs(rel) else rel.replace(os.sep, "/")
 
 
+RECORDS = os.path.join(os.path.dirname(ROOT), "Cartagena1600-records")     # the sibling repository of records (ruling C16)
+
+
+def records_note(folder, records=None):
+    """What to do with a finished folder.  It is a record: it is kept in the sibling repository of records, at the
+    path it has here, and not in the game's (docs/PARTITION_PLAN.md, phase 4b).  A run that is not pushed there is on
+    one laptop only.  Names the folders as seen from the game's root, never this machine's."""
+    name = os.path.basename(records or RECORDS)
+    rel = in_repo(folder)
+    if not os.path.isdir(records or RECORDS):
+        return ("records folder not found (../{0}): this run is on this machine only. Clone {0} next to the game, "
+                "then copy {1} into its scriptoutputs/ and push.".format(name, rel))
+    return ("to keep this run, file it in the records and push:\n"
+            "  cp -r {1} ../{0}/scriptoutputs/ && cd ../{0} && git add scriptoutputs && "
+            "git commit -m \"bake-off {2}\" && git push".format(name, rel, os.path.basename(rel.rstrip("/\\"))))
+
+
 def command_for(c, args, stem, budget):
     return [sys.executable, os.path.join(ROOT, "tools", "agent_eval.py"), "--provider", c["provider"], "--model", c["model"],
             "--house", args.house, "--seeds", args.seeds, "--repeats", str(args.repeats), "--turns", str(args.turns),
@@ -398,6 +415,7 @@ def cmd_run(args):
     path = write_report(folder)
     failed = [n for n, ok in results.items() if not ok]
     print("\ncomparison: {}{}".format(path, "\nfailed: {}".format(", ".join(failed)) if failed else ""))
+    print(records_note(folder))
     return 1 if failed else 0
 
 

@@ -101,10 +101,10 @@ Both views read six routes: `/api/spectate/map`, `state`, `thoughts`, `step`, `v
 
 ## Phase 4b: records out of git
 
-1. A sibling repository, `Cartagena1600-records`, takes `docs/shots/`, `docs/archive/` images and the bake-off folders in `scriptoutputs/`.
+1. A sibling repository, `Cartagena1600-records`, takes `docs/shots/`, `docs/archive/` images and the bake-off folders in `scriptoutputs/`. **Created 2026-12-21, private** (Daniel, 2026-12-21). It holds the 456 files of the bake-offs of 14 to 17 December, byte for byte as on branch `bake-off` at `fce3bc0`, at the paths they had in the game; that branch is deleted. `docs/shots/` and `docs/archive/` have not moved: they wait for `vista-3d-camera`, which adds screenshots.
 2. The game repository keeps the score sheets (`eval_*.md`) and one summary page per bake-off, each naming where its record is.
 3. `.gitignore` drops the `!scriptoutputs/bakeoff_*/` exception. A guard test fails on a tracked file over 1 MB outside `static/`.
-4. **Two laptops.** Each laptop clones the records next to the game, so `../Cartagena1600-records` resolves on both. The records are optional: the game, the tests and CI never read them, and a tool that needs them says "records folder not found" when they are absent. Records are only added, in new dated folders, never edited. The bake-off tool ends by printing the commit-and-push command for the records, so a run is not left on one laptop.
+4. **Two laptops.** Each laptop clones the records next to the game, so `../Cartagena1600-records` resolves on both. The records are optional: the game, the tests and CI never read them, and a tool that needs them says "records folder not found" when they are absent. Records are only added, in new dated folders, never edited. The bake-off tool ends by printing the commit-and-push command for the records, so a run is not left on one laptop (built 2026-12-21: `bake_off.records_note`).
 5. History is not rewritten. The repository is public with open branches, and the 82 MB already in history is paid once per clone.
 
 ## Phase 3: documents by area
