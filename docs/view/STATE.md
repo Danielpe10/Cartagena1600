@@ -30,7 +30,7 @@ Rules that hold:
 - The views only read the simulation. They change nothing except by asking for the next turn (`studio/README.md`, "Hard rules").
 - The simulation does not use the map (`studio/README.md`, log of 2026-12-02). `city_map.py` stays 80 by 48; the picture is widened through `studio/world.json`. `c1600.map` and `c1600.server` are the top layer, "view" (`c1600/__init__.py`).
 - The city's look is data in `studio/world.json`, the art's look in `tools/art/style.json`, the 3D look in `studio/voxels.json`. Scripts write `voxels.json` whole (`docs/view/VISTA_PLAN.md`, rule 7).
-- The game page is `static/game.html` since 2026-12-21, plain HTML and JavaScript with single braces; `play_server.py` fills its `@@NAME@@` markers at import (`c1600/server/CLAUDE.md`). Before, it was an f-string in `play_server.py` with every brace doubled.
+- The game page is `static/game.html` since 2026-12-21, plain HTML and JavaScript with single braces; `play_server.py` fills its `@@NAME@@` markers at import (`c1600/server/CLAUDE.md`). Its styles and script are `static/game.css` and `static/game.js`. Before, it was an f-string in `play_server.py` with every brace doubled.
 - Large edits to `play_server.py` have truncated it before. Make small edits and check that the file still parses.
 - The gates of `tools/art/art.py`: nothing is generated from an unapproved parent (`emit` refuses); a sheet is recorded, packed and checked (object count, nothing cut off, a flat magenta frame), then approved by Daniel; `publish` copies only approved sheets (`studio/README.md`, "Gates").
 - Looks are approved only by Daniel, from a live look. Review agents report and never fix (`docs/view/VISTA_PLAN.md`, rules 8 to 10).
