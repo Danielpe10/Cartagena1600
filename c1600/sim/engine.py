@@ -2380,7 +2380,10 @@ class SimEngine:
                 if m_agent and not getattr(m_agent, "bankrupt", False):
                     lost_ships = attack.get("ships_lost", 0)
                     if lost_ships > 0:
-                        m_agent.ships_owned = max(0, getattr(m_agent, "ships_owned", 1) - lost_ships)
+                        if hasattr(m_agent, "lose_ships"):        # fewer slots; none left, no trade (E66)
+                            m_agent.lose_ships(lost_ships)
+                        else:
+                            m_agent.ships_owned = max(0, getattr(m_agent, "ships_owned", 1) - lost_ships)
                 # Debit treasury_cost (ransom) from Governor treasury
                 t_cost = attack.get("treasury_cost", 0.0)
                 if t_cost > 0.0:

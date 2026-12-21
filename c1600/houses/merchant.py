@@ -228,6 +228,28 @@ class Merchant(Agent):
         return (f"{self.name}: compró nave #{next_n} "
                 f"(-{cost:.0f} PoE, flota={self.ships_owned} naves)")
 
+    def lose_ships(self, n: int) -> None:
+        """Pirates took `n` ships: fewer slots, a smaller crew; with none left the
+        house embarks nothing until it buys another (replace_ship, ruling E66)."""
+        self.ships_owned = max(0, int(self.ships_owned) - int(n))
+        self.max_shipments = (max(self.ships_owned, int(1 + self.profile.alpha * 3))
+                              if self.ships_owned > 0 else 0)
+        self.crew_size = max(config.MERCHANT_CREW_SIZE,
+                             round(self._total_ship_upkeep() / config.MERCHANT_CREW_UPKEEP))
+
+    def replace_ship(self) -> Optional[str]:
+        """A house with no ship buys one when it holds the price and money to
+        trade with (config.MERCHANT_SHIP_REPLACE_COST, MERCHANT_SHIP_REPLACE_KEEP)."""
+        if self.ships_owned > 0:
+            return None
+        cost = float(config.MERCHANT_SHIP_REPLACE_COST)
+        if self.gold < cost + float(config.MERCHANT_SHIP_REPLACE_KEEP):
+            return None
+        self.gold -= cost
+        ledger.household(config.PAY_STRATUM["construction"], cost, "ship purchase")
+        self.lose_ships(-1)
+        return f"{self.name}: compró una nave para reponer la perdida (-{cost:.0f} PoE)"
+
     def _init_preferred_goods(self, profile: AgentProfile) -> List[str]:
         """
         Build a ranked list of resources for this merchant to look for first.
@@ -360,7 +382,11 @@ class Merchant(Agent):
         )
         actions.extend(delivered)
 
-        # 2. Embark goods we bought in Stage 2.5 — try ALL resources we hold
+        # 2. Embark goods we bought in Stage 2.5 — try ALL resources we hold;
+        #    a house whose last ship the pirates took must first buy another (E66)
+        _bought = self.replace_ship()
+        if _bought:
+            actions.append(_bought)
         for resource in self.preferred_goods:
             held = self.inventory.get(resource, 0.0)
             if held < 0.5:
