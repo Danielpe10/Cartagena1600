@@ -9,13 +9,13 @@
    "Real Casa de la Moneda"
   ],
   "pinned": [],
-  "contentment": 0.66,
+  "contentment": 0.661,
   "class_contentment": {
    "poor": 0.624,
-   "middle": 0.72,
+   "middle": 0.721,
    "high": 0.647
   },
-  "basic_met": 0.737,
+  "basic_met": 0.738,
   "food_met": {
    "poor": 0.553,
    "middle": 0.701,
@@ -29,7 +29,7 @@
    "fresh_fish": 0.54,
    "salted_fish": 0.78
   },
-  "money": 376315,
+  "money": 376364,
   "houses_share": 0.962,
   "hands_over_room": 0.214,
   "pop": 25000,
@@ -75,36 +75,38 @@
   "seed": 7,
   "unexplained_max": 0.0,
   "failed_100": 0,
-  "failed_end": 2,
+  "failed_end": 4,
   "failed_names": [
+   "Botica de Extractos",
+   "Casa de los Genoveses",
    "La Casa Flamenca",
    "Real Casa de la Moneda"
   ],
   "pinned": [],
-  "contentment": 0.658,
+  "contentment": 0.665,
   "class_contentment": {
-   "poor": 0.629,
-   "middle": 0.706,
-   "high": 0.636
+   "poor": 0.634,
+   "middle": 0.724,
+   "high": 0.635
   },
-  "basic_met": 0.735,
+  "basic_met": 0.749,
   "food_met": {
-   "poor": 0.567,
-   "middle": 0.633,
-   "high": 0.591
+   "poor": 0.552,
+   "middle": 0.643,
+   "high": 0.607
   },
-  "spent_over_asked": 0.412,
+  "spent_over_asked": 0.402,
   "basket": {
-   "grain": 0.53,
-   "flour": 0.84,
-   "bread": 0.45,
-   "fresh_fish": 0.51,
-   "salted_fish": 0.89
+   "grain": 0.54,
+   "flour": 0.89,
+   "bread": 0.46,
+   "fresh_fish": 0.54,
+   "salted_fish": 0.79
   },
-  "money": 379520,
-  "houses_share": 0.964,
-  "hands_over_room": 0.218,
-  "pop": 23263,
+  "money": 345379,
+  "houses_share": 0.962,
+  "hands_over_room": 0.204,
+  "pop": 22715,
   "houses": 61
  },
  {
@@ -113,35 +115,35 @@
   "failed_100": 1,
   "failed_end": 3,
   "failed_names": [
-   "Botica de Extractos",
+   "Casa Cubillana",
    "El Armador Criollo",
    "Real Casa de la Moneda"
   ],
   "pinned": [],
-  "contentment": 0.661,
+  "contentment": 0.646,
   "class_contentment": {
-   "poor": 0.624,
-   "middle": 0.717,
-   "high": 0.647
+   "poor": 0.613,
+   "middle": 0.697,
+   "high": 0.628
   },
-  "basic_met": 0.739,
+  "basic_met": 0.73,
   "food_met": {
-   "poor": 0.567,
-   "middle": 0.631,
-   "high": 0.592
+   "poor": 0.558,
+   "middle": 0.6,
+   "high": 0.57
   },
-  "spent_over_asked": 0.424,
+  "spent_over_asked": 0.415,
   "basket": {
-   "grain": 0.56,
+   "grain": 0.58,
    "flour": 0.77,
-   "bread": 0.53,
+   "bread": 0.47,
    "fresh_fish": 0.54,
-   "salted_fish": 0.77
+   "salted_fish": 0.88
   },
-  "money": 379825,
-  "houses_share": 0.963,
-  "hands_over_room": 0.208,
-  "pop": 23825,
+  "money": 371715,
+  "houses_share": 0.962,
+  "hands_over_room": 0.206,
+  "pop": 22715,
   "houses": 61
  },
  {
@@ -192,29 +194,29 @@
    "Real Casa de la Moneda"
   ],
   "pinned": [],
-  "contentment": 0.662,
+  "contentment": 0.66,
   "class_contentment": {
-   "poor": 0.629,
-   "middle": 0.715,
-   "high": 0.647
+   "poor": 0.628,
+   "middle": 0.713,
+   "high": 0.649
   },
-  "basic_met": 0.764,
+  "basic_met": 0.758,
   "food_met": {
-   "poor": 0.66,
-   "middle": 0.715,
-   "high": 0.677
+   "poor": 0.635,
+   "middle": 0.693,
+   "high": 0.666
   },
-  "spent_over_asked": 0.39,
+  "spent_over_asked": 0.386,
   "basket": {
-   "grain": 0.51,
-   "flour": 0.79,
-   "bread": 0.69,
-   "fresh_fish": 0.52,
-   "salted_fish": 0.79
+   "grain": 0.52,
+   "flour": 0.73,
+   "bread": 0.66,
+   "fresh_fish": 0.53,
+   "salted_fish": 0.77
   },
-  "money": 334556,
-  "houses_share": 0.961,
-  "hands_over_room": 0.204,
+  "money": 335903,
+  "houses_share": 0.964,
+  "hands_over_room": 0.191,
   "pop": 22535,
   "houses": 61
  }
