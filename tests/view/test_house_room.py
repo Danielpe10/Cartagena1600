@@ -64,6 +64,7 @@ def test_every_room_matches_the_turn_log(world, turns):
             if b["type"] == "bodega":
                 seen_bodega = True
                 assert b["capacity"] == round(float(lb["capacity"]), 1) and b["used"] == round(float(lb["capacity_used"]), 1)
+                assert b["dock_workers"] == int(lb.get("dock_workers") or 0) and b["clerks"] == int(lb.get("clerk_count") or 0)
                 assert {t["name"]: _goods(t["goods"]) for t in b["tenants"]} == \
                     {t: _logged(g) for t, g in (lb.get("tenant_detail") or {}).items()}
     assert seen_bodega or not any(b["building_type"] == "bodega" for a in agents for b in a.get("buildings") or [])

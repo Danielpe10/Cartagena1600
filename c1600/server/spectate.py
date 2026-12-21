@@ -1238,6 +1238,8 @@ def _house_room(a: dict, turn: int) -> dict:
         if kind == "bodega":
             room["capacity"] = round(float(b.get("capacity") or 0), 1)
             room["used"] = round(float(b.get("capacity_used") or 0), 1)
+            room["dock_workers"] = int(b.get("dock_workers") or 0)        # a bodega's hands are its own (E68)
+            room["clerks"] = int(b.get("clerk_count") or 0)
             room["tenants"] = [{"name": t, "goods": _goods_list(g)} for t, g in sorted((b.get("tenant_detail") or {}).items())]
         rooms.append(room)
     return {
