@@ -38,6 +38,7 @@ def test_no_room_before_the_first_turn(world):
 
 @pytest.mark.parametrize("turns", [1, 2])
 def test_every_room_matches_the_turn_log(world, turns):
+    from c1600.sim import resources
     spectate, holder, c = world
     sim = holder["sim"]
     while len(sim.log) < turns:
@@ -65,6 +66,8 @@ def test_every_room_matches_the_turn_log(world, turns):
         for b, lb in zip(room["buildings"], logged):
             assert b["workers"] == int(lb.get("workers") or 0) and b["condition"] == lb.get("condition")
             assert b["room_for"] == int(lb.get("capacity_top") or 0) and b.get("fields", 0) == int(lb.get("land") or 0)
+            named = resources.place_es(lb["building_type"], lb.get("chain"))
+            assert b["name"] == (named[0] if named else spectate._BUILDING_ES[lb["building_type"]])
             assert _goods(b["made"]) == _logged(lb.get("production_this_turn"))
             if b["type"] == "bodega":
                 seen_bodega = True

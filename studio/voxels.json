@@ -2533,7 +2533,7 @@
     "task": "f83a92be-ea87-4122-90aa-f2eb44340297",
     "url": "https://edit.comfyonline.app/result/e6040f12-a7cf-48b4-a59f-6eff38c96e2f.jpg",
     "recorded": "2026-12-21",
-    "approved": null,
+    "approved": "2026-12-21",
     "rejected": [
       {
         "task": "d8265ac5-e890-4c5f-95ce-667fa5c12db0",
@@ -2541,6 +2541,65 @@
         "why": "studio QA approve with notes; replaced by the second request (six rooms, QA's wording) on Daniel's word",
         "at": "2026-12-21"
       }
-    ]
+    ],
+    "approved_for": "A target for the rooms inside a building (Daniel, 2026-12-21: \"picture looking good but cotton room with cotton plants inside? all other good\", with studio QA's notes): the six rooms as doll's-house cutaways; the bodega's even grey stone, bays fenced by plank sills, each owner's lots under one colour, lots on planks across timbers, the clerk, a porter and one iron-bound money chest; the trapiche's upright rollers and the ox on a sweep round a trodden circle, pans over a brick furnace; the cloth mill's looms with an empty stool; the farm's storeroom under thatch with tools and roped bales; the tailor's table and shelves; the still, its tub and casks. Not the cotton field inside the farm's room (it goes outside the door), not the tailor's hangers, collared shirts or iron-bound garment chest, not the trapiche's gallows frame and screws (the sweep comes off the middle roller), not the still's loose pipe; three equal bays in a bodega, one empty."
+  },
+  "concept_rooms_food": {
+    "about": "Plan D: more rooms (Daniel, 2026-12-21: \"we need more\"), for the works standing at the 1586 start that the approved rooms picture (concept_rooms) does not draw. Same form and wording as concept_rooms. Food and tobacco.",
+    "model": "nano-banana-pro",
+    "resolution": "2K",
+    "aspect_ratio": "4:3",
+    "credits": 150,
+    "reference": {
+      "file": "art_raw/concept/city_concept_approved.jpg",
+      "url": "https://edit.comfyonline.app/result/daf7fda0-1763-4a46-b737-d6c8e2b1bdf1.jpg"
+    },
+    "style_urls": [],
+    "lines": [
+      "Image 1 is the approved look of our city, built entirely of cube blocks like a voxel diorama.",
+      "In exactly that style, colours and warm afternoon light from the left, show six rooms inside the works of trading houses in Cartagena de Indias in the year 1600, laid out three across and two down on a plain dark background, each room a cutaway with its roof and two front walls taken off like a doll's house, seen from slightly above, every shape a cube or a stack of cubes, the furniture chunky and simple.",
+      "Top left, a tobacco drying barn: a tall timber barn, rows of tobacco leaves hanging in bunches from poles across the rafters, a worker tying leaves, bales of cured leaf in rope on the floor.",
+      "Top middle, a cacao mill: a stone grinding slab and a roller worked by a kneeling woman, a small charcoal brazier warming it, baskets of cacao beans, dark cakes of cacao paste on a board.",
+      "Top right, a confectioner's: a work table with moulds, a copper pan of chocolate over a small brick stove, tablets of chocolate on shelves, clay jars of sugar.",
+      "Bottom left, a flour mill: a pair of round millstones in a timber frame turned by a mule walking a circle at a sweep, sacks of grain waiting and sacks of flour filled.",
+      "Bottom middle, a bakery: a domed brick oven with a fire mouth, a long kneading trough, a baker with a wooden peel, round loaves cooling on shelves, sacks of flour.",
+      "Bottom right, a salt-beef works: thin strips of beef hanging on wooden racks to dry, a salting table with a heap of coarse salt, barrels of dried beef.",
+      "In every room some goods waiting to be worked and some finished goods on plank platforms or shelves, and one empty stool or empty place at the work for a missing hand. No money chests.",
+      "Small box figures in plain cotton clothes of the period, for scale. No pallets, no coat hangers, no modern objects, nothing growing indoors.",
+      "No text or lettering anywhere."
+    ],
+    "task": null,
+    "url": null,
+    "recorded": null,
+    "approved": null
+  },
+  "concept_rooms_works": {
+    "about": "Plan D: more rooms (Daniel, 2026-12-21: \"we need more\"), for the works standing at the 1586 start that the approved rooms picture (concept_rooms) does not draw. Same form and wording as concept_rooms. Meat, fish and the building trades, and the gold smelter.",
+    "model": "nano-banana-pro",
+    "resolution": "2K",
+    "aspect_ratio": "4:3",
+    "credits": 150,
+    "reference": {
+      "file": "art_raw/concept/city_concept_approved.jpg",
+      "url": "https://edit.comfyonline.app/result/daf7fda0-1763-4a46-b737-d6c8e2b1bdf1.jpg"
+    },
+    "style_urls": [],
+    "lines": [
+      "Image 1 is the approved look of our city, built entirely of cube blocks like a voxel diorama.",
+      "In exactly that style, colours and warm afternoon light from the left, show six rooms inside the works of trading houses in Cartagena de Indias in the year 1600, laid out three across and two down on a plain dark background, each room a cutaway with its roof and two front walls taken off like a doll's house, seen from slightly above, every shape a cube or a stack of cubes, the furniture chunky and simple.",
+      "Top left, a sausage maker's: sausages and hams hanging from a beam, a chopping block with cleavers, a brick smoking hearth, earthen crocks of lard.",
+      "Top middle, a fish salting house by the shore: long wooden troughs of brine, split fish laid flat in salt on racks, barrels of salted fish, baskets of fresh fish brought in.",
+      "Top right, a smokehouse: fish hung in rows on rods over a low smouldering wood fire in a brick pit, smoke rising in blocky puffs, baskets of smoked fish.",
+      "Bottom left, a saw pit: a log over a pit with a long two-man saw, one sawyer above and one below, cut planks stacked, logs waiting.",
+      "Bottom middle, a brick and roof-tile works: an open yard under a lean-to roof, wooden moulds, rows of drying bricks and curved roof tiles, a domed brick kiln with a fire mouth, stacks of fired red bricks and tiles.",
+      "Bottom right, split in two by a low wall: on the left a lime kiln of stone with coral rock and white lime in heaps and baskets; on the right a small gold smelter with a clay furnace, bellows, a crucible and a few small gold bars on a stone.",
+      "In every room some goods waiting to be worked and some finished goods on plank platforms or shelves, and one empty stool or empty place at the work for a missing hand. No money chests.",
+      "Small box figures in plain cotton clothes of the period, for scale. No pallets, no coat hangers, no modern objects, nothing growing indoors.",
+      "No text or lettering anywhere."
+    ],
+    "task": null,
+    "url": null,
+    "recorded": null,
+    "approved": null
   }
 }

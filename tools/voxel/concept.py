@@ -48,7 +48,7 @@ def request(c):
             "aspect_ratio": c["aspect_ratio"], "resolution": c["resolution"]}
 
 
-PARTS = ("people", "maria", "landmarks", "harbour", "poor", "rooms")   # the other pictures, each its own entry in voxels.json
+PARTS = ("people", "maria", "landmarks", "harbour", "poor", "rooms", "rooms_food", "rooms_works")   # the other pictures, each its own entry in voxels.json
 
 
 def main(args):
