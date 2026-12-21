@@ -417,7 +417,7 @@ class Market:
     # The Crown buys gold (config.CROWN_BUYS) — called by the engine after clear()
     # ------------------------------------------------------------------
     def crown_purchases(self, agents: list, turn: int, allowed_goods=None) -> List[TradeRecord]:
-        """Spain buys smelted gold left unsold this turn, up to a budget.
+        """Spain buys gold left unsold this turn (bars and coin, then a mine's dust), up to a budget.
         Sellers are paid with money from outside the city (ledger CORONA)."""
         records: List[TradeRecord] = []
         budget = config.CROWN_GOLD_BUDGET_PER_TURN
@@ -427,9 +427,10 @@ class Market:
             price = BASE_PRICES.get(good, 0.0) * mult
             if price <= 0:
                 continue
+            licence = config.CROWN_BUYS_LICENCE.get(good, "industry")
             sellers = [a for a in agents
                        if not getattr(a, "bankrupt", False)
-                       and "industry" in getattr(a, "licenses", ())
+                       and licence in getattr(a, "licenses", ())
                        and getattr(a, "inventory", {}).get(good, 0.0) >= 1.0]
             sellers.sort(key=lambda a: (getattr(a, "gold", 0.0), getattr(a, "id", 0)))   # neediest first
             for seller in sellers:

@@ -135,7 +135,8 @@ def test_crown_buys_gold_in_1600():
     for _ in range(15):
         e.run_turn()
     bought = [t for L in e.log for t in L["trades"] if t["buyer"] == "CORONA"]
-    assert bought and {t["resource"] for t in bought} <= {"gold_bar"}
+    assert bought and {t["resource"] for t in bought} <= {"gold_bar", "gold_dust"}    # dust since E65 (a mine's, unsold)
+    assert "gold_bar" in {t["resource"] for t in bought}
     assert any("gold bought by the Crown" in k for L in e.log for k in L["flows"]["outside"])
 
 

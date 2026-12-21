@@ -210,7 +210,7 @@ class FleetManager:
                 self._fleets[sid] = Fleet(
                     fleet_id        = sid,
                     merchant_name   = getattr(merchant, "name", "?"),
-                    ships           = max(1, getattr(merchant, "ships_owned", 1)),
+                    ships           = max(0, getattr(merchant, "ships_owned", 1)),   # none: nothing to capture (E66)
                     state           = SAILING,
                     origin          = origin,
                     destination     = dest,
@@ -231,7 +231,7 @@ class FleetManager:
                 fleet.cargo_qty      = qty
                 fleet.cargo_value    = value
                 fleet.turns_remaining = getattr(shipment, "turns_left", fleet.turns_remaining)
-                fleet.ships          = max(1, getattr(merchant, "ships_owned", fleet.ships))
+                fleet.ships          = max(0, getattr(merchant, "ships_owned", fleet.ships))
                 # Preserve attack_log — do NOT clear it here (engine reads it after sync)
 
         # Remove fleets for delivered/absent shipments
@@ -366,7 +366,7 @@ def resolve_pirate_attack(
         )
         result = {"severity": "capture", "msg": msg,
                   "cargo_lost": 0.0, "ships_lost": ships_lost,
-                  "treasury_cost": config.PIRATE_CAPTURE_RANSOM}
+                  "treasury_cost": config.PIRATE_CAPTURE_RANSOM if ships_lost else 0.0}   # no ship, no ransom
 
     # ── SINKING: hundimiento ─────────────────────────────────────────────────
     else:

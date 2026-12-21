@@ -162,7 +162,7 @@ Like `tools/art/art.py`, the gates are in code, and nothing moves to the next st
 6. **A record is kept** (Daniel, 2026-12-15: "make sure we leave trace of our evidence of the building of this game,
    ie screenshots"). Each day of work on the view leaves a dated folder in `docs/shots/vista3d/` with the fixed views
    before and after, Daniel's own screenshots where he sent them, the measuring tool's result files, and a `README.md`
-   saying what each file shows and how it was taken. The first is `docs/shots/vista3d/2026-12-15/`.
+   saying what each file shows and how it was taken. The first is `docs/shots/vista3d/2026-12-15/`. Since 2026-12-21 these folders are records (ruling C16): they are kept in the sibling repository `../Cartagena1600-records/` at the same path, and git ignores `docs/shots/` here. A day's folder is still written to `docs/shots/vista3d/<date>/`, then copied there and pushed.
 7. **Long runs:** before 3D goes on a stream, a soak test of hours (`tools/qa/soak.py`'s pattern), or the note says it
    was not run (`FX_PLAN.md` rule 5).
 

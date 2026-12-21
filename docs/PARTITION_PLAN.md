@@ -57,12 +57,18 @@ Two steps move many files at once (1b the tests, 3 the documents). Each collides
 - A new test in `tests/whole/` checks the "may import" column, the way the ontology check holds the layers.
 - Things that name test paths and must move with them: `tools/golden.py`, `tests/golden/`, `tests/agent_cases/`, `tools/test_fast.py` and the folder `tests/view/test_seat.py` keeps for itself.
 
-**1c. Shared worlds.** Tests build a world about 140 times and run about 280 turns.
+**1c. Shared worlds.** *Closed 2026-12-21: measured first, and the premise did not hold.* This step assumed that building a world is what costs. It is not:
 
-- A session fixture builds the standard worlds once (scenario `cartagena_1600`, seed 1700, at turns 0, 10 and 30) and keeps each as a saved file. A test asks for one and gets its own copy through `SimEngine.load`.
-- Measure first: a load must be faster than building and running to that turn. If it is not at turn 0, keep only the later worlds.
-- Convert the slowest 30 tests, not all of them.
-- A test that sets its own seed, scenario or config stays as it is.
+| Measured on the laptop, scenario `cartagena_1600`, seed 1700 | Time |
+|---|---|
+| Building a world | under 0.01 s |
+| One turn of the rule city | about 0.025 s (100 turns: 2.3 s) |
+| Saving or loading a world at turn 30 | 0.06 s |
+
+- Tests repeat the same plain run 57 times, but 24 of those are runs of 3 or 4 turns, a tenth of a second each. Sharing them would save a second or two and tie tests to one another.
+- The time is elsewhere. Of 275 seconds measured in the whole suite, 56 tests take 240, and one test took 42: the ontology check, which parsed the same source files 2,015 times.
+- **Done instead:** `tools/build_ontology.py` parses each file once (`_tree` is cached): the check went from about 57 seconds to about 4, with the same output. That shortens the test, CI's lint job and every `--check` by hand. In `tests/whole/test_mvp_acceptance.py` two tests ran the same hundred turns of seed 1700; they now read one run.
+- **What is left is the brain's tests**, not worlds: the briefing-budget tests (about 45 seconds, already marked slow) and two acceptance tests with a scripted cast (about 25). They are slow in building and weighing briefings, which is the brain's own cost and worth a profile of its own.
 
 **1d. CI by area.** *Built 2026-12-19 (`tools/ci_areas.py` holds the rules; `tests/whole/test_ci_areas.py` tests them). Its first run, with all four suites side by side: core 1.4 minutes, agents 0.8, view 0.9, whole 2.8, lint and ontology 0.9; about 3 minutes from start to finish, against about 7 for the single job before. `whole` is the longest because it holds `test_sim.py`. `pytest-xdist` is not used in CI yet.* In `.github/workflows/tests.yml`:
 
@@ -101,9 +107,9 @@ Both views read six routes: `/api/spectate/map`, `state`, `thoughts`, `step`, `v
 
 ## Phase 4b: records out of git
 
-1. A sibling repository, `Cartagena1600-records`, takes `docs/shots/`, `docs/archive/` images and the bake-off folders in `scriptoutputs/`. **Created 2026-12-21, private** (Daniel, 2026-12-21). It holds the 456 files of the bake-offs of 14 to 17 December, byte for byte as on branch `bake-off` at `fce3bc0`, at the paths they had in the game; that branch is deleted. `docs/shots/` and `docs/archive/` have not moved: they wait for `vista-3d-camera`, which adds screenshots.
+1. A sibling repository, `Cartagena1600-records`, takes `docs/shots/`, `docs/archive/` images and the bake-off folders in `scriptoutputs/`. **Created 2026-12-21, private** (Daniel, 2026-12-21). It holds the 456 files of the bake-offs of 14 to 17 December, byte for byte as on branch `bake-off` at `fce3bc0`, at the paths they had in the game; that branch is deleted. `docs/shots/` (376 files, 67 MB) and `docs/archive/claude-outputs/` (6 files, 7 MB) moved on 2026-12-21, after `vista-3d-camera` landed: 382 files, byte for byte as on `main` at `19731a8`. The four April write-ups stay in `docs/archive/`.
 2. The game repository keeps the score sheets (`eval_*.md`) and one summary page per bake-off, each naming where its record is.
-3. `.gitignore` drops the `!scriptoutputs/bakeoff_*/` exception. A guard test fails on a tracked file over 1 MB outside `static/`.
+3. **Done 2026-12-21.** `.gitignore` names one bake-off folder only, and ignores `docs/shots/` and `docs/archive/claude-outputs/`. `tests/whole/test_records.py` fails on a tracked file over 1 MB outside `static/`, and on any tracked file in a records folder.
 4. **Two laptops.** Each laptop clones the records next to the game, so `../Cartagena1600-records` resolves on both. The records are optional: the game, the tests and CI never read them, and a tool that needs them says "records folder not found" when they are absent. Records are only added, in new dated folders, never edited. The bake-off tool ends by printing the commit-and-push command for the records, so a run is not left on one laptop (built 2026-12-21: `bake_off.records_note`).
 5. History is not rewritten. The repository is public with open branches, and the 82 MB already in history is paid once per clone.
 
