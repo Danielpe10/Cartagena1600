@@ -2064,10 +2064,10 @@
       "run -> orders": 2,
       "run -> world": 42,
       "view -> brain": 2,
-      "view -> foundations": 12,
+      "view -> foundations": 14,
       "view -> orders": 3,
       "view -> run": 2,
-      "view -> world": 4,
+      "view -> world": 5,
       "world -> foundations": 75,
       "world -> orders": 2
     },
@@ -2209,7 +2209,7 @@
         "c1600.map.maps": {
           "file": "c1600/map/maps.py",
           "layer": "view",
-          "about": "c1600/map/maps.py - Map generation functions"
+          "about": "c1600/map/maps.py - the Caribbean chart: a period sea chart of the Mar del Norte, drawn as a PNG for /caribbean_map."
         },
         "c1600.map.plan_lots": {
           "file": "c1600/map/plan_lots.py",

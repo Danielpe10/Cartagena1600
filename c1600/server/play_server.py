@@ -279,11 +279,20 @@ def set_directives():
 
 @app.route('/api/fleets')
 def get_fleets():
-    """Return fleet positions for Caribbean map overlay."""
-    if _sim is None:
-        return jsonify([])
-    snapshot = _sim.fleet_manager.snapshot()
-    return jsonify(snapshot)
+    """The game page's fleet overlay: every fleet, the ports' places on the chart (fractions of its width and
+    height) and the chart's frame [lon min, lat min, lon max, lat max], so a ship and the chart share one projection."""
+    from c1600.map import maps
+    fleets = _sim.fleet_manager.snapshot() if _sim is not None else []
+    return jsonify({"fleets": fleets, "ports": maps.port_fractions(), "extent": list(maps.EXTENT)})
+
+
+@app.route('/caribbean_map')
+def caribbean_map():
+    """The Caribbean chart under the fleet overlay (c1600/map/maps.py), dated by the run's start year."""
+    from c1600.map import maps
+    resp = app.response_class(maps.render_caribbean_map_png(maps.chart_year(_sim)), mimetype="image/png")
+    resp.headers["Cache-Control"] = "max-age=3600"
+    return resp
 
 
 # ── Phase B.1/B.2: Player API endpoints ──────────────────────────────────────
