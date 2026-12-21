@@ -573,8 +573,10 @@ SUBST_AFTER_ALL:        bool  = False  # True: substitutes are bought after the 
 # among its goods by how cheap each is against its base price (c1600/systems/needs.py), and the
 # market sells those goods to the class from its purse as it does today. The substitution chain
 # (SUBSTITUTES) is not used then: a dear or missing good loses its part of the need to the others.
-# Off: today's demand for goods, as before.
-NEEDS_DEMAND: bool = False
+# Off: the demand for goods from the old tables, as before N2. On since 2026-12-21 (N6, Daniel: on if the
+# scorecard holds with processors making what they sell, STAFF_MAKE_WHAT_SELLS; ECONOMY_JOURNAL.md).
+# The old tables still give the goods no need of a class covers, and the fill order; they go next.
+NEEDS_DEMAND: bool = True
 # need: its goods and their weights, and the need's price elasticity. The order is the order a
 # class buys in. A good may meet two needs. The elasticities are the value-weighted mean of the
 # goods' own (DEMAND_ELASTICITY_*) in today's basket (Daniel, 2026-12-10: "nearer its goods'");
@@ -938,6 +940,18 @@ MAX_WORKER_CHANGE_PER_TURN: int   = 3
 # Dec 2026 the hiring rule looked only at the capacity ceiling: the Aserradero
 # hired up to 26 hands with 100+ cut_timber unsold and no logs, and failed.
 STAFF_GLUT_TURNS:           int   = 4
+# A processor or finisher makes what it sells (Daniel, 2026-12-21, needs step N6): it keeps a running
+# mean of what leaves its store each turn (sold, to the town, the wholesale buyers or its own house's
+# other works, and spoiled), and while more of its output is left unsold (in its store and the bodegas)
+# than STAFF_SELL_STOCK_TURNS turns of that mean, it holds its hands to what makes the mean less the
+# surplus spread over STAFF_SELL_CLEAR_TURNS turns, so the stock comes down. Before,
+# the glut guard above waited for 4 turns of output unsold, which a mill whose store fills at about
+# a turn's output never reached: Saladero El Ancla kept 40 hands making 120 salted fish a turn while
+# about 60 went out, and failed with the needs on (docs/archive/reviews/2026-12/2026-12-21_c16-tracer_saladero-needs-on.md).
+STAFF_MAKE_WHAT_SELLS:      bool  = True
+STAFF_SELL_EMA:             float = 0.3    # weight of the latest turn in the mean of what goes out
+STAFF_SELL_STOCK_TURNS:     float = 1.0    # unsold stock past this many turns of the mean holds the hands
+STAFF_SELL_CLEAR_TURNS:     float = 8.0    # the surplus past that is worked off over this many turns
 # A building both glutted and starved (its hands can neither work nor sell) lays
 # off the idle hands at once, past the hire-lock and the per-turn limit: they are
 # day hands. Hiring stays slow. Before 2026-12-21 the idle hands went 3 at a time

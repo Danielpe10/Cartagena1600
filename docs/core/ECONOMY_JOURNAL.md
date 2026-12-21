@@ -1200,3 +1200,47 @@ The town gets 0.62 to 0.73 of the water it asks in season 1 over the six seeds (
 **Open.**
 - QA F1, before N5: nothing caps a house's buildings, and each adds about 95 tokens to its briefing; one more than the worst case takes it to 9,982 with the needs off and 10,074 with them on, over the budget; a second to 10,087 off (QA R2-1, `docs/archive/reviews/2026-12/2026-12-21_c16-qa_needs-n5-r2.md`). The briefing has 21 tokens left at its worst with the needs on. For Daniel: the budget's review (a cap on the buildings shown, trimming, or a priority among lines), not another raise.
 - N6: retire `SUBSTITUTES`, `STRATA_DIRECT_DEMAND`, `ERA_STANDIN_DEMAND` and the per-good elasticities, tune, then decide the switch.
+
+### 2026-12-21 — Needs, step N6: the needs on; the works make what they sell (E77, branch `needs-n6`)
+
+**Question.** `NEEDS_DESIGN.md` §5, N6: tune with the scorecard, retire the old tables, the needs on. Daniel: the works make what they sell; the middle and high keep asking for luxuries nobody sells; the switch on if the scorecard holds (no more houses failed than with the needs off, contentment 0.55 or more); the old tables' retirement in a branch of its own.
+
+**Found.**
+- With the needs on (`main`, six seeds), households' spending against what they asked fell from 0.362 to 0.280. The gap is supply. Paper, molasses and cured tobacco are asked for and nobody sells them, either way. With the needs on, the wealthy ask about three times the chocolate and nearly twice the wine and fine linen (N4), and almost none of it is for sale (seed 1700, turns 50–120).
+- Saladero El Ancla failed on four seeds of seven with the needs on and on none with them off (`docs/archive/reviews/2026-12/2026-12-21_c16-tracer_saladero-needs-on.md`). The old substitution chain sent households to salted fish every turn when fresh fish was dear: 58 a turn with the needs off against 23 with them on, on seed 7. The needs' spill fires only when bread, flour or grain sell out, so its sales swung from 13 to 134. Its mill kept 40 hands making 120 a turn regardless.
+- The rule that should have held it, the glut guard (`STAFF_GLUT_TURNS`), waits for four turns of output unsold. What a full store holds past 120 goes to a bodega (`bodega.deposit`), so the store never held four turns and the guard never fired. The saladero's stock in the bodega reached 2,583 on seed 1700.
+
+**Change.**
+- `STAFF_MAKE_WHAT_SELLS` (`Building.sell_cap`, in `staffing_cap`, for mills and workshops):
+  - At each hiring, what left the store is the stock at the last hiring, plus what was made since (`_made_last`, which the house keeps), less the stock now. The stock counts the house's goods in the bodegas (`owner.stored`). A house's works of one good share the store by what each made.
+  - A running mean of what left the store (`STAFF_SELL_EMA` 0.3).
+  - While more is unsold than `STAFF_SELL_STOCK_TURNS` (1) turns of that mean, the hands' target is what makes the mean less the surplus over `STAFF_SELL_CLEAR_TURNS` (8) turns, at what each hand made last turn. The hands go at the usual pace.
+  - Tried and dropped: letting the hands go at once swung the mill between 40 and 3 hands. Making a margin of 25% over the mean never ran a stock down; on seed 1700 the bodega stock still grew.
+- `NEEDS_DEMAND` on. The old tables still give the goods no need of a class covers and the order goods are filled in. The substitution chain runs only with the switch off; its tests pin it off.
+
+**Evidence.** `python tools/econ_scorecard.py --label n6-… [--set NEEDS_DEMAND=True] --write`, `cartagena_1600`, 1586 start, six seeds × 200 turns. Off and on are the needs; "+ rule" is `STAFF_MAKE_WHAT_SELLS`.
+
+| | Off (`main`) | Off + rule | On (`main`) | **On + rule (now)** |
+|---|---|---|---|---|
+| Unexplained money, worst turn | 0 | 0 | 0 | 0 |
+| Houses failed at turn 100, a seed | 0.00 | 0.17 | 0.33 | 0.00 |
+| Houses failed at the end, a seed | 0.17 | 0.33 | 0.33 | 0.00 |
+| Contentment from turn 50 | 0.682 | 0.686 | 0.618 | 0.624 |
+| Poor / middle / high | 0.706 / 0.559 / 0.688 | 0.712 / 0.556 / 0.690 | 0.602 / 0.816 / 0.485 | 0.605 / 0.820 / 0.495 |
+| Basic food met, poor / middle / high | | | 0.553 / 0.742 / 0.597 | 0.582 / 0.748 / 0.624 |
+| Households' spending ÷ what they asked | 0.362 | 0.352 | 0.280 | 0.274 |
+| Hands at work ÷ room for them | 0.387 | 0.329 | 0.434 | 0.327 |
+| Population at the end, mean | 23,913 | 22,832 | 25,000 | 24,900 |
+
+- The houses that fail with the needs off and the rule (El Armador Criollo, La Casa Flamenca) are traders without works, which the rule does not touch.
+- On seed 1700 the saladero's bodega stock stays under about 110, and its money climbs to 12,573 by turn 180.
+- Hands at work against room falls with the rule, either way: the works no longer make what nobody buys. The target (0.6) was already failing.
+- Tests: `tests/core/test_make_what_sells.py` (the hands held to what sells; free again when it sells out; the bodega's stock is held, not sold; two works of one good share the store; nothing with the rule off).
+- Moved by the switch: the fiel's fixture now starts with no rule house cheating and no meat contract. With the needs the plaza is short of meat by turn 6, so the butcher's head would overcharge and he held the meat contract. The debts test moves to seed 123, where two borrowers still fail. The molasses test says both demands. The golden run is updated with the reason and matches in the Linux container.
+
+**Decision.** Daniel's (E77).
+
+**Open.**
+- The rest of N6: retire `SUBSTITUTES`, `STRATA_DIRECT_DEMAND`, `ERA_STANDIN_DEMAND` and the per-good elasticities, after moving the goods no need covers.
+- The growth bar still does not bind (the city reaches 25,000 on five seeds of six). The poor get 0.58 of their basic food. Supply is the lever: grain, staples by sea.
+- Luxuries nobody sells stay asked for (Daniel), so spending against what was asked stays far from its 0.6 target.

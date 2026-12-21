@@ -100,7 +100,8 @@ def test_a_class_in_debt_buys_nothing_and_is_refunded_nothing():
         assert town.strata_gold["poor"] == -500.0 and town.strata_spent_this_turn["poor"] == 0.0
 
 
-def test_turning_away_on_price_is_each_class_s_own():
+def test_turning_away_on_price_is_each_class_s_own(monkeypatch):
+    monkeypatch.setattr(config, "NEEDS_DEMAND", False)          # the substitution chain runs with the old tables only (N6)
     with golden.clean_room():
         e, town, seller = _world({"poor": 1e6, "middle": 0.0, "high": 1e6})
         town._class_frac = {"bread": {"poor": 0.5, "middle": 0.5, "high": 0.0}}

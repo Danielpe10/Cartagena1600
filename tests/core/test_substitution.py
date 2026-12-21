@@ -16,7 +16,15 @@ import golden
 from c1600.sim import config
 from c1600.sim.engine import SimEngine
 from c1600.sim.resources import BASE_PRICES
+import pytest
 from c1600.systems.market import Market, OrderEntry
+
+
+@pytest.fixture(autouse=True)
+def _old_tables(monkeypatch):
+    """The substitution chain runs only with the needs off (config.NEEDS_DEMAND, on since N6, 2026-12-21): with them,
+    a need's goods stand in for each other (needs.spill). These tests keep the chain until it goes with the old tables."""
+    monkeypatch.setattr(config, "NEEDS_DEMAND", False)
 
 
 def _world():

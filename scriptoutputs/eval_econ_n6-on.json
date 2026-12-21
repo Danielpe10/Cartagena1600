@@ -1,0 +1,206 @@
+[
+ {
+  "seed": 1700,
+  "unexplained_max": 0.0,
+  "failed_100": 0,
+  "failed_end": 0,
+  "failed_names": [],
+  "pinned": [],
+  "contentment": 0.627,
+  "class_contentment": {
+   "poor": 0.602,
+   "middle": 0.842,
+   "high": 0.504
+  },
+  "basic_met": 0.746,
+  "food_met": {
+   "poor": 0.551,
+   "middle": 0.785,
+   "high": 0.644
+  },
+  "spent_over_asked": 0.283,
+  "basket": {
+   "grain": 0.49,
+   "flour": 0.85,
+   "bread": 0.35,
+   "fresh_fish": 0.43,
+   "salted_fish": 0.89
+  },
+  "money": 389187,
+  "houses_share": 0.889,
+  "hands_over_room": 0.442,
+  "pop": 25000,
+  "houses": 43
+ },
+ {
+  "seed": 42,
+  "unexplained_max": 0.0,
+  "failed_100": 0,
+  "failed_end": 0,
+  "failed_names": [],
+  "pinned": [],
+  "contentment": 0.623,
+  "class_contentment": {
+   "poor": 0.615,
+   "middle": 0.798,
+   "high": 0.479
+  },
+  "basic_met": 0.734,
+  "food_met": {
+   "poor": 0.57,
+   "middle": 0.726,
+   "high": 0.582
+  },
+  "spent_over_asked": 0.279,
+  "basket": {
+   "grain": 0.63,
+   "flour": 0.84,
+   "bread": 0.34,
+   "fresh_fish": 0.41,
+   "salted_fish": 0.89
+  },
+  "money": 402936,
+  "houses_share": 0.855,
+  "hands_over_room": 0.432,
+  "pop": 25000,
+  "houses": 43
+ },
+ {
+  "seed": 7,
+  "unexplained_max": 0.0,
+  "failed_100": 1,
+  "failed_end": 1,
+  "failed_names": [
+   "Saladero El Ancla"
+  ],
+  "pinned": [],
+  "contentment": 0.604,
+  "class_contentment": {
+   "poor": 0.589,
+   "middle": 0.803,
+   "high": 0.47
+  },
+  "basic_met": 0.707,
+  "food_met": {
+   "poor": 0.498,
+   "middle": 0.696,
+   "high": 0.563
+  },
+  "spent_over_asked": 0.28,
+  "basket": {
+   "grain": 0.62,
+   "flour": 0.84,
+   "bread": 0.34,
+   "fresh_fish": 0.59,
+   "salted_fish": 0.37
+  },
+  "money": 406096,
+  "houses_share": 0.905,
+  "hands_over_room": 0.4,
+  "pop": 25000,
+  "houses": 43
+ },
+ {
+  "seed": 11,
+  "unexplained_max": 0.0,
+  "failed_100": 0,
+  "failed_end": 0,
+  "failed_names": [],
+  "pinned": [],
+  "contentment": 0.631,
+  "class_contentment": {
+   "poor": 0.612,
+   "middle": 0.83,
+   "high": 0.504
+  },
+  "basic_met": 0.741,
+  "food_met": {
+   "poor": 0.581,
+   "middle": 0.776,
+   "high": 0.64
+  },
+  "spent_over_asked": 0.284,
+  "basket": {
+   "grain": 0.58,
+   "flour": 0.87,
+   "bread": 0.37,
+   "fresh_fish": 0.31,
+   "salted_fish": 0.86
+  },
+  "money": 397651,
+  "houses_share": 0.874,
+  "hands_over_room": 0.459,
+  "pop": 25000,
+  "houses": 43
+ },
+ {
+  "seed": 99,
+  "unexplained_max": 0.0,
+  "failed_100": 1,
+  "failed_end": 1,
+  "failed_names": [
+   "Saladero El Ancla"
+  ],
+  "pinned": [
+   "livestock"
+  ],
+  "contentment": 0.595,
+  "class_contentment": {
+   "poor": 0.579,
+   "middle": 0.79,
+   "high": 0.465
+  },
+  "basic_met": 0.705,
+  "food_met": {
+   "poor": 0.486,
+   "middle": 0.711,
+   "high": 0.565
+  },
+  "spent_over_asked": 0.27,
+  "basket": {
+   "grain": 0.53,
+   "flour": 0.9,
+   "bread": 0.33,
+   "fresh_fish": 0.58,
+   "salted_fish": 0.36
+  },
+  "money": 387267,
+  "houses_share": 0.909,
+  "hands_over_room": 0.431,
+  "pop": 25000,
+  "houses": 43
+ },
+ {
+  "seed": 123,
+  "unexplained_max": 0.0,
+  "failed_100": 0,
+  "failed_end": 0,
+  "failed_names": [],
+  "pinned": [],
+  "contentment": 0.63,
+  "class_contentment": {
+   "poor": 0.617,
+   "middle": 0.835,
+   "high": 0.488
+  },
+  "basic_met": 0.75,
+  "food_met": {
+   "poor": 0.631,
+   "middle": 0.761,
+   "high": 0.591
+  },
+  "spent_over_asked": 0.282,
+  "basket": {
+   "grain": 0.55,
+   "flour": 0.61,
+   "bread": 0.66,
+   "fresh_fish": 0.5,
+   "salted_fish": 0.77
+  },
+  "money": 381824,
+  "houses_share": 0.902,
+  "hands_over_room": 0.439,
+  "pop": 25000,
+  "houses": 43
+ }
+]

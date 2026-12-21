@@ -228,10 +228,10 @@ def test_no_debt_outlives_a_bankruptcy_over_a_long_run(tmp_path):
     from c1600.orders import agent_actions as aa
     aa.DECISIONS_FILE = str(tmp_path / "decisions.jsonl")
     aa.PERSISTENT_HOUSES = set()
-    # The default city on seed 42: several houses that borrowed fail within 80
-    # turns (cartagena_1600 on this seed has had no failure since the
-    # construction goods came in, which left this test checking nothing).
-    e = SimEngine(seed=42, verbose=False, scenario="default")
+    # The default city on seed 123: two houses that borrowed fail within 80 turns (seed 42 had several until the
+    # needs went on and the works made what they sold, N6, 2026-12-21; cartagena_1600 on this seed has had no failure
+    # since the construction goods came in, which left this test checking nothing).
+    e = SimEngine(seed=123, verbose=False, scenario="default")
     worst = 0.0
     for _ in range(80):
         worst = max(worst, abs(e.run_turn()["flows"]["unexplained"]))

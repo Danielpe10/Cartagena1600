@@ -271,12 +271,16 @@ class Building:
             hire nobody;
           * starved: the inputs in hand cannot work the hands it has: hire nobody;
           * both: shed the hands its inputs cannot keep busy.
+          * selling less than it makes (config.STAFF_MAKE_WHAT_SELLS): more unsold than
+            STAFF_SELL_STOCK_TURNS turns of the mean that goes out: hands to make that mean,
+            less the surplus over STAFF_SELL_CLEAR_TURNS turns (sell_cap).
         One crew may always be kept or taken on, so a building that starts empty with
         its warm-start stock (or sells off a glut) can work again."""
         from c1600.sim.resources import RECIPES
         recipe = RECIPES.get(out_good) or {}
         crew = max(1, int(recipe.get("workers", 1) or 1))
         a_hand = float(config.STAPLE_LABOUR_MULT.get(out_good, 1.0))     # the staple works make more a hand
+        ideal = self.sell_cap(out_good, ideal, crew)
         batches = int(int(self.workers) * a_hand) // crew
         made = max(1, batches, int(int(ideal) * a_hand) // crew) * float(recipe.get("output_qty", 1) or 1)
         glut = self.inventory.get(out_good, 0.0) > made * int(config.STAFF_GLUT_TURNS)
@@ -289,6 +293,34 @@ class Building:
             ideal = min(ideal, max(crew, int(workable * crew / a_hand)))
         self._hands_idle = glut and starved
         return ideal
+
+    def sell_cap(self, out_good: str, ideal: int, crew: int) -> int:
+        """Make what sells (config.STAFF_MAKE_WHAT_SELLS): the hands' target held to what makes the mean
+        that leaves the store, while more is left unsold than STAFF_SELL_STOCK_TURNS turns of it. What left is
+        the stock at the last hiring, plus what was made since (_made_last, kept by the house), less the stock
+        now; the stock counts what the house holds in the bodegas (owner.stored, E68), since what a full store
+        sends there is not sold. A house's buildings making the same good share its store, so each takes its
+        part by what it made. The hands it needs come from what each hand made last turn; the hands past them
+        go at the usual pace (MAX_WORKER_CHANGE_PER_TURN a commitment): at once, the mill swung between 40 and 3."""
+        held = float(self.inventory.get(out_good, 0.0)) + float((getattr(self.owner, "stored", None) or {}).get(out_good, 0.0))
+        prev, self._stock_at_hire = getattr(self, "_stock_at_hire", None), held
+        made = float((getattr(self, "_made_last", None) or {}).get(out_good, 0.0))
+        if not config.STAFF_MAKE_WHAT_SELLS or prev is None or getattr(self, "_made_last", None) is None:
+            return ideal
+        house_made = sum(float((getattr(b, "_made_last", None) or {}).get(out_good, 0.0))
+                         for b in (getattr(self.owner, "buildings", None) or [self]))
+        mine = made / house_made if house_made > 0 else 1.0
+        took = max(0.0, prev + house_made - held) * mine
+        mean = getattr(self, "_sell_mean", None)
+        mean = took if mean is None else (1.0 - config.STAFF_SELL_EMA) * mean + config.STAFF_SELL_EMA * took
+        self._sell_mean = mean
+        if held * mine <= config.STAFF_SELL_STOCK_TURNS * mean or made <= mean or int(self.workers) <= 0:
+            return ideal
+        a_hand = made / int(self.workers)                                     # what each hand made last turn
+        surplus = held * mine - config.STAFF_SELL_STOCK_TURNS * mean
+        make = max(0.0, mean - surplus / max(1.0, config.STAFF_SELL_CLEAR_TURNS))
+        hands = max(crew, int(-(-make // a_hand)))
+        return min(ideal, hands)
 
     def lay_off_idle(self, ideal: int, kind: str) -> str:
         """Lay off at once the hands a glutted and starved building cannot use
