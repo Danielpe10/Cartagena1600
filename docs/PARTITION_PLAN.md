@@ -37,11 +37,11 @@ Two steps move many files at once (1b the tests, 3 the documents). Each collides
 2. Run the whole suite once with `--durations=0` and keep the per-test times in `scriptoutputs/` as the figure to beat.
 3. The four questions at the end of this page are answered (2026-12-18).
 
-**Baseline, measured 2026-12-18** on `main` at `062ca5d`, on the laptop, outside Docker, one process: the whole suite, slow tests included, ran in 3 minutes 34 seconds (795 tests), and the quick suite in 2 minutes 38 seconds. `tests/whole/test_sim.py` alone is 70 of the 163 seconds spent in tests over half a second; `tests/whole/test_mvp_acceptance.py` is 23. Three tests over 7 seconds were not marked slow (34 seconds together) and are marked since: the quick suite then ran in 1 minute 47 seconds. The 14 to 23 minutes above is the same suite inside the Docker image with the worktree mounted.
+**Baseline, measured 2026-12-18** on `main` at `062ca5d`, on the laptop, outside Docker, one process: the whole suite, slow tests included, ran in 3 minutes 34 seconds (795 tests), and the quick suite in 2 minutes 38 seconds. `test_sim.py` (since cut in three) alone is 70 of the 163 seconds spent in tests over half a second; `tests/whole/test_mvp_acceptance.py` is 23. Three tests over 7 seconds were not marked slow (34 seconds together) and are marked since: the quick suite then ran in 1 minute 47 seconds. The 14 to 23 minutes above is the same suite inside the Docker image with the worktree mounted.
 
 ## Phase 1: tests by area
 
-**1a. Mark the long tests slow (minutes).** Three briefing-budget tests in `tests/whole/test_sim.py` took 60 of 213 seconds in a quick run on 2026-12-18 (on `bake-off`; check them on `main`). Mark every quick test over 7 seconds, which is the rule `pytest.ini` already states.
+**1a. Mark the long tests slow (minutes).** Three briefing-budget tests in `test_sim.py` (since cut in three) took 60 of 213 seconds in a quick run on 2026-12-18 (on `bake-off`; check them on `main`). Mark every quick test over 7 seconds, which is the rule `pytest.ini` already states.
 
 **1b. Move the files.** *Whole files moved 2026-12-18 (31 core, 10 agents, 11 view, 8 whole; 895 tests collected before and after). `tests/test_sim.py` moved intact to `tests/whole/`: its split waits for branch `memorable-events`, which edits it. Nine files still import across areas and are listed in `tests/whole/test_areas.py`. `golden/`, `agent_cases/` and `conftest.py` stay at `tests/`.* Four folders:
 
@@ -53,7 +53,7 @@ Two steps move many files at once (1b the tests, 3 the documents). Each collides
 | `tests/whole/` | `test_mvp_acceptance`, `test_structure`, `test_guardrails`, live-run tests | everything |
 
 - Sort a test by what it asserts, not by what it imports. A first pass by imports puts 21 files under agents only because they start a brain offline.
-- `tests/whole/test_sim.py` (64 tests, 1,512 lines) is split across the folders. It is the only file that needs cutting.
+- **Done 2026-12-21.** `test_sim.py` (65 tests, 1,568 lines) is cut in three: `tests/core/test_sim.py` (33 tests: determinism, the turn log, money, guilds, letters, families, hiring), `tests/agents/test_brain.py` (29: the cast, the briefing and its budget, memory, lessons) and `tests/whole/test_ontology.py` (3). No test changed; 910 are collected before and after. Branch `memorable-events` edits one briefing test (9 lines) and re-applies them in `test_brain.py`.
 - A new test in `tests/whole/` checks the "may import" column, the way the ontology check holds the layers.
 - Things that name test paths and must move with them: `tools/golden.py`, `tests/golden/`, `tests/agent_cases/`, `tools/test_fast.py` and the folder `tests/view/test_seat.py` keeps for itself.
 

@@ -5,7 +5,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 sys.path.insert(0, ROOT)
 from c1600.brain import cerebro_cartagena as c
 from c1600.brain.house_memory import HouseMemory, OfficeMemory, memory_from_dict
-from tests.whole.test_sim import _memory_after
+from tests.agents.test_brain import _memory_after
 
 
 def test_memory_round_trips_through_json():
