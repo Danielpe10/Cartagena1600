@@ -284,8 +284,9 @@ MARKET_TIE_SHARE_GOODS: tuple = tuple(TOWN_DEPOT_GOODS)
 TOWN_DEPOT_TREASURY_SHARE:  float = 0.05
 DEMAND_SCALE_POP:           int   = 8_000
 # Each good's usual demand at DEMAND_SCALE_POP. Since N6 (2026-12-21) the needs set what the town asks;
-# these are read as the goods' baskets in contentment's log (Town.update_happiness: strata_demand) and,
-# for the goods of NEEDS_OTHER, as their demand.
+# these are read as the goods' baskets in contentment's log (Town.update_happiness: strata_demand), as the
+# usual demand an abasto contract's duty is a share of (abasto.duty), and, for the goods of NEEDS_OTHER, as
+# their demand.
 BASE_CLOTHING_DEMAND:       int   = 20    # garments per turn at equilibrium
 BASE_RUM_DEMAND:            int   = 18    # flagons of rum — raised (poor now included)
 BASE_CIGARS_DEMAND:         int   = 8     # boxes of cigars per turn (luxury, price-elastic)
@@ -463,13 +464,17 @@ CROWN_GOLD_BUDGET_PER_TURN: float = 500.0   # PoE; keeps gold from dwarfing othe
 # N6 (2026-12-21): the old tables (each good's own demand, the classes' kitchens STRATA_DIRECT_DEMAND, the
 # era stand-ins ERA_STANDIN_DEMAND, the substitution chain SUBSTITUTES) and the switch NEEDS_DEMAND are gone.
 # The order the market fills the goods in: the staples first, so a purse spent on cloth does not leave
-# bread unbought. A good not named comes after these, in name order. Until N6 this was the order of the
-# old demand table, with the era's stand-ins (molasses, cured tobacco) after it.
+# bread unbought (water first while WATER_ON). Then, in an era without rum or cigars, the goods that stood in
+# for them (NEEDS_FILL_STANDINS: {missing good: the good after the list}, in this order, when the era has it);
+# then any other good, in name order. This is the old demand table's order to the letter (N6, E78; Daniel,
+# 2026-12-21: "keep the old order"): in 1586 and 1600 molasses then cured tobacco, in 1650, 1780 and the
+# blended roster cured tobacco then molasses (by name). A fixed order moved the default roster (QA, round 1).
 NEEDS_FILL_ORDER: tuple = (
     "water", "grain", "fresh_fish", "livestock", "bread", "salted_fish", "flour", "cured_meat",
     "sausages", "smoked_fish", "cloth", "clothing", "rum", "cigars", "chocolate", "fine_linen",
-    "wine_cask", "paper_bundle", "indigo_dye", "quina_extract", "molasses", "cured_tobacco",
+    "wine_cask", "paper_bundle", "indigo_dye", "quina_extract",
 )
+NEEDS_FILL_STANDINS: dict = {"rum": "molasses", "cigars": "cured_tobacco"}
 # The goods none of a class's needs lists, asked as before N6 (Daniel, 2026-12-21: "a small table of their
 # own"): {good: base at DEMAND_SCALE_POP, offer elasticity, and a class whose savings raise it (the share of
 # its cap it holds times the rate)}. The town's demand for one is shared among the classes by class_shares;
@@ -549,11 +554,11 @@ NEEDS_SPLIT_POWER: float = 2.0
 NEEDS_AVAIL_SMOOTH: float = 0.5
 NEEDS_AVAIL_FLOOR:  float = 0.25
 # Of the value a class went short of in a need, the share it then asks of the need's other goods the
-# same turn (Market._fill_consumer_demand; today's SUBST_AVAIL_SHARE is the same figure).
+# same turn (Market._fill_consumer_demand; the old chain's SUBST_AVAIL_SHARE was the same figure).
 NEEDS_SPILL_SHARE: float = 0.80
 # The least a need asks, as a share of its amount, however dear it is (today's staples: 0.15 to 0.30).
 NEEDS_FLOOR: dict = {"basic_food": 0.30, "water": WATER_DEMAND_FLOOR}
-# Step N3 (docs/core/NEEDS_DESIGN.md §4, steps 4 and 5). With NEEDS_DEMAND on, contentment reads
+# Step N3 (docs/core/NEEDS_DESIGN.md §4, steps 4 and 5). With the needs buying, contentment reads
 # needs, not goods: each class's needs met by value against what it asks at base prices for its
 # people (NEEDS_AMOUNT), each good counted by its weight in the need (config.NEEDS), so that the
 # class's usual mix bought in full meets the need whole (needs.met). A dear or short good lowers
@@ -2156,7 +2161,7 @@ BRIEFING_MAX_RECORDS: int = 3   # other lines of one kind: contraband landings, 
                                 # daughters married out; the Governor's goods held, by house
 BRIEFING_MAX_NAMES:   int = 6   # names in one line: gremio members, breaches, a motion's supporters,
                                 # Cabildo candidates, ayes and nays, kin, children; the Governor's donors and waiting list
-BRIEFING_MAX_NEEDS:   int = 2   # the town's needs one good meets, in its Need line (N5; only with NEEDS_DEMAND on)
+BRIEFING_MAX_NEEDS:   int = 2   # the town's needs one good meets, in its Need line (N5)
 BRIEFING_MAX_NEED_LINES: int = 2   # Need lines in one briefing, one a good, the house's first buildings (N5, QA F1: the bound reaches it)
 
 # ── Intel and lies (intel.py; docs/core/INTEL_AND_LIES.md) ──

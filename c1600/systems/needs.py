@@ -207,7 +207,8 @@ def demand(town: Any, market: Any, demand_mult: float, other: Dict[str, Dict[str
     """The town's demand for goods from the needs (N2): ({good: qty}, {good: {class: share}},
     {class: {need: value}}). `other` is {class: {good: qty}} of the goods of config.NEEDS_OTHER
     (Town.consumer_demand): a class keeps its part of one only where none of its needs lists it.
-    The goods come in config.NEEDS_FILL_ORDER (staples first), then any other in name order."""
+    The goods come in config.NEEDS_FILL_ORDER (staples first), then, in an era without rum or cigars, the goods
+    that stood in for them (config.NEEDS_FILL_STANDINS), then any other in name order: the old table's order."""
     allowed = getattr(town, "allowed_goods", None)
     if market is not None:                       # a reckoning without a market (the Governor's) moves nothing
         town.needs_avail = availability(town, market)
@@ -230,7 +231,10 @@ def demand(town: Any, market: Any, demand_mult: float, other: Dict[str, Dict[str
                 parts[c][g] = parts[c].get(g, 0.0) + v * s / BASE_PRICES[g]
                 by_need[c].setdefault(n, {})[g] = v * s / BASE_PRICES[g]
     town.needs_parts = by_need                   # the market's second pass within a need reads it
-    first = list(config.NEEDS_FILL_ORDER)
+    first = [g for g in config.NEEDS_FILL_ORDER if g != "water" or getattr(config, "WATER_ON", False)]
+    if allowed is not None:                      # an era: the stand-ins for its missing goods come next
+        first += [g for missing, g in config.NEEDS_FILL_STANDINS.items()
+                  if missing not in allowed and g in allowed and g not in first]
     order = first + sorted({g for c in CLASSES for g in parts[c]} - set(first))
     out, frac = {}, {}
     for g in order:

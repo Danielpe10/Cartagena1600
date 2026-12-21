@@ -59,9 +59,22 @@ def test_the_goods_come_in_the_fill_order():
     e = _city()
     asked = list(e.town._last_demand)
     first = [g for g in config.NEEDS_FILL_ORDER if g in asked]
-    assert asked[:len(first)] == first                                # the staples first, then the rest by name
-    assert asked[len(first):] == sorted(asked[len(first):])
+    assert asked[:len(first)] == first                                # the staples first
     assert asked.index("bread") < asked.index("cloth") < asked.index("chocolate")
+
+
+def test_the_stand_ins_follow_the_era_as_the_old_table_did():
+    """QA round 1, RED: the old table put molasses, then cured tobacco, after its list in an era without rum
+    and cigars (1600), and by name (cured tobacco first) in an era that has them; a fixed order moved the
+    default roster after 20 to 100 turns. NEEDS_FILL_STANDINS keeps the old order (Daniel: "keep the old order")."""
+    e = _city()                                                       # 1600: no rum, no cigars
+    asked = list(e.town._last_demand)
+    assert asked.index("molasses") < asked.index("cured_tobacco")
+    blended = SimEngine(seed=1700, verbose=False)                     # every good of every era
+    blended.run_turn()
+    asked = list(blended.town._last_demand)
+    assert asked.index("cured_tobacco") < asked.index("molasses")    # after the list, by name
+    assert asked.index("quina_extract") < asked.index("cured_tobacco")
 
 
 def test_the_market_reads_the_offer_elasticity(monkeypatch):

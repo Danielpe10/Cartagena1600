@@ -158,16 +158,35 @@ def _on(monkeypatch):
     return e
 
 
-def test_at_base_prices_the_needs_ask_for_the_goods_the_town_asks_for_today(monkeypatch):
+def _kept_at_base(e):
+    """{(class, good): units} of config.NEEDS_OTHER a class keeps, at base prices and with empty purses, by the
+    old table's own formula (the base for the town's buyers, at least a unit, shared by class_shares), worked out
+    here and not by Town.consumer_demand: kept only where no need of the class lists the good."""
+    scale = e.town.consumer_population / config.DEMAND_SCALE_POP
+    shares, allowed, out = e.town.class_shares(), e.town.allowed_goods, {}
+    for g, row in config.NEEDS_OTHER.items():
+        if allowed is not None and g not in allowed:
+            continue
+        for c in needs.CLASSES:
+            if g not in {x for n in needs.needs_of(c) for x in needs.goods_of(n, allowed)}:
+                out[(c, g)] = max(1.0, row["base"] * scale) * shares[g][c]
+    return out
+
+
+def test_at_base_prices_the_town_asks_what_its_needs_are_worth(monkeypatch):
+    """N2; since N6 the old table is gone, so the town's demand is checked against the needs' own value: at base
+    prices, the goods asked for (water aside, which keeps its own rule) are worth what the classes asked of their
+    needs, and what NEEDS_OTHER keeps for them; and they come in the fill order."""
     e = _engine()
     for c in e.town.strata_gold:
         e.town.strata_gold[c] = 0.0
-    today = dict(e.town.consumer_demand(market=_Prices(1.0)))
     now = e.town.consumer_demand(market=_Prices(1.0))
-    assert list(now) == [g for g in today if g in now]           # today's order: staples first
-    for g, q in today.items():
-        assert now[g] == pytest.approx(q, rel=0.05, abs=0.3), g
-    assert sum(now[g] * BASE_PRICES[g] for g in now) == pytest.approx(sum(q * BASE_PRICES[g] for g, q in today.items()), rel=0.01)
+    asked = sum(v for row in e.town.needs_asked.values() for n, v in row.items() if n != "water")
+    kept = sum(q * BASE_PRICES[g] for (_c, g), q in _kept_at_base(e).items())
+    assert kept > 0                                              # the high class's cloth
+    assert sum(q * BASE_PRICES[g] for g, q in now.items() if g != "water") == pytest.approx(asked + kept, rel=1e-4)   # each good rounded to 0.01
+    first = [g for g in config.NEEDS_FILL_ORDER if g in now]
+    assert list(now)[:len(first)] == first                       # the staples first
 
 
 def test_the_mix_is_todays_at_base_and_a_dear_good_loses_part_of_its_share_not_all():
@@ -211,13 +230,12 @@ def test_a_good_the_class_could_not_get_loses_share_next_turn_and_never_all_of_i
     assert e.town.needs_avail == before
 
 
-def test_what_no_need_lists_is_asked_for_as_today(monkeypatch):
+def test_what_no_need_lists_is_asked_for_as_the_old_table_did(monkeypatch):
     e = _engine()
     for c in e.town.strata_gold:
         e.town.strata_gold[c] = 0.0
-    today = e.town.class_parts(e.town.consumer_demand(market=_Prices(1.0)))["high"]["cloth"]
     now = e.town.class_parts(e.town.consumer_demand(market=_Prices(1.0)))["high"]["cloth"]
-    assert today > 0 and now == pytest.approx(today, rel=0.02)
+    assert now > 0 and now == pytest.approx(_kept_at_base(e)[("high", "cloth")], abs=0.005)   # the town's cloth is rounded to 0.01
 
 
 def test_each_class_buys_from_its_own_purse_and_money_keeps_its_names(monkeypatch):
