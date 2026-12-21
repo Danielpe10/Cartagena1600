@@ -3,34 +3,32 @@
   "seed": 1700,
   "unexplained_max": 0.0,
   "failed_100": 0,
-  "failed_end": 1,
-  "failed_names": [
-   "Saladero El Ancla"
-  ],
+  "failed_end": 0,
+  "failed_names": [],
   "pinned": [],
-  "contentment": 0.691,
+  "contentment": 0.652,
   "class_contentment": {
-   "poor": 0.641,
-   "middle": 0.829,
-   "high": 0.583
+   "poor": 0.62,
+   "middle": 0.874,
+   "high": 0.539
   },
-  "basic_met": 0.793,
+  "basic_met": 0.783,
   "food_met": {
-   "poor": 0.575,
-   "middle": 0.771,
+   "poor": 0.556,
+   "middle": 0.793,
    "high": 0.668
   },
-  "spent_over_asked": 0.414,
+  "spent_over_asked": 0.283,
   "basket": {
-   "grain": 0.54,
-   "flour": 0.86,
-   "bread": 0.35,
-   "fresh_fish": 0.38,
+   "grain": 0.52,
+   "flour": 0.83,
+   "bread": 0.34,
+   "fresh_fish": 0.48,
    "salted_fish": 0.89
   },
-  "money": 379559,
-  "houses_share": 0.954,
-  "hands_over_room": 0.4,
+  "money": 382401,
+  "houses_share": 0.903,
+  "hands_over_room": 0.433,
   "pop": 25000,
   "houses": 43
  },
@@ -38,34 +36,32 @@
   "seed": 42,
   "unexplained_max": 0.0,
   "failed_100": 0,
-  "failed_end": 1,
-  "failed_names": [
-   "Saladero El Ancla"
-  ],
+  "failed_end": 0,
+  "failed_names": [],
   "pinned": [],
-  "contentment": 0.69,
+  "contentment": 0.655,
   "class_contentment": {
-   "poor": 0.664,
-   "middle": 0.804,
-   "high": 0.54
+   "poor": 0.645,
+   "middle": 0.826,
+   "high": 0.515
   },
-  "basic_met": 0.785,
+  "basic_met": 0.776,
   "food_met": {
-   "poor": 0.587,
-   "middle": 0.696,
-   "high": 0.576
+   "poor": 0.558,
+   "middle": 0.718,
+   "high": 0.593
   },
-  "spent_over_asked": 0.395,
+  "spent_over_asked": 0.288,
   "basket": {
-   "grain": 0.6,
+   "grain": 0.63,
    "flour": 0.84,
-   "bread": 0.5,
-   "fresh_fish": 0.49,
-   "salted_fish": 0.83
+   "bread": 0.32,
+   "fresh_fish": 0.39,
+   "salted_fish": 0.87
   },
-  "money": 383983,
-  "houses_share": 0.952,
-  "hands_over_room": 0.411,
+  "money": 408927,
+  "houses_share": 0.858,
+  "hands_over_room": 0.444,
   "pop": 25000,
   "houses": 43
  },
@@ -73,34 +69,32 @@
   "seed": 7,
   "unexplained_max": 0.0,
   "failed_100": 0,
-  "failed_end": 1,
-  "failed_names": [
-   "Saladero El Ancla"
-  ],
+  "failed_end": 0,
+  "failed_names": [],
   "pinned": [],
-  "contentment": 0.659,
+  "contentment": 0.655,
   "class_contentment": {
-   "poor": 0.622,
-   "middle": 0.792,
-   "high": 0.545
+   "poor": 0.637,
+   "middle": 0.867,
+   "high": 0.522
   },
-  "basic_met": 0.767,
+  "basic_met": 0.781,
   "food_met": {
-   "poor": 0.532,
-   "middle": 0.712,
-   "high": 0.574
+   "poor": 0.58,
+   "middle": 0.795,
+   "high": 0.619
   },
-  "spent_over_asked": 0.366,
+  "spent_over_asked": 0.276,
   "basket": {
-   "grain": 0.61,
-   "flour": 0.85,
-   "bread": 0.34,
-   "fresh_fish": 0.51,
-   "salted_fish": 0.59
+   "grain": 0.6,
+   "flour": 0.77,
+   "bread": 0.47,
+   "fresh_fish": 0.47,
+   "salted_fish": 0.87
   },
-  "money": 390497,
-  "houses_share": 0.957,
-  "hands_over_room": 0.363,
+  "money": 388321,
+  "houses_share": 0.913,
+  "hands_over_room": 0.413,
   "pop": 25000,
   "houses": 43
  },
@@ -113,29 +107,29 @@
    "Saladero El Ancla"
   ],
   "pinned": [],
-  "contentment": 0.678,
+  "contentment": 0.661,
   "class_contentment": {
-   "poor": 0.65,
-   "middle": 0.808,
-   "high": 0.547
+   "poor": 0.637,
+   "middle": 0.874,
+   "high": 0.536
   },
-  "basic_met": 0.779,
+  "basic_met": 0.795,
   "food_met": {
-   "poor": 0.568,
-   "middle": 0.706,
-   "high": 0.609
+   "poor": 0.602,
+   "middle": 0.798,
+   "high": 0.652
   },
-  "spent_over_asked": 0.361,
+  "spent_over_asked": 0.278,
   "basket": {
-   "grain": 0.55,
-   "flour": 0.88,
+   "grain": 0.58,
+   "flour": 0.84,
    "bread": 0.51,
-   "fresh_fish": 0.54,
-   "salted_fish": 0.48
+   "fresh_fish": 0.48,
+   "salted_fish": 0.78
   },
-  "money": 382862,
-  "houses_share": 0.955,
-  "hands_over_room": 0.419,
+  "money": 376271,
+  "houses_share": 0.898,
+  "hands_over_room": 0.408,
   "pop": 25000,
   "houses": 43
  },
@@ -143,69 +137,71 @@
   "seed": 99,
   "unexplained_max": 0.0,
   "failed_100": 0,
-  "failed_end": 0,
-  "failed_names": [],
+  "failed_end": 1,
+  "failed_names": [
+   "Saladero El Ancla"
+  ],
   "pinned": [
    "livestock"
   ],
-  "contentment": 0.678,
+  "contentment": 0.656,
   "class_contentment": {
-   "poor": 0.643,
-   "middle": 0.775,
-   "high": 0.569
+   "poor": 0.644,
+   "middle": 0.849,
+   "high": 0.523
   },
-  "basic_met": 0.773,
+  "basic_met": 0.785,
   "food_met": {
-   "poor": 0.55,
-   "middle": 0.692,
-   "high": 0.604
+   "poor": 0.578,
+   "middle": 0.781,
+   "high": 0.659
   },
-  "spent_over_asked": 0.425,
+  "spent_over_asked": 0.261,
   "basket": {
-   "grain": 0.47,
-   "flour": 0.93,
-   "bread": 0.32,
-   "fresh_fish": 0.42,
-   "salted_fish": 0.91
+   "grain": 0.5,
+   "flour": 0.88,
+   "bread": 0.37,
+   "fresh_fish": 0.37,
+   "salted_fish": 0.84
   },
-  "money": 384744,
-  "houses_share": 0.955,
-  "hands_over_room": 0.44,
+  "money": 383392,
+  "houses_share": 0.884,
+  "hands_over_room": 0.426,
   "pop": 25000,
   "houses": 43
  },
  {
   "seed": 123,
   "unexplained_max": 0.0,
-  "failed_100": 1,
+  "failed_100": 0,
   "failed_end": 1,
   "failed_names": [
    "Saladero El Ancla"
   ],
   "pinned": [],
-  "contentment": 0.661,
+  "contentment": 0.662,
   "class_contentment": {
-   "poor": 0.639,
-   "middle": 0.733,
-   "high": 0.563
+   "poor": 0.653,
+   "middle": 0.859,
+   "high": 0.512
   },
-  "basic_met": 0.766,
+  "basic_met": 0.792,
   "food_met": {
-   "poor": 0.587,
-   "middle": 0.626,
-   "high": 0.561
+   "poor": 0.644,
+   "middle": 0.765,
+   "high": 0.586
   },
-  "spent_over_asked": 0.389,
+  "spent_over_asked": 0.274,
   "basket": {
-   "grain": 0.58,
-   "flour": 0.56,
-   "bread": 0.68,
-   "fresh_fish": 0.63,
-   "salted_fish": 0.32
+   "grain": 0.54,
+   "flour": 0.61,
+   "bread": 0.66,
+   "fresh_fish": 0.44,
+   "salted_fish": 0.81
   },
-  "money": 388228,
-  "houses_share": 0.962,
-  "hands_over_room": 0.352,
+  "money": 387561,
+  "houses_share": 0.901,
+  "hands_over_room": 0.431,
   "pop": 25000,
   "houses": 43
  }
