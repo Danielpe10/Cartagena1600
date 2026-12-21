@@ -802,6 +802,57 @@ function buildVats(p) {                                             // open tubs
     box(x + B * 0.5, h, z + B * 0.5, x + s - B * 0.5, h + 0.02, z + s - B * 0.5, P.liquid[hash(z + ':' + x) % P.liquid.length]);
   }
 }
+/* The poor quarter's bohío (plan B2, the poor housing concept, approved 2026-12-21): a one-room hut of daub or of upright
+   cane under a steep palm thatch, a low door and a shuttered window on the faces the camera sees, its yard on the plot in
+   front and to the side behind a fence of stakes a block wide (the concept's finer pickets are left out: the triangle
+   budget), and in the yard, by the house's own hash, pots, a hearth under a lean-to, a papaya or a plantain, hens. */
+function buildHut(p, H, rule) {
+  const P = VOX.props.hut, R = VOX.roofs, h = hash(p.sprite + ':' + p.c + ',' + p.r), L = lay(p, 0.05), jit = ((h % 5) - 2) * 0.015;
+  const yard = L.W >= 1.5, side = yard && L.L >= 1.5, cane = (h >>> 3) % 100 < (P.cane_share || 0) * 100;
+  const wallCol = cane ? P.cane[(h >>> 5) % P.cane.length] : P.daub[(h >>> 5) % P.daub.length];
+  const u0 = B * 0.25, v0 = B * 0.25, u1 = side ? snapB(L.L - (P.side_yard || 2) * B) : L.L - B * 0.25, v1 = yard ? snapB(L.W - (P.front_yard || 3) * B) : L.W - B * 0.25;
+  const hw = (P.wall_blocks || 3) * B, ud = u0 + B, vc = (v0 + v1) / 2;
+  L.put(u0, v0, u1, v1, 0, hw, wallCol, jit);
+  if (cane) {                                                       // upright cane on the seen faces, light and dark by turns
+    for (let u = u0, k = 0; u < u1 - 1e-6; u += B / 2, k++) L.put(u, v1, Math.min(u1, u + B / 2), v1 + 0.03, 0, hw, wallCol, jit + (k % 2 ? -0.07 : 0.02));
+    for (let v = v0, k = 0; v < v1 - 1e-6; v += B / 2, k++) L.put(u1, v, u1 + 0.03, Math.min(v1, v + B / 2), 0, hw, wallCol, jit + (k % 2 ? -0.07 : 0.02));
+  }
+  L.put(ud, v1, ud + B, v1 + 0.05, 0, 2 * B, P.dark); L.put(ud - B * 0.15, v1, ud + B * 1.15, v1 + 0.07, 2 * B, 2.25 * B, P.wood);   // the low door and its lintel
+  L.put(u1, vc - B * 0.5, u1 + 0.05, vc + B * 0.5, 1.25 * B, 2.25 * B, P.dark); L.put(u1, vc + B * 0.5, u1 + 0.08, vc + B, 1.25 * B, 2.25 * B, P.wood);   // a window, its shutter open
+  if (u1 - u0 >= 5 * B) { const uw = u1 - 2 * B; L.put(uw, v1, uw + B, v1 + 0.05, 1.25 * B, 2.25 * B, P.dark); L.put(uw + B, v1, uw + 1.5 * B, v1 + 0.08, 1.25 * B, 2.25 * B, P.wood); }
+  roofOn(L, u0, v0, u1, v1, hw, { col: R.thatch, pitch: P.roof_pitch || 1.3, wall: wallCol, jit });
+  if (!yard) return;
+  L.put(0, v1, L.L, L.W, 0, 0.015, P.yard, jit); if (side) L.put(u1, 0, L.L, v1, 0, 0.015, P.yard, jit);   // the yard swept to bare earth
+  const st = (k, a) => 1.5 * B + ((hash(p.c + ':' + p.r + ':' + a + k) % 3) - 1) * B * 0.25, gap = [ud - B * 0.25, ud + 1.25 * B];   // a stake's height, uneven; the way in, before the door
+  for (let u = 0, k = 0; u < L.L - B * 0.5; u += 1.5 * B, k++) if (u + B <= gap[0] || u >= gap[1]) L.put(u, L.W - B * 0.5, Math.min(L.L, u + B), L.W, 0, st(k, 'f'), P.stake, k % 2 ? -0.05 : 0);   // the front fence: stakes a block wide, half a block apart
+  for (const [a, b] of [[0, gap[0]], [gap[1], L.L]]) if (b - a > B) L.put(a, L.W - B * 0.4, b, L.W - B * 0.15, 0.9 * B, 1.1 * B, P.stake, -0.08);   // and its rail
+  if (side) { for (let v = 0, k = 0; v < L.W - B * 0.5; v += 1.5 * B, k++) L.put(L.L - B * 0.5, v, L.L, Math.min(L.W, v + B), 0, st(k, 's'), P.stake, k % 2 ? -0.05 : 0); L.put(L.L - B * 0.4, 0, L.L - B * 0.15, L.W, 0.9 * B, 1.1 * B, P.stake, -0.08); }
+  const pot = (u, v, s = 0.75) => { L.put(u, v, u + s * B, v + s * B, 0, s * B, P.pot, -0.02); L.put(u + s * B * 0.2, v + s * B * 0.2, u + s * B * 0.8, v + s * B * 0.8, s * B, s * B * 1.35, P.pot, 0.03); };
+  pot(ud + 1.6 * B, v1 + 0.4 * B); if ((h >>> 9) & 1) pot(ud + 2.5 * B, v1 + 0.5 * B, 0.55);
+  const fu = u1 - 2 * B, fv = v1;                                  // the hearth's lean-to, against the house in the front yard, away from the door
+  if ((h >>> 11) % 100 < (P.fire_share || 0) * 100 && fu >= ud + 2.5 * B) {
+    const fy = 2 * B, fd = Math.min(2 * B, L.W - B - fv);
+    for (const u of [fu, fu + 2 * B - B * 0.3]) L.put(u, fv + fd - B * 0.3, u + B * 0.3, fv + fd, 0, fy, P.wood);
+    L.put(fu - B * 0.1, fv, fu + 2.1 * B, fv + fd + B * 0.15, fy, fy + B * 0.3, R.thatch, -0.03);
+    L.put(fu + 0.5 * B, fv + 0.4 * B, fu + 1.5 * B, fv + 1.2 * B, 0, 0.4 * B, P.stone); L.put(fu + 0.75 * B, fv + 0.6 * B, fu + 1.25 * B, fv + B, 0.4 * B, 0.6 * B, P.ember);
+    L.put(fu + 0.7 * B, fv + 0.55 * B, fu + 1.3 * B, fv + 1.05 * B, 0.6 * B, 1.1 * B, P.dark);   // the cooking pot on the fire
+  }
+  if (side && (h >>> 13) % 100 < (P.plant_share || 0) * 100) {      // in the side yard: a papaya, or a plantain
+    const pu = u1 + (L.L - B * 0.5 - u1) / 2, pv = v0 + 1.5 * B;
+    if ((h >>> 15) & 1) {
+      L.put(pu - B * 0.15, pv - B * 0.15, pu + B * 0.15, pv + B * 0.15, 0, 4 * B, P.trunk);
+      for (const [a, b, c, d] of [[-1.2, -0.2, 0, 0.2], [0, -0.2, 1.2, 0.2], [-0.2, -1.2, 0.2, 0], [-0.2, 0, 0.2, 1.2]]) L.put(pu + a * B, pv + b * B, pu + c * B, pv + d * B, 4 * B, 4.3 * B, P.leaf, a + b < 0 ? -0.05 : 0.02);
+      for (const [a, b] of [[0.15, -0.3], [-0.45, 0.15]]) L.put(pu + a * B, pv + b * B, pu + (a + 0.3) * B, pv + (b + 0.3) * B, 3.35 * B, 3.8 * B, P.fruit);
+    } else {
+      L.put(pu - B * 0.25, pv - B * 0.25, pu + B * 0.25, pv + B * 0.25, 0, 2.5 * B, P.stalk);
+      L.put(pu - 1.5 * B, pv - B * 0.25, pu + 1.5 * B, pv + B * 0.25, 2.5 * B, 2.75 * B, P.leaf, -0.03); L.put(pu - B * 0.25, pv - 1.4 * B, pu + B * 0.25, pv + 1.4 * B, 2.2 * B, 2.45 * B, P.leaf, 0.04);
+    }
+  }
+  if ((h >>> 17) % 100 < (P.hen_share || 0) * 100) {                // a hen in the yard
+    const hu = ud + 3.4 * B, hv = L.W - 1.6 * B;
+    L.put(hu, hv, hu + 0.6 * B, hv + 0.4 * B, 0.1 * B, 0.5 * B, P.hen); L.put(hu + 0.5 * B, hv + 0.1 * B, hu + 0.75 * B, hv + 0.3 * B, 0.45 * B, 0.75 * B, P.hen); L.put(hu + 0.55 * B, hv + 0.15 * B, hu + 0.7 * B, hv + 0.25 * B, 0.75 * B, 0.85 * B, P.comb);
+  }
+}
 function buildShed(p, H, rule) {                                    // a roof on posts: the drying shed; the market hall on white pillars; with 'hip', a shed under four slopes of tile; with 'gable', two (the quay's warehouses, as the harbour concept's). 'goods' sets wares under it
   const P = VOX.props.shed, e = 0.1, post = rule.post || P.post;
   if (rule.hip || rule.gable) {
@@ -1872,7 +1923,7 @@ function buildBattery(p) {                                          // the low b
   cannonAt(x0 + (x1 - x0) * 0.3, z1 - 2.75 * B, h, false, G); cannonAt(x0 + (x1 - x0) * 0.7, z1 - 2.75 * B, h, false, G); cannonAt(x1 - 2.75 * B, z0 + (z1 - z0) * 0.6, h, true, G);
   for (const [a, b, y] of [[0, 0, 0], [0.4, 0, 0], [0.2, 0.35, 0], [0.2, 0.15, 0.3]]) box(gx + B * (2.2 + a), h + y * B, gz + B * b, gx + B * (2.5 + a), h + (y + 0.3) * B, gz + B * (0.3 + b), G.barrel);
 }
-const SHAPES = { ruintower: buildRuinTower, wreck: buildWreck, burntshed: buildBurntShed, row: buildRow, friary: buildFriary, castle: buildCastle, battery: buildBattery, lazaret: buildLazaret, bastion: buildBastion, garita: buildGarita, tower: buildTower, gate: buildGate, rampart: buildRampart, church: buildChurch, cathedral: buildCathedral, civic: buildCivic, convent: buildConvent,
+const SHAPES = { hut: buildHut, ruintower: buildRuinTower, wreck: buildWreck, burntshed: buildBurntShed, row: buildRow, friary: buildFriary, castle: buildCastle, battery: buildBattery, lazaret: buildLazaret, bastion: buildBastion, garita: buildGarita, tower: buildTower, gate: buildGate, rampart: buildRampart, church: buildChurch, cathedral: buildCathedral, civic: buildCivic, convent: buildConvent,
   quay: buildQuay, crane: buildCrane, shipyard: buildShipyard, cannon: buildCannon, cart: buildCart, crates: buildCrates, barrels: buildBarrels, anchor: buildAnchor, barricade: buildBarricade,
   stall: buildStall, sacks: buildSacks, fountain: buildFountain, lantern: buildLantern, column: buildColumn, well: buildWell, cross: buildCross, fence: buildFence, vats: buildVats, shed: buildShed, ruin: buildRuin, works: buildWorks, rubble: buildRubble, stack: buildStack, scaffold: buildScaffold };  // voxels.json kinds.rules -> 'shape'
 function mover(kind, n0, p) {                                       // what was just built moves: its boxes leave the still city for the moving mesh
