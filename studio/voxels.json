@@ -1585,12 +1585,12 @@
       "vecino"
     ],
     "accent": {
-      "about": "Daniel, 2026-12-21: each named head gets one small accent so heads of one kind are told apart (studio QA of B1: 23 merchant heads alike). Colour from 'palette' and place from 'where' (band: a broad hat band; sash: at the waist; both), each by the name's hash; a hat with no brim takes the sash, a coat or cloak takes the band. Only heads, never the crowd; a look with accent: false has none.",
+      "about": "Daniel, 2026-12-21: each named head gets one small accent so heads of one kind are told apart (studio QA of B1: 23 merchant heads alike). Colour from 'palette' and place from 'where' (band: a broad hat band; sash: at the waist; both), each by the name's hash; a hat with no brim takes the sash, a coat or cloak takes the band. Only heads, never the crowd; a look with accent: false has none. Studio QA 2026-12-21 (docs/archive/reviews/2026-12/2026-12-21_studio-qa_vista3d-accents.md): the hash mixed before choosing; a colour within 'min_distance' (RGB) of the shirt, belt, hat or the kind's own band is passed over for the next; the purple lightened (#7b3f8c -> #9b5bb0); the red, which read as a soldier's field sign, became rose (#c23b22 -> #b5466e); over an apron the sash stands proud ('sash_depth_apron'). The accents tell heads apart close up and in the follow view, not from the plaza view or farther, where the name tags do.",
       "palette": [
-        "#c23b22",
+        "#b5466e",
         "#e0b030",
         "#2e8b74",
-        "#7b3f8c",
+        "#9b5bb0",
         "#f2eee2",
         "#2f74b5",
         "#d9822b",
@@ -1600,7 +1600,9 @@
         "band",
         "sash",
         "both"
-      ]
+      ],
+      "min_distance": 60,
+      "sash_depth_apron": 0.22
     }
   },
   "kit": {

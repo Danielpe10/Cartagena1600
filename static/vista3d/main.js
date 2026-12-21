@@ -1893,11 +1893,16 @@ function makePerson(kind, name, head) {
 function accentOf(L, name) {
   const A = (VOX.people || {}).accent;
   if (!A || L.accent === false || !(A.palette || []).length) return null;
-  const k = hash(name + '·accent'), col = A.palette[k % A.palette.length], places = A.where || ['band', 'sash', 'both'];
-  const hatBand = ['wide', 'plumed', 'capotain', 'straw', 'slouch'].includes((L.hat || {}).type), covered = !!(L.cloak || L.coat);
-  let at = places[(k >>> 8) % places.length];
+  let k = hash(name + '·accent'); k = Math.imul(k ^ (k >>> 16), 0x45d9f3b) >>> 0; k = (k ^ (k >>> 16)) >>> 0;   // mixed: the raw hash's low bits followed the name too closely (studio QA 2026-12-21: green on 19 of 66)
+  const places = A.where || ['band', 'sash', 'both'], H = L.hat || {};
+  const hatBand = ['wide', 'plumed', 'capotain', 'straw', 'slouch'].includes(H.type), covered = !!(L.cloak || L.coat);
+  let at = places[(k >>> 11) % places.length];
   if (!hatBand) at = 'sash'; else if (covered) at = 'band';          // no brim to band: a sash; a coat or cloak over the waist: the band
-  return { col, band: at !== 'sash', sash: at !== 'band' };
+  const rgb = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)), far = (a, b) => !b || Math.hypot(...rgb(a).map((v, i) => v - rgb(b)[i])) >= (A.min_distance ?? 60);
+  const under = at !== 'band' ? [L.bare_chest ? null : L.body, L.belt] : [H.col, H.band];   // never a colour too near what it sits on, or the kind's own band
+  let col = A.palette[k % A.palette.length];
+  for (let n = 0; n < A.palette.length && !under.every(u => far(col, u)); n++) col = A.palette[(k + n + 1) % A.palette.length];
+  return { col, band: at !== 'sash', sash: at !== 'band', deep: L.apron ? (A.sash_depth_apron ?? 0.22) : 0.19 };
 }
 function makeFigure(L, name, head) {
   const P = VOX.people, h = VOX.scale.person_height * (L.scale || 1), g = new THREE.Group(), parts = partsOut = [];
@@ -1935,7 +1940,7 @@ function makeFigure(L, name, head) {
   g.add(part(0.2 * h, headH, 0.19 * h, skin, crown));                 // the head; the face left plain, as every box person's
   const H = L.hat || {}, c = H.col, acc = head ? accentOf(L, name) : null;
   const band = (w, d, y) => { const bc = acc && acc.band ? acc.col : H.band; if (bc) g.add(part(w * h, (acc && acc.band ? 0.045 : 0.025) * h, d * h, bc, y0 + y * h)); };
-  if (acc && acc.sash) g.add(part(0.32 * h, 0.065 * h, 0.19 * h, acc.col, legH + 0.11 * h));
+  if (acc && acc.sash) g.add(part(0.32 * h, 0.065 * h, acc.deep * h, acc.col, legH + 0.11 * h));   // over an apron it stands proud of it
   const backHair = (dn) => g.add(at(part(0.21 * h, dn * h, 0.05 * h, hair, crown - 0.005 * h), 0, -0.075));
   if (L.tonsure) { backHair(0.12); g.add(at(part(0.03 * h, 0.08 * h, 0.17 * h, hair, crown - 0.04 * h), -0.095, -0.01), at(part(0.03 * h, 0.08 * h, 0.17 * h, hair, crown - 0.04 * h), 0.095, -0.01)); }
   else if (!H.type) { backHair(0.13); g.add(part(0.21 * h, 0.035 * h, 0.2 * h, hair, crown + 0.03 * h)); }
