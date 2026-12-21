@@ -265,6 +265,34 @@ function tinted(mat) {
    light.corners in studio/voxels.json; ?corners=0 turns it off. */
 const CORN = fxOn('corners');
 const cornU = { uCornMap: { value: null }, uCornInv: { value: new THREE.Vector2(1, 1) }, uCornH: { value: 0.6 } }, cornMats = [];
+/* Block grain (Daniel, 2026-12-21, approved: "concept cathedral really beautiful but on 3D looking bland"): on stone,
+   coral and trim only, every block-sized cell of a face a shade lighter or darker than its neighbours, from its place,
+   as the concept pictures paint stone; lime-washed walls, roofs and wood stay flat, as the city concept has them. No new
+   boxes: each box says whether its colour is one of light.grain.colours (an attribute), the shader does the rest.
+   light.grain.amount is how far a cell may stray; ?grain=N overrides it, ?grain=0 turns it off. */
+const GRAIN = Q.get('grain') != null ? (parseFloat(Q.get('grain')) || 0) : null;   // null: the data's amount, read once the data is in
+let grainSet = null;
+function grainOf(col) {                                              // 1 for a colour that takes the grain
+  if (!grainSet) {
+    const G = (VOX.light || {}).grain || {}, at = path => path.split('.').reduce((o, k) => (o || {})[k], VOX);
+    grainSet = new Set((G.colours || []).map(at).filter(c => typeof c === 'string').map(c => c.toLowerCase()));
+  }
+  return typeof col === 'string' && grainSet.has(col.toLowerCase()) ? 255 : 0;
+}
+function grained(mat) {
+  const amount = GRAIN != null ? GRAIN : (((VOX.light || {}).grain || {}).amount || 0);
+  if (!amount) return mat;
+  const before = mat.onBeforeCompile;
+  mat.onBeforeCompile = sh => {
+    if (before) before(sh);
+    sh.uniforms.uGrain = { value: amount }; sh.uniforms.uGrainB = { value: B };
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float grain; varying vec3 vGrainP; varying vec3 vGrainN; varying float vGrainK;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\n{ vec4 gw = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\ngw = instanceMatrix * gw;\n#endif\ngw = modelMatrix * gw; vGrainP = gw.xyz; vGrainN = objectNormal; vGrainK = grain; }');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uGrain; uniform float uGrainB; varying vec3 vGrainP; varying vec3 vGrainN; varying float vGrainK;')
+      .replace('#include <color_fragment>', '#include <color_fragment>\nif (vGrainK > 0.5) { vec3 gc = floor((vGrainP - normalize(vGrainN) * 0.002) / uGrainB + 0.0005); float gn = fract(sin(dot(gc, vec3(12.9898, 78.233, 37.719))) * 43758.5453); diffuseColor.rgb *= 1.0 + (gn - 0.5) * 2.0 * uGrain; }');
+  };
+  return mat;
+}
 function cornered(mat, part) {                                      // part: 'ground' (looks up the map) or 'wall' (darkens toward its foot)
   if (!CORN) return mat;
   const before = mat.onBeforeCompile, own = { uCornGround: { value: 0 }, uCornWall: { value: 0 } };
@@ -1781,13 +1809,13 @@ function* cityFaces(list) {                                         // yields on
   order.set(hidden.subarray(0, h), m);                               // the faces no eye sees go last: drawn only when the shadow is, so it falls as it did from whole boxes (without them, light came through where a box met another)
   yield;
   // each box's colour once (its jitter on its own colour), as the instanced boxes had it
-  const shade = new Uint16Array(n * 3), shades = new Map();
+  const shade = new Uint16Array(n * 3), shades = new Map(), grains = new Uint8Array(n);
   for (let i = 0; i < n; i++) {
     const b = list[i], ck = b[7] ? b[6] + ':' + b[7] : b[6]; let sh = shades.get(ck);
     if (!sh) { cityCol.set(b[6]); if (b[7]) cityCol.offsetHSL(0, 0, b[7]); sh = [Math.round(cityCol.r * 65535), Math.round(cityCol.g * 65535), Math.round(cityCol.b * 65535)]; shades.set(ck, sh); }
-    shade[i * 3] = sh[0]; shade[i * 3 + 1] = sh[1]; shade[i * 3 + 2] = sh[2];
+    shade[i * 3] = sh[0]; shade[i * 3 + 1] = sh[1]; shade[i * 3 + 2] = sh[2]; grains[i] = grainOf(b[6]);
   }
-  const M = m + h, pos = new Float32Array(M * 12), nor = new Int8Array(M * 12), rgb = new Uint16Array(M * 12), idx = new Uint32Array(M * 6), cv = new Float64Array(3);
+  const M = m + h, pos = new Float32Array(M * 12), nor = new Int8Array(M * 12), rgb = new Uint16Array(M * 12), grn = new Uint8Array(M * 4), idx = new Uint32Array(M * 6), cv = new Float64Array(3);
   const US = [[0, 0, 1, 1], [0, 1, 1, 0]], WS = [[0, 1, 1, 0], [0, 0, 1, 1]];   // the corners on the face's two other axes, anticlockwise seen from outside (low side, high side)
   const put = t => {                                                  // the face order[t] into the buffers, at place t
     const f = order[t], o = f - (f % 6), i = o / 6, a = ((f % 6) / 2) | 0, s = f % 2, v = s ? X[o + a + 3] : X[o + a], u = (a + 1) % 3, w = (a + 2) % 3;
@@ -1797,7 +1825,7 @@ function* cityFaces(list) {                                         // yields on
       cv[u] = us[j] ? X[o + u + 3] : X[o + u]; cv[w] = ws[j] ? X[o + w + 3] : X[o + w];
       const q = p + j * 3;
       pos[q] = cv[0]; pos[q + 1] = cv[1]; pos[q + 2] = cv[2];
-      nor[q + a] = nv; rgb[q] = r; rgb[q + 1] = g; rgb[q + 2] = bl;
+      nor[q + a] = nv; rgb[q] = r; rgb[q + 1] = g; rgb[q + 2] = bl; grn[t * 4 + j] = grains[i];
     }
     const vi = t * 4, ii = t * 6; idx[ii] = vi; idx[ii + 1] = vi + 1; idx[ii + 2] = vi + 2; idx[ii + 3] = vi; idx[ii + 4] = vi + 2; idx[ii + 5] = vi + 3;
   };
@@ -1820,6 +1848,7 @@ function* cityFaces(list) {                                         // yields on
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   g.setAttribute('normal', new THREE.BufferAttribute(nor, 3, true));
   g.setAttribute('color', new THREE.BufferAttribute(rgb, 3, true));
+  g.setAttribute('grain', new THREE.BufferAttribute(grn, 1, true));
   g.setIndex(new THREE.BufferAttribute(idx, 1));
   g.addGroup(0, M * 6, 0);
   return { g, parts: { list: parts, total: m * 6, shadow: M * 6, all: Q.get('cull') === '0' } };   // ?cull=0: every kept face every frame, whichever way it faces (the faces dropped as hidden stay dropped)
@@ -1865,8 +1894,8 @@ function cityFinish(made, facesMs) {
   cityParts = made.parts;                                            // with the mesh they belong to, in the same frame
   if (cityMesh) { cityMesh.geometry.dispose(); cityMesh.geometry = geom; }   // the material stays (a new one was a new program to compile at every redraw: the 1586 layer's hitch)
   else {
-    const mat = cornered(wetted(clouded(new THREE.MeshLambertMaterial({ vertexColors: true })), (((VOX.weather || {}).wet || {}).roof) ?? 0.3), 'wall');
-    mat.customProgramCacheKey = () => 'c16-city';                    // its own program: three keys a program by the outermost piece of shader
+    const mat = grained(cornered(wetted(clouded(new THREE.MeshLambertMaterial({ vertexColors: true })), (((VOX.weather || {}).wet || {}).roof) ?? 0.3), 'wall'));
+    mat.customProgramCacheKey = () => 'c16-city' + (GRAIN ? '-grain' : '');                    // its own program: three keys a program by the outermost piece of shader
     cityMesh = new THREE.Mesh(geom, [mat]);                          // a list of one material, so the mesh is drawn by its groups: the parts in view (cityGroups)
     cityMesh.castShadow = true; cityMesh.receiveShadow = true;
     scene.add(cityMesh);

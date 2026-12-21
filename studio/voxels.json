@@ -1821,7 +1821,7 @@
       "normal_bias": 0.03,
       "crisp_about": "Daniel, 2026-12-16: warm crisp shadows, as the approved concept has them. 'map' is the side of the shadow's picture in texels (the machine's limit caps it); 'fit' spends it on the built town alone ('pad' tiles round it) and not on the whole map; 'radius' softens the edge (1: about one texel)."
     },
-    "seasons_about": "Two lights, dry and rainy (Daniel, 2026-12-16: the Caribbean has a dry season and a rainy one, not four, and the two must look very different). The state's weather gives the calendar's season, 1 to 4, driest first (config.RAIN_ODDS_BY_SEASON); the view shows 'dry' below 'rainy_from' and 'rainy' from it on, so the light changes every second turn; ?season=dry or ?season=rainy shows one. Each may give sky, fog, sun, ambient, sun_power (2.2 when left out) and sky_power (1.1). 'dry' is the light approved with the buildings; 'rainy' was approved by Daniel on 2026-12-17, in session (\"rainy light approved\"): an overcast sky, a weak sun so shadows are faint, a neutral grey 'sky_light' (the sky's own blue-grey turned the cream ground olive), and a nearer haze. Each may also give 'fog_near' and 'fog_far', where the haze starts and where it hides everything, in tiles from the eye (260 and 900 when left out). 'sky_light' is the colour of the light the sky throws down, which is the colour of every shadow on the ground (left out: the sky's own colour, which made them green-grey). The dry light was changed on 2026-12-16 for warm crisp shadows at Daniel's word: a sun behind the town (sun_dir), a stronger sun and a weaker sky; he approved it on 2026-12-17 after a live run (\"shadows approved\").",
+    "seasons_about": "Two lights, dry and rainy (Daniel, 2026-12-16: the Caribbean has a dry season and a rainy one, not four, and the two must look very different). The state's weather gives the calendar's season, 1 to 4, driest first (config.RAIN_ODDS_BY_SEASON); the view shows 'dry' below 'rainy_from' and 'rainy' from it on, so the light changes every second turn; ?season=dry or ?season=rainy shows one. Each may give sky, fog, sun, ambient, sun_power (2.2 when left out) and sky_power (1.1). 'dry' is the light approved with the buildings; 'rainy' was approved by Daniel on 2026-12-17, in session (\"rainy light approved\"): an overcast sky, a weak sun so shadows are faint, a neutral grey 'sky_light' (the sky's own blue-grey turned the cream ground olive), and a nearer haze. Each may also give 'fog_near' and 'fog_far', where the haze starts and where it hides everything, in tiles from the eye (260 and 900 when left out). 'sky_light' is the colour of the light the sky throws down, which is the colour of every shadow on the ground (left out: the sky's own colour, which made them green-grey). The dry light was changed on 2026-12-16 for warm crisp shadows at Daniel's word: a sun behind the town (sun_dir), a stronger sun and a weaker sky; he approved it on 2026-12-17 after a live run (\"shadows approved\"). 2026-12-21 (Daniel, approved with the block grain): the dry sky's light raised 0.88 -> 1.02 ('sky_power'), so a face in shade is about a sixth lighter and keeps its colour instead of going muddy; a sunlit face gains about 4%.",
     "seasons": {
       "dry": {
         "sky": "#9cc9e6",
@@ -1829,7 +1829,7 @@
         "sun": "#fff0cf",
         "ambient": "#b0a592",
         "sun_power": 2.9,
-        "sky_power": 0.88,
+        "sky_power": 1.02,
         "sky_light": "#cfcdd0"
       },
       "rainy": {
@@ -1872,6 +1872,27 @@
       "steps": 30,
       "rainy": 0.4,
       "power_share": 0.8
+    },
+    "grain": {
+      "about": "Block grain (Daniel, 2026-12-21: approved; the concept's cathedral 'really beautiful', ours 'bland'): every block-sized cell of a stone face a shade lighter or darker than its neighbours, as the concept pictures paint stone. Only the colours listed take it (stone, coral, trim, ashlar, the forts' stone); lime-washed walls, roofs, wood and ground stay flat, as the approved city concept has them. 'amount': how far a cell may stray, as a share of its colour. ?grain=N on the page overrides it; ?grain=0 turns it off.",
+      "amount": 0.11,
+      "colours": [
+        "stone",
+        "props.cathedral.stone",
+        "props.cathedral.coral",
+        "props.cathedral.trim",
+        "props.cathedral.portal",
+        "props.cathedral.base",
+        "props.civic.stone_wall",
+        "props.civic.ashlar",
+        "props.church.stone",
+        "props.convent.stone",
+        "props.bastion.stone",
+        "props.bastion.cordon",
+        "props.fountain.stone",
+        "props.column.stone",
+        "props.well.stone"
+      ]
     }
   },
   "concept": {
