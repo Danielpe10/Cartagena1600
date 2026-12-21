@@ -335,3 +335,153 @@ S8. **The distillery's pipes are confused** (1830-2165, 1060-1310). One copper p
 8. An empty stool or place for each missing worker, as the cloth mill and the distillery show.
 
 **Not a target for:** the coat hangers and collared shirts; the trapiche's gallows, screws and the sweep's place; a field inside a room; a second iron-bound chest; the distillery's dangling pipe; anything finer than the room's block (S7); the figures and their faces. Still open for the build: a mark for what was made this turn, and a room for each chain not drawn here (tobacco, cacao, flour, meat, fish, indigo, quina), which gate 1 leaves to Daniel's word or a further picture.
+
+## Third and fourth pictures: the food works and the other works
+
+*2026-12-21, by the same reviewer. Reviewed:*
+- *`art_raw/concept/rooms_food_1.jpg` (`concept_rooms_food`, task `ff87865e`): secadero, molino de cacao, confitería, molino de harina, panadería, tasajería;*
+- *`art_raw/concept/rooms_works_1.jpg` (`concept_rooms_works`, task `5f6574ae`): chacinería, saladero, ahumadero, aserradero, ladrillar and tejar, calera with fundición.*
+
+*Both are nano-banana-pro, 2400x1792. Judged against their requests' `lines`, the city concept, the approved second rooms picture (`concept_rooms.approved_for`) and the works' names in `PLACE_ES` (`c1600/sim/resources.py`). Crops are `logs/qa_rooms/s3_*`. Filed as returned; nothing has been fixed. Coordinates are in pixels of each 2400x1792 picture.*
+
+Rooms, in reading order: top row left (75-780, 110-870), middle (845-1560, 120-870), right (1615-2330, 120-870); bottom row left (65-780, 910-1660), middle (845-1560, 910-1660), right (1615-2330, 910-1660). The works picture's panels fall within black frame lines at about the same places.
+
+### What holds for both
+
+- **One family with the approved rooms: PASS.** Both have:
+  - the same doll's-house cutaway on a slab, the same cream plaster (the city's white) and chunky warm wood;
+  - plank floors in the workshops;
+  - the same warm, low light from the left, with shadows to the right, as `concept_rooms` and the city concept.
+
+  The works picture keeps black frame lines between its panels, as the first rooms picture had; that is framing, not part of a room. Floors vary by trade, and that helps: sand by the sea for the saladero, a soot-grey floor and walls in the smokehouse, beaten earth in the saw pit, the brick yard and the lime kiln.
+- **The request's rules:**
+  - no money chests: PASS;
+  - no pallets: PASS;
+  - no coat hangers: PASS;
+  - nothing growing indoors: PASS (the tobacco hangs cut).
+- **Empty places:**
+  - every room of the works picture has an empty stool;
+  - in the food picture only the confitería, the bakery and the tasajería have one;
+  - the secadero, the cacao mill and the flour mill have none;
+  - four works rooms (chacinería, saladero, ahumadero, aserradero's upper floor) and two food rooms (confitería, tasajería) have no worker at all, so the room reads as "no hands" until the build puts figures in from `workers`. That is the build's job, not the picture's.
+- **Scale: PASS.** Figures are door and table height. The millstones are about a person across; the bread oven and the brick kiln are a little taller than a person.
+- **Block budget.** The cost is in the many small hanging things, as in the bodega: tobacco leaves, meat, fish, sausage links, rows of drying bricks and tiles. Each row should be one instanced shape, with the count capped and shown as "so much per item", never one box per leaf. The smoke puffs are a few boxes and can drift. Below a block, and not to copy: the moulds' sockets, the bacon's stripes, the fish's fins and eyes, the bread's scoring, the leaves' veins.
+
+### Food works (`rooms_food_1.jpg`): APPROVE WITH NOTES
+
+```
+secadero (top left)          PASS with a note. A timber barn, bunches of leaf hanging from poles across the frame
+                             in rows, green at the bottom to brown at the top (the cure), a worker tying leaves.
+                             The cured leaf is in square, roped, straw-yellow bales (310-500, 560-820), which read as
+                             hay bales: the poor quarter's note banned these. Tobacco about 1600 went as twisted
+                             rolls or bundles (manojos) of brown leaf, packed in hide or sacking. No empty place.
+molino de cacao (top middle) PASS. A woman kneeling at a stone metate on legs with its roller, a charcoal brazier,
+                             baskets of beans (waiting), round dark cakes of paste on a board (made). True to the
+                             period and to the trade; the best room of the six. No empty place.
+confitería (top right)       NOTES. A copper pan on a brick stove with a fire mouth, jars of sugar, a work table.
+                             But:
+                             - the chocolate on the shelves (2086-2286, 303-503) is segmented snap bars, a
+                               19th-century form; in 1600 chocolate was drunk, and the paste was sold in round
+                               cakes or rough tablets, as the cacao room's;
+                             - the moulds (1666-2046, 543-723) are white trays with sockets that read as plastic;
+                             - one sugar jar carries a white label (2146-2186, 553-578), a mark to leave out.
+                             No worker; an empty stool.
+molino de harina (bottom left)  REDO. Two millstones stand on edge in a timber frame (277-567, 1241-1421), with no
+                             bed stone, and a mule stands in front of them (247-427, 1391-1561), yoked to nothing,
+                             with no sweep and no circle. Stones on edge rolling on a bed (edge-runners) crush olives,
+                             ore or cane; flour was ground between two flat stones lying one on the other, the upper
+                             (the runner) turning on the lower. In a mule mill (tahona) the mule walked a circle at
+                             a sweep that turned the runner through a lantern gear, or directly. Take only the
+                             sacks: grain (open, gold) waiting on the left, flour (white) made on the right. They
+                             read apart, and well.
+panadería (bottom middle)    PASS. A domed brick oven with its fire mouth and wood stacked beneath, a long kneading
+                             trough with dough, a baker with a peel, round loaves on shelves (made), sacks of flour
+                             (waiting), an empty stool by the trough. The baker's white cap and apron are in period.
+tasajería (bottom right)     NOTES. A rack of hanging beef, a salting table with a heap of coarse salt, barrels.
+                             But the meat (1720-2070, 1114-1364) is thick steaks with a rim of fat, the look of a
+                             butcher's fresh cuts. Tasajo is beef cut into long thin sheets, salted and dried in the
+                             air: draw thin, dark red strips folded over the poles. The barrels hold the made
+                             tasajo. No worker; an empty stool.
+```
+
+**What to take** from the food picture:
+- the tobacco barn and its hanging rows;
+- the whole cacao room;
+- the confitería's stove, pan, table and jars;
+- the whole bakery;
+- the flour mill's grain and flour sacks;
+- the tasajería's rack, salt table and barrels.
+
+**What to ignore:**
+- the flour mill's stones and its idle mule;
+- the snap bars, the white moulds and the label;
+- the hay-bale tobacco;
+- the steaks.
+
+**approved_for (food):** the secadero (timber barn, leaves hanging in rows from green to brown, a worker tying; the cured leaf in roped bundles or rolls, not square bales); the molino de cacao (kneeling worker at a metate with roller, a brazier, baskets of beans, round cakes of paste); the confitería (a copper pan on a brick stove, jars of sugar, a work table, chocolate in round cakes or rough tablets in wooden moulds, no labels); the panadería (domed oven, kneading trough, baker with peel, loaves on shelves, flour sacks, an empty stool); the tasajería (a hanging rack of thin dried strips, a salt table, barrels); grain and flour sacks told apart in the flour mill. **Not** the flour mill's machine. That room has no target until a picture or Daniel's word gives flat stones turned by a mule at a sweep.
+
+### Other works (`rooms_works_1.jpg`): APPROVE WITH NOTES
+
+```
+chacinería (top left)        NOTES. Sausages and hams hanging from a beam on S-hooks, a chopping block with cleavers,
+                             a brick hearth with a smoking chimney, crocks of lard, slabs of bacon, an empty stool.
+                             Two hams carry a red round mark with a white curl on their faces (about 300-440,
+                             190-340): a brand or a logo. Leave it out: a ham is a plain brown leg with a pale
+                             knuckle. The bacon is stacked as striped rashers like a shop's (about 190-380, 400-650);
+                             draw it as whole slabs. The cured meat waiting (slabs) and the made sausages and hams
+                             read apart.
+saladero (top middle)        PASS. On sand by a strip of sea: two long troughs of brine with fish laid in salt,
+                             split fish hanging on a rack against the wall, barrels of salted fish (made), baskets
+                             of fresh fish (waiting), an empty stool. The fish in the troughs are whole rather than
+                             split; a small point.
+ahumadero (top right)        PASS. Fish on rods over a smouldering fire in a low brick pit, smoke in blocky puffs,
+                             soot-grey walls and floor, baskets of smoked fish, an empty stool. Nothing shows the
+                             salted fish waiting; a basket of pale fish by the pit would say it.
+aserradero (bottom left)     NOTES. The saw pit is right in kind (a log over a pit, a sawyer above and one below,
+                             planks stacked, logs waiting, an empty stool). But the saw (263-403, 1259-1439) runs
+                             slant-wise beside the log, not through it, and the man below stands on a ledge in front
+                             of the pit rather than in it. A pit saw cuts straight down through the log along its
+                             length, the top sawyer standing on the log and the pit sawyer under it. Build it so.
+ladrillar and tejar (bottom middle)  NOTES. A yard under a lean-to, moulds, rows of bricks and of curved roof tiles
+                             drying, a domed kiln with its fire, stacks of fired brick, a worker, an empty stool.
+                             - The bricks have three holes through them (1006-1216, 1452-1592), the extruded,
+                               perforated brick of the 20th century. Bricks in 1600 were solid.
+                             - The bricks drying are the same fired red as the stacks by the kiln, so goods
+                               waiting and goods made do not read apart. Green bricks and tiles are the paler, duller
+                               colour of raw clay, a grey-buff or ochre.
+                             - The kiln is a dome with a fire mouth, the same shape as the bakery's oven. The tile
+                               works of Spain and its colonies fired in an open-topped, square kiln (the "Moorish
+                               kiln") with the fire below and the load stacked inside, visible from above.
+                             The tiles' shape and the lean-to are right.
+calera with fundición (bottom right)  NOTES. A heap of pink coral rock (waiting) and a heap of white lime (made)
+                             beside a stone kiln; a clay furnace with bellows, a crucible of gold and small bars on a
+                             stone. Coral burnt for lime is just right for Cartagena.
+                             - The lime kiln (1750-2010, 1084-1484) is a tall tapering stone flue over an arched
+                               mouth, which reads as a fireplace hood. A lime kiln is squat, round or square, open at
+                               the top, with a draw-arch at its foot.
+                             - The low wall that was to split the room in two is missing; the two works share one
+                               floor.
+                             - The gold bars (2150-2250, 1414-1514) are bright, smooth, tapered bank ingots. Gold in
+                               1600 was cast in small rough bars; draw them duller, with no marks.
+```
+
+**What to take** from the works picture:
+- the chacinería (beam of hanging sausages and hams, block and cleavers, hearth and chimney, lard crocks);
+- the whole saladero and ahumadero;
+- the saw pit's layout and its stacks of planks and logs;
+- the brick yard's lean-to, moulds, tile rows, fired stacks;
+- the coral and lime heaps;
+- the smelter's clay furnace, bellows and crucible.
+
+**What to ignore:**
+- the hams' marks and the striped rashers;
+- the saw's line;
+- the perforated bricks and the domed brick kiln;
+- the fireplace-hood lime kiln;
+- the ingots' polish.
+
+**approved_for (works):** the chacinería (hanging sausages and plain hams, chopping block with cleavers, a brick hearth with chimney, lard crocks, slabs of cured meat, an empty stool); the saladero (sand by the water, brine troughs, split fish on a rack, barrels and baskets); the ahumadero (fish on rods over a brick fire pit, blocky smoke, soot-grey room, baskets); the aserradero (a log over a pit with stacks of planks and logs, the saw cutting down through the log); the ladrillar and tejar (a lean-to yard, moulds, rows of raw solid bricks and curved tiles in clay colour, stacks of fired red ones, a kiln open at the top); the calera (a squat open lime kiln, coral rock and lime heaps) and the fundición (a clay furnace, bellows, crucible, small rough bars), apart from each other by a low wall. **Not** the brand marks, the perforated bricks, the domed kiln, the saw's line or the fireplace kiln.
+
+### Not drawn yet
+
+Of the works in `PLACE_ES` these two pictures and `concept_rooms` leave out the tabaquería, the ceca, the ferrería and herrería, the obraje de añil and tintorería, the secadero de quina and botica, and the aljibe. The coordinator's brief says only works standing at the 1586 start were asked for. If any of these can appear in a run, it has no target (gate 1).
