@@ -663,9 +663,19 @@ NEEDS_CONTENT_WEIGHT: dict = {"water": 3.0, "basic_food": 3.0, "simple_clothing"
 # people leave after two turns of basic food met under NEEDS_LEAVE_MET, and a town that hungry does not
 # grow. Luxuries feed contentment only. Both read the same rolling average as contentment
 # (HAPPINESS_ROLL_TURNS), starting from a town fed. First figures.
-NEEDS_BASIC: tuple = ("basic_food", "simple_clothing")   # Daniel's answer 3 and design §4 step 5; water is asked of him (QA F4)
+# Water is a basic need (Daniel, 2026-12-21, E75: "yes very much needed"); a need with no good in the
+# era or roster (water with WATER_ON off) is left out of the reckoning.
+NEEDS_BASIC: tuple = ("water", "basic_food", "simple_clothing")
 NEEDS_GROWTH_MET: float = 0.65     # the bar contentment has today (GROWTH_HAPPINESS_THRESHOLD)
 NEEDS_LEAVE_MET:  float = 0.40
+# Step N4 (NEEDS_DESIGN.md §4 step 1; Daniel, 2026-12-10, answer 2: "a class with money asks for more").
+# A class whose residents hold more than NEEDS_WEALTH_COVER turns of their usual spending (NEEDS_AMOUNT at
+# their headcount, at base prices) asks more of each need that is not basic: by (cover / NEEDS_WEALTH_COVER)
+# ** NEEDS_WEALTH_POWER, at most NEEDS_WEALTH_MAX. Upward only: a class short of money asks what it asks
+# today, and its purse decides what it gets. First figures.
+NEEDS_WEALTH_COVER: float = 4.0
+NEEDS_WEALTH_POWER: float = 0.5
+NEEDS_WEALTH_MAX:   float = 2.0
 
 # ── Each class buys from its own purse (ruling E39, review §9) ──
 CLASS_PURSES: bool = True   # False: one pooled purse for the town, as before 2026-12-09

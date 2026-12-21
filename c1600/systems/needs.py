@@ -1,7 +1,7 @@
 """
 needs.py — what each class asks for, as needs (ruling E40, docs/core/NEEDS_DESIGN.md)
 ================================================================================
-Steps N1 to N3. With config.NEEDS_DEMAND on, Town.consumer_demand calls demand() here:
+Steps N1 to N4. With config.NEEDS_DEMAND on, Town.consumer_demand calls demand() here:
 each class's needs (config.NEEDS_AMOUNT) are valued for the turn, each need's value is
 split among its goods by how cheap each is against its base price and by whether the
 class could get it lately, and the result is the town's demand for goods, class by class.
@@ -105,22 +105,48 @@ def price_index(need: str, market: Any, allowed: Optional[set] = None,
     return sum(ratios) / len(ratios) if ratios else 1.0
 
 
+def usual_spend(town: Any, cls: str) -> float:
+    """What a class's residents spend on their needs in a usual turn: NEEDS_AMOUNT at their headcount,
+    at base prices (no prices, no events, no fleet)."""
+    size = {"poor": config.STRATA_POOR_SHARE, "middle": config.STRATA_MIDDLE_SHARE,
+            "high": config.STRATA_HIGH_SHARE}[cls] * config.DEMAND_SCALE_POP
+    k = town.population * town.strata_fracs.get(cls, 0.0) / max(1e-9, size)
+    return sum(config.NEEDS_AMOUNT.get(cls, {}).values()) * k
+
+
+def wealth(town: Any, cls: str) -> float:
+    """N4: how much more a class with money asks of its needs that are not basic. Its residents' money
+    (the fleet's stake left out) over NEEDS_WEALTH_COVER turns of its usual spending, to the power
+    NEEDS_WEALTH_POWER, between 1 and NEEDS_WEALTH_MAX."""
+    gold = getattr(town, "strata_gold", None)
+    if not gold:
+        return 1.0
+    own = gold.get(cls, 0.0) - (getattr(town, "fleet_stake", None) or {}).get(cls, 0.0)
+    usual = usual_spend(town, cls) * float(config.NEEDS_WEALTH_COVER)
+    if own <= usual or usual <= 0:
+        return 1.0
+    return min(float(config.NEEDS_WEALTH_MAX), (own / usual) ** float(config.NEEDS_WEALTH_POWER))
+
+
 def asked(town: Any, market: Any = None, demand_mult: float = 1.0,
           avail: Optional[Dict[str, float]] = None, mixes: Optional[dict] = None) -> Dict[str, Dict[str, float]]:
     """{class: {need: value at base prices}} the needs ask this turn: the class's amount, by
     its headcount, by the turn's events (demand_mult, as today's demand: Holy Week, the fleet),
-    by the need's elasticity against its price index (the prices of the mix the class buys).
+    by the need's elasticity against its price index (the prices of the mix the class buys),
+    and, for a need that is not basic, by the class's money (wealth, N4).
     A need with no good in the era asks nothing. Basic food keeps a floor (NEEDS_FLOOR; today's
     staples keep 0.15 to 0.30 of their base). mixes, if given, is filled with each need's mix."""
     allowed = getattr(town, "allowed_goods", None)
     out: Dict[str, Dict[str, float]] = {c: {} for c in CLASSES}
+    basic = set(config.NEEDS_BASIC)
     for c in CLASSES:
         k = headcount_ratio(town, c) * demand_mult
+        rich = wealth(town, c)
         for n in needs_of(c):
             shares = mix(c, n, market, allowed, avail)
             if not shares:
                 continue
-            base = config.NEEDS_AMOUNT[c][n] * k
+            base = config.NEEDS_AMOUNT[c][n] * k * (1.0 if n in basic else rich)
             idx = price_index(n, market, allowed, shares)
             v = base * (max(1e-9, idx) ** float(config.NEEDS[n]["elasticity"]))
             out[c][n] = round(max(base * float(config.NEEDS_FLOOR.get(n, 0.0)), v), 2)
@@ -254,14 +280,14 @@ def contentment(row: Dict[str, tuple]) -> Optional[float]:
 
 
 def basic_met(met_: Dict[str, Dict[str, tuple]], fracs: Dict[str, float], needs: tuple) -> Optional[float]:
-    """The share met of `needs`, over the classes by their people: each class's value met (each need
-    at most whole) over its value asked."""
+    """The share met of `needs`, over the classes by their people: each class's needs met (each at most
+    whole), weighed by NEEDS_CONTENT_WEIGHT as in contentment. Not by value: water asks little money
+    and is as needed as bread (E75); by value a town with no water read 0.97 met."""
     num = den = 0.0
     for c, row in met_.items():
-        m = sum(min(mm, u) for n, (mm, u) in row.items() if n in needs)
-        u = sum(u for n, (mm, u) in row.items() if n in needs)
-        if u > 0:
-            num += fracs.get(c, 0.0) * m / u
+        share = contentment({n: mu for n, mu in row.items() if n in needs})
+        if share is not None:
+            num += fracs.get(c, 0.0) * share
             den += fracs.get(c, 0.0)
     return num / den if den > 0 else None
 
