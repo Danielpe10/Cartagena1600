@@ -25,11 +25,13 @@ def _usual(t, c, n):
     return needs.met(t)[c][n][1]
 
 
-def _buy(t, c, need, shares, scale=1.0):
-    """The class buys `need` at its usual value, split by `shares` (value), `scale` of it."""
+def _buy(t, c, need, shares, scale=1.0, fresh=True):
+    """The class buys `need` at its usual value, split by `shares` (value), `scale` of it; `fresh` clears what
+    every class bought before."""
     v = _usual(t, c, need) * scale
-    t.class_bought = {k: {} for k in needs.CLASSES}
-    t.needs_parts = {k: {} for k in needs.CLASSES}
+    if fresh:
+        t.class_bought = {k: {} for k in needs.CLASSES}
+        t.needs_parts = {k: {} for k in needs.CLASSES}
     for g, s in shares.items():
         q = v * s / BASE_PRICES[g]
         t.class_bought[c][g] = q
@@ -144,6 +146,21 @@ def test_basic_and_food_met_roll_from_a_town_fed(town):
     assert town.basic_met == 0.0                                      # nor does it make the town grow
     town._needs_met_turn(hungry, w)
     assert town.food_met == pytest.approx((1.0 - w) ** 2, abs=1e-4)
+
+
+def test_food_met_is_basic_food_alone_and_rolls_each_turn(town):
+    """In a turn of the town: half the basic food bought and no clothing (QA re-check, two variants)."""
+    for i, c in enumerate(needs.CLASSES):
+        _buy(town, c, "basic_food", needs.mix(c, "basic_food", None, town.allowed_goods), scale=0.5, fresh=i == 0)
+    town.update_happiness({})
+    w = 1.0 / max(1, config.HAPPINESS_ROLL_TURNS)
+    assert w < 1.0
+    assert town.food_met == pytest.approx(1.0 * (1 - w) + 0.5 * w, abs=1e-3)   # clothing does not enter it, and it rolls
+    first = town.basic_met
+    assert first < 0.5                                                 # no clothing pulls the basic needs down
+    town.update_happiness({})
+    assert town.food_met == pytest.approx((1.0 - 0.5 * w) * (1 - w) + 0.5 * w, abs=1e-3)
+    assert town.basic_met == pytest.approx(first, abs=1e-3)
 
 
 def _growth(monkeypatch, basic, food, happiness, turns=1):
