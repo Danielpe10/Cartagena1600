@@ -3232,5 +3232,30 @@
     "recorded": "2026-12-21",
     "approved": "2026-12-21",
     "approved_for": "Approved with fixes (Daniel, 2026-12-21: \"approve with fixes, build the halls in blocks\"). A target for the Cabildo's chamber (the long table under a dark cloth, high-backed chairs, the clerk's desk with ledger and inkwell, a plain cross on the whitewash, the town chest with three locks, a bench of townsmen waiting), the Governor's hall (a dais with a carved chair under a cloth canopy, a table with papers and a seal, the Cross of Burgundy on a pole, two guards with morion and halberd, an iron-bound strongbox, a bench of petitioners), the apothecary and the dyer as drawn. The fixes, in blocks: the tobacco rolls dark brown twists, not sticks like firewood, with loose greenish-brown leaf on the table; the forge's one leather bellows on a frame beside the hearth, not two loose on the floor, a bigger anvil with a smith at it, and a rack of finished hoes and machetes; the money chest in every working room (\"keep the chest\"). Not the faces (the block people are faceless). Not for show on a stream as a picture."
+  },
+  "concept_animals": {
+    "about": "Plan E (docs/view/VISTA_PLAN.md §E): the city's animals as block figures from specs, each kind wanting an approved picture first: dogs, chickens, the water carriers' donkeys, a pig, pelicans and gulls over the harbour, vultures over the slaughterhouse. Same form as concept_people (a line-up, the townsman for scale).",
+    "model": "nano-banana-pro",
+    "resolution": "2K",
+    "aspect_ratio": "16:9",
+    "credits": 150,
+    "reference": {
+      "file": "art_raw/concept/city_concept_approved.jpg",
+      "url": "https://edit.comfyonline.app/result/daf7fda0-1763-4a46-b737-d6c8e2b1bdf1.jpg"
+    },
+    "style_urls": [],
+    "lines": [
+      "Image 1 is the approved look of our city, built entirely of cube blocks like a voxel diorama.",
+      "Make a line-up of the animals of the city of Cartagena de Indias in the year 1600 in exactly that style, colours and warm afternoon light: every animal built of cube blocks, chunky and simple, its shape and colours easy to read from above at a small size.",
+      "They stand in two rows on the cream paving of the plaza and the grey stone edge of a quay by the water, each apart from the others, in a three-quarter view from slightly above, every animal whole and to scale with one standing townsman in undyed cotton at the right for size.",
+      "Front row, left to right: a lean yellow-brown street dog; a brown-and-white dog lying down; a red rooster; two brown hens with three yellow chicks; a grey donkey with a wooden pack saddle carrying two clay water jars, one each side; a small black pig.",
+      "Back row, left to right, on the quay edge: a brown pelican standing, its long bill and throat pouch; a brown pelican in flight, wings spread wide; a white gull with grey wings standing; a white gull in flight; a black vulture standing with its bare grey-black head and hunched wings; a black vulture soaring with its wings spread flat.",
+      "Feathers, fur, bills, saddles and jars are stacks of cubes too. Crisp shadows.",
+      "No text or lettering anywhere."
+    ],
+    "task": null,
+    "url": null,
+    "recorded": null,
+    "approved": null
   }
 }
