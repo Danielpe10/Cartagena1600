@@ -150,7 +150,8 @@ _BUILD_CATALOGUE_JS = json.dumps(_building_prices(), ensure_ascii=True)
 
 # The game page lives in static/game.html (moved out of this file 2026-12-21, docs/project/PARTITION_PLAN.md,
 # phase 5). It is read once, at import, and each @@NAME@@ in it gets the value of _NAME above, as the f-string
-# that held it did: so the page served at / is the same, byte for byte.
+# that held it did. Its styles and script are static/game.css and static/game.js, served as they are; the
+# filled values are declared in the page's first <script>, which runs before game.js.
 _GAME_PAGE_VALUES = {
     "TARIFF_ROWS": _TARIFF_ROWS,
     "ALCABALA_ROWS": _ALCABALA_ROWS,

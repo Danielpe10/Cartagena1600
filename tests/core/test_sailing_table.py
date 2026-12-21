@@ -25,7 +25,7 @@ def test_a_players_voyage_is_there_and_back():
 
 
 def test_the_game_pages_copy_of_the_ports_agrees():
-    src = open(os.path.join(ROOT, "static/game.html"), encoding="utf-8").read()      # the game page, since 2026-12-21
+    src = open(os.path.join(ROOT, "static/game.js"), encoding="utf-8").read()        # the game page's script, since 2026-12-21
     block = src[src.index("const EXPORT_PORTS_JS"):]
     block = block[:block.index("\n};")]
     found = {m.group(1): (int(m.group(2)), float(m.group(3)))
