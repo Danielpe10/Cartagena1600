@@ -32,10 +32,10 @@ tools/  tests/  static/  studio/  docs/  crew/  .claude/
 | `tests/` | pytest, filed by area: `tests/core/`, `tests/agents/`, `tests/view/`, `tests/whole/` (`tests/README.md`; `tests/whole/test_areas.py` holds what each may import). `tests/whole/test_structure.py` keeps the package one (no module under its old name, no second copy of a module's state) |
 | `static/`, `studio/` | What the browser loads; the art studio. The server serves `static/` from the root |
 | `docs/` | **Flat:** file names are cited by code and tests. Older documents name code files by their old place: the table below translates |
-| `docs/reviews/`, `docs/archive/` | Crew notes; write-ups and images kept for the record |
+| `docs/reviews/`, `docs/archive/` | Crew notes; write-ups kept for the record. Screenshots (`docs/shots/`) and art previews are records: see the last row |
 | `crew/`, `.claude/agents/` | The crew's rules and briefs |
 | `logs/`, `scriptoutputs/`, `art_raw/`, `runs/saves/`, `_crew_scratch/` | Output; git-ignored (the score sheets excepted) |
-| `../Cartagena1600-records/` | Not in this repository: the records (bake-off folders, later screenshots), in a private sibling repository, each at the path it had here (ruling C16; `PARTITION_PLAN.md`, phase 4b) |
+| `../Cartagena1600-records/` | Not in this repository: the records (bake-off folders, `docs/shots/`, `docs/archive/claude-outputs/`), in a private sibling repository, each at the path it had here (ruling C16; `PARTITION_PLAN.md`, phase 4b) |
 
 **Layers, in the ontology:** the layers are data in `c1600/__init__.py` (`LAYERS`, lowest first: foundations, world, orders, run, brain, view) with the imports that go up today and why (`LAYER_EXCEPTIONS`: three). `python tools/build_ontology.py` writes them into `studio/ontology.json` under `code_layout`: every package and module with its layer and the first line of its docstring, the import counts between layers, and the folders outside the package. Its check, run by the tests and CI, fails on a new import that goes up a layer, and on an exception that no longer happens. A new module needs no registration: its folder gives its layer.
 
