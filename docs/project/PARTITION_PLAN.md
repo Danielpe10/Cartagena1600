@@ -86,6 +86,8 @@ Two steps move many files at once (1b the tests, 3 the documents). Each collides
 
 **Done when:** a view-only pull request is checked in under 2 minutes; `python -m pytest tests/core -m "not slow"` is the command for economy work; the phase 0 figure for the whole quick suite is at least halved.
 
+*Checked 2026-12-21.* Two of the three hold. A view-only pull request takes 89 to 108 seconds on GitHub from the first job to the last (`vista-3d-people`, `vista-3d-rulings`, `vista-3d-landmarks`). `tests/core -m "not slow"` is the command `c1600/sim/CLAUDE.md` gives. The third does not hold, measured as phase 0 was: the quick suite in one process (`tools/test_fast.py --workers 1`, in the Docker image) ran in 2 minutes 44 seconds, against 2 minutes 38 on 2026-12-18; the suite has since grown from 795 tests to 1,054. Across six processes (`tools/test_fast.py`) it ran in 1 minute 30 seconds, 43% under the baseline. In CI each suite now runs across the runner's processors (`pytest-xdist`, #129), and the longest suite's test step is under 80 seconds.
+
 ## Phase 2: the view on a recorded run
 
 Both views read seven routes: `/api/spectate/map`, `state`, `thoughts`, `step`, `voxels`, `stages` and `sprite`. A run's record keeps `turns.jsonl`, `map.jsonl`, `run.json` and `thoughts.json`. Nothing replays a record today.
@@ -108,13 +110,13 @@ Both views read seven routes: `/api/spectate/map`, `state`, `thoughts`, `step`, 
 
 **What a replay does not show.** The record holds the map as it was answered, so a change to `studio/world.json` or to the placements in `spectate.py` is not in an old record: record again to see it. The pages, the scripts, the sprites, `studio/voxels.json` and `static/buildings.json` are read as they are now.
 
-**Not done.** `tests/view` still builds a world in the files written before this (`test_ashes_view.py`, `test_run_record.py`, `test_seat.py` and others): they test the live routes and the recorder, which need one. The new tests need none. Moving the others onto the fixture is a later step, test by test, where the test is about the picture and not about the route.
+**Not done.** `tests/view` still builds a world in the files written before this (`test_ashes_view.py`, `test_run_record.py`, `test_seat.py` and others): they test the live routes and the recorder, which need one. The new tests need none. Moving the others onto the fixture is a later step, test by test, where the test is about the picture and not about the route. *Measured 2026-12-21 and left as it is:* the whole view suite, slow tests included, spends about 38 seconds in tests, 23 of them in `test_seat.py`, which plays a game end to end and needs the live server. The other files that build a world add about 8 seconds, and on GitHub the view suite's test step takes about 30. Moving them would save seconds and stop them testing the live routes.
 
 ## Phase 4a: prune the branches (before phase 1b)
 
 1. **Done 2026-12-18.** GitHub already deletes a branch when its pull request merges. `art-ashes` (`8ecd658`) and `prologue-1585` (`a0d89d5`) were deleted: their work is on `main`.
-2. **The `vista-3d-*` branches were deleted 2026-12-21**, after `vista-3d-camera` (#115) and `vista-3d-rulings` (#121) merged: 14 on GitHub, each checked to hold no commit that was not on `main`, and their local copies. Still open: `briefing-targets`, `play-1586` and `workstreams-review-1207` hold text that is not on `main` (pull requests 38 and 44 were closed unmerged): open a pull request, or tag `archive/<name>` and delete.
-3. Remove the worktrees whose branch is gone.
+2. **The `vista-3d-*` branches were deleted 2026-12-21**, after `vista-3d-camera` (#115) and `vista-3d-rulings` (#121) merged: 14 on GitHub, each checked to hold no commit that was not on `main`, and their local copies. `briefing-targets`, `play-1586` and `workstreams-review-1207` held text that is not on `main` (pull requests 38 and 44 were closed unmerged): on 2026-12-21 each was tagged `archive/<name>` (`67327da`, `5efc730`, `1868340`, checked on GitHub to be the branch's commit) and deleted; `git switch -c <name> archive/<name>` brings one back. `vista-plan` (nothing off `main`) was deleted the same day, and the 68 old `refs/remotes/pr/*` and `prmerge/*` copies on Daniel's laptop. GitHub then held `main`, `memorable-events` and `memory-long-run`.
+3. Remove the worktrees whose branch is gone. *Done 2026-12-21: the `vista-3d` ones, `estates`, `plain-persona` and `partition-plan`.*
 4. From then on a branch is deleted when its pull request merges (the repository setting does this).
 
 ## Phase 4b: records out of git
@@ -175,7 +177,7 @@ Neither is what costs time today.
 
 1. **Records:** ~~a sibling repository, or release files on GitHub?~~ **Ruled 2026-12-18: a sibling repository.**
 2. **CI:** ~~a core change runs all four suites, or core and whole only?~~ **Ruled 2026-12-18: a core change runs all four suites.**
-3. **Crew:** ~~a QA note only for core changes, or for every area as now?~~ **Ruled 2026-12-18: a QA note is required only for core changes** (C18; it amends the three levels of C14, and `crew/GUIDE.md` is not yet changed).
+3. **Crew:** ~~a QA note only for core changes, or for every area as now?~~ **Ruled 2026-12-18: a QA note is required only for core changes** (C18; it amends the three levels of C14). Confirmed 2026-12-21 in the reading recorded (levels 1 and 2 need no note) and written into `crew/GUIDE.md`, Tomas's brief, `CREW.md` and the root `CLAUDE.md` the same day.
 4. **Documents:** ~~`docs/world/` as a fourth folder, or inside `docs/core/`?~~ **Ruled 2026-12-18: `docs/world/` is a fourth folder for lore and history.**
 
 All four are ruled and indexed in `DECISIONS.md` as C16 to C19.
