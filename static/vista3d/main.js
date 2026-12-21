@@ -1058,14 +1058,25 @@ function garitaAt(cx, cz, y, P) {                                   // the sentr
   box(cx - B * 1.25, y + 3 * B, cz - B * 1.25, cx + B * 1.25, y + 3.5 * B, cz + B * 1.25, P.cordon);
   box(cx - B * 0.75, y + 3.5 * B, cz - B * 0.75, cx + B * 0.75, y + 4.25 * B, cz + B * 0.75, P.cap); box(cx - B * 0.25, y + 4.25 * B, cz - B * 0.25, cx + B * 0.25, y + 5 * B, cz + B * 0.25, P.cap, -0.04);
 }
-function cannonAt(cx, cz, y, alongX, P) {                           // a carriage, two wheels, a dark barrel pointing up the axis
-  const put = (u0, v0, u1, v1, y0, y1, col) => alongX ? box(cx + u0, y + y0, cz + v0, cx + u1, y + y1, cz + v1, col) : box(cx + v0, y + y0, cz + u0, cx + v1, y + y1, cz + u1, col);
+function cannonAt(cx, cz, y, alongX, P, dir = 1) {                  // a carriage, two wheels, a dark barrel pointing up the axis (dir -1: down it)
+  const put = (u0, v0, u1, v1, y0, y1, col) => (dir < 0 && ([u0, u1] = [-u1, -u0]), alongX) ? box(cx + u0, y + y0, cz + v0, cx + u1, y + y1, cz + v1, col) : box(cx + v0, y + y0, cz + u0, cx + v1, y + y1, cz + u1, col);
   put(-B, -B * 0.5, B * 0.75, B * 0.5, B * 0.25, B * 0.75, P.carriage);
   put(-B * 0.25, -B * 0.75, B * 0.5, -B * 0.5, 0, B * 0.75, P.wheel); put(-B * 0.25, B * 0.5, B * 0.5, B * 0.75, 0, B * 0.75, P.wheel);
   put(-B * 0.75, -B * 0.25, B * 1.75, B * 0.25, B * 0.75, B * 1.25, P.barrel);
 }
 function buildBastion(p, H, rule) {                                 // a bastion: an arrowhead of tall leaning wall, its point toward the eye, shoulders behind it, a narrow gorge at the back; a gun platform, merlons
-  const P = VOX.props.bastion, e = 0.05, x0 = p.c + e, z0 = p.r + e, N = 8, cs = (Math.min(p.w, p.d) - 2 * e) / N, top = clampH(H * (P.rise || 0.85), P), y = top + B * 0.5, ph = B * 1.25, m = B * 0.4;
+  const P = VOX.props.bastion, bl = bastionOnLine(p);
+  if (bl) {                                                         // on a corner of the wall's line its body is the line's (wallLineGeometry): here its guns and its sentry box
+    const t = offsetPoly(bl.base, bl.lean.map(l => l * (bl.S.nc - 1) * bl.S.s)), y = bl.S.nc * B, G = VOX.props.cannon;
+    for (const [a, b] of [[t[1], t[2]], [t[2], t[3]]]) {             // a gun behind each face, pointing out along the nearer axis
+      const L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = (b[1] - a[1]) / L, nz = -(b[0] - a[0]) / L, sg = nx * bl.m[0] + nz * bl.m[1] < 0 ? -1 : 1;
+      const ox = nx * sg, oz = nz * sg, along = Math.abs(ox) >= Math.abs(oz);
+      cannonAt((a[0] + b[0]) / 2 - ox * 3 * B, (a[1] + b[1]) / 2 - oz * 3 * B, y, along, G, along ? Math.sign(ox) : Math.sign(oz));
+    }
+    if (rule.garita) garitaAt(t[2][0] - bl.m[0] * 1.5 * B, t[2][1] - bl.m[1] * 1.5 * B, y + B, P);
+    return;
+  }
+  const e = 0.05, x0 = p.c + e, z0 = p.r + e, N = 8, cs = (Math.min(p.w, p.d) - 2 * e) / N, top = clampH(H * (P.rise || 0.85), P), y = top + B * 0.5, ph = B * 1.25, m = B * 0.4;
   const inC = (i, j) => i >= 0 && j >= 0 && i < N && j < N && i + j >= 2 && Math.abs(i - j) <= (i + j >= N - 1 ? Math.min(4, 2 * N - 2 - i - j) : 2);
   for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) if (inC(i, j)) {
     const a = x0 + i * cs, c = z0 + j * cs, b = a + cs, d = c + cs;
@@ -1119,6 +1130,159 @@ function buildRampart(p, H, rule = {}) {                                       /
   if (alongX) { box(x0, 0, z0, x1, snapB(top * 0.4), z1, P.stone, -0.04); box(x0, 0, z0 + m, x1, top, z1 - m, P.stone); for (let x = x0; x < x1 - 1e-6; x += 2 * B) { box(x, top, z0 + m, x + B, top + B, z0 + m + B, P.stone); box(x, top, z1 - m - B, x + B, top + B, z1 - m, P.stone); } }
   else { box(x0 + 0.02, 0, z0, x1 - 0.02, snapB(top * 0.4), z1, P.stone, -0.04); box(x0 + m, 0, z0, x1 - m, top, z1, P.stone); for (let z = z0; z < z1 - 1e-6; z += 2 * B) { box(x0 + m, top, z, x0 + m + B, top + B, z + B, P.stone); box(x1 - m - B, top, z, x1 - m, top + B, z + B, P.stone); } }
   if (rule.walk) { if (alongX) box(x0, top, z0 + m + B, x1, top + B * 0.15, z1 - m - B, VOX.props.quay.plank); else box(x0 + m + B, top, z0, x1 - m - B, top + B * 0.15, z1, VOX.props.quay.plank); }   // the wooden walk
+}
+/* The city wall along its line (plan B2, the harbour and wall concept, approved 2026-12-21): MAP.walls, the rings the 2D view
+   draws, carried here in their own mesh along each side at its true angle, mitred at the corners as the 2D view's wallRing.
+   Its section is the concept's, in the bastions' stone (never the picture's salmon): on the outside 'courses' courses each
+   a block high and set back 'step' blocks, a parapet a block high and thick at the outer edge, the walk behind it, the
+   inside sheer; 'thick_tiles' across, as the 2D wall (WALL_T). Laid on the block grid it was a saw-tooth on every slanting side (tried 2026-12-21, two ways); the section
+   stays in blocks, only its line is free. It stops where a gate or fort stands and at a bastion's flanks, and on the 1586 start it draws
+   only the stretches the simulation has built (MAP.wall_runs, fractions of each ring's length, as the 2D view reads them).
+   Only a map drawn from a plan (the real map) has a wall line; a generated map lays its wall as sections, and a section
+   placed on the line (the 1586 picture's) is kept like a bastion. */
+const WALL_KEEP = new Set(['bastion', 'gate', 'castle', 'tower', 'garita', 'battery', 'rampart']);
+let wallMesh = null;
+function wallSection() {                                           // the section, as columns side by side from the inside out: [t0, t1, height, top colour, tone] (t outward from the line)
+  const P = VOX.props.bastion, W = P.line || {}, nc = W.courses || 6, s = (W.step == null ? 0.5 : W.step) * B, half = (W.thick_tiles || 2) * VS / 2;
+  const pin = half - (nc - 1) * s - B, top = (nc + 1) * B;           // the parapet stands on the top course, at the outer edge; the walk behind it
+  const cols = [[-half, pin, nc * B, P.floor, 0], [pin, pin + B, top, P.stone, 0.02]];
+  for (let k = nc - 2; k >= 0; k--) cols.push([half - (k + 1) * s, half - k * s, (k + 1) * B, P.stone, k % 2 ? -0.03 : 0]);
+  return { P, W, nc, s, half, top, cols };
+}
+function wallRings() {                                             // the line's rings: points, outward normals, mitres, lengths (once a map)
+  if (wallRings.of === MAP.walls) return wallRings.v;
+  wallRings.of = MAP.walls;
+  return (wallRings.v = (MAP.walls || []).map(poly => {
+    const n = poly.length, pt = poly.map(q => [q[0] * VS, q[1] * VS]);
+    let area = 0; for (let i = 0; i < n; i++) { const a = pt[i], b = pt[(i + 1) % n]; area += a[0] * b[1] - b[0] * a[1]; }
+    const sgn = area > 0 ? 1 : -1, norm = [], cum = [0];
+    for (let i = 0; i < n; i++) { const a = pt[i], b = pt[(i + 1) % n], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; norm.push([sgn * (b[1] - a[1]) / L, -sgn * (b[0] - a[0]) / L]); cum.push(cum[i] + L); }
+    const mit = pt.map((p, i) => { const n1 = norm[(i + n - 1) % n], n2 = norm[i], k = 1 / (1 + n1[0] * n2[0] + n1[1] * n2[1]); return [(n1[0] + n2[0]) * k, (n1[1] + n2[1]) * k]; });   // the mitred offset of one unit outward
+    return { n, pt, norm, cum, mit };
+  }));
+}
+function offsetPoly(pl, d) {                                       // a convex polygon with each side moved inward by its own distance
+  const n = pl.length, cw = pl.reduce((s, a, i) => { const b = pl[(i + 1) % n]; return s + a[0] * b[1] - b[0] * a[1]; }, 0) < 0 ? -1 : 1;
+  const ln = pl.map((a, i) => { const b = pl[(i + 1) % n], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, u = [(b[0] - a[0]) / L, (b[1] - a[1]) / L], nin = [-u[1] * cw, u[0] * cw]; return { p: [a[0] + nin[0] * d[i], a[1] + nin[1] * d[i]], u }; });
+  return pl.map((_, i) => {
+    const A = ln[(i + n - 1) % n], C = ln[i], den = A.u[0] * C.u[1] - A.u[1] * C.u[0];
+    if (Math.abs(den) < 1e-9) return C.p;
+    const t = ((C.p[0] - A.p[0]) * C.u[1] - (C.p[1] - A.p[1]) * C.u[0]) / den;
+    return [A.p[0] + A.u[0] * t, A.p[1] + A.u[1] * t];
+  });
+}
+/* A bastion that stands on a corner of the wall's line (all the real map's do) is drawn with the line, in its courses, as
+   the concept's: pointed outward along the corner's bisector. Its plan: the gorge across the corner's inside, a flank out
+   from each curtain at 'gorge' tiles from the corner, 'flank' tiles past the wall's face, two faces meeting 'salient'
+   tiles out. The faces lean in the wall's courses, the flanks and gorge stand sheer (the curtain meets them flush). */
+function bastionOnLine(p) {
+  const P = VOX.props.bastion; if (!P.line || !(MAP.walls || []).length) return null;
+  const cx = p.c + p.w / 2, cz = p.r + p.d / 2, rings = wallRings();
+  for (let pi = 0; pi < rings.length; pi++) {
+    const R = rings[pi], n = R.n; if (n < 3) continue;
+    for (let i = 0; i < n; i++) {
+      const V = R.pt[i]; if (Math.hypot(V[0] - cx, V[1] - cz) > 0.5) continue;
+      const S = wallSection(), W = S.W, at = (q, u, k) => [q[0] + u[0] * k, q[1] + u[1] * k];
+      const unit = q => { const L = Math.hypot(q[0] - V[0], q[1] - V[1]) || 1; return [(q[0] - V[0]) / L, (q[1] - V[1]) / L]; };
+      const a1 = unit(R.pt[(i + n - 1) % n]), a2 = unit(R.pt[(i + 1) % n]), n1 = R.norm[(i + n - 1) % n], n2 = R.norm[i];
+      const ml = Math.hypot(R.mit[i][0], R.mit[i][1]) || 1, m = [R.mit[i][0] / ml, R.mit[i][1] / ml];
+      const g = W.gorge || 1.6, f = S.half + (W.flank == null ? 0.9 : W.flank), G1 = at(V, a1, g), G2 = at(V, a2, g);
+      const base = [at(G1, n1, -S.half), at(G1, n1, f), at(V, m, W.salient || 3.5), at(G2, n2, f), at(G2, n2, -S.half)];
+      return { ring: pi, vertex: i, g, m, base, S, lean: [0, 1, 1, 0, 0] };   // sides: flank, face, face, flank, gorge
+    }
+  }
+  return null;
+}
+function wallLineGeometry() {
+  const polys = MAP.walls || [], runsAll = MAP.wall_runs, S = wallSection(), P = S.P, { nc, s, cols } = S;
+  if (!polys.length) return null;
+  const y0 = -B, rings = wallRings(), onLine = new Map(), keep = [];
+  for (const p of MAP.placements || []) {
+    const sh = ruleFor(p.sprite).shape; if (!WALL_KEEP.has(sh)) continue;
+    const bl = sh === 'bastion' && bastionOnLine(p);
+    if (bl) onLine.set(bl.ring + ':' + bl.vertex, bl); else keep.push(p);
+  }
+  const pos = [], nor = [], col = [], grn = [], c3 = new THREE.Color(), gStone = grainOf(P.stone);
+  const put = (vs, n, hex, tone, g) => {                           // a flat polygon, its winding turned to face n
+    const e1 = [vs[1][0] - vs[0][0], vs[1][1] - vs[0][1], vs[1][2] - vs[0][2]], e2 = [vs[2][0] - vs[0][0], vs[2][1] - vs[0][1], vs[2][2] - vs[0][2]];
+    const fl = (e1[1] * e2[2] - e1[2] * e2[1]) * n[0] + (e1[2] * e2[0] - e1[0] * e2[2]) * n[1] + (e1[0] * e2[1] - e1[1] * e2[0]) * n[2] < 0, q = fl ? vs.slice().reverse() : vs;
+    c3.set(hex); if (tone) c3.offsetHSL(0, 0, tone);
+    for (let k = 1; k < q.length - 1; k++) for (const v of [q[0], q[k], q[k + 1]]) { pos.push(v[0], v[1], v[2]); nor.push(n[0], n[1], n[2]); col.push(c3.r, c3.g, c3.b); grn.push(g); }
+  };
+  const quad = (a, b, c, d, n, hex, tone, g) => put([a, b, c, d], n, hex, tone, g);
+  const prism = (pl, ya, yb, topHex, tone, sides, gTop) => {      // a slab on a polygon: its sides (where asked) and its top
+    const n = pl.length, cw = pl.reduce((acc, a, i) => { const b = pl[(i + 1) % n]; return acc + a[0] * b[1] - b[0] * a[1]; }, 0) < 0 ? -1 : 1;
+    for (let i = 0; i < n; i++) if (!sides || sides[i]) {
+      const a = pl[i], b = pl[(i + 1) % n], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+      quad([a[0], ya, a[1]], [b[0], ya, b[1]], [b[0], yb, b[1]], [a[0], yb, a[1]], [(b[1] - a[1]) / L * cw, 0, -(b[0] - a[0]) / L * cw], P.stone, tone, gStone);
+    }
+    put(pl.map(q => [q[0], yb, q[1]]), [0, 1, 0], topHex, tone, gTop);
+  };
+  for (const bl of onLine.values()) {                              // the bastions on the line's corners: courses set back on the faces, a parapet on all but the gorge
+    let top = null;
+    for (let k = 0; k < nc; k++) {
+      top = offsetPoly(bl.base, bl.lean.map(l => l * k * s));
+      prism(top, k ? k * B : y0, (k + 1) * B, k === nc - 1 ? P.floor : P.stone, k % 2 ? -0.03 : 0, null, k === nc - 1 ? 0 : gStone);
+    }
+    const inner = offsetPoly(top, [B, B, B, B, 0]), y1 = nc * B, y2 = (nc + 1) * B, n = top.length;
+    for (let i = 0; i < 4; i++) {                                  // the parapet: a block thick and high, mitred at its corners, ended square at the gorge
+      const a = top[i], b = top[(i + 1) % n], c = inner[(i + 1) % n], d = inner[i];
+      put([[a[0], y2, a[1]], [b[0], y2, b[1]], [c[0], y2, c[1]], [d[0], y2, d[1]]], [0, 1, 0], P.stone, 0.02, gStone);
+      const L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, cw = bl.base.reduce((acc, q, j) => { const r = bl.base[(j + 1) % n]; return acc + q[0] * r[1] - r[0] * q[1]; }, 0) < 0 ? -1 : 1, no = [(b[1] - a[1]) / L * cw, 0, -(b[0] - a[0]) / L * cw];
+      quad([a[0], y1, a[1]], [b[0], y1, b[1]], [b[0], y2, b[1]], [a[0], y2, a[1]], no, P.stone, 0.02, gStone);
+      quad([d[0], y1, d[1]], [c[0], y1, c[1]], [c[0], y2, c[1]], [d[0], y2, d[1]], [-no[0], 0, -no[2]], P.stone, 0.02, gStone);
+      for (const [e, f] of [[a, d], [b, c]]) if ((i === 0 && e === a) || (i === 3 && e === b)) {
+        const gx = top[4][0] - top[0][0], gz = top[4][1] - top[0][1], gl = Math.hypot(gx, gz) || 1;   // the end at the gorge
+        quad([e[0], y1, e[1]], [f[0], y1, f[1]], [f[0], y2, f[1]], [e[0], y2, e[1]], i === 0 ? [-gx / gl, 0, -gz / gl] : [gx / gl, 0, gz / gl], P.stone, 0.02, gStone);
+      }
+    }
+  }
+  polys.forEach((poly, pi) => {
+    const runs = runsAll && runsAll[pi], R = rings[pi], n = R.n; if ((runs && !runs.length) || n < 2) return;
+    const { pt, norm, cum, mit } = R, total = cum[n] || 1;
+    for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n, a = pt[i], b = pt[j], len = cum[i + 1] - cum[i], dx = (b[0] - a[0]) / len, dz = (b[1] - a[1]) / len;
+      let spans = [[0, 1]];                                         // the side's stretches left standing: cut out each keep's footprint, then all but the built runs
+      const cut = (lo, hi) => { spans = spans.flatMap(([u0, u1]) => (hi <= u0 || lo >= u1) ? [[u0, u1]] : [[u0, Math.max(u0, lo)], [Math.min(u1, hi), u1]].filter(([x, y]) => y - x > 1e-4)); };
+      const flush = [];                                             // ends that meet a bastion's flank: no section shows there
+      const bi = onLine.get(pi + ':' + i), bj = onLine.get(pi + ':' + j);
+      if (bi) { cut(0, bi.g / len); flush.push(bi.g / len); }
+      if (bj) { cut(1 - bj.g / len, 1); flush.push(1 - bj.g / len); }
+      for (const k of keep) {                                       // where the line runs inside the footprint (the centre line, against the rectangle)
+        let lo = 0, hi = 1;
+        for (const [o, d, mn, mx] of [[a[0], b[0] - a[0], k.c, k.c + k.w], [a[1], b[1] - a[1], k.r, k.r + k.d]]) {
+          if (Math.abs(d) < 1e-9) { if (o <= mn || o >= mx) { lo = 1; hi = 0; } continue; }
+          const t0 = (mn - o) / d, t1 = (mx - o) / d; lo = Math.max(lo, Math.min(t0, t1)); hi = Math.min(hi, Math.max(t0, t1));
+        }
+        if (hi > lo) cut(lo, hi);
+      }
+      if (runs) spans = spans.flatMap(([u0, u1]) => runs.map(([r0, r1]) => [Math.max(u0, (r0 * total - cum[i]) / len), Math.min(u1, (r1 * total - cum[i]) / len)]).filter(([x, y]) => y - x > 1e-4));
+      const at = (u, t, y) => { const ox = a[0] + (b[0] - a[0]) * u + (mit[i][0] + (mit[j][0] - mit[i][0]) * u) * t, oz = a[1] + (b[1] - a[1]) * u + (mit[i][1] + (mit[j][1] - mit[i][1]) * u) * t; return [ox, y, oz]; };
+      const nO = [norm[i][0], 0, norm[i][1]], nI = [-norm[i][0], 0, -norm[i][1]], up = [0, 1, 0];
+      for (const [u0, u1] of spans) {
+        cols.forEach(([t0, t1, h, cap, tone], ci) => {
+          const hin = ci ? cols[ci - 1][2] : y0, hout = ci < cols.length - 1 ? cols[ci + 1][2] : y0, st = P.stone;
+          quad(at(u0, t0, h), at(u0, t1, h), at(u1, t1, h), at(u1, t0, h), up, cap, tone, cap === st ? gStone : 0);   // its top: the walk, a parapet's cap, a step
+          if (h > hout) quad(at(u0, t1, hout), at(u0, t1, h), at(u1, t1, h), at(u1, t1, hout), nO, st, tone, gStone);   // the face it shows outward
+          if (h > hin) quad(at(u1, t0, hin), at(u1, t0, h), at(u0, t0, h), at(u0, t0, hin), nI, st, tone, gStone);      // and inward
+          for (const [u, sg] of [[u0, -1], [u1, 1]]) if (u > 1e-4 && u < 1 - 1e-4 && !flush.some(x => Math.abs(x - u) < 1e-6))   // an end the wall was cut at: the section shows
+            quad(at(u, t0, y0), at(u, t1, y0), at(u, t1, h), at(u, t0, h), [dx * sg, 0, dz * sg], st, tone, gStone);
+        });
+      }
+    }
+  });
+  if (!pos.length) return null;
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setAttribute('grain', new THREE.BufferAttribute(new Uint8Array(grn), 1, true));
+  return g;
+}
+function buildWallLine() {                                         // the wall's mesh, again at every redraw of the map (the 1586 layer's wall grows)
+  const g = wallLineGeometry();
+  if (wallMesh) { scene.remove(wallMesh); wallMesh.geometry.dispose(); wallMesh = null; }
+  if (!g) return;
+  wallMesh = new THREE.Mesh(g, cityMesh.material[0]); wallMesh.castShadow = true; wallMesh.receiveShadow = true; wallMesh.name = 'wallLine';
+  scene.add(wallMesh);
 }
 function crossAt(L, u, v, y, col, alongU) { L.put(u - B * 0.2, v - B * 0.2, u + B * 0.2, v + B * 0.2, y, y + 3 * B, col); if (alongU) L.put(u - B * 0.8, v - B * 0.2, u + B * 0.8, v + B * 0.2, y + 2 * B, y + 2.4 * B, col); else L.put(u - B * 0.2, v - B * 0.8, u + B * 0.2, v + B * 0.8, y + 2 * B, y + 2.4 * B, col); }   // a Latin cross, the bar high (alongU: its arms run along u, for a gable that stands in a long side): seen from above the foot shortens, and a bar at the middle read as a cross upside down (Daniel, 2026-12-21, on the town hall)
 function buildChurchCore(p, H, rule) {                                  // a nave under tile with buttresses; at the front a great door, and a bell tower, two, or a bell gable
@@ -1921,6 +2085,7 @@ function cityFinish(made, facesMs) {
     cityMesh.castShadow = true; cityMesh.receiveShadow = true;
     scene.add(cityMesh);
   }
+  buildWallLine();
   buildCornerMap();
   const ts = performance.now(); buildSight(); const sight = Math.round(performance.now() - ts);   // the line-of-sight grid: what it adds to a redraw, in ms
   if (!scene.getObjectByName('sea')) {                               // the sea beyond the map, a block under the street
