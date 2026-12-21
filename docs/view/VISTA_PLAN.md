@@ -6,7 +6,7 @@ view, 2026-12-14) and `FX_PLAN.md` (motion, weather and sound in the isometric v
 records of how each thing was built, measured and reviewed; where they and this plan differ on what is open or
 what comes next, this plan is the later word. Statements here about what is built were read from the code and git
 on 2026-12-17 and were not tested again for this plan. Owner: art workstream (`static/`, `studio/`,
-`tools/voxel/`, `tools/qa/`).*
+`tools/voxel/`, `tools/qa/`). Since: `vista-3d-camera` (PR #115) and `vista-3d-rulings` (PR #121) merged on 2026-12-21, and the `vista-3d-*` branches were deleted the same day, each with no commit left that was not on `main`.*
 
 **Ruled the same day** (section 9, questions 1 to 4; Daniel: "assumptions are right"): the isometric view stays
 in the repository, keeps working and keeps streaming until the 3D view passes A, B1 and C1 to C4 of section 7,
@@ -119,7 +119,7 @@ and §13 and in the dated folders of `docs/shots/vista3d/`.
 | Landmarks, wall, bastions, gates, harbour, shipyard, small things | First cuts built, with no concept picture approved for any of them |
 | Stalls, sacks, fountain, lanterns, trees | Built |
 | People: box figures, walking home and to their errands, a wandering crowd | Built as a stand-in. Not approved for a stream |
-| Camera: orbit, whole city, plaza, follow (`c`, `?follow=1`) | Built. Open: no line-of-sight check, bubbles not kept apart, right-drag springs back while following |
+| Camera: orbit, whole city, plaza, follow (`c`, `?follow=1`) | Built. The three items open on 2026-12-17 (no line-of-sight check, bubbles not kept apart, right-drag springing back while following) were built 2026-12-18 (B5, section 7) |
 | Name tags and speech bubbles | Built; for developers |
 | Light: dry and rainy, warm crisp shadows drawn once, darkened corners | Built and approved, 2026-12-17 |
 | Colours: the concept's palette, measured again; earth streets | Built and approved, 2026-12-17. B3 ruled 2026-12-21 (both, both, trees stand out, both) |

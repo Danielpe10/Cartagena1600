@@ -113,7 +113,7 @@ Both views read seven routes: `/api/spectate/map`, `state`, `thoughts`, `step`, 
 ## Phase 4a: prune the branches (before phase 1b)
 
 1. **Done 2026-12-18.** GitHub already deletes a branch when its pull request merges. `art-ashes` (`8ecd658`) and `prologue-1585` (`a0d89d5`) were deleted: their work is on `main`.
-2. Still open. The 15 `vista-3d-*` branches go when `vista-3d-camera` merges. `briefing-targets`, `play-1586` and `workstreams-review-1207` hold text that is not on `main` (pull requests 38 and 44 were closed unmerged): open a pull request, or tag `archive/<name>` and delete.
+2. **The `vista-3d-*` branches were deleted 2026-12-21**, after `vista-3d-camera` (#115) and `vista-3d-rulings` (#121) merged: 14 on GitHub, each checked to hold no commit that was not on `main`, and their local copies. Still open: `briefing-targets`, `play-1586` and `workstreams-review-1207` hold text that is not on `main` (pull requests 38 and 44 were closed unmerged): open a pull request, or tag `archive/<name>` and delete.
 3. Remove the worktrees whose branch is gone.
 4. From then on a branch is deleted when its pull request merges (the repository setting does this).
 

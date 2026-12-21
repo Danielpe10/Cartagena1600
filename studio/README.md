@@ -20,8 +20,8 @@ Simulation and economy work is a different desk: see `docs/core/WORKSTREAM_ECONO
 | The city as a picture (scale, yards, which sprite goes in which zone, which house lives where) | `studio/world.json` | yes |
 | Raw generated images, sliced sprites, contact sheets | `art_raw/` | no (git-ignored) |
 | Game-ready sprites and their manifest | `static/buildings/`, `static/buildings.json` | yes |
-| Characters (drawn in code for now) | `tools/art/build_characters.py` → `static/characters.png` + `.json` | yes |
-| The view | `static/spectate.html` + `c1600/server/spectate.py` | yes |
+| Characters | Drawn sheets since 2026-12-01 (ruling V1): `static/characters/`, listed in `static/buildings.json`. The first, code-drawn sheet is still made by `tools/art/build_characters.py` → `static/characters.png` + `.json` | yes |
+| The views | `static/spectate.html` (isometric) and `static/vista3d.html` + `static/vista3d/` (the city in blocks, the only view to come: ruling V19), both served by `c1600/server/spectate.py` | yes |
 
 ## Who does what
 
@@ -45,7 +45,7 @@ Simulation and economy work is a different desk: see `docs/core/WORKSTREAM_ECONO
 - **Verify every hand-off.** After committing a changed file to the laptop, check there that the change arrived (`grep` for a new line). A file written and committed within seconds can arrive as its older version.
 - **The spectator view only reads the simulation.** It must not change game state except by asking for the next turn.
 - **No real people's likenesses, no copies of other games' art.** Check SJinn's terms for streaming use before going public.
-- Characters are **code-drawn until Daniel says otherwise**.
+- Characters were **code-drawn until Daniel said otherwise**; he approved character sheets from 2026-12-01 on, so characters are sheets too, through the same gates (ruling V1).
 
 ## Gates (enforced by `art.py`)
 
@@ -110,6 +110,8 @@ Mouse: drag to move, wheel to zoom. Keys: space pause · → next turn · +/− 
 **Grok (polish):** given a sliced sprite and asked for a tight magenta backdrop it returns 1408×1408 with a hot-pink backdrop that differs per image (`polish` keys on each image's own border colour). Asked without that, it uses beige and may paint a shadow in: reject those. It keeps the design but can change proportions slightly; footprints are kept from the plain sprite.
 
 ## Known gaps (2026-12-01)
+
+*A record of 2026-12-01; several are closed since (the characters are drawn sheets, V1). Where the views stand today: `docs/view/STATE.md`.*
 
 - 10 sprites cover 160+ plots: heavy repetition. Eight sheets are specified and unspent.
 - Houses are not tied to the building their trading house owns (`world.json` → `house_buildings` is written but not wired).

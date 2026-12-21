@@ -1,6 +1,6 @@
 # Reconstrucción: rebuilding the city as gameplay (system design)
 
-**Status:** design, 2026-12-03; nothing built · **Owner:** Daniel · **Decided:** Daniel chose "C" on 2026-12-03: rebuilding is a decision for houses and for the player, not scenery.
+**Status:** design, 2026-12-03; built for houses since (works and repair, `c1600/systems/obras.py`, PR #12, ruling E22); the player's part not built (R4) · **Owner:** Daniel · **Decided:** Daniel chose "C" on 2026-12-03: rebuilding is a decision for houses and for the player, not scenery.
 **Reads with:** `GAME_CONCEPT.md` (§2 the frame, §4 Act I, §5 the ledgers, §6 the walls), `FOUNDATION_PLAN.md` (step 2, the registry), `ART_ACT1_ASHES.md` (what the view draws from this system).
 **Belongs to:** the simulation line (Workstream A owns `c1600/sim/engine.py`, `c1600/orders/agent_actions.py`, `c1600/sim/config.py`, `c1600/buildings/`). The art line only reads what this system writes to `turn_log`.
 

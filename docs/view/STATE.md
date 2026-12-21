@@ -80,7 +80,7 @@ python play_server.py --replay tests/view/fixtures/view_1586_s1700.jsonl.gz --vi
 - In the 2D art only `static/ships/galeon.png` still flies red, yellow, red, not the Cross of Burgundy: a redraw (§2, 2026-12-18). María's 2D sprite keeps the watermelon ("3D only for now").
 - The game page's own city canvas still shows static dots; only the spectator pages animate (`static/CLAUDE.md`).
 - The older tests in `tests/view` still build a world (`docs/project/PARTITION_PLAN.md`, phase 2, "Not done"). A grep for `SimEngine` on 2026-12-21 finds eight such files, among them `test_ashes_view.py`, `test_run_record.py` and the four `test_spectate_*.py`.
-- Work on the 3D view goes on in another session (branch `vista-3d-rulings` and after it). Only what is on `main` is described here.
+- Work on the 3D view goes on in another session (`vista-3d-rulings` merged as #121 on 2026-12-21; the work after it is on a local branch). Only what is on `main` is described here.
 
 ## What is next
 
