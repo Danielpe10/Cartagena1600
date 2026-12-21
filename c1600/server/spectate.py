@@ -1346,6 +1346,36 @@ def spectate_hall(which: str):
     return jsonify(out)
 
 
+_SAMPLE = {"workers": 20, "capacity_top": 30, "gold": 1500, "uses": 24, "makes": 12, "made": 4}   # a works two-thirds manned
+
+
+def _sample_room(kind: str, chain: str) -> Optional[dict]:
+    """A made-up house of one works, to look at a room no house in the run holds yet (plan D): built by the same
+    _house_room as a real house from a made-up agent, never from the log, and marked `sample`."""
+    c = resources.COMMODITY_CHAINS.get(chain)
+    stage = {"farm": (None, c.raw), "mill": (c.raw, c.intermediate),
+             "workshop": (c.intermediate, c.finished)}.get(kind) if c is not None else None
+    if stage is None:
+        return None
+    uses, makes = stage
+    inv = {g: q for g, q in ((uses, _SAMPLE["uses"]), (makes, _SAMPLE["makes"])) if g}
+    a = {"name": "Muestra", "gold": _SAMPLE["gold"], "inventory": inv,
+         "buildings": [{"building_type": kind, "chain": chain, "workers": _SAMPLE["workers"],
+                        "capacity_top": _SAMPLE["capacity_top"], "production_this_turn": {makes: _SAMPLE["made"]}}]}
+    out = _house_room(a, 0)
+    out["sample"] = True
+    return out
+
+
+@bp.route("/api/spectate/sample/<kind>/<chain>")
+def spectate_sample(kind: str, chain: str):
+    """A works as a room, made up (`_sample_room`): for the view's work on rooms no house holds yet. Not the run."""
+    out = _sample_room(kind, chain)
+    if out is None:
+        return jsonify({"error": "No hay obra {}:{}".format(kind, chain)}), 404
+    return jsonify(out)
+
+
 @bp.route("/api/spectate/house/<hid>")
 def spectate_house(hid: str):
     """The inside of one house, by its id or its name (read-only; plan D). A recorded run keeps no houses' goods,

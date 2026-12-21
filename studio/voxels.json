@@ -1515,6 +1515,12 @@
             3.8
           ],
           "tiles": 0.5
+        },
+        "workshop:iron": {
+          "floor": "earth"
+        },
+        "workshop:indigo": {
+          "floor": "earth"
         }
       },
       "places": {
@@ -1921,6 +1927,39 @@
         "canopy_back": "#7a1f22",
         "tasas_most": 5,
         "jar": "#8a4f32"
+      },
+      "works": {
+        "about": "The four works drawn in concept_halls (approved with fixes, Daniel, 2026-12-21): the tabaquería (workshop:tobacco), herrería (workshop:iron), botica (workshop:quina) and tintorería (workshop:indigo). Daniel's fixes: the tobacco rolls dark twists, not sticks, with loose greenish-brown leaf on the table; the forge's one leather bellows on a frame beside the hearth, a bigger anvil with the smith at it, a rack of finished hoes and machetes (one tool on it for every rack_each of tools held, up to rack_most). /vista3d?work=<type:chain> draws a made-up works (/api/spectate/sample) while no house holds one. Fixed after studio QA (docs/archive/reviews/2026-12/2026-12-21_studio-qa_vista3d-four-works.md): the vats hollow with the indigo showing; the smith's tools on wall pegs, hoes blade-up, machetes broad with dark grips; the bellows a wedge in folds of leather; the crates of rolls filled from the cigars held (one roll for every rolls_each, up to rolls_most).",
+        "twist": "#4a2e18",
+        "twist_hi": "#5e3b20",
+        "leaf_cured": "#7a6a34",
+        "cord": "#c8b48a",
+        "anvil": "#3c3f42",
+        "quench": "#2f3a40",
+        "steel": "#b9bec4",
+        "rack_each": 2,
+        "rack_most": 8,
+        "brass": "#c9a23a",
+        "herbs": "#6f8a3a",
+        "albarelo": "#ece8dc",
+        "albarelo_band": "#3b5a9a",
+        "indigo": "#1f2a6a",
+        "indigo_wet": "#22306e",
+        "blues": [
+          "#2f4f8f",
+          "#3b63a8",
+          "#4a76b8",
+          "#2a3f7a",
+          "#5a86c4"
+        ],
+        "leaf_olive": "#6a6430",
+        "leather_light": "#8a5a3a",
+        "leather_fold": "#6e4630",
+        "grip": "#2a1d14",
+        "herbs_dark": "#4a5e28",
+        "bark": "#8a4a2e",
+        "rolls_each": 0.5,
+        "rolls_most": 64
       }
     }
   },

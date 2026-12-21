@@ -4224,7 +4224,8 @@ async function pollThoughts() {
    piece for every so many units; the house's cash is one iron-bound chest; the works' places for hands are filled as its
    hands are, the rest left empty; what was made this turn stands on its own bench by the door. No city, no turns. */
 const HALL_Q = Q.get('hall');                                        // ?hall=cabildo|gobernador: the Cabildo's chamber or the Governor's hall, drawn as a room
-const ROOM_Q = Q.get('room') || (HALL_Q ? 'sala:' + HALL_Q : null);
+const WORK_Q = /^(farm|mill|workshop):[a-z_]+$/.test(Q.get('work') || '') ? Q.get('work') : null;   // ?work=workshop:tobacco: a made-up works (/api/spectate/sample), for a room no house holds yet
+const ROOM_Q = Q.get('room') || (HALL_Q ? 'sala:' + HALL_Q : null) || (WORK_Q ? 'muestra:' + WORK_Q : null);
 let ROOM = null, roomB = Math.max(0, parseInt(Q.get('b') || '0', 10) || 0), roomFigs = [], roomMesh = null, roomGeo = null;
 const RO = 1.5;                                                       // the room's far corner on its board
 function rb(u0, y0, v0, u1, y1, v1, col, jit = 0) { box(RO + Math.min(u0, u1), Math.min(y0, y1), RO + Math.min(v0, v1), RO + Math.max(u0, u1), Math.max(y0, y1), RO + Math.max(v0, v1), col, jit); }
@@ -4474,6 +4475,41 @@ function halberd(g) {                                                // the pike
   const h = VOX.scale.person_height, H = VOX.props.room.halls, U = g.userData;
   const b = part(0.02 * h, 0.14 * h, 0.13 * h, H.halberd, 1.4 * h); b.position.z = 0.13 * h; U.shL.add(b);
   const s = part(0.02 * h, 0.03 * h, 0.08 * h, H.halberd, 1.33 * h); s.position.z = 0.005 * h; U.shL.add(s);
+}
+function twist(u, y, v) {                                            // a roll of tobacco twisted like rope, dark, tied at both ends (Daniel's fix: not sticks)
+  const W2 = VOX.props.room.works;
+  for (let k = 0; k < 5; k++) rb(u + k * 0.06, y, v - 0.035 + (k % 2) * 0.014, u + k * 0.06 + 0.065, y + 0.055 + (k % 2) * 0.01, v + 0.035 + (k % 2) * 0.014, k % 2 ? W2.twist_hi : W2.twist);
+  for (const a of [0.02, 0.26]) rb(u + a, y, v - 0.045, u + a + 0.02, y + 0.07, v + 0.055, W2.cord);
+}
+function crate(u0, v0, u1, v1, hh) {                                 // an open crate: a floor and four sides, what is in it showing
+  const R = VOX.props.room, e = 0.04;
+  rb(u0, 0, v0, u1, 0.04, v1, R.wood, 0.02);
+  rb(u0, 0, v0, u1, hh, v0 + e, R.wood, 0.02); rb(u0, 0, v1 - e, u1, hh, v1, R.wood, 0.02); rb(u0, 0, v0, u0 + e, hh, v1, R.wood, 0.02); rb(u1 - e, 0, v0, u1, hh, v1, R.wood, 0.02);
+  rb(u0, hh * 0.45, v1, u1, hh * 0.55, v1 + 0.01, R.wood_dark);
+}
+function rack(r, u0, u1) {                                           // the smith's rack against the far wall: hoes and machetes hung, one for every rack_each of tools held (Daniel's fix)
+  const R = VOX.props.room, W2 = R.works, held = (ROOM.goodsByRoom[roomB] || []).filter(g => g.good === r.makes).reduce((t, g) => t + g.qty, 0);
+  rb(u0, 1.0, 0, u1, 1.1, 0.04, R.wood_dark);                       // a board on the wall, a peg for each tool (studio QA four works, 2)
+  const n = Math.min(W2.rack_most, Math.ceil(held / W2.rack_each)); r.shelved = r.makes;   // the tools held are on the wall, not in a crate as well
+  for (let k = 0; k < n; k++) {
+    const u = u0 + 0.12 + k * (u1 - u0 - 0.26) / Math.max(1, W2.rack_most - 1);
+    rb(u, 1.03, 0.04, u + 0.03, 1.06, 0.1, R.wood);
+    if (k % 2) { rb(u, 0.28, 0.05, u + 0.035, 1.03, 0.085, R.wood); rb(u - 0.075, 1.0, 0.04, u + 0.11, 1.2, 0.06, R.iron); }   // a hoe hung blade-up, its broad blade to the room
+    else { rb(u - 0.01, 0.5, 0.04, u + 0.07, 0.92, 0.055, W2.steel); rb(u - 0.015, 0.84, 0.04, u + 0.075, 0.92, 0.058, W2.steel); rb(u + 0.005, 0.92, 0.04, u + 0.055, 1.08, 0.07, W2.grip); }   // a machete: a broad blade, a dark grip on the peg
+  }
+}
+function albarelo(u, y, v, salt) {                                   // an apothecary's jar, white with a blue band, waisted
+  const W2 = VOX.props.room.works, s = 0.07 + (salt % 3) * 0.01;
+  rb(u - s, y, v - s, u + s, y + 0.07, v + s, W2.albarelo); rb(u - s * 0.82, y + 0.07, v - s * 0.82, u + s * 0.82, y + 0.13, v + s * 0.82, W2.albarelo_band); rb(u - s, y + 0.13, v - s, u + s, y + 0.2, v + s, W2.albarelo);   // waisted, the band at the waist
+  rb(u - s * 0.7, y + 0.2, v - s * 0.7, u + s * 0.7, y + 0.24, v + s * 0.7, W2.albarelo); rb(u - s * 0.8, y + 0.24, v - s * 0.8, u + s * 0.8, y + 0.26, v + s * 0.8, W2.albarelo_band);
+}
+function vat(u, v, r0, hh) {                                          // a dyer's vat: staves, two hoops, the indigo in it
+  const R = VOX.props.room, W2 = R.works;
+  disc(u, v, r0, 0, 0.06, R.wood);                                    // hollow, the dye seen inside it (studio QA four works, 1; as the trough)
+  const ring = (rr, y0, y1, c, w) => { for (let k = 0; k < 16; k++) { const a = k / 16 * Math.PI * 2, cu = u + Math.cos(a) * rr, cv = v + Math.sin(a) * rr; rb(cu - w, y0, cv - w, cu + w, y1, cv + w, c); } };
+  ring(r0 - 0.04, 0.06, hh, R.wood, 0.05);                            // the staves
+  for (const y of [0.1, hh - 0.14]) ring(r0 - 0.02, y, y + 0.05, R.iron, 0.04);   // the hoops
+  disc(u, v, r0 - 0.07, 0.06, hh - 0.1, W2.indigo);                   // the dye, a hand below the rim
 }
 const ROOMS = {                                                       // the works' own things, by type:chain (the rest stand at a plain work table)
   'hall:cabildo'(r, L, W) {                                           // the sala capitular: the long table under its cloth, the alcaldes at its ends, the regidores along it, the clerk, the town's chest, the bench, the board of tasas
@@ -4736,6 +4772,75 @@ const ROOMS = {                                                       // the wor
     heap(1.0, 1.0, 0.75, C.coral); heap(5.0, 1.1, 0.7, C.lime);
     crew(r, [[3.0, 2.55, Math.PI, 'work'], [4.4, 2.2, Math.PI, 'work'], [1.8, 2.2, Math.PI, 'work']], 'liberto');
   },
+  'workshop:tobacco'(r) {                                             // the tabaquería: rollers at a long table twisting cured leaf into dark rolls, loose leaf on it, the rolls tied and packed in open crates (concept_halls with Daniel's fix: twists, not sticks)
+    const R = VOX.props.room, C = R.trade, W2 = R.works, h = table(1.2, 1.1, 4.2, 1.9);
+    for (let k = 0; k < 9; k++) { const u = 1.35 + (hash('lf' + k) % 26) / 10, v = 1.2 + (hash('lv' + k) % 5) / 10; rb(u, h, v, u + 0.24, h + 0.01 + (k % 3) * 0.004, v + 0.13, [C.leaf_brown, W2.leaf_cured, W2.leaf_olive][k % 3]); }   // loose leaf, greenish to brown
+    const list = [[1.6, 0.75, 0], [2.5, 0.75, 0], [3.4, 0.75, 0], [1.6, 2.25, Math.PI], [2.5, 2.25, Math.PI], [3.4, 2.25, Math.PI]];
+    list.slice(0, places(r)[1]).forEach(([u, v]) => twist(u - 0.15, h, v < 1.5 ? 1.3 : 1.62));   // a roll in the making before each hand at work
+    const held = (ROOM.goodsByRoom[roomB] || []).filter(g => g.good === r.makes).reduce((t, g) => t + g.qty, 0);
+    let rolls = Math.min(W2.rolls_most, Math.ceil(held / W2.rolls_each)); r.shelved = r.makes;   // the crates hold the rolls the house has (studio QA four works, 7), not a lot as well
+    for (const [u0, v0] of [[4.75, 0.3], [4.75, 1.05]]) { crate(u0, v0, u0 + 0.85, v0 + 0.55, 0.34); for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) for (const a of [0.08, 0.44]) if (rolls-- > 0) twist(u0 + a, 0.04 + i * 0.075, v0 + 0.1 + j * 0.11); }   // tied rolls in rows, layer on layer
+    seatsAt(r, list, 'artesano', 0, true);
+  },
+  'workshop:iron'(r) {                                                // the herrería: a brick hearth under its hood, one leather bellows on a frame beside it, a big anvil on a stump, the quench tub, tongs and hammers on the wall, a rack of hoes and machetes (concept_halls with Daniel's fixes)
+    const R = VOX.props.room, C = R.trade, W2 = R.works, br = R.walls.brick, iron = W2.anvil;
+    rb(1.6, 0, 0, 2.8, 0.55, 0.8, br, 0.03); rb(1.75, 0.55, 0.12, 2.65, 0.6, 0.68, C.char); if (!roomCold) rb(1.95, 0.6, 0.25, 2.45, 0.68, 0.55, R.fire);   // the hearth and its fire
+    for (const u of [1.6, 2.7]) rb(u, 0.55, 0.68, u + 0.1, 1.2, 0.8, br, 0.03);   // the hood's two piers
+    rb(1.55, 1.2, 0, 2.85, 1.35, 0.85, br, 0.03); rb(1.7, 1.35, 0, 2.7, 1.65, 0.62, br, 0.03); rb(1.95, 1.65, 0, 2.45, 2.3, 0.38, br, 0.03);   // the hood, stepping in to the chimney
+    for (const u of [0.72, 1.3]) for (const v of [0.36, 0.6]) rb(u, 0, v, u + 0.06, 0.4, v + 0.06, R.wood_dark);   // the bellows' frame
+    for (let k = 0; k < 5; k++) {                                      // the bellows: a wedge, wide at the back, two boards and folds of leather between, narrowing to the pipe (studio QA four works, 3)
+      const u = 0.6 + k * 0.17, w = 0.22 - k * 0.032, hg = 0.26 - k * 0.04;
+      rb(u, 0.4, 0.51 - w, u + 0.17, 0.44, 0.51 + w, R.wood); rb(u, 0.44, 0.51 - w - 0.01, u + 0.17, 0.44 + hg, 0.51 + w + 0.01, k % 2 ? W2.leather_fold : W2.leather_light); rb(u, 0.44 + hg, 0.51 - w, u + 0.17, 0.48 + hg, 0.51 + w, R.wood);
+    }
+    rb(1.45, 0.45, 0.48, 1.64, 0.5, 0.54, R.iron);                     // its pipe into the hearth
+    rb(0.54, 0.6, 0.48, 0.6, 1.3, 0.54, R.wood_dark); rb(0.53, 0.64, 0.46, 0.66, 0.7, 0.56, R.rope);   // the lever, tied to the top board
+    disc(3.45, 1.5, 0.22, 0, 0.18, R.wood_dark);                       // the anvil on a low stump, its face at the smith's waist (studio QA four works, 4)
+    rb(3.27, 0.18, 1.38, 3.63, 0.27, 1.62, iron); rb(3.33, 0.27, 1.43, 3.57, 0.34, 1.57, iron); rb(3.15, 0.34, 1.36, 3.7, 0.45, 1.64, iron); rb(3.7, 0.36, 1.44, 3.88, 0.43, 1.56, iron);
+    if (!roomCold) rb(3.32, 0.45, 1.47, 3.52, 0.48, 1.53, R.fire);    // the iron on it, hot
+    trough(4.05, 0.85, 4.65, 1.3, 0, 0.38, W2.quench);                 // the quench tub
+    rb(0, 1.0, 1.1, 0.04, 1.06, 2.5, R.wood_dark);                     // tongs and hammers on the wall
+    for (let k = 0; k < 4; k++) { const v = 1.25 + k * 0.32; if (k % 2) { rb(0.04, 0.62, v, 0.06, 1.0, v + 0.03, R.wood); rb(0.04, 0.58, v - 0.06, 0.09, 0.66, v + 0.09, R.iron); } else { rb(0.04, 0.55, v, 0.06, 1.0, v + 0.025, R.iron); rb(0.04, 0.55, v + 0.07, 0.06, 1.0, v + 0.095, R.iron); } }
+    rack(r, 4.4, 5.85);
+    crew(r, [[3.45, 2.05, Math.PI, 'work'], [1.0, 1.05, Math.PI, 'work'], [2.2, 1.35, Math.PI, 'work']], 'artesano');
+  },
+  'workshop:quina'(r) {                                               // the botica: shelves of blue-and-white jars, the counter with a mortar and a brass balance, bark and herbs drying on a rail, a brazier with a copper pot
+    const R = VOX.props.room, W2 = R.works;
+    for (const u0 of [0.3, 1.5]) {                                     // two cupboards, doors below, shelves above
+      rb(u0, 0, 0, u0 + 1.1, 0.5, 0.42, R.wood, 0.02); rb(u0 + 0.54, 0.05, 0.42, u0 + 0.56, 0.45, 0.43, R.wood_dark);
+      for (const u of [u0, u0 + 1.05]) rb(u, 0.5, 0, u + 0.05, 1.75, 0.32, R.wood_dark);
+      for (let k = 0; k < 3; k++) { const y = 0.82 + k * 0.32; rb(u0, y - 0.04, 0, u0 + 1.1, y, 0.32, R.wood); for (let j = 0; j < 4; j++) albarelo(u0 + 0.17 + j * 0.25, y, 0.16, hash('al' + u0 + k + j)); }
+    }
+    const h = table(1.0, 1.55, 2.8, 2.05);                             // the counter
+    disc(1.35, 1.8, 0.11, h, h + 0.12, R.trade.stone_light); rb(1.36, h + 0.08, 1.78, 1.4, h + 0.28, 1.82, R.trade.stone);   // the mortar and pestle
+    rb(2.2, h, 1.72, 2.5, h + 0.03, 1.88, R.wood_dark); rb(2.34, h + 0.03, 1.78, 2.36, h + 0.3, 1.82, W2.brass); rb(2.16, h + 0.28, 1.79, 2.54, h + 0.3, 1.81, W2.brass);   // the balance: base, post, beam
+    for (const u of [2.16, 2.48]) { rb(u + 0.02, h + 0.14, 1.8, u + 0.04, h + 0.28, 1.8 + 0.005, W2.brass); rb(u - 0.04, h + 0.12, 1.74, u + 0.1, h + 0.14, 1.86, W2.brass); }   // its cords and pans
+    rb(3.1, 1.55, 0.05, 5.3, 1.6, 0.12, R.wood_dark);                  // the drying rail, bark and herbs hung from it
+    for (let k = 0; k < 7; k++) {                                       // bundles hung by their stems: herbs leafy and widening, bark in curled strips of three lengths (studio QA four works, 8)
+      const u = 3.25 + k * 0.29;
+      if (k % 2) { rb(u + 0.04, 1.38, 0.1, u + 0.08, 1.55, 0.14, W2.herbs_dark); rb(u, 1.18, 0.07, u + 0.12, 1.38, 0.17, W2.herbs, 0.04); rb(u + 0.02, 1.1, 0.09, u + 0.1, 1.18, 0.15, W2.herbs_dark); }
+      else for (let j = 0; j < 3; j++) rb(u + j * 0.04, 1.16 + j * 0.06, 0.09 + (j % 2) * 0.02, u + j * 0.04 + 0.03, 1.55, 0.13 + (j % 2) * 0.02, W2.bark);
+      rb(u + 0.01, 1.45, 0.08, u + 0.11, 1.49, 0.18, R.rope);
+    }
+    disc(4.3, 1.4, 0.22, 0.4, 0.5, R.iron); for (const [a, b] of [[-0.16, -0.16], [0.12, -0.16], [-0.02, 0.15]]) rb(4.3 + a, 0, 1.4 + b, 4.3 + a + 0.04, 0.42, 1.4 + b + 0.04, R.iron);   // the brazier on three legs
+    if (!roomCold) disc(4.3, 1.4, 0.15, 0.5, 0.54, R.fire);
+    disc(4.3, 1.4, 0.11, 0.54, 0.58, R.copper); disc(4.3, 1.4, 0.15, 0.58, 0.68, R.copper); disc(4.3, 1.4, 0.11, 0.68, 0.73, R.copper); disc(4.3, 1.4, 0.09, 0.72, 0.735, goodLook('quina_extract').col);   // a round-bellied pot   // the copper pot, the extract in it
+    crew(r, [[1.9, 1.15, 0, 'work'], [4.3, 2.0, Math.PI, 'work'], [2.6, 1.15, 0, 'work']], 'artesano');
+  },
+  'workshop:indigo'(r) {                                              // the tintorería: three vats of indigo, a copper of dye on a brick fire, cloth drying on poles in blues, a dyer lifting cloth from a vat on a pole
+    const R = VOX.props.room, W2 = R.works, br = R.walls.brick, blues = W2.blues;
+    for (const [u, v] of [[2.0, 2.35], [2.95, 2.7], [3.9, 2.35]]) vat(u, v, 0.32, 0.62);
+    rb(4.3, 0, 0.35, 5.3, 0.45, 1.15, br, 0.03); rb(4.52, 0.02, 1.15, 5.08, 0.36, 1.17, R.trade.dark); rb(4.6, 0.05, 1.16, 5.0, 0.3, 1.19, roomCold ? R.trade.char : R.fire);   // the fire under the copper, in its dark mouth
+    disc(4.8, 0.75, 0.32, 0.45, 0.75, R.copper); disc(4.8, 0.75, 0.27, 0.75, 0.77, W2.indigo);
+    for (const u of [0.3, 3.9]) rb(u, 0, 0.32, u + 0.08, 1.75, 0.4, R.wood_dark); rb(0.3, 1.68, 0.3, 3.98, 1.74, 0.42, R.wood);   // the poles along the far wall
+    for (let k = 0; k < 6; k++) { const u = 0.48 + k * 0.56; rb(u, 0.72 + (hash('cl' + k) % 4) * 0.06, 0.33, u + 0.44, 1.68, 0.39, blues[k % blues.length], 0.02); }
+    for (const v of [0.9, 2.2]) rb(0.32, 0, v, 0.4, 1.75, v + 0.08, R.wood_dark); rb(0.3, 1.68, 0.9, 0.42, 1.74, 2.28, R.wood);   // and along the side
+    for (let k = 0; k < 2; k++) { const v = 1.05 + k * 0.56; rb(0.33, 0.8 + k * 0.1, v, 0.39, 1.68, v + 0.44, blues[(k + 3) % blues.length], 0.02); }
+    const out = crew(r, [[2.95, 2.0, 0, 'work'], [4.8, 1.55, Math.PI, 'work'], [1.6, 0.85, Math.PI, 'work']], 'liberto');
+    if (out.length) {                                                  // the first hand lifts a cloth from the middle vat on his pole
+      for (let k = 0; k < 14; k++) { const t = k / 13, v = 2.12 + t * 0.6, y = 0.5 + t * 0.94; rb(2.925, y, v, 2.975, y + 0.08, v + 0.07, R.wood_dark); }   // the pole, from his hands up over the vat (studio QA four works, 6)
+      rb(2.84, 0.62, 2.68, 3.06, 1.44, 2.74, W2.indigo_wet, 0.02); rb(2.86, 1.0, 2.74, 3.04, 1.4, 2.76, W2.indigo);   // the wet cloth hanging from its tip into the vat
+    }
+  },
   'mill:gold'(r, L, W) { foundry(r, L, W, 'gold_bar'); },
   'mill:iron'(r, L, W) { foundry(r, L, W, 'iron_ingots'); },
   generic(r) {                                                        // a works with no room of its own yet: a plain work table and its places
@@ -4809,7 +4914,7 @@ function roomHud() {
   if (HALL_Q) { hallHud(); return; }
   const d = ROOM, r = (d.buildings || [])[roomB] || {}, n = (d.buildings || []).length, [pn, pf] = places(r);
   const goods = l => (l || []).map(g => g.name + ' ' + fmt(g.qty)).join(', ');
-  $('hud').innerHTML = '<b>' + d.name + '</b> · ' + (r.name || 'casa') + ({ razed: ' (arrasada)', damaged: ' (dañada)' }[r.condition] || '') + (n > 1 ? ' (' + (roomB + 1) + ' de ' + n + ')' : '') + ' · turno ' + d.turn
+  $('hud').innerHTML = '<b>' + d.name + '</b>' + (d.sample ? ' (no es de la partida)' : '') + ' · ' + (r.name || 'casa') + ({ razed: ' (arrasada)', damaged: ' (dañada)' }[r.condition] || '') + (n > 1 ? ' (' + (roomB + 1) + ' de ' + n + ')' : '') + (d.sample ? '' : ' · turno ' + d.turn)
     + '<br>caudal ' + fmt(d.gold) + ' pesos' + (d.bankrupt ? ' · <b>en quiebra</b>' : '') + ' · entra ' + fmt(d.income) + ', sale ' + fmt(d.costs)
     + (r.type === 'bodega' ? '<br>llena ' + fmt(r.used) + ' de ' + fmt(r.capacity) + ' · ' + fmt(r.dock_workers) + ' estibadores, ' + fmt(r.clerks) + ' escribientes'
       : '<br>' + fmt(r.workers) + ' brazos de ' + fmt(r.room_for) + ' (' + pf + ' de ' + pn + (pn === 1 ? ' puesto)' : ' puestos)') + ((r.made || []).length ? ' · hizo ' + goods(r.made) : ''))
@@ -4844,7 +4949,8 @@ function hallHud() {
   $('hud').innerHTML = s + backLink(); $('hud').classList.remove('hide');
 }
 async function roomLoad(first) {
-  const d = HALL_Q ? hallTake(await getJSON('/api/spectate/hall/' + encodeURIComponent(HALL_Q))) : roomTake(await getJSON('/api/spectate/house/' + encodeURIComponent(ROOM_Q)));
+  const d = HALL_Q ? hallTake(await getJSON('/api/spectate/hall/' + encodeURIComponent(HALL_Q)))
+    : roomTake(await getJSON(WORK_Q ? '/api/spectate/sample/' + WORK_Q.replace(':', '/') : '/api/spectate/house/' + encodeURIComponent(ROOM_Q)));
   if (!first && ROOM && d.turn === ROOM.turn) return;
   ROOM = d; roomB = Math.min(roomB, Math.max(0, (d.buildings || []).length - 1));
   roomBuild(first);
