@@ -1193,13 +1193,15 @@ function unfinishedTop(L, u0, v0, u1, v1, sh, col, P) {             // plan B2 (
   const cu = (u0 + u1) / 2, cv = (v0 + v1) / 2, t = B * 0.5, hb = Math.max(4 * B, snapB((u1 - u0) * 0.9)), y = sh, S = VOX.props.scaffold;
   L.put(u0, v0, u1, v0 + t, y, y + hb, col); L.put(u0, v1 - t, u1, v1, y, y + hb, col); L.put(u0, v0, u0 + t, v1, y, y + hb, col); L.put(u1 - t, v0, u1, v1, y, y + hb, col);
   L.put(u0 + t, v0 + t, u1 - t, v1 - t, y, y + 0.03, P.dark);       // the floor of the bell stage, seen from above, in shadow
-  const a = y + B, b = y + hb - 1.5 * B, ow = B * 0.6;
-  for (const f of [0.3, 0.7]) {                                     // two arches on each face the eye sees: a dark opening, its head a step narrower
-    const pu = u0 + (u1 - u0) * f, pv = v0 + (v1 - v0) * f;
-    L.put(u1, pv - ow, u1 + 0.02, pv + ow, a, b, P.dark); L.put(u1, pv - ow * 0.5, u1 + 0.02, pv + ow * 0.5, b, b + B * 0.5, P.dark);
-    L.put(pu - ow, v1, pu + ow, v1 + 0.02, a, b, P.dark); L.put(pu - ow * 0.5, v1, pu + ow * 0.5, v1 + 0.02, b, b + B * 0.5, P.dark);
-    L.put(u0 - 0.02, pv - ow, u0, pv + ow, a, b, P.dark); L.put(pu - ow, v0 - 0.02, pu + ow, v0, a, b, P.dark);
-  }
+  const ow = Math.max(B, snapB((u1 - u0) * 0.22)), a = y + B, b = Math.max(a + 1.5 * B, y + hb - 2.5 * B), T = P.trim || col;
+  const arch = (put, c, ring) => {                                  // one wide round-headed arch a face, as the concept's bell stage (Daniel, 2026-12-21: "tower arches"): the opening, its head in two steps, a stone ring round it on the faces the eye sees
+    if (ring) put(c - ow - B * 0.25, c + ow + B * 0.25, 0, 0.03, a - B * 0.25, b + 1.25 * B, T, -0.03);
+    put(c - ow, c + ow, 0.03, 0.05, a, b, P.dark); put(c - ow * 0.7, c + ow * 0.7, 0.03, 0.05, b, b + B * 0.5, P.dark); put(c - ow * 0.35, c + ow * 0.35, 0.03, 0.05, b + B * 0.5, b + B, P.dark);
+  };
+  arch((s0, s1, d0, d1, y0, y1, c, j) => L.put(u1 + d0, s0, u1 + d1, s1, y0, y1, c, j), cv, true);
+  arch((s0, s1, d0, d1, y0, y1, c, j) => L.put(s0, v1 + d0, s1, v1 + d1, y0, y1, c, j), cu, true);
+  arch((s0, s1, d0, d1, y0, y1, c, j) => L.put(u0 - d1, s0, u0 - d0, s1, y0, y1, c, j), cv, false);
+  arch((s0, s1, d0, d1, y0, y1, c, j) => L.put(s0, v0 - d1, s1, v0 - d0, y0, y1, c, j), cu, false);
   const top = y + hb, n = Math.max(2, Math.round((u1 - u0) / B));
   const run = [2, 2, 1, 1, 1, 0, 0, 1, 2, 3, 2, 1, 0, 1, 1, 2];      // the top course: laid in runs, high at one corner and falling away, not merlons (an even up-and-down read as battlements)
   for (let i = 0; i < n; i++) {
@@ -1207,11 +1209,20 @@ function unfinishedTop(L, u0, v0, u1, v1, sh, col, P) {             // plan B2 (
     if (h(0)) L.put(s0, v1 - t, s1, v1, top, top + h(0), col, 0.02); if (h(5)) L.put(s0, v0, s1, v0 + t, top, top + h(5), col, 0.02);
     if (h(9)) L.put(u1 - t, r0, u1, r1, top, top + h(9), col, 0.02); if (h(13)) L.put(u0, r0, u0 + t, r1, top, top + h(13), col, 0.02);
   }
-  const g = B * 0.6, pw = B * 0.3;                                  // the scaffold: four poles at the corners, a ring of planks every four blocks, after the concept's poles and rings (QA: no braces, they are finer than a block)
-  for (const pu of [u0 - g - pw, u1 + g]) for (const pv of [v0 - g - pw, v1 + g]) L.put(pu, pv, pu + pw, pv + pw, 0, top + 2 * B, S.pole, 0.03);
-  for (let yy = 4 * B; yy <= top + 1e-6; yy += 4 * B) {
-    L.put(u0 - g - pw, v1 + g, u1 + g + pw, v1 + g + pw, yy, yy + B * 0.25, S.plank); L.put(u0 - g - pw, v0 - g - pw, u1 + g + pw, v0 - g, yy, yy + B * 0.25, S.plank);
-    L.put(u1 + g, v0 - g, u1 + g + pw, v1 + g, yy, yy + B * 0.25, S.plank); L.put(u0 - g - pw, v0 - g, u0 - g, v1 + g, yy, yy + B * 0.25, S.plank);
+  // The scaffold, in heavy timber as the concept has it (Daniel, 2026-12-21: "fix the scaffold"): poles half a block square at the corners and the middle of
+  // each face, a ledger round it every four blocks, and on the two faces the eye sees one long brace across each level, corner to corner, leaning one way
+  // then the other up the tower. All one colour, one tone: where a brace crosses a pole or a ledger nothing flickers. (A brace in every half-bay was tried
+  // and read as a lattice of stairs that hid the tower.)
+  const g = B * 0.5, pw = B * 0.5, Tm = S.timber || S.pole, a0 = u0 - g - pw, a1 = u1 + g, b0 = v0 - g - pw, b1 = v1 + g, bm = (b0 + b1) / 2, ph = top + 2 * B, lv = 4 * B;
+  for (const pu of [a0, (a0 + a1) / 2, a1]) for (const pv of [b0, bm, b1]) if (pu === a0 || pu === a1 || pv === b0 || pv === b1) L.put(pu, pv, pu + pw, pv + pw, 0, ph, Tm);
+  for (let yy = lv; yy <= ph - B; yy += lv) {
+    L.put(a0, b1, a1 + pw, b1 + pw, yy, yy + B * 0.5, Tm); L.put(a0, b0, a1 + pw, b0 + pw, yy, yy + B * 0.5, Tm);
+    L.put(a1, b0, a1 + pw, b1 + pw, yy, yy + B * 0.5, Tm); L.put(a0, b0, a0 + pw, b1 + pw, yy, yy + B * 0.5, Tm);
+  }
+  const brace = (put, s0, s1, y0, up) => { const n = Math.round(lv / (B * 0.5)), w = (s1 - s0) / n; for (let j = 0; j < n; j++) { const s = s0 + w * j, k = up ? j : n - 1 - j; put(s, s + w, y0 + k * B * 0.5, y0 + (k + 1) * B * 0.5); } };
+  for (let yy = 0, lev = 0; yy + lv <= ph - B + 1e-6; yy += lv, lev++) {
+    brace((p0, p1, y0, y1) => L.put(p0, b1, p1, b1 + pw, y0, y1, Tm), a0 + pw, a1, yy, lev % 2 === 0);
+    brace((p0, p1, y0, y1) => L.put(a1, p0, a1 + pw, p1, y0, y1, Tm), b0 + pw, b1, yy, lev % 2 === 1);
   }
 }
 function framedFront(L, u1, v0, v1, He, P, wallC) {                 // plan B2 (landmarks concept): a grey-beige stone frame on the coral front, an arched door in steps, a small window over it, stone coping up the stepped gable, a cross on top
@@ -1228,8 +1239,8 @@ function framedFront(L, u1, v0, v1, He, P, wallC) {                 // plan B2 (
   for (let i = 0; i < steps; i++) { const k = i * cut, y = He + i * B; L.put(u1 - B * 0.25, v0 - e + k, u1 + B * 0.25, v0 - e + k + cut, y, y + 1.25 * B, T, -0.03); L.put(u1 - B * 0.25, v1 + e - k - cut, u1 + B * 0.25, v1 + e - k, y, y + 1.25 * B, T, -0.03); }
   const apex = He + steps * B; L.put(u1 - B * 0.25, mid - cut * 0.6, u1 + B * 0.25, mid + cut * 0.6, apex - B * 0.25, apex + B * 0.25, T, -0.03); crossAt(L, u1, mid, apex + B * 0.25, T);
 }
-function sideDoorAt(L, u, v, He, P) {                               // a door in the nave's side, in its own stone frame
-  const T = P.trim, h = snapB(He * 0.4);
+function sideDoorAt(L, u, v, He, P, hmax = Infinity) {             // a door in the nave's side, in its own stone frame; hmax: the top of its frame stays under that
+  const T = P.trim, h = snapB(Math.min(He * 0.4, hmax - 1.5 * B));
   L.put(u - 1.25 * B, v, u + 1.25 * B, v + B * 0.3, 0, h + B, T, 0.03); L.put(u - 0.75 * B, v, u + 0.75 * B, v + B * 0.3, h + B, h + 1.5 * B, T, 0.03);
   L.put(u - 0.75 * B, v + B * 0.3, u + 0.75 * B, v + B * 0.32, 0, h, P.door); L.put(u - B * 0.4, v + B * 0.3, u + B * 0.4, v + B * 0.32, h, h + B * 0.4, P.door);
 }
@@ -1329,7 +1340,11 @@ function buildCathedral(p, H, rule) {
   if (tw) { const t0 = rule.back ? 0 : u1 - tw; cathedralTower(L, t0, tv, t0 + tw, tv + tw, kind, He, P, rule); }
   if (rule.basilica) return basilicaOn(L, u1, v0, v1, He, P);
   const wallC = rule.bare ? P.stone : P[rule.walls || 'plaster'], e = B * 0.5, ca = broken ? snapB(u1 * 0.34) : u1, cb = broken ? snapB(u1 * 0.72) : u1;
-  L.put(0, v0, ca, v1, 0, He, wallC); L.put(-0.03, v0 - 0.03, u1 + 0.03, v1 + 0.03, 0, 1.5 * B, rule.bare ? P.stone : P[rule.base || 'base'], rule.bare ? -0.06 : 0);
+  // The aisle (Daniel, 2026-12-21, after the landmarks concept): on the side the eye sees, a lower aisle under its own lean-to roof, the nave rising over it
+  // with a window in each bay above the aisle's roof. The front's frame and gable are the nave's; the aisle's front gets stone coping up its slope.
+  const aw = rule.aisle && !broken ? snapB(Wn * 0.3) : 0, nv = v1 - aw, Ha = snapB(He * 0.5), rs = aw ? Math.max(2, Math.round(aw * 0.45 / B)) : 0, ac = (aw + e) / (rs + 0.3), at = Ha + rs * B;
+  L.put(0, v0, ca, nv, 0, He, wallC); if (aw) L.put(0, nv, u1, v1, 0, Ha, wallC);
+  L.put(-0.03, v0 - 0.03, u1 + 0.03, v1 + 0.03, 0, 1.5 * B, rule.bare ? P.stone : P[rule.base || 'base'], rule.bare ? -0.06 : 0);
   if (broken) {                                                     // the wound: a stretch of the wall the eye sees is down and the roof over it gone; the front and its roof stand
     L.put(cb, v0, u1, v1, 0, He, wallC); L.put(ca, v0, cb, v0 + B, 0, He, wallC); L.put(ca, v0 + B, cb, v1, 1.5 * B, 1.5 * B + 0.03, P.inside);
     L.put(ca, v0 + B, ca + 0.04, v1, 1.5 * B, He, P.sooty); L.put(cb - 0.04, v0 + B, cb, v1, 1.5 * B, He, P.sooty); L.put(ca, v0 + B, cb, v0 + B + 0.04, 1.5 * B, He, P.sooty, -0.04);
@@ -1345,16 +1360,22 @@ function buildCathedral(p, H, rule) {
   const np = Math.max(2, Math.round(u1 / (7 * B))), sd = rule.sidedoor ? snapB(u1 * 0.42) : -1e9;   // the side door, and no window over it
   for (let k = 0; k <= np; k++) {                                   // grey stone piers down both sides, a window between each pair
     const u = (u1 - 1.5 * B) * k / np, uc = u + (u1 - 1.5 * B) / np / 2 + B * 0.75;
-    if (rule.piers !== false && !(broken && u > ca && u < cb - B)) { L.put(u, v1, u + 1.5 * B, v1 + e, 0, He, P.stone, -0.02); L.put(u, v0 - e, u + 1.5 * B, v0, 0, He, P.stone, -0.02); }
-    if (k < np && !(broken && uc > ca - B && uc < cb + B)) { const ww = rule.lancets ? B * 0.4 : B * 0.6, wy = rule.lancets ? He * 0.42 : He * 0.5, wh = rule.lancets ? 3.5 * B : 2 * B; if (uc < u1 - tw - B && !rule.back) L.put(uc - ww, v0 - 0.02, uc + ww, v0, wy, wy + wh, P.dark); if (Math.abs(uc - sd) > 2.5 * B) { L.put(uc - ww, v1, uc + ww, v1 + 0.02, wy, wy + wh, P.dark); L.put(uc - ww - B * 0.25, v1, uc + ww + B * 0.25, v1 + B * 0.15, wy - B * 0.3, wy, rule.lancets ? P.trim : P.stone); } }
+    if (rule.piers !== false && !(broken && u > ca && u < cb - B)) { L.put(u, v1, u + 1.5 * B, v1 + e, 0, aw ? Ha : He, P.stone, -0.02); L.put(u, v0 - e, u + 1.5 * B, v0, 0, He, P.stone, -0.02); }
+    if (k < np && !(broken && uc > ca - B && uc < cb + B)) { const ww = rule.lancets ? B * 0.4 : B * 0.6, wy = aw ? snapB(Ha * 0.3) : rule.lancets ? He * 0.42 : He * 0.5, wh = Math.min(rule.lancets ? 3.5 * B : 2 * B, aw ? Ha - wy - B : Infinity); if (aw && He - 0.75 * B - (at + 0.5 * B) >= 1.25 * B) L.put(uc - ww, nv, uc + ww, nv + 0.02, at + 0.5 * B, He - 0.75 * B, P.dark); if (uc < u1 - tw - B && !rule.back) L.put(uc - ww, v0 - 0.02, uc + ww, v0, wy, wy + wh, P.dark); if (Math.abs(uc - sd) > 2.5 * B) { L.put(uc - ww, v1, uc + ww, v1 + 0.02, wy, wy + wh, P.dark); L.put(uc - ww - B * 0.25, v1, uc + ww + B * 0.25, v1 + B * 0.15, wy - B * 0.3, wy, rule.lancets ? P.trim : P.stone); } }
   }
-  if (rule.piers !== false) { L.put(u1, v0 - e, u1 + e, v0 + B, 0, He, P.stone, -0.02); L.put(u1, v1 - B, u1 + e, v1 + e, 0, He, P.stone, -0.02); }
+  if (rule.piers !== false) { L.put(u1, v0 - e, u1 + e, v0 + B, 0, He, P.stone, -0.02); L.put(u1, v1 - B, u1 + e, v1 + e, 0, aw ? Ha : He, P.stone, -0.02); }
   if (rule.roof === 'rafters') { L.put(B, v0 + B, u1 - B, v1 - B, He, He + 0.03, P.dark); raftersOn(L, 0, v0, u1, v1, He, P, wallC); }
   else if (broken) {
     roofOn(L, 0, v0, ca, v1, He, { wall: wallC, col: P.tile }); roofOn(L, cb, v0, u1, v1, He, { wall: wallC, col: P.tile });
     const half = Wn / 2 + e, steps = Math.max(2, Math.round(half * 0.65 / B)), c = half / (steps + 0.3);
     for (let i = 0; i < steps; i++) L.put(ca, v0 - e + i * c, cb, Math.min(mid, v0 - e + (i + 2.2) * c), He + i * B, He + (i + 1) * B, P.tile || VOX.roofs.tile, -(i % 2 ? 0.045 : 0));   // the far slope still up
-  } else roofOn(L, 0, v0, u1, v1, He, { wall: wallC });
+  } else {
+    roofOn(L, 0, v0, u1, nv, He, { wall: wallC });
+    for (let i = 0; i < rs; i++) {                                  // the aisle's lean-to, leaning on the nave, its front end filled in the wall's colour
+      const y = Ha + i * B, out = v1 + e - i * ac;
+      L.put(0, nv, u1, out, y, y + B, VOX.roofs.tile, -(i % 2 ? 0.045 : 0) - i * 0.006); L.put(u1, nv, u1 + 0.02, Math.max(nv, out - ac * 0.8), y, y + B, wallC);
+    }
+  }
   if (rule.plain) {                                                 // a parish door: wide, plain, under a wooden lintel, a cross above it
     const dw = Math.min(1.75 * B, Wn * 0.2), dh = Math.min(He * 0.5, 4.5 * B);
     L.put(u1, mid - dw, u1 + 0.07, mid + dw, 0, dh, P.door); L.put(u1, mid - dw - B * 0.15, u1 + B * 0.15, mid + dw + B * 0.15, dh, dh + B * 0.3, P.wood);
@@ -1362,7 +1383,10 @@ function buildCathedral(p, H, rule) {
   } else if (rule.rose) {                                           // a smaller portal under a round window
     portalAt(L, u1, mid, Wn * 0.34, He * 0.6, P);
     L.put(u1, mid - 1.25 * B, u1 + B * 0.2, mid + 1.25 * B, He * 0.72, He * 0.72 + 2.5 * B, P.stone, -0.03); L.put(u1 + B * 0.2, mid - B * 0.8, u1 + B * 0.22, mid + B * 0.8, He * 0.72 + B * 0.45, He * 0.72 + 2.05 * B, P.dark);
-  } else if (rule.front === 'framed') { framedFront(L, u1, v0, v1, He, P, wallC); if (rule.sidedoor) sideDoorAt(L, sd, v1, He, P); }
+  } else if (rule.front === 'framed') {
+    framedFront(L, u1, v0, nv, He, P, wallC); if (rule.sidedoor) sideDoorAt(L, sd, v1, He, P, aw ? Ha : Infinity);
+    for (let i = 0; i < rs; i++) { const y = Ha + i * B, out = v1 + e - i * ac; L.put(u1 - B * 0.25, out - ac, u1 + B * 0.25, out, y, y + 1.25 * B, P.trim, -0.03); }   // the aisle's coping
+  }
   else portalAt(L, u1, mid, Wn * 0.42, He * 0.98, P);
   if (rule.scaffold) { const s = L.w(u1 * 0.3, v1 + B * 0.6, Math.min(u1 * 0.8, near ? u1 - tw - B : u1), v1 + B * 2.25); scaffold(s[0], s[1], s[2], s[3], He, VOX.props.scaffold); }
   if (rule.bare && !rule.plain) { L.put(u1, mid - Wn * 0.3, u1 + 0.03, mid + Wn * 0.3, 0, He, P.plaster); const q = L.w(u1 + B * 0.15, v1 - 3.5 * B, L.L, v1 - B * 0.5); stack(q[0], q[1], q[2], q[3], VOX.props.stack, false); }   // plaster still round the portal; cut stone waiting at the corner

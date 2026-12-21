@@ -553,7 +553,8 @@
         "piers": false,
         "lancets": true,
         "front": "framed",
-        "sidedoor": true
+        "sidedoor": true,
+        "aisle": true
       },
       {
         "prefix": [
@@ -1259,7 +1260,9 @@
       "pole": "#8a6a44",
       "plank": "#b89868",
       "min_blocks": 6,
-      "max_blocks": 10
+      "max_blocks": 10,
+      "timber": "#7a5434",
+      "about": "'timber': the cathedral tower's heavy frame of poles, ledgers and braces (Daniel, 2026-12-21: 'fix the scaffold', after the landmarks concept), a darker brown than the light poles of a works site."
     },
     "stall": {
       "about": "A market stall (plan step 2.4: the plaza's centre must read as open): an awning of cloth on four posts, open all round, a counter with wares. The cloth is one of kit.cloth by the place's hash; 'goods' lists the wares' colours by the stall's kind (the word after puesto_). 'thatch_share' (Daniel, 2026-12-21, B3: 'thatch or cloth: both'): this share of the stalls, by the place's hash, is roofed in thatch (roofs.thatch), thicker, with a ragged fringe of straw.",
