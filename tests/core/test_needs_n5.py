@@ -26,28 +26,35 @@ def test_the_goods_that_met_a_need_add_up_to_the_need_met(monkeypatch):
 
 def test_the_logged_goods_are_the_ones_that_met_the_most_of_the_need(monkeypatch):
     """QA F2: the turn log's field, not needs.met's full output: the three goods that met the most of the need, by
-    the need's measure (not by units), as parts of the usual amount; with three goods or fewer they add up to it."""
+    the need's measure (not by units), as parts of the usual amount; with three goods or fewer they add up to the
+    same turn's needs_met. QA R2-2: needs.met is caught as the turn calls it, so later steps of the turn cannot move
+    what the test compares; every turn of twenty is checked."""
     monkeypatch.setattr(config, "NEEDS_DEMAND", True)
+    real, caught = needs.met, {}
+
+    def spy(town, goods_out=None):
+        out = real(town, goods_out)
+        if goods_out is not None:
+            caught.update(met=out, goods=goods_out)
+        return out
+    monkeypatch.setattr(needs, "met", spy)
     e = SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")
-    for _ in range(6):
-        tw = e.run_turn()["town"]
-    t = e.town
-    goods: dict = {}
-    met_ = needs.met(t, goods)
     whole = 0
-    for c, by_need in tw["needs_goods"].items():
-        for n, logged in by_need.items():
-            u = met_[c][n][1]
-            full = sorted(goods[c][n].items(), key=lambda kv: -kv[1])
-            assert list(logged) == [g for g, _ in full[:3]], (c, n)
-            for g, v in full[:3]:
-                assert logged[g] == pytest.approx(v / u, abs=6e-4)
-            if len(full) <= 3:
-                assert sum(logged.values()) == pytest.approx(met_[c][n][0] / u, abs=2e-3)
-                if tw["needs_met"][c][n] < 1:
-                    assert sum(logged.values()) == pytest.approx(tw["needs_met"][c][n], abs=3e-3)
+    for turn in range(20):
+        caught.clear()
+        tw = e.run_turn()["town"]
+        met_, goods = caught["met"], caught["goods"]
+        for c, by_need in tw["needs_goods"].items():
+            for n, logged in by_need.items():
+                u = met_[c][n][1]
+                full = sorted(goods[c][n].items(), key=lambda kv: -kv[1])
+                assert list(logged) == [g for g, _ in full[:3]], (turn, c, n)
+                for g, v in full[:3]:
+                    assert logged[g] == pytest.approx(v / u, abs=6e-4), (turn, c, n, g)
+                if len(full) <= 3 and tw["needs_met"][c][n] < 1:
+                    assert sum(logged.values()) == pytest.approx(tw["needs_met"][c][n], abs=2e-3), (turn, c, n)
                     whole += 1
-    assert whole >= 3
+    assert whole >= 20
 
 
 def test_the_turn_log_carries_the_goods_that_met_each_need(monkeypatch):
