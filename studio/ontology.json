@@ -1649,6 +1649,7 @@
       "fleet_manager.clear_attack_logs",
       "fleet_manager.sync_all",
       "market.post_import_sell_order",
+      "engine._pirate_attacks",
       "engine._merchant_import_step",
       "engine._bodega_restock_step",
       "engine._assign_charter_cargo",
@@ -1693,7 +1694,7 @@
     "defined_in": "c1600/sim/engine.py: the turn_log dict and every turn_log[key] = ...; a key a system module writes into the log it is handed is set_in that module, and 'also_set_in' names other modules that write a key; a write counts when it goes through the name turn_log (=, [key] =, .append, .setdefault), not through another name; 'from' lists what the engine holds that is read where the key is written (directly; a value passed through a local name is not followed)",
     "items": {
       "events": {
-        "set_in": "engine._credit_step",
+        "set_in": "engine._pirate_attacks",
         "from": [
           "censos",
           "town",

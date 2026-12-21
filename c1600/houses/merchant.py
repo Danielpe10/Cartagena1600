@@ -168,7 +168,7 @@ class Merchant(Agent):
         # Max simultaneous shipments = ships owned (each ship = 1 cargo slot).
         # The old α-derived formula is kept as a floor so cautious traders
         # still get fewer slots than their fleet might theoretically allow.
-        self.max_shipments   = max(self.ships_owned, int(1 + profile.alpha * 3))
+        self.max_shipments   = self._slots()
 
     # ── F1.3 Fleet helpers ────────────────────────────────────────────────────
 
@@ -228,14 +228,23 @@ class Merchant(Agent):
         return (f"{self.name}: compró nave #{next_n} "
                 f"(-{cost:.0f} PoE, flota={self.ships_owned} naves)")
 
-    def lose_ships(self, n: int) -> None:
-        """Pirates took `n` ships: fewer slots, a smaller crew; with none left the
-        house embarks nothing until it buys another (replace_ship, ruling E66)."""
-        self.ships_owned = max(0, int(self.ships_owned) - int(n))
-        self.max_shipments = (max(self.ships_owned, int(1 + self.profile.alpha * 3))
-                              if self.ships_owned > 0 else 0)
+    def _slots(self) -> int:
+        """Shipments at once: one a ship, at least 1 + 3 alpha; none without a ship (E66)."""
+        if self.ships_owned < 1:
+            return 0
+        return max(self.ships_owned, int(1 + self.profile.alpha * 3))
+
+    def _set_ships(self, n: int) -> None:
+        self.ships_owned = max(0, int(n))
+        self.max_shipments = self._slots()
         self.crew_size = max(config.MERCHANT_CREW_SIZE,
                              round(self._total_ship_upkeep() / config.MERCHANT_CREW_UPKEEP))
+
+    def lose_ships(self, n: int) -> None:
+        """Pirates took `n` ships: fewer slots, a smaller crew. Cargo already at sea sails on
+        (the Governor ransoms the crew and the hold), but with no ship left the house embarks
+        nothing new and takes no charter until it buys another (replace_ship, E66)."""
+        self._set_ships(int(self.ships_owned) - int(n))
 
     def replace_ship(self) -> Optional[str]:
         """A house with no ship buys one when it holds the price and money to
@@ -247,7 +256,7 @@ class Merchant(Agent):
             return None
         self.gold -= cost
         ledger.household(config.PAY_STRATUM["construction"], cost, "ship purchase")
-        self.lose_ships(-1)
+        self._set_ships(1)
         return f"{self.name}: compró una nave para reponer la perdida (-{cost:.0f} PoE)"
 
     def _init_preferred_goods(self, profile: AgentProfile) -> List[str]:
@@ -391,7 +400,7 @@ class Merchant(Agent):
             held = self.inventory.get(resource, 0.0)
             if held < 0.5:
                 continue
-            if len(self.cargo) >= self.max_shipments:
+            if self.ships_owned < 1 or len(self.cargo) >= self.max_shipments:
                 break
             # Find best route for this resource using the wholesale cost basis.
             # Governor patrol spending reduces effective piracy → improves spreads.
@@ -735,7 +744,7 @@ class Merchant(Agent):
         """
         if self.bankrupt or self.world is None:
             return 0.0
-        if len(self.cargo) >= self.max_shipments:
+        if self.ships_owned < 1 or len(self.cargo) >= self.max_shipments:
             return 0.0
 
         # Only consider goods that merchants can physically ship

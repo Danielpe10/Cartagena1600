@@ -10,7 +10,9 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 import golden
-from c1600.houses.merchant import Merchant
+from types import SimpleNamespace
+
+from c1600.houses.merchant import CargoShipment, Merchant
 from c1600.sim import config
 from c1600.sim.resources import BASE_PRICES, RECIPES
 
@@ -86,6 +88,47 @@ def test_a_merchant_whose_ships_are_all_taken_embarks_nothing(world):
     m.decide_trade(world.market, world.world, governor=world.governor, fleet_manager=world.fleet_manager)
     assert len(m.cargo) <= cargo                              # nothing new embarked
     assert m.inventory[good] == 10.0
+    assert m.ships_owned == 0                                 # 599 does not buy a ship and keep 300
+
+
+def test_a_rich_merchant_with_no_ship_buys_one_when_it_trades(world):
+    m = next(a for a in world.agents if isinstance(a, Merchant) and not a.bankrupt)
+    m.lose_ships(m.ships_owned)
+    m.gold = 5_000.0
+    m.decide_trade(world.market, world.world, governor=world.governor, fleet_manager=world.fleet_manager)
+    assert m.ships_owned == 1 and m.max_shipments >= 1
+
+
+def _shipment(direction):
+    return CargoShipment(resource="hides", quantity=5.0, origin="cartagena", destination="habana",
+                         turns_left=3, buy_price=2.0, route_key="x", direction=direction)
+
+
+def test_a_pirate_capture_takes_the_ship_its_cargo_and_the_ransom(world, monkeypatch):
+    m = next(a for a in world.agents if isinstance(a, Merchant) and not a.bankrupt)
+    m._set_ships(1)
+    m.cargo = [_shipment("export"), _shipment("return_import")]
+    attack = {"severity": "capture", "msg": "", "merchant": m.name, "ships_lost": 1,
+              "treasury_cost": config.PIRATE_CAPTURE_RANSOM}
+    monkeypatch.setattr(world, "fleet_manager", SimpleNamespace(fleets=[SimpleNamespace(attack_log=[attack])]))
+    world.governor.treasury = 1_000.0
+    log = {"events": []}
+    world._pirate_attacks(log)
+    assert m.ships_owned == 0 and m.max_shipments == 0
+    assert [s.direction for s in m.cargo] == ["export", "return_import"]   # cargo at sea sails on, ransomed
+    assert world.governor.treasury == pytest.approx(1_000.0 - config.PIRATE_CAPTURE_RANSOM)
+    assert log["events"][0]["name"] == "PIRATA_CAPTURE"
+
+
+def test_a_fleet_with_no_ship_pays_no_ransom():
+    import random
+    from c1600.systems import fleet as fleet_mod
+    for seed in range(200):                                   # whatever the roll, nothing to capture, no ransom
+        f = fleet_mod.Fleet(fleet_id="f", merchant_name="m", ships=0, state=fleet_mod.SAILING, origin="cartagena",
+                            destination="habana", route_key="x", cargo_good="hides", cargo_qty=5.0, cargo_value=10.0,
+                            turns_initial=3, turns_remaining=2, origin_lat=0.0, origin_lon=0.0, dest_lat=1.0, dest_lon=1.0)
+        r = fleet_mod.resolve_pirate_attack(f, random.Random(seed))
+        assert r["ships_lost"] == 0 and r["treasury_cost"] == 0.0
 
 
 def test_a_merchant_with_no_ship_buys_one_when_it_can_and_pays_the_builders(world):
@@ -138,6 +181,28 @@ def test_without_the_switch_idle_hands_wait_for_the_lock(world, monkeypatch):
     b._hire_lock = 0
     b.decide_hiring(world.town)
     assert b.workers == 20 - config.MAX_WORKER_CHANGE_PER_TURN
+
+
+def test_gold_stress_alone_waits_for_the_lock(world, monkeypatch):
+    monkeypatch.setattr(config, "IDLE_HANDS_GO_AT_ONCE", True)
+    b = _glutted_starved_sawmill(world)
+    b.owner.inventory["cut_timber"], b.owner.inventory["timber_log"] = 0.0, 500.0   # neither glutted nor starved
+    b.owner.gold = 1.0                                       # but short of money: the slow rule, held by the lock
+    b.decide_hiring(world.town)
+    assert b.workers == 20
+
+
+def test_a_workshop_lays_off_its_idle_hands_at_once(world, monkeypatch):
+    monkeypatch.setattr(config, "IDLE_HANDS_GO_AT_ONCE", True)
+    ws = next(w for a in world.agents for w in getattr(a, "workshops", []) or [] if not a.bankrupt)
+    fin = ws.chain.finished
+    ws.owner.gold = 5_000.0
+    ws.workers, ws._capacity_top, ws._hire_lock = 12, 30, 2
+    for g in RECIPES[fin]["inputs"]:
+        ws.inventory[g] = 0.0
+    ws.inventory[fin] = 1_000.0
+    ws.decide_hiring(world.town)
+    assert ws.workers == max(1, int(RECIPES[fin]["workers"]))
 
 
 def test_a_glut_alone_lays_off_nobody(world, monkeypatch):

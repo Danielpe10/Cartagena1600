@@ -519,7 +519,8 @@ STRATA_DIRECT_DEMAND: dict = {
 # Dust too, since ruling E65 (2026-12-21): a mine's dust left unsold goes to the
 # Crown (the royal box and its foundry), after bars and coin, from the same budget,
 # at four fifths of its base price (the royal fifth kept). Before it the mint was
-# the dust's one buyer, and the mine paid three quarters of its outgoings to hold it.
+# the dust's one steady buyer (merchants took a few dozen units in 200 turns), and
+# the mine paid three quarters of its outgoings to hold it.
 CROWN_BUYS: dict = {"gold_bar": 1.0, "gold_coin": 1.0, "gold_dust": 0.8}
 # The licence a seller needs, by good (default "industry": the smelter and the mint).
 CROWN_BUYS_LICENCE: dict = {"gold_dust": "farm"}
