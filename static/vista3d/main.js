@@ -1863,9 +1863,9 @@ function updatePeople() {
   peopleMesh.instanceMatrix.needsUpdate = true;
 }
 
-function makePerson(kind, name) {
+function makePerson(kind, name, head) {
   const P = VOX.people, cols = P[kind] || P.default, skin = P.skin[hash(name) % P.skin.length];
-  if (!Array.isArray(cols)) return cols.dress ? makeSeller(cols) : makeFigure(cols, name);   // a look of its own (voxels.json, people.<kind>): María's, or one from the approved line-up
+  if (!Array.isArray(cols)) return cols.dress ? makeSeller(cols) : makeFigure(cols, name, head);   // a look of its own (voxels.json, people.<kind>): María's, or one from the approved line-up
   const h = VOX.scale.person_height, g = new THREE.Group(), parts = partsOut = [];
   const legH = 0.40 * h, bodyH = 0.36 * h, headH = 0.20 * h;
   // pivots: a limb hangs from its joint, so a swing turns it about the hip or the shoulder
@@ -1887,7 +1887,19 @@ function makePerson(kind, name) {
    (people.<kind> as an object, its keys in people.about): what is worn on the body, the arms and the legs, a coat or
    a cloak, an apron, a ruff, a chain, a hat of one of a few shapes, and what is carried. Skin is drawn from
    people.skin by the name's hash for every kind (QA's note 4), within 'skin_range' where the look gives one. */
-function makeFigure(L, name) {
+/* A named head's accent (Daniel, 2026-12-21: heads of one kind told apart): one colour from people.accent.palette and
+   one place, a broad hat band or a sash at the waist, both picked by the name's hash, so the 23 merchant houses are 23
+   men, not one. Only heads (the cast's houses, the notables), never the crowd; a look with accent: false has none. */
+function accentOf(L, name) {
+  const A = (VOX.people || {}).accent;
+  if (!A || L.accent === false || !(A.palette || []).length) return null;
+  const k = hash(name + '·accent'), col = A.palette[k % A.palette.length], places = A.where || ['band', 'sash', 'both'];
+  const hatBand = ['wide', 'plumed', 'capotain', 'straw', 'slouch'].includes((L.hat || {}).type), covered = !!(L.cloak || L.coat);
+  let at = places[(k >>> 8) % places.length];
+  if (!hatBand) at = 'sash'; else if (covered) at = 'band';          // no brim to band: a sash; a coat or cloak over the waist: the band
+  return { col, band: at !== 'sash', sash: at !== 'band' };
+}
+function makeFigure(L, name, head) {
   const P = VOX.people, h = VOX.scale.person_height * (L.scale || 1), g = new THREE.Group(), parts = partsOut = [];
   const at = (o, x, z) => { o.position.x = x * h; o.position.z = z * h; return o; };
   const sr = L.skin_range || [0, P.skin.length - 1], skin = P.skin[sr[0] + hash(name) % (sr[1] - sr[0] + 1)];
@@ -1921,7 +1933,9 @@ function makeFigure(L, name) {
   if (L.ruff) g.add(part(0.26 * h, 0.045 * h, 0.24 * h, L.ruff, top + 0.035 * h));
   if (L.chain) g.add(at(part(0.2 * h, 0.03 * h, 0.012 * h, L.chain, top - 0.02 * h), 0, 0.09), at(part(0.06 * h, 0.06 * h, 0.012 * h, L.chain, top - 0.05 * h), 0, 0.092));
   g.add(part(0.2 * h, headH, 0.19 * h, skin, crown));                 // the head; the face left plain, as every box person's
-  const H = L.hat || {}, c = H.col;
+  const H = L.hat || {}, c = H.col, acc = head ? accentOf(L, name) : null;
+  const band = (w, d, y) => { const bc = acc && acc.band ? acc.col : H.band; if (bc) g.add(part(w * h, (acc && acc.band ? 0.045 : 0.025) * h, d * h, bc, y0 + y * h)); };
+  if (acc && acc.sash) g.add(part(0.32 * h, 0.065 * h, 0.19 * h, acc.col, legH + 0.11 * h));
   const backHair = (dn) => g.add(at(part(0.21 * h, dn * h, 0.05 * h, hair, crown - 0.005 * h), 0, -0.075));
   if (L.tonsure) { backHair(0.12); g.add(at(part(0.03 * h, 0.08 * h, 0.17 * h, hair, crown - 0.04 * h), -0.095, -0.01), at(part(0.03 * h, 0.08 * h, 0.17 * h, hair, crown - 0.04 * h), 0.095, -0.01)); }
   else if (!H.type) { backHair(0.13); g.add(part(0.21 * h, 0.035 * h, 0.2 * h, hair, crown + 0.03 * h)); }
@@ -1931,16 +1945,17 @@ function makeFigure(L, name) {
   if (H.type === 'wide' || H.type === 'plumed') {
     const b = H.type === 'wide' ? 0.42 : 0.36;
     g.add(part(b * h, 0.03 * h, (b - 0.02) * h, c, y0 + 0.03 * h), part(0.22 * h, 0.09 * h, 0.21 * h, c, y0 + 0.12 * h));
-    if (H.band) g.add(part(0.225 * h, 0.025 * h, 0.215 * h, H.band, y0 + 0.06 * h));
+    band(0.225, 0.215, 0.07);
     if (H.plume) g.add(at(part(0.05 * h, 0.13 * h, 0.09 * h, H.plume, y0 + 0.2 * h), 0.1, -0.03));
   } else if (H.type === 'capotain') {                                // the tall hat that tapers
     g.add(part(0.34 * h, 0.03 * h, 0.32 * h, c, y0 + 0.03 * h), part(0.22 * h, 0.11 * h, 0.21 * h, c, y0 + 0.14 * h), part(0.18 * h, 0.09 * h, 0.17 * h, c, y0 + 0.23 * h));
-    if (H.band) g.add(part(0.225 * h, 0.025 * h, 0.215 * h, H.band, y0 + 0.06 * h));
+    band(0.225, 0.215, 0.07);
   } else if (H.type === 'straw') {                                   // rounded, wide, with a crown
     g.add(part(0.42 * h, 0.025 * h, 0.4 * h, c, y0 + 0.025 * h), part(0.32 * h, 0.02 * h, 0.3 * h, c, y0 + 0.045 * h), part(0.2 * h, 0.07 * h, 0.19 * h, c, y0 + 0.11 * h), part(0.13 * h, 0.03 * h, 0.12 * h, c, y0 + 0.14 * h));
-    if (H.band) g.add(part(0.205 * h, 0.02 * h, 0.195 * h, H.band, y0 + 0.065 * h));
+    band(0.205, 0.195, 0.075);
   } else if (H.type === 'slouch') {                                  // a soft wide brim that drops in front
     g.add(part(0.42 * h, 0.03 * h, 0.36 * h, c, y0 + 0.04 * h), at(part(0.4 * h, 0.03 * h, 0.08 * h, c, y0 + 0.015 * h), 0, 0.2), part(0.22 * h, 0.09 * h, 0.21 * h, c, y0 + 0.12 * h));
+    band(0.225, 0.215, 0.07);
   } else if (H.type === 'cap') {
     g.add(part(0.23 * h, 0.06 * h, 0.22 * h, c, y0 + 0.05 * h), at(part(0.2 * h, 0.02 * h, 0.06 * h, c, y0 + 0.005 * h), 0, 0.12));
   } else if (H.type === 'morion') {                                  // the steel helmet: a brim curving up, a dome, a comb
@@ -2035,7 +2050,7 @@ function updateBlobs() {
   blobs.count = i; blobs.instanceMatrix.needsUpdate = true;
 }
 function makeActor(name, kind, at, house) {
-  const g = makePerson(kind, name);
+  const g = makePerson(kind, name, house);
   const a = { name, kind, g, x: at[0] + 0.5, z: at[1] + 0.5, path: [], plan: [], wait: 0, salt: hash(name), house,
               speed: house ? 2.2 : 1.1, moving: 0, tag: null, bubble: null, bubbleUntil: 0 };
   g.position.set(a.x, 0, a.z);

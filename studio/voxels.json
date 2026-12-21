@@ -1398,7 +1398,8 @@
         "type": "plumed",
         "col": "#1f2f5f",
         "plume": "#f4f0e6"
-      }
+      },
+      "accent": false
     },
     "vecino": {
       "body": "#c9b48f",
@@ -1582,7 +1583,25 @@
       "nina",
       "mercader",
       "vecino"
-    ]
+    ],
+    "accent": {
+      "about": "Daniel, 2026-12-21: each named head gets one small accent so heads of one kind are told apart (studio QA of B1: 23 merchant heads alike). Colour from 'palette' and place from 'where' (band: a broad hat band; sash: at the waist; both), each by the name's hash; a hat with no brim takes the sash, a coat or cloak takes the band. Only heads, never the crowd; a look with accent: false has none.",
+      "palette": [
+        "#c23b22",
+        "#e0b030",
+        "#2e8b74",
+        "#7b3f8c",
+        "#f2eee2",
+        "#2f74b5",
+        "#d9822b",
+        "#6a9a2e"
+      ],
+      "where": [
+        "band",
+        "sash",
+        "both"
+      ]
+    }
   },
   "kit": {
     "about": "Stage 2 of docs/view/VISTA_3D_PLAN.md: the building kit. An ordinary house (a 'lime' body in kinds.rules) takes its looks from the first entry of 'houses' whose prefix matches its sprite id: 'walls' names a palette, 'door' a door, 'windows' how many beside the door on each side at most, 'balcony' none, short or long (two-storey houses only), 'wing' the share of such houses built with a lower wing at one end, 'chimney' a stack. The choice among a palette's colours, and whether a house has its wing, comes from a hash of its sprite and place: varied along a street, the same every run. Colours are placeholders until Daniel approves the contact sheet; the concept picture (approved for buildings and light) asks for ochre, pale blue, rose and beige on the larger houses, dark wooden balconies on brackets, tall dark doors and roof courses in two tones. Pale blue and rose walls stay (Daniel, 2026-12-15, after the studio QA doubted them for 1600). 'inset' is how far a house stands in from its plot, in picture tiles; 'roof_tones' are the shades a roof may take, chosen by the same hash, so neighbours' roofs are told apart. 'shared_inset' (plan B4; studio QA of step 2.4: roofs met): on a side its plot shares with another building, a house stands this far in from its plot, against 'inset' on its street sides; two neighbours then stand 2 x shared_inset apart and a strip of wall shows between their roofs from the city's camera.",
@@ -2339,7 +2358,8 @@
     "task": "de03c98f-a984-47bf-bcba-c8f578907a73",
     "url": "https://edit.comfyonline.app/result/e205146f-60a2-4749-9b8b-d83e945e8bd3.jpg",
     "recorded": "2026-12-21",
-    "approved": null
+    "approved": "2026-12-21",
+    "approved_for": "A target for the landmarks' look (Daniel, 2026-12-21, with studio QA's notes: docs/archive/reviews/2026-12/2026-12-21_studio-qa_vista3d-b2-concepts.md): the cathedral's front, window bays and unfinished tower, the palace's arcade and balcony, the customs house's stone and great doors. Not the layout: each landmark keeps its plot on the map (the customs house stands on its own Plaza de la Aduana, not on the Plaza Mayor), the cathedral is built within its 11x8 plot, not the picture's 2.5:1 nave; not the modern flag (the Cross of Burgundy rules), not the town hall (cut off), not the speckle or the small people. The fountain stays (Daniel, 2026-12-21: 'keep fountain')."
   },
   "concept_harbour": {
     "about": "Plan B2: the harbour and the wall's concept picture. In 1600 the city wall was only begun (the map's 1600 layer has bastions and short stretches), so the picture asks for the quay, piers, fort and ships, and the first stretch of rampart with one bastion. The approved city concept is the one reference. Requested 2026-12-21 on Daniel's word (B2).",
@@ -2364,7 +2384,8 @@
     "task": "17548808-546b-42af-95dd-237e5218a240",
     "url": "https://edit.comfyonline.app/result/8afc852b-1ea1-4100-8fe6-12d00ff806d9.jpg",
     "recorded": "2026-12-21",
-    "approved": null
+    "approved": "2026-12-21",
+    "approved_for": "A target for the harbour and the wall (Daniel, 2026-12-21, with studio QA's notes): the rampart with its sloping face and walkway, the angled bastion, its sentry boxes and cannon, the open warehouses, the piers and the cargo. Not the salmon colour of wall and fort (built in the stone colour), not the straight sawtooth shore, not the cream quay (earth), not the set sails or the flags (Cross of Burgundy)."
   },
   "concept_poor": {
     "about": "Plan B2: poor housing's concept picture (bohíos and ranchos at the town's edge). The approved city concept asked for wattle houses with palm thatch and drew none (stage-1 QA, 2026-12-15). The approved city concept is the one reference. Requested 2026-12-21 on Daniel's word (B2).",
@@ -2389,6 +2410,7 @@
     "task": "4cd919f9-fe28-469b-bc18-528e3b8ec6ab",
     "url": "https://edit.comfyonline.app/result/61fd7aef-a22d-43c5-9c4d-ececa1e5c145.jpg",
     "recorded": "2026-12-21",
-    "approved": null
+    "approved": "2026-12-21",
+    "approved_for": "A target for poor housing (Daniel, 2026-12-21, with studio QA's notes): the daub and cane huts, steep straw roofs, fenced yards, fires under lean-tos, wells and pots. Not the lime-green houses behind, not the figure in modern clothes, not the square bales, not fences finer than a block (kept light for the triangle budget)."
   }
 }
