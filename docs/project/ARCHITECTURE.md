@@ -30,7 +30,7 @@ flowchart TD
 
 | Layer | Modules | Owns | Lines (largest) |
 |---|---|---|---|
-| UI and API | `c1600/server/play_server.py`, `c1600/server/spectate.py`, `static/` | Flask routes; the game page (`static/game.html` since 2026-12-21, filled with config values at import; before, an f-string in `play_server.py`); the stream view | `c1600/server/play_server.py` 5,668 |
+| UI and API | `c1600/server/play_server.py`, `c1600/server/spectate.py`, `static/` | Flask routes; the game page (`static/game.html`, `game.css`, `game.js` since 2026-12-21, reading its values from config at `/api/game/page-values`; before, an f-string in `play_server.py`); the stream view | `c1600/server/play_server.py` 5,668 |
 | Agent brain | `c1600/brain/` | Prompts, providers, parsing, house memory, spend and the run report | `c1600/brain/cerebro_cartagena.py` 2,050 |
 | Gates | `c1600/orders/agent_actions.py`; `c1600/orders/player_gates.py` on branch `player-gates` | Every order an agent, a rule house, the Governor or the player gives: parse, check, apply, record | `c1600/orders/agent_actions.py` 3,000 |
 | Turn orchestrator | `c1600/sim/engine.py` | The turn sequence; `run_turn` alone runs about 1,000 lines | `c1600/sim/engine.py` 3,417 |

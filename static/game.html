@@ -329,7 +329,7 @@
               Aranceles de importación <span>▸</span>
             </div>
             <div class="acc-body" id="tariffBody">
-              @@TARIFF_ROWS@@
+              <!--fill:tariff-rows-->
             </div>
 
             <!-- F1.1 — Alcabala por bien accordion -->
@@ -341,7 +341,7 @@
                 Tarifa de alcabala por tipo de mercancía. Primeros nécessités = 0%,
                 bienes de lujo = 6–8%. Prevalece sobre la tasa global de arriba.
               </div>
-              @@ALCABALA_ROWS@@
+              <!--fill:alcabala-rows-->
             </div>
 
             <button id="applyBtn" onclick="applyDirectives()">⚑ APLICAR DIRECTIVAS</button>
@@ -432,7 +432,7 @@
               Aranceles de importación <span>▸</span>
             </div>
             <div class="acc-body" id="tariffBody">
-              @@TARIFF_ROWS@@
+              <!--fill:tariff-rows-->
             </div>
             <div class="acc-toggle" onclick="toggleAcc('alcabalaBody',this)">
               Alcabala por bien (0–25 %) <span>▸</span>
@@ -442,7 +442,7 @@
                 Tarifa de alcabala por tipo de mercancía. Primeros necessités = 0%,
                 bienes de lujo = 6–8%. Prevalece sobre la tasa global de arriba.
               </div>
-              @@ALCABALA_ROWS@@
+              <!--fill:alcabala-rows-->
             </div>
             <button id="applyBtn" onclick="applyDirectives()">⚑ APLICAR DIRECTIVAS</button>
             <div id="applyStatus"></div>
@@ -854,17 +854,6 @@
   </div><!-- /gameArea -->
 </div><!-- /main -->
 
-<script>
-// The values the server fills in when it starts (c1600/server/play_server.py, _GAME_PAGE_VALUES): the rest of
-// the page's script is static/game.js, which reads these.
-// ── Constants injected from Python ────────────────────────────────────
-const FOB_PRICES          = @@FOB_JSON@@;
-const CHAIN_GROUPS        = @@CHAINS_JSON@@;
-const GOOD_NAMES          = @@NAMES_JSON@@;
-const MARKUP              = @@MARKUP@@;
-const ALCABALA_DEFAULTS   = @@ALCABALA_DEFAULTS_JSON@@;  // F1.1 per-good defaults (%)
-const BUILDING_CATALOGUE_JS = @@BUILD_CATALOGUE_JS@@;     // the Construir panel's prices
-</script>
 <script src="/static/game.js"></script>
 </body>
 </html>
