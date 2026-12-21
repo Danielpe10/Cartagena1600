@@ -230,7 +230,13 @@ class Town:
         return self.population * self.strata_fracs.get(cls, 0.0) + self.fleet_buying(cls)
 
     def residents_share(self, cls: str) -> float:
-        """The residents' share of what class `cls` buys (1.0 with no visitor buying)."""
+        """The residents' share of what class `cls` buys (1.0 with no visitor buying): by headcount, or,
+        with the needs on, by the value each asked this turn (needs.demand; N4: residents with money ask
+        more than the visitors, QA r2)."""
+        if config.NEEDS_DEMAND:
+            by_value = (getattr(self, "needs_resident_share", None) or {}).get(cls)
+            if by_value is not None:
+                return by_value
         n = self.consumers(cls)
         return self.population * self.strata_fracs.get(cls, 0.0) / n if n > 0 else 1.0
 
@@ -270,7 +276,7 @@ class Town:
         return brought
 
     def fleet_spent(self) -> None:
-        """After the market: the visitors' share of each class's spending (by headcount) comes out of
+        """After the market: the visitors' share of each class's spending (residents_share) comes out of
         their stake. The class's purse is one purse; this only keeps count of what they still hold."""
         self._fleet_books()
         # The residents' share as the market saw it, before a stake spent this turn stops its visitors
@@ -281,7 +287,7 @@ class Town:
             n = self.fleet_buying(c)
             if n <= 0:
                 continue
-            share = n / max(1e-9, self.consumers(c))
+            share = 1.0 - self.market_resident_share[c] if config.NEEDS_DEMAND else n / max(1e-9, self.consumers(c))
             self.fleet_stake[c] = max(0.0, self.fleet_stake[c] - spent.get(c, 0.0) * share)
 
     def fleet_sail(self) -> float:
@@ -429,11 +435,6 @@ class Town:
             "high":   round(high_income,   2),
         }
 
-        caps = {
-            "poor":   config.STRATA_SAVINGS_CAP_POOR,
-            "middle": config.STRATA_SAVINGS_CAP_MIDDLE,
-            "high":   config.STRATA_SAVINGS_CAP_HIGH,
-        }
         overflow_total: float = 0.0
         for stratum, income in (
             ("poor",   poor_income),
@@ -465,7 +466,6 @@ class Town:
         # (the cap over the class's share of DEMAND_SCALE_POP). A pool read whole made a shrinking class
         # look ever richer, and promoted it again (ECONOMY_JOURNAL.md, 2026-12-16).
         promotions: List[str] = []
-        usual = {"poor": config.STRATA_POOR_SHARE, "middle": config.STRATA_MIDDLE_SHARE, "high": config.STRATA_HIGH_SHARE}
         stake = getattr(self, "fleet_stake", None) or {}
         for from_s, to_s in (("poor", "middle"), ("middle", "high")):
             frac_from = self.strata_fracs[from_s]

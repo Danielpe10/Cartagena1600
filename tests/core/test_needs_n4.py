@@ -49,8 +49,10 @@ def test_a_class_holding_what_promotion_reads_still_rises(monkeypatch):
     monkeypatch.setattr(config, "STRATA_PROMOTE_FULLNESS", 1e3)       # promotion's reserve is the larger
     t.strata_gold["middle"] = t.promotion_reserve("middle") * 1.0001 + t.fleet_stake.get("middle", 0.0)
     assert needs.wealth(t, "middle") == pytest.approx(1.0, abs=1e-3)
-    own = t.strata_gold["middle"] - t.fleet_stake.get("middle", 0.0)
-    assert own / (t.population * t.strata_fracs["middle"]) / t._promote_mark("middle") >= config.STRATA_PROMOTE_FULLNESS
+    people = t.population * t.strata_fracs["middle"]
+    for times, rises in ((1.0001, True), (0.9999, False)):              # the reserve is what promotion reads, no more
+        own = t.promotion_reserve("middle") * times
+        assert (own / people / t._promote_mark("middle") >= config.STRATA_PROMOTE_FULLNESS) is rises, times
 
 
 def test_a_class_with_money_asks_for_more_up_to_a_ceiling(monkeypatch):
@@ -105,6 +107,43 @@ def test_the_fleets_people_ask_what_they_ask_whatever_the_residents_hold(monkeyp
     n = "fine_clothing"
     assert res > 0 and n not in config.NEEDS_BASIC
     assert after[n] == pytest.approx(before[n] * (1.0 + k) / 2.0, rel=1e-3, abs=0.02)   # only the residents' half
+
+
+def test_the_residents_share_is_by_what_each_asked(monkeypatch):
+    e = _engine(monkeypatch)
+    t = e.town
+    t.consumers = lambda cls: (t.population * t.strata_fracs[cls]) * 2.0   # as many visitors as residents
+    for times, more in ((0.0, False), (1e4, True)):
+        _cover(t, "middle", times)
+        res = {}
+        ask = needs.asked(t, e.market, residents=res)
+        share = res["middle"] / sum(ask["middle"].values())
+        if more:
+            assert share > 0.5 + 1e-3                                  # the residents with money ask more
+        else:
+            assert share == pytest.approx(0.5, abs=1e-3)              # by headcount when no one is rich
+
+
+def test_the_fleets_stake_pays_only_for_what_its_people_asked(monkeypatch):
+    """QA r2: the visitors were charged a headcount share of the residents' extra spending."""
+    drop = {}
+    for ceiling in (1.0, config.NEEDS_WEALTH_MAX):
+        monkeypatch.setattr(config, "NEEDS_WEALTH_MAX", ceiling)
+        e = _engine(monkeypatch)
+        for _ in range(60):
+            e.run_turn()
+            if e.town.fleet_buying("middle") > 0 and e.town.fleet_stake["middle"] > 200:
+                break
+        assert e.town.fleet_buying("middle") > 0
+        e.town.strata_gold["middle"] += 1e6
+        before = e.town.fleet_stake["middle"]
+        m0 = e.money_stock()
+        e.run_turn()
+        assert abs(e.money_stock() - m0 - e.ledger.net_outside) < 1e-6
+        drop[ceiling] = before - e.town.fleet_stake["middle"]
+        assert e.town.market_resident_share["middle"] == pytest.approx(e.town.needs_resident_share["middle"])
+    assert drop[1.0] > 0
+    assert drop[config.NEEDS_WEALTH_MAX] <= drop[1.0] * 1.02
 
 
 def test_a_class_with_money_spends_more_and_the_money_balances(monkeypatch):
