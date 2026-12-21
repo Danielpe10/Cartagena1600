@@ -398,12 +398,8 @@ function renderTurn(idx) {
   document.getElementById("metaGov").textContent = govStr;
 }
 
-slider.addEventListener("input", e => {
-  renderTurn(parseInt(e.target.value));
-  updateGovPanel(parseInt(e.target.value));
-});
+slider.addEventListener("input", e => renderTurn(parseInt(e.target.value)));
 renderTurn(parseInt(slider.value));
-updateGovPanel(parseInt(slider.value));
 
 // ── Governor Treasury chart ──────────────────────────────────────
 _mkChart(document.getElementById("treasuryChart"), {
@@ -659,31 +655,6 @@ _mkChart(document.getElementById("buildFundChart"), {
     }
   }
 });
-
-// ── Governor control panel updater ───────────────────────────────
-function updateGovPanel(idx) {
-  const gov = LOG[idx].governor || {};
-  const gs = gov.guards_spend     || 0;
-  const ps = gov.patrols_spend    || 0;
-  const ss = gov.sanitation_spend || 0;
-  const hs = gov.housing_spend    || 0;
-  const hf = gov.housing_build_fund || 0;
-  const tr = gov.treasury         || 0;
-  const tx = (gov.tax_rate        || 0.04) * 100;
-
-  document.getElementById("govSliderGuards").value  = gs;
-  document.getElementById("govSliderPatrols").value = ps;
-  document.getElementById("govSliderSanit").value   = ss;
-  document.getElementById("govSliderHousing").value = hs;
-
-  document.getElementById("govValGuards").textContent   = gs.toFixed(1) + " PoE";
-  document.getElementById("govValPatrols").textContent  = ps.toFixed(1) + " PoE";
-  document.getElementById("govValSanit").textContent    = ss.toFixed(1) + " PoE";
-  document.getElementById("govValHousing").textContent  = hs.toFixed(1) + " PoE (fondo: " + hf.toFixed(0) + ")";
-
-  document.getElementById("govTreasuryDisplay").textContent = tr.toFixed(0) + " PoE";
-  document.getElementById("govTaxDisplay").textContent       = tx.toFixed(1) + "%";
-}
 
 // ── Player Directives Controls ──────────────────────────────────
 (function() {
