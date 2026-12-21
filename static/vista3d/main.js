@@ -810,8 +810,9 @@ function buildHut(p, H, rule) {
   const P = VOX.props.hut, R = VOX.roofs, h = hash(p.sprite + ':' + p.c + ',' + p.r), L = lay(p, 0.05), jit = ((h % 5) - 2) * 0.015;
   const yard = L.W >= 1.5, side = yard && L.L >= 1.5, cane = (h >>> 3) % 100 < (P.cane_share || 0) * 100;
   const wallCol = cane ? P.cane[(h >>> 5) % P.cane.length] : P.daub[(h >>> 5) % P.daub.length];
-  const u0 = B * 0.25, v0 = B * 0.25, u1 = side ? snapB(L.L - (P.side_yard || 2) * B) : L.L - B * 0.25, v1 = yard ? snapB(L.W - (P.front_yard || 3) * B) : L.W - B * 0.25;
-  const hw = (P.wall_blocks || 3) * B, ud = u0 + B, vc = (v0 + v1) / 2;
+  const tones = (VOX.kit || {}).roof_tones || [0], tone = tones[(h >>> 19) % tones.length], walls = P.wall_blocks || [3];   // each roof a shade and each hut a height of its own
+  const u0 = B * 0.25, v0 = B * 0.25, u1 = side ? snapB(L.L - (P.side_yard || 3) * B) - B * 0.25 : L.L - B * 0.25, v1 = yard ? snapB(L.W - (P.front_yard || 3) * B) - B * 0.25 : L.W - B * 0.25;
+  const hw = walls[(h >>> 21) % walls.length] * B, ud = u0 + B, vc = (v0 + v1) / 2;
   L.put(u0, v0, u1, v1, 0, hw, wallCol, jit);
   if (cane) {                                                       // upright cane on the seen faces, light and dark by turns
     for (let u = u0, k = 0; u < u1 - 1e-6; u += B / 2, k++) L.put(u, v1, Math.min(u1, u + B / 2), v1 + 0.03, 0, hw, wallCol, jit + (k % 2 ? -0.07 : 0.02));
@@ -820,36 +821,52 @@ function buildHut(p, H, rule) {
   L.put(ud, v1, ud + B, v1 + 0.05, 0, 2 * B, P.dark); L.put(ud - B * 0.15, v1, ud + B * 1.15, v1 + 0.07, 2 * B, 2.25 * B, P.wood);   // the low door and its lintel
   L.put(u1, vc - B * 0.5, u1 + 0.05, vc + B * 0.5, 1.25 * B, 2.25 * B, P.dark); L.put(u1, vc + B * 0.5, u1 + 0.08, vc + B, 1.25 * B, 2.25 * B, P.wood);   // a window, its shutter open
   if (u1 - u0 >= 5 * B) { const uw = u1 - 2 * B; L.put(uw, v1, uw + B, v1 + 0.05, 1.25 * B, 2.25 * B, P.dark); L.put(uw + B, v1, uw + 1.5 * B, v1 + 0.08, 1.25 * B, 2.25 * B, P.wood); }
-  roofOn(L, u0, v0, u1, v1, hw, { col: R.thatch, pitch: P.roof_pitch || 1.3, wall: wallCol, jit });
+  const hip = (h >>> 23) % 100 < (P.hip_share || 0) * 100;          // thatch hipped at its ends, or a gable filled with the wall's daub
+  roofOn(L, u0, v0, u1, v1, hw, { col: R.thatch, pitch: P.roof_pitch || 1.3, wall: hip ? null : wallCol, hip, jit: jit + tone });
   if (!yard) return;
-  L.put(0, v1, L.L, L.W, 0, 0.015, P.yard, jit); if (side) L.put(u1, 0, L.L, v1, 0, 0.015, P.yard, jit);   // the yard swept to bare earth
-  const st = (k, a) => 1.5 * B + ((hash(p.c + ':' + p.r + ':' + a + k) % 3) - 1) * B * 0.25, gap = [ud - B * 0.25, ud + 1.25 * B];   // a stake's height, uneven; the way in, before the door
-  for (let u = 0, k = 0; u < L.L - B * 0.5; u += 1.5 * B, k++) if (u + B <= gap[0] || u >= gap[1]) L.put(u, L.W - B * 0.5, Math.min(L.L, u + B), L.W, 0, st(k, 'f'), P.stake, k % 2 ? -0.05 : 0);   // the front fence: stakes a block wide, half a block apart
-  for (const [a, b] of [[0, gap[0]], [gap[1], L.L]]) if (b - a > B) L.put(a, L.W - B * 0.4, b, L.W - B * 0.15, 0.9 * B, 1.1 * B, P.stake, -0.08);   // and its rail
-  if (side) { for (let v = 0, k = 0; v < L.W - B * 0.5; v += 1.5 * B, k++) L.put(L.L - B * 0.5, v, L.L, Math.min(L.W, v + B), 0, st(k, 's'), P.stake, k % 2 ? -0.05 : 0); L.put(L.L - B * 0.4, 0, L.L - B * 0.15, L.W, 0.9 * B, 1.1 * B, P.stake, -0.08); }
+  // the yard: in front, and to the side where the plot allows, swept to bare earth and fenced all round with pickets half a block thick on a rail
+  L.put(0, v1, L.L, L.W, 0, 0.015, P.yard, jit); if (side) L.put(u1, 0, L.L, v1, 0, 0.015, P.yard, jit);
+  const e = B * 0.4, ps = B * 0.25, gate = [ud - B * 0.1, ud + B * 1.1];
+  const runs = side ? [[e, v1, e, L.W - e], [e, L.W - e, L.L - e, L.W - e], [L.L - e, L.W - e, L.L - e, e], [L.L - e, e, u1, e]] : [[e, v1, e, L.W - e], [e, L.W - e, L.L - e, L.W - e], [L.L - e, L.W - e, L.L - e, v1]];
+  runs.forEach(([a0, b0, a1, b1], ri) => {
+    const len = Math.hypot(a1 - a0, b1 - b0), n = Math.max(1, Math.ceil(len / B)), at = [];
+    for (let k = (ri ? 1 : 0); k <= n; k++) {                       // each corner post once: a run starts where the last ended
+      const u = a0 + (a1 - a0) * k / n, v = b0 + (b1 - b0) * k / n, inGate = ri === 1 && u > gate[0] && u < gate[1];
+      at.push(inGate ? null : [u, v]);
+      if (!inGate) L.put(u - ps, v - ps, u + ps, v + ps, 0, 1.75 * B + ((hash(p.c + ':' + p.r + ':' + ri + ':' + k) % 3) - 1) * B * 0.2, P.stake, k % 2 ? -0.06 : 0.02);
+    }
+    const first = ri ? [a0, b0] : at[0];                            // the rail, post to post, broken at the gate
+    for (let k = 0; k < at.length; k++) {
+      const A = k ? at[k - 1] : first, Bq = at[k]; if (!A || !Bq || (k === 0 && !ri)) continue;
+      L.put(Math.min(A[0], Bq[0]) - B * 0.1, Math.min(A[1], Bq[1]) - B * 0.1, Math.max(A[0], Bq[0]) + B * 0.1, Math.max(A[1], Bq[1]) + B * 0.1, 1.1 * B, 1.3 * B, P.stake, -0.1);
+    }
+  });
   const pot = (u, v, s = 0.75) => { L.put(u, v, u + s * B, v + s * B, 0, s * B, P.pot, -0.02); L.put(u + s * B * 0.2, v + s * B * 0.2, u + s * B * 0.8, v + s * B * 0.8, s * B, s * B * 1.35, P.pot, 0.03); };
-  pot(ud + 1.6 * B, v1 + 0.4 * B); if ((h >>> 9) & 1) pot(ud + 2.5 * B, v1 + 0.5 * B, 0.55);
-  const fu = u1 - 2 * B, fv = v1;                                  // the hearth's lean-to, against the house in the front yard, away from the door
-  if ((h >>> 11) % 100 < (P.fire_share || 0) * 100 && fu >= ud + 2.5 * B) {
-    const fy = 2 * B, fd = Math.min(2 * B, L.W - B - fv);
-    for (const u of [fu, fu + 2 * B - B * 0.3]) L.put(u, fv + fd - B * 0.3, u + B * 0.3, fv + fd, 0, fy, P.wood);
-    L.put(fu - B * 0.1, fv, fu + 2.1 * B, fv + fd + B * 0.15, fy, fy + B * 0.3, R.thatch, -0.03);
-    L.put(fu + 0.5 * B, fv + 0.4 * B, fu + 1.5 * B, fv + 1.2 * B, 0, 0.4 * B, P.stone); L.put(fu + 0.75 * B, fv + 0.6 * B, fu + 1.25 * B, fv + B, 0.4 * B, 0.6 * B, P.ember);
-    L.put(fu + 0.7 * B, fv + 0.55 * B, fu + 1.3 * B, fv + 1.05 * B, 0.6 * B, 1.1 * B, P.dark);   // the cooking pot on the fire
+  pot(ud + 1.4 * B, v1 + 0.3 * B); if ((h >>> 9) & 1) pot(ud + 2.3 * B, v1 + 0.35 * B, 0.55);
+  const fire = side && (h >>> 11) % 100 < (P.fire_share || 0) * 100;
+  if (fire) {                                                       // the hearth in the yard's far corner: a raised clay stove under a lean-to, its fire above the fence
+    const fu = u1 + B * 0.6, fv = v1 + B * 0.4, fw = Math.min(2 * B, L.L - e - ps - fu - B * 0.1), fd = Math.min(2 * B, L.W - e - ps - fv - B * 0.1), fy = 2.75 * B;
+    for (const [a, b] of [[fu, fv + fd - B * 0.3], [fu + fw - B * 0.3, fv + fd - B * 0.3], [fu, fv], [fu + fw - B * 0.3, fv]]) L.put(a, b, a + B * 0.3, b + B * 0.3, 0, fy, P.wood);
+    L.put(fu - B * 0.15, fv - B * 0.15, fu + fw + B * 0.15, fv + fd + B * 0.15, fy, fy + B * 0.3, R.thatch, -0.03 + tone);
+    const cu = fu + fw / 2, cv = fv + fd / 2, sy = 1.25 * B;
+    L.put(cu - 0.45 * B, cv - 0.4 * B, cu + 0.45 * B, cv + 0.4 * B, 0, sy, P.stove); L.put(cu - 0.3 * B, cv - 0.3 * B, cu + 0.3 * B, cv + 0.3 * B, sy, sy + 0.2 * B, P.ember);
+    L.put(cu - 0.3 * B, cv - 0.25 * B, cu + 0.3 * B, cv + 0.25 * B, sy + 0.2 * B, sy + 0.65 * B, P.dark);   // the cooking pot on the fire
+    const q = L.w(cu - 0.35 * B, cv - 0.35 * B, cu + 0.35 * B, cv + 0.35 * B); lamp(q[0], sy, q[1], q[2], sy + 0.22 * B, q[3], h % 1000, true);   // its glow at night
   }
-  if (side && (h >>> 13) % 100 < (P.plant_share || 0) * 100) {      // in the side yard: a papaya, or a plantain
-    const pu = u1 + (L.L - B * 0.5 - u1) / 2, pv = v0 + 1.5 * B;
+  if (side && (h >>> 13) % 100 < (P.plant_share || 0) * 100) {      // in the side yard, behind: a papaya, or a plantain, its leaves clear of the wall and the fence
+    const pu = (u1 + L.L - e - ps) / 2, pv = v0 + 2 * B, r = Math.max(B * 0.5, Math.min(pu - u1 - B * 0.6, L.L - e - ps - pu - B * 0.1, 1.2 * B));
     if ((h >>> 15) & 1) {
       L.put(pu - B * 0.15, pv - B * 0.15, pu + B * 0.15, pv + B * 0.15, 0, 4 * B, P.trunk);
-      for (const [a, b, c, d] of [[-1.2, -0.2, 0, 0.2], [0, -0.2, 1.2, 0.2], [-0.2, -1.2, 0.2, 0], [-0.2, 0, 0.2, 1.2]]) L.put(pu + a * B, pv + b * B, pu + c * B, pv + d * B, 4 * B, 4.3 * B, P.leaf, a + b < 0 ? -0.05 : 0.02);
+      for (const [a, b, c, d] of [[-r, -0.2 * B, 0, 0.2 * B], [0, -0.2 * B, r, 0.2 * B], [-0.2 * B, -1.1 * B, 0.2 * B, 0], [-0.2 * B, 0, 0.2 * B, 1.1 * B]]) L.put(pu + a, pv + b, pu + c, pv + d, 4 * B, 4.3 * B, P.leaf, a + b < 0 ? -0.05 : 0.02);
       for (const [a, b] of [[0.15, -0.3], [-0.45, 0.15]]) L.put(pu + a * B, pv + b * B, pu + (a + 0.3) * B, pv + (b + 0.3) * B, 3.35 * B, 3.8 * B, P.fruit);
     } else {
       L.put(pu - B * 0.25, pv - B * 0.25, pu + B * 0.25, pv + B * 0.25, 0, 2.5 * B, P.stalk);
-      L.put(pu - 1.5 * B, pv - B * 0.25, pu + 1.5 * B, pv + B * 0.25, 2.5 * B, 2.75 * B, P.leaf, -0.03); L.put(pu - B * 0.25, pv - 1.4 * B, pu + B * 0.25, pv + 1.4 * B, 2.2 * B, 2.45 * B, P.leaf, 0.04);
+      L.put(pu - r, pv - B * 0.25, pu + r, pv + B * 0.25, 2.5 * B, 2.75 * B, P.leaf, -0.03); L.put(pu - B * 0.25, pv - 1.2 * B, pu + B * 0.25, pv + 1.2 * B, 2.2 * B, 2.45 * B, P.leaf, 0.04);
+      L.put(pu - r * 0.7, pv - B * 0.2, pu - r * 0.7 + B * 0.4, pv + B * 0.2, 2.75 * B, 3.4 * B, P.leaf, 0.06);   // a leaf still furled, upright
     }
   }
-  if ((h >>> 17) % 100 < (P.hen_share || 0) * 100) {                // a hen in the yard
-    const hu = ud + 3.4 * B, hv = L.W - 1.6 * B;
+  if ((h >>> 17) % 100 < (P.hen_share || 0) * 100) {                // a hen in the front yard, between the pots and the fence, clear of the hearth
+    const hu = ud + 2.2 * B, hv = L.W - e - ps - 0.75 * B;
     L.put(hu, hv, hu + 0.6 * B, hv + 0.4 * B, 0.1 * B, 0.5 * B, P.hen); L.put(hu + 0.5 * B, hv + 0.1 * B, hu + 0.75 * B, hv + 0.3 * B, 0.45 * B, 0.75 * B, P.hen); L.put(hu + 0.55 * B, hv + 0.15 * B, hu + 0.7 * B, hv + 0.25 * B, 0.75 * B, 0.85 * B, P.comb);
   }
 }
