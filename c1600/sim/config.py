@@ -1433,6 +1433,24 @@ BODEGA_UPGRADE_THRESHOLD: float = 0.80    # upgrade when utilisation > this frac
 BODEGA_UPGRADE_MIN_RESERVE: float = 400.0 # gold the owner keeps after paying for an expansion
 # A house that owns a bodega keeps its own goods there: no open-air storage charge.
 BODEGA_OWNER_STORAGE_EXEMPT: bool = True
+# A tenant who cannot pay its fee loses what it stored to the bodega's owner, who sells
+# it from stock at the market's price times BODEGA_SEIZED_ASK_MULT (ruling E69, 2026-12-21).
+# Before, the goods vanished: 1,470 units of tobacco once (docs/archive/reviews/2026-12/2026-12-21_c16-tracer_plantations.md).
+BODEGA_KEEPS_SEIZED:     bool  = True
+BODEGA_SEIZED_ASK_MULT:  float = 0.90    # a forced sale, a little under the plaza. First guess
+# A farm's hiring counts its house's stock in the bodegas with the stock in hand: the
+# house grows what sells (ruling E68, 2026-12-21). Before, it saw only the stock in hand,
+# kept at about three turns of yield by the deposits, and rehired a full crew on any sale.
+FARM_COUNTS_STORED_STOCK: bool = True
+
+# ── The fleet's return cargo (retornos.py; ruling E70, 2026-12-21) ──────────
+# On its last turn in port the fleet's merchants buy the country's export goods for the
+# run home: first what the market left unsold, cheapest first at the sellers' asks, then the
+# stock waiting in the bodegas at the market's price; up to RETORNO_BUDGET a visit, shared
+# evenly among the goods first. Money from abroad (ledger EXTERIOR). Raw cane is not shipped.
+RETORNO_ON:      bool  = True
+RETORNO_GOODS:   list  = ["tobacco_leaf", "cured_tobacco", "cacao_beans", "molasses", "indigo_cake"]
+RETORNO_BUDGET:  float = 1_500.0   # about twice a year's unsold surplus of the three estates in Dec 2026. First guess
 # F1.3 — Well-capitalised bodegas from turn 1 (2 main bodegas).
 BODEGA_STARTING_GOLD_MIN: float = 800.0
 BODEGA_STARTING_GOLD_MAX: float = 1500.0
