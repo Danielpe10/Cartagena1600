@@ -68,111 +68,37 @@ GOOD_NAMES = {
     "piedra":"Piedra coralina","cal":"Cal","teja":"Teja",
 }
 
-# ── Build tariff & import panel HTML fragments ────────────────────────────────
-def _tariff_rows_html() -> str:
-    rows = []
-    for chain_label, goods in CHAIN_GROUPS:
-        rows.append(f'<div class="chain-label">{chain_label}</div>')
-        rows.append('<div class="tariff-grid">')
-        for g in goods:
-            if g not in cfg.FOB_PRICES:
-                continue
-            name = GOOD_NAMES.get(g, g)
-            rows.append(f'''
-  <div class="tariff-item">
-    <label for="tar_{g}">{name}</label>
-    <input type="range" id="tar_{g}" min="0" max="150" value="0" step="5"
-           oninput="document.getElementById('tarv_{g}').textContent=this.value+'%'">
-    <span id="tarv_{g}" class="tariff-val">0%</span>
-  </div>''')
-        rows.append('</div>')
-    return '\n'.join(rows)
-
-
-# F1.1 — Build alcabala-per-product sliders (mirrors tariff grid, max 25 %).
-# Default values match config.PRODUCT_ALCABALA so the slider initialises at
-# the static default; player overrides take precedence once applied.
-_ALCABALA_DEFAULTS = cfg.PRODUCT_ALCABALA   # static defaults for init values
-
-def _alcabala_rows_html() -> str:
-    """
-    Build the per-product alcabala slider grid for the Gobernador panel.
-    Only goods that appear in config.PRODUCT_ALCABALA OR in FOB_PRICES are
-    shown — we skip construction materials (timber, clay) which are not
-    commercially traded and whose alcabala is not historically relevant.
-    """
-    # Goods to show — union of PRODUCT_ALCABALA keys + main trade goods
-    _shown_goods = {
-        "grain", "bread", "flour",
-        "raw_cotton", "cloth", "clothing",
-        "sugar_cane", "molasses", "rum",
-        "tobacco_leaf", "cured_tobacco", "cigars",
-        "cacao_beans", "cacao_paste", "chocolate",
-        "livestock", "cured_meat", "sausages",
-        "fresh_fish", "salted_fish", "smoked_fish",
-        "gold_dust", "gold_bar", "gold_coin",
-    }
-    rows = []
-    for chain_label, goods in CHAIN_GROUPS:
-        chain_goods = [g for g in goods if g in _shown_goods]
-        if not chain_goods:
-            continue
-        rows.append(f'<div class="chain-label">{chain_label}</div>')
-        rows.append('<div class="tariff-grid">')
-        for g in chain_goods:
-            name    = GOOD_NAMES.get(g, g)
-            default = round(_ALCABALA_DEFAULTS.get(g, 0.04) * 100, 1)
-            rows.append(f'''
-  <div class="tariff-item">
-    <label for="alc_{g}">{name}</label>
-    <input type="range" id="alc_{g}" min="0" max="25" value="{default}" step="0.5"
-           oninput="document.getElementById('alcv_{g}').textContent=parseFloat(this.value).toFixed(1)+'%'">
-    <span id="alcv_{g}" class="tariff-val">{default}%</span>
-  </div>''')
-        rows.append('</div>')
-    return '\n'.join(rows)
-
-
-# ── HTML Game Template ────────────────────────────────────────────────────────
-_TARIFF_ROWS  = _tariff_rows_html()
-_ALCABALA_ROWS = _alcabala_rows_html()
-_FOB_JSON     = json.dumps({k: v for k, v in cfg.FOB_PRICES.items()})
-_CHAINS_JSON  = json.dumps([[lbl, goods] for lbl, goods in CHAIN_GROUPS])
-_NAMES_JSON   = json.dumps(GOOD_NAMES)
-_MARKUP       = cfg.IMPORT_MARKUP_FACTOR
-# F1.1 — JSON of product-alcabala defaults so JS can init sliders on load
-_ALCABALA_DEFAULTS_JSON = json.dumps({k: round(v*100, 1) for k, v in cfg.PRODUCT_ALCABALA.items()})
-
-# The Construir panel's catalogue: what the engine charges for each building's work
+# ── The game page's values ───────────────────────────────────────────────────────
+# The game page (static/game.html, game.css, game.js) is served as it is. What it needs from config comes from
+# /api/game/page-values, which game.js reads before the game starts and from which it builds the Gobernador's
+# tariff and alcabala sliders (docs/project/PARTITION_PLAN.md, phase 5; until 2026-12-21 these were filled into
+# the page's text). The Construir panel's catalogue is what the engine charges for each building's work
 # (player.building_prices), so the page and the charge cannot differ.
 from c1600.houses.player import building_prices as _building_prices
-_BUILD_CATALOGUE_JS = json.dumps(_building_prices(), ensure_ascii=True)
 
-# The game page lives in static/game.html (moved out of this file 2026-12-21, docs/project/PARTITION_PLAN.md,
-# phase 5). It is read once, at import, and each @@NAME@@ in it gets the value of _NAME above, as the f-string
-# that held it did. Its styles and script are static/game.css and static/game.js, served as they are; the
-# filled values are declared in the page's first <script>, which runs before game.js.
-_GAME_PAGE_VALUES = {
-    "TARIFF_ROWS": _TARIFF_ROWS,
-    "ALCABALA_ROWS": _ALCABALA_ROWS,
-    "FOB_JSON": _FOB_JSON,
-    "CHAINS_JSON": _CHAINS_JSON,
-    "NAMES_JSON": _NAMES_JSON,
-    "MARKUP": _MARKUP,
-    "ALCABALA_DEFAULTS_JSON": _ALCABALA_DEFAULTS_JSON,
-    "BUILD_CATALOGUE_JS": _BUILD_CATALOGUE_JS,
-}
+# F1.1: the goods the alcabala sliders show: the main trade goods, not the construction materials (timber, clay),
+# which are not traded and whose alcabala is not historically relevant. Each slider starts at the good's
+# config.PRODUCT_ALCABALA, 4 % where it has none.
+_ALCABALA_GOODS = [
+    "grain", "bread", "flour",
+    "raw_cotton", "cloth", "clothing",
+    "sugar_cane", "molasses", "rum",
+    "tobacco_leaf", "cured_tobacco", "cigars",
+    "cacao_beans", "cacao_paste", "chocolate",
+    "livestock", "cured_meat", "sausages",
+    "fresh_fish", "salted_fish", "smoked_fish",
+    "gold_dust", "gold_bar", "gold_coin",
+]
 
-
-def _game_page() -> str:
-    with open(os.path.join(_ROOT, "static", "game.html"), encoding="utf-8") as f:
-        page = f.read()
-    for name, value in _GAME_PAGE_VALUES.items():
-        page = page.replace("@@%s@@" % name, format(value, ""))
-    return page
-
-
-GAME_HTML = _game_page()
+_PAGE_VALUES = json.dumps({
+    "fob_prices": dict(cfg.FOB_PRICES),
+    "chain_groups": [[lbl, goods] for lbl, goods in CHAIN_GROUPS],
+    "good_names": GOOD_NAMES,
+    "markup": cfg.IMPORT_MARKUP_FACTOR,
+    "alcabala_defaults": {k: round(v * 100, 1) for k, v in cfg.PRODUCT_ALCABALA.items()},   # percent
+    "alcabala_goods": _ALCABALA_GOODS,
+    "building_catalogue": _building_prices(),
+})
 
 
 # ── Agent map positions (F2.1) ────────────────────────────────────────────────
@@ -205,7 +131,14 @@ _spectate.init(app, lambda: _sim)
 
 @app.route('/')
 def index():
-    return GAME_HTML
+    return send_from_directory(os.path.join(_ROOT, 'static'), 'game.html')
+
+
+@app.route('/api/game/page-values')
+def game_page_values():
+    """What the game page needs from config: prices, chains, the goods' names, the import markup, the alcabala
+    defaults and the goods that have a slider, and the Construir panel's catalogue."""
+    return app.response_class(_PAGE_VALUES, mimetype='application/json')
 
 
 @app.route('/static/<path:filename>')

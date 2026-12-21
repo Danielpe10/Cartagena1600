@@ -3,7 +3,7 @@
 Read `docs/view/STATE.md` first: what is built, open and next in the views. This file holds the rules and contracts of the server. Moved here from the root `CLAUDE.md` on 2026-12-21.
 
 ## Gotchas
-- The game page is `static/game.html` since 2026-12-21, no longer an f-string: write its JavaScript with single braces. `play_server.py` reads it once at import (`_game_page`) and puts in each `@@NAME@@` the value of `_NAME` computed above it (`_GAME_PAGE_VALUES`); a new value gets a marker there and a line in that table. The page served at `/` is `GAME_HTML`. Its styles are `static/game.css` and its script `static/game.js`, served as they are by Flask's static route; only `game.html` has markers, all in its first `<script>` (and the two tax tables), which runs before `game.js`.
+- The game page is `static/game.html`, `game.css` and `game.js` since 2026-12-21, no longer an f-string: its JavaScript has single braces, and all three are served as they are (`/` sends `game.html`). What the page needs from config comes from `/api/game/page-values`: `_PAGE_VALUES` in `play_server.py`, built once at import. A new value gets a key there and a line at the top of `game.js`, which reads the route before the game starts.
 - Large edits to `play_server.py` have truncated the file before: make small targeted replacements and check the file still parses.
 - The server needs `--player "Name"` for player mode; the player is added in the `__main__` block of `play_server.py` (`_sim.add_player`).
 - The root `play_server.py` only starts this folder's `play_server.py`, except `--replay`, which runs `replay.py` and loads no simulation.
@@ -12,7 +12,7 @@ Read `docs/view/STATE.md` first: what is built, open and next in the views. This
 ## Files
 | File | Role |
 |------|------|
-| `play_server.py` | Flask app, the values the game page is filled with, player REST API (the page itself: `static/game.html`) |
+| `play_server.py` | Flask app, the game page's values from config (`/api/game/page-values`), player REST API (the page itself: `static/game.html`) |
 | `spectate.py` | `/spectate`, `/vista3d`, `/api/spectate/{map,state,step,thoughts,voxels,stages,sprite,house/<id>}`; assigns homes and per-turn errands |
 | `run_record.py` | The run's record in `logs/runs/` |
 | `replay.py` | A recorded run in the spectator view, with no simulation |

@@ -1177,3 +1177,26 @@ The town gets 0.62 to 0.73 of the water it asks in season 1 over the six seeds (
 - For Daniel: a cistern house's cash falls to 0–92 pesos at its lowest, once ending in a loan. Accept it, or a smaller loss with a ceiling on cistern size (the loss is large because the owners keep enlarging; "fewer cisterns" was a lever he left out)?
 - Season 2 is not short (the first rains). If Daniel wants the end of the dry season short too, the rains' shares by season (`ALJIBE_FILL_BY_SEASON`) are the lever.
 - With the needs on, the growth bar still does not bind (N4's open question).
+
+### 2026-12-21 — Needs, step N5: the needs in the turn log and the briefing (E40, branch `needs-n5`)
+
+**Question.** `NEEDS_DESIGN.md` §5, N5: `town.needs` in the turn log, the run report and the scorecard; the brain's briefing shows the needs in numbers. The test: a cast house can see why bread sells.
+
+**Found.** Since N3 the turn log's `town` has held, with the switch on, what each class asked of each need (`needs`) and the share met (`needs_met`), and the scorecard reads `needs_met` and `basic_met`. Nothing said which goods met a need, and no briefing showed any of it. The design's "run report" is the brain's cost table (`run_report`), not the place for the town's needs. The run record's `turns.jsonl` keeps every turn's full log, so what the turn log carries, it carries.
+
+**Change.** All behind `NEEDS_DEMAND` (off on `main`); nothing moves with it off.
+- `needs.met(town, goods_out)` fills, when asked, each good's part of the need met, in the need's own measure, so a need's goods add up to it.
+- `town.needs_goods` in the turn log: for each class and need, the three goods that met the most of it, as parts of the class's usual amount (`needs_met`'s measure before its cap at 1), largest first. With three goods or fewer they add up to the need met.
+- The briefing: after a cast house's output, a good it makes gets one line, `Usual need met: bread: basic food poor 58% middle 74% high 63%; good food middle 81% high 60%`: the needs the good serves, in the order of `config.NEEDS`, at most `BRIEFING_MAX_NEEDS` (2), and only the classes that have the need. A share is of the class's usual amount, at most 100%; a class with money may ask more (N4), so 100% can sit beside "SOLD OUT". At most `BRIEFING_MAX_NEED_LINES` (2) lines a briefing, one a good. With the switch off there is no line.
+
+**Evidence.**
+- Money: nothing in the ledger changes; the golden run is unchanged (the switch off).
+- The briefing's worst case (`tests/agents/test_briefing_bound.py`, now also run with the needs on, at the line cap): 8,981 tokens; 9,887 with the FOUND lines; 9,979 with those and the needs on, against the budget of 10,000. The first wording measured 10,007 and was cut, not the budget raised (Daniel, 2026-12-18: review the budget before the next raise).
+- Tests: `tests/core/test_needs_n5.py` (a need's goods add up to the need met; the logged goods are the three that met the most, by the need's measure; the turn log carries them; nothing with the switch off) and `tests/agents/test_brain_needs.py` (the line's numbers and order, the classes without the need left out, the caps, one line a good, nothing off or for a good no one needs, the line after the house's output).
+- QA (`docs/archive/reviews/2026-12/2026-12-21_c16-qa_needs-n5.md`, AMBER): with the switch off every turn log and briefing byte-identical to `main`; on, money exact and saves load. Fixed from it: the logged goods were ranked by units and did not add up to the need met (F2); the line now says its share is of the usual amount (F3); a cap on the lines a briefing (F1); the docs said "sells" (F4), a token figure (F5) and what the scorecard reads (F6).
+
+**Decision.** None needed: the switch stays off, and N5 only reports. QA's re-check (`…-r2.md`, AMBER) found the new test of the logged goods compared them with a call made after the turn (R2-2: now caught inside the turn, every turn of twenty) and a stale figure (R2-3); both fixed. Its R2-1 is the Open item below.
+
+**Open.**
+- QA F1, before N5: nothing caps a house's buildings, and each adds about 95 tokens to its briefing; one more than the worst case takes it to 9,982 with the needs off and 10,074 with them on, over the budget; a second to 10,087 off (QA R2-1, `docs/archive/reviews/2026-12/2026-12-21_c16-qa_needs-n5-r2.md`). The briefing has 21 tokens left at its worst with the needs on. For Daniel: the budget's review (a cap on the buildings shown, trimming, or a priority among lines), not another raise.
+- N6: retire `SUBSTITUTES`, `STRATA_DIRECT_DEMAND`, `ERA_STANDIN_DEMAND` and the per-good elasticities, tune, then decide the switch.

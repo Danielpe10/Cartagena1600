@@ -120,7 +120,7 @@ No one document orders all of these. Items 1 and 2 come from the newest journal 
 
 1. **Demand for building materials:** built 2026-12-21 (E72-E74: dwellings wear, shops, a longer wall with repairs). Left: the questions above.
 2. **The plantations:** built 2026-12-21 (E68-E70: hiring sees the stock in the bodegas, a bodega keeps what it seizes, the fleet's return cargo). Left: the questions above.
-3. **Needs, N5 and N6** (N3 and N4 built 2026-12-21, the switch off): needs in the log and briefing, then retire the old tables and tune (`docs/core/NEEDS_DESIGN.md` §5).
+3. **Needs, N6** (N3, N4 and N5 built 2026-12-21, the switch off): retire the old tables and tune, then the switch on (`docs/core/NEEDS_DESIGN.md` §5).
 4. **Left from the 2026-12-10 list:** grain, staples by sea, investment of idle profit. The tasa and the obligado on that list are built (`docs/archive/HANDOFF_2026-12-10_economy.md` §5).
 5. **The licence pieces not built** (`docs/project/DECISIONS.md` E38).
 6. **Cut `run_turn` into named phases**, a few at a time, each a pure move proved by `tools/turn_fingerprint.py` (ruling C20). Started 2026-12-21 (`docs/project/PARTITION_PLAN.md`, phase 5).

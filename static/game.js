@@ -1,6 +1,69 @@
-// The game page's script (static/game.html), moved out of it on 2026-12-21. The values the server
-// fills in (FOB_PRICES, CHAIN_GROUPS, GOOD_NAMES, MARKUP, ALCABALA_DEFAULTS, BUILDING_CATALOGUE_JS)
-// are declared in the page's first <script>, before this file runs.
+// The game page's script (static/game.html), moved out of it on 2026-12-21.
+
+// ── What the page needs from config ─────────────────────────────────────
+// From /api/game/page-values (c1600/server/play_server.py), read once before the game starts (the
+// DOMContentLoaded handler below loadHistory). Until 2026-12-21 the server wrote them into the page.
+let FOB_PRICES            = {};
+let CHAIN_GROUPS          = [];
+let GOOD_NAMES            = {};
+let MARKUP                = null;
+let ALCABALA_DEFAULTS     = {};   // F1.1 per-good defaults (%)
+let BUILDING_CATALOGUE_JS = {};   // the Construir panel's prices
+let _ALCABALA_GOODS       = [];   // the goods with an alcabala slider
+const PAGE_VALUES = fetch('/api/game/page-values').then(r => r.json()).then(v => {
+  FOB_PRICES = v.fob_prices;  CHAIN_GROUPS = v.chain_groups;  GOOD_NAMES = v.good_names;  MARKUP = v.markup;
+  ALCABALA_DEFAULTS = v.alcabala_defaults;  BUILDING_CATALOGUE_JS = v.building_catalogue;  _ALCABALA_GOODS = v.alcabala_goods;
+});
+
+// The Gobernador's slider grids, built where the page has <!--fill:tariff-rows--> and <!--fill:alcabala-rows-->.
+function _goodName(g) { return g in GOOD_NAMES ? GOOD_NAMES[g] : g; }
+function _tariffRowsHtml() {
+  const rows = [];
+  for (const [chainLabel, goods] of CHAIN_GROUPS) {
+    rows.push(`<div class="chain-label">${chainLabel}</div>`);
+    rows.push('<div class="tariff-grid">');
+    for (const g of goods) {
+      if (!(g in FOB_PRICES)) continue;
+      rows.push(`
+  <div class="tariff-item">
+    <label for="tar_${g}">${_goodName(g)}</label>
+    <input type="range" id="tar_${g}" min="0" max="150" value="0" step="5"
+           oninput="document.getElementById('tarv_${g}').textContent=this.value+'%'">
+    <span id="tarv_${g}" class="tariff-val">0%</span>
+  </div>`);
+    }
+    rows.push('</div>');
+  }
+  return rows.join('\n');
+}
+function _alcabalaRowsHtml() {
+  const shown = new Set(_ALCABALA_GOODS), rows = [];
+  for (const [chainLabel, goods] of CHAIN_GROUPS) {
+    const chainGoods = goods.filter(g => shown.has(g));
+    if (!chainGoods.length) continue;
+    rows.push(`<div class="chain-label">${chainLabel}</div>`);
+    rows.push('<div class="tariff-grid">');
+    for (const g of chainGoods) {
+      const v = g in ALCABALA_DEFAULTS ? ALCABALA_DEFAULTS[g] : 4;
+      const pct = Number.isInteger(v) ? v.toFixed(1) : String(v);
+      rows.push(`
+  <div class="tariff-item">
+    <label for="alc_${g}">${_goodName(g)}</label>
+    <input type="range" id="alc_${g}" min="0" max="25" value="${pct}" step="0.5"
+           oninput="document.getElementById('alcv_${g}').textContent=parseFloat(this.value).toFixed(1)+'%'">
+    <span id="alcv_${g}" class="tariff-val">${pct}%</span>
+  </div>`);
+    }
+    rows.push('</div>');
+  }
+  return rows.join('\n');
+}
+function _fillPageGrids() {
+  const html = {'tariff-rows': _tariffRowsHtml(), 'alcabala-rows': _alcabalaRowsHtml()}, marks = [];
+  const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_COMMENT);
+  while (walk.nextNode()) { const m = /^fill:(.+)$/.exec(walk.currentNode.data); if (m) marks.push([walk.currentNode, m[1]]); }
+  for (const [node, name] of marks) { const t = document.createElement('template'); t.innerHTML = html[name]; node.replaceWith(t.content); }
+}
 
 const TIER_NAMES   = ["Aldea","Villa","Ciudad","Ciudad Mayor","Metrópoli"];
 
@@ -2144,9 +2207,12 @@ async function loadHistory() {
 }
 
 document.addEventListener('DOMContentLoaded', function() {
-  loadHistory();
-  _loadMap();       // F2.1 — fetch tile map data for the 2D renderer
-  _loadTileset();   // F2.1b — load pixel art tileset for drawImage rendering
+  PAGE_VALUES.then(() => {      // the values from config first (top of this file)
+    _fillPageGrids();
+    loadHistory();
+    _loadMap();       // F2.1 — fetch tile map data for the 2D renderer
+    _loadTileset();   // F2.1b — load pixel art tileset for drawImage rendering
+  }).catch(e => console.error('page values:', e));
 });
 
 // ── F3.1 Caribbean Fleet Overlay ─────────────────────────────────────────────
@@ -2905,7 +2971,7 @@ async function cancelSellFloorForm() {
 }
 
 /* ── Construir panel ─────────────────────────────────────────────────────── */
-// BUILDING_CATALOGUE_JS: filled in by the server, in game.html's first script
+// BUILDING_CATALOGUE_JS: from /api/game/page-values, at the top of this file
 
 function updateBuildPrice() {
   const chain = document.getElementById('buildChain').value;
