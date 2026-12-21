@@ -1058,13 +1058,15 @@
       "white": "#efe8d6",
       "brick": "#b07a4a",
       "line": {
-        "about": "The city wall drawn along the map's wall line (MAP.walls), plan B2 from the harbour and wall concept (approved 2026-12-21, with studio QA's notes: the stone colour, never the picture's salmon). 'courses': the outer face's courses, each a block high (the walk stands that many blocks up) and set back 'step' blocks; a parapet a block high and thick at the outer edge; 'thick_tiles': the wall's width across, as the 2D view's (WALL_T). The line is free (each side at its true angle, mitred at the corners); only the section is in blocks: laid on the block grid, a slanting side was a saw-tooth. A bastion on a corner of the line is drawn with it, pointed out along the corner's bisector: its flanks leave each curtain 'gorge' tiles from the corner and stand 'flank' tiles past the wall's face, its faces meet 'salient' tiles out and lean in the same courses.",
+        "about": "The city wall drawn along the map's wall line (MAP.walls), plan B2 from the harbour and wall concept (approved 2026-12-21, with studio QA's notes: the stone colour, never the picture's salmon). 'courses': the outer face's courses, each a block high (the walk stands that many blocks up) and set back 'step' blocks; a parapet a block high and thick at the outer edge; 'thick_tiles': the wall's width across, as the 2D view's (WALL_T). The line is free (each side at its true angle, mitred at the corners); only the section is in blocks: laid on the block grid, a slanting side was a saw-tooth. A bastion on a corner of the line is drawn with it, pointed out along the corner's bisector: its flanks leave each curtain 'gorge' tiles from the corner and stand 'flank' tiles past the wall's face, its faces meet 'salient' tiles out and lean in the same courses. At each of the map's gates within 'gate_reach' tiles of a side the wall is open 'gate_half' tiles either way, the whole width of the way the walkers take (five rows).",
         "courses": 6,
         "step": 0.5,
         "thick_tiles": 2,
         "gorge": 1.6,
         "flank": 0.9,
-        "salient": 3.5
+        "salient": 3.5,
+        "gate_half": 2.5,
+        "gate_reach": 2.5
       }
     },
     "castle": {

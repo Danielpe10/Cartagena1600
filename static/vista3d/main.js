@@ -1239,7 +1239,7 @@ function wallLineGeometry() {
   }
   polys.forEach((poly, pi) => {
     const runs = runsAll && runsAll[pi], R = rings[pi], n = R.n; if ((runs && !runs.length) || n < 2) return;
-    const { pt, norm, cum, mit } = R, total = cum[n] || 1, gh = S.W.gate_half || 1.5;
+    const { pt, norm, cum, mit } = R, total = cum[n] || 1, gh = S.W.gate_half || 2.5, gr = S.W.gate_reach || 2.5;
     for (let i = 0; i < n; i++) {
       const j = (i + 1) % n, a = pt[i], b = pt[j], len = cum[i + 1] - cum[i], dx = (b[0] - a[0]) / len, dz = (b[1] - a[1]) / len;
       let spans = [[0, 1]];                                         // the side's stretches left standing: cut out each keep's footprint, then all but the built runs
@@ -1250,7 +1250,7 @@ function wallLineGeometry() {
       if (bj) { cut(1 - bj.g / len, 1); flush.push(1 - bj.g / len); }
       for (const gt of MAP.gates || []) {                            // a gate: the way through, as the 2D view leaves it (a gatehouse's footprint only touches the line)
         const gx = gt[0] + 0.5 - a[0], gz = gt[1] + 0.5 - a[1], along = gx * dx + gz * dz;
-        if (Math.abs(gx * dz - gz * dx) < 2.5 && along > -gh && along < len + gh) cut((along - gh) / len, (along + gh) / len);
+        if (Math.abs(gx * dz - gz * dx) < gr && along > -gh && along < len + gh) cut((along - gh) / len, (along + gh) / len);
       }
       for (const k of keep) {                                       // where the line runs inside the footprint (the centre line, against the rectangle)
         let lo = 0, hi = 1;
