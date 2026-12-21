@@ -919,3 +919,11 @@ def test_the_briefing_with_every_list_full_stays_inside_its_budget(monkeypatch, 
         assert max(x[2] for x in seen) <= c.SCHEMA_TOKEN_BUDGET
     finally:
         c.PROVIDER_CALLS.pop("spy", None); agent_actions.PERSISTENT_HOUSES = set()
+
+
+def test_an_agents_briefing_shows_its_stock_in_the_bodegas():
+    from c1600.brain import cerebro_cartagena as cc     # what it keeps in the bodegas (E68)
+    agent = {"name": "Vega", "gold": 1000.0, "inventory": {"tobacco_leaf": 10.0}, "stored": {"tobacco_leaf": 700.0},
+             "buildings": [], "sold_last_turn": {}}
+    sp = cc.build_agent_context(agent, {"agent_actions": {}, "market": {}})
+    assert "700 tobacco_leaf" in sp["inventory"] and "bodegas" in sp["inventory"]

@@ -84,6 +84,8 @@ from c1600.buildings.farm import Farm
 from c1600.buildings.mill import Mill
 from c1600.buildings.workshop import Workshop
 from c1600.buildings.bodega import Bodega
+from c1600.buildings import bodega as _bodega_mod
+from c1600.systems import retornos as _retornos
 from c1600.buildings.aljibe import make_farm
 from c1600.systems.world import World, CITY_PROFILES, TRADE_ROUTES
 from c1600.sim.resources import TEXTILES_CHAIN, SPIRITS_CHAIN  # kept for backwards-compat
@@ -2160,6 +2162,7 @@ class SimEngine:
             "workshop": all_workshops,
         }
 
+        _bodega_mod.note_stored(self.bodegas, solvent_agents)        # what each house holds in the bodegas (E68)
         for agent in solvent_agents:
             if isinstance(agent, Casa):
                 actions = agent.decide_turn(self.market, self.town, peers_by_type)
@@ -2185,13 +2188,14 @@ class SimEngine:
         for agent in solvent_casas:
             if not agent.bodegas_owned:
                 continue
+            _bodega_mod.sell_seized(agent, self.market)              # a defaulting tenant's goods (E69)
             tariff_none = 0.0
             for good, qty in list(agent.inventory.items()):
                 if qty < 0.1:
                     continue
                 fob = config.FOB_PRICES.get(good)
-                if fob is None:
-                    continue  # only sell import goods from stock
+                if fob is None or good in (getattr(agent, "seized_stock", None) or {}):
+                    continue  # only sell import goods from stock; seized goods are sold by sell_seized (E69)
                 ask = fob * config.IMPORT_MARKUP_FACTOR  # no tariff on re-sell from stock
                 self.market.post_sell_order(agent.id, good, qty, ask)
 
@@ -2291,6 +2295,7 @@ class SimEngine:
         self.town.fleet_spent()                                  # the fleet's people pay from their stake (E42)
         self._market_offices(trades, t, turn_log)                # the obligado's duty; the Fiel Ejecutor inspects
         _agua.record(self, t, turn_log)                          # the cisterns and the water-carriers (agua.py)
+        _retornos.load(self, t, turn_log)                        # the fleet's return cargo (E70)
         self.gremios.settle(trades + list(getattr(self.market, "fleet_trades", None) or []), self.agents, self.governor, t)
 
         # ── The Crown buys gold (market.crown_purchases) ────────────────

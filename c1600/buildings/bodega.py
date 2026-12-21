@@ -266,6 +266,18 @@ class Bodega(Building):
     # Fee collection  (called after production phase each turn)
     # ------------------------------------------------------------------
 
+    def _seize(self, goods: Dict[str, float]) -> None:
+        """A defaulting tenant's goods go to the bodega's owner, to sell (sell_seized; E69)."""
+        owner = self.owner
+        if owner is None or not getattr(config, "BODEGA_KEEPS_SEIZED", False):
+            return
+        book = dict(getattr(owner, "seized_stock", None) or {})
+        for g, q in goods.items():
+            if q > 0:
+                owner.inventory[g] = owner.inventory.get(g, 0.0) + q
+                book[g] = book.get(g, 0.0) + q
+        owner.seized_stock = book
+
     def collect_fees(self, agents_by_id: dict) -> str:
         """
         Charge each tenant a storage fee based on their holdings' value.
@@ -318,6 +330,7 @@ class Bodega(Building):
                 agent.gold          -= recovered   # was `= 0.0`, which wiped a tenant's debt for free
                 agent.cost_this_turn += recovered
                 total_fees           += recovered
+                self._seize(self.tenant_inventory[aid])
                 self.tenant_inventory[aid] = {}   # goods seized
                 defaulters.append(agent.name)
 
@@ -415,3 +428,34 @@ class Bodega(Building):
             f"tenants={len(self.tenant_inventory)}, "
             f"loc={self.location})"
         )
+
+
+def note_stored(bodegas: List["Bodega"], agents: list) -> None:
+    """Each house's goods in the bodegas, by good, on the house as `stored`: its own decisions
+    (a farm's hiring, an agent's briefing) count them with the stock in hand (E68)."""
+    totals: Dict[int, Dict[str, float]] = {}
+    for b in bodegas:
+        for aid, inv in b.tenant_inventory.items():
+            d = totals.setdefault(aid, {})
+            for g, q in inv.items():
+                if q > 0:
+                    d[g] = d.get(g, 0.0) + q
+    for a in agents:
+        if hasattr(a, "bodegas_owned"):
+            a.stored = totals.get(a.id, {})
+
+
+def sell_seized(agent, market) -> None:
+    """A bodega's owner offers what it seized from defaulting tenants at the market's price
+    times config.BODEGA_SEIZED_ASK_MULT (E69); the stock sale of import goods leaves these goods to it."""
+    book = getattr(agent, "seized_stock", None)
+    if not book:
+        return
+    for g in list(book):
+        q = min(book[g], agent.inventory.get(g, 0.0))
+        if q < 0.5:
+            book.pop(g)
+            continue
+        book[g] = q
+        ask = market.last_price.get(g, BASE_PRICES.get(g, 1.0)) * config.BODEGA_SEIZED_ASK_MULT
+        market.post_sell_order(agent.id, g, q, ask)

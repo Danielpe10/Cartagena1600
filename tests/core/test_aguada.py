@@ -50,7 +50,7 @@ def test_the_fleet_waters_on_its_last_turn_in_port_and_every_peso_comes_from_abr
     else:
         pytest.fail("no fleet sailed in 60 turns")
     rec = tl["agua"]["aguada"]
-    fleet = [t for t in tl["trades"] if t["buyer"] == "FLOTA"]
+    fleet = [t for t in tl["trades"] if t["buyer"] == "FLOTA" and t["resource"] == agua.GOOD]   # its cargo too since E70
     assert 0 < rec["took"] <= agua.aguada_wanted() + 1e-9
     assert abs(sum(t["qty"] * t["price"] for t in fleet) - rec["paid"]) < 0.5
     flows = tl["flows"]["outside"] if "outside" in tl.get("flows", {}) else e.ledger.snapshot()["outside"]

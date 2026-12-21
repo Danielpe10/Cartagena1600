@@ -559,6 +559,10 @@ def build_agent_context(agent: dict, tl: dict) -> Dict[str, Any]:
 
     inv_str = ", ".join("{:.0f} {}".format(q, g) for g, q in
                         sorted(inv.items(), key=lambda kv: -float(kv[1] or 0))[:5]) or "empty"
+    _stored = agent.get("stored") or {}
+    if _stored:                                     # what it keeps in the bodegas, paying a fee (E68)
+        inv_str += "; in the bodegas, at a fee: " + ", ".join("{:.0f} {}".format(q, g) for g, q in
+                                                              sorted(_stored.items(), key=lambda kv: -float(kv[1] or 0))[:3])
     sold_str = ", ".join("{:.0f} {}".format(q, g) for g, q in sold.items()) or "nothing"
     actions = [str(a)[:110] for a in (tl.get("agent_actions") or {}).get(agent.get("name"), [])][:4]
 

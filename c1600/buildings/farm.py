@@ -193,6 +193,8 @@ class Farm(Building):
             self._nosale_streak += 1
 
         inv_raw      = self.inventory.get(raw, 0.0)
+        if getattr(config, "FARM_COUNTS_STORED_STOCK", False) and self.owner is not None:
+            inv_raw += float((getattr(self.owner, "stored", None) or {}).get(raw, 0.0))   # in the bodegas too (E68)
         weekly_yield = max(1.0, self.land * self._yield_per_field)
 
         # Overstock streak: independent of nosale — counts turns where stockpile
