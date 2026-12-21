@@ -84,6 +84,8 @@ from c1600.buildings.farm import Farm
 from c1600.buildings.mill import Mill
 from c1600.buildings.workshop import Workshop
 from c1600.buildings.bodega import Bodega
+from c1600.buildings import bodega as _bodega_mod
+from c1600.systems import retornos as _retornos
 from c1600.buildings.aljibe import make_farm
 from c1600.systems.world import World, CITY_PROFILES, TRADE_ROUTES
 from c1600.sim.resources import TEXTILES_CHAIN, SPIRITS_CHAIN  # kept for backwards-compat
@@ -2160,6 +2162,7 @@ class SimEngine:
             "workshop": all_workshops,
         }
 
+        _bodega_mod.note_stored(self.bodegas, solvent_agents)        # what each house holds in the bodegas (E68)
         for agent in solvent_agents:
             if isinstance(agent, Casa):
                 actions = agent.decide_turn(self.market, self.town, peers_by_type)
@@ -2185,8 +2188,11 @@ class SimEngine:
         for agent in solvent_casas:
             if not agent.bodegas_owned:
                 continue
+            _bodega_mod.sell_seized(agent, self.market)              # a defaulting tenant's goods (E69)
             tariff_none = 0.0
+            seized = getattr(agent, "seized_stock", None) or {}
             for good, qty in list(agent.inventory.items()):
+                qty -= seized.get(good, 0.0)          # the seized goods are offered by sell_seized (E69); its own stock here
                 if qty < 0.1:
                     continue
                 fob = config.FOB_PRICES.get(good)
@@ -2291,6 +2297,7 @@ class SimEngine:
         self.town.fleet_spent()                                  # the fleet's people pay from their stake (E42)
         self._market_offices(trades, t, turn_log)                # the obligado's duty; the Fiel Ejecutor inspects
         _agua.record(self, t, turn_log)                          # the cisterns and the water-carriers (agua.py)
+        _retornos.load(self, t, turn_log)                        # the fleet's return cargo (E70)
         self.gremios.settle(trades + list(getattr(self.market, "fleet_trades", None) or []), self.agents, self.governor, t)
 
         # ── The Crown buys gold (market.crown_purchases) ────────────────
@@ -2865,6 +2872,7 @@ class SimEngine:
         turn_log["exports_by_good"] = _exports
         turn_log["town"]           = self.town.snapshot()
         turn_log["governor"]       = self.governor.snapshot()
+        _bodega_mod.note_stored(self.bodegas, [a for a in self.agents if not a.bankrupt])   # as the turn ends: deposits, the fleet, seizures (E68; QA F1)
         turn_log["agents"]         = [a.snapshot() for a in self.agents]
         # Works (obras.py; docs/core/REBUILDING_SYSTEM.md (branch art-ashes) §7): additive keys
         turn_log["city"]           = {"rebuilt_share": _obras.rebuilt_share(self.agents)}

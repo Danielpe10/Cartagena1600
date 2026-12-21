@@ -429,6 +429,7 @@ class Casa(Agent):
         from c1600.sim.resources import house_era as _house_era
         base["era_from"]     = _house_era(self.name, self.buildings)
         base["workers"]      = self.workers       # aggregate
+        base["stored"]       = {k: round(v, 1) for k, v in (getattr(self, "stored", None) or {}).items() if v >= 0.5}   # in the bodegas (E68)
         base["buildings"]    = [b.snapshot() for b in self.buildings]
         # Override worker_cap: max across buildings
         base["worker_cap"]   = max(

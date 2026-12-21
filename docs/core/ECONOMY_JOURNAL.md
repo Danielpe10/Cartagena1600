@@ -960,3 +960,36 @@ The fixes have not had a re-check.
 - **QA** (`docs/archive/reviews/2026-12/2026-12-21_c16-qa_house-fixes.md`, AMBER): money balances, saves resume; F1 (charters to a house with no ship), F2 (five mutants passed the tests), F3, F5-F7 fixed; F4 asked below.
 - **Open, for Daniel:** demand for building materials (E67); the plantations' bodega stock (§8.4, being traced); the dust's price, order and budget and the ship's price (E65, E66, the builder's readings); whether a player's building with no head count set should lose its idle hands at once (QA F4; it does, as it already followed the house rules).
 
+### 2026-12-21 — The estates and the bodegas (E68-E70; branch `estates-demand`)
+
+- **Why.** The plantations' trace (`docs/archive/reviews/2026-12/2026-12-21_c16-tracer_plantations.md`): the estates made about 2.5 times what anyone bought, paid wages to grow the surplus and a bodega fee to keep it, rehired a full crew on any sale because their hiring saw only the stock in hand, and lost everything stored when they could not pay the fee (the goods vanished).
+- **What changed.**
+  - **E68, an estate grows what sells, as its own decision.** Each house knows its stock in the bodegas (`bodega.note_stored`, `Casa.stored`). Its farm's hiring counts it, and a cast agent's briefing shows it ("In store: ...; in the bodegas, at a fee: ..."). The fee is unchanged.
+  - **E69, the bodega keeps what it seizes.** A defaulting tenant's goods go to the bodega's owner, who offers them at 0.9 of the market's price (`Bodega._seize`, `bodega.sell_seized`).
+  - **E70, the fleet's return cargo** (`systems/retornos.py`). On its last turn in port the fleet buys tobacco leaf, cured tobacco, cacao, molasses and indigo cake, up to 1,500 a visit shared evenly first. It buys from the market's leftovers at the sellers' asks, then from the bodegas at the market's price. The money comes from abroad.
+- **Scorecard** (`eval_econ_estates.md`, against `eval_econ_house-fixes.md`):
+
+  | Measure | Before | After |
+  |---|---|---|
+  | Houses failed at turn 100 / at the end | 0.17 / 0.67 | 0.00 / 0.17 |
+  | Contentment, turn 50 on | 0.688 | 0.693 |
+  | Poor / middle / high | 0.730 / 0.546 / 0.656 | 0.730 / 0.563 / 0.686 |
+  | Spending ÷ asked | 0.352 | 0.352 |
+  | Hands ÷ room | 0.462 | 0.392 |
+  | Houses' share of the money | 0.857 | 0.892 |
+  | Unexplained money | 0.0 | 0.0 |
+
+- **The estates** now gain over 200 turns (median of six seeds, the same rains, `eval_failures_estates.md`): Vega de Torquemada +5,150, Cacao del Orinoco +6,130, Cañaveral de Ríos +1,460; before, −2,280, −2,110 and −2,570. Failures by turn 200: one in six seeds, El Contrabandista on seed 99.
+- **Hands.** The scorecard's 0.392 is one reading, at turn 200. Averaged over the run, hands at work against the room for them fall only a little, from about 0.363 to 0.340, and the estates' farms average more hands than before (35.2 against 33.5): they shed hands in a glut and hire back when the crop sells (QA, F4). Money from abroad (the fleet's cargo, the Crown's dust) lifts the houses' share of the money.
+- **By turn 300** (`eval_failures_estates_300.md`): 3.7 failures a seed, 21 of 22 tile, brick, lime and timber houses. Their demand is the next piece of work: the tracer's measure is in `docs/archive/reviews/2026-12/2026-12-21_c16-tracer_building-demand.md`.
+- **QA** (`docs/archive/reviews/2026-12/2026-12-21_c16-qa_estates-demand.md`, AMBER). Fixed:
+  - F1: the bodega stock in the turn log and the briefing is counted again as the turn ends.
+  - F5: the seized goods' book drains by what sold. The owner's own stock of the same good is offered apart, at the import price.
+  - F2: tests for the three defects that slipped through.
+  - F3: the worst-case briefing carries the bodegas' line, at 9,928 of 10,000 tokens.
+- **Open, for Daniel:**
+  - The price a bodega asks for seized goods (0.9 of the market's) is the builder's reading.
+  - The fleet pays a seller's ask up to the price ceiling, not the market's price (F6).
+  - Seized goods nobody buys stay with the bodega's owner (F7).
+  - The game page doesn't show the player its bodega stock.
+

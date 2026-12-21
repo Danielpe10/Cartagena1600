@@ -88,7 +88,7 @@ Two steps move many files at once (1b the tests, 3 the documents). Each collides
 
 ## Phase 2: the view on a recorded run
 
-Both views read six routes: `/api/spectate/map`, `state`, `thoughts`, `step`, `voxels` and `sprite`. A run's record keeps `turns.jsonl`, `map.jsonl`, `run.json` and `thoughts.json`. Nothing replays a record today.
+Both views read seven routes: `/api/spectate/map`, `state`, `thoughts`, `step`, `voxels`, `stages` and `sprite`. A run's record keeps `turns.jsonl`, `map.jsonl`, `run.json` and `thoughts.json`. Nothing replays a record today.
 
 1. **Find what `state` needs.** List what the `state` route reads from the live simulation beyond the turn log (`_placements` in `spectate.py` is 314 lines of homes and errands).
 2. **Record the answers.** The recorder also writes what `state` and `thoughts` answered each turn, and `map` once. This is exact and needs no second implementation of placements.
@@ -152,7 +152,8 @@ docs/
 - **Where a dated page went.** Every page with a date in its name is in `archive/`, also the ones still in use: `STUDY_HOUSE_FAILURES_2026-12-18.md` (rulings asked, not given), `BAKEOFF_PLAN_2026-12-15.md`, `ECONOMY_REVIEW_2026-12-09.md`. One rule with no exceptions was chosen over judging each page; the area's `STATE.md` is to point at the ones in use.
 - **A comment that names a document without its folder** (`FX_PLAN.md`, stage 2) was left as written: the name is still one file.
 - **Branches open during the move** (`vista-3d-rulings`, `estates-demand`, `memory-long-run`, `plain-persona`): git follows a renamed file, so their edits to a document merge into its new place. A document or crew note they add in the old place fails the link check's first test when they merge `main`, and is moved then.
-- **Steps 1 and 4 are not built:** the `STATE.md` pages, and the shorter `CLAUDE.md` with its nested files.
+- **Steps 1 and 4 built the same day.** `docs/core/STATE.md`, `docs/agents/STATE.md`, `docs/view/STATE.md`, each under 150 lines, written from the documents and checked against the code (where they differed, the page follows the code). The root `CLAUDE.md` went from 146 lines to about 50. What it held moved: the rules of a folder to a `CLAUDE.md` in that folder (`c1600/sim`, `c1600/houses`, `c1600/brain`, `c1600/server`, `static`; the plan named three, and the simulation's and the houses' rules needed their own), the state to the state pages, the superseded balance diagnosis to `docs/archive/BALANCE_DIAGNOSIS_2026-12.md`. The two workstream briefs are no longer named in it: their branches were never created (`docs/README.md`).
+- **Not done:** whether a session can start from the root `CLAUDE.md` and one state page alone is the test of the done-when line; it has not been tried yet. The stale statements the state pages' writers found in older documents are listed in the pull request, not fixed.
 
 ## Phase 5: the large functions (after the MVP, not scheduled)
 

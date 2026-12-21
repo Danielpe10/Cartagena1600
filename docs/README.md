@@ -19,7 +19,8 @@ A new document goes in its area's folder; a page with a date in its name goes in
 
 | If you want to… | Read |
 |---|---|
-| Know where the agent system and the economy stand, what the runs showed, and what is next | `agents/AGENTS_AND_WORLD.md` — **the entry point**; every piece has a status |
+| Start work on one area: what is built, what is open, what is next | **The area's state page:** `core/STATE.md` (the simulation), `agents/STATE.md` (the agent system), `view/STATE.md` (the views). Written 2026-12-21; each names its sources |
+| Read the agent system's and the economy's history, by session, up to 2026-12-08 | `agents/AGENTS_AND_WORLD.md` (the entry point until 2026-12-21; sections 9 and 10 are the dated log) |
 | Play one house yourself, or read the game a person plays | `world/GAME_CONCEPT.md` (goal, loss, end; the human seat: `tools/seat_desk.py` in the console, `tools/seat_play.py` in the browser) |
 | Add or change anything agents can do | `agents/AGENT_SYSTEM_DESIGN.md` (decisions and live runs, §1-29), then `agents/AGENT_ARCHITECTURE_REVIEW.md` (target shape, steps built) |
 | Work on spying, reports, lying | `core/INTEL_AND_LIES.md` (built and wired 2026-12-02) |
@@ -31,7 +32,7 @@ A new document goes in its area's folder; a page with a date in its name goes in
 | Know which pull requests are open, what waits for Daniel and where the MVP stands | `archive/STATUS_2026-12-13.md` |
 | Know what a full live game looks like today and where the MVP stands | `archive/RUN_REVIEW_2026-12-08.md` (two live runs reviewed by cause against rule-only runs; the nine boxes) |
 | See what two books on agent systems offer the game | `agents/AGENT_LITERATURE_REVIEW.md` (review 2026-12-15; its first step, the frozen cases, is built) |
-| Understand a number in the economy or a money flow | `archive/ECON_REVIEW_FINDINGS_2026-12-01.md` (bugs, flows, era, wages; supersedes older balance notes in `CLAUDE.md`) |
+| Understand a number in the economy or a money flow | `archive/ECON_REVIEW_FINDINGS_2026-12-01.md` (bugs, flows, era, wages; supersedes the balance notes the root `CLAUDE.md` held until 2026-12-21, now `archive/BALANCE_DIAGNOSIS_2026-12.md`) |
 | Change the economy, or judge a change to it | `core/ECONOMY_JOURNAL.md` (how to write an entry, the scorecard, the scoreboard) |
 | Understand what households buy, substitutes, or why the staples run short | `archive/ECONOMY_REVIEW_2026-12-09.md` |
 | Work on the fleet's people, water, the abasto or censos | `core/PLAN_FLEET_WATER_ABASTO_CENSOS.md` (plan 2026-12-16, rulings E41-E44, E52-E63; all four steps, the Fiel Ejecutor and the ships' water merged) |
@@ -53,7 +54,9 @@ A new document goes in its area's folder; a page with a date in its name goes in
 
 | File | Kind | Status |
 |---|---|---|
-| `agents/AGENTS_AND_WORLD.md` | Entry point: state, evidence, open problems, the two lines (A agent system, B world), progress log | Living; updated each session. Sections 1-8 are the state; 9 and 10 hold the dated log |
+| `core/STATE.md`, `agents/STATE.md`, `view/STATE.md` | The entry point of each area: what is built, open and next, at most 150 lines | Written 2026-12-21 from the documents and the code, nothing measured again; update the page when a change lands |
+| `agents/AGENTS_AND_WORLD.md` | State, evidence, open problems, the two lines (A agent system, B world), progress log | The entry point until 2026-12-21; its log stops at 2026-12-08. Some of its statements are stale (`agents/STATE.md` and `core/STATE.md` follow the code where they differ) |
+| `archive/BALANCE_DIAGNOSIS_2026-12.md` | The root `CLAUDE.md`'s "Open problems" as they stood until 2026-12-21, word for word | Archived; mostly superseded |
 | `world/PROLOGUE_1585.md` | Design: the 1585 prologue (lessons, the news of Drake's fleet), the raid as a scene and one function, how the economy restarts after it | Design 2026-12-08; rulings N1-N22; steps P1 (`c1600/systems/rescate.py`) and P3 (`c1600/sim/prologue.py`) built, off by default |
 | `world/GAME_CONCEPT.md` | The game for a person, and the human seat | Concept 2026-12-03; the seat built and landed 2026-12-06; its rulings G1-G6 are not yet in `project/DECISIONS.md` |
 | `agents/AGENT_SYSTEM_DESIGN.md` | Design and run log | Long (700+ lines). Its header still says "proposal, nothing built"; much of it has since been built. **The as-built state is in `agents/AGENTS_AND_WORLD.md`** |
@@ -100,7 +103,8 @@ A new document goes in its area's folder; a page with a date in its name goes in
 
 | Path | What it is | Note |
 |---|---|---|
-| `CLAUDE.md` | Guide for a coding session | Points here |
+| `CLAUDE.md` | Guide for a coding session: the game, the three areas, the rules that hold everywhere, running and testing | About 50 lines since 2026-12-21; points to the state pages and here |
+| `c1600/sim/CLAUDE.md`, `c1600/houses/CLAUDE.md`, `c1600/brain/CLAUDE.md`, `c1600/server/CLAUDE.md`, `static/CLAUDE.md` | The rules, contracts and gotchas that hold in that folder (moved from the root `CLAUDE.md` on 2026-12-21) | A session working in the folder reads it |
 | `CREDITS.md` | Credits and inspiration; says where the game departs from history | Does not yet credit the music, the generated art, the fonts or Chart.js (Sofia's note, 2026-12-03) |
 | `scriptoutputs/` | Trial and score-sheet output (`agent_trial_*.txt`, `eval_*.md/json`, `latest_eval.md`) | Where live-run output goes, so it need not be pasted into chat. Git-ignored except the score sheets `eval_*`, and none of those is in git yet (2026-12-03) |
 | `logs/` | Run logs, `decisions.jsonl` | Git-ignored |
@@ -114,4 +118,3 @@ A new document goes in its area's folder; a page with a date in its name goes in
 
 1. Add a one-line **status header** to each long document in the same form (`Status · Owner · Last updated`), starting with `agents/AGENT_SYSTEM_DESIGN.md`, whose header is stale.
 2. Edit the two workstream briefs to say how work reaches `main` today (by pull request from a branch), or mark them superseded.
-3. One `STATE.md` per area (what is built, what is open, what is next), to take over from `agents/AGENTS_AND_WORLD.md` as the entry point (`project/PARTITION_PLAN.md`, phase 3, step 1).

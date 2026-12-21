@@ -1711,6 +1711,7 @@
           "c1600/systems/obras.py",
           "c1600/systems/prologo.py",
           "c1600/systems/rescate.py",
+          "c1600/systems/retornos.py",
           "c1600/systems/town.py"
         ]
       },
@@ -1732,7 +1733,8 @@
         "set_in": "engine.run_turn",
         "from": [],
         "also_set_in": [
-          "c1600/systems/agua.py"
+          "c1600/systems/agua.py",
+          "c1600/systems/retornos.py"
         ]
       },
       "market": {
@@ -2107,13 +2109,13 @@
       "run -> foundations": 7,
       "run -> orders": 2,
       "run -> view": 1,
-      "run -> world": 39,
+      "run -> world": 40,
       "view -> brain": 2,
       "view -> foundations": 13,
       "view -> orders": 3,
       "view -> run": 2,
       "view -> world": 5,
-      "world -> foundations": 70,
+      "world -> foundations": 73,
       "world -> orders": 2
     },
     "packages": {
@@ -2488,6 +2490,11 @@
           "file": "c1600/systems/residencia.py",
           "layer": "world",
           "about": "c1600/systems/residencia.py — the Crown's audit of the Governor (docs/agents/AGENTS_AND_WORLD.md, B5)."
+        },
+        "c1600.systems.retornos": {
+          "file": "c1600/systems/retornos.py",
+          "layer": "world",
+          "about": "c1600/systems/retornos.py  —  The fleet's return cargo (retornos)"
         },
         "c1600.systems.town": {
           "file": "c1600/systems/town.py",
