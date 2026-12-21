@@ -2310,5 +2310,80 @@
       "dry_s": 15,
       "full": 0.5
     }
+  },
+  "concept_landmarks": {
+    "about": "Plan B2: the landmarks' concept picture (the cathedral, the governor's palace, the town hall, the customs house round the Plaza Mayor). The approved city concept is the one reference, for colours, light and blocks; the city concept itself had no landmark (stage-1 QA, 2026-12-15). Requested 2026-12-21 on Daniel's word ('let's get to work on this', B2).",
+    "model": "nano-banana-pro",
+    "resolution": "2K",
+    "aspect_ratio": "16:9",
+    "credits": 150,
+    "reference": {
+      "file": "art_raw/concept/city_concept_approved.jpg",
+      "url": "https://edit.comfyonline.app/result/daf7fda0-1763-4a46-b737-d6c8e2b1bdf1.jpg"
+    },
+    "style_urls": [],
+    "lines": [
+      "Image 1 is the approved look of our city, built entirely of cube blocks like a voxel diorama.",
+      "In exactly that style, colours, camera height and warm afternoon light, show the Plaza Mayor of Cartagena de Indias in the year 1600 with its great buildings around it, every shape a cube or a stack of cubes.",
+      "On one side the cathedral: a long nave of pale coral-stone blocks under a terracotta tile roof, a plain stone front with one great arched door beneath a stepped gable, and beside it the stump of a square bell tower still being built, with wooden scaffolding.",
+      "Facing it, the governor's palace: two storeys of white lime-washed blocks, a stone arcade along the ground floor, a long dark wooden balcony above, a hipped tile roof and a flag.",
+      "Next to the palace, the town hall with its own arcade and balcony; at the corner nearest the harbour, the customs house, a broad stone warehouse with great wooden doors.",
+      "A stone fountain in the middle of the cream paving, a few palm trees, market stalls under thatch and cloth awnings, and small box figures for scale.",
+      "No text or lettering anywhere."
+    ],
+    "task": "de03c98f-a984-47bf-bcba-c8f578907a73",
+    "url": "https://edit.comfyonline.app/result/e205146f-60a2-4749-9b8b-d83e945e8bd3.jpg",
+    "recorded": "2026-12-21",
+    "approved": null
+  },
+  "concept_harbour": {
+    "about": "Plan B2: the harbour and the wall's concept picture. In 1600 the city wall was only begun (the map's 1600 layer has bastions and short stretches), so the picture asks for the quay, piers, fort and ships, and the first stretch of rampart with one bastion. The approved city concept is the one reference. Requested 2026-12-21 on Daniel's word (B2).",
+    "model": "nano-banana-pro",
+    "resolution": "2K",
+    "aspect_ratio": "16:9",
+    "credits": 150,
+    "reference": {
+      "file": "art_raw/concept/city_concept_approved.jpg",
+      "url": "https://edit.comfyonline.app/result/daf7fda0-1763-4a46-b737-d6c8e2b1bdf1.jpg"
+    },
+    "style_urls": [],
+    "lines": [
+      "Image 1 is the approved look of our city, built entirely of cube blocks like a voxel diorama.",
+      "In exactly that style, colours, camera height and warm afternoon light, show the harbour of Cartagena de Indias in the year 1600, every shape a cube or a stack of cubes.",
+      "The edge of the town of tile-roofed houses; a beaten-earth quay with long open warehouses under tile roofs on wooden posts; wooden piers on posts reaching into turquoise water; a small square stone fort with battlements beside the quay; a wooden crane, crates, barrels and sacks.",
+      "Along the shore, the first stretch of the city wall: a low, thick rampart of coral-stone blocks with a sloping outer face and a walkway on top, ending at an angled bastion with a pointed corner, a small round sentry box on its point and a few cannon.",
+      "Two-masted ships and a galleon with furled square sails at anchor and at the piers, and small rowing boats.",
+      "The shore is irregular, with sand and pale shallow water along its edge; small box figures of dockworkers for scale.",
+      "No text or lettering anywhere."
+    ],
+    "task": "17548808-546b-42af-95dd-237e5218a240",
+    "url": "https://edit.comfyonline.app/result/8afc852b-1ea1-4100-8fe6-12d00ff806d9.jpg",
+    "recorded": "2026-12-21",
+    "approved": null
+  },
+  "concept_poor": {
+    "about": "Plan B2: poor housing's concept picture (bohíos and ranchos at the town's edge). The approved city concept asked for wattle houses with palm thatch and drew none (stage-1 QA, 2026-12-15). The approved city concept is the one reference. Requested 2026-12-21 on Daniel's word (B2).",
+    "model": "nano-banana-pro",
+    "resolution": "2K",
+    "aspect_ratio": "16:9",
+    "credits": 150,
+    "reference": {
+      "file": "art_raw/concept/city_concept_approved.jpg",
+      "url": "https://edit.comfyonline.app/result/daf7fda0-1763-4a46-b737-d6c8e2b1bdf1.jpg"
+    },
+    "style_urls": [],
+    "lines": [
+      "Image 1 is the approved look of our city, built entirely of cube blocks like a voxel diorama.",
+      "In exactly that style, colours and warm afternoon light, show a poor quarter at the edge of Cartagena de Indias in the year 1600, seen from slightly above and closer than the city view, every shape a cube or a stack of cubes.",
+      "Small one-room houses of wattle-and-daub in earth and straw colours, some walls of upright cane, steep palm-thatch roofs of layered straw-coloured blocks, low doorways and small shuttered windows, no balconies.",
+      "Yards fenced with wooden stakes, a cooking fire under a lean-to, a well, plantain and papaya plants, chickens, hammocks and clay pots, with beaten-earth lanes between the houses.",
+      "Behind them, the lime-washed houses with tile roofs of the richer streets, for contrast.",
+      "A few small box figures in plain cotton at work, for scale.",
+      "No text or lettering anywhere."
+    ],
+    "task": "4cd919f9-fe28-469b-bc18-528e3b8ec6ab",
+    "url": "https://edit.comfyonline.app/result/61fd7aef-a22d-43c5-9c4d-ececa1e5c145.jpg",
+    "recorded": "2026-12-21",
+    "approved": null
   }
 }

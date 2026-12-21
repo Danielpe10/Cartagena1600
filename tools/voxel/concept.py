@@ -7,7 +7,8 @@ per part still to be drawn from approved art (plan B1, B2), named after the comm
     python tools/voxel/concept.py record <task> <url>   # a result came back; spend goes to the art ledger
     python tools/voxel/concept.py approve               # only after Daniel's yes
     python tools/voxel/concept.py reject --why "..."
-    python tools/voxel/concept.py people emit           # the same steps for another picture: people (plan B1)
+    python tools/voxel/concept.py people emit           # the same steps for another picture: people (plan B1);
+                                                        # landmarks, harbour, poor (plan B2)
 
 Same rules as tools/art/art.py: a request is compiled, never written by hand; one result out at a time; spend is
 written to art_raw/ledger.json (git-ignored), never to a published file; approval only on Daniel's word.
@@ -47,7 +48,7 @@ def request(c):
             "aspect_ratio": c["aspect_ratio"], "resolution": c["resolution"]}
 
 
-PARTS = ("people", "maria")                                            # the other pictures, each its own entry in voxels.json
+PARTS = ("people", "maria", "landmarks", "harbour", "poor")   # the other pictures, each its own entry in voxels.json
 
 
 def main(args):
