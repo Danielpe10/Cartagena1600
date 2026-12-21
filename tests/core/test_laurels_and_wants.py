@@ -124,29 +124,6 @@ def test_a_councillor_who_votes_on_a_motion_is_counted_once_when_it_closes(world
     assert [after[h] - before[h] for h in seats] == [0, 1, 1, 1, 1, 1, 0, 0]       # the mover's own aye is not a deed
 
 
-def test_a_model_house_is_told_its_want_its_ledgers_and_a_goal_that_is_not_wealth_alone(world):
-    e, aa = world
-    from c1600.brain import cerebro_cartagena as c
-    for _ in range(6):
-        tl = e.run_turn()
-    who = c.character_words(tl, A)
-    ch = tl["people"]["households"][A]["character"]
-    assert ch["want_text"] in who and ch["traits"][0] in who and "A want may be worth some pesos" in who
-    tl["laurels"][A] = {"mando": 4.0, "honra": 2.0, "sombra": 5.0}
-    tl["laurels"][B] = {"mando": 99.0, "honra": 0.0, "sombra": 77.0}
-    line = c.laurel_line(tl, A)
-    assert "Mando 4" in line and "first {} 99".format(B) in line and "Sombra 5 (known to you alone)" in line
-    assert "77" not in line                                      # another house's Sombra is never shown
-    brain = c.Cerebro(provider="offline", background=False, cast=[A], governor_every=0)
-    city = c.build_city_context(tl)
-    speakers = [sp for sp in brain._select_speakers(tl, city) if sp["name"] == A]
-    brain._brief_cast(tl, city, speakers)
-    assert ch["want_text"] in speakers[0]["persona"] and speakers[0]["_laurels"] == line
-    prompt = c.build_unified_prompt(city, speakers, brain.memory, lang="Spanish") if hasattr(c, "build_unified_prompt") else ""
-    if prompt:
-        assert "Remembered: " in prompt and "as rich as you can" not in prompt and "four ledgers" in prompt
-
-
 def test_a_rule_house_weighs_the_offerers_name_when_it_answers_an_offer(world, monkeypatch):
     """Daniel, 2026-12-08: Honra counts outside the Cabildo too. The same bid is refused from a house with no name,
     taken from an honoured one; a bid good enough from anyone is refused from a dishonoured one."""

@@ -546,7 +546,15 @@
           "catedral_sin_torre"
         ],
         "shape": "cathedral",
-        "tower": "open"
+        "tower": "unfinished",
+        "towerWalls": "coral",
+        "walls": "coral",
+        "base": "trim",
+        "piers": false,
+        "lancets": true,
+        "front": "framed",
+        "sidedoor": true,
+        "aisle": true
       },
       {
         "prefix": [
@@ -668,9 +676,9 @@
         ],
         "shape": "civic",
         "arcade": true,
+        "gallery": true,
+        "pillars": "stone_wall",
         "hip": true,
-        "balconies": "boxes",
-        "arms": true,
         "flag": true
       },
       {
@@ -713,11 +721,8 @@
           "aduana_real"
         ],
         "shape": "civic",
-        "walls": "cream",
-        "arcade": true,
-        "gallery": true,
-        "hip": true,
-        "arms": true
+        "walls": "ashlar",
+        "warehouse": true
       },
       {
         "prefix": [
@@ -1084,7 +1089,7 @@
       "pink": "#e0a98c"
     },
     "cathedral": {
-      "about": "The cathedral, second cut (Daniel, 2026-12-16: closer to the 2D picture), read off static/buildings/catedral_*.png: ochre plaster between grey stone piers on a red base course, a pale carved portal in three tiers, a tile gable, and a tower standing beside the front. The rule says which: 'tower' (dome: finished, cream, under a dome; open: one stage of bells and no top; stub: a stump; merlon; balustrade), 'roof' (broken: the front half open to the sky; rafters: still in frame), 'bare' (stone not yet plastered), 'scaffold', 'basilica' (the great church in stone: a high nave between two aisles, a rose window, three doors, steps), 'works' (walls going up, columns standing). Since the check against the sprites the same day it also carries the parish churches that are built like it: 'walls' and 'base' name the plaster, 'plain' gives a plain door under a cross, 'rose' a smaller portal under a round window, 'piers': false leaves the piers off, 'back' puts the tower at the far end, tower 'cap' is a parish tower under four slopes of tile ('towerWalls' its colour), 'cross' a great cross on a merlon tower. 'burnt' (Daniel, 2026-12-21, on the 1586 cathedral: 'big hole but almost intact in colour'): when the roof is 'broken' every colour but the dark ones goes 'walls' of the way to soot (0.65, a little past a ruin's plain wall, props.ruin.burn.was 0.6), the tiles 'roof' of the way, and the broken wall's steps and the cut edges are charred ('edge').",
+      "about": "The cathedral, second cut (Daniel, 2026-12-16: closer to the 2D picture), read off static/buildings/catedral_*.png: ochre plaster between grey stone piers on a red base course, a pale carved portal in three tiers, a tile gable, and a tower standing beside the front. The rule says which: 'tower' (dome: finished, cream, under a dome; open: one stage of bells and no top; stub: a stump; merlon; balustrade), 'roof' (broken: the front half open to the sky; rafters: still in frame), 'bare' (stone not yet plastered), 'scaffold', 'basilica' (the great church in stone: a high nave between two aisles, a rose window, three doors, steps), 'works' (walls going up, columns standing). Since the check against the sprites the same day it also carries the parish churches that are built like it: 'walls' and 'base' name the plaster, 'plain' gives a plain door under a cross, 'rose' a smaller portal under a round window, 'piers': false leaves the piers off, 'back' puts the tower at the far end, tower 'cap' is a parish tower under four slopes of tile ('towerWalls' its colour), 'cross' a great cross on a merlon tower. 'burnt' (Daniel, 2026-12-21, on the 1586 cathedral: 'big hole but almost intact in colour'): when the roof is 'broken' every colour but the dark ones goes 'walls' of the way to soot (0.65, a little past a ruin's plain wall, props.ruin.burn.was 0.6), the tiles 'roof' of the way, and the broken wall's steps and the cut edges are charred ('edge'). Second cut of the 1600 cathedral (plan B2, from the approved landmarks concept, 2026-12-21; studio QA's notes): 'walls': 'coral' (a pale coral body, its own colour, told from the rose houses by its grey-beige 'trim'), 'front': 'framed' (a stone frame round an arched door in steps, a small window over it, stone coping up the stepped gable, a cross), 'lancets' (tall narrow windows), 'sidedoor', 'piers': false, 'aisle' (a lower aisle under a lean-to roof on the side the eye sees, the nave's windows over it), and the tower 'unfinished' (a bell stage with one wide arch a side in a stone ring, open, its top level and the back one course lower, a light scaffold of corner poles and plank rings, none on the side against the nave; Daniel and studio QA, 2026-12-21), 'towerWalls' naming its colour.",
       "plaster": "#d9a85c",
       "base": "#b86f3f",
       "stone": "#a9a08c",
@@ -1104,10 +1109,12 @@
         "walls": 0.65,
         "roof": 0.75,
         "edge": 1.0
-      }
+      },
+      "coral": "#ecb98f",
+      "trim": "#c8bea6"
     },
     "civic": {
-      "about": "Houses of government and of the Crown, second cut (Daniel, 2026-12-16: the first looked sloppy), each read off its sprite in static/buildings/. Two floors under tile. The rule says what it has: 'walls' (white, cream or stone_wall), 'arcade' (a hollow walk behind arches on pillars; 'pillars' names their colour), 'loggia' (arches on the upper floor too; 'rail' for a wooden rail in them), 'gallery' (a wooden gallery on posts over the arcade), 'hip' (a hip roof, else a gable), 'balconies' (boxes: two closed wooden ones under tile; each: one to a window), 'portal' (the door in a stone frame), 'bars', 'arms', 'flag', 'dormer', 'bellgable', 'belfry'.",
+      "about": "Houses of government and of the Crown, second cut (Daniel, 2026-12-16: the first looked sloppy), each read off its sprite in static/buildings/. Two floors under tile. The rule says what it has: 'walls' (white, cream or stone_wall), 'arcade' (a hollow walk behind arches on pillars; 'pillars' names their colour), 'loggia' (arches on the upper floor too; 'rail' for a wooden rail in them), 'gallery' (a wooden gallery on posts over the arcade), 'hip' (a hip roof, else a gable), 'balconies' (boxes: two closed wooden ones under tile; each: one to a window), 'portal' (the door in a stone frame), 'bars', 'arms', 'flag', 'dormer', 'bellgable', 'belfry'. Second cut of the palace and the customs house (plan B2, from the approved landmarks concept, 2026-12-21, studio QA's notes): the palace's two boxed balconies became one long wooden gallery on posts over a stone arcade (its 'pillars' stone_wall), the Cross of Burgundy kept; the customs house is a 'warehouse' (one tall floor of 'ashlar', pilasters with a small window between each pair, a gable roof, great plank doors in the gable end under a stone lintel, a window in the gable, crates by the door). 'plank': the customs house's great doors, a lighter wood than 'door' so the planks read as planks in shade (studio QA, 2026-12-21).",
       "white": "#f1ebdc",
       "cream": "#e6dcc4",
       "stone_wall": "#a9a08c",
@@ -1119,7 +1126,10 @@
       "paving": "#d1c4a0",
       "bell": "#b08a3a",
       "flag": "#f3efe4",
-      "flag_cross": "#b3262b"
+      "flag_cross": "#b3262b",
+      "ashlar": "#c2b294",
+      "crate": "#9a7448",
+      "plank": "#6e4a2c"
     },
     "convent": {
       "about": "Convents: four wings round a cloister yard (with 'garden', a planted one) and a bell gable at the front; with 'huerta', a long house with a wooden gallery beside a walled kitchen garden. A plot too small for a yard is built as a plain house of government.",
@@ -1812,7 +1822,7 @@
       "normal_bias": 0.03,
       "crisp_about": "Daniel, 2026-12-16: warm crisp shadows, as the approved concept has them. 'map' is the side of the shadow's picture in texels (the machine's limit caps it); 'fit' spends it on the built town alone ('pad' tiles round it) and not on the whole map; 'radius' softens the edge (1: about one texel)."
     },
-    "seasons_about": "Two lights, dry and rainy (Daniel, 2026-12-16: the Caribbean has a dry season and a rainy one, not four, and the two must look very different). The state's weather gives the calendar's season, 1 to 4, driest first (config.RAIN_ODDS_BY_SEASON); the view shows 'dry' below 'rainy_from' and 'rainy' from it on, so the light changes every second turn; ?season=dry or ?season=rainy shows one. Each may give sky, fog, sun, ambient, sun_power (2.2 when left out) and sky_power (1.1). 'dry' is the light approved with the buildings; 'rainy' was approved by Daniel on 2026-12-17, in session (\"rainy light approved\"): an overcast sky, a weak sun so shadows are faint, a neutral grey 'sky_light' (the sky's own blue-grey turned the cream ground olive), and a nearer haze. Each may also give 'fog_near' and 'fog_far', where the haze starts and where it hides everything, in tiles from the eye (260 and 900 when left out). 'sky_light' is the colour of the light the sky throws down, which is the colour of every shadow on the ground (left out: the sky's own colour, which made them green-grey). The dry light was changed on 2026-12-16 for warm crisp shadows at Daniel's word: a sun behind the town (sun_dir), a stronger sun and a weaker sky; he approved it on 2026-12-17 after a live run (\"shadows approved\").",
+    "seasons_about": "Two lights, dry and rainy (Daniel, 2026-12-16: the Caribbean has a dry season and a rainy one, not four, and the two must look very different). The state's weather gives the calendar's season, 1 to 4, driest first (config.RAIN_ODDS_BY_SEASON); the view shows 'dry' below 'rainy_from' and 'rainy' from it on, so the light changes every second turn; ?season=dry or ?season=rainy shows one. Each may give sky, fog, sun, ambient, sun_power (2.2 when left out) and sky_power (1.1). 'dry' is the light approved with the buildings; 'rainy' was approved by Daniel on 2026-12-17, in session (\"rainy light approved\"): an overcast sky, a weak sun so shadows are faint, a neutral grey 'sky_light' (the sky's own blue-grey turned the cream ground olive), and a nearer haze. Each may also give 'fog_near' and 'fog_far', where the haze starts and where it hides everything, in tiles from the eye (260 and 900 when left out). 'sky_light' is the colour of the light the sky throws down, which is the colour of every shadow on the ground (left out: the sky's own colour, which made them green-grey). The dry light was changed on 2026-12-16 for warm crisp shadows at Daniel's word: a sun behind the town (sun_dir), a stronger sun and a weaker sky; he approved it on 2026-12-17 after a live run (\"shadows approved\"). 2026-12-21 (Daniel, approved with the block grain): the dry sky's light raised 0.88 -> 1.02 ('sky_power'), so a face in shade is about a sixth lighter and keeps its colour instead of going muddy; a sunlit face gains about 4%.",
     "seasons": {
       "dry": {
         "sky": "#9cc9e6",
@@ -1820,7 +1830,7 @@
         "sun": "#fff0cf",
         "ambient": "#b0a592",
         "sun_power": 2.9,
-        "sky_power": 0.88,
+        "sky_power": 1.02,
         "sky_light": "#cfcdd0"
       },
       "rainy": {
@@ -1863,6 +1873,27 @@
       "steps": 30,
       "rainy": 0.4,
       "power_share": 0.8
+    },
+    "grain": {
+      "about": "Block grain (Daniel, 2026-12-21: approved; the concept's cathedral 'really beautiful', ours 'bland'): every stone of a stone face (two blocks long, one high, in a running bond) a shade lighter or darker than its neighbours, as the concept pictures paint stone. Only the colours listed take it (stone, coral, trim, ashlar, the forts' stone); lime-washed walls, roofs, wood and ground stay flat, as the approved city concept has them. 'amount': how far a cell may stray, as a share of its colour. ?grain=N on the page overrides it; ?grain=0 turns it off.",
+      "amount": 0.11,
+      "colours": [
+        "stone",
+        "props.cathedral.stone",
+        "props.cathedral.coral",
+        "props.cathedral.trim",
+        "props.cathedral.portal",
+        "props.cathedral.base",
+        "props.civic.stone_wall",
+        "props.civic.ashlar",
+        "props.church.stone",
+        "props.convent.stone",
+        "props.bastion.stone",
+        "props.bastion.cordon",
+        "props.fountain.stone",
+        "props.column.stone",
+        "props.well.stone"
+      ]
     }
   },
   "concept": {
@@ -2361,7 +2392,7 @@
     "url": "https://edit.comfyonline.app/result/e205146f-60a2-4749-9b8b-d83e945e8bd3.jpg",
     "recorded": "2026-12-21",
     "approved": "2026-12-21",
-    "approved_for": "A target for the landmarks' look (Daniel, 2026-12-21, with studio QA's notes: docs/archive/reviews/2026-12/2026-12-21_studio-qa_vista3d-b2-concepts.md): the cathedral's front, window bays and unfinished tower, the palace's arcade and balcony, the customs house's stone and great doors. Not the layout: each landmark keeps its plot on the map (the customs house stands on its own Plaza de la Aduana, not on the Plaza Mayor), the cathedral is built within its 11x8 plot, not the picture's 2.5:1 nave; not the modern flag (the Cross of Burgundy rules), not the town hall (cut off), not the speckle or the small people. The fountain stays (Daniel, 2026-12-21: 'keep fountain')."
+    "approved_for": "A target for the landmarks' look (Daniel, 2026-12-21, with studio QA's notes: docs/archive/reviews/2026-12/2026-12-21_studio-qa_vista3d-b2-concepts.md): the cathedral's front, window bays and unfinished tower, the palace's arcade and balcony, the customs house's stone and great doors. Not the layout: each landmark keeps its plot on the map (the customs house stands on its own Plaza de la Aduana, not on the Plaza Mayor), the cathedral is built within its 11x8 plot, not the picture's 2.5:1 nave; not the modern flag (the Cross of Burgundy rules), not the town hall (cut off), not the speckle or the small people. The fountain stays (Daniel, 2026-12-21: 'keep fountain'). The block grain was approved after (Daniel, 2026-12-21: 'approved', on stone, coral and trim only, see light.grain): the picture's speckle stays out, its cut stone comes in as the grain."
   },
   "concept_harbour": {
     "about": "Plan B2: the harbour and the wall's concept picture. In 1600 the city wall was only begun (the map's 1600 layer has bastions and short stretches), so the picture asks for the quay, piers, fort and ships, and the first stretch of rampart with one bastion. The approved city concept is the one reference. Requested 2026-12-21 on Daniel's word (B2).",

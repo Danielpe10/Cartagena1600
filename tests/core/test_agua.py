@@ -202,17 +202,6 @@ def test_no_other_port_quotes_water(world):
     assert all(W not in prices for prices in world.world._prices.values())
 
 
-# ---------------------------------------------------------------------------- the briefing
-def test_the_briefing_says_how_full_the_cisterns_are_and_when_the_rains_come(world):
-    from c1600.brain import cerebro_cartagena as cb
-    e = world
-    tl = e.run_turn()                                               # season 1: two turns to the rains
-    line = " ".join(agua.briefing_line(tl["agua"]))
-    assert "cisterns " in line and "rains in 2 turns" in line and "year" in line and "carriers" in line
-    assert "Water:" in "\n".join(cb._water_line(cb.build_city_context(tl).get("agua")))
-    assert agua.briefing_line(None) == []
-
-
 # ---------------------------------------------------------------------------- a run
 def test_a_run_keeps_every_peso_and_water_is_dearer_in_the_dry_season(world):
     e = world

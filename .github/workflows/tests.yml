@@ -99,16 +99,19 @@ jobs:
       # The simulation and the brain are standard library, and no test calls a model provider
       # (the brain runs offline without a key). Flask is installed so tests of the server's
       # routes run here rather than being skipped; Pillow and numpy because the 1586 map
-      # layer's tests build the map (tools/maps/build_map.py). Versions come from requirements.txt; the step
-      # fails if any of the six pins is missing or renamed, so a test can never be skipped silently.
+      # layer's tests build the map (tools/maps/build_map.py); pytest-xdist to spread a suite's files over the
+      # runner's processors. Versions come from requirements.txt; the step fails if any of the seven pins is
+      # missing or renamed, so a test can never be skipped silently.
       - name: Install test tools
         run: |
-          grep -E '^(flask|flask-cors|pillow|numpy|pytest|ruff)==' requirements.txt > ci-requirements.txt
-          test "$(wc -l < ci-requirements.txt)" -eq 6 || { echo "expected 6 pins, found:"; cat ci-requirements.txt; exit 1; }
+          grep -E '^(flask|flask-cors|pillow|numpy|pytest|pytest-xdist|ruff)==' requirements.txt > ci-requirements.txt
+          test "$(wc -l < ci-requirements.txt)" -eq 7 || { echo "expected 7 pins, found:"; cat ci-requirements.txt; exit 1; }
           python -m pip install -r ci-requirements.txt
 
+      # One process per processor; the tests of one file stay in one process, in their order (`--dist loadfile`),
+      # as in tools/test_fast.py: some files keep a folder of their own for all their tests.
       - name: Tests (${{ matrix.suite }})
-        run: python -m pytest ${{ matrix.paths }} -q
+        run: python -m pytest ${{ matrix.paths }} -q -n auto --dist loadfile
 
   # The check `main` requires. It runs even when a job before it failed or was skipped, and fails
   # if any of them failed or was cancelled: a suite a change does not need is skipped, and that passes.

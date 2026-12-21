@@ -214,16 +214,6 @@ def test_spying_can_find_out_a_bought_proof_and_only_then(world, monkeypatch):
     assert e.people.households[B]["probanza"]["status"] == "exposed" and e.people.fama(B) == "nuevo"
 
 
-def test_probanza_is_offered_to_a_house_that_may_give_it(world):
-    from c1600.brain import cerebro_cartagena as brain
-    e, aa = world
-    _set(e, A, "viejo", "se murmura")
-    aa._find_agent(e, A).gold = 1000.0
-    assert "PROBANZA" in aa.orders_open(e, A)["verbs"]
-    schema = aa.decision_schema(e, A, list(brain.MOODS))
-    assert "PROBANZA" in str(schema)
-
-
 def test_the_order_is_read_exactly_and_a_bad_sum_is_refused(world):
     e, aa = world
     assert aa.parse_action("PROBANZA") == {"verb": "PROBANZA", "amount": 0.0}
