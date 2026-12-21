@@ -17,7 +17,7 @@ def _tl(met=MET):
 
 def test_a_good_names_its_needs_and_each_class_share_met():
     line = c.needs_line("bread", _tl())
-    assert line.startswith("Need met:   bread: ")
+    assert line.startswith("Usual need met: bread: ")
     assert "basic food poor 58% middle 74% high 63%" in line
     assert "good food middle 81% high 60%" in line                     # the poor have no good-food need
     assert line.index("basic food") < line.index("good food")          # the needs' order: basic first
@@ -25,7 +25,7 @@ def test_a_good_names_its_needs_and_each_class_share_met():
 
 def test_a_good_of_one_need_names_only_the_classes_that_have_it():
     line = c.needs_line("cloth", _tl())
-    assert line == "Need met:   cloth: simple clothing poor 13% middle 11%"
+    assert line == "Usual need met: cloth: simple clothing poor 13% middle 11%"
 
 
 def test_at_most_the_capped_number_of_needs(monkeypatch):
@@ -47,6 +47,22 @@ def test_the_line_follows_the_houses_output_in_its_economics():
     tl = dict(_tl(), market={}, agents=[agent])
     lines, _roles = c._economics(agent, tl)
     out = next(i for i, l in enumerate(lines) if l.startswith("Output:"))
-    assert lines[out + 1].startswith("Need met:   bread: basic food")
+    assert lines[out + 1].startswith("Usual need met: bread: basic food")
     lines_off, _ = c._economics(agent, dict(tl, town={}))
-    assert not any(l.startswith("Need met:") for l in lines_off)
+    assert not any(l.startswith("Usual need met:") for l in lines_off)
+
+
+def test_one_line_a_good_and_at_most_the_capped_lines_a_briefing(monkeypatch):
+    """QA F1: nothing caps a house's buildings, so the Need lines are capped per briefing, one a good."""
+    def shop(out, chain):                                              # a workshop's output is its chain's third good
+        return {"building_type": "workshop", "chain": chain, "workers": 2,
+                "ask_prices": {"raw_" + out: 1.0, "mid_" + out: 3.0, out: 10.0}, "production_this_turn": {out: 4}}
+    agent = {"name": "Casa", "inventory": {}, "sold_last_turn": {},
+             "buildings": [shop("bread", "grain"), shop("bread", "grain"), shop("cloth", "cotton")]}
+    met = dict(MET, middle=dict(MET["middle"], drink=0.5))
+    tl = {"town": {"needs_met": met}, "market": {}, "agents": [agent]}
+    told = [l for l in c._economics(agent, tl)[0] if l.startswith("Usual need met:")]
+    assert [l.split(":")[1].strip() for l in told] == ["bread", "cloth"]
+    monkeypatch.setattr(config, "BRIEFING_MAX_NEED_LINES", 1)
+    told = [l for l in c._economics(agent, tl)[0] if l.startswith("Usual need met:")]
+    assert len(told) == 1 and "bread" in told[0]

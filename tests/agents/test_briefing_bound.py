@@ -221,7 +221,7 @@ def test_the_briefing_with_every_list_full_stays_inside_its_budget(monkeypatch, 
     cast member an offer with the longest words: the briefing and the schema stay in budget.
     found: the cast's houses are also rich and in the Governor's favour, so their briefings carry
     the FOUND lines (QA 2026-12-10, finding 1: 9,022 tokens with three such lines).
-    needs: with the needs on (NEEDS_DEMAND, off on main), each good a cast house sells has its Need met line (N5)."""
+    needs: with the needs on (NEEDS_DEMAND, off on main), each good a cast house makes has its Usual need met line, at most BRIEFING_MAX_NEED_LINES (N5)."""
     monkeypatch.setattr(config, "START_1586_THIRDS", True)
     monkeypatch.setattr(config, "NEEDS_DEMAND", needs)
     monkeypatch.setattr(config, "MURALLA_TREASURY_FLOOR", -1e9)
@@ -281,7 +281,7 @@ def test_the_briefing_with_every_list_full_stays_inside_its_budget(monkeypatch, 
         assert not found or sum('"verb":"FOUND"' in x[3] for x in seen) > 0 and worst[3].count('"verb":"FOUND"') == config.FOUND_OFFER_MAX
         assert "more censo" in worst[3] and (not found or worst[3].count('"verb":"REDIMIR"') == config.CENSO_BRIEF_MAX
                                               and worst[3].count('"obra":"remate-') == config.CENSO_OFFER_MAX)
-        assert ("Need met:" in worst[3]) is needs                         # N5: the needs' line only with them on
+        assert worst[3].count("Usual need met:") == (config.BRIEFING_MAX_NEED_LINES if needs else 0)   # N5: at its cap, only with the needs on
         assert worst[1] <= c.BRIEFING_TOKEN_BUDGET, "briefing of {} is ~{} tokens (budget {})".format(worst[0], worst[1], c.BRIEFING_TOKEN_BUDGET)
         assert max(x[2] for x in seen) <= c.SCHEMA_TOKEN_BUDGET
     finally:

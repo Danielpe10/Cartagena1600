@@ -259,7 +259,8 @@ def met(town: Any, goods_out: Optional[dict] = None) -> Dict[str, Dict[str, tupl
     could not get (town.class_substituted), each good by its weight over the class's usual mix's
     (mean_weight). A good asked for two needs (bread) is shared between them as it was asked
     (town.needs_parts). Goods no need of the class lists do not count. goods_out, if given, is filled
-    with {class: {need: {good: units}}}: the units of each good that met the need (N5, the turn log)."""
+    with {class: {need: {good: value}}}: each good's part of met, in met's measure, so a need's goods add up
+    to its met (N5, the turn log)."""
     allowed = getattr(town, "allowed_goods", None)
     parts = getattr(town, "needs_parts", None) or {}
     out: Dict[str, Dict[str, tuple]] = {}
@@ -287,9 +288,10 @@ def met(town: Any, goods_out: Optional[dict] = None) -> Dict[str, Dict[str, tupl
                 mine = asked_by_need.get(n, {}).get(g, 0.0)
                 tot = sum(asked_by_need.get(m, {}).get(g, 0.0) for m in asked_by_need)
                 part = mine / tot if tot > 0 else 0.0           # the good's part bought for this need
-                v += q * part * BASE_PRICES.get(g, 0.0) * w / wbar
-                if goods_out is not None and q * part > 1e-9:
-                    goods_out.setdefault(c, {}).setdefault(n, {})[g] = q * part
+                dv = q * part * BASE_PRICES.get(g, 0.0) * w / wbar
+                v += dv
+                if goods_out is not None and dv > 1e-9:
+                    goods_out.setdefault(c, {}).setdefault(n, {})[g] = dv
             row[n] = (v, float(config.NEEDS_AMOUNT[c][n]) * k)
         out[c] = row
     return out

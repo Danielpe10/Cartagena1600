@@ -986,8 +986,12 @@ class Town:
         goods_met: dict = {}
         met_ = _needs.met(self, goods_met) if config.NEEDS_DEMAND and self.class_bought else None
         if met_ is not None:                       # N5: the goods that met each need, for the turn log
-            self.needs_goods = {c: {n: {g: round(q, 1) for g, q in sorted(row.items(), key=lambda kv: -kv[1])[:3]}
-                                    for n, row in by_n.items()} for c, by_n in goods_met.items()}
+            # Each good's part of the class's usual amount (needs_met's measure, before its cap at 1), the three
+            # that met the most, largest first: with three goods or fewer they add up to the need met.
+            self.needs_goods = {c: {n: {g: round(v / met_[c][n][1], 3)
+                                        for g, v in sorted(row.items(), key=lambda kv: -kv[1])[:3]}
+                                    for n, row in by_n.items() if met_[c][n][1] > 0}
+                                for c, by_n in goods_met.items()}
         for stratum, b in baskets.items():
             resident_share = (getattr(self, "market_resident_share", None) or {}).get(stratum, self.residents_share(stratum))
             fill_rates:    List[float]        = []

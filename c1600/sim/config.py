@@ -2255,6 +2255,7 @@ BRIEFING_MAX_RECORDS: int = 3   # other lines of one kind: contraband landings, 
 BRIEFING_MAX_NAMES:   int = 6   # names in one line: gremio members, breaches, a motion's supporters,
                                 # Cabildo candidates, ayes and nays, kin, children; the Governor's donors and waiting list
 BRIEFING_MAX_NEEDS:   int = 2   # the town's needs one good meets, in its Need line (N5; only with NEEDS_DEMAND on)
+BRIEFING_MAX_NEED_LINES: int = 2   # Need lines in one briefing, one a good, the house's first buildings (N5, QA F1: the bound reaches it)
 
 # ── Intel and lies (intel.py; docs/core/INTEL_AND_LIES.md) ──
 INTEL_REVEAL_TURNS:     int   = 3      # turns before a recipient is shown what the books held when it was told

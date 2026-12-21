@@ -6,7 +6,6 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspa
 import pytest
 from c1600.sim import config
 from c1600.sim.engine import SimEngine
-from c1600.sim.resources import BASE_PRICES
 from c1600.systems import needs
 
 
@@ -15,18 +14,40 @@ def test_the_goods_that_met_a_need_add_up_to_the_need_met(monkeypatch):
     e = SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")
     for _ in range(6):
         e.run_turn()
-    t = e.town
     goods: dict = {}
-    met_ = needs.met(t, goods)
+    met_ = needs.met(e.town, goods)
     checked = 0
     for c, row in met_.items():
         for n, (m, _u) in row.items():
-            wbar = needs.mean_weight(c, n, t.allowed_goods)
-            w = needs.goods_of(n, t.allowed_goods)
-            v = sum(q * BASE_PRICES[g] * w[g] / wbar for g, q in goods.get(c, {}).get(n, {}).items())
-            assert v == pytest.approx(m, rel=1e-9, abs=1e-9), (c, n)
+            assert sum(goods.get(c, {}).get(n, {}).values()) == pytest.approx(m, rel=1e-9, abs=1e-9), (c, n)
             checked += m > 0
     assert checked >= 5
+
+
+def test_the_logged_goods_are_the_ones_that_met_the_most_of_the_need(monkeypatch):
+    """QA F2: the turn log's field, not needs.met's full output: the three goods that met the most of the need, by
+    the need's measure (not by units), as parts of the usual amount; with three goods or fewer they add up to it."""
+    monkeypatch.setattr(config, "NEEDS_DEMAND", True)
+    e = SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")
+    for _ in range(6):
+        tw = e.run_turn()["town"]
+    t = e.town
+    goods: dict = {}
+    met_ = needs.met(t, goods)
+    whole = 0
+    for c, by_need in tw["needs_goods"].items():
+        for n, logged in by_need.items():
+            u = met_[c][n][1]
+            full = sorted(goods[c][n].items(), key=lambda kv: -kv[1])
+            assert list(logged) == [g for g, _ in full[:3]], (c, n)
+            for g, v in full[:3]:
+                assert logged[g] == pytest.approx(v / u, abs=6e-4)
+            if len(full) <= 3:
+                assert sum(logged.values()) == pytest.approx(met_[c][n][0] / u, abs=2e-3)
+                if tw["needs_met"][c][n] < 1:
+                    assert sum(logged.values()) == pytest.approx(tw["needs_met"][c][n], abs=3e-3)
+                    whole += 1
+    assert whole >= 3
 
 
 def test_the_turn_log_carries_the_goods_that_met_each_need(monkeypatch):
