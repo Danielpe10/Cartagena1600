@@ -1104,6 +1104,7 @@ function buildTower(p, H) {                                         // the torre
   box(x0, top, z0, x1, top + B, z1, P.cordon); crenels(x0, z0, x1, z1, top + B, B, P.stone);
 }
 function buildGate(p, H, rule = {}) {                               // a city gate: the wall, a round-headed way through it with its doors, merlons; a tower either side and a bell between, if the rule says
+  p = gateSpan(p);                                                  // on the wall's line: across the whole wall
   const P = VOX.props.bastion, L = lay(p, 0.02), top = snapB(H * 0.6), m = L.L / 2, aw = Math.min(2 * B, L.L / 4), ah = snapB(top * 0.62);
   L.put(0, B * 0.5, L.L, L.W - B * 0.5, 0, top, P.stone); L.put(0, 0, L.L, L.W, 0, B, P.stone, -0.04);
   for (const [v0, v1] of [[L.W - B * 0.5, L.W - B * 0.5 + 0.03], [B * 0.5 - 0.03, B * 0.5]]) {   // the arch: the opening narrows in three steps to its crown
@@ -1205,6 +1206,21 @@ function bastionOnLine(p) {
   }
   return null;
 }
+function gateSpan(p) {                                            // a gatehouse beside the wall's line (its edge on it, as the map lays them) stands across the whole wall: its footprint carried over the line by the wall's half thickness, so the wall ends at its sides (Daniel, 2026-12-21: the gap either side of the harbour gate)
+  if (!(VOX.props.bastion || {}).line || !(MAP.walls || []).length) return p;
+  const half = wallSection().half;
+  for (const R of wallRings()) for (let i = 0; i < R.n; i++) {
+    const a = R.pt[i], b = R.pt[(i + 1) % R.n];
+    for (const [ax, c, w, r, d] of [[0, 'c', 'w', 'r', 'd'], [1, 'r', 'd', 'c', 'w']]) {
+      if (Math.abs(a[ax] - b[ax]) > 1e-6) continue;               // a side running along the other axis
+      const x = a[ax], lo = Math.min(a[1 - ax], b[1 - ax]), hi = Math.max(a[1 - ax], b[1 - ax]);
+      if (p[r] + p[d] <= lo || p[r] >= hi) continue;
+      if (Math.abs(p[c] - x) < 0.05) return Object.assign({}, p, { [c]: x - half, [w]: p[w] + half });
+      if (Math.abs(p[c] + p[w] - x) < 0.05) return Object.assign({}, p, { [w]: p[w] + half });
+    }
+  }
+  return p;
+}
 function wallLineGeometry() {
   const polys = MAP.walls || [], runsAll = MAP.wall_runs, S = wallSection(), P = S.P, { nc, s, cols } = S;
   if (!polys.length) return null;
@@ -1212,7 +1228,7 @@ function wallLineGeometry() {
   for (const p of MAP.placements || []) {
     const sh = ruleFor(p.sprite).shape; if (!WALL_KEEP.has(sh)) continue;
     const bl = sh === 'bastion' && bastionOnLine(p);
-    if (bl) onLine.set(bl.ring + ':' + bl.vertex, bl); else keep.push(p);
+    if (bl) onLine.set(bl.ring + ':' + bl.vertex, bl); else keep.push(sh === 'gate' ? gateSpan(p) : p);
   }
   const pos = [], nor = [], col = [], grn = [], c3 = new THREE.Color(), gStone = grainOf(P.stone);
   const put = (vs, n, hex, tone, g) => {                           // a flat polygon, its winding turned to face n
@@ -1261,7 +1277,8 @@ function wallLineGeometry() {
       const bi = onLine.get(pi + ':' + i), bj = onLine.get(pi + ':' + j);
       if (bi) { cut(0, bi.g / len); flush.push(bi.g / len); }
       if (bj) { cut(1 - bj.g / len, 1); flush.push(1 - bj.g / len); }
-      for (const gt of MAP.gates || []) {                            // a gate: the way through, as the 2D view leaves it (a gatehouse's footprint only touches the line)
+      for (const gt of MAP.gates || []) {                            // a gate with no gatehouse (the 1586 start's are empty ground): the way through, as the 2D view leaves it
+        if (keep.some(k => gt[0] + 0.5 > k.c && gt[0] + 0.5 < k.c + k.w && gt[1] + 0.5 > k.r && gt[1] + 0.5 < k.r + k.d)) continue;   // a gatehouse stands there: the wall stops at its sides
         const gx = gt[0] + 0.5 - a[0], gz = gt[1] + 0.5 - a[1], along = gx * dx + gz * dz;
         if (Math.abs(gx * dz - gz * dx) < gr && along > -gh && along < len + gh) cut((along - gh) / len, (along + gh) / len);
       }
