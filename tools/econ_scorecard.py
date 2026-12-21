@@ -51,7 +51,7 @@ def one(seed: int, turns: int, start: str, scenario: str, sets: str = "") -> dic
         pinned = set()
         unexpl = 0.0
         happy, cls = [], {c: [] for c in CLASSES}
-        basic, food = [], {c: [] for c in CLASSES}            # N3: needs met, with NEEDS_DEMAND on
+        basic, food = [], {c: [] for c in CLASSES}            # N3: needs met
         asked_val = spent = 0.0
         want = {g: 0.0 for g in STAPLES}
         got = {g: 0.0 for g in STAPLES}

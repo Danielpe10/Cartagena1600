@@ -2043,11 +2043,6 @@
     ],
     "exceptions": [
       {
-        "from": "c1600.sim.engine",
-        "to": "c1600.server.export_html",
-        "why": "SimEngine.write_html builds the HTML report; it belongs in the view layer (phase 2)"
-      },
-      {
         "from": "c1600.systems.muralla",
         "to": "c1600.orders.agent_actions",
         "why": "the wall's auction reads the BID orders the houses gave"
@@ -2067,13 +2062,12 @@
       "orders -> world": 20,
       "run -> foundations": 7,
       "run -> orders": 2,
-      "run -> view": 1,
       "run -> world": 42,
       "view -> brain": 2,
-      "view -> foundations": 14,
+      "view -> foundations": 12,
       "view -> orders": 3,
       "view -> run": 2,
-      "view -> world": 5,
+      "view -> world": 4,
       "world -> foundations": 75,
       "world -> orders": 2
     },
@@ -2250,11 +2244,6 @@
           "file": "c1600/server/__init__.py",
           "layer": "view",
           "about": "See c1600/__init__.py and docs/project/STRUCTURE.md."
-        },
-        "c1600.server.export_html": {
-          "file": "c1600/server/export_html.py",
-          "layer": "view",
-          "about": "c1600/server/export_html.py  --  Cartagena | HTML Report Generator"
         },
         "c1600.server.play_server": {
           "file": "c1600/server/play_server.py",

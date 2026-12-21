@@ -10,7 +10,6 @@ from c1600.systems import needs
 
 
 def test_the_goods_that_met_a_need_add_up_to_the_need_met(monkeypatch):
-    monkeypatch.setattr(config, "NEEDS_DEMAND", True)
     e = SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")
     for _ in range(6):
         e.run_turn()
@@ -29,7 +28,6 @@ def test_the_logged_goods_are_the_ones_that_met_the_most_of_the_need(monkeypatch
     the need's measure (not by units), as parts of the usual amount; with three goods or fewer they add up to the
     same turn's needs_met. QA R2-2: needs.met is caught as the turn calls it, so later steps of the turn cannot move
     what the test compares; every turn of twenty is checked."""
-    monkeypatch.setattr(config, "NEEDS_DEMAND", True)
     real, caught = needs.met, {}
 
     def spy(town, goods_out=None):
@@ -58,7 +56,6 @@ def test_the_logged_goods_are_the_ones_that_met_the_most_of_the_need(monkeypatch
 
 
 def test_the_turn_log_carries_the_goods_that_met_each_need(monkeypatch):
-    monkeypatch.setattr(config, "NEEDS_DEMAND", True)
     e = SimEngine(seed=42, verbose=False, scenario="cartagena_1600")
     for _ in range(4):
         tl = e.run_turn()
@@ -70,10 +67,3 @@ def test_the_turn_log_carries_the_goods_that_met_each_need(monkeypatch):
             assert set(goods) <= set(needs.goods_of(n, e.town.allowed_goods))
             assert list(goods.values()) == sorted(goods.values(), reverse=True)     # the largest first
     assert "needs" in tw and "needs_met" in tw
-
-
-def test_off_the_turn_log_has_no_needs(monkeypatch):
-    monkeypatch.setattr(config, "NEEDS_DEMAND", False)
-    e = SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")
-    tw = e.run_turn()["town"]
-    assert not {"needs", "needs_met", "needs_goods"} & set(tw)

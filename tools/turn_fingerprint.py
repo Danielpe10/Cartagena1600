@@ -2,9 +2,8 @@
 """The proof that a change to the engine moved code and changed nothing (docs/project/PARTITION_PLAN.md, phase 5).
 
 Runs a set of worlds and records, for every turn, a hash of the whole turn log, and at the end a hash of the
-saved world (its body: the header carries a hash of the code, which any edit changes) and of the end-of-run report
-(build_html, c1600/server/export_html.py). Record it on the commit before the change, run it again after: the same
-hashes, turn for turn, mean the change is a pure move (ruling C20: a pure move needs no c16-qa note). The golden run alone is not enough
+saved world (its body: the header carries a hash of the code, which any edit changes). Record it on the commit before
+the change, run it again after: the same hashes, turn for turn, mean the change is a pure move (ruling C20: a pure move needs no c16-qa note). The golden run alone is not enough
 for this: it keeps headline figures, not every key of every turn, and only one world.
 
     python tools/turn_fingerprint.py --write before        # on the commit before the change
@@ -37,8 +36,8 @@ WORLDS = {
     "1586_s1700":  (1700, 40, "cartagena_1600", {"START_1586_THIRDS": True}, ()),
     "1586_s7":     (7, 40, "cartagena_1600", {"START_1586_THIRDS": True}, ()),
     "default_s1700": (1700, 30, "default", {}, ()),
-    "switches_on": (1700, 40, "cartagena_1600", {"NEEDS_DEMAND": True, "RULE_FOUND_ON": True, "SKILLS_ENABLED": True,
-                                                 "SUBST_AFTER_ALL": True, "START_1586_THIRDS": True,
+    "switches_on": (1700, 40, "cartagena_1600", {"RULE_FOUND_ON": True, "SKILLS_ENABLED": True,
+                                                 "START_1586_THIRDS": True,
                                                  "START_1586_SAME_FOR_ALL": True}, ()),
     "player":      (1700, 30, "cartagena_1600", {}, ("player",)),
     "prologue":    (1700, 10, "cartagena_1600", {}, ("prologue",)),   # the prologue is ten turns long
@@ -73,13 +72,7 @@ with golden.clean_room():
         world = e.save(path)["body_sha1"][:16]   # the world, not the header: it names the code's own hash
     finally:
         os.remove(path)
-    try:                                    # the report: needs matplotlib for its Caribbean map
-        from c1600.server.export_html import build_html
-        page = build_html(log=e.log, agents=e.agents, market=e.market, town=e.town, governor=e.governor)
-        report = hashlib.sha256(page.encode("utf-8")).hexdigest()[:16]
-    except ImportError as exc:
-        report = "unavailable: %s" % exc
-print(json.dumps({"turns": turns, "world": world, "report": report}))
+print(json.dumps({"turns": turns, "world": world}))
 '''
 
 
@@ -114,10 +107,6 @@ def compare(got: dict, want: dict) -> list:
             out.append("%s: %d turns against %d" % (name, len(g["turns"]), len(w["turns"])))
         elif g["world"] != w["world"]:
             out.append("%s: every turn log is the same, the saved world is not" % name)
-        elif str(g.get("report")).startswith("unavailable") or str(w.get("report")).startswith("unavailable"):
-            out.append("%s: the report could not be built (%s)" % (name, g.get("report") or w.get("report")))
-        elif g.get("report") != w.get("report"):
-            out.append("%s: the world is the same, its report is not" % name)
     return out
 
 
@@ -146,7 +135,7 @@ def main(argv=None) -> int:
     for d in diffs:
         print("DIFFERS  " + d)
     if not diffs:
-        print("the same: %d worlds, %d turns, every saved world and every report" % (len(got), sum(len(v["turns"]) for v in got.values())))
+        print("the same: %d worlds, %d turns and every saved world" % (len(got), sum(len(v["turns"]) for v in got.values())))
     return 1 if diffs else 0
 
 

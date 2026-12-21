@@ -41,7 +41,8 @@ Switches are in `c1600/sim/config.py` unless named; each default below was read 
 |---|---|---|
 | Demand judged at each offer's price (E7) | `DEMAND_AT_OFFER_PRICE` (True) | `docs/agents/AGENT_SYSTEM_DESIGN.md` §24 |
 | Each class buys from its own purse (E39) | `CLASS_PURSES` (True) | `docs/archive/ECONOMY_REVIEW_2026-12-09.md` §9 |
-| Substitution; staple works make 1.5 a hand (E37) | `SUBSTITUTES`, `SUBST_DEPTH` (2), `STAPLE_LABOUR_MULT` | `docs/archive/ECONOMY_REVIEW_2026-12-09.md` §4-5 |
+| The needs are the town's demand (E40; on since N6, E77; the old tables and the switch retired, E78) | no switch; `NEEDS_FILL_ORDER`, `NEEDS_OTHER`, `OFFER_ELASTICITY` | `docs/core/NEEDS_DESIGN.md` |
+| Staple works make 1.5 a hand (E37; the substitution chain beside it retired in N6, E78) | `STAPLE_LABOUR_MULT` | `docs/archive/ECONOMY_REVIEW_2026-12-09.md` §4-5 |
 | Licences: the order `FOUND` (E38) | `LICENCES_ON` (True) | `docs/core/ECONOMY_JOURNAL.md`, 2026-12-10 |
 | Named money flows, open economy (E2) | no switch | `docs/archive/ECON_REVIEW_FINDINGS_2026-12-01.md` |
 | The situado through the treasury (E8) | `SITUADO_VIA_TREASURY` (True) | `docs/agents/AGENT_SYSTEM_DESIGN.md` §26 |
@@ -85,10 +86,8 @@ Switches are in `c1600/sim/config.py` unless named; each default below was read 
 
 | System | Switch (default) | Described in |
 |---|---|---|
-| Needs satisfied by goods, steps N1 to N5; on since N6 (E40, 2026-12-21) | `NEEDS_DEMAND` (True) | `docs/core/NEEDS_DESIGN.md` |
 | Rule houses found businesses | `RULE_FOUND_ON` (False) | `docs/core/ECONOMY_JOURNAL.md`, 2026-12-10 |
 | Skill of the hands (open question O1) | `SKILLS_ENABLED` (False) | `docs/project/DECISIONS.md` O1 |
-| Substitutes bought after the luxuries | `SUBST_AFTER_ALL` (False) | `docs/archive/ECONOMY_REVIEW_2026-12-09.md` §5 |
 | The 1586 start by thirds (E23) | `START_1586_THIRDS` (False); set by `--start 1586` and by the scorecard | `docs/core/REBUILDING_SYSTEM.md` §3 |
 | One purse and one ransom share for every house | `START_1586_SAME_FOR_ALL` (False) | `docs/world/PROLOGUE_1585.md` §6-7 |
 | The prologue of 1585 (P1, P3) | `SimEngine(prologue=True)`; no host opens one (ruling N1) | `docs/world/PROLOGUE_1585.md` |
@@ -105,7 +104,7 @@ Switches are in `c1600/sim/config.py` unless named; each default below was read 
 | **Two targets fail on every build, with no owner:** households' spending against what they ask (0.352 on 2026-12-21, target 0.6); hands at work against room (0.462, target 0.6) | `docs/core/ECONOMY_JOURNAL.md`, scoreboard and 2026-12-21 |
 | **The middle class's money sits unspent** under class purses; the goods it wants are short | `docs/core/ECONOMY_JOURNAL.md`, 2026-12-09; `docs/core/NEEDS_DESIGN.md` N4 |
 | **Housing capacity.** The root `CLAUDE.md` called it a stub until 2026-12-21 (`docs/archive/BALANCE_DIAGNOSIS_2026-12.md`). In the code the Governor's housing tiers wait for timber, brick, stone, lime and tile in the royal depot, and are then built at once, not as a work (E27). Not measured | `docs/archive/BALANCE_DIAGNOSIS_2026-12.md`; `c1600/systems/governor.py`; `docs/project/DECISIONS.md` E21, E27 |
-| **The needs are on** since N6 (E77). The old tables still give the goods no need of a class covers and the fill order, and the old substitution chain stays for the switch off; retiring them is next. The poor get 0.59 of their basic food; the growth bar does not bind (the city reaches 25,000 on four seeds of six) | `docs/core/ECONOMY_JOURNAL.md`, 2026-12-21 (N6) |
+| **The needs are the town's demand** since N6 (E77); the old tables are retired (E78). The poor get 0.59 of their basic food; the growth bar does not bind (the city reaches 25,000 on four seeds of six) | `docs/core/ECONOMY_JOURNAL.md`, 2026-12-21 (N6) |
 | **Rule founding stays off:** entry into staples fails houses; waiting for Daniel | `docs/core/ECONOMY_JOURNAL.md`, 2026-12-10 (licences) |
 | **Licences, not built:** a model Governor's own say, revocation to the Crown, the player's licence | `docs/project/DECISIONS.md` E38 |
 | **Water:** the builder's defaults (one cistern a house; a player's cistern keeps the 25% draw) | `docs/project/DECISIONS.md` E49 |
@@ -121,7 +120,7 @@ No one document orders all of these. Items 1 and 2 come from the newest journal 
 
 1. **Demand for building materials:** built 2026-12-21 (E72-E74: dwellings wear, shops, a longer wall with repairs). Left: the questions above.
 2. **The plantations:** built 2026-12-21 (E68-E70: hiring sees the stock in the bodegas, a bodega keeps what it seizes, the fleet's return cargo). Left: the questions above.
-3. **Needs, N6, the rest** (the switch on 2026-12-21, E77): retire `SUBSTITUTES`, `STRATA_DIRECT_DEMAND`, `ERA_STANDIN_DEMAND` and the per-good elasticities, moving the goods no need covers into the needs or a small table of their own (`docs/core/NEEDS_DESIGN.md` §5).
+3. **Needs, N6:** done 2026-12-21 (the switch on, E77; the old tables and the switch retired, E78). Left: the questions above (the poor's food and the growth bar; the works whose buyers come in bursts).
 4. **Left from the 2026-12-10 list:** grain, staples by sea, investment of idle profit. The tasa and the obligado on that list are built (`docs/archive/HANDOFF_2026-12-10_economy.md` §5).
 5. **The licence pieces not built** (`docs/project/DECISIONS.md` E38).
 6. **Cut `run_turn` into named phases**, a few at a time, each a pure move proved by `tools/turn_fingerprint.py` (ruling C20). Started 2026-12-21 (`docs/project/PARTITION_PLAN.md`, phase 5).

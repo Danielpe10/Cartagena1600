@@ -31,7 +31,7 @@ A range of commits or a branch (`git diff <base>..<head>`), and the claims the c
 - `studio/ontology.json` is generated; it is never edited by hand.
 - A briefing stays inside its token budget.
 - A change that moves the golden figures updates `tests/golden/rule_city.json` with a reason in the same change.
-- New work does not grow `engine.run_turn`, `c1600/server/play_server.py` or `export_html.build_html` without saying why.
+- New work does not grow `engine.run_turn` or `c1600/server/play_server.py` without saying why.
 
 ## Status (first line of the note)
 Examples of the guide's one rule for your kind of work.

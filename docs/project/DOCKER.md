@@ -46,7 +46,7 @@ A variable set with `$env:` stays for the rest of that PowerShell window; `Remov
 ## Stop
 
 Press **Ctrl+C** in the window running `docker compose up`, or run `docker compose down` from another window.
-Then **wait for `Partida guardada`** in the log. On a long run, writing the record (world, run.txt, report.html,
+Then **wait for `Partida guardada`** in the log. On a long run, writing the record (world, run.txt,
 summary) can take minutes; Docker waits up to 5 minutes before it kills the server. Do not press Ctrl+C a second
 time: that kills the container at once and the record is not finished (turns.jsonl and world_latest.sav still hold
 the run up to the last turn).

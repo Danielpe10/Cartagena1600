@@ -1,4 +1,4 @@
-"""The convent's book in the run's record: run.txt's final report and report.html's city tab (censos.report; c16-tracer
+"""The convent's book in the run's record: run.txt's final report (censos.report; c16-tracer
 2026-12-17, docs/archive/reviews/2026-12/2026-12-17_c16-tracer_censos-seized-building.md, F4)."""
 import os
 import sys
@@ -85,18 +85,7 @@ def test_run_txt_names_the_convent_and_the_building_it_holds(seized_world, tmp_p
     assert "remate-{}".format(r["remates"][0]["id"]) in final and MILL_HOUSE in final.split("CONVENT")[1]
 
 
-def test_report_html_has_the_convents_card(seized_world):
-    pytest.importorskip("matplotlib")
-    from c1600.server.export_html import build_html
-    e = seized_world
-    r = censos.report(e.log)
-    html = build_html(log=e.log, agents=e.agents, market=e.market, town=e.town, governor=e.governor)
-    card = html.split("Censos del Convento")[1].split("<!-- /page-ciudad -->")[0]
-    assert "remate-{}".format(r["remates"][0]["id"]) in card and MILL_HOUSE in card
-    assert 'id="conventChart"' in card and "const CONVENT_SERIES = [" in html
-
-
-def test_with_censos_off_the_reports_say_so_and_nothing_breaks(monkeypatch, tmp_path):
+def test_with_censos_off_run_txt_says_nothing_of_the_convent(monkeypatch, tmp_path):
     monkeypatch.setattr(config, "CENSOS_ON", False)
     with golden.clean_room():
         e = SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")
@@ -104,21 +93,3 @@ def test_with_censos_off_the_reports_say_so_and_nothing_breaks(monkeypatch, tmp_
         p = tmp_path / "run.txt"
         e.export_txt(str(p))
     assert "CONVENT" not in p.read_text(encoding="utf-8")
-    pytest.importorskip("matplotlib")
-    from c1600.server.export_html import build_html
-    html = build_html(log=e.log, agents=e.agents, market=e.market, town=e.town, governor=e.governor)
-    assert "Sin censos en esta partida." in html and "CONVENT_SERIES" not in html and "conventChart" not in html
-
-
-def test_names_in_the_card_are_escaped():
-    """A house or place name is shown as text in report.html, never read as markup (QA 2026-12-18, F2)."""
-    pytest.importorskip("matplotlib")
-    from c1600.server.export_html import _convent_card
-    odd = "Casa <b>Ruiz</b> & Hijos"
-    c = {"house": odd, "place": "telar", "principal": 90.0, "arrears": 4.0, "arrears_turns": 1}
-    rem = [{"id": 7, "place": "<i>tejar</i>", "from": odd, "floor": 50.0, "closes": 9, "status": "open",
-            "bids": 0, "next_cry": None}]
-    card, script = _convent_card([_book(3, 2900.0, 90.0, None, {"1": c}, rem)])
-    assert "<b>Ruiz</b>" not in card and "<i>tejar</i>" not in card
-    assert card.count("Casa &lt;b&gt;Ruiz&lt;/b&gt; &amp; Hijos") == 2 and "&lt;i&gt;tejar&lt;/i&gt;" in card
-    assert "4 sin pagar" in card and script.startswith("// ")
