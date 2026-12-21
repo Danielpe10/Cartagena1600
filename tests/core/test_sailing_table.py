@@ -25,9 +25,9 @@ def test_a_players_voyage_is_there_and_back():
 
 
 def test_the_game_pages_copy_of_the_ports_agrees():
-    src = open(os.path.join(ROOT, "c1600/server/play_server.py"), encoding="utf-8").read()
+    src = open(os.path.join(ROOT, "static/game.html"), encoding="utf-8").read()      # the game page, since 2026-12-21
     block = src[src.index("const EXPORT_PORTS_JS"):]
-    block = block[:block.index("}};")]
+    block = block[:block.index("\n};")]
     found = {m.group(1): (int(m.group(2)), float(m.group(3)))
-             for m in re.finditer(r"(\w+):\s*\{\{transit:\s*(\d+),\s*mult:\s*([\d.]+)\}\}", block)}
+             for m in re.finditer(r"(\w+):\s*\{transit:\s*(\d+),\s*mult:\s*([\d.]+)\}", block)}
     assert found == {p: (s["transit_turns"], s["price_mult"]) for p, s in config.EXPORT_PORTS.items()}

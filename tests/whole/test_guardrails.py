@@ -54,14 +54,14 @@ def test_holy_office_no_longer_fines_price_fixing():                       # F1
 
 
 def test_retired_enslaved_gauge():                                           # F3
-    for page in ("c1600/server/export_html.py", "c1600/server/play_server.py"):
+    for page in ("c1600/server/export_html.py", "c1600/server/play_server.py", "static/game.html"):
         src = open(os.path.join(ROOT, page), encoding="utf-8").read()
         assert "Palenque" not in src and "_esc_" not in src and "escCalma" not in src, page
         assert "Fuerza Cautiva" not in src and "BENKOS" not in src, page
 
 
 def test_no_gauge_or_rule_is_made_of_people_off_the_payroll():               # E10
-    for page in ("c1600/server/export_html.py", "c1600/server/play_server.py"):
+    for page in ("c1600/server/export_html.py", "c1600/server/play_server.py", "static/game.html"):
         src = open(os.path.join(ROOT, page), encoding="utf-8").read()
         assert "trabCalma" not in src and "_trab_calma" not in src, page
         assert "Desempleo" not in src and "sin trabajo" not in src, page
