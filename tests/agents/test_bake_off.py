@@ -141,6 +141,21 @@ def test_a_sheet_carries_no_folder_of_this_machine(tmp_path):
     assert cmd[cmd.index("--out") + 1] == "scriptoutputs/bakeoff_x/haiku"
 
 
+def test_a_finished_folder_is_told_where_its_record_goes(tmp_path):
+    """Ruling C16: a bake-off's folder is a record, kept in the sibling repository at the path it has in the game."""
+    folder = os.path.join(ROOT, "scriptoutputs", "bakeoff_x")
+    there = tmp_path / "Cartagena1600-records"
+    missing = bake_off.records_note(folder, records=str(there))
+    assert "records folder not found (../Cartagena1600-records)" in missing and "scriptoutputs/bakeoff_x" in missing
+    there.mkdir()
+    found = bake_off.records_note(folder, records=str(there))
+    assert "cp -r scriptoutputs/bakeoff_x ../Cartagena1600-records/scriptoutputs/" in found and "git push" in found
+    assert 'git commit -m "bake-off bakeoff_x"' in found
+    for text in (missing, found):
+        assert str(tmp_path) not in text and ROOT not in text, "it names no folder of this machine"
+    assert os.path.dirname(bake_off.RECORDS) == os.path.dirname(ROOT), "the records sit next to the game"
+
+
 def _openai_answer(stop):
     return {"model": "m", "choices": [{"finish_reason": stop, "message": {"content": ' {"say": "x"} '}}],
             "usage": {"prompt_tokens": 10, "completion_tokens": 4}}

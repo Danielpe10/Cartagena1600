@@ -11,11 +11,14 @@
    The page calls:
      Ambience.start(vol)                 begin (browsers allow sound only after a click or key; OBS needs none)
      Ambience.toggle()                   mute / unmute
-     Ambience.setMood({wind, rain, night, dawn, music, harbour, market, harbourPan, marketPan})
+     Ambience.setMood({wind, rain, night, dawn, music, harbour, market, harbourPan, marketPan, salute, salutePan})
                                          wind, rain 0..1; night/dawn: true/false; music: a song is playing;
                                          harbour, market: how near the camera is to each, 0..1 (left out with fx=0);
-                                         harbourPan, marketPan: on which side of the picture each lies, -1..1
-     Ambience.salute()                   a ship come home fires its guns (in the next quiet, never over a song)
+                                         harbourPan, marketPan: on which side of the picture each lies, -1..1;
+                                         salute, salutePan: the same for the ship that fires the salute (the 3D
+                                         page's, 2026-12-17); null or left out: the salute is the harbour's
+     Ambience.salute()                   a ship come home fires its guns (in the next quiet, never over a song; no short
+                                         sound starts while it waits); Ambience.salute(false) withdraws one not yet fired
      Ambience.onSound = fn(kind, inSeconds, length, place)   set by the page: told of each short sound (its sound map)
      Ambience.state()                    'off' | 'waiting' | 'on' | 'muted'
    For checks: Ambience.hear('salute' | 'creak') plays one now; Ambience.look() shows the mood and what is due.
@@ -23,7 +26,7 @@
 (function () {
   'use strict';
   let ctx = null, master = null, seaGain = null, waveBus = null, fxBus = null, windGain = null, windBand = null, rainGain = null, bed = null, dip = null, lastWind = -1, lastRain = 0, timer = null, muted = false, volume = 0.6;
-  const mood = { night: false, dawn: false, music: false, harbour: 0, market: 0 };
+  const mood = { night: false, dawn: false, music: false, harbour: 0, market: 0, salute: null, salutePan: null };
 
   // Levels raised about 5 dB on 2026-12-15: measured live in the laptop band they sat 5-12 dB under the songs.
   // One-shot sounds: files, how often (seconds between, a range), how loud, how long a piece of the file to play
@@ -233,8 +236,9 @@
   }
 
   function guns(at, trial) {                                  // a salute: three guns 2.6 s apart; then quiet
-    const pan = ctx.createStereoPanner(); pan.pan.value = clampPan(0.85 * (mood.harbourPan || 0)); pan.connect(fxBus);   // from the bay
-    const lvl = 0.9 * (0.5 + 0.5 * mood.harbour);
+    const at_ = mood.salutePan !== null, sp = at_ ? mood.salutePan : mood.harbourPan || 0, sn = at_ && mood.salute !== null ? mood.salute : mood.harbour;
+    const pan = ctx.createStereoPanner(); pan.pan.value = clampPan(0.85 * sp); pan.connect(fxBus);   // from the bay, or from the ship herself where the page says where she is
+    const lvl = 0.9 * (0.5 + 0.5 * sn);
     hush(at, SALUTE_LEN); told('salute', at, SALUTE_LEN, 'harbour');
     for (let k = 0; k < 3; k++) boom(at + k * 2.6, lvl, pan);
     if (trial) return;                                        // Ambience.hear: heard now, the real salutes' timing untouched
@@ -256,7 +260,7 @@
     if (nextWave < now) nextWave = now + 0.5;                 // a tab whose timers were held back starts from now
     while (nextWave < ahead) { wave(nextWave); nextWave += rand(5, 10); }
     for (const k in KINDS) {
-      if (nextAt[k] > ahead) continue;
+      if (nextAt[k] > ahead || saluteAsk >= 0) continue;        // a salute asked for has the next quiet: no short sound starts ahead of it (studio QA, 2026-12-17)
       const at = Math.max(nextAt[k], now + 0.1, quietUntil);
       if (at > ahead) continue;                                 // another sound still has the floor: wait for it
       const p = KINDS[k].when(mood) ? pick(k) : null;
@@ -297,6 +301,8 @@
         if (Math.abs(r - lastRain) > 0.02 || (r === 0 && lastRain > 0)) { lastRain = r; rainGain.gain.setTargetAtTime(0.11 * r, ctx.currentTime, 0.8); }
       }
       for (const k of ['harbourPan', 'marketPan']) if (k in m) mood[k] = Math.max(-1, Math.min(1, +m[k] || 0));
+      if ('salutePan' in m) mood.salutePan = m.salutePan === null || m.salutePan === undefined ? null : Math.max(-1, Math.min(1, +m.salutePan || 0));
+      if ('salute' in m) mood.salute = m.salute === null || m.salute === undefined ? null : Math.max(0, Math.min(1, +m.salute || 0));
       const first = !placed && ('harbour' in m || 'market' in m);
       if (first) placed = true;                                // from now on the one-shots follow the places
       for (const k of ['harbour', 'market']) if (k in m) {
@@ -317,7 +323,8 @@
           bed.gain.setTargetAtTime(mood.music ? 0.15 : 1, ctx.currentTime, mood.music ? 1.2 : 2.5);
       }
     },
-    salute() {                                                 // three guns, in the next clear quiet (pump), never over a song
+    salute(go) {                                               // three guns, in the next clear quiet (pump), never over a song; salute(false): an ask not yet fired is withdrawn (her ship is going out)
+      if (go === false) { const was = saluteAsk >= 0; saluteAsk = -1; return was; }
       if (!ctx || ctx.state !== 'running' || !white) return false;
       const now = ctx.currentTime;
       if (saluteAsk >= 0 || now - lastSalute < SALUTE_EVERY) return false;
@@ -333,7 +340,7 @@
       return true;
     },
     loaded() { return Object.keys(bufs).length; },
-    look() { return ctx && { mood: Object.assign({}, mood), next: Object.fromEntries(Object.keys(nextAt).map(k => [k, +(nextAt[k] - ctx.currentTime).toFixed(1)])), quiet: +(quietUntil - ctx.currentTime).toFixed(1), salute: { waiting: saluteAsk >= 0, last: +(lastSalute - ctx.currentTime).toFixed(1) } }; },   // for the page's checks
+    look() { return ctx && { t: +ctx.currentTime.toFixed(2), mood: Object.assign({}, mood), next: Object.fromEntries(Object.keys(nextAt).map(k => [k, +(nextAt[k] - ctx.currentTime).toFixed(1)])), quiet: +(quietUntil - ctx.currentTime).toFixed(1), salute: { waiting: saluteAsk >= 0, last: +(lastSalute - ctx.currentTime).toFixed(1) } }; },   // for the page's checks
     state() { return !ctx ? 'off' : muted ? 'muted' : ctx.state === 'running' ? 'on' : 'waiting'; },
   };
 })();

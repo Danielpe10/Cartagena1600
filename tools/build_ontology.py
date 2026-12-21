@@ -7,7 +7,7 @@ the code it names in "defined_in", then run
     python tools/build_ontology.py            # rewrite studio/ontology.json
     python tools/build_ontology.py --check    # exit 1 if the file is out of date
 
-tests/whole/test_sim.py runs the check and the cross-file consistency rules, so the
+tests/whole/test_ontology.py runs the check and the cross-file consistency rules, so the
 vocabulary cannot drift between the simulation, the agent brain and the studio.
 
 Spanish label policy: `label_es` is the game UI's name (play_server.GOOD_NAMES),
@@ -476,7 +476,7 @@ def code_layout():
         "outside_the_package": {
             "play_server.py": "the root's one module: runs c1600/server/play_server.py as the program",
             "runs/main.py": "the old console entry point",
-            "tools/": "scripts people run; never imported by the game",
+            "tools/": "scripts people run; the game imports none, except tools/art/ashes.py (two spectator routes) and tools/maps/build_map.py (real_map.py)",
             "tests/": "pytest; tests/golden/ the golden run",
             "static/": "what the browser loads (served from the repository root)",
             "studio/": "the art studio: the world's look as data, maps, this file",

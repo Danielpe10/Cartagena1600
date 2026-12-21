@@ -33,7 +33,7 @@ import zlib
 from collections import deque
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
-from flask import Blueprint, abort, jsonify, request, send_file, send_from_directory
+from flask import Blueprint, abort, current_app, jsonify, request, send_file, send_from_directory
 
 from c1600.orders import agent_actions
 from c1600.map import city_map
@@ -302,7 +302,31 @@ def _errands(tl: dict) -> Dict[str, Tuple[str, Coord, str]]:
 # ---------------------------------------------------------------------------
 
 # Engine pseudo-parties, as the audience should read them
-_PARTY = {"TOWN": "la ciudad", "MERCADO": "el mercado", "ENDOWMENT": "la subsistencia", "CROWN": "la Corona"}
+_PARTY = {"TOWN": "la ciudad", "MERCADO": "el mercado", "ENDOWMENT": "la subsistencia", "CROWN": "la Corona",
+          "CORONA": "la Corona", "EXTERIOR": "el exterior", "CAMPO": "el campo",    # the ledger's outside accounts (studio QA, 2026-12-17: "CORONA" reached the deals)
+          "IMPORT": "la importación", "STOCK": "su almacén", "FLOTA": "la flota",    # the market's imports, a house's own store (engine, the bodega's paper),
+          "AGUADORES": "los aguadores"}                                               # and the ships' water (agua.py) (c16-qa, 2026-12-19: "IMPORT" reached the deals)
+_GOOD_RE = None
+
+
+def _goods_es(text):
+    """Raw good ids left in a line for viewers (molasses, cut_timber) put in Spanish, and the log's "@" as "a".
+    The ticker and the cards' refused orders carried them (studio QA, 2026-12-17)."""
+    global _GOOD_RE
+    if not isinstance(text, str) or not text:
+        return text
+    import re
+    if _GOOD_RE is None:
+        keys = sorted(cerebro.GOOD_ES, key=len, reverse=True)
+        _GOOD_RE = re.compile(r"\b(del |de )?(" + "|".join(map(re.escape, keys)) + r")\b")
+    # "del tools" would become "del herramientas" (the pirates' line, fleet.py: c16-qa, 2026-12-19): "de" before a good
+    text = _GOOD_RE.sub(lambda m: ("de " if m.group(1) else "") + cerebro.GOOD_ES[m.group(2)], text)
+    return re.sub(r"\s@\s", " a ", text)
+
+
+def _thoughts_es(ts):
+    """The thoughts as the cards show them: a refused order's reason with its goods in Spanish."""
+    return [dict(t, action_result=_goods_es(t.get("action_result"))) if isinstance(t, dict) else t for t in ts]
 
 
 def no_building(a: dict) -> bool:
@@ -340,13 +364,22 @@ def _clip(text: str, n: int = TICKER_CHARS) -> str:
 
 
 def _event_line(e: dict) -> str:
+    """One ticker line for a world event, in Spanish, with no raw good id left in it, cut to the ticker's length
+    after the goods are named (a Spanish name is longer than its id: c16-qa, 2026-12-19)."""
+    line, cut = _event_line_raw(e)
+    line = _goods_es(line)
+    return _clip(line) if cut else line
+
+
+def _event_line_raw(e: dict) -> Tuple[str, bool]:
     """One ticker line for a world event, in Spanish.  The simulation writes its events in English and with raw
-    ids; the wording for viewers lives in studio/world.json ('events'), and what is not there is cleaned up."""
+    ids; the wording for viewers lives in studio/world.json ('events'), and what is not there is cleaned up.
+    Returns the line and whether it is to be cut to the ticker's length (once its goods are in Spanish)."""
     import re
     name, desc = str(e.get("name", "")), str(e.get("description", ""))
     known = (_WORLD.get("events") or {}).get(name)
     if known:
-        return known
+        return known, False
     def qty(m):
         n = float(m.group(1))
         return "{} de {}".format(int(n) if n == int(n) else round(n, 1),
@@ -356,21 +389,21 @@ def _event_line(e: dict) -> str:
     if re.fullmatch(r"[A-Z][A-Z0-9_]+", name):                # a raw event id: the description speaks for itself
         name = ""
     desc = re.sub(r"\s*\[[^\]]*\]", "", desc)                 # developer figures in square brackets
-    desc = re.sub(r"\s*\((?:stock=|llega )[^)]*\)", "", desc)
+    desc = re.sub(r"\s*\((?:stock=|llega |costo )[^)]*\)", "", desc)   # bookkeeping: "(costo ..., llega vuelta ..., spread 36%)" reached the ticker (studio QA)
     grew = re.match(r"Population grew \+?(-?\d+) to ([\d,.]+)", desc)
     if grew:                                                   # the simulation's own English lines
-        return "La ciudad crece: ya son {} vecinos.".format(grew.group(2).replace(",", "."))
+        return "La ciudad crece: ya son {} vecinos.".format(grew.group(2).replace(",", ".")), False
     if desc.startswith("Growth stalled"):
-        return "La ciudad no crece: el contento está bajo."
+        return "La ciudad no crece: el contento está bajo.", False
     desc = re.sub(r",?\s*tasa=[^)\]]*", "", desc)
     for raw, said in (("portobelo/havana", "Portobelo y La Habana"), ("portobelo", "Portobelo"), ("havana", "La Habana"),
-                      ("veracruz", "Veracruz"), ("sevilla", "Sevilla")):          # the fleets' route ids
+                      ("veracruz", "Veracruz"), ("sevilla", "Sevilla"), ("maracaibo", "Maracaibo")):          # the fleets' route ids
         desc = re.sub(r"\b%s\b" % raw, said, desc)
     desc = re.sub(r"^(Retorno flete|Reabastecimiento \(flete\)|Reabastecimiento)\s*:\s*", "", desc)   # the log's own labels
     desc = re.sub(r"\s*\(valor[^)]*\)?.*$", "", desc).rstrip(" ,;")                                     # and its bookkeeping
     if name in ("Importación", "Exportación"):
-        return _clip(desc)
-    return _clip("{}: {}".format(name, desc)) if name else _clip(desc)
+        return desc, True
+    return ("{}: {}".format(name, desc) if name else desc), True
 
 
 def _empty_state() -> dict:
@@ -535,7 +568,7 @@ def _build_state(tl: dict, since: int) -> dict:
         "crowd": _crowd(tl, getattr(_get_sim(), "log", None) or [tl]),
         "weather": _weather(int(tl.get("turn", 0) or 0), getattr(_get_sim(), "seed", None)),
         **_ashes_state(),
-        "thoughts": brain().thoughts_since(since),
+        "thoughts": _thoughts_es(brain().thoughts_since(since)),
         "brain": brain().status(),
     }
 
@@ -567,6 +600,37 @@ def spectate_voxels():
         resp = jsonify(json.load(f))
     resp.headers["Cache-Control"] = "no-store"
     return resp
+
+
+@bp.route("/api/spectate/stages")
+def spectate_stages():
+    """For the 3D view: which drawn family a building takes in each stage of the 1586 layer, as the stage pictures
+    of /spectate do (spectate_stage_sprite): burnt -> the scorched house of its family, in ruins -> the ruin of its
+    family, going up -> its drawn works, else its plain shell. A building with no family is not listed and stays
+    as it is. Read-only; the tables are tools/art/ashes.py's, so the two views cannot drift apart."""
+    try:
+        art = os.path.join(_ROOT, "tools", "art")
+        added = art not in sys.path
+        if added:
+            sys.path.insert(0, art)
+        try:
+            import ashes
+        finally:                                              # the art folder is not left on the server's path (c16-qa, 2026-12-19)
+            if added and art in sys.path:
+                sys.path.remove(art)
+
+        def table(*families):
+            out = {}
+            for fam in families:                              # the first table that names a building wins
+                for family, of in fam.items():
+                    for sid in of:
+                        out.setdefault(sid, family)
+            return out
+        return jsonify({"chamuscada": table(ashes.SCORCHED_OF), "en_ruinas": table(ashes.RUIN_OF),
+                        "en_obra": table(ashes.WORKS_OF, ashes.RUIN_OF)})
+    except Exception as exc:                                  # no art pipeline in this copy: the view draws as before
+        current_app.logger.warning("/api/spectate/stages: no stage tables (%s); the 3D view draws the 1586 layer as before", exc)
+        return jsonify({})
 
 
 # ---------------------------------------------------------------------------
@@ -1130,7 +1194,7 @@ def spectate_state():
 @bp.route("/api/spectate/thoughts")
 def spectate_thoughts():
     since = request.args.get("since", 0, type=int)
-    return jsonify({"thoughts": brain().thoughts_since(since), "brain": brain().status()})
+    return jsonify({"thoughts": _thoughts_es(brain().thoughts_since(since)), "brain": brain().status()})
 
 
 @bp.route("/api/spectate/step", methods=["POST"])

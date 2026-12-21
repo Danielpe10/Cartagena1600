@@ -1,0 +1,130 @@
+{
+ "about": "Labels and the crowd night after the studio QA fixes (2026-12-17). Test server: real map, 1600 layer, offline brain. Sampled every 0.2 s in a hidden Chrome on the real graphics chip (logs/refit/labels_crowd.mjs, scratch). Studio QA before: bubbles over bubbles in 72 of 784 samples and over an edge in 209 (plaza, 3 s a turn); 19 of 1354 (follow, 12 s); night 34 to 37 of 60 out where the rule wants 18 (busy market, 12 s a turn).",
+ "labels": [
+  {
+   "label": "plaza_s3",
+   "query": "speed=3",
+   "size": "1920x1080",
+   "samples": 450,
+   "bubble_bubble": 0,
+   "bubble_tag": 0,
+   "coin_over": 0,
+   "tag_tag": 0,
+   "edge": 0,
+   "bar_over": 0,
+   "max_bubbles": 6,
+   "errors": []
+  },
+  {
+   "label": "follow_s12",
+   "query": "speed=12&follow=1",
+   "size": "1920x1080",
+   "samples": 750,
+   "bubble_bubble": 0,
+   "bubble_tag": 0,
+   "coin_over": 0,
+   "tag_tag": 0,
+   "edge": 0,
+   "bar_over": 0,
+   "max_bubbles": 4,
+   "errors": []
+  },
+  {
+   "label": "small1366",
+   "query": "speed=12&follow=1",
+   "size": "1366x768",
+   "samples": 200,
+   "bubble_bubble": 0,
+   "bubble_tag": 0,
+   "coin_over": 0,
+   "tag_tag": 0,
+   "edge": 0,
+   "bar_over": 0,
+   "max_bubbles": 2,
+   "errors": []
+  },
+  {
+   "perf": {
+    "tags_ms": 0.147,
+    "move_ms": 1.849,
+    "draw_ms": 0.638,
+    "fps": 60
+   },
+   "label": "plaza_perf",
+   "query": "speed=3&perf=1",
+   "size": "1920x1080",
+   "samples": 200,
+   "bubble_bubble": 0,
+   "bubble_tag": 0,
+   "coin_over": 0,
+   "tag_tag": 0,
+   "edge": 0,
+   "bar_over": 0,
+   "max_bubbles": 4,
+   "errors": []
+  }
+ ],
+ "crowd": {
+  "label": "busy_s12",
+  "query": "speed=12&pull=1,0,1",
+  "size": "1920x1080",
+  "samples": 480,
+  "bubble_bubble": 0,
+  "bubble_tag": 0,
+  "coin_over": 0,
+  "tag_tag": 0,
+  "edge": 0,
+  "bar_over": 0,
+  "max_bubbles": 4,
+  "errors": []
+ },
+ "crowd_by_hour": {
+  "dawn (<0.08)": {
+   "samples": 42,
+   "out_mean": 37.8,
+   "out_min": 18,
+   "out_max": 60,
+   "at_stalls_mean": 10.9
+  },
+  "day": {
+   "samples": 264,
+   "out_mean": 60,
+   "out_min": 58,
+   "out_max": 60,
+   "at_stalls_mean": 18.1
+  },
+  "dusk (0.66-0.84)": {
+   "samples": 81,
+   "out_mean": 50.7,
+   "out_min": 33,
+   "out_max": 60,
+   "at_stalls_mean": 16.9
+  },
+  "early night (0.84-0.92)": {
+   "samples": 42,
+   "out_mean": 27.8,
+   "out_min": 20,
+   "out_max": 36,
+   "at_stalls_mean": 10.3
+  },
+  "late night (>0.92)": {
+   "samples": 51,
+   "out_mean": 19,
+   "out_min": 18,
+   "out_max": 22,
+   "at_stalls_mean": 8.2
+  }
+ },
+ "crowd_rule_night": "18 of 60: the ranks under 0.25 (night share) with contentment forced to 1 by pull=1,0,1",
+ "crowd_1586": {
+  "query": "speed=12 (the server's own figures), 96 s, turns 2 to 9, contentment 0.464",
+  "rule": "day 36, night 12 of 60",
+  "day_out_mean": 35.9,
+  "late_night_out_mean": 11.5,
+  "late_night_out_range": [
+   10,
+   13
+  ],
+  "studio_qa_before": "16 to 18 at night"
+ }
+}

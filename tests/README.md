@@ -9,7 +9,7 @@ The tests are filed by area (`docs/PARTITION_PLAN.md`, phase 1b):
 | `core/` | the economy, politics, works, saves, the golden run | `c1600/sim`, `systems`, `houses`, `buildings`, `orders` |
 | `agents/` | the brain, briefings, memory, the bake-off, agent cases | `c1600/brain` and the evaluation tools |
 | `view/` | the stream view, maps, the seat, reports, the run record | `c1600/server`, `c1600/map`, `static/`, `studio/` |
-| `whole/` | acceptance, structure, the house rules, `test_sim.py` (not yet split) | always |
+| `whole/` | acceptance, structure, the house rules, the ontology | always |
 
 `python -m pytest tests/core -m "not slow"` is the quick check for economy work. A change to core can break the other areas, so the whole suite still runs before a pull request. `whole/test_areas.py` holds what a file of each area may import; the files that still cross are listed there and the list only shrinks. A new test file goes in its area's folder; `golden/`, `agent_cases/` and `conftest.py` stay here and serve all four.
 

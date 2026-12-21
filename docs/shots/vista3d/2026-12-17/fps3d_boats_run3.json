@@ -1,0 +1,133 @@
+{
+ "when": "2026-12-17T21:03:21.636Z",
+ "server": "http://127.0.0.1:5077",
+ "set": "boats",
+ "rows": [
+  {
+   "name": "boats and two ships, harbour",
+   "query": "perf=1&auto=0&at=180,290,34&ship=2",
+   "frames": 361,
+   "avg_ms": 22.2,
+   "fps": 45,
+   "p95_ms": 32.3,
+   "worst_ms": 60.1,
+   "move_ms": 6.37,
+   "draw_ms": 14.17,
+   "labels_ms": 0.33,
+   "calls": 10,
+   "triangles": 1071992,
+   "people": 131,
+   "shadows": "once",
+   "canvas": [
+    1560,
+    996
+   ],
+   "gpu": "ANGLE (AMD, AMD Radeon(TM) 610M (0x0000164E) Direct3D11 vs_5_0 ps_5_0, D3D11)"
+  },
+  {
+   "name": "no boats, harbour",
+   "query": "perf=1&auto=0&boats=0&at=180,290,34",
+   "frames": 378,
+   "avg_ms": 21.2,
+   "fps": 47.2,
+   "p95_ms": 28,
+   "worst_ms": 55.6,
+   "move_ms": 5.49,
+   "draw_ms": 14.15,
+   "labels_ms": 0.26,
+   "calls": 8,
+   "triangles": 1068944,
+   "people": 131,
+   "shadows": "once",
+   "canvas": [
+    1560,
+    996
+   ],
+   "gpu": "ANGLE (AMD, AMD Radeon(TM) 610M (0x0000164E) Direct3D11 vs_5_0 ps_5_0, D3D11)"
+  },
+  {
+   "name": "boats, whole city",
+   "query": "perf=1&auto=0&view=all",
+   "frames": 173,
+   "avg_ms": 46.2,
+   "fps": 21.6,
+   "p95_ms": 62,
+   "worst_ms": 115.7,
+   "move_ms": 6.53,
+   "draw_ms": 38.01,
+   "labels_ms": 0.28,
+   "calls": 10,
+   "triangles": 1070744,
+   "people": 131,
+   "shadows": "once",
+   "canvas": [
+    1560,
+    996
+   ],
+   "gpu": "ANGLE (AMD, AMD Radeon(TM) 610M (0x0000164E) Direct3D11 vs_5_0 ps_5_0, D3D11)"
+  },
+  {
+   "name": "no boats, whole city",
+   "query": "perf=1&auto=0&boats=0&view=all",
+   "frames": 161,
+   "avg_ms": 49.7,
+   "fps": 20.1,
+   "p95_ms": 61.4,
+   "worst_ms": 69.2,
+   "move_ms": 6.26,
+   "draw_ms": 41.65,
+   "labels_ms": 0.29,
+   "calls": 8,
+   "triangles": 1068944,
+   "people": 131,
+   "shadows": "once",
+   "canvas": [
+    1560,
+    996
+   ],
+   "gpu": "ANGLE (AMD, AMD Radeon(TM) 610M (0x0000164E) Direct3D11 vs_5_0 ps_5_0, D3D11)"
+  },
+  {
+   "name": "boats and two ships, harbour again",
+   "query": "perf=1&auto=0&at=180,290,34&ship=2",
+   "frames": 358,
+   "avg_ms": 22.4,
+   "fps": 44.7,
+   "p95_ms": 35.8,
+   "worst_ms": 42.9,
+   "move_ms": 6.11,
+   "draw_ms": 14.58,
+   "labels_ms": 0.31,
+   "calls": 10,
+   "triangles": 1072076,
+   "people": 131,
+   "shadows": "once",
+   "canvas": [
+    1560,
+    996
+   ],
+   "gpu": "ANGLE (AMD, AMD Radeon(TM) 610M (0x0000164E) Direct3D11 vs_5_0 ps_5_0, D3D11)"
+  },
+  {
+   "name": "no boats, harbour again",
+   "query": "perf=1&auto=0&boats=0&at=180,290,34",
+   "frames": 358,
+   "avg_ms": 22.4,
+   "fps": 44.7,
+   "p95_ms": 35.2,
+   "worst_ms": 41.6,
+   "move_ms": 5.91,
+   "draw_ms": 14.76,
+   "labels_ms": 0.29,
+   "calls": 8,
+   "triangles": 1068944,
+   "people": 131,
+   "shadows": "once",
+   "canvas": [
+    1560,
+    996
+   ],
+   "gpu": "ANGLE (AMD, AMD Radeon(TM) 610M (0x0000164E) Direct3D11 vs_5_0 ps_5_0, D3D11)"
+  }
+ ]
+}

@@ -1,5 +1,5 @@
 {
- "about": "The look of the real-plan map (studio/maps/cartagena_real.json), read in place of studio/world.json when the server starts with --map cartagena_real. Coordinates are picture tiles (visual_scale 1). People and event lines are shared with the standard map and come from studio/world.json.",
+ "about": "The look of the real-plan map (studio/maps/cartagena_real.json), read in place of studio/world.json when the server starts with --map cartagena_real. Coordinates are picture tiles (visual_scale 1). People and event lines are shared with the standard map and come from studio/world.json. A notable's line is a plain string, said at any hour of daylight, or {\"say\": ..., \"hour\": \"mañana\" | \"mediodía\" | \"tarde\"} for one whose words name its hour: the 3D view says it only in that part of the turn's day (studio/voxels.json, notables.hours); the isometric view says it at any hour, as before.",
  "visual_scale": 1,
  "home_radius": 170,
  "crowd": 420,
@@ -964,8 +964,14 @@
      ],
      "dwell": 25,
      "lines": [
-      "¡Buenos días, Medialuna! Ya canta el gallo y yo con él.",
-      "Las gallinas comidas y el café servido: ¡a la amiga, que me esperan las niñas!"
+      {
+       "say": "¡Buenos días, Medialuna! Ya canta el gallo y yo con él.",
+       "hour": "mañana"
+      },
+      {
+       "say": "Las gallinas comidas y el café servido: ¡a la amiga, que me esperan las niñas!",
+       "hour": "mañana"
+      }
      ]
     },
     {
@@ -999,7 +1005,10 @@
      "town": true,
      "lines": [
       "¡Mirad la fuente, niñas! El agua también canta, como vosotras.",
-      "Buenas tardes, señor Gobernador. ¡Qué día tan hermoso nos ha dado Dios!"
+      {
+       "say": "Buenas tardes, señor Gobernador. ¡Qué día tan hermoso nos ha dado Dios!",
+       "hour": "tarde"
+      }
      ]
     },
     {
@@ -1026,13 +1035,19 @@
      "dwell": 40,
      "town": false,
      "lines": [
-      "Ya en casa, en mi Medialuna. ¡Qué bonita se pone la tarde aquí!"
+      {
+       "say": "Ya en casa, en mi Medialuna. ¡Qué bonita se pone la tarde aquí!",
+       "hour": "tarde"
+      }
      ]
     }
    ],
    "lines": [
     "¡Ay, qué alegría verlos a todos!",
-    "Un buen día empieza con una sonrisa, ¿verdad que sí?",
+    {
+     "say": "Un buen día empieza con una sonrisa, ¿verdad que sí?",
+     "hour": "mañana"
+    },
     "¡Adiós, mi vida! ¡Que Dios te bendiga!"
    ],
    "followers": [
@@ -1076,7 +1091,10 @@
      ],
      "dwell": 20,
      "lines": [
-      "¡Buenos días, Getsemaní! Hoy las patillas están dulcitas."
+      {
+       "say": "¡Buenos días, Getsemaní! Hoy las patillas están dulcitas.",
+       "hour": "mañana"
+      }
      ]
     },
     {
@@ -1089,7 +1107,10 @@
      "lines": [
       "¡Patilla, patilla fresca! ¡Dulce como la miel!",
       "¡Flores, flores para la Virgen, flores para la novia!",
-      "¡Agua fresca de la múcura, que el sol aprieta!",
+      {
+       "say": "¡Agua fresca de la múcura, que el sol aprieta!",
+       "hour": "mediodía"
+      },
       "Pase, mi señor, que hoy le dejo la patilla a buen precio."
      ]
     },
@@ -1119,12 +1140,18 @@
      ],
      "dwell": 30,
      "lines": [
-      "Se acabaron las flores: mañana traigo más."
+      {
+       "say": "Se acabaron las flores: mañana traigo más.",
+       "hour": "tarde"
+      }
      ]
     }
    ],
    "lines": [
-    "¡Ay, qué calor! Una tajadita de patilla y se le pasa.",
+    {
+     "say": "¡Ay, qué calor! Una tajadita de patilla y se le pasa.",
+     "hour": "mediodía"
+    },
     "¡Que tenga buen día, mi vida!"
    ]
   },

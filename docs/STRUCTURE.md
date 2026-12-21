@@ -28,13 +28,14 @@ tools/  tests/  static/  studio/  docs/  crew/  .claude/
 |---|---|
 | repository root | **Closed:** no new module here (`tests/whole/test_guardrails.py`). A new module goes in the `c1600` package its layer belongs to |
 | `c1600/*` | A module imports its own layer or a lower one (`c1600.LAYERS`; houses, buildings and systems are one layer, `world`); the three imports that go up today are listed with their reason in `c1600.LAYER_EXCEPTIONS`, and the ontology check fails on any other. `c1600.ROOT` is the repository root, for files in `static/`, `studio/`, `logs/` |
-| `tools/` | Scripts people run; never imported by the game. `build_characters.py` and `build_tileset.py` moved to `tools/art/` |
+| `tools/` | Scripts people run; the game imports none, except `tools/art/ashes.py` (the 1586 stage pictures and the 3D view's stage tables, two routes of `c1600/server/spectate.py`; the stages route falls back to an empty answer, the sprite route has no fallback and needs numpy and Pillow) and `tools/maps/build_map.py` (loaded by `c1600/map/real_map.py`). `build_characters.py` and `build_tileset.py` moved to `tools/art/` |
 | `tests/` | pytest, filed by area: `tests/core/`, `tests/agents/`, `tests/view/`, `tests/whole/` (`tests/README.md`; `tests/whole/test_areas.py` holds what each may import). `tests/whole/test_structure.py` keeps the package one (no module under its old name, no second copy of a module's state) |
 | `static/`, `studio/` | What the browser loads; the art studio. The server serves `static/` from the root |
 | `docs/` | **Flat:** file names are cited by code and tests. Older documents name code files by their old place: the table below translates |
 | `docs/reviews/`, `docs/archive/` | Crew notes; write-ups and images kept for the record |
 | `crew/`, `.claude/agents/` | The crew's rules and briefs |
 | `logs/`, `scriptoutputs/`, `art_raw/`, `runs/saves/`, `_crew_scratch/` | Output; git-ignored (the score sheets excepted) |
+| `../Cartagena1600-records/` | Not in this repository: the records (bake-off folders, later screenshots), in a private sibling repository, each at the path it had here (ruling C16; `PARTITION_PLAN.md`, phase 4b) |
 
 **Layers, in the ontology:** the layers are data in `c1600/__init__.py` (`LAYERS`, lowest first: foundations, world, orders, run, brain, view) with the imports that go up today and why (`LAYER_EXCEPTIONS`: three). `python tools/build_ontology.py` writes them into `studio/ontology.json` under `code_layout`: every package and module with its layer and the first line of its docstring, the import counts between layers, and the folders outside the package. Its check, run by the tests and CI, fails on a new import that goes up a layer, and on an exception that no longer happens. A new module needs no registration: its folder gives its layer.
 
