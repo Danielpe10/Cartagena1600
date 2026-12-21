@@ -654,8 +654,8 @@ class Market:
         for good, unmet in unmet_demand.items():
             filled = consumer_demand.get(good, 0.0) - unmet
             self._all_filled[good] = max(0.0, filled)
-        # Households buying a good as a substitute (config.SUBSTITUTES) are buyers of it too:
-        # flour wanted for home baking and not found raises the price of flour.
+        # Households buying a good in place of a need's good sold out (needs.spill) are buyers of it too:
+        # what they wanted and did not find raises its price.
         for good, want in (getattr(self, "_subst_want", None) or {}).items():
             self._all_demand[good] = self._all_demand.get(good, 0.0) + want
             self._all_filled[good] = self._all_filled.get(good, 0.0) + self._subst_got.get(good, 0.0)
@@ -1031,7 +1031,7 @@ class Market:
         def fill(resource: str, want: Dict[str, float], curve_qty: float = 0.0, curve_done: float = 0.0) -> Dict[str, float]:
             """Buy what each class wants of `resource` from the cheapest offers for their quality,
             then the town's reserve. Returns what each class still wants. Called once for each
-            good's own buyers and again for households buying it as a substitute (config.SUBSTITUTES).
+            good's own buyers and again for a class buying it in place of a need's good sold out (needs.spill).
             Buyers who come back to a good walk on along the demand curve its own buyers walked:
             curve_qty is the whole demand the curve is drawn for, curve_done what was bought along it before."""
             want = {c: q for c, q in want.items() if q > 0}
@@ -1073,7 +1073,7 @@ class Market:
                     _ref = getattr(self, "_demand_ref", {}).get(resource) or BASE_PRICES.get(resource, 0.0)
                     _ask = self._clamp_price(resource, offer.ask_price) / _qf[id(offer)]
                     if _ref > 0 and _ask > 0:
-                        _e = getattr(config, "DEMAND_ELASTICITY_" + resource.upper(), config.DEMAND_ELASTICITY_DEFAULT) \
+                        _e = config.OFFER_ELASTICITY.get(resource, config.DEMAND_ELASTICITY_DEFAULT) \
                             * config.DEMAND_OFFER_ELASTICITY_MULT
                         _wanted = curve_qty * (_ask / _ref) ** _e
                         if _wanted - curve_done - volume_sum <= 0:
@@ -1201,66 +1201,11 @@ class Market:
             return {c: max(0.0, want[c] - got_all[c]) for c in want}
 
         # ── Each good, in the order of the demand (staples first) ─────────
-        # What a good's buyers turned away from it (on price: town._subst_spill; for want of
-        # sellers: SUBST_AVAIL_SHARE of its unmet demand) is bought as its substitute once the good
-        # and every substitute down its chain have served their own buyers: a substitute's own
-        # buyers come first, and the substitute for a staple is still bought before the luxuries
-        # further down the list. Each class turns to substitutes with its own part and its own purse.
-        price_spill = getattr(town, "_subst_spill", {}) or {}
-        spill_parts = town.class_parts(price_spill) if classes != ["town"] else {"town": dict(price_spill)}
-        allowed = getattr(town, "allowed_goods", None)
         substituted: Dict[str, Dict[str, float]] = {c: {} for c in classes}
-        subst_want: Dict[str, float] = {}    # households buying a good as a substitute: wanted ...
+        subst_want: Dict[str, float] = {}    # households buying a good in place of one sold out: wanted ...
         subst_got:  Dict[str, float] = {}    # ... and got (they move its price, see clear())
-        order = list(consumer_demand)
-        pos = {g: i for i, g in enumerate(order)}
-
-        def chain(good: str) -> List[tuple]:
-            steps, g = [], good
-            for _step in range(0 if config.NEEDS_DEMAND else max(0, int(config.SUBST_DEPTH))):   # needs: no chain (E40)
-                if g not in config.SUBSTITUTES:
-                    break
-                sub, units, m = config.SUBSTITUTES[g]
-                if allowed is not None and sub not in allowed:
-                    break
-                steps.append((sub, units, m))
-                g = sub
-            return steps
-
-        def substitute(resource: str, demand_qty: float, remaining: Dict[str, float]) -> None:
-            moved = {c: spill_parts.get(c, {}).get(resource, 0.0) for c in classes}
-            need = {c: moved[c] + remaining.get(c, 0.0) * config.SUBST_AVAIL_SHARE for c in classes}   # units of `resource`
-            need0 = dict(need)
-            got = {c: 0.0 for c in classes}               # units of `resource` the chain stood in for
-            per_unit, meets = 1.0, 1.0                    # per_unit: units of `resource` one unit of the step's good stands for
-            for sub, units, m in chain(resource):
-                if sum(need.values()) <= 1e-6:
-                    break
-                want_sub = {c: q * units for c, q in need.items()}
-                left_sub = fill(sub, want_sub)
-                meets *= m
-                for c, w in want_sub.items():
-                    g_c = w - left_sub.get(c, 0.0)
-                    subst_want[sub] = subst_want.get(sub, 0.0) + w
-                    subst_got[sub] = subst_got.get(sub, 0.0) + g_c
-                    got[c] += g_c / units * per_unit
-                    substituted[c][resource] = substituted[c].get(resource, 0.0) + g_c / units * per_unit * meets
-                need = {c: left_sub.get(c, 0.0) * config.SUBST_AVAIL_SHARE for c in want_sub}
-                per_unit /= units
-            # Those who turned away on price and found no substitute come back and pay the price.
-            back = {c: max(0.0, need0[c] - got[c]) * moved[c] / need0[c] for c in classes if moved[c] > 0 and need0[c] > 0}
-            if sum(back.values()) > 1e-6:
-                rem_before = sum(remaining.values())
-                still = fill(resource, back, curve_qty=demand_qty + sum(back.values()), curve_done=demand_qty - rem_before)
-                for c, q in back.items():
-                    bought[c][resource] = bought[c].get(resource, 0.0) + q - still.get(c, 0.0)
-                town._last_demand[resource] = town._last_demand.get(resource, demand_qty) + sum(back.values())
-                consumer_demand[resource] = demand_qty + sum(back.values())   # an existing key: safe while iterating
-                unmet[resource] = rem_before + sum(still.values())
-
-        due: Dict[int, List[tuple]] = {}
         rem_all: Dict[str, Dict[str, float]] = {}     # what each class still wants of each good (E40)
-        for i, resource in enumerate(order):
+        for resource in list(consumer_demand):
             demand_qty = consumer_demand[resource]
             want = {c: parts[c].get(resource, 0.0) for c in classes}
             rem = fill(resource, want)
@@ -1270,28 +1215,19 @@ class Market:
             remaining = {c: rem.get(c, 0.0) for c in classes}
             rem_all[resource] = remaining
             unmet[resource] = sum(remaining.values()) + max(0.0, demand_qty - sum(want.values()))
-            steps = chain(resource)
-            if steps and (price_spill.get(resource, 0.0) > 0 or unmet[resource] > 0):
-                at = max([i] + [pos[sub] for sub, _u, _m in steps if sub in pos])
-                if config.SUBST_AFTER_ALL:                # substitutes after every good, luxuries included
-                    at = len(order) - 1
-                due.setdefault(at, []).append((resource, demand_qty, remaining))
-            for args in due.pop(i, []):
-                substitute(*args)
 
         # ── Needs (E40): what a class could not get of a need's goods, it asks of the others ──
         # Once every good has served its buyers, a class that still has money turns part of the
         # value it went short of, in goods that are sold out, to the goods of that need still on
         # sale (needs.spill). The good it went short of keeps its unmet demand (the houses' signal);
         # what stood in for it is counted once, as a substitute (town.substituted), not as bought.
-        _np_all = getattr(town, "needs_parts", None) if config.NEEDS_DEMAND and classes != ["town"] else None
-        if config.NEEDS_DEMAND:
-            from c1600.systems import needs as _needs
-            _on_sale = {g for g in {o.resource for o in self.sell_orders if o.quantity > 1e-9}}
-            _on_sale |= {g for g in TOWN_SUPPLIES if (town.for_sale(g) if hasattr(town, "for_sale") else town.endowment.get(g, 0.0)) > 1e-9}
-            # sold out: asked for, not all got, and none left on sale. Availability reads this, so a
-            # good a class could not pay for is not taken for one it could not get.
-            self.needs_short = {g: q for g, q in unmet.items() if q > 1e-9 and g not in _on_sale}
+        _np_all = getattr(town, "needs_parts", None) if classes != ["town"] else None
+        from c1600.systems import needs as _needs
+        _on_sale = {g for g in {o.resource for o in self.sell_orders if o.quantity > 1e-9}}
+        _on_sale |= {g for g in TOWN_SUPPLIES if (town.for_sale(g) if hasattr(town, "for_sale") else town.endowment.get(g, 0.0)) > 1e-9}
+        # sold out: asked for, not all got, and none left on sale. Availability reads this, so a
+        # good a class could not pay for is not taken for one it could not get.
+        self.needs_short = {g: q for g, q in unmet.items() if q > 1e-9 and g not in _on_sale}
         for n in (config.NEEDS if _np_all else ()):
             for c in classes:
                 if left(c) <= 1e-6:

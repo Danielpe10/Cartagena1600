@@ -29,7 +29,8 @@ def test_the_table_names_real_goods_and_every_class_has_amounts_for_real_needs()
         assert config.NEEDS_AMOUNT[c] and set(config.NEEDS_AMOUNT[c]) <= set(config.NEEDS), c
     assert needs.needs_of("poor")[:2] == ["water", "basic_food"]      # water, then basic food, is bought first (agua.py)
     assert set(config.NEEDS_FLOOR) <= set(config.NEEDS)
-    assert config.NEEDS_DEMAND is True                    # the game's demand since N6 (2026-12-21)
+    for gone in ("NEEDS_DEMAND", "SUBSTITUTES", "STRATA_DIRECT_DEMAND", "ERA_STANDIN_DEMAND", "DEMAND_ELASTICITY"):
+        assert not hasattr(config, gone), gone           # the needs are the demand; the old tables retired (N6)
 
 
 def test_the_amounts_are_what_each_class_asks_today_at_base_prices_within_five_per_cent():
@@ -93,18 +94,12 @@ def test_a_need_with_no_good_in_the_era_asks_nothing():
     assert "tobacco" not in ask["poor"] and ask["poor"]["basic_food"] > 0
 
 
-def test_off_the_turn_log_has_no_needs_and_on_it_records_them(monkeypatch):
-    def run(on):
-        monkeypatch.setattr(config, "NEEDS_DEMAND", on)
-        e = _engine()
-        for _ in range(6):
-            e.run_turn()
-        return e, e.town.snapshot()
-    (off, snap_off), (on, snap_on) = run(False), run(True)
-    assert "needs" not in snap_off
-    rec = snap_on.pop("needs")
+def test_the_turn_log_records_the_needs():
+    e = _engine()
+    for _ in range(6):
+        e.run_turn()
+    rec = e.town.snapshot()["needs"]
     assert rec["poor"]["basic_food"] > 0 and set(rec) == set(needs.CLASSES)
-    assert any(on.market.get_price(g) != off.market.get_price(g) for g in BASE_PRICES)   # since N2 the needs buy
 
 
 class _Prices:
@@ -113,7 +108,6 @@ class _Prices:
 
 
 def test_what_is_recorded_is_this_turns_needs_at_this_turns_prices_and_events(monkeypatch):
-    monkeypatch.setattr(config, "NEEDS_DEMAND", True)
     e = _engine()
     e.town.consumer_demand(demand_mult=1.0, market=_Prices(1.0))
     first = {c: dict(v) for c, v in e.town.needs_asked.items()}
@@ -158,7 +152,6 @@ def test_a_class_buys_its_needs_in_the_tables_order():
 
 # --------------------------------------------------------------------------- N2: buying by need
 def _on(monkeypatch):
-    monkeypatch.setattr(config, "NEEDS_DEMAND", True)
     e = _engine()
     for c in e.town.strata_gold:
         e.town.strata_gold[c] = 0.0
@@ -170,7 +163,6 @@ def test_at_base_prices_the_needs_ask_for_the_goods_the_town_asks_for_today(monk
     for c in e.town.strata_gold:
         e.town.strata_gold[c] = 0.0
     today = dict(e.town.consumer_demand(market=_Prices(1.0)))
-    monkeypatch.setattr(config, "NEEDS_DEMAND", True)
     now = e.town.consumer_demand(market=_Prices(1.0))
     assert list(now) == [g for g in today if g in now]           # today's order: staples first
     for g, q in today.items():
@@ -224,13 +216,11 @@ def test_what_no_need_lists_is_asked_for_as_today(monkeypatch):
     for c in e.town.strata_gold:
         e.town.strata_gold[c] = 0.0
     today = e.town.class_parts(e.town.consumer_demand(market=_Prices(1.0)))["high"]["cloth"]
-    monkeypatch.setattr(config, "NEEDS_DEMAND", True)
     now = e.town.class_parts(e.town.consumer_demand(market=_Prices(1.0)))["high"]["cloth"]
     assert today > 0 and now == pytest.approx(today, rel=0.02)
 
 
 def test_each_class_buys_from_its_own_purse_and_money_keeps_its_names(monkeypatch):
-    monkeypatch.setattr(config, "NEEDS_DEMAND", True)
     e = _engine()
     for _ in range(30):
         before = dict(e.town.strata_gold)
@@ -259,7 +249,6 @@ def test_short_of_a_sold_out_good_a_class_asks_the_needs_goods_still_on_sale():
 
 
 def test_in_a_run_what_stands_in_is_not_also_counted_as_bought(monkeypatch):
-    monkeypatch.setattr(config, "NEEDS_DEMAND", True)
     e = _engine()
     seen = 0.0
     for _ in range(40):
@@ -288,7 +277,6 @@ def test_the_towns_demand_turns_from_a_dear_good_to_the_needs_others(monkeypatch
 
 
 def test_a_save_carries_the_needs_and_the_run_goes_on_the_same(monkeypatch, tmp_path):
-    monkeypatch.setattr(config, "NEEDS_DEMAND", True)
     from c1600.sim import worldstate
     a = _engine()
     for _ in range(8):

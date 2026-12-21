@@ -1,15 +1,15 @@
 """
 needs.py — what each class asks for, as needs (ruling E40, docs/core/NEEDS_DESIGN.md)
 ================================================================================
-Steps N1 to N4. With config.NEEDS_DEMAND on, Town.consumer_demand calls demand() here:
+Steps N1 to N6. The needs are the town's demand (on since N6, 2026-12-21): Town.consumer_demand calls demand() here:
 each class's needs (config.NEEDS_AMOUNT) are valued for the turn, each need's value is
 split among its goods by how cheap each is against its base price and by whether the
 class could get it lately, and the result is the town's demand for goods, class by class.
 The market then sells those goods to each class from its purse, as it does today
-(Market._fill_consumer_demand); the substitution chain is not used.
+(Market._fill_consumer_demand).
 
-What a class asks for today that none of its needs lists (the high's cloth; dyes and quina
-in other rosters) is passed through unchanged, so no good loses its buyers by omission.
+The few goods none of a class's needs lists (the high's cloth; dyes and quina in later eras)
+come from config.NEEDS_OTHER, so no good loses its buyers by omission.
 
 The weights of config.NEEDS are not read when buying (see config); they are read at N3, when
 what was bought is valued as each need met (met, mean_weight, contentment, basic_met), which
@@ -203,11 +203,11 @@ def stood_in(short: Dict[str, float], good: str, got: float) -> Dict[str, float]
     return {gs: got * BASE_PRICES[good] * v / tot / BASE_PRICES[gs] for gs, v in short.items()}
 
 
-def demand(town: Any, market: Any, demand_mult: float, today: Dict[str, float]) -> tuple:
+def demand(town: Any, market: Any, demand_mult: float, other: Dict[str, Dict[str, float]]) -> tuple:
     """The town's demand for goods from the needs (N2): ({good: qty}, {good: {class: share}},
-    {class: {need: value}}). `today` is today's demand for goods this turn, with the class split
-    Town.consumer_demand just reckoned (town._class_frac): what a class asks for that none of
-    its needs lists is kept from it. The goods keep today's order (staples first)."""
+    {class: {need: value}}). `other` is {class: {good: qty}} of the goods of config.NEEDS_OTHER
+    (Town.consumer_demand): a class keeps its part of one only where none of its needs lists it.
+    The goods come in config.NEEDS_FILL_ORDER (staples first), then any other in name order."""
     allowed = getattr(town, "allowed_goods", None)
     if market is not None:                       # a reckoning without a market (the Governor's) moves nothing
         town.needs_avail = availability(town, market)
@@ -220,10 +220,9 @@ def demand(town: Any, market: Any, demand_mult: float, today: Dict[str, float]) 
                                      for c in CLASSES}
     parts: Dict[str, Dict[str, float]] = {c: {} for c in CLASSES}
     by_need: Dict[str, Dict[str, Dict[str, float]]] = {c: {} for c in CLASSES}
-    old = town.class_parts(today)
     for c in CLASSES:
         covered = {g for n in needs_of(c) for g in goods_of(n, allowed)}
-        for g, q in old.get(c, {}).items():
+        for g, q in other.get(c, {}).items():
             if g not in covered and q > 0:
                 parts[c][g] = q                                    # no need of this class lists it
         for n, v in ask[c].items():
@@ -231,7 +230,8 @@ def demand(town: Any, market: Any, demand_mult: float, today: Dict[str, float]) 
                 parts[c][g] = parts[c].get(g, 0.0) + v * s / BASE_PRICES[g]
                 by_need[c].setdefault(n, {})[g] = v * s / BASE_PRICES[g]
     town.needs_parts = by_need                   # the market's second pass within a need reads it
-    order = list(today) + sorted({g for c in CLASSES for g in parts[c]} - set(today))
+    first = list(config.NEEDS_FILL_ORDER)
+    order = first + sorted({g for c in CLASSES for g in parts[c]} - set(first))
     out, frac = {}, {}
     for g in order:
         tot = sum(parts[c].get(g, 0.0) for c in CLASSES)

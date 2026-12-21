@@ -37,9 +37,7 @@ def one(seed: int, turns: int, start: str, old: bool, staple: float, baker: floa
     from c1600.sim import config
     config.START_1586_THIRDS = start == "1586"
     if old:
-        config.STAPLE_LABOUR_MULT = {}
-        config.SUBST_DEPTH = 0
-        config.SUBST_SHIFT_MAX = 0.0
+        config.STAPLE_LABOUR_MULT = {}           # (the substitution chain it also turned off is gone since N6)
     if staple > 0:
         config.STAPLE_LABOUR_MULT = {g: staple for g in STAPLES}
     from c1600.sim.engine import SimEngine

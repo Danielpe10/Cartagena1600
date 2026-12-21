@@ -384,7 +384,6 @@ def test_a_founded_aljibe_is_a_cistern():
 
 def test_with_the_needs_on_water_keeps_its_headcount_and_floor(monkeypatch):
     """F4: the needs' demand applied the turn's events to water (Holy Week cut it to 12 of 40)."""
-    monkeypatch.setattr(config, "NEEDS_DEMAND", True)
     with golden.clean_room():
         e = SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")
         heads = e.town.consumer_population / config.DEMAND_SCALE_POP
@@ -427,7 +426,6 @@ def test_a_players_cistern_keeps_the_usual_share_of_its_profit(world):
 
 def test_with_the_needs_on_the_needs_log_shows_waters_own_amount(monkeypatch):
     """Round 2, F16: the logged needs still cut water by the turn's events."""
-    monkeypatch.setattr(config, "NEEDS_DEMAND", True)
     with golden.clean_room():
         e = SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")
         for _ in range(3):

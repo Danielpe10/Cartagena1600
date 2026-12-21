@@ -13,7 +13,6 @@ from c1600.systems import needs
 
 @pytest.fixture()
 def town(monkeypatch):
-    monkeypatch.setattr(config, "NEEDS_DEMAND", True)
     e = SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")
     t = e.town
     t.market_resident_share = {c: 1.0 for c in needs.CLASSES}
@@ -46,7 +45,6 @@ def _fill(t, c, n):
 @pytest.mark.parametrize("scenario", ["cartagena_1600", "default", "frontier"])
 def test_the_usual_mix_bought_in_full_meets_the_need_whole(monkeypatch, scenario):
     """In every roster, goods of a later era (rum) too (QA F5)."""
-    monkeypatch.setattr(config, "NEEDS_DEMAND", True)
     t = SimEngine(seed=1700, verbose=False, scenario=scenario).town
     t.market_resident_share = {c: 1.0 for c in needs.CLASSES}
     t.class_substituted = {c: {} for c in needs.CLASSES}
@@ -164,7 +162,6 @@ def test_food_met_is_basic_food_alone_and_rolls_each_turn(town):
 
 
 def _growth(monkeypatch, basic, food, happiness, turns=1):
-    monkeypatch.setattr(config, "NEEDS_DEMAND", True)
     e = SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")
     t = e.town
     t.housing_capacity = t.population * 2
@@ -195,20 +192,7 @@ def test_people_leave_after_two_turns_short_of_basic_food(monkeypatch):
     assert left == 0                                                  # unhappy, but fed: nobody leaves
 
 
-def test_off_nothing_reads_the_needs(monkeypatch):
-    monkeypatch.setattr(config, "NEEDS_DEMAND", False)
-    e = SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")
-    e.town.basic_met = 0.0                                            # a stale value from a run with them on
-    tl = e.run_turn()
-    assert "needs_met" not in tl["town"] and "basic_met" not in tl["town"]
-    e.town.happiness, e.town.housing_capacity = 0.99, e.town.population * 2
-    pop = e.town.population
-    e._city_growth_check()
-    assert e.town.population > pop
-
-
 def test_a_run_with_the_needs_on_reads_them_and_balances_its_money(monkeypatch):
-    monkeypatch.setattr(config, "NEEDS_DEMAND", True)
     e = SimEngine(seed=42, verbose=False, scenario="cartagena_1600")
     for _ in range(12):
         m0 = e.money_stock()
@@ -224,7 +208,6 @@ def test_a_run_with_the_needs_on_reads_them_and_balances_its_money(monkeypatch):
 
 
 def test_a_save_carries_the_needs_met(monkeypatch, tmp_path):
-    monkeypatch.setattr(config, "NEEDS_DEMAND", True)
     e = SimEngine(seed=42, verbose=False, scenario="cartagena_1600")
     for _ in range(6):
         e.run_turn()

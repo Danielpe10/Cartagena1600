@@ -141,7 +141,6 @@ class Town:
 
         # Last demand dict produced by consumer_demand() — used by update_happiness().
         self._last_demand: Dict[str, float] = {}
-        self._subst_spill: Dict[str, float] = {}    # demand moved to a substitute on price, units of the good
         self._class_frac: Dict[str, Dict[str, float]] = {}   # each class's share of each good's demand this turn
         self.class_bought: Dict[str, Dict[str, float]] = {}  # what each class bought of each good, for itself
         self.class_substituted: Dict[str, Dict[str, float]] = {}   # each class's need of a good met by its substitute
@@ -230,13 +229,12 @@ class Town:
         return self.population * self.strata_fracs.get(cls, 0.0) + self.fleet_buying(cls)
 
     def residents_share(self, cls: str) -> float:
-        """The residents' share of what class `cls` buys (1.0 with no visitor buying): by headcount, or,
-        with the needs on, by the value each asked this turn (needs.demand; N4: residents with money ask
-        more than the visitors, QA r2)."""
-        if config.NEEDS_DEMAND:
-            by_value = (getattr(self, "needs_resident_share", None) or {}).get(cls)
-            if by_value is not None:
-                return by_value
+        """The residents' share of what class `cls` buys (1.0 with no visitor buying): by the value each
+        asked this turn (needs.demand; N4: residents with money ask more than the visitors, QA r2), or by
+        headcount before the needs have asked."""
+        by_value = (getattr(self, "needs_resident_share", None) or {}).get(cls)
+        if by_value is not None:
+            return by_value
         n = self.consumers(cls)
         return self.population * self.strata_fracs.get(cls, 0.0) / n if n > 0 else 1.0
 
@@ -287,7 +285,7 @@ class Town:
             n = self.fleet_buying(c)
             if n <= 0:
                 continue
-            share = 1.0 - self.market_resident_share[c] if config.NEEDS_DEMAND else n / max(1e-9, self.consumers(c))
+            share = 1.0 - self.market_resident_share[c]
             self.fleet_stake[c] = max(0.0, self.fleet_stake[c] - spent.get(c, 0.0) * share)
 
     def fleet_sail(self) -> float:
@@ -984,7 +982,7 @@ class Town:
         # N3: with the needs buying, a class's contentment is its needs met (needs.met, needs.contentment);
         # the goods' baskets below are still reckoned for the log (strata_demand, strata_filled).
         goods_met: dict = {}
-        met_ = _needs.met(self, goods_met) if config.NEEDS_DEMAND and self.class_bought else None
+        met_ = _needs.met(self, goods_met) if self.class_bought else None
         if met_ is not None:                       # N5: the goods that met each need, for the turn log
             # Each good's part of the class's usual amount (needs_met's measure, before its cap at 1), the three
             # that met the most, largest first: with three goods or fewer they add up to the need met.
@@ -1006,7 +1004,7 @@ class Town:
                                  + self.class_substituted.get(stratum, {}).get(g, 0.0)) * resident_share)
                 else:
                     bought = max(0.0, self._last_demand.get(g, 0.0) - unmet_demand.get(g, 0.0))
-                    bought += self.substituted.get(g, 0.0)     # met by its substitute (config.SUBSTITUTES)
+                    bought += self.substituted.get(g, 0.0)     # stood in for by another good of its need (needs.spill)
                     share  = min(1.0, bought / all_baskets[g]) if all_baskets[g] > 0 else 1.0
                     filled = demanded * share
                 s_demand[g] = demanded
@@ -1052,45 +1050,6 @@ class Town:
                 # was met, so a town that has not yet bought anything does not grow on it.
                 prev = 1.0 if attr == "food_met" else raw
             setattr(self, attr, round(prev * (1.0 - w) + raw * w, 4))
-
-    # ------------------------------------------------------------------
-    # Substitution on price (config.SUBSTITUTES; the counter's half is in Market)
-    # ------------------------------------------------------------------
-
-    def _apply_food_substitution(self, demand: dict, market_prices: dict) -> dict:
-        """
-        Move a share of a dear good's demand to its substitute (config.SUBSTITUTES).
-
-        `demand` is the town's demand, {good: qty}. The gap is the good's price against its base,
-        divided by the substitute's price against its base: households turn when the good has
-        become dear compared with what they would make it from, not when it is dear in itself.
-        The moved quantity leaves the good's demand and is kept in self._subst_spill, in units of
-        the good, for the market to buy as the substitute right after the good (so the substitute
-        is bought before luxuries) and to count toward the good's basket in contentment.
-        Returns the reduced demand.
-        """
-        self._subst_spill = {}
-        if int(config.SUBST_DEPTH) < 1:           # no chain to buy along: nobody turns away
-            return demand
-        allowed = getattr(self, "allowed_goods", None)
-        for good, (sub, _units, _meets) in config.SUBSTITUTES.items():
-            qty = demand.get(good, 0.0)
-            if qty <= 0 or (allowed is not None and (sub not in allowed or good not in allowed)):
-                continue
-            b_good = BASE_PRICES.get(good, 0.0)
-            b_sub = BASE_PRICES.get(sub, 0.0)
-            p_good = market_prices.get(good, b_good)
-            p_sub = market_prices.get(sub, b_sub)
-            if b_good <= 0 or b_sub <= 0 or p_sub <= 0:
-                continue
-            gap = (p_good / b_good) / (p_sub / b_sub)
-            if gap <= config.SUBST_PRICE_GAP:
-                continue
-            frac = min(config.SUBST_SHIFT_MAX, (gap - config.SUBST_PRICE_GAP) * config.SUBST_SHIFT_RATE)
-            moved = qty * frac
-            demand[good] = qty - moved
-            self._subst_spill[good] = moved
-        return demand
 
     # ------------------------------------------------------------------
     # Who buys what (ruling E39: each class buys from its own purse)
@@ -1143,289 +1102,64 @@ class Town:
         market: "Market" = None,
     ) -> Dict[str, float]:
         """
-        Quantity of each retail good the population wants this turn.
-
-        Formula (constant-elasticity):
-            demand = BASE_QTY × (population / DEMAND_SCALE_POP)
-                     × (current_price / base_price) ^ elasticity
-
-        Staple foods (bread) have a higher minimum floor than luxuries to
-        reflect that basic nutrition demand never falls to zero.
-
-        Goods covered
-        ─────────────
-          Luxuries  : clothing, rum, cigars, chocolate   (floor = 1 unit)
-          Food      : bread, sausages, smoked_fish        (floor = 30% of base)
+        What the town asks for this turn, {good: qty}, in the order the market fills it
+        (config.NEEDS_FILL_ORDER, the staples first). Each class asks for its needs (needs.demand,
+        ruling E40); water keeps its own rule (agua.py); the few goods no need of a class lists
+        come from config.NEEDS_OTHER. The old tables (each good's own demand, the classes'
+        kitchens, the era stand-ins and the substitution chain) were retired in N6 (2026-12-21).
         """
-        # Base scale — population-proportional, no wealth multiplier at this level.
-        # Stratum-specific boosts are applied per-good below.
         scale = (self.consumer_population / config.DEMAND_SCALE_POP) * demand_mult   # residents and the fleet's people (E42)
 
-        # ── Per-stratum savings fullness ────────────────────────────────
-        caps = {
-            "poor":   config.STRATA_SAVINGS_CAP_POOR,
-            "middle": config.STRATA_SAVINGS_CAP_MIDDLE,
-            "high":   config.STRATA_SAVINGS_CAP_HIGH,
-        }
-        strata_boosts = {
-            "poor":   config.STRATA_DEMAND_BOOST_POOR,
-            "middle": config.STRATA_DEMAND_BOOST_MIDDLE,
-            "high":   config.STRATA_DEMAND_BOOST_HIGH,
-        }
-        # fullness[s] ∈ [0, 1] — fraction of cap the pool currently holds
-        fullness = {
-            s: min(1.0, max(0.0, self.strata_gold[s] - (getattr(self, "fleet_stake", None) or {}).get(s, 0.0))
-                   / max(1.0, caps[s]))                  # the residents' money: the fleet's stake left out, as in promotion
-            for s in ("poor", "middle", "high")
-        }
-        # good_boost[good] = multiplier to apply to that good's demand
-        # A good can be boosted by at most one stratum (primary owner).
-        good_boost: Dict[str, float] = {}
-        for stratum, goods in config.STRATA_GOODS.items():
-            multiplier = 1.0 + fullness[stratum] * strata_boosts[stratum]
-            for good in goods:
-                good_boost[good] = multiplier
-
-        def elastic_qty(
-            good:        str,
-            base_qty:    float,
-            elasticity:  float,
-            min_floor:   float = 1.0,
-        ) -> float:
-            """
-            Returns price-elastic demand quantity.
-            min_floor: absolute minimum units demanded regardless of price.
-            """
-            if market is None:
-                return max(min_floor, base_qty * scale)
-            price      = market.get_price(good)
-            base_price = BASE_PRICES.get(good, price)
-            if base_price <= 0:
-                return max(min_floor, base_qty * scale)
-            ratio  = price / base_price
-            factor = ratio ** elasticity
-            return max(min_floor, base_qty * scale * factor)
-
-        # CRITICAL: Dict insertion order = fill priority when consumer budget
-        # is exhausted.  Essential staple foods are listed FIRST so they
-        # are always satisfied before discretionary and luxury goods.
-        # This prevents the pathological case where expensive clothing
-        # exhausts the budget before cheap bread can be purchased.
-        demand: Dict[str, float] = {
-            # ── Tier 1: Raw food staples (cheapest, essential) ────────────
-            # Poor households buying unprocessed food directly at market.
-            "grain": elastic_qty(
-                "grain",
-                config.BASE_GRAIN_DEMAND,
-                config.DEMAND_ELASTICITY_GRAIN,
-                min_floor=round(config.BASE_GRAIN_DEMAND * 0.15 * scale, 1),
-            ),
-            "fresh_fish": elastic_qty(
-                "fresh_fish",
-                config.BASE_FRESH_FISH_DEMAND,
-                config.DEMAND_ELASTICITY_FRESH_FISH,
-                min_floor=round(config.BASE_FRESH_FISH_DEMAND * 0.15 * scale, 1),
-            ),
-            "livestock": elastic_qty(
-                "livestock",
-                config.BASE_LIVESTOCK_DEMAND,
-                config.DEMAND_ELASTICITY_LIVESTOCK,
-                min_floor=round(config.BASE_LIVESTOCK_DEMAND * 0.15 * scale, 1),
-            ),
-
-            # ── Tier 2: Processed food staples ────────────────────────────
-            "bread": elastic_qty(
-                "bread",
-                config.BASE_BREAD_DEMAND,
-                config.DEMAND_ELASTICITY_BREAD,
-                min_floor=round(config.BASE_BREAD_DEMAND * 0.30 * scale, 1),
-            ),
-            "salted_fish": elastic_qty(
-                "salted_fish",
-                config.BASE_SALTED_FISH_DEMAND,
-                config.DEMAND_ELASTICITY_SALTED_FISH,
-                min_floor=round(config.BASE_SALTED_FISH_DEMAND * 0.20 * scale, 1),
-            ),
-            "flour": elastic_qty(
-                "flour",
-                config.BASE_FLOUR_DEMAND,
-                config.DEMAND_ELASTICITY_FLOUR,
-                min_floor=round(config.BASE_FLOUR_DEMAND * 0.20 * scale, 1),
-            ),
-            "cured_meat": elastic_qty(
-                "cured_meat",
-                config.BASE_CURED_MEAT_DEMAND,
-                config.DEMAND_ELASTICITY_CURED_MEAT,
-                min_floor=round(config.BASE_CURED_MEAT_DEMAND * 0.20 * scale, 1),
-            ),
-
-            # ── Tier 3: Finished food (premium, but still essential) ──────
-            "sausages": elastic_qty(
-                "sausages",
-                config.BASE_SAUSAGES_DEMAND,
-                config.DEMAND_ELASTICITY_SAUSAGES,
-                min_floor=round(config.BASE_SAUSAGES_DEMAND * 0.25 * scale, 1),
-            ),
-            "smoked_fish": elastic_qty(
-                "smoked_fish",
-                config.BASE_SMOKED_FISH_DEMAND,
-                config.DEMAND_ELASTICITY_SMOKED_FISH,
-                min_floor=round(config.BASE_SMOKED_FISH_DEMAND * 0.25 * scale, 1),
-            ),
-
-            # ── Tier 3.5: Raw cloth — poor buy fabric to sew own clothes ─
-            # Competes with workshops for cloth supply but provides an
-            # affordable textile option when finished clothing is too expensive.
-            "cloth": elastic_qty(
-                "cloth",
-                config.BASE_CLOTH_DEMAND,
-                config.DEMAND_ELASTICITY_CLOTH,
-                min_floor=1.0,
-            ),
-
-            # ── Tier 4: Semi-luxury (clothing, rum) ───────────────────────
-            # Clothing is cheaper per unit than many luxuries but still
-            # discretionary vs. food. Rum is a social staple / analgesic.
-            "clothing": elastic_qty(
-                "clothing",
-                config.BASE_CLOTHING_DEMAND,
-                config.DEMAND_ELASTICITY_CLOTHING,
-                min_floor=1.0,
-            ),
-            "rum": elastic_qty(
-                "rum",
-                config.BASE_RUM_DEMAND,
-                config.DEMAND_ELASTICITY_RUM,
-                min_floor=1.0,
-            ),
-
-            # ── Tier 5: Pure luxuries (filled last; budget permitting) ────
-            "cigars": elastic_qty(
-                "cigars",
-                config.BASE_CIGARS_DEMAND,
-                config.DEMAND_ELASTICITY_CIGARS,
-                min_floor=1.0,
-            ),
-            "chocolate": elastic_qty(
-                "chocolate",
-                config.BASE_CHOCOLATE_DEMAND,
-                config.DEMAND_ELASTICITY_CHOCOLATE,
-                min_floor=1.0,
-            ),
-            "fine_linen": elastic_qty(
-                "fine_linen",
-                config.BASE_FINE_LINEN_DEMAND,
-                config.DEMAND_ELASTICITY_FINE_LINEN,
-                min_floor=1.0,
-            ),
-            "wine_cask": elastic_qty(
-                "wine_cask",
-                config.BASE_WINE_CASK_DEMAND,
-                config.DEMAND_ELASTICITY_WINE_CASK,
-                min_floor=1.0,
-            ),
-            "paper_bundle": elastic_qty(
-                "paper_bundle",
-                config.BASE_PAPER_BUNDLE_DEMAND,
-                config.DEMAND_ELASTICITY_PAPER_BUNDLE,
-                min_floor=1.0,
-            ),
-
-            # ── Export-chain local demand (niche, filled last) ────────────
-            "indigo_dye": elastic_qty(
-                "indigo_dye",
-                config.BASE_INDIGO_DYE_DEMAND,
-                config.DEMAND_ELASTICITY_INDIGO_DYE,
-                min_floor=1,
-            ),
-            "quina_extract": elastic_qty(
-                "quina_extract",
-                config.BASE_QUINA_EXTRACT_DEMAND,
-                config.DEMAND_ELASTICITY_QUINA_EXTRACT,
-                min_floor=1,
-            ),
-        }
+        # ── The goods no need of a class lists (config.NEEDS_OTHER) ──────────
+        # Price-elastic from their base at DEMAND_SCALE_POP, at least a unit; a class's savings may raise
+        # one (its "boost": the share of its cap it holds, times the rate); shared among the classes as
+        # class_shares says. needs.demand keeps a class's part only where none of its needs lists the good.
+        caps = {"poor": config.STRATA_SAVINGS_CAP_POOR, "middle": config.STRATA_SAVINGS_CAP_MIDDLE,
+                "high": config.STRATA_SAVINGS_CAP_HIGH}
+        stake = getattr(self, "fleet_stake", None) or {}       # the residents' money: the fleet's stake left out
+        shares = self.class_shares()
+        other: Dict[str, Dict[str, float]] = {"poor": {}, "middle": {}, "high": {}}
+        for good, row in config.NEEDS_OTHER.items():
+            qty = row["base"] * scale
+            if market is not None:
+                price = market.get_price(good)
+                base_p = BASE_PRICES.get(good, price)
+                if base_p > 0:
+                    qty = qty * (price / base_p) ** row["elasticity"]
+            qty = max(1.0, qty)
+            if row.get("boost"):
+                cls, rate = row["boost"]
+                full = min(1.0, max(0.0, self.strata_gold[cls] - stake.get(cls, 0.0)) / max(1.0, caps[cls]))
+                qty = round(qty * (1.0 + full * rate), 2)
+            parts = {c: qty * shares.get(good, {}).get(c, 0.0) for c in other}
+            total = sum(parts.values())
+            frac = {c: q / total for c, q in parts.items()} if total > 0 else dict(shares.get(good, {}))
+            for c in other:
+                other[c][good] = qty * frac.get(c, 0.0)
 
         # ── Water, bought before anything else (agua.py; plan step 2, E43) ──
         # People must drink: the demand hardly moves with the price and keeps WATER_DEMAND_FLOOR of itself. It
         # follows the bodies in the city (residents and the fleet's people), not the turn's events: Holy Week
         # stops trade, not thirst.
+        _water = None
         if getattr(config, "WATER_ON", False):
             heads = self.consumer_population / config.DEMAND_SCALE_POP
             w_qty = config.BASE_WATER_DEMAND * heads
             if market is not None and BASE_PRICES.get("water", 0.0) > 0:
                 w_qty *= (market.get_price("water") / BASE_PRICES["water"]) ** config.DEMAND_ELASTICITY_WATER
-            demand = {"water": round(max(config.BASE_WATER_DEMAND * config.WATER_DEMAND_FLOOR * heads, w_qty), 2),
-                      **demand}
+            _water = round(max(config.BASE_WATER_DEMAND * config.WATER_DEMAND_FLOOR * heads, w_qty), 2)
 
-        # ── Stratum-specific wealth demand boost ─────────────────────────
-        # Apply per-good multiplier based on which stratum primarily consumes
-        # that good and how full that stratum's savings pool is.
-        # Only boosts goods in STRATA_GOODS; all other goods unchanged.
-        for good, multiplier in good_boost.items():
-            if good in demand:
-                demand[good] = round(demand[good] * multiplier, 2)
-
-        # ── STRATA_DIRECT_DEMAND: household purchases of intermediate goods ─
-        # Poor grind grain at home; middle class bake flour at home; etc.
-        # These add to the demand already computed above (additive, not replacing).
-        # Uses self.strata_fracs (mutable — updated by promotion system).
-        _direct = {s: dict(g) for s, g in config.STRATA_DIRECT_DEMAND.items()}
-        direct_by: Dict[str, Dict[str, float]] = {"poor": {}, "middle": {}, "high": {}}
-        for _s, _goods in getattr(self, "standin_demand", {}).items():   # era stand-ins
-            for _g, _q in _goods.items():
-                _direct.setdefault(_s, {})[_g] = _direct.get(_s, {}).get(_g, 0.0) + _q
-        for stratum, goods_dict in _direct.items():
-            stratum_pop = self.consumers(stratum)
-            for good, qty_per_1000 in goods_dict.items():
-                base_qty = qty_per_1000 * stratum_pop / 1000.0
-                if market is not None:
-                    price    = market.get_price(good)
-                    base_p   = BASE_PRICES.get(good, price)
-                    e = (config.DEMAND_ELASTICITY
-                         .get(stratum, {})
-                         .get(good, config.DEMAND_ELASTICITY_DEFAULT))
-                    ratio    = price / base_p if base_p > 0 else 1.0
-                    qty      = base_qty * (ratio ** e)
-                    qty      = max(base_qty * 0.30, qty)   # 30% floor
-                else:
-                    qty = base_qty
-                demand[good] = demand.get(good, 0.0) + qty
-                direct_by[stratum][good] = direct_by[stratum].get(good, 0.0) + qty
-
-        # ── Who buys it: each class's part of each good (ruling E39) ─────
-        # What a class buys for its own kitchen (STRATA_DIRECT_DEMAND) is its own; the rest of a
-        # good is shared among the classes by their rows of STRATA_BASE_DEMAND (class_shares).
-        shares = self.class_shares()
-        self._class_frac = {}
-        for good, qty in demand.items():
-            if qty <= 0:
-                continue
-            own = {c: direct_by[c].get(good, 0.0) for c in direct_by}
-            rest = max(0.0, qty - sum(own.values()))
-            parts = {c: own.get(c, 0.0) + rest * shares.get(good, {}).get(c, 0.0) for c in ("poor", "middle", "high")}
-            total = sum(parts.values())
-            self._class_frac[good] = {c: q / total for c, q in parts.items()} if total > 0 else dict(shares.get(good, {}))
-
-        # ── Substitution on price (config.SUBSTITUTES) ───────────────────
-        # A good grown dear against its substitute loses a share of its demand to it; the
-        # market buys that share as the substitute right after the good.
-        self._subst_spill = {}
+        # ── Each class asks for its needs (E40) ──────────────────────────────
         self.substituted = {}
         self.class_bought = {}
         self.class_substituted = {}
-        if config.NEEDS_DEMAND:                      # E40: the classes ask for needs; no substitution chain
-            _water = demand.get("water") if getattr(config, "WATER_ON", False) else None
-            demand, self._class_frac, self.needs_asked = _needs.demand(self, market, demand_mult, demand)
-            if _water is not None:       # water keeps its own rule: the headcount and its floor, not the turn's events (F4)
-                demand = {"water": _water, **{g: q for g, q in demand.items() if g != "water"}}
-                logged = sum(float((v or {}).get("water", 0.0)) for v in (self.needs_asked or {}).values())
-                for v in (self.needs_asked or {}).values():          # ...and the needs' log says so (QA round 2, F16)
-                    if v and "water" in v:
-                        v["water"] = round(v["water"] * _water / logged, 2) if logged > 0 else 0.0
-        elif market is not None:
-            demand = self._apply_food_substitution(
-                demand, {g: market.get_price(g) for g in set(demand) | {s for s, _u, _m in config.SUBSTITUTES.values()}})
+        demand, self._class_frac, self.needs_asked = _needs.demand(self, market, demand_mult, other)
+        if _water is not None:           # water keeps its own rule: the headcount and its floor, not the turn's events (F4)
+            demand = {"water": _water, **{g: q for g, q in demand.items() if g != "water"}}
+            logged = sum(float((v or {}).get("water", 0.0)) for v in (self.needs_asked or {}).values())
+            for v in (self.needs_asked or {}).values():          # ...and the needs' log says so (QA round 2, F16)
+                if v and "water" in v:
+                    v["water"] = round(v["water"] * _water / logged, 2) if logged > 0 else 0.0
 
         for good, qty in demand.items():
             self.demand_history.setdefault(good, []).append(round(qty, 2))
@@ -1507,15 +1241,12 @@ class Town:
             "strata_spent":           {k: round(v, 2) for k, v in self.strata_spent_this_turn.items()},
             "consumer_budget":        round(self.consumer_budget, 2),
             "subsistence_produced":   getattr(self, '_subsistence_this_turn', {}),
-            "substituted":            dict(self.substituted),     # units of a good's need met by its substitute
-            "moved_on_price":         {g: round(q, 2) for g, q in self._subst_spill.items()},   # demand that turned to the substitute
-            # E40: what the needs asked, value at base prices; only with NEEDS_DEMAND on
-            **({"needs": {c: dict(v) for c, v in getattr(self, "needs_asked", {}).items()}} if config.NEEDS_DEMAND else {}),
+            "substituted":            dict(self.substituted),     # units of a need's goods sold out that another of its goods stood in for (needs.spill)
+            # E40: what the needs asked, value at base prices
+            "needs": {c: dict(v) for c, v in getattr(self, "needs_asked", {}).items()},
             # N3: each class's share met of each need; the basic needs and basic food met, rolling
-            **({"needs_met": {c: dict(v) for c, v in (getattr(self, "needs_met", None) or {}).items()},
-                "basic_met": getattr(self, "basic_met", None), "food_met": getattr(self, "food_met", None)}
-               if config.NEEDS_DEMAND else {}),
+            "needs_met": {c: dict(v) for c, v in (getattr(self, "needs_met", None) or {}).items()},
+            "basic_met": getattr(self, "basic_met", None), "food_met": getattr(self, "food_met", None),
             # N5: the goods that met each need this turn, units (each need's three largest)
-            **({"needs_goods": {c: {n: dict(g) for n, g in v.items()} for c, v in (getattr(self, "needs_goods", None) or {}).items()}}
-               if config.NEEDS_DEMAND else {}),
+            "needs_goods": {c: {n: dict(g) for n, g in v.items()} for c, v in (getattr(self, "needs_goods", None) or {}).items()},
         }

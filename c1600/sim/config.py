@@ -283,6 +283,9 @@ TOWN_DEPOT_CAP_MULT:        int   = 3
 MARKET_TIE_SHARE_GOODS: tuple = tuple(TOWN_DEPOT_GOODS)
 TOWN_DEPOT_TREASURY_SHARE:  float = 0.05
 DEMAND_SCALE_POP:           int   = 8_000
+# Each good's usual demand at DEMAND_SCALE_POP. Since N6 (2026-12-21) the needs set what the town asks;
+# these are read as the goods' baskets in contentment's log (Town.update_happiness: strata_demand) and,
+# for the goods of NEEDS_OTHER, as their demand.
 BASE_CLOTHING_DEMAND:       int   = 20    # garments per turn at equilibrium
 BASE_RUM_DEMAND:            int   = 18    # flagons of rum — raised (poor now included)
 BASE_CIGARS_DEMAND:         int   = 8     # boxes of cigars per turn (luxury, price-elastic)
@@ -320,41 +323,38 @@ DEMAND_ELASTICITY_WATER:    float = -0.05 # people must drink: nearly none of it
 WATER_DEMAND_FLOOR:         float = 0.60  # the least the town asks, as a share of its usual, however dear
 
 # ---------------------------------------------------------------------------
-# DEMAND ELASTICITY
+# DEMAND AT AN OFFER'S PRICE
 # ---------------------------------------------------------------------------
-# Price elasticity of demand — negative means demand falls as price rises.
-# Exponent form: demand = base_demand * (price / base_price) ** elasticity
-#
-# Clothing:   moderate elasticity — townspeople need it but resist high prices
-# Raw cotton: very low elasticity — Mills must buy regardless of price
-DEMAND_ELASTICITY_CLOTH:    float = -0.80  # poor buy raw cloth when clothing is unaffordable   # was -0.40 until 2026-12-02 (design doc §24)
-DEMAND_ELASTICITY_CLOTHING: float = -1.10   # was -0.55 until 2026-12-02 (design doc §24)
-DEMAND_ELASTICITY_COTTON:   float = -0.15
-DEMAND_ELASTICITY_RUM:      float = -1.00   # rum is somewhat elastic — luxury spirit   # was -0.45 until 2026-12-02 (design doc §24)
-DEMAND_ELASTICITY_SUGAR:    float = -0.15   # mills must buy regardless of price
-DEMAND_ELASTICITY_CIGARS:   float = -1.30   # cigars highly elastic — pure luxury   # was -0.60 until 2026-12-02 (design doc §24)
-DEMAND_ELASTICITY_TOBACCO:  float = -0.10   # processors must buy regardless
-DEMAND_ELASTICITY_CHOCOLATE: float = -1.40  # chocolate most elastic — supreme luxury   # was -0.65 until 2026-12-02 (design doc §24)
-DEMAND_ELASTICITY_CACAO:    float = -0.10   # processors must buy regardless
-DEMAND_ELASTICITY_FINE_LINEN: float = -1.50   # was -0.7 until 2026-12-02 (design doc §24)
-DEMAND_ELASTICITY_WINE_CASK: float = -1.30   # was -0.6 until 2026-12-02 (design doc §24)
-DEMAND_ELASTICITY_PAPER_BUNDLE: float = -0.4
-DEMAND_ELASTICITY_BREAD:    float = -0.25  # staple food, inelastic demand
-DEMAND_ELASTICITY_GRAIN:    float = -0.10  # very inelastic — people must eat
-DEMAND_ELASTICITY_FLOUR:    float = -0.15  # basic ingredient, inelastic
-DEMAND_ELASTICITY_LIVESTOCK: float = -0.15  # home slaughter — inelastic necessity
-DEMAND_ELASTICITY_CURED_MEAT: float = -0.30 # protein staple, moderately inelastic
-DEMAND_ELASTICITY_SAUSAGES:  float = -0.80  # meat is a desirable, semi-elastic good   # was -0.40 until 2026-12-02 (design doc §24)
-DEMAND_ELASTICITY_FRESH_FISH: float = -0.20 # port city — affordable necessity
-DEMAND_ELASTICITY_SALTED_FISH: float = -0.20 # cheapest preserved protein — inelastic
-DEMAND_ELASTICITY_SMOKED_FISH: float = -0.70   # was -0.35 until 2026-12-02 (design doc §24)
-# ── New chain local demand ────────────────────────────────────────────────
-# indigo_dye: small artisan/dyer demand; most production is for export
+# How much less of a good the town buys at a dearer offer (Market._fill_consumer_demand, with
+# DEMAND_AT_OFFER_PRICE): at an offer's price it wants D × (price / the price demand was reckoned at) ** e
+# in all. A good not named takes DEMAND_ELASTICITY_DEFAULT. Until N6 (2026-12-21) these were each good's
+# own DEMAND_ELASTICITY_<GOOD>, which also set how much the town asked; the values are the same (those of
+# 2026-12-02, design doc §24). How much each class asks is the needs' (NEEDS, needs.py).
+OFFER_ELASTICITY: dict = {
+    "water":         DEMAND_ELASTICITY_WATER,
+    "grain":         -0.10,   # very inelastic: people must eat
+    "fresh_fish":    -0.20,
+    "livestock":     -0.15,
+    "bread":         -0.25,
+    "salted_fish":   -0.20,
+    "flour":         -0.15,
+    "cured_meat":    -0.30,
+    "sausages":      -0.80,
+    "smoked_fish":   -0.70,
+    "cloth":         -0.80,
+    "clothing":      -1.10,
+    "rum":           -1.00,
+    "cigars":        -1.30,
+    "chocolate":     -1.40,
+    "fine_linen":    -1.50,
+    "wine_cask":     -1.30,
+    "paper_bundle":  -0.4,
+    "indigo_dye":    -0.50,
+    "quina_extract": -0.20,   # near-inelastic: a medicine
+}
+# ── Goods no need lists: their base demand at DEMAND_SCALE_POP (NEEDS_OTHER) ──
 BASE_INDIGO_DYE_DEMAND:        int   = 3     # bolts dyed per turn (local artisans)
-DEMAND_ELASTICITY_INDIGO_DYE:  float = -0.50 # semi-luxury artisan input, elastic
-# quina_extract: medical demand (fever treatment); price-inelastic necessity
 BASE_QUINA_EXTRACT_DEMAND:     int   = 4     # doses per turn (apothecaries + wealthy)
-DEMAND_ELASTICITY_QUINA_EXTRACT: float = -0.20 # near-inelastic — medical necessity
 
 # ---------------------------------------------------------------------------
 # STRATA DEMAND MATRIX
@@ -434,81 +434,11 @@ STRATA_BASE_DEMAND: dict = {
     },
 }
 
-# ── Per-stratum, per-good price elasticity of demand (negative = normal good) ──
-DEMAND_ELASTICITY: dict = {
-    'poor': {
-        'grain':        -0.05,
-        'flour':        -0.08,   # basic ingredient — very inelastic
-        'bread':        -0.15,
-        'fresh_fish':   -0.08,
-        'salted_fish':  -0.12,
-        'cloth':        -0.40,   # buy cloth when clothing is unaffordable; elastic
-        'rum':          -0.30,   # cheap spirit — moderately inelastic for poor
-        'clothing':     -0.20,
-        'cured_meat':   -0.45,
-        'sausages':     -0.50,
-        'smoked_fish':  -0.42,
-        'tools':        -0.30,
-    },
-    'middle': {
-        'grain':        -0.15,
-        'flour':        -0.18,
-        'bread':        -0.25,
-        'fresh_fish':   -0.18,
-        'salted_fish':  -0.22,
-        'clothing':     -0.30,
-        'cured_meat':   -0.28,
-        'sausages':     -0.32,
-        'smoked_fish':  -0.30,
-        'rum':          -0.38,
-        'chocolate':    -0.65,
-        'cigars':       -0.60,
-        'fine_linen':   -0.68,
-        'wine_cask':    -0.62,
-        'tools':        -0.25,
-    },
-    'high': {
-        'grain':        -0.28,
-        'flour':        -0.25,
-        'bread':        -0.32,
-        'fresh_fish':   -0.25,
-        'salted_fish':  -0.28,
-        'clothing':     -0.40,
-        'cured_meat':   -0.18,
-        'sausages':     -0.20,
-        'smoked_fish':  -0.22,
-        'rum':          -0.38,
-        'chocolate':    -0.48,
-        'cigars':       -0.44,
-        'fine_linen':   -0.52,
-        'wine_cask':    -0.42,
-        'tools':        -0.20,
-    },
-}
 DEMAND_ELASTICITY_DEFAULT: float = -0.35
 # Buyers judge each offer by its own price (design doc section 24). False = the old rule: the quantity
 # wanted is set from last turn's average price, then filled cheapest-first at whatever each seller asks.
 DEMAND_AT_OFFER_PRICE:     bool  = True
 DEMAND_OFFER_ELASTICITY_MULT: float = 1.0   # scales every good's elasticity when judging an offer
-
-# ── Direct household consumption of intermediate goods (DUAL_GOODS) ──────────
-# Quantities are PER 1000 POPULATION of that stratum, per turn
-STRATA_DIRECT_DEMAND: dict = {
-    'poor': {
-        'grain':       6.0,   # raised — large poor class needs more grain
-        'fresh_fish':  3.5,   # raised — port city, cheap daily protein
-        'salted_fish': 1.5,
-    },
-    'middle': {
-        'flour':       2.5,
-        'fresh_fish':  1.5,
-        'salted_fish': 1.0,
-    },
-    'high': {
-        'flour':       1.0,
-        'salted_fish': 0.5,
-    },
-}
 
 # ── The Crown buys gold ─────────────────────────────────────────────────────
 # Gold has one buyer: Spain. After the market clears, the Crown buys smelted
@@ -526,60 +456,33 @@ CROWN_BUYS: dict = {"gold_bar": 1.0, "gold_coin": 1.0, "gold_dust": 0.8}
 CROWN_BUYS_LICENCE: dict = {"gold_dust": "farm"}
 CROWN_GOLD_BUDGET_PER_TURN: float = 500.0   # PoE; keeps gold from dwarfing other exports (~800/turn)
 
-# ── Era stand-ins: what households buy when the finished good does not exist yet ──
-# {missing finished good: {good bought instead: {stratum: units per 1000 people per turn}}}
-# Before rum, people buy the molasses (miel, panela); before rolled cigars, cured
-# leaf for pipe and snuff. Without this the mills that make them have no buyer
-# in an early-era scenario. Applied only when the scenario's era excludes the
-# finished good, so the blended game is unchanged.
-ERA_STANDIN_DEMAND: dict = {
-    "rum":    {"molasses":      {"poor": 2.5, "middle": 3.0, "high": 2.0}},
-    "cigars": {"cured_tobacco": {"poor": 0.8, "middle": 3.0, "high": 6.0}},
-}
-
-# ── Substitution: what households buy instead (docs/archive/ECONOMY_REVIEW_2026-12-09.md §4) ──
-# good → (substitute, units of the substitute per unit of the good, how much of the need it meets).
-# Households turn to the substitute for two reasons, both reckoned in Market._fill_consumer_demand:
-#   price:        the good has become dear against its substitute. The test compares the two goods'
-#                 prices to their own base prices, so a bread at 3.5× base against flour at 0.7× is
-#                 a gap of 5; bread and flour both at 3× is no gap. A share of the good's demand,
-#                 SUBST_SHIFT_RATE per unit of gap above SUBST_PRICE_GAP, up to SUBST_SHIFT_MAX,
-#                 goes to the substitute.
-#   availability: the good's sellers and the reserve ran out. SUBST_AVAIL_SHARE of what was still
-#                 wanted goes to the substitute.
-# What the substitute buys counts toward the original good's basket in contentment, at the third
-# figure (home-baked bread meets 0.9 of the need for bread). A substitute that is itself short
-# passes on to its own substitute, at most SUBST_DEPTH steps (bread → flour → grain).
-# Before 2026-12-09 only bread → flour → grain existed, and it never moved anything (the QA note
-# of 2026-12-04: it read a per-class table the town's demand is not).
-SUBSTITUTES: dict = {
-    "bread":       ("flour",       2.0, 0.90),   # baked at home: 2 flour a loaf (resources.py recipe)
-    "flour":       ("grain",       1.0, 0.90),   # ground at home
-    "fresh_fish":  ("salted_fish", 1.0, 0.80),   # fish from the barrel
-    "smoked_fish": ("salted_fish", 1.0, 0.80),
-    "sausages":    ("cured_meat",  1.0, 0.80),
-    "cured_meat":  ("salted_fish", 1.0, 0.80),
-    "clothing":    ("cloth",       2.0, 0.70),   # sewn at home: 2 cloth a garment (recipe)
-}
-SUBST_PRICE_GAP:        float = 1.25   # gap at which households start to turn
-SUBST_SHIFT_RATE:       float = 0.25   # share of demand moved per unit of gap above SUBST_PRICE_GAP
-SUBST_SHIFT_MAX:        float = 0.50   # at most half the demand for a good moves on price
-SUBST_AVAIL_SHARE:      float = 0.80   # of a good's unmet demand, the share that seeks the substitute
-SUBST_DEPTH:            int   = 2      # steps along the chain
-SUBST_AFTER_ALL:        bool  = False  # True: substitutes are bought after the luxuries, from what the purse has left (review §5)
-
 # ── Needs satisfied by goods (ruling E40, docs/core/NEEDS_DESIGN.md) ──
-# Steps N1 and N2. With NEEDS_DEMAND on, each class asks for needs: each need's value is split
-# among its goods by how cheap each is against its base price (c1600/systems/needs.py), and the
-# market sells those goods to the class from its purse as it does today. The substitution chain
-# (SUBSTITUTES) is not used then: a dear or missing good loses its part of the need to the others.
-# Off: the demand for goods from the old tables, as before N2. On since 2026-12-21 (N6, Daniel: on if the
-# scorecard holds with processors making what they sell, STAFF_MAKE_WHAT_SELLS; ECONOMY_JOURNAL.md).
-# The old tables still give the goods no need of a class covers, and the fill order; they go next.
-NEEDS_DEMAND: bool = True
+# Each class asks for needs: each need's value is split among its goods by how cheap each is against
+# its base price (c1600/systems/needs.py), and the market sells those goods to the class from its purse.
+# A dear or missing good loses its part of the need to the others (needs.spill). The town's demand since
+# N6 (2026-12-21): the old tables (each good's own demand, the classes' kitchens STRATA_DIRECT_DEMAND, the
+# era stand-ins ERA_STANDIN_DEMAND, the substitution chain SUBSTITUTES) and the switch NEEDS_DEMAND are gone.
+# The order the market fills the goods in: the staples first, so a purse spent on cloth does not leave
+# bread unbought. A good not named comes after these, in name order. Until N6 this was the order of the
+# old demand table, with the era's stand-ins (molasses, cured tobacco) after it.
+NEEDS_FILL_ORDER: tuple = (
+    "water", "grain", "fresh_fish", "livestock", "bread", "salted_fish", "flour", "cured_meat",
+    "sausages", "smoked_fish", "cloth", "clothing", "rum", "cigars", "chocolate", "fine_linen",
+    "wine_cask", "paper_bundle", "indigo_dye", "quina_extract", "molasses", "cured_tobacco",
+)
+# The goods none of a class's needs lists, asked as before N6 (Daniel, 2026-12-21: "a small table of their
+# own"): {good: base at DEMAND_SCALE_POP, offer elasticity, and a class whose savings raise it (the share of
+# its cap it holds times the rate)}. The town's demand for one is shared among the classes by class_shares;
+# a class keeps its part only where no need of it lists the good: the high class's cloth (it has no simple
+# clothing), and dyes and quina in the eras that have them (1780 on).
+NEEDS_OTHER: dict = {
+    "cloth":         {"base": BASE_CLOTH_DEMAND, "elasticity": -0.80},
+    "indigo_dye":    {"base": BASE_INDIGO_DYE_DEMAND, "elasticity": -0.50},
+    "quina_extract": {"base": BASE_QUINA_EXTRACT_DEMAND, "elasticity": -0.20, "boost": ("high", 0.40)},
+}
 # need: its goods and their weights, and the need's price elasticity. The order is the order a
 # class buys in. A good may meet two needs. The elasticities are the value-weighted mean of the
-# goods' own (DEMAND_ELASTICITY_*) in today's basket (Daniel, 2026-12-10: "nearer its goods'");
+# goods' own (then DEMAND_ELASTICITY_<GOOD>, now OFFER_ELASTICITY) in the basket of 2026-12-10 (Daniel, 2026-12-10: "nearer its goods'");
 # the draft's were -0.2, -0.8, -0.3, -1.2, -0.6, -1.3, -0.8, -1.5.
 # The weights are not read when buying: a class starts from the mix it buys today (NEEDS_MIX), which
 # already holds what each good is worth to it. They are for N3 (how much of a need a good meets).
@@ -1711,22 +1614,6 @@ STRATA_GOLD_SEED_HIGH:      float = 10.0
 STRATA_SAVINGS_CAP_POOR:    float = 20_000.0
 STRATA_SAVINGS_CAP_MIDDLE:  float = 10_000.0
 STRATA_SAVINGS_CAP_HIGH:    float = 15_000.0
-
-# ── Stratum-specific demand boosts ─────────────────────────────────────────
-# When a stratum's savings pool is full, demand for THAT stratum's primary
-# goods increases.  Each stratum has its own goods and boost factor.
-# Poor:   basic food and fish  → +20% when pool is at cap
-# Middle: clothing, rum, tobacco → +30%
-# High:   chocolate, cigars, luxury → +40%
-# Boost is linear: 0% at pool empty, full boost at pool cap.
-STRATA_GOODS: dict = {
-    "poor":   ["bread", "fresh_fish", "smoked_fish", "sausages"],
-    "middle": ["clothing", "rum", "cured_tobacco"],
-    "high":   ["chocolate", "cigars", "quina_extract"],
-}
-STRATA_DEMAND_BOOST_POOR:   float = 0.20
-STRATA_DEMAND_BOOST_MIDDLE: float = 0.30
-STRATA_DEMAND_BOOST_HIGH:   float = 0.40
 
 # ── Stratum promotion thresholds ────────────────────────────────────────────
 # When a stratum's money per head is at least STRATA_PROMOTE_FULLNESS × its cap's money
