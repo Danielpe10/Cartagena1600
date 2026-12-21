@@ -87,3 +87,28 @@ def test_the_market_reads_the_offer_elasticity(monkeypatch):
             got += sum(t["qty"] for t in e.run_turn()["trades"] if t["resource"] == "bread" and t["buyer"] == "TOWN")
         return got
     assert bread_bought(0.0) > bread_bought(-8.0)
+
+
+class _Prices:
+    def __init__(self, **own): self.own = own
+    def get_price(self, g):
+        from c1600.sim.resources import BASE_PRICES
+        return BASE_PRICES[g] * self.own.get(g, 1.0)
+
+
+@pytest.mark.parametrize("scenario,cls,good,price,want", [
+    ("cartagena_1600", "high", "cloth", 1.0, 0.768869419464007),
+    ("cartagena_1600", "high", "cloth", 2.0, 0.44165911034996985),
+    ("default", "middle", "indigo_dye", 1.0, 3.0),
+    ("default", "middle", "indigo_dye", 2.0, 2.12),
+    ("default", "high", "quina_extract", 1.0, 4.0),
+    ("default", "high", "quina_extract", 2.0, 3.48),
+])
+def test_the_goods_no_need_lists_are_asked_as_on_main(scenario, cls, good, price, want):
+    """QA round 2, R2-1: the figures of NEEDS_OTHER pinned to what main (aab6615, the old table) asked, seed 1700,
+    empty purses, all prices at base but the good's (at base and at twice it)."""
+    e = SimEngine(seed=1700, verbose=False, scenario=scenario)
+    for c in e.town.strata_gold:
+        e.town.strata_gold[c] = 0.0
+    d = e.town.consumer_demand(market=_Prices(**{good: price}))
+    assert e.town.class_parts(d)[cls].get(good, 0.0) == pytest.approx(want, rel=1e-9)
