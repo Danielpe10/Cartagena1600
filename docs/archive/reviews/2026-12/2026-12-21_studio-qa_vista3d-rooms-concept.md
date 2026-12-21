@@ -220,3 +220,118 @@ no text                                                         PASS
 - "Goods on plank platforms or timbers, not pallets; cotton in sacking-wrapped bales tied with rope; garments folded on shelves or in chests, no hangers".
 - "Each owner's lots marked by a cloth of one colour; the floor divided into bays by timber sills, some empty".
 - "Empty stools and empty places at the machines for missing workers".
+
+## Second picture (`rooms_concept_2.jpg`)
+
+*2026-12-21, recheck by the same reviewer. Reviewed: `art_raw/concept/rooms_concept_2.jpg` (task `f83a92be`, nano-banana-pro, 2400x1792). Its request is the second `concept_rooms` (six rooms, 3x2, written from this note's "next request"), and the first picture is now `concept_rooms.rejected`. Judged as the first: the city concept for style, the period, the house route and the block budget. Crops and colour scripts: `logs/qa_rooms/s2_*`, `s2z_*`, `sample3.py`. Filed as returned; nothing has been fixed.*
+
+**Recommendation: APPROVE WITH NOTES.** This is a much better target than the first.
+- It covers every kind the route gives: two mills, two workshops, the bodega and the farm.
+- It shows whose lot is whose, empty places at two machines, and one money chest.
+- **Do not copy:** the garments on coat hangers and the collared, shop-folded shirts in the tailor's room (finding 4 is not fixed); the trapiche's gallows and screws, and its sweep coming off the frame (S1); the cotton field inside the farm's room (S3).
+- **If it is to be shown to the audience:** the tailor's rail needs a redo first.
+
+Rooms, in pixels of the 2400x1792 picture:
+- top row: bodega (40-830, 60-800), sugar mill (830-1600, 90-880), cloth mill (1580-2400, 100-880);
+- bottom row: farm (0-820, 900-1792), tailor (800-1620, 920-1792), distillery (1580-2400, 920-1792).
+
+### Checklist
+
+```
+A1 PASS   the six rooms stand apart; the sugar mill's open floor reaches the bodega's wall (830, 300-650) but
+          nothing cuts through.
+A4 PASS   warm, low light from the left, as the city concept: the bodega's awnings throw their shade to the
+          right. Better than the first picture, which was lit from the right.
+A5 PASS   one family: lime-white plaster (lit about #dac298), grey-beige stone (lit about #b4a18a to #c6b6a9,
+          close to `stone` #bfae8a), warm wood, brick, straw thatch. Three rooms have plank floors where the
+          city has earth; that is right for workshops.
+E1 PASS   people are door and loom height; the ox is about a person's height at the shoulder.
+F2 PASS
+F3 FAIL   the tailor's garments on coat hangers, and shirts folded with collars (S4); the trapiche's iron
+          screws (S1).
+G1 PASS   no lettering. The marks on the tailor's folded shirts (1200-1380, 1060-1160) are collars, not
+          letters.
+```
+
+### The first note's ten findings
+
+| # | Finding | Now |
+|---|---|---|
+| 1 | The weaving room was a mill; there was no workshop | **Fixed.** Six rooms: bodega, sugar mill and cloth mill (mills), a tailor and a distillery (workshops), farm. Tobacco, cacao, flour, meat, fish, indigo and quina still have no target: a room for them takes the chain's own machine (gate 1) |
+| 2 | Sugar press a mangle, ox idle | **Mostly fixed.** Three upright rollers (1065-1265, 320-620), an ox yoked by the horns at the end of a sweep (1280-1450, 560-760), and a circle of trodden earth. Not yet right: S1 |
+| 3 | Pallets; pressed bales | **Mostly fixed.** The lots stand on planks laid across timbers (60-420, 600-720), dunnage and not pallets. The bales are tied with rope, and the blue owner's and one of the farm's (200-290, 1350-1430) are tan sacking. The red owner's are still bare white (90-400, 430-700); they read as cloth-wrapped, which passes |
+| 4 | Coat hangers, modern shirts | **Not fixed.** See S4 |
+| 5 | Two-colour stone | **Fixed.** One even grey-beige stone with grain |
+| 6 | Four chests | **Fixed.** One money chest in the bodega (710-830, 405-585), open and half full, a few coins spilled. A second, wooden chest holds garments in the tailor's room (S5) |
+| 7 | The route's fields could not all be read | **Better.** See the table below |
+| 8 | No empty places; this turn's goods unmarked | **Partly.** Empty stools at the second loom (2070-2140, 500-600) and in the distillery (1830-1900, 1430-1510; 2170-2230, 1430-1510). The tailor's second bench, which was asked to be empty, is worked (S6). What was made this turn is still unmarked |
+| 9 | Owners' lots; fill against capacity | **Mostly fixed.** Each owner's lots stand under a cloth awning of one colour, red (80-400, 340-700) and blue (350-730, 190-560), and low plank sills fence the two bays (250-470, 560-740; 515-735, 400-580). The third bay is not marked: S2 |
+| 10 | Finer than a block | **Unchanged**, as expected: see S7 |
+
+| Route field | In the second picture |
+|---|---|
+| `gold` | one chest, half full: readable |
+| `goods` / `stored` | goods by kind (cane, bales, bolts, casks, jars, folded garments); a tenant's lots under its own colour |
+| `workers` / `room_for` | a figure at each worked place and an empty stool at each missing one, in the cloth mill and the distillery; not in the tailor's |
+| `made` | unmarked |
+| `fields` | cotton rows with white bolls, worked by two hands: readable, but inside the room (S3) |
+| `capacity` / `used` | two fenced bays and open floor: partly (S2) |
+| `tenants` | red and blue awnings: readable |
+| `dock_workers`, `clerks` | a porter with a sack and a clerk with a ledger: readable |
+| `material` | stone bodega, plaster rooms, thatch on the farm: readable |
+
+### New findings
+
+S1. **The trapiche is close, but not to be copied as drawn.**
+- The three rollers hang from iron screws (1090-1210, 300-360) under a tall gallows frame about three people high (830-1290, 90-650). That is the look of a screw press.
+- In a mill of about 1600 the rollers stood on a heavy timber base, in a squat frame only a little taller than the rollers.
+- The sweep comes out of the frame's crossbar at mid-height on the right (1240-1420, 520-640). The frame does not turn, so the ox would be pulling against a fixed post. The sweep must come off the top of the middle roller, and the ox walk round the rollers.
+- Take: three upright rollers, the man feeding cane, the yoked ox, the circle of trodden earth, the pans in a brick furnace with fire mouths (1320-1590, 350-600), and the jars.
+- Do not take: the gallows, the screws, the sweep's place.
+- The mill has no walls and no roof. As an open shed that passes, but it is the one room without a building round it. A roof on four posts would say "shed".
+
+S2. **The bodega has two bays and an open floor, not three bays.** The sills fence the red and blue owners' lots. The third space (500-830, 580-840) is open floor where the clerk's desk, the porter and the chest stand, with no sill or edge to mark it as a bay. So "one bay empty" does not read as storage room unused. In the build, give each bay the same sill on all open sides and keep the desk and chest out of the bays. Empty bays then read as unused capacity.
+
+S3. **The cotton field is inside the farm's room** (280-780, 1300-1690). It is on the room's own floor, where the front walls were taken off, and the door in the back wall (520-660, 1090-1310) now leads away from it. No farm grew its crop inside its storeroom. Build the field outside the slab, beyond the door, as the first picture had it. Or, if Daniel wants it in view, as a strip along the slab's front edge with a low fence or a step down, so it reads as outside. The plants, bolls and hands are a good target.
+
+S4. **The coat hangers are back** in the tailor's room (860-1130, 1105-1370), even though the request said "no coat hangers". Four garments hang from hooked hangers on a peg rail; one is a long coat that reads modern. The folded garments on the shelves (1160-1380, 1060-1380) are shop-folded shirts with the collar on top. Take the shelves and the stacks of folded cloth, without collars. In 1600 garments hung, if at all, from a peg by a loop, not on a hanger.
+
+S5. **Two chests of one kind.** The tailor's open chest of garments (1355-1540, 1270-1490) has the same lid, hasp and banding as the bodega's money chest. If both are built, a viewer will look for the house's cash in the wrong room. Build the garment chest plain (no iron, a flat lid) or as a shelf, and keep the iron-bound chest for money only.
+
+S6. **The tailor's room has no empty place.** Two tailors work at two tables (995-1080, 1240-1360; 1185-1265, 1385-1500), and the request's empty second bench is missing. The rule of an empty seat for each missing hand needs a seat at each table: take it from the cloth mill and the distillery.
+
+S7. **Finer than a block** (finding 10 stands). Take the forms, not the fineness:
+- the looms' warp threads;
+- single cane stalks;
+- coins one by one;
+- the bales' fibre and rope texture (one darker band for the cord);
+- the thatch's straw fringe;
+- each cotton boll (one white block on a green stem);
+- the still's ribbing and its rivets;
+- barrel hoops (one darker band each);
+- the screws.
+
+  The distillery's pipes are a block wide, which is fine.
+
+S8. **The distillery's pipes are confused** (1830-2165, 1060-1310). One copper pipe leaves the still's head, runs along the back wall and ends in mid-air over the casks. A second leaves the body and goes down into the cooling tub. A still of the period has one arm from the head into a worm that runs through the tub, and a spout at the tub's foot into a jar or cask. Build that.
+- In period: the copper pot still (alambique) with its head, the brick fire, the cooling tub, casks on racks, molasses jars.
+- Cane spirit (aguardiente de caña) was made in the Spanish Caribbean by the early 1600s. The word "rum" is English, of the 1650s, so the room's Spanish name should follow the chain's label, *Aguardiente*.
+
+### OBSERVATIONS
+
+- OBSERVATION: the porter (595-670, 545-695) carries a sack on his shoulder, and the clerk is an old man with a white beard. Both are better than the first picture's figures; the figures are still not a target (B1).
+- OBSERVATION: the awnings make the bodega's lots look like market stalls. A cloth draped over the lot itself, in the owner's colour, says the same with less height and no posts. Either reads; the awning is easier to see from the city camera.
+- OBSERVATION: the sugar mill's boiling pans now read as iron with dark rims (1390-1560, 380-470); copper or iron are both right.
+
+### approved_for (second picture)
+
+1. The six rooms as doll's-house cutaways, one for each kind the route gives: bodega, sugar mill, cloth mill, farm storeroom, tailor's workshop, distillery.
+2. The bodega: even grey-beige stone with grain, a grey flagstone floor, bays fenced by low plank sills, each owner's lots under one colour (awning or draped cloth), lots on planks laid across timbers, a clerk with a ledger, a porter with a sack, and one iron-bound money chest filled by `gold`.
+3. The sugar mill: three upright rollers, a worker feeding cane, an ox yoked at a sweep's end on a circle of trodden earth, pans over a brick furnace with fire mouths, jars of molasses. Not the gallows, the screws or the sweep's place (S1).
+4. The cloth mill: two treadle looms, a weaver on a stool and an empty stool at the second loom, baskets of raw cotton and thread, bolts on plank benches.
+5. The farm: a plaster storeroom under thatch, hoes and machetes on the wall, roped bales on timbers, a door to cotton rows with white bolls and field hands. The field goes outside the room (S3).
+6. The tailor's workshop: a long cutting table with shears and cloth, shelves of folded cloth. Not the hangers or the collared shirts (S4), not the iron-bound chest (S5), and with an empty seat for a missing hand (S6).
+7. The distillery: a copper pot still on a brick fire, a cooling tub, casks on racks, jars of molasses, an empty stool for a missing hand. The pipes as S8.
+8. An empty stool or place for each missing worker, as the cloth mill and the distillery show.
+
+**Not a target for:** the coat hangers and collared shirts; the trapiche's gallows, screws and the sweep's place; a field inside a room; a second iron-bound chest; the distillery's dangling pipe; anything finer than the room's block (S7); the figures and their faces. Still open for the build: a mark for what was made this turn, and a room for each chain not drawn here (tobacco, cacao, flour, meat, fish, indigo, quina), which gate 1 leaves to Daniel's word or a further picture.
