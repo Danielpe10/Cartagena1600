@@ -2219,7 +2219,14 @@ document.addEventListener('DOMContentLoaded', function() {
 // Draws fleet sprites and port markers onto #fleetCanvas using lat/lon → canvas
 // fractions returned by /api/fleets.
 
-let _fleetData = null;   // last fetched {fleets:[], ports:{}}
+let _fleetData = null;   // last fetched {fleets:[], ports:{}, extent:[lonMin, latMin, lonMax, latMax]}
+
+// Where a latitude and longitude fall on the chart, as fractions of its width and height: the chart's own frame,
+// from /api/fleets (c1600/map/maps.py draws the picture over the same one).
+function _chartXY(lat, lon) {
+  const e = (_fleetData && _fleetData.extent) || [-98, 6, -58, 27];
+  return [(lon - e[0]) / (e[2] - e[0]), (e[3] - lat) / (e[3] - e[1])];
+}
 
 async function _refreshFleets() {
   try {
@@ -2228,6 +2235,108 @@ async function _refreshFleets() {
     _fleetData = await r.json();
     _drawFleetCanvas();
   } catch(e) { /* silent — endpoint may not be ready */ }
+}
+
+// One ship in ink, as a sea chart of the 1580s draws it: a galleon in profile, high stern castle, square sails on fore
+// and main, a lateen mizzen, a pennant at the main top, a few strokes of water. (x, y) is the waterline under the
+// main mast; `s` the unit; `facing` 1 (bow right) or -1; mode 'sail', 'furled' (in port) or 'attacked' (smoke).
+function _inkShip(ctx, x, y, s, facing, mode) {
+  const INK = '#4a2f1f', PAPER = '#f4ead0', WASH = 'rgba(107,74,47,0.85)';
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(facing * s, s);
+  ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  ctx.strokeStyle = INK;
+
+  // water: three short strokes
+  ctx.lineWidth = 0.7 / s * 1.2;
+  ctx.beginPath();
+  ctx.moveTo(-13, 2.2); ctx.quadraticCurveTo(-11, 1.2, -9, 2.2);
+  ctx.moveTo(-3, 2.6);  ctx.quadraticCurveTo(-1, 1.6, 1, 2.6);
+  ctx.moveTo(8, 2.2);   ctx.quadraticCurveTo(10, 1.2, 12, 2.2);
+  ctx.stroke();
+
+  // masts (before the hull, so the hull covers their feet)
+  ctx.lineWidth = 1.1 / s * 1.2;
+  ctx.beginPath();
+  ctx.moveTo(0, -4);  ctx.lineTo(0, -22);      // main
+  ctx.moveTo(6, -4);  ctx.lineTo(6.6, -17);    // fore
+  ctx.moveTo(-6, -7); ctx.lineTo(-6.3, -16);   // mizzen
+  ctx.moveTo(10, -5); ctx.lineTo(15, -9);      // bowsprit
+  ctx.stroke();
+
+  ctx.lineWidth = 0.8 / s * 1.2;
+  if (mode === 'furled') {
+    // yards with the sails bundled on them
+    ctx.lineWidth = 1.6 / s * 1.2;
+    ctx.beginPath();
+    ctx.moveTo(-4, -13); ctx.lineTo(4, -13);
+    ctx.moveTo(-3, -19); ctx.lineTo(3, -19);
+    ctx.moveTo(3.6, -11); ctx.lineTo(9, -11);
+    ctx.moveTo(4.2, -15.5); ctx.lineTo(8.6, -15.5);
+    ctx.moveTo(-9, -9); ctx.lineTo(-4, -15);
+    ctx.stroke();
+  } else {
+    const fill = mode === 'attacked' ? '#e9c9b8' : PAPER;
+    // a square sail between two yards, bellied toward the bow
+    const square = (cx, top, bot, half, belly) => {
+      ctx.beginPath();
+      ctx.moveTo(cx - half, top); ctx.lineTo(cx + half, top);
+      ctx.quadraticCurveTo(cx + half + belly, (top + bot) / 2, cx + half * 0.92, bot);
+      ctx.lineTo(cx - half * 0.92, bot);
+      ctx.quadraticCurveTo(cx - half + belly, (top + bot) / 2, cx - half, top);
+      ctx.closePath();
+      ctx.fillStyle = fill; ctx.fill(); ctx.stroke();
+      ctx.beginPath();                            // the belly's shading: two strokes down the lee side
+      ctx.moveTo(cx - half * 0.45, top + 1); ctx.quadraticCurveTo(cx - half * 0.3 + belly * 0.5, (top + bot) / 2, cx - half * 0.45, bot - 0.6);
+      ctx.moveTo(cx - half * 0.7, top + 1);  ctx.quadraticCurveTo(cx - half * 0.55 + belly * 0.5, (top + bot) / 2, cx - half * 0.7, bot - 0.6);
+      ctx.save(); ctx.globalAlpha = 0.45; ctx.stroke(); ctx.restore();
+    };
+    square(0, -13.5, -6.5, 4.6, 1.8);            // main course
+    square(0, -20, -14.5, 3.4, 1.3);             // main topsail
+    square(6.3, -11.5, -6.2, 3.2, 1.4);          // fore course
+    square(6.6, -16.2, -12.2, 2.4, 1.0);         // fore topsail
+    // the mizzen's lateen
+    ctx.beginPath();
+    ctx.moveTo(-3.5, -16.5); ctx.lineTo(-9.5, -8.2); ctx.quadraticCurveTo(-6, -8.6, -3.4, -8.4);
+    ctx.quadraticCurveTo(-3.2, -12, -3.5, -16.5);
+    ctx.closePath(); ctx.fillStyle = fill; ctx.fill(); ctx.stroke();
+    // a cross on the main course
+    ctx.save(); ctx.strokeStyle = '#8b1a1a'; ctx.lineWidth = 0.9 / s * 1.2;
+    ctx.beginPath(); ctx.moveTo(0, -12.3); ctx.lineTo(0, -7.6); ctx.moveTo(-2, -10.2); ctx.lineTo(2, -10.2); ctx.stroke();
+    ctx.restore();
+  }
+  // the pennant at the main top, streaming aft
+  ctx.save(); ctx.fillStyle = '#8b1a1a'; ctx.lineWidth = 0.5 / s * 1.2;
+  ctx.beginPath(); ctx.moveTo(0, -22); ctx.quadraticCurveTo(-3, -23.2, -6, -21.6); ctx.lineTo(0, -21); ctx.closePath();
+  ctx.fill(); ctx.restore();
+
+  // the hull: high stern castle aft, a lower forecastle, a rounded bottom
+  ctx.lineWidth = 1 / s * 1.2;
+  ctx.beginPath();
+  ctx.moveTo(-11, -8);  ctx.lineTo(-6.5, -8);  ctx.lineTo(-6, -4.6);
+  ctx.lineTo(6.5, -4.4); ctx.lineTo(7, -6.2);   ctx.lineTo(10.5, -6);
+  ctx.quadraticCurveTo(10, -1, 6.5, 1.2);
+  ctx.lineTo(-7.5, 1.2);
+  ctx.quadraticCurveTo(-11.5, -1, -11, -8);
+  ctx.closePath();
+  ctx.fillStyle = WASH; ctx.fill(); ctx.stroke();
+  ctx.save(); ctx.strokeStyle = 'rgba(244,234,208,0.7)'; ctx.lineWidth = 0.5 / s * 1.2;
+  ctx.beginPath();                                 // wales along the hull, and the gun ports
+  ctx.moveTo(-10.4, -3); ctx.quadraticCurveTo(0, -2.2, 9.4, -3.2);
+  ctx.moveTo(-9.6, -0.6); ctx.quadraticCurveTo(0, 0.1, 8, -0.8);
+  ctx.stroke();
+  ctx.fillStyle = 'rgba(244,234,208,0.75)';
+  for (const gx of [-4, -1, 2, 5]) ctx.fillRect(gx, -2.2, 0.9, 0.9);
+  ctx.restore();
+
+  if (mode === 'attacked') {                       // powder smoke drifting off the hull
+    ctx.fillStyle = 'rgba(120,110,100,0.35)'; ctx.strokeStyle = 'rgba(74,47,31,0.45)'; ctx.lineWidth = 0.5 / s * 1.2;
+    for (const [cx, cy, r] of [[12, -4, 2.6], [15.5, -6.5, 3.2], [19.5, -8, 2.4], [-13, -5, 2.4]]) {
+      ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+    }
+  }
+  ctx.restore();
 }
 
 function _drawFleetCanvas() {
@@ -2254,8 +2363,8 @@ function _drawFleetCanvas() {
     {lon:-84.5, lat:20.0, r:0.060, name:'Canal de Yucatán'},
   ];
   DANGER_ZONES.forEach(z => {
-    const zx = (z.lon + 98)/40 * W;
-    const zy = (27 - z.lat)/21 * H;
+    const [zxf, zyf] = _chartXY(z.lat, z.lon);
+    const zx = zxf * W, zy = zyf * H;
     const zr = z.r * Math.min(W, H);
     const dg = ctx.createRadialGradient(zx, zy, 0, zx, zy, zr);
     dg.addColorStop(0, 'rgba(200,30,30,0.25)');
@@ -2263,128 +2372,83 @@ function _drawFleetCanvas() {
     ctx.fillStyle = dg;
     ctx.beginPath(); ctx.arc(zx, zy, zr, 0, Math.PI*2); ctx.fill();
     // tiny skull label — white halo for readability on parchment
-    ctx.font = 'bold 8px monospace';
-    ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.lineWidth = 2.5;
+    ctx.font = 'italic 13px Georgia, serif';
+    ctx.strokeStyle = 'rgba(233,220,182,0.9)'; ctx.lineWidth = 3;
     ctx.strokeText('☠ ' + z.name, zx - 18, zy - zr*0.55);
-    ctx.fillStyle = 'rgba(180,30,30,0.85)';
+    ctx.fillStyle = 'rgba(139,26,26,0.9)';
     ctx.fillText('☠ ' + z.name, zx - 18, zy - zr*0.55);
   });
 
-  // ── 5. Active fleet route lines ────────────────────────────────────────────
+  // ── 5. Active fleet route lines: ink dashes, port to port ─────────────────
   if (!_fleetData) { _refreshFleets(); return; }
   const {fleets, ports} = _fleetData;
 
   if (fleets && ports) {
+    const drawn = new Set();
     fleets.forEach(f => {
       const op = ports[f.origin], dp = ports[f.destination];
-      if (!op || !dp) return;
+      const key = [f.origin, f.destination].sort().join('>');
+      if (!op || !dp || drawn.has(key)) return;
+      drawn.add(key);
       ctx.beginPath();
       ctx.moveTo(op[0]*W, op[1]*H);
       ctx.lineTo(dp[0]*W, dp[1]*H);
-      ctx.strokeStyle = 'rgba(0,80,180,0.55)';
-      ctx.lineWidth = 1.5;
-      ctx.setLineDash([6, 4]);
+      ctx.strokeStyle = 'rgba(74,47,31,0.55)';
+      ctx.lineWidth = 1.1;
+      ctx.setLineDash([5, 4]);
       ctx.stroke();
       ctx.setLineDash([]);
     });
   }
+  // (The ports' dots and names are the chart's own: /caribbean_map draws them.)
 
-  // ── 6. Port markers ───────────────────────────────────────────────────────
-  // The /caribbean_map background already draws city names and dots.
-  // We draw only a small anchor ring so ships have a visible target to dock at,
-  // without duplicating the labels that the background map already provides.
-  if (ports) {
-    Object.entries(ports).forEach(([name, [xf, yf]]) => {
-      const px = xf * W, py = yf * H;
-      const isMain = (name === 'cartagena');
-      const r = isMain ? 7 : 5;
-      // Outer halo ring (semi-transparent, so it doesn't fight the background dot)
-      ctx.beginPath(); ctx.arc(px, py, r, 0, Math.PI*2);
-      ctx.strokeStyle = isMain ? 'rgba(180,30,30,0.70)' : 'rgba(80,50,10,0.55)';
-      ctx.lineWidth   = isMain ? 1.8 : 1.2;
-      ctx.stroke();
-      // Inner anchor dot
-      ctx.beginPath(); ctx.arc(px, py, isMain ? 3 : 2, 0, Math.PI*2);
-      ctx.fillStyle = isMain ? 'rgba(180,30,30,0.85)' : 'rgba(80,50,10,0.70)';
-      ctx.fill();
-    });
-  }
+  // ── 6. Ships, drawn in ink the way a period chart draws them ─────────────
+  // Fleets on one spot (ships just in or about to sail wait at a port) are drawn as one ship with a count.
+  const s = Math.max(1.1, W / 700);            // the ship's unit: about 50 px long on a 1,600 px chart, as a chart's ships are
+  const groups = new Map();
+  (fleets || []).forEach(f => {
+    const k = (+f.lat).toFixed(1) + ',' + (+f.lon).toFixed(1);
+    if (!groups.has(k)) groups.set(k, []);
+    groups.get(k).push(f);
+  });
+  [...groups.values()].forEach(group => {
+    const f = group.find(g => g.state === 'attacked') || group[0];
+    const n = group.length;
+    const [xf, yf] = _chartXY(f.lat, f.lon);
+    const px = xf * W, py = yf * H;
+    const mode = group.some(g => g.state === 'attacked') ? 'attacked'
+               : group.every(g => g.state === 'in_port' || g.progress_pct >= 100 || g.progress_pct <= 0) ? 'furled' : 'sail';
+    let facing = 1;                              // which way the bow points: toward the destination
+    const dp = ports && ports[f.destination];
+    if (dp && Math.abs(dp[0]*W - px) > 2) facing = dp[0]*W < px ? -1 : 1;
+    else if (ports && ports[f.origin]) facing = ports[f.origin][0]*W > px ? -1 : 1;
 
-  // ── 7. Fleet sprites (pixel-art galleons) ─────────────────────────────────
-  const STATE_COL = {sailing:'#00e5ff', attacked:'#ff4444', in_port:'#aaaaaa'};
-  const S = Math.max(1, Math.round(W/320));  // pixel unit — smaller ships, truer to map scale
+    if (mode === 'attacked') {                   // a red wash under the fight
+      const ag = ctx.createRadialGradient(px, py - 8*s, 0, px, py - 8*s, 22*s);
+      ag.addColorStop(0, 'rgba(160,30,20,0.35)');
+      ag.addColorStop(1, 'rgba(160,30,20,0.00)');
+      ctx.fillStyle = ag;
+      ctx.beginPath(); ctx.arc(px, py - 8*s, 22*s, 0, Math.PI*2); ctx.fill();
+    }
+    _inkShip(ctx, px, py, s, facing, mode);
+    if (n > 1) _inkShip(ctx, px - facing*9*s, py + 3*s, s*0.72, facing, mode);   // a second hull behind: a fleet
 
-  if (fleets) {
-    fleets.forEach(f => {
-      const xf = (f.lon + 98) / 40;
-      const yf = (27 - f.lat) / 21;
-      const px = xf * W, py = yf * H;
-      const col = STATE_COL[f.state] || '#00e5ff';
-
-      // Attacked glow
-      if (f.state === 'attacked') {
-        const ag = ctx.createRadialGradient(px,py,0,px,py,S*10);
-        ag.addColorStop(0,'rgba(255,60,60,0.55)');
-        ag.addColorStop(1,'rgba(255,60,60,0.00)');
-        ctx.fillStyle=ag;
-        ctx.beginPath(); ctx.arc(px,py,S*10,0,Math.PI*2); ctx.fill();
-      }
-
-      // Rotate toward destination
-      ctx.save();
-      if (ports && f.destination) {
-        const dp2 = ports[f.destination];
-        if (dp2) {
-          const dx = dp2[0]*W - px, dy = dp2[1]*H - py;
-          ctx.translate(px,py); ctx.rotate(Math.atan2(dy,dx)); ctx.translate(-px,-py);
-        }
-      }
-
-      // Hull (dark wood)
-      ctx.fillStyle = f.state==='in_port' ? '#666' : '#3e2410';
-      ctx.fillRect(px-S*4, py,      S*8, S*2);   // main hull
-      ctx.fillRect(px-S*3, py+S*2,  S*6, S  );   // keel curve
-      ctx.fillStyle='#5a3520';
-      ctx.fillRect(px+S*3, py-S,    S*2, S*2);   // stern rise
-
-      // Mast
-      ctx.fillStyle = '#8b6914';
-      ctx.fillRect(px-S,   py-S*7,  S*2, S*7);   // main mast
-      ctx.fillRect(px+S*2, py-S*4,  S,   S*4);   // fore mast
-
-      // Sails
-      const sailCol = f.state==='attacked' ? '#c0392b' : (f.state==='in_port' ? '#888' : '#e8d5a3');
-      ctx.fillStyle = sailCol;
-      ctx.fillRect(px-S*2, py-S*6,  S*4, S*4);   // main sail
-      ctx.fillRect(px+S*2, py-S*3,  S*2, S*2);   // fore sail
-
-      // Sail shading
-      ctx.fillStyle='rgba(0,0,0,0.18)';
-      ctx.fillRect(px+S,   py-S*6,  S,   S*4);
-
-      // Hull highlight
-      ctx.fillStyle='rgba(255,255,255,0.12)';
-      ctx.fillRect(px-S*4, py,      S*8, S);
-
-      ctx.restore();
-
-      // Label (ship name + cargo) — white halo + dark text for parchment
-      ctx.font = '7px monospace';
-      ctx.strokeStyle = 'rgba(255,255,255,0.9)';
-      ctx.lineWidth = 2.5;
-      const lbl = f.merchant.split(' ')[0] + ' · ' + f.cargo_good;
-      ctx.strokeText(lbl, px+S*5, py-S);
-      ctx.fillStyle = '#1a0800';
-      ctx.fillText(lbl, px+S*5, py-S);
-
-      // Pirate skull
-      if (f.pirate_zone) {
-        ctx.font = 'bold 10px monospace';
-        ctx.fillStyle = '#ff4444';
-        ctx.fillText('☠', px-S*2, py-S*8);
-      }
-    });
-  }
+    // Label: the house and its cargo, or how many ships wait on that spot, in the chart's lettering
+    ctx.font = (n > 1 ? 'italic ' : '') + '12px Georgia, serif';
+    ctx.textAlign = 'left';
+    ctx.strokeStyle = 'rgba(233,220,182,0.92)';
+    ctx.lineWidth = 3;
+    const lbl = n > 1 ? n + ' naves' : f.merchant.replace(/^(El|La|Los|Las) /, '').split(' ')[0] + ' · ' + f.cargo_good;
+    const lx = px + 13*s, ly = py - 4*s;
+    ctx.strokeText(lbl, lx, ly);
+    ctx.fillStyle = mode === 'attacked' ? '#8b1a1a' : '#2c1810';
+    ctx.fillText(lbl, lx, ly);
+    if (f.pirate_zone && mode !== 'furled') {    // in pirate water: a small red skull over the masts
+      ctx.font = '12px Georgia, serif';
+      ctx.fillStyle = '#8b1a1a';
+      ctx.fillText('☠', px - 4*s, py - 25*s);
+    }
+  });
 
   // ── 8. Compass rose (bottom-right) ────────────────────────────────────────
   const crX = W - 44, crY = H - 44, crR = 26;
@@ -2408,22 +2472,22 @@ function _drawFleetCanvas() {
     ctx.lineTo(isCardinal ?  4 :  2, -(isCardinal ? crR*0.38 : crR*0.28));
     ctx.closePath();
     // North point is red, rest gold
-    ctx.fillStyle = (i===0) ? '#e74c3c' : 'rgba(255,214,0,0.75)';
+    ctx.fillStyle = (i===0) ? '#8b1a1a' : (isCardinal ? 'rgba(74,47,31,0.8)' : 'rgba(184,134,43,0.85)');
     ctx.fill();
     ctx.restore();
   }
   // Centre circle
   ctx.beginPath(); ctx.arc(0,0,4,0,Math.PI*2);
-  ctx.fillStyle='#1a0a00'; ctx.fill();
+  ctx.fillStyle='#4a2f1f'; ctx.fill();
   ctx.beginPath(); ctx.arc(0,0,2,0,Math.PI*2);
-  ctx.fillStyle='#ffd600'; ctx.fill();
+  ctx.fillStyle='#b8862b'; ctx.fill();
   // Cardinal labels
   const DIRS=[['N',0],['E',90],['S',180],['O',270]];
-  ctx.font='bold 7px monospace'; ctx.textAlign='center';
+  ctx.font='bold 10px Georgia, serif'; ctx.textAlign='center';
   DIRS.forEach(([l,deg]) => {
     ctx.save();
     ctx.rotate(deg*Math.PI/180);
-    ctx.fillStyle = (l==='N') ? '#e74c3c' : 'rgba(255,214,0,0.9)';
+    ctx.fillStyle = (l==='N') ? '#8b1a1a' : 'rgba(74,47,31,0.85)';
     ctx.fillText(l, 0, -(crR+10));
     ctx.restore();
   });
@@ -2431,36 +2495,22 @@ function _drawFleetCanvas() {
 
   // ── 9. Fleet legend only (title already on the /caribbean_map background) ──
   // Draw the fleet status legend in the bottom-left corner only.
-  ctx.font='7px monospace';
   ctx.textAlign='left';
-  ctx.strokeStyle='rgba(255,255,255,0.85)'; ctx.lineWidth=2.5;
-  ctx.strokeText('⛵ navegando  ☠ zona pirata  🔴 bajo ataque', 6, H-6);
-  ctx.fillStyle='rgba(60,30,10,0.75)';
-  ctx.fillText('⛵ navegando  ☠ zona pirata  🔴 bajo ataque', 6, H-6);
 
   const legEl = document.getElementById('fleetLegend');
   if (legEl && fleets) {
     const sailing  = fleets.filter(f => f.state === 'sailing').length;
     const attacked = fleets.filter(f => f.state === 'attacked').length;
-    legEl.textContent = `⛵ ${fleets.length} flotas (${sailing} navegando${attacked?' · '+attacked+' bajo ataque':''})`;
+    legEl.textContent = `⛵ ${fleets.length} flotas (${sailing} navegando${attacked?' · '+attacked+' bajo ataque':''}) · ☠ zona de piratas`;
   }
 }
 
-// Refresh fleet overlay each time the Mapa tab becomes visible
+// Redraw the fleet overlay whenever the Mapa panel changes size, its tab opening included: a canvas drawn while the
+// panel is hidden takes a default size and would be stretched (the turn's update draws it whether or not it shows).
 document.addEventListener('DOMContentLoaded', function() {
-  const mapaTab = document.querySelector('[data-panel="panelMapa"]');
-  if (mapaTab) {
-    mapaTab.addEventListener('click', () => {
-      setTimeout(_refreshFleets, 100);  // let panel resize first
-    });
-  }
-  // Also refresh after each turn advance
-  const _origAdvance = window.advanceTurn;
-  if (typeof _origAdvance === 'function') {
-    window.advanceTurn = async function() {
-      await _origAdvance();
-      _refreshFleets();
-    };
+  const panel = document.getElementById('panelMapa');
+  if (panel && window.ResizeObserver) {
+    new ResizeObserver(() => { if (panel.clientWidth > 0) _drawFleetCanvas(); }).observe(panel);
   }
 });
 

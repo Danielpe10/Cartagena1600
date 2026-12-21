@@ -9,7 +9,7 @@
 | Folder | What it owns |
 |---|---|
 | `c1600/server/` | `play_server.py` (the Flask app, the game page's values from config, the player's routes; the page is `static/game.html`), `spectate.py` (the spectator routes, homes and errands), `run_record.py` (a run's record in `logs/runs/`), `replay.py` (a recorded run served with no simulation) |
-| `c1600/map/` | The 80 by 48 city (`city_map.py`), the real plan map (`real_map.py`, `plan_lots.py`, `maps.py`), the 1586 layer (`ashes_layer.py`, `ashes_view.py`) |
+| `c1600/map/` | The 80 by 48 city (`city_map.py`), the real plan map (`real_map.py`, `plan_lots.py`), the Caribbean chart (`maps.py`), the 1586 layer (`ashes_layer.py`, `ashes_view.py`) |
 | `static/` | The isometric page `spectate.html`; the 3D page `vista3d.html` and `vista3d/main.js`; Three.js r187 in `vendor/three/`; sprites and `buildings.json`; sound (`music.js`, `ambience.js`, `sfx/`, `music/`); the seat's `seat.js` |
 | `studio/` | The rules (`README.md`), the city's look (`world.json`), the 3D look (`voxels.json`), the plan maps (`maps/`), the reviewer (`crew/qc.md`), `guides/` |
 | `tools/art/`, `tools/maps/`, `tools/voxel/`, `tools/qa/` | The art pipeline (`art.py`), map builders, the 3D kit's gate and concept requests, screenshots, frame time, soak runs |
@@ -64,6 +64,7 @@ python play_server.py --replay tests/view/fixtures/view_1586_s1700.jsonl.gz --vi
 | 3D line B: B4, B5 and B7 built 2026-12-18, rechecked SHIP 2026-12-19; B3's colour rulings built 2026-12-21 (pull request #121); María Mulata in blocks (SHIP, 2026-12-18) | `docs/view/VISTA_PLAN.md` §2, §7 B |
 | 3D line C: C2 and C3 done 2026-12-18, rechecked SHIP 2026-12-19; C3's 2048 shadow map kept by Daniel 2026-12-21; C1 read on the laptop 2026-12-18 | `docs/view/VISTA_PLAN.md` §7 C |
 | Approved from a live look on 2026-12-21: the ruins and burnt houses, the burnt cathedral of 1586, B3, the faint night shadow | `docs/view/VISTA_PLAN.md` §2 |
+| The Caribbean chart under the game page's fleets (Mapa tab): Natural Earth coasts, period names by the run's start year, one projection with the overlay (2026-12-21) | `c1600/map/maps.py`; `tools/maps/build_caribbean_coast.py`; `tests/view/test_caribbean_map.py` |
 | The run record: each turn's log, the world every 10 turns, run.txt and summary.md at the end, and `view.jsonl.gz` | `c1600/server/CLAUDE.md`, "The run record"; `c1600/server/run_record.py` |
 | The replay, the fixture and the drift test | `docs/project/PARTITION_PLAN.md`, phase 2 |
 | Art pipeline: 184 sprites published in `static/buildings.json` (the studio's log gives 184 on 2026-12-07; the manifest holds 184 today) | `studio/README.md`, log of 2026-12-07 |
@@ -90,7 +91,7 @@ The order of `docs/view/VISTA_PLAN.md` §7. Each item is built, shown to studio 
 2. Line B: B1, the people from the approved line-up; B2, one concept picture each, then second cuts; B6, Daniel's look at the contact sheet.
 3. Line C: C1 on the streaming machine and in OBS; C4, a soak of hours; C5, Edge, the standard map, a second machine.
 4. Retire the isometric view once A, B1 and C1 to C4 pass and Daniel says so. Then `--spectate` opens `/vista3d`, the documents name the 3D page, and `/spectate` and its tools are removed or archived by his choice (§7, "When the isometric view is retired").
-5. D, inside a building: built 2026-12-21, `/vista3d?room=<id>` from the read-only route `/api/spectate/house/<id>` (`docs/view/VISTA_PLAN.md` §D). The halls built the same day: `/vista3d?hall=cabildo` and `/vista3d?hall=gobernador`, from `/api/spectate/hall/<which>` and an approved concept (`concept_halls`). The tabaquería, herrería, botica and tintorería built from the same concept; no house in the 1586 run holds one, so `/vista3d?work=workshop:tobacco` (and iron, quina, indigo) shows a made-up one. Left: the ceca, añil and quina works (no picture).
+5. D, inside a building: built 2026-12-21, `/vista3d?room=<id>` from the read-only route `/api/spectate/house/<id>` (`docs/view/VISTA_PLAN.md` §D). From the city: a double-click on a head of house or his house opens his room, on the Cabildo or the palace its hall; `i` with no one followed, the hall the eye is on. The halls built the same day: `/vista3d?hall=cabildo` and `/vista3d?hall=gobernador`, from `/api/spectate/hall/<which>` and an approved concept (`concept_halls`). The tabaquería, herrería, botica and tintorería built from the same concept; no house in the 1586 run holds one, so `/vista3d?work=workshop:tobacco` (and iron, quina, indigo) shows a made-up one. Left: the ceca, añil and quina works (no picture).
 6. E, animals, trades and the sounds that want recordings; each kind needs an approved picture first.
 7. F, the human seat in 3D.
 
