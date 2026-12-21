@@ -1,6 +1,6 @@
 # Cartagena 1600 — wheat by trade, maize and casabe for the poor: the scope
 
-**Status:** scope, written 2026-12-21 on branch `staples-sea`. Nothing here is built. Daniel ruled the shape the same day in session (§6); the questions left are in §7. · **Ruling:** E80 · **Read with:** `ECONOMY_JOURNAL.md` (2026-12-21, the staple works), `NEEDS_DESIGN.md`, `docs/world/LORE_1586.md` §7, `docs/archive/reviews/2026-12/2026-12-21_c16-definitions_wheat-and-local-staples.md` (every place the wheat goods are named, with file and line)
+**Status:** scope, written 2026-12-21 on branch `staples-sea`. Nothing here is built. Daniel ruled the shape and the questions left the same day in session (§6, §7). · **Ruling:** E80 · **Read with:** `ECONOMY_JOURNAL.md` (2026-12-21, the staple works), `NEEDS_DESIGN.md`, `docs/world/LORE_1586.md` §7, `docs/archive/reviews/2026-12/2026-12-21_c16-definitions_wheat-and-local-staples.md` (every place the wheat goods are named, with file and line)
 
 Today the town grows its own wheat: one house farms grain, one mills it, one bakes, and the countryside and the poor's plots add grain for nothing. Wheat is about two thirds of every class's basic food by value. Cartagena did not feed itself so: wheat flour came from Spain or down the river from the New Kingdom, and was the bread of soldiers and officials; the poor ate maize and cassava bread (casabe) brought from the Indian towns. Daniel, 2026-12-21: "grain and flour should only arrive by trade and not locally, ie these were brought from spain or upriver. we should mimic that somewhat ie move these items to elites basket, while creating local grown food staples".
 
@@ -44,8 +44,8 @@ The keys stay: `grain`, `flour` and `bread` keep their names in the code and bec
 Each step is one branch, measured with the scorecard on six seeds (and QA's 24 where the gap is small), reviewed by c16-qa, with a journal entry.
 
 1. **S1, maize.** The good and its farm (a one-stage chain, as water's); maize takes grain's numbers today (price, yield, the staple labour multiplier); the Granja de Trigo grows maize; the endowment, the plots and the Governor's stimulus give maize. The poor's `NEEDS_MIX` moves its wheat share to maize; the middle's and the high's are recalibrated with maize beside wheat. Wheat is still grown in S1, so the change is one thing at a time.
-2. **S2, wheat by trade.** No house grows grain; flour and grain come from Sevilla. Merchants order a staple when the town went short of it last turn, not on the price spread (§7 Q1). Imported wheat is sold to the households first. The mill and the bakery work what the ships bring.
-3. **S3, casabe.** Cassava farms and a casabe bakery; casabe in the poor's basic food beside maize. The Cabildo's bread brake (A27) follows the poor's loaf (§7 Q3).
+2. **S2, wheat by trade.** No house grows grain; flour and grain come from Sevilla, a standing order with each fleet (§7.1). Imported wheat is sold to the households first. The mill and the bakery work what the ships bring.
+3. **S3, casabe.** Cassava farms and a casabe bakery; casabe in the poor's basic food beside maize. The Cabildo's bread brake (A27) follows the poor's loaf to casabe (§7.3).
 4. **S4, the words and the pictures.** One set of labels; art for maize, cassava, casabe (a `voxels.json` piece each); the brain's briefing lines that say the poor eat bread (`cerebro_cartagena.py`); the player's archetypes that hold grain and flour licences; the 1586 stores (`PROLOGUE_STORES`); the documents that say otherwise (`NEEDS_DESIGN.md`, `UNITS_AND_TIME.md`, E12).
 
 ## 5. Risks
@@ -66,12 +66,12 @@ Each step is one branch, measured with the scorecard on six seeds (and QA's 24 w
 - The wheat works: the farm turns to maize; the mill and the bakery stay and work imported wheat ("Farm turns maize; mill and bakery stay").
 - The free sources: all become maize ("All become maize").
 
-## 7. Questions left, with the builder's readings
+## 7. Daniel's answers to the questions left (2026-12-21, in session)
 
-1. **When merchants order a staple.** Reading: when the town went short of it last turn (sold out with households still asking), at the landed price; the richest house with a trade licence orders, as now. Daniel's ruling makes the ships the only wheat, so the price-spread rule would leave the middle and high without bread.
-2. **Upriver.** Flour down the Magdalena from the New Kingdom (by Mompox): a second source, nearer than Sevilla. Reading: Sevilla only in S2, the river as a later step once the fleet's wheat is measured.
-3. **The Cabildo's brake on bread (A27)** guards "the food of the poor's table". Reading: it follows the poor's loaf to casabe at S3, and wheat bread is left to its price.
-4. **Fish and meat** stay in every class's basic food as they are.
+1. **When the wheat comes:** "A standing order each fleet". Each fleet from Sevilla brings a set amount of flour and grain, sized to the town, whatever was short (not the builder's reading, an order when the town ran short). What sizes the order, and whether it follows the middle's and the high's numbers, is the builder's first guess, measured in S2.
+2. **Upriver:** "Later, after Sevilla". S2 builds Sevilla's fleet alone; the river (flour by Mompox) is its own step once the fleet's gaps are measured.
+3. **The Cabildo's brake (A27):** "Casabe". It follows the poor's loaf to casabe at S3; wheat bread is left to its price.
+4. **Fish and meat** stay in every class's basic food as they are (the builder's reading; not asked).
 
 ## Sources
 
