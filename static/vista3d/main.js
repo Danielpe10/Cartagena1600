@@ -857,8 +857,8 @@ function buildRuin(p, H, rule) {                                    // what is l
       if (cap) put(h - cap, h, jit, sooted(col, G.charred ?? 1));
       if (sd < 2 && i % 4 === 2 && i < n - 1 && h >= 4.5 * B && !(front && sd === 0)) for (let y = 2 * B; y + 2.5 * B <= h; y += 4 * B) {   // a window hole, on the two faces the eye sees
         if (ax) box(a + B * 0.1, y, c1, b - B * 0.1, y + 1.5 * B, c1 + 0.02, P.soot); else box(c1, y, a + B * 0.1, c1 + 0.02, y + 1.5 * B, b - B * 0.1, P.soot);
-        const lick = Math.min(h - cap, y + 3 * B);                                                // where the fire came out of the window and up the wall
-        if (lick > y + 1.5 * B) { if (ax) box(a - B * 0.1, y + 1.5 * B, c1, b + B * 0.1, lick, c1 + 0.015, sooted(col, G.lick ?? 0.85)); else box(c1, y + 1.5 * B, a - B * 0.1, c1 + 0.015, lick, b + B * 0.1, sooted(col, G.lick ?? 0.85)); }
+        const lick = Math.min(h - cap, y + 3 * B), l0 = y + (1.5 + (G.lick_gap ?? 0.5)) * B;     // where the fire came out of the window and up the wall, a band of wall above the hole so the two do not read as one tall window (studio QA, 2026-12-21)
+        if (lick > l0) { if (ax) box(a - B * 0.1, l0, c1, b + B * 0.1, lick, c1 + 0.015, sooted(col, G.lick ?? 0.95)); else box(c1, l0, a - B * 0.1, c1 + 0.015, lick, b + B * 0.1, sooted(col, G.lick ?? 0.95)); }
       }
     }
   });
