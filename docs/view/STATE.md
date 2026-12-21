@@ -8,7 +8,7 @@
 
 | Folder | What it owns |
 |---|---|
-| `c1600/server/` | `play_server.py` (the Flask app, the values the game page is filled with, the player's routes; the page is `static/game.html`), `spectate.py` (the spectator routes, homes and errands), `run_record.py` (a run's record in `logs/runs/`), `replay.py` (a recorded run served with no simulation), `export_html.py` |
+| `c1600/server/` | `play_server.py` (the Flask app, the game page's values from config, the player's routes; the page is `static/game.html`), `spectate.py` (the spectator routes, homes and errands), `run_record.py` (a run's record in `logs/runs/`), `replay.py` (a recorded run served with no simulation), `export_html.py` |
 | `c1600/map/` | The 80 by 48 city (`city_map.py`), the real plan map (`real_map.py`, `plan_lots.py`, `maps.py`), the 1586 layer (`ashes_layer.py`, `ashes_view.py`) |
 | `static/` | The isometric page `spectate.html`; the 3D page `vista3d.html` and `vista3d/main.js`; Three.js r187 in `vendor/three/`; sprites and `buildings.json`; sound (`music.js`, `ambience.js`, `sfx/`, `music/`); the seat's `seat.js` |
 | `studio/` | The rules (`README.md`), the city's look (`world.json`), the 3D look (`voxels.json`), the plan maps (`maps/`), the reviewer (`crew/qc.md`), `guides/` |
@@ -24,13 +24,13 @@ The pages are `/spectate` and `/vista3d`. The routes they read, all in `c1600/se
 | `/api/spectate/stages` (the drawn family a building takes in each 1586 stage) | 3D |
 | `/api/spectate/sprite/<sid>/<stage>.png` (a building in a 1586 stage) | isometric |
 
-The game page at `/` reads `/api/map` and the player routes in `play_server.py`.
+The game page at `/` reads `/api/game/page-values`, `/api/map` and the player routes in `play_server.py`.
 
 Rules that hold:
 - The views only read the simulation. They change nothing except by asking for the next turn (`studio/README.md`, "Hard rules").
 - The simulation does not use the map (`studio/README.md`, log of 2026-12-02). `city_map.py` stays 80 by 48; the picture is widened through `studio/world.json`. `c1600.map` and `c1600.server` are the top layer, "view" (`c1600/__init__.py`).
 - The city's look is data in `studio/world.json`, the art's look in `tools/art/style.json`, the 3D look in `studio/voxels.json`. Scripts write `voxels.json` whole (`docs/view/VISTA_PLAN.md`, rule 7).
-- The game page is `static/game.html` since 2026-12-21, plain HTML and JavaScript with single braces; `play_server.py` fills its `@@NAME@@` markers at import (`c1600/server/CLAUDE.md`). Its styles and script are `static/game.css` and `static/game.js`. Before, it was an f-string in `play_server.py` with every brace doubled.
+- The game page is `static/game.html`, `game.css` and `game.js` since 2026-12-21, plain HTML and JavaScript with single braces, served as they are; its values from config come from `/api/game/page-values` (`c1600/server/CLAUDE.md`). Before, it was an f-string in `play_server.py` with every brace doubled.
 - Large edits to `play_server.py` have truncated it before. Make small edits and check that the file still parses.
 - The gates of `tools/art/art.py`: nothing is generated from an unapproved parent (`emit` refuses); a sheet is recorded, packed and checked (object count, nothing cut off, a flat magenta frame), then approved by Daniel; `publish` copies only approved sheets (`studio/README.md`, "Gates").
 - Looks are approved only by Daniel, from a live look. Review agents report and never fix (`docs/view/VISTA_PLAN.md`, rules 8 to 10).
@@ -90,7 +90,7 @@ The order of `docs/view/VISTA_PLAN.md` §7. Each item is built, shown to studio 
 2. Line B: B1, the people from the approved line-up; B2, one concept picture each, then second cuts; B6, Daniel's look at the contact sheet.
 3. Line C: C1 on the streaming machine and in OBS; C4, a soak of hours; C5, Edge, the standard map, a second machine.
 4. Retire the isometric view once A, B1 and C1 to C4 pass and Daniel says so. Then `--spectate` opens `/vista3d`, the documents name the 3D page, and `/spectate` and its tools are removed or archived by his choice (§7, "When the isometric view is retired").
-5. D, inside a building: one room per kind, a read-only route `/api/spectate/house/<id>` (not built).
+5. D, inside a building: one room per kind, from the read-only route `/api/spectate/house/<id>` (the route built 2026-12-21; the rooms wait for a concept picture).
 6. E, animals, trades and the sounds that want recordings; each kind needs an approved picture first.
 7. F, the human seat in 3D.
 
